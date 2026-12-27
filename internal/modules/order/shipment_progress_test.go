@@ -419,7 +419,7 @@ func (e *orderEnv) countDown(v uuid.UUID, counted int32) {
 
 // A-01 (Task 406): on_hand 4, hai đơn giữ 2 + 2, kiểm kho đếm 2. Đơn 1 giao xong; đơn 2 lấy hàng hay giao →
 // lỗi Is inventory.ErrStockShort (không phải lỗi CHECK), applied=false, đơn vẫn confirmed, giữ hàng vẫn held, số dư
-// không đổi; nhập thêm (nhân viên điều chỉnh) thì đơn 2 giao xong.
+// không đổi; nhập thêm (nhân viên điều chỉnh) thì đơn 2 giao xong. Hai đơn không được vượt tồn (như đơn website).
 func TestApplyShipmentProgress_StockShortAfterStocktake(t *testing.T) {
 	t.Parallel()
 	e := newOrderEnv(t)
@@ -431,6 +431,7 @@ func TestApplyShipmentProgress_StockShortAfterStocktake(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	e.exec(`UPDATE inventory.stock_reservations SET allow_negative = false WHERE variant_id = $1`, v)
 	e.countDown(v, 2)
 	balanceIs(t, e.balance(v), 2, 4, 0)
 	e.mustProgress(o1.ID, s1, order.StepDelivered, true)

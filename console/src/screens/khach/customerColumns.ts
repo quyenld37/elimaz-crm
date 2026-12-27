@@ -1,5 +1,5 @@
 // Các cột của bảng khách (máy tính). Mặc định và tên cột theo plan việc 1; cột `optional` bật ở nút Cột.
-import type { ColumnSpec } from "../../shared/khung";
+import type { ColumnSpec, LaterColumn } from "../../shared/khung";
 
 export const CUSTOMER_COLUMNS_KEY = "crm.khach.cot";
 
@@ -18,6 +18,19 @@ export const CUSTOMER_COLUMNS: readonly ColumnSpec<CustomerColumnId>[] = [
   { id: "cycle", label: "Chu kỳ mua", width: 104, optional: true },
   { id: "idle", label: "Số ngày chưa mua", width: 140 },
   { id: "menu", label: "Menu dòng", width: 48, locked: true, pin: "end" },
+];
+
+/** Cột của Nhanh chưa làm: có ổ khóa trong nút Cột, đứng đúng chỗ như Nhanh. */
+export const LATER_COLUMNS: readonly LaterColumn<CustomerColumnId>[] = [
+  { after: "address", label: "Loại" },
+  { after: "phone", label: "Email" },
+  { after: "birthday", label: "Mã" },
+  { after: "birthday", label: "Cấp độ" },
+  { after: "birthday", label: "Nhóm" },
+  { after: "total", label: "Điểm" },
+  { after: "buys", label: "Số ngày mua hàng" },
+  { after: "buys", label: "SL" },
+  { after: "idle", label: "Mô tả" },
 ];
 
 /** Màn dưới 1440px tự ẩn cột này; địa chỉ dồn xuống dưới tên. */

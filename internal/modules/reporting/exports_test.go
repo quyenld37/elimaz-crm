@@ -52,7 +52,9 @@ func newExportEnv(t *testing.T) *exportEnv {
 // exporter là người xem toàn shop có quyền xuất tệp.
 func (e *exportEnv) exporter(t *testing.T, email string) identity.AuthUser {
 	t.Helper()
-	return e.user(t, email, []string{"report.sales.read", "report.inventory.read", "report.export"}, "all", "")
+	return e.user(t, email, []string{
+		"report.sales.read", "report.revenue.read", "report.best_sellers.read", "report.inventory.read", "report.export",
+	}, "all", "")
 }
 
 // xhandler dựng RunHandler có kho fs (nil: kho bộ nhớ của env), log (nil: bỏ log).

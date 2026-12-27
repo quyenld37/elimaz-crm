@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { ChevronDown, Lock, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, Lock, Plus, Search, X } from "lucide-react";
 import {
   countOrders,
   getCustomer,
@@ -11,6 +11,7 @@ import {
   type CountOrdersData,
   type ListOrdersData,
   type OrderCounts,
+  type OrderListItem,
 } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey, subscribeChanged } from "../../app/queryClient";
@@ -29,20 +30,22 @@ import {
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "cn";
 import {
   ColumnMenu,
   EmptyBlock,
   ErrorBlock,
   LockedItem,
+  MoreFilters,
+  RowsLoading,
+  usePickedCursors,
   PageHeader,
   Pager,
+  RangeOptions,
   RANGES,
   RANGE_TEXT,
   type Range,
@@ -53,18 +56,23 @@ import {
   pageNav,
   rangeQuery,
   useColumns,
+  PERM,
   usePerms,
   vnMidnight,
+  forgetLeave,
   patchParams,
+  AllSelect,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import {
   DATE_BASIS_TEXT,
+  NO_SOURCE,
   NO_STAFF,
   ORDER_CHANNEL_TEXT,
   ORDER_REPORT_KEYS,
   readOrderReport,
   statusColsText,
+  reportListQuery,
   type OrderReportFilter,
 } from "../../shared/orderReport";
 import { BulkBar } from "./BulkBar";
@@ -75,9 +83,8 @@ import { ORDER_TOPIC, useSources } from "./orderData";
 import { NARROW_HIDDEN, ORDER_COLUMNS, ORDER_COLUMNS_KEY } from "./orderColumns";
 import { OrderDetail } from "./OrderDetail";
 import { NewOrder } from "./OrderForm";
-import { fromNewOrderLink, fromOrderLink } from "../../shared/newOrder";
+import { fromNewOrderLink, fromOrderLink, rememberSeed, seedOfOrder } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
-import { reportListQuery, type OrderRow } from "./pendingApi";
 import { PrintDialog } from "./PrintDialog";
 import { STATUS_FILTERS, TABS, sliceCount, sliceQuery, type SubTab } from "./tabs";
 import { DETAIL_TABS, useOrderJobs } from "./useOrderJobs";
@@ -227,13 +234,16 @@ export function OrderList() {
       f.set({ don: "", tab: "", moi: "1" });
     },
     (id) => {
-      if (f.open === id) f.set({ don: "", tab: "" });
+      if (f.open !== id) return;
+      // Đơn không còn: chữ đang gõ dở không giữ lại được, khỏi hỏi.
+      forgetLeave();
+      f.set({ don: "", tab: "" });
     },
   );
   useLiveReload();
   const customer = useQuery({
     queryKey: queryKey("customer.changed", "detail", f.customer),
-    enabled: f.customer !== "",
+    enabled: f.customer !== "" && can(PERM.customerDetail),
     queryFn: () => unwrap(getCustomer({ path: { id: f.customer } })),
   });
   const staff = useStaff();
@@ -249,39 +259,21 @@ export function OrderList() {
     ...(f.care === "" ? {} : { careBy: f.care }),
     ...(f.customer === "" ? {} : { customerId: f.customer }),
     ...(f.dup ? { duplicateSuspect: true } : {}),
-  };
-  // Lọc theo hãng (số đếm), mã vận đơn, sản phẩm: máy chủ thật chưa lọc (pendingApi.ts), gửi kèm để khi có là chạy.
-  const carrier = {
     ...(f.carrier === "" ? {} : { carrierKey: f.carrier }),
     ...(f.tracking === "" ? {} : { trackingCode: f.tracking }),
     ...(f.variant === "" ? {} : { variantId: f.variant }),
   };
-  const countQuery = { ...base, ...carrier };
   const counts = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "counts", countQuery),
+    queryKey: queryKey(ORDER_TOPIC, "counts", base),
     meta: { realtimeManual: true },
     refetchInterval: REFRESH_MS,
     placeholderData: keepPreviousData,
-    queryFn: () => unwrap(countOrders({ query: countQuery })),
+    queryFn: () => unwrap(countOrders({ query: base })),
   });
 
   const slice = f.status?.slice ?? f.sub?.slice ?? f.tab?.slice ?? { labels: [] };
-  const filter: NonNullable<ListOrdersData["query"]> = { ...base, ...carrier, ...sliceQuery(slice) };
-  // Trang và các đơn đã tích thuộc về một bộ lọc: đổi bộ lọc là về trang đầu, bỏ tích.
-  const filterKey = JSON.stringify([filter, f.size]);
-  const [at, setAt] = useState<{ key: string; cursors: string[]; picked: ReadonlySet<string> }>({
-    key: "",
-    cursors: [],
-    picked: new Set(),
-  });
-  const { cursors, picked } = at.key === filterKey ? at : { cursors: [], picked: new Set<string>() };
-  const goTo = (next: string[]) => {
-    setAt({ key: filterKey, cursors: next, picked: new Set() });
-  };
-  const pick = (next: ReadonlySet<string>) => {
-    setAt({ key: filterKey, cursors, picked: next });
-  };
-  const cursor = cursors.at(-1);
+  const filter: NonNullable<ListOrdersData["query"]> = { ...base, ...sliceQuery(slice) };
+  const { key: filterKey, cursors, cursor, picked, goTo, pick, toggle } = usePickedCursors([filter, f.size]);
   const size = Number(f.size);
   const query = { ...filter, limit: size, ...(cursor === undefined ? {} : { cursor }) };
   const list = useQuery({
@@ -291,7 +283,7 @@ export function OrderList() {
     placeholderData: keepPreviousData,
     queryFn: () => unwrap(listOrders({ query })),
   });
-  const rows: readonly OrderRow[] = list.data?.items ?? [];
+  const rows: readonly OrderListItem[] = list.data?.items ?? [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   const total = counts.data === undefined ? undefined : sliceCount(counts.data, slice);
 
@@ -310,16 +302,6 @@ export function OrderList() {
     };
   }, [fresh]);
 
-  // Tính từ trạng thái mới nhất: tích dồn dập vẫn đủ đơn.
-  const toggle = (id: string, on: boolean) => {
-    setAt((prev) => {
-      const now = prev.key === filterKey ? prev : { key: filterKey, cursors, picked: new Set<string>() };
-      const next = new Set(now.picked);
-      if (on) next.add(id);
-      else next.delete(id);
-      return { ...now, picked: next };
-    });
-  };
   const clear = () => {
     search.clear();
     f.set({ ...NO_FILTER, ky: "all" });
@@ -346,23 +328,25 @@ export function OrderList() {
     onlyCustomer: (id) => {
       f.set({ ...NO_FILTER, khach: id, ky: "all", nhom: "", con: "" });
     },
-    newFor: (id) => {
-      f.set({ moi: id });
+    newFor: (o) => {
+      rememberSeed(seedOfOrder(o));
+      f.set({ moi: o.customerId });
     },
   };
   const chosen = rows.filter((o) => picked.has(o.id));
 
   return (
-    <div className="flex flex-col gap-3 p-4 md:h-svh md:gap-4 md:px-6 md:pt-5 md:pb-4">
+    <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader
         title="Đơn hàng"
         actions={
-          <CreateButton
-            can={can("order.create")}
-            onNew={() => {
-              f.set({ moi: "1" });
-            }}
-          />
+          can(PERM.orderCreate) && (
+            <CreateButton
+              onNew={() => {
+                f.set({ moi: "1" });
+              }}
+            />
+          )
         }
       />
       <Card className="min-h-0 flex-1 gap-0 py-0">
@@ -493,7 +477,7 @@ export function OrderList() {
           onPrint={setPrinting}
         />
       )}
-      {f.create !== null && (
+      {f.create !== null && can(PERM.orderCreate) && (
         <NewOrder
           key={copying?.fromCode ?? "moi"}
           customerId={f.create === "1" ? undefined : f.create}
@@ -557,7 +541,7 @@ function reportText(
     `Báo cáo: ${statusColsText(r.cols)}`,
     `${DATE_BASIS_TEXT[r.basis]} ${r.from === r.to ? day(r.from) : `${day(r.from)} – ${day(r.to)}`}`,
     r.channel === undefined ? "" : (ORDER_CHANNEL_TEXT[r.channel] ?? r.channel),
-    r.sourceId === undefined ? "" : sourceOf(r.sourceId),
+    r.sourceId === undefined ? "" : r.sourceId === NO_SOURCE ? "Không rõ nguồn" : sourceOf(r.sourceId),
     r.careBy === undefined
       ? ""
       : r.careBy === NO_STAFF
@@ -586,10 +570,10 @@ function filterChips(f: Filters, name: { report: string; source: string; care: s
   ].filter((x) => x !== false);
 }
 
-function CreateButton({ can, onNew }: { can: boolean; onNew: () => void }) {
-  const group = (
+function CreateButton({ onNew }: { onNew: () => void }) {
+  return (
     <ButtonGroup>
-      <Button size="lg" className="h-10" disabled={!can} onClick={onNew}>
+      <Button size="lg" className="h-10" onClick={onNew}>
         <Plus /> Thêm mới
       </Button>
       <DropdownMenu>
@@ -604,18 +588,6 @@ function CreateButton({ can, onNew }: { can: boolean; onNew: () => void }) {
         </DropdownMenuContent>
       </DropdownMenu>
     </ButtonGroup>
-  );
-  if (can) return group;
-  // Nút khóa không nhận chuột, nên Tooltip bám vào khung bọc ngoài.
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span tabIndex={0} className="inline-flex rounded-lg">
-          {group}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>Cần quyền tạo đơn</TooltipContent>
-    </Tooltip>
   );
 }
 
@@ -691,44 +663,6 @@ function SubTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined })
   );
 }
 
-function FilterSelect({
-  label,
-  all,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  all: string;
-  value: string;
-  options: readonly { id: string; name: string }[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Select
-      value={value === "" ? ALL : value}
-      onValueChange={(v) => {
-        onChange(v === ALL ? "" : v);
-      }}
-    >
-      <SelectTrigger
-        aria-label={label}
-        className={cn("w-full data-[size=default]:h-9 md:w-auto md:max-w-44", value !== "" && "border-primary")}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{all}</SelectItem>
-        {options.map((o) => (
-          <SelectItem key={o.id} value={o.id}>
-            {o.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 /** Bộ lọc của Nhanh mà CRM chưa làm: vẫn hiện, có khóa. */
 const LOCKED_GROUPS = [["Lọc theo cửa hàng"], ["Kênh sàn: Shopee, Tiktok, Lazada, Tiki", "Lưu bộ lọc"]];
 
@@ -760,48 +694,48 @@ function Toolbar({
       </SelectTrigger>
       <SelectContent>
         {days !== "" && <SelectItem value="link">{days}</SelectItem>}
-        {RANGES.map((r) => (
-          <SelectItem key={r} value={r}>
-            {RANGE_TEXT[r]}
-          </SelectItem>
-        ))}
+        <RangeOptions />
       </SelectContent>
     </Select>
   );
   const selects: ReactNode = (
     <>
-      <FilterSelect
+      <AllSelect
         label="Trạng thái"
         all="Trạng thái"
         value={f.status?.key ?? ""}
         options={STATUS_FILTERS.map((s) => ({ id: s.key, name: s.text }))}
+        className={cn("w-full md:w-auto md:max-w-44", f.status !== undefined && "border-primary")}
         onChange={(v) => {
           f.set(v === "" ? { tt: "" } : { tt: v, nhom: "", con: "" });
         }}
       />
-      <FilterSelect
+      <AllSelect
         label="Hãng vận chuyển"
         all="Hãng vận chuyển"
         value={f.carrier}
         options={[{ id: "spx", name: "SPX" }]}
+        className={cn("w-full md:w-auto md:max-w-44", f.carrier !== "" && "border-primary")}
         onChange={(v) => {
           f.set({ hang: v });
         }}
       />
-      <FilterSelect
+      <AllSelect
         label="Nguồn đơn hàng"
         all="Nguồn đơn hàng"
         value={f.source}
         options={sources}
+        className={cn("w-full md:w-auto md:max-w-44", f.source !== "" && "border-primary")}
         onChange={(v) => {
           f.set({ nguon: v });
         }}
       />
-      <FilterSelect
+      <AllSelect
         label="Nhân viên bán hàng"
         all="Nhân viên"
         value={f.care}
         options={staff}
+        className={cn("w-full md:w-auto md:max-w-44", f.care !== "" && "border-primary")}
         onChange={(v) => {
           f.set({ nv: v });
         }}
@@ -832,44 +766,37 @@ function Toolbar({
         )}
       </InputGroup>
       {!phone && selects}
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="outline" size="lg">
-            <SlidersHorizontal /> {phone ? "Lọc" : "Lọc thêm"}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="flex max-h-[70svh] w-72 flex-col gap-3 overflow-y-auto">
-          {phone && (
-            <>
-              {range}
-              {selects}
-            </>
-          )}
-          <TrackingFilter key={f.tracking} f={f} />
-          <VariantFilter f={f} />
-          <Label htmlFor="loc-trung" className="font-normal">
-            <Checkbox
-              id="loc-trung"
-              checked={f.dup}
-              onCheckedChange={(v) => {
-                f.set({ trung: v === true ? "1" : "" });
-              }}
-            />
-            Đơn nghi trùng
-          </Label>
-          {LOCKED_GROUPS.map((group) => (
-            <Fragment key={group[0]}>
-              <Separator />
-              {group.map((text) => (
-                <div key={text} className="flex items-center justify-between gap-3 text-muted-foreground">
-                  {text} <Lock aria-label="Đang khóa" className="size-3.5" />
-                </div>
-              ))}
-            </Fragment>
-          ))}
-          <p className="text-xs text-muted-foreground">{TEXT_LATER}</p>
-        </PopoverContent>
-      </Popover>
+      <MoreFilters phone={phone}>
+        {phone && (
+          <>
+            {range}
+            {selects}
+          </>
+        )}
+        <TrackingFilter key={f.tracking} f={f} />
+        <VariantFilter f={f} />
+        <Label htmlFor="loc-trung" className="font-normal">
+          <Checkbox
+            id="loc-trung"
+            checked={f.dup}
+            onCheckedChange={(v) => {
+              f.set({ trung: v === true ? "1" : "" });
+            }}
+          />
+          Đơn nghi trùng
+        </Label>
+        {LOCKED_GROUPS.map((group) => (
+          <Fragment key={group[0]}>
+            <Separator />
+            {group.map((text) => (
+              <div key={text} className="flex items-center justify-between gap-3 text-muted-foreground">
+                {text} <Lock aria-label="Đang khóa" className="size-3.5" />
+              </div>
+            ))}
+          </Fragment>
+        ))}
+        <p className="text-xs text-muted-foreground">{TEXT_LATER}</p>
+      </MoreFilters>
       {!phone && menu}
     </div>
   );
@@ -919,16 +846,12 @@ function VariantFilter({ f }: { f: Filters }) {
 
 function Loading({ phone }: { phone: boolean }) {
   return (
-    <div className="divide-y" role="status" aria-label="Đang tải đơn">
-      {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="flex h-20 items-center gap-6 px-4">
-          <Skeleton className="h-4 w-24" />
-          {!phone && <Skeleton className="h-4 w-36" />}
-          <Skeleton className="size-10 rounded-lg" />
-          <Skeleton className="h-4 flex-1" />
-          <Skeleton className="h-6 w-24 rounded-full" />
-        </div>
-      ))}
-    </div>
+    <RowsLoading label="Đang tải đơn">
+      <Skeleton className="h-4 w-24" />
+      {!phone && <Skeleton className="h-4 w-36" />}
+      <Skeleton className="size-10 rounded-lg" />
+      <Skeleton className="h-4 flex-1" />
+      <Skeleton className="h-6 w-24 rounded-full" />
+    </RowsLoading>
   );
 }

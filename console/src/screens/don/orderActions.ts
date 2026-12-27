@@ -1,13 +1,16 @@
 // Lệnh ghi của một đơn dùng chung cho chi tiết đơn và thao tác nhiều đơn ở danh sách: mỗi lệnh gửi
 // version đã đọc và khóa chống trùng do useWriteAction sinh.
-import { confirmOrder, setOrderPending, updateOrder, type Order, type UpdateOrderRequest } from "../../api";
+import { confirmOrder, reopenOrder, setOrderPending, type Order } from "../../api";
 import { unwrap } from "../../app/errors";
 import { isConflict, failToast as toastFail } from "../../shared/khung";
+import { patchOrder, type UpdateOrderPatch } from "./pendingApi";
 
 export type Act =
   | { kind: "confirm"; id: string; version: number }
   | { kind: "pending"; id: string; version: number; reason?: "awaiting_customer" | "out_of_stock" }
-  | { kind: "update"; id: string; req: UpdateOrderRequest };
+  /** dropCoupon: bỏ mã giảm giá cũ (mã hết hạn hoặc hết lượt). */
+  | { kind: "reopen"; id: string; version: number; dropCoupon?: boolean }
+  | { kind: "update"; id: string; req: UpdateOrderPatch };
 
 export function sendAct(key: string, a: Act): Promise<Order> {
   const headers = { "Idempotency-Key": key };
@@ -23,8 +26,16 @@ export function sendAct(key: string, a: Act): Promise<Order> {
           headers,
         }),
       );
+    case "reopen":
+      return unwrap(
+        reopenOrder({
+          path,
+          body: { version: a.version, ...(a.dropCoupon === true ? { dropCoupon: true } : {}) },
+          headers,
+        }),
+      );
     case "update":
-      return unwrap(updateOrder({ path, body: a.req, headers }));
+      return patchOrder(key, a.id, a.req);
   }
 }
 

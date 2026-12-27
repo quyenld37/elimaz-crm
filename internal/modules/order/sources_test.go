@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/testkit"
 )
 
 func (e *orderEnv) sources() []order.Source {
@@ -114,6 +115,27 @@ func TestSources_CreateUpdate(t *testing.T) {
 	}
 	if _, err := e.updateSource(uuid.New(), 1, order.SourcePatch{Active: new(false)}); !errors.Is(err, order.ErrNotFound) {
 		t.Errorf("nguồn không có: %v", err)
+	}
+}
+
+// EnsureDefaults bỏ qua nguồn hệ thống có tên chỉ khác hoa thường với nguồn nhân viên, không lỗi.
+func TestSources_EnsureDefaultsNameOtherCase(t *testing.T) {
+	t.Parallel()
+	e := newSchemaEnv(t)
+	testkit.InTenant(t, e.staff.App, e.a, func(tx pgx.Tx) error {
+		if _, err := (order.Writer{}).CreateSource(t.Context(), tx, "WEBSITE"); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if err := order.EnsureDefaults(t.Context(), tx, e.a); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if _, err := order.SourceByKey(t.Context(), tx, order.SourceKeyWeb); !errors.Is(err, order.ErrTrafficSourceNotFound) {
+			t.Errorf("nguồn web: %v", err)
+		}
+		return nil
+	})
+	if n := e.staff.CountIn(t, e.a, "SELECT count(*) FROM ord.traffic_sources"); n != 10 {
+		t.Errorf("%d nguồn, mong 10", n)
 	}
 }
 

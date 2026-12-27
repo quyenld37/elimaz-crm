@@ -129,6 +129,9 @@ type Order struct {
 	CreatedBy, CareBy, ConfirmedBy, DiscountApprovedBy           *uuid.UUID
 	DraftExpiresAt, ConfirmedAt, DiscountApprovedAt, CancelledAt *time.Time
 	UpdatedAt                                                    time.Time
+	// AddressFilled: chính lần Confirm vừa trả đơn này đã điền địa chỉ mặc định của khách (cho audit; không lưu, Get luôn
+	// để false).
+	AddressFilled bool
 }
 
 // Writer là đường ghi của order: mỗi lần ghi (trong tx của bên gọi, tenancy.WithTenant hay httpapi.WriteTx) ghi kèm
@@ -153,8 +156,13 @@ func (w Writer) stock() (inventory.Writer, error) {
 
 // Get trả đơn id của người bán sellerID kèm dòng đơn; không có (hay của người bán, tenant khác) → ErrNotFound.
 func Get(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (Order, error) {
+	return getOrder(ctx, tx, sellerID, id, false)
+}
+
+// getOrder là Get; withDeleted đọc cả đơn đã xóa (nhận phiếu trả của đơn gốc đã xóa, ADR-52).
+func getOrder(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, withDeleted bool) (Order, error) {
 	q := store.New(tx)
-	r, err := q.GetOrderBase(ctx, store.GetOrderBaseParams{SellerID: sellerID, ID: id})
+	r, err := q.GetOrderBase(ctx, store.GetOrderBaseParams{SellerID: sellerID, ID: id, WithDeleted: withDeleted})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Order{}, ErrNotFound
 	}

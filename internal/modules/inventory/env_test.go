@@ -50,6 +50,7 @@ type invEnv struct {
 	product   uuid.UUID
 	products  map[uuid.UUID]uuid.UUID
 	nVariants int
+	negative  bool // cho bán âm: runOps giữ hàng AllowNegative khi op.sign, checkInvariants chịu được on_hand, available âm
 }
 
 func newInvEnv(t *testing.T) *invEnv {

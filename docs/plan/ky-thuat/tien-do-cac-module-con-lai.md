@@ -7,17 +7,18 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 5/13 | 0/2 |
-| Tổng quan | 4/4 | ✅ Chốt 25/12 | 3/4 | 🔄 Đang làm |
-| Báo cáo | 6/6 | ✅ Đã pass, chờ chủ shop chốt | 2/5 | ⬜ Chưa |
-| Phân quyền | 0/7 | ⬜ Chưa | 0/8 | ⬜ Chưa |
-| Cài đặt | 2/6 | ⬜ Chưa | 0/3 | ⬜ Chưa |
-| Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
-| Hộp chat | 0/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
-| CTV | 0/7 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả tám** | **18/48** | | **10/45** | |
+| Đơn hàng | 6/6 | ✅ Chốt: Phần A 23/12, còn lại 27/12 | 12/13 | 2/2 |
+| Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
+| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; chạy thử 12 đơn, 4 vai trò trên máy chủ dev 27/12, khớp số tính tay. Chưa so một tháng với Nhanh |
+| Phân quyền | 7/7 | ✅ Chốt 26/12 | 5/8 | ⬜ Chưa |
+| Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
+| Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 27/12 |
+| Hộp chat | 8/8 | ✅ Đã pass, chờ chủ shop chốt | 0/5 | ⬜ Chưa |
+| CTV | 7/7 | ⬜ Chưa | 5/6 | ⬜ Chưa |
+| Website | 0/8 | ⬜ Chưa | 0/4 | ⬜ Chưa |
+| **Cả chín** | **48/56** | | **33/51** | |
 
-Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
+Live, Sổ kế toán, Tiền COD, Kênh bán: `🔒 Khóa`, không chia task.
 
 ## Đơn hàng
 
@@ -35,21 +36,21 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 2 | Kiểu hủy, lý do hủy | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 3 | Xóa đơn, Lịch sử sửa xóa | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 4 | Danh sách đủ thông tin, đếm theo hãng | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
-| Nối API đợt 1 | Hủy, xóa, lịch sử xóa, danh sách | Sonnet | ⬜ Chưa |  |  |
+| Nối API đợt 1 | Hủy, xóa, lịch sử xóa, danh sách | Opus | ✅ Đã pass | 26/12 | Pull request 151: CI xanh; đã gộp |
 | PR 5 | Phiếu trả ở mọi trạng thái | Opus | ✅ Đã pass | 25/12 | Pull request 40: reviewer ĐẠT, CI xanh; đã gộp |
-| PR 7 | Sửa giá bán từng dòng | Opus | ⬜ Chưa |  |  |
-| PR 8 | Điền địa chỉ mặc định | Sonnet | ⬜ Chưa |  |  |
-| PR 10 | Cho bán âm ở đơn nhân viên lên | Opus | ⬜ Chưa |  |  |
-| PR 9 | Mở lại đơn đã hủy | Opus | ⬜ Chưa |  |  |
-| PR 6 | Đơn trả là đơn riêng, phí trả hàng | Opus | ⬜ Chưa |  |  |
-| PR 12 | Danh sách phiếu trả đủ thông tin | Sonnet | ⬜ Chưa |  |  |
-| PR 13 | Bốn việc nhỏ của form và danh sách | Sonnet | ⬜ Chưa |  |  |
+| PR 7 | Sửa giá bán từng dòng | Opus | ✅ Đã pass | 25/12 | Pull request 82: reviewer ĐẠT, CI xanh; đã gộp. Tự gửi hàng có giữ đơn gõ giá thấp không: chủ shop để sau (26/12), nhắc lại trước khi bật tự gửi cho đơn nhân viên lên |
+| PR 8 | Điền địa chỉ mặc định | Opus | ✅ Đã pass | 25/12 | Pull request 84: reviewer ĐẠT, CI xanh; đã gộp |
+| PR 10 | Cho bán âm ở đơn nhân viên lên | Opus | ✅ Đã pass | 25/12 | Pull request 103: reviewer ĐẠT, CI xanh; đã gộp. Luật và ca: `docs/yeu-cau/ban-am.md` |
+| PR 9 | Mở lại đơn đã hủy | Opus | ✅ Đã pass | 27/12 | Pull request 154: reviewer ĐẠT, CI xanh; đã gộp. ADR-51 |
+| PR 6 | Đơn trả là đơn riêng, phí trả hàng | Opus | ✅ Đã pass | 27/12 | Pull request 157: reviewer ĐẠT, CI xanh; đã gộp. ADR-52 |
+| PR 12 | Danh sách phiếu trả đủ thông tin | Opus | ✅ Đã pass | 27/12 | Pull request 175: reviewer ĐẠT, CI xanh; đã gộp |
+| PR 13 | Bốn việc nhỏ của form và danh sách | Opus | ✅ Đã pass | 27/12 | Pull request 156: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 11 | SPX: giá, dịch vụ, mã chia | Opus | ⛔ Dừng |  | Chờ gọi API SPX thật một lần |
-| Nối API đợt 2 | Phần còn lại, chạy thử trọn luồng | Sonnet | ⬜ Chưa |  |  |
+| Nối API đợt 2 | Phần còn lại, chạy thử trọn luồng | Opus | ✅ Đã pass | 27/12 | Pull request 189 đã gộp, CI xanh; **chủ shop chốt giao diện 27/12**. tsc, eslint sạch; vitest 1369 test đạt. **Chạy trọn luồng với máy chủ thật trên GitHub 27/12, 25/25 bước đạt** (dữ liệu và hãng giả, có iPhone, Android): gửi hãng, hãng hủy, gửi lại lần hai, giao xong, trả hàng, hoàn tiền, ngắt mạng lúc bấm Xóa. Tìm ra và sửa hai lỗi: #185, #187. Chưa chạy với SPX thật |
 
 ## Tổng quan
 
-Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy chờ thêm BC-3 của Báo cáo.
+Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy dùng BC-3 của Báo cáo.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
@@ -60,8 +61,8 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy chờ 
 | TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-3 | Tổng tồn, giá trị tồn | Opus | ✅ Đã pass | 25/12 | Pull request 45: reviewer ĐẠT, CI xanh; đã gộp |
-| Màn 5 | Nối API thật | Sonnet | 🔄 Đang làm | 25/12 | Pull request 64: đã nối Kênh bán, biểu đồ, Đơn hàng, Đơn mới, Tồn kho. Còn Lợi nhuận (TQ-4), Bán chạy (BC-3), đối số thật |
-| TQ-4 | Lợi nhuận theo kênh | Opus | ⬜ Chưa |  | Chủ shop 25/12: phải hiện Lợi nhuận, %DT. Chờ KHO-2 gộp |
+| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Đối số với đơn thật làm khi CRM deploy |
+| TQ-4 | Lợi nhuận theo kênh | Opus | ✅ Xong | 25/12 | Pull request 69 đã gộp, reviewer ĐẠT, CI xanh (`TestOverview_Cost`, `TestReportsAPI_OverviewProfit`) |
 
 ## Báo cáo
 
@@ -75,12 +76,12 @@ Plan: `bao-cao-man-hinh.md`, `bao-cao-may-chu.md`.
 | Màn 4 | Bán chạy | Sonnet | ✅ Đã pass | 25/12 | `dea9b706`: tsc, eslint sạch; Doanh thu = Tổng bán − Tổng trả − Chiết khấu ở mọi dòng |
 | Màn 5 | Tồn kho theo sản phẩm | Sonnet | ✅ Đã pass | 25/12 | `90afd773`: tsc, eslint sạch; xem 1512, 375 |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | vitest 928/928; 1512, 768, 375; 1 ngày, 30 ngày, không số, lỗi, kỳ dài; thiếu 6 kiểu quyền; ảnh ở `bang-chung/bao-cao/` |
-| BC-1 | Lưu giá vốn lúc giao xong | Opus | 🔄 Đang làm | 25/12 | Pull request 71: reviewer ĐẠT, chờ CI |
-| BC-2 | Doanh thu theo ngày, tháng | Opus | ⬜ Chưa |  |  |
-| BC-3 | Bán chạy | Opus | ⬜ Chưa |  |  |
-| BC-4 | Trạng thái; Kênh bán và nguồn | Opus | ✅ Đã pass | 25/12 | Pull request 60: reviewer ĐẠT, CI xanh; đã gộp. Chưa đo kỳ 366 ngày |
+| BC-1 | Lưu giá vốn lúc giao xong | Opus | ✅ Đã pass | 25/12 | Pull request 71: reviewer ĐẠT, CI xanh; đã gộp |
+| BC-2 | Doanh thu theo ngày, tháng | Opus | ✅ Đã pass | 25/12 | Pull request 107: reviewer ĐẠT, CI xanh; đã gộp. Đổi hàng theo Nhanh: pull request 132. Phí trả hàng: pull request 176 đã gộp 27/12, reviewer ĐẠT; lên máy chủ dev 27/12 (`df93b03e0`), hai phiếu trả thử có phí khớp số tính tay. Đo tốc độ 27/12 (`TestSalesReportsPerf`, lần chậm nhất, kỳ 366 ngày): 100 đơn mỗi ngày 1,3 giây; 685 đơn mỗi ngày 16,5 giây |
+| BC-3 | Bán chạy | Opus | ✅ Xong | 26/12 | Pull request 130 đã gộp, CI xanh (`TestSellers_SumEqualsRevenue`, `TestSellersAPI_CostHidden`); reviewer ĐẠT ở `ba7a7a195`, trước lần sửa luật SQL cuối. Kỳ 366 ngày: 0,9 giây (100 đơn mỗi ngày), 10,8 giây (685 đơn mỗi ngày) |
+| BC-4 | Trạng thái; Kênh bán và nguồn | Opus | ✅ Đã pass | 25/12 | Pull request 60: reviewer ĐẠT, CI xanh; đã gộp. Kỳ 366 ngày: 0,2 giây (100 đơn mỗi ngày), 2,7 giây (685 đơn mỗi ngày) |
 | BC-5 | Tồn kho: tìm theo tên, giá trị | Sonnet | ✅ Đã pass | 25/12 | Pull request 63: reviewer ĐẠT, CI xanh; gộp cùng dòng này. Chưa đo tốc độ tìm theo tên |
-| Màn 7 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
+| Màn 7 | Nối API thật | Sonnet | ✅ Đã pass | 26/12 | Pull request 152 đã gộp, CI xanh: 5 màn gọi API thật, mỗi báo cáo mở theo khóa quyền riêng; tsc, eslint sạch, vitest 316 test đạt; tự xem 1512, 375 bằng dữ liệu giả. Máy chủ dev 27/12 (`037d2f5e`): 51 đơn có sẵn, đối 5 báo cáo với database, khớp; bấm số ra đúng 7 và 27 đơn; kỳ 1 năm dưới 0,2 giây (mới 51 đơn). Chưa kiểm: Lợi nhuận (đơn cũ chưa có giá vốn), so một tháng với Nhanh, từng vai trò, tốc độ khi nhiều đơn |
 | Việc 8, 9, 10 | Xuất Excel, In; báo cáo khác |  | 🔒 Khóa |  |  |
 
 ## Khuyến mãi
@@ -89,14 +90,14 @@ Plan: `khuyen-mai-man-hinh.md`, `khuyen-mai-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Danh sách coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Thêm, sửa coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 3 | Xem một coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Menu, tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| KM-1 | Số lần sử dụng, tự nhập nhiều mã | Opus | ⬜ Chưa |  |  |
-| KM-2 | Sửa, tắt, xóa một đợt | Opus | ⬜ Chưa |  |  |
-| KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ⬜ Chưa |  |  |
-| Màn 5 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
+| Màn 1 | Danh sách coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 2 | Thêm, sửa coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 3 | Xem một coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 4 | Menu, tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| KM-1 | Số lần sử dụng, tự nhập nhiều mã | Opus | ✅ Đã pass | 25/12 | Pull request 72: `reviewer` ĐẠT, CI xanh, đã gộp |
+| KM-2 | Sửa, tắt, xóa một đợt | Opus | ✅ Đã pass | 25/12 | Pull request 85: `reviewer` ĐẠT, CI xanh, đã gộp |
+| KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ✅ Đã pass | 25/12 | Pull request 120: `reviewer` ĐẠT, CI xanh, đã gộp |
+| Màn 5 | Nối API thật | Opus | ✅ Đã pass | 25/12 | tsc, eslint sạch; vitest 64 test đạt; trọn luồng với máy chủ thật ở `TestCouponFlow_ScreenToOrder` (CI); tự bấm trên dữ liệu giả ở 1512, xem 768, 375. Nghiệm thu với máy chủ thật 27/12: đạt 27 bước, [lượt chạy 52109965838](https://github.com/quyenld37/elimaz-crm/actions/runs/52109965838) |
 | Việc 6 | Chiến dịch giảm giá website |  | 🔒 Khóa |  |  |
 | Việc 7 | Flash sale |  | 🔒 Khóa |  |  |
 | Việc 8 | Quà sinh nhật |  | 🔒 Khóa |  |  |
@@ -110,14 +111,14 @@ Plan: `cai-dat-man-hinh.md`, `cai-dat-may-chu.md`. Số việc theo plan module;
 |---|---|---|---|---|---|
 | Màn 1 | Trang Cài đặt và menu | Sonnet | ✅ Đã pass | 25/12 | Commit `f5dc26c4`: tsc, eslint sạch; vitest 149 test đạt; điều phối xem ảnh 1512, 375 |
 | Màn 3 | Đơn hàng và vận chuyển, phí ship báo khách | Sonnet | ✅ Đã pass | 25/12 | Commit `de1369f4`: tsc, eslint sạch; vitest 250 test đạt; bấm thử phí ship, SPX, form đơn; điều phối xem ảnh 1512, 375 |
-| Màn 4 | Cài đặt chung | Sonnet | 🔄 Đang làm | 25/12 | `feat/cai-dat-man-hinh-2512` |
-| Màn 5 | Mẫu in | Opus | ⬜ Chưa |  |  |
-| Màn 6 | Nguồn đơn hàng | Sonnet | ⬜ Chưa |  |  |
-| Màn 7 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| CD-1 | Thông tin shop | Sonnet | 🔄 Đang làm | 25/12 | Pull request 81: reviewer ĐẠT, chờ CI |
-| CD-2 | Phí ship báo khách | Opus | 🔄 Đang làm | 25/12 | `feat/cd-2-phi-ship-2512` |
-| CD-3 | Mẫu in và lịch sử | Opus | ⬜ Chưa |  |  |
-| Màn 8 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
+| Màn 4 | Cài đặt chung | Sonnet | ✅ Đã pass | 25/12 | Commit `4b4a5abe`: tsc, eslint sạch; vitest 253 test đạt; bấm thử lưu, lỗi, 409, in phiếu; điều phối xem ảnh 1512, 375 |
+| Màn 5 | Mẫu in | Opus | ✅ Đã pass | 25/12 | Commit `238d61a6`: tsc, eslint sạch; vitest 278 test đạt; 6 mẫu gốc đi rồi về đúng chuỗi trên Chrome, Safari (WebKit); điều phối xem ảnh 1512, 375. Chưa in ra máy in thật |
+| Màn 6 | Nguồn đơn hàng | Sonnet | ✅ Đã pass | 25/12 | Commit `b984dbc5`: tsc, eslint sạch; vitest 290 test đạt; thêm nguồn giữa lúc lên đơn không mất ô nào; điều phối xem ảnh 1512, 375 |
+| Màn 7 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Commit `d481e5aa`, `3def06a4`: tsc, eslint sạch; vitest 1089 test đạt; trọn luồng ở 1512, 768, 375; ảnh ở `docs/plan/bang-chung/cai-dat/` |
+| CD-1 | Thông tin shop | Sonnet | ✅ Đã pass | 25/12 | Pull request 81: reviewer ĐẠT, CI xanh; đã gộp |
+| CD-2 | Phí ship báo khách | Opus | ✅ Đã pass | 25/12 | Pull request 87: reviewer ĐẠT, CI xanh; đã gộp |
+| CD-3 | Mẫu in và lịch sử | Opus | ✅ Đã pass | 25/12 | Pull request 97: reviewer ĐẠT, CI xanh; đã gộp |
+| Màn 8 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | Pull request 136: CI xanh, đã gộp; vitest 1171 test đạt; trọn luồng trên bản giả ở 1512, 768, 375. Chưa chạy với máy chủ thật, SPX thật |
 | Việc 10 | Nhật ký thao tác, Việc nền lỗi |  | 🔒 Khóa |  |  |
 | Việc 11 | Các mục máy chủ chưa có gì |  | 🔒 Khóa |  |  |
 
@@ -127,22 +128,22 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Thiếu quyền thì ẩn | Sonnet | 🔄 Đang làm | 25/12 | Nhánh `feat/phan-quyen-man-hinh-2512` |
-| Màn 2 | Tab Nhân viên | Sonnet | ⬜ Chưa |  |  |
-| Màn 3 | Tab Phân quyền nhóm | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Tab Phân quyền từng người | Sonnet | ⬜ Chưa |  |  |
-| Màn 5 | Tab Phân quyền xem dữ liệu | Sonnet | ⬜ Chưa |  |  |
-| Màn 6 | Đăng nhập, Sửa thông tin tài khoản | Sonnet | ⬜ Chưa |  |  |
-| Màn 7 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | 🔄 Đang làm | 25/12 | Nhánh `feat/pq-1-tach-khoa-ban-hang-2512` |
-| PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | ⬜ Chưa |  |  |
-| PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | ⬜ Chưa |  |  |
-| PQ-4 | API bảng tích, quyền riêng | Opus | ⬜ Chưa |  |  |
-| PQ-5 | Giới hạn xem đơn | Opus | ⬜ Chưa |  |  |
+| Màn 1 | Thiếu quyền thì ẩn | Sonnet | ✅ Đã pass | 25/12 | Commit `698c0a95` đến `41fb472a`; tsc, eslint sạch; vitest 1040 test đạt; điều phối xem ảnh 4 tài khoản ở 1512, 375. Làm cả Đơn hàng và Khách hàng. Chưa kiểm máy chủ thật |
+| Màn 2 | Tab Nhân viên | Sonnet | ✅ Đã pass | 25/12 | Commit `be9f6717`; tsc, eslint sạch; vitest 1049 test đạt; điều phối xem ảnh 1512, 375 (thêm, sửa, khóa, đặt lại mật khẩu, 409, lỗi, rỗng). Chưa kiểm 768, máy chủ thật |
+| Màn 3 | Tab Phân quyền nhóm | Sonnet | ✅ Đã pass | 25/12 | Commit `90cb5bc8`; tsc, eslint sạch; vitest 1089 test đạt; đủ 438 dòng, Giám đốc 175 ô, Thủ kho 103 ô; mở tab khoảng 0,2 giây; điều phối xem ảnh 1512, 375. Chưa kiểm 768, bàn phím, máy chủ thật |
+| Màn 4 | Tab Phân quyền từng người | Sonnet | ✅ Đã pass | 25/12 | Commit `e19c8fb2`, `b6dc708d` (copy đơn khi thiếu quyền sửa giá); tsc, eslint sạch; vitest 1102 test đạt; thử lại ca Thủ kho chỉ còn quyền in; điều phối xem ảnh 1512, 375. Chưa kiểm 768, nút Back khi đang sửa, máy chủ thật |
+| Màn 5 | Tab Phân quyền xem dữ liệu | Sonnet | ✅ Đã pass | 25/12 | Commit `d8fcc848`; tsc, eslint sạch; vitest 1142 test đạt; lặp đúng ba phép thử của Nhanh trên dữ liệu giả; điều phối xem ảnh 1512, 375. Chưa kiểm 768, đơn chỉ đọc đã gửi hãng, máy chủ thật |
+| Màn 6 | Đăng nhập, Sửa thông tin tài khoản | Sonnet | ✅ Đã pass | 25/12 | Commit `aac1c454`, dọn mã trùng `7b9278ce`; tsc, eslint, build sạch; vitest 1237 test đạt; jscpd 0 đoạn trùng; hết phiên khi đang gõ đơn không mất chữ; điều phối xem ảnh 1512, 375. Chưa kiểm 768, Safari, máy chủ thật |
+| Màn 7 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 26/12 | Pull request 149 đã gộp (`7536a95b`): Màn 1 đến 7, CI xanh; vitest 1337 test đạt. **Chủ shop chốt giao diện 26/12**, ba chỗ sửa kèm theo đã xong. Màn Nhân viên chưa chạy được với máy chủ thật tới Màn 8 |
+| PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | ✅ Đã pass | 25/12 | Pull request 88 đã gộp (`91bcb7c1`): 14 khóa mới gồm quyền sửa giá bán; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
+| PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | ✅ Đã pass | 25/12 | Pull request 133 đã gộp (`ddbd59b3`): 24 khóa mới; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
+| PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | ✅ Đã pass | 26/12 | Pull request 142 đã gộp (`4aff5afb`): migration 0833; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa chạy thử đường lui (ADR-50), phải làm trước deploy |
+| PQ-4 | API bảng tích, quyền riêng | Opus | ✅ Đã pass | 27/12 | Pull request 155 đã gộp (`7110a18a`): CI xanh, 8/8 phần test; reviewer ĐẠT. Kế toán tích sẵn "Danh sách đơn đặt hàng" |
+| PQ-5 | Giới hạn xem đơn | Opus | 🔄 Đang làm | 27/12 | Pull request 182: reviewer ĐẠT, chờ CI |
 | PQ-6 | Che SĐT | Opus | ⬜ Chưa |  |  |
-| PQ-7 | Mật khẩu, phiên đăng nhập | Opus | ⬜ Chưa |  |  |
-| PQ-8 | Tạo tài khoản, chuyển cách đăng nhập | Opus | ⬜ Chưa |  |  |
-| Màn 8 | Nối API thật, chạy thử | Sonnet | ⬜ Chưa |  |  |
+| PQ-7 | Mật khẩu, phiên đăng nhập | Opus | ✅ Đã pass | 27/12 | Pull request 169 đã gộp (`081a9330`): CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa bật, bật thật ở PQ-8 cần OK deploy |
+| PQ-8 | Tạo tài khoản, đổi mật khẩu, chuyển cách đăng nhập | Opus | 🔄 Đang làm | 27/12 | Nhánh `feat/pq-8-tai-khoan-2712` |
+| Màn 8 | Nối API thật, chạy thử | Sonnet | 🔄 Đang làm | 27/12 | Đợt 1 đã gộp ở pull request 167 (`24d5a2ed`): nhân viên, bảng tích, quyền riêng. Đợt 2 chờ PQ-5, PQ-6, PQ-8 |
 
 ## Hộp chat
 
@@ -150,20 +151,20 @@ Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| HC-1 | ADR Pancake | Opus | ⬜ Chưa |  | Đọc thật một page Zalo OA |
-| Màn 1 | Khung ba cột, danh sách hội thoại | Sonnet | ⬜ Chưa |  | |
-| Màn 2 | Đọc và trả lời | Opus | ⬜ Chưa |  | |
-| Màn 3 | Tab Thông tin | Sonnet | ⬜ Chưa |  | |
-| Màn 5 | Bình luận | Sonnet | ⬜ Chưa |  | |
-| Màn 6 | Mẫu trả lời, nhãn | Sonnet | ⬜ Chưa |  | |
-| Màn 7 | Kênh kết nối, menu | Sonnet | ⬜ Chưa |  | |
-| Màn 4 | Tab Tạo đơn | Opus | ⬜ Chưa |  | Chờ các nhánh sửa `OrderForm.tsx` gộp |
-| Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  | |
-| HC-2 | Lọc nền tảng, khối Đơn chưa xác nhận | Sonnet | ⬜ Chưa |  | |
+| HC-1 | ADR Pancake | Opus | ⬜ Chưa |  | Đọc thật một page Zalo OA: chủ shop 25/12 cho để tới lúc nối API; HC-2 đến HC-5 chờ, chưa mở pull request |
+| Màn 1 | Khung ba cột, danh sách hội thoại | Sonnet | ✅ Đã pass | 25/12 | Commit `f44e6cef`: tsc, eslint sạch; vitest 171 test đạt; điều phối xem ảnh 1512, 900, 375. Chủ shop 25/12: ba cột từ 1360, sửa cùng Màn 2 |
+| Màn 2 | Đọc và trả lời | Opus | ✅ Đã pass | 25/12 | Commit `4fce9ccf`, `37669332`, `e02dd4bc`: tsc, eslint sạch; vitest 213 test đạt; bấm thử luồng chữ 41/41 ở 1512, 900, 375; ba cột từ 1360. Khóa: Ảnh/Video chờ HC-5, Mẫu chờ Màn 6. Còn: chưa có nút Đăng xuất nên bản nháp chỉ xóa khi người khác đăng nhập cùng tab |
+| Màn 3 | Tab Thông tin | Sonnet | ✅ Đã pass | 25/12 | Commit `cb668182`, `7d77a1d6`: tsc, eslint sạch; vitest inbox và qa 113 test đạt; bấm thử 34/34 ở 1512, 1280, 375; thiếu quyền xem khách, xem đơn thì ẩn, máy chủ cũng chặn (HC-2). Nhắc việc quá 200 dòng có thể sót |
+| Màn 5 | Bình luận | Sonnet | ✅ Đã pass | 25/12 | Commit `9d36022f`, `d0ade5e8`: tsc, eslint sạch; vitest inbox và qa 130 test đạt; bấm thử 66/66 ở 1512, 1280, 375. Khóa: Nhắn riêng chờ HC-3, Ẩn bình luận |
+| Màn 6 | Mẫu trả lời, nhãn | Sonnet | ✅ Đã pass | 25/12 | Commit `21db71a4`, `2ca4a8d0`: tsc, eslint sạch; vitest 287 test đạt; bấm thử 140/140 ở 1512 và 1280, 119/119 ở 375. Khóa: ảnh trong mẫu |
+| Màn 7 | Kênh kết nối, menu | Sonnet | ✅ Đã pass | 25/12 | Commit `b9769793`: tsc, eslint sạch; vitest cả bộ 1260 test đạt; bấm thử 71/71 ở 1512, 1280, 375. Khóa: Thêm trang. Bật gửi thật đi qua `goLivePage`, cần `channel.golive` (chủ shop, quản lý) |
+| Màn 4 | Tab Tạo đơn | Opus | ✅ Đã pass | 27/12 | Commit `5f972d42`: tsc, eslint sạch; vitest cả bộ 1485 test đạt; bấm thử 52/52 ở 1512 và 1280, 51/51 ở 375; Thêm, Sửa, Copy ở màn Đơn hàng vẫn như cũ |
+| Màn 8 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 27/12 | Commit `743c3cfb`: bốn luồng đạt ở 1512, 768, 375 bằng dữ liệu giả; tsc, eslint sạch; vitest cả bộ 1486 test đạt; sửa 4 lỗi; gói 35 ảnh ở `bang-chung/hop-chat/` trên nhánh `feat/hop-chat-man-hinh-2512` |
+| HC-2 | Lọc nền tảng, khối Đơn chưa xác nhận | Sonnet | 🔄 Đang làm | 25/12 | Commit `3cc5522a` (reviewer ĐẠT), `7f94e120` (chặn chỉ số, đơn theo quyền; reviewer ĐẠT), build và test thuần đạt; chờ HC-1 rồi mở pull request, test database chưa chạy |
 | HC-3 | Nhắn riêng người bình luận | Opus | ⬜ Chưa |  | Gọi thật: chủ shop OK riêng |
 | HC-4 | Thẻ bài viết | Sonnet | ⬜ Chưa |  | |
 | HC-5 | Gửi ảnh, video thẳng qua Pancake | Opus | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng |
-| Màn 9 | Nối API thật, mở gửi tin thật | Sonnet | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng |
+| Màn 9 | Nối API thật, mở gửi tin thật | Sonnet | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng. Sửa trước khi mở gửi: Tắt gửi thật (`setChannelSendMode`) không tắt quy tắc tự động, bật lại là chạy tiếp; ngắt rồi nối lại vẫn giữ chế độ gửi thật |
 | Màn 9b | Gỡ luồng cũ trên giao diện | Sonnet | ⬜ Chưa |  | Chủ shop OK danh sách xóa |
 | Việc 10 | Khách chưa trả lời |  | 🔒 Khóa |  | |
 | Việc 11 | Tự động |  | 🔒 Khóa |  | |
@@ -174,16 +175,42 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`. Các dòng xếp theo thứ tự làm
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| CTV-1 | Test 5 đường tiền chưa có test | Opus | ⬜ Chưa |  | |
-| Màn 1 | Danh sách, thêm CTV, menu | Sonnet | ⬜ Chưa |  | |
-| Màn 2 | Hồ sơ CTV | Sonnet | ⬜ Chưa |  | |
-| Màn 3 | Thông tin nhận tiền | Opus | ⬜ Chưa |  | |
-| Màn 4 | Sổ hoa hồng, Cần xem | Sonnet | ⬜ Chưa |  | |
-| Màn 5 | Kỳ chi | Opus | ⬜ Chưa |  | |
-| Màn 6 | Cài đặt CTV | Sonnet | ⬜ Chưa |  | |
-| Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  | |
-| CTV-2 | Điều kiện duyệt hoa hồng | Opus | ⬜ Chưa |  | |
-| CTV-3 | Xóa bằng cờ, đăng ký lại | Opus | ⬜ Chưa |  | |
-| CTV-4 | Lọc nhóm, lọc Đã xóa, tổng số dòng | Sonnet | ⬜ Chưa |  | |
+| CTV-1 | Test 5 đường tiền chưa có test | Opus | ✅ Đã pass | 25/12 | Pull request 95: reviewer ĐẠT, CI xanh; đã gộp |
+| Màn 1 | Danh sách, thêm CTV, menu | Sonnet | ✅ Đã pass | 25/12 | Commit `4f2485f8`: tsc, eslint sạch; vitest 135 test đạt; điều phối xem ảnh 1512, 375. Menu: Báo cáo CTV đứng sau Cài đặt CTV, khác thứ tự plan |
+| Màn 2 | Hồ sơ CTV | Sonnet | ✅ Đã pass | 25/12 | Commit `81230b99`, `b477e9e1`: vitest 150 test đạt, bấm thử 24/24. Nút Sửa thông tin (chủ shop chốt 25/12): commit `3720fb2f0`; điều phối xem ảnh 1512, 375 |
+| Màn 3 | Thông tin nhận tiền | Opus | ✅ Đã pass | 25/12 | Commit `24bb6c2d2`: tsc, eslint sạch; vitest 169 test đạt, có test số đầy đủ không còn trong trang và bộ đệm; điều phối xem ảnh 1512, 375 |
+| Màn 4 | Sổ hoa hồng, Cần xem | Sonnet | ✅ Đã pass | 25/12 | Commit `333fc83d6`: tsc, eslint sạch; vitest 187 test đạt; điều phối xem ảnh 1512, 375. Tên quy tắc trong ngăn kéo chờ CTV-4 |
+| Màn 5 | Kỳ chi | Opus | ✅ Đã pass | 25/12 | Commit `9c1a65b28`: tsc, eslint sạch; vitest 263 test đạt, có test bấm nhiều lần chỉ ghi một; điều phối xem ảnh 1512, 375 |
+| Màn 6 | Cài đặt CTV | Sonnet | ✅ Đã pass | 27/12 | Commit `8a93192fa`, `e6ba57c90`: tsc, eslint sạch; vitest 241 test đạt; agent bấm tới bước cuối 17 ca ở 1512, 375; điều phối xem ảnh |
+| Màn 8 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 27/12 | Commit `f7d3d45ba`: bốn luồng đạt ở 1512, 768, 375 bằng dữ liệu giả, cộng tay khớp từng đồng (`docs/plan/bang-chung/ctv/README.md` trên nhánh màn hình). Chưa chạy API thật; chờ chủ shop chốt giao diện |
+| CTV-2 | Điều kiện duyệt hoa hồng | Opus | ✅ Đã pass | 25/12 | Pull request 114 đã gộp: reviewer ĐẠT, CI xanh |
+| CTV-5 | Lưu lý do "Không tính", giữ khoản chi lỗi khi hủy kỳ (thêm ngoài plan, chủ shop duyệt 25/12) | Opus | ✅ Đã pass | 25/12 | Pull request 119 đã gộp: reviewer ĐẠT, CI xanh |
+| CTV-3 | Xóa bằng cờ, đăng ký lại | Opus | ✅ Đã pass | 25/12 | Pull request 105: reviewer ĐẠT, CI xanh; đã gộp |
+| CTV-4 | Lọc nhóm, lọc Đã xóa, tổng số dòng | Sonnet | ✅ Đã pass | 25/12 | Pull request 131 đã gộp: reviewer ĐẠT, CI xanh |
+| CTV-6 | Lưu lý do duyệt thông tin nhận tiền, tổng thuế kỳ chi (thêm ngoài plan, chủ shop duyệt 26/12) | Opus | 🔄 Đang làm | 27/12 | Pull request 143: reviewer ĐẠT, chờ CI |
 | Màn 9 | Nối API thật, chạy kỳ thử | Opus | ⬜ Chưa |  | |
 | Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  | |
+
+## Website
+
+Plan: `website-man-hinh.md`, `website-may-chu.md`. Hai làn chạy song song.
+
+**Chưa làm:** chủ shop duyệt plan 27/12 và dặn chưa bắt đầu. Không phiên nào lấy task ở đây tới khi chủ shop báo.
+
+| Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
+|---|---|---|---|---|---|
+| Màn 1 | Menu, danh sách website, khung | Sonnet | ⬜ Chưa |  |  |
+| Màn 2 | Banner trang chủ | Opus | ⬜ Chưa |  |  |
+| Màn 3 | Bộ phối | Opus | ⬜ Chưa |  |  |
+| Màn 4 | Hãng giao | Sonnet | ⬜ Chưa |  |  |
+| Màn 5 | Nhận đơn | Sonnet | ⬜ Chưa |  |  |
+| Màn 6 | Cài đặt website | Sonnet | ⬜ Chưa |  |  |
+| Màn 7 | Khóa kết nối | Opus | ⬜ Chưa |  |  |
+| Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
+| WS-1 | Bảng website, khóa gắn website, quyền | Opus | ⬜ Chưa |  |  |
+| WS-2 | Banner, bộ phối, hãng giao, nhận đơn theo website | Opus | ⬜ Chưa |  |  |
+| WS-3 | Đơn ghi website | Opus | ⬜ Chưa |  |  |
+| WS-4 | Cài đặt website | Sonnet | ⬜ Chưa |  |  |
+| Màn 9 | Nối API thật | Sonnet | ⬜ Chưa |  | Chạy lệnh chép dữ liệu trên máy chủ: chủ shop OK riêng |
+| Việc 10 | Website chuyển sang lấy dữ liệu từ CRM |  | 🔒 Khóa |  |  |
+| Việc 11 | Website thứ hai, các khối khác |  | 🔒 Khóa |  |  |

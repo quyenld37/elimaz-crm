@@ -60,3 +60,16 @@ func CheckSeller(ctx context.Context, tx pgx.Tx, seller uuid.UUID, kind ScopeKin
 	}
 	return nil
 }
+
+// RefundOrders trả đơn của nghĩa vụ hoàn mã id, rỗng khi không có. Lớp HTTP dùng để xét giới hạn xem đơn (PR PQ-5) trước
+// CheckSeller.
+func RefundOrders(ctx context.Context, tx pgx.Tx, id uuid.UUID) ([]uuid.UUID, error) {
+	head, err := store.New(tx).RefundObligationOrder(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("đọc đơn của nghĩa vụ hoàn: %w", err)
+	}
+	return []uuid.UUID{head.OrderID}, nil
+}

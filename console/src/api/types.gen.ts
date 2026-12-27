@@ -23,6 +23,10 @@ export type Error = {
      */
     ownerId?: string;
     /**
+     * Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
+     */
+    affiliateId?: string;
+    /**
      * Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước
      */
     blockingMergeId?: string;
@@ -58,11 +62,11 @@ export type Error = {
      */
     orderCode?: string;
     /**
-     * Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172)
+     * Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172); vắng khi mọi nháp đều ngoài giới hạn xem đơn của người gọi (PQ-5)
      */
     drafts?: Array<LiveDraftRef>;
     /**
-     * Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161)
+     * Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161); print_template_keyword — từ khóa sai; print_template_unsafe — thẻ, thuộc tính, kiểu chữ không được phép (CD-3)
      */
     name?: string;
     assignee?: Actor;
@@ -90,6 +94,7 @@ export type Error = {
      * Chỉ có ở category_in_use — số danh mục con đang dùng
      */
     children?: number;
+    role?: PermissionMatrixRole;
     /**
      * Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task 263)
      */
@@ -129,13 +134,47 @@ export type Grant = {
     scope: Scope;
 };
 
+export type LoginRequest = {
+    username: string;
+    password: string;
+};
+
+export type LoginSessionList = {
+    sessions: Array<LoginSession>;
+};
+
+export type LoginSession = {
+    id: string;
+    /**
+     * Phiên của chính yêu cầu này
+     */
+    current: boolean;
+    /**
+     * Địa chỉ lúc đăng nhập; không có khi máy chủ không biết
+     */
+    ip?: string;
+    createdAt: string;
+    /**
+     * Có thể trễ tối đa 5 phút
+     */
+    lastSeenAt: string;
+    expiresAt: string;
+};
+
 export type Me = {
+    /**
+     * Chỉ có khi máy chủ nhận đăng nhập bằng mật khẩu (STAFF_AUTH=password)
+     */
+    authMode?: 'password';
     userId: string;
     email: string;
     /**
-     * Chỉ grant có hiệu lực; quyền quản trị gán theo kho, theo Page nằm ở warnings (Task 315)
+     * Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn shop (ADR-50)
      */
     grants: Array<Grant>;
+    /**
+     * Không còn cảnh báo nào (ADR-50); luôn rỗng
+     */
     warnings?: Array<ScopeWarning>;
 };
 
@@ -170,13 +209,41 @@ export type StaffMember = {
     status: 'active' | 'locked';
     version: number;
     createdAt: string;
+    /**
+     * Nhóm quyền; null là chưa xếp nhóm
+     */
+    roleKey: string | null;
+    /**
+     * Các kho được giao; null là toàn shop
+     */
+    warehouseIds: Array<string> | null;
+    /**
+     * Có quyền riêng, không theo nhóm
+     */
+    hasOwnPermissions: boolean;
+    isOwner: boolean;
+    /**
+     * Dạng cũ của roleKey và warehouseIds; rỗng khi chưa xếp nhóm
+     */
     grants: Array<StaffGrant>;
+    /**
+     * Không còn cảnh báo nào (ADR-50); luôn rỗng
+     */
     warnings?: Array<ScopeWarning>;
 };
 
 export type CreateStaffRequest = {
     email: string;
     displayName: string;
+};
+
+export type SetStaffAccessRequest = {
+    roleKey: string;
+    /**
+     * Các kho được giao; null là toàn shop
+     */
+    warehouseIds: Array<string> | null;
+    version: number;
 };
 
 export type ReplaceGrantsRequest = {
@@ -228,15 +295,128 @@ export type Role = {
     name: string;
     status: 'active' | 'archived';
     /**
-     * Vai trò mẫu đã bị sửa hoặc vai trò tự tạo; bản cập nhật sau không tự thêm quyền vào
+     * Nhóm đã bị shop sửa; bản cập nhật sau không tự thêm quyền vào
      */
     customized: boolean;
     version: number;
     /**
-     * Số nhân viên đang hoạt động có ít nhất một gán của vai trò này
+     * Số nhân viên đang hoạt động ở nhóm này
      */
     holderCount: number;
     permissions: Array<string>;
+    /**
+     * Nhóm có cột trên bảng Phân quyền nhóm
+     */
+    hasColumn: boolean;
+};
+
+export type StaffBasic = {
+    id: string;
+    displayName: string;
+    /**
+     * Nhóm quyền; null là chưa xếp nhóm
+     */
+    roleKey: string | null;
+    hasOwnPermissions: boolean;
+    isOwner: boolean;
+    status: 'active' | 'locked';
+};
+
+export type PermissionMatrix = {
+    rows: Array<PermissionMatrixRow>;
+    /**
+     * 14 nhóm có cột, đúng thứ tự cột, rồi Nhân viên vận chuyển (hasColumn false); không có Chủ
+     */
+    roles: Array<PermissionMatrixRole>;
+};
+
+export type PermissionMatrixRow = {
+    id: string;
+    parentId: string | null;
+    /**
+     * 1: module, 2: nhóm chức năng, 3: chức năng (chỉ cấp này tích được)
+     */
+    level: number;
+    name: string;
+    state: 'ready' | 'waiting' | 'locked';
+};
+
+export type PermissionMatrixRole = {
+    key: string;
+    name: string;
+    version: number;
+    ticked: Array<string>;
+    /**
+     * Nhóm có cột trên bảng Phân quyền nhóm
+     */
+    hasColumn: boolean;
+};
+
+export type ViewLimits = {
+    /**
+     * Mọi nhóm (trừ Chủ) chỉ thấy đơn do mình tạo
+     */
+    ownOrders: boolean;
+    /**
+     * Chỉ thấy đơn trong n ngày gần nhất, tính cả hôm nay; null là không giới hạn ngày
+     */
+    ownOrdersDays: number | null;
+    /**
+     * Bật riêng theo nhóm (khóa nhóm)
+     */
+    byRole: {
+        [key: string]: ViewLimitRole;
+    };
+    /**
+     * Nhóm Nhân viên bán hàng chỉ thấy đơn gắn cho mình
+     */
+    salesAssignedOnly: boolean;
+    /**
+     * Đọc được chi tiết đơn ngoài phạm vi, không sửa được
+     */
+    openOtherOrders: boolean;
+    version: number;
+};
+
+export type ViewLimitRole = {
+    on: boolean;
+    /**
+     * null là lấy ownOrdersDays
+     */
+    days: number | null;
+};
+
+export type SetRoleFunctionRequest = {
+    on: boolean;
+    version: number;
+};
+
+export type StaffPermissions = {
+    /**
+     * Các dòng quyền riêng đang tích; null là theo nhóm, rỗng là không quyền nào
+     */
+    own: Array<string> | null;
+    /**
+     * Các dòng của nhóm người đó; rỗng khi chưa xếp nhóm
+     */
+    role: Array<string>;
+    /**
+     * version của nhân viên (StaffMember.version)
+     */
+    version: number;
+    /**
+     * Khóa quyền riêng đang có hiệu lực mà không dòng nào ở own thể hiện (người chuyển từ mô hình cũ). Lưu lại quyền riêng thì mất
+     */
+    extraKeys: Array<string>;
+    /**
+     * Khóa kèm của các dòng ở own mà người này chưa có (người chuyển từ mô hình cũ). Lưu lại quyền riêng thì có thêm
+     */
+    missingKeys: Array<string>;
+};
+
+export type SetStaffPermissionsRequest = {
+    ticked: Array<string>;
+    version: number;
 };
 
 export type CreateRoleRequest = {
@@ -535,10 +715,15 @@ export type CreateOrderRequest = {
      * Bỏ trống → kho chính. Kho (kể cả kho chính) phải nằm trong phạm vi order.create của người gọi (gán toàn shop hoặc theo đúng kho đó), không thì 403 forbidden (Task 411, docs/quyen.md)
      */
     warehouseId?: string;
+    /**
+     * Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422 source_order_not_found. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
+     */
+    copiedFromOrderId?: string;
     items: Array<{
         variantId: string;
         qty: number;
         lineDiscount?: Money;
+        unitPrice?: Money;
     }>;
     shipAddress?: ShipAddress;
     shippingFee: Money;
@@ -582,6 +767,24 @@ export type ShipAddress = {
 };
 
 export type Order = {
+    /**
+     * Đơn ngoài phạm vi xem của người gọi (giới hạn xem đơn), chỉ đọc; chỉ getOrder trả, vắng là không giới hạn
+     */
+    readOnly?: boolean;
+    /**
+     * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+     */
+    kind?: 'customer_return';
+    /**
+     * Đơn gốc của đơn trả hàng
+     */
+    sourceOrderId?: string;
+    sourceOrderCode?: string;
+    collectAmount?: SignedMoney;
+    /**
+     * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+     */
+    returnOrders?: Array<OrderRef>;
     id: string;
     code: string;
     status: OrderStatus;
@@ -594,11 +797,13 @@ export type Order = {
     items: Array<OrderItem>;
     version?: number;
     label?: OrderLabel;
+    labelBefore?: OrderLabel;
     pendingReason?: PendingReason;
     warnings?: Array<OrderWarning>;
     customer?: OrderCustomer;
     shipAddress?: Address;
     addressComplete?: boolean;
+    suggestedAddress?: Address;
     warehouseId?: string;
     channel?: string;
     trafficSourceId?: string;
@@ -645,6 +850,10 @@ export type OrderItem = {
     lineDiscount?: Money;
     allocatedOrderDiscount?: Money;
     thumbnail?: ProductCover;
+    /**
+     * Khối lượng một cái, gram (bảng sản phẩm ở tab In và đóng gói); chỉ getOrder điền, biến thể chưa nhập khối lượng thì bỏ
+     */
+    weightGrams?: number;
 };
 
 /**
@@ -2704,6 +2913,14 @@ export type VariantSearchHit = {
      */
     sellable: boolean;
     saleStatus: ProductStatus;
+    /**
+     * Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu chưa có ảnh
+     */
+    thumbnail?: ProductCover;
+    /**
+     * Có thể bán ở kho warehouseId, có thể âm; vắng khi không gửi kho hay không có quyền xem kho
+     */
+    available?: number;
 };
 
 /**
@@ -3301,7 +3518,7 @@ export type StocktakeShortage = {
     variantId: string;
     available: number;
     /**
-     * Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406)
+     * Đơn đang giữ biến thể này mà chưa đi giao (theo thứ tự giữ hàng) — hãng lấy hàng sẽ bị chặn (stock_short) tới khi điều chỉnh tồn, đổi kho hay hủy đơn (Task 406); đơn nhân viên lên được vượt tồn nên không bị chặn
      */
     orders: Array<StocktakeShortOrder>;
 };
@@ -3447,7 +3664,7 @@ export type Note = {
 export type TimelineItem = {
     at: string;
     /**
-     * Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return.
+     * Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn.
      */
     kind: string;
     refId: string;
@@ -3587,7 +3804,7 @@ export type SoftDeleteRequest = {
 };
 
 /**
- * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil
+ * Một mục trong "Đã xóa" (Task 570, HV23); khôi phục được tới restoreUntil. Dùng chung cho mẫu, khách, nhà cung cấp; cover chỉ có ở listDeletedProducts.
  */
 export type DeletedItem = {
     id: string;
@@ -3596,6 +3813,7 @@ export type DeletedItem = {
      */
     code?: string;
     name: string;
+    cover?: ProductCover;
     version: number;
     deletedAt: string;
     restoreUntil: string;
@@ -3857,12 +4075,13 @@ export type OrderLineInput = {
 
 export type EditOrderLine = {
     /**
-     * Dòng đang có (giữ đơn giá cũ); bỏ trống là dòng mới
+     * Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới
      */
     itemId?: string;
     variantId: string;
     qty: number;
     lineDiscount?: Money;
+    unitPrice?: Money;
 };
 
 /**
@@ -3879,7 +4098,10 @@ export type UpdateOrderRequest = {
     shippingFee?: Money;
     shipAddress?: ShipAddress;
     carrierNote?: string;
-    careBy?: string;
+    /**
+     * Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên
+     */
+    careBy?: string | null;
     trafficSourceId?: string;
 };
 
@@ -3904,11 +4126,33 @@ export type CancelOrderRequest = {
     note?: string;
 };
 
+export type ReopenOrderRequest = {
+    version: number;
+    /**
+     * Bỏ mã giảm giá của đơn và tính lại tổng tiền
+     */
+    dropCoupon?: boolean;
+};
+
 export type AddOrderNoteRequest = {
     body: string;
 };
 
 export type OrderListItem = {
+    /**
+     * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+     */
+    kind?: 'customer_return';
+    /**
+     * Đơn gốc của đơn trả hàng
+     */
+    sourceOrderId?: string;
+    sourceOrderCode?: string;
+    collectAmount?: SignedMoney;
+    /**
+     * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+     */
+    returnOrders?: Array<OrderRef>;
     id: string;
     code: string;
     label: OrderLabel;
@@ -3998,6 +4242,14 @@ export type OrderList = {
     items: Array<OrderListItem>;
 };
 
+export type OrderDuplicateCheck = {
+    items: Array<OrderListItem>;
+    /**
+     * Số đơn có thể trùng nằm ngoài giới hạn xem đơn của người gọi (không trả mã); vắng khi không có
+     */
+    hiddenCount?: number;
+};
+
 export type DeletedOrderList = {
     items: Array<DeletedOrder>;
     nextCursor?: string;
@@ -4066,6 +4318,22 @@ export type ReturnItem = {
      * Số món thiếu khi kho nhận; chỉ có sau khi nhận
      */
     missing?: number;
+    /**
+     * Tên món lúc mua
+     */
+    name?: string;
+    sku?: string;
+    unitPrice?: Money;
+    discount?: Money;
+    /**
+     * Ảnh món; chỉ listReturns, getReturn điền, vắng khi mẫu chưa có ảnh
+     */
+    thumbnail?: ProductCover;
+};
+
+export type OrderRef = {
+    id: string;
+    code: string;
 };
 
 export type Return = {
@@ -4084,6 +4352,25 @@ export type Return = {
     status: ReturnStatus;
     reason?: string;
     refundAmount: Money;
+    returnFee?: Money;
+    /**
+     * Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi, phiếu hoàn của hãng
+     */
+    returnOrderId?: string;
+    returnOrderCode?: string;
+    /**
+     * Mã đơn gốc
+     */
+    orderCode?: string;
+    customerName?: string;
+    /**
+     * SĐT người nhận của đơn gốc; chỉ listReturns, getReturn điền, vắng khi người gọi không có order.read
+     */
+    customerPhone?: string;
+    /**
+     * Người tạo phiếu; chỉ listReturns, getReturn điền, vắng khi hệ thống tạo
+     */
+    createdBy?: Actor;
     replacementOrderId?: string;
     items: Array<ReturnItem>;
     receivedAt?: string;
@@ -4103,6 +4390,8 @@ export type CreateReturnRequest = {
         qty: number;
     }>;
     reason?: string;
+    returnFee?: Money;
+    refundAmount?: Money;
     /**
      * Chỉ với exchange — dòng của đơn thay thế (không mã giảm giá, cùng khách)
      */
@@ -4219,6 +4508,7 @@ export type Coupon = {
     validFrom: string;
     validTo: string;
     status: CouponStatus;
+    codeState?: CouponCodeState;
     /**
      * Mã gắn với một khách hoặc một SĐT (không trả SĐT đầy đủ)
      */
@@ -4238,6 +4528,102 @@ export type Coupon = {
     revenue?: Money;
     createdAt: string;
     version: number;
+};
+
+/**
+ * Trạng thái từng mã, trùng thì lấy cái đứng trước: cancelled (đã tắt), used (hết lượt), given (đã trao cho khách), new (KM-3)
+ */
+export type CouponCodeState = 'cancelled' | 'used' | 'given' | 'new';
+
+/**
+ * coupon là một mã lẻ, batch là một đợt nhiều mã
+ */
+export type PromotionProgramKind = 'coupon' | 'batch';
+
+/**
+ * Tab chứa chương trình: running (bật, trong hạn, còn lượt), upcoming (bật, chưa tới ngày), disabled (đang tắt), ended (bật nhưng hết hạn hoặc mọi mã hết lượt)
+ */
+export type PromotionProgramState = 'running' | 'upcoming' | 'disabled' | 'ended';
+
+export type PromotionProgram = {
+    kind: PromotionProgramKind;
+    /**
+     * ID của mã lẻ hoặc của đợt
+     */
+    id: string;
+    name: string;
+    /**
+     * Chỉ mã lẻ mới có
+     */
+    code?: string;
+    prefix: string;
+    codeLength: number;
+    purpose: CouponBatchPurpose;
+    /**
+     * Số mã đang có
+     */
+    quantity: number;
+    /**
+     * Tổng lượt đã dùng của mọi mã
+     */
+    usedCount: number;
+    /**
+     * Số mã đã trao cho khách
+     */
+    givenCount: number;
+    discountKind: DiscountKind;
+    /**
+     * percent → phần vạn (1–10000); fixed → số đồng
+     */
+    value: number;
+    maxDiscount?: Money;
+    minSubtotal: Money;
+    /**
+     * Số lần dùng của mỗi mã; vắng là không giới hạn
+     */
+    maxUses?: number;
+    validFrom: string;
+    /**
+     * Mốc hết hạn, không tính chính nó
+     */
+    validTo: string;
+    status: CouponStatus;
+    state: PromotionProgramState;
+    /**
+     * Đang chạy và còn dưới 10% tổng lượt
+     */
+    nearlyUsedUp: boolean;
+    /**
+     * Gửi lại khi sửa, xóa
+     */
+    version: number;
+    createdAt: string;
+};
+
+export type PromotionProgramDetail = {
+    program: PromotionProgram;
+    /**
+     * Lượt còn lại của mọi mã; vắng là không giới hạn
+     */
+    remainingUses?: number;
+    revenue: Money;
+    /**
+     * Đã từng có người dùng; chỉ còn đổi được tên, hạn cuối, số lần dùng, trạng thái
+     */
+    lockedAfterUse: boolean;
+};
+
+export type PromotionProgramPage = {
+    items: Array<PromotionProgram>;
+    nextCursor?: string;
+};
+
+export type PromotionProgramCounts = {
+    all: number;
+    running: number;
+    upcoming: number;
+    disabled: number;
+    ended: number;
 };
 
 export type CouponPage = {
@@ -4280,6 +4666,7 @@ export type CreateCouponRequest = {
     releaseOnCancel?: boolean;
     validFrom: string;
     validTo: string;
+    status?: CouponStatus;
     boundCustomerId?: string;
     boundPhone?: PhoneInput;
 };
@@ -4292,7 +4679,10 @@ export type UpdateCouponRequest = {
     name?: string;
     discountKind?: DiscountKind;
     value?: number;
-    maxDiscount?: Money;
+    /**
+     * Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
+     */
+    maxDiscount?: number | null;
     minSubtotal?: Money;
     channels?: Array<OrderChannel>;
     maxUses?: number;
@@ -4311,11 +4701,34 @@ export type CreateCouponBatchRequest = {
      */
     quantity?: number;
     template: CouponTemplate;
+    status?: CouponStatus;
     boundPhones?: Array<PhoneInput>;
     /**
      * Mã tự nhập, không kèm prefix, boundPhones; trùng nhau hay trùng mã có sẵn (không phân biệt hoa thường) → 409 code_taken kèm codes, không tạo mã nào (KM-1)
      */
     codes?: Array<string>;
+};
+
+/**
+ * Đợt đã có mã dùng chỉ đổi được name, validTo, maxUses, status
+ */
+export type UpdateCouponBatchRequest = {
+    version: number;
+    name?: string;
+    discountKind?: DiscountKind;
+    value?: number;
+    /**
+     * Mức giảm tối đa; null bỏ trần; vắng mặt thì giữ nguyên
+     */
+    maxDiscount?: number | null;
+    minSubtotal?: Money;
+    /**
+     * Số lần dùng của mỗi mã; nhỏ hơn số đã dùng của một mã → 422 max_uses_below_used
+     */
+    maxUses?: number;
+    validFrom?: string;
+    validTo?: string;
+    status?: CouponStatus;
 };
 
 export type CouponBatch = {
@@ -4326,6 +4739,11 @@ export type CouponBatch = {
     template: CouponTemplate;
     createdAt: string;
     purpose?: CouponBatchPurpose;
+    status?: CouponStatus;
+    /**
+     * Gửi lại khi sửa, xóa đợt (KM-2)
+     */
+    version?: number;
     /**
      * Số mã website đã trao cho khách (getCouponBatch, listCouponBatches)
      */
@@ -4622,6 +5040,121 @@ export type SetCarrierAccountStatusRequest = {
 };
 
 /**
+ * Thông tin hộ kinh doanh, dùng in sổ kế toán; ô chưa nhập là chuỗi rỗng
+ */
+export type ShopBusinessProfile = {
+    name: string;
+    address: string;
+    /**
+     * Rỗng, 10 số, hoặc 13 số (được có gạch trước ba số cuối)
+     */
+    taxCode: string;
+    /**
+     * Địa điểm kinh doanh
+     */
+    place: string;
+};
+
+/**
+ * Thông tin shop; ô chưa nhập là chuỗi rỗng, không null. business chỉ trả cho người có shop.settings.manage.
+ */
+export type ShopProfile = {
+    name: string;
+    phone: string;
+    address: string;
+    business?: ShopBusinessProfile;
+    version: number;
+};
+
+export type PutShopProfileRequest = {
+    version: number;
+    name: string;
+    /**
+     * Rỗng, hoặc SĐT nhập tay (0…, 84…, +84…)
+     */
+    phone: string;
+    address: string;
+    business?: ShopBusinessProfile;
+};
+
+/**
+ * Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5
+ */
+export type PrintKind = 'a4' | 'a5' | 'a4x4' | 'k80' | 'nhan' | 'tra';
+
+/**
+ * Một từ khóa của mẫu in. text: {{key}}; image: {{{key}}}; list: {{#key}}…{{/key}} lặp theo dòng. Từ khóa nào cũng bọc được khối {{#key}}…{{/key}}, khối chỉ hiện khi từ khóa có giá trị.
+ */
+export type PrintKeyword = {
+    key: string;
+    label: string;
+    group: string;
+    type: 'text' | 'image' | 'list';
+    /**
+     * Có trường này: từ khóa chỉ dùng được bên trong phần lặp có tên đó
+     */
+    list?: string;
+};
+
+export type PrintTemplate = {
+    kind: PrintKind;
+    /**
+     * null: dùng mẫu gốc của CRM
+     */
+    body: string | null;
+    copies: number;
+    /**
+     * 0: chưa lưu lần nào
+     */
+    version: number;
+    keywords: Array<PrintKeyword>;
+};
+
+export type PrintTemplateList = {
+    items: Array<PrintTemplate>;
+};
+
+export type SavePrintTemplateRequest = {
+    /**
+     * null: quay về mẫu gốc của CRM; tối đa 100 KB
+     */
+    body: string | null;
+    copies: number;
+    version: number;
+};
+
+export type PrintTemplateVersion = {
+    id: string;
+    kind: PrintKind;
+    version: number;
+    copies: number;
+    createdBy: string;
+    /**
+     * Tên nhân viên; rỗng khi nhân viên không còn
+     */
+    createdByName: string;
+    createdAt: string;
+};
+
+export type PrintTemplateHistory = {
+    items: Array<PrintTemplateVersion>;
+    hasMore: boolean;
+};
+
+export type PrintTemplateVersionDetail = {
+    version: PrintTemplateVersion;
+    /**
+     * null: bản này là mẫu gốc của CRM
+     */
+    body: string | null;
+    /**
+     * Nội dung bản ngay trước cùng loại phiếu; null: mẫu gốc của CRM
+     */
+    previous: string | null;
+    previousCopies: number;
+};
+
+/**
  * Địa chỉ lấy hàng của kho (của shop, không phải của khách)
  */
 export type SetWarehousePickupRequest = {
@@ -4640,6 +5173,10 @@ export type WarehousePickup = {
     line?: string;
     provinceCode?: string;
     wardCode?: string;
+    /**
+     * Tên xã theo danh mục; không có khi kho chưa có xã hay mã không còn trong danh mục
+     */
+    wardName?: string;
     version: number;
 };
 
@@ -4656,10 +5193,13 @@ export type UnmappedLocationPage = {
 };
 
 /**
- * Mọi trường tùy chọn; bỏ trống carrierAccountIds = mọi tài khoản active báo phí được của kho đơn
+ * Mọi trường tùy chọn; bỏ trống carrierAccountIds = mọi tài khoản active báo phí được của kho đơn. Cân nặng, kích thước, tùy chọn phải đúng số sẽ gửi ở tạo vận đơn, khác thì 409 quote_stale
  */
 export type RequestShippingQuotesRequest = {
     weightGrams?: number;
+    lengthCm?: number;
+    widthCm?: number;
+    heightCm?: number;
     declaredValue?: Money;
     options?: CarrierOptions;
     carrierAccountIds?: Array<string>;
@@ -5819,6 +6359,187 @@ export type AutoDispatchShadowReport = {
     requiredMatchRateBp: number;
     requiredDays: number;
     requiredResolved: number;
+};
+
+/**
+ * Một dòng của bảng phí ship báo khách (CD-2)
+ */
+export type FeeRule = {
+    id: string;
+    name: string;
+    /**
+     * 1–30, 1 là ưu tiên cao nhất
+     */
+    priority: number;
+    active: boolean;
+    /**
+     * Ngày đầu áp dụng (giờ Việt Nam)
+     */
+    startsOn: string;
+    /**
+     * Ngày cuối áp dụng, tính cả ngày đó; null là không hạn
+     */
+    endsOn: string | null;
+    /**
+     * Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn
+     */
+    valueFrom: number | null;
+    valueTo: number | null;
+    /**
+     * Tổng số lượng món
+     */
+    qtyFrom: number | null;
+    qtyTo: number | null;
+    /**
+     * Tổng khối lượng (gam)
+     */
+    weightFrom: number | null;
+    weightTo: number | null;
+    /**
+     * Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi
+     */
+    provinceCodes: Array<string>;
+    /**
+     * Mã từng xã, phường áp dụng; xem provinceCodes
+     */
+    wardCodes: Array<string>;
+    /**
+     * Tên các xã trong wardCodes, cùng thứ tự, chỉ để hiện (không gửi khi lưu); mã không còn trong danh mục thì tên là chính mã đó
+     */
+    wards: Array<{
+        code: string;
+        name: string;
+    }>;
+    /**
+     * Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí
+     */
+    fee: number;
+    version: number;
+};
+
+export type FeeRuleList = {
+    items: Array<FeeRule>;
+};
+
+export type FeeRuleRequest = {
+    name: string;
+    /**
+     * 1–30, 1 là ưu tiên cao nhất
+     */
+    priority: number;
+    active: boolean;
+    /**
+     * Ngày đầu áp dụng (giờ Việt Nam)
+     */
+    startsOn: string;
+    /**
+     * Ngày cuối áp dụng, tính cả ngày đó; null là không hạn
+     */
+    endsOn: string | null;
+    /**
+     * Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn
+     */
+    valueFrom: number | null;
+    valueTo: number | null;
+    /**
+     * Tổng số lượng món
+     */
+    qtyFrom: number | null;
+    qtyTo: number | null;
+    /**
+     * Tổng khối lượng (gam)
+     */
+    weightFrom: number | null;
+    weightTo: number | null;
+    /**
+     * Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi
+     */
+    provinceCodes: Array<string>;
+    /**
+     * Mã từng xã, phường áp dụng; xem provinceCodes
+     */
+    wardCodes: Array<string>;
+    /**
+     * Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí
+     */
+    fee: number;
+};
+
+export type UpdateFeeRuleRequest = {
+    name: string;
+    /**
+     * 1–30, 1 là ưu tiên cao nhất
+     */
+    priority: number;
+    active: boolean;
+    /**
+     * Ngày đầu áp dụng (giờ Việt Nam)
+     */
+    startsOn: string;
+    /**
+     * Ngày cuối áp dụng, tính cả ngày đó; null là không hạn
+     */
+    endsOn: string | null;
+    /**
+     * Tiền hàng sau giảm từng dòng, trước giảm cả đơn và mã giảm giá; tính cả cận; null là không giới hạn
+     */
+    valueFrom: number | null;
+    valueTo: number | null;
+    /**
+     * Tổng số lượng món
+     */
+    qtyFrom: number | null;
+    qtyTo: number | null;
+    /**
+     * Tổng khối lượng (gam)
+     */
+    weightFrom: number | null;
+    weightTo: number | null;
+    /**
+     * Mã các tỉnh áp dụng cả tỉnh. provinceCodes và wardCodes là một điều kiện: đơn khớp một tỉnh hoặc một xã là đủ; cả hai rỗng là mọi nơi
+     */
+    provinceCodes: Array<string>;
+    /**
+     * Mã từng xã, phường áp dụng; xem provinceCodes
+     */
+    wardCodes: Array<string>;
+    /**
+     * Phí báo khách, 0–10.000.000 đồng; 0 là miễn phí
+     */
+    fee: number;
+    version: number;
+};
+
+export type PickShippingFeeRequest = {
+    lines: Array<{
+        variantId: string;
+        qty: number;
+    }>;
+    subtotal: Money;
+    /**
+     * Rỗng khi chưa chọn tỉnh
+     */
+    provinceCode: string;
+    /**
+     * Rỗng khi chưa chọn xã
+     */
+    wardCode: string;
+};
+
+export type ShippingFeePick = {
+    /**
+     * Dòng được chọn; null khi không dòng nào hợp đơn
+     */
+    ruleId: string | null;
+    /**
+     * Rỗng khi không dòng nào hợp đơn
+     */
+    ruleName: string;
+    fee: Money;
+    /**
+     * false: shop chưa có dòng phí nào; true mà ruleId null: có dòng nhưng không dòng nào hợp đơn, fee 0
+     */
+    hasRules: boolean;
 };
 
 export type FulfillmentSettings = {
@@ -7433,7 +8154,13 @@ export type StartLiveSessionRequest = {
 
 export type LiveCommentClaimRef = {
     by: Actor;
+    /**
+     * Toàn số 0 khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5); comment vẫn là đã chốt
+     */
     orderId: string;
+    /**
+     * Rỗng khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5)
+     */
     orderCode: string;
 };
 
@@ -8011,6 +8738,115 @@ export type SalesDiscountsReportResponse = ({
     status: 'run_in_background';
 } & RunInBackground);
 
+/**
+ * Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read
+ */
+export type SalesRevenueRow = {
+    /**
+     * YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng
+     */
+    key: string;
+    /**
+     * Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn hủy, đang hoàn, đã hoàn; trừ hàng khách trả
+     */
+    placed: SignedMoney;
+    /**
+     * Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả
+     */
+    delivered: SignedMoney;
+    discount: SignedMoney;
+    /**
+     * delivered trừ discount
+     */
+    revenue: SignedMoney;
+    returnFee: Money;
+    /**
+     * Giá vốn lúc giao của các dòng có Giá vốn
+     */
+    cost?: SignedMoney;
+    /**
+     * Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu Giá vốn không vào đây
+     */
+    profit?: SignedMoney;
+    /**
+     * Số dòng hàng bán, hàng trả thiếu Giá vốn (không phải 0 đồng)
+     */
+    missingCost?: ReportCount;
+};
+
+export type SalesRevenueReport = {
+    status: 'ready';
+    period: ReportPeriod;
+    rows: Array<SalesRevenueRow>;
+    total: SalesRevenueRow;
+};
+
+export type SalesRevenueReportResponse = ({
+    status: 'ready';
+} & SalesRevenueReport) | ({
+    status: 'run_in_background';
+} & RunInBackground);
+
+/**
+ * Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá
+ */
+export type TopSellerSums = {
+    /**
+     * Tồn hiện tại, có thể âm; mức product đếm mọi màu, size của mẫu. Không có khi người gọi không được xem tồn ở kho đang lọc
+     */
+    onHand?: number;
+    /**
+     * Số khách đã nhận
+     */
+    sold: ReportCount;
+    /**
+     * Số khách trả kho đã nhận
+     */
+    returned: ReportCount;
+    soldAmount: Money;
+    returnedAmount: Money;
+    discount: SignedMoney;
+    /**
+     * soldAmount trừ returnedAmount trừ discount
+     */
+    revenue: SignedMoney;
+    /**
+     * Doanh thu trừ Giá vốn lúc giao, chỉ của hàng có Giá vốn. Chỉ có khi người gọi có catalog.cost.read
+     */
+    profit?: SignedMoney;
+    /**
+     * Số dòng hàng bán, hàng trả thiếu Giá vốn. Đi cùng profit
+     */
+    missingCost?: ReportCount;
+};
+
+export type TopSellerRow = {
+    productId: string;
+    /**
+     * Không có ở mức product
+     */
+    variantId?: string;
+    /**
+     * SKU; ở mức product là mã mẫu
+     */
+    sku: string;
+    name: string;
+    color?: string;
+    size?: string;
+    cover?: ProductCover;
+    sums: TopSellerSums;
+};
+
+export type TopSellersReport = {
+    period: ReportPeriod;
+    rows: Array<TopSellerRow>;
+    total: TopSellerSums;
+    /**
+     * Số dòng của mọi trang
+     */
+    count: ReportCount;
+};
+
 export type SalesBestSellerRow = {
     productId: string;
     /**
@@ -8125,7 +8961,10 @@ export type InventoryStockResponse = ({
 } & RunInBackground);
 
 export type InventoryStockTotals = {
-    quantity: ReportCount;
+    /**
+     * Tổng tồn (onHand); âm được khi có mã đang bán âm
+     */
+    quantity: number;
     held: ReportCount;
     inTransit: ReportCount;
     /**
@@ -8179,13 +9018,13 @@ export type InventoryMovementsResponse = ({
 } & RunInBackground);
 
 /**
- * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts; họ inventory: stock, stock_movements, products; họ customers: customers
+ * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers
  */
-export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts';
+export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts' | 'revenue';
 
 /**
  * Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
- * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, q; products:
+ * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
  * status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã,
  * ngày, khóa lọc; trường lạ hay sai → 400 bad_params.
  *
@@ -8771,6 +9610,10 @@ export type AffiliateListItem = Affiliate & {
 };
 
 export type AffiliateList = {
+    /**
+     * Số dòng của bộ lọc đang xem, mọi trang
+     */
+    total: number;
     items: Array<AffiliateListItem>;
     counts: {
         [key: string]: number;
@@ -8782,7 +9625,7 @@ export type AffiliateList = {
 export type AffiliateDetail = {
     affiliate: Affiliate;
     balances: AffiliateBalances;
-    profile: MaskedPayoutProfile;
+    profile: StaffPayoutProfile;
     links: Array<WebAffiliateLink>;
 };
 
@@ -8856,6 +9699,34 @@ export type MaskedPayoutProfile = {
     version: number;
 };
 
+/**
+ * Hồ sơ dạng che cho nhân viên, kèm lần duyệt gần nhất. Đường của website dùng MaskedPayoutProfile, không có các trường này.
+ */
+export type StaffPayoutProfile = {
+    exists: boolean;
+    verified: boolean;
+    holderMatches: boolean;
+    taxCommitment: boolean;
+    idLast4: string;
+    taxCodeLast4: string;
+    bankLast4: string;
+    bankBin: string;
+    bankName: string;
+    accountHolder: string;
+    verifiedAt?: string;
+    updatedAt?: string;
+    version: number;
+    /**
+     * Nguyên văn lý do nhân viên nhập khi duyệt. Không có khi hồ sơ chưa duyệt, duyệt không kèm lý do, duyệt trước khi có trường này, hoặc CTV đã xóa.
+     */
+    approveNote?: string;
+    /**
+     * Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
+     */
+    verifiedBy?: string;
+    verifiedByName?: string;
+};
+
 export type FullPayoutProfile = MaskedPayoutProfile & {
     idNumber: string;
     taxCode: string;
@@ -8864,6 +9735,9 @@ export type FullPayoutProfile = MaskedPayoutProfile & {
 
 export type VerifyProfileRequest = {
     version: number;
+    /**
+     * Lý do duyệt, được lưu nguyên văn. Tên chủ tài khoản khác tên CTV thì bắt buộc, ít nhất 10 ký tự (thiếu là holder_mismatch); tên khớp thì tùy chọn. Có dãy từ 9 chữ số, kể cả viết cách bằng khoảng trắng, chấm hay gạch, là invalid_input.
+     */
     reason?: string;
 };
 
@@ -9007,6 +9881,16 @@ export type Attribution = {
     windowDays: number;
     reviewStatus: AttributionReviewStatus;
     reviewReason: string;
+    /**
+     * Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
+     */
+    reviewNote?: string;
+    /**
+     * Nhân viên xử lý hay đổi ghi nhận gần nhất; không có khi máy tự quyết.
+     */
+    reviewedBy?: string;
+    reviewedByName?: string;
+    reviewedAt?: string;
     attributedAt: string;
     grandTotal?: Money;
     commission: Money;
@@ -9066,6 +9950,10 @@ export type Commission = {
 };
 
 export type CommissionList = {
+    /**
+     * Số dòng của bộ lọc đang xem, mọi trang
+     */
+    total: number;
     items: Array<Commission>;
     nextCursor?: string;
     summary?: CommissionSummary;
@@ -9080,6 +9968,10 @@ export type CommissionPayoutRef = {
 };
 
 export type CommissionDetail = {
+    /**
+     * Tên phiên bản quy tắc đã áp dụng; không có khi dòng chưa có quy tắc
+     */
+    ruleName?: string;
     commission: Commission;
     attribution: Attribution;
     ledger: Array<LedgerEntry>;
@@ -9100,6 +9992,8 @@ export type PayoutRun = {
     note?: string;
     closedAt?: string;
     payable: number;
+    grossTotal?: Money;
+    taxTotal?: Money;
     netTotal: Money;
     paidCount: number;
     version: number;
@@ -9481,6 +10375,8 @@ export type DuplicateOtherOrderId = string;
 export type ReturnId = string;
 
 export type TrafficSourceId = string;
+
+export type FeeRuleId = string;
 
 export type FlashSaleId = string;
 
@@ -9934,6 +10830,31 @@ export type CheckStaffEmailResponses = {
 
 export type CheckStaffEmailResponse = CheckStaffEmailResponses[keyof CheckStaffEmailResponses];
 
+export type ListStaffBasicData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/users/basic';
+};
+
+export type ListStaffBasicErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListStaffBasicError = ListStaffBasicErrors[keyof ListStaffBasicErrors];
+
+export type ListStaffBasicResponses = {
+    /**
+     * Nhân viên
+     */
+    200: Array<StaffBasic>;
+};
+
+export type ListStaffBasicResponse = ListStaffBasicResponses[keyof ListStaffBasicResponses];
+
 export type ReplaceStaffGrantsData = {
     body: ReplaceGrantsRequest;
     headers: {
@@ -9966,6 +10887,39 @@ export type ReplaceStaffGrantsResponses = {
 };
 
 export type ReplaceStaffGrantsResponse = ReplaceStaffGrantsResponses[keyof ReplaceStaffGrantsResponses];
+
+export type SetStaffAccessData = {
+    body: SetStaffAccessRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/staff/{id}/access';
+};
+
+export type SetStaffAccessErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetStaffAccessError = SetStaffAccessErrors[keyof SetStaffAccessErrors];
+
+export type SetStaffAccessResponses = {
+    /**
+     * Nhân viên sau khi đổi
+     */
+    200: StaffMember;
+};
+
+export type SetStaffAccessResponse = SetStaffAccessResponses[keyof SetStaffAccessResponses];
 
 export type LockStaffData = {
     body?: never;
@@ -10205,6 +11159,256 @@ export type ListPermissionsResponses = {
 
 export type ListPermissionsResponse = ListPermissionsResponses[keyof ListPermissionsResponses];
 
+export type GetPermissionMatrixData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/permission-matrix';
+};
+
+export type GetPermissionMatrixErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPermissionMatrixError = GetPermissionMatrixErrors[keyof GetPermissionMatrixErrors];
+
+export type GetPermissionMatrixResponses = {
+    /**
+     * Bảng tích
+     */
+    200: PermissionMatrix;
+};
+
+export type GetPermissionMatrixResponse = GetPermissionMatrixResponses[keyof GetPermissionMatrixResponses];
+
+export type ResetPermissionMatrixData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/permission-matrix/reset';
+};
+
+export type ResetPermissionMatrixErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ResetPermissionMatrixError = ResetPermissionMatrixErrors[keyof ResetPermissionMatrixErrors];
+
+export type ResetPermissionMatrixResponses = {
+    /**
+     * Bảng tích sau khi khởi tạo
+     */
+    200: PermissionMatrix;
+};
+
+export type ResetPermissionMatrixResponse = ResetPermissionMatrixResponses[keyof ResetPermissionMatrixResponses];
+
+export type GetViewLimitsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/view-limits';
+};
+
+export type GetViewLimitsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetViewLimitsError = GetViewLimitsErrors[keyof GetViewLimitsErrors];
+
+export type GetViewLimitsResponses = {
+    /**
+     * Cài đặt
+     */
+    200: ViewLimits;
+};
+
+export type GetViewLimitsResponse = GetViewLimitsResponses[keyof GetViewLimitsResponses];
+
+export type PutViewLimitsData = {
+    body: ViewLimits;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/view-limits';
+};
+
+export type PutViewLimitsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutViewLimitsError = PutViewLimitsErrors[keyof PutViewLimitsErrors];
+
+export type PutViewLimitsResponses = {
+    /**
+     * Cài đặt sau khi lưu
+     */
+    200: ViewLimits;
+};
+
+export type PutViewLimitsResponse = PutViewLimitsResponses[keyof PutViewLimitsResponses];
+
+export type SetRoleFunctionData = {
+    body: SetRoleFunctionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Khóa của nhóm (PermissionMatrixRole.key)
+         */
+        key: string;
+        /**
+         * Mã dòng (PermissionMatrixRow.id); dấu / trong mã gửi thành %2F
+         */
+        rowId: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/roles/{key}/functions/{rowId}';
+};
+
+export type SetRoleFunctionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetRoleFunctionError = SetRoleFunctionErrors[keyof SetRoleFunctionErrors];
+
+export type SetRoleFunctionResponses = {
+    /**
+     * Nhóm sau khi đổi
+     */
+    200: PermissionMatrixRole;
+};
+
+export type SetRoleFunctionResponse = SetRoleFunctionResponses[keyof SetRoleFunctionResponses];
+
+export type ClearStaffPermissionsData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * version của nhân viên (StaffPermissions.version)
+         */
+        version: number;
+    };
+    url: '/api/v1/identity/staff/{id}/permissions';
+};
+
+export type ClearStaffPermissionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ClearStaffPermissionsError = ClearStaffPermissionsErrors[keyof ClearStaffPermissionsErrors];
+
+export type ClearStaffPermissionsResponses = {
+    /**
+     * Quyền sau khi đổi
+     */
+    200: StaffPermissions;
+};
+
+export type ClearStaffPermissionsResponse = ClearStaffPermissionsResponses[keyof ClearStaffPermissionsResponses];
+
+export type GetStaffPermissionsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/staff/{id}/permissions';
+};
+
+export type GetStaffPermissionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetStaffPermissionsError = GetStaffPermissionsErrors[keyof GetStaffPermissionsErrors];
+
+export type GetStaffPermissionsResponses = {
+    /**
+     * Quyền của nhân viên
+     */
+    200: StaffPermissions;
+};
+
+export type GetStaffPermissionsResponse = GetStaffPermissionsResponses[keyof GetStaffPermissionsResponses];
+
+export type SetStaffPermissionsData = {
+    body: SetStaffPermissionsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/staff/{id}/permissions';
+};
+
+export type SetStaffPermissionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetStaffPermissionsError = SetStaffPermissionsErrors[keyof SetStaffPermissionsErrors];
+
+export type SetStaffPermissionsResponses = {
+    /**
+     * Quyền sau khi đổi
+     */
+    200: StaffPermissions;
+};
+
+export type SetStaffPermissionsResponse = SetStaffPermissionsResponses[keyof SetStaffPermissionsResponses];
+
 export type ListServiceKeysData = {
     body?: never;
     path?: never;
@@ -10294,6 +11498,120 @@ export type RevokeServiceKeyResponses = {
 
 export type RevokeServiceKeyResponse = RevokeServiceKeyResponses[keyof RevokeServiceKeyResponses];
 
+export type LoginData = {
+    body: LoginRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/login';
+};
+
+export type LoginErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type LoginError = LoginErrors[keyof LoginErrors];
+
+export type LoginResponses = {
+    /**
+     * Đã đăng nhập, cookie trong Set-Cookie
+     */
+    204: void;
+};
+
+export type LoginResponse = LoginResponses[keyof LoginResponses];
+
+export type LogoutData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/logout';
+};
+
+export type LogoutErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type LogoutError = LogoutErrors[keyof LogoutErrors];
+
+export type LogoutResponses = {
+    /**
+     * Đã đăng xuất
+     */
+    204: void;
+};
+
+export type LogoutResponse = LogoutResponses[keyof LogoutResponses];
+
+export type ListMySessionsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/auth/sessions';
+};
+
+export type ListMySessionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListMySessionsError = ListMySessionsErrors[keyof ListMySessionsErrors];
+
+export type ListMySessionsResponses = {
+    /**
+     * Danh sách phiên (tối đa 5)
+     */
+    200: LoginSessionList;
+};
+
+export type ListMySessionsResponse = ListMySessionsResponses[keyof ListMySessionsResponses];
+
+export type RevokeMySessionData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        sessionId: string;
+    };
+    query?: never;
+    url: '/api/v1/auth/sessions/{sessionId}';
+};
+
+export type RevokeMySessionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RevokeMySessionError = RevokeMySessionErrors[keyof RevokeMySessionErrors];
+
+export type RevokeMySessionResponses = {
+    /**
+     * Đã đóng phiên
+     */
+    204: void;
+};
+
+export type RevokeMySessionResponse = RevokeMySessionResponses[keyof RevokeMySessionResponses];
+
 export type GetMeData = {
     body?: never;
     path?: never;
@@ -10318,6 +11636,62 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type GetShopProfileData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shop';
+};
+
+export type GetShopProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetShopProfileError = GetShopProfileErrors[keyof GetShopProfileErrors];
+
+export type GetShopProfileResponses = {
+    /**
+     * getShopProfile
+     */
+    200: ShopProfile;
+};
+
+export type GetShopProfileResponse = GetShopProfileResponses[keyof GetShopProfileResponses];
+
+export type PutShopProfileData = {
+    body: PutShopProfileRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shop';
+};
+
+export type PutShopProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutShopProfileError = PutShopProfileErrors[keyof PutShopProfileErrors];
+
+export type PutShopProfileResponses = {
+    /**
+     * putShopProfile
+     */
+    200: ShopProfile;
+};
+
+export type PutShopProfileResponse = PutShopProfileResponses[keyof PutShopProfileResponses];
 
 export type StreamData = {
     body?: never;
@@ -11329,6 +12703,10 @@ export type SearchVariantsData = {
          * Bỏ sản phẩm Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch (ô tìm của phiếu nhập, xuất)
          */
         activeOnly?: boolean;
+        /**
+         * Kho để tính available; người gọi không có inventory.read ở kho này thì kết quả không có available
+         */
+        warehouseId?: string;
     };
     url: '/api/v1/catalog/variants/search';
 };
@@ -12420,7 +13798,7 @@ export type ListOrdersData = {
          */
         packStep?: OrderPackStep;
         /**
-         * Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)
+         * Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635). Gửi cùng label thì lấy hợp: đơn hủy đúng loại cộng đơn có nhãn đó; nhãn cancelled khi đó chỉ còn các loại hủy đã chọn
          */
         cancelKind?: Array<OrderCancelKind>;
         /**
@@ -14380,6 +15758,39 @@ export type CancelOrderResponses = {
 
 export type CancelOrderResponse = CancelOrderResponses[keyof CancelOrderResponses];
 
+export type ReopenOrderData = {
+    body: ReopenOrderRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/reopen';
+};
+
+export type ReopenOrderErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ReopenOrderError = ReopenOrderErrors[keyof ReopenOrderErrors];
+
+export type ReopenOrderResponses = {
+    /**
+     * reopenOrder
+     */
+    200: Order;
+};
+
+export type ReopenOrderResponse = ReopenOrderResponses[keyof ReopenOrderResponses];
+
 export type DeleteOrderData = {
     body: SoftDeleteRequest;
     headers: {
@@ -14471,6 +15882,39 @@ export type GetOrderTimelineResponses = {
 
 export type GetOrderTimelineResponse = GetOrderTimelineResponses[keyof GetOrderTimelineResponses];
 
+export type ClaimOrderData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/claim';
+};
+
+export type ClaimOrderErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ClaimOrderError = ClaimOrderErrors[keyof ClaimOrderErrors];
+
+export type ClaimOrderResponses = {
+    /**
+     * Đã ghi (hoặc đã nhận từ trước)
+     */
+    204: void;
+};
+
+export type ClaimOrderResponse = ClaimOrderResponses[keyof ClaimOrderResponses];
+
 export type AddOrderNoteData = {
     body: AddOrderNoteRequest;
     headers: {
@@ -14531,7 +15975,7 @@ export type CheckOrderDuplicatesResponses = {
     /**
      * checkOrderDuplicates
      */
-    200: OrderList;
+    200: OrderDuplicateCheck;
 };
 
 export type CheckOrderDuplicatesResponse = CheckOrderDuplicatesResponses[keyof CheckOrderDuplicatesResponses];
@@ -14644,6 +16088,22 @@ export type ListReturnsData = {
          * Mã vận đơn của hãng (quét nhãn hoặc gõ tay, G11 Task 649): chỉ phiếu của vận đơn có mã đó. Khớp đúng sau khi chuẩn hóa (hoa/thường, bỏ khoảng trắng); không khớp vận đơn nào thì trang rỗng.
          */
         trackingCode?: string;
+        /**
+         * Mã phiếu TH…, mã đơn gốc hay đơn trả DH…, SĐT người nhận (đủ hoặc đuôi từ 4 số) hoặc tên khách. Người không có order.read tìm bằng SĐT thì trang rỗng.
+         */
+        q?: string;
+        /**
+         * Chỉ phiếu tạo từ thời điểm này
+         */
+        createdFrom?: string;
+        /**
+         * Chỉ phiếu tạo trước thời điểm này
+         */
+        createdTo?: string;
+        /**
+         * Chỉ phiếu có đơn gốc hay đơn trả là đơn này
+         */
+        orderId?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -14954,6 +16414,10 @@ export type ListCouponsData = {
          */
         state?: 'running' | 'upcoming' | 'nearly_used_up' | 'ended' | 'disabled';
         /**
+         * Trạng thái từng mã (KM-3)
+         */
+        codeState?: CouponCodeState;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -15192,6 +16656,44 @@ export type CreateCouponBatchResponses = {
 
 export type CreateCouponBatchResponse = CreateCouponBatchResponses[keyof CreateCouponBatchResponses];
 
+export type DeleteCouponBatchData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        batchId: string;
+    };
+    query: {
+        /**
+         * version của đợt lúc người dùng xem; đã đổi → 409 version_conflict
+         */
+        version: number;
+    };
+    url: '/api/v1/coupon-batches/{batchId}';
+};
+
+export type DeleteCouponBatchErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCouponBatchError = DeleteCouponBatchErrors[keyof DeleteCouponBatchErrors];
+
+export type DeleteCouponBatchResponses = {
+    /**
+     * deleteCouponBatch
+     */
+    204: void;
+};
+
+export type DeleteCouponBatchResponse = DeleteCouponBatchResponses[keyof DeleteCouponBatchResponses];
+
 export type GetCouponBatchData = {
     body?: never;
     path: {
@@ -15218,6 +16720,39 @@ export type GetCouponBatchResponses = {
 };
 
 export type GetCouponBatchResponse = GetCouponBatchResponses[keyof GetCouponBatchResponses];
+
+export type UpdateCouponBatchData = {
+    body: UpdateCouponBatchRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        batchId: string;
+    };
+    query?: never;
+    url: '/api/v1/coupon-batches/{batchId}';
+};
+
+export type UpdateCouponBatchErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateCouponBatchError = UpdateCouponBatchErrors[keyof UpdateCouponBatchErrors];
+
+export type UpdateCouponBatchResponses = {
+    /**
+     * updateCouponBatch
+     */
+    200: CouponBatch;
+};
+
+export type UpdateCouponBatchResponse = UpdateCouponBatchResponses[keyof UpdateCouponBatchResponses];
 
 export type ListCouponRedemptionsData = {
     body?: never;
@@ -15251,6 +16786,103 @@ export type ListCouponRedemptionsResponses = {
 };
 
 export type ListCouponRedemptionsResponse = ListCouponRedemptionsResponses[keyof ListCouponRedemptionsResponses];
+
+export type ListPromotionProgramsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        state?: PromotionProgramState;
+        /**
+         * Tên chương trình, không phân biệt dấu và hoa thường
+         */
+        q?: string;
+        /**
+         * Đầu mã (mã lẻ hay một mã trong đợt) hoặc đúng ID chương trình
+         */
+        code?: string;
+        /**
+         * Chương trình có hiệu lực trong ngày này, giờ Việt Nam
+         */
+        day?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/promotion/programs';
+};
+
+export type ListPromotionProgramsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPromotionProgramsError = ListPromotionProgramsErrors[keyof ListPromotionProgramsErrors];
+
+export type ListPromotionProgramsResponses = {
+    /**
+     * listPromotionPrograms
+     */
+    200: PromotionProgramPage;
+};
+
+export type ListPromotionProgramsResponse = ListPromotionProgramsResponses[keyof ListPromotionProgramsResponses];
+
+export type CountPromotionProgramsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/promotion/programs/counts';
+};
+
+export type CountPromotionProgramsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountPromotionProgramsError = CountPromotionProgramsErrors[keyof CountPromotionProgramsErrors];
+
+export type CountPromotionProgramsResponses = {
+    /**
+     * countPromotionPrograms
+     */
+    200: PromotionProgramCounts;
+};
+
+export type CountPromotionProgramsResponse = CountPromotionProgramsResponses[keyof CountPromotionProgramsResponses];
+
+export type GetPromotionProgramData = {
+    body?: never;
+    path: {
+        kind: PromotionProgramKind;
+        programId: string;
+    };
+    query?: never;
+    url: '/api/v1/promotion/programs/{kind}/{programId}';
+};
+
+export type GetPromotionProgramErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPromotionProgramError = GetPromotionProgramErrors[keyof GetPromotionProgramErrors];
+
+export type GetPromotionProgramResponses = {
+    /**
+     * getPromotionProgram
+     */
+    200: PromotionProgramDetail;
+};
+
+export type GetPromotionProgramResponse = GetPromotionProgramResponses[keyof GetPromotionProgramResponses];
 
 export type ListFlashSalesData = {
     body?: never;
@@ -18636,6 +20268,273 @@ export type UpdateFulfillmentSettingsResponses = {
 };
 
 export type UpdateFulfillmentSettingsResponse = UpdateFulfillmentSettingsResponses[keyof UpdateFulfillmentSettingsResponses];
+
+export type GetPrintTemplatesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/print-templates';
+};
+
+export type GetPrintTemplatesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPrintTemplatesError = GetPrintTemplatesErrors[keyof GetPrintTemplatesErrors];
+
+export type GetPrintTemplatesResponses = {
+    /**
+     * getPrintTemplates
+     */
+    200: PrintTemplateList;
+};
+
+export type GetPrintTemplatesResponse = GetPrintTemplatesResponses[keyof GetPrintTemplatesResponses];
+
+export type SavePrintTemplateData = {
+    body: SavePrintTemplateRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        kind: PrintKind;
+    };
+    query?: never;
+    url: '/api/v1/settings/print-templates/{kind}';
+};
+
+export type SavePrintTemplateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SavePrintTemplateError = SavePrintTemplateErrors[keyof SavePrintTemplateErrors];
+
+export type SavePrintTemplateResponses = {
+    /**
+     * savePrintTemplate
+     */
+    200: PrintTemplate;
+};
+
+export type SavePrintTemplateResponse = SavePrintTemplateResponses[keyof SavePrintTemplateResponses];
+
+export type ListPrintTemplateHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: PrintKind;
+        createdBy?: string;
+        from?: string;
+        to?: string;
+    };
+    url: '/api/v1/settings/print-templates/history';
+};
+
+export type ListPrintTemplateHistoryErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPrintTemplateHistoryError = ListPrintTemplateHistoryErrors[keyof ListPrintTemplateHistoryErrors];
+
+export type ListPrintTemplateHistoryResponses = {
+    /**
+     * listPrintTemplateHistory
+     */
+    200: PrintTemplateHistory;
+};
+
+export type ListPrintTemplateHistoryResponse = ListPrintTemplateHistoryResponses[keyof ListPrintTemplateHistoryResponses];
+
+export type GetPrintTemplateVersionData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/settings/print-templates/history/{id}';
+};
+
+export type GetPrintTemplateVersionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPrintTemplateVersionError = GetPrintTemplateVersionErrors[keyof GetPrintTemplateVersionErrors];
+
+export type GetPrintTemplateVersionResponses = {
+    /**
+     * getPrintTemplateVersion
+     */
+    200: PrintTemplateVersionDetail;
+};
+
+export type GetPrintTemplateVersionResponse = GetPrintTemplateVersionResponses[keyof GetPrintTemplateVersionResponses];
+
+export type ListFeeRulesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shipping-fee-rules';
+};
+
+export type ListFeeRulesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListFeeRulesError = ListFeeRulesErrors[keyof ListFeeRulesErrors];
+
+export type ListFeeRulesResponses = {
+    /**
+     * listFeeRules
+     */
+    200: FeeRuleList;
+};
+
+export type ListFeeRulesResponse = ListFeeRulesResponses[keyof ListFeeRulesResponses];
+
+export type CreateFeeRuleData = {
+    body: FeeRuleRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/shipping-fee-rules';
+};
+
+export type CreateFeeRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateFeeRuleError = CreateFeeRuleErrors[keyof CreateFeeRuleErrors];
+
+export type CreateFeeRuleResponses = {
+    /**
+     * createFeeRule
+     */
+    201: FeeRule;
+};
+
+export type CreateFeeRuleResponse = CreateFeeRuleResponses[keyof CreateFeeRuleResponses];
+
+export type DeleteFeeRuleData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        feeRuleId: string;
+    };
+    query: {
+        /**
+         * Version của dòng đang xem; lệch → 409 version_conflict
+         */
+        version: number;
+    };
+    url: '/api/v1/settings/shipping-fee-rules/{feeRuleId}';
+};
+
+export type DeleteFeeRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteFeeRuleError = DeleteFeeRuleErrors[keyof DeleteFeeRuleErrors];
+
+export type DeleteFeeRuleResponses = {
+    /**
+     * deleteFeeRule
+     */
+    204: void;
+};
+
+export type DeleteFeeRuleResponse = DeleteFeeRuleResponses[keyof DeleteFeeRuleResponses];
+
+export type UpdateFeeRuleData = {
+    body: UpdateFeeRuleRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        feeRuleId: string;
+    };
+    query?: never;
+    url: '/api/v1/settings/shipping-fee-rules/{feeRuleId}';
+};
+
+export type UpdateFeeRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateFeeRuleError = UpdateFeeRuleErrors[keyof UpdateFeeRuleErrors];
+
+export type UpdateFeeRuleResponses = {
+    /**
+     * updateFeeRule
+     */
+    200: FeeRule;
+};
+
+export type UpdateFeeRuleResponse = UpdateFeeRuleResponses[keyof UpdateFeeRuleResponses];
+
+export type PickShippingFeeData = {
+    body: PickShippingFeeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/orders/shipping-fee';
+};
+
+export type PickShippingFeeErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PickShippingFeeError = PickShippingFeeErrors[keyof PickShippingFeeErrors];
+
+export type PickShippingFeeResponses = {
+    /**
+     * pickShippingFee
+     */
+    200: ShippingFeePick;
+};
+
+export type PickShippingFeeResponse = PickShippingFeeResponses[keyof PickShippingFeeResponses];
 
 export type GetAutoDispatchSettingsData = {
     body?: never;
@@ -22673,6 +24572,108 @@ export type GetSalesDiscountsReportResponses = {
 
 export type GetSalesDiscountsReportResponse = GetSalesDiscountsReportResponses[keyof GetSalesDiscountsReportResponses];
 
+export type GetSalesRevenueData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Mỗi dòng là một ngày (day) hay một tháng (month), giờ Việt Nam
+         */
+        groupBy: 'day' | 'month';
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+    };
+    url: '/api/v1/reports/sales/revenue';
+};
+
+export type GetSalesRevenueErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSalesRevenueError = GetSalesRevenueErrors[keyof GetSalesRevenueErrors];
+
+export type GetSalesRevenueResponses = {
+    /**
+     * getSalesRevenue
+     */
+    200: SalesRevenueReportResponse;
+};
+
+export type GetSalesRevenueResponse = GetSalesRevenueResponses[keyof GetSalesRevenueResponses];
+
+export type ListTopSellersData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Mỗi dòng là: sku một màu, size (mặc định), product một mẫu
+         */
+        level?: 'sku' | 'product';
+        /**
+         * quantity là SL bán trừ SL trả (mặc định)
+         */
+        sort?: 'quantity' | 'discount' | 'revenue' | 'profit';
+        dir?: 'desc' | 'asc';
+        /**
+         * Kho của đơn (lặp tham số cho nhiều kho); không gửi là mọi kho. Chỉ thu hẹp, không mở thêm phạm vi Page của người xem
+         */
+        warehouseIds?: Array<string>;
+        /**
+         * Danh mục của mẫu, gồm cả danh mục con (lặp tham số cho nhiều danh mục)
+         */
+        categoryIds?: Array<string>;
+        /**
+         * Tên không dấu, SKU hay mã mẫu (tiền tố), mã vạch (đúng cả chuỗi), như search của getInventoryStock
+         */
+        q?: string;
+        limit?: number;
+        /**
+         * Số dòng bỏ qua, để đọc trang sau
+         */
+        offset?: number;
+    };
+    url: '/api/v1/reports/sales/top-sellers';
+};
+
+export type ListTopSellersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListTopSellersError = ListTopSellersErrors[keyof ListTopSellersErrors];
+
+export type ListTopSellersResponses = {
+    /**
+     * listTopSellers
+     */
+    200: TopSellersReport;
+};
+
+export type ListTopSellersResponse = ListTopSellersResponses[keyof ListTopSellersResponses];
+
 export type GetSalesBestSellersData = {
     body?: never;
     path?: never;
@@ -24242,6 +26243,11 @@ export type ListAffiliatesData = {
     query?: {
         status?: AffiliateStatus;
         q?: string;
+        tier?: AffiliateTier;
+        /**
+         * true: chỉ hồ sơ đã xóa; mặc định bỏ hồ sơ đã xóa
+         */
+        erased?: boolean;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
@@ -24518,7 +26524,7 @@ export type EraseAffiliatePersonalDataError = EraseAffiliatePersonalDataErrors[k
 
 export type EraseAffiliatePersonalDataResponses = {
     /**
-     * CTV sau khi xóa
+     * CTV đã gắn cờ đã xóa
      */
     200: Affiliate;
 };
@@ -24619,7 +26625,7 @@ export type VerifyAffiliatePayoutProfileResponses = {
     /**
      * Hồ sơ dạng che
      */
-    200: MaskedPayoutProfile;
+    200: StaffPayoutProfile;
 };
 
 export type VerifyAffiliatePayoutProfileResponse = VerifyAffiliatePayoutProfileResponses[keyof VerifyAffiliatePayoutProfileResponses];
@@ -25179,6 +27185,7 @@ export type ListAffiliateCommissionsData = {
     body?: never;
     path?: never;
     query?: {
+        q?: string;
         status?: CommissionStatus;
         missingRule?: boolean;
         affiliateId?: string;

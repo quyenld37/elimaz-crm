@@ -1,7 +1,15 @@
 // Tiền và ô bắt buộc của form đơn (plan việc 3).
 import { describe, expect, it } from "vitest";
 import { EMPTY_ADDRESS } from "../len-don/orderRules";
-import { NO_DISCOUNT, addressErrors, discountOf, formMoney, type EditLine } from "./formRules";
+import {
+  NO_DISCOUNT,
+  addressErrors,
+  chatAddressErrors,
+  discountOf,
+  formMoney,
+  hitText,
+  type EditLine,
+} from "./formRules";
 
 const line = (over: Partial<EditLine> = {}): EditLine => ({
   key: 1,
@@ -68,4 +76,36 @@ it("giá bán sửa tay: tính theo giá mới, để trống hay sai chữ thì
   for (const priceText of ["", "abc"]) {
     expect(formMoney([line({ priceText })], NO_DISCOUNT, 0, "0").lineErrors.get(line().key)).toMatch(/giá bán/u);
   }
+});
+
+it("ô tìm sản phẩm: mẫu Hết hàng ghi Hết hàng, chỉ hàng ngừng bán mới ghi Ngừng bán", () => {
+  expect(hitText({ sellable: false, saleStatus: "out_of_stock" })).toBe("Hết hàng");
+  expect(hitText({ sellable: false, saleStatus: "discontinued" })).toBe("Ngừng bán");
+  // Mẫu đang bán mà màu, size này ngừng bán.
+  expect(hitText({ sellable: false, saleStatus: "active" })).toBe("Ngừng bán");
+  expect(hitText({ sellable: true, saleStatus: "active", available: 0 })).toBe("Hết hàng");
+  expect(hitText({ sellable: true, saleStatus: "active", available: 12 })).toBe("Tồn 12");
+  expect(hitText({ sellable: true, saleStatus: "active" })).toBe("");
+});
+
+describe("chatAddressErrors: đơn lên từ Hộp chat", () => {
+  const none = { name: "Lan", phone: "0900000001", line: "", provinceCode: "", wardCode: "" };
+  const base = { phone: "0900000001", name: "Lan" };
+
+  it("trạng thái Mới chưa có địa chỉ vẫn lưu được, kể cả khách chưa có SĐT", () => {
+    expect(chatAddressErrors(none, false, base)).toEqual({});
+    expect(chatAddressErrors({ ...none, phone: "" }, false, { phone: "", name: "Lan" })).toEqual({});
+  });
+  it("xác nhận thì báo đủ các ô thiếu", () => {
+    expect(Object.keys(chatAddressErrors(none, true, base)).sort()).toEqual(["line", "province", "ward"]);
+  });
+  it("vừa gõ SĐT hay tên mà chưa có số nhà: báo, không lặng lẽ bỏ chữ vừa gõ", () => {
+    expect(chatAddressErrors({ ...none, phone: "0911111111" }, false, base).line).toBeDefined();
+    expect(chatAddressErrors({ ...none, name: "Lan Anh" }, false, base).line).toBeDefined();
+  });
+  it("đã gõ số nhà thì cần SĐT, tên; số đang che của khách thì giữ được", () => {
+    expect(chatAddressErrors({ ...none, line: "8 Lê Lợi", phone: "" }, false, base).phone).toBeDefined();
+    const masked = { ...none, line: "8 Lê Lợi", phone: "******0001" };
+    expect(chatAddressErrors(masked, false, { phone: "******0001", name: "Lan" })).toEqual({});
+  });
 });

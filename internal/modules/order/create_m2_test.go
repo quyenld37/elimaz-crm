@@ -225,12 +225,13 @@ func TestCreate_BusinessKeyReplay(t *testing.T) {
 	}
 }
 
-// Nguyên tử: dòng 2 thiếu hàng → không đơn, không giữ, không khách mới (kể cả SĐT mới gắn làm danh tính).
+// Nguyên tử (đơn kênh web, không được vượt tồn): dòng 2 thiếu hàng → không đơn, không giữ, không khách mới (kể cả SĐT mới gắn làm danh tính).
 func TestCreate_AtomicOnOutOfStock(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
 	v1, v2 := e.variant(250000, 5), e.variant(180000, 1)
 	in := e.m2Input(0, ln(v1, 2, 0), ln(v2, 2, 0))
+	in.Channel = order.ChannelWeb
 	in.Customer = customer.OrderCustomerInput{FullName: "Chị Mai", Phone: "0987000111", PhoneIsCustomers: true}
 	_, err := e.createM2(in)
 	var oos *order.OutOfStockError

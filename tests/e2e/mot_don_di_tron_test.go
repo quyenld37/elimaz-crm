@@ -114,12 +114,14 @@ func TestMotDonDiTron(t *testing.T) {
 	r.traceLinksWebhookToCash()
 }
 
-// Tiêu chí "Xong" số 4: tồn 1, hai đơn song song (khóa khác nhau) → một 201, một 409 out_of_stock; tồn không âm.
+// Tiêu chí "Xong" số 4: tồn 1, hai đơn kênh web song song (khóa khác nhau) → một 201, một 409 out_of_stock; tồn không âm.
 func TestMotDonDiTron_HaiDonSongSongTon1(t *testing.T) {
 	// Không t.Parallel (Task 484): newStack đặt tracer provider của cả tiến trình (telemetry.Setup).
 	r := newOrderRun(t)
 	v := r.productWithStock("E2E02", 1)
-	r.race(http.MethodPost, "/api/v1/orders", orderReq(v, 1, 30000), nil, http.StatusCreated, http.StatusConflict, "out_of_stock")
+	body := orderReq(v, 1, 30000)
+	body["channel"] = "web" // đơn nhân viên lên được vượt tồn
+	r.race(http.MethodPost, "/api/v1/orders", body, nil, http.StatusCreated, http.StatusConflict, "out_of_stock")
 	r.stockIs(v, stock{onHand: 1, held: 1})
 	if n := r.count(`SELECT count(*) FROM ord.orders`); n != 1 {
 		t.Fatalf("số đơn = %d, muốn 1", n)

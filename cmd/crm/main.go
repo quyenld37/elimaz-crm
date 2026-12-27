@@ -314,7 +314,7 @@ func runWorker(ctx context.Context, d *db.DB, reg *metrics.Registry, flusher *me
 	if err != nil {
 		return err
 	}
-	for _, fn := range slices.Concat(mods.M3.Cleanups, mods.M7.Cleanups) {
+	for _, fn := range append(slices.Concat(mods.M3.Cleanups, mods.M7.Cleanups), identity.CleanupLogin) {
 		cleanup.RegisterTenantCleanup(fn)
 	}
 	// Lịch platform.data_deletion (Task 179): xóa dữ liệu đăng nhập Facebook theo yêu cầu của Meta, không tenant, 60 s.
@@ -496,7 +496,8 @@ func runMigrate(ctx context.Context, cfg config.Config, logger *slog.Logger) err
 }
 
 // syncDefaultRoles (sau migrate, Task 315) thêm vai trò mẫu và quyền mới của bảng quyền vào vai trò mẫu chưa bị chủ
-// shop sửa ở mọi tenant (identity.SyncDefaultRoles), bằng chuỗi chủ bảng.
+// shop sửa ở mọi tenant (identity.SyncDefaultRoles), rồi chuyển người của mô hình nhiều vai trò sang mỗi người một nhóm
+// (identity.ConvertAccess, ADR-50), bằng chuỗi chủ bảng.
 func syncDefaultRoles(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	owner, err := openOwner(ctx, cfg)
 	if err != nil {
@@ -508,7 +509,7 @@ func syncDefaultRoles(ctx context.Context, cfg config.Config, logger *slog.Logge
 		return err //nolint:wrapcheck // đã bọc trong identity
 	}
 	logger.Info("đồng bộ vai trò mẫu xong", slog.Int("tenants", n))
-	return nil
+	return identity.ConvertAccess(ctx, owner, logger) //nolint:wrapcheck // đã bọc trong identity
 }
 
 // serveHTTP phục vụ HTTP (đo http_ms theo route) tới khi ctx bị hủy, rồi tắt êm trong httpShutdownTimeout. api phục
@@ -519,13 +520,6 @@ func serveHTTP(ctx context.Context, cfg config.Config, d *db.DB, reg *metrics.Re
 	var handler http.Handler
 	streamStop := make(chan struct{}) // đóng khi Shutdown bắt đầu: luồng SSE kết thúc, client tự nối lại máy mới
 	if cfg.Role == config.RoleAPI {
-		access, err := cfaccess.New(cfaccess.Options{
-			TeamDomain: cfg.AccessTeamDomain, AUD: cfg.AccessAUD,
-			MFAClaim: cfg.AccessMFAClaim, MFAValues: cfg.AccessMFAValues,
-		})
-		if err != nil {
-			return fmt.Errorf("dựng bộ kiểm thẻ Access: %w", err)
-		}
 		store, err := files.NewS3Store(s3Config(cfg))
 		if err != nil {
 			return fmt.Errorf("dựng kho tệp: %w", err)
@@ -548,8 +542,8 @@ func serveHTTP(ctx context.Context, cfg config.Config, d *db.DB, reg *metrics.Re
 			return err
 		}
 		defer wc.stop() // sau khi máy chủ HTTP tắt: dừng bộ xóa khóa, đóng Valkey bộ đệm
-		handler = httpapi.NewServer(httpapi.Deps{
-			Config: cfg, DB: d, Logger: logger, Access: access, Files: store,
+		deps := httpapi.Deps{
+			Config: cfg, DB: d, Logger: logger, Files: store,
 			Realtime: hub, SSE: realtime.SSEOptions{Stop: streamStop}, Events: mods.Events, Metrics: reg,
 			Cash:        mods.M3.Cash.Service,
 			Fulfillment: mods.M3.Fulfillment.Service,
@@ -558,7 +552,11 @@ func serveHTTP(ctx context.Context, cfg config.Config, d *db.DB, reg *metrics.Re
 			Admission:   map[string]func(http.Handler) http.Handler{"flash": web.flashAdmission}, FlashGate: web.flashGate,
 			Channels: mods.M4.Channels, ChannelKeys: mods.M4.Keys,
 			Reports: reportInteractive(cfg, d, reg),
-		})
+		}
+		if err := wireStaffAuth(cfg, reg, &deps); err != nil {
+			return err
+		}
+		handler = httpapi.NewServer(deps)
 	} else {
 		h, err := ingestHandler(cfg, d, reg, logger)
 		if err != nil {
@@ -590,6 +588,30 @@ func serveHTTP(ctx context.Context, cfg config.Config, d *db.DB, reg *metrics.Re
 	if shutdownErr != nil {
 		return fmt.Errorf("tắt máy chủ HTTP: %w", shutdownErr)
 	}
+	return nil
+}
+
+// wireStaffAuth nối vào deps đúng một cách nhân viên đăng nhập theo STAFF_AUTH (ADR-53): bộ kiểm thẻ Access, hoặc đăng nhập
+// bằng mật khẩu.
+func wireStaffAuth(cfg config.Config, reg *metrics.Registry, deps *httpapi.Deps) error {
+	if cfg.StaffAuth == config.StaffAuthPassword {
+		tokens, err := identity.NewTokens(string(cfg.SessionKeys))
+		if err != nil {
+			return fmt.Errorf("SESSION_KEYS: %w", err)
+		}
+		deps.StaffLogin = identity.NewAuthenticator(identity.AuthenticatorOptions{
+			DB: deps.DB, Tokens: tokens, Hasher: identity.NewHasher(identity.HasherOptions{}), Logger: deps.Logger, Metrics: reg,
+		})
+		return nil
+	}
+	access, err := cfaccess.New(cfaccess.Options{
+		TeamDomain: cfg.AccessTeamDomain, AUD: cfg.AccessAUD,
+		MFAClaim: cfg.AccessMFAClaim, MFAValues: cfg.AccessMFAValues,
+	})
+	if err != nil {
+		return fmt.Errorf("dựng bộ kiểm thẻ Access: %w", err)
+	}
+	deps.Access = access
 	return nil
 }
 

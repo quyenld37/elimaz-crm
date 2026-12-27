@@ -16,11 +16,29 @@ import (
 //
 //	go test ./internal/modules/order/internal/pricing -run TestVectors -update-vectors
 //
-// Định dạng: mảng 200 phần tử {"input": vectorInput, "totals": vectorTotals}; mọi số tiền là số nguyên đồng
-// ≤ 2^53 − 1 (JavaScript đọc đúng). Đầu vào sinh bằng validInputGen().Example(i), i = 0…199 (hạt giống cố định).
+// Định dạng: mảng 203 phần tử {"input": vectorInput, "totals": vectorTotals}; mọi số tiền là số nguyên đồng
+// ≤ 2^53 − 1 (JavaScript đọc đúng). Đầu vào sinh bằng validInputGen().Example(i), i = 0…199 (hạt giống cố định), rồi 3 đơn có
+// giá bán gõ tay (handPriced).
 var updateVectors = flag.Bool("update-vectors", false, "ghi lại testdata/vectors.json") //nolint:gochecknoglobals // cờ test
 
 const vectorCount = 200
+
+// handPriced: ba đơn có giá bán gõ tay (thấp hơn niêm yết 500.000; bán 0 đồng cạnh dòng thường; cao hơn niêm yết, có mã).
+func handPriced() []pricing.Input {
+	return []pricing.Input{
+		{Lines: []pricing.Line{{Key: 1, Qty: 2, UnitPrice: 450000}}, ShippingFee: 30000},
+		{
+			Lines:         []pricing.Line{{Key: 1, Qty: 1}, {Key: 2, Qty: 3, UnitPrice: 199999, LineDiscount: 7}},
+			OrderDiscount: 100001,
+		},
+		{
+			Lines: []pricing.Line{
+				{Key: 1, Qty: 1, UnitPrice: 555555, LineDiscount: 5555}, {Key: 2, Qty: 2, UnitPrice: 123456},
+			},
+			OrderDiscount: 10000, CouponDiscount: 78691, ShippingFee: 25000,
+		},
+	}
+}
 
 var vectorsPath = filepath.Join("testdata", "vectors.json") //nolint:gochecknoglobals // đường dẫn cố định của test
 
@@ -101,6 +119,9 @@ func writeVectors(t *testing.T) {
 		in := gen.Example(i)
 		vs[i] = vector{Input: fromInput(in), Totals: fromTotals(mustCompute(t, in))}
 	}
+	for _, in := range handPriced() {
+		vs = append(vs, vector{Input: fromInput(in), Totals: fromTotals(mustCompute(t, in))})
+	}
 	b, err := json.MarshalIndent(vs, "", " ")
 	if err != nil {
 		t.Fatal(err)
@@ -125,8 +146,8 @@ func TestVectors(t *testing.T) {
 	if err := dec.Decode(&vs); err != nil {
 		t.Fatal(err)
 	}
-	if len(vs) != vectorCount {
-		t.Fatalf("có %d bộ, muốn %d", len(vs), vectorCount)
+	if want := vectorCount + len(handPriced()); len(vs) != want {
+		t.Fatalf("có %d bộ, muốn %d", len(vs), want)
 	}
 	for i, v := range vs {
 		got, err := pricing.Compute(v.Input.toInput())

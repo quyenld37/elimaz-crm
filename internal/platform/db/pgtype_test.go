@@ -28,3 +28,13 @@ func TestNullUUID(t *testing.T) {
 		}
 	}
 }
+
+func TestTextPtr(t *testing.T) {
+	t.Parallel()
+	if got := db.TextPtr(pgtype.Text{}); got != nil {
+		t.Errorf("NULL: TextPtr = %q, mong nil", *got)
+	}
+	if got := db.TextPtr(pgtype.Text{Valid: true}); got == nil || *got != "" {
+		t.Errorf("chuỗi rỗng không phải NULL: TextPtr = %v", got)
+	}
+}

@@ -18,6 +18,7 @@ function Option({
   checked = false,
   disabled = false,
   locked = false,
+  plain = false,
   onChange,
   children,
 }: {
@@ -26,14 +27,17 @@ function Option({
   checked?: boolean;
   disabled?: boolean;
   locked?: boolean;
+  /** Không viền, mỗi tùy chọn một dòng. */
+  plain?: boolean;
   onChange?: (on: boolean) => void;
   children?: ReactNode;
 }) {
   return (
     <div
       className={cn(
-        "flex min-h-11 items-center gap-2.5 rounded-lg border px-3 max-sm:w-full",
-        checked && "border-primary/40 bg-primary-soft",
+        "flex items-center gap-2.5",
+        plain ? "min-h-9 w-full max-md:min-h-11" : "min-h-11 rounded-lg border px-3 max-sm:w-full",
+        checked && !plain && "border-primary/40 bg-primary-soft",
       )}
     >
       <Switch id={id} checked={checked} disabled={disabled || locked} onCheckedChange={onChange} />
@@ -51,6 +55,7 @@ export function ParcelFields({
   onChange,
   disabled = false,
   declare,
+  compact = false,
   children,
 }: {
   value: ParcelDraft;
@@ -58,6 +63,8 @@ export function ParcelFields({
   disabled?: boolean;
   /** Tab Xác nhận của Nhanh có thêm Khai giá; số là tiền hàng, khai khi để trống ô. */
   declare?: number;
+  /** Bản gọn của Hộp chat: luôn hai cột, mục còn khóa nơi gọi tự hiện. */
+  compact?: boolean;
   /** Ô đứng đầu hàng (phí ship báo khách). */
   children?: ReactNode;
 }) {
@@ -80,7 +87,11 @@ export function ParcelFields({
   return (
     <div className="@container flex flex-col gap-4">
       <div
-        className={cn("grid items-start gap-x-4 gap-y-3 @md:grid-cols-2", declare !== undefined && "@3xl:grid-cols-4")}
+        className={cn(
+          "grid items-start gap-x-4 gap-y-3 @md:grid-cols-2",
+          compact && "grid-cols-2 gap-x-2.5",
+          !compact && declare !== undefined && "@3xl:grid-cols-4",
+        )}
       >
         {children}
         {declare !== undefined && (
@@ -133,9 +144,10 @@ export function ParcelFields({
           </InputGroup>
         </Field>
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className={cn("flex flex-wrap", compact ? "gap-x-2" : "gap-2")}>
         <Option
           id="gui-mot-phan"
+          plain={compact}
           label="Giao hàng một phần"
           checked={value.partial}
           disabled={disabled}
@@ -145,6 +157,7 @@ export function ParcelFields({
         />
         <Option
           id="gui-tu-choi"
+          plain={compact}
           label="Thu phí khi khách từ chối nhận hàng"
           checked={refuse}
           disabled={disabled}
@@ -154,7 +167,7 @@ export function ParcelFields({
           }}
         >
           {refuse && (
-            <div className="-mr-1.5 ml-auto w-28 shrink-0 rounded-lg bg-background">
+            <div className={cn("ml-auto w-28 shrink-0 rounded-lg bg-background", !compact && "-mr-1.5")}>
               <MoneyInput
                 label="Giá trị phí cần thu"
                 placeholder="VD: 30.000"
@@ -168,8 +181,12 @@ export function ParcelFields({
             </div>
           )}
         </Option>
-        <Option id="gui-de-vo" label="Hàng dễ vỡ" locked />
-        <Option id="gui-gop-kien" label="Gộp kiện" locked />
+        {!compact && (
+          <>
+            <Option id="gui-de-vo" label="Hàng dễ vỡ" locked />
+            <Option id="gui-gop-kien" label="Gộp kiện" locked />
+          </>
+        )}
       </div>
     </div>
   );
@@ -184,9 +201,11 @@ export function ShipFeeField({
   disabled,
   follow,
   followHint,
+  noFollow = false,
   onChange,
   onDone,
   onFollow,
+  hint,
 }: {
   id: string;
   /** Nhãn và ô cùng một dòng, để đứng trong bảng tính tiền. */
@@ -197,9 +216,13 @@ export function ShipFeeField({
   follow: boolean;
   /** Vì sao chưa tích được; null: tích được. */
   followHint: string | null;
+  /** Thiếu quyền xem bảng giá: không có ô "Lấy theo phí HVC". */
+  noFollow?: boolean;
   onChange: (v: string) => void;
   onDone?: () => void;
   onFollow: (on: boolean) => void;
+  /** Phí đang lấy theo đâu, hay vì sao chưa tính được. */
+  hint?: string | null;
 }) {
   return (
     <Field className="gap-1.5" data-invalid={error !== null}>
@@ -220,17 +243,26 @@ export function ShipFeeField({
         />
       </div>
       {error !== null && <FieldError>{error}</FieldError>}
-      <Label className="w-fit py-1 font-normal max-md:min-h-11">
-        <Checkbox
-          checked={follow}
-          disabled={disabled || followHint !== null}
-          onCheckedChange={(v) => {
-            onFollow(v === true);
-          }}
-        />
-        Lấy theo phí HVC
-      </Label>
-      {followHint !== null && <p className="text-xs text-foreground-mid">{followHint}</p>}
+      {hint != null && (
+        <p role="status" className="text-xs break-words text-foreground-mid">
+          {hint}
+        </p>
+      )}
+      {!noFollow && (
+        <>
+          <Label className="w-fit py-1 font-normal max-md:min-h-11">
+            <Checkbox
+              checked={follow}
+              disabled={disabled || followHint !== null}
+              onCheckedChange={(v) => {
+                onFollow(v === true);
+              }}
+            />
+            Lấy theo phí HVC
+          </Label>
+          {followHint !== null && <p className="text-xs text-foreground-mid">{followHint}</p>}
+        </>
+      )}
     </Field>
   );
 }

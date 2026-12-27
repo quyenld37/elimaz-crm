@@ -29,3 +29,37 @@ export function useCursors(filter: object) {
     },
   };
 }
+
+/** Như useCursors, thêm các dòng đã tích: trang và dòng tích thuộc về một bộ lọc; sang trang là bỏ tích. */
+export function usePickedCursors(filter: object) {
+  const key = JSON.stringify(filter);
+  const [at, setAt] = useState<{ key: string; cursors: string[]; picked: ReadonlySet<string> }>({
+    key: "",
+    cursors: [],
+    picked: new Set(),
+  });
+  const { cursors, picked } = at.key === key ? at : { cursors: [], picked: new Set<string>() };
+  return {
+    /** Đổi khi bộ lọc đổi. */
+    key,
+    cursors,
+    cursor: cursors.at(-1),
+    picked,
+    goTo: (next: string[]) => {
+      setAt({ key, cursors: next, picked: new Set() });
+    },
+    pick: (next: ReadonlySet<string>) => {
+      setAt({ key, cursors, picked: next });
+    },
+    // Tính từ trạng thái mới nhất: tích dồn dập vẫn đủ dòng.
+    toggle: (id: string, on: boolean) => {
+      setAt((prev) => {
+        const now = prev.key === key ? prev : { key, cursors, picked: new Set<string>() };
+        const next = new Set(now.picked);
+        if (on) next.add(id);
+        else next.delete(id);
+        return { ...now, picked: next };
+      });
+    },
+  };
+}

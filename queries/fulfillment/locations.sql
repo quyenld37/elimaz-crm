@@ -3,9 +3,10 @@
 -- Khóa: chỉ dòng carrier_locations (ADR-46 nhóm 8, bảng cuối), ghi theo (level, our_code) tăng dần.
 
 -- name: ListAdminUnitsForMatch :many
--- Mọi tỉnh, xã của danh mục (tỉnh trước, theo mã) để khớp tên với địa giới của hãng.
+-- Mọi tỉnh, xã đang dùng của danh mục (tỉnh trước, theo mã) để khớp tên với địa giới của hãng.
 SELECT code::text AS code, level::text AS level, coalesce(parent_code, '')::text AS parent_code, name::text AS name
 FROM customer.admin_units_v
+WHERE retired_on IS NULL
 ORDER BY level, code;
 
 -- name: UpsertCarrierLocations :exec
@@ -29,11 +30,12 @@ FROM fulfillment.carrier_locations
 WHERE carrier_key = @carrier_key;
 
 -- name: ListUnmappedLocations :many
--- Mã của CRM chưa có mã của hãng carrier_key, theo (level, code) sau (after_level, after_code); level rỗng = mọi cấp.
+-- Mã đang dùng của CRM chưa có mã của hãng carrier_key, theo (level, code) sau (after_level, after_code); level rỗng = mọi cấp.
 SELECT u.level::text AS level, u.code::text AS code, u.name::text AS name,
     coalesce(u.parent_code, '')::text AS parent_code
 FROM customer.admin_units_v u
-WHERE (@level::text = '' OR u.level = @level::text)
+WHERE u.retired_on IS NULL
+  AND (@level::text = '' OR u.level = @level::text)
   AND (u.level, u.code) > (@after_level::text, @after_code::text)
   AND NOT EXISTS (
       SELECT 1

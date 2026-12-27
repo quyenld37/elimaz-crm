@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { listDeletedOrders, type DeletedOrder } from "../../api";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import {
   EmptyBlock,
@@ -21,7 +23,6 @@ import {
 import { chipText } from "./labels";
 import { orderHue } from "./orderBits";
 import { ORDER_TOPIC } from "./orderData";
-import { listOrderDeleteLog, type DeletedOrder } from "./pendingApi";
 
 const addressText = (r: DeletedOrder) =>
   [r.shipAddress?.line, r.shipAddress?.wardName, r.shipAddress?.provinceName]
@@ -61,14 +62,14 @@ export function DeleteLog() {
   const list = useQuery({
     queryKey: queryKey(ORDER_TOPIC, "deleted", query),
     placeholderData: keepPreviousData,
-    queryFn: () => listOrderDeleteLog(query),
+    queryFn: () => unwrap(listDeletedOrders({ query })),
   });
   const rows: readonly DeletedOrder[] = list.data?.items ?? [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   const head = "text-small font-semibold text-foreground-mid";
   const cell = "py-2.5 align-top whitespace-normal";
   return (
-    <div className="flex flex-col gap-3 p-4 md:h-svh md:gap-4 md:px-6 md:pt-5 md:pb-4">
+    <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader title="Lịch sử sửa xóa" />
       <Card className="min-h-0 flex-1 gap-0 py-0">
         <div className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">

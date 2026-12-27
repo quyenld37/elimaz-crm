@@ -74,13 +74,15 @@ func (q *Queries) LockOrderItems(ctx context.Context, arg LockOrderItemsParams) 
 const updateEditedItems = `-- name: UpdateEditedItems :execrows
 UPDATE ord.order_items i
 SET quantity                 = u.quantity,
+    unit_price               = u.unit_price,
     line_discount            = u.line_discount,
     allocated_order_discount = u.allocated,
     net_amount               = u.net,
     updated_at               = $1::timestamptz
 FROM (SELECT unnest($4::uuid[]) AS id, unnest($5::int[]) AS quantity,
-             unnest($6::bigint[]) AS line_discount, unnest($7::bigint[]) AS allocated,
-             unnest($8::bigint[]) AS net) AS u
+             unnest($6::bigint[]) AS unit_price,
+             unnest($7::bigint[]) AS line_discount, unnest($8::bigint[]) AS allocated,
+             unnest($9::bigint[]) AS net) AS u
 WHERE i.seller_id = $2 AND i.order_id = $3 AND i.id = u.id
 `
 
@@ -90,13 +92,14 @@ type UpdateEditedItemsParams struct {
 	OrderID       uuid.UUID
 	Ids           []uuid.UUID
 	Quantities    []int32
+	UnitPrices    []int64
 	LineDiscounts []int64
 	Allocated     []int64
 	Net           []int64
 }
 
-// Số lượng, giảm dòng, phần giảm chia về dòng của các dòng giữ nguyên (ids, … cùng thứ tự; dòng đã khóa bằng
-// LockOrderItems). Đơn giá, ảnh chụp giữ nguyên (KH11).
+// Số lượng, đơn giá, giảm dòng, phần giảm chia về dòng của các dòng giữ nguyên (ids, … cùng thứ tự; dòng đã khóa bằng
+// LockOrderItems). Dòng không gõ giá: bên gọi gửi lại đơn giá đang lưu (KH11). Ảnh chụp mã, tên giữ nguyên.
 func (q *Queries) UpdateEditedItems(ctx context.Context, arg UpdateEditedItemsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateEditedItems,
 		arg.Now,
@@ -104,6 +107,7 @@ func (q *Queries) UpdateEditedItems(ctx context.Context, arg UpdateEditedItemsPa
 		arg.OrderID,
 		arg.Ids,
 		arg.Quantities,
+		arg.UnitPrices,
 		arg.LineDiscounts,
 		arg.Allocated,
 		arg.Net,

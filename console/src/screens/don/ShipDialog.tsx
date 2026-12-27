@@ -1,5 +1,6 @@
 // Hộp hỏi lại trước khi gửi hãng nhiều đơn: bảng từng đơn (khách, tiền thu, phí SPX), tổng, rồi kết quả từng đơn. Đơn nào
 // chưa gửi được thì nói lý do ngay dưới dòng và có nút Sửa đơn.
+import type { OrderListItem } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Printer, TriangleAlert, Truck } from "lucide-react";
 import { toast } from "sonner";
@@ -7,10 +8,9 @@ import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
-import { Money, Popup, PopupFooter, formatCount } from "../../shared/khung";
+import { Money, PERM, Popup, PopupFooter, formatCount, usePerms } from "../../shared/khung";
 import { areaText } from "./listRules";
 import { ORDER_TOPIC } from "./orderData";
-import type { OrderRow } from "./pendingApi";
 import { useShipSend } from "./useShipSend";
 
 const COLS = "sm:grid sm:grid-cols-[8rem_minmax(0,1fr)_7rem_7rem] sm:items-center sm:gap-4";
@@ -21,13 +21,14 @@ export function ShipDialog({
   onFix,
   onClose,
 }: {
-  rows: readonly OrderRow[];
+  rows: readonly OrderListItem[];
   onPrint: (ids: readonly string[]) => void;
   /** Mở đơn ở form sửa. */
   onFix: (id: string) => void;
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  const { can } = usePerms();
   const s = useShipSend(rows.map((r) => r.id));
   const done = s.results.size > 0 && !s.sending;
   const sentIds = rows.map((r) => r.id).filter((id) => s.results.get(id)?.state === "sent");
@@ -157,14 +158,15 @@ export function ShipDialog({
         <PopupFooter
           cancel="Đóng"
           onCancel={onClose}
-          {...(sentIds.length > 0 && {
-            confirm: `In ${formatCount(sentIds.length)} đơn`,
-            icon: Printer,
-            onConfirm: () => {
-              onClose();
-              onPrint(sentIds);
-            },
-          })}
+          {...(sentIds.length > 0 &&
+            can(PERM.shipmentPrint) && {
+              confirm: `In ${formatCount(sentIds.length)} đơn`,
+              icon: Printer,
+              onConfirm: () => {
+                onClose();
+                onPrint(sentIds);
+              },
+            })}
         />
       ) : (
         <PopupFooter

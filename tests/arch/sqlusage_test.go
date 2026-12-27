@@ -209,7 +209,7 @@ func flashverifySchemas() []string { return []string{"promotion", "inventory", "
 func viewReadExceptions() map[string][]string {
 	return map[string][]string{
 		// customer tính chỉ số, gợi ý gộp, dòng thời gian từ đơn (Task M2-11, 12, 25) mà không nhập gói order.
-		"customer": {"ord.orders_v", "ord.order_items_v", "ord.order_status_history_v", "ord.returns_v"},
+		"customer": {"ord.orders_v", "ord.order_items_v", "ord.order_status_history_v", "ord.returns_v", "ord.return_items_v"},
 		// fulfillment đọc địa chỉ lấy hàng của kho để gửi hãng mà không nhập gói inventory (kế hoạch M3, Global
 		// Constraints "Ranh giới module"; Task M3-09 ResolveAccount, Task M3-12 lệnh tạo vận đơn).
 		// Danh mục địa giới để khớp với mã của từng hãng (Task M3-18): customer.ListWards chặn 50 xã mỗi lần.
@@ -225,7 +225,8 @@ func viewReadExceptions() map[string][]string {
 		},
 		// inventory đối chiếu đêm đơn vị suất flash sale với trạng thái đợt và dòng đơn (kế hoạch M5 Task 202) mà không
 		// nhập gói promotion, order (promotion, order đã nhập inventory: nhập ngược sẽ thành vòng).
-		"inventory": {"promotion.flash_sales_v", "promotion.flash_sale_items_v", "ord.order_items_v"},
+		// Tên xã của địa chỉ lấy hàng của kho (màn Cài đặt chung) mà không nhập gói customer.
+		"inventory": {"promotion.flash_sales_v", "promotion.flash_sale_items_v", "ord.order_items_v", "customer.admin_units_v"},
 		// affiliate chỉ nghe sự kiện order.*, đọc lại số của đơn, khách, COD qua view, không nhập gói nào (Task 282).
 		"affiliate": {
 			"ord.orders_v", "ord.order_items_v", "ord.order_status_history_v", "ord.returns_v", "ord.return_items_v",
@@ -254,6 +255,10 @@ func viewReadExceptions() map[string][]string {
 			"fulfillment.unmatched_carrier_events_v", "inventory.legacy_returns_v",
 			// Báo cáo chiết khấu (Task 578): lượt dùng mã, chiến dịch web và giảm của chiến dịch trên dòng đơn.
 			"promotion.coupon_redemptions_v", "promotion.web_campaigns_v", "ord.order_campaign_lines_v",
+			// Doanh thu, Bán chạy (BC-2, BC-3): Giá vốn đã lưu lúc giao của dòng đơn.
+			"inventory.order_item_costs_v",
+			// Bán chạy (BC-3): lọc theo danh mục, gồm cả danh mục con.
+			"catalog.categories_v",
 		},
 	}
 }

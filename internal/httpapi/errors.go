@@ -12,6 +12,7 @@ import (
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/ogen-go/ogen/validate"
 
+	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
@@ -89,7 +90,10 @@ type errorBody struct {
 	// Chỉ có ở quote_changed (Task 194): báo giá CRM hiện tại (WebQuote); item_unavailable: biến thể không bán được.
 	Quote      json.RawMessage `json:"quote,omitempty"`
 	VariantIDs []string        `json:"variantIds,omitempty"`
-	// Chỉ có ở template_variable_missing (M4 Task 161): tên biến của mẫu thiếu giá trị.
+	// Chỉ có ở version_conflict của setRoleFunction (PQ-4): bản mới của nhóm (PermissionMatrixRole).
+	Role json.RawMessage `json:"role,omitempty"`
+	// Chỉ có ở template_variable_missing (M4 Task 161): tên biến của mẫu thiếu giá trị; print_template_keyword,
+	// print_template_unsafe (CD-3): chỗ sai của mẫu in.
 	Name *string `json:"name,omitempty"`
 	// Chỉ có ở send_not_allowed (M4, Task 156): lý do chính sách gửi của kênh và hạn cửa sổ.
 	DenyReason *string    `json:"denyReason,omitempty"`
@@ -115,6 +119,8 @@ type errorBody struct {
 	Children *int32 `json:"children,omitempty"`
 	// Chỉ có ở ambiguous_code (M7, Task 263): các biến thể trùng mã quét giữa người bán (AmbiguousCodeCandidate).
 	Candidates []ambiguousCandidateBody `json:"candidates,omitempty"`
+	// Chỉ có ở affiliate_phone_taken (CTV-4): hồ sơ CTV đang giữ SĐT.
+	AffiliateID *string `json:"affiliateId,omitempty"`
 }
 
 // writeError ghi lỗi theo dạng duy nhất {"error": "<mã>", "request_id": "<id>"}; không bao giờ có vết lỗi.
@@ -262,9 +268,17 @@ func matchError(err error, table []errorMapping) (status int, code string, ok bo
 
 // detailedError: lỗi M2 có trường chi tiết trong thân (Task M2-02; setting_out_of_range kèm field, Task M2-15).
 func detailedError(err error) (errorBody, int, bool) {
+	if e, ok := errors.AsType[*identity.RoleConflictError](err); ok {
+		return roleConflictBody(e), http.StatusConflict, true
+	}
 	if e, ok := errors.AsType[*customer.IdentityTakenError](err); ok {
 		id := e.OwnerRootID.String()
 		return errorBody{Error: codeIdentityTaken, OwnerID: &id}, http.StatusConflict, true
+	}
+	// affiliate_phone_taken của đường nhân viên kèm hồ sơ CTV đang giữ SĐT (chỉ mã), để màn mở hồ sơ đó (CTV-4).
+	if e, ok := errors.AsType[*affiliate.PhoneTakenError](err); ok {
+		id := e.AffiliateID.String()
+		return errorBody{Error: codeAffiliatePhoneTaken, AffiliateID: &id}, http.StatusConflict, true
 	}
 	if e, ok := errors.AsType[*customer.MergeNotLatestError](err); ok {
 		id := e.BlockingMergeID.String()
@@ -300,6 +314,9 @@ func detailedError(err error) (errorBody, int, bool) {
 	if body, status, ok := orderFallbackDetail(err); ok {
 		return body, status, true
 	}
+	if body, status, ok := printTemplateDetail(err); ok {
+		return body, status, true
+	}
 	if e, ok := errors.AsType[*order.SettingOutOfRangeError](err); ok {
 		field := string(e.Field)
 		return errorBody{Error: codeSettingOutOfRange, Field: &field}, http.StatusUnprocessableEntity, true
@@ -324,7 +341,7 @@ func stockShortage(err error) (code, variantID string, available int32, ok bool)
 }
 
 // writeAuthError đổi lỗi của bước xác thực (kiểm thẻ, nạp nhân viên) sang câu trả lời: thẻ sai 401 unauthenticated,
-// thiếu bước hai 401 mfa_required, nhân viên lạ hoặc bị khóa 403 forbidden (không cho biết email có tồn tại), lỗi
+// thiếu bước hai 401 mfa_required, chưa có hay hết phiên (chế độ mật khẩu) 401 login_required, nhân viên lạ hoặc bị khóa 403 forbidden (không cho biết email có tồn tại), lỗi
 // tạm của database 503 retry_later. Lỗi khác: log một lần (không có email, không có thẻ) rồi 500.
 func writeAuthError(d Deps, w http.ResponseWriter, r *http.Request, err error) {
 	switch {
@@ -332,6 +349,8 @@ func writeAuthError(d Deps, w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusUnauthorized, codeMFARequired)
 	case errors.Is(err, identity.ErrInvalidToken):
 		writeError(w, r, http.StatusUnauthorized, codeUnauthenticated)
+	case errors.Is(err, identity.ErrNoSession):
+		writeError(w, r, http.StatusUnauthorized, codeLoginRequired)
 	case errors.Is(err, identity.ErrUnknownUser), errors.Is(err, identity.ErrLocked):
 		writeError(w, r, http.StatusForbidden, codeForbidden)
 	case errors.Is(err, db.ErrRetryLater), db.Unreachable(err):

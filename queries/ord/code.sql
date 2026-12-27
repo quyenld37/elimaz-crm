@@ -17,4 +17,5 @@ SELECT id, code FROM ord.orders WHERE seller_id = @seller_id AND id = ANY(sqlc.a
 SELECT i.id AS item_id, o.id AS order_id, o.code
 FROM ord.order_items AS i
 JOIN ord.orders AS o ON o.id = i.order_id
-WHERE i.seller_id = @seller_id AND o.seller_id = @seller_id AND i.id = ANY(sqlc.arg(item_ids)::uuid[]);
+WHERE i.seller_id = @seller_id AND o.seller_id = @seller_id AND i.id = ANY(sqlc.arg(item_ids)::uuid[])
+  AND ord.order_visible(o.id);

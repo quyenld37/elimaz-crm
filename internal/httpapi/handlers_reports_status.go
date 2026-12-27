@@ -42,13 +42,24 @@ func (h *handler) GetOrderStatusMatrix(ctx context.Context, params gen.GetOrderS
 	return out, nil
 }
 
-// GetOrderSourceFunnel (GET /api/v1/reports/sales/source-funnel).
+// Báo cáo Theo nguồn và Theo kênh bán dùng chung getOrderSourceFunnel, nên handler kiểm (PQ-1).
+const (
+	permSourceReport  = identity.Permission("report.source.read")
+	permChannelReport = identity.Permission("report.channel.read")
+)
+
+// GetOrderSourceFunnel (GET /api/v1/reports/sales/source-funnel, report.sales.read kèm report.source.read hay
+// report.channel.read): thiếu cả hai, hay lọc theo phần không có quyền → 403; có một thì chỉ trả dòng của phần đó.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetOrderSourceFunnel(ctx context.Context, params gen.GetOrderSourceFunnelParams) (gen.GetOrderSourceFunnelRes, error) {
 	u, ok := authUser(ctx)
 	if !ok {
 		return nil, errNoAuthUser
+	}
+	bySource, byChannel := identity.Can(u, permSourceReport, nil), identity.Can(u, permChannelReport, nil)
+	if (!bySource && (!byChannel || len(params.SourceId) > 0)) || (!byChannel && len(params.Channel) > 0) {
+		return nil, fmt.Errorf("kênh bán và nguồn: %w", reporting.ErrForbidden)
 	}
 	p := reporting.FunnelParams{
 		Basis: dateBasis(params.Basis), WarehouseIDs: params.WarehouseIds, PageIDs: params.PageId, SourceIDs: params.SourceId,
@@ -67,7 +78,9 @@ func (h *handler) GetOrderSourceFunnel(ctx context.Context, params gen.GetOrderS
 	}
 	out := &gen.OrderSourceFunnel{From: from, To: to, Rows: make([]gen.OrderSourceFunnelRow, 0, len(rows)), Total: funnelRowOut(total)}
 	for _, r := range rows {
-		out.Rows = append(out.Rows, funnelRowOut(r))
+		if isSource := r.SourceID != nil || r.NoSource; (isSource && bySource) || (!isSource && byChannel) {
+			out.Rows = append(out.Rows, funnelRowOut(r))
+		}
 	}
 	return out, nil
 }

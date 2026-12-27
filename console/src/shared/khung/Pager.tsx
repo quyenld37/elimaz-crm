@@ -5,6 +5,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatCount } from "./format";
 
 export const SIZES = ["20", "50", "100"] as const;
+/** Số dòng trên đường link (`?dong=`): mặc định 50 thì bỏ. */
+export const sizeParam = (v: string) => ({ dong: v === "50" ? "" : v });
 
 /** Nút Trước / Sau của danh sách phân trang theo con trỏ; hết trang thì undefined để nút khóa. */
 export function pageNav(cursors: readonly string[], next: string | undefined, goTo: (cursors: string[]) => void) {

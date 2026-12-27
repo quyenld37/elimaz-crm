@@ -157,6 +157,14 @@ type ClaimLiveCommentRes interface {
 	claimLiveCommentRes()
 }
 
+type ClaimOrderRes interface {
+	claimOrderRes()
+}
+
+type ClearStaffPermissionsRes interface {
+	clearStaffPermissionsRes()
+}
+
 type CloseFlashSaleRes interface {
 	closeFlashSaleRes()
 }
@@ -253,6 +261,10 @@ type CountProductsRes interface {
 	countProductsRes()
 }
 
+type CountPromotionProgramsRes interface {
+	countPromotionProgramsRes()
+}
+
 type CountRefundObligationsRes interface {
 	countRefundObligationsRes()
 }
@@ -331,6 +343,10 @@ type CreateCustomerTagRes interface {
 
 type CreateFallbackImportRes interface {
 	createFallbackImportRes()
+}
+
+type CreateFeeRuleRes interface {
+	createFeeRuleRes()
 }
 
 type CreateFlashSaleRes interface {
@@ -441,6 +457,10 @@ type DeleteConversationTagRes interface {
 	deleteConversationTagRes()
 }
 
+type DeleteCouponBatchRes interface {
+	deleteCouponBatchRes()
+}
+
 type DeleteCouponRes interface {
 	deleteCouponRes()
 }
@@ -455,6 +475,10 @@ type DeleteCustomerRes interface {
 
 type DeleteCustomerTagRes interface {
 	deleteCustomerTagRes()
+}
+
+type DeleteFeeRuleRes interface {
+	deleteFeeRuleRes()
 }
 
 type DeleteFlashSaleRes interface {
@@ -769,6 +793,10 @@ type GetPageSettingsRes interface {
 	getPageSettingsRes()
 }
 
+type GetPermissionMatrixRes interface {
+	getPermissionMatrixRes()
+}
+
 type GetPickingListRes interface {
 	getPickingListRes()
 }
@@ -781,12 +809,24 @@ type GetPresenceRes interface {
 	getPresenceRes()
 }
 
+type GetPrintTemplateVersionRes interface {
+	getPrintTemplateVersionRes()
+}
+
+type GetPrintTemplatesRes interface {
+	getPrintTemplatesRes()
+}
+
 type GetProductClassificationRes interface {
 	getProductClassificationRes()
 }
 
 type GetProductRes interface {
 	getProductRes()
+}
+
+type GetPromotionProgramRes interface {
+	getPromotionProgramRes()
 }
 
 type GetReturnRes interface {
@@ -829,12 +869,24 @@ type GetSalesReportRunRes interface {
 	getSalesReportRunRes()
 }
 
+type GetSalesRevenueRes interface {
+	getSalesRevenueRes()
+}
+
 type GetShipmentCodRes interface {
 	getShipmentCodRes()
 }
 
 type GetShipmentRes interface {
 	getShipmentRes()
+}
+
+type GetShopProfileRes interface {
+	getShopProfileRes()
+}
+
+type GetStaffPermissionsRes interface {
+	getStaffPermissionsRes()
 }
 
 type GetStockDocumentRes interface {
@@ -859,6 +911,10 @@ type GetT2ReportRes interface {
 
 type GetTodoRes interface {
 	getTodoRes()
+}
+
+type GetViewLimitsRes interface {
+	getViewLimitsRes()
 }
 
 type GetWarehousePickupRes interface {
@@ -1093,6 +1149,10 @@ type ListDispatchReviewsRes interface {
 	listDispatchReviewsRes()
 }
 
+type ListFeeRulesRes interface {
+	listFeeRulesRes()
+}
+
 type ListFeedbackRes interface {
 	listFeedbackRes()
 }
@@ -1145,6 +1205,10 @@ type ListMyRemindersRes interface {
 	listMyRemindersRes()
 }
 
+type ListMySessionsRes interface {
+	listMySessionsRes()
+}
+
 type ListOpeningStocktakesRes interface {
 	listOpeningStocktakesRes()
 }
@@ -1185,8 +1249,16 @@ type ListPermissionsRes interface {
 	listPermissionsRes()
 }
 
+type ListPrintTemplateHistoryRes interface {
+	listPrintTemplateHistoryRes()
+}
+
 type ListProductsRes interface {
 	listProductsRes()
+}
+
+type ListPromotionProgramsRes interface {
+	listPromotionProgramsRes()
 }
 
 type ListReconcileFindingsRes interface {
@@ -1241,6 +1313,10 @@ type ListShippingQuotesRes interface {
 	listShippingQuotesRes()
 }
 
+type ListStaffBasicRes interface {
+	listStaffBasicRes()
+}
+
 type ListStaffRes interface {
 	listStaffRes()
 }
@@ -1273,6 +1349,10 @@ type ListTagsRes interface {
 	listTagsRes()
 }
 
+type ListTopSellersRes interface {
+	listTopSellersRes()
+}
+
 type ListTrafficSourcesRes interface {
 	listTrafficSourcesRes()
 }
@@ -1295,6 +1375,14 @@ type ListWebCampaignsRes interface {
 
 type LockStaffRes interface {
 	lockStaffRes()
+}
+
+type LoginRes interface {
+	loginRes()
+}
+
+type LogoutRes interface {
+	logoutRes()
 }
 
 type MarkAffiliatePayoutFailedRes interface {
@@ -1327,6 +1415,10 @@ type PageBackToReadOnlyRes interface {
 
 type PayRefundObligationRes interface {
 	payRefundObligationRes()
+}
+
+type PickShippingFeeRes interface {
+	pickShippingFeeRes()
 }
 
 type PostOpeningStocktakeRes interface {
@@ -1379,6 +1471,14 @@ type PutCarrierCredentialsRes interface {
 
 type PutCustomerTagRuleRes interface {
 	putCustomerTagRuleRes()
+}
+
+type PutShopProfileRes interface {
+	putShopProfileRes()
+}
+
+type PutViewLimitsRes interface {
+	putViewLimitsRes()
 }
 
 type ReceiveReturnRes interface {
@@ -1437,6 +1537,10 @@ type RenderReplyTemplateRes interface {
 	renderReplyTemplateRes()
 }
 
+type ReopenOrderRes interface {
+	reopenOrderRes()
+}
+
 type ReorderProductImagesRes interface {
 	reorderProductImagesRes()
 }
@@ -1493,6 +1597,10 @@ type ResetAutoDispatchBreakerRes interface {
 	resetAutoDispatchBreakerRes()
 }
 
+type ResetPermissionMatrixRes interface {
+	resetPermissionMatrixRes()
+}
+
 type ResolveAddressChangeRes interface {
 	resolveAddressChangeRes()
 }
@@ -1541,6 +1649,10 @@ type ReviewAffiliateAttributionRes interface {
 	reviewAffiliateAttributionRes()
 }
 
+type RevokeMySessionRes interface {
+	revokeMySessionRes()
+}
+
 type RevokeServiceKeyRes interface {
 	revokeServiceKeyRes()
 }
@@ -1567,6 +1679,10 @@ type SaveBirthdaySettingsRes interface {
 
 type SaveLooksRes interface {
 	saveLooksRes()
+}
+
+type SavePrintTemplateRes interface {
+	savePrintTemplateRes()
 }
 
 type SaveWebCampaignRes interface {
@@ -1645,8 +1761,20 @@ type SetProductImageColorRes interface {
 	setProductImageColorRes()
 }
 
+type SetRoleFunctionRes interface {
+	setRoleFunctionRes()
+}
+
 type SetShipmentManualStatusRes interface {
 	setShipmentManualStatusRes()
+}
+
+type SetStaffAccessRes interface {
+	setStaffAccessRes()
+}
+
+type SetStaffPermissionsRes interface {
+	setStaffPermissionsRes()
 }
 
 type SetWarehousePickupRes interface {
@@ -1753,6 +1881,10 @@ type UpdateConversationTagRes interface {
 	updateConversationTagRes()
 }
 
+type UpdateCouponBatchRes interface {
+	updateCouponBatchRes()
+}
+
 type UpdateCouponRes interface {
 	updateCouponRes()
 }
@@ -1771,6 +1903,10 @@ type UpdateCustomerSegmentSettingsRes interface {
 
 type UpdateCustomerTagRes interface {
 	updateCustomerTagRes()
+}
+
+type UpdateFeeRuleRes interface {
+	updateFeeRuleRes()
 }
 
 type UpdateFeedbackRes interface {

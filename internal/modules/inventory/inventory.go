@@ -49,10 +49,13 @@ const (
 )
 
 // ReserveLine là một dòng giữ hàng: dòng đơn, biến thể, kho, số lượng (> 0), hạn giữ (nil: không hạn).
+// AllowNegative: dòng được vượt tồn (bán âm, docs/yeu-cau/ban-am.md: chỉ đơn nhân viên lên); cờ lưu ở dòng giữ hàng, các
+// bước sau của dòng đó đọc lại.
 type ReserveLine struct {
 	OrderItemID, VariantID, WarehouseID uuid.UUID
 	Qty                                 int32
 	ExpiresAt                           *time.Time
+	AllowNegative                       bool
 }
 
 // Actor là người hay hệ thống gây ra thay đổi. Type: staff | system | carrier | customer; ID = uuid.Nil → NULL.

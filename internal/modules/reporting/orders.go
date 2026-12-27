@@ -131,7 +131,7 @@ type OrdersReport struct {
 func (r *OrdersReport) ReportRows() int { return len(r.Rows) }
 
 func ordersDef() Def {
-	d := newDef[OrdersParams](KeyOrders, FamilySales, permSalesRead)
+	d := newDef[OrdersParams](KeyOrders, FamilySales, permRevenueRead)
 	d.JSON = func(ctx context.Context, tx pgx.Tx, s DataScope, p Params) (any, error) {
 		op, ok := p.(*OrdersParams)
 		if !ok {

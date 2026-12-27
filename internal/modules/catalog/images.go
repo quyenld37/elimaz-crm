@@ -8,11 +8,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/catalog/internal/article"
 	"elimaz.com.vn/crm/internal/modules/catalog/internal/store"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/files"
 )
 
@@ -66,7 +66,7 @@ func ProductImages(ctx context.Context, tx pgx.Tx, sellerID, productID uuid.UUID
 	}
 	out := make([]Image, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Image{ID: r.ID, FileID: r.FileID, Color: textPtr(r.Color), Position: int(r.Position)})
+		out = append(out, Image{ID: r.ID, FileID: r.FileID, Color: db.TextPtr(r.Color), Position: int(r.Position)})
 	}
 	if err := ResolveImages(ctx, tx, out, view); err != nil {
 		return nil, err
@@ -327,7 +327,7 @@ func lockImageRow(ctx context.Context, tx pgx.Tx, productID, imageID uuid.UUID) 
 	if err != nil {
 		return Image{}, false, fmt.Errorf("khóa ảnh: %w", err)
 	}
-	return Image{ID: row.ID, FileID: row.FileID, Color: textPtr(row.Color), Position: int(row.Position)}, row.DeletedAt.Valid, nil
+	return Image{ID: row.ID, FileID: row.FileID, Color: db.TextPtr(row.Color), Position: int(row.Position)}, row.DeletedAt.Valid, nil
 }
 
 // checkImageFile: tệp có trong tenant (không thì ErrNotFound), chưa xóa, mục đích product_image và ready (không thì
@@ -381,13 +381,6 @@ func imageAudit(i Image) map[string]any {
 	return map[string]any{
 		"imageId": i.ID.String(), "fileId": i.FileID.String(), "color": deref(i.Color), "position": i.Position,
 	}
-}
-
-func textPtr(t pgtype.Text) *string {
-	if !t.Valid {
-		return nil
-	}
-	return &t.String
 }
 
 func deref(s *string) string {

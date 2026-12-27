@@ -19,7 +19,7 @@ const (
 )
 
 // Tạo vận đơn (202, creating, mã E…), lần hai cùng đơn → 409 shipment_exists; có fulfillment.ship ở kho w2 mà đơn ở
-// kho MAIN → 404 (Task M3-12: phạm vi theo kho của đơn, không lộ đơn; M1: 403 theo kho tài khoản); chỉ có order.read →
+// kho MAIN → 403 (PQ-5: đơn ngoài kho của người gọi); chỉ có order.read →
 // getShipment 403; fulfillment.read → 200.
 func TestShipmentAPI(t *testing.T) {
 	t.Parallel()
@@ -47,8 +47,8 @@ func TestShipmentAPI(t *testing.T) {
 	path := fmt.Sprintf("/api/v1/orders/%v/shipments", orderID)
 	body := fmt.Sprintf(`{"carrierAccountId":"%s"}`, account)
 
-	if rec := serveAs(e.srv, e.keys, http.MethodPost, path, shipW2, "s0", body); rec.Code != http.StatusNotFound {
-		t.Fatalf("kho w2 gửi đơn của kho MAIN = %d %s, muốn 404", rec.Code, rec.Body.String())
+	if rec := serveAs(e.srv, e.keys, http.MethodPost, path, shipW2, "s0", body); rec.Code != http.StatusForbidden {
+		t.Fatalf("kho w2 gửi đơn của kho MAIN = %d %s, muốn 403", rec.Code, rec.Body.String())
 	}
 	rec := serveAs(e.srv, e.keys, http.MethodPost, path, shipAll, "s1", body)
 	if rec.Code != http.StatusAccepted {

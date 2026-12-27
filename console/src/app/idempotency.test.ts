@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createStaff } from "../api";
 import type { CreateStaffRequest, StaffMember } from "../api";
 import { ApiError, ERROR_MESSAGES, NetworkError, unwrap } from "./errors";
-import { TEXT_BUSY, useWriteAction, type WriteResult } from "./idempotency";
+import { TEXT_BUSY, newWriteSlot, useWriteAction, type WriteResult } from "./idempotency";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -23,6 +23,10 @@ const member: StaffMember = {
   version: 1,
   createdAt: "2026-11-18T00:00:00Z",
   grants: [],
+  roleKey: null,
+  warehouseIds: null,
+  hasOwnPermissions: false,
+  isOwner: false,
 };
 const ok = () => json(201, member);
 const busy = (retryAfter = "1") => json(503, { error: "retry_later", request_id: "r" }, { "retry-after": retryAfter });
@@ -240,5 +244,60 @@ describe("useWriteAction", () => {
       hook.result.current.reset();
     });
     expect(hook.result.current.message).toBeNull();
+  });
+});
+
+describe("chỗ nhớ ở ngoài component (slot)", () => {
+  const lost = () => Promise.reject(new TypeError("Failed to fetch"));
+  function mount(slot = newWriteSlot<CreateStaffRequest, StaffMember>(), sleep = () => Promise.resolve()) {
+    let n = 0;
+    return { slot, hook: renderHook(() => useWriteAction(send, { slot, sleep, newKey: () => `key-${String(++n)}` })) };
+  }
+
+  it("mất mạng, component bị gỡ rồi dựng lại, bấm lại: vẫn khóa cũ", async () => {
+    const seen = server([lost, lost, lost, lost, ok]);
+    const first = mount();
+    await run(first.hook);
+    first.hook.unmount();
+    const again = renderHook(() => useWriteAction(send, { slot: first.slot, newKey: () => "khac" }));
+    expect((await run(again)).ok).toBe(true);
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen.map((s) => s.key))).toEqual(new Set(["key-1"]));
+  });
+
+  it("đang gửi mà component bị gỡ: vẫn gửi tới cùng, dựng lại bấm nữa thì nhận đúng lệnh đang chạy", async () => {
+    let wake: () => void = () => undefined;
+    const seen = server([busy, ok]);
+    const first = mount(undefined, () => new Promise<void>((r) => (wake = r)));
+    let p: Promise<WriteResult<StaffMember>> | undefined;
+    act(() => {
+      p = first.hook.result.current.run(body);
+    });
+    await waitFor(() => {
+      expect(seen).toHaveLength(1);
+    });
+    first.hook.unmount();
+    const again = mount(first.slot);
+    const second = again.hook.result.current.run(body);
+    wake();
+    expect(await p).toEqual({ ok: true, data: member });
+    expect(await second).toEqual({ ok: true, data: member });
+    expect(seen).toHaveLength(2);
+  });
+
+  it("chưa rõ kết quả mà nội dung đã đổi: vẫn khóa cũ để máy chủ nhận ra lệnh trước", async () => {
+    const seen = server([
+      lost,
+      lost,
+      lost,
+      lost,
+      () => json(422, { error: "idempotency_key_reused", request_id: "r" }),
+      ok,
+    ]);
+    const { hook } = mount();
+    await run(hook);
+    const r = await run(hook, { ...body, displayName: "Lan Anh" });
+    expect(r.ok).toBe(false);
+    expect(new Set(seen.map((s) => s.key))).toEqual(new Set(["key-1"]));
   });
 });

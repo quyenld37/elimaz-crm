@@ -4,7 +4,15 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { createReturn, getReturn, receiveReturn, type Order, type ReceiveReturnRequest, type Return } from "../../api";
+import {
+  createReturn,
+  getReturn,
+  receiveReturn,
+  type Order,
+  type ReceiveReturnRequest,
+  type Return,
+  type CreateReturnRequest,
+} from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -31,10 +39,10 @@ import {
   moneyInput,
   parseMoney,
   thumbSrc,
+  PERM,
   usePerms,
 } from "../../shared/khung";
 import { ORDER_TOPIC, entityMeta } from "./orderData";
-import type { NewReturn } from "./pendingApi";
 import { parseQty } from "./receiveRules";
 import { PayMethodPick, usePayRefund, type PayMethod } from "./refund";
 import { failToast } from "./orderActions";
@@ -128,7 +136,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
   const [picks, setPicks] = useState<ReadonlyMap<string, Pick>>(new Map());
   const [fee, setFee] = useState("");
   const [note, setNote] = useState("");
-  const canReceive = can("order.return.receive");
+  const canReceive = can(PERM.returnReceive);
   // Trạng thái đơn trả: Thành công là hàng đã về, nhập kho và ghi tiền hoàn luôn; Đang chuyển chỉ tạo phiếu. Mặc định
   // Đang chuyển như Nhanh.
   const [here, setHere] = useState(false);
@@ -139,7 +147,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pay = usePayRefund();
-  const create = useWriteAction((key, body: NewReturn) =>
+  const create = useWriteAction((key, body: CreateReturnRequest) =>
     unwrap(createReturn({ path: { id: o.id }, body, headers: { "Idempotency-Key": key } })),
   );
   const receive = useWriteAction((key, b: { id: string; body: ReceiveReturnRequest }) =>
@@ -168,7 +176,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
   const typed = refundText === null ? auto : parseMoney(refundText);
   const refundError = typed === null ? "Số tiền chưa đúng" : typed > goods ? "Lớn hơn tiền hàng trả" : null;
   const refund = typed ?? 0;
-  const canPay = can("cash.refunds.record");
+  const canPay = can(PERM.refundRecord);
   const ok =
     returnErrors(rows.map((r) => ({ remaining: r.l.remaining, qty: r.qty }))).length === 0 &&
     chosen.every((r) => r.bad === null) &&
@@ -354,9 +362,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="shipping">Đang chuyển</SelectItem>
-                  <SelectItem value="delivered" disabled={!canReceive}>
-                    Thành công
-                  </SelectItem>
+                  {canReceive && <SelectItem value="delivered">Thành công</SelectItem>}
                 </SelectContent>
               </Select>
             </Field>

@@ -68,8 +68,8 @@ func ReservationStatesByItems(ctx context.Context, tx pgx.Tx, orderItemIDs []uui
 
 // ResizeHeld đổi số lượng giữ của dòng đơn orderItemID (dòng giữ hàng held duy nhất của nó, M1 giữ một dòng cho mỗi
 // dòng đơn) thành newQty khi sửa đơn (kế hoạch M2, Task M2-20), trong tx của bên gọi. Thứ tự khóa ADR-46 nhóm 11: số
-// dư rồi dòng giữ hàng. Tăng d: held + d khi có thể bán ≥ d, thiếu → *InsufficientError (Requested = d), không đổi gì;
-// giảm d: held − d; cùng số → nil, không ghi gì. Dòng sổ doc_type order, doc_id = mã giữ hàng, bước step (bên gọi đặt
+// dư rồi dòng giữ hàng. Tăng d: held + d khi có thể bán ≥ d, thiếu → *InsufficientError (Requested = d), không đổi gì
+// (dòng giữ hàng allow_negative: luôn tăng được); giảm d: held − d; cùng số → nil, không ghi gì. Dòng sổ doc_type order, doc_id = mã giữ hàng, bước step (bên gọi đặt
 // riêng cho mỗi lần sửa, ví dụ edit_v<version đơn>; mẫu ^[a-z][a-z0-9_]{0,31}$, không trùng bước của Reserve, Release,
 // StartTransit, Consume), một stock.changed. newQty ≤ 0, bước sai, tác nhân lạ → ErrInvalidInput; dòng đơn không có
 // giữ held → ErrStateConflict.
@@ -103,7 +103,10 @@ func (w Writer) ResizeHeld(ctx context.Context, tx pgx.Tx, orderItemID uuid.UUID
 		return nil
 	}
 	c := condHeld
-	if d > 0 {
+	switch {
+	case d > 0 && r.AllowNegative:
+		c = condNone
+	case d > 0:
 		c = condAvailable
 	}
 	row, ok, err := applyDelta(ctx, tx, r.VariantID, r.WarehouseID, bucketHeld, d, c, doc{Type: docOrder, ID: r.ID}, step, a)

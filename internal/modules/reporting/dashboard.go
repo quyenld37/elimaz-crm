@@ -202,7 +202,7 @@ const StatusReady = "ready"
 var channelOrder = []string{"facebook", "web", "manual", UnknownKey}
 
 func dashboardDef() Def {
-	d := newDef[DashboardParams](KeyDashboard, FamilySales, permSalesRead)
+	d := newDef[DashboardParams](KeyDashboard, FamilySales, permRevenueRead)
 	d.JSON = func(ctx context.Context, tx pgx.Tx, s DataScope, p Params) (any, error) {
 		dp, ok := p.(*DashboardParams)
 		if !ok {

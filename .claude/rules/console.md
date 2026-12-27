@@ -26,3 +26,5 @@ paths:
 - Màn hình chỉ vẽ hành vi máy chủ thật sự làm (quyền, chặn, lỗi); ca lỗi API có trạng thái riêng; mock khớp quyền thật.
 - Danh sách phân trang: còn `nextCursor` thì chưa phải "hết"/"0"; PATCH chỉ gửi trường người dùng đổi.
 - Màn hình lúc đang tải, đang lưu, vừa 403: không vẽ như rỗng hay bảng cũ; khóa mọi thao tác khi một lần ghi đang chạy.
+- `<Input type="date">`, `datetime-local` không phải shadcn: lịch là của trình duyệt. Dùng `DateField`, `DateTimeField`. Tự kiểm shadcn bằng cách mở
+  từng popup, từng menu ra xem, không chỉ đọc tên component.

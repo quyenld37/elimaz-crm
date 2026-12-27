@@ -69,6 +69,7 @@ func MigrateBefore(t testing.TB, ownerURL, before string) {
 //   - ord.orders.deleted_at (0803): thêm rồi bỏ cột;
 //   - catalog.variants_v.staff_sellable (0806): cất view cũ sang tên khác, dựng view tạm đọc từ nó, xong thì đổi tên lại
 //     (view cũ giữ nguyên quyền và các view, hàm phụ thuộc). Ở mốc cũ mọi mẫu bán được đều là Đang bán, nên hai cột bằng nhau.
+//   - inventory.stock_reservations.allow_negative (0819): thêm rồi bỏ cột, kèm quyền INSERT cột cho crm_app.
 //
 // Khi nào không dùng: test dựng dữ liệu cũ bằng INSERT thẳng (không gọi mã order) thì không cần.
 func SeedOnOldSchema(t testing.TB, owner *db.DB, seed func()) {
@@ -83,6 +84,8 @@ func SeedOnOldSchema(t testing.TB, owner *db.DB, seed func()) {
 	}
 	exec("thêm tạm cột của bản mới",
 		"ALTER TABLE ord.orders ADD COLUMN deleted_at timestamptz NULL",
+		"ALTER TABLE inventory.stock_reservations ADD COLUMN allow_negative boolean NOT NULL DEFAULT false",
+		"GRANT INSERT (allow_negative) ON inventory.stock_reservations TO crm_app",
 		"ALTER VIEW catalog.variants_v RENAME TO variants_v_cu",
 		`CREATE VIEW catalog.variants_v WITH (security_invoker = true) AS
 			SELECT o.*, o.sellable AS staff_sellable FROM catalog.variants_v_cu AS o`,
@@ -91,6 +94,7 @@ func SeedOnOldSchema(t testing.TB, owner *db.DB, seed func()) {
 	exec("trả schema về mốc cũ",
 		"DROP VIEW catalog.variants_v",
 		"ALTER VIEW catalog.variants_v_cu RENAME TO variants_v",
+		"ALTER TABLE inventory.stock_reservations DROP COLUMN allow_negative",
 		"ALTER TABLE ord.orders DROP COLUMN deleted_at")
 }
 

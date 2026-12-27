@@ -54,7 +54,9 @@ func (q *Queries) ActiveByCode(ctx context.Context, code string) (AffiliateAffil
 const affiliateListSummary = `-- name: AffiliateListSummary :one
 WITH b AS (
     SELECT e.affiliate_id, sum(e.amount) AS approved
-    FROM affiliate.affiliate_ledger_entries AS e WHERE e.account = 'approved' GROUP BY e.affiliate_id
+    FROM affiliate.affiliate_ledger_entries AS e
+    JOIN affiliate.affiliates AS a ON a.tenant_id = e.tenant_id AND a.id = e.affiliate_id AND a.erased_at IS NULL
+    WHERE e.account = 'approved' GROUP BY e.affiliate_id
 ), d AS (
     SELECT t.attributed_at, t.affiliate_id, coalesce(sum(c.eligible_amount), 0) AS delivered
     FROM affiliate.affiliate_attributions AS t
@@ -85,7 +87,7 @@ type AffiliateListSummaryRow struct {
 	PrevMonthDelivered int64
 }
 
-// Ô số đầu màn Danh sách CTV: tổng chờ chi (số dư được duyệt), số CTV đủ ngưỡng, CTV có đơn từ @since, doanh thu đã giao
+// Ô số đầu màn Danh sách CTV: tổng chờ chi (số dư được duyệt, bỏ hồ sơ đã xóa), số CTV đủ ngưỡng, CTV có đơn từ @since, doanh thu đã giao
 // (tiền tính hoa hồng của món giao xong) của đơn ghi nhận trong tháng này và tháng trước.
 func (q *Queries) AffiliateListSummary(ctx context.Context, arg AffiliateListSummaryParams) (AffiliateListSummaryRow, error) {
 	row := q.db.QueryRow(ctx, affiliateListSummary,
@@ -117,16 +119,27 @@ func (q *Queries) CountActive(ctx context.Context) (int32, error) {
 }
 
 const countAffiliates = `-- name: CountAffiliates :many
-SELECT status, count(*)::int AS n FROM affiliate.affiliates GROUP BY status
+SELECT a.status, count(*)::int AS n FROM affiliate.affiliates AS a
+WHERE (a.erased_at IS NOT NULL) = $1::bool
+  AND ($2::text IS NULL OR a.tier = $2::text)
+  AND ($3::text = '' OR a.full_name ILIKE '%' || $3::text || '%' OR a.code ILIKE '%' || $3::text || '%')
+GROUP BY a.status
 `
+
+type CountAffiliatesParams struct {
+	Erased bool
+	Tier   pgtype.Text
+	Search string
+}
 
 type CountAffiliatesRow struct {
 	Status string
 	N      int32
 }
 
-func (q *Queries) CountAffiliates(ctx context.Context) ([]CountAffiliatesRow, error) {
-	rows, err := q.db.Query(ctx, countAffiliates)
+// Số CTV theo trạng thái, cùng điều kiện lọc với ListAffiliates (trừ trạng thái).
+func (q *Queries) CountAffiliates(ctx context.Context, arg CountAffiliatesParams) ([]CountAffiliatesRow, error) {
+	rows, err := q.db.Query(ctx, countAffiliates, arg.Erased, arg.Tier, arg.Search)
 	if err != nil {
 		return nil, err
 	}
@@ -164,24 +177,6 @@ func (q *Queries) CurrentTerms(ctx context.Context) (AffiliateTermsVersion, erro
 		&i.PublishedAt,
 	)
 	return i, err
-}
-
-const eraseProfile = `-- name: EraseProfile :exec
-UPDATE affiliate.affiliate_payout_profiles
-SET id_number_enc = NULL, bank_account_enc = NULL, account_holder = 'ERASED', holder_matches = false,
-    verified_at = NULL, verified_by = NULL, updated_at = $1, version = version + 1
-WHERE affiliate_id = $2
-`
-
-type EraseProfileParams struct {
-	Now         time.Time
-	AffiliateID uuid.UUID
-}
-
-// Giữ mã số thuế đã mã hóa và 4 số cuối (nghĩa vụ lưu chứng từ, QĐ30).
-func (q *Queries) EraseProfile(ctx context.Context, arg EraseProfileParams) error {
-	_, err := q.db.Exec(ctx, eraseProfile, arg.Now, arg.AffiliateID)
-	return err
 }
 
 const findCustomerByPhone = `-- name: FindCustomerByPhone :one
@@ -234,9 +229,10 @@ func (q *Queries) GetAffiliate(ctx context.Context, id uuid.UUID) (AffiliateAffi
 }
 
 const getAffiliateByWebAccount = `-- name: GetAffiliateByWebAccount :one
-SELECT id, tenant_id, code, web_account_id, customer_id, full_name, phone, email, tier, status, status_reason, channels, applied_via, terms_version_id, terms_accepted_at, identity_method, identity_note, identity_verified_at, identity_verified_by, approved_at, approved_by, erased_at, created_at, updated_at, version FROM affiliate.affiliates WHERE web_account_id = $1::text
+SELECT id, tenant_id, code, web_account_id, customer_id, full_name, phone, email, tier, status, status_reason, channels, applied_via, terms_version_id, terms_accepted_at, identity_method, identity_note, identity_verified_at, identity_verified_by, approved_at, approved_by, erased_at, created_at, updated_at, version FROM affiliate.affiliates WHERE web_account_id = $1::text AND erased_at IS NULL
 `
 
+// Bỏ hồ sơ đã xóa: tài khoản đăng ký lại có hồ sơ mới.
 func (q *Queries) GetAffiliateByWebAccount(ctx context.Context, webAccountID string) (AffiliateAffiliate, error) {
 	row := q.db.QueryRow(ctx, getAffiliateByWebAccount, webAccountID)
 	var i AffiliateAffiliate
@@ -271,7 +267,7 @@ func (q *Queries) GetAffiliateByWebAccount(ctx context.Context, webAccountID str
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version FROM affiliate.affiliate_payout_profiles WHERE affiliate_id = $1
+SELECT tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version, approve_note FROM affiliate.affiliate_payout_profiles WHERE affiliate_id = $1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, affiliateID uuid.UUID) (AffiliateAffiliatePayoutProfile, error) {
@@ -298,6 +294,50 @@ func (q *Queries) GetProfile(ctx context.Context, affiliateID uuid.UUID) (Affili
 		&i.VerifiedBy,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ApproveNote,
+	)
+	return i, err
+}
+
+const getStaffProfile = `-- name: GetStaffProfile :one
+SELECT p.tenant_id, p.affiliate_id, p.id_number_enc, p.id_number_kid, p.id_number_last4, p.tax_code_enc, p.tax_code_kid, p.tax_code_last4, p.tax_commitment, p.bank_bin, p.bank_name, p.bank_account_enc, p.bank_account_kid, p.bank_account_last4, p.account_holder, p.holder_matches, p.verified_at, p.verified_by, p.updated_at, p.version, p.approve_note,
+       coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = p.verified_by), '')::text AS verified_by_name
+FROM affiliate.affiliate_payout_profiles AS p
+WHERE p.affiliate_id = $1
+`
+
+type GetStaffProfileRow struct {
+	AffiliateAffiliatePayoutProfile AffiliateAffiliatePayoutProfile
+	VerifiedByName                  string
+}
+
+// Kèm tên nhân viên đã duyệt.
+func (q *Queries) GetStaffProfile(ctx context.Context, affiliateID uuid.UUID) (GetStaffProfileRow, error) {
+	row := q.db.QueryRow(ctx, getStaffProfile, affiliateID)
+	var i GetStaffProfileRow
+	err := row.Scan(
+		&i.AffiliateAffiliatePayoutProfile.TenantID,
+		&i.AffiliateAffiliatePayoutProfile.AffiliateID,
+		&i.AffiliateAffiliatePayoutProfile.IDNumberEnc,
+		&i.AffiliateAffiliatePayoutProfile.IDNumberKid,
+		&i.AffiliateAffiliatePayoutProfile.IDNumberLast4,
+		&i.AffiliateAffiliatePayoutProfile.TaxCodeEnc,
+		&i.AffiliateAffiliatePayoutProfile.TaxCodeKid,
+		&i.AffiliateAffiliatePayoutProfile.TaxCodeLast4,
+		&i.AffiliateAffiliatePayoutProfile.TaxCommitment,
+		&i.AffiliateAffiliatePayoutProfile.BankBin,
+		&i.AffiliateAffiliatePayoutProfile.BankName,
+		&i.AffiliateAffiliatePayoutProfile.BankAccountEnc,
+		&i.AffiliateAffiliatePayoutProfile.BankAccountKid,
+		&i.AffiliateAffiliatePayoutProfile.BankAccountLast4,
+		&i.AffiliateAffiliatePayoutProfile.AccountHolder,
+		&i.AffiliateAffiliatePayoutProfile.HolderMatches,
+		&i.AffiliateAffiliatePayoutProfile.VerifiedAt,
+		&i.AffiliateAffiliatePayoutProfile.VerifiedBy,
+		&i.AffiliateAffiliatePayoutProfile.UpdatedAt,
+		&i.AffiliateAffiliatePayoutProfile.Version,
+		&i.AffiliateAffiliatePayoutProfile.ApproveNote,
+		&i.VerifiedByName,
 	)
 	return i, err
 }
@@ -507,15 +547,19 @@ CROSS JOIN LATERAL (
       AND t.attributed_at >= $1::timestamptz
 ) AS r
 WHERE ($2::text IS NULL OR a.status = $2::text)
-  AND ($3::text = '' OR a.full_name ILIKE '%' || $3::text || '%' OR a.code ILIKE '%' || $3::text || '%')
-  AND ($4::uuid IS NULL OR a.id < $4::uuid)
+  AND (a.erased_at IS NOT NULL) = $3::bool
+  AND ($4::text IS NULL OR a.tier = $4::text)
+  AND ($5::text = '' OR a.full_name ILIKE '%' || $5::text || '%' OR a.code ILIKE '%' || $5::text || '%')
+  AND ($6::uuid IS NULL OR a.id < $6::uuid)
 ORDER BY a.id DESC
-LIMIT $5::int
+LIMIT $7::int
 `
 
 type ListAffiliatesParams struct {
 	Since  time.Time
 	Status pgtype.Text
+	Erased bool
+	Tier   pgtype.Text
 	Search string
 	Before *uuid.UUID
 	Lim    int32
@@ -531,11 +575,14 @@ type ListAffiliatesRow struct {
 	DeliveredRecent    int64
 }
 
-// Mới nhất trước; tìm theo mã hoặc họ tên (không theo SĐT). Kèm số dư chờ duyệt, được duyệt.
+// Mới nhất trước; tìm theo mã hoặc họ tên (không theo SĐT); erased: chỉ hồ sơ đã xóa, không thì chỉ hồ sơ chưa xóa.
+// Điều kiện lọc phải khớp CountAffiliates. Kèm số dư chờ duyệt, được duyệt.
 func (q *Queries) ListAffiliates(ctx context.Context, arg ListAffiliatesParams) ([]ListAffiliatesRow, error) {
 	rows, err := q.db.Query(ctx, listAffiliates,
 		arg.Since,
 		arg.Status,
+		arg.Erased,
+		arg.Tier,
 		arg.Search,
 		arg.Before,
 		arg.Lim,
@@ -697,6 +744,23 @@ func (q *Queries) LockAffiliates(ctx context.Context, ids []uuid.UUID) ([]uuid.U
 	return items, nil
 }
 
+const phoneOwner = `-- name: PhoneOwner :one
+SELECT id FROM affiliate.affiliates WHERE phone = $1 AND erased_at IS NULL AND id <> $2::uuid
+`
+
+type PhoneOwnerParams struct {
+	Phone string
+	Self  uuid.UUID
+}
+
+// Hồ sơ chưa xóa đang giữ SĐT, khác hồ sơ @self.
+func (q *Queries) PhoneOwner(ctx context.Context, arg PhoneOwnerParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, phoneOwner, arg.Phone, arg.Self)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const publishTerms = `-- name: PublishTerms :one
 UPDATE affiliate.terms_versions SET published_at = $1, published_by = $2
 WHERE id = $3 AND published_at IS NULL
@@ -751,9 +815,10 @@ SET id_number_enc      = excluded.id_number_enc,
     holder_matches     = excluded.holder_matches,
     verified_at        = NULL,
     verified_by        = NULL,
+    approve_note       = '',
     updated_at         = excluded.updated_at,
     version            = p.version + 1
-RETURNING tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version
+RETURNING tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version, approve_note
 `
 
 type PutProfileParams struct {
@@ -775,7 +840,7 @@ type PutProfileParams struct {
 	Now              time.Time
 }
 
-// Mọi lần sửa bỏ dấu đã duyệt: hồ sơ phải được duyệt lại. Bên gọi đang khóa dòng CTV.
+// Mọi lần sửa bỏ dấu đã duyệt cùng lý do duyệt: hồ sơ phải được duyệt lại. Bên gọi đang khóa dòng CTV.
 func (q *Queries) PutProfile(ctx context.Context, arg PutProfileParams) (AffiliateAffiliatePayoutProfile, error) {
 	row := q.db.QueryRow(ctx, putProfile,
 		arg.AffiliateID,
@@ -817,6 +882,7 @@ func (q *Queries) PutProfile(ctx context.Context, arg PutProfileParams) (Affilia
 		&i.VerifiedBy,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ApproveNote,
 	)
 	return i, err
 }
@@ -941,14 +1007,16 @@ func (q *Queries) UpdateAffiliate(ctx context.Context, arg UpdateAffiliateParams
 
 const verifyProfile = `-- name: VerifyProfile :one
 UPDATE affiliate.affiliate_payout_profiles
-SET verified_at = $1::timestamptz, verified_by = $2::uuid, updated_at = $1::timestamptz, version = version + 1
-WHERE affiliate_id = $3 AND version = $4
-RETURNING tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version
+SET verified_at = $1::timestamptz, verified_by = $2::uuid, approve_note = $3, updated_at = $1::timestamptz,
+    version = version + 1
+WHERE affiliate_id = $4 AND version = $5
+RETURNING tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4, tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder, holder_matches, verified_at, verified_by, updated_at, version, approve_note
 `
 
 type VerifyProfileParams struct {
 	Now         time.Time
 	By          uuid.UUID
+	ApproveNote string
 	AffiliateID uuid.UUID
 	Version     int64
 }
@@ -957,6 +1025,7 @@ func (q *Queries) VerifyProfile(ctx context.Context, arg VerifyProfileParams) (A
 	row := q.db.QueryRow(ctx, verifyProfile,
 		arg.Now,
 		arg.By,
+		arg.ApproveNote,
 		arg.AffiliateID,
 		arg.Version,
 	)
@@ -982,6 +1051,7 @@ func (q *Queries) VerifyProfile(ctx context.Context, arg VerifyProfileParams) (A
 		&i.VerifiedBy,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.ApproveNote,
 	)
 	return i, err
 }

@@ -16,6 +16,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/reporting"
+	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
@@ -84,12 +85,14 @@ type statusEnv struct {
 	srv              http.Handler
 	keys             *cfaccesstest.AccessKeys
 	page, other, src uuid.UUID
+	staff            *testkit.Staff
+	tenant           uuid.UUID
 }
 
 func newStatusEnv(t *testing.T) statusEnv {
 	t.Helper()
 	staff, keys, tenant, seed := newReportSeed(t)
-	e := statusEnv{t: t, keys: keys, page: seed.Page("P1"), other: seed.Page("P2"), src: seed.Source("Quảng cáo")}
+	e := statusEnv{t: t, staff: staff, tenant: tenant, keys: keys, page: seed.Page("P1"), other: seed.Page("P2"), src: seed.Source("Quảng cáo")}
 	v, at := seed.Variant(seed.Own(), "Áo A", "AOA-S"), time.Date(2026, 11, 17, 3, 0, 0, 0, time.UTC)
 	add := func(o reportseed.OrderSpec, to string) {
 		o.Items = []reportseed.Item{{Variant: v, Qty: 1, Price: 100_000}}
@@ -102,8 +105,8 @@ func newStatusEnv(t *testing.T) statusEnv {
 	grant := func(email, scope, target string, perms ...string) {
 		staff.Grant(t, tenant, staff.User(t, tenant, email, "active"), perms, scope, target)
 	}
-	grant("bc@elimaz.test", "all", "", "report.sales.read", "order.read")
-	grant("p1@elimaz.test", "page", e.page.String(), "report.sales.read", "order.read")
+	grant("bc@elimaz.test", "all", "", "report.sales.read", "report.order_status.read", "report.source.read", "report.channel.read", "order.read")
+	grant("p1@elimaz.test", "page", e.page.String(), "report.sales.read", "report.order_status.read", "report.source.read", "report.channel.read", "order.read")
 	grant("don@elimaz.test", "all", "", "order.read")
 	e.srv = testServer(t, staff, keys, 0)
 	return e

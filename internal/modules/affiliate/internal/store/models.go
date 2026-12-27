@@ -58,6 +58,7 @@ type AffiliateAffiliateAttribution struct {
 	RuleAt       time.Time
 	UpdatedAt    time.Time
 	Version      int64
+	ReviewNote   string
 }
 
 type AffiliateAffiliateClick struct {
@@ -105,6 +106,7 @@ type AffiliateAffiliatePayoutProfile struct {
 	VerifiedBy       *uuid.UUID
 	UpdatedAt        time.Time
 	Version          int64
+	ApproveNote      string
 }
 
 type AffiliateCommission struct {

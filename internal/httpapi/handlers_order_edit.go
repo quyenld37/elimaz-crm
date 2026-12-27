@@ -20,6 +20,8 @@ import (
 // M2-20; order.Writer.Edit, một transaction cùng giữ hàng và mã giảm giá) → 200 thân đơn. Từ chối nghiệp vụ (version
 // cũ, đã gửi hãng, hết hàng, mã bị từ chối, giảm giá cần duyệt…) không lưu theo khóa. Audit order.update ghi tên các
 // trường đổi (không giá trị địa chỉ, SĐT), mốc là now đã đưa vào Writer.Edit; không trường nào đổi thì không ghi gì.
+// Đổi giảm tay (dòng, đơn) cần thêm order.discount, thiếu → 403 (EditInput.KeepDiscounts, PQ-1);
+// đổi giá bán cần thêm order.price (EditInput.KeepPrices).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, params gen.UpdateOrderParams) (gen.UpdateOrderRes, error) {
@@ -28,6 +30,8 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 		w order.Writer, u identity.AuthUser, seller uuid.UUID, a order.Actor,
 	) (any, error) {
 		now := h.now().UTC()
+		in.KeepDiscounts = !identity.Can(u, permOrderDiscount, nil)
+		in.KeepPrices = !identity.Can(u, permOrderPrice, nil)
 		res, err := w.Edit(ctx, tx, seller, params.ID, in, a, now)
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order, promotion
@@ -35,6 +39,9 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 		if len(res.Fields) > 0 {
 			after := res.Order.AuditFields()
 			after["fields"] = res.Fields
+			if len(res.PriceChanges) > 0 {
+				after["priceChanges"] = res.PriceChanges
+			}
 			after["pendingReason"] = res.Order.PendingReason
 			// Mục sửa của lịch sử đơn: cùng đồng hồ với dòng lịch sử trạng thái (now của module), không now() của
 			// database (Task 436).
@@ -57,13 +64,14 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 // dòng mong muốn (hợp đồng đòi ít nhất một dòng).
 func editOrderInput(req *gen.UpdateOrderRequest) order.EditInput {
 	in := order.EditInput{
-		Version: req.Version, CareBy: optUUID(req.CareBy), TrafficSourceID: optUUID(req.TrafficSourceId),
+		Version: req.Version, CareBy: optNilUUID(req.CareBy), ClearCareBy: req.CareBy.Null, TrafficSourceID: optUUID(req.TrafficSourceId),
 	}
 	if req.Lines != nil {
 		ls := make([]order.EditLine, 0, len(req.Lines))
 		for _, l := range req.Lines {
 			ls = append(ls, order.EditLine{
 				ItemID: optUUID(l.ItemId), VariantID: l.VariantId, Quantity: l.Qty, LineDiscount: int64(l.LineDiscount.Or(0)),
+				UnitPrice: optMoney(l.UnitPrice),
 			})
 		}
 		in.Lines = &ls
@@ -92,7 +100,8 @@ func editOrderInput(req *gen.UpdateOrderRequest) order.EditInput {
 func isOrderEditRefusal(err error) bool {
 	for _, e := range []error{
 		order.ErrNotFound, order.ErrVersionConflict, order.ErrInvalidTransition, order.ErrLockedByShipment,
-		order.ErrAddressIncomplete, order.ErrDiscountNeedsApproval, order.ErrInvalidInput, order.ErrOutOfStock,
+		order.ErrAddressIncomplete, order.ErrDiscountNeedsApproval, order.ErrDiscountForbidden, order.ErrPriceForbidden,
+		order.ErrInvalidInput, order.ErrOutOfStock,
 		order.ErrNotForSale, order.ErrMixedSellers, order.ErrVariantNotFound, order.ErrTotalOverflow,
 		order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds, order.ErrTrafficSourceInactive, order.ErrReturnNotAllowed,
 		promotion.ErrCouponRejected, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,

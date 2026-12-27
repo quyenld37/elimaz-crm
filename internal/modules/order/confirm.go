@@ -25,17 +25,22 @@ const (
 // reasonDiscountApproved là lý do của dòng lịch sử bỏ chờ duyệt giảm giá (CHECK ^[a-z][a-z0-9_]*$).
 const reasonDiscountApproved = "discount_approved"
 
-// Confirm xác nhận đơn new (lý do chờ rỗng, awaiting_customer, out_of_stock) hoặc chốt đơn draft (cần địa chỉ đủ:
-// ErrAddressIncomplete) sang confirmed; ghi confirmed_at, confirmed_by, bỏ hạn nháp. Đơn chờ duyệt giảm giá:
-// ErrNeedsApproval, trừ khi a có quyền duyệt (a.CanApproveDiscount) — khi đó ghi duyệt (như ApproveDiscount) rồi xác
+// Confirm xác nhận đơn new (lý do chờ rỗng, awaiting_customer, out_of_stock) hoặc chốt đơn draft sang confirmed. Đơn chưa
+// có địa chỉ thì lấy địa chỉ mặc định của khách (fillDefaultAddress); vẫn chưa đủ → ErrAddressIncomplete.
+// Ghi confirmed_at, confirmed_by, bỏ hạn nháp. Đơn chờ duyệt giảm giá: ErrNeedsApproval, trừ khi a có quyền duyệt (a.CanApproveDiscount) — khi đó ghi duyệt (như ApproveDiscount) rồi xác
 // nhận trong cùng lần. Trạng thái khác → ErrInvalidTransition; version khác → ErrVersionConflict; không có đơn của
 // người bán sellerID → ErrNotFound. Trả đơn đọc lại như Get.
 func (w Writer) Confirm(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, a Actor, now time.Time,
 ) (Order, error) {
-	return changeLocked(ctx, tx, sellerID, id, version, func(o *Order) error {
+	var filled bool
+	out, err := changeLocked(ctx, tx, sellerID, id, version, func(o *Order) error {
 		if o.Status != StatusNew && o.Status != StatusDraft {
 			return fmt.Errorf("%w: xác nhận đơn %s", ErrInvalidTransition, o.Status)
 		}
+		if err := w.fillDefaultAddress(ctx, tx, o, a, now.UTC()); err != nil {
+			return err
+		}
+		filled = o.AddressFilled
 		if o.PendingReason == PendingDiscountApproval && a.CanApproveDiscount {
 			if err := w.approve(ctx, tx, o, a, now.UTC()); err != nil {
 				return err
@@ -43,6 +48,8 @@ func (w Writer) Confirm(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, 
 		}
 		return w.applyTransition(ctx, tx, o, state.Confirmed, "", "", a, now.UTC())
 	})
+	out.AddressFilled = filled && err == nil
+	return out, err
 }
 
 // ApproveDiscount duyệt giảm giá vượt ngưỡng (Q3) của đơn chờ duyệt (lý do discount_approval): đơn new sang confirmed;

@@ -9,7 +9,7 @@ import (
 // sourceFunnelSQL dựng câu của báo cáo kênh bán: cùng tập đơn (reportOrdersFrom) và cùng cột với ma trận trạng thái, chia
 // theo kênh và nguồn đơn; thêm bộ lọc Page, nguồn, kênh.
 func sourceFunnelSQL(s DataScope, p FunnelParams, b *sqlBuilder) (string, error) {
-	column, from, err := reportOrdersFrom(s, p.Period, p.Basis, p.WarehouseIDs, b)
+	column, from, err := reportOrdersFrom(s, p.Period, p.Basis, p.WarehouseIDs, b, "ship")
 	if err != nil {
 		return "", err
 	}

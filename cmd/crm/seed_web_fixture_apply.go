@@ -454,7 +454,7 @@ func couponPatch(cur promotion.Coupon, fc fixtureCoupon, kind string, value, min
 	case fc.MaxDiscount == nil && cur.MaxDiscount != nil, fc.UsageLimit == nil && cur.MaxUses != nil:
 		return nil, fmt.Errorf("mã %s: không gỡ được trần giảm hay trần lượt: %w", cur.Code, errFixtureDrift)
 	}
-	set(fc.MaxDiscount != nil && (cur.MaxDiscount == nil || *cur.MaxDiscount != *fc.MaxDiscount), func() { p.MaxDiscount = fc.MaxDiscount })
+	set(fc.MaxDiscount != nil && (cur.MaxDiscount == nil || *cur.MaxDiscount != *fc.MaxDiscount), func() { p.MaxDiscount = &fc.MaxDiscount })
 	if fc.UsageLimit != nil {
 		want := clampInt32(int64(*fc.UsageLimit) + int64(cur.UsedCount))
 		set(cur.MaxUses == nil || *cur.MaxUses != want, func() { p.MaxUses = &want })

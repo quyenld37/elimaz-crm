@@ -268,7 +268,7 @@ func (w Writer) RefreshRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	return w.saveRun(ctx, tx, r, a)
 }
 
-// CancelRun hủy kỳ chưa có khoản nào đã trả: dòng sổ về lại cho kỳ sau.
+// CancelRun hủy kỳ chưa có khoản nào đã trả: dòng sổ về lại cho kỳ sau; khoản đã ghi lỗi giữ lại cùng lý do.
 func (w Writer) CancelRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, a Actor, now time.Time) (Run, error) {
 	q, r, err := lockRun(ctx, tx, id, version, func(r Run) bool { return r.Status != RunClosed && r.Status != RunCancelled })
 	if err != nil {
@@ -283,7 +283,7 @@ func (w Writer) CancelRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version 
 			return Run{}, ErrInvalidTransition
 		}
 	}
-	if err := q.ClearRun(ctx, r.ID); err != nil {
+	if err := q.ClearCancelledRun(ctx, r.ID); err != nil {
 		return Run{}, fmt.Errorf("xóa khoản: %w", err)
 	}
 	r.Status, r.ClosedAt = RunCancelled, &now
@@ -423,7 +423,7 @@ func (w Writer) RecordPaid(ctx context.Context, tx pgx.Tx, payoutID uuid.UUID, v
 // MarkFailed ghi khoản đã duyệt mà chuyển khoản không thành: dòng sổ về lại kỳ sau.
 func (w Writer) MarkFailed(ctx context.Context, tx pgx.Tx, payoutID uuid.UUID, version int64, reason string, a Actor, now time.Time) (Payout, error) {
 	reason = strings.TrimSpace(reason)
-	if utf8.RuneCountInString(reason) < 3 || len(reason) > 500 {
+	if n := utf8.RuneCountInString(reason); n < 3 || n > 500 {
 		return Payout{}, invalid("reason")
 	}
 	q, p, r, err := lockApprovedPayout(ctx, tx, payoutID, version)
@@ -462,6 +462,33 @@ func ListRuns(ctx context.Context, tx pgx.Tx) ([]RunRow, error) {
 		return nil, fmt.Errorf("danh sách kỳ chi: %w", err)
 	}
 	return rows, nil
+}
+
+// RunTotals là số khoản phải trả (nháp, đã duyệt, đã trả), đã trả và ba tổng tiền của các khoản phải trả của một kỳ:
+// Gross - Tax = Net.
+type RunTotals struct {
+	Payable, Paid   int32
+	Gross, Tax, Net int64
+}
+
+// SumPayouts cộng các khoản của một kỳ; phải khớp câu ListRuns.
+func SumPayouts(ps []PayoutRow) RunTotals {
+	var t RunTotals
+	for _, r := range ps {
+		p := r.AffiliatePayout
+		switch p.Status {
+		case PayoutPaid:
+			t.Paid++
+		case PayoutDraft, PayoutApproved:
+		default: // bị chặn, dồn kỳ sau, chuyển lỗi: không trả trong kỳ này
+			continue
+		}
+		t.Payable++
+		t.Gross += p.Gross
+		t.Tax += p.TaxWithheld
+		t.Net += p.Net
+	}
+	return t
 }
 
 // GetRun đọc kỳ chi và các khoản của nó.

@@ -13,21 +13,32 @@ import (
 
 const getWarehousePickup = `-- name: GetWarehousePickup :one
 
-SELECT pickup_address, pickup_phone, version FROM inventory.warehouses WHERE id = $1
+SELECT w.pickup_address, w.pickup_phone, w.version, coalesce(u.name, '')::text AS ward_name
+FROM inventory.warehouses AS w
+LEFT JOIN customer.admin_units_v AS u ON u.code = w.pickup_address ->> 'ward_code' AND u.level = 'ward'
+WHERE w.id = $1
 `
 
 type GetWarehousePickupRow struct {
 	PickupAddress []byte
 	PickupPhone   string
 	Version       int64
+	WardName      string
 }
 
 // Địa chỉ lấy hàng của kho (kế hoạch M3, Task M3-09). Chạy trong tenancy.WithTenant (crm_app). Một câu UPDATE có điều
 // kiện version trên một dòng kho (không đọc ra Go rồi ghi lại).
+// Tên xã tra theo mã trong danh mục công bố customer.admin_units_v (không tenant_id; ngoại lệ chỉ-đọc-view,
+// docs/views.md); rỗng khi chưa có địa chỉ hay mã không còn trong danh mục.
 func (q *Queries) GetWarehousePickup(ctx context.Context, id uuid.UUID) (GetWarehousePickupRow, error) {
 	row := q.db.QueryRow(ctx, getWarehousePickup, id)
 	var i GetWarehousePickupRow
-	err := row.Scan(&i.PickupAddress, &i.PickupPhone, &i.Version)
+	err := row.Scan(
+		&i.PickupAddress,
+		&i.PickupPhone,
+		&i.Version,
+		&i.WardName,
+	)
 	return i, err
 }
 

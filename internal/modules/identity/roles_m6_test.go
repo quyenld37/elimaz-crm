@@ -113,67 +113,9 @@ func TestCan_M6(t *testing.T) {
 	}
 }
 
-// Vai trò mẫu M6 (kế hoạch Task M6-02, G18): owner, manager đủ năm quyền; accountant report.sales.read,
-// report.export; sale report.sales.read; warehouse report.inventory.read; customer.export chỉ owner, manager (H11).
-func TestDefaultRoles_M6(t *testing.T) {
-	t.Parallel()
-	roles := map[string][]identity.Permission{}
-	for _, r := range identity.DefaultRoles {
-		roles[r.Key] = r.Permissions
-	}
-	want := map[string][]identity.Permission{
-		"owner":      m6Permissions(),
-		"manager":    m6Permissions(),
-		"accountant": {"report.sales.read", "report.export"},
-		"sale":       {"report.sales.read"},
-		"warehouse":  {"report.inventory.read"},
-	}
-	for key, w := range want {
-		var got []identity.Permission
-		for _, p := range roles[key] {
-			if slices.Contains(m6Permissions(), p) {
-				got = append(got, p)
-			}
-		}
-		slices.Sort(got)
-		ws := slices.Clone(w)
-		slices.Sort(ws)
-		if !slices.Equal(got, ws) {
-			t.Errorf("%s: quyền M6 %v, mong %v", key, got, ws)
-		}
-	}
-}
-
-// EnsureDefaultRoles với quyền M6: tenant mới có owner đủ năm quyền, sale có report.sales.read mà không có
-// customer.export; chạy lần hai không đổi số dòng; sale đã sửa (customized) không nhận lại quyền M6, owner thì có.
-func TestEnsureDefaultRoles_M6(t *testing.T) {
-	t.Parallel()
-	s, a := rolesTenant(t)
-	r := rolesByKey(t, s, a)
-	requireRolesHave(t, r, m6Permissions(), "owner")
-	if !slices.Contains(r["sale"].Permissions, "report.sales.read") || slices.Contains(r["sale"].Permissions, "customer.export") {
-		t.Errorf("sale (tenant mới): %v", r["sale"].Permissions)
-	}
-	roles, perms := countRoleRows(t, s, a)
-	ensureRoles(t, s, a)
-	if r2, p2 := countRoleRows(t, s, a); r2 != roles || p2 != perms {
-		t.Errorf("chạy lần hai đổi số dòng: %d/%d → %d/%d", roles, perms, r2, p2)
-	}
-	execAll(t, s, a,
-		"DELETE FROM identity.role_permissions WHERE permission LIKE 'report.%' OR permission = 'customer.export'",
-		"UPDATE identity.roles SET customized = true WHERE key IN ('sale', 'owner')",
-	)
-	ensureRoles(t, s, a)
-	r = rolesByKey(t, s, a)
-	if slices.Contains(r["sale"].Permissions, "report.sales.read") {
-		t.Error("sale đã sửa không được nhận lại report.sales.read")
-	}
-	requireRolesHave(t, r, m6Permissions(), "owner", "manager") // owner kể cả đã sửa; manager chưa sửa
-}
-
 // Tenant có sẵn trước M6 (vai trò mẫu thiếu quyền M6, giả lập thay cho migration tới 0599 — QĐ-223-6: quyền mới tới
 // tenant cũ bằng SyncDefaultRoles của vai trò migrate, không bằng migration 0600): sau đồng bộ, vai trò mẫu chưa sửa
-// và owner nhận quyền M6; quyền đã chỉnh tay của vai trò khác không bị bớt; sale đã sửa tay không nhận
+// và owner nhận quyền M6; quyền đã chỉnh tay của vai trò khác không bị bớt; cs đã sửa tay không nhận
 // report.sales.read; chủ shop Can mọi quyền M6.
 func TestSyncDefaultRoles_M6Existing(t *testing.T) {
 	t.Parallel()
@@ -190,9 +132,9 @@ func TestSyncDefaultRoles_M6Existing(t *testing.T) {
 	}
 	execAll(t, s, a,
 		"DELETE FROM identity.role_permissions WHERE permission IN ("+strings.Join(m6, ", ")+")",
-		// sale đã sửa tay: gỡ order.cancel (quyền có sẵn), đặt customized; warehouse chưa sửa.
-		"DELETE FROM identity.role_permissions rp USING identity.roles r WHERE rp.role_id = r.id AND r.key = 'sale' AND rp.permission = 'order.cancel'",
-		"UPDATE identity.roles SET customized = true WHERE key IN ('sale', 'owner')",
+		// cs đã sửa tay: gỡ order.cancel (quyền có sẵn), đặt customized; các nhóm khác chưa sửa.
+		"DELETE FROM identity.role_permissions rp USING identity.roles r WHERE rp.role_id = r.id AND r.key = 'cs' AND rp.permission = 'order.cancel'",
+		"UPDATE identity.roles SET customized = true WHERE key IN ('cs', 'owner')",
 	)
 	before := rolesByKey(t, s, a)
 	r := syncOldTenant(t, s, a, email, "report.sales.read")
@@ -208,19 +150,19 @@ func TestSyncDefaultRoles_M6Existing(t *testing.T) {
 	}
 }
 
-// checkM6Synced: sau đồng bộ, owner, manager đủ quyền M6; warehouse, accountant chưa sửa nhận quyền mẫu M6; sale đã
+// checkM6Synced: sau đồng bộ, owner đủ quyền M6; controller, accounting chưa sửa nhận quyền mẫu M6; cs đã
 // sửa không đổi; không vai trò nào bị bớt quyền so với before.
 func checkM6Synced(t *testing.T, before, r map[string]identity.RoleRow) {
 	t.Helper()
-	requireRolesHave(t, r, m6Permissions(), "owner", "manager")
-	if !slices.Contains(r["warehouse"].Permissions, "report.inventory.read") {
-		t.Error("warehouse chưa sửa thiếu report.inventory.read sau đồng bộ")
+	requireRolesHave(t, r, m6Permissions(), "owner")
+	if !slices.Contains(r["controller"].Permissions, "report.inventory.read") {
+		t.Error("controller chưa sửa thiếu report.inventory.read sau đồng bộ")
 	}
-	if got := r["accountant"].Permissions; !slices.Contains(got, "report.sales.read") || !slices.Contains(got, "report.export") {
-		t.Errorf("accountant chưa sửa thiếu quyền M6: %v", got)
+	if got := r["accounting"].Permissions; !slices.Contains(got, "report.sales.read") {
+		t.Errorf("accounting chưa sửa thiếu quyền M6: %v", got)
 	}
-	if slices.Contains(r["sale"].Permissions, "report.sales.read") || slices.Contains(r["sale"].Permissions, "order.cancel") {
-		t.Errorf("sale đã sửa bị đổi quyền: %v", r["sale"].Permissions)
+	if slices.Contains(r["cs"].Permissions, "report.sales.read") || slices.Contains(r["cs"].Permissions, "order.cancel") {
+		t.Errorf("cs đã sửa bị đổi quyền: %v", r["cs"].Permissions)
 	}
 	for key, row := range before {
 		for _, p := range row.Permissions {

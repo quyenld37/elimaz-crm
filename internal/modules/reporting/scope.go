@@ -15,8 +15,11 @@ import (
 
 // Quyền đọc của hai họ báo cáo có phạm vi (Task 225).
 const (
-	permSalesRead     identity.Permission = "report.sales.read"
-	permInventoryRead identity.Permission = "report.inventory.read"
+	permSalesRead identity.Permission = "report.sales.read"
+	// Khóa mở từng báo cáo bán hàng (PQ-1); phạm vi Page vẫn theo permSalesRead.
+	permRevenueRead     identity.Permission = "report.revenue.read"
+	permBestSellersRead identity.Permission = "report.best_sellers.read"
+	permInventoryRead   identity.Permission = "report.inventory.read"
 	// permCostRead: xem giá nhập, giá vốn; thiếu thì báo cáo không trả số nào suy ra được giá vốn (lợi nhuận).
 	permCostRead identity.Permission = "catalog.cost.read"
 )

@@ -452,17 +452,23 @@ func TestListBatches_PurposeAndCursor(t *testing.T) {
 	}
 }
 
+// databaseBefore dựng database mới dừng ngay trước migration version, có sẵn một tenant.
+func databaseBefore(t *testing.T, version string) (ownerURL string, owner *db.DB, tenant uuid.UUID) {
+	t.Helper()
+	_, ownerURL, _ = testkit.CreateDatabase(t)
+	testkit.MigrateBefore(t, ownerURL, version)
+	owner = testkit.OpenDB(t, ownerURL)
+	if err := owner.Pool.QueryRow(t.Context(), "INSERT INTO platform.tenants (name) VALUES ('A') RETURNING id").Scan(&tenant); err != nil {
+		t.Fatal(err)
+	}
+	return ownerURL, owner, tenant
+}
+
 // Migration 0505 trên database đã có lô và mã của M2 → không lỗi, lô cũ purpose manual, mã cũ origin crm, chưa trao.
 func TestMigration0505_ExistingM2Rows(t *testing.T) {
 	t.Parallel()
-	_, ownerURL, _ := testkit.CreateDatabase(t)
-	testkit.MigrateBefore(t, ownerURL, "0505")
-	owner := testkit.OpenDB(t, ownerURL)
+	ownerURL, owner, tenant := databaseBefore(t, "0505")
 	ctx := t.Context()
-	var tenant uuid.UUID
-	if err := owner.Pool.QueryRow(ctx, "INSERT INTO platform.tenants (name) VALUES ('A') RETURNING id").Scan(&tenant); err != nil {
-		t.Fatal(err)
-	}
 	testkit.InTenant(t, owner, tenant, func(tx pgx.Tx) error {
 		var batch uuid.UUID
 		if err := tx.QueryRow(ctx, `INSERT INTO promotion.coupon_batches (tenant_id, name, quantity, template, created_by)

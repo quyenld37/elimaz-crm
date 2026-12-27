@@ -112,7 +112,7 @@ func TestMoveToDamaged(t *testing.T) {
 	}
 	move := func(doc uuid.UUID, q int32) error {
 		return e.do(func(ctx context.Context, tx pgx.Tx, w inventory.Writer) error {
-			return w.MoveToDamaged(ctx, tx, doc, v, e.warehouse, q, sysActor())
+			return w.MoveToDamaged(ctx, tx, doc, v, e.warehouse, q, false, sysActor())
 		})
 	}
 	d1, d2 := uuid.New(), uuid.New()
@@ -135,7 +135,7 @@ func TestMoveToDamaged(t *testing.T) {
 		"thiếu kho":      {uuid.New(), v, uuid.Nil},
 	} {
 		if err := e.do(func(ctx context.Context, tx pgx.Tx, w inventory.Writer) error {
-			return w.MoveToDamaged(ctx, tx, ids[0], ids[1], ids[2], 1, sysActor())
+			return w.MoveToDamaged(ctx, tx, ids[0], ids[1], ids[2], 1, false, sysActor())
 		}); !errors.Is(err, inventory.ErrInvalidInput) {
 			t.Errorf("%s: %v", name, err)
 		}

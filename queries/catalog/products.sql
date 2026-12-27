@@ -79,11 +79,18 @@ RETURNING version;
 
 -- name: ListDeletedProducts :many
 -- "Đã xóa": mẫu xóa trong keep_days ngày gần nhất, chưa dọn, mới xóa trước (index products_deleted); tối đa lim.
-SELECT id, code, name, status, version, deleted_at, deleted_by
-FROM catalog.products
-WHERE seller_id = @seller_id AND deleted_at IS NOT NULL AND purged_at IS NULL
-  AND deleted_at > now() - make_interval(days => @keep_days::int)
-ORDER BY deleted_at DESC, id DESC
+-- Ảnh bìa: ảnh đang hiện đứng đầu của mẫu, như listProducts (xóa mẫu không đụng dòng ảnh); NULL khi không có ảnh.
+SELECT p.id, p.code, p.name, p.status, p.version, p.deleted_at, p.deleted_by,
+       i.image_id AS cover_image_id, i.file_id AS cover_file_id
+FROM catalog.products AS p
+LEFT JOIN catalog.product_images_v AS i ON i.image_id = (
+    SELECT f.image_id FROM catalog.product_images_v AS f
+    WHERE f.product_id = p.id
+    ORDER BY f.position, f.image_id
+    LIMIT 1)
+WHERE p.seller_id = @seller_id AND p.deleted_at IS NOT NULL AND p.purged_at IS NULL
+  AND p.deleted_at > now() - make_interval(days => @keep_days::int)
+ORDER BY p.deleted_at DESC, p.id DESC
 LIMIT @lim::int;
 
 -- name: DeletedProductCode :one

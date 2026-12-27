@@ -6,10 +6,10 @@ Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đan
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Sản phẩm | 8/8 | ⬜ | 5/5 | ⬜ |
-| Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ⬜ |
+| Sản phẩm | 8/8 | ✅ 25/12 | 5/5 | ✅ 25/12 |
+| Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 |
 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 |
-| **Cả ba** | **24/24** | **2/3** | **14/14** | **1/3** |
+| **Cả ba** | **24/24** | **3/3** | **14/14** | **3/3** |
 
 ## Sản phẩm
 
@@ -31,7 +31,10 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | SP-3 | Danh sách kèm màu, size, tồn | Sonnet | ✅ Đã pass | 25/12 | Pull request 47: CI xanh đủ 8 phần test; đã gộp. Reviewer ĐẠT tại `9df11d2f`; phần tăng tốc sửa sau đó chưa soát lại |
 | SP-4 | Sửa, xóa thuộc tính | Sonnet | ✅ Đã pass | 24/12 | Pull request 20: reviewer ĐẠT, CI xanh; đã gộp |
 | SP-5 | Số sản phẩm theo danh mục | Sonnet | ✅ Đã pass | 24/12 | Pull request 17: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
-| Màn 6 | Nối API thật | Sonnet | ⬜ Chưa | | |
+| Màn 6 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | Pull request 104: CI xanh, đã gộp; vitest 1.041 test đạt; điều phối tự bấm thêm, sửa, xóa, XNK trên dữ liệu giả ở 1512, xem danh sách 768, 375. Chưa chạy với máy chủ thật; ảnh tab Đã xóa làm ở pull request máy chủ riêng |
+| Lỗi nhỏ | Ảnh tab Đã xóa; giá dòng mới, xuống dòng tên dài, chữ tìm kiếm | Opus | ✅ Đã pass | 27/12 | Pull request 116 (reviewer ĐẠT), 147: CI xanh, đã gộp |
+| Màu, Size | Tạo sẵn thuộc tính Màu sắc, Kích thước: thiếu hai mục này thì máy chủ thật không thêm được sản phẩm | Opus | ✅ Đã pass | 27/12 | Pull request 163: reviewer ĐẠT tại `d03b4507`, CI xanh đủ 8 phần test; đã gộp; lên máy chủ 27/12, bản `df93b03e` |
+| Nghiệm thu | Thêm, sửa, xóa, khôi phục `[TEST]` trên máy chủ thật | Opus | ✅ Đã pass phần đã thử | 27/12 | `docs/plan/bang-chung/san-pham/README.md`: mọi bước đã thử đều đạt, kể cả tải ảnh; mục Chưa kiểm trong tệp đó còn vai trò nhân viên, tồn đầu, sửa danh mục, thuộc tính, mất mạng, form ở 375 |
 
 ## Kho hàng
 
@@ -54,7 +57,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | KHO-4 | Lịch sử từng lần nhập xuất | Sonnet | ✅ Đã pass | 25/12 | Pull request 75: reviewer ĐẠT, CI xanh; đã gộp |
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ✅ Đã pass | 25/12 | Pull request 77: reviewer ĐẠT, CI xanh; đã gộp |
 | KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ✅ Đã pass | 25/12 | Pull request 24: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
-| Màn 7 | Nối API thật | Sonnet | 🔄 Đang làm | | Nhánh `feat/kho-man-hinh-2512`; chờ màn Sản phẩm gộp trước |
+| Màn 7 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | PR 110, CI xanh, đã gộp; vitest 1.101 test đạt; bấm thử trên dữ liệu giả, chưa chạy với máy chủ thật |
 
 ## Khách hàng
 

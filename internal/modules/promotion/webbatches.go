@@ -372,7 +372,8 @@ func importBatches(ctx context.Context, q *store.Queries, rows []importRow, name
 			return nil, fmt.Errorf("ghi mẫu lô nhập: %w", err)
 		}
 		if err := q.InsertImportBatch(ctx, store.InsertImportBatchParams{
-			Name: name, Quantity: int32(n), Template: raw, CreatedBy: a.UserID,
+			Name: name, Quantity: int32(n), Template: raw, CreatedBy: a.UserID, ValidFrom: first.ValidFrom,
+			ValidTo: first.ValidTo,
 		}); err != nil {
 			return nil, fmt.Errorf("ghi lô nhập: %w", err)
 		}

@@ -13,7 +13,8 @@ import (
 	"elimaz.com.vn/crm/internal/modules/order"
 )
 
-// Cài đặt đơn và nguồn đơn (kế hoạch M2, Task M2-15). Đọc cần order.read, sửa cần order.settings.manage (bảng route).
+// Cài đặt đơn và nguồn đơn (kế hoạch M2, Task M2-15). Đọc cài đặt cần order.read, đọc nguồn chỉ cần đăng
+// nhập (PQ-1), sửa cần order.settings.manage (bảng route).
 // Audit ghi ở đây, cùng tx (order không nhập identity).
 
 // GetOrderSettings (GET /api/v1/order-settings, order.read).
@@ -58,7 +59,7 @@ func (h *handler) UpdateOrderSettings(ctx context.Context, req *gen.UpdateOrderS
 	return out.(*gen.OrderSettings), nil //nolint:forcetypeassert // fn trên trả *gen.OrderSettings
 }
 
-// ListTrafficSources (GET /api/v1/traffic-sources, order.read): mọi nguồn (kể cả đã tắt) theo vị trí.
+// ListTrafficSources (GET /api/v1/traffic-sources, chỉ cần đăng nhập): mọi nguồn (kể cả đã tắt) theo vị trí.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListTrafficSources(ctx context.Context) (gen.ListTrafficSourcesRes, error) {
@@ -76,7 +77,7 @@ func (h *handler) ListTrafficSources(ctx context.Context) (gen.ListTrafficSource
 	return out, nil
 }
 
-// CreateTrafficSource (POST /api/v1/traffic-sources, order.settings.manage) → 201; tên trùng → 409 already_exists.
+// CreateTrafficSource (POST /api/v1/traffic-sources, order.source.manage) → 201; tên trùng → 409 already_exists.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateTrafficSource(ctx context.Context, req *gen.CreateTrafficSourceRequest, _ gen.CreateTrafficSourceParams) (gen.CreateTrafficSourceRes, error) {
@@ -93,7 +94,7 @@ func (h *handler) CreateTrafficSource(ctx context.Context, req *gen.CreateTraffi
 	return out.(*gen.TrafficSource), nil //nolint:forcetypeassert // fn trên trả *gen.TrafficSource
 }
 
-// UpdateTrafficSource (PATCH /api/v1/traffic-sources/{sourceId}, order.settings.manage): đổi tên, bật tắt, vị trí khi
+// UpdateTrafficSource (PATCH /api/v1/traffic-sources/{sourceId}, order.source.manage): đổi tên, bật tắt, vị trí khi
 // version khớp.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)

@@ -12,7 +12,7 @@ export type { ApiLiveOptions } from "../shell/apiHealth";
 /** Băng báo của khung theo câu chữ spec 04 mục 6. */
 export { Banner, TEXT_API_DOWN, TEXT_RECONNECTING, TEXT_SESSION_EXPIRED } from "../shell/Banner";
 export type { BannerProps } from "../shell/Banner";
-/** Trạng thái lớp realtime của tab cho màn cần nói riêng về nó (băng có nút "Tải lại ngay" của Inbox). */
+/** Trạng thái lớp realtime của tab (Hộp chat không báo lỗi riêng khi băng chung đã báo mất kết nối). */
 export { RealtimeStateContext, useRealtimeState } from "../shell/realtimeState";
 /** Gửi yêu cầu ghi với khóa chống trùng; tự gửi lại cùng khóa khi máy chủ bận (503 retry_later, 409 request_in_progress, mạng). */
 export { TEXT_BUSY, useWriteAction } from "../app/idempotency";
@@ -52,7 +52,26 @@ export { CustomerBar, oftenReturns } from "./CustomerBar";
 /** Ô chọn tỉnh, phường xã theo danh mục hai cấp, gõ để lọc (form đơn, form khách). */
 export { AreaField } from "./AreaField";
 /** Link mở form Thêm đơn hay một đơn từ màn khác; đóng thì lùi về màn đó. */
-export { fromNewOrderLink, fromOrderLink, newOrderLink, orderLink } from "./newOrder";
+export {
+  addressFields,
+  fromNewOrderLink,
+  fromOrderLink,
+  newOrderLink,
+  orderLink,
+  rememberSeed,
+  seedFor,
+  seedOfCustomer,
+  seedOfOrder,
+  customerPhone,
+} from "./newOrder";
+export type { OrderSeed } from "./newOrder";
 /** Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái. */
 export { orderReportLink, readOrderReport, statusColsText } from "./orderReport";
 export type { OrderReportFilter } from "./orderReport";
+/** Ô mật khẩu có nút hiện chữ. */
+export { PasswordField } from "./PasswordField";
+/** Luật mật khẩu của form tạo, đặt lại, đổi mật khẩu. */
+export { TEXT_WEAK_PASSWORD, validatePassword } from "./passwordRules";
+/** Nguồn đơn: khóa truy vấn và danh sách (kể cả nguồn đã ẩn), popup thêm, đổi tên (màn Nguồn đơn hàng, form đơn). */
+export { sourcesKey, useSourceList } from "./sources";
+export { SourceForm } from "./SourceForm";

@@ -114,7 +114,7 @@ func TestOverview_OnlyShipOrders(t *testing.T) {
 		e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET "+set+" WHERE id = $1", id)
 	}
 	add("order_type = 'exchange'", "new")
-	add("order_type = 'customer_return'", "new")
+	add("order_type = 'customer_return', cod_amount = 0", "new")
 	add("deleted_at = now()", "new", "cancelled")
 	r := e.overview(t, e.all, "2026-11-17", "2026-11-17")
 	expectTrio(t, "Tổng", r.Total.Now, OverviewTrio{Revenue: 500_000, Orders: 5, Items: 5})

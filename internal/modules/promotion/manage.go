@@ -1,6 +1,7 @@
 package promotion
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -80,15 +81,16 @@ type CouponInput struct {
 	ValidTo          time.Time
 	BoundCustomerID  uuid.UUID
 	BoundPhone       string
+	Status           string // rỗng là StatusActive
 }
 
 // CouponPatch là phần sửa của một mã: con trỏ nil, Channels nil là không đổi; Channels rỗng khác nil là mọi kênh.
-// Không gỡ được MaxDiscount, MaxUses, PerCustomerLimit về rỗng (hợp đồng chưa có cách gửi).
+// MaxDiscount trỏ tới nil là bỏ trần giảm. Không gỡ được MaxUses, PerCustomerLimit về rỗng (hợp đồng chưa có cách gửi).
 type CouponPatch struct {
 	Name             *string
 	DiscountKind     *string
 	Value            *int64
-	MaxDiscount      *int64
+	MaxDiscount      **int64
 	MinSubtotal      *int64
 	Channels         []string
 	MaxUses          *int32
@@ -113,9 +115,11 @@ type CouponFilter struct {
 	BatchID uuid.UUID
 	// State: một trong CouponState… tính tại Now (Task 576); rỗng không lọc.
 	State string
-	Now   time.Time
-	After *uuid.UUID
-	Limit int
+	// CodeState: một trong CodeNew, CodeUsed, CodeCancelled, CodeGiven; rỗng không lọc.
+	CodeState string
+	Now       time.Time
+	After     *uuid.UUID
+	Limit     int
 }
 
 // RedemptionRow là một lượt dùng mã trong danh sách lượt (không có SĐT, khách; mã đơn do bên gọi đọc từ order).
@@ -171,7 +175,7 @@ func (w Writer) CreateCoupon(ctx context.Context, tx pgx.Tx, a Actor, in CouponI
 		Name: strings.TrimSpace(in.Name), DiscountKind: in.DiscountKind, Value: in.Value, MaxDiscount: in.MaxDiscount,
 		MinSubtotal: in.MinSubtotal, Channels: channelsOrEmpty(in.Channels), MaxUses: in.MaxUses,
 		PerCustomerLimit: in.PerCustomerLimit, ReleaseOnCancel: in.ReleaseOnCancel, ValidFrom: in.ValidFrom,
-		ValidTo: in.ValidTo, Status: StatusActive,
+		ValidTo: in.ValidTo, Status: cmp.Or(in.Status, StatusActive),
 	}
 	if err := validateTerms(c); err != nil {
 		return Coupon{}, err
@@ -183,6 +187,7 @@ func (w Writer) CreateCoupon(ctx context.Context, tx pgx.Tx, a Actor, in CouponI
 		Name: c.Name, DiscountKind: c.DiscountKind, Value: c.Value, MaxDiscount: c.MaxDiscount,
 		MinSubtotal: c.MinSubtotal, Channels: c.Channels, MaxUses: c.MaxUses, PerCustomerLimit: c.PerCustomerLimit,
 		ReleaseOnCancel: c.ReleaseOnCancel, ValidFrom: c.ValidFrom, ValidTo: c.ValidTo, CreatedBy: a.UserID,
+		Status: c.Status,
 	}
 	if in.BoundPhone != "" {
 		phone, err := customer.NormalizePhone(in.BoundPhone)
@@ -346,7 +351,7 @@ func applyPatch(c Coupon, p CouponPatch) Coupon {
 		c.Value = *p.Value
 	}
 	if p.MaxDiscount != nil {
-		c.MaxDiscount = p.MaxDiscount
+		c.MaxDiscount = *p.MaxDiscount
 	}
 	if p.MinSubtotal != nil {
 		c.MinSubtotal = *p.MinSubtotal
@@ -493,6 +498,12 @@ func ListCoupons(ctx context.Context, tx pgx.Tx, f CouponFilter) ([]Coupon, *uui
 			return nil, nil, fmt.Errorf("tình trạng mã %q: %w", f.State, ErrInvalidInput)
 		}
 		p.State.String, p.State.Valid, p.Now = f.State, true, f.Now
+	}
+	if f.CodeState != "" {
+		if !slices.Contains([]string{CodeNew, CodeUsed, CodeCancelled, CodeGiven}, f.CodeState) {
+			return nil, nil, fmt.Errorf("trạng thái mã %q: %w", f.CodeState, ErrInvalidInput)
+		}
+		p.CodeState.String, p.CodeState.Valid = f.CodeState, true
 	}
 	rows, err := store.New(tx).ListCoupons(ctx, p)
 	if err != nil {

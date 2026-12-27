@@ -173,33 +173,27 @@ func TestStockShort_ConcurrentPickup(t *testing.T) {
 	}
 }
 
-// Lớp chặn thứ hai ở bước giao: số dư đã lệch sẵn (on_hand 1 < in_transit 2, dựng bằng chủ bảng như dữ liệu cũ) →
-// Consume trả ErrStockShort (trên kệ = on_hand 1), không lỗi CHECK, giữ hàng vẫn in_transit, số dư không đổi.
-func TestStockShort_ConsumeGuard(t *testing.T) {
+// Hàng đã đi giao thì giao xong luôn ghi được, kể cả khi tồn thực không còn đủ (on_hand 1 < in_transit 2, dựng bằng chủ
+// bảng): on_hand xuống −1, giữ hàng consumed. Thiếu hàng chỉ chặn ở bước lấy hàng.
+func TestStockShort_ConsumeAfterPickup(t *testing.T) {
 	t.Parallel()
 	e := newInvEnv(t)
 	v, res := e.inTransit(2, 2)
-	ids := []uuid.UUID{res}
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(t.Context(), `UPDATE inventory.stock_balances SET on_hand = 1 WHERE variant_id = $1`, v)
 		return err //nolint:wrapcheck // test
 	})
-	err := e.consume(ids, sysActor())
-	var se *inventory.StockShortError
-	if !errors.As(err, &se) || !errors.Is(err, inventory.ErrStockShort) {
-		t.Fatalf("Consume: %v; mong ErrStockShort", err)
+	if err := e.consume([]uuid.UUID{res}, sysActor()); err != nil {
+		t.Fatalf("Consume: %v", err)
 	}
-	if se.ReservationID != ids[0] || se.Requested != 2 || se.OnShelf != 1 {
-		t.Fatalf("chi tiết lỗi sai: %+v", se)
+	if st := e.reservationState(res); st != inventory.StateConsumed {
+		t.Fatalf("giữ hàng thành %s, mong consumed", st)
 	}
-	if st := e.reservationState(ids[0]); st != inventory.StateInTransit {
-		t.Fatalf("giữ hàng thành %s, mong in_transit", st)
-	}
-	want(t, e.balance(v), inventory.Balance{OnHand: 1, InTransit: 2, Available: -1})
+	want(t, e.balance(v), inventory.Balance{OnHand: -1, Available: -1})
 }
 
-// Xuất hàng lỗi không được trừ on_hand xuống dưới phần đang giao (giữ bất biến in_transit ≤ on_hand mà bước giao dựa
-// vào): on_hand 3, giữ 2 đã đi giao, hỏng 1, đếm 0 → on_hand 2, damaged 1, in_transit 2; xuất hàng lỗi 1 →
+// Xuất hàng lỗi không được trừ on_hand xuống dưới phần đang giao (hàng đang đi
+// giao vẫn tính trong tồn): on_hand 3, giữ 2 đã đi giao, hỏng 1, đếm 0 → on_hand 2, damaged 1, in_transit 2; xuất hàng lỗi 1 →
 // InsufficientError (có thể xuất 0), số dư không đổi; đơn vẫn giao xong.
 func TestStockShort_DamageExportKeepsInTransit(t *testing.T) {
 	t.Parallel()

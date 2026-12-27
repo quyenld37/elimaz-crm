@@ -27,8 +27,8 @@ func newReportsHTTPEnv(t *testing.T) reportsHTTPEnv {
 	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
 	tenant := staff.Tenant(t, "A")
 	sc := reportseed.NineOrders(reportseed.New(t, staff.Owner, tenant), "2026-11-17")
-	staff.Grant(t, tenant, staff.User(t, tenant, "chu@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
-	staff.Grant(t, tenant, staff.User(t, tenant, "p1@elimaz.test", "active"), []string{"report.sales.read"}, "page", sc.P1.String())
+	staff.Grant(t, tenant, staff.User(t, tenant, "chu@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "p1@elimaz.test", "active"), []string{"report.sales.read", "report.revenue.read"}, "page", sc.P1.String())
 	return reportsHTTPEnv{t: t, srv: NewServer(testServerDeps(t, staff, keys, 0)), keys: keys, sc: sc}
 }
 

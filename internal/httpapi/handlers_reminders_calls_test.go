@@ -61,7 +61,7 @@ func newChatAPIEnv(t *testing.T) *chatAPIEnv {
 		if u.email == chatSaleA {
 			e.saleA = id
 		}
-		s.Grant(t, e.tenant, id, []string{"customer.read", "customer.write"}, "all", "")
+		s.Grant(t, e.tenant, id, []string{"customer.read", "customer.detail", "customer.write"}, "all", "")
 		if u.all {
 			s.Grant(t, e.tenant, id, []string{"conversation.read", "conversation.reply", "conversation.assign"}, "all", "")
 		} else {
@@ -107,7 +107,7 @@ func newChatAPIEnv(t *testing.T) *chatAPIEnv {
 			FROM generate_series(1, 2) AS g`, seller, e.ka, wh)
 		return err //nolint:wrapcheck // test
 	})
-	s.Grant(t, e.tenant, s.User(t, e.tenant, chatCustomerOnly, "active"), []string{"customer.read"}, "all", "")
+	s.Grant(t, e.tenant, s.User(t, e.tenant, chatCustomerOnly, "active"), []string{"customer.read", "customer.detail"}, "all", "")
 	d := testServerDeps(t, s, e.keys, 0)
 	d.Realtime, d.Now = &realtimetest.RecordingBus{}, func() time.Time { return e.now }
 	e.srv = NewServer(d)

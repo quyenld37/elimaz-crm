@@ -101,14 +101,18 @@ func affiliateDo[T any](ctx context.Context, h *handler, action, entity string,
 func affiliateOut(f affiliate.Affiliate, full bool, currentTerms *uuid.UUID) gen.Affiliate {
 	out := gen.Affiliate{
 		ID: f.ID, Code: nonEmpty(f.Code.String), FullName: f.FullName, Tier: gen.AffiliateTier(f.Tier),
-		Status: gen.AffiliateStatus(f.Status), StatusReason: f.StatusReason, Channels: nonEmpty(f.Channels),
+		Status: gen.AffiliateStatus(f.Status), StatusReason: f.StatusReason,
 		AppliedVia: gen.AffiliateAppliedVia(f.AppliedVia), WebAccountLinked: gen.NewOptBool(f.WebAccountID.Valid),
 		IdentityVerified: f.IdentityVerifiedAt != nil, IdentityMethod: nonEmpty(f.IdentityMethod.String),
-		IdentityNote: nonEmpty(f.IdentityNote), IdentityVerifiedAt: optTime(f.IdentityVerifiedAt),
-		TermsAccepted: currentTerms != nil && f.TermsVersionID != nil && *f.TermsVersionID == *currentTerms,
-		ApprovedAt:    optTime(f.ApprovedAt), ErasedAt: optTime(f.ErasedAt), CreatedAt: f.CreatedAt, Version: f.Version,
+		IdentityVerifiedAt: optTime(f.IdentityVerifiedAt),
+		TermsAccepted:      currentTerms != nil && f.TermsVersionID != nil && *f.TermsVersionID == *currentTerms,
+		ApprovedAt:         optTime(f.ApprovedAt), ErasedAt: optTime(f.ErasedAt), CreatedAt: f.CreatedAt, Version: f.Version,
 	}
-	if full && f.ErasedAt == nil {
+	if f.ErasedAt != nil { // đã xóa: dữ liệu còn trong database, không trả ra API
+		return out
+	}
+	out.Channels, out.IdentityNote = nonEmpty(f.Channels), nonEmpty(f.IdentityNote)
+	if full {
 		out.Phone, out.Email = gen.NewOptString(f.Phone), nonEmpty(f.Email)
 	}
 	return out
@@ -137,6 +141,22 @@ func profileOut(p affiliate.MaskedProfile) gen.MaskedPayoutProfile {
 		IdLast4: p.IDLast4, TaxCodeLast4: p.TaxCodeLast4, BankLast4: p.BankLast4, BankBin: p.BankBIN, BankName: p.BankName,
 		AccountHolder: p.AccountHolder, VerifiedAt: optTime(p.VerifiedAt), UpdatedAt: optTime(p.UpdatedAt), Version: p.Version,
 	}
+}
+
+// staffProfileOut là hồ sơ dạng che cho nhân viên, kèm ai duyệt và nguyên văn lý do; erased: hồ sơ CTV đã xóa, lý do còn
+// trong database nhưng không trả ra API.
+func staffProfileOut(p affiliate.StaffProfile, erased bool) gen.StaffPayoutProfile {
+	m := profileOut(p.MaskedProfile)
+	out := gen.StaffPayoutProfile{
+		Exists: m.Exists, Verified: m.Verified, HolderMatches: m.HolderMatches, TaxCommitment: m.TaxCommitment, IdLast4: m.IdLast4,
+		TaxCodeLast4: m.TaxCodeLast4, BankLast4: m.BankLast4, BankBin: m.BankBin, BankName: m.BankName, AccountHolder: m.AccountHolder,
+		VerifiedAt: m.VerifiedAt, UpdatedAt: m.UpdatedAt, Version: m.Version,
+		VerifiedBy: optUUIDOut(p.VerifiedBy), VerifiedByName: nonEmpty(p.VerifiedByName),
+	}
+	if !erased {
+		out.ApproveNote = nonEmpty(p.ApproveNote)
+	}
+	return out
 }
 
 func affiliateInput(fullName string, phone gen.PhoneInput, email, channels gen.OptString, tier gen.OptAffiliateTier, account gen.OptString,
@@ -168,7 +188,11 @@ func (h *handler) ListAffiliates(ctx context.Context, params gen.ListAffiliatesP
 		if err != nil {
 			return err
 		}
-		rows, err := affiliate.List(ctx, tx, string(params.Status.Or("")), params.Q.Or(""), before, limit+1, h.now())
+		filter := affiliate.ListFilter{
+			Status: string(params.Status.Or("")), Search: params.Q.Or(""), Tier: string(params.Tier.Or("")),
+			Erased: params.Erased.Or(false),
+		}
+		rows, err := affiliate.List(ctx, tx, filter, before, limit+1, h.now())
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
@@ -196,10 +220,11 @@ func (h *handler) ListAffiliates(ctx context.Context, params gen.ListAffiliatesP
 				MonthDelivered: gen.Money(m.MonthDelivered), PrevMonthDelivered: gen.Money(m.PrevMonthDelivered),
 			})
 		}
-		counts, err := affiliate.CountByStatus(ctx, tx)
+		total, counts, err := affiliate.Count(ctx, tx, filter)
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
+		out.Total = int32(total) //nolint:gosec // G115: số CTV
 		for k, v := range counts {
 			out.Counts[k] = int32(v) //nolint:gosec // G115: số CTV
 		}
@@ -253,11 +278,11 @@ func (h *handler) GetAffiliate(ctx context.Context, params gen.GetAffiliateParam
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
 		out.Balances = balancesOut(b)
-		p, err := affiliate.GetMaskedProfile(ctx, tx, f.ID)
+		p, err := affiliate.GetStaffProfile(ctx, tx, f.ID)
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
-		out.Profile = profileOut(p)
+		out.Profile = staffProfileOut(p, f.ErasedAt != nil)
 		links, err := affiliate.ListLinks(ctx, tx, f.ID, h.now())
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
@@ -298,6 +323,9 @@ func (h *handler) affiliateChange(ctx context.Context, id uuid.UUID, action stri
 			return nil, err
 		}
 		body := affiliateOut(f, true, cur)
+		if f.Version == before.Version { // không đổi gì (xóa lần hai): không thêm dòng nhật ký
+			return &body, nil
+		}
 		return &body, h.audit(ctx, tx, u, action, "affiliate", f.ID, affiliate.AuditFields(before), affiliate.AuditFields(f))
 	})
 	if err != nil {
@@ -456,14 +484,14 @@ func (h *handler) VerifyAffiliatePayoutProfile(ctx context.Context, req *gen.Ver
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của affiliate
 		}
-		body := profileOut(p)
+		body := staffProfileOut(p, false) // hồ sơ CTV đã xóa thì VerifyProfile từ chối
 		return &body, h.audit(ctx, tx, u, "affiliate.payout_profile.verify", "affiliate", params.ID, nil,
-			map[string]any{"holderMatches": p.HolderMatches, "hasReason": req.Reason.Or("") != ""})
+			map[string]any{"holderMatches": p.HolderMatches, "hasReason": p.ApproveNote != ""})
 	})
 	if err != nil {
 		return nil, err
 	}
-	return out.(*gen.MaskedPayoutProfile), nil //nolint:forcetypeassert // fn trên trả *gen.MaskedPayoutProfile
+	return out.(*gen.StaffPayoutProfile), nil //nolint:forcetypeassert // fn trên trả *gen.StaffPayoutProfile
 }
 
 func termsOut(t affiliate.Terms) gen.AffiliateTerms {
@@ -575,7 +603,7 @@ func (h *handler) GetAffiliateSettings(ctx context.Context) (gen.GetAffiliateSet
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
-		counts, err := affiliate.CountByStatus(ctx, tx)
+		_, counts, err := affiliate.Count(ctx, tx, affiliate.ListFilter{})
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}

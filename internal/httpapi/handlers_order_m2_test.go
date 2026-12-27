@@ -171,19 +171,12 @@ func TestOrderAPI_BusinessKeyAfterExpiry(t *testing.T) {
 	v := e.variant(e.shop.Seller, 250000, 5)
 	body := m2Body("confirmed", fullAddr, 0, m2Line(v, 2, 0))
 	first := e.mustCreate("k-exp", body)
-	expire := func() {
-		e.t.Helper()
-		e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
-			_, err := tx.Exec(t.Context(), `DELETE FROM platform.idempotency_keys`)
-			return err //nolint:wrapcheck // test
-		})
-	}
-	expire()
+	e.expireKeys()
 	rec := e.post("k-exp", body)
 	if again := decodeJSON(t, rec); rec.Code != http.StatusOK || again["id"] != first["id"] || again["code"] != first["code"] {
 		t.Fatalf("gửi lại sau hết hạn: %d %s", rec.Code, rec.Body.String())
 	}
-	expire()
+	e.expireKeys()
 	expect(t, "cùng khóa khác dòng", e.post("k-exp", m2Body("confirmed", fullAddr, 0, m2Line(v, 1, 0))),
 		http.StatusUnprocessableEntity, "idempotency_key_reused")
 	if n := e.count(`SELECT count(*) FROM ord.orders`); n != 1 {

@@ -97,18 +97,20 @@ func (q *Queries) HeldReservationsOfVariants(ctx context.Context, arg HeldReserv
 const insertReservation = `-- name: InsertReservation :exec
 
 INSERT INTO inventory.stock_reservations
-    (id, tenant_id, order_item_id, variant_id, warehouse_id, quantity, expires_at)
-VALUES ($1, $2, $3::uuid, $4, $5, $6, $7::timestamptz)
+    (id, tenant_id, order_item_id, variant_id, warehouse_id, quantity, expires_at, allow_negative)
+VALUES ($1, $2, $3::uuid, $4, $5, $6,
+        $7::timestamptz, $8)
 `
 
 type InsertReservationParams struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	OrderItemID uuid.UUID
-	VariantID   uuid.UUID
-	WarehouseID uuid.UUID
-	Quantity    int32
-	ExpiresAt   pgtype.Timestamptz
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	OrderItemID   uuid.UUID
+	VariantID     uuid.UUID
+	WarehouseID   uuid.UUID
+	Quantity      int32
+	ExpiresAt     pgtype.Timestamptz
+	AllowNegative bool
 }
 
 // Giữ hàng theo dòng đơn (kế hoạch M1, Task M1-28; 05 mục 2 B2). Chạy trong tenancy.WithTenant.
@@ -121,12 +123,13 @@ func (q *Queries) InsertReservation(ctx context.Context, arg InsertReservationPa
 		arg.WarehouseID,
 		arg.Quantity,
 		arg.ExpiresAt,
+		arg.AllowNegative,
 	)
 	return err
 }
 
 const lockReservations = `-- name: LockReservations :many
-SELECT id, variant_id, warehouse_id, quantity, state
+SELECT id, variant_id, warehouse_id, quantity, state, allow_negative
 FROM inventory.stock_reservations
 WHERE id = ANY ($1::uuid[])
 ORDER BY id
@@ -134,11 +137,12 @@ FOR UPDATE
 `
 
 type LockReservationsRow struct {
-	ID          uuid.UUID
-	VariantID   uuid.UUID
-	WarehouseID uuid.UUID
-	Quantity    int32
-	State       string
+	ID            uuid.UUID
+	VariantID     uuid.UUID
+	WarehouseID   uuid.UUID
+	Quantity      int32
+	State         string
+	AllowNegative bool
 }
 
 // Khóa theo id tăng dần (ADR-46), sau khi đã khóa số dư (LockBalancesOfReservations).
@@ -157,6 +161,7 @@ func (q *Queries) LockReservations(ctx context.Context, ids []uuid.UUID) ([]Lock
 			&i.WarehouseID,
 			&i.Quantity,
 			&i.State,
+			&i.AllowNegative,
 		); err != nil {
 			return nil, err
 		}

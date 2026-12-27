@@ -29,7 +29,8 @@ export const screens: readonly ScreenRoute[] = [
     order: 26,
     element: <Navigate to="/don" replace />,
   },
-  // Phiếu và đơn đọc bằng order.read; nhận bằng order.return.receive.
+  // Phiếu và đơn đọc bằng order.read; nhận bằng order.return.receive. Menu Kho hàng không có mục này (plan kho-hang
+  // việc 5): ẩn khỏi menu, gõ đường dẫn vẫn vào được.
   {
     path: "/warehouse/returns/receive",
     also: ["/warehouse/returns/receive/:returnId"],
@@ -37,6 +38,7 @@ export const screens: readonly ScreenRoute[] = [
     group: "Kho",
     permission: "order.return.receive",
     alsoRequires: ["order.read"],
+    hidden: true,
     order: 14,
     element: <DangLamLai />,
   },

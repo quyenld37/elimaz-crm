@@ -16,7 +16,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
-// CreateCustomer (POST /api/v1/customers, customer.write) tạo khách (Task M2-09); SĐT đã thuộc khách khác → 409
+// CreateCustomer (POST /api/v1/customers, customer.create) tạo khách (Task M2-09); SĐT đã thuộc khách khác → 409
 // identity_taken kèm ownerId. Trả hồ sơ theo gốc, 201.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -35,7 +35,7 @@ func (h *handler) CreateCustomer(ctx context.Context, req *gen.CreateCustomerReq
 	})
 }
 
-// GetCustomer (GET /api/v1/customers/{id}, customer.read): hồ sơ theo gốc của id; không có hay của tenant khác → 404.
+// GetCustomer (GET /api/v1/customers/{id}, customer.detail): hồ sơ theo gốc của id; không có hay của tenant khác → 404.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetCustomer(ctx context.Context, params gen.GetCustomerParams) (gen.GetCustomerRes, error) {

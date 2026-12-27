@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -121,6 +122,9 @@ func (w Writer) reapply(ctx context.Context, tx pgx.Tx, id uuid.UUID, in Input, 
 	if err != nil {
 		return Affiliate{}, fmt.Errorf("khóa CTV: %w", err)
 	}
+	if f.ErasedAt != nil { // vừa bị xóa giữa lúc đọc và lúc khóa
+		return Affiliate{}, ErrInvalidTransition
+	}
 	if f.Status != StatusRejected {
 		return Affiliate{}, ErrAlreadyApplied
 	}
@@ -144,6 +148,11 @@ func (w Writer) insert(ctx context.Context, tx pgx.Tx, in Input, via string, now
 		return Affiliate{}, err
 	}
 	q := store.New(tx)
+	if via == ViaStaff { // website không được biết mã hồ sơ của người khác
+		if err := checkPhoneFree(ctx, q, string(in.Phone), uuid.Nil); err != nil {
+			return Affiliate{}, err
+		}
+	}
 	var customerID *uuid.UUID
 	c, err := q.FindCustomerByPhone(ctx, string(in.Phone))
 	switch {
@@ -171,6 +180,19 @@ func affiliateConflict(err error, what string) error {
 	return fmt.Errorf("%s: %w", what, err)
 }
 
+// checkPhoneFree trả *PhoneTakenError khi hồ sơ khác self đang giữ SĐT, để màn có đường mở hồ sơ đó. Hai người ghi cùng
+// lúc thì index duy nhất vẫn chặn (ErrPhoneTaken, không kèm mã).
+func checkPhoneFree(ctx context.Context, q *store.Queries, phone string, self uuid.UUID) error {
+	id, err := q.PhoneOwner(ctx, store.PhoneOwnerParams{Phone: phone, Self: self})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("tìm CTV theo SĐT: %w", err)
+	}
+	return &PhoneTakenError{AffiliateID: id}
+}
+
 // save ghi mọi trường sửa được của f (đã khóa) và báo màn hình.
 func (w Writer) save(ctx context.Context, tx pgx.Tx, f Affiliate, a Actor, now time.Time) (Affiliate, error) {
 	out, err := store.New(tx).UpdateAffiliate(ctx, store.UpdateAffiliateParams{
@@ -192,16 +214,20 @@ func lockAny(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Affiliate, error) {
 	return f, found(err, ErrNotFound, "khóa CTV")
 }
 
-// lock khóa CTV id ở đúng version.
+// lock khóa CTV id ở đúng version để ghi; hồ sơ đã xóa chỉ còn đọc → ErrInvalidTransition.
 func lock(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64) (Affiliate, error) {
 	f, err := lockAny(ctx, tx, id)
-	if err == nil && f.Version != version {
+	switch {
+	case err != nil:
+	case f.Version != version:
 		err = ErrVersionConflict
+	case f.ErasedAt != nil:
+		err = ErrInvalidTransition
 	}
 	return f, err
 }
 
-// Update sửa thông tin CTV. CTV đã xóa dữ liệu cá nhân thì không sửa được.
+// Update sửa thông tin CTV.
 func (w Writer) Update(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, in Input, a Actor, now time.Time) (Affiliate, error) {
 	if err := in.normalize(); err != nil {
 		return Affiliate{}, err
@@ -210,8 +236,10 @@ func (w Writer) Update(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int
 	if err != nil {
 		return Affiliate{}, err
 	}
-	if f.ErasedAt != nil {
-		return Affiliate{}, ErrInvalidTransition
+	if f.Phone != string(in.Phone) {
+		if err := checkPhoneFree(ctx, store.New(tx), string(in.Phone), f.ID); err != nil {
+			return Affiliate{}, err
+		}
 	}
 	if f.FullName != in.FullName || f.Phone != string(in.Phone) {
 		// Đổi tên hay SĐT là đổi người: phải xác thực lại trước khi chi.
@@ -224,6 +252,16 @@ func (w Writer) Update(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int
 	return w.save(ctx, tx, f, a, now)
 }
 
+// hasLongNumber: s có dãy từ 9 chữ số, kể cả viết cách nhau bằng khoảng trắng, chấm hay gạch: số giấy tờ, số tài khoản, SĐT.
+func hasLongNumber(s string) bool {
+	return idNumberInText.MatchString(strings.Map(func(r rune) rune {
+		if r == '.' || unicode.IsSpace(r) || unicode.Is(unicode.Pd, r) {
+			return -1
+		}
+		return r
+	}, s))
+}
+
 // VerifyIdentity ghi nhân viên đã xác thực danh tính CTV bằng cách method. note không được chứa số giấy tờ (QĐ12).
 func (w Writer) VerifyIdentity(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, method, note string, a Actor,
 	now time.Time,
@@ -232,7 +270,7 @@ func (w Writer) VerifyIdentity(ctx context.Context, tx pgx.Tx, id uuid.UUID, ver
 		return Affiliate{}, invalid("method")
 	}
 	note = strings.TrimSpace(note)
-	if utf8.RuneCountInString(note) > 200 || idNumberInText.MatchString(strings.NewReplacer(" ", "", ".", "", "-", "").Replace(note)) {
+	if utf8.RuneCountInString(note) > 200 || hasLongNumber(note) {
 		return Affiliate{}, invalid("note")
 	}
 	f, err := lock(ctx, tx, id, version)
@@ -405,34 +443,33 @@ func (w Writer) ChangeCode(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	return w.save(ctx, tx, f, a, now)
 }
 
-// ErasePersonalData xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (QĐ30); giữ họ tên, mã số thuế, sổ và kỳ chi.
+// ErasePersonalData gắn cờ đã xóa (erased_at) cho CTV đã đóng hay bị từ chối, hết số dư, không có kỳ chi mở. Dữ liệu,
+// kể cả hồ sơ nhận tiền, giữ nguyên (chủ shop 24/12); từ đó hồ sơ chỉ đọc, SĐT và tài khoản web đăng ký lại được. Gọi
+// lại trên hồ sơ đã xóa thì không đổi gì.
 func (w Writer) ErasePersonalData(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, a Actor, now time.Time) (Affiliate, error) {
-	f, err := lock(ctx, tx, id, version)
-	if err != nil {
+	f, err := lockAny(ctx, tx, id)
+	switch {
+	case err != nil:
 		return Affiliate{}, err
-	}
-	if f.Status != StatusClosed && f.Status != StatusRejected {
-		return Affiliate{}, ErrInvalidTransition
-	}
-	if f.ErasedAt != nil {
+	case f.ErasedAt != nil:
 		return f, nil
+	case f.Version != version:
+		return Affiliate{}, ErrVersionConflict
+	case f.Status != StatusClosed && f.Status != StatusRejected:
+		return Affiliate{}, ErrInvalidTransition
 	}
 	b, err := GetBalances(ctx, tx, id)
 	if err != nil {
 		return Affiliate{}, err
 	}
-	q := store.New(tx)
-	open, err := q.HasOpenPayout(ctx, id)
+	open, err := store.New(tx).HasOpenPayout(ctx, id)
 	if err != nil {
 		return Affiliate{}, fmt.Errorf("đọc kỳ chi mở: %w", err)
 	}
 	if b.Pending != 0 || b.Approved != 0 || b.Estimated != 0 || open {
 		return Affiliate{}, ErrBalanceOpen
 	}
-	if err := q.EraseProfile(ctx, store.EraseProfileParams{Now: now, AffiliateID: id}); err != nil {
-		return Affiliate{}, fmt.Errorf("xóa hồ sơ nhận tiền: %w", err)
-	}
-	f.Phone, f.Email, f.Channels, f.WebAccountID, f.IdentityNote, f.ErasedAt = "ERASED-"+f.ID.String(), "", "", text(""), "", &now
+	f.ErasedAt = &now
 	return w.save(ctx, tx, f, a, now)
 }
 
@@ -442,7 +479,7 @@ func Get(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Affiliate, error) {
 	return f, found(err, ErrNotFound, "đọc CTV")
 }
 
-// ByWebAccount đọc CTV của tài khoản người mua; chưa đăng ký → ErrNotAffiliate.
+// ByWebAccount đọc CTV của tài khoản người mua; chưa đăng ký hay hồ sơ đã xóa → ErrNotAffiliate.
 func ByWebAccount(ctx context.Context, tx pgx.Tx, account string) (Affiliate, error) {
 	f, err := store.New(tx).GetAffiliateByWebAccount(ctx, account)
 	return f, found(err, ErrNotAffiliate, "đọc CTV của tài khoản")
@@ -451,12 +488,24 @@ func ByWebAccount(ctx context.Context, tx pgx.Tx, account string) (Affiliate, er
 // RecentDays là cửa sổ "gần đây" của số đơn, doanh thu mỗi CTV ở danh sách (ô "Đơn 30 ngày").
 const RecentDays = 30
 
-// List trả một trang CTV (mới nhất trước) theo trạng thái và chữ tìm (mã, họ tên); before: mã dòng cuối trang trước.
-// Số đơn, doanh thu đã giao của mỗi CTV tính từ now − RecentDays.
-func List(ctx context.Context, tx pgx.Tx, status, search string, before *uuid.UUID, limit int, now time.Time) ([]Row, error) {
-	esc := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.TrimSpace(search))
+// ListFilter là bộ lọc danh sách CTV: trạng thái, chữ tìm (mã, họ tên), nhóm; Erased: chỉ hồ sơ đã xóa (không thì chỉ
+// hồ sơ chưa xóa).
+type ListFilter struct {
+	Status, Search, Tier string
+	Erased               bool
+}
+
+// likeText đổi chữ người dùng gõ thành phần giữa của mẫu ILIKE: %, _ và \ là chữ thường.
+func likeText(s string) string {
+	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(strings.TrimSpace(s))
+}
+
+// List trả một trang CTV (mới nhất trước) theo f; before: mã dòng cuối trang trước. Số đơn, doanh thu đã giao của mỗi CTV
+// tính từ now − RecentDays.
+func List(ctx context.Context, tx pgx.Tx, f ListFilter, before *uuid.UUID, limit int, now time.Time) ([]Row, error) {
 	rows, err := store.New(tx).ListAffiliates(ctx, store.ListAffiliatesParams{
-		Since: now.AddDate(0, 0, -RecentDays), Status: text(status), Search: esc, Before: before, Lim: int32(limit), //nolint:gosec // G115: ≤ 201
+		Since: now.AddDate(0, 0, -RecentDays), Status: text(f.Status), Tier: text(f.Tier), Erased: f.Erased,
+		Search: likeText(f.Search), Before: before, Lim: int32(limit), //nolint:gosec // G115: ≤ 201
 	})
 	if err != nil {
 		return nil, fmt.Errorf("danh sách CTV: %w", err)
@@ -489,17 +538,22 @@ func Summary(ctx context.Context, tx pgx.Tx, now time.Time) (ListSummary, error)
 	return out, nil
 }
 
-// CountByStatus đếm CTV theo trạng thái.
-func CountByStatus(ctx context.Context, tx pgx.Tx) (map[string]int, error) {
-	rows, err := store.New(tx).CountAffiliates(ctx)
+// Count đếm CTV theo f: byStatus đếm mọi trạng thái (số trên tab, không xét f.Status), total là số dòng của f.
+func Count(ctx context.Context, tx pgx.Tx, f ListFilter) (total int, byStatus map[string]int, err error) {
+	rows, err := store.New(tx).CountAffiliates(ctx, store.CountAffiliatesParams{
+		Erased: f.Erased, Tier: text(f.Tier), Search: likeText(f.Search),
+	})
 	if err != nil {
-		return nil, fmt.Errorf("đếm CTV: %w", err)
+		return 0, nil, fmt.Errorf("đếm CTV: %w", err)
 	}
-	out := make(map[string]int, len(rows))
+	byStatus = make(map[string]int, len(rows))
 	for _, r := range rows {
-		out[r.Status] = int(r.N)
+		byStatus[r.Status] = int(r.N)
+		if f.Status == "" || f.Status == r.Status {
+			total += int(r.N)
+		}
 	}
-	return out, nil
+	return total, byStatus, nil
 }
 
 // AuditFields là CTV cho nhật ký thao tác: không SĐT, email, kênh.
@@ -570,6 +624,9 @@ func (w Writer) AcceptTerms(ctx context.Context, tx pgx.Tx, id, termsID uuid.UUI
 	f, err := lockAny(ctx, tx, id)
 	if err != nil {
 		return Affiliate{}, err
+	}
+	if f.ErasedAt != nil {
+		return Affiliate{}, ErrInvalidTransition
 	}
 	if f.TermsVersionID != nil && *f.TermsVersionID == termsID {
 		return f, nil

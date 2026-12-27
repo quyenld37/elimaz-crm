@@ -69,7 +69,8 @@ type InsertTrafficSourceIfMissingParams struct {
 	Position int32
 }
 
-// Nguồn hệ thống có khóa cố định; đã có (cùng key, hay cùng tên do nhân viên tạo trước) thì bỏ qua.
+// Nguồn hệ thống có khóa cố định; đã có (cùng key, hay cùng tên do nhân viên tạo
+// trước, không phân biệt hoa thường) thì bỏ qua.
 func (q *Queries) InsertTrafficSourceIfMissing(ctx context.Context, arg InsertTrafficSourceIfMissingParams) error {
 	_, err := q.db.Exec(ctx, insertTrafficSourceIfMissing,
 		arg.TenantID,

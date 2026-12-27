@@ -3,7 +3,7 @@
 
 -- name: BatchByPurposeName :one
 -- Lô của website theo (purpose, tên) — unique một phần coupon_batches_web_name_key. Không khóa.
-SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose
+SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
 FROM promotion.coupon_batches
 WHERE purpose = @purpose AND name = @name AND purpose <> 'manual';
 
@@ -21,8 +21,9 @@ UPDATE promotion.coupon_batches SET purpose = @purpose WHERE id = @id;
 
 -- name: InsertImportBatch :exec
 -- Lô của mã nhập; đã có (purpose, tên) → không đổi gì.
-INSERT INTO promotion.coupon_batches (tenant_id, name, quantity, template, created_by, purpose)
-VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @name, @quantity, @template, @created_by, 'imported')
+INSERT INTO promotion.coupon_batches (tenant_id, name, quantity, template, created_by, purpose, valid_from, valid_to)
+VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @name, @quantity, @template, @created_by, 'imported',
+        @valid_from::timestamptz, @valid_to::timestamptz)
 ON CONFLICT (tenant_id, purpose, name) WHERE purpose <> 'manual' DO NOTHING;
 
 -- name: LockImportBatches :many
@@ -82,7 +83,7 @@ WHERE c.code = sqlc.arg(code)::text::citext AND b.purpose <> 'manual';
 
 -- name: ListBatches :many
 -- Đợt mã mới nhất trước (id uuidv7 giảm dần) sau con trỏ after; purpose rỗng = mọi loại.
-SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose
+SELECT id, name, code_prefix, quantity, template, created_by, created_at, purpose, status, version
 FROM promotion.coupon_batches
 WHERE (sqlc.narg(purpose)::text IS NULL OR purpose = sqlc.narg(purpose)::text)
   AND (sqlc.narg(after)::uuid IS NULL OR id < sqlc.narg(after)::uuid)

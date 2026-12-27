@@ -388,3 +388,47 @@ func TestLoadWebsiteOrigin(t *testing.T) {
 		t.Fatalf("worker không giữ: %q, %v", cfg.WebsiteOrigin, err)
 	}
 }
+
+// STAFF_AUTH (ADR-53): trống là access như trước; giá trị lạ không lên; password đòi SESSION_KEYS, không đòi ACCESS_*, và
+// ở máy thật mọi CONSOLE_ORIGINS phải là https.
+func TestConfig_StaffAuth(t *testing.T) {
+	const keys = "k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+	password := with(apiEnv(), "STAFF_AUTH", "password", "SESSION_KEYS", keys,
+		"ACCESS_TEAM_DOMAIN", "", "ACCESS_AUD", "", "ACCESS_MFA_CLAIM", "", "ACCESS_MFA_VALUES", "")
+	for name, c := range map[string]struct {
+		env     map[string]string
+		mode    string
+		problem string
+	}{
+		"mặc định":                       {apiEnv(), config.StaffAuthAccess, ""},
+		"access ghi rõ":                  {with(apiEnv(), "STAFF_AUTH", "access"), config.StaffAuthAccess, ""},
+		"access vẫn đòi ACCESS_AUD":      {with(apiEnv(), "ACCESS_AUD", ""), "", "ACCESS_AUD"},
+		"giá trị lạ":                     {with(apiEnv(), "STAFF_AUTH", "Password"), "", "STAFF_AUTH"},
+		"password không cần ACCESS_*":    {password, config.StaffAuthPassword, ""},
+		"password giữ ACCESS_* để lùi":   {with(apiEnv(), "STAFF_AUTH", "password", "SESSION_KEYS", keys), config.StaffAuthPassword, ""},
+		"password thiếu SESSION_KEYS":    {with(password, "SESSION_KEYS", ""), "", "SESSION_KEYS"},
+		"password SESSION_KEYS hỏng":     {with(password, "SESSION_KEYS", "k1:abc"), "", "SESSION_KEYS"},
+		"password, dev, origin http":     {with(password, "CONSOLE_ORIGINS", "http://localhost:5173"), config.StaffAuthPassword, ""},
+		"password, staging, https":       {with(password, "CRM_ENV", "staging"), config.StaffAuthPassword, ""},
+		"password, staging, lẫn http":    {with(password, "CRM_ENV", "staging", "CONSOLE_ORIGINS", "https://a.vn,http://b.vn"), "", "CONSOLE_ORIGINS"},
+		"password, production, http":     {with(password, "CRM_ENV", "production", "CONSOLE_ORIGINS", "http://b.vn"), "", "CONSOLE_ORIGINS"},
+		"access, staging, http như cũ":   {with(apiEnv(), "CRM_ENV", "staging", "CONSOLE_ORIGINS", "http://b.vn"), config.StaffAuthAccess, ""},
+		"access, SESSION_KEYS không cần": {with(apiEnv(), "SESSION_KEYS", ""), config.StaffAuthAccess, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := config.Load(config.RoleAPI, env(c.env))
+			if c.problem != "" {
+				if err == nil || !strings.Contains(err.Error(), c.problem) {
+					t.Fatalf("phải lỗi nêu %s, có %v", c.problem, err)
+				}
+				if strings.Contains(err.Error(), "k1:abc") {
+					t.Fatal("lỗi không được in khóa")
+				}
+				return
+			}
+			if err != nil || cfg.StaffAuth != c.mode {
+				t.Fatalf("StaffAuth = %q, lỗi %v; muốn %q", cfg.StaffAuth, err, c.mode)
+			}
+		})
+	}
+}

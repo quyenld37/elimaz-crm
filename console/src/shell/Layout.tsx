@@ -1,14 +1,29 @@
 // Vỏ của app: menu trái (Sidebar của shadcn, thu nhỏ được), điện thoại có thanh dưới bốn mục và "Thêm" mở menu đầy đủ.
 // Mục và màn con theo quyền (src/app/menu.ts); màn con hiện dưới mục đang mở.
-import { useCallback, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import {
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { Link, useLocation } from "react-router";
-import { ChevronDown, Lock, Menu, PanelLeft } from "lucide-react";
+import { ChevronDown, ChevronsUpDown, Lock, LogOut, Menu, PanelLeft, UserRound } from "lucide-react";
 import type { Grant } from "../api";
 import { buildMenu, isSettingsPath, menuItemFor, type LockedGroup, type MenuItem, type MenuKey } from "../app/menu";
 import { currentScreen, isCurrent, type Screen } from "../app/nav";
+import { ACCOUNT_PATH } from "../app/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -27,9 +42,11 @@ import {
   SidebarProvider,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TEXT_LATER } from "../shared/khung";
+import { subscribeMedia } from "../shared/media";
 import { cn } from "cn";
 import { MENU_ICON } from "./icons";
 import { NavCountSink } from "./NavCount";
@@ -39,10 +56,16 @@ import { useSystemAttention } from "./useSystemAttention";
 export interface LayoutProps {
   screens: readonly Screen[];
   grants: readonly Grant[];
+  /** getMe.isOwner; chưa biết thì để trống. */
+  owner?: boolean | undefined;
   /** Email người đang đăng nhập; rỗng khi chưa tải xong /api/v1/me. */
   email: string;
   /** Mã người đang đăng nhập (để tìm tên và vai trò); chưa biết thì chỉ hiện email. */
   userId?: string;
+  /** Đăng nhập bằng mật khẩu: tên người dùng mở menu Sửa thông tin, Đăng xuất. */
+  onSignOut?: () => void;
+  /** Chưa đọc được quyền: menu vẽ đang tải, không vẽ như không có quyền. */
+  loading?: boolean;
   /** Băng báo (Banner) đặt trên đầu nội dung. */
   banner: ReactNode;
   children: ReactNode;
@@ -96,10 +119,25 @@ const TABS: readonly { key: MenuKey; label: string }[] = [
   { key: "products", label: "Sản phẩm" },
 ];
 
-export function Layout({ screens, grants, email, userId, banner, children }: LayoutProps) {
+const TABLET = "(width < 1200px)";
+const onTablet = subscribeMedia(TABLET);
+const isTablet = () => typeof window.matchMedia === "function" && window.matchMedia(TABLET).matches;
+
+/** Máy tính bảng vào Hộp chat thì menu trái tự thu gọn, nhường chỗ cho khung chat; mở ra lại được, rời màn thì như cũ. */
+function useMenuOpen(pathname: string) {
+  const tight = useSyncExternalStore(onTablet, isTablet, () => false) && /^\/inbox(\/|$)/u.test(pathname);
+  const [open, setOpen] = useState(true);
+  const [tightOpen, setTightOpen] = useState(false);
+  if (!tight && tightOpen) setTightOpen(false);
+  return tight ? { open: tightOpen, onOpenChange: setTightOpen } : { open, onOpenChange: setOpen };
+}
+
+export function Layout(props: LayoutProps) {
+  const { screens, grants, owner, email, userId, onSignOut, loading = false, banner, children } = props;
   const { pathname } = useLocation();
+  const menu = useMenuOpen(pathname);
   const [counts, setCounts] = useState<Counts>({});
-  const sections = useMemo(() => buildMenu(screens, grants), [screens, grants]);
+  const sections = useMemo(() => buildMenu(screens, grants, owner), [screens, grants, owner]);
   const attention = useSystemAttention(grants);
   const items = sections.flatMap((s) => s.items);
   const menuScreens = items.flatMap((i) => i.children);
@@ -121,11 +159,18 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
 
   return (
     <TooltipProvider>
-      <SidebarProvider>
+      <SidebarProvider {...menu}>
         <Sidebar collapsible="icon">
           <Brand />
           <SidebarContent role="navigation" aria-label="Menu">
-            {sections.map((sec, i) => (
+            {loading && (
+              <div role="status" aria-label="Đang tải menu" className="flex flex-col gap-2 p-3">
+                {[0, 1, 2, 3, 4, 5].map((n) => (
+                  <Skeleton key={n} className="h-8 rounded-md" />
+                ))}
+              </div>
+            )}
+            {(loading ? [] : sections).map((sec, i) => (
               <SidebarGroup key={sec.title ?? String(i)} className="py-1">
                 {sec.title !== undefined && <SidebarGroupLabel>{sec.title}</SidebarGroupLabel>}
                 <SidebarGroupContent>
@@ -150,7 +195,7 @@ export function Layout({ screens, grants, email, userId, banner, children }: Lay
               </p>
             )}
           </SidebarContent>
-          <User grants={grants} email={email} userId={userId} />
+          <User grants={grants} email={email} userId={userId} onSignOut={onSignOut} />
         </Sidebar>
         <SidebarInset className="min-w-0 bg-page pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
           {banner}
@@ -296,8 +341,11 @@ function LockedRows({ group }: { group: LockedGroup }) {
       )}
       {group.items.map((t) => (
         <SidebarMenuSubItem key={t}>
-          <span aria-disabled="true" className="flex h-8 items-center gap-2 px-2 text-sm text-muted-foreground/70">
-            <span className="flex-1 truncate">{t}</span>
+          <span
+            aria-disabled="true"
+            className="flex min-h-8 items-center gap-2 px-2 py-1 text-sm text-muted-foreground/70"
+          >
+            <span className="flex-1">{t}</span>
             <Lock aria-label="Đang khóa" className="size-3.5 shrink-0" />
           </span>
         </SidebarMenuSubItem>
@@ -306,25 +354,70 @@ function LockedRows({ group }: { group: LockedGroup }) {
   );
 }
 
-function User({ grants, email, userId }: { grants: readonly Grant[]; email: string; userId: string | undefined }) {
+function User({
+  grants,
+  email,
+  userId,
+  onSignOut,
+}: {
+  grants: readonly Grant[];
+  email: string;
+  userId: string | undefined;
+  onSignOut: (() => void) | undefined;
+}) {
   const account = useAccount(grants, userId);
-  const name = account?.name ?? email;
+  const { setOpenMobile } = useSidebar();
+  const name = account?.name ?? (email === "" && onSignOut !== undefined ? "Tài khoản" : email);
   if (name === "") return null;
+  const who = (
+    <>
+      <Avatar className="size-8">
+        <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary-strong">
+          {initials(name)}
+        </AvatarFallback>
+      </Avatar>
+      <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+        <div className="truncate text-sm font-semibold">{name}</div>
+        {account !== null && (
+          <div className="truncate text-xs text-muted-foreground">{account.role === "" ? email : account.role}</div>
+        )}
+      </div>
+    </>
+  );
+  const box = "flex min-w-0 items-center gap-2.5";
   return (
     <SidebarFooter className="border-t p-3 group-data-[collapsible=icon]:p-2">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <Avatar className="size-8">
-          <AvatarFallback className="bg-primary-soft text-xs font-semibold text-primary-strong">
-            {initials(name)}
-          </AvatarFallback>
-        </Avatar>
-        <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-          <div className="truncate text-sm font-semibold">{name}</div>
-          {account !== null && (
-            <div className="truncate text-xs text-muted-foreground">{account.role === "" ? email : account.role}</div>
-          )}
-        </div>
-      </div>
+      {onSignOut === undefined ? (
+        <div className={box}>{who}</div>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              aria-label={`Tài khoản ${name}`}
+              className={cn(box, "h-auto w-full justify-start p-1 text-left font-normal")}
+            >
+              {who}
+              <ChevronsUpDown aria-hidden className="text-muted-foreground group-data-[collapsible=icon]:hidden" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start" className="w-56">
+            <DropdownMenuItem asChild className="max-md:min-h-11">
+              <Link
+                to={ACCOUNT_PATH}
+                onClick={() => {
+                  setOpenMobile(false);
+                }}
+              >
+                <UserRound /> Sửa thông tin tài khoản
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem className="max-md:min-h-11" onSelect={onSignOut}>
+              <LogOut /> Đăng xuất
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
     </SidebarFooter>
   );
 }

@@ -268,7 +268,8 @@ func productPageOut(rows []queries.ProductRow, next *queries.Cursor, covers map[
 	return page
 }
 
-// SearchVariants (GET /api/v1/catalog/variants/search, catalog.read): biến thể của người bán mặc định khớp q.
+// SearchVariants (GET /api/v1/catalog/variants/search, catalog.read): biến thể của người bán mặc định khớp q, kèm ảnh và
+// số có thể bán ở kho warehouseId (chỉ khi người gọi có inventory.read ở kho đó).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) SearchVariants(ctx context.Context, params gen.SearchVariantsParams) (gen.SearchVariantsRes, error) {
@@ -287,12 +288,24 @@ func (h *handler) SearchVariants(ctx context.Context, params gen.SearchVariantsP
 	if err != nil {
 		return nil, fmt.Errorf("tìm biến thể: %w", err)
 	}
-	out := make(gen.SearchVariantsOKApplicationJSON, 0, len(hits))
+	wh := params.WarehouseId.Or(uuid.Nil)
+	if canAt(u, wh, permInvRead) != nil {
+		wh = uuid.Nil
+	}
+	keys := make([]queries.ItemKey, 0, len(hits))
 	for _, v := range hits {
+		keys = append(keys, queries.ItemKey{ProductID: v.ProductID, VariantID: v.VariantID})
+	}
+	extras, err := h.itemExtras(ctx, u, wh, keys)
+	if err != nil {
+		return nil, err
+	}
+	out := make(gen.SearchVariantsOKApplicationJSON, 0, len(hits))
+	for i, v := range hits {
 		out = append(out, gen.VariantSearchHit{
 			VariantId: v.VariantID, ProductId: v.ProductID, Sku: v.SKU, Barcode: v.Barcode, ProductCode: v.ProductCode,
 			ProductName: v.ProductName, Color: v.Color, Size: v.Size, Price: gen.Money(v.Price), Sellable: v.Sellable,
-			SaleStatus: gen.ProductStatus(v.SaleStatus),
+			SaleStatus: gen.ProductStatus(v.SaleStatus), Thumbnail: extras[i].cover, Available: extras[i].available,
 		})
 	}
 	return &out, nil
@@ -309,7 +322,7 @@ func queriesError(err error) (status int, code string, ok bool) {
 	return 0, "", false
 }
 
-// ListBalances (GET /api/v1/inventory/balances, inventory.read ở đúng kho warehouseId): một trang số dư của người
+// ListBalances (GET /api/v1/inventory/balances, inventory.balance.read ở đúng kho warehouseId): một trang số dư của người
 // bán mặc định ở kho đó, kèm tổng theo mẫu (mọi mã của mẫu ở kho, Task 597) và ảnh bìa của các mẫu có mặt ở trang.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -318,7 +331,7 @@ func (h *handler) ListBalances(ctx context.Context, params gen.ListBalancesParam
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	if err := canAt(u, params.WarehouseId, permInvRead); err != nil {
+	if err := canAt(u, params.WarehouseId, permBalanceRead); err != nil {
 		return nil, err
 	}
 	f := queries.BalanceFilter{

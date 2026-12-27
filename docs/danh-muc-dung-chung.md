@@ -215,6 +215,8 @@ type Config struct {
 	SpoolDir              string
 	SelftestWebhookSecret string
 
+	StaffAuth        string
+	SessionKeys      logging.Secret
 	AccessTeamDomain string
 	AccessAUD        string
 	AccessMFAClaim   string
@@ -404,6 +406,7 @@ func LintContract(sql string) []string
 func Migrate(ctx context.Context, ownerURL string) (applied []string, err error)
 func NullUUID(id *uuid.UUID) pgtype.UUID
 func Savepoint(ctx context.Context, tx pgx.Tx, fn func(pgx.Tx) error) error
+func TextPtr(t pgtype.Text) *string
 func TransientCode(err error) (code string, ok bool)
 func Unavailable(err error) bool
 func Unreachable(err error) bool
@@ -434,6 +437,7 @@ type TxOptions struct {
 	StatementTimeout time.Duration
 	IsoLevel         pgx.TxIsoLevel
 	ReadOnly         bool
+	Once             bool
 	Settings         []Setting
 }
 ```
@@ -1192,6 +1196,9 @@ type SSEOptions struct {
 	MaxPending int
 
 	Stop <-chan struct{}
+
+	Check      func(context.Context) bool
+	CheckEvery time.Duration
 }
 type Signal struct {
 	TenantID uuid.UUID
@@ -1323,6 +1330,7 @@ func ResolveTx(ctx context.Context, tx pgx.Tx, kind, externalKey string) (uuid.U
 func RouteOwners(ctx context.Context, tx pgx.Tx, kind string, keys []string) (map[string]uuid.UUID, error)
 func SeedTenant(ctx context.Context, owner *db.DB, name string) (uuid.UUID, error)
 func SetTenant(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error
+func WithSetting(ctx context.Context, set db.Setting) context.Context
 func WithTenant(ctx context.Context, d *db.DB, tenantID uuid.UUID, fn func(pgx.Tx) error, o ...db.TxOptions) error
 ```
 
@@ -1558,7 +1566,7 @@ export { watchApiLive } from "../shell/apiHealth"; // Canh API bằng /health/li
 export type { ApiLiveOptions } from "../shell/apiHealth";
 export { Banner, TEXT_API_DOWN, TEXT_RECONNECTING, TEXT_SESSION_EXPIRED } from "../shell/Banner"; // Băng báo của khung theo câu chữ spec 04 mục 6.
 export type { BannerProps } from "../shell/Banner";
-export { RealtimeStateContext, useRealtimeState } from "../shell/realtimeState"; // Trạng thái lớp realtime của tab cho màn cần nói riêng về nó (băng có nút "Tải lại ngay" của Inbox).
+export { RealtimeStateContext, useRealtimeState } from "../shell/realtimeState"; // Trạng thái lớp realtime của tab (Hộp chat không báo lỗi riêng khi băng chung đã báo mất kết nối).
 export { TEXT_BUSY, useWriteAction } from "../app/idempotency"; // Gửi yêu cầu ghi với khóa chống trùng; tự gửi lại cùng khóa khi máy chủ bận (503 retry_later, 409 request_in_progress, mạng).
 export type { WriteAction, WriteActionOptions, WriteResult } from "../app/idempotency";
 export { ApiError, ERROR_MESSAGES, NetworkError, TEXT_NETWORK, TEXT_UNKNOWN_ERROR, errorMessage, unwrap } from "../app/errors"; // Lỗi API: đổi kết quả client sinh thành dữ liệu hoặc ApiError/NetworkError; câu tiếng Việt cho mọi mã lỗi của hợp đồng.
@@ -1572,9 +1580,14 @@ export { NavCount } from "../shell/NavCount"; // Số đếm cạnh mục menu: 
 export type { NavCountProps } from "../shell/NavCount";
 export { CustomerBar, oftenReturns } from "./CustomerBar"; // Tỷ lệ nhận, hoàn của một khách và luật "hay hoàn hàng" (danh sách khách, form đơn, gửi hãng, đóng gói).
 export { AreaField } from "./AreaField"; // Ô chọn tỉnh, phường xã theo danh mục hai cấp, gõ để lọc (form đơn, form khách).
-export { fromNewOrderLink, fromOrderLink, newOrderLink, orderLink } from "./newOrder"; // Link mở form Thêm đơn hay một đơn từ màn khác; đóng thì lùi về màn đó.
+export { addressFields, fromNewOrderLink, fromOrderLink, newOrderLink, orderLink, rememberSeed, seedFor, seedOfCustomer, seedOfOrder, customerPhone } from "./newOrder"; // Link mở form Thêm đơn hay một đơn từ màn khác; đóng thì lùi về màn đó.
+export type { OrderSeed } from "./newOrder";
 export { orderReportLink, readOrderReport, statusColsText } from "./orderReport"; // Đường link "đơn của một ô báo cáo" (Báo cáo viết, màn Đơn đọc), kèm tên và cách gộp các cột trạng thái.
 export type { OrderReportFilter } from "./orderReport";
+export { PasswordField } from "./PasswordField"; // Ô mật khẩu có nút hiện chữ.
+export { TEXT_WEAK_PASSWORD, validatePassword } from "./passwordRules"; // Luật mật khẩu của form tạo, đặt lại, đổi mật khẩu.
+export { sourcesKey, useSourceList } from "./sources"; // Nguồn đơn: khóa truy vấn và danh sách (kể cả nguồn đã ẩn), popup thêm, đổi tên (màn Nguồn đơn hàng, form đơn).
+export { SourceForm } from "./SourceForm";
 ```
 
 ## `console/src/shared/khung` (màn hình, TypeScript)
@@ -1584,34 +1597,45 @@ Export của `console/src/shared/khung/index.ts`.
 **Khi nào không dùng:** Khung giao diện theo DESIGN.md (chủ shop chốt 21/12): mọi màn ghép từ đây và component shadcn (@/components/ui). Không tự viết bảng, thanh chọn nhiều, phân trang, ngăn chi tiết, thanh lưu, hộp hỏi, hộp sửa nhiều, kết quả từng phần, ô trạng thái Đang tải/Trống/Lỗi khi khung đã có. Không dùng màu, cỡ chữ, góc bo ngoài theme src/shared/khung/theme.css. Khung thiếu một mảnh thì thêm vào khung, không vá ở màn.
 
 ```ts
-export { EmptyBlock, ErrorBlock, LoadingLines, Money, PageHeader, Section, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
+export { EmptyBlock, ErrorBlock, Fact, ListPending, LoadingLines, Money, PageHeader, RowsLoading, Section, TableLoading, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
 export { cleanPhone, displayPhone, formatCount, formatDate, formatDateTime, formatMoney, maskPhone, moneyInput, parseMoney } from "./format"; // Số, tiền, ngày giờ thành chữ; SĐT che giữa.
 export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ.
 export type { Hue } from "./status";
+export { TAG_COLORS, TagChip } from "./TagChip"; // Nhãn hội thoại theo màu đặt ở Cài đặt.
 export { ColumnMenu } from "./ColumnMenu"; // Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu.
 export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
-export { ColumnHead, ColumnTable } from "./ColumnHead";
+export { ColumnHead, ColumnRows, ColumnTable, PickAll, columnHeads } from "./ColumnHead";
 export type { Columns } from "./useColumns";
-export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
+export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.
+export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock"; // Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần.
 export { FormDialog, useReport } from "./FormDialog"; // Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport.
 export type { FormReport } from "./FormDialog";
-export { CreateMenu, LockedItem, LockedItems, LockedMenu, LockedTabs, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
-export { Pager, SIZES, pageNav, pageRange } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
-export { patchParams, useCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
+export { CreateMenu, LockedBlock, LockedItem, LockedItems, LockedMenu, LockedSection, LockedTabs, RowMenuTrigger, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
+export { Pager, SIZES, pageNav, pageRange, sizeParam } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
+export { patchParams, useCursors, usePickedCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
 export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
 export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (màu, size) theo mã hoặc tên.
 export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập.
 export { INPUT, MoneyInput } from "./MoneyInput";
-export { usePerms } from "./perms"; // Quyền của người xem: can("order.write").
+export { DateField, dayText, toKey } from "./DateField"; // Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn).
+export { DateTimeField } from "./DateTimeField";
+export { TextField } from "./TextField"; // Ô chữ có nhãn, lỗi dưới ô.
+export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.write").
+export type { Need } from "./perms";
+export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess"; // Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu.
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range"; // Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam.
 export type { Range } from "./range";
 export { thumbSrc } from "./thumb"; // Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb.
-export { failToast, isConflict } from "./failToast"; // Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa.
+export { TEXT_CONFLICT_NOT_LOADED, failToast, isConflict } from "./failToast"; // Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa.
+export { AllSelect, FilterSelect, MoreFilters, RangeOptions, SearchBox } from "./filters"; // Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc.
+export { useTableFit } from "./useTableFit"; // Bề rộng màn của bảng danh sách: narrow < 1440px, tight < 1100px.
+export type { Choice } from "./filters";
 export { orderSlots, provideOrderSlots } from "./orderSlots"; // Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ.
-export type { OrderSlots } from "./orderSlots";
+export type { OrderAddress, OrderBox, OrderFormProps, OrderInitial, OrderSlots } from "./orderSlots";
+export { TickBox } from "./TickBox"; // Ô tích thuần cho bảng hàng nghìn ô (Checkbox của shadcn nặng hơn nhiều).
 ```

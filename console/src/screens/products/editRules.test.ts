@@ -21,6 +21,7 @@ import {
   moveRow,
   orderIds,
   removeOption,
+  removeRow,
   savePlan,
   setCode,
   setRow,
@@ -169,8 +170,8 @@ describe("validate", () => {
     expect(v.ok).toBe(false);
     expect(v.fields.code).toBeDefined();
     expect(v.fields.name).toBeDefined();
-    expect(v.rows[a ?? ""]?.sku).toBe("Trùng SKU với dòng khác");
-    expect(v.rows[b ?? ""]?.sku).toBe("Trùng SKU với dòng khác");
+    expect(v.rows[a ?? ""]?.sku).toBe("Trùng mã với dòng khác");
+    expect(v.rows[b ?? ""]?.sku).toBe("Trùng mã với dòng khác");
     expect(v.rows[b ?? ""]?.price).toBe("Giá không hợp lệ");
     expect(v.rows[b ?? ""]?.barcode).toBeDefined();
     expect(v.rows[c ?? ""]?.sku).toBeDefined();
@@ -502,5 +503,56 @@ describe("bảng Giá và tồn (16/12)", () => {
       CLS,
     );
     expect(missingCostCount(d)).toBe(1);
+  });
+});
+
+/** Sản phẩm đã lưu, người xem không có quyền xem giá: máy chủ không trả costPrice. */
+function loaded(cost: boolean): Draft {
+  const extra = cost ? {} : { costPrice: undefined };
+  return draftFromProduct(product([variant(1, "Đen", "S", extra), variant(2, "Đen", "M", extra)]), CLS);
+}
+
+describe("lưu sản phẩm: tiền và trường đã đổi", () => {
+  it("thiếu quyền xem giá: sửa giá bán, lưu, không bước nào gửi costPrice", () => {
+    for (const base of [loaded(false), loaded(true)]) {
+      let edit = bulkSet(base, null, { price: "400.000", costPrice: "1.000" });
+      edit = addOption(edit, "size", "L");
+      const plan = savePlan(base, edit, { canCost: false });
+      expect(plan.map((s) => s.kind)).toEqual(["add", "variant", "variant"]);
+      expect(JSON.stringify(plan)).not.toContain("costPrice");
+      expect(JSON.stringify(createBody(edit, { canCost: false }))).not.toContain("costPrice");
+      const rows = validate(addOption(base, "size", "L"), "edit", { canCost: false }).rows;
+      expect(Object.values(rows).some((e) => e.costPrice !== undefined)).toBe(false);
+    }
+  });
+
+  it("PATCH chỉ gửi trường người dùng đổi", () => {
+    const base = loaded(true);
+    const first = base.rows[0]?.key ?? "";
+    const edit = setRow({ ...base, name: "Đầm mới", status: "out_of_stock" }, first, { weight: "250" });
+    expect(savePlan(base, edit)).toEqual([
+      { kind: "product", body: { name: "Đầm mới", status: "out_of_stock" } },
+      { kind: "variant", key: first, id: first, body: { version: 1, weightGrams: 250 } },
+    ]);
+  });
+
+  it("dòng mới giữ khối lượng, tồn đầu, trạng thái sau khi máy chủ trả biến thể", () => {
+    const base = loaded(true);
+    let edit = addOption(base, "size", "L");
+    const key = edit.rows.at(-1)?.key ?? "";
+    edit = setRow(edit, key, { weight: "300", opening: "5", status: "discontinued" });
+    const next = applyVariant({ base, edit }, key, variant(3, "Đen", "L"));
+    expect(next.edit.rows.at(-1)).toMatchObject({ weight: "300", opening: "5", status: "discontinued" });
+    expect(savePlan(next.base, next.edit).map((s) => (s.kind === "variant" ? s.body : s.kind))).toEqual([
+      { version: 1, status: "discontinued", weightGrams: 300 },
+    ]);
+  });
+
+  it("bỏ một dòng chưa lưu thì thêm màu khác không làm nó mọc lại", () => {
+    let d = newDraft();
+    d = removeRow(d, "new:Đen|S");
+    d = addOption(d, "color", "Đỏ");
+    expect(d.rows.some((r) => r.color === "Đen" && r.size === "S")).toBe(false);
+    expect(d.rows.filter((r) => r.color === "Đỏ")).toHaveLength(3);
   });
 });

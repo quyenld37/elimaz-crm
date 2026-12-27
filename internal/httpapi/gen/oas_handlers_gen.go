@@ -2058,8 +2058,9 @@ func (s *Server) handleArchiveCategoryRequest(args [1]string, argsEscaped bool, 
 
 // handleArchiveRoleRequest handles archiveRole operation.
 //
-// Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ
-// được vai trò Chủ).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles/{id}/archive
 func (s *Server) handleArchiveRoleRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -2107,7 +2108,7 @@ func (s *Server) handleArchiveRoleRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ArchiveRoleOperation,
-			OperationSummary: "Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ được vai trò Chủ)",
+			OperationSummary: "Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed",
 			OperationID:      "archiveRole",
 			Body:             request,
 			RawBody:          rawBody,
@@ -2579,7 +2580,8 @@ func (s *Server) handleCancelAffiliatePayoutRunRequest(args [1]string, argsEscap
 // handleCancelOrderRequest handles cancelOrder operation.
 //
 // Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-// hủy (Task M2-21).
+// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
+// PQ-1).
 //
 // POST /api/v1/orders/{id}/cancel
 func (s *Server) handleCancelOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -2627,7 +2629,7 @@ func (s *Server) handleCancelOrderRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CancelOrderOperation,
-			OperationSummary: "Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy (Task M2-21)",
+			OperationSummary: "Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21, PQ-1)",
 			OperationID:      "cancelOrder",
 			Body:             request,
 			RawBody:          rawBody,
@@ -2978,7 +2980,7 @@ func (s *Server) handleCancelShipmentRequest(args [1]string, argsEscaped bool, w
 
 // handleCancelStockDocumentRequest handles cancelStockDocument operation.
 //
-// Hủy phiếu nháp.
+// Phiếu của nhà cung cấp đòi thêm khóa như createStockDocument.
 //
 // POST /api/v1/inventory/documents/{id}/cancel
 func (s *Server) handleCancelStockDocumentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -3923,6 +3925,188 @@ func (s *Server) handleClaimLiveCommentRequest(args [1]string, argsEscaped bool,
 	}
 
 	if err := encodeClaimLiveCommentResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleClaimOrderRequest handles claimOrder operation.
+//
+// Ghi "nhận đơn" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người
+// mỗi đơn một lần, lần sau không ghi thêm.
+//
+// POST /api/v1/orders/{id}/claim
+func (s *Server) handleClaimOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ClaimOrderOperation,
+			ID:   "claimOrder",
+		}
+	)
+	params, err := decodeClaimOrderParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ClaimOrderRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ClaimOrderOperation,
+			OperationSummary: "Ghi \"nhận đơn\" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người mỗi đơn một lần, lần sau không ghi thêm",
+			OperationID:      "claimOrder",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ClaimOrderParams
+			Response = ClaimOrderRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackClaimOrderParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ClaimOrder(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ClaimOrder(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeClaimOrderResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleClearStaffPermissionsRequest handles clearStaffPermissions operation.
+//
+// Bỏ quyền riêng, về theo nhóm (chưa xếp nhóm thì không còn quyền nào); luật như
+// setStaffPermissions.
+//
+// DELETE /api/v1/identity/staff/{id}/permissions
+func (s *Server) handleClearStaffPermissionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ClearStaffPermissionsOperation,
+			ID:   "clearStaffPermissions",
+		}
+	)
+	params, err := decodeClearStaffPermissionsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ClearStaffPermissionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ClearStaffPermissionsOperation,
+			OperationSummary: "Bỏ quyền riêng, về theo nhóm (chưa xếp nhóm thì không còn quyền nào); luật như setStaffPermissions",
+			OperationID:      "clearStaffPermissions",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "version",
+					In:   "query",
+				}: params.Version,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ClearStaffPermissionsParams
+			Response = ClearStaffPermissionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackClearStaffPermissionsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ClearStaffPermissions(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ClearStaffPermissions(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeClearStaffPermissionsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -5119,10 +5303,11 @@ func (s *Server) handleCountAuditLogsRequest(args [0]string, argsEscaped bool, w
 
 // handleCountBalancesRequest handles countBalances operation.
 //
-// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có dòng số
-// dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants: tổng cái
-// và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn; lowStock,
-// outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán âm).
+// Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ mã đã có
+// dòng số dư ở kho (như listBalances). variants: số mã; availableUnits, availableVariants:
+// tổng cái và số mã đang bán có thể bán > 0; heldUnits: tổng đang giữ cho đơn;
+// lowStock, outOfStock: như lọc stock=low, stock=out; shortage: như onlyShort=true (có thể bán
+// âm).
 //
 // GET /api/v1/inventory/balances/counts
 func (s *Server) handleCountBalancesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -6080,6 +6265,71 @@ func (s *Server) handleCountProductsRequest(args [0]string, argsEscaped bool, w 
 	}
 
 	if err := encodeCountProductsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCountPromotionProgramsRequest handles countPromotionPrograms operation.
+//
+// Số chương trình của từng tab, cùng điều kiện với listPromotionPrograms (KM-3).
+//
+// GET /api/v1/promotion/programs/counts
+func (s *Server) handleCountPromotionProgramsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response CountPromotionProgramsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CountPromotionProgramsOperation,
+			OperationSummary: "Số chương trình của từng tab, cùng điều kiện với listPromotionPrograms (KM-3)",
+			OperationID:      "countPromotionPrograms",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = CountPromotionProgramsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CountPromotionPrograms(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CountPromotionPrograms(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCountPromotionProgramsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -8020,6 +8270,107 @@ func (s *Server) handleCreateFallbackImportRequest(args [0]string, argsEscaped b
 	}
 }
 
+// handleCreateFeeRuleRequest handles createFeeRule operation.
+//
+// Sai luật (tên rỗng, ưu tiên ngoài 1–30, Từ lớn hơn Đến, ngày kết thúc trước
+// ngày bắt đầu, phí ngoài 0–10.000.000) → 422 setting_out_of_range; đã đủ 100 dòng
+// → 422 too_many_fee_rules. Đơn đã lên không đổi.
+//
+// POST /api/v1/settings/shipping-fee-rules
+func (s *Server) handleCreateFeeRuleRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateFeeRuleOperation,
+			ID:   "createFeeRule",
+		}
+	)
+	params, err := decodeCreateFeeRuleParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateFeeRuleRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreateFeeRuleRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateFeeRuleOperation,
+			OperationSummary: "Thêm một dòng phí ship báo khách (CD-2)",
+			OperationID:      "createFeeRule",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *FeeRuleRequest
+			Params   = CreateFeeRuleParams
+			Response = CreateFeeRuleRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreateFeeRuleParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateFeeRule(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateFeeRule(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreateFeeRuleResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCreateFlashSaleRequest handles createFlashSale operation.
 //
 // Tạo đợt nháp; kết thúc không sau bắt đầu hay dài quá 7 ngày → 422
@@ -8631,7 +8982,9 @@ func (s *Server) handleCreateOpeningStocktakeRequest(args [0]string, argsEscaped
 // dựng từ Idempotency-Key và nhân viên (Q-T57-4); cùng khóa nghiệp vụ, cùng nội dung
 // sau khi bản ghi chống trùng hết hạn → 200 trả đơn đã có. Kho giữ hàng
 // (warehouseId, bỏ trống là kho chính) ngoài phạm vi order.create của người gọi →
-// 403 forbidden, không lưu theo khóa (Task 411).
+// 403 forbidden, không lưu theo khóa (Task 411). Giảm tay (lineDiscount, orderDiscount khác 0)
+// cần thêm order.discount, unitPrice khác giá niêm yết lúc tạo cần thêm order.price,
+// copiedFromOrderId cần thêm order.copy, thiếu → 403 forbidden (PQ-1).
 //
 // POST /api/v1/orders
 func (s *Server) handleCreateOrderRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -8730,8 +9083,8 @@ func (s *Server) handleCreateOrderRequest(args [0]string, argsEscaped bool, w ht
 
 // handleCreateProductRequest handles createProduct operation.
 //
-// Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh
-// EAN-13).
+// Status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm
+// catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2).
 //
 // POST /api/v1/catalog/products
 func (s *Server) handleCreateProductRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9034,8 +9387,9 @@ func (s *Server) handleCreateReplyTemplateRequest(args [0]string, argsEscaped bo
 
 // handleCreateReturnRequest handles createReturn operation.
 //
-// Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc
-// đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22).
+// Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
+// đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
+// không tạo phiếu.
 //
 // POST /api/v1/orders/{id}/returns
 func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9138,8 +9492,9 @@ func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w h
 
 // handleCreateRoleRequest handles createRole operation.
 //
-// Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có
-// mọi quyền đó ở toàn shop).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles
 func (s *Server) handleCreateRoleRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9187,7 +9542,7 @@ func (s *Server) handleCreateRoleRequest(args [0]string, argsEscaped bool, w htt
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateRoleOperation,
-			OperationSummary: "Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có mọi quyền đó ở toàn shop)",
+			OperationSummary: "Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed",
 			OperationID:      "createRole",
 			Body:             request,
 			RawBody:          rawBody,
@@ -9644,7 +9999,8 @@ func (s *Server) handleCreateStaffRequest(args [0]string, argsEscaped bool, w ht
 // handleCreateStockDocumentRequest handles createStockDocument operation.
 //
 // Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
-// của phiếu.
+// của phiếu. Phiếu nhập của nhà cung cấp đòi thêm inventory.receipt.create, phiếu
+// trả nhà cung cấp inventory.supplier_return.create (PQ-2).
 //
 // POST /api/v1/inventory/documents
 func (s *Server) handleCreateStockDocumentRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -10830,6 +11186,100 @@ func (s *Server) handleDeleteCouponRequest(args [1]string, argsEscaped bool, w h
 	}
 }
 
+// handleDeleteCouponBatchRequest handles deleteCouponBatch operation.
+//
+// Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách;
+// không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website
+// (KM-2).
+//
+// DELETE /api/v1/coupon-batches/{batchId}
+func (s *Server) handleDeleteCouponBatchRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeleteCouponBatchOperation,
+			ID:   "deleteCouponBatch",
+		}
+	)
+	params, err := decodeDeleteCouponBatchParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DeleteCouponBatchRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeleteCouponBatchOperation,
+			OperationSummary: "Xóa đợt và mọi mã của đợt khi chưa mã nào dùng, chưa mã nào trao cho khách; không thì 409 coupon_locked_after_use; đợt của website → 409 batch_managed_by_website (KM-2)",
+			OperationID:      "deleteCouponBatch",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "batchId",
+					In:   "path",
+				}: params.BatchId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+				{
+					Name: "version",
+					In:   "query",
+				}: params.Version,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DeleteCouponBatchParams
+			Response = DeleteCouponBatchRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeleteCouponBatchParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeleteCouponBatch(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeleteCouponBatch(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeleteCouponBatchResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleDeleteCustomerRequest handles deleteCustomer operation.
 //
 // Chuyển cả nhóm khách (gốc hay hồ sơ con) vào "Đã xóa" khi version của gốc còn
@@ -11107,6 +11557,98 @@ func (s *Server) handleDeleteCustomerTagRequest(args [1]string, argsEscaped bool
 	}
 
 	if err := encodeDeleteCustomerTagResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleDeleteFeeRuleRequest handles deleteFeeRule operation.
+//
+// Đơn đã lên không đổi.
+//
+// DELETE /api/v1/settings/shipping-fee-rules/{feeRuleId}
+func (s *Server) handleDeleteFeeRuleRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DeleteFeeRuleOperation,
+			ID:   "deleteFeeRule",
+		}
+	)
+	params, err := decodeDeleteFeeRuleParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response DeleteFeeRuleRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DeleteFeeRuleOperation,
+			OperationSummary: "Xóa mềm một dòng phí khi version còn khớp (sai → 409 version_conflict) (CD-2)",
+			OperationID:      "deleteFeeRule",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "feeRuleId",
+					In:   "path",
+				}: params.FeeRuleId,
+				{
+					Name: "version",
+					In:   "query",
+				}: params.Version,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = DeleteFeeRuleParams
+			Response = DeleteFeeRuleRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDeleteFeeRuleParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DeleteFeeRule(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DeleteFeeRule(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDeleteFeeRuleResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -12090,7 +12632,12 @@ func (s *Server) handleDisconnectChannelRequest(args [1]string, argsEscaped bool
 // lại. Dòng không gửi unitCost thì giữ giá đang có của mã đó trong phiếu; gửi
 // null thì bỏ giá. Phần giảm tồn quá số có thể bán → 409 insufficient_stock kèm
 // variantId, available. Phiếu nháp, đã xóa, loại khác, hàng hoàn của đơn cũ → 409
-// document_not_editable.
+// document_not_editable. Quyền thêm ở kho của phiếu, so với phiếu đang lưu (PQ-2),
+// thiếu → 403 forbidden: phiếu của nhà cung cấp inventory.supplier_documents.update,
+// phiếu khác inventory.documents.update (đổi đối tác giữa hai loại cần cả hai,
+// đổi thành phiếu của nhà cung cấp cần thêm khóa như createStockDocument); đổi ghi
+// chú inventory.documents.note; đổi số lượng, giá, thêm dòng inventory.move_lines.update;
+// bỏ dòng inventory.move_lines.delete.
 //
 // PUT /api/v1/inventory/documents/{id}/posted
 func (s *Server) handleEditPostedStockDocumentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -12281,8 +12828,9 @@ func (s *Server) handleEndLiveSessionManuallyRequest(args [1]string, argsEscaped
 
 // handleEraseAffiliatePersonalDataRequest handles eraseAffiliatePersonalData operation.
 //
-// Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế,
-// sổ, kỳ chi).
+// Chỉ đặt `erasedAt`; hồ sơ từ đó chỉ đọc, API không trả SĐT, email, link kênh,
+// ghi chú xác thực. Người đã xóa đăng ký lại được thành hồ sơ mới. Gọi
+// lại trên hồ sơ đã xóa thì không đổi gì.
 //
 // POST /api/v1/affiliates/{id}/erase-personal-data
 func (s *Server) handleEraseAffiliatePersonalDataRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -12330,7 +12878,7 @@ func (s *Server) handleEraseAffiliatePersonalDataRequest(args [1]string, argsEsc
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    EraseAffiliatePersonalDataOperation,
-			OperationSummary: "Xóa dữ liệu cá nhân của CTV đã đóng, hết số dư (giữ họ tên, mã số thuế, sổ, kỳ chi)",
+			OperationSummary: "Gắn cờ đã xóa cho CTV đã đóng hoặc bị từ chối, hết số dư, không có kỳ chi mở (dữ liệu giữ nguyên)",
 			OperationID:      "eraseAffiliatePersonalData",
 			Body:             request,
 			RawBody:          rawBody,
@@ -17392,7 +17940,10 @@ func (s *Server) handleGetOrderSettingsRequest(args [0]string, argsEscaped bool,
 //
 // Cùng tập đơn, cùng cột trạng thái với getOrderStatusMatrix. Mỗi kênh có đơn một
 // dòng, ngay sau là các nguồn của kênh. Người chỉ có quyền trên một số Page chỉ
-// thấy đơn của các Page đó.
+// thấy đơn của các Page đó. Dòng nguồn (và lọc sourceId) cần thêm
+// report.source.read, dòng kênh (và lọc channel) cần thêm report.channel.read: thiếu một
+// thì không có dòng của phần đó, thiếu cả hai hay lọc theo phần không có quyền
+// → 403 forbidden (PQ-1).
 //
 // GET /api/v1/reports/sales/source-funnel
 func (s *Server) handleGetOrderSourceFunnelRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -17861,6 +18412,72 @@ func (s *Server) handleGetPageSettingsRequest(args [1]string, argsEscaped bool, 
 	}
 }
 
+// handleGetPermissionMatrixRequest handles getPermissionMatrix operation.
+//
+// Bảng Phân quyền nhóm — mọi dòng chức năng và ô đang tích của từng nhóm (trừ
+// Chủ).
+//
+// GET /api/v1/identity/permission-matrix
+func (s *Server) handleGetPermissionMatrixRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetPermissionMatrixRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPermissionMatrixOperation,
+			OperationSummary: "Bảng Phân quyền nhóm — mọi dòng chức năng và ô đang tích của từng nhóm (trừ Chủ)",
+			OperationID:      "getPermissionMatrix",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetPermissionMatrixRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPermissionMatrix(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPermissionMatrix(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetPermissionMatrixResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetPickingListRequest handles getPickingList operation.
 //
 // Phiếu nhặt hàng gộp theo SKU cho các vận đơn đã chọn; không địa chỉ, không
@@ -18095,6 +18712,156 @@ func (s *Server) handleGetPresenceRequest(args [1]string, argsEscaped bool, w ht
 	}
 }
 
+// handleGetPrintTemplateVersionRequest handles getPrintTemplateVersion operation.
+//
+// Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3).
+//
+// GET /api/v1/settings/print-templates/history/{id}
+func (s *Server) handleGetPrintTemplateVersionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetPrintTemplateVersionOperation,
+			ID:   "getPrintTemplateVersion",
+		}
+	)
+	params, err := decodeGetPrintTemplateVersionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetPrintTemplateVersionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPrintTemplateVersionOperation,
+			OperationSummary: "Một bản mẫu in cũ kèm nội dung của bản ngay trước để so (Cài đặt CD-3)",
+			OperationID:      "getPrintTemplateVersion",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetPrintTemplateVersionParams
+			Response = GetPrintTemplateVersionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetPrintTemplateVersionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPrintTemplateVersion(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPrintTemplateVersion(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetPrintTemplateVersionResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetPrintTemplatesRequest handles getPrintTemplates operation.
+//
+// Chỉ cần đăng nhập: ai in phiếu cũng cần mẫu. body null là dùng mẫu gốc của
+// CRM; chưa lưu lần nào thì version 0, copies 1. Không có dữ liệu khách.
+//
+// GET /api/v1/settings/print-templates
+func (s *Server) handleGetPrintTemplatesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetPrintTemplatesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPrintTemplatesOperation,
+			OperationSummary: "Mẫu in đang dùng của 6 loại phiếu, kèm từ khóa dùng được (Cài đặt CD-3)",
+			OperationID:      "getPrintTemplates",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetPrintTemplatesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPrintTemplates(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPrintTemplates(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetPrintTemplatesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetProductRequest handles getProduct operation.
 //
 // Một mẫu kèm biến thể, bài viết dạng khối và HTML bài viết dựng sẵn (cả
@@ -18257,6 +19024,94 @@ func (s *Server) handleGetProductClassificationRequest(args [1]string, argsEscap
 	}
 
 	if err := encodeGetProductClassificationResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetPromotionProgramRequest handles getPromotionProgram operation.
+//
+// Một chương trình kèm lượt còn lại, doanh số mang về (KM-3).
+//
+// GET /api/v1/promotion/programs/{kind}/{programId}
+func (s *Server) handleGetPromotionProgramRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetPromotionProgramOperation,
+			ID:   "getPromotionProgram",
+		}
+	)
+	params, err := decodeGetPromotionProgramParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetPromotionProgramRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetPromotionProgramOperation,
+			OperationSummary: "Một chương trình kèm lượt còn lại, doanh số mang về (KM-3)",
+			OperationID:      "getPromotionProgram",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "path",
+				}: params.Kind,
+				{
+					Name: "programId",
+					In:   "path",
+				}: params.ProgramId,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetPromotionProgramParams
+			Response = GetPromotionProgramRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetPromotionProgramParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetPromotionProgram(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetPromotionProgram(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetPromotionProgramResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -19173,6 +20028,110 @@ func (s *Server) handleGetSalesReportRunFileRequest(args [1]string, argsEscaped 
 	}
 }
 
+// handleGetSalesRevenueRequest handles getSalesRevenue operation.
+//
+// Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã
+// nhận, xếp theo ngày giao cuối; hàng khách trả hay đổi trừ ở ngày kho nhận, nên
+// đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính,
+// trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới
+// nhất trước. Số khác getSalesOverview: ở đó là mọi đơn tạo trong kỳ, kể cả
+// hủy và hoàn, và Giá vốn hiện tại; ở đây là Giá vốn đã lưu lúc giao. Lợi
+// nhuận chưa cộng phí trả hàng. Người thiếu catalog.cost.read không nhận cost,
+// profit, missingCost. Người chỉ có quyền trên một số Page chỉ thấy đơn của các
+// Page đó.
+//
+// GET /api/v1/reports/sales/revenue
+func (s *Server) handleGetSalesRevenueRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetSalesRevenueOperation,
+			ID:   "getSalesRevenue",
+		}
+	)
+	params, err := decodeGetSalesRevenueParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetSalesRevenueRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetSalesRevenueOperation,
+			OperationSummary: "Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)",
+			OperationID:      "getSalesRevenue",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "groupBy",
+					In:   "query",
+				}: params.GroupBy,
+				{
+					Name: "warehouseIds",
+					In:   "query",
+				}: params.WarehouseIds,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetSalesRevenueParams
+			Response = GetSalesRevenueRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetSalesRevenueParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetSalesRevenue(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetSalesRevenue(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetSalesRevenueResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetShipmentRequest handles getShipment operation.
 //
 // Quyền fulfillment.read theo đích kho của tài khoản hãng của vận đơn.
@@ -19333,6 +20292,157 @@ func (s *Server) handleGetShipmentCodRequest(args [1]string, argsEscaped bool, w
 	}
 
 	if err := encodeGetShipmentCodResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetShopProfileRequest handles getShopProfile operation.
+//
+// Chỉ cần đăng nhập: ai in phiếu cũng cần tên, SĐT, địa chỉ shop. Trường
+// business chỉ có khi người gọi có shop.settings.manage; thiếu quyền thì không có
+// trường.
+//
+// GET /api/v1/settings/shop
+func (s *Server) handleGetShopProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetShopProfileRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetShopProfileOperation,
+			OperationSummary: "Thông tin shop in lên phiếu; chưa nhập thì mọi ô rỗng, version 0 (CD-1)",
+			OperationID:      "getShopProfile",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetShopProfileRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetShopProfile(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetShopProfile(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetShopProfileResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetStaffPermissionsRequest handles getStaffPermissions operation.
+//
+// Quyền riêng của một nhân viên và các dòng của nhóm người đó.
+//
+// GET /api/v1/identity/staff/{id}/permissions
+func (s *Server) handleGetStaffPermissionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetStaffPermissionsOperation,
+			ID:   "getStaffPermissions",
+		}
+	)
+	params, err := decodeGetStaffPermissionsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetStaffPermissionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetStaffPermissionsOperation,
+			OperationSummary: "Quyền riêng của một nhân viên và các dòng của nhóm người đó",
+			OperationID:      "getStaffPermissions",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetStaffPermissionsParams
+			Response = GetStaffPermissionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetStaffPermissionsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetStaffPermissions(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetStaffPermissions(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetStaffPermissionsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -19831,6 +20941,71 @@ func (s *Server) handleGetTodoRequest(args [0]string, argsEscaped bool, w http.R
 	}
 
 	if err := encodeGetTodoResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetViewLimitsRequest handles getViewLimits operation.
+//
+// Giới hạn xem đơn của shop; chưa lưu lần nào thì mọi công tắc tắt, version 0.
+//
+// GET /api/v1/identity/view-limits
+func (s *Server) handleGetViewLimitsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetViewLimitsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetViewLimitsOperation,
+			OperationSummary: "Giới hạn xem đơn của shop; chưa lưu lần nào thì mọi công tắc tắt, version 0",
+			OperationID:      "getViewLimits",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetViewLimitsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetViewLimits(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetViewLimits(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetViewLimitsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -20874,7 +22049,8 @@ func (s *Server) handleIncrementStocktakeLineRequest(args [1]string, argsEscaped
 // handleListAdminUnitsRequest handles listAdminUnits operation.
 //
 // Tỉnh theo mã; xã theo tên, tối đa 50, q bỏ dấu và không phân biệt hoa thường.
-// parent không phải mã tỉnh có trong danh mục → items rỗng.
+// parent không phải mã tỉnh có trong danh mục → items rỗng. Chỉ cần đăng nhập
+// (CD-1): form đơn, Cài đặt chung và phí ship đều cần.
 //
 // GET /api/v1/admin-units
 func (s *Server) handleListAdminUnitsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21127,7 +22303,8 @@ func (s *Server) handleListAffiliateCommissionRulesRequest(args [0]string, argsE
 
 // handleListAffiliateCommissionsRequest handles listAffiliateCommissions operation.
 //
-// Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn).
+// Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV
+// hoặc mã đơn).
 //
 // GET /api/v1/affiliate-commissions
 func (s *Server) handleListAffiliateCommissionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21160,11 +22337,15 @@ func (s *Server) handleListAffiliateCommissionsRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListAffiliateCommissionsOperation,
-			OperationSummary: "Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn)",
+			OperationSummary: "Hoa hồng theo dòng đơn (lọc trạng thái, chưa có quy tắc, CTV, đơn; tìm theo mã CTV hoặc mã đơn)",
 			OperationID:      "listAffiliateCommissions",
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
 				{
 					Name: "status",
 					In:   "query",
@@ -21426,8 +22607,8 @@ func (s *Server) handleListAffiliateTermsRequest(args [0]string, argsEscaped boo
 
 // handleListAffiliatesRequest handles listAffiliates operation.
 //
-// Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không
-// theo SĐT).
+// Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc
+// họ tên (không theo SĐT).
 //
 // GET /api/v1/affiliates
 func (s *Server) handleListAffiliatesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21460,7 +22641,7 @@ func (s *Server) handleListAffiliatesRequest(args [0]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListAffiliatesOperation,
-			OperationSummary: "Danh sách CTV, mới nhất trước; lọc trạng thái, tìm theo mã hoặc họ tên (không theo SĐT)",
+			OperationSummary: "Danh sách CTV, mới nhất trước; lọc trạng thái, nhóm, đã xóa, tìm theo mã hoặc họ tên (không theo SĐT)",
 			OperationID:      "listAffiliates",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -21473,6 +22654,14 @@ func (s *Server) handleListAffiliatesRequest(args [0]string, argsEscaped bool, w
 					Name: "q",
 					In:   "query",
 				}: params.Q,
+				{
+					Name: "tier",
+					In:   "query",
+				}: params.Tier,
+				{
+					Name: "erased",
+					In:   "query",
+				}: params.Erased,
 				{
 					Name: "cursor",
 					In:   "query",
@@ -22122,9 +23311,9 @@ func (s *Server) handleListAutomationRulesRequest(args [1]string, argsEscaped bo
 
 // handleListBalancesRequest handles listBalances operation.
 //
-// Cần inventory.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã có
-// dòng số dư ở kho đó. available = onHand − damaged − held − inTransit, có thể âm
-// sau kiểm kho đếm thiếu (Q8); onlyShort=true chỉ trả dòng available < 0. Biến thể
+// Cần inventory.balance.read ở đúng kho warehouseId, không có → 403. Chỉ biến thể đã
+// có dòng số dư ở kho đó. available = onHand − damaged − held − inTransit, có thể
+// âm sau kiểm kho đếm thiếu (Q8); onlyShort=true chỉ trả dòng available < 0. Biến thể
 // khớp q tối đa 100.
 //
 // GET /api/v1/inventory/balances
@@ -23825,6 +25014,10 @@ func (s *Server) handleListCouponsRequest(args [0]string, argsEscaped bool, w ht
 					In:   "query",
 				}: params.State,
 				{
+					Name: "codeState",
+					In:   "query",
+				}: params.CodeState,
+				{
 					Name: "cursor",
 					In:   "query",
 				}: params.Cursor,
@@ -24233,7 +25426,7 @@ func (s *Server) handleListCustomerMergeCandidatesRequest(args [1]string, argsEs
 
 // handleListCustomerPurchasesRequest handles listCustomerPurchases operation.
 //
-// Cần cả customer.read và order.read. Dòng sale là món khách đã nhận của đơn Thành
+// Cần cả customer.detail và order.read. Dòng sale là món khách đã nhận của đơn Thành
 // công (at: lúc đơn sang Thành công); dòng return là món trả của phiếu khách trả,
 // đổi đã nhập kho (at: lúc nhận). Phí ship không thuộc dòng nào. Khách không có →
 // 404 not_found; con trỏ hỏng → 400 invalid_input.
@@ -24915,6 +26108,72 @@ func (s *Server) handleListDispatchReviewsRequest(args [0]string, argsEscaped bo
 	}
 
 	if err := encodeListDispatchReviewsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListFeeRulesRequest handles listFeeRules operation.
+//
+// Bảng phí ship báo khách, theo thứ tự được chọn: ưu tiên nhỏ trước, bằng nhau
+// thì dòng tạo sau trước (CD-2).
+//
+// GET /api/v1/settings/shipping-fee-rules
+func (s *Server) handleListFeeRulesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response ListFeeRulesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListFeeRulesOperation,
+			OperationSummary: "Bảng phí ship báo khách, theo thứ tự được chọn: ưu tiên nhỏ trước, bằng nhau thì dòng tạo sau trước (CD-2)",
+			OperationID:      "listFeeRules",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListFeeRulesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListFeeRules(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListFeeRules(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListFeeRulesResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -26122,6 +27381,71 @@ func (s *Server) handleListMyRemindersRequest(args [0]string, argsEscaped bool, 
 	}
 }
 
+// handleListMySessionsRequest handles listMySessions operation.
+//
+// Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước.
+//
+// GET /api/v1/auth/sessions
+func (s *Server) handleListMySessionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response ListMySessionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListMySessionsOperation,
+			OperationSummary: "Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước",
+			OperationID:      "listMySessions",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListMySessionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListMySessions(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListMySessions(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListMySessionsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListOpeningStocktakesRequest handles listOpeningStocktakes operation.
 //
 // Phiên kiểm kho mở sổ của các kho được giao, kèm số dòng phải đếm, đã đếm
@@ -27122,6 +28446,102 @@ func (s *Server) handleListPermissionsRequest(args [0]string, argsEscaped bool, 
 	}
 }
 
+// handleListPrintTemplateHistoryRequest handles listPrintTemplateHistory operation.
+//
+// Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).
+//
+// GET /api/v1/settings/print-templates/history
+func (s *Server) handleListPrintTemplateHistoryRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListPrintTemplateHistoryOperation,
+			ID:   "listPrintTemplateHistory",
+		}
+	)
+	params, err := decodeListPrintTemplateHistoryParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListPrintTemplateHistoryRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListPrintTemplateHistoryOperation,
+			OperationSummary: "Lịch sử mẫu in, mới nhất trước, tối đa 200 dòng; hasMore báo còn dòng cũ hơn (Cài đặt CD-3)",
+			OperationID:      "listPrintTemplateHistory",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "query",
+				}: params.Kind,
+				{
+					Name: "createdBy",
+					In:   "query",
+				}: params.CreatedBy,
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListPrintTemplateHistoryParams
+			Response = ListPrintTemplateHistoryRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListPrintTemplateHistoryParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListPrintTemplateHistory(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListPrintTemplateHistory(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListPrintTemplateHistoryResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListProductsRequest handles listProducts operation.
 //
 // WarehouseId (không bắt buộc) thêm cột available (tổng có thể bán của các biến
@@ -27249,6 +28669,111 @@ func (s *Server) handleListProductsRequest(args [0]string, argsEscaped bool, w h
 	}
 
 	if err := encodeListProductsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListPromotionProgramsRequest handles listPromotionPrograms operation.
+//
+// Chương trình khuyến mãi: mã lẻ và đợt mã trong một danh sách, tạo mới nhất
+// trước (KM-3).
+//
+// GET /api/v1/promotion/programs
+func (s *Server) handleListPromotionProgramsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListPromotionProgramsOperation,
+			ID:   "listPromotionPrograms",
+		}
+	)
+	params, err := decodeListPromotionProgramsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListPromotionProgramsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListPromotionProgramsOperation,
+			OperationSummary: "Chương trình khuyến mãi: mã lẻ và đợt mã trong một danh sách, tạo mới nhất trước (KM-3)",
+			OperationID:      "listPromotionPrograms",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "state",
+					In:   "query",
+				}: params.State,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
+				{
+					Name: "day",
+					In:   "query",
+				}: params.Day,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListPromotionProgramsParams
+			Response = ListPromotionProgramsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListPromotionProgramsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListPromotionPrograms(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListPromotionPrograms(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListPromotionProgramsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -27587,6 +29112,22 @@ func (s *Server) handleListReturnsRequest(args [0]string, argsEscaped bool, w ht
 					Name: "trackingCode",
 					In:   "query",
 				}: params.TrackingCode,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "createdFrom",
+					In:   "query",
+				}: params.CreatedFrom,
+				{
+					Name: "createdTo",
+					In:   "query",
+				}: params.CreatedTo,
+				{
+					Name: "orderId",
+					In:   "query",
+				}: params.OrderId,
 				{
 					Name: "cursor",
 					In:   "query",
@@ -28480,6 +30021,72 @@ func (s *Server) handleListStaffRequest(args [0]string, argsEscaped bool, w http
 	}
 }
 
+// handleListStaffBasicRequest handles listStaffBasic operation.
+//
+// Nhân viên cho tab Phân quyền (chỉ cần quyền quản lý phân quyền); không có email,
+// kho hay dữ liệu cá nhân khác ngoài tên hiển thị.
+//
+// GET /api/v1/identity/users/basic
+func (s *Server) handleListStaffBasicRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response ListStaffBasicRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListStaffBasicOperation,
+			OperationSummary: "Nhân viên cho tab Phân quyền (chỉ cần quyền quản lý phân quyền); không có email, kho hay dữ liệu cá nhân khác ngoài tên hiển thị",
+			OperationID:      "listStaffBasic",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListStaffBasicRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListStaffBasic(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListStaffBasic(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListStaffBasicResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListStockDocumentsRequest handles listStockDocuments operation.
 //
 // Phiếu kho mới nhất trước, của các kho người gọi được xem (lọc kho, trạng
@@ -29163,6 +30770,133 @@ func (s *Server) handleListTagsRequest(args [0]string, argsEscaped bool, w http.
 	}
 }
 
+// handleListTopSellersRequest handles listTopSellers operation.
+//
+// Cùng tập hàng với getSalesRevenue (hàng khách đã nhận theo ngày giao cuối, hàng
+// khách trả theo ngày kho nhận; đổi hàng tính cả món cũ trả về và món mới giao)
+// nên Tổng của hai báo cáo cùng kỳ bằng nhau khi không lọc sản phẩm, danh mục.
+// Bằng nhau thì xếp theo SKU. Người thiếu catalog.cost.read không nhận profit,
+// missingCost, và sort=profit trả 403. onHand chỉ có khi người gọi có
+// report.inventory.read ở mọi kho đang lọc; không lọc kho thì là tồn ở các kho
+// người gọi được xem. Người chỉ có quyền xem báo cáo bán hàng (report.sales.read)
+// trên một số Page chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/top-sellers
+func (s *Server) handleListTopSellersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListTopSellersOperation,
+			ID:   "listTopSellers",
+		}
+	)
+	params, err := decodeListTopSellersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListTopSellersRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListTopSellersOperation,
+			OperationSummary: "Sản phẩm bán chạy theo hàng đã giao: SL bán, SL trả, tổng bán, tổng trả, chiết khấu, doanh thu, lợi nhuận, tồn (PR BC-3)",
+			OperationID:      "listTopSellers",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "level",
+					In:   "query",
+				}: params.Level,
+				{
+					Name: "sort",
+					In:   "query",
+				}: params.Sort,
+				{
+					Name: "dir",
+					In:   "query",
+				}: params.Dir,
+				{
+					Name: "warehouseIds",
+					In:   "query",
+				}: params.WarehouseIds,
+				{
+					Name: "categoryIds",
+					In:   "query",
+				}: params.CategoryIds,
+				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+				{
+					Name: "offset",
+					In:   "query",
+				}: params.Offset,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListTopSellersParams
+			Response = ListTopSellersRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListTopSellersParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListTopSellers(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListTopSellers(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListTopSellersResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListTrafficSourcesRequest handles listTrafficSources operation.
 //
 // Nguồn đơn của shop theo vị trí (Task M2-15).
@@ -29590,7 +31324,8 @@ func (s *Server) handleListWebCampaignsRequest(args [0]string, argsEscaped bool,
 
 // handleLockStaffRequest handles lockStaff operation.
 //
-// Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng).
+// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
+// mình).
 //
 // POST /api/v1/identity/users/{id}/lock
 func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -29623,7 +31358,7 @@ func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    LockStaffOperation,
-			OperationSummary: "Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng)",
+			OperationSummary: "Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)",
 			OperationID:      "lockStaff",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -29668,6 +31403,177 @@ func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http
 	}
 
 	if err := encodeLockStaffResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleLoginRequest handles login operation.
+//
+// Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai
+// mật khẩu, đang khóa) cùng một câu 401 login_failed. Quá nhiều lần sai từ một
+// địa chỉ: 429 rate_limited kèm Retry-After. Hai ô không khai độ dài hay mẫu, để
+// lớp kiểm hợp đồng không trả lỗi khác 401.
+//
+// POST /api/v1/auth/login
+func (s *Server) handleLoginRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: LoginOperation,
+			ID:   "login",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeLoginRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response LoginRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    LoginOperation,
+			OperationSummary: "Đăng nhập bằng tên đăng nhập và mật khẩu (ADR-53; STAFF_AUTH=access trả 404)",
+			OperationID:      "login",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *LoginRequest
+			Params   = struct{}
+			Response = LoginRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.Login(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.Login(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeLoginResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleLogoutRequest handles logout operation.
+//
+// Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen).
+//
+// POST /api/v1/auth/logout
+func (s *Server) handleLogoutRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: LogoutOperation,
+			ID:   "logout",
+		}
+	)
+	params, err := decodeLogoutParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response LogoutRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    LogoutOperation,
+			OperationSummary: "Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen)",
+			OperationID:      "logout",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = LogoutParams
+			Response = LogoutRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackLogoutParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.Logout(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.Logout(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeLogoutResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -30473,6 +32379,92 @@ func (s *Server) handlePayRefundObligationRequest(args [1]string, argsEscaped bo
 	}
 }
 
+// handlePickShippingFeeRequest handles pickShippingFee operation.
+//
+// Máy chủ tự cộng số lượng, khối lượng từ các món (món chưa nhập cân nặng
+// lấy defaultWeightGramsPerItem); ngày là hôm nay giờ Việt Nam. Món không có trong shop
+// → 422 variant_not_found. Lúc tạo đơn máy chủ lưu đúng shippingFee gửi lên.
+//
+// POST /api/v1/orders/shipping-fee
+func (s *Server) handlePickShippingFeeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PickShippingFeeOperation,
+			ID:   "pickShippingFee",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePickShippingFeeRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PickShippingFeeRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PickShippingFeeOperation,
+			OperationSummary: "Gợi ý phí ship cho đơn đang lên theo bảng phí ship báo khách; chỉ tính, không ghi (CD-2)",
+			OperationID:      "pickShippingFee",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *PickShippingFeeRequest
+			Params   = struct{}
+			Response = PickShippingFeeRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PickShippingFee(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PickShippingFee(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePickShippingFeeResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handlePostOpeningStocktakeRequest handles postOpeningStocktake operation.
 //
 // Còn biến thể chưa đếm → 422 uncounted_lines (kèm count); kho không còn trống → 409
@@ -30565,8 +32557,9 @@ func (s *Server) handlePostOpeningStocktakeRequest(args [1]string, argsEscaped b
 // handlePostStockDocumentRequest handles postStockDocument operation.
 //
 // Phiếu điều chỉnh (theo loại đã lưu) đòi thêm inventory.stocktake.apply ở kho của
-// phiếu. Dòng phiếu nhập có giá làm đổi Giá vốn bình quân của mã.
-// updateImportPrice = true mà thiếu catalog.cost.read → 403 forbidden, không ghi gì.
+// phiếu; phiếu của nhà cung cấp đòi thêm khóa như createStockDocument. Dòng phiếu
+// nhập có giá làm đổi Giá vốn bình quân của mã. updateImportPrice = true mà thiếu
+// catalog.cost.read → 403 forbidden, không ghi gì.
 //
 // POST /api/v1/inventory/documents/{id}/post
 func (s *Server) handlePostStockDocumentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -31730,6 +33723,207 @@ func (s *Server) handlePutCustomerTagRuleRequest(args [1]string, argsEscaped boo
 	}
 
 	if err := encodePutCustomerTagRuleResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handlePutShopProfileRequest handles putShopProfile operation.
+//
+// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
+// SĐT sai → 422 invalid_phone. Ô vượt maxLength bị kiểm hợp đồng chặn trước →
+// 400 bad_request. Vắng business thì giữ thông tin hộ kinh doanh đang lưu.
+//
+// PUT /api/v1/settings/shop
+func (s *Server) handlePutShopProfileRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PutShopProfileOperation,
+			ID:   "putShopProfile",
+		}
+	)
+	params, err := decodePutShopProfileParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePutShopProfileRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PutShopProfileRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PutShopProfileOperation,
+			OperationSummary: "Ghi thông tin shop khi version còn khớp (sai → 409 version_conflict) (CD-1)",
+			OperationID:      "putShopProfile",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *PutShopProfileRequest
+			Params   = PutShopProfileParams
+			Response = PutShopProfileRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPutShopProfileParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PutShopProfile(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PutShopProfile(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePutShopProfileResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handlePutViewLimitsRequest handles putViewLimits operation.
+//
+// Thay cả giới hạn xem đơn; version cũ → 409 version_conflict; số ngày ngoài 1..3650
+// → 422 invalid_input.
+//
+// PUT /api/v1/identity/view-limits
+func (s *Server) handlePutViewLimitsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PutViewLimitsOperation,
+			ID:   "putViewLimits",
+		}
+	)
+	params, err := decodePutViewLimitsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePutViewLimitsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PutViewLimitsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PutViewLimitsOperation,
+			OperationSummary: "Thay cả giới hạn xem đơn; version cũ → 409 version_conflict; số ngày ngoài 1..3650 → 422 invalid_input",
+			OperationID:      "putViewLimits",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ViewLimits
+			Params   = PutViewLimitsParams
+			Response = PutViewLimitsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPutViewLimitsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PutViewLimits(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PutViewLimits(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePutViewLimitsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -33141,6 +35335,113 @@ func (s *Server) handleRenderReplyTemplateRequest(args [1]string, argsEscaped bo
 	}
 }
 
+// handleReopenOrderRequest handles reopenOrder operation.
+//
+// Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock;
+// mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã;
+// chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete;
+// đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai
+// version → version_conflict.
+//
+// POST /api/v1/orders/{id}/reopen
+func (s *Server) handleReopenOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ReopenOrderOperation,
+			ID:   "reopenOrder",
+		}
+	)
+	params, err := decodeReopenOrderParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeReopenOrderRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ReopenOrderRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ReopenOrderOperation,
+			OperationSummary: "Mở lại đơn đã hủy → Đã xác nhận: giữ hàng lại, dùng lại mã giảm giá, tính lại tiền đã thu và COD (ADR-51)",
+			OperationID:      "reopenOrder",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ReopenOrderRequest
+			Params   = ReopenOrderParams
+			Response = ReopenOrderRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackReopenOrderParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ReopenOrder(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ReopenOrder(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeReopenOrderResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleReorderProductImagesRequest handles reorderProductImages operation.
 //
 // Đặt thứ tự ảnh đang hiện của mẫu (đúng đủ mã ảnh đang hiện) khi version
@@ -33456,8 +35757,10 @@ func (s *Server) handleReorderWebCarriersRequest(args [0]string, argsEscaped boo
 
 // handleReplaceStaffGrantsRequest handles replaceStaffGrants operation.
 //
-// Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không
-// vượt quyền của mình).
+// Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một
+// hay nhiều kho.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // PUT /api/v1/identity/users/{id}/grants
 func (s *Server) handleReplaceStaffGrantsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -33505,7 +35808,7 @@ func (s *Server) handleReplaceStaffGrantsRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ReplaceStaffGrantsOperation,
-			OperationSummary: "Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không vượt quyền của mình)",
+			OperationSummary: "Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một hay nhiều kho",
 			OperationID:      "replaceStaffGrants",
 			Body:             request,
 			RawBody:          rawBody,
@@ -33561,7 +35864,8 @@ func (s *Server) handleReplaceStaffGrantsRequest(args [1]string, argsEscaped boo
 // handleReplaceStockDocumentLinesRequest handles replaceStockDocumentLines operation.
 //
 // Phiếu điều chỉnh đòi thêm inventory.documents.post và inventory.stocktake.apply ở kho
-// của phiếu.
+// của phiếu. Phiếu nhập của nhà cung cấp đòi thêm inventory.receipt.create, phiếu
+// trả nhà cung cấp inventory.supplier_return.create (PQ-2).
 //
 // PUT /api/v1/inventory/documents/{id}/lines
 func (s *Server) handleReplaceStockDocumentLinesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -33768,7 +36072,8 @@ func (s *Server) handleReplyOrderRequestRequest(args [1]string, argsEscaped bool
 
 // handleReplyToCommentRequest handles replyToComment operation.
 //
-// Trả lời công khai một comment của khách (Task 158).
+// Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người
+// gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/comment-replies
 func (s *Server) handleReplyToCommentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -33816,7 +36121,7 @@ func (s *Server) handleReplyToCommentRequest(args [1]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ReplyToCommentOperation,
-			OperationSummary: "Trả lời công khai một comment của khách (Task 158)",
+			OperationSummary: "Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 158)",
 			OperationID:      "replyToComment",
 			Body:             request,
 			RawBody:          rawBody,
@@ -34294,7 +36599,8 @@ func (s *Server) handleRequestShippingQuotesRequest(args [1]string, argsEscaped 
 // handleResendMessageRequest handles resendMessage operation.
 //
 // Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không
-// rõ) (Task 157).
+// rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự
+// nhận (Task 157).
 //
 // POST /api/v1/messages/{id}/resend
 func (s *Server) handleResendMessageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -34327,7 +36633,7 @@ func (s *Server) handleResendMessageRequest(args [1]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ResendMessageOperation,
-			OperationSummary: "Gửi lại tin \"không rõ đã gửi\" hay \"chưa gửi được\" (mayDuplicate khi tin cũ không rõ) (Task 157)",
+			OperationSummary: "Gửi lại tin \"không rõ đã gửi\" hay \"chưa gửi được\" (mayDuplicate khi tin cũ không rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự nhận (Task 157)",
 			OperationID:      "resendMessage",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -34559,6 +36865,92 @@ func (s *Server) handleResetAutoDispatchBreakerRequest(args [1]string, argsEscap
 	}
 }
 
+// handleResetPermissionMatrixRequest handles resetPermissionMatrix operation.
+//
+// Đưa mọi nhóm có cột về ô tích mặc định; không đụng quyền riêng từng
+// người. Người gọi thiếu một quyền sẽ được thêm lại → 403
+// grant_exceeds_actor, không đổi gì.
+//
+// POST /api/v1/identity/permission-matrix/reset
+func (s *Server) handleResetPermissionMatrixRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ResetPermissionMatrixOperation,
+			ID:   "resetPermissionMatrix",
+		}
+	)
+	params, err := decodeResetPermissionMatrixParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ResetPermissionMatrixRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ResetPermissionMatrixOperation,
+			OperationSummary: "Đưa mọi nhóm có cột về ô tích mặc định; không đụng quyền riêng từng người. Người gọi thiếu một quyền sẽ được thêm lại → 403 grant_exceeds_actor, không đổi gì",
+			OperationID:      "resetPermissionMatrix",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ResetPermissionMatrixParams
+			Response = ResetPermissionMatrixRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackResetPermissionMatrixParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ResetPermissionMatrix(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ResetPermissionMatrix(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeResetPermissionMatrixResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleResolveAddressChangeRequest handles resolveAddressChange operation.
 //
 // Nhân viên xác nhận kết quả đổi địa chỉ (yêu cầu manual, sent hoặc unknown)
@@ -34667,7 +37059,9 @@ func (s *Server) handleResolveAddressChangeRequest(args [1]string, argsEscaped b
 //
 // Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang
 // cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
-// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432).
+// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
+// đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
+// không đổi gì (PQ-1).
 //
 // POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 func (s *Server) handleResolveOrderDuplicateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35752,6 +38146,94 @@ func (s *Server) handleReviewAffiliateAttributionRequest(args [1]string, argsEsc
 	}
 }
 
+// handleRevokeMySessionRequest handles revokeMySession operation.
+//
+// Đóng một phiên của chính người gọi (phiên của người khác trả 404).
+//
+// DELETE /api/v1/auth/sessions/{sessionId}
+func (s *Server) handleRevokeMySessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RevokeMySessionOperation,
+			ID:   "revokeMySession",
+		}
+	)
+	params, err := decodeRevokeMySessionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response RevokeMySessionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RevokeMySessionOperation,
+			OperationSummary: "Đóng một phiên của chính người gọi (phiên của người khác trả 404)",
+			OperationID:      "revokeMySession",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "sessionId",
+					In:   "path",
+				}: params.SessionId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = RevokeMySessionParams
+			Response = RevokeMySessionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRevokeMySessionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RevokeMySession(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RevokeMySession(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRevokeMySessionResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRevokeServiceKeyRequest handles revokeServiceKey operation.
 //
 // Thu hồi khóa dịch vụ (yêu cầu kế tiếp dùng khóa nhận 401 trong vài giây).
@@ -36424,6 +38906,115 @@ func (s *Server) handleSaveLooksRequest(args [0]string, argsEscaped bool, w http
 	}
 }
 
+// handleSavePrintTemplateRequest handles savePrintTemplate operation.
+//
+// Version là version đang xem; lệch với bản mới nhất → 409 version_conflict. Trùng
+// nội dung và số bản in với bản đang dùng thì không thêm bản, trả bản đang
+// dùng. Nội dung kiểm theo danh sách được phép, không tự sửa: thẻ, thuộc tính,
+// kiểu chữ ngoài danh sách, thẻ không đóng đủ, đường dẫn ngoài → 422
+// print_template_unsafe; từ khóa lạ, sai kiểu, sai chỗ, khối không đóng → 422
+// print_template_keyword (cả hai kèm name là chỗ sai); quá 100 KB → 422
+// print_template_too_long.
+//
+// PUT /api/v1/settings/print-templates/{kind}
+func (s *Server) handleSavePrintTemplateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SavePrintTemplateOperation,
+			ID:   "savePrintTemplate",
+		}
+	)
+	params, err := decodeSavePrintTemplateParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSavePrintTemplateRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SavePrintTemplateRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SavePrintTemplateOperation,
+			OperationSummary: "Lưu mẫu in của một loại phiếu thành một bản mới; body null là quay về mẫu gốc (Cài đặt CD-3)",
+			OperationID:      "savePrintTemplate",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "kind",
+					In:   "path",
+				}: params.Kind,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *SavePrintTemplateRequest
+			Params   = SavePrintTemplateParams
+			Response = SavePrintTemplateRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSavePrintTemplateParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SavePrintTemplate(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SavePrintTemplate(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSavePrintTemplateResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleSaveWebCampaignRequest handles saveWebCampaign operation.
 //
 // Lưu nội dung khi revision khớp (409 version_conflict); đang bật → 409 campaign_running,
@@ -36790,6 +39381,10 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 					Name: "activeOnly",
 					In:   "query",
 				}: params.ActiveOnly,
+				{
+					Name: "warehouseId",
+					In:   "query",
+				}: params.WarehouseId,
 			},
 			Raw: r,
 		}
@@ -36833,7 +39428,8 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 // handleSendMessageRequest handles sendMessage operation.
 //
 // Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-// chính sách → 409 send_not_allowed (Task 156).
+// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
+// nhận (Task 156).
 //
 // POST /api/v1/conversations/{id}/messages
 func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -36881,7 +39477,7 @@ func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SendMessageOperation,
-			OperationSummary: "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed (Task 156)",
+			OperationSummary: "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)",
 			OperationID:      "sendMessage",
 			Body:             request,
 			RawBody:          rawBody,
@@ -36936,8 +39532,8 @@ func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w ht
 
 // handleSendPrivateReplyRequest handles sendPrivateReply operation.
 //
-// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used)
-// (Task 158).
+// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used);
+// hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/private-replies
 func (s *Server) handleSendPrivateReplyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -36985,7 +39581,7 @@ func (s *Server) handleSendPrivateReplyRequest(args [1]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SendPrivateReplyOperation,
-			OperationSummary: "Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used) (Task 158)",
+			OperationSummary: "Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used); hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158)",
 			OperationID:      "sendPrivateReply",
 			Body:             request,
 			RawBody:          rawBody,
@@ -38392,6 +40988,114 @@ func (s *Server) handleSetProductImageColorRequest(args [2]string, argsEscaped b
 	}
 }
 
+// handleSetRoleFunctionRequest handles setRoleFunction operation.
+//
+// Tích hoặc bỏ tích một dòng của một nhóm; version cũ → 409 version_conflict kèm
+// role (bản mới của nhóm); dòng chờ, dòng khóa → 422 function_locked.
+//
+// PUT /api/v1/identity/roles/{key}/functions/{rowId}
+func (s *Server) handleSetRoleFunctionRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SetRoleFunctionOperation,
+			ID:   "setRoleFunction",
+		}
+	)
+	params, err := decodeSetRoleFunctionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSetRoleFunctionRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SetRoleFunctionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SetRoleFunctionOperation,
+			OperationSummary: "Tích hoặc bỏ tích một dòng của một nhóm; version cũ → 409 version_conflict kèm role (bản mới của nhóm); dòng chờ, dòng khóa → 422 function_locked",
+			OperationID:      "setRoleFunction",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "key",
+					In:   "path",
+				}: params.Key,
+				{
+					Name: "rowId",
+					In:   "path",
+				}: params.RowId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *SetRoleFunctionRequest
+			Params   = SetRoleFunctionParams
+			Response = SetRoleFunctionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSetRoleFunctionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SetRoleFunction(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SetRoleFunction(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSetRoleFunctionResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleSetShipmentManualStatusRequest handles setShipmentManualStatus operation.
 //
 // Nhân viên cập nhật trạng thái vận đơn nhập tay hoặc tự giao (cùng máy trạng
@@ -38488,6 +41192,215 @@ func (s *Server) handleSetShipmentManualStatusRequest(args [1]string, argsEscape
 	}
 
 	if err := encodeSetShipmentManualStatusResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSetStaffAccessRequest handles setStaffAccess operation.
+//
+// Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và
+// kho của mình, không sửa tài khoản chủ).
+//
+// PUT /api/v1/identity/staff/{id}/access
+func (s *Server) handleSetStaffAccessRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SetStaffAccessOperation,
+			ID:   "setStaffAccess",
+		}
+	)
+	params, err := decodeSetStaffAccessParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSetStaffAccessRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SetStaffAccessRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SetStaffAccessOperation,
+			OperationSummary: "Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và kho của mình, không sửa tài khoản chủ)",
+			OperationID:      "setStaffAccess",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *SetStaffAccessRequest
+			Params   = SetStaffAccessParams
+			Response = SetStaffAccessRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSetStaffAccessParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SetStaffAccess(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SetStaffAccess(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSetStaffAccessResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSetStaffPermissionsRequest handles setStaffPermissions operation.
+//
+// Đặt quyền riêng (thay hẳn quyền nhóm và quyền riêng cũ, kể cả extraKeys). Không
+// sửa chính mình (403 cannot_modify_self), tài khoản chủ (409 owner_role_locked); quyền
+// thêm phải có ở người gọi (403 grant_exceeds_actor).
+//
+// PUT /api/v1/identity/staff/{id}/permissions
+func (s *Server) handleSetStaffPermissionsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SetStaffPermissionsOperation,
+			ID:   "setStaffPermissions",
+		}
+	)
+	params, err := decodeSetStaffPermissionsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSetStaffPermissionsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SetStaffPermissionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SetStaffPermissionsOperation,
+			OperationSummary: "Đặt quyền riêng (thay hẳn quyền nhóm và quyền riêng cũ, kể cả extraKeys). Không sửa chính mình (403 cannot_modify_self), tài khoản chủ (409 owner_role_locked); quyền thêm phải có ở người gọi (403 grant_exceeds_actor)",
+			OperationID:      "setStaffPermissions",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *SetStaffPermissionsRequest
+			Params   = SetStaffPermissionsParams
+			Response = SetStaffPermissionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSetStaffPermissionsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SetStaffPermissions(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SetStaffPermissions(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSetStaffPermissionsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -41112,6 +44025,111 @@ func (s *Server) handleUpdateCouponRequest(args [1]string, argsEscaped bool, w h
 	}
 }
 
+// handleUpdateCouponBatchRequest handles updateCouponBatch operation.
+//
+// Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã
+// dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409
+// coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2).
+//
+// PATCH /api/v1/coupon-batches/{batchId}
+func (s *Server) handleUpdateCouponBatchRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UpdateCouponBatchOperation,
+			ID:   "updateCouponBatch",
+		}
+	)
+	params, err := decodeUpdateCouponBatchParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateCouponBatchRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UpdateCouponBatchRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UpdateCouponBatchOperation,
+			OperationSummary: "Sửa cả đợt mã khi version còn khớp, ghi xuống mọi mã của đợt; đã có mã dùng thì chỉ đổi tên, hạn cuối, số lần dùng, trạng thái (409 coupon_locked_after_use); đợt của website → 409 batch_managed_by_website (KM-2)",
+			OperationID:      "updateCouponBatch",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "batchId",
+					In:   "path",
+				}: params.BatchId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UpdateCouponBatchRequest
+			Params   = UpdateCouponBatchParams
+			Response = UpdateCouponBatchRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUpdateCouponBatchParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UpdateCouponBatch(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UpdateCouponBatch(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUpdateCouponBatchResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleUpdateCustomerRequest handles updateCustomer operation.
 //
 // Sửa hồ sơ khách khi version còn khớp (Task M2-09).
@@ -41517,6 +44535,109 @@ func (s *Server) handleUpdateCustomerTagRequest(args [1]string, argsEscaped bool
 	}
 
 	if err := encodeUpdateCustomerTagResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleUpdateFeeRuleRequest handles updateFeeRule operation.
+//
+// Luật như createFeeRule; dòng không có hay đã xóa → 404. Đơn đã lên không đổi.
+//
+// PUT /api/v1/settings/shipping-fee-rules/{feeRuleId}
+func (s *Server) handleUpdateFeeRuleRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UpdateFeeRuleOperation,
+			ID:   "updateFeeRule",
+		}
+	)
+	params, err := decodeUpdateFeeRuleParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateFeeRuleRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UpdateFeeRuleRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UpdateFeeRuleOperation,
+			OperationSummary: "Thay cả dòng phí khi version còn khớp (sai → 409 version_conflict) (CD-2)",
+			OperationID:      "updateFeeRule",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "feeRuleId",
+					In:   "path",
+				}: params.FeeRuleId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UpdateFeeRuleRequest
+			Params   = UpdateFeeRuleParams
+			Response = UpdateFeeRuleRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUpdateFeeRuleParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UpdateFeeRule(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UpdateFeeRule(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUpdateFeeRuleResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -41944,7 +45065,10 @@ func (s *Server) handleUpdateFulfillmentSettingsRequest(args [0]string, argsEsca
 // handleUpdateOrderRequest handles updateOrder operation.
 //
 // Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment.
+// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
+// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
+// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
+// 403 forbidden.
 //
 // PATCH /api/v1/orders/{id}
 func (s *Server) handleUpdateOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -41992,7 +45116,7 @@ func (s *Server) handleUpdateOrderRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    UpdateOrderOperation,
-			OperationSummary: "Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment",
+			OperationSummary: "Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden",
 			OperationID:      "updateOrder",
 			Body:             request,
 			RawBody:          rawBody,
@@ -42251,7 +45375,9 @@ func (s *Server) handleUpdatePageSettingsRequest(args [1]string, argsEscaped boo
 
 // handleUpdateProductRequest handles updateProduct operation.
 //
-// Sửa tên, mô tả, bài viết, trạng thái của mẫu khi version còn khớp.
+// Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update;
+// thiếu → 403 forbidden, không ghi gì. Gửi lại đúng giá trị đang lưu không tính là
+// đổi (PQ-2).
 //
 // PATCH /api/v1/catalog/products/{id}
 func (s *Server) handleUpdateProductRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

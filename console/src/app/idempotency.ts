@@ -11,7 +11,7 @@
 // - Bấm lại sau lỗi chưa rõ kết quả (mạng, bận, 5xx) với cùng nội dung → dùng lại khóa cũ (máy chủ trả kết quả đã
 //   lưu nếu lần trước đã xong); nội dung đã đổi, hoặc lần trước xong/lỗi dứt khoát → khóa mới.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { ApiError, NetworkError, errorMessage } from "./errors";
+import { ApiError, NetworkError, emitForbidden, errorMessage } from "./errors";
 
 export const TEXT_BUSY = "Hệ thống đang bận, thử lại sau ít giây";
 
@@ -23,7 +23,24 @@ const MAX_WAIT_MS = 10_000;
 
 export type WriteResult<T> = { ok: true; data: T } | { ok: false; error: unknown };
 
-export interface WriteActionOptions {
+/** Chỗ nhớ lệnh đang chạy và khóa của một thao tác. */
+export interface WriteSlot<TReq, TRes> {
+  inflight: Promise<WriteResult<TRes>> | null;
+  remembered: { key: string; fingerprint: string | undefined } | null;
+  /** Kiểu của thân, để hai lệnh khác nhau không dùng nhầm chỗ của nhau. */
+  readonly body?: TReq;
+}
+export const newWriteSlot = <TReq, TRes>(): WriteSlot<TReq, TRes> => ({ inflight: null, remembered: null });
+/** Lệnh có chỗ nhớ riêng ở ngoài thì không bị hủy khi component gỡ khỏi màn. */
+const NEVER = new AbortController().signal;
+
+export interface WriteActionOptions<TReq = never, TRes = never> {
+  /**
+   * Chỗ nhớ nằm ngoài component (đơn đang soạn ở Hộp chat): component bị gỡ thì lệnh vẫn chạy tới cùng, dựng lại vẫn nhận
+   * đúng lệnh đang chạy và khóa cũ. Lần trước chưa rõ kết quả thì đổi nội dung vẫn giữ khóa: máy chủ đã làm rồi sẽ trả
+   * idempotency_key_reused chứ không làm lần hai.
+   */
+  slot?: WriteSlot<TReq, TRes> | undefined;
   /** Chờ ms rồi trả; phải từ chối khi signal bị hủy. Mặc định setTimeout (test thay bằng bản giả). */
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
   /** Sinh khóa mới. Mặc định crypto.randomUUID(). */
@@ -32,14 +49,14 @@ export interface WriteActionOptions {
 
 export interface WriteAction<TReq, TRes> {
   /** Bắt đầu thao tác (hoặc nhận lại thao tác đang chạy). Không bao giờ từ chối: lỗi nằm trong kết quả. */
-  run(body: TReq): Promise<WriteResult<TRes>>;
+  run: (body: TReq) => Promise<WriteResult<TRes>>;
   pending: boolean;
   /** Lỗi của lần chạy cuối (ApiError, NetworkError, …); null khi chưa có hoặc đã xong. */
   error: unknown;
   /** Câu tiếng Việt cho lỗi của lần chạy cuối; null khi không có. */
   message: string | null;
   /** Xóa lỗi và câu báo (giữ khóa đang nhớ cho lần bấm lại). */
-  reset(): void;
+  reset: () => void;
 }
 
 /** Lý do hủy của signal (Error), hoặc AbortError khi lý do không phải Error. */
@@ -69,7 +86,7 @@ const isBusy = (e: unknown) => e instanceof ApiError && e.status === 503 && e.co
 const isInProgress = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === "request_in_progress";
 
 // Lỗi mà máy chủ có thể đã làm xong, hoặc chưa làm gì nhưng nên gửi lại đúng như cũ: giữ khóa cho lần bấm lại.
-const outcomeUnknown = (e: unknown) =>
+export const outcomeUnknown = (e: unknown) =>
   e instanceof NetworkError || isInProgress(e) || (e instanceof ApiError && e.status >= 500);
 
 async function sendWithRetry<TReq, TRes>(
@@ -132,13 +149,12 @@ export function useAbortOnUnmount(): RefObject<AbortController> {
  */
 export function useWriteAction<TReq, TRes>(
   fn: (key: string, body: TReq) => Promise<TRes>,
-  opts: WriteActionOptions = {},
+  opts: WriteActionOptions<TReq, TRes> = {},
 ): WriteAction<TReq, TRes> {
   const [state, setState] = useState<State>({ pending: false, error: null, message: null });
   const fnRef = useRef(fn);
   const optsRef = useRef(opts);
-  const inflight = useRef<Promise<WriteResult<TRes>> | null>(null);
-  const remembered = useRef<{ key: string; fingerprint: string | undefined } | null>(null);
+  const own = useRef<WriteSlot<TReq, TRes>>({ inflight: null, remembered: null });
   const abort = useAbortOnUnmount();
 
   useEffect(() => {
@@ -148,33 +164,42 @@ export function useWriteAction<TReq, TRes>(
 
   const run = useCallback(
     (body: TReq): Promise<WriteResult<TRes>> => {
-      if (inflight.current !== null) return inflight.current;
+      const outside = optsRef.current.slot;
+      const slot = outside ?? own.current;
+      if (slot.inflight !== null) return slot.inflight;
       // JSON.stringify(undefined) là undefined (thao tác không có thân): vẫn so được.
       const fingerprint: string | undefined = JSON.stringify(body);
       const newKey = optsRef.current.newKey ?? (() => crypto.randomUUID());
       const key =
-        remembered.current !== null && remembered.current.fingerprint === fingerprint
-          ? remembered.current.key
+        slot.remembered !== null && (outside !== undefined || slot.remembered.fingerprint === fingerprint)
+          ? slot.remembered.key
           : newKey();
-      remembered.current = { key, fingerprint };
+      slot.remembered = { key, fingerprint };
       setState({ pending: true, error: null, message: null });
       const sleep = optsRef.current.sleep ?? defaultSleep;
       const p = (async (): Promise<WriteResult<TRes>> => {
         try {
-          const data = await sendWithRetry(fnRef.current, key, body, sleep, abort.current.signal);
-          remembered.current = null;
+          const data = await sendWithRetry(
+            fnRef.current,
+            key,
+            body,
+            sleep,
+            outside === undefined ? abort.current.signal : NEVER,
+          );
+          slot.remembered = null;
           setState({ pending: false, error: null, message: null });
           return { ok: true, data };
         } catch (error) {
-          if (!outcomeUnknown(error)) remembered.current = null;
+          if (!outcomeUnknown(error)) slot.remembered = null;
+          if (error instanceof ApiError && error.status === 403) emitForbidden();
           const message = isBusy(error) || isInProgress(error) ? TEXT_BUSY : errorMessage(error);
           setState({ pending: false, error, message });
           return { ok: false, error };
         } finally {
-          inflight.current = null;
+          slot.inflight = null;
         }
       })();
-      inflight.current = p;
+      slot.inflight = p;
       return p;
     },
     [abort],

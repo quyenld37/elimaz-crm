@@ -34,3 +34,8 @@ func BirthdayRunHandler(now func() time.Time) queue.Handler {
 func FlashTickHandler(now func() time.Time) queue.Handler {
 	return flashTickHandler{w: Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}, now: now}
 }
+
+// ProgramCountSQL, ProgramListSQL cho test kế hoạch chạy.
+const ProgramCountSQL = programCountSQL
+
+func ProgramListSQL(f ProgramFilter) (string, []any, error) { return programListSQL(f) }

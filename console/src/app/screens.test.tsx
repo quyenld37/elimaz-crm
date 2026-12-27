@@ -245,7 +245,8 @@ describe("quyền đi kèm của màn (alsoRequires)", () => {
         <AppRoutes screens={screens} grants={grants} />
       </MemoryRouter>,
     );
-    expect(screen.getByText(/Tài khoản của bạn không được xem Đếm/)).toBeTruthy();
+    expect(screen.getByText("Bạn không có quyền truy cập trang này")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Trở về trang chủ" }).getAttribute("href")).toBe("/");
   });
 });
 
@@ -342,7 +343,9 @@ export const screens: readonly ScreenRoute[] = [
         </QueryClientProvider>,
       );
       const nav = screen.getByRole("navigation", { name: "Menu" });
-      expect(within(nav).getByRole("link", { name: "Kho" }).getAttribute("aria-current")).toBe("page");
+      // Kho hàng có dòng khóa nên mở xuống: màn con (Màn thử) là dòng sáng.
+      expect(within(nav).getByRole("link", { name: "Kho hàng" })).toBeTruthy();
+      expect(within(nav).getByRole("link", { name: "Màn thử" }).getAttribute("aria-current")).toBe("page");
       expect(screen.getByRole("heading", { name: "Nội dung màn thử" })).toBeTruthy();
     } finally {
       await rm(dir, { recursive: true, force: true });

@@ -1,9 +1,11 @@
 package queries_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/inventory"
+	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
@@ -449,6 +452,103 @@ func TestStockMoves_Sources(t *testing.T) {
 		if got := wantOf(rows); !slices.Equal(got, want) || total != len(want) || next != nil {
 			t.Errorf("%s:\n có %+v (total %d)\n muốn %+v", c.name, got, total, want)
 		}
+	}
+}
+
+// moveBare là phần của sổ kho mà ai xem sổ cũng thấy, để so trước và sau khi bị giới hạn xem đơn.
+type moveBare struct {
+	key, direction, source, warehouse string
+	at                                time.Time
+	skus, units                       int
+}
+
+func bareOf(ms []queries.Move) []moveBare {
+	out := make([]moveBare, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, moveBare{m.Key, m.Direction, m.Source, m.WarehouseName, m.At.UTC(), m.SKUs, m.Units})
+	}
+	return out
+}
+
+// listLimited là list của người chỉ thấy đơn do creator tạo (giới hạn xem đơn, PQ-5).
+func (e *moveEnv) listLimited(creator uuid.UUID, f queries.MoveFilter) (rows []queries.Move, total int) {
+	e.t.Helper()
+	e.limited(creator, func(ctx context.Context, tx pgx.Tx) (err error) {
+		rows, _, total, err = queries.StockMoves(ctx, tx, f)
+		return err //nolint:wrapcheck // test
+	})
+	return rows, total
+}
+
+func (e *moveEnv) limited(creator uuid.UUID, fn func(ctx context.Context, tx pgx.Tx) error) {
+	e.t.Helper()
+	value, err := queries.OrderView{CreatedBy: &creator}.SettingValue()
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	ctx := tenancy.WithSetting(e.t.Context(), db.Setting{Name: queries.OrderViewSetting, Value: value})
+	if err := tenancy.WithTenant(ctx, e.staff.App, e.tenant, func(tx pgx.Tx) error { return fn(ctx, tx) }); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// checkHiddenMove: phiếu m (bản đủ là full) của đơn ngoài phạm vi không có thông tin đơn, không tìm ra theo mã.
+func (e *moveEnv) checkHiddenMove(creator uuid.UUID, m, full queries.Move) {
+	e.t.Helper()
+	if m.OrderID != nil || m.Code+m.OrderCode+m.CustomerName+m.Note != "" || m.Total != nil {
+		e.t.Errorf("phiếu của đơn ngoài phạm vi còn thông tin đơn: %+v", m)
+	}
+	for _, code := range []string{full.Code, full.OrderCode} {
+		if rows, n := e.listLimited(creator, queries.MoveFilter{Scope: allStock(), Code: code}); n != 0 {
+			e.t.Errorf("tìm theo mã %s ngoài phạm vi vẫn ra %+v", code, rows)
+		}
+	}
+}
+
+// Người bị giới hạn xem đơn thấy đủ phiếu, đủ số lượng của sổ kho; phiếu của đơn ngoài phạm vi trống mã đơn, mã phiếu trả,
+// khách, tiền theo giá bán, và không tìm ra theo mã; phiếu khác, đơn trong phạm vi không đổi gì.
+func TestStockMoves_OrderView(t *testing.T) {
+	t.Parallel()
+	e := newMoveEnv(t)
+	creator := uuid.New()
+	for _, c := range moveCases() {
+		c.run(e)
+	}
+	o := e.order(e.w1, nil, reportseed.Item{Variant: e.dress, Qty: 2, Price: 100000})
+	e.deliver(o)
+	all := queries.MoveFilter{Scope: allStock(), Limit: 100}
+	full, _, total := e.list(all)
+	limited, n := e.listLimited(creator, all)
+	if n != total || !slices.Equal(bareOf(limited), bareOf(full)) {
+		t.Fatalf("sổ của người bị giới hạn khác sổ đủ (%d và %d phiếu):\n%+v\n%+v", n, total, bareOf(limited), bareOf(full))
+	}
+	hidden := 0
+	for i, m := range limited {
+		if full[i].OrderID == nil {
+			if !reflect.DeepEqual(m, full[i]) {
+				t.Errorf("phiếu không của đơn nào bị đổi: %+v, muốn %+v", m, full[i])
+			}
+			continue
+		}
+		hidden++
+		e.checkHiddenMove(creator, m, full[i])
+	}
+	if hidden < 4 {
+		t.Errorf("dữ liệu thử chỉ có %d phiếu của đơn", hidden)
+	}
+
+	key := e.outKey(o)
+	e.limited(creator, func(ctx context.Context, tx pgx.Tx) error {
+		m, lines, err := queries.StockMoveByKey(ctx, tx, allStock(), key)
+		if err == nil && (m.Units != 2 || m.Total != nil || m.OrderCode != "" || len(lines) != 1 || lines[0].Quantity != 2 ||
+			lines[0].UnitPrice != nil || lines[0].Total != nil) {
+			t.Errorf("mở phiếu của đơn ngoài phạm vi: %+v, dòng %+v", m, lines)
+		}
+		return err //nolint:wrapcheck // test
+	})
+	e.staff.ExecSQL(t, e.tenant, "UPDATE ord.orders SET created_by = $1", creator)
+	if own, _ := e.listLimited(creator, all); !reflect.DeepEqual(own, full) {
+		t.Errorf("đơn trong phạm vi mà sổ vẫn bị trống:\n%+v\n%+v", own, full)
 	}
 }
 

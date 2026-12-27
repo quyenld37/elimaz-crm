@@ -36,7 +36,7 @@ const AskNotRequested = "not_requested"
 const (
 	maxClaimLines  = 20
 	maxClaimQty    = 20
-	externalRefFmt = "fb_comment:%s"
+	externalRefFmt = order.LiveRefPrefix + "%s"
 	// noTemplateText là lý do khi bấm xin địa chỉ mà Page chưa chọn mẫu xin địa chỉ và người bấm không chọn mẫu.
 	noTemplateText = "Page chưa chọn mẫu xin địa chỉ"
 )
@@ -58,7 +58,8 @@ var (
 	ErrDraftMismatch = errors.New("live: đơn nháp không thuộc khách trong phiên")
 )
 
-// CommentClaimedError là chi tiết của ErrCommentClaimed: người đã chốt (tên hiển thị), đơn và mã đơn.
+// CommentClaimedError là chi tiết của ErrCommentClaimed: người đã chốt (tên hiển thị), đơn và mã đơn (rỗng khi đơn ngoài
+// giới hạn xem của người gọi).
 type CommentClaimedError struct {
 	ByName    string
 	OrderID   uuid.UUID
@@ -119,7 +120,7 @@ type ClaimEnv struct {
 	Render func(ctx context.Context, tx pgx.Tx, templateID, conversationID, orderID uuid.UUID, actor *identity.AuthUser) (string, error)
 }
 
-// ClaimRef là dòng ghi nhận: người chốt (mã, tên hiển thị), đơn, mã đơn.
+// ClaimRef là dòng ghi nhận: người chốt (mã, tên hiển thị), đơn, mã đơn (rỗng khi đơn ngoài giới hạn xem của người gọi).
 type ClaimRef struct {
 	By        uuid.UUID
 	ByName    string
@@ -302,17 +303,20 @@ func (r *claimRun) notClaimed(ctx context.Context) error {
 	case err != nil:
 		return fmt.Errorf("đọc ghi nhận của comment: %w", err)
 	}
+	if !c.OrderVisible {
+		return &CommentClaimedError{ByName: c.ClaimedByName}
+	}
 	return &CommentClaimedError{ByName: c.ClaimedByName, OrderID: c.OrderID, OrderCode: c.OrderCode}
 }
 
 // create là bước 3–4 của ModeNew.
 func (r *claimRun) create(ctx context.Context, def PageDefaults) (ClaimResult, error) {
 	if !r.in.ForceNew {
-		drafts, err := openDrafts(ctx, r.q, r.root, r.session.ID)
+		drafts, found, err := openDrafts(ctx, r.q, r.root, r.session.ID)
 		if err != nil {
 			return ClaimResult{}, err
 		}
-		if len(drafts) > 0 {
+		if found {
 			return ClaimResult{}, &OpenDraftExistsError{Drafts: drafts}
 		}
 	}

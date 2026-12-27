@@ -2,21 +2,13 @@
 // Tìm không dấu, lọc danh mục gồm con, tính "có thể bán" đều ở API (catalog.ListProducts); ở đây chỉ dựng chữ.
 // Task 723 (giao diện bước 4): sắc trạng thái theo khung (Hue), bỏ lưới ảnh (điều phối chốt V1 #5).
 import type { Hue } from "../../shared/khung";
-import type {
-  Category,
-  FileVariant,
-  ProductCover,
-  ProductListItem,
-  ProductSizeStock,
-  ProductStatus,
-  Warehouse,
-} from "../../api";
-import { formatMoney } from "../../shared/khung";
-
-const NUM = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 });
+import type { Category, FileVariant, ProductCover, ProductListItem, Warehouse } from "../../api";
+import { formatCount, formatMoney } from "../../shared/khung";
+import { buildTree } from "./categoryTree";
+import type { SaleStatus, VariantStock } from "../../shared/productRows";
 
 /** Một giá, hay khoảng "thấp – cao" khi các biến thể khác giá; mẫu chưa có biến thể → "—". */
-export function priceText(p: ProductListItem): string {
+export function priceText(p: Pick<ProductListItem, "minPrice" | "maxPrice">): string {
   if (p.minPrice === undefined || p.maxPrice === undefined) return "—";
   if (p.minPrice === p.maxPrice) return formatMoney(p.minPrice);
   return `${formatMoney(p.minPrice)} – ${formatMoney(p.maxPrice)}`;
@@ -28,54 +20,57 @@ export interface AvailableView {
   note?: string;
 }
 
-/**
- * Cột "Có thể bán" (chỉ có khi gửi warehouseId). Âm (kiểm kho đếm thiếu, Q8) → đỏ kèm "Thiếu N so với phần giữ";
- * 0 của mẫu đang bán → "Hết hàng".
- */
-export function availableView(p: ProductListItem): AvailableView | null {
-  const a = p.available;
-  if (a === undefined) return null;
-  if (a < 0) return { text: `−${NUM.format(-a)}`, tone: "short", note: `Thiếu ${NUM.format(-a)} so với phần giữ` };
-  if (a === 0 && p.status === "active") return { text: "0", tone: "zero", note: "Hết hàng" };
-  return { text: NUM.format(a), tone: "normal" };
+/** Cột "Có thể bán": 0 → "Hết hàng"; âm (kiểm kho đếm thiếu, Q8) → kèm số thiếu. */
+export function availableView(a: number): AvailableView {
+  if (a < 0) return { text: `−${formatCount(-a)}`, tone: "short", note: `Thiếu ${formatCount(-a)}` };
+  if (a === 0) return { text: "Hết hàng", tone: "zero" };
+  return { text: formatCount(a), tone: "normal" };
 }
 
-/** Nhãn trạng thái mẫu (sắc như mẫu mau1812): đang bán xanh lá, nháp vàng, ngừng bán xám. */
-export const STATUS_CHIP: Readonly<Record<ProductStatus, { label: string; hue: Hue }>> = {
+/** Số của dòng cha: cộng các con. */
+export function sumStock(rows: readonly { stock?: VariantStock }[]): VariantStock {
+  const out: VariantStock = { onHand: 0, inTransit: 0, onShelf: 0, held: 0, damaged: 0, available: 0 };
+  for (const { stock } of rows) {
+    if (stock === undefined) continue;
+    out.onHand += stock.onHand;
+    out.inTransit += stock.inTransit;
+    out.onShelf += stock.onShelf;
+    out.held += stock.held;
+    out.damaged += stock.damaged;
+    out.available += stock.available;
+  }
+  return out;
+}
+
+/** Khoảng thấp – cao của các con có số; không con nào có → rỗng. */
+export function priceRange(values: readonly (number | undefined)[]): Pick<ProductListItem, "minPrice" | "maxPrice"> {
+  const have = values.filter((v) => v !== undefined);
+  return have.length === 0 ? {} : { minPrice: Math.min(...have), maxPrice: Math.max(...have) };
+}
+
+/** Bốn trạng thái bán, đúng tên của Nhanh. */
+export const STATUS_CHIP: Readonly<Record<SaleStatus, { label: string; hue: Hue }>> = {
+  draft: { label: "Mới", hue: "violet" },
   active: { label: "Đang bán", hue: "green" },
-  draft: { label: "Nháp · ẩn với khách", hue: "amber" },
-  out_of_stock: { label: "Hết hàng", hue: "red" },
   discontinued: { label: "Ngừng bán", hue: "gray" },
+  out_of_stock: { label: "Hết hàng", hue: "orange" },
 };
 
-export const STATUSES: readonly ProductStatus[] = ["active", "draft", "out_of_stock", "discontinued"];
+export const STATUSES: readonly SaleStatus[] = ["draft", "active", "discontinued", "out_of_stock"];
 
 export interface Option {
   id: string;
   label: string;
 }
 
-/** Danh mục đang dùng theo cây (con ngay sau cha, xếp theo position rồi tên), nhãn "Cha > Con". */
+/** Danh mục đang dùng theo cây, nhãn "Cha > Con"; cha đã xóa thì bỏ cả nhánh. */
 export function categoryOptions(cats: readonly Category[]): Option[] {
-  const active = cats.filter((c) => c.status === "active");
-  const byParent = new Map<string, Category[]>();
-  for (const c of active) {
-    const k = c.parentId ?? "";
-    byParent.set(k, [...(byParent.get(k) ?? []), c]);
-  }
-  const out: Option[] = [];
-  const walk = (parent: string, prefix: string) => {
-    const kids = [...(byParent.get(parent) ?? [])].sort(
-      (a, b) => a.position - b.position || a.name.localeCompare(b.name, "vi"),
-    );
-    for (const c of kids) {
-      const label = prefix === "" ? c.name : `${prefix} > ${c.name}`;
-      out.push({ id: c.id, label });
-      walk(c.id, label);
-    }
-  };
-  walk("", "");
-  return out;
+  const dead = new Set<string>();
+  return buildTree(cats).flatMap((c) => {
+    if (c.status === "active" && !dead.has(c.parentId ?? "")) return [{ id: c.id, label: c.path }];
+    dead.add(c.id);
+    return [];
+  });
 }
 
 /**
@@ -86,112 +81,15 @@ export function warehouseOptions(warehouses: readonly Warehouse[]): Option[] {
   return warehouses.filter((w) => w.status === "active").map((w) => ({ id: w.id, label: w.name }));
 }
 
-/** Nhãn lọc nhanh (S1): "" là tất cả; ba trạng thái; ba lọc theo tồn ở kho đang chọn; thiếu ảnh. */
-export type QuickKey = "" | Exclude<ProductStatus, "out_of_stock"> | "low" | "out" | "shortage" | "noimage";
-export const QUICK_KEYS: readonly QuickKey[] = [
-  "",
-  "active",
-  "draft",
-  "discontinued",
-  "low",
-  "out",
-  "shortage",
-  "noimage",
-];
-/** Ba nhãn chỉ có khi có kho tính (máy chủ đòi warehouseId đi cùng stock). */
-export const STOCK_QUICK: readonly QuickKey[] = ["low", "out", "shortage"];
-export const QUICK_LABEL: Readonly<Record<QuickKey, string>> = {
-  "": "Tất cả",
-  active: "Đang bán",
-  draft: "Nháp",
-  discontinued: "Ngừng bán",
-  low: "Sắp hết",
-  out: "Hết hàng",
-  shortage: "Thiếu so với phần giữ",
-  noimage: "Thiếu ảnh",
-};
-const QUICK_URL: Readonly<Record<QuickKey, string>> = {
-  "": "",
-  active: "dang-ban",
-  draft: "nhap",
-  discontinued: "ngung-ban",
-  low: "sap-het",
-  out: "het-hang",
-  shortage: "thieu",
-  noimage: "thieu-anh",
-};
-
-export interface Filters {
-  q: string;
-  quick: QuickKey;
-  categoryId: string;
-  tagId: string;
-  warehouseId: string;
-}
-
-export const DEFAULT_FILTERS: Filters = { q: "", quick: "", categoryId: "", tagId: "", warehouseId: "" };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const uuidOr = (v: string | null) => (v !== null && UUID.test(v) ? v : "");
-/** Giới hạn của tham số q trong hợp đồng listProducts. */
+/** Giới hạn của tham số q, code trong hợp đồng listProducts. */
 export const MAX_Q = 100;
-
-function readQuick(v: string | null, hasWarehouse: boolean): QuickKey {
-  const k = QUICK_KEYS.find((q) => q !== "" && QUICK_URL[q] === v) ?? "";
-  return !hasWarehouse && STOCK_QUICK.includes(k) ? "" : k;
-}
-
-/** Bộ lọc từ URL; giá trị lạ bị bỏ (API sẽ từ chối), kho phải là kho có quyền, mặc định kho đầu. */
-export function readFilters(sp: URLSearchParams, warehouses: readonly string[]): Filters {
-  const kho = sp.get("kho");
-  const warehouseId = kho !== null && warehouses.includes(kho) ? kho : (warehouses[0] ?? "");
-  return {
-    q: (sp.get("q") ?? "").slice(0, MAX_Q),
-    quick: readQuick(sp.get("loc"), warehouseId !== ""),
-    categoryId: uuidOr(sp.get("category")),
-    tagId: uuidOr(sp.get("tag")),
-    warehouseId,
-  };
-}
+export const MAX_CODE = 64;
 
 export type ListTab = "list" | "deleted";
 
 /** Thẻ trên URL: "?tab=da-xoa" là Đã xóa. */
 export function readTab(sp: URLSearchParams): ListTab {
   return sp.get("tab") === "da-xoa" ? "deleted" : "list";
-}
-
-/** URL của bộ lọc; `keep`: tham số của khung giữ nguyên (?mo= dòng đang mở). */
-export function writeFilters(f: Filters, mode: { tab?: ListTab; keep?: URLSearchParams } = {}): URLSearchParams {
-  const sp = new URLSearchParams();
-  const mo = mode.keep?.get("mo");
-  if (mo !== null && mo !== undefined && mo !== "") sp.set("mo", mo);
-  if (mode.tab === "deleted") sp.set("tab", "da-xoa");
-  if (f.q !== "") sp.set("q", f.q);
-  if (f.quick !== "") sp.set("loc", QUICK_URL[f.quick]);
-  if (f.categoryId !== "") sp.set("category", f.categoryId);
-  if (f.tagId !== "") sp.set("tag", f.tagId);
-  if (f.warehouseId !== "") sp.set("kho", f.warehouseId);
-  return sp;
-}
-
-/** Có lọc hay tìm (kho chỉ là cách tính cột, không phải bộ lọc). */
-export function hasFilters(f: Filters): boolean {
-  return f.q.trim() !== "" || f.quick !== "" || f.categoryId !== "" || f.tagId !== "";
-}
-
-export interface FilterNames {
-  category: ReadonlyMap<string, string>;
-  tag: ReadonlyMap<string, string>;
-}
-
-/** Câu "Đang lọc: …" của trạng thái E (không tính ô tìm, đã nằm trong tiêu đề). */
-export function filterSummary(f: Filters, names: FilterNames): string {
-  const parts: string[] = [];
-  if (f.quick !== "") parts.push(QUICK_LABEL[f.quick]);
-  if (f.categoryId !== "") parts.push(`danh mục ${names.category.get(f.categoryId) ?? "đã chọn"}`);
-  if (f.tagId !== "") parts.push(`nhãn ${names.tag.get(f.tagId) ?? "đã chọn"}`);
-  return parts.join(", ");
 }
 
 export type CoverPicture =
@@ -220,21 +118,6 @@ export function coverPicture(cover: ProductCover | undefined): CoverPicture {
   return { kind: "ready", sources, src: smallest.url, srcSet: srcSetOf(base) };
 }
 
-export interface SizeChip {
-  size: string;
-  text: string;
-  tone: "ok" | "low" | "out";
-}
-
-/** Ô size của cột "Size còn bán được": hết (0) chỉ ghi tên size, từ 2 trở xuống (kể cả âm) là sắp hết. */
-export function sizeChips(sizes: readonly ProductSizeStock[] | undefined): SizeChip[] {
-  return (sizes ?? []).map((s) => {
-    if (s.available === 0) return { size: s.size, text: `${s.size} 0`, tone: "out" };
-    const n = s.available < 0 ? `−${NUM.format(-s.available)}` : NUM.format(s.available);
-    return { size: s.size, text: `${s.size} ${n}`, tone: s.available <= 2 ? "low" : "ok" };
-  });
-}
-
 /**
  * Chồng con trỏ sau khi sang trang `to` (trang hiện tại là phần tử cuối của `cursors`): lùi thì cắt bớt; tới thì thêm
  * `next` của trang đang xem, chưa có `next` (máy chủ báo hết) thì giữ nguyên.
@@ -245,3 +128,11 @@ export function turnPage(cursors: readonly string[], to: number, next: string | 
   if (to > page && next !== undefined) return [...cursors, next];
   return [...cursors];
 }
+
+/** Số còn tồn để hỏi lại khi xóa. Có dòng không có số (thiếu quyền kho) thì không biết, không tính là 0. */
+export function stockLeft(variants: readonly { stock?: VariantStock }[]): number | undefined {
+  return variants.some((v) => v.stock === undefined) ? undefined : sumStock(variants).onHand;
+}
+
+/** Trong "Đã xóa": còn khôi phục được tới đúng `restoreUntil`. */
+export const restoreExpired = (restoreUntil: string, now = Date.now()) => Date.parse(restoreUntil) <= now;

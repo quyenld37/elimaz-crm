@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/platform/config"
 	"elimaz.com.vn/crm/internal/platform/fieldcrypt"
 	"elimaz.com.vn/crm/internal/platform/logging"
@@ -141,6 +143,100 @@ func TestAffiliateAPI_StaffFlow(t *testing.T) { //nolint:gocognit,funlen // mộ
 	}
 	expect(t, "lập kỳ tháng chưa hết", e.do(http.MethodPost, "/api/v1/affiliate-payout-runs", affMgr, "k1", `{"period":"2026-12","kind":"trial"}`),
 		http.StatusUnprocessableEntity, "period_not_ended")
+}
+
+// [CTV-3] Xóa CTV: gắn cờ, dữ liệu còn trong database nhưng API không trả SĐT, email; bấm lại không đổi gì; đúng một dòng
+// audit, không có SĐT; tạo lại được CTV cùng SĐT.
+// Hồ sơ đã xóa còn đủ dữ liệu trong database, nhưng API không trả SĐT, email, link kênh, ghi chú xác thực cho ai.
+func TestAffiliateOut_ErasedHidesPersonalData(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 25, 9, 0, 0, 0, time.UTC)
+	f := affiliate.Affiliate{Phone: "+84900000001", Email: "a@example.com", Channels: "https://example.com/kenh", IdentityNote: "gặp ở shop"}
+	if out := affiliateOut(f, true, nil); !out.Phone.Set || !out.Email.Set || !out.Channels.Set || !out.IdentityNote.Set {
+		t.Fatalf("hồ sơ chưa xóa phải đủ: %+v", out)
+	}
+	f.ErasedAt = &now
+	if out := affiliateOut(f, true, nil); out.Phone.Set || out.Email.Set || out.Channels.Set || out.IdentityNote.Set || !out.ErasedAt.Set {
+		t.Fatalf("hồ sơ đã xóa còn lộ: %+v", out)
+	}
+}
+
+// Lý do duyệt hồ sơ nhận tiền chỉ có ở hồ sơ cho nhân viên của CTV chưa xóa.
+func TestStaffProfileOut_ErasedHidesNote(t *testing.T) {
+	t.Parallel()
+	p := affiliate.StaffProfile{ApproveNote: "Chị Hoa là vợ của CTV", VerifiedByName: "Lan"}
+	if out := staffProfileOut(p, false); out.ApproveNote.Value != p.ApproveNote || out.VerifiedByName.Value != "Lan" {
+		t.Fatalf("chưa xóa phải đủ: %+v", out)
+	}
+	if out := staffProfileOut(p, true); out.ApproveNote.Set || !out.VerifiedByName.Set {
+		t.Fatalf("đã xóa còn lộ: %+v", out)
+	}
+}
+
+func TestAffiliateAPI_Erase(t *testing.T) {
+	t.Parallel()
+	e := newAffEnv(t)
+	create := `{"fullName":"Nguyễn Văn Nam","phone":"0912 345 678","email":"nam@example.com"}`
+	f := e.ok("tạo CTV", e.do(http.MethodPost, "/api/v1/affiliates", affMgr, "x1", create), http.StatusCreated)
+	path := fmt.Sprintf("/api/v1/affiliates/%s", f["id"])
+	expect(t, "xóa khi chờ duyệt", e.do(http.MethodPost, path+"/erase-personal-data", affOwner, "x2", `{"version":1}`),
+		http.StatusUnprocessableEntity, "invalid_transition")
+	e.ok("từ chối", e.do(http.MethodPost, path+"/status", affMgr, "x3", `{"version":1,"status":"rejected","reason":"không phù hợp"}`), http.StatusOK)
+	expect(t, "quản lý CTV xóa", e.do(http.MethodPost, path+"/erase-personal-data", affMgr, "x4", `{"version":2}`), http.StatusForbidden, "forbidden")
+	for _, key := range []string{"x5", "x6"} { // hai lần bấm, hai khóa chống trùng
+		f = e.ok("xóa "+key, e.do(http.MethodPost, path+"/erase-personal-data", affOwner, key, `{"version":2}`), http.StatusOK)
+		if f["erasedAt"] == nil || f["version"] != float64(3) || f["phone"] != nil || f["email"] != nil {
+			t.Fatalf("sau khi xóa (%s): %v", key, f)
+		}
+	}
+	d := e.ok("xem hồ sơ đã xóa", e.do(http.MethodGet, path, affOwner, "", ""), http.StatusOK)
+	if a, _ := d["affiliate"].(map[string]any); a["erasedAt"] == nil || a["phone"] != nil || a["email"] != nil {
+		t.Fatalf("chi tiết hồ sơ đã xóa: %v", d)
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM affiliate.affiliates WHERE phone = '+84912345678' AND email = 'nam@example.com'`); n != 1 {
+		t.Fatalf("SĐT, email phải còn trong database: %d dòng", n)
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'affiliate.erase_personal_data'`); n != 1 {
+		t.Fatalf("audit xóa: %d dòng, muốn 1", n)
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE before::text LIKE '%912345678%' OR after::text LIKE '%912345678%'`); n != 0 {
+		t.Fatal("SĐT lọt vào audit")
+	}
+	again := e.ok("tạo lại cùng SĐT", e.do(http.MethodPost, "/api/v1/affiliates", affMgr, "x7", create), http.StatusCreated)
+	wantPhoneOwner(t, "hồ sơ thứ ba cùng SĐT", e.do(http.MethodPost, "/api/v1/affiliates", affMgr, "x8", create), again["id"])
+}
+
+// wantPhoneOwner đòi 409 affiliate_phone_taken chỉ gồm error, request_id và affiliateId của hồ sơ đang giữ SĐT.
+func wantPhoneOwner(t *testing.T, label string, rec *httptest.ResponseRecorder, id any) {
+	t.Helper()
+	b := decodeJSON(t, rec)
+	if rec.Code != http.StatusConflict || len(b) != 3 || b["error"] != "affiliate_phone_taken" || b["request_id"] == nil ||
+		b["affiliateId"] != id {
+		t.Fatalf("%s: %d %s", label, rec.Code, rec.Body.String())
+	}
+}
+
+// [CTV-4] Lỗi trùng SĐT (thêm, sửa) kèm mã hồ sơ đang giữ, không kèm SĐT hay tên; danh sách lọc nhóm, lọc đã xóa, trả
+// total.
+func TestAffiliateAPI_ListFilters(t *testing.T) {
+	t.Parallel()
+	e := newAffEnv(t)
+	create := func(key, body string) map[string]any {
+		return e.ok("tạo "+key, e.do(http.MethodPost, "/api/v1/affiliates", affMgr, key, body), http.StatusCreated)
+	}
+	owner := create("l1", `{"fullName":"Nguyễn Văn Nam","phone":"0912345601"}`)
+	other := create("l2", `{"fullName":"Trần Thị Hoa","phone":"0912345602","tier":"koc"}`)
+	wantPhoneOwner(t, "thêm trùng", e.do(http.MethodPost, "/api/v1/affiliates", affMgr, "l3",
+		`{"fullName":"Lê Văn Tám","phone":"0912345601"}`), owner["id"])
+	wantPhoneOwner(t, "sửa trùng", e.do(http.MethodPatch, fmt.Sprintf("/api/v1/affiliates/%s", other["id"]), affMgr, "l4",
+		`{"version":1,"fullName":"Trần Thị Hoa","phone":"0912345601"}`), owner["id"])
+
+	for query, total := range map[string]int{"": 2, "?limit=1": 2, "?tier=koc": 1, "?erased=true": 0} {
+		l := e.ok(query, e.do(http.MethodGet, "/api/v1/affiliates"+query, affMgr, "", ""), http.StatusOK)
+		if l["total"] != float64(total) {
+			t.Fatalf("%s: %v", query, l)
+		}
+	}
 }
 
 func jsonBody(t *testing.T, v any) string {

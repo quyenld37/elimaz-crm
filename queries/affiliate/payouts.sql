@@ -29,18 +29,28 @@ WHERE id = @id
 RETURNING *;
 
 -- name: ListRuns :many
+-- Ba tổng tiền cùng một tập khoản (nháp, đã duyệt, đã trả) nên gross_total - tax_total = net_total; phải khớp SumPayouts
+-- (chi tiết kỳ).
 SELECT sqlc.embed(r),
-       (SELECT count(*) FROM affiliate.payouts AS p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
-          AND p.status IN ('draft', 'approved', 'paid'))::int AS payable,
-       (SELECT coalesce(sum(p.net), 0) FROM affiliate.payouts AS p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
-          AND p.status IN ('draft', 'approved', 'paid'))::bigint AS net_total,
-       (SELECT count(*) FROM affiliate.payouts AS p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
-          AND p.status = 'paid')::int AS paid_count,
-       (SELECT count(*) FROM affiliate.payouts AS p WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
-          AND p.status = 'blocked')::int AS blocked_count,
+       s.payable::int        AS payable,
+       s.gross_total::bigint AS gross_total,
+       s.tax_total::bigint   AS tax_total,
+       s.net_total::bigint   AS net_total,
+       s.paid_count::int     AS paid_count,
+       s.blocked_count::int  AS blocked_count,
        coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = r.prepared_by), '')::text AS prepared_by_name,
        coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = r.approved_by), '')::text AS approved_by_name
 FROM affiliate.payout_runs AS r
+CROSS JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE p.status IN ('draft', 'approved', 'paid'))                         AS payable,
+           coalesce(sum(p.gross) FILTER (WHERE p.status IN ('draft', 'approved', 'paid')), 0)        AS gross_total,
+           coalesce(sum(p.tax_withheld) FILTER (WHERE p.status IN ('draft', 'approved', 'paid')), 0) AS tax_total,
+           coalesce(sum(p.net) FILTER (WHERE p.status IN ('draft', 'approved', 'paid')), 0)          AS net_total,
+           count(*) FILTER (WHERE p.status = 'paid')                                                 AS paid_count,
+           count(*) FILTER (WHERE p.status = 'blocked')                                              AS blocked_count
+    FROM affiliate.payouts AS p
+    WHERE p.tenant_id = r.tenant_id AND p.run_id = r.id
+) AS s
 ORDER BY r.period DESC, r.id DESC
 LIMIT 200;
 
@@ -89,8 +99,14 @@ INSERT INTO affiliate.payout_items (tenant_id, payout_id, ledger_entry_id, amoun
 VALUES (current_setting('app.tenant_id')::uuid, @payout_id, @ledger_entry_id, @amount, @trial);
 
 -- name: ClearRun :exec
--- Dựng lại kỳ nháp: xóa mọi khoản (dòng mục xóa theo); chỉ gọi khi kỳ còn nháp nên chưa khoản nào được duyệt.
+-- Làm mới kỳ nháp: xóa mọi khoản (dòng mục xóa theo) để dựng lại. Kỳ nháp chưa có khoản nào được duyệt, trả hay lỗi. Hủy kỳ
+-- dùng ClearCancelledRun.
 DELETE FROM affiliate.payouts WHERE run_id = @run_id;
+
+-- name: ClearCancelledRun :exec
+-- Hủy kỳ nháp hay đã duyệt: xóa các khoản, dòng sổ của chúng về lại cho kỳ sau. Khoản chuyển lỗi giữ lại cùng lý do; dòng sổ
+-- của nó đã nhả từ lúc ghi lỗi (ReleaseItems). Bên gọi đã khóa các khoản và chắc không có khoản nào đã trả.
+DELETE FROM affiliate.payouts WHERE run_id = @run_id AND status <> 'failed';
 
 -- name: ReleaseItems :exec
 UPDATE affiliate.payout_items SET released_at = @now::timestamptz WHERE payout_id = @payout_id AND released_at IS NULL;

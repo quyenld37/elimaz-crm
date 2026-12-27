@@ -13,8 +13,8 @@ FROM first_ledger AS f;
 
 -- name: TakeSnapshot :one
 -- Chụp ngày day với mốc cutoff (24:00 giờ VN của day) trong MỘT câu: số dư hiện tại trừ tổng sổ ghi từ mốc trở đi,
--- đọc cùng một ảnh dữ liệu. Chỉ giữ dòng có ít nhất một ngăn khác 0. Mỗi ngăn kẹp về 0 (QĐ-233-1: sổ ghi mốc lúc bắt
--- đầu transaction, nên tổng trước mốc có thể âm khi hai transaction quanh mốc commit ngược thứ tự). Dòng ngày chèn
+-- đọc cùng một ảnh dữ liệu. Chỉ giữ dòng có ít nhất một ngăn khác 0. on_hand giữ đúng số
+-- âm (bán âm, 0819); ngăn khác kẹp về 0 (QĐ-233-1: sổ ghi mốc lúc bắt đầu transaction, nên tổng trước mốc có thể âm khi hai transaction quanh mốc commit ngược thứ tự). Dòng ngày chèn
 -- ON CONFLICT DO NOTHING: lượt chạy trùng chờ lượt trước commit rồi không chèn gì; dòng chụp chỉ chèn khi dòng ngày
 -- vừa được chèn. taken = 1 khi lượt này chụp ngày đó.
 WITH after AS (
@@ -28,7 +28,7 @@ WITH after AS (
     GROUP BY warehouse_id, variant_id
 ), src AS (
     SELECT b.warehouse_id, b.variant_id, b.seller_id,
-           greatest(b.on_hand - coalesce(a.on_hand, 0), 0)::int AS on_hand,
+           (b.on_hand - coalesce(a.on_hand, 0))::int AS on_hand,
            greatest(b.held - coalesce(a.held, 0), 0)::int AS held,
            greatest(b.in_transit - coalesce(a.in_transit, 0), 0)::int AS in_transit,
            greatest(b.damaged - coalesce(a.damaged, 0), 0)::int AS damaged

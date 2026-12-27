@@ -26,12 +26,13 @@ func (h *handler) CheckOrderDuplicates(ctx context.Context, params gen.CheckOrde
 		return nil, errNoAuthUser
 	}
 	var (
-		found []order.Summary
-		names map[uuid.UUID]string
+		found  []order.Summary
+		hidden int
+		names  map[uuid.UUID]string
 	)
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
-		found, err = order.CheckDuplicates(ctx, tx, seller, optUUID(params.CustomerId), string(params.Phone.Or("")),
+		found, hidden, err = order.CheckDuplicates(ctx, tx, seller, optUUID(params.CustomerId), string(params.Phone.Or("")),
 			params.VariantIds, h.now().UTC())
 		if err != nil {
 			return err //nolint:wrapcheck // sentinel của order
@@ -42,7 +43,10 @@ func (h *handler) CheckOrderDuplicates(ctx context.Context, params gen.CheckOrde
 	if err != nil {
 		return nil, fmt.Errorf("kiểm đơn trùng: %w", err)
 	}
-	out := &gen.OrderList{Items: make([]gen.OrderListItem, 0, len(found))}
+	out := &gen.OrderDuplicateCheck{Items: make([]gen.OrderListItem, 0, len(found))}
+	if hidden > 0 {
+		out.HiddenCount = gen.NewOptInt32(int32(hidden))
+	}
 	for _, s := range found {
 		out.Items = append(out.Items, orderListItemOut(s, names))
 	}
@@ -95,7 +99,7 @@ func (h *handler) ListOrderDuplicates(ctx context.Context, params gen.ListOrderD
 
 // ResolveOrderDuplicate (POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve, order.duplicates.resolve):
 // nhân viên kết luận "không trùng" hoặc hủy một đơn (lý do duplicate, version của đơn bị hủy) → 200 cặp sau xử lý (đơn
-// đã gửi hãng: đơn cancel_requested, cặp chưa có resolution). Lỗi nghiệp vụ (cặp đã xử lý
+// đã gửi hãng: đơn cancel_requested, cặp chưa có resolution; cần thêm fulfillment.cancel ở kho của đơn, PQ-1). Lỗi nghiệp vụ (cặp đã xử lý
 // 422, không có 404, đơn không hủy được) không lưu theo khóa. Audit order.duplicate.resolve chỉ ghi mã hai đơn, hành
 // động.
 //
@@ -119,6 +123,9 @@ func (h *handler) ResolveOrderDuplicate(ctx context.Context, req *gen.ResolveOrd
 				order.Actor{TenantID: u.TenantID, UserID: u.UserID}, h.now().UTC()); err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của order
 			}
+			if err := duplicateCancelAllowed(ctx, tx, u, seller, params, action); err != nil {
+				return nil, err
+			}
 			d, err := order.GetDuplicate(ctx, tx, seller, params.OrderId, params.OtherOrderId)
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của order
@@ -134,6 +141,27 @@ func (h *handler) ResolveOrderDuplicate(ctx context.Context, req *gen.ResolveOrd
 		return nil, err
 	}
 	return out.(*gen.OrderDuplicate), nil //nolint:forcetypeassert // fn trên trả *gen.OrderDuplicate
+}
+
+// duplicateCancelAllowed kiểm quyền hủy ở hãng của đơn mà action vừa hủy (carrierCancelAllowed); "không trùng" không hủy
+// đơn nào.
+func duplicateCancelAllowed(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller uuid.UUID,
+	params gen.ResolveOrderDuplicateParams, action string,
+) error {
+	var target uuid.UUID
+	switch action {
+	case order.DuplicateCancelOther:
+		target = params.OtherOrderId
+	case order.DuplicateCancelThis:
+		target = params.OrderId
+	default:
+		return nil
+	}
+	o, err := order.Get(ctx, tx, seller, target)
+	if err != nil {
+		return err //nolint:wrapcheck // sentinel của order
+	}
+	return carrierCancelAllowed(u, o)
 }
 
 // duplicateCareNames đọc tên hiển thị người phụ trách của hai đơn trong mọi cặp ds.

@@ -19,6 +19,13 @@ func stream(d Deps) http.Handler {
 			writeError(w, r, http.StatusServiceUnavailable, codeStreamUnavailable)
 			return
 		}
-		realtime.ServeSSE(w, r, d.Realtime, u, d.SSE)
+		o := d.SSE
+		if passwordMode(d) {
+			o.Check = streamCheck(d, cookieValue(r, sessionCookie), u)
+			if o.CheckEvery <= 0 {
+				o.CheckEvery = streamCheckEvery
+			}
+		}
+		realtime.ServeSSE(w, r, d.Realtime, u, o)
 	})
 }

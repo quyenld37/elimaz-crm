@@ -1,0 +1,56 @@
+[
+  {
+    "kinds": ["a4", "a5", "k80", "a4x4", "nhan"],
+    "keywords": [
+      {"key": "tenShop", "label": "Tên shop", "group": "Cửa hàng", "type": "text"},
+      {"key": "sdtShop", "label": "SĐT shop", "group": "Cửa hàng", "type": "text"},
+      {"key": "diaChiShop", "label": "Địa chỉ shop", "group": "Cửa hàng", "type": "text"},
+      {"key": "maDon", "label": "Mã đơn hàng", "group": "Đơn hàng", "type": "text"},
+      {"key": "ngayDat", "label": "Ngày đặt", "group": "Đơn hàng", "type": "text"},
+      {"key": "tongSL", "label": "Tổng số lượng sản phẩm", "group": "Đơn hàng", "type": "text"},
+      {"key": "tienThu", "label": "Tiền thu người nhận", "group": "Đơn hàng", "type": "text"},
+      {"key": "ghiChu", "label": "Ghi chú giao hàng", "group": "Đơn hàng", "type": "text"},
+      {"key": "tenKhach", "label": "Tên khách", "group": "Khách hàng", "type": "text"},
+      {"key": "sdt", "label": "SĐT khách", "group": "Khách hàng", "type": "text"},
+      {"key": "diaChi", "label": "Địa chỉ giao hàng", "group": "Khách hàng", "type": "text"},
+      {"key": "maVanDon", "label": "Mã vận đơn", "group": "Vận chuyển", "type": "text"},
+      {"key": "maVach", "label": "Mã vạch của mã vận đơn", "group": "Vận chuyển", "type": "image"},
+      {"key": "maQR", "label": "Mã QR của mã vận đơn", "group": "Vận chuyển", "type": "image"},
+      {"key": "coMa", "label": "Khối chỉ hiện khi đơn đã có mã vận đơn", "group": "Vận chuyển", "type": "text"},
+      {"key": "chuaGui", "label": "Khối chỉ hiện khi đơn chưa gửi hãng", "group": "Vận chuyển", "type": "text"},
+      {"key": "maChia", "label": "Mã chia hàng", "group": "Vận chuyển", "type": "text"},
+      {"key": "maKhuVuc", "label": "Mã khu vực", "group": "Vận chuyển", "type": "text"},
+      {"key": "maChiaTra", "label": "Mã chia hàng trả", "group": "Vận chuyển", "type": "text"},
+      {"key": "khoiLuong", "label": "Khối lượng", "group": "Vận chuyển", "type": "text"},
+      {"key": "xemHang", "label": "Cho xem hàng hay không", "group": "Vận chuyển", "type": "text"},
+      {"key": "sanPham", "label": "Danh sách sản phẩm (lặp từng dòng)", "group": "Sản phẩm", "type": "list"},
+      {"key": "stt", "label": "Số thứ tự dòng", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "ma", "label": "Mã sản phẩm", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "ten", "label": "Tên sản phẩm", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "sl", "label": "Số lượng", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "gia", "label": "Giá bán", "group": "Sản phẩm", "type": "text", "list": "sanPham"}
+    ]
+  },
+  {
+    "kinds": ["tra"],
+    "keywords": [
+      {"key": "tenShop", "label": "Tên shop", "group": "Cửa hàng", "type": "text"},
+      {"key": "sdtShop", "label": "SĐT shop", "group": "Cửa hàng", "type": "text"},
+      {"key": "diaChiShop", "label": "Địa chỉ shop", "group": "Cửa hàng", "type": "text"},
+      {"key": "maPhieu", "label": "Mã phiếu trả", "group": "Phiếu trả hàng", "type": "text"},
+      {"key": "maDon", "label": "Mã đơn gốc", "group": "Phiếu trả hàng", "type": "text"},
+      {"key": "ngay", "label": "Ngày lập phiếu", "group": "Phiếu trả hàng", "type": "text"},
+      {"key": "phi", "label": "Phí trả hàng", "group": "Phiếu trả hàng", "type": "text"},
+      {"key": "tong", "label": "Cần trả khách", "group": "Phiếu trả hàng", "type": "text"},
+      {"key": "ghiChu", "label": "Lý do trả", "group": "Phiếu trả hàng", "type": "text"},
+      {"key": "tenKhach", "label": "Tên khách", "group": "Khách hàng", "type": "text"},
+      {"key": "sdt", "label": "SĐT khách", "group": "Khách hàng", "type": "text"},
+      {"key": "sanPham", "label": "Danh sách sản phẩm trả (lặp từng dòng)", "group": "Sản phẩm", "type": "list"},
+      {"key": "stt", "label": "Số thứ tự dòng", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "ten", "label": "Tên sản phẩm", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "sl", "label": "Số lượng trả", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "gia", "label": "Giá bán", "group": "Sản phẩm", "type": "text", "list": "sanPham"},
+      {"key": "tien", "label": "Tiền trả", "group": "Sản phẩm", "type": "text", "list": "sanPham"}
+    ]
+  }
+]

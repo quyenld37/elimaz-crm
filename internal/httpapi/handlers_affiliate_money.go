@@ -26,6 +26,7 @@ func attributionOut(r affiliate.AttributionRow) gen.Attribution {
 		AffiliateCode: r.AffiliateCode.String, AffiliateName: r.AffiliateName, SourceType: gen.AttributionSourceType(a.SourceType),
 		Model: a.Model, WindowDays: a.WindowDays, ReviewStatus: gen.AttributionReviewStatus(a.ReviewStatus), ReviewReason: a.ReviewReason,
 		AttributedAt: a.AttributedAt, GrandTotal: gen.NewOptMoney(gen.Money(r.GrandTotal)), Commission: gen.Money(r.Commission), Version: a.Version,
+		ReviewNote: nonEmpty(a.ReviewNote), ReviewedBy: optUUIDOut(a.ReviewedBy), ReviewedByName: nonEmpty(r.ReviewedByName), ReviewedAt: optTime(a.ReviewedAt),
 	}
 }
 
@@ -79,7 +80,8 @@ func (h *handler) ListAffiliateAttributions(ctx context.Context, params gen.List
 	return out, nil
 }
 
-// attributionAction chạy change (đổi một ghi nhận) rồi trả ghi nhận dạng danh sách kèm audit.
+// attributionAction chạy change (đổi một ghi nhận) rồi trả ghi nhận dạng danh sách kèm audit. Lý do nhân viên nhập là chữ tự
+// do, có thể có dữ liệu cá nhân: chỉ ở review_note, không vào audit.
 func (h *handler) attributionAction(ctx context.Context, action string,
 	change func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error),
 ) (*gen.Attribution, error) {
@@ -140,7 +142,7 @@ func (h *handler) SetAffiliateOrderAttribution(ctx context.Context, req *gen.Set
 	return h.attributionAction(ctx, "affiliate.attribution.set", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error) {
 		override := identity.Can(u, "affiliate.attribution.override", nil)
 		a, err := w.SetOrderAttribution(ctx, tx, params.OrderId, optUUID(req.AffiliateId), req.Version.Or(0), req.Reason, override, affActor(u), h.now())
-		return a, map[string]any{"affiliateId": a.AffiliateID, "reviewStatus": a.ReviewStatus, "override": override, "reason": req.Reason}, err //nolint:wrapcheck // sentinel của affiliate
+		return a, map[string]any{"affiliateId": a.AffiliateID, "reviewStatus": a.ReviewStatus, "override": override}, err //nolint:wrapcheck // sentinel của affiliate
 	})
 }
 
@@ -174,10 +176,16 @@ func (h *handler) ListAffiliateCommissions(ctx context.Context, params gen.ListA
 	limit := pageLimit(params.Limit)
 	out := &gen.CommissionList{Items: []gen.Commission{}}
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) error {
-		rows, err := affiliate.ListCommissions(ctx, tx, affiliate.CommissionFilter{
-			Status: string(params.Status.Or("")), MissingRule: params.MissingRule.Or(false), AffiliateID: optUUID(params.AffiliateId),
-			OrderID: optUUID(params.OrderId), Before: before, Limit: limit + 1,
-		})
+		filter := affiliate.CommissionFilter{
+			Status: string(params.Status.Or("")), Search: params.Q.Or(""), MissingRule: params.MissingRule.Or(false),
+			AffiliateID: optUUID(params.AffiliateId), OrderID: optUUID(params.OrderId), Before: before, Limit: limit + 1,
+		}
+		total, err := affiliate.CountCommissions(ctx, tx, filter)
+		if err != nil {
+			return err //nolint:wrapcheck // affiliate đã bọc
+		}
+		out.Total = int32(total) //nolint:gosec // G115: số dòng hoa hồng
+		rows, err := affiliate.ListCommissions(ctx, tx, filter)
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
@@ -322,6 +330,13 @@ func (h *handler) GetAffiliateCommission(ctx context.Context, params gen.GetAffi
 			return affiliate.ErrNotFound
 		}
 		out.Commission = commissionOut(rows[0])
+		if id := rows[0].AffiliateCommission.RuleID; id != nil {
+			name, err := affiliate.RuleName(ctx, tx, *id)
+			if err != nil {
+				return err //nolint:wrapcheck // affiliate đã bọc
+			}
+			out.RuleName = gen.NewOptString(name)
+		}
 		att, err := affiliateAttributionByID(ctx, tx, rows[0].AffiliateCommission.AttributionID)
 		if err != nil {
 			return err
@@ -348,14 +363,15 @@ func (h *handler) GetAffiliateCommission(ctx context.Context, params gen.GetAffi
 	return out, nil
 }
 
-func runOut(r affiliate.Run, payable, paid int32, net int64) gen.PayoutRun {
+func runOut(r affiliate.Run, t affiliate.RunTotals) gen.PayoutRun {
 	var tax affiliate.TaxPolicy
 	_ = json.Unmarshal(r.TaxPolicy, &tax)
 	return gen.PayoutRun{
 		ID: r.ID, Period: r.Period, Kind: gen.PayoutRunKind(r.Kind), Status: gen.PayoutRunStatus(r.Status), Threshold: gen.Money(r.Threshold),
 		Tax:        gen.AffiliateTaxPolicy{RateBp: int32(tax.RateBP), Threshold: gen.Money(tax.Threshold), ConfirmedAt: optTime(tax.ConfirmedAt)}, //nolint:gosec // G115: ≤ 3000
 		PreparedBy: gen.NewOptUUID(r.PreparedBy), PreparedAt: r.PreparedAt, ApprovedBy: optUUIDOut(r.ApprovedBy), ApprovedAt: optTime(r.ApprovedAt),
-		Note: nonEmpty(r.Note), ClosedAt: optTime(r.ClosedAt), Payable: payable, NetTotal: gen.Money(max(net, 0)), PaidCount: paid, Version: r.Version,
+		Note: nonEmpty(r.Note), ClosedAt: optTime(r.ClosedAt), Payable: t.Payable, NetTotal: gen.Money(max(t.Net, 0)), PaidCount: t.Paid, Version: r.Version,
+		GrossTotal: gen.NewOptMoney(gen.Money(t.Gross)), TaxTotal: gen.NewOptMoney(gen.Money(t.Tax)),
 	}
 }
 
@@ -378,22 +394,13 @@ func runDetail(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*gen.PayoutRunDeta
 		return nil, err //nolint:wrapcheck // sentinel của affiliate
 	}
 	out := &gen.PayoutRunDetail{Payouts: make([]gen.Payout, 0, len(ps))}
-	var payable, paid int32
-	var net int64
 	for _, p := range ps {
 		x := p.AffiliatePayout
-		if x.Status == affiliate.PayoutDraft || x.Status == affiliate.PayoutApproved || x.Status == affiliate.PayoutPaid {
-			payable++
-			net += x.Net
-		}
-		if x.Status == affiliate.PayoutPaid {
-			paid++
-		}
 		o := payoutOut(x, p.AffiliateCode.String, p.AffiliateName)
 		o.BankName, o.AccountLast4, o.AccountHolder = nonEmpty(p.BankName), nonEmpty(p.AccountLast4), nonEmpty(p.AccountHolder)
 		out.Payouts = append(out.Payouts, o)
 	}
-	out.Run = runOut(r, payable, paid, net)
+	out.Run = runOut(r, affiliate.SumPayouts(ps))
 	return out, nil
 }
 
@@ -409,7 +416,9 @@ func (h *handler) ListAffiliatePayoutRuns(ctx context.Context) (gen.ListAffiliat
 		}
 		out.Items = out.Items[:0]
 		for _, r := range rows {
-			o := runOut(r.AffiliatePayoutRun, r.Payable, r.PaidCount, r.NetTotal)
+			o := runOut(r.AffiliatePayoutRun, affiliate.RunTotals{
+				Payable: r.Payable, Paid: r.PaidCount, Gross: r.GrossTotal, Tax: r.TaxTotal, Net: r.NetTotal,
+			})
 			o.BlockedCount = gen.NewOptInt32(r.BlockedCount)
 			o.PreparedByName, o.ApprovedByName = nonEmpty(r.PreparedByName), nonEmpty(r.ApprovedByName)
 			out.Items = append(out.Items, o)

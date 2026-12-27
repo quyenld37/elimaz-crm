@@ -202,7 +202,7 @@ func (w Writer) receive(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, l lo
 	if err != nil {
 		return err
 	}
-	full, err := Get(ctx, tx, sellerID, l.order.ID)
+	full, err := getOrder(ctx, tx, sellerID, l.order.ID, true) // đơn gốc đã xóa vẫn nhận được hàng (ADR-52)
 	if err != nil {
 		return err
 	}
@@ -215,7 +215,10 @@ func (w Writer) receive(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, l lo
 	if byCarrier {
 		return w.receiveCarrier(ctx, tx, stock, l, lines, full, who, a, now)
 	}
-	return w.receiveCustomer(ctx, tx, stock, l, lines, full, total, who, a, now)
+	if err := w.receiveCustomer(ctx, tx, stock, l, lines, full, total, who, a, now); err != nil {
+		return err
+	}
+	return w.moveReturnOrder(ctx, tx, l, state.Delivered, a, now)
 }
 
 // releaseCarrierCoupon trả lượt mã của đơn khi kho nhận phiếu hoàn của hãng (giao không thành, khách chưa nhận hàng;
@@ -239,19 +242,25 @@ func receivedRefund(ln qtyLine) int64 {
 	return pricing.RefundFor(ln.item.RefundAmount, int64(ln.item.Quantity), 0, int64(ln.Sellable+ln.Damaged), 0)
 }
 
-// markReceived ghi ba số, tình trạng, tiền hoàn (receivedRefund) từng dòng và phiếu requested → restocked; trả tổng
-// tiền hoàn.
+// markReceived ghi ba số, tình trạng, tiền hàng đã về (receivedRefund) từng dòng và phiếu requested → restocked; trả số
+// phải trả khách của phiếu: số đã chốt lúc tạo (đã trừ phí, ADR-52) theo tỉ lệ tiền hàng đã về, không thiếu món thì đúng
+// số đã chốt.
 func markReceived(ctx context.Context, l lockedReturn, lines []qtyLine, a Actor, now time.Time) (int64, error) {
-	var total int64
+	var goods, back int64
 	for _, ln := range lines {
 		refund := receivedRefund(ln)
+		goods += ln.item.RefundAmount
 		if err := l.q.SetReturnItemQty(ctx, store.SetReturnItemQtyParams{
 			Condition: ln.condition(), RefundAmount: refund, SellableQty: ln.Sellable, DamagedQty: ln.Damaged,
 			MissingQty: ln.Missing, ID: ln.item.ID,
 		}); err != nil {
 			return 0, fmt.Errorf("ghi số nhận của dòng phiếu: %w", err)
 		}
-		total += refund
+		back += refund
+	}
+	total := l.r.RefundAmount
+	if back != goods {
+		total = pricing.RefundFor(l.r.RefundAmount, goods, 0, back, 0)
 	}
 	_, err := l.q.MarkReturnReceived(ctx, store.MarkReturnReceivedParams{
 		RefundAmount: total, ReceivedBy: a.id(), Now: now, ID: l.r.ID, Version: l.r.Version,
@@ -269,7 +278,8 @@ func markReceived(ctx context.Context, l lockedReturn, lines []qtyLine, a Actor,
 // của mọi dòng (kiện hoàn đã về kho), chuyển số hỏng sang ngăn hỏng, ghi số thiếu là thất lạc, rồi: phiếu hoàn của
 // hãng → đơn confirmed → returned (order.returned, payload ReturnReceived);
 // phiếu giao một phần → đơn giữ delivered, version + 1, order.partially_returned. Mọi dòng số dư của phiếu đã bị khóa ở
-// bước nhả (ADR-46 nhóm 11), nên MoveToDamaged, RecordLoss chỉ chạm dòng đã khóa.
+// bước nhả (ADR-46 nhóm 11), nên MoveToDamaged, RecordLoss chỉ chạm dòng đã khóa. Hai lệnh đó không kiểm có thể bán: món
+// hỏng, thiếu vừa về từ chính đơn này, còn "có thể bán" của mã có thể đang âm vì đơn khác bán âm.
 func (w Writer) receiveCarrier(ctx context.Context, tx pgx.Tx, stock inventory.Writer, l lockedReturn,
 	lines []qtyLine, full Order, who inventory.Actor, a Actor, now time.Time,
 ) error {
@@ -293,7 +303,7 @@ func (w Writer) receiveCarrier(ctx context.Context, tx pgx.Tx, stock inventory.W
 			hurt = append(hurt, damaged{v: v, qty: ln.Damaged})
 		}
 		if ln.Missing > 0 {
-			lost = append(lost, inventory.LossLine{VariantID: v, WarehouseID: full.WarehouseID, Qty: ln.Missing})
+			lost = append(lost, inventory.LossLine{VariantID: v, WarehouseID: full.WarehouseID, Qty: ln.Missing, AllowNegative: true})
 		}
 	}
 	if err := releaseCarrierCoupon(ctx, tx, l); err != nil {
@@ -304,7 +314,7 @@ func (w Writer) receiveCarrier(ctx context.Context, tx pgx.Tx, stock inventory.W
 	}
 	slices.SortFunc(hurt, func(x, y damaged) int { return bytes.Compare(x.v[:], y.v[:]) })
 	for _, d := range hurt {
-		if err := stock.MoveToDamaged(ctx, tx, l.r.ID, d.v, full.WarehouseID, d.qty, who); err != nil {
+		if err := stock.MoveToDamaged(ctx, tx, l.r.ID, d.v, full.WarehouseID, d.qty, true, who); err != nil {
 			return fmt.Errorf("chuyển hàng hoàn hỏng: %w", err)
 		}
 	}

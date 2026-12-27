@@ -75,7 +75,7 @@ func sameOrder(a, b order.Order) bool {
 	return true
 }
 
-// DH10/AT07 (V1 tồn 5; đơn O có V1 ×2 confirmed → có thể bán 3): sửa V1 thành 6 → ErrOutOfStock (*OutOfStockError có
+// DH10/AT07 (đơn kênh web, không được vượt tồn; V1 tồn 5; đơn O có V1 ×2 confirmed → có thể bán 3): sửa V1 thành 6 → ErrOutOfStock (*OutOfStockError có
 // thể bán 3), đơn, version, dòng, giữ hàng không đổi; thành 5 → có thể bán 0, version + 1, đơn giá giữ, order.updated
 // seq = version, sổ bước edit_v<version>; thành 1 → có thể bán 4. Chạy với cả hai người bán (ADR-29).
 func TestEdit_DH10_Quantity(t *testing.T) {
@@ -83,7 +83,7 @@ func TestEdit_DH10_Quantity(t *testing.T) {
 	eachM2Seller(t, func(t *testing.T, e *orderEnv) {
 		v1 := e.variant(250000, 5)
 		in := e.m2Input(30000, ln(v1, 2, 0))
-		in.SellerID = e.seller
+		in.SellerID, in.Channel = e.seller, order.ChannelWeb
 		o := e.mustCreateM2(in).Order
 		it := o.Items[0]
 		_, err := e.editOrder(o.ID, order.EditInput{Version: o.Version, Lines: editLines(editKeep(it, 6, 0))}, e.actor)
@@ -384,6 +384,27 @@ func TestEdit_LockedByShipment(t *testing.T) {
 	}
 }
 
+// Bỏ người phụ trách: chưa có người thì không đổi gì; có rồi thì về trống, một trường careBy; sửa trường khác giữ nguyên.
+func TestEdit_ClearCareBy(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	in := e.m2Input(0, ln(e.variant(250000, 5), 1, 0))
+	in.CareBy = &e.actor.UserID
+	o := e.mustCreateM2(in).Order
+	kept := e.mustEdit(o.ID, order.EditInput{Version: o.Version, CarrierNote: editPtr("gọi trước")}, e.actor)
+	if kept.CareBy == nil || *kept.CareBy != e.actor.UserID {
+		t.Fatalf("sửa ghi chú làm mất người phụ trách: %v", kept.CareBy)
+	}
+	res, err := e.editOrder(o.ID, order.EditInput{Version: kept.Version, ClearCareBy: true}, e.actor)
+	if err != nil || res.Order.CareBy != nil || len(res.Fields) != 1 || res.Fields[0] != order.EditFieldCareBy {
+		t.Fatalf("bỏ người phụ trách: %v %+v", err, res)
+	}
+	again, err := e.editOrder(o.ID, order.EditInput{Version: res.Order.Version, ClearCareBy: true}, e.actor)
+	if err != nil || len(again.Fields) != 0 || again.Order.Version != res.Order.Version {
+		t.Errorf("bỏ lần hai: %v %+v", err, again)
+	}
+}
+
 // Bỏ duyệt giảm giá (23/12/2026). Đơn confirmed: nhân viên không có quyền order.discount.approve sửa thành giảm 50% →
 // lưu được, đơn vẫn confirmed, không lý do chờ, cột người duyệt ghi người sửa. Đơn new: giảm vượt ngưỡng → vẫn new,
 // không chờ duyệt, version + 1 (không còn bước chuyển sang chờ duyệt), lịch sử không có dòng chờ duyệt.
@@ -476,11 +497,12 @@ func TestEdit_Errors(t *testing.T) {
 		"phí âm":               {Version: o.Version, ShippingFee: editPtr(int64(-1))},
 		"giảm dòng âm":         {Version: o.Version, Lines: editLines(editKeep(i1, 1, -1))},
 		// Mutation M2-32 (prepareEdit, validEditLines): mỗi trường sai một mình.
-		"giảm đơn âm":          {Version: o.Version, OrderDiscount: editPtr(int64(-1))},
-		"ghi chú hãng quá dài": {Version: o.Version, CarrierNote: editPtr(strings.Repeat("a", 501))},
-		"người phụ trách rỗng": {Version: o.Version, CareBy: editPtr(uuid.Nil)},
-		"nguồn đơn rỗng":       {Version: o.Version, TrafficSourceID: editPtr(uuid.Nil)},
-		"101 dòng":             {Version: o.Version, Lines: hundredOneLines(i1)},
+		"giảm đơn âm":                    {Version: o.Version, OrderDiscount: editPtr(int64(-1))},
+		"ghi chú hãng quá dài":           {Version: o.Version, CarrierNote: editPtr(strings.Repeat("a", 501))},
+		"người phụ trách rỗng":           {Version: o.Version, CareBy: editPtr(uuid.Nil)},
+		"vừa đặt vừa bỏ người phụ trách": {Version: o.Version, CareBy: editPtr(e.actor.UserID), ClearCareBy: true},
+		"nguồn đơn rỗng":                 {Version: o.Version, TrafficSourceID: editPtr(uuid.Nil)},
+		"101 dòng":                       {Version: o.Version, Lines: hundredOneLines(i1)},
 	} {
 		if _, err := e.editOrder(o.ID, in, e.actor); !errors.Is(err, order.ErrInvalidInput) {
 			t.Errorf("%s: %v, mong ErrInvalidInput", name, err)

@@ -1,17 +1,17 @@
 // Luật tính của Tổng quan (plan docs/plan/tong-quan.md việc 1, 2). Không phụ thuộc React để test được.
 import { addDays, daysBetween } from "../period";
 import type { InventoryStockTotals } from "../../../api";
-import type { ChannelRow, SalesOverview } from "./pendingApi";
+import type { SalesOverview, SalesOverviewChannelRow } from "../../../api";
 
 export type BlockKey = "channels" | "chart" | "orders" | "latest" | "top" | "stock";
 
 /** Quyền của API mà mỗi khối gọi; thứ tự ở đây là thứ tự khối trả về. */
 const BLOCK_PERMISSION: readonly (readonly [BlockKey, string])[] = [
-  ["channels", "report.sales.read"],
-  ["chart", "report.sales.read"],
+  ["channels", "report.revenue.read"],
+  ["chart", "report.revenue.read"],
   ["orders", "order.read"],
   ["latest", "order.read"],
-  ["top", "report.sales.read"],
+  ["top", "report.best_sellers.read"],
   ["stock", "report.inventory.read"],
 ];
 
@@ -57,7 +57,7 @@ export function oneDecimal(n: number): string {
   return ONE_DECIMAL.format(n);
 }
 
-export type Channel = ChannelRow["channel"];
+export type Channel = SalesOverviewChannelRow["channel"];
 
 /** Tên kênh trên màn và thứ tự bày, chung cho bảng và biểu đồ. */
 export const CHANNEL_TEXT: Readonly<Record<Channel, string>> = {

@@ -19,6 +19,7 @@ const (
 	codePercentTooHigh       = "percent_too_high"
 	codeCampaignRunning      = "campaign_running"
 	codeBatchConflict        = "batch_conflict"
+	codeBatchManagedByWeb    = "batch_managed_by_website"
 	codeRunInProgress        = "another_run_in_progress"
 	codeInvalidGiftSettings  = "invalid_gift_settings"
 	codeNotEditable          = "not_editable"
@@ -46,6 +47,7 @@ func promotionError(err error) (status int, code string, ok bool) {
 		{promotion.ErrPercentTooHigh, http.StatusUnprocessableEntity, codePercentTooHigh},
 		{promotion.ErrCampaignRunning, http.StatusConflict, codeCampaignRunning},
 		{promotion.ErrBatchConflict, http.StatusUnprocessableEntity, codeBatchConflict},
+		{promotion.ErrBatchManagedByWebsite, http.StatusConflict, codeBatchManagedByWeb},
 		{promotion.ErrRunInProgress, http.StatusConflict, codeRunInProgress},
 		{promotion.ErrInvalidGiftSettings, http.StatusUnprocessableEntity, codeInvalidGiftSettings},
 		{promotion.ErrNotEditable, http.StatusUnprocessableEntity, codeNotEditable},

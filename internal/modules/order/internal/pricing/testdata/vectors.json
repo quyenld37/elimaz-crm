@@ -12695,5 +12695,130 @@
     }
    ]
   }
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "key": 1,
+     "qty": 2,
+     "unitPrice": 450000,
+     "lineDiscount": 0
+    }
+   ],
+   "orderDiscount": 0,
+   "couponDiscount": 0,
+   "shippingFee": 30000
+  },
+  "totals": {
+   "subtotal": 900000,
+   "lineDiscountTotal": 0,
+   "orderDiscount": 0,
+   "couponDiscount": 0,
+   "discountTotal": 0,
+   "shippingFee": 30000,
+   "grandTotal": 930000,
+   "lines": [
+    {
+     "key": 1,
+     "gross": 900000,
+     "base": 900000,
+     "allocated": 0,
+     "net": 900000
+    }
+   ]
+  }
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "key": 1,
+     "qty": 1,
+     "unitPrice": 0,
+     "lineDiscount": 0
+    },
+    {
+     "key": 2,
+     "qty": 3,
+     "unitPrice": 199999,
+     "lineDiscount": 7
+    }
+   ],
+   "orderDiscount": 100001,
+   "couponDiscount": 0,
+   "shippingFee": 0
+  },
+  "totals": {
+   "subtotal": 599997,
+   "lineDiscountTotal": 7,
+   "orderDiscount": 100001,
+   "couponDiscount": 0,
+   "discountTotal": 100008,
+   "shippingFee": 0,
+   "grandTotal": 499989,
+   "lines": [
+    {
+     "key": 1,
+     "gross": 0,
+     "base": 0,
+     "allocated": 0,
+     "net": 0
+    },
+    {
+     "key": 2,
+     "gross": 599997,
+     "base": 599990,
+     "allocated": 100001,
+     "net": 499989
+    }
+   ]
+  }
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "key": 1,
+     "qty": 1,
+     "unitPrice": 555555,
+     "lineDiscount": 5555
+    },
+    {
+     "key": 2,
+     "qty": 2,
+     "unitPrice": 123456,
+     "lineDiscount": 0
+    }
+   ],
+   "orderDiscount": 10000,
+   "couponDiscount": 78691,
+   "shippingFee": 25000
+  },
+  "totals": {
+   "subtotal": 802467,
+   "lineDiscountTotal": 5555,
+   "orderDiscount": 10000,
+   "couponDiscount": 78691,
+   "discountTotal": 94246,
+   "shippingFee": 25000,
+   "grandTotal": 733221,
+   "lines": [
+    {
+     "key": 1,
+     "gross": 555555,
+     "base": 550000,
+     "allocated": 61212,
+     "net": 488788
+    },
+    {
+     "key": 2,
+     "gross": 246912,
+     "base": 246912,
+     "allocated": 27479,
+     "net": 219433
+    }
+   ]
+  }
  }
 ]

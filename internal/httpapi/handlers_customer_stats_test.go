@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	deliveryNoRead = "khong-xem-khach-giao@elimaz.test" // không có customer.read
+	deliveryNoRead = "khong-xem-khach-giao@elimaz.test" // không có customer.detail
 	deliveryMerger = "gop-khach-giao@elimaz.test"       // customer.read, customer.merge
 )
 
@@ -74,11 +74,11 @@ func TestCustomerDeliveryStatsAPI(t *testing.T) {
 		`{"mergedId":"`+ids["K3"]+`","matchedBy":"staff"}`), http.StatusOK)
 	check("K3 là hồ sơ con của K1", ids["K3"], 3, 2, 4000, customer.RiskWatch, customer.HintWatch)
 
-	expect(t, "không có customer.read", e.send(http.MethodGet, "/api/v1/customers/"+ids["K1"]+"/delivery-stats",
+	expect(t, "không có customer.detail", e.send(http.MethodGet, "/api/v1/customers/"+ids["K1"]+"/delivery-stats",
 		deliveryNoRead, ""), http.StatusForbidden, "forbidden")
 	expect(t, "khách không có", e.send(http.MethodGet, "/api/v1/customers/"+uuid.NewString()+"/delivery-stats",
 		customerReader, ""), http.StatusNotFound, "not_found")
-	e.staff.Grant(t, e.other, e.staff.User(t, e.other, "xem-khach-b@elimaz.test", "active"), []string{"customer.read"}, "all", "")
+	e.staff.Grant(t, e.other, e.staff.User(t, e.other, "xem-khach-b@elimaz.test", "active"), []string{"customer.detail"}, "all", "")
 	expect(t, "khách của tenant khác", e.send(http.MethodGet, "/api/v1/customers/"+ids["K1"]+"/delivery-stats",
 		"xem-khach-b@elimaz.test", ""), http.StatusNotFound, "not_found")
 }

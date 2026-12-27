@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -22,14 +23,15 @@ func firstItemID(t *testing.T, o map[string]any) any {
 	return items[0].(map[string]any)["id"] //nolint:forcetypeassert // test
 }
 
-// DH10/AT07 qua API (V1 tồn 5, đơn V1 ×2 confirmed): sửa thành 6 → 409 out_of_stock, không lưu theo khóa (gửi lại cùng
-// khóa thân khác được xử lý lại); thành 5 → 200, version + 1, đơn giá giữ; gửi lại cùng khóa cùng thân → cùng câu trả
+// DH10/AT07 qua API (đơn kênh web, không được vượt tồn; V1 tồn 5, đơn V1 ×2 confirmed): sửa thành 6 → 409
+// out_of_stock, không lưu theo khóa (gửi lại cùng khóa thân khác được xử lý lại); thành 5 → 200, version + 1, đơn giá giữ; gửi lại cùng khóa cùng thân → cùng câu trả
 // lời; audit order.update có tên trường, không SĐT, địa chỉ; người chỉ có order.create, order.read → 403.
 func TestOrderEdit_Quantity(t *testing.T) {
 	t.Parallel()
 	e := newOrderConfirmEnv(t)
 	v := e.variant(e.shop.Seller, 250000, 5)
-	o := e.mustCreate("e-dh10", m2Body("confirmed", fullAddr, 0, m2Line(v, 2, 0)))
+	o := e.mustCreate("e-dh10", strings.Replace(m2Body("confirmed", fullAddr, 0, m2Line(v, 2, 0)),
+		`{"customer"`, `{"channel":"web","customer"`, 1))
 	item := firstItemID(t, o)
 	body := func(q int) string {
 		return fmt.Sprintf(`{"version":%v,"lines":[{"itemId":"%v","variantId":"%s","qty":%d}]}`, o["version"], item, v, q)

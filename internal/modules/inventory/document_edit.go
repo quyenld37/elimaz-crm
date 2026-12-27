@@ -32,12 +32,60 @@ const (
 type DocumentEdit struct {
 	Party, Note string
 	Lines       []DocumentLine
+	Deny        EditDeny
+}
+
+// EditDeny là những việc người sửa không được làm (khóa quyền PQ-2; giá trị rỗng cho làm hết): sửa phiếu của nhà cung cấp,
+// đổi phiếu khác thành phiếu của nhà cung cấp (NewSupplier: cũng là thêm phiếu nhà cung cấp), sửa phiếu khác, đổi ghi
+// chú, đổi hay thêm dòng, bỏ dòng. HiddenCost: người sửa không xem được giá, nên khi không được đổi dòng thì gửi giá nào
+// cũng là đổi dòng (nếu so với giá đang lưu thì dò được giá).
+type EditDeny struct {
+	Supplier, NewSupplier, Other, Note, Lines, RemoveLines, HiddenCost bool
+}
+
+// checkEdit so phần sửa in (dòng đã qua withKeptCosts) với phiếu đang lưu before; kind, hasSupplier của phiếu không đổi
+// được. Đổi đối tác giữa nhà cung cấp và khác là sửa cả hai loại phiếu. Chạm việc bị cấm → ErrEditForbidden.
+func (e EditDeny) checkEdit(kind string, hasSupplier bool, before, in DocumentEdit) error {
+	was, will := IsSupplierDocument(kind, before.Party, hasSupplier), IsSupplierDocument(kind, in.Party, hasSupplier)
+	changed, removed := e.lineChanges(before.Lines, in.Lines)
+	for _, c := range []struct{ denied, touched bool }{
+		{e.Supplier, was || will},
+		{e.NewSupplier, !was && will},
+		{e.Other, !was || !will},
+		{e.Note, in.Note != before.Note},
+		{e.Lines, changed},
+		{e.RemoveLines, removed},
+	} {
+		if c.denied && c.touched {
+			return ErrEditForbidden
+		}
+	}
+	return nil
+}
+
+// lineChanges so dòng theo mã (mỗi mã một dòng): changed khi có mã mới hay đổi số lượng, giá; removed khi bỏ mã.
+func (e EditDeny) lineChanges(old, cur []DocumentLine) (changed, removed bool) {
+	rest := make(map[uuid.UUID]DocumentLine, len(old))
+	for _, l := range old {
+		rest[l.VariantID] = l
+	}
+	for _, l := range cur {
+		was, ok := rest[l.VariantID]
+		delete(rest, l.VariantID)
+		changed = changed || !ok || was.Quantity != l.Quantity || !equalCost(was.UnitCost, l.UnitCost) ||
+			(e.HiddenCost && !l.KeepCost)
+	}
+	return changed, len(rest) > 0
+}
+
+func equalCost(a, b *int64) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
 // EditPosted sửa phiếu nhập hay xuất đã ghi sổ id đúng version trong tx của bên gọi. Phần làm giảm tồn quá số có thể bán →
 // *InsufficientError (Requested là phần phải giảm): bên gọi lùi transaction, không gì được ghi. Lỗi khác: ErrNotFound,
 // ErrDocumentNotEditable, ErrVersionConflict, ErrInvalidInput (không dòng nào, dòng sai như ReplaceLines, đối tác lạ, ghi
-// chú dài).
+// chú dài), ErrEditForbidden (in.Deny, so với phiếu vừa khóa).
 func (w Writer) EditPosted(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, in DocumentEdit, a Actor) (Document, error) {
 	if err := checkHeader(in.Party, in.Note, a); err != nil {
 		return Document{}, err
@@ -52,6 +100,10 @@ func (w Writer) EditPosted(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	}
 	lines := withKeptCosts(in.Lines, old)
 	if err := checkLines(d.Kind, lines); err != nil {
+		return Document{}, err
+	}
+	if err := in.Deny.checkEdit(d.Kind, d.HasSupplier, DocumentEdit{Party: d.Party, Note: d.Note, Lines: old},
+		DocumentEdit{Party: in.Party, Note: in.Note, Lines: lines}); err != nil {
 		return Document{}, err
 	}
 	if err := q.AllowPostedLines(ctx, id.String()); err != nil {

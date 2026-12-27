@@ -126,8 +126,8 @@ func ParseDuplicateCursor(s string) (DuplicateCursor, error) {
 // DuplicatesConsumer phát hiện đơn trùng sau commit (events.Consumer; module.go đăng ký): với đơn X của sự kiện
 // order.created, order.updated (bỏ qua khi cửa sổ 0), mỗi đơn O khớp (luật ở đầu tệp) mà cặp (X, O)
 // chưa có dòng: khóa hai đơn theo id tăng dần, kiểm lại cả hai chưa cancelled, chèn dòng (ON CONFLICT DO NOTHING) và
-// chỉ khi chèn được thì bật duplicate_suspect của hai đơn (không tăng version, không phát order.updated nên không
-// lặp). Cặp đã có dòng (mở hay đã xử lý) không đụng lại. Đơn X đã cancelled (sự kiện order.cancelled của mọi đường hủy:
+// bật duplicate_suspect của hai đơn (không tăng version, không phát order.updated nên không lặp). Cặp đã có dòng còn
+// mở: chỉ bật lại cờ nếu đã gỡ (đơn mở lại, ADR-51); cặp đã xử lý không đụng lại. Đơn X đã cancelled (sự kiện order.cancelled của mọi đường hủy:
 // hủy tay, nháp hết hạn, hãng xác nhận hủy, xử lý đơn trùng; review M2 B-04) → gỡ cờ của X và của các đơn ghép cặp với
 // X không còn cặp mở (clearCancelledPairs). Chạy lại được; payload hỏng → queue.ErrPermanent. Now là đồng hồ
 // cho mốc của cặp (bắt buộc; Background giao background.Deps.Clock): nil → lỗi, không ghi gì.
@@ -185,7 +185,7 @@ func (c DuplicatesConsumer) Handle(ctx context.Context, e events.StoredEvent, tx
 }
 
 // linkAll ghi các cặp (x, ứng viên) chưa có: khóa một lần x và mọi ứng viên theo id tăng dần (ADR-46: không khóa
-// ngược chiều khi x nằm giữa các ứng viên), bỏ cặp có đơn vừa bị hủy, chèn dòng; dòng chèn được thì bật cờ hai đơn.
+// ngược chiều khi x nằm giữa các ứng viên), bỏ cặp có đơn vừa bị hủy, chèn dòng; cặp mới hay cặp cũ còn mở thì bật cờ hai đơn.
 func linkAll(ctx context.Context, q *store.Queries, sellerID, x uuid.UUID, found []store.FindDuplicateCandidatesRow,
 	e events.StoredEvent, now time.Time,
 ) error {
@@ -217,7 +217,14 @@ func linkAll(ctx context.Context, q *store.Queries, sellerID, x uuid.UUID, found
 			return fmt.Errorf("ghi cặp nghi trùng (sự kiện %s): %w", e.ID, err)
 		}
 		if n == 0 {
-			continue
+			// Cặp đã có: còn mở thì cờ phải bật (đơn hủy bị gỡ cờ, mở lại thì bật lại, ADR-51); đã xử lý thì thôi.
+			l, err := q.LockDuplicateLink(ctx, store.LockDuplicateLinkParams{OrderID: lo, OtherOrderID: hi})
+			if err != nil {
+				return fmt.Errorf("đọc cặp nghi trùng đã có: %w", err)
+			}
+			if l.Resolution.Valid {
+				continue
+			}
 		}
 		if err := q.SetDuplicateSuspect(ctx, store.SetDuplicateSuspectParams{
 			SellerID: sellerID, Suspect: true, Ids: []uuid.UUID{lo, hi},
@@ -254,32 +261,32 @@ func clearCancelledPairs(ctx context.Context, q *store.Queries, sellerID, x uuid
 // sổ cài đặt tính tới now, cùng nhóm khách của customerID (hồ sơ gốc hay con) hoặc cùng SĐT giao phone (chuẩn hóa như
 // cột ship_phone; không chuẩn hóa được thì bỏ qua), có ít nhất một biến thể trong variantIDs; mới nhất trước, tối đa 100.
 // Cửa sổ 0, không khách và không SĐT → rỗng. variantIDs rỗng hay quá 100 → ErrInvalidInput; khách không có →
-// ErrNotFound.
+// ErrNotFound. Đơn ngoài giới hạn xem của người gọi (PQ-5) chỉ được đếm ở hidden, để form vẫn cảnh báo.
 func CheckDuplicates(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, customerID *uuid.UUID, phone string,
 	variantIDs []uuid.UUID, now time.Time,
-) ([]Summary, error) {
+) (visible []Summary, hidden int, err error) {
 	if len(variantIDs) == 0 || len(variantIDs) > maxCheckVariants {
-		return nil, fmt.Errorf("%w: cần 1–%d biến thể", ErrInvalidInput, maxCheckVariants)
+		return nil, 0, fmt.Errorf("%w: cần 1–%d biến thể", ErrInvalidInput, maxCheckVariants)
 	}
 	q := store.New(tx)
 	root := pgtype.UUID{}
 	if customerID != nil {
 		r, err := q.CustomerRoot(ctx, *customerID)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, fmt.Errorf("%w: khách của kiểm đơn trùng", ErrNotFound)
+			return nil, 0, fmt.Errorf("%w: khách của kiểm đơn trùng", ErrNotFound)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("đọc gốc khách: %w", err)
+			return nil, 0, fmt.Errorf("đọc gốc khách: %w", err)
 		}
 		root = pgtype.UUID{Bytes: r, Valid: true}
 	}
 	norm, _ := normalizedShipPhone(logging.Phone(phone))
 	if !root.Valid && norm == "" {
-		return []Summary{}, nil
+		return []Summary{}, 0, nil
 	}
 	window, err := duplicateWindow(ctx, tx)
 	if err != nil || window == 0 {
-		return []Summary{}, err
+		return []Summary{}, 0, err
 	}
 	now = now.UTC()
 	found, err := q.FindDuplicateCandidates(ctx, store.FindDuplicateCandidatesParams{
@@ -287,15 +294,19 @@ func CheckDuplicates(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, custome
 		ShipPhone: string(norm), VariantIds: variantIDs,
 	})
 	if err != nil {
-		return nil, fmt.Errorf("kiểm đơn trùng: %w", err)
+		return nil, 0, fmt.Errorf("kiểm đơn trùng: %w", err)
 	}
 	ids := make([]uuid.UUID, 0, len(found))
 	for _, f := range found {
+		if !f.OrderVisible {
+			hidden++
+			continue
+		}
 		ids = append(ids, f.ID)
 	}
 	byID, err := summaries(ctx, q, sellerID, ids)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	out := make([]Summary, 0, len(ids))
 	for _, id := range ids {
@@ -303,7 +314,7 @@ func CheckDuplicates(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, custome
 			out = append(out, s)
 		}
 	}
-	return out, nil
+	return out, hidden, nil
 }
 
 // ListDuplicates trả một trang cặp nghi trùng chưa xử lý của người bán sellerID mà hai đơn đều chưa hủy, mới phát hiện

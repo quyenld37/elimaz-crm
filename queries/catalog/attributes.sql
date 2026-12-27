@@ -5,6 +5,11 @@ INSERT INTO catalog.attributes (tenant_id, code, name, position)
 VALUES (@tenant_id, @code, @name, @position)
 RETURNING id, code, name, position, version;
 
+-- name: InsertAttributeIfMissing :exec
+INSERT INTO catalog.attributes (tenant_id, code, name, position)
+VALUES (@tenant_id, @code, @name, @position)
+ON CONFLICT (tenant_id, code) DO NOTHING;
+
 -- name: InsertAttributeValue :one
 INSERT INTO catalog.attribute_values (tenant_id, attribute_id, value, position)
 VALUES (@tenant_id, @attribute_id, @value, @position)

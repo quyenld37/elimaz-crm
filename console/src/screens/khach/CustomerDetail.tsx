@@ -28,8 +28,10 @@ import {
   TEXT_LATER,
   displayPhone,
   usePerms,
+  PERM,
   patchParams,
 } from "../../shared/khung";
+import { isMasked } from "../../shared/phone";
 import { customerQuery } from "./customerQuery";
 import { DeleteCustomer } from "./DeleteCustomer";
 import { DetailInfo, phonesOf } from "./DetailInfo";
@@ -152,7 +154,7 @@ function View({
       </Link>
     </Button>
   );
-  const edit = can("customer.write") && !deleted && (
+  const edit = can(PERM.customerUpdate) && !deleted && (
     <Button
       variant="outline"
       size="lg"
@@ -165,22 +167,32 @@ function View({
     </Button>
   );
   const more = (
-    <Actions phones={phones} can={can} onDelete={can("customer.write") && !deleted ? onDelete : undefined} />
+    <Actions
+      phones={phones.filter((p) => !isMasked(p))}
+      can={can}
+      onDelete={can(PERM.customerDelete) && !deleted ? onDelete : undefined}
+    />
   );
   return (
     <>
       <TopBar onClose={onClose}>
         <h2 className="max-w-full truncate text-2xl font-bold tracking-tight">{c.fullName}</h2>
         <span className="text-xs text-muted-foreground tabular-nums">{c.code}</span>
-        {phones.map((p) => (
-          <a
-            key={p}
-            href={`tel:${p}`}
-            className="font-medium text-primary-strong tabular-nums hover:underline max-md:py-1"
-          >
-            {displayPhone(p)}
-          </a>
-        ))}
+        {phones.map((p) =>
+          isMasked(p) ? (
+            <span key={p} className="font-medium tabular-nums">
+              {displayPhone(p)}
+            </span>
+          ) : (
+            <a
+              key={p}
+              href={`tel:${p}`}
+              className="font-medium text-primary-strong tabular-nums hover:underline max-md:py-1"
+            >
+              {displayPhone(p)}
+            </a>
+          ),
+        )}
         {oftenReturns(c.stats) && <StatusBadge hue="orange">Hay hoàn hàng</StatusBadge>}
         {deleted && <StatusBadge hue="gray">Đã xóa</StatusBadge>}
         <span className="ml-auto flex gap-2 max-md:hidden">
@@ -234,7 +246,7 @@ function Actions({
   onDelete: (() => void) | undefined;
 }) {
   const locked = [
-    ...(can("customer.write")
+    ...(can(PERM.customerUpdate)
       ? [
           "Tạo tài khoản",
           "Tính lại điểm",
@@ -245,7 +257,7 @@ function Actions({
           "Nhận cuộc gọi",
         ]
       : []),
-    ...(can("customer.merge") ? ["Gộp khách"] : []),
+    ...(can(PERM.customerMerge) ? ["Gộp khách"] : []),
   ];
   if (phones.length === 0 && locked.length === 0 && onDelete === undefined) return null;
   return (

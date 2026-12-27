@@ -3,18 +3,20 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_FILTERS,
   accountNoun,
-  channelBadge,
   channelName,
   isDefault,
   listQuery,
   mergeRows,
   readFilters,
+  heldRows,
+  holdOrder,
   initial,
   timeText,
   unreadText,
   writeFilters,
 } from "./inboxRules";
 import { conv } from "./inboxTestkit";
+import { platformOf } from "./platform";
 
 describe("mergeRows", () => {
   it("cùng id ở hai lần tải → một dòng, lấy bản tải sau; sắp (lastMessageAt, id) giảm dần", () => {
@@ -51,22 +53,28 @@ describe("bộ lọc trên URL", () => {
 
   it("đọc lại đúng mọi trường đã ghi; giá trị lạ về mặc định", () => {
     const f = {
+      platform: "zalo",
       page: "p1",
       status: "all",
       assignee: "me",
       tag: "t1",
       kind: "comment",
       unread: true,
-      q: "5678",
+      q: "",
       followUp: true,
     } as const;
     expect(readFilters(writeFilters(f))).toEqual(f);
+    // Chữ tìm (có thể là SĐT) không lên URL.
+    expect(writeFilters({ ...f, q: "5678" }).toString()).not.toContain("5678");
+    expect(readFilters(new URLSearchParams("q=5678&platform=abc"))).toEqual(DEFAULT_FILTERS);
     expect(isDefault(f)).toBe(false);
     expect(readFilters(new URLSearchParams("status=xyz&kind=abc&unread=2&followup=x"))).toEqual(DEFAULT_FILTERS);
   });
 
   it("listQuery: Của tôi → assignee=me, nhãn → tagId, mọi trạng thái → không status, tìm dưới 2 ký tự không gửi", () => {
     expect(listQuery(DEFAULT_FILTERS)).toEqual({ status: "open", limit: 50 });
+    expect(listQuery({ ...DEFAULT_FILTERS, platform: "zalo" }).platform).toBe("zalo");
+    expect(listQuery({ ...DEFAULT_FILTERS, platform: "all" }).platform).toBeUndefined();
     expect(
       listQuery({
         ...DEFAULT_FILTERS,
@@ -116,18 +124,41 @@ describe("chữ hiển thị", () => {
 
 // Task 675: huy hiệu, tên kênh, danh từ tài khoản của Zalo.
 it("Zalo: huy hiệu Z, tên Zalo, tài khoản Zalo OA; Facebook giữ nguyên", () => {
-  expect(channelBadge({ channel: "zalo", externalId: "266922216953909495" })).toBe("Z");
   expect(channelName({ channel: "zalo", externalId: "266922216953909495" })).toBe("Zalo");
   expect(accountNoun({ channel: "zalo" })).toBe("Zalo OA");
-  expect(channelBadge({ channel: "facebook", externalId: "1" })).toBe("FB");
   expect(accountNoun({ channel: "facebook" })).toBe("Page");
 });
 
 // ux-1612: page Pancake hiện theo nền tảng gốc của page.
 it("Pancake: huy hiệu, tên theo nền tảng gốc; danh từ Page", () => {
-  expect(channelBadge({ channel: "pancake", externalId: "1487628587763358" })).toBe("FB");
-  expect(channelBadge({ channel: "pancake", externalId: "tt_6711731671916708866" })).toBe("TT");
   expect(channelName({ channel: "pancake", externalId: "tt_6711731671916708866" })).toBe("TikTok");
   expect(channelName({ channel: "pancake", externalId: "1487628587763358" })).toBe("Facebook");
   expect(accountNoun({ channel: "pancake" })).toBe("Page");
+});
+
+it("nền tảng theo tiền tố mã page Pancake", () => {
+  const of = (externalId: string) => platformOf({ channel: "pancake", externalId });
+  expect(["123", "zl_1", "pzl_1", "tt_1", "ttm_1", "tts_1", "igo_1", "spo_1", "x_1"].map(of)).toEqual([
+    "facebook",
+    "zalo",
+    "zalo_personal",
+    "tiktok",
+    "tiktok",
+    "tiktok",
+    "instagram",
+    "shopee",
+    "other",
+  ]);
+});
+
+it("đang cuộn: thứ tự đứng yên, hội thoại có tin mới chỉ đếm, dòng tải thêm nối cuối", () => {
+  const a = conv(1);
+  const b = conv(2);
+  const c = conv(3);
+  const held = holdOrder([a, b]);
+  const now = "2026-11-26T04:00:00Z";
+  const got = heldRows(held, [{ ...b, lastMessageAt: now, unreadCount: 1 }, conv(9, { lastMessageAt: now }), a, c]);
+  expect(got.rows.map((r) => r.id)).toEqual([a.id, b.id, c.id]);
+  expect(got.rows[1]?.unreadCount).toBe(1);
+  expect(got.fresh).toBe(2);
 });

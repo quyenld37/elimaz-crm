@@ -64,19 +64,19 @@ func (h *handler) moveFilterOf(params gen.ListStockMovesParams) (f queries.MoveF
 	return f, err
 }
 
-// moveRead đặt phạm vi kho của người gọi vào f (warehouse không có quyền → 403) rồi đọc trong cùng transaction.
-func (h *handler) moveRead(ctx context.Context, f *queries.MoveFilter, warehouse gen.OptUUID,
+// moveRead đặt phạm vi kho mà người gọi có quyền perm vào f (warehouse không có quyền → 403) rồi đọc trong cùng transaction.
+func (h *handler) moveRead(ctx context.Context, f *queries.MoveFilter, warehouse gen.OptUUID, perm identity.Permission,
 	read func(pgx.Tx, moveAccess) error,
 ) error {
 	return h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
-		if f.Scope.AllWarehouses, f.Scope.WarehouseIDs, err = invListScope(u, warehouse); err != nil {
+		if f.Scope.AllWarehouses, f.Scope.WarehouseIDs, err = invListScope(u, warehouse, perm); err != nil {
 			return err
 		}
 		return read(tx, moveAccessOf(u))
 	})
 }
 
-// ListStockMoves (GET /api/v1/inventory/moves, inventory.read): không có warehouseId → mọi kho người gọi được xem; có
+// ListStockMoves (GET /api/v1/inventory/moves, inventory.documents.read): không có warehouseId → mọi kho người gọi được xem; có
 // warehouseId mà không có quyền ở kho đó → 403.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -86,7 +86,7 @@ func (h *handler) ListStockMoves(ctx context.Context, params gen.ListStockMovesP
 		return nil, err
 	}
 	page := &gen.StockMovePage{}
-	if err := h.moveRead(ctx, &f, params.WarehouseId, func(tx pgx.Tx, access moveAccess) error {
+	if err := h.moveRead(ctx, &f, params.WarehouseId, permDocRead, func(tx pgx.Tx, access moveAccess) error {
 		rows, next, total, err := queries.StockMoves(ctx, tx, f)
 		if err != nil {
 			return err //nolint:wrapcheck // đã bọc ở queries
@@ -105,14 +105,15 @@ func (h *handler) ListStockMoves(ctx context.Context, params gen.ListStockMovesP
 	return page, nil
 }
 
-// GetStockMove (GET /api/v1/inventory/moves/{key}, inventory.read ở kho của phiếu): phiếu ở kho khác → 404 như không có.
+// GetStockMove (GET /api/v1/inventory/moves/{key}, inventory.documents.detail ở kho của phiếu): phiếu ở kho khác → 404 như
+// không có.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetStockMove(ctx context.Context, params gen.GetStockMoveParams) (gen.GetStockMoveRes, error) {
 	var out *gen.StockMoveDetail
 	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) error {
 		var scope queries.StockScope
-		scope.AllWarehouses, scope.WarehouseIDs = readableWarehouses(u, permInvRead)
+		scope.AllWarehouses, scope.WarehouseIDs = readableWarehouses(u, permDocDetail)
 		m, lines, err := queries.StockMoveByKey(ctx, tx, scope, params.Key)
 		if err != nil {
 			return err //nolint:wrapcheck // đã bọc ở queries
@@ -133,7 +134,7 @@ func (h *handler) GetStockMove(ctx context.Context, params gen.GetStockMoveParam
 	return out, nil
 }
 
-// ListStockMoveLines (GET /api/v1/inventory/move-lines, inventory.read): phạm vi kho, ẩn giá, ẩn tên khách như
+// ListStockMoveLines (GET /api/v1/inventory/move-lines, inventory.move_lines.read): phạm vi kho, ẩn giá, ẩn tên khách như
 // ListStockMoves.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -153,7 +154,7 @@ func (h *handler) ListStockMoveLines(ctx context.Context, params gen.ListStockMo
 		f.ProductID = &id
 	}
 	page := &gen.StockMoveLinePage{}
-	if err := h.moveRead(ctx, &f.MoveFilter, params.WarehouseId, func(tx pgx.Tx, access moveAccess) error {
+	if err := h.moveRead(ctx, &f.MoveFilter, params.WarehouseId, permMoveLinesRead, func(tx pgx.Tx, access moveAccess) error {
 		rows, next, total, err := queries.StockMoveLines(ctx, tx, f)
 		if err != nil {
 			return err //nolint:wrapcheck // đã bọc ở queries

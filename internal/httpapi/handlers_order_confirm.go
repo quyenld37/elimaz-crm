@@ -38,7 +38,7 @@ func (h *handler) ApproveOrderDiscount(ctx context.Context, req *gen.VersionRequ
 	})
 }
 
-// SetOrderPending (POST /api/v1/orders/{id}/pending, order.confirm): đặt hoặc bỏ (không gửi reason) lý do chờ khách,
+// SetOrderPending (POST /api/v1/orders/{id}/pending, order.cancel): đặt hoặc bỏ (không gửi reason) lý do chờ khách,
 // hết hàng của đơn new.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)

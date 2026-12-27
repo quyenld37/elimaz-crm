@@ -101,7 +101,10 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
 - **Chuyển động:** 150–200ms khi mở, đóng. Không nảy.
 - **Biểu tượng:** Lucide, đi kèm chữ. Không có gì chỉ hiện khi trỏ chuột. Không phím tắt.
 - **Điện thoại (dưới 768):** thẻ thay bảng, chi tiết mở ngăn kéo từ dưới. Không cuộn ngang cả trang.
+- **Kho hàng, dưới 1000px:** danh sách phiếu, kiểm kho đã đổi sang thẻ, vì menu trái còn mở thì bảng bị che cột tiền (chủ shop chốt 25/12/2026).
 - **Máy tính:** hẹp lại thì bỏ cột ít dùng trước, không bóp chữ.
+- **Danh sách cao vừa màn (máy tính):** khối ngoài cùng dùng `md:h-0 md:grow`, không `md:h-svh`; băng "Mất kết nối" hiện
+  thì bảng co lại, chân bảng vẫn thấy.
 
 ## 4. Nhanh và rõ
 
@@ -137,6 +140,9 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
 - Từ dùng: Đơn, Khách, Hãng vận chuyển, Vận đơn, Thu hộ (COD), Hoàn, CTV.
 - Ảnh chụp, mẫu dùng khách giả (repo công khai).
 
+- **Hộp chat:** nền khung tin `muted`; tin khách nền trắng có viền, tin shop xanh nhạt; chữ giờ trên nền này dùng `foreground-mid`.
+  Logo nền tảng lấy từ `shared/PlatformIcon` (hình Simple Icons, màu `channel-*`), không tự vẽ, không dùng chữ viết tắt.
+
 ## 6. Mảnh dùng chung
 
 - Nút, ô, menu, tab, hộp thoại, bảng: `@/components/ui`, lấy bằng `npx shadcn add`, không sửa tay.
@@ -149,4 +155,7 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
   `Money`, `Thumb`, `StatusBadge`, `LoadingLines`, `EmptyBlock`, `ErrorBlock`). Vỏ và menu: `src/shell/Layout.tsx`.
   Màn mẫu để làm theo: Đơn hàng (`src/screens/don/OrderList.tsx`, `OrderDetail.tsx`). Chưa đẹp hoặc chưa hợp thì sửa khung, không vá ở màn.
 - Danh sách, popup, mục khóa, tiền, quyền: cũng lấy từ `src/shared/khung`, bảng "Cần gì, dùng gì" ở `docs/plan/tong.md`.
-- Lint chặn ba thứ: thẻ viết tay đã có trong shadcn, mã màu viết ngoài theme, và nhập từ thư mục màn khác.
+- Ngày, giờ: `DateField`, `DateTimeField` của `shared/khung` (lịch shadcn). Không dùng `<Input type="date">`, `datetime-local`, `time`: vỏ
+  là shadcn nhưng lịch là của trình duyệt, mỗi máy một kiểu (chủ shop 27/12/2026).
+- Lint chặn bốn thứ: thẻ viết tay đã có trong shadcn, `type` mượn ô của trình duyệt (ngày, giờ, ô tích, ô tròn, màu, thanh kéo), mã màu viết
+  ngoài theme, và nhập từ thư mục màn khác.

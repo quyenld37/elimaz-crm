@@ -5,5 +5,5 @@ import { routeRows } from "../../app/routeTestkit";
 import { screens } from "./route";
 
 it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order", () => {
-  expect(routeRows(screens)).toEqual([["/nhap-excel", "Nhập Excel", "Sản phẩm", "catalog.import", false, [], 30]]);
+  expect(routeRows(screens)).toEqual([["/nhap-excel", "Nhập Excel", "Sản phẩm", "catalog.import", true, [], 30]]);
 });

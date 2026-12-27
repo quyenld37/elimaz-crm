@@ -18,7 +18,7 @@ func TestReportsBestSellers(t *testing.T) {
 	staff, keys := testkit.OpenStaff(t), cfaccesstest.AccessKeyServer(t)
 	tenant := staff.Tenant(t, "A")
 	sc := reportseed.NineOrders(reportseed.New(t, staff.Owner, tenant), "2026-11-10")
-	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read"}, "all", "")
+	staff.Grant(t, tenant, staff.User(t, tenant, "banhang@elimaz.test", "active"), []string{"report.sales.read", "report.best_sellers.read"}, "all", "")
 	staff.Grant(t, tenant, staff.User(t, tenant, "kho@elimaz.test", "active"), []string{"report.inventory.read"}, "all", "")
 	srv := testServer(t, staff, keys, 0)
 	path := bestSellersPath

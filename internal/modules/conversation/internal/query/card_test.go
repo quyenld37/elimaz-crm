@@ -111,6 +111,39 @@ func TestCustomerCard(t *testing.T) {
 	}
 }
 
+// [HC-2, PQ-5] Giới hạn xem đơn áp cho cả ba khối đơn của thẻ khách: chỉ đơn từ mốc since hiện ra.
+func TestCard_OrderView(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	u := e.user("gioi-han@elimaz.test", e.pageA, "conversation.read", "order.read")
+	a := e.customer("Chị Hoa", "0903334444")
+	id := e.conv(conv{page: e.pageA, customer: a})
+	since := time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
+	want := map[string]uuid.UUID{}
+	for i, status := range []string{"new", "confirmed", "draft"} {
+		e.order(a, fmt.Sprintf("DH100000%d", i), status, 100000, since.Add(-time.Hour))
+		want[status] = e.order(a, fmt.Sprintf("DH200000%d", i), status, 100000, since.Add(time.Hour))
+	}
+	var c conversation.Card
+	if err := e.read(func(tx pgx.Tx) (err error) {
+		if _, err := tx.Exec(t.Context(), `SELECT set_config('app.order_view', $1, true)`,
+			`{"since":"`+since.Format(time.RFC3339)+`"}`); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		c, err = conversation.CustomerCard(t.Context(), tx, u, id)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for status, got := range map[string][]conversation.CardOrder{
+		"new": c.UnconfirmedOrders, "confirmed": c.RecentOrders, "draft": c.OpenDrafts,
+	} {
+		if len(got) != 1 || got[0].ID != want[status] {
+			t.Errorf("khối %s = %+v, muốn đúng đơn %s", status, got, want[status])
+		}
+	}
+}
+
 // [HC-2] Quyền trên thẻ khách: thiếu customer.read → không SĐT, không gợi ý gộp, chỉ số bằng 0 (tên, cờ không liên hệ
 // vẫn có); thiếu order.read → không đơn chưa xác nhận, đơn gần đây, đơn nháp. Hai quyền độc lập nhau.
 func TestCard_Permissions(t *testing.T) {

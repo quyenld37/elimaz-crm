@@ -9,7 +9,7 @@ import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { ErrorBlock, LoadingLines, Section, failToast, formatDateTime, usePerms } from "../../shared/khung";
+import { ErrorBlock, LoadingLines, Section, failToast, formatDateTime, usePerms, PERM } from "../../shared/khung";
 
 // Ghi chú đang gõ dở của từng khách, giữ trong bộ nhớ tab để đóng nhầm không mất.
 const drafts = new Map<string, string>();
@@ -57,7 +57,7 @@ export function CustomerNotes({ c }: { c: Customer }) {
   const notes = timeline.data?.pages.flatMap((p) => p.items).filter((t) => t.kind === "note") ?? [];
   return (
     <Section title="Ghi chú" className="flex flex-col gap-4">
-      {can("customer.write") && c.deletedAt === undefined && (
+      {can(PERM.customerUpdate) && c.deletedAt === undefined && (
         <div className="flex flex-col gap-2">
           <Textarea
             aria-label="Thêm ghi chú"

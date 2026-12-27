@@ -12,8 +12,8 @@ import (
 	"elimaz.com.vn/crm/internal/modules/order"
 )
 
-// TestCreate_ConcurrentReservations (rapid): 2–6 người tạo đơn (Writer.Create) đồng thời, tập dòng (có giảm dòng) và
-// tồn ngẫu nhiên → với mỗi biến thể, held bằng tổng số lượng các đơn tạo được; không lúc nào held > on_hand − damaged −
+// TestCreate_ConcurrentReservations (rapid): 2–6 người tạo đơn kênh web (Writer.Create) đồng thời, tập dòng (có giảm
+// dòng) và tồn ngẫu nhiên → với mỗi biến thể, held bằng tổng số lượng các đơn tạo được; không lúc nào held > on_hand − damaged −
 // in_transit; đơn bị từ chối chỉ vì thiếu hàng; mọi đơn tạo được đã qua trigger tổng tiền lúc commit và có
 // grand_total = Σ net + phí.
 func TestCreate_ConcurrentReservations(t *testing.T) {
@@ -28,6 +28,7 @@ func TestCreate_ConcurrentReservations(t *testing.T) {
 		for i := range inputs {
 			lines := rapid.SliceOfNDistinct(rapid.SampledFrom(vs), 1, len(vs), func(v uuid.UUID) uuid.UUID { return v }).Draw(rt, "lines")
 			in := e.m2Input(rapid.Int64Range(0, 50000).Draw(rt, "fee"))
+			in.Channel = order.ChannelWeb
 			for _, v := range lines {
 				in.Lines = append(in.Lines, ln(v, rapid.Int32Range(1, 3).Draw(rt, "qty"), rapid.Int64Range(0, 1).Draw(rt, "discount")))
 			}

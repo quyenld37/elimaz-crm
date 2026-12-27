@@ -476,7 +476,10 @@ const vnDayStart = `(date_trunc('day', now() AT TIME ZONE 'Asia/Ho_Chi_Minh') AT
 // placedIDs: đơn lên hôm nay = có dòng lịch sử sang new/confirmed từ rỗng/nháp (Task 227), đọc thẳng bảng gốc (dòng
 // tạo đơn ở bảng gốc ghi from_status NULL; chỉ view đổi thành chuỗi rỗng).
 const placedIDs = `SELECT DISTINCT order_id FROM ord.order_status_history
-	WHERE to_status IN ('new', 'confirmed') AND coalesce(from_status, '') IN ('', 'draft') AND occurred_at >= ` + vnDayStart
+	WHERE to_status IN ('new', 'confirmed') AND coalesce(from_status, '') IN ('', 'draft') AND occurred_at >= ` + vnDayStart + saleOrder
+
+// saleOrder: đơn trả hàng là một đơn riêng (ADR-52, mục 7), báo cáo không đếm nó là đơn bán.
+const saleOrder = ` AND order_id NOT IN (SELECT id FROM ord.orders WHERE order_type = 'customer_return')`
 
 // rawCounts đếm trực tiếp trên bảng gốc, không qua view hay mã của reporting.
 type rawCounts struct {
@@ -500,8 +503,8 @@ func (c *reportsRun) raw() rawCounts {
 		q(&r.placed, `SELECT count(*) FROM (`+placedIDs+`) p`)
 		q(&r.active, `SELECT count(*) FROM ord.orders o WHERE o.status <> 'cancelled' AND o.id IN (`+placedIDs+`)`)
 		q(&r.cancelled, `SELECT count(*) FROM ord.orders o WHERE o.status = 'cancelled' AND o.id IN (`+placedIDs+`)`)
-		q(&r.delivered, `SELECT count(DISTINCT order_id) FROM ord.order_status_history WHERE to_status = 'delivered' AND occurred_at >= `+vnDayStart)
-		q(&r.returned, `SELECT count(DISTINCT order_id) FROM ord.order_status_history WHERE to_status = 'returned' AND occurred_at >= `+vnDayStart)
+		q(&r.delivered, `SELECT count(DISTINCT order_id) FROM ord.order_status_history WHERE to_status = 'delivered' AND occurred_at >= `+vnDayStart+saleOrder)
+		q(&r.returned, `SELECT count(DISTINCT order_id) FROM ord.order_status_history WHERE to_status = 'returned' AND occurred_at >= `+vnDayStart+saleOrder)
 		q(&r.goodsActive, `SELECT coalesce(sum(i.net_amount), 0)::bigint FROM ord.order_items i JOIN ord.orders o ON o.id = i.order_id
 			WHERE o.status <> 'cancelled' AND o.id IN (`+placedIDs+`)`)
 		q(&r.pendingConfirm, `SELECT count(*) FROM ord.orders WHERE status = 'new'`)
@@ -557,7 +560,7 @@ func TestReportsGolden(t *testing.T) {
 
 	// Người chỉ có report.sales.read trên P1.
 	c.staff.Grant(t, c.s.tenant, c.staff.User(t, c.s.tenant, "p1@elimaz.test", "active"),
-		[]string{"report.sales.read"}, "page", p1.String())
+		[]string{"report.sales.read", "report.revenue.read"}, "page", p1.String())
 	p1Token := c.s.keys.Sign(cfaccesstest.AccessClaims{Email: "p1@elimaz.test", AUD: stackAUD, MFA: []string{"mfa"}})
 	p1Dash := c.getAs(p1Token, "/api/v1/reports/sales/dashboard?"+q, http.StatusOK)
 	expectSubset(t, "tổng quan của người chỉ có P1", p1Dash, g["dashboardP1"])

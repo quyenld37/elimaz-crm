@@ -9,16 +9,16 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 
 /** Giá trị sau khi ngừng đổi 250ms. */
-export function useDebounced<T>(value: T): T {
+export function useDebounced<T>(value: T, ms = 250): T {
   const [v, setV] = useState(value);
   useEffect(() => {
     const t = setTimeout(() => {
       setV(value);
-    }, 250);
+    }, ms);
     return () => {
       clearTimeout(t);
     };
-  }, [value]);
+  }, [value, ms]);
   return v;
 }
 
@@ -91,7 +91,8 @@ export function Suggest<T>({
         )}
         <PopoverContent
           align="start"
-          className="w-(--radix-popover-trigger-width) min-w-72 p-1"
+          // Vừa đóng là ẩn (không dùng invisible, bị trễ theo duration): chữ đã bị xóa, khung đang mờ dần sẽ nháy câu 'không khớp ""'.
+          className={cn("w-(--radix-popover-trigger-width) min-w-72 p-1", !open && "hidden")}
           onOpenAutoFocus={(e) => {
             e.preventDefault();
           }}

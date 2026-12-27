@@ -20,6 +20,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   internal: "Hệ thống gặp lỗi, chưa làm được. Thử lại sau ít phút",
   invalid_input: "Có ô nhập chưa đúng. Kiểm tra lại các ô được đánh dấu",
   job_state_conflict: "Việc nền đã đổi trạng thái. Tải lại để xem trạng thái mới",
+  login_failed: "Tên đăng nhập hoặc mật khẩu không đúng",
+  login_required: "Phiên đã hết, đăng nhập lại để tiếp tục",
   mfa_required: "Cần đăng nhập lại có bước xác minh thứ hai",
   not_found: "Không tìm thấy, có thể đã bị xóa",
   not_implemented: "Chức năng này chưa có",
@@ -33,12 +35,13 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // Nhân viên và vai trò
   cannot_modify_self: "Bạn không thể sửa quyền hay khóa chính mình",
   email_taken: "Email này đã có trong hệ thống",
-  grant_exceeds_actor: "Bạn không thể cấp quyền mà chính bạn không có",
+  function_locked: "Dòng này chưa mở, không tích được. Tải lại trang để xem bảng mới",
+  grant_exceeds_actor: "Vượt quá quyền của bạn: chỉ đổi được quyền và kho mà chính bạn đang có",
   last_owner: "Phải còn ít nhất một Chủ đang hoạt động",
-  owner_role_locked: "Vai trò Chủ luôn có đủ mọi quyền, không sửa được",
+  owner_role_locked: "Tài khoản chủ luôn đủ quyền: không khóa, không đổi nhóm, kho hay quyền được",
   role_archived: "Vai trò đã lưu trữ, không gán được",
-  role_in_use: "Vai trò đang được gán cho nhân viên, gỡ ra trước rồi mới lưu trữ",
   role_name_taken: "Đã có vai trò cùng tên",
+  roles_fixed: "Danh sách nhóm quyền là cố định, không thêm hay lưu trữ được",
   unknown_permission: "Có quyền không còn trong hệ thống. Tải lại trang",
   ip_not_allowed: "Máy gọi không nằm trong dải IP được phép của khóa",
   permission_not_allowed_for_key: "Khóa cho website chỉ nhận các quyền web.*",
@@ -125,6 +128,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   exchange_credit_pending:
     "Đơn đổi chưa có phiếu cấn trừ tiền món trả. Chờ vài giây rồi gửi lại; chờ lâu mà chưa có thì tích Gửi không cấn trừ (khách trả đủ COD, tiền món trả hoàn qua Nghĩa vụ hoàn)",
   create_in_progress: "Đang gửi hãng hoặc chưa rõ hãng đã tạo vận đơn. Chờ kết quả hoặc xử lý mục Không rõ trước",
+  source_order_not_found: "Đơn gốc không còn, không sao chép được",
   order_not_deletable: "Bạn không thể xóa đơn hàng đang chuyển, thành công hoặc đã chuyển hoàn",
   order_not_shippable: "Đơn chưa ở trạng thái gửi hãng được (phải Đã xác nhận và chưa có vận đơn)",
   payment_exceeds_total: "Tổng tiền đã thu sẽ vượt tổng đơn. Kiểm lại số tiền",
@@ -139,6 +143,9 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   shipment_return_requested: "Đã có yêu cầu hoàn đang chờ hãng hoặc hãng đã nhận. Tải lại trang",
   statement_changed: "Bảng kê vừa được người khác thay đổi. Tải lại rồi chốt lại",
   statement_duplicate: "Tệp bảng kê này đã được nhập trước đó",
+  print_template_keyword: "Mẫu in có từ khóa sai, đặt sai chỗ hoặc phần lặp chưa đóng. Sửa từ khóa rồi lưu lại",
+  print_template_unsafe: "Mẫu in có phần không được phép (mã chạy, ảnh từ ngoài, kiểu chữ lạ) hoặc thẻ chưa đóng",
+  print_template_too_long: "Mẫu in dài quá 100 KB. Bỏ bớt nội dung hoặc dùng ảnh nhỏ hơn",
   tracking_code_conflict: "Mã vận đơn của hãng đã dùng cho vận đơn khác",
   // Chiến dịch giảm giá web
   campaign_running: "Chiến dịch đang bật. Tạm dừng trước rồi mới sửa hoặc xóa",
@@ -146,6 +153,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   preview_required: "Cần xem trước giá của bản hiện tại (hoặc xem lại vì hàng đã đổi) rồi mới bật",
   // Đợt mã của website
   batch_conflict: "Đã có lô mã cùng tên với điều khoản khác",
+  batch_managed_by_website: "Đợt mã do website tạo, không sửa hay xóa ở đây được",
   // Đơn web
   coupon_invalid: "Mã giảm giá không dùng được cho đơn này",
   item_unavailable: "Có sản phẩm đã ngừng bán trên website",
@@ -160,6 +168,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
     "Cài đặt quà chưa đúng: mệnh giá 10.000–1.000.000 (bước 1.000), đơn tối thiểu tới 100.000.000, phát trước 0–30 ngày, hạn 1–60 ngày, đăng ký trước 0–120 ngày",
   carrier_not_on_web: "Hãng này chưa bật hiện trên website hoặc đang tạm dừng. Bật hãng trước rồi mới chọn ưu tiên",
   last_web_carrier: "Phải còn ít nhất một hãng hiện trên website. Bật hãng khác trước rồi mới tắt hãng này",
+  too_many_fee_rules: "Tối đa 100 dòng phí ship. Xóa bớt dòng không dùng rồi thêm lại",
   web_orders_paused: "ELIMAZ đang tạm dừng nhận đơn trên website. Mở lại ở màn Nhận đơn web",
   shipping_carrier_unavailable: "Hãng giao khách chọn không còn giao trên website. Khách cần chọn lại cách giao",
   shipping_fee_mismatch: "Phí giao khách chọn không khớp báo phí hiện tại. Khách cần xem lại phí giao",
@@ -300,6 +309,20 @@ export const COUPON_REASON_MESSAGES: Readonly<Record<string, string>> = {
 };
 
 /** Lỗi API có mã (thân {"error", "request_id", ...}). code rỗng khi thân không đúng dạng (ví dụ 502 của cổng vào). */
+const forbiddenListeners = new Set<() => void>();
+
+/** Nghe mọi lệnh ghi bị máy chủ từ chối 403 (quyền đổi giữa chừng): vỏ tải lại /api/v1/me. Trả hàm hủy. */
+export function onForbidden(fn: () => void): () => void {
+  forbiddenListeners.add(fn);
+  return () => {
+    forbiddenListeners.delete(fn);
+  };
+}
+
+export function emitForbidden(): void {
+  for (const fn of forbiddenListeners) fn();
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;

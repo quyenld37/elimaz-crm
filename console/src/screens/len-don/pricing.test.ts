@@ -1,5 +1,5 @@
 // Tính tiền trước trên màn Lên đơn (kế hoạch M2 Task M2-27): cùng thuật toán với internal/modules/order/internal/pricing
-// (Task M2-07), kiểm bằng đúng tệp vector Go dùng (testdata/vectors.json, 200 bộ).
+// (Task M2-07), kiểm bằng đúng tệp vector Go dùng (testdata/vectors.json, 203 bộ).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -20,8 +20,8 @@ function vectors(): Vector[] {
 describe("vector chung với Go", () => {
   const vs = vectors();
 
-  it("có đúng 200 bộ", () => {
-    expect(vs).toHaveLength(200);
+  it("có đúng 203 bộ", () => {
+    expect(vs).toHaveLength(203);
   });
 
   it.each(vs.map((v, i) => [i, v] as const))("bộ %i cho đúng từng con số", (_i, v) => {

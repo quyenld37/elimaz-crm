@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
+	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory/invtest"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
@@ -290,6 +292,109 @@ func TestLiveClaimsAPI_ContextAndComments(t *testing.T) {
 	}
 	if w := e.send(http.MethodGet, "/api/v1/live-sessions/"+e.session.String()+"/comments", liveOther, ""); w.Code != http.StatusNotFound {
 		t.Errorf("Page khác: %d", w.Code)
+	}
+}
+
+// Giới hạn xem đơn (PQ-5): comment người khác đã chốt vẫn hiện là đã chốt, có tên người chốt, không có mã, số đơn; không nằm
+// trong lọc chưa chốt; chốt lần nữa → 409 comment_claimed kèm tên, không kèm đơn. Người chốt vẫn thấy đơn của mình.
+func TestLiveClaimsAPI_OrderView(t *testing.T) {
+	t.Parallel()
+	e := newLiveClaimAPIEnv(t)
+	const limited = "live-gioi-han@elimaz.test"
+	id := e.staff.User(t, e.tenant, limited, "active")
+	e.staff.Grant(t, e.tenant, id, []string{"live.operate", "conversation.read"}, "page", e.page.String())
+	e.staff.Grant(t, e.tenant, id, []string{"order.create", "order.update", "order.read"}, "all", "")
+	v := e.variant(5)
+	c := e.comment("Lan", "u1", "lấy 1 cái", time.Now().Add(-time.Minute).UTC())
+	made := mustOK(t, "chốt", e.send(http.MethodPost, claimPath(c), liveOp, claimBody(v, 1, `,"askAddress":false`)), http.StatusCreated)
+	orderID, code := fmt.Sprint(made["orderId"]), fmt.Sprint(made["orderCode"])
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		return identity.PutViewLimits(t.Context(), tx, id, 0, identity.ViewLimits{OwnOrders: true})
+	})
+	comments := "/api/v1/live-sessions/" + e.session.String() + "/comments"
+	claimOf := func(email string) map[string]any {
+		t.Helper()
+		items, _ := mustOK(t, "comment", e.send(http.MethodGet, comments, email, ""), http.StatusOK)["items"].([]any)
+		if len(items) != 1 {
+			t.Fatalf("%s: %d comment, muốn 1", email, len(items))
+		}
+		claim, _ := items[0].(map[string]any)["claim"].(map[string]any)
+		return claim
+	}
+	hidden := claimOf(limited)
+	by, _ := hidden["by"].(map[string]any)
+	if by["name"] != "An" || hidden["orderCode"] != "" || hidden["orderId"] != uuid.Nil.String() {
+		t.Errorf("người bị giới hạn: ghi nhận %v, muốn có tên An, không có đơn", hidden)
+	}
+	if own := claimOf(liveOp); own["orderId"] != orderID || own["orderCode"] != code {
+		t.Errorf("người chốt: %v, muốn đơn %s", own, code)
+	}
+	if items, _ := mustOK(t, "chưa chốt", e.send(http.MethodGet, comments+"?unhandledOnly=true", limited, ""), http.StatusOK)["items"].([]any); len(items) != 0 {
+		t.Errorf("lọc chưa chốt vẫn có comment đã chốt: %v", items)
+	}
+	again := e.send(http.MethodPost, claimPath(c), limited, claimBody(v, 1, `,"askAddress":false`))
+	if b := decodeJSON(t, again); again.Code != http.StatusConflict || b["error"] != "comment_claimed" || b["claimedBy"] != "An" ||
+		b["orderId"] != nil || b["orderCode"] != nil {
+		t.Errorf("chốt lần nữa: %d %v", again.Code, b)
+	}
+}
+
+// Giới hạn xem đơn (PQ-5): khách đã có nháp do An chốt; người chỉ thấy đơn mình tạo chốt comment khác của khách → vẫn 409
+// open_draft_exists, không kèm nháp của An, không thêm đơn; bối cảnh không có nháp đó; forceNew → tạo được, và nháp của
+// mình thì hiện. An cũng chỉ thấy nháp của mình.
+func TestLiveClaimsAPI_OrderViewOpenDraft(t *testing.T) {
+	t.Parallel()
+	e := newLiveClaimAPIEnv(t)
+	const limited = "live-nhap-an@elimaz.test"
+	id := e.staff.User(t, e.tenant, limited, "active")
+	e.staff.Grant(t, e.tenant, id, []string{"live.operate", "conversation.read"}, "page", e.page.String())
+	e.staff.Grant(t, e.tenant, id, []string{"order.create", "order.update", "order.read"}, "all", "")
+	v, cust := e.variant(5), livetest.Customer(t, e.staff, e.tenant, "Lan")
+	comment := func(ext string) uuid.UUID {
+		return livetest.LiveComment(t, e.staff, e.tenant, e.page, cust, "lv-http", "u1", ext, "lấy 1 cái", time.Now().Add(-time.Minute).UTC()).ID
+	}
+	c1, c2, c3 := comment("cm-1"), comment("cm-2"), comment("cm-3")
+	noAsk := claimBody(v, 1, `,"askAddress":false`)
+	made := mustOK(t, "An chốt", e.send(http.MethodPost, claimPath(c1), liveOp, noAsk), http.StatusCreated)
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		return identity.PutViewLimits(t.Context(), tx, id, 0, identity.ViewLimits{OwnOrders: true})
+	})
+	refused := func(name, email string, c uuid.UUID, want ...any) {
+		t.Helper()
+		w := e.send(http.MethodPost, claimPath(c), email, noAsk)
+		b := decodeJSON(t, w)
+		if w.Code != http.StatusConflict || b["error"] != "open_draft_exists" {
+			t.Errorf("%s: %d %s, muốn 409 open_draft_exists", name, w.Code, w.Body)
+		}
+		drafts, _ := b["drafts"].([]any)
+		checkDrafts(t, name, drafts, want)
+	}
+	inContext := func(name string, want ...any) {
+		t.Helper()
+		b := mustOK(t, name, e.send(http.MethodGet, "/api/v1/live-comments/"+c2.String()+"/context", limited, ""), http.StatusOK)
+		drafts, _ := b["openDrafts"].([]any)
+		checkDrafts(t, name, drafts, want)
+	}
+	refused("bị giới hạn", limited, c2)
+	inContext("bối cảnh")
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM ord.orders`); n != 1 {
+		t.Fatalf("có %d đơn, muốn 1", n)
+	}
+	own := mustOK(t, "forceNew", e.send(http.MethodPost, claimPath(c2), limited, claimBody(v, 1, `,"askAddress":false,"forceNew":true`)), http.StatusCreated)
+	inContext("bối cảnh sau forceNew", own["orderId"])
+	refused("bị giới hạn, đã có nháp của mình", limited, c3, own["orderId"])
+	refused("An", liveOp, c3, made["orderId"])
+}
+
+func checkDrafts(t *testing.T, name string, drafts, want []any) {
+	t.Helper()
+	got := make([]any, 0, len(drafts))
+	for _, d := range drafts {
+		m, _ := d.(map[string]any)
+		got = append(got, m["orderId"])
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("%s: nháp %v, muốn %v", name, got, want)
 	}
 }
 

@@ -1,9 +1,21 @@
 // Dữ liệu dùng chung của màn Đơn: khóa truy vấn theo chủ đề realtime order.changed (src/app/queryClient.ts), nguồn
 // đơn. Truy vấn của một đơn mang meta realtimeEntity để báo hiệu của đơn khác không tải lại nó.
 import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
-import { getOrder, getOrderSettings, getOrderTimeline, getReturn, listTrafficSources, searchVariants } from "../../api";
+import {
+  getOrder,
+  getOrderSettings,
+  getOrderTimeline,
+  getReturn,
+  listWarehouses,
+  searchVariants,
+  type Order,
+} from "../../api";
 import { unwrap } from "../../app/errors";
-import { queryKey, type RealtimeMeta } from "../../app/queryClient";
+import { TOPICS, queryKey, type RealtimeMeta } from "../../app/queryClient";
+import { usePerms } from "../../shared/khung";
+import { useSourceList } from "../../shared/sources";
+import type { ScopedOrder } from "./pendingApi";
+
 /** Chủ đề realtime của đơn (cùng chữ với máy chủ). */
 export const ORDER_TOPIC = "order.changed";
 
@@ -18,23 +30,44 @@ export function useTimeline(id: string) {
     queryFn: () => unwrap(getOrderTimeline({ path: { id } })),
   });
 }
-/** Tồn của từng món trong đơn, cùng thứ tự với items. */
-export function useItemStock(items: readonly { sku: string }[]) {
+/** Kho để xem số bán được: kho của đơn, đơn mới thì kho đầu tiên đang dùng. Không có quyền xem kho → undefined. */
+export function useOrderWarehouse(o: Pick<Order, "warehouseId"> | undefined): string | undefined {
+  const canStock = usePerms().can("inventory.read");
+  const q = useQuery({
+    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    enabled: canStock && o?.warehouseId === undefined,
+    queryFn: () => unwrap(listWarehouses()),
+  });
+  if (!canStock) return undefined;
+  return o?.warehouseId ?? q.data?.find((w) => w.status === "active")?.id;
+}
+
+/** Tồn ở kho warehouse của từng món trong đơn, cùng thứ tự với items. Không xem được sản phẩm thì không hỏi. */
+export function useItemStock(items: readonly { sku: string }[], warehouse: string | undefined) {
+  const enabled = usePerms().can("catalog.read");
   return useQueries({
     queries: items.map((it) => ({
-      queryKey: queryKey("catalog.changed", "variant-search", it.sku, 5),
-      queryFn: () => unwrap(searchVariants({ query: { q: it.sku, limit: 5 } })),
+      queryKey: queryKey("catalog.changed", "variant-search", it.sku, 5, warehouse ?? ""),
+      queryFn: () =>
+        unwrap(
+          searchVariants({
+            query: { q: it.sku, limit: 5, ...(warehouse === undefined ? {} : { warehouseId: warehouse }) },
+          }),
+        ),
+      enabled,
     })),
   });
 }
 export const entityMeta = (id: string): RealtimeMeta => ({ realtimeEntity: id });
+
+export const fetchOrder = (id: string): Promise<ScopedOrder> => unwrap(getOrder({ path: { id } }));
 
 /** Một đơn; chỉ tải lại khi báo hiệu order.changed đúng đơn này. */
 export function useOrder(id: string) {
   return useQuery({
     queryKey: orderKey(id),
     meta: entityMeta(id),
-    queryFn: () => unwrap(getOrder({ path: { id } })),
+    queryFn: () => fetchOrder(id),
   });
 }
 
@@ -48,10 +81,7 @@ export function useReturn(orderId: string, returnId: string) {
 }
 
 export function useSources() {
-  const q = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "traffic-sources"),
-    queryFn: () => unwrap(listTrafficSources()),
-  });
+  const q = useSourceList();
   const items = q.data?.items ?? [];
   return {
     items,

@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,8 +18,10 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order/internal/pricing"
+	"elimaz.com.vn/crm/internal/modules/order/internal/state"
 	"elimaz.com.vn/crm/internal/modules/order/internal/store"
 	"elimaz.com.vn/crm/internal/platform/events"
+	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
 // Phiếu trả, đổi hàng, phiếu hoàn của hãng (kế hoạch M2, Task M2-22; 05 mục 2). M2 là chủ duy nhất của phiếu trả (Q-X2):
@@ -76,11 +80,16 @@ type ReturnLineInput struct {
 
 // CreateReturnInput là một phiếu khách trả (Kind customer_return) hoặc đổi hàng (exchange, Replacement bắt buộc: dòng
 // mới, địa chỉ, phí của đơn thay thế; người bán, khách là của đơn gốc, không mã giảm giá). Reason tối đa 500 ký tự.
+//
+// ReturnFee, RefundAmount (chỉ customer_return, ADR-52): phí trả hàng và số phải trả khách, mỗi số từ 0 tới tiền hàng
+// của các dòng trả; RefundAmount nil là tiền hàng trừ phí.
 type CreateReturnInput struct {
-	Kind        string
-	Lines       []ReturnLineInput
-	Reason      string
-	Replacement *CreateInput
+	Kind         string
+	Lines        []ReturnLineInput
+	Reason       string
+	Replacement  *CreateInput
+	ReturnFee    int64
+	RefundAmount *int64
 }
 
 // ReceiveLine là tình trạng của một dòng phiếu khi kho nhận: sellable | damaged | missing.
@@ -97,14 +106,25 @@ type ReturnItem struct {
 	RefundAmount    int64
 	// Sellable, Damaged, Missing: số lượng theo tình trạng khi kho nhận (M3-23); cả ba 0 khi chưa nhận.
 	Sellable, Damaged, Missing int
+	// Name, SKU, UnitPrice lúc mua; Discount: phần giảm của dòng đơn chia theo số trả; ProductID nil khi biến thể không còn.
+	Name, SKU           string
+	UnitPrice, Discount int64
+	VariantID           uuid.UUID
+	ProductID           *uuid.UUID
 }
 
-// Return là một phiếu trả kèm dòng (theo id). RefundAmount = tổng tiền hoàn của dòng.
+// Return là một phiếu trả kèm dòng (theo id). RefundAmount là số phải trả khách của cả phiếu (đã trừ phí; tiền hoàn của
+// dòng là tiền hàng). ReturnOrderID, ReturnOrderCode: đơn trả hàng sinh từ phiếu (ADR-52), chỉ phiếu khách trả có.
 type Return struct {
 	ID, OrderID                    uuid.UUID
 	Code, Kind, Status, Reason     string
 	ShipmentID, ReplacementOrderID *uuid.UUID
-	RefundAmount                   int64
+	RefundAmount, ReturnFee        int64
+	ReturnOrderID                  *uuid.UUID
+	ReturnOrderCode                string
+	OrderCode, CustomerName        string        // đơn gốc và tên khách gốc của nó
+	CustomerPhone                  logging.Phone // SĐT nhận của đơn gốc
+	CreatedBy                      *uuid.UUID
 	TrackingCode                   string // mã vận đơn của ShipmentID; chỉ tầng HTTP điền (đọc view fulfillment), "" là chưa có
 	Items                          []ReturnItem
 	ReceivedAt                     *time.Time
@@ -132,7 +152,8 @@ type ReturnReceived struct {
 // dòng bằng pricing.RefundFor (đơn vị cuối nhận phần lẻ, WAT31).
 // Phiếu requested, không đổi tồn, không đổi đơn gốc (AT14). exchange: tạo đơn thay thế bằng Create (OrderType
 // exchange, ReplacedReturnID, cùng khách, không mã) trong cùng tx, ghi replacement_order_id. Đầu vào sai, dòng không
-// thuộc đơn → ErrInvalidInput; không có đơn, đơn đã xóa → ErrNotFound.
+// thuộc đơn, phí hay số trả khách ngoài khoảng (refundOf) → ErrInvalidInput; không có đơn, đơn đã xóa → ErrNotFound; đơn
+// trả hàng → ErrInvalidTransition. customer_return sinh kèm đơn trả hàng (createReturnOrder, ADR-52).
 func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID, in CreateReturnInput,
 	a Actor, now time.Time,
 ) (Return, error) {
@@ -148,7 +169,11 @@ func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID u
 	if err != nil {
 		return Return{}, err
 	}
-	lines, total, err := priceReturnLines(b.items, b.prior, in.Lines)
+	lines, goods, err := priceReturnLines(b.items, b.prior, in.Lines)
+	if err != nil {
+		return Return{}, err
+	}
+	refund, err := refundOf(in, goods)
 	if err != nil {
 		return Return{}, err
 	}
@@ -156,21 +181,34 @@ func (w Writer) CreateReturn(ctx context.Context, tx pgx.Tx, sellerID, orderID u
 	if err != nil {
 		return Return{}, err
 	}
-	var replacement pgtype.UUID
-	if in.Kind == ReturnExchange {
-		rid, err := w.createReplacement(ctx, tx, sellerID, orderID, id, *in.Replacement, a, now)
-		if err != nil {
-			return Return{}, err
-		}
-		replacement = pgtype.UUID{Bytes: rid, Valid: true}
+	a.TenantID = b.order.TenantID
+	replacement, returnOrder, err := w.createLinkedOrder(ctx, tx, sellerID, orderID, id, in, lines, a, now)
+	if err != nil {
+		return Return{}, err
 	}
 	if err := q.InsertReturn(ctx, store.InsertReturnParams{
-		ID: id, Code: code, OrderID: orderID, Kind: in.Kind, Reason: in.Reason, RefundAmount: total,
-		ReplacementOrderID: replacement, CreatedBy: a.id(), Now: now,
+		ID: id, Code: code, OrderID: orderID, Kind: in.Kind, Reason: in.Reason, RefundAmount: refund,
+		ReturnFee: in.ReturnFee, ReplacementOrderID: replacement, ReturnOrderID: returnOrder, CreatedBy: a.id(), Now: now,
 	}); err != nil {
 		return Return{}, fmt.Errorf("ghi phiếu trả: %w", err)
 	}
 	return w.finishNewReturn(ctx, tx, q, b.order, id, lines)
+}
+
+// createLinkedOrder tạo đơn đi kèm phiếu mới returnID: phiếu đổi → đơn thay thế, phiếu khách trả → đơn trả hàng.
+func (w Writer) createLinkedOrder(ctx context.Context, tx pgx.Tx, sellerID, orderID, returnID uuid.UUID, in CreateReturnInput,
+	lines []pricedLine, a Actor, now time.Time,
+) (replacement, returnOrder pgtype.UUID, err error) {
+	if in.Kind == ReturnExchange {
+		id, err := w.createReplacement(ctx, tx, sellerID, orderID, returnID, *in.Replacement, a, now)
+		return pgtype.UUID{Bytes: id, Valid: true}, pgtype.UUID{}, err
+	}
+	src, err := Get(ctx, tx, sellerID, orderID)
+	if err != nil {
+		return replacement, returnOrder, err
+	}
+	id, err := w.createReturnOrder(ctx, tx, src, returnID, lines, a, now)
+	return pgtype.UUID{}, pgtype.UUID{Bytes: id, Valid: true}, err
 }
 
 // newReturnBase là đơn đã khóa cùng dòng đơn đã khóa và dòng của các phiếu chưa hủy, trước khi tạo phiếu.
@@ -317,7 +355,7 @@ func priceReturnLines(items []store.LockOrderItemsForReturnRow, prior []store.Re
 }
 
 // createReplacement tạo đơn thay thế của phiếu đổi returnID (đơn gốc orderID đã khóa): người bán, khách của đơn gốc;
-// kho, kênh, địa chỉ của đơn gốc khi in bỏ trống (mã giảm giá đã bị chặn ở checkReturnInput); ý định mặc định confirmed khi địa chỉ đủ tỉnh, xã, không thì new.
+// kho, kênh, Page, địa chỉ của đơn gốc khi in bỏ trống (mã giảm giá đã bị chặn ở checkReturnInput); ý định mặc định confirmed khi địa chỉ đủ tỉnh, xã, không thì new.
 func (w Writer) createReplacement(ctx context.Context, tx pgx.Tx, sellerID, orderID, returnID uuid.UUID,
 	in CreateInput, a Actor, now time.Time,
 ) (uuid.UUID, error) {
@@ -333,6 +371,9 @@ func (w Writer) createReplacement(ctx context.Context, tx pgx.Tx, sellerID, orde
 	}
 	if in.Channel == "" {
 		in.Channel = orig.Channel
+	}
+	if in.ChannelAccountID == nil { // thiếu thì người chỉ xem được Page đó thấy phiếu trả mà không thấy đơn đổi
+		in.ChannelAccountID = orig.ChannelAccountID
 	}
 	if in.ShipAddress == nil {
 		addr := orig.ShipAddress
@@ -423,15 +464,16 @@ func CarrierReturnFor(ctx context.Context, tx pgx.Tx, sellerID, shipmentID uuid.
 	return GetReturn(ctx, tx, sellerID, id)
 }
 
-// lockedReturn là phiếu đã khóa cùng đơn gốc (và đơn thay thế khi được yêu cầu) đã khóa.
+// lockedReturn là phiếu đã khóa cùng đơn gốc, đơn trả hàng nếu có (và đơn thay thế khi được yêu cầu) đã khóa.
 type lockedReturn struct {
 	q           *store.Queries
 	order       store.LockOrderRow
 	replacement *store.LockOrderRow
+	returnOrder *store.LockOrderRow
 	r           store.LockReturnRow
 }
 
-// lockReturn khóa đơn của phiếu returnID (withReplacement: cả đơn thay thế, hai đơn theo id tăng dần) rồi phiếu, và
+// lockReturn khóa đơn của phiếu returnID, đơn trả hàng (withReplacement: cả đơn thay thế), theo id tăng dần, rồi phiếu, và
 // so version của phiếu. Không có (hay của người bán khác) → ErrNotFound; version khác → ErrVersionConflict.
 func lockReturn(ctx context.Context, tx pgx.Tx, sellerID, returnID uuid.UUID, version int64, withReplacement bool,
 ) (lockedReturn, error) {
@@ -446,16 +488,22 @@ func lockReturn(ctx context.Context, tx pgx.Tx, sellerID, returnID uuid.UUID, ve
 	ids := []uuid.UUID{ref.OrderID}
 	if withReplacement && ref.ReplacementOrderID.Valid {
 		ids = append(ids, ref.ReplacementOrderID.Bytes)
-		slices.SortFunc(ids, func(x, y uuid.UUID) int { return bytes.Compare(x[:], y[:]) })
 	}
+	if ref.ReturnOrderID.Valid {
+		ids = append(ids, ref.ReturnOrderID.Bytes)
+	}
+	slices.SortFunc(ids, func(x, y uuid.UUID) int { return bytes.Compare(x[:], y[:]) })
 	for _, id := range ids {
 		o, err := lockOrder(ctx, l.q, sellerID, id)
 		if err != nil {
 			return l, err
 		}
-		if id == ref.OrderID {
+		switch id {
+		case ref.OrderID:
 			l.order = o
-		} else {
+		case uuid.UUID(ref.ReturnOrderID.Bytes):
+			l.returnOrder = &o
+		default:
 			l.replacement = &o
 		}
 	}
@@ -610,6 +658,9 @@ func (w Writer) CancelReturn(ctx context.Context, tx pgx.Tx, sellerID, returnID 
 		if err := setReturnStatus(ctx, l, ReturnCancelled, now); err != nil {
 			return err
 		}
+		if err := w.moveReturnOrder(ctx, tx, l, state.Cancelled, a, now); err != nil {
+			return err
+		}
 		if !cancelReplacement {
 			return nil
 		}
@@ -669,7 +720,7 @@ func GetReturn(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (Return, 
 	if err != nil {
 		return Return{}, fmt.Errorf("đọc phiếu trả: %w", err)
 	}
-	rs, err := withItems(ctx, q, []store.GetReturnRowRow{row})
+	rs, err := withItems(ctx, q, sellerID, []store.GetReturnRowRow{row})
 	if err != nil {
 		return Return{}, err
 	}
@@ -696,17 +747,23 @@ func ParseReturnCursor(s string) (ReturnCursor, error) {
 }
 
 // ReturnFilter là bộ lọc của ListReturns: Status, Kind rỗng là mọi giá trị; ShipmentIDs khác rỗng chỉ lấy phiếu của
-// các vận đơn đó (G11, Task 649: bên gọi tra từ mã vận đơn; nil là không lọc); After: trang sau; Limit ≤ 0 → 50, tối
-// đa 100.
+// các vận đơn đó (G11, Task 649: bên gọi tra từ mã vận đơn; nil là không lọc); CreatedFrom ≤ giờ tạo < CreatedTo; OrderID: đơn
+// gốc hay đơn trả của phiếu; Q: mã phiếu, mã đơn gốc, mã đơn trả, SĐT nhận (đủ hay đuôi từ 4 số), tên khách; PhoneHidden:
+// người gọi không được xem SĐT nên tìm bằng SĐT không ra phiếu nào; After: trang sau; Limit ≤ 0 → 50, tối đa 100.
 type ReturnFilter struct {
 	Status, Kind string
+	Q            string
+	PhoneHidden  bool
+	CreatedFrom  *time.Time
+	CreatedTo    *time.Time
+	OrderID      *uuid.UUID
 	ShipmentIDs  []uuid.UUID
 	After        *ReturnCursor
 	Limit        int
 }
 
 // ListReturns trả một trang phiếu trả của người bán sellerID (mới nhất trước) kèm dòng, và con trỏ trang sau (nil khi
-// hết).
+// hết). Lỗi của Q như ResolveListSearch.
 func ListReturns(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, f ReturnFilter) ([]Return, *ReturnCursor, error) {
 	limit := f.Limit
 	if limit <= 0 {
@@ -723,6 +780,18 @@ func ListReturns(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, f ReturnFil
 	if f.After != nil {
 		p.AfterID = pgtype.UUID{Bytes: f.After.ID, Valid: true}
 	}
+	if f.CreatedFrom != nil {
+		p.CreatedFrom = pgtype.Timestamptz{Time: *f.CreatedFrom, Valid: true}
+	}
+	if f.CreatedTo != nil {
+		p.CreatedTo = pgtype.Timestamptz{Time: *f.CreatedTo, Valid: true}
+	}
+	if f.OrderID != nil {
+		p.OrderID = pgtype.UUID{Bytes: *f.OrderID, Valid: true}
+	}
+	if found, err := searchReturns(ctx, tx, f, &p); err != nil || !found {
+		return nil, nil, err
+	}
 	q := store.New(tx)
 	rows, err := q.ListReturnRows(ctx, p)
 	if err != nil {
@@ -737,15 +806,36 @@ func ListReturns(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, f ReturnFil
 	for _, r := range rows {
 		base = append(base, store.GetReturnRowRow(r))
 	}
-	out, err := withItems(ctx, q, base)
+	out, err := withItems(ctx, q, sellerID, base)
 	if err != nil {
 		return nil, nil, err
 	}
 	return out, next, nil
 }
 
+// returnCodePattern: mã phiếu trả TH + chữ số, không phân biệt hoa thường.
+var returnCodePattern = regexp.MustCompile(`^(?i)TH[0-9]+$`)
+
+// searchReturns giải f.Q vào p; false khi chắc chắn không có phiếu nào. Không đưa Q vào lỗi.
+func searchReturns(ctx context.Context, tx pgx.Tx, f ReturnFilter, p *store.ListReturnRowsParams) (bool, error) {
+	text := func(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
+	if code := strings.TrimSpace(f.Q); returnCodePattern.MatchString(code) {
+		p.Code = text(strings.ToUpper(code))
+		return true, nil
+	}
+	s, err := ResolveListSearch(ctx, tx, f.Q, nil)
+	if err != nil {
+		return false, err
+	}
+	if s.NameRoots != nil && len(s.NameRoots) == 0 || f.PhoneHidden && (s.Phone != "" || s.PhoneTail != "") {
+		return false, nil
+	}
+	p.Code, p.Phone, p.PhoneTail, p.NameRoots = text(s.Code), text(s.Phone), text(s.PhoneTail), s.NameRoots
+	return true, nil
+}
+
 // withItems chép các dòng phiếu sang Return và đọc dòng của chúng (một câu).
-func withItems(ctx context.Context, q *store.Queries, rows []store.GetReturnRowRow) ([]Return, error) {
+func withItems(ctx context.Context, q *store.Queries, sellerID uuid.UUID, rows []store.GetReturnRowRow) ([]Return, error) {
 	out := make([]Return, 0, len(rows))
 	ids := make([]uuid.UUID, 0, len(rows))
 	pos := make(map[uuid.UUID]int, len(rows))
@@ -754,14 +844,16 @@ func withItems(ctx context.Context, q *store.Queries, rows []store.GetReturnRowR
 		out = append(out, Return{
 			ID: r.ID, OrderID: r.OrderID, Code: r.Code, Kind: r.Kind, Status: r.Status, Reason: r.Reason,
 			ShipmentID: uuidPtr(r.ShipmentID), ReplacementOrderID: uuidPtr(r.ReplacementOrderID),
-			RefundAmount: r.RefundAmount, ReceivedAt: timePtr(r.ReceivedAt), CreatedAt: r.CreatedAt, Version: r.Version,
-			Items: []ReturnItem{},
+			RefundAmount: r.RefundAmount, ReturnFee: r.ReturnFee, ReturnOrderID: uuidPtr(r.ReturnOrderID),
+			ReturnOrderCode: r.ReturnOrderCode, ReceivedAt: timePtr(r.ReceivedAt), CreatedAt: r.CreatedAt, Version: r.Version,
+			OrderCode: r.OrderCode, CustomerName: r.CustomerName, CustomerPhone: logging.Phone(r.ShipPhone),
+			CreatedBy: uuidPtr(r.CreatedBy), Items: []ReturnItem{},
 		})
 	}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	items, err := q.ListReturnItemsOf(ctx, ids)
+	items, err := q.ListReturnItemsOf(ctx, store.ListReturnItemsOfParams{SellerID: sellerID, ReturnIds: ids})
 	if err != nil {
 		return nil, fmt.Errorf("đọc dòng phiếu trả: %w", err)
 	}
@@ -770,7 +862,8 @@ func withItems(ctx context.Context, q *store.Queries, rows []store.GetReturnRowR
 		r.Items = append(r.Items, ReturnItem{
 			ID: it.ID, OrderItemID: it.OrderItemID, Quantity: int(it.Quantity), Condition: it.Condition,
 			RefundAmount: it.RefundAmount, Sellable: int(it.SellableQty), Damaged: int(it.DamagedQty),
-			Missing: int(it.MissingQty),
+			Missing: int(it.MissingQty), Name: it.NameSnapshot, SKU: it.SkuSnapshot, UnitPrice: it.UnitPrice,
+			Discount: it.Discount, VariantID: it.VariantID, ProductID: uuidPtr(it.ProductID),
 		})
 	}
 	return out, nil

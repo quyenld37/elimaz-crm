@@ -131,7 +131,8 @@ func abandon(ctx context.Context, tx pgx.Tx, m store.LockRecoverableMessageRow, 
 }
 
 // Resend gửi lại tin id (in_doubt, expired, failed lý do tạm) bằng nhân viên u lúc now, trong tx tenant của bên gọi
-// (WriteTx): khóa hội thoại → tin; trạng thái không hợp lệ → ErrNotRecoverable; tin thường (resendMessage), câu trả lời
+// (WriteTx): khóa hội thoại → tin; trạng thái không hợp lệ → ErrNotRecoverable; tin nhân viên ở hội thoại chưa ai phụ
+// trách thì u nhận; tin thường (resendMessage), câu trả lời
 // comment hay tin riêng (resendAction, Task 497) hỏi lại chính sách như gửi mới; tin cũ → discarded (0 dòng →
 // ErrNotRecoverable); chèn tin mới cùng loại, nguồn, nội dung, client_ref mới, lệnh mới của nhân viên (không rõ lần
 // này thì nhân viên quyết, như tin thường); bỏ lệnh cũ. Lỗi thì bên gọi lùi transaction, tin cũ giữ nguyên.
@@ -143,6 +144,11 @@ func Resend(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, id uui
 	}
 	if !resendable(r.msg) {
 		return ResendResult{}, ErrNotRecoverable
+	}
+	if r.msg.Origin == originStaff { // gửi lại tin tự động vẫn là tin tự động: không nhận
+		if err := env.claim(ctx, tx, u, r.conv.ID); err != nil {
+			return ResendResult{}, err
+		}
 	}
 	var m Message
 	switch r.msg.Kind {

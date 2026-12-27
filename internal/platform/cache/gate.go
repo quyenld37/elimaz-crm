@@ -183,7 +183,7 @@ func (g *gate) Admit(ctx context.Context, tenant, item uuid.UUID) *Admission {
 		g.setInflight(g.inflight.Add(-1))
 		g.inc("gate_busy", ReasonBusy)
 		a.Reason = ReasonBusy
-		a.RetryAfter = time.Duration(startMs+gateMs-nowMs)*time.Millisecond + rand.N(busyJitter+time.Millisecond) //nolint:gosec // độ lệch thời gian chờ, không phải bí mật
+		a.RetryAfter = time.Duration(startMs+gateMs-nowMs)*time.Millisecond + rand.N(busyJitter+1) //nolint:gosec // độ lệch thời gian chờ, không phải bí mật
 		return a
 	}
 	g.inc("gate_admitted", "")

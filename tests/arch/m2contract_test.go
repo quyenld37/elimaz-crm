@@ -13,19 +13,19 @@ import (
 func m2Operations() [][3]string {
 	return [][3]string{
 		{"listCustomers", "GET /api/v1/customers", "customer.read"},
-		{"createCustomer", "POST /api/v1/customers", "customer.write"},
-		{"getCustomer", "GET /api/v1/customers/{id}", "customer.read"},
+		{"createCustomer", "POST /api/v1/customers", "customer.create"},
+		{"getCustomer", "GET /api/v1/customers/{id}", "customer.detail"},
 		{"updateCustomer", "PATCH /api/v1/customers/{id}", "customer.write"},
 		{"addCustomerIdentity", "POST /api/v1/customers/{id}/identities", "customer.write"},
 		{"removeCustomerIdentity", "DELETE /api/v1/customers/{id}/identities/{identityId}", "customer.write"},
 		{"addCustomerAddress", "POST /api/v1/customers/{id}/addresses", "customer.write"},
 		{"updateCustomerAddress", "PATCH /api/v1/customers/{id}/addresses/{addressId}", "customer.write"},
 		{"deleteCustomerAddress", "DELETE /api/v1/customers/{id}/addresses/{addressId}", "customer.write"},
-		{"listAdminUnits", "GET /api/v1/admin-units", "customer.read"},
+		{"listAdminUnits", "GET /api/v1/admin-units", ""}, // CD-1: chỉ cần đăng nhập (x-authenticated)
 		{"listCustomerMergeCandidates", "GET /api/v1/customers/{id}/merge-candidates", "customer.read"},
 		{"mergeCustomer", "POST /api/v1/customers/{id}/merge", "customer.merge"},
 		{"undoCustomerMerge", "POST /api/v1/customer-merges/{mergeId}/undo", "customer.merge"},
-		{"getCustomerTimeline", "GET /api/v1/customers/{id}/timeline", "customer.read"},
+		{"getCustomerTimeline", "GET /api/v1/customers/{id}/timeline", "customer.detail"},
 		{"addCustomerNote", "POST /api/v1/customers/{id}/notes", "customer.write"},
 		{"listCustomerTags", "GET /api/v1/customer-tags", "customer.read"},
 		{"createCustomerTag", "POST /api/v1/customer-tags", "customer.tags.manage"},
@@ -39,24 +39,25 @@ func m2Operations() [][3]string {
 		{"getCustomerImport", "GET /api/v1/customer-imports/{importId}", "customer.import"},
 		{"listOrders", "GET /api/v1/orders", "order.read"},
 		{"updateOrder", "PATCH /api/v1/orders/{id}", "order.update"},
+		{"claimOrder", "POST /api/v1/orders/{id}/claim", "order.update"},
 		{"confirmOrder", "POST /api/v1/orders/{id}/confirm", "order.confirm"},
 		{"approveOrderDiscount", "POST /api/v1/orders/{id}/approve-discount", "order.discount.approve"},
-		{"setOrderPending", "POST /api/v1/orders/{id}/pending", "order.confirm"},
+		{"setOrderPending", "POST /api/v1/orders/{id}/pending", "order.cancel"},
 		{"cancelOrder", "POST /api/v1/orders/{id}/cancel", "order.cancel"},
 		{"getOrderTimeline", "GET /api/v1/orders/{id}/timeline", "order.read"},
-		{"addOrderNote", "POST /api/v1/orders/{id}/notes", "order.update"},
+		{"addOrderNote", "POST /api/v1/orders/{id}/notes", "order.note"},
 		{"checkOrderDuplicates", "GET /api/v1/order-duplicate-check", "order.create"},
 		{"listOrderDuplicates", "GET /api/v1/order-duplicates", "order.read"},
 		{"resolveOrderDuplicate", "POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve", "order.duplicates.resolve"},
 		{"createReturn", "POST /api/v1/orders/{id}/returns", "order.return"},
-		{"listReturns", "GET /api/v1/returns", "order.read"},
-		{"getReturn", "GET /api/v1/returns/{returnId}", "order.read"},
+		{"listReturns", "GET /api/v1/returns", "order.return.read"},
+		{"getReturn", "GET /api/v1/returns/{returnId}", "order.return.read"},
 		{"receiveReturn", "POST /api/v1/returns/{returnId}/receive", "order.return.receive"},
 		{"closeReturn", "POST /api/v1/returns/{returnId}/close", "order.return"},
 		{"cancelReturn", "POST /api/v1/returns/{returnId}/cancel", "order.return"},
-		{"listTrafficSources", "GET /api/v1/traffic-sources", "order.read"},
-		{"createTrafficSource", "POST /api/v1/traffic-sources", "order.settings.manage"},
-		{"updateTrafficSource", "PATCH /api/v1/traffic-sources/{sourceId}", "order.settings.manage"},
+		{"listTrafficSources", "GET /api/v1/traffic-sources", ""},
+		{"createTrafficSource", "POST /api/v1/traffic-sources", "order.source.manage"},
+		{"updateTrafficSource", "PATCH /api/v1/traffic-sources/{sourceId}", "order.source.manage"},
 		{"getOrderSettings", "GET /api/v1/order-settings", "order.read"},
 		{"updateOrderSettings", "PATCH /api/v1/order-settings", "order.settings.manage"},
 		{"listCoupons", "GET /api/v1/coupons", "promotion.read"},
@@ -75,8 +76,8 @@ func m2Operations() [][3]string {
 
 func TestM2Contract_Operations(t *testing.T) {
 	want := m2Operations()
-	if len(want) != 57 {
-		t.Fatalf("bảng kế hoạch có 55 operation mới và 2 của M1, bảng test có %d", len(want))
+	if len(want) != 58 {
+		t.Fatalf("bảng kế hoạch có 56 operation mới và 2 của M1, bảng test có %d", len(want))
 	}
 	checkContractOps(t, "M2", want)
 }
@@ -146,7 +147,7 @@ func TestM2Contract_ViewsDoc(t *testing.T) {
 		"ord.order_status_history_v": "id, tenant_id, order_id, from_status, to_status, from_pending, to_pending, actor_type, " +
 			"actor_id, reason, occurred_at, recorded_at",
 		"ord.returns_v": "id, tenant_id, code, order_id, shipment_id, kind, status, refund_amount, replacement_order_id, " +
-			"received_at, created_at",
+			"received_at, created_at, return_fee, return_order_id", // hai cột cuối: 0836, ADR-52
 		// M3 Task 92 nối ba cột số lượng vào cuối (Q-X2: chỉ thêm cuối).
 		"ord.return_items_v": "id, tenant_id, return_id, order_item_id, quantity, condition, refund_amount, " +
 			"sellable_qty, damaged_qty, missing_qty",

@@ -14,6 +14,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import { keepOnToast } from "./keepOnToast";
+import { useReturnFocus } from "./returnFocus";
 
 export type PopupTone = "primary" | "danger" | "warning";
 const TONE: Readonly<Record<PopupTone, string>> = {
@@ -30,6 +31,8 @@ export function Popup({
   text,
   size = "sm",
   busy = false,
+  dirty = false,
+  closable = true,
   onClose,
   children,
 }: {
@@ -40,18 +43,38 @@ export function Popup({
   size?: keyof typeof SIZE;
   /** Đang ghi: chưa cho đóng. */
   busy?: boolean;
+  /** Còn chữ chưa lưu: bấm ra ngoài và Esc không đóng, để khỏi mất chữ; nút Hủy và dấu x vẫn đóng. */
+  dirty?: boolean;
+  /** false: không có nút đóng, Escape không đóng (đăng nhập lại). */
+  closable?: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
+  const returnFocus = useReturnFocus();
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !busy) onClose();
+        if (!open && !busy && closable) onClose();
       }}
     >
       <DialogContent
-        onInteractOutside={keepOnToast}
+        onInteractOutside={(e) => {
+          if (dirty) e.preventDefault();
+          else keepOnToast(e);
+        }}
+        onEscapeKeyDown={(e) => {
+          if (dirty) e.preventDefault();
+        }}
+        onOpenAutoFocus={(e) => {
+          // autoFocus của React không dùng được khi popup mở chồng lên popup khác: khung dưới kéo con trỏ về.
+          const first = e.target instanceof HTMLElement ? e.target.querySelector("[data-focus-first]") : null;
+          if (!(first instanceof HTMLElement)) return;
+          e.preventDefault();
+          first.focus();
+        }}
+        showCloseButton={closable}
+        onCloseAutoFocus={returnFocus}
         className={cn("flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 shadow-xl", SIZE[size])}
       >
         <DialogHeader className="shrink-0 flex-row items-center gap-3.5 border-b py-4 pr-12 pl-5 has-[+[data-slot=dialog-footer]]:border-b-0">
@@ -69,9 +92,28 @@ export function Popup({
   );
 }
 
-export function PopupBody({ className, children }: { className?: string; children: ReactNode }) {
+export function PopupBody({
+  className,
+  onEnter,
+  children,
+}: {
+  className?: string;
+  /** Enter trong ô gõ chữ (không phải ô chọn): như bấm nút chính. */
+  onEnter?: () => void;
+  children: ReactNode;
+}) {
   return (
-    <div className={cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 [&>*]:shrink-0", className)}>
+    <div
+      onKeyDown={(e) => {
+        const el = e.target;
+        // Enter đang chốt chữ của bộ gõ tiếng Việt, giữ phím, hay đang chọn trong danh sách xổ xuống thì thôi.
+        if (e.key !== "Enter" || e.defaultPrevented || e.nativeEvent.isComposing || e.repeat) return;
+        if (onEnter === undefined || !(el instanceof HTMLInputElement) || el.role === "combobox") return;
+        e.preventDefault();
+        onEnter();
+      }}
+      className={cn("flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5 [&>*]:shrink-0", className)}
+    >
       {children}
     </div>
   );
@@ -85,6 +127,22 @@ export function PopupError({ children }: { children: ReactNode }) {
   );
 }
 
+/** Dữ liệu vừa bị người khác đổi: tải bản mới rồi đóng hộp. */
+export function PopupReload({ onReload, onClose }: { onReload: () => void; onClose: () => void }) {
+  return (
+    <Button
+      variant="outline"
+      className="self-start"
+      onClick={() => {
+        onReload();
+        onClose();
+      }}
+    >
+      Tải lại
+    </Button>
+  );
+}
+
 /** Nút bỏ qua bên trái, nút chính bên phải. `danger`: việc không quay lại được, nút đỏ đặc. */
 export function PopupFooter({
   cancel = "Hủy",
@@ -93,6 +151,7 @@ export function PopupFooter({
   danger = false,
   busy = false,
   disabled = false,
+  focusCancel = false,
   onCancel,
   onConfirm,
 }: {
@@ -102,12 +161,20 @@ export function PopupFooter({
   danger?: boolean;
   busy?: boolean;
   disabled?: boolean;
+  /** Việc nặng: popup vừa mở thì con trỏ ở nút bỏ qua, Enter không làm việc chính. */
+  focusCancel?: boolean;
   onCancel: () => void;
   onConfirm?: () => void;
 }) {
   return (
     <DialogFooter className="mx-0 mb-0 shrink-0 px-5 py-3.5">
-      <Button variant="outline" className="h-10 px-4 max-md:h-11" disabled={busy} onClick={onCancel}>
+      <Button
+        variant="outline"
+        className="h-10 px-4 max-md:h-11"
+        data-focus-first={focusCancel ? "" : undefined}
+        disabled={busy}
+        onClick={onCancel}
+      >
         {cancel}
       </Button>
       {confirm !== undefined && (

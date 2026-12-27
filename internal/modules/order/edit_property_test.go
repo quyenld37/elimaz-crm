@@ -42,7 +42,9 @@ func TestEdit_Invariants(t *testing.T) {
 		var orders []order.Order
 		for range rapid.IntRange(1, 3).Draw(rt, "orders") {
 			v := vs[rapid.IntRange(0, len(vs)-1).Draw(rt, "first")]
-			if res, err := e.createM2(e.m2Input(20000, ln(v, 1, 0))); err == nil {
+			in := e.m2Input(20000, ln(v, 1, 0))
+			in.Channel = rapid.SampledFrom([]string{order.ChannelManual, order.ChannelWeb}).Draw(rt, "channel")
+			if res, err := e.createM2(in); err == nil {
 				orders = append(orders, res.Order)
 			} else if !errors.Is(err, order.ErrOutOfStock) {
 				rt.Fatalf("tạo đơn: %v", err)

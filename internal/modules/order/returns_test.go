@@ -1,9 +1,13 @@
 package order_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -442,6 +446,20 @@ func TestCreateReturn_TD06Exchange(t *testing.T) {
 	e.mustReturn(o.ID, custReturn(rl(itemOf(t, o, a).ID, 1)))
 }
 
+// Đơn thay thế thuộc Page của đơn gốc: báo cáo của người chỉ có quyền Page đó thấy đủ hai vế đổi hàng.
+func TestCreateReturn_ExchangeKeepsPage(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	page := uuid.New()
+	in := e.m2Input(0, ln(e.variant(250000, 5), 1, 0))
+	in.ChannelAccountID = &page
+	o := e.deliveredFrom(in)
+	r, _ := e.exchangeReturn(o.ID, rl(o.Items[0].ID, 1))
+	if got := e.get(*r.ReplacementOrderID).ChannelAccountID; got == nil || *got != page {
+		t.Errorf("Page của đơn thay thế: %v, muốn %s", got, page)
+	}
+}
+
 // Hủy phiếu đổi khi đơn thay thế đã gửi hãng → ErrReturnNotAllowed, không đổi gì.
 func TestCancelReturn_ExchangeShipped(t *testing.T) {
 	t.Parallel()
@@ -629,6 +647,99 @@ func TestCarrierReturn_MissingRecordsLoss(t *testing.T) {
 	}
 }
 
+// listReturns tìm và lọc: mã phiếu, mã đơn gốc, mã đơn trả, SĐT đủ, đuôi SĐT, tên khách (không dấu), theo đơn, theo ngày; người
+// không được xem SĐT tìm bằng SĐT không ra gì; phiếu có tên khách, SĐT, mã đơn gốc, người tạo, tên và giá món lúc mua.
+func TestListReturns_Search(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	a, b := e.variant(300000, 10), e.variant(100000, 10)
+	in := e.m2Input(0, ln(a, 3, 100))
+	in.Customer.FullName, in.ShipAddress.Phone = "Trần Bích Hằng", "0987650001"
+	o1, o2 := e.deliveredFrom(in), e.deliveredOrder(ln(b, 1, 0))
+	r1 := e.mustReturn(o1.ID, custReturn(rl(itemOf(t, o1, a).ID, 2)))
+	r2 := e.mustReturn(o2.ID, custReturn(rl(itemOf(t, o2, b).ID, 1)))
+	before, after := r1.CreatedAt, r1.CreatedAt.Add(time.Second)
+	both := []string{r2.Code, r1.Code}
+	for name, c := range map[string]struct {
+		f    order.ReturnFilter
+		want []string
+	}{
+		"mã phiếu chữ thường": {order.ReturnFilter{Q: " " + strings.ToLower(r1.Code)}, []string{r1.Code}},
+		"mã đơn gốc":          {order.ReturnFilter{Q: o2.Code}, []string{r2.Code}},
+		"mã đơn trả":          {order.ReturnFilter{Q: r1.ReturnOrderCode}, []string{r1.Code}},
+		"SĐT đủ":              {order.ReturnFilter{Q: "098 765 0001"}, []string{r1.Code}},
+		"đuôi SĐT":            {order.ReturnFilter{Q: "50001"}, []string{r1.Code}},
+		"tên không dấu":       {order.ReturnFilter{Q: "bich hang"}, []string{r1.Code}},
+		"tên không có":        {order.ReturnFilter{Q: "Không Ai Cả"}, nil},
+		"mã phiếu không có":   {order.ReturnFilter{Q: "TH9999999"}, nil},
+		"ẩn SĐT, tìm SĐT":     {order.ReturnFilter{Q: "0987650001", PhoneHidden: true}, nil},
+		"ẩn SĐT, tìm đuôi":    {order.ReturnFilter{Q: "50001", PhoneHidden: true}, nil},
+		"ẩn SĐT, tìm mã":      {order.ReturnFilter{Q: r1.Code, PhoneHidden: true}, []string{r1.Code}},
+		"đơn gốc":             {order.ReturnFilter{OrderID: &o1.ID}, []string{r1.Code}},
+		"đơn trả":             {order.ReturnFilter{OrderID: r2.ReturnOrderID}, []string{r2.Code}},
+		"từ đúng giờ tạo":     {order.ReturnFilter{CreatedFrom: &before}, both},
+		"từ sau giờ tạo":      {order.ReturnFilter{CreatedFrom: &after}, nil},
+		"tới đúng giờ tạo":    {order.ReturnFilter{CreatedTo: &before}, nil},
+		"tới sau giờ tạo":     {order.ReturnFilter{CreatedTo: &after}, both},
+	} {
+		rs, _ := e.listReturns(e.seller, c.f)
+		var got []string
+		for _, r := range rs {
+			got = append(got, r.Code)
+		}
+		if !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, muốn %v", name, got, c.want)
+		}
+	}
+	rs, _ := e.listReturns(e.seller, order.ReturnFilter{OrderID: &o1.ID})
+	r, it := rs[0], rs[0].Items[0]
+	if r.OrderCode != o1.Code || r.CustomerName != "Trần Bích Hằng" || r.CustomerPhone != o1.ShipPhone ||
+		r.CreatedBy == nil || *r.CreatedBy != e.actor.UserID {
+		t.Errorf("phiếu: %+v", r)
+	}
+	src := itemOf(t, o1, a)
+	if it.Name != src.Name || it.SKU != src.SKU || it.UnitPrice != 300000 || it.Discount != 66 || it.VariantID != a ||
+		it.ProductID == nil {
+		t.Errorf("dòng phiếu (giảm 100 của 3 món, trả 2 → 66): %+v", it)
+	}
+}
+
+// 60 phiếu qua hai trang: đủ 60, không lặp, mới nhất trước.
+func TestListReturns_TwoPages(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	v := e.variant(1000, 100)
+	o := e.deliveredOrder(ln(v, 60, 0))
+	for range 60 {
+		e.mustReturn(o.ID, custReturn(rl(itemOf(t, o, v).ID, 1)))
+	}
+	first, next := e.listReturns(e.seller, order.ReturnFilter{Q: o.Code})
+	if len(first) != 50 || next == nil {
+		t.Fatalf("trang 1: %d phiếu, con trỏ %v", len(first), next)
+	}
+	second, end := e.listReturns(e.seller, order.ReturnFilter{Q: o.Code, After: next})
+	if len(second) != 10 || end != nil {
+		t.Fatalf("trang 2: %d phiếu, con trỏ %v", len(second), end)
+	}
+	all := append(first, second...) //nolint:gocritic // test
+	for i := 1; i < len(all); i++ {
+		if bytes.Compare(all[i-1].ID[:], all[i].ID[:]) <= 0 {
+			t.Fatalf("phiếu %d không cũ hơn phiếu trước", i)
+		}
+	}
+}
+
+func (e *orderEnv) listReturns(seller uuid.UUID, f order.ReturnFilter) (rs []order.Return, next *order.ReturnCursor) {
+	e.t.Helper()
+	if err := e.app(func(tx pgx.Tx) (err error) {
+		rs, next, err = order.ListReturns(e.t.Context(), tx, seller, f)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	return rs, next
+}
+
 // listReturns: mới nhất trước, lọc trạng thái, loại; trang sau theo con trỏ; người bán khác không thấy.
 func TestListReturns(t *testing.T) {
 	t.Parallel()
@@ -636,19 +747,7 @@ func TestListReturns(t *testing.T) {
 	o, a, b := e.orderD()
 	r1 := e.mustReturn(o.ID, custReturn(rl(itemOf(t, o, a).ID, 1)))
 	r2 := e.mustReturn(o.ID, custReturn(rl(itemOf(t, o, b).ID, 1)))
-	list := func(seller uuid.UUID, f order.ReturnFilter) ([]order.Return, *order.ReturnCursor) {
-		t.Helper()
-		var rs []order.Return
-		var next *order.ReturnCursor
-		if err := e.app(func(tx pgx.Tx) error {
-			var err error
-			rs, next, err = order.ListReturns(e.t.Context(), tx, seller, f)
-			return err //nolint:wrapcheck // test
-		}); err != nil {
-			t.Fatal(err)
-		}
-		return rs, next
-	}
+	list := e.listReturns
 	rs, next := list(e.seller, order.ReturnFilter{Limit: 1})
 	if len(rs) != 1 || rs[0].ID != r2.ID || next == nil || len(rs[0].Items) != 1 {
 		t.Fatalf("trang 1: %+v %v", rs, next)

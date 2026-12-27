@@ -74,10 +74,10 @@ WHERE a.affiliate_id = @affiliate_id AND a.attributed_at > @since::timestamptz A
 -- name: InsertAttribution :one
 INSERT INTO affiliate.affiliate_attributions (tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence,
                                               model, window_days, review_status, review_reason, attributed_at, rule_at,
-                                              updated_at)
+                                              updated_at, review_note, reviewed_by, reviewed_at)
 VALUES (current_setting('app.tenant_id')::uuid, @seller_id, @order_id, @affiliate_id, @source_type,
         sqlc.narg(click_id)::uuid, @evidence, @model, @window_days, @review_status, @review_reason, @attributed_at,
-        @rule_at, @now)
+        @rule_at, @now, @review_note, sqlc.narg(reviewed_by)::uuid, sqlc.narg(reviewed_at)::timestamptz)
 RETURNING *;
 
 -- name: GetAttributionByOrder :one
@@ -92,6 +92,7 @@ SET affiliate_id  = @affiliate_id,
     source_type   = @source_type,
     review_status = @review_status,
     review_reason = @review_reason,
+    review_note   = @review_note,
     reviewed_by   = sqlc.narg(reviewed_by)::uuid,
     reviewed_at   = sqlc.narg(reviewed_at)::timestamptz,
     updated_at    = @now,
@@ -104,10 +105,11 @@ SELECT sqlc.embed(a), f.code AS affiliate_code, f.full_name AS affiliate_name, o
        o.grand_total,
        (SELECT coalesce(sum(c.amount - c.reversed_amount), 0) FROM affiliate.commissions AS c
         WHERE c.tenant_id = a.tenant_id AND c.attribution_id = a.id AND c.affiliate_id = a.affiliate_id
-          AND c.status <> 'cancelled')::bigint AS commission
+          AND c.status <> 'cancelled')::bigint AS commission,
+       coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = a.reviewed_by), '')::text AS reviewed_by_name
 FROM affiliate.affiliate_attributions AS a
 JOIN affiliate.affiliates AS f ON f.tenant_id = a.tenant_id AND f.id = a.affiliate_id
-JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL
+JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL AND ord.order_visible(o.id)
 WHERE (sqlc.narg(review_status)::text IS NULL OR a.review_status = sqlc.narg(review_status)::text)
   AND (sqlc.narg(affiliate_id)::uuid IS NULL OR a.affiliate_id = sqlc.narg(affiliate_id)::uuid)
   AND (sqlc.narg(order_id)::uuid IS NULL OR a.order_id = sqlc.narg(order_id)::uuid)
@@ -154,15 +156,18 @@ WHERE status = 'pending' AND approve_after <= @now::timestamptz
 ORDER BY affiliate_id;
 
 -- name: LockDueCommissions :many
+-- Một trang hoa hồng đến hạn của CTV, sau mã @after: đơn chưa đạt vẫn pending nên phải đi tiếp qua chúng.
 SELECT * FROM affiliate.commissions
-WHERE affiliate_id = @affiliate_id AND status = 'pending' AND approve_after <= @now::timestamptz
+WHERE affiliate_id = @affiliate_id AND status = 'pending' AND approve_after <= @now::timestamptz AND id > @after::uuid
 ORDER BY id
-LIMIT 500
+LIMIT @lim::int
 FOR UPDATE;
 
 -- name: OrderApprovable :one
--- Điều kiện duyệt của đơn: ghi nhận ổn, không phiếu trả mở, tiền COD đã về shop.
+-- Điều kiện duyệt của đơn: ghi nhận ổn, đơn đang Thành công (hãng có thể vừa đảo "đã giao" mà sự kiện chưa chạy tới hoa
+-- hồng), không phiếu trả mở, tiền COD đã về shop (chỉ xét khi cài đặt bật).
 SELECT (a.review_status = 'ok')::bool AS review_ok,
+       (o.status = 'delivered' AND o.deleted_at IS NULL)::bool AS delivered,
        EXISTS (SELECT 1 FROM ord.returns_v AS r
                WHERE r.order_id = a.order_id AND r.status IN ('requested', 'received'))::bool AS return_open,
        (o.cod_amount = 0 OR coalesce(
@@ -178,16 +183,29 @@ SELECT sqlc.embed(c), f.code AS affiliate_code, f.full_name AS affiliate_name, o
 FROM affiliate.commissions AS c
 JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
 JOIN affiliate.affiliate_attributions AS a ON a.tenant_id = c.tenant_id AND a.id = c.attribution_id
-JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL AND ord.order_visible(o.id)
 LEFT JOIN ord.order_items_v AS i ON i.id = c.order_item_id
 WHERE (sqlc.narg(status)::text IS NULL OR c.status = sqlc.narg(status)::text)
   AND (NOT @missing_rule::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
   AND (sqlc.narg(affiliate_id)::uuid IS NULL OR c.affiliate_id = sqlc.narg(affiliate_id)::uuid)
   AND (sqlc.narg(order_id)::uuid IS NULL OR c.order_id = sqlc.narg(order_id)::uuid)
   AND (sqlc.narg(id)::uuid IS NULL OR c.id = sqlc.narg(id)::uuid)
+  AND (@search::text = '' OR f.code ILIKE '%' || @search::text || '%' OR o.code ILIKE '%' || @search::text || '%')
   AND (sqlc.narg(before)::uuid IS NULL OR c.id < sqlc.narg(before)::uuid)
 ORDER BY c.id DESC
 LIMIT @lim::int;
+
+-- name: CountCommissions :one
+-- Tổng số dòng của ListCommissions với cùng bộ lọc, không kể con trỏ trang.
+SELECT count(*)::int
+FROM affiliate.commissions AS c
+JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL AND ord.order_visible(o.id)
+WHERE (sqlc.narg(status)::text IS NULL OR c.status = sqlc.narg(status)::text)
+  AND (NOT @missing_rule::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
+  AND (sqlc.narg(affiliate_id)::uuid IS NULL OR c.affiliate_id = sqlc.narg(affiliate_id)::uuid)
+  AND (sqlc.narg(order_id)::uuid IS NULL OR c.order_id = sqlc.narg(order_id)::uuid)
+  AND (@search::text = '' OR f.code ILIKE '%' || @search::text || '%' OR o.code ILIKE '%' || @search::text || '%');
 
 -- name: CommissionSummary :one
 -- Ô số đầu màn Sổ hoa hồng: tiền và số món ở từng giai đoạn; đã trả tính theo ngày trả từ @month_start.
@@ -199,7 +217,8 @@ SELECT coalesce(sum(coalesce(c.amount, 0) - c.reversed_amount) FILTER (WHERE c.s
        (count(*) FILTER (WHERE c.status = 'approved'))::int                                                     AS approved_items,
        coalesce(sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'paid' AND c.paid_at >= @month_start::timestamptz), 0)::bigint AS paid_month,
        (count(DISTINCT c.affiliate_id) FILTER (WHERE c.status = 'paid' AND c.paid_at >= @month_start::timestamptz))::int AS paid_month_affiliates
-FROM affiliate.commissions AS c;
+FROM affiliate.commissions AS c
+WHERE ord.order_visible(c.order_id);
 
 -- name: PortalOrders :many
 -- Đơn của một CTV cho trang CTV: gộp theo đơn, không có dữ liệu khách.
@@ -221,3 +240,9 @@ WHERE a.affiliate_id = @affiliate_id
 GROUP BY a.id, o.code, a.attributed_at, a.review_status, a.review_reason
 ORDER BY a.id DESC
 LIMIT @lim::int;
+
+-- name: ScopeOrders :many
+-- Đơn của hoa hồng hay ghi nhận gọi theo mã (giới hạn xem đơn, PR PQ-5). Mã uuid duy nhất nên không cần nói loại.
+SELECT c.order_id FROM affiliate.commissions AS c WHERE c.id = @id
+UNION
+SELECT a.order_id FROM affiliate.affiliate_attributions AS a WHERE a.id = @id;

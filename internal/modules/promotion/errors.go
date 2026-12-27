@@ -29,6 +29,8 @@ var (
 	ErrInvalidInput = errors.New("promotion: đầu vào không hợp lệ")
 	// ErrBatchConflict: website xin lô (purpose, tên) đã có với số lượng, điều khoản hay SĐT khác (Task 197).
 	ErrBatchConflict = errors.New("promotion: đã có lô cùng tên với điều khoản khác")
+	// ErrBatchManagedByWebsite: đợt do website tạo (quà sinh nhật, mã nhập): nhân viên không sửa, không xóa (KM-2).
+	ErrBatchManagedByWebsite = errors.New("promotion: đợt mã do website quản lý")
 	// ErrRunInProgress: một lượt phát quà sinh nhật khác của shop đang chạy (Task 468).
 	ErrRunInProgress = errors.New("promotion: lượt phát quà sinh nhật khác đang chạy")
 	// ErrInvalidGiftSettings: cài đặt quà sinh nhật ngoài giới hạn (mệnh giá, đơn tối thiểu, số ngày; Task 468).
