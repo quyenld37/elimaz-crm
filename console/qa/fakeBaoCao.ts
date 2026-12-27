@@ -122,14 +122,16 @@ function revenue(q: Query): SalesRevenueReport {
     const discount = own.reduce((n, x) => n + x.discount, 0);
     const net = delivered - discount;
     const cost = Math.round(delivered * 0.52);
+    const returnFee = own.length > 0 && seeded(`phi${key}`, 5) === 0 ? 20_000 : 0;
     return {
       key,
       placed: gross(placed.filter((x) => x.days.created === key)),
       delivered,
       discount,
       revenue: net,
+      returnFee,
       cost,
-      profit: net - cost,
+      profit: net - cost + returnFee,
       missingCost: own.length > 0 && seeded(`mc${key}`, 6) === 0 ? 1 : 0,
     };
   });
@@ -139,6 +141,7 @@ function revenue(q: Query): SalesRevenueReport {
     delivered: 0,
     discount: 0,
     revenue: 0,
+    returnFee: 0,
     cost: 0,
     profit: 0,
     missingCost: 0,

@@ -457,7 +457,17 @@ func TestOrderView_ReturnOrder(t *testing.T) {
 	source := "/api/v1/orders/" + ids[refOrder].String()
 	mustOK(t, "người tạo mở đơn gốc", e.as(orderViewer, http.MethodGet, source, ""), http.StatusOK)
 	expect(t, "người lập đơn trả mở đơn gốc", e.as(viewReturn, http.MethodGet, source, ""), http.StatusForbidden, "forbidden")
-	for _, path := range []string{list, "/api/v1/returns"} {
+	if got := e.ids(viewReturn, "/api/v1/returns?orderId="+ids[refOrder].String()); !slices.Equal(got, idStrings(ids[refReturn])) {
+		t.Errorf("người lập lọc phiếu theo đơn gốc: %v", got)
+	}
+	var code string
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), "SELECT code FROM ord.returns WHERE id = $1", ids[refReturn]).Scan(&code)
+	})
+	for _, path := range []string{
+		list, "/api/v1/returns", "/api/v1/returns?orderId=" + ids[refOrder].String(), "/api/v1/returns?orderId=" + ret.String(),
+		"/api/v1/returns?q=" + code,
+	} {
 		if got := e.ids(viewSeller, path); len(got) != 0 {
 			t.Errorf("người thứ ba thấy %v ở %s", got, path)
 		}

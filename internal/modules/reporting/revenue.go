@@ -22,11 +22,12 @@ type RevenueParams struct {
 
 // RevenueRow là một ngày (YYYY-MM-DD), một tháng (YYYY-MM) hay dòng Tổng (TotalKey). Placed: tiền hàng của đơn tạo trong kỳ còn
 // sống, trừ hàng khách trả. Delivered: tiền hàng đã giao trừ hàng khách trả, trước giảm giá. Revenue = Delivered − Discount.
-// Cost, Profit chỉ của các dòng có Giá vốn; MissingCost là số dòng bán, dòng trả thiếu Giá vốn. Mọi số có thể âm (ngày chỉ có
-// hàng trả), trừ MissingCost. Người xem thiếu DataScope.CostRead: ba số sau bằng 0 và không được trả ra ngoài.
+// ReturnFee: phí trả hàng của phiếu kho nhận trong kỳ. Cost chỉ của các dòng có Giá vốn; Profit = doanh thu của các dòng đó − Cost +
+// ReturnFee; MissingCost là số dòng bán, dòng trả thiếu Giá vốn. Mọi số có thể âm (ngày chỉ có hàng trả), trừ MissingCost,
+// ReturnFee. Người xem thiếu DataScope.CostRead: Cost, Profit, MissingCost không được trả ra ngoài.
 type RevenueRow struct {
-	Key                                                             string
-	Placed, Delivered, Discount, Revenue, Cost, Profit, MissingCost int64
+	Key                                                                        string
+	Placed, Delivered, Discount, Revenue, Cost, Profit, MissingCost, ReturnFee int64
 }
 
 // RevenueReport là các dòng có số (mới nhất trước) và Tổng.
@@ -37,15 +38,15 @@ type RevenueReport struct {
 
 // revenueSums là một dòng của revenueSQL, thứ tự trường theo thứ tự cột. Priced là doanh thu của các dòng có Giá vốn.
 type revenueSums struct {
-	Key                                                string
-	Placed, Delivered, Discount, Cost, Priced, Missing int64
+	Key                                                           string
+	Placed, Delivered, Discount, Cost, Priced, Missing, ReturnFee int64
 }
 
-// row tính các số suy ra. Đây là chỗ duy nhất tính Lợi nhuận: khi Phí trả hàng mở khóa (Đơn hàng PR 6), cộng phí vào đây.
+// row tính các số suy ra. Đây là chỗ duy nhất tính Lợi nhuận.
 func (a revenueSums) row() RevenueRow {
 	return RevenueRow{
 		Key: a.Key, Placed: a.Placed, Delivered: a.Delivered, Discount: a.Discount, Revenue: a.Delivered - a.Discount,
-		Cost: a.Cost, Profit: a.Priced - a.Cost, MissingCost: a.Missing,
+		Cost: a.Cost, Profit: a.Priced - a.Cost + a.ReturnFee, MissingCost: a.Missing, ReturnFee: a.ReturnFee,
 	}
 }
 
@@ -73,7 +74,7 @@ func foldRevenue(rows []revenueSums) RevenueReport {
 		out.Rows = append(out.Rows, r.row())
 		total = revenueSums{
 			TotalKey, total.Placed + r.Placed, total.Delivered + r.Delivered, total.Discount + r.Discount, total.Cost + r.Cost,
-			total.Priced + r.Priced, total.Missing + r.Missing,
+			total.Priced + r.Priced, total.Missing + r.Missing, total.ReturnFee + r.ReturnFee,
 		}
 	}
 	out.Total = total.row()

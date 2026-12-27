@@ -300,6 +300,7 @@ func TestOrderCountPlans(t *testing.T) {
 		plan{"bán 30 ngày", queries.ProductSold30SQL, []any{seller, from, from.Add(queries.SoldWindow), []uuid.UUID{uuid.New()}}},
 		plan{"dòng sản phẩm của trang", queries.OrderLineRowsSQL, []any{seller, []uuid.UUID{uuid.New(), uuid.New()}, queries.MaxListLines}},
 		plan{"ảnh dòng chi tiết đơn", queries.OrderItemImagesSQL, []any{seller, uuid.New()}},
+		plan{"khối lượng dòng chi tiết đơn", queries.OrderItemWeightsSQL, []any{seller, uuid.New()}},
 	)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
