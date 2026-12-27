@@ -1,7 +1,8 @@
 // Ô chọn nền tảng và trang ở đầu danh sách: mỗi nền tảng một nhóm, dưới là từng trang. Bấm nền tảng thì xem gộp mọi
-// trang của nó, bấm một trang thì chỉ xem trang đó.
+// trang của nó, bấm một trang thì chỉ xem trang đó. Nhóm nhiều trang thu gọn sẵn, bấm mũi
+// tên (hay phím phải, trái) để mở, đóng.
 import { useRef, useState } from "react";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronDown, ChevronsUpDown } from "lucide-react";
 import type { ChannelAccount } from "../../api";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -12,7 +13,7 @@ import { cn } from "cn";
 import { PlatformIcon } from "../../shared/PlatformIcon";
 import type { InboxFilterState } from "./InboxScreen";
 import { initial, unreadText } from "./inboxRules";
-import { PLATFORM_LABEL, pageGroups, platformOf, type PlatformChoice } from "./platform";
+import { PLATFORM_LABEL, pageGroups, platformOf, type Platform, type PlatformChoice } from "./platform";
 import { useConversationCounts } from "./useConversationCounts";
 
 /** Từ chừng này trang mới cần ô tìm. */
@@ -49,6 +50,9 @@ export function PagePick({
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  /** Nhóm người dùng đã tự mở (true) hay đóng (false); chưa đụng tới thì theo expanded(). */
+  const [folds, setFolds] = useState<Partial<Record<Platform, boolean>>>({});
+  const [active, setActive] = useState("");
   const phone = useIsMobile();
   const box = useRef<HTMLDivElement>(null);
   const counts = useConversationCounts().data;
@@ -63,7 +67,15 @@ export function PagePick({
 
   const toggle = (v: boolean) => {
     setOpen(v);
-    if (v) setText("");
+    if (!v) return;
+    setText("");
+    setActive(page?.id ?? platform);
+  };
+  // Mở sẵn nhóm có trang đang xem, hay khi shop chỉ có một nền tảng.
+  const expanded = (p: Platform) => folds[p] ?? (groups.length === 1 || (page !== undefined && platformOf(page) === p));
+  const fold = (p: Platform, on: boolean) => {
+    setFolds((f) => ({ ...f, [p]: on }));
+    if (!on) setActive(p);
   };
   const choose = (p: PlatformChoice, pageId = "") => {
     state.set({ platform: p === state.defaultPlatform ? "" : p, page: pageId });
@@ -114,7 +126,15 @@ export function PagePick({
         <Command
           ref={box}
           shouldFilter={false}
-          defaultValue={page?.id ?? platform}
+          value={active}
+          onValueChange={setActive}
+          onKeyDown={(e) => {
+            if (searching || (e.key !== "ArrowRight" && e.key !== "ArrowLeft")) return;
+            const g = groups.find((x) => x.platform === active || x.pages.some((a) => a.id === active));
+            if (g === undefined || g.pages.length < 2) return;
+            e.preventDefault();
+            fold(g.platform, e.key === "ArrowRight");
+          }}
           label="Chọn nền tảng hoặc trang"
           className="outline-none"
         >
@@ -137,29 +157,47 @@ export function PagePick({
             )}
             {groups.map((g) => {
               const single = g.pages.length === 1 && !searching ? g.pages[0] : undefined;
+              const many = g.pages.length > 1 && !searching;
+              const shown = searching || (many && expanded(g.platform));
               return (
                 <div key={g.platform} className="mt-1 border-t pt-1 first:mt-0 first:border-t-0 first:pt-0">
                   {!searching && (
-                    <CommandItem
-                      value={g.platform}
-                      data-checked={page === undefined ? platform === g.platform : page.id === single?.id}
-                      className={ROW}
-                      onSelect={() => {
-                        choose(g.platform);
-                      }}
-                    >
-                      <PlatformIcon platform={g.platform} decorative className="size-7" />
-                      <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                        <span className="truncate font-semibold">{PLATFORM_LABEL[g.platform]}</span>
-                        <span className="truncate text-xs text-foreground-mid tabular-nums">
-                          {single?.name ?? `Gộp ${String(g.pages.length)} trang`}
+                    <div className="relative">
+                      <CommandItem
+                        value={g.platform}
+                        data-checked={page === undefined ? platform === g.platform : page.id === single?.id}
+                        className={cn(ROW, many && "pr-9 max-md:pr-11 [&>svg:last-child]:hidden")}
+                        onSelect={() => {
+                          choose(g.platform);
+                        }}
+                      >
+                        <PlatformIcon platform={g.platform} decorative className="size-7" />
+                        <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                          <span className="truncate font-semibold">{PLATFORM_LABEL[g.platform]}</span>
+                          <span className="truncate text-xs text-foreground-mid tabular-nums">
+                            {single?.name ?? `Gộp ${String(g.pages.length)} trang`}
+                          </span>
                         </span>
-                      </span>
-                      {single?.status === "degraded" && <Lost />}
-                      <Unread n={sum(g.pages)} />
-                    </CommandItem>
+                        {single?.status === "degraded" && <Lost />}
+                        <Unread n={sum(g.pages)} />
+                      </CommandItem>
+                      {many && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="absolute top-1/2 right-0.5 aria-expanded:bg-transparent -translate-y-1/2 active:-translate-y-1/2! max-md:size-11"
+                          aria-label={`${shown ? "Thu gọn" : "Mở"} các trang ${PLATFORM_LABEL[g.platform]}`}
+                          aria-expanded={shown}
+                          onClick={() => {
+                            fold(g.platform, !shown);
+                          }}
+                        >
+                          <ChevronDown className={cn("transition-transform", shown && "rotate-180")} />
+                        </Button>
+                      )}
+                    </div>
                   )}
-                  {single === undefined &&
+                  {shown &&
                     g.pages.map((a) => (
                       <CommandItem
                         key={a.id}

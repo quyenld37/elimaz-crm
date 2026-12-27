@@ -28,6 +28,12 @@
 | 30, 31, 32 | Cài đặt: mẫu trả lời, thêm mẫu, nhãn |
 | 33, 34 | Kênh kết nối; hỏi lại trước khi bật gửi thật |
 | 35 | Lưu và in trên điện thoại |
+| 36, 41 | Ô chọn nền tảng và trang: đóng, mở, đang xem một trang, điện thoại; logo các nền tảng |
+| 37, 38, 39 | Khung chat bản chốt: máy tính, máy tính bảng, điện thoại |
+| 40 | Nhắc việc với lịch shadcn |
+
+Ảnh 36 đến 41 là **bản chủ shop chốt 27/12**. Ảnh 01 đến 35 chụp trước lần chỉnh cuối: luồng giữ nguyên, còn màu khung chat,
+nút Nhãn, logo, ô chọn nền tảng, ô chọn ngày giờ thì theo ảnh 36 đến 41.
 
 Ảnh 16: đơn mở ra mang tên khách khác vì kho đơn giả dùng chung, không phải lỗi màn.
 
