@@ -112,7 +112,7 @@ const chonO = async (page, nhan, re) => { await page.getByLabel(nhan).click(); a
     } finally { await page.context().setOffline(false); await page.unroute("**/api/v1/orders/*/delete"); }
     await page.screenshot({ path: `${OUT}/xoa-lai.png` });
     if (lan === 1) { dung((await hop(page).count()) === 0, "có mạng lại mà hộp Xóa còn mở"); return "có mạng lại thì cửa sổ đơn tự đóng vì đơn đã xóa"; }
-    dung(new Set(khoa).size === 1, `gửi ${lan} lần, ${new Set(khoa).size} khóa`); return `gửi ${lan} lần (màn tự thử lại khi mất mạng) cùng một khóa chống trùng, báo Xóa thành công`; });
+    dung(new Set(khoa).size === 1, `gửi ${lan} lần, ${new Set(khoa).size} khóa`); return `gửi ${lan} lần (màn tự thử lại khi mất mạng) cùng một khóa chống trùng, báo Xóa thành công`; }, /^404 GET \/api\/v1\/orders\/[0-9a-f-]+(\/timeline)?$/);
   await buoc("Đơn đã xóa: không còn trong danh sách, có ở Lịch sử sửa xóa một dòng", async () => { dung((await theoMa(B.ma)) === undefined, "còn trong danh sách"); await page.goto("/don/lich-su-sua-xoa"); await page.getByText(B.ma).first().waitFor(); const n = await page.locator("tbody tr", { hasText: B.ma }).count(); dung(n === 1, `${n} dòng`); });
   await browser.close();
 }
