@@ -14203,7 +14203,8 @@ components:
           # Chỉ có ở duplicate_identity khi CTV trùng CCCD đã đóng mà còn nợ — số còn nợ (CTV-9)
           $ref: "#/components/schemas/Money"
         paidCommissionAmount:
-          # Chỉ có ở affiliate_commission_paid — hoa hồng đã chi của đơn, đã trừ phần thu hồi (CTV-9)
+          # Chỉ có ở affiliate_commission_paid — hoa hồng đã chi của đơn, đã trừ phần thu hồi, cộng hoa hồng
+          # đã chi của các đơn mà nó thay thế qua đổi hàng, không trừ phần thu hồi (CTV-9)
           $ref: "#/components/schemas/Money"
         blockingMergeId:
           type: string

@@ -27,13 +27,15 @@ func newPaidReturnEnv(t *testing.T) *orderAPIEnv {
 	return e
 }
 
+// addOwnerAndDirector: Giám đốc giữ nhóm director, thêm order.return (mặc định nhóm không có) để tới được luật hoa hồng.
 func (e *orderAPIEnv) addOwnerAndDirector() {
 	e.t.Helper()
 	tenant := e.shop.Tenant
 	e.staff.Exec(e.t, tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(e.t.Context(), tx, tenant) })
-	for email, role := range map[string]string{returnOwner: "owner", returnDirector: "director"} {
-		assignRole(e.t, e.staff, tenant, e.staff.User(e.t, tenant, email, "active"), role)
-	}
+	assignRole(e.t, e.staff, tenant, e.staff.User(e.t, tenant, returnOwner, "active"), "owner")
+	director := e.staff.User(e.t, tenant, returnDirector, "active")
+	assignRole(e.t, e.staff, tenant, director, "director")
+	e.staff.Grant(e.t, tenant, director, []string{"order.return"}, "all", "")
 }
 
 // commissionOn gắn cho đơn id một hoa hồng amount ở trạng thái status (chủ bảng; đường thật: internal/modules/affiliate).
@@ -99,8 +101,8 @@ func TestCreateReturn_CommissionPaid(t *testing.T) {
 	e := newPaidReturnEnv(t)
 	v := e.variant(e.shop.Seller, 250000, 10)
 	o := e.paidOrder("d1", v)
-	for _, email := range []string{returnSale, returnDirector} {
-		code, body := e.returnAll(email, "r-"+email, o)
+	for i, email := range []string{returnSale, returnDirector} {
+		code, body := e.returnAll(email, fmt.Sprintf("r-chan-%d", i), o)
 		e.wantPaidRefusal(email, o, code, body)
 	}
 	if code, body := e.returnAll(returnOwner, "r1", o); code != http.StatusCreated {
@@ -165,8 +167,8 @@ func TestCreateReturn_ExchangeWithoutOffset(t *testing.T) {
 	t.Run("đã chi", func(t *testing.T) {
 		t.Parallel()
 		e, repl, _, send := setup(t, "paid")
-		for _, email := range []string{shipAll, returnDirector} {
-			code, b := send(email, "s-"+email)
+		for i, email := range []string{shipAll, returnDirector} {
+			code, b := send(email, fmt.Sprintf("s-chan-%d", i))
 			if code != http.StatusConflict || b["error"] != "affiliate_commission_paid" || b["paidCommissionAmount"] != float64(paidAmount) {
 				t.Fatalf("%s: %d %v", email, code, b)
 			}

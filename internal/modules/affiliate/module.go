@@ -88,7 +88,8 @@ func (e *DuplicateIdentityError) Error() string { return ErrDuplicateIdentity.Er
 // Is cho errors.Is(err, ErrDuplicateIdentity).
 func (e *DuplicateIdentityError) Is(target error) bool { return target == ErrDuplicateIdentity }
 
-// CommissionPaidError là chi tiết của ErrCommissionPaid: Amount là hoa hồng đã chi của đơn, đã trừ phần thu hồi.
+// CommissionPaidError là chi tiết của ErrCommissionPaid: Amount là hoa hồng đã chi của đơn, đã trừ phần thu hồi, cộng hoa
+// hồng đã chi của các đơn mà nó thay thế qua đổi hàng, không trừ phần thu hồi.
 type CommissionPaidError struct{ Amount int64 }
 
 func (e *CommissionPaidError) Error() string { return ErrCommissionPaid.Error() }
