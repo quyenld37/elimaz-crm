@@ -248,7 +248,8 @@ export function AttributeValues({
                   placeholder={`Thêm ${noun} mới`}
                   maxLength={max}
                   className={`${INPUT} min-w-0 flex-1`}
-                  disabled={busy}
+                  // Không tắt ô lúc đang lưu: tắt là mất con trỏ, gõ tiếp giá trị sau bị mất chữ đầu.
+                  readOnly={busy}
                   value={text}
                   onChange={(e) => {
                     setAddError(undefined);

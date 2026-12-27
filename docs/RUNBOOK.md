@@ -161,6 +161,22 @@ crm_filesync;` (database thử của `internal/testkit` tự tạo role này, m�
 - **Chưa chạy với kho thật** (Step 6 của Task M1-45, cần chủ shop tạo tài khoản kho ngoài và hai mật khẩu crypt): khi có,
   cấu hình trên staging, chạy một lượt, chép một tệp riêng tư về và đọc được bằng mật khẩu, ghi kết quả vào đây.
 
+## Đổi địa chỉ CRM: chạy lại `s3-bootstrap`
+
+Đổi `CONSOLE_ORIGINS` trong `.env` thì phải tạo lại `s3-bootstrap`, vì container này đặt luật CORS của `crm-tmp`. Bỏ qua
+thì màn hình báo "Tải lên chưa trọn, chọn lại ảnh". Script chỉ đặt lại quyền, hạn lưu, CORS; không xóa tệp.
+
+```sh
+# trên máy chủ dev, trong /opt/elimaz-crm-thu
+./dc.sh up -d --no-deps --wait --wait-timeout 90 s3-bootstrap
+docker logs crm-thu-s3-bootstrap-1 | grep -E "CORS|xong"
+# in (27/12/2026): bootstrap: CORS crm-tmp: 200 … bootstrap: main xong … bootstrap: offsite xong
+```
+
+Kiểm: `curl -X OPTIONS` tới `<địa chỉ kho ảnh>/crm-tmp/x` với `Origin` là địa chỉ CRM và
+`Access-Control-Request-Method: PUT` trả 200; `Origin` lạ trả 403. Đường lui: trả `CONSOLE_ORIGINS` về giá trị cũ rồi
+chạy lại đúng lệnh trên (chưa chạy thử đường lui).
+
 ## Hạn 24 giờ của crm-tmp (R10, Q18; Task 410)
 
 - `crm-tmp` giữ ảnh tải lên chưa xử lý (ảnh riêng tư còn EXIF, GPS). Xóa sau 24 giờ nhờ **lifecycle TTL fast path** của
@@ -553,6 +569,13 @@ go run ./tools/adminunits -in data/admin-units/2026-12-27.csv -out migrations/<s
 
 4. Sau deploy: đồng bộ lại địa giới của từng hãng vận chuyển rồi xem danh sách chưa khớp. Bộ đệm địa giới của web giữ
    1 ngày.
+
+5. Địa chỉ cũ: `customer.old_admin_units` (địa giới trước 01/07/2025, không đổi nữa) và `customer.admin_unit_successors`
+   (xã cũ → xã hiện hành). Xã hiện hành nào bị thay thì thêm vào cùng migration các dòng xã cũ → xã thay nó; thiếu thì
+   nhân viên chọn xã cũ đó không thấy xã mới. `TestOldAdminUnitsData` báo khi có xã hiện hành chưa có xã cũ nào.
+   Tệp đang dùng: `data/admin-units/cu-2025-06-30.csv`, dựng từ bảng chuyển đổi 01/07/2025 ở repo công khai
+   `sunshine-tech/VietnamProvinces` (tệp `BangChuyendoiĐVHCmoi_cu_khong_merge.csv`), đã sửa 3 mã xã gõ trùng (Đặng Xá
+   00556, Mỹ Hưng 01651, Phú Thịnh 02482), 2 dòng ghi sai tỉnh (Tân An, Hà Tiên), thêm 5 huyện đảo không có xã.
 
 Xã ngừng dùng vẫn ở trong bảng để đơn, khách cũ hiện tên; lưu địa chỉ mới bằng mã đó bị từ chối. Đường lui: sinh
 migration mới từ tệp CSV cũ.

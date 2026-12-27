@@ -45,7 +45,7 @@ export function afterShipmentWrite(qc: QueryClient, shipmentId: string, orderId:
 /** Quyền của người xem kèm phạm vi (để kiểm theo kho); cùng khóa truy vấn /me với usePerms của màn Đơn. */
 export function useGrants(): { loaded: boolean; grants: readonly Grant[] } {
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
-  return { loaded: me.isSuccess, grants: me.data?.grants ?? [] };
+  return { loaded: me.data !== undefined, grants: me.data?.grants ?? [] };
 }
 
 /** Vận đơn id (không có id thì không đọc); chỉ tải lại khi báo hiệu shipment.changed đúng vận đơn này. */

@@ -1,7 +1,7 @@
 // Mảnh nhỏ mọi màn đều dùng: đầu màn, thẻ khối, số tiền, ảnh món, và các trạng thái tải / trống / lỗi.
 import type { ReactNode } from "react";
 import { CircleAlert, ImageOff, Inbox, Lock, type LucideIcon } from "lucide-react";
-import { ApiError, errorMessage } from "../../app/errors";
+import { ApiError, readErrorMessage } from "../../app/errors";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -106,7 +106,7 @@ export function ErrorBlock({ error, what, onRetry }: { error: unknown; what: str
     <EmptyBlock
       icon={CircleAlert}
       title={`Chưa tải được ${what}`}
-      text={`${errorMessage(error)}${typeof id === "string" && id !== "" ? ` (mã ${id})` : ""}`}
+      text={`${readErrorMessage(error)}${typeof id === "string" && id !== "" ? ` (mã ${id})` : ""}`}
       action={
         <Button variant="outline" onClick={onRetry}>
           Thử lại

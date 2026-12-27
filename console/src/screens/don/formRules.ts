@@ -130,11 +130,28 @@ export function addressErrors(a: AddressInput, full: boolean, kept?: string): Pa
     if (phone !== kept) e.phone = "Gõ lại đủ số điện thoại";
   } else if (!/^\+?\d{8,15}$/u.test(phone)) e.phone = "Số điện thoại gồm 8 đến 15 số";
   if (a.name.trim() === "") e.name = "Nhập tên khách";
-  const started = a.line.trim() !== "" || a.provinceCode !== "";
+  const started = a.line.trim() !== "" || a.provinceCode !== "" || a.oldArea !== undefined;
   if ((full || started) && a.line.trim() === "") e.line = "Nhập số nhà, tên đường";
   if (full && a.provinceCode === "") e.province = "Chọn tỉnh, thành phố";
-  if (full && a.wardCode === "") e.ward = "Chọn xã, phường";
+  // Chọn dở địa chỉ cũ thì chưa đổi được sang xã mới: chặn, không lặng lẽ bỏ.
+  if ((full || a.oldArea !== undefined) && a.wardCode === "") e.ward = "Chọn xã, phường";
   return e;
+}
+
+/**
+ * Ô địa chỉ của đơn lên từ Hộp chat: khách của hội thoại đã biết nên chưa có địa chỉ vẫn lưu được ở trạng thái chưa xác
+ * nhận. `base`: SĐT, tên đang có của khách. Máy chủ chỉ nhận SĐT, tên người nhận cùng địa chỉ, nên sửa hai ô đó mà chưa có
+ * số nhà thì báo, không bỏ chữ vừa gõ.
+ */
+export function chatAddressErrors(
+  a: AddressInput,
+  confirmed: boolean,
+  base: { phone: string; name: string },
+): Partial<Record<AddressField, string>> {
+  if (confirmed || a.line.trim() !== "" || a.provinceCode !== "" || a.oldArea !== undefined)
+    return addressErrors(a, confirmed, base.phone);
+  const untouched = cleanPhone(a.phone) === cleanPhone(base.phone) && a.name.trim() === base.name.trim();
+  return untouched ? {} : { line: "Nhập số nhà, tên đường để lưu được SĐT, tên vừa sửa" };
 }
 
 /** Thân sửa đơn đem gửi: bỏ SĐT đang che khỏi địa chỉ (`old` là SĐT của đơn đang sửa). */

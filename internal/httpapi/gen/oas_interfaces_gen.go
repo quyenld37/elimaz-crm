@@ -1209,6 +1209,10 @@ type ListMySessionsRes interface {
 	listMySessionsRes()
 }
 
+type ListOldAdminUnitsRes interface {
+	listOldAdminUnitsRes()
+}
+
 type ListOpeningStocktakesRes interface {
 	listOpeningStocktakesRes()
 }

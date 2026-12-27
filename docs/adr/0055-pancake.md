@@ -1,0 +1,56 @@
+# ADR-55 — Pancake là đường chat duy nhất; làm Facebook trước
+
+Trạng thái: đã duyệt cùng plan `docs/plan/ky-thuat/hop-chat-may-chu.md`, PR HC-1; chủ shop 27/12/2026 cho làm Facebook trước.
+Ngày: 27/12/2026
+Kiểm bằng: `internal/adapters/pancake/pancake_test.go`, `internal/modules/channel` (lịch và lượt gửi).
+
+## Bối cảnh
+
+Chủ shop 15/12 và 23/12: mọi kênh chat đi qua Pancake (pages.fm). Page Facebook đã nối và đọc thật từ 15/12/2026. Gói Pancake
+hiện tại chưa kích hoạt được Zalo OA, nên chưa có token để đọc thật một page Zalo OA.
+
+## Quyết định
+
+1. **Facebook trước.** Nối API, thử thật và nghiệm thu Hộp chat với Facebook. Zalo OA không chặn việc nào của Facebook. Mở Zalo
+   OA khi gói có, sau khi đọc thật một page.
+2. **Nhận tin bằng hỏi định kỳ.** `channel.PancakePollSchedule` hỏi mỗi 15 giây, cửa sổ 2 phút; hỏi bù mỗi 10 phút. Webhook giữ
+   tắt (`WebhookEnabled`): Pancake không ký gói, chỉ công bố địa chỉ nguồn; mỗi page bật webhook tốn thêm một chỗ của gói cước;
+   Pancake tự ngưng gửi khi trong 30 phút có trên 80% và từ 300 gói lỗi.
+3. **Xác thực bằng token của từng page** (`page_access_token`), lưu mã hóa ở `channel.channel_accounts`. Không dùng, không lưu
+   token của cả tài khoản: nó mở được mọi page. Token page không hết hạn; **tạo lại là token cũ hỏng ngay**, nên khi nối page thì
+   chép token đang có.
+4. **Giới hạn 5 lần gọi mỗi giây mỗi page.** Gửi tin lấy lượt ở `channel.AcquireSendToken`; 429 thì chờ theo `Retry-After`, có mức
+   chờ tối thiểu. Không tự gửi lại khi không rõ đã gửi chưa.
+5. **Tệp:** khách gửi tới thì chỉ lưu link; shop gửi đi thì đi qua bộ nhớ, không lưu (ADR-54).
+6. **Cửa sổ trả lời 24 giờ** cho mọi nền tảng tới khi thử thật từng nền tảng.
+
+## Đã thấy thật và chỉ theo tài liệu
+
+| Điều | Nguồn |
+|---|---|
+| Page Facebook: mã là số thuần; đọc hội thoại, đọc tin, gửi chữ | Thật, 15/12/2026 |
+| Page TikTok: `tt_` | Thật, 15/12/2026 |
+| `zl_` Zalo OA, `pzl_` Zalo cá nhân, `ttm_`, `tts_` TikTok, `igo_` Instagram, `spo_` Shopee | Tài liệu, 27/12/2026 |
+| Loại hội thoại: `INBOX`, `COMMENT`, `LIVESTREAM` | Tài liệu |
+| Đánh dấu đã đọc là lệnh riêng (`POST …/read`); tài liệu không nói lệnh đọc tin có đổi trạng thái đã đọc | Tài liệu |
+| Một lần gửi: Facebook tối đa 30 tệp, Instagram 10, nền tảng không nêu tên (có Zalo OA) 1 | Tài liệu |
+| Video gửi Facebook phải là H.264, dưới 30 hình/giây, dưới 15 MB | Tài liệu |
+
+Tài liệu: `https://developer.pancake.biz/openapi/openapi.yaml`, `webhook.yaml`.
+
+## Hệ quả
+
+- Tin tới chậm nhất khoảng 15 giây cộng thời gian gọi.
+- Nhiều điện thoại quay video HEVC hoặc 30 hình/giây trở lên: Facebook có thể từ chối. Phải gọi thử và quyết cách báo cho nhân
+  viên trước khi bật `PANCAKE_MEDIA_ENABLED`.
+- Page Zalo OA nối thẳng trên máy chủ dev còn chạy: không gỡ tới khi có đường thay (việc 9b của `docs/plan/hop-chat.md`).
+
+## Trước khi mở Zalo OA
+
+Chủ shop tự dán token page. Đọc danh sách hội thoại, một hội thoại, các tin của nó; chỉ ghi dạng mã và loại tin vào bảng trên,
+không chép tên, SĐT, nội dung. Thử cửa sổ trả lời bằng tin thật khi chủ shop OK riêng.
+
+## Phương án đã loại
+
+- Webhook ngay: nhanh hơn vài giây, nhưng phải mở đường vào cho gói không ký. Mở sau, kèm khóa bí mật trong đường dẫn.
+- Chờ có Zalo OA rồi mới làm: chặn cả Facebook vì một nền tảng chưa có gói.

@@ -10,7 +10,7 @@ Bấm trên `crm.elimaz.com.vn`, bản `df93b03e`, tài khoản chủ, Chrome, c
 | Lưu với mã đã có | Đạt: "Mã này đã có", không tạo thêm |
 | Tìm màu gõ không dấu ("den" ra Đen) | Đạt |
 | Thêm 2 màu, 2 size; bấm Lưu hai lần liền | Đạt: một sản phẩm, 4 dòng, tự sinh mã vạch |
-| **Tải ảnh lên** | **Không đạt:** "Tải lên chưa trọn, chọn lại ảnh" |
+| Tải ảnh lên | Lần đầu lỗi "Tải lên chưa trọn, chọn lại ảnh"; đạt sau khi chạy lại phần cài đặt kho ảnh: ảnh hiện ở form, chi tiết, danh sách, mục Đã xóa; giá các dòng giữ nguyên |
 | Tìm tên không dấu; chi tiết, tab Tồn kho, XNK | Đạt |
 | Sửa giá một dòng, thêm màu | Đạt: chỉ dòng đó đổi giá, thêm 2 dòng |
 | Hai tab cùng sửa một dòng | Đạt: người lưu sau bị chặn, giá không bị đè |
@@ -19,15 +19,39 @@ Bấm trên `crm.elimaz.com.vn`, bản `df93b03e`, tài khoản chủ, Chrome, c
 | Danh mục, Thuộc tính (chỉ xem) | Đạt; số sản phẩm của danh mục gồm cả Ngừng bán, như plan |
 | Danh sách ở khung 375 | Đạt: không cuộn ngang |
 
-## Lỗi tải ảnh
+## Lỗi tải ảnh (đã sửa 27/12)
 
 Kho ảnh chỉ nhận tệp từ địa chỉ `crm-thu…`; gửi từ `https://crm.elimaz.com.vn` bị trả 403 ở bước hỏi trước (CORS).
 `CONSOLE_ORIGINS` trong tệp biến đã có cả hai địa chỉ, nhưng container `s3-bootstrap` tạo ngày 30/11, trước lần sửa
-15/12, nên luật CORS của `crm-tmp` chưa được đặt lại. Không phải lỗi mã. Cách sửa: tạo lại container đó.
+15/12, nên luật CORS của `crm-tmp` chưa được đặt lại. Không phải lỗi mã.
+
+Đã sửa bằng cách tạo lại container đó (chủ shop OK). Kiểm lại câu hỏi trước: hai địa chỉ của CRM trả 200, địa chỉ lạ
+trả 403. Cách làm ghi ở `docs/RUNBOOK.md`, mục "Đổi địa chỉ CRM".
+
+## Thử nốt tối 27/12
+
+Thêm một sản phẩm `[TEST]` mã `TEST-2712B`, một danh mục và một thuộc tính `[TEST]`.
+
+| Việc | Kết quả |
+|---|---|
+| Danh mục: thêm, trùng mã, bấm Lưu hai lần, sửa tên, xóa | Đạt; còn sản phẩm thì bị chặn xóa |
+| Thuộc tính: thêm, trùng mã, thêm giá trị, giá trị trùng, đổi tên, xóa | Đạt; đang dùng thì bị chặn xóa |
+| Thêm giá trị liên tiếp | **Lỗi:** lưu xong mất con trỏ, chữ đầu của giá trị sau bị mất |
+| Đang bán, tồn đầu 3 và 2 | Đạt: một phiếu `NK-000040`, tồn 3 và 2, giá vốn 100.000đ; danh sách, XNK, màn Kho khớp nhau |
+| Mất mạng khi lưu (giả lập ở trình duyệt) | Đạt: báo "Mất kết nối", chữ đã gõ còn nguyên |
+| Máy chủ đã ghi phiếu nhưng mất câu trả lời | Đạt: máy tự gửi lại, vẫn một phiếu, tồn không nhân đôi |
+| Trang tự tải lại (20 giây một lần) mà bị lỗi | **Lỗi:** form Thêm bị che khối thuộc tính và bảng màu, size; đọc mã và test thấy form Sửa bị gỡ cả form, mất chữ đang gõ |
+| Form thêm, sửa ở khung 375 | Đạt: không tràn, nút Lưu luôn thấy |
+
+Hai lỗi trên đã sửa trong mã, có test `taiLaiLoi.test.tsx`; **chưa lên máy chủ**.
+
+Đã dọn: xuất hết tồn bằng phiếu `XK-000041`, xóa sản phẩm, danh mục, thuộc tính `[TEST]`. Hai phiếu kho ở lại lịch sử.
+
+Trong lúc thử, máy chủ có lúc báo "Bạn thao tác quá nhanh": mỗi tài khoản được 300 lượt gọi mỗi phút, cộng mọi tab và mọi máy
+đang đăng nhập cùng tài khoản. Trang của lượt thử chỉ gọi khoảng 45 lượt mỗi phút; phần còn lại từ đâu chưa kiểm.
 
 ## Chưa kiểm
 
-- Tải ảnh và ảnh ở danh sách, mục Đã xóa trên máy chủ thật.
 - Vai trò khác chủ shop: cổng máy chủ chỉ vào bằng tài khoản chủ.
-- Đổi sang Đang bán, nhập tồn đầu, thêm sửa xóa danh mục và thuộc tính, mất mạng khi lưu: chưa thử trên dữ liệu thật.
-- Form thêm, sửa ở 375 trên máy chủ thật; điện thoại thật.
+- Điện thoại thật (mới thử khung 375 trong Chrome).
+- Hai lỗi vừa sửa, sau khi lên máy chủ.

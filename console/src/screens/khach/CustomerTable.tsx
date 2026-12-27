@@ -1,4 +1,5 @@
 // Các dòng của danh sách khách. Máy tính: một bảng; điện thoại: mỗi khách một thẻ.
+import { addressText } from "../../shared/address";
 import type { MouseEvent } from "react";
 import { Link } from "react-router";
 import type { CustomerListItem } from "../../api";
@@ -44,9 +45,8 @@ function openRow(e: MouseEvent<HTMLElement>, open: () => void) {
   if (t instanceof Element && e.currentTarget.contains(t) && t.closest("a, button") === null) open();
 }
 
-const addressText = (c: CustomerListItem) => {
-  const a = c.defaultAddress?.address;
-  const text = [a?.line, a?.wardName, a?.provinceName].filter((x) => x !== undefined && x !== "").join(", ");
+const defaultAddress = (c: CustomerListItem) => {
+  const text = addressText(c.defaultAddress?.address);
   return text === "" ? "Chưa có địa chỉ" : text;
 };
 
@@ -197,11 +197,13 @@ function CustomerCell({
       return (
         <>
           <Name c={c} can={can} onOpen={onOpen} />
-          {!columns.has("address") && <div className="line-clamp-2 text-xs text-foreground-mid">{addressText(c)}</div>}
+          {!columns.has("address") && (
+            <div className="line-clamp-2 text-xs text-foreground-mid">{defaultAddress(c)}</div>
+          )}
         </>
       );
     case "address":
-      return <div className="line-clamp-2">{addressText(c)}</div>;
+      return <div className="line-clamp-2">{defaultAddress(c)}</div>;
     case "phone":
       return <Phones c={c} can={can} />;
     case "birthday":
@@ -336,7 +338,7 @@ export function PhoneRow({
         <RowMenu c={c} can={can} onEdit={onEdit} onDelete={onDelete} />
       </div>
       <Phones c={c} can={can} />
-      <div className="line-clamp-2 text-xs text-foreground-mid">{addressText(c)}</div>
+      <div className="line-clamp-2 text-xs text-foreground-mid">{defaultAddress(c)}</div>
       <div className="flex items-end justify-between gap-3 border-t pt-2">
         <div className="text-xs text-foreground-mid tabular-nums">
           {s.lastPurchaseAt === undefined

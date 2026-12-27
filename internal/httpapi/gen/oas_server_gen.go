@@ -2122,6 +2122,13 @@ type Handler interface {
 	//
 	// GET /api/v1/auth/sessions
 	ListMySessions(ctx context.Context) (ListMySessionsRes, error)
+	// ListOldAdminUnits implements listOldAdminUnits operation.
+	//
+	// Theo mã, trả đủ, không phân trang. parent không có trong danh mục cũ → items rỗng.
+	// Chỉ cần đăng nhập, như listAdminUnits: form khách và form đơn đều cần.
+	//
+	// GET /api/v1/old-admin-units
+	ListOldAdminUnits(ctx context.Context, params ListOldAdminUnitsParams) (ListOldAdminUnitsRes, error)
 	// ListOpeningStocktakes implements listOpeningStocktakes operation.
 	//
 	// Phiên kiểm kho mở sổ của các kho được giao, kèm số dòng phải đếm, đã đếm

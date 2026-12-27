@@ -32,7 +32,7 @@ Tài liệu có thể khác API thật. PR nào gọi lệnh mới thì gọi th
 
 | PR | Việc | Màn nào chờ | Cổng |
 |---|---|---|---|
-| HC-1 | ADR Pancake | Không màn nào; mọi PR dưới | Đọc thật một page Zalo OA (chỉ đọc). Chạy ở máy chủ thì cần chủ shop OK riêng |
+| HC-1 | ADR Pancake | Không màn nào; mọi PR dưới | Không còn: chủ shop 27/12 cho làm Facebook trước, Zalo OA chờ gói Pancake (ADR-55) |
 | HC-2 | Lọc nền tảng, khối Đơn chưa xác nhận | Việc 1, 3 | HC-1 |
 | HC-3 | Nhắn riêng người bình luận | Việc 5 | HC-1; gọi thật một lần vào bình luận của chính chủ shop, **OK riêng** |
 | HC-4 | Thẻ bài viết | Việc 5 | HC-1 |
@@ -65,8 +65,8 @@ Quyền: dùng khóa đang có (`conversation.read`, `conversation.reply`), khô
 | Tệp shop gửi đi | Đi qua bộ nhớ máy chủ, không ghi kho (HC-5) | Chủ shop 23/12 | Gửi thẳng từ trình duyệt: lộ token page |
 | Cửa sổ trả lời | 24 giờ cho mọi nền tảng | Chủ shop 24/12; an toàn nhất | Zalo OA nhiều bài viết nói 7 ngày qua API, 48 giờ đầu miễn phí. Chưa thấy ở tài liệu gốc, chưa thử: nới sau khi thử thật |
 
-- [ ] **Bước 1:** đọc thật một page Zalo OA: danh sách hội thoại, một hội thoại, 30 tin. Ghi vào ADR: tiền tố mã page, dạng mã hội thoại, loại tin. **Không chép tên, SĐT, nội dung tin.** Kết quả khác bảng trên thì dừng, báo điều phối.
-- [ ] **Bước 2:** viết ADR, thêm mục Pancake vào threat model (token nằm trong query, gói webhook không ký, tệp đi qua máy chủ) → commit → pull request → báo điều phối đánh ✅.
+- [ ] **Bước 1 (dời tới khi gói Pancake có Zalo OA, chủ shop 27/12):** đọc thật một page Zalo OA: danh sách hội thoại, một hội thoại, 30 tin. Ghi vào ADR: tiền tố mã page, dạng mã hội thoại, loại tin. **Không chép tên, SĐT, nội dung tin.** Kết quả khác bảng trên thì dừng, báo điều phối.
+- [x] **Bước 2:** viết ADR, thêm mục Pancake vào threat model (token nằm trong query, gói webhook không ký, tệp đi qua máy chủ) → commit → pull request → báo điều phối đánh ✅.
 
 ## PR HC-2. Lọc nền tảng, khối Đơn chưa xác nhận
 

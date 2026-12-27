@@ -3,13 +3,20 @@
 // dùng bấm, giữ nguyên khi tự gửi lại (503 retry_later, 409 request_in_progress, mạng). Mã hội thoại, mã tin nằm trong
 // thân của run để khóa không bị dùng lại cho đối tượng khác.
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { listMessages, renderReplyTemplate, sendMessage, type SendMessageRequest } from "../../../api";
+import {
+  getConversation,
+  listMessages,
+  renderReplyTemplate,
+  type ChatMessage,
+  type ConversationDetail,
+  type MessagePage,
+} from "../../../api";
 import { ApiError, errorMessage, unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
 import { shortTime } from "../../../app/time";
 import { CONVERSATION_TOPIC } from "../useConversationList";
-import { DENY_TEXT, isDenyReason } from "./conversationRules";
+import { DENY_TEXT, isDenyReason, mergeLatest, mergeMessages } from "./conversationRules";
 
 /** Chủ đề realtime "ai đang xem" (máy chủ: conversation.TopicPresence). */
 export const PRESENCE_TOPIC = "conversation.presence";
@@ -21,15 +28,36 @@ export const presenceKey = (id: string) => queryKey(PRESENCE_TOPIC, id);
 /** Cỡ trang tin của hội thoại. */
 export const MESSAGE_PAGE = 50;
 
+/** Chi tiết hội thoại id: khách, trang, người phụ trách, chính sách gửi. */
+export const detailQuery = (id: string) => ({
+  queryKey: detailKey(id),
+  queryFn: () => unwrap(getConversation({ path: { id } })),
+  meta: { realtimeEntity: id },
+});
+
 /**
- * Truy vấn trang tin mới nhất của hội thoại id: dòng tin (MessageList) và gợi ý địa chỉ của khung bên phải
- * dùng chung một bản đệm; báo hiệu conversation.changed đúng hội thoại này tải lại nó.
+ * Truy vấn trang tin mới nhất của hội thoại id: dòng tin (Thread) và gợi ý địa chỉ của khung bên phải
+ * dùng chung một bản đệm; báo hiệu conversation.changed đúng hội thoại này tải lại nó. Tin cũ đã xem thì giữ.
  */
 export const latestMessagesQuery = (id: string) => ({
   queryKey: messagesKey(id),
-  queryFn: () => unwrap(listMessages({ path: { id }, query: { limit: MESSAGE_PAGE } })),
+  queryFn: async ({ client }: { client: QueryClient }): Promise<MessagePage> => {
+    const latest = await unwrap(listMessages({ path: { id }, query: { limit: MESSAGE_PAGE } }));
+    return mergeLatest(client.getQueryData<MessagePage>(messagesKey(id)), latest);
+  },
   meta: { realtimeEntity: id },
 });
+
+/** Đặt ngay các tin máy chủ vừa trả vào khung chat đang xem, khỏi chờ lần tải lại. */
+export function putMessages(qc: QueryClient, id: string, list: readonly ChatMessage[]): void {
+  qc.setQueryData<MessagePage>(messagesKey(id), (p) =>
+    p === undefined ? p : { ...p, items: mergeMessages([p.items, list]) },
+  );
+}
+
+export function putDetail(qc: QueryClient, d: ConversationDetail): void {
+  qc.setQueryData<ConversationDetail>(detailKey(d.conversation.id), d);
+}
 
 /** Tải lại chi tiết và tin của hội thoại id (sau một lần ghi; báo hiệu realtime cũng tới nhưng có thể chậm). */
 export function refreshConversation(qc: QueryClient, id: string): void {
@@ -51,18 +79,6 @@ export function sendErrorText(err: unknown): string {
         : text;
   }
   return errorMessage(err);
-}
-
-export interface SendBody {
-  conversationId: string;
-  req: SendMessageRequest;
-}
-
-/** Gửi một tin (chữ hoặc một ảnh) cho khách của hội thoại. */
-export function useSendMessage() {
-  return useWriteAction((key, b: SendBody) =>
-    unwrap(sendMessage({ path: { id: b.conversationId }, body: b.req, headers: idem(key) })),
-  );
 }
 
 export interface RenderBody {

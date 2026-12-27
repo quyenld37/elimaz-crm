@@ -133,7 +133,7 @@ export function FeeRules() {
         <Button
           size="sm"
           className="max-md:h-11"
-          disabled={!rules.isSuccess || full}
+          disabled={rules.data === undefined || full}
           onClick={() => {
             setForm({});
           }}
@@ -153,7 +153,7 @@ export function FeeRules() {
           </div>
         )}
       </div>
-      {rules.isError ? (
+      {rules.data === undefined && rules.isError ? (
         <ErrorBlock error={rules.error} what="bảng phí ship" onRetry={() => void rules.refetch()} />
       ) : rules.isPending ? (
         <LoadingLines />

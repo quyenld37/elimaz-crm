@@ -252,7 +252,7 @@ func (h *handler) RecordCallbackOutcome(ctx context.Context, req *gen.RecordCall
 	if a, ok := req.NewAddress.Get(); ok {
 		in.NewAddress = &order.ShipAddress{
 			Name: a.Name, Phone: logging.Phone(a.Phone), Line: logging.Address(a.Line), ProvinceCode: a.ProvinceCode,
-			WardCode: a.WardCode,
+			WardCode: a.WardCode, OldWardCode: a.OldWardCode.Or(""),
 		}
 	}
 	out, err := h.refusableWrite(ctx, http.StatusOK, isAddressChangeRefusal, "ghi kết quả gọi lại",

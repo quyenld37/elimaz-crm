@@ -111,6 +111,15 @@ Dữ liệu nhạy cảm mới: token Page (bí mật, `fieldcrypt`), App Secret
 | R | Không chứng minh đã xóa | Mã xác nhận và trang trạng thái; yêu cầu lưu theo băm `user_id` | `TestEndpoint_StatusUnknown`, `TestUserRefHash`, `TestProcessor_AllTenantsThenCompleted` |
 | D | Lỗi giữa chừng để lại dữ liệu nửa xóa | Mỗi tenant một transaction; lỗi → lùi và thử lại | `TestProcessor_DeleterErrorRollsBack`, `TestDeleteOAuthDataFor_AllTenants` |
 
+## (9) Pancake (ADR-54, ADR-55)
+
+| STRIDE | Mối đe dọa | Cách xử lý | Test |
+|---|---|---|---|
+| I | Token page nằm trong query của URL nên dễ lọt vào log, lỗi | Mọi lỗi của `pancake.Client` bỏ token trước khi trả; token lưu mã hóa như token Page; không lưu token cả tài khoản | `TestErrorsHideToken` |
+| S | Gói webhook giả: Pancake không ký | Webhook tắt mặc định (`WebhookEnabled`), tin vào bằng hỏi định kỳ. Bật thì còn kiểm địa chỉ nguồn, chưa đủ một mình | `TestVerifySource` |
+| T | Gọi xong mất mạng rồi gửi lại, khách nhận hai tin | Không rõ kết quả → `unknown`, không tự gửi lại | `TestSend` |
+| D | Vượt 5 lần gọi mỗi giây một page | Thùng lượt theo page, chờ theo `Retry-After` | `TestBuckets_Concurrent`, `TestBuckets_Blocked` |
+
 ## Rủi ro còn mở (ghi lại, không chặn M4)
 
 - **Chờ server thử của hệ mới (Task 181):** payload thật của Meta (E3), `metadata` trên echo (E8), Standard Access (E1),
