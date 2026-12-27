@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -213,6 +214,15 @@ func (s *Staff) SetStatus(t testing.TB, tenantID, userID uuid.UUID, status strin
 		_, err := tx.Exec(t.Context(), "UPDATE identity.users SET status = $2 WHERE id = $1", userID, status)
 		return err //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
 	})
+}
+
+// SessionSeen trả last_seen_at của phiên đăng nhập duy nhất trong tenant.
+func (s *Staff) SessionSeen(t testing.TB, tenantID uuid.UUID) (at time.Time) {
+	t.Helper()
+	s.Exec(t, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), "SELECT last_seen_at FROM identity.user_sessions").Scan(&at) //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
+	})
+	return at.UTC()
 }
 
 // Exec chạy fn bằng chủ bảng trong ngữ cảnh tenant; lỗi làm test đỏ.

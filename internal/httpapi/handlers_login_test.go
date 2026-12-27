@@ -19,7 +19,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/config"
@@ -479,11 +478,18 @@ func wantClosed(t *testing.T, name string, closed <-chan struct{}) {
 	}
 }
 
-func TestStream_ClosesOnRevoke(t *testing.T) {
-	t.Parallel()
+// newStreamEnv: người đã đăng nhập và được mở luồng.
+func newStreamEnv(t *testing.T) (*pwEnv, *http.Cookie) {
+	t.Helper()
 	e := newPwEnv(t)
 	e.s.Grant(t, e.tenant, e.user, []string{"realtime.subscribe"}, "all", "")
 	session, _ := e.login()
+	return e, session
+}
+
+func TestStream_ClosesOnRevoke(t *testing.T) {
+	t.Parallel()
+	e, session := newStreamEnv(t)
 	closed := e.openStream(session)
 	e.waitChecks(2)
 	expect(t, "đăng xuất", e.send(http.MethodPost, "/api/v1/auth/logout", session), 204, "")
@@ -497,9 +503,7 @@ func TestStream_ClosesOnRevoke(t *testing.T) {
 
 func TestStream_ClosesOnPermissionChange(t *testing.T) {
 	t.Parallel()
-	e := newPwEnv(t)
-	e.s.Grant(t, e.tenant, e.user, []string{"realtime.subscribe"}, "all", "")
-	session, _ := e.login()
+	e, session := newStreamEnv(t)
 	closed := e.openStream(session)
 	e.waitChecks(3)
 	select {
@@ -514,15 +518,8 @@ func TestStream_ClosesOnPermissionChange(t *testing.T) {
 
 func TestStream_DoesNotTouchSession(t *testing.T) {
 	t.Parallel()
-	e := newPwEnv(t)
-	e.s.Grant(t, e.tenant, e.user, []string{"realtime.subscribe"}, "all", "")
-	session, _ := e.login()
-	seen := func() (at time.Time) {
-		e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
-			return tx.QueryRow(t.Context(), "SELECT last_seen_at FROM identity.user_sessions").Scan(&at)
-		})
-		return at
-	}
+	e, session := newStreamEnv(t)
+	seen := func() time.Time { return e.s.SessionSeen(t, e.tenant) }
 	closed := e.openStream(session)
 	before := seen()
 	e.offset.Store(int64(10 * time.Minute))

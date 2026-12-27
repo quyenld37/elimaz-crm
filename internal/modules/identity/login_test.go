@@ -549,12 +549,18 @@ func TestDevice_BypassesSharedLock(t *testing.T) {
 	e.wantFail("máy lạ vẫn bị khóa chung chặn", e.input(lanName, goodPassword, "203.0.113.2"))
 }
 
+// badFromDevice là lần gõ sai từ ip, kèm cookie máy quen cấp cho Lan lúc đăng nhập đúng ở loginIP.
+func (e *loginEnv) badFromDevice(ip, loginIP string) LoginInput {
+	in := e.input(lanName, badPassword, ip)
+	in.DeviceCookie = e.must(e.input(lanName, goodPassword, loginIP)).Device
+	return in
+}
+
 func TestDevice_OwnLock(t *testing.T) {
 	t.Parallel()
 	e := newLoginEnv(t)
 	const ip = "203.0.113.1"
-	in := e.input(lanName, badPassword, ip)
-	in.DeviceCookie = e.must(e.input(lanName, goodPassword, ip)).Device
+	in := e.badFromDevice(ip, ip)
 	for range 5 {
 		e.wantFail("sai từ máy quen", in)
 	}
@@ -580,8 +586,7 @@ func TestDevice_DeletedRowLimited(t *testing.T) {
 	t.Parallel()
 	e := newLoginEnv(t)
 	const ip = "203.0.113.1"
-	in := e.input(lanName, badPassword, ip)
-	in.DeviceCookie = e.must(e.input(lanName, goodPassword, "203.0.113.2")).Device
+	in := e.badFromDevice(ip, "203.0.113.2")
 	e.exec("DELETE FROM identity.user_devices WHERE user_id = $1", e.lan)
 	for i := range 20 {
 		e.wantFail("làm đầy IP", e.input(fmt.Sprintf("la.%d", i), badPassword, ip))
@@ -667,12 +672,7 @@ func TestDevice_MaxTen(t *testing.T) {
 func TestSession_Idle(t *testing.T) {
 	t.Parallel()
 	e := newLoginEnv(t)
-	seen := func() (at time.Time) {
-		e.s.Exec(t, e.tenant, func(tx pgx.Tx) error {
-			return tx.QueryRow(t.Context(), "SELECT last_seen_at FROM identity.user_sessions").Scan(&at)
-		})
-		return at.UTC()
-	}
+	seen := func() time.Time { return e.s.SessionSeen(t, e.tenant) }
 	tok := string(e.must(e.input(lanName, goodPassword, "203.0.113.1")).Session)
 	load := func(want error) {
 		t.Helper()
