@@ -182,9 +182,9 @@ type Handler interface {
 	CancelAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params CancelAffiliatePayoutRunParams) (CancelAffiliatePayoutRunRes, error)
 	// CancelOrder implements cancelOrder operation.
 	//
-	// Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-	// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
-	// PQ-1).
+	// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+	// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+	// affiliate_commission_paid (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/cancel
 	CancelOrder(ctx context.Context, req *CancelOrderRequest, params CancelOrderParams) (CancelOrderRes, error)
@@ -706,7 +706,9 @@ type Handler interface {
 	//
 	// Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
 	// đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
-	// không tạo phiếu.
+	// không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu
+	// khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409
+	// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/returns
 	CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (CreateReturnRes, error)
@@ -737,7 +739,9 @@ type Handler interface {
 	//
 	// Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
 	// hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-	// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+	// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
+	// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
+	// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/shipments
 	CreateShipment(ctx context.Context, req *CreateShipmentRequest, params CreateShipmentParams) (CreateShipmentRes, error)
@@ -877,7 +881,9 @@ type Handler interface {
 	// Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
 	// mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
 	// mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
-	// order_not_deletable. Sai version → 409 version_conflict.
+	// order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi
+	// đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ
+	// Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/delete
 	DeleteOrder(ctx context.Context, req *SoftDeleteRequest, params DeleteOrderParams) (DeleteOrderRes, error)
@@ -2651,7 +2657,9 @@ type Handler interface {
 	PutViewLimits(ctx context.Context, req *ViewLimits, params PutViewLimitsParams) (PutViewLimitsRes, error)
 	// ReceiveReturn implements receiveReturn operation.
 	//
-	// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
+	// Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món
+	// trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận
+	// được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/returns/{returnId}/receive
 	ReceiveReturn(ctx context.Context, req *ReceiveReturnRequest, params ReceiveReturnParams) (ReceiveReturnRes, error)
@@ -2893,7 +2901,9 @@ type Handler interface {
 	// cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
 	// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
 	// đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
-	// không đổi gì (PQ-1).
+	// không đổi gì (PQ-1). Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi
+	// hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người
+	// khác → 409 affiliate_commission_paid (CTV-9).
 	//
 	// POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 	ResolveOrderDuplicate(ctx context.Context, req *ResolveOrderDuplicateRequest, params ResolveOrderDuplicateParams) (ResolveOrderDuplicateRes, error)
@@ -3468,11 +3478,9 @@ type Handler interface {
 	UpdateMyAccount(ctx context.Context, req *UpdateMyAccountRequest, params UpdateMyAccountParams) (UpdateMyAccountRes, error)
 	// UpdateOrder implements updateOrder operation.
 	//
-	// Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-	// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
-	// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
-	// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
-	// 403 forbidden.
+	// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+	// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+	// affiliate_commission_paid (CTV-9).
 	//
 	// PATCH /api/v1/orders/{id}
 	UpdateOrder(ctx context.Context, req *UpdateOrderRequest, params UpdateOrderParams) (UpdateOrderRes, error)
@@ -3550,7 +3558,9 @@ type Handler interface {
 	VerifyAffiliateIdentity(ctx context.Context, req *VerifyIdentityRequest, params VerifyAffiliateIdentityParams) (VerifyAffiliateIdentityRes, error)
 	// VerifyAffiliatePayoutProfile implements verifyAffiliatePayoutProfile operation.
 	//
-	// Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do).
+	// Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng,
+	// hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode,
+	// debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
 	//
 	// POST /api/v1/affiliates/{id}/payout-profile/verify
 	VerifyAffiliatePayoutProfile(ctx context.Context, req *VerifyProfileRequest, params VerifyAffiliatePayoutProfileParams) (VerifyAffiliatePayoutProfileRes, error)

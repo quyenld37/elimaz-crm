@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -108,6 +109,7 @@ func (h *handler) ResolveOrderDuplicate(ctx context.Context, req *gen.ResolveOrd
 	params gen.ResolveOrderDuplicateParams,
 ) (gen.ResolveOrderDuplicateRes, error) {
 	action := string(req.Action)
+	target := duplicateCancelTarget(params, action)
 	var version *int64
 	if v, ok := req.Version.Get(); ok {
 		version = &v
@@ -118,12 +120,16 @@ func (h *handler) ResolveOrderDuplicate(ctx context.Context, req *gen.ResolveOrd
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của catalog
 			}
+			owed, err := cash.ExchangeRefundOwed(ctx, tx, seller, target)
+			if err != nil {
+				return nil, err //nolint:wrapcheck // cash đã bọc
+			}
 			w := order.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
 			if err := w.ResolveDuplicate(ctx, tx, seller, params.OrderId, params.OtherOrderId, action, version,
 				order.Actor{TenantID: u.TenantID, UserID: u.UserID}, h.now().UTC()); err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của order
 			}
-			if err := duplicateCancelAllowed(ctx, tx, u, seller, params, action); err != nil {
+			if err := duplicateCancelAllowed(ctx, tx, u, seller, target, owed); err != nil {
 				return nil, err
 			}
 			d, err := order.GetDuplicate(ctx, tx, seller, params.OrderId, params.OtherOrderId)
@@ -143,19 +149,25 @@ func (h *handler) ResolveOrderDuplicate(ctx context.Context, req *gen.ResolveOrd
 	return out.(*gen.OrderDuplicate), nil //nolint:forcetypeassert // fn trên trả *gen.OrderDuplicate
 }
 
-// duplicateCancelAllowed kiểm quyền hủy ở hãng của đơn mà action vừa hủy (carrierCancelAllowed); "không trùng" không hủy
-// đơn nào.
-func duplicateCancelAllowed(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller uuid.UUID,
-	params gen.ResolveOrderDuplicateParams, action string,
-) error {
-	var target uuid.UUID
+// duplicateCancelTarget là đơn mà action hủy; "không trùng" không hủy đơn nào → uuid.Nil.
+func duplicateCancelTarget(params gen.ResolveOrderDuplicateParams, action string) uuid.UUID {
 	switch action {
 	case order.DuplicateCancelOther:
-		target = params.OtherOrderId
+		return params.OtherOrderId
 	case order.DuplicateCancelThis:
-		target = params.OrderId
-	default:
+		return params.OrderId
+	}
+	return uuid.Nil
+}
+
+// duplicateCancelAllowed kiểm đơn target vừa hủy như CancelOrder: khoản phải hoàn của phiếu đổi (exchangeRefundAllowed, owed
+// là số trước khi hủy), quyền hủy ở hãng (carrierCancelAllowed).
+func duplicateCancelAllowed(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller, target uuid.UUID, owed int64) error {
+	if target == uuid.Nil {
 		return nil
+	}
+	if err := exchangeRefundAllowed(ctx, tx, u, seller, target, owed); err != nil {
+		return err
 	}
 	o, err := order.Get(ctx, tx, seller, target)
 	if err != nil {
