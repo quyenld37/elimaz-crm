@@ -20,7 +20,7 @@ func TestSortCodes_AnyShape(t *testing.T) {
 		if err := json.Unmarshal([]byte(body), &o); err != nil {
 			t.Fatalf("%s: %v", body, err)
 		}
-		if got := o.sortCodes.or(o.SortInfo); got != want {
+		if got := o.or(o.SortInfo); got != want {
 			t.Errorf("%s: %+v, muốn %+v", body, got, want)
 		}
 	}

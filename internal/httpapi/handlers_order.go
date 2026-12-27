@@ -349,16 +349,13 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var thumbs map[uuid.UUID]catalog.Image
 	var weights map[uuid.UUID]int64
 	var draft *fulfillment.ShippingDraft
-	maySuggest := identity.Can(u, "customer.detail", nil) && identity.Can(u, "order.update", nil)
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		if d, err = labeledDetail(ctx, tx, seller, params.ID); err != nil {
 			return err
 		}
-		if maySuggest {
-			if suggested, err = order.SuggestedAddress(ctx, tx, d); err != nil {
-				return fmt.Errorf("địa chỉ gợi ý: %w", err)
-			}
+		if suggested, err = suggestedAddress(ctx, tx, u, d); err != nil {
+			return err
 		}
 		addrs := []order.ShipAddress{d.ShipAddress}
 		if suggested != nil {
@@ -393,6 +390,18 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		out.SuggestedAddress = named(*suggested)
 	}
 	return out, nil
+}
+
+// suggestedAddress là địa chỉ gợi ý từ hồ sơ khách của đơn d; nil khi u không được xem hồ sơ khách hay không sửa được đơn.
+func suggestedAddress(ctx context.Context, tx pgx.Tx, u identity.AuthUser, d order.OrderDetail) (*order.ShipAddress, error) {
+	if !identity.Can(u, "customer.detail", nil) || !identity.Can(u, "order.update", nil) {
+		return nil, nil //nolint:nilnil // không có gợi ý không phải lỗi
+	}
+	a, err := order.SuggestedAddress(ctx, tx, d)
+	if err != nil {
+		return nil, fmt.Errorf("địa chỉ gợi ý: %w", err)
+	}
+	return a, nil
 }
 
 // addressNamer tra tên tỉnh, xã và địa chỉ cũ của addrs, trả hàm dựng thân của từng địa chỉ đó.

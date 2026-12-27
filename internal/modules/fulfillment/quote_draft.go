@@ -57,7 +57,7 @@ func (s *Service) PrepareDraftQuotes(ctx context.Context, tx pgx.Tx, in DraftQuo
 	if err != nil {
 		return nil, err
 	}
-	o.Items = []order.Item{{Qty: int32(min(max(in.ItemCount, 1), 1<<31-1))}} //nolint:gosec // đã chặn
+	o.Items = []order.Item{{Qty: int32(min(max(in.ItemCount, 1), 1<<31-1))}}
 	parcel := QuoteParcel(o, in.WeightGrams, in.DeclaredValue, st)
 	parcel.LengthCm, parcel.WidthCm, parcel.HeightCm = in.LengthCm, in.WidthCm, in.HeightCm
 	out := &DraftQuotes{s: s, validMinutes: st.QuoteValidMinutes, targets: make([]draftTarget, 0, len(rows))}
