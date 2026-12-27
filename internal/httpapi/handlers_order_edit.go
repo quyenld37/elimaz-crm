@@ -64,7 +64,7 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 // dòng mong muốn (hợp đồng đòi ít nhất một dòng).
 func editOrderInput(req *gen.UpdateOrderRequest) order.EditInput {
 	in := order.EditInput{
-		Version: req.Version, CareBy: optUUID(req.CareBy), TrafficSourceID: optUUID(req.TrafficSourceId),
+		Version: req.Version, CareBy: optNilUUID(req.CareBy), ClearCareBy: req.CareBy.Null, TrafficSourceID: optUUID(req.TrafficSourceId),
 	}
 	if req.Lines != nil {
 		ls := make([]order.EditLine, 0, len(req.Lines))
