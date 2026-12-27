@@ -44,6 +44,12 @@ Quyền: dùng khóa đang có (`conversation.read`, `conversation.reply`), khô
 
 ---
 
+## Quyết định thêm (chủ shop 27/12/2026)
+
+- **HC-6, trả lời thì tự nhận:** nhân viên gửi tin, trả lời công khai hay nhắn riêng ở hội thoại chưa ai phụ trách thì thành người phụ trách (lý do `self`, sự kiện và audit như bấm Nhận xử lý). Đã có người thì giữ nguyên. Người gửi không đủ điều kiện phụ trách: tin vẫn gửi, không nhận. Nhắn riêng xét cả hội thoại bình luận và hộp thư nhận tin. Gửi lại tin của nhân viên cũng tính là trả lời. Không tính: tin tự động, tin của phiên live (xin địa chỉ, nhắc địa chỉ), ghi chú nội bộ. `version` của hội thoại tăng: màn đọc lại hội thoại sau khi gửi rồi mới giao người hay đổi trạng thái.
+
+---
+
 ## PR HC-1. ADR Pancake
 
 **Model:** Opus. **Tệp:** tạo `docs/adr/00NN-pancake.md` (số tiếp theo lúc mở nhánh; 50, 51 đã dành cho Đơn hàng); sửa `docs/threat-model-m4.md`, chú thích tiền tố ở `internal/adapters/pancake/adapter.go`.

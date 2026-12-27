@@ -123,6 +123,17 @@ func (w Writer) Claim(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, i
 	return w.change(ctx, tx, c, &me, &me, ReasonSelf)
 }
 
+// ClaimOnReply nhận hội thoại id về actor vì actor vừa trả lời khách trong đó (chủ shop 27/12/2026). Như Claim, nhưng
+// không nhận được thì không phải lỗi: đã có người phụ trách (kể cả người vừa vào trước) hay actor không đủ điều kiện
+// phụ trách → không đổi gì, tin vẫn gửi. Bên gọi đã khóa hội thoại (ADR-46 nhóm 6), khóa lại ở đây không chờ thêm.
+func (w Writer) ClaimOnReply(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, id uuid.UUID) error {
+	err := w.Claim(ctx, tx, actor, id)
+	if errors.Is(err, ErrAlreadyAssigned) || errors.Is(err, ErrAssigneeNotAllowed) {
+		return nil
+	}
+	return err
+}
+
 // Assign giao hội thoại id cho to (nil: bỏ giao) khi expectedVersion khớp (cần conversation.assign trên Page). Người
 // nhận phải active và có conversation.read trên Page (ErrAssigneeNotAllowed). Cùng người đang phụ trách → không đổi.
 // Lý do: unassign (to nil), self (to là actor), manager (còn lại).

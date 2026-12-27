@@ -10,7 +10,6 @@ import (
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/identity"
-	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
 // Trả lời comment, nhắn riêng, ẩn/hiện comment (Task 158; CH05, CH11 phần tay). Cả bốn cần conversation.reply trên Page
@@ -84,7 +83,7 @@ func (h *handler) setHidden(ctx context.Context, id uuid.UUID, hidden bool) (*ge
 func (h *handler) commentWrite(ctx context.Context, status int, what string,
 	fn func(tx pgx.Tx, u identity.AuthUser, env conversation.SendEnv) (any, error),
 ) (*gen.ChatMessage, error) {
-	env := conversation.SendEnv{Registry: h.d.Channels, Queue: queue.NewQueue(), Bus: h.d.Realtime, Metrics: h.d.Metrics}
+	env := h.sendEnv(ctx)
 	out, err := h.refusableWrite(ctx, status, isConversationRefusal, what, func(tx pgx.Tx, u identity.AuthUser) (any, error) {
 		return fn(tx, u, env)
 	})

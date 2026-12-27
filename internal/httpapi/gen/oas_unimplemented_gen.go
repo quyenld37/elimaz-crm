@@ -3886,7 +3886,8 @@ func (UnimplementedHandler) ReplyOrderRequest(ctx context.Context, req *ReplyOrd
 
 // ReplyToComment implements replyToComment operation.
 //
-// Trả lời công khai một comment của khách (Task 158).
+// Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người
+// gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/comment-replies
 func (UnimplementedHandler) ReplyToComment(ctx context.Context, req *ReplyToCommentRequest, params ReplyToCommentParams) (r ReplyToCommentRes, _ error) {
@@ -4242,7 +4243,8 @@ func (UnimplementedHandler) SearchVariants(ctx context.Context, params SearchVar
 // SendMessage implements sendMessage operation.
 //
 // Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-// chính sách → 409 send_not_allowed (Task 156).
+// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
+// nhận (Task 156).
 //
 // POST /api/v1/conversations/{id}/messages
 func (UnimplementedHandler) SendMessage(ctx context.Context, req *SendMessageRequest, params SendMessageParams) (r SendMessageRes, _ error) {
@@ -4251,8 +4253,8 @@ func (UnimplementedHandler) SendMessage(ctx context.Context, req *SendMessageReq
 
 // SendPrivateReply implements sendPrivateReply operation.
 //
-// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used)
-// (Task 158).
+// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used);
+// hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/private-replies
 func (UnimplementedHandler) SendPrivateReply(ctx context.Context, req *SendPrivateReplyRequest, params SendPrivateReplyParams) (r SendPrivateReplyRes, _ error) {

@@ -35667,7 +35667,8 @@ func (s *Server) handleReplyOrderRequestRequest(args [1]string, argsEscaped bool
 
 // handleReplyToCommentRequest handles replyToComment operation.
 //
-// Trả lời công khai một comment của khách (Task 158).
+// Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người
+// gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/comment-replies
 func (s *Server) handleReplyToCommentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35715,7 +35716,7 @@ func (s *Server) handleReplyToCommentRequest(args [1]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ReplyToCommentOperation,
-			OperationSummary: "Trả lời công khai một comment của khách (Task 158)",
+			OperationSummary: "Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 158)",
 			OperationID:      "replyToComment",
 			Body:             request,
 			RawBody:          rawBody,
@@ -38933,7 +38934,8 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 // handleSendMessageRequest handles sendMessage operation.
 //
 // Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-// chính sách → 409 send_not_allowed (Task 156).
+// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
+// nhận (Task 156).
 //
 // POST /api/v1/conversations/{id}/messages
 func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -38981,7 +38983,7 @@ func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SendMessageOperation,
-			OperationSummary: "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed (Task 156)",
+			OperationSummary: "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)",
 			OperationID:      "sendMessage",
 			Body:             request,
 			RawBody:          rawBody,
@@ -39036,8 +39038,8 @@ func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w ht
 
 // handleSendPrivateReplyRequest handles sendPrivateReply operation.
 //
-// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used)
-// (Task 158).
+// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used);
+// hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/private-replies
 func (s *Server) handleSendPrivateReplyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39085,7 +39087,7 @@ func (s *Server) handleSendPrivateReplyRequest(args [1]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SendPrivateReplyOperation,
-			OperationSummary: "Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used) (Task 158)",
+			OperationSummary: "Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used); hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158)",
 			OperationID:      "sendPrivateReply",
 			Body:             request,
 			RawBody:          rawBody,

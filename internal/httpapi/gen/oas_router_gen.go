@@ -21681,7 +21681,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 														switch method {
 														case "POST":
 															r.name = ReplyToCommentOperation
-															r.summary = "Trả lời công khai một comment của khách (Task 158)"
+															r.summary = "Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 158)"
 															r.operationID = "replyToComment"
 															r.operationGroup = ""
 															r.pathPattern = "/api/v1/conversations/{id}/comment-replies"
@@ -21742,7 +21742,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 														return r, true
 													case "POST":
 														r.name = SendMessageOperation
-														r.summary = "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed (Task 156)"
+														r.summary = "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)"
 														r.operationID = "sendMessage"
 														r.operationGroup = ""
 														r.pathPattern = "/api/v1/conversations/{id}/messages"
@@ -21863,7 +21863,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 														switch method {
 														case "POST":
 															r.name = SendPrivateReplyOperation
-															r.summary = "Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used) (Task 158)"
+															r.summary = "Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used); hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158)"
 															r.operationID = "sendPrivateReply"
 															r.operationGroup = ""
 															r.pathPattern = "/api/v1/conversations/{id}/private-replies"

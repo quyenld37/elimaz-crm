@@ -2720,7 +2720,8 @@ type Handler interface {
 	ReplyOrderRequest(ctx context.Context, req *ReplyOrderRequestRequest, params ReplyOrderRequestParams) (ReplyOrderRequestRes, error)
 	// ReplyToComment implements replyToComment operation.
 	//
-	// Trả lời công khai một comment của khách (Task 158).
+	// Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người
+	// gửi tự nhận (Task 158).
 	//
 	// POST /api/v1/conversations/{id}/comment-replies
 	ReplyToComment(ctx context.Context, req *ReplyToCommentRequest, params ReplyToCommentParams) (ReplyToCommentRes, error)
@@ -2977,14 +2978,15 @@ type Handler interface {
 	// SendMessage implements sendMessage operation.
 	//
 	// Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-	// chính sách → 409 send_not_allowed (Task 156).
+	// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
+	// nhận (Task 156).
 	//
 	// POST /api/v1/conversations/{id}/messages
 	SendMessage(ctx context.Context, req *SendMessageRequest, params SendMessageParams) (SendMessageRes, error)
 	// SendPrivateReply implements sendPrivateReply operation.
 	//
-	// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used)
-	// (Task 158).
+	// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used);
+	// hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158).
 	//
 	// POST /api/v1/conversations/{id}/private-replies
 	SendPrivateReply(ctx context.Context, req *SendPrivateReplyRequest, params SendPrivateReplyParams) (SendPrivateReplyRes, error)
