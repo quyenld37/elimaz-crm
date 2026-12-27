@@ -31,8 +31,9 @@
 | 36, 41 | Ô chọn nền tảng và trang: đóng, mở, đang xem một trang, điện thoại; logo các nền tảng |
 | 37, 38, 39 | Khung chat bản chốt: máy tính, máy tính bảng, điện thoại |
 | 40 | Nhắc việc với lịch shadcn |
+| 42, 43, 44, 45 | Tab Tạo đơn bản gọn: vừa mở, 2 món, khách thiếu địa chỉ, điện thoại |
 
-Ảnh 36 đến 41 là **bản chủ shop chốt 27/12**. Ảnh 01 đến 35 chụp trước lần chỉnh cuối: luồng giữ nguyên, còn màu khung chat,
+Ảnh 36 đến 45 là **bản chủ shop chốt 27/12**; tab Tạo đơn xem ảnh 42 đến 45, thay cho ảnh 09, 10, 11, 35. Ảnh 01 đến 35 chụp trước lần chỉnh cuối: luồng giữ nguyên, còn màu khung chat,
 nút Nhãn, logo, ô chọn nền tảng, ô chọn ngày giờ thì theo ảnh 36 đến 41.
 
 Ảnh 16: đơn mở ra mang tên khách khác vì kho đơn giả dùng chung, không phải lỗi màn.
@@ -100,7 +101,7 @@ Thử thêm, đạt ở cả ba cỡ:
 
 ## Kiểm tự động
 
-`npx tsc --noEmit -p .` và `npx eslint src qa`: không lỗi. `npx vitest run`: 1486 ca qua.
+`npx tsc --noEmit -p .` và `npx eslint src qa`: không lỗi. `npx vitest run`: 1524 ca qua.
 
 ## Chưa kiểm gì
 

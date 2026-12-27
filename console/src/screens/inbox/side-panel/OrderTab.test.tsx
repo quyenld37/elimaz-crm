@@ -20,6 +20,7 @@ interface Post {
   body: Record<string, unknown>;
 }
 let posts: Post[];
+let extra: string[];
 /** Trả lời lần tạo đơn thứ n; mặc định tạo được. */
 let answer: (p: Post, n: number) => Response | Promise<Response>;
 let context: (id: string) => Promise<void>;
@@ -27,6 +28,7 @@ const created = () => reply({ id: "o1", code: "DH1", version: 1, items: [] }, 20
 
 beforeEach(() => {
   posts = [];
+  extra = [];
   answer = created;
   context = () => Promise.resolve();
   orderDrafts.setOwner(crypto.randomUUID());
@@ -42,7 +44,9 @@ beforeEach(() => {
       }
       if (path === "/me")
         return meReply(
-          ["order.create", "order.read", "fulfillment.print", "customer.read", "conversation.read"].map((x) => all(x)),
+          ["order.create", "order.read", "fulfillment.print", "customer.read", "conversation.read", ...extra].map((x) =>
+            all(x),
+          ),
         );
       if (path.includes("variants")) return reply([hit]);
       const [, kind, id = "", sub] = path.split("/");
@@ -116,11 +120,11 @@ it("đổi hội thoại lúc đang gõ: B sạch, có khách của B; về A th
   expect(orderDrafts.drafting(A)).toBe(true);
   go("sang B");
   expect(await value()).toBe("");
-  expect(screen.getByLabelText("Số điện thoại")).toHaveProperty("value", "0900 000 002");
+  expect(screen.getByText(/0900 000 002/)).toBeTruthy();
   expect(orderDrafts.drafting(B)).toBe(false);
   go("sang A");
   expect(await value()).toBe("12 phố A");
-  expect(screen.getByLabelText("Số điện thoại")).toHaveProperty("value", "0900 000 001");
+  expect(screen.getByText(/0900 000 001/)).toBeTruthy();
 });
 
 it("nền đơn của A về chậm, đã sang B: đơn lưu ra là của B", async () => {
@@ -196,6 +200,7 @@ it("chưa rõ kết quả, sang B rồi về A sửa thêm, bấm lại: vẫn k
   await line();
   go("sang A");
   await line();
+  fireEvent.click(screen.getByRole("button", { name: "Ghi chú in phiếu" }));
   fireEvent.change(screen.getByLabelText("Ghi chú khách hàng (để in)"), { target: { value: "gọi trước" } });
   await save();
   await waitFor(() => {
@@ -240,4 +245,56 @@ it("Lưu xong khi form còn mở: chỉ dải xanh, không toast che tab; rời 
       expect.objectContaining({ description: "Chưa in, mở đơn để in." }),
     );
   });
+});
+
+it("bản gọn: thiếu quyền sửa giá thì chỉ hiện số tiền, có quyền thì bấm vào tiền mới mở ô", async () => {
+  open();
+  await pickNew();
+  expect(screen.queryByRole("button", { name: /^Sửa giá, chiết khấu/ })).toBeNull();
+  cleanup();
+  orderDrafts.setOwner(crypto.randomUUID());
+  extra = ["order.price", "order.discount"];
+  open();
+  await pickNew();
+  expect(screen.queryByLabelText(/^Giá bán/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Sửa giá, chiết khấu/ }));
+  fireEvent.change(screen.getByLabelText(/^Giá bán/), { target: { value: "" } });
+  fireEvent.change(screen.getByLabelText(/^Giá bán/), { target: { value: "90.000" } });
+  expect(screen.getByLabelText(/^Giá bán/)).toBeTruthy();
+  await save();
+  await waitFor(() => {
+    expect(posts).toHaveLength(1);
+  });
+  expect(posts[0]?.body).toMatchObject({ items: [{ variantId: "v1", qty: 1, unitPrice: 90_000 }] });
+});
+
+it("bản gọn: ghi chú đã gõ vẫn mở khi quay lại hội thoại; ô trống thì gom về nút", async () => {
+  open();
+  await line();
+  fireEvent.click(screen.getByRole("button", { name: "Ghi chú in phiếu" }));
+  const note = screen.getByLabelText("Ghi chú khách hàng (để in)");
+  fireEvent.input(note, { target: { value: "gọi trước" } });
+  fireEvent.input(note, { target: { value: "" } });
+  expect(screen.getByLabelText("Ghi chú khách hàng (để in)")).toBeTruthy();
+  fireEvent.input(note, { target: { value: "gọi trước" } });
+  go("sang B");
+  await line();
+  expect(screen.queryByLabelText("Ghi chú khách hàng (để in)")).toBeNull();
+  go("sang A");
+  await line();
+  expect(screen.getByLabelText("Ghi chú khách hàng (để in)")).toHaveProperty("value", "gọi trước");
+});
+
+it("bản gọn: kích thước sai thì khối Vận chuyển không thu lại được và đơn không gửi", async () => {
+  open();
+  await pickNew();
+  fireEvent.click(screen.getByRole("button", { name: "Sửa vận chuyển" }));
+  fireEvent.change(screen.getByLabelText("Chiều dài"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("button", { name: "Thu gọn vận chuyển" }));
+  expect(screen.getByText(/^Kích thước: điền đủ/)).toBeTruthy();
+  await save();
+  expect(posts).toHaveLength(0);
+  fireEvent.change(screen.getByLabelText("Chiều dài"), { target: { value: "25" } });
+  fireEvent.click(screen.getByRole("button", { name: "Thu gọn vận chuyển" }));
+  expect(screen.getByText(/^25 x 20 x 10 cm/)).toBeTruthy();
 });

@@ -38,6 +38,8 @@ export type OrderMode = "tot" | "cham" | "dut" | "mat" | "loi";
 /** Ca có sẵn của tab Tạo đơn: hội thoại chưa có hồ sơ khách, khách đã có địa chỉ. */
 export const NO_CUSTOMER = 20;
 export const HAS_ADDRESS = 21;
+/** Khách quen đã có địa chỉ, không nhắn địa chỉ mới. */
+const OLD_CUSTOMER = 7;
 const mask = (phone: string) => `******${phone.slice(-4)}`;
 
 export function createSidePanel(w: World) {
@@ -57,6 +59,8 @@ export function createSidePanel(w: World) {
   const uuid = () => `0195f3b2-0091-7000-8000-${(++seq).toString(16).padStart(12, "0")}`;
   const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 
+  /** Số đơn cũ của khách giả. */
+  const countOf = (n: number) => (n === NEW_CUSTOMER ? 0 : n === BIG_CUSTOMER ? 40 : n % 4);
   const phonesOf = (n: number, row: { c: ConversationSummary; phone: string }) => {
     const list = phones.get(row.c.customer.id) ?? (n === NEW_CUSTOMER ? [] : [row.phone]);
     return w.lacks("customer.phone.read") ? list.map(mask) : list;
@@ -66,7 +70,9 @@ export function createSidePanel(w: World) {
     let list = addresses.get(id);
     if (list === undefined) {
       list =
-        n === HAS_ADDRESS ? [addressRow(id, true, row.c.customer.name, row.phone, "15 Hàng Bông", "T1", "T1X2")] : [];
+        n === HAS_ADDRESS || n === OLD_CUSTOMER
+          ? [addressRow(id, true, row.c.customer.name, row.phone, "15 Hàng Bông", "T1", "T1X2")]
+          : [];
       addresses.set(id, list);
     }
     return list;
@@ -107,7 +113,7 @@ export function createSidePanel(w: World) {
     if (row === undefined) return undefined;
     const n = w.caseOf(conversationId);
     const id = row.c.customer.id;
-    const count = n === NEW_CUSTOMER ? 0 : n === BIG_CUSTOMER ? 40 : n % 4;
+    const count = countOf(n);
     const all = orders();
     // Đơn vừa lên từ hội thoại này đứng đầu.
     const mine = all.filter((o) => o.customerId === id);
@@ -211,6 +217,8 @@ export function createSidePanel(w: World) {
   function profile(row: { c: ConversationSummary; phone: string }) {
     const { id, name } = row.c.customer;
     const n = w.caseOf(row.c.id);
+    const past = countOf(n);
+    const back = n === BIG_CUSTOMER ? 14 : 0;
     const hide = w.lacks("customer.phone.read");
     return {
       id,
@@ -218,7 +226,13 @@ export function createSidePanel(w: World) {
       code: `KH${String(9_000 + n)}`,
       fullName: name,
       lifecycle: "customer",
-      stats: { orderCount: 0, deliveredCount: 0, returnedCount: 0, totalSpent: 0, returnRateBp: 0 },
+      stats: {
+        orderCount: past,
+        deliveredCount: past - back,
+        returnedCount: back,
+        totalSpent: (past - back) * 409_000,
+        returnRateBp: past === 0 ? 0 : Math.round((back * 10_000) / past),
+      },
       memberIds: [id],
       identities: phonesOf(n, row).map((value) => ({
         id: uuid(),

@@ -1,7 +1,7 @@
 // Tab Tạo đơn (plan docs/plan/hop-chat.md, việc 4): form Thêm đơn của màn Đơn hàng, một cột, điền sẵn khách của hội thoại.
 // Mọi thứ của đơn nằm ở orderDrafts theo mã hội thoại; tab này được dựng lại mỗi lần đổi hội thoại.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { CircleCheck, Tag, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
@@ -46,6 +46,16 @@ export function OrderTab({ conversationId }: { conversationId: string }) {
   // SĐT của khách cho người không xem được hồ sơ khách; lỗi thì ô SĐT để trống.
   const card = useQuery(cardQuery(conversationId));
 
+  // Vừa bấm tab Tạo đơn trên máy tính: gõ tìm sản phẩm được ngay. Chỉ khi con trỏ còn ở nút tab, để không giật khỏi ô
+  // đang gõ tin; điện thoại thì không, vì bàn phím ảo che mất form.
+  const root = useRef<HTMLDivElement>(null);
+  const ready = context.isSuccess && detail.isSuccess && !card.isPending;
+  useEffect(() => {
+    if (!ready || document.activeElement?.getAttribute("role") !== "tab") return;
+    if (window.matchMedia("(max-width: 767px), (pointer: coarse)").matches) return;
+    root.current?.querySelector<HTMLElement>("#don-san-pham")?.focus();
+  }, [ready]);
+
   const c = context.data;
   const d = detail.data;
   if (c === undefined || d === undefined || card.isPending) {
@@ -76,12 +86,12 @@ export function OrderTab({ conversationId }: { conversationId: string }) {
     : undefined;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div ref={root} className="flex h-full min-h-0 flex-col">
       {work.saved !== undefined && (
         <SavedBar key={work.saved.id} saved={work.saved} detail={d} onOpen={openOrder} busy={work.saving} />
       )}
       {work.dirty && (
-        <div className="flex shrink-0 items-center gap-2 border-b px-4 py-1.5">
+        <div className="flex shrink-0 items-center gap-2 border-b px-4 py-1">
           <span className="mr-auto text-xs font-semibold text-primary-strong">
             {work.saving ? "Đang lưu đơn" : "Đang soạn đơn"}
           </span>

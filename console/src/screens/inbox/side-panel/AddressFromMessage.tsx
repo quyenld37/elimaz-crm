@@ -123,7 +123,7 @@ export function AddressFromMessage({
         <Button
           variant="outline"
           size="sm"
-          className="h-auto min-h-8 self-start whitespace-normal max-md:min-h-11"
+          className="h-auto min-h-9 w-full border-primary/30 bg-primary-soft whitespace-normal text-primary-strong max-md:min-h-11"
           disabled={reading || save.pending}
           onClick={() => void take(hint.text)}
         >

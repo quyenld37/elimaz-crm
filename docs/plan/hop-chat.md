@@ -158,7 +158,13 @@ Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi,
 
 **Mở từ đâu:** khung phải của hội thoại đang mở, bấm tab Tạo đơn. Điện thoại: tab Tạo đơn trong ngăn kéo "Thông tin khách".
 
-**Hiện gì:** đúng form Thêm đơn của `don-hang.md`, việc 3: cùng ô, cùng cách tính tiền, chỉ xếp **một cột** cho vừa khung 400. Thứ tự: Khách hàng, Sản phẩm, Vận chuyển, Đơn hàng, Thanh toán. Thu khách và nút Lưu dính đáy.
+**Hiện gì:** cùng ô, cùng cách tính tiền với form Thêm đơn của `don-hang.md`, việc 3, nhưng xếp gọn cho khung 400 (chủ shop chốt mockup 27/12/2026, thay bản một cột xếp như màn Đơn hàng). Màn Đơn hàng giữ nguyên. Thứ tự:
+- **Sản phẩm** trên cùng. Bấm tab Tạo đơn trên máy tính thì con trỏ nằm sẵn ở ô tìm. Mỗi món: ảnh, tên, mã, tồn, tăng giảm số lượng, thành tiền; bấm vào tiền mới hiện ô Giá bán và Chiết khấu.
+- **Khách hàng:** đủ thì chỉ hiện tên, SĐT, địa chỉ và nút Sửa. Thiếu địa chỉ thì các ô địa chỉ tự mở, thiếu SĐT thì ô SĐT, tên tự mở. Nút lấy địa chỉ từ tin luôn hiện khi khách vừa nhắn địa chỉ, kể cả khách đã có địa chỉ.
+- **Vận chuyển:** ô phí ship sửa ngay, dưới là một dòng kích thước và phí khi từ chối nhận; nút Sửa mở khai giá, khối lượng, kích thước, các tùy chọn giao.
+- Bốn nút **Chiết khấu đơn, Mã giảm giá, Ghi chú in phiếu, Ghi chú nội bộ:** bấm mới mở ô; ô đã có chữ thì tự mở.
+- **Nguồn, nhân viên bán hàng** một dòng, nút Sửa. Tám mục còn khóa gom vào dòng "8 mục làm sau".
+- Trạng thái, Thu khách, Lưu và in, Lưu dính đáy. Ô nào sai lúc bấm Lưu thì khối chứa ô đó tự mở.
 - Tự điền sẵn: khách của hội thoại, nguồn đơn theo trang, nhân viên bán hàng là người đang mở.
 - Tin mới nhất của khách giống một địa chỉ → nút "Lấy địa chỉ từ tin 14:05 của khách". Địa chỉ lấy được **lưu vào hồ sơ khách** (thêm một địa chỉ, `khach-hang.md` việc 3) rồi điền vào đơn, đúng luật chủ shop 23/12: khách gửi địa chỉ thì cập nhật ở Khách hàng. Đơn thiếu địa chỉ vẫn lưu được ở trạng thái Mới; bấm Xác nhận mới báo thiếu (`don-hang.md`, việc 2).
 
