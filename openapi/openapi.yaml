@@ -201,7 +201,12 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createStaff
-      summary: Tạo nhân viên mới (chưa có vai trò nào)
+      summary: Tạo tài khoản nhân viên (tên đăng nhập, mật khẩu, nhóm, kho)
+      description: >-
+        Thân có password (PQ-8, ADR-53): tạo người, tên đăng nhập, mật khẩu, nhóm và kho trong một lần; cần đủ username,
+        password, roleKey, warehouseIds (null là toàn shop), không gửi email. Thiếu hay sai → 422 invalid_input; trùng tên → 409
+        username_taken; mật khẩu không đạt → 422 password_policy. Thân cũ chỉ có email, displayName còn nhận tới khi bỏ chế độ
+        đăng nhập access: tạo người chưa xếp nhóm.
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -237,6 +242,27 @@ paths:
       responses:
         "200":
           description: checkStaffEmail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffEmailCheck"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/identity/users/username-check:
+    get:
+      operationId: checkStaffUsername
+      summary: 'Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản, PQ-8); tên người chỉ trả khi thuộc shop này'
+      x-permission: identity.users.manage
+      parameters:
+        - name: username
+          in: query
+          required: true
+          description: 'Tên cần kiểm, không phân biệt hoa thường; không ghi vào log. Sai dạng → 422 invalid_input'
+          schema:
+            type: string
+      responses:
+        "200":
+          description: checkStaffUsername
           content:
             application/json:
               schema:
@@ -306,10 +332,38 @@ paths:
                 $ref: "#/components/schemas/StaffMember"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/staff/{id}/password:
+    put:
+      operationId: resetStaffPassword
+      summary: Đặt lại mật khẩu cho nhân viên; đóng mọi phiên và xóa mọi máy quen của người đó (PQ-8)
+      description: >-
+        Không đặt cho tài khoản chủ (409 owner_role_locked), cho chính mình (403 cannot_modify_self) hay người có quyền, kho mình
+        không có (403 grant_exceeds_actor). Người chưa có tên đăng nhập → 409 username_missing. Mật khẩu không đạt → 422
+        password_policy. Khai độ dài ở mô tả, không ở schema, để lỗi kiểm hợp đồng không mang giá trị.
+      x-permission: identity.users.manage
+      x-body-limit: 4096
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetStaffPasswordRequest"
+      responses:
+        "200":
+          description: Nhân viên (không đổi version)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/users/{id}/lock:
     post:
       operationId: lockStaff
-      summary: Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
+      summary: Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/StaffID"
@@ -766,6 +820,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/me/account:
+    get:
+      operationId: getMyAccount
+      summary: Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404)
+      x-authenticated: true
+      responses:
+        "200":
+          description: Tài khoản
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAccount"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updateMyAccount
+      summary: Sửa tên hiển thị, email, SĐT của chính mình (tên đăng nhập không đổi được)
+      description: >-
+        email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422 invalid_input; SĐT sai → 422
+        invalid_phone; email đã có người dùng → 409 email_taken.
+      x-authenticated: true
+      x-idempotency: no-replay
+      x-idempotency-reason: "Câu trả lời có tên đăng nhập, email, SĐT; không lưu vào khóa chống trùng"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyAccountRequest"
+      responses:
+        "200":
+          description: Tài khoản sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/me/password:
+    put:
+      operationId: changeMyPassword
+      summary: Đổi mật khẩu của chính mình; đóng các phiên khác, xóa các máy quen khác (PQ-8; STAFF_AUTH=access trả 404)
+      description: >-
+        Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính vào giới hạn gõ sai như lúc đăng nhập;
+        quá giới hạn → 429 rate_limited kèm Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422 password_policy, không
+        tính.
+      x-authenticated: true
+      x-body-limit: 4096
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeMyPasswordRequest"
+      responses:
+        "204":
+          description: Đã đổi
         default:
           $ref: "#/components/responses/Error"
   /api/v1/settings/shop:
@@ -13775,6 +13892,11 @@ components:
         # Đăng nhập bằng mật khẩu (PQ-7, ADR-53)
         - login_failed
         - login_required
+        # Tài khoản đăng nhập (PQ-8, ADR-53)
+        - password_policy
+        - username_missing
+        - username_taken
+        - wrong_password
         # Nhân viên và vai trò (M1-26, M1-56)
         - cannot_modify_self
         - email_taken
@@ -14247,6 +14369,7 @@ components:
           format: date-time
     Me:
       type: object
+      description: 'username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner: máy chủ từ PQ-8 luôn trả'
       required: [userId, email, grants]
       properties:
         authMode:
@@ -14258,6 +14381,30 @@ components:
           format: uuid
         email:
           type: string
+        username:
+          type: string
+          description: Rỗng khi chưa có tên đăng nhập
+        displayName:
+          type: string
+        roleKey:
+          type: string
+          nullable: true
+          description: Nhóm quyền; null là chưa xếp nhóm
+        roleName:
+          type: string
+          nullable: true
+        hasOwnPermissions:
+          type: boolean
+          description: Có quyền riêng, không theo nhóm
+        warehouseIds:
+          type: array
+          nullable: true
+          description: Các kho được giao; null là toàn shop
+          items:
+            type: string
+            format: uuid
+        isOwner:
+          type: boolean
         grants:
           type: array
           description: Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn shop (ADR-50)
@@ -14314,6 +14461,10 @@ components:
           format: uuid
         email:
           type: string
+          description: Rỗng khi người này không có email
+        username:
+          type: string
+          description: 'Tên đăng nhập, chỉ có ở listStaff và khi đã đặt; câu trả lời của lệnh ghi không kèm (thân đó nằm trong khóa chống trùng)'
         displayName:
           type: string
         status:
@@ -14353,16 +14504,82 @@ components:
             $ref: "#/components/schemas/ScopeWarning"
     CreateStaffRequest:
       type: object
-      required: [email, displayName]
+      description: Độ dài và mẫu của username, password kiểm ở máy chủ, không khai ở đây để lỗi kiểm hợp đồng không mang giá trị
+      required: [displayName]
       properties:
         email:
           type: string
           minLength: 3
           maxLength: 254
+          description: Chỉ của thân cũ (không có password)
         displayName:
           type: string
           minLength: 1
           maxLength: 200
+        username:
+          type: string
+          description: '3 đến 50 ký tự a-z 0-9 . _ -, đổi về chữ thường; không đổi được về sau'
+        password:
+          type: string
+          format: password
+          description: 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+        roleKey:
+          type: string
+          maxLength: 64
+        warehouseIds:
+          type: array
+          nullable: true
+          maxItems: 100
+          description: Các kho được giao; null là toàn shop; thiếu trường hay mảng rỗng → 422
+          items:
+            type: string
+            format: uuid
+    ResetStaffPasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          description: 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+    MyAccount:
+      type: object
+      required: [username, displayName, email, phone]
+      properties:
+        username:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+          description: Rỗng khi chưa có
+        phone:
+          type: string
+          description: Dạng +84…; rỗng khi chưa có
+    UpdateMyAccountRequest:
+      type: object
+      required: [displayName, email, phone]
+      properties:
+        displayName:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 32
+    ChangeMyPasswordRequest:
+      type: object
+      required: [current, next]
+      properties:
+        current:
+          type: string
+          format: password
+        next:
+          type: string
+          format: password
+          description: 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
     SetStaffAccessRequest:
       type: object
       required: [roleKey, warehouseIds, version]
@@ -14864,7 +15081,7 @@ components:
       properties:
         taken:
           type: boolean
-          description: 'Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken'
+          description: 'Email hay tên đăng nhập đã có người dùng (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken, username_taken'
         displayName:
           type: string
           description: Tên hiển thị của tài khoản, chỉ khi tài khoản thuộc shop của người gọi

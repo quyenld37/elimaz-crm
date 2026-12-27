@@ -34,7 +34,9 @@ func (h *handler) ListStaff(ctx context.Context) (gen.ListStaffRes, error) {
 	}
 	out := make(gen.ListStaffOKApplicationJSON, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, *staffOut(r))
+		m := staffOut(r)
+		m.Username = nonEmpty(r.Username) // chỉ ở đây: câu trả lời của lệnh ghi được lưu trong khóa chống trùng
+		out = append(out, *m)
 	}
 	return &out, nil
 }
@@ -44,23 +46,7 @@ func (h *handler) ListStaff(ctx context.Context) (gen.ListStaffRes, error) {
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CheckStaffEmail(ctx context.Context, params gen.CheckStaffEmailParams) (gen.CheckStaffEmailRes, error) {
-	u, ok := authUser(ctx)
-	if !ok {
-		return nil, errNoAuthUser
-	}
-	var c identity.EmailCheck
-	err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) (err error) {
-		c, err = identity.CheckEmail(ctx, tx, u, params.Email)
-		return err //nolint:wrapcheck // identity đã bọc
-	}, db.TxAPIRead)
-	if err != nil {
-		return nil, fmt.Errorf("kiểm email nhân viên: %w", err)
-	}
-	out := &gen.StaffEmailCheck{Taken: c.Taken}
-	if c.DisplayName != "" {
-		out.DisplayName = gen.NewOptString(c.DisplayName)
-	}
-	return out, nil
+	return h.checkLoginName(ctx, params.Email, identity.CheckEmail)
 }
 
 // ListRoles (GET /api/v1/identity/roles, identity.users.manage): vai trò của tenant và quyền của từng vai trò, cho
@@ -184,12 +170,16 @@ func roleOut(r identity.RoleRow) *gen.Role {
 	}
 }
 
-// CreateStaff (POST /api/v1/identity/users, identity.users.manage) tạo nhân viên chưa xếp nhóm → 201.
+// CreateStaff (POST /api/v1/identity/users, identity.users.manage) → 201. Thân có một trong username, password, roleKey,
+// warehouseIds: tạo đủ tài khoản đăng nhập (createAccount). Thân cũ chỉ có email, tên: tạo người chưa xếp nhóm.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateStaff(ctx context.Context, req *gen.CreateStaffRequest, _ gen.CreateStaffParams) (gen.CreateStaffRes, error) {
+	if req.Username.Set || req.Password.Set || req.RoleKey.Set || req.WarehouseIds.Set {
+		return h.createAccount(ctx, req)
+	}
 	return h.staffWrite(ctx, http.StatusCreated, "identity.user.create", func(tx pgx.Tx, u identity.AuthUser) (identity.Change, error) {
-		created, err := identity.CreateStaff(ctx, tx, u, req.Email, req.DisplayName)
+		created, err := identity.CreateStaff(ctx, tx, u, req.Email.Value, req.DisplayName)
 		if err != nil {
 			return identity.Change{}, err //nolint:wrapcheck // sentinel của identity
 		}
@@ -285,6 +275,7 @@ type written[O any] struct {
 	entityID      uuid.UUID
 	before, after map[string]any
 	out           *O
+	unchanged     bool // không đổi gì: không ghi audit
 }
 
 // record ghi dòng audit của lần ghi w (người thao tác u) trong tx.
@@ -329,7 +320,7 @@ func identityWrite[O any](ctx context.Context, h *handler, status int, action, e
 			refused = err
 			return 0, nil, false, nil
 		}
-		if err == nil {
+		if err == nil && !w.unchanged {
 			err = w.record(ctx, tx, u, action, entityType)
 		}
 		if err != nil {
@@ -353,6 +344,7 @@ func isStaffRefusal(err error) bool {
 		identity.ErrVersionConflict, identity.ErrStaffNotFound, identity.ErrInvalidInput, identity.ErrLocked,
 		identity.ErrOwnerRoleLocked, identity.ErrUnknownPermission, identity.ErrRoleNameTaken,
 		identity.ErrRoleArchived, identity.ErrRoleNotFound, identity.ErrFunctionLocked,
+		identity.ErrAccountInput, identity.ErrUsernameTaken, identity.ErrNoUsername,
 	} {
 		if errors.Is(err, e) {
 			return true

@@ -48,6 +48,8 @@ const (
 	MetricLoginRateLimited = "login_rate_limited" // 429
 	MetricLoginTableFull   = "login_ip_table_full"
 	MetricLoginNoIP        = "login_ip_missing" // máy thật thiếu Cf-Connecting-Ip
+	// MetricPasswordServer: đặt mật khẩu bằng lệnh trên máy chủ, đếm trước khi ghi; mỗi lần đều cảnh báo gấp.
+	MetricPasswordServer = "login_password_server"
 )
 
 // ErrLoginFailed là câu trả lời duy nhất cho mọi kiểu đăng nhập hỏng: tên lạ, sai mật khẩu, đang khóa, chưa có mật khẩu,
@@ -287,13 +289,18 @@ func (a *Authenticator) attempt(ctx context.Context, t *loginTry, name string, k
 		release()
 		a.recordFailure(ctx, t, match)
 	}
+	a.countFailure(ctx, t)
+	return LoginResult{}, ErrLoginFailed
+}
+
+// countFailure ghi chỉ số của một lần sai, và một dòng log khi chính lần này làm khóa bộ đếm.
+func (a *Authenticator) countFailure(ctx context.Context, t *loginTry) {
 	a.Count(MetricLoginFailed)
 	if t.evaluated && t.lockedUntil.Valid {
 		a.Count(MetricLoginLocked)
 		a.Logger.LogAttrs(ctx, slog.LevelWarn, "khóa tạm đăng nhập",
 			slog.String("user", "U-"+t.userID.String()[:8]), slog.Bool("known_device", t.deviceID != uuid.Nil))
 	}
-	return LoginResult{}, ErrLoginFailed
 }
 
 // failure: lỗi máy chủ trả như thất bại thường (lỗi khác mặt là lộ tên có thật), nên phải thấy được ở chỉ số và log.

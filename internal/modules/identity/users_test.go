@@ -128,9 +128,9 @@ func TestGrantScopeCheck(t *testing.T) {
 }
 
 // crm_app không thấy dòng ngoài ngữ cảnh tenant, và từ M1 chỉ ghi được đúng phần quản lý nhân viên (Task M1-26) và vai
-// trò tự định nghĩa (Task M1-56, migration 0128) cần: INSERT users, UPDATE (display_name, status, version) của users,
+// trò tự định nghĩa (Task M1-56, migration 0128) cần: INSERT users, UPDATE (display_name, status, version; email, phone từ PQ-8) của users,
 // INSERT/DELETE user_role_grants, INSERT/UPDATE staff_access (ADR-50), INSERT roles, UPDATE (name, customized, status,
-// version) của roles, INSERT/DELETE role_permissions. Mọi ghi khác vào bảng identity (đổi email, xóa user, đổi khóa hay tenant của vai trò, xóa vai trò,
+// version) của roles, INSERT/DELETE role_permissions. Mọi ghi khác vào bảng identity (đổi tên đăng nhập, xóa user, đổi khóa hay tenant của vai trò, xóa vai trò,
 // sửa dòng quyền) vẫn bị từ chối; RLS chặn ghi vai trò cho tenant khác.
 func TestAppRolePrivilegesAndRLS(t *testing.T) {
 	t.Parallel()
@@ -142,7 +142,7 @@ func TestAppRolePrivilegesAndRLS(t *testing.T) {
 		t.Fatalf("ngoài ngữ cảnh mong 0 dòng, có %d, %v", n, err)
 	}
 	for _, q := range []string{
-		"UPDATE identity.users SET email = 'z@elimaz.test'",
+		"UPDATE identity.users SET username = 'z'",
 		"UPDATE identity.users SET tenant_id = gen_random_uuid()",
 		"DELETE FROM identity.users",
 		"UPDATE identity.roles SET key = 'x'",
@@ -162,6 +162,7 @@ func TestAppRolePrivilegesAndRLS(t *testing.T) {
 	}
 	for _, q := range []string{
 		"UPDATE identity.users SET status = 'locked', version = version + 1",
+		"UPDATE identity.users SET email = 'z@elimaz.test', phone = '+84912000111'",
 		"INSERT INTO identity.roles (tenant_id, key, name, customized) VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, 'custom_x', 'x', true)",
 		"UPDATE identity.roles SET name = 'y', customized = true, status = 'archived', version = version + 1 WHERE key = 'custom_x'",
 		"INSERT INTO identity.role_permissions (tenant_id, role_id, permission) SELECT tenant_id, id, 'audit.read' FROM identity.roles WHERE key = 'custom_x'",

@@ -6,6 +6,8 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -47,6 +49,9 @@ type Deps struct {
 	// StaffLogin là đăng nhập bằng mật khẩu và phiên (cmd/crm nối khi STAFF_AUTH=password). nil ở chế độ đó → mọi route
 	// không công khai 401. Chế độ access không dùng tới.
 	StaffLogin *identity.Authenticator
+	// Hasher băm mật khẩu cho createStaff, resetStaffPassword, ở cả hai chế độ. nil → bản của StaffLogin, để mọi lần băm
+	// trong tiến trình chung một số chỗ; không có StaffLogin (chế độ access) → bản riêng.
+	Hasher *identity.Hasher
 	// RateLimit: ngưỡng giới hạn tần suất theo nhân viên; để trống lấy mặc định 300 yêu cầu / 60 s.
 	RateLimit RateLimit
 	// WriteLockTimeout > 0 thay lock_timeout của db.TxAPI cho WriteTx (test ca retry_later); 0: db.TxAPI.
@@ -98,6 +103,7 @@ type Deps struct {
 	// 228). nil → bộ chạy mặc định (2 chỗ, 30 s) trên DB.
 	Reports *reporting.Interactive
 
+	secretKey      []byte        // khóa HMAC ngẫu nhiên của tiến trình cho mã băm thân có mật khẩu (idempotent; prepare)
 	mediaSlots     chan struct{} // tệp tải thẳng lên kênh đang đi qua máy chủ, tối đa maxMediaUploads (prepare)
 	limiter        *userLimiter  // một bộ đếm chung cho mọi route của nhân viên (prepare)
 	serviceLimiter *userLimiter  // bộ đếm dự phòng của khóa dịch vụ khi RateLimiter nil (prepare)
@@ -111,6 +117,16 @@ type Deps struct {
 func prepare(d Deps) Deps {
 	if d.limiter == nil {
 		d.limiter = newUserLimiter(d.RateLimit)
+	}
+	if d.Hasher == nil && d.StaffLogin != nil {
+		d.Hasher = d.StaffLogin.Hasher
+	}
+	if d.Hasher == nil {
+		d.Hasher = identity.NewHasher(identity.HasherOptions{})
+	}
+	if len(d.secretKey) == 0 {
+		d.secretKey = make([]byte, sha256.Size)
+		_, _ = rand.Read(d.secretKey) // crypto/rand.Read không trả lỗi (Go ≥ 1.24)
 	}
 	if d.serviceLimiter == nil {
 		d.serviceLimiter = newUserLimiter(RateLimit{Max: defaultServiceRateMax, Window: time.Minute, Now: d.RateLimit.Now})
@@ -192,6 +208,8 @@ func newMux(d Deps) (*http.ServeMux, int) {
 			h = login(d)
 		case rt.OperationID == opLogout:
 			h = logout(d)
+		case rt.OperationID == opChangeMyPassword:
+			h = changeMyPassword(d)
 		}
 		mux.Handle(rt.Pattern, chain(d, rt, h))
 		registered++
@@ -207,7 +225,7 @@ func newMux(d Deps) (*http.ServeMux, int) {
 // guard(route) → rateLimit (nhân viên: userRateLimit, bỏ qua Stream; service_key: serviceRateLimit) → admission
 // (route có Admission) → idempotent (route Write có IdempotencyMode required hoặc no-replay; route exempt bỏ qua,
 // ADR-47) → handler. Route Public bỏ qua auth, guard, rateLimit. Riêng healthDeep (công khai) qua healthToken (thẻ
-// HEALTH_TOKEN) ở chỗ của auth; uploadConversationMedia qua mediaGate ở chỗ của admission. Bốn route đăng nhập
+// HEALTH_TOKEN) ở chỗ của auth; uploadConversationMedia qua mediaGate ở chỗ của admission. Các route của chế độ password
 // (passwordOnly) ở chế độ access trả 404 như đường không có, trước mọi bước kiểm (403 của origin sẽ lộ là có đường). Cổng
 // nhận vào đứng trước chống trùng: yêu cầu bị cổng từ chối không giữ khóa.
 func chain(d Deps, rt Route, h http.Handler) http.Handler {
