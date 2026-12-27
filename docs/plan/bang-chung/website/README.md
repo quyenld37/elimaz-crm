@@ -8,6 +8,12 @@ Bấm thử và chụp trên **màn giả**, dữ liệu bịa. Ảnh có ba b�
 - `npx vitest run`: 1565 ca qua, 0 hỏng (177 tệp).
 - Trình duyệt tự bấm 12 bước ở mỗi bề rộng: đạt hết, không có lỗi trong console.
 
+## Sau khi nối API (28/12/2026)
+
+- Mọi lời gọi gửi mã website đang mở (`siteParam.test.tsx`); máy chủ từ chối ô nào thì báo đỏ dưới ô đó (`SettingsBlock.test.tsx`).
+- `npx vitest run src/screens/website qa`: 149 ca qua. tsc, eslint: không lỗi.
+- Tự bấm lại 12 bước × 3 bề rộng: đạt hết. Chrome của chủ shop (1512): mở 6 mục, lưu cài đặt, tạm dừng nhận đơn, tạo khóa; không có lỗi trong console.
+
 ## Đã đi thử (cả 1512, 768, 375)
 
 1. Banner: thêm ảnh, xem trước, đổi thứ tự, lưu, mở lại còn đúng. Đặt giờ kết thúc đã qua thì banner tự ẩn, ghi "Đã hết thời gian hiện".
@@ -41,7 +47,7 @@ Bấm thử và chụp trên **màn giả**, dữ liệu bịa. Ảnh có ba b�
 
 ## Chưa kiểm gì
 
-- **Máy chủ thật:** chưa kiểm gì. Danh sách website và Cài đặt website chưa có API; các mục còn lại chưa tách theo website.
+- **Máy chủ thật:** màn đã nối API thật (Việc 9) nhưng mới chạy với máy chủ giả; chờ lên trang thật mới nghiệm thu được.
 - Điện thoại thật và Safari.
 - Bản xem trước banner so với website đang chạy.
 - Ảnh riêng cho điện thoại, tìm sản phẩm ghim ở banner, khung giờ của bộ phối.
