@@ -1015,11 +1015,13 @@ Dùng khi đặt mật khẩu đầu tiên cho chủ shop và nhân viên, và k
   không đổi gì. Không nhận mật khẩu qua tham số, biến môi trường hay đường ống. Phải có `-it`.
 - Tên đăng nhập gán rồi không đổi được: gõ đúng ngay lần đầu.
 - Mỗi lần chạy: xóa khóa tạm, đóng mọi phiên, xóa mọi máy quen của người đó, ghi nhật ký và gửi cảnh báo gấp `password-server`.
-- **Chưa chạy trên database thật** (27/12/2026): máy làm PQ-8 không có database. Trước khi dùng ở máy chủ: chạy cả hai lệnh trên bản dev, ghi kết quả vào đây.
+- Đã diễn tập trên runner GitHub với dữ liệu giả (28/12/2026, bảng cuối mục dưới): cả hai lệnh chạy được; gõ lại sai tên hoặc không có TTY thì thoát mã 2, không
+  đổi gì. **Chưa chạy trên máy chủ.**
 
 ## Chuyển đăng nhập từ Cloudflare Access sang tên và mật khẩu (PQ-8, ADR-53)
 
-**Trạng thái 27/12/2026: chưa chạy bước nào, kể cả đường lui, ở bất kỳ môi trường nào.** Bắt đầu và mỗi bước đụng máy chủ hay Cloudflare cần chủ shop OK
+**Trạng thái 28/12/2026: đã diễn tập bước 1, 3, 4 và đường lui 2–5 trên runner GitHub với dữ liệu giả; chưa chạy bước nào trên máy chủ.** Chưa thử ở đâu: bước 2, bước 5,
+đường lui 1 (cần Cloudflare thật), đăng nhập bằng trình duyệt và điện thoại, cảnh báo `password-server` tới Telegram. Bắt đầu và mỗi bước đụng máy chủ hay Cloudflare cần chủ shop OK
 riêng. Chạy cả hai chiều trên bản dev trước, ghi ngày và kết quả vào bảng cuối mục. Bước nào không đạt thì dừng: tới hết bước 4, Access vẫn đứng trước nên người ngoài
 chưa chạm tới trang đăng nhập.
 
@@ -1092,7 +1094,13 @@ Access). Đã tạo người không có email thì **không lùi image quá bả
 
 | Ngày | Môi trường | Chiều | Kết quả |
 |---|---|---|---|
-| — | — | — | chưa chạy |
+| 28/12/2026 | Runner GitHub, dữ liệu giả ([lượt chạy](https://github.com/quyenld37/elimaz-crm/actions/runs/52144109892)) | Đi: bước 1, 4 | Đạt |
+| 28/12/2026 | như trên | Đi: bước 3 | Đạt trên runner 4 CPU, **máy chủ thật vẫn phải đo**. `do_tai 4 480`: 480 lần 401, p99 0,503 giây. `do_tai 64 3000`: p99 0,763 giây, lớn nhất 0,975 giây. Bộ nhớ cao nhất 273/512 MiB. `/me` p99 32 ms khi có 4 lần cùng lúc, 54 ms khi có 64 |
+| 28/12/2026 | như trên | Lui: bước 2–5, rồi bật lại `password` | Đạt. Phiên cũ không sống lại; đối chứng: không chạy SQL thì phiên cũ sống lại |
+| 28/12/2026 | như trên | Lui image | Về bản PQ-7 (`081a93303`): chạy được. Về bản ngay trước (`1be738c78`): danh sách nhân viên lỗi 500 khi có người không email |
+
+Diễn tập khác máy chủ ở chỗ: thẻ Access do `tools/devaccess` phát, gọi thẳng `crm-api` không qua Cloudflare, không có kho sao lưu. Kịch bản ở nhánh
+`ci/dien-tap-dang-nhap-2812` (`.github/dien-tap/`), không gộp vào `main`.
 
 ## Tra log và dấu vết
 
