@@ -4,6 +4,7 @@ import type {
   Address,
   CreateOrderRequest,
   EditScope,
+  OldArea,
   Order,
   OrderWarning,
   PendingReason,
@@ -86,6 +87,8 @@ export interface AddressInput {
   wardCode: string;
   /** Tên xã đã chọn (chỉ để hiện trong ô; không gửi). */
   wardName?: string;
+  /** Địa chỉ cũ khách đọc; đang chọn dở thì chưa có wardCode. */
+  oldArea?: OldArea | undefined;
 }
 
 export const EMPTY_ADDRESS: AddressInput = { name: "", phone: "", line: "", provinceCode: "", wardCode: "" };
@@ -96,7 +99,8 @@ export const sameAddressInput = (a: AddressInput, b: AddressInput): boolean =>
   a.phone === b.phone &&
   a.line === b.line &&
   a.provinceCode === b.provinceCode &&
-  a.wardCode === b.wardCode;
+  a.wardCode === b.wardCode &&
+  a.oldArea?.wardCode === b.oldArea?.wardCode;
 
 /** complete: đủ người nhận, SĐT, số nhà, tỉnh, xã; empty: chưa điền gì; partial: còn lại. */
 export function addressState(a: AddressInput): "complete" | "empty" | "partial" {
@@ -161,6 +165,7 @@ function shipAddressOf(a: AddressInput): ShipAddress | undefined {
     line: a.line.trim(),
     ...(a.provinceCode === "" ? {} : { provinceCode: a.provinceCode }),
     ...(a.provinceCode === "" || a.wardCode === "" ? {} : { wardCode: a.wardCode }),
+    ...(a.wardCode === "" || a.oldArea === undefined ? {} : { oldWardCode: a.oldArea.wardCode }),
   };
 }
 
@@ -221,7 +226,8 @@ const sameAddress = (a: ShipAddress | undefined, b: Address | undefined): boolea
       phoneKey(a.phone) === phoneKey(b.phone) &&
       a.line === b.line.trim() &&
       (a.provinceCode ?? "") === (b.provinceCode ?? "") &&
-      (a.wardCode ?? "") === (b.wardCode ?? "");
+      (a.wardCode ?? "") === (b.wardCode ?? "") &&
+      a.oldWardCode === b.oldArea?.wardCode;
 
 /**
  * Thân updateOrder của form sửa đơn o: version đã đọc và chỉ những trường khác giá trị hiện tại và thuộc

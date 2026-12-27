@@ -77,6 +77,8 @@ type ShipAddress struct {
 	Line         logging.Address `json:"line"`
 	ProvinceCode string          `json:"provinceCode,omitempty"`
 	WardCode     string          `json:"wardCode,omitempty"`
+	// OldWardCode là mã xã cũ khách đọc (địa giới trước 01/07/2025), chỉ để hiện; gửi hãng và tính phí dùng WardCode.
+	OldWardCode string `json:"oldWardCode,omitempty"`
 }
 
 // LogValue che toàn bộ địa chỉ giao khi bị ghi log.

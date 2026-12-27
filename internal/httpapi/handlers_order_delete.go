@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
 )
@@ -58,11 +59,16 @@ func (h *handler) ListDeletedOrders(ctx context.Context, params gen.ListDeletedO
 		rows  []order.DeletedOrderRow
 		next  order.Cursor
 		names map[uuid.UUID]string
+		old   map[string]customer.OldArea
 	)
 	if err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		if rows, next, err = order.ListDeleted(ctx, tx, seller, after, int(params.Limit.Or(0))); err != nil {
 			return err //nolint:wrapcheck // order đã bọc
+		}
+		old, err = oldAreasOf(ctx, tx, rows, func(r order.DeletedOrderRow) order.ShipAddress { return r.ShipAddress })
+		if err != nil {
+			return err
 		}
 		names, err = actorNamesOf(ctx, tx, rows, func(r order.DeletedOrderRow) *uuid.UUID { return r.DeletedBy })
 		return err
@@ -71,7 +77,7 @@ func (h *handler) ListDeletedOrders(ctx context.Context, params gen.ListDeletedO
 	}
 	out := &gen.DeletedOrderList{Items: make([]gen.DeletedOrder, 0, len(rows))}
 	for _, r := range rows {
-		out.Items = append(out.Items, deletedOrderOut(r, names))
+		out.Items = append(out.Items, deletedOrderOut(r, names, old[r.ShipAddress.OldWardCode]))
 	}
 	if next != (order.Cursor{}) {
 		out.NextCursor = gen.NewOptString(next.String())
@@ -79,10 +85,10 @@ func (h *handler) ListDeletedOrders(ctx context.Context, params gen.ListDeletedO
 	return out, nil
 }
 
-func deletedOrderOut(r order.DeletedOrderRow, names map[uuid.UUID]string) gen.DeletedOrder {
+func deletedOrderOut(r order.DeletedOrderRow, names map[uuid.UUID]string, old customer.OldArea) gen.DeletedOrder {
 	item := gen.DeletedOrder{
 		ID: r.ID, OrderCode: r.Code, DeletedAt: r.DeletedAt, CustomerName: r.CustomerName, Label: gen.OrderLabel(r.Label),
-		ShipAddress: gen.NewOptAddress(shipAddressOut(r.ShipAddress, r.ProvinceName, r.WardName)),
+		ShipAddress: gen.NewOptAddress(shipAddressOut(r.ShipAddress, r.ProvinceName, r.WardName, old)),
 	}
 	if r.DeletedBy != nil {
 		item.DeletedBy = gen.NewOptActor(gen.Actor{ID: *r.DeletedBy, Name: names[*r.DeletedBy]})
