@@ -4,7 +4,7 @@ import { mkdirSync } from "node:fs";
 const BASE = process.env.BASE ?? "http://localhost:4192";
 const GIA = process.env.GIA === "1";
 const OUT = process.env.OUT ?? "anh"; mkdirSync(OUT, { recursive: true });
-const token = async (local) => GIA ? {} : { "Cf-Access-Jwt-Assertion": await (await fetch(`http://127.0.0.1:4195/token?email=${local}@thu.elimaz.invalid`)).text() };
+const token = async (local) => GIA ? {} : { "Cf-Access-Jwt-Assertion": (await (await fetch(`http://127.0.0.1:4195/token?email=${local}@thu.elimaz.invalid`)).text()).trim() };
 let hong = 0, n = 0;
 const nhan = (v) => console.log(v);
 const dung = (ok, what) => { if (!ok) throw new Error(what); };
