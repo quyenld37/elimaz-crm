@@ -78,6 +78,7 @@ const luu = async (page, chieu) => { await nut(page, "Lưu").click(); await page
   const chu = await mo(chromium, "chu", {}); const id = () => ({ "Idempotency-Key": randomUUID(), Origin: BASE });
   const A = (await chu.api("/api/v1/catalog/products?include=variants&limit=20&status=active")).items[6].variants[0];
   const NHOM = [["director", "Giám đốc"], ["controller", "Kiểm soát viên"], ["reconciler", "Đối soát viên"], ["accounting", "Kế toán"], ["store_manager", "Cửa hàng trưởng"], ["cashier", "Thu ngân"], ["cs_lead", "Trưởng nhóm CSKH"], ["cs", "CSKH"], ["purchaser", "Thu mua"], ["sales", "Bán hàng"], ["stock_keeper", "Thủ kho"], ["stock_staff", "Nhân viên kho"], ["data_entry", "Nhập liệu"], ["shipper", "Vận chuyển"]];
+  let maGia, keyGia; await chu.buoc("Lập phiếu có giá 777.000đ để thử giấu giá", async () => { await lapPhieu(chu.page, "Nhập"); await quet(chu.page, A.sku); await chu.page.getByLabel(/^Số lượng/).waitFor(); await chu.page.getByLabel(/^Giá nhập/).fill("777000"); maGia = await luu(chu.page, "nhập"); keyGia = (await chu.api(`/api/v1/inventory/moves?code=${maGia}`)).items[0].key; return maGia; });
   const coPhieu = (await chu.api("/api/v1/inventory/moves?limit=5")).items.length; dung(coPhieu > 0, "chưa có phiếu nào để xem");
   for (const [k, ten] of NHOM) {
     const me = (await chu.api("/api/v1/identity/users")); const u = (me.items ?? me).find((x) => x.email.startsWith("accountant@"));
@@ -96,7 +97,10 @@ const luu = async (page, chieu) => { await nut(page, "Lưu").click(); await page
       dung((hang1 > 0) === co("inventory.documents.read"), `màn phiếu ${hang1} dòng, quyền xem ${co("inventory.documents.read")}`);
       dung((them > 0) === (co("inventory.documents.read") && co("inventory.documents.create") && co("inventory.documents.post")), `nút Thêm phiếu ${them}`);
       kq.push(hang1 ? "xem phiếu" : "không xem phiếu"); if (them) kq.push("lập phiếu");
-      if (hang1) { const tien = /\d\.000\s?đ/.test(await page.locator("tbody").innerText()); dung(!tien || co("catalog.cost.read"), "thấy tiền nhập khi không có quyền giá nhập"); kq.push(tien ? "thấy tiền nhập" : "không thấy tiền nhập"); }
+      const gia = co("catalog.cost.read"); const lo = [];
+      for (const [ten2, path] of [["danh sách", `/api/v1/inventory/moves?code=${maGia}`], ["chi tiết", `/api/v1/inventory/moves/${encodeURIComponent(keyGia)}`], ["từng dòng", "/api/v1/inventory/move-lines?limit=50"]]) { const r2 = await ctx.request.get(path); if (r2.ok()) { const thay = (await r2.text()).includes("777000"); dung(thay === gia, `máy chủ ${ten2}: ${thay ? "lộ giá" : "thiếu giá"}, quyền giá ${gia}`); lo.push(ten2); } }
+      if (hang1) { const tien = /777\.000/.test(await page.locator("tbody").innerText()); dung(tien === gia, `màn ${tien ? "lộ" : "thiếu"} giá nhập`); await page.goto(`/kho/phieu?xem=${encodeURIComponent(keyGia)}`); await page.getByRole("heading", { name: `Phiếu ${maGia}` }).waitFor(); await page.waitForTimeout(500); const t2 = /777\.000/.test(await page.getByRole("dialog").innerText()); dung(t2 === gia, `chi tiết ${t2 ? "lộ" : "thiếu"} giá nhập`); kq.push(tien ? "thấy giá nhập" : "bị giấu giá nhập"); }
+      if (lo.length) kq.push(`đã so ${lo.join(", ")}`);
       await page.screenshot({ path: `${OUT}/nhom-${k}-phieu.png` });
       // Kiểm kho
       const moKiem = await ctx.request.post("/api/v1/inventory/stocktakes", { headers: id(), data: { warehouseId: kho.id } });
