@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowUp, ChevronDown, MessageSquareOff, Search, Unplug } from "lucide-react";
+import { ArrowUp, ChevronsUpDown, MessageSquareOff, Search, Unplug } from "lucide-react";
 import type { ChannelAccount } from "../../api";
 import { useNow } from "../../app/useNow";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyBlock, ErrorBlock, LockedItems, usePerms } from "../../shared/khung";
+import { PlatformIcon } from "../../shared/PlatformIcon";
 import { useRealtimeState } from "../../shell/realtimeState";
 import { ConversationRow } from "./ConversationRow";
 import { FilterChips, FilterButton } from "./FilterPanel";
@@ -88,15 +89,32 @@ function PlatformPick({
     const pages = new Set(pagesOf(accounts, p));
     return counts.byPage.reduce((sum, c) => sum + (p === "all" || pages.has(c.pageId) ? c.unread : 0), 0);
   };
+  const pagesText = (p: PlatformChoice) => `${String(pagesOf(accounts, p).length)} trang`;
+  const unreadBadge = (p: PlatformChoice) =>
+    unreadOf(p) > 0 && (
+      <span className="min-w-5 shrink-0 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-semibold text-primary-foreground! tabular-nums">
+        {unreadText(unreadOf(p))}
+        <span className="sr-only"> chưa đọc</span>
+      </span>
+    );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="w-full justify-between font-semibold max-md:h-11">
-          <span className="truncate">{PLATFORM_LABEL[platform]}</span>
-          <ChevronDown />
+        <Button
+          variant="outline"
+          aria-label={`Nền tảng: ${PLATFORM_LABEL[platform]}`}
+          className="h-13 w-full justify-start gap-3 border-primary/30 bg-primary-soft px-3 hover:bg-primary-soft hover:border-primary aria-expanded:border-primary aria-expanded:bg-primary-soft"
+        >
+          <PlatformIcon platform={platform} decorative className="size-8" />
+          <span className="flex min-w-0 flex-1 flex-col items-start leading-tight">
+            <span className="max-w-full truncate text-base font-semibold">{PLATFORM_LABEL[platform]}</span>
+            <span className="text-xs font-normal text-foreground-mid tabular-nums">{pagesText(platform)}</span>
+          </span>
+          {unreadBadge(platform)}
+          <ChevronsUpDown className="text-foreground-mid" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width)">
+      <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) p-1.5">
         <DropdownMenuRadioGroup
           value={platform}
           onValueChange={(v) => {
@@ -105,16 +123,20 @@ function PlatformPick({
           }}
         >
           {(["all", ...platformsOf(accounts)] as const).map((p) => (
-            <DropdownMenuRadioItem key={p} value={p} className="py-1.5">
-              <span className="mr-auto">{PLATFORM_LABEL[p]}</span>
-              {unreadOf(p) > 0 && (
-                <span className="text-xs text-muted-foreground tabular-nums">{unreadText(unreadOf(p))} chưa đọc</span>
-              )}
+            <DropdownMenuRadioItem
+              key={p}
+              value={p}
+              className="min-h-11 gap-3 data-[state=checked]:bg-primary-soft data-[state=checked]:font-semibold"
+            >
+              <PlatformIcon platform={p} decorative className="size-7" />
+              <span className="min-w-0 flex-1 truncate">{PLATFORM_LABEL[p]}</span>
+              {unreadBadge(p)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
+          className="max-md:min-h-11"
           disabled={platform === state.defaultPlatform}
           onSelect={() => {
             state.makeDefault(platform);

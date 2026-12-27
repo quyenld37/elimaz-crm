@@ -68,7 +68,11 @@
   --channel-zalo: #0068ff;
   --channel-shopee: #ee4d2d;
   --channel-tiktok: #111111;
-  --channel-instagram: #c13584;
+  --channel-tiktok-cyan: #25f4ee;
+  --channel-tiktok-red: #fe2c55;
+  --channel-instagram: #d62976;
+  --channel-instagram-from: #feb040;
+  --channel-instagram-to: #4f5bd5;
   --radius: 8px;
   --row: 48px;
   --ctl: 36px;
@@ -168,7 +172,11 @@
   --color-channel-zalo: var(--channel-zalo);
   --color-channel-shopee: var(--channel-shopee);
   --color-channel-tiktok: var(--channel-tiktok);
+  --color-channel-tiktok-cyan: var(--channel-tiktok-cyan);
+  --color-channel-tiktok-red: var(--channel-tiktok-red);
   --color-channel-instagram: var(--channel-instagram);
+  --color-channel-instagram-from: var(--channel-instagram-from);
+  --color-channel-instagram-to: var(--channel-instagram-to);
 
   --color-st-gray-bg: var(--st-gray-bg);
   --color-st-gray-line: var(--st-gray-line);

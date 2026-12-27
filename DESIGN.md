@@ -141,7 +141,7 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
 - Ảnh chụp, mẫu dùng khách giả (repo công khai).
 
 - **Hộp chat:** nền khung tin `muted`; tin khách nền trắng có viền, tin shop xanh nhạt; chữ giờ trên nền này dùng `foreground-mid`.
-  Dấu nền tảng ở góc ảnh khách mang màu của nền tảng (`channel-*`), chỗ duy nhất dùng các màu này.
+  Logo nền tảng lấy từ `shared/PlatformIcon` (hình Simple Icons, màu `channel-*`), không tự vẽ, không dùng chữ viết tắt.
 
 ## 6. Mảnh dùng chung
 

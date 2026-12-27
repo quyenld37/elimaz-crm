@@ -33,6 +33,7 @@ import {
   failToast,
   useColumns,
 } from "../../shared/khung";
+import { PlatformIcon } from "../../shared/PlatformIcon";
 import { PLATFORM_LABEL, platformOf } from "../../shared/platform";
 import { CHANNEL_COLUMNS, CHANNEL_COLUMNS_KEY, type ChannelColumnId } from "./channelColumns";
 import { ChannelDetail, Chip, DisconnectConfirm, EnableConfirm, checkedText } from "./ChannelDetail";
@@ -199,7 +200,11 @@ export function ChannelList() {
           </Button>
         );
       case "platform":
-        return PLATFORM_LABEL[platformOf(p)];
+        return (
+          <span className="flex items-center gap-2">
+            <PlatformIcon platform={platformOf(p)} decorative /> {PLATFORM_LABEL[platformOf(p)]}
+          </span>
+        );
       case "status":
         return status(p);
       case "mode":
@@ -252,7 +257,8 @@ export function ChannelList() {
                     {status(p)}
                     {mode(p)}
                   </span>
-                  <span className="text-xs text-foreground-mid tabular-nums">
+                  <span className="flex items-center gap-1.5 text-xs text-foreground-mid tabular-nums">
+                    <PlatformIcon platform={platformOf(p)} decorative className="size-4" />
                     {PLATFORM_LABEL[platformOf(p)]} · Kiểm lần cuối: {checkedText(p)}
                   </span>
                 </Button>

@@ -24,7 +24,9 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import { failToast, isConflict } from "../../../shared/khung";
+import { PlatformIcon } from "../../../shared/PlatformIcon";
 import { STATUS_TEXT } from "../inboxRules";
+import { platformOf } from "../platform";
 import { idem, presenceKey, putDetail, refreshConversation } from "./messageWrites";
 
 const STATUSES: readonly ConversationStatus[] = ["open", "pending", "done", "spam"];
@@ -50,8 +52,11 @@ export function ThreadHeader({
           {back}
           <div className="min-w-0">
             <h2 className="truncate text-sm font-semibold">{c.customer.name}</h2>
-            <p className="truncate text-xs text-muted-foreground">
-              {channel} · {detail.page.name} · {c.assignee?.name ?? "Chưa ai nhận"}
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <PlatformIcon platform={platformOf(detail.page)} decorative className="size-4" />
+              <span className="truncate">
+                {channel} · {detail.page.name} · {c.assignee?.name ?? "Chưa ai nhận"}
+              </span>
             </p>
           </div>
         </div>
