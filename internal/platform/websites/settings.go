@@ -27,7 +27,7 @@ const (
 // maxSettingLen là số ký tự tối đa của mỗi ô (cùng CHECK của bảng).
 const maxSettingLen = 300
 
-// ErrVersionConflict: người khác đã lưu cài đặt sau bản người này đang sửa.
+// ErrVersionConflict báo người khác đã lưu cài đặt sau bản người này đang sửa.
 var ErrVersionConflict = errors.New("websites: cài đặt đã đổi")
 
 var emailShape = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@.]+$`)

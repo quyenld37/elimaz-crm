@@ -34,7 +34,7 @@ func (e *settingsEnv) save(site uuid.UUID, in websites.Settings) (before, after 
 		before, after, err = websites.SaveSettings(e.t.Context(), tx, site, in, e.tenant, uuid.New(), time.Now())
 		return err //nolint:wrapcheck // test
 	})
-	return before, after, err
+	return before, after, err //nolint:wrapcheck // test
 }
 
 func (e *settingsEnv) get(site uuid.UUID) websites.Settings {
