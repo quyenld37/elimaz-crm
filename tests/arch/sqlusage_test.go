@@ -230,8 +230,9 @@ func viewReadExceptions() map[string][]string {
 		// affiliate chỉ nghe sự kiện order.*, đọc lại số của đơn, khách, COD qua view, không nhập gói nào (Task 282).
 		"affiliate": {
 			"ord.orders_v", "ord.order_items_v", "ord.order_status_history_v", "ord.returns_v", "ord.return_items_v",
+			"ord.order_ship_addresses_v", // chỉ module này đọc: so người nhận khi xét đơn CTV (PR CTV-7)
 			"catalog.variants_v", "catalog.products_v", "catalog.sellers_v",
-			"customer.customers_v", "customer.customer_identities_v", "customer.customer_addresses_v",
+			"customer.customers_v", "customer.customer_identities_v",
 			"cash.shipment_cod_v", "identity.users_v",
 		},
 		// reporting chỉ đọc view của module bán hàng, kho, khách để dựng báo cáo, không nhập Go (kế hoạch M6, Global

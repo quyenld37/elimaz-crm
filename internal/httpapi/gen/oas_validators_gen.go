@@ -2059,6 +2059,52 @@ func (s *AffiliateSettings) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.BuyerHoldAmount.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "buyerHoldAmount",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.BuyerHoldDays.Get(); ok {
+			if err := func() error {
+				if err := (validate.Int{
+					MinSet:        true,
+					Min:           1,
+					MaxSet:        true,
+					Max:           90,
+					MinExclusive:  false,
+					MaxExclusive:  false,
+					MultipleOfSet: false,
+					MultipleOf:    0,
+					Pattern:       nil,
+				}).Validate(int64(value)); err != nil {
+					return errors.Wrap(err, "int")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "buyerHoldDays",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Tax.Validate(); err != nil {
 			return err
 		}

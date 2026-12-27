@@ -2454,12 +2454,19 @@ type AffiliateSettings struct {
 	TwoPersonRules    bool                   `json:"twoPersonRules"`
 	PilotMaxActive    int32                  `json:"pilotMaxActive"`
 	OpenTiers         []AffiliateTier        `json:"openTiers"`
-	BurstThreshold    int32                  `json:"burstThreshold"`
-	Tax               AffiliateTaxPolicy     `json:"tax"`
-	TaxNote           OptString              `json:"taxNote"`
-	PayoutsLocked     OptBool                `json:"payoutsLocked"`
-	ActiveCount       OptInt32               `json:"activeCount"`
-	Version           int64                  `json:"version"`
+	// Ngừng dùng từ PR CTV-7 (thay bằng buyerHoldAmount), chỉ giữ để không phá hợp
+	// đồng.
+	BurstThreshold  int32    `json:"burstThreshold"`
+	BuyerHoldAmount OptMoney `json:"buyerHoldAmount"`
+	// Số ngày cộng tiền hàng của một người nhận qua một CTV; tổng từ
+	// buyerHoldAmount (100.000 đến 1.000.000.000) thì giữ đơn. Lúc lưu, hai trường này
+	// không gửi thì giữ giá trị đang có.
+	BuyerHoldDays OptInt32           `json:"buyerHoldDays"`
+	Tax           AffiliateTaxPolicy `json:"tax"`
+	TaxNote       OptString          `json:"taxNote"`
+	PayoutsLocked OptBool            `json:"payoutsLocked"`
+	ActiveCount   OptInt32           `json:"activeCount"`
+	Version       int64              `json:"version"`
 }
 
 // GetMode returns the value of Mode.
@@ -2525,6 +2532,16 @@ func (s *AffiliateSettings) GetOpenTiers() []AffiliateTier {
 // GetBurstThreshold returns the value of BurstThreshold.
 func (s *AffiliateSettings) GetBurstThreshold() int32 {
 	return s.BurstThreshold
+}
+
+// GetBuyerHoldAmount returns the value of BuyerHoldAmount.
+func (s *AffiliateSettings) GetBuyerHoldAmount() OptMoney {
+	return s.BuyerHoldAmount
+}
+
+// GetBuyerHoldDays returns the value of BuyerHoldDays.
+func (s *AffiliateSettings) GetBuyerHoldDays() OptInt32 {
+	return s.BuyerHoldDays
 }
 
 // GetTax returns the value of Tax.
@@ -2615,6 +2632,16 @@ func (s *AffiliateSettings) SetOpenTiers(val []AffiliateTier) {
 // SetBurstThreshold sets the value of BurstThreshold.
 func (s *AffiliateSettings) SetBurstThreshold(val int32) {
 	s.BurstThreshold = val
+}
+
+// SetBuyerHoldAmount sets the value of BuyerHoldAmount.
+func (s *AffiliateSettings) SetBuyerHoldAmount(val OptMoney) {
+	s.BuyerHoldAmount = val
+}
+
+// SetBuyerHoldDays sets the value of BuyerHoldDays.
+func (s *AffiliateSettings) SetBuyerHoldDays(val OptInt32) {
+	s.BuyerHoldDays = val
 }
 
 // SetTax sets the value of Tax.
@@ -4162,7 +4189,9 @@ type Attribution struct {
 	Model         string                  `json:"model"`
 	WindowDays    int32                   `json:"windowDays"`
 	ReviewStatus  AttributionReviewStatus `json:"reviewStatus"`
-	ReviewReason  string                  `json:"reviewReason"`
+	// Mã lý do: rỗng, self_purchase, buyer_is_affiliate, buyer_total, manual, seller_not_enrolled;
+	// dòng cũ còn same_address, burst.
+	ReviewReason string `json:"reviewReason"`
 	// Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi
 	// chưa ai nhập. Chỉ cho nhân viên.
 	ReviewNote OptString `json:"reviewNote"`
@@ -75765,10 +75794,11 @@ type WebAffiliateOrder struct {
 	OrderCodeMasked string                 `json:"orderCodeMasked"`
 	CreatedAt       time.Time              `json:"createdAt"`
 	State           WebAffiliateOrderState `json:"state"`
-	Reason          string                 `json:"reason"`
-	EligibleAmount  Money                  `json:"eligibleAmount"`
-	Commission      Money                  `json:"commission"`
-	ApproveAfter    OptDateTime            `json:"approveAfter"`
+	// Rỗng khi held; luôn là not_counted khi không tính, không nói vì sao.
+	Reason         string      `json:"reason"`
+	EligibleAmount Money       `json:"eligibleAmount"`
+	Commission     Money       `json:"commission"`
+	ApproveAfter   OptDateTime `json:"approveAfter"`
 }
 
 // GetID returns the value of ID.

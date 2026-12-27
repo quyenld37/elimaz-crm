@@ -30803,6 +30803,17 @@ components:
           format: int32
           minimum: 2
           maximum: 50
+          description: Ngừng dùng từ PR CTV-7 (thay bằng buyerHoldAmount), chỉ giữ để không phá hợp đồng.
+        buyerHoldAmount:
+          $ref: "#/components/schemas/Money"
+        buyerHoldDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 90
+          description: >-
+            Số ngày cộng tiền hàng của một người nhận qua một CTV; tổng từ buyerHoldAmount (100.000 đến 1.000.000.000) thì
+            giữ đơn. Lúc lưu, hai trường này không gửi thì giữ giá trị đang có.
         tax:
           $ref: "#/components/schemas/AffiliateTaxPolicy"
         taxNote:
@@ -30972,6 +30983,9 @@ components:
           $ref: "#/components/schemas/AttributionReviewStatus"
         reviewReason:
           type: string
+          description: >-
+            Mã lý do: rỗng, self_purchase, buyer_is_affiliate, buyer_total, manual, seller_not_enrolled; dòng cũ còn
+            same_address, burst.
         reviewNote:
           type: string
           description: Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
@@ -31712,6 +31726,7 @@ components:
           enum: [estimated, pending, approved, paid, cancelled, held, not_counted]
         reason:
           type: string
+          description: Rỗng khi held; luôn là not_counted khi không tính, không nói vì sao.
         eligibleAmount:
           $ref: "#/components/schemas/Money"
         commission:

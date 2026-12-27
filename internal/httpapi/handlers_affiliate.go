@@ -585,11 +585,13 @@ func settingsOut(s affiliate.Settings, version int64, active int) *gen.Affiliate
 		BurstThreshold: int32(s.BurstThreshold),                                                                                                             //nolint:gosec // G115: ≤ 50
 		Tax:            gen.AffiliateTaxPolicy{RateBp: int32(s.Tax.RateBP), Threshold: gen.Money(s.Tax.Threshold), ConfirmedAt: optTime(s.Tax.ConfirmedAt)}, //nolint:gosec // G115: ≤ 3000
 		TaxNote:        nonEmpty(s.TaxNote), PayoutsLocked: gen.NewOptBool(s.PayoutsLocked), ActiveCount: gen.NewOptInt32(int32(active)),                    //nolint:gosec // G115: số CTV
+		BuyerHoldAmount: gen.NewOptMoney(gen.Money(s.BuyerHoldAmount)), BuyerHoldDays: gen.NewOptInt32(int32(s.BuyerHoldDays)), //nolint:gosec // G115: ≤ 90
 		Version: version,
 	}
 }
 
-func settingsIn(req *gen.AffiliateSettings) affiliate.Settings {
+// settingsIn đọc yêu cầu lưu cài đặt; trường mới bên gọi không gửi thì lấy của cur, bản đang lưu.
+func settingsIn(req *gen.AffiliateSettings, cur affiliate.Settings) affiliate.Settings {
 	tiers := make([]string, 0, len(req.OpenTiers))
 	for _, t := range req.OpenTiers {
 		tiers = append(tiers, string(t))
@@ -599,7 +601,9 @@ func settingsIn(req *gen.AffiliateSettings) affiliate.Settings {
 		ProxyOrders: req.ProxyOrders, ApproveWaitDays: int(req.ApproveWaitDays), RequireCODSettled: req.RequireCodSettled,
 		PayoutThreshold: int64(req.PayoutThreshold), TwoPersonPayout: req.TwoPersonPayout, TwoPersonRules: req.TwoPersonRules,
 		PilotMaxActive: int(req.PilotMaxActive), OpenTiers: tiers, BurstThreshold: int(req.BurstThreshold),
-		Tax: affiliate.TaxPolicy{RateBP: int(req.Tax.RateBp), Threshold: int64(req.Tax.Threshold)},
+		BuyerHoldAmount: int64(req.BuyerHoldAmount.Or(gen.Money(cur.BuyerHoldAmount))),
+		BuyerHoldDays:   int(req.BuyerHoldDays.Or(int32(cur.BuyerHoldDays))), //nolint:gosec // G115: ≤ 90
+		Tax:             affiliate.TaxPolicy{RateBP: int(req.Tax.RateBp), Threshold: int64(req.Tax.Threshold)},
 	}
 }
 
@@ -630,7 +634,11 @@ func (h *handler) GetAffiliateSettings(ctx context.Context) (gen.GetAffiliateSet
 //nolint:ireturn // chữ ký do ogen sinh
 func (h *handler) UpdateAffiliateSettings(ctx context.Context, req *gen.AffiliateSettings, _ gen.UpdateAffiliateSettingsParams) (gen.UpdateAffiliateSettingsRes, error) {
 	out, err := h.affiliateWrite(ctx, http.StatusOK, "lưu cài đặt CTV", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (any, error) {
-		before, after, err := w.SaveSettings(ctx, tx, settingsIn(req), req.Version, affActor(u), h.now())
+		cur, _, err := affiliate.LoadSettings(ctx, tx)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // affiliate đã bọc
+		}
+		before, after, err := w.SaveSettings(ctx, tx, settingsIn(req, cur), req.Version, affActor(u), h.now())
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của affiliate
 		}
