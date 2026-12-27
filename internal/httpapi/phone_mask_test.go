@@ -1,0 +1,306 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"elimaz.com.vn/crm/internal/modules/identity"
+)
+
+// phoneCaller là nhân viên có đúng các quyền perms ở toàn shop.
+func phoneCaller(perms ...identity.Permission) identity.AuthUser {
+	var u identity.AuthUser
+	for _, p := range perms {
+		u.Grants = append(u.Grants, identity.Grant{Permission: p, Scope: identity.Scope{Type: identity.ScopeAll}})
+	}
+	return u
+}
+
+// gateCall gửi một yêu cầu của u qua phoneGate của route op tới handler giả trả reply; got là thân handler nhận được,
+// rỗng khi cổng chặn.
+func gateCall(t *testing.T, op string, u identity.AuthUser, r *http.Request, kind, reply string) (rec *httptest.ResponseRecorder, got string) {
+	t.Helper()
+	i := slices.IndexFunc(Routes, func(rt Route) bool { return rt.OperationID == op })
+	if i < 0 {
+		t.Fatalf("không có route %s", op)
+	}
+	h := phoneGate(Deps{}, Routes[i], http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		got = "đã tới handler " + string(b)
+		w.Header().Set("Content-Type", kind)
+		w.Header().Set("Content-Length", "1")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = io.WriteString(w, reply)
+	}))
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), authUserKey{}, u)))
+	return rec, got
+}
+
+func gateRequest(t *testing.T, method, target, body string) *http.Request {
+	t.Helper()
+	r := httptest.NewRequestWithContext(t.Context(), method, target, strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	return r
+}
+
+func TestPhoneGate_MasksByFieldName(t *testing.T) {
+	t.Parallel()
+	const reply = `{"id":9007199254740993,"note":"gọi 0912345678 <b>","shipAddress":{"phone":"+84912345678","line":"0912345678"},
+		"phones":["+84912345678","0123"],"hasPhone":true,"phone":null,"boundPhoneMasked":"0912 *** 678",
+		"identities":[{"kind":"phone","value":"+84912345678"},{"kind":"zalo_uid","value":"0912345678"},{"kind":"email","value":"a@elimaz.test"}],
+		"contact":"0912.345.678 hoặc a@elimaz.test"}`
+	const masked = `{"id":9007199254740993,"note":"gọi 0912345678 <b>","shipAddress":{"phone":"******5678","line":"0912345678"},
+		"phones":["******5678","******"],"hasPhone":true,"phone":null,"boundPhoneMasked":"******678",
+		"identities":[{"kind":"phone","value":"******5678"},{"kind":"zalo_uid","value":"******5678"},{"kind":"email","value":"a@elimaz.test"}],
+		"contact":"******5678 hoặc a@elimaz.test"}`
+	call := func(op string, u identity.AuthUser, kind string) *httptest.ResponseRecorder {
+		rec, _ := gateCall(t, op, u, gateRequest(t, http.MethodGet, "/", ""), kind, reply)
+		if rec.Code != http.StatusCreated {
+			t.Errorf("%s: mã %d, muốn giữ 201", op, rec.Code)
+		}
+		return rec
+	}
+	rec := call("getOrder", phoneCaller("order.read"), jsonContentType)
+	if got := canonical(t, rec.Body.String()); got != canonical(t, masked) {
+		t.Errorf("thiếu quyền:\n%s\nmuốn\n%s", got, canonical(t, masked))
+	}
+	if rec.Header().Get("Content-Length") != "" {
+		t.Error("còn Content-Length của thân chưa che")
+	}
+	for name, body := range map[string]string{
+		"có quyền thì giữ nguyên từng byte":   call("getOrder", phoneCaller("order.read", permPhoneRead), jsonContentType).Body.String(),
+		"route loại trừ thì không che":        call("listSuppliers", phoneCaller("inventory.read"), jsonContentType).Body.String(),
+		"thân không phải JSON thì giữ nguyên": call("getOrder", phoneCaller("order.read"), "text/csv").Body.String(),
+	} {
+		if body != reply {
+			t.Errorf("%s: %s", name, body)
+		}
+	}
+}
+
+// canonical là JSON raw với khóa đã xếp; số giữ nguyên chữ.
+func canonical(t *testing.T, raw string) string {
+	t.Helper()
+	d := json.NewDecoder(strings.NewReader(raw))
+	d.UseNumber()
+	var v any
+	if err := d.Decode(&v); err != nil {
+		t.Fatalf("đọc JSON %s: %v", raw, err)
+	}
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// Câu trả lời hỏng dạng JSON không được ra ngoài khi chưa che được.
+func TestPhoneGate_BrokenJSON(t *testing.T) {
+	t.Parallel()
+	d := Deps{Logger: discardLogger(t)}
+	h := phoneGate(d, Route{OperationID: "getOrder", Auth: authAccess}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", jsonContentType)
+		_, _ = io.WriteString(w, `{"phone":"+84912345678"`)
+	}))
+	rec := httptest.NewRecorder()
+	r := gateRequest(t, http.MethodGet, "/", "")
+	h.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), authUserKey{}, phoneCaller("order.read"))))
+	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "912345678") {
+		t.Errorf("mã %d, thân %s", rec.Code, rec.Body)
+	}
+}
+
+// Số có dấu * không bao giờ tới handler, kể cả của người được xem SĐT.
+func TestMaskedPhone_Rejected(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		op, method, target, body string
+		blocked                  bool
+	}{
+		"đơn mới":              {"createOrder", http.MethodPost, "/", `{"shipAddress":{"phone":"******5678"}}`, true},
+		"khách mới của đơn":    {"createOrder", http.MethodPost, "/", `{"customer":{"phone":"******5678"}}`, true},
+		"sửa đơn":              {"updateOrder", http.MethodPatch, "/", `{"shipAddress":{"phone":"******5678"}}`, true},
+		"dấu * viết dạng mã":   {"updateOrder", http.MethodPatch, "/", `{"shipAddress":{"phone":"\u002A5678"}}`, true},
+		"đơn thay thế":         {"createReturn", http.MethodPost, "/", `{"replacement":{"shipAddress":{"phone":"******5678"}}}`, true},
+		"khách":                {"createCustomer", http.MethodPost, "/", `{"phone":"******5678"}`, true},
+		"danh tính SĐT":        {"addCustomerIdentity", http.MethodPost, "/", `{"kind":"phone","value":"******5678"}`, true},
+		"danh tính email":      {"addCustomerIdentity", http.MethodPost, "/", `{"kind":"email","value":"a*b@elimaz.test"}`, false},
+		"thêm địa chỉ":         {"addCustomerAddress", http.MethodPost, "/", `{"address":{"phone":"******5678"}}`, true},
+		"sửa địa chỉ":          {"updateCustomerAddress", http.MethodPatch, "/", `{"address":{"phone":"******5678"}}`, true},
+		"đổi địa chỉ vận đơn":  {"requestAddressChange", http.MethodPost, "/", `{"address":{"phone":"******5678"}}`, true},
+		"gọi lại đổi địa chỉ":  {"recordCallbackOutcome", http.MethodPost, "/", `{"newAddress":{"phone":"******5678"}}`, true},
+		"mã của khách":         {"createCoupon", http.MethodPost, "/", `{"boundPhone":"******5678"}`, true},
+		"lô mã của khách":      {"createCouponBatch", http.MethodPost, "/", `{"boundPhones":["0912345678","******5678"]}`, true},
+		"tra đơn trùng":        {"checkOrderDuplicates", http.MethodGet, "/?phone=%2A%2A%2A%2A%2A%2A5678", "", true},
+		"dấu * ở ghi chú":      {"createOrder", http.MethodPost, "/", `{"carrierNote":"*** gọi trước","shipAddress":{"phone":"0912345678"}}`, false},
+		"SĐT của nhà cung cấp": {"createSupplier", http.MethodPost, "/", `{"phone":"******5678"}`, false},
+		"thân hỏng":            {"createOrder", http.MethodPost, "/", `{"phone":"*"`, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rec, got := gateCall(t, c.op, phoneCaller(permPhoneRead), gateRequest(t, c.method, c.target, c.body), jsonContentType, `{}`)
+			if !c.blocked {
+				if got != "đã tới handler "+c.body {
+					t.Errorf("handler nhận %q, muốn nguyên thân", got)
+				}
+				return
+			}
+			if got != "" || rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `"phone_masked"`) {
+				t.Errorf("mã %d, thân %s, handler nhận %q", rec.Code, rec.Body, got)
+			}
+		})
+	}
+}
+
+// Người không được xem SĐT chỉ tìm được bằng đủ số hay đúng 4 số cuối: tìm bằng phần khác thì thêm từng chữ số là dò ra số.
+func TestPhoneSearch_NoProbing(t *testing.T) {
+	t.Parallel()
+	for q, ok := range map[string]bool{
+		"0912345678": true, "+84 912 345 678": true, "5678": true, " 56.78 ": true, "": true, "Lan 5678": true, "DH2600001": true,
+		"45678": false, "345678": false, "912345678": false, "678": false, "12345678901234": false, "+8 45678": false,
+	} {
+		for _, op := range slices.Sorted(maps.Keys(phoneSearch())) {
+			r := gateRequest(t, http.MethodGet, "/", "")
+			r.URL.RawQuery = "q=" + strings.NewReplacer("+", "%2B", " ", "%20").Replace(q)
+			rec, got := gateCall(t, op, phoneCaller("order.read"), r, jsonContentType, `{}`)
+			if ok != (got != "") || !ok && (rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `"query_too_short"`)) {
+				t.Errorf("%s tìm %q: mã %d %s, muốn cho qua %v", op, q, rec.Code, rec.Body, ok)
+			}
+			if _, got := gateCall(t, op, phoneCaller(permPhoneRead), r, jsonContentType, `{}`); got == "" {
+				t.Errorf("%s tìm %q: người có quyền bị chặn", op, q)
+			}
+		}
+	}
+}
+
+// phoneText: tên trường có thể mang SĐT.
+var phoneText = regexp.MustCompile(`(?i)phone|contact$`)
+
+// phoneFields trả tên các trường, tham số chuỗi (hay danh sách chuỗi) có thể mang SĐT trong n.
+func (c orderContract) phoneFields(n any, seen map[string]bool, out map[string]bool) {
+	switch v := n.(type) {
+	case []any:
+		for _, x := range v {
+			c.phoneFields(x, seen, out)
+		}
+	case map[string]any:
+		m, ref := c.deref(v)
+		if seen[ref] {
+			return
+		}
+		if ref != "" {
+			seen[ref] = true
+		}
+		props, _ := m["properties"].(map[string]any)
+		for name, p := range props {
+			pm, _ := p.(map[string]any)
+			pm, _ = c.deref(pm)
+			if phoneText.MatchString(name) && pm["type"] != "boolean" {
+				out[name] = true
+			}
+		}
+		for _, x := range m {
+			c.phoneFields(x, seen, out)
+		}
+	}
+}
+
+// operation trả operation của rt trong hợp đồng.
+func (c orderContract) operation(t *testing.T, rt Route) map[string]any {
+	t.Helper()
+	paths, _ := c.doc["paths"].(map[string]any)
+	item, _ := paths[strings.TrimPrefix(rt.Pattern, rt.Method+" ")].(map[string]any)
+	op, ok := item[strings.ToLower(rt.Method)].(map[string]any)
+	if !ok {
+		t.Fatalf("hợp đồng không có %s", rt.Pattern)
+	}
+	return op
+}
+
+// Mọi trường SĐT của route nhân viên hoặc được che theo tên, hoặc route nằm ở phoneExempt kèm lý do; route trả tệp thì
+// phải khai lý do vì cổng không đọc được trong tệp; route có ô tìm thì phải nói rõ có tìm theo SĐT khách không.
+func TestPhoneRoutes_Declared(t *testing.T) {
+	t.Parallel()
+	c := readOrderContract(t)
+	exempt, search, other := phoneExempt(), phoneSearch(), otherSearch()
+	seen := map[string]bool{}
+	for _, rt := range Routes {
+		if rt.Auth != authAccess {
+			continue
+		}
+		op := c.operation(t, rt)
+		seen[rt.OperationID] = true
+		responses := maps.Clone(op["responses"].(map[string]any)) //nolint:forcetypeassert // hợp đồng: operation nào cũng có responses
+		delete(responses, "default")
+		fields, file := map[string]bool{}, false
+		c.phoneFields(responses, map[string]bool{}, fields)
+		if ok, _ := responses["200"].(map[string]any); ok != nil {
+			content, _ := ok["content"].(map[string]any)
+			file = len(content) > 0 && content["application/json"] == nil
+		}
+		input := map[string]bool{}
+		c.phoneFields(op["requestBody"], map[string]bool{}, input)
+		why := exempt[rt.OperationID]
+		switch {
+		case file && why == "":
+			t.Errorf("%s trả tệp: khai ở phoneExempt vì sao tệp không có SĐT khách chưa che", rt.OperationID)
+		case why != "" && !file && len(fields)+len(input) == 0:
+			t.Errorf("%s không có SĐT: bỏ khỏi phoneExempt", rt.OperationID)
+		}
+		for name := range fields {
+			if why == "" && !isPhoneField(name) {
+				t.Errorf("%s trả trường %s mà cổng không che", rt.OperationID, name)
+			}
+		}
+		params, _ := op["parameters"].([]any)
+		hasQ := slices.ContainsFunc(params, func(p any) bool {
+			m, _ := p.(map[string]any)
+			m, _ = c.deref(m)
+			return m["name"] == "q"
+		})
+		if n := btoi(search[rt.OperationID]) + btoi(other[rt.OperationID] != ""); hasQ && n != 1 || !hasQ && n != 0 {
+			t.Errorf("%s: có ô tìm q là %v, khai %d lần; khai đúng một lần ở phoneSearch hay otherSearch", rt.OperationID, hasQ, n)
+		}
+	}
+	for _, op := range slices.Concat(slices.Collect(maps.Keys(exempt)), slices.Collect(maps.Keys(search)), slices.Collect(maps.Keys(other))) {
+		if !seen[op] {
+			t.Errorf("hợp đồng không có route nhân viên %s", op)
+		}
+	}
+}
+
+// otherSearch: route có ô tìm q không khớp SĐT khách, hay tự chặn việc dò số, kèm lý do.
+func otherSearch() map[string]string {
+	const product, promo = "tìm sản phẩm", "tìm theo mã, tên khuyến mãi"
+	return map[string]string{
+		"listProducts": product, "searchVariants": product, "listBalances": product, "listTopSellers": product,
+		"getInventoryStock": product, "getInventoryStockTotals": product, "getInventoryMovements": product,
+		"listCoupons": promo, "listPromotionPrograms": promo, "listWebCampaigns": promo, "listCampaignTargets": promo,
+		"listSuppliers":            "tìm nhà cung cấp",
+		"listAdminUnits":           "tìm tỉnh, xã",
+		"listReplyTemplates":       "tìm mẫu trả lời",
+		"listLiveComments":         "tìm trong chữ bình luận, chữ đó hiện nguyên trên màn",
+		"listAffiliates":           "SĐT của cộng tác viên",
+		"listAffiliateCommissions": "tìm theo mã đơn, cộng tác viên",
+		"listBirthdayCustomers":    "tìm trong chữ lẫn số nên module tự chặn (BirthdayCustomerQuery.PhoneHidden)",
+	}
+}
+
+func btoi(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}

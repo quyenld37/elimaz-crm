@@ -36,7 +36,7 @@ func newConvReadEnv(t *testing.T) *convReadEnv {
 	rw := []string{"conversation.read", "conversation.reply"}
 	e.ids[crSale] = convtest.Staff(t, e.staff, e.tenant, e.page1, crSale, rw...)
 	e.ids[crPage2] = convtest.Staff(t, e.staff, e.tenant, e.page2, crPage2, rw...)
-	e.ids[crCSKH] = convtest.Staff(t, e.staff, e.tenant, uuid.Nil, crCSKH, "conversation.read", "customer.read")
+	e.ids[crCSKH] = convtest.Staff(t, e.staff, e.tenant, uuid.Nil, crCSKH, "conversation.read", "customer.read", "customer.phone.read")
 	e.ids[crReader] = convtest.Staff(t, e.staff, e.tenant, e.page1, crReader, "conversation.read")
 	return e
 }

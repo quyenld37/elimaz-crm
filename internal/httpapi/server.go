@@ -217,6 +217,7 @@ func chain(d Deps, rt Route, h http.Handler) http.Handler {
 		h = idempotent(d, rt, h)
 	}
 	h = orderGate(d, rt, h) // trước idempotent: đơn ngoài phạm vi xem thì cả kết quả đã lưu cũng không phát lại
+	h = phoneGate(d, rt, h) // ngoài idempotent: kết quả đã lưu cũng che theo quyền của lần gọi này
 	if rt.Admission != "" {
 		h = admission(d, rt, h)
 	}

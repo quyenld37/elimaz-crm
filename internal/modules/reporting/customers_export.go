@@ -2,6 +2,7 @@ package reporting
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -9,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/xlsx"
 )
 
@@ -26,7 +29,8 @@ const maxMinOrders = 1_000_000
 // CustomerExportParams là tham số của danh sách khách: khoảng ngày tạo, khoảng ngày mua cuối (ngày giờ VN YYYY-MM-DD,
 // tính cả hai đầu, mỗi đầu có thể bỏ), vòng đời (lead, customer), nhãn (có ít nhất một nhãn trong danh sách, xét mọi
 // hồ sơ cùng root_id), số đơn tối thiểu. Không trường chữ tự do; trường lạ → ErrBadParams (DecodeParams). Tên trường
-// JSON như hợp đồng ReportParams và màn Tệp xuất (Task 241).
+// JSON như hợp đồng ReportParams và màn Tệp xuất (Task 241). PhoneMasked: cột SĐT chỉ có 4 số cuối; CreateRun tự đặt khi người
+// tạo thiếu customer.phone.read, FileLink đọc để người thiếu quyền không tải được tệp đủ số.
 type CustomerExportParams struct {
 	CreatedFrom   *string     `json:"createdFrom,omitempty"`
 	CreatedTo     *string     `json:"createdTo,omitempty"`
@@ -35,6 +39,7 @@ type CustomerExportParams struct {
 	Lifecycle     *string     `json:"lifecycle,omitempty"`
 	TagIDs        []uuid.UUID `json:"tagIds,omitempty"`
 	MinOrders     *int        `json:"minOrders,omitempty"`
+	PhoneMasked   bool        `json:"phoneMasked,omitempty"`
 }
 
 // timeRange là khoảng [Start, End) ở UTC của một cặp ngày VN; đầu không đặt là thời điểm rỗng.
@@ -103,6 +108,22 @@ func customersColumns(Params) []xlsx.Column {
 
 func customersFileName(Params) string { return "danh-sach-khach_" + Today(time.Now()) + ".xlsx" }
 
+// maskPhones đặt PhoneMasked cho tệp danh sách khách của người thiếu customer.phone.read.
+func maskPhones(u identity.AuthUser, p Params) {
+	if c, ok := p.(*CustomerExportParams); ok && !identity.Can(u, permPhoneRead, nil) {
+		c.PhoneMasked = true
+	}
+}
+
+// phonesHidden: lần chạy họ f với tham số raw cho ra tệp đủ SĐT khách mà u không được xem.
+func phonesHidden(u identity.AuthUser, f Family, raw json.RawMessage) bool {
+	if f != FamilyCustomers || identity.Can(u, permPhoneRead, nil) {
+		return false
+	}
+	var p CustomerExportParams
+	return json.Unmarshal(raw, &p) != nil || !p.PhoneMasked
+}
+
 // localPhone đổi SĐT dạng chuẩn +84… (khóa danh tính, customer.NormalizePhone) sang dạng quen 0…; dạng khác giữ nguyên.
 func localPhone(v string) string {
 	if rest, ok := strings.CutPrefix(v, "+84"); ok {
@@ -111,7 +132,7 @@ func localPhone(v string) string {
 	return v
 }
 
-func customersExportRows(ctx context.Context, tx pgx.Tx, _ DataScope, p Params, emit func([]xlsx.Cell) error) error {
+func customersExportRows(ctx context.Context, tx pgx.Tx, s DataScope, p Params, emit func([]xlsx.Cell) error) error {
 	pp, err := typed[CustomerExportParams](p)
 	if err != nil {
 		return err
@@ -125,7 +146,9 @@ func customersExportRows(ctx context.Context, tx pgx.Tx, _ DataScope, p Params, 
 		for _, r := range rows {
 			phone, last := xlsx.Empty(), xlsx.Empty()
 			if r.Phone != nil {
-				phone = xlsx.Str(localPhone(*r.Phone))
+				if phone = xlsx.Str(localPhone(*r.Phone)); pp.PhoneMasked || !s.PhoneRead {
+					phone = xlsx.Str(logging.Phone(*r.Phone).Masked())
+				}
 			}
 			if r.LastOrderAt != nil {
 				last = xlsx.Date(*r.LastOrderAt)

@@ -819,6 +819,7 @@ func (d *DailyFile) Dropped() int64
 func (d *DailyFile) Write(p []byte) (int, error)
 type Phone string
 func (Phone) LogValue() slog.Value
+func (p Phone) Masked() string
 type Secret string
 func (Secret) LogValue() slog.Value
 ```
