@@ -85,6 +85,9 @@ func seedDev(ctx context.Context, cfg config.Config, email string, logger *slog.
 		if err != nil {
 			return err //nolint:wrapcheck // đã bọc trong catalog
 		}
+		if err := catalog.EnsureOptionAttributes(ctx, tx, tenantID); err != nil {
+			return err //nolint:wrapcheck // đã bọc trong catalog
+		}
 		warehouseID, err := inventory.EnsureDefaultWarehouse(ctx, tx, tenantID, sellerID)
 		if err != nil {
 			return err //nolint:wrapcheck // đã bọc trong inventory

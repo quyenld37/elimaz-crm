@@ -143,6 +143,22 @@ func profileOut(p affiliate.MaskedProfile) gen.MaskedPayoutProfile {
 	}
 }
 
+// staffProfileOut là hồ sơ dạng che cho nhân viên, kèm ai duyệt và nguyên văn lý do; erased: hồ sơ CTV đã xóa, lý do còn
+// trong database nhưng không trả ra API.
+func staffProfileOut(p affiliate.StaffProfile, erased bool) gen.StaffPayoutProfile {
+	m := profileOut(p.MaskedProfile)
+	out := gen.StaffPayoutProfile{
+		Exists: m.Exists, Verified: m.Verified, HolderMatches: m.HolderMatches, TaxCommitment: m.TaxCommitment, IdLast4: m.IdLast4,
+		TaxCodeLast4: m.TaxCodeLast4, BankLast4: m.BankLast4, BankBin: m.BankBin, BankName: m.BankName, AccountHolder: m.AccountHolder,
+		VerifiedAt: m.VerifiedAt, UpdatedAt: m.UpdatedAt, Version: m.Version,
+		VerifiedBy: optUUIDOut(p.VerifiedBy), VerifiedByName: nonEmpty(p.VerifiedByName),
+	}
+	if !erased {
+		out.ApproveNote = nonEmpty(p.ApproveNote)
+	}
+	return out
+}
+
 func affiliateInput(fullName string, phone gen.PhoneInput, email, channels gen.OptString, tier gen.OptAffiliateTier, account gen.OptString,
 ) (affiliate.Input, error) {
 	ph, err := customer.NormalizePhone(string(phone))
@@ -262,11 +278,11 @@ func (h *handler) GetAffiliate(ctx context.Context, params gen.GetAffiliateParam
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
 		out.Balances = balancesOut(b)
-		p, err := affiliate.GetMaskedProfile(ctx, tx, f.ID)
+		p, err := affiliate.GetStaffProfile(ctx, tx, f.ID)
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
-		out.Profile = profileOut(p)
+		out.Profile = staffProfileOut(p, f.ErasedAt != nil)
 		links, err := affiliate.ListLinks(ctx, tx, f.ID, h.now())
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
@@ -468,14 +484,14 @@ func (h *handler) VerifyAffiliatePayoutProfile(ctx context.Context, req *gen.Ver
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của affiliate
 		}
-		body := profileOut(p)
+		body := staffProfileOut(p, false) // hồ sơ CTV đã xóa thì VerifyProfile từ chối
 		return &body, h.audit(ctx, tx, u, "affiliate.payout_profile.verify", "affiliate", params.ID, nil,
-			map[string]any{"holderMatches": p.HolderMatches, "hasReason": req.Reason.Or("") != ""})
+			map[string]any{"holderMatches": p.HolderMatches, "hasReason": p.ApproveNote != ""})
 	})
 	if err != nil {
 		return nil, err
 	}
-	return out.(*gen.MaskedPayoutProfile), nil //nolint:forcetypeassert // fn trên trả *gen.MaskedPayoutProfile
+	return out.(*gen.StaffPayoutProfile), nil //nolint:forcetypeassert // fn trên trả *gen.StaffPayoutProfile
 }
 
 func termsOut(t affiliate.Terms) gen.AffiliateTerms {

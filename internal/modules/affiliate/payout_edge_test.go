@@ -660,3 +660,79 @@ func TestUnlockPayouts_Refused(t *testing.T) {
 	}
 	e.wantMoney("cuối", f.ID, affiliate.Balances{Approved: orderCommission}, 8)
 }
+
+// wantTotals đòi danh sách kỳ và chi tiết kỳ id cùng ra want, và tổng trước thuế trừ thuế bằng thực nhận.
+func (e *flowEnv) wantTotals(label string, id uuid.UUID, want affiliate.RunTotals) {
+	e.t.Helper()
+	l := e.listedRun(id)
+	listed := affiliate.RunTotals{Payable: l.Payable, Paid: l.PaidCount, Gross: l.GrossTotal, Tax: l.TaxTotal, Net: l.NetTotal}
+	var detail affiliate.RunTotals
+	e.app(func(tx pgx.Tx) error {
+		_, ps, err := affiliate.GetRun(e.t.Context(), tx, id)
+		detail = affiliate.SumPayouts(ps)
+		return err //nolint:wrapcheck // test
+	})
+	if listed != want || detail != want || want.Gross-want.Tax != want.Net {
+		e.t.Fatalf("%s: danh sách %+v, chi tiết %+v, muốn %+v", label, listed, detail, want)
+	}
+}
+
+// Tổng trước thuế, thuế, thực nhận của kỳ qua mọi trạng thái, một CTV chịu thuế 10%, một CTV có cam kết (không thuế), một
+// CTV bị chặn: chỉ cộng khoản nháp, đã duyệt, đã trả.
+func TestRunTotals(t *testing.T) {
+	t.Parallel()
+	const tax = orderCommission / 10
+	e := newFlowEnv(t)
+	fs := e.payable(3)
+	taxed, exempt, blocked := fs[0].ID, fs[1].ID, fs[2].ID
+	e.changeSettings(inFeb, func(s *affiliate.Settings) { s.Tax.RateBP, s.Tax.Threshold = 1000, 10000 })
+	_, v := e.settings()
+	e.app(func(tx pgx.Tx) error {
+		_, err := e.w.ConfirmTax(t.Context(), tx, v, "kế toán Lan xác nhận mức mới", e.sa, inFeb)
+		return err //nolint:wrapcheck // test
+	})
+	e.putHolder(exempt, "NGUYEN VAN NAM", true, inFeb)
+	e.verifyProfile(exempt, inFeb)
+	e.changeAccount(blocked, "0999888777666", inFeb) // chưa duyệt lại: khoản bị chặn
+
+	both := affiliate.RunTotals{Payable: 2, Gross: 2 * orderCommission, Tax: tax, Net: 2*orderCommission - tax}
+	r := e.createRun("2027-01", inFeb)
+	e.wantTotals("nháp", r.ID, both)
+	e.app(func(tx pgx.Tx) (err error) {
+		r, err = e.w.ApproveRun(t.Context(), tx, r.ID, r.Version, e.sb, inFeb)
+		return err //nolint:wrapcheck // test
+	})
+	e.wantTotals("đã duyệt", r.ID, both)
+	_, ps := e.run(r.ID)
+	if p := ps[blocked]; p.Status != affiliate.PayoutBlocked || p.Gross != orderCommission {
+		t.Fatalf("khoản bị chặn: %+v", p)
+	}
+	e.fail(ps[exempt], "ngân hàng trả lại: sai số tài khoản", inFeb)
+	e.wantTotals("một khoản lỗi", r.ID, affiliate.RunTotals{Payable: 1, Gross: orderCommission, Tax: tax, Net: orderCommission - tax})
+	e.pay(ps[taxed], inFeb)
+	if got, _ := e.run(r.ID); got.Status != affiliate.RunClosed {
+		t.Fatalf("kỳ chưa đóng: %+v", got)
+	}
+	closed := affiliate.RunTotals{Payable: 1, Paid: 1, Gross: orderCommission, Tax: tax, Net: orderCommission - tax}
+	e.wantTotals("đã đóng", r.ID, closed)
+
+	// Kỳ sau: khoản lỗi (không thuế) và khoản từng bị chặn (chịu thuế) gom lại; kỳ thử cũng tính như vậy.
+	e.verifyProfile(blocked, inMar)
+	var trial affiliate.Run
+	e.app(func(tx pgx.Tx) (err error) {
+		trial, err = e.w.CreateRun(t.Context(), tx, "2027-02", affiliate.RunTrial, e.sa, inMar)
+		return err //nolint:wrapcheck // test
+	})
+	e.wantTotals("kỳ thử", trial.ID, both)
+	next := e.approvedRun("2027-02", inMar)
+	e.wantTotals("kỳ sau", next.ID, both)
+	_, ps = e.run(next.ID)
+	e.fail(ps[blocked], "ngân hàng trả lại: tài khoản đóng", inMar)
+	next, _ = e.run(next.ID)
+	e.app(e.cancelRun(next.ID, next.Version))
+	if _, ps = e.run(next.ID); len(ps) != 1 {
+		t.Fatalf("kỳ hủy phải còn khoản lỗi: %+v", ps)
+	}
+	e.wantTotals("đã hủy, còn khoản lỗi", next.ID, affiliate.RunTotals{})
+	e.wantTotals("kỳ trước không đổi", r.ID, closed)
+}
