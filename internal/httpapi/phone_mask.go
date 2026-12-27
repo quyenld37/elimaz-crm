@@ -58,9 +58,11 @@ func phoneExempt() map[string]string {
 		supplier  = "SĐT của nhà cung cấp"
 		pickup    = "SĐT nơi lấy hàng của kho"
 		affiliate = "SĐT của cộng tác viên"
+		own       = "SĐT của chính người gọi"
 		template  = "tệp mẫu, không có dữ liệu khách"
 	)
 	return map[string]string{
+		"getMyAccount": own, "updateMyAccount": own,
 		"getShopProfile": shop, "putShopProfile": shop,
 		"listSuppliers": supplier, "createSupplier": supplier, "updateSupplier": supplier, "restoreSupplier": supplier,
 		"getWarehousePickup": pickup, "setWarehousePickup": pickup,

@@ -184,6 +184,10 @@ func (e *orderViewEnv) checkNoPhone(rt Route, ids map[string]string) {
 	path := strings.TrimPrefix(rt.Pattern, "GET ")
 	path = pathParamRe.ReplaceAllLiteralString(path, cmp.Or(ids[strings.Split(path, "/")[3]], uuid.NewString()))
 	rec := e.as(phoneBlind, http.MethodGet, path, "")
+	if passwordOnly(rt.OperationID) { // môi trường này đăng nhập kiểu access: đường không có
+		expect(t, rt.OperationID, rec, http.StatusNotFound, codeNotFound)
+		return
+	}
 	if body := rec.Body.String(); rec.Code == http.StatusTooManyRequests || strings.Contains(body, "901234567") || strings.Contains(body, chatPhone) {
 		t.Errorf("%s: HTTP %d, thân có SĐT đủ số: %s", rt.OperationID, rec.Code, body)
 	}
@@ -203,6 +207,26 @@ func (c orderContract) returnsPhone(t *testing.T, rt Route) bool {
 		}
 	}
 	return len(fields) > 0
+}
+
+// SĐT ở tài khoản của chính mình không phải SĐT khách: thiếu customer.phone.read vẫn đọc và sửa thấy đủ số.
+func TestPhoneMask_OwnAccount(t *testing.T) {
+	t.Parallel()
+	e, owner, _ := newOwnerPwEnv(t)
+	_, session := e.hoaBan(owner)
+	me := e.call(http.MethodGet, "/api/v1/me", "", session)
+	if mustOK(t, "getMe", me, http.StatusOK); strings.Contains(me.Body.String(), string(permPhoneRead)) {
+		t.Fatalf("nhóm bán hàng có sẵn %s, phép thử không chứng minh gì", permPhoneRead)
+	}
+	put := e.call(http.MethodPut, accountURL, `{"displayName":"Hoa","email":"","phone":"0901234567"}`, session)
+	for name, m := range map[string]map[string]any{
+		"sửa": mustOK(t, "updateMyAccount", put, http.StatusOK),
+		"đọc": mustOK(t, "getMyAccount", e.call(http.MethodGet, accountURL, "", session), http.StatusOK),
+	} {
+		if m["phone"] != "+84901234567" {
+			t.Errorf("%s tài khoản của mình: SĐT %v", name, m["phone"])
+		}
+	}
 }
 
 // In phiếu lấy số từ API đơn, không ngoại lệ: người in chỉ có 4 số cuối trừ khi có customer.phone.read.
