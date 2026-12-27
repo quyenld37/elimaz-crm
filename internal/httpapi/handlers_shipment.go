@@ -87,7 +87,7 @@ func shipInput(orderID uuid.UUID, req *gen.CreateShipmentRequest, u identity.Aut
 		Authorize: shipAuthorize(u, permShip, fulfillment.ErrOrderNotFound),
 	}
 	if o, ok := req.Options.Get(); ok {
-		in.Options = carrierOptionsIn(o)
+		in.Options, in.OptionsSet = carrierOptionsIn(o), true
 	}
 	if f, ok := req.FeeActual.Get(); ok {
 		fee := int64(f)
@@ -178,6 +178,7 @@ func shipmentViewOut(v fulfillment.ShipmentView) *gen.Shipment {
 	if v.TrackingCode != "" {
 		out.TrackingCode = gen.NewOptString(v.TrackingCode)
 	}
+	out.SortCode, out.ZoneCode, out.ReturnSortCode = nonEmpty(v.Sort.Sort), nonEmpty(v.Sort.Zone), nonEmpty(v.Sort.Return)
 	if v.CancelKind != "" {
 		out.CancelKind = gen.NewOptString(v.CancelKind)
 	}

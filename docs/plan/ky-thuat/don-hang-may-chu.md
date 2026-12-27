@@ -416,9 +416,17 @@ func (w Writer) Reopen(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, v
 - **Mã in trên phiếu:** `Shipment` thêm `sortCode`, `returnSortCode`, `zoneCode`. Lấy từ phản hồi tạo đơn (`r_first_sort_code`, `return_first_sort_code`…) và webhook; hãng không trả thì bỏ trống, không tự đặt. Trường nào là mã khu vực: chốt bằng phản hồi thật.
 - **Câu từng chặng** ở lịch trình: theo câu SPX trả thật.
 
-- [ ] **Bước 1: gọi thật.** Hỏi giá một địa chỉ công khai không của khách; ghi hình dạng phản hồi (đã xóa mã, token) vào `docs/carriers/spx.md`. Khác tài liệu thì theo API thật và báo chủ shop. Rồi viết lại bước 2 của mục này cho đúng tên trường thật.
-- [ ] **Bước 2: test thất bại.** `TestDraftQuotes_NoPersonalData`, `TestQuote_SendsDimensions`, `TestShippingDraft_Remembered`, `TestShipment_SortCodes` (có từ phản hồi, bổ sung từ webhook, thiếu thì trống), `TestDraftQuotes_CarrierDown` (lỗi, không trả phí 0).
-- [ ] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+**Khác bản đầu (28/12/2026, theo API thật):**
+
+- Mã chia bổ sung khi tra hành trình (1.3), không từ webhook: webhook 4.3 chỉ gửi mã chia cho đơn tạo bất đồng bộ, CRM không dùng cách đó.
+- Câu từng chặng giữ theo trạng thái của CRM: `routes[].message` của SPX có thể chứa tên, SĐT nên không chép.
+- `warehouseId` bỏ trống thì lấy kho chính; thân thêm `itemCount`, `options` để giá đúng tùy chọn đang chọn.
+- Lựa chọn gửi hãng lưu bằng trường `shippingDraft` của tạo và sửa đơn, cùng transaction, không đổi version đơn.
+- Sửa kèm: gõ phí khi từ chối 0đ bị báo giá cũ (`quote_stale`) khi tài khoản hãng có tùy chọn mặc định.
+
+- [x] **Bước 1: gọi thật.** Hỏi giá một địa chỉ công khai không của khách; ghi hình dạng phản hồi (đã xóa mã, token) vào `docs/carriers/spx.md`. Khác tài liệu thì theo API thật và báo chủ shop. Rồi viết lại bước 2 của mục này cho đúng tên trường thật.
+- [x] **Bước 2: test thất bại.** `TestDraftQuotes_NoPersonalData`, `TestQuote_SendsDimensions`, `TestShippingDraft_Remembered`, `TestShipment_SortCodes` (có từ phản hồi, bổ sung từ webhook, thiếu thì trống), `TestDraftQuotes_CarrierDown` (lỗi, không trả phí 0).
+- [x] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR 12. Danh sách phiếu trả đủ thông tin
 

@@ -16,6 +16,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
+	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -105,6 +106,9 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 		}
 		if replayed {
 			return http.StatusOK, out, true, nil
+		}
+		if err := saveShippingDraft(ctx, tx, out.ID, req.ShippingDraft); err != nil {
+			return 0, nil, false, err
 		}
 		return http.StatusCreated, out, true, nil
 	})
@@ -344,6 +348,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var named func(order.ShipAddress) gen.OptAddress
 	var thumbs map[uuid.UUID]catalog.Image
 	var weights map[uuid.UUID]int64
+	var draft *fulfillment.ShippingDraft
 	maySuggest := identity.Can(u, "customer.detail", nil) && identity.Can(u, "order.update", nil)
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
@@ -369,6 +374,9 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		if thumbs, err = h.orderItemThumbs(ctx, tx, seller, d.ID); err != nil {
 			return err
 		}
+		if draft, err = fulfillment.GetShippingDraft(ctx, tx, d.ID); err != nil {
+			return err //nolint:wrapcheck // fulfillment đã bọc
+		}
 		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)
 		return err //nolint:wrapcheck // queries đã bọc
 	})
@@ -379,6 +387,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	if orderReadOnly(ctx) {
 		out.ReadOnly = gen.NewOptBool(true)
 	}
+	out.ShippingDraft = shippingDraftOut(draft)
 	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
 		out.SuggestedAddress = named(*suggested)

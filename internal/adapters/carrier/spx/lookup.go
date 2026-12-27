@@ -1,6 +1,7 @@
 package spx
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -25,6 +26,7 @@ type searchOrder struct {
 	TrackingNo  string        `json:"tracking_no"`
 	StatusCode  string        `json:"status_code"`
 	Routes      []searchRoute `json:"routes"`
+	SortInfo    sortCodes     `json:"sort_code_info"`
 	Fulfillment struct {
 		Partial json.Number `json:"allow_partial_delivery"`
 	} `json:"fulfillment_info"`
@@ -32,6 +34,21 @@ type searchOrder struct {
 		Items     []itemQty `json:"item_list"`
 		Delivered []itemQty `json:"delivered_item_list"`
 	} `json:"parcel_info"`
+}
+
+// sortCodes là mã chia SPX in trên nhãn (đối chiếu nhãn và 1.3 thật, docs/carriers/spx.md): ô lớn bên trái, ô bên phải,
+// ô dưới mã QR.
+type sortCodes struct {
+	First  string `json:"r_first_sort_code"`
+	Third  string `json:"r_third_sort_code"`
+	Return string `json:"return_first_sort_code"`
+}
+
+// or lấy từng mã của c, mã nào trống thì lấy ở b.
+func (c sortCodes) or(b sortCodes) fulfillment.SortCodes {
+	return fulfillment.SortCodes{
+		Sort: cmp.Or(c.First, b.First), Zone: cmp.Or(c.Third, b.Third), Return: cmp.Or(c.Return, b.Return),
+	}
 }
 
 // itemQty là số lượng của một món trong item_list, delivered_item_list (1.3).

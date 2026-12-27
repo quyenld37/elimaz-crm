@@ -67,6 +67,14 @@ SET last_synced_at = @synced_at,
     updated_at = now()
 WHERE id = @id;
 
+-- name: SetShipmentSortCodes :exec
+-- Mã chia hãng báo (PR 11): mã rỗng không xóa mã đã có. Dòng đã khóa.
+UPDATE fulfillment.shipments
+SET sort_code = COALESCE(NULLIF(@sort_code::text, ''), sort_code),
+    zone_code = COALESCE(NULLIF(@zone_code::text, ''), zone_code),
+    return_sort_code = COALESCE(NULLIF(@return_sort_code::text, ''), return_sort_code)
+WHERE id = @id;
+
 -- name: MarkShipmentNeedsReview :exec
 UPDATE fulfillment.shipments SET needs_review = true, updated_at = now() WHERE id = @id AND NOT needs_review;
 

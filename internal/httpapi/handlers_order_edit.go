@@ -52,7 +52,7 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 				return nil, fmt.Errorf("ghi audit order.update: %w", err)
 			}
 		}
-		return orderOut(res.Order), nil
+		return orderOut(res.Order), saveShippingDraft(ctx, tx, res.Order.ID, req.ShippingDraft)
 	})
 	if err != nil {
 		return nil, err

@@ -2809,6 +2809,15 @@ type Handler interface {
 	//
 	// POST /api/v1/shipments/{id}/address-fee-estimates
 	RequestAddressFeeEstimate(ctx context.Context, req *AddressFeeEstimateRequest, params RequestAddressFeeEstimateParams) (RequestAddressFeeEstimateRes, error)
+	// RequestDraftShippingQuotes implements requestDraftShippingQuotes operation.
+	//
+	// Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như
+	// listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi
+	// được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí
+	// 0.
+	//
+	// POST /api/v1/shipping-quotes
+	RequestDraftShippingQuotes(ctx context.Context, req *DraftShippingQuotesRequest) (RequestDraftShippingQuotesRes, error)
 	// RequestShipmentReturn implements requestShipmentReturn operation.
 	//
 	// Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;

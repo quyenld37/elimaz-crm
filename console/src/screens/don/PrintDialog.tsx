@@ -5,7 +5,14 @@ import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { CircleAlert, Pencil, Printer, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
-import { getShipment, setPackingStatus, type Order, type Return, type SetPackingStatusRequest } from "../../api";
+import {
+  getShipment,
+  setPackingStatus,
+  type Order,
+  type Return,
+  type SetPackingStatusRequest,
+  type Shipment,
+} from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -16,7 +23,7 @@ import { cn } from "cn";
 import { EmptyBlock, ErrorBlock, FullDialog, PERM, Section, formatCount, usePerms } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
 import { shipmentKey } from "../shipping/useShipment";
-import { DEFAULT_SHOP_NAME, orderValues, returnValues, type LabelShipment } from "../../shared/in/printData";
+import { DEFAULT_SHOP_NAME, orderValues, returnValues } from "../../shared/in/printData";
 import { Paper, PrintPreview, printFrame } from "../../shared/in/PrintFrame";
 import { ORDER_KINDS, RETURN_KIND_PRINT, type PrintKind, type Values } from "../../shared/in/printTemplates";
 import { useFits, type Fits } from "../../shared/in/printFit";
@@ -125,7 +132,7 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     return { gate: <Skeleton className="h-96 rounded-xl" aria-label="Đang tải đơn để in" /> };
   }
   if ("gate" in sheet) return sheet;
-  const shipOf = (o: Order): LabelShipment | undefined => ships.find((q) => q.data?.id === o.currentShipmentId)?.data;
+  const shipOf = (o: Order): Shipment | undefined => ships.find((q) => q.data?.id === o.currentShipmentId)?.data;
   // Đơn có vận đơn mà chưa đọc được mã thì không in: phiếu ra sẽ ghi sai là chưa gửi hãng.
   const ready = loaded.filter((o) => o.currentShipmentId === undefined || shipOf(o) !== undefined);
   if (ready.length === 0) {

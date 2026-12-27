@@ -49,9 +49,12 @@ type ShipInput struct {
 	WeightGrams, LengthCm, WidthCm, HeightCm int
 	DeclaredValue                            int64
 	Options                                  Options
-	TrackingCode                             string
-	FeeActual                                *int64
-	Authorize                                Authorize
+	// OptionsSet: bên gọi đã gửi options, kể cả khi mọi ô trống hay 0đ → không thay bằng mặc định của tài khoản (khớp
+	// QuoteRequest.Options khác nil).
+	OptionsSet   bool
+	TrackingCode string
+	FeeActual    *int64
+	Authorize    Authorize
 }
 
 // ShipmentView là vận đơn cho màn hình (A10, B6): chỉ mã, trạng thái, số tiền, mốc giờ; không có địa chỉ giao
@@ -86,6 +89,8 @@ type ShipmentView struct {
 	ReturnMessagedBy *uuid.UUID
 	// AddressFeePreview: hộp đổi địa chỉ xem trước được phí đổi địa chỉ (Task 624, addressFeeAllowed).
 	AddressFeePreview bool
+	// Sort: mã chia in trên phiếu gửi; rỗng khi hãng chưa cho.
+	Sort SortCodes
 	// AddressFilled: chính lần Ship này đã điền địa chỉ mặc định của khách vào đơn (cho audit, không lưu).
 	AddressFilled bool
 }
@@ -295,7 +300,7 @@ func (s *Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc sto
 	if p.service == "" {
 		p.service = acc.DefaultService
 	}
-	if p.options == (Options{}) {
+	if !in.OptionsSet && p.options == (Options{}) {
 		var d optionsDoc
 		if err := json.Unmarshal(acc.DefaultOptions, &d); err != nil {
 			return shipPlan{}, fmt.Errorf("đọc tùy chọn mặc định của tài khoản hãng: %w", err)
@@ -487,6 +492,7 @@ func viewOf(r store.OrderShipmentViewsRow) ShipmentView {
 		LastSyncedAt: tsPtr(r.LastSyncedAt), StuckSince: tsPtr(r.StuckSince), LastStatusAt: r.LastStatusAt.UTC(),
 		CreatedAt: r.CreatedAt.UTC(), LastSyncError: r.LastSyncError.String, NeedsReview: r.NeedsReview,
 		LabelReady: r.LabelReady, Partial: r.Partial, Version: r.Version, WarehouseID: r.WarehouseID,
+		Sort: SortCodes{Sort: r.SortCode, Zone: r.ZoneCode, Return: r.ReturnSortCode},
 	}
 	if r.WeightGrams.Valid {
 		w := int(r.WeightGrams.Int32)

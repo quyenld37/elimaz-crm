@@ -165,6 +165,7 @@ func orderExempt() map[string]string {
 	const jobWhy = "màn vận hành (platform.jobs.manage): không trả payload; chữ lỗi của việc hỏng có thể kèm mã đơn, mở đơn vẫn qua cổng kiểm"
 	return map[string]string{
 		"listSalesOrdersDrilldown":   "báo cáo tính trên cả shop, khóa bằng quyền báo cáo (plan PQ-5, mục Không áp)",
+		"requestDraftShippingQuotes": "hỏi giá hãng cho đơn chưa lưu, không đọc đơn nào",
 		"pickShippingFee":            "tính phí ship từ giỏ hàng gửi lên, không đọc đơn nào",
 		"listUnmatchedCarrierEvents": "sự kiện hãng chưa khớp vận đơn nào nên chưa thuộc đơn nào",
 		"listJobs":                   jobWhy,

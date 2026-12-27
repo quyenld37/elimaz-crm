@@ -1206,6 +1206,9 @@ import type {
   RequestAddressFeeEstimateData,
   RequestAddressFeeEstimateErrors,
   RequestAddressFeeEstimateResponses,
+  RequestDraftShippingQuotesData,
+  RequestDraftShippingQuotesErrors,
+  RequestDraftShippingQuotesResponses,
   RequestShipmentReturnData,
   RequestShipmentReturnErrors,
   RequestShipmentReturnResponses,
@@ -5232,6 +5235,23 @@ export const requestShippingQuotes = <ThrowOnError extends boolean = false>(
 ): RequestResult<RequestShippingQuotesResponses, RequestShippingQuotesErrors, ThrowOnError> =>
   (options.client ?? client).post<RequestShippingQuotesResponses, RequestShippingQuotesErrors, ThrowOnError>({
     url: "/api/v1/orders/{id}/shipping-quotes",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Báo phí các hãng cho đơn đang nhập, chưa lưu; hỏi hãng ngay trong yêu cầu, không ghi gì (Đơn hàng PR 11)
+ *
+ * Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí 0.
+ */
+export const requestDraftShippingQuotes = <ThrowOnError extends boolean = false>(
+  options: Options<RequestDraftShippingQuotesData, ThrowOnError>,
+): RequestResult<RequestDraftShippingQuotesResponses, RequestDraftShippingQuotesErrors, ThrowOnError> =>
+  (options.client ?? client).post<RequestDraftShippingQuotesResponses, RequestDraftShippingQuotesErrors, ThrowOnError>({
+    url: "/api/v1/shipping-quotes",
     ...options,
     headers: {
       "Content-Type": "application/json",

@@ -24,6 +24,9 @@ type feeOrder struct {
 	Partial     json.Number `json:"partial_delivery_service_fee"`
 	TryOn       json.Number `json:"try_on_service_fee"`
 	MutualCheck json.Number `json:"mutual_check_service_fee"`
+	// Mã chia chỉ có ở 1.2: tài liệu để thẳng trong đơn, 1.3 thật để trong sort_code_info; đọc cả hai chỗ.
+	sortCodes
+	SortInfo sortCodes `json:"sort_code_info"`
 }
 
 type batchData struct {

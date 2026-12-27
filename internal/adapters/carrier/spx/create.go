@@ -82,7 +82,7 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 	for _, x := range d.Orders {
 		if x.OrderID == r.Code && x.TrackingNo != "" {
 			fee, ok := money(x.Estimated)
-			return fulfillment.CreateResult{TrackingCode: x.TrackingNo, Fee: fee, FeeKnown: ok}, nil
+			return fulfillment.CreateResult{TrackingCode: x.TrackingNo, Fee: fee, FeeKnown: ok, Sort: x.sortCodes.or(x.SortInfo)}, nil
 		}
 	}
 	f, ok := findFail(d.FailList, r.Code)

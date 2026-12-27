@@ -405,6 +405,7 @@ const (
 	ReplyToCommentOperation                 OperationName = "ReplyToComment"
 	RequestAddressChangeOperation           OperationName = "RequestAddressChange"
 	RequestAddressFeeEstimateOperation      OperationName = "RequestAddressFeeEstimate"
+	RequestDraftShippingQuotesOperation     OperationName = "RequestDraftShippingQuotes"
 	RequestShipmentReturnOperation          OperationName = "RequestShipmentReturn"
 	RequestShippingQuotesOperation          OperationName = "RequestShippingQuotes"
 	ResendMessageOperation                  OperationName = "ResendMessage"
