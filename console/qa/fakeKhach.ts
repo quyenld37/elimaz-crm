@@ -13,6 +13,7 @@ import type {
   TimelineItem,
 } from "../src/api/index.ts";
 import { donGia, PEOPLE_ROWS } from "./fakeDon.ts";
+import { oldAreaOf } from "./oldAreas.ts";
 
 const DAY = 86_400_000;
 const FAMILY = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Đặng", "Bùi", "Đỗ", "Ngô", "Dương", "Lý"];
@@ -329,6 +330,7 @@ const identity = (customerId: string, value: string): CustomerIdentity => ({
 let addressSeq = 0;
 function addressOf(customerId: string, a: AddressInput, isDefault: boolean): CustomerAddress {
   addressSeq += 1;
+  const oldArea = oldAreaOf(a.oldWardCode);
   return {
     id: `0195f3b2-0014-7000-8000-${hex(addressSeq, 12)}`,
     customerId,
@@ -339,6 +341,7 @@ function addressOf(customerId: string, a: AddressInput, isDefault: boolean): Cus
       phone: normPhone(a.phone) ?? a.phone,
       provinceName: unitName(null, a.provinceCode),
       wardName: unitName(a.provinceCode, a.wardCode),
+      ...(oldArea === undefined ? {} : { oldArea }),
     },
   };
 }

@@ -38546,6 +38546,98 @@ func decodeListMyRemindersParams(args [0]string, argsEscaped bool, r *http.Reque
 	return params, nil
 }
 
+// ListOldAdminUnitsParams is parameters of listOldAdminUnits operation.
+type ListOldAdminUnitsParams struct {
+	// Mã tỉnh cũ hay mã quận, huyện cũ.
+	Parent OptString `json:",omitempty,omitzero"`
+}
+
+func unpackListOldAdminUnitsParams(packed middleware.Parameters) (params ListOldAdminUnitsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "parent",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Parent = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeListOldAdminUnitsParams(args [0]string, argsEscaped bool, r *http.Request) (params ListOldAdminUnitsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: parent.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "parent",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotParentVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotParentVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Parent.SetTo(paramsDotParentVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Parent.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     16,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "parent",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // ListOpeningStocktakesParams is parameters of listOpeningStocktakes operation.
 type ListOpeningStocktakesParams struct {
 	WarehouseId OptUUID `json:",omitempty,omitzero"`

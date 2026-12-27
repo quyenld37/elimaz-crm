@@ -3,9 +3,9 @@
 
 -- name: InsertAddress :one
 INSERT INTO customer.customer_addresses (tenant_id, customer_id, recipient_name, phone, province_code, ward_code,
-                                         street, is_default, created_at, updated_at)
+                                         street, old_ward_code, is_default, created_at, updated_at)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @customer_id, @recipient_name, @phone,
-        @province_code, @ward_code, @street, @is_default, @now, @now)
+        @province_code, @ward_code, @street, @old_ward_code, @is_default, @now, @now)
 RETURNING id, version;
 
 -- name: ClearDefaultAddress :exec
@@ -25,7 +25,7 @@ WHERE id = @id
   AND deleted_at IS NULL;
 
 -- name: LockAddress :one
-SELECT recipient_name, phone, province_code, ward_code, street, is_default, version
+SELECT recipient_name, phone, province_code, ward_code, street, old_ward_code, is_default, version
 FROM customer.customer_addresses
 WHERE id = @id
   AND deleted_at IS NULL
@@ -38,6 +38,7 @@ SET recipient_name = @recipient_name,
     province_code  = @province_code,
     ward_code      = @ward_code,
     street         = @street,
+    old_ward_code  = @old_ward_code,
     is_default     = @is_default,
     updated_at     = @now,
     version        = version + 1
@@ -57,10 +58,16 @@ WHERE id = @id
 
 -- name: ListGroupAddresses :many
 SELECT a.id, a.customer_id, a.recipient_name, a.phone, a.province_code, a.ward_code, a.street, a.is_default, a.version,
-       coalesce(p.name, '') AS province_name, coalesce(w.name, '') AS ward_name
+       coalesce(p.name, '') AS province_name, coalesce(w.name, '') AS ward_name,
+       coalesce(ow.code, '') AS old_ward_code, coalesce(ow.name, '') AS old_ward_name,
+       coalesce(od.code, '') AS old_district_code, coalesce(od.name, '') AS old_district_name,
+       coalesce(op.code, '') AS old_province_code, coalesce(op.name, '') AS old_province_name
 FROM customer.customer_addresses a
 LEFT JOIN customer.admin_units p ON p.code = a.province_code
 LEFT JOIN customer.admin_units w ON w.code = a.ward_code
+LEFT JOIN customer.old_admin_units ow ON ow.code = a.old_ward_code
+LEFT JOIN customer.old_admin_units od ON od.code = ow.parent_code
+LEFT JOIN customer.old_admin_units op ON op.code = od.parent_code
 WHERE a.customer_id = ANY (@customer_ids::uuid[])
   AND a.deleted_at IS NULL
 ORDER BY a.is_default DESC, a.created_at, a.id;

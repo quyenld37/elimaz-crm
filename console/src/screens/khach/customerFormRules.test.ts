@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import {
   EMPTY_DRAFT,
+  addressInput,
   addressPatch,
   buildCreate,
   buildUpdate,
+  mergeAddress,
   mergeDraft,
   normalizePhone,
   validateAddress,
@@ -93,4 +95,27 @@ describe("SĐT bị che ở địa chỉ khách", () => {
     expect(validateAddress(draft).phone).toBe("Nhập số điện thoại");
     expect(validateAddress(draft, "0912345678").phone).toBe("Nhập số điện thoại");
   });
+});
+
+const oldArea = {
+  wardCode: "00166",
+  wardName: "Phường Dịch Vọng",
+  districtCode: "005",
+  districtName: "Quận Cầu Giấy",
+  provinceCode: "01",
+  provinceName: "Thành phố Hà Nội",
+};
+const home = { name: "A", phone: "0900000001", line: "Số 1", provinceCode: "01", wardCode: "00160", wardName: "X" };
+
+test("địa chỉ cũ: gửi mã xã cũ; chọn dở thì báo thiếu xã", () => {
+  expect(addressInput({ ...home, oldArea })).toMatchObject({ wardCode: "00160", oldWardCode: "00166" });
+  expect(addressInput(home)).not.toHaveProperty("oldWardCode");
+  const half = { ...home, provinceCode: "", wardCode: "", oldArea: { ...oldArea, wardCode: "", wardName: "" } };
+  expect(validateAddress(half).address).toBe("Còn thiếu phường, xã");
+});
+
+test("người khác vừa đổi xã thì lấy cả xã và địa chỉ cũ của máy chủ, giữ chữ đang gõ ở ô khác", () => {
+  const next = { ...home, wardCode: "00167", wardName: "Y" };
+  expect(mergeAddress({ ...home, line: "Số 2", oldArea }, home, next)).toEqual({ ...next, line: "Số 2" });
+  expect(mergeAddress({ ...home, oldArea }, home, { ...home, name: "B" })).toEqual({ ...home, name: "B", oldArea });
 });

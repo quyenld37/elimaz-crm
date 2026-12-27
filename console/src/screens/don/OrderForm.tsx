@@ -85,7 +85,9 @@ import {
   type FormState,
   type PickedCustomer,
 } from "../len-don/orderRules";
-import { AreaField, useAreaText } from "../../shared/AreaField";
+import { addressText } from "../../shared/address";
+import { AddressArea } from "../../shared/AddressArea";
+import { useAreaText } from "../../shared/AreaField";
 import { customerPhone, seedFor, seedOfCustomer } from "../../shared/newOrder";
 import { isMasked } from "../../shared/phone";
 import { CustomerBar, oftenReturns } from "../../shared/CustomerBar";
@@ -337,7 +339,7 @@ export function OrderForm({
       // Hồ sơ về chậm: chữ nhân viên đã gõ, địa chỉ vừa lấy từ tin thì giữ, chỉ điền ô còn trống.
       const name = now.name === "" || now.name === initial?.name ? next.name : now.name;
       const own = now.phone !== "" && now.phone !== displayPhone(initial?.phone ?? "");
-      const area = now.line === "" && now.provinceCode === "" ? next : now;
+      const area = now.line === "" && now.provinceCode === "" && now.oldArea === undefined ? next : now;
       return { ...area, name, phone: own ? now.phone : next.phone };
     });
   }, [profile.data, pickedId, narrow, initial]);
@@ -1226,7 +1228,9 @@ function CustomerSection({
   // Bản gọn: khối nào đang mở để sửa. Đã gõ vào thì giữ mở, không tự thu giữa chừng khi vừa đủ ô.
   const [who, setWho] = useState(false);
   const [where, setWhere] = useState(false);
-  const areaText = useAreaText(address, narrow);
+  const newArea = useAreaText(address, narrow);
+  // Khách đọc địa chỉ cũ thì hiện đúng như khách đọc.
+  const areaText = address.oldArea === undefined ? newArea : addressText(address);
   const set = (patch: Partial<AddressInput>) => {
     onAddress({ ...address, ...patch });
   };
@@ -1300,39 +1304,21 @@ function CustomerSection({
     </Field>
   );
   const areaFields = (
-    <>
-      <AreaField
-        label="Tỉnh, thành phố"
-        bare={narrow}
-        value={address.provinceCode}
-        disabled={disabled}
-        error={error("province")}
-        onChange={(u) => {
-          setWhere(true);
-          // Bỏ tên xã cũ: xã thuộc tỉnh trước.
-          onAddress({
-            name: address.name,
-            phone: address.phone,
-            line: address.line,
-            provinceCode: u.code,
-            wardCode: "",
-          });
-        }}
-      />
-      <AreaField
-        label="Xã, phường"
-        bare={narrow}
-        parent={address.provinceCode}
-        value={address.wardCode}
-        valueName={address.wardName}
-        disabled={disabled || address.provinceCode === ""}
-        error={error("ward")}
-        onChange={(u) => {
-          setWhere(true);
-          set({ wardCode: u.code, wardName: u.name });
-        }}
-      />
-    </>
+    <AddressArea
+      bare={narrow}
+      value={{
+        provinceCode: address.provinceCode,
+        wardCode: address.wardCode,
+        wardName: address.wardName ?? "",
+        oldArea: address.oldArea,
+      }}
+      disabled={disabled}
+      errors={{ province: error("province"), ward: error("ward") }}
+      onChange={(a) => {
+        setWhere(true);
+        set(a);
+      }}
+    />
   );
   const changeCustomer = (
     <Button
@@ -1410,7 +1396,7 @@ function CustomerSection({
           {askWhere && (
             <>
               {text("line", "Địa chỉ", "Số nhà, tên đường", 300)}
-              <div className={two}>{areaFields}</div>
+              {areaFields}
             </>
           )}
           {editing && profile !== undefined && (
@@ -1445,7 +1431,7 @@ function CustomerSection({
       </div>
       {tool}
       {text("line", "Địa chỉ", "Số nhà, tên đường", 300)}
-      <div className={two}>{areaFields}</div>
+      {areaFields}
       {profile !== undefined && <CustomerBar stats={profile.stats} />}
       {children}
       <LockedItems items={["Cấp độ khách"]} />

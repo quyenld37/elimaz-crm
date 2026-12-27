@@ -54,7 +54,7 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
   giới hạn xem đơn (`ord.order_visible`, PQ-5). Mã: `CustomerCard` (`internal/modules/conversation`).
 - Không cần quyền nào, chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315): `GET /api/v1/me`;
   từ Cài đặt CD-1 thêm dữ liệu danh mục không nhạy cảm mà form đơn, Cài đặt chung và phiếu in đều cần:
-  `GET /api/v1/admin-units` (tỉnh, xã) và `GET /api/v1/settings/shop` (thông tin shop); từ CD-3 thêm
+  `GET /api/v1/admin-units` (tỉnh, xã), `GET /api/v1/old-admin-units` (địa giới cũ) và `GET /api/v1/settings/shop` (thông tin shop); từ CD-3 thêm
   `GET /api/v1/settings/print-templates` (mẫu in đang dùng: ai in phiếu cũng cần, không có dữ liệu khách); từ PQ-1
   thêm `GET /api/v1/traffic-sources` (nguồn đơn).
 - **Tách khóa Đơn hàng, Khách hàng, Báo cáo** (PQ-1, migration `0824`): vai trò đang có khóa cũ nhận khóa mới tách ra

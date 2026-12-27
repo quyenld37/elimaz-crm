@@ -1,4 +1,5 @@
 // Đơn, vận đơn, thông tin shop → giá trị của các từ khóa trên mẫu in.
+import { addressText } from "../address";
 import { renderSVG } from "uqr";
 import type { Order, Return, ReturnItem, Shipment } from "../../api";
 import { displayPhone, formatCount, formatDate, formatMoney } from "../khung";
@@ -44,7 +45,7 @@ export function orderValues(o: Order, s: LabelShipment | undefined, shop: ShopPr
     maChiaTra: s?.returnSortCode ?? "",
     tenKhach: a?.name ?? o.customer?.fullName ?? "",
     sdt: displayPhone(a?.phone ?? ""),
-    diaChi: [a?.line, a?.wardName, a?.provinceName].filter((x) => x !== undefined && x !== "").join(", "),
+    diaChi: addressText(a),
     ngayDat: formatDate(o.createdAt),
     khoiLuong: s?.weightGrams === undefined ? "" : `${formatCount(s.weightGrams)} g`,
     tienThu: formatMoney(o.codAmount),

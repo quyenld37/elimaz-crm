@@ -96,9 +96,12 @@ func checkShape(addr ShipAddress) (ShipAddress, error) {
 	return *clean, nil
 }
 
-// validateUnits: mã tỉnh, xã của addr có trong danh mục địa giới.
+// validateUnits: mã tỉnh, xã của addr có trong danh mục địa giới; xã cũ (nếu có) đã nhập vào xã đó.
 func validateUnits(ctx context.Context, tx pgx.Tx, addr ShipAddress) error {
 	if _, err := customer.ValidateUnits(ctx, tx, addr.ProvinceCode, addr.WardCode); err != nil {
+		return fmt.Errorf("kiểm địa chỉ giao: %w", err)
+	}
+	if err := customer.ValidateOldWard(ctx, tx, addr.OldWardCode, addr.WardCode); err != nil {
 		return fmt.Errorf("kiểm địa chỉ giao: %w", err)
 	}
 	return nil
