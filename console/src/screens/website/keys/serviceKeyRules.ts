@@ -1,5 +1,4 @@
-// Luật thuần của màn Khóa dịch vụ (kế hoạch M5 Task 208, M5-25; ADR-18,
-// Task 189). Máy chủ vẫn kiểm: quyền ngoài web.* → 422 permission_not_allowed_for_key, CIDR sai → 400 invalid_input.
+// Luật thuần của mục Khóa kết nối (ADR-18). Máy chủ vẫn kiểm: quyền ngoài web.* → 422 permission_not_allowed_for_key.
 import type { ServiceKey } from "../../../api";
 
 export interface KeyPermission {
@@ -11,7 +10,7 @@ export interface KeyPermission {
   byDefault: boolean;
 }
 
-/** Chín quyền web.* khóa giữ được, đúng thứ tự của identity.ServiceKeyPermissions. */
+/** Các quyền web.* khóa giữ được, đúng thứ tự của identity.ServiceKeyPermissions. */
 export const KEY_PERMISSIONS: readonly KeyPermission[] = [
   {
     key: "web.catalog.read",
@@ -45,81 +44,31 @@ export const KEY_PERMISSIONS: readonly KeyPermission[] = [
   { key: "web.flash.buy", label: "Mua flash sale", hint: "Chỉ dùng khi bật flash sale (đợt 2)", byDefault: false },
 ];
 
-/** Từ số quyền này trở lên thì chip ghi "n quyền website" thay vì từng tên (bảng gọn trên điện thoại). */
-const CHIP_COUNT_FROM = 4;
-
-/** Chip cột Quyền: ít quyền → tên từng quyền; nhiều → số quyền; quyền màn chưa biết → mã nguyên. */
-export function permChips(perms: readonly string[]): string[] {
-  if (perms.length >= CHIP_COUNT_FROM) return [`${String(perms.length)} quyền website`];
-  return perms.map((p) => KEY_PERMISSIONS.find((k) => k.key === p)?.label ?? p);
-}
-
-const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/;
-const IPV6 = /^[0-9a-fA-F:.]*:[0-9a-fA-F:.]*\/(\d{1,3})$/;
-
-function isCidr(s: string): boolean {
-  const v4 = IPV4.exec(s);
-  if (v4 !== null) {
-    const nums = v4.slice(1).map(Number);
-    const bits = nums.pop() ?? 99;
-    return nums.every((n) => n <= 255) && bits <= 32;
-  }
-  const v6 = IPV6.exec(s);
-  return v6 !== null && Number(v6[1]) <= 128;
-}
-
-/** Đọc ô "IP được gọi": mỗi dòng một dải (dòng trống bỏ qua); rỗng = mọi địa chỉ. */
-export function parseCidrs(text: string): { cidrs: string[] } | { error: string } {
-  const lines = text.split("\n").map((l) => l.trim());
-  const cidrs: string[] = [];
-  for (const [i, line] of lines.entries()) {
-    if (line === "") continue;
-    if (!isCidr(line)) return { error: `Dòng ${String(i + 1)} chưa đúng dạng địa chỉ/dải, ví dụ 13.140.64.56/32` };
-    cidrs.push(line);
-  }
-  return { cidrs };
-}
-
-export interface CreateForm {
-  name: string;
-  perms: readonly string[];
-  ips: string;
-}
-
-export interface CreateErrors {
-  name?: string;
-  perms?: string;
-  ips?: string;
-}
+/** Tên các quyền của khóa; quyền màn chưa biết thì ghi mã nguyên. */
+export const permNames = (perms: readonly string[]): string[] =>
+  perms.map((p) => KEY_PERMISSIONS.find((k) => k.key === p)?.label ?? p);
 
 export const MAX_NAME = 80;
 
-export function validateCreate(f: CreateForm): CreateErrors {
-  const e: CreateErrors = {};
+export function validateCreate(f: { name: string; perms: readonly string[] }): { name?: string; perms?: string } {
   const n = f.name.trim().length;
-  if (n < 1 || n > MAX_NAME) e.name = "Tên 1–80 ký tự";
-  if (f.perms.length === 0) e.perms = "Chọn ít nhất một quyền";
-  const ips = parseCidrs(f.ips);
-  if ("error" in ips) e.ips = ips.error;
-  return e;
+  return {
+    ...(n < 1 ? { name: "Đặt tên cho khóa" } : n > MAX_NAME ? { name: `Tối đa ${String(MAX_NAME)} ký tự` } : {}),
+    ...(f.perms.length === 0 ? { perms: "Chọn ít nhất một quyền" } : {}),
+  };
 }
 
-const DATE = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Asia/Ho_Chi_Minh",
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
-const DAY = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit" });
+/** Khóa còn hiệu lực đứng trước, mới tạo đứng trước. */
+export const sortKeys = (keys: readonly ServiceKey[]): ServiceKey[] =>
+  [...keys].sort(
+    (a, b) =>
+      Number(a.revokedAt !== undefined) - Number(b.revokedAt !== undefined) || b.createdAt.localeCompare(a.createdAt),
+  );
 
-/** "14/11/2026" theo giờ Việt Nam. */
-export const fullDate = (iso: string) => DATE.format(Date.parse(iso));
+const DAY_MS = 86_400_000;
+/** Có nơi vừa dùng khóa này trong 24 giờ: thu hồi là website mất kết nối thật. */
+export const usedRecently = (k: Pick<ServiceKey, "lastUsedAt">, now: number) =>
+  k.lastUsedAt !== undefined && now - Date.parse(k.lastUsedAt) < DAY_MS;
 
-/** Chip trạng thái: đang dùng, hay đã thu hồi kèm ngày. */
-export function keyStatus(k: Pick<ServiceKey, "revokedAt">): { text: string; tone: "success" | "off" } {
-  if (k.revokedAt === undefined) return { text: "Đang dùng", tone: "success" };
-  return { text: `Đã thu hồi ${DAY.format(Date.parse(k.revokedAt))}`, tone: "off" };
-}
-
-/** Tiền tố hiện trong bảng: "ek_<tiền tố>_…" (không bao giờ có phần bí mật). */
+/** Đầu khóa, để nhận ra khóa nào; không bao giờ có phần bí mật. */
 export const prefixText = (k: Pick<ServiceKey, "keyPrefix">) => `ek_${k.keyPrefix}_…`;
