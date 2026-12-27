@@ -40,3 +40,28 @@ func ListExtras(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, ids []uuid.U
 	}
 	return out, nil
 }
+
+// AdminUnitNames tra tên tỉnh, xã của các địa chỉ addrs theo mã (danh mục customer.admin_units_v), để hiện; mã rỗng hay
+// không còn trong danh mục thì không có trong kết quả. Chạy trong tenancy.WithTenant.
+func AdminUnitNames(ctx context.Context, tx pgx.Tx, addrs ...ShipAddress) (map[string]string, error) {
+	codes := []string{}
+	for _, a := range addrs {
+		for _, c := range []string{a.ProvinceCode, a.WardCode} {
+			if c != "" {
+				codes = append(codes, c)
+			}
+		}
+	}
+	out := map[string]string{}
+	if len(codes) == 0 {
+		return out, nil
+	}
+	rows, err := store.New(tx).OrderAdminUnitNames(ctx, codes)
+	if err != nil {
+		return nil, fmt.Errorf("đọc tên tỉnh, xã của địa chỉ giao: %w", err)
+	}
+	for _, r := range rows {
+		out[r.Code] = r.Name
+	}
+	return out, nil
+}
