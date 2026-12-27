@@ -80,7 +80,8 @@ func (h pollJob) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (json.RawMe
 	return out, nil
 }
 
-// enqueuePolls ghi lệnh đọc comment từ now − 2 phút cho mỗi Page active (kênh có adapter) mà Due.
+// enqueuePolls ghi lệnh đọc comment từ now − 2 phút cho mỗi Page active mà Due. Kênh có adapter nhưng không đọc được
+// comment (không có channel.CommentPoller: Zalo, Pancake) thì không ghi: lệnh chắc chắn bị từ chối và nằm lại ở dead.
 func enqueuePolls(ctx context.Context, d deps.Deps, tx pgx.Tx, now time.Time) (int, error) {
 	as, err := channel.ListAccounts(ctx, tx, nil)
 	if err != nil {
@@ -92,7 +93,7 @@ func enqueuePolls(ctx context.Context, d deps.Deps, tx pgx.Tx, now time.Time) (i
 		if a.Status != channel.StatusActive {
 			continue
 		}
-		if _, ok := d.Registry.Lookup(a.Channel); ok {
+		if _, ok := deps.AdapterAs[channel.CommentPoller](d.Registry, a.Channel); ok {
 			live = append(live, a)
 			ids = append(ids, a.ID)
 		}
