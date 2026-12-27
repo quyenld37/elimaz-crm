@@ -513,6 +513,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/return-request", OperationID: "requestShipmentReturn", Permission: "fulfillment.cancel", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/return-request/messaged", OperationID: "markShipmentReturnMessaged", Permission: "fulfillment.cancel", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/sync", OperationID: "syncShipment", Permission: "fulfillment.read", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/shipping-quotes", OperationID: "requestDraftShippingQuotes", Permission: "fulfillment.quote", Write: true, IdempotencyMode: "exempt", IdempotencyReason: "Chỉ hỏi giá ở hãng từ thân yêu cầu, không ghi dữ liệu", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/stream", OperationID: "stream", Permission: "realtime.subscribe", Stream: true, Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/todo", OperationID: "getTodo", Permission: "order.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/traffic-sources", OperationID: "listTrafficSources", Authenticated: true, Auth: "access"},

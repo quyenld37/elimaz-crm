@@ -37518,6 +37518,93 @@ func (s *Server) handleRequestAddressFeeEstimateRequest(args [1]string, argsEsca
 	}
 }
 
+// handleRequestDraftShippingQuotesRequest handles requestDraftShippingQuotes operation.
+//
+// Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như
+// listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi
+// được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí
+// 0.
+//
+// POST /api/v1/shipping-quotes
+func (s *Server) handleRequestDraftShippingQuotesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RequestDraftShippingQuotesOperation,
+			ID:   "requestDraftShippingQuotes",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeRequestDraftShippingQuotesRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response RequestDraftShippingQuotesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RequestDraftShippingQuotesOperation,
+			OperationSummary: "Báo phí các hãng cho đơn đang nhập, chưa lưu; hỏi hãng ngay trong yêu cầu, không ghi gì (Đơn hàng PR 11)",
+			OperationID:      "requestDraftShippingQuotes",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *DraftShippingQuotesRequest
+			Params   = struct{}
+			Response = RequestDraftShippingQuotesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RequestDraftShippingQuotes(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RequestDraftShippingQuotes(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRequestDraftShippingQuotesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRequestShipmentReturnRequest handles requestShipmentReturn operation.
 //
 // Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;

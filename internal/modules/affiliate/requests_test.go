@@ -396,11 +396,11 @@ func (e *flowEnv) seenTotal(orderID uuid.UUID) int64 {
 func TestRequest_BuyerTotalGrew(t *testing.T) {
 	t.Parallel()
 	e, f := oneCTV(t)
-	o := e.webOrder(nil, otherPhone, t0)
+	o := e.webOrder(nil, otherPhone, t0.Add(2*time.Hour))
 	seen := func() int64 { return e.seenTotal(o.ID) }
 	r := e.propose(attribute(o.ID, f.ID, 0))
 	old := seen()
-	e.webOrder(map[string]string{"typedCode": f.Code.String}, otherPhone, t0.Add(-time.Hour))
+	e.webOrder(map[string]string{"typedCode": f.Code.String}, otherPhone, t0.Add(time.Hour)) // về muộn, đặt trước đơn đang xét
 	if now := seen(); old != 660_000 || now != 1_320_000 {
 		t.Fatalf("tổng trước %d, sau %d", old, now)
 	}
@@ -604,7 +604,11 @@ func TestVerifyProfile_EnteredByAffiliate(t *testing.T) {
 			return err //nolint:wrapcheck // test
 		})
 	}
-	if n := e.staff.Count(t, `SELECT count(*) FROM affiliate.affiliate_payout_profiles WHERE affiliate_id = $1 AND entered_by IS NULL`, f.ID); n != 1 {
+	empty := false
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT entered_by IS NULL FROM affiliate.affiliate_payout_profiles WHERE affiliate_id = $1`, f.ID).Scan(&empty)
+	})
+	if !empty {
 		t.Fatal("CTV tự nhập thì entered_by phải rỗng")
 	}
 	e.app(e.verifyAs(f.ID, 2, e.sa))

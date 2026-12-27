@@ -278,6 +278,32 @@ func (q *Queries) NoteCarrierError(ctx context.Context, arg NoteCarrierErrorPara
 	return err
 }
 
+const setShipmentSortCodes = `-- name: SetShipmentSortCodes :exec
+UPDATE fulfillment.shipments
+SET sort_code = COALESCE(NULLIF($1::text, ''), sort_code),
+    zone_code = COALESCE(NULLIF($2::text, ''), zone_code),
+    return_sort_code = COALESCE(NULLIF($3::text, ''), return_sort_code)
+WHERE id = $4
+`
+
+type SetShipmentSortCodesParams struct {
+	SortCode       string
+	ZoneCode       string
+	ReturnSortCode string
+	ID             uuid.UUID
+}
+
+// Mã chia hãng báo (PR 11): mã rỗng không xóa mã đã có. Dòng đã khóa.
+func (q *Queries) SetShipmentSortCodes(ctx context.Context, arg SetShipmentSortCodesParams) error {
+	_, err := q.db.Exec(ctx, setShipmentSortCodes,
+		arg.SortCode,
+		arg.ZoneCode,
+		arg.ReturnSortCode,
+		arg.ID,
+	)
+	return err
+}
+
 const shipmentOrderRef = `-- name: ShipmentOrderRef :one
 
 SELECT order_id, seller_id

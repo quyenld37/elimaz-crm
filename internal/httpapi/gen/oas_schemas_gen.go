@@ -19209,6 +19209,7 @@ type CreateOrderRequest struct {
 	// Không lưu vào đơn.
 	PhoneFromOrderId OptUUID                       `json:"phoneFromOrderId"`
 	Items            []CreateOrderRequestItemsItem `json:"items"`
+	ShippingDraft    OptOrderShippingDraft         `json:"shippingDraft"`
 	ShipAddress      OptShipAddressInput           `json:"shipAddress"`
 	ShippingFee      Money                         `json:"shippingFee"`
 	OrderDiscount    OptMoney                      `json:"orderDiscount"`
@@ -19269,6 +19270,11 @@ func (s *CreateOrderRequest) GetPhoneFromOrderId() OptUUID {
 // GetItems returns the value of Items.
 func (s *CreateOrderRequest) GetItems() []CreateOrderRequestItemsItem {
 	return s.Items
+}
+
+// GetShippingDraft returns the value of ShippingDraft.
+func (s *CreateOrderRequest) GetShippingDraft() OptOrderShippingDraft {
+	return s.ShippingDraft
 }
 
 // GetShipAddress returns the value of ShipAddress.
@@ -19364,6 +19370,11 @@ func (s *CreateOrderRequest) SetPhoneFromOrderId(val OptUUID) {
 // SetItems sets the value of Items.
 func (s *CreateOrderRequest) SetItems(val []CreateOrderRequestItemsItem) {
 	s.Items = val
+}
+
+// SetShippingDraft sets the value of ShippingDraft.
+func (s *CreateOrderRequest) SetShippingDraft(val OptOrderShippingDraft) {
+	s.ShippingDraft = val
 }
 
 // SetShipAddress sets the value of ShipAddress.
@@ -23759,6 +23770,135 @@ func (s *DispatchReviewReasonStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/DraftShippingQuotesRequest
+type DraftShippingQuotesRequest struct {
+	// Bỏ trống → kho chính. Cần fulfillment.quote ở kho này, thiếu → 403.
+	WarehouseId OptUUID `json:"warehouseId"`
+	// Mã tỉnh của CRM.
+	ProvinceCode string `json:"provinceCode"`
+	// Mã xã/phường của CRM.
+	WardCode string `json:"wardCode"`
+	// Tổng số món; bỏ trống weightGrams thì cân = cân mặc định mỗi món × số này.
+	ItemCount     OptInt32          `json:"itemCount"`
+	WeightGrams   OptInt32          `json:"weightGrams"`
+	LengthCm      OptInt32          `json:"lengthCm"`
+	WidthCm       OptInt32          `json:"widthCm"`
+	HeightCm      OptInt32          `json:"heightCm"`
+	CodAmount     Money             `json:"codAmount"`
+	DeclaredValue OptMoney          `json:"declaredValue"`
+	Options       OptCarrierOptions `json:"options"`
+}
+
+// GetWarehouseId returns the value of WarehouseId.
+func (s *DraftShippingQuotesRequest) GetWarehouseId() OptUUID {
+	return s.WarehouseId
+}
+
+// GetProvinceCode returns the value of ProvinceCode.
+func (s *DraftShippingQuotesRequest) GetProvinceCode() string {
+	return s.ProvinceCode
+}
+
+// GetWardCode returns the value of WardCode.
+func (s *DraftShippingQuotesRequest) GetWardCode() string {
+	return s.WardCode
+}
+
+// GetItemCount returns the value of ItemCount.
+func (s *DraftShippingQuotesRequest) GetItemCount() OptInt32 {
+	return s.ItemCount
+}
+
+// GetWeightGrams returns the value of WeightGrams.
+func (s *DraftShippingQuotesRequest) GetWeightGrams() OptInt32 {
+	return s.WeightGrams
+}
+
+// GetLengthCm returns the value of LengthCm.
+func (s *DraftShippingQuotesRequest) GetLengthCm() OptInt32 {
+	return s.LengthCm
+}
+
+// GetWidthCm returns the value of WidthCm.
+func (s *DraftShippingQuotesRequest) GetWidthCm() OptInt32 {
+	return s.WidthCm
+}
+
+// GetHeightCm returns the value of HeightCm.
+func (s *DraftShippingQuotesRequest) GetHeightCm() OptInt32 {
+	return s.HeightCm
+}
+
+// GetCodAmount returns the value of CodAmount.
+func (s *DraftShippingQuotesRequest) GetCodAmount() Money {
+	return s.CodAmount
+}
+
+// GetDeclaredValue returns the value of DeclaredValue.
+func (s *DraftShippingQuotesRequest) GetDeclaredValue() OptMoney {
+	return s.DeclaredValue
+}
+
+// GetOptions returns the value of Options.
+func (s *DraftShippingQuotesRequest) GetOptions() OptCarrierOptions {
+	return s.Options
+}
+
+// SetWarehouseId sets the value of WarehouseId.
+func (s *DraftShippingQuotesRequest) SetWarehouseId(val OptUUID) {
+	s.WarehouseId = val
+}
+
+// SetProvinceCode sets the value of ProvinceCode.
+func (s *DraftShippingQuotesRequest) SetProvinceCode(val string) {
+	s.ProvinceCode = val
+}
+
+// SetWardCode sets the value of WardCode.
+func (s *DraftShippingQuotesRequest) SetWardCode(val string) {
+	s.WardCode = val
+}
+
+// SetItemCount sets the value of ItemCount.
+func (s *DraftShippingQuotesRequest) SetItemCount(val OptInt32) {
+	s.ItemCount = val
+}
+
+// SetWeightGrams sets the value of WeightGrams.
+func (s *DraftShippingQuotesRequest) SetWeightGrams(val OptInt32) {
+	s.WeightGrams = val
+}
+
+// SetLengthCm sets the value of LengthCm.
+func (s *DraftShippingQuotesRequest) SetLengthCm(val OptInt32) {
+	s.LengthCm = val
+}
+
+// SetWidthCm sets the value of WidthCm.
+func (s *DraftShippingQuotesRequest) SetWidthCm(val OptInt32) {
+	s.WidthCm = val
+}
+
+// SetHeightCm sets the value of HeightCm.
+func (s *DraftShippingQuotesRequest) SetHeightCm(val OptInt32) {
+	s.HeightCm = val
+}
+
+// SetCodAmount sets the value of CodAmount.
+func (s *DraftShippingQuotesRequest) SetCodAmount(val Money) {
+	s.CodAmount = val
+}
+
+// SetDeclaredValue sets the value of DeclaredValue.
+func (s *DraftShippingQuotesRequest) SetDeclaredValue(val OptMoney) {
+	s.DeclaredValue = val
+}
+
+// SetOptions sets the value of Options.
+func (s *DraftShippingQuotesRequest) SetOptions(val OptCarrierOptions) {
+	s.Options = val
+}
+
 // Ref: #/components/schemas/EditOrderLine
 type EditOrderLine struct {
 	// Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới.
@@ -24873,6 +25013,7 @@ func (*ErrorStatusCode) replyOrderRequestRes()              {}
 func (*ErrorStatusCode) replyToCommentRes()                 {}
 func (*ErrorStatusCode) requestAddressChangeRes()           {}
 func (*ErrorStatusCode) requestAddressFeeEstimateRes()      {}
+func (*ErrorStatusCode) requestDraftShippingQuotesRes()     {}
 func (*ErrorStatusCode) requestShipmentReturnRes()          {}
 func (*ErrorStatusCode) requestShippingQuotesRes()          {}
 func (*ErrorStatusCode) resendMessageRes()                  {}
@@ -43343,6 +43484,52 @@ func (o OptOrderShipmentSummary) Or(d OrderShipmentSummary) OrderShipmentSummary
 	return d
 }
 
+// NewOptOrderShippingDraft returns new OptOrderShippingDraft with value set to v.
+func NewOptOrderShippingDraft(v OrderShippingDraft) OptOrderShippingDraft {
+	return OptOrderShippingDraft{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderShippingDraft is optional OrderShippingDraft.
+type OptOrderShippingDraft struct {
+	Value OrderShippingDraft
+	Set   bool
+}
+
+// IsSet returns true if OptOrderShippingDraft was set.
+func (o OptOrderShippingDraft) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderShippingDraft) Reset() {
+	var v OrderShippingDraft
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderShippingDraft) SetTo(v OrderShippingDraft) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderShippingDraft) Get() (v OrderShippingDraft, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderShippingDraft) Or(d OrderShippingDraft) OrderShippingDraft {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptOrderStatusGroup returns new OptOrderStatusGroup with value set to v.
 func NewOptOrderStatusGroup(v OrderStatusGroup) OptOrderStatusGroup {
 	return OptOrderStatusGroup{
@@ -46596,6 +46783,9 @@ type Order struct {
 	Customer        OptOrderCustomer `json:"customer"`
 	ShipAddress     OptAddress       `json:"shipAddress"`
 	AddressComplete OptBool          `json:"addressComplete"`
+	// Lựa chọn gửi hãng đã nhập ở đơn; chỉ getOrder trả, vắng là chưa nhập (Đơn
+	// hàng PR 11).
+	ShippingDraft OptOrderShippingDraft `json:"shippingDraft"`
 	// Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được
 	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.detail và order.update;
 	// không ghi vào đơn (Đơn hàng PR 8).
@@ -46751,6 +46941,11 @@ func (s *Order) GetShipAddress() OptAddress {
 // GetAddressComplete returns the value of AddressComplete.
 func (s *Order) GetAddressComplete() OptBool {
 	return s.AddressComplete
+}
+
+// GetShippingDraft returns the value of ShippingDraft.
+func (s *Order) GetShippingDraft() OptOrderShippingDraft {
+	return s.ShippingDraft
 }
 
 // GetSuggestedAddress returns the value of SuggestedAddress.
@@ -47021,6 +47216,11 @@ func (s *Order) SetShipAddress(val OptAddress) {
 // SetAddressComplete sets the value of AddressComplete.
 func (s *Order) SetAddressComplete(val OptBool) {
 	s.AddressComplete = val
+}
+
+// SetShippingDraft sets the value of ShippingDraft.
+func (s *Order) SetShippingDraft(val OptOrderShippingDraft) {
+	s.ShippingDraft = val
 }
 
 // SetSuggestedAddress sets the value of SuggestedAddress.
@@ -50784,6 +50984,111 @@ func (s *OrderShipmentSummary) SetStuckSince(val OptDateTime) {
 // SetNeedsReview sets the value of NeedsReview.
 func (s *OrderShipmentSummary) SetNeedsReview(val OptBool) {
 	s.NeedsReview = val
+}
+
+// Lựa chọn gửi hãng đã nhập ở đơn; trường vắng là chưa nhập (dùng mặc
+// định). Gửi lên là thay cả bộ.
+// Ref: #/components/schemas/OrderShippingDraft
+type OrderShippingDraft struct {
+	CarrierAccountId OptUUID   `json:"carrierAccountId"`
+	Service          OptString `json:"service"`
+	WeightGrams      OptInt32  `json:"weightGrams"`
+	LengthCm         OptInt32  `json:"lengthCm"`
+	WidthCm          OptInt32  `json:"widthCm"`
+	HeightCm         OptInt32  `json:"heightCm"`
+	DeclaredValue    OptMoney  `json:"declaredValue"`
+	FeeOnRefuse      OptMoney  `json:"feeOnRefuse"`
+	PartialDelivery  bool      `json:"partialDelivery"`
+}
+
+// GetCarrierAccountId returns the value of CarrierAccountId.
+func (s *OrderShippingDraft) GetCarrierAccountId() OptUUID {
+	return s.CarrierAccountId
+}
+
+// GetService returns the value of Service.
+func (s *OrderShippingDraft) GetService() OptString {
+	return s.Service
+}
+
+// GetWeightGrams returns the value of WeightGrams.
+func (s *OrderShippingDraft) GetWeightGrams() OptInt32 {
+	return s.WeightGrams
+}
+
+// GetLengthCm returns the value of LengthCm.
+func (s *OrderShippingDraft) GetLengthCm() OptInt32 {
+	return s.LengthCm
+}
+
+// GetWidthCm returns the value of WidthCm.
+func (s *OrderShippingDraft) GetWidthCm() OptInt32 {
+	return s.WidthCm
+}
+
+// GetHeightCm returns the value of HeightCm.
+func (s *OrderShippingDraft) GetHeightCm() OptInt32 {
+	return s.HeightCm
+}
+
+// GetDeclaredValue returns the value of DeclaredValue.
+func (s *OrderShippingDraft) GetDeclaredValue() OptMoney {
+	return s.DeclaredValue
+}
+
+// GetFeeOnRefuse returns the value of FeeOnRefuse.
+func (s *OrderShippingDraft) GetFeeOnRefuse() OptMoney {
+	return s.FeeOnRefuse
+}
+
+// GetPartialDelivery returns the value of PartialDelivery.
+func (s *OrderShippingDraft) GetPartialDelivery() bool {
+	return s.PartialDelivery
+}
+
+// SetCarrierAccountId sets the value of CarrierAccountId.
+func (s *OrderShippingDraft) SetCarrierAccountId(val OptUUID) {
+	s.CarrierAccountId = val
+}
+
+// SetService sets the value of Service.
+func (s *OrderShippingDraft) SetService(val OptString) {
+	s.Service = val
+}
+
+// SetWeightGrams sets the value of WeightGrams.
+func (s *OrderShippingDraft) SetWeightGrams(val OptInt32) {
+	s.WeightGrams = val
+}
+
+// SetLengthCm sets the value of LengthCm.
+func (s *OrderShippingDraft) SetLengthCm(val OptInt32) {
+	s.LengthCm = val
+}
+
+// SetWidthCm sets the value of WidthCm.
+func (s *OrderShippingDraft) SetWidthCm(val OptInt32) {
+	s.WidthCm = val
+}
+
+// SetHeightCm sets the value of HeightCm.
+func (s *OrderShippingDraft) SetHeightCm(val OptInt32) {
+	s.HeightCm = val
+}
+
+// SetDeclaredValue sets the value of DeclaredValue.
+func (s *OrderShippingDraft) SetDeclaredValue(val OptMoney) {
+	s.DeclaredValue = val
+}
+
+// SetFeeOnRefuse sets the value of FeeOnRefuse.
+func (s *OrderShippingDraft) SetFeeOnRefuse(val OptMoney) {
+	s.FeeOnRefuse = val
+}
+
+// SetPartialDelivery sets the value of PartialDelivery.
+func (s *OrderShippingDraft) SetPartialDelivery(val bool) {
+	s.PartialDelivery = val
 }
 
 // Ref: #/components/schemas/OrderSourceFunnel
@@ -65869,14 +66174,20 @@ type Shipment struct {
 	CarrierKey       string    `json:"carrierKey"`
 	CarrierAccountId uuid.UUID `json:"carrierAccountId"`
 	// Mã của hãng; chưa có khi vận đơn còn creating.
-	TrackingCode OptString             `json:"trackingCode"`
-	Status       ShipmentStatus        `json:"status"`
-	CodAmount    Money                 `json:"codAmount"`
-	Fee          OptMoney              `json:"fee"`
-	CreatedAt    time.Time             `json:"createdAt"`
-	AccountName  OptString             `json:"accountName"`
-	Mode         OptCarrierAccountMode `json:"mode"`
-	Service      OptString             `json:"service"`
+	TrackingCode OptString `json:"trackingCode"`
+	// Mã chia in ô lớn của phiếu gửi; vắng khi hãng chưa cho.
+	SortCode OptString `json:"sortCode"`
+	// Mã khu vực, ô cạnh mã chia; vắng khi hãng chưa cho.
+	ZoneCode OptString `json:"zoneCode"`
+	// Mã chia khi hoàn hàng, ô dưới mã QR; vắng khi hãng chưa cho.
+	ReturnSortCode OptString             `json:"returnSortCode"`
+	Status         ShipmentStatus        `json:"status"`
+	CodAmount      Money                 `json:"codAmount"`
+	Fee            OptMoney              `json:"fee"`
+	CreatedAt      time.Time             `json:"createdAt"`
+	AccountName    OptString             `json:"accountName"`
+	Mode           OptCarrierAccountMode `json:"mode"`
+	Service        OptString             `json:"service"`
 	// Nhãn hiển thị của trạng thái (orderview).
 	Label OptString `json:"label"`
 	// Trạng thái phụ của hãng (mã, không dữ liệu cá nhân).
@@ -65958,6 +66269,21 @@ func (s *Shipment) GetCarrierAccountId() uuid.UUID {
 // GetTrackingCode returns the value of TrackingCode.
 func (s *Shipment) GetTrackingCode() OptString {
 	return s.TrackingCode
+}
+
+// GetSortCode returns the value of SortCode.
+func (s *Shipment) GetSortCode() OptString {
+	return s.SortCode
+}
+
+// GetZoneCode returns the value of ZoneCode.
+func (s *Shipment) GetZoneCode() OptString {
+	return s.ZoneCode
+}
+
+// GetReturnSortCode returns the value of ReturnSortCode.
+func (s *Shipment) GetReturnSortCode() OptString {
+	return s.ReturnSortCode
 }
 
 // GetStatus returns the value of Status.
@@ -66168,6 +66494,21 @@ func (s *Shipment) SetCarrierAccountId(val uuid.UUID) {
 // SetTrackingCode sets the value of TrackingCode.
 func (s *Shipment) SetTrackingCode(val OptString) {
 	s.TrackingCode = val
+}
+
+// SetSortCode sets the value of SortCode.
+func (s *Shipment) SetSortCode(val OptString) {
+	s.SortCode = val
+}
+
+// SetZoneCode sets the value of ZoneCode.
+func (s *Shipment) SetZoneCode(val OptString) {
+	s.ZoneCode = val
+}
+
+// SetReturnSortCode sets the value of ReturnSortCode.
+func (s *Shipment) SetReturnSortCode(val OptString) {
+	s.ReturnSortCode = val
 }
 
 // SetStatus sets the value of Status.
@@ -67610,7 +67951,8 @@ func (s *ShippingQuoteList) SetItems(val []ShippingQuote) {
 	s.Items = val
 }
 
-func (*ShippingQuoteList) listShippingQuotesRes() {}
+func (*ShippingQuoteList) listShippingQuotesRes()         {}
+func (*ShippingQuoteList) requestDraftShippingQuotesRes() {}
 
 // Ref: #/components/schemas/ShippingQuoteRequestAccepted
 type ShippingQuoteRequestAccepted struct {
@@ -74175,10 +74517,11 @@ type UpdateOrderRequest struct {
 	Lines         []EditOrderLine `json:"lines"`
 	OrderDiscount OptMoney        `json:"orderDiscount"`
 	// Chuỗi rỗng = bỏ mã.
-	CouponCode  OptString           `json:"couponCode"`
-	ShippingFee OptMoney            `json:"shippingFee"`
-	ShipAddress OptShipAddressInput `json:"shipAddress"`
-	CarrierNote OptString           `json:"carrierNote"`
+	CouponCode    OptString             `json:"couponCode"`
+	ShippingFee   OptMoney              `json:"shippingFee"`
+	ShippingDraft OptOrderShippingDraft `json:"shippingDraft"`
+	ShipAddress   OptShipAddressInput   `json:"shipAddress"`
+	CarrierNote   OptString             `json:"carrierNote"`
 	// Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên.
 	CareBy          OptNilUUID `json:"careBy"`
 	TrafficSourceId OptUUID    `json:"trafficSourceId"`
@@ -74207,6 +74550,11 @@ func (s *UpdateOrderRequest) GetCouponCode() OptString {
 // GetShippingFee returns the value of ShippingFee.
 func (s *UpdateOrderRequest) GetShippingFee() OptMoney {
 	return s.ShippingFee
+}
+
+// GetShippingDraft returns the value of ShippingDraft.
+func (s *UpdateOrderRequest) GetShippingDraft() OptOrderShippingDraft {
+	return s.ShippingDraft
 }
 
 // GetShipAddress returns the value of ShipAddress.
@@ -74252,6 +74600,11 @@ func (s *UpdateOrderRequest) SetCouponCode(val OptString) {
 // SetShippingFee sets the value of ShippingFee.
 func (s *UpdateOrderRequest) SetShippingFee(val OptMoney) {
 	s.ShippingFee = val
+}
+
+// SetShippingDraft sets the value of ShippingDraft.
+func (s *UpdateOrderRequest) SetShippingDraft(val OptOrderShippingDraft) {
+	s.ShippingDraft = val
 }
 
 // SetShipAddress sets the value of ShipAddress.
