@@ -42,66 +42,75 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
-// Ghép theo tên đã chuẩn hóa: tên trùng ở bên nào cũng không ghép (không đoán); tên rỗng không ghép; kết quả theo mã CRM.
+// Ghép theo tên đã chuẩn hóa: tên rỗng không ghép; tên trùng không ghép (không đoán), trừ khi hai bên cùng số đơn vị trùng
+// tên ("Xã Sơn Hà", "Xã Sơn Hạ") và tên đầy đủ (cả dấu, cả cấp) giống hệt; kết quả theo mã CRM.
 func TestMatch(t *testing.T) {
-	ours := []locations.Unit{
-		{Code: "79", Name: "Thành phố Hồ Chí Minh"},
-		{Code: "01", Name: "Thành phố Hà Nội"},
-		{Code: "64", Name: "Tỉnh Gia Lai"},
-		{Code: "50", Name: "Tỉnh Trùng Tên"},
-		{Code: "51", Name: "Trùng Tên"},
-		{Code: "60", Name: "Tỉnh Hai Bên"},
-		{Code: "70", Name: "Xã"},
+	cases := []struct {
+		name   string
+		ours   []locations.Unit
+		theirs []locations.Remote
+		want   []locations.Pair
+	}{
+		{
+			name: "tên trùng lệch số lượng, tên rỗng",
+			ours: []locations.Unit{
+				{Code: "79", Name: "Thành phố Hồ Chí Minh"},
+				{Code: "01", Name: "Thành phố Hà Nội"},
+				{Code: "64", Name: "Tỉnh Gia Lai"},
+				{Code: "50", Name: "Tỉnh Trùng Tên"},
+				{Code: "51", Name: "Trùng Tên"},
+				{Code: "60", Name: "Tỉnh Hai Bên"},
+				{Code: "70", Name: "Xã"},
+			},
+			theirs: []locations.Remote{
+				{Code: "HCM", Name: "TP. Hồ Chí Minh"},
+				{Code: "HN", Name: "Hà Nội"},
+				{Code: "GL", Name: "Tỉnh Gia Lai"},
+				{Code: "TT", Name: "Trùng Tên"},
+				{Code: "HB1", Name: "Hai Bên"},
+				{Code: "HB2", Name: "Tỉnh Hai Ben"},
+				{Code: "X", Name: "Phường"},
+			},
+			want: []locations.Pair{
+				{OurCode: "01", CarrierCode: "HN", CarrierName: "Hà Nội"},
+				{OurCode: "64", CarrierCode: "GL", CarrierName: "Tỉnh Gia Lai"},
+				{OurCode: "79", CarrierCode: "HCM", CarrierName: "TP. Hồ Chí Minh"},
+			},
+		},
+		{
+			name: "tên trùng, tên đầy đủ giống hệt",
+			ours: []locations.Unit{
+				{Code: "1", Name: "Xã Sơn Hà"},
+				{Code: "2", Name: "Xã Sơn Hạ"},
+				{Code: "3", Name: "Xã Đồng Tiến"},
+				{Code: "4", Name: "Phường Đông Tiến"},
+				{Code: "5", Name: "Xã Ba Tơ"},
+				{Code: "6", Name: "Xã Ba Tô"},
+				{Code: "7", Name: "Xã Tân Phú"},
+			},
+			theirs: []locations.Remote{
+				{Code: "A", Name: "xã  Sơn Hạ"},
+				{Code: "B", Name: "Xã Sơn Hà"},
+				{Code: "C", Name: "Phường Đông Tiến"},
+				{Code: "C2", Name: "Đồng Tiến"},
+				{Code: "D", Name: "Xa Ba To"},
+				{Code: "E", Name: "Xã Tân Phú"},
+				{Code: "F", Name: "Xã Tân Phú"},
+			},
+			want: []locations.Pair{
+				{OurCode: "1", CarrierCode: "B", CarrierName: "Xã Sơn Hà"},
+				{OurCode: "2", CarrierCode: "A", CarrierName: "xã  Sơn Hạ"},
+				{OurCode: "4", CarrierCode: "C", CarrierName: "Phường Đông Tiến"},
+			},
+		},
 	}
-	theirs := []locations.Remote{
-		{Code: "HCM", Name: "TP. Hồ Chí Minh"},
-		{Code: "HN", Name: "Hà Nội"},
-		{Code: "GL", Name: "Tỉnh Gia Lai"},
-		{Code: "TT", Name: "Trùng Tên"},
-		{Code: "HB1", Name: "Hai Bên"},
-		{Code: "HB2", Name: "Tỉnh Hai Ben"},
-		{Code: "X", Name: "Phường"},
-	}
-	pairs, unmatched := locations.Match(ours, theirs)
-	want := []locations.Pair{
-		{OurCode: "01", CarrierCode: "HN", CarrierName: "Hà Nội"},
-		{OurCode: "64", CarrierCode: "GL", CarrierName: "Tỉnh Gia Lai"},
-		{OurCode: "79", CarrierCode: "HCM", CarrierName: "TP. Hồ Chí Minh"},
-	}
-	if !slices.Equal(pairs, want) || unmatched != 4 {
-		t.Fatalf("Match = %+v, chưa khớp %d; muốn %+v, 4", pairs, unmatched, want)
-	}
-}
-
-// Tên chỉ trùng nhau sau khi bỏ dấu, bỏ cấp ("Xã Sơn Hà" và "Xã Sơn Hạ") thì ghép theo tên đầy đủ có dấu; một bên viết
-// không dấu, thiếu cấp, hay hai bên lệch số lượng thì vẫn không ghép.
-func TestMatch_FullNameBreaksTie(t *testing.T) {
-	ours := []locations.Unit{
-		{Code: "1", Name: "Xã Sơn Hà"},
-		{Code: "2", Name: "Xã Sơn Hạ"},
-		{Code: "3", Name: "Xã Đồng Tiến"},
-		{Code: "4", Name: "Phường Đông Tiến"},
-		{Code: "5", Name: "Xã Ba Tơ"},
-		{Code: "6", Name: "Xã Ba Tô"},
-		{Code: "7", Name: "Xã Tân Phú"},
-	}
-	theirs := []locations.Remote{
-		{Code: "A", Name: "xã  Sơn Hạ"},
-		{Code: "B", Name: "Xã Sơn Hà"},
-		{Code: "C", Name: "Phường Đông Tiến"},
-		{Code: "C2", Name: "Đồng Tiến"},
-		{Code: "D", Name: "Xa Ba To"},
-		{Code: "E", Name: "Xã Tân Phú"},
-		{Code: "F", Name: "Xã Tân Phú"},
-	}
-	pairs, unmatched := locations.Match(ours, theirs)
-	want := []locations.Pair{
-		{OurCode: "1", CarrierCode: "B", CarrierName: "Xã Sơn Hà"},
-		{OurCode: "2", CarrierCode: "A", CarrierName: "xã  Sơn Hạ"},
-		{OurCode: "4", CarrierCode: "C", CarrierName: "Phường Đông Tiến"},
-	}
-	if !slices.Equal(pairs, want) || unmatched != 4 {
-		t.Fatalf("Match = %+v, chưa khớp %d; muốn %+v, 4", pairs, unmatched, want)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			pairs, unmatched := locations.Match(c.ours, c.theirs)
+			if !slices.Equal(pairs, c.want) || unmatched != len(c.ours)-len(c.want) {
+				t.Fatalf("Match = %+v, chưa khớp %d; muốn %+v", pairs, unmatched, c.want)
+			}
+		})
 	}
 }
 
