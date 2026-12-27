@@ -1713,6 +1713,10 @@ type SetShipmentManualStatusRes interface {
 	setShipmentManualStatusRes()
 }
 
+type SetStaffAccessRes interface {
+	setStaffAccessRes()
+}
+
 type SetWarehousePickupRes interface {
 	setWarehousePickupRes()
 }

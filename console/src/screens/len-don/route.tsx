@@ -4,14 +4,13 @@ import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
-  // Task 84 (M2-27). Cần order.create; API của màn còn đòi customer.read (tìm khách, địa chỉ), catalog.read (tìm sản
-  // phẩm), order.read (nguồn đơn, cài đặt đơn). "Có thể bán" cần thêm inventory.read, không có thì màn bỏ số đó.
+  // Cùng quyền với nút Thêm mới của danh sách đơn, để ai thấy nút thì mở đường link cũng được.
   {
     path: "/don/moi",
     label: "Lên đơn",
     group: "Đơn hàng",
     permission: "order.create",
-    alsoRequires: ["customer.read", "catalog.read", "order.read"],
+    alsoRequires: ["order.read"],
     order: 10,
     element: <Navigate to="/don?moi=1" replace />,
   },

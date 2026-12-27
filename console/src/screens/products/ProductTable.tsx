@@ -153,7 +153,7 @@ function Code({ p, row, v }: { p: RowProps; row: ProductRowApi; v?: VariantRowAp
     <Button
       variant="link"
       aria-label={`Xem xuất nhập kho của ${code}`}
-      className="h-auto max-w-full shrink justify-start p-0 text-left font-[inherit] break-all whitespace-normal text-primary-strong [font-size:inherit]"
+      className="h-auto max-w-full shrink justify-start p-0 text-left font-[inherit] wrap-anywhere whitespace-normal text-primary-strong [font-size:inherit]"
       onClick={() => {
         p.onMoves(row.id, v?.id ?? "");
       }}
@@ -202,19 +202,19 @@ function Cell({
         />
       ) : null;
     case "id":
-      return <div className="break-all tabular-nums">{v === undefined ? row.code : v.sku}</div>;
+      return <div className="wrap-anywhere tabular-nums">{v === undefined ? row.code : v.sku}</div>;
     case "image":
       return v === undefined ? <Thumb src={thumbSrc(row.cover)} /> : null;
     case "barcode":
-      return <div className="text-xs break-all tabular-nums">{v?.barcode}</div>;
+      return <div className="text-xs wrap-anywhere tabular-nums">{v?.barcode}</div>;
     case "code":
       return (
         <>
-          <div className={cn("break-all tabular-nums", v === undefined ? "font-semibold" : "text-xs")}>
+          <div className={cn("wrap-anywhere tabular-nums", v === undefined ? "font-semibold" : "text-xs")}>
             <Code p={p} row={row} v={v} />
           </div>
           {v !== undefined && !c.has("barcode") && (
-            <div className="text-xs break-all text-foreground-mid tabular-nums">{v.barcode}</div>
+            <div className="text-xs wrap-anywhere text-foreground-mid tabular-nums">{v.barcode}</div>
           )}
         </>
       );
@@ -245,7 +245,7 @@ function Cell({
             </Button>
             {/* Cột Mã, Bán màn tự ẩn vì hẹp: nội dung nằm ở đây. */}
             {c.folded("code") && (
-              <div className="text-xs break-all text-foreground-mid tabular-nums">
+              <div className="text-xs wrap-anywhere text-foreground-mid tabular-nums">
                 <Code p={p} row={row} />
               </div>
             )}
@@ -256,7 +256,7 @@ function Cell({
         <div className="pl-7">
           {[v.color, v.size].filter((x) => x !== "").join(" · ")}
           {c.folded("code") && (
-            <div className="text-xs break-all text-foreground-mid tabular-nums">
+            <div className="text-xs wrap-anywhere text-foreground-mid tabular-nums">
               <Code p={p} row={row} v={v} />
             </div>
           )}
@@ -437,7 +437,7 @@ export function PhoneCard({ row, ...p }: RowProps & { row: ProductRowApi }) {
           <Thumb src={thumbSrc(row.cover)} className="size-14" />
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 font-semibold">{row.name}</span>
-            <span className="block text-xs break-all text-foreground-mid tabular-nums">{row.code}</span>
+            <span className="block text-xs wrap-anywhere text-foreground-mid tabular-nums">{row.code}</span>
             <span className="block tabular-nums">{priceText(priceRange(row.variants.map((v) => v.price)))}</span>
           </span>
         </Button>
@@ -475,7 +475,7 @@ export function PhoneCard({ row, ...p }: RowProps & { row: ProductRowApi }) {
             >
               <div className="min-w-0">
                 <div>{[v.color, v.size].filter((x) => x !== "").join(" · ")}</div>
-                <div className="text-xs break-all text-foreground-mid tabular-nums">{v.sku}</div>
+                <div className="text-xs wrap-anywhere text-foreground-mid tabular-nums">{v.sku}</div>
                 {v.status === "discontinued" && <div className="text-xs text-foreground-mid">Ngừng bán</div>}
               </div>
               <div className="shrink-0 text-right">

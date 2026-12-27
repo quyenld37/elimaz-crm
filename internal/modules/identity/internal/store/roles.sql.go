@@ -11,35 +11,6 @@ import (
 	"github.com/google/uuid"
 )
 
-const archiveRoleRow = `-- name: ArchiveRoleRow :one
-UPDATE identity.roles SET status = 'archived', version = version + 1
-WHERE id = $1
-RETURNING version
-`
-
-func (q *Queries) ArchiveRoleRow(ctx context.Context, id uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, archiveRoleRow, id)
-	var version int64
-	err := row.Scan(&version)
-	return version, err
-}
-
-const countActiveHolders = `-- name: CountActiveHolders :one
-SELECT count(DISTINCT g.user_id)::bigint
-FROM identity.user_role_grants AS g
-JOIN identity.users AS u ON u.tenant_id = g.tenant_id AND u.id = g.user_id
-WHERE g.role_id = $1 AND u.status = 'active'
-`
-
-// Số nhân viên active có ít nhất một grant của vai trò (luật lưu trữ: role_in_use). Không khóa users (ADR-46: không
-// khóa nhóm trước sau khi đã khóa roles); gán chạy cùng lúc thì khóa dòng vai trò FOR SHARE nên chờ hoặc đã commit.
-func (q *Queries) CountActiveHolders(ctx context.Context, roleID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countActiveHolders, roleID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const deleteRolePermission = `-- name: DeleteRolePermission :exec
 DELETE FROM identity.role_permissions
 WHERE role_id = $1 AND permission = $2
@@ -53,25 +24,6 @@ type DeleteRolePermissionParams struct {
 func (q *Queries) DeleteRolePermission(ctx context.Context, arg DeleteRolePermissionParams) error {
 	_, err := q.db.Exec(ctx, deleteRolePermission, arg.RoleID, arg.Permission)
 	return err
-}
-
-const insertCustomRole = `-- name: InsertCustomRole :one
-INSERT INTO identity.roles (tenant_id, key, name, customized)
-VALUES ($1, $2, $3, true)
-RETURNING id
-`
-
-type InsertCustomRoleParams struct {
-	TenantID uuid.UUID
-	Key      string
-	Name     string
-}
-
-func (q *Queries) InsertCustomRole(ctx context.Context, arg InsertCustomRoleParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, insertCustomRole, arg.TenantID, arg.Key, arg.Name)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
 }
 
 const lockRole = `-- name: LockRole :one
@@ -109,48 +61,29 @@ const lockRoleNames = `-- name: LockRoleNames :exec
 SELECT pg_advisory_xact_lock(hashtextextended('identity.roles.name:' || current_setting('app.tenant_id'), 0))
 `
 
-// Vai trò tự định nghĩa (kế hoạch M1, Task M1-56). Mọi câu chạy trong tenancy.WithTenant (RLS).
-// Thứ tự khóa ADR-46 nhóm 2: users → roles → role_permissions → user_role_grants. Sửa, lưu trữ vai trò chỉ khóa dòng
-// roles (FOR UPDATE) rồi đổi role_permissions; đọc user_role_grants không khóa.
-// Khóa tư vấn theo tenant cho tạo vai trò và đổi tên vai trò (database không có ràng buộc tên duy nhất; tên so không
-// phân biệt hoa thường trong mã Go). Lấy trước mọi khóa dòng; chỉ hai đường này lấy, nên không khóa chéo.
+// Nhóm quyền (kế hoạch M1, Task M1-56; ADR-50). Mọi câu chạy trong tenancy.WithTenant (RLS).
+// Thứ tự khóa ADR-46 nhóm 2: users → roles → role_permissions → staff_access. Sửa nhóm chỉ khóa dòng roles (FOR UPDATE)
+// rồi đổi role_permissions.
+// Khóa tư vấn theo tenant cho đổi tên vai trò (database không có ràng buộc tên duy nhất; tên so không
+// phân biệt hoa thường trong mã Go). Lấy trước mọi khóa dòng; chỉ đường này lấy, nên không khóa chéo.
 func (q *Queries) LockRoleNames(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, lockRoleNames)
 	return err
 }
 
-const shareLockRoles = `-- name: ShareLockRoles :many
-SELECT id, status
+const shareLockRole = `-- name: ShareLockRole :one
+SELECT status
 FROM identity.roles
-WHERE id = ANY($1::uuid[])
-ORDER BY id
+WHERE id = $1
 FOR SHARE
 `
 
-type ShareLockRolesRow struct {
-	ID     uuid.UUID
-	Status string
-}
-
-// ReplaceGrants: khóa FOR SHARE (theo id tăng dần) các vai trò được thêm, sau khi đã khóa users, rồi đọc trạng thái.
-func (q *Queries) ShareLockRoles(ctx context.Context, ids []uuid.UUID) ([]ShareLockRolesRow, error) {
-	rows, err := q.db.Query(ctx, shareLockRoles, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ShareLockRolesRow{}
-	for rows.Next() {
-		var i ShareLockRolesRow
-		if err := rows.Scan(&i.ID, &i.Status); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+// SetAccess: khóa FOR SHARE nhóm được gán, sau khi đã khóa users, rồi đọc trạng thái.
+func (q *Queries) ShareLockRole(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, shareLockRole, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
 }
 
 const updateRoleRow = `-- name: UpdateRoleRow :one

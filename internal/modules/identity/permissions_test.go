@@ -324,34 +324,6 @@ func TestEffective(t *testing.T) {
 	}
 }
 
-// ShopOnlyWarnings: mỗi gán vai trò ở phạm vi hẹp hơn toàn shop mà vai trò có quyền toàn shop → một cảnh báo kèm các
-// quyền đó (đã sắp); gán all, vai trò không có quyền quản trị, vai trò lạ → không cảnh báo.
-func TestShopOnlyWarnings(t *testing.T) {
-	t.Parallel()
-	roles := []identity.RoleRow{
-		{Key: "owner", Permissions: []identity.Permission{"platform.jobs.manage", "catalog.read", "identity.users.manage"}},
-		{Key: "warehouse", Permissions: []identity.Permission{"catalog.read", "inventory.read"}},
-	}
-	got := identity.ShopOnlyWarnings(roles, []identity.GrantInput{
-		{RoleKey: "owner", Scope: scopeAll()},
-		{RoleKey: "owner", Scope: wh("w1")},
-		{RoleKey: "warehouse", Scope: wh("w1")},
-		{RoleKey: "khong-co", Scope: wh("w1")},
-	})
-	want := []identity.ScopeWarning{{
-		RoleKey: "owner", Scope: wh("w1"),
-		Permissions: []identity.Permission{"identity.users.manage", "platform.jobs.manage"},
-	}}
-	if !slices.EqualFunc(got, want, func(a, b identity.ScopeWarning) bool {
-		return a.RoleKey == b.RoleKey && a.Scope == b.Scope && slices.Equal(a.Permissions, b.Permissions)
-	}) {
-		t.Fatalf("ShopOnlyWarnings = %+v, mong %+v", got, want)
-	}
-	if w := identity.ShopOnlyWarnings(roles, nil); w == nil || len(w) != 0 {
-		t.Fatalf("không gán: mong rỗng khác nil, có %#v", w)
-	}
-}
-
 func TestCheckMFA(t *testing.T) {
 	t.Parallel()
 	allowed := []string{"mfa", "otp"}

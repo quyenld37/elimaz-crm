@@ -290,6 +290,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/identity/service-keys", OperationID: "listServiceKeys", Permission: "identity.service_keys.manage", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/service-keys", OperationID: "createServiceKey", Permission: "identity.service_keys.manage", Write: true, IdempotencyMode: "no-replay", IdempotencyReason: "Trả bí mật của khóa đúng một lần", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/service-keys/{id}/revoke", OperationID: "revokeServiceKey", Permission: "identity.service_keys.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/identity/staff/{id}/access", OperationID: "setStaffAccess", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/identity/users", OperationID: "listStaff", Permission: "identity.users.manage", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/users", OperationID: "createStaff", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/identity/users/email-check", OperationID: "checkStaffEmail", Permission: "identity.users.manage", Auth: "access"},

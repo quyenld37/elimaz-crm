@@ -37,8 +37,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   last_owner: "Phải còn ít nhất một Chủ đang hoạt động",
   owner_role_locked: "Vai trò Chủ luôn có đủ mọi quyền, không sửa được",
   role_archived: "Vai trò đã lưu trữ, không gán được",
-  role_in_use: "Vai trò đang được gán cho nhân viên, gỡ ra trước rồi mới lưu trữ",
   role_name_taken: "Đã có vai trò cùng tên",
+  roles_fixed: "Danh sách nhóm quyền là cố định, không thêm hay lưu trữ được",
   unknown_permission: "Có quyền không còn trong hệ thống. Tải lại trang",
   ip_not_allowed: "Máy gọi không nằm trong dải IP được phép của khóa",
   permission_not_allowed_for_key: "Khóa cho website chỉ nhận các quyền web.*",
@@ -306,6 +306,20 @@ export const COUPON_REASON_MESSAGES: Readonly<Record<string, string>> = {
 };
 
 /** Lỗi API có mã (thân {"error", "request_id", ...}). code rỗng khi thân không đúng dạng (ví dụ 502 của cổng vào). */
+const forbiddenListeners = new Set<() => void>();
+
+/** Nghe mọi lệnh ghi bị máy chủ từ chối 403 (quyền đổi giữa chừng): vỏ tải lại /api/v1/me. Trả hàm hủy. */
+export function onForbidden(fn: () => void): () => void {
+  forbiddenListeners.add(fn);
+  return () => {
+    forbiddenListeners.delete(fn);
+  };
+}
+
+export function emitForbidden(): void {
+  for (const fn of forbiddenListeners) fn();
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;

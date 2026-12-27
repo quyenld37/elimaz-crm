@@ -1,15 +1,14 @@
 // Báo cáo Đơn hàng → Theo kênh bán và nguồn (plan docs/plan/bao-cao.md việc 3). Số của máy chủ; %, CVR tính ở đây.
 import { useQuery } from "@tanstack/react-query";
-import { listTrafficSources } from "../../../api";
-import { unwrap } from "../../../app/errors";
+import type { OrderSourceFunnel, OrderSourceFunnelRow as SourceRow } from "../../../api";
 import { queryKey } from "../../../app/queryClient";
 import { Money } from "../../../shared/khung";
 import { DATE_BASES, DATE_BASIS_TEXT, ORDER_CHANNEL_TEXT, orderReportLink } from "../../../shared/orderReport";
 import { FilterSelect } from "../FilterSelect";
-import { listReportPages, usePendingReport, type SourceReport as Data, type SourceRow } from "../pendingApi";
 import { useReportAccess } from "../reportAccess";
 import { ReportBody, ReportFrame } from "../ReportFrame";
 import { ratio } from "../reportRules";
+import { loadReportFilters, useSourceReport } from "../reportsApi";
 import { CellLink, ReportTable, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
 import { cvr } from "../status/statusRules";
 import { useReportFilter } from "../useReportFilter";
@@ -25,19 +24,17 @@ export function SourceReport() {
   const f = useReportFilter();
   const access = useReportAccess();
   const basis = DATE_BASES.find((b) => b === f.sp.get("moc")) ?? "created";
-  const channel = f.sp.get("kb") ?? "";
+  // Thiếu quyền của phần nào thì không lọc theo phần đó: máy chủ chặn cả báo cáo.
+  const byChannel = access.can("report.channel.read");
+  const bySource = access.can("report.source.read");
+  const channel = byChannel ? (f.sp.get("kb") ?? "") : "";
   const pageId = f.sp.get("trang") ?? "";
-  const sourceId = f.sp.get("nguon") ?? "";
-  const report = usePendingReport(
-    "sources",
+  const sourceId = bySource ? (f.sp.get("nguon") ?? "") : "";
+  const report = useSourceReport(
     { from: f.period.from, to: f.period.to, warehouseId: f.warehouseId, basis, channel, pageId, sourceId },
-    f.bad === null,
+    f.bad === null && access.known,
   );
-  const pages = useQuery({ queryKey: queryKey("order.changed", "report-pages"), queryFn: listReportPages });
-  const sources = useQuery({
-    queryKey: queryKey("order.changed", "traffic-sources"),
-    queryFn: () => unwrap(listTrafficSources()),
-  });
+  const choices = useQuery({ queryKey: queryKey("order.changed", "report-filters"), queryFn: loadReportFilters });
   const columns = useReportColumns("bao-cao.kenh-ban", sourceColumns);
 
   const link = (group: GroupKey, row: SourceRow): string | undefined => {
@@ -87,10 +84,17 @@ export function SourceReport() {
         return { ...c, cell: (r) => <span className="break-words">{r.sourceId === undefined ? "" : r.label}</span> };
       }
       // Cột Nguồn đang tắt thì tên nguồn đứng ngay ở cột đầu.
-      return { ...c, cell: (r) => (r.sourceId !== undefined && columns.has("source") ? "" : r.label) };
+      // Chỉ có quyền xem nguồn thì không có dòng kênh: mỗi dòng nguồn tự ghi kênh của nó.
+      return {
+        ...c,
+        cell: (r) => {
+          if (r.sourceId === undefined || !columns.has("source")) return r.label;
+          return byChannel ? "" : (ORDER_CHANNEL_TEXT[r.channel] ?? r.channel);
+        },
+      };
     });
 
-  const table = (d: Data) => {
+  const table = (d: OrderSourceFunnel) => {
     const specs = specsFor(d.total);
     const summary: SummaryRow = { key: "total", cells: {} };
     for (const s of specs) summary.cells[s.id] = s.cell(d.total);
@@ -98,7 +102,7 @@ export function SourceReport() {
       <ReportTable
         c={columns}
         specs={specs}
-        rows={d.rows.filter((r) => r.sourceId === undefined)}
+        rows={byChannel ? d.rows.filter((r) => r.sourceId === undefined) : d.rows}
         rowKey={rowKey}
         summary={[summary]}
         subRows={(row) =>
@@ -126,30 +130,34 @@ export function SourceReport() {
               f.setParam("moc", v);
             }}
           />
-          <FilterSelect
-            label="Kênh bán hàng"
-            value={channel}
-            options={[["", "Mọi kênh bán"], ...Object.entries(ORDER_CHANNEL_TEXT)]}
-            onChange={(v) => {
-              f.setParam("kb", v);
-            }}
-          />
+          {byChannel && (
+            <FilterSelect
+              label="Kênh bán hàng"
+              value={channel}
+              options={[["", "Mọi kênh bán"], ...Object.entries(ORDER_CHANNEL_TEXT)]}
+              onChange={(v) => {
+                f.setParam("kb", v);
+              }}
+            />
+          )}
           <FilterSelect
             label="Fanpage"
             value={pageId}
-            options={[["", "Mọi Fanpage"], ...(pages.data?.items ?? []).map((p) => [p.id, p.name] as const)]}
+            options={[["", "Mọi Fanpage"], ...(choices.data?.pages ?? []).map((p) => [p.id, p.name] as const)]}
             onChange={(v) => {
               f.setParam("trang", v);
             }}
           />
-          <FilterSelect
-            label="Nguồn đơn hàng"
-            value={sourceId}
-            options={[["", "Mọi nguồn đơn"], ...(sources.data?.items ?? []).map((s) => [s.id, s.name] as const)]}
-            onChange={(v) => {
-              f.setParam("nguon", v);
-            }}
-          />
+          {bySource && (
+            <FilterSelect
+              label="Nguồn đơn hàng"
+              value={sourceId}
+              options={[["", "Mọi nguồn đơn"], ...(choices.data?.sources ?? []).map((s) => [s.id, s.name] as const)]}
+              onChange={(v) => {
+                f.setParam("nguon", v);
+              }}
+            />
+          )}
         </>
       }
     >

@@ -3,12 +3,12 @@ package identity
 import (
 	"cmp"
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -20,123 +20,64 @@ import (
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
-// RoleKeyOwner là vai trò Chủ: luôn đủ mọi quyền; "Chủ còn hoạt động" là nhân viên active có vai trò này phạm vi all.
+// RoleKeyOwner là nhóm Chủ: luôn đủ mọi quyền. "Chủ còn hoạt động" là nhân viên active thuộc nhóm này.
 const RoleKeyOwner = "owner"
 
-// RoleDef là một vai trò mẫu (01 mục 8): khóa, tên hiện cho nhân viên, quyền.
+// roleKeyShipper là nhóm Nhân viên vận chuyển: có trong danh sách nhóm nhưng không có cột trên bảng tích.
+const roleKeyShipper = "shipper"
+
+// RoleDef là một nhóm quyền cố định: khóa, tên hiện cho nhân viên, quyền mẫu.
 type RoleDef struct {
 	Key, Name   string
 	Permissions []Permission
 }
 
-// DefaultRoles là bộ vai trò mẫu duy nhất của CRM (kế hoạch M1, A9). Mốc sau thêm quyền của mình vào đây (và vào
-// docs/quyen.md), không tạo bộ mẫu thứ hai.
+// matrixRoles là 14 nhóm có cột trên bảng tích, đúng thứ tự cột của Nhanh (ADR-50).
+func matrixRoles() []RoleDef {
+	return []RoleDef{
+		{Key: "data_entry", Name: "Nhập liệu"},
+		{Key: "controller", Name: "Kiểm soát viên"},
+		{Key: "reconciler", Name: "Đối soát viên"},
+		{Key: "accounting", Name: "Kế toán"},
+		{Key: "store_manager", Name: "Cửa hàng trưởng"},
+		{Key: "cashier", Name: "Nhân viên thu ngân"},
+		{Key: "cs_lead", Name: "Trưởng nhóm CSKH"},
+		{Key: "cs", Name: "Chăm sóc khách hàng"},
+		{Key: "purchaser", Name: "Nhân viên thu mua"},
+		{Key: "sales", Name: "Nhân viên bán hàng"},
+		{Key: "stock_keeper", Name: "Thủ kho"},
+		{Key: "stock_staff", Name: "Nhân viên kho"},
+		{Key: "director", Name: "Giám đốc"},
+		{Key: "vendor", Name: "Nhà cung cấp"},
+	}
+}
+
+// HasColumn cho biết nhóm key có cột trên bảng tích không (Chủ và Nhân viên vận chuyển không có).
+func HasColumn(key string) bool {
+	return slices.ContainsFunc(matrixRoles(), func(r RoleDef) bool { return r.Key == key })
+}
+
+// DefaultRoles là mọi nhóm quyền của CRM: Chủ (mọi quyền), 14 nhóm của bảng tích (quyền của các dòng tích sẵn trong
+// functions.tsv), Nhân viên vận chuyển. Không tạo thêm nhóm (ADR-50).
 var DefaultRoles = defaultRoles() //nolint:gochecknoglobals // danh sách hằng dựng một lần, không sửa lúc chạy
 
 func defaultRoles() []RoleDef {
 	all := make([]Permission, 0, len(Permissions))
-	var manager []Permission
-	// M3 (Task M3-04): nhập, chốt bảng kê, điều chỉnh sổ COD, ghi và miễn khoản hoàn tiền chỉ Chủ và Kế toán.
-	notManager := []Permission{
-		"identity.users.manage", "identity.roles.manage", "identity.service_keys.manage",
-		"cash.statements.import", "cash.statements.confirm", "cash.adjust", "cash.refunds.record", "cash.refunds.waive",
-		// Xóa đơn (plan đơn hàng máy chủ, PR 3): không khôi phục được nên chỉ Chủ.
-		"order.delete",
-		// M7 (Task 260): quyết đêm mở (tạo lượt, đi/dừng, mở bán, đóng theo dõi) chỉ Chủ (Q25).
-		"reporting.launch.decide",
-		// Tự gửi hãng (Task 580): bật gửi thật (hết chạy bóng) chỉ Chủ.
-		"fulfillment.auto_dispatch.go_live",
-		// CTV (Task 282): duyệt tiền, duyệt tỷ lệ, sửa sổ, đổi ghi nhận đã khóa, xem số tài khoản, cài đặt: Chủ (và Kế toán
-		// với phần chi trả).
-		"affiliate.attribution.override", "affiliate.rules.approve", "affiliate.adjust", "affiliate.payout.approve",
-		"affiliate.payout_profile.read", "affiliate.settings.manage",
-	}
 	for _, d := range Permissions {
 		all = append(all, d.Key)
-		if !slices.Contains(notManager, d.Key) && !strings.HasPrefix(string(d.Key), "platform.") {
-			manager = append(manager, d.Key)
+	}
+	out := []RoleDef{{Key: RoleKeyOwner, Name: "Chủ", Permissions: all}}
+	for _, r := range matrixRoles() {
+		var ticked []string
+		for _, f := range loadFunctions() {
+			if slices.Contains(f.DefaultFor, r.Key) {
+				ticked = append(ticked, f.ID)
+			}
 		}
+		r.Permissions = PermissionsOf(ticked)
+		out = append(out, r)
 	}
-	return []RoleDef{
-		{Key: RoleKeyOwner, Name: "Chủ", Permissions: all},
-		{Key: "manager", Name: "Quản lý", Permissions: manager},
-		{Key: "sale", Name: "Bán hàng", Permissions: []Permission{
-			"catalog.read", "order.create", "order.read", "inventory.read", "fulfillment.read", "fulfillment.ship",
-			"realtime.subscribe",
-			// M2 (Task M2-01).
-			"customer.read", "customer.write", "order.update", "order.confirm", "order.cancel", "order.return",
-			"promotion.read",
-			// M3 (Task M3-04).
-			"fulfillment.quote", "fulfillment.cancel", "fulfillment.callbacks.work", "cash.payments.record",
-			// M5 (Task 195).
-			"order.requests.read", "order.requests.manage",
-			// M4 (Task 143): đọc, trả lời hội thoại, chốt Live trên Page được gán; gửi ảnh cho khách.
-			"conversation.read", "conversation.reply", "live.operate", "files.upload",
-			// M6 (Task 225): báo cáo bán hàng của Page được gán.
-			"report.sales.read",
-			// M7 (Task 260): báo cáo T2 của Page được gán.
-			"conversation.t2.read",
-			// PQ-1: khóa tách từ order.*, customer.*, report.sales.read.
-			"order.copy", "order.note", "order.discount", "order.price", "order.deleted.read", "order.return.read", "customer.detail",
-			"customer.create", "customer.delete", "report.revenue.read", "report.order_status.read", "report.source.read",
-			"report.channel.read", "report.best_sellers.read",
-			// PQ-2: khóa tách từ catalog.read, inventory.read.
-			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
-			"inventory.stocktake.read", "inventory.move_lines.read",
-		}},
-		{Key: "warehouse", Name: "Kho", Permissions: []Permission{
-			"catalog.read", "inventory.read", "inventory.documents.create", "inventory.documents.post", "inventory.stocktake",
-			"fulfillment.read", "fulfillment.ship", "inventory.suppliers.manage", "realtime.subscribe",
-			// M2 (Task M2-01).
-			"order.read", "order.return.receive", "customer.read",
-			// M3 (Task M3-04).
-			"fulfillment.carrier_accounts.read", "fulfillment.quote", "fulfillment.cancel", "fulfillment.print",
-			"fulfillment.pack", "fulfillment.manual_status", "inventory.aged.read",
-			// M6 (Task 225): báo cáo tồn của kho được gán.
-			"report.inventory.read",
-			// M7 (Task 260): kiểm kho mở sổ, nhập hàng hoàn của đơn cũ ở kho được gán.
-			"inventory.stocktake.opening", "inventory.legacy_return.create",
-			// SP-2: thay Thủ kho của Nhanh.
-			"catalog.cost.read",
-			// PQ-1.
-			"order.deleted.read", "order.return.read", "customer.detail",
-			// PQ-2: như trên, thêm khóa tách từ inventory.documents.create, inventory.documents.post.
-			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
-			"inventory.stocktake.read", "inventory.move_lines.read",
-			"inventory.receipt.create", "inventory.supplier_return.create", "inventory.documents.update",
-			"inventory.supplier_documents.update", "inventory.documents.note", "inventory.documents.delete",
-			"inventory.move_lines.update", "inventory.move_lines.delete",
-		}},
-		{Key: "accountant", Name: "Kế toán", Permissions: []Permission{
-			"catalog.read", "inventory.read", "order.read", "fulfillment.read", "realtime.subscribe",
-			// M2 (Task M2-01).
-			"customer.read", "promotion.read",
-			// M3 (Task M3-04).
-			"cash.cod.read", "cash.statements.import", "cash.statements.confirm", "cash.adjust", "cash.payments.record",
-			"cash.refunds.record", "files.upload",
-			// M6 (Task 225): báo cáo bán hàng và xuất Excel (gán toàn shop mới xuất được).
-			"report.sales.read", "report.export",
-			// M7 (Task 260): sự kiện hãng của đơn ngoài hệ thống, báo cáo sẵn sàng và đêm mở (chỉ xem).
-			"fulfillment.unmatched.read", "reporting.launch.read",
-			// CTV (Task 282): duyệt kỳ chi, ghi đã trả, xem hồ sơ nhận tiền.
-			"affiliate.read", "affiliate.payout.approve", "affiliate.payout_profile.read",
-			// PQ-1.
-			"order.deleted.read", "order.return.read", "customer.detail", "report.revenue.read", "report.order_status.read",
-			"report.source.read", "report.channel.read", "report.best_sellers.read",
-			// PQ-2.
-			"catalog.detail", "inventory.balance.read", "inventory.documents.read", "inventory.documents.detail",
-			"inventory.stocktake.read", "inventory.move_lines.read",
-		}},
-		// CTV (Task 282; ghi chú A9 của kế hoạch M1).
-		{Key: "affiliate_manager", Name: "Quản lý CTV", Permissions: []Permission{
-			"realtime.subscribe", "order.read", "catalog.read", "affiliate.read", "affiliate.manage",
-			"affiliate.attribution.manage", "affiliate.rules.manage", "affiliate.payout.prepare",
-			// PQ-1.
-			"order.deleted.read", "order.return.read",
-			// PQ-2.
-			"catalog.detail",
-		}},
-	}
+	return append(out, RoleDef{Key: roleKeyShipper, Name: "Nhân viên vận chuyển", Permissions: PermissionsOf(nil)})
 }
 
 // EnsureDefaultRoles thêm vai trò mẫu và quyền mẫu còn thiếu của tenant tenantID trong tx (mở bằng
@@ -183,8 +124,7 @@ func SyncDefaultRoles(ctx context.Context, owner *db.DB) (int, error) {
 	return len(ids), nil
 }
 
-// RoleRow là một vai trò của tenant kèm quyền (đã sắp). HolderCount: số nhân viên active có ít nhất một grant của
-// vai trò.
+// RoleRow là một vai trò của tenant kèm quyền (đã sắp). HolderCount: số nhân viên active ở nhóm này.
 type RoleRow struct {
 	ID          uuid.UUID
 	Key, Name   string
@@ -215,32 +155,17 @@ func ListRoles(ctx context.Context, tx pgx.Tx) ([]RoleRow, error) {
 	return out, nil
 }
 
-// roleIndex: vai trò theo khóa (để kiểm grant).
-func roleIndex(roles []RoleRow) map[string]RoleRow {
-	m := make(map[string]RoleRow, len(roles))
-	for _, r := range roles {
-		m[r.Key] = r
-	}
-	return m
-}
-
-// hasAllPermissions: mỗi quyền của role thỏa Can(actor, p, &scope). Quyền ScopeNone có hiệu lực toàn shop từ grant ở
-// bất kỳ phạm vi nào (Task 315), nên actor chỉ cần có nó ở một grant; quyền ScopeShop đòi actor có nó ở phạm vi all
-// dù gán theo kho (Task 315 lượt 2): người được gán không nhận được quyền hiệu lực nào mà actor không có.
-func hasAllPermissions(actor AuthUser, role RoleRow, scope Scope) bool {
-	return !slices.ContainsFunc(role.Permissions, func(p Permission) bool { return !Can(actor, p, &scope) })
-}
-
-// Lỗi của vai trò tự định nghĩa (Task M1-56; Q35). Dùng cùng ErrGrantExceedsActor, ErrVersionConflict, ErrInvalidInput,
+// Lỗi của nhóm quyền (Task M1-56, ADR-50). Dùng cùng ErrGrantExceedsActor, ErrVersionConflict, ErrInvalidInput,
 // ErrLocked của quản lý nhân viên. Lớp HTTP đổi sang mã ở internal/httpapi/errors.go.
 var (
-	// ErrOwnerRoleLocked: vai trò Chủ luôn đủ mọi quyền, không sửa, không lưu trữ được.
-	ErrOwnerRoleLocked = errors.New("identity: vai trò Chủ không sửa, không lưu trữ được")
-	// ErrRoleInUse: vai trò còn nhân viên active giữ, không lưu trữ được.
-	ErrRoleInUse = errors.New("identity: vai trò còn nhân viên đang giữ")
+	// ErrOwnerRoleLocked: nhóm Chủ luôn đủ mọi quyền, không sửa được; không xếp ai vào hay ra khỏi nhóm này, không khóa
+	// tài khoản chủ từ màn.
+	ErrOwnerRoleLocked = errors.New("identity: nhóm Chủ không sửa, không gán được; tài khoản chủ không khóa được")
+	// ErrRolesFixed: danh sách nhóm là cố định, không tạo hay lưu trữ nhóm.
+	ErrRolesFixed = errors.New("identity: danh sách nhóm quyền là cố định")
 	// ErrUnknownPermission: quyền không có trong Permissions.
 	ErrUnknownPermission = errors.New("identity: quyền không có trong hệ thống")
-	// ErrRoleNameTaken: đã có vai trò cùng tên (không phân biệt hoa thường, kể cả vai trò đã lưu trữ).
+	// ErrRoleNameTaken: đã có vai trò đang dùng cùng tên (không phân biệt hoa thường).
 	ErrRoleNameTaken = errors.New("identity: đã có vai trò cùng tên")
 	// ErrRoleArchived: vai trò đã lưu trữ, không sửa và không gán mới được.
 	ErrRoleArchived = errors.New("identity: vai trò đã lưu trữ")
@@ -251,8 +176,6 @@ var (
 const (
 	permRolesManage    Permission = "identity.roles.manage"
 	roleStatusArchived string     = "archived"
-	customRolePrefix              = "custom_"
-	customRoleKeyLen              = 8
 	maxRoleName                   = 100
 	maxRolePermissions            = 200
 )
@@ -263,45 +186,16 @@ type RoleInput struct {
 	Permissions []Permission
 }
 
-// RoleChange là vai trò trước và sau một lần ghi (để ghi audit). Before rỗng khi tạo.
+// RoleChange là vai trò trước và sau một lần ghi (để ghi audit).
 type RoleChange struct {
 	Before, After RoleRow
 }
 
-// CreateRole tạo vai trò tự định nghĩa (khóa "custom_" + 8 ký tự ngẫu nhiên, customized = true) trong tx của tenant
-// actor. Luật (vùng rủi ro cao), theo thứ tự: actor thiếu identity.roles.manage → ErrGrantExceedsActor; tên rỗng,
-// dài quá 100 ký tự hay có ký tự điều khiển → ErrInvalidInput; quyền lạ → ErrUnknownPermission; actor (đọc lại trong
-// transaction) thiếu một quyền ở phạm vi all → ErrGrantExceedsActor (bị khóa → ErrLocked); trùng tên →
-// ErrRoleNameTaken. Kiểm tên dưới khóa tư vấn của tenant nên hai lần tạo cùng tên cùng lúc chỉ một lần qua.
-func CreateRole(ctx context.Context, tx pgx.Tx, actor AuthUser, in RoleInput) (RoleRow, error) {
-	q := store.New(tx)
-	name, want, fresh, err := beginRoleWrite(ctx, q, actor, in)
-	if err != nil {
-		return RoleRow{}, err
-	}
-	if !canChangePermissions(fresh, nil, want) {
-		return RoleRow{}, ErrGrantExceedsActor
-	}
-	if err := q.LockRoleNames(ctx); err != nil {
-		return RoleRow{}, fmt.Errorf("khóa tên vai trò: %w", err)
-	}
-	if err := checkRoleName(ctx, tx, name, uuid.Nil); err != nil {
-		return RoleRow{}, err
-	}
-	id, err := q.InsertCustomRole(ctx, store.InsertCustomRoleParams{TenantID: actor.TenantID, Key: newRoleKey(), Name: name})
-	if err != nil {
-		return RoleRow{}, fmt.Errorf("ghi vai trò: %w", err)
-	}
-	for _, p := range want {
-		if err := q.AddRolePermission(ctx, store.AddRolePermissionParams{TenantID: actor.TenantID, RoleID: id, Permission: string(p)}); err != nil {
-			return RoleRow{}, fmt.Errorf("ghi quyền %s của vai trò: %w", p, err)
-		}
-	}
-	return getRole(ctx, tx, id)
-}
-
 // UpdateRole đặt tên và bộ quyền của roleID khi version còn khớp; version tăng 1, customized = true (EnsureDefaultRoles
-// không thêm lại quyền đã gỡ khỏi vai trò mẫu). Luật như CreateRole, cộng: không có vai trò → ErrRoleNotFound; vai trò
+// không thêm lại quyền đã gỡ khỏi vai trò mẫu). Luật (vùng rủi ro cao): actor thiếu identity.roles.manage →
+// ErrGrantExceedsActor; tên rỗng, dài quá 100 ký tự hay có ký tự điều khiển → ErrInvalidInput; quyền lạ →
+// ErrUnknownPermission; actor vừa bị khóa → ErrLocked; trùng tên vai trò đang dùng → ErrRoleNameTaken (kiểm dưới khóa tư
+// vấn của tenant); không có vai trò → ErrRoleNotFound; vai trò
 // owner → ErrOwnerRoleLocked; đã lưu trữ → ErrRoleArchived; version khác → ErrVersionConflict; mọi quyền thêm vào hay gỡ
 // khỏi vai trò phải có ở actor phạm vi all → ErrGrantExceedsActor (nên không ai tự nâng quyền bằng cách sửa vai trò
 // mình giữ; gỡ quyền lạ còn sót trong database thì không cần). Khóa: tư vấn tên → dòng roles FOR UPDATE →
@@ -349,43 +243,7 @@ func UpdateRole(ctx context.Context, tx pgx.Tx, actor AuthUser, roleID uuid.UUID
 	return RoleChange{Before: before, After: after}, nil
 }
 
-// ArchiveRole lưu trữ roleID khi version còn khớp và không còn nhân viên active nào giữ (ErrRoleInUse); version tăng 1.
-// Vai trò đã lưu trữ không gán mới được (ReplaceGrants → ErrRoleArchived) và không cho quyền (LoadUser bỏ qua).
-// Lưu trữ gỡ mọi quyền của vai trò khỏi người còn giữ (bị khóa), nên actor phải có mọi quyền đó ở phạm vi all như khi
-// gỡ quyền (ErrGrantExceedsActor). Lỗi khác như UpdateRole. Khóa dòng roles FOR UPDATE rồi đếm người giữ (không khóa
-// users): lần gán chạy cùng lúc khóa dòng vai trò FOR SHARE, nên hoặc chờ lưu trữ xong rồi thấy archived, hoặc đã
-// commit trước và được đếm.
-func ArchiveRole(ctx context.Context, tx pgx.Tx, actor AuthUser, roleID uuid.UUID, version int64) (RoleChange, error) {
-	q := store.New(tx)
-	fresh, err := checkRolesManager(ctx, q, actor)
-	if err != nil {
-		return RoleChange{}, err
-	}
-	before, err := lockRole(ctx, tx, q, roleID, version)
-	if err != nil {
-		return RoleChange{}, err
-	}
-	if !canChangePermissions(fresh, before.Permissions, nil) {
-		return RoleChange{}, ErrGrantExceedsActor
-	}
-	holders, err := q.CountActiveHolders(ctx, roleID)
-	if err != nil {
-		return RoleChange{}, fmt.Errorf("đếm người giữ vai trò: %w", err)
-	}
-	if holders > 0 {
-		return RoleChange{}, ErrRoleInUse
-	}
-	if _, err := q.ArchiveRoleRow(ctx, roleID); err != nil {
-		return RoleChange{}, fmt.Errorf("lưu trữ vai trò: %w", err)
-	}
-	after, err := getRole(ctx, tx, roleID)
-	if err != nil {
-		return RoleChange{}, err
-	}
-	return RoleChange{Before: before, After: after}, nil
-}
-
-// beginRoleWrite: phần đầu chung của tạo và sửa vai trò — quyền identity.roles.manage, chuẩn hóa đầu vào, quyền của
+// beginRoleWrite: phần đầu của sửa vai trò — quyền identity.roles.manage, chuẩn hóa đầu vào, quyền của
 // actor đọc lại trong transaction.
 func beginRoleWrite(ctx context.Context, q *store.Queries, actor AuthUser, in RoleInput) (string, []Permission, AuthUser, error) {
 	if !Can(actor, permRolesManage, nil) {
@@ -418,7 +276,7 @@ func checkRolesManager(ctx context.Context, q *store.Queries, actor AuthUser) (A
 	if u.Status != statusActive {
 		return AuthUser{}, ErrLocked
 	}
-	fresh, err := freshGrants(ctx, q, actor)
+	fresh, err := withAccess(ctx, q, actor)
 	if err != nil {
 		return AuthUser{}, err
 	}
@@ -451,25 +309,31 @@ func lockRole(ctx context.Context, tx pgx.Tx, q *store.Queries, roleID uuid.UUID
 
 // getRole đọc một vai trò (kèm quyền, số người giữ) theo mã; không có → ErrRoleNotFound.
 func getRole(ctx context.Context, tx pgx.Tx, roleID uuid.UUID) (RoleRow, error) {
+	return findRole(ctx, tx, ErrRoleNotFound, func(r RoleRow) bool { return r.ID == roleID })
+}
+
+// findRole đọc vai trò đầu tiên thỏa match; không có → missing.
+func findRole(ctx context.Context, tx pgx.Tx, missing error, match func(RoleRow) bool) (RoleRow, error) {
 	roles, err := ListRoles(ctx, tx)
 	if err != nil {
 		return RoleRow{}, err
 	}
-	i := slices.IndexFunc(roles, func(r RoleRow) bool { return r.ID == roleID })
+	i := slices.IndexFunc(roles, match)
 	if i < 0 {
-		return RoleRow{}, ErrRoleNotFound
+		return RoleRow{}, missing
 	}
 	return roles[i], nil
 }
 
-// checkRoleName: không vai trò nào khác except có cùng tên (không phân biệt hoa thường; tính cả vai trò đã lưu trữ).
+// checkRoleName: không vai trò đang dùng nào khác except có cùng tên (không phân biệt hoa thường). Vai trò đã lưu trữ
+// không tính: vai trò Kế toán của mô hình cũ trùng tên nhóm Kế toán.
 func checkRoleName(ctx context.Context, tx pgx.Tx, name string, except uuid.UUID) error {
 	roles, err := ListRoles(ctx, tx)
 	if err != nil {
 		return err
 	}
 	for _, r := range roles {
-		if r.ID != except && strings.EqualFold(strings.TrimSpace(r.Name), name) {
+		if r.ID != except && r.Status != roleStatusArchived && strings.EqualFold(strings.TrimSpace(r.Name), name) {
 			return ErrRoleNameTaken
 		}
 	}
@@ -510,11 +374,6 @@ func canChangePermissions(actor AuthUser, before, after []Permission) bool {
 		}
 	}
 	return true
-}
-
-// newRoleKey: "custom_" + 8 ký tự [a-z0-9] từ crypto/rand.
-func newRoleKey() string {
-	return customRolePrefix + strings.ToLower(rand.Text()[:customRoleKeyLen])
 }
 
 // PermissionInfo mô tả một quyền cho màn soạn vai trò: nhóm, nhãn tiếng Việt và loại phạm vi ("none": toàn shop từ
@@ -631,6 +490,20 @@ func permissionLabels() map[Permission][3]string {
 	maps.Copy(labels, splitStockPermissionLabels())
 	return labels
 }
+
+// targetTypes là đích của từng quyền theo đích (warehouse, page), lấy từ bảng nhãn một lần.
+var targetTypes = sync.OnceValue(func() map[Permission]string { //nolint:gochecknoglobals // bảng hằng dựng một lần
+	out := map[Permission]string{}
+	for p, l := range permissionLabels() {
+		if l[2] != "" {
+			out[p] = l[2]
+		}
+	}
+	return out
+})
+
+// targetType trả đích của quyền p: ScopeWarehouse, ScopePage; rỗng khi p không kiểm theo đích.
+func targetType(p Permission) string { return targetTypes()[p] }
 
 // reportPermissionLabels là nhãn của quyền báo cáo, xuất tệp.
 func reportPermissionLabels() map[Permission][3]string {

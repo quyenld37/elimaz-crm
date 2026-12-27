@@ -4,12 +4,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { PackageX } from "lucide-react";
 import { toast } from "sonner";
-import { getOrder, requestShipmentReturn, syncShipment, type Order } from "../../api";
+import { getOrder, requestShipmentReturn, searchVariants, syncShipment, type Order } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ErrorBlock } from "../../shared/khung";
+import { ErrorBlock, PERM, usePerms } from "../../shared/khung";
 import { SHIPMENT_TOPIC } from "../shipping/useShipment";
 import { CancelOrder } from "./CancelOrder";
 import { DeleteOrder } from "./DeleteOrder";
@@ -66,6 +66,7 @@ export function useOrderJobs(
   dialogs: ReactNode;
 } {
   const qc = useQueryClient();
+  const { can } = usePerms();
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ key: DialogKey; id: string } | null>(null);
   const write = useWriteAction(sendAct);
@@ -126,8 +127,9 @@ export function useOrderJobs(
       case "copy":
         now(
           id,
-          unwrap(getOrder({ path: { id } })).then((o) => {
-            onCopy(copyDraft(o));
+          unwrap(getOrder({ path: { id } })).then(async (o) => {
+            const keep = { discount: can(PERM.orderDiscount), price: can(PERM.orderPrice) };
+            onCopy(copyDraft(o, keep, keep.price ? undefined : await listPrices(o.items)));
           }),
         );
         return;
@@ -176,6 +178,13 @@ export function useOrderJobs(
       </LoadOrder>
     ),
   };
+}
+
+/** Giá niêm yết hiện tại của các món, theo variantId. */
+async function listPrices(items: Order["items"]): Promise<ReadonlyMap<string, number>> {
+  const skus = [...new Set(items.map((i) => i.sku))];
+  const hits = await Promise.all(skus.map((q) => unwrap(searchVariants({ query: { q, limit: 50 } }))));
+  return new Map(hits.flat().map((h) => [h.variantId, h.price]));
 }
 
 /** Hộp cần đơn đầy đủ (version, món): đọc xong mới mở; đọc lỗi thì báo. */

@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/identity/internal/store"
 	"elimaz.com.vn/crm/internal/platform/db"
@@ -30,7 +31,7 @@ const statusActive = "active"
 // NormalizeEmail đưa email về dạng khóa định tuyến: bỏ khoảng trắng hai đầu, chữ thường.
 func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
 
-// LoadUser tìm tenant của email (tenancy.Resolve "staff_email"), rồi trong ngữ cảnh tenant đó nạp user và mọi grant.
+// LoadUser tìm tenant của email (tenancy.Resolve "staff_email"), rồi trong ngữ cảnh tenant đó nạp user và quyền hiệu lực.
 // Trạng thái đọc ở mỗi lần gọi (không đệm), nên khóa tài khoản có hiệu lực ngay ở yêu cầu kế tiếp. Lỗi:
 // ErrUnknownUser, ErrLocked, hoặc lỗi database (có thể bọc db.ErrRetryLater). Lỗi không mang email.
 func LoadUser(ctx context.Context, d *db.DB, email string) (AuthUser, error) {
@@ -58,13 +59,9 @@ func LoadUser(ctx context.Context, d *db.DB, email string) (AuthUser, error) {
 		if row.Status != statusActive {
 			return ErrLocked
 		}
-		grants, err := userGrants(ctx, q, row.ID)
-		if err != nil {
-			return err
-		}
 		// Gán trọn ở cuối: fn có thể chạy lại (RetryTx), không cộng dồn.
-		u = AuthUser{UserID: row.ID, TenantID: tenantID, Email: row.Email, Grants: grants, Kind: KindStaff}
-		return nil
+		u, err = withAccess(ctx, q, AuthUser{UserID: row.ID, TenantID: tenantID, Email: row.Email, Kind: KindStaff})
+		return err
 	})
 	if err != nil {
 		return AuthUser{}, err //nolint:wrapcheck // lỗi sentinel của gói hoặc lỗi đã bọc ở trên
@@ -88,28 +85,44 @@ func LoadUserByID(ctx context.Context, tx pgx.Tx, id uuid.UUID) (AuthUser, error
 	if row.Status != statusActive {
 		return AuthUser{}, ErrLocked
 	}
-	grants, err := userGrants(ctx, q, row.ID)
-	if err != nil {
-		return AuthUser{}, err
-	}
-	return AuthUser{UserID: row.ID, TenantID: row.TenantID, Email: row.Email, Grants: grants, Kind: KindStaff}, nil
+	return withAccess(ctx, q, AuthUser{UserID: row.ID, TenantID: row.TenantID, Email: row.Email, Kind: KindStaff})
 }
 
-// userGrants đọc cặp (quyền, phạm vi) của user qua mọi vai trò còn active.
-func userGrants(ctx context.Context, q *store.Queries, userID uuid.UUID) ([]Grant, error) {
-	rows, err := q.ListUserGrants(ctx, userID)
+// withAccess trả u kèm quyền hiệu lực và kho đọc lúc gọi (view identity.staff_permissions_v, ADR-50).
+func withAccess(ctx context.Context, q *store.Queries, u AuthUser) (AuthUser, error) {
+	rows, err := q.ListUserPermissions(ctx, u.UserID)
 	if err != nil {
-		return nil, fmt.Errorf("đọc quyền của nhân viên: %w", err)
+		return AuthUser{}, fmt.Errorf("đọc quyền của nhân viên: %w", err)
 	}
-	grants := make([]Grant, 0, len(rows))
+	u.Grants = make([]Grant, 0, len(rows))
 	for _, r := range rows {
-		grants = append(grants, Grant{Permission: Permission(r.Permission), Scope: Scope{Type: r.ScopeType, ID: r.ScopeID}})
+		u.WarehouseIDs = r.WarehouseIds
+		u.Grants = append(u.Grants, grantsOf(Permission(r.Permission), r.WarehouseIds, r.PageIds)...)
 	}
-	return grants, nil
+	return u, nil
+}
+
+// grantsOf trả grant của một quyền hiệu lực: quyền theo đích kho ở từng kho được giao, quyền theo đích Page ở từng Page
+// được giao, mọi quyền khác ở toàn shop. Danh sách nil: không giới hạn.
+func grantsOf(p Permission, warehouses []uuid.UUID, pages []string) []Grant {
+	var out []Grant
+	switch target := targetType(p); {
+	case target == ScopeWarehouse && warehouses != nil:
+		for _, id := range warehouses {
+			out = append(out, Grant{Permission: p, Scope: Scope{Type: ScopeWarehouse, ID: id.String()}})
+		}
+	case target == ScopePage && pages != nil:
+		for _, id := range pages {
+			out = append(out, Grant{Permission: p, Scope: Scope{Type: ScopePage, ID: id}})
+		}
+	default:
+		out = append(out, Grant{Permission: p, Scope: Scope{Type: ScopeAll}})
+	}
+	return out
 }
 
 // SeedOwner (lệnh crm seed-dev, chạy bằng chủ bảng) dựng vai trò mẫu của tenant (EnsureDefaultRoles; owner có mọi
-// quyền của Permissions), user theo email và grant owner phạm vi all. Chạy lại được: không thêm dòng trùng. Không tạo
+// quyền của Permissions), user theo email và xếp vào nhóm owner toàn shop. Chạy lại được: không thêm dòng trùng. Không tạo
 // định tuyến email → tenant (bảng của platform: tenancy.AddRoute).
 func SeedOwner(ctx context.Context, owner *db.DB, tenantID uuid.UUID, email string) error {
 	key := NormalizeEmail(email)
@@ -118,7 +131,7 @@ func SeedOwner(ctx context.Context, owner *db.DB, tenantID uuid.UUID, email stri
 	}
 	err := tenancy.WithTenant(ctx, owner, tenantID, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		// Thứ tự khóa ADR-46 nhóm 2: users → roles → role_permissions → user_role_grants.
+		// Thứ tự khóa ADR-46 nhóm 2: users → roles → role_permissions → staff_access.
 		userID, err := q.UpsertUser(ctx, store.UpsertUserParams{TenantID: tenantID, Email: key, DisplayName: key})
 		if err != nil {
 			return fmt.Errorf("ghi user: %w", err)
@@ -130,8 +143,8 @@ func SeedOwner(ctx context.Context, owner *db.DB, tenantID uuid.UUID, email stri
 		if err != nil {
 			return fmt.Errorf("đọc vai trò owner: %w", err)
 		}
-		if err := q.AddUserRoleGrant(ctx, store.AddUserRoleGrantParams{
-			TenantID: tenantID, UserID: userID, RoleID: role.ID, ScopeType: ScopeAll, ScopeID: "",
+		if err := q.PutStaffAccess(ctx, store.PutStaffAccessParams{
+			TenantID: tenantID, UserID: userID, RoleID: pgtype.UUID{Bytes: role.ID, Valid: true},
 		}); err != nil {
 			return fmt.Errorf("gán vai trò owner: %w", err)
 		}

@@ -95,7 +95,7 @@ export function ProductDetail(p: ProductDetailProps) {
           <h2 className="line-clamp-2 text-base font-semibold">{data?.name ?? "Chi tiết sản phẩm"}</h2>
           {data !== undefined && chip !== undefined && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs break-all text-foreground-mid tabular-nums">{data.code}</span>
+              <span className="text-xs wrap-anywhere text-foreground-mid tabular-nums">{data.code}</span>
               <StatusBadge hue={chip.hue}>{chip.label}</StatusBadge>
             </div>
           )}

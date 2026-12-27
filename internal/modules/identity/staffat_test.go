@@ -12,8 +12,8 @@ import (
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
-// StaffWithPermissionAt (Task 160): nhân viên active có quyền ở phạm vi all hoặc đúng Page; Page khác, bị khóa, vai
-// trò lưu trữ, quyền khác, tenant khác → không có; sắp theo tên hiển thị.
+// StaffWithPermissionAt (Task 160): nhân viên active có quyền ở phạm vi all hoặc đúng Page; Page khác, bị khóa, mất
+// quyền, nhóm đã lưu trữ, quyền khác, tenant khác → không có; sắp theo tên hiển thị.
 func TestStaffWithPermissionAt(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
@@ -31,10 +31,13 @@ func TestStaffWithPermissionAt(t *testing.T) {
 	mk(a, "d-reply@elimaz.test", []string{"conversation.reply"}, "page", page.String())
 	locked := mk(a, "e-locked@elimaz.test", read, "page", page.String())
 	s.SetStatus(t, a, locked, "locked")
-	archived := mk(a, "f-archived@elimaz.test", read, "page", page.String())
+	s.RevokeAll(t, a, mk(a, "f-revoked@elimaz.test", read, "page", page.String()))
+	archived := s.User(t, a, "f-archived@elimaz.test", "active")
 	s.Exec(t, a, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `UPDATE identity.roles SET status = 'archived' WHERE id IN
-			(SELECT role_id FROM identity.user_role_grants WHERE user_id = $1)`, archived)
+		_, err := tx.Exec(t.Context(), `WITH r AS (INSERT INTO identity.roles (tenant_id, key, name, status)
+				VALUES ($1, 'cu', 'Nhóm cũ', 'archived') RETURNING id),
+			p AS (INSERT INTO identity.role_permissions (tenant_id, role_id, permission) SELECT $1, id, $3 FROM r)
+			INSERT INTO identity.staff_access (tenant_id, user_id, role_id) SELECT $1, $2, id FROM r`, a, archived, read[0])
 		return err //nolint:wrapcheck // test
 	})
 	mk(b, "g-tenant-b@elimaz.test", read, "all", "")

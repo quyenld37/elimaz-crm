@@ -1,0 +1,583 @@
+id	parent_id	level	name	state	key	with	default_for
+san-pham		1	Sản phẩm				
+san-pham/quan-ly-san-pham	san-pham	2	Quản lý sản phẩm				
+san-pham/quan-ly-san-pham/danh-sach-san-pham	san-pham/quan-ly-san-pham	3	Danh sách sản phẩm	ready	catalog.read		controller reconciler accounting store_manager cashier cs_lead cs purchaser sales stock_keeper stock_staff director vendor
+san-pham/quan-ly-san-pham/xuat-du-lieu-danh-sach-san-pham	san-pham/quan-ly-san-pham	3	Xuất dữ liệu danh sách sản phẩm	locked			controller director
+san-pham/quan-ly-san-pham/them-san-pham	san-pham/quan-ly-san-pham	3	Thêm sản phẩm	ready	catalog.create		controller accounting stock_keeper stock_staff director
+san-pham/quan-ly-san-pham/sua-san-pham	san-pham/quan-ly-san-pham	3	Sửa sản phẩm	ready	catalog.update	catalog.manage	controller reconciler stock_keeper stock_staff director
+san-pham/quan-ly-san-pham/xoa-san-pham	san-pham/quan-ly-san-pham	3	Xóa sản phẩm	ready	catalog.delete		controller director
+san-pham/quan-ly-san-pham/xoa-anh-san-pham	san-pham/quan-ly-san-pham	3	Xóa ảnh sản phẩm	ready	catalog.image.delete		controller director
+san-pham/quan-ly-san-pham/upload-anh-san-pham	san-pham/quan-ly-san-pham	3	Upload ảnh sản phẩm	ready	catalog.image.upload	files.upload	controller
+san-pham/quan-ly-san-pham/doi-trang-thai-san-pham	san-pham/quan-ly-san-pham	3	Đổi trạng thái sản phẩm	ready	catalog.status	catalog.manage	controller accounting store_manager stock_keeper director
+san-pham/quan-ly-san-pham/sua-thong-tin-tren-website	san-pham/quan-ly-san-pham	3	Sửa thông tin trên website	locked			controller director
+san-pham/quan-ly-san-pham/san-pham-ton-kho	san-pham/quan-ly-san-pham	3	Sản phẩm tồn kho	ready	inventory.balance.read	inventory.read	controller reconciler store_manager cashier cs_lead stock_keeper stock_staff director
+san-pham/quan-ly-san-pham/thoi-gian-luu-kho	san-pham/quan-ly-san-pham	3	Thời gian lưu kho	locked			controller reconciler accounting cs_lead purchaser stock_keeper stock_staff director
+san-pham/quan-ly-san-pham/xem-gia-nhap-san-pham	san-pham/quan-ly-san-pham	3	Xem giá nhập sản phẩm	ready	catalog.cost.read		purchaser stock_keeper director
+san-pham/quan-ly-san-pham/xem-gia-si	san-pham/quan-ly-san-pham	3	Xem giá sỉ	locked			reconciler accounting store_manager cs_lead stock_staff director
+san-pham/quan-ly-san-pham/chia-san-pham-theo-thuoc-tinh	san-pham/quan-ly-san-pham	3	Chia sản phẩm theo thuộc tính	locked			controller accounting stock_keeper director
+san-pham/quan-ly-san-pham/chi-tiet-san-pham	san-pham/quan-ly-san-pham	3	Chi tiết sản phẩm	ready	catalog.detail	catalog.read	controller stock_keeper director
+san-pham/quan-ly-san-pham/san-pham-chi-nhanh	san-pham/quan-ly-san-pham	3	Sản phẩm chi nhánh	locked			controller director
+san-pham/quan-ly-san-pham/log-sua-xoa-san-pham	san-pham/quan-ly-san-pham	3	Log sửa xóa sản phẩm	locked			
+san-pham/quan-ly-san-pham/gan-nhan-san-pham	san-pham/quan-ly-san-pham	3	Gắn nhãn sản phẩm	locked			controller
+san-pham/quan-ly-imei	san-pham	2	Quản lý imei				
+san-pham/in-ma-vach-san-pham	san-pham	2	In mã vạch sản phẩm				
+san-pham/in-ma-vach-san-pham/in-ma-vach-san-pham	san-pham/in-ma-vach-san-pham	3	In mã vạch sản phẩm	locked			controller cs_lead stock_staff director
+san-pham/tag	san-pham	2	Tag				
+san-pham/thuoc-tinh-san-pham	san-pham	2	Thuộc tính sản phẩm				
+san-pham/thuoc-tinh-san-pham/danh-sach-thuoc-tinh	san-pham/thuoc-tinh-san-pham	3	Danh sách thuộc tính	ready	catalog.attribute.manage		controller cs_lead
+san-pham/thuoc-tinh-san-pham/gia-tri-thuoc-tinh	san-pham/thuoc-tinh-san-pham	3	Giá trị thuộc tính	ready	catalog.attribute_value.manage		controller cs_lead
+san-pham/thuoc-tinh-san-pham/nhom-thuoc-tinh	san-pham/thuoc-tinh-san-pham	3	Nhóm thuộc tính	locked			controller cs_lead
+san-pham/lo-san-pham	san-pham	2	Lô sản phẩm				
+san-pham/lo-san-pham/danh-sach-lo-san-pham	san-pham/lo-san-pham	3	Danh sách Lô sản phẩm	locked			controller cs_lead
+san-pham/lo-san-pham/them-lo-san-pham	san-pham/lo-san-pham	3	Thêm Lô sản phẩm	locked			controller cs_lead
+san-pham/lo-san-pham/sua-lo-san-pham	san-pham/lo-san-pham	3	Sửa Lô sản phẩm	locked			controller cs_lead
+san-pham/lo-san-pham/xoa-lo-san-pham	san-pham/lo-san-pham	3	Xóa Lô sản phẩm	locked			
+san-pham/thuong-hieu-san-pham	san-pham	2	Thương hiệu sản phẩm				
+san-pham/thuong-hieu-san-pham/quan-ly-thuong-hieu-san-pham	san-pham/thuong-hieu-san-pham	3	Quản lý thương hiệu sản phẩm	locked			controller cs_lead
+kho-hang		1	Kho hàng				
+kho-hang/phieu-xnk	kho-hang	2	Phiếu XNK				
+kho-hang/phieu-xnk/danh-sach-phieu-xnk	kho-hang/phieu-xnk	3	Danh sách phiếu XNK	ready	inventory.documents.read	inventory.read	controller stock_keeper
+kho-hang/phieu-xnk/xuat-excel-danh-sach-phieu-xnk	kho-hang/phieu-xnk	3	Xuất excel danh sách phiếu XNK	locked			controller stock_keeper
+kho-hang/phieu-xnk/chi-tiet-hoa-don-xuat-nhap-kho	kho-hang/phieu-xnk	3	Chi tiết hóa đơn xuất nhập kho	ready	inventory.documents.detail	inventory.read	controller stock_keeper
+kho-hang/phieu-xnk/chi-tiet-phieu-xnk	kho-hang/phieu-xnk	3	Chi tiết phiếu XNK	locked			controller stock_keeper
+kho-hang/phieu-xnk/sua-hoa-don-xnk	kho-hang/phieu-xnk	3	Sửa hóa đơn XNK	ready	inventory.documents.update	inventory.read inventory.documents.post	controller stock_keeper
+kho-hang/phieu-xnk/sua-ghi-chu-hoa-don-phieu-xnk	kho-hang/phieu-xnk	3	Sửa ghi chú hóa đơn / phiếu XNK	ready	inventory.documents.note	inventory.read inventory.documents.post	controller stock_keeper
+kho-hang/phieu-xnk/them-phieu-tra-nha-cung-cap	kho-hang/phieu-xnk	3	Thêm phiếu trả nhà cung cấp	ready	inventory.supplier_return.create	inventory.read inventory.documents.create inventory.documents.post	controller stock_keeper
+kho-hang/phieu-xnk/gan-nhan-cho-hoa-don-xnk	kho-hang/phieu-xnk	3	Gắn nhãn cho hóa đơn XNK	locked			controller stock_keeper
+kho-hang/phieu-xnk/them-phieu-nhap-nha-cung-cap	kho-hang/phieu-xnk	3	Thêm phiếu nhập nhà cung cấp	ready	inventory.receipt.create	inventory.read inventory.documents.create inventory.documents.post	controller stock_keeper
+kho-hang/phieu-xnk/xoa-phieu-xnk	kho-hang/phieu-xnk	3	Xóa phiếu XNK	ready	inventory.documents.delete	inventory.read	
+kho-hang/phieu-xnk/in-cac-phieu-xnk-da-chon	kho-hang/phieu-xnk	3	In các phiếu xnk đã chọn	locked			controller stock_keeper
+kho-hang/phieu-xnk/sua-vat-xnk	kho-hang/phieu-xnk	3	Sửa VAT XNK	locked			controller stock_keeper
+kho-hang/phieu-xnk/hien-thi-so-dien-thoai-khach-hang-trang-danh-sach-phieu-xnk	kho-hang/phieu-xnk	3	Hiển thị số điện thoại khách hàng trang danh sách phiếu XNK	locked			controller stock_keeper
+kho-hang/san-pham-xnk	kho-hang	2	Sản phẩm XNK				
+kho-hang/san-pham-xnk/sua-nhap-xuat-kho	kho-hang/san-pham-xnk	3	Sửa nhập/xuất kho	ready	inventory.supplier_documents.update	inventory.read inventory.documents.post	controller
+kho-hang/san-pham-xnk/danh-sach-san-pham-xnk	kho-hang/san-pham-xnk	3	Danh sách sản phẩm XNK	ready	inventory.move_lines.read	inventory.read	controller
+kho-hang/san-pham-xnk/sua-san-pham-xnk	kho-hang/san-pham-xnk	3	Sửa sản phẩm XNK	ready	inventory.move_lines.update	inventory.read inventory.documents.post	controller
+kho-hang/san-pham-xnk/xoa-san-pham-xnk	kho-hang/san-pham-xnk	3	Xóa sản phẩm XNK	ready	inventory.move_lines.delete	inventory.read inventory.documents.post	
+kho-hang/san-pham-xnk/xuat-excel-danh-sach-san-pham-xnk	kho-hang/san-pham-xnk	3	Xuất Excel danh sách sản phẩm XNK	locked			controller
+kho-hang/san-pham-ton-kho	kho-hang	2	Sản phẩm tồn kho				
+kho-hang/san-pham-ton-kho/danh-sach-hang-loi	kho-hang/san-pham-ton-kho	3	Danh sách hàng lỗi	locked			controller store_manager cs_lead purchaser stock_keeper stock_staff director
+kho-hang/san-pham-ton-kho/nhap-ton-kho-bi-loi	kho-hang/san-pham-ton-kho	3	Nhập tồn kho bị lỗi	locked			controller store_manager stock_keeper stock_staff director
+kho-hang/san-pham-ton-kho/xoa-ton-kho-bi-loi	kho-hang/san-pham-ton-kho	3	Xóa tồn kho bị lỗi	locked			controller store_manager stock_keeper stock_staff director
+kho-hang/san-pham-ton-kho/xem-ton-kho-dn-ban-khi-ban-giua-2-doanh-nghiep	kho-hang/san-pham-ton-kho	3	Xem tồn kho dn bán khi bán giữa 2 doanh nghiệp	locked			controller store_manager stock_keeper
+kho-hang/san-pham-ton-kho/danh-sach-yeu-cau-xuat-ban-giua-2-doanh-nghiep	kho-hang/san-pham-ton-kho	3	Danh sách yêu cầu xuất bán giữa 2 doanh nghiệp	locked			controller store_manager stock_keeper
+kho-hang/san-pham-ton-kho/chi-tiet-yeu-cau-xuat-ban-giua-2-doanh-nghiep	kho-hang/san-pham-ton-kho	3	Chi tiết yêu cầu xuất bán giữa 2 doanh nghiệp	locked			controller store_manager stock_keeper
+kho-hang/yeu-cau-xnk	kho-hang	2	Yêu cầu XNK				
+kho-hang/yeu-cau-xnk/phieu-yeu-cau-xnk	kho-hang/yeu-cau-xnk	3	Phiếu yêu cầu XNK	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/chi-tiet-phieu-yeu-cau-xnk	kho-hang/yeu-cau-xnk	3	Chi tiết phiếu yêu cầu XNK	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/sua-phieu-yeu-cau-xnk	kho-hang/yeu-cau-xnk	3	Sửa phiếu yêu cầu XNK	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/san-pham-yeu-cau-xnk	kho-hang/yeu-cau-xnk	3	Sản phẩm yêu cầu XNK	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/xoa-san-pham-yeu-cau-xnk	kho-hang/yeu-cau-xnk	3	Xóa sản phẩm yêu cầu XNK	locked			
+kho-hang/yeu-cau-xnk/them-yeu-cau-xnk-tu-nha-cung-cap	kho-hang/yeu-cau-xnk	3	Thêm yêu cầu XNK từ nhà cung cấp	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/them-yeu-cau-xnk-ban-si	kho-hang/yeu-cau-xnk	3	Thêm yêu cầu XNK bán sỉ	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/them-phieu-yeu-cau-xnk-ban-le	kho-hang/yeu-cau-xnk	3	Thêm phiếu yêu cầu XNK bán lẻ	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/them-phieu-yeu-cau-xnk-khac	kho-hang/yeu-cau-xnk	3	Thêm phiếu yêu cầu XNK khác	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/duyet-xnk-ban-si-nhap	kho-hang/yeu-cau-xnk	3	Duyệt XNK bán sỉ nháp	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/duyet-xnk-ban-le-nhap	kho-hang/yeu-cau-xnk	3	Duyệt XNK bán lẻ nháp	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/duyet-phieu-yeu-cau-xnk-khac	kho-hang/yeu-cau-xnk	3	Duyệt phiếu yêu cầu XNK khác	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/them-phieu-yeu-cau-xuat-ban-giua-2-doanh-nghiep	kho-hang/yeu-cau-xnk	3	Thêm phiếu yêu cầu xuất bán giữa 2 doanh nghiệp	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/duyet-phieu-yeu-cau-xuat-ban-giua-2-doanh-nghiep	kho-hang/yeu-cau-xnk	3	Duyệt phiếu yêu cầu xuất bán giữa 2 doanh nghiệp	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/xac-nhan-yeu-cau-ban-le	kho-hang/yeu-cau-xnk	3	Xác nhận yêu cầu bán lẻ	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/xac-nhan-yeu-cau-ban-si	kho-hang/yeu-cau-xnk	3	Xác nhận yêu cầu bán sỉ	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/duyet-phieu-yeu-cau-xnk	kho-hang/yeu-cau-xnk	3	Duyệt phiếu yêu cầu XNK	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/huy-phieu-xnk-nhap	kho-hang/yeu-cau-xnk	3	Hủy phiếu XNK nháp	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/xoa-phieu-xnk-nhap	kho-hang/yeu-cau-xnk	3	Xóa phiếu XNK nháp	locked			stock_keeper
+kho-hang/yeu-cau-xnk/cap-nhat-ghi-chu-phieu-xnk-nhap	kho-hang/yeu-cau-xnk	3	Cập nhật ghi chú phiếu XNK nháp	locked			controller stock_keeper
+kho-hang/yeu-cau-xnk/gop-phieu-xnk-nhap	kho-hang/yeu-cau-xnk	3	Gộp phiếu XNK nháp	locked			controller stock_keeper
+kho-hang/chuyen-kho	kho-hang	2	Chuyển kho				
+kho-hang/chuyen-kho/phieu-xuat-nhap-chuyen-kho	kho-hang/chuyen-kho	3	Phiếu xuất nhập chuyển kho	locked			controller stock_keeper
+kho-hang/chuyen-kho/xuat-excel-phieu-xuat-nhap-chuyen-kho	kho-hang/chuyen-kho	3	Xuất excel phiếu xuất nhập chuyển kho	locked			controller stock_keeper
+kho-hang/chuyen-kho/them-phieu-chuyen-kho	kho-hang/chuyen-kho	3	Thêm phiếu chuyển kho	locked			controller stock_keeper
+kho-hang/chuyen-kho/phieu-chuyen-kho-nhap	kho-hang/chuyen-kho	3	Phiếu chuyển kho nháp	locked			controller stock_keeper
+kho-hang/chuyen-kho/them-phieu-chuyen-kho-nhap	kho-hang/chuyen-kho	3	Thêm phiếu chuyển kho nháp	locked			controller stock_keeper
+kho-hang/chuyen-kho/chi-tiet-phieu-chuyen-kho-nhap	kho-hang/chuyen-kho	3	Chi tiết phiếu chuyển kho nháp	locked			controller stock_keeper
+kho-hang/chuyen-kho/sua-phieu-chuyen-kho-nhap	kho-hang/chuyen-kho	3	Sửa phiếu chuyển kho nháp	locked			controller stock_keeper
+kho-hang/chuyen-kho/duyet-phieu-chuyen-kho	kho-hang/chuyen-kho	3	Duyệt phiếu chuyển kho	locked			controller stock_keeper
+kho-hang/chuyen-kho/xac-nhan-phieu-chuyen-kho	kho-hang/chuyen-kho	3	Xác nhận phiếu chuyển kho	locked			controller stock_keeper
+kho-hang/chuyen-kho/phan-phoi-theo-ty-le	kho-hang/chuyen-kho	3	Phân phối theo tỷ lệ	locked			controller stock_keeper
+kho-hang/quan-ly-kiem-kho	kho-hang	2	Quản lý kiểm kho				
+kho-hang/quan-ly-kiem-kho/danh-sach-phieu-kiem-kho	kho-hang/quan-ly-kiem-kho	3	Danh sách phiếu kiểm kho	ready	inventory.stocktake.read	inventory.read	controller reconciler accounting store_manager cs_lead stock_keeper stock_staff director
+kho-hang/quan-ly-kiem-kho/tao-phieu-bu-tru-kiem-kho	kho-hang/quan-ly-kiem-kho	3	Tạo phiếu bù trừ kiểm kho	ready	inventory.stocktake.apply		controller store_manager cs_lead stock_keeper stock_staff director
+kho-hang/quan-ly-kiem-kho/them-phieu-kiem-kho	kho-hang/quan-ly-kiem-kho	3	Thêm phiếu kiểm kho	ready	inventory.stocktake		controller reconciler store_manager cs_lead stock_keeper stock_staff director
+kho-hang/quan-ly-kiem-kho/bao-cao-kiem-kho	kho-hang/quan-ly-kiem-kho	3	Báo cáo kiểm kho	locked			controller accounting store_manager cs_lead stock_keeper stock_staff director
+kho-hang/quan-ly-kiem-kho/tim-san-pham-thieu	kho-hang/quan-ly-kiem-kho	3	Tìm sản phẩm thiếu	locked			controller reconciler store_manager cs_lead stock_keeper stock_staff director
+kho-hang/quan-ly-kiem-kho/xoa-phieu-kiem-kho	kho-hang/quan-ly-kiem-kho	3	Xóa phiếu kiểm kho	locked			stock_keeper stock_staff director
+kho-hang/quan-ly-kiem-kho/gop-phieu-kiem-kho	kho-hang/quan-ly-kiem-kho	3	Gộp phiếu kiểm kho	locked			stock_keeper stock_staff director
+kho-hang/quan-ly-kiem-kho/danh-sach-san-pham-kiem-kho	kho-hang/quan-ly-kiem-kho	3	Danh sách sản phẩm kiểm kho	locked			controller reconciler accounting store_manager cs_lead purchaser stock_keeper stock_staff director
+kho-hang/quan-ly-kiem-kho/tinh-toan-lai-ton-san-pham	kho-hang/quan-ly-kiem-kho	3	Tính toán lại tồn sản phẩm	locked			controller
+kho-hang/quan-ly-kiem-kho/them-phieu-kiem-kho-nhieu-kho	kho-hang/quan-ly-kiem-kho	3	Thêm phiếu kiểm kho nhiều kho	locked			controller
+kho-hang/han-su-dung-san-pham	kho-hang	2	Hạn sử dụng sản phẩm				
+kho-hang/han-muc-ton-kho	kho-hang	2	Hạn mức tồn kho				
+kho-hang/han-muc-ton-kho/han-muc-ton-kho	kho-hang/han-muc-ton-kho	3	Hạn mức tồn kho	locked			controller stock_keeper stock_staff
+kho-hang/du-bao-nhap-hang	kho-hang	2	Dự báo nhập hàng				
+kho-hang/du-bao-nhap-hang/du-bao-nhap-hang	kho-hang/du-bao-nhap-hang	3	Dự báo nhập hàng	locked			controller stock_keeper stock_staff
+kho-hang/vi-tri-san-pham-trong-kho	kho-hang	2	Vị trí sản phẩm trong kho				
+kho-hang/vi-tri-san-pham-trong-kho/vi-tri-san-pham	kho-hang/vi-tri-san-pham-trong-kho	3	Vị trí sản phẩm	locked			controller stock_keeper stock_staff
+kho-hang/vi-tri-san-pham-trong-kho/lich-sua-xep-lay-san-pham	kho-hang/vi-tri-san-pham-trong-kho	3	Lịch sửa xếp / lấy sản phẩm	locked			controller stock_keeper stock_staff
+kho-hang/vi-tri-san-pham-trong-kho/danh-muc-vi-tri	kho-hang/vi-tri-san-pham-trong-kho	3	Danh mục vị trí	locked			controller stock_keeper stock_staff
+kho-hang/vi-tri-san-pham-trong-kho/phieu-xuat-nhap-vi-tri	kho-hang/vi-tri-san-pham-trong-kho	3	Phiếu xuất nhập vị trí	locked			controller stock_keeper stock_staff
+kho-hang/log-sua-xoa-xnk	kho-hang	2	Log sửa xóa XNK				
+kho-hang/log-sua-xoa-xnk/lich-su-sua-xoa-xnk	kho-hang/log-sua-xoa-xnk	3	Lịch sử sửa xóa XNK	locked			
+kho-hang/log-sua-xoa-xnk/lich-su-xoa-san-pham	kho-hang/log-sua-xoa-xnk	3	lịch sử xóa sản phẩm	locked			
+ban-hang		1	Bán hàng				
+ban-hang/hoa-don-ban-hang	ban-hang	2	Hóa đơn bán hàng				
+ban-hang/hoa-don-ban-hang/them-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Thêm hóa đơn bán lẻ	locked			cs_lead
+ban-hang/hoa-don-ban-hang/them-hoa-don-ban-si	ban-hang/hoa-don-ban-hang	3	Thêm hóa đơn bán sỉ	locked			cs_lead director
+ban-hang/hoa-don-ban-hang/danh-sach-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Danh sách hóa đơn bán lẻ	locked			store_manager cashier cs_lead stock_keeper director
+ban-hang/hoa-don-ban-hang/gan-nhan-cho-hoa-don-ban-hang	ban-hang/hoa-don-ban-hang	3	Gắn nhãn cho hóa đơn bán hàng	locked			cs_lead
+ban-hang/hoa-don-ban-hang/danh-sach-hoa-don-ban-si	ban-hang/hoa-don-ban-hang	3	Danh sách hóa đơn bán sỉ	locked			cs_lead
+ban-hang/hoa-don-ban-hang/cho-tu-sua-chiet-khau-ban-le	ban-hang/hoa-don-ban-hang	3	Cho tự sửa chiết khấu bán lẻ	locked			cs_lead cs
+ban-hang/hoa-don-ban-hang/cho-tu-sua-chiet-khau-ban-si	ban-hang/hoa-don-ban-hang	3	Cho tự sửa chiết khấu bán sỉ	locked			cs_lead
+ban-hang/hoa-don-ban-hang/sua-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Sửa hóa đơn bán lẻ	locked			accounting store_manager cs_lead stock_keeper director
+ban-hang/hoa-don-ban-hang/sua-hoa-don-ban-si	ban-hang/hoa-don-ban-hang	3	Sửa hóa đơn bán sỉ	locked			store_manager cs_lead director
+ban-hang/hoa-don-ban-hang/chi-tiet-hoa-don	ban-hang/hoa-don-ban-hang	3	Chi tiết hóa đơn	locked			store_manager cs_lead director
+ban-hang/hoa-don-ban-hang/hoa-don-tra-hang	ban-hang/hoa-don-ban-hang	3	Hóa đơn trả hàng	locked			cs_lead
+ban-hang/hoa-don-ban-hang/xuat-excel-danh-sach-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Xuất excel danh sách hóa đơn bán lẻ	locked			cs_lead
+ban-hang/hoa-don-ban-hang/xuat-excel-danh-sach-hoa-don-ban-si	ban-hang/hoa-don-ban-hang	3	Xuất excel danh sách hóa đơn bán sỉ	locked			cs_lead
+ban-hang/hoa-don-ban-hang/ban-hang-giua-2-doanh-nghiep	ban-hang/hoa-don-ban-hang	3	Bán hàng giữa 2 doanh nghiệp	locked			cs_lead director
+ban-hang/hoa-don-ban-hang/tra-hang-giua-2-doanh-nghiep	ban-hang/hoa-don-ban-hang	3	Trả hàng giữa 2 doanh nghiệp	locked			cs_lead director
+ban-hang/hoa-don-ban-hang/xoa-hoa-don-ban-hang	ban-hang/hoa-don-ban-hang	3	Xóa hóa đơn bán hàng	locked			store_manager director
+ban-hang/hoa-don-ban-hang/tao-goi-san-pham	ban-hang/hoa-don-ban-hang	3	Tạo gói sản phẩm	locked			cs_lead director
+ban-hang/hoa-don-ban-hang/bung-goi-san-pham	ban-hang/hoa-don-ban-hang	3	Bung gói sản phẩm	locked			cs_lead director
+ban-hang/hoa-don-ban-hang/cho-phep-tang-qua-khi-lap-hoa-don-ban-hang	ban-hang/hoa-don-ban-hang	3	Cho phép tặng quà khi lập hóa đơn bán hàng	locked			cs_lead director
+ban-hang/hoa-don-ban-hang/cho-phep-bo-chiet-khau-tu-dong-khi-lap-hoa-don-ban-hang	ban-hang/hoa-don-ban-hang	3	Cho phép bỏ chiết khấu tự động khi lập hóa đơn bán hàng	locked			cs_lead director
+ban-hang/hoa-don-ban-hang/in-hoa-don-ban-hang	ban-hang/hoa-don-ban-hang	3	In hóa đơn bán hàng	locked			
+ban-hang/hoa-don-ban-hang/tao-don-hang-chuyen-hang-giua-hai-kho	ban-hang/hoa-don-ban-hang	3	Tạo đơn hàng chuyển hàng giữa hai kho	locked			
+ban-hang/hoa-don-ban-hang/cho-phep-sua-so-luong-qua-tang	ban-hang/hoa-don-ban-hang	3	Cho phép sửa số lượng quà tặng	locked			
+ban-hang/hoa-don-ban-hang/cho-phep-bo-tich-diem-tu-dong-khi-lap-hoa-don-ban-hang	ban-hang/hoa-don-ban-hang	3	Cho phép bỏ tích điểm tự động khi lập hóa đơn bán hàng	locked			
+ban-hang/hoa-don-ban-hang/cho-phep-sua-gia-san-pham-khi-tao-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Cho phép sửa giá sản phẩm khi tạo hóa đơn bán lẻ	locked			
+ban-hang/hoa-don-ban-hang/cho-phep-sua-gia-san-pham-khi-tao-hoa-don-ban-si	ban-hang/hoa-don-ban-hang	3	Cho phép sửa giá sản phẩm khi tạo hóa đơn bán sỉ	locked			
+ban-hang/hoa-don-ban-hang/cho-phep-sua-gia-san-pham-dich-vu-khi-tao-hoa-don-ban-le-ban-si	ban-hang/hoa-don-ban-hang	3	Cho phép sửa giá sản phẩm dịch vụ khi tạo hóa đơn bán lẻ, bán sỉ	locked			
+ban-hang/hoa-don-ban-hang/sua-vat-hoa-don-ban-le-ban-si-don-hang	ban-hang/hoa-don-ban-hang	3	Sửa VAT hóa đơn bán lẻ, bán sỉ, đơn hàng	locked			
+ban-hang/quan-ly-no-qua-tang	ban-hang	2	Quản lý nợ quà tặng				
+ban-hang/quan-ly-no-qua-tang/danh-sach-qua-dang-duoc-xu-ly	ban-hang/quan-ly-no-qua-tang	3	Danh sách quà đang được xử lý	locked			controller cs_lead director
+ban-hang/quan-ly-no-qua-tang/xoa-no-qua	ban-hang/quan-ly-no-qua-tang	3	Xóa nợ quà	locked			cs_lead director
+ban-hang/quan-ly-no-qua-tang/tra-no-qua-tang	ban-hang/quan-ly-no-qua-tang	3	Trả nợ quà tặng	locked			controller cs_lead director
+ban-hang/quan-ly-no-qua-tang/hoan-tra-qua-tang	ban-hang/quan-ly-no-qua-tang	3	Hoàn trả quà tặng	locked			controller cs_lead director
+ban-hang/hoa-don-nhap	ban-hang	2	Hóa đơn nháp				
+ban-hang/hoa-don-nhap/danh-sach-hoa-don-nhap	ban-hang/hoa-don-nhap	3	Danh sách hóa đơn nháp	locked			director
+ban-hang/hoa-don-nhap/them-hoa-don-nhap	ban-hang/hoa-don-nhap	3	Thêm hóa đơn nháp	locked			director
+ban-hang/hoa-don-nhap/chi-tiet-hoa-don-nhap	ban-hang/hoa-don-nhap	3	Chi tiết hóa đơn nháp	locked			
+ban-hang/hoa-don-nhap/xoa-hoa-don-nhap	ban-hang/hoa-don-nhap	3	Xóa hóa đơn nháp	locked			
+ban-hang/pos-tool	ban-hang	2	/pos/tool				
+ban-hang/tra-hang	ban-hang	2	Trả hàng				
+ban-hang/tra-hang/danh-sach-hoa-don-tra-hang	ban-hang/tra-hang	3	Danh sách hóa đơn trả hàng	ready	order.return.read		
+ban-hang/tra-hang/tra-hang-tu-hoa-don-ban-le	ban-hang/tra-hang	3	Trả hàng từ hóa đơn bán lẻ	locked			
+ban-hang/tra-hang/sua-hoa-don-tra-hang	ban-hang/tra-hang	3	Sửa hóa đơn trả hàng	locked			
+ban-hang/tra-hang/sua-hoa-don-tra-hang-khong-can-hoa-don	ban-hang/tra-hang	3	Sửa hóa đơn trả hàng không cần hóa đơn	locked			
+ban-hang/tra-hang/tra-hang-tu-don-hang-online	ban-hang/tra-hang	3	Trả hàng từ đơn hàng online	ready	order.return		
+ban-hang/tra-hang/them-tra-hang-khong-can-hoa-don	ban-hang/tra-hang	3	Thêm trả hàng không cần hóa đơn	locked			
+ban-hang/pos-permission	ban-hang	2	/pos/permission				
+ban-hang/pos-permission/hien-thi-so-dien-thoai-khach-hang-hoa-don-ban-le	ban-hang/pos-permission	3	Hiển thị số điện thoại khách hàng hóa đơn bán lẻ	locked			
+ban-hang/pos-permission/hien-thi-so-dien-thoai-khach-hang-hoa-don-ban-si	ban-hang/pos-permission	3	Hiển thị số điện thoại khách hàng hóa đơn bán sỉ	locked			
+don-hang		1	Đơn hàng				
+don-hang/quan-ly-don-hang	don-hang	2	Quản lý đơn hàng				
+don-hang/quan-ly-don-hang/danh-sach-don-dat-hang	don-hang/quan-ly-don-hang	3	Danh sách đơn đặt hàng	ready	order.read	fulfillment.read	controller reconciler store_manager cashier cs_lead cs stock_keeper stock_staff director
+don-hang/quan-ly-don-hang/them-don-hang	don-hang/quan-ly-don-hang	3	Thêm đơn hàng	ready	order.create		controller reconciler store_manager cashier cs_lead cs stock_keeper stock_staff director
+don-hang/quan-ly-don-hang/luu-don-nhap	don-hang/quan-ly-don-hang	3	Lưu đơn nháp	locked			controller cs_lead
+don-hang/quan-ly-don-hang/cho-phep-sua-gia-san-pham-khi-tao-don-hang	don-hang/quan-ly-don-hang	3	Cho phép sửa giá sản phẩm khi tạo đơn hàng	ready	order.price		
+don-hang/quan-ly-don-hang/cho-phep-sua-gia-san-pham-dich-vu-khi-tao-don-hang	don-hang/quan-ly-don-hang	3	Cho phép sửa giá sản phẩm dịch vụ khi tạo đơn hàng	locked			
+don-hang/quan-ly-don-hang/sua-don-hang	don-hang/quan-ly-don-hang	3	Sửa đơn hàng	ready	order.update		data_entry controller reconciler store_manager cashier cs_lead cs stock_keeper stock_staff director
+don-hang/quan-ly-don-hang/sua-ghi-chu-don-hang	don-hang/quan-ly-don-hang	3	Sửa ghi chú đơn hàng	ready	order.note		controller cs_lead cs
+don-hang/quan-ly-don-hang/xac-nhan-don-hang	don-hang/quan-ly-don-hang	3	Xác nhận đơn hàng	ready	order.confirm		controller cs_lead cs
+don-hang/quan-ly-don-hang/xac-nhan-nhat-hang-va-dong-goi	don-hang/quan-ly-don-hang	3	Xác nhận nhặt hàng và Đóng gói	ready	fulfillment.pack		controller cs_lead cs director
+don-hang/quan-ly-don-hang/xoa-don-dat-hang	don-hang/quan-ly-don-hang	3	Xóa đơn đặt hàng	ready	order.delete		director
+don-hang/quan-ly-don-hang/gui-don-hang-sang-hang-van-chuyen	don-hang/quan-ly-don-hang	3	Gửi đơn hàng sang hãng vận chuyển	ready	fulfillment.ship	fulfillment.quote	controller cs_lead cs director
+don-hang/quan-ly-don-hang/copy-don-hang	don-hang/quan-ly-don-hang	3	Copy đơn hàng	ready	order.copy		controller cs_lead cs
+don-hang/quan-ly-don-hang/gop-don-hang	don-hang/quan-ly-don-hang	3	Gộp đơn hàng	locked			controller cs_lead cs director
+don-hang/quan-ly-don-hang/danh-sach-don-hang-da-bi-xoa	don-hang/quan-ly-don-hang	3	Danh sách đơn hàng đã bị xóa	ready	order.deleted.read		controller cs_lead cs director
+don-hang/quan-ly-don-hang/kiem-tra-don-trung	don-hang/quan-ly-don-hang	3	Kiểm tra đơn trùng	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/doi-trang-thai-va-ngay-giao-hang	don-hang/quan-ly-don-hang	3	Đổi trạng thái và ngày giao hàng	ready	order.cancel		controller cs_lead cs director
+don-hang/quan-ly-don-hang/doi-don-thanh-cong-sang-trang-thai-khac	don-hang/quan-ly-don-hang	3	Đổi đơn Thành công sang trạng thái khác	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/doi-don-sang-trang-thai-thanh-cong	don-hang/quan-ly-don-hang	3	Đổi đơn sang trạng thái Thành công	locked			
+don-hang/quan-ly-don-hang/chuyen-don-sang-kho-khac	don-hang/quan-ly-don-hang	3	Chuyển đơn sang kho khác	locked			controller cs_lead cs director
+don-hang/quan-ly-don-hang/huy-don-hang-da-gui-hvc	don-hang/quan-ly-don-hang	3	Hủy đơn hàng đã gửi HVC	ready	fulfillment.cancel		controller cs_lead cs director
+don-hang/quan-ly-don-hang/danh-sach-don-hang-da-thanh-toan-doanh-nghiep	don-hang/quan-ly-don-hang	3	Danh sách đơn hàng đã thanh toán (Doanh nghiệp)	locked			director
+don-hang/quan-ly-don-hang/import-don-hang	don-hang/quan-ly-don-hang	3	Import đơn hàng	locked			controller cs_lead cs director
+don-hang/quan-ly-don-hang/thong-tin-chi-tiet-don-hang	don-hang/quan-ly-don-hang	3	Thông tin chi tiết đơn hàng	locked			controller cs_lead cs director
+don-hang/quan-ly-don-hang/danh-sach-khieu-nai-don-hang	don-hang/quan-ly-don-hang	3	Danh sách khiếu nại đơn hàng	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/them-khieu-nai-don-hang	don-hang/quan-ly-don-hang	3	Thêm khiếu nại đơn hàng	locked			controller cs_lead cs director
+don-hang/quan-ly-don-hang/import-trang-thai-don-hang	don-hang/quan-ly-don-hang	3	Import trạng thái đơn hàng	locked			controller cs_lead cs director
+don-hang/quan-ly-don-hang/in-nhan-don-hang	don-hang/quan-ly-don-hang	3	In nhãn đơn hàng	ready	fulfillment.print		controller cs_lead cs director
+don-hang/quan-ly-don-hang/xuat-excel-danh-sach-don-hang	don-hang/quan-ly-don-hang	3	Xuất excel danh sách đơn hàng	locked			controller cs_lead cs director
+don-hang/quan-ly-don-hang/doi-soat-don-tu-van-chuyen	don-hang/quan-ly-don-hang	3	Đối soát đơn tự vận chuyển	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/cho-tu-sua-chiet-khau-don-hang	don-hang/quan-ly-don-hang	3	Cho tự sửa chiết khấu đơn hàng	ready	order.discount		controller cs_lead cs
+don-hang/quan-ly-don-hang/dong-goi-don-hang	don-hang/quan-ly-don-hang	3	Đóng gói đơn hàng	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/sua-thanh-toan-don-sau-khi-da-gui-hvc-ket-noi-rieng	don-hang/quan-ly-don-hang	3	Sửa thanh toán đơn sau khi đã gửi HVC kết nối riêng	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/don-cho-gui-lai-sang-hang-van-chuyen	don-hang/quan-ly-don-hang	3	Đơn chờ gửi lại sang hãng vận chuyển	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/cap-nhat-nguoi-dong-goi	don-hang/quan-ly-don-hang	3	Cập nhật người đóng gói	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/gan-nhan-don-hang	don-hang/quan-ly-don-hang	3	Gắn nhãn đơn hàng	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/quan-ly-giao-hang-1-phan	don-hang/quan-ly-don-hang	3	Quản lý giao hàng 1 phần	locked			controller cs_lead cs
+don-hang/order-payment	don-hang	2	/order/payment				
+don-hang/order-payment/danh-sach-cac-lan-da-thanh-toan-doanh-nghiep	don-hang/order-payment	3	Danh sách các lần đã thanh toán (Doanh nghiệp)	locked			director
+don-hang/order-payment/danh-sach-no-cuoc	don-hang/order-payment	3	Danh sách nợ cước	locked			
+don-hang/khieu-nai-don-hang	don-hang	2	Khiếu nại đơn hàng				
+don-hang/khieu-nai-don-hang/import-khieu-nai	don-hang/khieu-nai-don-hang	3	Import khiếu nại	locked			cs_lead cs
+don-hang/order-depot	don-hang	2	/order/depot				
+don-hang/order-depot/nhap-kho-don-hang	don-hang/order-depot	3	Nhập kho đơn hàng	ready	order.return.receive		
+don-hang/order-depot/xuat-kho-don-hang	don-hang/order-depot	3	Xuất kho đơn hàng	locked			
+don-hang/order-permission	don-hang	2	/order/permission				
+don-hang/order-permission/hien-thi-so-dien-thoai-khach-hang	don-hang/order-permission	3	Hiển thị số điện thoại khách hàng	ready	customer.phone.read		
+van-chuyen		1	Vận chuyển				
+van-chuyen/quan-ly-bien-ban-ban-giao	van-chuyen	2	Quản lý biên bản bàn giao				
+van-chuyen/quan-ly-bien-ban-ban-giao/danh-sach-bien-ban-ban-giao	van-chuyen/quan-ly-bien-ban-ban-giao	3	Danh sách biên bản bàn giao	locked			controller stock_keeper director
+van-chuyen/quan-ly-bien-ban-ban-giao/in-bien-ban-ban-giao	van-chuyen/quan-ly-bien-ban-ban-giao	3	In biên bản bàn giao	locked			controller reconciler stock_keeper director
+van-chuyen/quan-ly-bien-ban-ban-giao/them-bien-ban-ban-giao	van-chuyen/quan-ly-bien-ban-ban-giao	3	Thêm biên bản bàn giao	locked			controller stock_keeper director
+van-chuyen/quan-ly-bien-ban-ban-giao/xoa-bien-ban-ban-giao	van-chuyen/quan-ly-bien-ban-ban-giao	3	Xóa biên bản bàn giao	locked			controller
+van-chuyen/quan-ly-bien-ban-ban-giao/gui-hang-van-chuyen	van-chuyen/quan-ly-bien-ban-ban-giao	3	Gửi hãng vận chuyển	locked			controller reconciler stock_keeper director
+van-chuyen/quan-ly-bien-ban-ban-giao/sua-bien-ban-ban-giao-van-don	van-chuyen/quan-ly-bien-ban-ban-giao	3	Sửa biên bản bàn giao vận đơn	locked			controller stock_keeper director
+van-chuyen/quan-ly-bien-ban-ban-giao/doi-trang-thai-don-trong-bien-ban	van-chuyen/quan-ly-bien-ban-ban-giao	3	Đổi trạng thái đơn trong biên bản	locked			controller stock_keeper director
+van-chuyen/quan-ly-bien-ban-ban-giao/sua-ghi-chu-bien-ban-ban-giao	van-chuyen/quan-ly-bien-ban-ban-giao	3	Sửa ghi chú biên bản bàn giao	locked			controller stock_keeper
+van-chuyen/quan-ly-bien-ban-ban-giao/gop-bien-ban-ban-giao	van-chuyen/quan-ly-bien-ban-ban-giao	3	Gộp biên bản bàn giao	locked			controller stock_keeper
+van-chuyen/quan-ly-tour	van-chuyen	2	Quản lý Tour				
+van-chuyen/quan-ly-tour/xoa-don-hang-khoi-tour	van-chuyen/quan-ly-tour	3	Xóa đơn hàng khỏi Tour	locked			
+khach-hang		1	Khách hàng				
+khach-hang/the-khach-hang-than-thiet	khach-hang	2	Thẻ khách hàng thân thiết				
+khach-hang/the-khach-hang-than-thiet/suggest	khach-hang/the-khach-hang-than-thiet	3	Suggest	locked			controller reconciler store_manager cashier cs_lead stock_keeper director
+khach-hang/the-khach-hang-than-thiet/xoa-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Xóa khách hàng	ready	customer.delete		
+khach-hang/the-khach-hang-than-thiet/doi-ma-the-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Đổi mã thẻ khách hàng	locked			controller store_manager cashier cs_lead director
+khach-hang/the-khach-hang-than-thiet/addcode	khach-hang/the-khach-hang-than-thiet	3	Addcode	locked			controller store_manager cashier cs_lead director
+khach-hang/the-khach-hang-than-thiet/sua-thong-tin-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Sửa thông tin khách hàng	ready	customer.write		controller store_manager cashier cs_lead director
+khach-hang/the-khach-hang-than-thiet/danh-sach-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Danh sách khách hàng	ready	customer.read		controller store_manager cashier cs_lead director
+khach-hang/the-khach-hang-than-thiet/xuat-excel-danh-sach-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Xuất excel danh sách khách hàng	locked			
+khach-hang/the-khach-hang-than-thiet/them-khach-hang-vao-ma-the-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Thêm khách hàng vào mã thẻ khách hàng	locked			controller store_manager cashier cs_lead director
+khach-hang/the-khach-hang-than-thiet/them-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Thêm khách hàng	ready	customer.create		controller director
+khach-hang/the-khach-hang-than-thiet/danh-sach-ma-the-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Danh sách mã thẻ khách hàng	locked			controller store_manager cashier cs_lead director
+khach-hang/the-khach-hang-than-thiet/gan-nhan-cho-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Gắn nhãn cho khách hàng	locked			controller cs_lead
+khach-hang/the-khach-hang-than-thiet/xem-toan-bo-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Xem toàn bộ khách hàng	locked			controller cs_lead
+khach-hang/the-khach-hang-than-thiet/xoa-ma-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Xóa mã khách hàng	locked			director
+khach-hang/the-khach-hang-than-thiet/xoa-ma-the-khach-hang-trang-chi-tiet-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Xóa mã thẻ khách hàng trang chi tiết khách hàng	locked			director
+khach-hang/the-khach-hang-than-thiet/chi-tiet-khach-hang	khach-hang/the-khach-hang-than-thiet	3	Chi tiết khách hàng	ready	customer.detail	customer.read	controller cs_lead director
+khach-hang/quan-ly-dot-phat-hanh-the-khach-hang	khach-hang	2	Quản lý đợt phát hành thẻ khách hàng				
+khach-hang/quan-ly-dot-phat-hanh-the-khach-hang/danh-sach-dot-phat-hanh-the-khach-hang	khach-hang/quan-ly-dot-phat-hanh-the-khach-hang	3	Danh sách đợt phát hành thẻ khách hàng	locked			controller store_manager cs_lead director
+khach-hang/quan-ly-dot-phat-hanh-the-khach-hang/xoa-phat-hanh-the	khach-hang/quan-ly-dot-phat-hanh-the-khach-hang	3	Xóa phát hành thẻ	locked			
+khach-hang/cham-soc-khach-hang	khach-hang	2	Chăm sóc khách hàng				
+khach-hang/cham-soc-khach-hang/danh-sach-phieu-cskh	khach-hang/cham-soc-khach-hang	3	Danh sách phiếu CSKH	locked			controller store_manager cs_lead director
+khach-hang/cham-soc-khach-hang/xoa-phieu	khach-hang/cham-soc-khach-hang	3	Xóa phiếu	locked			controller store_manager director
+khach-hang/cham-soc-khach-hang/them-cs-tang-tru-diem-tien-tich-luy	khach-hang/cham-soc-khach-hang	3	Thêm CS tặng/trừ điểm, tiền tích lũy	locked			controller store_manager cs_lead director
+khach-hang/cham-soc-khach-hang/them-cs-goi-dien-nhan-tin-gui-email-nhan-cuoc-goi	khach-hang/cham-soc-khach-hang	3	Thêm CS: gọi điện, nhắn tin, gửi email, nhận cuộc gọi	locked			controller store_manager cs_lead
+khach-hang/cham-soc-khach-hang/import-cham-soc-khach-hang	khach-hang/cham-soc-khach-hang	3	Import chăm sóc khách hàng	locked			controller store_manager cs_lead
+khach-hang/cham-soc-khach-hang/export-cham-soc-khach-hang	khach-hang/cham-soc-khach-hang	3	Export chăm sóc khách hàng	locked			controller store_manager cs_lead
+khach-hang/quan-ly-khach-hang	khach-hang	2	Quản lý khách hàng				
+khach-hang/quan-ly-khach-hang/them-cap-do	khach-hang/quan-ly-khach-hang	3	Thêm cấp độ	locked			controller store_manager cs_lead director
+khach-hang/quan-ly-khach-hang/danh-sach-cap-do	khach-hang/quan-ly-khach-hang	3	Danh sách cấp độ	locked			controller store_manager cs_lead cs stock_keeper stock_staff director
+khach-hang/quan-ly-khach-hang/sua-cap-do	khach-hang/quan-ly-khach-hang	3	Sửa cấp độ	locked			cs_lead director
+khach-hang/quan-ly-khach-hang/xoa-cap-do-khach-hang	khach-hang/quan-ly-khach-hang	3	Xóa cấp độ khách hàng	locked			director
+khach-hang/quan-ly-nhom-khach-hang	khach-hang	2	Quản lý nhóm khách hàng				
+khach-hang/quan-ly-nhom-khach-hang/danh-sach-nhom-khach-hang	khach-hang/quan-ly-nhom-khach-hang	3	Danh sách nhóm khách hàng	locked			controller store_manager cs_lead cs stock_keeper stock_staff director
+khach-hang/quan-ly-nhom-khach-hang/xoa-nhom-khach-hang	khach-hang/quan-ly-nhom-khach-hang	3	Xóa nhóm khách hàng	locked			director
+khach-hang/ly-do-cskh	khach-hang	2	Lý do CSKH				
+khach-hang/ly-do-cskh/danh-sach-ly-do	khach-hang/ly-do-cskh	3	Danh sách lý do	locked			controller store_manager cs_lead cs director
+khach-hang/ly-do-cskh/them-ly-do	khach-hang/ly-do-cskh	3	Thêm lý do	locked			controller store_manager cs_lead director
+khach-hang/ly-do-cskh/sua-ly-do	khach-hang/ly-do-cskh	3	Sửa lý do	locked			controller store_manager cs_lead director
+khach-hang/kieu-cskh	khach-hang	2	Kiểu CSKH				
+khach-hang/kieu-cskh/danh-sach-kieu-cskh	khach-hang/kieu-cskh	3	Danh sách kiểu CSKH	locked			controller store_manager cs_lead director
+khach-hang/kieu-cskh/them-kieu-cs	khach-hang/kieu-cskh	3	Thêm kiểu CS	locked			controller store_manager cs_lead director
+khach-hang/kieu-cskh/sua-kieu-cskh	khach-hang/kieu-cskh	3	Sửa kiểu CSKH	locked			controller store_manager cs_lead director
+khach-hang/kieu-cskh/xoa-kieu-cskh	khach-hang/kieu-cskh	3	Xóa kiểu CSKH	locked			controller store_manager director
+website		1	Website				
+website/noi-dung-website-admin	website	2	Nội dung website (Admin)				
+website/noi-dung-website-admin/noi-dung-website-phan-duoc-cho-dn	website/noi-dung-website-admin	3	Nội dung website [Phân được cho DN]	locked			director
+website/noi-dung-website-admin/cau-hinh-ten-mien	website/noi-dung-website-admin	3	Cấu hình tên miền	locked			director
+website/noi-dung-website-admin/quan-ly-tag	website/noi-dung-website-admin	3	Quản lý Tag	locked			
+website/website-menu	website	2	/website/menu				
+website/website-menu/danh-sach-menu	website/website-menu	3	Danh sách menu	locked			director
+website/quan-ly-tin-tuc	website	2	Quản lý tin tức				
+website/quan-ly-tin-tuc/danh-sach-tin-tuc	website/quan-ly-tin-tuc	3	Danh sách tin tức	locked			director
+website/quan-ly-tin-tuc/danh-muc-tin-tuc	website/quan-ly-tin-tuc	3	Danh mục tin tức	locked			director
+website/quan-ly-tin-tuc/xoa-tin-tuc	website/quan-ly-tin-tuc	3	Xóa tin tức	locked			
+website/quan-ly-banner	website	2	Quản lý banner				
+website/quan-ly-banner/quan-ly-banner	website/quan-ly-banner	3	Quản lý banner	locked			director
+website/quan-ly-album-anh	website	2	Quản lý album ảnh				
+website/quan-ly-album-anh/danh-sach-danh-muc-album	website/quan-ly-album-anh	3	Danh sách danh mục album	locked			director
+website/quan-ly-album-anh/crop-anh-chi-tiet-album	website/quan-ly-album-anh	3	Crop ảnh chi tiết album	locked			director
+website/quan-ly-album-anh/quan-ly-album-anh	website/quan-ly-album-anh	3	Quản lý album ảnh	locked			director
+website/website-contact	website	2	/website/contact				
+website/website-contact/danh-sach-lien-he-tu-khach-hang	website/website-contact	3	Danh sách liên hệ từ khách hàng	locked			director
+website/website-contact/xoa-lien-he	website/website-contact	3	Xóa liên hệ	locked			director
+website/quan-ly-newsletter	website	2	Quản lý newsletter				
+website/quan-ly-newsletter/quan-ly-newsletter	website/quan-ly-newsletter	3	Quản lý Newsletter	locked			director
+website/quan-ly-newsletter/quan-ly-newsletter-subscribers	website/quan-ly-newsletter	3	Quản lý Newsletter subscribers	locked			director
+website/quan-ly-newsletter/website-newsletter-send	website/quan-ly-newsletter	3	/website/newsletter/send	locked			director
+website/quan-ly-subscriber	website	2	Quản lý subscriber				
+website/quan-ly-subscriber/quan-ly-newsletter-subscriber	website/quan-ly-subscriber	3	Quản lý Newsletter Subscriber	locked			director
+website/quan-ly-subscriber/website-subscriber-sendtomailchimp	website/quan-ly-subscriber	3	/website/subscriber/sendtomailchimp	locked			
+website/javascript-css	website	2	Javascript / CSS				
+website/javascript-css/ma-nhung-javascript-css	website/javascript-css	3	Mã nhúng Javascript / CSS	locked			director
+website/user	website	2	user				
+website/user/danh-sach-user-dang-nhap	website/user	3	Danh sách user đăng nhập	locked			director
+website/cong-cu-giu-link	website	2	Công cụ giữ link				
+website/website-redirectlink	website	2	/website/redirectlink				
+binh-luan-hoi-dap-danh-gia		1	Bình luận / Hỏi đáp / Đánh giá				
+khuyen-mai		1	Khuyến mại				
+khuyen-mai/cai-dat-khuyen-mai	khuyen-mai	2	Cài đặt khuyến mại				
+khuyen-mai/cai-dat-khuyen-mai/cai-dat-chiet-khau	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt chiết khấu	locked			controller cs_lead
+khuyen-mai/cai-dat-khuyen-mai/cai-dat-tich-diem	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt tích điểm	locked			controller cs_lead
+khuyen-mai/cai-dat-khuyen-mai/cai-dat-coupon-ma-giam-gia	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt Coupon (Mã giảm giá)	ready	promotion.manage	promotion.read	controller cs_lead
+khuyen-mai/cai-dat-khuyen-mai/cai-dat-qua-tang	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt quà tặng	locked			controller cs_lead
+khuyen-mai/cai-dat-khuyen-mai/cai-dat-hoa-hong-ban-hang	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt hoa hồng bán hàng	locked			controller cs_lead
+khuyen-mai/cai-dat-khuyen-mai/cai-dat-khuyen-mai-theo-bang-gia	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt khuyến mại theo bảng giá	locked			controller cs_lead
+khuyen-mai/quan-ly-quy-dinh-khuyen-mai	khuyen-mai	2	Quản lý quy định khuyến mại				
+khuyen-mai/quan-ly-quy-dinh-khuyen-mai/doi-trang-thai-quy-dinh-khuyen-mai	khuyen-mai/quan-ly-quy-dinh-khuyen-mai	3	Đổi trạng thái quy định khuyến mại	locked			controller cs_lead director
+khuyen-mai/quan-ly-quy-dinh-khuyen-mai/import-san-pham-khuyen-mai	khuyen-mai/quan-ly-quy-dinh-khuyen-mai	3	Import sản phẩm khuyến mại	locked			controller cs_lead director
+khuyen-mai/quan-ly-quy-dinh-khuyen-mai/xoa-san-pham-khuyen-mai	khuyen-mai/quan-ly-quy-dinh-khuyen-mai	3	Xóa sản phẩm khuyến mại	locked			controller director
+khuyen-mai/quan-ly-quy-dinh-khuyen-mai/them-san-pham-khuyen-mai	khuyen-mai/quan-ly-quy-dinh-khuyen-mai	3	Thêm sản phẩm khuyến mại	locked			controller cs_lead director
+khuyen-mai/quan-ly-quy-dinh-khuyen-mai/xoa-quy-dinh-khuyen-mai	khuyen-mai/quan-ly-quy-dinh-khuyen-mai	3	Xóa quy định khuyến mại	locked			controller director
+khuyen-mai/quan-ly-marketing	khuyen-mai	2	Quản lý marketing				
+khuyen-mai/promotion-engine	khuyen-mai	2	/promotion/engine				
+khuyen-mai/promotion-engine/doi-diem-lay-qua	khuyen-mai/promotion-engine	3	Đổi điểm lấy quà	locked			controller cs_lead
+nha-cung-cap		1	Nhà cung cấp				
+nha-cung-cap/quan-ly-nha-cung-cap	nha-cung-cap	2	Quản lý nhà cung cấp				
+nha-cung-cap/quan-ly-nha-cung-cap/thay-doi-trang-thai-nha-cung-cap	nha-cung-cap/quan-ly-nha-cung-cap	3	Thay đổi trạng thái nhà cung cấp	locked			controller reconciler purchaser stock_keeper director
+nha-cung-cap/quan-ly-nha-cung-cap/danh-sach-nha-cung-cap	nha-cung-cap/quan-ly-nha-cung-cap	3	Danh sách nhà cung cấp	locked			controller reconciler purchaser stock_keeper director
+nha-cung-cap/san-pham-tu-nha-cung-cap	nha-cung-cap	2	Sản phẩm từ nhà cung cấp				
+nha-cung-cap/san-pham-tu-nha-cung-cap/danh-sach-san-pham-tu-nha-cung-cap	nha-cung-cap/san-pham-tu-nha-cung-cap	3	Danh sách sản phẩm từ nhà cung cấp	locked			controller reconciler purchaser director
+bao-cao		1	Báo cáo				
+bao-cao/bao-cao-doanh-thu	bao-cao	2	Báo cáo doanh thu				
+bao-cao/bao-cao-doanh-thu/theo-nhan-vien	bao-cao/bao-cao-doanh-thu	3	Theo nhân viên	locked			controller cs_lead cs purchaser director
+bao-cao/bao-cao-doanh-thu/tong-quan	bao-cao/bao-cao-doanh-thu	3	Tổng quan	locked			controller cs_lead cs purchaser
+bao-cao/bao-cao-doanh-thu/doanh-thu-theo-nha-cung-cap	bao-cao/bao-cao-doanh-thu	3	Doanh thu theo nhà cung cấp	locked			controller cs_lead cs director
+bao-cao/bao-cao-doanh-thu/theo-thuong-hieu	bao-cao/bao-cao-doanh-thu	3	Theo thương hiệu	locked			controller cs_lead cs director
+bao-cao/bao-cao-doanh-thu/theo-danh-muc-san-pham	bao-cao/bao-cao-doanh-thu	3	Theo danh mục sản phẩm	locked			controller cs_lead cs director
+bao-cao/bao-cao-doanh-thu/theo-san-pham	bao-cao/bao-cao-doanh-thu	3	Theo sản phẩm	locked			controller reconciler accounting cs_lead cs purchaser director
+bao-cao/bao-cao-doanh-thu/bao-cao-doanh-thu	bao-cao/bao-cao-doanh-thu	3	Báo cáo doanh thu	ready	report.revenue.read	report.sales.read	controller reconciler accounting cs_lead cs purchaser director
+bao-cao/bao-cao-doanh-thu/ti-suat-doanh-thu-ton-kho	bao-cao/bao-cao-doanh-thu	3	Tỉ suất doanh thu/tồn kho	locked			controller cs_lead cs
+bao-cao/bao-cao-doanh-thu/theo-danh-muc-noi-bo	bao-cao/bao-cao-doanh-thu	3	Theo danh mục nội bộ	locked			controller cs_lead cs
+bao-cao/bao-cao-doanh-thu/bao-cao-doanh-thu-theo-cua-hang	bao-cao/bao-cao-doanh-thu	3	Báo cáo doanh thu theo cửa hàng	locked			controller cs_lead cs
+bao-cao/bao-cao-doanh-thu/bao-cao-tang-truong-doanh-thu	bao-cao/bao-cao-doanh-thu	3	Báo cáo tăng trưởng doanh thu	locked			controller cs_lead cs
+bao-cao/bao-cao-doanh-thu/theo-khach-hang	bao-cao/bao-cao-doanh-thu	3	Theo khách hàng	locked			controller cs_lead cs
+bao-cao/bao-cao-doanh-thu/them-chi-tieu-cua-hang	bao-cao/bao-cao-doanh-thu	3	Thêm chỉ tiêu cửa hàng	locked			controller cs_lead cs
+bao-cao/bao-cao-don-hang	bao-cao	2	Báo cáo đơn hàng				
+bao-cao/bao-cao-don-hang/tong-quan	bao-cao/bao-cao-don-hang	3	Tổng quan	locked			controller reconciler accounting cs_lead cs
+bao-cao/bao-cao-don-hang/trang-thai-don-hang	bao-cao/bao-cao-don-hang	3	Trạng thái đơn hàng	ready	report.order_status.read	report.sales.read	controller reconciler accounting cs_lead cs director
+bao-cao/bao-cao-don-hang/theo-san-pham	bao-cao/bao-cao-don-hang	3	Theo sản phẩm	locked			controller reconciler accounting cs_lead cs purchaser stock_keeper director
+bao-cao/bao-cao-don-hang/theo-tinh-thanh-quan-huyen	bao-cao/bao-cao-don-hang	3	Theo tỉnh thành, quận huyện	locked			controller reconciler accounting cs_lead cs stock_keeper director
+bao-cao/bao-cao-don-hang/don-hang	bao-cao/bao-cao-don-hang	3	Đơn hàng	locked			controller reconciler accounting cs_lead cs purchaser stock_keeper director
+bao-cao/bao-cao-don-hang/ly-do-khach-huy	bao-cao/bao-cao-don-hang	3	Lý do khách huỷ	locked			controller cs_lead cs
+bao-cao/bao-cao-don-hang/theo-nguon	bao-cao/bao-cao-don-hang	3	Theo nguồn	ready	report.source.read	report.sales.read	controller cs_lead cs
+bao-cao/bao-cao-don-hang/bao-cao-don-hang-theo-nguoi-tao-don	bao-cao/bao-cao-don-hang	3	Báo cáo đơn hàng theo người tạo đơn	locked			controller cs_lead cs director
+bao-cao/bao-cao-don-hang/bao-cao-don-doi-soat-chua-chuyen-tien	bao-cao/bao-cao-don-hang	3	Báo cáo đơn đối soát chưa chuyển tiền	locked			controller
+bao-cao/bao-cao-don-hang/bao-cao-tang-truong-don-hang	bao-cao/bao-cao-don-hang	3	Báo cáo tăng trưởng đơn hàng	locked			controller
+bao-cao/bao-cao-don-hang/theo-kenh-ban	bao-cao/bao-cao-don-hang	3	Theo kênh bán	ready	report.channel.read	report.sales.read	controller cs_lead cs
+bao-cao/bao-cao-don-hang/don-thanh-cong-theo-thoi-gian	bao-cao/bao-cao-don-hang	3	Đơn thành công theo thời gian	locked			controller cs_lead cs
+bao-cao/bao-cao-don-hang/bao-cao-don-gui-hang-van-chuyen	bao-cao/bao-cao-don-hang	3	Báo cáo đơn gửi hãng vận chuyển	locked			controller cs_lead cs
+bao-cao/bao-cao-don-hang/bao-cao-don-hang-theo-danh-muc	bao-cao/bao-cao-don-hang	3	Báo cáo đơn hàng theo danh mục	locked			controller cs_lead cs
+bao-cao/bao-cao-don-hang/bao-cao-don-hang-theo-gia-tri-don	bao-cao/bao-cao-don-hang	3	Báo cáo đơn hàng theo giá trị đơn	locked			controller cs_lead cs
+bao-cao/ban-si	bao-cao	2	Bán sỉ				
+bao-cao/ban-si/danh-sach-phieu-ban-si	bao-cao/ban-si	3	Danh sách phiếu bán sỉ	locked			controller reconciler accounting cs_lead sales director
+bao-cao/ban-si/theo-nhan-vien-ban-hang	bao-cao/ban-si	3	Theo nhân viên bán hàng	locked			controller reconciler accounting cs_lead sales director
+bao-cao/ban-le	bao-cao	2	Bán lẻ				
+bao-cao/ban-le/theo-cua-hang	bao-cao/ban-le	3	Theo cửa hàng	locked			controller reconciler accounting store_manager director
+bao-cao/ban-le/theo-nhan-vien-thu-ngan	bao-cao/ban-le	3	Theo nhân viên thu ngân	locked			controller reconciler accounting store_manager cashier director
+bao-cao/ban-le/chi-tiet-san-pham	bao-cao/ban-le	3	Chi tiết sản phẩm	locked			controller reconciler accounting store_manager cashier purchaser stock_keeper director
+bao-cao/ban-le/ban-le	bao-cao/ban-le	3	Bán lẻ	locked			controller reconciler accounting store_manager purchaser stock_keeper director
+bao-cao/ban-le/theo-nguon-khach-hang	bao-cao/ban-le	3	Theo nguồn khách hàng	locked			
+bao-cao/ban-le/theo-gia-tri-hoa-don	bao-cao/ban-le	3	Theo giá trị hóa đơn	locked			store_manager stock_keeper director
+bao-cao/ban-le/bao-cao-chi-tiet-quet-the	bao-cao/ban-le	3	Báo cáo chi tiết quẹt thẻ	locked			director
+bao-cao/ban-le/bao-cao-ti-le-hoa-don-khach-vao-cua-hang	bao-cao/ban-le	3	Báo cáo tỉ lệ hóa đơn / khách vào cửa hàng	locked			
+bao-cao/ban-le/bao-cao-ket-ca	bao-cao/ban-le	3	Báo cáo kết ca	locked			
+bao-cao/bao-cao-ton-kho	bao-cao	2	Báo cáo tồn kho				
+bao-cao/bao-cao-ton-kho/ton-kho	bao-cao/bao-cao-ton-kho	3	Tồn kho	locked			controller reconciler accounting store_manager cs_lead purchaser stock_keeper director
+bao-cao/bao-cao-ton-kho/chi-tiet-xnk	bao-cao/bao-cao-ton-kho	3	Chi tiết XNK	locked			controller reconciler accounting cs_lead purchaser stock_keeper director
+bao-cao/bao-cao-ton-kho/tong-xnk	bao-cao/bao-cao-ton-kho	3	Tổng XNK	locked			controller reconciler accounting cs_lead purchaser stock_keeper director
+bao-cao/bao-cao-ton-kho/bao-cao-hang-ton-theo-thoi-gian	bao-cao/bao-cao-ton-kho	3	Báo cáo hàng tồn theo thời gian	locked			controller cs_lead director
+bao-cao/bao-cao-ton-kho/danh-muc-san-pham	bao-cao/bao-cao-ton-kho	3	Danh mục sản phẩm	locked			controller cs_lead director
+bao-cao/bao-cao-ton-kho/so-luong-hang-ton-kho	bao-cao/bao-cao-ton-kho	3	Số lượng hàng tồn kho	locked			controller cs_lead director
+bao-cao/bao-cao-ton-kho/tong-xnk-theo-cua-hang	bao-cao/bao-cao-ton-kho	3	Tổng XNK theo cửa hàng	locked			controller cs_lead director
+bao-cao/bao-cao-ton-kho/bao-cao-chuyen-kho-chua-xac-nhan	bao-cao/bao-cao-ton-kho	3	Báo cáo chuyển kho chưa xác nhận	locked			controller cs_lead director
+bao-cao/bao-cao-ton-kho/theo-nha-cung-cap	bao-cao/bao-cao-ton-kho	3	Theo nhà cung cấp	locked			controller cs_lead director
+bao-cao/bao-cao-ton-kho/theo-trang-thai-tung-san-pham	bao-cao/bao-cao-ton-kho	3	Theo trạng thái từng sản phẩm	ready	report.inventory.read		controller cs_lead
+bao-cao/bao-cao-ton-kho/theo-trang-thai-tung-cua-hang	bao-cao/bao-cao-ton-kho	3	Theo trạng thái từng cửa hàng	locked			controller cs_lead
+bao-cao/bao-cao-ton-kho/ton-kho-theo-lo-san-pham	bao-cao/bao-cao-ton-kho	3	Tồn kho theo lô sản phẩm	locked			controller cs_lead
+bao-cao/bao-cao-ton-kho/bao-cao-chuyen-kho-theo-san-pham	bao-cao/bao-cao-ton-kho	3	Báo cáo chuyển kho theo sản phẩm	locked			controller cs_lead
+bao-cao/product	bao-cao	2	Product				
+bao-cao/product/luong-hang-ban-chi-tiet	bao-cao/product	3	Lượng hàng bán chi tiết	locked			controller cs_lead director
+bao-cao/product/theo-ngay	bao-cao/product	3	Theo ngày	locked			controller reconciler accounting cs_lead purchaser stock_keeper director
+bao-cao/product/theo-khoang-gia	bao-cao/product	3	Theo khoảng giá	locked			controller reconciler accounting cs_lead stock_keeper director
+bao-cao/product/san-pham	bao-cao/product	3	Sản phẩm	ready	report.best_sellers.read	report.sales.read	controller reconciler accounting cs_lead purchaser stock_keeper director
+bao-cao/product/toc-do-ban-hang	bao-cao/product	3	Tốc độ bán hàng	locked			controller cs_lead
+bao-cao/product/theo-cua-hang	bao-cao/product	3	Theo cửa hàng	locked			controller cs_lead director
+bao-cao/product/top-san-pham-theo-cua-hang	bao-cao/product	3	Top sản phẩm theo cửa hàng	locked			controller store_manager cs_lead director
+bao-cao/product/bao-cao-so-luong-ban-theo-mau-sac-va-kich-co	bao-cao/product	3	Báo cáo số lượng bán theo màu sắc và kích cỡ	locked			controller cs_lead
+bao-cao/product/bao-cao-ban-hang-theo-imei	bao-cao/product	3	Báo cáo bán hàng theo imei	locked			controller cs_lead
+bao-cao/product/bao-cao-doanh-thu-san-pham-theo-kenh-ban	bao-cao/product	3	Báo cáo doanh thu sản phẩm theo kênh bán	locked			controller cs_lead
+bao-cao/bao-cao-khach-hang	bao-cao	2	Báo cáo khách hàng				
+bao-cao/bao-cao-khach-hang/cap-do-khach-hang	bao-cao/bao-cao-khach-hang	3	Cấp độ khách hàng	locked			controller reconciler store_manager cs_lead director
+bao-cao/bao-cao-khach-hang/tong-quan-khach-hang	bao-cao/bao-cao-khach-hang	3	Tổng quan khách hàng	locked			controller reconciler store_manager cs_lead cs director
+bao-cao/bao-cao-khach-hang/theo-san-pham	bao-cao/bao-cao-khach-hang	3	Theo sản phẩm	locked			controller reconciler store_manager cs_lead cs director
+bao-cao/bao-cao-khach-hang/ty-le-khach-hang	bao-cao/bao-cao-khach-hang	3	Tỷ lệ khách hàng	locked			controller cs_lead director
+bao-cao/bao-cao-khach-hang/luong-khach-tao-moi-tao-the	bao-cao/bao-cao-khach-hang	3	Lượng khách tạo mới/tạo thẻ	locked			controller cs_lead director
+bao-cao/bao-cao-khach-hang/nhom-khach-hang	bao-cao/bao-cao-khach-hang	3	Nhóm khách hàng	locked			controller cs_lead
+bao-cao/bao-cao-khach-hang/bao-cao-sinh-nhat-khach-hang	bao-cao/bao-cao-khach-hang	3	Báo cáo sinh nhật khách hàng	locked			controller cs_lead
+bao-cao/bao-cao-khach-hang/bao-cao-chu-ky-mua-hang-khach-hang	bao-cao/bao-cao-khach-hang	3	Báo cáo chu kỳ mua hàng khách hàng	locked			controller cs_lead
+bao-cao/khuyen-mai	bao-cao	2	Khuyến mại				
+bao-cao/khuyen-mai/ti-le-chiet-khau-doanh-thu	bao-cao/khuyen-mai	3	Tỉ lệ chiết khấu / doanh thu	locked			controller cs_lead director
+bao-cao/khuyen-mai/qua-tang-theo-san-pham	bao-cao/khuyen-mai	3	Quà tặng theo sản phẩm	locked			controller cs_lead
+bao-cao/khuyen-mai/khuyen-mai-theo-san-pham	bao-cao/khuyen-mai	3	Khuyến mại theo sản phẩm	locked			controller cs_lead
+bao-cao/khuyen-mai/qua-tang-theo-cua-hang	bao-cao/khuyen-mai	3	Quà tặng theo cửa hàng	locked			controller cs_lead
+bao-cao/khuyen-mai/bao-cao-khuyen-mai-theo-bang-gia	bao-cao/khuyen-mai	3	Báo cáo khuyến mại theo bảng giá	locked			controller cs_lead
+bao-cao/bao-cao-bao-hanh	bao-cao	2	Báo cáo bảo hành				
+bao-cao/report-affiliate	bao-cao	2	/report/affiliate				
+bao-cao/bao-cao-zalo	bao-cao	2	Báo cáo Zalo				
+bao-cao/bao-cao-zalo/tin-gui-theo-ngay	bao-cao/bao-cao-zalo	3	Tin gửi theo ngày	locked			controller cs_lead
+bao-cao/bao-cao-zalo/danh-gia-cua-khach-hang	bao-cao/bao-cao-zalo	3	Đánh giá của khách hàng	locked			controller cs_lead
+bao-cao/bao-cao-zalo/tin-gui-theo-mau	bao-cao/bao-cao-zalo	3	Tin gửi theo mẫu	locked			controller cs_lead
+bao-cao/report-household	bao-cao	2	/report/household				
+bao-cao/report-household/report-household-book	bao-cao/report-household	3	/report/household/book	locked			cs_lead
+ke-toan		1	Kế toán				
+doanh-nghiep		1	Doanh nghiệp				
+doanh-nghiep/store-setting	doanh-nghiep	2	/store/setting				
+doanh-nghiep/store-setting/han-su-dung	doanh-nghiep/store-setting	3	Hạn sử dụng	locked			director
+doanh-nghiep/store-setting/store-setting-updatedepotorder	doanh-nghiep/store-setting	3	/store/setting/updatedepotorder	locked			
+doanh-nghiep/nhan-vien	doanh-nghiep	2	Nhân viên				
+doanh-nghiep/nhan-vien/phan-quyen-nhan-vien	doanh-nghiep/nhan-vien	3	Phân quyền nhân viên	ready	identity.roles.manage		
+doanh-nghiep/nhan-vien/danh-sach-nhan-vien	doanh-nghiep/nhan-vien	3	Danh sách nhân viên	ready	identity.users.manage		
+doanh-nghiep/nhan-vien/danh-sach-chi-tieu-nhan-vien	doanh-nghiep/nhan-vien	3	Danh sách chi tiêu nhân viên	locked			
+doanh-nghiep/store-template	doanh-nghiep	2	/store/template				
+doanh-nghiep/store-template/danh-sach-mau-in	doanh-nghiep/store-template	3	Danh sách mẫu in	ready	print.templates.read		director
+doanh-nghiep/store-template/cai-dat-mau-in	doanh-nghiep/store-template	3	Cài đặt mẫu in	ready	print.templates.manage	print.templates.read	director
+doanh-nghiep/store-template/xoa-mau-in	doanh-nghiep/store-template	3	Xóa mẫu in	locked			director
+doanh-nghiep/quan-ly-chi-nhanh	doanh-nghiep	2	Quản lý chi nhánh				
+doanh-nghiep/quan-ly-chi-nhanh/danh-sach-chi-nhanh	doanh-nghiep/quan-ly-chi-nhanh	3	Danh sách chi nhánh	locked			director
+doanh-nghiep/quan-ly-dai-ly	doanh-nghiep	2	Quản lý đại lý				
+doanh-nghiep/quan-ly-dai-ly/danh-sach-dai-ly	doanh-nghiep/quan-ly-dai-ly	3	Danh sách đại lý	locked			store_manager director
+doanh-nghiep/nguon-don-hang	doanh-nghiep	2	Nguồn đơn hàng				
+doanh-nghiep/nguon-don-hang/quan-ly-nguon-don-hang	doanh-nghiep/nguon-don-hang	3	Quản lý nguồn đơn hàng	ready	order.source.manage		controller director
+doanh-nghiep/danh-muc-san-pham	doanh-nghiep	2	Danh mục sản phẩm				
+doanh-nghiep/danh-muc-san-pham/quan-ly-danh-muc-san-pham	doanh-nghiep/danh-muc-san-pham	3	Quản lý danh mục sản phẩm	ready	catalog.category.manage		controller store_manager cs_lead stock_keeper director
+doanh-nghiep/danh-muc-san-pham/load	doanh-nghiep/danh-muc-san-pham	3	Load	locked			controller store_manager stock_keeper director
+doanh-nghiep/danh-muc-san-pham/quan-ly-danh-muc-noi-bo	doanh-nghiep/danh-muc-san-pham	3	Quản lý danh mục nội bộ	locked			controller director
+doanh-nghiep/nhap-du-lieu-tu-excel	doanh-nghiep	2	Nhập dữ liệu từ Excel				
+doanh-nghiep/nhap-du-lieu-tu-excel/danh-muc-du-lieu-co-the-nhap-tu-excel	doanh-nghiep/nhap-du-lieu-tu-excel	3	Danh mục dữ liệu có thể nhập từ excel	locked			controller
+doanh-nghiep/nhap-du-lieu-tu-excel/lich-su-nhap-du-lieu	doanh-nghiep/nhap-du-lieu-tu-excel	3	Lịch sử nhập dữ liệu	locked			controller
+doanh-nghiep/nhap-du-lieu-tu-excel/tai-file-import	doanh-nghiep/nhap-du-lieu-tu-excel	3	Tải file import	locked			controller
+cai-dat		1	Cài đặt				
+cai-dat/setting-store	cai-dat	2	/setting/store				
+cai-dat/setting-store/cai-dat-chung	cai-dat/setting-store	3	Cài đặt chung	ready	shop.settings.manage		
+cai-dat/setting-store/cai-dat-ban-hang-va-xnk	cai-dat/setting-store	3	Cài đặt bán hàng và XNK	locked			
+cai-dat/setting-store/cai-dat-nhan-khach-hang-hoa-don-phieu-xnk	cai-dat/setting-store	3	Cài đặt nhãn khách hàng, hóa đơn, phiếu XNK	locked			
+cai-dat/zalo	cai-dat	2	Zalo				
+cai-dat/zalo/cai-dat-zalo	cai-dat/zalo	3	Cài đặt Zalo	locked			cs_lead
+cai-dat/zalo/mau-tin-zns	cai-dat/zalo	3	Mẫu tin ZNS	locked			cs_lead
+cai-dat/zalo/danh-sach-khach-da-theo-doi	cai-dat/zalo	3	Danh sách khách đã theo dõi	locked			cs_lead
+cai-dat/zalo/lich-su-gui-tin	cai-dat/zalo	3	Lịch sử gửi tin	locked			cs_lead
+cai-dat/cai-dat-gui-email	cai-dat	2	Cài đặt gửi email				
+cai-dat/cai-dat-gui-email/cai-dat-gui-email	cai-dat/cai-dat-gui-email	3	Cài đặt gửi email	locked			cs_lead
+cai-dat/cai-dat-gui-email/hanh-dong-gui-email	cai-dat/cai-dat-gui-email	3	Hành động gửi email	locked			cs_lead
+cai-dat/cai-dat-gui-sms	cai-dat	2	Cài đặt gửi SMS				
+cai-dat/cai-dat-gui-sms/cai-dat-gui-sms	cai-dat/cai-dat-gui-sms	3	Cài đặt gửi SMS	locked			cs_lead
+cai-dat/cai-dat-gui-sms/hanh-dong-gui-sms	cai-dat/cai-dat-gui-sms	3	Hành động gửi SMS	locked			cs_lead
+cai-dat/cai-dat-gui-sms/lich-su-gui-sms	cai-dat/cai-dat-gui-sms	3	Lịch sử gửi SMS	locked			cs_lead
+cai-dat/cai-dat-gui-sms/gui-tin-nhan-sms	cai-dat/cai-dat-gui-sms	3	Gửi tin nhắn SMS	locked			cs_lead
+cai-dat/cai-dat-don-hang-va-van-chuyen	cai-dat	2	Cài đặt đơn hàng và vận chuyển				
+cai-dat/cai-dat-don-hang-va-van-chuyen/cai-dat-don-hang-va-van-chuyen	cai-dat/cai-dat-don-hang-va-van-chuyen	3	Cài đặt đơn hàng và vận chuyển	ready	fulfillment.settings.manage	order.settings.manage fulfillment.carrier_accounts.read fulfillment.carrier_accounts.manage	controller
+cai-dat/phan-quyen-xem-du-lieu	cai-dat	2	Phân quyền xem dữ liệu				
+cai-dat/phan-quyen-xem-du-lieu/phan-quyen-xem-du-lieu	cai-dat/phan-quyen-xem-du-lieu	3	Phân quyền xem dữ liệu	ready	identity.view_limits.manage		
+cai-dat/cai-dat-thanh-toan	cai-dat	2	Cài đặt thanh toán				
+cai-dat/cai-dat-thanh-toan/cong-thanh-toan-va-bank-qr-code	cai-dat/cai-dat-thanh-toan	3	Cổng thanh toán và Bank QR Code	locked			
+dong-bo-cac-san-tmdt		1	Đồng bộ các sàn TMĐT				
+dong-bo-cac-san-tmdt/dong-bo-lazada-vn	dong-bo-cac-san-tmdt	2	Đồng bộ Lazada.vn				
+dong-bo-cac-san-tmdt/dong-bo-lazada-vn/cau-hinh-tai-khoan-dong-bo-lazada	dong-bo-cac-san-tmdt/dong-bo-lazada-vn	3	Cấu hình tài khoản đồng bộ Lazada	locked			
+dong-bo-cac-san-tmdt/dong-bo-lazada-vn/quan-ly-san-pham-lazada	dong-bo-cac-san-tmdt/dong-bo-lazada-vn	3	Quản lý sản phẩm Lazada	locked			
+dong-bo-cac-san-tmdt/dong-bo-lazada-vn/suggest-thuong-hieu	dong-bo-cac-san-tmdt/dong-bo-lazada-vn	3	Suggest thương hiệu	locked			
+dong-bo-cac-san-tmdt/dong-bo-lazada-vn/dong-bo-ton-kho-sang-lazada	dong-bo-cac-san-tmdt/dong-bo-lazada-vn	3	Đồng bộ tồn kho sang Lazada	locked			
+dong-bo-cac-san-tmdt/dong-bo-lazada-vn/quan-ly-don-hang-lazada	dong-bo-cac-san-tmdt/dong-bo-lazada-vn	3	Quản lý đơn hàng Lazada	locked			
+dong-bo-cac-san-tmdt/dong-bo-lazada-vn/set-trang-thai-don-hang	dong-bo-cac-san-tmdt/dong-bo-lazada-vn	3	Set trạng thái đơn hàng	locked			
+dong-bo-cac-san-tmdt/dong-bo-lazada-vn/doi-soat-lazada	dong-bo-cac-san-tmdt/dong-bo-lazada-vn	3	Đối soát Lazada	locked			
+dong-bo-cac-san-tmdt/dong-bo-shopee-vn	dong-bo-cac-san-tmdt	2	Đồng bộ Shopee.vn				
+dong-bo-cac-san-tmdt/dong-bo-shopee-vn/cai-dat-dong-bo-shopee	dong-bo-cac-san-tmdt/dong-bo-shopee-vn	3	Cài đặt đồng bộ Shopee	locked			
+dong-bo-cac-san-tmdt/dong-bo-shopee-vn/danh-sach-san-pham-shopee	dong-bo-cac-san-tmdt/dong-bo-shopee-vn	3	Danh sách sản phẩm Shopee	locked			
+dong-bo-cac-san-tmdt/dong-bo-shopee-vn/dong-bo-ton-san-pham-sang-shopee	dong-bo-cac-san-tmdt/dong-bo-shopee-vn	3	Đồng bộ tồn sản phẩm sang Shopee	locked			
+dong-bo-cac-san-tmdt/dong-bo-shopee-vn/danh-sach-don-hang-shopee	dong-bo-cac-san-tmdt/dong-bo-shopee-vn	3	Danh sách đơn hàng Shopee	locked			
+dong-bo-cac-san-tmdt/dong-bo-shopee-vn/ecommerce-shopee-productloadattributescategory	dong-bo-cac-san-tmdt/dong-bo-shopee-vn	3	/ecommerce/shopee/productloadattributescategory	locked			
+dong-bo-cac-san-tmdt/dong-bo-shopee-vn/doi-soat-shopee	dong-bo-cac-san-tmdt/dong-bo-shopee-vn	3	Đối soát Shopee	locked			
+dong-bo-cac-san-tmdt/dong-bo-shopee-vn/danh-gia-san-pham	dong-bo-cac-san-tmdt/dong-bo-shopee-vn	3	Đánh giá sản phẩm	locked			
+dong-bo-cac-san-tmdt/dong-bo-sendo-vn	dong-bo-cac-san-tmdt	2	Đồng bộ Sendo.vn				
+dong-bo-cac-san-tmdt/dong-bo-sendo-vn/cai-dat-dong-bo-sendo	dong-bo-cac-san-tmdt/dong-bo-sendo-vn	3	Cài đặt đồng bộ Sendo	locked			
+dong-bo-cac-san-tmdt/dong-bo-sendo-vn/dong-bo-san-pham	dong-bo-cac-san-tmdt/dong-bo-sendo-vn	3	Đồng bộ sản phẩm	locked			
+dong-bo-cac-san-tmdt/dong-bo-sendo-vn/dong-bo-don-hang	dong-bo-cac-san-tmdt/dong-bo-sendo-vn	3	Đồng bộ đơn hàng	locked			
+dong-bo-cac-san-tmdt/dong-bo-sendo-vn/doi-soat-sendo	dong-bo-cac-san-tmdt/dong-bo-sendo-vn	3	Đối soát Sendo	locked			
+dong-bo-cac-san-tmdt/dong-bo-tiki	dong-bo-cac-san-tmdt	2	Đồng bộ Tiki				
+dong-bo-cac-san-tmdt/dong-bo-tiki/cai-dat-tai-khoan-tiki	dong-bo-cac-san-tmdt/dong-bo-tiki	3	Cài đặt tài khoản Tiki	locked			
+dong-bo-cac-san-tmdt/dong-bo-tiki/san-pham-tiki	dong-bo-cac-san-tmdt/dong-bo-tiki	3	Sản phẩm Tiki	locked			
+dong-bo-cac-san-tmdt/dong-bo-tiki/dong-bo-ton-tiki	dong-bo-cac-san-tmdt/dong-bo-tiki	3	Đồng bộ tồn Tiki	locked			
+dong-bo-cac-san-tmdt/dong-bo-tiki/don-hang-tiki	dong-bo-cac-san-tmdt/dong-bo-tiki	3	Đơn hàng Tiki	locked			
+dong-bo-cac-san-tmdt/dong-bo-tiki/doi-soat-tiki	dong-bo-cac-san-tmdt/dong-bo-tiki	3	Đối soát Tiki	locked			
+dong-bo-cac-san-tmdt/dong-bo-tiktok	dong-bo-cac-san-tmdt	2	Đồng bộ Tiktok				
+dong-bo-cac-san-tmdt/dong-bo-tiktok/cai-dat-dong-bo-tiktok-shop	dong-bo-cac-san-tmdt/dong-bo-tiktok	3	Cài đặt đồng bộ Tiktok Shop	locked			
+dong-bo-cac-san-tmdt/dong-bo-tiktok/san-pham-tiktok-shop	dong-bo-cac-san-tmdt/dong-bo-tiktok	3	Sản phẩm Tiktok Shop	locked			
+dong-bo-cac-san-tmdt/dong-bo-tiktok/dong-bo-ton-tiktok-shop	dong-bo-cac-san-tmdt/dong-bo-tiktok	3	Đồng bộ tồn Tiktok Shop	locked			
+dong-bo-cac-san-tmdt/dong-bo-tiktok/don-hang-tiktok-shop	dong-bo-cac-san-tmdt/dong-bo-tiktok	3	Đơn hàng Tiktok Shop	locked			
+dong-bo-cac-san-tmdt/chenh-lech-doi-soat-cod	dong-bo-cac-san-tmdt	2	Chênh lệch đối soát COD				
+dong-bo-cac-san-tmdt/chenh-lech-doi-soat-cod/chenh-lech-doi-soat-cod	dong-bo-cac-san-tmdt/chenh-lech-doi-soat-cod	3	Chênh lệch đối soát COD	locked			
+dong-bo-cac-san-tmdt/chenh-lech-doi-soat-cod/cai-dat-dong-bo-san-tmdt	dong-bo-cac-san-tmdt/chenh-lech-doi-soat-cod	3	Cài đặt đồng bộ sàn TMĐT	locked			
+dong-bo-cac-san-tmdt/chenh-lech-doi-soat-cod/xoa-don-hang-tai-tu-san	dong-bo-cac-san-tmdt/chenh-lech-doi-soat-cod	3	Xóa đơn hàng tải từ sàn	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	dong-bo-cac-san-tmdt	2	Tài chính sàn TMĐT				
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/trang-tong-quan	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Trang tổng quan	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/trang-tong-quan-shopee	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Trang tổng quan Shopee	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/chi-tiet-chi-phi-don-hang-shopee	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Chi tiết chi phí đơn hàng Shopee	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/tra-hang-hoan-tien-shopee	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Trả hàng hoàn tiền Shopee	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/tien-quang-cao-shopee	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Tiền quảng cáo Shopee	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/don-san-shopee	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Đơn sàn Shopee	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/trang-tong-quan-tiktok	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Trang tổng quan Tiktok	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/chi-tiet-chi-phi-don-hang-tiktok	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Chi tiết chi phí đơn hàng Tiktok	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/tra-hang-hoan-tien-tiktok	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Trả hàng hoàn tiền Tiktok	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/tien-quang-cao-tiktok	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Tiền quảng cáo Tiktok	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/don-san-tiktok	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Đơn sàn Tiktok	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/trang-tong-quan-lazada	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Trang tổng quan Lazada	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/chi-tiet-chi-phi-don-hang-lazada	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Chi tiết chi phí đơn hàng Lazada	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/tra-hang-hoan-tien-lazada	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Trả hàng hoàn tiền Lazada	locked			
+dong-bo-cac-san-tmdt/tai-chinh-san-tmdt/don-san-lazada	dong-bo-cac-san-tmdt/tai-chinh-san-tmdt	3	Đơn sàn Lazada	locked			
+dong-bo-cac-san-tmdt/dong-bo-facebook	dong-bo-cac-san-tmdt	2	Đồng bộ Facebook				
+dong-bo-cac-san-tmdt/dong-bo-facebook/cai-dat-meta-catalog	dong-bo-cac-san-tmdt/dong-bo-facebook	3	Cài đặt Meta Catalog	locked			controller
+dong-bo-cac-san-tmdt/dong-bo-facebook/san-pham-meta-catalog	dong-bo-cac-san-tmdt/dong-bo-facebook	3	Sản phẩm Meta Catalog	locked			controller
+dong-bo-cac-san-tmdt/dong-bo-facebook/don-hang-tu-messenger-cart	dong-bo-cac-san-tmdt/dong-bo-facebook	3	Đơn hàng từ Messenger Cart	locked			controller
+dong-bo-cac-san-tmdt/dong-bo-facebook/dong-bo-ton-kho-len-fb	dong-bo-cac-san-tmdt/dong-bo-facebook	3	Đồng bộ tồn kho lên FB	locked			controller
+dong-bo-cac-san-tmdt/ecommerce-crosssale	dong-bo-cac-san-tmdt	2	/ecommerce/crosssale				
+dong-bo-cac-san-tmdt/ecommerce-website	dong-bo-cac-san-tmdt	2	/ecommerce/website				
+dong-bo-cac-san-tmdt/ecommerce-website/kenh-ban-website	dong-bo-cac-san-tmdt/ecommerce-website	3	Kênh bán website	locked			controller
+bao-hanh		1	Bảo hành				
+media		1	Media				
+media/manage	media	2	Manage				
+media/manage/download	media/manage	3	Download	locked			director
+media/manage/upload	media/manage	3	Upload	locked			director
+hoa-don-dien-tu		1	Hóa đơn điện tử				
+hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	hoa-don-dien-tu	2	Cài đặt hóa đơn điện tử				
+hoa-don-dien-tu/cai-dat-hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	3	Cài đặt hóa đơn điện tử	locked			
+hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu	hoa-don-dien-tu	2	Sản phẩm xuất hóa đơn điện tử				
+hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu/danh-sach-san-pham-xuat-hoa-don-dien-tu	hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu	3	Danh sách sản phẩm xuất hóa đơn điện tử	locked			
+hoa-don-dien-tu/hoa-don-dien-tu	hoa-don-dien-tu	2	Hóa đơn điện tử				
+hoa-don-dien-tu/hoa-don-dien-tu/tao-hoa-don-dien-tu-nhap	hoa-don-dien-tu/hoa-don-dien-tu	3	Tạo hóa đơn điện tử nháp	locked			
+hoa-don-dien-tu/hoa-don-dien-tu/danh-sach-hoa-don-dien-tu	hoa-don-dien-tu/hoa-don-dien-tu	3	Danh sách hóa đơn điện tử	locked			
+hoa-don-dien-tu/hoa-don-dien-tu/phat-hanh-hoa-don-dien-tu	hoa-don-dien-tu/hoa-don-dien-tu	3	Phát hành hóa đơn điện tử	locked			
+hoa-don-dien-tu/hoa-don-dien-tu/xoa-hoa-don-dien-tu-nhap	hoa-don-dien-tu/hoa-don-dien-tu	3	Xóa hóa đơn điện tử nháp	locked			
+business		1	/business				
+business/business-tool	business	2	/business/tool				
+business/business-tool/tool-doanh-nghiep	business/business-tool	3	Tool doanh nghiệp	locked			
+crm/hop-chat		1	Hộp chat				
+crm/hop-chat/hop-chat	crm/hop-chat	2	Hộp chat				
+crm/hop-chat/hop-chat/doc-hoi-thoai	crm/hop-chat/hop-chat	3	Đọc hội thoại	ready	conversation.read		store_manager cs_lead cs sales director
+crm/hop-chat/hop-chat/tra-loi-hoi-thoai	crm/hop-chat/hop-chat	3	Trả lời hội thoại	ready	conversation.reply	conversation.read files.upload	store_manager cs_lead cs sales director
+crm/hop-chat/hop-chat/giao-hoi-thoai-cho-nhan-vien-khac	crm/hop-chat/hop-chat	3	Giao hội thoại cho nhân viên khác	ready	conversation.assign	conversation.read	cs_lead director
+crm/hop-chat/hop-chat/cai-dat-hop-chat	crm/hop-chat/hop-chat	3	Cài đặt hộp chat	ready	conversation.settings		cs_lead director
+crm/hop-chat/hop-chat/ket-noi-page	crm/hop-chat/hop-chat	3	Kết nối Page	ready	channel.manage		cs_lead director
+crm/cong-tac-vien		1	Cộng tác viên				
+crm/cong-tac-vien/cong-tac-vien	crm/cong-tac-vien	2	Cộng tác viên				
+crm/cong-tac-vien/cong-tac-vien/xem-cong-tac-vien-hoa-hong-ky-chi	crm/cong-tac-vien/cong-tac-vien	3	Xem cộng tác viên, hoa hồng, kỳ chi	ready	affiliate.read		store_manager director
+crm/cong-tac-vien/cong-tac-vien/them-sua-duyet-cong-tac-vien	crm/cong-tac-vien/cong-tac-vien	3	Thêm, sửa, duyệt cộng tác viên	ready	affiliate.manage		store_manager director
+crm/cong-tac-vien/cong-tac-vien/gan-doi-cong-tac-vien-cua-don-chua-giao	crm/cong-tac-vien/cong-tac-vien	3	Gắn, đổi cộng tác viên của đơn chưa giao	ready	affiliate.attribution.manage		store_manager director
+crm/cong-tac-vien/cong-tac-vien/doi-cong-tac-vien-cua-don-da-giao	crm/cong-tac-vien/cong-tac-vien	3	Đổi cộng tác viên của đơn đã giao	ready	affiliate.attribution.override		store_manager director
+crm/cong-tac-vien/cong-tac-vien/soan-quy-tac-hoa-hong	crm/cong-tac-vien/cong-tac-vien	3	Soạn quy tắc hoa hồng	ready	affiliate.rules.manage		store_manager director
+crm/cong-tac-vien/cong-tac-vien/duyet-quy-tac-hoa-hong	crm/cong-tac-vien/cong-tac-vien	3	Duyệt quy tắc hoa hồng	ready	affiliate.rules.approve		store_manager director
+crm/cong-tac-vien/cong-tac-vien/dieu-chinh-hoa-hong	crm/cong-tac-vien/cong-tac-vien	3	Điều chỉnh hoa hồng	ready	affiliate.adjust		store_manager director
+crm/cong-tac-vien/cong-tac-vien/xem-so-tai-khoan-nhan-tien	crm/cong-tac-vien/cong-tac-vien	3	Xem số tài khoản nhận tiền	ready	affiliate.payout_profile.read		store_manager director
+crm/cong-tac-vien/cong-tac-vien/lap-ky-chi	crm/cong-tac-vien/cong-tac-vien	3	Lập kỳ chi	ready	affiliate.payout.prepare	affiliate.read	accounting director
+crm/cong-tac-vien/cong-tac-vien/duyet-ky-chi	crm/cong-tac-vien/cong-tac-vien	3	Duyệt kỳ chi	ready	affiliate.payout.approve	affiliate.read	director
+crm/cong-tac-vien/cong-tac-vien/cai-dat-cong-tac-vien	crm/cong-tac-vien/cong-tac-vien	3	Cài đặt cộng tác viên	ready	affiliate.settings.manage		store_manager director
+crm/live		1	Live				
+crm/live/live	crm/live	2	Live				
+crm/live/live/van-hanh-phien-live	crm/live/live	3	Vận hành phiên Live	locked			
+crm/tien-hoan		1	Tiền hoàn				
+crm/tien-hoan/tien-hoan	crm/tien-hoan	2	Tiền hoàn				
+crm/tien-hoan/tien-hoan/xem-tien-thu-ho-va-khoan-phai-hoan	crm/tien-hoan/tien-hoan	3	Xem tiền thu hộ và khoản phải hoàn	ready	cash.cod.read		accounting director
+crm/tien-hoan/tien-hoan/ghi-hoan-tien-cho-khach	crm/tien-hoan/tien-hoan	3	Ghi hoàn tiền cho khách	ready	cash.refunds.record		accounting

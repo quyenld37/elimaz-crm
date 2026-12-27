@@ -10,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
-	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/testkit"
 )
@@ -26,22 +25,6 @@ type orderSettingsEnv struct {
 	keys   *cfaccesstest.AccessKeys
 	srv    http.Handler
 	tenant uuid.UUID
-}
-
-// rolePerms: quyền của vai trò mẫu key (identity.DefaultRoles) dạng chuỗi.
-func rolePerms(t *testing.T, key string) []string {
-	t.Helper()
-	for _, r := range identity.DefaultRoles {
-		if r.Key == key {
-			out := make([]string, 0, len(r.Permissions))
-			for _, p := range r.Permissions {
-				out = append(out, string(p))
-			}
-			return out
-		}
-	}
-	t.Fatalf("không có vai trò mẫu %s", key)
-	return nil
 }
 
 func newOrderSettingsEnv(t *testing.T) *orderSettingsEnv {

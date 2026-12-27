@@ -41,10 +41,10 @@ func (q *Queries) BumpStaffVersion(ctx context.Context, arg BumpStaffVersionPara
 }
 
 const countActiveOwners = `-- name: CountActiveOwners :one
-SELECT count(DISTINCT u.id)::bigint
+SELECT count(*)::bigint
 FROM identity.users AS u
-JOIN identity.user_role_grants AS g ON g.tenant_id = u.tenant_id AND g.user_id = u.id AND g.scope_type = 'all'
-JOIN identity.roles AS r ON r.tenant_id = g.tenant_id AND r.id = g.role_id AND r.key = 'owner'
+JOIN identity.staff_access AS a ON a.tenant_id = u.tenant_id AND a.user_id = u.id
+JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id AND r.key = 'owner'
 WHERE u.status = 'active'
 `
 
@@ -53,30 +53,6 @@ func (q *Queries) CountActiveOwners(ctx context.Context) (int64, error) {
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
-}
-
-const deleteUserRoleGrant = `-- name: DeleteUserRoleGrant :exec
-DELETE FROM identity.user_role_grants AS g
-USING identity.roles AS r
-WHERE r.tenant_id = g.tenant_id AND r.id = g.role_id
-  AND g.user_id = $1 AND r.key = $2 AND g.scope_type = $3 AND g.scope_id = $4
-`
-
-type DeleteUserRoleGrantParams struct {
-	UserID    uuid.UUID
-	RoleKey   string
-	ScopeType string
-	ScopeID   string
-}
-
-func (q *Queries) DeleteUserRoleGrant(ctx context.Context, arg DeleteUserRoleGrantParams) error {
-	_, err := q.db.Exec(ctx, deleteUserRoleGrant,
-		arg.UserID,
-		arg.RoleKey,
-		arg.ScopeType,
-		arg.ScopeID,
-	)
-	return err
 }
 
 const getRoleByKey = `-- name: GetRoleByKey :one
@@ -180,10 +156,10 @@ func (q *Queries) InsertStaffUser(ctx context.Context, arg InsertStaffUserParams
 const listRolesWithPermissions = `-- name: ListRolesWithPermissions :many
 SELECT r.id, r.key, r.name, r.status, r.customized, r.version,
        coalesce(array_agg(rp.permission ORDER BY rp.permission) FILTER (WHERE rp.permission IS NOT NULL), '{}')::text[] AS permissions,
-       (SELECT count(DISTINCT g.user_id)
-        FROM identity.user_role_grants AS g
-        JOIN identity.users AS u ON u.tenant_id = g.tenant_id AND u.id = g.user_id
-        WHERE g.role_id = r.id AND u.status = 'active')::bigint AS holder_count
+       (SELECT count(*)
+        FROM identity.staff_access AS a
+        JOIN identity.users AS u ON u.tenant_id = a.tenant_id AND u.id = a.user_id
+        WHERE a.role_id = r.id AND u.status = 'active')::bigint AS holder_count
 FROM identity.roles AS r
 LEFT JOIN identity.role_permissions AS rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
 GROUP BY r.id
@@ -201,7 +177,7 @@ type ListRolesWithPermissionsRow struct {
 	HolderCount int64
 }
 
-// holder_count: số nhân viên active có ít nhất một grant của vai trò (màn Vai trò, Task M1-56).
+// holder_count: số nhân viên active ở nhóm này.
 func (q *Queries) ListRolesWithPermissions(ctx context.Context) ([]ListRolesWithPermissionsRow, error) {
 	rows, err := q.db.Query(ctx, listRolesWithPermissions)
 	if err != nil {
@@ -231,74 +207,44 @@ func (q *Queries) ListRolesWithPermissions(ctx context.Context) ([]ListRolesWith
 	return items, nil
 }
 
-const listStaffGrants = `-- name: ListStaffGrants :many
-SELECT g.user_id, r.key AS role_key, g.scope_type, g.scope_id
-FROM identity.user_role_grants AS g
-JOIN identity.roles AS r ON r.tenant_id = g.tenant_id AND r.id = g.role_id
-WHERE $1::uuid IS NULL OR g.user_id = $1::uuid
-ORDER BY g.user_id, r.key, g.scope_type, g.scope_id
+const listStaffRows = `-- name: ListStaffRows :many
+
+SELECT u.id, u.email::text AS email, u.display_name, u.status, u.version, u.created_at,
+       coalesce(r.key, '')::text AS role_key, coalesce(r.name, '')::text AS role_name,
+       a.warehouse_ids, a.page_ids, a.own_permissions
+FROM identity.users AS u
+LEFT JOIN identity.staff_access AS a ON a.tenant_id = u.tenant_id AND a.user_id = u.id
+LEFT JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id
+WHERE $1::uuid IS NULL OR u.id = $1::uuid
+ORDER BY u.created_at, u.id
 `
 
-type ListStaffGrantsRow struct {
-	UserID    uuid.UUID
-	RoleKey   string
-	ScopeType string
-	ScopeID   string
-}
-
-// Grant (vai trò, phạm vi) của mọi nhân viên, hoặc của một nhân viên khi user_id khác NULL.
-func (q *Queries) ListStaffGrants(ctx context.Context, userID pgtype.UUID) ([]ListStaffGrantsRow, error) {
-	rows, err := q.db.Query(ctx, listStaffGrants, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListStaffGrantsRow{}
-	for rows.Next() {
-		var i ListStaffGrantsRow
-		if err := rows.Scan(
-			&i.UserID,
-			&i.RoleKey,
-			&i.ScopeType,
-			&i.ScopeID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listStaffUsers = `-- name: ListStaffUsers :many
-
-SELECT id, email::text AS email, display_name, status, version, created_at
-FROM identity.users
-ORDER BY created_at, id
-`
-
-type ListStaffUsersRow struct {
-	ID          uuid.UUID
-	Email       string
-	DisplayName string
-	Status      string
-	Version     int64
-	CreatedAt   time.Time
+type ListStaffRowsRow struct {
+	ID             uuid.UUID
+	Email          string
+	DisplayName    string
+	Status         string
+	Version        int64
+	CreatedAt      time.Time
+	RoleKey        string
+	RoleName       string
+	WarehouseIds   []uuid.UUID
+	PageIds        []string
+	OwnPermissions []string
 }
 
 // Quản lý nhân viên và vai trò mẫu (kế hoạch M1, Task M1-26). Mọi câu chạy trong tenancy.WithTenant (RLS).
-// Thứ tự khóa ADR-46 nhóm 2: users → roles → role_permissions → user_role_grants.
-func (q *Queries) ListStaffUsers(ctx context.Context) ([]ListStaffUsersRow, error) {
-	rows, err := q.db.Query(ctx, listStaffUsers)
+// Thứ tự khóa ADR-46 nhóm 2: users → roles → role_permissions → staff_access.
+// Mọi nhân viên, hoặc một nhân viên khi user_id khác NULL, kèm nhóm và kho; thiếu dòng staff_access là chưa xếp nhóm.
+func (q *Queries) ListStaffRows(ctx context.Context, userID pgtype.UUID) ([]ListStaffRowsRow, error) {
+	rows, err := q.db.Query(ctx, listStaffRows, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListStaffUsersRow{}
+	items := []ListStaffRowsRow{}
 	for rows.Next() {
-		var i ListStaffUsersRow
+		var i ListStaffRowsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
@@ -306,6 +252,11 @@ func (q *Queries) ListStaffUsers(ctx context.Context) ([]ListStaffUsersRow, erro
 			&i.Status,
 			&i.Version,
 			&i.CreatedAt,
+			&i.RoleKey,
+			&i.RoleName,
+			&i.WarehouseIds,
+			&i.PageIds,
+			&i.OwnPermissions,
 		); err != nil {
 			return nil, err
 		}
@@ -320,19 +271,19 @@ func (q *Queries) ListStaffUsers(ctx context.Context) ([]ListStaffUsersRow, erro
 const listStaffWithPermissionAt = `-- name: ListStaffWithPermissionAt :many
 SELECT DISTINCT u.id, u.email::text AS email, u.display_name, u.status, u.version, u.created_at
 FROM identity.users AS u
-JOIN identity.user_role_grants AS g ON g.tenant_id = u.tenant_id AND g.user_id = u.id
-JOIN identity.roles AS r ON r.tenant_id = g.tenant_id AND r.id = g.role_id AND r.status = 'active'
-JOIN identity.role_permissions AS rp ON rp.tenant_id = g.tenant_id AND rp.role_id = g.role_id
+JOIN identity.staff_permissions_v AS p ON p.user_id = u.id
 WHERE u.status = 'active'
-  AND rp.permission = $1
-  AND ((g.scope_type = 'all' AND g.scope_id = '') OR (g.scope_type = $2 AND g.scope_id = $3))
+  AND p.permission = $1
+  AND (NOT $2::boolean OR p.page_ids IS NULL OR $3::text = ANY(p.page_ids))
+  AND (NOT $4::boolean OR p.warehouse_ids IS NULL OR $3::text = ANY(p.warehouse_ids::text[]))
 ORDER BY u.display_name, u.id
 `
 
 type ListStaffWithPermissionAtParams struct {
-	Permission string
-	ScopeType  string
-	ScopeID    string
+	Permission  string
+	ByPage      bool
+	ScopeID     string
+	ByWarehouse bool
 }
 
 type ListStaffWithPermissionAtRow struct {
@@ -344,10 +295,15 @@ type ListStaffWithPermissionAtRow struct {
 	CreatedAt   time.Time
 }
 
-// Nhân viên active có quyền @permission qua một vai trò còn active, ở phạm vi all hoặc đúng (scope_type, scope_id)
-// (Task 160: người được giao hội thoại của một Page); sắp theo tên hiển thị.
+// Nhân viên active có quyền hiệu lực @permission trên đích scope_id (Task 160: người được giao hội thoại của một Page);
+// by_page, by_warehouse: quyền kiểm theo Page hay theo kho (không cái nào: đích bỏ qua). Sắp theo tên hiển thị.
 func (q *Queries) ListStaffWithPermissionAt(ctx context.Context, arg ListStaffWithPermissionAtParams) ([]ListStaffWithPermissionAtRow, error) {
-	rows, err := q.db.Query(ctx, listStaffWithPermissionAt, arg.Permission, arg.ScopeType, arg.ScopeID)
+	rows, err := q.db.Query(ctx, listStaffWithPermissionAt,
+		arg.Permission,
+		arg.ByPage,
+		arg.ScopeID,
+		arg.ByWarehouse,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -378,9 +334,9 @@ SELECT u.id, u.status, u.version
 FROM identity.users AS u
 WHERE u.id = ANY($1::uuid[])
    OR (u.status = 'active' AND EXISTS (
-        SELECT 1 FROM identity.user_role_grants AS g
-        JOIN identity.roles AS r ON r.tenant_id = g.tenant_id AND r.id = g.role_id
-        WHERE g.user_id = u.id AND r.key = 'owner' AND g.scope_type = 'all'))
+        SELECT 1 FROM identity.staff_access AS a
+        JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id
+        WHERE a.user_id = u.id AND r.key = 'owner'))
 ORDER BY u.id
 FOR UPDATE OF u
 `
@@ -391,7 +347,7 @@ type LockStaffRowsRow struct {
 	Version int64
 }
 
-// Khóa (theo id tăng dần, một câu) các nhân viên trong ids cùng mọi Chủ còn hoạt động, trước khi đọc lại grant và
+// Khóa (theo id tăng dần, một câu) các nhân viên trong ids cùng mọi Chủ còn hoạt động, trước khi đọc lại quyền và
 // đếm Chủ (luật "Chủ cuối cùng"; hai Chủ thao tác cùng lúc thì bên sau chờ bên trước).
 func (q *Queries) LockStaffRows(ctx context.Context, ids []uuid.UUID) ([]LockStaffRowsRow, error) {
 	rows, err := q.db.Query(ctx, lockStaffRows, ids)

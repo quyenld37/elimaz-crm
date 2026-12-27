@@ -216,6 +216,8 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   name: "tên",
   note: "ghi chú",
   version: "phiên bản",
+  unitPrice: "giá bán",
+  shipToFilled: "tự điền địa chỉ giao",
 };
 
 /** Trường đổi: nhãn ngắn cho tên thường gặp, còn lại nguyên tên; không có trường → "—". */

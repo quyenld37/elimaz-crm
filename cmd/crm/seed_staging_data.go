@@ -149,7 +149,7 @@ func (s *stagingSeeder) base(ctx context.Context) error {
 	return nil
 }
 
-// staff: mỗi vai trò mẫu (trừ Chủ, đã có từ SeedOwner) một nhân viên thử, phạm vi all.
+// staff tạo nhân viên thử của stagingRoles (trừ Chủ, đã có từ SeedOwner), đều toàn shop.
 func (s *stagingSeeder) staff(ctx context.Context) error {
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		for _, r := range stagingRoles()[1:] {
@@ -157,8 +157,7 @@ func (s *stagingSeeder) staff(ctx context.Context) error {
 			if err != nil {
 				return err //nolint:wrapcheck // identity đã bọc
 			}
-			grants := []identity.GrantInput{{RoleKey: r.key, Scope: identity.Scope{Type: identity.ScopeAll}}}
-			if _, err := identity.ReplaceGrants(ctx, tx, s.actor, u.ID, u.Version, grants); err != nil {
+			if _, err := identity.SetAccess(ctx, tx, s.actor, u.ID, u.Version, identity.AccessInput{RoleKey: r.key}); err != nil {
 				return err //nolint:wrapcheck // identity đã bọc
 			}
 		}
