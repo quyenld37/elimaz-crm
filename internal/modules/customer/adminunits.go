@@ -38,7 +38,7 @@ type AdminUnitPair struct {
 	Ward     AdminUnit
 }
 
-// ListProvinces trả mọi tỉnh/thành theo mã. tx là transaction của bên gọi (bảng không có tenant_id nên chạy được cả
+// ListProvinces trả mọi tỉnh/thành đang dùng theo mã. tx là transaction của bên gọi (bảng không có tenant_id nên chạy được cả
 // trong tenancy.WithTenant).
 func ListProvinces(ctx context.Context, tx pgx.Tx) ([]AdminUnit, error) {
 	rows, err := store.New(tx).ListAdminProvinces(ctx)
@@ -52,7 +52,7 @@ func ListProvinces(ctx context.Context, tx pgx.Tx) ([]AdminUnit, error) {
 	return out, nil
 }
 
-// ListAllWards trả mọi xã/phường của mọi tỉnh, theo mã tỉnh rồi tên (không chặn MaxWardHits: danh mục địa giới đầy đủ
+// ListAllWards trả mọi xã/phường đang dùng của mọi tỉnh, theo mã tỉnh rồi tên (không chặn MaxWardHits: danh mục địa giới đầy đủ
 // cho website, kế hoạch M5 Task 191). Khi nào không dùng: ô chọn xã của màn hình (ListWards có lọc và giới hạn).
 func ListAllWards(ctx context.Context, tx pgx.Tx) ([]AdminUnit, error) {
 	rows, err := store.New(tx).ListAllAdminWards(ctx)
@@ -66,7 +66,7 @@ func ListAllWards(ctx context.Context, tx pgx.Tx) ([]AdminUnit, error) {
 	return out, nil
 }
 
-// ListWards trả xã/phường của tỉnh provinceCode có tên chứa q (q chuẩn hóa bằng NormalizeName: bỏ dấu, không phân
+// ListWards trả xã/phường đang dùng của tỉnh provinceCode có tên chứa q (q chuẩn hóa bằng NormalizeName: bỏ dấu, không phân
 // biệt hoa thường; q rỗng là mọi xã), theo tên, tối đa limit dòng (limit ngoài 1…MaxWardHits thành MaxWardHits). Mã
 // tỉnh không có trong danh mục cho danh sách rỗng.
 func ListWards(ctx context.Context, tx pgx.Tx, provinceCode, q string, limit int) ([]AdminUnit, error) {
@@ -87,8 +87,8 @@ func ListWards(ctx context.Context, tx pgx.Tx, provinceCode, q string, limit int
 	return out, nil
 }
 
-// ValidateUnits kiểm cặp tỉnh, xã của một địa chỉ: provinceCode phải là một tỉnh và wardCode một xã có trong danh mục
-// (không thì ErrUnknownAdminUnit), xã phải thuộc tỉnh đó (không thì ErrWardNotInProvince).
+// ValidateUnits kiểm cặp tỉnh, xã của một địa chỉ: provinceCode phải là một tỉnh và wardCode một xã đang dùng
+// trong danh mục (không có hay đã ngừng dùng thì ErrUnknownAdminUnit), xã phải thuộc tỉnh đó (không thì ErrWardNotInProvince).
 func ValidateUnits(ctx context.Context, tx pgx.Tx, provinceCode, wardCode string) (AdminUnitPair, error) {
 	rows, err := store.New(tx).GetAdminUnits(ctx, []string{provinceCode, wardCode})
 	if err != nil {
@@ -96,6 +96,9 @@ func ValidateUnits(ctx context.Context, tx pgx.Tx, provinceCode, wardCode string
 	}
 	var pair AdminUnitPair
 	for _, r := range rows {
+		if r.RetiredOn.Valid {
+			continue
+		}
 		u := AdminUnit{Code: r.Code, Level: AdminLevel(r.Level), ParentCode: r.ParentCode.String, Name: r.Name}
 		switch {
 		case u.Code == provinceCode && u.Level == AdminProvince:

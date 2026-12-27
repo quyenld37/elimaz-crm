@@ -290,7 +290,7 @@ func (s *stack) seed() {
 // mã; seedFakeLocations khớp sẵn hai mã cho hãng giả.
 const (
 	fakeProvince = "79"
-	fakeWard     = "26734"
+	fakeWard     = "26740"
 )
 
 // seedFakeLocations: danh mục hành chính có tỉnh fakeProvince, phường fakeWard (bảng chung, chủ bảng) và hai mã đã khớp

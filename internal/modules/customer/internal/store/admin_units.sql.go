@@ -12,7 +12,7 @@ import (
 )
 
 const getAdminUnits = `-- name: GetAdminUnits :many
-SELECT code, level, parent_code, name
+SELECT code, level, parent_code, name, retired_on
 FROM customer.admin_units
 WHERE code = ANY ($1::text[])
 `
@@ -22,6 +22,7 @@ type GetAdminUnitsRow struct {
 	Level      string
 	ParentCode pgtype.Text
 	Name       string
+	RetiredOn  pgtype.Date
 }
 
 func (q *Queries) GetAdminUnits(ctx context.Context, codes []string) ([]GetAdminUnitsRow, error) {
@@ -38,6 +39,7 @@ func (q *Queries) GetAdminUnits(ctx context.Context, codes []string) ([]GetAdmin
 			&i.Level,
 			&i.ParentCode,
 			&i.Name,
+			&i.RetiredOn,
 		); err != nil {
 			return nil, err
 		}
@@ -84,6 +86,7 @@ const listAdminProvinces = `-- name: ListAdminProvinces :many
 SELECT code, name
 FROM customer.admin_units
 WHERE level = 'province'
+  AND retired_on IS NULL
 ORDER BY code
 `
 
@@ -93,7 +96,7 @@ type ListAdminProvincesRow struct {
 }
 
 // Danh mục đơn vị hành chính hai cấp (kế hoạch M2, Task M2-04). Bảng không có tenant_id; chạy được trong transaction
-// tenant của bên gọi.
+// tenant của bên gọi. retired_on khác NULL: đơn vị đã ngừng dùng, không cho chọn mới, chỉ còn để tra tên địa chỉ cũ.
 func (q *Queries) ListAdminProvinces(ctx context.Context) ([]ListAdminProvincesRow, error) {
 	rows, err := q.db.Query(ctx, listAdminProvinces)
 	if err != nil {
@@ -118,6 +121,7 @@ const listAdminWards = `-- name: ListAdminWards :many
 SELECT code, name
 FROM customer.admin_units
 WHERE level = 'ward'
+  AND retired_on IS NULL
   AND parent_code = $1::text
   AND ($2::text = '' OR name_search LIKE '%' || $2::text || '%' ESCAPE '\')
 ORDER BY name_search, code
@@ -160,6 +164,7 @@ const listAllAdminWards = `-- name: ListAllAdminWards :many
 SELECT code, parent_code::text AS parent_code, name
 FROM customer.admin_units
 WHERE level = 'ward'
+  AND retired_on IS NULL
 ORDER BY parent_code, name_search, code
 `
 

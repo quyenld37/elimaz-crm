@@ -1,10 +1,11 @@
 -- Danh mục đơn vị hành chính hai cấp (kế hoạch M2, Task M2-04). Bảng không có tenant_id; chạy được trong transaction
--- tenant của bên gọi.
+-- tenant của bên gọi. retired_on khác NULL: đơn vị đã ngừng dùng, không cho chọn mới, chỉ còn để tra tên địa chỉ cũ.
 
 -- name: ListAdminProvinces :many
 SELECT code, name
 FROM customer.admin_units
 WHERE level = 'province'
+  AND retired_on IS NULL
 ORDER BY code;
 
 -- name: ListAdminWards :many
@@ -12,13 +13,14 @@ ORDER BY code;
 SELECT code, name
 FROM customer.admin_units
 WHERE level = 'ward'
+  AND retired_on IS NULL
   AND parent_code = @province_code::text
   AND (@q::text = '' OR name_search LIKE '%' || @q::text || '%' ESCAPE '\')
 ORDER BY name_search, code
 LIMIT @max_rows::int;
 
 -- name: GetAdminUnits :many
-SELECT code, level, parent_code, name
+SELECT code, level, parent_code, name, retired_on
 FROM customer.admin_units
 WHERE code = ANY (@codes::text[]);
 
@@ -27,6 +29,7 @@ WHERE code = ANY (@codes::text[]);
 SELECT code, parent_code::text AS parent_code, name
 FROM customer.admin_units
 WHERE level = 'ward'
+  AND retired_on IS NULL
 ORDER BY parent_code, name_search, code;
 
 -- name: InsertFixtureAdminUnit :execrows

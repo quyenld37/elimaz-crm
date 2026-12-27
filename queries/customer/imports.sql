@@ -60,9 +60,10 @@ WHERE kind = 'phone'
   AND value = ANY (@phones::text[]);
 
 -- name: AllAdminUnits :many
--- Cả danh mục hai cấp (vài nghìn dòng) để đổi tên tỉnh, xã trong tệp sang mã.
+-- Cả danh mục hai cấp đang dùng (vài nghìn dòng) để đổi tên tỉnh, xã trong tệp sang mã.
 SELECT code, level, parent_code, name_search
-FROM customer.admin_units;
+FROM customer.admin_units
+WHERE retired_on IS NULL;
 
 -- name: InsertTagIfAbsent :exec
 INSERT INTO customer.customer_tags (tenant_id, name, color)

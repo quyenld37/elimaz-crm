@@ -133,9 +133,6 @@ func (s *stagingSeeder) base(ctx context.Context) error {
 	if err := tenancy.AddRoute(ctx, s.owner, identity.RouteKindStaffEmail, identity.NormalizeEmail(ownerEmail()), s.tenant); err != nil {
 		return err //nolint:wrapcheck // tenancy đã bọc
 	}
-	if err := seedDevAdminUnits(ctx, s.owner); err != nil {
-		return err
-	}
 	if err := s.tx(ctx, func(tx pgx.Tx) error { return s.baseRows(ctx, tx) }); err != nil {
 		return fmt.Errorf("dựng nền (người bán, kho, cài đặt, địa giới): %w", err)
 	}
