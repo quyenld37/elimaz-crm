@@ -253,7 +253,7 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 func shipAddressOf(a gen.ShipAddressInput) *order.ShipAddress {
 	return &order.ShipAddress{
 		Name: a.Name, Phone: logging.Phone(a.Phone.Or("")), Line: logging.Address(a.Line),
-		ProvinceCode: a.ProvinceCode.Or(""), WardCode: a.WardCode.Or(""),
+		ProvinceCode: a.ProvinceCode.Or(""), WardCode: a.WardCode.Or(""), OldWardCode: a.OldWardCode.Or(""),
 	}
 }
 

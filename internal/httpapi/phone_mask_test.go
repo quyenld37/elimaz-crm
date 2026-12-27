@@ -224,7 +224,17 @@ func TestPhoneSearch_NoProbing(t *testing.T) {
 // phoneText: tên trường có thể mang SĐT.
 var phoneText = regexp.MustCompile(`(?i)phone|contact$`)
 
-// phoneFields trả tên các trường, tham số chuỗi (hay danh sách chuỗi) có thể mang SĐT trong n.
+// addPhoneField ghi trường SĐT name có schema m vào out; giá trị true khi mọi lần khai đều là chuỗi hay danh sách chuỗi.
+func (c orderContract) addPhoneField(out map[string]bool, name string, m map[string]any) {
+	if m["type"] == "array" {
+		m, _ = m["items"].(map[string]any)
+		m, _ = c.deref(m)
+	}
+	text, seen := out[name]
+	out[name] = m["type"] == "string" && (text || !seen)
+}
+
+// phoneFields ghi vào out các trường không phải boolean có thể mang SĐT trong n (addPhoneField).
 func (c orderContract) phoneFields(n any, seen map[string]bool, out map[string]bool) {
 	switch v := n.(type) {
 	case []any:
@@ -244,7 +254,7 @@ func (c orderContract) phoneFields(n any, seen map[string]bool, out map[string]b
 			pm, _ := p.(map[string]any)
 			pm, _ = c.deref(pm)
 			if phoneText.MatchString(name) && pm["type"] != "boolean" {
-				out[name] = true
+				c.addPhoneField(out, name, pm)
 			}
 		}
 		for _, x := range m {
@@ -308,9 +318,9 @@ func (c orderContract) checkPhoneFields(t *testing.T, rt Route, why string) {
 	case why != "" && !file && len(fields)+len(input) == 0:
 		t.Errorf("%s không có SĐT: bỏ khỏi phoneExempt", rt.OperationID)
 	}
-	for name := range fields {
-		if why == "" && !isPhoneField(name) {
-			t.Errorf("%s trả trường %s mà cổng không che", rt.OperationID, name)
+	for name, text := range fields {
+		if why == "" && (!isPhoneField(name) || !text) {
+			t.Errorf("%s trả trường %s mà cổng không che: tên không khớp, hay kiểu không phải chuỗi", rt.OperationID, name)
 		}
 	}
 }

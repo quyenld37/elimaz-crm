@@ -28,6 +28,8 @@ import (
 const phoneBlind = "khong-xem-sdt@elimaz.test"
 
 const (
+	oldWardAddr = `{"name":"Chị Lan","line":"9 Hai Bà Trưng","provinceCode":"01","wardCode":"00160","oldWardCode":"00166"}`
+	oldWardSeen = "+84901234567|9 Hai Bà Trưng|Phường Dịch Vọng|Quận Cầu Giấy|Thành phố Hà Nội" // savedAddr sau khi sửa bằng oldWardAddr
 	noPhoneAddr = `{"name":"Chị Lan","line":"12 Lê Lợi","provinceCode":"T01","wardCode":"T01001"}`
 	chatPhone   = "907654321" // khách của hội thoại; mọi dữ liệu khác mang 901234567
 )
@@ -288,9 +290,10 @@ func TestMaskedPhone_NotSaved(t *testing.T) {
 	body := func(addr string) string { return fmt.Sprintf(`{"version":%v,"shipAddress":%s}`, o["version"], addr) }
 	starred := strings.Replace(fullAddr, "0901234567", "******4567", 1)
 	expect(t, "sửa đơn bằng số che", e.as(phoneBlind, http.MethodPatch, path, body(starred)), http.StatusUnprocessableEntity, "phone_masked")
-	e.ok("sửa đơn không gửi số", phoneBlind, http.MethodPatch, path, body(strings.Replace(noPhoneAddr, "12 Lê Lợi", "9 Hai Bà Trưng", 1)), http.StatusOK)
-	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND ship_phone = '+84901234567' AND ship_address->>'line' = '9 Hai Bà Trưng'`, id); n != 1 {
-		t.Errorf("sau khi sửa đơn: SĐT %s", e.shipPhone(id))
+	e.ok("sửa đơn không gửi số", phoneBlind, http.MethodPatch, path, body(oldWardAddr), http.StatusOK)
+	o = e.ok("đọc lại đơn", viewSeller, http.MethodGet, path, "", http.StatusOK)
+	if got := savedAddr(o["shipAddress"]); got != oldWardSeen {
+		t.Errorf("sau khi sửa đơn: %s", got)
 	}
 
 	cust := e.ok("khách", viewSeller, http.MethodPost, "/api/v1/customers", `{"fullName":"Chị Lan","address":`+fullAddr+`}`, http.StatusCreated)
@@ -302,10 +305,22 @@ func TestMaskedPhone_NotSaved(t *testing.T) {
 	addrPath := fmt.Sprintf("/api/v1/customers/%s/addresses/%s", cust["id"], addr["id"])
 	change := func(a string) string { return fmt.Sprintf(`{"version":%v,"address":%s}`, addr["version"], a) }
 	expect(t, "sửa địa chỉ bằng số che", e.as(phoneBlind, http.MethodPatch, addrPath, change(starred)), http.StatusUnprocessableEntity, "phone_masked")
-	e.ok("sửa địa chỉ không gửi số", phoneBlind, http.MethodPatch, addrPath, change(strings.Replace(noPhoneAddr, "12 Lê Lợi", "9 Hai Bà Trưng", 1)), http.StatusOK)
-	if n := e.count(`SELECT count(*) FROM customer.customer_addresses WHERE id = $1 AND phone = '+84901234567' AND street = '9 Hai Bà Trưng'`, addr["id"]); n != 1 {
-		t.Error("sau khi sửa địa chỉ khách: SĐT hay số nhà không đúng")
+	e.ok("sửa địa chỉ không gửi số", phoneBlind, http.MethodPatch, addrPath, change(oldWardAddr), http.StatusOK)
+	cust = e.ok("đọc lại khách", viewSeller, http.MethodGet, fmt.Sprintf("/api/v1/customers/%s", cust["id"]), "", http.StatusOK)
+	addrs, _ = cust["addresses"].([]any)
+	if len(addrs) != 1 {
+		t.Fatalf("địa chỉ của khách sau khi sửa: %v", cust)
 	}
+	addr, _ = addrs[0].(map[string]any)
+	if got := savedAddr(addr["address"]); got != oldWardSeen {
+		t.Errorf("sau khi sửa địa chỉ khách: %s", got)
+	}
+}
+
+// savedAddr là "SĐT|số nhà|xã cũ|quận cũ|tỉnh cũ" của địa chỉ addr trong câu trả lời.
+func savedAddr(addr any) string {
+	a, _ := addr.(map[string]any)
+	return fmt.Sprintf("%v|%v|%s", a["phone"], a["line"], oldAreaOf(addr))
 }
 
 // noPhoneOrder là thân tạo đơn cho khách cust không gửi SĐT người nhận; extra là các trường thêm.
