@@ -1,6 +1,6 @@
 // Cấu hình MỘT chỗ cho client sinh (src/api, không sửa tay): lệnh ghi không thân vẫn gửi Content-Type JSON và thân {}.
-// Máy chủ (internal/httpapi/origin.go) đòi Content-Type application/json cho mọi lệnh ghi, là lớp chống CSRF (JSON buộc
-// preflight khi gọi chéo nguồn); client sinh lại xóa Content-Type khi không có thân, nên nút như "Kết nối Page Facebook"
+// Máy chủ (internal/httpapi/origin.go) đòi Content-Type application/json cho mọi lệnh ghi (trừ tải ảnh,
+// video hộp chat), là lớp chống CSRF (JSON buộc preflight khi gọi chéo nguồn); client sinh lại xóa Content-Type khi không có thân, nên nút như "Kết nối Page Facebook"
 // (POST không thân) bị 403 bad_origin. Máy chủ không đọc thân ở operation không khai requestBody.
 import { client } from "../api/client.gen";
 import { sessionGate } from "./session";

@@ -36,7 +36,7 @@ type pollCase struct {
 // Đọc comment định kỳ (Q4): lịch channel.comment_poll ghi lệnh command.fb.comment_poll cho Page active theo chế độ
 // page_settings.comment_poll_mode: auto → chỉ khi feed cuối cũ hơn 10 phút (hay chưa từng có) trong giờ bán; on → luôn;
 // off → không; chưa có dòng cài đặt → auto. Mốc đọc = lúc chạy − 2 phút; chạy lại trong cùng kỳ 30 s không thêm lệnh;
-// Page degraded, Page của kênh không có adapter → không.
+// Page degraded, Page của kênh không có adapter, kênh có adapter mà không đọc được comment (Zalo, Pancake) → không.
 func TestCommentPoll(t *testing.T) {
 	t.Parallel()
 	noon := time.Date(2026, 11, 26, 12, 30, 0, 0, vn())
@@ -52,6 +52,8 @@ func TestCommentPoll(t *testing.T) {
 		{"on, 03:00", "on", new(2 * time.Minute), night, channel.StatusActive, "facebook", true},
 		{"on, degraded", "on", nil, noon, channel.StatusDegraded, "facebook", false},
 		{"on, kênh không có adapter", "on", nil, noon, channel.StatusActive, "fakechat", false},
+		{"auto, kênh không đọc được comment", "", nil, noon, channel.StatusActive, "zalo", false},
+		{"on, kênh không đọc được comment", "on", nil, noon, channel.StatusActive, "zalo", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -94,10 +96,14 @@ func seedPollCase(t *testing.T, c pollCase) (*testkit.Staff, uuid.UUID, uuid.UUI
 	return s, tenant, id
 }
 
-// runPoll chạy việc của lịch đọc comment hai lần lúc now (adapter giả khóa facebook).
+// noPoller là adapter chỉ có phần bắt buộc: nhúng interface nên không lộ channel.CommentPoller.
+type noPoller struct{ channel.MessagingAdapter }
+
+// runPoll chạy việc của lịch đọc comment hai lần lúc now (adapter giả khóa facebook đọc được comment, khóa zalo không).
 func runPoll(t *testing.T, s *testkit.Staff, tenant uuid.UUID, now time.Time) {
 	t.Helper()
-	reg, err := channel.NewRegistry(channeltest.NewConnectorAdapter("facebook"))
+	reg, err := channel.NewRegistry(channeltest.NewConnectorAdapter("facebook"),
+		noPoller{channeltest.NewConnectorAdapter("zalo")})
 	if err != nil {
 		t.Fatal(err)
 	}

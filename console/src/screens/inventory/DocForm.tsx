@@ -142,7 +142,7 @@ export function DocForm({
   };
   const title = edit === undefined ? TEXT[direction].title : `Sửa phiếu ${edit.code}`;
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     queryFn: () => unwrap(listWarehouses()),
   });
   return (

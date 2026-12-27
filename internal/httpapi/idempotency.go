@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -96,12 +95,12 @@ func idempotent(d Deps, rt Route, next http.Handler) http.Handler {
 			writeHandlerError(d, w, r, errNoActor)
 			return
 		}
-		body, err := io.ReadAll(r.Body) // bodyLimit đã giới hạn (Route.BodyLimit, mặc định 1 MiB)
+		body, err := readBody(r) // bodyLimit đã giới hạn (Route.BodyLimit, mặc định 1 MiB)
 		if err != nil {
 			writeHandlerError(d, w, r, fmt.Errorf("đọc thân yêu cầu: %w", err))
 			return
 		}
-		r.Body = io.NopCloser(bytes.NewReader(body))
+		r.Body = &bufferedBody{Reader: bytes.NewReader(body), raw: body}
 		target := r.URL.EscapedPath()
 		if r.URL.RawQuery != "" {
 			target += "?" + r.URL.RawQuery
@@ -130,6 +129,25 @@ func idempotent(d Deps, rt Route, next http.Handler) http.Handler {
 			writeStored(w, st.result)
 		}
 	})
+}
+
+// bufferedBody là thân yêu cầu đã đọc trọn vào bộ nhớ; handler nhận tệp lớn lấy thẳng raw, không chép lần hai.
+type bufferedBody struct {
+	*bytes.Reader
+
+	raw []byte
+}
+
+func (*bufferedBody) Close() error { return nil }
+
+// readBody đọc trọn thân r vào vùng nhớ cấp một lần theo Content-Length (io.ReadAll tăng dần, tốn gấp đôi với tệp lớn).
+func readBody(r *http.Request) ([]byte, error) {
+	var buf bytes.Buffer
+	if r.ContentLength > 0 {
+		buf.Grow(int(r.ContentLength) + bytes.MinRead) // bodyLimit đã chặn Content-Length quá trần
+	}
+	_, err := buf.ReadFrom(r.Body)
+	return buf.Bytes(), err
 }
 
 // idempotencyActor là người gọi trong phạm vi khóa chống trùng: "svc:<ServiceKeyID>" cho khóa dịch vụ (Task 189),

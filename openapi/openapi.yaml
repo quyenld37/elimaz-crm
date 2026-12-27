@@ -9347,7 +9347,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: sendMessage
-      summary: 'Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)'
+      summary: 'Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)'
       x-permission: conversation.reply
       parameters:
         - $ref: "#/components/parameters/ConversationID"
@@ -9365,6 +9365,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatMessage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/conversations/{id}/media:
+    post:
+      operationId: uploadConversationMedia
+      summary: 'Tải một ảnh, video thẳng lên kênh để gửi khách; CRM không lưu tệp (HC-5)'
+      description: |
+        Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa 500.000 byte; MP4, MOV tối đa
+        15.000.000 byte. Trả mediaId dùng ở sendMessage của chính hội thoại này tới expiresAt. Page chỉ xem → 409
+        channel_read_only; ngoài chính sách → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+        media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large; kênh từ chối tệp → 422
+        attachment_rejected; đang đủ 4 tệp hay kênh bận → 503 retry_later.
+      x-permission: conversation.reply
+      x-body-limit: 15000000
+      parameters:
+        - $ref: "#/components/parameters/ConversationID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Tệp đã lên kênh
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationMedia"
+        "503":
+          $ref: "#/components/responses/RetryLater"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/conversations/{id}/read:
@@ -13936,6 +13969,7 @@ components:
         - open_draft_exists
         - page_connected_elsewhere
         - page_not_accessible
+        - media_not_supported
         - private_reply_used
         - seller_mismatch
         - send_not_allowed
@@ -26119,6 +26153,9 @@ components:
         humanAgent:
           type: boolean
           description: Thẻ nhân viên (Human Agent)
+        mediaUpload:
+          type: boolean
+          description: Tải ảnh, video thẳng lên kênh để gửi (uploadConversationMedia)
     ChannelAccountList:
       type: object
       required: [items]
@@ -26684,7 +26721,7 @@ components:
           type: string
     SendMessageRequest:
       type: object
-      description: Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng)
+      description: Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng), mediaId (tệp của uploadConversationMedia)
       properties:
         text:
           type: string
@@ -26693,8 +26730,25 @@ components:
         attachmentFileId:
           type: string
           format: uuid
+        mediaId:
+          type: string
+          format: uuid
         humanAgent:
           type: boolean
+    ConversationMedia:
+      type: object
+      required: [mediaId, kind, expiresAt]
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [image, video]
+        expiresAt:
+          type: string
+          format: date-time
+          description: Quá mốc này thì tin gửi bằng mediaId lỗi media_expired, phải tải lại tệp
     MarkConversationReadRequest:
       type: object
       required: [upToMessageId]

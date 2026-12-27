@@ -7496,6 +7496,10 @@ export type ChannelFeatures = {
      * Thẻ nhân viên (Human Agent)
      */
     humanAgent: boolean;
+    /**
+     * Tải ảnh, video thẳng lên kênh để gửi (uploadConversationMedia)
+     */
+    mediaUpload?: boolean;
 };
 
 export type ChannelAccountList = {
@@ -7822,12 +7826,22 @@ export type MessagePage = {
 };
 
 /**
- * Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng)
+ * Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng), mediaId (tệp của uploadConversationMedia)
  */
 export type SendMessageRequest = {
     text?: string;
     attachmentFileId?: string;
+    mediaId?: string;
     humanAgent?: boolean;
+};
+
+export type ConversationMedia = {
+    mediaId: string;
+    kind: 'image' | 'video';
+    /**
+     * Quá mốc này thì tin gửi bằng mediaId lỗi media_expired, phải tải lại tệp
+     */
+    expiresAt: string;
 };
 
 export type MarkConversationReadRequest = {
@@ -22849,6 +22863,43 @@ export type SendMessageResponses = {
 };
 
 export type SendMessageResponse = SendMessageResponses[keyof SendMessageResponses];
+
+export type UploadConversationMediaData = {
+    body: Blob | File;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/conversations/{id}/media';
+};
+
+export type UploadConversationMediaErrors = {
+    /**
+     * Tạm bận, thử lại sau
+     */
+    503: Error;
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UploadConversationMediaError = UploadConversationMediaErrors[keyof UploadConversationMediaErrors];
+
+export type UploadConversationMediaResponses = {
+    /**
+     * Tệp đã lên kênh
+     */
+    201: ConversationMedia;
+};
+
+export type UploadConversationMediaResponse = UploadConversationMediaResponses[keyof UploadConversationMediaResponses];
 
 export type MarkConversationReadData = {
     body: MarkConversationReadRequest;

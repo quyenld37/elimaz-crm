@@ -24013,9 +24013,15 @@ func (s *ChannelFeatures) encodeFields(e *jx.Encoder) {
 		e.FieldStart("humanAgent")
 		e.Bool(s.HumanAgent)
 	}
+	{
+		if s.MediaUpload.Set {
+			e.FieldStart("mediaUpload")
+			s.MediaUpload.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfChannelFeatures = [7]string{
+var jsonFieldsNameOfChannelFeatures = [8]string{
 	0: "messages",
 	1: "comments",
 	2: "liveComments",
@@ -24023,6 +24029,7 @@ var jsonFieldsNameOfChannelFeatures = [7]string{
 	4: "hideComment",
 	5: "quickReplies",
 	6: "humanAgent",
+	7: "mediaUpload",
 }
 
 // Decode decodes ChannelFeatures from json.
@@ -24117,6 +24124,16 @@ func (s *ChannelFeatures) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"humanAgent\"")
+			}
+		case "mediaUpload":
+			if err := func() error {
+				s.MediaUpload.Reset()
+				if err := s.MediaUpload.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mediaUpload\"")
 			}
 		default:
 			return d.Skip()
@@ -33777,6 +33794,174 @@ func (s ConversationKind) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ConversationKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ConversationMedia) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ConversationMedia) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("mediaId")
+		json.EncodeUUID(e, s.MediaId)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("expiresAt")
+		json.EncodeDateTime(e, s.ExpiresAt)
+	}
+}
+
+var jsonFieldsNameOfConversationMedia = [3]string{
+	0: "mediaId",
+	1: "kind",
+	2: "expiresAt",
+}
+
+// Decode decodes ConversationMedia from json.
+func (s *ConversationMedia) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ConversationMedia to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "mediaId":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.MediaId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mediaId\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "expiresAt":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.ExpiresAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"expiresAt\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ConversationMedia")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfConversationMedia) {
+					name = jsonFieldsNameOfConversationMedia[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ConversationMedia) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ConversationMedia) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ConversationMediaKind as json.
+func (s ConversationMediaKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ConversationMediaKind from json.
+func (s *ConversationMediaKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ConversationMediaKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ConversationMediaKind(v) {
+	case ConversationMediaKindImage:
+		*s = ConversationMediaKindImage
+	case ConversationMediaKindVideo:
+		*s = ConversationMediaKindVideo
+	default:
+		*s = ConversationMediaKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ConversationMediaKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ConversationMediaKind) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -119096,6 +119281,12 @@ func (s *SendMessageRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.MediaId.Set {
+			e.FieldStart("mediaId")
+			s.MediaId.Encode(e)
+		}
+	}
+	{
 		if s.HumanAgent.Set {
 			e.FieldStart("humanAgent")
 			s.HumanAgent.Encode(e)
@@ -119103,10 +119294,11 @@ func (s *SendMessageRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSendMessageRequest = [3]string{
+var jsonFieldsNameOfSendMessageRequest = [4]string{
 	0: "text",
 	1: "attachmentFileId",
-	2: "humanAgent",
+	2: "mediaId",
+	3: "humanAgent",
 }
 
 // Decode decodes SendMessageRequest from json.
@@ -119136,6 +119328,16 @@ func (s *SendMessageRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"attachmentFileId\"")
+			}
+		case "mediaId":
+			if err := func() error {
+				s.MediaId.Reset()
+				if err := s.MediaId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"mediaId\"")
 			}
 		case "humanAgent":
 			if err := func() error {

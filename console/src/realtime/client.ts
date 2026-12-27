@@ -2,8 +2,8 @@
 // luôn lấy lại bằng API thường. Không dùng EventSource vì nó không cho biết 401, chuyển hướng đăng nhập (phiên
 // Cloudflare hết hạn) và không canh im lặng: lớp này đọc luồng bằng fetch với redirect: "manual".
 //
-// - 200: "connected"; khung "resync" và mỗi refetchEveryMs (lưới an toàn 20 s) → onResync(); khung "changed" →
-//   onChanged() (sai dạng → onResync() cho chắc).
+// - 200: "connected"; khung "resync" → onResync(); khung "changed" → onChanged() (sai dạng → onResync() cho chắc);
+//   mỗi refetchEveryMs (nhịp dự phòng 20 s) → onTick().
 // - 401, 403, 3xx, opaqueredirect: "session_expired", dừng hẳn (tải lại trang mới đăng nhập lại được).
 // - 5xx, mã khác, lỗi mạng, máy chủ đóng luồng, im lặng quá watchdogMs: "reconnecting", nối lại theo backoffMs
 //   (hết danh sách thì giữ số cuối; nối được thì bắt đầu lại từ đầu).
@@ -21,12 +21,14 @@ export interface RealtimeOptions {
   fetchImpl?: typeof fetch;
   onChanged(e: ChangedEvent): void;
   onResync(): void;
+  /** Nhịp dự phòng khi đang nối: báo hiệu có thể đã rớt mà không ai biết. */
+  onTick(): void;
   onState(s: RealtimeState): void;
   /** Không nhận byte nào trong khoảng này thì hủy và nối lại. Mặc định 60 s (nhịp tim máy chủ 20 s). */
   watchdogMs?: number;
   /** Thời gian chờ trước mỗi lần nối lại. Mặc định [1000, 2000, 5000, 10000]. */
   backoffMs?: number[];
-  /** Khi đang nối, gọi onResync() theo chu kỳ này dù không có báo hiệu. Mặc định 20 s. */
+  /** Khi đang nối, gọi onTick() theo chu kỳ này dù không có báo hiệu. Mặc định 20 s. */
   refetchEveryMs?: number;
 }
 
@@ -135,7 +137,7 @@ export function createRealtimeClient(opts: RealtimeOptions): RealtimeClient {
     emit("connected");
     armWatchdog(mine);
     refetch = setInterval(() => {
-      if (live(mine)) opts.onResync();
+      if (live(mine)) opts.onTick();
     }, refetchEveryMs);
 
     const parser = new SSEParser((event, data) => {
