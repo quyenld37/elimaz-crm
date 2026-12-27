@@ -102,6 +102,7 @@ FROM ord.orders
 WHERE seller_id = $1 AND ship_phone = $2::text AND $2::text <> '' AND id <> $3
   AND created_at > $4::timestamptz
   AND status IN ('new', 'confirmed') AND current_shipment_id IS NULL AND deleted_at IS NULL
+  AND order_type <> 'customer_return'
 `
 
 type DispatchPendingSamePhoneParams struct {
@@ -131,7 +132,7 @@ FROM ord.orders
 WHERE seller_id = $1 AND (ship_address ->> 'wardCode') = $2::text
   AND (ship_address ->> 'provinceCode') = $3::text
   AND created_at >= $4::timestamptz AND customer_id <> $5 AND id <> $6
-  AND status NOT IN ('draft', 'cancelled') AND deleted_at IS NULL
+  AND status NOT IN ('draft', 'cancelled') AND deleted_at IS NULL AND order_type <> 'customer_return'
 ORDER BY created_at DESC, id
 LIMIT 500
 `

@@ -45,6 +45,9 @@ func attachShipment(ctx context.Context, q *store.Queries, sellerID, orderID, sh
 	if err != nil {
 		return o, 0, err
 	}
+	if err := rejectReturnOrder(o); err != nil {
+		return o, 0, err
+	}
 	if o.CurrentShipmentID.Valid {
 		if uuid.UUID(o.CurrentShipmentID.Bytes) == shipmentID {
 			return o, 0, nil

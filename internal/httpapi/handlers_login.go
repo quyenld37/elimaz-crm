@@ -110,7 +110,7 @@ func logout(d Deps) http.Handler {
 			writeHandlerError(d, w, r, errNoAuthUser)
 			return
 		}
-		err := WriteTx(r.Context(), d, u.TenantID, func(tx pgx.Tx) (int, any, bool, error) {
+		err := WriteTx(r.Context(), d, u.TenantID, func(tx pgx.Tx) (int, any, bool, error) { //nolint:contextcheck // fn của WriteTx (kế hoạch) không nhận ctx; dùng ctx của yêu cầu
 			err := d.StaffLogin.RevokeSession(r.Context(), tx, u, u.SessionID, identity.RevokeReasonLogout, ipText(loginIP(d, r)), RequestID(r.Context()))
 			if err != nil && !errors.Is(err, identity.ErrSessionNotFound) { // vừa bị đóng ở nơi khác: vẫn là đã đăng xuất
 				return 0, nil, false, err //nolint:wrapcheck // identity đã bọc

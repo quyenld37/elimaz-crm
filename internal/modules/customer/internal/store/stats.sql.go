@@ -18,11 +18,12 @@ const computeGroupStats = `-- name: ComputeGroupStats :one
 WITH o AS (
     SELECT id, status, grand_total, created_at
     FROM ord.orders_v
-    WHERE customer_id = ANY ($1::uuid[]) AND deleted_at IS NULL
+    WHERE customer_id = ANY ($1::uuid[]) AND deleted_at IS NULL AND order_type <> 'customer_return'
 ),
 refunds AS (
-    SELECT coalesce(sum(r.refund_amount), 0)::bigint AS total
+    SELECT coalesce(sum(ri.refund_amount), 0)::bigint AS total
     FROM ord.returns_v AS r
+    JOIN ord.return_items_v AS ri ON ri.return_id = r.id
     JOIN o ON o.id = r.order_id AND o.status = 'delivered'
     WHERE r.kind IN ('customer_return', 'exchange')
       AND r.status IN ('restocked', 'closed')
@@ -63,10 +64,12 @@ type ComputeGroupStatsRow struct {
 // ord.orders_v, phiếu trả qua ord.returns_v (ngoại lệ đọc view của customer, không nhập Go order) — của mọi hồ sơ trong
 // nhóm; ghi vào hồ sơ gốc, hồ sơ con về 0. Chạy trong tenancy.WithTenant, sau khi đã khóa cả nhóm (ADR-46 nhóm 5).
 // order_count: đơn không draft, không cancelled; delivered_count: delivered; returned_count: returned (hoàn qua hãng —
-// khách trả đủ đơn đã giao vẫn để đơn delivered); total_spent: Σ grand_total đơn delivered − Σ refund_amount phiếu
-// customer_return/exchange đã restocked hoặc closed của các đơn đó, không âm; last_order_at: created_at lớn nhất của
-// các đơn được đếm. first_purchase_at, last_purchase_at: ngày mua đầu, cuối của đơn delivered chưa xóa; ngày mua của
-// một đơn = lần sang 'delivered' cuối trong lịch sử trạng thái, không có dòng nào thì created_at của đơn.
+// khách trả đủ đơn đã giao vẫn để đơn delivered). Đơn trả hàng (ADR-52) không tính.
+// total_spent: Σ grand_total đơn delivered − Σ tiền hàng các dòng của phiếu customer_return/exchange đã restocked hoặc
+// closed của các đơn đó, không âm. Tính theo tiền hàng như báo cáo doanh thu: phí trả hàng không làm tăng total_spent.
+// last_order_at: created_at lớn nhất của các đơn được đếm. first_purchase_at, last_purchase_at: ngày mua đầu, cuối của
+// đơn delivered chưa xóa; ngày mua của một đơn = lần sang 'delivered' cuối trong lịch sử trạng thái, không có dòng nào
+// thì created_at của đơn.
 func (q *Queries) ComputeGroupStats(ctx context.Context, ids []uuid.UUID) (ComputeGroupStatsRow, error) {
 	row := q.db.QueryRow(ctx, computeGroupStats, ids)
 	var i ComputeGroupStatsRow

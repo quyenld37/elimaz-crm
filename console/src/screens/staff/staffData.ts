@@ -1,14 +1,13 @@
 // Ba thứ tab Nhân viên đọc: danh sách người, nhóm quyền, kho. Ghi xong thì tải lại cả chủ đề "identity.staff".
 import { useQuery } from "@tanstack/react-query";
-import { listRoles, listWarehouses } from "../../api";
+import { listRoles, listStaff, listWarehouses } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
-import { listStaffRows } from "./pendingApi";
 
 export const STAFF_KEY = queryKey("identity.staff");
 
 export function useStaffData() {
-  const staff = useQuery({ queryKey: queryKey("identity.staff", "rows"), queryFn: listStaffRows });
+  const staff = useQuery({ queryKey: queryKey("identity.staff", "rows"), queryFn: () => unwrap(listStaff()) });
   const roles = useQuery({ queryKey: queryKey("identity.roles"), queryFn: () => unwrap(listRoles()) });
   const warehouses = useQuery({
     queryKey: queryKey("inventory.warehouse", "all"),

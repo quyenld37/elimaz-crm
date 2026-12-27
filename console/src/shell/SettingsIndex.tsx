@@ -1,11 +1,11 @@
 // Trang Tất cả cài đặt (/cai-dat) và nút quay về nó. Mục và quyền: settingsGroups.ts.
 import { Link } from "react-router";
-import { ChevronLeft, ChevronRight, Lock, Settings } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import type { Grant } from "../api";
 import { SETTINGS_PATH } from "../app/menu";
 import type { Screen } from "../app/nav";
 import { Button } from "@/components/ui/button";
-import { EmptyBlock, PageHeader, Section, TEXT_LATER } from "../shared/khung";
+import { NoAccess, PageHeader, Section, TEXT_LATER } from "../shared/khung";
 import { groupSettings } from "./settingsGroups";
 
 const ROW = "flex min-h-13 items-center justify-between gap-3 rounded-lg px-2 py-1.5";
@@ -13,7 +13,7 @@ const ROW = "flex min-h-13 items-center justify-between gap-3 rounded-lg px-2 py
 export function SettingsIndex({ screens, grants }: { screens: readonly Screen[]; grants: readonly Grant[] }) {
   const sections = groupSettings(screens, grants);
   if (sections.length === 0) {
-    return <EmptyBlock icon={Settings} title="Tài khoản này không có cài đặt nào" />;
+    return <NoAccess />;
   }
   return (
     <div className="flex flex-col gap-4 p-4 md:px-6 md:pt-5">

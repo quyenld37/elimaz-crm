@@ -77,6 +77,8 @@ export function usePerms() {
     loaded: me.isSuccess,
     userId: me.data?.userId ?? "",
     roleKey: me.data === undefined ? undefined : myRoleKey(me.data),
+    // PQ-8 chưa lên máy chủ (getMe chưa có isOwner) thì chưa tạo tài khoản, đặt lại mật khẩu được.
+    passwordAccounts: me.data !== undefined && isOwner(me.data) !== undefined,
     can: (p: string) => hasPermission(grants, p),
   };
 }

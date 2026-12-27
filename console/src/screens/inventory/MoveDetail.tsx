@@ -21,7 +21,7 @@ import {
 import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
 import { Direction, OrderLink } from "../../shared/moveLineParts";
 import { Units } from "./MoveTable";
-import { moveActions } from "./moveActions";
+import { moveActions, moveRights } from "./moveActions";
 import { useStockMove } from "./useStockMove";
 import { MovePending } from "./MovePending";
 
@@ -45,7 +45,7 @@ export function MoveDetail({
   const { can } = usePerms();
   const move = useStockMove(moveKey);
   const data = move.data;
-  const actions = data === undefined ? [] : moveActions(data, { post: can("inventory.documents.post") });
+  const actions = data === undefined ? [] : moveActions(data, moveRights(can));
   return (
     <FullDialog title="Chi tiết phiếu" text="Sản phẩm, số lượng và giá của một phiếu kho" onClose={onClose}>
       <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b bg-card px-4 py-3 md:px-6">
@@ -64,7 +64,7 @@ export function MoveDetail({
                 Người tạo: {data.createdByName ?? "—"} · {formatDateTime(data.at)}
               </div>
               <OrderLink row={data} canOrder={can("order.read")} />
-              {data.stocktakeId !== undefined && can("inventory.stocktake") && (
+              {data.stocktakeId !== undefined && can("inventory.stocktake.read") && (
                 <Link
                   to={`/kho/kiem-kho/${encodeURIComponent(data.stocktakeId)}`}
                   className="block text-xs text-primary-strong hover:underline"
@@ -95,7 +95,7 @@ export function MoveDetail({
         )}
       </header>
       {data !== undefined ? (
-        <Body move={data} canProduct={can("catalog.read")} />
+        <Body move={data} canProduct={can("catalog.read") && can("catalog.detail")} />
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto p-4 md:px-6">
           {move.error instanceof ApiError && move.error.status === 404 ? (

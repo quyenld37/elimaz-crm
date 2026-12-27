@@ -69,7 +69,7 @@ FROM ord.orders o
 JOIN customer.customers_v c ON c.id = o.customer_id
 WHERE o.seller_id = $2
   AND o.id <> $3::uuid
-  AND o.status <> 'cancelled' AND o.deleted_at IS NULL
+  AND o.status <> 'cancelled' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
   AND o.created_at BETWEEN $4::timestamptz AND $5::timestamptz
   AND (c.root_id = $1::uuid OR ($6::text <> '' AND o.ship_phone = $6::text))
   AND EXISTS (SELECT 1 FROM ord.order_items i

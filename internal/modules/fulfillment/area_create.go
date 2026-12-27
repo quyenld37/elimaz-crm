@@ -243,8 +243,8 @@ func (*Service) lockShippable(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	if o.CurrentShipmentID != nil {
 		return order.Snapshot{}, ErrShipmentExists
 	}
-	if o.Status != order.StatusConfirmed {
-		return order.Snapshot{}, fmt.Errorf("đơn %s: %w", o.Status, ErrOrderNotShippable)
+	if o.Status != order.StatusConfirmed || o.OrderType == order.OrderTypeCustomerReturn {
+		return order.Snapshot{}, fmt.Errorf("đơn %s loại %s: %w", o.Status, o.OrderType, ErrOrderNotShippable)
 	}
 	return o, nil
 }

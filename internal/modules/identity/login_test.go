@@ -735,7 +735,7 @@ func TestSession_MaxFive(t *testing.T) {
 	}
 	var list []SessionInfo
 	inTx := func(fn func(tx pgx.Tx) error) error {
-		return tenancy.WithTenant(t.Context(), e.s.App, e.tenant, fn) //nolint:wrapcheck // trả nguyên cho test
+		return tenancy.WithTenant(t.Context(), e.s.App, e.tenant, fn)
 	}
 	if err := inTx(func(tx pgx.Tx) (err error) { list, err = e.a.ListSessions(t.Context(), tx, lan); return err }); err != nil {
 		t.Fatal(err)

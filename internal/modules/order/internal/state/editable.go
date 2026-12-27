@@ -13,10 +13,13 @@ type EditScope struct {
 //   - draft, new, confirmed có vận đơn hiện hành (ShipmentStatus khác ""): chỉ người phụ trách và nguồn đơn — hãng đã
 //     giữ hàng, địa chỉ, phí; sửa qua hãng là việc của M3;
 //   - cancel_requested, cancelled, delivered, returned: chỉ người phụ trách;
-//   - trạng thái lạ: không trường nào.
+//   - đơn trả hàng (ADR-52), trạng thái lạ: không trường nào.
 //
 // Ghi chú nội bộ là bảng riêng, luôn thêm được, không nằm trong EditScope.
 func Editable(a orderview.Axes) EditScope {
+	if a.IsReturnOrder() {
+		return EditScope{}
+	}
 	switch Status(a.Status) {
 	case Draft, New, Confirmed:
 		if a.ShipmentStatus != "" {

@@ -54,7 +54,7 @@ const (
 // lỗi máy chủ ở giữa chừng.
 var ErrLoginFailed = errors.New("identity: tên đăng nhập hoặc mật khẩu không đúng")
 
-// RateLimitedError: hết lượt thử theo IP; thử lại sau RetryAfter.
+// RateLimitedError là lỗi hết lượt thử theo IP; thử lại sau RetryAfter.
 type RateLimitedError struct{ RetryAfter time.Duration }
 
 func (*RateLimitedError) Error() string { return "identity: thử đăng nhập quá nhiều lần" }

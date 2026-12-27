@@ -442,7 +442,7 @@ func (e *pwEnv) openStream(session *http.Cookie) <-chan struct{} {
 		e.t.Fatal(err)
 	}
 	req.AddCookie(session)
-	res, err := srv.Client().Do(req)
+	res, err := srv.Client().Do(req) //nolint:bodyclose // đóng trong goroutine đọc luồng bên dưới
 	if err != nil {
 		e.t.Fatal(err)
 	}

@@ -49,7 +49,7 @@ SELECT (SELECT coalesce(sum(missing), 0) FROM conversation.delivery_audits_v
           AND created_at < sqlc.arg(to_at)::timestamptz)::int AS adjustments_since_opening,
        (SELECT count(*) FROM ord.orders_v
         WHERE created_at >= sqlc.arg(from_at)::timestamptz AND created_at < sqlc.arg(to_at)::timestamptz
-          AND deleted_at IS NULL)::int AS orders;
+          AND deleted_at IS NULL AND order_type <> 'customer_return')::int AS orders;
 
 -- name: UpsertWatchDay :exec
 INSERT INTO reporting.watch_days (tenant_id, day, computed_at, stock_ok, cod_ok, in_doubt_over_24h, dead_open,
