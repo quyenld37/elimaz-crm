@@ -219,7 +219,7 @@ JOIN conversation.conversations AS c ON c.id = m.conversation_id
 LEFT JOIN customer.customers_v AS cu ON cu.id = c.customer_id
 LEFT JOIN conversation.live_comment_claims AS cl ON cl.message_id = m.id
 LEFT JOIN identity.users_v AS u ON u.id = cl.claimed_by
-LEFT JOIN ord.orders_v AS o ON o.id = cl.order_id
+LEFT JOIN ord.orders_v AS o ON o.id = cl.order_id AND ord.order_visible(o.id)
 LEFT JOIN LATERAL (SELECT r.id, r.send_status
                    FROM conversation.messages AS r
                    WHERE r.channel_account_id = m.channel_account_id

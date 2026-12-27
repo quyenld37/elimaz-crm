@@ -146,7 +146,7 @@ func TestAddressChangeAPI_Refusals(t *testing.T) {
 }
 
 // listShipmentAddressChanges (Task 134): chỉ yêu cầu đang mở (pending, sent, unknown), không có địa chỉ; chưa có → rỗng;
-// sau khi xác nhận → rỗng; fulfillment.read ở kho khác → 404; chỉ order.read → 403; vận đơn lạ → 404.
+// sau khi xác nhận → rỗng; fulfillment.read ở kho khác → 403; chỉ order.read → 403; vận đơn lạ → 404.
 func TestAddressChangeAPI_ListOpen(t *testing.T) {
 	t.Parallel()
 	e := newShipAPIEnv(t)
@@ -170,8 +170,8 @@ func TestAddressChangeAPI_ListOpen(t *testing.T) {
 	if code, items := list(shipAll); code != http.StatusOK || len(items) != 0 {
 		t.Fatalf("chưa có yêu cầu = %d %v, muốn 200 rỗng", code, items)
 	}
-	if code, _ := list(shipW2); code != http.StatusNotFound {
-		t.Fatalf("fulfillment.read kho khác = %d, muốn 404", code)
+	if code, _ := list(shipW2); code != http.StatusForbidden {
+		t.Fatalf("fulfillment.read kho khác = %d, muốn 403", code)
 	}
 	if code, _ := list(orderViewer); code != http.StatusForbidden {
 		t.Fatalf("chỉ order.read = %d, muốn 403", code)

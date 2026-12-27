@@ -14,6 +14,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/affiliate"
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -47,6 +49,9 @@ const (
 	// refShipWork: việc gọi lại, yêu cầu đổi địa chỉ, việc cần xem, lô nhãn.
 	refShipWork orderRefKind = "ship_work"
 	refRequest  orderRefKind = "order_request"
+	refRefund   orderRefKind = "refund_obligation"
+	// refAffiliate: hoa hồng, ghi nhận CTV.
+	refAffiliate orderRefKind = "affiliate"
 )
 
 // orderRef là một chỗ có mã trong yêu cầu: tham số đường dẫn, tham số query (lặp lại hay cách nhau dấu phẩy), hoặc trường
@@ -115,7 +120,9 @@ func orderRoutes() map[string]orderRule {
 			"resolveAddressChange", "resolveShipmentAnomaly", "assignCallbackTask", "listCallbackTaskCalls",
 			"recordCallbackOutcome", "getLabelBatch",
 		},
-		refRequest: {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
+		refRequest:   {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
+		refRefund:    {"payRefundObligation", "waiveRefundObligation"},
+		refAffiliate: {"reviewAffiliateAttribution", "getAffiliateCommission"},
 	}
 	for kind, ops := range byPath {
 		for _, op := range ops {
@@ -125,16 +132,37 @@ func orderRoutes() map[string]orderRule {
 	for _, op := range []string{"getReturn", "receiveReturn", "closeReturn", "cancelReturn"} {
 		out[op] = path(refReturn, "returnId")
 	}
-	// Chỉ danh sách, số đếm.
+	// Danh sách, số đếm, tệp xuất: câu SQL lọc dòng, hay để trống mã đơn ở dòng phải giữ (sổ kho, sổ CTV, bảng kê, cuộc gọi).
 	for _, op := range []string{
 		"listOrders", "countOrders", "getTodo", "listDeletedOrders", "checkOrderDuplicates", "listOrderDuplicates", "listReturns",
 		"listCustomerPurchases", "getCustomerTimeline", "getConversationCustomerCard", "listStuckShipments",
 		"listCarrierCancelledShipments", "listShipmentsForReview", "listCallbackTasks", "listDispatchReviews",
 		"listOrderRequests", "countOrderRequests", "listPendingDrafts", "countLivePending", "getLiveCommentContext",
+		"countRefundObligations", "getCodStatement", "listCodDiscrepancies", "listCodOverdue", "listReconcileFindings",
+		"listAffiliateAttributions", "listAffiliateCommissions", "exportAffiliateCommissions", "getAffiliateLedger",
+		"listStockMoves", "listStockMoveLines", "getStockMove", "listAgedReservations", "applyStocktake",
+		"listCoupons", "createCoupon", "getCoupon", "updateCoupon", "listCouponRedemptions", "listBirthdayCustomers",
+		"exportBirthdayCustomers", "listCustomerCalls", "listLiveComments", "createFallbackImport", "getFallbackImport",
 	} {
 		out[op] = orderRule{}
 	}
 	return out
+}
+
+// orderExempt: route của nhân viên có dữ liệu đơn, hay trả tệp, luồng sự kiện, mà cố ý không áp giới hạn xem đơn, theo
+// operationId, kèm lý do. Hỏi trước khi thêm: route có trả hay sửa được một đơn cụ thể ngoài phạm vi không; có thì
+// phải ở orderRoutes.
+func orderExempt() map[string]string {
+	return map[string]string{
+		"listSalesOrdersDrilldown":   "báo cáo tính trên cả shop, khóa bằng quyền báo cáo (plan PQ-5, mục Không áp)",
+		"pickShippingFee":            "tính phí ship từ giỏ hàng gửi lên, không đọc đơn nào",
+		"listUnmatchedCarrierEvents": "sự kiện hãng chưa khớp vận đơn nào nên chưa thuộc đơn nào",
+		"stream":                     "báo hiệu chỉ có chủ đề và mã đối tượng; đọc nội dung phải qua API có kiểm",
+		"getCatalogImportTemplate":   "tệp mẫu nhập sản phẩm, không có đơn",
+		"getCustomerImportTemplate":  "tệp mẫu nhập khách, không có đơn",
+		"getFallbackTemplate":        "tệp mẫu lên đơn dự phòng, không có đơn",
+		"exportAffiliatePayoutRun":   "tệp chi trả gộp theo CTV, không có đơn",
+	}
 }
 
 // orderScope là phạm vi xem của người gọi bị giới hạn, kèm mã của yêu cầu; đặt vào ctx cho handler và WriteTxWith.
@@ -215,6 +243,10 @@ func ordersOfRef(ctx context.Context, tx pgx.Tx, kind orderRefKind, ids []uuid.U
 			return nil, nil
 		}
 		return []uuid.UUID{id}, err //nolint:wrapcheck // order đã bọc
+	case refRefund:
+		return cash.RefundOrders(ctx, tx, ids[0]) //nolint:wrapcheck // cash đã bọc
+	case refAffiliate:
+		return affiliate.ScopeOrders(ctx, tx, ids[0]) //nolint:wrapcheck // affiliate đã bọc
 	case refOrder:
 	}
 	return ids, nil

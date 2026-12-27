@@ -389,7 +389,7 @@ LEFT JOIN LATERAL (
     FROM ord.orders_v AS n
     LEFT JOIN customer.customers_v AS c ON c.id = n.customer_id
     LEFT JOIN customer.customers_v AS g ON g.id = c.root_id
-    WHERE n.id = r.order_id LIMIT 1
+    WHERE n.id = r.order_id AND ord.order_visible(n.id) LIMIT 1
 ) AS o ON true
 ORDER BY p.at DESC, p.key COLLATE "C" DESC`, lines, moveTotalSQL, after, a.add(limit+1))
 }
@@ -411,7 +411,7 @@ ORDER BY v.sku, g.variant_id`, lines, moveTotalSQL, variantImageJoin)
 // docsOfCodeSQL tìm chứng từ của mã $1: phiếu kho, phiên kiểm, phiếu trả đúng mã; đơn đúng mã thì mọi giữ hàng, phiếu
 // trả và sự kiện vận đơn của nó.
 func docsOfCodeSQL() string {
-	return `WITH o AS MATERIALIZED (SELECT o.id, o.seller_id FROM ord.orders_v AS o WHERE o.code = $1)
+	return `WITH o AS MATERIALIZED (SELECT o.id, o.seller_id FROM ord.orders_v AS o WHERE o.code = $1 AND ord.order_visible(o.id))
 SELECT ARRAY(SELECT d.document_id FROM inventory.stock_documents_v AS d WHERE d.code = $1),
        ARRAY(SELECT s.stocktake_id FROM inventory.stocktakes_v AS s WHERE s.code = $1),
        ARRAY(SELECT r.id FROM ord.returns_v AS r WHERE r.code = $1
@@ -604,7 +604,10 @@ func readMoves(ctx context.Context, tx pgx.Tx, s moveSelect, cursor *MoveCursor,
 // moveNote là ghi chú hiện ra: ghi chú của phiếu kho, hay câu dựng từ chứng từ gốc.
 func moveNote(m Move) string {
 	kind, rest, _ := strings.Cut(m.Key, ":")
+	fromOrder := kind == keyOut || kind == keyBack || kind == keyReturn || (kind == keyAdjust && strings.HasPrefix(rest, adjustLoss+":"))
 	switch {
+	case fromOrder && m.OrderCode == "":
+		return "" // đơn ngoài giới hạn xem của người gọi
 	case kind == keyOut:
 		return "Từ đơn hàng " + m.OrderCode
 	case kind == keyBack:
