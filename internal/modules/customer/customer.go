@@ -155,6 +155,10 @@ func addressOf(r store.ListGroupAddressesRow) Address {
 		ID: r.ID, CustomerID: r.CustomerID, Name: Name(r.RecipientName), Phone: logging.Phone(r.Phone),
 		Line: logging.Address(r.Street), ProvinceCode: r.ProvinceCode, ProvinceName: r.ProvinceName,
 		WardCode: r.WardCode, WardName: r.WardName, IsDefault: r.IsDefault, Version: r.Version,
+		OldArea: OldArea{
+			WardCode: r.OldWardCode, WardName: r.OldWardName, DistrictCode: r.OldDistrictCode, DistrictName: r.OldDistrictName,
+			ProvinceCode: r.OldProvinceCode, ProvinceName: r.OldProvinceName,
+		},
 	}
 }
 

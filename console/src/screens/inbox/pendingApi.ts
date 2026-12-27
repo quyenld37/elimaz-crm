@@ -1,29 +1,9 @@
 // Chỗ màn Hộp chat cần mà API chưa có (plan docs/plan/ky-thuat/hop-chat-man-hinh.md). Nối API (việc 9) thì dùng client
 // sinh rồi xóa tệp này.
 
-import type { ChatMessage, ConversationCustomerCard } from "../../api";
+import type { ChatMessage } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
-import type { Platform } from "../../shared/platform";
-
-/** Nền tảng của một page. */
-export type { Platform };
-
-/** HC-2: lọc hội thoại theo nền tảng (mọi page của nền tảng đó). Máy chủ chưa có thì bỏ qua tham số này. */
-export interface ListQueryExtra {
-  platform?: Platform;
-}
-
-export interface UnconfirmedOrder {
-  id: string;
-  code: string;
-  label: "new" | "awaiting_customer" | "out_of_stock";
-  grandTotal: number;
-  createdAt: string;
-}
-
-/** HC-2: thẻ khách có thêm đơn chưa xác nhận; recentOrders không lặp lại các đơn này. */
-export type CustomerCard = ConversationCustomerCard & { unconfirmedOrders?: UnconfirmedOrder[] };
 
 /**
  * HC-5: máy chủ nhận ảnh, video gửi khách. Chưa gộp nên bản thật khóa nút Ảnh/Video; bản dữ liệu giả mở sẵn.

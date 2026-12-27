@@ -3071,6 +3071,16 @@ func (UnimplementedHandler) ListMySessions(ctx context.Context) (r ListMySession
 	return r, ht.ErrNotImplemented
 }
 
+// ListOldAdminUnits implements listOldAdminUnits operation.
+//
+// Theo mã, trả đủ, không phân trang. parent không có trong danh mục cũ → items rỗng.
+// Chỉ cần đăng nhập, như listAdminUnits: form khách và form đơn đều cần.
+//
+// GET /api/v1/old-admin-units
+func (UnimplementedHandler) ListOldAdminUnits(ctx context.Context, params ListOldAdminUnitsParams) (r ListOldAdminUnitsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListOpeningStocktakes implements listOpeningStocktakes operation.
 //
 // Phiên kiểm kho mở sổ của các kho được giao, kèm số dòng phải đếm, đã đếm

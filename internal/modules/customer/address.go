@@ -24,6 +24,8 @@ type AddressInput struct {
 	Line         string
 	ProvinceCode string
 	WardCode     string
+	// OldWardCode là mã xã cũ khi khách đọc địa chỉ trước sáp nhập (ValidateOldWard); rỗng: nhập theo địa chỉ mới.
+	OldWardCode string
 }
 
 // AddressPatch là phần sửa một địa chỉ: Address nil giữ nguyên địa chỉ; IsDefault nil giữ nguyên cờ mặc định.
@@ -41,6 +43,7 @@ type Address struct {
 	Line                       logging.Address
 	ProvinceCode, ProvinceName string
 	WardCode, WardName         string
+	OldArea                    OldArea
 	IsDefault                  bool
 	Version                    int64
 }
@@ -81,7 +84,7 @@ func (w Writer) AddAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID,
 		return uuid.Nil, fmt.Errorf("ghi địa chỉ: %w", err)
 	}
 	if err := w.audit(ctx, tx, cust.TenantID, a, "customer.address.add", customerID, nil,
-		addressAudit(row.ID, []string{"recipient_name", "phone", "street", "province_code", "ward_code"}, isDefault, row.Version)); err != nil {
+		addressAudit(row.ID, []string{"recipient_name", "phone", "street", "province_code", "ward_code", "old_ward_code"}, isDefault, row.Version)); err != nil {
 		return uuid.Nil, err
 	}
 	if err := w.signal(ctx, tx, cust.TenantID, cust.RootID); err != nil {
@@ -124,7 +127,7 @@ func (w Writer) UpdateAddress(ctx context.Context, tx pgx.Tx, customerID, addres
 	}
 	next := store.UpdateAddressParams{
 		RecipientName: cur.RecipientName, Phone: cur.Phone, ProvinceCode: cur.ProvinceCode, WardCode: cur.WardCode,
-		Street: cur.Street, IsDefault: cur.IsDefault, Now: now, ID: addressID, Version: version,
+		Street: cur.Street, OldWardCode: cur.OldWardCode, IsDefault: cur.IsDefault, Now: now, ID: addressID, Version: version,
 	}
 	var fields []string
 	if in != nil {
@@ -191,6 +194,7 @@ func applyAddress(next *store.UpdateAddressParams, in AddressInput) []string {
 		{"street", &next.Street, in.Line},
 		{"province_code", &next.ProvinceCode, in.ProvinceCode},
 		{"ward_code", &next.WardCode, in.WardCode},
+		{"old_ward_code", &next.OldWardCode, in.OldWardCode},
 	} {
 		if *f.dst != f.val {
 			*f.dst = f.val
@@ -289,13 +293,18 @@ func validAddress(ctx context.Context, tx pgx.Tx, in AddressInput) (AddressInput
 	if _, err := ValidateUnits(ctx, tx, in.ProvinceCode, in.WardCode); err != nil {
 		return AddressInput{}, err
 	}
-	return AddressInput{Name: name, Phone: string(phone), Line: line, ProvinceCode: in.ProvinceCode, WardCode: in.WardCode}, nil
+	if err := ValidateOldWard(ctx, tx, in.OldWardCode, in.WardCode); err != nil {
+		return AddressInput{}, err
+	}
+	return AddressInput{
+		Name: name, Phone: string(phone), Line: line, ProvinceCode: in.ProvinceCode, WardCode: in.WardCode, OldWardCode: in.OldWardCode,
+	}, nil
 }
 
 func insertAddressParams(customerID uuid.UUID, in AddressInput, isDefault bool, now time.Time) store.InsertAddressParams {
 	return store.InsertAddressParams{
 		CustomerID: customerID, RecipientName: in.Name, Phone: in.Phone, ProvinceCode: in.ProvinceCode,
-		WardCode: in.WardCode, Street: in.Line, IsDefault: isDefault, Now: now,
+		WardCode: in.WardCode, Street: in.Line, OldWardCode: in.OldWardCode, IsDefault: isDefault, Now: now,
 	}
 }
 

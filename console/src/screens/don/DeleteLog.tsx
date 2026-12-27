@@ -1,4 +1,5 @@
 // Màn Lịch sử sửa xóa (plan 7e): các đơn đã xóa, mới nhất trước. Chỉ xem.
+import { addressText } from "../../shared/address";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -24,11 +25,6 @@ import { chipText } from "./labels";
 import { orderHue } from "./orderBits";
 import { ORDER_TOPIC } from "./orderData";
 
-const addressText = (r: DeletedOrder) =>
-  [r.shipAddress?.line, r.shipAddress?.wardName, r.shipAddress?.provinceName]
-    .filter((x) => x !== undefined && x !== "")
-    .join(", ");
-
 function Who({ r }: { r: DeletedOrder }) {
   return (
     <>
@@ -45,7 +41,7 @@ function Customer({ r }: { r: DeletedOrder }) {
       {r.shipAddress?.phone !== undefined && (
         <div className="text-small tabular-nums">{displayPhone(r.shipAddress.phone)}</div>
       )}
-      <div className="line-clamp-2 text-xs text-muted-foreground">{addressText(r)}</div>
+      <div className="line-clamp-2 text-xs text-muted-foreground">{addressText(r.shipAddress)}</div>
     </>
   );
 }

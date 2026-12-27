@@ -1,4 +1,6 @@
 // Tab Thông tin của một khách: số giao dịch, thông tin, địa chỉ, ghi chú.
+import { addressText } from "../../shared/address";
+import { NewAreaLine } from "../../shared/NewAreaLine";
 import { MapPin } from "lucide-react";
 import type { Customer } from "../../api";
 import { CustomerBar } from "../../shared/CustomerBar";
@@ -76,7 +78,8 @@ export function DetailInfo({ c }: { c: Customer }) {
             <div key={id} className="flex gap-2">
               <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
               <div className="min-w-0 flex-1 break-words">
-                <div>{[a.line, a.wardName, a.provinceName].filter((x) => x !== undefined && x !== "").join(", ")}</div>
+                <div>{addressText(a)}</div>
+                <NewAreaLine address={a} />
                 <div className="text-xs text-muted-foreground tabular-nums">
                   {[a.name, displayPhone(a.phone)].filter((x) => x !== "").join(" · ")}
                 </div>

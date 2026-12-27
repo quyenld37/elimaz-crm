@@ -38,9 +38,6 @@ const (
 // khóa giữa lúc xác thực và lúc ghi: như bước xác thực, 403 forbidden. ErrStaffNotFound: không có hoặc của tenant
 // khác, không cho biết là có.
 func identityError(err error) (status int, code string, ok bool) {
-	if status, code, ok = accountError(err); ok {
-		return status, code, true
-	}
 	return matchError(err, []errorMapping{
 		{identity.ErrSelfModify, http.StatusForbidden, codeCannotModifySelf},
 		{identity.ErrGrantExceedsActor, http.StatusForbidden, codeGrantExceedsActor},
@@ -64,17 +61,17 @@ func identityError(err error) (status int, code string, ok bool) {
 		{identity.ErrIPNotAllowed, http.StatusForbidden, codeIPNotAllowed},
 		{identity.ErrPermissionNotForKey, http.StatusUnprocessableEntity, codePermissionNotForKey},
 		{identity.ErrServiceKeyNotFound, http.StatusNotFound, codeNotFound},
-	})
-}
-
-// accountError đổi lỗi đăng nhập và tài khoản nhân viên (ADR-53) sang mã HTTP.
-func accountError(err error) (status int, code string, ok bool) {
-	return matchError(err, []errorMapping{
 		// Đăng nhập bằng mật khẩu (ADR-53).
 		{identity.ErrLoginFailed, http.StatusUnauthorized, codeLoginFailed},
 		{identity.ErrNoSession, http.StatusUnauthorized, codeLoginRequired},
 		{identity.ErrSessionNotFound, http.StatusNotFound, codeNotFound},
-		// Tài khoản đăng nhập (PQ-8, ADR-53). Sai mật khẩu hiện tại không dùng 401: phiên vẫn còn.
+	})
+}
+
+// accountError đổi lỗi của tài khoản đăng nhập (PQ-8, ADR-53) sang mã HTTP. Sai mật khẩu hiện tại không dùng 401: phiên
+// vẫn còn.
+func accountError(err error) (status int, code string, ok bool) {
+	return matchError(err, []errorMapping{
 		{identity.ErrAccountInput, http.StatusUnprocessableEntity, codeInvalidInput},
 		{identity.ErrPasswordPolicy, http.StatusUnprocessableEntity, codePasswordPolicy},
 		{identity.ErrWrongPassword, http.StatusUnprocessableEntity, codeWrongPassword},

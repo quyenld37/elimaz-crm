@@ -320,6 +320,15 @@ describe("buildUpdate (sửa đơn, Task 85): chỉ gửi trường đã đổi 
       },
     });
   });
+  it("địa chỉ cũ: thêm hay bỏ đều là đổi địa chỉ, chỉ gửi mã xã cũ", () => {
+    const names = { wardName: "Phường Cũ", districtName: "Quận Cũ", provinceName: "Tỉnh Cũ" };
+    const oldArea = { ...names, wardCode: "00166", districtCode: "005", provinceCode: "01" };
+    const f: FormState = { ...same(), address: { ...same().address, oldArea } };
+    expect(buildUpdate(f, ord, all)?.shipAddress).toMatchObject({ wardCode: "00001", oldWardCode: "00166" });
+    const saved: Order = { ...ord, ...(ord.shipAddress && { shipAddress: { ...ord.shipAddress, oldArea } }) };
+    expect(buildUpdate(f, saved, all)).toBeNull();
+    expect(buildUpdate(same(), saved, all)?.shipAddress).not.toHaveProperty("oldWardCode");
+  });
   it("đơn chưa có nguồn, ô nguồn để trống → không gửi nguồn", () => {
     const noSource: Order = { ...ord, trafficSourceId: undefined };
     expect(buildUpdate({ ...same(), trafficSourceId: "" }, noSource, all)).toBeNull();

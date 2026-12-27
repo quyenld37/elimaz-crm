@@ -34,6 +34,7 @@ func defaultShipAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (*
 	}
 	clean, err := CheckShipAddress(ctx, tx, ShipAddress{
 		Name: string(d.Name), Phone: d.Phone, Line: logging.Address(d.Line), ProvinceCode: d.ProvinceCode, WardCode: d.WardCode,
+		OldWardCode: d.OldArea.WardCode,
 	})
 	for _, bad := range []error{
 		ErrInvalidInput, ErrAddressIncomplete, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,

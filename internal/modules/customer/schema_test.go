@@ -363,11 +363,12 @@ func TestSchemaViewsAndRules(t *testing.T) {
 	}
 	testkit.CheckViews(t, owner, "customer", want)
 
-	// Bảng customer.* không có tenant_id chỉ là danh mục dùng chung admin_units (Task M2-04, dữ liệu tham chiếu).
+	// Bảng customer.* không có tenant_id chỉ là danh mục địa giới dùng chung (Task M2-04, dữ liệu tham chiếu).
 	rows, err := owner.Pool.Query(t.Context(), `
 		SELECT c.relname::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 		WHERE n.nspname = 'customer' AND c.relkind = 'r' AND NOT EXISTS (
-			SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)`)
+			SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped)
+		ORDER BY 1`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,8 +376,8 @@ func TestSchemaViewsAndRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(shared, []string{"admin_units"}) {
-		t.Errorf("bảng customer.* không có tenant_id: %v, chỉ được là [admin_units]", shared)
+	if want := []string{"admin_unit_successors", "admin_units", "old_admin_units"}; !slices.Equal(shared, want) {
+		t.Errorf("bảng customer.* không có tenant_id: %v, chỉ được là %v", shared, want)
 	}
 
 	// Mọi index của bảng customer.* có tenant_id bắt đầu bằng tenant_id.

@@ -4,6 +4,7 @@
 import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
 import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
 import { access, type OrderFacts, type OrderView } from "./fakeXemDuLieu.ts";
+import { oldAreaOf, oldUnits } from "./oldAreas.ts";
 import { staffIdOf } from "./quyenGia.ts";
 import { DATE_BASES, STATUS_COLS, type DateBasis, type StatusCol } from "../src/shared/orderReport.ts";
 
@@ -61,13 +62,57 @@ const STAFF = [
 ] as const;
 const PROVINCES = ["TP Hồ Chí Minh", "Hà Nội", "Ninh Bình", "Huế", "Hưng Yên", "Đà Nẵng", "Khánh Hòa"];
 const WARDS: readonly string[][] = [
-  ["Phường Sài Gòn", "Phường Long Bình", "Phường Bến Thành", "Phường Tân Định", "Phường Bình Thạnh", "Phường Gò Vấp"],
-  ["Phường Hà Đông", "Phường Cầu Giấy", "Phường Hoàn Kiếm", "Phường Thanh Xuân"],
+  [
+    "Phường Sài Gòn",
+    "Phường Long Bình",
+    "Phường Bến Thành",
+    "Phường Tân Định",
+    "Phường Bình Thạnh",
+    "Phường Gò Vấp",
+    "Phường Cầu Ông Lãnh",
+    "Phường Đức Nhuận",
+    "Phường Cầu Kiệu",
+    "Phường Phú Nhuận",
+    "Xã Hóc Môn",
+    "Xã Đông Thạnh",
+    "Xã Xuân Thới Sơn",
+    "Xã Bà Điểm",
+    "Phường Vũng Tàu",
+    "Phường Tam Thắng",
+    "Phường Rạch Dừa",
+    "Phường Phước Thắng",
+    "Xã Long Sơn",
+  ],
+  [
+    "Phường Hà Đông",
+    "Phường Cầu Giấy",
+    "Phường Hoàn Kiếm",
+    "Phường Thanh Xuân",
+    "Phường Ngọc Hà",
+    "Phường Tây Hồ",
+    "Phường Nghĩa Đô",
+    "Phường Yên Hòa",
+    "Phường Từ Liêm",
+    "Phường Phú Diễn",
+    "Phường Đại Mỗ",
+    "Phường Xuân Phương",
+    "Phường Tây Mỗ",
+    "Phường Dương Nội",
+  ],
   ["Phường Yên Thắng", "Phường Hoa Lư"],
   ["Phường Thuận Hóa", "Phường Vỹ Dạ"],
   ["Xã Phù Cừ", "Phường Phố Hiến"],
   ["Phường Hải Châu", "Phường Sơn Trà"],
-  ["Phường Nha Trang", "Phường Cam Ranh"],
+  [
+    "Phường Nha Trang",
+    "Phường Cam Ranh",
+    "Phường Đô Vinh",
+    "Phường Bảo An",
+    "Phường Phan Rang",
+    "Phường Đông Hải",
+    "Phường Ninh Chử",
+    "Xã Phước Dinh",
+  ],
 ];
 const COLORS = ["Xanh", "Be", "Đỏ", "Trắng", "Đen", "Hồng"];
 const SIZES = ["S", "M", "L"];
@@ -980,6 +1025,7 @@ function addressOf(a: Obj): Obj {
     ...a,
     ...(province === undefined ? {} : { provinceName: province.name }),
     ...(ward === undefined ? {} : { wardName: ward.name }),
+    oldArea: oldAreaOf(a.oldWardCode) ?? a.oldArea,
   };
 }
 function setLines(o: Obj, lines: readonly Obj[]): void {
@@ -1224,6 +1270,8 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
         { ...WAREHOUSE, status: "active" },
         { id: "0195f3b2-0071-7000-8000-000000000001", code: "PHU", name: "Kho phụ", status: "active" },
       ]);
+    case "GET /old-admin-units":
+      return ok({ items: oldUnits(q.get("parent") ?? "") });
     case "GET /admin-units": {
       const text = fold(q.get("q") ?? "");
       const parent = q.get("parent");

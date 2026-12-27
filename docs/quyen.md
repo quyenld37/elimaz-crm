@@ -48,9 +48,13 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
   hồ sơ khách nên chỉ trả khi có thêm `customer.detail` (từ PQ-1, trước là `customer.read`) và `order.update`.
 - **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.detail` (route) và
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
+- **Thẻ khách cạnh khung chat** (HC-2): `GET /api/v1/conversations/{id}/customer-card` cần `conversation.read` (route),
+  nhưng SĐT, chỉ số mua và gợi ý gộp chỉ có khi có thêm `customer.read` (thiếu: không SĐT, chỉ số bằng 0), ba khối đơn
+  chỉ có khi có thêm `order.read` (thiếu: danh sách rỗng) và chỉ gồm đơn trong
+  giới hạn xem đơn (`ord.order_visible`, PQ-5). Mã: `CustomerCard` (`internal/modules/conversation`).
 - Không cần quyền nào, chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315): `GET /api/v1/me`;
   từ Cài đặt CD-1 thêm dữ liệu danh mục không nhạy cảm mà form đơn, Cài đặt chung và phiếu in đều cần:
-  `GET /api/v1/admin-units` (tỉnh, xã) và `GET /api/v1/settings/shop` (thông tin shop); từ CD-3 thêm
+  `GET /api/v1/admin-units` (tỉnh, xã), `GET /api/v1/old-admin-units` (địa giới cũ) và `GET /api/v1/settings/shop` (thông tin shop); từ CD-3 thêm
   `GET /api/v1/settings/print-templates` (mẫu in đang dùng: ai in phiếu cũng cần, không có dữ liệu khách); từ PQ-1
   thêm `GET /api/v1/traffic-sources` (nguồn đơn).
 - **Tách khóa Đơn hàng, Khách hàng, Báo cáo** (PQ-1, migration `0824`): vai trò đang có khóa cũ nhận khóa mới tách ra

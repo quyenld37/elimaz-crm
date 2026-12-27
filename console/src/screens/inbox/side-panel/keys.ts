@@ -2,7 +2,6 @@
 import { getConversationCustomerCard } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
-import type { CustomerCard } from "../pendingApi";
 import { CONVERSATION_TOPIC } from "../useConversationList";
 
 export const cardKey = (id: string) => queryKey(CONVERSATION_TOPIC, "card", id);
@@ -13,6 +12,6 @@ export const orderContextKey = (id: string) => queryKey(CONVERSATION_TOPIC, "ord
 /** Thẻ khách của hội thoại: tab Thông tin, tab Tạo đơn và đơn mở to đọc chung một bản. */
 export const cardQuery = (id: string) => ({
   queryKey: cardKey(id),
-  queryFn: (): Promise<CustomerCard> => unwrap(getConversationCustomerCard({ path: { id } })),
+  queryFn: () => unwrap(getConversationCustomerCard({ path: { id } })),
   meta: { realtimeEntity: id },
 });

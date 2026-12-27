@@ -34,7 +34,7 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | Màn 6 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | Pull request 104: CI xanh, đã gộp; vitest 1.041 test đạt; điều phối tự bấm thêm, sửa, xóa, XNK trên dữ liệu giả ở 1512, xem danh sách 768, 375. Chưa chạy với máy chủ thật; ảnh tab Đã xóa làm ở pull request máy chủ riêng |
 | Lỗi nhỏ | Ảnh tab Đã xóa; giá dòng mới, xuống dòng tên dài, chữ tìm kiếm | Opus | ✅ Đã pass | 27/12 | Pull request 116 (reviewer ĐẠT), 147: CI xanh, đã gộp |
 | Màu, Size | Tạo sẵn thuộc tính Màu sắc, Kích thước: thiếu hai mục này thì máy chủ thật không thêm được sản phẩm | Opus | ✅ Đã pass | 27/12 | Pull request 163: reviewer ĐẠT tại `d03b4507`, CI xanh đủ 8 phần test; đã gộp; lên máy chủ 27/12, bản `df93b03e` |
-| Nghiệm thu | Thêm, sửa, xóa, khôi phục `[TEST]` trên máy chủ thật | Opus | ✅ Đã pass phần đã thử | 27/12 | `docs/plan/bang-chung/san-pham/README.md`: mọi bước đã thử đều đạt, kể cả tải ảnh; mục Chưa kiểm trong tệp đó còn vai trò nhân viên, tồn đầu, sửa danh mục, thuộc tính, mất mạng, form ở 375 |
+| Nghiệm thu | Thêm, sửa, xóa, khôi phục `[TEST]` trên máy chủ thật | Opus | ✅ Đã pass phần đã thử | 27/12 | `docs/plan/bang-chung/san-pham/README.md`: đạt, kể cả tải ảnh, tồn đầu, mất mạng; tìm ra hai lỗi ở form, đã sửa trong mã, chờ lên máy chủ; còn chưa thử vai trò nhân viên, điện thoại thật |
 
 ## Kho hàng
 

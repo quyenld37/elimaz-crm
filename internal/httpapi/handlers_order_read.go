@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -50,6 +52,7 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		names  map[uuid.UUID]string
 		lines  map[uuid.UUID]orderListLines
 		extras map[uuid.UUID]order.ListExtra
+		old    map[string]customer.OldArea
 		rr     customer.ReturnRisk
 	)
 	err = h.readOrders(ctx, u, params.Q.Or(""), params.CustomerId, &f, func(tx pgx.Tx) (err error) {
@@ -62,6 +65,10 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 			return err
 		}
 		if lines, extras, err = h.orderPageParts(ctx, tx, f.SellerID, rows); err != nil {
+			return err
+		}
+		old, err = oldAreasOf(ctx, tx, slices.Collect(maps.Values(extras)), func(x order.ListExtra) order.ShipAddress { return x.ShipAddress })
+		if err != nil {
 			return err
 		}
 		// Ngưỡng "Hay hoàn" của cài đặt vận chuyển (cùng nguồn với getCustomerDeliveryStats).
@@ -82,7 +89,7 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 	for _, r := range rows {
 		item := orderPageItemOut(r, names, lines[r.ID])
 		if x, ok := extras[r.ID]; ok {
-			item.ShipAddress = gen.NewOptAddress(shipAddressOut(x.ShipAddress, x.ProvinceName, x.WardName))
+			item.ShipAddress = gen.NewOptAddress(shipAddressOut(x.ShipAddress, x.ProvinceName, x.WardName, old[x.ShipAddress.OldWardCode]))
 			item.CarrierNote = nonEmpty(x.CarrierNote)
 			l := returnLinksOut(x.Links)
 			item.SourceOrderId, item.SourceOrderCode, item.CollectAmount = l.sourceID, l.sourceCode, l.collect
@@ -98,11 +105,11 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 }
 
 // shipAddressOut là địa chỉ giao của đơn trong thân trả về (có SĐT, địa chỉ: không ghi log).
-func shipAddressOut(a order.ShipAddress, provinceName, wardName string) gen.Address {
+func shipAddressOut(a order.ShipAddress, provinceName, wardName string, old customer.OldArea) gen.Address {
 	return gen.Address{
 		Name: a.Name, Phone: string(a.Phone), Line: string(a.Line),
 		ProvinceCode: nonEmpty(a.ProvinceCode), ProvinceName: nonEmpty(provinceName),
-		WardCode: nonEmpty(a.WardCode), WardName: nonEmpty(wardName),
+		WardCode: nonEmpty(a.WardCode), WardName: nonEmpty(wardName), OldArea: oldAreaOut(old),
 	}
 }
 

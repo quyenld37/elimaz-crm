@@ -8,7 +8,6 @@ import type {
   ListConversationsData,
 } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
-import type { ListQueryExtra } from "./pendingApi";
 import { PLATFORM_LABEL, platformChoice, platformOf, type PlatformChoice } from "./platform";
 
 export const PAGE_SIZE = 50;
@@ -127,7 +126,7 @@ export function searchable(q: string): boolean {
   return /^\d+$/.test(t) ? t.length >= MIN_DIGITS : t.length >= MIN_Q;
 }
 
-export type ListQuery = NonNullable<ListConversationsData["query"]> & ListQueryExtra;
+export type ListQuery = NonNullable<ListConversationsData["query"]>;
 
 /** Tham số listConversations của bộ lọc (trang đầu, không con trỏ). */
 export function listQuery(f: InboxFilters): ListQuery {

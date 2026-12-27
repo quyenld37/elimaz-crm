@@ -24950,6 +24950,10 @@ func (s *Server) handleListConversationsRequest(args [0]string, argsEscaped bool
 					In:   "query",
 				}: params.PageId,
 				{
+					Name: "platform",
+					In:   "query",
+				}: params.Platform,
+				{
 					Name: "status",
 					In:   "query",
 				}: params.Status,
@@ -27690,6 +27694,91 @@ func (s *Server) handleListMySessionsRequest(args [0]string, argsEscaped bool, w
 	}
 
 	if err := encodeListMySessionsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListOldAdminUnitsRequest handles listOldAdminUnits operation.
+//
+// Theo mã, trả đủ, không phân trang. parent không có trong danh mục cũ → items rỗng.
+// Chỉ cần đăng nhập, như listAdminUnits: form khách và form đơn đều cần.
+//
+// GET /api/v1/old-admin-units
+func (s *Server) handleListOldAdminUnitsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListOldAdminUnitsOperation,
+			ID:   "listOldAdminUnits",
+		}
+	)
+	params, err := decodeListOldAdminUnitsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListOldAdminUnitsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListOldAdminUnitsOperation,
+			OperationSummary: "Danh mục ba cấp trước sáp nhập 01/07/2025: parent rỗng → tỉnh; mã tỉnh → quận, huyện; mã quận, huyện → xã kèm các xã hiện hành nhận xã đó",
+			OperationID:      "listOldAdminUnits",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "parent",
+					In:   "query",
+				}: params.Parent,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListOldAdminUnitsParams
+			Response = ListOldAdminUnitsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListOldAdminUnitsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListOldAdminUnits(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListOldAdminUnits(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListOldAdminUnitsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

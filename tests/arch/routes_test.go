@@ -46,7 +46,8 @@ func TestRoutesPublicSetAndPermissions(t *testing.T) {
 	// Route ghi ở đây chỉ được chạm phiên, tài khoản của chính người gọi (ADR-53 quyết định 13).
 	if want := []string{
 		"DELETE /api/v1/auth/sessions/{sessionId}",
-		"GET /api/v1/admin-units", "GET /api/v1/auth/sessions", "GET /api/v1/me", "GET /api/v1/me/account", "GET /api/v1/settings/print-templates", "GET /api/v1/settings/shop",
+		"GET /api/v1/admin-units", "GET /api/v1/auth/sessions", "GET /api/v1/me", "GET /api/v1/me/account",
+		"GET /api/v1/old-admin-units", "GET /api/v1/settings/print-templates", "GET /api/v1/settings/shop",
 		"GET /api/v1/traffic-sources", "POST /api/v1/auth/logout",
 		"PUT /api/v1/me/account", "PUT /api/v1/me/password",
 	}; !slices.Equal(authOnly, want) {

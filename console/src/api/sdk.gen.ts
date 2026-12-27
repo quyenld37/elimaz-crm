@@ -927,6 +927,9 @@ import type {
   ListMySessionsData,
   ListMySessionsErrors,
   ListMySessionsResponses,
+  ListOldAdminUnitsData,
+  ListOldAdminUnitsErrors,
+  ListOldAdminUnitsResponses,
   ListOpeningStocktakesData,
   ListOpeningStocktakesErrors,
   ListOpeningStocktakesResponses,
@@ -3599,6 +3602,19 @@ export const listAdminUnits = <ThrowOnError extends boolean = false>(
 ): RequestResult<ListAdminUnitsResponses, ListAdminUnitsErrors, ThrowOnError> =>
   (options?.client ?? client).get<ListAdminUnitsResponses, ListAdminUnitsErrors, ThrowOnError>({
     url: "/api/v1/admin-units",
+    ...options,
+  });
+
+/**
+ * Danh mục ba cấp trước sáp nhập 01/07/2025: parent rỗng → tỉnh; mã tỉnh → quận, huyện; mã quận, huyện → xã kèm các xã hiện hành nhận xã đó
+ *
+ * Theo mã, trả đủ, không phân trang. parent không có trong danh mục cũ → items rỗng. Chỉ cần đăng nhập, như listAdminUnits: form khách và form đơn đều cần.
+ */
+export const listOldAdminUnits = <ThrowOnError extends boolean = false>(
+  options?: Options<ListOldAdminUnitsData, ThrowOnError>,
+): RequestResult<ListOldAdminUnitsResponses, ListOldAdminUnitsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListOldAdminUnitsResponses, ListOldAdminUnitsErrors, ThrowOnError>({
+    url: "/api/v1/old-admin-units",
     ...options,
   });
 

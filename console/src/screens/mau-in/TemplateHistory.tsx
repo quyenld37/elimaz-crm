@@ -98,7 +98,7 @@ export function TemplateHistory() {
       </div>
       {list.isPending ? (
         <LoadingLines n={6} />
-      ) : list.isError ? (
+      ) : list.data === undefined ? (
         <ErrorBlock error={list.error} what="lịch sử mẫu in" onRetry={() => void list.refetch()} />
       ) : list.data.items.length === 0 ? (
         <EmptyBlock

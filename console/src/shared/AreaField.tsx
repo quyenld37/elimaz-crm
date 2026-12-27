@@ -45,8 +45,62 @@ export function AreaField({
       unwrap(listAdminUnits(parent === undefined ? {} : { query: { parent, ...(q === "" ? {} : { q }) } })),
   });
   const chosen = units.data?.items.find((u) => u.code === value)?.name ?? valueName ?? "";
-  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
-  const items = units.data?.items.filter((u) => text === null || plain(u.name).includes(plain(text.trim())));
+  const empty = units.data?.items.every((u) => !matches(u.name, text)) === true;
+  return (
+    <UnitSelect
+      id={id}
+      label={label}
+      bare={bare}
+      placeholder={
+        parent === undefined ? "Chọn tỉnh, thành phố" : parent === "" ? "Chọn tỉnh trước" : "Chọn xã, phường"
+      }
+      value={value === "" ? "" : chosen}
+      text={text}
+      onText={setText}
+      units={units.data?.items}
+      loading={units.isPending || (empty && (q !== typed || units.isPlaceholderData))}
+      failed={units.isError}
+      disabled={disabled}
+      error={error}
+      onPick={onChange}
+    />
+  );
+}
+
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
+const matches = (name: string, text: string | null) => text === null || plain(name).includes(plain(text.trim()));
+
+/** Ô chọn một đơn vị trong `units`, gõ không dấu để lọc. `text`: chữ đang gõ, null là đang hiện lựa chọn `value`. */
+export function UnitSelect<T extends { code: string; name: string }>({
+  id,
+  label,
+  bare,
+  placeholder,
+  value,
+  text,
+  onText,
+  units,
+  loading,
+  failed,
+  disabled,
+  error,
+  onPick,
+}: {
+  id: string;
+  label: string;
+  /** Khung hẹp: tên ô nằm trong ô, không có nhãn phía trên. */
+  bare: boolean;
+  placeholder: string;
+  value: string;
+  text: string | null;
+  onText: (text: string | null) => void;
+  units: readonly T[] | undefined;
+  loading: boolean;
+  failed: boolean;
+  disabled: boolean;
+  error: string | undefined;
+  onPick: (u: T) => void;
+}) {
   return (
     <Field className="gap-1.5" data-invalid={error !== undefined}>
       <FieldLabel htmlFor={id} className={cn(bare && "sr-only")}>
@@ -57,29 +111,21 @@ export function AreaField({
         disabled={disabled}
         aria-invalid={error !== undefined}
         look="select"
-        placeholder={
-          bare
-            ? label
-            : parent === undefined
-              ? "Chọn tỉnh, thành phố"
-              : parent === ""
-                ? "Chọn tỉnh trước"
-                : "Chọn xã, phường"
-        }
-        value={text ?? (value === "" ? "" : chosen)}
-        onValue={setText}
-        items={items}
-        loading={units.isPending || (items?.length === 0 && (q !== typed || units.isPlaceholderData))}
-        empty={units.isError ? "Chưa tải được danh sách, thử lại sau" : "Không có tên này"}
+        placeholder={bare ? label : placeholder}
+        value={text ?? value}
+        onValue={onText}
+        items={units?.filter((u) => matches(u.name, text))}
+        loading={loading}
+        empty={failed ? "Chưa tải được danh sách, thử lại sau" : "Không có tên này"}
         itemKey={(u) => u.code}
         render={(u) => u.name}
         onBlurCapture={() => {
           // Gõ dở mà không chọn: trả ô về lựa chọn đang có.
-          setText(null);
+          onText(null);
         }}
         onPick={(u) => {
-          setText(null);
-          onChange(u);
+          onText(null);
+          onPick(u);
         }}
       />
       {error !== undefined && <FieldError>{error}</FieldError>}

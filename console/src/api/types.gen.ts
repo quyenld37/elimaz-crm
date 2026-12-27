@@ -846,6 +846,10 @@ export type ShipAddress = {
      * Mã xã/phường; M2 thêm
      */
     wardCode?: string;
+    /**
+     * Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+     */
+    oldWardCode?: string;
 };
 
 export type Order = {
@@ -3716,6 +3720,10 @@ export type AddressInput = {
     line: string;
     provinceCode: string;
     wardCode: string;
+    /**
+     * Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+     */
+    oldWardCode?: string;
 };
 
 export type Address = {
@@ -3726,6 +3734,7 @@ export type Address = {
     provinceName?: string;
     wardCode?: string;
     wardName?: string;
+    oldArea?: OldArea;
 };
 
 /**
@@ -3999,6 +4008,38 @@ export type AdminUnit = {
 
 export type AdminUnitList = {
     items: Array<AdminUnit>;
+};
+
+export type OldAdminUnitList = {
+    items: Array<OldAdminUnit>;
+};
+
+export type OldAdminUnit = {
+    code: string;
+    name: string;
+    /**
+     * Các xã hiện hành nhận xã cũ này (nhiều hơn một khi xã cũ bị tách); rỗng với tỉnh, quận, huyện
+     */
+    newAreas: Array<NewArea>;
+};
+
+export type NewArea = {
+    provinceCode: string;
+    provinceName: string;
+    wardCode: string;
+    wardName: string;
+};
+
+/**
+ * Nơi theo địa giới trước 01/07/2025 mà khách đọc
+ */
+export type OldArea = {
+    wardCode: string;
+    wardName: string;
+    districtCode: string;
+    districtName: string;
+    provinceCode: string;
+    provinceName: string;
 };
 
 export type MergeCandidate = {
@@ -7483,12 +7524,18 @@ export type ChannelAccountStatus = 'active' | 'degraded' | 'disconnected';
  */
 export type ChannelSendMode = 'read_only' | 'enabled';
 
+/**
+ * Nền tảng gốc của Page (page Pancake đọc theo tiền tố mã page)
+ */
+export type ChannelPlatform = 'facebook' | 'zalo' | 'zalo_personal' | 'tiktok' | 'instagram' | 'shopee' | 'other';
+
 export type ChannelAccount = {
     id: string;
     /**
      * Khóa adapter của kênh (facebook)
      */
     channel: string;
+    platform?: ChannelPlatform;
     /**
      * Mã Page trên Meta (công khai)
      */
@@ -7729,8 +7776,12 @@ export type ChatOrderRef = {
     createdAt: string;
     draftExpiresAt?: string;
     version: number;
+    label?: OrderLabel;
 };
 
+/**
+ * Người gọi thiếu customer.read thì không có phones, lastOrderAt và mọi chỉ số bằng 0
+ */
 export type ChatCustomerCardInfo = {
     id: string;
     rootId: string;
@@ -7755,8 +7806,15 @@ export type ChatCustomerCardInfo = {
     lastOrderAt?: string;
 };
 
+/**
+ * Người gọi thiếu order.read thì unconfirmedOrders, recentOrders, openDrafts rỗng
+ */
 export type ConversationCustomerCard = {
     customer: ChatCustomerCardInfo;
+    /**
+     * Đơn chưa xác nhận (status new), mới nhất trước, mỗi đơn có label; recentOrders không lặp lại các đơn này
+     */
+    unconfirmedOrders: Array<ChatOrderRef>;
     recentOrders: Array<ChatOrderRef>;
     openDrafts: Array<ChatOrderRef>;
     mergeSuggestionCustomerId?: string;
@@ -15214,6 +15272,36 @@ export type ListAdminUnitsResponses = {
 };
 
 export type ListAdminUnitsResponse = ListAdminUnitsResponses[keyof ListAdminUnitsResponses];
+
+export type ListOldAdminUnitsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Mã tỉnh cũ hay mã quận, huyện cũ
+         */
+        parent?: string;
+    };
+    url: '/api/v1/old-admin-units';
+};
+
+export type ListOldAdminUnitsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListOldAdminUnitsError = ListOldAdminUnitsErrors[keyof ListOldAdminUnitsErrors];
+
+export type ListOldAdminUnitsResponses = {
+    /**
+     * listOldAdminUnits
+     */
+    200: OldAdminUnitList;
+};
+
+export type ListOldAdminUnitsResponse = ListOldAdminUnitsResponses[keyof ListOldAdminUnitsResponses];
 
 export type ListCustomerMergeCandidatesData = {
     body?: never;
@@ -22770,6 +22858,10 @@ export type ListConversationsData = {
     path?: never;
     query?: {
         pageId?: string;
+        /**
+         * Chỉ hội thoại của Page thuộc nền tảng này; không khớp pageId thì danh sách rỗng
+         */
+        platform?: ChannelPlatform;
         status?: ConversationStatus;
         tagId?: string;
         /**

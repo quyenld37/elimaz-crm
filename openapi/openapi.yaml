@@ -3678,6 +3678,29 @@ paths:
                 $ref: "#/components/schemas/AdminUnitList"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/old-admin-units:
+    get:
+      operationId: listOldAdminUnits
+      summary: 'Danh mục ba cấp trước sáp nhập 01/07/2025: parent rỗng → tỉnh; mã tỉnh → quận, huyện; mã quận, huyện → xã kèm các xã hiện hành nhận xã đó'
+      description: 'Theo mã, trả đủ, không phân trang. parent không có trong danh mục cũ → items rỗng. Chỉ cần đăng nhập, như listAdminUnits: form khách và form đơn đều cần.'
+      x-authenticated: true
+      parameters:
+        - name: parent
+          in: query
+          required: false
+          description: 'Mã tỉnh cũ hay mã quận, huyện cũ'
+          schema:
+            type: string
+            maxLength: 16
+      responses:
+        "200":
+          description: listOldAdminUnits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OldAdminUnitList"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/merge-candidates:
     get:
       operationId: listCustomerMergeCandidates
@@ -9288,6 +9311,12 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: platform
+          in: query
+          required: false
+          description: Chỉ hội thoại của Page thuộc nền tảng này; không khớp pageId thì danh sách rỗng
+          schema:
+            $ref: "#/components/schemas/ChannelPlatform"
         - name: status
           in: query
           required: false
@@ -15391,6 +15420,11 @@ components:
           minLength: 1
           maxLength: 16
           description: Mã xã/phường; M2 thêm
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
     Order:
       type: object
       required: [id, code, status, customerId, subtotal, shippingFee, grandTotal, codAmount, items, createdAt]
@@ -20078,6 +20112,11 @@ components:
           type: string
           minLength: 1
           maxLength: 16
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
     Address:
       type: object
       required: [name, phone, line]
@@ -20096,6 +20135,8 @@ components:
           type: string
         wardName:
           type: string
+        oldArea:
+          $ref: "#/components/schemas/OldArea"
     Actor:
       type: object
       required: [id, name]
@@ -20555,6 +20596,56 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AdminUnit"
+    OldAdminUnitList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OldAdminUnit"
+    OldAdminUnit:
+      type: object
+      required: [code, name, newAreas]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        newAreas:
+          type: array
+          description: Các xã hiện hành nhận xã cũ này (nhiều hơn một khi xã cũ bị tách); rỗng với tỉnh, quận, huyện
+          items:
+            $ref: "#/components/schemas/NewArea"
+    NewArea:
+      type: object
+      required: [provinceCode, provinceName, wardCode, wardName]
+      properties:
+        provinceCode:
+          type: string
+        provinceName:
+          type: string
+        wardCode:
+          type: string
+        wardName:
+          type: string
+    OldArea:
+      type: object
+      required: [wardCode, wardName, districtCode, districtName, provinceCode, provinceName]
+      description: Nơi theo địa giới trước 01/07/2025 mà khách đọc
+      properties:
+        wardCode:
+          type: string
+        wardName:
+          type: string
+        districtCode:
+          type: string
+        districtName:
+          type: string
+        provinceCode:
+          type: string
+        provinceName:
+          type: string
     MergeCandidate:
       type: object
       required: [rootId, code, fullName, matchedPhones, stats]
@@ -26177,6 +26268,10 @@ components:
       type: string
       description: read_only = chỉ xem (mặc định khi kết nối, mọi thao tác ra ngoài bị từ chối), enabled = gửi thật
       enum: [read_only, enabled]
+    ChannelPlatform:
+      type: string
+      description: Nền tảng gốc của Page (page Pancake đọc theo tiền tố mã page)
+      enum: [facebook, zalo, zalo_personal, tiktok, instagram, shopee, other]
     ChannelAccount:
       type: object
       required: [id, channel, externalId, name, status, sendMode, humanAgentEnabled, subscribedFields, version]
@@ -26187,6 +26282,8 @@ components:
         channel:
           type: string
           description: Khóa adapter của kênh (facebook)
+        platform:
+          $ref: "#/components/schemas/ChannelPlatform"
         externalId:
           type: string
           description: Mã Page trên Meta (công khai)
@@ -26586,8 +26683,11 @@ components:
         version:
           type: integer
           format: int64
+        label:
+          $ref: "#/components/schemas/OrderLabel"
     ChatCustomerCardInfo:
       type: object
+      description: Người gọi thiếu customer.read thì không có phones, lastOrderAt và mọi chỉ số bằng 0
       required: [id, rootId, name, nameSource, doNotContact, orderCount, deliveredCount, returnedCount, returnRateBp, totalSpent]
       properties:
         id:
@@ -26628,10 +26728,16 @@ components:
           format: date-time
     ConversationCustomerCard:
       type: object
-      required: [customer, recentOrders, openDrafts]
+      description: Người gọi thiếu order.read thì unconfirmedOrders, recentOrders, openDrafts rỗng
+      required: [customer, unconfirmedOrders, recentOrders, openDrafts]
       properties:
         customer:
           $ref: "#/components/schemas/ChatCustomerCardInfo"
+        unconfirmedOrders:
+          type: array
+          description: Đơn chưa xác nhận (status new), mới nhất trước, mỗi đơn có label; recentOrders không lặp lại các đơn này
+          items:
+            $ref: "#/components/schemas/ChatOrderRef"
         recentOrders:
           type: array
           items:
