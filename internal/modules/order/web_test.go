@@ -53,7 +53,11 @@ func (e *webEnv) webInput(phone string, code string, lines ...order.WebLine) ord
 	return in
 }
 
+// createWeb tạo đơn web in; không nêu website thì là website mặc định của shop.
 func (e *webEnv) createWeb(in order.WebOrderInput) (order.WebOrderResult, error) {
+	if in.WebsiteID == uuid.Nil {
+		in.WebsiteID = e.staff.Site(e.t, e.tenant)
+	}
 	var res order.WebOrderResult
 	err := e.app(func(tx pgx.Tx) error {
 		var err error

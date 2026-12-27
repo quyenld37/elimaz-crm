@@ -36,8 +36,9 @@ func (e *env) lookPiece(code string, stock bool) (product, photo uuid.UUID) {
 
 func (e *env) saveLooks(list []content.Look, rev int) {
 	e.t.Helper()
+	site := e.staff.Site(e.t, e.tenant)
 	e.app(func(tx pgx.Tx) error {
-		_, err := content.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}.SaveLooks(e.t.Context(), tx, list, rev,
+		_, err := content.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}.SaveLooks(e.t.Context(), tx, site, list, rev,
 			content.Actor{TenantID: e.tenant, UserID: e.owner.UserID}, time.Now())
 		return err //nolint:wrapcheck // test
 	})

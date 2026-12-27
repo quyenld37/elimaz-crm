@@ -53,11 +53,11 @@ type BannerChange struct {
 	Before, After BannerSet
 }
 
-// GetBanners đọc danh sách banner của tenant của tx (không khóa).
-func GetBanners(ctx context.Context, tx pgx.Tx) (BannerSet, error) {
+// GetBanners đọc danh sách banner của website site trong tenant của tx (không khóa).
+func GetBanners(ctx context.Context, tx pgx.Tx, site uuid.UUID) (BannerSet, error) {
 	q := store.New(tx)
 	var s BannerSet
-	head, err := q.GetBannerSet(ctx)
+	head, err := q.GetBannerSet(ctx, site)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
@@ -65,7 +65,7 @@ func GetBanners(ctx context.Context, tx pgx.Tx) (BannerSet, error) {
 	default:
 		s = BannerSet{Revision: int(head.Revision), UpdatedBy: head.UpdatedBy, UpdatedAt: head.UpdatedAt}
 	}
-	rows, err := q.ListBanners(ctx)
+	rows, err := q.ListBanners(ctx, site)
 	if err != nil {
 		return BannerSet{}, fmt.Errorf("đọc banner: %w", err)
 	}
@@ -81,26 +81,27 @@ func GetBanners(ctx context.Context, tx pgx.Tx) (BannerSet, error) {
 	return s, nil
 }
 
-// SaveBanners thay cả danh sách của tenant bằng list (chuẩn hóa, kiểm bằng ValidateBanners trên dữ liệu đọc trong
+// SaveBanners thay cả danh sách của website site bằng list (chuẩn hóa, kiểm bằng ValidateBanners trên dữ liệu đọc trong
 // tx) khi revision khớp: khóa dòng home_banner_sets (ADR-46 nhóm 12d; chưa có thì tạo revision 0), lệch →
 // ErrRevisionConflict; revision + 1, phát TopicBannersChanged và báo hiệu màn hình trong tx. Chỉ đọc platform.files
 // (files.Status), không khóa. Gán lại mọi kết quả mỗi lần chạy (RetryTx có thể chạy lại).
-func (w Writer) SaveBanners(ctx context.Context, tx pgx.Tx, list []Banner, revision int, a Actor, now time.Time) (BannerChange, error) {
+func (w Writer) SaveBanners(ctx context.Context, tx pgx.Tx, site uuid.UUID, list []Banner, revision int, a Actor, now time.Time,
+) (BannerChange, error) {
 	if w.Events == nil || w.Queue == nil {
 		return BannerChange{}, fmt.Errorf("lưu banner: Writer thiếu Events, Queue: %w", events.ErrInvalidEvent)
 	}
 	q := store.New(tx)
-	if err := q.EnsureBannerSet(ctx, a.TenantID); err != nil {
+	if err := q.EnsureBannerSet(ctx, store.EnsureBannerSetParams{TenantID: a.TenantID, WebsiteID: site}); err != nil {
 		return BannerChange{}, fmt.Errorf("tạo danh sách banner: %w", err)
 	}
-	rev, err := q.LockBannerSet(ctx)
+	rev, err := q.LockBannerSet(ctx, site)
 	if err != nil {
 		return BannerChange{}, fmt.Errorf("khóa danh sách banner: %w", err)
 	}
 	if int(rev) != revision {
 		return BannerChange{}, fmt.Errorf("lưu banner revision %d (hiện %d): %w", revision, rev, ErrRevisionConflict)
 	}
-	before, err := GetBanners(ctx, tx)
+	before, err := GetBanners(ctx, tx, site)
 	if err != nil {
 		return BannerChange{}, err
 	}
@@ -112,33 +113,35 @@ func (w Writer) SaveBanners(ctx context.Context, tx pgx.Tx, list []Banner, revis
 	if err := ValidateBanners(bs, ref); err != nil {
 		return BannerChange{}, err
 	}
-	if err := q.DeleteBanners(ctx, a.TenantID); err != nil {
+	if err := q.DeleteBanners(ctx, store.DeleteBannersParams{TenantID: a.TenantID, WebsiteID: site}); err != nil {
 		return BannerChange{}, fmt.Errorf("xóa banner cũ: %w", err)
 	}
 	for i, b := range bs {
-		if err := q.InsertBanner(ctx, insertParams(a.TenantID, i, b)); err != nil {
+		if err := q.InsertBanner(ctx, insertParams(a.TenantID, site, i, b)); err != nil {
 			return BannerChange{}, fmt.Errorf("ghi banner %d: %w", i+1, err)
 		}
 	}
-	head, err := q.BumpBannerSet(ctx, store.BumpBannerSetParams{UpdatedBy: a.UserID, UpdatedAt: now, TenantID: a.TenantID})
+	head, err := q.BumpBannerSet(ctx, store.BumpBannerSetParams{
+		UpdatedBy: a.UserID, UpdatedAt: now, TenantID: a.TenantID, WebsiteID: site,
+	})
 	if err != nil {
 		return BannerChange{}, fmt.Errorf("tăng revision banner: %w", err)
 	}
 	after := BannerSet{Revision: int(head.Revision), Banners: bs, UpdatedBy: head.UpdatedBy, UpdatedAt: head.UpdatedAt}
-	if err := w.listChanged(ctx, tx, a.TenantID, after.Revision, aggregateBanners, TopicBannersChanged, bannersSignalTopic,
+	if err := w.listChanged(ctx, tx, a.TenantID, site, after.Revision, aggregateBanners, TopicBannersChanged, bannersSignalTopic,
 		BannersChanged{Revision: after.Revision}); err != nil {
 		return BannerChange{}, err
 	}
 	return BannerChange{Before: before, After: after}, nil
 }
 
-func insertParams(tenant uuid.UUID, pos int, b Banner) store.InsertBannerParams {
+func insertParams(tenant, site uuid.UUID, pos int, b Banner) store.InsertBannerParams {
 	pids := b.ProductIDs
 	if pids == nil {
 		pids = []uuid.UUID{}
 	}
 	return store.InsertBannerParams{
-		ID: b.ID, TenantID: tenant, Position: int32(pos), Enabled: b.Enabled, Kind: b.Kind, //nolint:gosec // G115: ≤ 8
+		ID: b.ID, TenantID: tenant, WebsiteID: site, Position: int32(pos), Enabled: b.Enabled, Kind: b.Kind, //nolint:gosec // G115: ≤ 8
 		CampaignID: ptr(b.CampaignID), CategoryID: ptr(b.CategoryID), Kicker: b.Kicker, Title: b.Title, Cta: b.CTA,
 		Theme: b.Theme, StartsAt: b.StartsAt, EndsAt: b.EndsAt, ProductIds: pids, ImageDesktop: ptr(b.ImageDesktop),
 		ImageMobile: ptr(b.ImageMobile), Alt: b.Alt, LinkKind: pgtype.Text{String: b.LinkKind, Valid: b.LinkKind != ""},
@@ -146,11 +149,13 @@ func insertParams(tenant uuid.UUID, pos int, b Banner) store.InsertBannerParams 
 	}
 }
 
-// listChanged phát sự kiện topic của danh sách (aggregate, mã = tenant, Seq = revision mới, payload chỉ có revision) và
+// listChanged phát sự kiện topic của danh sách (aggregate, mã = website, Seq = revision mới, payload chỉ có revision) và
 // báo hiệu signal cho màn hình nhân viên (content.read) — dùng chung cho banner và bộ phối.
-func (w Writer) listChanged(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, revision int, aggregate, topic, signal string, payload any) error {
+func (w Writer) listChanged(ctx context.Context, tx pgx.Tx, tenant, site uuid.UUID, revision int, aggregate, topic, signal string,
+	payload any,
+) error {
 	if _, _, err := w.Events.Emit(ctx, tx, w.Queue, events.Event{
-		TenantID: tenant, AggregateType: aggregate, AggregateID: tenant.String(), Seq: int64(revision),
+		TenantID: tenant, AggregateType: aggregate, AggregateID: site.String(), Seq: int64(revision),
 		Topic: topic, Payload: payload,
 	}); err != nil {
 		return fmt.Errorf("phát %s: %w", topic, err)
@@ -160,7 +165,7 @@ func (w Writer) listChanged(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, re
 	}
 	if err := w.Realtime.Publish(ctx, tx, realtime.Signal{
 		TenantID: tenant, Topic: signal, Requires: permRead,
-		Entity: realtime.Entity{Type: aggregate, ID: tenant.String()},
+		Entity: realtime.Entity{Type: aggregate, ID: site.String()},
 	}); err != nil {
 		return fmt.Errorf("báo hiệu %s: %w", signal, err)
 	}

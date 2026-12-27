@@ -40,6 +40,12 @@ func surplus(final, credit int64) int64 {
 	return max(final-credit, 0)
 }
 
+// SurplusAtCreate là phần tiền hoàn refund của phiếu đổi vừa lập mà đơn thay thế có tổng grand (chưa thu gì) không cấn trừ
+// hết: shop phải trả lại khách khi kho nhận. Cùng luật với creditReplacement và receivedExchange.
+func SurplusAtCreate(refund, grand int64) int64 {
+	return surplus(refund, creditAmount(refund, grand, 0))
+}
+
 // creditReplacement là order.created của đơn thay thế orderID: cấn trừ tiền hoàn của phiếu đổi đã tạo đơn đó. Không có
 // phiếu → queue.ErrPermanent; đơn đã gửi hãng bằng vận đơn có dấu gửi không cấn trừ (Task 614) → xong, không lỗi; đã gửi
 // hãng không dấu → ErrCODLockedByShipment bọc queue.ErrPermanent (việc dead ngay, cảnh báo dead thường: createShipment

@@ -2579,9 +2579,9 @@ func (s *Server) handleCancelAffiliatePayoutRunRequest(args [1]string, argsEscap
 
 // handleCancelOrderRequest handles cancelOrder operation.
 //
-// Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
-// PQ-1).
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/cancel
 func (s *Server) handleCancelOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9576,7 +9576,9 @@ func (s *Server) handleCreateReplyTemplateRequest(args [0]string, argsEscaped bo
 //
 // Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
 // đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
-// không tạo phiếu.
+// không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu
+// khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409
+// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/returns
 func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9983,7 +9985,9 @@ func (s *Server) handleCreateServiceKeyRequest(args [0]string, argsEscaped bool,
 //
 // Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
 // hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
+// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
+// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/shipments
 func (s *Server) handleCreateShipmentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -11942,7 +11946,9 @@ func (s *Server) handleDeleteFlashSaleRequest(args [1]string, argsEscaped bool, 
 // Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
 // mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
 // mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
-// order_not_deletable. Sai version → 409 version_conflict.
+// order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi
+// đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ
+// Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/delete
 func (s *Server) handleDeleteOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -14782,8 +14788,22 @@ func (s *Server) handleGetBannersRequest(args [0]string, argsEscaped bool, w htt
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetBannersOperation,
+			ID:   "getBanners",
+		}
 	)
+	params, err := decodeGetBannersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -14796,13 +14816,18 @@ func (s *Server) handleGetBannersRequest(args [0]string, argsEscaped bool, w htt
 			OperationID:      "getBanners",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetBannersParams
 			Response = GetBannersRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -14812,14 +14837,14 @@ func (s *Server) handleGetBannersRequest(args [0]string, argsEscaped bool, w htt
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetBannersParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetBanners(ctx)
+				response, err = s.h.GetBanners(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetBanners(ctx)
+		response, err = s.h.GetBanners(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -17686,8 +17711,22 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetLooksOperation,
+			ID:   "getLooks",
+		}
 	)
+	params, err := decodeGetLooksParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -17700,13 +17739,18 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 			OperationID:      "getLooks",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetLooksParams
 			Response = GetLooksRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -17716,14 +17760,14 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetLooksParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetLooks(ctx)
+				response, err = s.h.GetLooks(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetLooks(ctx)
+		response, err = s.h.GetLooks(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -21586,8 +21630,22 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebCarrierSettingsOperation,
+			ID:   "getWebCarrierSettings",
+		}
 	)
+	params, err := decodeGetWebCarrierSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -21600,13 +21658,18 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 			OperationID:      "getWebCarrierSettings",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetWebCarrierSettingsParams
 			Response = GetWebCarrierSettingsRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -21616,14 +21679,14 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetWebCarrierSettingsParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetWebCarrierSettings(ctx)
+				response, err = s.h.GetWebCarrierSettings(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetWebCarrierSettings(ctx)
+		response, err = s.h.GetWebCarrierSettings(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -21652,8 +21715,22 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebIntakeOperation,
+			ID:   "getWebIntake",
+		}
 	)
+	params, err := decodeGetWebIntakeParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -21666,13 +21743,18 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 			OperationID:      "getWebIntake",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetWebIntakeParams
 			Response = GetWebIntakeRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -21682,14 +21764,14 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetWebIntakeParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetWebIntake(ctx)
+				response, err = s.h.GetWebIntake(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetWebIntake(ctx)
+		response, err = s.h.GetWebIntake(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -33280,6 +33362,16 @@ func (s *Server) handlePreviewBannersRequest(args [0]string, argsEscaped bool, w
 			ID:   "previewBanners",
 		}
 	)
+	params, err := decodePreviewBannersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePreviewBannersRequest(r)
@@ -33307,13 +33399,18 @@ func (s *Server) handlePreviewBannersRequest(args [0]string, argsEscaped bool, w
 			OperationID:      "previewBanners",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *PreviewBannersRequest
-			Params   = struct{}
+			Params   = PreviewBannersParams
 			Response = PreviewBannersRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -33323,14 +33420,14 @@ func (s *Server) handlePreviewBannersRequest(args [0]string, argsEscaped bool, w
 		](
 			m,
 			mreq,
-			nil,
+			unpackPreviewBannersParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PreviewBanners(ctx, request)
+				response, err = s.h.PreviewBanners(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PreviewBanners(ctx, request)
+		response, err = s.h.PreviewBanners(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -33465,6 +33562,16 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 			ID:   "previewLooks",
 		}
 	)
+	params, err := decodePreviewLooksParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePreviewLooksRequest(r)
@@ -33492,13 +33599,18 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 			OperationID:      "previewLooks",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *PreviewLooksRequest
-			Params   = struct{}
+			Params   = PreviewLooksParams
 			Response = PreviewLooksRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -33508,14 +33620,14 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 		](
 			m,
 			mreq,
-			nil,
+			unpackPreviewLooksParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PreviewLooks(ctx, request)
+				response, err = s.h.PreviewLooks(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PreviewLooks(ctx, request)
+		response, err = s.h.PreviewLooks(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -34444,7 +34556,9 @@ func (s *Server) handlePutViewLimitsRequest(args [0]string, argsEscaped bool, w 
 
 // handleReceiveReturnRequest handles receiveReturn operation.
 //
-// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
+// Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món
+// trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận
+// được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/returns/{returnId}/receive
 func (s *Server) handleReceiveReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -36222,6 +36336,10 @@ func (s *Server) handleReorderWebCarriersRequest(args [0]string, argsEscaped boo
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+				{
 					Name: "Idempotency-Key",
 					In:   "header",
 				}: params.IdempotencyKey,
@@ -37678,7 +37796,9 @@ func (s *Server) handleResolveAddressChangeRequest(args [1]string, argsEscaped b
 // cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
 // (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
 // đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
-// không đổi gì (PQ-1).
+// không đổi gì (PQ-1). Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi
+// hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người
+// khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 func (s *Server) handleResolveOrderDuplicateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39274,6 +39394,10 @@ func (s *Server) handleSaveBannersRequest(args [0]string, argsEscaped bool, w ht
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+				{
 					Name: "Idempotency-Key",
 					In:   "header",
 				}: params.IdempotencyKey,
@@ -39479,6 +39603,10 @@ func (s *Server) handleSaveLooksRequest(args [0]string, argsEscaped bool, w http
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",
@@ -39795,6 +39923,10 @@ func (s *Server) handleSaveWebCarrierSettingsRequest(args [0]string, argsEscaped
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",
@@ -40669,7 +40801,7 @@ func (s *Server) handleSetChannelHumanAgentRequest(args [1]string, argsEscaped b
 // handleSetChannelSendModeRequest handles setChannelSendMode operation.
 //
 // Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage);
-// về read_only vẫn được.
+// về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
 //
 // PUT /api/v1/channels/{id}/send-mode
 func (s *Server) handleSetChannelSendModeRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -42292,6 +42424,10 @@ func (s *Server) handleSetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",
@@ -45781,11 +45917,9 @@ func (s *Server) handleUpdateMyAccountRequest(args [0]string, argsEscaped bool, 
 
 // handleUpdateOrderRequest handles updateOrder operation.
 //
-// Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
-// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
-// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
-// 403 forbidden.
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // PATCH /api/v1/orders/{id}
 func (s *Server) handleUpdateOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -46926,7 +47060,9 @@ func (s *Server) handleVerifyAffiliateIdentityRequest(args [1]string, argsEscape
 
 // handleVerifyAffiliatePayoutProfileRequest handles verifyAffiliatePayoutProfile operation.
 //
-// Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do).
+// Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng,
+// hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode,
+// debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
 //
 // POST /api/v1/affiliates/{id}/payout-profile/verify
 func (s *Server) handleVerifyAffiliatePayoutProfileRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

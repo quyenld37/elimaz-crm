@@ -27,7 +27,9 @@ WHERE affiliate_id = @affiliate_id;
 -- Bút toán của CTV, mới nhất trước; mỗi bút toán một dòng với số đổi của từng ngăn. Đơn ngoài giới
 -- hạn xem của người gọi: dòng vẫn hiện để khớp số dư, không kèm mã đơn.
 SELECT t.id, t.kind, t.reason, t.actor_type, t.actor_id, t.created_at, t.commission_id, t.payout_id,
-       coalesce(o.code, '')::text AS order_code,
+       coalesce(o.code, '')::text AS order_code, t.idempotency_key,
+       coalesce(c.status, '')::text AS commission_status, coalesce(c.cancel_reason, '')::text AS cancel_reason,
+       coalesce(c.accrual_seq, 0)::int AS accrual_seq, coalesce(c.quantity, 0)::int AS commission_quantity,
        coalesce(sum(e.amount) FILTER (WHERE e.account = 'pending'), 0)::bigint      AS pending,
        coalesce(sum(e.amount) FILTER (WHERE e.account = 'approved'), 0)::bigint     AS approved,
        coalesce(sum(e.amount) FILTER (WHERE e.account = 'paid'), 0)::bigint         AS paid,
@@ -39,7 +41,8 @@ LEFT JOIN ord.orders_v AS o ON o.id = c.order_id AND ord.order_visible(o.id)
 WHERE (sqlc.narg(affiliate_id)::uuid IS NULL OR t.affiliate_id = sqlc.narg(affiliate_id)::uuid)
   AND (sqlc.narg(commission_id)::uuid IS NULL OR t.commission_id = sqlc.narg(commission_id)::uuid)
   AND (sqlc.narg(before)::uuid IS NULL OR t.id < sqlc.narg(before)::uuid)
-GROUP BY t.id, t.kind, t.reason, t.actor_type, t.actor_id, t.created_at, t.commission_id, t.payout_id, o.code
+GROUP BY t.id, t.kind, t.reason, t.actor_type, t.actor_id, t.created_at, t.commission_id, t.payout_id, o.code,
+         t.idempotency_key, c.status, c.cancel_reason, c.accrual_seq, c.quantity
 ORDER BY t.id DESC
 LIMIT @lim::int;
 
