@@ -23,7 +23,11 @@ const recipient = {
 };
 const hit = { variantId: "v1", sku: "A-1", productName: "Áo", color: "Be", size: "M", price: 100_000, sellable: true };
 
-function api(perms = ["order.read", "order.create", "order.copy", "customer.read"], seen: string[] = []) {
+function api(
+  perms = ["order.read", "order.create", "order.copy", "customer.read"],
+  seen: string[] = [],
+  customers: () => Response = () => reply({ items: [] }),
+) {
   const posts: Record<string, unknown>[] = [];
   vi.stubGlobal(
     "fetch",
@@ -44,6 +48,7 @@ function api(perms = ["order.read", "order.create", "order.copy", "customer.read
           })),
         );
       if (pathname.includes("variants")) return reply([hit]);
+      if (pathname === "/api/v1/customers") return customers();
       return reply({ items: [] });
     }),
   );
@@ -117,4 +122,24 @@ it.each([
   // Gợi ý sản phẩm gõ sau mà đã hiện thì lượt tìm khách, nếu có, cũng đã gửi.
   await screen.findByRole("option", {}, { timeout: 3000 });
   expect(seen.includes("/api/v1/customers")).toBe(asks);
+});
+
+it("gõ một phần SĐT mà máy chủ từ chối (không được xem SĐT): chỉ cách tìm", async () => {
+  api(undefined, [], () => reply({ error: "query_too_short" }, 422));
+  open(<NewOrder customerId={undefined} onClose={() => undefined} onSaved={() => undefined} />);
+  await screen.findByPlaceholderText("Nhập SĐT để tìm khách cũ");
+  fireEvent.focus(phoneBox());
+  fireEvent.change(phoneBox(), { target: { value: "090000" } });
+  await screen.findByText("Gõ đủ số hoặc 4 số cuối để tìm khách cũ", {}, { timeout: 3000 });
+});
+
+it.each([
+  ["có Thêm nguồn đơn", "order.source.manage", true],
+  ["chỉ có Cài đặt đơn", "order.settings.manage", false],
+])("nút Thêm nguồn trên form đơn: %s", async (_, key, shown) => {
+  api(["order.read", "order.create", "customer.read", key]);
+  open(<NewOrder customerId={undefined} onClose={() => undefined} onSaved={() => undefined} />);
+  // Chữ gợi ý này chỉ hiện khi quyền đã tải xong.
+  await screen.findByPlaceholderText("Nhập SĐT để tìm khách cũ");
+  expect(screen.queryByRole("button", { name: "Thêm nguồn" }) !== null).toBe(shown);
 });

@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { ChevronDown, Plus, Search, Trash2, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cancelReturn, listOrders, listReturns, type ReturnItem, type Return } from "../../api";
-import { unwrap } from "../../app/errors";
+import { unwrap, ApiError } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
@@ -441,6 +441,8 @@ function PickOrder({ onPick, onClose }: { onPick: (id: string) => void; onClose:
     // Nhanh cho tạo phiếu trả ở mọi trạng thái (plan 7d).
     queryFn: () => unwrap(listOrders({ query: { q, limit: 10 } })),
   });
+  // Gõ một phần SĐT: máy chủ chỉ nhận đủ số hay đúng 4 số cuối.
+  const partial = found.error instanceof ApiError && found.error.code === "query_too_short";
   return (
     <Popup
       icon={Undo2}
@@ -455,9 +457,11 @@ function PickOrder({ onPick, onClose }: { onPick: (id: string) => void; onClose:
           autoFocus
           value={text}
           onValue={setText}
-          items={q.length >= 3 ? found.data?.items : undefined}
+          items={q.length >= 3 ? (partial ? [] : found.data?.items) : undefined}
           loading={q.length >= 3 && found.isFetching}
-          empty={found.isError ? "Chưa tìm được, thử lại sau" : "Không có đơn nào khớp"}
+          empty={
+            partial ? "Gõ đủ số hoặc 4 số cuối" : found.isError ? "Chưa tìm được, thử lại sau" : "Không có đơn nào khớp"
+          }
           itemKey={(o) => o.id}
           render={(o) => (
             <span className="flex w-full items-center justify-between gap-3">
