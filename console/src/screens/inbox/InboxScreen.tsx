@@ -5,9 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, UserRound } from "lucide-react";
-import { listChannelAccounts } from "../../api";
-import { unwrap } from "../../app/errors";
-import { queryKey } from "../../app/queryClient";
+import { accountsQuery } from "./accounts";
 import { Button } from "@/components/ui/button";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui/drawer";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -74,10 +72,7 @@ export function InboxScreen() {
     drafts.setOwner(userId);
     orderDrafts.setOwner(userId);
   }, [userId]);
-  const accounts = useQuery({
-    queryKey: queryKey("channel.accounts"),
-    queryFn: () => unwrap(listChannelAccounts()),
-  });
+  const accounts = useQuery(accountsQuery);
   const two = useSyncExternalStore(onTwoColumns, isTwoColumns, () => false);
   const items = accounts.data?.items;
   const chosen = state.filters.platform === "" ? state.defaultPlatform : state.filters.platform;

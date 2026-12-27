@@ -353,8 +353,7 @@ func TestBanners_OtherTenant(t *testing.T) {
 	if _, err := e.save([]content.Banner{{ID: uuid.New(), Kind: content.KindNew}}, 0); err != nil {
 		t.Fatal(err)
 	}
-	b := &env{t: t, staff: e.staff, tenant: e.staff.Tenant(t, "B")}
-	b.user = e.staff.User(t, b.tenant, "nv@b.test", "active")
+	b := e.tenantB()
 	if s := b.get(); s.Revision != 0 || len(s.Banners) != 0 {
 		t.Fatalf("tenant B thấy: %+v", s)
 	}

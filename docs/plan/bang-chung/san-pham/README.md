@@ -56,7 +56,36 @@ Hai lỗi trên đã sửa, có test `taiLaiLoi.test.tsx`. Lên máy chủ 28/12
 Trong lúc thử, máy chủ có lúc báo "Bạn thao tác quá nhanh": mỗi tài khoản được 300 lượt gọi mỗi phút, cộng mọi tab và mọi máy
 đang đăng nhập cùng tài khoản. Trang của lượt thử chỉ gọi khoảng 45 lượt mỗi phút; phần còn lại từ đâu chưa kiểm.
 
+## Đối chiếu nốt với plan (28/12)
+
+Bản `401e338f6`, tài khoản chủ, Chrome 1512, 768 và 606 (Chrome không thu nhỏ hơn). Dùng lại `TEST-2712`, thêm danh mục
+`[TEST] Cha 2812`, `[TEST] Con 2812` và màu "Test rêu 2812".
+
+| Việc | Kết quả |
+|---|---|
+| Sắp xếp 5 cột hai chiều; lọc trạng thái, tồn, danh mục, ID, cửa hàng; phân trang; không có kết quả | Đạt; số đang bán 16, ngừng bán 15 khớp database |
+| Cột: bật ID, Lỗi, tải lại vẫn giữ; về mặc định; thu gọn nhóm | Đạt |
+| Mục khóa ở menu, Thao tác, Lọc thêm, các tab; đường cũ `/nhap-excel`, `/kho/nha-cung-cap` | Đạt: khóa hoặc về màn đang dùng |
+| Bấm Mã sản phẩm con | Đạt: sang Xuất nhập kho, đã lọc đúng dòng |
+| Chi tiết: giá và lãi, Tồn kho, XNK lọc theo màu size, ảnh theo màu, xem ảnh lớn, Thêm sản phẩm con | Đạt; tồn 56 = 51 trong kho + 5 đang giao |
+| Form Sửa: thêm màu mới tại chỗ, thiếu giá, trùng mã vạch, tệp không phải ảnh | Đạt: báo đỏ đúng ô, đúng ảnh |
+| Form Sửa: kích thước, giá cho mọi dòng, dòng con Ngừng bán, danh mục, đủ 4 trạng thái, thoát khi chưa lưu | Đạt |
+| Sửa sản phẩm con **và** ảnh trong một lần Lưu | **Lỗi:** sản phẩm con lưu được, ảnh không, báo nhầm "Người khác vừa sửa". Lưu riêng ảnh thì đạt |
+| Màu: đổi tên thì sản phẩm và ảnh đổi theo; trùng tên, đang dùng thì chặn | Đạt |
+| Danh mục: thêm con điền sẵn cha, đổi thứ tự tại dòng, không chọn được chính nó hay con làm cha, còn con hoặc còn sản phẩm thì chặn xóa, dòng tổng | Đạt |
+| Form thêm đơn tìm sản phẩm trạng thái Mới (không lưu đơn) | Đạt |
+| Màn 768 và 606 | Đạt: không tràn ngang |
+
+Lỗi trên sửa ở [PR 224](https://github.com/quyenld37/elimaz-crm/pull/224), test trong `useSaveProduct.test.ts`; **chưa lên
+máy chủ, chưa thử lại trên CRM thật**.
+
+Quyền nhân viên mới kiểm bằng test: màn hình `quyen.test.tsx` (9 test xanh ngày 28/12); máy chủ có
+`TestCatalogAPI_CostHidden`, `TestCatalogAPI_UpdateVariant_KeepsCostWithoutPermission`,
+`TestCatalogAPI_CreateWithCostNeedsPermission`, `TestProducts_SortCostNeedsPermission` (chạy trên CI).
+
+Đã dọn: xóa `TEST-2712` và hai danh mục. Màu "Test rêu đậm 2812" còn lại, xóa là mất hẳn nên chờ chủ shop.
+
 ## Chưa kiểm
 
-- Vai trò khác chủ shop: cổng máy chủ chỉ vào bằng tài khoản chủ.
-- Điện thoại thật (mới thử khung 375 trong Chrome).
+- Đăng nhập bằng vai trò khác chủ shop: cổng máy chủ chỉ vào bằng tài khoản chủ.
+- Điện thoại thật (mới thử khung hẹp trong Chrome).

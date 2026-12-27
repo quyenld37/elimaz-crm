@@ -213,12 +213,11 @@ export function useSaveProduct(initial?: ServerState) {
             const v = await send(variant, { id: step.id, body: step.body }, { step: "variant", rowKey: step.key });
             const mine = draft.rows.find((r) => r.key === step.key);
             pair = applyVariant(pair, step.key, v);
-            // Sửa biến thể không đổi version của sản phẩm; chữ tồn đầu chỉ có ở màn.
+            // Chữ tồn đầu chỉ có ở màn, máy chủ không trả.
             pair = {
-              base: { ...pair.base, version },
+              base: pair.base,
               edit: {
                 ...pair.edit,
-                version,
                 rows: pair.edit.rows.map((r) => (r.key === step.key ? { ...r, opening: mine?.opening ?? "" } : r)),
               },
             };
