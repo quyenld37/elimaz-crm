@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
+import type { StaffMember } from "../../api";
 import { ApiError } from "../../app/errors";
-import type { StaffRow } from "./pendingApi";
 import {
   EMPTY_STAFF,
   buildAccess,
@@ -22,10 +22,12 @@ const draft: StaffDraft = {
   displayName: "Nhân Viên Mẫu",
 };
 
-const row: StaffRow = {
+const row: StaffMember = {
   id: "u1",
   displayName: "Đặng Thị Thử",
-  username: "thu.dang",
+  email: "thu.dang@vd.test",
+  createdAt: "2026-12-24T08:00:00+07:00",
+  grants: [],
   roleKey: "stock_keeper",
   warehouseIds: ["k1"],
   hasOwnPermissions: true,
@@ -97,9 +99,9 @@ it("lỗi máy chủ vào đúng ô", () => {
 });
 
 it("lọc theo kho, nhóm, khóa, chữ không dấu", () => {
-  const all: StaffRow[] = [
+  const all: StaffMember[] = [
     row,
-    { ...row, id: "u2", displayName: "Lê Văn Mẫu", username: "mau.le", roleKey: null, warehouseIds: null },
+    { ...row, id: "u2", displayName: "Lê Văn Mẫu", email: "mau.le@vd.test", roleKey: null, warehouseIds: null },
     { ...row, id: "u3", roleKey: "sales", warehouseIds: ["k2"], status: "locked" },
   ];
   const ids = (f: Partial<Parameters<typeof filterStaff>[1]>) =>

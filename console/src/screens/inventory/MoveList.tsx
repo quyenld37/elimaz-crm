@@ -37,6 +37,7 @@ import {
   type MoveQuery,
 } from "./moveFilters";
 import { MoveLines } from "./MoveLines";
+import { moveRights } from "./moveActions";
 import { DesktopTable, PhoneCard, type RowProps } from "./MoveTable";
 import { Chips, Loading, Toolbar } from "./MoveToolbar";
 import { MovePager } from "./MovePager";
@@ -53,8 +54,10 @@ const showTab = (el: HTMLElement | null) => {
 export function MoveList() {
   const f = useFilters();
   const { can, loaded } = usePerms();
-  const canPost = can("inventory.documents.post");
-  const canAdd = can("inventory.documents.create") && canPost;
+  const canAdd = can("inventory.documents.create") && can("inventory.documents.post");
+  const rights = moveRights(can);
+  const canLines = can("inventory.move_lines.read");
+  const products = f.products && canLines;
   // "Tiếp tục thêm": form mới, giữ kho và loại.
   const [doc, setDoc] = useState({ round: 0, head: NEW_HEAD });
   const phone = useIsMobile();
@@ -64,7 +67,7 @@ export function MoveList() {
   const [code, setCode] = useState("");
   const [deleting, setDeleting] = useState("");
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     queryFn: () => unwrap(listWarehouses()),
   });
   const stores = (warehouses.data ?? []).map((w) => ({ id: w.id, label: w.name }));
@@ -74,7 +77,7 @@ export function MoveList() {
   const query: MoveQuery = { ...filter, ...pages.paging };
   const list = useQuery({
     queryKey: queryKey(TOPICS.balance, "moves", query),
-    enabled: loaded && !f.products,
+    enabled: loaded && !products,
     placeholderData: keepPreviousData,
     queryFn: () => unwrap(listStockMoves({ query })),
   });
@@ -87,10 +90,12 @@ export function MoveList() {
 
   const row: RowProps = {
     canOrder: can("order.read"),
-    canPost,
-    onOpen: (key) => {
-      f.set({ xem: key });
-    },
+    rights,
+    onOpen: rights.detail
+      ? (key) => {
+          f.set({ xem: key });
+        }
+      : undefined,
     onEdit: (key) => {
       f.set({ sua: key });
     },
@@ -128,7 +133,7 @@ export function MoveList() {
       />
       <Card className="min-h-0 flex-1 gap-0 py-0">
         <Tabs
-          value={f.products ? "products" : "moves"}
+          value={products ? "products" : "moves"}
           onValueChange={(v) => {
             f.set({ tab: v === "products" ? "san-pham" : "" });
           }}
@@ -139,23 +144,22 @@ export function MoveList() {
               aria-label="Phần của màn Xuất nhập kho"
               className="h-11 min-w-max justify-start px-2 group-data-horizontal/tabs:h-11"
             >
-              {[
-                ["moves", "Phiếu xuất nhập kho"],
-                ["products", "Sản phẩm xuất nhập kho"],
-              ].map(([value = "", label]) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  ref={(value === "products") === f.products ? showTab : undefined}
-                  className="flex-none px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong"
-                >
-                  {label}
-                </TabsTrigger>
-              ))}
+              {[["moves", "Phiếu xuất nhập kho"], ...(canLines ? [["products", "Sản phẩm xuất nhập kho"]] : [])].map(
+                ([value = "", label]) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    ref={(value === "products") === products ? showTab : undefined}
+                    className="flex-none px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong"
+                  >
+                    {label}
+                  </TabsTrigger>
+                ),
+              )}
             </TabsList>
           </div>
         </Tabs>
-        {f.products ? (
+        {products ? (
           <MoveLines
             f={f}
             phone={phone}

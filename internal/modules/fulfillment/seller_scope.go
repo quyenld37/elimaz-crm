@@ -62,3 +62,13 @@ func CheckSeller(ctx context.Context, tx pgx.Tx, seller uuid.UUID, kind ScopeKin
 	}
 	return nil
 }
+
+// ScopeOrders trả đơn của đối tượng mã id (việc gọi lại, yêu cầu đổi địa chỉ, việc cần xem: một đơn; lô nhãn: đơn của mọi
+// vận đơn trong lô), rỗng khi không có. Lớp HTTP dùng để xét giới hạn xem đơn (PR PQ-5) trước CheckSeller.
+func ScopeOrders(ctx context.Context, tx pgx.Tx, id uuid.UUID) ([]uuid.UUID, error) {
+	ids, err := store.New(tx).ScopeOrders(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("đọc đơn của đối tượng vận đơn: %w", err)
+	}
+	return ids, nil
+}

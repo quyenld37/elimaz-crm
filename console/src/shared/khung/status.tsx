@@ -80,12 +80,15 @@ export function StatusBadge({
   children,
   className,
   icon: Icon,
+  end,
 }: {
   hue: Hue;
   children: ReactNode;
   className?: string;
   /** Biểu tượng thay cho chấm tròn. */
   icon?: LucideIcon;
+  /** Đứng sau chữ, như dấu x để gỡ. */
+  end?: ReactNode;
 }) {
   return (
     <Badge className={cn("h-6 gap-1.5 rounded-full px-2.5 text-xs font-semibold", HUE_CLASS[hue], className)}>
@@ -95,6 +98,7 @@ export function StatusBadge({
         <Icon aria-hidden />
       )}
       <span className="truncate">{children}</span>
+      {end}
     </Badge>
   );
 }

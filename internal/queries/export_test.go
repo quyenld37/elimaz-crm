@@ -39,7 +39,9 @@ const (
 	ProductSold30SQL = productSold30SQL
 	// OrderItemImagesSQL: câu cố định của OrderItemImages (Task 593).
 	OrderItemImagesSQL = orderItemImagesSQL
-	ProductSizesSQL    = productSizesSQL
+	// OrderItemWeightsSQL: câu cố định của OrderItemWeights.
+	OrderItemWeightsSQL = orderItemWeightsSQL
+	ProductSizesSQL     = productSizesSQL
 )
 
 // ItemExtrasSQL cho explain_test đọc câu mà ItemExtras chạy (withWarehouse: có cột có thể bán).

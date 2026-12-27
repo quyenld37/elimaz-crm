@@ -10,8 +10,8 @@ ON CONFLICT (tenant_id, channel_account_id, external_id) DO NOTHING
 RETURNING id;
 
 -- name: FindPost :one
--- Mã bài của Page theo mã ngoài, không khóa.
-SELECT id
+-- Mã bài của Page theo mã ngoài và mốc đọc bài (NULL: chưa đọc lần nào), không khóa.
+SELECT id, fetched_at
 FROM conversation.posts
 WHERE channel_account_id = @channel_account_id
   AND external_id = @external_id;

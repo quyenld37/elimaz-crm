@@ -61,10 +61,11 @@ type EditLine struct {
 
 // EditInput là một lần sửa đơn (kế hoạch M2, Task M2-20): Version là version người sửa đã đọc; trường nil là không
 // sửa. Lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên (dòng không có trong danh sách bị bỏ). CouponCode ""
-// là bỏ mã. CareBy, TrafficSourceID chỉ đặt được (hợp đồng không có cách bỏ). KeepDiscounts: người sửa không được đổi
+// là bỏ mã. ClearCareBy bỏ người phụ trách (không đi cùng CareBy); TrafficSourceID chỉ đặt được. KeepDiscounts: người sửa không được đổi
 // giảm tay — giảm đơn, giảm dòng phải như đang lưu, dòng mới không giảm (sai → ErrDiscountForbidden).
 // KeepPrices: người sửa không được gõ giá bán — dòng đang có giữ giá đang lưu (kể cả khi giá niêm yết đã đổi), dòng mới
 // theo giá hiện hành (sai → ErrPriceForbidden).
+// KeepShipPhone: người sửa không gửi SĐT người nhận — giữ số đang lưu (ShipAddress.Phone bỏ qua), xem keepPhone.
 type EditInput struct {
 	Version         int64
 	Lines           *[]EditLine
@@ -74,9 +75,11 @@ type EditInput struct {
 	ShipAddress     *ShipAddress
 	CarrierNote     *string
 	CareBy          *uuid.UUID
+	ClearCareBy     bool
 	TrafficSourceID *uuid.UUID
 	KeepDiscounts   bool
 	KeepPrices      bool
+	KeepShipPhone   bool
 }
 
 // EditResult là đơn sau sửa (như Get) và tên các trường đã đổi (EditField*, theo thứ tự cố định; rỗng khi không trường
@@ -136,6 +139,9 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 	if err != nil {
 		return EditResult{}, err
 	}
+	if err := req.keepPhone(ctx, tx, cur); err != nil {
+		return EditResult{}, err
+	}
 	coupon, err := promotion.OrderCouponCode(ctx, tx, id)
 	if err != nil {
 		return EditResult{}, fmt.Errorf("mã giảm giá của đơn: %w", err)
@@ -180,9 +186,7 @@ type editRequest struct {
 // prepareEdit kiểm EditInput không cần database.
 func prepareEdit(in EditInput) (editRequest, error) {
 	r := editRequest{in: in}
-	if (in.OrderDiscount != nil && !money(*in.OrderDiscount)) || (in.ShippingFee != nil && !money(*in.ShippingFee)) ||
-		(in.CarrierNote != nil && !optText(*in.CarrierNote, maxCarrierNoteRunes)) ||
-		(in.CareBy != nil && *in.CareBy == uuid.Nil) || (in.TrafficSourceID != nil && *in.TrafficSourceID == uuid.Nil) {
+	if !validEditFields(in) {
 		return editRequest{}, ErrInvalidInput
 	}
 	if in.CouponCode != nil {
@@ -192,7 +196,7 @@ func prepareEdit(in EditInput) (editRequest, error) {
 		}
 		r.coupon = &c
 	}
-	if in.ShipAddress != nil {
+	if in.ShipAddress != nil && !in.KeepShipPhone { // giữ số cũ: kiểm ở keepPhone, khi đã đọc đơn
 		var err error
 		if r.addr, err = cleanAddress(*in.ShipAddress); err != nil {
 			return editRequest{}, err
@@ -204,6 +208,14 @@ func prepareEdit(in EditInput) (editRequest, error) {
 		}
 	}
 	return r, nil
+}
+
+// validEditFields: giảm đơn, phí ship, ghi chú, người phụ trách, nguồn đơn của in hợp lệ.
+func validEditFields(in EditInput) bool {
+	return (in.OrderDiscount == nil || money(*in.OrderDiscount)) && (in.ShippingFee == nil || money(*in.ShippingFee)) &&
+		(in.CarrierNote == nil || optText(*in.CarrierNote, maxCarrierNoteRunes)) &&
+		(in.CareBy == nil || (*in.CareBy != uuid.Nil && !in.ClearCareBy)) &&
+		(in.TrafficSourceID == nil || *in.TrafficSourceID != uuid.Nil)
 }
 
 // validEditLines: 1–100 dòng, biến thể có, số lượng > 0, giảm dòng hợp lệ, không hai dòng cùng biến thể hay cùng itemId.
@@ -304,7 +316,7 @@ func (p *editPlan) planFields(cur Order) {
 		p.carrierNote = *in.CarrierNote
 		p.fields = append(p.fields, EditFieldCarrierNote)
 	}
-	if in.CareBy != nil && (cur.CareBy == nil || *cur.CareBy != *in.CareBy) {
+	if (in.CareBy != nil && (cur.CareBy == nil || *cur.CareBy != *in.CareBy)) || (in.ClearCareBy && cur.CareBy != nil) {
 		p.careBy = in.CareBy
 		p.fields = append(p.fields, EditFieldCareBy)
 	}
@@ -543,8 +555,8 @@ func (e *editRun) readMore(ctx context.Context) error {
 		a := e.p.addr
 		e.addrComplete = a.ProvinceCode != "" && a.WardCode != ""
 		if e.addrComplete {
-			if _, err := customer.ValidateUnits(ctx, e.tx, a.ProvinceCode, a.WardCode); err != nil {
-				return fmt.Errorf("kiểm địa chỉ giao: %w", err)
+			if err := validateUnits(ctx, e.tx, a); err != nil {
+				return err
 			}
 		} else if e.cur.Status == StatusConfirmed {
 			return ErrAddressIncomplete

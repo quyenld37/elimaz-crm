@@ -467,7 +467,7 @@ func TestStatusMatrix_Scope(t *testing.T) {
 	add(p1, 1_000, "")
 	add(p2, 10_000, "warehouse_id = '"+w2.String()+"'")
 	add(uuid.Nil, 100_000, "")
-	add(p1, 7, "order_type = 'customer_return'")
+	add(p1, 7, "order_type = 'customer_return', cod_amount = 0")
 	e.statusOrder(t, statusCase{steps: []string{"new", "cancelled"}, set: "deleted_at = now()"},
 		reportseed.OrderSpec{Page: p1, Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 9}}}, novAt(17, 10, 0, 0))
 	e.outsiders(t, p1)

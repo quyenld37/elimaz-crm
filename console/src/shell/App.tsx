@@ -12,7 +12,14 @@ import { logout } from "../app/authApi";
 import { onForbidden, unwrap } from "../app/errors";
 import { useWriteAction } from "../app/idempotency";
 import type { Screen } from "../app/nav";
-import { createQueryClient, onRealtimeChanged, onRealtimeResync, queryKey } from "../app/queryClient";
+import {
+  createQueryClient,
+  onRealtimeChanged,
+  onRealtimeResync,
+  queryKey,
+  refreshLive,
+  refreshOnReturn,
+} from "../app/queryClient";
 import { AppRoutes } from "../app/router";
 import { SCREENS } from "../app/screens";
 import { LOGIN_PATH, isLoginRequired, leaveFor, loginHref, safeNext, sessionGate, usesPassword } from "../app/session";
@@ -141,10 +148,14 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
       onResync: () => {
         onRealtimeResync(qc);
       },
+      onTick: () => {
+        refreshLive(qc);
+      },
       onChanged: (e) => {
         onRealtimeChanged(qc, e);
       },
     });
+    const stopReturn = refreshOnReturn(qc);
     const stopHealth = watchApiLive({ onChange: setApiDown });
     // Lệnh bị 403: quyền vừa đổi, đọc lại để menu và nút theo quyền mới.
     const stopForbidden = onForbidden(() => {
@@ -152,6 +163,7 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
     });
     return () => {
       stopForbidden();
+      stopReturn();
       rt.close();
       stopHealth();
     };
@@ -170,7 +182,15 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
         {...(me.data === undefined ? {} : { userId: me.data.userId })}
         {...(password ? { onSignOut: () => void signOut() } : {})}
         loading={me.data === undefined}
-        banner={<Banner realtime={password && realtime === "session_expired" ? null : realtime} apiDown={apiDown} />}
+        banner={
+          <Banner
+            realtime={password && realtime === "session_expired" ? null : realtime}
+            apiDown={apiDown}
+            onRefresh={() => {
+              onRealtimeResync(qc);
+            }}
+          />
+        }
       >
         {/* Chưa đọc được /api/v1/me (đang tải, API tạm ngừng, phiên hết hạn): không định tuyến với quyền rỗng, vì sẽ báo
           nhầm "chưa được giao màn hình" hay "không tìm thấy"; băng báo nói lý do. */}

@@ -16,6 +16,7 @@ import (
 const allAdminUnits = `-- name: AllAdminUnits :many
 SELECT code, level, parent_code, name_search
 FROM customer.admin_units
+WHERE retired_on IS NULL
 `
 
 type AllAdminUnitsRow struct {
@@ -25,7 +26,7 @@ type AllAdminUnitsRow struct {
 	NameSearch string
 }
 
-// Cả danh mục hai cấp (vài nghìn dòng) để đổi tên tỉnh, xã trong tệp sang mã.
+// Cả danh mục hai cấp đang dùng (vài nghìn dòng) để đổi tên tỉnh, xã trong tệp sang mã.
 func (q *Queries) AllAdminUnits(ctx context.Context) ([]AllAdminUnitsRow, error) {
 	rows, err := q.db.Query(ctx, allAdminUnits)
 	if err != nil {

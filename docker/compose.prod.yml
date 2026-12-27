@@ -33,6 +33,7 @@ x-crm-s3: &crm-s3
   S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?}
   S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?}
   FILES_PUBLIC_BASE_URL: ${FILES_PUBLIC_BASE_URL:?}
+  PANCAKE_MEDIA_ENABLED: ${PANCAKE_MEDIA_ENABLED:-false}
 # Log của Docker có giới hạn (review độc lập Task 23): driver local nén và xoay vòng; tối đa 5 × 20 MiB mỗi dịch vụ.
 # Thiếu dòng này thì log lớn dần tới đầy đĩa và PostgreSQL ngừng ghi. tests/deploy: TestProdCompose_LogLimits.
 x-logging: &crm-logging
@@ -93,10 +94,13 @@ services:
       <<: [*crm-env, *crm-s3]
       CRM_ROLE: api
       PORT: "4190"
-      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:?}
-      ACCESS_AUD: ${ACCESS_AUD:?}
-      ACCESS_MFA_CLAIM: ${ACCESS_MFA_CLAIM:?}
-      ACCESS_MFA_VALUES: ${ACCESS_MFA_VALUES:?}
+      # access (mặc định) đòi ACCESS_*, password đòi SESSION_KEYS: tiến trình tự kiểm, thiếu là không lên (ADR-53).
+      STAFF_AUTH: ${STAFF_AUTH:-access}
+      SESSION_KEYS: ${SESSION_KEYS:-}
+      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:-}
+      ACCESS_AUD: ${ACCESS_AUD:-}
+      ACCESS_MFA_CLAIM: ${ACCESS_MFA_CLAIM:-}
+      ACCESS_MFA_VALUES: ${ACCESS_MFA_VALUES:-}
       CONSOLE_ORIGINS: ${CONSOLE_ORIGINS:?}
       HEALTH_TOKEN: ${HEALTH_TOKEN:?}
       GOMEMLIMIT: 460MiB

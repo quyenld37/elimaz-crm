@@ -6,13 +6,13 @@ import { ApiError } from "../../app/errors";
 import { Button } from "@/components/ui/button";
 import { EmptyBlock, FullDialog, failToast, usePerms } from "../../shared/khung";
 import { DocForm } from "./DocForm";
-import { moveActions } from "./moveActions";
+import { moveActions, moveRights } from "./moveActions";
 import { useStockMove } from "./useStockMove";
 import { MovePending } from "./MovePending";
 
 export function EditMove({ moveKey, onClose }: { moveKey: string; onClose: () => void }) {
   const { can } = usePerms();
-  const canPost = can("inventory.documents.post");
+  const rights = moveRights(can);
   const move = useStockMove(moveKey, { refetchOnMount: "always" });
   const [copy, setCopy] = useState<{ round: number; data: StockMoveDetail } | null>(null);
   // Không dựng form từ bản cũ trong bộ đệm.
@@ -25,11 +25,7 @@ export function EditMove({ moveKey, onClose }: { moveKey: string; onClose: () =>
   };
 
   const data = copy?.data;
-  if (
-    data?.documentId !== undefined &&
-    data.version !== undefined &&
-    moveActions(data, { post: canPost }).includes("edit")
-  ) {
+  if (data?.documentId !== undefined && data.version !== undefined && moveActions(data, rights).includes("edit")) {
     return (
       <DocForm
         key={copy?.round}
@@ -53,7 +49,7 @@ export function EditMove({ moveKey, onClose }: { moveKey: string; onClose: () =>
             text={
               gone
                 ? "Phiếu đã bị xóa hoặc đường link sai."
-                : canPost
+                : rights.editSupplier || rights.editOther
                   ? "Chỉ phiếu nhập, xuất lập tay mới sửa được."
                   : "Tài khoản của bạn không có quyền sửa phiếu kho."
             }

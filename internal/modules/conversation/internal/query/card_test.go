@@ -48,13 +48,12 @@ func (e *env) card(u identity.AuthUser, id uuid.UUID) (conversation.Card, error)
 
 // [Task 159, DH03 phần hiển thị, C3] Thẻ khách: gốc A có 8 đơn giao, 2 đơn hoàn → returnRateBP 2000, đúng bằng
 // customer.Get (không công thức thứ hai); hồ sơ B gộp vào A, hội thoại gắn B → thẻ là của gốc A; recentOrders là 5 đơn
-// mới nhất (trừ nháp) của cả A và B, mới nhất trước; openDrafts có đơn nháp của B; nhân viên không có customer.read →
-// không có SĐT, không gợi ý gộp; có customer.read → SĐT của nhóm; nguồn tên, cờ không liên hệ của gốc.
+// mới nhất (trừ nháp) của cả A và B, mới nhất trước; openDrafts có đơn nháp của B; SĐT của nhóm; nguồn tên, cờ không
+// liên hệ của gốc. Quyền: xem TestCard_Permissions.
 func TestCustomerCard(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	sale := e.user("sale@elimaz.test", e.pageA, "conversation.read")
-	cs := e.user("cskh@elimaz.test", e.pageA, "conversation.read", "customer.read")
+	cs := e.user("cskh@elimaz.test", e.pageA, "conversation.read", "customer.read", "order.read")
 	a := e.customer("Chị Hoa", "0903334444")
 	b := e.customer("Hoa FB", "")
 	e.merge(a, b)
@@ -67,13 +66,13 @@ func TestCustomerCard(t *testing.T) {
 		if i%2 == 1 {
 			cust = b
 		}
-		orders = append(orders, e.order(cust, fmt.Sprintf("DH%07d", i), "new", int64(100000*(i+1)),
+		orders = append(orders, e.order(cust, fmt.Sprintf("DH%07d", i), "confirmed", int64(100000*(i+1)),
 			base.Add(time.Duration(i)*24*time.Hour)))
 	}
 	draft := e.order(b, "DH0000009", "draft", 250000, base.Add(10*24*time.Hour))
 	id := e.conv(conv{page: e.pageA, customer: b})
 
-	c, err := e.card(sale, id)
+	c, err := e.card(cs, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,18 +97,126 @@ func TestCustomerCard(t *testing.T) {
 	if want := []uuid.UUID{orders[5], orders[4], orders[3], orders[2], orders[1]}; !slices.Equal(got, want) {
 		t.Fatalf("recentOrders = %v, muốn %v", got, want)
 	}
-	if r := c.RecentOrders[0]; r.GrandTotal != 600000 || r.Status != "new" || r.Code != "DH0000005" {
+	if r := c.RecentOrders[0]; r.GrandTotal != 600000 || r.Status != "confirmed" || r.Code != "DH0000005" {
 		t.Fatalf("đơn mới nhất = %+v", r)
+	}
+	if len(c.UnconfirmedOrders) != 0 {
+		t.Fatalf("không có đơn Mới mà unconfirmedOrders = %+v", c.UnconfirmedOrders)
 	}
 	if len(c.OpenDrafts) != 1 || c.OpenDrafts[0].ID != draft || c.OpenDrafts[0].DraftExpiresAt == nil {
 		t.Fatalf("openDrafts = %+v", c.OpenDrafts)
 	}
-	if c.Phones != nil || c.MergeSuggestion != nil {
-		t.Fatalf("không có customer.read: SĐT %v, gợi ý %v", c.Phones, c.MergeSuggestion)
+	if !slices.Equal(c.Phones, []logging.Phone{"+84903334444"}) {
+		t.Fatalf("SĐT %v", c.Phones)
 	}
-	c, err = e.card(cs, id)
-	if err != nil || !slices.Equal(c.Phones, []logging.Phone{"+84903334444"}) {
-		t.Fatalf("có customer.read: SĐT %v (lỗi %v)", c.Phones, err)
+}
+
+// [HC-2, PQ-5] Giới hạn xem đơn áp cho cả ba khối đơn của thẻ khách: chỉ đơn từ mốc since hiện ra.
+func TestCard_OrderView(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	u := e.user("gioi-han@elimaz.test", e.pageA, "conversation.read", "order.read")
+	a := e.customer("Chị Hoa", "0903334444")
+	id := e.conv(conv{page: e.pageA, customer: a})
+	since := time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
+	want := map[string]uuid.UUID{}
+	for i, status := range []string{"new", "confirmed", "draft"} {
+		e.order(a, fmt.Sprintf("DH100000%d", i), status, 100000, since.Add(-time.Hour))
+		want[status] = e.order(a, fmt.Sprintf("DH200000%d", i), status, 100000, since.Add(time.Hour))
+	}
+	var c conversation.Card
+	if err := e.read(func(tx pgx.Tx) (err error) {
+		if _, err := tx.Exec(t.Context(), `SELECT set_config('app.order_view', $1, true)`,
+			`{"since":"`+since.Format(time.RFC3339)+`"}`); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		c, err = conversation.CustomerCard(t.Context(), tx, u, id)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for status, got := range map[string][]conversation.CardOrder{
+		"new": c.UnconfirmedOrders, "confirmed": c.RecentOrders, "draft": c.OpenDrafts,
+	} {
+		if len(got) != 1 || got[0].ID != want[status] {
+			t.Errorf("khối %s = %+v, muốn đúng đơn %s", status, got, want[status])
+		}
+	}
+}
+
+// [HC-2] Quyền trên thẻ khách: thiếu customer.read → không SĐT, không gợi ý gộp, chỉ số bằng 0 (tên, cờ không liên hệ
+// vẫn có); thiếu order.read → không đơn chưa xác nhận, đơn gần đây, đơn nháp. Hai quyền độc lập nhau.
+func TestCard_Permissions(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	cust := e.customer("Khách kín", "0903335555")
+	e.exec(`UPDATE customer.customers SET order_count = 3, delivered_count = 2, returned_count = 1, total_spent = 900000,
+		do_not_contact = true WHERE id = $1`, cust)
+	base := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
+	e.order(cust, "DH0000001", "new", 100000, base)
+	e.order(cust, "DH0000002", "confirmed", 200000, base.Add(time.Hour))
+	e.order(cust, "DH0000003", "draft", 300000, base.Add(2*time.Hour))
+	id := e.conv(conv{page: e.pageA, customer: cust})
+	for _, tc := range []struct {
+		name             string
+		perms            []string
+		customer, orders bool
+	}{
+		{"chi-chat", []string{"conversation.read"}, false, false},
+		{"xem-khach", []string{"conversation.read", "customer.read"}, true, false},
+		{"xem-don", []string{"conversation.read", "order.read"}, false, true},
+		{"ca-hai", []string{"conversation.read", "customer.read", "order.read"}, true, true},
+	} {
+		c, err := e.card(e.user(tc.name+"@elimaz.test", e.pageA, tc.perms...), id)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if c.Customer.FullName != "Khách kín" || !c.DoNotContact {
+			t.Errorf("%s: tên %q, không liên hệ %v", tc.name, c.Customer.FullName, c.DoNotContact)
+		}
+		if got := c.Phones != nil; got != tc.customer {
+			t.Errorf("%s: có SĐT = %v, muốn %v", tc.name, got, tc.customer)
+		}
+		if got := c.Customer.Stats != (customer.Stats{}); got != tc.customer {
+			t.Errorf("%s: có chỉ số = %v, muốn %v", tc.name, got, tc.customer)
+		}
+		want := 0
+		if tc.orders {
+			want = 1
+		}
+		if len(c.UnconfirmedOrders) != want || len(c.RecentOrders) != want || len(c.OpenDrafts) != want {
+			t.Errorf("%s: %d chưa xác nhận, %d gần đây, %d nháp; muốn %d mỗi khối", tc.name,
+				len(c.UnconfirmedOrders), len(c.RecentOrders), len(c.OpenDrafts), want)
+		}
+	}
+}
+
+// [HC-2] Đơn chưa xác nhận: 1 đơn Mới, 1 Chờ xác nhận, 1 Đã xác nhận → khối có 2 đơn kèm nhãn (mới nhất trước),
+// đơn gần đây chỉ còn 1, không lặp đơn đã nằm ở khối trên.
+func TestCard_UnconfirmedOrders(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	u := e.user("sale@elimaz.test", e.pageA, "conversation.read", "order.read")
+	cust := e.customer("Khách chờ", "")
+	base := time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC)
+	fresh := e.order(cust, "DH0000001", "new", 100000, base)
+	waiting := e.order(cust, "DH0000002", "new", 200000, base.Add(time.Hour))
+	e.exec(`UPDATE ord.orders SET pending_reason = 'awaiting_customer' WHERE id = $1`, waiting)
+	confirmed := e.order(cust, "DH0000003", "confirmed", 300000, base.Add(2*time.Hour))
+
+	c, err := e.card(u, e.conv(conv{page: e.pageA, customer: cust}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, 0, len(c.UnconfirmedOrders))
+	for _, o := range c.UnconfirmedOrders {
+		got = append(got, fmt.Sprintf("%s %s", o.ID, o.Label))
+	}
+	if want := []string{waiting.String() + " awaiting_customer", fresh.String() + " new"}; !slices.Equal(got, want) {
+		t.Fatalf("unconfirmedOrders = %v, muốn %v", got, want)
+	}
+	if len(c.RecentOrders) != 1 || c.RecentOrders[0].ID != confirmed {
+		t.Fatalf("recentOrders = %+v, muốn chỉ đơn đã xác nhận", c.RecentOrders)
 	}
 }
 

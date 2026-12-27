@@ -80,7 +80,7 @@ func OrderCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (OrderCountsResu
 		group  orderview.StatusGroup
 		n      int64
 	)
-	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &kind, &via, &noLbl, &group, &n}
+	dest := []any{&a.Status, &a.PendingReason, &a.PackingStatus, &a.ShipmentStatus, &reason, &kind, &via, &noLbl, &group, &a.OrderType, &n}
 	if _, err := pgx.ForEachRow(rows, dest, func() error {
 		l := orderview.Label(a)
 		if l != "" {
@@ -128,7 +128,7 @@ func orderCountSQL(f OrderFilter) (string, []any, error) {
        CASE WHEN o.status = 'cancelled' THEN COALESCE(o.cancel_kind, '') ELSE '' END,
        o.status = 'cancelled' AND o.cancelled_via_carrier,
        COALESCE(s.status, '') = 'awaiting_pickup' AND s.label_printed_at IS NULL,
-       ` + group + `, count(*)
+       ` + group + `, o.order_type, count(*)
 FROM ord.orders_v AS o
 LEFT JOIN LATERAL (
     SELECT sh.id, sh.status, sh.carrier_key, sh.label_printed_at, sh.created_at
@@ -145,7 +145,7 @@ LEFT JOIN LATERAL (
 ) AS cod ON true
 `)
 	}
-	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9")
+	b.WriteString("WHERE " + strings.Join(where, "\n  AND ") + "\nGROUP BY 1, 2, 3, 4, 5, 6, 7, 8, 9, 10")
 	return b.String(), a.args, nil
 }
 
@@ -285,6 +285,22 @@ func OrderItemImages(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("đọc ảnh dòng đơn: %w", err)
+	}
+	return out, nil
+}
+
+// orderItemWeightsSQL: $1 người bán, $2 mã đơn. Mỗi dòng đơn có khối lượng một dòng kết quả (mã dòng, gram).
+const orderItemWeightsSQL = `SELECT i.id, v.weight_grams::bigint
+FROM ord.order_items_v AS i
+JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id AND v.seller_id = $1
+WHERE i.seller_id = $1 AND i.order_id = $2 AND v.weight_grams IS NOT NULL`
+
+// OrderItemWeights trả khối lượng một cái (gram) của từng dòng đơn orderID của người bán sellerID theo mã dòng; biến thể
+// chưa nhập khối lượng: không có khóa. Đơn của người bán, tenant khác: rỗng. Chạy trong tenancy.WithTenant.
+func OrderItemWeights(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := map[uuid.UUID]int64{}
+	if err := idAmounts(ctx, tx, out, orderItemWeightsSQL, sellerID, orderID); err != nil {
+		return nil, fmt.Errorf("đọc khối lượng dòng đơn: %w", err)
 	}
 	return out, nil
 }

@@ -56,7 +56,7 @@ export function PickupForm() {
       <Section title="Địa chỉ lấy hàng của kho" className="flex flex-col gap-3">
         {warehouses.isPending ? (
           <LoadingLines />
-        ) : warehouses.isError ? (
+        ) : warehouses.data === undefined ? (
           <ErrorBlock error={warehouses.error} what="danh sách kho" onRetry={() => void warehouses.refetch()} />
         ) : warehouse === undefined ? (
           <EmptyBlock icon={WarehouseIcon} title="Chưa có kho nào đang dùng" />

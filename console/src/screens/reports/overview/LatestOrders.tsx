@@ -36,7 +36,7 @@ export function LatestOrders() {
   });
   // Tên nguồn: cùng khóa truy vấn với màn Đơn; chưa tải được thì chỉ còn biểu tượng và giờ.
   const sources = useQuery({
-    queryKey: queryKey("order.changed", "traffic-sources"),
+    queryKey: queryKey("order.sources"),
     queryFn: () => unwrap(listTrafficSources()),
   });
   const rows = list.data?.items ?? [];

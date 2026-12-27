@@ -6,11 +6,23 @@
 SELECT name_source FROM customer.customers_v WHERE id = @id;
 
 -- name: RecentGroupOrders :many
--- Đơn (trừ đơn nháp) của mọi hồ sơ trong nhóm khách, mới nhất trước.
+-- Đơn (trừ đơn nháp và đơn đã nằm ở khối khác, @skip) của mọi hồ sơ trong nhóm khách, mới nhất trước.
 SELECT o.id, o.code, o.status, o.grand_total, o.created_at, o.draft_expires_at, o.version
 FROM ord.orders_v AS o
 WHERE o.customer_id = ANY(@members::uuid[])
-  AND o.status <> 'draft' AND o.deleted_at IS NULL
+  AND ord.order_visible(o.id)
+  AND o.status <> 'draft' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
+  AND o.id <> ALL(@skip::uuid[])
+ORDER BY o.created_at DESC, o.id DESC
+LIMIT @lim::int;
+
+-- name: GroupUnconfirmedOrders :many
+-- Đơn chưa xác nhận (new) của mọi hồ sơ trong nhóm khách, mới nhất trước; pending_reason để suy nhãn.
+SELECT o.id, o.code, o.status, o.grand_total, o.created_at, o.draft_expires_at, o.version, o.pending_reason
+FROM ord.orders_v AS o
+WHERE o.customer_id = ANY(@members::uuid[])
+  AND ord.order_visible(o.id)
+  AND o.status = 'new' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
 ORDER BY o.created_at DESC, o.id DESC
 LIMIT @lim::int;
 
@@ -19,6 +31,7 @@ LIMIT @lim::int;
 SELECT o.id, o.code, o.status, o.grand_total, o.created_at, o.draft_expires_at, o.version
 FROM ord.orders_v AS o
 WHERE o.customer_id = ANY(@members::uuid[])
+  AND ord.order_visible(o.id)
   AND o.status = 'draft' AND o.deleted_at IS NULL
 ORDER BY o.created_at DESC, o.id DESC
 LIMIT @lim::int;

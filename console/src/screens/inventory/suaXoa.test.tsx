@@ -13,6 +13,11 @@ const KHO = [
   "catalog.cost.read",
   "inventory.documents.create",
   "inventory.documents.post",
+  "inventory.documents.read",
+  "inventory.documents.detail",
+  "inventory.supplier_documents.update",
+  "inventory.documents.delete",
+  "inventory.move_lines.update",
 ];
 const phieu = PHIEU.find((p) => p.source === "supplier" && p.direction === "in" && p.lines.length < 5);
 if (phieu === undefined) throw new Error("dữ liệu giả thiếu phiếu nhập lập tay");

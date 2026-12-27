@@ -1,4 +1,5 @@
 // Popup "Xem hành trình đơn" (plan việc 10): nhận hàng ở đâu, mua gì, bao nhiêu tiền, hãng đã chở tới đâu. Chỉ xem.
+import { addressText } from "../../shared/address";
 import { useQuery } from "@tanstack/react-query";
 import { Lock, MapPin, Route } from "lucide-react";
 import { listShipmentEvents, type Order, type ShipmentEvent } from "../../api";
@@ -70,9 +71,7 @@ export function Journey({ o, shipmentId, onClose }: { o: Order; shipmentId: stri
                 <span className="text-foreground-mid tabular-nums"> · {maskPhone(a.phone)}</span>
               )}
             </div>
-            <div className="text-foreground-mid">
-              {[a?.line, a?.wardName, a?.provinceName].filter((x) => x !== undefined && x !== "").join(", ")}
-            </div>
+            <div className="text-foreground-mid">{addressText(a)}</div>
           </div>
         </section>
         <Separator />

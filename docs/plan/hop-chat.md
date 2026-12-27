@@ -5,6 +5,8 @@ Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt 24/12/2026 và n�
 **Chủ shop 23/12 (đêm): đập đi xây lại cả module Hộp chat.** Chỉ cần thông luồng đa kênh **Facebook và Zalo OA qua Pancake**; **luồng cũ xóa hết**. Nghĩa là: màn Hộp chat cũ và các phần nối thẳng Facebook, Zalo OA không giữ lại, không sửa tiếp; dựng mới theo plan này trên nền Pancake. Việc gỡ mã cũ là xóa code ở vùng có dữ liệu khách: làm thành một việc riêng, liệt kê trước những gì sẽ xóa cho chủ shop xem, rồi mới xóa. Việc 7 (Kênh kết nối) bỏ mọi mục nối thẳng Facebook, Zalo OA. **Thứ tự (chủ shop 24/12): làm luôn,** xếp sau các module ưu tiên (Đơn hàng, Sản phẩm, Kho, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt) theo `tong.md`. Việc 4 (Tạo đơn trong khung chat) cần form đơn của `don-hang.md` xong trước.
 **"Xây lại" nghĩa là (rà 24/12):** dựng lại màn và gỡ đường nối thẳng Facebook, Zalo OA. Backend `conversation`, `channel` và adapter `pancake` (`internal/adapters/pancake`, có từ Task 703) **giữ**, nên các việc 1 đến 7 ghi API "đã có". Giữ gì, xóa gì: bảng ở việc 9b.
 
+**Chủ shop 27/12: làm Facebook trước.** Gói Pancake hiện tại chưa kích hoạt được Zalo OA; việc 9 nối, thử và nghiệm thu với Facebook, Zalo OA mở sau (ADR-55).
+
 **Trước việc 1:** đọc thật một page Zalo OA qua Pancake (chỉ đọc) và viết ADR Pancake (polling hay webhook, auth bằng `page_access_token`, endpoint dùng), theo luật "gọi API thật một lần trước khi thiết kế". Hiện `docs/adr/` chưa có ADR nào về Pancake. Chủ shop 24/12: Zalo OA qua Pancake đã test, API thông; không cần xin phép gọi thử nữa.
 
 Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
@@ -69,15 +71,15 @@ Phần B:
 │──────────────────────│  tin của khách                  │ Người phụ trách   │
 │ ● Tên khách     5 ph │               tin của shop      │ Nhãn              │
 │   Tin cuối…       2  │─────────────────────────────────│ Nhắc việc         │
-│ ○ …                  │ nhãn nhanh                      │ Đơn gần đây       │
-│                      │ [Nhắn cho khách…]         Gửi   │                   │
+│ ○ …                  │ [Nhắn cho khách…]               │ Đơn gần đây       │
+│                      │ Ảnh  Mẫu  Nhãn            Gửi   │                   │
 └──────────────────────┴─────────────────────────────────┴───────────────────┘
 ```
 
-- Đầu danh sách: **ô nền tảng** (Tất cả nền tảng, Facebook, TikTok, Zalo OA…, kèm số chưa đọc; có nút "Đặt làm mặc định", lúc đầu mặc định Facebook). Dưới là ô tìm và nút Bộ lọc.
+- Đầu danh sách: **ô nền tảng và trang** (Tất cả nền tảng, rồi từng nền tảng kèm logo, dưới là từng trang, mỗi dòng có số chưa đọc). Bấm nền tảng thì xem gộp, bấm trang thì chỉ xem trang đó; nhóm nhiều trang thu gọn sẵn, bấm mũi tên để mở, đóng; từ 6 trang có ô tìm (chủ shop 27/12). Có nút "Đặt làm mặc định", lúc đầu mặc định Facebook. Dưới là ô tìm và nút Bộ lọc.
 - Bốn nút lọc nhanh: **Tất cả, Chưa đọc, Của tôi, Chưa nhận**.
-- Bộ lọc: Trang, Trạng thái (Đang mở, Chờ khách, Mọi trạng thái), Người phụ trách, Nhãn, Loại (Tin và bình luận, Chỉ tin nhắn, Chỉ bình luận).
-- Mỗi hội thoại đúng **hai dòng**: ảnh chữ cái đầu kèm dấu nhỏ của nền tảng, tên khách, giờ; dòng dưới là tin cuối và số chưa đọc. Tin shop gửi ghi "Bạn: …", bình luận ghi "Bình luận: …", gửi lỗi ghi chữ đỏ "Chưa gửi được".
+- Bộ lọc: Trạng thái (Đang mở, Chờ khách, Mọi trạng thái), Người phụ trách, Nhãn, Loại (Tin và bình luận, Chỉ tin nhắn, Chỉ bình luận).
+- Mỗi hội thoại **hai dòng** (đang xem gộp nhiều trang thì thêm dòng nhỏ tên trang): ảnh chữ cái đầu kèm dấu nhỏ của nền tảng, tên khách, giờ; dòng dưới là tin cuối và số chưa đọc. Tin shop gửi ghi "Bạn: …", bình luận ghi "Bình luận: …", gửi lỗi ghi chữ đỏ "Chưa gửi được".
 - Chưa đọc: tên đậm và số nền xanh. Đang chọn: nền xanh nhạt. Không thêm màu nào khác, để mắt chỉ thấy hai thứ này.
 
 **Bấm từng bước:**
@@ -104,7 +106,8 @@ Phần B:
 - **Ghi chú nội bộ:** nền vàng nhạt, ghi "Chỉ nhân viên thấy".
 - **Ảnh, video:** hiện thẳng trong khung, bấm để xem to.
 - **Ô soạn, dính đáy:** hai tab Trả lời và Ghi chú nội bộ; ô gõ tự cao theo chữ; nút Ảnh/Video (khóa tới khi chốt hợp đồng upload, việc 9), nút Mẫu; nút **Gửi** là nút đặc duy nhất của màn. Bên phải ghi "Còn 19 giờ để trả lời" khi Facebook giới hạn 24 giờ; còn dưới 1 giờ thì chữ vàng.
-- **Thanh nhãn nhanh** ngay trên ô soạn: tối đa 10 nhãn, bấm là gắn, bấm lại là gỡ.
+- **Nút Nhãn** ở hàng nút dưới ô soạn, thay thanh nhãn nhanh (chủ shop 27/12/2026): mở danh sách nhãn có màu, bấm là gắn, bấm lại là gỡ.
+- **Trả lời thì tự nhận** (chủ shop 27/12/2026): nhân viên trả lời hội thoại chưa ai nhận thì thành người phụ trách; nút Nhận xử lý vẫn giữ.
 
 **Bấm từng bước:**
 1. Mở hội thoại → đứng ở tin mới nhất, tự đánh dấu đã đọc trong CRM (khách không thấy "đã xem").
@@ -157,7 +160,13 @@ Nút Thao tác của khối Khách: Gọi điện, Ghi kết quả cuộc gọi,
 
 **Mở từ đâu:** khung phải của hội thoại đang mở, bấm tab Tạo đơn. Điện thoại: tab Tạo đơn trong ngăn kéo "Thông tin khách".
 
-**Hiện gì:** đúng form Thêm đơn của `don-hang.md`, việc 3: cùng ô, cùng cách tính tiền, chỉ xếp **một cột** cho vừa khung 400. Thứ tự: Khách hàng, Sản phẩm, Vận chuyển, Đơn hàng, Thanh toán. Thu khách và nút Lưu dính đáy.
+**Hiện gì:** cùng ô, cùng cách tính tiền với form Thêm đơn của `don-hang.md`, việc 3, nhưng xếp gọn cho khung 400 (chủ shop chốt mockup 27/12/2026, thay bản một cột xếp như màn Đơn hàng). Màn Đơn hàng giữ nguyên. Thứ tự:
+- **Sản phẩm** trên cùng. Bấm tab Tạo đơn trên máy tính thì con trỏ nằm sẵn ở ô tìm. Mỗi món: ảnh, tên, mã, tồn, tăng giảm số lượng, thành tiền; bấm vào tiền mới hiện ô Giá bán và Chiết khấu.
+- **Khách hàng:** đủ thì chỉ hiện tên, SĐT, địa chỉ và nút Sửa. Thiếu địa chỉ thì các ô địa chỉ tự mở, thiếu SĐT thì ô SĐT, tên tự mở. Nút lấy địa chỉ từ tin luôn hiện khi khách vừa nhắn địa chỉ, kể cả khách đã có địa chỉ.
+- **Vận chuyển:** ô phí ship sửa ngay, dưới là một dòng kích thước và phí khi từ chối nhận; nút Sửa mở khai giá, khối lượng, kích thước, các tùy chọn giao.
+- Bốn nút **Chiết khấu đơn, Mã giảm giá, Ghi chú in phiếu, Ghi chú nội bộ:** bấm mới mở ô; ô đã có chữ thì tự mở.
+- **Nguồn, nhân viên bán hàng** một dòng, nút Sửa. Tám mục còn khóa gom vào dòng "8 mục làm sau".
+- Trạng thái, Thu khách, Lưu và in, Lưu dính đáy. Ô nào sai lúc bấm Lưu thì khối chứa ô đó tự mở.
 - Tự điền sẵn: khách của hội thoại, nguồn đơn theo trang, nhân viên bán hàng là người đang mở.
 - Tin mới nhất của khách giống một địa chỉ → nút "Lấy địa chỉ từ tin 14:05 của khách". Địa chỉ lấy được **lưu vào hồ sơ khách** (thêm một địa chỉ, `khach-hang.md` việc 3) rồi điền vào đơn, đúng luật chủ shop 23/12: khách gửi địa chỉ thì cập nhật ở Khách hàng. Đơn thiếu địa chỉ vẫn lưu được ở trạng thái Mới; bấm Xác nhận mới báo thiếu (`don-hang.md`, việc 2).
 

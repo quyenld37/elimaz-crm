@@ -58,6 +58,8 @@ const STATUS: Readonly<Record<CarrierAccount["status"], { text: string; hue: Hue
 /** Đợi kết quả kiểm: hỏi lại sau mỗi nhịp, quá số nhịp thì thôi. */
 const POLL_MS = 1_500;
 const MAX_POLLS = 20;
+/** Chủ đề máy chủ báo khi tài khoản hãng đổi (fulfillment.accountSignalTopic). */
+const ACCOUNTS = queryKey("fulfillment.carrier_account", "list");
 
 /** Danh sách luôn được đọc lại sau mỗi lần bấm, nên người khác vừa đổi thì chỉ cần bấm lại. */
 const conflictText = (e: unknown) =>
@@ -82,14 +84,14 @@ export function CarrierAccounts() {
   /** Tài khoản đang chờ kết quả kiểm, kèm giờ kiểm trước đó để biết khi nào có kết quả mới. */
   const [waiting, setWaiting] = useState<{ id: string; before: string | undefined; polls: number } | null>(null);
   const accounts = useQuery({
-    queryKey: queryKey("fulfillment.carrier-accounts"),
+    queryKey: ACCOUNTS,
     queryFn: () => unwrap(listCarrierAccounts({ query: { limit: 100 } })),
   });
   const warehouses = useQuery({
     queryKey: queryKey("inventory.warehouses"),
     queryFn: () => unwrap(listWarehouses()),
   });
-  const reload = () => void qc.invalidateQueries({ queryKey: queryKey("fulfillment.carrier-accounts") });
+  const reload = () => void qc.invalidateQueries({ queryKey: ACCOUNTS });
   const list = accounts.data?.items.filter((a) => a.carrierKey === "spx") ?? [];
 
   const watched = waiting === null ? undefined : list.find((a) => a.id === waiting.id);
@@ -187,7 +189,7 @@ export function CarrierAccounts() {
         )
       }
     >
-      {accounts.isError ? (
+      {accounts.data === undefined && accounts.isError ? (
         <ErrorBlock error={accounts.error} what="tài khoản hãng" onRetry={() => void refetch()} />
       ) : accounts.isPending ? (
         <LoadingLines />
@@ -293,13 +295,13 @@ export function CarrierAccounts() {
   );
 }
 
-/** SPX cần địa chỉ lấy hàng của kho. Chỉ người đổi được cài đặt vận chuyển đọc được địa chỉ này. */
+/** SPX cần địa chỉ lấy hàng của kho. Chỉ người đổi được cài đặt của shop đọc được địa chỉ này. */
 function PickupWarning({ warehouse }: { warehouse: Warehouse | undefined }) {
   const { can } = usePerms();
   const id = warehouse?.id ?? "";
   const pickup = useQuery({
     queryKey: queryKey("inventory.pickup", id),
-    enabled: id !== "" && can("fulfillment.settings.manage"),
+    enabled: id !== "" && can("shop.settings.manage"),
     queryFn: () => unwrap(getWarehousePickup({ path: { id } })),
   });
   if (pickup.data === undefined || (pickup.data.wardCode ?? "") !== "") return null;

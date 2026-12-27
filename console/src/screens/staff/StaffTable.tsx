@@ -20,7 +20,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Spinner } from "@/components/ui/spinner";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
-import { lockStaff, unlockStaff } from "../../api";
+import { lockStaff, unlockStaff, type StaffMember } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import {
@@ -48,10 +48,9 @@ import {
   AllSelect,
   TableLoading,
 } from "../../shared/khung";
-import type { StaffRow } from "./pendingApi";
 import { ResetPassword, StaffForm } from "./StaffForm";
 import { STAFF_KEY, roleOptions, useStaffData, type StaffData } from "./staffData";
-import { NO_ROLE, canManage, filterStaff } from "./staffFormRules";
+import { NO_ROLE, canManage, filterStaff, loginName, TEXT_NEEDS_PASSWORD_LOGIN } from "./staffFormRules";
 
 type ColumnId = "pick" | "name" | "username" | "role" | "warehouse" | "status" | "menu";
 
@@ -74,17 +73,18 @@ const LATER_ACTIONS = ["Xóa", "Xuất dữ liệu", "Gắn thêm kho", "Gỡ to
 
 interface Actions {
   meId: string;
+  passwordAccounts: boolean;
   busy: boolean;
   data: StaffData;
   onEdit: (id: string) => void;
-  onPassword: (r: StaffRow) => void;
-  onLock: (r: StaffRow) => void;
-  onUnlock: (r: StaffRow) => void;
+  onPassword: (r: StaffMember) => void;
+  onLock: (r: StaffMember) => void;
+  onUnlock: (r: StaffMember) => void;
 }
 
 export function StaffTable() {
   const [sp, setSp] = useSearchParams();
-  const { userId } = usePerms();
+  const { userId, passwordAccounts } = usePerms();
   const qc = useQueryClient();
   const phone = useIsMobile();
   const columns = useColumns("crm.nhan-vien.cot", COLUMNS);
@@ -93,8 +93,8 @@ export function StaffTable() {
   const [size, setSize] = useState<string>("50");
   const [at, setAt] = useState({ key: "", page: 0 });
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [password, setPassword] = useState<StaffRow>();
-  const [locking, setLocking] = useState<readonly StaffRow[]>([]);
+  const [password, setPassword] = useState<StaffMember>();
+  const [locking, setLocking] = useState<readonly StaffMember[]>([]);
   const [running, setRunning] = useState(false);
   const status = useWriteAction((key, b: { id: string; lock: boolean }) =>
     unwrap((b.lock ? lockStaff : unlockStaff)({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
@@ -131,9 +131,9 @@ export function StaffTable() {
 
   const asked = sp.get("sua") ?? "";
   const editing = data?.staff.find((r) => r.id === asked && canManage(r, userId));
-  const formOpen = asked === "moi" || editing !== undefined;
+  const formOpen = (asked === "moi" && passwordAccounts) || editing !== undefined;
 
-  const setLocked = async (targets: readonly StaffRow[], lock: boolean) => {
+  const setLocked = async (targets: readonly StaffMember[], lock: boolean) => {
     const verb = lock ? "khóa" : "mở khóa";
     setRunning(true);
     let failed: unknown;
@@ -161,6 +161,7 @@ export function StaffTable() {
       ? undefined
       : {
           meId: userId,
+          passwordAccounts,
           busy,
           data,
           onEdit: (id) => {
@@ -304,14 +305,16 @@ export function StaffTable() {
               icon={Users}
               title="Chưa có nhân viên nào"
               action={
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    param({ sua: "moi" });
-                  }}
-                >
-                  Thêm nhân viên
-                </Button>
+                passwordAccounts ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      param({ sua: "moi" });
+                    }}
+                  >
+                    Thêm nhân viên
+                  </Button>
+                ) : undefined
               }
             />
           )
@@ -391,7 +394,8 @@ export function StaffTable() {
             <ul className="flex list-disc flex-col gap-1 pl-5">
               {locking.map((r) => (
                 <li key={r.id} className="break-words">
-                  {r.displayName} ({r.username})
+                  {r.displayName}
+                  {loginName(r) !== "" && ` (${loginName(r)})`}
                 </li>
               ))}
             </ul>
@@ -412,21 +416,26 @@ export function StaffTable() {
   );
 }
 
-function RoleText({ r, data }: { r: StaffRow; data: StaffData }) {
+/** Đăng nhập bằng mật khẩu mà chưa đặt tên đăng nhập thì để gạch, không lấy email thế vào. */
+const usernameText = (r: StaffMember, passwordAccounts: boolean) => r.username ?? (passwordAccounts ? "—" : r.email);
+
+function RoleText({ r, data }: { r: StaffMember; data: StaffData }) {
   if (r.isOwner) return <span>Tài khoản chủ</span>;
   if (r.roleKey === null) return <span className="font-semibold text-st-amber-fg">Chưa xếp nhóm</span>;
   return <span>{data.roles.find((x) => x.key === r.roleKey)?.name ?? r.roleKey}</span>;
 }
 
-const warehouseText = (r: StaffRow, data: StaffData) =>
+const warehouseText = (r: StaffMember, data: StaffData) =>
   r.warehouseIds === null
     ? "Tất cả kho"
-    : r.warehouseIds.map((id) => data.warehouses.find((w) => w.id === id)?.name ?? "Kho đã xóa").join(", ");
+    : data.warehouses === null
+      ? `${formatCount(r.warehouseIds.length)} kho`
+      : r.warehouseIds.map((id) => data.warehouses?.find((w) => w.id === id)?.name ?? "Kho đã xóa").join(", ");
 
-const State = ({ r }: { r: StaffRow }) =>
+const State = ({ r }: { r: StaffMember }) =>
   r.status === "locked" ? <StatusBadge hue="gray">Khóa</StatusBadge> : <StatusBadge hue="green">Hoạt động</StatusBadge>;
 
-function RowMenu({ r, a }: { r: StaffRow; a: Actions }) {
+function RowMenu({ r, a }: { r: StaffMember; a: Actions }) {
   if (!canManage(r, a.meId)) return null;
   return (
     <DropdownMenu>
@@ -450,14 +459,18 @@ function RowMenu({ r, a }: { r: StaffRow; a: Actions }) {
         >
           <Pencil /> Sửa
         </DropdownMenuItem>
-        <DropdownMenuItem
-          className="py-1.5"
-          onSelect={() => {
-            a.onPassword(r);
-          }}
-        >
-          <KeyRound /> Đặt lại mật khẩu
-        </DropdownMenuItem>
+        {a.passwordAccounts ? (
+          <DropdownMenuItem
+            className="py-1.5"
+            onSelect={() => {
+              a.onPassword(r);
+            }}
+          >
+            <KeyRound /> Đặt lại mật khẩu
+          </DropdownMenuItem>
+        ) : (
+          <LockedItem text="Đặt lại mật khẩu" why={TEXT_NEEDS_PASSWORD_LOGIN} />
+        )}
         {r.status === "locked" ? (
           <DropdownMenuItem
             className="py-1.5"
@@ -489,7 +502,7 @@ function Pick({
   on,
   onPick,
 }: {
-  r: StaffRow;
+  r: StaffMember;
   a: Actions;
   on: boolean;
   onPick: (id: string, v: boolean) => void;
@@ -517,7 +530,7 @@ function DesktopTable({
   onPick,
   onPickAll,
 }: {
-  rows: readonly StaffRow[];
+  rows: readonly StaffMember[];
   columns: Columns<ColumnId>;
   measure: Columns<ColumnId>["measure"];
   a: Actions;
@@ -526,7 +539,7 @@ function DesktopTable({
   onPick: (id: string, v: boolean) => void;
   onPickAll: (v: boolean) => void;
 }) {
-  const cell = (id: ColumnId, r: StaffRow) => {
+  const cell = (id: ColumnId, r: StaffMember) => {
     switch (id) {
       case "pick":
         return <Pick r={r} a={a} on={picked.has(r.id)} onPick={onPick} />;
@@ -536,12 +549,14 @@ function DesktopTable({
             {r.displayName}
           </div>
         );
-      case "username":
+      case "username": {
+        const name = usernameText(r, a.passwordAccounts);
         return (
-          <div className="truncate" title={r.username}>
-            {r.username}
+          <div className="truncate" title={name}>
+            {name}
           </div>
         );
+      }
       case "role":
         return <RoleText r={r} data={a.data} />;
       case "warehouse":
@@ -608,7 +623,7 @@ function PhoneRow({
   picked,
   onPick,
 }: {
-  r: StaffRow;
+  r: StaffMember;
   a: Actions;
   picked: boolean;
   onPick: (id: string, v: boolean) => void;
@@ -621,7 +636,7 @@ function PhoneRow({
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="truncate font-semibold">{r.displayName}</div>
-        <div className="truncate text-xs text-foreground-mid">{r.username}</div>
+        <div className="truncate text-xs text-foreground-mid">{usernameText(r, a.passwordAccounts)}</div>
         <div>
           <RoleText r={r} data={a.data} />
         </div>

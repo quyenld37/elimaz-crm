@@ -34,3 +34,9 @@ FROM ord.orders AS o
 LEFT JOIN customer.admin_units_v AS p ON p.code = o.ship_address ->> 'provinceCode'
 LEFT JOIN customer.admin_units_v AS w ON w.code = o.ship_address ->> 'wardCode'
 WHERE o.seller_id = @seller_id AND o.id = ANY(@ids::uuid[]) AND o.deleted_at IS NULL;
+
+-- name: OrderAdminUnitNames :many
+-- Tên tỉnh, xã theo mã trong danh mục công bố customer.admin_units_v, cho địa chỉ của chi tiết đơn (getOrder).
+SELECT code, name
+FROM customer.admin_units_v
+WHERE code = ANY(@codes::text[]);

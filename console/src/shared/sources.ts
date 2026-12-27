@@ -4,7 +4,7 @@ import { listTrafficSources } from "../api";
 import { unwrap } from "../app/errors";
 import { queryKey } from "../app/queryClient";
 
-export const sourcesKey = queryKey("order.changed", "traffic-sources");
+export const sourcesKey = queryKey("order.sources");
 
 /** Mọi nguồn đơn, kể cả nguồn đang ẩn (đơn cũ vẫn phải gọi đúng tên). */
 export const useSourceList = () => useQuery({ queryKey: sourcesKey, queryFn: () => unwrap(listTrafficSources()) });

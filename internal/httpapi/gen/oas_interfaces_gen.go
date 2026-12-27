@@ -129,6 +129,10 @@ type ChangeAffiliateCodeRes interface {
 	changeAffiliateCodeRes()
 }
 
+type ChangeMyPasswordRes interface {
+	changeMyPasswordRes()
+}
+
 type CheckCarrierAccountRes interface {
 	checkCarrierAccountRes()
 }
@@ -149,12 +153,20 @@ type CheckStaffEmailRes interface {
 	checkStaffEmailRes()
 }
 
+type CheckStaffUsernameRes interface {
+	checkStaffUsernameRes()
+}
+
 type ClaimConversationRes interface {
 	claimConversationRes()
 }
 
 type ClaimLiveCommentRes interface {
 	claimLiveCommentRes()
+}
+
+type ClaimOrderRes interface {
+	claimOrderRes()
 }
 
 type ClearStaffPermissionsRes interface {
@@ -753,6 +765,10 @@ type GetMeRes interface {
 	getMeRes()
 }
 
+type GetMyAccountRes interface {
+	getMyAccountRes()
+}
+
 type GetOpeningStocktakeRes interface {
 	getOpeningStocktakeRes()
 }
@@ -907,6 +923,10 @@ type GetT2ReportRes interface {
 
 type GetTodoRes interface {
 	getTodoRes()
+}
+
+type GetViewLimitsRes interface {
+	getViewLimitsRes()
 }
 
 type GetWarehousePickupRes interface {
@@ -1197,6 +1217,14 @@ type ListMyRemindersRes interface {
 	listMyRemindersRes()
 }
 
+type ListMySessionsRes interface {
+	listMySessionsRes()
+}
+
+type ListOldAdminUnitsRes interface {
+	listOldAdminUnitsRes()
+}
+
 type ListOpeningStocktakesRes interface {
 	listOpeningStocktakesRes()
 }
@@ -1365,6 +1393,14 @@ type LockStaffRes interface {
 	lockStaffRes()
 }
 
+type LoginRes interface {
+	loginRes()
+}
+
+type LogoutRes interface {
+	logoutRes()
+}
+
 type MarkAffiliatePayoutFailedRes interface {
 	markAffiliatePayoutFailedRes()
 }
@@ -1455,6 +1491,10 @@ type PutCustomerTagRuleRes interface {
 
 type PutShopProfileRes interface {
 	putShopProfileRes()
+}
+
+type PutViewLimitsRes interface {
+	putViewLimitsRes()
 }
 
 type ReceiveReturnRes interface {
@@ -1577,6 +1617,10 @@ type ResetPermissionMatrixRes interface {
 	resetPermissionMatrixRes()
 }
 
+type ResetStaffPasswordRes interface {
+	resetStaffPasswordRes()
+}
+
 type ResolveAddressChangeRes interface {
 	resolveAddressChangeRes()
 }
@@ -1623,6 +1667,10 @@ type RevealAffiliatePayoutProfileRes interface {
 
 type ReviewAffiliateAttributionRes interface {
 	reviewAffiliateAttributionRes()
+}
+
+type RevokeMySessionRes interface {
+	revokeMySessionRes()
 }
 
 type RevokeServiceKeyRes interface {
@@ -1897,6 +1945,10 @@ type UpdateFulfillmentSettingsRes interface {
 	updateFulfillmentSettingsRes()
 }
 
+type UpdateMyAccountRes interface {
+	updateMyAccountRes()
+}
+
 type UpdateOrderRes interface {
 	updateOrderRes()
 }
@@ -1931,6 +1983,10 @@ type UpdateTrafficSourceRes interface {
 
 type UpdateVariantRes interface {
 	updateVariantRes()
+}
+
+type UploadConversationMediaRes interface {
+	uploadConversationMediaRes()
 }
 
 type VerifyAffiliateIdentityRes interface {

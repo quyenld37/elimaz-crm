@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,7 +28,7 @@ const (
 // không thêm dòng; tin đã bị nhân viên bỏ thì đếm chỉ số late_echo_after_discard. Còn lại: app của CRM → tin
 // own_echo_unmatched (Task 156 gộp); app khác hay không có (Business Suite, ứng dụng Meta) → tin page_external (CH14).
 // Hai loại chèn cập nhật mốc tin cuối (page_external cả mốc tin nhân viên, bumpOutbound); không tăng chưa đọc. Mã
-// ngoài đã có → không làm gì.
+// ngoài đã có → chỉ chép link của tệp tải thẳng (keepMediaLink).
 func (h *handler) echo(ctx context.Context, tx pgx.Tx, e webhooks.Inbound, p channel.MessagePayload) error {
 	acc, ok, err := h.account(ctx, tx, e, p.PageID)
 	if err != nil || !ok {
@@ -63,7 +64,7 @@ func (h *handler) echo(ctx context.Context, tx pgx.Tx, e webhooks.Inbound, p cha
 		Origin: origin, Body: text(p.Text), Attachments: atts, SentAt: at,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		return h.keepMediaLink(ctx, tx, e, acc, p)
 	}
 	if err != nil {
 		return fmt.Errorf("ghi tin Page gửi: %w", err)
@@ -77,6 +78,25 @@ func (h *handler) echo(ctx context.Context, tx pgx.Tx, e webhooks.Inbound, p cha
 		}
 	}
 	return h.publish(ctx, tx, e, acc, convID)
+}
+
+// keepMediaLink chép link của kênh từ bản sao p (tới sau khi tin của CRM đã sent) vào tệp nhân viên tải thẳng còn thiếu
+// link (HC-5): CRM không giữ tệp nên đây là cách duy nhất xem lại. Tin khác → không làm gì.
+func (h *handler) keepMediaLink(ctx context.Context, tx pgx.Tx, e webhooks.Inbound, acc channel.ChannelAccount, p channel.MessagePayload) error {
+	i := slices.IndexFunc(p.Attachments, func(r channel.AttachmentRef) bool { return r.URL != "" })
+	if i < 0 {
+		return nil
+	}
+	conv, err := store.New(tx).KeepSentMediaLink(ctx, store.KeepSentMediaLinkParams{
+		Url: p.Attachments[i].URL, ChannelAccountID: acc.ID, ExternalID: text(p.MID),
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("chép link tệp từ bản sao tin: %w", err)
+	}
+	return h.publish(ctx, tx, e, acc, conv)
 }
 
 // confirmOwn khớp echo của CRM có metadata = client_ref với tin chưa sent (ConfirmOwnEcho) và báo hiệu; tin cũ đã bị

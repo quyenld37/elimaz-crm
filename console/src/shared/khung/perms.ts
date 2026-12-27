@@ -64,19 +64,19 @@ export function isOwner(me: Me): boolean | undefined {
   return "isOwner" in me ? me.isOwner === true : undefined;
 }
 
-/** Nhóm quyền của người đang dùng (PQ-8 thêm getMe.roleKey); chưa có trường này → undefined. */
-export function myRoleKey(me: Me): string | undefined {
-  return "roleKey" in me && typeof me.roleKey === "string" ? me.roleKey : undefined;
-}
-
 /** Quyền của người xem (đọc từ /api/v1/me); máy chủ vẫn là nơi chặn. */
 export function usePerms() {
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const grants = me.data?.grants ?? [];
   return {
-    loaded: me.isSuccess,
+    // Theo data, không theo isSuccess: đọc lại lỗi (429, rớt mạng) vẫn giữ màn đang mở và chữ đang gõ.
+    loaded: me.data !== undefined,
     userId: me.data?.userId ?? "",
-    roleKey: me.data === undefined ? undefined : myRoleKey(me.data),
+    /** Nhóm quyền của người đang dùng; chưa xếp nhóm → undefined. */
+    roleKey: me.data?.roleKey ?? undefined,
+    // Chế độ đăng nhập access (getMe không có authMode): tài khoản tên đăng nhập, mật khẩu chưa vào được, nên chưa
+    // tạo hay đặt lại mật khẩu.
+    passwordAccounts: me.data?.authMode === "password",
     can: (p: string) => hasPermission(grants, p),
   };
 }

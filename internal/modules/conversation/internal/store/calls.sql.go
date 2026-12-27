@@ -152,8 +152,9 @@ func (q *Queries) InsertSystemMessage(ctx context.Context, arg InsertSystemMessa
 }
 
 const listGroupCalls = `-- name: ListGroupCalls :many
-SELECT l.id, l.customer_id, l.conversation_id, l.order_id, l.outcome, l.note, l.callback_at, l.created_by, l.created_at
+SELECT l.id, l.customer_id, l.conversation_id, o.id AS order_id, l.outcome, l.note, l.callback_at, l.created_by, l.created_at
 FROM conversation.call_logs AS l
+LEFT JOIN ord.orders_v AS o ON o.id = l.order_id AND ord.order_visible(o.id)
 LEFT JOIN conversation.conversations AS c ON c.tenant_id = l.tenant_id AND c.id = l.conversation_id
 WHERE l.customer_id = ANY($1::uuid[])
   AND (l.conversation_id IS NULL OR $2::boolean OR c.channel_account_id = ANY($3::uuid[]))
@@ -184,6 +185,7 @@ type ListGroupCallsRow struct {
 }
 
 // Cuộc gọi của nhóm khách, mới nhất trước, trang theo (created_at, id) giảm dần (index call_logs_customer).
+// Đơn ngoài giới hạn xem của người gọi: cuộc gọi vẫn hiện, không kèm đơn.
 func (q *Queries) ListGroupCalls(ctx context.Context, arg ListGroupCallsParams) ([]ListGroupCallsRow, error) {
 	rows, err := q.db.Query(ctx, listGroupCalls,
 		arg.Members,
@@ -225,6 +227,7 @@ const listGroupConversations = `-- name: ListGroupConversations :many
 SELECT c.id, c.channel_account_id, c.customer_id, c.kind, c.status, c.assignee_id, c.unread_count, c.last_message_at,
        c.last_snippet, c.post_id, c.version, cu.full_name AS customer_name, p.snippet AS post_snippet,
        p.created_time AS post_created_time, p.permalink AS post_permalink, p.image_file_id AS post_image_file_id,
+       p.picture_url AS post_picture_url,
        EXISTS (SELECT 1 FROM ord.orders_v AS o
                WHERE o.conversation_id = c.id AND o.status = 'draft' AND o.deleted_at IS NULL)::boolean AS has_open_draft,
        (c.created_customer
@@ -268,6 +271,7 @@ type ListGroupConversationsRow struct {
 	PostCreatedTime  pgtype.Timestamptz
 	PostPermalink    pgtype.Text
 	PostImageFileID  pgtype.UUID
+	PostPictureUrl   pgtype.Text
 	HasOpenDraft     bool
 	NewLead          bool
 }
@@ -307,6 +311,7 @@ func (q *Queries) ListGroupConversations(ctx context.Context, arg ListGroupConve
 			&i.PostCreatedTime,
 			&i.PostPermalink,
 			&i.PostImageFileID,
+			&i.PostPictureUrl,
 			&i.HasOpenDraft,
 			&i.NewLead,
 		); err != nil {

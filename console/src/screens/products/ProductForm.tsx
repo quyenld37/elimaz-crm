@@ -43,7 +43,9 @@ import { FormImages, type ImageTile } from "./FormImages";
 import { FormInfo } from "./FormInfo";
 import { FormPrice } from "./FormPrice";
 import { FormAttributes, FormVariants } from "./FormVariants";
+import { Gate } from "./formFields";
 import { OpeningStock } from "./OpeningStock";
+import { productRights } from "./productRights";
 import type { FormImage } from "./saveSteps";
 import { useUploads } from "./useUpload";
 import { hasOpening, imagesOf, useSaveProduct, type SaveFail, type StepName } from "./useSaveProduct";
@@ -97,6 +99,8 @@ export function ProductForm({
   useLeaveBlock(leave);
   const title = id === undefined ? "Thêm sản phẩm" : "Sửa sản phẩm";
   const ready = loaded && (id === undefined || data.data !== undefined);
+  // Đã tải được một lần thì giữ form: lần tự tải lại hỏng mà gỡ form là mất chữ đang gõ.
+  const broken = data.isError && data.data === undefined;
   return (
     <FullDialog title={title} text="Thông tin, giá, ảnh và sản phẩm con" onClose={close}>
       <header className="flex shrink-0 items-center gap-3 border-b bg-card px-4 py-3 md:px-6">
@@ -126,13 +130,13 @@ export function ProductForm({
           ))}
         </TabsList>
       </Tabs>
-      {loaded && !can("catalog.manage") ? (
+      {loaded && !(id === undefined ? productRights(can).create : productRights(can).edit) ? (
         <ErrorBlock
           error={new ApiError({ status: 403, code: "forbidden", details: {} })}
           what="form sản phẩm"
           onRetry={onClose}
         />
-      ) : data.isError ? (
+      ) : broken ? (
         <ErrorBlock error={data.error} what="sản phẩm" onRetry={() => void data.refetch()} />
       ) : !ready ? (
         <div className="p-6">
@@ -205,6 +209,11 @@ function Editor({
   const canCost = can("catalog.cost.read");
   const canStock = can("inventory.read") && can("inventory.documents.create") && can("inventory.documents.post");
   const adding = loaded === undefined;
+  const rights = productRights(can);
+  // Lệnh tạo mang được tên, mã, số đo, giá, sản phẩm con; sửa thì cần catalog.update. Danh mục, nhãn, thuộc tính,
+  // khối lượng ghi bằng lệnh sau khi tạo nên luôn cần catalog.update: khóa sẵn, không để tạo xong mới lỗi.
+  const canEdit = adding || rights.update;
+  const canSupplier = can("inventory.receipt.create");
 
   const [first] = useState(() => start(loaded));
   const [draft, setDraft] = useState(first.draft);
@@ -241,12 +250,12 @@ function Editor({
   const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
   const withOpening = adding && canStock;
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     enabled: withOpening,
     queryFn: () => unwrap(listWarehouses()),
   });
   const suppliers = useQuery({
-    queryKey: queryKey(TOPICS.balance, "suppliers"),
+    queryKey: queryKey("inventory.suppliers"),
     enabled: withOpening,
     queryFn: () => unwrap(listSuppliers()),
   });
@@ -409,6 +418,10 @@ function Editor({
         <fieldset disabled={save.pending} className="mx-auto flex max-w-[90rem] min-w-0 flex-col gap-4">
           <div className="grid items-start gap-4 lg:grid-cols-2">
             <FormInfo
+              canEdit={canEdit}
+              canLater={rights.update}
+              canStatus={rights.status}
+              canAddCategory={rights.category}
               draft={draft}
               onDraft={change}
               errors={shown.fields}
@@ -424,14 +437,19 @@ function Editor({
               }}
             />
             <div className="flex min-w-0 flex-col gap-4">
-              <FormPrice
-                canCost={canCost}
-                price={bulk.price}
-                costPrice={bulk.costPrice}
-                onChange={bulkChange}
-                onDone={bulkDone}
-              />
+              <Gate on={canEdit}>
+                <FormPrice
+                  canCost={canCost}
+                  price={bulk.price}
+                  costPrice={bulk.costPrice}
+                  onChange={bulkChange}
+                  onDone={bulkDone}
+                />
+              </Gate>
               <FormImages
+                canUpload={rights.upload}
+                canDelete={rights.removeImage}
+                canArrange={rights.update}
                 tiles={tiles}
                 colors={draft.colors}
                 onAdd={(files) => {
@@ -459,7 +477,7 @@ function Editor({
               />
             </div>
           </div>
-          {attributes.isError ? (
+          {attributes.isError && attributes.data === undefined ? (
             <ErrorBlock error={attributes.error} what="thuộc tính" onRetry={() => void attributes.refetch()} />
           ) : attributes.data === undefined ? (
             <LoadingLines />
@@ -472,7 +490,8 @@ function Editor({
                   warehouseId={warehouseId}
                   supplierId={supplierId}
                   locked={progress.documentId !== undefined}
-                  canAddSupplier={can("inventory.suppliers.manage")}
+                  canSupplier={canSupplier}
+                  canAddSupplier={canSupplier && can("inventory.suppliers.manage")}
                   error={tried ? warehouseError : undefined}
                   onWarehouse={(v) => {
                     onDirty(true);
@@ -489,21 +508,26 @@ function Editor({
                 draft={draft}
                 onDraft={change}
                 adding={newValue.pending}
-                onAddValue={onAddValue}
+                onAddValue={rights.value ? onAddValue : undefined}
+                canPick={rights.update}
+                canCreate={rights.attribute}
               />
               <div ref={atVariants ? showBlock : undefined}>
-                <FormVariants
-                  draft={draft}
-                  onDraft={change}
-                  attributes={attributes.data}
-                  adding={newValue.pending}
-                  onAddValue={onAddValue}
-                  canCost={canCost}
-                  withOpening={withOpening}
-                  lockOpening={progress.linesSaved === true}
-                  errors={shown}
-                  thumbOf={thumbOf}
-                />
+                <Gate on={canEdit}>
+                  <FormVariants
+                    canLater={rights.update}
+                    draft={draft}
+                    onDraft={change}
+                    attributes={attributes.data}
+                    adding={newValue.pending}
+                    onAddValue={rights.value ? onAddValue : undefined}
+                    canCost={canCost}
+                    withOpening={withOpening}
+                    lockOpening={progress.linesSaved === true}
+                    errors={shown}
+                    thumbOf={thumbOf}
+                  />
+                </Gate>
               </div>
             </>
           )}

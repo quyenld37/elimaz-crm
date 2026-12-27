@@ -104,14 +104,15 @@ func (h *handler) AddCustomerAddress(ctx context.Context, req *gen.CustomerAddre
 	})
 }
 
-// UpdateCustomerAddress (PATCH /api/v1/customers/{id}/addresses/{addressId}, customer.write): sửa khi version còn khớp.
+// UpdateCustomerAddress (PATCH /api/v1/customers/{id}/addresses/{addressId}, customer.write): sửa khi version còn khớp;
+// không gửi address.phone là giữ số cũ (PQ-6).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateCustomerAddress(ctx context.Context, req *gen.UpdateCustomerAddressRequest, params gen.UpdateCustomerAddressParams) (gen.UpdateCustomerAddressRes, error) {
 	var p customer.AddressPatch
 	if a, ok := req.Address.Get(); ok {
-		addr := addressIn(a)
-		p.Address = &addr
+		addr := addressPatchIn(a)
+		p.Address, p.KeepPhone = &addr, !a.Phone.Set
 	}
 	if d, ok := req.IsDefault.Get(); ok {
 		p.IsDefault = &d
@@ -163,6 +164,15 @@ func isCustomerRefusal(err error) bool {
 func addressIn(a gen.AddressInput) customer.AddressInput {
 	return customer.AddressInput{
 		Name: a.Name, Phone: string(a.Phone), Line: a.Line, ProvinceCode: a.ProvinceCode, WardCode: a.WardCode,
+		OldWardCode: a.OldWardCode.Or(""),
+	}
+}
+
+// addressPatchIn như addressIn cho địa chỉ sửa; SĐT rỗng khi bên gọi không gửi (PQ-6).
+func addressPatchIn(a gen.AddressPatch) customer.AddressInput {
+	return customer.AddressInput{
+		Name: a.Name, Phone: string(a.Phone.Or("")), Line: a.Line, ProvinceCode: a.ProvinceCode, WardCode: a.WardCode,
+		OldWardCode: a.OldWardCode.Or(""),
 	}
 }
 
@@ -228,7 +238,7 @@ func statsOut(s customer.Stats, now time.Time) gen.CustomerStats {
 func addressOut(a customer.Address) gen.CustomerAddress {
 	addr := gen.Address{
 		Name: string(a.Name), Phone: string(a.Phone), Line: string(a.Line),
-		ProvinceCode: gen.NewOptString(a.ProvinceCode), WardCode: gen.NewOptString(a.WardCode),
+		ProvinceCode: gen.NewOptString(a.ProvinceCode), WardCode: gen.NewOptString(a.WardCode), OldArea: oldAreaOut(a.OldArea),
 	}
 	if a.ProvinceName != "" {
 		addr.ProvinceName = gen.NewOptString(a.ProvinceName)

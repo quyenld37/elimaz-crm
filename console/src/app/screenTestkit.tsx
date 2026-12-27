@@ -20,7 +20,8 @@ export const NOT_FOUND = { error: "not_found", request_id: "t" };
 export const reply = (body: unknown, status = 200) => Response.json(body, { status });
 
 /** Trả lời GET /api/v1/me của người đang đăng nhập với các quyền grants. */
-export const meReply = (grants: Grant[]) => reply({ userId: "me", email: "a@elimaz.vn", grants } satisfies Me);
+export const meReply = (grants: Grant[], extra: Partial<Me> = {}) =>
+  reply({ userId: "me", email: "a@elimaz.vn", grants, ...extra } satisfies Me);
 
 /** Trang giả cho liên kết sang chi tiết đơn ("/don/:id"), dùng làm `extra` của renderScreens. */
 export const ORDER_PAGE = [{ path: "/don/:id", element: <p>Trang đơn</p> }] as const;

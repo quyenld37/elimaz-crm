@@ -1,12 +1,12 @@
 // Số ở một ô của báo cáo trạng thái, kênh bán phải bằng số đơn danh sách Đơn mở ra từ ô đó (màn giả).
 import { describe, expect, it } from "vitest";
-import { reportListQuery } from "../src/screens/don/pendingApi.ts";
 import {
   NO_STAFF,
   readOrderReport,
   orderReportLink,
   STATUS_COLS,
   type OrderReportFilter,
+  reportListQuery,
 } from "../src/shared/orderReport.ts";
 import { baoCaoGia, REPORTS, type ReportPath } from "./fakeBaoCao.ts";
 import { CATEGORIES, donGia, WAREHOUSE } from "./fakeDon.ts";
@@ -85,7 +85,7 @@ describe("số của báo cáo bằng danh sách đơn mở ra", () => {
       const cell = cells.get(r.key) ?? { orders: 0, amount: 0 };
       expect(r.revenue, r.key).toBe(cell.amount);
       expect(r.delivered - r.discount).toBe(r.revenue);
-      expect(r.profit).toBe(r.revenue - (r.cost ?? 0));
+      expect(r.profit).toBe(r.revenue - (r.cost ?? 0) + r.returnFee);
       const own = { from: r.key, to: r.key };
       expect(listed({ cols: ["delivered"], basis: "delivered", ...own }), r.key).toBe(cell.orders);
     }

@@ -201,7 +201,12 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createStaff
-      summary: Tạo nhân viên mới (chưa có vai trò nào)
+      summary: Tạo tài khoản nhân viên (tên đăng nhập, mật khẩu, nhóm, kho)
+      description: >-
+        Thân có password (PQ-8, ADR-53): tạo người, tên đăng nhập, mật khẩu, nhóm và kho trong một lần; cần đủ username,
+        password, roleKey, warehouseIds (null là toàn shop), không gửi email. Thiếu hay sai → 422 invalid_input; trùng tên → 409
+        username_taken; mật khẩu không đạt → 422 password_policy. Thân cũ chỉ có email, displayName còn nhận tới khi bỏ chế độ
+        đăng nhập access: tạo người chưa xếp nhóm.
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -237,6 +242,27 @@ paths:
       responses:
         "200":
           description: checkStaffEmail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffEmailCheck"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/identity/users/username-check:
+    get:
+      operationId: checkStaffUsername
+      summary: 'Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản, PQ-8); tên người chỉ trả khi thuộc shop này'
+      x-permission: identity.users.manage
+      parameters:
+        - name: username
+          in: query
+          required: true
+          description: 'Tên cần kiểm, không phân biệt hoa thường; không ghi vào log. Sai dạng → 422 invalid_input'
+          schema:
+            type: string
+      responses:
+        "200":
+          description: checkStaffUsername
           content:
             application/json:
               schema:
@@ -306,10 +332,38 @@ paths:
                 $ref: "#/components/schemas/StaffMember"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/staff/{id}/password:
+    put:
+      operationId: resetStaffPassword
+      summary: Đặt lại mật khẩu cho nhân viên; đóng mọi phiên và xóa mọi máy quen của người đó (PQ-8)
+      description: >-
+        Không đặt cho tài khoản chủ (409 owner_role_locked), cho chính mình (403 cannot_modify_self) hay người có quyền, kho mình
+        không có (403 grant_exceeds_actor). Người chưa có tên đăng nhập → 409 username_missing. Mật khẩu không đạt → 422
+        password_policy. Khai độ dài ở mô tả, không ở schema, để lỗi kiểm hợp đồng không mang giá trị.
+      x-permission: identity.users.manage
+      x-body-limit: 4096
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetStaffPasswordRequest"
+      responses:
+        "200":
+          description: Nhân viên (không đổi version)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/users/{id}/lock:
     post:
       operationId: lockStaff
-      summary: Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
+      summary: Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/StaffID"
@@ -487,6 +541,41 @@ paths:
                 $ref: "#/components/schemas/PermissionMatrix"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/view-limits:
+    get:
+      operationId: getViewLimits
+      summary: Giới hạn xem đơn của shop; chưa lưu lần nào thì mọi công tắc tắt, version 0
+      x-permission: identity.view_limits.manage
+      responses:
+        "200":
+          description: Cài đặt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ViewLimits"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putViewLimits
+      summary: Thay cả giới hạn xem đơn; version cũ → 409 version_conflict; số ngày ngoài 1..3650 → 422 invalid_input
+      x-permission: identity.view_limits.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ViewLimits"
+      responses:
+        "200":
+          description: Cài đặt sau khi lưu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ViewLimits"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/roles/{key}/functions/{rowId}:
     put:
       operationId: setRoleFunction
@@ -651,6 +740,73 @@ paths:
                 $ref: "#/components/schemas/ServiceKey"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Đăng nhập bằng tên đăng nhập và mật khẩu (ADR-53; STAFF_AUTH=access trả 404)
+      description: >-
+        Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai mật khẩu, đang khóa) cùng
+        một câu 401 login_failed. Quá nhiều lần sai từ một địa chỉ: 429 rate_limited kèm Retry-After. Hai ô không khai độ dài
+        hay mẫu, để lớp kiểm hợp đồng không trả lỗi khác 401.
+      x-public: true
+      x-idempotency: exempt
+      x-idempotency-reason: "Mỗi lần gửi là một lần thử mật khẩu, gửi lại phải tính là lần mới"
+      x-body-limit: 4096
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "204":
+          description: Đã đăng nhập, cookie trong Set-Cookie
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen)
+      x-authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Đã đăng xuất
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/sessions:
+    get:
+      operationId: listMySessions
+      summary: Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước
+      x-authenticated: true
+      responses:
+        "200":
+          description: Danh sách phiên (tối đa 5)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginSessionList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/sessions/{sessionId}:
+    delete:
+      operationId: revokeMySession
+      summary: Đóng một phiên của chính người gọi (phiên của người khác trả 404)
+      x-authenticated: true
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Đã đóng phiên
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/me:
     get:
       operationId: getMe
@@ -664,6 +820,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/me/account:
+    get:
+      operationId: getMyAccount
+      summary: Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404)
+      x-authenticated: true
+      responses:
+        "200":
+          description: Tài khoản
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAccount"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updateMyAccount
+      summary: Sửa tên hiển thị, email, SĐT của chính mình (tên đăng nhập không đổi được)
+      description: >-
+        email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422 invalid_input; SĐT sai → 422
+        invalid_phone; email đã có người dùng → 409 email_taken.
+      x-authenticated: true
+      x-idempotency: no-replay
+      x-idempotency-reason: "Câu trả lời có tên đăng nhập, email, SĐT; không lưu vào khóa chống trùng"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyAccountRequest"
+      responses:
+        "200":
+          description: Tài khoản sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/me/password:
+    put:
+      operationId: changeMyPassword
+      summary: Đổi mật khẩu của chính mình; đóng các phiên khác, xóa các máy quen khác (PQ-8; STAFF_AUTH=access trả 404)
+      description: >-
+        Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính vào giới hạn gõ sai như lúc đăng nhập;
+        quá giới hạn → 429 rate_limited kèm Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422 password_policy, không
+        tính.
+      x-authenticated: true
+      x-body-limit: 4096
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeMyPasswordRequest"
+      responses:
+        "204":
+          description: Đã đổi
         default:
           $ref: "#/components/responses/Error"
   /api/v1/settings/shop:
@@ -1506,6 +1725,13 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: warehouseId
+          in: query
+          required: false
+          description: Kho để tính available; người gọi không có inventory.read ở kho này thì kết quả không có available
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Biến thể khớp
@@ -2472,7 +2698,7 @@ paths:
         - name: cancelKind
           in: query
           required: false
-          description: 'Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)'
+          description: 'Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635). Gửi cùng label thì lấy hợp: đơn hủy đúng loại cộng đơn có nhãn đó; nhãn cancelled khi đó chỉ còn các loại hủy đã chọn'
           schema:
             type: array
             maxItems: 4
@@ -3452,6 +3678,29 @@ paths:
                 $ref: "#/components/schemas/AdminUnitList"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/old-admin-units:
+    get:
+      operationId: listOldAdminUnits
+      summary: 'Danh mục ba cấp trước sáp nhập 01/07/2025: parent rỗng → tỉnh; mã tỉnh → quận, huyện; mã quận, huyện → xã kèm các xã hiện hành nhận xã đó'
+      description: 'Theo mã, trả đủ, không phân trang. parent không có trong danh mục cũ → items rỗng. Chỉ cần đăng nhập, như listAdminUnits: form khách và form đơn đều cần.'
+      x-authenticated: true
+      parameters:
+        - name: parent
+          in: query
+          required: false
+          description: 'Mã tỉnh cũ hay mã quận, huyện cũ'
+          schema:
+            type: string
+            maxLength: 16
+      responses:
+        "200":
+          description: listOldAdminUnits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OldAdminUnitList"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/merge-candidates:
     get:
       operationId: listCustomerMergeCandidates
@@ -4041,6 +4290,19 @@ paths:
                 $ref: "#/components/schemas/OrderTimeline"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/claim:
+    post:
+      operationId: claimOrder
+      summary: 'Ghi "nhận đơn" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người mỗi đơn một lần, lần sau không ghi thêm'
+      x-permission: order.update
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Đã ghi (hoặc đã nhận từ trước)
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/notes:
     post:
       operationId: addOrderNote
@@ -4099,7 +4361,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/OrderList"
+                $ref: "#/components/schemas/OrderDuplicateCheck"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/order-duplicates:
@@ -4198,6 +4460,36 @@ paths:
           schema:
             type: string
             maxLength: 64
+        - name: q
+          in: query
+          required: false
+          description: >-
+            Mã phiếu TH…, mã đơn gốc hay đơn trả DH…, SĐT người nhận (đủ hoặc đuôi từ 4 số) hoặc tên khách. Người không
+            có order.read tìm bằng SĐT thì trang rỗng.
+          schema:
+            type: string
+            maxLength: 100
+        - name: createdFrom
+          in: query
+          required: false
+          description: Chỉ phiếu tạo từ thời điểm này
+          schema:
+            type: string
+            format: date-time
+        - name: createdTo
+          in: query
+          required: false
+          description: Chỉ phiếu tạo trước thời điểm này
+          schema:
+            type: string
+            format: date-time
+        - name: orderId
+          in: query
+          required: false
+          description: Chỉ phiếu có đơn gốc hay đơn trả là đơn này
+          schema:
+            type: string
+            format: uuid
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -9019,6 +9311,12 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: platform
+          in: query
+          required: false
+          description: Chỉ hội thoại của Page thuộc nền tảng này; không khớp pageId thì danh sách rỗng
+          schema:
+            $ref: "#/components/schemas/ChannelPlatform"
         - name: status
           in: query
           required: false
@@ -9166,7 +9464,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: sendMessage
-      summary: 'Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed (Task 156)'
+      summary: 'Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)'
       x-permission: conversation.reply
       parameters:
         - $ref: "#/components/parameters/ConversationID"
@@ -9184,6 +9482,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatMessage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/conversations/{id}/media:
+    post:
+      operationId: uploadConversationMedia
+      summary: 'Tải một ảnh, video thẳng lên kênh để gửi khách; CRM không lưu tệp (HC-5)'
+      description: |
+        Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa 500.000 byte; MP4, MOV tối đa
+        15.000.000 byte. Trả mediaId dùng ở sendMessage của chính hội thoại này tới expiresAt. Page chỉ xem → 409
+        channel_read_only; ngoài chính sách → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+        media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large; kênh từ chối tệp → 422
+        attachment_rejected; đang đủ 4 tệp hay kênh bận → 503 retry_later.
+      x-permission: conversation.reply
+      x-body-limit: 15000000
+      parameters:
+        - $ref: "#/components/parameters/ConversationID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Tệp đã lên kênh
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationMedia"
+        "503":
+          $ref: "#/components/responses/RetryLater"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/conversations/{id}/read:
@@ -9248,7 +9579,7 @@ paths:
   /api/v1/conversations/{id}/comment-replies:
     post:
       operationId: replyToComment
-      summary: 'Trả lời công khai một comment của khách (Task 158)'
+      summary: 'Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 158)'
       x-permission: conversation.reply
       parameters:
         - $ref: "#/components/parameters/ConversationID"
@@ -9271,7 +9602,7 @@ paths:
   /api/v1/conversations/{id}/private-replies:
     post:
       operationId: sendPrivateReply
-      summary: 'Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used) (Task 158)'
+      summary: 'Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used); hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158)'
       x-permission: conversation.reply
       parameters:
         - $ref: "#/components/parameters/ConversationID"
@@ -9473,7 +9804,7 @@ paths:
   /api/v1/messages/{id}/resend:
     post:
       operationId: resendMessage
-      summary: 'Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không rõ) (Task 157)'
+      summary: 'Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự nhận (Task 157)'
       x-permission: conversation.reply
       parameters:
         - $ref: "#/components/parameters/MessageID"
@@ -13558,6 +13889,14 @@ components:
         - unauthenticated
         - unsupported_media_type
         - version_conflict
+        # Đăng nhập bằng mật khẩu (PQ-7, ADR-53)
+        - login_failed
+        - login_required
+        # Tài khoản đăng nhập (PQ-8, ADR-53)
+        - password_policy
+        - username_missing
+        - username_taken
+        - wrong_password
         # Nhân viên và vai trò (M1-26, M1-56)
         - cannot_modify_self
         - email_taken
@@ -13635,6 +13974,7 @@ components:
         - order_not_deletable
         - order_discount_exceeds
         - order_locked_by_shipment
+        - phone_masked
         - qty_mismatch
         - query_too_short
         - return_not_allowed
@@ -13752,6 +14092,7 @@ components:
         - open_draft_exists
         - page_connected_elsewhere
         - page_not_accessible
+        - media_not_supported
         - private_reply_used
         - seller_mismatch
         - send_not_allowed
@@ -13882,7 +14223,7 @@ components:
           description: Chỉ có ở comment_claimed — mã đơn nháp của comment (M4, Task 172)
         drafts:
           type: array
-          description: Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172)
+          description: Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172); vắng khi mọi nháp đều ngoài giới hạn xem đơn của người gọi (PQ-5)
           items:
             $ref: "#/components/schemas/LiveDraftRef"
         name:
@@ -13987,15 +14328,84 @@ components:
           type: string
         scope:
           $ref: "#/components/schemas/Scope"
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+    LoginSessionList:
+      type: object
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/LoginSession"
+    LoginSession:
+      type: object
+      required: [id, current, createdAt, lastSeenAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        current:
+          type: boolean
+          description: Phiên của chính yêu cầu này
+        ip:
+          type: string
+          description: Địa chỉ lúc đăng nhập; không có khi máy chủ không biết
+        createdAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: Có thể trễ tối đa 5 phút
+        expiresAt:
+          type: string
+          format: date-time
     Me:
       type: object
+      description: 'username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner: máy chủ từ PQ-8 luôn trả'
       required: [userId, email, grants]
       properties:
+        authMode:
+          type: string
+          enum: [password]
+          description: Chỉ có khi máy chủ nhận đăng nhập bằng mật khẩu (STAFF_AUTH=password)
         userId:
           type: string
           format: uuid
         email:
           type: string
+        username:
+          type: string
+          description: Rỗng khi chưa có tên đăng nhập
+        displayName:
+          type: string
+        roleKey:
+          type: string
+          nullable: true
+          description: Nhóm quyền; null là chưa xếp nhóm
+        roleName:
+          type: string
+          nullable: true
+        hasOwnPermissions:
+          type: boolean
+          description: Có quyền riêng, không theo nhóm
+        warehouseIds:
+          type: array
+          nullable: true
+          description: Các kho được giao; null là toàn shop
+          items:
+            type: string
+            format: uuid
+        isOwner:
+          type: boolean
         grants:
           type: array
           description: Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn shop (ADR-50)
@@ -14052,6 +14462,10 @@ components:
           format: uuid
         email:
           type: string
+          description: Rỗng khi người này không có email
+        username:
+          type: string
+          description: 'Tên đăng nhập, chỉ có ở listStaff và khi đã đặt; câu trả lời của lệnh ghi không kèm (thân đó nằm trong khóa chống trùng)'
         displayName:
           type: string
         status:
@@ -14091,16 +14505,82 @@ components:
             $ref: "#/components/schemas/ScopeWarning"
     CreateStaffRequest:
       type: object
-      required: [email, displayName]
+      description: Độ dài và mẫu của username, password kiểm ở máy chủ, không khai ở đây để lỗi kiểm hợp đồng không mang giá trị
+      required: [displayName]
       properties:
         email:
           type: string
           minLength: 3
           maxLength: 254
+          description: Chỉ của thân cũ (không có password)
         displayName:
           type: string
           minLength: 1
           maxLength: 200
+        username:
+          type: string
+          description: '3 đến 50 ký tự a-z 0-9 . _ -, đổi về chữ thường; không đổi được về sau'
+        password:
+          type: string
+          format: password
+          description: 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+        roleKey:
+          type: string
+          maxLength: 64
+        warehouseIds:
+          type: array
+          nullable: true
+          maxItems: 100
+          description: Các kho được giao; null là toàn shop; thiếu trường hay mảng rỗng → 422
+          items:
+            type: string
+            format: uuid
+    ResetStaffPasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          description: 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+    MyAccount:
+      type: object
+      required: [username, displayName, email, phone]
+      properties:
+        username:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+          description: Rỗng khi chưa có
+        phone:
+          type: string
+          description: Dạng +84…; rỗng khi chưa có
+    UpdateMyAccountRequest:
+      type: object
+      required: [displayName, email, phone]
+      properties:
+        displayName:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 32
+    ChangeMyPasswordRequest:
+      type: object
+      required: [current, next]
+      properties:
+        current:
+          type: string
+          format: password
+        next:
+          type: string
+          format: password
+          description: 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
     SetStaffAccessRequest:
       type: object
       required: [roleKey, warehouseIds, version]
@@ -14305,6 +14785,47 @@ components:
         hasColumn:
           type: boolean
           description: Nhóm có cột trên bảng Phân quyền nhóm
+    # Số ngày không ràng ở đây: ngoài 1..3650 là 422 invalid_input của máy chủ.
+    ViewLimits:
+      type: object
+      required: [ownOrders, ownOrdersDays, byRole, salesAssignedOnly, openOtherOrders, version]
+      additionalProperties: false
+      properties:
+        ownOrders:
+          type: boolean
+          description: Mọi nhóm (trừ Chủ) chỉ thấy đơn do mình tạo
+        ownOrdersDays:
+          type: integer
+          format: int32
+          nullable: true
+          description: Chỉ thấy đơn trong n ngày gần nhất, tính cả hôm nay; null là không giới hạn ngày
+        byRole:
+          type: object
+          description: Bật riêng theo nhóm (khóa nhóm)
+          additionalProperties:
+            $ref: "#/components/schemas/ViewLimitRole"
+        salesAssignedOnly:
+          type: boolean
+          description: Nhóm Nhân viên bán hàng chỉ thấy đơn gắn cho mình
+        openOtherOrders:
+          type: boolean
+          description: Đọc được chi tiết đơn ngoài phạm vi, không sửa được
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+    ViewLimitRole:
+      type: object
+      required: ["on", days]
+      additionalProperties: false
+      properties:
+        "on":
+          type: boolean
+        days:
+          type: integer
+          format: int32
+          nullable: true
+          description: null là lấy ownOrdersDays
     SetRoleFunctionRequest:
       type: object
       required: ["on", version]
@@ -14561,7 +15082,7 @@ components:
       properties:
         taken:
           type: boolean
-          description: 'Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken'
+          description: 'Email hay tên đăng nhập đã có người dùng (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken, username_taken'
         displayName:
           type: string
           description: Tên hiển thị của tài khoản, chỉ khi tài khoản thuộc shop của người gọi
@@ -14843,7 +15364,15 @@ components:
           format: uuid
           description: >-
             Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422
-            source_order_not_found. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
+            source_order_not_found; người gọi không được xem đơn gốc cũng nhận đúng lỗi đó. Không lưu vào đơn, chỉ ghi nhật
+            ký thao tác. Không gửi shipAddress.phone mà khách vẫn là khách của đơn gốc → lấy SĐT người nhận của đơn gốc (PQ-6).
+        phoneFromOrderId:
+          type: string
+          format: uuid
+          description: >-
+            Đơn mà SĐT đang che trên màn được lấy ra (PQ-6): không gửi shipAddress.phone thì máy chủ lấy SĐT người nhận của đơn
+            này. Chỉ đi cùng customerId; đơn không có, của khách khác, hay người gọi không được xem → 422
+            source_order_not_found. Không lưu vào đơn.
         items:
           type: array
           minItems: 1
@@ -14867,7 +15396,7 @@ components:
                 $ref: "#/components/schemas/Money"
                 description: Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn chốt live gửi → 400
         shipAddress:
-          $ref: "#/components/schemas/ShipAddress"
+          $ref: "#/components/schemas/ShipAddressInput"
         shippingFee:
           $ref: "#/components/schemas/Money"
         orderDiscount:
@@ -14934,10 +15463,73 @@ components:
           minLength: 1
           maxLength: 16
           description: Mã xã/phường; M2 thêm
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+    ShipAddressInput:
+      type: object
+      additionalProperties: false
+      required: [name, line]
+      description: >-
+        Địa chỉ giao mà SĐT có thể bỏ trống khi người gõ chỉ thấy số đã che (PQ-6). Số có dấu * → 422 phone_masked.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          type: string
+          pattern: "^\\+?[0-9]{8,15}$"
+          description: >-
+            Bỏ trống ở updateOrder: giữ số của đơn, đơn chưa có số thì lấy như createOrder. Bỏ trống ở createOrder: lấy lần
+            lượt SĐT người nhận của copiedFromOrderId (khi khách không đổi), của phoneFromOrderId, rồi SĐT ở địa chỉ mặc định, địa chỉ
+            thêm gần nhất, SĐT của customerId. Không tìm ra số → 422 invalid_phone.
+        line:
+          type: string
+          minLength: 1
+          maxLength: 500
+        provinceCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã tỉnh (danh mục hai cấp, Task M2-04); M2 thêm
+        wardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã/phường; M2 thêm
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
     Order:
       type: object
       required: [id, code, status, customerId, subtotal, shippingFee, grandTotal, codAmount, items, createdAt]
       properties:
+        readOnly:
+          type: boolean
+          description: Đơn ngoài phạm vi xem của người gọi (giới hạn xem đơn), chỉ đọc; chỉ getOrder trả, vắng là không giới hạn
+        kind:
+          type: string
+          enum: [customer_return]
+          description: Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+        sourceOrderId:
+          type: string
+          format: uuid
+          description: Đơn gốc của đơn trả hàng
+        sourceOrderCode:
+          type: string
+        # Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+        collectAmount:
+          $ref: "#/components/schemas/SignedMoney"
+        returnOrders:
+          type: array
+          description: Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+          items:
+            $ref: "#/components/schemas/OrderRef"
         id:
           type: string
           format: uuid
@@ -14968,6 +15560,8 @@ components:
           type: integer
           format: int64
         label:
+          $ref: "#/components/schemas/OrderLabel"
+        labelBefore:
           $ref: "#/components/schemas/OrderLabel"
         pendingReason:
           $ref: "#/components/schemas/PendingReason"
@@ -15090,6 +15684,10 @@ components:
         thumbnail:
           $ref: "#/components/schemas/ProductCover"
           description: Ảnh món của dòng (ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu); chỉ getOrder điền, dòng không có ảnh thì bỏ (Task 593)
+        weightGrams:
+          type: integer
+          format: int32
+          description: Khối lượng một cái, gram (bảng sản phẩm ở tab In và đóng gói); chỉ getOrder điền, biến thể chưa nhập khối lượng thì bỏ
     CreateShipmentRequest:
       type: object
       required: [carrierAccountId]
@@ -18423,6 +19021,14 @@ components:
         saleStatus:
           $ref: "#/components/schemas/ProductStatus"
           description: Trạng thái bán của mẫu; mẫu Mới hay Đang bán mà sellable sai là biến thể Ngừng bán
+        thumbnail:
+          allOf:
+            - $ref: "#/components/schemas/ProductCover"
+          description: Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu chưa có ảnh
+        available:
+          type: integer
+          format: int64
+          description: Có thể bán ở kho warehouseId, có thể âm; vắng khi không gửi kho hay không có quyền xem kho
     ClassName:
       type: string
       minLength: 1
@@ -19586,6 +20192,40 @@ components:
           type: string
           minLength: 1
           maxLength: 16
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+    AddressPatch:
+      type: object
+      additionalProperties: false
+      required: [name, line, provinceCode, wardCode]
+      description: Địa chỉ sửa của khách; không gửi phone là giữ số cũ (PQ-6), số có dấu * → 422 phone_masked
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          $ref: "#/components/schemas/PhoneInput"
+        line:
+          type: string
+          minLength: 1
+          maxLength: 500
+        provinceCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+        wardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
     Address:
       type: object
       required: [name, phone, line]
@@ -19604,6 +20244,8 @@ components:
           type: string
         wardName:
           type: string
+        oldArea:
+          $ref: "#/components/schemas/OldArea"
     Actor:
       type: object
       required: [id, name]
@@ -19639,7 +20281,7 @@ components:
           type: string
           description: >-
             Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge,
-            merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return.
+            merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn.
         refId:
           type: string
           format: uuid
@@ -20039,7 +20681,7 @@ components:
           type: integer
           format: int64
         address:
-          $ref: "#/components/schemas/AddressInput"
+          $ref: "#/components/schemas/AddressPatch"
         isDefault:
           type: boolean
     AdminUnit:
@@ -20063,6 +20705,56 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AdminUnit"
+    OldAdminUnitList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OldAdminUnit"
+    OldAdminUnit:
+      type: object
+      required: [code, name, newAreas]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        newAreas:
+          type: array
+          description: Các xã hiện hành nhận xã cũ này (nhiều hơn một khi xã cũ bị tách); rỗng với tỉnh, quận, huyện
+          items:
+            $ref: "#/components/schemas/NewArea"
+    NewArea:
+      type: object
+      required: [provinceCode, provinceName, wardCode, wardName]
+      properties:
+        provinceCode:
+          type: string
+        provinceName:
+          type: string
+        wardCode:
+          type: string
+        wardName:
+          type: string
+    OldArea:
+      type: object
+      required: [wardCode, wardName, districtCode, districtName, provinceCode, provinceName]
+      description: Nơi theo địa giới trước 01/07/2025 mà khách đọc
+      properties:
+        wardCode:
+          type: string
+        wardName:
+          type: string
+        districtCode:
+          type: string
+        districtName:
+          type: string
+        provinceCode:
+          type: string
+        provinceName:
+          type: string
     MergeCandidate:
       type: object
       required: [rootId, code, fullName, matchedPhones, stats]
@@ -20414,13 +21106,15 @@ components:
         shippingFee:
           $ref: "#/components/schemas/Money"
         shipAddress:
-          $ref: "#/components/schemas/ShipAddress"
+          $ref: "#/components/schemas/ShipAddressInput"
         carrierNote:
           type: string
           maxLength: 500
         careBy:
           type: string
           format: uuid
+          nullable: true
+          description: Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên
         trafficSourceId:
           type: string
           format: uuid
@@ -20479,6 +21173,24 @@ components:
       type: object
       required: [id, code, label, status, customerId, customerName, grandTotal, codAmount, itemCount, createdAt, duplicateSuspect]
       properties:
+        kind:
+          type: string
+          enum: [customer_return]
+          description: Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+        sourceOrderId:
+          type: string
+          format: uuid
+          description: Đơn gốc của đơn trả hàng
+        sourceOrderCode:
+          type: string
+        # Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+        collectAmount:
+          $ref: "#/components/schemas/SignedMoney"
+        returnOrders:
+          type: array
+          description: Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+          items:
+            $ref: "#/components/schemas/OrderRef"
         id:
           type: string
           format: uuid
@@ -20607,6 +21319,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderListItem"
+    OrderDuplicateCheck:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderListItem"
+        hiddenCount:
+          type: integer
+          format: int32
+          description: Số đơn có thể trùng nằm ngoài giới hạn xem đơn của người gọi (không trả mã); vắng khi không có
     DeletedOrderList:
       type: object
       required: [items]
@@ -20730,6 +21454,30 @@ components:
           type: integer
           format: int32
           description: Số món thiếu khi kho nhận; chỉ có sau khi nhận
+        name:
+          type: string
+          description: Tên món lúc mua
+        sku:
+          type: string
+        # Đơn giá lúc mua
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+        # Phần giảm của dòng đơn chia theo số trả
+        discount:
+          $ref: "#/components/schemas/Money"
+        thumbnail:
+          allOf:
+            - $ref: "#/components/schemas/ProductCover"
+          description: Ảnh món; chỉ listReturns, getReturn điền, vắng khi mẫu chưa có ảnh
+    OrderRef:
+      type: object
+      required: [id, code]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
     Return:
       type: object
       required: [id, code, orderId, kind, status, refundAmount, items, createdAt, version]
@@ -20757,6 +21505,27 @@ components:
           type: string
         refundAmount:
           $ref: "#/components/schemas/Money"
+        # Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của từng dòng là tiền hàng
+        returnFee:
+          $ref: "#/components/schemas/Money"
+        returnOrderId:
+          type: string
+          format: uuid
+          description: Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi, phiếu hoàn của hãng
+        returnOrderCode:
+          type: string
+        orderCode:
+          type: string
+          description: Mã đơn gốc
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+          description: SĐT người nhận của đơn gốc; chỉ listReturns, getReturn điền, vắng khi người gọi không có order.read
+        createdBy:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          description: Người tạo phiếu; chỉ listReturns, getReturn điền, vắng khi hệ thống tạo
         replacementOrderId:
           type: string
           format: uuid
@@ -20811,6 +21580,12 @@ components:
         reason:
           type: string
           maxLength: 500
+        # Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là 0
+        returnFee:
+          $ref: "#/components/schemas/Money"
+        # Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là tiền hàng trừ phí
+        refundAmount:
+          $ref: "#/components/schemas/Money"
         replacement:
           type: object
           additionalProperties: false
@@ -22102,13 +22877,28 @@ components:
     RequestShippingQuotesRequest:
       type: object
       additionalProperties: false
-      description: Mọi trường tùy chọn; bỏ trống carrierAccountIds = mọi tài khoản active báo phí được của kho đơn
+      description: Mọi trường tùy chọn; bỏ trống carrierAccountIds = mọi tài khoản active báo phí được của kho đơn. Cân nặng, kích thước, tùy chọn phải đúng số sẽ gửi ở tạo vận đơn, khác thì 409 quote_stale
       properties:
         weightGrams:
           type: integer
           format: int32
           minimum: 1
           maximum: 1000000
+        lengthCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        widthCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        heightCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
         declaredValue:
           $ref: "#/components/schemas/Money"
         options:
@@ -25587,6 +26377,10 @@ components:
       type: string
       description: read_only = chỉ xem (mặc định khi kết nối, mọi thao tác ra ngoài bị từ chối), enabled = gửi thật
       enum: [read_only, enabled]
+    ChannelPlatform:
+      type: string
+      description: Nền tảng gốc của Page (page Pancake đọc theo tiền tố mã page)
+      enum: [facebook, zalo, zalo_personal, tiktok, instagram, shopee, other]
     ChannelAccount:
       type: object
       required: [id, channel, externalId, name, status, sendMode, humanAgentEnabled, subscribedFields, version]
@@ -25597,6 +26391,8 @@ components:
         channel:
           type: string
           description: Khóa adapter của kênh (facebook)
+        platform:
+          $ref: "#/components/schemas/ChannelPlatform"
         externalId:
           type: string
           description: Mã Page trên Meta (công khai)
@@ -25649,6 +26445,9 @@ components:
         humanAgent:
           type: boolean
           description: Thẻ nhân viên (Human Agent)
+        mediaUpload:
+          type: boolean
+          description: Tải ảnh, video thẳng lên kênh để gửi (uploadConversationMedia)
     ChannelAccountList:
       type: object
       required: [items]
@@ -25837,6 +26636,10 @@ components:
           format: uuid
           description: >-
             Ảnh bài đã chép về CRM (Task 501); đường dẫn 5 phút lấy bằng getAttachmentUrl của hội thoại comment trên bài
+        imageUrl:
+          type: string
+          format: uri
+          description: Link ảnh bài trên máy chủ của kênh, khi kênh không cho chép tệp về CRM (Pancake, HC-4)
     PagePost:
       type: object
       required: [id, externalId, kind]
@@ -25996,8 +26799,11 @@ components:
         version:
           type: integer
           format: int64
+        label:
+          $ref: "#/components/schemas/OrderLabel"
     ChatCustomerCardInfo:
       type: object
+      description: Người gọi thiếu customer.read thì không có phones, lastOrderAt và mọi chỉ số bằng 0
       required: [id, rootId, name, nameSource, doNotContact, orderCount, deliveredCount, returnedCount, returnRateBp, totalSpent]
       properties:
         id:
@@ -26038,10 +26844,16 @@ components:
           format: date-time
     ConversationCustomerCard:
       type: object
-      required: [customer, recentOrders, openDrafts]
+      description: Người gọi thiếu order.read thì unconfirmedOrders, recentOrders, openDrafts rỗng
+      required: [customer, unconfirmedOrders, recentOrders, openDrafts]
       properties:
         customer:
           $ref: "#/components/schemas/ChatCustomerCardInfo"
+        unconfirmedOrders:
+          type: array
+          description: Đơn chưa xác nhận (status new), mới nhất trước, mỗi đơn có label; recentOrders không lặp lại các đơn này
+          items:
+            $ref: "#/components/schemas/ChatOrderRef"
         recentOrders:
           type: array
           items:
@@ -26201,7 +27013,7 @@ components:
           type: string
     SendMessageRequest:
       type: object
-      description: Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng)
+      description: Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng), mediaId (tệp của uploadConversationMedia)
       properties:
         text:
           type: string
@@ -26210,8 +27022,25 @@ components:
         attachmentFileId:
           type: string
           format: uuid
+        mediaId:
+          type: string
+          format: uuid
         humanAgent:
           type: boolean
+    ConversationMedia:
+      type: object
+      required: [mediaId, kind, expiresAt]
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [image, video]
+        expiresAt:
+          type: string
+          format: date-time
+          description: Quá mốc này thì tin gửi bằng mediaId lỗi media_expired, phải tải lại tệp
     MarkConversationReadRequest:
       type: object
       required: [upToMessageId]
@@ -26999,8 +27828,10 @@ components:
         orderId:
           type: string
           format: uuid
+          description: Toàn số 0 khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5); comment vẫn là đã chốt
         orderCode:
           type: string
+          description: Rỗng khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5)
     LiveComment:
       type: object
       required: [messageId, conversationId, customer, text, sentAt, hasPhone, isHidden, privateReply, customerHasOpenDraft]
@@ -27967,7 +28798,7 @@ components:
     SalesRevenueRow:
       type: object
       description: 'Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read'
-      required: [key, placed, delivered, discount, revenue]
+      required: [key, placed, delivered, discount, revenue, returnFee]
       properties:
         key:
           type: string
@@ -27986,12 +28817,15 @@ components:
           description: delivered trừ discount
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
+        # Phí trả hàng của phiếu khách trả kho nhận trong kỳ; nhận thiếu món thì tính theo phần đã về
+        returnFee:
+          $ref: "#/components/schemas/Money"
         cost:
           description: Giá vốn lúc giao của các dòng có Giá vốn
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
         profit:
-          description: 'Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không vào đây'
+          description: 'Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu Giá vốn không vào đây'
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
         missingCost:
@@ -28411,8 +29245,9 @@ components:
       description: |
         Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
         careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
-        status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã,
-        ngày, khóa lọc; trường lạ hay sai → 400 bad_params.
+        status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders, phoneMasked).
+        Chỉ mã, ngày, khóa lọc; trường lạ hay sai → 400 bad_params. phoneMasked: true là cột SĐT chỉ có 4 số cuối; máy chủ tự
+        đặt khi người tạo thiếu customer.phone.read (PQ-6).
     CreateReportRunRequest:
       type: object
       required: [report, format, params]

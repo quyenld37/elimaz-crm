@@ -36,7 +36,7 @@ export function visibleReports(can: (permission: string) => boolean): ReportGrou
   })).filter((g) => g.items.length > 0);
 }
 
-export type MoneyField = "placed" | "delivered" | "discount" | "revenue" | "cost" | "profit";
+export type MoneyField = "placed" | "delivered" | "discount" | "revenue" | "returnFee" | "cost" | "profit";
 
 /** Dòng "Tỷ lệ / Tổng" của báo cáo Doanh thu: mọi cột chia cho Đơn thành công. */
 export function shareOfTotal(total: SalesRevenueRow): Record<MoneyField, number | null> {
@@ -49,6 +49,7 @@ export function shareOfTotal(total: SalesRevenueRow): Record<MoneyField, number 
     delivered: of("delivered"),
     discount: of("discount"),
     revenue: of("revenue"),
+    returnFee: of("returnFee"),
     cost: of("cost"),
     profit: of("profit"),
   };
@@ -77,6 +78,7 @@ export function fillRevenue(
         delivered: 0,
         discount: 0,
         revenue: 0,
+        returnFee: 0,
         cost: 0,
         profit: 0,
         missingCost: 0,

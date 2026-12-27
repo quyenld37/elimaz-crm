@@ -22,7 +22,7 @@ func TestCustomerMergeAPI(t *testing.T) {
 	t.Parallel()
 	e := newCustomerAPIEnv(t)
 	merger := e.staff.User(t, e.tenant, customerMerger, "active")
-	e.staff.Grant(t, e.tenant, merger, []string{"customer.read", "customer.merge"}, "all", "")
+	e.staff.Grant(t, e.tenant, merger, []string{"customer.read", "customer.merge", "customer.phone.read"}, "all", "")
 	newCustomer := func(name, phone string) string {
 		body := fmt.Sprintf(`{"fullName":%q}`, name)
 		if phone != "" {

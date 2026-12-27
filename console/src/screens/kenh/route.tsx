@@ -3,6 +3,8 @@
 // của Task 174 (kenh/route.test.tsx). API đọc của các màn cần conversation.read (alsoRequires).
 import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { ChannelList } from "./ChannelList";
+import { InboxSettings } from "./InboxSettings";
 
 const SETTINGS_TABS = ["/settings/pages/:pageId", "/settings/tags", "/settings/templates"];
 
@@ -13,9 +15,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Hộp chat",
     permission: "channel.manage",
     alsoRequires: ["conversation.read"],
-    also: ["/settings/channels/facebook/callback"],
     order: 40,
-    element: <DangLamLai />,
+    element: <ChannelList />,
   },
   {
     path: "/settings/inbox",
@@ -25,17 +26,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["conversation.read"],
     also: SETTINGS_TABS,
     order: 50,
-    element: <DangLamLai />,
-  },
-  {
-    path: "/settings/channels/facebook/callback",
-    label: "Kết nối Page Facebook",
-    group: "Hộp chat",
-    permission: "channel.manage",
-    alsoRequires: ["conversation.read"],
-    hidden: true,
-    order: 930,
-    element: <DangLamLai />,
+    element: <InboxSettings />,
   },
   {
     path: "/settings/pages/:pageId",
@@ -55,7 +46,7 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["conversation.read"],
     hidden: true,
     order: 950,
-    element: <DangLamLai />,
+    element: <InboxSettings />,
   },
   {
     path: "/settings/templates",
@@ -65,6 +56,6 @@ export const screens: readonly ScreenRoute[] = [
     alsoRequires: ["conversation.read"],
     hidden: true,
     order: 960,
-    element: <DangLamLai />,
+    element: <InboxSettings />,
   },
 ];

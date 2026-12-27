@@ -226,6 +226,15 @@ type Handler interface {
 	//
 	// POST /api/v1/affiliates/{id}/code
 	ChangeAffiliateCode(ctx context.Context, req *ChangeCodeRequest, params ChangeAffiliateCodeParams) (ChangeAffiliateCodeRes, error)
+	// ChangeMyPassword implements changeMyPassword operation.
+	//
+	// Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính
+	// vào giới hạn gõ sai như lúc đăng nhập; quá giới hạn → 429 rate_limited kèm
+	// Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422
+	// password_policy, không tính.
+	//
+	// PUT /api/v1/me/password
+	ChangeMyPassword(ctx context.Context, req *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (ChangeMyPasswordRes, error)
 	// CheckCarrierAccount implements checkCarrierAccount operation.
 	//
 	// Kiểm kết nối với hãng (việc nền; kết quả active hoặc auth_failed) (Task M3-09).
@@ -260,6 +269,13 @@ type Handler interface {
 	//
 	// GET /api/v1/identity/users/email-check
 	CheckStaffEmail(ctx context.Context, params CheckStaffEmailParams) (CheckStaffEmailRes, error)
+	// CheckStaffUsername implements checkStaffUsername operation.
+	//
+	// Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản,
+	// PQ-8); tên người chỉ trả khi thuộc shop này.
+	//
+	// GET /api/v1/identity/users/username-check
+	CheckStaffUsername(ctx context.Context, params CheckStaffUsernameParams) (CheckStaffUsernameRes, error)
 	// ClaimConversation implements claimConversation operation.
 	//
 	// Nhận hội thoại về mình; người khác đang nhận → 409 already_assigned (Task 160).
@@ -275,6 +291,13 @@ type Handler interface {
 	//
 	// POST /api/v1/live-comments/{id}/claim
 	ClaimLiveComment(ctx context.Context, req *ClaimLiveCommentRequest, params ClaimLiveCommentParams) (ClaimLiveCommentRes, error)
+	// ClaimOrder implements claimOrder operation.
+	//
+	// Ghi "nhận đơn" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người
+	// mỗi đơn một lần, lần sau không ghi thêm.
+	//
+	// POST /api/v1/orders/{id}/claim
+	ClaimOrder(ctx context.Context, params ClaimOrderParams) (ClaimOrderRes, error)
 	// ClearStaffPermissions implements clearStaffPermissions operation.
 	//
 	// Bỏ quyền riêng, về theo nhóm (chưa xếp nhóm thì không còn quyền nào); luật như
@@ -720,7 +743,11 @@ type Handler interface {
 	CreateShipment(ctx context.Context, req *CreateShipmentRequest, params CreateShipmentParams) (CreateShipmentRes, error)
 	// CreateStaff implements createStaff operation.
 	//
-	// Tạo nhân viên mới (chưa có vai trò nào).
+	// Thân có password (PQ-8, ADR-53): tạo người, tên đăng nhập, mật khẩu, nhóm và kho
+	// trong một lần; cần đủ username, password, roleKey, warehouseIds (null là toàn shop),
+	// không gửi email. Thiếu hay sai → 422 invalid_input; trùng tên → 409 username_taken; mật
+	// khẩu không đạt → 422 password_policy. Thân cũ chỉ có email, displayName còn nhận
+	// tới khi bỏ chế độ đăng nhập access: tạo người chưa xếp nhóm.
 	//
 	// POST /api/v1/identity/users
 	CreateStaff(ctx context.Context, req *CreateStaffRequest, params CreateStaffParams) (CreateStaffRes, error)
@@ -1319,6 +1346,12 @@ type Handler interface {
 	//
 	// GET /api/v1/me
 	GetMe(ctx context.Context) (GetMeRes, error)
+	// GetMyAccount implements getMyAccount operation.
+	//
+	// Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404).
+	//
+	// GET /api/v1/me/account
+	GetMyAccount(ctx context.Context) (GetMyAccountRes, error)
 	// GetOpeningStocktake implements getOpeningStocktake operation.
 	//
 	// Một phiên kiểm kho mở sổ: số dòng phải đếm, đã đếm, số đơn vị (màn
@@ -1600,6 +1633,12 @@ type Handler interface {
 	//
 	// GET /api/v1/todo
 	GetTodo(ctx context.Context) (GetTodoRes, error)
+	// GetViewLimits implements getViewLimits operation.
+	//
+	// Giới hạn xem đơn của shop; chưa lưu lần nào thì mọi công tắc tắt, version 0.
+	//
+	// GET /api/v1/identity/view-limits
+	GetViewLimits(ctx context.Context) (GetViewLimitsRes, error)
 	// GetWarehousePickup implements getWarehousePickup operation.
 	//
 	// Địa chỉ lấy hàng đang lưu của kho và version để ghi (chưa ghi lần nào: chỉ
@@ -2103,6 +2142,19 @@ type Handler interface {
 	//
 	// GET /api/v1/me/reminders
 	ListMyReminders(ctx context.Context, params ListMyRemindersParams) (ListMyRemindersRes, error)
+	// ListMySessions implements listMySessions operation.
+	//
+	// Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước.
+	//
+	// GET /api/v1/auth/sessions
+	ListMySessions(ctx context.Context) (ListMySessionsRes, error)
+	// ListOldAdminUnits implements listOldAdminUnits operation.
+	//
+	// Theo mã, trả đủ, không phân trang. parent không có trong danh mục cũ → items rỗng.
+	// Chỉ cần đăng nhập, như listAdminUnits: form khách và form đơn đều cần.
+	//
+	// GET /api/v1/old-admin-units
+	ListOldAdminUnits(ctx context.Context, params ListOldAdminUnitsParams) (ListOldAdminUnitsRes, error)
 	// ListOpeningStocktakes implements listOpeningStocktakes operation.
 	//
 	// Phiên kiểm kho mở sổ của các kho được giao, kèm số dòng phải đếm, đã đếm
@@ -2394,11 +2446,26 @@ type Handler interface {
 	ListWebCampaigns(ctx context.Context, params ListWebCampaignsParams) (ListWebCampaignsRes, error)
 	// LockStaff implements lockStaff operation.
 	//
-	// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
-	// mình).
+	// Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ,
+	// kể cả bởi Chủ khác; không tự khóa mình).
 	//
 	// POST /api/v1/identity/users/{id}/lock
 	LockStaff(ctx context.Context, params LockStaffParams) (LockStaffRes, error)
+	// Login implements login operation.
+	//
+	// Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai
+	// mật khẩu, đang khóa) cùng một câu 401 login_failed. Quá nhiều lần sai từ một
+	// địa chỉ: 429 rate_limited kèm Retry-After. Hai ô không khai độ dài hay mẫu, để
+	// lớp kiểm hợp đồng không trả lỗi khác 401.
+	//
+	// POST /api/v1/auth/login
+	Login(ctx context.Context, req *LoginRequest) (LoginRes, error)
+	// Logout implements logout operation.
+	//
+	// Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen).
+	//
+	// POST /api/v1/auth/logout
+	Logout(ctx context.Context, params LogoutParams) (LogoutRes, error)
 	// MarkAffiliatePayoutFailed implements markAffiliatePayoutFailed operation.
 	//
 	// Ghi khoản chuyển không thành; dòng sổ về kỳ sau.
@@ -2562,6 +2629,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/settings/shop
 	PutShopProfile(ctx context.Context, req *PutShopProfileRequest, params PutShopProfileParams) (PutShopProfileRes, error)
+	// PutViewLimits implements putViewLimits operation.
+	//
+	// Thay cả giới hạn xem đơn; version cũ → 409 version_conflict; số ngày ngoài 1..3650
+	// → 422 invalid_input.
+	//
+	// PUT /api/v1/identity/view-limits
+	PutViewLimits(ctx context.Context, req *ViewLimits, params PutViewLimitsParams) (PutViewLimitsRes, error)
 	// ReceiveReturn implements receiveReturn operation.
 	//
 	// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
@@ -2713,7 +2787,8 @@ type Handler interface {
 	ReplyOrderRequest(ctx context.Context, req *ReplyOrderRequestRequest, params ReplyOrderRequestParams) (ReplyOrderRequestRes, error)
 	// ReplyToComment implements replyToComment operation.
 	//
-	// Trả lời công khai một comment của khách (Task 158).
+	// Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người
+	// gửi tự nhận (Task 158).
 	//
 	// POST /api/v1/conversations/{id}/comment-replies
 	ReplyToComment(ctx context.Context, req *ReplyToCommentRequest, params ReplyToCommentParams) (ReplyToCommentRes, error)
@@ -2754,7 +2829,8 @@ type Handler interface {
 	// ResendMessage implements resendMessage operation.
 	//
 	// Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không
-	// rõ) (Task 157).
+	// rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự
+	// nhận (Task 157).
 	//
 	// POST /api/v1/messages/{id}/resend
 	ResendMessage(ctx context.Context, params ResendMessageParams) (ResendMessageRes, error)
@@ -2781,6 +2857,16 @@ type Handler interface {
 	//
 	// POST /api/v1/identity/permission-matrix/reset
 	ResetPermissionMatrix(ctx context.Context, params ResetPermissionMatrixParams) (ResetPermissionMatrixRes, error)
+	// ResetStaffPassword implements resetStaffPassword operation.
+	//
+	// Không đặt cho tài khoản chủ (409 owner_role_locked), cho chính mình (403
+	// cannot_modify_self) hay người có quyền, kho mình không có (403 grant_exceeds_actor).
+	// Người chưa có tên đăng nhập → 409 username_missing. Mật khẩu không đạt → 422
+	// password_policy. Khai độ dài ở mô tả, không ở schema, để lỗi kiểm hợp đồng
+	// không mang giá trị.
+	//
+	// PUT /api/v1/identity/staff/{id}/password
+	ResetStaffPassword(ctx context.Context, req *ResetStaffPasswordRequest, params ResetStaffPasswordParams) (ResetStaffPasswordRes, error)
 	// ResolveAddressChange implements resolveAddressChange operation.
 	//
 	// Nhân viên xác nhận kết quả đổi địa chỉ (yêu cầu manual, sent hoặc unknown)
@@ -2864,6 +2950,12 @@ type Handler interface {
 	//
 	// POST /api/v1/affiliate-attributions/{id}/review
 	ReviewAffiliateAttribution(ctx context.Context, req *ReviewAttributionRequest, params ReviewAffiliateAttributionParams) (ReviewAffiliateAttributionRes, error)
+	// RevokeMySession implements revokeMySession operation.
+	//
+	// Đóng một phiên của chính người gọi (phiên của người khác trả 404).
+	//
+	// DELETE /api/v1/auth/sessions/{sessionId}
+	RevokeMySession(ctx context.Context, params RevokeMySessionParams) (RevokeMySessionRes, error)
 	// RevokeServiceKey implements revokeServiceKey operation.
 	//
 	// Thu hồi khóa dịch vụ (yêu cầu kế tiếp dùng khóa nhận 401 trong vài giây).
@@ -2969,15 +3061,16 @@ type Handler interface {
 	SearchVariants(ctx context.Context, params SearchVariantsParams) (SearchVariantsRes, error)
 	// SendMessage implements sendMessage operation.
 	//
-	// Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-	// chính sách → 409 send_not_allowed (Task 156).
+	// Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem →
+	// 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ
+	// trách → người gửi tự nhận (Task 156).
 	//
 	// POST /api/v1/conversations/{id}/messages
 	SendMessage(ctx context.Context, req *SendMessageRequest, params SendMessageParams) (SendMessageRes, error)
 	// SendPrivateReply implements sendPrivateReply operation.
 	//
-	// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used)
-	// (Task 158).
+	// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used);
+	// hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158).
 	//
 	// POST /api/v1/conversations/{id}/private-replies
 	SendPrivateReply(ctx context.Context, req *SendPrivateReplyRequest, params SendPrivateReplyParams) (SendPrivateReplyRes, error)
@@ -3353,6 +3446,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/fulfillment-settings
 	UpdateFulfillmentSettings(ctx context.Context, req *UpdateFulfillmentSettingsRequest, params UpdateFulfillmentSettingsParams) (UpdateFulfillmentSettingsRes, error)
+	// UpdateMyAccount implements updateMyAccount operation.
+	//
+	// Email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422
+	// invalid_input; SĐT sai → 422 invalid_phone; email đã có người dùng → 409 email_taken.
+	//
+	// PUT /api/v1/me/account
+	UpdateMyAccount(ctx context.Context, req *UpdateMyAccountRequest, params UpdateMyAccountParams) (UpdateMyAccountRes, error)
 	// UpdateOrder implements updateOrder operation.
 	//
 	// Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
@@ -3417,6 +3517,18 @@ type Handler interface {
 	//
 	// PATCH /api/v1/catalog/variants/{id}
 	UpdateVariant(ctx context.Context, req *UpdateVariantRequest, params UpdateVariantParams) (UpdateVariantRes, error)
+	// UploadConversationMedia implements uploadConversationMedia operation.
+	//
+	// Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa
+	// 500.000 byte; MP4, MOV tối đa 15.000.000 byte. Trả mediaId dùng ở sendMessage của chính
+	// hội thoại này tới expiresAt. Page chỉ xem → 409 channel_read_only; ngoài chính sách
+	// → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+	// media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large;
+	// kênh từ chối tệp → 422 attachment_rejected; đang đủ 4 tệp hay kênh bận → 503
+	// retry_later.
+	//
+	// POST /api/v1/conversations/{id}/media
+	UploadConversationMedia(ctx context.Context, req UploadConversationMediaReq, params UploadConversationMediaParams) (UploadConversationMediaRes, error)
 	// VerifyAffiliateIdentity implements verifyAffiliateIdentity operation.
 	//
 	// Ghi đã xác thực danh tính CTV (cách, ghi chú không chứa số giấy tờ).

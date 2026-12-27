@@ -12,13 +12,14 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
 - **Mỗi người một nhóm** (PQ-3, ADR-50): một nhóm, một danh sách kho (trống là toàn shop), và quyền riêng nếu có (thay
   cho quyền của nhóm). Quyền hiệu lực tính ở một chỗ, view `identity.staff_permissions_v`. Mục "Nhóm quyền" ở dưới.
 - **Danh sách kho** chỉ thu hẹp quyền loại `theo đích: warehouse` và kho được lên đơn (`order.create`). Quyền loại `none`,
-  `toàn shop` và `theo đích: page` của người có giới hạn kho vẫn đủ như người toàn shop.
+  `toàn shop` và `theo đích: page` của người có giới hạn kho vẫn đủ như người toàn shop. Riêng đơn hàng: có `order.read`
+  vẫn chỉ thấy đơn của các kho được giao (mục "Giới hạn xem đơn").
 - **Loại phạm vi** `none`: quyền không gắn với đích. `theo đích: <loại>`: có ở mọi đích, hay chỉ ở các đích của người đó
   (một kho, một Page). Giới hạn Page chỉ còn ở người chuyển từ mô hình cũ; xếp nhóm là về mọi Page.
 - **Loại phạm vi** `toàn shop` (quyền quản trị, Task 315 lượt 2): chỉ có hiệu lực ở phạm vi `all`. Từ PQ-3 mọi nhóm đều
   cho quyền này ở `all`, nên cảnh báo `admin_needs_shop_scope` không còn gặp; `StaffMember.warnings` và `Me.warnings` còn
   trong hợp đồng, luôn rỗng.
-- Quyền quản trị (loại `toàn shop`) hiện có: `identity.users.manage`, `identity.roles.manage`, `platform.jobs.manage`,
+- Quyền quản trị (loại `toàn shop`) hiện có: `identity.users.manage`, `identity.roles.manage`, `identity.view_limits.manage` (PQ-5), `platform.jobs.manage`,
   `platform.health.read`, `platform.files.manage`, `audit.read`; chính sách toàn shop của M2: `order.settings.manage`,
   `order.source.manage` (PQ-2), `promotion.manage`; của M3: `fulfillment.carrier_accounts.manage`, `fulfillment.settings.manage`; của M5:
   `identity.service_keys.manage`, `order.web_intake.manage`, `content.read`, `content.manage`, `promotion.flash.manage`;
@@ -47,9 +48,13 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
   hồ sơ khách nên chỉ trả khi có thêm `customer.detail` (từ PQ-1, trước là `customer.read`) và `order.update`.
 - **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.detail` (route) và
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
+- **Thẻ khách cạnh khung chat** (HC-2): `GET /api/v1/conversations/{id}/customer-card` cần `conversation.read` (route),
+  nhưng SĐT, chỉ số mua và gợi ý gộp chỉ có khi có thêm `customer.read` (thiếu: không SĐT, chỉ số bằng 0), ba khối đơn
+  chỉ có khi có thêm `order.read` (thiếu: danh sách rỗng) và chỉ gồm đơn trong
+  giới hạn xem đơn (`ord.order_visible`, PQ-5). Mã: `CustomerCard` (`internal/modules/conversation`).
 - Không cần quyền nào, chỉ cần đăng nhập và tài khoản không bị khóa (`x-authenticated`, Task 315): `GET /api/v1/me`;
   từ Cài đặt CD-1 thêm dữ liệu danh mục không nhạy cảm mà form đơn, Cài đặt chung và phiếu in đều cần:
-  `GET /api/v1/admin-units` (tỉnh, xã) và `GET /api/v1/settings/shop` (thông tin shop); từ CD-3 thêm
+  `GET /api/v1/admin-units` (tỉnh, xã), `GET /api/v1/old-admin-units` (địa giới cũ) và `GET /api/v1/settings/shop` (thông tin shop); từ CD-3 thêm
   `GET /api/v1/settings/print-templates` (mẫu in đang dùng: ai in phiếu cũng cần, không có dữ liệu khách); từ PQ-1
   thêm `GET /api/v1/traffic-sources` (nguồn đơn).
 - **Tách khóa Đơn hàng, Khách hàng, Báo cáo** (PQ-1, migration `0824`): vai trò đang có khóa cũ nhận khóa mới tách ra
@@ -72,6 +77,24 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
 - **Tên vai trò cũ** (`manager`, `sale`, `warehouse`, `accountant`, `affiliate_manager`, tự định nghĩa) trong các mục trên
   là của trước PQ-3; các vai trò đó đã lưu trữ.
 
+## Che SĐT khách
+
+PQ-6, khóa `customer.phone.read`. Thiếu khóa thì mọi câu trả lời của API nhân viên chỉ có `******` và 4 số cuối (số dưới 8
+chữ số: `******`). Mã: `phoneGate`, `maskPhone` trong `internal/httpapi/phone_mask.go`.
+
+- **Che theo tên trường, mặc định là che**: trường có chữ `phone`, danh tính khách loại SĐT, ô liên hệ của góp ý. Route mới
+  có SĐT được che ngay; `TestPhoneMask_EveryReadRoute` đỏ tới khi route đó có dữ liệu thử.
+- **Không che**: SĐT của shop, nhà cung cấp, kho, cộng tác viên (`phoneExempt`, kèm lý do); chữ khách tự gõ trong tin nhắn,
+  bình luận, góp ý, ghi chú; API của website; việc nền; tệp nhãn do hãng in.
+- **Chỉ che khi trả lời**: khớp khách, tìm đơn trùng, gửi hãng vẫn dùng số đủ. Kết quả lưu theo khóa chống trùng cũng là số
+  đủ, che theo quyền của lần gọi lại.
+- **Tệp**: danh sách khách (Excel), khách sinh nhật (CSV) che cột SĐT. Tệp Excel đủ số thì người không có khóa không tải được.
+- **Tìm**: người thiếu khóa chỉ tìm được bằng đủ số hoặc đúng 4 số cuối; phần khác → 422 `query_too_short`.
+- **Ghi**: SĐT có dấu `*` → 422 `phone_masked`, với mọi người. Không gửi `phone` khi sửa đơn, sửa địa chỉ khách là giữ số cũ;
+  khi tạo đơn, máy chủ lấy số từ đơn được chỉ rồi tới khách (`order.PhoneSource`).
+- **Lúc đưa lên**: migration 0850 cấp khóa cho người đang có quyền riêng và vai trò tự định nghĩa. 14 nhóm mẫu không có sẵn:
+  người theo nhóm thấy số đã che, kể cả trên phiếu in, tới khi chủ shop tích dòng "Hiển thị số điện thoại khách hàng".
+
 ## Nhóm quyền
 
 ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
@@ -93,6 +116,10 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
   bằng đúng các dòng đã tích; rỗng là không quyền nào. Phần thêm phải nằm trong quyền và kho của người đặt. Không đặt cho
   chính mình (`cannot_modify_self`) hay tài khoản chủ (`owner_role_locked`). Khóa cũ không dòng nào thể hiện hiện ở
   `extraKeys` và mất khi lưu lại.
+- **Giới hạn xem đơn** (PQ-5, `identity.OrderViewOf`, cài đặt `identity.view_limits`): chồng lên `order.read` và mọi quyền
+  chạm đơn. Chủ không bao giờ bị giới hạn. Danh sách, số đếm chỉ tính đơn trong phạm vi; API theo mã đơn, vận đơn, phiếu trả
+  ngoài phạm vi → 403 `forbidden`. Người được giao kho chỉ thấy đơn của kho đó, kể cả khi mọi công tắc tắt. Route nào áp,
+  route nào không: bảng `orderRoutes`, `orderExempt` ở `internal/httpapi/order_view.go`.
 - **Đồng bộ nhóm mẫu**: mỗi lần `migrate` xong (`identity.SyncDefaultRoles`), shop chưa có nhóm nhận đủ; quyền mới của bảng
   này vào các nhóm chưa sửa; nhóm đã sửa (`customized`) không đổi, trừ `owner` luôn đủ.
 - **Xếp nhóm cho một người** (`PUT /api/v1/identity/staff/{id}/access`, quyền `identity.users.manage`): người xếp phải có mọi
@@ -127,6 +154,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `platform.files.manage` | toàn shop | M1 | owner | Quản trị kho tệp (khôi phục, tình trạng bản sao) |
 | `inventory.suppliers.manage` | none | M1 | owner | Quản lý danh bạ nhà cung cấp |
 | `identity.roles.manage` | toàn shop | M1 | owner | Phân quyền: bảng tích của nhóm, quyền riêng từng người (PQ-4) |
+| `identity.view_limits.manage` | toàn shop | M7 | owner | Phân quyền xem dữ liệu: giới hạn xem đơn (PQ-5) |
 | `inventory.read` | theo đích: warehouse | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, stock_keeper, stock_staff, director | Khóa kèm của các màn kho: xem kho, nhà cung cấp, sổ kho, kiểm kho mở sổ của kho được giao; từng danh sách cần khóa riêng bên dưới (PQ-2) |
 | `inventory.documents.create` | theo đích: warehouse | M1 | owner, controller, stock_keeper | Soạn, hủy nháp phiếu nhập, xuất, hàng lỗi; phiếu của nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` (PQ-2) |
 | `inventory.documents.post` | theo đích: warehouse | M1 | owner, controller, stock_keeper | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1); khóa kèm của việc sửa phiếu đã ghi sổ (KHO-5), cần thêm khóa sửa theo loại phiếu; xóa phiếu dùng `inventory.documents.delete` (PQ-2). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |
@@ -139,6 +167,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng; lịch sử mua cần thêm `order.read` |
 | `customer.create` | none | Phân quyền PQ-1 | owner, controller, director | Thêm khách hàng |
 | `customer.delete` | none | Phân quyền PQ-1 | owner | Xóa, khôi phục khách; xem danh sách khách đã xóa |
+| `customer.phone.read` | none | Phân quyền PQ-6 | owner | Xem đủ SĐT khách ở mọi API, phiếu in và tệp xuất; thiếu thì chỉ thấy 4 số cuối (xem mục "Che SĐT khách") |
 | `customer.merge` | none | M2 | owner | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | none | M2 | owner | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | none | M2 | owner | Tạo, sửa nhãn khách và quy tắc nhãn |
@@ -204,7 +233,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `report.inventory.read` | theo đích: warehouse | M6 | owner, controller, cs_lead | Xem báo cáo tồn hôm nay, tồn ngày đã qua, xuất nhập tồn của kho được giao (Task 225) |
 | `report.export` | toàn shop | M6 | owner | Xuất báo cáo bán hàng, tồn kho, danh sách sản phẩm ra Excel, tải tệp của mình (Task 225) |
 | `report.exports.manage` | toàn shop | M6 | owner | Xem, tải lần chạy và tệp xuất của mọi nhân viên, chỉ ở họ báo cáo mà người đó đọc được toàn shop: bán hàng cần `report.sales.read` toàn shop, tồn cần `report.inventory.read` toàn shop, khách cần `customer.export` (Task 225; review độc lập M6, Task 244) |
-| `customer.export` | toàn shop | M6 | owner | Xuất danh sách khách ra Excel (có SĐT; mỗi lần tạo, tải ghi nhật ký; tệp giữ 24 giờ) (Task 225) |
+| `customer.export` | toàn shop | M6 | owner | Xuất danh sách khách ra Excel (cột SĐT đủ số khi có `customer.phone.read`, không thì 4 số cuối; mỗi lần tạo, tải ghi nhật ký; tệp giữ 24 giờ) (Task 225) |
 | `catalog.launch.publish` | none | M7 | owner | Hiện hàng loạt sản phẩm nháp đủ điều kiện lên kệ, ẩn lại sản phẩm đang bán (đêm mở; Task 260, 261) |
 | `inventory.stocktake.opening` | theo đích: warehouse | M7 | owner | Tạo, đăng, kiểm lại phiên kiểm kho mở sổ của kho trống được giao (đếm thêm dùng `inventory.stocktake`; Task 260, 262) |
 | `inventory.legacy_return.create` | theo đích: warehouse | M7 | owner | Nhập hàng hoàn của đơn cũ (trước CRM) vào kho được giao bằng phiếu nhập có mã tham chiếu duy nhất, xem danh sách (Task 260, 264) |

@@ -56,7 +56,7 @@ export function MoveLines({
   onCode: (v: string) => void;
   warehouses: readonly Choice[];
   canOrder: boolean;
-  onOpen: (key: string) => void;
+  onOpen?: ((key: string) => void) | undefined;
 }) {
   const { can, loaded } = usePerms();
   const { narrow, tight } = useTableFit();
@@ -80,7 +80,7 @@ export function MoveLines({
   // Tên sản phẩm đang lọc: hỏi sản phẩm (khoảng ngày có thể không có dòng nào); không hỏi được thì lấy từ dòng.
   const product = useQuery({
     queryKey: queryKey(TOPICS.product, "move-filter", f.product),
-    enabled: f.product !== "" && can("catalog.read"),
+    enabled: f.product !== "" && can("catalog.detail"),
     queryFn: () => unwrap(getProduct({ path: { id: f.product } })),
   });
   const filtered = f.product !== "" || f.variant !== "";
@@ -195,7 +195,8 @@ export function MoveLines({
   );
 }
 
-function IdButton({ line, onOpen }: { line: MoveLine; onOpen: (key: string) => void }) {
+function IdButton({ line, onOpen }: { line: MoveLine; onOpen?: ((key: string) => void) | undefined }) {
+  if (onOpen === undefined) return <div className="font-semibold tabular-nums">{line.code}</div>;
   return (
     <Button
       variant="link"
@@ -213,7 +214,7 @@ interface CellProps {
   line: MoveLine;
   c: Columns<LineColumnId>;
   canOrder: boolean;
-  onOpen: (key: string) => void;
+  onOpen?: ((key: string) => void) | undefined;
 }
 
 function Cell({ id, line: l, c, canOrder, onOpen }: CellProps & { id: LineColumnId }) {
@@ -296,7 +297,7 @@ function LineTable({
   c: Columns<LineColumnId>;
   measure: Columns<LineColumnId>["measure"];
   canOrder: boolean;
-  onOpen: (key: string) => void;
+  onOpen?: ((key: string) => void) | undefined;
 }) {
   return (
     <ColumnTable measure={measure} width={c.total} head={columnHeads(c.shown, ALIGN)}>

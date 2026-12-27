@@ -5,7 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { CircleAlert, Pencil, Printer, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
-import { getShipment, setPackingStatus, type Order, type SetPackingStatusRequest } from "../../api";
+import { getShipment, setPackingStatus, type Order, type Return, type SetPackingStatusRequest } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -26,7 +26,6 @@ import { cutText } from "./cutText";
 import { failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge } from "./orderBits";
 import { entityMeta, fetchOrder, orderKey } from "./orderData";
-import type { ReturnRow } from "./pendingApi";
 
 /** Shop, mẫu in của shop: có đủ mới in được. `gate`: đang tải hoặc lỗi, vẽ nó thay cho bản in. */
 function useSheet(): { gate: ReactNode } | { shop: ShopProfile; base: boolean; kindOf: (k: PrintKind) => PrintKind } {
@@ -356,7 +355,7 @@ export function PrintDialog({ ids, onClose }: { ids: readonly string[]; onClose:
   );
 }
 
-export function PrintReturn({ r, onClose }: { r: ReturnRow; onClose: () => void }) {
+export function PrintReturn({ r, onClose }: { r: Return; onClose: () => void }) {
   const sheet = useSheet();
   const frame = useRef<HTMLIFrameElement>(null);
   return (
