@@ -41,7 +41,7 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../../shared/khung";
-import { usePayoutSettings } from "../PayoutRunDialog";
+import { usePayoutSettings } from "../useCtvSettings";
 import {
   MODE_TEXT,
   formOf,

@@ -1,8 +1,6 @@
 // Bảng hoa hồng theo từng món (plan docs/plan/ctv.md việc 4), dùng cho Sổ hoa hồng và tab Đơn và hoa hồng của hồ sơ.
 // Bấm dòng mở ngăn kéo "Vì sao ra số này" (?hh=…). Lọc trạng thái nằm trên đường link, chữ tìm thì không.
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useState, type MouseEvent } from "react";
-import { useSearchParams } from "react-router";
+import { useState } from "react";
 import { Download, ReceiptText, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -12,35 +10,29 @@ import {
   type CommissionStatus,
 } from "../../api";
 import { unwrap } from "../../app/errors";
-import { queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
-  ColumnHead,
   ColumnMenu,
-  ColumnTable,
   EmptyBlock,
   ErrorBlock,
   Money,
-  Pager,
-  SIZES,
   StatusBadge,
   failToast,
   formatDate,
   orderSlots,
-  pageNav,
-  patchParams,
   useColumns,
-  useCursors,
   useDebounced,
   type ColumnSpec,
-  type Columns,
+  ListPager,
+  OpenItem,
+  OpenTable,
+  useLinkParams,
 } from "../../shared/khung";
 import { CommissionDrawer } from "./CommissionDrawer";
 import {
@@ -53,6 +45,8 @@ import {
   waitingOf,
 } from "./commissionRules";
 import { CtvLink, OrderLink } from "./ledgerLinks";
+import { useCtvList } from "./useCtvList";
+import { OpenLink } from "./ctvParts";
 
 type ColumnId = "order" | "ctv" | "product" | "eligible" | "rate" | "amount" | "status";
 
@@ -79,7 +73,7 @@ const ALL = "all";
 
 export function CommissionTable({ affiliateId }: { affiliateId?: string }) {
   const own = affiliateId !== undefined;
-  const [sp, setSp] = useSearchParams();
+  const [sp, change] = useLinkParams();
   // Hồ sơ mở đè lên Sổ hoa hồng: chỉ bảng trên cùng vẽ ngăn kéo và chi tiết đơn.
   const onTop = own || !sp.has("ctv");
   const param = own ? "hh-tt" : "tt";
@@ -96,21 +90,12 @@ export function CommissionTable({ affiliateId }: { affiliateId?: string }) {
     ...(q === "" ? {} : { q }),
     limit: Number(size),
   };
-  const pages = useCursors(filter);
-  const query = { ...filter, ...pages.page };
-  const list = useQuery({
-    queryKey: queryKey("affiliate", "commissions", query),
-    placeholderData: keepPreviousData,
-    queryFn: () => unwrap(listAffiliateCommissions({ query })),
-  });
+  const { pages, list } = useCtvList("commissions", filter, (query) => unwrap(listAffiliateCommissions({ query })));
   const rows = list.data?.items ?? [];
-  const from = pages.cursors.length * Number(size);
-  const change = (patch: Record<string, string>) => {
-    setSp((prev) => patchParams(prev, patch), { replace: true });
-  };
   const open = (id: string) => {
     change({ hh: id });
   };
+  const cell = (id: ColumnId, c: Commission) => <Cell id={id} c={c} onOpen={open} />;
   const drawer = sp.get("hh");
   const slots = orderSlots();
   const filtered = q !== "" || status !== undefined;
@@ -205,23 +190,19 @@ export function CommissionTable({ affiliateId }: { affiliateId?: string }) {
                 ))}
               </ul>
             ) : (
-              <DesktopTable rows={rows} columns={columns} measure={columns.measure} onOpen={open} />
+              <OpenTable
+                rows={rows}
+                columns={columns}
+                measure={columns.measure}
+                align={ALIGN}
+                cell={cell}
+                onOpen={open}
+              />
             )}
           </div>
         )}
       </div>
-      {rows.length > 0 && (
-        <Pager
-          from={from + 1}
-          to={from + rows.length}
-          total={list.data?.total}
-          size={size}
-          onSize={(v) => {
-            setSize(SIZES.find((s) => s === v) ?? "50");
-          }}
-          {...pageNav(pages.cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, pages.goTo)}
-        />
-      )}
+      <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       {onTop && drawer !== null && (
         <CommissionDrawer
           id={drawer}
@@ -275,23 +256,11 @@ function Export({ affiliateId, status }: { affiliateId: string | undefined; stat
   );
 }
 
-/** Bấm chỗ trống của dòng mở ngăn kéo; nút trong dòng làm việc của chúng. */
-function openRow(e: MouseEvent<HTMLElement>, open: () => void) {
-  const t = e.target;
-  if (t instanceof Element && e.currentTarget.contains(t) && t.closest("a, button") === null) open();
-}
-
-function Why({ c, onOpen }: { c: Commission; onOpen: (id: string) => void }) {
+function Why({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
   return (
-    <Button
-      variant="link"
-      className="h-auto p-0 text-xs text-primary-strong max-md:h-9"
-      onClick={() => {
-        onOpen(c.id);
-      }}
-    >
+    <OpenLink id={id} onOpen={onOpen} className="text-xs text-primary-strong max-md:h-9">
       Vì sao ra số này
-    </Button>
+    </OpenLink>
   );
 }
 
@@ -342,7 +311,7 @@ function Cell({ id, c, onOpen }: { id: ColumnId; c: Commission; onOpen: (id: str
         <>
           <OrderLink id={c.orderId} code={c.orderCode} />
           <div className="text-xs text-foreground-mid tabular-nums">{formatDate(c.createdAt)}</div>
-          <Why c={c} onOpen={onOpen} />
+          <Why id={c.id} onOpen={onOpen} />
         </>
       );
     case "ctv":
@@ -368,65 +337,9 @@ function Cell({ id, c, onOpen }: { id: ColumnId; c: Commission; onOpen: (id: str
   }
 }
 
-function DesktopTable({
-  rows,
-  columns,
-  measure,
-  onOpen,
-}: {
-  rows: readonly Commission[];
-  columns: Columns<ColumnId>;
-  measure: Columns<ColumnId>["measure"];
-  onOpen: (id: string) => void;
-}) {
-  return (
-    <ColumnTable
-      measure={measure}
-      width={columns.total}
-      head={columns.shown.map((col) => (
-        <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
-          {col.label}
-        </ColumnHead>
-      ))}
-    >
-      <TableBody>
-        {rows.map((c) => (
-          // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
-          <TableRow
-            key={c.id}
-            className="cursor-pointer border-0 bg-card transition-none hover:bg-muted"
-            onClick={(e) => {
-              openRow(e, () => {
-                onOpen(c.id);
-              });
-            }}
-          >
-            {columns.shown.map((col) => (
-              <TableCell
-                key={col.id}
-                style={col.style}
-                className={cn("border-b py-3 align-middle whitespace-normal", ALIGN[col.id], col.className)}
-              >
-                <Cell id={col.id} c={c} onOpen={onOpen} />
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </ColumnTable>
-  );
-}
-
 function PhoneRow({ c, own, onOpen }: { c: Commission; own: boolean; onOpen: (id: string) => void }) {
   return (
-    <li
-      className="flex flex-col gap-2 p-3"
-      onClick={(e) => {
-        openRow(e, () => {
-          onOpen(c.id);
-        });
-      }}
-    >
+    <OpenItem id={c.id} onOpen={onOpen}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <OrderLink id={c.orderId} code={c.orderCode} />
@@ -449,8 +362,8 @@ function PhoneRow({ c, own, onOpen }: { c: Commission; own: boolean; onOpen: (id
         <Status c={c} />
       </div>
       <div>
-        <Why c={c} onOpen={onOpen} />
+        <Why id={c.id} onOpen={onOpen} />
       </div>
-    </li>
+    </OpenItem>
   );
 }

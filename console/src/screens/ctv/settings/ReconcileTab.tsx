@@ -29,7 +29,7 @@ import {
   formatDateTime,
   usePerms,
 } from "../../../shared/khung";
-import { usePayoutSettings } from "../PayoutRunDialog";
+import { usePayoutSettings } from "../useCtvSettings";
 import { findingText } from "./settingsRules";
 import { useSettingsWrite } from "./useSettingsWrite";
 

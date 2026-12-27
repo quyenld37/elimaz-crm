@@ -21,6 +21,7 @@ import type {
 import { caiDatGia } from "./fakeCtvCaiDat.ts";
 import { duyetGia } from "./fakeCtvDuyet.ts";
 import { deliverCtvOrder, orderFacts, seedCtvOrder } from "./fakeDon.ts";
+import { normPhone } from "./normPhone.ts";
 import { ME, OTHER, kyChi, type PastPayout, type ReviewCounts } from "./fakeKyChi.ts";
 
 const DAY = 86_400_000;
@@ -653,6 +654,16 @@ export interface Answer {
   raw?: string;
   headers?: Record<string, string>;
 }
+
+/** Phần trả lời của một nhóm đường API; undefined: không phải đường của nhóm. `once`: khóa chống trùng. */
+export type Handle = (
+  method: string,
+  path: string,
+  q: URLSearchParams,
+  body: Record<string, unknown>,
+  thu: readonly string[],
+  once: (work: () => Answer) => Answer,
+) => Answer | undefined;
 const fail = (status: number, error: string, more: Record<string, unknown> = {}): Answer => ({
   status,
   body: { error, request_id: "gia-1", ...more },
@@ -682,11 +693,6 @@ function list(q: URLSearchParams): Answer {
     },
   };
 }
-
-const normPhone = (raw: unknown): string | null => {
-  const m = /^(?:\+84|84|0)([1-9]\d{8,9})$/u.exec(String(raw).replace(/[\s.-]/gu, ""));
-  return m?.[1] === undefined ? null : `+84${m[1]}`;
-};
 
 function create(body: Record<string, unknown>): Answer {
   const phone = normPhone(body.phone);

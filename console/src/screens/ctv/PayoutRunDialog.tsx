@@ -1,7 +1,7 @@
 // Một kỳ chi (plan docs/plan/ctv.md việc 5), mở bằng ?ky=<mã>: dải 4 bước, bảng từng CTV, khoản không chi gom xuống dưới.
 // Mọi số là số máy chủ trả. Đang ghi, đang tải bản mới hay bản đang xem đã cũ thì khóa mọi nút.
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 import {
   BadgeCheck,
@@ -13,11 +13,9 @@ import {
   Landmark,
   RefreshCw,
   Undo2,
-  X,
 } from "lucide-react";
-import { getAffiliatePayoutRun, getAffiliateSettings, type Payout, type PayoutRun } from "../../api";
-import { ApiError, unwrap } from "../../app/errors";
-import { queryKey } from "../../app/queryClient";
+import { getAffiliatePayoutRun, type Payout, type PayoutRun } from "../../api";
+import { unwrap } from "../../app/errors";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,13 +26,11 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
   EmptyBlock,
-  ErrorBlock,
   FullDialog,
   LockedItem,
   Money,
@@ -44,6 +40,8 @@ import {
   formatCount,
   formatDate,
   usePerms,
+  DialogBar,
+  DialogPending,
 } from "../../shared/khung";
 import {
   ApprovePopup,
@@ -70,9 +68,8 @@ import {
   type RunActionId,
 } from "./payoutRules";
 import { reviewCounts } from "./requestRules";
-
-export const usePayoutSettings = () =>
-  useQuery({ queryKey: queryKey("affiliate", "settings"), queryFn: () => unwrap(getAffiliateSettings()) });
+import { usePayoutSettings } from "./useCtvSettings";
+import { DialogSkeleton } from "./ctvParts";
 
 const WARN = "text-sm rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg";
 
@@ -127,41 +124,18 @@ export function PayoutRunDialog({
         />
       ) : (
         <>
-          <TopBar onClose={onClose} />
-          <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
-            {q.error instanceof ApiError && q.error.status === 404 ? (
-              <EmptyBlock
-                title="Không tìm thấy kỳ chi"
-                text="Kỳ không còn hoặc đường link sai."
-                action={
-                  <Button variant="outline" onClick={onClose}>
-                    Về danh sách
-                  </Button>
-                }
-              />
-            ) : q.isError ? (
-              <ErrorBlock error={q.error} what="kỳ chi này" onRetry={() => void q.refetch()} />
-            ) : (
-              <div className="flex flex-col gap-4" role="status" aria-label="Đang tải">
-                <Skeleton className="h-24 rounded-xl" />
-                <Skeleton className="h-80 rounded-xl" />
-              </div>
-            )}
-          </div>
+          <DialogBar className="items-center border-b" onClose={onClose} />
+          <DialogPending
+            q={q}
+            what="kỳ chi này"
+            missing={{ title: "Không tìm thấy kỳ chi", text: "Kỳ không còn hoặc đường link sai." }}
+            onClose={onClose}
+          >
+            <DialogSkeleton />
+          </DialogPending>
         </>
       )}
     </FullDialog>
-  );
-}
-
-function TopBar({ onClose, children }: { onClose: () => void; children?: ReactNode }) {
-  return (
-    <div className="flex shrink-0 items-center gap-2 border-b bg-background px-4 py-2.5 md:px-6">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">{children}</div>
-      <Button variant="ghost" size="icon-lg" aria-label="Đóng" onClick={onClose}>
-        <X />
-      </Button>
-    </div>
   );
 }
 
@@ -233,11 +207,11 @@ function View({
 
   return (
     <>
-      <TopBar onClose={onClose}>
+      <DialogBar className="items-center border-b" onClose={onClose}>
         <h2 className="text-2xl font-bold tracking-tight tabular-nums">{runName(run)}</h2>
         <StatusBadge hue={RUN_HUE[run.status]}>{RUN_TEXT[run.status]}</StatusBadge>
         {hasBar && <span className="ml-auto flex gap-2 max-md:hidden">{bar}</span>}
-      </TopBar>
+      </DialogBar>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
           <div className="flex flex-col gap-3">

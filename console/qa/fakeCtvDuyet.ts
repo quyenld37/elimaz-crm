@@ -2,7 +2,7 @@
 // CTV-8. ?thu= trên màn: la-thu-ha (nhân viên, không phải Chủ shop), nguoi-khac (người khác duyệt trước), mua-them (người mua mua thêm lúc đang xem), rong, loi-dn
 // (lỗi đọc đề nghị), loi-mua (lỗi đọc đơn cùng người nhận), cham (đang tải), bo-<quyền>.
 import type { AffiliateChangeRequest, Attribution, AttributionBuyer } from "../src/api/index.ts";
-import type { Answer, FakeCtvRow } from "./fakeCtv.ts";
+import type { Answer, FakeCtvRow, Handle } from "./fakeCtv.ts";
 import { ME, OTHER } from "./fakeKyChi.ts";
 
 const uid = (n: number) => `0195f3b2-0033-7000-8000-${n.toString(16).padStart(12, "0")}`;
@@ -151,14 +151,7 @@ export function duyetGia(deps: Deps) {
     return made;
   }
 
-  function handle(
-    method: string,
-    path: string,
-    q: URLSearchParams,
-    body: Record<string, unknown>,
-    thu: readonly string[],
-    once: (work: () => Answer) => Answer,
-  ): Answer | undefined {
+  const handle: Handle = (method, path, q, body, thu, once) => {
     const can = (p: string) => !thu.includes(`bo-${p}`);
     const staff = thu.includes("la-thu-ha");
     const me = staff ? { id: OTHER, name: "Thu Hà" } : { id: ME, name: "Quyên" };
@@ -234,7 +227,7 @@ export function duyetGia(deps: Deps) {
       close(r, body.decision === "approve" ? "approved" : "rejected", me, note);
       return { status: 200, body: shown(r) };
     });
-  }
+  };
 
   return { add, handle };
 }

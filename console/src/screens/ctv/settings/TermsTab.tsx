@@ -28,12 +28,11 @@ import {
   Section,
   StatusBadge,
   formatDate,
-  useLeaveBlock,
-  useLeaveGuard,
   usePerms,
 } from "../../../shared/khung";
 import { TERMS_TEXT, termsState, todayVN, validateTerms } from "./settingsRules";
 import { useSettingsWrite } from "./useSettingsWrite";
+import { DraftPopup, useDraftForm } from "./DraftPopup";
 
 export function TermsTab() {
   const { can } = usePerms();
@@ -205,12 +204,6 @@ const TERMS_HINT = [
 ].join("\n");
 
 function TermsForm({ onClose }: { onClose: () => void }) {
-  const [start] = useState(() => ({ version: todayVN(), title: "", body: "" }));
-  const [draft, setDraft] = useState(start);
-  const [tried, setTried] = useState(false);
-  const leave = useLeaveGuard("Điều khoản");
-  leave.setDirty(JSON.stringify(draft) !== JSON.stringify(start));
-  useLeaveBlock(leave);
   // Lỗi trùng phiên bản chỉ đúng với số đã gửi.
   const [sent, setSent] = useState("");
   const [taken, setTaken] = useState(false);
@@ -226,96 +219,84 @@ function TermsForm({ onClose }: { onClose: () => void }) {
     { done: "Đã lưu nháp điều khoản", failed: "Chưa lưu được điều khoản" },
   );
   const busy = write.busy;
-  const errors = validateTerms(draft);
-  const shown = tried ? errors : {};
-  const set = (patch: Partial<CreateTermsRequest>) => {
-    write.reset();
-    setDraft((d) => ({ ...d, ...patch }));
-  };
-  const close = () => {
-    leave.guard(onClose);
-  };
-  const save = async () => {
-    setTried(true);
-    if (Object.keys(errors).length > 0) return;
+  const form = useDraftForm({
+    name: "Điều khoản",
+    first: () => ({ version: todayVN(), title: "", body: "" }),
+    validate: validateTerms,
+    onEdit: write.reset,
+    onClose,
+  });
+  const { draft, shown, set } = form;
+  const send = () => {
     setSent(draft.version.trim());
     setTaken(false);
-    const body = { version: draft.version.trim(), title: draft.title.trim(), body: draft.body.trim() };
-    if (await write.run(body)) {
-      leave.setDirty(false);
-      onClose();
-    }
+    return write.run({ version: draft.version.trim(), title: draft.title.trim(), body: draft.body.trim() });
   };
   const versionError =
     taken && draft.version.trim() === sent ? "Phiên bản này đã có. Thêm số sau, VD: 2026-12-25.2" : shown.version;
   return (
-    <>
-      <Popup
-        icon={FilePlus2}
-        size="lg"
-        title="Soạn điều khoản mới"
-        text="Lưu nháp. Nháp chưa sửa lại được: đọc kỹ rồi mới lưu."
-        busy={busy}
-        onClose={close}
-      >
-        <PopupBody className="gap-3">
-          <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
-            <Field className="gap-1.5" data-invalid={versionError !== undefined}>
-              <FieldLabel htmlFor="dk-ban">Phiên bản *</FieldLabel>
-              <Input
-                id="dk-ban"
-                autoComplete="off"
-                className={`tabular-nums ${INPUT}`}
-                maxLength={13}
-                placeholder="VD: 2026-12-25"
-                disabled={busy}
-                aria-invalid={versionError !== undefined}
-                value={draft.version}
-                onChange={(e) => {
-                  set({ version: e.target.value });
-                }}
-              />
-              {versionError !== undefined && <FieldError>{versionError}</FieldError>}
-            </Field>
-            <Field className="gap-1.5" data-invalid={shown.title !== undefined}>
-              <FieldLabel htmlFor="dk-ten">Tiêu đề *</FieldLabel>
-              <Input
-                id="dk-ten"
-                autoComplete="off"
-                className={INPUT}
-                maxLength={160}
-                placeholder="VD: Điều khoản cộng tác viên ELIMAZ"
-                disabled={busy}
-                aria-invalid={shown.title !== undefined}
-                value={draft.title}
-                onChange={(e) => {
-                  set({ title: e.target.value });
-                }}
-              />
-              {shown.title !== undefined && <FieldError>{shown.title}</FieldError>}
-            </Field>
-          </div>
-          <Field className="gap-1.5" data-invalid={shown.body !== undefined}>
-            <FieldLabel htmlFor="dk-noi-dung">Nội dung *</FieldLabel>
-            <Textarea
-              id="dk-noi-dung"
-              className="min-h-64"
-              maxLength={50000}
-              placeholder={TERMS_HINT}
-              disabled={busy}
-              aria-invalid={shown.body !== undefined}
-              value={draft.body}
-              onChange={(e) => {
-                set({ body: e.target.value });
-              }}
-            />
-            {shown.body !== undefined && <FieldError>{shown.body}</FieldError>}
-          </Field>
-          {write.message !== null && !taken && <PopupError>{write.message}</PopupError>}
-        </PopupBody>
-        <PopupFooter confirm="Lưu nháp" busy={busy} onCancel={close} onConfirm={() => void save()} />
-      </Popup>
-      {leave.ask}
-    </>
+    <DraftPopup
+      icon={FilePlus2}
+      size="lg"
+      title="Soạn điều khoản mới"
+      text="Lưu nháp. Nháp chưa sửa lại được: đọc kỹ rồi mới lưu."
+      form={form}
+      busy={busy}
+      error={taken ? null : write.message}
+      onSave={() => void form.save(send)}
+    >
+      <div className="grid gap-3 sm:grid-cols-[12rem_1fr]">
+        <Field className="gap-1.5" data-invalid={versionError !== undefined}>
+          <FieldLabel htmlFor="dk-ban">Phiên bản *</FieldLabel>
+          <Input
+            id="dk-ban"
+            autoComplete="off"
+            className={`tabular-nums ${INPUT}`}
+            maxLength={13}
+            placeholder="VD: 2026-12-25"
+            disabled={busy}
+            aria-invalid={versionError !== undefined}
+            value={draft.version}
+            onChange={(e) => {
+              set({ version: e.target.value });
+            }}
+          />
+          {versionError !== undefined && <FieldError>{versionError}</FieldError>}
+        </Field>
+        <Field className="gap-1.5" data-invalid={shown.title !== undefined}>
+          <FieldLabel htmlFor="dk-ten">Tiêu đề *</FieldLabel>
+          <Input
+            id="dk-ten"
+            autoComplete="off"
+            className={INPUT}
+            maxLength={160}
+            placeholder="VD: Điều khoản cộng tác viên ELIMAZ"
+            disabled={busy}
+            aria-invalid={shown.title !== undefined}
+            value={draft.title}
+            onChange={(e) => {
+              set({ title: e.target.value });
+            }}
+          />
+          {shown.title !== undefined && <FieldError>{shown.title}</FieldError>}
+        </Field>
+      </div>
+      <Field className="gap-1.5" data-invalid={shown.body !== undefined}>
+        <FieldLabel htmlFor="dk-noi-dung">Nội dung *</FieldLabel>
+        <Textarea
+          id="dk-noi-dung"
+          className="min-h-64"
+          maxLength={50000}
+          placeholder={TERMS_HINT}
+          disabled={busy}
+          aria-invalid={shown.body !== undefined}
+          value={draft.body}
+          onChange={(e) => {
+            set({ body: e.target.value });
+          }}
+        />
+        {shown.body !== undefined && <FieldError>{shown.body}</FieldError>}
+      </Field>
+    </DraftPopup>
   );
 }

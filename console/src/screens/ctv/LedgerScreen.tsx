@@ -1,11 +1,10 @@
 // Sổ hoa hồng /ctv/so (plan docs/plan/ctv.md việc 4): hai tab Hoa hồng và Cần xem (?muc=can-xem). Hồ sơ CTV mở tại chỗ
 // (?ctv=…), đóng lại vẫn đúng chỗ đang xem.
-import { useSearchParams } from "react-router";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
-import { PageHeader, patchParams } from "../../shared/khung";
-import { AffiliateDialog } from "./AffiliateDialog";
+import { PageHeader, useLinkParams } from "../../shared/khung";
+import { AffiliateFromLink } from "./AffiliateDialog";
 import { CommissionTable } from "./CommissionTable";
 import { ReviewList } from "./ReviewList";
 import { useReview } from "./useReview";
@@ -14,13 +13,9 @@ const TRIGGER =
   "flex-none gap-1.5 px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong";
 
 export function LedgerScreen() {
-  const [sp, setSp] = useSearchParams();
+  const [sp, change] = useLinkParams();
   const tab = sp.get("muc") === "can-xem" ? "can-xem" : "hoa-hong";
   const review = useReview();
-  const opened = sp.get("ctv");
-  const change = (patch: Record<string, string>) => {
-    setSp((prev) => patchParams(prev, patch), { replace: true });
-  };
 
   const tabs = (
     <Tabs
@@ -67,18 +62,10 @@ export function LedgerScreen() {
       ) : (
         <>
           <Card className="gap-0 py-0">{tabs}</Card>
-          <ReviewList review={review} onTop={opened === null} />
+          <ReviewList review={review} onTop={!sp.has("ctv")} />
         </>
       )}
-      {opened !== null && (
-        <AffiliateDialog
-          key={opened}
-          id={opened}
-          onClose={() => {
-            change({ ctv: "", the: "", "hh-tt": "", hh: "" });
-          }}
-        />
-      )}
+      <AffiliateFromLink />
     </div>
   );
 }

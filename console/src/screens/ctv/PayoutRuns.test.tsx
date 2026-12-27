@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CTV_ROWS, ctvGia } from "../../../qa/fakeCtv";
 import { ME } from "../../../qa/fakeKyChi";
 import type { PayoutRun, PayoutRunDetail } from "../../api";
-import { emptyWrites, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
+import { emptyWrites, reply, type WriteQueue } from "../../app/screenTestkit";
+import { openCtv } from "./ctvTestkit";
 import { endedMonths } from "./payoutRules";
-import { screens } from "./route";
 
 const PERMS = [
   "affiliate.read",
@@ -68,25 +68,20 @@ function open(
   o: { perms?: readonly string[]; thu?: string; edit?: (path: string, body: unknown) => unknown } = {},
 ) {
   const referer = `http://gia/ctv/ky-chi?thu=${o.thu ?? ""}`;
-  const ask = (method: string, url: string, body: Record<string, unknown>, key?: string) => {
-    const a = ctvGia(method, new URL(url, "http://gia"), body, key, referer);
-    if (a === undefined) return reply({ error: "not_found", request_id: "t" }, 404);
-    if (a.raw !== undefined) return new Response(a.raw, { status: a.status, headers: a.headers ?? {} });
-    return reply(o.edit === undefined ? a.body : o.edit(url, a.body), a.status);
-  };
-  fake = stubApi(
+  const opened = openCtv(
+    path,
     { ...emptyWrites(), attempts: [], dropNext: 0 },
-    (_, p, q) =>
-      p === "/api/v1/me"
-        ? reply({
-            userId: ME,
-            email: "a@elimaz.vn",
-            grants: (o.perms ?? PERMS).map((permission) => ({ permission, scope: { type: "all", id: "" } })),
-          })
-        : ask("GET", `${p}?${q.toString()}`, {}),
-    (f, p, body) => ask("POST", p, body, f.writes.at(-1)?.key ?? undefined),
+    o.perms ?? PERMS,
+    { userId: ME },
+    (method, url, body, key) => {
+      const a = ctvGia(method, url, body, key, referer);
+      return a === undefined || a.raw !== undefined || o.edit === undefined
+        ? a
+        : { ...a, body: o.edit(url.pathname, a.body) };
+    },
   );
-  return renderScreens(screens, path);
+  fake = opened.fake;
+  return opened.view;
 }
 
 const button = (name: string | RegExp) => screen.findByRole<HTMLButtonElement>("button", { name });
