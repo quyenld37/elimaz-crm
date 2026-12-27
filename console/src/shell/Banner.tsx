@@ -14,6 +14,8 @@ export interface BannerProps {
   realtime: RealtimeState | null;
   /** /health/live không trả lời. */
   apiDown: boolean;
+  /** Đang nối lại: tải lại số liệu của màn đang mở, không tải lại trang. */
+  onRefresh?: () => void;
 }
 
 const subscribeOnline = (cb: () => void) => {
@@ -25,7 +27,7 @@ const subscribeOnline = (cb: () => void) => {
   };
 };
 
-export function Banner({ realtime, apiDown }: BannerProps) {
+export function Banner({ realtime, apiDown, onRefresh }: BannerProps) {
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine);
   const expired = realtime === "session_expired";
   const text = expired
@@ -55,6 +57,11 @@ export function Banner({ realtime, apiDown }: BannerProps) {
           }}
         >
           Tải lại trang
+        </Button>
+      )}
+      {text === TEXT_RECONNECTING && onRefresh !== undefined && (
+        <Button size="sm" variant="outline" className="max-md:h-11" onClick={onRefresh}>
+          Tải lại ngay
         </Button>
       )}
     </div>

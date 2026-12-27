@@ -6,12 +6,12 @@ import { CalendarDays, ChevronDown, ChevronLeft, CircleAlert, Clock } from "luci
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   ColumnMenu,
+  DateField,
   EmptyBlock,
   LoadingLines,
   LockedItems,
@@ -33,6 +33,8 @@ const QUICK: readonly { preset: PeriodPreset; label: string }[] = [
   { preset: "30d", label: "30 ngày" },
   { preset: "month", label: "Tháng này" },
 ];
+
+const DAY_TEXT = { from: "Từ ngày", to: "Đến ngày" } as const;
 
 function DateFilter() {
   const f = useReportFilter();
@@ -81,17 +83,18 @@ function DateFilter() {
         >
           <div className="grid grid-cols-2 gap-2">
             {(["from", "to"] as const).map((k) => (
-              <Label key={k} className="flex-col items-start gap-1">
-                {k === "from" ? "Từ ngày" : "Đến ngày"}
-                <Input
-                  type="date"
+              <div key={k} className="flex flex-col gap-1">
+                <Label htmlFor={`ky-${k}`}>{DAY_TEXT[k]}</Label>
+                <DateField
+                  id={`ky-${k}`}
+                  label={DAY_TEXT[k]}
                   max={f.today}
                   value={draft[k]}
-                  onChange={(e) => {
-                    setDraft({ ...draft, [k]: e.target.value });
+                  onChange={(v) => {
+                    setDraft({ ...draft, [k]: v });
                   }}
                 />
-              </Label>
+              </div>
             ))}
           </div>
           {problem !== null && <p className="text-xs text-destructive">{problem}</p>}
