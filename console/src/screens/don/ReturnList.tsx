@@ -320,7 +320,7 @@ function DesktopTable({
     <Table className="table-fixed">
       <TableHeader className="sticky top-0 z-10 bg-muted">
         <TableRow className="hover:bg-transparent">
-          <TableHead className={cn(head, "w-24 pl-4")}>ID</TableHead>
+          <TableHead className={cn(head, "w-28 pl-4")}>ID</TableHead>
           <TableHead className={cn(head, "w-36")}>Khách hàng</TableHead>
           <TableHead className={head}>Sản phẩm</TableHead>
           <TableHead className={cn(head, "w-24 text-right")}>Giá bán</TableHead>
