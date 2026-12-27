@@ -1,5 +1,5 @@
 // Tab Đã xóa (plan docs/plan/khach-hang.md việc 11). Máy chủ trả một lần mọi khách xóa trong 30 ngày, mới xóa trước, tối
-// đa 200 dòng, không có con trỏ: chia trang ngay trên màn. Khôi phục cần quyền customer.write.
+// đa 200 dòng, không có con trỏ: chia trang ngay trên màn. Xem và khôi phục cần quyền customer.delete.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
@@ -21,6 +21,7 @@ import {
   formatCount,
   formatDateTime,
   usePerms,
+  PERM,
 } from "../../shared/khung";
 import { failToast } from "./customerWrites";
 import { PhoneTaken, ownerOf } from "./PhoneTaken";
@@ -29,8 +30,9 @@ import { PhoneTaken, ownerOf } from "./PhoneTaken";
 const CAP = 200;
 
 /** Danh sách Đã xóa: tab đếm và thân tab dùng chung một lần đọc. */
-export const useDeletedCustomers = () =>
+export const useDeletedCustomers = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: queryKey("customer.changed", "deleted"),
     queryFn: () => unwrap(listDeletedCustomers()),
   });
@@ -89,7 +91,7 @@ export function DeletedCustomers({ onOpen }: { onOpen: (id: string) => void }) {
   const at = Math.min(page, Math.ceil(q.data.length / per) - 1);
   const rows = q.data.slice(at * per, (at + 1) * per);
   const action = (r: DeletedItem) =>
-    can("customer.write") && (
+    can(PERM.customerDelete) && (
       <Button
         variant="outline"
         className="max-md:h-11"
@@ -100,17 +102,20 @@ export function DeletedCustomers({ onOpen }: { onOpen: (id: string) => void }) {
         {write.pending && restoring === r.id ? <Spinner /> : <Undo2 />} Khôi phục
       </Button>
     );
-  const name = (r: DeletedItem) => (
-    <Button
-      variant="link"
-      className="h-auto max-w-full min-w-0 justify-start p-0 font-semibold text-foreground"
-      onClick={() => {
-        onOpen(r.id);
-      }}
-    >
-      <span className="truncate">{r.name}</span>
-    </Button>
-  );
+  const name = (r: DeletedItem) =>
+    !can(PERM.customerDetail) ? (
+      <span className="block truncate font-semibold">{r.name}</span>
+    ) : (
+      <Button
+        variant="link"
+        className="h-auto max-w-full min-w-0 justify-start p-0 font-semibold text-foreground"
+        onClick={() => {
+          onOpen(r.id);
+        }}
+      >
+        <span className="truncate">{r.name}</span>
+      </Button>
+    );
   const dates = (r: DeletedItem) => (
     <>
       <div>Xóa {formatDateTime(r.deletedAt)}</div>

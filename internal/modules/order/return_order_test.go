@@ -76,10 +76,10 @@ func TestReturnOrder_Created(t *testing.T) {
 	}
 	d, src := e.mustDetail(ro.ID), e.mustDetail(o.ID)
 	if d.Label != orderview.LabelShipping || d.EditScope != (order.EditScope{}) || d.Links.Source == nil ||
-		*d.Links.Source != (order.OrderRef{ID: o.ID, Code: o.Code}) || d.Links.CollectAmount != -255000 {
+		*d.Links.Source != (order.Ref{ID: o.ID, Code: o.Code}) || d.Links.CollectAmount != -255000 {
 		t.Errorf("chi tiết đơn trả: nhãn %s, sửa %+v, liên kết %+v", d.Label, d.EditScope, d.Links)
 	}
-	if len(src.Links.Returns) != 1 || src.Links.Returns[0] != (order.OrderRef{ID: ro.ID, Code: ro.Code}) ||
+	if len(src.Links.Returns) != 1 || src.Links.Returns[0] != (order.Ref{ID: ro.ID, Code: ro.Code}) ||
 		src.Links.Source != nil || src.Status != order.StatusDelivered {
 		t.Errorf("đơn gốc: %+v", src.Links)
 	}
@@ -282,6 +282,9 @@ func TestReturnOrder_CancelReturn(t *testing.T) {
 	if d.Status != order.StatusCancelled || d.CancelReason == nil || *d.CancelReason != order.CancelOther ||
 		d.Links.CollectAmount != 0 || d.Links.Source == nil || e.eventsOf(ro.ID) != 0 {
 		t.Errorf("đơn trả sau khi hủy phiếu: %s %v %+v", d.Status, d.CancelReason, d.Links)
+	}
+	if _, err := e.reopenAt(ro.ID, order.ReopenInput{Version: d.Version}); !errors.Is(err, order.ErrInvalidTransition) {
+		t.Errorf("mở lại đơn trả đã hủy: %v, mong ErrInvalidTransition", err)
 	}
 	if l := e.mustDetail(o.ID).Links; len(l.Returns) != 0 {
 		t.Errorf("đơn gốc còn liên kết: %+v", l)

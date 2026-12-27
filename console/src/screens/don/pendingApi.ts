@@ -5,6 +5,7 @@
 // đơn đang chờ hàng và đơn đã hủy vì hết hàng); listReturns cần q, createdFrom, orderId; countOrders cần carrierKey.
 import type {
   Actor,
+  CreateOrderRequest,
   CreateReturnRequest,
   ListOrdersData,
   Order,
@@ -13,6 +14,8 @@ import type {
   ProductCover,
   Return,
   ReturnItem,
+  ShipAddress,
+  UpdateOrderRequest,
   VariantSearchHit,
 } from "../../api";
 import { client } from "../../api/client.gen";
@@ -25,6 +28,11 @@ export type OrderRow = OrderListItem & {
   sourceOrderId?: string;
   sourceOrderCode?: string;
 };
+/**
+ * Chi tiết đơn ngoài phạm vi xem nhưng được mở nhờ công tắc "Chi tiết đơn hàng" (PQ-5): readOnly = true, mọi lệnh ghi
+ * trên đơn bị 403. Hợp đồng PQ-5 chưa có trường này.
+ */
+export type ScopedOrder = Order & { readOnly?: boolean };
 /** Khối lượng một cái, gram: bảng sản phẩm ở tab In & đóng gói. */
 export type PackItem = OrderItem & { weightGrams?: number };
 export type VariantHit = VariantSearchHit & { thumbnail?: ProductCover; available?: number };
@@ -49,6 +57,39 @@ export type ReturnRow = Omit<Return, "items"> & {
 };
 /** refundAmount: số cần trả khách nhân viên sửa tay; bỏ trống thì máy chủ tính từ tiền hàng trả trừ phí. */
 export type NewReturn = CreateReturnRequest & { returnFee?: number; refundAmount?: number };
+
+/** PQ-6 cho bỏ shipAddress.phone khi sửa đơn (giữ số cũ); hợp đồng hiện tại còn bắt buộc. */
+export type UpdateOrderPatch = Omit<UpdateOrderRequest, "shipAddress"> & {
+  shipAddress?: Omit<ShipAddress, "phone"> & { phone?: string };
+};
+/**
+ * Thân createOrder theo PQ-1, PQ-6: copiedFromOrderId khi copy đơn; SĐT đang che thì bỏ shipAddress.phone, máy chủ lấy
+ * số thật. Hợp đồng hiện tại chưa có hai điều này.
+ */
+export type CreateOrderBody = Omit<CreateOrderRequest, "shipAddress"> & {
+  shipAddress?: Omit<ShipAddress, "phone"> & { phone?: string };
+  copiedFromOrderId?: string;
+  /** SĐT đang che lấy từ một dòng đơn: máy chủ lấy đúng số người nhận của đơn đó. */
+  phoneFromOrderId?: string;
+};
+export const postOrder = (key: string, body: CreateOrderBody) =>
+  unwrap(
+    client.post<{ 201: Order }>({
+      url: "/api/v1/orders",
+      body,
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    }),
+  );
+
+export const patchOrder = (key: string, id: string, body: UpdateOrderPatch) =>
+  unwrap(
+    client.patch<{ 200: Order }>({
+      url: "/api/v1/orders/{id}",
+      path: { id },
+      body,
+      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+    }),
+  );
 
 /** Mở lại đơn đã hủy, đơn về Đã xác nhận. dropCoupon: bỏ mã giảm giá cũ (mã hết hạn hoặc hết lượt). */
 export const reopenOrder = (key: string, b: { id: string; version: number; dropCoupon?: boolean }) =>

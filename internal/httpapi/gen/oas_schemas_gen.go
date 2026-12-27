@@ -18867,15 +18867,11 @@ func (s *CreateReportRunRequestFormat) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/CreateReturnRequest
 type CreateReturnRequest struct {
-	Kind   CreateReturnRequestKind        `json:"kind"`
-	Lines  []CreateReturnRequestLinesItem `json:"lines"`
-	Reason OptString                      `json:"reason"`
-	// Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả;
-	// vắng là 0.
-	ReturnFee OptMoney `json:"returnFee"`
-	// Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng
-	// trả; vắng là tiền hàng trừ phí.
-	RefundAmount OptMoney `json:"refundAmount"`
+	Kind         CreateReturnRequestKind        `json:"kind"`
+	Lines        []CreateReturnRequestLinesItem `json:"lines"`
+	Reason       OptString                      `json:"reason"`
+	ReturnFee    OptMoney                       `json:"returnFee"`
+	RefundAmount OptMoney                       `json:"refundAmount"`
 	// Chỉ với exchange — dòng của đơn thay thế (không mã giảm giá, cùng khách).
 	Replacement OptCreateReturnRequestReplacement `json:"replacement"`
 }
@@ -23605,6 +23601,7 @@ func (*ErrorStatusCode) removeCustomerIdentityRes()         {}
 func (*ErrorStatusCode) removeCustomerTagRes()              {}
 func (*ErrorStatusCode) removeFlashItemRes()                {}
 func (*ErrorStatusCode) renderReplyTemplateRes()            {}
+func (*ErrorStatusCode) reopenOrderRes()                    {}
 func (*ErrorStatusCode) reorderProductImagesRes()           {}
 func (*ErrorStatusCode) reorderProductVariantsRes()         {}
 func (*ErrorStatusCode) reorderWebCarriersRes()             {}
@@ -44166,11 +44163,9 @@ type Order struct {
 	// Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
 	Kind OptOrderKind `json:"kind"`
 	// Đơn gốc của đơn trả hàng.
-	SourceOrderId   OptUUID   `json:"sourceOrderId"`
-	SourceOrderCode OptString `json:"sourceOrderCode"`
-	// Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng
-	// ở đơn thường.
-	CollectAmount OptSignedMoney `json:"collectAmount"`
+	SourceOrderId   OptUUID        `json:"sourceOrderId"`
+	SourceOrderCode OptString      `json:"sourceOrderCode"`
+	CollectAmount   OptSignedMoney `json:"collectAmount"`
 	// Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có.
 	ReturnOrders    []OrderRef       `json:"returnOrders"`
 	ID              uuid.UUID        `json:"id"`
@@ -44751,6 +44746,7 @@ func (*Order) approveOrderDiscountRes() {}
 func (*Order) cancelOrderRes()          {}
 func (*Order) confirmOrderRes()         {}
 func (*Order) getOrderRes()             {}
+func (*Order) reopenOrderRes()          {}
 func (*Order) setOrderPendingRes()      {}
 func (*Order) updateOrderRes()          {}
 
@@ -45848,11 +45844,9 @@ type OrderListItem struct {
 	// Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
 	Kind OptOrderListItemKind `json:"kind"`
 	// Đơn gốc của đơn trả hàng.
-	SourceOrderId   OptUUID   `json:"sourceOrderId"`
-	SourceOrderCode OptString `json:"sourceOrderCode"`
-	// Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng
-	// ở đơn thường.
-	CollectAmount OptSignedMoney `json:"collectAmount"`
+	SourceOrderId   OptUUID        `json:"sourceOrderId"`
+	SourceOrderCode OptString      `json:"sourceOrderCode"`
+	CollectAmount   OptSignedMoney `json:"collectAmount"`
 	// Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có.
 	ReturnOrders  []OrderRef       `json:"returnOrders"`
 	ID            uuid.UUID        `json:"id"`
@@ -55200,6 +55194,33 @@ func (s *RenderedReplyTemplate) SetQuickReplies(val []QuickReply) {
 
 func (*RenderedReplyTemplate) renderReplyTemplateRes() {}
 
+// Ref: #/components/schemas/ReopenOrderRequest
+type ReopenOrderRequest struct {
+	Version int64 `json:"version"`
+	// Bỏ mã giảm giá của đơn và tính lại tổng tiền.
+	DropCoupon OptBool `json:"dropCoupon"`
+}
+
+// GetVersion returns the value of Version.
+func (s *ReopenOrderRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetDropCoupon returns the value of DropCoupon.
+func (s *ReopenOrderRequest) GetDropCoupon() OptBool {
+	return s.DropCoupon
+}
+
+// SetVersion sets the value of Version.
+func (s *ReopenOrderRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetDropCoupon sets the value of DropCoupon.
+func (s *ReopenOrderRequest) SetDropCoupon(val OptBool) {
+	s.DropCoupon = val
+}
+
 // Ref: #/components/schemas/ReorderProductImagesRequest
 type ReorderProductImagesRequest struct {
 	ProductVersion int64       `json:"productVersion"`
@@ -56848,9 +56869,7 @@ type Return struct {
 	Status       ReturnStatus `json:"status"`
 	Reason       OptString    `json:"reason"`
 	RefundAmount Money        `json:"refundAmount"`
-	// Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của
-	// từng dòng là tiền hàng.
-	ReturnFee OptMoney `json:"returnFee"`
+	ReturnFee    OptMoney     `json:"returnFee"`
 	// Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi,
 	// phiếu hoàn của hãng.
 	ReturnOrderId   OptUUID   `json:"returnOrderId"`
