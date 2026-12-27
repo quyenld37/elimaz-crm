@@ -24,8 +24,10 @@ func TestOrderView_SettingValue(t *testing.T) {
 		"chỉ OpenOthers": {queries.OrderView{OpenOthers: true}, ""},
 		"người tạo":      {queries.OrderView{CreatedBy: &me}, `{"createdBy":"` + me.String() + `"}`},
 		"không kho nào":  {queries.OrderView{Warehouses: []uuid.UUID{}}, `{"warehouses":[]}`},
-		"phụ trách, ngày, kho": {queries.OrderView{CareBy: &me, Since: &since, Warehouses: []uuid.UUID{wh}},
-			`{"careBy":"` + me.String() + `","since":"2026-12-26T17:00:00Z","warehouses":["` + wh.String() + `"]}`},
+		"phụ trách, ngày, kho": {
+			queries.OrderView{CareBy: &me, Since: &since, Warehouses: []uuid.UUID{wh}},
+			`{"careBy":"` + me.String() + `","since":"2026-12-26T17:00:00Z","warehouses":["` + wh.String() + `"]}`,
+		},
 	} {
 		got, err := c.v.SettingValue()
 		if err != nil || got != c.want {

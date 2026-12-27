@@ -130,7 +130,7 @@ func TestRender_OrderCodeOutOfView(t *testing.T) {
 			out, err = templates.Render(ctx, tx, tp.ID, templates.RenderInput{ConversationID: e.convLan, Actor: &e.reader})
 			return err //nolint:wrapcheck // test
 		})
-		return out, err
+		return out, err //nolint:wrapcheck // test
 	}
 	if got, err := render(); missingName(err) != "ma_don" {
 		t.Errorf("đơn mới nhất của người khác: %+v %v, muốn thiếu ma_don (đơn cũ hơn là %s)", got, err, mineCode)

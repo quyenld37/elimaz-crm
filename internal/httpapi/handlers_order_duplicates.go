@@ -45,7 +45,7 @@ func (h *handler) CheckOrderDuplicates(ctx context.Context, params gen.CheckOrde
 	}
 	out := &gen.OrderDuplicateCheck{Items: make([]gen.OrderListItem, 0, len(found))}
 	if hidden > 0 {
-		out.HiddenCount = gen.NewOptInt32(int32(hidden)) //nolint:gosec // câu SQL trả tối đa 100 dòng
+		out.HiddenCount = gen.NewOptInt32(int32(hidden))
 	}
 	for _, s := range found {
 		out.Items = append(out.Items, orderListItemOut(s, names))

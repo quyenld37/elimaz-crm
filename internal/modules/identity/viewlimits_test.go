@@ -83,7 +83,9 @@ func TestViewLimits_Validate(t *testing.T) {
 		}
 	}
 	for _, bad := range []identity.ViewLimits{
-		{OwnOrdersDays: -1}, {OwnOrdersDays: 3651}, role(-1), role(3651),
+		{OwnOrdersDays: -1},
+		{OwnOrdersDays: 3651},
+		role(-1), role(3651),
 		{ByRole: map[string]identity.RoleDays{"Không phải khóa": {}}},
 	} {
 		if err := bad.Validate(); !errors.Is(err, identity.ErrViewLimits) {

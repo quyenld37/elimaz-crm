@@ -28,7 +28,7 @@ const (
 	vnOffset = 7 * 60 * 60
 )
 
-// ErrViewLimits: số ngày ngoài 1..3650 (0 là để trống), hoặc khóa nhóm sai dạng.
+// ErrViewLimits là lỗi cài đặt sai luật: số ngày ngoài 1..3650 (0 là để trống), hoặc khóa nhóm sai dạng.
 var ErrViewLimits = errors.New("identity: giới hạn xem đơn sai")
 
 var roleKeyPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,64}$`)

@@ -242,7 +242,7 @@ func ordersOfRef(ctx context.Context, tx pgx.Tx, kind orderRefKind, ids []uuid.U
 	case refShipWork:
 		return fulfillment.ScopeOrders(ctx, tx, ids[0]) //nolint:wrapcheck // fulfillment đã bọc; chỉ có ở đường dẫn: một mã
 	case refRequest:
-		id, err := order.OrderOfRequest(ctx, tx, ids[0])
+		id, err := order.RequestOrder(ctx, tx, ids[0])
 		if errors.Is(err, order.ErrRequestNotFound) {
 			return nil, nil
 		}
@@ -269,48 +269,57 @@ func orderGate(d Deps, rt Route, next http.Handler) http.Handler {
 			writeHandlerError(d, w, r, errNoAuthUser)
 			return
 		}
-		ctx, err := withOrderScope(r, d, u)
-		if err != nil {
+		scoped, bad, err := scopeRequest(r.Context(), d, u, r, rule, rt.Write && !rule.readsOnly)
+		switch {
+		case err != nil:
 			writeHandlerError(d, w, r, err)
-			return
-		}
-		s := orderScopeFrom(ctx)
-		if s == nil {
-			next.ServeHTTP(w, r)
-			return
-		}
-		s.write = rt.Write && !rule.readsOnly
-		var bad bool
-		if s.ids, bad, err = orderRefsOf(r, rule); err != nil {
-			writeHandlerError(d, w, r, err)
-			return
-		} else if bad {
+		case bad:
 			writeError(w, r, http.StatusBadRequest, codeBadRequest)
-			return
+		default:
+			next.ServeHTTP(w, scoped)
 		}
-		if len(s.ids) > 0 {
-			err := tenancy.WithTenant(ctx, d.DB, u.TenantID, func(tx pgx.Tx) (err error) {
-				s.readOnly, err = s.check(ctx, tx)
-				return err
-			}, db.TxAPIRead)
-			if err != nil {
-				writeHandlerError(d, w, r, err)
-				return
-			}
-			if s.readOnly {
-				// Yêu cầu chỉ hỏi về các đơn vừa xét: câu SQL đi kèm (hoàn tiền, ghi nhận CTV) không lọc nữa, kẻo báo nhầm "không có".
-				ctx = tenancy.WithSetting(ctx, db.Setting{Name: queries.OrderViewSetting})
-			}
-		}
-		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
-// withOrderScope đọc phạm vi xem đơn của u; bị giới hạn thì trả ctx mang orderScope và tham số cho ord.order_visible. Đọc
-// bằng transaction riêng: gộp vào identity.LoadUser thì mọi route đều trả giá, gộp vào transaction của handler thì đã muộn
-// (tham số phải đặt lúc mở transaction, và cổng phải đứng trước phần phát lại câu trả lời đã lưu).
-func withOrderScope(r *http.Request, d Deps, u identity.AuthUser) (context.Context, error) {
-	ctx := r.Context()
+// scopeRequest trả r mang phạm vi xem đơn của u (nguyên r khi u không bị giới hạn), sau khi xét các mã đơn của yêu cầu;
+// ngoài phạm vi → errOrderHidden. bad: mã trong yêu cầu sai dạng (orderRefsOf).
+func scopeRequest(ctx context.Context, d Deps, u identity.AuthUser, r *http.Request, rule orderRule, write bool,
+) (scoped *http.Request, bad bool, err error) {
+	view, err := loadOrderView(ctx, d, u)
+	if err != nil {
+		return nil, false, err
+	}
+	if view.Unlimited() {
+		return r, false, nil
+	}
+	value, err := view.SettingValue()
+	if err != nil {
+		return nil, false, err //nolint:wrapcheck // queries đã bọc
+	}
+	s := &orderScope{view: view, write: write}
+	if s.ids, bad, err = orderRefsOf(r, rule); err != nil || bad {
+		return nil, bad, err
+	}
+	if len(s.ids) > 0 {
+		if err := tenancy.WithTenant(ctx, d.DB, u.TenantID, func(tx pgx.Tx) (err error) {
+			s.readOnly, err = s.check(ctx, tx)
+			return err
+		}, db.TxAPIRead); err != nil {
+			return nil, false, err //nolint:wrapcheck // errOrderHidden hay lỗi đã bọc
+		}
+	}
+	if s.readOnly {
+		// Yêu cầu chỉ hỏi về các đơn vừa xét: câu SQL đi kèm (hoàn tiền, ghi nhận CTV) không lọc, kẻo báo nhầm "không có".
+		value = ""
+	}
+	ctx = tenancy.WithSetting(ctx, db.Setting{Name: queries.OrderViewSetting, Value: value})
+	return r.WithContext(context.WithValue(ctx, orderScopeKey{}, s)), false, nil
+}
+
+// loadOrderView đọc phạm vi xem đơn của u lúc này, bằng transaction riêng: gộp vào identity.LoadUser thì mọi route đều trả
+// giá, gộp vào transaction của handler thì đã muộn (tham số phải đặt lúc mở transaction, và cổng phải đứng trước phần phát
+// lại câu trả lời đã lưu).
+func loadOrderView(ctx context.Context, d Deps, u identity.AuthUser) (queries.OrderView, error) {
 	now := time.Now
 	if d.Now != nil {
 		now = d.Now
@@ -320,49 +329,25 @@ func withOrderScope(r *http.Request, d Deps, u identity.AuthUser) (context.Conte
 		v, err = identity.LoadOrderView(ctx, tx, u, now())
 		return err //nolint:wrapcheck // identity đã bọc
 	}, db.TxAPIRead); err != nil {
-		return nil, fmt.Errorf("đọc giới hạn xem đơn: %w", err)
+		return queries.OrderView{}, fmt.Errorf("đọc giới hạn xem đơn: %w", err)
 	}
-	view := queries.OrderView(v)
-	if view.Unlimited() {
-		return ctx, nil
-	}
-	value, err := view.SettingValue()
-	if err != nil {
-		return nil, err //nolint:wrapcheck // queries đã bọc
-	}
-	ctx = tenancy.WithSetting(ctx, db.Setting{Name: queries.OrderViewSetting, Value: value})
-	return context.WithValue(ctx, orderScopeKey{}, &orderScope{view: view}), nil
+	return queries.OrderView(v), nil
+}
+
+// orderReadOnly: đơn của yêu cầu ngoài phạm vi, chỉ đọc được nhờ công tắc "Chi tiết đơn hàng".
+func orderReadOnly(ctx context.Context) bool {
+	s := orderScopeFrom(ctx)
+	return s != nil && s.readOnly
 }
 
 // orderRefsOf lấy mọi mã của rule trong yêu cầu (thân được đọc rồi đặt lại). bad: mã không phải uuid hay thân không phải
 // object JSON, trả 400 ngay để không có cách đọc nào khác nhau giữa chỗ kiểm và handler.
 func orderRefsOf(r *http.Request, rule orderRule) (ids map[orderRefKind][]uuid.UUID, bad bool, err error) {
 	ids = map[orderRefKind][]uuid.UUID{}
-	var fields map[string]json.RawMessage
 	for _, ref := range rule.refs {
-		var raw []string
-		switch {
-		case ref.path != "":
-			raw = []string{r.PathValue(ref.path)}
-		case ref.query != "":
-			for _, v := range r.URL.Query()[ref.query] {
-				raw = append(raw, strings.Split(v, ",")...)
-			}
-		default:
-			if fields == nil {
-				body, err := io.ReadAll(r.Body)
-				if err != nil {
-					return nil, false, fmt.Errorf("đọc thân yêu cầu: %w", err)
-				}
-				r.Body = io.NopCloser(bytes.NewReader(body))
-				if json.Unmarshal(body, &fields) != nil || fields == nil {
-					return nil, true, nil
-				}
-			}
-			var ok bool
-			if raw, ok = jsonStrings(fields[ref.body]); !ok {
-				return nil, true, nil
-			}
+		raw, ok, err := rawRefs(r, ref)
+		if err != nil || !ok {
+			return nil, !ok, err
 		}
 		for _, s := range raw {
 			id, err := uuid.Parse(s)
@@ -373,6 +358,30 @@ func orderRefsOf(r *http.Request, rule orderRule) (ids map[orderRefKind][]uuid.U
 		}
 	}
 	return ids, false, nil
+}
+
+// rawRefs đọc chữ của các mã ở chỗ ref khai; ok sai khi thân không phải object JSON hay trường sai kiểu.
+func rawRefs(r *http.Request, ref orderRef) (raw []string, ok bool, err error) {
+	switch {
+	case ref.path != "":
+		return []string{r.PathValue(ref.path)}, true, nil
+	case ref.query != "":
+		for _, v := range r.URL.Query()[ref.query] {
+			raw = append(raw, strings.Split(v, ",")...)
+		}
+		return raw, true, nil
+	}
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return nil, true, fmt.Errorf("đọc thân yêu cầu: %w", err)
+	}
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(body, &fields) != nil || fields == nil {
+		return nil, false, nil
+	}
+	raw, ok = jsonStrings(fields[ref.body])
+	return raw, ok, nil
 }
 
 // jsonStrings đọc một chuỗi hay danh sách chuỗi; vắng, null là rỗng.

@@ -492,6 +492,19 @@ func (e *moveEnv) limited(creator uuid.UUID, fn func(ctx context.Context, tx pgx
 	}
 }
 
+// checkHiddenMove: phiếu m (bản đủ là full) của đơn ngoài phạm vi không có thông tin đơn, không tìm ra theo mã.
+func (e *moveEnv) checkHiddenMove(creator uuid.UUID, m, full queries.Move) {
+	e.t.Helper()
+	if m.OrderID != nil || m.Code+m.OrderCode+m.CustomerName+m.Note != "" || m.Total != nil {
+		e.t.Errorf("phiếu của đơn ngoài phạm vi còn thông tin đơn: %+v", m)
+	}
+	for _, code := range []string{full.Code, full.OrderCode} {
+		if rows, n := e.listLimited(creator, queries.MoveFilter{Scope: allStock(), Code: code}); n != 0 {
+			e.t.Errorf("tìm theo mã %s ngoài phạm vi vẫn ra %+v", code, rows)
+		}
+	}
+}
+
 // Người bị giới hạn xem đơn thấy đủ phiếu, đủ số lượng của sổ kho; phiếu của đơn ngoài phạm vi trống mã đơn, mã phiếu trả,
 // khách, tiền theo giá bán, và không tìm ra theo mã; phiếu khác, đơn trong phạm vi không đổi gì.
 func TestStockMoves_OrderView(t *testing.T) {
@@ -518,21 +531,15 @@ func TestStockMoves_OrderView(t *testing.T) {
 			continue
 		}
 		hidden++
-		if m.OrderID != nil || m.Code+m.OrderCode+m.CustomerName+m.Note != "" || m.Total != nil {
-			t.Errorf("phiếu của đơn ngoài phạm vi còn thông tin đơn: %+v", m)
-		}
-		for _, code := range []string{full[i].Code, full[i].OrderCode} {
-			if rows, n := e.listLimited(creator, queries.MoveFilter{Scope: allStock(), Code: code}); n != 0 {
-				t.Errorf("tìm theo mã %s ngoài phạm vi vẫn ra %+v", code, rows)
-			}
-		}
+		e.checkHiddenMove(creator, m, full[i])
 	}
 	if hidden < 4 {
 		t.Errorf("dữ liệu thử chỉ có %d phiếu của đơn", hidden)
 	}
 
+	key := e.outKey(o)
 	e.limited(creator, func(ctx context.Context, tx pgx.Tx) error {
-		m, lines, err := queries.StockMoveByKey(ctx, tx, allStock(), e.outKey(o))
+		m, lines, err := queries.StockMoveByKey(ctx, tx, allStock(), key)
 		if err == nil && (m.Units != 2 || m.Total != nil || m.OrderCode != "" || len(lines) != 1 || lines[0].Quantity != 2 ||
 			lines[0].UnitPrice != nil || lines[0].Total != nil) {
 			t.Errorf("mở phiếu của đơn ngoài phạm vi: %+v, dòng %+v", m, lines)

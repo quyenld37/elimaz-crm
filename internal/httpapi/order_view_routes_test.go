@@ -49,36 +49,42 @@ func (c orderContract) deref(n map[string]any) (map[string]any, string) {
 
 // find trả tên trường, tham số đầu tiên mang mã đơn trong n (theo $ref); "" khi không có.
 func (c orderContract) find(n any, seen map[string]bool) string {
+	var children []any
 	switch v := n.(type) {
 	case []any:
-		for _, x := range v {
-			if hit := c.find(x, seen); hit != "" {
-				return hit
-			}
-		}
+		children = v
 	case map[string]any:
 		m, ref := c.deref(v)
+		if seen[ref] {
+			return ""
+		}
 		if ref != "" {
-			if seen[ref] {
-				return ""
-			}
 			seen[ref] = true
 		}
 		if name, _ := m["name"].(string); m["in"] != nil && orderDataName.MatchString(name) {
 			return name
 		}
-		if props, ok := m["properties"].(map[string]any); ok {
-			for _, name := range slices.Sorted(maps.Keys(props)) {
-				if orderDataName.MatchString(name) {
-					return name
-				}
-			}
+		if name := orderProperty(m); name != "" {
+			return name
 		}
 		for _, k := range slices.Sorted(maps.Keys(m)) {
-			if hit := c.find(m[k], seen); hit != "" {
-				return hit
-			}
+			children = append(children, m[k])
 		}
+	}
+	for _, x := range children {
+		if hit := c.find(x, seen); hit != "" {
+			return hit
+		}
+	}
+	return ""
+}
+
+// orderProperty trả trường đầu tiên mang mã đơn trong properties của m; "" khi không có.
+func orderProperty(m map[string]any) string {
+	props, _ := m["properties"].(map[string]any)
+	names := slices.Sorted(maps.Keys(props))
+	if i := slices.IndexFunc(names, orderDataName.MatchString); i >= 0 {
+		return names[i]
 	}
 	return ""
 }

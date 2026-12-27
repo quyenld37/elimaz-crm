@@ -16,8 +16,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/db"
+	"elimaz.com.vn/crm/internal/platform/events"
+	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/testkit"
@@ -30,7 +33,7 @@ const (
 	viewReturn = "nguoi-lap-don-tra@elimaz.test"
 )
 
-// orderViewEnv: máy chủ có vận đơn; viewSeller có mọi quyền ở toàn shop, là người bị giới hạn; orderClerk là người khác.
+// orderViewEnv: máy chủ có vận đơn, tiền; viewSeller có mọi quyền ở toàn shop, là người bị giới hạn; orderClerk là người khác.
 type orderViewEnv struct {
 	*shipAPIEnv
 	seller uuid.UUID // mã nhân viên của viewSeller
@@ -43,6 +46,9 @@ func newOrderViewEnv(t *testing.T) *orderViewEnv {
 	e := &orderViewEnv{shipAPIEnv: newShipAPIEnv(t)}
 	e.m2Prepare()
 	e.v = e.variant(e.shop.Seller, 100000, 200)
+	d := shipDeps(t, e.orderAPIEnv)
+	d.Cash = cash.New(cash.Deps{DB: e.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry()}).Service
+	e.srv = NewServer(d)
 	e.seller = e.staff.User(t, e.shop.Tenant, viewSeller, "active")
 	e.staff.Grant(t, e.shop.Tenant, e.seller, allBut(""), "all", "")
 	return e
@@ -56,7 +62,7 @@ func (e *orderViewEnv) limit(l identity.ViewLimits) {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		return identity.PutViewLimits(e.t.Context(), tx, e.seller, version, l) //nolint:wrapcheck // test
+		return identity.PutViewLimits(e.t.Context(), tx, e.seller, version, l)
 	})
 }
 
@@ -147,9 +153,9 @@ func TestOrderView_ListAndCounts(t *testing.T) {
 
 	for _, id := range []uuid.UUID{mine[0], others[0]} {
 		e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE ord.orders SET status = 'cancelled', cancelled_at = now(),
-			cancel_reason = 'other', deleted_at = now() WHERE id = $1`, id)
+			cancel_reason = 'deleted', deleted_at = now(), deleted_label = 'confirmed' WHERE id = $1`, id)
 	}
-	if got := e.ids(viewSeller, "/api/v1/orders/deleted"); !slices.Equal(got, idStrings(mine[0])) {
+	if got := e.ids(viewSeller, "/api/v1/deleted-orders"); !slices.Equal(got, idStrings(mine[0])) {
 		t.Errorf("đơn đã xóa: %v, muốn chỉ đơn của mình", got)
 	}
 	expect(t, "đơn đã xóa của người khác", e.as(viewSeller, http.MethodGet, "/api/v1/orders/"+others[0].String(), ""),
@@ -244,18 +250,7 @@ func TestOrderView_ListsHideOthers(t *testing.T) {
 		"listOrders": true, "listReturns": true, "listOrderRequests": true, "listCallbackTasks": true, "listStockMoves": true,
 		"listStockMoveLines": true, "listAffiliateAttributions": true, "listCustomerPurchases": true,
 	}
-	contract, rules := readOrderContract(t), orderRoutes()
-	var lists []Route
-	for _, op := range slices.Sorted(maps.Keys(rules)) {
-		rt := routeOf(t, op)
-		optional := contract.optionalQuery(t, rt, rules[op])
-		if optional {
-			seeded[op] = true
-		}
-		if rt.Method == http.MethodGet && (optional || len(rules[op].refs) == 0) {
-			lists = append(lists, rt)
-		}
-	}
+	lists := orderLists(t, seeded)
 	leak := func(rt Route) string {
 		path := pathParamRe.ReplaceAllLiteralString(strings.TrimPrefix(rt.Pattern, rt.Method+" "), customer)
 		rec := e.as(viewSeller, rt.Method, path, "")
@@ -285,6 +280,24 @@ func TestOrderView_ListsHideOthers(t *testing.T) {
 			t.Errorf("%s: không giới hạn mà danh sách không có đơn thử, phép thử ở trên không chứng minh gì", rt.OperationID)
 		}
 	}
+}
+
+// orderLists là các route đọc gọi được mà không cần mã đơn nào; route có mã đơn tùy chọn ở query được thêm vào seeded.
+func orderLists(t *testing.T, seeded map[string]bool) []Route {
+	t.Helper()
+	contract, rules := readOrderContract(t), orderRoutes()
+	var lists []Route
+	for _, op := range slices.Sorted(maps.Keys(rules)) {
+		rt := routeOf(t, op)
+		optional := contract.optionalQuery(t, rt, rules[op])
+		if optional {
+			seeded[op] = true
+		}
+		if rt.Method == http.MethodGet && (optional || len(rules[op].refs) == 0) {
+			lists = append(lists, rt)
+		}
+	}
+	return lists
 }
 
 // Khóa phiếu kho có mã đơn (out:<đơn>:<giờ>) của đơn ngoài phạm vi: mở phiếu được, không có thông tin đơn; mã đơn lấy từ

@@ -13,7 +13,8 @@ export const VIEW_KEY = queryKey("identity.view-limits");
 
 export const readViewLimits = () => unwrap(getViewLimits());
 
-const sendLimits = (key: string, body: ViewLimits) => unwrap(putViewLimits({ body, headers: { "Idempotency-Key": key } }));
+const sendLimits = (key: string, body: ViewLimits) =>
+  unwrap(putViewLimits({ body, headers: { "Idempotency-Key": key } }));
 
 export function useSaveViewLimits() {
   const qc = useQueryClient();

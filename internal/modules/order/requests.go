@@ -245,8 +245,8 @@ func (w Writer) publishRequest(ctx context.Context, tx pgx.Tx, tenant, id uuid.U
 	return nil
 }
 
-// OrderOfRequest trả đơn của yêu cầu id (giới hạn xem đơn, PR PQ-5); không có → ErrRequestNotFound.
-func OrderOfRequest(ctx context.Context, tx pgx.Tx, id uuid.UUID) (uuid.UUID, error) {
+// RequestOrder trả đơn của yêu cầu id (giới hạn xem đơn, PR PQ-5); không có → ErrRequestNotFound.
+func RequestOrder(ctx context.Context, tx pgx.Tx, id uuid.UUID) (uuid.UUID, error) {
 	orderID, err := store.New(tx).OrderOfRequest(ctx, id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, ErrRequestNotFound
