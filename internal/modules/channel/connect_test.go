@@ -318,6 +318,12 @@ func TestConnect_AfterDisconnectReadOnly(t *testing.T) {
 	if d := e.disconnect(a.ID); d.SendMode != channel.SendModeReadOnly || d.LiveSince != nil || d.Status != channel.StatusDisconnected {
 		t.Fatalf("sau khi ngắt = %+v", d)
 	}
+	if err := e.in(t.Context(), func(tx pgx.Tx) error {
+		_, err := channel.Writer{}.SwitchSendMode(t.Context(), tx, a.ID, channel.SendModeReadOnly, channel.SendModeEnabled, e.actor, time.Now())
+		return err //nolint:wrapcheck // test
+	}); !errors.Is(err, channel.ErrModeMismatch) {
+		t.Fatalf("bật gửi cho Page đã ngắt: %v, muốn ErrModeMismatch", err)
+	}
 	for range 2 {
 		b := e.mustConnect("1001", "Shop Một", "EAAB-page-2", channel.TokenPageUser)
 		if b.ID != a.ID || b.Status != channel.StatusActive || b.SendMode != channel.SendModeReadOnly || b.LiveSince != nil ||

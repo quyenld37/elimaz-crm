@@ -122,7 +122,7 @@ export function createChannels(w: {
       let body: unknown = a;
       if (op === "go-live") {
         if (b.oldToolAutomationsOff !== true) return no(422, "old_tool_not_confirmed");
-        if (a.sendMode !== "read_only") return no(409, "mode_mismatch");
+        if (a.sendMode !== "read_only" || a.status === "disconnected") return no(409, "mode_mismatch");
         body = { liveSince: new Date().toISOString(), enabled: [], account: patch(id, { sendMode: "enabled" }) };
       } else if (op === "send-mode") {
         if (b.mode !== "read_only") return no(409, "use_go_live");
