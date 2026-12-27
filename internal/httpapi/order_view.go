@@ -1,0 +1,347 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"elimaz.com.vn/crm/internal/modules/fulfillment"
+	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/platform/db"
+	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/queries"
+)
+
+// Giới hạn xem đơn (PR PQ-5), một điểm kiểm cho mọi route của nhân viên chạm đơn:
+//
+//   - orderRoutes khai route nào chạm đơn và lấy mã đơn từ đâu; orderExempt khai route có dữ liệu đơn mà cố ý không áp, kèm
+//     lý do. TestOrderRoutes_Declared quét hợp đồng: route mới có mã đơn mà không nằm ở bảng nào thì đỏ.
+//   - orderGate đọc phạm vi của người gọi, xét các mã đơn của yêu cầu (ngoài phạm vi → 403 forbidden), trước cả lúc phát lại
+//     kết quả đã lưu theo Idempotency-Key.
+//   - Route ghi được xét lại trong chính transaction ghi (WriteTxWith gọi checkOrderScope).
+//   - Danh sách, số đếm: phạm vi đi theo ctx vào mọi transaction (tenancy.WithSetting), câu SQL lọc bằng ord.order_visible;
+//     danh sách đơn và số đếm đơn lọc bằng queries.OrderFilter.View.
+//
+// Người không bị giới hạn (mặc định: mọi công tắc tắt, không giới hạn kho) đi qua mà không đổi gì.
+
+// errOrderHidden: đơn của yêu cầu ngoài phạm vi xem của người gọi → 403 forbidden, giống nhau cho mọi loại mã.
+var errOrderHidden = errors.New("httpapi: đơn ngoài phạm vi xem")
+
+// orderRefKind là loại mã trong yêu cầu mà orderGate đổi ra đơn.
+type orderRefKind string
+
+const (
+	refOrder    orderRefKind = "order"
+	refReturn   orderRefKind = "return"
+	refShipment orderRefKind = "shipment"
+	// refShipWork: việc gọi lại, yêu cầu đổi địa chỉ, việc cần xem, lô nhãn.
+	refShipWork orderRefKind = "ship_work"
+	refRequest  orderRefKind = "order_request"
+)
+
+// orderRef là một chỗ có mã trong yêu cầu: tham số đường dẫn, tham số query (lặp lại hay cách nhau dấu phẩy), hoặc trường
+// của thân JSON (một mã hay danh sách). Đúng một trong ba tên khác rỗng.
+type orderRef struct {
+	kind              orderRefKind
+	path, query, body string
+}
+
+// orderRule là luật của một route: refs rỗng là route chỉ có danh sách, số đếm. readsOnly: route ghi nhưng chỉ đọc đơn
+// (chép đơn, dựng câu trả lời mẫu), nên công tắc "Chi tiết đơn hàng" cho qua.
+type orderRule struct {
+	refs      []orderRef
+	readsOnly bool
+}
+
+// orderRoutes: mọi route của nhân viên bị giới hạn xem đơn, theo operationId.
+func orderRoutes() map[string]orderRule {
+	path := func(kind orderRefKind, names ...string) orderRule {
+		var r orderRule
+		for _, n := range names {
+			r.refs = append(r.refs, orderRef{kind: kind, path: n})
+		}
+		return r
+	}
+	body := func(kind orderRefKind, field string) orderRule {
+		return orderRule{refs: []orderRef{{kind: kind, body: field}}}
+	}
+	query := func(kind orderRefKind, name string) orderRule {
+		return orderRule{refs: []orderRef{{kind: kind, query: name}}}
+	}
+	reads := func(r orderRule) orderRule {
+		r.readsOnly = true
+		return r
+	}
+	out := map[string]orderRule{
+		"resolveOrderDuplicate":        path(refOrder, "orderId", "otherOrderId"),
+		"getAffiliateOrderAttribution": path(refOrder, "orderId"),
+		"setAffiliateOrderAttribution": path(refOrder, "orderId"),
+		"createOrder":                  reads(body(refOrder, "copiedFromOrderId")),
+		"setPackingStatus":             body(refOrder, "orderIds"),
+		"createCallLog":                body(refOrder, "orderId"),
+		"claimLiveComment":             body(refOrder, "orderId"),
+		"remindPendingDrafts":          body(refOrder, "orderIds"),
+		"renderReplyTemplate":          reads(body(refOrder, "orderId")),
+		"listRefundObligations":        query(refOrder, "orderId"),
+		"getPickingList":               query(refShipment, "shipmentIds"),
+		"createLabelBatch":             body(refShipment, "shipmentIds"),
+		"createCodAdjustment":          body(refShipment, "shipmentId"),
+		"previewCodAdjustment":         body(refShipment, "shipmentId"),
+	}
+	byPath := map[orderRefKind][]string{
+		refOrder: {
+			"getOrder", "updateOrder", "approveOrderDiscount", "cancelOrder", "claimOrder", "confirmOrder", "deleteOrder",
+			"addOrderNote", "listOrderPayments", "recordPayment", "setOrderPending", "reopenOrder", "createReturn",
+			"listOrderShipments", "createShipment", "listOrderShippingAccounts", "listShippingQuotes", "requestShippingQuotes",
+			"getOrderTimeline",
+		},
+		refShipment: {
+			"getShipment", "listShipmentAddressChanges", "requestAddressChange", "requestAddressFeeEstimate",
+			"getAddressFeeEstimate", "cancelShipment", "getShipmentCod", "applyShipmentCorrection", "previewShipmentCorrection",
+			"listShipmentEvents", "setShipmentManualStatus", "recordPartialDelivery", "resendShipment", "resolveShipmentCreate",
+			"requestShipmentReturn", "markShipmentReturnMessaged", "syncShipment",
+		},
+		refShipWork: {
+			"resolveAddressChange", "resolveShipmentAnomaly", "assignCallbackTask", "listCallbackTaskCalls",
+			"recordCallbackOutcome", "getLabelBatch",
+		},
+		refRequest: {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
+	}
+	for kind, ops := range byPath {
+		for _, op := range ops {
+			out[op] = path(kind, "id")
+		}
+	}
+	for _, op := range []string{"getReturn", "receiveReturn", "closeReturn", "cancelReturn"} {
+		out[op] = path(refReturn, "returnId")
+	}
+	// Chỉ danh sách, số đếm.
+	for _, op := range []string{
+		"listOrders", "countOrders", "getTodo", "listDeletedOrders", "checkOrderDuplicates", "listOrderDuplicates", "listReturns",
+		"listCustomerPurchases", "getCustomerTimeline", "getConversationCustomerCard", "listStuckShipments",
+		"listCarrierCancelledShipments", "listShipmentsForReview", "listCallbackTasks", "listDispatchReviews",
+		"listOrderRequests", "countOrderRequests", "listPendingDrafts", "countLivePending", "getLiveCommentContext",
+	} {
+		out[op] = orderRule{}
+	}
+	return out
+}
+
+// orderScope là phạm vi xem của người gọi bị giới hạn, kèm mã của yêu cầu; đặt vào ctx cho handler và WriteTxWith.
+type orderScope struct {
+	view  queries.OrderView
+	ids   map[orderRefKind][]uuid.UUID
+	write bool
+	// readOnly: đơn ngoài phạm vi, chỉ đọc được nhờ công tắc "Chi tiết đơn hàng".
+	readOnly bool
+}
+
+type orderScopeKey struct{}
+
+// orderScopeFrom trả phạm vi trong ctx; nil khi người gọi không bị giới hạn hay route không áp.
+func orderScopeFrom(ctx context.Context) *orderScope {
+	s, _ := ctx.Value(orderScopeKey{}).(*orderScope)
+	return s
+}
+
+// orderViewFrom là phạm vi để lọc danh sách đơn; rỗng khi không giới hạn.
+func orderViewFrom(ctx context.Context) queries.OrderView {
+	if s := orderScopeFrom(ctx); s != nil {
+		return s.view
+	}
+	return queries.OrderView{}
+}
+
+// checkOrderScope xét các mã của yêu cầu với phạm vi trong ctx, trong tx của bên gọi; ngoài phạm vi → errOrderHidden.
+func checkOrderScope(ctx context.Context, tx pgx.Tx) error {
+	s := orderScopeFrom(ctx)
+	if s == nil {
+		return nil
+	}
+	_, err := s.check(ctx, tx)
+	return err
+}
+
+// check trả true khi đơn ngoài phạm vi nhưng đọc được. Mã không có thì cho qua: handler trả "không có" như với mọi người.
+func (s *orderScope) check(ctx context.Context, tx pgx.Tx) (readOnly bool, err error) {
+	var orders []uuid.UUID
+	for kind, ids := range s.ids {
+		found, err := ordersOfRef(ctx, tx, kind, ids)
+		if err != nil {
+			return false, err
+		}
+		orders = append(orders, found...)
+	}
+	if len(orders) == 0 {
+		return false, nil
+	}
+	seller, err := listSeller(ctx, tx)
+	if err != nil {
+		return false, err
+	}
+	full, readable, err := queries.OrderInView(ctx, tx, seller, orders, s.view)
+	switch {
+	case err != nil:
+		return false, err //nolint:wrapcheck // queries đã bọc
+	case full:
+		return false, nil
+	case readable && !s.write:
+		return true, nil
+	}
+	return false, errOrderHidden
+}
+
+func ordersOfRef(ctx context.Context, tx pgx.Tx, kind orderRefKind, ids []uuid.UUID) ([]uuid.UUID, error) {
+	switch kind {
+	case refReturn:
+		return queries.OrdersOfReturns(ctx, tx, ids) //nolint:wrapcheck // queries đã bọc
+	case refShipment:
+		return queries.OrdersOfShipments(ctx, tx, ids) //nolint:wrapcheck // queries đã bọc
+	case refShipWork:
+		return fulfillment.ScopeOrders(ctx, tx, ids[0]) //nolint:wrapcheck // fulfillment đã bọc; chỉ có ở đường dẫn: một mã
+	case refRequest:
+		id, err := order.OrderOfRequest(ctx, tx, ids[0])
+		if errors.Is(err, order.ErrRequestNotFound) {
+			return nil, nil
+		}
+		return []uuid.UUID{id}, err //nolint:wrapcheck // order đã bọc
+	case refOrder:
+	}
+	return ids, nil
+}
+
+// orderGate là middleware của giới hạn xem đơn, đặt sau guard và trước idempotent. Route không có trong orderRoutes, khóa
+// dịch vụ, người không bị giới hạn: đi qua nguyên vẹn.
+func orderGate(d Deps, rt Route, next http.Handler) http.Handler {
+	rule, ok := orderRoutes()[rt.OperationID]
+	if !ok {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		u, ok := authUser(r.Context())
+		if !ok {
+			writeHandlerError(d, w, r, errNoAuthUser)
+			return
+		}
+		ctx, err := withOrderScope(r, d, u)
+		if err != nil {
+			writeHandlerError(d, w, r, err)
+			return
+		}
+		s := orderScopeFrom(ctx)
+		if s == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		s.write = rt.Write && !rule.readsOnly
+		var bad bool
+		if s.ids, bad, err = orderRefsOf(r, rule); err != nil {
+			writeHandlerError(d, w, r, err)
+			return
+		} else if bad {
+			writeError(w, r, http.StatusBadRequest, codeBadRequest)
+			return
+		}
+		if len(s.ids) > 0 {
+			err := tenancy.WithTenant(ctx, d.DB, u.TenantID, func(tx pgx.Tx) (err error) {
+				s.readOnly, err = s.check(ctx, tx)
+				return err
+			}, db.TxAPIRead)
+			if err != nil {
+				writeHandlerError(d, w, r, err)
+				return
+			}
+		}
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// withOrderScope đọc phạm vi xem đơn của u; bị giới hạn thì trả ctx mang orderScope và tham số cho ord.order_visible.
+func withOrderScope(r *http.Request, d Deps, u identity.AuthUser) (context.Context, error) {
+	ctx := r.Context()
+	now := time.Now
+	if d.Now != nil {
+		now = d.Now
+	}
+	var v identity.OrderView
+	if err := tenancy.WithTenant(ctx, d.DB, u.TenantID, func(tx pgx.Tx) (err error) {
+		v, err = identity.LoadOrderView(ctx, tx, u, now())
+		return err //nolint:wrapcheck // identity đã bọc
+	}, db.TxAPIRead); err != nil {
+		return nil, fmt.Errorf("đọc giới hạn xem đơn: %w", err)
+	}
+	view := queries.OrderView(v)
+	if view.Unlimited() {
+		return ctx, nil
+	}
+	value, err := view.SettingValue()
+	if err != nil {
+		return nil, err //nolint:wrapcheck // queries đã bọc
+	}
+	ctx = tenancy.WithSetting(ctx, db.Setting{Name: queries.OrderViewSetting, Value: value})
+	return context.WithValue(ctx, orderScopeKey{}, &orderScope{view: view}), nil
+}
+
+// orderRefsOf lấy mọi mã của rule trong yêu cầu (thân được đọc rồi đặt lại). bad: mã không phải uuid hay thân không phải
+// object JSON, trả 400 ngay để không có cách đọc nào khác nhau giữa chỗ kiểm và handler.
+func orderRefsOf(r *http.Request, rule orderRule) (ids map[orderRefKind][]uuid.UUID, bad bool, err error) {
+	ids = map[orderRefKind][]uuid.UUID{}
+	var fields map[string]json.RawMessage
+	for _, ref := range rule.refs {
+		var raw []string
+		switch {
+		case ref.path != "":
+			raw = []string{r.PathValue(ref.path)}
+		case ref.query != "":
+			for _, v := range r.URL.Query()[ref.query] {
+				raw = append(raw, strings.Split(v, ",")...)
+			}
+		default:
+			if fields == nil {
+				body, err := io.ReadAll(r.Body)
+				if err != nil {
+					return nil, false, fmt.Errorf("đọc thân yêu cầu: %w", err)
+				}
+				r.Body = io.NopCloser(bytes.NewReader(body))
+				if json.Unmarshal(body, &fields) != nil || fields == nil {
+					return nil, true, nil
+				}
+			}
+			var ok bool
+			if raw, ok = jsonStrings(fields[ref.body]); !ok {
+				return nil, true, nil
+			}
+		}
+		for _, s := range raw {
+			id, err := uuid.Parse(s)
+			if err != nil {
+				return nil, true, nil //nolint:nilerr // mã sai dạng: bên gọi trả 400
+			}
+			ids[ref.kind] = append(ids[ref.kind], id)
+		}
+	}
+	return ids, false, nil
+}
+
+// jsonStrings đọc một chuỗi hay danh sách chuỗi; vắng, null là rỗng.
+func jsonStrings(raw json.RawMessage) ([]string, bool) {
+	var many []string
+	if len(raw) == 0 || json.Unmarshal(raw, &many) == nil {
+		return many, true
+	}
+	var one string
+	if json.Unmarshal(raw, &one) != nil {
+		return nil, false
+	}
+	return []string{one}, true
+}

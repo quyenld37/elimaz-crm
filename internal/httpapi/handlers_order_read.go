@@ -200,7 +200,7 @@ func (h *handler) readOrders(ctx context.Context, u identity.AuthUser, q string,
 		if err != nil || s.Empty {
 			return err //nolint:wrapcheck // lỗi của order đã bọc
 		}
-		f.SellerID = seller
+		f.SellerID, f.View = seller, orderViewFrom(ctx)
 		f.Search = queries.OrderSearch{
 			CustomerRoots: s.CustomerRoots, NameRoots: s.NameRoots, Code: s.Code, Phone: s.Phone, PhoneTail: s.PhoneTail,
 		}

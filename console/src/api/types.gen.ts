@@ -321,6 +321,40 @@ export type PermissionMatrixRole = {
     hasColumn: boolean;
 };
 
+export type ViewLimits = {
+    /**
+     * Mọi nhóm (trừ Chủ) chỉ thấy đơn do mình tạo
+     */
+    ownOrders: boolean;
+    /**
+     * Chỉ thấy đơn trong n ngày gần nhất, tính cả hôm nay; null là không giới hạn ngày
+     */
+    ownOrdersDays: number | null;
+    /**
+     * Bật riêng theo nhóm (khóa nhóm)
+     */
+    byRole: {
+        [key: string]: ViewLimitRole;
+    };
+    /**
+     * Nhóm Nhân viên bán hàng chỉ thấy đơn gắn cho mình
+     */
+    salesAssignedOnly: boolean;
+    /**
+     * Đọc được chi tiết đơn ngoài phạm vi, không sửa được
+     */
+    openOtherOrders: boolean;
+    version: number;
+};
+
+export type ViewLimitRole = {
+    on: boolean;
+    /**
+     * null là lấy ownOrdersDays
+     */
+    days: number | null;
+};
+
 export type SetRoleFunctionRequest = {
     on: boolean;
     version: number;
@@ -702,6 +736,10 @@ export type ShipAddress = {
 };
 
 export type Order = {
+    /**
+     * Đơn ngoài phạm vi xem của người gọi (giới hạn xem đơn), chỉ đọc; chỉ getOrder trả, vắng là không giới hạn
+     */
+    readOnly?: boolean;
     /**
      * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
      */
@@ -11081,6 +11119,62 @@ export type ResetPermissionMatrixResponses = {
 };
 
 export type ResetPermissionMatrixResponse = ResetPermissionMatrixResponses[keyof ResetPermissionMatrixResponses];
+
+export type GetViewLimitsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/view-limits';
+};
+
+export type GetViewLimitsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetViewLimitsError = GetViewLimitsErrors[keyof GetViewLimitsErrors];
+
+export type GetViewLimitsResponses = {
+    /**
+     * Cài đặt
+     */
+    200: ViewLimits;
+};
+
+export type GetViewLimitsResponse = GetViewLimitsResponses[keyof GetViewLimitsResponses];
+
+export type PutViewLimitsData = {
+    body: ViewLimits;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/view-limits';
+};
+
+export type PutViewLimitsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutViewLimitsError = PutViewLimitsErrors[keyof PutViewLimitsErrors];
+
+export type PutViewLimitsResponses = {
+    /**
+     * Cài đặt sau khi lưu
+     */
+    200: ViewLimits;
+};
+
+export type PutViewLimitsResponse = PutViewLimitsResponses[keyof PutViewLimitsResponses];
 
 export type SetRoleFunctionData = {
     body: SetRoleFunctionRequest;

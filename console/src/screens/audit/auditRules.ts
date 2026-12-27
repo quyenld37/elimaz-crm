@@ -102,6 +102,7 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "identity.role.archive": "Lưu trữ vai trò",
   "identity.role.function": "Tích, bỏ tích quyền của nhóm",
   "identity.role.reset": "Khởi tạo phân quyền mặc định",
+  "identity.view_limits.update": "Sửa giới hạn xem đơn",
   "identity.service_key.create": "Tạo khóa dịch vụ",
   "identity.service_key.revoke": "Thu hồi khóa dịch vụ",
   "platform.job.retry": "Chạy lại việc nền",
@@ -152,6 +153,7 @@ const ENTITY_TEXT: Readonly<Record<string, string>> = {
   "inventory.stocktake": "Kiểm kho",
   warehouse: "Kho",
   "identity.service_key": "Khóa dịch vụ",
+  "identity.view_limits": "Giới hạn xem đơn",
   "platform.job": "Việc nền",
   "platform.file_preset": "Cỡ ảnh",
 };

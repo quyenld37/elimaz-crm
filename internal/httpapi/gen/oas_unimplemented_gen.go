@@ -2296,6 +2296,15 @@ func (UnimplementedHandler) GetTodo(ctx context.Context) (r GetTodoRes, _ error)
 	return r, ht.ErrNotImplemented
 }
 
+// GetViewLimits implements getViewLimits operation.
+//
+// Giới hạn xem đơn của shop; chưa lưu lần nào thì mọi công tắc tắt, version 0.
+//
+// GET /api/v1/identity/view-limits
+func (UnimplementedHandler) GetViewLimits(ctx context.Context) (r GetViewLimitsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetWarehousePickup implements getWarehousePickup operation.
 //
 // Địa chỉ lấy hàng đang lưu của kho và version để ghi (chưa ghi lần nào: chỉ
@@ -3669,6 +3678,16 @@ func (UnimplementedHandler) PutCustomerTagRule(ctx context.Context, req *PutCust
 //
 // PUT /api/v1/settings/shop
 func (UnimplementedHandler) PutShopProfile(ctx context.Context, req *PutShopProfileRequest, params PutShopProfileParams) (r PutShopProfileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutViewLimits implements putViewLimits operation.
+//
+// Thay cả giới hạn xem đơn; version cũ → 409 version_conflict; số ngày ngoài 1..3650
+// → 422 invalid_input.
+//
+// PUT /api/v1/identity/view-limits
+func (UnimplementedHandler) PutViewLimits(ctx context.Context, req *ViewLimits, params PutViewLimitsParams) (r PutViewLimitsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
