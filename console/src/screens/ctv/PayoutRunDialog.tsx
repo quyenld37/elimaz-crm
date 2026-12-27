@@ -450,7 +450,7 @@ function Steps({ run, listed }: { run: PayoutRun; listed: PayoutRun | undefined 
     <>
       {name !== undefined && name !== "" && (
         <>
-          <span className="max-md:block">{name}</span>
+          <span className="wrap-anywhere max-md:block">{name}</span>
           <span className="max-md:hidden"> · </span>
         </>
       )}
