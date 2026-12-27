@@ -24,15 +24,19 @@ import {
   formatDateTime,
   isConflict,
 } from "../../../shared/khung";
-import { websitesKey } from "../pendingApi";
+import { websitesKey } from "../useWebsites";
 import type { BlockProps } from "../WebsiteShell";
+import type { Website } from "../../../api";
 
 const REASON_MAX = 300;
-const KEY = queryKey("order.web_intake");
+const intakeKey = (siteId: string) => queryKey("order.web_intake", siteId);
 const stateText = (w: WebIntake) => (w.paused ? "đang tạm dừng nhận đơn" : "đang nhận đơn");
 
 export function IntakeBlock({ site }: BlockProps) {
-  const intake = useQuery({ queryKey: KEY, queryFn: () => unwrap(getWebIntake()) });
+  const intake = useQuery({
+    queryKey: intakeKey(site.id),
+    queryFn: () => unwrap(getWebIntake({ query: { websiteId: site.id } })),
+  });
   const [asking, setAsking] = useState(false);
   if (intake.data === undefined)
     return intake.isError ? (
@@ -78,7 +82,7 @@ export function IntakeBlock({ site }: BlockProps) {
       {asking && (
         <AskPopup
           now={w}
-          domain={site.domain}
+          site={site}
           reload={async () => {
             const r = await intake.refetch();
             return r.isError ? undefined : r.data;
@@ -94,12 +98,12 @@ export function IntakeBlock({ site }: BlockProps) {
 
 function AskPopup({
   now: latest,
-  domain,
+  site,
   reload,
   onClose,
 }: {
   now: WebIntake;
-  domain: string;
+  site: Website;
   reload: () => Promise<WebIntake | undefined>;
   onClose: () => void;
 }) {
@@ -111,7 +115,7 @@ function AskPopup({
   const [saving, setSaving] = useState(false);
   const [fail, setFail] = useState<string | null>(null);
   const save = useWriteAction((k, body: SetWebIntakeRequest) =>
-    unwrap(setWebIntake({ body, headers: { "Idempotency-Key": k } })),
+    unwrap(setWebIntake({ query: { websiteId: site.id }, body, headers: { "Idempotency-Key": k } })),
   );
   const pausing = !now.paused;
 
@@ -122,7 +126,7 @@ function AskPopup({
       version: now.version,
     });
     if (r.ok) {
-      qc.setQueryData(KEY, r.data);
+      qc.setQueryData(intakeKey(site.id), r.data);
       void qc.invalidateQueries({ queryKey: websitesKey });
       toast.success(r.data.paused ? "Đã tạm dừng nhận đơn từ website" : "Website đã nhận đơn lại");
       onClose();
@@ -151,8 +155,8 @@ function AskPopup({
       title={pausing ? "Tạm dừng nhận đơn?" : "Mở lại nhận đơn?"}
       text={
         pausing
-          ? `Khách vào ${domain} sẽ thấy báo tạm ngưng nhận đơn, không đặt được hàng.`
-          : `Khách vào ${domain} đặt hàng được ngay.`
+          ? `Khách vào ${site.domain} sẽ thấy báo tạm ngưng nhận đơn, không đặt được hàng.`
+          : `Khách vào ${site.domain} đặt hàng được ngay.`
       }
       busy={saving}
       onClose={onClose}

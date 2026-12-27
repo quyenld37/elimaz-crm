@@ -3,7 +3,7 @@ import type { ScreenRoute } from "../../app/loadScreens";
 import { OldPath } from "./OldPath";
 import { WebsiteList } from "./WebsiteList";
 import { WebsiteShell } from "./WebsiteShell";
-import type { WebsiteBlock } from "./pendingApi";
+import type { WebsiteBlock } from "./blocks";
 
 // Có quyền với ít nhất một mục thì thấy menu (blocks.ts; máy chủ: listWebsites). Mục Cài đặt mở bằng website.manage,
 // thêm vào đây khi WS-4 đưa khóa đó vào docs/quyen.md.

@@ -3,6 +3,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { getWebsiteSettings, saveWebsiteSettings, type WebsiteSettings } from "../../../api";
+import { ApiError, unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
@@ -19,7 +21,6 @@ import {
   useLeaveBlock,
   useLeaveGuard,
 } from "../../../shared/khung";
-import { getWebsiteSettings, saveWebsiteSettings, type WebsiteSettings } from "../pendingApi";
 import { freshAfterConflict } from "../freshAfterConflict";
 import { SaveBar } from "../SaveBar";
 import type { BlockProps } from "../WebsiteShell";
@@ -38,7 +39,7 @@ const LOCKED = ["Mốc miễn phí giao hàng", "Trang chính sách", "Mã theo 
 
 export function SettingsBlock({ site }: BlockProps) {
   const key = queryKey("platform.websites", site.id, "settings");
-  const settings = useQuery({ queryKey: key, queryFn: () => getWebsiteSettings(site.id) });
+  const settings = useQuery({ queryKey: key, queryFn: () => unwrap(getWebsiteSettings({ path: { id: site.id } })) });
   if (settings.data === undefined)
     return settings.isError ? (
       <ErrorBlock error={settings.error} what="cài đặt website" onRetry={() => void settings.refetch()} />
@@ -79,7 +80,11 @@ function Settings({
   const qc = useQueryClient();
   const [edit, setEdit] = useState<Edit | null>(null);
   const [busy, setBusy] = useState(false);
-  const save = useWriteAction((k, body: WebsiteSettings) => saveWebsiteSettings(siteId, body, k));
+  // Ô máy chủ từ chối (ký tự lạ, link hỏng mà màn không bắt được); sửa ô đó thì hết báo.
+  const [refused, setRefused] = useState<string | null>(null);
+  const save = useWriteAction((k, body: WebsiteSettings) =>
+    unwrap(saveWebsiteSettings({ path: { id: siteId }, body, headers: { "Idempotency-Key": k } })),
+  );
   const form: WebsiteSettings = { ...data, ...edit?.patch };
   const dirty = edit !== null && changed(edit.patch, data).length > 0;
   const errors = settingsErrors(form);
@@ -93,6 +98,7 @@ function Settings({
     leave.setDirty(dirty);
   });
   const change = (patch: Patch) => {
+    if (refused !== null && refused in patch) setRefused(null);
     setEdit((e) => ({
       patch: { ...e?.patch, ...patch },
       base: e?.base ?? data,
@@ -107,6 +113,7 @@ function Settings({
       toast.success("Đã lưu cài đặt website");
       return;
     }
+    if (r.error instanceof ApiError && typeof r.error.details.field === "string") setRefused(r.error.details.field);
     const fresh = await freshAfterConflict(r.error, "Chưa lưu được cài đặt", e.version, reload);
     if (fresh === undefined) return;
     setEdit({ ...e, version: fresh.version });
@@ -122,7 +129,7 @@ function Settings({
 
   const field = (f: TextField) => {
     const id = `web-${f.key}`;
-    const error = errors[f.key];
+    const error = errors[f.key] ?? (refused === f.key ? "Ô này chưa hợp lệ, gõ lại giúp" : undefined);
     const other = clash.includes(f.key) ? data[f.key] : undefined;
     return (
       <Field key={f.key} className="gap-1.5" data-invalid={error !== undefined}>
@@ -216,6 +223,7 @@ function Settings({
           onCancel={() => {
             leave.guard(() => {
               setEdit(null);
+              setRefused(null);
             });
           }}
           onSave={() => {

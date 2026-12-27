@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blocksOf } from "./blocks";
-import type { WebsiteBlock } from "./pendingApi";
+import type { WebsiteBlock } from "./blocks";
 
 const ALL: WebsiteBlock[] = ["keys", "settings", "intake", "carriers", "looks", "banners"];
 const can =

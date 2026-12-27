@@ -1,6 +1,6 @@
 // Luật của mục Cài đặt website, đúng như máy chủ kiểm (PR WS-4): link https, link Bộ Công Thương thuộc online.gov.vn, email
 // đúng dạng, mỗi ô tối đa 300 ký tự. Để trống ô nào thì website ẩn ô đó.
-import type { WebsiteSettings } from "../pendingApi";
+import type { WebsiteSettings } from "../../../api";
 
 export type TextKey = Exclude<keyof WebsiteSettings, "household" | "version">;
 export type Patch = Partial<Omit<WebsiteSettings, "version">>;

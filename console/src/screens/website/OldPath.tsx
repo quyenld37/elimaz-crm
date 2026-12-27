@@ -1,7 +1,7 @@
 // Đường của năm màn Website cũ: mở mục cùng việc của website đầu tiên có mục đó.
 import { Navigate } from "react-router";
 import { LoadingLines } from "../../shared/khung";
-import type { WebsiteBlock } from "./pendingApi";
+import type { WebsiteBlock } from "./blocks";
 import { useWebsites } from "./useWebsites";
 
 export function OldPath({ block }: { block: WebsiteBlock }) {

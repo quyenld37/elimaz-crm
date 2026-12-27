@@ -1,4 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { listWebsites, websitesKey } from "./pendingApi";
+import { listWebsites } from "../../api";
+import { unwrap } from "../../app/errors";
+import { queryKey } from "../../app/queryClient";
 
-export const useWebsites = () => useQuery({ queryKey: websitesKey, queryFn: listWebsites });
+export const websitesKey = queryKey("platform.websites");
+
+export const useWebsites = () =>
+  useQuery({ queryKey: websitesKey, queryFn: async () => (await unwrap(listWebsites())).items });

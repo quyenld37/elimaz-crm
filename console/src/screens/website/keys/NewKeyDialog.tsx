@@ -19,7 +19,7 @@ const unclear = (e: unknown) =>
   e instanceof NetworkError ||
   (e instanceof ApiError && (e.code === "already_processed" || (e.status >= 500 && e.code !== "retry_later")));
 
-export function NewKeyDialog({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+export function NewKeyDialog({ siteId, onDone, onClose }: { siteId: string; onDone: () => void; onClose: () => void }) {
   const [name, setName] = useState("");
   const [perms, setPerms] = useState<readonly string[]>(KEY_PERMISSIONS.filter((p) => p.byDefault).map((p) => p.key));
   const [checked, setChecked] = useState(false);
@@ -49,6 +49,7 @@ export function NewKeyDialog({ onDone, onClose }: { onDone: () => void; onClose:
     setChecked(true);
     if (Object.keys(validateCreate({ name, perms })).length > 0) return;
     const r = await create.run({
+      websiteId: siteId,
       name: name.trim(),
       permissions: KEY_PERMISSIONS.map((p) => p.key).filter((p) => perms.includes(p)),
     });

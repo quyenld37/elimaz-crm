@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyBlock, ErrorBlock, PageHeader, StatusBadge, formatDateTime } from "../../shared/khung";
-import type { Website } from "./pendingApi";
+import type { Website } from "../../api";
 import { useWebsites } from "./useWebsites";
 
 export function WebsiteList() {

@@ -81,7 +81,7 @@ export function BannerScreen({ site }: BlockProps) {
   const key = queryKey("content.banners", site.id);
   const list = useQuery({
     queryKey: key,
-    queryFn: () => unwrap(getBanners()),
+    queryFn: () => unwrap(getBanners({ query: { websiteId: site.id } })),
     // Ảnh đang xử lý: hỏi lại tới khi xong.
     refetchInterval: (q) =>
       q.state.data?.images.some((i) => ["awaiting_upload", "uploaded", "processing"].includes(i.status)) === true
@@ -98,6 +98,7 @@ export function BannerScreen({ site }: BlockProps) {
   }
   return (
     <Editor
+      siteId={site.id}
       data={list.data}
       queryKeyOf={key}
       reload={async () => (await list.refetch()).data}
@@ -109,6 +110,7 @@ export function BannerScreen({ site }: BlockProps) {
 }
 
 function Editor({
+  siteId,
   data,
   queryKeyOf: key,
   reload,
@@ -116,6 +118,7 @@ function Editor({
   canPick,
   canUpload,
 }: {
+  siteId: string;
   data: HomeBannerList;
   queryKeyOf: readonly unknown[];
   reload: () => Promise<HomeBannerList | undefined>;
@@ -130,7 +133,7 @@ function Editor({
   const [removing, setRemoving] = useState<string | null>(null);
   const [found, setFound] = useState<ReadonlyMap<string, KnownProduct>>(new Map());
   const save = useWriteAction((k, body: SaveBannersRequest) =>
-    unwrap(saveBanners({ body, headers: { "Idempotency-Key": k } })),
+    unwrap(saveBanners({ query: { websiteId: siteId }, body, headers: { "Idempotency-Key": k } })),
   );
   const leave = useLeaveGuard("Banner", "Bỏ các thay đổi chưa lưu?", {
     text: "Banner vừa sửa mà chưa bấm Lưu sẽ mất",
@@ -149,10 +152,10 @@ function Editor({
   );
   const asked = useDebounced(JSON.stringify(sendable), 400);
   const preview = useQuery({
-    queryKey: queryKey("content.banners", "preview", asked),
+    queryKey: queryKey("content.banners", "preview", siteId, asked),
     enabled: draft.dirty && asked === JSON.stringify(sendable) && sendable.length > 0,
     placeholderData: keepPreviousData,
-    queryFn: () => unwrap(previewBanners({ body: { banners: sendable } })),
+    queryFn: () => unwrap(previewBanners({ query: { websiteId: siteId }, body: { banners: sendable } })),
   });
   const statuses = draft.dirty ? preview.data?.statuses : data.statuses;
 

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { WebsiteSettings } from "../pendingApi";
+import type { WebsiteSettings } from "../../../api";
 import { EMPTY, clashes, settingsErrors, toRequest } from "./settingsRules";
 
 const s = (more: Partial<WebsiteSettings> = {}): WebsiteSettings => ({ ...EMPTY, version: 3, ...more });

@@ -1,6 +1,6 @@
 // Cài đặt website và khóa kết nối giả, luật theo PR WS-4 và servicekeys.go. Công tắc ghi ở fakeWebsite.ts.
 import type { ServiceKey } from "../src/api/index.ts";
-import type { WebsiteSettings } from "../src/screens/website/pendingApi.ts";
+import type { WebsiteSettings } from "../src/api/index.ts";
 import { EMPTY, settingsErrors } from "../src/screens/website/settings/settingsRules.ts";
 import type { FakeResult } from "./fakeApi.ts";
 

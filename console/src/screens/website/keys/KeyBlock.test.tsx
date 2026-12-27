@@ -4,6 +4,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { renderScreens, reply } from "../../../app/screenTestkit";
 import { KeyBlock } from "./KeyBlock";
+import { SITE } from "../siteFixture";
 
 const SECRET = "ek_abcdefghijkl_bi-mat-chi-hien-mot-lan";
 const KEY = {
@@ -38,7 +39,7 @@ function open(create: () => Promise<Response>, keys: object[] = []) {
       return Promise.resolve(reply(keys));
     }),
   );
-  const view = renderScreens([], "/w", [{ path: "/w", element: <KeyBlock /> }]);
+  const view = renderScreens([], "/w", [{ path: "/w", element: <KeyBlock site={SITE} /> }]);
   return { posts: () => posts, view };
 }
 

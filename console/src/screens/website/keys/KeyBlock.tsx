@@ -23,15 +23,19 @@ import {
   formatDateTime,
   isConflict,
 } from "../../../shared/khung";
-import { websitesKey } from "../pendingApi";
+import { websitesKey } from "../useWebsites";
+import type { BlockProps } from "../WebsiteShell";
 import { NewKeyDialog } from "./NewKeyDialog";
 import { permNames, prefixText, sortKeys, usedRecently } from "./serviceKeyRules";
 
-const KEY = queryKey("identity.service_keys");
+const keysKey = (siteId: string) => queryKey("identity.service_keys", siteId);
 
-export function KeyBlock() {
+export function KeyBlock({ site }: BlockProps) {
   const qc = useQueryClient();
-  const keys = useQuery({ queryKey: KEY, queryFn: () => unwrap(listServiceKeys()) });
+  const keys = useQuery({
+    queryKey: keysKey(site.id),
+    queryFn: () => unwrap(listServiceKeys({ query: { websiteId: site.id } })),
+  });
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<ServiceKey | null>(null);
   if (keys.data === undefined)
@@ -42,7 +46,7 @@ export function KeyBlock() {
     );
   // Dấu chấm "website đang kết nối" ở danh sách website tính theo khóa.
   const refresh = () => {
-    void qc.invalidateQueries({ queryKey: KEY });
+    void qc.invalidateQueries({ queryKey: keysKey(site.id) });
     void qc.invalidateQueries({ queryKey: websitesKey });
   };
   const create = (
@@ -82,6 +86,7 @@ export function KeyBlock() {
       </Section>
       {creating && (
         <NewKeyDialog
+          siteId={site.id}
           onDone={refresh}
           onClose={() => {
             setCreating(false);

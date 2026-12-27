@@ -67,7 +67,7 @@ const NO_PHOTO = "00000000-0000-0000-0000-000000000000";
 
 export function LookLibrary({ site }: BlockProps) {
   const key = queryKey("content.looks", site.id);
-  const list = useQuery({ queryKey: key, queryFn: () => unwrap(getLooks()) });
+  const list = useQuery({ queryKey: key, queryFn: () => unwrap(getLooks({ query: { websiteId: site.id } })) });
   const { can, loaded } = usePerms();
   if (list.data === undefined || !loaded) {
     return list.isError ? (
@@ -78,6 +78,7 @@ export function LookLibrary({ site }: BlockProps) {
   }
   return (
     <Library
+      siteId={site.id}
       data={list.data}
       queryKeyOf={key}
       reload={async () => (await list.refetch()).data}
@@ -96,6 +97,7 @@ interface RowStatus {
 }
 
 function Library({
+  siteId,
   data,
   queryKeyOf: key,
   reload,
@@ -103,6 +105,7 @@ function Library({
   canEdit,
   canPick,
 }: {
+  siteId: string;
   data: LookList;
   queryKeyOf: readonly unknown[];
   reload: () => Promise<LookList | undefined>;
@@ -118,7 +121,7 @@ function Library({
   const [page, setPage] = useState(0);
   const [size, setSize] = useState("20");
   const save = useWriteAction((k, body: SaveLooksRequest) =>
-    unwrap(saveLooks({ body, headers: { "Idempotency-Key": k } })),
+    unwrap(saveLooks({ query: { websiteId: siteId }, body, headers: { "Idempotency-Key": k } })),
   );
   const leave = useLeaveGuard("Bộ phối", "Bỏ các thay đổi chưa lưu?", {
     text: "Bộ phối vừa sửa mà chưa bấm Lưu sẽ mất",
@@ -146,10 +149,10 @@ function Library({
   const body = JSON.stringify(sending);
   const asked = useDebounced(body, 300);
   const preview = useQuery({
-    queryKey: queryKey("content.looks", "preview", asked),
+    queryKey: queryKey("content.looks", "preview", siteId, asked),
     enabled: changed.length > 0 && asked === body,
     placeholderData: keepPreviousData,
-    queryFn: () => unwrap(previewLooks({ body: { looks: sending } })),
+    queryFn: () => unwrap(previewLooks({ query: { websiteId: siteId }, body: { looks: sending } })),
   });
   const products = new Map([...(preview.data?.products ?? []), ...data.products].map((p) => [p.id, p]));
   const photos = [...data.photos, ...(preview.data?.photos ?? [])];

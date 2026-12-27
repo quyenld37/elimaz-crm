@@ -22,7 +22,8 @@ import { IntakeBlock } from "./intake/IntakeBlock";
 import { KeyBlock } from "./keys/KeyBlock";
 import { LookLibrary } from "./looks/LookLibrary";
 import { NotLiveBar } from "./NotLiveBar";
-import type { Website, WebsiteBlock } from "./pendingApi";
+import type { Website } from "../../api";
+import type { WebsiteBlock } from "./blocks";
 import { SettingsBlock } from "./settings/SettingsBlock";
 import { useWebsites } from "./useWebsites";
 

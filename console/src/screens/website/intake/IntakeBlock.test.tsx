@@ -4,13 +4,13 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { renderScreens, reply } from "../../../app/screenTestkit";
 import { IntakeBlock } from "./IntakeBlock";
+import { SITE } from "../siteFixture";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-const SITE = { id: "s1", code: "elimaz", name: "ELIMAZ", domain: "elimaz.vn", blocks: [], paused: false };
 const OPEN = { paused: false, version: 1 };
 
 function open(answer: (body: unknown) => Response) {

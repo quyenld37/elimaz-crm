@@ -43,6 +43,7 @@ import {
 } from "../../../shared/khung";
 import { freshAfterConflict } from "../freshAfterConflict";
 import { SaveBar } from "../SaveBar";
+import type { BlockProps } from "../WebsiteShell";
 import {
   blockReason,
   formOf,
@@ -57,13 +58,16 @@ import {
   type WebForm,
 } from "./webCarrierRules";
 
-const SETTINGS = queryKey("fulfillment.web_carrier_settings");
+const settingsKey = (siteId: string) => queryKey("fulfillment.web_carrier_settings", siteId);
 const ACCOUNTS = queryKey("fulfillment.carrier_account", "website");
 const CHEAPEST = "none";
 
-export function CarrierBlock() {
+export function CarrierBlock({ site }: BlockProps) {
   const { can, loaded } = usePerms();
-  const settings = useQuery({ queryKey: SETTINGS, queryFn: () => unwrap(getWebCarrierSettings()) });
+  const settings = useQuery({
+    queryKey: settingsKey(site.id),
+    queryFn: () => unwrap(getWebCarrierSettings({ query: { websiteId: site.id } })),
+  });
   const accounts = useQuery({
     queryKey: ACCOUNTS,
     queryFn: () => unwrap(listCarrierAccounts({ query: { limit: 100 } })),
@@ -85,6 +89,7 @@ export function CarrierBlock() {
   }
   return (
     <Carriers
+      siteId={site.id}
       settings={settings.data}
       accounts={accounts.data.items}
       canEdit={can("fulfillment.carrier_accounts.manage")}
@@ -103,11 +108,13 @@ interface Edit {
 }
 
 function Carriers({
+  siteId,
   settings: s,
   accounts,
   canEdit,
   reload,
 }: {
+  siteId: string;
   settings: WebCarrierSettings;
   accounts: readonly CarrierAccount[];
   canEdit: boolean;
@@ -120,10 +127,10 @@ function Carriers({
     unwrap(updateCarrierAccount({ path: { id }, body, headers: { "Idempotency-Key": k } })),
   );
   const reorder = useWriteAction((k, body: ReorderWebCarriersRequest) =>
-    unwrap(reorderWebCarriers({ body, headers: { "Idempotency-Key": k } })),
+    unwrap(reorderWebCarriers({ query: { websiteId: siteId }, body, headers: { "Idempotency-Key": k } })),
   );
   const save = useWriteAction((k, body: SaveWebCarrierSettingsRequest) =>
-    unwrap(saveWebCarrierSettings({ body, headers: { "Idempotency-Key": k } })),
+    unwrap(saveWebCarrierSettings({ query: { websiteId: siteId }, body, headers: { "Idempotency-Key": k } })),
   );
   const { shown, hidden } = webRows(accounts);
   const counts = shipmentCounts(s);
@@ -190,7 +197,7 @@ function Carriers({
   const submit = async (e: Edit) => {
     const r = await save.run(toRequest(e.form, e.version));
     if (r.ok) {
-      qc.setQueryData(SETTINGS, r.data);
+      qc.setQueryData(settingsKey(siteId), r.data);
       setEdit(null);
       toast.success("Đã lưu hãng ưu tiên và phí dự phòng");
       return;
