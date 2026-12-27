@@ -421,10 +421,25 @@ function fill(text: string, details: Readonly<Record<string, unknown>>): string 
   });
 }
 
+/**
+ * Đơn đã trả hoa hồng cho CTV, việc này làm shop phải hoàn tiền nên chỉ Chủ shop làm được (CTV-9). `only`: việc chỉ Chủ
+ * shop làm được, nói theo hộp đang mở. Mã khác → undefined.
+ */
+export function paidCommissionText(
+  err: unknown,
+  only = "Việc này làm shop phải hoàn tiền, chỉ Chủ shop làm được.",
+): string | undefined {
+  if (!(err instanceof ApiError) || err.code !== "affiliate_commission_paid") return undefined;
+  const paid = err.details.paidCommissionAmount;
+  return `Đơn này đã trả ${typeof paid === "number" ? `${paid.toLocaleString("vi-VN")}đ ` : ""}hoa hồng. ${only}`;
+}
+
 /** Câu tiếng Việt cho một lỗi bất kỳ (ApiError, NetworkError hay lỗi khác). */
 export function errorMessage(err: unknown): string {
   if (err instanceof NetworkError) return TEXT_NETWORK;
   if (!(err instanceof ApiError)) return TEXT_UNKNOWN_ERROR;
+  const paid = paidCommissionText(err);
+  if (paid !== undefined) return paid;
   const text = Object.hasOwn(ERROR_MESSAGES, err.code) ? ERROR_MESSAGES[err.code] : undefined;
   if (text !== undefined) return fill(text, err.details);
   return err.requestId === undefined ? TEXT_UNKNOWN_ERROR : `${TEXT_UNKNOWN_ERROR} (mã yêu cầu ${err.requestId})`;
