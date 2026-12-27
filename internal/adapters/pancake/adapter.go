@@ -20,7 +20,7 @@ const Key = "pancake"
 // RouteKind là loại tuyến webhook (platform.tenant_routes.kind) của một page Pancake; khóa tuyến là mã page.
 const RouteKind = "pancake_page"
 
-// Channel là adapter Pancake, hiện thực channel.MessagingAdapter cùng ProfileFetcher. Dùng được từ nhiều goroutine.
+// Channel là adapter Pancake, hiện thực channel.MessagingAdapter cùng ProfileFetcher, MediaUploader. Dùng được từ nhiều goroutine.
 type Channel struct {
 	o      Options
 	client *Client
@@ -38,16 +38,16 @@ func New(o Options) *Channel {
 // Adapter trả adapter Pancake để đăng ký vào channel.Registry. Kênh không cần khóa bí mật của CRM (token là của từng page,
 // lưu mã hóa trong tài khoản kênh) nên luôn bật.
 func Adapter(cfg config.Config) channel.MessagingAdapter { //nolint:ireturn // Registry nhận interface của kênh
-	return New(Options{ImageBaseURL: cfg.FilesPublicBaseURL})
+	return New(Options{ImageBaseURL: cfg.FilesPublicBaseURL, MediaEnabled: cfg.PancakeMediaEnabled})
 }
 
 // Key là khóa kênh.
 func (*Channel) Key() string { return Key }
 
-// Features trả tính năng của kênh: có comment, trả lời comment, nhắn riêng (Facebook, Instagram); ẩn comment, live, nút trả lời nhanh, thẻ Human Agent chưa làm
-// qua Pancake.
-func (*Channel) Features() channel.Features {
-	return channel.Features{Comments: true, PrivateReply: true}
+// Features trả tính năng của kênh: có comment, trả lời comment, nhắn riêng (Facebook, Instagram); ẩn comment, live, nút
+// trả lời nhanh, thẻ Human Agent chưa làm qua Pancake; tải ảnh, video thẳng chỉ khi MediaEnabled.
+func (c *Channel) Features() channel.Features {
+	return channel.Features{Comments: true, PrivateReply: true, MediaUpload: c.o.MediaEnabled}
 }
 
 // ClassifyError xếp lỗi của adapter vào một lớp của channel.

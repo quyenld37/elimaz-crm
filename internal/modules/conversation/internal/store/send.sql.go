@@ -39,7 +39,7 @@ DELETE FROM conversation.messages
 WHERE channel_account_id = $1
   AND external_id = $2
   AND origin = 'own_echo_unmatched'
-RETURNING sent_at, delivered_at, read_at, reactions
+RETURNING sent_at, delivered_at, read_at, reactions, attachments
 `
 
 type DeleteUnmatchedEchoParams struct {
@@ -52,10 +52,11 @@ type DeleteUnmatchedEchoRow struct {
 	DeliveredAt pgtype.Timestamptz
 	ReadAt      pgtype.Timestamptz
 	Reactions   []byte
+	Attachments []byte
 }
 
 // Echo của CRM không có metadata đã tới trước khi lệnh gửi ghi xong (Q23): xóa dòng own_echo_unmatched cùng mid,
-// trả mốc của kênh, đã nhận, đã xem, cảm xúc để chép sang tin của mình.
+// trả mốc của kênh, đã nhận, đã xem, cảm xúc, đính kèm để chép sang tin của mình.
 func (q *Queries) DeleteUnmatchedEcho(ctx context.Context, arg DeleteUnmatchedEchoParams) ([]DeleteUnmatchedEchoRow, error) {
 	rows, err := q.db.Query(ctx, deleteUnmatchedEcho, arg.ChannelAccountID, arg.ExternalID)
 	if err != nil {
@@ -70,6 +71,7 @@ func (q *Queries) DeleteUnmatchedEcho(ctx context.Context, arg DeleteUnmatchedEc
 			&i.DeliveredAt,
 			&i.ReadAt,
 			&i.Reactions,
+			&i.Attachments,
 		); err != nil {
 			return nil, err
 		}
@@ -464,10 +466,17 @@ SET send_status         = 'sent',
     delivered_at        = coalesce(m.delivered_at, $3::timestamptz),
     read_at             = coalesce(m.read_at, $4::timestamptz),
     reactions           = coalesce(m.reactions, $5::jsonb),
+    attachments         = CASE
+                              WHEN $6::text IS NOT NULL
+                                  AND m.attachments #>> '{0,mediaId}' IS NOT NULL
+                                  THEN jsonb_set(m.attachments, '{0}', (m.attachments -> 0) ||
+                                                 jsonb_build_object('status', 'link', 'url', $6::text))
+                              ELSE m.attachments
+                          END,
     fail_reason         = NULL,
     fail_detail         = NULL,
     send_checking_since = NULL
-WHERE m.id = $6
+WHERE m.id = $7
   AND m.send_status <> 'sent'
 `
 
@@ -477,11 +486,13 @@ type MarkOwnMessageSentParams struct {
 	DeliveredAt pgtype.Timestamptz
 	ReadAt      pgtype.Timestamptz
 	Reactions   []byte
+	MediaUrl    pgtype.Text
 	ID          uuid.UUID
 }
 
 // Kênh xác nhận đã gửi: tin chưa sent (chờ, kiểm tra, không rõ, quá hạn, bỏ — sự thật thắng) thành sent với mã ngoài
-// mid khi mid chưa thuộc dòng khác (giữ unique), mốc của kênh, đã nhận, đã xem, cảm xúc (giữ cái đã có).
+// mid khi mid chưa thuộc dòng khác (giữ unique), mốc của kênh, đã nhận, đã xem, cảm xúc (giữ cái đã có); tin gửi bằng
+// mã tệp nhận link media_url của bản sao (HC-5).
 func (q *Queries) MarkOwnMessageSent(ctx context.Context, arg MarkOwnMessageSentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markOwnMessageSent,
 		arg.ExternalID,
@@ -489,6 +500,7 @@ func (q *Queries) MarkOwnMessageSent(ctx context.Context, arg MarkOwnMessageSent
 		arg.DeliveredAt,
 		arg.ReadAt,
 		arg.Reactions,
+		arg.MediaUrl,
 		arg.ID,
 	)
 	if err != nil {

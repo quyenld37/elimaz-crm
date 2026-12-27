@@ -389,6 +389,22 @@ func TestLoadWebsiteOrigin(t *testing.T) {
 	}
 }
 
+// PANCAKE_MEDIA_ENABLED (HC-5, ADR-54): không đặt → tắt; "true" → bật; giá trị lạ → lỗi nêu tên biến.
+func TestLoadPancakeMediaEnabled(t *testing.T) {
+	cfg, err := config.Load(config.RoleWorker, env(workerEnv()))
+	if err != nil || cfg.PancakeMediaEnabled {
+		t.Fatalf("mặc định: %v, %v; muốn tắt", cfg.PancakeMediaEnabled, err)
+	}
+	cfg, err = config.Load(config.RoleWorker, env(with(workerEnv(), "PANCAKE_MEDIA_ENABLED", "true")))
+	if err != nil || !cfg.PancakeMediaEnabled {
+		t.Fatalf("true: %v, %v", cfg.PancakeMediaEnabled, err)
+	}
+	if _, err = config.Load(config.RoleWorker, env(with(workerEnv(), "PANCAKE_MEDIA_ENABLED", "maybe"))); err == nil ||
+		!strings.Contains(err.Error(), "PANCAKE_MEDIA_ENABLED") {
+		t.Fatalf("giá trị lạ: %v", err)
+	}
+}
+
 // STAFF_AUTH (ADR-53): trống là access như trước; giá trị lạ không lên; password đòi SESSION_KEYS, không đòi ACCESS_*, và
 // ở máy thật mọi CONSOLE_ORIGINS phải là https.
 func TestConfig_StaffAuth(t *testing.T) {

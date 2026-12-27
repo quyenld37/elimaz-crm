@@ -85,6 +85,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   file_purpose_not_allowed: "Không tải được loại tệp này vào chỗ này",
   file_too_large: "Tệp quá lớn",
   file_type_not_allowed: "Loại tệp này không được nhận",
+  media_not_supported: "Trang này chưa gửi được ảnh, video từ CRM",
   import_not_ready: "Tệp nhập chưa kiểm xong hoặc còn dòng lỗi",
   restore_expired: "Đã quá hạn khôi phục",
   unknown_preset: "Bộ kích thước ảnh này chưa có",

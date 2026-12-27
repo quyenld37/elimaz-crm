@@ -36,11 +36,16 @@ func testServerDeps(t *testing.T, staff *testkit.Staff, keys *cfaccesstest.Acces
 // serveAs gửi yêu cầu tới srv với thẻ Access hợp lệ của email (có bước hai); yêu cầu ghi có Origin, Content-Type
 // JSON; key khác rỗng thì đặt Idempotency-Key.
 func serveAs(srv http.Handler, keys *cfaccesstest.AccessKeys, method, path, email, key, body string) *httptest.ResponseRecorder {
+	return serveTyped(srv, keys, method, path, email, key, "application/json", body)
+}
+
+// serveTyped như serveAs, thân ghi mang kiểu ctype (writeContentType của route).
+func serveTyped(srv http.Handler, keys *cfaccesstest.AccessKeys, method, path, email, key, ctype, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(context.Background(), method, path, strings.NewReader(body))
 	req.Header.Set("Cf-Access-Jwt-Assertion", keys.Sign(cfaccesstest.AccessClaims{Email: email, AUD: testAUD, MFA: []string{"mfa"}}))
 	if method != http.MethodGet {
 		req.Header.Set("Origin", testOrigin)
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", ctype)
 	}
 	if key != "" {
 		req.Header.Set("Idempotency-Key", key)

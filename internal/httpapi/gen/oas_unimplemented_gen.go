@@ -4311,9 +4311,9 @@ func (UnimplementedHandler) SearchVariants(ctx context.Context, params SearchVar
 
 // SendMessage implements sendMessage operation.
 //
-// Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
-// nhận (Task 156).
+// Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem →
+// 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ
+// trách → người gửi tự nhận (Task 156).
 //
 // POST /api/v1/conversations/{id}/messages
 func (UnimplementedHandler) SendMessage(ctx context.Context, req *SendMessageRequest, params SendMessageParams) (r SendMessageRes, _ error) {
@@ -4952,6 +4952,21 @@ func (UnimplementedHandler) UpdateTrafficSource(ctx context.Context, req *Update
 //
 // PATCH /api/v1/catalog/variants/{id}
 func (UnimplementedHandler) UpdateVariant(ctx context.Context, req *UpdateVariantRequest, params UpdateVariantParams) (r UpdateVariantRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UploadConversationMedia implements uploadConversationMedia operation.
+//
+// Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa
+// 500.000 byte; MP4, MOV tối đa 15.000.000 byte. Trả mediaId dùng ở sendMessage của chính
+// hội thoại này tới expiresAt. Page chỉ xem → 409 channel_read_only; ngoài chính sách
+// → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+// media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large;
+// kênh từ chối tệp → 422 attachment_rejected; đang đủ 4 tệp hay kênh bận → 503
+// retry_later.
+//
+// POST /api/v1/conversations/{id}/media
+func (UnimplementedHandler) UploadConversationMedia(ctx context.Context, req UploadConversationMediaReq, params UploadConversationMediaParams) (r UploadConversationMediaRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -14,7 +14,7 @@
 //
 // Đường của website (M5-05, luật openapi 6): path `/api/v1/web/*` khai `x-auth: service_key` và ngược lại (giá trị
 // khác bị từ chối); route service_key khai `x-permission` bắt đầu `web.`; `x-admission: <tên>` chỉ trên route
-// service_key có chế độ chống trùng required; `x-body-limit: <byte>` là số nguyên trong 1 KiB – 8 MiB. Route không
+// service_key có chế độ chống trùng required; `x-body-limit: <byte>` là số nguyên trong 1 KiB – 15.000.000 byte. Route không
 // khai x-auth: Auth "public" khi x-public, còn lại "access".
 package main
 
@@ -56,7 +56,7 @@ const (
 	webPathPrefix  = "/api/v1/web/"
 	webPermPrefix  = "web."
 	minBodyLimit   = 1 << 10
-	maxBodyLimit   = 8 << 20
+	maxBodyLimit   = 15_000_000
 )
 
 // admissionName: tên cổng nhận vào (khóa của httpapi.Deps.Admission).

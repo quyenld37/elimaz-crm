@@ -75,7 +75,7 @@ type prepared struct {
 
 // Execute gửi tin của lệnh j: (1) transaction chỉ đọc: tin còn queued (không thì rejected, không đổi tin), dựng lại
 // trạng thái hội thoại và hỏi lại SendPolicy (không cho → ghi mã lý do vào tin, rejected), giải mã token, chọn biến thể
-// JPEG lớn nhất của ảnh; (2) lấy lượt gửi của Page (hết → not_sent chờ đúng thời gian nạp, không tiêu lượt);
+// JPEG của ảnh hay mã tệp đã tải thẳng; (2) lấy lượt gửi của Page (hết → not_sent chờ đúng thời gian nạp, không tiêu lượt);
 // (3) gọi kênh. Lỗi của chính CRM trước khi gọi kênh → not_sent (chưa gửi gì, tự thử lại), không bao giờ in_doubt.
 func (c sendCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome, error) {
 	return c.run(ctx, j, func(ctx context.Context, tx pgx.Tx, p payload, now time.Time) (prepared, string, error) {
@@ -225,24 +225,24 @@ func (c sendCommand) prepare(ctx context.Context, tx pgx.Tx, msgID uuid.UUID, no
 	if cmd.QuickReplies, err = quickReplies(m.QuickReplies); err != nil {
 		return prepared{}, reasonRejected, nil //nolint:nilerr // cột hỏng: không gửi được, ghi lý do vào tin
 	}
-	if cmd.ImageURL, err = c.imageURL(ctx, tx, m.Attachments); err != nil {
-		return prepared{}, "", err
+	if refusal, err = c.attach(ctx, tx, m, &cmd, now); err != nil || refusal != "" {
+		return prepared{}, refusal, err
 	}
-	if cmd.Text == "" && cmd.ImageURL == "" {
+	if cmd.Text == "" && cmd.ImageURL == "" && cmd.ContentID == "" {
 		return prepared{}, reasonNoAttachment, nil
 	}
 	pr.cmd, pr.clickedAt = cmd, m.SentAt
 	return pr, "", nil
 }
 
-// imageURL trả đường dẫn công khai của biến thể JPEG lớn nhất (bộ kích thước mới nhất) của ảnh đầu tiên trong cột
-// attachments; tin chữ hay ảnh không còn biến thể → rỗng (M1 không trả tệp private, R10).
-func (c sendCommand) imageURL(ctx context.Context, tx pgx.Tx, raw []byte) (string, error) {
-	var atts []Attachment
-	if err := json.Unmarshal(raw, &atts); err != nil || len(atts) == 0 || atts[0].FileID == nil {
-		return "", nil //nolint:nilerr // cột hỏng hay rỗng = không có ảnh
+// imageURL trả đường dẫn công khai của biến thể JPEG lớn nhất còn trong 500.000 byte (bộ kích thước mới nhất) của ảnh
+// fileID; mọi biến thể đều lớn hơn → biến thể nhẹ nhất. Không có ảnh hay ảnh không còn biến thể → rỗng (M1 không trả tệp
+// private, R10).
+func (c sendCommand) imageURL(ctx context.Context, tx pgx.Tx, fileID *uuid.UUID) (string, error) {
+	if fileID == nil {
+		return "", nil
 	}
-	id := *atts[0].FileID
+	id := *fileID
 	vs, err := files.PublicVariants(ctx, tx, []uuid.UUID{id}, c.d.Config.FilesPublicBaseURL)
 	if err != nil {
 		return "", fmt.Errorf("đọc biến thể ảnh gửi: %w", err)
@@ -251,7 +251,11 @@ func (c sendCommand) imageURL(ctx context.Context, tx pgx.Tx, raw []byte) (strin
 	if len(jpegs) == 0 {
 		return "", nil
 	}
-	best := slices.MaxFunc(jpegs, func(a, b files.VariantURL) int {
+	fits := slices.DeleteFunc(slices.Clone(jpegs), func(v files.VariantURL) bool { return v.Size > maxImageSize })
+	if len(fits) == 0 {
+		return slices.MinFunc(jpegs, func(a, b files.VariantURL) int { return cmp.Compare(a.Size, b.Size) }).URL, nil
+	}
+	best := slices.MaxFunc(fits, func(a, b files.VariantURL) int {
 		return cmp.Or(cmp.Compare(a.Preset, b.Preset), cmp.Compare(a.Width, b.Width))
 	})
 	return best.URL, nil
