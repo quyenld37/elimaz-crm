@@ -50,7 +50,8 @@ func contentError(err error) (status int, code string, ok bool) {
 		return status, code, ok
 	}
 	return matchError(err, []errorMapping{
-		{websites.ErrNotFound, http.StatusNotFound, codeNotFound}, // website của shop khác hay không có (WS-1)
+		{websites.ErrVersionConflict, http.StatusConflict, codeVersionConflict}, // cài đặt website (WS-4)
+		{websites.ErrNotFound, http.StatusNotFound, codeNotFound},               // website của shop khác hay không có (WS-1)
 		{content.ErrTooManyLooks, http.StatusUnprocessableEntity, codeTooManyLooks},
 		{content.ErrTooManyHomeLooks, http.StatusUnprocessableEntity, codeTooManyHomeLooks},
 		{content.ErrInvalidLook, http.StatusUnprocessableEntity, codeInvalidLook},

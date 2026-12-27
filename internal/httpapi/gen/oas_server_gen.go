@@ -1695,6 +1695,13 @@ type Handler interface {
 	//
 	// GET /api/v1/websites/{id}
 	GetWebsite(ctx context.Context, params GetWebsiteParams) (GetWebsiteRes, error)
+	// GetWebsiteSettings implements getWebsiteSettings operation.
+	//
+	// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+	// ô trống, version 0.
+	//
+	// GET /api/v1/websites/{id}/settings
+	GetWebsiteSettings(ctx context.Context, params GetWebsiteSettingsParams) (GetWebsiteSettingsRes, error)
 	// GoLivePage implements goLivePage operation.
 	//
 	// Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -3075,6 +3082,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/web-carrier-settings
 	SaveWebCarrierSettings(ctx context.Context, req *SaveWebCarrierSettingsRequest, params SaveWebCarrierSettingsParams) (SaveWebCarrierSettingsRes, error)
+	// SaveWebsiteSettings implements saveWebsiteSettings operation.
+	//
+	// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+	// luật → 422 invalid_input kèm websiteField.
+	//
+	// PUT /api/v1/websites/{id}/settings
+	SaveWebsiteSettings(ctx context.Context, req *WebsiteSettings, params SaveWebsiteSettingsParams) (SaveWebsiteSettingsRes, error)
 	// ScheduleFlashSale implements scheduleFlashSale operation.
 	//
 	// Lên lịch đợt nháp khi version khớp: giữ suất mọi món (chứng từ giữ cho
@@ -4039,6 +4053,13 @@ type Handler interface {
 	//
 	// POST /api/v1/web/shipping/quote
 	WebShippingQuote(ctx context.Context, req *WebShippingQuoteRequest) (WebShippingQuoteRes, error)
+	// WebSite implements webSite operation.
+	//
+	// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+	// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+	//
+	// GET /api/v1/web/site
+	WebSite(ctx context.Context, params WebSiteParams) (WebSiteRes, error)
 	// WebSold30d implements webSold30d operation.
 	//
 	// Task 191 (M5-08); định nghĩa ở docs/m5/doi-chieu-gia-dinh.md mục 4: cộng số lượng

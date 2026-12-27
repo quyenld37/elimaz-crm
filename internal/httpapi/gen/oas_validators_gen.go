@@ -14865,6 +14865,24 @@ func (s *Error) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.WebsiteField.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "websiteField",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Quote.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -15020,6 +15038,41 @@ func (s *ErrorSummary) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s ErrorWebsiteField) Validate() error {
+	switch s {
+	case "hotline":
+		return nil
+	case "email":
+		return nil
+	case "supportHours":
+		return nil
+	case "zaloUrl":
+		return nil
+	case "facebookUrl":
+		return nil
+	case "instagramUrl":
+		return nil
+	case "tiktokUrl":
+		return nil
+	case "businessName":
+		return nil
+	case "taxCode":
+		return nil
+	case "registeredOn":
+		return nil
+	case "registeredAt":
+		return nil
+	case "address":
+		return nil
+	case "representative":
+		return nil
+	case "moitUrl":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *ExchangeFacebookOAuthRequest) Validate() error {

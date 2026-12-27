@@ -2417,6 +2417,16 @@ func (UnimplementedHandler) GetWebsite(ctx context.Context, params GetWebsitePar
 	return r, ht.ErrNotImplemented
 }
 
+// GetWebsiteSettings implements getWebsiteSettings operation.
+//
+// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+// ô trống, version 0.
+//
+// GET /api/v1/websites/{id}/settings
+func (UnimplementedHandler) GetWebsiteSettings(ctx context.Context, params GetWebsiteSettingsParams) (r GetWebsiteSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GoLivePage implements goLivePage operation.
 //
 // Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -4376,6 +4386,16 @@ func (UnimplementedHandler) SaveWebCarrierSettings(ctx context.Context, req *Sav
 	return r, ht.ErrNotImplemented
 }
 
+// SaveWebsiteSettings implements saveWebsiteSettings operation.
+//
+// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+// luật → 422 invalid_input kèm websiteField.
+//
+// PUT /api/v1/websites/{id}/settings
+func (UnimplementedHandler) SaveWebsiteSettings(ctx context.Context, req *WebsiteSettings, params SaveWebsiteSettingsParams) (r SaveWebsiteSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ScheduleFlashSale implements scheduleFlashSale operation.
 //
 // Lên lịch đợt nháp khi version khớp: giữ suất mọi món (chứng từ giữ cho
@@ -5703,6 +5723,16 @@ func (UnimplementedHandler) WebShippingCarriers(ctx context.Context) (r WebShipp
 //
 // POST /api/v1/web/shipping/quote
 func (UnimplementedHandler) WebShippingQuote(ctx context.Context, req *WebShippingQuoteRequest) (r WebShippingQuoteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebSite implements webSite operation.
+//
+// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+//
+// GET /api/v1/web/site
+func (UnimplementedHandler) WebSite(ctx context.Context, params WebSiteParams) (r WebSiteRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
