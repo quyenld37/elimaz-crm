@@ -344,6 +344,11 @@ export function createMessages(w: World) {
     const m = make(c.id, Date.now(), { ...shop(""), body: "", ...over, sendStatus: "queued" });
     if (m.body === "") delete m.body;
     thread(c).push(m);
+    // Trả lời hội thoại chưa ai nhận thì tự thành người phụ trách.
+    if (c.assignee === undefined && me !== undefined) {
+      c.assignee = me;
+      c.version++;
+    }
     c.lastMessageAt = m.sentAt;
     c.lastSnippet = m.body ?? "[Tệp đính kèm]";
     c.lastDirection = "out";

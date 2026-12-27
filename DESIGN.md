@@ -140,6 +140,9 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
 - Từ dùng: Đơn, Khách, Hãng vận chuyển, Vận đơn, Thu hộ (COD), Hoàn, CTV.
 - Ảnh chụp, mẫu dùng khách giả (repo công khai).
 
+- **Hộp chat:** nền khung tin `muted`; tin khách nền trắng có viền, tin shop xanh nhạt; chữ giờ trên nền này dùng `foreground-mid`.
+  Dấu nền tảng ở góc ảnh khách mang màu của nền tảng (`channel-*`), chỗ duy nhất dùng các màu này.
+
 ## 6. Mảnh dùng chung
 
 - Nút, ô, menu, tab, hộp thoại, bảng: `@/components/ui`, lấy bằng `npx shadcn add`, không sửa tay.
@@ -152,4 +155,7 @@ Font **Be Vietnam Pro** 400–700 (`@fontsource/be-vietnam-pro`). Mọi chữ th
   `Money`, `Thumb`, `StatusBadge`, `LoadingLines`, `EmptyBlock`, `ErrorBlock`). Vỏ và menu: `src/shell/Layout.tsx`.
   Màn mẫu để làm theo: Đơn hàng (`src/screens/don/OrderList.tsx`, `OrderDetail.tsx`). Chưa đẹp hoặc chưa hợp thì sửa khung, không vá ở màn.
 - Danh sách, popup, mục khóa, tiền, quyền: cũng lấy từ `src/shared/khung`, bảng "Cần gì, dùng gì" ở `docs/plan/tong.md`.
-- Lint chặn ba thứ: thẻ viết tay đã có trong shadcn, mã màu viết ngoài theme, và nhập từ thư mục màn khác.
+- Ngày, giờ: `DateField`, `DateTimeField` của `shared/khung` (lịch shadcn). Không dùng `<Input type="date">`, `datetime-local`, `time`: vỏ
+  là shadcn nhưng lịch là của trình duyệt, mỗi máy một kiểu (chủ shop 27/12/2026).
+- Lint chặn bốn thứ: thẻ viết tay đã có trong shadcn, `type` mượn ô của trình duyệt (ngày, giờ, ô tích, ô tròn, màu, thanh kéo), mã màu viết
+  ngoài theme, và nhập từ thư mục màn khác.

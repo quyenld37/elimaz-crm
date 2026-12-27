@@ -13,7 +13,6 @@ import {
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -29,11 +28,12 @@ import {
   PopupBody,
   PopupError,
   PopupFooter,
-  StatusBadge,
+  TAG_COLORS,
+  TagChip,
   isConflict,
 } from "../../shared/khung";
 import { DeleteConfirm } from "./TemplateTable";
-import { TAG_COLORS, nextSort, tagNameError, tagPatch } from "./kenhRules";
+import { nextSort, tagNameError, tagPatch } from "./kenhRules";
 
 const tagsKey = queryKey("conversation.tags");
 const useTags = () => useQuery({ queryKey: tagsKey, queryFn: () => unwrap(listConversationTags()) });
@@ -45,19 +45,6 @@ function useReloadTags() {
     void qc.invalidateQueries({ queryKey: queryKey("conversation.changed") });
     await qc.invalidateQueries({ queryKey: tagsKey });
   };
-}
-
-function TagChip({ name, color }: { name: string; color: string }) {
-  const known = TAG_COLORS.find((c) => c.value === color) ?? TAG_COLORS[1];
-  return known?.hue === undefined ? (
-    <Badge variant="outline" className="h-6 max-w-full rounded-full px-2.5 font-semibold">
-      <span className="truncate">{name}</span>
-    </Badge>
-  ) : (
-    <StatusBadge hue={known.hue} className="max-w-full">
-      {name}
-    </StatusBadge>
-  );
 }
 
 export function TagTable({

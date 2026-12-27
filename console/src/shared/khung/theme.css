@@ -68,6 +68,7 @@
   --channel-zalo: #0068ff;
   --channel-shopee: #ee4d2d;
   --channel-tiktok: #111111;
+  --channel-instagram: #c13584;
   --radius: 8px;
   --row: 48px;
   --ctl: 36px;
@@ -167,6 +168,7 @@
   --color-channel-zalo: var(--channel-zalo);
   --color-channel-shopee: var(--channel-shopee);
   --color-channel-tiktok: var(--channel-tiktok);
+  --color-channel-instagram: var(--channel-instagram);
 
   --color-st-gray-bg: var(--st-gray-bg);
   --color-st-gray-line: var(--st-gray-line);

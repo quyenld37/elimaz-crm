@@ -1,13 +1,10 @@
-// Ô soạn dính đáy khung chat: Trả lời và Ghi chú nội bộ (hai bản nháp riêng), thanh nhãn nhanh, thời gian còn lại, nút Gửi.
+// Ô soạn dính đáy khung chat: Trả lời và Ghi chú nội bộ (hai bản nháp riêng), thời gian còn lại, nút Nhãn, nút Gửi.
 // Hội thoại bình luận: phải chọn bình luận trước; trả lời công khai và nhắn riêng là hai bản nháp, đổi nhãn rõ.
 // Bấm Gửi là chữ và ảnh rời ô soạn vào hàng chờ của đúng hội thoại này (drafts.ts), Outbox đưa đi.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Check, Globe, ImagePlus, Lock, MessageCircleMore, SendHorizontal, StickyNote, X } from "lucide-react";
-import { toast } from "sonner";
-import { listConversationTags, type ChatMessage, type ConversationDetail, type ConversationTag } from "../../../api";
-import { unwrap } from "../../../app/errors";
-import { queryKey } from "../../../app/queryClient";
+import { Globe, ImagePlus, Lock, MessageCircleMore, SendHorizontal, StickyNote, Tag, X } from "lucide-react";
+import type { ChatMessage, ConversationDetail } from "../../../api";
 import { useNow } from "../../../app/useNow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,11 +16,11 @@ import { cn } from "cn";
 import { LockedItems, LockedMenu, failToast } from "../../../shared/khung";
 import { subscribeMedia } from "../../../shared/media";
 import { MEDIA_READY, PRIVATE_REPLY_READY } from "../pendingApi";
-import { useTagWrite } from "../tagWrite";
+import { TagMenu, useTagToggle } from "../TagMenu";
 import { commentSendLock, targetProblem } from "./commentRules";
 import { keyAction, sendState, textProblem } from "./composerRules";
 import { drafts, type Box, type ReplyMode } from "./drafts";
-import { latestMessagesQuery, refreshConversation } from "./messageWrites";
+import { latestMessagesQuery } from "./messageWrites";
 import { IMAGE_TYPES, VIDEO_TYPES, fileProblem, shrinkImage } from "./shrinkImage";
 import { useTemplatePicker } from "./TemplatePicker";
 import { usePresenceHeartbeat } from "./usePresenceHeartbeat";
@@ -147,7 +144,6 @@ export function Composer({
   const closed = box !== "note" && lock !== null;
   return (
     <footer className="@container flex flex-col gap-2 border-t bg-background p-3">
-      <QuickTags detail={detail} />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         {/* Khung quá hẹp (máy tính bảng, menu trái còn mở): hai tab xếp chồng để không bị cắt chữ. */}
         <Tabs
@@ -277,9 +273,10 @@ export function Composer({
               <LockedItems items={["Ảnh/Video"]} />
             )}
             {closed ? <LockedItems items={["Mẫu"]} /> : templates.button}
-            <LockedMenu items={LATER} label="Thêm" triggerClassName="max-md:h-11" />
           </>
         )}
+        <TagButton detail={detail} />
+        {box !== "note" && <LockedMenu items={LATER} label="Thêm" triggerClassName="max-md:h-11" />}
         {!closed && (
           <Button
             className="ml-auto h-9 px-4 max-md:h-11"
@@ -425,49 +422,19 @@ function PickMedia({ busy, onPick }: { busy: boolean; onPick: (f: File) => void 
   );
 }
 
-const MAX_TAGS = 10;
-
-/** Thanh nhãn nhanh: bấm là gắn, bấm lại là gỡ. */
-function QuickTags({ detail }: { detail: ConversationDetail }) {
-  const qc = useQueryClient();
-  const id = detail.conversation.id;
-  const tags = useQuery({
-    queryKey: queryKey("conversation.tags"),
-    queryFn: () => unwrap(listConversationTags()),
-  }).data?.items;
-  const write = useTagWrite(id);
-  const [doing, setDoing] = useState("");
-  if (tags === undefined || tags.length === 0) return null;
-  const own = new Set(detail.conversation.tags.map((t) => t.id));
-  const toggle = async (t: ConversationTag) => {
-    const on = !own.has(t.id);
-    setDoing(t.id);
-    const r = await write.run({ tagId: t.id, on });
-    if (r.ok) toast.success(on ? `Đã gắn nhãn ${t.name}` : `Đã gỡ nhãn ${t.name}`);
-    else failToast(on ? "Chưa gắn được nhãn" : "Chưa gỡ được nhãn", r.error);
-    refreshConversation(qc, id);
-  };
+/** Nhãn của hội thoại, bấm mở menu gắn, gỡ. */
+function TagButton({ detail }: { detail: ConversationDetail }) {
+  const tags = useTagToggle(detail);
+  const n = detail.conversation.tags.length;
   return (
-    <div role="group" aria-label="Nhãn nhanh" className="flex gap-1.5 overflow-x-auto @lg:flex-wrap">
-      {[...tags]
-        .sort((a, b) => a.sort - b.sort)
-        .slice(0, MAX_TAGS)
-        .map((t) => (
-          <Button
-            key={t.id}
-            variant="outline"
-            size="xs"
-            aria-pressed={own.has(t.id)}
-            disabled={write.pending}
-            className={cn(
-              "rounded-full px-2.5 max-md:h-11",
-              own.has(t.id) && "border-primary bg-primary-soft text-primary-strong",
-            )}
-            onClick={() => void toggle(t)}
-          >
-            {write.pending && doing === t.id ? <Spinner /> : own.has(t.id) && <Check />} {t.name}
-          </Button>
-        ))}
-    </div>
+    <TagMenu
+      detail={detail}
+      tags={tags}
+      trigger={(busy) => (
+        <Button variant="outline" size="sm" className="text-xs max-md:h-11" disabled={busy}>
+          {busy ? <Spinner /> : <Tag />} {n === 0 ? "Nhãn" : `Nhãn (${String(n)})`}
+        </Button>
+      )}
+    />
   );
 }

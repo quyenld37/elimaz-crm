@@ -28,6 +28,8 @@ export {
 /** Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ. */
 export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
 export type { Hue } from "./status";
+/** Nhãn hội thoại theo màu đặt ở Cài đặt. */
+export { TAG_COLORS, TagChip } from "./TagChip";
 /** Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu. */
 export { ColumnMenu } from "./ColumnMenu";
 export type { LaterColumn } from "./ColumnMenu";
@@ -69,6 +71,9 @@ export { VariantSearch } from "./VariantSearch";
 /** Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập. */
 export { PickField } from "./PickField";
 export { INPUT, MoneyInput } from "./MoneyInput";
+/** Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn). Không dùng ô ngày của trình duyệt, lint chặn. */
+export { DateField, dayText, toKey } from "./DateField";
+export { DateTimeField } from "./DateTimeField";
 /** Ô chữ có nhãn, lỗi dưới ô. */
 export { TextField } from "./TextField";
 /** Quyền của người xem: can("order.write"). */

@@ -232,12 +232,12 @@ export function createDrafts(storage: DraftStorage) {
     /** Các hội thoại còn tin đang trên đường gửi. */
     sending: () => sending,
     /**
-     * Bấm Gửi: chữ (và ảnh đang chọn) rời ô soạn, vào hàng chờ của đúng hội thoại này. Trả lời bình luận thì bỏ luôn
-     * đích, để Enter lần sau không tự đăng công khai.
+     * Bấm Gửi: chữ (và ảnh đang chọn) rời ô soạn, vào hàng chờ của đúng hội thoại này. Trả lời công khai thì giữ
+     * bình luận đang chọn để trả lời tiếp (chủ shop 27/12/2026); nhắn riêng chỉ được một lần nên bỏ đích.
      */
     queue(conversationId: string, box: Box, text: string, key: string, commentId?: string) {
       const file = box === "reply" && commentId === undefined ? files.get(conversationId) : undefined;
-      if (commentId !== undefined) targets.delete(conversationId);
+      if (box === "private") targets.delete(conversationId);
       if (file !== undefined) files.delete(conversationId);
       texts.delete(slot(conversationId, box));
       privates.delete(slot(conversationId, box));

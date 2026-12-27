@@ -191,12 +191,21 @@ describe("bình luận: trả lời công khai và nhắn riêng", () => {
     expect(d.target("A")).toBeUndefined();
   });
 
-  it("tin mang mã bình luận và hội thoại lúc bấm; gửi rồi thì bỏ đích", () => {
+  it("tin mang mã bình luận và hội thoại lúc bấm; nhắn riêng xong thì bỏ đích", () => {
     const d = open();
     d.setTarget("A", { commentId: "c1", mode: "private" });
     d.queue("A", "private", "giá ạ", "k1", "c1");
     expect(d.target("A")).toBeUndefined();
     expect(d.outbox("A")).toMatchObject([{ conversationId: "A", box: "private", commentId: "c1" }]);
+  });
+
+  it("trả lời công khai xong vẫn giữ bình luận đang chọn, ô soạn trống", () => {
+    const d = open();
+    d.setTarget("A", { commentId: "c1", mode: "public" });
+    d.setText("A", "reply", "Dạ còn ạ");
+    d.queue("A", "reply", "Dạ còn ạ", "k1", "c1");
+    expect(d.target("A")).toEqual({ commentId: "c1", mode: "public" });
+    expect(d.text("A", "reply")).toBe("");
   });
 
   it("tải lại trang lúc chưa rõ: vẫn nhớ bình luận nào, công khai hay riêng, khóa cũ", () => {

@@ -232,13 +232,14 @@ function Rows({ state, platform, accounts, selected }: ListProps) {
   };
   const pageById = new Map((accounts ?? []).map((a) => [a.id, a]));
   const broken = (accounts ?? []).filter((a) => a.status === "degraded");
+  // Mất mạng thì băng chung trên đầu màn đã báo, kèm nút Tải lại ngay.
   const lost = realtime === "reconnecting";
 
   return (
     <>
-      {(lost || (list.isError && list.rows.length > 0)) && (
+      {!lost && list.isError && list.rows.length > 0 && (
         <Notice
-          text={lost ? "Mất kết nối, đang nối lại" : "Chưa tải được tin mới"}
+          text="Chưa tải được tin mới"
           action={
             <Button size="sm" variant="outline" className="max-md:h-11" onClick={reload}>
               Tải lại ngay

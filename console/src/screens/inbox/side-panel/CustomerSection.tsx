@@ -170,30 +170,34 @@ export function CustomerSection({
       </div>
       {secret !== null && (
         <>
-          <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
-            <Stat label="Số đơn · tỷ lệ hoàn">
-              {formatCount(secret.orderCount)} · {secret.returnRate}
-            </Stat>
-            <Stat label="Đã chi">
-              <Money value={secret.totalSpent} />
-            </Stat>
-            <Stat label="Mua gần nhất">
-              {secret.lastOrderAt === undefined ? "Chưa mua" : formatDate(secret.lastOrderAt)}
-            </Stat>
-            <Stat label="Gọi gần nhất">
-              {calls.data === undefined ? (
-                calls.isError ? (
-                  "Chưa tải được"
+          {secret.orderCount === 0 && last === undefined && !calls.isError ? (
+            <p className="text-sm text-foreground-mid">Chưa mua lần nào</p>
+          ) : (
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+              <Stat label="Số đơn · tỷ lệ hoàn">
+                {formatCount(secret.orderCount)} · {secret.returnRate}
+              </Stat>
+              <Stat label="Đã chi">
+                <Money value={secret.totalSpent} />
+              </Stat>
+              <Stat label="Mua gần nhất">
+                {secret.lastOrderAt === undefined ? "Chưa mua" : formatDate(secret.lastOrderAt)}
+              </Stat>
+              <Stat label="Gọi gần nhất">
+                {calls.data === undefined ? (
+                  calls.isError ? (
+                    "Chưa tải được"
+                  ) : (
+                    <Skeleton className="h-4 w-24" />
+                  )
+                ) : last === undefined ? (
+                  "Chưa gọi"
                 ) : (
-                  <Skeleton className="h-4 w-24" />
-                )
-              ) : last === undefined ? (
-                "Chưa gọi"
-              ) : (
-                `${formatDate(last.createdAt)} · ${outcomeText(last.outcome)}`
-              )}
-            </Stat>
-          </dl>
+                  `${formatDate(last.createdAt)} · ${outcomeText(last.outcome)}`
+                )}
+              </Stat>
+            </dl>
+          )}
           <Button asChild variant="outline" size="sm" className="self-start max-md:h-11">
             <Link to={`/khach/${info.rootId}`}>Mở hồ sơ</Link>
           </Button>

@@ -1,5 +1,5 @@
-// Trạng thái lớp realtime của khung (src/shell/App.tsx) cho màn cần nói riêng về nó (Inbox, HV07: băng
-// "Mất kết nối, đang nối lại" có nút "Tải lại ngay"). Băng chung của khung (Banner) vẫn hiện như cũ.
+// Trạng thái lớp realtime của khung (src/shell/App.tsx) cho màn cần nói riêng về nó (Hộp chat
+// không báo lỗi tải riêng khi băng chung của khung, Banner, đã báo mất kết nối).
 import { createContext, useContext } from "react";
 import type { RealtimeState } from "../realtime/client";
 

@@ -9,23 +9,14 @@ import {
   completeReminder,
   getConversationCustomerCard,
   getMe,
-  listConversationTags,
   listMyReminders,
   type ConversationDetail,
-  type ConversationTag,
 } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
 import { shortTime } from "../../../app/time";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -33,14 +24,15 @@ import {
   LoadingLines,
   Money,
   StatusBadge,
+  TagChip,
   failToast,
   formatCount,
   formatDate,
 } from "../../../shared/khung";
 import type { CustomerCard } from "../pendingApi";
 import { canOnPage } from "../conversation/conversationRules";
-import { detailQuery, idem, refreshConversation } from "../conversation/messageWrites";
-import { useTagWrite } from "../tagWrite";
+import { detailQuery, idem } from "../conversation/messageWrites";
+import { TagMenu, useTagToggle } from "../TagMenu";
 import { AssignPopover } from "./AssignPopover";
 import { myReminders, orderChip } from "./infoRules";
 import { cardKey, remindersKey } from "./keys";
@@ -162,20 +154,8 @@ function Waiting() {
 }
 
 function TagSection({ detail, canReply }: { detail: ConversationDetail; canReply: boolean }) {
-  const qc = useQueryClient();
-  const id = detail.conversation.id;
-  const tags = useQuery({
-    queryKey: queryKey("conversation.tags"),
-    queryFn: () => unwrap(listConversationTags()),
-  });
-  const write = useTagWrite(id);
+  const tags = useTagToggle(detail);
   const own = detail.conversation.tags;
-  const toggle = async (t: ConversationTag, on: boolean) => {
-    const r = await write.run({ tagId: t.id, on });
-    if (r.ok) toast.success(on ? `Đã gắn nhãn ${t.name}` : `Đã gỡ nhãn ${t.name}`);
-    else failToast(on ? "Chưa gắn được nhãn" : "Chưa gỡ được nhãn", r.error);
-    refreshConversation(qc, id);
-  };
   return (
     <Block title="Nhãn">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -183,49 +163,31 @@ function TagSection({ detail, canReply }: { detail: ConversationDetail; canReply
           canReply ? (
             <Button
               key={t.id}
-              variant="secondary"
-              size="xs"
-              className="max-w-full rounded-full px-2.5 max-md:h-11"
+              variant="ghost"
+              className="h-auto max-w-full rounded-full p-0 max-md:h-11"
               aria-label={`Gỡ nhãn ${t.name}`}
-              disabled={write.pending}
-              onClick={() => void toggle(t, false)}
+              disabled={tags.pending}
+              onClick={() => void tags.toggle(t, false)}
             >
-              <span className="truncate">{t.name}</span> <X />
+              <TagChip name={t.name} color={t.color}>
+                <X aria-hidden />
+              </TagChip>
             </Button>
           ) : (
-            <Badge key={t.id} variant="secondary" className="max-w-full">
-              <span className="truncate">{t.name}</span>
-            </Badge>
+            <TagChip key={t.id} name={t.name} color={t.color} />
           ),
         )}
         {own.length === 0 && <span className="text-xs text-muted-foreground">Chưa gắn nhãn</span>}
         {canReply && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="xs"
-                className="rounded-full px-2.5 max-md:h-11"
-                disabled={write.pending || tags.data === undefined}
-              >
-                {write.pending || tags.isPending ? <Spinner /> : <Plus />} Thêm
+          <TagMenu
+            detail={detail}
+            tags={tags}
+            trigger={(busy) => (
+              <Button variant="outline" size="xs" className="rounded-full px-2.5 max-md:h-11" disabled={busy}>
+                {busy ? <Spinner /> : <Plus />} Thêm
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="max-h-72 w-64">
-              {[...(tags.data?.items ?? [])]
-                .sort((a, b) => a.sort - b.sort)
-                .map((t) => (
-                  <DropdownMenuCheckboxItem
-                    key={t.id}
-                    className="py-1.5 max-md:py-2.5"
-                    checked={own.some((x) => x.id === t.id)}
-                    onCheckedChange={(on) => void toggle(t, on)}
-                  >
-                    {t.name}
-                  </DropdownMenuCheckboxItem>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            )}
+          />
         )}
       </div>
     </Block>

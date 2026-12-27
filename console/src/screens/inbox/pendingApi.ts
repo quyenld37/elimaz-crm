@@ -26,10 +26,9 @@ export interface UnconfirmedOrder {
 export type CustomerCard = ConversationCustomerCard & { unconfirmedOrders?: UnconfirmedOrder[] };
 
 /**
- * HC-5: máy chủ nhận ảnh, video gửi khách. Chưa gộp nên nút Ảnh/Video khóa. Xem thử với dữ liệu giả:
- * `VITE_HOP_CHAT_MEDIA=1 npm run dev:gia`.
+ * HC-5: máy chủ nhận ảnh, video gửi khách. Chưa gộp nên bản thật khóa nút Ảnh/Video; bản dữ liệu giả mở sẵn.
  */
-export const MEDIA_READY = import.meta.env.VITE_HOP_CHAT_MEDIA === "1";
+export const MEDIA_READY = import.meta.env.MODE === "gia";
 
 /**
  * HC-3: máy chủ nhắn riêng được qua Pancake. Chưa gộp nên nút Nhắn riêng khóa. Xem thử với dữ liệu giả:

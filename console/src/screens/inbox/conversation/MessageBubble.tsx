@@ -65,17 +65,17 @@ export const MessageBubble = memo(function MessageBubble({
   return (
     <div className={cont ? "pt-1" : "pt-4"}>
       {day !== null && (
-        <Marker variant="separator" className="pb-4 text-xs">
+        <Marker variant="separator" className="pb-4 text-xs text-foreground-mid">
           <MarkerContent>{day}</MarkerContent>
         </Marker>
       )}
       {m.kind === "system" ? (
-        <p className="text-center text-xs text-muted-foreground">{body}</p>
+        <p className="text-center text-xs text-foreground-mid">{body}</p>
       ) : (
         <Message align={side}>
           <MessageContent className="gap-1">
             {!cont && sender !== null && (
-              <MessageHeader className="font-normal">
+              <MessageHeader className="font-normal text-foreground-mid">
                 {note ? `${sender} ghi chú · Chỉ nhân viên thấy` : sender}
               </MessageHeader>
             )}
@@ -83,7 +83,7 @@ export const MessageBubble = memo(function MessageBubble({
             {body !== "" && (
               <Bubble
                 align={side}
-                variant={out ? "tinted" : "muted"}
+                variant={out ? "tinted" : "outline"}
                 className={cn(
                   "max-w-[min(85%,36rem)]",
                   note && NOTE,
@@ -96,7 +96,11 @@ export const MessageBubble = memo(function MessageBubble({
                 </BubbleContent>
               </Bubble>
             )}
-            {m.removed && <MessageFooter className="font-normal">{out ? "Tin đã xóa" : "Khách đã xóa"}</MessageFooter>}
+            {m.removed && (
+              <MessageFooter className="font-normal text-foreground-mid">
+                {out ? "Tin đã xóa" : "Khách đã xóa"}
+              </MessageFooter>
+            )}
             {status?.kind === "fix" ? (
               <Fix
                 title={status.title}
@@ -107,7 +111,7 @@ export const MessageBubble = memo(function MessageBubble({
               </Fix>
             ) : (
               last && (
-                <MessageFooter className="font-normal tabular-nums">
+                <MessageFooter className="font-normal text-foreground-mid tabular-nums">
                   {[HM.format(Date.parse(m.sentAt)), status?.text, status?.note?.replaceAll("Facebook", channel)]
                     .filter((t) => t !== undefined)
                     .join(" · ")}
@@ -270,7 +274,9 @@ export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: bool
     <div className="pt-4">
       <Message align={start ? "start" : "end"}>
         <MessageContent className="gap-1">
-          {o.box === "private" && <MessageHeader className="font-normal">Tin riêng, chỉ khách thấy</MessageHeader>}
+          {o.box === "private" && (
+            <MessageHeader className="font-normal text-foreground-mid">Tin riêng, chỉ khách thấy</MessageHeader>
+          )}
           {/* waiting: ảnh đã là tin của máy chủ ở ngay trên, ở đây chỉ còn chữ đang chờ. */}
           {o.media !== undefined &&
             o.phase !== "waiting" &&
@@ -278,7 +284,10 @@ export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: bool
               <img
                 src={o.media.url}
                 alt={o.media.name}
-                className={cn("size-56 max-w-full self-end rounded-xl border object-cover", stuck && "border-destructive")}
+                className={cn(
+                  "size-56 max-w-full self-end rounded-xl border object-cover",
+                  stuck && "border-destructive",
+                )}
               />
             ) : (
               <video
@@ -401,7 +410,11 @@ function Attachments({ m, pancake, end }: { m: ChatMessage; pancake: string; end
             ) : a.type === "audio" ? (
               <audio src={url} controls preload="none" onError={fail} className="h-12 w-64 max-w-full" />
             ) : (
-              <Button asChild variant="outline" className="h-auto max-w-[min(100%,16rem)] justify-start py-2 text-primary-strong max-md:min-h-11">
+              <Button
+                asChild
+                variant="outline"
+                className="h-auto max-w-[min(100%,16rem)] justify-start py-2 text-primary-strong max-md:min-h-11"
+              >
                 <a href={url} target="_blank" rel="noreferrer">
                   <FileText /> <span className="truncate">{a.name ?? "Mở tệp"}</span>
                 </a>

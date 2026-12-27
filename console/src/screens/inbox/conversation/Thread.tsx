@@ -117,7 +117,7 @@ function Messages({
   const comment = detail.conversation.kind === "comment";
   if (placed.length === 0 && outgoing.length === 0) {
     return (
-      <div className="flex flex-1 bg-background">
+      <div className="flex flex-1 bg-muted">
         <div className="m-auto">
           <EmptyBlock
             icon={MessageSquare}
@@ -129,8 +129,12 @@ function Messages({
     );
   }
   return (
-    <MessageScroller className="min-h-0 flex-1 bg-background">
-      <MessageScrollerViewport aria-label="Tin nhắn">
+    <MessageScroller className="min-h-0 flex-1 bg-muted">
+      {/* Khung cuộn tự nhận focus: không để viền xanh to của trình duyệt, chỉ kẻ mảnh khi dùng bàn phím. */}
+      <MessageScrollerViewport
+        aria-label="Tin nhắn"
+        className="outline-none focus-visible:ring-1 focus-visible:ring-input focus-visible:ring-inset"
+      >
         {page.olderCursor !== undefined && <OlderButton id={id} cursor={page.olderCursor} />}
         <MessageScrollerContent className="justify-end gap-0 px-4 pb-4">
           {comment ? (
@@ -245,11 +249,11 @@ function useMarkRead(detail: ConversationDetail, last: string | undefined) {
 
 function LoadingMessages() {
   return (
-    <div role="status" aria-label="Đang tải tin" className="flex flex-1 flex-col justify-end gap-4 bg-background p-4">
-      <Skeleton className="h-10 w-3/5 rounded-xl" />
-      <Skeleton className="h-16 w-1/2 self-end rounded-xl" />
-      <Skeleton className="h-10 w-2/5 rounded-xl" />
-      <Skeleton className="h-10 w-3/5 self-end rounded-xl" />
+    <div role="status" aria-label="Đang tải tin" className="flex flex-1 flex-col justify-end gap-4 bg-muted p-4">
+      <Skeleton className="h-10 w-3/5 rounded-xl bg-background" />
+      <Skeleton className="h-16 w-1/2 self-end rounded-xl bg-background" />
+      <Skeleton className="h-10 w-2/5 rounded-xl bg-background" />
+      <Skeleton className="h-10 w-3/5 self-end rounded-xl bg-background" />
     </div>
   );
 }

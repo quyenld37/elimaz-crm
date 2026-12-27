@@ -8,11 +8,10 @@ import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { useNow } from "../../../app/useNow";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { INPUT, Popup, PopupBody, PopupError, PopupFooter } from "../../../shared/khung";
+import { DateTimeField, Popup, PopupBody, PopupError, PopupFooter } from "../../../shared/khung";
 import { idem } from "../conversation/messageWrites";
-import { timeError } from "./infoRules";
+import { reminderDays, timeError } from "./infoRules";
 import { remindersKey } from "./keys";
 import { localInputToIso } from "./labels";
 
@@ -55,15 +54,14 @@ export function ReminderDialog({
       <PopupBody>
         <Field className="gap-1.5" data-invalid={error !== null}>
           <FieldLabel htmlFor="nhac-luc">Nhắc lúc</FieldLabel>
-          <Input
+          <DateTimeField
             id="nhac-luc"
-            type="datetime-local"
-            className={INPUT}
+            label="Nhắc lúc"
+            {...reminderDays(now)}
             disabled={write.pending}
-            aria-invalid={error !== null}
-            value={at}
-            onChange={(e) => {
-              setAt(e.target.value);
+            invalid={error !== null}
+            onChange={(v) => {
+              setAt(v);
               write.reset();
             }}
           />

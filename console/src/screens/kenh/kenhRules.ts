@@ -9,7 +9,6 @@ import type {
   UpdateConversationTagRequest,
   UpdateReplyTemplateRequest,
 } from "../../api";
-import type { Hue } from "../../shared/khung";
 
 export const REPLIES_MAX = 5;
 export const REPLY_MAX_CHARS = 500;
@@ -73,14 +72,7 @@ export function unknownVariables(body: string): string[] {
 
 export const SHORTCUT_RE = /^[a-z0-9_-]{1,32}$/;
 
-// --- Nhãn: máy chủ giữ tên màu, màn vẽ bằng sắc của StatusBadge ("edge" là nhãn chỉ có viền) ---
-
-export const TAG_COLORS: readonly { value: string; label: string; hue: Hue | undefined }[] = [
-  { value: "soft", label: "Hồng", hue: "fuchsia" },
-  { value: "surface", label: "Xám", hue: "gray" },
-  { value: "success", label: "Xanh lá", hue: "green" },
-  { value: "edge", label: "Viền", hue: undefined },
-];
+// --- Nhãn ---
 
 /** So tên nhãn không phân biệt hoa thường, khoảng trắng hai đầu (báo trùng tại ô trước khi gửi). */
 export const sameName = (a: string, b: string): boolean =>

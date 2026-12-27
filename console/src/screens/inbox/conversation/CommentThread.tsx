@@ -99,7 +99,12 @@ function Comment({
   const parentDay = dayLabel(m.sentAt, now);
   return (
     <>
-      <div className={cn("-mx-2 mt-1 rounded-xl px-2 pb-1", target !== undefined && "bg-primary-soft")}>
+      <div
+        className={cn(
+          "mt-1 rounded-xl px-2 pb-1",
+          target !== undefined && "bg-primary-soft ring-1 ring-primary/40 ring-inset",
+        )}
+      >
         {bubble(m, day)}
         {customer && (
           <CommentActions
@@ -115,9 +120,14 @@ function Comment({
       </div>
       {(replies.length > 0 || pending.length > 0) && (
         <div role="group" aria-label="Trả lời của shop" className="mt-1 ml-3 border-l-2 border-input pl-3">
-          {replies.map((r) => {
+          {replies.map((r, i) => {
             const d = dayLabel(r.sentAt, now);
-            return <div key={r.id}>{bubble(r, d === parentDay ? null : d)}</div>;
+            const before = replies[i - 1];
+            return (
+              <div key={r.id}>
+                {bubble(r, d === (before === undefined ? parentDay : dayLabel(before.sentAt, now)) ? null : d)}
+              </div>
+            );
           })}
           {pending.map((o) => (
             <div key={o.key} ref={reveal}>
@@ -137,7 +147,7 @@ const USED_TEXT: Readonly<Record<string, string>> = {
 };
 const BROKEN_PRIVATE = new Set(["failed", "expired", "discarded"]);
 
-const note = (text: ReactNode) => <span className="text-xs text-muted-foreground">{text}</span>;
+const note = (text: ReactNode) => <span className="text-xs text-foreground-mid">{text}</span>;
 
 function CommentActions({
   m,

@@ -69,8 +69,8 @@ Phần B:
 │──────────────────────│  tin của khách                  │ Người phụ trách   │
 │ ● Tên khách     5 ph │               tin của shop      │ Nhãn              │
 │   Tin cuối…       2  │─────────────────────────────────│ Nhắc việc         │
-│ ○ …                  │ nhãn nhanh                      │ Đơn gần đây       │
-│                      │ [Nhắn cho khách…]         Gửi   │                   │
+│ ○ …                  │ [Nhắn cho khách…]               │ Đơn gần đây       │
+│                      │ Ảnh  Mẫu  Nhãn            Gửi   │                   │
 └──────────────────────┴─────────────────────────────────┴───────────────────┘
 ```
 
@@ -104,7 +104,8 @@ Phần B:
 - **Ghi chú nội bộ:** nền vàng nhạt, ghi "Chỉ nhân viên thấy".
 - **Ảnh, video:** hiện thẳng trong khung, bấm để xem to.
 - **Ô soạn, dính đáy:** hai tab Trả lời và Ghi chú nội bộ; ô gõ tự cao theo chữ; nút Ảnh/Video (khóa tới khi chốt hợp đồng upload, việc 9), nút Mẫu; nút **Gửi** là nút đặc duy nhất của màn. Bên phải ghi "Còn 19 giờ để trả lời" khi Facebook giới hạn 24 giờ; còn dưới 1 giờ thì chữ vàng.
-- **Thanh nhãn nhanh** ngay trên ô soạn: tối đa 10 nhãn, bấm là gắn, bấm lại là gỡ.
+- **Nút Nhãn** ở hàng nút dưới ô soạn, thay thanh nhãn nhanh (chủ shop 27/12/2026): mở danh sách nhãn có màu, bấm là gắn, bấm lại là gỡ.
+- **Trả lời thì tự nhận** (chủ shop 27/12/2026): nhân viên trả lời hội thoại chưa ai nhận thì thành người phụ trách; nút Nhận xử lý vẫn giữ.
 
 **Bấm từng bước:**
 1. Mở hội thoại → đứng ở tin mới nhất, tự đánh dấu đã đọc trong CRM (khách không thấy "đã xem").

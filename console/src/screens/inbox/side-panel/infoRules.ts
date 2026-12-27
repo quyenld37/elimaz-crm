@@ -8,7 +8,7 @@ import type {
   Reminder,
 } from "../../../api";
 import { oftenReturns } from "../../../shared/CustomerBar";
-import { ORDER_HUE, type Hue } from "../../../shared/khung";
+import { ORDER_HUE, toKey, type Hue } from "../../../shared/khung";
 import { floorPercent, localInputToIso } from "./labels";
 
 /** Tỷ lệ hoàn = hoàn / (giao + hoàn); chưa có đơn nào xong hay hoàn thì không có tỷ lệ. */
@@ -37,7 +37,13 @@ export function customerPrivate(info: ChatCustomerCardInfo, canRead: boolean) {
 /** Máy chủ nhận nhắc việc trong 90 ngày tới. */
 const MAX_AHEAD_MS = 90 * 86_400_000;
 
-/** Lỗi của ô ngày giờ (datetime-local); đúng thì null. */
+/** Ngày sớm nhất, muộn nhất chọn được trên lịch. */
+export const reminderDays = (nowMs: number) => ({
+  min: toKey(new Date(nowMs)),
+  max: toKey(new Date(nowMs + MAX_AHEAD_MS)),
+});
+
+/** Lỗi của ô ngày giờ; đúng thì null. */
 export function timeError(input: string, nowMs: number): string | null {
   const iso = localInputToIso(input);
   if (iso === null) return "Chọn ngày và giờ";

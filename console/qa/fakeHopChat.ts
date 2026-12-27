@@ -52,7 +52,7 @@ const TAGS: ConversationTag[] = [
 ].map((name, i) => ({
   id: id(83, i + 1),
   name,
-  color: "soft",
+  color: ["success", "edge", "soft", "surface"][i % 4] ?? "surface",
   sort: i,
   version: 1,
 }));

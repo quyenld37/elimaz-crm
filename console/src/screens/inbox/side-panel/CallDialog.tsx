@@ -8,13 +8,12 @@ import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { useNow } from "../../../app/useNow";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
-import { INPUT, Popup, PopupBody, PopupError, PopupFooter } from "../../../shared/khung";
+import { DateTimeField, Popup, PopupBody, PopupError, PopupFooter } from "../../../shared/khung";
 import { idem } from "../conversation/messageWrites";
-import { callBody, callTimeError } from "./infoRules";
+import { callBody, callTimeError, reminderDays } from "./infoRules";
 import { callsKey, remindersKey } from "./keys";
 import { CALL_OUTCOMES, CALL_OUTCOME_TEXT } from "./labels";
 
@@ -78,15 +77,14 @@ export function CallDialog({
         {outcome === "callback" && (
           <Field className="gap-1.5" data-invalid={error !== null}>
             <FieldLabel htmlFor="goi-lai-luc">Gọi lại lúc</FieldLabel>
-            <Input
+            <DateTimeField
               id="goi-lai-luc"
-              type="datetime-local"
-              className={INPUT}
+              label="Gọi lại lúc"
+              {...reminderDays(now)}
               disabled={write.pending}
-              aria-invalid={error !== null}
-              value={at}
-              onChange={(e) => {
-                setAt(e.target.value);
+              invalid={error !== null}
+              onChange={(v) => {
+                setAt(v);
                 change();
               }}
             />

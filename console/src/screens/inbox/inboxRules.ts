@@ -9,7 +9,7 @@ import type {
 } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
 import type { ListQueryExtra } from "./pendingApi";
-import { PLATFORM_LABEL, platformChoice, platformOf, type Platform, type PlatformChoice } from "./platform";
+import { PLATFORM_LABEL, platformChoice, platformOf, type PlatformChoice } from "./platform";
 
 export const PAGE_SIZE = 50;
 /** Khóa localStorage: bộ lọc lần trước trên máy này. */
@@ -250,24 +250,6 @@ export function initial(name: string): string {
   if (first === undefined) return "?";
   const last = words.length > 1 ? (words.at(-1)?.at(0) ?? "") : "";
   return (first + last).toLocaleUpperCase("vi-VN");
-}
-
-const BADGE: Readonly<Record<Platform, string>> = {
-  facebook: "FB",
-  tiktok: "TT",
-  zalo: "Z",
-  zalo_personal: "Z",
-  instagram: "IG",
-  shopee: "SP",
-  other: "?",
-};
-
-/**
- * Biểu tượng chữ của kênh; page Pancake theo
- * nền tảng gốc của page (ux-1612).
- */
-export function channelBadge(a: Pick<ChannelAccount, "channel" | "externalId">): string {
-  return BADGE[platformOf(a)];
 }
 
 /** Tên loại tài khoản trong câu chữ: Page cho Facebook và page Pancake. */

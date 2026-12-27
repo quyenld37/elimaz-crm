@@ -170,7 +170,15 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
         {...(me.data === undefined ? {} : { userId: me.data.userId })}
         {...(password ? { onSignOut: () => void signOut() } : {})}
         loading={me.data === undefined}
-        banner={<Banner realtime={password && realtime === "session_expired" ? null : realtime} apiDown={apiDown} />}
+        banner={
+          <Banner
+            realtime={password && realtime === "session_expired" ? null : realtime}
+            apiDown={apiDown}
+            onRefresh={() => {
+              onRealtimeResync(qc);
+            }}
+          />
+        }
       >
         {/* Chưa đọc được /api/v1/me (đang tải, API tạm ngừng, phiên hết hạn): không định tuyến với quyền rỗng, vì sẽ báo
           nhầm "chưa được giao màn hình" hay "không tìm thấy"; băng báo nói lý do. */}

@@ -5,7 +5,8 @@ import type { ChannelAccount, ConversationSummary } from "../../api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
 import { orderDrafts } from "./side-panel/orderDrafts";
-import { channelBadge, channelName, initial, timeText, unreadText } from "./inboxRules";
+import { PlatformMark } from "./PlatformMark";
+import { initial, timeText, unreadText } from "./inboxRules";
 
 export const ConversationRow = memo(function ConversationRow({
   row,
@@ -42,15 +43,7 @@ export const ConversationRow = memo(function ConversationRow({
             {row.customer.avatarUrl !== undefined && <AvatarImage src={row.customer.avatarUrl} alt="" />}
             <AvatarFallback className="font-semibold">{initial(row.customer.name)}</AvatarFallback>
           </Avatar>
-          {page !== undefined && (
-            <span
-              role="img"
-              aria-label={channelName(page)}
-              className="absolute -right-1.5 -bottom-1 min-w-4 rounded-full border bg-background px-0.5 text-center text-xs leading-4 font-semibold text-foreground-mid"
-            >
-              {channelBadge(page)}
-            </span>
-          )}
+          {page !== undefined && <PlatformMark page={page} className="absolute -right-1 -bottom-1" />}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
