@@ -19443,9 +19443,16 @@ func (s *CreateRoleRequest) SetPermissions(val []string) {
 
 // Ref: #/components/schemas/CreateServiceKeyRequest
 type CreateServiceKeyRequest struct {
+	// Website dùng khóa này; trống là website mặc định của shop.
+	WebsiteId    OptUUID  `json:"websiteId"`
 	Name         string   `json:"name"`
 	Permissions  []string `json:"permissions"`
 	AllowedCidrs []string `json:"allowedCidrs"`
+}
+
+// GetWebsiteId returns the value of WebsiteId.
+func (s *CreateServiceKeyRequest) GetWebsiteId() OptUUID {
+	return s.WebsiteId
 }
 
 // GetName returns the value of Name.
@@ -19461,6 +19468,11 @@ func (s *CreateServiceKeyRequest) GetPermissions() []string {
 // GetAllowedCidrs returns the value of AllowedCidrs.
 func (s *CreateServiceKeyRequest) GetAllowedCidrs() []string {
 	return s.AllowedCidrs
+}
+
+// SetWebsiteId sets the value of WebsiteId.
+func (s *CreateServiceKeyRequest) SetWebsiteId(val OptUUID) {
+	s.WebsiteId = val
 }
 
 // SetName sets the value of Name.
@@ -23904,6 +23916,7 @@ func (*ErrorStatusCode) getWebCampaignRes()                 {}
 func (*ErrorStatusCode) getWebCampaignSettingsRes()         {}
 func (*ErrorStatusCode) getWebCarrierSettingsRes()          {}
 func (*ErrorStatusCode) getWebIntakeRes()                   {}
+func (*ErrorStatusCode) getWebsiteRes()                     {}
 func (*ErrorStatusCode) goLivePageRes()                     {}
 func (*ErrorStatusCode) healthDeepRes()                     {}
 func (*ErrorStatusCode) hideCommentRes()                    {}
@@ -24012,6 +24025,7 @@ func (*ErrorStatusCode) listUnmappedLocationsRes()          {}
 func (*ErrorStatusCode) listUnmatchedCarrierEventsRes()     {}
 func (*ErrorStatusCode) listWarehousesRes()                 {}
 func (*ErrorStatusCode) listWebCampaignsRes()               {}
+func (*ErrorStatusCode) listWebsitesRes()                   {}
 func (*ErrorStatusCode) lockStaffRes()                      {}
 func (*ErrorStatusCode) loginRes()                          {}
 func (*ErrorStatusCode) logoutRes()                         {}
@@ -82994,6 +83008,189 @@ func (s *WebWard) SetCode(val string) {
 func (s *WebWard) SetName(val string) {
 	s.Name = val
 }
+
+// Ref: #/components/schemas/Website
+type Website struct {
+	ID     uuid.UUID `json:"id"`
+	Code   string    `json:"code"`
+	Name   string    `json:"name"`
+	Domain string    `json:"domain"`
+	// Các khối màn Website mở cho website này.
+	Blocks    []WebsiteBlocksItem `json:"blocks"`
+	IsDefault bool                `json:"isDefault"`
+	// Đang tạm dừng nhận đơn từ website.
+	Paused bool `json:"paused"`
+	// Lần cuối website gọi CRM bằng khóa còn hiệu lực; trống là chưa gọi lần nào.
+	LastSeenAt OptDateTime `json:"lastSeenAt"`
+}
+
+// GetID returns the value of ID.
+func (s *Website) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCode returns the value of Code.
+func (s *Website) GetCode() string {
+	return s.Code
+}
+
+// GetName returns the value of Name.
+func (s *Website) GetName() string {
+	return s.Name
+}
+
+// GetDomain returns the value of Domain.
+func (s *Website) GetDomain() string {
+	return s.Domain
+}
+
+// GetBlocks returns the value of Blocks.
+func (s *Website) GetBlocks() []WebsiteBlocksItem {
+	return s.Blocks
+}
+
+// GetIsDefault returns the value of IsDefault.
+func (s *Website) GetIsDefault() bool {
+	return s.IsDefault
+}
+
+// GetPaused returns the value of Paused.
+func (s *Website) GetPaused() bool {
+	return s.Paused
+}
+
+// GetLastSeenAt returns the value of LastSeenAt.
+func (s *Website) GetLastSeenAt() OptDateTime {
+	return s.LastSeenAt
+}
+
+// SetID sets the value of ID.
+func (s *Website) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCode sets the value of Code.
+func (s *Website) SetCode(val string) {
+	s.Code = val
+}
+
+// SetName sets the value of Name.
+func (s *Website) SetName(val string) {
+	s.Name = val
+}
+
+// SetDomain sets the value of Domain.
+func (s *Website) SetDomain(val string) {
+	s.Domain = val
+}
+
+// SetBlocks sets the value of Blocks.
+func (s *Website) SetBlocks(val []WebsiteBlocksItem) {
+	s.Blocks = val
+}
+
+// SetIsDefault sets the value of IsDefault.
+func (s *Website) SetIsDefault(val bool) {
+	s.IsDefault = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *Website) SetPaused(val bool) {
+	s.Paused = val
+}
+
+// SetLastSeenAt sets the value of LastSeenAt.
+func (s *Website) SetLastSeenAt(val OptDateTime) {
+	s.LastSeenAt = val
+}
+
+func (*Website) getWebsiteRes() {}
+
+type WebsiteBlocksItem string
+
+const (
+	WebsiteBlocksItemBanners  WebsiteBlocksItem = "banners"
+	WebsiteBlocksItemLooks    WebsiteBlocksItem = "looks"
+	WebsiteBlocksItemCarriers WebsiteBlocksItem = "carriers"
+	WebsiteBlocksItemIntake   WebsiteBlocksItem = "intake"
+	WebsiteBlocksItemSettings WebsiteBlocksItem = "settings"
+	WebsiteBlocksItemKeys     WebsiteBlocksItem = "keys"
+)
+
+// AllValues returns all WebsiteBlocksItem values.
+func (WebsiteBlocksItem) AllValues() []WebsiteBlocksItem {
+	return []WebsiteBlocksItem{
+		WebsiteBlocksItemBanners,
+		WebsiteBlocksItemLooks,
+		WebsiteBlocksItemCarriers,
+		WebsiteBlocksItemIntake,
+		WebsiteBlocksItemSettings,
+		WebsiteBlocksItemKeys,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebsiteBlocksItem) MarshalText() ([]byte, error) {
+	switch s {
+	case WebsiteBlocksItemBanners:
+		return []byte(s), nil
+	case WebsiteBlocksItemLooks:
+		return []byte(s), nil
+	case WebsiteBlocksItemCarriers:
+		return []byte(s), nil
+	case WebsiteBlocksItemIntake:
+		return []byte(s), nil
+	case WebsiteBlocksItemSettings:
+		return []byte(s), nil
+	case WebsiteBlocksItemKeys:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebsiteBlocksItem) UnmarshalText(data []byte) error {
+	switch WebsiteBlocksItem(data) {
+	case WebsiteBlocksItemBanners:
+		*s = WebsiteBlocksItemBanners
+		return nil
+	case WebsiteBlocksItemLooks:
+		*s = WebsiteBlocksItemLooks
+		return nil
+	case WebsiteBlocksItemCarriers:
+		*s = WebsiteBlocksItemCarriers
+		return nil
+	case WebsiteBlocksItemIntake:
+		*s = WebsiteBlocksItemIntake
+		return nil
+	case WebsiteBlocksItemSettings:
+		*s = WebsiteBlocksItemSettings
+		return nil
+	case WebsiteBlocksItemKeys:
+		*s = WebsiteBlocksItemKeys
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/WebsiteList
+type WebsiteList struct {
+	Items []Website `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *WebsiteList) GetItems() []Website {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *WebsiteList) SetItems(val []Website) {
+	s.Items = val
+}
+
+func (*WebsiteList) listWebsitesRes() {}
 
 // Ref: #/components/schemas/ZaloOAuthStart
 type ZaloOAuthStart struct {

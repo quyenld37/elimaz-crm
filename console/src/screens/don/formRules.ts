@@ -3,7 +3,6 @@
 import type { CreateOrderRequest, Order, UpdateOrderRequest, VariantSearchHit } from "../../api";
 import { isMasked, phonePatch } from "../../shared/phone";
 import { addressOf, type AddressInput } from "../len-don/orderRules";
-import type { CreateOrderBody, UpdateOrderPatch } from "./pendingApi";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
 import { cleanPhone, formatCount, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
 
@@ -155,7 +154,7 @@ export function chatAddressErrors(
 }
 
 /** Thân sửa đơn đem gửi: bỏ SĐT đang che khỏi địa chỉ (`old` là SĐT của đơn đang sửa). */
-export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: string): UpdateOrderPatch {
+export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: string): UpdateOrderRequest {
   if (shipAddress === undefined) return req;
   const { phone = "", ...rest } = shipAddress;
   return { ...req, shipAddress: { ...rest, ...phonePatch(old, phone) } };
@@ -168,8 +167,8 @@ export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: str
 export function safeCreate(
   { shipAddress, ...req }: CreateOrderRequest,
   { copiedFrom, phoneFrom }: { copiedFrom?: string | undefined; phoneFrom?: string | undefined } = {},
-): CreateOrderBody {
-  const out: CreateOrderBody = { ...req, ...(copiedFrom === undefined ? {} : { copiedFromOrderId: copiedFrom }) };
+): CreateOrderRequest {
+  const out: CreateOrderRequest = { ...req, ...(copiedFrom === undefined ? {} : { copiedFromOrderId: copiedFrom }) };
   if (shipAddress === undefined) return out;
   const { phone = "", ...rest } = shipAddress;
   if (!isMasked(phone)) return { ...out, shipAddress };

@@ -15,14 +15,19 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
-// Tạm dừng nhận đơn web (kế hoạch M5, Task 456). Đọc cần order.read, ghi cần order.web_intake.manage (bảng route);
+// Tạm dừng nhận đơn web (kế hoạch M5, Task 456). Đọc cần order.read hoặc order.web_intake.manage (kiểm ở GetWebIntake),
+// ghi cần order.web_intake.manage (bảng route);
 // website đọc {paused} qua webIntakeStatus (handlers_web_catalog.go). Audit ghi ở đây, cùng tx (order không nhập
 // identity).
 
-// GetWebIntake (GET /api/v1/web-intake, order.read).
+// GetWebIntake (GET /api/v1/web-intake): người tạm dừng được thì xem được, không phải cầm thêm quyền xem đơn; không có
+// order.read lẫn order.web_intake.manage → 403.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) GetWebIntake(ctx context.Context) (gen.GetWebIntakeRes, error) {
+	if u, ok := authUser(ctx); ok && !canAny(u, "order.read", "order.web_intake.manage") {
+		return nil, errForbiddenTarget
+	}
 	var out *gen.WebIntake
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) error {
 		wi, err := order.GetWebIntake(ctx, tx)

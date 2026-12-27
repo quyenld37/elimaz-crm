@@ -98,8 +98,17 @@ func (h *handler) channelChange(ctx context.Context, what string,
 	op func(tx pgx.Tx, w channel.Writer, u identity.AuthUser) (channel.ChannelAccount, error),
 ) (*gen.ChannelAccount, error) {
 	w := channel.Writer{Realtime: h.d.Realtime, RequestID: RequestID(ctx)}
-	out, err := h.refusableWrite(ctx, http.StatusOK, isChannelRefusal, what, func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-		a, err := op(tx, w, u)
+	return h.channelAccountWrite(ctx, isChannelRefusal, what, func(tx pgx.Tx, u identity.AuthUser) (channel.ChannelAccount, error) {
+		return op(tx, w, u)
+	})
+}
+
+// channelAccountWrite chạy op trong refusableWrite rồi trả tài khoản kênh sau khi đổi.
+func (h *handler) channelAccountWrite(ctx context.Context, refusal func(error) bool, what string,
+	op func(tx pgx.Tx, u identity.AuthUser) (channel.ChannelAccount, error),
+) (*gen.ChannelAccount, error) {
+	out, err := h.refusableWrite(ctx, http.StatusOK, refusal, what, func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+		a, err := op(tx, u)
 		if err != nil {
 			return nil, err
 		}

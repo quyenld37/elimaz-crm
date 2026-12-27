@@ -16,6 +16,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Staff là database thử đã migrate kèm hai pool: App (crm_app, như tiến trình api) và Owner (chủ bảng, để dựng dữ
@@ -51,13 +52,14 @@ func openStaff(t testing.TB, ownerURL, appURL string) *Staff {
 	return s
 }
 
-// Tenant chèn một tenant và trả mã của nó.
+// Tenant chèn một tenant có website mặc định (như tenancy.SeedTenant) và trả mã của nó.
 func (s *Staff) Tenant(t testing.TB, name string) uuid.UUID {
 	t.Helper()
 	var id uuid.UUID
 	if err := s.Owner.Pool.QueryRow(t.Context(), "INSERT INTO platform.tenants (name) VALUES ($1) RETURNING id", name).Scan(&id); err != nil {
 		t.Fatalf("testkit: chèn tenant: %v", err)
 	}
+	s.Exec(t, id, func(tx pgx.Tx) error { return websites.EnsureDefault(t.Context(), tx, id) })
 	return id
 }
 

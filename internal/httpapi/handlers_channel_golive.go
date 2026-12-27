@@ -51,19 +51,12 @@ func (h *handler) PageBackToReadOnly(ctx context.Context, req *gen.PageBackToRea
 	})
 }
 
-// pageModeChange chạy op đổi chế độ gửi của một Page qua conversationChange, trả tài khoản sau khi đổi.
+// pageModeChange chạy op đổi chế độ gửi của một Page (lỗi nghiệp vụ như conversationChange), trả tài khoản sau khi đổi.
 func (h *handler) pageModeChange(ctx context.Context, what string,
 	op func(pgx.Tx, conversation.Writer, identity.AuthUser) (channel.ChannelAccount, error),
 ) (*gen.ChannelAccount, error) {
-	out, err := h.conversationChange(ctx, http.StatusOK, what, func(tx pgx.Tx, w conversation.Writer, u identity.AuthUser) (any, error) {
-		a, err := op(tx, w, u)
-		if err != nil {
-			return nil, err //nolint:wrapcheck // conversation, channel đã bọc; lỗi nghiệp vụ đổi ở errors_*.go
-		}
-		return channelAccountOut(a), nil
+	w := h.conversationWriter(ctx)
+	return h.channelAccountWrite(ctx, isConversationRefusal, what, func(tx pgx.Tx, u identity.AuthUser) (channel.ChannelAccount, error) {
+		return op(tx, w, u)
 	})
-	if err != nil {
-		return nil, err
-	}
-	return out.(*gen.ChannelAccount), nil //nolint:forcetypeassert // fn trên trả *gen.ChannelAccount
 }

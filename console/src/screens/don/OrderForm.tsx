@@ -23,8 +23,10 @@ import {
   type ShippingFeePick,
   type OrderListItem,
   type VariantSearchHit,
+  createOrder,
+  type CreateOrderRequest,
 } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { errorMessage, unwrap, ApiError } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { NO_STAFF } from "../../shared/orderReport";
@@ -107,7 +109,6 @@ import {
   type FormDraft,
 } from "./formRules";
 import { memoryOf, type Created } from "./formMemory";
-import { postOrder, type CreateOrderBody } from "./pendingApi";
 import { chipText } from "./labels";
 import { TEXT_CONFLICT, sendAct, failToast } from "./orderActions";
 import { OrderStatusBadge, orderHue } from "./orderBits";
@@ -445,6 +446,9 @@ export function OrderForm({
           customer.kind === "existing" ? keptPhone : undefined,
         );
   if (order === undefined && !narrow && errors.line !== undefined) errors.line = "Bạn chưa nhập địa chỉ khách hàng";
+  // Khách có nhiều số đang che thì ô để trống: người không được xem SĐT phải hỏi khách đủ số.
+  if (errors.phone !== undefined && address.phone === "" && customer.kind === "existing" && !can("customer.phone.read"))
+    errors.phone = "Gõ đủ số điện thoại của khách";
   const badSize = sizeOf(parcel) === null;
   const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
   const blocked =
@@ -469,8 +473,10 @@ export function OrderForm({
   const hiddenTwins = duplicates.data?.hiddenCount ?? 0;
 
   const create = useWriteAction(
-    async (key, body: CreateOrderBody): Promise<Created> =>
-      memory === undefined ? { order: await postOrder(key, body), changed: false } : memory.post(key, body),
+    async (key, body: CreateOrderRequest): Promise<Created> =>
+      memory === undefined
+        ? { order: await unwrap(createOrder({ body, headers: { "Idempotency-Key": key } })), changed: false }
+        : memory.post(key, body),
     { slot: memory?.create },
   );
   const act = useWriteAction(sendAct, { slot: memory?.act });
@@ -734,7 +740,7 @@ export function OrderForm({
             className="max-md:data-[size=default]:h-11"
           />
         </div>
-        {can("order.settings.manage") && (scope === undefined || scope.trafficSource) && (
+        {can("order.source.manage") && (scope === undefined || scope.trafficSource) && (
           <Button
             variant="outline"
             className="h-9 max-md:h-11"
@@ -1234,7 +1240,10 @@ function CustomerSection({
   const set = (patch: Partial<AddressInput>) => {
     onAddress({ ...address, ...patch });
   };
-  const q = customerQuery(useDebounced(address.phone));
+  const typed = useDebounced(address.phone);
+  const q = customerQuery(typed);
+  // Kết quả còn của chữ trước thì chưa hiện, kẻo Enter chọn nhầm.
+  const current = typed === address.phone;
   // Không có quyền Danh sách khách hàng thì gõ thẳng khách, không gợi ý.
   const canSearch = usePerms().can(PERM.customerRead);
   const searching = canSearch && canPick && customer.kind === "new" && q.kind === "query";
@@ -1243,6 +1252,8 @@ function CustomerSection({
     enabled: searching,
     queryFn: () => unwrap(listCustomers({ query: { q: searching ? q.q : "", limit: 6 } })),
   });
+  // Người không được xem SĐT chỉ tìm được bằng đủ số hay đúng 4 số cuối.
+  const partial = found.error instanceof ApiError && found.error.code === "query_too_short";
   const text = (k: "name" | "line", label: string, hint: string, max: number) => (
     <Field className="gap-1.5" data-invalid={error(k) !== undefined}>
       <FieldLabel htmlFor={`khach-${k}`} className={cn(narrow && k === "line" && "sr-only")}>
@@ -1280,8 +1291,9 @@ function CustomerSection({
           setWho(true);
           set({ phone });
         }}
-        items={searching ? found.data?.items : undefined}
-        loading={searching && found.isFetching}
+        items={searching && current ? (partial ? [] : found.data?.items) : undefined}
+        loading={searching && (!current || found.isFetching)}
+        empty={partial ? "Gõ đủ số hoặc 4 số cuối để tìm khách cũ" : undefined}
         itemKey={(c) => c.id}
         render={(c) => (
           <span className="flex w-full items-center justify-between gap-3">
@@ -1468,7 +1480,10 @@ function ProductSection({
   onRemove: (key: number) => void;
 }) {
   const [text, setText] = useState("");
-  const q = useDebounced(text.trim());
+  const typed = text.trim();
+  const q = useDebounced(typed);
+  // Kết quả còn của chữ trước thì chưa hiện, kẻo Enter chọn nhầm.
+  const current = q === typed;
   const hits = useQuery({
     queryKey: queryKey("catalog.changed", "variant-search", q, 20, warehouse ?? ""),
     enabled: q !== "",
@@ -1478,7 +1493,8 @@ function ProductSection({
       ),
   });
   // Chưa gõ thì vẫn mở danh sách với câu nhắc, để biết ô đang nhận chữ.
-  const found: readonly VariantSearchHit[] | undefined = q === "" || hits.isError ? [] : hits.data;
+  const found: readonly VariantSearchHit[] | undefined =
+    typed === "" ? [] : !current ? undefined : hits.isError ? [] : hits.data;
   const goods = lines.reduce((n, l) => n + qtyOf(l) * l.price, 0);
   const net = lines.reduce((n, l) => n + qtyOf(l) * l.price - (money.lineDiscount.get(l.key) ?? 0), 0);
   const count = lines.reduce((n, l) => n + qtyOf(l), 0);
@@ -1497,9 +1513,9 @@ function ProductSection({
       value={text}
       onValue={setText}
       items={found}
-      loading={q !== "" && hits.isFetching}
+      loading={typed !== "" && (!current || hits.isFetching)}
       empty={
-        q === ""
+        typed === ""
           ? narrow
             ? undefined
             : "Nhập mã hoặc tên sản phẩm, gõ không dấu cũng được."
