@@ -613,7 +613,7 @@ function Payable({
       <Table>
         <TableHeader>
           <TableRow className="bg-muted hover:bg-muted">
-            <TableHead className="pl-4">CTV</TableHead>
+            <TableHead className="min-w-40 pl-4">CTV</TableHead>
             <TableHead className="w-36 text-right">Tổng</TableHead>
             <TableHead className="w-32 text-right">Thuế</TableHead>
             <TableHead className="w-36 text-right">Thực nhận</TableHead>

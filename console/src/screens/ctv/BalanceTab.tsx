@@ -71,7 +71,7 @@ export function BalanceTab({ id }: { id: string }) {
               <TableHeader>
                 <TableRow className="bg-muted hover:bg-muted">
                   <TableHead className="w-36 pl-4">Ngày</TableHead>
-                  <TableHead>Loại</TableHead>
+                  <TableHead className="min-w-32">Loại</TableHead>
                   <TableHead className="w-36">Mã đơn</TableHead>
                   <TableHead className="w-48 text-right">Số tiền</TableHead>
                   <TableHead className="w-40 pr-4">Người làm</TableHead>

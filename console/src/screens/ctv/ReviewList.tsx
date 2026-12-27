@@ -82,21 +82,21 @@ export function ReviewList({ review, onTop }: { review: Review; onTop: boolean }
                 onMore={() => void held.fetchNextPage()}
               >
                 {heldRows.map((a) => (
-                  <li key={a.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-center">
-                    <div className="grid min-w-0 flex-1 gap-2 md:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_8rem]">
+                  <li key={a.id} className="flex flex-col gap-3 p-4 @3xl:flex-row @3xl:items-center">
+                    <div className="grid min-w-0 flex-1 gap-2 @3xl:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_8rem]">
                       <div>
                         <OrderLink id={a.orderId} code={a.orderCode} />
                         <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(a.attributedAt)}</div>
                       </div>
                       <CtvLink id={a.affiliateId} name={a.affiliateName} code={a.affiliateCode} />
                       <div className="font-semibold text-st-amber-fg">{reasonText(a.reviewReason)}</div>
-                      <div className="md:text-right">
-                        <span className="text-xs text-foreground-mid md:block">Giá trị đơn </span>
+                      <div className="@3xl:text-right">
+                        <span className="text-xs text-foreground-mid @3xl:block">Giá trị đơn </span>
                         {a.grandTotal === undefined ? "—" : <Money value={a.grandTotal} className="font-semibold" />}
                       </div>
                     </div>
                     {manage && (
-                      <div className="flex gap-2 md:shrink-0">
+                      <div className="flex gap-2 @3xl:shrink-0">
                         <Button
                           variant="outline"
                           className="h-9 max-md:h-11 max-md:flex-1"
@@ -147,7 +147,7 @@ export function ReviewList({ review, onTop }: { review: Review; onTop: boolean }
                 onMore={() => void missing.fetchNextPage()}
               >
                 {missingRows.map((c) => (
-                  <li key={c.id} className="grid gap-2 p-4 md:grid-cols-[9rem_minmax(0,1fr)_minmax(0,2fr)_10rem]">
+                  <li key={c.id} className="grid gap-2 p-4 @3xl:grid-cols-[9rem_minmax(0,1fr)_minmax(0,2fr)_10rem]">
                     <div>
                       <OrderLink id={c.orderId} code={c.orderCode} />
                       <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(c.createdAt)}</div>
@@ -157,8 +157,8 @@ export function ReviewList({ review, onTop }: { review: Review; onTop: boolean }
                       <div className="line-clamp-2">{c.productName}</div>
                       <div className="text-xs text-foreground-mid tabular-nums">SL {c.quantity}</div>
                     </div>
-                    <div className="md:text-right">
-                      <span className="text-xs text-foreground-mid md:block">Tiền tính hoa hồng </span>
+                    <div className="@3xl:text-right">
+                      <span className="text-xs text-foreground-mid @3xl:block">Tiền tính hoa hồng </span>
                       <Money value={c.eligibleAmount} className="font-semibold" />
                     </div>
                   </li>
@@ -230,7 +230,8 @@ function Group({
   return (
     <Section title={title} {...(aside === undefined ? {} : { aside })} className="p-0">
       {text !== undefined && <p className="border-b px-4 py-2 text-foreground-mid">{text}</p>}
-      <ul className="divide-y">{children}</ul>
+      {/* Xếp cột theo bề rộng khối: máy tính bảng còn thanh menu bên trái nên khối hẹp hơn màn. */}
+      <ul className="@container divide-y">{children}</ul>
       {more && (
         <div className="border-t p-3 text-center">
           <Button variant="outline" disabled={busy} onClick={onMore}>

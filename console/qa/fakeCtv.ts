@@ -139,6 +139,8 @@ interface LineSpec {
   eligible: number;
   qty?: number;
   returned?: number;
+  /** Món thứ mấy của ITEMS; bỏ trống: lấy lần lượt. */
+  item?: number;
   /** Lúc đặt đơn không quy tắc nào khớp. */
   noRule?: boolean;
 }
@@ -201,7 +203,7 @@ function addOrder(r: FakeCtvRow, spec: OrderSpec): Commission[] {
   const days = spec.delivered;
   const createdAt = ago(days === undefined ? (spec.placed ?? 2) : days + 4);
   const lines = spec.lines.map((l, k) => {
-    const [productName, sku] = ITEMS[(n + k) % ITEMS.length] ?? ITEMS[0];
+    const [productName, sku] = ITEMS[(l.item ?? n + k) % ITEMS.length] ?? ITEMS[0];
     return { ...l, qty: l.qty ?? 1, productName, sku };
   });
   const { orderId, itemIds } = seedCtvOrder(
@@ -232,6 +234,8 @@ function addOrder(r: FakeCtvRow, spec: OrderSpec): Commission[] {
     ...(spec.by === undefined ? {} : { reviewedByName: spec.by, reviewedAt }),
     ...(spec.note === undefined ? {} : { reviewNote: spec.note }),
   });
+  // Máy chủ từ chối ngay lúc ghi nhận (tự mua) thì không tạo dòng hoa hồng; chỉ đơn từng giữ lại mới có dòng Đã hủy.
+  if (spec.reason === "self_purchase") return [];
   return lines.map((l, k) => {
     const rule = l.noRule === true ? undefined : ruleFor(l.productName, a.tier);
     const amount = rule === undefined ? undefined : Math.round((l.eligible * rule.rateBp) / 10_000);
@@ -849,9 +853,12 @@ function money(
     if (thu.includes("nguoi-khac") && a.reviewStatus === "held")
       review(a, false, "Khách báo không đặt đơn này", "Minh Anh");
     if (body.version !== a.version && a.reviewStatus === "held") return fail(409, "version_conflict");
-    return review(a, body.release === true, text(body.reason), "Quyên");
+    return review(a, body.release === true, text(body.reason), nameOf(thu));
   });
 }
+
+/** Người đang đăng nhập trên màn: ?thu=la-thu-ha là Thu Hà. */
+const nameOf = (thu: readonly string[]) => (thu.includes("la-thu-ha") ? "Thu Hà" : "Quyên");
 
 // Các thao tác: cùng thứ tự kiểm và mã lỗi của internal/modules/affiliate.
 
@@ -951,7 +958,7 @@ function changeCode(r: FakeCtvRow, body: Record<string, unknown>): Answer {
   return save(r, { ...a, code: got.code });
 }
 
-function adjust(r: FakeCtvRow, body: Record<string, unknown>): Answer {
+function adjust(r: FakeCtvRow, body: Record<string, unknown>, by: string): Answer {
   const amount = Number(body.amount);
   const reason = text(body.reason);
   if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 50_000_000) return fail(422, "invalid_input");
@@ -961,7 +968,7 @@ function adjust(r: FakeCtvRow, body: Record<string, unknown>): Answer {
     kind: "adjustment",
     reason,
     actorType: "staff",
-    actorName: "Thu Hà",
+    actorName: by,
     createdAt: new Date().toISOString(),
     orderCode: "",
     pending: 0,
@@ -1066,7 +1073,7 @@ const KY_CHI = kyChi({
   },
 });
 
-const ACTIONS: Readonly<Record<string, (r: FakeCtvRow, body: Record<string, unknown>) => Answer>> = {
+const ACTIONS: Readonly<Record<string, (r: FakeCtvRow, body: Record<string, unknown>, by: string) => Answer>> = {
   "verify-identity": verify,
   approve,
   status: setStatus,
@@ -1078,7 +1085,7 @@ const ACTIONS: Readonly<Record<string, (r: FakeCtvRow, body: Record<string, unkn
 /**
  * Dựng sẵn bước mà CRM không làm được trong bản giả (plan việc 8): POST /api/v1/gia/ctv {"viec": …}
  *   dang-ky {fullName, phone}: đăng ký trên website, đã chấp nhận điều khoản
- *   don {ctv: mã CTV, code, daysAgo, lines: [{eligible, qty}], reason?: self_purchase | same_address}: đơn web
+ *   don {ctv: mã CTV, code, daysAgo, lines: [{eligible, qty, item}], reason?: self_purchase | same_address}: đơn web
  *   giao {code, daysAgo} · duyet {code}: hết 14 ngày · hoan {code, line, returned}: khách trả tổng cộng mấy chiếc
  */
 function stage(body: Record<string, unknown>): Answer {
@@ -1103,7 +1110,7 @@ function stage(body: Record<string, unknown>): Answer {
       ...(reason === "" ? {} : { reason, review: reason === "self_purchase" ? "rejected" : "held" }),
     });
     row.ordersRecent += daysAgo <= 30 ? 1 : 0;
-    return { status: 201, body: COMMISSIONS.filter((c) => c.orderCode === code) };
+    return { status: 201, body: ATTRIBUTIONS.find((a) => a.orderCode === code) };
   }
   const mine = COMMISSIONS.filter((c) => c.orderCode === code);
   const row = CTV_ROWS.find((r) => r.affiliate.id === mine[0]?.affiliateId);
@@ -1185,5 +1192,5 @@ export function ctvGia(
     return undefined;
   }
   const act = sub === undefined ? undefined : ACTIONS[sub];
-  return method === "POST" && act !== undefined ? once(idem, () => act(row, body)) : undefined;
+  return method === "POST" && act !== undefined ? once(idem, () => act(row, body, nameOf(off))) : undefined;
 }
