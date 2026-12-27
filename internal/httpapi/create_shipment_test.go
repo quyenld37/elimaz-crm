@@ -123,7 +123,7 @@ func newShipAPIEnv(t *testing.T) *shipAPIEnv {
 		}
 		return nil
 	})
-	e.staff.Grant(t, tenant, e.staff.User(t, tenant, shipAll, "active"), []string{"fulfillment.ship", "fulfillment.read"}, "all", "")
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, shipAll, "active"), []string{"fulfillment.ship", "fulfillment.read", "order.read"}, "all", "")
 	e.srv = shipServer(t, e.orderAPIEnv)
 	e.cmds = []commands.Handler{fulfillment.NewCreateCommand(fulfillment.CommandOptions{
 		DB: e.staff.App, Adapters: []fulfillment.CarrierAdapter{e.carrier}, Events: events.NewRegistry(),
@@ -162,6 +162,23 @@ func (e *shipAPIEnv) get(path string) (int, map[string]any) {
 	return rec.Code, decodeJSON(e.t, rec)
 }
 
+// wantOrderLabel: getOrder và listOrders cùng trả nhãn want, nhãn trước before (nil: không có) cho đơn id.
+func (e *shipAPIEnv) wantOrderLabel(id, want string, before any) {
+	e.t.Helper()
+	code, o := e.get("/api/v1/orders/" + id)
+	if code != http.StatusOK || o["label"] != want || o["labelBefore"] != before {
+		e.t.Fatalf("getOrder: %d nhãn %v, trước %v; muốn %s, %v", code, o["label"], o["labelBefore"], want, before)
+	}
+	code, page := e.get("/api/v1/orders")
+	items, _ := page["items"].([]any)
+	for _, it := range items {
+		if m, _ := it.(map[string]any); m["id"] == id && m["label"] == want && m["labelBefore"] == before {
+			return
+		}
+	}
+	e.t.Fatalf("listOrders: %d không có đơn %s nhãn %s: %v", code, id, want, items)
+}
+
 // VC03: đơn confirmed, tài khoản active → 202 creating (như M1); worker → awaiting_pickup, có mã hãng, nhãn "Chờ thu
 // gom", gọi hãng 1 lần. Cùng Idempotency-Key → cùng thân, một vận đơn; khóa khác → 409 shipment_exists. Danh sách vận
 // đơn của đơn có 1 dòng; đơn lạ → 404.
@@ -169,6 +186,10 @@ func TestCreateShipmentAPI_VC03(t *testing.T) {
 	t.Parallel()
 	e := newShipAPIEnv(t)
 	orderID := e.confirmedOrder("o1")
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE ord.orders SET packing_status = 'packed' WHERE id = $1`, orderID)
+		return err //nolint:wrapcheck // test
+	})
 	path := "/api/v1/orders/" + orderID + "/shipments"
 	body := fmt.Sprintf(`{"carrierAccountId":"%s"}`, e.accounts[0])
 	rec1 := serveAs(e.srv, e.keys, http.MethodPost, path, shipAll, "k1", body)
@@ -183,7 +204,9 @@ func TestCreateShipmentAPI_VC03(t *testing.T) {
 	if code, b := e.post(path, "k2", body); code != http.StatusConflict || b["error"] != "shipment_exists" {
 		t.Fatalf("khóa khác = %d %v, muốn 409 shipment_exists", code, b)
 	}
+	e.wantOrderLabel(orderID, "sending", "packed")
 	e.drain()
+	e.wantOrderLabel(orderID, "awaiting_pickup", nil)
 	code, got := e.get(fmt.Sprintf("/api/v1/shipments/%v", s["id"]))
 	if code != http.StatusOK || got["status"] != "awaiting_pickup" || got["trackingCode"] == nil || got["trackingCode"] == "" ||
 		got["label"] != "Chờ thu gom" || got["createState"] != "created" || got["fee"] != float64(22000) {

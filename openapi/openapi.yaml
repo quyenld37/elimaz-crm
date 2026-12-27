@@ -15230,6 +15230,8 @@ components:
           format: int64
         label:
           $ref: "#/components/schemas/OrderLabel"
+        labelBefore:
+          $ref: "#/components/schemas/OrderLabel"
         pendingReason:
           $ref: "#/components/schemas/PendingReason"
         warnings:

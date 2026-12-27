@@ -20003,6 +20003,24 @@ func (s *Order) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.LabelBefore.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "labelBefore",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.PendingReason.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {

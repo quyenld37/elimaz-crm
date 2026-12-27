@@ -44485,6 +44485,7 @@ type Order struct {
 	Items           []OrderItem      `json:"items"`
 	Version         OptInt64         `json:"version"`
 	Label           OptOrderLabel    `json:"label"`
+	LabelBefore     OptOrderLabel    `json:"labelBefore"`
 	PendingReason   OptPendingReason `json:"pendingReason"`
 	Warnings        []OrderWarning   `json:"warnings"`
 	Customer        OptOrderCustomer `json:"customer"`
@@ -44615,6 +44616,11 @@ func (s *Order) GetVersion() OptInt64 {
 // GetLabel returns the value of Label.
 func (s *Order) GetLabel() OptOrderLabel {
 	return s.Label
+}
+
+// GetLabelBefore returns the value of LabelBefore.
+func (s *Order) GetLabelBefore() OptOrderLabel {
+	return s.LabelBefore
 }
 
 // GetPendingReason returns the value of PendingReason.
@@ -44880,6 +44886,11 @@ func (s *Order) SetVersion(val OptInt64) {
 // SetLabel sets the value of Label.
 func (s *Order) SetLabel(val OptOrderLabel) {
 	s.Label = val
+}
+
+// SetLabelBefore sets the value of LabelBefore.
+func (s *Order) SetLabelBefore(val OptOrderLabel) {
+	s.LabelBefore = val
 }
 
 // SetPendingReason sets the value of PendingReason.
