@@ -5,6 +5,8 @@ Trạng thái: **bản 1 (23/12/2026), chủ shop đã duyệt 24/12/2026 và n�
 **Chủ shop 23/12 (đêm): đập đi xây lại cả module Hộp chat.** Chỉ cần thông luồng đa kênh **Facebook và Zalo OA qua Pancake**; **luồng cũ xóa hết**. Nghĩa là: màn Hộp chat cũ và các phần nối thẳng Facebook, Zalo OA không giữ lại, không sửa tiếp; dựng mới theo plan này trên nền Pancake. Việc gỡ mã cũ là xóa code ở vùng có dữ liệu khách: làm thành một việc riêng, liệt kê trước những gì sẽ xóa cho chủ shop xem, rồi mới xóa. Việc 7 (Kênh kết nối) bỏ mọi mục nối thẳng Facebook, Zalo OA. **Thứ tự (chủ shop 24/12): làm luôn,** xếp sau các module ưu tiên (Đơn hàng, Sản phẩm, Kho, Khách hàng, Tổng quan, Báo cáo, Khuyến mãi, Cài đặt) theo `tong.md`. Việc 4 (Tạo đơn trong khung chat) cần form đơn của `don-hang.md` xong trước.
 **"Xây lại" nghĩa là (rà 24/12):** dựng lại màn và gỡ đường nối thẳng Facebook, Zalo OA. Backend `conversation`, `channel` và adapter `pancake` (`internal/adapters/pancake`, có từ Task 703) **giữ**, nên các việc 1 đến 7 ghi API "đã có". Giữ gì, xóa gì: bảng ở việc 9b.
 
+**Chủ shop 27/12: làm Facebook trước.** Gói Pancake hiện tại chưa kích hoạt được Zalo OA; việc 9 nối, thử và nghiệm thu với Facebook, Zalo OA mở sau (ADR-55).
+
 **Trước việc 1:** đọc thật một page Zalo OA qua Pancake (chỉ đọc) và viết ADR Pancake (polling hay webhook, auth bằng `page_access_token`, endpoint dùng), theo luật "gọi API thật một lần trước khi thiết kế". Hiện `docs/adr/` chưa có ADR nào về Pancake. Chủ shop 24/12: Zalo OA qua Pancake đã test, API thông; không cần xin phép gọi thử nữa.
 
 Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
