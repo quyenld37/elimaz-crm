@@ -43,7 +43,13 @@ Thêm một sản phẩm `[TEST]` mã `TEST-2712B`, một danh mục và một t
 | Trang tự tải lại (20 giây một lần) mà bị lỗi | **Lỗi:** form Thêm bị che khối thuộc tính và bảng màu, size; đọc mã và test thấy form Sửa bị gỡ cả form, mất chữ đang gõ |
 | Form thêm, sửa ở khung 375 | Đạt: không tràn, nút Lưu luôn thấy |
 
-Hai lỗi trên đã sửa trong mã, có test `taiLaiLoi.test.tsx`; **chưa lên máy chủ**.
+Hai lỗi trên đã sửa, có test `taiLaiLoi.test.tsx`. Lên máy chủ 28/12 cùng bản `401e338f6`, thử lại trên CRM thật:
+
+| Thử lại 28/12 | Kết quả |
+|---|---|
+| Form Sửa đang gõ dở, giả lập mở lại tab mà mọi lượt tải đều bị từ chối (429) | Đạt: chữ và bảng màu, size còn nguyên; bỏ giả lập, bấm Lưu được |
+| Form Thêm, cùng cách thử | Đạt: khối Thuộc tính, Sản phẩm con còn nguyên |
+| Gõ liền ba giá trị "Nút đồng", "Nút gỗ", "Nút bọc", chỉ bấm Enter | Đạt: đủ chữ, con trỏ vẫn ở ô nhập |
 
 Đã dọn: xuất hết tồn bằng phiếu `XK-000041`, xóa sản phẩm, danh mục, thuộc tính `[TEST]`. Hai phiếu kho ở lại lịch sử.
 
@@ -54,4 +60,3 @@ Trong lúc thử, máy chủ có lúc báo "Bạn thao tác quá nhanh": mỗi t
 
 - Vai trò khác chủ shop: cổng máy chủ chỉ vào bằng tài khoản chủ.
 - Điện thoại thật (mới thử khung 375 trong Chrome).
-- Hai lỗi vừa sửa, sau khi lên máy chủ.
