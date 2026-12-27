@@ -7,6 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { vi } from "vitest";
 import type { Category, Me } from "../../api";
 import { queryKey } from "../../app/queryClient";
+import { meReply, reply } from "../../app/screenTestkit";
 
 /** Tên mẫu 80 ký tự. */
 export const NAME_80 = "Đầm suông công sở cổ vuông tay lỡ phối nút ngọc trai dáng dài qua gối màu be sữa";
@@ -54,3 +55,49 @@ export const fail = (status: number, error: string) =>
     request: new Request("http://x"),
     response: new Response(null, { status }),
   });
+
+const PRODUCT = {
+  id: "p1",
+  code: "EA27.001",
+  name: "Khăn lụa",
+  slug: "khan-lua",
+  status: "active",
+  description: "",
+  article: [],
+  articleHtml: "",
+  version: 1,
+  images: [{ id: "i1", fileId: "f1", position: 0 }],
+  variants: [
+    {
+      id: "v1",
+      sku: "EA27.001-01",
+      barcode: "893",
+      color: "Đen",
+      size: "S",
+      price: 199000,
+      status: "active",
+      version: 1,
+    },
+  ],
+};
+
+/** API giả của module Sản phẩm cho `fetch`: một sản phẩm "p1", một danh mục, một thuộc tính "Chất liệu". */
+export const catalogApi = (permissions: readonly string[]) => (req: Request) => {
+  const at = new URL(req.url).pathname.replace("/api/v1", "");
+  const bodies: Record<string, unknown> = {
+    "/catalog/products": { total: 1, items: [PRODUCT] },
+    "/catalog/products/p1": PRODUCT,
+    "/catalog/products/p1/classification": { productId: "p1", version: 1, attributeValueIds: [], tagIds: [] },
+    "/catalog/categories": [
+      { id: "c1", name: "Váy", slug: "vay", depth: 0, position: 1, status: "active", version: 1 },
+    ],
+    "/catalog/attributes": [
+      { id: "a1", name: "Chất liệu", code: "chat-lieu", position: 1, version: 1, productCount: 0, values: [] },
+    ],
+  };
+  return Promise.resolve(
+    at === "/me"
+      ? meReply(permissions.map((permission) => ({ permission, scope: { type: "all" as const, id: "" } })))
+      : reply(bodies[at] ?? []),
+  );
+};

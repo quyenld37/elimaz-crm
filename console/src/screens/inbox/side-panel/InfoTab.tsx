@@ -5,7 +5,13 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { AlarmClock, Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import { completeReminder, getMe, listMyReminders, type ConversationDetail } from "../../../api";
+import {
+  completeReminder,
+  getMe,
+  listMyReminders,
+  type ConversationCustomerCard,
+  type ConversationDetail,
+} from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
@@ -23,7 +29,6 @@ import {
   formatCount,
   formatDate,
 } from "../../../shared/khung";
-import type { CustomerCard } from "../pendingApi";
 import { canOnPage } from "../conversation/conversationRules";
 import { detailQuery, idem } from "../conversation/messageWrites";
 import { TagMenu, useTagToggle } from "../TagMenu";
@@ -79,7 +84,7 @@ export function InfoTab({ conversationId }: { conversationId: string }) {
         <Block title="Đơn chưa xác nhận">
           <ul className="flex flex-col gap-2">
             {unconfirmed.map((o) => {
-              const chip = orderChip({ status: "new", label: o.label });
+              const chip = orderChip(o);
               return (
                 <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="min-w-0 flex-1">
@@ -285,7 +290,7 @@ function RecentOrders({
   canCustomer,
   onOpen,
 }: {
-  card: CustomerCard;
+  card: ConversationCustomerCard;
   canCustomer: boolean;
   onOpen: ((id: string) => void) | undefined;
 }) {
@@ -295,7 +300,7 @@ function RecentOrders({
     <>
       {orders.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          {(card.unconfirmedOrders?.length ?? 0) > 0 ? "Không có đơn nào khác." : "Khách chưa có đơn nào."}
+          {card.unconfirmedOrders.length > 0 ? "Không có đơn nào khác." : "Khách chưa có đơn nào."}
         </p>
       ) : (
         <ul className="divide-y">

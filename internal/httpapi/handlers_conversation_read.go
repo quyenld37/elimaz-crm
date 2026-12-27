@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
@@ -31,6 +32,9 @@ func (h *handler) ListConversations(ctx context.Context, params gen.ListConversa
 	}
 	if v, ok := params.PageId.Get(); ok {
 		f.PageID = &v
+	}
+	if v, ok := params.Platform.Get(); ok {
+		f.Platform = channel.Platform(v)
 	}
 	if v, ok := params.TagId.Get(); ok {
 		f.TagID = &v
@@ -208,7 +212,7 @@ func (h *handler) GetConversationCustomerCard(ctx context.Context, params gen.Ge
 	}
 	info := cardInfoOut(c)
 	out := &gen.ConversationCustomerCard{
-		Customer: info, RecentOrders: chatOrdersOut(c.RecentOrders),
+		Customer: info, UnconfirmedOrders: chatOrdersOut(c.UnconfirmedOrders), RecentOrders: chatOrdersOut(c.RecentOrders),
 		OpenDrafts: chatOrdersOut(c.OpenDrafts),
 	}
 	if c.MergeSuggestion != nil {
@@ -244,6 +248,9 @@ func chatOrdersOut(orders []conversation.CardOrder) []gen.ChatOrderRef {
 		r := gen.ChatOrderRef{
 			ID: o.ID, Code: o.Code, Status: o.Status, GrandTotal: gen.Money(o.GrandTotal),
 			CreatedAt: o.CreatedAt, Version: o.Version,
+		}
+		if o.Label != "" {
+			r.Label = gen.NewOptOrderLabel(gen.OrderLabel(o.Label))
 		}
 		if o.DraftExpiresAt != nil {
 			r.DraftExpiresAt = gen.NewOptDateTime(*o.DraftExpiresAt)

@@ -2,7 +2,7 @@
 // Hạn 24 giờ của hộp thư không áp cho bình luận: máy chủ chỉ chặn chỉ xem, thiếu quyền, bình luận đã xóa (công khai)
 // và đã nhắn, quá 7 ngày, kênh không cho (nhắn riêng).
 import type { ChannelSendMode, ChatMessage } from "../../../api";
-import type { Platform } from "../pendingApi";
+import type { Platform } from "../platform";
 import { lockText } from "./composerRules";
 import { privateReplyLock } from "./conversationRules";
 import type { ReplyMode } from "./drafts";

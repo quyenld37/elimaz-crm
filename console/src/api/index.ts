@@ -865,6 +865,7 @@ export type {
   ChannelAccountStatus,
   ChannelFeatures,
   ChannelId,
+  ChannelPlatform,
   ChannelSendMode,
   ChatAttachment,
   ChatCustomerCardInfo,

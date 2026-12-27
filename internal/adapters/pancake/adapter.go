@@ -8,7 +8,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"elimaz.com.vn/crm/internal/modules/channel"
@@ -102,21 +101,5 @@ func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.S
 	return channel.Deny(channel.DenyNoPermission)
 }
 
-// Platform là nền tảng gốc của một page Pancake, đọc từ tiền tố mã page. Đã thấy thật 15/12/2026: số thuần = Facebook,
-// "tt_" = TikTok. shortcut: tiền tố Zalo OA, Instagram, Shopee là đoán theo cách Pancake đặt, chưa thấy page thật;
-// kiểm lại khi nối page của nền tảng đó. Trả "facebook", "tiktok", "zalo", "instagram", "shopee" hay "other".
-func Platform(pageID string) string {
-	switch {
-	case pageID != "" && strings.Trim(pageID, "0123456789") == "":
-		return "facebook"
-	case strings.HasPrefix(pageID, "tt_"):
-		return "tiktok"
-	case strings.HasPrefix(pageID, "pzl_"), strings.HasPrefix(pageID, "zl_"):
-		return "zalo"
-	case strings.HasPrefix(pageID, "igo_"), strings.HasPrefix(pageID, "ig_"):
-		return "instagram"
-	case strings.HasPrefix(pageID, "spo_"):
-		return "shopee"
-	}
-	return "other"
-}
+// Platform là nền tảng gốc của một page Pancake theo mã page (channel.PlatformOf).
+func Platform(pageID string) string { return string(channel.PlatformOf(Key, pageID)) }

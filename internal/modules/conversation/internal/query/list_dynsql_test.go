@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
@@ -289,5 +290,98 @@ func TestList_PostCardAndNewLead(t *testing.T) {
 		return err //nolint:wrapcheck // test
 	}); err != nil || len(group) != 1 || !group[0].NewLead || group[0].PostImageFileID == nil || group[0].PostPermalink == "" {
 		t.Errorf("hội thoại của khách: %+v (lỗi %v)", group, err)
+	}
+}
+
+// platformSet: hai page Facebook và một page Zalo OA qua Pancake, mỗi page Facebook 3 hội thoại, Zalo 2 (xen kẽ giờ).
+func (e *env) platformSet() (fb1, fb2, zalo uuid.UUID, facebook, zalos []uuid.UUID) {
+	e.t.Helper()
+	fb1 = e.s.ChannelAccount(e.t, e.tenant, "pancake", "1000000001", "Facebook 1")
+	fb2 = e.s.ChannelAccount(e.t, e.tenant, "pancake", "1000000002", "Facebook 2")
+	zalo = e.s.ChannelAccount(e.t, e.tenant, "pancake", "zl_1000", "Zalo OA")
+	cust := e.customer("Khách nền tảng", "")
+	at := time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)
+	for i := range 8 {
+		page := []uuid.UUID{fb1, fb2, zalo}[i%3]
+		id := e.conv(conv{page: page, customer: cust, at: at.Add(time.Duration(i) * time.Minute)})
+		if page == zalo {
+			zalos = append(zalos, id)
+		} else {
+			facebook = append(facebook, id)
+		}
+	}
+	slices.Reverse(facebook) // mới nhất trước
+	slices.Reverse(zalos)
+	return fb1, fb2, zalo, facebook, zalos
+}
+
+// [HC-2] Lọc nền tảng Facebook ra đủ hội thoại của cả hai page, sang trang không sót; pageId khác nền tảng → rỗng.
+func TestList_Platform(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	u := e.user("all@elimaz.test", uuid.Nil, "conversation.read")
+	fb1, _, zalo, facebook, zalos := e.platformSet()
+
+	var got []uuid.UUID
+	f := conversation.ListFilter{Platform: channel.PlatformFacebook, Limit: 2}
+	for range 5 {
+		rows, next, err := e.list(u, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, ids(rows)...)
+		if next == nil {
+			break
+		}
+		f.After = next
+	}
+	if !slices.Equal(got, facebook) {
+		t.Fatalf("facebook = %v, muốn %v", got, facebook)
+	}
+	for _, c := range []struct {
+		name string
+		f    conversation.ListFilter
+		want []uuid.UUID
+	}{
+		{"zalo", conversation.ListFilter{Platform: channel.PlatformZalo}, zalos},
+		{"page Zalo + zalo", conversation.ListFilter{PageID: &zalo, Platform: channel.PlatformZalo}, zalos},
+		{"page Facebook + zalo", conversation.ListFilter{PageID: &fb1, Platform: channel.PlatformZalo}, []uuid.UUID{}},
+		{"nền tảng chưa có page", conversation.ListFilter{Platform: channel.PlatformShopee}, []uuid.UUID{}},
+	} {
+		rows, next, err := e.list(u, c.f)
+		if err != nil || next != nil || !slices.Equal(ids(rows), c.want) {
+			t.Errorf("%s: %v (tiếp %v, lỗi %v), muốn %v", c.name, ids(rows), next, err, c.want)
+		}
+	}
+}
+
+// [HC-2] Lọc nền tảng không làm lộ hội thoại của page người xem không có quyền.
+func TestList_PlatformRespectsPages(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	all := e.user("all@elimaz.test", uuid.Nil, "conversation.read")
+	fb1, fb2, _, _, _ := e.platformSet()
+	u := e.user("fb1@elimaz.test", fb1, "conversation.read")
+	none := e.user("none@elimaz.test", fb1, "order.read")
+
+	want, _, err := e.list(all, conversation.ListFilter{PageID: &fb1})
+	if err != nil || len(want) != 3 {
+		t.Fatalf("Page fb1: %d dòng (lỗi %v)", len(want), err)
+	}
+	rows, _, err := e.list(u, conversation.ListFilter{Platform: channel.PlatformFacebook})
+	if err != nil || !slices.Equal(ids(rows), ids(want)) {
+		t.Fatalf("facebook = %v (lỗi %v), muốn chỉ fb1 %v", ids(rows), err, ids(want))
+	}
+	for name, c := range map[string]struct {
+		u identity.AuthUser
+		f conversation.ListFilter
+	}{
+		"nền tảng ngoài quyền": {u, conversation.ListFilter{Platform: channel.PlatformZalo}},
+		"page ngoài quyền":     {u, conversation.ListFilter{PageID: &fb2, Platform: channel.PlatformFacebook}},
+		"không có quyền đọc":   {none, conversation.ListFilter{Platform: channel.PlatformFacebook}},
+	} {
+		if rows, _, err := e.list(c.u, c.f); err != nil || len(rows) != 0 {
+			t.Errorf("%s: %v (lỗi %v), muốn rỗng", name, ids(rows), err)
+		}
 	}
 }
