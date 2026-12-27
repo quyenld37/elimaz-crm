@@ -1,9 +1,8 @@
 // Mục Banner của một website (docs/plan/website.md, việc 2): danh sách theo thứ tự trang chủ, ô soạn và xem trước. Sửa
 // gì cũng vào bản nháp, bấm Lưu mới gửi cả danh sách.
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Flame, ImageIcon, LayoutGrid, Percent, Plus, Sparkles, Trash2 } from "lucide-react";
-import { toast } from "sonner";
 import {
   getBanners,
   previewBanners,
@@ -31,8 +30,6 @@ import {
   ErrorBlock,
   FormDialog,
   LoadingLines,
-  Popup,
-  PopupFooter,
   Section,
   StatusBadge,
   formatDateTime,
@@ -44,6 +41,7 @@ import {
   type Hue,
 } from "../../../shared/khung";
 import { ConflictPopup } from "../ConflictPopup";
+import { RemovePopup } from "../RemovePopup";
 import { useCovers } from "../ProductPicker";
 import { SaveBar } from "../SaveBar";
 import { useListDraft } from "../useListDraft";
@@ -125,7 +123,6 @@ function Editor({
   canPick: boolean;
   canUpload: boolean;
 }) {
-  const qc = useQueryClient();
   const wide = useWide();
   const draft = useListDraft({ revision: data.revision, items: data.banners }, same);
   const images = useBannerImages(data.images);
@@ -211,13 +208,9 @@ function Editor({
     what: "banner",
     draft,
     send: (revision) => save.run({ revision, banners: toRequest(items.map(images.ready)) }),
-    onSaved: (r) => {
-      qc.setQueryData(key, r);
-    },
-    reload: async () => {
-      const r = await reload();
-      return r && { revision: r.revision, items: r.banners, by: r.updatedByName };
-    },
+    key,
+    reload,
+    itemsOf: (r) => r.banners,
   });
 
   const editor = (b: HomeBanner) => (
@@ -336,33 +329,21 @@ function Editor({
         </FormDialog>
       )}
       {gone !== undefined && (
-        <Popup
-          icon={Trash2}
-          tone="danger"
-          title="Xóa banner này?"
-          text={`"${titleOf(gone)}" sẽ rời danh sách. Bấm Lưu thì mới xóa thật.`}
+        <RemovePopup
+          what="banner"
+          text={`"${titleOf(gone)}" sẽ rời danh sách.`}
           onClose={() => {
             setRemoving(null);
           }}
-        >
-          <PopupFooter
-            confirm="Xóa banner"
-            danger
-            onCancel={() => {
-              setRemoving(null);
-            }}
-            onConfirm={() => {
-              draft.change((xs) => xs.filter((x) => x.id !== gone.id));
-              setRemoving(null);
-            }}
-          />
-        </Popup>
+          id={gone.id}
+          draft={draft}
+        />
       )}
       {draft.conflicts.length > 0 && (
         <ConflictPopup
           what="banner"
           who={data.updatedByName}
-          conflicts={draft.conflicts}
+          draft={draft}
           nameOf={titleOf}
           factsOf={(b) => ({
             Loại: KIND_LONG[b.kind],
@@ -379,11 +360,6 @@ function Editor({
             "Bấm vào sẽ tới":
               `${b.linkKind ?? ""} ${b.linkId === undefined ? "" : (product(b.linkId)?.name ?? data.categories.find((c) => c.id === b.linkId)?.name ?? data.campaigns.find((c) => c.id === b.linkId)?.name ?? "")}`.trim(),
           })}
-          onDone={(picks) => {
-            draft.resolve(picks);
-            toast.info("Đã gộp. Kiểm lại rồi bấm Lưu.");
-          }}
-          onClose={draft.cancelMerge}
         />
       )}
       {leave.ask}

@@ -2,8 +2,7 @@
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { DateField, INPUT, formatDateTime } from "../../shared/khung";
+import { DateField, TimeSelects, formatDateTime } from "../../shared/khung";
 
 const VN = 7 * 3_600_000;
 const local = (iso: string) => new Date(Date.parse(iso) + VN).toISOString();
@@ -31,7 +30,7 @@ export function WindowFields({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4">
         <Moment
           label="Bắt đầu hiện"
           first="00:00"
@@ -77,11 +76,11 @@ function Moment({
   return (
     <Field className="gap-1.5">
       <FieldLabel>{label}</FieldLabel>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <DateField
           label={label}
           placeholder="Không giới hạn"
-          className="min-w-0 flex-1"
+          className="min-w-40 flex-1"
           value={day}
           invalid={invalid}
           onChange={(d) => {
@@ -89,16 +88,14 @@ function Moment({
           }}
         />
         {day !== "" && (
-          <>
-            <Input
-              type="time"
-              aria-label={`Giờ ${label.toLowerCase()}`}
-              placeholder={first}
-              className={`${INPUT} w-24 shrink-0 tabular-nums`}
-              value={time}
-              aria-invalid={invalid}
-              onChange={(e) => {
-                if (e.target.value !== "") onChange(toIso(day, e.target.value));
+          <div className="flex items-center gap-2">
+            <TimeSelects
+              label={label}
+              hour={time.slice(0, 2)}
+              minute={time.slice(3, 5)}
+              invalid={invalid}
+              onChange={(h, m) => {
+                onChange(toIso(day, `${h}:${m}`));
               }}
             />
             <Button
@@ -112,7 +109,7 @@ function Moment({
             >
               <X />
             </Button>
-          </>
+          </div>
         )}
       </div>
     </Field>

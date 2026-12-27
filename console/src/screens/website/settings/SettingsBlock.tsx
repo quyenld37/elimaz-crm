@@ -15,14 +15,12 @@ import {
   LoadingLines,
   LockedItems,
   Section,
-  TEXT_CONFLICT_NOT_LOADED,
   dayText,
-  failToast,
-  isConflict,
   useLeaveBlock,
   useLeaveGuard,
 } from "../../../shared/khung";
 import { getWebsiteSettings, saveWebsiteSettings, type WebsiteSettings } from "../pendingApi";
+import { freshAfterConflict } from "../freshAfterConflict";
 import { SaveBar } from "../SaveBar";
 import type { BlockProps } from "../WebsiteShell";
 import {
@@ -109,15 +107,8 @@ function Settings({
       toast.success("Đã lưu cài đặt website");
       return;
     }
-    if (!isConflict(r.error)) {
-      failToast("Chưa lưu được cài đặt", r.error);
-      return;
-    }
-    const fresh = await reload();
-    if (fresh === undefined || fresh.version === e.version) {
-      failToast("Chưa lưu", TEXT_CONFLICT_NOT_LOADED);
-      return;
-    }
+    const fresh = await freshAfterConflict(r.error, "Chưa lưu được cài đặt", e.version, reload);
+    if (fresh === undefined) return;
     setEdit({ ...e, version: fresh.version });
     const both = clashes(e.base, e.patch, fresh).length;
     toast.info("Người khác vừa lưu cài đặt website", {

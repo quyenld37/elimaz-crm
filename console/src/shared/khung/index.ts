@@ -28,6 +28,8 @@ export {
 /** Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ. */
 export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
 export type { Hue } from "./status";
+/** Nhãn hội thoại theo màu đặt ở Cài đặt. */
+export { TAG_COLORS, TagChip } from "./TagChip";
 /** Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu. */
 export { ColumnMenu } from "./ColumnMenu";
 export type { LaterColumn } from "./ColumnMenu";
@@ -36,13 +38,13 @@ export { useColumns } from "./useColumns";
 export { ColumnHead, ColumnRows, ColumnTable, PickAll, columnHeads } from "./ColumnHead";
 export type { Columns } from "./useColumns";
 /** Popup: đầu có biểu tượng, thân cuộn, chân nút. Không tự ghép Dialog ở màn. */
-export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup";
+export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup";
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 /** Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu. */
 export { FullDialog, useLeaveGuard } from "./FullDialog";
 /** Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần. */
-export { forgetLeave, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock";
+export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock";
 /** Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport. */
 export { FormDialog, useReport } from "./FormDialog";
 export type { FormReport } from "./FormDialog";
@@ -69,6 +71,9 @@ export { VariantSearch } from "./VariantSearch";
 /** Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập. */
 export { PickField } from "./PickField";
 export { INPUT, MoneyInput } from "./MoneyInput";
+/** Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn). Không dùng ô ngày của trình duyệt, lint chặn. */
+export { DateField, dayText, toKey } from "./DateField";
+export { DateTimeField, TimeSelects } from "./DateTimeField";
 /** Ô chữ có nhãn, lỗi dưới ô. */
 export { TextField } from "./TextField";
 /** Quyền của người xem: can("order.write"). */
@@ -77,7 +82,6 @@ export type { Need } from "./perms";
 /** Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu. */
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess";
 /** Ô chọn ngày bằng lịch, giá trị 2026-12-25 theo giờ Việt Nam. */
-export { DateField, dayText } from "./DateField";
 /** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range";
 export type { Range } from "./range";
@@ -92,6 +96,6 @@ export { useTableFit } from "./useTableFit";
 export type { Choice } from "./filters";
 /** Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ. */
 export { orderSlots, provideOrderSlots } from "./orderSlots";
-export type { OrderSlots } from "./orderSlots";
+export type { OrderAddress, OrderBox, OrderFormProps, OrderInitial, OrderSlots } from "./orderSlots";
 /** Ô tích thuần cho bảng hàng nghìn ô (Checkbox của shadcn nặng hơn nhiều). */
 export { TickBox } from "./TickBox";

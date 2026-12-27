@@ -1,4 +1,5 @@
 // Bộ phối giả cho màn Website, luật theo internal/modules/content/look_rules.go. Công tắc ghi ở fakeWebsite.ts.
+import { foldText } from "../src/shared/foldText.ts";
 import type { Look, LookList, LookPreview, LookStatus } from "../src/api/index.ts";
 import type { FakeResult } from "./fakeApi.ts";
 import { CATEGORIES } from "./fakeDanhMuc.ts";
@@ -72,11 +73,7 @@ const state = {
 
 const find = (id: string) => PRODUCTS.find((p) => p.id === id);
 const slug = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .replace(/đ/giu, "d")
-    .toLowerCase()
+  foldText(s)
     .replace(/[^a-z0-9]+/gu, "-")
     .replace(/^-|-$/gu, "");
 function statusOf(l: Look): LookStatus {

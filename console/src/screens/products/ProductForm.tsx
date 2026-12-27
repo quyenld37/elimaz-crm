@@ -99,6 +99,8 @@ export function ProductForm({
   useLeaveBlock(leave);
   const title = id === undefined ? "Thêm sản phẩm" : "Sửa sản phẩm";
   const ready = loaded && (id === undefined || data.data !== undefined);
+  // Đã tải được một lần thì giữ form: lần tự tải lại hỏng mà gỡ form là mất chữ đang gõ.
+  const broken = data.isError && data.data === undefined;
   return (
     <FullDialog title={title} text="Thông tin, giá, ảnh và sản phẩm con" onClose={close}>
       <header className="flex shrink-0 items-center gap-3 border-b bg-card px-4 py-3 md:px-6">
@@ -134,7 +136,7 @@ export function ProductForm({
           what="form sản phẩm"
           onRetry={onClose}
         />
-      ) : data.isError ? (
+      ) : broken ? (
         <ErrorBlock error={data.error} what="sản phẩm" onRetry={() => void data.refetch()} />
       ) : !ready ? (
         <div className="p-6">
@@ -475,7 +477,7 @@ function Editor({
               />
             </div>
           </div>
-          {attributes.isError ? (
+          {attributes.isError && attributes.data === undefined ? (
             <ErrorBlock error={attributes.error} what="thuộc tính" onRetry={() => void attributes.refetch()} />
           ) : attributes.data === undefined ? (
             <LoadingLines />

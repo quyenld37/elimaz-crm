@@ -32,7 +32,6 @@ import {
   MoneyInput,
   Section,
   StatusBadge,
-  TEXT_CONFLICT_NOT_LOADED,
   failToast,
   formatCount,
   formatDateTime,
@@ -42,6 +41,7 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../../shared/khung";
+import { freshAfterConflict } from "../freshAfterConflict";
 import { SaveBar } from "../SaveBar";
 import {
   blockReason,
@@ -195,15 +195,8 @@ function Carriers({
       toast.success("Đã lưu hãng ưu tiên và phí dự phòng");
       return;
     }
-    if (!isConflict(r.error)) {
-      failToast("Chưa lưu được", r.error);
-      return;
-    }
-    const fresh = await reload();
-    if (fresh === undefined || fresh.version === e.version) {
-      failToast("Chưa lưu", TEXT_CONFLICT_NOT_LOADED);
-      return;
-    }
+    const fresh = await freshAfterConflict(r.error, "Chưa lưu được", e.version, reload);
+    if (fresh === undefined) return;
     setEdit({ ...e, version: fresh.version });
     const name = accounts.find((a) => a.id === fresh.preferredAccountId)?.name ?? "hãng rẻ nhất";
     const fee = fresh.fallbackFee === undefined ? "chưa đặt" : formatMoney(fresh.fallbackFee);
@@ -376,12 +369,22 @@ function Carriers({
           </>
         ) : (
           <>
-            <Read label="Hãng ưu tiên">
-              {accounts.find((a) => a.id === s.preferredAccountId)?.name ?? "Hãng rẻ nhất đứng đầu"}
-            </Read>
-            <Read label="Phí dự phòng">
-              {s.fallbackFee === undefined ? "Chưa đặt" : s.fallbackFee === 0 ? "Miễn phí" : formatMoney(s.fallbackFee)}
-            </Read>
+            <Field className="gap-1">
+              <FieldLabel>Hãng ưu tiên</FieldLabel>
+              <p className="break-words">
+                {accounts.find((a) => a.id === s.preferredAccountId)?.name ?? "Hãng rẻ nhất đứng đầu"}
+              </p>
+            </Field>
+            <Field className="gap-1">
+              <FieldLabel>Phí dự phòng</FieldLabel>
+              <p>
+                {s.fallbackFee === undefined
+                  ? "Chưa đặt"
+                  : s.fallbackFee === 0
+                    ? "Miễn phí"
+                    : formatMoney(s.fallbackFee)}
+              </p>
+            </Field>
           </>
         )}
         {s.updatedAt !== undefined && (
@@ -405,15 +408,6 @@ function Carriers({
         />
       )}
       {leave.ask}
-    </div>
-  );
-}
-
-function Read({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <p className="text-small text-muted-foreground">{label}</p>
-      <p className="font-medium break-words">{children}</p>
     </div>
   );
 }

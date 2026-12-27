@@ -56,7 +56,8 @@ export default tseslint.config(
     },
   },
   {
-    // Hai luật giao diện duy nhất (DESIGN.md): thẻ có sẵn thì dùng shadcn, màu chỉ lấy từ theme.
+    // Luật giao diện (DESIGN.md): thẻ có sẵn thì dùng shadcn, kể cả <Input> mượn lịch hay ô tích của trình duyệt; màu
+    // chỉ lấy từ theme.
     files: ["src/**/*.tsx"],
     ignores: ["src/components/ui/**", "src/shared/khung/**", "src/**/*.test.tsx"],
     rules: {
@@ -65,6 +66,12 @@ export default tseslint.config(
         {
           selector: "JSXOpeningElement[name.name=/^(button|input|select|textarea|table|dialog)$/]",
           message: "Dùng component shadcn (@/components/ui) hoặc khung src/shared/khung.",
+        },
+        {
+          selector:
+            "JSXAttribute[name.name='type'] Literal[value=/^(date|time|datetime-local|month|week|color|range|checkbox|radio)$/]",
+          message:
+            "Đây là ô của trình duyệt, không phải shadcn. Ngày giờ: DateField, DateTimeField (src/shared/khung); còn lại: Checkbox, RadioGroup, Slider.",
         },
         {
           selector: String.raw`JSXAttribute[name.name=/^(className|style)$/] Literal[value=/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch)\(/i]`,

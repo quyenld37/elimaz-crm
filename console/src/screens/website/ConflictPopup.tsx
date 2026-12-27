@@ -1,10 +1,12 @@
 // Hai người cùng sửa một dòng: đặt hai bản cạnh nhau, chọn bản nào thì giữ bản đó.
 import { useState } from "react";
 import { UsersRound } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Popup, PopupBody, PopupFooter } from "../../shared/khung";
-import type { Conflict, Picks } from "./mergeConflict";
+import type { Picks } from "./mergeConflict";
+import type { ListDraft } from "./useListDraft";
 
 /** Từng ô của một dòng thành chữ; chỉ ô nào khác nhau mới hiện. */
 export type Facts = Readonly<Record<string, string>>;
@@ -12,22 +14,19 @@ export type Facts = Readonly<Record<string, string>>;
 export function ConflictPopup<T>({
   what,
   who,
-  conflicts,
+  draft,
   nameOf,
   factsOf,
-  onDone,
-  onClose,
 }: {
   /** "banner", "bộ phối". */
   what: string;
   /** Tên người vừa lưu. */
   who: string | undefined;
-  conflicts: readonly Conflict<T>[];
+  draft: ListDraft<T>;
   nameOf: (x: T) => string;
   factsOf: (x: T) => Facts;
-  onDone: (picks: Picks) => void;
-  onClose: () => void;
 }) {
+  const { conflicts, cancelMerge } = draft;
   const [picks, setPicks] = useState<Picks>({});
   const left = conflicts.filter((c) => picks[c.id] === undefined).length;
   return (
@@ -37,7 +36,7 @@ export function ConflictPopup<T>({
       size="md"
       title={`Có ${String(conflicts.length)} ${what} cả hai người cùng sửa`}
       text={`${who ?? "Người khác"} vừa lưu trong lúc bạn đang sửa. Chọn bản muốn giữ, phần còn lại đã gộp sẵn.`}
-      onClose={onClose}
+      onClose={cancelMerge}
     >
       <PopupBody>
         {conflicts.map((c) => {
@@ -71,9 +70,10 @@ export function ConflictPopup<T>({
         cancel="Để sau"
         confirm={left > 0 ? `Còn ${String(left)} ${what} chưa chọn` : "Gộp"}
         disabled={left > 0}
-        onCancel={onClose}
+        onCancel={cancelMerge}
         onConfirm={() => {
-          onDone(picks);
+          draft.resolve(picks);
+          toast.info("Đã gộp. Kiểm lại rồi bấm Lưu.");
         }}
       />
     </Popup>

@@ -1,6 +1,6 @@
 // Mục Bộ phối của một website (docs/plan/website.md, việc 3): các bộ ở trang chủ (đổi được thứ tự) và thư viện có tìm,
 // phân trang. Sửa gì cũng vào bản nháp, bấm Lưu mới gửi cả danh sách.
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Link2, Plus, Shirt, Trash2 } from "lucide-react";
 import {
@@ -26,8 +26,6 @@ import {
   FormDialog,
   LoadingLines,
   Pager,
-  Popup,
-  PopupFooter,
   SearchBox,
   Section,
   StatusBadge,
@@ -40,8 +38,8 @@ import {
   usePerms,
   type Hue,
 } from "../../../shared/khung";
-import { toast } from "sonner";
 import { ConflictPopup } from "../ConflictPopup";
+import { RemovePopup } from "../RemovePopup";
 import { SaveBar } from "../SaveBar";
 import { useListDraft } from "../useListDraft";
 import { useListSave } from "../useListSave";
@@ -112,7 +110,6 @@ function Library({
   canEdit: boolean;
   canPick: boolean;
 }) {
-  const qc = useQueryClient();
   const draft = useListDraft({ revision: data.revision, items: data.looks }, same);
   const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
@@ -188,13 +185,9 @@ function Library({
     what: "bộ phối",
     draft,
     send: (revision) => save.run({ revision, looks: looks.map(toRequest) }),
-    onSaved: (r) => {
-      qc.setQueryData(key, r);
-    },
-    reload: async () => {
-      const r = await reload();
-      return r && { revision: r.revision, items: r.looks, by: r.updatedByName };
-    },
+    key,
+    reload,
+    itemsOf: (r) => r.looks,
   });
 
   const change = (id: string, fn: (l: Look) => Look) => {
@@ -426,33 +419,21 @@ function Library({
         </FormDialog>
       )}
       {gone !== undefined && (
-        <Popup
-          icon={Trash2}
-          tone="danger"
-          title="Xóa bộ phối này?"
-          text={`"${nameOf(gone)}" sẽ rời thư viện, link đã gửi khách không mở được nữa. Bấm Lưu thì mới xóa thật.`}
+        <RemovePopup
+          what="bộ phối"
+          text={`"${nameOf(gone)}" sẽ rời thư viện, link đã gửi khách không mở được nữa.`}
           onClose={() => {
             setRemoving(null);
           }}
-        >
-          <PopupFooter
-            confirm="Xóa bộ phối"
-            danger
-            onCancel={() => {
-              setRemoving(null);
-            }}
-            onConfirm={() => {
-              draft.change((xs) => xs.filter((x) => x.id !== gone.id));
-              setRemoving(null);
-            }}
-          />
-        </Popup>
+          id={gone.id}
+          draft={draft}
+        />
       )}
       {draft.conflicts.length > 0 && (
         <ConflictPopup
           what="bộ phối"
           who={data.updatedByName}
-          conflicts={draft.conflicts}
+          draft={draft}
           nameOf={nameOf}
           factsOf={(l) => ({
             Tên: l.name,
@@ -472,11 +453,6 @@ function Library({
               .flatMap((id) => data.categories.find((c) => c.id === id)?.name ?? [])
               .join(", "),
           })}
-          onDone={(picks) => {
-            draft.resolve(picks);
-            toast.info("Đã gộp. Kiểm lại rồi bấm Lưu.");
-          }}
-          onClose={draft.cancelMerge}
         />
       )}
       {leave.ask}

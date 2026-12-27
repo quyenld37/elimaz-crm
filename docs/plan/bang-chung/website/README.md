@@ -5,7 +5,7 @@ Bấm thử và chụp trên **màn giả**, dữ liệu bịa. Ảnh có ba b�
 ## Kết quả kiểm
 
 - `npx tsc --noEmit -p .`, `npx eslint src/screens/website src/shared qa`: không lỗi.
-- `npx vitest run`: 1405 ca qua, 0 hỏng (164 tệp).
+- `npx vitest run`: 1565 ca qua, 0 hỏng (177 tệp).
 - Trình duyệt tự bấm 12 bước ở mỗi bề rộng: đạt hết, không có lỗi trong console.
 
 ## Đã đi thử (cả 1512, 768, 375)
@@ -32,7 +32,7 @@ Bấm thử và chụp trên **màn giả**, dữ liệu bịa. Ảnh có ba b�
 | Ảnh | Xem gì |
 |---|---|
 | `0-danh-sach` | Danh sách website, thẻ đang tạm dừng nhận đơn |
-| `1-banner-danh-sach`, `1-banner-soan`, `1-banner-het-gio` | Banner: danh sách, soạn ảnh, hết giờ |
+| `1-banner-danh-sach`, `1-banner-soan`, `1-khung-gio`, `1-banner-het-gio` | Banner: danh sách, soạn ảnh, chọn giờ, hết giờ |
 | `2-bo-phoi`, `2-bo-phoi-soan`, `2-hai-nguoi-cung-sua` | Bộ phối: danh sách, đặt chấm, hai người cùng sửa |
 | `4-hang-giao` | Hãng khách được chọn, hãng ưu tiên, phí dự phòng |
 | `5-nhan-don`, `5-tam-dung` | Nhận đơn từ website, hộp hỏi lý do |
