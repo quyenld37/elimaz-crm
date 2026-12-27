@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyTick, canTick, clustersOf, rollback, shown, withColumn, type QueuedTick } from "./matrixRules";
-import type { FnRow, PermissionMatrix, RowState } from "./pendingApi";
+import type { PermissionMatrix, PermissionMatrixRow as FnRow } from "../../api";
 
-const row = (id: string, level: FnRow["level"], state: RowState = "ready"): FnRow => ({
+const row = (id: string, level: FnRow["level"], state: FnRow["state"] = "ready"): FnRow => ({
   id,
   parentId: null,
   level,

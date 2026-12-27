@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 import { cn } from "cn";
-import type { FnRow } from "./pendingApi";
+import type { PermissionMatrixRow as FnRow } from "../../api";
 
 export function FunctionTable({
   label,
@@ -73,7 +73,7 @@ export function ColumnTitle({ stack, children }: { stack?: "phone" | "always"; c
   );
 }
 
-const INDENT = { 1: "pl-3", 2: "pl-6", 3: "pl-10" } as const;
+const INDENT: Readonly<Record<number, string>> = { 1: "pl-3", 2: "pl-6", 3: "pl-10" };
 
 /** Một dòng: ô tên chức năng (thụt theo cấp, dòng khóa mờ có ổ khóa), rồi các ô của nơi gọi. */
 export function FunctionRow({ row, template, children }: { row: FnRow; template: string; children: ReactNode }) {

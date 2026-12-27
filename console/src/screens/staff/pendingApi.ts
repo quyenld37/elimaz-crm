@@ -1,21 +1,10 @@
-// API màn Nhân viên mà hợp đồng chưa có (plan docs/plan/ky-thuat/phan-quyen-may-chu.md, PQ-3 và PQ-8); bỏ tệp này khi
-// client sinh lại. Khóa, Mở khóa, vai trò, kho đã có trong client sinh.
+// Phần màn Nhân viên mà máy chủ CHƯA có (plan docs/plan/ky-thuat/phan-quyen-may-chu.md). Phần đã có dùng client sinh.
+// - PQ-8: tạo tài khoản bằng tên đăng nhập, đặt lại mật khẩu (màn khóa hai mục này khi getMe chưa có isOwner).
+// - PQ-5: giới hạn xem đơn (máy chủ trả 404 thì tab ghi chưa dùng được).
+// getMe.roleKey (PQ-8) đọc ở shared/khung/perms.ts.
+import type { StaffMember } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
-
-export interface StaffRow {
-  id: string;
-  displayName: string;
-  username: string;
-  /** null: chưa xếp nhóm (người chuyển từ mô hình vai trò cũ). */
-  roleKey: string | null;
-  /** null: mọi kho. */
-  warehouseIds: string[] | null;
-  hasOwnPermissions: boolean;
-  isOwner: boolean;
-  status: "active" | "locked";
-  version: number;
-}
 
 export interface NewStaff {
   username: string;
@@ -25,104 +14,18 @@ export interface NewStaff {
   warehouseIds: string[] | null;
 }
 
-export interface StaffAccess {
-  roleKey: string;
-  warehouseIds: string[] | null;
-  version: number;
-}
-
 const json = (key: string) => ({ "Content-Type": "application/json", "Idempotency-Key": key });
 
-export const listStaffRows = () => unwrap(client.get<{ 200: StaffRow[] }>({ url: "/api/v1/identity/staff" }));
-
 export const createStaffAccount = (key: string, body: NewStaff) =>
-  unwrap(client.post<{ 201: StaffRow }>({ url: "/api/v1/identity/users", body, headers: json(key) }));
-
-export const setStaffAccess = (key: string, id: string, body: StaffAccess) =>
-  unwrap(
-    client.put<{ 200: StaffRow }>({
-      url: "/api/v1/identity/staff/{id}/access",
-      path: { id },
-      body,
-      headers: json(key),
-    }),
-  );
+  unwrap(client.post<{ 201: StaffMember }>({ url: "/api/v1/identity/users", body, headers: json(key) }));
 
 export const resetStaffPassword = (key: string, id: string, password: string) =>
   unwrap(
-    client.put<{ 200: StaffRow }>({
+    client.put<{ 200: StaffMember }>({
       url: "/api/v1/identity/staff/{id}/password",
       path: { id },
       body: { password },
       headers: json(key),
-    }),
-  );
-
-/** Bảng Phân quyền nhóm (PQ-4). */
-export type RowState = "ready" | "waiting" | "locked";
-export interface FnRow {
-  id: string;
-  parentId: string | null;
-  /** 1: module, 2: nhóm chức năng, 3: chức năng (chỉ cấp này có ô tích). */
-  level: 1 | 2 | 3;
-  name: string;
-  state: RowState;
-}
-export interface RoleColumn {
-  key: string;
-  name: string;
-  version: number;
-  ticked: string[];
-  hasColumn: boolean;
-}
-export interface PermissionMatrix {
-  rows: FnRow[];
-  roles: RoleColumn[];
-}
-
-export const getPermissionMatrix = () =>
-  unwrap(client.get<{ 200: PermissionMatrix }>({ url: "/api/v1/identity/permission-matrix" }));
-
-export const setRoleFunction = (key: string, roleKey: string, rowId: string, body: { on: boolean; version: number }) =>
-  unwrap(
-    client.put<{ 200: RoleColumn }>({
-      url: "/api/v1/identity/roles/{key}/functions/{rowId}",
-      path: { key: roleKey, rowId },
-      body,
-      headers: json(key),
-    }),
-  );
-
-export const resetPermissionMatrix = (key: string) =>
-  unwrap(
-    client.post<{ 200: PermissionMatrix }>({
-      url: "/api/v1/identity/permission-matrix/reset",
-      headers: { "Idempotency-Key": key },
-    }),
-  );
-
-/** Quyền riêng một người (PQ-4). own null: đang theo nhóm; role: các dòng của nhóm; version là của người đó. */
-export interface StaffPermissions {
-  own: string[] | null;
-  role: string[];
-  version: number;
-}
-
-const ownUrl = "/api/v1/identity/staff/{id}/permissions";
-
-export const getStaffPermissions = (id: string) =>
-  unwrap(client.get<{ 200: StaffPermissions }>({ url: ownUrl, path: { id } }));
-
-export const setStaffPermissions = (key: string, id: string, body: { ticked: string[]; version: number }) =>
-  unwrap(client.put<{ 200: StaffPermissions }>({ url: ownUrl, path: { id }, body, headers: json(key) }));
-
-export const clearStaffPermissions = (key: string, id: string, version: number) =>
-  unwrap(
-    client.delete<{ 200: StaffPermissions }>({
-      url: ownUrl,
-      path: { id },
-      query: { version },
-      headers: { "Idempotency-Key": key },
     }),
   );
 

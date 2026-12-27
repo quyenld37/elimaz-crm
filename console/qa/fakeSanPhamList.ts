@@ -365,13 +365,27 @@ function page(q: URLSearchParams): ProductPage {
   };
 }
 
+/** "sua": false: mọi khóa ghi của màn Sản phẩm. */
+export const SUA = [
+  "manage",
+  "create",
+  "update",
+  "status",
+  "delete",
+  "image.upload",
+  "image.delete",
+  "category.manage",
+  "attribute.manage",
+  "attribute_value.manage",
+].map((k) => `catalog.${k}`);
+
 /** Bỏ khỏi /api/v1/me các quyền đang thử là thiếu. */
 export function sanPhamGrants(body: unknown): unknown {
   if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;
   const off = [
     ...(view.kho === false ? ["inventory.read"] : []),
     ...(view.gia === false ? ["catalog.cost.read"] : []),
-    ...(view.sua === false ? ["catalog.manage"] : []),
+    ...(view.sua === false ? SUA : []),
     ...(view.ghi === false ? ["inventory.documents.post"] : []),
     ...(view.lap === false ? ["inventory.documents.create"] : []),
     ...(view.bu === false ? ["inventory.stocktake.apply"] : []),

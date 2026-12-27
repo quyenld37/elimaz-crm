@@ -5,6 +5,7 @@
 // Dữ liệu bịa, tất định; ảnh trỏ tên miền QA_HOST (công cụ chụp trả ảnh giả, không gọi ra ngoài).
 import type { ProfileName } from "./hardData.ts";
 import { HARD_MONEY, HARD_NAME_60, HARD_TEXT_120 } from "./hardData.ts";
+import { SUA } from "./fakeSanPhamList.ts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -137,7 +138,7 @@ function balances(body: Obj): Obj {
 
 /** Quyền Sản phẩm bị bỏ khỏi /api/v1/me ở hồ sơ "khong-quyen": người xem không được tạo, sửa, nhập (nút Thêm, Nhập,
  * Lưu ẩn hay khóa như máy chủ thật). */
-const SP_WRITE = new Set(["catalog.manage", "catalog.import"]);
+const SP_WRITE = new Set([...SUA, "catalog.import"]);
 
 /** Quyền của /api/v1/me theo hồ sơ: "khong-quyen" thiếu quyền ghi Sản phẩm; hồ sơ khác đủ mọi quyền. */
 export function meGrants(permissions: readonly string[], profile: ProfileName): string[] {

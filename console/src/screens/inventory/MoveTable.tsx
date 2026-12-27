@@ -19,14 +19,15 @@ import {
 } from "../../shared/khung";
 import { MOVE_SOURCE_TEXT } from "../../shared/moveLine";
 import { Direction, OrderLink } from "../../shared/moveLineParts";
-import { moveActions } from "./moveActions";
+import { moveActions, type MoveRights } from "./moveActions";
 import type { MoveColumnId } from "./moveColumns";
 
 export interface RowProps {
   canOrder: boolean;
-  canPost: boolean;
+  rights: MoveRights;
   /** Mở một phiếu: bấm dòng hay ID. */
-  onOpen: (key: string) => void;
+  /** Thiếu quyền xem chi tiết thì không truyền: ID là chữ, dòng không bấm được. */
+  onOpen?: ((key: string) => void) | undefined;
   onEdit: (key: string) => void;
   onDelete: (key: string) => void;
 }
@@ -53,7 +54,8 @@ export function Units({ row }: { row: StockMove }) {
 const Total = ({ row }: { row: StockMove }) =>
   row.total === undefined ? <span className="text-foreground-mid">—</span> : <Money value={row.total} />;
 
-function CodeButton({ row, onOpen }: { row: StockMove; onOpen: (key: string) => void }) {
+function CodeButton({ row, onOpen }: { row: StockMove; onOpen: RowProps["onOpen"] }) {
+  if (onOpen === undefined) return <div className="font-semibold break-all tabular-nums">{row.code}</div>;
   return (
     <Button
       variant="link"
@@ -67,19 +69,21 @@ function CodeButton({ row, onOpen }: { row: StockMove; onOpen: (key: string) => 
   );
 }
 
-function RowMenu({ row, canPost, canOrder, onOpen, onEdit, onDelete }: RowProps & { row: StockMove }) {
-  const actions = moveActions(row, { post: canPost });
+function RowMenu({ row, rights, canOrder, onOpen, onEdit, onDelete }: RowProps & { row: StockMove }) {
+  const actions = moveActions(row, rights);
   return (
     <DropdownMenu>
       <RowMenuTrigger code={row.code} />
       <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuItem
-          onSelect={() => {
-            onOpen(row.key);
-          }}
-        >
-          <Eye /> Xem phiếu
-        </DropdownMenuItem>
+        {actions.includes("view") && (
+          <DropdownMenuItem
+            onSelect={() => {
+              onOpen?.(row.key);
+            }}
+          >
+            <Eye /> Xem phiếu
+          </DropdownMenuItem>
+        )}
         {actions.includes("edit") && (
           <DropdownMenuItem
             onSelect={() => {
@@ -184,9 +188,12 @@ export function DesktopTable({
         {rows.map((row) => (
           <TableRow
             key={row.key}
-            className="cursor-pointer border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit"
+            className={cn(
+              p.onOpen !== undefined && "cursor-pointer",
+              "border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit",
+            )}
             onClick={(e) => {
-              if (opens(e)) p.onOpen(row.key);
+              if (opens(e)) p.onOpen?.(row.key);
             }}
           >
             {c.shown.map((col) => (
@@ -209,9 +216,9 @@ export function DesktopTable({
 export function PhoneCard({ row, ...p }: RowProps & { row: StockMove }) {
   return (
     <li
-      className="cursor-pointer p-3"
+      className={cn("p-3", p.onOpen !== undefined && "cursor-pointer")}
       onClick={(e) => {
-        if (opens(e)) p.onOpen(row.key);
+        if (opens(e)) p.onOpen?.(row.key);
       }}
     >
       <div className="flex items-start gap-2">

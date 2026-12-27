@@ -24,6 +24,8 @@ export function DocLines({
   showPrice,
   showAvailable,
   disabled,
+  readOnly = false,
+  canRemove = () => true,
   onChange,
   onRemove,
 }: {
@@ -36,6 +38,10 @@ export function DocLines({
   /** Phiếu xuất: thêm cột Có thể bán cạnh SL. */
   showAvailable: boolean;
   disabled: boolean;
+  /** Không được đổi số lượng, giá. */
+  readOnly?: boolean;
+  /** Dòng không bỏ được thì không có nút bỏ. */
+  canRemove?: (variantId: string) => boolean;
   onChange: (variantId: string, patch: Partial<EditLine>) => void;
   onRemove: (variantId: string) => void;
 }) {
@@ -114,7 +120,7 @@ export function DocLines({
                   </div>
                   {bad !== undefined && <div className="text-xs text-destructive">{bad}</div>}
                 </div>
-                {remove("self-start @2xl:hidden")}
+                {canRemove(l.variantId) && remove("self-start @2xl:hidden")}
               </div>
               {count("Số tồn", have?.onHand)}
               {showAvailable && count("Có thể bán", have?.available)}
@@ -125,7 +131,7 @@ export function DocLines({
                     label={`Giá nhập ${name}`}
                     placeholder="0"
                     value={l.cost}
-                    disabled={disabled}
+                    disabled={disabled || readOnly}
                     invalid={bad !== undefined}
                     onChange={(cost) => {
                       onChange(l.variantId, { cost });
@@ -141,7 +147,7 @@ export function DocLines({
                   inputMode="numeric"
                   placeholder="1"
                   className="h-9 text-center tabular-nums max-md:h-11"
-                  disabled={disabled}
+                  disabled={disabled || readOnly}
                   value={l.qty}
                   onChange={(e) => {
                     onChange(l.variantId, { qty: e.target.value });
@@ -154,7 +160,7 @@ export function DocLines({
                   {total === null ? <span>—</span> : <Money value={total} />}
                 </div>
               )}
-              {remove("hidden @2xl:inline-flex")}
+              {canRemove(l.variantId) ? remove("hidden @2xl:inline-flex") : <span className="hidden @2xl:block" />}
             </li>
           );
         })}
