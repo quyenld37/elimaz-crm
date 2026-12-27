@@ -1,7 +1,6 @@
-// Luật thuần của thẻ "Hãng trên website" ở cuối màn Kết nối vận chuyển (kế hoạch M5 Task 208, M5-25
-//, HV09–HV12). Một nơi lưu: cờ showOnWeb, webSort trên tài khoản hãng của M3 (QĐ28);
-// hãng chọn sẵn và phí dự phòng là cài đặt web của Task 198. Máy chủ vẫn kiểm: ẩn hãng cuối → 422 last_web_carrier,
-// chọn sẵn hãng không hiện → 422 carrier_not_on_web, phí ngoài 0–500.000 → 422 setting_out_of_range.
+// Luật thuần của mục Hãng giao: một nơi lưu là cờ showOnWeb, webSort trên tài khoản hãng; hãng ưu tiên và phí dự phòng là
+// cài đặt riêng của website. Máy chủ vẫn kiểm: ẩn hãng cuối → last_web_carrier, ưu tiên hãng không hiện →
+// carrier_not_on_web, phí ngoài 0–500.000 → setting_out_of_range.
 import type { CarrierAccount, SaveWebCarrierSettingsRequest, WebCarrierSettings } from "../../../api";
 import { moneyInput, parseMoney } from "../../../shared/khung";
 
@@ -26,13 +25,13 @@ export function blockReason(a: Pick<CarrierAccount, "status">): string | null {
       return null;
     case "paused":
     case "disabled":
-      return "Tạm ngừng: bật lại tài khoản ở Kết nối vận chuyển rồi mới hiện được trên website.";
+      return "Tạm ngừng: bật lại tài khoản ở Cài đặt, Vận chuyển rồi mới hiện được trên website.";
     case "auth_failed":
       return "Cần cấp quyền lại: hãng từ chối khóa, chưa hiện được trên website.";
     case "draft":
     case "checking":
     case "revoked":
-      return "Chưa hoạt động: kiểm tra tài khoản ở Kết nối vận chuyển rồi mới hiện được trên website.";
+      return "Chưa hoạt động: kiểm tra tài khoản ở Cài đặt, Vận chuyển rồi mới hiện được trên website.";
   }
 }
 
@@ -66,58 +65,36 @@ export function shipmentCounts(s: WebCarrierSettings | undefined): Map<string, n
   return new Map([...(s?.carriers ?? []), ...(s?.hiddenCarriers ?? [])].map((c) => [c.accountId, c.shipments30d]));
 }
 
-/**
- * Câu "ai lưu lúc nào" của hộp 409: chỉ khi lỗi đến từ cài đặt hay thứ tự (stamp của cài đặt
- * mới có nghĩa) và bản đã tải lại mới hơn bản gửi đi; không có tên hay giờ → null.
- */
-export function savedBy(
-  s: WebCarrierSettings | undefined,
-  sentVersion: number,
-  time: (iso: string) => string,
-): string | null {
-  if (s === undefined || s.version <= sentVersion || s.updatedAt === undefined) return null;
-  const at = time(s.updatedAt);
-  return s.updatedByName === undefined ? `lần lưu cuối lúc ${at}` : `${s.updatedByName}, ${at}`;
-}
-
 // ---------------------------------------------------------------- Hãng chọn sẵn, phí dự phòng
 
 export interface WebForm {
-  /** Mã tài khoản chọn sẵn; "" = không chọn sẵn (website chọn hãng rẻ nhất). */
+  /** Mã tài khoản ưu tiên; "" = không ưu tiên (website để hãng rẻ nhất đứng đầu). */
   preferred: string;
-  useFallback: boolean;
-  /** Ô phí dự phòng như người dùng gõ ("30.000"). */
+  /** Ô phí dự phòng như người dùng gõ ("30.000"); "" = không có phí dự phòng, "0" = miễn phí. */
   fee: string;
 }
 
-export function formOf(s: WebCarrierSettings): WebForm {
-  return {
-    preferred: s.preferredAccountId ?? "",
-    useFallback: s.fallbackFee !== undefined,
-    fee: moneyInput(s.fallbackFee),
-  };
-}
+export const formOf = (s: WebCarrierSettings): WebForm => ({
+  preferred: s.preferredAccountId ?? "",
+  fee: moneyInput(s.fallbackFee),
+});
 
-export function sameForm(a: WebForm, b: WebForm): boolean {
-  return (
-    a.preferred === b.preferred &&
-    a.useFallback === b.useFallback &&
-    (!a.useFallback || parseMoney(a.fee) === parseMoney(b.fee))
-  );
-}
+export const sameForm = (a: WebForm, b: WebForm) =>
+  a.preferred === b.preferred &&
+  (a.fee.trim() === "") === (b.fee.trim() === "") &&
+  parseMoney(a.fee) === parseMoney(b.fee);
 
 export interface WebFormErrors {
   preferred?: string;
   fee?: string;
 }
 
-/** Kiểm form; choices = mã các tài khoản đang hoạt động và đang hiện trên website (chọn sẵn được). */
+/** Kiểm form; choices = mã các tài khoản đang hoạt động và đang hiện trên website (ưu tiên được). */
 export function validateForm(f: WebForm, choices: readonly string[]): WebFormErrors {
   const e: WebFormErrors = {};
-  if (f.preferred !== "" && !choices.includes(f.preferred)) {
-    e.preferred = "Hãng chọn sẵn phải đang hiện trên website. Chọn hãng khác hoặc Không chọn sẵn.";
-  }
-  if (f.useFallback) {
+  if (f.preferred !== "" && !choices.includes(f.preferred))
+    e.preferred = "Hãng ưu tiên phải đang hiện trên website. Chọn hãng khác hoặc để hãng rẻ nhất.";
+  if (f.fee.trim() !== "") {
     const v = parseMoney(f.fee);
     if (v === null) e.fee = "Nhập số tiền, ví dụ 30.000";
     else if (v > MAX_FALLBACK_FEE) e.fee = "Phí dự phòng từ 0 đến 500.000đ";
@@ -126,21 +103,10 @@ export function validateForm(f: WebForm, choices: readonly string[]): WebFormErr
 }
 
 export function toRequest(f: WebForm, version: number): SaveWebCarrierSettingsRequest {
-  const fee = f.useFallback ? parseMoney(f.fee) : null;
+  const fee = f.fee.trim() === "" ? null : parseMoney(f.fee);
   return {
     version,
     ...(f.preferred === "" ? {} : { preferredAccountId: f.preferred }),
     ...(fee === null ? {} : { fallbackFee: fee }),
-  };
-}
-
-/**
- * Hai việc shop phải xong trước khi website dùng báo phí của CRM: ít nhất một hãng đang
- * hoạt động hiện trên website, và phí dự phòng (để khách vẫn đặt được khi không hãng nào báo được phí).
- */
-export function readiness(shown: readonly CarrierAccount[], s: WebCarrierSettings | undefined) {
-  return {
-    carrier: shown.some((a) => a.status === "active"),
-    fallback: s?.fallbackFee !== undefined,
   };
 }

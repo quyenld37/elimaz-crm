@@ -4,11 +4,14 @@
 // các quyền này; [] là đủ lại).
 //   {"banner": 0 | 1 | 8} số banner; {"nguoikhac": "banner" | "banner-moi"} người khác vừa sửa banner đầu, hay vừa thêm một
 //   banner; {"bophoi": 0 | 6 | 500} số bộ phối; {"nguoikhac": "bophoi"} người khác vừa sửa bộ đầu; {"chiendich": false} chưa có chiến dịch; {"loiluu": true} lưu báo lỗi. Ảnh banner tải lên xử lý 5 giây mới xong.
+//   {"hang": ["active", "auth_failed"]} các tài khoản hãng theo trạng thái, hai tài khoản đầu hiện trên website; {"nguoikhac": "hang" | "nhandon"}
+//   người khác vừa lưu phí dự phòng, vừa đổi nhận đơn.
 import type { FakeResult } from "./fakeApi.ts";
 import type { HomeBanner, HomeBannerHidden, HomeBannerList } from "../src/api/index.ts";
 import { CATEGORIES, subtree } from "./fakeDanhMuc.ts";
 import { PRODUCTS } from "./fakeSanPhamList.ts";
 import { lookCall, lookSwitch } from "./fakeBoPhoi.ts";
+import { carrierCall, carrierSwitch, intakePaused } from "./fakeHangWeb.ts";
 
 type Obj = Record<string, unknown>;
 const uuid = (kind: number, i: number) =>
@@ -45,7 +48,7 @@ function sites() {
       name: "ELIMAZ",
       domain: "elimaz.vn",
       blocks: ["banners", "looks", "carriers", "intake", "settings", "keys"],
-      paused: false,
+      paused: intakePaused(),
       ...seen,
     },
     ...(view.hai
@@ -275,6 +278,7 @@ export function websiteGia(method: string, url: URL, body: Obj): FakeResult | un
     if (typeof body.loiluu === "boolean") failSave = body.loiluu;
     if (body.nguoikhac === "banner" || body.nguoikhac === "banner-moi") otherBanner(body.nguoikhac === "banner-moi");
     lookSwitch(body);
+    carrierSwitch(body);
     return ok({ ...view, thieu: missing });
   }
   if (view.loi) return err(500, "internal");
@@ -287,5 +291,5 @@ export function websiteGia(method: string, url: URL, body: Obj): FakeResult | un
     return status === undefined ? err(404, "not_found") : ok({ id, purpose: "web_banner", status, variants: [] });
   }
   const call = `${method} ${path}`;
-  return bannerCall(call, body) ?? lookCall(call, body, failSave);
+  return bannerCall(call, body) ?? lookCall(call, body, failSave) ?? carrierCall(call, body, failSave);
 }
