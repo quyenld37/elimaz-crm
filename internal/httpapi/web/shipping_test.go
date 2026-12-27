@@ -93,8 +93,9 @@ func newShipEnv(t *testing.T) *shipEnv {
 
 func (e *shipEnv) save(in fulfillment.WebCarrierSettings) {
 	e.t.Helper()
+	site := e.staff.Site(e.t, e.tenant)
 	e.app(func(tx pgx.Tx) error {
-		_, err := e.svc.SaveWebCarrierSettings(e.t.Context(), tx, in, fulfillment.Actor{TenantID: e.tenant, UserID: e.owner.UserID})
+		_, err := e.svc.SaveWebCarrierSettings(e.t.Context(), tx, site, in, fulfillment.Actor{TenantID: e.tenant, UserID: e.owner.UserID})
 		return err //nolint:wrapcheck // test
 	})
 }

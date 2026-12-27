@@ -77,7 +77,8 @@ func TestListWebsites_LastSeen(t *testing.T) {
 		if _, err := tx.Exec(t.Context(), `UPDATE identity.service_keys SET last_used_at = '2026-12-27T03:00:00Z'`); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err := tx.Exec(t.Context(), `INSERT INTO ord.web_intake (tenant_id, paused, reason) VALUES ($1, true, 'Kiểm kho')`, e.tenant)
+		_, err := tx.Exec(t.Context(), `INSERT INTO ord.web_intake (tenant_id, website_id, paused, reason)
+			SELECT tenant_id, id, true, 'Kiểm kho' FROM platform.websites WHERE tenant_id = $1 AND is_default`, e.tenant)
 		return err //nolint:wrapcheck // test
 	})
 	if w := e.sites(staffA)[0]; w.LastSeenAt == nil || !strings.HasPrefix(*w.LastSeenAt, "2026-12-27T03:00:00") || !w.Paused {

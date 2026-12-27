@@ -9,12 +9,12 @@ import {
   replyToComment,
   sendMessage,
   sendPrivateReply,
+  uploadConversationMedia,
   type ChatMessage,
   type MessagePage,
 } from "../../../api";
 import { ApiError, unwrap } from "../../../app/errors";
 import { outcomeUnknown, useWriteAction } from "../../../app/idempotency";
-import { sendMedia, uploadConversationMedia } from "../pendingApi";
 import { drafts, type Outgoing } from "./drafts";
 import {
   idem,
@@ -33,8 +33,8 @@ async function post(_key: string, o: Outgoing): Promise<ChatMessage> {
   const path = { id: o.conversationId };
   const headers = idem(o.key);
   if (o.media !== undefined) {
-    const { mediaId } = await uploadConversationMedia(o.conversationId, o.media.blob, o.key);
-    return sendMedia(o.conversationId, mediaId, o.media.sendKey);
+    const { mediaId } = await unwrap(uploadConversationMedia({ path, body: o.media.blob, headers }));
+    return unwrap(sendMessage({ path, body: { mediaId }, headers: idem(o.media.sendKey) }));
   }
   if (o.box === "note") return unwrap(addConversationNote({ path, body: { text: o.text }, headers }));
   if (o.commentId === undefined) return unwrap(sendMessage({ path, body: { text: o.text }, headers }));

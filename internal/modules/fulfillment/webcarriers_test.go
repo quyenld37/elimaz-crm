@@ -26,11 +26,13 @@ type webEnv struct {
 	vtp, best       *quoteCarrier
 	accVTP, accBest uuid.UUID
 	accGHN          uuid.UUID
+	site            uuid.UUID // website mặc định
 }
 
 func newWebEnv(t *testing.T) *webEnv {
 	t.Helper()
 	e := &webEnv{shipEnv: newShipEnv(t)}
+	e.site = e.staff.Site(t, e.tenant)
 	e.vtp = &quoteCarrier{key: "vtp", results: []fulfillment.QuoteResult{{Service: "STD", ServiceName: "Chuẩn", Total: 30000}}}
 	e.best = &quoteCarrier{key: "best", results: []fulfillment.QuoteResult{{Service: "STD", ServiceName: "Chuẩn", Total: 28000}}}
 	e.svc = fulfillment.New(fulfillment.Deps{
@@ -48,15 +50,23 @@ func newWebEnv(t *testing.T) *webEnv {
 	return e
 }
 
-func (e *webEnv) settings() fulfillment.WebCarrierSettings {
+func (e *webEnv) settings() fulfillment.WebCarrierSettings { return e.settingsAt(e.site) }
+
+func (e *webEnv) settingsAt(site uuid.UUID) fulfillment.WebCarrierSettings {
 	e.t.Helper()
-	return readAs(e.shipEnv, fulfillment.GetWebCarrierSettings)
+	return readAs(e.shipEnv, func(ctx context.Context, tx pgx.Tx) (fulfillment.WebCarrierSettings, error) {
+		return fulfillment.GetWebCarrierSettings(ctx, tx, site)
+	})
 }
 
 func (e *webEnv) save(in fulfillment.WebCarrierSettings) (fulfillment.WebCarrierSettingsChange, error) {
+	return e.saveAt(e.site, in)
+}
+
+func (e *webEnv) saveAt(site uuid.UUID, in fulfillment.WebCarrierSettings) (fulfillment.WebCarrierSettingsChange, error) {
 	var ch fulfillment.WebCarrierSettingsChange
 	err := e.app(func(tx pgx.Tx) (err error) {
-		ch, err = e.svc.SaveWebCarrierSettings(e.t.Context(), tx, in, e.actor)
+		ch, err = e.svc.SaveWebCarrierSettings(e.t.Context(), tx, site, in, e.actor)
 		return err //nolint:wrapcheck // test
 	})
 	return ch, err
@@ -71,13 +81,17 @@ func (e *webEnv) mustSave(in fulfillment.WebCarrierSettings) fulfillment.WebCarr
 	return ch
 }
 
-func (e *webEnv) carriers() []fulfillment.WebCarrier {
+func (e *webEnv) carriers() []fulfillment.WebCarrier { return e.carriersAt(e.site) }
+
+func (e *webEnv) carriersAt(site uuid.UUID) []fulfillment.WebCarrier {
 	e.t.Helper()
-	return readAs(e.shipEnv, e.svc.WebCarriers)
+	return readAs(e.shipEnv, func(ctx context.Context, tx pgx.Tx) ([]fulfillment.WebCarrier, error) {
+		return e.svc.WebCarriers(ctx, tx, site)
+	})
 }
 
 func (e *webEnv) quote(in fulfillment.WebShipQuoteInput) ([]fulfillment.ShipOption, error) {
-	return e.svc.QuoteForWeb(e.t.Context(), e.staff.App, e.tenant, in) //nolint:wrapcheck // test
+	return e.svc.QuoteForWeb(e.t.Context(), e.staff.App, e.tenant, e.site, in) //nolint:wrapcheck // test
 }
 
 // hide tắt show_on_web của tài khoản id qua UpdateAccount của M3 (version đọc ngay trước).
@@ -355,5 +369,39 @@ func TestQuoteForWeb_SkipsExpress(t *testing.T) {
 	}
 	if len(opts) != 2 || opts[0].AccountID != e.accBest || opts[0].Service != "1" {
 		t.Fatalf("lựa chọn = %+v, muốn best chuẩn rồi vtp", opts)
+	}
+}
+
+// Mỗi website có hãng ưu tiên và phí dự phòng riêng; tắt một hãng khỏi web (cờ chung cả shop) bỏ ưu tiên ở mọi website
+// đang chọn hãng đó, giữ phí dự phòng của từng website, website chọn hãng khác không đổi.
+func TestWebCarrierSettings_PerSite(t *testing.T) {
+	t.Parallel()
+	e := newWebEnv(t)
+	second, third := e.staff.AddSite(t, e.tenant, "phu"), e.staff.AddSite(t, e.tenant, "ba")
+	e.mustSave(fulfillment.WebCarrierSettings{PreferredAccountID: &e.accBest, FallbackFee: new(int64(25000)), Version: 1})
+	for site, in := range map[uuid.UUID]fulfillment.WebCarrierSettings{
+		second: {PreferredAccountID: &e.accBest, FallbackFee: new(int64(40000)), Version: 1},
+		third:  {PreferredAccountID: &e.accVTP, Version: 1},
+	} {
+		if _, err := e.saveAt(site, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := e.carriersAt(third); got[0].AccountID != e.accVTP || !got[0].Preferred {
+		t.Fatalf("hãng của website ba: %+v, muốn vtp đứng đầu", got)
+	}
+	if got := e.carriers(); got[0].AccountID != e.accBest || !got[0].Preferred || got[1].Preferred {
+		t.Fatalf("hãng của website mặc định: %+v, muốn best đứng đầu", got)
+	}
+	if err := e.hide(e.accBest); err != nil {
+		t.Fatal(err)
+	}
+	for site, fee := range map[uuid.UUID]int64{e.site: 25000, second: 40000} {
+		if s := e.settingsAt(site); s.PreferredAccountID != nil || s.Version != 3 || s.FallbackFee == nil || *s.FallbackFee != fee {
+			t.Errorf("website %s sau khi tắt best: %+v, muốn bỏ ưu tiên, giữ phí %d", site, s, fee)
+		}
+	}
+	if s := e.settingsAt(third); s.Version != 2 || s.PreferredAccountID == nil || *s.PreferredAccountID != e.accVTP {
+		t.Errorf("website ba không liên quan bị đổi: %+v", s)
 	}
 }

@@ -206,6 +206,54 @@ func TestBackToReadOnly(t *testing.T) {
 	}
 }
 
+// Tắt gửi thật ở màn Kênh (SetSendMode về read_only): mọi quy tắc đang bật tắt theo, một audit; bật gửi lại không chọn
+// quy tắc nào thì không quy tắc nào chạy. Version cũ → ErrVersionConflict, quy tắc giữ nguyên.
+func TestSetSendMode_DisablesRules(t *testing.T) {
+	t.Parallel()
+	e := newGoLiveEnv(t)
+	if _, err := e.goLive(e.golive, []string{kindReply, kindGreeting}, true, at(20, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	off := func(version int32) error {
+		return e.tx(func(tx pgx.Tx) error {
+			_, err := e.w.SetSendMode(t.Context(), tx, e.pageA, channel.SendModeReadOnly, version, e.golive, at(20, 5, 0))
+			return err //nolint:wrapcheck // test
+		})
+	}
+	v := e.page().Version
+	if err := off(v - 1); !errors.Is(err, channel.ErrVersionConflict) || len(e.enabledKinds()) != 2 {
+		t.Fatalf("version cũ: %v, quy tắc bật %v", err, e.enabledKinds())
+	}
+	if err := off(v); err != nil {
+		t.Fatal(err)
+	}
+	if a := e.page(); a.SendMode != channel.SendModeReadOnly || a.LiveSince != nil || len(e.enabledKinds()) != 0 {
+		t.Fatalf("sau khi tắt gửi: %+v %v", a, e.enabledKinds())
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'automation.rules_disabled' AND entity_id = $1`, e.pageA.String()); n != 1 {
+		t.Fatalf("audit = %d", n)
+	}
+	if _, err := e.goLive(e.golive, nil, true, at(20, 10, 0)); err != nil || len(e.enabledKinds()) != 0 {
+		t.Fatalf("bật gửi lại: %v, quy tắc bật %v", err, e.enabledKinds())
+	}
+}
+
+// Quy tắc còn bật từ lần mở trước (Page bị ngắt rồi nối lại về chỉ xem): mở gửi chỉ để chạy loại được chọn.
+func TestGoLivePage_LeftoverRulesOff(t *testing.T) {
+	t.Parallel()
+	e := newGoLiveEnv(t)
+	e.mustTx(func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE conversation.automation_rules SET enabled = true`)
+		return err //nolint:wrapcheck // test
+	})
+	if _, err := e.goLive(e.golive, []string{kindGreeting}, true, at(20, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.enabledKinds(); !slices.Equal(got, []string{kindGreeting}) {
+		t.Fatalf("quy tắc bật = %v, muốn chỉ greeting", got)
+	}
+}
+
 // Quyền theo Page: người có channel.golive ở Page B (hay không có quyền) gọi cho Page A → ErrNotFound, không gì đổi.
 func TestGoLivePage_Permission(t *testing.T) {
 	t.Parallel()

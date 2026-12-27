@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { MessageScrollerItem } from "@/components/ui/message-scroller";
 import { cn } from "cn";
 import { ErrorBlock, LoadingLines, Popup, PopupBody } from "../../../shared/khung";
-import { PRIVATE_REPLY_READY } from "../pendingApi";
 import type { Platform } from "../platform";
 import { privateStatus, threadComments, type CommentNode, type PrivateStatus } from "./commentRules";
 import { dayLabel, hiddenNote } from "./conversationRules";
@@ -206,7 +205,7 @@ function CommentActions({
   );
 }
 
-/** Ba trạng thái nhắn riêng: còn hạn (nút, khóa tới khi HC-3 gộp), đã nhắn, quá 7 ngày. */
+/** Ba trạng thái nhắn riêng: còn hạn (nút), đã nhắn, quá 7 ngày. */
 function PrivatePart({
   m,
   status,
@@ -225,7 +224,7 @@ function PrivatePart({
   if (status === "unsupported") return note("Kênh này không nhắn riêng được");
   return (
     <>
-      {PRIVATE_REPLY_READY ? button : <Locked text="Nhắn riêng" />}
+      {button}
       {BROKEN_PRIVATE.has(m.privateReply?.state ?? "") && note("Tin riêng trước chưa gửi được")}
     </>
   );

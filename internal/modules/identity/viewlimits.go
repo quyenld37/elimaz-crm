@@ -114,16 +114,34 @@ func LoadOrderView(ctx context.Context, tx pgx.Tx, u AuthUser, now time.Time) (O
 	if u.Kind == KindService {
 		return OrderView{}, nil
 	}
-	key, err := store.New(tx).StaffRoleKey(ctx, u.UserID)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return OrderView{}, fmt.Errorf("đọc nhóm của nhân viên: %w", err)
+	var err error
+	if u.RoleKey, err = roleKeyOf(ctx, tx, u.UserID); err != nil {
+		return OrderView{}, err
 	}
-	u.RoleKey = key
 	l, _, err := GetViewLimits(ctx, tx)
 	if err != nil {
 		return OrderView{}, err
 	}
 	return OrderViewOf(u, l, now), nil
+}
+
+// roleKeyOf đọc khóa nhóm của nhân viên userID; chưa xếp nhóm → rỗng.
+func roleKeyOf(ctx context.Context, tx pgx.Tx, userID uuid.UUID) (string, error) {
+	key, err := store.New(tx).StaffRoleKey(ctx, userID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return "", fmt.Errorf("đọc nhóm của nhân viên: %w", err)
+	}
+	return key, nil
+}
+
+// IsOwner báo u đang ở nhóm Chủ shop, đọc nhóm trong tx của bên gọi (AuthUser không mang sẵn RoleKey). Khóa dịch vụ không
+// bao giờ là chủ.
+func IsOwner(ctx context.Context, tx pgx.Tx, u AuthUser) (bool, error) {
+	if u.Kind == KindService {
+		return false, nil
+	}
+	key, err := roleKeyOf(ctx, tx, u.UserID)
+	return key == RoleKeyOwner, err
 }
 
 // GetViewLimits đọc cài đặt và version (0: chưa lưu lần nào, mọi công tắc tắt).

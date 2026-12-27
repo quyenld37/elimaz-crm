@@ -3243,6 +3243,8 @@ export const getOrder = <ThrowOnError extends boolean = false>(
 
 /**
  * Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden
+ *
+ * Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)
  */
 export const updateOrder = <ThrowOnError extends boolean = false>(
   options: Options<UpdateOrderData, ThrowOnError>,
@@ -3270,7 +3272,7 @@ export const listOrderShipments = <ThrowOnError extends boolean = false>(
 /**
  * Tạo vận đơn cho đơn bằng một tài khoản hãng (vận đơn creating, lệnh tạo ở hãng chạy nền)
  *
- * Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+ * Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
  */
 export const createShipment = <ThrowOnError extends boolean = false>(
   options: Options<CreateShipmentData, ThrowOnError>,
@@ -3958,6 +3960,8 @@ export const setOrderPending = <ThrowOnError extends boolean = false>(
 
 /**
  * Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21, PQ-1)
+ *
+ * Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)
  */
 export const cancelOrder = <ThrowOnError extends boolean = false>(
   options: Options<CancelOrderData, ThrowOnError>,
@@ -3991,7 +3995,7 @@ export const reopenOrder = <ThrowOnError extends boolean = false>(
 /**
  * Xóa đơn (không khôi phục): đơn rời mọi danh sách, số đếm, báo cáo, chỉ còn ở Lịch sử sửa xóa
  *
- * Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict.
+ * Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)
  */
 export const deleteOrder = <ThrowOnError extends boolean = false>(
   options: Options<DeleteOrderData, ThrowOnError>,
@@ -4080,7 +4084,7 @@ export const listOrderDuplicates = <ThrowOnError extends boolean = false>(
 /**
  * Xử lý một cặp nghi trùng: không trùng, hoặc hủy một đơn (lý do duplicate); không tự hủy (Task M2-23)
  *
- * Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden, không đổi gì (PQ-1).
+ * Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden, không đổi gì (PQ-1). Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
  */
 export const resolveOrderDuplicate = <ThrowOnError extends boolean = false>(
   options: Options<ResolveOrderDuplicateData, ThrowOnError>,
@@ -4097,7 +4101,7 @@ export const resolveOrderDuplicate = <ThrowOnError extends boolean = false>(
 /**
  * Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)
  *
- * Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu.
+ * Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
  */
 export const createReturn = <ThrowOnError extends boolean = false>(
   options: Options<CreateReturnData, ThrowOnError>,
@@ -4135,6 +4139,8 @@ export const getReturn = <ThrowOnError extends boolean = false>(
 
 /**
  * Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22)
+ *
+ * Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
  */
 export const receiveReturn = <ThrowOnError extends boolean = false>(
   options: Options<ReceiveReturnData, ThrowOnError>,
@@ -6890,7 +6896,7 @@ export const listPagePosts = <ThrowOnError extends boolean = false>(
 /**
  * Đổi chế độ gửi của Page (read_only = chỉ xem, enabled = gửi thật); kiểm version, ghi nhật ký (Task 145)
  *
- * Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được.
+ * Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
  */
 export const setChannelSendMode = <ThrowOnError extends boolean = false>(
   options: Options<SetChannelSendModeData, ThrowOnError>,
@@ -8755,6 +8761,8 @@ export const revealAffiliatePayoutProfile = <ThrowOnError extends boolean = fals
 
 /**
  * Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do)
+ *
+ * Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng, hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode, debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
  */
 export const verifyAffiliatePayoutProfile = <ThrowOnError extends boolean = false>(
   options: Options<VerifyAffiliatePayoutProfileData, ThrowOnError>,

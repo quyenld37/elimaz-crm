@@ -23291,8 +23291,14 @@ type Error struct {
 	Available OptInt32 `json:"available"`
 	// Chỉ có ở identity_taken — gốc của khách đang giữ danh tính.
 	OwnerId OptUUID `json:"ownerId"`
-	// Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT.
+	// Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT;
+	// ở duplicate_identity — hồ sơ đang dùng CCCD đó (CTV-9).
 	AffiliateId OptUUID `json:"affiliateId"`
+	// Chỉ có ở duplicate_identity — mã CTV đang dùng CCCD đó; vắng khi CTV đó chưa
+	// được cấp mã (CTV-9).
+	AffiliateCode        OptString `json:"affiliateCode"`
+	DebtAmount           OptMoney  `json:"debtAmount"`
+	PaidCommissionAmount OptMoney  `json:"paidCommissionAmount"`
 	// Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước.
 	BlockingMergeId OptUUID               `json:"blockingMergeId"`
 	Reason          OptCouponRejectReason `json:"reason"`
@@ -23373,6 +23379,21 @@ func (s *Error) GetOwnerId() OptUUID {
 // GetAffiliateId returns the value of AffiliateId.
 func (s *Error) GetAffiliateId() OptUUID {
 	return s.AffiliateId
+}
+
+// GetAffiliateCode returns the value of AffiliateCode.
+func (s *Error) GetAffiliateCode() OptString {
+	return s.AffiliateCode
+}
+
+// GetDebtAmount returns the value of DebtAmount.
+func (s *Error) GetDebtAmount() OptMoney {
+	return s.DebtAmount
+}
+
+// GetPaidCommissionAmount returns the value of PaidCommissionAmount.
+func (s *Error) GetPaidCommissionAmount() OptMoney {
+	return s.PaidCommissionAmount
 }
 
 // GetBlockingMergeId returns the value of BlockingMergeId.
@@ -23513,6 +23534,21 @@ func (s *Error) SetOwnerId(val OptUUID) {
 // SetAffiliateId sets the value of AffiliateId.
 func (s *Error) SetAffiliateId(val OptUUID) {
 	s.AffiliateId = val
+}
+
+// SetAffiliateCode sets the value of AffiliateCode.
+func (s *Error) SetAffiliateCode(val OptString) {
+	s.AffiliateCode = val
+}
+
+// SetDebtAmount sets the value of DebtAmount.
+func (s *Error) SetDebtAmount(val OptMoney) {
+	s.DebtAmount = val
+}
+
+// SetPaidCommissionAmount sets the value of PaidCommissionAmount.
+func (s *Error) SetPaidCommissionAmount(val OptMoney) {
+	s.PaidCommissionAmount = val
 }
 
 // SetBlockingMergeId sets the value of BlockingMergeId.
@@ -30839,19 +30875,22 @@ func (s *LaunchStepStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/LedgerEntry
 type LedgerEntry struct {
-	ID           uuid.UUID       `json:"id"`
-	Kind         LedgerEntryKind `json:"kind"`
-	Reason       string          `json:"reason"`
-	ActorType    string          `json:"actorType"`
-	ActorName    OptString       `json:"actorName"`
-	CreatedAt    time.Time       `json:"createdAt"`
-	CommissionId OptUUID         `json:"commissionId"`
-	PayoutId     OptUUID         `json:"payoutId"`
-	OrderCode    string          `json:"orderCode"`
-	Pending      SignedMoney     `json:"pending"`
-	Approved     SignedMoney     `json:"approved"`
-	Paid         SignedMoney     `json:"paid"`
-	TaxWithheld  SignedMoney     `json:"taxWithheld"`
+	ID     uuid.UUID       `json:"id"`
+	Kind   LedgerEntryKind `json:"kind"`
+	Reason string          `json:"reason"`
+	// Vì sao trừ hoa hồng, chỉ có ở reversal, clawback. Không có khi hoa hồng đã được
+	// tính lại sau bút toán này nên không còn biết chắc lý do (CTV-9).
+	ReasonCode   OptLedgerEntryReasonCode `json:"reasonCode"`
+	ActorType    string                   `json:"actorType"`
+	ActorName    OptString                `json:"actorName"`
+	CreatedAt    time.Time                `json:"createdAt"`
+	CommissionId OptUUID                  `json:"commissionId"`
+	PayoutId     OptUUID                  `json:"payoutId"`
+	OrderCode    string                   `json:"orderCode"`
+	Pending      SignedMoney              `json:"pending"`
+	Approved     SignedMoney              `json:"approved"`
+	Paid         SignedMoney              `json:"paid"`
+	TaxWithheld  SignedMoney              `json:"taxWithheld"`
 }
 
 // GetID returns the value of ID.
@@ -30867,6 +30906,11 @@ func (s *LedgerEntry) GetKind() LedgerEntryKind {
 // GetReason returns the value of Reason.
 func (s *LedgerEntry) GetReason() string {
 	return s.Reason
+}
+
+// GetReasonCode returns the value of ReasonCode.
+func (s *LedgerEntry) GetReasonCode() OptLedgerEntryReasonCode {
+	return s.ReasonCode
 }
 
 // GetActorType returns the value of ActorType.
@@ -30932,6 +30976,11 @@ func (s *LedgerEntry) SetKind(val LedgerEntryKind) {
 // SetReason sets the value of Reason.
 func (s *LedgerEntry) SetReason(val string) {
 	s.Reason = val
+}
+
+// SetReasonCode sets the value of ReasonCode.
+func (s *LedgerEntry) SetReasonCode(val OptLedgerEntryReasonCode) {
+	s.ReasonCode = val
 }
 
 // SetActorType sets the value of ActorType.
@@ -31047,6 +31096,91 @@ func (s *LedgerEntryKind) UnmarshalText(data []byte) error {
 		return nil
 	case LedgerEntryKindPayout:
 		*s = LedgerEntryKindPayout
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Vì sao trừ hoa hồng, chỉ có ở reversal, clawback. Không có khi hoa hồng đã được
+// tính lại sau bút toán này nên không còn biết chắc lý do (CTV-9).
+type LedgerEntryReasonCode string
+
+const (
+	LedgerEntryReasonCodeOrderCancelled         LedgerEntryReasonCode = "order_cancelled"
+	LedgerEntryReasonCodeReturnedBeforeDelivery LedgerEntryReasonCode = "returned_before_delivery"
+	LedgerEntryReasonCodeFullyReturned          LedgerEntryReasonCode = "fully_returned"
+	LedgerEntryReasonCodePartiallyReturned      LedgerEntryReasonCode = "partially_returned"
+	LedgerEntryReasonCodeDeliveryReversed       LedgerEntryReasonCode = "delivery_reversed"
+	LedgerEntryReasonCodeAttributionRejected    LedgerEntryReasonCode = "attribution_rejected"
+	LedgerEntryReasonCodeAttributionChanged     LedgerEntryReasonCode = "attribution_changed"
+	LedgerEntryReasonCodeLineRemoved            LedgerEntryReasonCode = "line_removed"
+)
+
+// AllValues returns all LedgerEntryReasonCode values.
+func (LedgerEntryReasonCode) AllValues() []LedgerEntryReasonCode {
+	return []LedgerEntryReasonCode{
+		LedgerEntryReasonCodeOrderCancelled,
+		LedgerEntryReasonCodeReturnedBeforeDelivery,
+		LedgerEntryReasonCodeFullyReturned,
+		LedgerEntryReasonCodePartiallyReturned,
+		LedgerEntryReasonCodeDeliveryReversed,
+		LedgerEntryReasonCodeAttributionRejected,
+		LedgerEntryReasonCodeAttributionChanged,
+		LedgerEntryReasonCodeLineRemoved,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LedgerEntryReasonCode) MarshalText() ([]byte, error) {
+	switch s {
+	case LedgerEntryReasonCodeOrderCancelled:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeReturnedBeforeDelivery:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeFullyReturned:
+		return []byte(s), nil
+	case LedgerEntryReasonCodePartiallyReturned:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeDeliveryReversed:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeAttributionRejected:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeAttributionChanged:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeLineRemoved:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LedgerEntryReasonCode) UnmarshalText(data []byte) error {
+	switch LedgerEntryReasonCode(data) {
+	case LedgerEntryReasonCodeOrderCancelled:
+		*s = LedgerEntryReasonCodeOrderCancelled
+		return nil
+	case LedgerEntryReasonCodeReturnedBeforeDelivery:
+		*s = LedgerEntryReasonCodeReturnedBeforeDelivery
+		return nil
+	case LedgerEntryReasonCodeFullyReturned:
+		*s = LedgerEntryReasonCodeFullyReturned
+		return nil
+	case LedgerEntryReasonCodePartiallyReturned:
+		*s = LedgerEntryReasonCodePartiallyReturned
+		return nil
+	case LedgerEntryReasonCodeDeliveryReversed:
+		*s = LedgerEntryReasonCodeDeliveryReversed
+		return nil
+	case LedgerEntryReasonCodeAttributionRejected:
+		*s = LedgerEntryReasonCodeAttributionRejected
+		return nil
+	case LedgerEntryReasonCodeAttributionChanged:
+		*s = LedgerEntryReasonCodeAttributionChanged
+		return nil
+	case LedgerEntryReasonCodeLineRemoved:
+		*s = LedgerEntryReasonCodeLineRemoved
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -39534,6 +39668,52 @@ func (o OptLaunchStepResult) Get() (v LaunchStepResult, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptLaunchStepResult) Or(d LaunchStepResult) LaunchStepResult {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLedgerEntryReasonCode returns new OptLedgerEntryReasonCode with value set to v.
+func NewOptLedgerEntryReasonCode(v LedgerEntryReasonCode) OptLedgerEntryReasonCode {
+	return OptLedgerEntryReasonCode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLedgerEntryReasonCode is optional LedgerEntryReasonCode.
+type OptLedgerEntryReasonCode struct {
+	Value LedgerEntryReasonCode
+	Set   bool
+}
+
+// IsSet returns true if OptLedgerEntryReasonCode was set.
+func (o OptLedgerEntryReasonCode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLedgerEntryReasonCode) Reset() {
+	var v LedgerEntryReasonCode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLedgerEntryReasonCode) SetTo(v LedgerEntryReasonCode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLedgerEntryReasonCode) Get() (v LedgerEntryReasonCode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLedgerEntryReasonCode) Or(d LedgerEntryReasonCode) LedgerEntryReasonCode {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -64544,6 +64724,33 @@ func (s *SetWebIntakeRequest) SetVersion(val int32) {
 	s.Version = val
 }
 
+// Ref: #/components/schemas/SharedBankAffiliate
+type SharedBankAffiliate struct {
+	AffiliateId uuid.UUID `json:"affiliateId"`
+	// Không có khi CTV chưa được cấp mã.
+	AffiliateCode OptString `json:"affiliateCode"`
+}
+
+// GetAffiliateId returns the value of AffiliateId.
+func (s *SharedBankAffiliate) GetAffiliateId() uuid.UUID {
+	return s.AffiliateId
+}
+
+// GetAffiliateCode returns the value of AffiliateCode.
+func (s *SharedBankAffiliate) GetAffiliateCode() OptString {
+	return s.AffiliateCode
+}
+
+// SetAffiliateId sets the value of AffiliateId.
+func (s *SharedBankAffiliate) SetAffiliateId(val uuid.UUID) {
+	s.AffiliateId = val
+}
+
+// SetAffiliateCode sets the value of AffiliateCode.
+func (s *SharedBankAffiliate) SetAffiliateCode(val OptString) {
+	s.AffiliateCode = val
+}
+
 // Tài khoản hãng dùng được để gửi một đơn (chỉ phần người gửi cần chọn;
 // không khóa, không cấu hình).
 // Ref: #/components/schemas/ShipAccount
@@ -67234,6 +67441,9 @@ type StaffPayoutProfile struct {
 	// Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
 	VerifiedBy     OptUUID   `json:"verifiedBy"`
 	VerifiedByName OptString `json:"verifiedByName"`
+	// CTV khác đang dùng cùng ngân hàng và số tài khoản, để nhân viên xem lại; không
+	// chặn duyệt. Không có khi không trùng (CTV-9).
+	SharedBank []SharedBankAffiliate `json:"sharedBank"`
 }
 
 // GetExists returns the value of Exists.
@@ -67316,6 +67526,11 @@ func (s *StaffPayoutProfile) GetVerifiedByName() OptString {
 	return s.VerifiedByName
 }
 
+// GetSharedBank returns the value of SharedBank.
+func (s *StaffPayoutProfile) GetSharedBank() []SharedBankAffiliate {
+	return s.SharedBank
+}
+
 // SetExists sets the value of Exists.
 func (s *StaffPayoutProfile) SetExists(val bool) {
 	s.Exists = val
@@ -67394,6 +67609,11 @@ func (s *StaffPayoutProfile) SetVerifiedBy(val OptUUID) {
 // SetVerifiedByName sets the value of VerifiedByName.
 func (s *StaffPayoutProfile) SetVerifiedByName(val OptString) {
 	s.VerifiedByName = val
+}
+
+// SetSharedBank sets the value of SharedBank.
+func (s *StaffPayoutProfile) SetSharedBank(val []SharedBankAffiliate) {
+	s.SharedBank = val
 }
 
 func (*StaffPayoutProfile) verifyAffiliatePayoutProfileRes() {}

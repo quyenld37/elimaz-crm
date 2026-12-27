@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -11,9 +10,7 @@ import (
 	"elimaz.com.vn/crm/internal/httpapi/web"
 	"elimaz.com.vn/crm/internal/modules/content"
 	"elimaz.com.vn/crm/internal/modules/identity"
-	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/queue"
-	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
 // Bộ phối của nhân viên (kế hoạch M5, Task 454): đọc, xem trước content.read, lưu content.manage (bảng route). Audit
@@ -22,22 +19,18 @@ import (
 // GetLooks (GET /api/v1/content/looks).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) GetLooks(ctx context.Context) (gen.GetLooksRes, error) {
-	u, ok := authUser(ctx)
-	if !ok {
-		return nil, errNoAuthUser
-	}
+func (h *handler) GetLooks(ctx context.Context, params gen.GetLooksParams) (gen.GetLooksRes, error) {
 	var out *gen.LookList
-	err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error {
-		set, err := content.GetLooks(ctx, tx)
+	err := h.siteRead(ctx, params.WebsiteId, func(tx pgx.Tx, site uuid.UUID) error {
+		set, err := content.GetLooks(ctx, tx, site)
 		if err != nil {
 			return err //nolint:wrapcheck // content đã bọc
 		}
 		out, err = h.lookList(ctx, tx, set)
 		return err
-	}, db.TxAPIRead)
+	})
 	if err != nil {
-		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
+		return nil, err
 	}
 	return out, nil
 }
@@ -46,16 +39,12 @@ func (h *handler) GetLooks(ctx context.Context) (gen.GetLooksRes, error) {
 // lỗi lưu sẽ trả (Task 488), rồi tính hiện/ẩn lúc này của các bộ còn lại, kèm mẫu, màu và ảnh của các món; không ghi gì.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) PreviewLooks(ctx context.Context, req *gen.PreviewLooksRequest) (gen.PreviewLooksRes, error) {
-	u, ok := authUser(ctx)
-	if !ok {
-		return nil, errNoAuthUser
-	}
+func (h *handler) PreviewLooks(ctx context.Context, req *gen.PreviewLooksRequest, params gen.PreviewLooksParams) (gen.PreviewLooksRes, error) {
 	ls := content.NormalizeLooks(looksIn(req.Looks))
 	now := h.now()
 	var out *gen.LookPreview
-	err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error {
-		saved, err := content.GetLooks(ctx, tx)
+	err := h.siteRead(ctx, params.WebsiteId, func(tx pgx.Tx, site uuid.UUID) error {
+		saved, err := content.GetLooks(ctx, tx, site)
 		if err != nil {
 			return err //nolint:wrapcheck // content đã bọc
 		}
@@ -72,9 +61,9 @@ func (h *handler) PreviewLooks(ctx context.Context, req *gen.PreviewLooksRequest
 			Photos: lookPhotosOut(ref), Skipped: lookSkipsOut(skipped),
 		}
 		return nil
-	}, db.TxAPIRead)
+	})
 	if err != nil {
-		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
+		return nil, err
 	}
 	return out, nil
 }
@@ -83,24 +72,27 @@ func (h *handler) PreviewLooks(ctx context.Context, req *gen.PreviewLooksRequest
 // (gửi lại sau khi sửa).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) SaveLooks(ctx context.Context, req *gen.SaveLooksRequest, _ gen.SaveLooksParams) (gen.SaveLooksRes, error) {
-	save := func(tx pgx.Tx, u identity.AuthUser) (any, error) { return h.saveLooksTx(ctx, tx, u, req) }
-	out, err := h.refusableWrite(ctx, http.StatusOK, isContentRefusal, "lưu bộ phối", save)
+func (h *handler) SaveLooks(ctx context.Context, req *gen.SaveLooksRequest, params gen.SaveLooksParams) (gen.SaveLooksRes, error) {
+	save := func(tx pgx.Tx, u identity.AuthUser, site uuid.UUID) (any, error) {
+		return h.saveLooksTx(ctx, tx, u, site, req)
+	}
+	out, err := h.siteWrite(ctx, params.WebsiteId, isContentRefusal, "lưu bộ phối", save)
 	if err != nil {
 		return nil, err
 	}
 	return out.(*gen.LookList), nil //nolint:forcetypeassert // saveLooksTx trả *gen.LookList
 }
 
-// saveLooksTx: lưu, audit content.look.save, dựng câu trả lời — trong transaction của refusableWrite.
-func (h *handler) saveLooksTx(ctx context.Context, tx pgx.Tx, u identity.AuthUser, req *gen.SaveLooksRequest) (*gen.LookList, error) {
+// saveLooksTx: lưu, audit content.look.save, dựng câu trả lời — trong transaction của siteWrite.
+func (h *handler) saveLooksTx(ctx context.Context, tx pgx.Tx, u identity.AuthUser, site uuid.UUID, req *gen.SaveLooksRequest,
+) (*gen.LookList, error) {
 	w := content.Writer{Realtime: h.d.Realtime, Events: h.d.Events, Queue: queue.NewQueue()}
 	a := content.Actor{TenantID: u.TenantID, UserID: u.UserID}
-	ch, err := w.SaveLooks(ctx, tx, looksIn(req.Looks), int(req.Revision), a, h.now())
+	ch, err := w.SaveLooks(ctx, tx, site, looksIn(req.Looks), int(req.Revision), a, h.now())
 	if err != nil {
 		return nil, err //nolint:wrapcheck // sentinel của content
 	}
-	before, after := ch.Before.AuditFields(), ch.After.AuditFields()
+	before, after := siteAudit(site, ch.Before.AuditFields()), siteAudit(site, ch.After.AuditFields())
 	if err := h.audit(ctx, tx, u, "content.look.save", "content.looks", u.TenantID, before, after); err != nil {
 		return nil, err
 	}
@@ -115,7 +107,7 @@ func (h *handler) WebHomeLooks(ctx context.Context, params gen.WebHomeLooksParam
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	return h.d.webCatalog.HomeLooks(ctx, u.TenantID, params) //nolint:wrapcheck // lỗi đổi mã ở errors.go
+	return h.d.webCatalog.HomeLooks(ctx, u.TenantID, u.WebsiteID, params) //nolint:wrapcheck // lỗi đổi mã ở errors.go
 }
 
 // WebLook (GET /api/v1/web/content/looks/{linkKey}, Task 454) → bộ mở được bằng link, hoặc 404.
@@ -126,7 +118,7 @@ func (h *handler) WebLook(ctx context.Context, params gen.WebLookParams) (gen.We
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	return h.d.webCatalog.Look(ctx, u.TenantID, params) //nolint:wrapcheck // lỗi đổi mã ở errors.go
+	return h.d.webCatalog.Look(ctx, u.TenantID, u.WebsiteID, params) //nolint:wrapcheck // lỗi đổi mã ở errors.go
 }
 
 // lookList dựng câu trả lời của nhân viên: danh sách, hiện/ẩn lúc này, mẫu và ảnh của các món, danh mục đang dùng.

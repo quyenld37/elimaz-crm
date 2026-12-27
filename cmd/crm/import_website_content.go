@@ -20,6 +20,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/files"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // bannerFileRe là đường của một ảnh banner trong thư mục xuất (exportBanner của website): không cho đường lạ, "..".
@@ -54,7 +55,11 @@ func (im *websiteImporter) prepareBannerImages(ctx context.Context, dir string, 
 	}
 	var have map[uuid.UUID]bool
 	if err := tenancy.WithTenant(ctx, im.DB, im.Tenant, func(tx pgx.Tx) error {
-		set, err := content.GetBanners(ctx, tx)
+		site, err := websites.Default(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // websites đã bọc
+		}
+		set, err := content.GetBanners(ctx, tx, site.ID)
 		have = idSet(set.Banners, func(b content.Banner) uuid.UUID { return b.ID })
 		return err //nolint:wrapcheck // content đã bọc
 	}); err != nil {
@@ -196,7 +201,11 @@ func (im *websiteImporter) banners(ctx context.Context, tx pgx.Tx, x *wxBannerLi
 	if x == nil || len(x.Items) == 0 {
 		return nil
 	}
-	cur, err := content.GetBanners(ctx, tx)
+	site, err := websites.Default(ctx, tx) // bản xuất của website đang chạy: website mặc định
+	if err != nil {
+		return err //nolint:wrapcheck // websites đã bọc
+	}
+	cur, err := content.GetBanners(ctx, tx, site.ID)
 	if err != nil {
 		return err //nolint:wrapcheck // content đã bọc
 	}
@@ -231,7 +240,7 @@ func (im *websiteImporter) banners(ctx context.Context, tx pgx.Tx, x *wxBannerLi
 		return nil
 	}
 	w := content.Writer{Events: im.Events, Queue: im.Queue, Realtime: im.Bus}
-	ch, err := w.SaveBanners(ctx, tx, list, cur.Revision, content.Actor{TenantID: im.Tenant, UserID: importSystemID()}, im.Now())
+	ch, err := w.SaveBanners(ctx, tx, site.ID, list, cur.Revision, content.Actor{TenantID: im.Tenant, UserID: importSystemID()}, im.Now())
 	if err != nil {
 		return fmt.Errorf("lưu banner: %w", err)
 	}
@@ -352,7 +361,11 @@ func (im *websiteImporter) looks(ctx context.Context, tx pgx.Tx, x *wxLookList, 
 	if err != nil {
 		return err
 	}
-	cur, err := content.GetLooks(ctx, tx)
+	site, err := websites.Default(ctx, tx) // bản xuất của website đang chạy: website mặc định
+	if err != nil {
+		return err //nolint:wrapcheck // websites đã bọc
+	}
+	cur, err := content.GetLooks(ctx, tx, site.ID)
 	if err != nil {
 		return err //nolint:wrapcheck // content đã bọc
 	}
@@ -389,7 +402,7 @@ func (im *websiteImporter) looks(ctx context.Context, tx pgx.Tx, x *wxLookList, 
 		return nil
 	}
 	w := content.Writer{Events: im.Events, Queue: im.Queue, Realtime: im.Bus}
-	ch, err := w.SaveLooks(ctx, tx, list, cur.Revision, content.Actor{TenantID: im.Tenant, UserID: importSystemID()}, im.Now())
+	ch, err := w.SaveLooks(ctx, tx, site.ID, list, cur.Revision, content.Actor{TenantID: im.Tenant, UserID: importSystemID()}, im.Now())
 	if err != nil {
 		return fmt.Errorf("lưu bộ phối: %w", err)
 	}

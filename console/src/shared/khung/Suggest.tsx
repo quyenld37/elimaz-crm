@@ -51,10 +51,19 @@ export function Suggest<T>({
   look?: "search" | "select";
 } & Omit<ComponentProps<typeof Input>, "value" | "onChange">) {
   const [focused, setFocused] = useState(false);
+  // Dòng đang chọn do ở đây giữ: danh sách bị thay bằng kết quả mới thì cmdk bỏ trống lựa chọn, Enter không làm gì.
+  const [picked, setPicked] = useState("");
+  const keys = (items ?? []).filter((x) => disabledItem?.(x) !== true).map(itemKey);
+  const active = keys.includes(picked) ? picked : (keys[0] ?? "");
   const open = focused && (loading || (items !== undefined && (items.length > 0 || empty !== undefined)));
   return (
     <Popover open={open}>
-      <Command shouldFilter={false} className="relative overflow-visible bg-transparent p-0 h-auto shrink-0">
+      <Command
+        shouldFilter={false}
+        value={active}
+        onValueChange={setPicked}
+        className="relative overflow-visible bg-transparent p-0 h-auto shrink-0"
+      >
         <PopoverAnchor asChild>
           <Input
             {...input}

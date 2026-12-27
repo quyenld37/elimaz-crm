@@ -42,6 +42,8 @@ const FAIL_TEXT: Readonly<Record<string, string>> = {
   rejected: "Facebook từ chối tin này",
   no_adapter: "Kênh của Page chưa được bật trên máy chủ",
   attachment_gone: "Ảnh không còn trên kho tệp",
+  media_expired: "Tệp đã hết hạn, chọn lại tệp",
+  media_rejected: "Facebook không nhận tệp này",
   in_doubt: "Không rõ tin đã tới khách chưa",
   expired: "Quá hạn chờ (tin 3 phút, trả lời comment và nhắn riêng 5 phút) mà chưa gửi được",
   auto_dropped: "Tin tự động không gửi kịp hoặc không rõ đã tới khách, đã bỏ (không gửi lại)",
@@ -55,7 +57,8 @@ export function failText(code: string | undefined): string {
 /** Kênh từ chối tin ảnh, video: gửi lại đúng tệp đó cũng hỏng. */
 function rejectedFile(m: ChatMessage): string | null {
   const type = m.attachments[0]?.type;
-  if (m.failReason !== "rejected" || (type !== "image" && type !== "video")) return null;
+  if ((m.failReason !== "rejected" && m.failReason !== "media_rejected") || (type !== "image" && type !== "video"))
+    return null;
   const name = type === "image" ? "ảnh" : "video";
   return `Facebook không nhận ${name} này, thử ${name} khác`;
 }

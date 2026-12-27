@@ -272,6 +272,9 @@ func ledgerOut(ctx context.Context, tx pgx.Tx, rows []affiliate.LedgerRow) ([]ge
 			CommissionId: optUUIDOut(r.CommissionID), PayoutId: optUUIDOut(r.PayoutID), OrderCode: r.OrderCode,
 			Pending: gen.SignedMoney(r.Pending), Approved: gen.SignedMoney(r.Approved), Paid: gen.SignedMoney(r.Paid), TaxWithheld: gen.SignedMoney(r.TaxWithheld),
 		}
+		if code := affiliate.ReasonCode(r); code != "" {
+			e.ReasonCode = gen.NewOptLedgerEntryReasonCode(gen.LedgerEntryReasonCode(code))
+		}
 		if r.ActorID != nil {
 			e.ActorName = nonEmpty(names[*r.ActorID])
 		}

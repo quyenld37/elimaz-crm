@@ -18,7 +18,7 @@ UPDATE content.look_sets
 SET revision   = revision + 1,
     updated_by = $1::uuid,
     updated_at = $2::timestamptz
-WHERE tenant_id = $3
+WHERE tenant_id = $3 AND website_id = $4
 RETURNING revision, updated_by, updated_at
 `
 
@@ -26,6 +26,7 @@ type BumpLookSetParams struct {
 	UpdatedBy uuid.UUID
 	UpdatedAt time.Time
 	TenantID  uuid.UUID
+	WebsiteID uuid.UUID
 }
 
 type BumpLookSetRow struct {
@@ -35,7 +36,12 @@ type BumpLookSetRow struct {
 }
 
 func (q *Queries) BumpLookSet(ctx context.Context, arg BumpLookSetParams) (BumpLookSetRow, error) {
-	row := q.db.QueryRow(ctx, bumpLookSet, arg.UpdatedBy, arg.UpdatedAt, arg.TenantID)
+	row := q.db.QueryRow(ctx, bumpLookSet,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+		arg.TenantID,
+		arg.WebsiteID,
+	)
 	var i BumpLookSetRow
 	err := row.Scan(&i.Revision, &i.UpdatedBy, &i.UpdatedAt)
 	return i, err
@@ -43,24 +49,34 @@ func (q *Queries) BumpLookSet(ctx context.Context, arg BumpLookSetParams) (BumpL
 
 const deleteLooks = `-- name: DeleteLooks :exec
 DELETE FROM content.looks
-WHERE tenant_id = $1
+WHERE tenant_id = $1 AND website_id = $2
 `
 
-// Xóa cả danh sách của tenant; look_items xóa dây chuyền (khóa looks rồi look_items, đúng thứ tự 12d).
-func (q *Queries) DeleteLooks(ctx context.Context, tenantID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteLooks, tenantID)
+type DeleteLooksParams struct {
+	TenantID  uuid.UUID
+	WebsiteID uuid.UUID
+}
+
+// Xóa cả danh sách của website; look_items xóa dây chuyền (khóa looks rồi look_items, đúng thứ tự 12d).
+func (q *Queries) DeleteLooks(ctx context.Context, arg DeleteLooksParams) error {
+	_, err := q.db.Exec(ctx, deleteLooks, arg.TenantID, arg.WebsiteID)
 	return err
 }
 
 const ensureLookSet = `-- name: EnsureLookSet :exec
-INSERT INTO content.look_sets (tenant_id)
-VALUES ($1)
-ON CONFLICT (tenant_id) DO NOTHING
+INSERT INTO content.look_sets (tenant_id, website_id)
+VALUES ($1, $2)
+ON CONFLICT (tenant_id, website_id) DO NOTHING
 `
 
-// Chèn dòng revision 0 nếu tenant chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
-func (q *Queries) EnsureLookSet(ctx context.Context, tenantID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, ensureLookSet, tenantID)
+type EnsureLookSetParams struct {
+	TenantID  uuid.UUID
+	WebsiteID uuid.UUID
+}
+
+// Chèn dòng revision 0 nếu website chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
+func (q *Queries) EnsureLookSet(ctx context.Context, arg EnsureLookSetParams) error {
+	_, err := q.db.Exec(ctx, ensureLookSet, arg.TenantID, arg.WebsiteID)
 	return err
 }
 
@@ -68,6 +84,7 @@ const getLookSet = `-- name: GetLookSet :one
 
 SELECT revision, updated_by, updated_at
 FROM content.look_sets
+WHERE website_id = $1
 `
 
 type GetLookSetRow struct {
@@ -78,24 +95,25 @@ type GetLookSetRow struct {
 
 // Bộ phối (kế hoạch M5, Task 454). Mọi câu chạy trong tenancy.WithTenant (RLS). Module khác chỉ đọc qua view công bố
 // (docs/views.md): mẫu, biến thể, người bán, ảnh của catalog. Còn hàng (view inventory) do lớp HTTP đọc qua webcatalog.
-// revision của cả danh sách, không khóa (đường đọc). Chưa có dòng → pgx.ErrNoRows (= rỗng, revision 0).
-func (q *Queries) GetLookSet(ctx context.Context) (GetLookSetRow, error) {
-	row := q.db.QueryRow(ctx, getLookSet)
+// revision của danh sách một website, không khóa (đường đọc). Chưa có dòng → pgx.ErrNoRows (= rỗng, revision 0).
+func (q *Queries) GetLookSet(ctx context.Context, websiteID uuid.UUID) (GetLookSetRow, error) {
+	row := q.db.QueryRow(ctx, getLookSet, websiteID)
 	var i GetLookSetRow
 	err := row.Scan(&i.Revision, &i.UpdatedBy, &i.UpdatedAt)
 	return i, err
 }
 
 const insertLook = `-- name: InsertLook :exec
-INSERT INTO content.looks (id, tenant_id, position, on_home, name, title, headline, story, photo_file_id, category_ids,
-                           model_height_cm, model_size, starts_at, ends_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::uuid[],
-        $11, $12, $13, $14)
+INSERT INTO content.looks (id, tenant_id, website_id, position, on_home, name, title, headline, story, photo_file_id,
+                           category_ids, model_height_cm, model_size, starts_at, ends_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+        $11::uuid[], $12, $13, $14, $15)
 `
 
 type InsertLookParams struct {
 	ID            uuid.UUID
 	TenantID      uuid.UUID
+	WebsiteID     uuid.UUID
 	Position      int32
 	OnHome        bool
 	Name          string
@@ -114,6 +132,7 @@ func (q *Queries) InsertLook(ctx context.Context, arg InsertLookParams) error {
 	_, err := q.db.Exec(ctx, insertLook,
 		arg.ID,
 		arg.TenantID,
+		arg.WebsiteID,
 		arg.Position,
 		arg.OnHome,
 		arg.Name,
@@ -159,9 +178,11 @@ func (q *Queries) InsertLookItem(ctx context.Context, arg InsertLookItemParams) 
 }
 
 const listLookItems = `-- name: ListLookItems :many
-SELECT look_id, product_id, color, x_pct::float8 AS x_pct, y_pct::float8 AS y_pct
-FROM content.look_items
-ORDER BY look_id, position
+SELECT i.look_id, i.product_id, i.color, i.x_pct::float8 AS x_pct, i.y_pct::float8 AS y_pct
+FROM content.look_items AS i
+JOIN content.looks AS l ON l.tenant_id = i.tenant_id AND l.id = i.look_id
+WHERE l.website_id = $1
+ORDER BY i.look_id, i.position
 `
 
 type ListLookItemsRow struct {
@@ -172,8 +193,8 @@ type ListLookItemsRow struct {
 	YPct      float64
 }
 
-func (q *Queries) ListLookItems(ctx context.Context) ([]ListLookItemsRow, error) {
-	rows, err := q.db.Query(ctx, listLookItems)
+func (q *Queries) ListLookItems(ctx context.Context, websiteID uuid.UUID) ([]ListLookItemsRow, error) {
+	rows, err := q.db.Query(ctx, listLookItems, websiteID)
 	if err != nil {
 		return nil, err
 	}
@@ -202,6 +223,7 @@ const listLooks = `-- name: ListLooks :many
 SELECT id, on_home, name, title, headline, story, photo_file_id, category_ids, model_height_cm, model_size, starts_at,
        ends_at
 FROM content.looks
+WHERE website_id = $1
 ORDER BY position
 `
 
@@ -220,8 +242,8 @@ type ListLooksRow struct {
 	EndsAt        *time.Time
 }
 
-func (q *Queries) ListLooks(ctx context.Context) ([]ListLooksRow, error) {
-	rows, err := q.db.Query(ctx, listLooks)
+func (q *Queries) ListLooks(ctx context.Context, websiteID uuid.UUID) ([]ListLooksRow, error) {
+	rows, err := q.db.Query(ctx, listLooks, websiteID)
 	if err != nil {
 		return nil, err
 	}
@@ -256,12 +278,13 @@ func (q *Queries) ListLooks(ctx context.Context) ([]ListLooksRow, error) {
 const lockLookSet = `-- name: LockLookSet :one
 SELECT revision
 FROM content.look_sets
+WHERE website_id = $1
 FOR UPDATE
 `
 
-// Khóa dòng của tenant (ADR-46 nhóm 12d, sau bảng banner) trước khi so revision và thay danh sách.
-func (q *Queries) LockLookSet(ctx context.Context) (int32, error) {
-	row := q.db.QueryRow(ctx, lockLookSet)
+// Khóa dòng của website (ADR-46 nhóm 12d, sau bảng banner) trước khi so revision và thay danh sách.
+func (q *Queries) LockLookSet(ctx context.Context, websiteID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, lockLookSet, websiteID)
 	var revision int32
 	err := row.Scan(&revision)
 	return revision, err
