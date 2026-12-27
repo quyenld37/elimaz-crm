@@ -18,9 +18,12 @@ func prefixes() []string {
 }
 
 // Normalize trả tên để so: bỏ dấu, chữ thường (textnorm.Fold), dấu câu thành khoảng trắng (giữ dấu nháy đơn của tên
-// như "H'Leo"), gộp khoảng trắng, bỏ một tiền tố cấp hành chính đứng đầu là một từ trọn. Chỉ có tiền tố → rỗng.
+// như "H'Leo"; nháy cong "H’Leo" của SPX coi như nháy thẳng), gộp khoảng trắng, bỏ một tiền tố cấp hành chính đứng đầu là một từ trọn. Chỉ có tiền tố → rỗng.
 func Normalize(name string) string {
 	s := strings.Map(func(r rune) rune {
+		if r == '’' {
+			return '\''
+		}
 		if r == '\'' || unicode.IsLetter(r) || unicode.IsDigit(r) {
 			return r
 		}

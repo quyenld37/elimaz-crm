@@ -1,6 +1,7 @@
 package locations_test
 
 import (
+	"cmp"
 	"encoding/csv"
 	"fmt"
 	"os"
@@ -22,6 +23,7 @@ func TestNormalize(t *testing.T) {
 		{"Phuong Ba Dinh", "Phường Ba Đình", "ba dinh"},
 		{"P. Ba Đình", "phường ba đình", "ba dinh"},
 		{"Xã Ea H'Leo", "xa ea h'leo", "ea h'leo"},
+		{"Xã Ea H’Leo", "Xã Ea H'Leo", "ea h'leo"},
 		{"Đặc khu Phú Quốc", "Phú Quốc", "phu quoc"},
 		{"Phường 1", "phuong 1", "1"},
 		{"Xã Tân Phú, ", "Tân Phú", "tan phu"},
@@ -83,21 +85,28 @@ func TestMatch(t *testing.T) {
 	}
 }
 
-// Danh mục nhà nước khớp với chính nó (tệp SPX tự lập có đúng các tên này): đủ mọi tỉnh, mọi xã.
+// Danh mục nhà nước khớp với tên trong tệp SPX tự lập (cùng danh mục, đổi tên theo spx-ten-khac.csv): đủ mọi tỉnh, xã.
 func TestMatch_NationalList(t *testing.T) {
-	f, err := os.Open("../../../../../data/admin-units/2026-12-27.csv")
-	if err != nil {
-		t.Fatal(err)
+	read := func(name string) [][]string {
+		f, err := os.Open("../../../../../data/admin-units/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = f.Close() }()
+		rows, err := csv.NewReader(f).ReadAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows[1:]
 	}
-	defer func() { _ = f.Close() }()
-	rows, err := csv.NewReader(f).ReadAll()
-	if err != nil {
-		t.Fatal(err)
+	spx := map[string]string{}
+	for _, r := range read("spx-ten-khac.csv") {
+		spx[r[0]] = r[1]
 	}
 	ours, theirs := map[string][]locations.Unit{}, map[string][]locations.Remote{}
-	for _, r := range rows[1:] { // code, level, parent_code, name
+	for _, r := range read("2026-12-27.csv") { // code, level, parent_code, name
 		ours[r[2]] = append(ours[r[2]], locations.Unit{Code: r[0], Name: r[3]})
-		theirs[r[2]] = append(theirs[r[2]], locations.Remote{Code: r[0], Name: r[3]})
+		theirs[r[2]] = append(theirs[r[2]], locations.Remote{Code: r[0], Name: cmp.Or(spx[r[0]], r[3])})
 	}
 	matched := 0
 	for parent := range ours {
