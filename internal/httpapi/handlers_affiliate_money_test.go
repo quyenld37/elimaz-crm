@@ -12,9 +12,19 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
 
+// makeOwner xếp reqOwner vào nhóm Chủ shop thật: luật người thứ hai (CTV-8) nhận ra chủ bằng nhóm, không bằng quyền.
+func (e *reqAPIEnv) makeOwner() {
+	e.t.Helper()
+	tenant := e.shop.Tenant
+	e.staff.Exec(e.t, tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(e.t.Context(), tx, tenant) })
+	e.staff.ExecSQL(e.t, tenant, `UPDATE identity.staff_access SET role_id = (SELECT id FROM identity.roles WHERE key = 'owner')
+		WHERE user_id = (SELECT id FROM identity.users WHERE email = $1)`, reqOwner)
+}
+
 // affiliateOnWeb tạo một CTV đang hoạt động qua API, gắn tài khoản web account; trả mã CTV.
 func (e *reqAPIEnv) affiliateOnWeb(account string) string {
 	e.t.Helper()
+	e.makeOwner()
 	post := func(path, body string, status int) map[string]any {
 		e.t.Helper()
 		return e.ok(path, serveAs(e.srv, e.keys, http.MethodPost, path, reqOwner, e.nextKey(), body), status)
@@ -79,7 +89,8 @@ func TestAffiliateAttributionAPI_StaleRelease(t *testing.T) {
 	byOrder := "/api/v1/affiliate-attributions/by-order/" + e.webOrder("W-SOCU", e.variant(e.shop.Seller, 199000, 3), 1, false).String()
 	a := e.ok("gắn CTV", serveAs(e.srv, e.keys, http.MethodPut, byOrder, reqOwner, e.nextKey(),
 		fmt.Sprintf(`{"affiliateId":%q,"reason":"khách xác nhận"}`, affiliateID)), http.StatusOK)
-	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE affiliate.affiliate_attributions SET review_status = 'held', review_reason = 'burst' WHERE id = $1`, a["id"])
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE affiliate.affiliate_attributions
+		SET review_status = 'held', review_reason = 'burst', judged_key = NULL, judged_amount = NULL WHERE id = $1`, a["id"])
 	expect(t, "bấm trên số cũ", serveAs(e.srv, e.keys, http.MethodPost, fmt.Sprintf("/api/v1/affiliate-attributions/%s/review", a["id"]),
 		reqOwner, e.nextKey(), fmt.Sprintf(`{"version":%v,"release":true}`, a["version"])), http.StatusConflict, codeVersionConflict)
 	got := e.ok("tải lại", e.get(reqOwner, byOrder), http.StatusOK)

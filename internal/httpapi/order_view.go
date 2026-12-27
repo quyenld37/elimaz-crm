@@ -101,16 +101,17 @@ func orderRoutes() map[string]orderRule {
 			refs:      []orderRef{{kind: refOrder, body: "copiedFromOrderId"}, {kind: refOrder, body: "phoneFromOrderId"}},
 			readsOnly: true, hidden: errSourceHidden,
 		},
-		"setPackingStatus":      body(refOrder, "orderIds"),
-		"createCallLog":         body(refOrder, "orderId"),
-		"claimLiveComment":      body(refOrder, "orderId"),
-		"remindPendingDrafts":   body(refOrder, "orderIds"),
-		"renderReplyTemplate":   reads(body(refOrder, "orderId")),
-		"listRefundObligations": query(refOrder, "orderId"),
-		"getPickingList":        query(refShipment, "shipmentIds"),
-		"createLabelBatch":      body(refShipment, "shipmentIds"),
-		"createCodAdjustment":   body(refShipment, "shipmentId"),
-		"previewCodAdjustment":  body(refShipment, "shipmentId"),
+		"setPackingStatus":             body(refOrder, "orderIds"),
+		"createCallLog":                body(refOrder, "orderId"),
+		"createAffiliateChangeRequest": body(refOrder, "orderId"),
+		"claimLiveComment":             body(refOrder, "orderId"),
+		"remindPendingDrafts":          body(refOrder, "orderIds"),
+		"renderReplyTemplate":          reads(body(refOrder, "orderId")),
+		"listRefundObligations":        query(refOrder, "orderId"),
+		"getPickingList":               query(refShipment, "shipmentIds"),
+		"createLabelBatch":             body(refShipment, "shipmentIds"),
+		"createCodAdjustment":          body(refShipment, "shipmentId"),
+		"previewCodAdjustment":         body(refShipment, "shipmentId"),
 	}
 	byPath := map[orderRefKind][]string{
 		refOrder: {
@@ -129,9 +130,12 @@ func orderRoutes() map[string]orderRule {
 			"resolveAddressChange", "resolveShipmentAnomaly", "assignCallbackTask", "listCallbackTaskCalls",
 			"recordCallbackOutcome", "getLabelBatch",
 		},
-		refRequest:   {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
-		refRefund:    {"payRefundObligation", "waiveRefundObligation"},
-		refAffiliate: {"reviewAffiliateAttribution", "getAffiliateCommission"},
+		refRequest: {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
+		refRefund:  {"payRefundObligation", "waiveRefundObligation"},
+		refAffiliate: {
+			"reviewAffiliateAttribution", "getAffiliateAttributionBuyer", "getAffiliateCommission",
+			"decideAffiliateChangeRequest", "cancelAffiliateChangeRequest",
+		},
 	}
 	for kind, ops := range byPath {
 		for _, op := range ops {
@@ -149,6 +153,7 @@ func orderRoutes() map[string]orderRule {
 		"listOrderRequests", "countOrderRequests", "listPendingDrafts", "countLivePending", "getLiveCommentContext",
 		"countRefundObligations", "getCodStatement", "listCodDiscrepancies", "listCodOverdue", "listReconcileFindings",
 		"listAffiliateAttributions", "listAffiliateCommissions", "exportAffiliateCommissions", "getAffiliateLedger",
+		"listAffiliateChangeRequests",
 		"listStockMoves", "listStockMoveLines", "getStockMove", "listAgedReservations", "applyStocktake",
 		"listCoupons", "createCoupon", "getCoupon", "updateCoupon", "listCouponRedemptions", "listBirthdayCustomers",
 		"exportBirthdayCustomers", "listCustomerCalls", "listLiveComments", "createFallbackImport", "getFallbackImport",

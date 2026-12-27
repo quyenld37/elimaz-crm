@@ -106,6 +106,8 @@ WITH picked AS (
       AND (a.attributed_at < $7::timestamptz OR (a.attributed_at = $7::timestamptz AND a.order_id < $1::uuid))
 )
 SELECT o.id, o.ship_phone, s.province_code::text AS province_code, s.ward_code::text AS ward_code, s.street::text AS street,
+       o.code, o.created_at, ord.order_visible(o.id)::bool AS visible,
+       coalesce((SELECT a.review_status FROM affiliate.affiliate_attributions AS a WHERE a.order_id = o.id), '')::text AS review_status,
        (SELECT coalesce(sum(i.net_amount - i.net_amount * least(coalesce(t.qty, 0), i.quantity) / i.quantity), 0)
         FROM ord.order_items_v AS i
         LEFT JOIN (
@@ -143,12 +145,17 @@ type BuyerOrdersRow struct {
 	ProvinceCode string
 	WardCode     string
 	Street       string
+	Code         string
+	CreatedAt    time.Time
+	Visible      bool
+	ReviewStatus string
 	Goods        int64
 }
 
 // Đơn đang xét (kể cả chưa ghi nhận) và các đơn đã ghi nhận cho CTV đặt từ @since tới đơn đang xét (cùng lúc thì theo mã
 // đơn), cùng SĐT nhận hoặc cùng xã; bên gọi so tiếp khóa địa chỉ. goods: tiền hàng sau giảm giá, không phí giao, trừ
-// hàng khách đã trả (cùng luật ReturnedQuantities). Không tính đơn hủy, hoàn hết, trả hàng, đã xóa, bị từ chối.
+// hàng khách đã trả (cùng luật ReturnedQuantities). Không tính đơn hủy, hoàn hết, trả hàng, đã xóa, bị từ chối. visible:
+// đơn trong giới hạn xem của người gọi, chỉ màn xem người mua dùng; tổng luôn cộng mọi đơn.
 func (q *Queries) BuyerOrders(ctx context.Context, arg BuyerOrdersParams) ([]BuyerOrdersRow, error) {
 	rows, err := q.db.Query(ctx, buyerOrders,
 		arg.OrderID,
@@ -172,6 +179,10 @@ func (q *Queries) BuyerOrders(ctx context.Context, arg BuyerOrdersParams) ([]Buy
 			&i.ProvinceCode,
 			&i.WardCode,
 			&i.Street,
+			&i.Code,
+			&i.CreatedAt,
+			&i.Visible,
+			&i.ReviewStatus,
 			&i.Goods,
 		); err != nil {
 			return nil, err
@@ -446,7 +457,7 @@ func (q *Queries) GetAttributionByOrder(ctx context.Context, orderID uuid.UUID) 
 
 const getOrder = `-- name: GetOrder :one
 SELECT id, code, seller_id, customer_id, status, channel, order_type, coalesce(ship_phone, '')::text AS ship_phone,
-       cod_amount, current_shipment_id, created_at, referral_ref
+       cod_amount, current_shipment_id, created_at, referral_ref, (deleted_at IS NOT NULL)::bool AS deleted
 FROM ord.orders_v
 WHERE id = $1
 `
@@ -464,6 +475,7 @@ type GetOrderRow struct {
 	CurrentShipmentID *uuid.UUID
 	CreatedAt         time.Time
 	ReferralRef       []byte
+	Deleted           bool
 }
 
 func (q *Queries) GetOrder(ctx context.Context, id uuid.UUID) (GetOrderRow, error) {
@@ -482,6 +494,7 @@ func (q *Queries) GetOrder(ctx context.Context, id uuid.UUID) (GetOrderRow, erro
 		&i.CurrentShipmentID,
 		&i.CreatedAt,
 		&i.ReferralRef,
+		&i.Deleted,
 	)
 	return i, err
 }
@@ -489,10 +502,12 @@ func (q *Queries) GetOrder(ctx context.Context, id uuid.UUID) (GetOrderRow, erro
 const insertAttribution = `-- name: InsertAttribution :one
 INSERT INTO affiliate.affiliate_attributions (tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence,
                                               model, window_days, review_status, review_reason, attributed_at, rule_at,
-                                              updated_at, review_note, reviewed_by, reviewed_at)
+                                              updated_at, review_note, reviewed_by, reviewed_at, judged_key,
+                                              judged_amount)
 VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4,
         $5::uuid, $6, $7, $8, $9, $10, $11,
-        $12, $13, $14, $15::uuid, $16::timestamptz)
+        $12, $13, $14, $15::uuid, $16::timestamptz,
+        $17::bytea, $18::bigint)
 RETURNING id, tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence, model, window_days, review_status, review_reason, reviewed_by, reviewed_at, attributed_at, rule_at, updated_at, version, review_note, judged_key, judged_amount, from_original, judged_at
 `
 
@@ -513,6 +528,8 @@ type InsertAttributionParams struct {
 	ReviewNote   string
 	ReviewedBy   *uuid.UUID
 	ReviewedAt   *time.Time
+	JudgedKey    []byte
+	JudgedAmount pgtype.Int8
 }
 
 func (q *Queries) InsertAttribution(ctx context.Context, arg InsertAttributionParams) (AffiliateAffiliateAttribution, error) {
@@ -533,6 +550,8 @@ func (q *Queries) InsertAttribution(ctx context.Context, arg InsertAttributionPa
 		arg.ReviewNote,
 		arg.ReviewedBy,
 		arg.ReviewedAt,
+		arg.JudgedKey,
+		arg.JudgedAmount,
 	)
 	var i AffiliateAffiliateAttribution
 	err := row.Scan(
@@ -997,6 +1016,8 @@ SELECT (a.review_status = 'ok')::bool AS review_ok,
        (o.status = 'delivered' AND o.deleted_at IS NULL)::bool AS delivered,
        EXISTS (SELECT 1 FROM ord.returns_v AS r
                WHERE r.order_id = a.order_id AND r.status IN ('requested', 'received'))::bool AS return_open,
+       EXISTS (SELECT 1 FROM affiliate.change_requests AS q
+               WHERE q.order_id = a.order_id AND q.status = 'open')::bool AS request_open,
        (o.cod_amount = 0 OR coalesce(
            (SELECT s.shop_received > 0 AND s.carrier_holding = 0 AND s.to_collect = 0
             FROM cash.shipment_cod_v AS s WHERE s.shipment_id = o.current_shipment_id), false))::bool AS cod_settled
@@ -1006,14 +1027,15 @@ WHERE a.order_id = $1
 `
 
 type OrderApprovableRow struct {
-	ReviewOk   bool
-	Delivered  bool
-	ReturnOpen bool
-	CodSettled bool
+	ReviewOk    bool
+	Delivered   bool
+	ReturnOpen  bool
+	RequestOpen bool
+	CodSettled  bool
 }
 
 // Điều kiện duyệt của đơn: ghi nhận ổn, đơn đang Thành công (hãng có thể vừa đảo "đã giao" mà sự kiện chưa chạy tới hoa
-// hồng), không phiếu trả mở, tiền COD đã về shop (chỉ xét khi cài đặt bật).
+// hồng), không phiếu trả mở, không có đề nghị đổi CTV đang chờ, tiền COD đã về shop (chỉ xét khi cài đặt bật).
 func (q *Queries) OrderApprovable(ctx context.Context, orderID uuid.UUID) (OrderApprovableRow, error) {
 	row := q.db.QueryRow(ctx, orderApprovable, orderID)
 	var i OrderApprovableRow
@@ -1021,6 +1043,7 @@ func (q *Queries) OrderApprovable(ctx context.Context, orderID uuid.UUID) (Order
 		&i.ReviewOk,
 		&i.Delivered,
 		&i.ReturnOpen,
+		&i.RequestOpen,
 		&i.CodSettled,
 	)
 	return i, err
@@ -1381,9 +1404,11 @@ const scopeOrders = `-- name: ScopeOrders :many
 SELECT c.order_id FROM affiliate.commissions AS c WHERE c.id = $1
 UNION
 SELECT a.order_id FROM affiliate.affiliate_attributions AS a WHERE a.id = $1
+UNION
+SELECT r.order_id FROM affiliate.change_requests AS r WHERE r.id = $1 AND r.order_id IS NOT NULL
 `
 
-// Đơn của hoa hồng hay ghi nhận gọi theo mã (giới hạn xem đơn, PR PQ-5). Mã uuid duy nhất nên không cần nói loại.
+// Đơn của hoa hồng, ghi nhận hay đề nghị gọi theo mã (giới hạn xem đơn, PR PQ-5). Mã uuid duy nhất nên không cần nói loại.
 func (q *Queries) ScopeOrders(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, scopeOrders, id)
 	if err != nil {
@@ -1448,7 +1473,7 @@ type UpdateAttributionParams struct {
 	Version      int64
 }
 
-// Người đổi ghi nhận. judged_key, judged_amount chỉ có khi bấm Cho tính: dữ kiện người đó đã xem.
+// Người đổi ghi nhận. judged_key, judged_amount chỉ có khi bấm Cho tính hay duyệt gắn CTV: dữ kiện người đó đã xem.
 func (q *Queries) UpdateAttribution(ctx context.Context, arg UpdateAttributionParams) (AffiliateAffiliateAttribution, error) {
 	row := q.db.QueryRow(ctx, updateAttribution,
 		arg.AffiliateID,

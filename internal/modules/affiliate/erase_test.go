@@ -134,7 +134,7 @@ func TestErase_BalanceOpen(t *testing.T) {
 	e.verifyProfile(inRun.ID, t0)
 	adjust := func(amount int64, key string, at time.Time) {
 		e.app(func(tx pgx.Tx) error {
-			_, err := e.w.Adjust(ctx, tx, inRun.ID, amount, "điều chỉnh để thử kỳ chi mở", key, e.sa, at)
+			_, err := e.w.Adjust(ctx, tx, inRun.ID, amount, "điều chỉnh để thử kỳ chi mở", key, asOwner(e.sa), at)
 			return err //nolint:wrapcheck // test
 		})
 	}
@@ -283,11 +283,11 @@ func TestErase_WritesRefused(t *testing.T) {
 			return err //nolint:wrapcheck // test
 		}},
 		{"điều chỉnh số dư", func(tx pgx.Tx) error {
-			_, err := e.w.Adjust(ctx, tx, f.ID, 100000, "thưởng thêm sau khi xóa", "erase-adj", e.sa, t0)
+			_, err := e.w.Adjust(ctx, tx, f.ID, 100000, "thưởng thêm sau khi xóa", "erase-adj", asOwner(e.sa), t0)
 			return err //nolint:wrapcheck // test
 		}},
 		{"gắn vào đơn", func(tx pgx.Tx) error {
-			_, err := e.w.SetOrderAttribution(ctx, tx, free.ID, &f.ID, 0, "khách nói CTV này giới thiệu", false, e.sa, t0)
+			_, err := e.w.SetOrderAttribution(ctx, tx, free.ID, &f.ID, 0, "khách nói CTV này giới thiệu", false, asOwner(e.sa), t0)
 			return err //nolint:wrapcheck // test
 		}},
 		{"tính đơn đang giữ", func(tx pgx.Tx) error {

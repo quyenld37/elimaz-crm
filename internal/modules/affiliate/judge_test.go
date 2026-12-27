@@ -614,6 +614,8 @@ func TestExchange_HeldFollows(t *testing.T) {
 	at := t0.Add(2 * time.Hour)
 	e.deliver(held, at)
 	x, _ := e.exchange(held, e.v2, "0901111999", "99 Trần Phú", at)
+	// Gắn riêng đơn đổi cho chính CTV đó cũng không qua được đơn gốc đang giữ (CTV-8).
+	e.refused("gắn lại đơn đổi", affiliate.ErrInvalidTransition, e.assign(x.ID, &f.ID, e.attribution(x.ID).Version, true))
 	e.wantReview("đơn đổi", x.ID, affiliate.ReviewHeld, "buyer_total")
 	money := affiliate.Balances{Estimated: orderCommission + 7_200, Pending: orderCommission}
 	e.wantMoney("đơn đổi", f.ID, money, 4)

@@ -194,6 +194,10 @@ func (e *orderViewEnv) refSeed() map[orderRefKind]uuid.UUID {
 			SELECT $1, $2, $3, a.id, 'staff', 'last_click', 7, now(), now(), now() FROM a RETURNING id`,
 			e.shop.Tenant, e.shop.Seller, orderID).Scan(&attribution)
 	})
+	e.staff.ExecSQL(e.t, e.shop.Tenant, `INSERT INTO affiliate.change_requests
+			(tenant_id, kind, affiliate_id, order_id, attribution_version, reason, requested_by, requested_at)
+		SELECT tenant_id, 'attribution', affiliate_id, order_id, version, 'khách nói CTV này giới thiệu', $2, now()
+		FROM affiliate.affiliate_attributions WHERE id = $1`, attribution, e.seller)
 	refund = e.refund(orderID, 50000)
 	out[refShipment], out[refShipWork], out[refRequest], out[refRefund], out[refAffiliate] = shipment, task, request, refund, attribution
 	return out
@@ -249,6 +253,7 @@ func TestOrderView_ListsHideOthers(t *testing.T) {
 	seeded := map[string]bool{
 		"listOrders": true, "listReturns": true, "listOrderRequests": true, "listCallbackTasks": true, "listStockMoves": true,
 		"listStockMoveLines": true, "listAffiliateAttributions": true, "listCustomerPurchases": true,
+		"listAffiliateChangeRequests": true,
 	}
 	lists := orderLists(t, seeded)
 	leak := func(rt Route) string {
@@ -353,6 +358,24 @@ func TestOrderView_Refunds(t *testing.T) {
 		expect(t, "đơn người khác "+path, e.as(viewSeller, http.MethodPost, list+"/"+other.String()+path, body), http.StatusForbidden, "forbidden")
 	}
 	mustOK(t, "chi hoàn đơn mình", e.as(viewSeller, http.MethodPost, list+"/"+mine.String()+"/payments", `{"amount":1000}`), http.StatusOK)
+}
+
+// Đề nghị đổi CTV của đơn ngoài phạm vi, gọi thẳng theo mã đề nghị: quyết, hủy đều 403, đề nghị không đổi.
+func TestOrderView_ChangeRequest(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	e.refSeed()
+	var id uuid.UUID
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), "SELECT id FROM affiliate.change_requests").Scan(&id)
+	})
+	e.limit(identity.ViewLimits{OwnOrders: true, OpenOtherOrders: true})
+	for path, body := range map[string]string{"/decide": `{"decision":"approve","version":1}`, "/cancel": `{"version":1}`} {
+		expect(t, path, e.as(viewSeller, http.MethodPost, "/api/v1/affiliate-change-requests/"+id.String()+path, body), http.StatusForbidden, "forbidden")
+	}
+	if n := e.count("SELECT count(*) FROM affiliate.change_requests WHERE status = 'open'"); n != 1 {
+		t.Fatal("đề nghị bị đổi")
+	}
 }
 
 // Mọi route nhận mã đơn, vận đơn, phiếu trả, yêu cầu, việc gọi lại: đối tượng của đơn ngoài phạm vi → 403 forbidden, thân

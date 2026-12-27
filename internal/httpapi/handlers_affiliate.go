@@ -490,7 +490,11 @@ func (h *handler) RevealAffiliatePayoutProfile(ctx context.Context, params gen.R
 func (h *handler) VerifyAffiliatePayoutProfile(ctx context.Context, req *gen.VerifyProfileRequest, params gen.VerifyAffiliatePayoutProfileParams,
 ) (gen.VerifyAffiliatePayoutProfileRes, error) {
 	out, err := h.affiliateWrite(ctx, http.StatusOK, "duyệt hồ sơ nhận tiền", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (any, error) {
-		p, err := w.VerifyProfile(ctx, tx, params.ID, req.Version, req.Reason.Or(""), affActor(u), h.now())
+		a, err := ownerActor(ctx, tx, u)
+		if err != nil {
+			return nil, err
+		}
+		p, err := w.VerifyProfile(ctx, tx, params.ID, req.Version, req.Reason.Or(""), a, h.now())
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của affiliate
 		}

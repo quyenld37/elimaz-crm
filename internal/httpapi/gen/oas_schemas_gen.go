@@ -1299,6 +1299,401 @@ func (s *AffiliateBalances) SetTaxWithheld(val Money) {
 
 func (*AffiliateBalances) createAffiliateAdjustmentRes() {}
 
+// Ref: #/components/schemas/AffiliateChangeRequest
+type AffiliateChangeRequest struct {
+	ID            uuid.UUID                    `json:"id"`
+	Kind          AffiliateChangeRequestKind   `json:"kind"`
+	Status        AffiliateChangeRequestStatus `json:"status"`
+	AffiliateId   uuid.UUID                    `json:"affiliateId"`
+	AffiliateCode OptString                    `json:"affiliateCode"`
+	AffiliateName string                       `json:"affiliateName"`
+	// Chỉ có ở attribution.
+	OrderId OptUUID `json:"orderId"`
+	// Không có khi đơn đã xóa.
+	OrderCode OptString `json:"orderCode"`
+	// CTV của đơn lúc đề nghị; không có khi đơn chưa gắn ai.
+	CurrentAffiliateId   OptUUID     `json:"currentAffiliateId"`
+	CurrentAffiliateCode OptString   `json:"currentAffiliateCode"`
+	CurrentAffiliateName OptString   `json:"currentAffiliateName"`
+	Amount               OptMoney    `json:"amount"`
+	Reason               string      `json:"reason"`
+	RequestedBy          uuid.UUID   `json:"requestedBy"`
+	RequestedByName      string      `json:"requestedByName"`
+	RequestedAt          time.Time   `json:"requestedAt"`
+	DecidedBy            OptUUID     `json:"decidedBy"`
+	DecidedByName        OptString   `json:"decidedByName"`
+	DecidedAt            OptDateTime `json:"decidedAt"`
+	DecisionNote         OptString   `json:"decisionNote"`
+	// Người đang xem có quyền quyết đề nghị này: đang mở, không phải của mình,
+	// đủ quyền theo loại. Đơn đã giao thì lúc duyệt còn cần
+	// affiliate.attribution.override.
+	CanDecide bool `json:"canDecide"`
+	// Chỉ có ở attribution đang mở. Người mua đã tới mốc tiền cần xem lại; duyệt
+	// là đã xem.
+	OverThreshold OptBool `json:"overThreshold"`
+	Version       int64   `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *AffiliateChangeRequest) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *AffiliateChangeRequest) GetKind() AffiliateChangeRequestKind {
+	return s.Kind
+}
+
+// GetStatus returns the value of Status.
+func (s *AffiliateChangeRequest) GetStatus() AffiliateChangeRequestStatus {
+	return s.Status
+}
+
+// GetAffiliateId returns the value of AffiliateId.
+func (s *AffiliateChangeRequest) GetAffiliateId() uuid.UUID {
+	return s.AffiliateId
+}
+
+// GetAffiliateCode returns the value of AffiliateCode.
+func (s *AffiliateChangeRequest) GetAffiliateCode() OptString {
+	return s.AffiliateCode
+}
+
+// GetAffiliateName returns the value of AffiliateName.
+func (s *AffiliateChangeRequest) GetAffiliateName() string {
+	return s.AffiliateName
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *AffiliateChangeRequest) GetOrderId() OptUUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *AffiliateChangeRequest) GetOrderCode() OptString {
+	return s.OrderCode
+}
+
+// GetCurrentAffiliateId returns the value of CurrentAffiliateId.
+func (s *AffiliateChangeRequest) GetCurrentAffiliateId() OptUUID {
+	return s.CurrentAffiliateId
+}
+
+// GetCurrentAffiliateCode returns the value of CurrentAffiliateCode.
+func (s *AffiliateChangeRequest) GetCurrentAffiliateCode() OptString {
+	return s.CurrentAffiliateCode
+}
+
+// GetCurrentAffiliateName returns the value of CurrentAffiliateName.
+func (s *AffiliateChangeRequest) GetCurrentAffiliateName() OptString {
+	return s.CurrentAffiliateName
+}
+
+// GetAmount returns the value of Amount.
+func (s *AffiliateChangeRequest) GetAmount() OptMoney {
+	return s.Amount
+}
+
+// GetReason returns the value of Reason.
+func (s *AffiliateChangeRequest) GetReason() string {
+	return s.Reason
+}
+
+// GetRequestedBy returns the value of RequestedBy.
+func (s *AffiliateChangeRequest) GetRequestedBy() uuid.UUID {
+	return s.RequestedBy
+}
+
+// GetRequestedByName returns the value of RequestedByName.
+func (s *AffiliateChangeRequest) GetRequestedByName() string {
+	return s.RequestedByName
+}
+
+// GetRequestedAt returns the value of RequestedAt.
+func (s *AffiliateChangeRequest) GetRequestedAt() time.Time {
+	return s.RequestedAt
+}
+
+// GetDecidedBy returns the value of DecidedBy.
+func (s *AffiliateChangeRequest) GetDecidedBy() OptUUID {
+	return s.DecidedBy
+}
+
+// GetDecidedByName returns the value of DecidedByName.
+func (s *AffiliateChangeRequest) GetDecidedByName() OptString {
+	return s.DecidedByName
+}
+
+// GetDecidedAt returns the value of DecidedAt.
+func (s *AffiliateChangeRequest) GetDecidedAt() OptDateTime {
+	return s.DecidedAt
+}
+
+// GetDecisionNote returns the value of DecisionNote.
+func (s *AffiliateChangeRequest) GetDecisionNote() OptString {
+	return s.DecisionNote
+}
+
+// GetCanDecide returns the value of CanDecide.
+func (s *AffiliateChangeRequest) GetCanDecide() bool {
+	return s.CanDecide
+}
+
+// GetOverThreshold returns the value of OverThreshold.
+func (s *AffiliateChangeRequest) GetOverThreshold() OptBool {
+	return s.OverThreshold
+}
+
+// GetVersion returns the value of Version.
+func (s *AffiliateChangeRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *AffiliateChangeRequest) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *AffiliateChangeRequest) SetKind(val AffiliateChangeRequestKind) {
+	s.Kind = val
+}
+
+// SetStatus sets the value of Status.
+func (s *AffiliateChangeRequest) SetStatus(val AffiliateChangeRequestStatus) {
+	s.Status = val
+}
+
+// SetAffiliateId sets the value of AffiliateId.
+func (s *AffiliateChangeRequest) SetAffiliateId(val uuid.UUID) {
+	s.AffiliateId = val
+}
+
+// SetAffiliateCode sets the value of AffiliateCode.
+func (s *AffiliateChangeRequest) SetAffiliateCode(val OptString) {
+	s.AffiliateCode = val
+}
+
+// SetAffiliateName sets the value of AffiliateName.
+func (s *AffiliateChangeRequest) SetAffiliateName(val string) {
+	s.AffiliateName = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *AffiliateChangeRequest) SetOrderId(val OptUUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *AffiliateChangeRequest) SetOrderCode(val OptString) {
+	s.OrderCode = val
+}
+
+// SetCurrentAffiliateId sets the value of CurrentAffiliateId.
+func (s *AffiliateChangeRequest) SetCurrentAffiliateId(val OptUUID) {
+	s.CurrentAffiliateId = val
+}
+
+// SetCurrentAffiliateCode sets the value of CurrentAffiliateCode.
+func (s *AffiliateChangeRequest) SetCurrentAffiliateCode(val OptString) {
+	s.CurrentAffiliateCode = val
+}
+
+// SetCurrentAffiliateName sets the value of CurrentAffiliateName.
+func (s *AffiliateChangeRequest) SetCurrentAffiliateName(val OptString) {
+	s.CurrentAffiliateName = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *AffiliateChangeRequest) SetAmount(val OptMoney) {
+	s.Amount = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AffiliateChangeRequest) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetRequestedBy sets the value of RequestedBy.
+func (s *AffiliateChangeRequest) SetRequestedBy(val uuid.UUID) {
+	s.RequestedBy = val
+}
+
+// SetRequestedByName sets the value of RequestedByName.
+func (s *AffiliateChangeRequest) SetRequestedByName(val string) {
+	s.RequestedByName = val
+}
+
+// SetRequestedAt sets the value of RequestedAt.
+func (s *AffiliateChangeRequest) SetRequestedAt(val time.Time) {
+	s.RequestedAt = val
+}
+
+// SetDecidedBy sets the value of DecidedBy.
+func (s *AffiliateChangeRequest) SetDecidedBy(val OptUUID) {
+	s.DecidedBy = val
+}
+
+// SetDecidedByName sets the value of DecidedByName.
+func (s *AffiliateChangeRequest) SetDecidedByName(val OptString) {
+	s.DecidedByName = val
+}
+
+// SetDecidedAt sets the value of DecidedAt.
+func (s *AffiliateChangeRequest) SetDecidedAt(val OptDateTime) {
+	s.DecidedAt = val
+}
+
+// SetDecisionNote sets the value of DecisionNote.
+func (s *AffiliateChangeRequest) SetDecisionNote(val OptString) {
+	s.DecisionNote = val
+}
+
+// SetCanDecide sets the value of CanDecide.
+func (s *AffiliateChangeRequest) SetCanDecide(val bool) {
+	s.CanDecide = val
+}
+
+// SetOverThreshold sets the value of OverThreshold.
+func (s *AffiliateChangeRequest) SetOverThreshold(val OptBool) {
+	s.OverThreshold = val
+}
+
+// SetVersion sets the value of Version.
+func (s *AffiliateChangeRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*AffiliateChangeRequest) cancelAffiliateChangeRequestRes() {}
+func (*AffiliateChangeRequest) createAffiliateChangeRequestRes() {}
+func (*AffiliateChangeRequest) decideAffiliateChangeRequestRes() {}
+
+// Ref: #/components/schemas/AffiliateChangeRequestKind
+type AffiliateChangeRequestKind string
+
+const (
+	AffiliateChangeRequestKindAttribution AffiliateChangeRequestKind = "attribution"
+	AffiliateChangeRequestKindAdjustment  AffiliateChangeRequestKind = "adjustment"
+)
+
+// AllValues returns all AffiliateChangeRequestKind values.
+func (AffiliateChangeRequestKind) AllValues() []AffiliateChangeRequestKind {
+	return []AffiliateChangeRequestKind{
+		AffiliateChangeRequestKindAttribution,
+		AffiliateChangeRequestKindAdjustment,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AffiliateChangeRequestKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AffiliateChangeRequestKindAttribution:
+		return []byte(s), nil
+	case AffiliateChangeRequestKindAdjustment:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AffiliateChangeRequestKind) UnmarshalText(data []byte) error {
+	switch AffiliateChangeRequestKind(data) {
+	case AffiliateChangeRequestKindAttribution:
+		*s = AffiliateChangeRequestKindAttribution
+		return nil
+	case AffiliateChangeRequestKindAdjustment:
+		*s = AffiliateChangeRequestKindAdjustment
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AffiliateChangeRequestList
+type AffiliateChangeRequestList struct {
+	Items []AffiliateChangeRequest `json:"items"`
+	Total int32                    `json:"total"`
+}
+
+// GetItems returns the value of Items.
+func (s *AffiliateChangeRequestList) GetItems() []AffiliateChangeRequest {
+	return s.Items
+}
+
+// GetTotal returns the value of Total.
+func (s *AffiliateChangeRequestList) GetTotal() int32 {
+	return s.Total
+}
+
+// SetItems sets the value of Items.
+func (s *AffiliateChangeRequestList) SetItems(val []AffiliateChangeRequest) {
+	s.Items = val
+}
+
+// SetTotal sets the value of Total.
+func (s *AffiliateChangeRequestList) SetTotal(val int32) {
+	s.Total = val
+}
+
+func (*AffiliateChangeRequestList) listAffiliateChangeRequestsRes() {}
+
+// Ref: #/components/schemas/AffiliateChangeRequestStatus
+type AffiliateChangeRequestStatus string
+
+const (
+	AffiliateChangeRequestStatusOpen      AffiliateChangeRequestStatus = "open"
+	AffiliateChangeRequestStatusApproved  AffiliateChangeRequestStatus = "approved"
+	AffiliateChangeRequestStatusRejected  AffiliateChangeRequestStatus = "rejected"
+	AffiliateChangeRequestStatusCancelled AffiliateChangeRequestStatus = "cancelled"
+)
+
+// AllValues returns all AffiliateChangeRequestStatus values.
+func (AffiliateChangeRequestStatus) AllValues() []AffiliateChangeRequestStatus {
+	return []AffiliateChangeRequestStatus{
+		AffiliateChangeRequestStatusOpen,
+		AffiliateChangeRequestStatusApproved,
+		AffiliateChangeRequestStatusRejected,
+		AffiliateChangeRequestStatusCancelled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AffiliateChangeRequestStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case AffiliateChangeRequestStatusOpen:
+		return []byte(s), nil
+	case AffiliateChangeRequestStatusApproved:
+		return []byte(s), nil
+	case AffiliateChangeRequestStatusRejected:
+		return []byte(s), nil
+	case AffiliateChangeRequestStatusCancelled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AffiliateChangeRequestStatus) UnmarshalText(data []byte) error {
+	switch AffiliateChangeRequestStatus(data) {
+	case AffiliateChangeRequestStatusOpen:
+		*s = AffiliateChangeRequestStatusOpen
+		return nil
+	case AffiliateChangeRequestStatusApproved:
+		*s = AffiliateChangeRequestStatusApproved
+		return nil
+	case AffiliateChangeRequestStatusRejected:
+		*s = AffiliateChangeRequestStatusRejected
+		return nil
+	case AffiliateChangeRequestStatusCancelled:
+		*s = AffiliateChangeRequestStatusCancelled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/AffiliateDayRow
 type AffiliateDayRow struct {
 	Day        string `json:"day"`
@@ -4408,6 +4803,159 @@ func (s *Attribution) SetVersion(val int64) {
 func (*Attribution) getAffiliateOrderAttributionRes() {}
 func (*Attribution) reviewAffiliateAttributionRes()   {}
 func (*Attribution) setAffiliateOrderAttributionRes() {}
+
+// Ref: #/components/schemas/AttributionBuyer
+type AttributionBuyer struct {
+	Total      Money                   `json:"total"`
+	HoldAmount Money                   `json:"holdAmount"`
+	HoldDays   int32                   `json:"holdDays"`
+	OrderCount int32                   `json:"orderCount"`
+	Orders     []AttributionBuyerOrder `json:"orders"`
+}
+
+// GetTotal returns the value of Total.
+func (s *AttributionBuyer) GetTotal() Money {
+	return s.Total
+}
+
+// GetHoldAmount returns the value of HoldAmount.
+func (s *AttributionBuyer) GetHoldAmount() Money {
+	return s.HoldAmount
+}
+
+// GetHoldDays returns the value of HoldDays.
+func (s *AttributionBuyer) GetHoldDays() int32 {
+	return s.HoldDays
+}
+
+// GetOrderCount returns the value of OrderCount.
+func (s *AttributionBuyer) GetOrderCount() int32 {
+	return s.OrderCount
+}
+
+// GetOrders returns the value of Orders.
+func (s *AttributionBuyer) GetOrders() []AttributionBuyerOrder {
+	return s.Orders
+}
+
+// SetTotal sets the value of Total.
+func (s *AttributionBuyer) SetTotal(val Money) {
+	s.Total = val
+}
+
+// SetHoldAmount sets the value of HoldAmount.
+func (s *AttributionBuyer) SetHoldAmount(val Money) {
+	s.HoldAmount = val
+}
+
+// SetHoldDays sets the value of HoldDays.
+func (s *AttributionBuyer) SetHoldDays(val int32) {
+	s.HoldDays = val
+}
+
+// SetOrderCount sets the value of OrderCount.
+func (s *AttributionBuyer) SetOrderCount(val int32) {
+	s.OrderCount = val
+}
+
+// SetOrders sets the value of Orders.
+func (s *AttributionBuyer) SetOrders(val []AttributionBuyerOrder) {
+	s.Orders = val
+}
+
+func (*AttributionBuyer) getAffiliateAttributionBuyerRes() {}
+
+// Ref: #/components/schemas/AttributionBuyerOrder
+type AttributionBuyerOrder struct {
+	OrderId      uuid.UUID               `json:"orderId"`
+	OrderCode    string                  `json:"orderCode"`
+	CreatedAt    time.Time               `json:"createdAt"`
+	Amount       Money                   `json:"amount"`
+	SamePhone    bool                    `json:"samePhone"`
+	SameAddress  bool                    `json:"sameAddress"`
+	ReviewStatus AttributionReviewStatus `json:"reviewStatus"`
+	IsCurrent    bool                    `json:"isCurrent"`
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *AttributionBuyerOrder) GetOrderId() uuid.UUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *AttributionBuyerOrder) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AttributionBuyerOrder) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetAmount returns the value of Amount.
+func (s *AttributionBuyerOrder) GetAmount() Money {
+	return s.Amount
+}
+
+// GetSamePhone returns the value of SamePhone.
+func (s *AttributionBuyerOrder) GetSamePhone() bool {
+	return s.SamePhone
+}
+
+// GetSameAddress returns the value of SameAddress.
+func (s *AttributionBuyerOrder) GetSameAddress() bool {
+	return s.SameAddress
+}
+
+// GetReviewStatus returns the value of ReviewStatus.
+func (s *AttributionBuyerOrder) GetReviewStatus() AttributionReviewStatus {
+	return s.ReviewStatus
+}
+
+// GetIsCurrent returns the value of IsCurrent.
+func (s *AttributionBuyerOrder) GetIsCurrent() bool {
+	return s.IsCurrent
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *AttributionBuyerOrder) SetOrderId(val uuid.UUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *AttributionBuyerOrder) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AttributionBuyerOrder) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *AttributionBuyerOrder) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetSamePhone sets the value of SamePhone.
+func (s *AttributionBuyerOrder) SetSamePhone(val bool) {
+	s.SamePhone = val
+}
+
+// SetSameAddress sets the value of SameAddress.
+func (s *AttributionBuyerOrder) SetSameAddress(val bool) {
+	s.SameAddress = val
+}
+
+// SetReviewStatus sets the value of ReviewStatus.
+func (s *AttributionBuyerOrder) SetReviewStatus(val AttributionReviewStatus) {
+	s.ReviewStatus = val
+}
+
+// SetIsCurrent sets the value of IsCurrent.
+func (s *AttributionBuyerOrder) SetIsCurrent(val bool) {
+	s.IsCurrent = val
+}
 
 // Ref: #/components/schemas/AttributionList
 type AttributionList struct {
@@ -17357,6 +17905,78 @@ func (s *CouponTemplate) SetMaxUses(val OptInt32) {
 	s.MaxUses = val
 }
 
+// Ref: #/components/schemas/CreateAffiliateChangeRequest
+type CreateAffiliateChangeRequest struct {
+	Kind        AffiliateChangeRequestKind `json:"kind"`
+	AffiliateId uuid.UUID                  `json:"affiliateId"`
+	// Bắt buộc với attribution, không gửi với adjustment.
+	OrderId OptUUID `json:"orderId"`
+	// Version của ghi nhận đang xem; bỏ trống khi đơn chưa gắn CTV.
+	AttributionVersion OptInt64 `json:"attributionVersion"`
+	Amount             OptMoney `json:"amount"`
+	Reason             string   `json:"reason"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CreateAffiliateChangeRequest) GetKind() AffiliateChangeRequestKind {
+	return s.Kind
+}
+
+// GetAffiliateId returns the value of AffiliateId.
+func (s *CreateAffiliateChangeRequest) GetAffiliateId() uuid.UUID {
+	return s.AffiliateId
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *CreateAffiliateChangeRequest) GetOrderId() OptUUID {
+	return s.OrderId
+}
+
+// GetAttributionVersion returns the value of AttributionVersion.
+func (s *CreateAffiliateChangeRequest) GetAttributionVersion() OptInt64 {
+	return s.AttributionVersion
+}
+
+// GetAmount returns the value of Amount.
+func (s *CreateAffiliateChangeRequest) GetAmount() OptMoney {
+	return s.Amount
+}
+
+// GetReason returns the value of Reason.
+func (s *CreateAffiliateChangeRequest) GetReason() string {
+	return s.Reason
+}
+
+// SetKind sets the value of Kind.
+func (s *CreateAffiliateChangeRequest) SetKind(val AffiliateChangeRequestKind) {
+	s.Kind = val
+}
+
+// SetAffiliateId sets the value of AffiliateId.
+func (s *CreateAffiliateChangeRequest) SetAffiliateId(val uuid.UUID) {
+	s.AffiliateId = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *CreateAffiliateChangeRequest) SetOrderId(val OptUUID) {
+	s.OrderId = val
+}
+
+// SetAttributionVersion sets the value of AttributionVersion.
+func (s *CreateAffiliateChangeRequest) SetAttributionVersion(val OptInt64) {
+	s.AttributionVersion = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *CreateAffiliateChangeRequest) SetAmount(val OptMoney) {
+	s.Amount = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CreateAffiliateChangeRequest) SetReason(val string) {
+	s.Reason = val
+}
+
 // Ref: #/components/schemas/CreateAttributeRequest
 type CreateAttributeRequest struct {
 	Code     ClassCode   `json:"code"`
@@ -21990,6 +22610,85 @@ func (s *CustomerTagRule) SetVersion(val int64) {
 func (*CustomerTagRule) getCustomerTagRuleRes() {}
 func (*CustomerTagRule) putCustomerTagRuleRes() {}
 
+// Ref: #/components/schemas/DecideAffiliateChangeRequest
+type DecideAffiliateChangeRequest struct {
+	Decision DecideAffiliateChangeRequestDecision `json:"decision"`
+	// Từ chối thì bắt buộc, ít nhất 10 ký tự.
+	Note    OptString `json:"note"`
+	Version int64     `json:"version"`
+}
+
+// GetDecision returns the value of Decision.
+func (s *DecideAffiliateChangeRequest) GetDecision() DecideAffiliateChangeRequestDecision {
+	return s.Decision
+}
+
+// GetNote returns the value of Note.
+func (s *DecideAffiliateChangeRequest) GetNote() OptString {
+	return s.Note
+}
+
+// GetVersion returns the value of Version.
+func (s *DecideAffiliateChangeRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetDecision sets the value of Decision.
+func (s *DecideAffiliateChangeRequest) SetDecision(val DecideAffiliateChangeRequestDecision) {
+	s.Decision = val
+}
+
+// SetNote sets the value of Note.
+func (s *DecideAffiliateChangeRequest) SetNote(val OptString) {
+	s.Note = val
+}
+
+// SetVersion sets the value of Version.
+func (s *DecideAffiliateChangeRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+type DecideAffiliateChangeRequestDecision string
+
+const (
+	DecideAffiliateChangeRequestDecisionApprove DecideAffiliateChangeRequestDecision = "approve"
+	DecideAffiliateChangeRequestDecisionReject  DecideAffiliateChangeRequestDecision = "reject"
+)
+
+// AllValues returns all DecideAffiliateChangeRequestDecision values.
+func (DecideAffiliateChangeRequestDecision) AllValues() []DecideAffiliateChangeRequestDecision {
+	return []DecideAffiliateChangeRequestDecision{
+		DecideAffiliateChangeRequestDecisionApprove,
+		DecideAffiliateChangeRequestDecisionReject,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DecideAffiliateChangeRequestDecision) MarshalText() ([]byte, error) {
+	switch s {
+	case DecideAffiliateChangeRequestDecisionApprove:
+		return []byte(s), nil
+	case DecideAffiliateChangeRequestDecisionReject:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DecideAffiliateChangeRequestDecision) UnmarshalText(data []byte) error {
+	switch DecideAffiliateChangeRequestDecision(data) {
+	case DecideAffiliateChangeRequestDecisionApprove:
+		*s = DecideAffiliateChangeRequestDecisionApprove
+		return nil
+	case DecideAffiliateChangeRequestDecisionReject:
+		*s = DecideAffiliateChangeRequestDecisionReject
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/DecideLaunchRunRequest
 type DecideLaunchRunRequest struct {
 	Decision DecideLaunchRunRequestDecision `json:"decision"`
@@ -23767,6 +24466,7 @@ func (*ErrorStatusCode) archiveRoleRes()                    {}
 func (*ErrorStatusCode) assignCallbackTaskRes()             {}
 func (*ErrorStatusCode) assignConversationRes()             {}
 func (*ErrorStatusCode) attachProductImageRes()             {}
+func (*ErrorStatusCode) cancelAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) cancelAffiliatePayoutRunRes()       {}
 func (*ErrorStatusCode) cancelOrderRes()                    {}
 func (*ErrorStatusCode) cancelReminderRes()                 {}
@@ -23814,6 +24514,7 @@ func (*ErrorStatusCode) countPromotionProgramsRes()         {}
 func (*ErrorStatusCode) countRefundObligationsRes()         {}
 func (*ErrorStatusCode) countWebCampaignsRes()              {}
 func (*ErrorStatusCode) createAffiliateAdjustmentRes()      {}
+func (*ErrorStatusCode) createAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) createAffiliateCommissionRuleRes()  {}
 func (*ErrorStatusCode) createAffiliatePayoutRunRes()       {}
 func (*ErrorStatusCode) createAffiliateRes()                {}
@@ -23855,6 +24556,7 @@ func (*ErrorStatusCode) createTagRes()                      {}
 func (*ErrorStatusCode) createTrafficSourceRes()            {}
 func (*ErrorStatusCode) createUploadRes()                   {}
 func (*ErrorStatusCode) createWebCampaignRes()              {}
+func (*ErrorStatusCode) decideAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) decideLaunchRunRes()                {}
 func (*ErrorStatusCode) deleteAttributeRes()                {}
 func (*ErrorStatusCode) deleteAttributeValueRes()           {}
@@ -23886,6 +24588,7 @@ func (*ErrorStatusCode) exportBirthdayCustomersRes()        {}
 func (*ErrorStatusCode) finishLaunchStepRes()               {}
 func (*ErrorStatusCode) flashSaleLiveRes()                  {}
 func (*ErrorStatusCode) getAddressFeeEstimateRes()          {}
+func (*ErrorStatusCode) getAffiliateAttributionBuyerRes()   {}
 func (*ErrorStatusCode) getAffiliateCommissionRes()         {}
 func (*ErrorStatusCode) getAffiliateLedgerRes()             {}
 func (*ErrorStatusCode) getAffiliateOrderAttributionRes()   {}
@@ -23989,6 +24692,7 @@ func (*ErrorStatusCode) importCodStatementRes()             {}
 func (*ErrorStatusCode) incrementStocktakeLineRes()         {}
 func (*ErrorStatusCode) listAdminUnitsRes()                 {}
 func (*ErrorStatusCode) listAffiliateAttributionsRes()      {}
+func (*ErrorStatusCode) listAffiliateChangeRequestsRes()    {}
 func (*ErrorStatusCode) listAffiliateCommissionRulesRes()   {}
 func (*ErrorStatusCode) listAffiliateCommissionsRes()       {}
 func (*ErrorStatusCode) listAffiliatePayoutRunsRes()        {}
@@ -36218,6 +36922,98 @@ func (o OptAddressPatch) Get() (v AddressPatch, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptAddressPatch) Or(d AddressPatch) AddressPatch {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAffiliateChangeRequestKind returns new OptAffiliateChangeRequestKind with value set to v.
+func NewOptAffiliateChangeRequestKind(v AffiliateChangeRequestKind) OptAffiliateChangeRequestKind {
+	return OptAffiliateChangeRequestKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAffiliateChangeRequestKind is optional AffiliateChangeRequestKind.
+type OptAffiliateChangeRequestKind struct {
+	Value AffiliateChangeRequestKind
+	Set   bool
+}
+
+// IsSet returns true if OptAffiliateChangeRequestKind was set.
+func (o OptAffiliateChangeRequestKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAffiliateChangeRequestKind) Reset() {
+	var v AffiliateChangeRequestKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAffiliateChangeRequestKind) SetTo(v AffiliateChangeRequestKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAffiliateChangeRequestKind) Get() (v AffiliateChangeRequestKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAffiliateChangeRequestKind) Or(d AffiliateChangeRequestKind) AffiliateChangeRequestKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAffiliateChangeRequestStatus returns new OptAffiliateChangeRequestStatus with value set to v.
+func NewOptAffiliateChangeRequestStatus(v AffiliateChangeRequestStatus) OptAffiliateChangeRequestStatus {
+	return OptAffiliateChangeRequestStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAffiliateChangeRequestStatus is optional AffiliateChangeRequestStatus.
+type OptAffiliateChangeRequestStatus struct {
+	Value AffiliateChangeRequestStatus
+	Set   bool
+}
+
+// IsSet returns true if OptAffiliateChangeRequestStatus was set.
+func (o OptAffiliateChangeRequestStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAffiliateChangeRequestStatus) Reset() {
+	var v AffiliateChangeRequestStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAffiliateChangeRequestStatus) SetTo(v AffiliateChangeRequestStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAffiliateChangeRequestStatus) Get() (v AffiliateChangeRequestStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAffiliateChangeRequestStatus) Or(d AffiliateChangeRequestStatus) AffiliateChangeRequestStatus {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -51390,6 +52186,15 @@ type Payout struct {
 	FailedReason   string       `json:"failedReason"`
 	Version        int64        `json:"version"`
 	BankName       OptString    `json:"bankName"`
+	// Số đơn có dòng sổ trong khoản.
+	OrderCount int32 `json:"orderCount"`
+	// Số người nhận của các đơn đó; trùng SĐT hoặc trùng địa chỉ là một
+	// người.
+	RecipientCount int32 `json:"recipientCount"`
+	// Số đơn do nhân viên gắn CTV.
+	StaffAssignedCount int32 `json:"staffAssignedCount"`
+	// Số đơn có người bấm cho tính hay duyệt gắn CTV.
+	ReleasedCount int32 `json:"releasedCount"`
 	// 4 số cuối tài khoản nhận (chỉ có ở chi tiết kỳ).
 	AccountLast4  OptString `json:"accountLast4"`
 	AccountHolder OptString `json:"accountHolder"`
@@ -51483,6 +52288,26 @@ func (s *Payout) GetVersion() int64 {
 // GetBankName returns the value of BankName.
 func (s *Payout) GetBankName() OptString {
 	return s.BankName
+}
+
+// GetOrderCount returns the value of OrderCount.
+func (s *Payout) GetOrderCount() int32 {
+	return s.OrderCount
+}
+
+// GetRecipientCount returns the value of RecipientCount.
+func (s *Payout) GetRecipientCount() int32 {
+	return s.RecipientCount
+}
+
+// GetStaffAssignedCount returns the value of StaffAssignedCount.
+func (s *Payout) GetStaffAssignedCount() int32 {
+	return s.StaffAssignedCount
+}
+
+// GetReleasedCount returns the value of ReleasedCount.
+func (s *Payout) GetReleasedCount() int32 {
+	return s.ReleasedCount
 }
 
 // GetAccountLast4 returns the value of AccountLast4.
@@ -51583,6 +52408,26 @@ func (s *Payout) SetVersion(val int64) {
 // SetBankName sets the value of BankName.
 func (s *Payout) SetBankName(val OptString) {
 	s.BankName = val
+}
+
+// SetOrderCount sets the value of OrderCount.
+func (s *Payout) SetOrderCount(val int32) {
+	s.OrderCount = val
+}
+
+// SetRecipientCount sets the value of RecipientCount.
+func (s *Payout) SetRecipientCount(val int32) {
+	s.RecipientCount = val
+}
+
+// SetStaffAssignedCount sets the value of StaffAssignedCount.
+func (s *Payout) SetStaffAssignedCount(val int32) {
+	s.StaffAssignedCount = val
+}
+
+// SetReleasedCount sets the value of ReleasedCount.
+func (s *Payout) SetReleasedCount(val int32) {
+	s.ReleasedCount = val
 }
 
 // SetAccountLast4 sets the value of AccountLast4.

@@ -250,11 +250,12 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `reporting.launch.decide` | toàn shop | M7 | owner | Tạo lượt chạy đêm mở, quyết đi/dừng, mở bán, đóng theo dõi; chỉ người quyết của lượt chạy (Q25; Task 260, 270, 271) |
 | `affiliate.read` | none | CTV | owner, accounting, store_manager, director | Xem CTV, hoa hồng, kỳ chi, báo cáo CTV (không thấy SĐT, số tài khoản) |
 | `affiliate.manage` | none | CTV | owner, store_manager, director | Tạo, sửa, xác thực, duyệt, tạm dừng, đóng CTV; đổi mã; nhập hồ sơ nhận tiền |
-| `affiliate.attribution.manage` | none | CTV | owner, store_manager, director | Xử lý đơn tạm giữ; gắn, đổi CTV của đơn chưa giao |
+| `affiliate.attribution.manage` | none | CTV | owner, store_manager, director | Không tính đơn tạm giữ; đề nghị gắn, đổi CTV, bỏ CTV của đơn chưa giao |
 | `affiliate.attribution.override` | toàn shop | CTV | owner, store_manager, director | Đổi CTV của đơn đã giao, hủy hay hoàn |
+| `affiliate.attribution.release` | toàn shop | CTV | owner | Cho tính đơn tạm giữ; duyệt, từ chối đề nghị gắn, đổi CTV của người khác |
 | `affiliate.rules.manage` | toàn shop | CTV | owner, store_manager, director | Soạn quy tắc hoa hồng (nháp) |
 | `affiliate.rules.approve` | toàn shop | CTV | owner, store_manager, director | Duyệt, ngừng quy tắc hoa hồng |
-| `affiliate.adjust` | toàn shop | CTV | owner, store_manager, director | Ghi bút toán điều chỉnh hoa hồng có lý do |
+| `affiliate.adjust` | toàn shop | CTV | owner, store_manager, director | Ghi bút toán trừ, đề nghị cộng số dư CTV, có lý do |
 | `affiliate.payout.prepare` | toàn shop | CTV | owner, accounting, director | Lập, làm mới, hủy kỳ chi |
 | `affiliate.payout.approve` | toàn shop | CTV | owner, director | Duyệt kỳ chi, xuất bảng chuyển khoản, ghi đã trả hay lỗi, duyệt hồ sơ nhận tiền |
 | `affiliate.payout_profile.read` | toàn shop | CTV | owner, store_manager, director | Xem số định danh, số tài khoản đầy đủ (mỗi lần ghi nhật ký) |

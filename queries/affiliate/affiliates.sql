@@ -178,10 +178,10 @@ WHERE p.affiliate_id = @affiliate_id;
 INSERT INTO affiliate.affiliate_payout_profiles AS p
     (tenant_id, affiliate_id, id_number_enc, id_number_kid, id_number_last4, tax_code_enc, tax_code_kid, tax_code_last4,
      tax_commitment, bank_bin, bank_name, bank_account_enc, bank_account_kid, bank_account_last4, account_holder,
-     holder_matches, updated_at)
+     holder_matches, updated_at, entered_by)
 VALUES (current_setting('app.tenant_id')::uuid, @affiliate_id, @id_number_enc, @id_number_kid, @id_number_last4,
         @tax_code_enc, @tax_code_kid, @tax_code_last4, @tax_commitment, @bank_bin, @bank_name, @bank_account_enc,
-        @bank_account_kid, @bank_account_last4, @account_holder, @holder_matches, @now)
+        @bank_account_kid, @bank_account_last4, @account_holder, @holder_matches, @now, sqlc.narg(entered_by)::uuid)
 ON CONFLICT (tenant_id, affiliate_id) DO UPDATE
 SET id_number_enc      = excluded.id_number_enc,
     id_number_kid      = excluded.id_number_kid,
@@ -201,6 +201,7 @@ SET id_number_enc      = excluded.id_number_enc,
     verified_by        = NULL,
     approve_note       = '',
     updated_at         = excluded.updated_at,
+    entered_by         = excluded.entered_by,
     version            = p.version + 1
 RETURNING *;
 

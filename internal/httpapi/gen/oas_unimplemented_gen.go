@@ -251,6 +251,15 @@ func (UnimplementedHandler) AttachProductImage(ctx context.Context, req *AttachP
 	return r, ht.ErrNotImplemented
 }
 
+// CancelAffiliateChangeRequest implements cancelAffiliateChangeRequest operation.
+//
+// Hủy đề nghị đang mở; chỉ người đề nghị hay Chủ shop.
+//
+// POST /api/v1/affiliate-change-requests/{id}/cancel
+func (UnimplementedHandler) CancelAffiliateChangeRequest(ctx context.Context, req *AffiliateVersionRequest, params CancelAffiliateChangeRequestParams) (r CancelAffiliateChangeRequestRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CancelAffiliatePayoutRun implements cancelAffiliatePayoutRun operation.
 //
 // Hủy kỳ chưa có khoản nào đã trả.
@@ -722,10 +731,24 @@ func (UnimplementedHandler) CreateAffiliate(ctx context.Context, req *AffiliateI
 
 // CreateAffiliateAdjustment implements createAffiliateAdjustment operation.
 //
-// Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do.
+// Số dương chỉ Chủ shop ghi ngay được; người khác → 409 approval_required, tạo
+// đề nghị ở createAffiliateChangeRequest. Số âm ghi ngay.
 //
 // POST /api/v1/affiliates/{id}/adjustments
 func (UnimplementedHandler) CreateAffiliateAdjustment(ctx context.Context, req *AdjustmentRequest, params CreateAffiliateAdjustmentParams) (r CreateAffiliateAdjustmentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateAffiliateChangeRequest implements createAffiliateChangeRequest operation.
+//
+// Đề nghị của Chủ shop có hiệu lực ngay, trả status approved. attribution cần
+// affiliate.attribution.manage, adjustment cần affiliate.adjust, amount từ 1 tới 50 triệu.
+// Người mua là CTV → 422 affiliate_buyer, kể cả với Chủ shop; đơn đang có đề
+// nghị mở → 409 request_open; attributionVersion khác ghi nhận hiện tại → 409
+// version_conflict.
+//
+// POST /api/v1/affiliate-change-requests
+func (UnimplementedHandler) CreateAffiliateChangeRequest(ctx context.Context, req *CreateAffiliateChangeRequest, params CreateAffiliateChangeRequestParams) (r CreateAffiliateChangeRequestRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1143,6 +1166,19 @@ func (UnimplementedHandler) CreateWebCampaign(ctx context.Context, req *WebCampa
 	return r, ht.ErrNotImplemented
 }
 
+// DecideAffiliateChangeRequest implements decideAffiliateChangeRequest operation.
+//
+// Attribution cần affiliate.attribution.release (đơn đã giao, hủy, hoàn thì duyệt cần
+// thêm affiliate.attribution.override); adjustment cần affiliate.payout.approve. Duyệt thì
+// kiểm lại từ đầu rồi ghi trong cùng transaction. Tự quyết đề nghị của mình
+// → 403 self_approval; ghi nhận đã đổi từ lúc đề nghị → 409 version_conflict; CTV
+// không còn hoạt động, đơn đã xóa hay đề nghị đã đóng → 422 invalid_transition.
+//
+// POST /api/v1/affiliate-change-requests/{id}/decide
+func (UnimplementedHandler) DecideAffiliateChangeRequest(ctx context.Context, req *DecideAffiliateChangeRequest, params DecideAffiliateChangeRequestParams) (r DecideAffiliateChangeRequestRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // DecideLaunchRun implements decideLaunchRun operation.
 //
 // Không phải người quyết của lượt → 403 not_decider (dù có quyền); lượt đã
@@ -1467,6 +1503,17 @@ func (UnimplementedHandler) GetAddressFeeEstimate(ctx context.Context, params Ge
 //
 // GET /api/v1/affiliates/{id}
 func (UnimplementedHandler) GetAffiliate(ctx context.Context, params GetAffiliateParams) (r GetAffiliateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAffiliateAttributionBuyer implements getAffiliateAttributionBuyer operation.
+//
+// Total, orderCount tính mọi đơn máy đã cộng (không phí giao, trừ hàng đã trả);
+// orders chỉ có đơn người gọi được xem, mới nhất trước, tối đa 50. Không có
+// SĐT, địa chỉ.
+//
+// GET /api/v1/affiliate-attributions/buyer/{id}
+func (UnimplementedHandler) GetAffiliateAttributionBuyer(ctx context.Context, params GetAffiliateAttributionBuyerParams) (r GetAffiliateAttributionBuyerRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2505,6 +2552,16 @@ func (UnimplementedHandler) ListAdminUnits(ctx context.Context, params ListAdmin
 //
 // GET /api/v1/affiliate-attributions
 func (UnimplementedHandler) ListAffiliateAttributions(ctx context.Context, params ListAffiliateAttributionsParams) (r ListAffiliateAttributionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAffiliateChangeRequests implements listAffiliateChangeRequests operation.
+//
+// Trang sau: before là id dòng cuối trang trước. Đề nghị của đơn đã xóa hay ngoài
+// giới hạn xem đơn không hiện.
+//
+// GET /api/v1/affiliate-change-requests
+func (UnimplementedHandler) ListAffiliateChangeRequests(ctx context.Context, params ListAffiliateChangeRequestsParams) (r ListAffiliateChangeRequestsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4231,7 +4288,7 @@ func (UnimplementedHandler) RevealAffiliatePayoutProfile(ctx context.Context, pa
 
 // ReviewAffiliateAttribution implements reviewAffiliateAttribution operation.
 //
-// Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do).
+// Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.
 //
 // POST /api/v1/affiliate-attributions/{id}/review
 func (UnimplementedHandler) ReviewAffiliateAttribution(ctx context.Context, req *ReviewAttributionRequest, params ReviewAffiliateAttributionParams) (r ReviewAffiliateAttributionRes, _ error) {
@@ -4409,8 +4466,9 @@ func (UnimplementedHandler) SendPrivateReply(ctx context.Context, req *SendPriva
 
 // SetAffiliateOrderAttribution implements setAffiliateOrderAttribution operation.
 //
-// Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm
-// affiliate.attribution.override.
+// Gắn, đổi CTV (có affiliateId) chỉ Chủ shop làm ngay được; người khác → 409
+// approval_required, tạo đề nghị ở createAffiliateChangeRequest. Bỏ CTV thì ai có quyền
+// cũng làm được.
 //
 // PUT /api/v1/affiliate-attributions/by-order/{orderId}
 func (UnimplementedHandler) SetAffiliateOrderAttribution(ctx context.Context, req *SetAttributionRequest, params SetAffiliateOrderAttributionParams) (r SetAffiliateOrderAttributionRes, _ error) {

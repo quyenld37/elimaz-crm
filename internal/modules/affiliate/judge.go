@@ -41,11 +41,10 @@ type judgement struct {
 
 // judge xét đơn o nếu ghi cho CTV affiliateID theo cách source; o chưa cần có ghi nhận. Chỉ đọc.
 func judge(ctx context.Context, q *store.Queries, s Settings, o store.GetOrderRow, affiliateID uuid.UUID, source string) (judgement, error) {
-	b, err := q.BuyerFacts(ctx, store.BuyerFactsParams{CustomerID: o.CustomerID, OrderID: o.ID})
+	b, address, err := buyerFacts(ctx, q, o)
 	if err != nil {
-		return judgement{}, fmt.Errorf("đọc người nhận của đơn: %w", err)
+		return judgement{}, err
 	}
-	address := textnorm.AddressKey(b.ProvinceCode, b.WardCode, b.Street)
 	key := sha256.Sum256([]byte(strings.Join([]string{b.RootID.String(), o.ShipPhone, address}, "\n")))
 	j := judgement{status: ReviewOK, key: key[:]}
 	if j.total, err = buyerTotal(ctx, q, s, o, affiliateID, b, address); err != nil {
@@ -72,6 +71,14 @@ func judge(ctx context.Context, q *store.Queries, s Settings, o store.GetOrderRo
 	return j, nil
 }
 
+// buyerFacts đọc khách gốc, địa chỉ nhận của đơn o và khóa so địa chỉ (rỗng: không so).
+func buyerFacts(ctx context.Context, q *store.Queries, o store.GetOrderRow) (b store.BuyerFactsRow, address string, err error) {
+	if b, err = q.BuyerFacts(ctx, store.BuyerFactsParams{CustomerID: o.CustomerID, OrderID: o.ID}); err != nil {
+		return b, "", fmt.Errorf("đọc người nhận của đơn: %w", err)
+	}
+	return b, textnorm.AddressKey(b.ProvinceCode, b.WardCode, b.Street), nil
+}
+
 // buyerAsAffiliate trả lý do khi người mua là CTV: chính CTV của đơn, hay CTV khác đã được duyệt trước lúc đặt đơn và đang
 // hoạt động hoặc tạm dừng. Rỗng: người mua không phải CTV.
 func buyerAsAffiliate(ctx context.Context, q *store.Queries, o store.GetOrderRow, affiliateID, root uuid.UUID) (string, error) {
@@ -91,24 +98,43 @@ func buyerAsAffiliate(ctx context.Context, q *store.Queries, o store.GetOrderRow
 	return reason, nil
 }
 
-// buyerTotal cộng tiền hàng các đơn của người nhận (cùng SĐT hoặc cùng khóa địa chỉ) qua CTV trong BuyerHoldDays ngày tới
-// lúc đặt đơn o, gồm đơn o.
+// buyerTotal cộng tiền hàng các đơn của người nhận (buyerOrders).
 func buyerTotal(ctx context.Context, q *store.Queries, s Settings, o store.GetOrderRow, affiliateID uuid.UUID, b store.BuyerFactsRow, address string) (int64, error) {
+	rows, err := buyerOrders(ctx, q, s, o, affiliateID, b, address)
+	var total int64
+	for _, r := range rows {
+		total += r.Goods
+	}
+	return total, err
+}
+
+// buyerOrder là một đơn của người nhận, kèm vì sao coi là cùng người nhận với đơn đang xét.
+type buyerOrder struct {
+	store.BuyerOrdersRow
+	samePhone, sameAddress bool
+}
+
+// buyerOrders trả các đơn của người nhận (cùng SĐT hoặc cùng khóa địa chỉ) qua CTV trong BuyerHoldDays ngày tới lúc đặt đơn
+// o, gồm đơn o.
+func buyerOrders(ctx context.Context, q *store.Queries, s Settings, o store.GetOrderRow, affiliateID uuid.UUID, b store.BuyerFactsRow,
+	address string,
+) ([]buyerOrder, error) {
 	rows, err := q.BuyerOrders(ctx, store.BuyerOrdersParams{
 		OrderID: o.ID, ShipPhone: o.ShipPhone, WardCode: b.WardCode, ProvinceCode: b.ProvinceCode, AffiliateID: affiliateID,
 		Since: o.CreatedAt.AddDate(0, 0, -s.BuyerHoldDays), At: o.CreatedAt,
 	})
 	if err != nil {
-		return 0, fmt.Errorf("cộng đơn của người nhận: %w", err)
+		return nil, fmt.Errorf("đọc đơn của người nhận: %w", err)
 	}
-	var total int64
+	out := make([]buyerOrder, 0, len(rows))
 	for _, r := range rows {
-		samePhone := o.ShipPhone != "" && r.ShipPhone == o.ShipPhone
-		if r.ID == o.ID || samePhone || (address != "" && textnorm.AddressKey(r.ProvinceCode, r.WardCode, r.Street) == address) {
-			total += r.Goods
+		x := buyerOrder{BuyerOrdersRow: r, samePhone: o.ShipPhone != "" && r.ShipPhone == o.ShipPhone}
+		x.sameAddress = address != "" && textnorm.AddressKey(r.ProvinceCode, r.WardCode, r.Street) == address
+		if r.ID == o.ID || x.samePhone || x.sameAddress {
+			out = append(out, x)
 		}
 	}
-	return total, nil
+	return out, nil
 }
 
 // verdict là trạng thái máy ghi vào ghi nhận.
@@ -320,20 +346,31 @@ func attributedOrder(ctx context.Context, q *store.Queries, orderID uuid.UUID) (
 	return o, att, nil
 }
 
+// originCounted: ghi nhận att của đơn đổi còn theo một đơn gốc chưa được tính → ErrInvalidTransition (xử lý ở đơn gốc).
+func originCounted(ctx context.Context, q *store.Queries, fam family, att Attribution) error {
+	i := slices.IndexFunc(fam, func(m store.ExchangeFamiliesRow) bool { return m.OrderID == att.OrderID })
+	if i < 0 {
+		return nil
+	}
+	orig, err := q.GetAttributionByOrder(ctx, fam[i].ParentID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("đọc ghi nhận của đơn gốc: %w", err)
+	case follows(att, orig.AffiliateID) && orig.ReviewStatus != ReviewOK:
+		return ErrInvalidTransition
+	}
+	return nil
+}
+
 // releasable xét đơn của ghi nhận đang giữ att để người bấm Cho tính. ErrInvalidTransition: đơn đổi có đơn gốc chưa được
 // tính (xử lý ở đơn gốc). ErrVersionConflict: kết quả đã khác lần xét gần nhất, tức khác số người đó xem; bên gọi chạy
 // RefreshReview ở transaction riêng để lần tải lại sau thấy số mới.
 func releasable(ctx context.Context, tx pgx.Tx, fam family, att Attribution) (judgement, error) {
 	q := store.New(tx)
-	if i := slices.IndexFunc(fam, func(m store.ExchangeFamiliesRow) bool { return m.OrderID == att.OrderID }); i >= 0 {
-		orig, err := q.GetAttributionByOrder(ctx, fam[i].ParentID)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-		case err != nil:
-			return judgement{}, fmt.Errorf("đọc ghi nhận của đơn gốc: %w", err)
-		case follows(att, orig.AffiliateID) && orig.ReviewStatus != ReviewOK:
-			return judgement{}, ErrInvalidTransition
-		}
+	if err := originCounted(ctx, q, fam, att); err != nil {
+		return judgement{}, err
 	}
 	s, _, err := LoadSettings(ctx, tx)
 	if err != nil {

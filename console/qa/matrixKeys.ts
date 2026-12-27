@@ -113,6 +113,7 @@ export const READY_WITHOUT_KEY: readonly string[] = [
 
 /** Khóa đi kèm của các dòng CRM thêm (phan-quyen-bang-khop.md, "Dòng thêm ở cuối bảng"). */
 export const CRM_WITH: Readonly<Record<string, readonly string[]>> = {
+  "affiliate.attribution.release": ["affiliate.read"],
   "affiliate.payout.prepare": ["affiliate.read"],
   "affiliate.payout.approve": ["affiliate.read"],
 };
