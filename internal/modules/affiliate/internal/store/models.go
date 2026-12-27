@@ -106,6 +106,7 @@ type AffiliateAffiliatePayoutProfile struct {
 	VerifiedBy       *uuid.UUID
 	UpdatedAt        time.Time
 	Version          int64
+	ApproveNote      string
 }
 
 type AffiliateCommission struct {

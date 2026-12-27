@@ -85,6 +85,38 @@ func (q *Queries) ListOrderReturns(ctx context.Context, orderID uuid.UUID) ([]Li
 	return items, nil
 }
 
+const orderAdminUnitNames = `-- name: OrderAdminUnitNames :many
+SELECT code, name
+FROM customer.admin_units_v
+WHERE code = ANY($1::text[])
+`
+
+type OrderAdminUnitNamesRow struct {
+	Code string
+	Name string
+}
+
+// Tên tỉnh, xã theo mã trong danh mục công bố customer.admin_units_v, cho địa chỉ của chi tiết đơn (getOrder).
+func (q *Queries) OrderAdminUnitNames(ctx context.Context, codes []string) ([]OrderAdminUnitNamesRow, error) {
+	rows, err := q.db.Query(ctx, orderAdminUnitNames, codes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrderAdminUnitNamesRow{}
+	for rows.Next() {
+		var i OrderAdminUnitNamesRow
+		if err := rows.Scan(&i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const orderCancelFlags = `-- name: OrderCancelFlags :one
 SELECT cancelled_via_carrier, COALESCE(cancel_kind, '')::text AS cancel_kind
 FROM ord.orders

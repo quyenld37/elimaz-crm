@@ -155,6 +155,29 @@ func (q *Queries) InsertAttribute(ctx context.Context, arg InsertAttributeParams
 	return i, err
 }
 
+const insertAttributeIfMissing = `-- name: InsertAttributeIfMissing :exec
+INSERT INTO catalog.attributes (tenant_id, code, name, position)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (tenant_id, code) DO NOTHING
+`
+
+type InsertAttributeIfMissingParams struct {
+	TenantID uuid.UUID
+	Code     string
+	Name     string
+	Position int32
+}
+
+func (q *Queries) InsertAttributeIfMissing(ctx context.Context, arg InsertAttributeIfMissingParams) error {
+	_, err := q.db.Exec(ctx, insertAttributeIfMissing,
+		arg.TenantID,
+		arg.Code,
+		arg.Name,
+		arg.Position,
+	)
+	return err
+}
+
 const insertAttributeValue = `-- name: InsertAttributeValue :one
 INSERT INTO catalog.attribute_values (tenant_id, attribute_id, value, position)
 VALUES ($1, $2, $3, $4)
