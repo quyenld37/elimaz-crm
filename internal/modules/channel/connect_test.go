@@ -303,7 +303,8 @@ func TestConnect_Reconnect(t *testing.T) {
 	}
 }
 
-// Page đang gửi thật bị ngắt rồi nối lại → về chỉ xem, live_since NULL, version+1; nối lần nữa không đổi gì thêm.
+// Page đang gửi thật bị ngắt → về chỉ xem, live_since NULL, version+1, một audit channel.send_mode_changed (báo cáo T2
+// suy ngày gửi thật từ audit này); nối lại hai lần vẫn chỉ xem, không đổi gì thêm.
 func TestConnect_AfterDisconnectReadOnly(t *testing.T) {
 	t.Parallel()
 	e := newConnEnv(t)
@@ -314,13 +315,18 @@ func TestConnect_AfterDisconnectReadOnly(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	e.disconnect(a.ID)
+	if d := e.disconnect(a.ID); d.SendMode != channel.SendModeReadOnly || d.LiveSince != nil || d.Status != channel.StatusDisconnected {
+		t.Fatalf("sau khi ngắt = %+v", d)
+	}
 	for range 2 {
 		b := e.mustConnect("1001", "Shop Một", "EAAB-page-2", channel.TokenPageUser)
 		if b.ID != a.ID || b.Status != channel.StatusActive || b.SendMode != channel.SendModeReadOnly || b.LiveSince != nil ||
 			b.Version != a.Version+1 {
 			t.Fatalf("nối lại sau khi ngắt = %+v", b)
 		}
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'channel.send_mode_changed' AND entity_id = $1`, a.ID.String()); n != 1 {
+		t.Fatalf("audit channel.send_mode_changed = %d, muốn 1", n)
 	}
 }
 

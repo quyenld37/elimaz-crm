@@ -3,6 +3,7 @@ package conversation
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -67,6 +68,7 @@ func (w Writer) GoLivePage(ctx context.Context, tx pgx.Tx, accID uuid.UUID, rule
 	case err != nil:
 		return GoLiveResult{}, err //nolint:wrapcheck // automation đã bọc
 	}
+	off = slices.DeleteFunc(off, func(k string) bool { return slices.Contains(enabled, k) })
 	if err := w.staffAudit(ctx, tx, actor, identity.AuditEntry{
 		Action: "channel.go_live", EntityType: channel.EntityAccount, EntityID: accID.String(),
 		Before: map[string]any{"send_mode": channel.SendModeReadOnly},

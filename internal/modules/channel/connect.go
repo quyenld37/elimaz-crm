@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -190,7 +191,7 @@ type ConnectInput struct {
 // Connect nối Page in trong tx của bên gọi (ADR-46: tuyến nhóm 1 → tài khoản nhóm 3 → jobs nhóm 13). Page Pancake
 // (Channel pancake, TokenKind pancake_page) không có lệnh subscribe_page. Ghi tuyến
 // webhook (Page của shop khác → ErrPageConnectedElsewhere; tx hỏng, bên gọi lùi), thêm hoặc cập nhật tài khoản (mới →
-// read_only, active; đã có → giữ send_mode, trừ Page đã ngắt thì về read_only, về active, xóa lý do), lưu token mã hóa, audit channel.connected hay
+// read_only, active; đã có → giữ send_mode, về active, xóa lý do), lưu token mã hóa, audit channel.connected hay
 // channel.reconnected (không token), báo hiệu channel.status, ghi lệnh subscribe_page. Không tăng version.
 func (w Writer) Connect(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, in ConnectInput, actor identity.AuthUser) (ChannelAccount, error) {
 	kind, err := connectKind(in.Channel, kr, in.Token != "")
@@ -251,7 +252,8 @@ func putRoute(ctx context.Context, tx pgx.Tx, kind, key string) error {
 	return nil
 }
 
-// Disconnect ngắt Page id trong tx của bên gọi: khóa dòng, status = disconnected (giữ tuyến: tin tới sau vẫn được
+// Disconnect ngắt Page id trong tx của bên gọi: khóa dòng, đang gửi thật thì về chỉ xem (SwitchSendMode, có audit; nối
+// lại không tự gửi thật), status = disconnected (giữ tuyến: tin tới sau vẫn được
 // lưu), audit channel.disconnected, báo hiệu, ghi lệnh unsubscribe_page; token chỉ bị xóa khi lệnh đó kết thúc (OA
 // Zalo: xóa ngay, không lệnh). Đã
 // disconnected → trả tài khoản, không ghi gì. Không có → ErrAccountNotFound.
@@ -263,6 +265,11 @@ func (w Writer) Disconnect(ctx context.Context, tx pgx.Tx, id uuid.UUID, actor i
 	cur := accountFrom(accountRow(r))
 	if cur.Status == StatusDisconnected {
 		return cur, nil
+	}
+	if cur.SendMode == SendModeEnabled {
+		if _, err := w.SwitchSendMode(ctx, tx, id, SendModeEnabled, SendModeReadOnly, actor, time.Now().UTC()); err != nil {
+			return ChannelAccount{}, err
+		}
 	}
 	if _, err := MarkStatus(ctx, tx, id, StatusDisconnected, ""); err != nil {
 		return ChannelAccount{}, err

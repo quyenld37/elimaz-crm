@@ -94,7 +94,7 @@ type ConnectOAInput struct {
 }
 
 // ConnectOA nối OA in trong tx của bên gọi (ADR-46: tuyến nhóm 1 → tài khoản nhóm 3): ghi tuyến webhook (OA của shop
-// khác → ErrPageConnectedElsewhere), thêm hoặc cập nhật tài khoản (mới → read_only, active; đã có → giữ send_mode, trừ Page đã ngắt thì về read_only, về
+// khác → ErrPageConnectedElsewhere), thêm hoặc cập nhật tài khoản (mới → read_only, active; đã có → giữ send_mode, về
 // active), lưu cặp token mã hóa, audit channel.connected hay channel.reconnected (không token), báo hiệu. Không ghi lệnh
 // đăng ký webhook (Zalo đặt webhook trong trang app).
 func (w Writer) ConnectOA(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, in ConnectOAInput, actor identity.AuthUser) (ChannelAccount, error) {

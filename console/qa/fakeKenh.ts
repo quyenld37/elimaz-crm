@@ -129,7 +129,7 @@ export function createChannels(w: {
         if (b.expectedVersion !== a.version) return no(409, "version_conflict");
         body = patch(id, { sendMode: "read_only" });
       } else if (op === "disconnect") {
-        body = patch(id, { status: "disconnected", statusReason: "" });
+        body = patch(id, { status: "disconnected", statusReason: "", sendMode: "read_only" });
       } else if (check !== "cham") {
         const bad = check === "hong";
         setTimeout(() => {
