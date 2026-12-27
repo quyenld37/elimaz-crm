@@ -12,6 +12,8 @@ import { dayLabel } from "./conversationRules";
 
 export function PostCard({ conversationId, post }: { conversationId: string; post: ChatPostRef }) {
   const now = useNow();
+  // Máy chủ chưa đọc được bài (chỉ có mã) thì nói vậy, khác bài thật sự không có chữ.
+  const unread = post.snippet === undefined && post.postedAt === undefined && post.permalink === undefined;
   const posted = post.postedAt === undefined ? null : dayLabel(post.postedAt, now).toLocaleLowerCase("vi-VN");
   return (
     <div role="group" aria-label="Bài viết" className="flex items-center gap-3 border-b bg-background px-3 py-2">
@@ -21,7 +23,9 @@ export function PostCard({ conversationId, post }: { conversationId: string; pos
         post.imageUrl !== undefined && <PostImage key={post.imageUrl} src={post.imageUrl} />
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm">{post.snippet ?? "Bài viết không có chữ"}</p>
+        <p className="truncate text-sm">
+          {post.snippet ?? (unread ? "Chưa đọc được bài viết" : "Bài viết không có chữ")}
+        </p>
         <p className="truncate text-xs text-muted-foreground">
           {posted === null ? "Bài viết" : `Bài viết đăng ${posted}`}
         </p>

@@ -51,15 +51,10 @@ func (w Writer) GoLivePage(ctx context.Context, tx pgx.Tx, accID uuid.UUID, rule
 	if !oldToolOff {
 		return GoLiveResult{}, ErrOldToolNotConfirmed
 	}
-	acc, err := channel.Writer{Realtime: w.Realtime, RequestID: w.RequestID}.SwitchSendMode(ctx, tx, accID,
-		channel.SendModeReadOnly, channel.SendModeEnabled, actor, now)
-	if err != nil {
-		return GoLiveResult{}, err //nolint:wrapcheck // channel đã bọc
-	}
 	// Quy tắc còn bật từ lần mở trước (Page bị ngắt rồi nối lại): chỉ những loại người mở chọn lần này được chạy.
-	off, err := automation.DisableAll(ctx, tx, accID, actor.UserID, now)
+	acc, off, err := w.switchMode(ctx, tx, accID, channel.SendModeReadOnly, channel.SendModeEnabled, actor, now)
 	if err != nil {
-		return GoLiveResult{}, err //nolint:wrapcheck // automation đã bọc
+		return GoLiveResult{}, err
 	}
 	enabled, err := automation.EnableConfigured(ctx, tx, accID, ruleKinds, actor.UserID, now)
 	switch {
@@ -97,14 +92,9 @@ func (w Writer) BackToReadOnly(ctx context.Context, tx pgx.Tx, accID uuid.UUID, 
 	if reason == "" {
 		return channel.ChannelAccount{}, ErrInvalidInput
 	}
-	acc, err := channel.Writer{Realtime: w.Realtime, RequestID: w.RequestID}.SwitchSendMode(ctx, tx, accID,
-		channel.SendModeEnabled, channel.SendModeReadOnly, actor, now)
+	acc, off, err := w.switchMode(ctx, tx, accID, channel.SendModeEnabled, channel.SendModeReadOnly, actor, now)
 	if err != nil {
-		return channel.ChannelAccount{}, err //nolint:wrapcheck // channel đã bọc
-	}
-	off, err := automation.DisableAll(ctx, tx, accID, actor.UserID, now)
-	if err != nil {
-		return channel.ChannelAccount{}, err //nolint:wrapcheck // automation đã bọc
+		return channel.ChannelAccount{}, err
 	}
 	if err := w.staffAudit(ctx, tx, actor, identity.AuditEntry{
 		Action: "channel.back_to_read_only", EntityType: channel.EntityAccount, EntityID: accID.String(),
@@ -119,6 +109,19 @@ func (w Writer) BackToReadOnly(ctx context.Context, tx pgx.Tx, accID uuid.UUID, 
 		}
 	}
 	return acc, nil
+}
+
+// switchMode đổi chế độ gửi của Page accID từ from sang to (channel.Writer.SwitchSendMode) rồi tắt mọi quy tắc đang bật của
+// Page; off là các loại vừa tắt.
+func (w Writer) switchMode(ctx context.Context, tx pgx.Tx, accID uuid.UUID, from, to string, actor identity.AuthUser,
+	now time.Time,
+) (acc channel.ChannelAccount, off []string, err error) {
+	acc, err = channel.Writer{Realtime: w.Realtime, RequestID: w.RequestID}.SwitchSendMode(ctx, tx, accID, from, to, actor, now)
+	if err != nil {
+		return acc, nil, err //nolint:wrapcheck // channel đã bọc
+	}
+	off, err = automation.DisableAll(ctx, tx, accID, actor.UserID, now)
+	return acc, off, err //nolint:wrapcheck // automation đã bọc
 }
 
 // SetSendMode là channel.Writer.SetSendMode (quyền channel.manage do route kiểm, so version) kèm tắt mọi quy tắc đang

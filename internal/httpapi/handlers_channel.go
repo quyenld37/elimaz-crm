@@ -78,17 +78,9 @@ func (h *handler) RunChannelHealthCheck(ctx context.Context, params gen.RunChann
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) SetChannelSendMode(ctx context.Context, req *gen.SetChannelSendModeRequest, params gen.SetChannelSendModeParams) (gen.SetChannelSendModeRes, error) {
-	out, err := h.conversationChange(ctx, http.StatusOK, "đổi chế độ gửi", func(tx pgx.Tx, w conversation.Writer, u identity.AuthUser) (any, error) {
-		a, err := w.SetSendMode(ctx, tx, params.ID, string(req.Mode), req.ExpectedVersion, u, time.Now().UTC())
-		if err != nil {
-			return nil, err //nolint:wrapcheck // conversation, channel đã bọc; lỗi nghiệp vụ đổi ở errors_*.go
-		}
-		return channelAccountOut(a), nil
+	return h.pageModeChange(ctx, "đổi chế độ gửi", func(tx pgx.Tx, w conversation.Writer, u identity.AuthUser) (channel.ChannelAccount, error) {
+		return w.SetSendMode(ctx, tx, params.ID, string(req.Mode), req.ExpectedVersion, u, time.Now().UTC())
 	})
-	if err != nil {
-		return nil, err
-	}
-	return out.(*gen.ChannelAccount), nil //nolint:forcetypeassert // fn trên trả *gen.ChannelAccount
 }
 
 // SetChannelHumanAgent (PUT /api/v1/channels/{id}/human-agent).

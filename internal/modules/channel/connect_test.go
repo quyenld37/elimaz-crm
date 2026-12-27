@@ -309,10 +309,11 @@ func TestConnect_AfterDisconnectReadOnly(t *testing.T) {
 	t.Parallel()
 	e := newConnEnv(t)
 	a := e.mustConnect("1001", "Shop Một", "EAAB-page-1", channel.TokenPageUser)
-	if err := e.in(t.Context(), func(tx pgx.Tx) error {
+	setLive := func(tx pgx.Tx) error {
 		_, err := tx.Exec(t.Context(), `UPDATE channel.channel_accounts SET send_mode = 'enabled', live_since = now() WHERE id = $1`, a.ID)
 		return err //nolint:wrapcheck // test
-	}); err != nil {
+	}
+	if err := e.in(t.Context(), setLive); err != nil {
 		t.Fatal(err)
 	}
 	if d := e.disconnect(a.ID); d.SendMode != channel.SendModeReadOnly || d.LiveSince != nil || d.Status != channel.StatusDisconnected {
