@@ -62,7 +62,7 @@ export type Error = {
      */
     orderCode?: string;
     /**
-     * Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172)
+     * Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172); vắng khi mọi nháp đều ngoài giới hạn xem đơn của người gọi (PQ-5)
      */
     drafts?: Array<LiveDraftRef>;
     /**
@@ -350,6 +350,40 @@ export type PermissionMatrixRole = {
      * Nhóm có cột trên bảng Phân quyền nhóm
      */
     hasColumn: boolean;
+};
+
+export type ViewLimits = {
+    /**
+     * Mọi nhóm (trừ Chủ) chỉ thấy đơn do mình tạo
+     */
+    ownOrders: boolean;
+    /**
+     * Chỉ thấy đơn trong n ngày gần nhất, tính cả hôm nay; null là không giới hạn ngày
+     */
+    ownOrdersDays: number | null;
+    /**
+     * Bật riêng theo nhóm (khóa nhóm)
+     */
+    byRole: {
+        [key: string]: ViewLimitRole;
+    };
+    /**
+     * Nhóm Nhân viên bán hàng chỉ thấy đơn gắn cho mình
+     */
+    salesAssignedOnly: boolean;
+    /**
+     * Đọc được chi tiết đơn ngoài phạm vi, không sửa được
+     */
+    openOtherOrders: boolean;
+    version: number;
+};
+
+export type ViewLimitRole = {
+    on: boolean;
+    /**
+     * null là lấy ownOrdersDays
+     */
+    days: number | null;
 };
 
 export type SetRoleFunctionRequest = {
@@ -734,6 +768,10 @@ export type ShipAddress = {
 
 export type Order = {
     /**
+     * Đơn ngoài phạm vi xem của người gọi (giới hạn xem đơn), chỉ đọc; chỉ getOrder trả, vắng là không giới hạn
+     */
+    readOnly?: boolean;
+    /**
      * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
      */
     kind?: 'customer_return';
@@ -759,6 +797,7 @@ export type Order = {
     items: Array<OrderItem>;
     version?: number;
     label?: OrderLabel;
+    labelBefore?: OrderLabel;
     pendingReason?: PendingReason;
     warnings?: Array<OrderWarning>;
     customer?: OrderCustomer;
@@ -4201,6 +4240,14 @@ export type OrderPage = {
 
 export type OrderList = {
     items: Array<OrderListItem>;
+};
+
+export type OrderDuplicateCheck = {
+    items: Array<OrderListItem>;
+    /**
+     * Số đơn có thể trùng nằm ngoài giới hạn xem đơn của người gọi (không trả mã); vắng khi không có
+     */
+    hiddenCount?: number;
 };
 
 export type DeletedOrderList = {
@@ -8090,7 +8137,13 @@ export type StartLiveSessionRequest = {
 
 export type LiveCommentClaimRef = {
     by: Actor;
+    /**
+     * Toàn số 0 khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5); comment vẫn là đã chốt
+     */
     orderId: string;
+    /**
+     * Rỗng khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5)
+     */
     orderCode: string;
 };
 
@@ -11144,6 +11197,62 @@ export type ResetPermissionMatrixResponses = {
 };
 
 export type ResetPermissionMatrixResponse = ResetPermissionMatrixResponses[keyof ResetPermissionMatrixResponses];
+
+export type GetViewLimitsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/view-limits';
+};
+
+export type GetViewLimitsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetViewLimitsError = GetViewLimitsErrors[keyof GetViewLimitsErrors];
+
+export type GetViewLimitsResponses = {
+    /**
+     * Cài đặt
+     */
+    200: ViewLimits;
+};
+
+export type GetViewLimitsResponse = GetViewLimitsResponses[keyof GetViewLimitsResponses];
+
+export type PutViewLimitsData = {
+    body: ViewLimits;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/view-limits';
+};
+
+export type PutViewLimitsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutViewLimitsError = PutViewLimitsErrors[keyof PutViewLimitsErrors];
+
+export type PutViewLimitsResponses = {
+    /**
+     * Cài đặt sau khi lưu
+     */
+    200: ViewLimits;
+};
+
+export type PutViewLimitsResponse = PutViewLimitsResponses[keyof PutViewLimitsResponses];
 
 export type SetRoleFunctionData = {
     body: SetRoleFunctionRequest;
@@ -15849,7 +15958,7 @@ export type CheckOrderDuplicatesResponses = {
     /**
      * checkOrderDuplicates
      */
-    200: OrderList;
+    200: OrderDuplicateCheck;
 };
 
 export type CheckOrderDuplicatesResponse = CheckOrderDuplicatesResponses[keyof CheckOrderDuplicatesResponses];

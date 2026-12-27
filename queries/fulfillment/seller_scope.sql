@@ -28,3 +28,23 @@ SELECT a.seller_id
 FROM fulfillment.label_batches b
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = b.tenant_id AND a.id = b.carrier_account_id
 WHERE b.id = @id;
+
+-- name: ScopeOrders :many
+-- Đơn của đối tượng gọi theo mã (giới hạn xem đơn, PR PQ-5): việc gọi lại, yêu cầu đổi địa chỉ, việc cần xem, hay mọi vận
+-- đơn của lô nhãn. Mã uuid duy nhất nên không cần nói loại.
+SELECT c.order_id FROM fulfillment.callback_tasks AS c WHERE c.id = @id
+UNION
+SELECT s.order_id
+FROM fulfillment.address_change_requests AS r
+JOIN fulfillment.shipments AS s ON s.tenant_id = r.tenant_id AND s.id = r.shipment_id
+WHERE r.id = @id
+UNION
+SELECT s.order_id
+FROM fulfillment.shipment_anomalies AS x
+JOIN fulfillment.shipments AS s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
+WHERE x.id = @id
+UNION
+SELECT s.order_id
+FROM fulfillment.label_batches AS b
+JOIN fulfillment.shipments AS s ON s.tenant_id = b.tenant_id AND s.id = ANY (b.shipment_ids)
+WHERE b.id = @id;

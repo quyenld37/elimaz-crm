@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -24,10 +25,20 @@ var ErrNoTenant = errors.New("tenancy: thiếu tenant")
 // settingName là tham số theo transaction mà policy tenant_isolation đọc.
 const settingName = "app.tenant_id"
 
+type settingsKey struct{}
+
+// WithSetting trả ctx mang thêm tham số set (SET LOCAL): mọi WithTenant gọi với ctx đó đặt nó cùng app.tenant_id. Dùng
+// cho điều kiện của người gọi phải theo mọi transaction của một yêu cầu (app.order_view, giới hạn xem đơn), để không
+// đường đọc nào quên. Việc nền chạy bằng ctx riêng nên không mang.
+func WithSetting(ctx context.Context, set db.Setting) context.Context {
+	all, _ := ctx.Value(settingsKey{}).([]db.Setting)
+	return context.WithValue(ctx, settingsKey{}, append(slices.Clone(all), set))
+}
+
 // WithTenant chạy fn trong một transaction của d.RetryTx (ADR-46) với app.tenant_id = tenantID. Chỉ o[0] được dùng
 // (không có thì DefaultTx của pool); app.tenant_id được thêm vào cuối Settings của o[0] (bản sao, không sửa của bên
 // gọi), nên được đặt cùng câu set_config với hai giới hạn thời gian ở mỗi lần chạy lại, và thắng một app.tenant_id
-// khác trong Settings. Lỗi tạm thời được chạy lại; hết lượt trả lỗi bọc db.ErrRetryLater.
+// khác trong Settings; tham số của WithSetting đứng trước nó. Lỗi tạm thời được chạy lại; hết lượt trả lỗi bọc db.ErrRetryLater.
 //
 // Như RetryTx, fn có thể chạy tới 4 lần nên phải chạy lại được: không gọi mạng, không cộng dồn vào biến bên ngoài.
 func WithTenant(ctx context.Context, d *db.DB, tenantID uuid.UUID, fn func(pgx.Tx) error, o ...db.TxOptions) error {
@@ -38,7 +49,8 @@ func WithTenant(ctx context.Context, d *db.DB, tenantID uuid.UUID, fn func(pgx.T
 	if len(o) > 0 {
 		opt = o[0]
 	}
-	opt.Settings = append(append([]db.Setting(nil), opt.Settings...), db.Setting{Name: settingName, Value: tenantID.String()})
+	fromCtx, _ := ctx.Value(settingsKey{}).([]db.Setting)
+	opt.Settings = append(slices.Concat(opt.Settings, fromCtx), db.Setting{Name: settingName, Value: tenantID.String()})
 	return d.RetryTx(ctx, opt, fn) //nolint:wrapcheck // lỗi của RetryTx và của fn đã có ngữ cảnh, trả nguyên
 }
 

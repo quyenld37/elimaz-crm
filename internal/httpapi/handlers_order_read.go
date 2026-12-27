@@ -200,7 +200,7 @@ func (h *handler) readOrders(ctx context.Context, u identity.AuthUser, q string,
 		if err != nil || s.Empty {
 			return err //nolint:wrapcheck // lỗi của order đã bọc
 		}
-		f.SellerID = seller
+		f.SellerID, f.View = seller, orderViewFrom(ctx)
 		f.Search = queries.OrderSearch{
 			CustomerRoots: s.CustomerRoots, NameRoots: s.NameRoots, Code: s.Code, Phone: s.Phone, PhoneTail: s.PhoneTail,
 		}
@@ -509,6 +509,9 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 		}
 	}
 	out.Label = gen.NewOptOrderLabel(gen.OrderLabel(d.Label))
+	if d.LabelBefore != "" {
+		out.LabelBefore = gen.NewOptOrderLabel(gen.OrderLabel(d.LabelBefore))
+	}
 	s := d.EditScope
 	out.EditScope = gen.NewOptEditScope(gen.EditScope{
 		Lines: s.Lines, Discounts: s.Discounts, Coupon: s.Coupon, Address: s.Address, Shipping: s.ShippingFee,

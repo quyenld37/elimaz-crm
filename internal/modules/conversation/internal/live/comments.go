@@ -114,7 +114,7 @@ func commentRow(r store.ListSessionCommentsRow) CommentRow {
 		Text: r.Body, SentAt: r.SentAt.UTC(), HasPhone: automation.ContainsPhone(r.Body), IsHidden: r.IsHidden,
 		PrivateState: privateNone, CustomerHasOpenDraft: r.CustomerHasOpenDraft,
 	}
-	if r.ClaimOrderID.Valid {
+	if r.ClaimBy.Valid { // không xét ClaimOrderID: rỗng khi đơn ngoài giới hạn xem của người gọi
 		c.Claim = &ClaimRef{
 			By: r.ClaimBy.Bytes, ByName: r.ClaimByName, OrderID: r.ClaimOrderID.Bytes, OrderCode: r.ClaimOrderCode,
 		}

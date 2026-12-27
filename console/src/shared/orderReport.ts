@@ -1,5 +1,7 @@
 // Bộ lọc "đơn của một ô báo cáo": màn Báo cáo viết vào đường link, màn Đơn đọc ra. Hai màn không nhập từ nhau nên quy
-// ước nằm ở đây. Không nhập gì: qa/ (chạy lúc nạp cấu hình Vite) cũng dùng.
+// ước nằm ở đây. Chỉ nhập kiểu: qa/ (chạy lúc nạp cấu hình Vite) cũng dùng.
+
+import type { ListOrdersData } from "../api";
 
 /** 17 cột trạng thái của chế độ chi tiết, đúng thứ tự của Nhanh (bỏ "Đang xác nhận"). */
 export const STATUS_COLS = [
@@ -149,4 +151,37 @@ export function statusColsText(cols: readonly StatusCol[]): string {
   if (same(KEPT_COLS)) return "Trừ hoàn hủy";
   const group = Object.values(STATUS_GROUPS).find((g) => same(g.cols));
   return group?.text ?? cols.map((c) => STATUS_COL_TEXT[c]).join(", ");
+}
+
+/** Bộ lọc của một ô báo cáo trên listOrders, countOrders. */
+export type ReportListQuery = Pick<
+  NonNullable<ListOrdersData["query"]>,
+  | "warehouseId"
+  | "trafficSourceId"
+  | "noTrafficSource"
+  | "channel"
+  | "careBy"
+  | "unassigned"
+  | "pageId"
+  | "reportColumn"
+  | "dateBasis"
+  | "reportFrom"
+  | "reportTo"
+>;
+export function reportListQuery(f: OrderReportFilter): ReportListQuery {
+  return {
+    reportColumn: [...f.cols],
+    dateBasis: f.basis,
+    reportFrom: f.from,
+    reportTo: f.to,
+    ...(f.warehouseId === undefined ? {} : { warehouseId: f.warehouseId }),
+    ...(f.sourceId === undefined
+      ? {}
+      : f.sourceId === NO_SOURCE
+        ? { noTrafficSource: true }
+        : { trafficSourceId: [f.sourceId] }),
+    ...(f.channel === undefined ? {} : { channel: [f.channel] }),
+    ...(f.careBy === undefined ? {} : f.careBy === NO_STAFF ? { unassigned: true } : { careBy: f.careBy }),
+    ...(f.pageId === undefined ? {} : { pageId: f.pageId }),
+  };
 }

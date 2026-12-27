@@ -64,7 +64,7 @@ func (q *Queries) DuplicateSource(ctx context.Context, arg DuplicateSourceParams
 }
 
 const findDuplicateCandidates = `-- name: FindDuplicateCandidates :many
-SELECT o.id, (CASE WHEN c.root_id = $1::uuid THEN 'customer' ELSE 'phone' END)::text AS matched_by
+SELECT o.id, ord.order_visible(o.id)::boolean AS order_visible, (CASE WHEN c.root_id = $1::uuid THEN 'customer' ELSE 'phone' END)::text AS matched_by
 FROM ord.orders o
 JOIN customer.customers_v c ON c.id = o.customer_id
 WHERE o.seller_id = $2
@@ -89,13 +89,14 @@ type FindDuplicateCandidatesParams struct {
 }
 
 type FindDuplicateCandidatesRow struct {
-	ID        uuid.UUID
-	MatchedBy string
+	ID           uuid.UUID
+	OrderVisible bool
+	MatchedBy    string
 }
 
 // Đơn khác cancelled của người bán, tạo trong [from, to], cùng gốc khách root_id hoặc cùng SĐT giao (khác rỗng), có ít
 // nhất một biến thể trong variant_ids. matched_by: customer khi cùng gốc, còn lại phone. exclude_id: đơn X (uuid rỗng
-// khi kiểm ở form trước khi tạo). Mới nhất trước.
+// khi kiểm ở form trước khi tạo). Mới nhất trước. order_visible sai: ngoài giới hạn xem của người gọi (PQ-5).
 func (q *Queries) FindDuplicateCandidates(ctx context.Context, arg FindDuplicateCandidatesParams) ([]FindDuplicateCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, findDuplicateCandidates,
 		arg.RootID,
@@ -113,7 +114,7 @@ func (q *Queries) FindDuplicateCandidates(ctx context.Context, arg FindDuplicate
 	items := []FindDuplicateCandidatesRow{}
 	for rows.Next() {
 		var i FindDuplicateCandidatesRow
-		if err := rows.Scan(&i.ID, &i.MatchedBy); err != nil {
+		if err := rows.Scan(&i.ID, &i.OrderVisible, &i.MatchedBy); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -219,6 +220,7 @@ JOIN ord.orders a ON a.id = l.order_id
 JOIN ord.orders b ON b.id = l.other_order_id
 WHERE a.seller_id = $1 AND b.seller_id = $1 AND l.resolution IS NULL AND a.status <> 'cancelled' AND b.status <> 'cancelled'
   AND a.deleted_at IS NULL AND b.deleted_at IS NULL
+  AND ord.order_visible(a.id) AND ord.order_visible(b.id)
   AND ($2::timestamptz IS NULL
        OR (l.created_at, l.order_id, l.other_order_id)
           < ($2::timestamptz, $3::uuid, $4::uuid))
