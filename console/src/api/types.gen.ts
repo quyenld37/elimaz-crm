@@ -10531,6 +10531,11 @@ export type AffiliateId = string;
 export type WebAccountId = string;
 
 /**
+ * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+ */
+export type WebsiteQuery = string;
+
+/**
  * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
  */
 export type IdempotencyKey = string;
@@ -18052,7 +18057,12 @@ export type GetWebCampaignSettingsResponse = GetWebCampaignSettingsResponses[key
 export type GetWebCarrierSettingsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings';
 };
 
@@ -18083,7 +18093,12 @@ export type SaveWebCarrierSettingsData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings';
 };
 
@@ -18114,7 +18129,12 @@ export type ReorderWebCarriersData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings/order';
 };
 
@@ -18139,7 +18159,12 @@ export type ReorderWebCarriersResponse = ReorderWebCarriersResponses[keyof Reord
 export type GetWebIntakeData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-intake';
 };
 
@@ -18170,7 +18195,12 @@ export type SetWebIntakeData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-intake';
 };
 
@@ -18195,7 +18225,12 @@ export type SetWebIntakeResponse = SetWebIntakeResponses[keyof SetWebIntakeRespo
 export type GetBannersData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners';
 };
 
@@ -18226,7 +18261,12 @@ export type SaveBannersData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners';
 };
 
@@ -18251,7 +18291,12 @@ export type SaveBannersResponse = SaveBannersResponses[keyof SaveBannersResponse
 export type PreviewBannersData = {
     body: PreviewBannersRequest;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners/preview';
 };
 
@@ -18276,7 +18321,12 @@ export type PreviewBannersResponse = PreviewBannersResponses[keyof PreviewBanner
 export type GetLooksData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks';
 };
 
@@ -18307,7 +18357,12 @@ export type SaveLooksData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks';
 };
 
@@ -18332,7 +18387,12 @@ export type SaveLooksResponse = SaveLooksResponses[keyof SaveLooksResponses];
 export type PreviewLooksData = {
     body: PreviewLooksRequest;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks/preview';
 };
 

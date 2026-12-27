@@ -18,10 +18,11 @@ const intakePath = "/api/v1/web/intake"
 // setIntake đổi trạng thái nhận đơn web của tenant bằng chủ shop (đường của nhân viên là handlers_web_intake_test).
 func (o *orderEnv) setIntake(paused bool, reason string, version int) {
 	o.t.Helper()
+	site := o.staff.Site(o.t, o.tenant)
 	w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
 	a := order.Actor{TenantID: o.tenant, UserID: o.owner.UserID}
 	o.staff.Exec(o.t, o.tenant, func(tx pgx.Tx) error {
-		_, err := w.SetWebIntake(o.t.Context(), tx, paused, reason, version, a, time.Now())
+		_, err := w.SetWebIntake(o.t.Context(), tx, site, paused, reason, version, a, time.Now())
 		return err //nolint:wrapcheck // test
 	})
 }

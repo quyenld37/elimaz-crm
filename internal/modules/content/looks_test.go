@@ -31,15 +31,21 @@ func inApp[T any](e *env, fn func(tx pgx.Tx) (T, error)) (T, error) {
 }
 
 func (e *env) saveLooks(list []content.Look, rev int) (content.LookChange, error) {
+	return e.saveLooksAt(e.site, list, rev)
+}
+
+func (e *env) saveLooksAt(site uuid.UUID, list []content.Look, rev int) (content.LookChange, error) {
 	a := content.Actor{TenantID: e.tenant, UserID: e.user}
 	return inApp(e, func(tx pgx.Tx) (content.LookChange, error) {
-		return writer().SaveLooks(e.t.Context(), tx, list, rev, a, time.Now())
+		return writer().SaveLooks(e.t.Context(), tx, site, list, rev, a, time.Now())
 	})
 }
 
-func (e *env) looks() content.LookSet {
+func (e *env) looks() content.LookSet { return e.looksAt(e.site) }
+
+func (e *env) looksAt(site uuid.UUID) content.LookSet {
 	e.t.Helper()
-	s, err := inApp(e, func(tx pgx.Tx) (content.LookSet, error) { return content.GetLooks(e.t.Context(), tx) })
+	s, err := inApp(e, func(tx pgx.Tx) (content.LookSet, error) { return content.GetLooks(e.t.Context(), tx, site) })
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -50,7 +56,7 @@ func (e *env) looks() content.LookSet {
 func (e *env) tenantB() *env {
 	e.t.Helper()
 	tn := e.staff.Tenant(e.t, "B")
-	b := &env{t: e.t, staff: e.staff, tenant: tn, user: e.staff.User(e.t, tn, "nv@b.test", "active")}
+	b := &env{t: e.t, staff: e.staff, tenant: tn, site: e.staff.Site(e.t, tn), user: e.staff.User(e.t, tn, "nv@b.test", "active")}
 	e.staff.Exec(e.t, tn, func(tx pgx.Tx) error { b.seller = catalogtest.Seller(e.t, tx, tn, "ELIMAZ", "own"); return nil })
 	return b
 }
@@ -142,7 +148,7 @@ func TestSaveLooks_ReplaceByRevision(t *testing.T) {
 	for seq := 1; seq <= 3; seq++ {
 		if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.domain_events WHERE topic = $1
 			AND aggregate_type = 'home_looks' AND aggregate_id = $2 AND seq = $3`, content.TopicLooksChanged,
-			e.tenant.String(), seq); n != 1 {
+			e.site.String(), seq); n != 1 {
 			t.Fatalf("sự kiện seq %d: %d", seq, n)
 		}
 	}

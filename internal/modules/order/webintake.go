@@ -17,11 +17,11 @@ import (
 	"elimaz.com.vn/crm/internal/platform/realtime"
 )
 
-// Tạm dừng nhận đơn web (kế hoạch M5, Task 456): một dòng ord.web_intake mỗi tenant. Chưa có dòng = đang nhận đơn,
+// Tạm dừng nhận đơn web (kế hoạch M5, Task 456): một dòng ord.web_intake mỗi website. Chưa có dòng = đang nhận đơn,
 // version 1. Khi tạm dừng, CreateFromWeb từ chối đơn gửi thẳng (sync) mới; đơn từ hàng đợi của website (queued: khách
 // đã nhận trang kết quả trước khi tạm dừng) vẫn được nhận.
 const (
-	// TopicWebIntakeChanged: tạm dừng hay mở lại nhận đơn web (aggregate web_intake, mã = tenant, Seq = version mới).
+	// TopicWebIntakeChanged: tạm dừng hay mở lại nhận đơn web (aggregate web_intake, mã = website, Seq = version mới).
 	// Consumer webcache làm mới vùng web_intake của bộ đệm website.
 	TopicWebIntakeChanged = "order.web_intake.changed"
 	// MaxWebIntakeReasonRunes là độ dài tối đa của lý do (CHECK của bảng).
@@ -31,7 +31,7 @@ const (
 	webIntakeSignalTopic = "order.web_intake"
 )
 
-// WebIntake là trạng thái nhận đơn web của shop: lý do (rỗng khi không có), nhân viên đổi lần cuối, lúc đổi; Version
+// WebIntake là trạng thái nhận đơn của một website: lý do (rỗng khi không có), nhân viên đổi lần cuối, lúc đổi; Version
 // để sửa có kiểm phiên bản.
 type WebIntake struct {
 	Paused    bool
@@ -57,10 +57,10 @@ type WebIntakeChanged struct {
 	Version int  `json:"version"`
 }
 
-// GetWebIntake đọc trạng thái nhận đơn web của tenant đang chạy (tx trong tenancy.WithTenant), không khóa. Chưa có
+// GetWebIntake đọc trạng thái nhận đơn của website site (tx trong tenancy.WithTenant), không khóa. Chưa có
 // dòng → đang nhận đơn, version 1.
-func GetWebIntake(ctx context.Context, tx pgx.Tx) (WebIntake, error) {
-	r, err := store.New(tx).GetWebIntake(ctx)
+func GetWebIntake(ctx context.Context, tx pgx.Tx, site uuid.UUID) (WebIntake, error) {
+	r, err := store.New(tx).GetWebIntake(ctx, site)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return WebIntake{Version: 1}, nil
 	}
@@ -70,13 +70,13 @@ func GetWebIntake(ctx context.Context, tx pgx.Tx) (WebIntake, error) {
 	return webIntakeOf(store.LockWebIntakeRow(r)), nil
 }
 
-// SetWebIntake tạm dừng (paused) hay mở lại nhận đơn web khi version còn khớp, trong tx của bên gọi. reason cắt khoảng
+// SetWebIntake tạm dừng (paused) hay mở lại nhận đơn của website site khi version còn khớp, trong tx của bên gọi. reason cắt khoảng
 // trắng hai đầu: tạm dừng mà rỗng → ErrReasonRequired; quá MaxWebIntakeReasonRunes ký tự → ErrInvalidInput; mở lại thì
 // lý do không bắt buộc (rỗng → xóa). Chèn dòng mặc định nếu chưa có, khóa dòng (nhóm 7 ADR-46), so version (khác →
 // ErrVersionConflict), ghi người a và giờ now, version + 1; phát TopicWebIntakeChanged và báo hiệu màn hình trong tx.
 // Chạy lại được trong db.RetryTx.
-func (w Writer) SetWebIntake(ctx context.Context, tx pgx.Tx, paused bool, reason string, version int, a Actor,
-	now time.Time,
+func (w Writer) SetWebIntake(ctx context.Context, tx pgx.Tx, site uuid.UUID, paused bool, reason string, version int,
+	a Actor, now time.Time,
 ) (WebIntakeChange, error) {
 	reason = strings.TrimSpace(reason)
 	switch {
@@ -89,10 +89,10 @@ func (w Writer) SetWebIntake(ctx context.Context, tx pgx.Tx, paused bool, reason
 		return WebIntakeChange{}, errWriterNotWired
 	}
 	q := store.New(tx)
-	if err := q.EnsureWebIntake(ctx, a.TenantID); err != nil {
+	if err := q.EnsureWebIntake(ctx, store.EnsureWebIntakeParams{TenantID: a.TenantID, WebsiteID: site}); err != nil {
 		return WebIntakeChange{}, fmt.Errorf("tạo dòng nhận đơn web: %w", err)
 	}
-	cur, err := q.LockWebIntake(ctx)
+	cur, err := q.LockWebIntake(ctx, site)
 	if err != nil {
 		return WebIntakeChange{}, fmt.Errorf("khóa trạng thái nhận đơn web: %w", err)
 	}
@@ -101,7 +101,7 @@ func (w Writer) SetWebIntake(ctx context.Context, tx pgx.Tx, paused bool, reason
 	}
 	r, err := q.UpdateWebIntake(ctx, store.UpdateWebIntakeParams{
 		Paused: paused, Reason: pgtype.Text{String: reason, Valid: reason != ""}, ChangedBy: a.UserID,
-		ChangedAt: now.UTC(), Version: cur.Version,
+		ChangedAt: now.UTC(), WebsiteID: site, Version: cur.Version,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return WebIntakeChange{}, ErrVersionConflict // không xảy ra khi đã giữ khóa dòng; giữ để an toàn
@@ -110,16 +110,16 @@ func (w Writer) SetWebIntake(ctx context.Context, tx pgx.Tx, paused bool, reason
 		return WebIntakeChange{}, fmt.Errorf("ghi trạng thái nhận đơn web: %w", err)
 	}
 	before, after := webIntakeOf(cur), webIntakeOf(store.LockWebIntakeRow(r))
-	if err := w.webIntakeChanged(ctx, tx, a.TenantID, after); err != nil {
+	if err := w.webIntakeChanged(ctx, tx, a.TenantID, site, after); err != nil {
 		return WebIntakeChange{}, err
 	}
 	return WebIntakeChange{Before: before, After: after}, nil
 }
 
 // webIntakeChanged phát TopicWebIntakeChanged (Seq = version mới) và báo hiệu cho màn hình nhân viên (order.read).
-func (w Writer) webIntakeChanged(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, wi WebIntake) error {
+func (w Writer) webIntakeChanged(ctx context.Context, tx pgx.Tx, tenant, site uuid.UUID, wi WebIntake) error {
 	if _, _, err := w.Events.Emit(ctx, tx, w.Queue, events.Event{
-		TenantID: tenant, AggregateType: aggregateWebIntake, AggregateID: tenant.String(), Seq: int64(wi.Version),
+		TenantID: tenant, AggregateType: aggregateWebIntake, AggregateID: site.String(), Seq: int64(wi.Version),
 		Topic: TopicWebIntakeChanged, Payload: WebIntakeChanged{Paused: wi.Paused, Version: wi.Version},
 	}); err != nil {
 		return fmt.Errorf("phát %s: %w", TopicWebIntakeChanged, err)
@@ -129,20 +129,20 @@ func (w Writer) webIntakeChanged(ctx context.Context, tx pgx.Tx, tenant uuid.UUI
 	}
 	if err := w.Realtime.Publish(ctx, tx, realtime.Signal{
 		TenantID: tenant, Topic: webIntakeSignalTopic, Requires: permRead,
-		Entity: realtime.Entity{Type: aggregateWebIntake, ID: tenant.String()},
+		Entity: realtime.Entity{Type: aggregateWebIntake, ID: site.String()},
 	}); err != nil {
 		return fmt.Errorf("báo hiệu nhận đơn web: %w", err)
 	}
 	return nil
 }
 
-// checkWebIntake: đơn gửi thẳng (sync) khi shop đang tạm dừng → ErrWebIntakePaused; queued luôn qua. Đọc không khóa:
+// checkWebIntake: đơn gửi thẳng (sync) khi website site đang tạm dừng → ErrWebIntakePaused; queued luôn qua. Đọc không khóa:
 // đơn đã đọc "đang nhận" trước khi lệnh tạm dừng commit vẫn được tạo (Soát thiết kế 6.5 của Task 456).
-func checkWebIntake(ctx context.Context, tx pgx.Tx, submittedVia string) error {
+func checkWebIntake(ctx context.Context, tx pgx.Tx, site uuid.UUID, submittedVia string) error {
 	if submittedVia != SubmittedSync {
 		return nil
 	}
-	wi, err := GetWebIntake(ctx, tx)
+	wi, err := GetWebIntake(ctx, tx, site)
 	if err != nil {
 		return err
 	}

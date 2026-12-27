@@ -180,10 +180,11 @@ func TestSeedWebFixture_CreatedAtOrder(t *testing.T) {
 
 func (e *seedEnv) webSettings() fulfillment.WebCarrierSettings {
 	e.t.Helper()
+	site := e.s.Site(e.t, e.actor.TenantID)
 	var set fulfillment.WebCarrierSettings
 	e.app(func(tx pgx.Tx) error {
 		var err error
-		set, err = fulfillment.GetWebCarrierSettings(e.t.Context(), tx)
+		set, err = fulfillment.GetWebCarrierSettings(e.t.Context(), tx, site)
 		return err //nolint:wrapcheck // test
 	})
 	return set
@@ -192,17 +193,18 @@ func (e *seedEnv) webSettings() fulfillment.WebCarrierSettings {
 // quoteWeb báo phí cho web (đường thật của website, QuoteForWeb) tới một địa chỉ thử của tệp: 1,2 kg, COD 529.000.
 func (e *seedEnv) quoteWeb(svc *fulfillment.Service) ([]fulfillment.ShipOption, error) {
 	e.t.Helper()
-	return svc.QuoteForWeb(e.t.Context(), e.s.App, e.actor.TenantID, fulfillment.WebShipQuoteInput{ //nolint:wrapcheck // test
+	return svc.QuoteForWeb(e.t.Context(), e.s.App, e.actor.TenantID, e.s.Site(e.t, e.actor.TenantID), fulfillment.WebShipQuoteInput{ //nolint:wrapcheck // test
 		ProvinceCode: "101", WardCode: "10101", WeightGrams: 1200, Value: 499000, COD: 529000,
 	})
 }
 
 func (e *seedEnv) webCarriers(svc *fulfillment.Service) []fulfillment.WebCarrier {
 	e.t.Helper()
+	site := e.s.Site(e.t, e.actor.TenantID)
 	var out []fulfillment.WebCarrier
 	e.app(func(tx pgx.Tx) error {
 		var err error
-		out, err = svc.WebCarriers(e.t.Context(), tx)
+		out, err = svc.WebCarriers(e.t.Context(), tx, site)
 		return err //nolint:wrapcheck // test
 	})
 	return out

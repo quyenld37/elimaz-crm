@@ -4355,6 +4355,7 @@ export type {
   WebShippingQuoteResponses,
   Website,
   WebsiteList,
+  WebsiteQuery,
   WebSold30,
   WebSold30dData,
   WebSold30dError,

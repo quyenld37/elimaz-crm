@@ -18,6 +18,12 @@ import (
 // web.catalog.preview).
 func (e *env) serviceKeyWith(perms ...identity.Permission) string {
 	e.t.Helper()
+	return e.serviceKeyAt(uuid.Nil, perms...)
+}
+
+// serviceKeyAt tạo khóa của website site (uuid.Nil: website mặc định).
+func (e *env) serviceKeyAt(site uuid.UUID, perms ...identity.Permission) string {
+	e.t.Helper()
 	names := make([]string, len(perms))
 	for i, p := range perms {
 		names[i] = string(p)
@@ -26,7 +32,7 @@ func (e *env) serviceKeyWith(perms ...identity.Permission) string {
 	if err := tenancy.WithTenant(e.t.Context(), e.staff.App, e.tenant, func(tx pgx.Tx) error {
 		var err error
 		_, full, err = identity.CreateServiceKey(e.t.Context(), tx, identity.CreateServiceKeyInput{
-			Name: "Website " + strings.Join(names, "+"), Permissions: perms, Actor: e.owner,
+			WebsiteID: site, Name: "Website " + strings.Join(names, "+"), Permissions: perms, Actor: e.owner,
 		})
 		return err //nolint:wrapcheck // test
 	}); err != nil {

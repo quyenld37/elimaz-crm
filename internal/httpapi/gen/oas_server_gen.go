@@ -1104,7 +1104,7 @@ type Handler interface {
 	// do), ảnh, chiến dịch, danh mục, mẫu được nhắc (Task 453).
 	//
 	// GET /api/v1/content/banners
-	GetBanners(ctx context.Context) (GetBannersRes, error)
+	GetBanners(ctx context.Context, params GetBannersParams) (GetBannersRes, error)
 	// GetBirthdaySettings implements getBirthdaySettings operation.
 	//
 	// Cài đặt quà sinh nhật của shop kèm lượt phát gần nhất; chưa lưu → mặc
@@ -1338,7 +1338,7 @@ type Handler interface {
 	// ra, tiêu đề tự động, link), mẫu, ảnh của các món, danh mục (Task 454).
 	//
 	// GET /api/v1/content/looks
-	GetLooks(ctx context.Context) (GetLooksRes, error)
+	GetLooks(ctx context.Context, params GetLooksParams) (GetLooksRes, error)
 	// GetMe implements getMe operation.
 	//
 	// Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -1675,14 +1675,14 @@ type Handler interface {
 	// ngày.
 	//
 	// GET /api/v1/web-carrier-settings
-	GetWebCarrierSettings(ctx context.Context) (GetWebCarrierSettingsRes, error)
+	GetWebCarrierSettings(ctx context.Context, params GetWebCarrierSettingsParams) (GetWebCarrierSettingsRes, error)
 	// GetWebIntake implements getWebIntake operation.
 	//
 	// Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào
 	// (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403.
 	//
 	// GET /api/v1/web-intake
-	GetWebIntake(ctx context.Context) (GetWebIntakeRes, error)
+	GetWebIntake(ctx context.Context, params GetWebIntakeParams) (GetWebIntakeRes, error)
 	// GetWebsite implements getWebsite operation.
 	//
 	// Một website của shop (quyền như listWebsites; website của shop khác → 404).
@@ -2570,7 +2570,7 @@ type Handler interface {
 	// luật kiểm như saveBanners (Task 453).
 	//
 	// POST /api/v1/content/banners/preview
-	PreviewBanners(ctx context.Context, req *PreviewBannersRequest) (PreviewBannersRes, error)
+	PreviewBanners(ctx context.Context, req *PreviewBannersRequest, params PreviewBannersParams) (PreviewBannersRes, error)
 	// PreviewCodAdjustment implements previewCodAdjustment operation.
 	//
 	// Xem trước điều chỉnh COD (không đổi dữ liệu): số dư trước, sau, cảnh báo,
@@ -2584,7 +2584,7 @@ type Handler interface {
 	// cùng luật kiểm như saveLooks (Task 454).
 	//
 	// POST /api/v1/content/looks/preview
-	PreviewLooks(ctx context.Context, req *PreviewLooksRequest) (PreviewLooksRes, error)
+	PreviewLooks(ctx context.Context, req *PreviewLooksRequest, params PreviewLooksParams) (PreviewLooksRes, error)
 	// PreviewShipmentCorrection implements previewShipmentCorrection operation.
 	//
 	// Xem trước việc đảo Thành công của vận đơn (không đổi dữ liệu); trả token
