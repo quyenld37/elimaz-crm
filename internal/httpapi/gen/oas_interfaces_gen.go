@@ -129,6 +129,10 @@ type ChangeAffiliateCodeRes interface {
 	changeAffiliateCodeRes()
 }
 
+type ChangeMyPasswordRes interface {
+	changeMyPasswordRes()
+}
+
 type CheckCarrierAccountRes interface {
 	checkCarrierAccountRes()
 }
@@ -147,6 +151,10 @@ type CheckOrderDuplicatesRes interface {
 
 type CheckStaffEmailRes interface {
 	checkStaffEmailRes()
+}
+
+type CheckStaffUsernameRes interface {
+	checkStaffUsernameRes()
 }
 
 type ClaimConversationRes interface {
@@ -757,6 +765,10 @@ type GetMeRes interface {
 	getMeRes()
 }
 
+type GetMyAccountRes interface {
+	getMyAccountRes()
+}
+
 type GetOpeningStocktakeRes interface {
 	getOpeningStocktakeRes()
 }
@@ -939,6 +951,14 @@ type GetWebCarrierSettingsRes interface {
 
 type GetWebIntakeRes interface {
 	getWebIntakeRes()
+}
+
+type GetWebsiteRes interface {
+	getWebsiteRes()
+}
+
+type GetWebsiteSettingsRes interface {
+	getWebsiteSettingsRes()
 }
 
 type GoLivePageRes interface {
@@ -1377,6 +1397,10 @@ type ListWebCampaignsRes interface {
 	listWebCampaignsRes()
 }
 
+type ListWebsitesRes interface {
+	listWebsitesRes()
+}
+
 type LockStaffRes interface {
 	lockStaffRes()
 }
@@ -1605,6 +1629,10 @@ type ResetPermissionMatrixRes interface {
 	resetPermissionMatrixRes()
 }
 
+type ResetStaffPasswordRes interface {
+	resetStaffPasswordRes()
+}
+
 type ResolveAddressChangeRes interface {
 	resolveAddressChangeRes()
 }
@@ -1695,6 +1723,10 @@ type SaveWebCampaignRes interface {
 
 type SaveWebCarrierSettingsRes interface {
 	saveWebCarrierSettingsRes()
+}
+
+type SaveWebsiteSettingsRes interface {
+	saveWebsiteSettingsRes()
 }
 
 type ScheduleFlashSaleRes interface {
@@ -1929,6 +1961,10 @@ type UpdateFulfillmentSettingsRes interface {
 	updateFulfillmentSettingsRes()
 }
 
+type UpdateMyAccountRes interface {
+	updateMyAccountRes()
+}
+
 type UpdateOrderRes interface {
 	updateOrderRes()
 }
@@ -1963,6 +1999,10 @@ type UpdateTrafficSourceRes interface {
 
 type UpdateVariantRes interface {
 	updateVariantRes()
+}
+
+type UploadConversationMediaRes interface {
+	uploadConversationMediaRes()
 }
 
 type VerifyAffiliateIdentityRes interface {
@@ -2175,6 +2215,10 @@ type WebShippingCarriersRes interface {
 
 type WebShippingQuoteRes interface {
 	webShippingQuoteRes()
+}
+
+type WebSiteRes interface {
+	webSiteRes()
 }
 
 type WebSold30dRes interface {

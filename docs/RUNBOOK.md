@@ -655,6 +655,7 @@ một lần. Văn bản chỉ có tên luật, số, mã việc, dấu vân tay;
 | `heartbeat-ping` | normal | Gửi nhịp sống ra ngoài lỗi 5 phút liền | Kiểm mạng ra ngoài và URL nhận nhịp sống (`HEARTBEAT_URL`); nơi nhận sẽ tự báo nếu kéo dài. |
 | `disk:<tiến trình>` | urgent | Đĩa dùng trên 80% quá 2 phút | Dọn log cũ, ảnh tạm; xem `db-size`, `wal-size`; tăng ổ. |
 | `hooks-attack` | normal | Có tin webhook sai chữ ký trong phút qua | Một vài tin: bỏ qua. Liên tục: kiểm luật giới hạn tần suất của Cloudflare cho `hooks`, khóa webhook có bị đổi phía hãng không. |
+| `password-server:<tiến trình>:<phút>:<số>` | urgent | Vừa có người chạy `crm identity set-password` trên máy chủ | Hỏi chủ shop có phải người của shop làm không. Không phải: coi như máy chủ đã lộ, làm mục "Khi lộ secret", rồi đặt lại mật khẩu cho người bị đổi. Xem ai bị đổi: nhật ký, hành động "Đặt mật khẩu bằng lệnh trên máy chủ". |
 | `wal-archive` | urgent | Đẩy WAL lên kho ngoài hỏng hoặc trễ quá 5 phút | Mất khả năng khôi phục tới phút gần nhất. Kiểm khóa S3, chỗ trống kho ngoài, log `wal-g` trong container postgres. |
 | `wal-size` | normal | WAL trên máy quá 2 GiB | Thường đi kèm `wal-archive`; xử lý nó trước. |
 | `backup-age`, `backup-verify` | urgent | Mục "Sao lưu theo lịch" ở trên | Như đã ghi ở mục đó. |
@@ -726,7 +727,7 @@ báo `in-doubt:<kind>` và `dead:<kind>` của M0 ở bảng trên.
 - Trả lời comment, nhắn riêng comment "không rõ": CRM tự tra Meta (`lookup`) trước khi hỏi; nhắn riêng chỉ được một lần
   mỗi comment, nên "Bỏ" mở khóa lại cho lần nhắn sau.
 - Tin **tự động** (tin chào, tự trả lời comment, tự nhắn riêng, nhắc theo dõi) không rõ đã gửi hay quá hạn 5 phút: CRM
-  tự bỏ (trạng thái "đã bỏ", lý do `auto_dropped`, lượt quy tắc `dropped`), không hỏi nhân viên, không gửi lại (04 mục
+  tự bỏ (trạng thái "đã bỏ", lý do `auto_dropped`; tin riêng không rõ là `auto_unknown` và vẫn tính là đã nhắn riêng; lượt quy tắc `dropped`), không hỏi nhân viên, không gửi lại (04 mục
   5.3). Muốn chắc khách đã nhận: xem hội thoại trên Business Suite, nhắn tay nếu cần.
 
 ### Theo dõi live bằng tay khi không tự nhận
@@ -999,6 +1000,107 @@ là tiêu đề, cột bắt buộc `ma_van_don`, `tien_cod`, `phi_van_chuyen`, 
 (`dd/mm/yyyy`, `d/m/yyyy`, `yyyy-mm-dd`); `.xlsx` hoặc `.csv`. Nhập (`POST /api/v1/cod-statements`, định dạng
 `elimaz_v1`), xem khớp, chốt (`…/{id}/confirm`, có `version`; hai người chốt cùng lúc thì người sau nhận 409). Cùng tệp
 nhập hai lần bị từ chối (sha256). Báo kỹ thuật để thêm định dạng mới của hãng (gói `cash/internal/formats`).
+
+## Đặt mật khẩu nhân viên trên máy chủ (`crm identity set-password`, PQ-8)
+
+Dùng khi đặt mật khẩu đầu tiên cho chủ shop và nhân viên, và khi chủ quên mật khẩu. Nhân viên quên thì quản lý đặt lại ở màn Nhân viên.
+
+```bash
+# <C> = docker compose -f docker/compose.prod.yml --env-file <tệp> --profile migrate
+<C> run --rm -it crm-migrate identity set-password --username <tên đăng nhập> --email <email đang có>   # lần đầu: gán tên đăng nhập
+<C> run --rm -it crm-migrate identity set-password --username <tên đăng nhập>                           # các lần sau
+```
+
+- Lệnh hỏi mật khẩu hai lần, không hiện chữ, rồi in tên hiển thị, tên đăng nhập của người sẽ bị đổi và đòi gõ lại đúng tên đăng nhập. Gõ sai thì
+  không đổi gì. Không nhận mật khẩu qua tham số, biến môi trường hay đường ống. Phải có `-it`.
+- Tên đăng nhập gán rồi không đổi được: gõ đúng ngay lần đầu.
+- Mỗi lần chạy: xóa khóa tạm, đóng mọi phiên, xóa mọi máy quen của người đó, ghi nhật ký và gửi cảnh báo gấp `password-server`.
+- Đã diễn tập trên runner GitHub với dữ liệu giả (28/12/2026, bảng cuối mục dưới): cả hai lệnh chạy được; gõ lại sai tên hoặc không có TTY thì thoát mã 2, không
+  đổi gì. **Chưa chạy trên máy chủ.**
+
+## Chuyển đăng nhập từ Cloudflare Access sang tên và mật khẩu (PQ-8, ADR-53)
+
+**Trạng thái 28/12/2026: đã diễn tập bước 1, 3, 4 và đường lui 2–5 trên runner GitHub với dữ liệu giả; chưa chạy bước nào trên máy chủ.** Chưa thử ở đâu: bước 2, bước 5,
+đường lui 1 (cần Cloudflare thật), đăng nhập bằng trình duyệt và điện thoại, cảnh báo `password-server` tới Telegram. Bắt đầu và mỗi bước đụng máy chủ hay Cloudflare cần chủ shop OK
+riêng. Chạy cả hai chiều trên bản dev trước, ghi ngày và kết quả vào bảng cuối mục. Bước nào không đạt thì dừng: tới hết bước 4, Access vẫn đứng trước nên người ngoài
+chưa chạm tới trang đăng nhập.
+
+1. **Khóa phiên và mật khẩu.** Tạo khóa bằng `openssl rand -base64 32`, đặt `SESSION_KEYS=<mã khóa>:<khóa>` vào tệp biến của máy chủ, giữ `STAFF_AUTH=access`, rồi
+   `up -d --wait crm-api`. Chạy `set-password` (mục trên) cho chủ shop rồi từng nhân viên. Đếm người còn thiếu, chạy bằng `crm_owner` trong ngữ cảnh shop, phải ra 0:
+
+   ```sql
+   BEGIN;
+   SELECT set_config('app.tenant_id', '<mã shop>', true);
+   SELECT count(*) FROM identity.users u LEFT JOIN identity.user_credentials c ON c.user_id = u.id
+   WHERE u.status = 'active' AND (u.username IS NULL OR c.user_id IS NULL);
+   ROLLBACK;
+   ```
+
+   Chủ shop phải còn email: đường lui chỉ nhận email.
+2. **Chặn đường vòng ở Cloudflare.** `crm.`: chặn `/api/v1/web/*`. `web-api.`: chỉ cho đi `/api/v1/web/*`, đường khác trả 404. Thử bằng `curl` từ **hai nơi**, một máy lạ
+   và máy website; cả hai không được tới `crm-api` (câu trả lời là của Cloudflare, log `crm-api` không có dòng nào):
+
+   ```bash
+   curl -si -H 'Origin: https://crm.<tên miền>' -X POST https://web-api.<tên miền>/api/v1/auth/login | head -5
+   curl -si -H 'Origin: https://crm.<tên miền>' https://web-api.<tên miền>/api/v1/me | head -5
+   curl -si https://crm.<tên miền>/api/v1/web/catalog/products | head -5
+   ```
+
+   Rồi mở website, xem một sản phẩm: đường `/api/v1/web/*` qua `web-api.` vẫn phải chạy từ máy website.
+3. **Đo tải băm.** Đo trên máy chủ thử cùng cấu hình (`mem_limit: 512m`), đang ở `STAFF_AUTH=password`. Chạy ngay trên máy đó, gọi thẳng container: mỗi lần một tên
+   đăng nhập giả và một địa chỉ giả, vì từ một địa chỉ chỉ 20 lần trong 10 phút được xét, còn lại là 429 và không băm. `<C>` như mục trên:
+
+   ```bash
+   IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$(<C> ps -q crm-api)" | cut -d' ' -f1)
+   do_tai() { # $1 số lần cùng lúc, $2 tổng số lần; in: số lần 401, p99 và lớn nhất (giây), số trả lời khác 401
+     seq "$2" | xargs -P "$1" -I{} curl -s -o /dev/null -w '%{http_code} %{time_total}\n' "http://$IP:4190/api/v1/auth/login" \
+       -H 'Origin: https://crm.<tên miền>' -H 'Content-Type: application/json' -H "Cf-Connecting-Ip: 2001:db8:{}::1" \
+       -d '{"username":"gia.{}","password":"Sai-hoan-toan-9-lan"}' | sort -k2 -n |
+       awk '$1==401{t[++n]=$2;next}{k++}END{i=int(n*.99);print "401:",n+0,"p99:",t[i<1?1:i],"max:",t[n],"khac:",k+0}'
+   }
+   do_tai 4 480    # khoảng 1 phút
+   do_tai 64 3000  # dồn đủ 4 chỗ băm, để tham khảo
+   ```
+
+   Trong lúc chạy, ở cửa sổ khác: `docker stats` xem bộ nhớ `crm-api`, và mở vài màn xem có chậm không. **Đạt khi** `do_tai 4 480` ra đủ 480 lần 401 và p99 dưới 0,6 giây,
+   bộ nhớ không chạm giới hạn. Không đo được dưới 500 ms: lần sai nào cũng bị giữ tới bội số của 500 ms (`loginFloor`), nên băm kịp thì ra khoảng 0,50 giây, băm không kịp
+   thì nhảy sang khoảng 1 giây. Không đạt thì dừng, không sang bước 4.
+4. **Đổi chế độ, Access vẫn đứng trước.** Đặt `STAFF_AUTH=password`, `up -d --wait crm-api`. Chủ shop qua Access như thường rồi đăng nhập thật bằng tên và mật khẩu, mở vài
+   màn, đăng xuất, đăng nhập lại. Một nhân viên làm như vậy trên điện thoại.
+5. **Gỡ Access, chỉ ở `crm.`.** Jaeger và công cụ vận hành vẫn sau Access. Trước khi gỡ: CSP đã bật thật, giới hạn tần suất của Cloudflare cho
+   `POST /api/v1/auth/login` đã đặt (nếu gói có). Sau khi gỡ: thử lại các lệnh `curl` ở bước 2, và mở địa chỉ Jaeger từ máy lạ phải thấy trang của Access.
+
+**Đường lui**, đúng thứ tự:
+
+1. Dựng lại Access ở `crm.` **trước**, thử từ máy lạ phải thấy trang của Access.
+2. Lui vì nghi lộ tài khoản: đóng mọi phiên trước khi đổi chế độ, bằng `crm_owner` trong ngữ cảnh shop như bước 1. Phiên không tự mất khi lui; đổi lại `password` trong
+   7 ngày là dùng tiếp được:
+
+   ```sql
+   BEGIN;
+   SELECT set_config('app.tenant_id', '<mã shop>', true);
+   UPDATE identity.user_sessions SET revoked_at = now(), revoke_reason = 'rollback' WHERE revoked_at IS NULL;
+   DELETE FROM identity.user_devices;
+   COMMIT;
+   ```
+3. Đặt `STAFF_AUTH=access`, kiểm `ACCESS_*` còn đủ, `up -d --wait crm-api`. Chủ shop vào thử.
+4. Đóng mọi phiên **thêm một lần**: chạy lại khối SQL ở bước 2, sau khi `crm-api` đã chạy `access`. Giữa bước 2 và bước 3 máy chủ vẫn nhận đăng nhập bằng mật khẩu,
+   nên người đang giữ mật khẩu bị lộ có thể đã mở phiên mới; phiên đó sống lại nếu bật `password` trong 7 ngày.
+5. Trước khi bật lại `password`: đặt lại mật khẩu cho **mọi người nghi bị lộ** (`set-password`, hoặc quản lý đặt lại ở màn Nhân viên). Đóng phiên không làm mật khẩu
+   cũ mất hiệu lực. Không rõ lộ của ai thì đặt lại cho tất cả, chủ shop trước.
+
+Sau khi lui: người chỉ có tên đăng nhập, không có email thì không vào được; ai đã đổi email thì phải vào Access bằng email mới (thêm email đó vào chính sách
+Access). Đã tạo người không có email thì **không lùi image quá bản PQ-7**: bản cũ hơn đọc `email` như ô luôn có.
+
+| Ngày | Môi trường | Chiều | Kết quả |
+|---|---|---|---|
+| 28/12/2026 | Runner GitHub, dữ liệu giả ([lượt chạy](https://github.com/quyenld37/elimaz-crm/actions/runs/52144109892)) | Đi: bước 1, 4 | Đạt |
+| 28/12/2026 | như trên | Đi: bước 3 | Đạt trên runner 4 CPU, **máy chủ thật vẫn phải đo**. `do_tai 4 480`: 480 lần 401, p99 0,503 giây. `do_tai 64 3000`: p99 0,763 giây, lớn nhất 0,975 giây. Bộ nhớ cao nhất 273/512 MiB. `/me` p99 32 ms khi có 4 lần cùng lúc, 54 ms khi có 64 |
+| 28/12/2026 | như trên | Lui: bước 2–5, rồi bật lại `password` | Đạt. Phiên cũ không sống lại; đối chứng: không chạy SQL thì phiên cũ sống lại |
+| 28/12/2026 | như trên | Lui image | Về bản PQ-7 (`081a93303`): chạy được. Về bản ngay trước (`1be738c78`): danh sách nhân viên lỗi 500 khi có người không email |
+
+Diễn tập khác máy chủ ở chỗ: thẻ Access do `tools/devaccess` phát, gọi thẳng `crm-api` không qua Cloudflare, không có kho sao lưu. Kịch bản ở nhánh
+`ci/dien-tap-dang-nhap-2812` (`.github/dien-tap/`), không gộp vào `main`.
 
 ## Tra log và dấu vết
 

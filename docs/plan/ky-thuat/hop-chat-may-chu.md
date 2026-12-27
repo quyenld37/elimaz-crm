@@ -102,7 +102,8 @@ type OutboundCommand struct { …; PostID, CommenterID string } // chỉ dùng c
 - Lỗi mạng sau khi đã gửi → `unknown`, hỏi nhân viên; không tự gửi lại. Pancake báo đã nhắn rồi → `private_reply_used`: mã lỗi thật lấy từ lần gọi thật.
 - Module Live dùng lại đúng đường này (`live.md` việc 8), không viết bản thứ hai.
 
-- [ ] **Bước 1:** gọi thật một lần (cổng ở bảng), ghi mẫu trả lời đã xóa dữ liệu riêng vào test.
+- **Gửi thật 27/12/2026 (chủ shop OK):** một tin tới chính chủ shop. Hộp thư nhận tin đúng là `<page>_<người bình luận>`, trùng cách CRM tạo hộp thư, nên không đọc thêm `private_reply_conversation`. Mã lỗi khi nhắn lần hai chưa biết (không gửi thử lần hai): Pancake từ chối thì tin báo lỗi kèm mã Pancake.
+- [x] **Bước 1:** gọi thật một lần (cổng ở bảng), ghi mẫu trả lời đã xóa dữ liệu riêng vào test.
 - [ ] **Bước 2: test thất bại.** `TestSend_PrivateReplyBody` (đúng 5 trường, không có `content_ids`). `TestSendPolicy_PrivateReply` (6 ngày 23 giờ được; 7 ngày 1 phút → `private_reply_expired`; Zalo → từ chối). `TestPrivateReply_Pancake_OnlyOnce` (tuần tự và hai lần cùng lúc → một lần gọi Pancake, lần sau 409 `private_reply_used`). `TestPrivateReply_Pancake_Unknown`. `TestPrivateReply_ReadOnlyPage` → 409 `channel_read_only`. Các ca `TestPrivateReply_*` đang có vẫn xanh.
 - [ ] **Bước 3:** vet → sửa → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
@@ -116,6 +117,7 @@ func (c *Channel) FetchPost(ctx context.Context, acc channel.ChannelAccount, cre
 
 - Adapter hiện thực `channel.PostFetcher` là lệnh `fetch_post` đang có tự chạy khi gặp bài mới. Đọc bằng `post_ids`, một bài một lần.
 - Chữ: 200 ký tự đầu. Link: mã bài dạng số của Facebook → `https://www.facebook.com/<mã bài>`; nền tảng khác để trống, màn ẩn nút Mở bài.
+- **Đọc thật 27/12/2026 (chủ shop OK):** có ảnh ở `attachments.data[].url`. Chỉ lưu link: thêm cột `conversation.posts.picture_url`, API trả `imageUrl`.
 - Ảnh: tài liệu không ghi trường ảnh. Lần gọi thật có thì điền `PictureURL`; không có thì thẻ chỉ có chữ. Không thêm đường tải ảnh mới.
 - Bài cũ đã ghi trước PR này: hội thoại có bình luận mới thì đọc lại một lần; không quét lại toàn bộ.
 
@@ -151,6 +153,8 @@ type SendInput struct { …; MediaID *uuid.UUID } // đúng một trong Text, At
 - Mã tệp hết hạn phía Facebook: `expiresAt` là 1 giờ (tự đặt, tài liệu chỉ nói "có hạn"). Gửi sau hạn, hoặc Pancake báo `invalid_upload_fb_attachments_result` → tin lỗi, câu "Tệp đã hết hạn, chọn lại tệp" hoặc "Facebook không nhận tệp này"; không tự gửi lại.
 - **Link để xem lại:** trả lời lúc tải không có link. Link lấy từ bản sao tin mà hỏi bù đọc về. Hiện `DeleteUnmatchedEcho` xóa bản sao mà không giữ tệp đính kèm, còn bản sao tới sau thì bị bỏ: phải chép `attachments` của bản sao sang tin của CRM ở **cả hai chiều**.
 - Log chỉ có loại, cỡ, thời gian.
+
+- **Đã viết khác plan (27/12/2026, ADR-54):** hạn tải 55 giây thay 60, vì khóa chống trùng chỉ giữ 60 giây. Đường tải tắt mặc định (`PANCAKE_MEDIA_ENABLED`), kênh chưa bật → 422 `media_not_supported`. Bước 1 chưa làm: chủ shop chưa cho gọi Pancake thật, mã viết theo tài liệu.
 
 - [ ] **Bước 1:** gọi thật (cổng ở bảng): ảnh 480 KB, ảnh 600 KB, video 12 MB. Ảnh 600 KB được nhận thì vẫn giữ 500.000, ghi vào ADR.
 - [ ] **Bước 2: test thất bại.** `TestUploadMedia_Limits` (500.000 nhận, 500.001 → 413; video 15.000.000 nhận). `TestUploadMedia_NothingStored` (kho tệp không thêm đối tượng, `platform.files` không thêm dòng). `TestUploadMedia_Idempotent` (cùng khóa → một lần gọi Pancake). `TestUploadMedia_ReadOnly`, `TestUploadMedia_WindowClosed` (không gọi Pancake). `TestUploadMedia_NoLeak`. `TestMediaSend_OtherConversation` → 404. `TestOutgoingMedia_OtherTenant`. `TestMediaSend_Expired`. `TestMediaSend_Unknown`. `TestMediaSend_EchoKeepsLink` (bản sao tới trước; tới sau). `TestMediaSend_ResendReusesID` (chưa hết hạn thì gửi lại không tải lại).

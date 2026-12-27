@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/netip"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
@@ -14,23 +15,28 @@ import (
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/realtime"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Quản lý khóa dịch vụ của website (kế hoạch M5 Task 189; quyền identity.service_keys.manage). Bí mật của khóa chỉ có
 // trong câu trả lời 201 của createServiceKey (route no-replay: thân không lưu vào khóa chống trùng, gửi lại → 409).
 
-// ListServiceKeys (GET /api/v1/identity/service-keys): mọi khóa của tenant người gọi, không bí mật, không băm.
+// ListServiceKeys (GET /api/v1/identity/service-keys): khóa của website websiteId (trống: website mặc định), không bí
+// mật, không băm; website không thuộc shop → 404.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) ListServiceKeys(ctx context.Context) (gen.ListServiceKeysRes, error) {
+func (h *handler) ListServiceKeys(ctx context.Context, params gen.ListServiceKeysParams) (gen.ListServiceKeysRes, error) {
 	u, ok := authUser(ctx)
 	if !ok {
 		return nil, errNoAuthUser
 	}
 	var keys []identity.ServiceKey
 	err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error {
-		var err error
-		keys, err = identity.ListServiceKeys(ctx, tx)
+		site, err := websites.Resolve(ctx, tx, params.WebsiteId.Or(uuid.Nil))
+		if err != nil {
+			return err //nolint:wrapcheck // websites đã bọc
+		}
+		keys, err = identity.ListServiceKeys(ctx, tx, site.ID)
 		return err //nolint:wrapcheck // identity đã bọc
 	}, db.TxAPIRead)
 	if err != nil {
@@ -52,7 +58,7 @@ func (h *handler) CreateServiceKey(ctx context.Context, req *gen.CreateServiceKe
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	in := identity.CreateServiceKeyInput{Name: req.Name, Actor: u}
+	in := identity.CreateServiceKeyInput{WebsiteID: req.WebsiteId.Or(uuid.Nil), Name: req.Name, Actor: u}
 	for _, p := range req.Permissions {
 		in.Permissions = append(in.Permissions, identity.Permission(p))
 	}
@@ -143,6 +149,7 @@ func (h *handler) RevokeServiceKey(ctx context.Context, req *gen.RevokeServiceKe
 func isKeyRefusal(err error) bool {
 	for _, e := range []error{
 		identity.ErrInvalidInput, identity.ErrPermissionNotForKey, identity.ErrVersionConflict, identity.ErrServiceKeyNotFound,
+		websites.ErrNotFound,
 	} {
 		if errors.Is(err, e) {
 			return true

@@ -3287,6 +3287,108 @@ func (s *Server) handleChangeAffiliateCodeRequest(args [1]string, argsEscaped bo
 	}
 }
 
+// handleChangeMyPasswordRequest handles changeMyPassword operation.
+//
+// Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính
+// vào giới hạn gõ sai như lúc đăng nhập; quá giới hạn → 429 rate_limited kèm
+// Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422
+// password_policy, không tính.
+//
+// PUT /api/v1/me/password
+func (s *Server) handleChangeMyPasswordRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ChangeMyPasswordOperation,
+			ID:   "changeMyPassword",
+		}
+	)
+	params, err := decodeChangeMyPasswordParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeChangeMyPasswordRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ChangeMyPasswordRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ChangeMyPasswordOperation,
+			OperationSummary: "Đổi mật khẩu của chính mình; đóng các phiên khác, xóa các máy quen khác (PQ-8; STAFF_AUTH=access trả 404)",
+			OperationID:      "changeMyPassword",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ChangeMyPasswordRequest
+			Params   = ChangeMyPasswordParams
+			Response = ChangeMyPasswordRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackChangeMyPasswordParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ChangeMyPassword(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ChangeMyPassword(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeChangeMyPasswordResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCheckCarrierAccountRequest handles checkCarrierAccount operation.
 //
 // Kiểm kết nối với hãng (việc nền; kết quả active hoặc auth_failed) (Task M3-09).
@@ -3731,6 +3833,91 @@ func (s *Server) handleCheckStaffEmailRequest(args [0]string, argsEscaped bool, 
 	}
 
 	if err := encodeCheckStaffEmailResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCheckStaffUsernameRequest handles checkStaffUsername operation.
+//
+// Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản,
+// PQ-8); tên người chỉ trả khi thuộc shop này.
+//
+// GET /api/v1/identity/users/username-check
+func (s *Server) handleCheckStaffUsernameRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CheckStaffUsernameOperation,
+			ID:   "checkStaffUsername",
+		}
+	)
+	params, err := decodeCheckStaffUsernameParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CheckStaffUsernameRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CheckStaffUsernameOperation,
+			OperationSummary: "Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản, PQ-8); tên người chỉ trả khi thuộc shop này",
+			OperationID:      "checkStaffUsername",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "username",
+					In:   "query",
+				}: params.Username,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CheckStaffUsernameParams
+			Response = CheckStaffUsernameRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCheckStaffUsernameParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CheckStaffUsername(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CheckStaffUsername(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCheckStaffUsernameResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -9899,7 +10086,11 @@ func (s *Server) handleCreateShipmentRequest(args [1]string, argsEscaped bool, w
 
 // handleCreateStaffRequest handles createStaff operation.
 //
-// Tạo nhân viên mới (chưa có vai trò nào).
+// Thân có password (PQ-8, ADR-53): tạo người, tên đăng nhập, mật khẩu, nhóm và kho
+// trong một lần; cần đủ username, password, roleKey, warehouseIds (null là toàn shop),
+// không gửi email. Thiếu hay sai → 422 invalid_input; trùng tên → 409 username_taken; mật
+// khẩu không đạt → 422 password_policy. Thân cũ chỉ có email, displayName còn nhận
+// tới khi bỏ chế độ đăng nhập access: tạo người chưa xếp nhóm.
 //
 // POST /api/v1/identity/users
 func (s *Server) handleCreateStaffRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9947,7 +10138,7 @@ func (s *Server) handleCreateStaffRequest(args [0]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateStaffOperation,
-			OperationSummary: "Tạo nhân viên mới (chưa có vai trò nào)",
+			OperationSummary: "Tạo tài khoản nhân viên (tên đăng nhập, mật khẩu, nhóm, kho)",
 			OperationID:      "createStaff",
 			Body:             request,
 			RawBody:          rawBody,
@@ -14591,8 +14782,22 @@ func (s *Server) handleGetBannersRequest(args [0]string, argsEscaped bool, w htt
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetBannersOperation,
+			ID:   "getBanners",
+		}
 	)
+	params, err := decodeGetBannersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -14605,13 +14810,18 @@ func (s *Server) handleGetBannersRequest(args [0]string, argsEscaped bool, w htt
 			OperationID:      "getBanners",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetBannersParams
 			Response = GetBannersRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -14621,14 +14831,14 @@ func (s *Server) handleGetBannersRequest(args [0]string, argsEscaped bool, w htt
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetBannersParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetBanners(ctx)
+				response, err = s.h.GetBanners(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetBanners(ctx)
+		response, err = s.h.GetBanners(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -17495,8 +17705,22 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetLooksOperation,
+			ID:   "getLooks",
+		}
 	)
+	params, err := decodeGetLooksParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -17509,13 +17733,18 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 			OperationID:      "getLooks",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetLooksParams
 			Response = GetLooksRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -17525,14 +17754,14 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetLooksParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetLooks(ctx)
+				response, err = s.h.GetLooks(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetLooks(ctx)
+		response, err = s.h.GetLooks(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -17607,6 +17836,71 @@ func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.Res
 	}
 
 	if err := encodeGetMeResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetMyAccountRequest handles getMyAccount operation.
+//
+// Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404).
+//
+// GET /api/v1/me/account
+func (s *Server) handleGetMyAccountRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetMyAccountRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetMyAccountOperation,
+			OperationSummary: "Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404)",
+			OperationID:      "getMyAccount",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetMyAccountRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetMyAccount(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetMyAccount(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetMyAccountResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -21330,8 +21624,22 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebCarrierSettingsOperation,
+			ID:   "getWebCarrierSettings",
+		}
 	)
+	params, err := decodeGetWebCarrierSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -21344,13 +21652,18 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 			OperationID:      "getWebCarrierSettings",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetWebCarrierSettingsParams
 			Response = GetWebCarrierSettingsRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -21360,14 +21673,14 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetWebCarrierSettingsParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetWebCarrierSettings(ctx)
+				response, err = s.h.GetWebCarrierSettings(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetWebCarrierSettings(ctx)
+		response, err = s.h.GetWebCarrierSettings(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -21387,7 +21700,7 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 // handleGetWebIntakeRequest handles getWebIntake operation.
 //
 // Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào
-// (Task 456).
+// (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403.
 //
 // GET /api/v1/web-intake
 func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21396,8 +21709,22 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebIntakeOperation,
+			ID:   "getWebIntake",
+		}
 	)
+	params, err := decodeGetWebIntakeParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -21406,17 +21733,22 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetWebIntakeOperation,
-			OperationSummary: "Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)",
+			OperationSummary: "Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403",
 			OperationID:      "getWebIntake",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetWebIntakeParams
 			Response = GetWebIntakeRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -21426,14 +21758,14 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetWebIntakeParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetWebIntake(ctx)
+				response, err = s.h.GetWebIntake(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetWebIntake(ctx)
+		response, err = s.h.GetWebIntake(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -21442,6 +21774,175 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 	}
 
 	if err := encodeGetWebIntakeResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetWebsiteRequest handles getWebsite operation.
+//
+// Một website của shop (quyền như listWebsites; website của shop khác → 404).
+//
+// GET /api/v1/websites/{id}
+func (s *Server) handleGetWebsiteRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebsiteOperation,
+			ID:   "getWebsite",
+		}
+	)
+	params, err := decodeGetWebsiteParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetWebsiteRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetWebsiteOperation,
+			OperationSummary: "Một website của shop (quyền như listWebsites; website của shop khác → 404)",
+			OperationID:      "getWebsite",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetWebsiteParams
+			Response = GetWebsiteRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetWebsiteParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetWebsite(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetWebsite(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetWebsiteResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetWebsiteSettingsRequest handles getWebsiteSettings operation.
+//
+// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+// ô trống, version 0.
+//
+// GET /api/v1/websites/{id}/settings
+func (s *Server) handleGetWebsiteSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebsiteSettingsOperation,
+			ID:   "getWebsiteSettings",
+		}
+	)
+	params, err := decodeGetWebsiteSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetWebsiteSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetWebsiteSettingsOperation,
+			OperationSummary: "Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi ô trống, version 0",
+			OperationID:      "getWebsiteSettings",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetWebsiteSettingsParams
+			Response = GetWebsiteSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetWebsiteSettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetWebsiteSettings(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetWebsiteSettings(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetWebsiteSettingsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -29631,8 +30132,22 @@ func (s *Server) handleListServiceKeysRequest(args [0]string, argsEscaped bool, 
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListServiceKeysOperation,
+			ID:   "listServiceKeys",
+		}
 	)
+	params, err := decodeListServiceKeysParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -29645,13 +30160,18 @@ func (s *Server) handleListServiceKeysRequest(args [0]string, argsEscaped bool, 
 			OperationID:      "listServiceKeys",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = ListServiceKeysParams
 			Response = ListServiceKeysRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -29661,14 +30181,14 @@ func (s *Server) handleListServiceKeysRequest(args [0]string, argsEscaped bool, 
 		](
 			m,
 			mreq,
-			nil,
+			unpackListServiceKeysParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.ListServiceKeys(ctx)
+				response, err = s.h.ListServiceKeys(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.ListServiceKeys(ctx)
+		response, err = s.h.ListServiceKeys(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -31407,10 +31927,76 @@ func (s *Server) handleListWebCampaignsRequest(args [0]string, argsEscaped bool,
 	}
 }
 
+// handleListWebsitesRequest handles listWebsites operation.
+//
+// Cần một trong các quyền content.read, website.manage, order.web_intake.manage,
+// fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+//
+// GET /api/v1/websites
+func (s *Server) handleListWebsitesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response ListWebsitesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListWebsitesOperation,
+			OperationSummary: "Website của shop, website mặc định đứng đầu (WS-1)",
+			OperationID:      "listWebsites",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListWebsitesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListWebsites(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListWebsites(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListWebsitesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleLockStaffRequest handles lockStaff operation.
 //
-// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
-// mình).
+// Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ,
+// kể cả bởi Chủ khác; không tự khóa mình).
 //
 // POST /api/v1/identity/users/{id}/lock
 func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -31443,7 +32029,7 @@ func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    LockStaffOperation,
-			OperationSummary: "Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)",
+			OperationSummary: "Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)",
 			OperationID:      "lockStaff",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -32855,6 +33441,16 @@ func (s *Server) handlePreviewBannersRequest(args [0]string, argsEscaped bool, w
 			ID:   "previewBanners",
 		}
 	)
+	params, err := decodePreviewBannersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePreviewBannersRequest(r)
@@ -32882,13 +33478,18 @@ func (s *Server) handlePreviewBannersRequest(args [0]string, argsEscaped bool, w
 			OperationID:      "previewBanners",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *PreviewBannersRequest
-			Params   = struct{}
+			Params   = PreviewBannersParams
 			Response = PreviewBannersRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -32898,14 +33499,14 @@ func (s *Server) handlePreviewBannersRequest(args [0]string, argsEscaped bool, w
 		](
 			m,
 			mreq,
-			nil,
+			unpackPreviewBannersParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PreviewBanners(ctx, request)
+				response, err = s.h.PreviewBanners(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PreviewBanners(ctx, request)
+		response, err = s.h.PreviewBanners(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -33040,6 +33641,16 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 			ID:   "previewLooks",
 		}
 	)
+	params, err := decodePreviewLooksParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePreviewLooksRequest(r)
@@ -33067,13 +33678,18 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 			OperationID:      "previewLooks",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *PreviewLooksRequest
-			Params   = struct{}
+			Params   = PreviewLooksParams
 			Response = PreviewLooksRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -33083,14 +33699,14 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 		](
 			m,
 			mreq,
-			nil,
+			unpackPreviewLooksParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PreviewLooks(ctx, request)
+				response, err = s.h.PreviewLooks(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PreviewLooks(ctx, request)
+		response, err = s.h.PreviewLooks(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -35797,6 +36413,10 @@ func (s *Server) handleReorderWebCarriersRequest(args [0]string, argsEscaped boo
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+				{
 					Name: "Idempotency-Key",
 					In:   "header",
 				}: params.IdempotencyKey,
@@ -37028,6 +37648,113 @@ func (s *Server) handleResetPermissionMatrixRequest(args [0]string, argsEscaped 
 	}
 
 	if err := encodeResetPermissionMatrixResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleResetStaffPasswordRequest handles resetStaffPassword operation.
+//
+// Không đặt cho tài khoản chủ (409 owner_role_locked), cho chính mình (403
+// cannot_modify_self) hay người có quyền, kho mình không có (403 grant_exceeds_actor).
+// Người chưa có tên đăng nhập → 409 username_missing. Mật khẩu không đạt → 422
+// password_policy. Khai độ dài ở mô tả, không ở schema, để lỗi kiểm hợp đồng
+// không mang giá trị.
+//
+// PUT /api/v1/identity/staff/{id}/password
+func (s *Server) handleResetStaffPasswordRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ResetStaffPasswordOperation,
+			ID:   "resetStaffPassword",
+		}
+	)
+	params, err := decodeResetStaffPasswordParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeResetStaffPasswordRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ResetStaffPasswordRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ResetStaffPasswordOperation,
+			OperationSummary: "Đặt lại mật khẩu cho nhân viên; đóng mọi phiên và xóa mọi máy quen của người đó (PQ-8)",
+			OperationID:      "resetStaffPassword",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ResetStaffPasswordRequest
+			Params   = ResetStaffPasswordParams
+			Response = ResetStaffPasswordRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackResetStaffPasswordParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ResetStaffPassword(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ResetStaffPassword(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeResetStaffPasswordResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -38742,6 +39469,10 @@ func (s *Server) handleSaveBannersRequest(args [0]string, argsEscaped bool, w ht
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+				{
 					Name: "Idempotency-Key",
 					In:   "header",
 				}: params.IdempotencyKey,
@@ -38947,6 +39678,10 @@ func (s *Server) handleSaveLooksRequest(args [0]string, argsEscaped bool, w http
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",
@@ -39264,6 +39999,10 @@ func (s *Server) handleSaveWebCarrierSettingsRequest(args [0]string, argsEscaped
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+				{
 					Name: "Idempotency-Key",
 					In:   "header",
 				}: params.IdempotencyKey,
@@ -39299,6 +40038,110 @@ func (s *Server) handleSaveWebCarrierSettingsRequest(args [0]string, argsEscaped
 	}
 
 	if err := encodeSaveWebCarrierSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSaveWebsiteSettingsRequest handles saveWebsiteSettings operation.
+//
+// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+// luật → 422 invalid_input kèm field.
+//
+// PUT /api/v1/websites/{id}/settings
+func (s *Server) handleSaveWebsiteSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SaveWebsiteSettingsOperation,
+			ID:   "saveWebsiteSettings",
+		}
+	)
+	params, err := decodeSaveWebsiteSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSaveWebsiteSettingsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SaveWebsiteSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SaveWebsiteSettingsOperation,
+			OperationSummary: "Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm field",
+			OperationID:      "saveWebsiteSettings",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *WebsiteSettings
+			Params   = SaveWebsiteSettingsParams
+			Response = SaveWebsiteSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSaveWebsiteSettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SaveWebsiteSettings(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SaveWebsiteSettings(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSaveWebsiteSettingsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -39512,9 +40355,9 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 
 // handleSendMessageRequest handles sendMessage operation.
 //
-// Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
-// nhận (Task 156).
+// Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem →
+// 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ
+// trách → người gửi tự nhận (Task 156).
 //
 // POST /api/v1/conversations/{id}/messages
 func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39562,7 +40405,7 @@ func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SendMessageOperation,
-			OperationSummary: "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)",
+			OperationSummary: "Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)",
 			OperationID:      "sendMessage",
 			Body:             request,
 			RawBody:          rawBody,
@@ -41760,6 +42603,10 @@ func (s *Server) handleSetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",
@@ -45147,6 +45994,106 @@ func (s *Server) handleUpdateFulfillmentSettingsRequest(args [0]string, argsEsca
 	}
 }
 
+// handleUpdateMyAccountRequest handles updateMyAccount operation.
+//
+// Email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422
+// invalid_input; SĐT sai → 422 invalid_phone; email đã có người dùng → 409 email_taken.
+//
+// PUT /api/v1/me/account
+func (s *Server) handleUpdateMyAccountRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UpdateMyAccountOperation,
+			ID:   "updateMyAccount",
+		}
+	)
+	params, err := decodeUpdateMyAccountParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateMyAccountRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UpdateMyAccountRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UpdateMyAccountOperation,
+			OperationSummary: "Sửa tên hiển thị, email, SĐT của chính mình (tên đăng nhập không đổi được)",
+			OperationID:      "updateMyAccount",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UpdateMyAccountRequest
+			Params   = UpdateMyAccountParams
+			Response = UpdateMyAccountRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUpdateMyAccountParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UpdateMyAccount(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UpdateMyAccount(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUpdateMyAccountResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleUpdateOrderRequest handles updateOrder operation.
 //
 // Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
@@ -46072,6 +47019,115 @@ func (s *Server) handleUpdateVariantRequest(args [1]string, argsEscaped bool, w 
 	}
 
 	if err := encodeUpdateVariantResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleUploadConversationMediaRequest handles uploadConversationMedia operation.
+//
+// Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa
+// 500.000 byte; MP4, MOV tối đa 15.000.000 byte. Trả mediaId dùng ở sendMessage của chính
+// hội thoại này tới expiresAt. Page chỉ xem → 409 channel_read_only; ngoài chính sách
+// → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+// media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large;
+// kênh từ chối tệp → 422 attachment_rejected; đang đủ 4 tệp hay kênh bận → 503
+// retry_later.
+//
+// POST /api/v1/conversations/{id}/media
+func (s *Server) handleUploadConversationMediaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UploadConversationMediaOperation,
+			ID:   "uploadConversationMedia",
+		}
+	)
+	params, err := decodeUploadConversationMediaParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUploadConversationMediaRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UploadConversationMediaRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UploadConversationMediaOperation,
+			OperationSummary: "Tải một ảnh, video thẳng lên kênh để gửi khách; CRM không lưu tệp (HC-5)",
+			OperationID:      "uploadConversationMedia",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = UploadConversationMediaReq
+			Params   = UploadConversationMediaParams
+			Response = UploadConversationMediaRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUploadConversationMediaParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UploadConversationMedia(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UploadConversationMedia(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUploadConversationMediaResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -50987,6 +52043,91 @@ func (s *Server) handleWebShippingQuoteRequest(args [0]string, argsEscaped bool,
 	}
 
 	if err := encodeWebShippingQuoteResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleWebSiteRequest handles webSite operation.
+//
+// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+//
+// GET /api/v1/web/site
+func (s *Server) handleWebSiteRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: WebSiteOperation,
+			ID:   "webSite",
+		}
+	)
+	params, err := decodeWebSiteParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response WebSiteRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    WebSiteOperation,
+			OperationSummary: "Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag",
+			OperationID:      "webSite",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "If-None-Match",
+					In:   "header",
+				}: params.IfNoneMatch,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = WebSiteParams
+			Response = WebSiteRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackWebSiteParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.WebSite(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.WebSite(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeWebSiteResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

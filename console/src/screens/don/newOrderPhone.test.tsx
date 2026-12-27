@@ -4,7 +4,7 @@ import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Order } from "../../api";
 import { bodyOf, meReply, renderScreens, reply } from "../../app/screenTestkit";
-import { rememberSeed, seedOfOrder } from "../../shared/newOrder";
+import { rememberSeed, seedOfCustomer, seedOfOrder } from "../../shared/newOrder";
 import { copyDraft } from "./formRules";
 import { NewOrder } from "./OrderForm";
 
@@ -23,7 +23,11 @@ const recipient = {
 };
 const hit = { variantId: "v1", sku: "A-1", productName: "Áo", color: "Be", size: "M", price: 100_000, sellable: true };
 
-function api(perms = ["order.read", "order.create", "order.copy", "customer.read"], seen: string[] = []) {
+function api(
+  perms = ["order.read", "order.create", "order.copy", "customer.read"],
+  seen: string[] = [],
+  customers: () => Response = () => reply({ items: [] }),
+) {
   const posts: Record<string, unknown>[] = [];
   vi.stubGlobal(
     "fetch",
@@ -44,6 +48,7 @@ function api(perms = ["order.read", "order.create", "order.copy", "customer.read
           })),
         );
       if (pathname.includes("variants")) return reply([hit]);
+      if (pathname === "/api/v1/customers") return customers();
       return reply({ items: [] });
     }),
   );
@@ -60,6 +65,14 @@ const save = async () => {
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
 };
 
+const addAndSave = async () => {
+  const product = screen.getByPlaceholderText("Tìm sản phẩm theo mã hoặc tên");
+  fireEvent.focus(product);
+  fireEvent.change(product, { target: { value: "ao" } });
+  fireEvent.click(await screen.findByRole("option", {}, { timeout: 3000 }));
+  await save();
+};
+
 it("tạo đơn từ một dòng đơn có người nhận khác khách: gửi phoneFromOrderId của đúng đơn đó", async () => {
   const posts = api();
   rememberSeed(
@@ -67,11 +80,7 @@ it("tạo đơn từ một dòng đơn có người nhận khác khách: gửi p
   );
   open(<NewOrder customerId="c1" onClose={() => undefined} onSaved={() => undefined} />);
   expect(phoneBox()).toHaveProperty("value", "******2222");
-  const product = screen.getByPlaceholderText("Tìm sản phẩm theo mã hoặc tên");
-  fireEvent.focus(product);
-  fireEvent.change(product, { target: { value: "ao" } });
-  fireEvent.click(await screen.findByRole("option", {}, { timeout: 3000 }));
-  await save();
+  await addAndSave();
   await waitFor(() => {
     expect(posts).toHaveLength(1);
   });
@@ -117,4 +126,36 @@ it.each([
   // Gợi ý sản phẩm gõ sau mà đã hiện thì lượt tìm khách, nếu có, cũng đã gửi.
   await screen.findByRole("option", {}, { timeout: 3000 });
   expect(seen.includes("/api/v1/customers")).toBe(asks);
+});
+
+it("gõ một phần SĐT mà máy chủ từ chối (không được xem SĐT): chỉ cách tìm", async () => {
+  api(undefined, [], () => reply({ error: "query_too_short" }, 422));
+  open(<NewOrder customerId={undefined} onClose={() => undefined} onSaved={() => undefined} />);
+  await screen.findByPlaceholderText("Nhập SĐT để tìm khách cũ");
+  fireEvent.focus(phoneBox());
+  fireEvent.change(phoneBox(), { target: { value: "090000" } });
+  await screen.findByText("Gõ đủ số hoặc 4 số cuối để tìm khách cũ", {}, { timeout: 3000 });
+});
+
+it.each([
+  ["có Thêm nguồn đơn", "order.source.manage", true],
+  ["chỉ có Cài đặt đơn", "order.settings.manage", false],
+])("nút Thêm nguồn trên form đơn: %s", async (_, key, shown) => {
+  api(["order.read", "order.create", "customer.read", key]);
+  open(<NewOrder customerId={undefined} onClose={() => undefined} onSaved={() => undefined} />);
+  // Chữ gợi ý này chỉ hiện khi quyền đã tải xong.
+  await screen.findByPlaceholderText("Nhập SĐT để tìm khách cũ");
+  expect(screen.queryByRole("button", { name: "Thêm nguồn" }) !== null).toBe(shown);
+});
+
+it.each([
+  ["thiếu quyền xem SĐT", [], "Gõ đủ số điện thoại của khách"],
+  ["đủ quyền", ["customer.phone.read"], "Nhập số điện thoại"],
+])("khách 2 số, không địa chỉ, người %s: câu báo ở ô SĐT", async (_, extra, text) => {
+  api(["order.read", "order.create", ...extra]);
+  rememberSeed(seedOfCustomer({ id: "c1", fullName: "Lan", phones: ["******1111", "******2222"] }));
+  open(<NewOrder customerId="c1" onClose={() => undefined} onSaved={() => undefined} />);
+  expect(phoneBox()).toHaveProperty("value", "");
+  await addAndSave();
+  await screen.findByText(text);
 });

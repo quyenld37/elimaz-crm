@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/identity/internal/store"
 )
@@ -52,18 +52,8 @@ func SetAccess(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID,
 	case st.before.IsOwner:
 		return Change{}, ErrOwnerRoleLocked
 	}
-	status, err := st.q.ShareLockRole(ctx, role.ID)
-	if err != nil {
-		return Change{}, fmt.Errorf("khóa nhóm được gán: %w", err)
-	}
-	if status == roleStatusArchived {
-		return Change{}, ErrRoleArchived
-	}
-	if err := st.q.PutStaffAccess(ctx, store.PutStaffAccessParams{
-		TenantID: actor.TenantID, UserID: userID, RoleID: pgtype.UUID{Bytes: role.ID, Valid: true},
-		WarehouseIds: warehouses, UpdatedBy: pgtype.UUID{Bytes: actor.UserID, Valid: true},
-	}); err != nil {
-		return Change{}, fmt.Errorf("ghi nhóm của nhân viên: %w", err)
+	if err := st.assign(ctx, role, warehouses); err != nil {
+		return Change{}, err
 	}
 	if _, err := st.q.BumpStaffVersion(ctx, store.BumpStaffVersionParams{ID: userID, Version: version}); err != nil {
 		return Change{}, fmt.Errorf("tăng version của nhân viên: %w", err)
@@ -71,15 +61,12 @@ func SetAccess(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID,
 	return st.finish(ctx, tx)
 }
 
-// SetLocked khóa (locked = true) hay mở userID; version tăng 1. Luật như SetAccess: identity.users.manage, không sửa chính
+// SetLocked khóa (locked = true; đóng mọi phiên, xóa mọi máy quen) hay mở userID; version tăng 1. Luật như SetAccess: identity.users.manage, không sửa chính
 // mình (ErrSelfModify), không khóa tài khoản chủ (ErrOwnerRoleLocked; mở thì được), actor phải có mọi quyền, mọi kho của
 // userID (ErrGrantExceedsActor), không kết thúc khi shop không còn Chủ hoạt động (ErrLastOwner, lớp chặn cuối), kiểm lại quyền của actor đọc trong transaction (ErrGrantExceedsActor, ErrLocked). Không có nhân
 // viên → ErrStaffNotFound.
 func SetLocked(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID, locked bool) (Change, error) {
-	if err := checkActor(actor, permUsersManage, userID); err != nil {
-		return Change{}, err
-	}
-	st, err := beginStaff(ctx, tx, actor, userID)
+	st, err := manageStaff(ctx, tx, actor, userID)
 	if err != nil {
 		return Change{}, err
 	}
@@ -92,6 +79,11 @@ func SetLocked(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID,
 	}
 	if _, err := st.q.SetStaffStatus(ctx, store.SetStaffStatusParams{ID: userID, Status: status}); err != nil {
 		return Change{}, fmt.Errorf("đổi trạng thái nhân viên: %w", err)
+	}
+	if locked {
+		if err := endLogins(ctx, tx, userID, revokeReasonLocked, time.Now()); err != nil {
+			return Change{}, err
+		}
 	}
 	return st.finish(ctx, tx)
 }
@@ -145,6 +137,14 @@ type staffTx struct {
 	actor, fresh AuthUser
 	before       StaffRow
 	access       AuthUser
+}
+
+// manageStaff là beginStaff cho việc cần identity.users.manage và không làm trên chính mình (khóa, đặt lại mật khẩu).
+func manageStaff(ctx context.Context, tx pgx.Tx, actor AuthUser, userID uuid.UUID) (staffTx, error) {
+	if err := checkActor(actor, permUsersManage, userID); err != nil {
+		return staffTx{}, err
+	}
+	return beginStaff(ctx, tx, actor, userID)
 }
 
 // beginStaff khóa dòng users của userID, actor và mọi Chủ còn hoạt động (LockStaffRows), rồi đọc trạng thái trước.

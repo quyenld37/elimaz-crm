@@ -22,6 +22,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/platform/files"
+	"elimaz.com.vn/crm/internal/platform/websites"
 	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/queries/webcatalog"
 	"elimaz.com.vn/crm/internal/queries/weborders"
@@ -144,9 +145,16 @@ func domainErrorSnapshot() []snapshotCase {
 		{"identity.ErrLoginFailed", identity.ErrLoginFailed, http.StatusUnauthorized, "login_failed"},
 		{"identity.ErrNoSession", identity.ErrNoSession, http.StatusUnauthorized, "login_required"},
 		{"identity.ErrSessionNotFound", identity.ErrSessionNotFound, http.StatusNotFound, "not_found"},
+		{"identity.ErrAccountInput", identity.ErrAccountInput, http.StatusUnprocessableEntity, "invalid_input"},
+		{"identity.ErrPasswordPolicy", identity.ErrPasswordPolicy, http.StatusUnprocessableEntity, "password_policy"},
+		{"identity.ErrWrongPassword", identity.ErrWrongPassword, http.StatusUnprocessableEntity, "wrong_password"},
+		{"identity.ErrNoUsername", identity.ErrNoUsername, http.StatusConflict, "username_missing"},
+		{"identity.ErrUsernameTaken", identity.ErrUsernameTaken, http.StatusConflict, "username_taken"},
 		{"identity.ErrIPNotAllowed", identity.ErrIPNotAllowed, http.StatusForbidden, "ip_not_allowed"},
 		{"identity.ErrPermissionNotForKey", identity.ErrPermissionNotForKey, http.StatusUnprocessableEntity, "permission_not_allowed_for_key"},
 		{"identity.ErrServiceKeyNotFound", identity.ErrServiceKeyNotFound, http.StatusNotFound, "not_found"},
+		{"websites.ErrVersionConflict", websites.ErrVersionConflict, http.StatusConflict, "version_conflict"},
+		{"websites.ErrNotFound", websites.ErrNotFound, http.StatusNotFound, "not_found"},
 		{"catalog.ErrNotFound", catalog.ErrNotFound, http.StatusNotFound, "not_found"},
 		{"catalog.ErrSKUTaken", catalog.ErrSKUTaken, http.StatusConflict, "sku_taken"},
 		{"catalog.ErrBarcodeTaken", catalog.ErrBarcodeTaken, http.StatusConflict, "barcode_taken"},
@@ -255,6 +263,9 @@ func domainErrorSnapshot() []snapshotCase {
 		{"conversation.ErrT2RangeTooLong", conversation.ErrT2RangeTooLong, http.StatusBadRequest, "range_too_long"},
 		{"conversation.ErrAttachmentNotReady", conversation.ErrAttachmentNotReady, http.StatusUnprocessableEntity, "attachment_not_ready"},
 		{"conversation.ErrAttachmentRejected", conversation.ErrAttachmentRejected, http.StatusUnprocessableEntity, "attachment_rejected"},
+		{"conversation.ErrMediaType", conversation.ErrMediaType, http.StatusUnprocessableEntity, "file_type_not_allowed"},
+		{"conversation.ErrMediaTooLarge", conversation.ErrMediaTooLarge, http.StatusRequestEntityTooLarge, "body_too_large"},
+		{"conversation.ErrMediaUnsupported", conversation.ErrMediaUnsupported, http.StatusUnprocessableEntity, "media_not_supported"},
 		{"conversation.ErrInvalidStatus", conversation.ErrInvalidStatus, http.StatusUnprocessableEntity, "invalid_input"},
 		{"conversation.ErrMessageNotRecoverable", conversation.ErrMessageNotRecoverable, http.StatusConflict, "version_conflict"},
 		{"conversation.ErrPrivateReplyUsed", conversation.ErrPrivateReplyUsed, http.StatusConflict, "private_reply_used"},
@@ -361,6 +372,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"order.ErrInvalidTransition", order.ErrInvalidTransition, http.StatusUnprocessableEntity, "invalid_transition"},
 		{"order.ErrOrderNotDeletable", order.ErrOrderNotDeletable, http.StatusUnprocessableEntity, "order_not_deletable"},
 		{"order.ErrSourceOrderNotFound", order.ErrSourceOrderNotFound, http.StatusUnprocessableEntity, "source_order_not_found"},
+		{"errSourceHidden", errSourceHidden, http.StatusUnprocessableEntity, "source_order_not_found"},
 		{"order.ErrDiscountForbidden", order.ErrDiscountForbidden, http.StatusForbidden, "forbidden"},
 		{"order.ErrPriceForbidden", order.ErrPriceForbidden, http.StatusForbidden, "forbidden"},
 		{"order.ErrAddressIncomplete", order.ErrAddressIncomplete, http.StatusUnprocessableEntity, "address_incomplete"},
@@ -447,6 +459,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"customer.ErrNotFound", customer.ErrNotFound, http.StatusNotFound, "not_found"},
 		{"customer.ErrVersionConflict", customer.ErrVersionConflict, http.StatusConflict, "version_conflict"},
 		{"customer.ErrInvalidPhone", customer.ErrInvalidPhone, http.StatusUnprocessableEntity, "invalid_phone"},
+		{"errPhoneMasked", errPhoneMasked, http.StatusUnprocessableEntity, "phone_masked"},
 		{"customer.ErrIdentityTaken", customer.ErrIdentityTaken, http.StatusConflict, "identity_taken"},
 		{"customer.ErrCustomerDeleted", customer.ErrCustomerDeleted, http.StatusConflict, "customer_deleted"},
 		{"customer.ErrRestoreExpired", customer.ErrRestoreExpired, http.StatusGone, "restore_expired"},
@@ -565,6 +578,8 @@ func domainErrorMembership() []membershipCase {
 		{"identityError", identityError, identity.ErrUnknownPermission},
 		{"identityError", identityError, identity.ErrFunctionLocked},
 		{"identityError", identityError, identity.ErrRoleNotFound},
+		{"contentError", contentError, websites.ErrNotFound},
+		{"contentError", contentError, websites.ErrVersionConflict},
 		{"catalogError", catalogError, catalog.ErrNotFound},
 		{"catalogError", catalogError, catalog.ErrSKUTaken},
 		{"catalogError", catalogError, catalog.ErrBarcodeTaken},
@@ -696,6 +711,9 @@ func domainErrorMembership() []membershipCase {
 		{"conversationError", conversationError, conversation.ErrAlreadyAssigned},
 		{"conversationError", conversationError, conversation.ErrTagNameTaken},
 		{"conversationError", conversationError, conversation.ErrInvalidInput},
+		{"conversationError", conversationError, conversation.ErrMediaType},
+		{"conversationError", conversationError, conversation.ErrMediaTooLarge},
+		{"conversationError", conversationError, conversation.ErrMediaUnsupported},
 		{"conversationError", conversationError, conversation.ErrLiveVideoInvalid},
 		{"conversationError", conversationError, conversation.ErrClaimInvalid},
 		{"conversationError", conversationError, conversation.ErrCommentClaimed},
@@ -742,6 +760,7 @@ func domainErrorMembership() []membershipCase {
 		{"customerError", customerError, customer.ErrNotFound},
 		{"customerError", customerError, customer.ErrVersionConflict},
 		{"customerError", customerError, customer.ErrInvalidPhone},
+		{"customerError", customerError, errPhoneMasked},
 		{"customerError", customerError, customer.ErrIdentityTaken},
 		{"customerError", customerError, customer.ErrWardNotInProvince},
 		{"customerError", customerError, customer.ErrUnknownAdminUnit},

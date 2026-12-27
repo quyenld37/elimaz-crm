@@ -31,8 +31,11 @@ const (
 	loginBodyTimeout = 10 * time.Second
 )
 
+// passwordOnly: route không tồn tại (404) ở chế độ access. Đổi email ở chế độ đó là đổi chính danh tính đăng nhập.
 func passwordOnly(operationID string) bool {
-	return slices.Contains([]string{opLogin, opLogout, opListMySessions, opRevokeMySession}, operationID)
+	return slices.Contains([]string{
+		opLogin, opLogout, opListMySessions, opRevokeMySession, opGetMyAccount, opUpdateMyAccount, opChangeMyPassword,
+	}, operationID)
 }
 
 // login (POST /api/v1/auth/login) là handler riêng, không qua ogen: đặt hai cookie, có hạn đọc thân, và mọi kiểu sai ra
@@ -44,12 +47,8 @@ func login(d Deps) http.Handler {
 			return
 		}
 		username, password, err := readLogin(w, r)
-		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-			writeError(w, r, http.StatusRequestEntityTooLarge, codeBodyTooLarge)
-			return
-		}
 		if err != nil {
-			writeError(w, r, http.StatusBadRequest, codeBadRequest)
+			writeBodyError(w, r, err)
 			return
 		}
 		res, err := d.StaffLogin.Login(r.Context(), identity.LoginInput{
@@ -101,15 +100,22 @@ func writeLoginError(d Deps, w http.ResponseWriter, r *http.Request, err error) 
 	writeHandlerError(d, w, r, err)
 }
 
-// logout (POST /api/v1/auth/logout) đóng phiên đang dùng và xóa cookie phiên; cookie máy quen giữ lại. Handler riêng vì
-// phải đặt cookie; vẫn qua chống trùng như mọi lệnh ghi.
-func logout(d Deps) http.Handler {
+// staffHandler bọc các handler riêng cần nhân viên đã xác thực.
+func staffHandler(d Deps, fn func(http.ResponseWriter, *http.Request, identity.AuthUser)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u, ok := authUser(r.Context())
 		if !ok {
 			writeHandlerError(d, w, r, errNoAuthUser)
 			return
 		}
+		fn(w, r, u)
+	})
+}
+
+// logout (POST /api/v1/auth/logout) đóng phiên đang dùng và xóa cookie phiên; cookie máy quen giữ lại. Handler riêng vì
+// phải đặt cookie; vẫn qua chống trùng như mọi lệnh ghi.
+func logout(d Deps) http.Handler {
+	return staffHandler(d, func(w http.ResponseWriter, r *http.Request, u identity.AuthUser) {
 		err := WriteTx(r.Context(), d, u.TenantID, func(tx pgx.Tx) (int, any, bool, error) { //nolint:contextcheck // fn của WriteTx (kế hoạch) không nhận ctx; dùng ctx của yêu cầu
 			err := d.StaffLogin.RevokeSession(r.Context(), tx, u, u.SessionID, identity.RevokeReasonLogout, ipText(loginIP(d, r)), RequestID(r.Context()))
 			if err != nil && !errors.Is(err, identity.ErrSessionNotFound) { // vừa bị đóng ở nơi khác: vẫn là đã đăng xuất

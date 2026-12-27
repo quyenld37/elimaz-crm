@@ -7,9 +7,11 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
 
-// selfWriteOperations: các route ghi x-authenticated, chỉ chạm phiên của chính người gọi (ADR-53 quyết định 13); người chưa
+// selfWriteOperations: các route ghi x-authenticated, chỉ chạm phiên, tài khoản của chính người gọi (ADR-53 quyết định 13); người chưa
 // có quyền nào cũng phải thoát ra được. Cùng danh sách với tools/routegen.
-func selfWriteOperations() []string { return []string{opLogout, opRevokeMySession} }
+func selfWriteOperations() []string {
+	return []string{opLogout, opRevokeMySession, opUpdateMyAccount, opChangeMyPassword}
+}
 
 // guard là chốt quyền toàn cục, mặc định từ chối (ADR-18 điểm 2; vùng rủi ro cao): mọi route không công khai đi qua
 // đây sau auth. Không có nhân viên trong ctx → 403 forbidden. Route Authenticated (x-authenticated, route đọc và selfWriteOperations:

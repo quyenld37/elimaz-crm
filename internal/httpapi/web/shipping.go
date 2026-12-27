@@ -27,7 +27,6 @@ import (
 // carrier.web_settings_changed), ước thời gian giao (đệm 1 giờ).
 const (
 	carriersTTL  = 60 * time.Second
-	carriersKey  = "list"
 	shipQuoteTTL = 10 * time.Minute
 	estimatesTTL = time.Hour
 	estimatesKey = "all"
@@ -52,19 +51,19 @@ func NewShipping(d *db.DB, rc cache.ReadCache, svc *fulfillment.Service, now fun
 	return &Shipping{db: d, rc: rc, svc: svc, now: now}
 }
 
-// Carriers trả hãng hiện trên website (ưu tiên đầu, còn lại theo web_sort) và phí dự phòng của shop khi đang bật.
-func (s *Shipping) Carriers(ctx context.Context, tenant uuid.UUID) (*gen.WebShippingCarriers, error) {
-	raw, _, err := s.rc.GetOrLoad(ctx, tenant, cache.SpaceCarriers, carriersKey, carriersTTL, func(ctx context.Context) ([]byte, error) {
+// Carriers trả hãng hiện trên website site (ưu tiên đầu, còn lại theo web_sort) và phí dự phòng của website đó khi đang bật.
+func (s *Shipping) Carriers(ctx context.Context, tenant, site uuid.UUID) (*gen.WebShippingCarriers, error) {
+	raw, _, err := s.rc.GetOrLoad(ctx, tenant, cache.SpaceCarriers, site.String(), carriersTTL, func(ctx context.Context) ([]byte, error) {
 		var (
 			cars []fulfillment.WebCarrier
 			set  fulfillment.WebCarrierSettings
 		)
 		err := tenancy.WithTenant(ctx, s.db, tenant, func(tx pgx.Tx) error {
 			var err error
-			if cars, err = s.svc.WebCarriers(ctx, tx); err != nil {
+			if cars, err = s.svc.WebCarriers(ctx, tx, site); err != nil {
 				return err //nolint:wrapcheck // fulfillment đã bọc
 			}
-			set, err = fulfillment.GetWebCarrierSettings(ctx, tx)
+			set, err = fulfillment.GetWebCarrierSettings(ctx, tx, site)
 			return err //nolint:wrapcheck // fulfillment đã bọc
 		}, db.TxAPI)
 		if err != nil {
@@ -90,9 +89,10 @@ func (s *Shipping) Carriers(ctx context.Context, tenant uuid.UUID) (*gen.WebShip
 	return &out, nil
 }
 
-// Quote báo phí cho req: làm tròn lên khối lượng (250 g), giá trị và COD (500.000), đọc version cài đặt, rồi lấy từ bộ
+// Quote báo phí của website site cho req: làm tròn lên khối lượng (250 g), giá trị và COD (500.000), đọc version cài đặt, rồi lấy từ bộ
 // đệm hay báo phí mới (fulfillment.QuoteForWeb, ngoài transaction). ErrNoQuote không được đệm.
-func (s *Shipping) Quote(ctx context.Context, tenant uuid.UUID, req *gen.WebShippingQuoteRequest) (*gen.WebShippingQuote, error) {
+func (s *Shipping) Quote(ctx context.Context, tenant, site uuid.UUID, req *gen.WebShippingQuoteRequest,
+) (*gen.WebShippingQuote, error) {
 	in := fulfillment.WebShipQuoteInput{
 		ProvinceCode: req.ProvinceCode, WardCode: req.WardCode,
 		WeightGrams: int(roundUp(int64(req.WeightGrams), weightStep)),
@@ -101,14 +101,14 @@ func (s *Shipping) Quote(ctx context.Context, tenant uuid.UUID, req *gen.WebShip
 	var set fulfillment.WebCarrierSettings
 	if err := tenancy.WithTenant(ctx, s.db, tenant, func(tx pgx.Tx) error {
 		var err error
-		set, err = fulfillment.GetWebCarrierSettings(ctx, tx)
+		set, err = fulfillment.GetWebCarrierSettings(ctx, tx, site)
 		return err //nolint:wrapcheck // fulfillment đã bọc
 	}, db.TxAPI); err != nil {
 		return nil, fmt.Errorf("đọc cài đặt hãng trên web: %w", err)
 	}
-	key := quoteKey(in, set.Version)
+	key := quoteKey(site, in, set.Version)
 	raw, _, err := s.rc.GetOrLoad(ctx, tenant, cache.SpaceShipQuote, key, shipQuoteTTL, func(ctx context.Context) ([]byte, error) {
-		opts, err := s.svc.QuoteForWeb(ctx, s.db, tenant, in)
+		opts, err := s.svc.QuoteForWeb(ctx, s.db, tenant, site, in)
 		if err != nil {
 			return nil, err //nolint:wrapcheck // fulfillment đã bọc; ErrNoQuote giữ nguyên để đổi 503
 		}
@@ -134,11 +134,11 @@ func (s *Shipping) Quote(ctx context.Context, tenant uuid.UUID, req *gen.WebShip
 	return &out, nil
 }
 
-// quoteKey là khóa đệm báo phí: chỉ mã địa giới (chữ, số theo hợp đồng), mức đã làm tròn, version cài đặt, nối bằng
+// quoteKey là khóa đệm báo phí (≤ 99 ký tự, trần của cache là 100): mã website, mã địa giới (chữ, số theo hợp đồng), mức đã làm tròn, version cài đặt, nối bằng
 // "_" (khớp phần khóa của cache) — không dữ liệu cá nhân.
-func quoteKey(in fulfillment.WebShipQuoteInput, version int) string {
+func quoteKey(site uuid.UUID, in fulfillment.WebShipQuoteInput, version int) string {
 	return strings.Join([]string{
-		"v" + strconv.Itoa(version), in.ProvinceCode, in.WardCode, strconv.Itoa(in.WeightGrams),
+		site.String(), "v" + strconv.Itoa(version), in.ProvinceCode, in.WardCode, strconv.Itoa(in.WeightGrams),
 		strconv.FormatInt(in.Value, 10), strconv.FormatInt(in.COD, 10),
 	}, "_")
 }
@@ -191,7 +191,8 @@ func (s *Shipping) Estimates(ctx context.Context, tenant uuid.UUID) (*gen.WebDel
 //     unverified.
 //
 // Lỗi khác (database) trả nguyên.
-func (s *Shipping) CheckChoice(ctx context.Context, tenant uuid.UUID, c *gen.WebShippingChoice, addr *order.ShipAddress,
+func (s *Shipping) CheckChoice(ctx context.Context, tenant, site uuid.UUID, c *gen.WebShippingChoice,
+	addr *order.ShipAddress,
 ) (*order.WebShipChoice, error) {
 	out := &order.WebShipChoice{Fee: c.Fee, Service: c.Service.Or("")}
 	acc, hasAcc := c.AccountId.Get()
@@ -201,10 +202,10 @@ func (s *Shipping) CheckChoice(ctx context.Context, tenant uuid.UUID, c *gen.Web
 	)
 	if err := tenancy.WithTenant(ctx, s.db, tenant, func(tx pgx.Tx) error {
 		var err error
-		if set, err = fulfillment.GetWebCarrierSettings(ctx, tx); err != nil {
+		if set, err = fulfillment.GetWebCarrierSettings(ctx, tx, site); err != nil {
 			return err //nolint:wrapcheck // fulfillment đã bọc
 		}
-		cars, err = s.svc.WebCarriers(ctx, tx)
+		cars, err = s.svc.WebCarriers(ctx, tx, site)
 		return err //nolint:wrapcheck // như trên
 	}, db.TxAPI); err != nil {
 		return nil, fmt.Errorf("kiểm hãng khách chọn: %w", err)
@@ -229,7 +230,7 @@ func (s *Shipping) CheckChoice(ctx context.Context, tenant uuid.UUID, c *gen.Web
 		out.Problem = order.ShipProblemFeeMismatch
 		return out, nil
 	}
-	q, err := s.Quote(ctx, tenant, &c.Quote)
+	q, err := s.Quote(ctx, tenant, site, &c.Quote)
 	switch {
 	case errors.Is(err, fulfillment.ErrNoQuote), errors.Is(err, cache.ErrBusy):
 		out.Problem = order.ShipProblemUnverified

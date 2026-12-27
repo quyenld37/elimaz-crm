@@ -288,7 +288,7 @@ func RevokeSessions(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uu
 - `updateMyAccount` (tên đầy đủ, email, SĐT), `changeMyPassword` (cần mật khẩu cũ; đóng các phiên khác, xóa các máy quen khác, giữ phiên và máy đang dùng).
 - Đường dẫn màn đang gọi: `GET`, `PUT /api/v1/me/account` (`username` chỉ đọc, `displayName`, `email`, `phone`); `PUT /api/v1/me/password` thân `{current, next}`, lỗi 422 `wrong_password` hoặc `password_policy`, không dùng 401. Đoán mật khẩu cũ ở `changeMyPassword` cũng tính vào giới hạn sai.
 - `lockStaff` đóng mọi phiên, xóa mọi máy quen trong cùng transaction. Mọi chỗ đổi mật khẩu, khóa tài khoản khóa dòng `users` trước (ADR-46).
-- `must_change`: PQ-7 đã tạo cột, chưa dùng. Chốt ai đặt và màn hiện gì trước khi làm; nếu dùng thì máy chủ chặn, không chỉ nhắc trên màn.
+- `must_change`: không dùng ở đợt này (điều phối chốt 27/12/2026, vì màn chủ shop đã duyệt không có bước bắt đổi mật khẩu). Cột giữ nguyên, mặc định `false`, không mã nào đọc.
 - `getMe` thêm `username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner`.
 - Lệnh `crm identity set-password --username …`: đọc mật khẩu từ bàn phím, không qua tham số; dùng đặt mật khẩu đầu tiên cho tài khoản chủ và khi quên.
 - `docs/RUNBOOK.md`: thứ tự chuyển (sửa 27/12/2026 theo ADR-53: ở chế độ `access` thì `login` là 404 nên không đăng nhập thử trước khi đổi được):

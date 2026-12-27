@@ -2,6 +2,7 @@ package reporting_test
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
 	"regexp"
 	"slices"
@@ -144,10 +145,10 @@ func seedSixCustomers(t *testing.T, e *exportEnv) sixCustomers {
 	return s
 }
 
-// customersUser là người có customer.export toàn shop.
+// customersUser là người có customer.export toàn shop, xem đủ SĐT khách.
 func (e *exportEnv) customersUser(t *testing.T, email string) identity.AuthUser {
 	t.Helper()
-	return e.user(t, email, []string{"customer.export"}, "all", "")
+	return e.user(t, email, []string{"customer.export", "customer.phone.read"}, "all", "")
 }
 
 // customerExport tạo và chạy lần xuất khách với params; trả lần chạy và dòng tệp.
@@ -354,6 +355,51 @@ func TestCustomersExport_Permission(t *testing.T) {
 		{"không customer.export", none, in, reporting.ErrForbidden},
 	})
 	e.mustCreate(t, e.customersUser(t, "chu@elimaz.test"), in)
+}
+
+// Người xuất không có customer.phone.read: cột SĐT chỉ có 4 số cuối, kể cả khi được cấp khóa sau lúc tạo; tệp đủ số thì
+// người đã mất khóa không tải được, tệp đã che thì tải được.
+func TestCustomersExport_MasksPhone(t *testing.T) {
+	t.Parallel()
+	e := newExportEnv(t)
+	s := seedSixCustomers(t, e)
+	h := e.xhandler(config.ReportConfig{}, nil, nil, nil)
+	blind := e.user(t, "che@elimaz.test", []string{"customer.export"}, "all", "")
+	full := e.customersUser(t, "du@elimaz.test")
+	setKey := func(u identity.AuthUser, change string) {
+		e.st.ExecSQL(t, e.tenant, `UPDATE identity.staff_access SET own_permissions = `+change+`(own_permissions, 'customer.phone.read')
+			WHERE user_id = $1`, u.UserID)
+	}
+	link := func(u identity.AuthUser, id uuid.UUID) error {
+		return e.st.TryExec(t.Context(), e.tenant, func(tx pgx.Tx) error {
+			_, _, err := reporting.FileLink(t.Context(), tx, u, reporting.FamilyCustomers, id, e.mem, 5*time.Minute, time.Now())
+			return err //nolint:wrapcheck // test
+		})
+	}
+	phoneOf := func(key string) string {
+		return byTitle(t, sheetRows(t, mustBook(t, e, key)))[s.codes[s.c1]]["SĐT"].Value
+	}
+	masked, r := e.customerExport(t, blind, h, `{"lifecycle":"customer"}`)
+	if got := phoneOf(r.key); got != "******4321" {
+		t.Errorf("thiếu quyền: SĐT %q", got)
+	}
+	if err := link(blind, masked.ID); err != nil {
+		t.Errorf("tải tệp đã che: %v", err)
+	}
+	later := e.mustCreate(t, blind, xlsxInput(reporting.FamilyCustomers, reporting.KeyCustomers, `{"lifecycle":"customer"}`))
+	setKey(blind, "array_append")
+	e.exec(t, h, later.ID)
+	if got := phoneOf(e.exportRow(t, later.ID).key); got != "******4321" {
+		t.Errorf("được cấp khóa sau lúc tạo: SĐT %q", got)
+	}
+	open, r := e.customerExport(t, full, h, `{"lifecycle":"customer"}`)
+	if got := phoneOf(r.key); got != "0987654321" {
+		t.Errorf("đủ quyền: SĐT %q", got)
+	}
+	full.Grants = slices.DeleteFunc(full.Grants, func(g identity.Grant) bool { return g.Permission == "customer.phone.read" })
+	if err := link(full, open.ID); !errors.Is(err, reporting.ErrForbidden) {
+		t.Errorf("mất khóa rồi tải tệp đủ số: %v, muốn ErrForbidden", err)
+	}
 }
 
 // Ba dòng audit (export_requested, export_ready, export_downloaded), cột params của report_runs và log của cả lượt (tạo

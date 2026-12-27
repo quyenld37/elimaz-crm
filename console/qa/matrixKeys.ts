@@ -97,6 +97,7 @@ export const ROW_KEYS: readonly RowKey[] = [
     "fulfillment.carrier_accounts.manage",
   ),
   k("Cài đặt>Phân quyền xem dữ liệu", "identity.view_limits.manage"),
+  k("Website>Quản lý banner", "content.manage", "content.read", "files.upload"),
 ];
 
 /** Máy chủ đã làm (KHO-5), PQ-2 mới đặt khóa: coi như tích được, chưa có khóa. */

@@ -20,7 +20,8 @@ const Key = "pancake"
 // RouteKind là loại tuyến webhook (platform.tenant_routes.kind) của một page Pancake; khóa tuyến là mã page.
 const RouteKind = "pancake_page"
 
-// Channel là adapter Pancake, hiện thực channel.MessagingAdapter cùng ProfileFetcher. Dùng được từ nhiều goroutine.
+// Channel là adapter Pancake, hiện thực channel.MessagingAdapter cùng ProfileFetcher, PostFetcher, MediaUploader. Dùng được
+// từ nhiều goroutine.
 type Channel struct {
 	o      Options
 	client *Client
@@ -38,15 +39,17 @@ func New(o Options) *Channel {
 // Adapter trả adapter Pancake để đăng ký vào channel.Registry. Kênh không cần khóa bí mật của CRM (token là của từng page,
 // lưu mã hóa trong tài khoản kênh) nên luôn bật.
 func Adapter(cfg config.Config) channel.MessagingAdapter { //nolint:ireturn // Registry nhận interface của kênh
-	return New(Options{ImageBaseURL: cfg.FilesPublicBaseURL})
+	return New(Options{ImageBaseURL: cfg.FilesPublicBaseURL, MediaEnabled: cfg.PancakeMediaEnabled})
 }
 
 // Key là khóa kênh.
 func (*Channel) Key() string { return Key }
 
-// Features trả tính năng của kênh: có comment và trả lời comment; nhắn riêng, ẩn comment, live, nút trả lời nhanh, thẻ Human Agent chưa làm
-// qua Pancake.
-func (*Channel) Features() channel.Features { return channel.Features{Comments: true} }
+// Features trả tính năng của kênh: có comment, trả lời comment, nhắn riêng (Facebook, Instagram); ẩn comment, live, nút
+// trả lời nhanh, thẻ Human Agent chưa làm qua Pancake; tải ảnh, video thẳng chỉ khi MediaEnabled.
+func (c *Channel) Features() channel.Features {
+	return channel.Features{Comments: true, PrivateReply: true, MediaUpload: c.o.MediaEnabled}
+}
 
 // ClassifyError xếp lỗi của adapter vào một lớp của channel.
 func (*Channel) ClassifyError(err error) channel.ErrorClass { return Classify(err) }
@@ -79,7 +82,8 @@ func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, c
 const standardWindow = 24 * time.Hour
 
 // SendPolicy quyết định có gửi được không (không gọi mạng): chỉ xem, khách chặn → từ chối; tin nhắn trong 24 giờ sau
-// tin cuối của khách; trả lời comment khi comment còn; nhắn riêng, ẩn comment chưa có qua Pancake.
+// tin cuối của khách; trả lời comment khi comment còn; nhắn riêng một lần trong 7 ngày, chỉ page Facebook (đã
+// thử thật), Instagram (theo tài liệu); ẩn comment chưa có qua Pancake.
 func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.SendPolicy {
 	if p, refused := channel.RefuseBlocked(c); refused {
 		return p
@@ -95,7 +99,15 @@ func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.S
 			return channel.Deny(channel.DenyCommentRemoved)
 		}
 		return channel.SendPolicy{Allowed: true, Mode: channel.SendCommentReply}
-	case channel.PurposePrivateReply, channel.PurposeHide:
+	case channel.PurposePrivateReply:
+		if c.Platform != channel.PlatformFacebook && c.Platform != channel.PlatformInstagram {
+			return channel.Deny(channel.DenyNoPermission)
+		}
+		if c.CommentRemoved {
+			return channel.Deny(channel.DenyCommentRemoved)
+		}
+		return channel.PrivateReplyPolicy(c, now)
+	case channel.PurposeHide:
 		return channel.Deny(channel.DenyNoPermission)
 	}
 	return channel.Deny(channel.DenyNoPermission)

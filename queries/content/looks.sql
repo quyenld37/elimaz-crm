@@ -2,20 +2,22 @@
 -- (docs/views.md): mẫu, biến thể, người bán, ảnh của catalog. Còn hàng (view inventory) do lớp HTTP đọc qua webcatalog.
 
 -- name: GetLookSet :one
--- revision của cả danh sách, không khóa (đường đọc). Chưa có dòng → pgx.ErrNoRows (= rỗng, revision 0).
+-- revision của danh sách một website, không khóa (đường đọc). Chưa có dòng → pgx.ErrNoRows (= rỗng, revision 0).
 SELECT revision, updated_by, updated_at
-FROM content.look_sets;
+FROM content.look_sets
+WHERE website_id = @website_id;
 
 -- name: EnsureLookSet :exec
--- Chèn dòng revision 0 nếu tenant chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
-INSERT INTO content.look_sets (tenant_id)
-VALUES (@tenant_id)
-ON CONFLICT (tenant_id) DO NOTHING;
+-- Chèn dòng revision 0 nếu website chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
+INSERT INTO content.look_sets (tenant_id, website_id)
+VALUES (@tenant_id, @website_id)
+ON CONFLICT (tenant_id, website_id) DO NOTHING;
 
 -- name: LockLookSet :one
--- Khóa dòng của tenant (ADR-46 nhóm 12d, sau bảng banner) trước khi so revision và thay danh sách.
+-- Khóa dòng của website (ADR-46 nhóm 12d, sau bảng banner) trước khi so revision và thay danh sách.
 SELECT revision
 FROM content.look_sets
+WHERE website_id = @website_id
 FOR UPDATE;
 
 -- name: BumpLookSet :one
@@ -23,30 +25,33 @@ UPDATE content.look_sets
 SET revision   = revision + 1,
     updated_by = @updated_by::uuid,
     updated_at = @updated_at::timestamptz
-WHERE tenant_id = @tenant_id
+WHERE tenant_id = @tenant_id AND website_id = @website_id
 RETURNING revision, updated_by, updated_at;
 
 -- name: ListLooks :many
 SELECT id, on_home, name, title, headline, story, photo_file_id, category_ids, model_height_cm, model_size, starts_at,
        ends_at
 FROM content.looks
+WHERE website_id = @website_id
 ORDER BY position;
 
 -- name: ListLookItems :many
-SELECT look_id, product_id, color, x_pct::float8 AS x_pct, y_pct::float8 AS y_pct
-FROM content.look_items
-ORDER BY look_id, position;
+SELECT i.look_id, i.product_id, i.color, i.x_pct::float8 AS x_pct, i.y_pct::float8 AS y_pct
+FROM content.look_items AS i
+JOIN content.looks AS l ON l.tenant_id = i.tenant_id AND l.id = i.look_id
+WHERE l.website_id = @website_id
+ORDER BY i.look_id, i.position;
 
 -- name: DeleteLooks :exec
--- Xóa cả danh sách của tenant; look_items xóa dây chuyền (khóa looks rồi look_items, đúng thứ tự 12d).
+-- Xóa cả danh sách của website; look_items xóa dây chuyền (khóa looks rồi look_items, đúng thứ tự 12d).
 DELETE FROM content.looks
-WHERE tenant_id = @tenant_id;
+WHERE tenant_id = @tenant_id AND website_id = @website_id;
 
 -- name: InsertLook :exec
-INSERT INTO content.looks (id, tenant_id, position, on_home, name, title, headline, story, photo_file_id, category_ids,
-                           model_height_cm, model_size, starts_at, ends_at)
-VALUES (@id, @tenant_id, @position, @on_home, @name, @title, @headline, @story, @photo_file_id, @category_ids::uuid[],
-        sqlc.narg(model_height_cm), @model_size, sqlc.narg(starts_at), sqlc.narg(ends_at));
+INSERT INTO content.looks (id, tenant_id, website_id, position, on_home, name, title, headline, story, photo_file_id,
+                           category_ids, model_height_cm, model_size, starts_at, ends_at)
+VALUES (@id, @tenant_id, @website_id, @position, @on_home, @name, @title, @headline, @story, @photo_file_id,
+        @category_ids::uuid[], sqlc.narg(model_height_cm), @model_size, sqlc.narg(starts_at), sqlc.narg(ends_at));
 
 -- name: InsertLookItem :exec
 INSERT INTO content.look_items (tenant_id, look_id, product_id, color, x_pct, y_pct, position)

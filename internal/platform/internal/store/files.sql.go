@@ -485,7 +485,7 @@ func (q *Queries) ListLostSameContent(ctx context.Context, arg ListLostSameConte
 }
 
 const listPublicVariants = `-- name: ListPublicVariants :many
-SELECT v.file_id, v.preset_version, v.width, v.format, v.key
+SELECT v.file_id, v.preset_version, v.width, v.format, v.key, v.size_bytes
 FROM platform.file_variants v
 JOIN platform.files f ON f.tenant_id = v.tenant_id AND f.id = v.file_id
 JOIN platform.file_purposes p ON p.key = f.purpose
@@ -500,6 +500,7 @@ type ListPublicVariantsRow struct {
 	Width         int32
 	Format        string
 	Key           string
+	SizeBytes     int64
 }
 
 // Biến thể công khai của các tệp ready, chưa xóa, của mục đích chế độ standard (R10: không bao giờ có ảnh riêng tư).
@@ -518,6 +519,7 @@ func (q *Queries) ListPublicVariants(ctx context.Context, fileIds []uuid.UUID) (
 			&i.Width,
 			&i.Format,
 			&i.Key,
+			&i.SizeBytes,
 		); err != nil {
 			return nil, err
 		}

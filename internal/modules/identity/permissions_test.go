@@ -100,6 +100,7 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"customer.detail":          identity.ScopeNone,
 		"customer.create":          identity.ScopeNone,
 		"customer.delete":          identity.ScopeNone,
+		"customer.phone.read":      identity.ScopeNone, // PQ-6
 		"report.revenue.read":      identity.ScopeNone,
 		"report.order_status.read": identity.ScopeNone,
 		"report.source.read":       identity.ScopeNone,
@@ -130,6 +131,7 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"inventory.move_lines.update":         identity.ScopeByTarget,
 		"inventory.move_lines.delete":         identity.ScopeByTarget,
 		"order.source.manage":                 identity.ScopeShop,
+		"website.manage":                      identity.ScopeShop,
 	}
 }
 

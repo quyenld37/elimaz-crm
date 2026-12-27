@@ -76,7 +76,7 @@ export { DateField, dayText, toKey } from "./DateField";
 export { DateTimeField, TimeSelects } from "./DateTimeField";
 /** Ô chữ có nhãn, lỗi dưới ô. */
 export { TextField } from "./TextField";
-/** Quyền của người xem: can("order.write"). */
+/** Quyền của người xem: can("order.create"). */
 export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms";
 export type { Need } from "./perms";
 /** Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu. */

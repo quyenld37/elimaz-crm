@@ -168,6 +168,7 @@ func CreateRun(ctx context.Context, tx pgx.Tx, q queue.JobQueue, u identity.Auth
 	if int(n) >= l.MaxPendingPerUser {
 		return Run{}, fmt.Errorf("tạo lần chạy: %d lần đang chờ: %w", n, ErrTooManyRuns)
 	}
+	maskPhones(u, p)
 	params, err := json.Marshal(p)
 	if err != nil {
 		return Run{}, fmt.Errorf("mã hóa tham số %s: %w", def.Key, err)

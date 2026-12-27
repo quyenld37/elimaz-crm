@@ -122,9 +122,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	case len(args) > 0:
 		_, _ = fmt.Fprintf(stderr, "lệnh lạ %q; chỉ có `crm`, `crm healthcheck`, `crm seed-dev <email>`, "+
 			"`crm %s <mã khách>`, `crm %s`, `crm %s`, `crm %s create|revoke …`, `crm %s --file … --staff-email …` hoặc "+
-			"`crm %s --dir … --tenant … --dry-run|--apply`, `crm %s …`, `crm %s --sale <mã đợt>`, `crm nhanh-snapshot …`, `crm nhanh-import-products prepare|finish …`, `crm %s …`\n", args,
+			"`crm %s --dir … --tenant … --dry-run|--apply`, `crm %s …`, `crm %s --sale <mã đợt>`, `crm nhanh-snapshot …`, `crm nhanh-import-products prepare|finish …`, `crm %s …`, `crm %s set-password …`\n", args,
 			recomputeCommand, recomputeAllCommand, recomputeCostsCommand, serviceKeyCommand, seedFixtureCommand, importWebsiteCommand, seedStagingCommand,
-			verifyFlashCommand, nhanhImportCustomersCommand)
+			verifyFlashCommand, nhanhImportCustomersCommand, identityCommand)
 		return exitConfig
 	}
 

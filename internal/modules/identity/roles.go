@@ -430,6 +430,7 @@ func permissionLabels() map[Permission][3]string {
 		"promotion.flash.manage":     {groupPromo, "Soạn đợt flash sale (tên, giờ, món, giá, số suất)", ""},
 		"content.read":               {groupPromo, "Xem nội dung trang chủ website (banner)", ""},
 		"content.manage":             {groupPromo, "Sửa nội dung trang chủ website (banner)", ""},
+		"website.manage":             {groupPromo, "Cài đặt website", ""},
 		"fulfillment.read":           {groupShipping, "Xem vận đơn", ScopeWarehouse},
 		"fulfillment.ship":           {groupShipping, "Tạo vận đơn, giao hàng", ScopeWarehouse},
 		// M3 (Task M3-04).
@@ -514,6 +515,7 @@ func splitPermissionLabels() map[Permission][3]string {
 		"customer.detail":          {groupCustomer, "Xem chi tiết khách hàng", ""},
 		"customer.create":          {groupCustomer, "Thêm khách hàng", ""},
 		"customer.delete":          {groupCustomer, "Xóa, khôi phục khách hàng", ""},
+		"customer.phone.read":      {groupCustomer, "Hiển thị số điện thoại khách hàng", ""},
 		"report.revenue.read":      {groupPromo, "Xem báo cáo doanh thu", ""},
 		"report.order_status.read": {groupPromo, "Xem báo cáo trạng thái đơn hàng", ""},
 		"report.source.read":       {groupPromo, "Xem báo cáo theo nguồn", ""},

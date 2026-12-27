@@ -293,7 +293,7 @@ type Tag struct {
 
 // CustomerConversation là một hội thoại trong danh sách hội thoại của khách. HasOpenDraft: có đơn nháp gắn hội thoại.
 // Thẻ bài (hội thoại comment, Task 501): PostPostedAt giờ đăng, PostPermalink đường dẫn, PostImageFileID ảnh bài đã chép
-// về CRM. NewLead: khách tiềm năng mới (CH08: hồ sơ tạo từ chính hội thoại này, không gộp, chưa có đơn nào).
+// về CRM, PostPictureURL link ảnh khi kênh không cho chép. NewLead: khách tiềm năng mới (CH08: hồ sơ tạo từ chính hội thoại này, không gộp, chưa có đơn nào).
 type CustomerConversation struct {
 	ID, PageID, CustomerID uuid.UUID
 	CustomerName           string
@@ -312,6 +312,7 @@ type CustomerConversation struct {
 	PostPostedAt          *time.Time
 	PostPermalink         string
 	PostImageFileID       *uuid.UUID
+	PostPictureURL        string
 	HasOpenDraft, NewLead bool
 	Version               int32
 }
@@ -357,7 +358,7 @@ func Conversations(ctx context.Context, tx pgx.Tx, u identity.AuthUser, customer
 			LastMessageAt: r.LastMessageAt, LastSnippet: r.LastSnippet.String, PostID: ptrUUID(r.PostID),
 			PostSnippet: r.PostSnippet.String, HasOpenDraft: r.HasOpenDraft, NewLead: r.NewLead, Version: r.Version,
 		})
-		out[len(out)-1].SetPostCard(r.PostCreatedTime, r.PostPermalink, r.PostImageFileID)
+		out[len(out)-1].SetPostCard(r.PostCreatedTime, r.PostPermalink, r.PostImageFileID, r.PostPictureUrl)
 	}
 	return out, next, nil
 }
@@ -374,10 +375,13 @@ func fromRow(r store.ListGroupCallsRow) CallLog {
 // ptrUUID đổi cột uuid có thể rỗng sang con trỏ (nil khi NULL).
 func ptrUUID(v pgtype.UUID) *uuid.UUID { return ptrIf(uuid.UUID(v.Bytes), v.Valid) }
 
-// SetPostCard điền thẻ bài của c từ các cột posts (created_time, permalink, image_file_id; NULL → trống).
-func (c *CustomerConversation) SetPostCard(created pgtype.Timestamptz, permalink pgtype.Text, image pgtype.UUID) {
+// SetPostCard điền thẻ bài của c từ các cột posts (created_time, permalink, image_file_id, picture_url; NULL →
+// trống).
+func (c *CustomerConversation) SetPostCard(created pgtype.Timestamptz, permalink pgtype.Text, image pgtype.UUID,
+	picture pgtype.Text,
+) {
 	c.PostPostedAt = ptrIf(created.Time.UTC(), created.Valid)
-	c.PostPermalink, c.PostImageFileID = permalink.String, ptrUUID(image)
+	c.PostPermalink, c.PostImageFileID, c.PostPictureURL = permalink.String, ptrUUID(image), picture.String
 }
 
 // ptrIf trả &v khi ok, nil khi không.

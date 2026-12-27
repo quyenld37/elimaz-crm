@@ -3,7 +3,8 @@
 
 -- name: ListStaffRows :many
 -- Mọi nhân viên, hoặc một nhân viên khi user_id khác NULL, kèm nhóm và kho; thiếu dòng staff_access là chưa xếp nhóm.
-SELECT u.id, coalesce(u.email::text, '')::text AS email, u.display_name, u.status, u.version, u.created_at,
+SELECT u.id, coalesce(u.email::text, '')::text AS email, coalesce(u.username::text, '')::text AS username,
+       u.display_name, u.status, u.version, u.created_at,
        coalesce(r.key, '')::text AS role_key, coalesce(r.name, '')::text AS role_name,
        a.warehouse_ids, a.page_ids, a.own_permissions
 FROM identity.users AS u
@@ -27,6 +28,11 @@ RETURNING id, coalesce(email::text, '')::text AS email, display_name, status, ve
 SELECT display_name
 FROM identity.users
 WHERE email = @email::citext;
+
+-- name: StaffNameByUsername :one
+SELECT display_name
+FROM identity.users
+WHERE username = @username::citext;
 
 -- name: AddStaffRoute :exec
 SELECT platform.add_staff_route(@email::citext);

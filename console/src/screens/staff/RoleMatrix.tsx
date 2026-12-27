@@ -4,9 +4,8 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { RotateCcw, ShieldAlert } from "lucide-react";
-import { getPermissionMatrix, listStaffBasic, type PermissionMatrixRole, type PermissionMatrixRow } from "../../api";
+import { getPermissionMatrix, type PermissionMatrixRole, type PermissionMatrixRow } from "../../api";
 import { unwrap } from "../../app/errors";
-import { queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -26,14 +25,7 @@ export function RoleMatrix({ writes }: { writes: MatrixWrites }) {
   const [sp, setSp] = useSearchParams();
   const [asking, setAsking] = useState(false);
   const data = query.data;
-  const { roleKey: fromMe, userId } = usePerms();
-  // getMe của máy chủ chưa có roleKey (PQ-8): tìm nhóm của mình trong danh sách nhân viên rút gọn.
-  const mine = useQuery({
-    queryKey: queryKey("identity.staff", "basic"),
-    queryFn: () => unwrap(listStaffBasic()),
-    enabled: fromMe === undefined && userId !== "",
-  });
-  const roleKey = fromMe ?? mine.data?.find((s) => s.id === userId)?.roleKey ?? undefined;
+  const { roleKey } = usePerms();
   /** Nhóm của chính người xem đang chờ xác nhận bỏ quyền phân quyền. */
   const [leaving, setLeaving] = useState<string | null>(null);
   const { tick } = writes;

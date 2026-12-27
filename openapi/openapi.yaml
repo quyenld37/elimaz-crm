@@ -201,7 +201,12 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createStaff
-      summary: Tạo nhân viên mới (chưa có vai trò nào)
+      summary: Tạo tài khoản nhân viên (tên đăng nhập, mật khẩu, nhóm, kho)
+      description: >-
+        Thân có password (PQ-8, ADR-53): tạo người, tên đăng nhập, mật khẩu, nhóm và kho trong một lần; cần đủ username,
+        password, roleKey, warehouseIds (null là toàn shop), không gửi email. Thiếu hay sai → 422 invalid_input; trùng tên → 409
+        username_taken; mật khẩu không đạt → 422 password_policy. Thân cũ chỉ có email, displayName còn nhận tới khi bỏ chế độ
+        đăng nhập access: tạo người chưa xếp nhóm.
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -237,6 +242,27 @@ paths:
       responses:
         "200":
           description: checkStaffEmail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffEmailCheck"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/identity/users/username-check:
+    get:
+      operationId: checkStaffUsername
+      summary: 'Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản, PQ-8); tên người chỉ trả khi thuộc shop này'
+      x-permission: identity.users.manage
+      parameters:
+        - name: username
+          in: query
+          required: true
+          description: 'Tên cần kiểm, không phân biệt hoa thường; không ghi vào log. Sai dạng → 422 invalid_input'
+          schema:
+            type: string
+      responses:
+        "200":
+          description: checkStaffUsername
           content:
             application/json:
               schema:
@@ -306,10 +332,38 @@ paths:
                 $ref: "#/components/schemas/StaffMember"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/staff/{id}/password:
+    put:
+      operationId: resetStaffPassword
+      summary: Đặt lại mật khẩu cho nhân viên; đóng mọi phiên và xóa mọi máy quen của người đó (PQ-8)
+      description: >-
+        Không đặt cho tài khoản chủ (409 owner_role_locked), cho chính mình (403 cannot_modify_self) hay người có quyền, kho mình
+        không có (403 grant_exceeds_actor). Người chưa có tên đăng nhập → 409 username_missing. Mật khẩu không đạt → 422
+        password_policy. Khai độ dài ở mô tả, không ở schema, để lỗi kiểm hợp đồng không mang giá trị.
+      x-permission: identity.users.manage
+      x-body-limit: 4096
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetStaffPasswordRequest"
+      responses:
+        "200":
+          description: Nhân viên (không đổi version)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffMember"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/users/{id}/lock:
     post:
       operationId: lockStaff
-      summary: Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
+      summary: Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
       x-permission: identity.users.manage
       parameters:
         - $ref: "#/components/parameters/StaffID"
@@ -621,11 +675,104 @@ paths:
                 $ref: "#/components/schemas/StaffPermissions"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/websites:
+    get:
+      operationId: listWebsites
+      summary: Website của shop, website mặc định đứng đầu (WS-1)
+      description: >-
+        Cần một trong các quyền content.read, website.manage, order.web_intake.manage,
+        fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+      x-authenticated: true
+      responses:
+        "200":
+          description: Danh sách website
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/websites/{id}:
+    get:
+      operationId: getWebsite
+      summary: Một website của shop (quyền như listWebsites; website của shop khác → 404)
+      x-authenticated: true
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Website
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Website"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/websites/{id}/settings:
+    get:
+      operationId: getWebsiteSettings
+      summary: Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi ô trống, version 0
+      x-permission: website.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Cài đặt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteSettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: saveWebsiteSettings
+      summary: Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm field
+      x-permission: website.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteSettings"
+      responses:
+        "200":
+          description: Cài đặt sau khi lưu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteSettings"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/service-keys:
     get:
       operationId: listServiceKeys
       summary: Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm)
       x-permission: identity.service_keys.manage
+      parameters:
+        - name: websiteId
+          in: query
+          description: Website cần xem khóa; trống là website mặc định của shop
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Khóa, cũ trước
@@ -766,6 +913,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Me"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/me/account:
+    get:
+      operationId: getMyAccount
+      summary: Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404)
+      x-authenticated: true
+      responses:
+        "200":
+          description: Tài khoản
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAccount"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: updateMyAccount
+      summary: Sửa tên hiển thị, email, SĐT của chính mình (tên đăng nhập không đổi được)
+      description: >-
+        email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422 invalid_input; SĐT sai → 422
+        invalid_phone; email đã có người dùng → 409 email_taken.
+      x-authenticated: true
+      x-idempotency: no-replay
+      x-idempotency-reason: "Câu trả lời có tên đăng nhập, email, SĐT; không lưu vào khóa chống trùng"
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateMyAccountRequest"
+      responses:
+        "200":
+          description: Tài khoản sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/me/password:
+    put:
+      operationId: changeMyPassword
+      summary: Đổi mật khẩu của chính mình; đóng các phiên khác, xóa các máy quen khác (PQ-8; STAFF_AUTH=access trả 404)
+      description: >-
+        Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính vào giới hạn gõ sai như lúc đăng nhập;
+        quá giới hạn → 429 rate_limited kèm Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422 password_policy, không
+        tính.
+      x-authenticated: true
+      x-body-limit: 4096
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeMyPasswordRequest"
+      responses:
+        "204":
+          description: Đã đổi
         default:
           $ref: "#/components/responses/Error"
   /api/v1/settings/shop:
@@ -5368,6 +5578,8 @@ paths:
         Chưa lưu lần nào → không ưu tiên, không phí dự phòng, version 1. carriers gồm mọi tài khoản bật showOnWeb trừ
         revoked (tài khoản không active không hiện trên website); shipments30d đếm vận đơn chưa hủy tạo trong 30 ngày.
       x-permission: fulfillment.carrier_accounts.read
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getWebCarrierSettings
@@ -5387,6 +5599,7 @@ paths:
         (tài khoản nhập tay, hãng lỗi hay quá 3 s); không có thì website nhận 503 retry_later.
       x-permission: fulfillment.carrier_accounts.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5414,6 +5627,7 @@ paths:
         fulfillment.web_carrier_order.update; sự kiện carrier.web_settings_changed làm mới bộ đệm website.
       x-permission: fulfillment.carrier_accounts.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5433,8 +5647,10 @@ paths:
   /api/v1/web-intake:
     get:
       operationId: getWebIntake
-      summary: 'Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)'
-      x-permission: order.read
+      summary: 'Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403'
+      x-authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getWebIntake
@@ -5453,6 +5669,7 @@ paths:
         Mở lại không cần lý do (gửi rỗng thì xóa lý do cũ).
       x-permission: order.web_intake.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5474,6 +5691,8 @@ paths:
       operationId: getBanners
       summary: 'Danh sách banner trang chủ theo thứ tự hiện, kèm revision, trạng thái hiện/ẩn (lý do), ảnh, chiến dịch, danh mục, mẫu được nhắc (Task 453)'
       x-permission: content.read
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getBanners
@@ -5493,6 +5712,7 @@ paths:
         Ghim ≤ 3 mẫu đang bán thuộc nguồn của banner (chiến dịch, danh mục và danh mục con).
       x-permission: content.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5516,6 +5736,8 @@ paths:
       x-permission: content.read
       x-idempotency: exempt
       x-idempotency-reason: "Chỉ tính hiện/ẩn từ thân yêu cầu, không ghi dữ liệu"
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       requestBody:
         required: true
         content:
@@ -5536,6 +5758,8 @@ paths:
       operationId: getLooks
       summary: 'Danh sách bộ phối theo thứ tự, kèm revision, trạng thái hiện/ẩn (lý do, món gây ra, tiêu đề tự động, link), mẫu, ảnh của các món, danh mục (Task 454)'
       x-permission: content.read
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getLooks
@@ -5556,6 +5780,7 @@ paths:
         6 ký tự, chiều cao 130–200, ≤ 6 danh mục, mã và link key khác nhau (invalid_look). Món không cần đang bán (bộ ẩn).
       x-permission: content.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5579,6 +5804,8 @@ paths:
       x-permission: content.read
       x-idempotency: exempt
       x-idempotency-reason: "Chỉ tính hiện/ẩn từ thân yêu cầu, không ghi dữ liệu"
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       requestBody:
         required: true
         content:
@@ -7958,6 +8185,33 @@ paths:
                 $ref: "#/components/schemas/WebCampaignPublic"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/web/site:
+    get:
+      operationId: webSite
+      summary: Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag
+      description: |
+        WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả lời. Bộ đệm 60 s, làm mới sớm
+        hơn theo sự kiện platform.website_settings.changed.
+      x-auth: service_key
+      x-permission: web.catalog.read
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: Cài đặt của website
+          headers:
+            ETag:
+              description: sha256 của thân câu trả lời
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebSiteInfo"
+        "304":
+          description: If-None-Match khớp ETag hiện tại; thân rỗng
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/web/content/banners:
     get:
       operationId: webHomeBanners
@@ -9347,7 +9601,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: sendMessage
-      summary: 'Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)'
+      summary: 'Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)'
       x-permission: conversation.reply
       parameters:
         - $ref: "#/components/parameters/ConversationID"
@@ -9365,6 +9619,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatMessage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/conversations/{id}/media:
+    post:
+      operationId: uploadConversationMedia
+      summary: 'Tải một ảnh, video thẳng lên kênh để gửi khách; CRM không lưu tệp (HC-5)'
+      description: |
+        Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa 500.000 byte; MP4, MOV tối đa
+        15.000.000 byte. Trả mediaId dùng ở sendMessage của chính hội thoại này tới expiresAt. Page chỉ xem → 409
+        channel_read_only; ngoài chính sách → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+        media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large; kênh từ chối tệp → 422
+        attachment_rejected; đang đủ 4 tệp hay kênh bận → 503 retry_later.
+      x-permission: conversation.reply
+      x-body-limit: 15000000
+      parameters:
+        - $ref: "#/components/parameters/ConversationID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Tệp đã lên kênh
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConversationMedia"
+        "503":
+          $ref: "#/components/responses/RetryLater"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/conversations/{id}/read:
@@ -12997,6 +13284,13 @@ components:
       schema:
         type: string
         pattern: "^[A-Za-z0-9_-]{1,64}$"
+    WebsiteQuery:
+      name: websiteId
+      in: query
+      description: Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+      schema:
+        type: string
+        format: uuid
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -13742,6 +14036,11 @@ components:
         # Đăng nhập bằng mật khẩu (PQ-7, ADR-53)
         - login_failed
         - login_required
+        # Tài khoản đăng nhập (PQ-8, ADR-53)
+        - password_policy
+        - username_missing
+        - username_taken
+        - wrong_password
         # Nhân viên và vai trò (M1-26, M1-56)
         - cannot_modify_self
         - email_taken
@@ -13819,6 +14118,7 @@ components:
         - order_not_deletable
         - order_discount_exceeds
         - order_locked_by_shipment
+        - phone_masked
         - qty_mismatch
         - query_too_short
         - return_not_allowed
@@ -13936,6 +14236,7 @@ components:
         - open_draft_exists
         - page_connected_elsewhere
         - page_not_accessible
+        - media_not_supported
         - private_reply_used
         - seller_mismatch
         - send_not_allowed
@@ -14032,8 +14333,12 @@ components:
           $ref: "#/components/schemas/CouponRejectReason"
         field:
           type: string
-          enum: [draftTtlMinutes, duplicateWindowMinutes, discountApprovalThresholdBp, returnWarningDays]
-          description: Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15)
+          enum: [draftTtlMinutes, duplicateWindowMinutes, discountApprovalThresholdBp, returnWarningDays,
+            hotline, email, supportHours, zaloUrl, facebookUrl, instagramUrl, tiktokUrl, businessName,
+            taxCode, registeredOn, registeredAt, address, representative, moitUrl]
+          description: >-
+            Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15), và invalid_input của
+            saveWebsiteSettings — tên ô sai luật (WS-4)
         statementId:
           type: string
           format: uuid
@@ -14213,6 +14518,7 @@ components:
           format: date-time
     Me:
       type: object
+      description: 'username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner: máy chủ từ PQ-8 luôn trả'
       required: [userId, email, grants]
       properties:
         authMode:
@@ -14224,6 +14530,30 @@ components:
           format: uuid
         email:
           type: string
+        username:
+          type: string
+          description: Rỗng khi chưa có tên đăng nhập
+        displayName:
+          type: string
+        roleKey:
+          type: string
+          nullable: true
+          description: Nhóm quyền; null là chưa xếp nhóm
+        roleName:
+          type: string
+          nullable: true
+        hasOwnPermissions:
+          type: boolean
+          description: Có quyền riêng, không theo nhóm
+        warehouseIds:
+          type: array
+          nullable: true
+          description: Các kho được giao; null là toàn shop
+          items:
+            type: string
+            format: uuid
+        isOwner:
+          type: boolean
         grants:
           type: array
           description: Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn shop (ADR-50)
@@ -14280,6 +14610,10 @@ components:
           format: uuid
         email:
           type: string
+          description: Rỗng khi người này không có email
+        username:
+          type: string
+          description: 'Tên đăng nhập, chỉ có ở listStaff và khi đã đặt; câu trả lời của lệnh ghi không kèm (thân đó nằm trong khóa chống trùng)'
         displayName:
           type: string
         status:
@@ -14319,16 +14653,82 @@ components:
             $ref: "#/components/schemas/ScopeWarning"
     CreateStaffRequest:
       type: object
-      required: [email, displayName]
+      description: Độ dài và mẫu của username, password kiểm ở máy chủ, không khai ở đây để lỗi kiểm hợp đồng không mang giá trị
+      required: [displayName]
       properties:
         email:
           type: string
           minLength: 3
           maxLength: 254
+          description: Chỉ của thân cũ (không có password)
         displayName:
           type: string
           minLength: 1
           maxLength: 200
+        username:
+          type: string
+          description: '3 đến 50 ký tự a-z 0-9 . _ -, đổi về chữ thường; không đổi được về sau'
+        password:
+          type: string
+          format: password
+          description: 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+        roleKey:
+          type: string
+          maxLength: 64
+        warehouseIds:
+          type: array
+          nullable: true
+          maxItems: 100
+          description: Các kho được giao; null là toàn shop; thiếu trường hay mảng rỗng → 422
+          items:
+            type: string
+            format: uuid
+    ResetStaffPasswordRequest:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: string
+          format: password
+          description: 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+    MyAccount:
+      type: object
+      required: [username, displayName, email, phone]
+      properties:
+        username:
+          type: string
+        displayName:
+          type: string
+        email:
+          type: string
+          description: Rỗng khi chưa có
+        phone:
+          type: string
+          description: Dạng +84…; rỗng khi chưa có
+    UpdateMyAccountRequest:
+      type: object
+      required: [displayName, email, phone]
+      properties:
+        displayName:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 32
+    ChangeMyPasswordRequest:
+      type: object
+      required: [current, next]
+      properties:
+        current:
+          type: string
+          format: password
+        next:
+          type: string
+          format: password
+          description: 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
     SetStaffAccessRequest:
       type: object
       required: [roleKey, warehouseIds, version]
@@ -14408,6 +14808,10 @@ components:
       required: [name, permissions]
       additionalProperties: false
       properties:
+        websiteId:
+          type: string
+          format: uuid
+          description: Website dùng khóa này; trống là website mặc định của shop
         name:
           type: string
           minLength: 1
@@ -14424,6 +14828,122 @@ components:
           items:
             type: string
             maxLength: 50
+    Website:
+      type: object
+      required: [id, code, name, domain, blocks, isDefault, paused]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        domain:
+          type: string
+        blocks:
+          type: array
+          description: Các khối màn Website mở cho website này
+          items:
+            type: string
+            enum: [banners, looks, carriers, intake, settings, keys]
+        isDefault:
+          type: boolean
+        paused:
+          type: boolean
+          description: Đang tạm dừng nhận đơn từ website
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: Lần cuối website gọi CRM bằng khóa còn hiệu lực; trống là chưa gọi lần nào
+    WebsiteList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Website"
+    WebsiteSettings:
+      type: object
+      description: >-
+        Thông tin chân trang, trang chính sách của một website (WS-4). Ô trống là chuỗi rỗng, website ẩn ô đó. Mỗi ô tối đa
+        300 ký tự; link bắt đầu bằng https://; moitUrl thuộc online.gov.vn. version 0 là chưa lưu lần nào.
+      required: [hotline, email, supportHours, zaloUrl, facebookUrl, instagramUrl, tiktokUrl, household, businessName, taxCode, registeredOn, registeredAt, address,
+        representative, moitUrl, version]
+      additionalProperties: false
+      properties:
+        hotline:
+          type: string
+        email:
+          type: string
+        supportHours:
+          type: string
+        zaloUrl:
+          type: string
+        facebookUrl:
+          type: string
+        instagramUrl:
+          type: string
+        tiktokUrl:
+          type: string
+        businessName:
+          type: string
+        taxCode:
+          type: string
+        registeredOn:
+          type: string
+          description: Ngày cấp, dạng 2017-04-19
+        registeredAt:
+          type: string
+        address:
+          type: string
+        representative:
+          type: string
+        moitUrl:
+          type: string
+        household:
+          type: boolean
+          description: Hộ kinh doanh; false là công ty
+        version:
+          type: integer
+    WebSiteInfo:
+      type: object
+      description: Cài đặt của website mang khóa (WS-4); ô chưa nhập thì không có trong câu trả lời
+      required: [household]
+      properties:
+        hotline:
+          type: string
+        email:
+          type: string
+        supportHours:
+          type: string
+        zaloUrl:
+          type: string
+        facebookUrl:
+          type: string
+        instagramUrl:
+          type: string
+        tiktokUrl:
+          type: string
+        businessName:
+          type: string
+        taxCode:
+          type: string
+        registeredOn:
+          type: string
+          description: Ngày cấp, dạng 2017-04-19
+        registeredAt:
+          type: string
+        address:
+          type: string
+        representative:
+          type: string
+        moitUrl:
+          type: string
+        household:
+          type: boolean
+          description: Hộ kinh doanh; false là công ty
     RevokeServiceKeyRequest:
       type: object
       required: [version]
@@ -14830,7 +15350,7 @@ components:
       properties:
         taken:
           type: boolean
-          description: 'Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken'
+          description: 'Email hay tên đăng nhập đã có người dùng (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken, username_taken'
         displayName:
           type: string
           description: Tên hiển thị của tài khoản, chỉ khi tài khoản thuộc shop của người gọi
@@ -15112,7 +15632,15 @@ components:
           format: uuid
           description: >-
             Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422
-            source_order_not_found. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
+            source_order_not_found; người gọi không được xem đơn gốc cũng nhận đúng lỗi đó. Không lưu vào đơn, chỉ ghi nhật
+            ký thao tác. Không gửi shipAddress.phone mà khách vẫn là khách của đơn gốc → lấy SĐT người nhận của đơn gốc (PQ-6).
+        phoneFromOrderId:
+          type: string
+          format: uuid
+          description: >-
+            Đơn mà SĐT đang che trên màn được lấy ra (PQ-6): không gửi shipAddress.phone thì máy chủ lấy SĐT người nhận của đơn
+            này. Chỉ đi cùng customerId; đơn không có, của khách khác, hay người gọi không được xem → 422
+            source_order_not_found. Không lưu vào đơn.
         items:
           type: array
           minItems: 1
@@ -15136,7 +15664,7 @@ components:
                 $ref: "#/components/schemas/Money"
                 description: Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn chốt live gửi → 400
         shipAddress:
-          $ref: "#/components/schemas/ShipAddress"
+          $ref: "#/components/schemas/ShipAddressInput"
         shippingFee:
           $ref: "#/components/schemas/Money"
         orderDiscount:
@@ -15189,6 +15717,43 @@ components:
         phone:
           type: string
           pattern: "^\\+?[0-9]{8,15}$"
+        line:
+          type: string
+          minLength: 1
+          maxLength: 500
+        provinceCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã tỉnh (danh mục hai cấp, Task M2-04); M2 thêm
+        wardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã/phường; M2 thêm
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+    ShipAddressInput:
+      type: object
+      additionalProperties: false
+      required: [name, line]
+      description: >-
+        Địa chỉ giao mà SĐT có thể bỏ trống khi người gõ chỉ thấy số đã che (PQ-6). Số có dấu * → 422 phone_masked.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          type: string
+          pattern: "^\\+?[0-9]{8,15}$"
+          description: >-
+            Bỏ trống ở updateOrder: giữ số của đơn, đơn chưa có số thì lấy như createOrder. Bỏ trống ở createOrder: lấy lần
+            lượt SĐT người nhận của copiedFromOrderId (khi khách không đổi), của phoneFromOrderId, rồi SĐT ở địa chỉ mặc định, địa chỉ
+            thêm gần nhất, SĐT của customerId. Không tìm ra số → 422 invalid_phone.
         line:
           type: string
           minLength: 1
@@ -19900,6 +20465,35 @@ components:
           minLength: 1
           maxLength: 16
           description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+    AddressPatch:
+      type: object
+      additionalProperties: false
+      required: [name, line, provinceCode, wardCode]
+      description: Địa chỉ sửa của khách; không gửi phone là giữ số cũ (PQ-6), số có dấu * → 422 phone_masked
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          $ref: "#/components/schemas/PhoneInput"
+        line:
+          type: string
+          minLength: 1
+          maxLength: 500
+        provinceCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+        wardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
     Address:
       type: object
       required: [name, phone, line]
@@ -20355,7 +20949,7 @@ components:
           type: integer
           format: int64
         address:
-          $ref: "#/components/schemas/AddressInput"
+          $ref: "#/components/schemas/AddressPatch"
         isDefault:
           type: boolean
     AdminUnit:
@@ -20780,7 +21374,7 @@ components:
         shippingFee:
           $ref: "#/components/schemas/Money"
         shipAddress:
-          $ref: "#/components/schemas/ShipAddress"
+          $ref: "#/components/schemas/ShipAddressInput"
         carrierNote:
           type: string
           maxLength: 500
@@ -26119,6 +26713,9 @@ components:
         humanAgent:
           type: boolean
           description: Thẻ nhân viên (Human Agent)
+        mediaUpload:
+          type: boolean
+          description: Tải ảnh, video thẳng lên kênh để gửi (uploadConversationMedia)
     ChannelAccountList:
       type: object
       required: [items]
@@ -26307,6 +26904,10 @@ components:
           format: uuid
           description: >-
             Ảnh bài đã chép về CRM (Task 501); đường dẫn 5 phút lấy bằng getAttachmentUrl của hội thoại comment trên bài
+        imageUrl:
+          type: string
+          format: uri
+          description: Link ảnh bài trên máy chủ của kênh, khi kênh không cho chép tệp về CRM (Pancake, HC-4)
     PagePost:
       type: object
       required: [id, externalId, kind]
@@ -26680,7 +27281,7 @@ components:
           type: string
     SendMessageRequest:
       type: object
-      description: Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng)
+      description: Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng), mediaId (tệp của uploadConversationMedia)
       properties:
         text:
           type: string
@@ -26689,8 +27290,25 @@ components:
         attachmentFileId:
           type: string
           format: uuid
+        mediaId:
+          type: string
+          format: uuid
         humanAgent:
           type: boolean
+    ConversationMedia:
+      type: object
+      required: [mediaId, kind, expiresAt]
+      properties:
+        mediaId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [image, video]
+        expiresAt:
+          type: string
+          format: date-time
+          description: Quá mốc này thì tin gửi bằng mediaId lỗi media_expired, phải tải lại tệp
     MarkConversationReadRequest:
       type: object
       required: [upToMessageId]
@@ -28895,8 +29513,9 @@ components:
       description: |
         Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
         careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
-        status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã,
-        ngày, khóa lọc; trường lạ hay sai → 400 bad_params.
+        status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders, phoneMasked).
+        Chỉ mã, ngày, khóa lọc; trường lạ hay sai → 400 bad_params. phoneMasked: true là cột SĐT chỉ có 4 số cuối; máy chủ tự
+        đặt khi người tạo thiếu customer.phone.read (PQ-6).
     CreateReportRunRequest:
       type: object
       required: [report, format, params]

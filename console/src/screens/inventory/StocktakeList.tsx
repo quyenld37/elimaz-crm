@@ -80,7 +80,7 @@ export function StocktakeList() {
   };
 
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     queryFn: () => unwrap(listWarehouses()),
   });
   const stores = warehouses.data ?? [];

@@ -226,6 +226,15 @@ type Handler interface {
 	//
 	// POST /api/v1/affiliates/{id}/code
 	ChangeAffiliateCode(ctx context.Context, req *ChangeCodeRequest, params ChangeAffiliateCodeParams) (ChangeAffiliateCodeRes, error)
+	// ChangeMyPassword implements changeMyPassword operation.
+	//
+	// Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính
+	// vào giới hạn gõ sai như lúc đăng nhập; quá giới hạn → 429 rate_limited kèm
+	// Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422
+	// password_policy, không tính.
+	//
+	// PUT /api/v1/me/password
+	ChangeMyPassword(ctx context.Context, req *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (ChangeMyPasswordRes, error)
 	// CheckCarrierAccount implements checkCarrierAccount operation.
 	//
 	// Kiểm kết nối với hãng (việc nền; kết quả active hoặc auth_failed) (Task M3-09).
@@ -260,6 +269,13 @@ type Handler interface {
 	//
 	// GET /api/v1/identity/users/email-check
 	CheckStaffEmail(ctx context.Context, params CheckStaffEmailParams) (CheckStaffEmailRes, error)
+	// CheckStaffUsername implements checkStaffUsername operation.
+	//
+	// Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản,
+	// PQ-8); tên người chỉ trả khi thuộc shop này.
+	//
+	// GET /api/v1/identity/users/username-check
+	CheckStaffUsername(ctx context.Context, params CheckStaffUsernameParams) (CheckStaffUsernameRes, error)
 	// ClaimConversation implements claimConversation operation.
 	//
 	// Nhận hội thoại về mình; người khác đang nhận → 409 already_assigned (Task 160).
@@ -727,7 +743,11 @@ type Handler interface {
 	CreateShipment(ctx context.Context, req *CreateShipmentRequest, params CreateShipmentParams) (CreateShipmentRes, error)
 	// CreateStaff implements createStaff operation.
 	//
-	// Tạo nhân viên mới (chưa có vai trò nào).
+	// Thân có password (PQ-8, ADR-53): tạo người, tên đăng nhập, mật khẩu, nhóm và kho
+	// trong một lần; cần đủ username, password, roleKey, warehouseIds (null là toàn shop),
+	// không gửi email. Thiếu hay sai → 422 invalid_input; trùng tên → 409 username_taken; mật
+	// khẩu không đạt → 422 password_policy. Thân cũ chỉ có email, displayName còn nhận
+	// tới khi bỏ chế độ đăng nhập access: tạo người chưa xếp nhóm.
 	//
 	// POST /api/v1/identity/users
 	CreateStaff(ctx context.Context, req *CreateStaffRequest, params CreateStaffParams) (CreateStaffRes, error)
@@ -1084,7 +1104,7 @@ type Handler interface {
 	// do), ảnh, chiến dịch, danh mục, mẫu được nhắc (Task 453).
 	//
 	// GET /api/v1/content/banners
-	GetBanners(ctx context.Context) (GetBannersRes, error)
+	GetBanners(ctx context.Context, params GetBannersParams) (GetBannersRes, error)
 	// GetBirthdaySettings implements getBirthdaySettings operation.
 	//
 	// Cài đặt quà sinh nhật của shop kèm lượt phát gần nhất; chưa lưu → mặc
@@ -1318,7 +1338,7 @@ type Handler interface {
 	// ra, tiêu đề tự động, link), mẫu, ảnh của các món, danh mục (Task 454).
 	//
 	// GET /api/v1/content/looks
-	GetLooks(ctx context.Context) (GetLooksRes, error)
+	GetLooks(ctx context.Context, params GetLooksParams) (GetLooksRes, error)
 	// GetMe implements getMe operation.
 	//
 	// Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -1326,6 +1346,12 @@ type Handler interface {
 	//
 	// GET /api/v1/me
 	GetMe(ctx context.Context) (GetMeRes, error)
+	// GetMyAccount implements getMyAccount operation.
+	//
+	// Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404).
+	//
+	// GET /api/v1/me/account
+	GetMyAccount(ctx context.Context) (GetMyAccountRes, error)
 	// GetOpeningStocktake implements getOpeningStocktake operation.
 	//
 	// Một phiên kiểm kho mở sổ: số dòng phải đếm, đã đếm, số đơn vị (màn
@@ -1649,14 +1675,27 @@ type Handler interface {
 	// ngày.
 	//
 	// GET /api/v1/web-carrier-settings
-	GetWebCarrierSettings(ctx context.Context) (GetWebCarrierSettingsRes, error)
+	GetWebCarrierSettings(ctx context.Context, params GetWebCarrierSettingsParams) (GetWebCarrierSettingsRes, error)
 	// GetWebIntake implements getWebIntake operation.
 	//
 	// Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào
-	// (Task 456).
+	// (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403.
 	//
 	// GET /api/v1/web-intake
-	GetWebIntake(ctx context.Context) (GetWebIntakeRes, error)
+	GetWebIntake(ctx context.Context, params GetWebIntakeParams) (GetWebIntakeRes, error)
+	// GetWebsite implements getWebsite operation.
+	//
+	// Một website của shop (quyền như listWebsites; website của shop khác → 404).
+	//
+	// GET /api/v1/websites/{id}
+	GetWebsite(ctx context.Context, params GetWebsiteParams) (GetWebsiteRes, error)
+	// GetWebsiteSettings implements getWebsiteSettings operation.
+	//
+	// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+	// ô trống, version 0.
+	//
+	// GET /api/v1/websites/{id}/settings
+	GetWebsiteSettings(ctx context.Context, params GetWebsiteSettingsParams) (GetWebsiteSettingsRes, error)
 	// GoLivePage implements goLivePage operation.
 	//
 	// Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -2278,7 +2317,7 @@ type Handler interface {
 	// Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm).
 	//
 	// GET /api/v1/identity/service-keys
-	ListServiceKeys(ctx context.Context) (ListServiceKeysRes, error)
+	ListServiceKeys(ctx context.Context, params ListServiceKeysParams) (ListServiceKeysRes, error)
 	// ListShipmentAddressChanges implements listShipmentAddressChanges operation.
 	//
 	// Quyền fulfillment.read theo kho của tài khoản hãng của vận đơn; thiếu phạm vi →
@@ -2418,10 +2457,17 @@ type Handler interface {
 	//
 	// GET /api/v1/web-campaigns
 	ListWebCampaigns(ctx context.Context, params ListWebCampaignsParams) (ListWebCampaignsRes, error)
+	// ListWebsites implements listWebsites operation.
+	//
+	// Cần một trong các quyền content.read, website.manage, order.web_intake.manage,
+	// fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+	//
+	// GET /api/v1/websites
+	ListWebsites(ctx context.Context) (ListWebsitesRes, error)
 	// LockStaff implements lockStaff operation.
 	//
-	// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
-	// mình).
+	// Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ,
+	// kể cả bởi Chủ khác; không tự khóa mình).
 	//
 	// POST /api/v1/identity/users/{id}/lock
 	LockStaff(ctx context.Context, params LockStaffParams) (LockStaffRes, error)
@@ -2531,7 +2577,7 @@ type Handler interface {
 	// luật kiểm như saveBanners (Task 453).
 	//
 	// POST /api/v1/content/banners/preview
-	PreviewBanners(ctx context.Context, req *PreviewBannersRequest) (PreviewBannersRes, error)
+	PreviewBanners(ctx context.Context, req *PreviewBannersRequest, params PreviewBannersParams) (PreviewBannersRes, error)
 	// PreviewCodAdjustment implements previewCodAdjustment operation.
 	//
 	// Xem trước điều chỉnh COD (không đổi dữ liệu): số dư trước, sau, cảnh báo,
@@ -2545,7 +2591,7 @@ type Handler interface {
 	// cùng luật kiểm như saveLooks (Task 454).
 	//
 	// POST /api/v1/content/looks/preview
-	PreviewLooks(ctx context.Context, req *PreviewLooksRequest) (PreviewLooksRes, error)
+	PreviewLooks(ctx context.Context, req *PreviewLooksRequest, params PreviewLooksParams) (PreviewLooksRes, error)
 	// PreviewShipmentCorrection implements previewShipmentCorrection operation.
 	//
 	// Xem trước việc đảo Thành công của vận đơn (không đổi dữ liệu); trả token
@@ -2831,6 +2877,16 @@ type Handler interface {
 	//
 	// POST /api/v1/identity/permission-matrix/reset
 	ResetPermissionMatrix(ctx context.Context, params ResetPermissionMatrixParams) (ResetPermissionMatrixRes, error)
+	// ResetStaffPassword implements resetStaffPassword operation.
+	//
+	// Không đặt cho tài khoản chủ (409 owner_role_locked), cho chính mình (403
+	// cannot_modify_self) hay người có quyền, kho mình không có (403 grant_exceeds_actor).
+	// Người chưa có tên đăng nhập → 409 username_missing. Mật khẩu không đạt → 422
+	// password_policy. Khai độ dài ở mô tả, không ở schema, để lỗi kiểm hợp đồng
+	// không mang giá trị.
+	//
+	// PUT /api/v1/identity/staff/{id}/password
+	ResetStaffPassword(ctx context.Context, req *ResetStaffPasswordRequest, params ResetStaffPasswordParams) (ResetStaffPasswordRes, error)
 	// ResolveAddressChange implements resolveAddressChange operation.
 	//
 	// Nhân viên xác nhận kết quả đổi địa chỉ (yêu cầu manual, sent hoặc unknown)
@@ -3007,6 +3063,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/web-carrier-settings
 	SaveWebCarrierSettings(ctx context.Context, req *SaveWebCarrierSettingsRequest, params SaveWebCarrierSettingsParams) (SaveWebCarrierSettingsRes, error)
+	// SaveWebsiteSettings implements saveWebsiteSettings operation.
+	//
+	// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+	// luật → 422 invalid_input kèm field.
+	//
+	// PUT /api/v1/websites/{id}/settings
+	SaveWebsiteSettings(ctx context.Context, req *WebsiteSettings, params SaveWebsiteSettingsParams) (SaveWebsiteSettingsRes, error)
 	// ScheduleFlashSale implements scheduleFlashSale operation.
 	//
 	// Lên lịch đợt nháp khi version khớp: giữ suất mọi món (chứng từ giữ cho
@@ -3025,9 +3088,9 @@ type Handler interface {
 	SearchVariants(ctx context.Context, params SearchVariantsParams) (SearchVariantsRes, error)
 	// SendMessage implements sendMessage operation.
 	//
-	// Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-	// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
-	// nhận (Task 156).
+	// Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem →
+	// 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ
+	// trách → người gửi tự nhận (Task 156).
 	//
 	// POST /api/v1/conversations/{id}/messages
 	SendMessage(ctx context.Context, req *SendMessageRequest, params SendMessageParams) (SendMessageRes, error)
@@ -3410,6 +3473,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/fulfillment-settings
 	UpdateFulfillmentSettings(ctx context.Context, req *UpdateFulfillmentSettingsRequest, params UpdateFulfillmentSettingsParams) (UpdateFulfillmentSettingsRes, error)
+	// UpdateMyAccount implements updateMyAccount operation.
+	//
+	// Email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422
+	// invalid_input; SĐT sai → 422 invalid_phone; email đã có người dùng → 409 email_taken.
+	//
+	// PUT /api/v1/me/account
+	UpdateMyAccount(ctx context.Context, req *UpdateMyAccountRequest, params UpdateMyAccountParams) (UpdateMyAccountRes, error)
 	// UpdateOrder implements updateOrder operation.
 	//
 	// Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
@@ -3474,6 +3544,18 @@ type Handler interface {
 	//
 	// PATCH /api/v1/catalog/variants/{id}
 	UpdateVariant(ctx context.Context, req *UpdateVariantRequest, params UpdateVariantParams) (UpdateVariantRes, error)
+	// UploadConversationMedia implements uploadConversationMedia operation.
+	//
+	// Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa
+	// 500.000 byte; MP4, MOV tối đa 15.000.000 byte. Trả mediaId dùng ở sendMessage của chính
+	// hội thoại này tới expiresAt. Page chỉ xem → 409 channel_read_only; ngoài chính sách
+	// → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+	// media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large;
+	// kênh từ chối tệp → 422 attachment_rejected; đang đủ 4 tệp hay kênh bận → 503
+	// retry_later.
+	//
+	// POST /api/v1/conversations/{id}/media
+	UploadConversationMedia(ctx context.Context, req UploadConversationMediaReq, params UploadConversationMediaParams) (UploadConversationMediaRes, error)
 	// VerifyAffiliateIdentity implements verifyAffiliateIdentity operation.
 	//
 	// Ghi đã xác thực danh tính CTV (cách, ghi chú không chứa số giấy tờ).
@@ -3952,6 +4034,13 @@ type Handler interface {
 	//
 	// POST /api/v1/web/shipping/quote
 	WebShippingQuote(ctx context.Context, req *WebShippingQuoteRequest) (WebShippingQuoteRes, error)
+	// WebSite implements webSite operation.
+	//
+	// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+	// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+	//
+	// GET /api/v1/web/site
+	WebSite(ctx context.Context, params WebSiteParams) (WebSiteRes, error)
 	// WebSold30d implements webSold30d operation.
 	//
 	// Task 191 (M5-08); định nghĩa ở docs/m5/doi-chieu-gia-dinh.md mục 4: cộng số lượng

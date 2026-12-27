@@ -106,6 +106,9 @@ import type {
   ChangeAffiliateCodeData,
   ChangeAffiliateCodeErrors,
   ChangeAffiliateCodeResponses,
+  ChangeMyPasswordData,
+  ChangeMyPasswordErrors,
+  ChangeMyPasswordResponses,
   CheckCarrierAccountData,
   CheckCarrierAccountErrors,
   CheckCarrierAccountResponses,
@@ -121,6 +124,9 @@ import type {
   CheckStaffEmailData,
   CheckStaffEmailErrors,
   CheckStaffEmailResponses,
+  CheckStaffUsernameData,
+  CheckStaffUsernameErrors,
+  CheckStaffUsernameResponses,
   ClaimConversationData,
   ClaimConversationErrors,
   ClaimConversationResponses,
@@ -577,6 +583,9 @@ import type {
   GetMeData,
   GetMeErrors,
   GetMeResponses,
+  GetMyAccountData,
+  GetMyAccountErrors,
+  GetMyAccountResponses,
   GetOpeningStocktakeData,
   GetOpeningStocktakeErrors,
   GetOpeningStocktakeResponses,
@@ -715,6 +724,12 @@ import type {
   GetWebIntakeData,
   GetWebIntakeErrors,
   GetWebIntakeResponses,
+  GetWebsiteData,
+  GetWebsiteErrors,
+  GetWebsiteResponses,
+  GetWebsiteSettingsData,
+  GetWebsiteSettingsErrors,
+  GetWebsiteSettingsResponses,
   GoLivePageData,
   GoLivePageErrors,
   GoLivePageResponses,
@@ -1044,6 +1059,9 @@ import type {
   ListWebCampaignsData,
   ListWebCampaignsErrors,
   ListWebCampaignsResponses,
+  ListWebsitesData,
+  ListWebsitesErrors,
+  ListWebsitesResponses,
   LockStaffData,
   LockStaffErrors,
   LockStaffResponses,
@@ -1215,6 +1233,9 @@ import type {
   ResetPermissionMatrixData,
   ResetPermissionMatrixErrors,
   ResetPermissionMatrixResponses,
+  ResetStaffPasswordData,
+  ResetStaffPasswordErrors,
+  ResetStaffPasswordResponses,
   ResolveAddressChangeData,
   ResolveAddressChangeErrors,
   ResolveAddressChangeResponses,
@@ -1284,6 +1305,9 @@ import type {
   SaveWebCarrierSettingsData,
   SaveWebCarrierSettingsErrors,
   SaveWebCarrierSettingsResponses,
+  SaveWebsiteSettingsData,
+  SaveWebsiteSettingsErrors,
+  SaveWebsiteSettingsResponses,
   ScheduleFlashSaleData,
   ScheduleFlashSaleErrors,
   ScheduleFlashSaleResponses,
@@ -1459,6 +1483,9 @@ import type {
   UpdateFulfillmentSettingsData,
   UpdateFulfillmentSettingsErrors,
   UpdateFulfillmentSettingsResponses,
+  UpdateMyAccountData,
+  UpdateMyAccountErrors,
+  UpdateMyAccountResponses,
   UpdateOrderData,
   UpdateOrderErrors,
   UpdateOrderResponses,
@@ -1486,6 +1513,9 @@ import type {
   UpdateVariantData,
   UpdateVariantErrors,
   UpdateVariantResponses,
+  UploadConversationMediaData,
+  UploadConversationMediaErrors,
+  UploadConversationMediaResponses,
   VerifyAffiliateIdentityData,
   VerifyAffiliateIdentityErrors,
   VerifyAffiliateIdentityResponses,
@@ -1645,6 +1675,9 @@ import type {
   WebShippingQuoteData,
   WebShippingQuoteErrors,
   WebShippingQuoteResponses,
+  WebSiteData,
+  WebSiteErrors,
+  WebSiteResponses,
   WebSold30dData,
   WebSold30dErrors,
   WebSold30dResponses,
@@ -1761,7 +1794,9 @@ export const listStaff = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Tạo nhân viên mới (chưa có vai trò nào)
+ * Tạo tài khoản nhân viên (tên đăng nhập, mật khẩu, nhóm, kho)
+ *
+ * Thân có password (PQ-8, ADR-53): tạo người, tên đăng nhập, mật khẩu, nhóm và kho trong một lần; cần đủ username, password, roleKey, warehouseIds (null là toàn shop), không gửi email. Thiếu hay sai → 422 invalid_input; trùng tên → 409 username_taken; mật khẩu không đạt → 422 password_policy. Thân cũ chỉ có email, displayName còn nhận tới khi bỏ chế độ đăng nhập access: tạo người chưa xếp nhóm.
  */
 export const createStaff = <ThrowOnError extends boolean = false>(
   options: Options<CreateStaffData, ThrowOnError>,
@@ -1783,6 +1818,17 @@ export const checkStaffEmail = <ThrowOnError extends boolean = false>(
 ): RequestResult<CheckStaffEmailResponses, CheckStaffEmailErrors, ThrowOnError> =>
   (options.client ?? client).get<CheckStaffEmailResponses, CheckStaffEmailErrors, ThrowOnError>({
     url: "/api/v1/identity/users/email-check",
+    ...options,
+  });
+
+/**
+ * Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản, PQ-8); tên người chỉ trả khi thuộc shop này
+ */
+export const checkStaffUsername = <ThrowOnError extends boolean = false>(
+  options: Options<CheckStaffUsernameData, ThrowOnError>,
+): RequestResult<CheckStaffUsernameResponses, CheckStaffUsernameErrors, ThrowOnError> =>
+  (options.client ?? client).get<CheckStaffUsernameResponses, CheckStaffUsernameErrors, ThrowOnError>({
+    url: "/api/v1/identity/users/username-check",
     ...options,
   });
 
@@ -1830,7 +1876,24 @@ export const setStaffAccess = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
+ * Đặt lại mật khẩu cho nhân viên; đóng mọi phiên và xóa mọi máy quen của người đó (PQ-8)
+ *
+ * Không đặt cho tài khoản chủ (409 owner_role_locked), cho chính mình (403 cannot_modify_self) hay người có quyền, kho mình không có (403 grant_exceeds_actor). Người chưa có tên đăng nhập → 409 username_missing. Mật khẩu không đạt → 422 password_policy. Khai độ dài ở mô tả, không ở schema, để lỗi kiểm hợp đồng không mang giá trị.
+ */
+export const resetStaffPassword = <ThrowOnError extends boolean = false>(
+  options: Options<ResetStaffPasswordData, ThrowOnError>,
+): RequestResult<ResetStaffPasswordResponses, ResetStaffPasswordErrors, ThrowOnError> =>
+  (options.client ?? client).put<ResetStaffPasswordResponses, ResetStaffPasswordErrors, ThrowOnError>({
+    url: "/api/v1/identity/staff/{id}/password",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)
  */
 export const lockStaff = <ThrowOnError extends boolean = false>(
   options: Options<LockStaffData, ThrowOnError>,
@@ -2034,6 +2097,56 @@ export const setStaffPermissions = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Website của shop, website mặc định đứng đầu (WS-1)
+ *
+ * Cần một trong các quyền content.read, website.manage, order.web_intake.manage, fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+ */
+export const listWebsites = <ThrowOnError extends boolean = false>(
+  options?: Options<ListWebsitesData, ThrowOnError>,
+): RequestResult<ListWebsitesResponses, ListWebsitesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListWebsitesResponses, ListWebsitesErrors, ThrowOnError>({
+    url: "/api/v1/websites",
+    ...options,
+  });
+
+/**
+ * Một website của shop (quyền như listWebsites; website của shop khác → 404)
+ */
+export const getWebsite = <ThrowOnError extends boolean = false>(
+  options: Options<GetWebsiteData, ThrowOnError>,
+): RequestResult<GetWebsiteResponses, GetWebsiteErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetWebsiteResponses, GetWebsiteErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}",
+    ...options,
+  });
+
+/**
+ * Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi ô trống, version 0
+ */
+export const getWebsiteSettings = <ThrowOnError extends boolean = false>(
+  options: Options<GetWebsiteSettingsData, ThrowOnError>,
+): RequestResult<GetWebsiteSettingsResponses, GetWebsiteSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetWebsiteSettingsResponses, GetWebsiteSettingsErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}/settings",
+    ...options,
+  });
+
+/**
+ * Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm field
+ */
+export const saveWebsiteSettings = <ThrowOnError extends boolean = false>(
+  options: Options<SaveWebsiteSettingsData, ThrowOnError>,
+): RequestResult<SaveWebsiteSettingsResponses, SaveWebsiteSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<SaveWebsiteSettingsResponses, SaveWebsiteSettingsErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}/settings",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
  * Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm)
  */
 export const listServiceKeys = <ThrowOnError extends boolean = false>(
@@ -2135,6 +2248,51 @@ export const getMe = <ThrowOnError extends boolean = false>(
   options?: Options<GetMeData, ThrowOnError>,
 ): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> =>
   (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({ url: "/api/v1/me", ...options });
+
+/**
+ * Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404)
+ */
+export const getMyAccount = <ThrowOnError extends boolean = false>(
+  options?: Options<GetMyAccountData, ThrowOnError>,
+): RequestResult<GetMyAccountResponses, GetMyAccountErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetMyAccountResponses, GetMyAccountErrors, ThrowOnError>({
+    url: "/api/v1/me/account",
+    ...options,
+  });
+
+/**
+ * Sửa tên hiển thị, email, SĐT của chính mình (tên đăng nhập không đổi được)
+ *
+ * email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422 invalid_input; SĐT sai → 422 invalid_phone; email đã có người dùng → 409 email_taken.
+ */
+export const updateMyAccount = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateMyAccountData, ThrowOnError>,
+): RequestResult<UpdateMyAccountResponses, UpdateMyAccountErrors, ThrowOnError> =>
+  (options.client ?? client).put<UpdateMyAccountResponses, UpdateMyAccountErrors, ThrowOnError>({
+    url: "/api/v1/me/account",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Đổi mật khẩu của chính mình; đóng các phiên khác, xóa các máy quen khác (PQ-8; STAFF_AUTH=access trả 404)
+ *
+ * Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính vào giới hạn gõ sai như lúc đăng nhập; quá giới hạn → 429 rate_limited kèm Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422 password_policy, không tính.
+ */
+export const changeMyPassword = <ThrowOnError extends boolean = false>(
+  options: Options<ChangeMyPasswordData, ThrowOnError>,
+): RequestResult<ChangeMyPasswordResponses, ChangeMyPasswordErrors, ThrowOnError> =>
+  (options.client ?? client).put<ChangeMyPasswordResponses, ChangeMyPasswordErrors, ThrowOnError>({
+    url: "/api/v1/me/password",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
 
 /**
  * Thông tin shop in lên phiếu; chưa nhập thì mọi ô rỗng, version 0 (CD-1)
@@ -4659,7 +4817,7 @@ export const reorderWebCarriers = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)
+ * Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403
  */
 export const getWebIntake = <ThrowOnError extends boolean = false>(
   options?: Options<GetWebIntakeData, ThrowOnError>,
@@ -6167,6 +6325,21 @@ export const webCampaign = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag
+ *
+ * WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả lời. Bộ đệm 60 s, làm mới sớm
+ * hơn theo sự kiện platform.website_settings.changed.
+ *
+ */
+export const webSite = <ThrowOnError extends boolean = false>(
+  options?: Options<WebSiteData, ThrowOnError>,
+): RequestResult<WebSiteResponses, WebSiteErrors, ThrowOnError> =>
+  (options?.client ?? client).get<WebSiteResponses, WebSiteErrors, ThrowOnError>({
+    url: "/api/v1/web/site",
+    ...options,
+  });
+
+/**
  * Banner trang chủ đang hiện (bật, trong giờ, nguồn có mẫu, ảnh đã xử lý) theo thứ tự, kèm đường dẫn ảnh; có ETag
  *
  * Task 453 (M5-41). Website tự lấy mẫu, giá cho banner từ API danh mục, chiến dịch (như resolveBanners cũ).
@@ -7040,7 +7213,7 @@ export const listMessages = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)
+ * Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)
  */
 export const sendMessage = <ThrowOnError extends boolean = false>(
   options: Options<SendMessageData, ThrowOnError>,
@@ -7050,6 +7223,29 @@ export const sendMessage = <ThrowOnError extends boolean = false>(
     ...options,
     headers: {
       "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Tải một ảnh, video thẳng lên kênh để gửi khách; CRM không lưu tệp (HC-5)
+ *
+ * Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa 500.000 byte; MP4, MOV tối đa
+ * 15.000.000 byte. Trả mediaId dùng ở sendMessage của chính hội thoại này tới expiresAt. Page chỉ xem → 409
+ * channel_read_only; ngoài chính sách → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+ * media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large; kênh từ chối tệp → 422
+ * attachment_rejected; đang đủ 4 tệp hay kênh bận → 503 retry_later.
+ *
+ */
+export const uploadConversationMedia = <ThrowOnError extends boolean = false>(
+  options: Options<UploadConversationMediaData, ThrowOnError>,
+): RequestResult<UploadConversationMediaResponses, UploadConversationMediaErrors, ThrowOnError> =>
+  (options.client ?? client).post<UploadConversationMediaResponses, UploadConversationMediaErrors, ThrowOnError>({
+    bodySerializer: null,
+    url: "/api/v1/conversations/{id}/media",
+    ...options,
+    headers: {
+      "Content-Type": "application/octet-stream",
       ...options.headers,
     },
   });

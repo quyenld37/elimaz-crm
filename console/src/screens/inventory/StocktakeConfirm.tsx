@@ -228,6 +228,10 @@ export function ShortageDialog({
                   {[v?.color, v?.size, v?.sku].filter(Boolean).join(" · ")}
                 </div>
                 <div className="text-destructive tabular-nums">Thiếu {formatCount(-s.available)} cái</div>
+                {/* Máy chủ bỏ đơn ngoài giới hạn xem của người gọi khỏi danh sách. */}
+                {s.orders.length === 0 && (
+                  <div className="text-foreground-mid">Đơn đang giữ nằm ngoài phần bạn được xem</div>
+                )}
                 <ul className="flex flex-wrap gap-x-3">
                   {s.orders.map((o) => (
                     <li key={o.orderId} className="tabular-nums">

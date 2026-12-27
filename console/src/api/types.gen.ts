@@ -32,9 +32,9 @@ export type Error = {
     blockingMergeId?: string;
     reason?: CouponRejectReason;
     /**
-     * Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15)
+     * Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15), và invalid_input của saveWebsiteSettings — tên ô sai luật (WS-4)
      */
-    field?: 'draftTtlMinutes' | 'duplicateWindowMinutes' | 'discountApprovalThresholdBp' | 'returnWarningDays';
+    field?: 'draftTtlMinutes' | 'duplicateWindowMinutes' | 'discountApprovalThresholdBp' | 'returnWarningDays' | 'hotline' | 'email' | 'supportHours' | 'zaloUrl' | 'facebookUrl' | 'instagramUrl' | 'tiktokUrl' | 'businessName' | 'taxCode' | 'registeredOn' | 'registeredAt' | 'address' | 'representative' | 'moitUrl';
     /**
      * Chỉ có ở statement_duplicate — bảng kê COD đã nhập trước với cùng tệp (Task M3-31)
      */
@@ -161,6 +161,9 @@ export type LoginSession = {
     expiresAt: string;
 };
 
+/**
+ * username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner: máy chủ từ PQ-8 luôn trả
+ */
 export type Me = {
     /**
      * Chỉ có khi máy chủ nhận đăng nhập bằng mật khẩu (STAFF_AUTH=password)
@@ -168,6 +171,25 @@ export type Me = {
     authMode?: 'password';
     userId: string;
     email: string;
+    /**
+     * Rỗng khi chưa có tên đăng nhập
+     */
+    username?: string;
+    displayName?: string;
+    /**
+     * Nhóm quyền; null là chưa xếp nhóm
+     */
+    roleKey?: string | null;
+    roleName?: string | null;
+    /**
+     * Có quyền riêng, không theo nhóm
+     */
+    hasOwnPermissions?: boolean;
+    /**
+     * Các kho được giao; null là toàn shop
+     */
+    warehouseIds?: Array<string> | null;
+    isOwner?: boolean;
     /**
      * Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn shop (ADR-50)
      */
@@ -204,7 +226,14 @@ export type StaffGrant = {
 
 export type StaffMember = {
     id: string;
+    /**
+     * Rỗng khi người này không có email
+     */
     email: string;
+    /**
+     * Tên đăng nhập, chỉ có ở listStaff và khi đã đặt; câu trả lời của lệnh ghi không kèm (thân đó nằm trong khóa chống trùng)
+     */
+    username?: string;
     displayName: string;
     status: 'active' | 'locked';
     version: number;
@@ -232,9 +261,62 @@ export type StaffMember = {
     warnings?: Array<ScopeWarning>;
 };
 
+/**
+ * Độ dài và mẫu của username, password kiểm ở máy chủ, không khai ở đây để lỗi kiểm hợp đồng không mang giá trị
+ */
 export type CreateStaffRequest = {
-    email: string;
+    /**
+     * Chỉ của thân cũ (không có password)
+     */
+    email?: string;
     displayName: string;
+    /**
+     * 3 đến 50 ký tự a-z 0-9 . _ -, đổi về chữ thường; không đổi được về sau
+     */
+    username?: string;
+    /**
+     * 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+     */
+    password?: string;
+    roleKey?: string;
+    /**
+     * Các kho được giao; null là toàn shop; thiếu trường hay mảng rỗng → 422
+     */
+    warehouseIds?: Array<string> | null;
+};
+
+export type ResetStaffPasswordRequest = {
+    /**
+     * 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+     */
+    password: string;
+};
+
+export type MyAccount = {
+    username: string;
+    displayName: string;
+    /**
+     * Rỗng khi chưa có
+     */
+    email: string;
+    /**
+     * Dạng +84…; rỗng khi chưa có
+     */
+    phone: string;
+};
+
+export type UpdateMyAccountRequest = {
+    displayName: string;
+    email: string;
+    phone: string;
+};
+
+export type ChangeMyPasswordRequest = {
+    current: string;
+    /**
+     * 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+     */
+    next: string;
 };
 
 export type SetStaffAccessRequest = {
@@ -280,9 +362,92 @@ export type CreatedServiceKey = ServiceKey & {
 };
 
 export type CreateServiceKeyRequest = {
+    /**
+     * Website dùng khóa này; trống là website mặc định của shop
+     */
+    websiteId?: string;
     name: string;
     permissions: Array<string>;
     allowedCidrs?: Array<string>;
+};
+
+export type Website = {
+    id: string;
+    code: string;
+    name: string;
+    domain: string;
+    /**
+     * Các khối màn Website mở cho website này
+     */
+    blocks: Array<'banners' | 'looks' | 'carriers' | 'intake' | 'settings' | 'keys'>;
+    isDefault: boolean;
+    /**
+     * Đang tạm dừng nhận đơn từ website
+     */
+    paused: boolean;
+    /**
+     * Lần cuối website gọi CRM bằng khóa còn hiệu lực; trống là chưa gọi lần nào
+     */
+    lastSeenAt?: string;
+};
+
+export type WebsiteList = {
+    items: Array<Website>;
+};
+
+/**
+ * Thông tin chân trang, trang chính sách của một website (WS-4). Ô trống là chuỗi rỗng, website ẩn ô đó. Mỗi ô tối đa 300 ký tự; link bắt đầu bằng https://; moitUrl thuộc online.gov.vn. version 0 là chưa lưu lần nào.
+ */
+export type WebsiteSettings = {
+    hotline: string;
+    email: string;
+    supportHours: string;
+    zaloUrl: string;
+    facebookUrl: string;
+    instagramUrl: string;
+    tiktokUrl: string;
+    businessName: string;
+    taxCode: string;
+    /**
+     * Ngày cấp, dạng 2017-04-19
+     */
+    registeredOn: string;
+    registeredAt: string;
+    address: string;
+    representative: string;
+    moitUrl: string;
+    /**
+     * Hộ kinh doanh; false là công ty
+     */
+    household: boolean;
+    version: number;
+};
+
+/**
+ * Cài đặt của website mang khóa (WS-4); ô chưa nhập thì không có trong câu trả lời
+ */
+export type WebSiteInfo = {
+    hotline?: string;
+    email?: string;
+    supportHours?: string;
+    zaloUrl?: string;
+    facebookUrl?: string;
+    instagramUrl?: string;
+    tiktokUrl?: string;
+    businessName?: string;
+    taxCode?: string;
+    /**
+     * Ngày cấp, dạng 2017-04-19
+     */
+    registeredOn?: string;
+    registeredAt?: string;
+    address?: string;
+    representative?: string;
+    moitUrl?: string;
+    /**
+     * Hộ kinh doanh; false là công ty
+     */
+    household: boolean;
 };
 
 export type RevokeServiceKeyRequest = {
@@ -554,7 +719,7 @@ export type JobCounts = {
 
 export type StaffEmailCheck = {
     /**
-     * Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken
+     * Email hay tên đăng nhập đã có người dùng (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken, username_taken
      */
     taken: boolean;
     /**
@@ -716,16 +881,20 @@ export type CreateOrderRequest = {
      */
     warehouseId?: string;
     /**
-     * Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422 source_order_not_found. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
+     * Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422 source_order_not_found; người gọi không được xem đơn gốc cũng nhận đúng lỗi đó. Không lưu vào đơn, chỉ ghi nhật ký thao tác. Không gửi shipAddress.phone mà khách vẫn là khách của đơn gốc → lấy SĐT người nhận của đơn gốc (PQ-6).
      */
     copiedFromOrderId?: string;
+    /**
+     * Đơn mà SĐT đang che trên màn được lấy ra (PQ-6): không gửi shipAddress.phone thì máy chủ lấy SĐT người nhận của đơn này. Chỉ đi cùng customerId; đơn không có, của khách khác, hay người gọi không được xem → 422 source_order_not_found. Không lưu vào đơn.
+     */
+    phoneFromOrderId?: string;
     items: Array<{
         variantId: string;
         qty: number;
         lineDiscount?: Money;
         unitPrice?: Money;
     }>;
-    shipAddress?: ShipAddress;
+    shipAddress?: ShipAddressInput;
     shippingFee: Money;
     orderDiscount?: Money;
     couponCode?: string;
@@ -755,6 +924,30 @@ export type CreateOrderRequest = {
 export type ShipAddress = {
     name: string;
     phone: string;
+    line: string;
+    /**
+     * Mã tỉnh (danh mục hai cấp, Task M2-04); M2 thêm
+     */
+    provinceCode?: string;
+    /**
+     * Mã xã/phường; M2 thêm
+     */
+    wardCode?: string;
+    /**
+     * Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+     */
+    oldWardCode?: string;
+};
+
+/**
+ * Địa chỉ giao mà SĐT có thể bỏ trống khi người gõ chỉ thấy số đã che (PQ-6). Số có dấu * → 422 phone_masked.
+ */
+export type ShipAddressInput = {
+    name: string;
+    /**
+     * Bỏ trống ở updateOrder: giữ số của đơn, đơn chưa có số thì lấy như createOrder. Bỏ trống ở createOrder: lấy lần lượt SĐT người nhận của copiedFromOrderId (khi khách không đổi), của phoneFromOrderId, rồi SĐT ở địa chỉ mặc định, địa chỉ thêm gần nhất, SĐT của customerId. Không tìm ra số → 422 invalid_phone.
+     */
+    phone?: string;
     line: string;
     /**
      * Mã tỉnh (danh mục hai cấp, Task M2-04); M2 thêm
@@ -3644,6 +3837,21 @@ export type AddressInput = {
     oldWardCode?: string;
 };
 
+/**
+ * Địa chỉ sửa của khách; không gửi phone là giữ số cũ (PQ-6), số có dấu * → 422 phone_masked
+ */
+export type AddressPatch = {
+    name: string;
+    phone?: PhoneInput;
+    line: string;
+    provinceCode: string;
+    wardCode: string;
+    /**
+     * Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+     */
+    oldWardCode?: string;
+};
+
 export type Address = {
     name: string;
     phone: string;
@@ -3913,7 +4121,7 @@ export type CustomerAddressInput = {
 
 export type UpdateCustomerAddressRequest = {
     version: number;
-    address?: AddressInput;
+    address?: AddressPatch;
     isDefault?: boolean;
 };
 
@@ -4137,7 +4345,7 @@ export type UpdateOrderRequest = {
      */
     couponCode?: string;
     shippingFee?: Money;
-    shipAddress?: ShipAddress;
+    shipAddress?: ShipAddressInput;
     carrierNote?: string;
     /**
      * Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên
@@ -7496,6 +7704,10 @@ export type ChannelFeatures = {
      * Thẻ nhân viên (Human Agent)
      */
     humanAgent: boolean;
+    /**
+     * Tải ảnh, video thẳng lên kênh để gửi (uploadConversationMedia)
+     */
+    mediaUpload?: boolean;
 };
 
 export type ChannelAccountList = {
@@ -7613,6 +7825,10 @@ export type ChatPostRef = {
      * Ảnh bài đã chép về CRM (Task 501); đường dẫn 5 phút lấy bằng getAttachmentUrl của hội thoại comment trên bài
      */
     imageFileId?: string;
+    /**
+     * Link ảnh bài trên máy chủ của kênh, khi kênh không cho chép tệp về CRM (Pancake, HC-4)
+     */
+    imageUrl?: string;
 };
 
 export type PagePost = {
@@ -7818,12 +8034,22 @@ export type MessagePage = {
 };
 
 /**
- * Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng)
+ * Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng), mediaId (tệp của uploadConversationMedia)
  */
 export type SendMessageRequest = {
     text?: string;
     attachmentFileId?: string;
+    mediaId?: string;
     humanAgent?: boolean;
+};
+
+export type ConversationMedia = {
+    mediaId: string;
+    kind: 'image' | 'video';
+    /**
+     * Quá mốc này thì tin gửi bằng mediaId lỗi media_expired, phải tải lại tệp
+     */
+    expiresAt: string;
 };
 
 export type MarkConversationReadRequest = {
@@ -9066,8 +9292,9 @@ export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' 
 /**
  * Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
  * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
- * status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã,
- * ngày, khóa lọc; trường lạ hay sai → 400 bad_params.
+ * status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders, phoneMasked).
+ * Chỉ mã, ngày, khóa lọc; trường lạ hay sai → 400 bad_params. phoneMasked: true là cột SĐT chỉ có 4 số cuối; máy chủ tự
+ * đặt khi người tạo thiếu customer.phone.read (PQ-6).
  *
  */
 export type ReportParams = {
@@ -10359,6 +10586,11 @@ export type AffiliateId = string;
 export type WebAccountId = string;
 
 /**
+ * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+ */
+export type WebsiteQuery = string;
+
+/**
  * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
  */
 export type IdempotencyKey = string;
@@ -10871,6 +11103,36 @@ export type CheckStaffEmailResponses = {
 
 export type CheckStaffEmailResponse = CheckStaffEmailResponses[keyof CheckStaffEmailResponses];
 
+export type CheckStaffUsernameData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Tên cần kiểm, không phân biệt hoa thường; không ghi vào log. Sai dạng → 422 invalid_input
+         */
+        username: string;
+    };
+    url: '/api/v1/identity/users/username-check';
+};
+
+export type CheckStaffUsernameErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CheckStaffUsernameError = CheckStaffUsernameErrors[keyof CheckStaffUsernameErrors];
+
+export type CheckStaffUsernameResponses = {
+    /**
+     * checkStaffUsername
+     */
+    200: StaffEmailCheck;
+};
+
+export type CheckStaffUsernameResponse = CheckStaffUsernameResponses[keyof CheckStaffUsernameResponses];
+
 export type ListStaffBasicData = {
     body?: never;
     path?: never;
@@ -10961,6 +11223,39 @@ export type SetStaffAccessResponses = {
 };
 
 export type SetStaffAccessResponse = SetStaffAccessResponses[keyof SetStaffAccessResponses];
+
+export type ResetStaffPasswordData = {
+    body: ResetStaffPasswordRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/staff/{id}/password';
+};
+
+export type ResetStaffPasswordErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ResetStaffPasswordError = ResetStaffPasswordErrors[keyof ResetStaffPasswordErrors];
+
+export type ResetStaffPasswordResponses = {
+    /**
+     * Nhân viên (không đổi version)
+     */
+    200: StaffMember;
+};
+
+export type ResetStaffPasswordResponse = ResetStaffPasswordResponses[keyof ResetStaffPasswordResponses];
 
 export type LockStaffData = {
     body?: never;
@@ -11450,10 +11745,127 @@ export type SetStaffPermissionsResponses = {
 
 export type SetStaffPermissionsResponse = SetStaffPermissionsResponses[keyof SetStaffPermissionsResponses];
 
-export type ListServiceKeysData = {
+export type ListWebsitesData = {
     body?: never;
     path?: never;
     query?: never;
+    url: '/api/v1/websites';
+};
+
+export type ListWebsitesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListWebsitesError = ListWebsitesErrors[keyof ListWebsitesErrors];
+
+export type ListWebsitesResponses = {
+    /**
+     * Danh sách website
+     */
+    200: WebsiteList;
+};
+
+export type ListWebsitesResponse = ListWebsitesResponses[keyof ListWebsitesResponses];
+
+export type GetWebsiteData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}';
+};
+
+export type GetWebsiteErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebsiteError = GetWebsiteErrors[keyof GetWebsiteErrors];
+
+export type GetWebsiteResponses = {
+    /**
+     * Website
+     */
+    200: Website;
+};
+
+export type GetWebsiteResponse = GetWebsiteResponses[keyof GetWebsiteResponses];
+
+export type GetWebsiteSettingsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}/settings';
+};
+
+export type GetWebsiteSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebsiteSettingsError = GetWebsiteSettingsErrors[keyof GetWebsiteSettingsErrors];
+
+export type GetWebsiteSettingsResponses = {
+    /**
+     * Cài đặt
+     */
+    200: WebsiteSettings;
+};
+
+export type GetWebsiteSettingsResponse = GetWebsiteSettingsResponses[keyof GetWebsiteSettingsResponses];
+
+export type SaveWebsiteSettingsData = {
+    body: WebsiteSettings;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}/settings';
+};
+
+export type SaveWebsiteSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SaveWebsiteSettingsError = SaveWebsiteSettingsErrors[keyof SaveWebsiteSettingsErrors];
+
+export type SaveWebsiteSettingsResponses = {
+    /**
+     * Cài đặt sau khi lưu
+     */
+    200: WebsiteSettings;
+};
+
+export type SaveWebsiteSettingsResponse = SaveWebsiteSettingsResponses[keyof SaveWebsiteSettingsResponses];
+
+export type ListServiceKeysData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Website cần xem khóa; trống là website mặc định của shop
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/identity/service-keys';
 };
 
@@ -11677,6 +12089,93 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type GetMyAccountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/account';
+};
+
+export type GetMyAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetMyAccountError = GetMyAccountErrors[keyof GetMyAccountErrors];
+
+export type GetMyAccountResponses = {
+    /**
+     * Tài khoản
+     */
+    200: MyAccount;
+};
+
+export type GetMyAccountResponse = GetMyAccountResponses[keyof GetMyAccountResponses];
+
+export type UpdateMyAccountData = {
+    body: UpdateMyAccountRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/account';
+};
+
+export type UpdateMyAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateMyAccountError = UpdateMyAccountErrors[keyof UpdateMyAccountErrors];
+
+export type UpdateMyAccountResponses = {
+    /**
+     * Tài khoản sau khi sửa
+     */
+    200: MyAccount;
+};
+
+export type UpdateMyAccountResponse = UpdateMyAccountResponses[keyof UpdateMyAccountResponses];
+
+export type ChangeMyPasswordData = {
+    body: ChangeMyPasswordRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/password';
+};
+
+export type ChangeMyPasswordErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ChangeMyPasswordError = ChangeMyPasswordErrors[keyof ChangeMyPasswordErrors];
+
+export type ChangeMyPasswordResponses = {
+    /**
+     * Đã đổi
+     */
+    204: void;
+};
+
+export type ChangeMyPasswordResponse = ChangeMyPasswordResponses[keyof ChangeMyPasswordResponses];
 
 export type GetShopProfileData = {
     body?: never;
@@ -17673,7 +18172,12 @@ export type GetWebCampaignSettingsResponse = GetWebCampaignSettingsResponses[key
 export type GetWebCarrierSettingsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings';
 };
 
@@ -17704,7 +18208,12 @@ export type SaveWebCarrierSettingsData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings';
 };
 
@@ -17735,7 +18244,12 @@ export type ReorderWebCarriersData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings/order';
 };
 
@@ -17760,7 +18274,12 @@ export type ReorderWebCarriersResponse = ReorderWebCarriersResponses[keyof Reord
 export type GetWebIntakeData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-intake';
 };
 
@@ -17791,7 +18310,12 @@ export type SetWebIntakeData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-intake';
 };
 
@@ -17816,7 +18340,12 @@ export type SetWebIntakeResponse = SetWebIntakeResponses[keyof SetWebIntakeRespo
 export type GetBannersData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners';
 };
 
@@ -17847,7 +18376,12 @@ export type SaveBannersData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners';
 };
 
@@ -17872,7 +18406,12 @@ export type SaveBannersResponse = SaveBannersResponses[keyof SaveBannersResponse
 export type PreviewBannersData = {
     body: PreviewBannersRequest;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners/preview';
 };
 
@@ -17897,7 +18436,12 @@ export type PreviewBannersResponse = PreviewBannersResponses[keyof PreviewBanner
 export type GetLooksData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks';
 };
 
@@ -17928,7 +18472,12 @@ export type SaveLooksData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks';
 };
 
@@ -17953,7 +18502,12 @@ export type SaveLooksResponse = SaveLooksResponses[keyof SaveLooksResponses];
 export type PreviewLooksData = {
     body: PreviewLooksRequest;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks/preview';
 };
 
@@ -21069,6 +21623,37 @@ export type WebCampaignResponses = {
 
 export type WebCampaignResponse = WebCampaignResponses[keyof WebCampaignResponses];
 
+export type WebSiteData = {
+    body?: never;
+    headers?: {
+        /**
+         * ETag của lần đọc trước (website, Task 190)
+         */
+        'If-None-Match'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/site';
+};
+
+export type WebSiteErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebSiteError = WebSiteErrors[keyof WebSiteErrors];
+
+export type WebSiteResponses = {
+    /**
+     * Cài đặt của website
+     */
+    200: WebSiteInfo;
+};
+
+export type WebSiteResponse = WebSiteResponses[keyof WebSiteResponses];
+
 export type WebHomeBannersData = {
     body?: never;
     headers?: {
@@ -22845,6 +23430,43 @@ export type SendMessageResponses = {
 };
 
 export type SendMessageResponse = SendMessageResponses[keyof SendMessageResponses];
+
+export type UploadConversationMediaData = {
+    body: Blob | File;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/conversations/{id}/media';
+};
+
+export type UploadConversationMediaErrors = {
+    /**
+     * Tạm bận, thử lại sau
+     */
+    503: Error;
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UploadConversationMediaError = UploadConversationMediaErrors[keyof UploadConversationMediaErrors];
+
+export type UploadConversationMediaResponses = {
+    /**
+     * Tệp đã lên kênh
+     */
+    201: ConversationMedia;
+};
+
+export type UploadConversationMediaResponse = UploadConversationMediaResponses[keyof UploadConversationMediaResponses];
 
 export type MarkConversationReadData = {
     body: MarkConversationReadRequest;

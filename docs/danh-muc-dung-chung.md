@@ -210,6 +210,8 @@ type Config struct {
 	HeartbeatURL string
 	DBMaxConns   int32
 
+	PancakeMediaEnabled bool
+
 	Port int
 
 	SpoolDir              string
@@ -753,6 +755,7 @@ type VariantURL struct {
 	Width  int
 	Format string
 	URL    string
+	Size   int64
 }
 func SelectPreset(vs []VariantURL, want int) []VariantURL
 type Verifier struct {
@@ -819,6 +822,7 @@ func (d *DailyFile) Dropped() int64
 func (d *DailyFile) Write(p []byte) (int, error)
 type Phone string
 func (Phone) LogValue() slog.Value
+func (p Phone) Masked() string
 type Secret string
 func (Secret) LogValue() slog.Value
 ```
@@ -1489,6 +1493,47 @@ func (s *Spool) Stats() (files int, oldestAge time.Duration, err error)
 func (s *Spool) Write(e Entry) (string, error)
 ```
 
+## `internal/platform/websites` (gói `websites`)
+
+Package websites giữ các website bán hàng của shop (bảng platform.websites, WS-1): mỗi website có tên, tên miền, các khối màn Website mở cho nó, và đúng một website mặc định mỗi shop.
+
+**Khi nào không dùng:** Không dùng cho cài đặt, nội dung hay khóa của website (bảng riêng của từng module, gắn website_id trỏ vào đây) và không gọi ngoài transaction có ngữ cảnh tenant. EnsureDefault chỉ chạy bằng chủ bảng lúc tạo shop: crm_app không có quyền ghi bảng này.
+
+```go
+func AllBlocks() []string
+func EnsureDefault(ctx context.Context, tx pgx.Tx, tenant uuid.UUID) error
+type FieldError struct{ Field string }
+func (e *FieldError) Error() string
+type Settings struct {
+	Hotline, Email, SupportHours                  string
+	ZaloURL, FacebookURL, InstagramURL, TiktokURL string
+	Household                                     bool
+	BusinessName, TaxCode                         string
+	RegisteredOn, RegisteredAt                    string
+	Address, Representative, MoitURL              string
+	Version                                       int
+}
+func GetSettings(ctx context.Context, tx pgx.Tx, site uuid.UUID) (Settings, error)
+func SaveSettings(ctx context.Context, tx pgx.Tx, site uuid.UUID, in Settings, tenant, by uuid.UUID, now time.Time,
+) (before, after Settings, err error)
+func (s Settings) ChangedFields(before Settings) []string
+type SettingsChanged struct {
+	WebsiteID uuid.UUID `json:"websiteId"`
+	Version   int       `json:"version"`
+}
+type Website struct {
+	ID                 uuid.UUID
+	Code, Name, Domain string
+	Blocks             []string
+	IsDefault          bool
+	Version            int
+}
+func Default(ctx context.Context, tx pgx.Tx) (Website, error)
+func Get(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Website, error)
+func List(ctx context.Context, tx pgx.Tx) ([]Website, error)
+func Resolve(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Website, error)
+```
+
 ## `internal/platform/xlsx` (gói `xlsx`)
 
 Package xlsx đọc và ghi tệp Excel (.xlsx) cho mọi mốc của CRM (kế hoạch M1, Task M1-38, C22): nhập sản phẩm (M1), nhập khách (M2), bảng kê vận chuyển (M3), xuất báo cáo (M6), mở sổ (M7).
@@ -1625,7 +1670,7 @@ export { INPUT, MoneyInput } from "./MoneyInput";
 export { DateField, dayText, toKey } from "./DateField"; // Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn).
 export { DateTimeField, TimeSelects } from "./DateTimeField";
 export { TextField } from "./TextField"; // Ô chữ có nhãn, lỗi dưới ô.
-export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.write").
+export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.create").
 export type { Need } from "./perms";
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess"; // Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu.
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range"; // Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam.

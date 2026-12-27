@@ -24,6 +24,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/idempotency"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Mã lỗi chung trả cho client: mã của nền tảng (xác thực, quyền, chống trùng, giới hạn) và mã nhiều vùng cùng dùng.
@@ -243,7 +244,7 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) bool {
 // mới của vùng đã có chỉ sửa tệp của vùng đó.
 func domainErrorMappers() []func(error) (int, string, bool) {
 	return []func(error) (int, string, bool){
-		identityError, catalogError, filesError, orderError, customerError, promotionError, inventoryError,
+		identityError, accountError, catalogError, filesError, orderError, customerError, promotionError, inventoryError,
 		queriesError, fulfillmentError, cashError, webError, contentError, channelError, conversationError, reportsError,
 		affiliateError,
 	}
@@ -317,9 +318,17 @@ func detailedError(err error) (errorBody, int, bool) {
 	if body, status, ok := printTemplateDetail(err); ok {
 		return body, status, true
 	}
+	return fieldDetail(err)
+}
+
+// fieldDetail: lỗi của một ô cài đặt, kèm tên ô — cài đặt đơn ngoài khoảng, ô cài đặt website sai luật (WS-4). Đều 422.
+func fieldDetail(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*order.SettingOutOfRangeError](err); ok {
 		field := string(e.Field)
 		return errorBody{Error: codeSettingOutOfRange, Field: &field}, http.StatusUnprocessableEntity, true
+	}
+	if e, ok := errors.AsType[*websites.FieldError](err); ok {
+		return errorBody{Error: codeInvalidInput, Field: &e.Field}, http.StatusUnprocessableEntity, true
 	}
 	return errorBody{}, 0, false
 }

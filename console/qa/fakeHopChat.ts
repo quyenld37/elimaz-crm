@@ -81,6 +81,8 @@ interface Row {
 const LONG_POST =
   "Đầm linen dáng suông cổ vuông mới về, đủ màu be, đen, trắng ngà, size S đến XL, đặt trước hôm nay được tặng kèm thắt lưng";
 
+const POST_IMAGE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#c9b8a8"/></svg>')}`;
+
 /** Ca 39: bài chỉ có chữ, không ảnh, không link. */
 function postOf(i: number, at: number): ChatPostRef {
   const post: ChatPostRef = { id: id(86, i + 1), snippet: i === 25 ? LONG_POST : "Đầm linen mới về" };
@@ -89,7 +91,8 @@ function postOf(i: number, at: number): ChatPostRef {
     ...post,
     postedAt: new Date(at - 2 * 86_400_000).toISOString(),
     permalink: "https://www.facebook.com/100000000000001",
-    imageFileId: id(87, i + 1),
+    // Page qua Pancake chỉ có link ảnh; page nối thẳng có tệp đã chép.
+    ...(i % 2 === 0 ? { imageUrl: POST_IMAGE } : { imageFileId: id(87, i + 1) }),
   };
 }
 

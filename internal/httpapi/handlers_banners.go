@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"maps"
-	"net/http"
 	"slices"
 	"time"
 
@@ -14,10 +13,8 @@ import (
 	"elimaz.com.vn/crm/internal/httpapi/web"
 	"elimaz.com.vn/crm/internal/modules/content"
 	"elimaz.com.vn/crm/internal/modules/identity"
-	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/files"
 	"elimaz.com.vn/crm/internal/platform/queue"
-	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
 // Banner trang chủ của nhân viên (kế hoạch M5, Task 453): đọc, xem trước content.read, lưu content.manage (bảng route).
@@ -26,20 +23,16 @@ import (
 // GetBanners (GET /api/v1/content/banners).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) GetBanners(ctx context.Context) (gen.GetBannersRes, error) {
-	u, ok := authUser(ctx)
-	if !ok {
-		return nil, errNoAuthUser
-	}
+func (h *handler) GetBanners(ctx context.Context, params gen.GetBannersParams) (gen.GetBannersRes, error) {
 	var out *gen.HomeBannerList
-	err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error {
-		set, err := content.GetBanners(ctx, tx)
+	err := h.siteRead(ctx, params.WebsiteId, func(tx pgx.Tx, site uuid.UUID) error {
+		set, err := content.GetBanners(ctx, tx, site)
 		if err != nil {
 			return err //nolint:wrapcheck // content đã bọc
 		}
 		out, err = h.bannerList(ctx, tx, set)
 		return err
-	}, db.TxAPIRead)
+	})
 	if err != nil {
 		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
 	}
@@ -49,15 +42,12 @@ func (h *handler) GetBanners(ctx context.Context) (gen.GetBannersRes, error) {
 // PreviewBanners (POST /api/v1/content/banners/preview): kiểm như lưu rồi tính hiện/ẩn lúc này; không ghi gì.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) PreviewBanners(ctx context.Context, req *gen.PreviewBannersRequest) (gen.PreviewBannersRes, error) {
-	u, ok := authUser(ctx)
-	if !ok {
-		return nil, errNoAuthUser
-	}
+func (h *handler) PreviewBanners(ctx context.Context, req *gen.PreviewBannersRequest, params gen.PreviewBannersParams,
+) (gen.PreviewBannersRes, error) {
 	bs := content.NormalizeBanners(bannersIn(req.Banners))
 	now := h.now()
 	var out *gen.BannerPreview
-	err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error {
+	err := h.siteRead(ctx, params.WebsiteId, func(tx pgx.Tx, _ uuid.UUID) error {
 		ref, err := web.LoadBannerRefs(ctx, tx, bs, now)
 		if err != nil {
 			return err //nolint:wrapcheck // web, content đã bọc
@@ -67,7 +57,7 @@ func (h *handler) PreviewBanners(ctx context.Context, req *gen.PreviewBannersReq
 		}
 		out = &gen.BannerPreview{Statuses: statusesOut(content.Statuses(bs, ref, now))}
 		return nil
-	}, db.TxAPIRead)
+	})
 	if err != nil {
 		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
 	}
@@ -78,16 +68,17 @@ func (h *handler) PreviewBanners(ctx context.Context, req *gen.PreviewBannersReq
 // trùng (gửi lại sau khi sửa).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) SaveBanners(ctx context.Context, req *gen.SaveBannersRequest, _ gen.SaveBannersParams) (gen.SaveBannersRes, error) {
+func (h *handler) SaveBanners(ctx context.Context, req *gen.SaveBannersRequest, params gen.SaveBannersParams,
+) (gen.SaveBannersRes, error) {
 	list := bannersIn(req.Banners)
-	out, err := h.refusableWrite(ctx, http.StatusOK, isContentRefusal, "lưu banner", func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+	out, err := h.siteWrite(ctx, params.WebsiteId, isContentRefusal, "lưu banner", func(tx pgx.Tx, u identity.AuthUser, site uuid.UUID) (any, error) {
 		w := content.Writer{Realtime: h.d.Realtime, Events: h.d.Events, Queue: queue.NewQueue()}
-		ch, err := w.SaveBanners(ctx, tx, list, int(req.Revision), content.Actor{TenantID: u.TenantID, UserID: u.UserID}, h.now())
+		ch, err := w.SaveBanners(ctx, tx, site, list, int(req.Revision), content.Actor{TenantID: u.TenantID, UserID: u.UserID}, h.now())
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của content
 		}
 		if err := h.audit(ctx, tx, u, "content.banners.save", "content.home_banners", u.TenantID,
-			ch.Before.AuditFields(), ch.After.AuditFields()); err != nil {
+			siteAudit(site, ch.Before.AuditFields()), siteAudit(site, ch.After.AuditFields())); err != nil {
 			return nil, err
 		}
 		return h.bannerList(ctx, tx, ch.After)
@@ -106,7 +97,7 @@ func (h *handler) WebHomeBanners(ctx context.Context, params gen.WebHomeBannersP
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	return h.d.webCatalog.HomeBanners(ctx, u.TenantID, params) //nolint:wrapcheck // lỗi đổi mã ở errors.go
+	return h.d.webCatalog.HomeBanners(ctx, u.TenantID, u.WebsiteID, params) //nolint:wrapcheck // lỗi đổi mã ở errors.go
 }
 
 func isContentRefusal(err error) bool {

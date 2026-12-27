@@ -3,10 +3,11 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -96,18 +97,18 @@ func idempotent(d Deps, rt Route, next http.Handler) http.Handler {
 			writeHandlerError(d, w, r, errNoActor)
 			return
 		}
-		body, err := io.ReadAll(r.Body) // bodyLimit đã giới hạn (Route.BodyLimit, mặc định 1 MiB)
+		body, err := readBody(r) // bodyLimit đã giới hạn (Route.BodyLimit, mặc định 1 MiB)
 		if err != nil {
 			writeHandlerError(d, w, r, fmt.Errorf("đọc thân yêu cầu: %w", err))
 			return
 		}
-		r.Body = io.NopCloser(bytes.NewReader(body))
+		r.Body = &bufferedBody{Reader: bytes.NewReader(body), raw: body}
 		target := r.URL.EscapedPath()
 		if r.URL.RawQuery != "" {
 			target += "?" + r.URL.RawQuery
 		}
 		scope := idempotency.Scope{TenantID: u.TenantID, Actor: idempotencyActor(u), Route: rt.Pattern}
-		claim, stored, err := idempotency.Acquire(ctx, d.DB, scope, key, idempotency.RequestHash(r.Method, target, body), time.Now())
+		claim, stored, err := idempotency.Acquire(ctx, d.DB, scope, key, requestHash(d, rt, r.Method, target, body), time.Now())
 		switch {
 		case err != nil:
 			writeHandlerError(d, w, r, err)
@@ -130,6 +131,51 @@ func idempotent(d Deps, rt Route, next http.Handler) http.Handler {
 			writeStored(w, st.result)
 		}
 	})
+}
+
+// requestHash là mã băm thân lưu cùng khóa chống trùng. Thân có mật khẩu thì bọc thêm HMAC bằng khóa ngẫu nhiên của tiến
+// trình: sha256 trần của thân cho người đọc được bảng dò mật khẩu nhanh hơn argon2id rất nhiều. Đổi lại, gửi lại cùng khóa
+// sau khi máy chủ khởi động lại nhận 422 idempotency_key_reused thay cho kết quả cũ.
+func requestHash(d Deps, rt Route, method, target string, body []byte) []byte {
+	sum := idempotency.RequestHash(method, target, body)
+	if !hasPassword(rt, body) {
+		return sum
+	}
+	mac := hmac.New(sha256.New, d.secretKey)
+	mac.Write(sum)
+	return mac.Sum(nil)
+}
+
+func hasPassword(rt Route, body []byte) bool {
+	switch rt.OperationID {
+	case opResetPassword, opChangeMyPassword:
+		return true
+	case opCreateStaff: // thân cũ theo email không có mật khẩu: giữ nguyên cách phát lại
+		var b struct {
+			Password json.RawMessage `json:"password"`
+		}
+		return json.Unmarshal(body, &b) != nil || b.Password != nil
+	}
+	return false
+}
+
+// bufferedBody là thân yêu cầu đã đọc trọn vào bộ nhớ; handler nhận tệp lớn lấy thẳng raw, không chép lần hai.
+type bufferedBody struct {
+	*bytes.Reader
+
+	raw []byte
+}
+
+func (*bufferedBody) Close() error { return nil }
+
+// readBody đọc trọn thân r vào vùng nhớ cấp một lần theo Content-Length (io.ReadAll tăng dần, tốn gấp đôi với tệp lớn).
+func readBody(r *http.Request) ([]byte, error) {
+	var buf bytes.Buffer
+	if r.ContentLength > 0 {
+		buf.Grow(int(r.ContentLength) + bytes.MinRead) // bodyLimit đã chặn Content-Length quá trần
+	}
+	_, err := buf.ReadFrom(r.Body)
+	return buf.Bytes(), err
 }
 
 // idempotencyActor là người gọi trong phạm vi khóa chống trùng: "svc:<ServiceKeyID>" cho khóa dịch vụ (Task 189),

@@ -23,6 +23,7 @@ const (
 	codeImportFileInvalid  = "import_file_invalid"
 	codeInvalidTagRule     = "invalid_tag_rule"
 	codeCustomerDeleted    = "customer_deleted"
+	codePhoneMasked        = "phone_masked"
 )
 
 // customerError đổi lỗi nghiệp vụ của khách (M2, Task M2-02) sang mã HTTP. ErrNotFound: không có hoặc của tenant khác
@@ -31,6 +32,7 @@ func customerError(err error) (status int, code string, ok bool) {
 	return matchError(err, []errorMapping{
 		{customer.ErrNotFound, http.StatusNotFound, codeNotFound},
 		{customer.ErrVersionConflict, http.StatusConflict, codeVersionConflict},
+		{errPhoneMasked, http.StatusUnprocessableEntity, codePhoneMasked},
 		{customer.ErrInvalidPhone, http.StatusUnprocessableEntity, codeInvalidPhone},
 		{customer.ErrIdentityTaken, http.StatusConflict, codeIdentityTaken},
 		{customer.ErrCustomerDeleted, http.StatusConflict, codeCustomerDeleted},

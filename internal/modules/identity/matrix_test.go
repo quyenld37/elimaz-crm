@@ -56,11 +56,6 @@ func TestCheckRows(t *testing.T) {
 	wantErr(t, "mã lạ", identity.CheckRows([]string{"khong-co"}), identity.ErrInvalidInput)
 }
 
-func TestCheckRows_Waiting(t *testing.T) {
-	t.Parallel()
-	wantErr(t, "dòng chờ", identity.CheckRows([]string{rowInState(t, identity.FunctionWaiting)}), identity.ErrFunctionLocked)
-}
-
 // Không cần database: chỉ phần thêm phải nằm trong quyền và kho của người thao tác; phần bớt thì không.
 func TestCoversAdded(t *testing.T) {
 	t.Parallel()

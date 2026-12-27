@@ -17,8 +17,8 @@ import (
 	"elimaz.com.vn/crm/internal/platform/observability"
 )
 
-// maxBodyBytes: thân yêu cầu tối đa mặc định 1 MiB (kế hoạch M0, Task 6); route khai x-body-limit (M5-05, 1 KiB – 8
-// MiB, routegen kiểm) dùng Route.BodyLimit.
+// maxBodyBytes: thân yêu cầu tối đa mặc định 1 MiB (kế hoạch M0, Task 6); route khai x-body-limit (M5-05, 1 KiB –
+// 15.000.000 byte, routegen kiểm) dùng Route.BodyLimit.
 const maxBodyBytes = 1 << 20
 
 // requestIDPattern: x-request-id gửi lên chỉ được nhận khi khớp mẫu này (không chèn được ký tự lạ vào log).

@@ -152,6 +152,7 @@ func TestInvalidator_Mapping(t *testing.T) {
 		{inv(tn, "web_intake", tn.String()), []call{{"bump", tn, cache.SpaceWebIntake, ""}}},
 		{inv(tn, "home_banners", tn.String()), []call{{"bump", tn, cache.SpaceBanners, ""}}},
 		{inv(tn, "home_looks", tn.String()), []call{{"bump", tn, cache.SpaceLooks, ""}}},
+		{inv(tn, "website_settings", tn.String()), []call{{"bump", tn, cache.SpaceSite, ""}}},
 	}
 	for _, c := range cases {
 		bus.push(inv(tn, "loai_la", "x")) // loại chưa biết: bỏ qua, không gọi gì
@@ -207,8 +208,8 @@ func waitFullResync(t *testing.T, rc *fakeRC, tenants ...uuid.UUID) {
 func TestInvalidator_SystemResync(t *testing.T) {
 	e := newEnv(t)
 	t1, t2 := e.staff.Tenant(t, "A"), e.staff.Tenant(t, "B")
-	if len(cache.Spaces()) != 15 {
-		t.Fatalf("có %d space, kế hoạch có 15 (Task 452 thêm campaigns, Task 456 thêm web_intake, Task 453 thêm banners, "+
+	if len(cache.Spaces()) != 16 {
+		t.Fatalf("có %d space, kế hoạch có 16 (WS-4 thêm site, Task 452 thêm campaigns, Task 456 thêm web_intake, Task 453 thêm banners, "+
 			"Task 454 thêm looks, Task 512 thêm birthday_settings)",
 			len(cache.Spaces()))
 	}
