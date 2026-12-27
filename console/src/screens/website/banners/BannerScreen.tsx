@@ -1,7 +1,7 @@
 // Mục Banner của một website (docs/plan/website.md, việc 2): danh sách theo thứ tự trang chủ, ô soạn và xem trước. Sửa
 // gì cũng vào bản nháp, bấm Lưu mới gửi cả danh sách.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Flame, ImageIcon, LayoutGrid, Percent, Plus, Sparkles, Trash2 } from "lucide-react";
 import {
   getBanners,
@@ -140,7 +140,8 @@ function Editor({
     leave: "Bỏ thay đổi",
   });
   useLeaveBlock(leave);
-  useEffect(() => {
+  // Layout: cờ đổi cùng lúc với chữ trên màn, bấm ngay sau đó không bị hỏi thừa.
+  useLayoutEffect(() => {
     leave.setDirty(draft.dirty);
   });
 

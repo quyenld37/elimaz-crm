@@ -1,7 +1,7 @@
 // Mục Hãng giao (docs/plan/website.md, việc 4): hãng khách được chọn khi đặt hàng, hãng ưu tiên, phí dự phòng. Bật tắt và đổi
 // thứ tự lưu ngay; hãng ưu tiên và phí dự phòng bấm Lưu.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, TriangleAlert, Truck } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -146,7 +146,8 @@ function Carriers({
     leave: "Bỏ thay đổi",
   });
   useLeaveBlock(leave);
-  useEffect(() => {
+  // Layout: cờ đổi cùng lúc với chữ trên màn, bấm ngay sau đó không bị hỏi thừa.
+  useLayoutEffect(() => {
     leave.setDirty(dirty);
   });
 

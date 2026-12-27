@@ -1,6 +1,6 @@
 // Hộp tạo khóa kết nối. Khóa đầy đủ chỉ nằm trong state của hộp này: không vào bộ đệm, đường link, bộ nhớ trình duyệt hay log;
 // đóng hộp là mất. Không chắc máy chủ đã tạo chưa thì báo để người dùng xem danh sách, không tự gửi lại.
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Check, Copy, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 import { createServiceKey, type CreateServiceKeyRequest } from "../../../api";
@@ -41,7 +41,8 @@ export function NewKeyDialog({ siteId, onDone, onClose }: { siteId: string; onDo
     stay: "Ở lại",
   });
   useLeaveBlock(leave);
-  useEffect(() => {
+  // Layout: cờ đổi cùng lúc với chữ trên màn, bấm ngay sau đó không bị hỏi thừa.
+  useLayoutEffect(() => {
     leave.setDirty(secret !== null && !copied);
   });
 

@@ -1,7 +1,7 @@
 // Mục Cài đặt website (docs/plan/website.md, việc 6): thông tin ở chân trang và trang chính sách của website. Người khác vừa
 // lưu thì đọc bản mới, giữ phần đang gõ và chỉ ra ô cả hai cùng sửa.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { toast } from "sonner";
 import { getWebsiteSettings, saveWebsiteSettings, type WebsiteSettings } from "../../../api";
 import { ApiError, unwrap } from "../../../app/errors";
@@ -94,7 +94,8 @@ function Settings({
     leave: "Bỏ thay đổi",
   });
   useLeaveBlock(leave);
-  useEffect(() => {
+  // Layout: cờ đổi cùng lúc với chữ trên màn, bấm ngay sau đó không bị hỏi thừa.
+  useLayoutEffect(() => {
     leave.setDirty(dirty);
   });
   const change = (patch: Patch) => {

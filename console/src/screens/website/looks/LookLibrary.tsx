@@ -1,7 +1,7 @@
 // Mục Bộ phối của một website (docs/plan/website.md, việc 3): các bộ ở trang chủ (đổi được thứ tự) và thư viện có tìm,
 // phân trang. Sửa gì cũng vào bản nháp, bấm Lưu mới gửi cả danh sách.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Link2, Plus, Shirt, Trash2 } from "lucide-react";
 import {
   getLooks,
@@ -128,7 +128,8 @@ function Library({
     leave: "Bỏ thay đổi",
   });
   useLeaveBlock(leave);
-  useEffect(() => {
+  // Layout: cờ đổi cùng lúc với chữ trên màn, bấm ngay sau đó không bị hỏi thừa.
+  useLayoutEffect(() => {
     leave.setDirty(draft.dirty);
   });
 
