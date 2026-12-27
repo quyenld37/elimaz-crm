@@ -146,8 +146,9 @@ type Handler interface {
 	ArchiveCategory(ctx context.Context, req *VersionRequest, params ArchiveCategoryParams) (ArchiveCategoryRes, error)
 	// ArchiveRole implements archiveRole operation.
 	//
-	// Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ
-	// được vai trò Chủ).
+	// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+	//
+	// Deprecated: schema marks this operation as deprecated.
 	//
 	// POST /api/v1/identity/roles/{id}/archive
 	ArchiveRole(ctx context.Context, req *ArchiveRoleRequest, params ArchiveRoleParams) (ArchiveRoleRes, error)
@@ -274,6 +275,13 @@ type Handler interface {
 	//
 	// POST /api/v1/live-comments/{id}/claim
 	ClaimLiveComment(ctx context.Context, req *ClaimLiveCommentRequest, params ClaimLiveCommentParams) (ClaimLiveCommentRes, error)
+	// ClearStaffPermissions implements clearStaffPermissions operation.
+	//
+	// Bỏ quyền riêng, về theo nhóm (chưa xếp nhóm thì không còn quyền nào); luật như
+	// setStaffPermissions.
+	//
+	// DELETE /api/v1/identity/staff/{id}/permissions
+	ClearStaffPermissions(ctx context.Context, params ClearStaffPermissionsParams) (ClearStaffPermissionsRes, error)
 	// CloseFlashSale implements closeFlashSale operation.
 	//
 	// Đóng đợt đã lên lịch hay đang mở: suất còn trống trả về tồn; đợt nháp
@@ -681,8 +689,9 @@ type Handler interface {
 	CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (CreateReturnRes, error)
 	// CreateRole implements createRole operation.
 	//
-	// Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có
-	// mọi quyền đó ở toàn shop).
+	// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+	//
+	// Deprecated: schema marks this operation as deprecated.
 	//
 	// POST /api/v1/identity/roles
 	CreateRole(ctx context.Context, req *CreateRoleRequest, params CreateRoleParams) (CreateRoleRes, error)
@@ -1380,6 +1389,13 @@ type Handler interface {
 	//
 	// GET /api/v1/channels/{id}/page-settings
 	GetPageSettings(ctx context.Context, params GetPageSettingsParams) (GetPageSettingsRes, error)
+	// GetPermissionMatrix implements getPermissionMatrix operation.
+	//
+	// Bảng Phân quyền nhóm — mọi dòng chức năng và ô đang tích của từng nhóm (trừ
+	// Chủ).
+	//
+	// GET /api/v1/identity/permission-matrix
+	GetPermissionMatrix(ctx context.Context) (GetPermissionMatrixRes, error)
 	// GetPickingList implements getPickingList operation.
 	//
 	// Phiếu nhặt hàng gộp theo SKU cho các vận đơn đã chọn; không địa chỉ, không
@@ -1537,6 +1553,12 @@ type Handler interface {
 	//
 	// GET /api/v1/settings/shop
 	GetShopProfile(ctx context.Context) (GetShopProfileRes, error)
+	// GetStaffPermissions implements getStaffPermissions operation.
+	//
+	// Quyền riêng của một nhân viên và các dòng của nhóm người đó.
+	//
+	// GET /api/v1/identity/staff/{id}/permissions
+	GetStaffPermissions(ctx context.Context, params GetStaffPermissionsParams) (GetStaffPermissionsRes, error)
 	// GetStockDocument implements getStockDocument operation.
 	//
 	// Một phiếu kho kèm dòng.
@@ -2265,6 +2287,13 @@ type Handler interface {
 	//
 	// GET /api/v1/identity/users
 	ListStaff(ctx context.Context) (ListStaffRes, error)
+	// ListStaffBasic implements listStaffBasic operation.
+	//
+	// Nhân viên cho tab Phân quyền (chỉ cần quyền quản lý phân quyền); không có email,
+	// kho hay dữ liệu cá nhân khác ngoài tên hiển thị.
+	//
+	// GET /api/v1/identity/users/basic
+	ListStaffBasic(ctx context.Context) (ListStaffBasicRes, error)
 	// ListStockDocuments implements listStockDocuments operation.
 	//
 	// Phiếu kho mới nhất trước, của các kho người gọi được xem (lọc kho, trạng
@@ -2365,7 +2394,8 @@ type Handler interface {
 	ListWebCampaigns(ctx context.Context, params ListWebCampaignsParams) (ListWebCampaignsRes, error)
 	// LockStaff implements lockStaff operation.
 	//
-	// Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng).
+	// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
+	// mình).
 	//
 	// POST /api/v1/identity/users/{id}/lock
 	LockStaff(ctx context.Context, params LockStaffParams) (LockStaffRes, error)
@@ -2621,6 +2651,16 @@ type Handler interface {
 	//
 	// POST /api/v1/reply-templates/{id}/render
 	RenderReplyTemplate(ctx context.Context, req *RenderReplyTemplateRequest, params RenderReplyTemplateParams) (RenderReplyTemplateRes, error)
+	// ReopenOrder implements reopenOrder operation.
+	//
+	// Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock;
+	// mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã;
+	// chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete;
+	// đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai
+	// version → version_conflict.
+	//
+	// POST /api/v1/orders/{id}/reopen
+	ReopenOrder(ctx context.Context, req *ReopenOrderRequest, params ReopenOrderParams) (ReopenOrderRes, error)
 	// ReorderProductImages implements reorderProductImages operation.
 	//
 	// Đặt thứ tự ảnh đang hiện của mẫu (đúng đủ mã ảnh đang hiện) khi version
@@ -2649,8 +2689,10 @@ type Handler interface {
 	ReorderWebCarriers(ctx context.Context, req *ReorderWebCarriersRequest, params ReorderWebCarriersParams) (ReorderWebCarriersRes, error)
 	// ReplaceStaffGrants implements replaceStaffGrants operation.
 	//
-	// Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không
-	// vượt quyền của mình).
+	// Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một
+	// hay nhiều kho.
+	//
+	// Deprecated: schema marks this operation as deprecated.
 	//
 	// PUT /api/v1/identity/users/{id}/grants
 	ReplaceStaffGrants(ctx context.Context, req *ReplaceGrantsRequest, params ReplaceStaffGrantsParams) (ReplaceStaffGrantsRes, error)
@@ -2731,6 +2773,14 @@ type Handler interface {
 	//
 	// POST /api/v1/fulfillment-auto-dispatch/breakers/{carrierKey}/reset
 	ResetAutoDispatchBreaker(ctx context.Context, params ResetAutoDispatchBreakerParams) (ResetAutoDispatchBreakerRes, error)
+	// ResetPermissionMatrix implements resetPermissionMatrix operation.
+	//
+	// Đưa mọi nhóm có cột về ô tích mặc định; không đụng quyền riêng từng
+	// người. Người gọi thiếu một quyền sẽ được thêm lại → 403
+	// grant_exceeds_actor, không đổi gì.
+	//
+	// POST /api/v1/identity/permission-matrix/reset
+	ResetPermissionMatrix(ctx context.Context, params ResetPermissionMatrixParams) (ResetPermissionMatrixRes, error)
 	// ResolveAddressChange implements resolveAddressChange operation.
 	//
 	// Nhân viên xác nhận kết quả đổi địa chỉ (yêu cầu manual, sent hoặc unknown)
@@ -3024,6 +3074,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/catalog/products/{id}/images/{imageId}/color
 	SetProductImageColor(ctx context.Context, req *SetProductImageColorRequest, params SetProductImageColorParams) (SetProductImageColorRes, error)
+	// SetRoleFunction implements setRoleFunction operation.
+	//
+	// Tích hoặc bỏ tích một dòng của một nhóm; version cũ → 409 version_conflict kèm
+	// role (bản mới của nhóm); dòng chờ, dòng khóa → 422 function_locked.
+	//
+	// PUT /api/v1/identity/roles/{key}/functions/{rowId}
+	SetRoleFunction(ctx context.Context, req *SetRoleFunctionRequest, params SetRoleFunctionParams) (SetRoleFunctionRes, error)
 	// SetShipmentManualStatus implements setShipmentManualStatus operation.
 	//
 	// Nhân viên cập nhật trạng thái vận đơn nhập tay hoặc tự giao (cùng máy trạng
@@ -3031,6 +3088,21 @@ type Handler interface {
 	//
 	// POST /api/v1/shipments/{id}/manual-status
 	SetShipmentManualStatus(ctx context.Context, req *SetShipmentManualStatusRequest, params SetShipmentManualStatusParams) (SetShipmentManualStatusRes, error)
+	// SetStaffAccess implements setStaffAccess operation.
+	//
+	// Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và
+	// kho của mình, không sửa tài khoản chủ).
+	//
+	// PUT /api/v1/identity/staff/{id}/access
+	SetStaffAccess(ctx context.Context, req *SetStaffAccessRequest, params SetStaffAccessParams) (SetStaffAccessRes, error)
+	// SetStaffPermissions implements setStaffPermissions operation.
+	//
+	// Đặt quyền riêng (thay hẳn quyền nhóm và quyền riêng cũ, kể cả extraKeys). Không
+	// sửa chính mình (403 cannot_modify_self), tài khoản chủ (409 owner_role_locked); quyền
+	// thêm phải có ở người gọi (403 grant_exceeds_actor).
+	//
+	// PUT /api/v1/identity/staff/{id}/permissions
+	SetStaffPermissions(ctx context.Context, req *SetStaffPermissionsRequest, params SetStaffPermissionsParams) (SetStaffPermissionsRes, error)
 	// SetWarehousePickup implements setWarehousePickup operation.
 	//
 	// Địa chỉ lấy hàng của kho khi version còn khớp; audit chỉ ghi tên trường (Task

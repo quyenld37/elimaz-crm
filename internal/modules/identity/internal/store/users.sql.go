@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addRolePermission = `-- name: AddRolePermission :exec
@@ -25,31 +26,6 @@ type AddRolePermissionParams struct {
 
 func (q *Queries) AddRolePermission(ctx context.Context, arg AddRolePermissionParams) error {
 	_, err := q.db.Exec(ctx, addRolePermission, arg.TenantID, arg.RoleID, arg.Permission)
-	return err
-}
-
-const addUserRoleGrant = `-- name: AddUserRoleGrant :exec
-INSERT INTO identity.user_role_grants (tenant_id, user_id, role_id, scope_type, scope_id)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT DO NOTHING
-`
-
-type AddUserRoleGrantParams struct {
-	TenantID  uuid.UUID
-	UserID    uuid.UUID
-	RoleID    uuid.UUID
-	ScopeType string
-	ScopeID   string
-}
-
-func (q *Queries) AddUserRoleGrant(ctx context.Context, arg AddUserRoleGrantParams) error {
-	_, err := q.db.Exec(ctx, addUserRoleGrant,
-		arg.TenantID,
-		arg.UserID,
-		arg.RoleID,
-		arg.ScopeType,
-		arg.ScopeID,
-	)
 	return err
 }
 
@@ -100,33 +76,30 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow
 	return i, err
 }
 
-const listUserGrants = `-- name: ListUserGrants :many
-SELECT DISTINCT rp.permission, g.scope_type, g.scope_id
-FROM identity.user_role_grants AS g
-JOIN identity.roles AS r ON r.tenant_id = g.tenant_id AND r.id = g.role_id AND r.status = 'active'
-JOIN identity.role_permissions AS rp ON rp.tenant_id = g.tenant_id AND rp.role_id = g.role_id
-WHERE g.user_id = $1
-ORDER BY rp.permission, g.scope_type, g.scope_id
+const listUserPermissions = `-- name: ListUserPermissions :many
+SELECT DISTINCT permission, warehouse_ids, page_ids
+FROM identity.staff_permissions_v
+WHERE user_id = $1
+ORDER BY permission
 `
 
-type ListUserGrantsRow struct {
-	Permission string
-	ScopeType  string
-	ScopeID    string
+type ListUserPermissionsRow struct {
+	Permission   string
+	WarehouseIds []uuid.UUID
+	PageIds      []string
 }
 
-// Cặp (quyền, phạm vi) của user qua mọi vai trò được gán còn active (vai trò đã lưu trữ không cho quyền, Task M1-56);
-// trùng lặp được bỏ.
-func (q *Queries) ListUserGrants(ctx context.Context, userID uuid.UUID) ([]ListUserGrantsRow, error) {
-	rows, err := q.db.Query(ctx, listUserGrants, userID)
+// Quyền hiệu lực của một nhân viên (view staff_permissions_v, ADR-50) kèm kho, Page của người đó (NULL: không giới hạn).
+func (q *Queries) ListUserPermissions(ctx context.Context, userID uuid.UUID) ([]ListUserPermissionsRow, error) {
+	rows, err := q.db.Query(ctx, listUserPermissions, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListUserGrantsRow{}
+	items := []ListUserPermissionsRow{}
 	for rows.Next() {
-		var i ListUserGrantsRow
-		if err := rows.Scan(&i.Permission, &i.ScopeType, &i.ScopeID); err != nil {
+		var i ListUserPermissionsRow
+		if err := rows.Scan(&i.Permission, &i.WarehouseIds, &i.PageIds); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -135,6 +108,36 @@ func (q *Queries) ListUserGrants(ctx context.Context, userID uuid.UUID) ([]ListU
 		return nil, err
 	}
 	return items, nil
+}
+
+const putStaffAccess = `-- name: PutStaffAccess :exec
+INSERT INTO identity.staff_access AS a (tenant_id, user_id, role_id, warehouse_ids, own_permissions, updated_by)
+VALUES ($1, $2, $3, $4::uuid[], NULL, $5)
+ON CONFLICT (tenant_id, user_id) DO UPDATE
+SET role_id = EXCLUDED.role_id, warehouse_ids = EXCLUDED.warehouse_ids, page_ids = NULL,
+    -- Đổi nhóm thì bỏ quyền riêng; chỉ đổi kho thì quyền riêng còn nguyên.
+    own_permissions = CASE WHEN a.role_id IS NOT DISTINCT FROM EXCLUDED.role_id THEN a.own_permissions END,
+    updated_by = EXCLUDED.updated_by, updated_at = now()
+`
+
+type PutStaffAccessParams struct {
+	TenantID     uuid.UUID
+	UserID       uuid.UUID
+	RoleID       pgtype.UUID
+	WarehouseIds []uuid.UUID
+	UpdatedBy    pgtype.UUID
+}
+
+// Xếp nhóm và kho của một nhân viên (một dòng mỗi người). page_ids về NULL: người đã xếp nhóm thấy mọi Page.
+func (q *Queries) PutStaffAccess(ctx context.Context, arg PutStaffAccessParams) error {
+	_, err := q.db.Exec(ctx, putStaffAccess,
+		arg.TenantID,
+		arg.UserID,
+		arg.RoleID,
+		arg.WarehouseIds,
+		arg.UpdatedBy,
+	)
+	return err
 }
 
 const upsertUser = `-- name: UpsertUser :one

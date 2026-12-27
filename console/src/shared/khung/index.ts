@@ -10,6 +10,7 @@ export {
   PageHeader,
   RowsLoading,
   Section,
+  TableLoading,
   Thumb,
 } from "./blocks";
 /** Số, tiền, ngày giờ thành chữ; SĐT che giữa. */
@@ -70,8 +71,13 @@ export { PickField } from "./PickField";
 /** Ô chọn ngày bằng lịch, giá trị "2026-12-25"; min, max chặn ngày ngoài khoảng. */
 export { DateField } from "./DateField";
 export { INPUT, MoneyInput } from "./MoneyInput";
+/** Ô chữ có nhãn, lỗi dưới ô. */
+export { TextField } from "./TextField";
 /** Quyền của người xem: can("order.write"). */
-export { usePerms } from "./perms";
+export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms";
+export type { Need } from "./perms";
+/** Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu. */
+export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess";
 /** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range";
 export type { Range } from "./range";
@@ -80,10 +86,12 @@ export { thumbSrc } from "./thumb";
 /** Báo đỏ khi một việc không thành; isConflict: người khác vừa sửa. */
 export { TEXT_CONFLICT_NOT_LOADED, failToast, isConflict } from "./failToast";
 /** Ô lọc (có mục khóa) và ô tìm của thanh bộ lọc. */
-export { FilterSelect, MoreFilters, RangeOptions, SearchBox } from "./filters";
+export { AllSelect, FilterSelect, MoreFilters, RangeOptions, SearchBox } from "./filters";
 /** Bề rộng màn của bảng danh sách: narrow < 1440px, tight < 1100px. */
 export { useTableFit } from "./useTableFit";
 export type { Choice } from "./filters";
 /** Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ. */
 export { orderSlots, provideOrderSlots } from "./orderSlots";
 export type { OrderSlots } from "./orderSlots";
+/** Ô tích thuần cho bảng hàng nghìn ô (Checkbox của shadcn nặng hơn nhiều). */
+export { TickBox } from "./TickBox";

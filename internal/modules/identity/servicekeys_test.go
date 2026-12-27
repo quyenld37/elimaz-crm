@@ -84,15 +84,6 @@ func TestServiceKeyPermissions(t *testing.T) {
 	}
 }
 
-// Vai trò tự định nghĩa không nhận quyền web.* (chỉ khóa dịch vụ giữ được).
-func TestCustomRole_RejectsServiceKeyPermission(t *testing.T) {
-	t.Parallel()
-	e := newStaffEnv(t)
-	if _, err := e.createRole(e.actor(emailA), "Web", "web.catalog.read"); !errors.Is(err, identity.ErrUnknownPermission) {
-		t.Fatalf("mong ErrUnknownPermission, có %v", err)
-	}
-}
-
 // Owner đã customized vẫn nhận identity.service_keys.manage khi đồng bộ; vai trò mẫu khác đã sửa thì không.
 func TestSyncDefaultRoles_ServiceKeysManage(t *testing.T) {
 	t.Parallel()
@@ -101,7 +92,7 @@ func TestSyncDefaultRoles_ServiceKeysManage(t *testing.T) {
 		if _, err := tx.Exec(t.Context(), `DELETE FROM identity.role_permissions WHERE permission = 'identity.service_keys.manage'`); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err := tx.Exec(t.Context(), `UPDATE identity.roles SET customized = true WHERE key IN ('owner', 'manager')`)
+		_, err := tx.Exec(t.Context(), `UPDATE identity.roles SET customized = true WHERE key IN ('owner', 'director')`)
 		return err //nolint:wrapcheck // test
 	})
 	if _, err := identity.SyncDefaultRoles(t.Context(), e.s.Owner); err != nil {
@@ -110,8 +101,8 @@ func TestSyncDefaultRoles_ServiceKeysManage(t *testing.T) {
 	if !slices.Contains(e.roleByKey("owner").Permissions, "identity.service_keys.manage") {
 		t.Fatal("owner đã sửa vẫn phải nhận identity.service_keys.manage")
 	}
-	if slices.Contains(e.roleByKey("manager").Permissions, "identity.service_keys.manage") {
-		t.Fatal("manager không được nhận identity.service_keys.manage")
+	if slices.Contains(e.roleByKey("director").Permissions, "identity.service_keys.manage") {
+		t.Fatal("director không được nhận identity.service_keys.manage")
 	}
 }
 
@@ -128,7 +119,7 @@ func newKeyEnv(t *testing.T) *keyEnv {
 	e := &keyEnv{staffEnv: newStaffEnv(t)}
 	e.tenantB = e.s.Tenant(t, "B")
 	e.seedTenant(e.tenantB)
-	e.user(e.tenantB, "b2@elimaz.test", "owner", identity.ScopeAll, "")
+	e.user(e.tenantB, "b2@elimaz.test", "owner")
 	e.ownerB = e.actor("b2@elimaz.test")
 	return e
 }

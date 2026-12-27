@@ -126,8 +126,8 @@ func ParseDuplicateCursor(s string) (DuplicateCursor, error) {
 // DuplicatesConsumer phát hiện đơn trùng sau commit (events.Consumer; module.go đăng ký): với đơn X của sự kiện
 // order.created, order.updated (bỏ qua khi cửa sổ 0), mỗi đơn O khớp (luật ở đầu tệp) mà cặp (X, O)
 // chưa có dòng: khóa hai đơn theo id tăng dần, kiểm lại cả hai chưa cancelled, chèn dòng (ON CONFLICT DO NOTHING) và
-// chỉ khi chèn được thì bật duplicate_suspect của hai đơn (không tăng version, không phát order.updated nên không
-// lặp). Cặp đã có dòng (mở hay đã xử lý) không đụng lại. Đơn X đã cancelled (sự kiện order.cancelled của mọi đường hủy:
+// bật duplicate_suspect của hai đơn (không tăng version, không phát order.updated nên không lặp). Cặp đã có dòng còn
+// mở: chỉ bật lại cờ nếu đã gỡ (đơn mở lại, ADR-51); cặp đã xử lý không đụng lại. Đơn X đã cancelled (sự kiện order.cancelled của mọi đường hủy:
 // hủy tay, nháp hết hạn, hãng xác nhận hủy, xử lý đơn trùng; review M2 B-04) → gỡ cờ của X và của các đơn ghép cặp với
 // X không còn cặp mở (clearCancelledPairs). Chạy lại được; payload hỏng → queue.ErrPermanent. Now là đồng hồ
 // cho mốc của cặp (bắt buộc; Background giao background.Deps.Clock): nil → lỗi, không ghi gì.
@@ -185,7 +185,7 @@ func (c DuplicatesConsumer) Handle(ctx context.Context, e events.StoredEvent, tx
 }
 
 // linkAll ghi các cặp (x, ứng viên) chưa có: khóa một lần x và mọi ứng viên theo id tăng dần (ADR-46: không khóa
-// ngược chiều khi x nằm giữa các ứng viên), bỏ cặp có đơn vừa bị hủy, chèn dòng; dòng chèn được thì bật cờ hai đơn.
+// ngược chiều khi x nằm giữa các ứng viên), bỏ cặp có đơn vừa bị hủy, chèn dòng; cặp mới hay cặp cũ còn mở thì bật cờ hai đơn.
 func linkAll(ctx context.Context, q *store.Queries, sellerID, x uuid.UUID, found []store.FindDuplicateCandidatesRow,
 	e events.StoredEvent, now time.Time,
 ) error {
@@ -217,7 +217,14 @@ func linkAll(ctx context.Context, q *store.Queries, sellerID, x uuid.UUID, found
 			return fmt.Errorf("ghi cặp nghi trùng (sự kiện %s): %w", e.ID, err)
 		}
 		if n == 0 {
-			continue
+			// Cặp đã có: còn mở thì cờ phải bật (đơn hủy bị gỡ cờ, mở lại thì bật lại, ADR-51); đã xử lý thì thôi.
+			l, err := q.LockDuplicateLink(ctx, store.LockDuplicateLinkParams{OrderID: lo, OtherOrderID: hi})
+			if err != nil {
+				return fmt.Errorf("đọc cặp nghi trùng đã có: %w", err)
+			}
+			if l.Resolution.Valid {
+				continue
+			}
 		}
 		if err := q.SetDuplicateSuspect(ctx, store.SetDuplicateSuspectParams{
 			SellerID: sellerID, Suspect: true, Ids: []uuid.UUID{lo, hi},

@@ -109,12 +109,14 @@ export function DeletedProducts({
       case "image":
         return <Thumb src={thumbSrc(row.cover)} />;
       case "code":
-        return <div className="break-all tabular-nums">{row.code}</div>;
+        return <div className="wrap-anywhere tabular-nums">{row.code}</div>;
       case "name":
         return (
           <>
             <p className="line-clamp-3 font-semibold">{row.name}</p>
-            {columns.folded("code") && <p className="text-xs break-all text-foreground-mid tabular-nums">{row.code}</p>}
+            {columns.folded("code") && (
+              <p className="text-xs wrap-anywhere text-foreground-mid tabular-nums">{row.code}</p>
+            )}
           </>
         );
       case "deletedAt":
@@ -170,7 +172,7 @@ export function DeletedProducts({
                 <Thumb src={thumbSrc(row.cover)} className="size-14" />
                 <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
                   <p className="line-clamp-2 font-semibold">{row.name}</p>
-                  <p className="text-xs break-all text-foreground-mid tabular-nums">{row.code}</p>
+                  <p className="text-xs wrap-anywhere text-foreground-mid tabular-nums">{row.code}</p>
                   <p className="text-xs text-foreground-mid tabular-nums">Xóa {formatDateTime(row.deletedAt)}</p>
                   {canManage && action(row)}
                 </div>

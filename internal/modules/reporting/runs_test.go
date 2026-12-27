@@ -511,7 +511,7 @@ func TestRuns_ForbiddenAtRun(t *testing.T) {
 	viewer := e.user(t, "xem@elimaz.test", salesAll(), "all", "")
 	a, b := e.mustCreate(t, locked, dashboardInput()), e.mustCreate(t, lost, dashboardInput())
 	e.st.SetStatus(t, e.tenant, locked.UserID, "locked")
-	e.ownerExec(t, `DELETE FROM identity.user_role_grants WHERE user_id = $1`, lost.UserID)
+	e.st.RevokeAll(t, e.tenant, lost.UserID)
 	sig := e.subscribe(t, viewer)
 	testkit.DrainDue(t, e.st.Owner, e.worker(e.handler(config.ReportConfig{}, nil)))
 	for _, id := range []uuid.UUID{a.ID, b.ID} {

@@ -211,8 +211,9 @@ func (UnimplementedHandler) ArchiveCategory(ctx context.Context, req *VersionReq
 
 // ArchiveRole implements archiveRole operation.
 //
-// Lưu trữ vai trò không còn nhân viên đang hoạt động nào giữ (không lưu trữ
-// được vai trò Chủ).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles/{id}/archive
 func (UnimplementedHandler) ArchiveRole(ctx context.Context, req *ArchiveRoleRequest, params ArchiveRoleParams) (r ArchiveRoleRes, _ error) {
@@ -393,6 +394,16 @@ func (UnimplementedHandler) ClaimConversation(ctx context.Context, params ClaimC
 //
 // POST /api/v1/live-comments/{id}/claim
 func (UnimplementedHandler) ClaimLiveComment(ctx context.Context, req *ClaimLiveCommentRequest, params ClaimLiveCommentParams) (r ClaimLiveCommentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ClearStaffPermissions implements clearStaffPermissions operation.
+//
+// Bỏ quyền riêng, về theo nhóm (chưa xếp nhóm thì không còn quyền nào); luật như
+// setStaffPermissions.
+//
+// DELETE /api/v1/identity/staff/{id}/permissions
+func (UnimplementedHandler) ClearStaffPermissions(ctx context.Context, params ClearStaffPermissionsParams) (r ClearStaffPermissionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -974,8 +985,9 @@ func (UnimplementedHandler) CreateReturn(ctx context.Context, req *CreateReturnR
 
 // CreateRole implements createRole operation.
 //
-// Tạo vai trò tự định nghĩa từ danh sách quyền có sẵn (người tạo phải có
-// mọi quyền đó ở toàn shop).
+// Không còn dùng (danh sách nhóm quyền là cố định); luôn trả 422 roles_fixed.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // POST /api/v1/identity/roles
 func (UnimplementedHandler) CreateRole(ctx context.Context, req *CreateRoleRequest, params CreateRoleParams) (r CreateRoleRes, _ error) {
@@ -1973,6 +1985,16 @@ func (UnimplementedHandler) GetPageSettings(ctx context.Context, params GetPageS
 	return r, ht.ErrNotImplemented
 }
 
+// GetPermissionMatrix implements getPermissionMatrix operation.
+//
+// Bảng Phân quyền nhóm — mọi dòng chức năng và ô đang tích của từng nhóm (trừ
+// Chủ).
+//
+// GET /api/v1/identity/permission-matrix
+func (UnimplementedHandler) GetPermissionMatrix(ctx context.Context) (r GetPermissionMatrixRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetPickingList implements getPickingList operation.
 //
 // Phiếu nhặt hàng gộp theo SKU cho các vận đơn đã chọn; không địa chỉ, không
@@ -2193,6 +2215,15 @@ func (UnimplementedHandler) GetShipmentCod(ctx context.Context, params GetShipme
 //
 // GET /api/v1/settings/shop
 func (UnimplementedHandler) GetShopProfile(ctx context.Context) (r GetShopProfileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetStaffPermissions implements getStaffPermissions operation.
+//
+// Quyền riêng của một nhân viên và các dòng của nhóm người đó.
+//
+// GET /api/v1/identity/staff/{id}/permissions
+func (UnimplementedHandler) GetStaffPermissions(ctx context.Context, params GetStaffPermissionsParams) (r GetStaffPermissionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3242,6 +3273,16 @@ func (UnimplementedHandler) ListStaff(ctx context.Context) (r ListStaffRes, _ er
 	return r, ht.ErrNotImplemented
 }
 
+// ListStaffBasic implements listStaffBasic operation.
+//
+// Nhân viên cho tab Phân quyền (chỉ cần quyền quản lý phân quyền); không có email,
+// kho hay dữ liệu cá nhân khác ngoài tên hiển thị.
+//
+// GET /api/v1/identity/users/basic
+func (UnimplementedHandler) ListStaffBasic(ctx context.Context) (r ListStaffBasicRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListStockDocuments implements listStockDocuments operation.
 //
 // Phiếu kho mới nhất trước, của các kho người gọi được xem (lọc kho, trạng
@@ -3381,7 +3422,8 @@ func (UnimplementedHandler) ListWebCampaigns(ctx context.Context, params ListWeb
 
 // LockStaff implements lockStaff operation.
 //
-// Khóa nhân viên (không khóa Chủ còn hoạt động cuối cùng).
+// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
+// mình).
 //
 // POST /api/v1/identity/users/{id}/lock
 func (UnimplementedHandler) LockStaff(ctx context.Context, params LockStaffParams) (r LockStaffRes, _ error) {
@@ -3751,6 +3793,19 @@ func (UnimplementedHandler) RenderReplyTemplate(ctx context.Context, req *Render
 	return r, ht.ErrNotImplemented
 }
 
+// ReopenOrder implements reopenOrder operation.
+//
+// Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock;
+// mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã;
+// chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete;
+// đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai
+// version → version_conflict.
+//
+// POST /api/v1/orders/{id}/reopen
+func (UnimplementedHandler) ReopenOrder(ctx context.Context, req *ReopenOrderRequest, params ReopenOrderParams) (r ReopenOrderRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ReorderProductImages implements reorderProductImages operation.
 //
 // Đặt thứ tự ảnh đang hiện của mẫu (đúng đủ mã ảnh đang hiện) khi version
@@ -3788,8 +3843,10 @@ func (UnimplementedHandler) ReorderWebCarriers(ctx context.Context, req *Reorder
 
 // ReplaceStaffGrants implements replaceStaffGrants operation.
 //
-// Thay toàn bộ vai trò theo phạm vi của một nhân viên (không tự sửa mình, không
-// vượt quyền của mình).
+// Dạng cũ của setStaffAccess; chỉ nhận đúng một nhóm, gán toàn shop hoặc theo một
+// hay nhiều kho.
+//
+// Deprecated: schema marks this operation as deprecated.
 //
 // PUT /api/v1/identity/users/{id}/grants
 func (UnimplementedHandler) ReplaceStaffGrants(ctx context.Context, req *ReplaceGrantsRequest, params ReplaceStaffGrantsParams) (r ReplaceStaffGrantsRes, _ error) {
@@ -3900,6 +3957,17 @@ func (UnimplementedHandler) ResendShipment(ctx context.Context, params ResendShi
 //
 // POST /api/v1/fulfillment-auto-dispatch/breakers/{carrierKey}/reset
 func (UnimplementedHandler) ResetAutoDispatchBreaker(ctx context.Context, params ResetAutoDispatchBreakerParams) (r ResetAutoDispatchBreakerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ResetPermissionMatrix implements resetPermissionMatrix operation.
+//
+// Đưa mọi nhóm có cột về ô tích mặc định; không đụng quyền riêng từng
+// người. Người gọi thiếu một quyền sẽ được thêm lại → 403
+// grant_exceeds_actor, không đổi gì.
+//
+// POST /api/v1/identity/permission-matrix/reset
+func (UnimplementedHandler) ResetPermissionMatrix(ctx context.Context, params ResetPermissionMatrixParams) (r ResetPermissionMatrixRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4313,6 +4381,16 @@ func (UnimplementedHandler) SetProductImageColor(ctx context.Context, req *SetPr
 	return r, ht.ErrNotImplemented
 }
 
+// SetRoleFunction implements setRoleFunction operation.
+//
+// Tích hoặc bỏ tích một dòng của một nhóm; version cũ → 409 version_conflict kèm
+// role (bản mới của nhóm); dòng chờ, dòng khóa → 422 function_locked.
+//
+// PUT /api/v1/identity/roles/{key}/functions/{rowId}
+func (UnimplementedHandler) SetRoleFunction(ctx context.Context, req *SetRoleFunctionRequest, params SetRoleFunctionParams) (r SetRoleFunctionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // SetShipmentManualStatus implements setShipmentManualStatus operation.
 //
 // Nhân viên cập nhật trạng thái vận đơn nhập tay hoặc tự giao (cùng máy trạng
@@ -4320,6 +4398,27 @@ func (UnimplementedHandler) SetProductImageColor(ctx context.Context, req *SetPr
 //
 // POST /api/v1/shipments/{id}/manual-status
 func (UnimplementedHandler) SetShipmentManualStatus(ctx context.Context, req *SetShipmentManualStatusRequest, params SetShipmentManualStatusParams) (r SetShipmentManualStatusRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetStaffAccess implements setStaffAccess operation.
+//
+// Xếp nhân viên vào một nhóm và các kho (không tự sửa mình, không vượt quyền và
+// kho của mình, không sửa tài khoản chủ).
+//
+// PUT /api/v1/identity/staff/{id}/access
+func (UnimplementedHandler) SetStaffAccess(ctx context.Context, req *SetStaffAccessRequest, params SetStaffAccessParams) (r SetStaffAccessRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetStaffPermissions implements setStaffPermissions operation.
+//
+// Đặt quyền riêng (thay hẳn quyền nhóm và quyền riêng cũ, kể cả extraKeys). Không
+// sửa chính mình (403 cannot_modify_self), tài khoản chủ (409 owner_role_locked); quyền
+// thêm phải có ở người gọi (403 grant_exceeds_actor).
+//
+// PUT /api/v1/identity/staff/{id}/permissions
+func (UnimplementedHandler) SetStaffPermissions(ctx context.Context, req *SetStaffPermissionsRequest, params SetStaffPermissionsParams) (r SetStaffPermissionsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -44,7 +44,7 @@ func newFileHTTPEnv(t *testing.T) fileHTTPEnv {
 		users[g.email] = staff.User(t, tenant, g.email, "active")
 		staff.Grant(t, tenant, users[g.email], g.perms, "all", "")
 	}
-	staff.Grant(t, tenant, users["chu@elimaz.test"], []string{"report.export"}, "all", "") // vai riêng: gỡ được
+	staff.Grant(t, tenant, users["chu@elimaz.test"], []string{"report.export"}, "all", "")
 	deps := testServerDeps(t, staff, keys, 0)
 	deps.Files = mem
 	return fileHTTPEnv{
@@ -157,8 +157,8 @@ func TestReportRunFile_HTTPErrors(t *testing.T) {
 	if code, ec, _ := e.file("sales", jsonID, "chu@elimaz.test"); code != http.StatusBadRequest || ec != "bad_params" {
 		t.Errorf("json: %d %s", code, ec)
 	}
-	e.ownerSQL(`DELETE FROM identity.user_role_grants g USING identity.role_permissions p
-		WHERE g.user_id = $1 AND p.role_id = g.role_id AND p.permission = 'report.export'`, e.users["chu@elimaz.test"])
+	e.ownerSQL(`UPDATE identity.staff_access SET own_permissions = array_remove(own_permissions, 'report.export') WHERE user_id = $1`,
+		e.users["chu@elimaz.test"])
 	if code, ec, _ := e.file("sales", id, "chu@elimaz.test"); code != http.StatusForbidden || ec != "export_forbidden" {
 		t.Errorf("bị gỡ report.export: %d %s", code, ec)
 	}

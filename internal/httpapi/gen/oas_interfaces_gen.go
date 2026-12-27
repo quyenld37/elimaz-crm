@@ -157,6 +157,10 @@ type ClaimLiveCommentRes interface {
 	claimLiveCommentRes()
 }
 
+type ClearStaffPermissionsRes interface {
+	clearStaffPermissionsRes()
+}
+
 type CloseFlashSaleRes interface {
 	closeFlashSaleRes()
 }
@@ -785,6 +789,10 @@ type GetPageSettingsRes interface {
 	getPageSettingsRes()
 }
 
+type GetPermissionMatrixRes interface {
+	getPermissionMatrixRes()
+}
+
 type GetPickingListRes interface {
 	getPickingListRes()
 }
@@ -871,6 +879,10 @@ type GetShipmentRes interface {
 
 type GetShopProfileRes interface {
 	getShopProfileRes()
+}
+
+type GetStaffPermissionsRes interface {
+	getStaffPermissionsRes()
 }
 
 type GetStockDocumentRes interface {
@@ -1289,6 +1301,10 @@ type ListShippingQuotesRes interface {
 	listShippingQuotesRes()
 }
 
+type ListStaffBasicRes interface {
+	listStaffBasicRes()
+}
+
 type ListStaffRes interface {
 	listStaffRes()
 }
@@ -1497,6 +1513,10 @@ type RenderReplyTemplateRes interface {
 	renderReplyTemplateRes()
 }
 
+type ReopenOrderRes interface {
+	reopenOrderRes()
+}
+
 type ReorderProductImagesRes interface {
 	reorderProductImagesRes()
 }
@@ -1551,6 +1571,10 @@ type ResendShipmentRes interface {
 
 type ResetAutoDispatchBreakerRes interface {
 	resetAutoDispatchBreakerRes()
+}
+
+type ResetPermissionMatrixRes interface {
+	resetPermissionMatrixRes()
 }
 
 type ResolveAddressChangeRes interface {
@@ -1709,8 +1733,20 @@ type SetProductImageColorRes interface {
 	setProductImageColorRes()
 }
 
+type SetRoleFunctionRes interface {
+	setRoleFunctionRes()
+}
+
 type SetShipmentManualStatusRes interface {
 	setShipmentManualStatusRes()
+}
+
+type SetStaffAccessRes interface {
+	setStaffAccessRes()
+}
+
+type SetStaffPermissionsRes interface {
+	setStaffPermissionsRes()
 }
 
 type SetWarehousePickupRes interface {
