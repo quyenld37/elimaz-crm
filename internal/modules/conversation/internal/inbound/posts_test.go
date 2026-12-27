@@ -137,3 +137,33 @@ func TestFetchPostStoresPicture(t *testing.T) {
 		t.Fatalf("dòng tệp ảnh bài = %d", n)
 	}
 }
+
+// HC-4: kênh không cho tải tệp (Pancake) → bài giữ link ảnh, không chép tệp. Bài ghi từ lúc kênh chưa đọc được bài (chưa có mốc
+// đọc) được đọc khi có comment mới; đã đọc rồi thì comment sau không xếp thêm lệnh.
+func TestFetchPostPictureLink(t *testing.T) {
+	t.Parallel()
+	const picture = "https://content.pancake.vn/p1.jpg"
+	e := newEnvWith(t, fakegraphFor(t), withLinkPosts(map[string]channel.PostInfo{
+		"post-1": {ID: "post-1", Kind: "added_photos", Snippet: "Áo len", PictureURL: picture, CreatedTime: at(0)},
+	}))
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO conversation.posts (tenant_id, channel_account_id, external_id) VALUES ($1, $2, 'post-1')`,
+			e.tenant, e.fakePage)
+		return err //nolint:wrapcheck // test
+	})
+	for i, id := range []string{"fc-1", "fc-2"} {
+		e.enqueue(fake.Key, channel.EventCommentChanged, "fc:"+id, fakePage, "post-1:u-1", at(i), channel.CommentPayload{
+			PageID: fakePage, PostID: "post-1", CommentID: id, ParentID: "post-1", FromID: "u-1", FromName: "Hoa",
+			Text: "Còn hàng không?", Verb: "add", CreatedAt: at(i),
+		})
+		e.drain()
+	}
+	e.noDeadJobs()
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM conversation.posts WHERE kind = 'post' AND snippet = 'Áo len'
+		AND picture_url = $1 AND image_file_id IS NULL AND fetched_at IS NOT NULL`, picture); n != 1 {
+		t.Errorf("bài có link ảnh = %d, mong 1", n)
+	}
+	if n := e.staff.Count(t, `SELECT count(*) FROM platform.jobs WHERE kind = $1`, inbound.FetchPostKind); n != 1 {
+		t.Errorf("lệnh đọc bài = %d, mong 1", n)
+	}
+}

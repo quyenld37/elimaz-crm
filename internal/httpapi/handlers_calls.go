@@ -195,6 +195,9 @@ func customerConversationOut(c conversation.CustomerConversation, names map[uuid
 		if c.PostImageFileID != nil {
 			post.ImageFileId = gen.NewOptUUID(*c.PostImageFileID)
 		}
+		if u, err := url.Parse(c.PostPictureURL); c.PostPictureURL != "" && err == nil {
+			post.ImageUrl = gen.NewOptURI(*u)
+		}
 		out.Post = gen.NewOptChatPostRef(post)
 	}
 	return out

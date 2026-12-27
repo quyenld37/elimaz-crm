@@ -92,14 +92,16 @@ func (q *Queries) SetPostImage(ctx context.Context, arg SetPostImageParams) (uui
 const upsertPost = `-- name: UpsertPost :one
 
 INSERT INTO conversation.posts (tenant_id, channel_account_id, external_id, kind, permalink, snippet, created_time,
-                                fetched_at)
+                                picture_url, fetched_at)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3,
-        $4::text, $5::text, $6::timestamptz, $7)
+        $4::text, $5::text, $6::timestamptz,
+        $7::text, $8)
 ON CONFLICT (tenant_id, channel_account_id, external_id) DO UPDATE
 SET kind         = CASE WHEN EXCLUDED.kind = 'unknown' THEN conversation.posts.kind ELSE EXCLUDED.kind END,
     permalink    = coalesce(EXCLUDED.permalink, conversation.posts.permalink),
     snippet      = coalesce(EXCLUDED.snippet, conversation.posts.snippet),
     created_time = coalesce(EXCLUDED.created_time, conversation.posts.created_time),
+    picture_url  = coalesce(EXCLUDED.picture_url, conversation.posts.picture_url),
     fetched_at   = EXCLUDED.fetched_at
 RETURNING id, kind
 `
@@ -111,6 +113,7 @@ type UpsertPostParams struct {
 	Permalink        pgtype.Text
 	Snippet          pgtype.Text
 	CreatedTime      pgtype.Timestamptz
+	PictureUrl       pgtype.Text
 	FetchedAt        pgtype.Timestamptz
 }
 
@@ -130,6 +133,7 @@ func (q *Queries) UpsertPost(ctx context.Context, arg UpsertPostParams) (UpsertP
 		arg.Permalink,
 		arg.Snippet,
 		arg.CreatedTime,
+		arg.PictureUrl,
 		arg.FetchedAt,
 	)
 	var i UpsertPostRow

@@ -59,17 +59,15 @@ func TestWireM4_Frame(t *testing.T) {
 }
 
 // wantM4Commands: lệnh M4 theo đúng thứ tự đăng ký (channel, rồi các phần của conversation: inbound, send,
-// automation, live, history); facebook: có kênh Facebook (đọc bài, nhận biết live, lịch sử tin).
+// automation, live, history); facebook: có kênh Facebook (nhận biết live, lịch sử tin).
 func wantM4Commands(facebook bool) []string {
 	want := []string{
 		channel.SubscribePageKind, channel.UnsubscribePageKind, channel.HealthCheckKind, channel.BackfillKind,
 		channel.CommentPollKind, channel.TokenRefreshKind, // Task 673: làm mới token OA Zalo
 		"command.fb.fetch_attachment", "command.fb.fetch_profile", // Task 155: tệp đính kèm, hồ sơ khách
 	}
-	if facebook {
-		want = append(want, "command.fb.fetch_post") // Task 154: đọc bài của comment (kênh đọc được bài)
-	}
-	want = append(want, conversation.SendMessageKind, // Task 156: gửi tin, mọi cấu hình
+	want = append(want, "command.fb.fetch_post", // Task 154: đọc bài của comment; Pancake luôn bật và đọc được bài (HC-4)
+		conversation.SendMessageKind,                                                               // Task 156: gửi tin, mọi cấu hình
 		conversation.ReplyCommentKind, conversation.PrivateReplyKind, conversation.HideCommentKind, // Task 158
 		"command.fb.auto_hide_comment",                                   // Task 165: tự ẩn comment, mọi cấu hình
 		conversation.AutoSendKind,                                        // Task 167, 168: gửi tin tự động (tin chào, nhắn lại)

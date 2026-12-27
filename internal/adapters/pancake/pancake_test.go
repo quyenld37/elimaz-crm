@@ -23,6 +23,7 @@ import (
 var (
 	_ channel.MessagingAdapter = (*pancake.Channel)(nil)
 	_ channel.ProfileFetcher   = (*pancake.Channel)(nil)
+	_ channel.PostFetcher      = (*pancake.Channel)(nil)
 )
 
 const (
