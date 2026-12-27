@@ -655,6 +655,12 @@ Người có Lập kỳ chi hoặc Duyệt kỳ chi tự có khóa kèm `affilia
 
 Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt Coupon (Mã giảm giá)", `fulfillment.read` đi kèm dòng "Danh sách đơn đặt hàng".
 
+**Ô CRM tích sẵn thêm so với Nhanh.** Khởi tạo mặc định gồm cả các ô này.
+
+| Module | Dòng | Thêm cho | Ai chốt |
+|---|---|---|---|
+| Đơn hàng | Danh sách đơn đặt hàng | KT | chủ shop 26/12 |
+
 ## Quyền CRM có mà Nhanh không có dòng
 
 53 quyền: của CTV, Hộp chat, Live; đi kèm một dòng khác (ghi ở cột Ghi chú phía trên); hoặc của việc chưa có màn. Mở màn nào thì xếp dòng cho màn đó; chưa xếp thì chỉ tài khoản chủ có. `realtime.subscribe` mọi nhân viên đều có, không hiện.

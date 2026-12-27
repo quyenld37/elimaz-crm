@@ -26,6 +26,8 @@ import {
   LoadingLines,
   LockedItems,
   Money,
+  NoAccess,
+  PERM,
   PickField,
   RETURN_HUE,
   Section,
@@ -42,6 +44,7 @@ import {
   LockedTabs,
 } from "../../shared/khung";
 import { useCurrentShipment } from "../shipping/useShipment";
+import { isMasked } from "../../shared/phone";
 import { CarrierSim } from "./CarrierSim";
 import { CustomerBar } from "../../shared/CustomerBar";
 import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
@@ -58,6 +61,7 @@ import { historyRows } from "./timelineRules";
 import { Journey } from "./Journey";
 import { returnLinkOf } from "./returnRules";
 import { Steps } from "./Steps";
+import type { ScopedOrder } from "./pendingApi";
 import type { DetailTab, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
 
@@ -77,6 +81,8 @@ export function OrderDetail(p: OrderDetailProps) {
   const leave = useLeaveGuard("Đơn");
   useLeaveBlock(leave);
   const q = useOrder(p.id);
+  // Đơn ngoài phạm vi xem: cả khi còn bản đã đọc từ trước cũng không vẽ.
+  const forbidden = q.error instanceof ApiError && q.error.status === 403;
   // Rời form sửa bằng đường nào (đóng, sang tab, sang đơn khác) cũng hỏi lại khi còn chữ đang gõ.
   const safe = {
     ...p,
@@ -96,13 +102,15 @@ export function OrderDetail(p: OrderDetailProps) {
   };
   return (
     <FullDialog title="Chi tiết đơn" text="Thông tin và thao tác của một đơn" onClose={safe.onClose}>
-      {q.data !== undefined ? (
+      {q.data !== undefined && !forbidden ? (
         <View key={q.data.id} o={q.data} {...safe} onDirty={leave.setDirty} afterSave={p.onTab} />
       ) : (
         <>
           <TopBar {...safe} />
           <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
-            {q.error instanceof ApiError && q.error.status === 404 ? (
+            {forbidden ? (
+              <NoAccess />
+            ) : q.error instanceof ApiError && q.error.status === 404 ? (
               <EmptyBlock
                 title="Không tìm thấy đơn"
                 text="Đơn đã bị xóa hoặc đường link sai."
@@ -201,11 +209,14 @@ function View({
   onDirty,
   afterSave,
   ...p
-}: OrderDetailProps & { o: Order; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
+}: OrderDetailProps & { o: ScopedOrder; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
   const { can } = usePerms();
-  const shipment = useCurrentShipment(o.currentShipmentId).data;
+  // Không có quyền xem vận đơn thì không hỏi.
+  const shipment = useCurrentShipment(can(PERM.shipmentRead) ? o.currentShipmentId : undefined).data;
   const menu = menuOf(o, shipment);
-  const items = orderMenu(menu, can);
+  // Đơn chỉ đọc: không có việc ghi nào.
+  const writable = o.readOnly !== true;
+  const items = writable ? orderMenu(menu, can) : [];
   const has = (act: ActKey) => items.some((m) => m.act === act);
   // Đơn khách trả lại hàng chỉ có tab Thông tin (plan 7d).
   const link = returnLinkOf(o);
@@ -218,7 +229,7 @@ function View({
     {
       key: "gui",
       text: "Gửi vận chuyển",
-      on: has("ship") || (p.tab === "gui" && o.currentShipmentId !== undefined),
+      on: has("ship") || (writable && p.tab === "gui" && o.currentShipmentId !== undefined),
     },
     { key: "lich", text: "Lịch trình", on: full },
   ] as const;
@@ -242,14 +253,14 @@ function View({
       {PRIMARY_TEXT[mainAct] ?? main?.text}
     </Button>
   );
-  const more = full && (
+  const more = full && writable && (
     <StatusMenu o={menu} can={can} hide={["view", ...(mainAct === undefined ? [] : [mainAct])]} onAct={act}>
       <Button variant="outline" size="lg" className="h-10 max-md:h-11" disabled={busy}>
         Thao tác <ChevronDown />
       </Button>
     </StatusMenu>
   );
-  const print = full && tab !== "in" && (
+  const print = full && tab !== "in" && can(PERM.shipmentPrint) && (
     <Button
       variant="outline"
       size="lg"
@@ -314,7 +325,7 @@ function View({
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
-            {import.meta.env.MODE === "gia" && <CarrierSim o={o} />}
+            {import.meta.env.MODE === "gia" && writable && <CarrierSim o={o} />}
             {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} onGo={p.onGo} />}
             {tab === "in" && <PackTab o={o} />}
             {tab === "gui" && (
@@ -328,13 +339,13 @@ function View({
             )}
             {tab === "lich" && (
               <div className="mx-auto w-full max-w-5xl">
-                <History o={o} canNote={can("order.update")} />
+                <History o={o} canNote={writable && can(PERM.orderNote)} />
               </div>
             )}
           </div>
         </div>
       )}
-      {tab !== "sua" && full && (
+      {tab !== "sua" && full && (writable || print !== false) && (
         <div className="flex shrink-0 gap-2 border-t bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">
           {print}
           {more}
@@ -389,7 +400,7 @@ function Info({
   fee,
   onGo,
 }: {
-  o: Order;
+  o: ScopedOrder;
   can: (p: string) => boolean;
   fee: number | undefined;
   onGo: (id: string) => void;
@@ -453,7 +464,7 @@ function Info({
             </p>
           )}
         </Owner>
-        <History o={o} canNote={can("order.update")} />
+        <History o={o} canNote={o.readOnly !== true && can(PERM.orderNote)} />
       </div>
     </div>
   );
@@ -478,7 +489,7 @@ function Customer({ o }: { o: Order }) {
       title="Khách hàng"
       aside={
         c !== undefined &&
-        can("customer.read") && (
+        can(PERM.customerDetail) && (
           <Button asChild variant="link" className="h-auto p-0">
             <Link to={`/khach/${c.id}`}>Xem hồ sơ</Link>
           </Button>
@@ -493,7 +504,7 @@ function Customer({ o }: { o: Order }) {
             </AvatarFallback>
           </Avatar>
           <div className="flex min-w-0 flex-col items-start gap-1">
-            {c !== undefined && can("customer.read") ? (
+            {c !== undefined && can(PERM.customerDetail) ? (
               <Link to={`/khach/${c.id}`} className="max-w-full truncate font-semibold hover:underline">
                 {name}
               </Link>
@@ -508,16 +519,7 @@ function Customer({ o }: { o: Order }) {
           </div>
         </div>
         <div className="flex min-w-0 flex-col gap-2">
-          {a !== undefined && a.phone !== "" && (
-            <a
-              href={`tel:${a.phone}`}
-              className="flex items-center gap-2 font-medium text-primary-strong tabular-nums hover:underline"
-            >
-              <Phone className="size-4 shrink-0" aria-hidden />
-              {displayPhone(a.phone)}
-              {a.name !== name && <span className="font-normal text-muted-foreground">· {a.name}</span>}
-            </a>
-          )}
+          {a !== undefined && a.phone !== "" && <PhoneLine phone={a.phone} other={a.name === name ? "" : a.name} />}
           <span className={cn("flex gap-2", o.addressComplete === false && "text-destructive")}>
             <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
             <span className="min-w-0 break-words">
@@ -542,6 +544,25 @@ function Customer({ o }: { o: Order }) {
         <LockedItems items={["Nhãn", "Tệp đính kèm", "Nhà mạng"]} />
       </div>
     </Section>
+  );
+}
+
+/** SĐT người nhận; số đang bị che thì không có liên kết gọi. */
+function PhoneLine({ phone, other }: { phone: string; other: string }) {
+  const body = (
+    <>
+      <Phone className="size-4 shrink-0" aria-hidden />
+      {displayPhone(phone)}
+      {other !== "" && <span className="font-normal text-muted-foreground">· {other}</span>}
+    </>
+  );
+  const look = "flex items-center gap-2 font-medium tabular-nums";
+  return isMasked(phone) ? (
+    <span className={look}>{body}</span>
+  ) : (
+    <a href={`tel:${phone}`} className={cn(look, "text-primary-strong hover:underline")}>
+      {body}
+    </a>
   );
 }
 
@@ -654,7 +675,7 @@ function Owner({
   onSave,
   children,
 }: {
-  o: Order;
+  o: ScopedOrder;
   busy: boolean;
   onSave: (req: { careBy?: string; trafficSourceId?: string }, done: string) => void;
   children: ReactNode;
@@ -666,7 +687,7 @@ function Owner({
   if (o.careBy !== undefined) people.set(o.careBy.id, o.careBy.name);
   for (const u of staff) people.set(u.id, u.name);
   if (userId !== "" && !people.has(userId)) people.set(userId, "Tôi");
-  const edit = can("order.update");
+  const edit = o.readOnly !== true && can(PERM.orderUpdate);
   return (
     <Section title="Thông tin" className="flex flex-col gap-4">
       <dl className="flex flex-col gap-2">
@@ -682,26 +703,42 @@ function Owner({
           </div>
         ))}
       </dl>
-      <PickField
-        label="Nhân viên bán hàng"
-        empty="Chưa giao ai"
-        value={o.careBy?.id ?? ""}
-        options={[...people].map(([id, name]) => ({ id, name }))}
-        disabled={busy || !edit || o.editScope?.careBy !== true}
-        onChange={(careBy) => {
-          onSave({ careBy }, "Đã đổi nhân viên bán hàng");
-        }}
-      />
-      <PickField
-        label="Nguồn đơn hàng"
-        empty="Chưa có"
-        value={o.trafficSourceId ?? ""}
-        options={sources.items.filter((s) => s.active || s.id === o.trafficSourceId)}
-        disabled={busy || !edit || o.editScope?.trafficSource !== true}
-        onChange={(trafficSourceId) => {
-          onSave({ trafficSourceId }, "Đã đổi nguồn đơn hàng");
-        }}
-      />
+      {edit ? (
+        <>
+          <PickField
+            label="Nhân viên bán hàng"
+            empty="Chưa giao ai"
+            value={o.careBy?.id ?? ""}
+            options={[...people].map(([id, name]) => ({ id, name }))}
+            disabled={busy || o.editScope?.careBy !== true}
+            onChange={(careBy) => {
+              onSave({ careBy }, "Đã đổi nhân viên bán hàng");
+            }}
+          />
+          <PickField
+            label="Nguồn đơn hàng"
+            empty="Chưa có"
+            value={o.trafficSourceId ?? ""}
+            options={sources.items.filter((s) => s.active || s.id === o.trafficSourceId)}
+            disabled={busy || o.editScope?.trafficSource !== true}
+            onChange={(trafficSourceId) => {
+              onSave({ trafficSourceId }, "Đã đổi nguồn đơn hàng");
+            }}
+          />
+        </>
+      ) : (
+        <dl className="flex flex-col gap-2">
+          {[
+            { k: "Nhân viên bán hàng", v: o.careBy?.name ?? "Chưa giao ai" },
+            { k: "Nguồn đơn hàng", v: sources.items.find((s) => s.id === o.trafficSourceId)?.name ?? "Chưa có" },
+          ].map(({ k, v }) => (
+            <div key={k} className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd className="text-right">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {children}
       <LockedItems items={["Đổi kho", "Gửi lại email"]} />
     </Section>
@@ -712,6 +749,7 @@ function Owner({
 const drafts = new Map<string, string>();
 
 function History({ o, canNote }: { o: Order; canNote: boolean }) {
+  const { can } = usePerms();
   const [journey, setJourney] = useState(false);
   const shipmentId = o.currentShipmentId;
   const qc = useQueryClient();
@@ -741,7 +779,8 @@ function History({ o, canNote }: { o: Order; canNote: boolean }) {
       title="Lịch trình"
       className="flex flex-col gap-4"
       aside={
-        shipmentId !== undefined && (
+        shipmentId !== undefined &&
+        can(PERM.shipmentRead) && (
           <Button
             variant="link"
             className="h-auto p-0"

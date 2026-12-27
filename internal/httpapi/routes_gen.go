@@ -382,6 +382,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/orders/{id}/payments", OperationID: "listOrderPayments", Permission: "cash.payments.record", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/payments", OperationID: "recordPayment", Permission: "cash.payments.record", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/pending", OperationID: "setOrderPending", Permission: "order.cancel", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/reopen", OperationID: "reopenOrder", Permission: "order.confirm", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/returns", OperationID: "createReturn", Permission: "order.return", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/orders/{id}/shipments", OperationID: "listOrderShipments", Permission: "fulfillment.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/shipments", OperationID: "createShipment", Permission: "fulfillment.ship", Write: true, IdempotencyMode: "required", Auth: "access"},

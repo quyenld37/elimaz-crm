@@ -635,9 +635,6 @@ export type Order = {
      */
     sourceOrderId?: string;
     sourceOrderCode?: string;
-    /**
-     * Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
-     */
     collectAmount?: SignedMoney;
     /**
      * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
@@ -3968,6 +3965,14 @@ export type CancelOrderRequest = {
     note?: string;
 };
 
+export type ReopenOrderRequest = {
+    version: number;
+    /**
+     * Bỏ mã giảm giá của đơn và tính lại tổng tiền
+     */
+    dropCoupon?: boolean;
+};
+
 export type AddOrderNoteRequest = {
     body: string;
 };
@@ -3982,9 +3987,6 @@ export type OrderListItem = {
      */
     sourceOrderId?: string;
     sourceOrderCode?: string;
-    /**
-     * Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
-     */
     collectAmount?: SignedMoney;
     /**
      * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
@@ -4170,9 +4172,6 @@ export type Return = {
     status: ReturnStatus;
     reason?: string;
     refundAmount: Money;
-    /**
-     * Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của từng dòng là tiền hàng
-     */
     returnFee?: Money;
     /**
      * Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi, phiếu hoàn của hãng
@@ -4198,13 +4197,7 @@ export type CreateReturnRequest = {
         qty: number;
     }>;
     reason?: string;
-    /**
-     * Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là 0
-     */
     returnFee?: Money;
-    /**
-     * Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là tiền hàng trừ phí
-     */
     refundAmount?: Money;
     /**
      * Chỉ với exchange — dòng của đơn thay thế (không mã giảm giá, cùng khách)
@@ -15118,6 +15111,39 @@ export type CancelOrderResponses = {
 };
 
 export type CancelOrderResponse = CancelOrderResponses[keyof CancelOrderResponses];
+
+export type ReopenOrderData = {
+    body: ReopenOrderRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/reopen';
+};
+
+export type ReopenOrderErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ReopenOrderError = ReopenOrderErrors[keyof ReopenOrderErrors];
+
+export type ReopenOrderResponses = {
+    /**
+     * reopenOrder
+     */
+    200: Order;
+};
+
+export type ReopenOrderResponse = ReopenOrderResponses[keyof ReopenOrderResponses];
 
 export type DeleteOrderData = {
     body: SoftDeleteRequest;
