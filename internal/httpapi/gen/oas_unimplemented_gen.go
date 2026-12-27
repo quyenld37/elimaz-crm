@@ -397,6 +397,16 @@ func (UnimplementedHandler) ClaimLiveComment(ctx context.Context, req *ClaimLive
 	return r, ht.ErrNotImplemented
 }
 
+// ClaimOrder implements claimOrder operation.
+//
+// Ghi "nhận đơn" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người
+// mỗi đơn một lần, lần sau không ghi thêm.
+//
+// POST /api/v1/orders/{id}/claim
+func (UnimplementedHandler) ClaimOrder(ctx context.Context, params ClaimOrderParams) (r ClaimOrderRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ClearStaffPermissions implements clearStaffPermissions operation.
 //
 // Bỏ quyền riêng, về theo nhóm (chưa xếp nhóm thì không còn quyền nào); luật như

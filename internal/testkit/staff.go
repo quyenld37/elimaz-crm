@@ -220,7 +220,7 @@ func (s *Staff) SetStatus(t testing.TB, tenantID, userID uuid.UUID, status strin
 func (s *Staff) SessionSeen(t testing.TB, tenantID uuid.UUID) (at time.Time) {
 	t.Helper()
 	s.Exec(t, tenantID, func(tx pgx.Tx) error {
-		return tx.QueryRow(t.Context(), "SELECT last_seen_at FROM identity.user_sessions").Scan(&at) //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
+		return tx.QueryRow(t.Context(), "SELECT last_seen_at FROM identity.user_sessions").Scan(&at)
 	})
 	return at.UTC()
 }
