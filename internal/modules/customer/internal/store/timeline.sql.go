@@ -25,6 +25,7 @@ items AS (
            NULL::text                                       AS note
     FROM ord.orders_v AS o
     WHERE o.customer_id IN (SELECT id FROM grp) AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
+      AND ord.order_visible(o.id)
     UNION ALL
     -- Đổi trạng thái; bỏ dòng tạo đơn (from_status rỗng) vì đã có mục order_created.
     SELECT h.occurred_at,
@@ -38,6 +39,7 @@ items AS (
     FROM ord.order_status_history_v AS h
     JOIN ord.orders_v AS o ON o.tenant_id = h.tenant_id AND o.id = h.order_id
     WHERE o.customer_id IN (SELECT id FROM grp) AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
+      AND ord.order_visible(o.id)
       AND h.from_status <> ''
     UNION ALL
     SELECT n.created_at, 'note', n.id, n.author_id, '{}'::jsonb, n.body

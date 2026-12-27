@@ -464,6 +464,7 @@ export function OrderForm({
     queryFn: () => unwrap(checkOrderDuplicates({ query: dupQuery })),
   });
   const twins = (duplicates.data?.items ?? []).filter((x) => x.id !== order?.id);
+  const hiddenTwins = duplicates.data?.hiddenCount ?? 0;
 
   const create = useWriteAction(
     async (key, body: CreateOrderBody): Promise<Created> =>
@@ -887,9 +888,9 @@ export function OrderForm({
       <div ref={root} inert={narrow && saving} className="min-h-0 flex-1 overflow-y-auto">
         {narrow ? (
           <>
-            {twins.length > 0 && (
+            {twins.length + hiddenTwins > 0 && (
               <div className="border-b p-3">
-                <Twins items={twins} />
+                <Twins items={twins} hidden={hiddenTwins} />
               </div>
             )}
             {productBlock}
@@ -958,7 +959,7 @@ export function OrderForm({
                   {draft.notice}
                 </p>
               )}
-              {twins.length > 0 && <Twins items={twins} />}
+              {twins.length + hiddenTwins > 0 && <Twins items={twins} hidden={hiddenTwins} />}
               {customerBlock}
               {productBlock}
               <Section
@@ -1167,7 +1168,7 @@ function withCurrent(staff: readonly { id: string; name: string }[], o: Order | 
   return [...all].map(([id, name]) => ({ id, name }));
 }
 
-function Twins({ items }: { items: readonly { id: string; code: string }[] }) {
+function Twins({ items, hidden }: { items: readonly { id: string; code: string }[]; hidden: number }) {
   return (
     <Alert>
       <TriangleAlert />
@@ -1185,6 +1186,7 @@ function Twins({ items }: { items: readonly { id: string; code: string }[] }) {
             {x.code}
           </a>
         ))}
+        {hidden > 0 && <span>{hidden} đơn ngoài phần bạn được xem</span>}
       </AlertDescription>
     </Alert>
   );

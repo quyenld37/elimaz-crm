@@ -102,6 +102,7 @@ FROM (SELECT 1 FROM fulfillment.callback_tasks c
       WHERE c.status IN ('open', 'in_progress')
         AND (SELECT s.seller_id FROM fulfillment.shipments s
              WHERE s.tenant_id = c.tenant_id AND s.id = c.shipment_id) = $1::uuid
+        AND ord.order_visible(c.order_id)
       LIMIT 1000) t
 `
 
@@ -222,6 +223,7 @@ WITH page AS (
     WHERE c.status = ANY ($1::text[])
       AND (SELECT s.seller_id FROM fulfillment.shipments s
            WHERE s.tenant_id = c.tenant_id AND s.id = c.shipment_id) = $2::uuid
+      AND ord.order_visible(c.order_id)
       AND ($3::timestamptz IS NULL OR c.due_at < $3::timestamptz)
       AND ($4::uuid IS NULL OR c.assignee_id = $4::uuid)
       AND ($5::timestamptz IS NULL

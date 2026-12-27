@@ -134,6 +134,7 @@ SELECT r.id, r.tenant_id, r.order_id, r.return_id, r.source, r.amount, r.paid_am
 FROM cash.refund_obligations r
 LEFT JOIN ord.orders_v o ON o.id = r.order_id
 WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = $1
+  AND ord.order_visible(r.order_id)
   AND ($2::text IS NULL OR r.status = $2::text)
   AND ($3::uuid IS NULL OR r.order_id = $3::uuid)
   AND ($4::uuid IS NULL OR r.id < $4::uuid)
@@ -169,7 +170,7 @@ type ListRefundObligationsRow struct {
 
 // Nghĩa vụ mới nhất trước (mã uuidv7 giảm dần), lọc theo trạng thái (NULL: mọi trạng thái) và đơn (NULL: mọi đơn;
 // dùng chỉ mục refund_obligations_source_key); trang sau bắt đầu sau mã before. Chỉ nghĩa vụ của đơn của người bán
-// @seller_id (ADR-29; câu con theo khóa chính của đơn).
+// @seller_id (ADR-29; câu con theo khóa chính của đơn), trong giới hạn xem đơn của người gọi (ord.order_visible, PQ-5).
 func (q *Queries) ListRefundObligations(ctx context.Context, arg ListRefundObligationsParams) ([]ListRefundObligationsRow, error) {
 	rows, err := q.db.Query(ctx, listRefundObligations,
 		arg.SellerID,
@@ -306,6 +307,7 @@ SELECT count(*) FILTER (WHERE r.status = 'open')::int AS open_count,
        coalesce(sum(r.amount - r.paid_amount) FILTER (WHERE r.status = 'open'), 0)::bigint AS open_remaining
 FROM cash.refund_obligations r
 WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = $1
+  AND ord.order_visible(r.order_id)
 `
 
 type RefundObligationCountsRow struct {

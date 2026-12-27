@@ -1,6 +1,6 @@
 // Giới hạn xem đơn của dev:gia: công tắc đang lưu, API đọc ghi, và luật lọc đúng từng luật PQ-5
 // (docs/plan/ky-thuat/phan-quyen-may-chu.md). Khởi động lại dev server thì mọi công tắc tắt.
-import type { ViewLimits } from "../src/screens/staff/pendingApi.ts";
+import type { ViewLimits } from "../src/api/index.ts";
 import { accountPerms, type Account } from "./taiKhoanGia.ts";
 
 export interface Viewee {

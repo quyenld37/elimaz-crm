@@ -107,8 +107,8 @@ func (e *labelAPIEnv) packing(orderID string) string {
 	return p
 }
 
-// VC04 qua HTTP: in 2 vận đơn → 202 một lô 2 vận đơn (cùng khóa → cùng thân); kho W2 → 404 không ghi lô; không
-// quyền in → 403; 201 mã → 400 (kiểm hợp đồng); worker → lô ready có url; kho W2 đọc lô → 404.
+// VC04 qua HTTP: in 2 vận đơn → 202 một lô 2 vận đơn (cùng khóa → cùng thân); kho W2 → 403 không ghi lô; không
+// quyền in → 403; 201 mã → 400 (kiểm hợp đồng); worker → lô ready có url; kho W2 đọc lô → 403.
 func TestLabelBatchAPI(t *testing.T) {
 	t.Parallel()
 	e := newLabelAPIEnv(t)
@@ -117,11 +117,11 @@ func TestLabelBatchAPI(t *testing.T) {
 	_, _, s2 := e.shippedOrder("o2", line(v, 1))
 	body := fmt.Sprintf(`{"shipmentIds":["%s","%s"]}`, s1, s2)
 
-	if code, b := e.as(labelW2, http.MethodPost, "/api/v1/label-batches", "w2", body); code != http.StatusNotFound {
-		t.Fatalf("kho W2 in vận đơn kho MAIN = %d %s, muốn 404", code, b)
+	if code, b := e.as(labelW2, http.MethodPost, "/api/v1/label-batches", "w2", body); code != http.StatusForbidden {
+		t.Fatalf("kho W2 in vận đơn kho MAIN = %d %s, muốn 403", code, b)
 	}
 	if n := e.count("SELECT count(*) FROM fulfillment.label_batches"); n != 0 {
-		t.Fatalf("có %d lô sau 404", n)
+		t.Fatalf("có %d lô sau 403", n)
 	}
 	if code, _ := e.as(shipAll, http.MethodPost, "/api/v1/label-batches", "x", body); code != http.StatusForbidden {
 		t.Fatalf("không quyền in = %d, muốn 403", code)
@@ -163,8 +163,8 @@ func TestLabelBatchAPI(t *testing.T) {
 	if code != http.StatusOK || !strings.Contains(b, `"status":"ready"`) || !strings.Contains(b, `"url":"`) {
 		t.Fatalf("lô sau worker = %d %s", code, b)
 	}
-	if code, _ := e.as(labelW2, http.MethodGet, path, "", ""); code != http.StatusNotFound {
-		t.Fatalf("kho W2 đọc lô = %d, muốn 404", code)
+	if code, _ := e.as(labelW2, http.MethodGet, path, "", ""); code != http.StatusForbidden {
+		t.Fatalf("kho W2 đọc lô = %d, muốn 403", code)
 	}
 	if code, _ := e.as(labelPrinter, http.MethodGet, "/api/v1/label-batches/"+uuid.NewString(), "", ""); code != http.StatusNotFound {
 		t.Fatalf("lô lạ = %d, muốn 404", code)
@@ -172,7 +172,7 @@ func TestLabelBatchAPI(t *testing.T) {
 }
 
 // Phiếu nhặt qua HTTP: vB ở 2 đơn (2 + 1) → một dòng qty 3, orderCodes hai mã; JSON không có khóa phone, address;
-// kho W2 → 404; mã lạ → 404.
+// kho W2 → 403; mã lạ → 404.
 func TestPickingListAPI(t *testing.T) {
 	t.Parallel()
 	e := newLabelAPIEnv(t)
@@ -210,8 +210,8 @@ func TestPickingListAPI(t *testing.T) {
 			t.Fatalf("phiếu nhặt có khóa %s: %s", k, b)
 		}
 	}
-	if code, _ := e.as(labelW2, http.MethodGet, path, "", ""); code != http.StatusNotFound {
-		t.Fatalf("kho W2 = %d, muốn 404", code)
+	if code, _ := e.as(labelW2, http.MethodGet, path, "", ""); code != http.StatusForbidden {
+		t.Fatalf("kho W2 = %d, muốn 403", code)
 	}
 	if code, _ := e.as(labelPrinter, http.MethodGet, path+"&shipmentIds="+uuid.NewString(), "", ""); code != http.StatusNotFound {
 		t.Fatalf("mã lạ = %d, muốn 404", code)
@@ -219,7 +219,7 @@ func TestPickingListAPI(t *testing.T) {
 }
 
 // Đóng gói qua HTTP: packed hai đơn → updated; rồi picking → already_further (chỉ đi tới); in lại sau khi packed →
-// packing_status vẫn packed (AT08); kho W2 → 404, không đơn nào đổi; audit một dòng mỗi đơn đổi.
+// packing_status vẫn packed (AT08); kho W2 → 403, không đơn nào đổi; audit một dòng mỗi đơn đổi.
 func TestPackingAPI(t *testing.T) {
 	t.Parallel()
 	e := newLabelAPIEnv(t)
@@ -228,11 +228,11 @@ func TestPackingAPI(t *testing.T) {
 	o2, _, _ := e.shippedOrder("o2", line(v, 1))
 	body := func(to string) string { return fmt.Sprintf(`{"orderIds":["%s","%s"],"to":"%s"}`, o1, o2, to) }
 
-	if code, b := e.as(labelW2, http.MethodPost, "/api/v1/orders/packing", "w2", body("packed")); code != http.StatusNotFound {
-		t.Fatalf("kho W2 đóng gói = %d %s, muốn 404", code, b)
+	if code, b := e.as(labelW2, http.MethodPost, "/api/v1/orders/packing", "w2", body("packed")); code != http.StatusForbidden {
+		t.Fatalf("kho W2 đóng gói = %d %s, muốn 403", code, b)
 	}
 	if p := e.packing(o1); p != "none" {
-		t.Fatalf("sau 404: packing_status = %s, muốn none", p)
+		t.Fatalf("sau 403: packing_status = %s, muốn none", p)
 	}
 	code, b := e.as(labelPrinter, http.MethodPost, "/api/v1/orders/packing", "p1", body("packed"))
 	if code != http.StatusOK || strings.Count(b, `"result":"updated"`) != 2 {

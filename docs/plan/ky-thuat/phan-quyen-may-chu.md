@@ -216,6 +216,10 @@ func OrderViewOf(u AuthUser, l ViewLimits, now time.Time) OrderView
 - "Nhân viên bán hàng chỉ thấy đơn gắn cho mình": chỉ nhóm `sales`, lọc `care_by`. Cùng bật với công tắc trên thì phải thỏa cả hai.
 - Đơn `created_by` trống: người bị giới hạn không thấy.
 - Kho: người có `warehouse_ids` chỉ thấy đơn của các kho đó. Công tắc "Chi tiết đơn hàng" không nới giới hạn kho.
+- Đơn trả hàng (đơn riêng trỏ về đơn gốc, ADR-52): người tạo, người phụ trách và số ngày thỏa khi chính đơn trả **hoặc** đơn gốc thỏa; kho luôn là kho của chính đơn trả. Thấy đơn trả không mở được đơn gốc: đơn gốc xét riêng, đơn trả chỉ kèm mã đơn gốc (điều phối chốt tạm 27/12).
+- Sổ kho (nhập xuất kho) luôn đủ dòng và đủ số lượng để đối chiếu tồn: phiếu của đơn ngoài phạm vi vẫn hiện giờ, kho, loại, sản phẩm, số lượng; để trống mã đơn, mã phiếu trả, khách và tiền theo giá bán của đơn; tìm theo mã đơn, mã phiếu trả ngoài phạm vi không ra kết quả (điều phối chốt 27/12).
+- Mọi danh sách, tệp xuất có mã đơn (đối soát, hoàn tiền, hoa hồng CTV, mã giảm giá, cuộc gọi, comment live) đều lọc dòng, hoặc để trống mã đơn ở dòng phải giữ cho khớp tổng. Comment live đã chốt vẫn hiện là đã chốt.
+- Phần máy chủ quyết định thì xét đủ mọi đơn, chỉ phần trả ra mới lọc (27/12): khách đã có nháp trong phiên live do người khác chốt vẫn bị chặn 409 `open_draft_exists`, không kèm nháp đó; kiểm đơn trùng trả thêm `hiddenCount` là số đơn trùng ngoài phạm vi; mẫu tin có `{ma_don}` mà đơn mới nhất của khách ngoài phạm vi thì báo thiếu giá trị, không lấy đơn cũ hơn.
 - Áp cho: danh sách, mọi số đếm (`OrderList`, `OrderCounts`, `OrderLabelCounts`, `getTodo`), đơn đã xóa, đơn trùng, danh sách phiếu trả, lịch sử mua của khách, và mọi API nhận mã đơn (đọc lẫn ghi). Ngoài phạm vi → 403 `forbidden`; `OpenOthers` bật thì đọc được chi tiết, lệnh ghi vẫn 403.
 - Không áp cho Báo cáo, Tổng quan (đã thử trên Nhanh: vẫn là số cả shop). Không áp cho việc nền, đơn website, hãng.
 

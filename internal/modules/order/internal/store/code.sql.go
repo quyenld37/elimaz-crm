@@ -16,6 +16,7 @@ SELECT i.id AS item_id, o.id AS order_id, o.code
 FROM ord.order_items AS i
 JOIN ord.orders AS o ON o.id = i.order_id
 WHERE i.seller_id = $1 AND o.seller_id = $1 AND i.id = ANY($2::uuid[])
+  AND ord.order_visible(o.id)
 `
 
 type ItemOrdersParams struct {

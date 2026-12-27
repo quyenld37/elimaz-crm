@@ -369,10 +369,11 @@ func (q *Queries) InsertSystemTrafficSource(ctx context.Context, arg InsertSyste
 }
 
 const listFallbackImportRows = `-- name: ListFallbackImportRows :many
-SELECT r.row_code, r.first_row, r.outcome, r.order_id, coalesce(o.code, '')::text AS order_code, r.error_codes,
+SELECT r.row_code, r.first_row, r.outcome, o.id AS order_id, coalesce(o.code, '')::text AS order_code, r.error_codes,
        r.needs_tracking_code
 FROM ord.fallback_import_rows AS r
 LEFT JOIN ord.orders AS o ON o.tenant_id = r.tenant_id AND o.id = r.order_id AND o.seller_id = $1
+    AND ord.order_visible(o.id)
 WHERE r.import_id = $2
 ORDER BY r.first_row, r.row_code
 `

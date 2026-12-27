@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Trên máy chủ thật hôm nay (chưa có PQ-5, PQ-8): getMe chưa có isOwner, roleKey; view-limits trả 404.
+// Trên máy chủ thật hôm nay (chưa có PQ-8): getMe chưa có isOwner, roleKey.
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { PermissionMatrix, StaffMember } from "../../api";
@@ -75,12 +75,6 @@ it("chỉ có quyền phân quyền: tab Phân quyền đọc danh sách rút g�
   await screen.findByText("Bạn chưa chọn nhân viên");
   expect(calls).toContain("GET /identity/users/basic");
   expect(calls).not.toContain("GET /identity/users");
-});
-
-it("chưa có PQ-5 (404): tab Phân quyền xem dữ liệu ghi chưa dùng được, không báo lỗi", async () => {
-  open("xem-du-lieu", ["identity.view_limits.manage"], () => undefined);
-  await screen.findByText("Phần này chưa dùng được");
-  expect(screen.queryByRole("button", { name: "Thử lại" })).toBeNull();
 });
 
 it("tích lệch version: lấy cột kèm trong 409, không tải lại cả bảng", async () => {

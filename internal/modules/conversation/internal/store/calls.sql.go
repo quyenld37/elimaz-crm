@@ -152,8 +152,9 @@ func (q *Queries) InsertSystemMessage(ctx context.Context, arg InsertSystemMessa
 }
 
 const listGroupCalls = `-- name: ListGroupCalls :many
-SELECT l.id, l.customer_id, l.conversation_id, l.order_id, l.outcome, l.note, l.callback_at, l.created_by, l.created_at
+SELECT l.id, l.customer_id, l.conversation_id, o.id AS order_id, l.outcome, l.note, l.callback_at, l.created_by, l.created_at
 FROM conversation.call_logs AS l
+LEFT JOIN ord.orders_v AS o ON o.id = l.order_id AND ord.order_visible(o.id)
 LEFT JOIN conversation.conversations AS c ON c.tenant_id = l.tenant_id AND c.id = l.conversation_id
 WHERE l.customer_id = ANY($1::uuid[])
   AND (l.conversation_id IS NULL OR $2::boolean OR c.channel_account_id = ANY($3::uuid[]))
@@ -184,6 +185,7 @@ type ListGroupCallsRow struct {
 }
 
 // Cuộc gọi của nhóm khách, mới nhất trước, trang theo (created_at, id) giảm dần (index call_logs_customer).
+// Đơn ngoài giới hạn xem của người gọi: cuộc gọi vẫn hiện, không kèm đơn.
 func (q *Queries) ListGroupCalls(ctx context.Context, arg ListGroupCallsParams) ([]ListGroupCallsRow, error) {
 	rows, err := q.db.Query(ctx, listGroupCalls,
 		arg.Members,

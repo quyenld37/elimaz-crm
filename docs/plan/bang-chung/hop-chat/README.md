@@ -101,7 +101,7 @@ Thử thêm, đạt ở cả ba cỡ:
 
 ## Kiểm tự động
 
-`npx tsc --noEmit -p .` và `npx eslint src qa`: không lỗi. `npx vitest run`: 1524 ca qua.
+`npx tsc --noEmit -p .` và `npx eslint src qa`: không lỗi. `npx vitest run`: 1523 ca qua.
 
 ## Chưa kiểm gì
 

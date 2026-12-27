@@ -165,7 +165,7 @@ SELECT t.id, t.kind, t.reason, t.actor_type, t.actor_id, t.created_at, t.commiss
 FROM affiliate.affiliate_transfers AS t
 JOIN affiliate.affiliate_ledger_entries AS e ON e.tenant_id = t.tenant_id AND e.transfer_id = t.id
 LEFT JOIN affiliate.commissions AS c ON c.tenant_id = t.tenant_id AND c.id = t.commission_id
-LEFT JOIN ord.orders_v AS o ON o.id = c.order_id
+LEFT JOIN ord.orders_v AS o ON o.id = c.order_id AND ord.order_visible(o.id)
 WHERE ($1::uuid IS NULL OR t.affiliate_id = $1::uuid)
   AND ($2::uuid IS NULL OR t.commission_id = $2::uuid)
   AND ($3::uuid IS NULL OR t.id < $3::uuid)
@@ -197,7 +197,8 @@ type ListTransfersRow struct {
 	TaxWithheld  int64
 }
 
-// Bút toán của CTV, mới nhất trước; mỗi bút toán một dòng với số đổi của từng ngăn.
+// Bút toán của CTV, mới nhất trước; mỗi bút toán một dòng với số đổi của từng ngăn. Đơn ngoài giới
+// hạn xem của người gọi: dòng vẫn hiện để khớp số dư, không kèm mã đơn.
 func (q *Queries) ListTransfers(ctx context.Context, arg ListTransfersParams) ([]ListTransfersRow, error) {
 	rows, err := q.db.Query(ctx, listTransfers,
 		arg.AffiliateID,
