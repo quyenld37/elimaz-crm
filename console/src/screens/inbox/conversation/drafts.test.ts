@@ -18,6 +18,14 @@ function open(storage = memory()) {
   d.setOwner(AN);
   return d;
 }
+/** Ảnh kèm chữ ở A: ảnh đã lên máy chủ, đang chờ kết quả. */
+function photoSent() {
+  const d = open();
+  d.setFile("A", image());
+  d.queue("A", "reply", "mẫu này ạ", "k1");
+  d.mark("k1", { phase: "waiting", messageId: "m1" });
+  return d;
+}
 const image = () => ({ kind: "image" as const, name: "vay.jpg", blob: new Blob(["x"]), url: "blob:1" });
 const message = (sendStatus: ChatMessage["sendStatus"]): ChatMessage => ({
   id: "m1",
@@ -125,10 +133,7 @@ describe("tin đang chờ gửi", () => {
   });
 
   it("ảnh kèm chữ: ảnh đã gửi mới tới lượt chữ, bằng khóa khác", () => {
-    const d = open();
-    d.setFile("A", image());
-    d.queue("A", "reply", "mẫu này ạ", "k1");
-    d.mark("k1", { phase: "waiting", messageId: "m1" });
+    const d = photoSent();
     d.mediaResult("k1", message("queued"), "k2");
     expect(d.outbox("A")).toMatchObject([{ key: "k1", phase: "waiting" }]);
     d.mediaResult("k1", message("sent"), "k2");
@@ -138,10 +143,7 @@ describe("tin đang chờ gửi", () => {
   });
 
   it.each(["failed", "in_doubt", "expired", "discarded"] as const)("ảnh %s: chữ về lại ô soạn của A", (status) => {
-    const d = open();
-    d.setFile("A", image());
-    d.queue("A", "reply", "mẫu này ạ", "k1");
-    d.mark("k1", { phase: "waiting", messageId: "m1" });
+    const d = photoSent();
     d.setText("A", "reply", "câu mới");
     d.setText("B", "reply", "chữ của B");
     d.mediaResult("k1", message(status), "k2");

@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
-  ColumnHead,
   ColumnMenu,
   ColumnRows,
   ColumnTable,
@@ -26,6 +25,7 @@ import {
   failToast,
   useColumns,
   useTableFit,
+  columnHeads,
 } from "../../shared/khung";
 import { TEMPLATE_COLUMNS, TEMPLATE_COLUMNS_KEY, TIGHT_HIDDEN, type TemplateColumnId } from "./templateColumns";
 
@@ -188,11 +188,9 @@ export function TemplateTable({
         <ColumnTable
           measure={columns.measure}
           width={columns.total}
-          head={columns.shown.map((col) => (
-            <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
-              {col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label}
-            </ColumnHead>
-          ))}
+          head={columnHeads(columns.shown, ALIGN, (col) =>
+            col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label,
+          )}
         >
           <ColumnRows rows={rows} shown={columns.shown} align={ALIGN} cell={cell} />
         </ColumnTable>

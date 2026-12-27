@@ -174,16 +174,16 @@ export function CustomerSection({
             <p className="text-sm text-foreground-mid">Chưa mua lần nào</p>
           ) : (
             <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
-              <Stat label="Số đơn · tỷ lệ hoàn">
+              <Fact {...STAT} label="Số đơn · tỷ lệ hoàn">
                 {formatCount(secret.orderCount)} · {secret.returnRate}
-              </Stat>
-              <Stat label="Đã chi">
+              </Fact>
+              <Fact {...STAT} label="Đã chi">
                 <Money value={secret.totalSpent} />
-              </Stat>
-              <Stat label="Mua gần nhất">
+              </Fact>
+              <Fact {...STAT} label="Mua gần nhất">
                 {secret.lastOrderAt === undefined ? "Chưa mua" : formatDate(secret.lastOrderAt)}
-              </Stat>
-              <Stat label="Gọi gần nhất">
+              </Fact>
+              <Fact {...STAT} label="Gọi gần nhất">
                 {calls.data === undefined ? (
                   calls.isError ? (
                     "Chưa tải được"
@@ -195,7 +195,7 @@ export function CustomerSection({
                 ) : (
                   `${formatDate(last.createdAt)} · ${outcomeText(last.outcome)}`
                 )}
-              </Stat>
+              </Fact>
             </dl>
           )}
           <Button asChild variant="outline" size="sm" className="self-start max-md:h-11">
@@ -217,18 +217,11 @@ export function CustomerSection({
   );
 }
 
-function Stat({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Fact
-      label={label}
-      className="min-w-0"
-      labelClassName="text-xs text-muted-foreground"
-      valueClassName="text-sm tabular-nums"
-    >
-      {children}
-    </Fact>
-  );
-}
+const STAT = {
+  className: "min-w-0",
+  labelClassName: "text-xs text-muted-foreground",
+  valueClassName: "text-sm tabular-nums",
+};
 
 /** Khách chưa có SĐT: thêm tại chỗ. Số đã thuộc hồ sơ khác thì chỉ báo và cho mở hồ sơ đó. */
 function AddPhone({

@@ -127,6 +127,22 @@ export function PopupError({ children }: { children: ReactNode }) {
   );
 }
 
+/** Dữ liệu vừa bị người khác đổi: tải bản mới rồi đóng hộp. */
+export function PopupReload({ onReload, onClose }: { onReload: () => void; onClose: () => void }) {
+  return (
+    <Button
+      variant="outline"
+      className="self-start"
+      onClick={() => {
+        onReload();
+        onClose();
+      }}
+    >
+      Tải lại
+    </Button>
+  );
+}
+
 /** Nút bỏ qua bên trái, nút chính bên phải. `danger`: việc không quay lại được, nút đỏ đặc. */
 export function PopupFooter({
   cancel = "Hủy",

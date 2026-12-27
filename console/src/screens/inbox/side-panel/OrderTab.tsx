@@ -5,13 +5,7 @@ import { useState, useSyncExternalStore } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { CircleCheck, Tag, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  getConversationCustomerCard,
-  getConversationOrderContext,
-  getMe,
-  listConversationTags,
-  type ConversationDetail,
-} from "../../../api";
+import { getConversationOrderContext, getMe, listConversationTags, type ConversationDetail } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -28,12 +22,11 @@ import {
   usePerms,
 } from "../../../shared/khung";
 import { customerPhone } from "../../../shared/newOrder";
-import type { CustomerCard } from "../pendingApi";
 import { canOnPage } from "../conversation/conversationRules";
 import { detailQuery, refreshConversation } from "../conversation/messageWrites";
 import { useTagWrite } from "../tagWrite";
 import { AddressFromMessage } from "./AddressFromMessage";
-import { cardKey, orderContextKey } from "./keys";
+import { cardQuery, orderContextKey } from "./keys";
 import { orderDrafts, type SavedOrder } from "./orderDrafts";
 
 const TAG_ORDERED = "Đã lên đơn";
@@ -51,11 +44,7 @@ export function OrderTab({ conversationId }: { conversationId: string }) {
     meta: { realtimeEntity: conversationId },
   });
   // SĐT của khách cho người không xem được hồ sơ khách; lỗi thì ô SĐT để trống.
-  const card = useQuery({
-    queryKey: cardKey(conversationId),
-    queryFn: (): Promise<CustomerCard> => unwrap(getConversationCustomerCard({ path: { id: conversationId } })),
-    meta: { realtimeEntity: conversationId },
-  });
+  const card = useQuery(cardQuery(conversationId));
 
   const c = context.data;
   const d = detail.data;

@@ -38,7 +38,7 @@ export { useColumns } from "./useColumns";
 export { ColumnHead, ColumnRows, ColumnTable, PickAll, columnHeads } from "./ColumnHead";
 export type { Columns } from "./useColumns";
 /** Popup: đầu có biểu tượng, thân cuộn, chân nút. Không tự ghép Dialog ở màn. */
-export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup";
+export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup";
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 /** Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu. */

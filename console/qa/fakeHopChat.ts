@@ -131,6 +131,17 @@ function make(i: number, now: number): Row {
   return { c, phone: `09${String(10_000_000 + ((i * 7_654_321) % 89_999_999))}` };
 }
 
+/** Các ca "tên=giá trị" của trang chọn ca. */
+const modes = <M extends string>(name: string, values: readonly M[], set: (m: M) => void) =>
+  Object.fromEntries(
+    values.map((m) => [
+      `${name}=${m}`,
+      () => {
+        set(m);
+      },
+    ]),
+  );
+
 const state = {
   rows: [] as Row[],
   noPages: false,
@@ -313,14 +324,9 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
   "bl=xoa": () => {
     messages.removeComment();
   },
-  ...Object.fromEntries(
-    (["tot", "cham", "loi"] as const).map((m) => [
-      `the=${m}`,
-      () => {
-        side.setMode(m);
-      },
-    ]),
-  ),
+  ...modes("the", ["tot", "cham", "loi"] as const, (m) => {
+    side.setMode(m);
+  }),
   ...Object.fromEntries(
     Object.entries({
       "quyen=du": [],
@@ -358,14 +364,9 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
       },
     ]),
   ),
-  ...Object.fromEntries(
-    (["tot", "cham", "loi", "tu-choi", "chua-ro", "dut"] as const).map((m) => [
-      `gui=${m}`,
-      () => {
-        messages.setMode(m);
-      },
-    ]),
-  ),
+  ...modes("gui", ["tot", "cham", "loi", "tu-choi", "chua-ro", "dut"] as const, (m) => {
+    messages.setMode(m);
+  }),
   "ban=xem": () => {
     messages.setColleague("viewing");
   },
@@ -522,6 +523,16 @@ const SIDE_PANEL =
   /^\/api\/v1\/(conversations\/[^/]+\/(customer-card|reminders|order-context)|(me\/)?reminders(\/[^/]+\/done)?$|customers\/0195f3b2-0085-)/u;
 
 /** Trả lời nếu là đường của Hộp chat; đường khác thì false. */
+/** Đọc thân yêu cầu dạng JSON. */
+function readJson(req: IncomingMessage, use: (body: Record<string, unknown>) => void) {
+  const chunks: Buffer[] = [];
+  req.on("data", (c: Buffer) => chunks.push(c));
+  req.on("end", () => {
+    const raw = Buffer.concat(chunks).toString("utf8");
+    use(raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>));
+  });
+}
+
 export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
   if (url.pathname === "/api/v1/gia/hop-chat") {
     ACTIONS[url.search.slice(1)]?.();
@@ -552,21 +563,13 @@ export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL):
   };
   // Đường của khung phải (thẻ khách, SĐT, cuộc gọi, nhắc việc) xử lý ở fakeKhungPhai.ts.
   if (SIDE_PANEL.test(url.pathname)) {
-    const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => chunks.push(c));
-    req.on("end", () => {
-      const raw = Buffer.concat(chunks).toString("utf8");
-      const b = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
+    readJson(req, (b) => {
       send(side.answer(method, url, b, idem) ?? { status: 404, body: { error: "not_found", request_id: "gia" } });
     });
     return true;
   }
   if (/^\/api\/v1\/(reply-templates|conversation-tags)/u.test(url.pathname)) {
-    const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => chunks.push(c));
-    req.on("end", () => {
-      const raw = Buffer.concat(chunks).toString("utf8");
-      const b = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
+    readJson(req, (b) => {
       send(templates.answer(method, url, b, idem) ?? { status: 404, body: { error: "not_found", request_id: "gia" } });
     });
     return true;
@@ -577,11 +580,7 @@ export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL):
     return true;
   }
   if (url.pathname.startsWith("/api/v1/channels/") && method !== "GET") {
-    const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => chunks.push(c));
-    req.on("end", () => {
-      const raw = Buffer.concat(chunks).toString("utf8");
-      const b = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
+    readJson(req, (b) => {
       send(
         channels.answer(method, url.pathname, b, idem) ?? {
           status: 404,

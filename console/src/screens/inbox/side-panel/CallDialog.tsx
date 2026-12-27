@@ -10,12 +10,12 @@ import { useNow } from "../../../app/useNow";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Textarea } from "@/components/ui/textarea";
 import { DateTimeField, Popup, PopupBody, PopupError, PopupFooter } from "../../../shared/khung";
 import { idem } from "../conversation/messageWrites";
 import { callBody, callTimeError, reminderDays } from "./infoRules";
 import { callsKey, remindersKey } from "./keys";
 import { CALL_OUTCOMES, CALL_OUTCOME_TEXT } from "./labels";
+import { NoteField } from "./NoteField";
 
 export function CallDialog({
   customerId,
@@ -91,20 +91,18 @@ export function CallDialog({
             {error !== null && <FieldError>{error}</FieldError>}
           </Field>
         )}
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor="goi-ghi-chu">Ghi chú</FieldLabel>
-          <Textarea
-            id="goi-ghi-chu"
-            maxLength={1000}
-            placeholder="VD: Khách hẹn chiều mai lấy hàng"
-            disabled={write.pending}
-            value={note}
-            onChange={(e) => {
-              setNote(e.target.value);
-              change();
-            }}
-          />
-        </Field>
+        <NoteField
+          id="goi-ghi-chu"
+          label="Ghi chú"
+          max={1000}
+          placeholder="VD: Khách hẹn chiều mai lấy hàng"
+          disabled={write.pending}
+          value={note}
+          onChange={(v) => {
+            setNote(v);
+            change();
+          }}
+        />
         {write.message !== null && <PopupError>{write.message}</PopupError>}
       </PopupBody>
       <PopupFooter

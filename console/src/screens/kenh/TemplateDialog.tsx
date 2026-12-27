@@ -20,6 +20,7 @@ import {
   PopupBody,
   PopupError,
   PopupFooter,
+  PopupReload,
   isConflict,
 } from "../../shared/khung";
 import { templatesKey, useChannels, useTemplates } from "./TemplateTable";
@@ -280,16 +281,7 @@ export function TemplateDialog({
         <LockedItems items={["Ảnh đính kèm"]} />
         {write.message !== null && !duplicate && <PopupError>{write.message}</PopupError>}
         {conflict && (
-          <Button
-            variant="outline"
-            className="self-start"
-            onClick={() => {
-              void qc.invalidateQueries({ queryKey: templatesKey });
-              onClose();
-            }}
-          >
-            Tải lại
-          </Button>
+          <PopupReload onReload={() => void qc.invalidateQueries({ queryKey: templatesKey })} onClose={onClose} />
         )}
       </PopupBody>
       <PopupFooter confirm="Lưu" busy={pending} disabled={conflict} onCancel={onClose} onConfirm={() => void save()} />

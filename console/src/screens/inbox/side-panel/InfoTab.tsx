@@ -5,13 +5,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { AlarmClock, Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
-import {
-  completeReminder,
-  getConversationCustomerCard,
-  getMe,
-  listMyReminders,
-  type ConversationDetail,
-} from "../../../api";
+import { completeReminder, getMe, listMyReminders, type ConversationDetail } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
@@ -35,18 +29,14 @@ import { detailQuery, idem } from "../conversation/messageWrites";
 import { TagMenu, useTagToggle } from "../TagMenu";
 import { AssignPopover } from "./AssignPopover";
 import { myReminders, orderChip } from "./infoRules";
-import { cardKey, remindersKey } from "./keys";
+import { cardQuery, remindersKey } from "./keys";
 import { ReminderDialog } from "./ReminderDialog";
 import { Block, CustomerSection } from "./CustomerSection";
 
 export function InfoTab({ conversationId }: { conversationId: string }) {
   const detail = useQuery(detailQuery(conversationId));
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
-  const card = useQuery({
-    queryKey: cardKey(conversationId),
-    queryFn: (): Promise<CustomerCard> => unwrap(getConversationCustomerCard({ path: { id: conversationId } })),
-    meta: { realtimeEntity: conversationId },
-  });
+  const card = useQuery(cardQuery(conversationId));
   const [sp, setSp] = useSearchParams();
 
   const d = detail.data;

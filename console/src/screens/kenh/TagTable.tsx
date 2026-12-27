@@ -28,6 +28,7 @@ import {
   PopupBody,
   PopupError,
   PopupFooter,
+  PopupReload,
   TAG_COLORS,
   TagChip,
   isConflict,
@@ -278,18 +279,7 @@ function TagDialog({
           </RadioGroup>
         </div>
         {write.message !== null && !duplicate && <PopupError>{write.message}</PopupError>}
-        {conflict && (
-          <Button
-            variant="outline"
-            className="self-start"
-            onClick={() => {
-              void reload();
-              onClose();
-            }}
-          >
-            Tải lại
-          </Button>
-        )}
+        {conflict && <PopupReload onReload={() => void reload()} onClose={onClose} />}
       </PopupBody>
       <PopupFooter confirm="Lưu" busy={pending} disabled={conflict} onCancel={onClose} onConfirm={() => void save()} />
     </Popup>

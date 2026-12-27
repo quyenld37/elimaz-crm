@@ -22,7 +22,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
-  ColumnHead,
   ColumnMenu,
   ColumnRows,
   ColumnTable,
@@ -30,6 +29,7 @@ import {
   ListPending,
   LockedItems,
   PageHeader,
+  columnHeads,
   failToast,
   useColumns,
 } from "../../shared/khung";
@@ -271,15 +271,7 @@ export function ChannelList() {
               <p className="mr-auto text-small text-muted-foreground tabular-nums">{pages.length} trang</p>
               <ColumnMenu c={columns} />
             </div>
-            <ColumnTable
-              measure={columns.measure}
-              width={columns.total}
-              head={columns.shown.map((col) => (
-                <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
-                  {col.label}
-                </ColumnHead>
-              ))}
-            >
+            <ColumnTable measure={columns.measure} width={columns.total} head={columnHeads(columns.shown, ALIGN)}>
               <ColumnRows rows={pages} shown={columns.shown} align={ALIGN} cell={cell} onRow={open} />
             </ColumnTable>
           </>

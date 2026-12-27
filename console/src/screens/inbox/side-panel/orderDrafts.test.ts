@@ -14,6 +14,15 @@ const type = (d: ReturnType<typeof open>, id: string, content: object) => {
   d.setDirty(id, true);
 };
 
+/** A đang lưu đơn. */
+const savingA = () => {
+  const d = open();
+  type(d, "A", { of: "A" });
+  const { box } = d.get("A");
+  expect(d.start("A")).toBe(true);
+  return { d, box };
+};
+
 describe("đơn đang soạn theo từng hội thoại", () => {
   it("gõ dở ở A, sang B, về A: A còn nguyên, B là form trống", () => {
     const d = open();
@@ -32,10 +41,7 @@ describe("đơn đang soạn theo từng hội thoại", () => {
   });
 
   it("lưu xong chậm ở A lúc đang gõ ở B: chỉ bản của A hết, B còn nguyên", () => {
-    const d = open();
-    type(d, "A", { of: "A" });
-    const { box } = d.get("A");
-    expect(d.start("A")).toBe(true);
+    const { d, box } = savingA();
     type(d, "B", { of: "B" });
     d.saved("A", box, { id: "o1", code: "DH1" });
     d.end("A", box, null);
@@ -46,10 +52,7 @@ describe("đơn đang soạn theo từng hội thoại", () => {
   });
 
   it("đang lưu thì không bắt đầu lưu lần hai; lỗi thì giữ nguyên bản dở và lỗi", () => {
-    const d = open();
-    type(d, "A", { of: "A" });
-    const { box } = d.get("A");
-    expect(d.start("A")).toBe(true);
+    const { d, box } = savingA();
     expect(d.start("A")).toBe(false);
     expect(d.start("B")).toBe(true);
     d.end("A", box, "mất mạng");

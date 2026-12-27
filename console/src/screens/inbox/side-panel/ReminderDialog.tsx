@@ -8,12 +8,12 @@ import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { useNow } from "../../../app/useNow";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Textarea } from "@/components/ui/textarea";
 import { DateTimeField, Popup, PopupBody, PopupError, PopupFooter } from "../../../shared/khung";
 import { idem } from "../conversation/messageWrites";
 import { reminderDays, timeError } from "./infoRules";
 import { remindersKey } from "./keys";
 import { localInputToIso } from "./labels";
+import { NoteField } from "./NoteField";
 
 export function ReminderDialog({
   conversationId,
@@ -67,20 +67,18 @@ export function ReminderDialog({
           />
           {error !== null && <FieldError>{error}</FieldError>}
         </Field>
-        <Field className="gap-1.5">
-          <FieldLabel htmlFor="nhac-viec">Việc cần làm</FieldLabel>
-          <Textarea
-            id="nhac-viec"
-            maxLength={500}
-            placeholder="VD: Nhắn khách khi hàng về"
-            disabled={write.pending}
-            value={note}
-            onChange={(e) => {
-              setNote(e.target.value);
-              write.reset();
-            }}
-          />
-        </Field>
+        <NoteField
+          id="nhac-viec"
+          label="Việc cần làm"
+          max={500}
+          placeholder="VD: Nhắn khách khi hàng về"
+          disabled={write.pending}
+          value={note}
+          onChange={(v) => {
+            setNote(v);
+            write.reset();
+          }}
+        />
         {write.message !== null && <PopupError>{write.message}</PopupError>}
       </PopupBody>
       <PopupFooter confirm="Lưu" busy={write.pending} onCancel={onClose} onConfirm={() => void save()} />

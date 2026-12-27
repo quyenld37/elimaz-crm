@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, UserRound } from "lucide-react";
-import { getConversationCustomerCard, listChannelAccounts } from "../../api";
+import { listChannelAccounts } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,7 @@ import { ConversationList } from "./ConversationList";
 import { hasFilterParams, readFilters, writeFilters, type InboxFilters } from "./inboxRules";
 import { platformsOf, readDefaultPlatform, writeDefaultPlatform, type PlatformChoice } from "./platform";
 import { readSavedFilters, saveFilters } from "./prefs";
-import type { CustomerCard } from "./pendingApi";
-import { cardKey } from "./side-panel/keys";
+import { cardQuery } from "./side-panel/keys";
 import { orderDrafts } from "./side-panel/orderDrafts";
 import { SidePanel } from "./side-panel/SidePanel";
 
@@ -135,10 +134,8 @@ function OpenOrder({ conversationId }: { conversationId: string | undefined }) {
   const canOrder = usePerms().can(PERM.orderRead);
   // Bản đệm của tab Thông tin: để sang đơn trước, đơn sau của khách.
   const card = useQuery({
-    queryKey: cardKey(conversationId ?? ""),
-    queryFn: (): Promise<CustomerCard> => unwrap(getConversationCustomerCard({ path: { id: conversationId ?? "" } })),
+    ...cardQuery(conversationId ?? ""),
     enabled: canOrder && sp.has("don") && conversationId !== undefined,
-    meta: { realtimeEntity: conversationId ?? "" },
   }).data;
   const Peek = orderSlots()?.Peek;
   if (!canOrder || Peek === undefined) return null;
