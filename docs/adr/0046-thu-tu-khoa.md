@@ -138,7 +138,9 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
 - `affiliate` (Task 289, 293): duyệt và kích hoạt lại CTV lấy `pg_advisory_xact_lock` theo tenant
   (`queries/affiliate/affiliates.sql` `LockActivation`) **trước mọi khóa dòng** rồi đếm số CTV đang hoạt động (giới hạn
   giai đoạn thử). Xử lý đơn (`Writer.SyncOrder`) lấy khóa theo đơn (`LockOrder`) trước mọi khóa dòng nhóm 12: sự kiện
-  đơn và nhân viên đổi ghi nhận của cùng một đơn chạy lần lượt. Không đường nào giữ cả hai khóa.
+  đơn và nhân viên đổi ghi nhận của cùng một đơn chạy lần lượt. Duyệt hồ sơ nhận tiền (`Writer.VerifyProfile`, CTV-9) lấy
+  `pg_advisory_xact_lock` theo tenant (`queries/affiliate/identity.sql` `LockIdentity`) trước khi khóa dòng CTV, để hai hồ
+  sơ cùng CCCD duyệt song song không cùng qua. Không đường nào giữ hai trong ba khóa này.
 
 ## Luật cho mốc sau (Q-X4, C14)
 

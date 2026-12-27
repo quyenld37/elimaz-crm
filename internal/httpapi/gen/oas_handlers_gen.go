@@ -9576,7 +9576,9 @@ func (s *Server) handleCreateReplyTemplateRequest(args [0]string, argsEscaped bo
 //
 // Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
 // đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
-// không tạo phiếu.
+// không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu
+// khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409
+// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/returns
 func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -46757,7 +46759,9 @@ func (s *Server) handleVerifyAffiliateIdentityRequest(args [1]string, argsEscape
 
 // handleVerifyAffiliatePayoutProfileRequest handles verifyAffiliatePayoutProfile operation.
 //
-// Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do).
+// Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng,
+// hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode,
+// debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
 //
 // POST /api/v1/affiliates/{id}/payout-profile/verify
 func (s *Server) handleVerifyAffiliatePayoutProfileRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

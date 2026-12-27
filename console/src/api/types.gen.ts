@@ -23,9 +23,15 @@ export type Error = {
      */
     ownerId?: string;
     /**
-     * Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
+     * Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT; ở duplicate_identity — hồ sơ đang dùng CCCD đó (CTV-9)
      */
     affiliateId?: string;
+    /**
+     * Chỉ có ở duplicate_identity — mã CTV đang dùng CCCD đó; vắng khi CTV đó chưa được cấp mã (CTV-9)
+     */
+    affiliateCode?: string;
+    debtAmount?: Money;
+    paidCommissionAmount?: Money;
     /**
      * Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước
      */
@@ -9910,6 +9916,18 @@ export type StaffPayoutProfile = {
      */
     verifiedBy?: string;
     verifiedByName?: string;
+    /**
+     * CTV khác đang dùng cùng ngân hàng và số tài khoản, để nhân viên xem lại; không chặn duyệt. Không có khi không trùng (CTV-9).
+     */
+    sharedBank?: Array<SharedBankAffiliate>;
+};
+
+export type SharedBankAffiliate = {
+    affiliateId: string;
+    /**
+     * Không có khi CTV chưa được cấp mã.
+     */
+    affiliateCode?: string;
 };
 
 export type FullPayoutProfile = MaskedPayoutProfile & {
@@ -9935,6 +9953,10 @@ export type LedgerEntry = {
     id: string;
     kind: 'accrual' | 'approve' | 'reversal' | 'clawback' | 'adjustment' | 'payout';
     reason: string;
+    /**
+     * Vì sao trừ hoa hồng, chỉ có ở reversal, clawback. Không có khi hoa hồng đã được tính lại sau bút toán này nên không còn biết chắc lý do (CTV-9).
+     */
+    reasonCode?: 'order_cancelled' | 'returned_before_delivery' | 'fully_returned' | 'partially_returned' | 'delivery_reversed' | 'attribution_rejected' | 'attribution_changed' | 'line_removed';
     actorType: string;
     actorName?: string;
     createdAt: string;

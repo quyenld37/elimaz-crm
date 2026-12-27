@@ -62,6 +62,8 @@ var (
 	ErrKeysMissing        = errors.New("affiliate: chưa cấu hình FIELD_ENC_KEYS")
 	ErrDefaultRuleNeeded  = errors.New("affiliate: chương trình đang chạy cần quy tắc mặc định")
 	ErrProfileUnverified  = errors.New("affiliate: hồ sơ nhận tiền đã đổi, chưa duyệt lại")
+	ErrDuplicateIdentity  = errors.New("affiliate: CCCD đã dùng ở hồ sơ CTV khác")
+	ErrCommissionPaid     = errors.New("affiliate: đơn đã chi hoa hồng")
 	ErrAmountOverflow     = calc.ErrAmountOverflow
 )
 
@@ -72,6 +74,27 @@ func (e *PhoneTakenError) Error() string { return ErrPhoneTaken.Error() }
 
 // Is cho errors.Is(err, ErrPhoneTaken).
 func (e *PhoneTakenError) Is(target error) bool { return target == ErrPhoneTaken }
+
+// DuplicateIdentityError là chi tiết của ErrDuplicateIdentity: hồ sơ đang dùng CCCD đó (Code rỗng: chưa được cấp mã), Debt
+// là số CTV đã đóng còn nợ shop. Không mang số giấy tờ.
+type DuplicateIdentityError struct {
+	AffiliateID uuid.UUID
+	Code        string
+	Debt        int64
+}
+
+func (e *DuplicateIdentityError) Error() string { return ErrDuplicateIdentity.Error() }
+
+// Is cho errors.Is(err, ErrDuplicateIdentity).
+func (e *DuplicateIdentityError) Is(target error) bool { return target == ErrDuplicateIdentity }
+
+// CommissionPaidError là chi tiết của ErrCommissionPaid: Amount là hoa hồng đã chi của đơn, đã trừ phần thu hồi.
+type CommissionPaidError struct{ Amount int64 }
+
+func (e *CommissionPaidError) Error() string { return ErrCommissionPaid.Error() }
+
+// Is cho errors.Is(err, ErrCommissionPaid).
+func (e *CommissionPaidError) Is(target error) bool { return target == ErrCommissionPaid }
 
 // InputError báo trường Field không hợp lệ (không mang giá trị).
 type InputError struct{ Field string }

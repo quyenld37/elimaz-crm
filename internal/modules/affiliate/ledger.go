@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -142,6 +143,48 @@ func (w Writer) Adjust(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, am
 
 // LedgerRow là một bút toán trên màn hình.
 type LedgerRow = store.ListTransfersRow
+
+// Mã lý do của bút toán trừ hoa hồng, thêm vào các lý do hủy của calc (Cancel*).
+const (
+	ReasonPartlyReturned   = "partially_returned"
+	ReasonDeliveryReversed = "delivery_reversed"
+)
+
+// ReasonCode cho biết vì sao bút toán r trừ hoa hồng (reversal, clawback), đọc từ khóa chống trùng của postCommission và lý
+// do hủy hiện tại của hoa hồng. Rỗng: loại bút toán khác, hay hoa hồng đã được tính lại sau bút toán này nên lý do không
+// còn chắc.
+func ReasonCode(r LedgerRow) string {
+	if r.Kind != calc.KindReversal && r.Kind != calc.KindClawback {
+		return ""
+	}
+	key := strings.Split(r.IdempotencyKey, ":") // return:<mã>:<số đã trả>:<lần giao>, undo:<mã>:<lần giao>
+	switch {
+	case len(key) == 4 && key[0] == "return":
+		if key[2] == strconv.Itoa(int(r.CommissionQuantity)) {
+			return calc.CancelAllReturned
+		}
+		return ReasonPartlyReturned
+	case len(key) != 3 || key[0] != "undo" || key[2] != strconv.Itoa(int(r.AccrualSeq)):
+		return ""
+	case r.CommissionStatus == calc.StatusEstimated, r.CancelReason == calc.CancelAllReturned:
+		// Trả hết luôn ghi khóa return; undo kèm lý do đó là đảo giao rồi giao lại với mọi chiếc đã trả.
+		return ReasonDeliveryReversed
+	}
+	return r.CancelReason
+}
+
+// CheckCommissionPaid trả *CommissionPaidError khi đơn orderID còn hoa hồng đã chi cho CTV; chưa chi, hay đã thu hồi hết
+// → nil. Lập phiếu hoàn tiền cho đơn đó làm CTV nợ shop.
+func CheckCommissionPaid(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error {
+	n, err := store.New(tx).PaidCommissionOfOrder(ctx, orderID)
+	if err != nil {
+		return fmt.Errorf("đọc hoa hồng đã chi của đơn: %w", err)
+	}
+	if n > 0 {
+		return &CommissionPaidError{Amount: n}
+	}
+	return nil
+}
 
 // Ledger trả bút toán của CTV (hay của một hoa hồng), mới nhất trước.
 func Ledger(ctx context.Context, tx pgx.Tx, affiliateID, commissionID, before *uuid.UUID, limit int) ([]LedgerRow, error) {

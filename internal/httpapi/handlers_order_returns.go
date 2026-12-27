@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -10,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/affiliate"
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -64,8 +67,12 @@ func (h *handler) orderWriteAsDefaultSeller(ctx context.Context, status int, ref
 	})
 }
 
-// isReturnRefusal: lỗi nghiệp vụ của order, inventory (đã ánh xạ ở errors.go) và lỗi của lần tạo đơn thay thế.
+// isReturnRefusal: lỗi nghiệp vụ của order, inventory (đã ánh xạ ở errors.go), lỗi của lần tạo đơn thay thế và đơn đã chi
+// hoa hồng (paidCommissionAllowed).
 func isReturnRefusal(err error) bool {
+	if errors.Is(err, affiliate.ErrCommissionPaid) {
+		return true
+	}
 	if _, _, ok := orderError(err); ok {
 		return true
 	}
@@ -78,7 +85,7 @@ func isReturnRefusal(err error) bool {
 // CreateReturn (POST /api/v1/orders/{id}/returns, order.return): phiếu khách trả theo dòng, hoặc đổi hàng kèm đơn thay
 // thế (cùng transaction, giữ hàng của đơn mới) → 201 phiếu requested; chưa đổi tồn. Phiếu khách trả sinh đơn trả hàng. Audit order.return.create. Đổi hàng
 // còn cần order.create ở kho của đơn gốc (Task 436, B-06; docs/quyen.md), giảm dòng ở đơn thay thế cần order.discount
-// (PQ-1) → không thì 403, không lưu theo khóa.
+// (PQ-1) → không thì 403, không lưu theo khóa. Đơn đã chi hoa hồng: xem paidCommissionAllowed.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateReturn(ctx context.Context, req *gen.CreateReturnRequest, params gen.CreateReturnParams) (gen.CreateReturnRes, error) {
@@ -106,12 +113,38 @@ func (h *handler) CreateReturn(ctx context.Context, req *gen.CreateReturnRequest
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order
 		}
+		if err := paidCommissionAllowed(ctx, tx, u, seller, r); err != nil {
+			return nil, err
+		}
 		return returnOut(r), h.audit(ctx, tx, u, "order.return.create", "return", r.ID, nil, returnAudit(r))
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out.(*gen.Return), nil //nolint:forcetypeassert // fn trên trả *gen.Return
+}
+
+// paidCommissionAllowed chặn người không phải Chủ shop lập phiếu r làm shop hoàn tiền cho đơn đã chi hoa hồng (CTV-9): phiếu
+// khách trả, và phiếu đổi mà shop phải trả lại tiền chênh → *affiliate.CommissionPaidError (409, kèm số tiền). Gọi sau
+// CreateReturn trong cùng transaction: đơn đã khóa, số tiền là số thật của phiếu và đơn thay thế; lỗi thì lùi cả phiếu.
+func paidCommissionAllowed(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller uuid.UUID, r order.Return) error {
+	owner, err := identity.IsOwner(ctx, tx, u)
+	if err != nil || owner {
+		return err //nolint:wrapcheck // identity đã bọc
+	}
+	if r.Kind == order.ReturnExchange {
+		if r.ReplacementOrderID == nil {
+			return fmt.Errorf("phiếu đổi %s không có đơn thay thế", r.ID)
+		}
+		repl, err := order.Get(ctx, tx, seller, *r.ReplacementOrderID)
+		if err != nil {
+			return fmt.Errorf("đọc đơn thay thế: %w", err)
+		}
+		if cash.ExchangeRefundDue(r.RefundAmount, repl.GrandTotal) == 0 {
+			return nil
+		}
+	}
+	return affiliate.CheckCommissionPaid(ctx, tx, r.OrderID) //nolint:wrapcheck // affiliate đã bọc
 }
 
 // exchangeWarehouseAllowed kiểm người gọi u có order.create ở kho giữ hàng của đơn thay thế — kho của đơn gốc orderID

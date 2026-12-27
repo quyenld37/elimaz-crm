@@ -4415,7 +4415,9 @@ paths:
       summary: 'Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)'
       description: >-
         Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần
-        thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu.
+        thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập
+        được phiếu khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409 affiliate_commission_paid kèm
+        paidCommissionAmount (CTV-9).
       x-permission: order.return
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -12094,6 +12096,9 @@ paths:
     post:
       operationId: verifyAffiliatePayoutProfile
       summary: Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do)
+      description: >-
+        Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng, hay đã đóng mà còn nợ → 409
+        duplicate_identity kèm affiliateId, affiliateCode, debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
       x-permission: affiliate.payout.approve
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -14159,6 +14164,8 @@ components:
         - policy_incomplete
         - default_rule_needed
         - profile_unverified
+        - duplicate_identity
+        - affiliate_commission_paid
       properties:
         error:
           type: string
@@ -14180,7 +14187,16 @@ components:
         affiliateId:
           type: string
           format: uuid
-          description: Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
+          description: Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT; ở duplicate_identity — hồ sơ đang dùng CCCD đó (CTV-9)
+        affiliateCode:
+          type: string
+          description: Chỉ có ở duplicate_identity — mã CTV đang dùng CCCD đó; vắng khi CTV đó chưa được cấp mã (CTV-9)
+        debtAmount:
+          # Chỉ có ở duplicate_identity khi CTV trùng CCCD đã đóng mà còn nợ — số còn nợ (CTV-9)
+          $ref: "#/components/schemas/Money"
+        paidCommissionAmount:
+          # Chỉ có ở affiliate_commission_paid — hoa hồng đã chi của đơn, đã trừ phần thu hồi (CTV-9)
+          $ref: "#/components/schemas/Money"
         blockingMergeId:
           type: string
           format: uuid
@@ -30483,6 +30499,21 @@ components:
           description: Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
         verifiedByName:
           type: string
+        sharedBank:
+          type: array
+          description: CTV khác đang dùng cùng ngân hàng và số tài khoản, để nhân viên xem lại; không chặn duyệt. Không có khi không trùng (CTV-9).
+          items:
+            $ref: "#/components/schemas/SharedBankAffiliate"
+    SharedBankAffiliate:
+      type: object
+      required: [affiliateId]
+      properties:
+        affiliateId:
+          type: string
+          format: uuid
+        affiliateCode:
+          type: string
+          description: Không có khi CTV chưa được cấp mã.
     FullPayoutProfile:
       allOf:
         - $ref: "#/components/schemas/MaskedPayoutProfile"
@@ -30531,6 +30562,10 @@ components:
           enum: [accrual, approve, reversal, clawback, adjustment, payout]
         reason:
           type: string
+        reasonCode:
+          type: string
+          enum: [order_cancelled, returned_before_delivery, fully_returned, partially_returned, delivery_reversed, attribution_rejected, attribution_changed, line_removed]
+          description: Vì sao trừ hoa hồng, chỉ có ở reversal, clawback. Không có khi hoa hồng đã được tính lại sau bút toán này nên không còn biết chắc lý do (CTV-9).
         actorType:
           type: string
         actorName:

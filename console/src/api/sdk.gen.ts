@@ -4067,7 +4067,7 @@ export const resolveOrderDuplicate = <ThrowOnError extends boolean = false>(
 /**
  * Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)
  *
- * Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu.
+ * Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
  */
 export const createReturn = <ThrowOnError extends boolean = false>(
   options: Options<CreateReturnData, ThrowOnError>,
@@ -8725,6 +8725,8 @@ export const revealAffiliatePayoutProfile = <ThrowOnError extends boolean = fals
 
 /**
  * Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do)
+ *
+ * Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng, hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode, debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
  */
 export const verifyAffiliatePayoutProfile = <ThrowOnError extends boolean = false>(
   options: Options<VerifyAffiliatePayoutProfileData, ThrowOnError>,

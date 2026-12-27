@@ -44,3 +44,15 @@ func TestExchangeSplitEdges(t *testing.T) {
 		t.Errorf("surplus(177.049, 150.000) = %d", got)
 	}
 }
+
+// Tiền chênh lúc lập phiếu đổi (đơn thay thế chưa thu gì): chỉ có khi món mới rẻ hơn món trả.
+func TestSurplusAtCreate(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ refund, grand, want int64 }{
+		{250000, 250000, 0}, {250000, 300000, 0}, {250000, 180000, 70000}, {250000, 249999, 1}, {250000, 0, 250000}, {0, 100000, 0}, {0, 0, 0},
+	} {
+		if got := SurplusAtCreate(c.refund, c.grand); got != c.want {
+			t.Errorf("hoàn %d, đơn mới %d: %d, muốn %d", c.refund, c.grand, got, c.want)
+		}
+	}
+}

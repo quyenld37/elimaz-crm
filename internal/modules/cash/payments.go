@@ -63,6 +63,12 @@ func ExchangeCreditPending(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (b
 	return refunds.CreditPending(ctx, tx, orderID) //nolint:wrapcheck // refunds đã bọc
 }
 
+// ExchangeRefundDue là số tiền chênh shop phải trả lại khách của phiếu đổi vừa lập: tiền hoàn món trả refund trừ phần cấn vào
+// đơn thay thế có tổng replacementTotal; đổi ngang hay khách bù thêm → 0.
+func ExchangeRefundDue(refund, replacementTotal int64) int64 {
+	return refunds.SurplusAtCreate(refund, replacementTotal)
+}
+
 // RecordExchangeCreditSkip ghi dấu "gửi không cấn trừ có chủ ý" (Task 614) khi nhân viên gửi hãng đơn đổi orderID với
 // skipExchangeCredit: gọi trong tx của createShipment, sau Ship (vận đơn shipmentID đã gắn, đơn đã khóa). Chỉ ghi khi
 // đơn còn phải cấn trừ (luật ExchangeCreditPending) và shipmentID là vận đơn hiện hành; true khi dấu có. Consumer
