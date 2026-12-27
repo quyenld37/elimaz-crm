@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -76,6 +77,27 @@ func (s *Staff) User(t testing.TB, tenantID uuid.UUID, email, status string) uui
 			tenantID, email, email, status).Scan(&id)
 	})
 	return id
+}
+
+// Login đặt tên đăng nhập (kèm dòng định tuyến staff_username) và chuỗi băm mật khẩu cho user (ADR-53). hash rỗng: có tên
+// mà chưa đặt mật khẩu.
+func (s *Staff) Login(t testing.TB, tenantID, userID uuid.UUID, username, hash string) {
+	t.Helper()
+	ctx := t.Context()
+	s.Exec(t, tenantID, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT platform.put_tenant_route('staff_username', $1)", username); err != nil {
+			return fmt.Errorf("ghi tuyến tên đăng nhập: %w", err)
+		}
+		if _, err := tx.Exec(ctx, "UPDATE identity.users SET username = $2 WHERE id = $1", userID, username); err != nil {
+			return fmt.Errorf("đặt tên đăng nhập: %w", err)
+		}
+		if hash == "" {
+			return nil
+		}
+		_, err := tx.Exec(ctx, "INSERT INTO identity.user_credentials (tenant_id, user_id, password_hash) VALUES ($1, $2, $3)",
+			tenantID, userID, hash)
+		return err //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
+	})
 }
 
 // Grant cộng các quyền perms vào quyền riêng của user (identity.staff_access, ADR-50). Phạm vi "warehouse", "page" (scopeID)
@@ -192,6 +214,15 @@ func (s *Staff) SetStatus(t testing.TB, tenantID, userID uuid.UUID, status strin
 		_, err := tx.Exec(t.Context(), "UPDATE identity.users SET status = $2 WHERE id = $1", userID, status)
 		return err //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
 	})
+}
+
+// SessionSeen trả last_seen_at của phiên đăng nhập duy nhất trong tenant.
+func (s *Staff) SessionSeen(t testing.TB, tenantID uuid.UUID) (at time.Time) {
+	t.Helper()
+	s.Exec(t, tenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), "SELECT last_seen_at FROM identity.user_sessions").Scan(&at)
+	})
+	return at.UTC()
 }
 
 // Exec chạy fn bằng chủ bảng trong ngữ cảnh tenant; lỗi làm test đỏ.

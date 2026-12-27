@@ -114,6 +114,41 @@ func TestRuleSpool(t *testing.T) {
 	wantKey(t, keys, "spool", false)
 }
 
+// Ngưỡng cảnh báo dò mật khẩu (ADR-53 quyết định 12).
+func TestLoginAlerts(t *testing.T) {
+	for _, c := range []struct {
+		failed, locked, full int64
+		want                 []string
+	}{
+		{49, 0, 0, nil},
+		{5, 1, 0, []string{"login-locked normal"}},
+		{10, 2, 0, []string{"login-locked normal"}},
+		{15, 3, 0, []string{"login-attack urgent"}},
+		{50, 0, 0, []string{"login-attack urgent"}},
+		{0, 0, 1, []string{"login-table-full urgent"}},
+	} {
+		if got := observability.LoginAlerts(c.failed, c.locked, c.full); !slices.Equal(got, c.want) {
+			t.Errorf("%+v: %v", c, got)
+		}
+	}
+}
+
+// Cộng mọi tiến trình trong 10 phút; cũ hơn thì thôi.
+func TestRuleLoginAttack(t *testing.T) {
+	now := time.Now()
+	e := newEnv(t)
+	fresh(t, e)
+	e.metric(t, now.Add(-9*time.Minute), "api@a", "login_failed", "", 30)
+	e.metric(t, now.Add(-30*time.Minute), "api@a", "login_failed", "", 30)
+	e.metric(t, now, "api@b", "login_locked", "", 1)
+	keys, _ := check(t, e, observability.RuleOptions{Now: now})
+	wantKey(t, keys, "login-attack", false)
+	wantKey(t, keys, "login-locked", true)
+	e.metric(t, now, "api@b", "login_failed", "", 20)
+	keys, _ = check(t, e, observability.RuleOptions{Now: now})
+	wantKey(t, keys, "login-attack", true)
+}
+
 func TestRuleListenDown(t *testing.T) {
 	now := time.Now()
 	e := newEnv(t)

@@ -255,6 +255,14 @@ type AuthUser struct {
 	ServiceKeyID uuid.UUID
 	// WarehouseIDs là các kho được giao (ADR-50); nil: toàn shop.
 	WarehouseIDs []uuid.UUID
+	// SessionID là phiên đăng nhập bằng mật khẩu của yêu cầu này (ADR-53); uuid.Nil ở chế độ Access.
+	SessionID uuid.UUID
+}
+
+// SameAccess cho biết u và o có cùng quyền và cùng phạm vi kho, Page không (luồng SSE đóng khi quyền đổi).
+func (u AuthUser) SameAccess(o AuthUser) bool {
+	return slices.Equal(u.Grants, o.Grants) && slices.Equal(u.WarehouseIDs, o.WarehouseIDs) &&
+		(u.WarehouseIDs == nil) == (o.WarehouseIDs == nil)
 }
 
 // InWarehouse cho biết kho id có trong phạm vi của u không (toàn shop thì luôn có). Không trả lời u có quyền gì: dùng cùng

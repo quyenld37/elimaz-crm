@@ -1,6 +1,6 @@
 # ADR-18 — Quyền là cặp (quyền, phạm vi); guard toàn cục; chống CSRF; khóa dịch vụ
 
-Trạng thái: đã duyệt (spec 07-adr, 12/11/2026); câu "không dùng cookie để xác thực" chỉ còn đúng cho đường Cloudflare Access (ADR-35)
+Trạng thái: đã duyệt (spec 07-adr, 12/11/2026); câu "không dùng cookie để xác thực" chỉ còn đúng khi `STAFF_AUTH=access`; chế độ `password` dùng cookie phiên, chống gửi lệnh thay bằng `Origin` (ADR-53)
 Ngày: 12/11/2026
 Kiểm bằng: `TestCanTable`, `TestCanProperty` (internal/modules/identity/permissions_test.go); `TestRoutesPublicSetAndPermissions` (tests/arch/routes_test.go); `TestOriginRejectsWrites` (internal/httpapi/middleware_test.go); khóa dịch vụ (M5): `TestCheckServiceKey`, `TestServiceKeyPermissions`, `TestCustomRole_RejectsServiceKeyPermission` (internal/modules/identity/servicekeys_test.go); `TestServiceKeysAPI_CreateListRevoke`, `TestServiceKeyRoute_VerifyAndRevoke` (internal/httpapi/handlers_servicekeys_test.go); `TestServiceKeyAuthSeparatedFromAccess`, `TestOriginOnlyForNonServiceWrites` (internal/httpapi/webroute_test.go); `TestRoutesAuthRules` (tests/arch/routes_test.go)
 

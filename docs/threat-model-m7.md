@@ -4,6 +4,11 @@ Bản đầu viết ở Task M7-01 (số toàn cục 246, 28/11/2026), trước 
 là bước 2 của "Cách làm việc ở mỗi mốc" (spec 08). Task M7-35 (280) hoàn thiện bản này: điền tên hàm test có thật vào
 cột "Test", đổi mỗi dòng **Chưa có** thành tên test hoặc ghi vì sao chấp nhận, rồi soát theo ASVS 5.0.0 (mục cuối).
 
+**Sửa 26/12/2026 (PQ-7, ADR-53, chờ reviewer):** đăng nhập nay là tên đăng nhập và mật khẩu, một lớp, trên chính tên miền CRM. Bỏ
+tên miền riêng, cửa sổ 24 giờ, TOTP, mã khôi phục, mã đặt lại. Mục B1 đến B5 và sơ đồ phần đăng nhập viết lại theo ADR-53; bản cũ
+(Task 248–259, chưa từng code) xem trong lịch sử git. B6, B7 không đổi. Khi `STAFF_AUTH=access` (mặc định) thì B1 đến B5 chưa có hiệu
+lực, dùng `docs/threat-model-m0.md` mục 2.
+
 **Phạm vi:** chỉ phần mới của M7. Ranh giới của M0 (Access, `ingest`, tiến trình → PostgreSQL, `cf-connecting-ip`),
 M1 (kho tệp, đường dẫn ký sẵn, `xlsx`), M2–M6 nằm ở `docs/threat-model-m{0,1,2,3,5,6}.md`; M7 không nhắc lại.
 Tên hàm, bảng, view thật của mốc trước: `docs/khoi-dong/doi-chieu-gia-dinh-m7.md` (Task 245).
@@ -26,28 +31,21 @@ Tên hàm, bảng, view thật của mốc trước: `docs/khoi-dong/doi-chieu-g
 ## Sơ đồ dữ liệu
 
 ```
-                         ┌───────────────── đường chính (M0, không đổi) ─────────────────┐
- Nhân viên ──(Cloudflare Access, hai bước)──▶ crm.<miền> ──▶ crm-api /api/v1/**  (thẻ Access → AuthUser)
-                                                               │  đăng ký mật khẩu, TOTP, mã khôi phục (B2)
-                                                               │  quản trị: danh sách đăng ký, phiên, đặt lại bước hai
+ Người bất kỳ trên internet
+   │
+   ▼
+ Cloudflare (TLS, Cf-Connecting-Ip; KHÔNG Access) ══ Tunnel, máy không mở cổng ══▶ crm-api                     (B1)
+   │
+   ├─ POST /api/v1/auth/login: Origin ─ máy quen? ─ chỗ theo IP (20/10 phút) ─ chỗ băm (≤ 4) ─ tenant_routes(staff_username)
+   │      ─ tính trước một lần thử (5/15 phút) ─ argon2id ─ phiên + cookie __Host-crm_session, __Host-crm_device  (B2, B3)
+   ├─ mọi route nhân viên: cookie ─ HMAC (chưa chạm database) ─ sessionAuth ─ guard ─ chống trùng ─ handler; SSE kiểm lại 10 giây          (B4)
+   └─ /api/v1/web/* : khóa dịch vụ, không đọc cookie (chặn ở crm.; web-api. chỉ cho đường này)                (B1)
                                                                │
- (B1) Người có quyền trên nền tảng triển khai ── đặt DIRECT_LOGIN_UNTIL (≤ 24 giờ) ── deploy lại crm-api
-                                                               │  Recorder → platform.direct_login_windows → cảnh báo gấp
                                                                ▼
- Nhân viên ──(Cloudflare, KHÔNG Access, không đệm,          crm-direct.<miền> ──▶ crm-api  DirectHost (theo Host,
-              giới hạn tần suất /direct/api/login)                                   404 mọi đường khi đóng)
-                                                               │  /direct/api/login, /second-factor, /enroll…  (B3)
-                                                               │     argon2id (≤ 4 cùng lúc) ─ khóa tạm ─ loginlimit IP
-                                                               │  cookie __Host-crm_session → sessionAuth → guard (B4)
-                                                               │  GET/HEAD khác → reverse proxy crm-console
-                                                               ▼
-                                                      PostgreSQL: identity.user_credentials, user_second_factors
-                                                      (secret_enc qua fieldcrypt), user_sessions (sha256 mã phiên),
-                                                      login_attempts (chỉ ghi thêm), idempotency_keys (no-replay:
-                                                      không thân trả lời)
+                                                      PostgreSQL: identity.user_credentials (argon2id),
+                                                      user_sessions, user_devices (sha256), login_attempts (chỉ ghi thêm)
 
- (B5) Quản trị ──▶ resetUserSecondFactor ──▶ mã đặt lại một lần (30 phút) ══ đi NGOÀI hệ thống (gọi điện, gặp) ══▶ nhân viên
-      Máy chủ ──▶ crm identity reset-factor (crm_app, actor system/cli) → stdout → chủ shop; cảnh báo gấp sau commit
+ (B5) Quản lý ──▶ đặt lại mật khẩu, khóa tài khoản ──▶ đóng mọi phiên, xóa máy quen     Máy chủ ──▶ crm identity set-password
 
  (B6) Nhân viên kho ──▶ createUpload (mục đích inventory_count_import | order_fallback_import, ≤ 5 MiB, .xlsx)
          ──▶ kho tệp riêng tư (bucket private) ──▶ worker FileStore.Open + xlsx.Read (giới hạn M1)
@@ -64,77 +62,84 @@ Tên hàm, bảng, view thật của mốc trước: `docs/khoi-dong/doi-chieu-g
 
 **Dữ liệu nhạy cảm mới:**
 
-- Mật khẩu (chỉ dạng băm argon2id), bí mật TOTP (mã hóa bằng `FIELD_ENC_KEYS`), mã khôi phục, mã đặt lại, mã phiên
-  (chỉ `sha256` trong database). Bí mật một lần đi qua câu trả lời HTTP đúng một lần.
+- Mật khẩu (chỉ dạng băm argon2id), mã phiên (chỉ `sha256` trong database; tới trình duyệt chỉ qua `Set-Cookie`). Mã máy quen: như mã phiên.
+- Khóa HMAC của cookie (`SESSION_KEYS`): chỉ ở biến môi trường của `api`; lộ thì mất lớp chặn cookie rác, không vào được CRM.
+- Tên đăng nhập: không bí mật nhưng biết nó là dò và chặn được người đó (B3); không ghi log.
 - Tệp đơn dự phòng: tên, SĐT, địa chỉ người nhận (dữ liệu cá nhân).
 - Sản phẩm chưa mở bán (bí mật kinh doanh tới đêm mở).
 - Nhật ký đăng nhập: IP, giờ (dữ liệu cá nhân của nhân viên).
 
-## (B1) Cửa sổ đường riêng: `DIRECT_LOGIN_UNTIL`, tên miền riêng
+## (B1) Trang CRM không còn Cloudflare Access
 
-| STRIDE | Mối đe dọa | Cách xử lý | Task | Test |
+Cột "Việc" ghi PR làm; test in tên là phải viết (chưa có), test đã có ghi "(có)".
+
+| STRIDE | Mối đe dọa | Cách xử lý | Việc | Test |
 |---|---|---|---|---|
-| T | Người có quyền trên nền tảng (hoặc kẻ chiếm tài khoản nền tảng) đặt `DIRECT_LOGIN_UNTIL` rất xa để mở cửa sau lâu dài | Hạn tính từ lúc tiến trình khởi động; quá 24 giờ → coi như **tắt** (đóng, không mở) và cảnh báo gấp `direct-login-config:too_long` | *248 (M7-03)*, *252 (M7-07)* | `internal/platform/config/directlogin_test.go` (25 giờ → `too_long`), `directhost_test.go` (25 giờ → mọi yêu cầu 404), `rules_directlogin_test.go` |
-| R | Bật đường riêng mà không ai biết | `Recorder` ghi `platform.direct_login_windows` lúc khởi động và mỗi 60 s; luật `CheckRules` báo `urgent` `direct-login-open:<until>` nhắc lại mỗi 30 phút tới khi hết hạn; người được đặt biến do chủ shop nêu tên | *252*, *259 (M7-14)* | `recorder_test.go` (hai tiến trình → 1 dòng), `rules_directlogin_test.go`, `tests/e2e/directlogin_test.go` (khởi động với `UNTIL = now + 2h` → cảnh báo gấp) |
-| S, I | Đường riêng chưa bật vẫn lộ ra ngoài (có trang đăng nhập để dò, có `/health`) — DN06 | Khi đóng: **mọi** method, mọi đường dẫn trên tên miền riêng → 404 giống hệt đường dẫn lạ của tên miền chính (cùng thân trừ `request_id`, cùng tập header); khi mở vẫn không phục vụ `/health/*`; đường dẫn `/direct/` trên tên miền chính → 404 | *252*, *259*, *277 (M7-32)* | `directhost_test.go` (6 đường dẫn mẫu so thân và header), `tests/e2e/directlogin_test.go`, Task 277 Step 2 (từ máy ngoài) |
-| S | Giả `Host` qua `X-Forwarded-Host` để chạm đường riêng từ tên miền chính (hoặc ngược lại) | `DirectHost` chỉ đọc `r.Host` (bỏ cổng, chữ thường), không đọc `X-Forwarded-Host`; đường chính bỏ qua cookie, đường riêng bỏ qua thẻ Access | *252*, *255 (M7-10)* | `directhost_test.go` (`X-Forwarded-Host` → không khớp), `session_auth_test.go` (cookie ở đường chính bị bỏ qua) |
-| I | Cloudflare đệm trang hay câu trả lời có cookie của tên miền riêng | `Cache-Control: no-store` trên mọi câu trả lời của tên miền riêng; tên miền riêng tắt đệm trên Cloudflare | *252*, *277* | `directhost_test.go` (header `no-store`), Task 277 (cấu hình Cloudflare, ghi ở `production-dung-may.md`) |
-| S | Vào thẳng máy gốc, giả `cf-connecting-ip` để né `loginlimit` | Máy chỉ nhận kết nối qua Cloudflare (M0); `loginlimit` dùng cùng cách lấy IP của M0 | M0, *277* | `TestProdCompose_OnlyCloudflareIngress`, `TestClientIP` (M0), Task 277 Step 2 |
+| S | Lộ một mật khẩu là vào được: không còn bước hai | **Nhận** (chủ shop 24/12): giảm bằng B2, B3, cảnh báo, đóng phiên từ xa; bước hai làm đợt sau | PQ-7, PQ-8 | — rủi ro chấp nhận |
+| S | Gửi thẻ Access giả hay cũ ở chế độ `password`, cookie ở chế độ `access` | Mỗi chế độ một cách nhận, chọn lúc dựng máy chủ; loại kia bị bỏ qua | PQ-7 | `TestAuthMode_OnlyOne`, `TestAccessMode_LoginRoutesNotFound` |
+| E | Gọi `login` và route nhân viên qua `web-api.` để vòng qua các lớp ở `crm.`. `Origin` không chặn được: `curl` tự đặt được | `web-api.` chỉ cho đi `/api/v1/web/*`, đường khác 404 ở Cloudflare, **bắt buộc trước khi** gỡ Access; tường lửa theo IP là lớp thêm | PQ-8 | bước RUNBOOK, thử từ ngoài |
+| S | Giả `Cf-Connecting-Ip` để né giới hạn theo IP | Máy chỉ nhận kết nối qua Tunnel, không mở cổng; không đọc `X-Forwarded-For`; thiếu header ở staging, production thì mọi yêu cầu chung một chỗ đếm | PQ-7 | `TestProdCompose_OnlyCloudflareIngress` (có), `TestClientIP_MissingInProduction` |
+| E | Gỡ Access làm `/api/v1/web/*` gọi được từ internet qua `crm.`, vòng qua tường lửa của `web-api.` | Vẫn cần khóa dịch vụ (băm, thu hồi được, giới hạn IP theo khóa); chặn đường này ở `crm.` **trước khi** gỡ | PQ-8 | bước RUNBOOK, thử từ ngoài |
+| I | Gỡ Access nhầm cả Jaeger, công cụ vận hành | Chỉ gỡ ở `crm.` | PQ-8 | bước RUNBOOK, thử từ ngoài |
+| E | Route quên khai quyền nay hở ra internet | Mặc định từ chối; route công khai trong danh sách trắng, chỉ thêm `login`; route ghi `x-authenticated` liệt kê đích danh | PQ-7 | `TestRoutesPublicSetAndPermissions` (có, thêm dòng) |
+| D | Đổi chế độ rồi không ai vào được, hoặc hở lúc lui | Access còn đứng trước tới khi chủ shop đăng nhập thử xong; lui thì dựng Access trước; `access` tự kiểm chữ ký thẻ nên thiếu Access là 401, không hở | PQ-8 | diễn tập hai chiều trên dev |
 
-## (B2) Đăng ký mật khẩu, TOTP, mã khôi phục qua đường chính
+## (B2) Mật khẩu
 
-| STRIDE | Mối đe dọa | Cách xử lý | Task | Test |
+| STRIDE | Mối đe dọa | Cách xử lý | Việc | Test |
 |---|---|---|---|---|
-| S | Mật khẩu đoán được | 12–128 ký tự sau NFC, chặn 10.000 mật khẩu phổ biến (nhúng, không gọi dịch vụ ngoài) và mật khẩu chứa phần trước `@` của email | *250 (M7-05)*, *253 (M7-08)* | `password_test.go` (11/12/129 ký tự, `Password1234`, chứa email), `handlers_me_directlogin_test.go` (422 `password_policy` kèm `reason`) |
-| I | Mật khẩu lộ khi database bị đọc | argon2id `m = 19 MiB, t = 2, p = 1`, muối 16 byte, chuỗi PHC; so bằng `subtle.ConstantTimeCompare`; thông số cũ → băm lại lần đăng nhập đúng kế tiếp | *250* | `password_test.go`, `password_property_test.go` (rapid) |
-| I | Bí mật TOTP, mã khôi phục, mã đặt lại nằm trong `idempotency_keys` (route trả bí mật) | Bốn route khai `x-idempotency: no-replay` (ADR-47): khóa vẫn chống chạy hai lần, `response_body` NULL; gửi lại → 409 `already_processed` | *248*, *253*, *256 (M7-11)* | `routes_test.go` (đúng bốn route `no-replay`), `handlers_me_directlogin_test.go` (`response_body` NULL, không chứa `secret`/mã), `handlers_reset_test.go` |
-| I | Bí mật TOTP lộ khi database hay bản sao lưu bị đọc | `secret_enc` qua `fieldcrypt.Keyring.Seal` với AAD gắn tenant, bảng, cột, dòng; mã khôi phục chỉ `sha256` | *249 (M7-04)*, *251 (M7-06)* | `totp_test.go` (cột `secret_enc` không chứa bí mật dạng byte hay chữ), `recovery_test.go` (database chỉ có `sha256`), `schema_m7_test.go` (CHECK `secret_enc`/`secret_kid`/`secret_hash`) |
-| T | Bấm hai lần tạo hai bộ mã khôi phục (bộ đầu người dùng đã chép thành vô hiệu mà không biết) | Khóa chống trùng `no-replay`: 50 yêu cầu cùng khóa → 1 lần chạy | *253* | `handlers_me_directlogin_test.go` (50 `regenerateMyRecoveryCodes` song song → 1 bộ) |
-| S | Người lấy được phiên đường riêng đổi mật khẩu để chiếm tài khoản | Đổi trên đường riêng phải có `currentPassword` đúng (sai tính vào khóa tạm); đổi mật khẩu thu hồi mọi phiên đường riêng khác (`password_changed`) | *253* | `handlers_me_directlogin_test.go` (`current_password_required`, `failed_count` tăng, 2 phiên `revoked`) |
-| R | Chối đã đặt mật khẩu, đã bật TOTP | Audit `identity.password_set` (`changed_fields = {password}`, không giá trị), `identity.totp_activated` | *253* | `handlers_me_directlogin_test.go` (JSON audit `identity.password_set` không chứa mật khẩu); **(thêm)** `handlers_me_directlogin_test.go`: `confirmMyTotp` đúng → 1 dòng audit `identity.totp_activated`, không chứa bí mật hay mã khôi phục |
-| I | Nhắc đăng ký lộ tên, email nhân viên qua kênh cảnh báo | Văn bản chỉ có số đếm ("N nhân viên chưa đăng ký…") | *253* | `enroll_reminder_test.go` (văn bản không chứa email, tên của dữ liệu thử) |
+| S | Mật khẩu đoán được | 12–128 ký tự sau NFC, chặn loại dễ đoán bằng luật trong mã (toàn số, ít ký tự khác nhau, lặp đoạn, dãy và đường chéo bàn phím, ghép toàn từ quen kể cả đổi `@`, `0`, `1`, `3`, `$`; ADR-53 quyết định 3). **Bỏ sót** chuỗi dài quen thuộc không theo mẫu nào, không chứa tên đăng nhập | PQ-7 | `TestPassword_Policy` |
+| I | Mật khẩu lộ khi database hay bản sao lưu bị đọc | argon2id `m = 19 MiB, t = 2, p = 1`, muối 16 byte, chuỗi PHC; so bằng `subtle.ConstantTimeCompare`; thông số cũ → băm lại lần đăng nhập đúng kế tiếp | PQ-7 | `TestPassword_Policy`, test thuần của chuỗi PHC |
+| D | Chuỗi băm hỏng trong database làm thư viện panic hay xin nhiều bộ nhớ | Kiểm khoảng `m`, `t`, `p`, độ dài trước khi băm; sai thì coi như chưa có mật khẩu | PQ-7 | test thuần của chuỗi PHC |
+| S | Lấy được phiên rồi đổi mật khẩu để chiếm tài khoản | Đổi phải có mật khẩu cũ; đoán sai tính vào giới hạn; đổi xong đóng các phiên khác | PQ-8 | `TestChangePassword_KeepsCurrent` |
+| R | Chối đã đặt mật khẩu | Audit chỉ ghi trường đã đổi, không ghi giá trị | PQ-8 | `TestLogs_NoCredentials` |
 
-## (B3) Đăng nhập trên đường riêng: mật khẩu → bước hai
+## (B3) Đăng nhập
 
-| STRIDE | Mối đe dọa | Cách xử lý | Task | Test |
+| STRIDE | Mối đe dọa | Cách xử lý | Việc | Test |
 |---|---|---|---|---|
-| S | Dò mật khẩu một tài khoản (DN02) | 5 lần sai trong 15 phút → khóa tạm 15 phút; đếm bằng một câu `UPDATE … RETURNING` có điều kiện (không đọc ra Go rồi ghi lại); lần đúng xóa đếm bằng `UPDATE` có điều kiện `locked_until` | *254 (M7-09)* | `login_test.go` (5 sai → lần 6 đúng vẫn 401, +16 phút → 200; **20 goroutine sai cùng lúc → `failed_count = 20`, 1 cảnh báo**), `login_property_test.go` (rapid: không phiên mới trong khoảng khóa) |
-| S | Dò nhiều tài khoản từ một máy (rải mật khẩu) | `loginlimit`: 20 lần thất bại mỗi IP trong 10 phút → 429 `too_many_attempts` 10 phút, kiểm **trước** khi đọc database; Cloudflare giới hạn tần suất `/direct/api/login`; ≥ 3 người bị khóa hoặc ≥ 50 lần sai trong 10 phút → cảnh báo gấp `direct-login-attack` | *254*, *277* | `handlers_directlogin_test.go` (21 lần từ `203.0.113.7` → 429; IP khác → 401), `login_test.go` (3 người bị khóa → 1 cảnh báo `urgent`) |
-| S | Dùng lại mã TOTP vừa nhìn thấy (vai, quay màn hình, phát lại) | Mỗi bước thời gian dùng được một lần: `UPDATE … WHERE last_used_step < $s`, 0 dòng → `ErrCodeReused`; lệch ±1 chu kỳ | *251* | `totp_test.go` (**20 goroutine cùng mã đúng → đúng 1 `nil`**; mã bước `t−1` sau khi dùng `t` → `ErrCodeReused`), `totp_property_test.go` (rapid) |
-| S | Dò mã 6 số hay mã khôi phục ở bước hai | Sai bước hai tính vào cùng bộ đếm khóa tạm; mã khôi phục 50 bit, dùng một lần (`UPDATE … status = 'active'` → `used`) | *251*, *254* | `login_test.go` (TOTP sai 5 lần → khóa), `recovery_test.go` (20 goroutine cùng mã → đúng 1 thành công) |
-| S | Phiên chờ bước hai dùng như phiên thật (vào chỉ với một bước) — Review Focus 2 | Phiên `pending_second_factor` hạn 5 phút; `LoadSession` chỉ nhận `stage = 'active'`; qua bước hai thì thu hồi phiên chờ (`rotated`) và cấp **mã mới** (chống cố định phiên) | *254*, *255* | `login_test.go` (**cookie phiên chờ gọi `GET /api/v1/me` → 401 `session_expired`**; cookie mới khác mã chờ; +6 phút → `pending_expired`) |
-| I | Liệt kê email có tài khoản (câu báo lỗi khác nhau) | Một câu `login_failed` cho mọi trường hợp (sai, email lạ, chưa đăng ký, đang khóa, bị khóa bởi quản trị); email lạ chạy `DummyVerify` | *254* | `handlers_directlogin_test.go` (email lạ cùng mã, cùng thân; `DummyVerify` gọi 1 lần) |
-| I | Liệt kê email bằng **thời gian** trả lời: nhánh "đang khóa", "chưa đăng ký", "bị khóa bởi quản trị" trả ngay không băm, nhanh hơn email lạ (có `DummyVerify`) và mật khẩu sai | Mọi đường thất bại tốn đúng một lần băm: ba nhánh không băm gọi `DummyVerify` như email lạ (vẫn trong giới hạn 4 chỗ băm và `loginlimit`) | *254* | **(thêm)** `login_test.go`: email lạ, người `locked`, chưa có mật khẩu, đang khóa tạm, mật khẩu sai → mỗi ca đúng 1 lần băm (đếm bằng móc của `Hasher`) |
-| D | Dồn đăng nhập làm hết bộ nhớ, CPU vì argon2id (19 MiB mỗi lần) | Tối đa 4 lần băm cùng lúc (≤ 76 MiB), chờ chỗ tối đa 2 s rồi 503 `retry_later` có `Retry-After: 1`; băm **ngoài** transaction (không giữ khóa, kết nối); `loginlimit` và giới hạn Cloudflare chặn trước | *250*, *254*, *259*, *279 (M7-34)* | `password_test.go` (10 goroutine, giới hạn 2 → đo được 2; `ErrBusy`), `handlers_directlogin_test.go` (Hasher bận → 503), `loadtest/k6/direct_login.js` (50 người/10 s, RSS tăng ≤ 100 MB, 503 ≤ 5%) |
-| D | Khóa tạm bị lợi dụng để khóa người thật (gõ sai 5 lần email của người khác) | Chấp nhận (DN02 đòi khóa): khóa chỉ 15 phút, chỉ ở đường riêng (đường chính Access không bị ảnh hưởng), có cảnh báo; quản trị thấy được qua cảnh báo `direct-login-locked` | *254* | `login_test.go` (khóa 15 phút rồi mở) — rủi ro chấp nhận |
-| R | Chối đã đăng nhập qua đường riêng | Mỗi lần: dòng `login_attempts` (chỉ ghi thêm, trigger chặn `UPDATE`/`DELETE`, `crm_app` không có quyền sửa), audit `identity.direct_login`, cảnh báo thường `direct-login:S-…`; dùng mã khôi phục → `direct-login-recovery:U-…` | *249*, *254* | `schema_m7_test.go` (`UPDATE` → `append-only`/lỗi quyền), `login_test.go` |
-| I | Mật khẩu, email, mã TOTP, mã phiên lọt vào log, dấu vết, cảnh báo | Người dùng nhắc bằng `U-<8>`, phiên bằng `S-<8>`; payload việc `identity.login_alert` chỉ có khóa, mức, mã; cảnh báo gửi **sau** transaction (C21) | *254* | `login_test.go` (log JSON của cả bộ test không chứa mật khẩu, email, mã TOTP, mã phiên) |
+| S | Dò mật khẩu một tài khoản | 5 lần sai trong 15 phút → khóa 15 phút; lần gõ lúc đang khóa không kéo dài khóa | PQ-7 | `TestLogin_LockAfterFive` |
+| S | Gửi hàng trăm yêu cầu cùng lúc để vượt ngưỡng trước khi lần sai đầu được ghi | Tính trước một lần thử bằng một câu `UPDATE … RETURNING` có điều kiện rồi mới băm: tối đa 5 mật khẩu được xét; xóa đếm chỉ khi khóa chưa bị ai đổi | PQ-7 | `TestLogin_ParallelEvaluatesFive` |
+| S | Dò nhiều tài khoản từ một máy (rải mật khẩu) | 20 lần sai mỗi IP trong 10 phút → 429; giữ chỗ trước nên gửi song song không lọt; IPv6 theo /64 (20) và /48 (100); `::ffff:` về IPv4; đầy bảng đếm thì giữ số cũ, địa chỉ mới đi tiếp, cảnh báo gấp | PQ-7 | `TestLogin_IPLimit`, `TestAttempts_IPTiers`, `TestLogin_IPTableFull` |
+| S | Gửi mật khẩu rồi ngắt kết nối để không bị tính lần sai | Từ khi có chỗ băm, việc chạy tới hết; ngắt không trả lại lần thử | PQ-7 | `TestLogin_DisconnectStillCounts` |
+| S | Lấy được cookie máy quen | Không thay mật khẩu; bộ đếm riêng 5 lần/15 phút; đặt lại mật khẩu, khóa tài khoản thì xóa; tối đa 10 máy, 90 ngày; mỗi mã máy 20 lần sai/10 phút trong bộ nhớ, đứng trước chỗ băm nên cookie của dòng đã xóa cũng bị chặn | PQ-7, PQ-8 | `TestDevice_OwnLock`, `TestDevice_DeletedRowLimited`, `TestDevice_NotOwner`, `TestDevice_MaxTen` |
+| S | Rải mật khẩu từ rất nhiều IP | Khóa theo tài khoản vẫn đúng; ≥ 3 tài khoản bị khóa hay ≥ 50 lần sai trong 10 phút → cảnh báo gấp; giới hạn tần suất của Cloudflare | PQ-7, PQ-8 | test luật cảnh báo |
+| I | Dò tên có thật qua câu trả lời | Tên lạ, sai dạng, sai mật khẩu, đang khóa, chưa có mật khẩu, bị quản lý khóa: cùng mã, thân, header; hợp đồng không khai độ dài hai ô | PQ-7 | `TestLogin_SameAnswer` |
+| I | Dò tên có thật qua **thời gian** | Mọi ca băm đúng một lần; thất bại chỉ trả ở bội số của 500 ms, tính từ lúc đã đọc xong thân và có chỗ băm (hai khoảng chờ người ngoài điều khiển được) | PQ-7 | `TestLogin_SameAnswer`, `TestLogin_FailureFloor` |
+| I | Dò tên bằng cách làm nghẽn khóa dòng: chỉ tên có thật mới ra 503 hay chậm hẳn | Lỗi sau khi tra tên trả như thất bại thường; chờ khóa tối đa 100 ms, không chạy lại; tên lạ cũng mở một transaction | PQ-7 | `TestLogin_LockTimeoutLooksFailed` |
+| D | Cố tình gõ sai để khóa người khác (một IP giữ khóa được khoảng 6 người) | Máy quen có bộ đếm riêng, không bị khóa chung và giới hạn IP chặn; người đang có phiên không bị; cảnh báo; lệnh `set-password` xóa khóa. **Còn hở, nhận:** máy mới, máy mất cookie, người vừa bị đặt lại mật khẩu | PQ-7 | `TestDevice_BypassesSharedLock`, `TestDevice_KeptAfterLogout` |
+| D | Dồn đăng nhập làm hết bộ nhớ, CPU | ≤ 4 lần băm cùng lúc (76 MiB); chờ quá 2 giây → 503, không tính lần sai; băm ngoài transaction; giới hạn IP đứng trước; máy quen bị khóa thì hết được miễn giới hạn IP. Đo tải trên máy chủ trước khi gỡ Access | PQ-7, PQ-8 | `TestLogin_HashBusy`; số đo ở RUNBOOK |
+| D | Gửi thân nhỏ giọt để giữ chỗ | Thân ≤ 4 KiB, đọc xong trong 10 giây rồi mới lấy chỗ băm | PQ-7 | ca trong `TestLogin_HashBusy` |
+| T | Trang khác đăng nhập nạn nhân vào tài khoản của kẻ xấu | `login` cũng đòi `Origin` của CRM và JSON | PQ-7 | `TestLogin_NeedsOrigin` |
+| S | Đăng nhập bằng mật khẩu cũ chạy chen lúc quản lý đặt lại mật khẩu hay khóa tài khoản | Transaction tạo phiên khóa `users`, kiểm lại trạng thái và chuỗi băm vừa so | PQ-7 | `TestLogin_PasswordChangedMidway` |
+| R | Chối đã đăng nhập | `login_attempts` (chỉ ghi thêm, trigger chặn `UPDATE`/`DELETE`), audit | PQ-7 | `TestLogs_NoCredentials`, test trigger |
+| I | Mật khẩu, tên, mã phiên vào log, dấu vết, cảnh báo, `login_attempts` | Kiểu có `LogValue()`; nhắc người bằng `U-<8>`; không lưu tên người ta gõ (hay gõ nhầm mật khẩu vào ô tên) | PQ-7 | `TestLogs_NoCredentials` |
 
-## (B4) Phiên cookie trên đường riêng
+## (B4) Phiên cookie
 
-| STRIDE | Mối đe dọa | Cách xử lý | Task | Test |
+| STRIDE | Mối đe dọa | Cách xử lý | Việc | Test |
 |---|---|---|---|---|
-| I | Mã phiên bị đọc bởi mã chạy trên trang (XSS) — DN07 | Cookie `__Host-crm_session`, `HttpOnly; Secure; SameSite=Strict; Path=/`, không `Domain`; thân trả lời không bao giờ có mã phiên; màn đăng nhập không ghi gì vào `localStorage`/`sessionStorage`/IndexedDB | *254*, *257 (M7-12)*, *259* | `handlers_directlogin_test.go` (cờ cookie, thân không chứa mã), `LoginPage.test.tsx` (theo dõi `Storage.prototype.setItem` → 0 lần), `console/e2e/directlogin.spec.ts` (`document.cookie` không có `crm_session`) |
-| I | Mã phiên lộ khi database bị đọc | Database giữ `sha256(mã)`; mã 32 byte `crypto/rand` | *249*, *254* | `login_test.go` (`token_hash = sha256(mã)`) |
-| T | Gửi lệnh thay từ trang khác (CSRF) | `SameSite=Strict`; method ghi trên đường riêng chỉ nhận `Origin = DIRECT_LOGIN_ORIGIN` (thiếu `Origin` → 403); luật `content-type: application/json` của M0 | *255* | `origin_m7_test.go` (`evil.example`, `Origin` tên miền chính, thiếu `Origin`, `text/plain` → 403; đúng → 200) |
-| S | Phiên để quên trên máy dùng chung — DN05 | Ngồi không 30 phút, tối đa 12 giờ, kiểm mỗi yêu cầu; tối đa 5 phiên mỗi người (vượt → thu hồi phiên cũ nhất, `limit`) | *254*, *255* | `session_auth_test.go` (+31 phút → 401; chạm mỗi 20 phút → 200 tới 12 giờ, 12:01 → 401), `login_test.go` (6 lần đăng nhập → phiên đầu `limit`), `sessions_property_test.go` (rapid: hợp lệ **khi và chỉ khi**…) |
-| E | Người bị khóa hay bị gỡ quyền vẫn dùng phiên cũ (DN04, PQ05 trên đường riêng) | `LoadSession` nạp người dùng mỗi yêu cầu (`LoadUserByID`); `SetLocked(true)` thu hồi mọi phiên trong **cùng** transaction (`user_locked`); SSE kiểm lại mỗi 10 s và đóng | *255* | `session_auth_test.go` (khóa → mọi phiên `revoked`, yêu cầu kế tiếp 401; ca SSE đóng trong 1 s là ca thu hồi phiên, cùng cơ chế kiểm lại), `sessions_property_test.go` |
-| S | Cookie sai dạng hay mã của shop khác dùng để dò phiên, gây lỗi 500 | Tách `v1.<tenant>.<mã>`; sai dạng, tenant khác → 401 `session_expired` (tìm dưới RLS của tenant trong cookie), không 500 | *255* | `session_auth_test.go` (`v2.x.y`, `v1.<không uuid>.y`, đúng mã khác tenant → 401) |
-| E | Thu hồi phiên của người khác qua route "phiên của tôi" | `revokeMySession` chỉ phiên của chính mình (người khác → 404); thu hồi phiên người khác cần `identity.sessions.manage` | *255* | `session_auth_test.go` (`revokeMySession` id người khác → 404) |
-| R | Chối đã vào qua đường Access (không có phiên CRM) | `login_attempts(path = 'access')` một dòng mỗi `(user, iat)` lần đầu thấy, `ON CONFLICT DO NOTHING`, bộ đệm LRU | *255* | `auth_m7_test.go` (100 yêu cầu cùng thẻ → 1 dòng; `iat` mới → dòng thứ hai) |
-| D | Bảng phiên, nhật ký đăng nhập phình mãi | Lịch `identity.sessions_cleanup`: xóa phiên thu hồi/hết hạn quá 30 ngày, mỗi lượt ≤ 5.000 dòng. `login_attempts` chỉ ghi thêm, không dọn trong M7 (chấp nhận, dung lượng nhỏ) | *255* | `sessions_test.go` (31 ngày xóa, 29 ngày còn) |
+| I | Mã chạy trên trang (XSS) đọc mã phiên | `HttpOnly`; thân trả lời không có mã. XSS vẫn **dùng** được phiên khi trang đang mở: chặn bằng CSP | PQ-7 | `TestSession_TokenHashed` |
+| I | Mã phiên lộ khi database bị đọc | Chỉ giữ `sha256`; mã 32 byte `crypto/rand` | PQ-7 | `TestSession_TokenHashed` |
+| T | Trang khác gửi lệnh thay (CSRF), kể cả từ website cùng tên miền gốc mà `SameSite` không chặn | Lệnh ghi đòi `Origin` đúng `CONSOLE_ORIGINS` và JSON; `SameSite=Strict` là lớp thêm; `GET` không đổi dữ liệu; không mở CORS | PQ-7 | `TestSession_OriginRequired`, `TestOriginRejectsWrites` (có) |
+| T | Trang cùng tên miền gốc đặt đè cookie phiên | Tiền tố `__Host-`: trình duyệt cấm `Domain`, bắt `Secure`, `Path=/`; cùng bộ cờ ở mọi môi trường | PQ-7 | ca cờ cookie trong `TestSession_TokenHashed` |
+| S | Phiên để quên trên máy dùng chung | 12 giờ không dùng, tối đa 7 ngày, tối đa 5 phiên; SSE không tính là đang dùng. **Còn hở:** tab để mở tự tải lại mỗi 20 giây nên không bao giờ "không dùng"; ADR-53, "Để sau" | PQ-7 | `TestSession_Idle`, `TestSession_Max`, `TestSession_MaxFive`, `TestStream_DoesNotTouchSession` |
+| E | Người bị khóa, bị gỡ quyền vẫn dùng phiên cũ | Nạp người dùng, quyền ở mỗi yêu cầu; khóa tài khoản đóng phiên trong cùng transaction; SSE kiểm lại mỗi 10 giây, quyền đổi cũng đóng luồng | PQ-7, PQ-8 | `TestStream_ClosesOnRevoke`, `TestStream_ClosesOnPermissionChange`, `TestLock_RevokesSessions` |
+| S | Cookie sai dạng, hay sửa mã shop trong cookie | Mã shop chỉ chọn ngữ cảnh RLS; băm cả chuỗi; mã shop toàn 0 là sai dạng; sai → 401 `login_required`, không 500 | PQ-7 | `TestLogin_OtherTenantCookie`, `TestSession_BadCookieNoDB` |
+| D | Gửi cookie rác để mỗi yêu cầu mở một transaction, làm cạn pool | Độ dài cố định và HMAC (`SESSION_KEYS`) kiểm trước khi chạm database. Còn: cookie thật đã hết hạn, chặn ở Cloudflare | PQ-7 | `TestSession_BadCookieNoDB`, `TestSessionKeys_Rotate` |
+| E | Đóng phiên của người khác qua `revokeMySession` | Chỉ phiên của chính mình, còn lại 404 | PQ-7 | ca trong `TestSession_MaxFive` |
+| T | Hết phiên giữa chừng, lệnh gửi lại chạy hai lần | 401 trước chống trùng và handler: máy chủ chưa làm gì, gửi lại cùng khóa là an toàn | PQ-7 | ca 401 trong `TestSession_Idle` |
+| D | Bảng phiên phình mãi | Dọn phiên hết hạn quá 30 ngày; `login_attempts` không dọn, không ghi lần gõ lúc đang khóa | PQ-7 | test việc dọn (31 ngày xóa, 29 ngày còn) |
 
-## (B5) Mất điện thoại: quản trị đặt lại, mã đặt lại ngoài hệ thống, lệnh khẩn cấp
+## (B5) Quên mật khẩu: quản lý đặt lại, lệnh trên máy chủ
 
-| STRIDE | Mối đe dọa | Cách xử lý | Task | Test |
+| STRIDE | Mối đe dọa | Cách xử lý | Việc | Test |
 |---|---|---|---|---|
-| E | Tự đặt lại bước hai cho mình (người lấy được mật khẩu và phiên Access của quản trị bỏ bước hai của chính họ) | `ResetSecondFactor` từ chối `actor == target` (403 `cannot_reset_self`); quyền `identity.factors.reset` chỉ vai trò `owner` (`manager` bị loại trừ); màn quản trị không có nút cho chính mình | *248*, *256*, *258 (M7-13)* | `handlers_reset_test.go` (A → A: 403; không quyền: 403), `m7_identity_contract_test.go` (chỉ `owner` có quyền), `ResetFactorDialog.test.tsx` |
-| S | Mã đặt lại bị đoán, bị dùng lại, dùng quá hạn | 20 ký tự base32 (100 bit), chỉ `sha256` trong database, hạn 30 phút, tiêu một lần bằng `UPDATE` có điều kiện; sai tính vào khóa tạm; vẫn phải có mật khẩu đúng trước | *256* | `handlers_reset_test.go` (mã sai → 401 và `failed_count` tăng; dùng lại → 401; +31 phút → 401) |
-| S | Kẻ mạo danh nhân viên gọi điện xin quản trị đặt lại (lừa đảo qua điện thoại) | Ngoài phạm vi phần mềm: quản trị xác minh người gọi theo `dang-nhap-du-phong.md` (**(thêm)** nội dung bắt buộc của Task 276, F13); mỗi lần đặt lại có cảnh báo `direct-login-reset:U-…` và audit; kẻ mạo danh vẫn cần mật khẩu của nhân viên | *256*, *276 (M7-31)* | `handlers_reset_test.go` (cảnh báo, audit); quy trình ở `docs/khoi-dong/dang-nhap-du-phong.md` — rủi ro chấp nhận |
-| R | Chối đã đặt lại bước hai cho người khác | Audit `identity.factor_reset` (`after: {reason}`, không có mã), cảnh báo thường; lệnh khẩn cấp: audit `actor_type = 'system'`, `actor_id = 'cli'` và cảnh báo **gấp** `identity-breakglass:U-…` sau commit | *256* | `handlers_reset_test.go`, `cmd/crm/identity_breakglass_test.go` |
-| I | Mã đặt lại nằm lại trong bảng chống trùng, log | Route `no-replay` (`response_body` NULL); lệnh khẩn cấp chỉ in mã ra stdout một lần, không ghi log | *256* | `handlers_reset_test.go` (gửi lại → 409, `response_body` NULL), `identity_breakglass_test.go` (email lạ → không in mã) |
-| E | Ai vào được máy chủ đều đặt lại được bước hai của bất kỳ ai | Chấp nhận (Q07: quyền vào máy chủ là quyền đặt lại); cảnh báo gấp mỗi lần; ai được vào máy chủ là quyết định hạ tầng của chủ shop (ADR-43, Task 277) | *256* | `identity_breakglass_test.go` (cảnh báo gấp) — rủi ro chấp nhận |
-| S | Phiên cũ của người vừa bị đặt lại còn dùng được | Đặt lại thu hồi mọi yếu tố và mọi phiên (`factor_reset`) trong cùng transaction | *256* | `handlers_reset_test.go` (2 phiên của B `revoked`) |
+| E | Quản lý đặt lại mật khẩu của chủ hay người quyền cao hơn để chiếm tài khoản | Từ chối tài khoản chủ và người có quyền mình không có | PQ-8 | `TestResetPassword_HigherRole` |
+| S | Phiên cũ, máy quen cũ còn dùng được sau khi đặt lại | Đóng mọi phiên, xóa mọi máy quen trong cùng transaction | PQ-8 | `TestLock_RevokesSessions` và ca đặt lại |
+| S | Gọi điện mạo danh nhân viên xin đặt lại | Ngoài phần mềm: gọi lại số đã biết. **Nặng hơn trước** vì không còn bước hai | PQ-8 | — rủi ro chấp nhận |
+| E | Ai vào được máy chủ đều đặt lại được mật khẩu của mọi người | Chấp nhận; audit và cảnh báo gấp mỗi lần | PQ-8 | — rủi ro chấp nhận |
+| I | Mật khẩu nằm trong lịch sử lệnh, danh sách tiến trình | Đọc từ bàn phím, không nhận qua tham số | PQ-8 | `TestIdentitySetPassword_NotInArgs` |
 
 ## (B6) Tệp nhập: số đếm kiểm kho, bảng tính đơn dự phòng
 
@@ -179,14 +184,15 @@ Tên hàm, bảng, view thật của mốc trước: `docs/khoi-dong/doi-chieu-g
 
 ## Rủi ro chấp nhận
 
-- Khóa tạm 15 phút có thể bị lợi dụng để chặn một nhân viên khỏi **đường riêng** (B3); đường chính không bị ảnh hưởng.
-- Người có quyền vào máy chủ đặt lại được bước hai của bất kỳ ai (Q07); mỗi lần là cảnh báo gấp (B5).
-- Người có quyền trên nền tảng triển khai bật được đường riêng tối đa 24 giờ mỗi lần deploy; mỗi lần bật là cảnh báo
-  gấp nhắc lại 30 phút (B1).
-- Lừa đảo qua điện thoại để xin mã đặt lại: chống bằng quy trình xác minh người gọi và việc vẫn cần mật khẩu (B5).
+- Đăng nhập chỉ một lớp: lộ mật khẩu là vào được (B1). Hết khi có bước hai.
+- Khóa tạm 15 phút có thể bị lợi dụng để chặn **đăng nhập mới** từ máy chưa quen, máy mất cookie, hay người vừa bị đặt lại mật khẩu; một IP giữ
+  khóa được khoảng 6 người. Máy quen và người đang có phiên không bị (B3; ADR-53 quyết định 5).
+- Tab để mở giữ phiên tới 7 ngày (B4; ADR-53, "Để sau").
+- Người có quyền vào máy chủ đặt lại được mật khẩu của bất kỳ ai; mỗi lần là cảnh báo gấp (B5).
+- Lừa đảo qua điện thoại để xin đặt lại mật khẩu: chỉ chống bằng quy trình (B5).
 - Ô "đã tắt ở công cụ cũ" khi mở gửi là tự khai (B7).
 - Khóa xem trước của website thử bị lộ: chỉ thấy hàng chưa mở bán, không đặt được (B7).
-- `login_attempts` chỉ ghi thêm, không dọn trong M7 (B4).
+- `login_attempts` chỉ ghi thêm, không dọn (B4).
 
 ## Chương ASVS 5.0.0 cần soát ở Task M7-35 (280)
 
@@ -195,19 +201,19 @@ Chỉ tên chương, theo trí nhớ của người viết, **chưa xác minh** 
 
 | Chương (tên theo bản 5.0.0, chưa xác minh) | Vì sao M7 chạm | Ranh giới |
 |---|---|---|
-| V6 Authentication | Mật khẩu, argon2id, TOTP, mã khôi phục, khóa tạm, đặt lại bước hai | B2, B3, B5 |
-| V7 Session Management | Cookie `__Host-`, hết hạn ngồi không và tuyệt đối, thu hồi, xoay mã sau bước hai | B3, B4 |
-| V8 Authorization | Quyền mới của M7, `cannot_reset_self`, người quyết, phạm vi kho/Page, khóa xem trước | B4, B5, B7 |
-| V14 Data Protection | Bí mật một lần không lưu (`no-replay`), tệp dự phòng có SĐT, hạn giữ tệp, `Cache-Control: no-store` | B1, B2, B6 |
+| V6 Authentication | Mật khẩu, argon2id, khóa tạm, đặt lại mật khẩu; chưa có nhiều yếu tố | B2, B3, B5 |
+| V7 Session Management | Cookie `__Host-`, hết hạn ngồi không và tuyệt đối, thu hồi, mã mới mỗi lần đăng nhập | B3, B4 |
+| V8 Authorization | Quyền mới của M7, đặt lại mật khẩu người quyền cao hơn, người quyết, phạm vi kho/Page, khóa xem trước | B4, B5, B7 |
+| V14 Data Protection | Tệp dự phòng có SĐT, hạn giữ tệp, `Cache-Control: no-store` | B1, B2, B6 |
 | V16 Security Logging and Error Handling | `login_attempts`, audit, cảnh báo không mang dữ liệu cá nhân, câu lỗi đăng nhập chung | B2–B7 |
 | V3 Web Frontend Security | `SameSite`, kiểm `Origin`, không lưu gì vào storage của trình duyệt | B4 |
-| V4 API and Web Service | Route công khai `/direct/api/*`, `content-type`, giới hạn tần suất | B3, B4 |
+| V4 API and Web Service | Route công khai `login`, `content-type`, giới hạn tần suất | B3, B4 |
 | V5 File Handling | Tệp nhập `.xlsx`: kích thước, bom zip, mục đích tệp, kho riêng tư | B6 |
 | V1 Encoding and Sanitization | Công thức trong ô Excel (đọc và ghi) | B6 |
 | V2 Validation and Business Logic | Mở sổ một lần, đếm cộng dồn, mốc đi/dừng, mở gửi một lần | B7 |
-| V11 Cryptography | argon2id, `crypto/rand`, `fieldcrypt` (AES-GCM có AAD), `sha256` mã phiên | B2–B4 |
-| V12 Secure Communication | Tên miền riêng qua Cloudflare, máy chỉ nhận kết nối qua Cloudflare | B1 |
-| V13 Configuration | `DIRECT_LOGIN_*`, `FIELD_ENC_KEYS`, `CRM_ENV`, đường riêng không phục vụ `/health` | B1 |
+| V11 Cryptography | argon2id, `crypto/rand`, `sha256` mã phiên | B2–B4 |
+| V12 Secure Communication | CRM không còn Access, máy chỉ nhận kết nối qua Cloudflare | B1 |
+| V13 Configuration | `STAFF_AUTH`, `ACCESS_*`, `CRM_ENV`, thứ tự gỡ Access | B1 |
 | V15 Secure Coding and Architecture | Không gọi mạng trong transaction, thứ tự khóa ADR-46, không gọi Nhanh | B3, B7 |
 
 Không áp dụng (Task 280 xác nhận lại): V9 Self-contained Tokens (thẻ Access thuộc M0), V10 OAuth and OIDC (CRM không
