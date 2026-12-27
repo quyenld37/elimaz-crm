@@ -434,7 +434,10 @@ function PhoneRow({ r, today, menu }: { r: Return; today: number; menu: ReactNod
 /** Thêm mới: tìm đơn Thành công theo ID hoặc SĐT rồi mở phiếu trả. */
 function PickOrder({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
   const [text, setText] = useState("");
-  const q = useDebounced(text.trim());
+  const typed = text.trim();
+  const q = useDebounced(typed);
+  // Kết quả còn của chữ trước thì chưa hiện, kẻo Enter chọn nhầm.
+  const current = typed.length >= 3 && q === typed;
   const found = useQuery({
     queryKey: queryKey(ORDER_TOPIC, "return-pick", q),
     enabled: q.length >= 3,
@@ -457,8 +460,8 @@ function PickOrder({ onPick, onClose }: { onPick: (id: string) => void; onClose:
           autoFocus
           value={text}
           onValue={setText}
-          items={q.length >= 3 ? (partial ? [] : found.data?.items) : undefined}
-          loading={q.length >= 3 && found.isFetching}
+          items={current ? (partial ? [] : found.data?.items) : undefined}
+          loading={typed.length >= 3 && (!current || found.isFetching)}
           empty={
             partial ? "Gõ đủ số hoặc 4 số cuối" : found.isError ? "Chưa tìm được, thử lại sau" : "Không có đơn nào khớp"
           }
