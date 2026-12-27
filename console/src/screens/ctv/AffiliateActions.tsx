@@ -10,6 +10,7 @@ import {
   CirclePlay,
   CircleSlash,
   Coins,
+  Link2,
   Pencil,
   RefreshCw,
   ShieldCheck,
@@ -25,6 +26,7 @@ import {
   setAffiliateStatus,
   verifyAffiliateIdentity,
   type AdjustmentRequest,
+  type AffiliateBalances,
   type AffiliateDetail,
   type AffiliateStatusRequest,
   type ApproveAffiliateRequest,
@@ -63,6 +65,7 @@ import {
   isConflict,
   parseMoney,
   useLeaveGuard,
+  usePerms,
   type PopupTone,
 } from "../../shared/khung";
 import {
@@ -81,6 +84,8 @@ import {
   type ActionId,
   type AdjustDraft,
 } from "./ctvRules";
+import { createChangeRequest, type ChangeRequest } from "./newApi";
+import { TEXT_SELF_PROFILE, duplicateIdentity, newErrorText } from "./requestRules";
 
 const ICON: Readonly<Record<ActionId, LucideIcon>> = {
   verify: ShieldCheck,
@@ -91,6 +96,7 @@ const ICON: Readonly<Record<ActionId, LucideIcon>> = {
   reject: Ban,
   close: CircleSlash,
   code: RefreshCw,
+  attach: Link2,
   adjust: Coins,
   erase: Trash2,
 };
@@ -165,7 +171,7 @@ export function ActionButtons({
   );
 }
 
-interface PopupProps {
+export interface PopupProps {
   detail: AffiliateDetail;
   /** Việc này trên hồ sơ hiện tại; undefined: hồ sơ đã đổi, không làm được nữa. */
   action: Action | undefined;
@@ -173,7 +179,7 @@ interface PopupProps {
 }
 
 /** Popup của việc đang làm; Sửa thông tin dùng bộ ô của Thêm CTV (AffiliateForm). */
-export function ActionPopup({ id, ...p }: PopupProps & { id: Exclude<ActionId, "edit"> }) {
+export function ActionPopup({ id, ...p }: PopupProps & { id: Exclude<ActionId, "edit" | "attach"> }) {
   switch (id) {
     case "verify":
       return <VerifyPopup {...p} />;
@@ -200,15 +206,21 @@ function textOf(e: unknown): string | undefined {
   if (isConflict(e))
     return "Người khác vừa sửa hồ sơ này. Đã tải bản mới, phần bạn nhập vẫn còn. Xem lại rồi bấm lần nữa.";
   if (!(e instanceof ApiError)) return undefined;
+  const fresh = newErrorText(e);
+  if (fresh !== undefined) return fresh;
+  const same = duplicateIdentity(e);
+  if (same !== null) return same.text;
+  if (e.code === "self_approval") return TEXT_SELF_PROFILE;
   // Câu chung của mã này nói về đơn.
   if (e.code === "invalid_transition") return "Hồ sơ đang ở trạng thái không làm được việc này. Đã tải bản mới.";
   return e.code === "code_taken" ? TEXT_CODE_TAKEN : undefined;
 }
 
 /** Một lần ghi của popup: khóa khi đang ghi, 409 thì tải bản mới và ở lại, xong thì đóng. */
-export function useAct<T>(
-  send: (key: string, body: T) => Promise<unknown>,
-  done: string,
+export function useAct<T, R>(
+  send: (key: string, body: T) => Promise<R>,
+  /** Câu báo xong; hàm khi câu tùy theo máy chủ trả gì. */
+  done: string | ((r: R) => string),
   failed: string,
   onClose: () => void,
 ) {
@@ -221,7 +233,7 @@ export function useAct<T>(
     const r = await write.run(body);
     if (r.ok) {
       finished.current = true;
-      toast.success(done);
+      toast.success(typeof done === "string" ? done : done(r.data));
       onClose();
       void qc.invalidateQueries({ queryKey: queryKey("affiliate") });
       return;
@@ -238,7 +250,7 @@ export function useAct<T>(
 }
 
 /** Khung chung của popup thao tác: tên người đang làm, lỗi, chân nút; còn chữ đang gõ thì hỏi trước khi đóng. */
-function ActPopup({
+export function ActPopup({
   icon,
   tone = "primary",
   title,
@@ -670,21 +682,27 @@ function StatusPopup({ kind, ...p }: PopupProps & { kind: StatusKind }) {
 }
 
 function AdjustPopup(p: PopupProps) {
+  const { owner } = usePerms();
   const id = p.detail.affiliate.id;
   const balance = p.detail.balances.approved;
   const [draft, setDraft] = useState<AdjustDraft>({ sign: "add", amount: "", reason: "" });
   const [tried, setTried] = useState(false);
   const act = useAct(
-    (key, body: AdjustmentRequest & { id: string }) => {
-      const { id: target, ...data } = body;
-      return unwrap(
-        createAffiliateAdjustment({ path: { id: target }, body: data, headers: { "Idempotency-Key": key } }),
-      );
+    (key, body: AdjustmentRequest & { id: string; ask: boolean }): Promise<AffiliateBalances | ChangeRequest> => {
+      const { id: target, ask: request, ...data } = body;
+      return request
+        ? unwrap(createChangeRequest(key, { kind: "adjustment", affiliateId: target, ...data }))
+        : unwrap(createAffiliateAdjustment({ path: { id: target }, body: data, headers: { "Idempotency-Key": key } }));
     },
-    "Đã điều chỉnh số dư",
+    (r) =>
+      "status" in r && r.status === "open"
+        ? "Đã gửi duyệt. Người khác duyệt xong mới cộng tiền"
+        : "Đã điều chỉnh số dư",
     "Chưa điều chỉnh được",
     p.onClose,
   );
+  // Cộng tiền cần người thứ hai duyệt; trừ tiền, hay Chủ shop làm, thì có hiệu lực ngay.
+  const ask = draft.sign === "add" && !owner;
   const errors = validateAdjust(draft);
   const shown = tried ? errors : {};
   const amount = errors.amount === undefined ? parseMoney(draft.amount) : null;
@@ -696,15 +714,19 @@ function AdjustPopup(p: PopupProps) {
       {...p}
       icon={Coins}
       title="Điều chỉnh số dư"
-      text="Ghi thêm một dòng vào sổ. Dòng cũ không sửa, không xóa được"
+      text={
+        ask
+          ? "Cộng tiền cần người khác duyệt mới có hiệu lực"
+          : "Ghi thêm một dòng vào sổ. Dòng cũ không sửa, không xóa được"
+      }
       dirty={draft.amount !== "" || draft.reason !== ""}
       busy={act.busy}
       error={act.message}
-      confirm="Lưu"
+      confirm={ask ? "Gửi duyệt" : "Lưu"}
       onConfirm={() => {
         setTried(true);
         if (amount === null || errors.reason !== undefined) return;
-        void act.run({ id, amount: draft.sign === "add" ? amount : -amount, reason: draft.reason.trim() });
+        void act.run({ id, ask, amount: draft.sign === "add" ? amount : -amount, reason: draft.reason.trim() });
       }}
     >
       <Tiles
@@ -737,7 +759,7 @@ function AdjustPopup(p: PopupProps) {
           Được duyệt: trước <Money value={balance} className="font-semibold text-foreground" />
           {amount !== null && (
             <>
-              {", sau "}
+              {ask ? ", duyệt xong " : ", sau "}
               <Money
                 value={adjustPreview(balance, draft.sign, amount)}
                 className={cn(

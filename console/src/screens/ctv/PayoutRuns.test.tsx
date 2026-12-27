@@ -331,11 +331,8 @@ describe("số trên màn", () => {
           : body,
     });
     const footer = (await screen.findByText("Tổng cộng 77 khoản")).closest("tr");
-    expect([...(footer?.cells ?? [])].slice(1, 4).map((c) => c.textContent.replace(/\D/gu, ""))).toEqual([
-      "8111222",
-      "456901",
-      "7654321",
-    ]);
+    const numbers = [...(footer?.cells ?? [])].slice(1).map((c) => c.textContent.replace(/\D/gu, ""));
+    expect(numbers.filter((x) => x !== "")).toEqual(["8111222", "456901", "7654321"]);
     expect(screen.getByText("Đã trả 33/77")).toBeTruthy();
   });
 });

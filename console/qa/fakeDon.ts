@@ -509,7 +509,7 @@ function buildRow(i: number, now: number, done?: string): Row {
   };
 }
 
-/** Đơn của CTV giả (fakeCtv): không nằm trong danh sách đơn, chỉ mở được theo mã nội bộ để xem tại chỗ. */
+/** Đơn của CTV giả (fakeCtv): không nằm trong danh sách đơn; mở được theo mã nội bộ, và tìm được lúc gắn đơn cho CTV. */
 const CTV_ORDERS: Row[] = [];
 
 export function seedCtvOrder(
@@ -518,6 +518,7 @@ export function seedCtvOrder(
   at: string,
   label: "shipping" | "delivered",
   lines: readonly { name: string; sku: string; qty: number; price: number }[],
+  buyer?: string,
 ): { orderId: string; itemIds: string[] } {
   const row = buildRow(100 + n, Date.now(), at);
   const orderId = id(0x1f, n);
@@ -537,6 +538,10 @@ export function seedCtvOrder(
     prepaidTotal: 0,
     channel: "web",
   });
+  if (buyer !== undefined) {
+    row.order.customer = { ...obj(row.order.customer), fullName: buyer };
+    row.order.shipAddress = { ...obj(row.order.shipAddress), name: buyer };
+  }
   money(row.order);
   row.label = label;
   Object.assign(row.order, { label, status: statusOf(label) });
@@ -545,6 +550,25 @@ export function seedCtvOrder(
   row.timeline = [{ at, kind: "status", refId: id(0x4f, n), summary: { to: "new" }, actorType: "system" }];
   CTV_ORDERS.push(row);
   return { orderId, itemIds: items.map((x) => String((x as Obj).id)) };
+}
+
+/** Đơn bất kỳ của bản giả, đủ để gắn CTV: kênh, lúc đặt, từng món. */
+export function orderFacts(orderId: string) {
+  const o = [...ROWS, ...CTV_ORDERS].find((r) => r.order.id === orderId)?.order;
+  if (o === undefined) return undefined;
+  return {
+    code: str(o.code),
+    channel: str(o.channel),
+    status: str(o.status),
+    createdAt: str(o.createdAt),
+    lines: objs(o.items).map((x) => ({
+      id: str(x.id),
+      name: str(x.name),
+      sku: str(x.sku),
+      qty: num(x.qty),
+      eligible: num(x.netAmount),
+    })),
+  };
 }
 
 /** Hãng báo đã giao. */
@@ -761,7 +785,9 @@ function match(q: URLSearchParams, viewer: Viewer) {
   const type = q.get("orderType");
   const warehouse = q.get("warehouseId");
   const channels = q.getAll("channel");
-  return ROWS.filter((r) => {
+  // Ô chọn đơn khi gắn CTV (chỉ đơn website) tìm được cả đơn của CTV giả.
+  const rows = text !== "" && channels.length === 1 && channels[0] === "web" ? [...CTV_ORDERS, ...ROWS] : ROWS;
+  return rows.filter((r) => {
     const o = r.order;
     const at = Date.parse(str(o.createdAt));
     const hay = fold(`${str(o.code)} ${str(obj(o.shipAddress).phone)} ${str(obj(o.customer).fullName)}`);
@@ -1551,7 +1577,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
   if (r === undefined) return err(404, "not_found");
   const no = denied(r, viewer, method);
   if (no !== null) return no;
-  if (i < 0 && method !== "GET") return err(422, "order_not_editable");
+  if (i < 0 && method !== "GET" && m[2] !== "returns") return err(422, "order_not_editable");
   const o = r.order;
   const n = Number.parseInt(str(o.id).slice(-12), 16);
   switch (`${method} ${m[2] ?? ""}`) {

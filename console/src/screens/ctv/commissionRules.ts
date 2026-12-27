@@ -41,6 +41,8 @@ export const cancelText = (reason: string) => CANCEL_TEXT[reason] ?? "Đã hủy
 /** Mã lý do của ghi nhận (module affiliate); "manual": nhân viên quyết. */
 const REASON_TEXT: Readonly<Record<string, string>> = {
   self_purchase: "Nghi CTV tự mua",
+  buyer_is_affiliate: "Người mua là CTV",
+  buyer_total: "Người mua đã tới mốc giữ",
   same_address: "Trùng địa chỉ với CTV",
   burst: "Đơn dồn dập",
   seller_not_enrolled: "Gian hàng không tham gia chương trình",

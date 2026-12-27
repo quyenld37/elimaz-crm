@@ -9,6 +9,7 @@ import type {
   PayoutRun,
   PayoutRunDetail,
 } from "../src/api/index.ts";
+import type { PayoutRow } from "../src/screens/ctv/newApi.ts";
 import type { Answer, FakeCtvRow } from "./fakeCtv.ts";
 
 /** Người đang dùng dev:gia (userId của /api/v1/me trong fakeApi) và người lập các kỳ có sẵn. */
@@ -17,7 +18,7 @@ export const OTHER = "0195f3b2-0000-7000-8000-000000000002";
 const NAME: Readonly<Record<string, string>> = { [ME]: "Quyên", [OTHER]: "Thu Hà" };
 
 type Item = Pick<LedgerEntry, "id"> & { amount: number };
-interface FakePayout extends Payout {
+interface FakePayout extends PayoutRow {
   /** Dòng sổ đang giữ; ghi lỗi thì nhả hết. */
   items: Item[];
 }
@@ -37,6 +38,10 @@ interface FakeRun {
   payouts: FakePayout[];
 }
 
+export type ReviewCounts = Required<
+  Pick<PayoutRow, "orderCount" | "recipientCount" | "staffAssignedCount" | "releasedCount">
+>;
+
 /** Lần trả đã qua của một CTV, có sẵn trong sổ lúc dựng dữ liệu. */
 export interface PastPayout {
   row: FakeCtvRow;
@@ -47,6 +52,8 @@ export interface PastPayout {
 }
 
 interface Deps {
+  /** Bốn số soát của các hoa hồng trong một khoản (việc 11). */
+  countsOf: (commissionIds: ReadonlySet<string>) => ReviewCounts;
   rows: readonly FakeCtvRow[];
   commissions: readonly Commission[];
   /** Bút toán thuộc hoa hồng nào. */
@@ -177,7 +184,9 @@ export function kyChi(deps: Deps) {
     };
   };
   function payoutView(p: FakePayout, bank = true): Payout {
-    const out: Payout & { items?: Item[] } = { ...p };
+    const ids = new Set(p.items.flatMap((i) => deps.entryOf.get(i.id) ?? []));
+    // Khoản dựng cho đủ số dòng (sized) có sẵn bốn số.
+    const out: PayoutRow & { items?: Item[] } = { ...deps.countsOf(ids), ...p };
     delete out.items;
     const f = rowOf(p.affiliateId)?.profile;
     return bank && f !== undefined && f !== null
@@ -447,6 +456,10 @@ export function kyChi(deps: Deps) {
           failedReason: "",
           version: 1,
           items: [],
+          orderCount: 3 + (i % 128),
+          recipientCount: 2 + (i % 57),
+          staffAssignedCount: i % 3 === 0 ? 1 + (i % 12) : 0,
+          releasedCount: i % 4 === 0 ? 2 : 0,
         };
       }),
     };

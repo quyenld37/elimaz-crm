@@ -1,9 +1,9 @@
-// Tab Cần xem (plan docs/plan/ctv.md việc 4): ba nhóm việc, nhóm trống thì ẩn. Đơn giữ lại: Cho tính (hỏi lại) hoặc
+// Tab Cần xem (plan docs/plan/ctv.md việc 4, 11): bốn nhóm việc, nhóm trống thì ẩn. Đơn máy giữ: Cho tính (hỏi lại) hoặc
 // Không tính (bắt nhập lý do); người khác xử lý trước thì nói ai, lúc nào, lý do rồi tải lại.
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Ban, BadgeCheck, CircleCheckBig, Scale } from "lucide-react";
+import { Ban, BadgeCheck, ChevronDown, CircleCheckBig, Scale } from "lucide-react";
 import { toast } from "sonner";
 import {
   getAffiliateOrderAttribution,
@@ -35,8 +35,11 @@ import {
   useLeaveGuard,
   usePerms,
 } from "../../shared/khung";
+import { BuyerOrders } from "./BuyerOrders";
+import { RequestRows } from "./ChangeRequests";
 import { handledText, reasonError, reasonText } from "./commissionRules";
 import { CtvLink, OrderLink } from "./ledgerLinks";
+import { newErrorText } from "./requestRules";
 import type { Review } from "./useReview";
 
 interface Picked {
@@ -45,17 +48,26 @@ interface Picked {
 }
 
 export function ReviewList({ review, onTop }: { review: Review; onTop: boolean }) {
-  const { held, missing, reconcile, heldRows, missingRows, mismatch, locked } = review;
+  const { held, missing, requests, reconcile, heldRows, missingRows, mismatch, locked } = review;
   const { can } = usePerms();
   const manage = can("affiliate.attribution.manage");
+  const release = can("affiliate.attribution.release");
+  const [shown, setShown] = useState<string | null>(null);
   const [picked, setPicked] = useState<Picked | null>(null);
   const slots = orderSlots();
   const loading =
     (held.data === undefined && !held.isError) ||
     (missing.data === undefined && !missing.isError) ||
+    (requests.data === undefined && !requests.isError) ||
     (reconcile.data === undefined && !reconcile.isError);
-  const failed = held.isError || missing.isError || reconcile.isError;
-  const nothing = !loading && !failed && heldRows.length === 0 && missingRows.length === 0 && mismatch === null;
+  const failed = held.isError || missing.isError || requests.isError || reconcile.isError;
+  const nothing =
+    !loading &&
+    !failed &&
+    heldRows.length === 0 &&
+    missingRows.length === 0 &&
+    requests.data.items.length === 0 &&
+    mismatch === null;
 
   return (
     <>
@@ -69,54 +81,85 @@ export function ReviewList({ review, onTop }: { review: Review; onTop: boolean }
         </Card>
       ) : (
         <div className="flex flex-col gap-4 md:gap-6">
+          {requests.data === undefined ? (
+            <Card className="py-0">
+              <ErrorBlock error={requests.error} what="đề nghị chờ duyệt" onRetry={() => void requests.refetch()} />
+            </Card>
+          ) : (
+            requests.data.items.length > 0 && (
+              <Section title="Chờ người thứ hai duyệt" className="p-0">
+                <RequestRows items={requests.data.items} total={requests.data.total} />
+              </Section>
+            )
+          )}
           {held.data === undefined ? (
             <Card className="py-0">
-              <ErrorBlock error={held.error} what="đơn đang giữ lại" onRetry={() => void held.refetch()} />
+              <ErrorBlock error={held.error} what="đơn máy giữ" onRetry={() => void held.refetch()} />
             </Card>
           ) : (
             heldRows.length > 0 && (
               <Group
-                title="Đơn đang giữ lại"
+                title="Đơn máy giữ"
                 more={held.hasNextPage}
                 busy={held.isFetchingNextPage}
                 onMore={() => void held.fetchNextPage()}
               >
                 {heldRows.map((a) => (
-                  <li key={a.id} className="flex flex-col gap-3 p-4 @3xl:flex-row @3xl:items-center">
-                    <div className="grid min-w-0 flex-1 gap-2 @3xl:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_8rem]">
-                      <div>
-                        <OrderLink id={a.orderId} code={a.orderCode} />
-                        <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(a.attributedAt)}</div>
+                  <li key={a.id} className="flex flex-col gap-3 p-4">
+                    <div className="flex flex-col gap-3 @3xl:flex-row @3xl:items-center">
+                      <div className="grid min-w-0 flex-1 gap-x-4 gap-y-2 @3xl:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)_8rem]">
+                        <div>
+                          <OrderLink id={a.orderId} code={a.orderCode} />
+                          <div className="text-xs text-foreground-mid tabular-nums">
+                            {formatDateTime(a.attributedAt)}
+                          </div>
+                        </div>
+                        <CtvLink id={a.affiliateId} name={a.affiliateName} code={a.affiliateCode} />
+                        <div className="font-semibold text-st-amber-fg">{reasonText(a.reviewReason)}</div>
+                        <div className="@3xl:text-right">
+                          <span className="text-xs text-foreground-mid @3xl:block">Giá trị đơn </span>
+                          {a.grandTotal === undefined ? "—" : <Money value={a.grandTotal} className="font-semibold" />}
+                        </div>
                       </div>
-                      <CtvLink id={a.affiliateId} name={a.affiliateName} code={a.affiliateCode} />
-                      <div className="font-semibold text-st-amber-fg">{reasonText(a.reviewReason)}</div>
-                      <div className="@3xl:text-right">
-                        <span className="text-xs text-foreground-mid @3xl:block">Giá trị đơn </span>
-                        {a.grandTotal === undefined ? "—" : <Money value={a.grandTotal} className="font-semibold" />}
-                      </div>
+                      {(manage || release) && (
+                        <div className="flex gap-2 @3xl:shrink-0">
+                          {manage && (
+                            <Button
+                              variant="outline"
+                              className="h-9 max-md:h-11 max-md:flex-1"
+                              onClick={() => {
+                                setPicked({ item: a, release: false });
+                              }}
+                            >
+                              <Ban /> Không tính
+                            </Button>
+                          )}
+                          {release && (
+                            <Button
+                              variant="outline"
+                              className="h-9 max-md:h-11 max-md:flex-1"
+                              onClick={() => {
+                                setPicked({ item: a, release: true });
+                              }}
+                            >
+                              <BadgeCheck /> Cho tính
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    {manage && (
-                      <div className="flex gap-2 @3xl:shrink-0">
-                        <Button
-                          variant="outline"
-                          className="h-9 max-md:h-11 max-md:flex-1"
-                          onClick={() => {
-                            setPicked({ item: a, release: false });
-                          }}
-                        >
-                          <Ban /> Không tính
-                        </Button>
-                        <Button
-                          variant="outline"
-                          className="h-9 max-md:h-11 max-md:flex-1"
-                          onClick={() => {
-                            setPicked({ item: a, release: true });
-                          }}
-                        >
-                          <BadgeCheck /> Cho tính
-                        </Button>
-                      </div>
-                    )}
+                    <Button
+                      variant="link"
+                      className="h-auto self-start p-0 max-md:min-h-9"
+                      aria-expanded={shown === a.id}
+                      onClick={() => {
+                        setShown(shown === a.id ? null : a.id);
+                      }}
+                    >
+                      <ChevronDown className={shown === a.id ? "rotate-180" : ""} />
+                      {shown === a.id ? "Ẩn các đơn cùng người nhận" : "Xem các đơn cùng người nhận"}
+                    </Button>
+                    {shown === a.id && <BuyerOrders id={a.id} />}
                   </li>
                 ))}
               </Group>
@@ -205,7 +248,14 @@ export function ReviewList({ review, onTop }: { review: Review; onTop: boolean }
           }}
         />
       )}
-      {onTop && slots !== undefined && <slots.Peek ids={heldRows.map((a) => a.orderId)} />}
+      {onTop && slots !== undefined && (
+        <slots.Peek
+          ids={[
+            ...heldRows.map((a) => a.orderId),
+            ...(requests.data?.items ?? []).flatMap((r) => (r.orderId === undefined ? [] : [r.orderId])),
+          ]}
+        />
+      )}
     </>
   );
 }
@@ -284,7 +334,7 @@ function ReviewPopup({ item, release, onClose }: Picked & { onClose: () => void 
     }
     const stale = isConflict(r.error) || (r.error instanceof ApiError && r.error.code === "invalid_transition");
     if (!stale) {
-      failToast("Chưa xử lý được đơn", r.error);
+      failToast("Chưa xử lý được đơn", newErrorText(r.error) ?? r.error);
       return;
     }
     // Đơn đã đổi ở máy chủ: đọc lại để nói ai đã xử lý.
@@ -299,10 +349,11 @@ function ReviewPopup({ item, release, onClose }: Picked & { onClose: () => void 
     setProblem(
       isConflict(r.error)
         ? "Đơn vừa đổi, đã tải bản mới. Xem lại rồi bấm lần nữa."
-        : "Không cho tính được: hồ sơ CTV đã xóa. Chỉ còn Không tính.",
+        : "Chưa xử lý được từ đơn này. Đơn đổi hàng thì xử lý ở đơn gốc; CTV đã xóa thì chỉ còn Không tính.",
     );
   };
 
+  const message = problem ?? newErrorText(write.error) ?? write.message;
   const close = () => {
     leave.guard(onClose);
   };
@@ -344,7 +395,7 @@ function ReviewPopup({ item, release, onClose }: Picked & { onClose: () => void 
           {handled !== null ? (
             <PopupError>{handled}</PopupError>
           ) : (
-            (problem ?? write.message) !== null && <PopupError>{problem ?? write.message}</PopupError>
+            message !== null && <PopupError>{message}</PopupError>
           )}
         </PopupBody>
         <PopupFooter

@@ -11,6 +11,7 @@ import type {
   PayoutRun,
 } from "../../../api";
 import { moneyInput, parseMoney, type Hue } from "../../../shared/khung";
+import type { Settings } from "../newApi";
 
 export type Mode = AffiliateSettings["mode"];
 export type Model = AffiliateSettings["model"];
@@ -84,7 +85,8 @@ export interface SettingsForm {
   windowDays: string;
   codeBeatsLink: boolean;
   proxyOrders: boolean;
-  burstThreshold: string;
+  buyerHoldAmount: string;
+  buyerHoldDays: string;
   approveWaitDays: string;
   payoutThreshold: string;
   taxRate: string;
@@ -107,18 +109,19 @@ const whole = (text: string, min: number, max: number): number | null => {
   const n = Number(t);
   return /^\d+$/u.test(t) && n >= min && n <= max ? n : null;
 };
-const money = (text: string, max: number): number | null => {
+const money = (text: string, max: number, min = 0): number | null => {
   const n = parseMoney(text);
-  return n !== null && n <= max ? n : null;
+  return n !== null && n >= min && n <= max ? n : null;
 };
 
-export const formOf = (s: AffiliateSettings): SettingsForm => ({
+export const formOf = (s: Settings): SettingsForm => ({
   mode: s.mode,
   model: s.model,
   windowDays: String(s.windowDays),
   codeBeatsLink: s.codeBeatsLink,
   proxyOrders: s.proxyOrders,
-  burstThreshold: String(s.burstThreshold),
+  buyerHoldAmount: moneyInput(s.buyerHoldAmount ?? 3_000_000),
+  buyerHoldDays: String(s.buyerHoldDays ?? 30),
   approveWaitDays: String(s.approveWaitDays),
   payoutThreshold: moneyInput(s.payoutThreshold),
   taxRate: ratePercent(s.tax.rateBp),
@@ -128,7 +131,8 @@ export const formOf = (s: AffiliateSettings): SettingsForm => ({
 const parsed = (f: SettingsForm) => ({
   windowDays: whole(f.windowDays, 1, 30),
   approveWaitDays: whole(f.approveWaitDays, 0, 60),
-  burstThreshold: whole(f.burstThreshold, 2, 50),
+  buyerHoldAmount: money(f.buyerHoldAmount, 1_000_000_000, 100_000),
+  buyerHoldDays: whole(f.buyerHoldDays, 1, 90),
   payoutThreshold: money(f.payoutThreshold, 50_000_000),
   taxRate: rateBp(f.taxRate),
   taxThreshold: money(f.taxThreshold, 1_000_000_000),
@@ -139,7 +143,8 @@ export type SettingsErrors = Partial<Record<keyof ReturnType<typeof parsed>, str
 const RANGE: Required<SettingsErrors> = {
   windowDays: "Nhập số ngày từ 1 đến 30",
   approveWaitDays: "Nhập số ngày từ 0 đến 60",
-  burstThreshold: "Nhập số đơn từ 2 đến 50",
+  buyerHoldAmount: "Nhập số tiền từ 100.000đ đến 1.000.000.000đ",
+  buyerHoldDays: "Nhập số ngày từ 1 đến 90",
   payoutThreshold: "Nhập số tiền từ 0 đến 50.000.000đ",
   taxRate: "Nhập tỷ lệ từ 0 đến 30%",
   taxThreshold: "Nhập số tiền từ 0 đến 1.000.000.000đ",
@@ -151,7 +156,8 @@ export function validateSettings(f: SettingsForm): SettingsErrors {
   for (const key of [
     "windowDays",
     "approveWaitDays",
-    "burstThreshold",
+    "buyerHoldAmount",
+    "buyerHoldDays",
     "payoutThreshold",
     "taxRate",
     "taxThreshold",
@@ -164,7 +170,7 @@ export function validateSettings(f: SettingsForm): SettingsErrors {
  * Máy chủ thay cả cài đặt: lấy bản máy chủ, chỉ đè ô màn cho sửa. Điều kiện tiền thu hộ luôn tắt (chủ shop 24/12).
  * Gọi sau khi validateSettings không còn lỗi.
  */
-export function toRequest(f: SettingsForm, server: AffiliateSettings): AffiliateSettings {
+export function toRequest(f: SettingsForm, server: Settings): Settings {
   const v = parsed(f);
   return {
     ...server,
@@ -174,7 +180,10 @@ export function toRequest(f: SettingsForm, server: AffiliateSettings): Affiliate
     proxyOrders: f.proxyOrders,
     windowDays: v.windowDays ?? server.windowDays,
     approveWaitDays: v.approveWaitDays ?? server.approveWaitDays,
-    burstThreshold: v.burstThreshold ?? server.burstThreshold,
+    // Máy chủ chưa có hai mốc này thì không gửi.
+    ...(server.buyerHoldAmount === undefined
+      ? {}
+      : { buyerHoldAmount: v.buyerHoldAmount ?? server.buyerHoldAmount, buyerHoldDays: v.buyerHoldDays ?? 30 }),
     payoutThreshold: v.payoutThreshold ?? server.payoutThreshold,
     tax: { ...server.tax, rateBp: v.taxRate ?? server.tax.rateBp, threshold: v.taxThreshold ?? server.tax.threshold },
     requireCodSettled: false,

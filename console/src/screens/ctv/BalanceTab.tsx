@@ -22,7 +22,7 @@ import {
   pageNav,
   useCursors,
 } from "../../shared/khung";
-import { LEDGER_TEXT, ledgerAmount } from "./ctvRules";
+import { ledgerAmount, ledgerText } from "./ctvRules";
 
 export function BalanceTab({ id }: { id: string }) {
   const phone = useIsMobile();
@@ -55,7 +55,7 @@ export function BalanceTab({ id }: { id: string }) {
               {rows.map((e) => (
                 <li key={e.id} className="flex items-start justify-between gap-3 p-3">
                   <div className="min-w-0">
-                    <div className="font-semibold">{LEDGER_TEXT[e.kind]}</div>
+                    <div className="font-semibold">{ledgerText(e)}</div>
                     <div className="text-xs text-foreground-mid tabular-nums">
                       {formatDateTime(e.createdAt)} · {who(e)}
                       {e.orderCode !== "" && ` · ${e.orderCode}`}
@@ -82,7 +82,7 @@ export function BalanceTab({ id }: { id: string }) {
                   <TableRow key={e.id}>
                     <TableCell className="pl-4 tabular-nums">{formatDateTime(e.createdAt)}</TableCell>
                     <TableCell className="whitespace-normal">
-                      <div className="font-semibold">{LEDGER_TEXT[e.kind]}</div>
+                      <div className="font-semibold">{ledgerText(e)}</div>
                       {e.reason !== "" && <div className="text-xs break-words text-foreground-mid">{e.reason}</div>}
                     </TableCell>
                     <TableCell className="tabular-nums">{e.orderCode === "" ? "—" : e.orderCode}</TableCell>

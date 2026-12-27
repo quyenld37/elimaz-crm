@@ -14,8 +14,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
 import { EmptyBlock, ErrorBlock, FullDialog, Money, StatusBadge, patchParams, usePerms } from "../../shared/khung";
 import { ActionButtons, ActionPopup } from "./AffiliateActions";
+import { AttachPopup } from "./AttachPopup";
 import { AffiliateEditForm } from "./AffiliateForm";
 import { BalanceTab } from "./BalanceTab";
+import { OwnRequests } from "./ChangeRequests";
 import { CommissionTable } from "./CommissionTable";
 import { copyText } from "./copyText";
 import { STATUS_HUE, STATUS_TEXT, actionsOf, primaryOf, type ActionId } from "./ctvRules";
@@ -170,18 +172,21 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
         </Tabs>
         <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
           {tab === "tin" ? (
-            <InfoTab
-              detail={detail}
-              actions={actions}
-              onDo={setDoing}
-              onPayout={
-                can("affiliate.manage")
-                  ? () => {
-                      go("nhan-tien");
-                    }
-                  : undefined
-              }
-            />
+            <div className="flex flex-col gap-4 md:gap-6">
+              {!erased && <OwnRequests affiliateId={a.id} />}
+              <InfoTab
+                detail={detail}
+                actions={actions}
+                onDo={setDoing}
+                onPayout={
+                  can("affiliate.manage")
+                    ? () => {
+                        go("nhan-tien");
+                      }
+                    : undefined
+                }
+              />
+            </div>
           ) : tab === "nhan-tien" ? (
             <PayoutProfileTab detail={detail} />
           ) : tab === "so" ? (
@@ -211,7 +216,16 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
           }}
         />
       )}
-      {doing !== null && doing !== "edit" && (
+      {doing === "attach" && (
+        <AttachPopup
+          detail={detail}
+          action={actions.find((x) => x.id === doing)}
+          onClose={() => {
+            setDoing(null);
+          }}
+        />
+      )}
+      {doing !== null && doing !== "edit" && doing !== "attach" && (
         <ActionPopup
           id={doing}
           detail={detail}

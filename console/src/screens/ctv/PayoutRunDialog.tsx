@@ -69,6 +69,8 @@ import {
   type RunAction,
   type RunActionId,
 } from "./payoutRules";
+import type { PayoutRow } from "./newApi";
+import { reviewCounts } from "./requestRules";
 
 export const usePayoutSettings = () =>
   useQuery({ queryKey: queryKey("affiliate", "settings"), queryFn: () => unwrap(getAffiliateSettings()) });
@@ -522,6 +524,18 @@ function PayoutStatus({ p }: { p: Payout }) {
   );
 }
 
+/** Bốn số để soát trước khi duyệt (việc 11): số đơn, số người nhận, đơn gắn tay, đơn từng giữ rồi cho tính. */
+function ReviewCounts({ p }: { p: PayoutRow }) {
+  const counts = reviewCounts(p);
+  if (counts === null) return null;
+  return (
+    <div className="text-xs tabular-nums">
+      <div className="text-foreground-mid">{counts.orders}</div>
+      {counts.marks.length > 0 && <div className="font-semibold text-st-amber-fg">{counts.marks.join(", ")}</div>}
+    </div>
+  );
+}
+
 /** Khoản chi được. Dòng tổng chỉ có Thực nhận: máy chủ không trả tổng trước thuế, tổng thuế; màn không tự cộng. */
 function Payable({
   run,
@@ -537,6 +551,7 @@ function Payable({
   onDo: (id: "paid" | "failed", payout: string) => void;
 }) {
   const phone = useIsMobile();
+  const counted = rows.some((p) => reviewCounts(p) !== null);
   const title = "Khoản chi";
   if (rows.length === 0) {
     return (
@@ -596,6 +611,7 @@ function Payable({
                   )}
                 </div>
               </div>
+              <ReviewCounts p={p} />
               <div>
                 <PayoutStatus p={p} />
               </div>
@@ -637,6 +653,7 @@ function Payable({
         <TableHeader>
           <TableRow className="bg-muted hover:bg-muted">
             <TableHead className="min-w-40 pl-4">CTV</TableHead>
+            {counted && <TableHead className="w-48 max-lg:hidden">Đơn trong khoản</TableHead>}
             <TableHead className="w-36 text-right">Tổng</TableHead>
             <TableHead className="w-32 text-right">Thuế</TableHead>
             <TableHead className="w-36 text-right">Thực nhận</TableHead>
@@ -649,7 +666,16 @@ function Payable({
             <TableRow key={p.id}>
               <TableCell className="pl-4">
                 <Person p={p} />
+                {/* Máy tính bảng không đủ chỗ cho cột riêng. */}
+                <div className="whitespace-normal lg:hidden">
+                  <ReviewCounts p={p} />
+                </div>
               </TableCell>
+              {counted && (
+                <TableCell className="whitespace-normal max-lg:hidden">
+                  <ReviewCounts p={p} />
+                </TableCell>
+              )}
               <TableCell className="text-right">
                 <Money value={p.gross} />
               </TableCell>
@@ -671,6 +697,7 @@ function Payable({
             <TableCell className="pl-4 font-semibold" colSpan={sums === undefined ? 3 : 1}>
               {total}
             </TableCell>
+            {counted && <TableCell className="max-lg:hidden" />}
             {sums !== undefined && (
               <>
                 <TableCell className="text-right">

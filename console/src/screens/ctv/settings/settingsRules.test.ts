@@ -1,6 +1,6 @@
 // Luật của màn Cài đặt CTV (plan việc 6): bốn điều kiện mở, thân gửi khi lưu, tỷ lệ phần trăm, quy tắc.
 import { describe, expect, it } from "vitest";
-import type { AffiliateSettings, AffiliateTermsList, CommissionRule, PayoutRun } from "../../../api";
+import type { AffiliateTermsList, CommissionRule, PayoutRun } from "../../../api";
 import {
   buildRule,
   formOf,
@@ -14,10 +14,11 @@ import {
   validateSettings,
   type RuleDraft,
 } from "./settingsRules";
+import type { Settings } from "../newApi";
 
 const NOW = Date.parse("2026-12-25T03:00:00Z");
 
-const server: AffiliateSettings = {
+const server: Settings = {
   mode: "off",
   model: "last_click",
   windowDays: 7,
@@ -31,6 +32,8 @@ const server: AffiliateSettings = {
   pilotMaxActive: 40,
   openTiers: ["ctv", "koc"],
   burstThreshold: 3,
+  buyerHoldAmount: 3_000_000,
+  buyerHoldDays: 30,
   tax: { rateBp: 1000, threshold: 5_000_000, confirmedAt: "2026-12-01T00:00:00Z" },
   taxNote: "Đã hỏi chị kế toán",
   payoutsLocked: true,
@@ -54,7 +57,7 @@ const rule = (more: Partial<CommissionRule> = {}): CommissionRule => ({
 });
 const terms: AffiliateTermsList = { items: [], currentId: "t1" };
 const trial = (more: Partial<PayoutRun> = {}) => ({ kind: "trial", status: "closed", ...more }) as PayoutRun;
-const done = (s: AffiliateSettings, rules: CommissionRule[], t: AffiliateTermsList, runs: PayoutRun[]) =>
+const done = (s: Settings, rules: CommissionRule[], t: AffiliateTermsList, runs: PayoutRun[]) =>
   openConditions(s, rules, t, runs, NOW)
     .filter((c) => !c.done)
     .map((c) => c.id);
@@ -131,13 +134,22 @@ describe("validateSettings", () => {
           ...formOf(server),
           windowDays: "31",
           approveWaitDays: "61",
-          burstThreshold: "1",
+          buyerHoldAmount: "99.999",
+          buyerHoldDays: "91",
           payoutThreshold: "50.000.001",
           taxRate: "31",
           taxThreshold: "",
         }),
       ),
-    ).toEqual(["windowDays", "approveWaitDays", "burstThreshold", "payoutThreshold", "taxRate", "taxThreshold"]);
+    ).toEqual([
+      "windowDays",
+      "approveWaitDays",
+      "buyerHoldAmount",
+      "buyerHoldDays",
+      "payoutThreshold",
+      "taxRate",
+      "taxThreshold",
+    ]);
   });
 });
 

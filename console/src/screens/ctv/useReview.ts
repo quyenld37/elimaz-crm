@@ -1,8 +1,9 @@
-// Ba nhóm của Cần xem (plan việc 4): đơn đang giữ lại, hoa hồng chưa có quy tắc, sổ lệch. Sổ hoa hồng cũng đọc để đếm.
+// Bốn nhóm của Cần xem (plan việc 4, 11): đơn máy giữ, đề nghị chờ người thứ hai duyệt, hoa hồng chưa có quy tắc, sổ lệch. Sổ hoa hồng cũng đọc để đếm.
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { listAffiliateAttributions, listAffiliateCommissions, listAffiliateReconcileRuns } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
+import { useOpenRequests } from "./ChangeRequests";
 
 const PAGE = 20;
 
@@ -29,6 +30,7 @@ export function useReview() {
       ),
     getNextPageParam: (last) => last.nextCursor,
   });
+  const requests = useOpenRequests();
   const reconcile = useQuery({
     queryKey: queryKey("affiliate", "reconcile"),
     queryFn: () => unwrap(listAffiliateReconcileRuns()),
@@ -38,13 +40,22 @@ export function useReview() {
   const missingRows = missing.data?.pages.flatMap((p) => p.items) ?? [];
   const last = reconcile.data?.items[0];
   const mismatch = last !== undefined && !last.ok ? last : null;
-  // Chưa đọc đủ cả ba thì chưa có số; còn trang sau thì số kèm dấu "+".
-  const ready = held.data !== undefined && missing.data !== undefined && reconcile.data !== undefined;
-  const count = heldRows.length + missingRows.length + (mismatch === null ? 0 : mismatch.findings.length);
+  // Chưa đọc đủ cả bốn thì chưa có số; còn trang sau thì số kèm dấu "+".
+  const ready =
+    held.data !== undefined &&
+    missing.data !== undefined &&
+    requests.data !== undefined &&
+    reconcile.data !== undefined;
+  const count =
+    heldRows.length +
+    missingRows.length +
+    (requests.data?.total ?? 0) +
+    (mismatch === null ? 0 : mismatch.findings.length);
   const more = held.hasNextPage || missing.hasNextPage;
   return {
     held,
     missing,
+    requests,
     reconcile,
     heldRows,
     missingRows,

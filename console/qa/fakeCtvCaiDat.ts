@@ -2,13 +2,8 @@
 // lỗi với internal/modules/affiliate. ?thu= trên màn: chua-mo (chương trình tắt, chưa đủ điều kiện), chua-thue, lech
 // (sổ lệch), khop-lai (đang khóa, đã khớp), rong (chưa có quy tắc, điều khoản, lần đối soát), cham-cd (đang tải),
 // cham-luu (đang lưu), loi-cd (lỗi đọc), cam-cd (403), nguoi-khac (người khác lưu trước), mot-nguoi.
-import type {
-  AffiliateReconcileRun,
-  AffiliateSettings,
-  AffiliateTerms,
-  CommissionRule,
-  VariantSearchHit,
-} from "../src/api/index.ts";
+import type { AffiliateReconcileRun, AffiliateTerms, CommissionRule, VariantSearchHit } from "../src/api/index.ts";
+import type { Settings } from "../src/screens/ctv/newApi.ts";
 import { CATEGORIES } from "./fakeDanhMuc.ts";
 import { donGia } from "./fakeDon.ts";
 import type { Answer, FakeCtvRow } from "./fakeCtv.ts";
@@ -32,7 +27,7 @@ function variants(): VariantSearchHit[] {
 }
 
 export function caiDatGia(deps: Deps) {
-  let saved: AffiliateSettings = {
+  let saved: Settings = {
     mode: "pilot",
     model: "last_click",
     windowDays: 7,
@@ -46,6 +41,8 @@ export function caiDatGia(deps: Deps) {
     pilotMaxActive: 30,
     openTiers: ["ctv", "koc", "strategic"],
     burstThreshold: 3,
+    buyerHoldAmount: 3_000_000,
+    buyerHoldDays: 30,
     tax: { rateBp: 1000, threshold: 5_000_000, confirmedAt: ago(100) },
     taxNote: "Đã hỏi chị Lan, kế toán, ngày 16/09/2026",
     payoutsLocked: false,
@@ -58,7 +55,7 @@ export function caiDatGia(deps: Deps) {
   let collided = false;
   let next = 100;
 
-  const settings = (thu: readonly string[]): AffiliateSettings => {
+  const settings = (thu: readonly string[]): Settings => {
     const tax = { ...saved.tax };
     if (thu.includes("chua-thue") || thu.includes("chua-mo")) delete tax.confirmedAt;
     return {
@@ -148,6 +145,13 @@ export function caiDatGia(deps: Deps) {
       "3. Hoa hồng được duyệt sau 14 ngày, chi mỗi tháng một lần từ 200.000đ.",
       "4. Khách hoàn hàng thì trừ lại phần hoa hồng tương ứng.",
       "5. Không giả làm shop, không chạy quảng cáo bằng tên ELIMAZ.",
+      ...(n < 203
+        ? []
+        : [
+            "6. CTV mua hàng thì đơn đó không được hoa hồng, kể cả mua qua mã của CTV khác.",
+            "7. Đơn có thể bị giữ để kiểm tra trước khi tính hoa hồng.",
+            "8. Mỗi CCCD chỉ dùng cho một tài khoản CTV.",
+          ]),
     ].join("\n\n"),
     createdAt: ago(days + 1),
     published,
@@ -190,7 +194,7 @@ export function caiDatGia(deps: Deps) {
     (r.validTo === undefined || Date.parse(r.validTo) > at);
 
   function save(body: Record<string, unknown>, thu: readonly string[]): Answer {
-    const b = body as unknown as AffiliateSettings;
+    const b = body as unknown as Settings;
     const ok =
       ["off", "pilot", "on"].includes(b.mode) &&
       ["last_click", "first_click"].includes(b.model) &&
@@ -199,6 +203,8 @@ export function caiDatGia(deps: Deps) {
       between(b.payoutThreshold, 0, 50_000_000) &&
       between(b.pilotMaxActive, 1, 500) &&
       between(b.burstThreshold, 2, 50) &&
+      (b.buyerHoldAmount === undefined || between(b.buyerHoldAmount, 100_000, 1_000_000_000)) &&
+      (b.buyerHoldDays === undefined || between(b.buyerHoldDays, 1, 90)) &&
       between(b.tax.rateBp, 0, 3000) &&
       between(b.tax.threshold, 0, 1_000_000_000);
     if (!ok) return fail(422, "invalid_input");
@@ -216,10 +222,11 @@ export function caiDatGia(deps: Deps) {
     }
     if (thu.includes("nguoi-khac") && !collided) {
       collided = true;
-      saved = { ...saved, burstThreshold: 5, version: saved.version + 1 };
+      saved = { ...saved, buyerHoldAmount: 5_000_000, version: saved.version + 1 };
     }
     if (b.version !== saved.version) return fail(409, "version_conflict");
     saved = {
+      ...saved,
       ...b,
       tax: { ...tax, ...(confirmedAt === undefined ? {} : { confirmedAt }) },
       taxNote: changedTax ? "" : saved.taxNote,

@@ -285,17 +285,37 @@ function Program({
               </SelectContent>
             </Select>
           </Field>
+          <Field className="gap-1.5" data-invalid={shown.buyerHoldAmount !== undefined}>
+            <FieldLabel htmlFor="cd-moc">Giữ khi một người mua tới</FieldLabel>
+            <MoneyInput
+              id="cd-moc"
+              label="Giữ khi một người mua tới"
+              placeholder="VD: 3.000.000"
+              value={form.buyerHoldAmount}
+              disabled={off}
+              invalid={shown.buyerHoldAmount !== undefined}
+              onChange={(v) => {
+                set("buyerHoldAmount", v);
+              }}
+            />
+            {shown.buyerHoldAmount === undefined ? (
+              <p className="text-xs text-foreground-mid">
+                Cộng các đơn cùng SĐT hoặc cùng địa chỉ nhận, qua một CTV. Tới mốc thì giữ lại để người xem.
+              </p>
+            ) : (
+              <FieldError>{shown.buyerHoldAmount}</FieldError>
+            )}
+          </Field>
           <NumberField
-            id="cd-don"
-            label="Ngưỡng đơn dồn dập"
-            unit="đơn một ngày"
-            placeholder="VD: 3"
-            help="Từ số này thì giữ lại để người xem"
-            value={form.burstThreshold}
+            id="cd-moc-ngay"
+            label="Trong"
+            unit="ngày"
+            placeholder="VD: 30"
+            value={form.buyerHoldDays}
             disabled={off}
-            error={shown.burstThreshold}
+            error={shown.buyerHoldDays}
             onChange={(v) => {
-              set("burstThreshold", v);
+              set("buyerHoldDays", v);
             }}
           />
         </div>
@@ -317,6 +337,7 @@ function Program({
           }}
         />
         <Toggle label="Tính đơn chốt trong chat" checked={false} disabled locked />
+        <Toggle label="Tự tạm dừng CTV khi nghi gian lận" checked={false} disabled locked />
         <Toggle label="Mở nhóm Người giới thiệu" checked={false} disabled locked />
       </Section>
 

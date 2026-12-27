@@ -186,7 +186,7 @@ const BLOCK_OF: Readonly<Record<string, string>> = {
   "/reports/inventory/stock/totals": "ton-kho",
 };
 
-/** ?thu= trên /me: bo-<quyền> bỏ quyền đó, la-thu-ha là người thứ hai (kỳ chi CTV). Chạy sau forAccount, vì nó đặt lại quyền. */
+/** ?thu= trên /me: bo-<quyền> bỏ quyền đó, la-thu-ha là người thứ hai, không phải Chủ shop (CTV). Chạy sau forAccount, vì nó đặt lại quyền. */
 export function meTheoThu(body: unknown, referer: string | undefined): unknown {
   if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;
   const cases = new Set(new URL(referer ?? "/", "http://gia").searchParams.get("thu")?.split(",") ?? []);
@@ -194,7 +194,13 @@ export function meTheoThu(body: unknown, referer: string | undefined): unknown {
     (g: unknown) =>
       !(typeof g === "object" && g !== null && "permission" in g && cases.has(`bo-${String(g.permission)}`)),
   );
-  return { ...body, ...(cases.has("la-thu-ha") ? { userId: OTHER } : {}), grants };
+  // Quyền mới của việc 11 (CTV-8) chưa có trong bảng quyền sinh sẵn: người duyệt kỳ chi có luôn.
+  const release = "affiliate.attribution.release";
+  const has = (p: string) =>
+    grants.some((g: unknown) => typeof g === "object" && g !== null && "permission" in g && g.permission === p);
+  if (has("affiliate.payout.approve") && !has(release) && !cases.has(`bo-${release}`))
+    grants.push({ permission: release, scope: { type: "all", id: "" } });
+  return { ...body, ...(cases.has("la-thu-ha") ? { userId: OTHER, isOwner: false } : {}), grants };
 }
 
 /** Trả lời riêng của Tổng quan; undefined: để API giả chung trả lời. */

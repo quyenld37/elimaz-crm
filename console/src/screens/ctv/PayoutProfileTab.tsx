@@ -1,6 +1,7 @@
 // Tab Nhận tiền của hồ sơ CTV (plan docs/plan/ctv.md việc 3): nhãn duyệt, 4 số cuối, nhập và sửa, duyệt, xem số đầy đủ.
 // Danh sách đặt key theo mã CTV cho cả hồ sơ: sang người khác thì mọi popup, số đang hiện đều mất.
 import { useCallback, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { BadgeCheck, Eye, Pencil, TriangleAlert, WalletCards } from "lucide-react";
 import {
   verifyAffiliatePayoutProfile,
@@ -26,7 +27,9 @@ import {
 } from "../../shared/khung";
 import { Note, useAct } from "./AffiliateActions";
 import { REASON_SHORT, approveReasonError } from "./ctvRules";
+import type { PayoutProfile } from "./newApi";
 import { PayoutProfileForm } from "./PayoutProfileForm";
+import { duplicateIdentity } from "./requestRules";
 import { RevealDialog } from "./RevealDialog";
 
 export function PayoutProfileTab({ detail }: { detail: AffiliateDetail }) {
@@ -57,6 +60,7 @@ export function PayoutProfileTab({ detail }: { detail: AffiliateDetail }) {
           className="flex flex-col gap-4"
         >
           {!p.holderMatches && <Mismatch profile={p} name={a.fullName} />}
+          <SharedBank profile={p} />
           <Facts profile={p} />
           {(edit || verify || reveal) && (
             <div className="flex flex-wrap justify-end gap-2 border-t pt-4 max-md:[&>*]:flex-1">
@@ -156,6 +160,46 @@ function Mismatch({ profile: p, name }: { profile: StaffPayoutProfile; name: str
   );
 }
 
+/** Tài khoản này hồ sơ khác cũng dùng: chỉ cảnh báo, vẫn duyệt được. */
+function SharedBank({ profile: { sharedBank = [] } }: { profile: PayoutProfile }) {
+  if (sharedBank.length === 0) return null;
+  return (
+    <Alert className="border-st-amber-line bg-st-amber-bg text-st-amber-fg">
+      <TriangleAlert />
+      <AlertTitle>Tài khoản này đang dùng ở hồ sơ khác</AlertTitle>
+      <AlertDescription className="flex flex-wrap gap-x-3 text-st-amber-fg">
+        {sharedBank.map((x) => (
+          <Link
+            key={x.affiliateId}
+            to={`/ctv?ctv=${x.affiliateId}&the=nhan-tien`}
+            target="_blank"
+            className="font-semibold underline"
+          >
+            {x.affiliateCode ?? "Hồ sơ chưa có mã"}
+          </Link>
+        ))}
+        <span className="w-full">
+          Người nhà dùng chung thì vẫn duyệt được. Nghi một người mở nhiều hồ sơ thì hỏi lại.
+        </span>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** Trùng CCCD: link mở thẻ mới để không mất phần đang gõ. */
+function DuplicateIdentity({ id, text }: { id: string; text: string }) {
+  return (
+    <PopupError>
+      {text}{" "}
+      {id !== "" && (
+        <Link to={`/ctv?ctv=${id}`} target="_blank" className="font-semibold underline">
+          Mở hồ sơ đó
+        </Link>
+      )}
+    </PopupError>
+  );
+}
+
 const tail = (last4: string) => (last4 === "" ? "Chưa có" : `•••• ${last4}`);
 
 function Facts({ profile: p }: { profile: StaffPayoutProfile }) {
@@ -208,6 +252,7 @@ function VerifyPopup({ detail, onClose }: { detail: AffiliateDetail; onClose: ()
   const need = !p.holderMatches;
   const reasonError = need ? approveReasonError(reason) : undefined;
   const stale = p.version !== version && !act.busy;
+  const same = duplicateIdentity(act.error);
   const error = stale ? "Thông tin vừa được sửa. Đóng hộp, xem lại bản mới rồi duyệt." : act.message;
   const close = () => {
     leave.guard(onClose);
@@ -227,6 +272,7 @@ function VerifyPopup({ detail, onClose }: { detail: AffiliateDetail; onClose: ()
             <span className="text-foreground-mid tabular-nums"> · {a.code ?? "Chưa có mã"}</span>
           </div>
           {need && <Mismatch profile={p} name={a.fullName} />}
+          <SharedBank profile={p} />
           <Facts profile={p} />
           {need && (
             <Note
@@ -240,7 +286,11 @@ function VerifyPopup({ detail, onClose }: { detail: AffiliateDetail; onClose: ()
               onChange={setReason}
             />
           )}
-          {error !== null && <PopupError>{error}</PopupError>}
+          {!stale && same !== null ? (
+            <DuplicateIdentity {...same} />
+          ) : (
+            error !== null && <PopupError>{error}</PopupError>
+          )}
         </PopupBody>
         <PopupFooter
           confirm="Duyệt"

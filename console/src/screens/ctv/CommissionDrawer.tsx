@@ -16,7 +16,7 @@ import {
   formatDateTime,
   keepOnToast,
 } from "../../shared/khung";
-import { LEDGER_TEXT, ledgerAmount } from "./ctvRules";
+import { ledgerAmount, ledgerText } from "./ctvRules";
 import { COMMISSION_HUE, COMMISSION_TEXT, explain } from "./commissionRules";
 import { OrderLink } from "./ledgerLinks";
 
@@ -120,7 +120,7 @@ function Body({ d }: { d: CommissionDetail }) {
               return (
                 <li key={e.id} className="flex items-baseline justify-between gap-3 py-2">
                   <span>
-                    {LEDGER_TEXT[e.kind]}
+                    {ledgerText(e)}
                     <span className="block text-xs text-foreground-mid tabular-nums">
                       {formatDateTime(e.createdAt)}
                     </span>

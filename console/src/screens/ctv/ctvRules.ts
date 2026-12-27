@@ -5,11 +5,12 @@ import type {
   AffiliateInput,
   AffiliateStatus,
   AffiliateTier,
-  LedgerEntry,
   UpdateAffiliateRequest,
   VerifyIdentityRequest,
 } from "../../api";
 import { cleanPhone, parseMoney, type Hue } from "../../shared/khung";
+import type { LedgerRow } from "./newApi";
+import { longReasonError } from "./requestRules";
 
 export const STATUS_TEXT: Readonly<Record<AffiliateStatus, string>> = {
   pending: "Chờ duyệt",
@@ -124,7 +125,7 @@ export function identityWarning(a: Affiliate, d: Pick<AffiliateDraft, "fullName"
 
 /** Việc làm được trên một hồ sơ; `locked`: hiện nhưng chưa bấm được, kèm lý do. */
 export type ActionId =
-  "verify" | "approve" | "resume" | "edit" | "suspend" | "reject" | "close" | "code" | "adjust" | "erase";
+  "verify" | "approve" | "resume" | "edit" | "suspend" | "reject" | "close" | "code" | "attach" | "adjust" | "erase";
 export interface Action {
   id: ActionId;
   locked?: string;
@@ -156,6 +157,8 @@ export function actionsOf(
     add(is("active", "suspended"), "close");
     add(is("active", "suspended"), "code");
   }
+  // Phải tìm được đơn mới gắn được.
+  add(can("affiliate.attribution.manage") && can("order.read") && is("active"), "attach");
   add(can("affiliate.adjust"), "adjust");
   add(
     can("affiliate.settings.manage") && is("closed", "rejected"),
@@ -178,6 +181,7 @@ export const ACTION_TEXT: Readonly<Record<ActionId, string>> = {
   reject: "Từ chối",
   close: "Đóng CTV",
   code: "Đổi mã",
+  attach: "Gắn vào đơn",
   adjust: "Điều chỉnh số dư",
   erase: "Xóa",
 };
@@ -221,8 +225,8 @@ export function validateAdjust(d: AdjustDraft): { amount?: string; reason?: stri
   const amount = parseMoney(d.amount);
   if (amount === null || amount === 0) errors.amount = "Nhập số tiền lớn hơn 0";
   else if (amount > MAX_ADJUST) errors.amount = "Mỗi lần tối đa 50.000.000đ";
-  const reason = Array.from(d.reason.trim()).length;
-  if (reason < 10 || reason > 500) errors.reason = "Ghi lý do từ 10 đến 500 chữ";
+  const reason = longReasonError(d.reason);
+  if (reason !== undefined) errors.reason = reason;
   return errors;
 }
 
@@ -230,17 +234,36 @@ export function validateAdjust(d: AdjustDraft): { amount?: string; reason?: stri
 export const adjustPreview = (balance: number, sign: AdjustDraft["sign"], amount: number) =>
   sign === "add" ? balance + amount : balance - amount;
 
-export const LEDGER_TEXT: Readonly<Record<LedgerEntry["kind"], string>> = {
+const LEDGER_TEXT: Readonly<Record<LedgerRow["kind"], string>> = {
   accrual: "Ghi nhận",
   approve: "Duyệt",
-  reversal: "Hoàn hàng",
+  reversal: "Trừ hoa hồng",
   clawback: "Thu hồi",
   adjustment: "Điều chỉnh",
   payout: "Chi trả",
 };
 
+/** Vì sao trừ, thu hồi (reasonCode). */
+const TAKEN_TEXT: Readonly<Record<string, string>> = {
+  order_cancelled: "Hủy đơn",
+  returned_before_delivery: "Hoàn hàng",
+  fully_returned: "Hoàn hàng",
+  partially_returned: "Hoàn hàng",
+  delivery_reversed: "Hãng báo lại chưa giao",
+  attribution_rejected: "Không tính",
+  attribution_changed: "Đổi sang CTV khác",
+  line_removed: "Bỏ món khỏi đơn",
+};
+
+/** Tên dòng sổ. Máy chủ không rõ lý do trừ thì dùng chữ trung tính. */
+export function ledgerText(e: LedgerRow): string {
+  const why = e.reasonCode === undefined ? undefined : TAKEN_TEXT[e.reasonCode];
+  if (why === undefined || (e.kind !== "reversal" && e.kind !== "clawback")) return LEDGER_TEXT[e.kind];
+  return e.kind === "reversal" ? why : `${LEDGER_TEXT.clawback} · ${why}`;
+}
+
 /** Số tiền của một dòng sổ: phần đổi ở "Được duyệt", không đụng tới thì phần đổi ở "Chờ duyệt". Không cộng trừ lại. */
-export const ledgerAmount = (e: LedgerEntry) =>
+export const ledgerAmount = (e: LedgerRow) =>
   e.approved !== 0 ? { value: e.approved, bucket: "Được duyệt" } : { value: e.pending, bucket: "Chờ duyệt" };
 
 /** Địa chỉ website; link giới thiệu là trang web kèm ?ref=<mã> (spec 03-affiliate mục 3). */

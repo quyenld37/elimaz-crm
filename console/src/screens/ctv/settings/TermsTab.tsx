@@ -196,6 +196,14 @@ function PublishPopup({ terms, onClose }: { terms: AffiliateTerms; onClose: () =
   );
 }
 
+/** Các ý một bản điều khoản cần có (plan việc 6, việc 11). */
+const TERMS_HINT = [
+  "Ai được tham gia, đơn nào được tính, tỷ lệ, ngày duyệt, ngày trả.",
+  "CTV mua hàng thì đơn đó không được hoa hồng, kể cả mua qua mã của CTV khác.",
+  "Đơn có thể bị giữ để kiểm tra trước khi tính hoa hồng.",
+  "Mỗi CCCD chỉ dùng cho một tài khoản CTV.",
+].join("\n");
+
 function TermsForm({ onClose }: { onClose: () => void }) {
   const [start] = useState(() => ({ version: todayVN(), title: "", body: "" }));
   const [draft, setDraft] = useState(start);
@@ -293,7 +301,7 @@ function TermsForm({ onClose }: { onClose: () => void }) {
               id="dk-noi-dung"
               className="min-h-64"
               maxLength={50000}
-              placeholder="Ai được tham gia, đơn nào được tính, tỷ lệ, ngày duyệt, ngày trả…"
+              placeholder={TERMS_HINT}
               disabled={busy}
               aria-invalid={shown.body !== undefined}
               value={draft.body}
