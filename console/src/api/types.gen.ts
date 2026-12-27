@@ -42,6 +42,10 @@ export type Error = {
      */
     field?: 'draftTtlMinutes' | 'duplicateWindowMinutes' | 'discountApprovalThresholdBp' | 'returnWarningDays';
     /**
+     * Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật (WS-4)
+     */
+    websiteField?: 'hotline' | 'email' | 'supportHours' | 'zaloUrl' | 'facebookUrl' | 'instagramUrl' | 'tiktokUrl' | 'businessName' | 'taxCode' | 'registeredOn' | 'registeredAt' | 'address' | 'representative' | 'moitUrl';
+    /**
      * Chỉ có ở statement_duplicate — bảng kê COD đã nhập trước với cùng tệp (Task M3-31)
      */
     statementId?: string;
@@ -399,6 +403,61 @@ export type Website = {
 
 export type WebsiteList = {
     items: Array<Website>;
+};
+
+/**
+ * Thông tin chân trang, trang chính sách của một website (WS-4). Ô trống là chuỗi rỗng, website ẩn ô đó. Mỗi ô tối đa 300 ký tự; link bắt đầu bằng https://; moitUrl thuộc online.gov.vn. version 0 là chưa lưu lần nào.
+ */
+export type WebsiteSettings = {
+    hotline: string;
+    email: string;
+    supportHours: string;
+    zaloUrl: string;
+    facebookUrl: string;
+    instagramUrl: string;
+    tiktokUrl: string;
+    businessName: string;
+    taxCode: string;
+    /**
+     * Ngày cấp, dạng 2017-04-19
+     */
+    registeredOn: string;
+    registeredAt: string;
+    address: string;
+    representative: string;
+    moitUrl: string;
+    /**
+     * Hộ kinh doanh; false là công ty
+     */
+    household: boolean;
+    version: number;
+};
+
+/**
+ * Cài đặt của website mang khóa (WS-4); ô chưa nhập thì không có trong câu trả lời
+ */
+export type WebSiteInfo = {
+    hotline?: string;
+    email?: string;
+    supportHours?: string;
+    zaloUrl?: string;
+    facebookUrl?: string;
+    instagramUrl?: string;
+    tiktokUrl?: string;
+    businessName?: string;
+    taxCode?: string;
+    /**
+     * Ngày cấp, dạng 2017-04-19
+     */
+    registeredOn?: string;
+    registeredAt?: string;
+    address?: string;
+    representative?: string;
+    moitUrl?: string;
+    /**
+     * Hộ kinh doanh; false là công ty
+     */
+    household: boolean;
 };
 
 export type RevokeServiceKeyRequest = {
@@ -11948,6 +12007,66 @@ export type GetWebsiteResponses = {
 
 export type GetWebsiteResponse = GetWebsiteResponses[keyof GetWebsiteResponses];
 
+export type GetWebsiteSettingsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}/settings';
+};
+
+export type GetWebsiteSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebsiteSettingsError = GetWebsiteSettingsErrors[keyof GetWebsiteSettingsErrors];
+
+export type GetWebsiteSettingsResponses = {
+    /**
+     * Cài đặt
+     */
+    200: WebsiteSettings;
+};
+
+export type GetWebsiteSettingsResponse = GetWebsiteSettingsResponses[keyof GetWebsiteSettingsResponses];
+
+export type SaveWebsiteSettingsData = {
+    body: WebsiteSettings;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}/settings';
+};
+
+export type SaveWebsiteSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SaveWebsiteSettingsError = SaveWebsiteSettingsErrors[keyof SaveWebsiteSettingsErrors];
+
+export type SaveWebsiteSettingsResponses = {
+    /**
+     * Cài đặt sau khi lưu
+     */
+    200: WebsiteSettings;
+};
+
+export type SaveWebsiteSettingsResponse = SaveWebsiteSettingsResponses[keyof SaveWebsiteSettingsResponses];
+
 export type ListServiceKeysData = {
     body?: never;
     path?: never;
@@ -21738,6 +21857,37 @@ export type WebCampaignResponses = {
 };
 
 export type WebCampaignResponse = WebCampaignResponses[keyof WebCampaignResponses];
+
+export type WebSiteData = {
+    body?: never;
+    headers?: {
+        /**
+         * ETag của lần đọc trước (website, Task 190)
+         */
+        'If-None-Match'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/site';
+};
+
+export type WebSiteErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebSiteError = WebSiteErrors[keyof WebSiteErrors];
+
+export type WebSiteResponses = {
+    /**
+     * Cài đặt của website
+     */
+    200: WebSiteInfo;
+};
+
+export type WebSiteResponse = WebSiteResponses[keyof WebSiteResponses];
 
 export type WebHomeBannersData = {
     body?: never;

@@ -24170,6 +24170,9 @@ type Error struct {
 	Reason          OptCouponRejectReason `json:"reason"`
 	// Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15).
 	Field OptErrorField `json:"field"`
+	// Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật
+	// (WS-4).
+	WebsiteField OptErrorWebsiteField `json:"websiteField"`
 	// Chỉ có ở statement_duplicate — bảng kê COD đã nhập trước với cùng tệp (Task
 	// M3-31).
 	StatementId OptUUID     `json:"statementId"`
@@ -24275,6 +24278,11 @@ func (s *Error) GetReason() OptCouponRejectReason {
 // GetField returns the value of Field.
 func (s *Error) GetField() OptErrorField {
 	return s.Field
+}
+
+// GetWebsiteField returns the value of WebsiteField.
+func (s *Error) GetWebsiteField() OptErrorWebsiteField {
+	return s.WebsiteField
 }
 
 // GetStatementId returns the value of StatementId.
@@ -24430,6 +24438,11 @@ func (s *Error) SetReason(val OptCouponRejectReason) {
 // SetField sets the value of Field.
 func (s *Error) SetField(val OptErrorField) {
 	s.Field = val
+}
+
+// SetWebsiteField sets the value of WebsiteField.
+func (s *Error) SetWebsiteField(val OptErrorWebsiteField) {
+	s.WebsiteField = val
 }
 
 // SetStatementId sets the value of StatementId.
@@ -24852,6 +24865,7 @@ func (*ErrorStatusCode) getWebCampaignSettingsRes()         {}
 func (*ErrorStatusCode) getWebCarrierSettingsRes()          {}
 func (*ErrorStatusCode) getWebIntakeRes()                   {}
 func (*ErrorStatusCode) getWebsiteRes()                     {}
+func (*ErrorStatusCode) getWebsiteSettingsRes()             {}
 func (*ErrorStatusCode) goLivePageRes()                     {}
 func (*ErrorStatusCode) healthDeepRes()                     {}
 func (*ErrorStatusCode) hideCommentRes()                    {}
@@ -25044,6 +25058,7 @@ func (*ErrorStatusCode) saveLooksRes()                      {}
 func (*ErrorStatusCode) savePrintTemplateRes()              {}
 func (*ErrorStatusCode) saveWebCampaignRes()                {}
 func (*ErrorStatusCode) saveWebCarrierSettingsRes()         {}
+func (*ErrorStatusCode) saveWebsiteSettingsRes()            {}
 func (*ErrorStatusCode) scheduleFlashSaleRes()              {}
 func (*ErrorStatusCode) searchVariantsRes()                 {}
 func (*ErrorStatusCode) sendMessageRes()                    {}
@@ -25166,6 +25181,7 @@ func (*ErrorStatusCode) webRegisterBirthdayRes()            {}
 func (*ErrorStatusCode) webReplyRequestRes()                {}
 func (*ErrorStatusCode) webShippingCarriersRes()            {}
 func (*ErrorStatusCode) webShippingQuoteRes()               {}
+func (*ErrorStatusCode) webSiteRes()                        {}
 func (*ErrorStatusCode) webSold30dRes()                     {}
 func (*ErrorStatusCode) webSubmitFeedbackRes()              {}
 func (*ErrorStatusCode) webUploadRequestFileRes()           {}
@@ -25251,6 +25267,133 @@ func (s *ErrorSummary) SetFirstSeenAt(val time.Time) {
 // SetLastSeenAt sets the value of LastSeenAt.
 func (s *ErrorSummary) SetLastSeenAt(val time.Time) {
 	s.LastSeenAt = val
+}
+
+// Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật
+// (WS-4).
+type ErrorWebsiteField string
+
+const (
+	ErrorWebsiteFieldHotline        ErrorWebsiteField = "hotline"
+	ErrorWebsiteFieldEmail          ErrorWebsiteField = "email"
+	ErrorWebsiteFieldSupportHours   ErrorWebsiteField = "supportHours"
+	ErrorWebsiteFieldZaloUrl        ErrorWebsiteField = "zaloUrl"
+	ErrorWebsiteFieldFacebookUrl    ErrorWebsiteField = "facebookUrl"
+	ErrorWebsiteFieldInstagramUrl   ErrorWebsiteField = "instagramUrl"
+	ErrorWebsiteFieldTiktokUrl      ErrorWebsiteField = "tiktokUrl"
+	ErrorWebsiteFieldBusinessName   ErrorWebsiteField = "businessName"
+	ErrorWebsiteFieldTaxCode        ErrorWebsiteField = "taxCode"
+	ErrorWebsiteFieldRegisteredOn   ErrorWebsiteField = "registeredOn"
+	ErrorWebsiteFieldRegisteredAt   ErrorWebsiteField = "registeredAt"
+	ErrorWebsiteFieldAddress        ErrorWebsiteField = "address"
+	ErrorWebsiteFieldRepresentative ErrorWebsiteField = "representative"
+	ErrorWebsiteFieldMoitUrl        ErrorWebsiteField = "moitUrl"
+)
+
+// AllValues returns all ErrorWebsiteField values.
+func (ErrorWebsiteField) AllValues() []ErrorWebsiteField {
+	return []ErrorWebsiteField{
+		ErrorWebsiteFieldHotline,
+		ErrorWebsiteFieldEmail,
+		ErrorWebsiteFieldSupportHours,
+		ErrorWebsiteFieldZaloUrl,
+		ErrorWebsiteFieldFacebookUrl,
+		ErrorWebsiteFieldInstagramUrl,
+		ErrorWebsiteFieldTiktokUrl,
+		ErrorWebsiteFieldBusinessName,
+		ErrorWebsiteFieldTaxCode,
+		ErrorWebsiteFieldRegisteredOn,
+		ErrorWebsiteFieldRegisteredAt,
+		ErrorWebsiteFieldAddress,
+		ErrorWebsiteFieldRepresentative,
+		ErrorWebsiteFieldMoitUrl,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ErrorWebsiteField) MarshalText() ([]byte, error) {
+	switch s {
+	case ErrorWebsiteFieldHotline:
+		return []byte(s), nil
+	case ErrorWebsiteFieldEmail:
+		return []byte(s), nil
+	case ErrorWebsiteFieldSupportHours:
+		return []byte(s), nil
+	case ErrorWebsiteFieldZaloUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldFacebookUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldInstagramUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldTiktokUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldBusinessName:
+		return []byte(s), nil
+	case ErrorWebsiteFieldTaxCode:
+		return []byte(s), nil
+	case ErrorWebsiteFieldRegisteredOn:
+		return []byte(s), nil
+	case ErrorWebsiteFieldRegisteredAt:
+		return []byte(s), nil
+	case ErrorWebsiteFieldAddress:
+		return []byte(s), nil
+	case ErrorWebsiteFieldRepresentative:
+		return []byte(s), nil
+	case ErrorWebsiteFieldMoitUrl:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ErrorWebsiteField) UnmarshalText(data []byte) error {
+	switch ErrorWebsiteField(data) {
+	case ErrorWebsiteFieldHotline:
+		*s = ErrorWebsiteFieldHotline
+		return nil
+	case ErrorWebsiteFieldEmail:
+		*s = ErrorWebsiteFieldEmail
+		return nil
+	case ErrorWebsiteFieldSupportHours:
+		*s = ErrorWebsiteFieldSupportHours
+		return nil
+	case ErrorWebsiteFieldZaloUrl:
+		*s = ErrorWebsiteFieldZaloUrl
+		return nil
+	case ErrorWebsiteFieldFacebookUrl:
+		*s = ErrorWebsiteFieldFacebookUrl
+		return nil
+	case ErrorWebsiteFieldInstagramUrl:
+		*s = ErrorWebsiteFieldInstagramUrl
+		return nil
+	case ErrorWebsiteFieldTiktokUrl:
+		*s = ErrorWebsiteFieldTiktokUrl
+		return nil
+	case ErrorWebsiteFieldBusinessName:
+		*s = ErrorWebsiteFieldBusinessName
+		return nil
+	case ErrorWebsiteFieldTaxCode:
+		*s = ErrorWebsiteFieldTaxCode
+		return nil
+	case ErrorWebsiteFieldRegisteredOn:
+		*s = ErrorWebsiteFieldRegisteredOn
+		return nil
+	case ErrorWebsiteFieldRegisteredAt:
+		*s = ErrorWebsiteFieldRegisteredAt
+		return nil
+	case ErrorWebsiteFieldAddress:
+		*s = ErrorWebsiteFieldAddress
+		return nil
+	case ErrorWebsiteFieldRepresentative:
+		*s = ErrorWebsiteFieldRepresentative
+		return nil
+	case ErrorWebsiteFieldMoitUrl:
+		*s = ErrorWebsiteFieldMoitUrl
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/ExchangeFacebookOAuthRequest
@@ -39896,6 +40039,52 @@ func (o OptErrorField) Get() (v ErrorField, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptErrorField) Or(d ErrorField) ErrorField {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptErrorWebsiteField returns new OptErrorWebsiteField with value set to v.
+func NewOptErrorWebsiteField(v ErrorWebsiteField) OptErrorWebsiteField {
+	return OptErrorWebsiteField{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptErrorWebsiteField is optional ErrorWebsiteField.
+type OptErrorWebsiteField struct {
+	Value ErrorWebsiteField
+	Set   bool
+}
+
+// IsSet returns true if OptErrorWebsiteField was set.
+func (o OptErrorWebsiteField) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptErrorWebsiteField) Reset() {
+	var v ErrorWebsiteField
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptErrorWebsiteField) SetTo(v ErrorWebsiteField) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptErrorWebsiteField) Get() (v ErrorWebsiteField, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptErrorWebsiteField) Or(d ErrorWebsiteField) ErrorWebsiteField {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -84129,6 +84318,211 @@ func (s *WebShippingQuoteRequest) SetCod(val int64) {
 	s.Cod = val
 }
 
+// Cài đặt của website mang khóa (WS-4); ô chưa nhập thì không có trong câu trả lời.
+// Ref: #/components/schemas/WebSiteInfo
+type WebSiteInfo struct {
+	Hotline      OptString `json:"hotline"`
+	Email        OptString `json:"email"`
+	SupportHours OptString `json:"supportHours"`
+	ZaloUrl      OptString `json:"zaloUrl"`
+	FacebookUrl  OptString `json:"facebookUrl"`
+	InstagramUrl OptString `json:"instagramUrl"`
+	TiktokUrl    OptString `json:"tiktokUrl"`
+	BusinessName OptString `json:"businessName"`
+	TaxCode      OptString `json:"taxCode"`
+	// Ngày cấp, dạng 2017-04-19.
+	RegisteredOn   OptString `json:"registeredOn"`
+	RegisteredAt   OptString `json:"registeredAt"`
+	Address        OptString `json:"address"`
+	Representative OptString `json:"representative"`
+	MoitUrl        OptString `json:"moitUrl"`
+	// Hộ kinh doanh; false là công ty.
+	Household bool `json:"household"`
+}
+
+// GetHotline returns the value of Hotline.
+func (s *WebSiteInfo) GetHotline() OptString {
+	return s.Hotline
+}
+
+// GetEmail returns the value of Email.
+func (s *WebSiteInfo) GetEmail() OptString {
+	return s.Email
+}
+
+// GetSupportHours returns the value of SupportHours.
+func (s *WebSiteInfo) GetSupportHours() OptString {
+	return s.SupportHours
+}
+
+// GetZaloUrl returns the value of ZaloUrl.
+func (s *WebSiteInfo) GetZaloUrl() OptString {
+	return s.ZaloUrl
+}
+
+// GetFacebookUrl returns the value of FacebookUrl.
+func (s *WebSiteInfo) GetFacebookUrl() OptString {
+	return s.FacebookUrl
+}
+
+// GetInstagramUrl returns the value of InstagramUrl.
+func (s *WebSiteInfo) GetInstagramUrl() OptString {
+	return s.InstagramUrl
+}
+
+// GetTiktokUrl returns the value of TiktokUrl.
+func (s *WebSiteInfo) GetTiktokUrl() OptString {
+	return s.TiktokUrl
+}
+
+// GetBusinessName returns the value of BusinessName.
+func (s *WebSiteInfo) GetBusinessName() OptString {
+	return s.BusinessName
+}
+
+// GetTaxCode returns the value of TaxCode.
+func (s *WebSiteInfo) GetTaxCode() OptString {
+	return s.TaxCode
+}
+
+// GetRegisteredOn returns the value of RegisteredOn.
+func (s *WebSiteInfo) GetRegisteredOn() OptString {
+	return s.RegisteredOn
+}
+
+// GetRegisteredAt returns the value of RegisteredAt.
+func (s *WebSiteInfo) GetRegisteredAt() OptString {
+	return s.RegisteredAt
+}
+
+// GetAddress returns the value of Address.
+func (s *WebSiteInfo) GetAddress() OptString {
+	return s.Address
+}
+
+// GetRepresentative returns the value of Representative.
+func (s *WebSiteInfo) GetRepresentative() OptString {
+	return s.Representative
+}
+
+// GetMoitUrl returns the value of MoitUrl.
+func (s *WebSiteInfo) GetMoitUrl() OptString {
+	return s.MoitUrl
+}
+
+// GetHousehold returns the value of Household.
+func (s *WebSiteInfo) GetHousehold() bool {
+	return s.Household
+}
+
+// SetHotline sets the value of Hotline.
+func (s *WebSiteInfo) SetHotline(val OptString) {
+	s.Hotline = val
+}
+
+// SetEmail sets the value of Email.
+func (s *WebSiteInfo) SetEmail(val OptString) {
+	s.Email = val
+}
+
+// SetSupportHours sets the value of SupportHours.
+func (s *WebSiteInfo) SetSupportHours(val OptString) {
+	s.SupportHours = val
+}
+
+// SetZaloUrl sets the value of ZaloUrl.
+func (s *WebSiteInfo) SetZaloUrl(val OptString) {
+	s.ZaloUrl = val
+}
+
+// SetFacebookUrl sets the value of FacebookUrl.
+func (s *WebSiteInfo) SetFacebookUrl(val OptString) {
+	s.FacebookUrl = val
+}
+
+// SetInstagramUrl sets the value of InstagramUrl.
+func (s *WebSiteInfo) SetInstagramUrl(val OptString) {
+	s.InstagramUrl = val
+}
+
+// SetTiktokUrl sets the value of TiktokUrl.
+func (s *WebSiteInfo) SetTiktokUrl(val OptString) {
+	s.TiktokUrl = val
+}
+
+// SetBusinessName sets the value of BusinessName.
+func (s *WebSiteInfo) SetBusinessName(val OptString) {
+	s.BusinessName = val
+}
+
+// SetTaxCode sets the value of TaxCode.
+func (s *WebSiteInfo) SetTaxCode(val OptString) {
+	s.TaxCode = val
+}
+
+// SetRegisteredOn sets the value of RegisteredOn.
+func (s *WebSiteInfo) SetRegisteredOn(val OptString) {
+	s.RegisteredOn = val
+}
+
+// SetRegisteredAt sets the value of RegisteredAt.
+func (s *WebSiteInfo) SetRegisteredAt(val OptString) {
+	s.RegisteredAt = val
+}
+
+// SetAddress sets the value of Address.
+func (s *WebSiteInfo) SetAddress(val OptString) {
+	s.Address = val
+}
+
+// SetRepresentative sets the value of Representative.
+func (s *WebSiteInfo) SetRepresentative(val OptString) {
+	s.Representative = val
+}
+
+// SetMoitUrl sets the value of MoitUrl.
+func (s *WebSiteInfo) SetMoitUrl(val OptString) {
+	s.MoitUrl = val
+}
+
+// SetHousehold sets the value of Household.
+func (s *WebSiteInfo) SetHousehold(val bool) {
+	s.Household = val
+}
+
+// WebSiteInfoHeaders wraps WebSiteInfo with response headers.
+type WebSiteInfoHeaders struct {
+	ETag     OptString
+	Response WebSiteInfo
+}
+
+// GetETag returns the value of ETag.
+func (s *WebSiteInfoHeaders) GetETag() OptString {
+	return s.ETag
+}
+
+// GetResponse returns the value of Response.
+func (s *WebSiteInfoHeaders) GetResponse() WebSiteInfo {
+	return s.Response
+}
+
+// SetETag sets the value of ETag.
+func (s *WebSiteInfoHeaders) SetETag(val OptString) {
+	s.ETag = val
+}
+
+// SetResponse sets the value of Response.
+func (s *WebSiteInfoHeaders) SetResponse(val WebSiteInfo) {
+	s.Response = val
+}
+
+func (*WebSiteInfoHeaders) webSiteRes() {}
+
+// WebSiteNotModified is response for WebSite operation.
+type WebSiteNotModified struct{}
+
+func (*WebSiteNotModified) webSiteRes() {}
+
 // Ref: #/components/schemas/WebSold30
 type WebSold30 struct {
 	Items []WebSoldItem `json:"items"`
@@ -84666,6 +85060,194 @@ func (s *WebsiteList) SetItems(val []Website) {
 }
 
 func (*WebsiteList) listWebsitesRes() {}
+
+// Thông tin chân trang, trang chính sách của một website (WS-4). Ô trống là chuỗi
+// rỗng, website ẩn ô đó. Mỗi ô tối đa 300 ký tự; link bắt đầu bằng https://;
+// moitUrl thuộc online.gov.vn. version 0 là chưa lưu lần nào.
+// Ref: #/components/schemas/WebsiteSettings
+type WebsiteSettings struct {
+	Hotline      string `json:"hotline"`
+	Email        string `json:"email"`
+	SupportHours string `json:"supportHours"`
+	ZaloUrl      string `json:"zaloUrl"`
+	FacebookUrl  string `json:"facebookUrl"`
+	InstagramUrl string `json:"instagramUrl"`
+	TiktokUrl    string `json:"tiktokUrl"`
+	BusinessName string `json:"businessName"`
+	TaxCode      string `json:"taxCode"`
+	// Ngày cấp, dạng 2017-04-19.
+	RegisteredOn   string `json:"registeredOn"`
+	RegisteredAt   string `json:"registeredAt"`
+	Address        string `json:"address"`
+	Representative string `json:"representative"`
+	MoitUrl        string `json:"moitUrl"`
+	// Hộ kinh doanh; false là công ty.
+	Household bool `json:"household"`
+	Version   int  `json:"version"`
+}
+
+// GetHotline returns the value of Hotline.
+func (s *WebsiteSettings) GetHotline() string {
+	return s.Hotline
+}
+
+// GetEmail returns the value of Email.
+func (s *WebsiteSettings) GetEmail() string {
+	return s.Email
+}
+
+// GetSupportHours returns the value of SupportHours.
+func (s *WebsiteSettings) GetSupportHours() string {
+	return s.SupportHours
+}
+
+// GetZaloUrl returns the value of ZaloUrl.
+func (s *WebsiteSettings) GetZaloUrl() string {
+	return s.ZaloUrl
+}
+
+// GetFacebookUrl returns the value of FacebookUrl.
+func (s *WebsiteSettings) GetFacebookUrl() string {
+	return s.FacebookUrl
+}
+
+// GetInstagramUrl returns the value of InstagramUrl.
+func (s *WebsiteSettings) GetInstagramUrl() string {
+	return s.InstagramUrl
+}
+
+// GetTiktokUrl returns the value of TiktokUrl.
+func (s *WebsiteSettings) GetTiktokUrl() string {
+	return s.TiktokUrl
+}
+
+// GetBusinessName returns the value of BusinessName.
+func (s *WebsiteSettings) GetBusinessName() string {
+	return s.BusinessName
+}
+
+// GetTaxCode returns the value of TaxCode.
+func (s *WebsiteSettings) GetTaxCode() string {
+	return s.TaxCode
+}
+
+// GetRegisteredOn returns the value of RegisteredOn.
+func (s *WebsiteSettings) GetRegisteredOn() string {
+	return s.RegisteredOn
+}
+
+// GetRegisteredAt returns the value of RegisteredAt.
+func (s *WebsiteSettings) GetRegisteredAt() string {
+	return s.RegisteredAt
+}
+
+// GetAddress returns the value of Address.
+func (s *WebsiteSettings) GetAddress() string {
+	return s.Address
+}
+
+// GetRepresentative returns the value of Representative.
+func (s *WebsiteSettings) GetRepresentative() string {
+	return s.Representative
+}
+
+// GetMoitUrl returns the value of MoitUrl.
+func (s *WebsiteSettings) GetMoitUrl() string {
+	return s.MoitUrl
+}
+
+// GetHousehold returns the value of Household.
+func (s *WebsiteSettings) GetHousehold() bool {
+	return s.Household
+}
+
+// GetVersion returns the value of Version.
+func (s *WebsiteSettings) GetVersion() int {
+	return s.Version
+}
+
+// SetHotline sets the value of Hotline.
+func (s *WebsiteSettings) SetHotline(val string) {
+	s.Hotline = val
+}
+
+// SetEmail sets the value of Email.
+func (s *WebsiteSettings) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetSupportHours sets the value of SupportHours.
+func (s *WebsiteSettings) SetSupportHours(val string) {
+	s.SupportHours = val
+}
+
+// SetZaloUrl sets the value of ZaloUrl.
+func (s *WebsiteSettings) SetZaloUrl(val string) {
+	s.ZaloUrl = val
+}
+
+// SetFacebookUrl sets the value of FacebookUrl.
+func (s *WebsiteSettings) SetFacebookUrl(val string) {
+	s.FacebookUrl = val
+}
+
+// SetInstagramUrl sets the value of InstagramUrl.
+func (s *WebsiteSettings) SetInstagramUrl(val string) {
+	s.InstagramUrl = val
+}
+
+// SetTiktokUrl sets the value of TiktokUrl.
+func (s *WebsiteSettings) SetTiktokUrl(val string) {
+	s.TiktokUrl = val
+}
+
+// SetBusinessName sets the value of BusinessName.
+func (s *WebsiteSettings) SetBusinessName(val string) {
+	s.BusinessName = val
+}
+
+// SetTaxCode sets the value of TaxCode.
+func (s *WebsiteSettings) SetTaxCode(val string) {
+	s.TaxCode = val
+}
+
+// SetRegisteredOn sets the value of RegisteredOn.
+func (s *WebsiteSettings) SetRegisteredOn(val string) {
+	s.RegisteredOn = val
+}
+
+// SetRegisteredAt sets the value of RegisteredAt.
+func (s *WebsiteSettings) SetRegisteredAt(val string) {
+	s.RegisteredAt = val
+}
+
+// SetAddress sets the value of Address.
+func (s *WebsiteSettings) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetRepresentative sets the value of Representative.
+func (s *WebsiteSettings) SetRepresentative(val string) {
+	s.Representative = val
+}
+
+// SetMoitUrl sets the value of MoitUrl.
+func (s *WebsiteSettings) SetMoitUrl(val string) {
+	s.MoitUrl = val
+}
+
+// SetHousehold sets the value of Household.
+func (s *WebsiteSettings) SetHousehold(val bool) {
+	s.Household = val
+}
+
+// SetVersion sets the value of Version.
+func (s *WebsiteSettings) SetVersion(val int) {
+	s.Version = val
+}
+
+func (*WebsiteSettings) getWebsiteSettingsRes()  {}
+func (*WebsiteSettings) saveWebsiteSettingsRes() {}
 
 // Ref: #/components/schemas/ZaloOAuthStart
 type ZaloOAuthStart struct {

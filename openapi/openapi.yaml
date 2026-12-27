@@ -713,6 +713,54 @@ paths:
                 $ref: "#/components/schemas/Website"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/websites/{id}/settings:
+    get:
+      operationId: getWebsiteSettings
+      summary: Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi ô trống, version 0
+      x-permission: website.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Cài đặt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteSettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: saveWebsiteSettings
+      summary: Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField
+      x-permission: website.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebsiteSettings"
+      responses:
+        "200":
+          description: Cài đặt sau khi lưu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteSettings"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/service-keys:
     get:
       operationId: listServiceKeys
@@ -8170,6 +8218,33 @@ paths:
                 $ref: "#/components/schemas/WebCampaignPublic"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/web/site:
+    get:
+      operationId: webSite
+      summary: Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag
+      description: |
+        WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả lời. Bộ đệm 60 s, làm mới sớm
+        hơn theo sự kiện platform.website_settings.changed.
+      x-auth: service_key
+      x-permission: web.catalog.read
+      parameters:
+        - $ref: "#/components/parameters/IfNoneMatch"
+      responses:
+        "200":
+          description: Cài đặt của website
+          headers:
+            ETag:
+              description: sha256 của thân câu trả lời
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebSiteInfo"
+        "304":
+          description: If-None-Match khớp ETag hiện tại; thân rỗng
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/web/content/banners:
     get:
       operationId: webHomeBanners
@@ -14454,6 +14529,11 @@ components:
           type: string
           enum: [draftTtlMinutes, duplicateWindowMinutes, discountApprovalThresholdBp, returnWarningDays]
           description: Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15)
+        websiteField:
+          type: string
+          enum: [hotline, email, supportHours, zaloUrl, facebookUrl, instagramUrl, tiktokUrl, businessName,
+            taxCode, registeredOn, registeredAt, address, representative, moitUrl]
+          description: Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật (WS-4)
         statementId:
           type: string
           format: uuid
@@ -14979,6 +15059,86 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Website"
+    WebsiteSettings:
+      type: object
+      description: >-
+        Thông tin chân trang, trang chính sách của một website (WS-4). Ô trống là chuỗi rỗng, website ẩn ô đó. Mỗi ô tối đa
+        300 ký tự; link bắt đầu bằng https://; moitUrl thuộc online.gov.vn. version 0 là chưa lưu lần nào.
+      required: [hotline, email, supportHours, zaloUrl, facebookUrl, instagramUrl, tiktokUrl, household, businessName, taxCode, registeredOn, registeredAt, address,
+        representative, moitUrl, version]
+      additionalProperties: false
+      properties:
+        hotline:
+          type: string
+        email:
+          type: string
+        supportHours:
+          type: string
+        zaloUrl:
+          type: string
+        facebookUrl:
+          type: string
+        instagramUrl:
+          type: string
+        tiktokUrl:
+          type: string
+        businessName:
+          type: string
+        taxCode:
+          type: string
+        registeredOn:
+          type: string
+          description: Ngày cấp, dạng 2017-04-19
+        registeredAt:
+          type: string
+        address:
+          type: string
+        representative:
+          type: string
+        moitUrl:
+          type: string
+        household:
+          type: boolean
+          description: Hộ kinh doanh; false là công ty
+        version:
+          type: integer
+    WebSiteInfo:
+      type: object
+      description: Cài đặt của website mang khóa (WS-4); ô chưa nhập thì không có trong câu trả lời
+      required: [household]
+      properties:
+        hotline:
+          type: string
+        email:
+          type: string
+        supportHours:
+          type: string
+        zaloUrl:
+          type: string
+        facebookUrl:
+          type: string
+        instagramUrl:
+          type: string
+        tiktokUrl:
+          type: string
+        businessName:
+          type: string
+        taxCode:
+          type: string
+        registeredOn:
+          type: string
+          description: Ngày cấp, dạng 2017-04-19
+        registeredAt:
+          type: string
+        address:
+          type: string
+        representative:
+          type: string
+        moitUrl:
+          type: string
+        household:
+          type: boolean
+          description: Hộ kinh doanh; false là công ty
     RevokeServiceKeyRequest:
       type: object
       required: [version]

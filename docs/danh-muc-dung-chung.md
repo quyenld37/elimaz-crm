@@ -1505,6 +1505,25 @@ Package websites giữ các website bán hàng của shop (bảng platform.websi
 ```go
 func AllBlocks() []string
 func EnsureDefault(ctx context.Context, tx pgx.Tx, tenant uuid.UUID) error
+type FieldError struct{ Field string }
+func (e *FieldError) Error() string
+type Settings struct {
+	Hotline, Email, SupportHours                  string
+	ZaloURL, FacebookURL, InstagramURL, TiktokURL string
+	Household                                     bool
+	BusinessName, TaxCode                         string
+	RegisteredOn, RegisteredAt                    string
+	Address, Representative, MoitURL              string
+	Version                                       int
+}
+func GetSettings(ctx context.Context, tx pgx.Tx, site uuid.UUID) (Settings, error)
+func SaveSettings(ctx context.Context, tx pgx.Tx, site uuid.UUID, in Settings, tenant, by uuid.UUID, now time.Time,
+) (before, after Settings, err error)
+func (s Settings) ChangedFields(before Settings) []string
+type SettingsChanged struct {
+	WebsiteID uuid.UUID `json:"websiteId"`
+	Version   int       `json:"version"`
+}
 type Website struct {
 	ID                 uuid.UUID
 	Code, Name, Domain string

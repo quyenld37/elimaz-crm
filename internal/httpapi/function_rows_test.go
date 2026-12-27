@@ -43,7 +43,6 @@ func handlerRows() map[identity.Permission]string {
 		"report.source.read":                  "getOrderSourceFunnel",
 		"report.channel.read":                 "getOrderSourceFunnel",
 		"affiliate.attribution.release":       "decideAffiliateChangeRequest",
-		"website.manage":                      "listWebsites", // WS-4 thêm route riêng thì bỏ dòng này
 	}
 }
 

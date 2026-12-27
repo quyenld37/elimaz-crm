@@ -7,6 +7,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -35,6 +36,57 @@ func (q *Queries) EnsureDefaultWebsite(ctx context.Context, arg EnsureDefaultWeb
 		arg.Blocks,
 	)
 	return err
+}
+
+const getWebsiteSettings = `-- name: GetWebsiteSettings :one
+SELECT hotline, email, support_hours, zalo_url, facebook_url, instagram_url, tiktok_url, household, business_name, tax_code,
+    coalesce(to_char(registered_on, 'YYYY-MM-DD'), '')::text AS registered_on, registered_at, address, representative,
+    moit_url, version
+FROM platform.website_settings
+WHERE website_id = $1
+`
+
+type GetWebsiteSettingsRow struct {
+	Hotline        string
+	Email          string
+	SupportHours   string
+	ZaloUrl        string
+	FacebookUrl    string
+	InstagramUrl   string
+	TiktokUrl      string
+	Household      bool
+	BusinessName   string
+	TaxCode        string
+	RegisteredOn   string
+	RegisteredAt   string
+	Address        string
+	Representative string
+	MoitUrl        string
+	Version        int32
+}
+
+func (q *Queries) GetWebsiteSettings(ctx context.Context, websiteID uuid.UUID) (GetWebsiteSettingsRow, error) {
+	row := q.db.QueryRow(ctx, getWebsiteSettings, websiteID)
+	var i GetWebsiteSettingsRow
+	err := row.Scan(
+		&i.Hotline,
+		&i.Email,
+		&i.SupportHours,
+		&i.ZaloUrl,
+		&i.FacebookUrl,
+		&i.InstagramUrl,
+		&i.TiktokUrl,
+		&i.Household,
+		&i.BusinessName,
+		&i.TaxCode,
+		&i.RegisteredOn,
+		&i.RegisteredAt,
+		&i.Address,
+		&i.Representative,
+		&i.MoitUrl,
+		&i.Version,
+	)
+	return i, err
 }
 
 const listWebsites = `-- name: ListWebsites :many
@@ -81,4 +133,75 @@ func (q *Queries) ListWebsites(ctx context.Context) ([]ListWebsitesRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveWebsiteSettings = `-- name: SaveWebsiteSettings :one
+INSERT INTO platform.website_settings AS s (tenant_id, website_id, hotline, email, support_hours, zalo_url, facebook_url,
+    instagram_url, tiktok_url, household, business_name, tax_code, registered_on, registered_at, address, representative,
+    moit_url, updated_by, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+    $8, $9, $10, $11, $12, nullif($13::text, '')::date,
+    $14, $15, $16, $17, $18, $19)
+ON CONFLICT (tenant_id, website_id) DO UPDATE
+SET hotline = excluded.hotline, email = excluded.email, support_hours = excluded.support_hours,
+    zalo_url = excluded.zalo_url, facebook_url = excluded.facebook_url, instagram_url = excluded.instagram_url,
+    tiktok_url = excluded.tiktok_url, household = excluded.household, business_name = excluded.business_name,
+    tax_code = excluded.tax_code, registered_on = excluded.registered_on, registered_at = excluded.registered_at,
+    address = excluded.address, representative = excluded.representative, moit_url = excluded.moit_url,
+    version = s.version + 1, updated_by = excluded.updated_by, updated_at = excluded.updated_at
+WHERE s.version = $20::int
+RETURNING version
+`
+
+type SaveWebsiteSettingsParams struct {
+	TenantID       uuid.UUID
+	WebsiteID      uuid.UUID
+	Hotline        string
+	Email          string
+	SupportHours   string
+	ZaloUrl        string
+	FacebookUrl    string
+	InstagramUrl   string
+	TiktokUrl      string
+	Household      bool
+	BusinessName   string
+	TaxCode        string
+	RegisteredOn   string
+	RegisteredAt   string
+	Address        string
+	Representative string
+	MoitUrl        string
+	UpdatedBy      uuid.UUID
+	UpdatedAt      time.Time
+	Expected       int32
+}
+
+// @expected là version người sửa đang thấy (0: chưa lưu lần nào). Không khớp → 0 dòng. Hai lần lưu đầu cùng lúc: lần sau
+// chờ lần trước rồi rơi vào nhánh UPDATE, version không khớp.
+func (q *Queries) SaveWebsiteSettings(ctx context.Context, arg SaveWebsiteSettingsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, saveWebsiteSettings,
+		arg.TenantID,
+		arg.WebsiteID,
+		arg.Hotline,
+		arg.Email,
+		arg.SupportHours,
+		arg.ZaloUrl,
+		arg.FacebookUrl,
+		arg.InstagramUrl,
+		arg.TiktokUrl,
+		arg.Household,
+		arg.BusinessName,
+		arg.TaxCode,
+		arg.RegisteredOn,
+		arg.RegisteredAt,
+		arg.Address,
+		arg.Representative,
+		arg.MoitUrl,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+		arg.Expected,
+	)
+	var version int32
+	err := row.Scan(&version)
+	return version, err
 }
