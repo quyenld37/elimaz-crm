@@ -35,7 +35,7 @@ jobs:
           (cd console && nohup npx vite preview --host 127.0.0.1 --port 4192 --strictPort >/tmp/vite.log 2>&1 &)
           sleep 4; curl -s -o /dev/null -w 'man hinh %{http_code}\n' http://127.0.0.1:4192/kho/phieu
       - name: Nghiệm thu
-        run: cp .github/nghiem-thu.mjs /tmp/nt/ && cd /tmp/nt && BASE=http://localhost:4192 OUT=/tmp/nt/anh node nghiem-thu.mjs
+        run: cp .github/nghiem-thu.mjs /tmp/nt/ && cd /tmp/nt && TSV=$GITHUB_WORKSPACE/internal/modules/identity/functions.tsv BASE=http://localhost:4192 OUT=/tmp/nt/anh node nghiem-thu.mjs
       - name: Nhật ký khi hỏng
         if: failure()
         run: tail -5 /tmp/vite.log; docker compose -p crm-ci -f docker/compose.dev.yml --profile app logs --tail 40 crm-api | grep -iE "error|warn" | tail -20
