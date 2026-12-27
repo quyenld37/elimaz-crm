@@ -240,7 +240,7 @@ function Rows({ state, platform, accounts, selected }: ListProps) {
         <Notice
           text={lost ? "Mất kết nối, đang nối lại" : "Chưa tải được tin mới"}
           action={
-            <Button size="sm" variant="outline" onClick={reload}>
+            <Button size="sm" variant="outline" className="max-md:h-11" onClick={reload}>
               Tải lại ngay
             </Button>
           }
@@ -252,7 +252,7 @@ function Rows({ state, platform, accounts, selected }: ListProps) {
           text={`${a.name} mất kết nối`}
           action={
             perms.can("channel.manage") ? (
-              <Button asChild size="sm" variant="outline">
+              <Button asChild size="sm" variant="outline" className="max-md:h-11">
                 <Link to="/settings/channels">Kết nối lại</Link>
               </Button>
             ) : undefined
@@ -261,7 +261,11 @@ function Rows({ state, platform, accounts, selected }: ListProps) {
       ))}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {view.fresh > 0 && (
-          <Button size="sm" className="absolute top-2 left-1/2 z-10 -translate-x-1/2 shadow-md" onClick={toTop}>
+          <Button
+            size="sm"
+            className="absolute top-2 left-1/2 z-10 -translate-x-1/2 shadow-md max-md:h-11"
+            onClick={toTop}
+          >
             <ArrowUp /> {view.fresh} tin mới
           </Button>
         )}
@@ -297,7 +301,13 @@ function Rows({ state, platform, accounts, selected }: ListProps) {
           )}
           {list.hasNextPage && (
             <div className="flex justify-center py-3">
-              <Button variant="outline" size="sm" disabled={list.isFetchingNextPage} onClick={list.fetchNextPage}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="max-md:h-11"
+                disabled={list.isFetchingNextPage}
+                onClick={list.fetchNextPage}
+              >
                 {list.isFetchingNextPage && <Spinner />} Tải thêm 50
               </Button>
             </div>

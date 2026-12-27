@@ -130,7 +130,7 @@ function LongText({ text }: { text: string }) {
       <Button
         variant="link"
         size="sm"
-        className="h-auto p-0 pt-1 text-primary-strong"
+        className="h-auto p-0 pt-1 text-primary-strong max-md:h-11"
         onClick={() => {
           setOpen(true);
         }}
@@ -195,14 +195,14 @@ function FixButtons({ m }: { m: ChatMessage }) {
   };
   return (
     <>
-      <Button variant="outline" size="sm" className="max-md:h-10" disabled={busy} onClick={() => void doDiscard()}>
+      <Button variant="outline" size="sm" className="max-md:h-11" disabled={busy} onClick={() => void doDiscard()}>
         {discard.pending && <Spinner />} Bỏ
       </Button>
       {how !== "no" && (
         <Button
           variant="outline"
           size="sm"
-          className="max-md:h-10"
+          className="max-md:h-11"
           disabled={busy}
           onClick={() => {
             if (how === "ask") setAsk(true);
@@ -278,13 +278,13 @@ export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: bool
               <img
                 src={o.media.url}
                 alt={o.media.name}
-                className={cn("size-56 self-end rounded-xl border object-cover", stuck && "border-destructive")}
+                className={cn("size-56 max-w-full self-end rounded-xl border object-cover", stuck && "border-destructive")}
               />
             ) : (
               <video
                 src={o.media.url}
                 className={cn(
-                  "aspect-video w-64 self-end rounded-xl border bg-foreground",
+                  "aspect-video w-64 max-w-full self-end rounded-xl border bg-foreground",
                   stuck && "border-destructive",
                 )}
               />
@@ -309,7 +309,7 @@ export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: bool
               <Button
                 variant="outline"
                 size="sm"
-                className="max-md:h-10"
+                className="max-md:h-11"
                 onClick={() => {
                   drafts.done(o.key);
                 }}
@@ -319,7 +319,7 @@ export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: bool
               <Button
                 variant="outline"
                 size="sm"
-                className="max-md:h-10"
+                className="max-md:h-11"
                 onClick={() => {
                   if (canRetry(o, Date.now()) === "ask") setAsk(true);
                   else send();
@@ -362,7 +362,7 @@ function Attachments({ m, pancake, end }: { m: ChatMessage; pancake: string; end
   return (
     <div className={cn("flex max-w-full flex-col gap-1", end && "self-end")}>
       {images.length > 0 && (
-        <div className={cn("grid gap-1", images.length === 1 ? "w-56" : "w-72 max-w-full grid-cols-3")}>
+        <div className={cn("grid gap-1", images.length === 1 ? "w-56 max-w-full" : "w-72 max-w-full grid-cols-3")}>
           {images.map((a, i) => (
             <WithUrl key={i} conversationId={m.conversationId} a={a} box="aspect-square w-full" onGone={lose}>
               {(url, fail) => (
@@ -401,7 +401,7 @@ function Attachments({ m, pancake, end }: { m: ChatMessage; pancake: string; end
             ) : a.type === "audio" ? (
               <audio src={url} controls preload="none" onError={fail} className="h-12 w-64 max-w-full" />
             ) : (
-              <Button asChild variant="outline" className="h-auto max-w-64 justify-start py-2 text-primary-strong">
+              <Button asChild variant="outline" className="h-auto max-w-[min(100%,16rem)] justify-start py-2 text-primary-strong max-md:min-h-11">
                 <a href={url} target="_blank" rel="noreferrer">
                   <FileText /> <span className="truncate">{a.name ?? "Mở tệp"}</span>
                 </a>
@@ -411,7 +411,7 @@ function Attachments({ m, pancake, end }: { m: ChatMessage; pancake: string; end
         </WithUrl>
       ))}
       {gone > 0 && (
-        <Button asChild variant="link" size="sm" className="h-auto self-start p-0 text-primary-strong">
+        <Button asChild variant="link" size="sm" className="h-auto self-start p-0 text-primary-strong max-md:h-11">
           <a href={pancake} target="_blank" rel="noreferrer">
             <ExternalLink /> Mở trên Pancake
           </a>

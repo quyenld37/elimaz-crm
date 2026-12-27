@@ -149,17 +149,19 @@ export function Composer({
     <footer className="@container flex flex-col gap-2 border-t bg-background p-3">
       <QuickTags detail={detail} />
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        {/* Khung quá hẹp (máy tính bảng, menu trái còn mở): hai tab xếp chồng để không bị cắt chữ. */}
         <Tabs
+          className="@max-2xs:w-full"
           value={tab}
           onValueChange={(v) => {
             setTab(v === "note" ? "note" : "reply");
           }}
         >
-          <TabsList className="max-md:h-10!">
-            <TabsTrigger value="reply" className="px-3">
+          <TabsList className="max-md:h-11! @max-2xs:h-auto! @max-2xs:w-full @max-2xs:flex-col">
+            <TabsTrigger value="reply" className="px-3 @max-2xs:w-full">
               {!comment ? "Trả lời" : mode === "private" ? "Nhắn riêng" : "Trả lời công khai"}
             </TabsTrigger>
-            <TabsTrigger value="note" className="px-3">
+            <TabsTrigger value="note" className="px-3 @max-2xs:w-full">
               Ghi chú nội bộ
             </TabsTrigger>
           </TabsList>
@@ -199,6 +201,7 @@ export function Composer({
           <Button
             variant="ghost"
             size="icon-lg"
+            className="max-md:size-11"
             aria-label="Bỏ tệp này"
             onClick={() => {
               drafts.setFile(id, undefined);
@@ -274,7 +277,7 @@ export function Composer({
               <LockedItems items={["Ảnh/Video"]} />
             )}
             {closed ? <LockedItems items={["Mẫu"]} /> : templates.button}
-            <LockedMenu items={LATER} label="Thêm" />
+            <LockedMenu items={LATER} label="Thêm" triggerClassName="max-md:h-11" />
           </>
         )}
         {!closed && (
@@ -348,7 +351,7 @@ function Aim({
         variant="ghost"
         size="icon-lg"
         aria-label={secret ? "Bỏ nhắn riêng" : "Bỏ trả lời công khai"}
-        className="max-md:size-10"
+        className="max-md:size-11"
         onClick={onDrop}
       >
         <X />
@@ -412,7 +415,7 @@ function PickMedia({ busy, onPick }: { busy: boolean; onPick: (f: File) => void 
       <Button
         variant="outline"
         size="sm"
-        className="text-xs max-md:h-10"
+        className="text-xs max-md:h-11"
         disabled={busy}
         onClick={() => input.current?.click()}
       >
@@ -457,7 +460,7 @@ function QuickTags({ detail }: { detail: ConversationDetail }) {
             aria-pressed={own.has(t.id)}
             disabled={write.pending}
             className={cn(
-              "rounded-full px-2.5 max-md:h-9",
+              "rounded-full px-2.5 max-md:h-11",
               own.has(t.id) && "border-primary bg-primary-soft text-primary-strong",
             )}
             onClick={() => void toggle(t)}

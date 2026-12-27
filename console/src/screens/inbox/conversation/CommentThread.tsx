@@ -169,7 +169,7 @@ function CommentActions({
       aria-pressed={target?.mode === mode}
       disabled={readOnly}
       className={cn(
-        "px-1.5 font-semibold text-primary-strong hover:text-primary-strong max-md:h-10",
+        "px-1.5 font-semibold text-primary-strong hover:text-primary-strong max-md:h-11",
         target?.mode === mode && "bg-background",
       )}
       onClick={() => {
@@ -222,7 +222,7 @@ function PrivatePart({
 
 function Locked({ text }: { text: string }) {
   return (
-    <Button variant="ghost" size="xs" disabled className="px-1.5 max-md:h-10">
+    <Button variant="ghost" size="xs" disabled className="px-1.5 max-md:h-11">
       <Lock aria-label="Đang khóa" /> {text}
     </Button>
   );
@@ -236,7 +236,7 @@ function Revisions({ m }: { m: ChatMessage }) {
       <Button
         variant="link"
         size="xs"
-        className="px-1.5 text-primary-strong max-md:h-10"
+        className="px-1.5 text-primary-strong max-md:h-11"
         onClick={() => {
           setOpen(true);
         }}

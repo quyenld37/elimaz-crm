@@ -185,7 +185,7 @@ function TagSection({ detail, canReply }: { detail: ConversationDetail; canReply
               key={t.id}
               variant="secondary"
               size="xs"
-              className="max-w-full rounded-full px-2.5 max-md:h-9"
+              className="max-w-full rounded-full px-2.5 max-md:h-11"
               aria-label={`Gỡ nhãn ${t.name}`}
               disabled={write.pending}
               onClick={() => void toggle(t, false)}
@@ -205,7 +205,7 @@ function TagSection({ detail, canReply }: { detail: ConversationDetail; canReply
               <Button
                 variant="outline"
                 size="xs"
-                className="rounded-full px-2.5 max-md:h-9"
+                className="rounded-full px-2.5 max-md:h-11"
                 disabled={write.pending || tags.data === undefined}
               >
                 {write.pending || tags.isPending ? <Spinner /> : <Plus />} Thêm

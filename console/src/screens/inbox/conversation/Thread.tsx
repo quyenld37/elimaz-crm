@@ -200,7 +200,7 @@ function JumpButton({ ids }: { ids: readonly string[] }) {
       size="sm"
       variant={fresh > 0 ? "default" : "outline"}
       className={cn(
-        "shadow-md max-md:h-10",
+        "shadow-md max-md:h-11",
         fresh > 0 && "bg-primary text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground",
       )}
     >

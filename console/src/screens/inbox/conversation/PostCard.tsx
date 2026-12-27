@@ -20,7 +20,9 @@ export function PostCard({ conversationId, post }: { conversationId: string; pos
       )}
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{post.snippet ?? "Bài viết không có chữ"}</p>
-        <p className="text-xs text-muted-foreground">{posted === null ? "Bài viết" : `Bài viết đăng ${posted}`}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {posted === null ? "Bài viết" : `Bài viết đăng ${posted}`}
+        </p>
       </div>
       {post.permalink !== undefined && (
         <Button asChild variant="link" size="sm" className="px-1 text-primary-strong max-md:h-11">

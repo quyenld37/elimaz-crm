@@ -179,7 +179,7 @@ export function useTemplatePicker({ conversationId, pageId, box, enabled, text, 
       <Button
         variant="outline"
         size="sm"
-        className="text-xs max-md:h-10"
+        className="text-xs max-md:h-11"
         aria-expanded={byButton !== undefined}
         disabled={write.pending}
         onClick={() => {
@@ -274,7 +274,13 @@ function TemplateList({
             }}
             onKeyDown={search.onKeyDown}
           />
-          <Button variant="ghost" size="icon-lg" aria-label="Đóng danh sách mẫu" onClick={search.onClose}>
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            className="max-md:size-11"
+            aria-label="Đóng danh sách mẫu"
+            onClick={search.onClose}
+          >
             <X />
           </Button>
         </div>
@@ -319,7 +325,7 @@ function TemplateList({
         <div role="alert" className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
           {forbidden ? "Bạn chưa được xem mẫu trả lời" : "Chưa tải được mẫu trả lời"}
           {!forbidden && (
-            <Button variant="outline" size="sm" onMouseDown={keepCaret} onClick={onRetry}>
+            <Button variant="outline" size="sm" className="max-md:h-11" onMouseDown={keepCaret} onClick={onRetry}>
               Thử lại
             </Button>
           )}

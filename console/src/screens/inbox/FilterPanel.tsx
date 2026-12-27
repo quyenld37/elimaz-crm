@@ -150,7 +150,7 @@ export function FilterChips({ filters, accounts, onChange }: Props) {
           key={c.key}
           variant="secondary"
           size="sm"
-          className="max-w-full text-xs"
+          className="max-w-full text-xs max-md:h-11"
           aria-label={`Bỏ lọc ${c.text}`}
           onClick={() => {
             onChange(c.clear);

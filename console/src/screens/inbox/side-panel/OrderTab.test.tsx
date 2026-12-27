@@ -2,6 +2,7 @@
 // Tab Tạo đơn với form thật của màn Đơn: đơn của hội thoại nào ở lại hội thoại đó, và không bao giờ tạo hai lần.
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bodyOf, meReply, renderScreens, reply } from "../../../app/screenTestkit";
 import "../../don/route";
@@ -40,7 +41,9 @@ beforeEach(() => {
         return answer(p, posts.length);
       }
       if (path === "/me")
-        return meReply(["order.create", "order.read", "customer.read", "conversation.read"].map((x) => all(x)));
+        return meReply(
+          ["order.create", "order.read", "fulfillment.print", "customer.read", "conversation.read"].map((x) => all(x)),
+        );
       if (path.includes("variants")) return reply([hit]);
       const [, kind, id = "", sub] = path.split("/");
       if (kind === "conversations") {
@@ -63,6 +66,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 function Two() {
@@ -200,4 +204,40 @@ it("chưa rõ kết quả, sang B rồi về A sửa thêm, bấm lại: vẫn k
   expect(posts).toHaveLength(3);
   expect(new Set(posts.map((p) => p.key)).size).toBe(1);
   expect(posts[2]?.body).toEqual(posts[0]?.body);
+});
+
+it("Lưu xong khi form còn mở: chỉ dải xanh, không toast che tab; rời lúc đang Lưu và in: báo chưa in", async () => {
+  const good = vi.spyOn(toast, "success");
+  const warn = vi.spyOn(toast, "warning");
+  open();
+  await pickNew();
+  await save();
+  expect(await screen.findByText(/^Đã lưu đơn/)).toBeTruthy();
+  expect(good).not.toHaveBeenCalled();
+
+  let done: () => void = () => undefined;
+  answer = () =>
+    new Promise(
+      (r) =>
+        (done = () => {
+          r(created());
+        }),
+    );
+  await pickNew();
+  await waitFor(() => {
+    expect(screen.queryByText("Đang tính phí ship…")).toBeNull();
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Lưu và in" }));
+  await waitFor(() => {
+    expect(posts).toHaveLength(2);
+  });
+  go("sang B");
+  await line();
+  done();
+  await waitFor(() => {
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("Đã lưu đơn DH1"),
+      expect.objectContaining({ description: "Chưa in, mở đơn để in." }),
+    );
+  });
 });

@@ -246,6 +246,8 @@ function pumpOne(): void {
     row = make(1_000 + k, Date.now());
     row.c.status = "open";
     row.c.unreadCount = 0;
+    row.c.newLead = true;
+    delete row.c.assignee;
     state.rows.push(row);
   }
   arrive(row.c, `Tin mới số ${String(k)}`);

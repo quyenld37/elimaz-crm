@@ -622,6 +622,9 @@ export function OrderForm({
     }
     if (saved.pendingReason === "discount_approval") problems.push(PENDING_TEXT.discount_approval);
     problems.push(...(saved.warnings ?? []).flatMap((w) => warningText(w) ?? []));
+    // Cột Hộp chat: đã sang khách khác hay đóng khung lúc đang lưu thì form không còn, hộp in không mở được.
+    const left = root.current === null;
+    if (print && left) problems.push("Chưa in, mở đơn để in.");
     onDirty(false);
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
     void qc.invalidateQueries({ queryKey: queryKey("catalog.changed") });
@@ -645,9 +648,11 @@ export function OrderForm({
               },
             },
           };
-    if (problems.length === 0)
-      toast.success(`Đã lưu đơn ${saved.code}${whose}`, { ...open, ...(openIt ? { duration: 10_000 } : {}) });
-    else {
+    if (problems.length === 0) {
+      // Cột Hộp chat còn mở: dải xanh đầu khung đã báo; thêm toast là che hai tab và hộp in.
+      if (column === undefined || left)
+        toast.success(`Đã lưu đơn ${saved.code}${whose}`, { ...open, ...(openIt ? { duration: 10_000 } : {}) });
+    } else {
       toast.warning(`Đã lưu đơn ${saved.code}${whose}`, {
         ...open,
         description: problems.join("\n"),

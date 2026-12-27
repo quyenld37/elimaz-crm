@@ -110,7 +110,7 @@ export function InboxScreen() {
           <Thread
             conversationId={conversationId}
             back={
-              <Button asChild variant="ghost" size="icon-lg" className="md:hidden">
+              <Button asChild variant="ghost" size="icon-lg" className="max-md:size-11 md:hidden">
                 <Link to={back} aria-label="Quay lại danh sách">
                   <ArrowLeft />
                 </Link>
