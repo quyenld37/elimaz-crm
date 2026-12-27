@@ -73,12 +73,12 @@ func TestSaveLooks_OtherSiteUntouched(t *testing.T) {
 	}
 }
 
-// Migration 0853 trên dữ liệu cũ (8 banner, 6 bộ phối, tạm dừng nhận đơn, phí dự phòng; hai shop): mọi dòng về website
+// Migration 0854 trên dữ liệu cũ (8 banner, 6 bộ phối, tạm dừng nhận đơn, phí dự phòng; hai shop): mọi dòng về website
 // mặc định của đúng shop, giữ thứ tự, revision, version, món của bộ phối; RLS được ép lại ở cả bảy bảng.
 func TestMigration_WebsiteScoped(t *testing.T) {
 	t.Parallel()
 	_, ownerURL, appURL := testkit.CreateDatabase(t)
-	testkit.MigrateBefore(t, ownerURL, "0853")
+	testkit.MigrateBefore(t, ownerURL, "0854")
 	owner := testkit.OpenDB(t, ownerURL)
 	s := &testkit.Staff{App: testkit.OpenDB(t, appURL), Owner: owner}
 	tenants := []uuid.UUID{s.Tenant(t, "A"), s.Tenant(t, "B")}
@@ -86,7 +86,7 @@ func TestMigration_WebsiteScoped(t *testing.T) {
 		s.Exec(t, tenant, func(tx pgx.Tx) error { return seedShopScoped(t, tx, tenant) })
 	}
 	if _, err := db.Migrate(t.Context(), ownerURL); err != nil {
-		t.Fatalf("migrate 0853: %v", err)
+		t.Fatalf("migrate 0854: %v", err)
 	}
 	for _, tenant := range tenants {
 		testkit.InTenant(t, s.App, tenant, func(tx pgx.Tx) error { return checkSiteScoped(t, tx) })
