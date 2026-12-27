@@ -1,7 +1,7 @@
 // Luật của hộp thoại Trả/đổi (kế hoạch M2 Task M2-28; máy chủ: pricing.RefundFor và order.priceReturnLines của Task
 // M2-22; dòng thiếu một phần và phiếu giao một phần theo M3 Task 138). Tiền hoàn ở đây chỉ để hiện trước; máy chủ tính
 // lại và số của máy chủ là số cuối.
-import type { OrderItem, OrderLabel, Return, TimelineItem } from "../../api";
+import type { Order, OrderItem, OrderLabel, OrderRef, Return, TimelineItem } from "../../api";
 
 // floor(a × b / c) không tràn: nhân bằng BigInt như mulDiv (128 bit) của Go.
 const mulDiv = (a: number, b: number, c: number): number => Number((BigInt(a) * BigInt(b)) / BigInt(c));
@@ -103,34 +103,22 @@ export function returnErrors(lines: readonly { remaining: number; qty: number }[
   return errors;
 }
 
-/** Đơn trả sinh từ phiếu trả và đơn gốc của nó: trường tạm (pendingApi.ts), đọc an toàn từ dòng danh sách hay đơn đầy đủ. */
+/** Đơn trả sinh từ phiếu trả và đơn gốc của nó. */
 export interface ReturnLink {
   /** Đơn này là đơn khách trả lại hàng. */
   isReturn: boolean;
   sourceId?: string;
   sourceCode?: string;
   /** Các đơn trả sinh từ đơn này. */
-  returnOrders: { id: string; code: string }[];
+  returnOrders: readonly OrderRef[];
 }
-export function returnLinkOf(o: object): ReturnLink {
-  const kind: unknown = "kind" in o ? o.kind : undefined;
-  const sourceId: unknown = "sourceOrderId" in o ? o.sourceOrderId : undefined;
-  const sourceCode: unknown = "sourceOrderCode" in o ? o.sourceOrderCode : undefined;
-  const list: unknown = "returnOrders" in o ? o.returnOrders : undefined;
-  const returnOrders = (Array.isArray(list) ? list : []).flatMap((x: unknown) =>
-    typeof x === "object" &&
-    x !== null &&
-    "id" in x &&
-    "code" in x &&
-    typeof x.id === "string" &&
-    typeof x.code === "string"
-      ? [{ id: x.id, code: x.code }]
-      : [],
-  );
+export function returnLinkOf(
+  o: Pick<Order, "kind" | "sourceOrderId" | "sourceOrderCode" | "returnOrders">,
+): ReturnLink {
   return {
-    isReturn: kind === "customer_return",
-    ...(typeof sourceId === "string" ? { sourceId } : {}),
-    ...(typeof sourceCode === "string" ? { sourceCode } : {}),
-    returnOrders,
+    isReturn: o.kind === "customer_return",
+    ...(o.sourceOrderId === undefined ? {} : { sourceId: o.sourceOrderId }),
+    ...(o.sourceOrderCode === undefined ? {} : { sourceCode: o.sourceOrderCode }),
+    returnOrders: o.returnOrders ?? [],
   };
 }

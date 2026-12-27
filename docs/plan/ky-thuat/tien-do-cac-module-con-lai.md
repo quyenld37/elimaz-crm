@@ -7,7 +7,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
-| Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
+| Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 12/13 | 2/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
 | Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; chạy thử 12 đơn, 4 vai trò trên máy chủ dev 27/12, khớp số tính tay. Chưa so một tháng với Nhanh |
 | Phân quyền | 7/7 | ✅ Chốt 26/12 | 5/8 | ⬜ Chưa |
@@ -36,17 +36,17 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 2 | Kiểu hủy, lý do hủy | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 3 | Xóa đơn, Lịch sử sửa xóa | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 4 | Danh sách đủ thông tin, đếm theo hãng | Opus | ✅ Đã pass | 24/12 | Pull request 13: reviewer ĐẠT, CI xanh; đã gộp |
-| Nối API đợt 1 | Hủy, xóa, lịch sử xóa, danh sách | Sonnet | ⬜ Chưa |  |  |
+| Nối API đợt 1 | Hủy, xóa, lịch sử xóa, danh sách | Opus | ✅ Đã pass | 26/12 | Pull request 151: CI xanh; đã gộp |
 | PR 5 | Phiếu trả ở mọi trạng thái | Opus | ✅ Đã pass | 25/12 | Pull request 40: reviewer ĐẠT, CI xanh; đã gộp |
-| PR 7 | Sửa giá bán từng dòng | Opus | ✅ Đã pass | 25/12 | Pull request 82: reviewer ĐẠT, CI xanh; đã gộp. Chờ chủ shop quyết: tự gửi hàng có giữ đơn gõ giá thấp không |
+| PR 7 | Sửa giá bán từng dòng | Opus | ✅ Đã pass | 25/12 | Pull request 82: reviewer ĐẠT, CI xanh; đã gộp. Tự gửi hàng có giữ đơn gõ giá thấp không: chủ shop để sau (26/12), nhắc lại trước khi bật tự gửi cho đơn nhân viên lên |
 | PR 8 | Điền địa chỉ mặc định | Opus | ✅ Đã pass | 25/12 | Pull request 84: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 10 | Cho bán âm ở đơn nhân viên lên | Opus | ✅ Đã pass | 25/12 | Pull request 103: reviewer ĐẠT, CI xanh; đã gộp. Luật và ca: `docs/yeu-cau/ban-am.md` |
-| PR 9 | Mở lại đơn đã hủy | Opus | ⬜ Chưa |  |  |
-| PR 6 | Đơn trả là đơn riêng, phí trả hàng | Opus | ⬜ Chưa |  |  |
-| PR 12 | Danh sách phiếu trả đủ thông tin | Sonnet | ⬜ Chưa |  |  |
-| PR 13 | Bốn việc nhỏ của form và danh sách | Sonnet | ⬜ Chưa |  |  |
+| PR 9 | Mở lại đơn đã hủy | Opus | ✅ Đã pass | 27/12 | Pull request 154: reviewer ĐẠT, CI xanh; đã gộp. ADR-51 |
+| PR 6 | Đơn trả là đơn riêng, phí trả hàng | Opus | ✅ Đã pass | 27/12 | Pull request 157: reviewer ĐẠT, CI xanh; đã gộp. ADR-52 |
+| PR 12 | Danh sách phiếu trả đủ thông tin | Opus | ✅ Đã pass | 27/12 | Pull request 175: reviewer ĐẠT, CI xanh; đã gộp |
+| PR 13 | Bốn việc nhỏ của form và danh sách | Opus | ✅ Đã pass | 27/12 | Pull request 156: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 11 | SPX: giá, dịch vụ, mã chia | Opus | ⛔ Dừng |  | Chờ gọi API SPX thật một lần |
-| Nối API đợt 2 | Phần còn lại, chạy thử trọn luồng | Sonnet | ⬜ Chưa |  |  |
+| Nối API đợt 2 | Phần còn lại, chạy thử trọn luồng | Opus | ✅ Đã nối | 27/12 | tsc, eslint sạch; vitest 1369 test đạt. **Chạy trọn luồng với máy chủ thật trên GitHub 27/12, 25/25 bước đạt** (dữ liệu và hãng giả, có iPhone, Android): gửi hãng, hãng hủy, gửi lại lần hai, giao xong, trả hàng, hoàn tiền, ngắt mạng lúc bấm Xóa. Tìm ra và sửa hai lỗi: #185, #187. Chưa chạy với SPX thật |
 
 ## Tổng quan
 

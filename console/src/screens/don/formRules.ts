@@ -1,12 +1,11 @@
 // Luật thuần của form thêm, sửa đơn (plan việc 3): đọc ô chiết khấu, tính tiền, ô nào còn thiếu. Tiền tính bằng
 // len-don/pricing.ts (khớp máy chủ); máy chủ vẫn kiểm lại hết.
-import type { CreateOrderRequest, Order, UpdateOrderRequest } from "../../api";
+import type { CreateOrderRequest, Order, UpdateOrderRequest, VariantSearchHit } from "../../api";
 import { isMasked, phonePatch } from "../../shared/phone";
 import { addressOf, type AddressInput } from "../len-don/orderRules";
 import type { CreateOrderBody, UpdateOrderPatch } from "./pendingApi";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
 import { cleanPhone, formatCount, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
-import type { VariantHit } from "./pendingApi";
 
 export type Unit = "đ" | "%";
 export interface Discount {
@@ -26,7 +25,7 @@ export function discountOf(d: Discount, base: number): number | null {
 }
 
 /** Chữ dưới giá ở ô tìm sản phẩm: vì sao không chọn được, hay còn bao nhiêu. */
-export function hitText(v: Pick<VariantHit, "sellable" | "saleStatus" | "available">): string {
+export function hitText(v: Pick<VariantSearchHit, "sellable" | "saleStatus" | "available">): string {
   if (!v.sellable) return v.saleStatus === "out_of_stock" ? "Hết hàng" : "Ngừng bán";
   if (v.available === undefined) return "";
   return v.available <= 0 ? "Hết hàng" : `Tồn ${formatCount(v.available)}`;
