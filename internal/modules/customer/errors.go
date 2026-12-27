@@ -20,7 +20,7 @@ var (
 	ErrIdentityTaken = errors.New("customer: danh tính đã thuộc khách khác")
 	// ErrWardNotInProvince: xã/phường không thuộc tỉnh đã chọn.
 	ErrWardNotInProvince = errors.New("customer: xã không thuộc tỉnh")
-	// ErrUnknownAdminUnit: mã tỉnh hay xã không có trong danh mục.
+	// ErrUnknownAdminUnit: mã tỉnh hay xã không có trong danh mục hay đã ngừng dùng.
 	ErrUnknownAdminUnit = errors.New("customer: không có đơn vị hành chính")
 	// ErrQueryTooShort: chuỗi tìm quá ngắn.
 	ErrQueryTooShort = errors.New("customer: chuỗi tìm quá ngắn")

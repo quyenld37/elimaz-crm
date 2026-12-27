@@ -35,6 +35,16 @@ function ask(go: () => void, to: SamePage): void {
   }
 }
 
+/** Chữ dở giữ trong bộ nhớ, đi đâu trong CRM cũng còn: chỉ hỏi khi tải lại, đóng tab. */
+const kept = new Set<() => boolean>();
+export function holdUnload(busy: () => boolean): void {
+  kept.add(busy);
+}
+/** Đang nạp lại trang vì đăng xuất, đổi người: không hỏi gì nữa. */
+export function letUnload(): void {
+  kept.clear();
+}
+
 /** Thứ đang sửa không còn (vừa xóa): rời đi không hỏi. */
 export function forgetLeave(): void {
   for (const f of forms) f.current.leave.setDirty(false);
@@ -71,7 +81,7 @@ export function useRouterLeaveBlock(): void {
 
   useEffect(() => {
     const hold = (e: BeforeUnloadEvent) => {
-      if (dirtyForm() !== undefined) e.preventDefault();
+      if (dirtyForm() !== undefined || [...kept].some((busy) => busy())) e.preventDefault();
     };
     window.addEventListener("beforeunload", hold);
     return () => {

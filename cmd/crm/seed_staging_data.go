@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -33,7 +32,8 @@ const (
 	stagingChunkProducts  = 25
 	stagingChunkCustomers = 100
 	stagingChunkOrders    = 20
-	stagingProvince       = "79" // cùng tỉnh, xã với seed-dev và hãng giả
+	stagingProvince       = "79" // cùng tỉnh, xã với hãng giả (tools/fakecarrier)
+	stagingWard           = "26740"
 	stagingMinStock       = 20
 	stagingStockSpread    = 41 // tồn mỗi biến thể: 20…60
 	stagingShippingFee    = 30_000
@@ -59,7 +59,6 @@ type stagingSeeder struct {
 	actor     identity.AuthUser
 	seller    uuid.UUID
 	warehouse uuid.UUID
-	wards     []string
 	// custIDs là mã khách theo chỉ số (đơn gắn vào đúng khách đã tạo, không tạo khách trùng SĐT).
 	custIDs []uuid.UUID
 }
@@ -98,7 +97,7 @@ func (s *stagingSeeder) notSeeded(ctx context.Context) error {
 	return nil
 }
 
-// baseRows dựng người bán, kho MAIN, cài đặt đơn, danh sách xã và kho trống thứ hai trong một transaction.
+// baseRows dựng người bán, kho MAIN, cài đặt đơn và kho trống thứ hai trong một transaction.
 func (s *stagingSeeder) baseRows(ctx context.Context, tx pgx.Tx) error {
 	var err error
 	if s.seller, err = catalog.EnsureDefaultSeller(ctx, tx, s.tenant); err != nil {
@@ -110,19 +109,11 @@ func (s *stagingSeeder) baseRows(ctx context.Context, tx pgx.Tx) error {
 	if err := order.EnsureDefaults(ctx, tx, s.tenant); err != nil {
 		return err //nolint:wrapcheck // order đã bọc
 	}
-	wards, err := customer.ListWards(ctx, tx, stagingProvince, "", customer.MaxWardHits)
-	if err != nil {
-		return err //nolint:wrapcheck // customer đã bọc
-	}
-	s.wards = s.wards[:0]
-	for _, w := range wards {
-		s.wards = append(s.wards, w.Code)
-	}
 	_, err = inventory.EnsureWarehouse(ctx, tx, s.tenant, s.seller, stagingSecondWarehouse, "Kho trống (thử mở sổ)")
 	return err //nolint:wrapcheck // inventory đã bọc
 }
 
-// base: từ chối tenant đã seed; chủ thử, tuyến email, địa giới, rồi các dòng nền.
+// base: từ chối tenant đã seed; chủ thử, tuyến email, rồi các dòng nền.
 func (s *stagingSeeder) base(ctx context.Context) error {
 	if err := s.notSeeded(ctx); err != nil {
 		return err
@@ -133,14 +124,8 @@ func (s *stagingSeeder) base(ctx context.Context) error {
 	if err := tenancy.AddRoute(ctx, s.owner, identity.RouteKindStaffEmail, identity.NormalizeEmail(ownerEmail()), s.tenant); err != nil {
 		return err //nolint:wrapcheck // tenancy đã bọc
 	}
-	if err := seedDevAdminUnits(ctx, s.owner); err != nil {
-		return err
-	}
 	if err := s.tx(ctx, func(tx pgx.Tx) error { return s.baseRows(ctx, tx) }); err != nil {
-		return fmt.Errorf("dựng nền (người bán, kho, cài đặt, địa giới): %w", err)
-	}
-	if len(s.wards) == 0 {
-		return errors.New("danh mục địa giới không có xã nào của tỉnh " + stagingProvince)
+		return fmt.Errorf("dựng nền (người bán, kho, cài đặt): %w", err)
 	}
 	var err error
 	if s.actor, err = identity.LoadUser(ctx, s.owner, ownerEmail()); err != nil {
@@ -335,7 +320,7 @@ func (s *stagingSeeder) oneOrder(ctx context.Context, tx pgx.Tx, w order.Writer,
 		},
 		ShipAddress: &order.ShipAddress{
 			Name: name, Phone: norm, Line: logging.Address(fakedata.AddressLine(r)), ProvinceCode: stagingProvince,
-			WardCode: s.wards[r.IntN(len(s.wards))],
+			WardCode: stagingWard,
 		},
 		Lines: lines, ShippingFee: stagingShippingFee, Intent: intent,
 	}, a, now)
