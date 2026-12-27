@@ -47,6 +47,7 @@ func identityError(err error) (status int, code string, ok bool) {
 		{identity.ErrVersionConflict, http.StatusConflict, codeVersionConflict},
 		{identity.ErrStaffNotFound, http.StatusNotFound, codeNotFound},
 		{identity.ErrInvalidInput, http.StatusBadRequest, codeInvalidInput},
+		{identity.ErrViewLimits, http.StatusUnprocessableEntity, codeInvalidInput},
 		{identity.ErrOwnerRoleLocked, http.StatusConflict, codeOwnerRoleLocked},
 		{identity.ErrRolesFixed, http.StatusUnprocessableEntity, codeRolesFixed},
 		{identity.ErrRoleArchived, http.StatusConflict, codeRoleArchived},

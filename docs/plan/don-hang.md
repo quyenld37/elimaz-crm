@@ -1,6 +1,6 @@
 # Plan module Đơn hàng
 
-Trạng thái: **chủ shop đã chốt giao diện Phần A (23/12/2026)**; còn việc 10, 11, 7 bổ sung (dựng màn sau việc 11; tạm xếp, chủ shop chưa xếp thứ tự) rồi việc 9. Bản 3 (22/12/2026: mở lại đơn hủy, 4 kiểu in, phiếu gửi theo mẫu SPX của Nhanh, phiếu trả hàng). Nội dung của Nhanh: `docs/luong-nhanh/don-hang.md`. Giao diện: `DESIGN.md`.
+Trạng thái: **chủ shop đã chốt giao diện Phần A (23/12/2026) và phần còn lại (27/12/2026: việc 7 bổ sung, 10, 11, mở lại đơn, đơn trả, Trả hàng)**; đã nối API. Còn SPX thật. Bản 3 (22/12/2026: mở lại đơn hủy, 4 kiểu in, phiếu gửi theo mẫu SPX của Nhanh, phiếu trả hàng). Nội dung của Nhanh: `docs/luong-nhanh/don-hang.md`. Giao diện: `DESIGN.md`.
 Làm lần lượt từ việc 1. Xong việc nào đánh dấu `[x]` ở mục "Tiến độ". Phát sinh khác plan thì dừng và hỏi.
 
 **Mục tiêu:** một đơn đi hết: Thêm đơn → Đã xác nhận → Gửi SPX → In → Chờ thu gom → Đang chuyển → Thành công, hoặc Thất bại →

@@ -16,7 +16,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
-// ErrWrongPassword: mật khẩu hiện tại gõ lúc tự đổi mật khẩu không đúng, hoặc vừa bị người khác đổi.
+// ErrWrongPassword là lỗi mật khẩu hiện tại gõ lúc tự đổi mật khẩu không đúng, hoặc vừa bị người khác đổi.
 var ErrWrongPassword = errors.New("identity: mật khẩu hiện tại không đúng")
 
 // PasswordChangeInput là một lần tự đổi mật khẩu. DeviceCookie là cookie máy quen trình duyệt đang có (rỗng khi không có).

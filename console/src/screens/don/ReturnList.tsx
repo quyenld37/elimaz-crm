@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ChevronDown, Plus, Search, Trash2, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
-import { cancelReturn, listOrders, listReturns } from "../../api";
+import { cancelReturn, listOrders, listReturns, type ReturnItem, type Return } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -59,13 +59,12 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { RETURN_STATUS_TEXT } from "./labels";
 import { TEXT_CONFLICT, failToast } from "./orderActions";
 import { ORDER_TOPIC } from "./orderData";
-import type { ReturnLine, ReturnRow } from "./pendingApi";
 import { PrintReturn } from "./PrintDialog";
 import { ReceiveReturn } from "./ReceiveReturn";
 import { ReturnForm } from "./ReturnForm";
 import { LoadOrder } from "./useOrderJobs";
 
-type Job = { key: "print" | "receive" | "remove"; r: ReturnRow } | { key: "make"; orderId: string } | { key: "pick" };
+type Job = { key: "print" | "receive" | "remove"; r: Return } | { key: "make"; orderId: string } | { key: "pick" };
 
 export function ReturnList() {
   const [sp, setSp] = useSearchParams();
@@ -85,7 +84,6 @@ export function ReturnList() {
     setAt({ key: filterKey, cursors: next });
   };
   const cursor = cursors.at(-1);
-  // q, createdFrom: máy chủ thật chưa lọc (pendingApi.ts).
   const query = {
     kind: "customer_return" as const,
     ...rangeQuery(range, today),
@@ -98,12 +96,12 @@ export function ReturnList() {
     placeholderData: keepPreviousData,
     queryFn: () => unwrap(listReturns({ query })),
   });
-  const rows: readonly ReturnRow[] = list.data?.items ?? [];
+  const rows: readonly Return[] = list.data?.items ?? [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   const close = () => {
     setJob(null);
   };
-  const menu = (r: ReturnRow) => (
+  const menu = (r: Return) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="-ml-1 h-8 gap-1 px-1" aria-label={`Thao tác phiếu ${r.code}`}>
@@ -195,7 +193,7 @@ export function ReturnList() {
             </InputGroupAddon>
             <InputGroupInput
               aria-label="Tìm phiếu trả"
-              placeholder="ID phiếu, ID đơn, khách hàng, sản phẩm"
+              placeholder="ID phiếu, ID đơn, tên khách, SĐT"
               value={text}
               onChange={(e) => {
                 setText(e.target.value);
@@ -267,16 +265,16 @@ export function ReturnList() {
   );
 }
 
-const linesOf = (r: ReturnRow): readonly (ReturnLine | undefined)[] => (r.items.length === 0 ? [undefined] : r.items);
+const linesOf = (r: Return): readonly (ReturnItem | undefined)[] => (r.items.length === 0 ? [undefined] : r.items);
 
-function Goods({ l }: { l: ReturnLine | undefined }) {
+function Goods({ l }: { l: ReturnItem | undefined }) {
   if (l === undefined) return null;
   return (
     <div className="flex items-center gap-2.5">
       <Thumb src={thumbSrc(l.thumbnail)} />
       <div className="min-w-0">
-        <div className="line-clamp-2">{l.name ?? "Sản phẩm"}</div>
-        <div className="truncate text-xs text-muted-foreground">{l.sku}</div>
+        <div className="line-clamp-3">{l.name ?? "Sản phẩm"}</div>
+        <div className="text-xs break-all text-muted-foreground">{l.sku}</div>
       </div>
     </div>
   );
@@ -286,7 +284,7 @@ const orderHref = (id: string) => `/don?ky=all&don=${encodeURIComponent(id)}`;
 const LINK = "text-primary-strong tabular-nums hover:underline";
 
 /** "Trả từ đơn: <mã đơn gốc>" và đường tới đơn trả sinh từ phiếu. */
-function OrderLink({ r }: { r: ReturnRow }) {
+function OrderLink({ r }: { r: Return }) {
   return (
     <div>
       <div>
@@ -312,17 +310,20 @@ function DesktopTable({
   today,
   menu,
 }: {
-  rows: readonly ReturnRow[];
+  rows: readonly Return[];
   today: number;
-  menu: (r: ReturnRow) => ReactNode;
+  menu: (r: Return) => ReactNode;
 }) {
   const head = "text-small font-semibold text-foreground-mid";
   const cell = "py-2.5 align-top whitespace-normal";
+  // Màn hẹp: giữ cột Sản phẩm đủ rộng, bảng cuộn ngang, cột Trạng thái (nút thao tác) ghim bên phải.
+  const pinned =
+    "sticky right-0 bg-inherit after:absolute after:inset-y-0 after:left-0 after:w-px after:bg-input min-[1500px]:after:hidden";
   return (
-    <Table className="table-fixed">
+    <Table className="min-w-260 table-fixed xl:min-w-300">
       <TableHeader className="sticky top-0 z-10 bg-muted">
-        <TableRow className="hover:bg-transparent">
-          <TableHead className={cn(head, "w-24 pl-4")}>ID</TableHead>
+        <TableRow className="bg-inherit hover:bg-inherit">
+          <TableHead className={cn(head, "w-28 pl-4")}>ID</TableHead>
           <TableHead className={cn(head, "w-36")}>Khách hàng</TableHead>
           <TableHead className={head}>Sản phẩm</TableHead>
           <TableHead className={cn(head, "w-24 text-right")}>Giá bán</TableHead>
@@ -331,16 +332,16 @@ function DesktopTable({
           <TableHead className={cn(head, "w-28 text-right max-xl:hidden")}>Phí trả hàng</TableHead>
           <TableHead className={cn(head, "w-26 text-right")}>Tổng tiền</TableHead>
           <TableHead className={cn(head, "w-40 pl-5")}>Ghi chú</TableHead>
-          <TableHead className={cn(head, "w-44")}>Trạng thái</TableHead>
+          <TableHead className={cn(head, "w-44", pinned)}>Trạng thái</TableHead>
         </TableRow>
       </TableHeader>
       {rows.map((r) => {
         const lines = linesOf(r);
         const span = lines.length;
         return (
-          <TableBody key={r.id} className="border-b hover:bg-muted/50">
+          <TableBody key={r.id} className="border-b bg-card hover:bg-muted">
             {lines.map((l, i) => (
-              <TableRow key={l?.id ?? i} className={cn("border-0 hover:bg-transparent", i > 0 && "[&>td]:pt-0")}>
+              <TableRow key={l?.id ?? i} className={cn("border-0 bg-inherit hover:bg-inherit", i > 0 && "[&>td]:pt-0")}>
                 {i === 0 && (
                   <>
                     <TableCell rowSpan={span} className={cn(cell, "pl-4")}>
@@ -380,7 +381,7 @@ function DesktopTable({
                       <div className="line-clamp-2 text-muted-foreground">{r.reason}</div>
                       <OrderLink r={r} />
                     </TableCell>
-                    <TableCell rowSpan={span} className={cn(cell, "pt-1.5")}>
+                    <TableCell rowSpan={span} className={cn(cell, "pt-1.5", pinned)}>
                       {menu(r)}
                     </TableCell>
                   </>
@@ -394,7 +395,7 @@ function DesktopTable({
   );
 }
 
-function PhoneRow({ r, today, menu }: { r: ReturnRow; today: number; menu: ReactNode }) {
+function PhoneRow({ r, today, menu }: { r: Return; today: number; menu: ReactNode }) {
   return (
     <li className="flex flex-col gap-2.5 p-3">
       <div className="flex items-center justify-between gap-2">
@@ -406,7 +407,9 @@ function PhoneRow({ r, today, menu }: { r: ReturnRow; today: number; menu: React
       </div>
       <div>
         {r.customerName}
-        <span className="text-muted-foreground tabular-nums"> · {displayPhone(r.customerPhone ?? "")}</span>
+        {r.customerPhone !== undefined && (
+          <span className="text-muted-foreground tabular-nums"> · {displayPhone(r.customerPhone)}</span>
+        )}
       </div>
       {linesOf(r).map((l, i) => (
         <div key={l?.id ?? i} className="flex items-start justify-between gap-3">
@@ -489,7 +492,7 @@ function WithOrder({ id, returnId, onClose }: { id: string; returnId?: string; o
   );
 }
 
-function Remove({ r, onClose }: { r: ReturnRow; onClose: () => void }) {
+function Remove({ r, onClose }: { r: Return; onClose: () => void }) {
   const qc = useQueryClient();
   const write = useWriteAction((key, version: number) =>
     unwrap(cancelReturn({ path: { returnId: r.id }, body: { version }, headers: { "Idempotency-Key": key } })),

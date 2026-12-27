@@ -467,6 +467,7 @@ func permissionLabels() map[Permission][3]string {
 		"identity.users.manage":        {groupAdmin, "Quản lý nhân viên", ""},
 		"identity.roles.manage":        {groupAdmin, "Quản lý vai trò", ""},
 		"identity.service_keys.manage": {groupAdmin, "Quản lý khóa cho website", ""},
+		"identity.view_limits.manage":  {groupAdmin, "Phân quyền xem dữ liệu", ""},
 	}
 	maps.Copy(labels, reportPermissionLabels())
 	maps.Copy(labels, launchPermissionLabels())

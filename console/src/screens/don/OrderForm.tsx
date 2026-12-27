@@ -19,10 +19,13 @@ import {
   pickShippingFee,
   type PickShippingFeeRequest,
   type ShippingFeePick,
+  type OrderListItem,
+  type VariantSearchHit,
 } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
+import { NO_STAFF } from "../../shared/orderReport";
 import { DEFAULT_FEE, nextFee } from "../../shared/shippingFee";
 import { useNow } from "../../app/useNow";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -100,10 +103,9 @@ import { postOrder, type CreateOrderBody } from "./pendingApi";
 import { chipText } from "./labels";
 import { TEXT_CONFLICT, sendAct, failToast } from "./orderActions";
 import { OrderStatusBadge, orderHue } from "./orderBits";
-import { ORDER_TOPIC, reloadOrder, useItemStock, useSources } from "./orderData";
+import { ORDER_TOPIC, reloadOrder, useItemStock, useOrderWarehouse, useSources } from "./orderData";
 import { EMPTY_PARCEL, keepParcel, parcelOf, sizeOf, type ParcelDraft } from "./parcelDraft";
 import { ParcelFields, ShipFeeField } from "./ParcelFields";
-import { reopenOrder, type OrderRow, type VariantHit } from "./pendingApi";
 import { QuoteList } from "./QuoteList";
 import { reopenError } from "./ReopenOrder";
 import { useStaff } from "./useStaff";
@@ -140,7 +142,7 @@ function targetsOf(o: Order | undefined): readonly { key: Target; text: string; 
   }
 }
 
-const lineOf = (hit: VariantHit, key: number): EditLine => ({
+const lineOf = (hit: VariantSearchHit, key: number): EditLine => ({
   key,
   variantId: hit.variantId,
   sku: hit.sku,
@@ -297,13 +299,14 @@ export function OrderForm({
     setAddress((now) => (saved === undefined ? { ...now, name: c.fullName, phone } : addressOf(saved.address)));
   }, [profile.data, pickedId]);
 
+  const warehouse = useOrderWarehouse(order);
   // Tồn của các món đang có trong đơn: tìm theo mã; số bán được gồm cả phần đơn này đang giữ.
-  const stock = useItemStock(order?.items ?? []);
+  const stock = useItemStock(order?.items ?? [], warehouse);
   const holds = order !== undefined && order.label !== "cancelled";
   const known = lines.map((l) => {
     if (l.itemId === undefined || order === undefined) return l;
     const i = order.items.findIndex((it) => it.id === l.itemId);
-    const hits: readonly VariantHit[] = stock[i]?.data ?? [];
+    const hits: readonly VariantSearchHit[] = stock[i]?.data ?? [];
     const free = hits.find((h) => h.variantId === l.variantId)?.available;
     return free === undefined ? l : { ...l, available: free + (holds ? (order.items[i]?.qty ?? 0) : 0) };
   });
@@ -411,10 +414,11 @@ export function OrderForm({
     queryFn: () => unwrap(checkOrderDuplicates({ query: dupQuery })),
   });
   const twins = (duplicates.data?.items ?? []).filter((x) => x.id !== order?.id);
+  const hiddenTwins = duplicates.data?.hiddenCount ?? 0;
 
   const create = useWriteAction((key, body: CreateOrderBody) => postOrder(key, body));
   const act = useWriteAction(sendAct);
-  const reopen = useWriteAction(reopenOrder);
+  const reopen = useWriteAction(sendAct);
   const note = useWriteAction((key, b: { id: string; body: string }) =>
     unwrap(addOrderNote({ path: { id: b.id }, body: { body: b.body }, headers: { "Idempotency-Key": key } })),
   );
@@ -457,7 +461,8 @@ export function OrderForm({
       return null;
     }
     const patch = scope === undefined ? null : buildUpdate(state, order, scope);
-    const care = scope?.careBy === true && careBy !== "" && careBy !== order.careBy?.id ? { careBy } : {};
+    const care =
+      scope?.careBy === true && careBy !== (order.careBy?.id ?? "") ? { careBy: careBy === "" ? null : careBy } : {};
     if (patch === null && Object.keys(care).length === 0) return order;
     const req = safeUpdate({ version: order.version ?? 0, ...patch, ...care }, order.shipAddress?.phone ?? "");
     const r = await act.run({ kind: "update", id: order.id, req });
@@ -489,7 +494,7 @@ export function OrderForm({
     keepParcel(saved.id, parcel);
     const problems: string[] = [];
     if (order?.label === "cancelled" && target === "confirmed") {
-      const r = await reopen.run({ id: saved.id, version: saved.version ?? 0 });
+      const r = await reopen.run({ kind: "reopen", id: saved.id, version: saved.version ?? 0 });
       if (!r.ok) {
         // Nội dung đã lưu nhưng đơn chưa mở lại: ở lại form để sửa tiếp trên bản vừa lưu.
         failToast(`Đã lưu nội dung nhưng chưa mở lại được đơn ${saved.code}`, reopenError(order, r.error) ?? r.error);
@@ -555,7 +560,7 @@ export function OrderForm({
     onDirty(true);
     setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   };
-  const addVariant = (hit: VariantHit) => {
+  const addVariant = (hit: VariantSearchHit) => {
     onDirty(true);
     setLines((ls) => {
       const same = ls.find((l) => l.variantId === hit.variantId);
@@ -589,7 +594,7 @@ export function OrderForm({
                 {draft.notice}
               </p>
             )}
-            {twins.length > 0 && <Twins items={twins} />}
+            {twins.length + hiddenTwins > 0 && <Twins items={twins} hidden={hiddenTwins} />}
             <CustomerSection
               address={address}
               onAddress={edit(setAddress)}
@@ -656,6 +661,7 @@ export function OrderForm({
               canPrice={can(PERM.orderPrice)}
               canDiscount={can(PERM.orderDiscount)}
               missing={tried && lines.length === 0}
+              warehouse={warehouse}
               onAdd={addVariant}
               onLine={setLine}
               onRemove={edit((key: number) => {
@@ -746,9 +752,14 @@ export function OrderForm({
                 label="Nhân viên bán hàng"
                 empty="Chọn nhân viên"
                 value={careBy}
-                options={withCurrent(staff, order, userId)}
+                options={[
+                  ...withCurrent(staff, order, userId),
+                  ...(careBy === "" ? [] : [{ id: NO_STAFF, name: "Chưa giao ai" }]),
+                ]}
                 disabled={scope !== undefined && !scope.careBy}
-                onChange={edit(setCareBy)}
+                onChange={edit((v: string) => {
+                  setCareBy(v === NO_STAFF ? "" : v);
+                })}
                 className="max-md:data-[size=default]:h-11"
               />
               <LockedItems items={["Nhãn", "Loại đơn", "Kho hàng", "Lý do xử lý"]} />
@@ -942,7 +953,7 @@ function withCurrent(staff: readonly { id: string; name: string }[], o: Order | 
   return [...all].map(([id, name]) => ({ id, name }));
 }
 
-function Twins({ items }: { items: readonly { id: string; code: string }[] }) {
+function Twins({ items, hidden }: { items: readonly { id: string; code: string }[]; hidden: number }) {
   return (
     <Alert>
       <TriangleAlert />
@@ -960,6 +971,7 @@ function Twins({ items }: { items: readonly { id: string; code: string }[] }) {
             {x.code}
           </a>
         ))}
+        {hidden > 0 && <span>{hidden} đơn ngoài phần bạn được xem</span>}
       </AlertDescription>
     </Alert>
   );
@@ -1122,6 +1134,7 @@ function ProductSection({
   canPrice,
   canDiscount,
   missing,
+  warehouse,
   onAdd,
   onLine,
   onRemove,
@@ -1133,19 +1146,24 @@ function ProductSection({
   canPrice: boolean;
   canDiscount: boolean;
   missing: boolean;
-  onAdd: (v: VariantHit) => void;
+  /** Kho để hiện số tồn ở ô tìm. */
+  warehouse: string | undefined;
+  onAdd: (v: VariantSearchHit) => void;
   onLine: (key: number, patch: Partial<EditLine>) => void;
   onRemove: (key: number) => void;
 }) {
   const [text, setText] = useState("");
   const q = useDebounced(text.trim());
   const hits = useQuery({
-    queryKey: queryKey("catalog.changed", "variant-search", q, 20),
+    queryKey: queryKey("catalog.changed", "variant-search", q, 20, warehouse ?? ""),
     enabled: q !== "",
-    queryFn: () => unwrap(searchVariants({ query: { q, limit: 20 } })),
+    queryFn: () =>
+      unwrap(
+        searchVariants({ query: { q, limit: 20, ...(warehouse === undefined ? {} : { warehouseId: warehouse }) } }),
+      ),
   });
   // Chưa gõ thì vẫn mở danh sách với câu nhắc, để biết ô đang nhận chữ.
-  const found: readonly VariantHit[] | undefined = q === "" || hits.isError ? [] : hits.data;
+  const found: readonly VariantSearchHit[] | undefined = q === "" || hits.isError ? [] : hits.data;
   const goods = lines.reduce((n, l) => n + qtyOf(l) * l.price, 0);
   const net = lines.reduce((n, l) => n + qtyOf(l) * l.price - (money.lineDiscount.get(l.key) ?? 0), 0);
   const count = lines.reduce((n, l) => n + qtyOf(l), 0);
@@ -1545,7 +1563,7 @@ function RecentOrders({ customerId, except }: { customerId: string; except: stri
     queryKey: queryKey(ORDER_TOPIC, "recent", customerId),
     queryFn: () => unwrap(listOrders({ query: { customerId, limit: 6 } })),
   });
-  const items: readonly OrderRow[] = (q.data?.items ?? []).filter((o) => o.id !== except).slice(0, 5);
+  const items: readonly OrderListItem[] = (q.data?.items ?? []).filter((o) => o.id !== except).slice(0, 5);
   return (
     <Section title="Đơn hàng gần đây" className="flex flex-col gap-3">
       {q.isPending ? (

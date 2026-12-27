@@ -46,7 +46,7 @@ func isIdentityCommand(args []string) bool { return len(args) >= 1 && args[0] ==
 // terminal đọc từ bàn phím của in; in không phải terminal (đường ống, tệp) → errNoTerminal.
 func terminal(in *os.File, out io.Writer) keyboard {
 	secret := func(prompt string) (string, error) {
-		fd := int(in.Fd()) //nolint:gosec // số hiệu tệp nhỏ, không tràn
+		fd := int(in.Fd())
 		if !term.IsTerminal(fd) {
 			return "", errNoTerminal
 		}

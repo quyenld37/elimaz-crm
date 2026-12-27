@@ -703,6 +703,9 @@ import type {
   GetTodoData,
   GetTodoErrors,
   GetTodoResponses,
+  GetViewLimitsData,
+  GetViewLimitsErrors,
+  GetViewLimitsResponses,
   GetWarehousePickupData,
   GetWarehousePickupErrors,
   GetWarehousePickupResponses,
@@ -1125,6 +1128,9 @@ import type {
   PutShopProfileData,
   PutShopProfileErrors,
   PutShopProfileResponses,
+  PutViewLimitsData,
+  PutViewLimitsErrors,
+  PutViewLimitsResponses,
   ReceiveReturnData,
   ReceiveReturnErrors,
   ReceiveReturnResponses,
@@ -1989,6 +1995,32 @@ export const resetPermissionMatrix = <ThrowOnError extends boolean = false>(
   (options.client ?? client).post<ResetPermissionMatrixResponses, ResetPermissionMatrixErrors, ThrowOnError>({
     url: "/api/v1/identity/permission-matrix/reset",
     ...options,
+  });
+
+/**
+ * Giới hạn xem đơn của shop; chưa lưu lần nào thì mọi công tắc tắt, version 0
+ */
+export const getViewLimits = <ThrowOnError extends boolean = false>(
+  options?: Options<GetViewLimitsData, ThrowOnError>,
+): RequestResult<GetViewLimitsResponses, GetViewLimitsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetViewLimitsResponses, GetViewLimitsErrors, ThrowOnError>({
+    url: "/api/v1/identity/view-limits",
+    ...options,
+  });
+
+/**
+ * Thay cả giới hạn xem đơn; version cũ → 409 version_conflict; số ngày ngoài 1..3650 → 422 invalid_input
+ */
+export const putViewLimits = <ThrowOnError extends boolean = false>(
+  options: Options<PutViewLimitsData, ThrowOnError>,
+): RequestResult<PutViewLimitsResponses, PutViewLimitsErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutViewLimitsResponses, PutViewLimitsErrors, ThrowOnError>({
+    url: "/api/v1/identity/view-limits",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**

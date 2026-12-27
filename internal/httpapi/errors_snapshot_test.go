@@ -123,6 +123,7 @@ type snapshotCase struct {
 //nolint:funlen // bảng dữ liệu, một dòng mỗi sentinel; tách nhỏ chỉ làm khó đối chiếu với bảng cũ
 func domainErrorSnapshot() []snapshotCase {
 	return []snapshotCase{
+		{"identity.ErrViewLimits", identity.ErrViewLimits, http.StatusUnprocessableEntity, "invalid_input"},
 		{"identity.ErrSelfModify", identity.ErrSelfModify, http.StatusForbidden, "cannot_modify_self"},
 		{"identity.ErrGrantExceedsActor", identity.ErrGrantExceedsActor, http.StatusForbidden, "grant_exceeds_actor"},
 		{"identity.ErrLocked", identity.ErrLocked, http.StatusForbidden, "forbidden"},

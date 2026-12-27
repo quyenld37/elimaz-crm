@@ -85,7 +85,7 @@ func TestIdentitySetPassword_NotInArgs(t *testing.T) {
 	if err := os.WriteFile(file, []byte(typedPassword+"\n"+typedPassword+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	piped, err := os.Open(file) //nolint:gosec // tệp tạm của test
+	piped, err := os.Open(file)
 	if err != nil {
 		t.Fatal(err)
 	}

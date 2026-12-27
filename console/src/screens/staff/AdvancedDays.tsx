@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 import { Popup, PopupBody, PopupFooter, useLeaveBlock, useLeaveGuard } from "../../shared/khung";
-import type { ViewLimits } from "./pendingApi";
+import type { ViewLimits } from "../../api";
 import { useSaveViewLimits } from "./useSaveViewLimits";
 import { ADVANCED_GROUPS, buildLimits, draftOf, errorsOf } from "./viewLimitRules";
 

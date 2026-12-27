@@ -234,6 +234,7 @@ func chain(d Deps, rt Route, h http.Handler) http.Handler {
 	if rt.Write && (rt.IdempotencyMode == modeRequired || rt.IdempotencyMode == modeNoReplay) {
 		h = idempotent(d, rt, h)
 	}
+	h = orderGate(d, rt, h) // trước idempotent: đơn ngoài phạm vi xem thì cả kết quả đã lưu cũng không phát lại
 	if rt.Admission != "" {
 		h = admission(d, rt, h)
 	}

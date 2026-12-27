@@ -1,6 +1,6 @@
 // Đơn hàng giả cho hồ sơ "thuong" của dev:gia: đơn đủ mọi trạng thái, khách và SĐT bịa. Thêm, sửa, xác nhận, hủy, mở lại,
 // gửi hãng, hãng đổi trạng thái (POST /gia/hang), nhận hoàn, trả hàng đều chạy được trong bộ nhớ, khởi động lại là về như đầu.
-// Trường và đường chưa có ở máy chủ thật: src/screens/don/pendingApi.ts. Hồ sơ khác vẫn dùng bộ sinh theo schema.
+// Hồ sơ khác vẫn dùng bộ sinh theo schema.
 import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
 import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
 import { access, type OrderFacts, type OrderView } from "./fakeXemDuLieu.ts";
@@ -492,6 +492,7 @@ function itemOf(r: Row): Obj {
     kind: o.kind,
     sourceOrderId: o.sourceOrderId,
     sourceOrderCode: o.sourceOrderCode,
+    collectAmount: o.collectAmount,
     status: o.status,
     pendingReason: o.pendingReason,
     cancelReason: o.cancelReason,
@@ -739,7 +740,7 @@ function page(q: URLSearchParams, viewer: Viewer): Obj {
   const hits = match(q, viewer).filter(
     (r) =>
       (labels.length === 0 || labels.includes(r.label)) &&
-      // cancelKind chỉ thu hẹp phần đơn đã hủy; nhãn khác trong danh sách vẫn giữ (pendingApi.ts, việc 9).
+      // cancelKind chỉ thu hẹp phần đơn đã hủy; nhãn khác trong danh sách vẫn giữ như máy chủ.
       (kinds.length === 0 || (r.label === "cancelled" ? kinds.includes(cancelKind(r.order)) : labels.length > 0)),
   );
   const at = Number(q.get("cursor") ?? "0");
@@ -828,7 +829,6 @@ function returnOrder(r: Row, ret: Obj): void {
     lineDiscount: it.discount,
     netAmount: it.refundAmount,
   }));
-  const total = -num(ret.refundAmount);
   const order: Obj = {
     id: nextId(0x15),
     code: `DT${String(2_600_100 + RETURNS.length)}`,
@@ -858,8 +858,9 @@ function returnOrder(r: Row, ret: Obj): void {
     returns: [],
     subtotal: sum(items.map((x) => num(x.unitPrice) * num(x.qty))),
     discountTotal: sum(items.map((x) => num(x.lineDiscount))),
-    grandTotal: total,
-    codAmount: total,
+    grandTotal: sum(items.map((x) => num(x.netAmount))),
+    codAmount: 0,
+    collectAmount: -num(ret.refundAmount),
   };
   const row: Row = {
     order,
@@ -1010,6 +1011,7 @@ function applyFields(o: Obj, body: Obj): void {
     Object.assign(o, { couponCode: code, couponDiscount: discount });
     if (o.label !== "cancelled") takeCode(code, o, discount, () => o.label === "delivered");
   }
+  if (body.careBy === null) delete o.careBy;
   if (typeof body.careBy === "string") {
     const s = STAFF_ROWS.find((x) => x.id === body.careBy);
     if (s !== undefined) o.careBy = s;
@@ -1260,7 +1262,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
             sellable: v.sellable !== false,
             saleStatus: v.saleStatus ?? "active",
             thumbnail: v.thumbnail,
-            available: v.available,
+            ...(q.has("warehouseId") ? { available: v.available } : {}),
           })),
       );
     }
@@ -1304,6 +1306,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       const orderId = q.get("orderId");
       const text = fold(q.get("q") ?? "").replace(/\s/gu, "");
       const from = Date.parse(q.get("createdFrom") ?? "1970-01-01");
+      const to = Date.parse(q.get("createdTo") ?? "2999-01-01");
       const hits = RETURNS.filter((x) => listed(x.row.order, viewer))
         .map((x) => x.ret)
         .filter(
@@ -1312,10 +1315,9 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
             (status === null || r.status === status) &&
             (orderId === null || r.orderId === orderId) &&
             Date.parse(str(r.createdAt)) >= from &&
+            Date.parse(str(r.createdAt)) < to &&
             fold(
-              `${str(r.code)} ${str(r.orderCode)} ${str(r.customerName)} ${str(r.customerPhone)} ${objs(r.items)
-                .map((x) => `${str(x.name)} ${str(x.sku)}`)
-                .join(" ")}`,
+              `${str(r.code)} ${str(r.orderCode)} ${str(r.returnOrderCode)} ${str(r.customerName)} ${str(r.customerPhone)}`,
             )
               .replace(/\s/gu, "")
               .includes(text),
@@ -1492,6 +1494,9 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       log(r, { kind: "status", summary: { from: "new", to: "new", ...(to === "new" ? {} : { toPending: to }) } });
       return ok(relabel(r, to));
     }
+    case "POST claim":
+      if (!r.timeline.some((t) => t.kind === "claim")) log(r, { kind: "claim" });
+      return { status: 204, body: null };
     case "POST reopen": {
       const bad = short(objs(o.items));
       if (bad !== null) return bad;
@@ -1550,7 +1555,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       };
       DELETED.unshift(gone);
       DELETED_FROM.set(gone, o);
-      return { status: 204, body: undefined };
+      return { status: 204, body: null };
     }
     case "POST notes":
       log(r, { kind: "note", note: body.body });

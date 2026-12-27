@@ -35,6 +35,7 @@ it("lịch trình đơn: tạo, đổi trạng thái, chờ, sửa, ghi chú; lo
     detail: "Khách trả",
   });
   expect(one("payment", { method: "cash", amount: "50000" })?.change).toBe("50.000đ");
+  expect(one("claim")).toMatchObject({ action: "Nhận đơn", change: null });
   expect(one("la-hoac")).toBeUndefined();
 });
 

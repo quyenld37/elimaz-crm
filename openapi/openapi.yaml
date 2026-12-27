@@ -541,6 +541,41 @@ paths:
                 $ref: "#/components/schemas/PermissionMatrix"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/identity/view-limits:
+    get:
+      operationId: getViewLimits
+      summary: Giới hạn xem đơn của shop; chưa lưu lần nào thì mọi công tắc tắt, version 0
+      x-permission: identity.view_limits.manage
+      responses:
+        "200":
+          description: Cài đặt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ViewLimits"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putViewLimits
+      summary: Thay cả giới hạn xem đơn; version cũ → 409 version_conflict; số ngày ngoài 1..3650 → 422 invalid_input
+      x-permission: identity.view_limits.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ViewLimits"
+      responses:
+        "200":
+          description: Cài đặt sau khi lưu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ViewLimits"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/roles/{key}/functions/{rowId}:
     put:
       operationId: setRoleFunction
@@ -4303,7 +4338,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/OrderList"
+                $ref: "#/components/schemas/OrderDuplicateCheck"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/order-duplicates:
@@ -14124,7 +14159,7 @@ components:
           description: Chỉ có ở comment_claimed — mã đơn nháp của comment (M4, Task 172)
         drafts:
           type: array
-          description: Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172)
+          description: Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172); vắng khi mọi nháp đều ngoài giới hạn xem đơn của người gọi (PQ-5)
           items:
             $ref: "#/components/schemas/LiveDraftRef"
         name:
@@ -14686,6 +14721,47 @@ components:
         hasColumn:
           type: boolean
           description: Nhóm có cột trên bảng Phân quyền nhóm
+    # Số ngày không ràng ở đây: ngoài 1..3650 là 422 invalid_input của máy chủ.
+    ViewLimits:
+      type: object
+      required: [ownOrders, ownOrdersDays, byRole, salesAssignedOnly, openOtherOrders, version]
+      additionalProperties: false
+      properties:
+        ownOrders:
+          type: boolean
+          description: Mọi nhóm (trừ Chủ) chỉ thấy đơn do mình tạo
+        ownOrdersDays:
+          type: integer
+          format: int32
+          nullable: true
+          description: Chỉ thấy đơn trong n ngày gần nhất, tính cả hôm nay; null là không giới hạn ngày
+        byRole:
+          type: object
+          description: Bật riêng theo nhóm (khóa nhóm)
+          additionalProperties:
+            $ref: "#/components/schemas/ViewLimitRole"
+        salesAssignedOnly:
+          type: boolean
+          description: Nhóm Nhân viên bán hàng chỉ thấy đơn gắn cho mình
+        openOtherOrders:
+          type: boolean
+          description: Đọc được chi tiết đơn ngoài phạm vi, không sửa được
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+    ViewLimitRole:
+      type: object
+      required: ["on", days]
+      additionalProperties: false
+      properties:
+        "on":
+          type: boolean
+        days:
+          type: integer
+          format: int32
+          nullable: true
+          description: null là lấy ownOrdersDays
     SetRoleFunctionRequest:
       type: object
       required: ["on", version]
@@ -15319,6 +15395,9 @@ components:
       type: object
       required: [id, code, status, customerId, subtotal, shippingFee, grandTotal, codAmount, items, createdAt]
       properties:
+        readOnly:
+          type: boolean
+          description: Đơn ngoài phạm vi xem của người gọi (giới hạn xem đơn), chỉ đọc; chỉ getOrder trả, vắng là không giới hạn
         kind:
           type: string
           enum: [customer_return]
@@ -15367,6 +15446,8 @@ components:
           type: integer
           format: int64
         label:
+          $ref: "#/components/schemas/OrderLabel"
+        labelBefore:
           $ref: "#/components/schemas/OrderLabel"
         pendingReason:
           $ref: "#/components/schemas/PendingReason"
@@ -21038,6 +21119,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderListItem"
+    OrderDuplicateCheck:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderListItem"
+        hiddenCount:
+          type: integer
+          format: int32
+          description: Số đơn có thể trùng nằm ngoài giới hạn xem đơn của người gọi (không trả mã); vắng khi không có
     DeletedOrderList:
       type: object
       required: [items]
@@ -27496,8 +27589,10 @@ components:
         orderId:
           type: string
           format: uuid
+          description: Toàn số 0 khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5); comment vẫn là đã chốt
         orderCode:
           type: string
+          description: Rỗng khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5)
     LiveComment:
       type: object
       required: [messageId, conversationId, customer, text, sentAt, hasPhone, isHidden, privateReply, customerHasOpenDraft]

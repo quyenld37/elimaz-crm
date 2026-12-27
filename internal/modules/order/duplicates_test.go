@@ -144,7 +144,7 @@ func (d *dupEnv) check(cust *uuid.UUID, phone string, now time.Time, vs ...uuid.
 	var out []order.Summary
 	if err := d.app(func(tx pgx.Tx) error {
 		var err error
-		out, err = order.CheckDuplicates(d.t.Context(), tx, d.seller, cust, phone, vs, now)
+		out, _, err = order.CheckDuplicates(d.t.Context(), tx, d.seller, cust, phone, vs, now)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		d.t.Fatal(err)

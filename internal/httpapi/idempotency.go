@@ -235,7 +235,8 @@ func releaseClaim(ctx context.Context, d Deps, c idempotency.Claim) {
 // json.Marshal; route no-replay không lưu thân) trong cùng transaction rồi commit; sau commit, chính status và byte
 // đã lưu là câu trả lời của yêu cầu (middleware idempotent ghi, bỏ thân handler ghi). Không final (câu trả lời "thử
 // lại") thì lùi và trả lại khóa, WriteTx trả nil và handler tự ghi câu trả lời đó. fn có thể chạy tới 4 lần
-// (ADR-46): không gọi mạng, gán lại kết quả ở mỗi lần.
+// (ADR-46): không gọi mạng, gán lại kết quả ở mỗi lần. Trước fn, trong cùng transaction, xét lại phạm vi xem đơn của route
+// (checkOrderScope).
 //
 // Lỗi: db.ErrRetryLater hay db.Unavailable (database ngừng, quá hạn; Task 529) → lùi, trả lại khóa, trả lỗi
 // (writeHandlerError: 503 retry_later, Retry-After: 1; không lưu). Lỗi khác của fn → lùi, dòng khóa giữ running tới
@@ -263,6 +264,9 @@ func WriteTxWith(ctx context.Context, d Deps, tenantID uuid.UUID, o db.TxOptions
 	var result *idempotency.Stored
 	err := tenancy.WithTenant(ctx, d.DB, tenantID, func(tx pgx.Tx) error {
 		result = nil // fn có thể chạy lại: gán lại kết quả ở mỗi lần
+		if err := checkOrderScope(ctx, tx); err != nil {
+			return err
+		}
 		status, body, final, err := fn(tx)
 		if err != nil {
 			return err
@@ -291,6 +295,8 @@ func WriteTxWith(ctx context.Context, d Deps, tenantID uuid.UUID, o db.TxOptions
 	case errors.Is(err, errNotFinal):
 		releaseClaim(ctx, d, st.claim)
 		return nil
+	case errors.Is(err, errOrderHidden):
+		releaseClaim(ctx, d, st.claim) // 403, chưa chạy fn: gửi lại cùng khóa thì xét lại
 	case errors.Is(err, db.ErrRetryLater), db.Unavailable(err):
 		// 503 retry_later mời gửi lại cùng khóa: trả lại khóa ngay. An toàn cả khi COMMIT đã xong mà mất câu trả lời
 		// (dòng khóa đã done, Release không xóa); database ngừng hẳn thì Release cũng hỏng, khóa hết giữ chỗ sau 60 s.

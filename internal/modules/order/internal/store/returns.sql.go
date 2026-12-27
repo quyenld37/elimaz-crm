@@ -306,6 +306,7 @@ JOIN customer.customers_v AS c ON c.id = o.customer_id
 JOIN customer.customers_v AS root ON root.id = c.root_id
 LEFT JOIN ord.orders AS ro ON ro.id = r.return_order_id AND ro.seller_id = o.seller_id
 WHERE o.seller_id = $1
+  AND ord.order_visible(coalesce(r.return_order_id, r.order_id))
   AND ($2::text IS NULL OR r.status = $2::text)
   AND ($3::text IS NULL OR r.kind = $3::text)
   AND ($4::uuid[] IS NULL OR r.shipment_id = ANY($4::uuid[]))

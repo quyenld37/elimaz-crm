@@ -152,7 +152,7 @@ func (h *handler) UpdateMyAccount(ctx context.Context, req *gen.UpdateMyAccountR
 			a, fields, err := identity.UpdateAccount(ctx, tx, u, in)
 			return written[gen.MyAccount]{
 				entityID: u.UserID, after: map[string]any{"fields": fields}, out: accountOut(a), unchanged: len(fields) == 0,
-			}, err
+			}, err //nolint:wrapcheck // identity đã bọc
 		})
 }
 
