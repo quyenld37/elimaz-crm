@@ -1,9 +1,11 @@
 package pancake_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -298,6 +300,30 @@ func TestSend(t *testing.T) {
 	dead := pancake.New(pancake.Options{BaseURL: "http://127.0.0.1:1"})
 	if out, _ := dead.Send(t.Context(), acc, cred, msg); out.Status != channel.OutcomeNotSent {
 		t.Errorf("mất mạng: %+v; muốn not_sent", out)
+	}
+}
+
+// Token page nằm trong query của URL, mà lỗi mạng của net/http mang nguyên URL: lỗi và log của adapter không được có token
+// (ADR-55).
+func TestErrorsHideToken(t *testing.T) {
+	const secret = "TOKEN-BI-MAT"
+	var logs bytes.Buffer
+	a := pancake.New(pancake.Options{
+		BaseURL: "http://127.0.0.1:1", Logger: slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+	})
+	acc, cred := target()
+	cred.AccessToken = secret
+	_, err := a.HealthCheck(t.Context(), acc, cred)
+	if err == nil {
+		t.Fatal("máy không có ai nghe mà không lỗi")
+	}
+	for e := err; e != nil; e = errors.Unwrap(e) {
+		if strings.Contains(e.Error(), secret) {
+			t.Fatal("lỗi mang token")
+		}
+	}
+	if strings.Contains(logs.String(), secret) {
+		t.Fatal("log mang token")
 	}
 }
 
