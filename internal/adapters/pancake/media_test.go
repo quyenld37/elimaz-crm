@@ -38,7 +38,7 @@ func TestUploadMedia(t *testing.T) {
 	if err != nil || part.FormName() != "file" || part.FileName() != "video.mp4" || !bytes.Equal(got, data) {
 		t.Fatalf("phần tệp = %s/%s, %d byte, %v", part.FormName(), part.FileName(), len(got), err)
 	}
-	if _, err := mr.NextPart(); err != io.EOF { //nolint:errorlint // io.EOF trả nguyên
+	if _, err := mr.NextPart(); err != io.EOF {
 		t.Fatalf("còn phần thứ hai: %v", err)
 	}
 	f.set("reject")

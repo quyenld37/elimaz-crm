@@ -147,7 +147,7 @@ func readBody(r *http.Request) ([]byte, error) {
 		buf.Grow(int(r.ContentLength) + bytes.MinRead) // bodyLimit đã chặn Content-Length quá trần
 	}
 	_, err := buf.ReadFrom(r.Body)
-	return buf.Bytes(), err //nolint:wrapcheck // bên gọi bọc
+	return buf.Bytes(), err
 }
 
 // idempotencyActor là người gọi trong phạm vi khóa chống trùng: "svc:<ServiceKeyID>" cho khóa dịch vụ (Task 189),
