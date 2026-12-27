@@ -38,11 +38,14 @@ const docHref = (productId: string, variantId: string, moveKey: string) =>
     xem: moveKey,
   }).toString()}`;
 
-const DocLink = ({ line, href }: { line: MoveLine; href: string }) => (
-  <Link to={href} className={lineIdClass}>
-    {line.code}
-  </Link>
-);
+const DocLink = ({ line, href }: { line: MoveLine; href: string | undefined }) =>
+  href === undefined ? (
+    <span className="font-semibold tabular-nums">{line.code}</span>
+  ) : (
+    <Link to={href} className={lineIdClass}>
+      {line.code}
+    </Link>
+  );
 
 export function DetailMoves({
   product,
@@ -55,7 +58,10 @@ export function DetailMoves({
 }) {
   // Mười cột cần màn rộng; hẹp hơn thì mỗi lần nhập, xuất là một thẻ.
   const { tight: cards } = useTableFit();
-  const canOrder = usePerms().can("order.read");
+  const { can } = usePerms();
+  const canOrder = can("order.read");
+  // Mở phiếu ở màn Kho cần cả danh sách phiếu (route) lẫn chi tiết phiếu.
+  const canDoc = can("inventory.documents.read") && can("inventory.documents.detail");
   const known = product.variants.some((v) => v.id === variantId) ? variantId : "";
   const [size, setSize] = useState("50");
   const { cursors, cursor, page, goTo } = useCursors([known, size]);
@@ -101,7 +107,7 @@ export function DetailMoves({
                   key={l.id}
                   line={l}
                   canOrder={canOrder}
-                  id={<DocLink line={l} href={docHref(product.id, known, l.moveKey)} />}
+                  id={<DocLink line={l} href={canDoc ? docHref(product.id, known, l.moveKey) : undefined} />}
                 />
               ))}
             </ul>
@@ -125,7 +131,7 @@ export function DetailMoves({
                 {rows.map((l) => (
                   <TableRow key={l.id}>
                     <TableCell className="pl-4">
-                      <DocLink line={l} href={docHref(product.id, known, l.moveKey)} />
+                      <DocLink line={l} href={canDoc ? docHref(product.id, known, l.moveKey) : undefined} />
                       <OrderLink row={l} canOrder={canOrder} />
                       <div className="text-xs text-foreground-mid tabular-nums">{formatDateTime(l.at)}</div>
                     </TableCell>

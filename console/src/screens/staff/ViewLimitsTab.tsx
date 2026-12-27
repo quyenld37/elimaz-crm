@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
-import { ErrorBlock, LoadingLines } from "../../shared/khung";
+import { ApiError } from "../../app/errors";
+import { EmptyBlock, ErrorBlock, LoadingLines } from "../../shared/khung";
 import { AdvancedDays } from "./AdvancedDays";
 import { getViewLimits } from "./pendingApi";
 import { VIEW_KEY, useSaveViewLimits } from "./useSaveViewLimits";
@@ -59,6 +60,10 @@ export function ViewLimitsTab() {
   const data = query.data;
 
   if (data === undefined) {
+    // Máy chủ chưa có PQ-5.
+    if (query.error instanceof ApiError && query.error.status === 404) {
+      return <EmptyBlock icon={Lock} title="Phần này chưa dùng được" text="Làm xong sẽ mở ở đúng chỗ này." />;
+    }
     return query.isError ? (
       <ErrorBlock error={query.error} what="cài đặt xem dữ liệu" onRetry={() => void query.refetch()} />
     ) : (

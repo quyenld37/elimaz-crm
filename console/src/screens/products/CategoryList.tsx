@@ -49,7 +49,7 @@ type Editing = { id?: string; parentId?: string } | null;
 
 export function CategoryList() {
   const { can, loaded } = usePerms();
-  const canManage = can("catalog.manage");
+  const canManage = can("catalog.category.manage");
   const phone = useIsMobile();
   const { tight } = useTableFit();
   const columns = useColumns(CATEGORY_COLUMNS_KEY, CATEGORY_COLUMNS, tight ? TIGHT_HIDDEN : []);

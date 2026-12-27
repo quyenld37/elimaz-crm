@@ -4,6 +4,9 @@ import { memo, useCallback, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { RotateCcw, ShieldAlert } from "lucide-react";
+import { getPermissionMatrix, listStaffBasic, type PermissionMatrixRole, type PermissionMatrixRow } from "../../api";
+import { unwrap } from "../../app/errors";
+import { queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,7 +14,6 @@ import { cn } from "cn";
 import { ErrorBlock, LoadingLines, Popup, PopupFooter, TickBox, patchParams, usePerms } from "../../shared/khung";
 import { ColumnTitle, FunctionRow, FunctionTable } from "./FunctionTable";
 import { GRANT_ROW, canTick, clustersOf, locksOut, shown } from "./matrixRules";
-import { getPermissionMatrix, type FnRow, type RoleColumn } from "./pendingApi";
 import { MATRIX_KEY, cellKey, type MatrixWrites } from "./useMatrixWrites";
 
 /** Rộng cột Chức năng tối thiểu và cột nhóm (rem). */
@@ -19,12 +21,19 @@ const NAME_REM = 14;
 const ROLE_REM = 4.25;
 
 export function RoleMatrix({ writes }: { writes: MatrixWrites }) {
-  const query = useQuery({ queryKey: MATRIX_KEY, queryFn: getPermissionMatrix });
+  const query = useQuery({ queryKey: MATRIX_KEY, queryFn: () => unwrap(getPermissionMatrix()) });
   const phone = useIsMobile();
   const [sp, setSp] = useSearchParams();
   const [asking, setAsking] = useState(false);
   const data = query.data;
-  const { roleKey } = usePerms();
+  const { roleKey: fromMe, userId } = usePerms();
+  // getMe của máy chủ chưa có roleKey (PQ-8): tìm nhóm của mình trong danh sách nhân viên rút gọn.
+  const mine = useQuery({
+    queryKey: queryKey("identity.staff", "basic"),
+    queryFn: () => unwrap(listStaffBasic()),
+    enabled: fromMe === undefined && userId !== "",
+  });
+  const roleKey = fromMe ?? mine.data?.find((s) => s.id === userId)?.roleKey ?? undefined;
   /** Nhóm của chính người xem đang chờ xác nhận bỏ quyền phân quyền. */
   const [leaving, setLeaving] = useState<string | null>(null);
   const { tick } = writes;
@@ -175,7 +184,7 @@ export function RoleMatrix({ writes }: { writes: MatrixWrites }) {
 }
 
 /** Một ký tự mỗi cột: chuỗi so được, nên tích một ô chỉ vẽ lại đúng dòng đó. */
-const bits = (roles: readonly RoleColumn[], on: (r: RoleColumn) => boolean) =>
+const bits = (roles: readonly PermissionMatrixRole[], on: (r: PermissionMatrixRole) => boolean) =>
   roles.map((r) => (on(r) ? "1" : "0")).join("");
 
 const Row = memo(function Row({
@@ -188,7 +197,7 @@ const Row = memo(function Row({
   disabled,
   onTick,
 }: {
-  row: FnRow;
+  row: PermissionMatrixRow;
   template: string;
   roles: string;
   names: string;

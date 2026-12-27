@@ -30,17 +30,18 @@ import { DetailImages } from "./DetailImages";
 import { DetailInfo } from "./DetailInfo";
 import { DetailMoves } from "./DetailMoves";
 import { DetailStock } from "./DetailStock";
+import { productRights } from "./productRights";
 import { STATUS_CHIP } from "./productRules";
 
-/** `stock`: tab cần quyền xem kho. */
+/** `need`: tab cần khóa này. */
 const TABS = [
   { key: "tin", text: "Thông tin" },
-  { key: "kho", text: "Tồn kho", stock: true },
+  { key: "kho", text: "Tồn kho", need: "inventory.read" },
   { key: "anh", text: "Ảnh" },
   { key: "khuyen-mai", text: "Khuyến mại", locked: true },
   { key: "website", text: "Website", locked: true },
   { key: "lich-su", text: "Lịch sử sửa", locked: true },
-  { key: "xnk", text: "XNK", stock: true },
+  { key: "xnk", text: "XNK", need: "inventory.move_lines.read" },
   { key: "api", text: "API", locked: true },
 ] as const;
 
@@ -67,7 +68,7 @@ export function ProductDetail(p: ProductDetailProps) {
   const qc = useQueryClient();
   const { can, loaded } = usePerms();
   const canStock = can("inventory.read");
-  const canManage = can("catalog.manage");
+  const rights = productRights(can);
   const product = useQuery({
     queryKey: queryKey(TOPICS.product, "detail", p.id),
     queryFn: () => unwrap(getProduct({ path: { id: p.id } })),
@@ -82,7 +83,7 @@ export function ProductDetail(p: ProductDetailProps) {
   }, [gone, onClose, qc]);
 
   const data = product.data;
-  const tabs = TABS.filter((t) => !("stock" in t) || canStock);
+  const tabs = TABS.filter((t) => !("need" in t) || can(t.need));
   const tab = tabs.find((t) => t.key === p.tab && !("locked" in t))?.key ?? "tin";
   const cover = data?.images.at(0);
   const chip = data === undefined ? undefined : STATUS_CHIP[data.status];
@@ -105,7 +106,7 @@ export function ProductDetail(p: ProductDetailProps) {
         </Button>
         {data !== undefined && (
           <div className="flex gap-2 max-md:w-full max-md:justify-end">
-            {canManage && (
+            {rights.edit && (
               <Button size="lg" onClick={p.onEdit}>
                 <Pencil /> Sửa
               </Button>
@@ -158,12 +159,12 @@ export function ProductDetail(p: ProductDetailProps) {
               product={data}
               canStock={canStock}
               canCost={can("catalog.cost.read")}
-              {...(canManage ? { onAddVariant: p.onAddVariant } : {})}
+              {...(rights.edit && rights.update ? { onAddVariant: p.onAddVariant } : {})}
             />
           ) : tab === "kho" ? (
             <DetailStock product={data} variantId={p.variantId} onVariant={p.onVariant} />
           ) : tab === "anh" ? (
-            <DetailImages product={data} canManage={canManage} />
+            <DetailImages product={data} canManage={rights.edit && rights.upload} />
           ) : (
             <DetailMoves product={data} variantId={p.variantId} onVariant={p.onVariant} />
           )}

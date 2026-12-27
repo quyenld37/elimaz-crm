@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { copyFromRole, groupLeaves, needsEmptyConfirm, sameTicks, setMany, stateOf } from "./ownRules";
-import type { FnRow, RowState } from "./pendingApi";
+import type { PermissionMatrixRow as FnRow } from "../../api";
 
-const row = (id: string, parentId: string | null, level: FnRow["level"], state: RowState = "ready"): FnRow => ({
+const row = (id: string, parentId: string | null, level: FnRow["level"], state: FnRow["state"] = "ready"): FnRow => ({
   id,
   parentId,
   level,

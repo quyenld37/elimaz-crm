@@ -5,6 +5,18 @@ import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, RotateCcw, Save, ShieldOff, UserSearch } from "lucide-react";
 import { toast } from "sonner";
+import {
+  clearStaffPermissions,
+  getPermissionMatrix,
+  getStaffPermissions,
+  listStaffBasic,
+  setStaffPermissions,
+  type PermissionMatrix,
+  type PermissionMatrixRow,
+  type StaffBasic,
+  type StaffPermissions,
+} from "../../api";
+import { unwrap } from "../../app/errors";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -28,17 +40,6 @@ import { ColumnTitle, FunctionRow, FunctionTable } from "./FunctionTable";
 import { canTick, clustersOf } from "./matrixRules";
 import { copyFromRole, groupLeaves, needsEmptyConfirm, sameTicks, setMany, stateOf, type Tri } from "./ownRules";
 import { PermissionFilter, type Picked } from "./PermissionFilter";
-import {
-  clearStaffPermissions,
-  getPermissionMatrix,
-  getStaffPermissions,
-  listStaffRows,
-  setStaffPermissions,
-  type FnRow,
-  type PermissionMatrix,
-  type StaffPermissions,
-  type StaffRow,
-} from "./pendingApi";
 import { STAFF_KEY } from "./staffData";
 import { MATRIX_KEY } from "./useMatrixWrites";
 
@@ -46,15 +47,18 @@ import { MATRIX_KEY } from "./useMatrixWrites";
 const usePermissionsOf = (id: string) =>
   useQuery({
     queryKey: queryKey("identity.staff", "permissions", id),
-    queryFn: () => getStaffPermissions(id),
+    queryFn: () => unwrap(getStaffPermissions({ path: { id } })),
     enabled: id !== "",
     gcTime: 0,
   });
 
 export function StaffPermissionsTab() {
   const [sp, setSp] = useSearchParams();
-  const staff = useQuery({ queryKey: queryKey("identity.staff", "rows"), queryFn: listStaffRows });
-  const matrix = useQuery({ queryKey: MATRIX_KEY, queryFn: getPermissionMatrix });
+  const staff = useQuery({
+    queryKey: queryKey("identity.staff", "basic"),
+    queryFn: () => unwrap(listStaffBasic()),
+  });
+  const matrix = useQuery({ queryKey: MATRIX_KEY, queryFn: () => unwrap(getPermissionMatrix()) });
   const picked: Picked = { nv: sp.get("nv") ?? "", group: sp.get("ssn") ?? "", person: sp.get("ssv") ?? "" };
 
   const failed = [staff, matrix].find((q) => q.data === undefined && q.isError);
@@ -111,10 +115,10 @@ function Editor({
   group,
   other,
 }: {
-  person: StaffRow;
+  person: StaffBasic;
   matrix: PermissionMatrix;
   group: string;
-  other: StaffRow | undefined;
+  other: StaffBasic | undefined;
 }) {
   const own = usePermissionsOf(person.id);
   const compared = usePermissionsOf(other?.id ?? "");
@@ -167,8 +171,8 @@ function Sheet({
   groupName,
   reload,
 }: {
-  person: StaffRow;
-  rows: readonly FnRow[];
+  person: StaffBasic;
+  rows: readonly PermissionMatrixRow[];
   data: StaffPermissions;
   /** Cột giữa: nhóm hay người đang so; `copy`: là nhóm, có mũi tên chép. */
   against: { name: string; ticked: readonly string[]; copy: boolean };
@@ -208,10 +212,22 @@ function Sheet({
   });
 
   const save = useWriteAction((key, b: { id: string; ticked: string[]; version: number }) =>
-    setStaffPermissions(key, b.id, { ticked: b.ticked, version: b.version }),
+    unwrap(
+      setStaffPermissions({
+        path: { id: b.id },
+        body: { ticked: b.ticked, version: b.version },
+        headers: { "Idempotency-Key": key },
+      }),
+    ),
   );
   const clear = useWriteAction((key, b: { id: string; version: number }) =>
-    clearStaffPermissions(key, b.id, b.version),
+    unwrap(
+      clearStaffPermissions({
+        path: { id: b.id },
+        query: { version: b.version },
+        headers: { "Idempotency-Key": key },
+      }),
+    ),
   );
   const busy = save.pending || clear.pending;
   const locked = busy || why !== null;
@@ -431,7 +447,7 @@ const Row = memo(function Row({
   disabled,
   onChange,
 }: {
-  row: FnRow;
+  row: PermissionMatrixRow;
   template: string;
   /** Các dòng ô này tích, nối bằng "|" để so được; "": dòng không có ô. */
   ids: string;
