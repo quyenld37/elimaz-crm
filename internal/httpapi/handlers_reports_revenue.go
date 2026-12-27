@@ -53,7 +53,7 @@ func revenueOut(res any) (gen.SalesRevenueReport, error) {
 func revenueRowOut(r reporting.RevenueRow, seeCost bool) gen.SalesRevenueRow {
 	out := gen.SalesRevenueRow{
 		Key: r.Key, Placed: gen.SignedMoney(r.Placed), Delivered: gen.SignedMoney(r.Delivered),
-		Discount: gen.SignedMoney(r.Discount), Revenue: gen.SignedMoney(r.Revenue),
+		Discount: gen.SignedMoney(r.Discount), Revenue: gen.SignedMoney(r.Revenue), ReturnFee: gen.Money(r.ReturnFee),
 	}
 	if seeCost {
 		out.Cost = gen.NewOptSignedMoney(gen.SignedMoney(r.Cost))

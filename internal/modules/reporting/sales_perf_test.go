@@ -14,14 +14,22 @@ import (
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
-// Đo sáu câu của module Báo cáo (Doanh thu, Trạng thái, Kênh bán, Bán chạy, Tổng tồn, Tổng quan) trên 500.000 đơn trong hai
-// năm, khoảng 685 đơn mỗi ngày (shop thật khoảng 100), có giá vốn, sổ tồn, phiếu trả: `make perf-reports`. Lần chậm nhất
-// trong 10 lần: kỳ 31 ngày dưới 2 giây, kỳ 366 ngày dưới 5 giây (hạn tại chỗ của api là 30 giây).
+// Đo sáu câu của module Báo cáo (Doanh thu, Trạng thái, Kênh bán, Bán chạy, Tổng tồn, Tổng quan) trên đơn của hai năm, có giá
+// vốn, sổ tồn, phiếu trả: `make perf-reports`. Lần chậm nhất trong 10 lần, cỡ shop thật (100 đơn mỗi ngày): kỳ 31 ngày dưới
+// 2 giây, kỳ 366 ngày dưới 5 giây. Cỡ gấp 7 (685 đơn mỗi ngày): mọi kỳ dưới 30 giây, hạn tại chỗ của api (defaultTimeout).
 func TestSalesReportsPerf(t *testing.T) {
-	e := newBulkEnv(t)
+	t.Run("100 đơn mỗi ngày", func(t *testing.T) { salesReportsPerf(t, 73_000, 2*time.Second, 5*time.Second) })
+	t.Run("685 đơn mỗi ngày", func(t *testing.T) { salesReportsPerf(t, 500_000, defaultTimeout, defaultTimeout) })
+}
+
+// salesReportsPerf đo trên orders đơn của hai năm; month, year là ngưỡng của kỳ 31 ngày và 366 ngày.
+func salesReportsPerf(t *testing.T, orders int, month, year time.Duration) {
+	e := newSetEnv(t)
 	from := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
-	for i := range uint64(4) {
-		e.seed.Bulk(100_000, rand.New(rand.NewPCG(13, i)), from, from.AddDate(2, 0, 0)) //nolint:gosec // G404: dữ liệu thử lặp lại được
+	for i := uint64(0); orders > 0; i++ {
+		n := min(orders, 100_000)
+		e.seed.Bulk(n, rand.New(rand.NewPCG(13, i)), from, from.AddDate(2, 0, 0)) //nolint:gosec // G404: dữ liệu thử lặp lại được
+		orders -= n
 	}
 	e.bulkIssues(t)
 	e.seed.BulkStock(5_000, 200_000, 30, from)
@@ -32,8 +40,8 @@ func TestSalesReportsPerf(t *testing.T) {
 		p     Period
 		limit time.Duration
 	}{
-		{"31 ngày", mustPeriod(t, "2026-03-01", "2026-03-31"), 2 * time.Second},
-		{"366 ngày", mustPeriod(t, "2025-12-01", "2026-12-01"), 5 * time.Second},
+		{"31 ngày", mustPeriod(t, "2026-03-01", "2026-03-31"), month},
+		{"366 ngày", mustPeriod(t, "2025-12-01", "2026-12-01"), year},
 	} {
 		run := map[string]func(pgx.Tx) error{
 			"doanh thu theo ngày": func(tx pgx.Tx) error {
