@@ -1,7 +1,7 @@
 # Khuyến mãi: bằng chứng phần màn hình (25/12/2026)
 
 Chụp và đi thử trên **màn giả** (`npm run dev:gia`), dữ liệu bịa. Ảnh chụp bằng trình duyệt tự động ở 1512, 768 và 375.
-**Chủ shop chưa chốt.**
+**Chủ shop chốt giao diện 27/12/2026.**
 
 ## Kết quả kiểm
 

@@ -9440,7 +9440,7 @@ export type AffiliateList = {
 export type AffiliateDetail = {
     affiliate: Affiliate;
     balances: AffiliateBalances;
-    profile: MaskedPayoutProfile;
+    profile: StaffPayoutProfile;
     links: Array<WebAffiliateLink>;
 };
 
@@ -9514,6 +9514,34 @@ export type MaskedPayoutProfile = {
     version: number;
 };
 
+/**
+ * Hồ sơ dạng che cho nhân viên, kèm lần duyệt gần nhất. Đường của website dùng MaskedPayoutProfile, không có các trường này.
+ */
+export type StaffPayoutProfile = {
+    exists: boolean;
+    verified: boolean;
+    holderMatches: boolean;
+    taxCommitment: boolean;
+    idLast4: string;
+    taxCodeLast4: string;
+    bankLast4: string;
+    bankBin: string;
+    bankName: string;
+    accountHolder: string;
+    verifiedAt?: string;
+    updatedAt?: string;
+    version: number;
+    /**
+     * Nguyên văn lý do nhân viên nhập khi duyệt. Không có khi hồ sơ chưa duyệt, duyệt không kèm lý do, duyệt trước khi có trường này, hoặc CTV đã xóa.
+     */
+    approveNote?: string;
+    /**
+     * Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
+     */
+    verifiedBy?: string;
+    verifiedByName?: string;
+};
+
 export type FullPayoutProfile = MaskedPayoutProfile & {
     idNumber: string;
     taxCode: string;
@@ -9522,6 +9550,9 @@ export type FullPayoutProfile = MaskedPayoutProfile & {
 
 export type VerifyProfileRequest = {
     version: number;
+    /**
+     * Lý do duyệt, được lưu nguyên văn. Tên chủ tài khoản khác tên CTV thì bắt buộc, ít nhất 10 ký tự (thiếu là holder_mismatch); tên khớp thì tùy chọn. Có dãy từ 9 chữ số, kể cả viết cách bằng khoảng trắng, chấm hay gạch, là invalid_input.
+     */
     reason?: string;
 };
 
@@ -9776,6 +9807,8 @@ export type PayoutRun = {
     note?: string;
     closedAt?: string;
     payable: number;
+    grossTotal?: Money;
+    taxTotal?: Money;
     netTotal: Money;
     paidCount: number;
     version: number;
@@ -26180,7 +26213,7 @@ export type VerifyAffiliatePayoutProfileResponses = {
     /**
      * Hồ sơ dạng che
      */
-    200: MaskedPayoutProfile;
+    200: StaffPayoutProfile;
 };
 
 export type VerifyAffiliatePayoutProfileResponse = VerifyAffiliatePayoutProfileResponses[keyof VerifyAffiliatePayoutProfileResponses];

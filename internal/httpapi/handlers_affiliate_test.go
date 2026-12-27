@@ -161,6 +161,18 @@ func TestAffiliateOut_ErasedHidesPersonalData(t *testing.T) {
 	}
 }
 
+// Lý do duyệt hồ sơ nhận tiền chỉ có ở hồ sơ cho nhân viên của CTV chưa xóa.
+func TestStaffProfileOut_ErasedHidesNote(t *testing.T) {
+	t.Parallel()
+	p := affiliate.StaffProfile{ApproveNote: "Chị Hoa là vợ của CTV", VerifiedByName: "Lan"}
+	if out := staffProfileOut(p, false); out.ApproveNote.Value != p.ApproveNote || out.VerifiedByName.Value != "Lan" {
+		t.Fatalf("chưa xóa phải đủ: %+v", out)
+	}
+	if out := staffProfileOut(p, true); out.ApproveNote.Set || !out.VerifiedByName.Set {
+		t.Fatalf("đã xóa còn lộ: %+v", out)
+	}
+}
+
 func TestAffiliateAPI_Erase(t *testing.T) {
 	t.Parallel()
 	e := newAffEnv(t)
