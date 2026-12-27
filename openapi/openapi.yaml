@@ -20531,14 +20531,12 @@ components:
           description: Tên món lúc mua
         sku:
           type: string
+        # Đơn giá lúc mua
         unitPrice:
-          allOf:
-            - $ref: "#/components/schemas/Money"
-          description: Đơn giá lúc mua
+          $ref: "#/components/schemas/Money"
+        # Phần giảm của dòng đơn chia theo số trả
         discount:
-          allOf:
-            - $ref: "#/components/schemas/Money"
-          description: Phần giảm của dòng đơn chia theo số trả
+          $ref: "#/components/schemas/Money"
         thumbnail:
           allOf:
             - $ref: "#/components/schemas/ProductCover"

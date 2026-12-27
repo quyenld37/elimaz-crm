@@ -4158,13 +4158,7 @@ export type ReturnItem = {
      */
     name?: string;
     sku?: string;
-    /**
-     * Đơn giá lúc mua
-     */
     unitPrice?: Money;
-    /**
-     * Phần giảm của dòng đơn chia theo số trả
-     */
     discount?: Money;
     /**
      * Ảnh món; chỉ listReturns, getReturn điền, vắng khi mẫu chưa có ảnh

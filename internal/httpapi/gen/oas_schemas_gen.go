@@ -57119,12 +57119,10 @@ type ReturnItem struct {
 	// Số món thiếu khi kho nhận; chỉ có sau khi nhận.
 	Missing OptInt32 `json:"missing"`
 	// Tên món lúc mua.
-	Name OptString `json:"name"`
-	Sku  OptString `json:"sku"`
-	// Đơn giá lúc mua.
-	UnitPrice OptMoney `json:"unitPrice"`
-	// Phần giảm của dòng đơn chia theo số trả.
-	Discount OptMoney `json:"discount"`
+	Name      OptString `json:"name"`
+	Sku       OptString `json:"sku"`
+	UnitPrice OptMoney  `json:"unitPrice"`
+	Discount  OptMoney  `json:"discount"`
 	// Ảnh món; chỉ listReturns, getReturn điền, vắng khi mẫu chưa có ảnh.
 	Thumbnail OptProductCover `json:"thumbnail"`
 }
