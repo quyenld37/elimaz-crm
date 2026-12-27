@@ -301,6 +301,14 @@ func TestEnsureFixtureAdminUnits(t *testing.T) {
 	if n, c := ensure(units); n != 0 || c != nil {
 		t.Fatalf("chạy lại: mong chèn 0, có %d, %v", n, c)
 	}
+	// Danh mục thật nạp sau đã cho mã thử ngừng dùng: seed lại thì dùng lại.
+	s.RetireAdminUnits(t)
+	if n, c := ensure(units); n != 2 || c != nil {
+		t.Fatalf("mã ngừng dùng: mong ghi 2, có %d, %v", n, c)
+	}
+	if n := s.Count(t, "SELECT count(*) FROM customer.admin_units WHERE code IN ('W101', 'W10101') AND retired_on IS NULL"); n != 2 {
+		t.Fatalf("mã thử dùng lại = %d, muốn 2", n)
+	}
 	var name, search string
 	if err := s.Owner.Pool.QueryRow(t.Context(),
 		"SELECT name, name_search FROM customer.admin_units WHERE code = 'W10101' AND parent_code = 'W101' AND level = 'ward'",

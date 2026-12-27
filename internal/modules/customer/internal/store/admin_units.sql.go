@@ -54,7 +54,8 @@ func (q *Queries) GetAdminUnits(ctx context.Context, codes []string) ([]GetAdmin
 const insertFixtureAdminUnit = `-- name: InsertFixtureAdminUnit :execrows
 INSERT INTO customer.admin_units (code, level, parent_code, name, name_search, effective_from, source)
 VALUES ($1, $2, $3, $4, $5, DATE '2025-07-01', 'web-fixture')
-ON CONFLICT (code) DO NOTHING
+ON CONFLICT (code) DO UPDATE SET retired_on = NULL
+WHERE admin_units.retired_on IS NOT NULL
 `
 
 type InsertFixtureAdminUnitParams struct {
@@ -66,7 +67,7 @@ type InsertFixtureAdminUnitParams struct {
 }
 
 // Đơn vị hành chính thử của e2e website (lệnh seed-web-fixture, Task 218): chỉ chủ bảng ghi được (crm_app chỉ SELECT);
-// mã đã có thì không đổi gì (bên gọi đọc lại để kiểm tên, cấp, cha).
+// mã đang dùng thì không đổi gì, mã đã ngừng dùng thì dùng lại (bên gọi đã kiểm tên, cấp, cha).
 func (q *Queries) InsertFixtureAdminUnit(ctx context.Context, arg InsertFixtureAdminUnitParams) (int64, error) {
 	result, err := q.db.Exec(ctx, insertFixtureAdminUnit,
 		arg.Code,

@@ -546,7 +546,7 @@ Danh mục nằm trong bảng `customer.admin_units`, chỉ migration ghi. Ngu�
 3. Sinh migration số mới, `-source` khác mọi lần trước (mã của nguồn cũ không còn trong tệp sẽ thành ngừng dùng):
 
 ```
-go run ./tools/adminunits -in data/admin-units/2026-12-27.csv -out migrations/0843_admin_units_data.sql \
+go run ./tools/adminunits -in data/admin-units/2026-12-27.csv -out migrations/<số mới>_admin_units_data.sql \
   -source "Cục Thống kê, danhmuchanhchinh.nso.gov.vn, 27/12/2026" -effective-from 2026-12-27
 # in: 34 tỉnh, 3321 xã
 ```

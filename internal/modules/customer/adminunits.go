@@ -117,8 +117,8 @@ func ValidateUnits(ctx context.Context, tx pgx.Tx, provinceCode, wardCode string
 }
 
 // EnsureFixtureAdminUnits chèn các đơn vị hành chính thử (tỉnh trước xã) của bộ e2e website (lệnh seed-web-fixture,
-// Task 218) khi mã chưa có, trả số đơn vị đã chèn; chạy lại không chèn thêm. Mã đã có mà khác cấp, tên hay tỉnh cha:
-// trả các mã đó trong conflicts và không chèn gì (không đè danh mục thật; bên gọi quyết định lỗi). tx phải là
+// Task 218) khi mã chưa có hay cho dùng lại khi mã đã ngừng dùng, trả số đơn vị đã ghi; chạy lại không ghi thêm. Mã đã có
+// mà khác cấp, tên hay tỉnh cha: trả các mã đó trong conflicts và không chèn gì (không đè danh mục thật; bên gọi quyết định lỗi). tx phải là
 // transaction của chủ bảng: crm_app chỉ đọc bảng này (lỗi quyền 42501). Khi nào không dùng: danh mục thật (chỉ
 // migration ghi, tools/adminunits).
 func EnsureFixtureAdminUnits(ctx context.Context, tx pgx.Tx, units []AdminUnit) (inserted int, conflicts []string, err error) {
@@ -132,7 +132,9 @@ func EnsureFixtureAdminUnits(ctx context.Context, tx pgx.Tx, units []AdminUnit) 
 		return 0, nil, fmt.Errorf("đọc đơn vị hành chính đã có: %w", err)
 	}
 	have := make(map[string]AdminUnit, len(rows))
+	retired := map[string]bool{}
 	for _, r := range rows {
+		retired[r.Code] = r.RetiredOn.Valid
 		have[r.Code] = AdminUnit{Code: r.Code, Level: AdminLevel(r.Level), ParentCode: r.ParentCode.String, Name: r.Name}
 	}
 	for _, u := range units {
@@ -144,7 +146,7 @@ func EnsureFixtureAdminUnits(ctx context.Context, tx pgx.Tx, units []AdminUnit) 
 		return 0, conflicts, nil
 	}
 	for _, u := range units {
-		if _, ok := have[u.Code]; ok {
+		if _, ok := have[u.Code]; ok && !retired[u.Code] {
 			continue
 		}
 		n, err := q.InsertFixtureAdminUnit(ctx, store.InsertFixtureAdminUnitParams{
