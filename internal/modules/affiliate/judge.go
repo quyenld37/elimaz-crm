@@ -269,6 +269,14 @@ func lockAffiliates(ctx context.Context, q *store.Queries, fam family, extra ...
 	return ids, nil
 }
 
+// parentOrigin là kết quả đơn parent truyền xuống ghi nhận att; nil: không có đơn trước, hay att không theo CTV của nó.
+func parentOrigin(done map[uuid.UUID]origin, parent uuid.UUID, att Attribution) *origin {
+	if p, ok := done[parent]; ok && follows(att, p.affiliateID) {
+		return &p
+	}
+	return nil
+}
+
 // settle xét lại các đơn của fam từ đơn gốc xuống và đưa hoa hồng của đơn nào đổi kết quả về đúng chỗ. Đơn focus (uuid.Nil:
 // không có) luôn được tính lại hoa hồng; keep: người vừa quyết đơn focus, không xét lại nó. Bên gọi đã lockOrders,
 // lockAffiliates.
@@ -287,10 +295,7 @@ func (w Writer) settle(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, fam fam
 		if err != nil {
 			return err
 		}
-		var orig *origin
-		if p, ok := done[m.ParentID]; ok && follows(att, p.affiliateID) {
-			orig = &p
-		}
+		orig := parentOrigin(done, m.ParentID, att)
 		next := att
 		if m.OrderID != focus || !keep {
 			if next, err = rejudge(ctx, q, s, o, att, orig, now); err != nil {

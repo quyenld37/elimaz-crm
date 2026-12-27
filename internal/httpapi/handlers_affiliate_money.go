@@ -128,7 +128,7 @@ func (h *handler) refreshReview(ctx context.Context, id uuid.UUID) error {
 		return errNoAuthUser
 	}
 	if err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error {
-		return h.affiliateWriter().RefreshReview(ctx, tx, u.TenantID, id, h.now()) //nolint:wrapcheck // sentinel của affiliate
+		return h.affiliateWriter().RefreshReview(ctx, tx, u.TenantID, id, h.now())
 	}); err != nil {
 		return fmt.Errorf("lưu kết quả xét mới: %w", err)
 	}
