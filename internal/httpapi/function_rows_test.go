@@ -42,7 +42,6 @@ func handlerRows() map[identity.Permission]string {
 		"inventory.supplier_return.create":    "createStockDocument",
 		"report.source.read":                  "getOrderSourceFunnel",
 		"report.channel.read":                 "getOrderSourceFunnel",
-		"website.manage":                      "listWebsites", // WS-4 thêm route riêng thì bỏ dòng này
 	}
 }
 

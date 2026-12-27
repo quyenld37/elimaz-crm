@@ -24,6 +24,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/idempotency"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Mã lỗi chung trả cho client: mã của nền tảng (xác thực, quyền, chống trùng, giới hạn) và mã nhiều vùng cùng dùng.
@@ -320,6 +321,9 @@ func detailedError(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*order.SettingOutOfRangeError](err); ok {
 		field := string(e.Field)
 		return errorBody{Error: codeSettingOutOfRange, Field: &field}, http.StatusUnprocessableEntity, true
+	}
+	if e, ok := errors.AsType[*websites.FieldError](err); ok {
+		return errorBody{Error: codeInvalidInput, Field: &e.Field}, http.StatusUnprocessableEntity, true
 	}
 	return errorBody{}, 0, false
 }

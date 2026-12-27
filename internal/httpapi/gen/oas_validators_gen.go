@@ -14614,6 +14614,34 @@ func (s ErrorField) Validate() error {
 		return nil
 	case "returnWarningDays":
 		return nil
+	case "hotline":
+		return nil
+	case "email":
+		return nil
+	case "supportHours":
+		return nil
+	case "zaloUrl":
+		return nil
+	case "facebookUrl":
+		return nil
+	case "instagramUrl":
+		return nil
+	case "tiktokUrl":
+		return nil
+	case "businessName":
+		return nil
+	case "taxCode":
+		return nil
+	case "registeredOn":
+		return nil
+	case "registeredAt":
+		return nil
+	case "address":
+		return nil
+	case "representative":
+		return nil
+	case "moitUrl":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

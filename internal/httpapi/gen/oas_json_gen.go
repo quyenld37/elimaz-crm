@@ -52509,6 +52509,34 @@ func (s *ErrorField) Decode(d *jx.Decoder) error {
 		*s = ErrorFieldDiscountApprovalThresholdBp
 	case ErrorFieldReturnWarningDays:
 		*s = ErrorFieldReturnWarningDays
+	case ErrorFieldHotline:
+		*s = ErrorFieldHotline
+	case ErrorFieldEmail:
+		*s = ErrorFieldEmail
+	case ErrorFieldSupportHours:
+		*s = ErrorFieldSupportHours
+	case ErrorFieldZaloUrl:
+		*s = ErrorFieldZaloUrl
+	case ErrorFieldFacebookUrl:
+		*s = ErrorFieldFacebookUrl
+	case ErrorFieldInstagramUrl:
+		*s = ErrorFieldInstagramUrl
+	case ErrorFieldTiktokUrl:
+		*s = ErrorFieldTiktokUrl
+	case ErrorFieldBusinessName:
+		*s = ErrorFieldBusinessName
+	case ErrorFieldTaxCode:
+		*s = ErrorFieldTaxCode
+	case ErrorFieldRegisteredOn:
+		*s = ErrorFieldRegisteredOn
+	case ErrorFieldRegisteredAt:
+		*s = ErrorFieldRegisteredAt
+	case ErrorFieldAddress:
+		*s = ErrorFieldAddress
+	case ErrorFieldRepresentative:
+		*s = ErrorFieldRepresentative
+	case ErrorFieldMoitUrl:
+		*s = ErrorFieldMoitUrl
 	default:
 		*s = ErrorField(v)
 	}
@@ -167012,6 +167040,341 @@ func (s *WebShippingQuoteRequest) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *WebSiteInfo) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *WebSiteInfo) encodeFields(e *jx.Encoder) {
+	{
+		if s.Hotline.Set {
+			e.FieldStart("hotline")
+			s.Hotline.Encode(e)
+		}
+	}
+	{
+		if s.Email.Set {
+			e.FieldStart("email")
+			s.Email.Encode(e)
+		}
+	}
+	{
+		if s.SupportHours.Set {
+			e.FieldStart("supportHours")
+			s.SupportHours.Encode(e)
+		}
+	}
+	{
+		if s.ZaloUrl.Set {
+			e.FieldStart("zaloUrl")
+			s.ZaloUrl.Encode(e)
+		}
+	}
+	{
+		if s.FacebookUrl.Set {
+			e.FieldStart("facebookUrl")
+			s.FacebookUrl.Encode(e)
+		}
+	}
+	{
+		if s.InstagramUrl.Set {
+			e.FieldStart("instagramUrl")
+			s.InstagramUrl.Encode(e)
+		}
+	}
+	{
+		if s.TiktokUrl.Set {
+			e.FieldStart("tiktokUrl")
+			s.TiktokUrl.Encode(e)
+		}
+	}
+	{
+		if s.BusinessName.Set {
+			e.FieldStart("businessName")
+			s.BusinessName.Encode(e)
+		}
+	}
+	{
+		if s.TaxCode.Set {
+			e.FieldStart("taxCode")
+			s.TaxCode.Encode(e)
+		}
+	}
+	{
+		if s.RegisteredOn.Set {
+			e.FieldStart("registeredOn")
+			s.RegisteredOn.Encode(e)
+		}
+	}
+	{
+		if s.RegisteredAt.Set {
+			e.FieldStart("registeredAt")
+			s.RegisteredAt.Encode(e)
+		}
+	}
+	{
+		if s.Address.Set {
+			e.FieldStart("address")
+			s.Address.Encode(e)
+		}
+	}
+	{
+		if s.Representative.Set {
+			e.FieldStart("representative")
+			s.Representative.Encode(e)
+		}
+	}
+	{
+		if s.MoitUrl.Set {
+			e.FieldStart("moitUrl")
+			s.MoitUrl.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("household")
+		e.Bool(s.Household)
+	}
+}
+
+var jsonFieldsNameOfWebSiteInfo = [15]string{
+	0:  "hotline",
+	1:  "email",
+	2:  "supportHours",
+	3:  "zaloUrl",
+	4:  "facebookUrl",
+	5:  "instagramUrl",
+	6:  "tiktokUrl",
+	7:  "businessName",
+	8:  "taxCode",
+	9:  "registeredOn",
+	10: "registeredAt",
+	11: "address",
+	12: "representative",
+	13: "moitUrl",
+	14: "household",
+}
+
+// Decode decodes WebSiteInfo from json.
+func (s *WebSiteInfo) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebSiteInfo to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "hotline":
+			if err := func() error {
+				s.Hotline.Reset()
+				if err := s.Hotline.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hotline\"")
+			}
+		case "email":
+			if err := func() error {
+				s.Email.Reset()
+				if err := s.Email.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"email\"")
+			}
+		case "supportHours":
+			if err := func() error {
+				s.SupportHours.Reset()
+				if err := s.SupportHours.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"supportHours\"")
+			}
+		case "zaloUrl":
+			if err := func() error {
+				s.ZaloUrl.Reset()
+				if err := s.ZaloUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zaloUrl\"")
+			}
+		case "facebookUrl":
+			if err := func() error {
+				s.FacebookUrl.Reset()
+				if err := s.FacebookUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"facebookUrl\"")
+			}
+		case "instagramUrl":
+			if err := func() error {
+				s.InstagramUrl.Reset()
+				if err := s.InstagramUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"instagramUrl\"")
+			}
+		case "tiktokUrl":
+			if err := func() error {
+				s.TiktokUrl.Reset()
+				if err := s.TiktokUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tiktokUrl\"")
+			}
+		case "businessName":
+			if err := func() error {
+				s.BusinessName.Reset()
+				if err := s.BusinessName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"businessName\"")
+			}
+		case "taxCode":
+			if err := func() error {
+				s.TaxCode.Reset()
+				if err := s.TaxCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"taxCode\"")
+			}
+		case "registeredOn":
+			if err := func() error {
+				s.RegisteredOn.Reset()
+				if err := s.RegisteredOn.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"registeredOn\"")
+			}
+		case "registeredAt":
+			if err := func() error {
+				s.RegisteredAt.Reset()
+				if err := s.RegisteredAt.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"registeredAt\"")
+			}
+		case "address":
+			if err := func() error {
+				s.Address.Reset()
+				if err := s.Address.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "representative":
+			if err := func() error {
+				s.Representative.Reset()
+				if err := s.Representative.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"representative\"")
+			}
+		case "moitUrl":
+			if err := func() error {
+				s.MoitUrl.Reset()
+				if err := s.MoitUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"moitUrl\"")
+			}
+		case "household":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Household = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"household\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode WebSiteInfo")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b00000000,
+		0b01000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebSiteInfo) {
+					name = jsonFieldsNameOfWebSiteInfo[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *WebSiteInfo) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebSiteInfo) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *WebSold30) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -168288,6 +168651,358 @@ func (s *WebsiteList) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *WebsiteList) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *WebsiteSettings) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *WebsiteSettings) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("hotline")
+		e.Str(s.Hotline)
+	}
+	{
+		e.FieldStart("email")
+		e.Str(s.Email)
+	}
+	{
+		e.FieldStart("supportHours")
+		e.Str(s.SupportHours)
+	}
+	{
+		e.FieldStart("zaloUrl")
+		e.Str(s.ZaloUrl)
+	}
+	{
+		e.FieldStart("facebookUrl")
+		e.Str(s.FacebookUrl)
+	}
+	{
+		e.FieldStart("instagramUrl")
+		e.Str(s.InstagramUrl)
+	}
+	{
+		e.FieldStart("tiktokUrl")
+		e.Str(s.TiktokUrl)
+	}
+	{
+		e.FieldStart("businessName")
+		e.Str(s.BusinessName)
+	}
+	{
+		e.FieldStart("taxCode")
+		e.Str(s.TaxCode)
+	}
+	{
+		e.FieldStart("registeredOn")
+		e.Str(s.RegisteredOn)
+	}
+	{
+		e.FieldStart("registeredAt")
+		e.Str(s.RegisteredAt)
+	}
+	{
+		e.FieldStart("address")
+		e.Str(s.Address)
+	}
+	{
+		e.FieldStart("representative")
+		e.Str(s.Representative)
+	}
+	{
+		e.FieldStart("moitUrl")
+		e.Str(s.MoitUrl)
+	}
+	{
+		e.FieldStart("household")
+		e.Bool(s.Household)
+	}
+	{
+		e.FieldStart("version")
+		e.Int(s.Version)
+	}
+}
+
+var jsonFieldsNameOfWebsiteSettings = [16]string{
+	0:  "hotline",
+	1:  "email",
+	2:  "supportHours",
+	3:  "zaloUrl",
+	4:  "facebookUrl",
+	5:  "instagramUrl",
+	6:  "tiktokUrl",
+	7:  "businessName",
+	8:  "taxCode",
+	9:  "registeredOn",
+	10: "registeredAt",
+	11: "address",
+	12: "representative",
+	13: "moitUrl",
+	14: "household",
+	15: "version",
+}
+
+// Decode decodes WebsiteSettings from json.
+func (s *WebsiteSettings) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebsiteSettings to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "hotline":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Hotline = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hotline\"")
+			}
+		case "email":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Email = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"email\"")
+			}
+		case "supportHours":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.SupportHours = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"supportHours\"")
+			}
+		case "zaloUrl":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.ZaloUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zaloUrl\"")
+			}
+		case "facebookUrl":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.FacebookUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"facebookUrl\"")
+			}
+		case "instagramUrl":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.InstagramUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"instagramUrl\"")
+			}
+		case "tiktokUrl":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.TiktokUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tiktokUrl\"")
+			}
+		case "businessName":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.BusinessName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"businessName\"")
+			}
+		case "taxCode":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.TaxCode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"taxCode\"")
+			}
+		case "registeredOn":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.RegisteredOn = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"registeredOn\"")
+			}
+		case "registeredAt":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.RegisteredAt = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"registeredAt\"")
+			}
+		case "address":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Address = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "representative":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.Representative = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"representative\"")
+			}
+		case "moitUrl":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.MoitUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"moitUrl\"")
+			}
+		case "household":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Household = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"household\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.Version = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode WebsiteSettings")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b11111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebsiteSettings) {
+					name = jsonFieldsNameOfWebsiteSettings[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *WebsiteSettings) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebsiteSettings) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
