@@ -43,7 +43,7 @@ jobs:
       - name: Nghiệm thu
         run: |
           sudo systemctl stop chrony chronyd systemd-timesyncd 2>/dev/null || true
-          cp .github/nghiem-thu-ctv.mjs /tmp/nt/ && cd /tmp/nt && KHOA_WEB=/tmp/khoa-web OUT=/tmp/nt/anh node nghiem-thu-ctv.mjs
+          cp .github/nghiem-thu-ctv.mjs /tmp/nt/ && cd /tmp/nt && DONG_QUYEN="$GITHUB_WORKSPACE/internal/modules/identity/functions.tsv" KHOA_WEB=/tmp/khoa-web OUT=/tmp/nt/anh node nghiem-thu-ctv.mjs
       - name: Nhật ký khi hỏng
         if: failure()
         run: tail -5 /tmp/vite.log; docker compose -p crm-ci -f docker/compose.dev.yml --profile app logs --tail 3000 crm-api crm-worker | grep -iE '"level":"(error|warn)' | grep -v webcache | cut -c1-400 | tail -30
