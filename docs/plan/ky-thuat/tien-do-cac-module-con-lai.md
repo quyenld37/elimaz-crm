@@ -195,6 +195,8 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`. Các dòng xếp theo thứ tự làm
 
 Plan: `website-man-hinh.md`, `website-may-chu.md`. Hai làn chạy song song.
 
+**Chưa làm:** chủ shop duyệt plan 27/12 và dặn chưa bắt đầu. Không phiên nào lấy task ở đây tới khi chủ shop báo.
+
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
 | Màn 1 | Menu, danh sách website, khung | Sonnet | ⬜ Chưa |  |  |
