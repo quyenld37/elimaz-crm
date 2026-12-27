@@ -248,12 +248,12 @@ function Editor({
   const tags = useQuery({ queryKey: queryKey(TOPICS.product, "tags"), queryFn: () => unwrap(listTags()) });
   const withOpening = adding && canStock;
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     enabled: withOpening,
     queryFn: () => unwrap(listWarehouses()),
   });
   const suppliers = useQuery({
-    queryKey: queryKey(TOPICS.balance, "suppliers"),
+    queryKey: queryKey("inventory.suppliers"),
     enabled: withOpening,
     queryFn: () => unwrap(listSuppliers()),
   });

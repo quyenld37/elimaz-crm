@@ -141,7 +141,7 @@ export function ProductList() {
 
   const categories = useCategories();
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     enabled: canStock,
     queryFn: () => unwrap(listWarehouses()),
   });

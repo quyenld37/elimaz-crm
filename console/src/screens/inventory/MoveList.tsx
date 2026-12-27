@@ -67,7 +67,7 @@ export function MoveList() {
   const [code, setCode] = useState("");
   const [deleting, setDeleting] = useState("");
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     queryFn: () => unwrap(listWarehouses()),
   });
   const stores = (warehouses.data ?? []).map((w) => ({ id: w.id, label: w.name }));

@@ -1,7 +1,8 @@
+// @vitest-environment jsdom
 // Lớp lấy dữ liệu (TanStack Query) nối với báo hiệu realtime: changed của một chủ đề tải lại
 // đúng các truy vấn đang mở của chủ đề đó; resync tải lại mọi truy vấn đang mở; truy vấn không ai xem chỉ bị đánh dấu cũ.
 import { QueryObserver, type QueryClient, type QueryKey } from "@tanstack/react-query";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, NetworkError } from "./errors";
 import {
   TOPICS,
@@ -9,6 +10,8 @@ import {
   onRealtimeChanged,
   onRealtimeResync,
   queryKey,
+  refreshLive,
+  refreshOnReturn,
   shouldRetry,
   subscribeChanged,
   type RealtimeMeta,
@@ -149,6 +152,85 @@ describe("onRealtimeResync", () => {
     await h.settle();
     expect(h.count(a)).toBe(a0 + 1);
     expect(h.count(b)).toBe(b0 + 1);
+  });
+});
+
+const setTab = (state: "visible" | "hidden") => {
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+  document.dispatchEvent(new Event("visibilitychange"));
+};
+
+describe("refreshLive (nhịp dự phòng)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("chỉ tải lại đơn, vận đơn, tồn kho, hội thoại; quyền, nhân viên, kho, sản phẩm thì không", async () => {
+    const h = harness();
+    const live = ["order.changed", "shipment.changed", "inventory.balance", "conversation.changed"];
+    const rest = ["identity.me", "identity.staff", "inventory.warehouses", "catalog.product", "settings.shop"];
+    for (const t of [...live, ...rest]) await h.watch(queryKey(t, "x"));
+    const before = new Map([...live, ...rest].map((t) => [t, h.count(queryKey(t, "x"))]));
+    refreshLive(h.qc);
+    await h.settle();
+    const again = [...live, ...rest].filter((t) => h.count(queryKey(t, "x")) > (before.get(t) ?? 0));
+    expect(again).toEqual(live);
+  });
+
+  it("truy vấn đã có nhịp riêng (refetchInterval) thì không gọi thêm", async () => {
+    const h = harness();
+    const key = queryKey("order.changed", "list");
+    let n = 0;
+    const obs = new QueryObserver(h.qc, {
+      queryKey: key,
+      queryFn: () => Promise.resolve(++n),
+      refetchInterval: 60_000,
+    });
+    const off = obs.subscribe(() => undefined);
+    await h.settle();
+    refreshLive(h.qc);
+    await h.settle();
+    expect(n).toBe(1);
+    off();
+  });
+
+  it("tab đang ẩn thì không gọi", async () => {
+    const h = harness();
+    const key = queryKey("order.changed", "detail");
+    await h.watch(key);
+    const n = h.count(key);
+    setTab("hidden");
+    refreshLive(h.qc);
+    await h.settle();
+    expect(h.count(key)).toBe(n);
+  });
+});
+
+describe("refreshOnReturn (mở lại tab)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("tải lại một lần mọi truy vấn đang mở đã quá 20 giây; vừa tải xong thì thôi; hủy rồi thì không", async () => {
+    const h = harness();
+    const old = queryKey("identity.staff");
+    const fresh = queryKey("order.changed", "list");
+    await h.watch(old);
+    await h.watch(fresh);
+    h.qc.setQueryData(old, "cũ", { updatedAt: Date.now() - 21_000 });
+    const [o, f] = [h.count(old), h.count(fresh)];
+    const stop = refreshOnReturn(h.qc);
+    setTab("hidden");
+    await h.settle();
+    expect(h.count(old)).toBe(o);
+    setTab("visible");
+    await h.settle();
+    expect([h.count(old), h.count(fresh)]).toEqual([o + 1, f]);
+    stop();
+    h.qc.setQueryData(old, "cũ", { updatedAt: Date.now() - 21_000 });
+    setTab("visible");
+    await h.settle();
+    expect(h.count(old)).toBe(o + 1);
   });
 });
 

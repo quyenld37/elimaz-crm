@@ -12,7 +12,14 @@ import { logout } from "../app/authApi";
 import { onForbidden, unwrap } from "../app/errors";
 import { useWriteAction } from "../app/idempotency";
 import type { Screen } from "../app/nav";
-import { createQueryClient, onRealtimeChanged, onRealtimeResync, queryKey } from "../app/queryClient";
+import {
+  createQueryClient,
+  onRealtimeChanged,
+  onRealtimeResync,
+  queryKey,
+  refreshLive,
+  refreshOnReturn,
+} from "../app/queryClient";
 import { AppRoutes } from "../app/router";
 import { SCREENS } from "../app/screens";
 import { LOGIN_PATH, isLoginRequired, leaveFor, loginHref, safeNext, sessionGate, usesPassword } from "../app/session";
@@ -141,10 +148,14 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
       onResync: () => {
         onRealtimeResync(qc);
       },
+      onTick: () => {
+        refreshLive(qc);
+      },
       onChanged: (e) => {
         onRealtimeChanged(qc, e);
       },
     });
+    const stopReturn = refreshOnReturn(qc);
     const stopHealth = watchApiLive({ onChange: setApiDown });
     // Lệnh bị 403: quyền vừa đổi, đọc lại để menu và nút theo quyền mới.
     const stopForbidden = onForbidden(() => {
@@ -152,6 +163,7 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
     });
     return () => {
       stopForbidden();
+      stopReturn();
       rt.close();
       stopHealth();
     };
