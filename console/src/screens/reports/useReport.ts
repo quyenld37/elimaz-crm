@@ -287,7 +287,15 @@ export function useReport<T extends { status: string }>(opts: ReportOptions<T>):
     if (runResult !== null) return { ...runResult, runId, reload, retryRun };
     // Không đọc được lần chạy (404, mạng): nói rõ thay vì đứng "đang chạy nền" mãi; Tải lại chạy lại từ đầu.
     if (run.isError)
-      return { phase: "error", data: null, message: readErrorMessage(run.error), updatedAt: null, runId, reload, retryRun };
+      return {
+        phase: "error",
+        data: null,
+        message: readErrorMessage(run.error),
+        updatedAt: null,
+        runId,
+        reload,
+        retryRun,
+      };
     return { phase: "background", data: null, message: write.message, updatedAt: null, runId, reload, retryRun };
   }
   return {
