@@ -5,11 +5,13 @@
 //   {"banner": 0 | 1 | 8} số banner; {"nguoikhac": "banner" | "banner-moi"} người khác vừa sửa banner đầu, hay vừa thêm một
 //   banner; {"bophoi": 0 | 6 | 500} số bộ phối; {"nguoikhac": "bophoi"} người khác vừa sửa bộ đầu; {"chiendich": false} chưa có chiến dịch; {"loiluu": true} lưu báo lỗi. Ảnh banner tải lên xử lý 5 giây mới xong.
 //   {"hang": ["active", "auth_failed"]} các tài khoản hãng theo trạng thái, hai tài khoản đầu hiện trên website; {"nguoikhac": "hang" | "nhandon"}
-//   người khác vừa lưu phí dự phòng, vừa đổi nhận đơn.
+//   người khác vừa lưu phí dự phòng, vừa đổi nhận đơn; {"nguoikhac": "caidat"} vừa đổi hotline và địa chỉ; {"trong": true} cài đặt
+//   website trống; {"khoa": []} chưa có khóa kết nối nào.
 import type { FakeResult } from "./fakeApi.ts";
 import type { HomeBanner, HomeBannerHidden, HomeBannerList } from "../src/api/index.ts";
 import { CATEGORIES, subtree } from "./fakeDanhMuc.ts";
 import { PRODUCTS } from "./fakeSanPhamList.ts";
+import { siteCall, siteSwitch } from "./fakeCaiDatWeb.ts";
 import { lookCall, lookSwitch } from "./fakeBoPhoi.ts";
 import { carrierCall, carrierSwitch, intakePaused } from "./fakeHangWeb.ts";
 
@@ -279,6 +281,7 @@ export function websiteGia(method: string, url: URL, body: Obj): FakeResult | un
     if (body.nguoikhac === "banner" || body.nguoikhac === "banner-moi") otherBanner(body.nguoikhac === "banner-moi");
     lookSwitch(body);
     carrierSwitch(body);
+    siteSwitch(body);
     return ok({ ...view, thieu: missing });
   }
   if (view.loi) return err(500, "internal");
@@ -291,5 +294,10 @@ export function websiteGia(method: string, url: URL, body: Obj): FakeResult | un
     return status === undefined ? err(404, "not_found") : ok({ id, purpose: "web_banner", status, variants: [] });
   }
   const call = `${method} ${path}`;
-  return bannerCall(call, body) ?? lookCall(call, body, failSave) ?? carrierCall(call, body, failSave);
+  return (
+    bannerCall(call, body) ??
+    lookCall(call, body, failSave) ??
+    carrierCall(call, body, failSave) ??
+    siteCall(call, body, failSave)
+  );
 }

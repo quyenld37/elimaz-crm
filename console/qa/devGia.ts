@@ -106,7 +106,9 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     const onWebsite = () => new URL(req.headers.referer ?? "/", "http://gia").pathname.startsWith("/website");
     if (
       profile === "thuong" &&
-      (/^\/api\/v1\/(websites|content\/|web-intake|web-carrier-settings|gia\/website)/u.test(pathname) ||
+      (/^\/api\/v1\/(websites|identity\/service-keys|content\/|web-intake|web-carrier-settings|gia\/website)/u.test(
+        pathname,
+      ) ||
         (/^\/api\/v1\/(carrier-accounts|files\/)/u.test(pathname) && onWebsite()))
     ) {
       void readJSON(req).then((body) => {

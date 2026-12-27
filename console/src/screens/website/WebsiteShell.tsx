@@ -22,6 +22,7 @@ import { IntakeBlock } from "./intake/IntakeBlock";
 import { LookLibrary } from "./looks/LookLibrary";
 import { NotLiveBar } from "./NotLiveBar";
 import type { Website, WebsiteBlock } from "./pendingApi";
+import { SettingsBlock } from "./settings/SettingsBlock";
 import { useWebsites } from "./useWebsites";
 
 export interface BlockProps {
@@ -33,6 +34,7 @@ const SCREEN: Readonly<Partial<Record<WebsiteBlock, ComponentType<BlockProps>>>>
   looks: LookLibrary,
   carriers: CarrierBlock,
   intake: IntakeBlock,
+  settings: SettingsBlock,
 };
 
 const pathOf = (site: Website, block: WebsiteBlock) => `/website/${encodeURIComponent(site.code)}/${block}`;
