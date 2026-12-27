@@ -702,6 +702,20 @@ export type ShipAddress = {
 };
 
 export type Order = {
+    /**
+     * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+     */
+    kind?: 'customer_return';
+    /**
+     * Đơn gốc của đơn trả hàng
+     */
+    sourceOrderId?: string;
+    sourceOrderCode?: string;
+    collectAmount?: SignedMoney;
+    /**
+     * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+     */
+    returnOrders?: Array<OrderRef>;
     id: string;
     code: string;
     status: OrderStatus;
@@ -4051,6 +4065,20 @@ export type AddOrderNoteRequest = {
 };
 
 export type OrderListItem = {
+    /**
+     * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+     */
+    kind?: 'customer_return';
+    /**
+     * Đơn gốc của đơn trả hàng
+     */
+    sourceOrderId?: string;
+    sourceOrderCode?: string;
+    collectAmount?: SignedMoney;
+    /**
+     * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+     */
+    returnOrders?: Array<OrderRef>;
     id: string;
     code: string;
     label: OrderLabel;
@@ -4210,6 +4238,11 @@ export type ReturnItem = {
     missing?: number;
 };
 
+export type OrderRef = {
+    id: string;
+    code: string;
+};
+
 export type Return = {
     id: string;
     /**
@@ -4226,6 +4259,12 @@ export type Return = {
     status: ReturnStatus;
     reason?: string;
     refundAmount: Money;
+    returnFee?: Money;
+    /**
+     * Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi, phiếu hoàn của hãng
+     */
+    returnOrderId?: string;
+    returnOrderCode?: string;
     replacementOrderId?: string;
     items: Array<ReturnItem>;
     receivedAt?: string;
@@ -4245,6 +4284,8 @@ export type CreateReturnRequest = {
         qty: number;
     }>;
     reason?: string;
+    returnFee?: Money;
+    refundAmount?: Money;
     /**
      * Chỉ với exchange — dòng của đơn thay thế (không mã giảm giá, cùng khách)
      */

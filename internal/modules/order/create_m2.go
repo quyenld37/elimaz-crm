@@ -39,6 +39,8 @@ const (
 const (
 	OrderTypeShip     = "ship"
 	OrderTypeExchange = "exchange"
+	// OrderTypeCustomerReturn: đơn trả hàng sinh từ phiếu khách trả (ADR-52, return_order.go); không tạo bằng Create.
+	OrderTypeCustomerReturn = "customer_return"
 )
 
 // WarningPhoneBelongsToOtherCustomer là cảnh báo khi SĐT nhân viên đánh dấu là của khách đang thuộc nhóm khách khác (RefID là gốc

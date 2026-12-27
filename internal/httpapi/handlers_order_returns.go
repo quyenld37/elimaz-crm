@@ -76,13 +76,17 @@ func isReturnRefusal(err error) bool {
 }
 
 // CreateReturn (POST /api/v1/orders/{id}/returns, order.return): phiếu khách trả theo dòng, hoặc đổi hàng kèm đơn thay
-// thế (cùng transaction, giữ hàng của đơn mới) → 201 phiếu requested; chưa đổi tồn. Audit order.return.create. Đổi hàng
+// thế (cùng transaction, giữ hàng của đơn mới) → 201 phiếu requested; chưa đổi tồn. Phiếu khách trả sinh đơn trả hàng. Audit order.return.create. Đổi hàng
 // còn cần order.create ở kho của đơn gốc (Task 436, B-06; docs/quyen.md), giảm dòng ở đơn thay thế cần order.discount
 // (PQ-1) → không thì 403, không lưu theo khóa.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateReturn(ctx context.Context, req *gen.CreateReturnRequest, params gen.CreateReturnParams) (gen.CreateReturnRes, error) {
-	in := order.CreateReturnInput{Kind: string(req.Kind), Reason: req.Reason.Or("")}
+	in := order.CreateReturnInput{Kind: string(req.Kind), Reason: req.Reason.Or(""), ReturnFee: int64(req.ReturnFee.Or(0))}
+	if v, ok := req.RefundAmount.Get(); ok {
+		n := int64(v)
+		in.RefundAmount = &n
+	}
 	for _, l := range req.Lines {
 		in.Lines = append(in.Lines, order.ReturnLineInput{OrderItemID: l.OrderItemId, Quantity: int(l.Qty)})
 	}
@@ -309,6 +313,10 @@ func returnAudit(r order.Return) map[string]any {
 	m := map[string]any{
 		"code": r.Code, "kind": r.Kind, "status": r.Status, "refundAmount": r.RefundAmount, "orderId": r.OrderID.String(),
 		"items": len(r.Items), "version": r.Version, "hasReason": r.Reason != "",
+		"returnFee": r.ReturnFee,
+	}
+	if r.ReturnOrderID != nil {
+		m["returnOrderId"] = r.ReturnOrderID.String()
 	}
 	if r.ReplacementOrderID != nil {
 		m["replacementOrderId"] = r.ReplacementOrderID.String()
@@ -349,8 +357,9 @@ func returnOut(r order.Return) *gen.Return {
 	out := &gen.Return{
 		ID: r.ID, Code: r.Code, OrderId: r.OrderID, Kind: gen.ReturnKind(r.Kind), Status: gen.ReturnStatus(r.Status),
 		RefundAmount: gen.Money(r.RefundAmount), Items: make([]gen.ReturnItem, 0, len(r.Items)), CreatedAt: r.CreatedAt,
-		Version: r.Version,
+		Version: r.Version, ReturnFee: gen.NewOptMoney(gen.Money(r.ReturnFee)), ReturnOrderCode: nonEmpty(r.ReturnOrderCode),
 	}
+	setOpt(&out.ReturnOrderId, r.ReturnOrderID)
 	if r.Reason != "" {
 		out.Reason = gen.NewOptString(r.Reason)
 	}

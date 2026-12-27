@@ -82,6 +82,7 @@ LEFT JOIN (
            count(*) FILTER (WHERE EXISTS (
                SELECT 1 FROM ord.orders_v AS q
                WHERE q.customer_id = v.customer_id AND q.status = 'delivered' AND q.created_at < v.created_at
+                 AND q.order_type <> 'customer_return'
                  AND q.id <> v.id)) AS returning,
            sum(m.delivered_amount) AS delivered_amount, sum(m.estimated) AS estimated, sum(m.pending) AS pending,
            sum(m.approved) AS approved, sum(m.paid) AS paid,
@@ -138,12 +139,14 @@ SELECT (count(*))::int                                                AS orders,
             WHERE c.tenant_id = t.tenant_id AND c.attribution_id = t.id AND c.delivered_at IS NOT NULL)))::int AS delivered,
        (count(*) FILTER (WHERE v.status = 'delivered'))::int           AS kept,
        (SELECT count(*) FROM ord.orders_v AS q
-        WHERE q.created_at >= @from_at::timestamptz AND q.created_at < @to_at::timestamptz AND q.status = 'delivered')::int AS shop_kept,
+        WHERE q.created_at >= @from_at::timestamptz AND q.created_at < @to_at::timestamptz AND q.status = 'delivered'
+          AND q.order_type <> 'customer_return')::int AS shop_kept,
        (SELECT count(*) FROM ord.orders_v AS q
         WHERE q.created_at >= @from_at::timestamptz AND q.created_at < @to_at::timestamptz
-          AND q.deleted_at IS NULL)::int AS shop_orders,
+          AND q.deleted_at IS NULL AND q.order_type <> 'customer_return')::int AS shop_orders,
        coalesce((SELECT sum(q.subtotal - q.discount_total) FROM ord.orders_v AS q
-        WHERE q.created_at >= @from_at::timestamptz AND q.created_at < @to_at::timestamptz AND q.status = 'delivered'), 0)::bigint AS shop_delivered
+        WHERE q.created_at >= @from_at::timestamptz AND q.created_at < @to_at::timestamptz AND q.status = 'delivered'
+          AND q.order_type <> 'customer_return'), 0)::bigint AS shop_delivered
 FROM affiliate.affiliate_attributions AS t
 JOIN ord.orders_v AS v ON v.id = t.order_id AND v.deleted_at IS NULL
 WHERE t.review_status <> 'rejected' AND t.attributed_at >= @from_at::timestamptz AND t.attributed_at < @to_at::timestamptz;

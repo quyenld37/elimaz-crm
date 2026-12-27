@@ -18,7 +18,7 @@ FROM ord.orders o
 JOIN customer.customers_v c ON c.id = o.customer_id
 WHERE o.seller_id = @seller_id
   AND o.id <> @exclude_id::uuid
-  AND o.status <> 'cancelled' AND o.deleted_at IS NULL
+  AND o.status <> 'cancelled' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
   AND o.created_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz
   AND (c.root_id = sqlc.narg(root_id)::uuid OR (@ship_phone::text <> '' AND o.ship_phone = @ship_phone::text))
   AND EXISTS (SELECT 1 FROM ord.order_items i

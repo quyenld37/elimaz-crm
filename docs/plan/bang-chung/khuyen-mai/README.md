@@ -35,6 +35,18 @@ Chụp và đi thử trên **màn giả** (`npm run dev:gia`), dữ liệu bịa
   Gắn mã vào đơn và hủy đơn làm bằng lời gọi API, không bấm ở màn Đơn hàng.
 - 768, 375: xem danh sách, xem một mã, xem một đợt.
 
+## Nghiệm thu với máy chủ thật (27/12/2026)
+
+Trình duyệt tự bấm trên màn thật, máy chủ và PostgreSQL thật, dữ liệu giả, chạy trên GitHub ở nhánh tạm
+`ci/nghiem-thu-coupon-2712` (không gộp): **đạt hết 27 bước**, [lượt chạy 52109965838](https://github.com/quyenld37/elimaz-crm/actions/runs/52109965838), kèm ảnh từng bước.
+
+- **Máy tính 1512, tài khoản chủ (19 bước):** thiếu ô thì báo đỏ; thêm mã lẻ, đợt tự nhập, đợt 100 mã máy sinh; trùng mã; số đếm
+  tab; tìm theo mã trong đợt; lên đơn có mã ở form Đơn hàng; mã hết lượt; hủy đơn trả lại lượt; khóa mức giảm khi đã dùng;
+  tắt, bật lại, xóa; hai người cùng sửa.
+- **Quản lý, Bán hàng, Kho, Kế toán (4 bước):** không vào được Coupon, menu không hiện, máy chủ trả 403. Đúng bảng quyền chép
+  từ Nhanh: chỉ Kiểm soát viên và Trưởng nhóm CSKH được tích sẵn (hai nhóm này chưa thử, dữ liệu mẫu không có tài khoản).
+- **iPhone (WebKit), Android giả lập (4 bước):** danh sách, chi tiết, thêm mã lẻ, trang không cuộn ngang.
+
 ## Ảnh
 
 | Ảnh (`-1512`, `-768`, `-375`) | Việc |
@@ -45,5 +57,5 @@ Chụp và đi thử trên **màn giả** (`npm run dev:gia`), dữ liệu bịa
 
 ## Chưa kiểm gì
 
-- Chưa bấm màn với máy chủ thật. Mã nối đã xong; máy chủ thật mới được đi trọn luồng bằng test.
+- Doanh số sau khi giao xong: có test với máy chủ thật, chưa bấm trên màn với máy chủ thật.
 - Chưa thử trên điện thoại thật, chỉ giả lập cỡ 375.
