@@ -17,7 +17,7 @@ import {
   type ReportRun,
   type RunInBackground,
 } from "../../api";
-import { ApiError, errorMessage, unwrap } from "../../app/errors";
+import { ApiError, readErrorMessage, unwrap } from "../../app/errors";
 import { TEXT_BUSY, useWriteAction, type WriteActionOptions } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 
@@ -204,7 +204,7 @@ export function useReport<T extends { status: string }>(opts: ReportOptions<T>):
           forKey: paramsKey,
           kind: "error",
           data: null,
-          message: busy ? TEXT_BUSY : errorMessage(e),
+          message: busy ? TEXT_BUSY : readErrorMessage(e),
           updatedAt: null,
           runId: null,
         });
@@ -287,7 +287,7 @@ export function useReport<T extends { status: string }>(opts: ReportOptions<T>):
     if (runResult !== null) return { ...runResult, runId, reload, retryRun };
     // Không đọc được lần chạy (404, mạng): nói rõ thay vì đứng "đang chạy nền" mãi; Tải lại chạy lại từ đầu.
     if (run.isError)
-      return { phase: "error", data: null, message: errorMessage(run.error), updatedAt: null, runId, reload, retryRun };
+      return { phase: "error", data: null, message: readErrorMessage(run.error), updatedAt: null, runId, reload, retryRun };
     return { phase: "background", data: null, message: write.message, updatedAt: null, runId, reload, retryRun };
   }
   return {
