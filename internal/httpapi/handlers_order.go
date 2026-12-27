@@ -323,8 +323,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var d order.OrderDetail
 	var suggested *order.ShipAddress
 	var names map[uuid.UUID]string
-	var units map[string]string
-	var old map[string]customer.OldArea
+	var named func(order.ShipAddress) gen.OptAddress
 	var thumbs map[uuid.UUID]catalog.Image
 	var weights map[uuid.UUID]int64
 	maySuggest := identity.Can(u, "customer.detail", nil) && identity.Can(u, "order.update", nil)
@@ -342,10 +341,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		if suggested != nil {
 			addrs = append(addrs, *suggested)
 		}
-		if units, err = order.AdminUnitNames(ctx, tx, addrs...); err != nil {
-			return err //nolint:wrapcheck // order đã bọc
-		}
-		if old, err = oldAreasOf(ctx, tx, addrs, func(a order.ShipAddress) order.ShipAddress { return a }); err != nil {
+		if named, err = addressNamer(ctx, tx, addrs); err != nil {
 			return err
 		}
 		names, err = actorNamesOf(ctx, tx, []*uuid.UUID{d.CareBy, d.CreatedBy}, func(p *uuid.UUID) *uuid.UUID { return p })
@@ -365,14 +361,26 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	if orderReadOnly(ctx) {
 		out.ReadOnly = gen.NewOptBool(true)
 	}
-	named := func(a order.ShipAddress) gen.OptAddress {
-		return gen.NewOptAddress(shipAddressOut(a, units[a.ProvinceCode], units[a.WardCode], old[a.OldWardCode]))
-	}
 	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
 		out.SuggestedAddress = named(*suggested)
 	}
 	return out, nil
+}
+
+// addressNamer tra tên tỉnh, xã và địa chỉ cũ của addrs, trả hàm dựng thân của từng địa chỉ đó.
+func addressNamer(ctx context.Context, tx pgx.Tx, addrs []order.ShipAddress) (func(order.ShipAddress) gen.OptAddress, error) {
+	units, err := order.AdminUnitNames(ctx, tx, addrs...)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // order đã bọc
+	}
+	old, err := oldAreasOf(ctx, tx, addrs, func(a order.ShipAddress) order.ShipAddress { return a })
+	if err != nil {
+		return nil, err
+	}
+	return func(a order.ShipAddress) gen.OptAddress {
+		return gen.NewOptAddress(shipAddressOut(a, units[a.ProvinceCode], units[a.WardCode], old[a.OldWardCode]))
+	}, nil
 }
 
 // labeledDetail là order.GetDetail với nhãn tính đủ trục như danh sách đơn: order không đọc được trạng thái vận đơn, nên

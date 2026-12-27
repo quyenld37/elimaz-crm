@@ -9,8 +9,8 @@ import { queryKey } from "../app/queryClient";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
-import { AreaField } from "./AreaField";
-import { Suggest } from "./khung";
+import { cn } from "cn";
+import { AreaField, UnitSelect } from "./AreaField";
 
 export interface Area {
   provinceCode: string;
@@ -30,8 +30,6 @@ const NO_OLD: OldArea = {
   wardName: "",
 };
 
-const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
-
 /** Một cấp của danh mục cũ; parent rỗng: chưa chọn cấp trên, undefined: các tỉnh. */
 const useOldUnits = (enabled: boolean, parent?: string) =>
   useQuery({
@@ -45,11 +43,14 @@ export function AddressArea({
   value,
   disabled,
   errors,
+  bare = false,
   onChange,
 }: {
   value: Area;
   disabled: boolean;
   errors: { province: string | undefined; ward: string | undefined };
+  /** Khung hẹp (form đơn trong Hộp chat): tên ô nằm trong ô, luôn hai cột. */
+  bare?: boolean;
   onChange: (a: Area) => void;
 }) {
   const id = useId();
@@ -84,8 +85,9 @@ export function AddressArea({
         </span>
       </Field>
       {twoLevel ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className={cn("grid gap-3", bare ? "grid-cols-2 gap-2.5" : "sm:grid-cols-2")}>
           <AreaField
+            bare={bare}
             label="Tỉnh, thành phố"
             value={value.provinceCode}
             disabled={disabled}
@@ -96,6 +98,7 @@ export function AddressArea({
             }}
           />
           <AreaField
+            bare={bare}
             label="Xã, phường"
             parent={value.provinceCode}
             value={value.wardCode}
@@ -109,8 +112,9 @@ export function AddressArea({
         </div>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className={cn("grid gap-3", bare ? "grid-cols-2 gap-2.5" : "sm:grid-cols-3")}>
             <OldPick
+              bare={bare}
               id={`${id}-tinh`}
               label="Tỉnh, thành phố cũ"
               placeholder="Chọn tỉnh cũ"
@@ -123,6 +127,7 @@ export function AddressArea({
               }}
             />
             <OldPick
+              bare={bare}
               id={`${id}-quan`}
               label="Quận, huyện"
               placeholder={old.provinceCode === "" ? "Chọn tỉnh trước" : "Chọn quận, huyện"}
@@ -138,6 +143,7 @@ export function AddressArea({
               }}
             />
             <OldPick
+              bare={bare}
               id={`${id}-xa`}
               label="Xã, phường cũ"
               placeholder={old.districtCode === "" ? "Chọn quận trước" : "Chọn xã, phường"}
@@ -210,17 +216,12 @@ export function AddressArea({
 }
 
 function OldPick({
-  id,
-  label,
-  placeholder,
   units,
-  value,
-  disabled,
-  error,
-  onPick,
+  ...props
 }: {
   id: string;
   label: string;
+  bare: boolean;
   placeholder: string;
   units: ReturnType<typeof useOldUnits>;
   value: string;
@@ -230,30 +231,13 @@ function OldPick({
 }) {
   const [text, setText] = useState<string | null>(null);
   return (
-    <Field className="gap-1.5" data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Suggest
-        id={id}
-        look="select"
-        placeholder={placeholder}
-        disabled={disabled}
-        aria-invalid={error !== undefined}
-        value={text ?? value}
-        onValue={setText}
-        items={units.data?.items.filter((u) => text === null || plain(u.name).includes(plain(text.trim())))}
-        loading={units.isPending}
-        empty={units.isError ? "Chưa tải được danh sách, thử lại sau" : "Không có tên này"}
-        itemKey={(u) => u.code}
-        render={(u) => u.name}
-        onBlurCapture={() => {
-          setText(null);
-        }}
-        onPick={(u) => {
-          setText(null);
-          onPick(u);
-        }}
-      />
-      {error !== undefined && <FieldError>{error}</FieldError>}
-    </Field>
+    <UnitSelect
+      {...props}
+      text={text}
+      onText={setText}
+      units={units.data?.items}
+      loading={units.isPending}
+      failed={units.isError}
+    />
   );
 }
