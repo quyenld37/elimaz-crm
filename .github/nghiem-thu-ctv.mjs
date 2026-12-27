@@ -24,13 +24,20 @@ class LoiApi extends Error { constructor(status, body, noi) { super(`${noi} → 
 async function goi(dau, method, path, body, key = randomUUID()) {
   for (let lan = 0; ; lan += 1) {
     const r = await fetch(API + path, { method, headers: { ...dau, Origin: BASE, ...(method === "GET" ? {} : { "Content-Type": "application/json", "Idempotency-Key": key }) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    if ((r.status === 429 || r.status === 503) && lan < 8) { await nghi((Number(r.headers.get("retry-after")) || 3) * 1000); continue; }
+    if (r.status === 429) lan429 += 1; if ((r.status === 429 || r.status === 503) && lan < 8) { await nghi((Number(r.headers.get("retry-after")) || 3) * 1000); continue; }
     const t = await r.text(); let j = null; try { j = t === "" ? null : JSON.parse(t); } catch { j = { raw: t.slice(0, 200) }; }
     if (!r.ok) throw new LoiApi(r.status, j, `${method} ${path.replace(/[0-9a-f-]{36}/gu, "…")}`);
     return j;
   }
 }
-const api = async (vai, method, path, body) => goi({ "Cf-Access-Jwt-Assertion": await token(vai) }, method, path, body);
+// Máy chủ cho mỗi tài khoản 300 lệnh trong 60 s trượt (internal/httpapi/ratelimit.go). Đếm cả lệnh của màn lẫn của kịch bản;
+// tới NHIP thì chờ. Đồng hồ performance.now không bị `date -s` làm lệch.
+const TRAN = 300, NHIP = 200; const lenh = {}, dinh = {}, dinhMan = {}, moMan = {}; let choNhip = 0, lan429 = 0;
+const demLenh = (vai, man, duong) => { const t = performance.now(); const ds = (lenh[vai] ??= []); ds.push({ t, man, duong }); while (ds[0].t <= t - 60_000) ds.shift(); const m = ds.filter((x) => x.man).length; if (ds.length > (dinh[vai]?.so ?? 0)) { const theo = {}; for (const x of ds) theo[x.duong] = (theo[x.duong] ?? 0) + 1; dinh[vai] = { so: ds.length, man: m, buoc: n, nhieu: Object.entries(theo).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${k} ${v}`).join(", ") }; } if (m > (dinhMan[vai] ?? 0)) dinhMan[vai] = m; };
+const gianNhip = async (vai) => { const t0 = performance.now(); while ((lenh[vai] ?? []).filter((x) => x.t > performance.now() - 60_000).length >= NHIP) await nghi(1000); choNhip += performance.now() - t0; };
+const cheId = (d) => d.replace(/[0-9a-f-]{36}/gu, "…").replace(/\?.*$/u, "");
+const api = async (vai, method, path, body) => { await gianNhip(vai); demLenh(vai, false, cheId(path)); return apiThang(vai, method, path, body); };
+const apiThang = async (vai, method, path, body) => goi({ "Cf-Access-Jwt-Assertion": await token(vai) }, method, path, body);
 const web = (method, path, body, tk, key) => goi({ Authorization: `Bearer ${KHOA}`, ...(tk === undefined ? {} : { "X-Web-Account-Id": tk }) }, method, `/api/v1/web${path}`, body, key);
 const biTuChoi = async (ten, f, status, ma) => { let e = null; try { await f(); } catch (x) { e = x; } dung(e instanceof LoiApi, `${ten}: máy chủ KHÔNG từ chối`); dung(e.status === status && (ma === undefined || e.body?.error === ma), `${ten}: có ${e.message}, muốn ${status} ${ma ?? ""}`); return e.body; };
 
@@ -46,6 +53,9 @@ async function mo(vai, opt = { viewport: { width: 1512, height: 900 } }, ten = v
   page.on("pageerror", (e) => loi.push(`JS: ${e.message.slice(0, 200)}`));
   page.on("console", (m) => { if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) loi.push(`console: ${m.text().slice(0, 200)}`); });
   page.on("response", (r) => { if (r.status() >= 400 && r.url().includes("/api/")) loi.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname.replace(/[0-9a-f-]{36}/gu, "…")}`); });
+  page.on("request", (q) => { const u = new URL(q.url()); if (u.pathname.startsWith("/api/")) demLenh(vai, true, cheId(u.pathname)); });
+  page.on("response", (q) => { if (q.status() === 429) lan429 += 1; });
+  const toi = page.goto.bind(page); page.goto = async (d, o) => { await gianNhip(vai); const t = performance.now(); const kq = await toi(d, o); const man = cheId(d); setTimeout(() => { const so_ = (lenh[vai] ?? []).filter((x) => x.man && x.t >= t && x.t <= t + 1500).length; moMan[man] = Math.max(moMan[man] ?? 0, so_); }, 1500).unref(); return kq; };
   phien[ten] = { browser, page, loi };
   return page;
 }
@@ -280,6 +290,13 @@ await buoc("F", "[API] Kho nhận món cũ của đơn đổi: Thử bị trừ 
   const b = await soCho(CTV.thu, { approved: t.approved - 87_900 }, "Thử"); bang(b.approved, -87_900, "được duyệt"); bang(b.estimated, 48 * 87_900, "dự kiến (46 đơn giữ chưa giao + 2 đơn đổi)"); return `được duyệt ${tien(b.approved)}, dự kiến ${tien(b.estimated)}`; });
 await buoc("E", "Bấm Đối soát ở Cài đặt: sổ khớp, kỳ chi không bị khóa", async () => { const p = await trang("chu"); await p.goto("/ctv/cai-dat?tab=doi-soat"); await p.getByRole("button", { name: /^Đối soát/u }).first().click(); const r = await doi("có lần đối soát mới", async () => (await api("chu", "GET", "/api/v1/affiliate-reconcile-runs")).items?.[0], 60); await nghi(1500); bang((await api("chu", "GET", "/api/v1/affiliate-settings")).payoutsLocked, false, "khóa kỳ chi"); dung((r.findings ?? []).length === 0, `lệch ${JSON.stringify(r.findings)}`); });
 await buoc("G", "Màn chính ở 1512", () => chupMan("chu", 1512, { viewport: { width: 1512, height: 900 } }));
+const manKhach = async (rong, opt) => {
+  const p = (chup = await mo("chu", opt, `chup-${rong}`)); const k = (await api("chu", "GET", "/api/v1/customers?limit=50")).items; dung(k.length > 0, "chưa có khách nào"); const id = k[0].id;
+  await p.goto("/khach"); await p.getByText(k[0].code).first().waitFor(); await nghi(1800); await p.screenshot({ path: `${OUT}/man-khach-${rong}.png` }); await khongTran(p, "Danh sách khách");
+  await p.goto(`/khach/${id}`); await hop(p).waitFor(); await coChu(hop(p), k[0].code); await nghi(1800); await p.screenshot({ path: `${OUT}/man-khach-ho-so-${rong}.png` }); await khongTran(p, "Hồ sơ khách");
+  const r = await hop(p).evaluate((e) => [e.scrollWidth, e.clientWidth]); dung(r[0] <= r[1], `hồ sơ khách tràn ngang ${r[0]}/${r[1]}`); const tab = hop(p).getByRole("tab"), so_ = await tab.count(); for (let i = 0; i < so_; i += 1) { await tab.nth(i).click(); await nghi(900); await khongTran(p, `Hồ sơ khách, tab ${i + 1}`); } return `${k.length} khách trong trang đầu, hồ sơ ${so_} tab, không cuộn ngang, không lỗi console`; };
+await buoc("G", "Danh sách khách và hồ sơ một khách ở 1512", () => manKhach(1512, { viewport: { width: 1512, height: 900 } }));
+await buoc("G", "Danh sách khách và hồ sơ một khách ở 375", () => manKhach(375, { ...devices["Pixel 7"], viewport: { width: 375, height: 812 } }));
 await buoc("G", "Màn chính ở 375", () => chupMan("chu", 375, { ...devices["Pixel 7"], viewport: { width: 375, height: 812 } }));
 
 // ===== H. Vòng hai: kỳ chi thứ hai, chuyển lỗi, hủy kỳ, tạm dừng, đóng, đổi mốc, trả hàng, trang CTV, Excel, bấm ở 375
@@ -385,7 +402,10 @@ console.log("--- Số dư trong kịch bản H: đầu → cuối (dự kiến /
 const dongSo = (b) => (b ? [b.estimated, b.pending, b.approved, b.paid, b.taxWithheld].map(tien).join(" / ") : "không đọc được");
 for (const [t, ma] of Object.entries(TEN)) console.log(`BẢNG ${ma}: ${dongSo(dau[t])} → ${dongSo(cuoi[t])}`);
 
-await dongHet();
+await nghi(1600); await dongHet();
+console.log(`--- Lệnh gọi trong 60 s trượt (trần ${TRAN}, kịch bản giãn ở ${NHIP}): bị 429 ${lan429} lần, chờ giãn nhịp ${Math.round(choNhip / 1000)} s`);
+for (const [v, d] of Object.entries(dinh)) console.log(`BẢNG nhịp ${NV[v]}: đỉnh ${d.so} ở bước ${d.buoc} (màn gọi ${d.man}, kịch bản gọi ${d.so - d.man}); đỉnh riêng của màn ${dinhMan[v] ?? 0}; nhiều nhất: ${d.nhieu}`);
+console.log(`BẢNG mở màn, số lệnh trong 1,5 s đầu: ${Object.entries(moMan).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ")}`);
 console.log("--- Theo mục"); for (const m of ["Nền", "A", "B", "C", "D", "E", "F", "G", "H", "H1", "H2", "H3", "H4", "H5", "H6", "H7", "H8"]) { const x = ketQua.filter((k) => k.muc === m); console.log(`${m}: ${x.filter((k) => k.dat).length}/${x.length} đạt`); }
 console.log(hong ? `CÒN ${hong}/${n} BƯỚC HỎNG` : `ĐẠT HẾT ${n} BƯỚC`); console.log(`CHỜ CHỦ SHOP CHỐT: ${choDem} BƯỚC, không tính ở trên`);
 process.exit(hong ? 1 : 0);
