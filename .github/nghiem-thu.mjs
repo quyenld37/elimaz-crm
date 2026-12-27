@@ -108,11 +108,11 @@ const chonO = async (page, nhan, re) => { await page.getByLabel(nhan).click(); a
     await page.route("**/api/v1/orders/*/delete", async (r) => { lan += 1; khoa.push(r.request().headers()["idempotency-key"]); if (lan === 1) { await page.context().setOffline(true); const x = await r.fetch(); dung(x.ok(), `máy chủ trả ${x.status()}`); await r.abort("internetdisconnected"); } else await r.continue(); });
     try {
       await moDon(page, B.id); await viec(page, "Xóa"); const nut = hop(page).getByRole("button", { name: "Xóa", exact: true }); await nut.click(); await page.getByText(`Chưa xóa được đơn ${B.ma}`).first().waitFor(); await page.screenshot({ path: `${OUT}/mat-mang-luc-xoa.png` });
-      await page.context().setOffline(false); await nut.click({ timeout: 3000 }).catch(() => {}); await nghi(3000);
+      await page.context().setOffline(false); await nut.click({ timeout: 3000 }).catch(() => {}); if (lan > 1) await thongBao(page, "Xóa thành công"); await nghi(1500);
     } finally { await page.context().setOffline(false); await page.unroute("**/api/v1/orders/*/delete"); }
     await page.screenshot({ path: `${OUT}/xoa-lai.png` });
     if (lan === 1) { dung((await hop(page).count()) === 0, "có mạng lại mà hộp Xóa còn mở"); return "có mạng lại thì cửa sổ đơn tự đóng vì đơn đã xóa"; }
-    dung(lan === 2 && khoa[0] === khoa[1], `gửi ${lan} lần, khóa ${khoa[0] === khoa[1] ? "giống" : "khác"}`); await thongBao(page, "Xóa thành công"); return "gửi 2 lần cùng một khóa chống trùng"; });
+    dung(new Set(khoa).size === 1, `gửi ${lan} lần, ${new Set(khoa).size} khóa`); return `gửi ${lan} lần (màn tự thử lại khi mất mạng) cùng một khóa chống trùng, báo Xóa thành công`; });
   await buoc("Đơn đã xóa: không còn trong danh sách, có ở Lịch sử sửa xóa một dòng", async () => { dung((await theoMa(B.ma)) === undefined, "còn trong danh sách"); await page.goto("/don/lich-su-sua-xoa"); await page.getByText(B.ma).first().waitFor(); const n = await page.locator("tbody tr", { hasText: B.ma }).count(); dung(n === 1, `${n} dòng`); });
   await browser.close();
 }
