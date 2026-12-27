@@ -51,6 +51,7 @@ function sites() {
       domain: "elimaz.vn",
       blocks: ["banners", "looks", "carriers", "intake", "settings", "keys"],
       paused: intakePaused(),
+      isDefault: true,
       ...seen,
     },
     ...(view.hai
@@ -62,6 +63,7 @@ function sites() {
             domain: "bo-suu-tap-thoi-trang-cong-so-xuan-he.vi-du-ten-mien-rat-dai.vn",
             blocks: ["banners", "keys"],
             paused: false,
+            isDefault: false,
           },
         ]
       : []),
