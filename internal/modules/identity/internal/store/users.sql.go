@@ -140,6 +140,21 @@ func (q *Queries) PutStaffAccess(ctx context.Context, arg PutStaffAccessParams) 
 	return err
 }
 
+const staffRoleKey = `-- name: StaffRoleKey :one
+SELECT r.key
+FROM identity.staff_access AS a
+JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id
+WHERE a.user_id = $1
+`
+
+// Khóa nhóm của một nhân viên; không dòng: chưa xếp nhóm (giới hạn xem đơn, PR PQ-5).
+func (q *Queries) StaffRoleKey(ctx context.Context, userID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, staffRoleKey, userID)
+	var key string
+	err := row.Scan(&key)
+	return key, err
+}
+
 const upsertUser = `-- name: UpsertUser :one
 INSERT INTO identity.users (tenant_id, email, display_name)
 VALUES ($1, $2::citext, $3)

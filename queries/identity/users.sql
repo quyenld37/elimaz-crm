@@ -12,6 +12,13 @@ FROM identity.staff_permissions_v
 WHERE user_id = @user_id
 ORDER BY permission;
 
+-- name: StaffRoleKey :one
+-- Khóa nhóm của một nhân viên; không dòng: chưa xếp nhóm (giới hạn xem đơn, PR PQ-5).
+SELECT r.key
+FROM identity.staff_access AS a
+JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id
+WHERE a.user_id = @user_id;
+
 -- name: AddRolePermission :exec
 INSERT INTO identity.role_permissions (tenant_id, role_id, permission)
 VALUES (@tenant_id, @role_id, @permission)

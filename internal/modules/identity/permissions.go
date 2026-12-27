@@ -60,6 +60,7 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"platform.files.manage", ScopeShop},
 	{"inventory.suppliers.manage", ScopeNone},
 	{"identity.roles.manage", ScopeShop},
+	{"identity.view_limits.manage", ScopeShop},
 	{"inventory.read", ScopeByTarget},
 	{"inventory.documents.create", ScopeByTarget},
 	{"inventory.documents.post", ScopeByTarget},
@@ -255,6 +256,8 @@ type AuthUser struct {
 	ServiceKeyID uuid.UUID
 	// WarehouseIDs là các kho được giao (ADR-50); nil: toàn shop.
 	WarehouseIDs []uuid.UUID
+	// RoleKey là khóa nhóm quyền ("" khi chưa xếp nhóm). Chỉ LoadOrderView điền; nơi khác luôn rỗng.
+	RoleKey string
 }
 
 // InWarehouse cho biết kho id có trong phạm vi của u không (toàn shop thì luôn có). Không trả lời u có quyền gì: dùng cùng
