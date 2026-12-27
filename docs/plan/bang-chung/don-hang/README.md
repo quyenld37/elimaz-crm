@@ -113,7 +113,7 @@ Bấm trên `crm.elimaz.com.vn`, tài khoản chủ, Chrome, cỡ 1512. Chủ sh
 | Xóa đơn, Lịch sử sửa xóa | Đạt |
 | Khung 375: danh sách, chi tiết, form thêm, Trả hàng, Lịch sử sửa xóa | Đạt: không cuộn ngang |
 
-## Lỗi đã sửa (28/12, chưa lên máy chủ)
+## Lỗi đã sửa (28/12, đã lên máy chủ 03:10)
 
 1. Popup hành trình hiện "8490 ••• 000" với số lưu dạng +84. Nay hiện "0900 ••• 000".
 2. Ô gợi ý lấy từ máy chủ: danh sách vừa đổi thì Enter không chọn được dòng nào. Sửa ở `Suggest`.
@@ -127,10 +127,32 @@ Test: `Suggest.test.tsx`, `VariantSearch.test.tsx`, `format.test.ts`.
 - **Gửi hãng.** Không đơn mới nào gửi được: 34/34 tỉnh chưa ghép mã hãng giả, 33/34 chưa ghép mã SPX, màn báo "Địa chỉ
   chưa khớp địa giới của hãng". Phần SPX nằm ở pull request 219. Luồng gửi hãng mới đạt ở lượt chạy GitHub 27/12 với
   hãng giả (25/25 bước).
-- SPX thật: phần còn lại là PR 11 của plan máy chủ (pull request 221).
+- SPX thật: xem lượt 2 ở cuối tệp.
 - Vai trò khác chủ shop, điện thoại thật, in ra giấy.
 
 ## Còn lại trên máy chủ sau khi thử
 
 Đơn thử DH15858105, DH99822623 đã xóa. Ở lại: đơn trả DH75763378, phiếu trả TH0000016, khách KH000090; size S của sản
 phẩm thử dư 1 cái do phiếu trả nhập vào.
+
+# Nghiệm thu lượt 2: SPX (28/12/2026, bản `cec48dc58`)
+
+Bấm trên `crm.elimaz.com.vn`, tài khoản chủ, Chrome, cỡ 1512, SPX bản thử. Đơn thử DH68607212, đã xóa, không gửi hãng.
+
+| Việc | Kết quả |
+|---|---|
+| Enter chọn khách, sản phẩm, tỉnh, xã | Đạt (lỗi 2 của lượt 1 đã hết) |
+| Giá SPX khi đơn chưa lưu | Đạt: 50.000đ |
+| Lấy theo phí HVC | Đạt: thu khách 230.000 → 250.000đ |
+| Lưu, tải lại trang | Đạt: nhớ 700 gram, giao một phần, phí từ chối nhận |
+| Sửa: 2 cái, 1.200 gram, tắt giao một phần | Đạt: thu khách 450.000đ, máy chủ ghi đúng lựa chọn mới |
+| Xem trước phiếu in A5 | Đạt: ghi "Chưa gửi hãng, chưa có mã vận đơn" |
+| Hủy, mở lại, xóa, Lịch sử sửa xóa | Đạt |
+| Hỏi giá mỗi tỉnh một xã (0,5 kg), sau khi đồng bộ địa giới | 31/34 tỉnh có giá: 30.000đ hoặc 50.000đ |
+
+Còn lại:
+
+- **SPX từ chối cả ba tỉnh Quảng Ninh, Bắc Ninh, Đồng Nai** (15/15 xã đã thử). Nghi SPX còn dùng tên "Tỉnh …", chưa chứng minh.
+- Sửa sau lượt này, chưa lên máy chủ: dòng lỗi ở bảng giá ghi tên hãng; hãng không cho số ngày thì để trống, không ghi
+  "0 ngày". Test: `QuoteTable.test.tsx`.
+- Chưa kiểm: gửi đơn sang SPX, mã chia trên phiếu, bấm In thật ở lượt này, khung 375 ở lượt này.

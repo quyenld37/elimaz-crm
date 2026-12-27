@@ -19,8 +19,12 @@ const listSheet = "_lists"
 // maxRow là dòng cuối của một trang Excel; danh sách chọn áp từ dòng 2 tới dòng này.
 const maxRow = excelize.TotalRows
 
-// Sheet là một trang để ghi: Header ở dòng 1, Rows từ dòng 2 (mỗi dòng không dài hơn Header). Ô nil là ô trống;
-// giá trị khác ghi thành chữ (fmt.Sprint) qua Sanitize. Lists gắn danh sách chọn cho cột theo tiêu đề (giá trị cũng
+// Number là ô số của Write (tiền đồng, định dạng "#,##0", cộng được trong Excel). Chỉ chứa số nguyên nên không thành công
+// thức; mã, số tài khoản, số giấy tờ vẫn để chữ.
+type Number int64
+
+// Sheet là một trang để ghi: Header ở dòng 1, Rows từ dòng 2 (mỗi dòng không dài hơn Header). Ô nil là ô trống; Number là
+// ô số; giá trị khác ghi thành chữ (fmt.Sprint) qua Sanitize. Lists gắn danh sách chọn cho cột theo tiêu đề (giá trị cũng
 // qua Sanitize; danh sách rỗng bị bỏ qua).
 type Sheet struct {
 	Name   string
@@ -29,8 +33,8 @@ type Sheet struct {
 	Lists  map[string][]string
 }
 
-// Write ghi sheets (theo thứ tự, trang đầu là trang mở ra) thành một tệp .xlsx vào w. Mọi ô là chữ, qua Sanitize:
-// tệp không bao giờ có công thức. Tên trang phải khác nhau (không phân biệt hoa thường), hợp lệ với Excel và khác
+// Write ghi sheets (theo thứ tự, trang đầu là trang mở ra) thành một tệp .xlsx vào w. Mọi ô là chữ, qua Sanitize,
+// trừ ô Number: tệp không bao giờ có công thức. Tên trang phải khác nhau (không phân biệt hoa thường), hợp lệ với Excel và khác
 // "_lists".
 func Write(w io.Writer, sheets []Sheet) error {
 	if err := checkSheets(sheets); err != nil {
@@ -87,6 +91,7 @@ func checkSheets(sheets []Sheet) error {
 }
 
 func writeSheet(f *excelize.File, s Sheet) error {
+	numberStyle := 0 // tạo khi gặp Number đầu tiên: trang toàn chữ giữ nguyên bảng kiểu
 	write := func(row int, values []any) error {
 		for i, v := range values {
 			if v == nil {
@@ -96,7 +101,12 @@ func writeSheet(f *excelize.File, s Sheet) error {
 			if err != nil {
 				return fmt.Errorf("ghi trang %q: %w", s.Name, err)
 			}
-			if err := f.SetCellStr(s.Name, ref, Sanitize(fmt.Sprint(v))); err != nil {
+			if n, ok := v.(Number); ok {
+				err = writeNumber(f, s.Name, ref, n, &numberStyle)
+			} else {
+				err = f.SetCellStr(s.Name, ref, Sanitize(fmt.Sprint(v)))
+			}
+			if err != nil {
 				return fmt.Errorf("ghi trang %q: %w", s.Name, err)
 			}
 		}
@@ -113,6 +123,24 @@ func writeSheet(f *excelize.File, s Sheet) error {
 		if err := write(i+2, r); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// writeNumber ghi ô số n; style là kiểu "#,##0" của tệp, 0 thì tạo.
+func writeNumber(f *excelize.File, sheet, ref string, n Number, style *int) error {
+	if *style == 0 {
+		id, err := f.NewStyle(&excelize.Style{NumFmt: moneyNumFmt})
+		if err != nil {
+			return fmt.Errorf("tạo kiểu ô số: %w", err)
+		}
+		*style = id
+	}
+	if err := f.SetCellInt(sheet, ref, int64(n)); err != nil {
+		return fmt.Errorf("ghi ô số: %w", err)
+	}
+	if err := f.SetCellStyle(sheet, ref, ref, *style); err != nil {
+		return fmt.Errorf("định dạng ô số: %w", err)
 	}
 	return nil
 }

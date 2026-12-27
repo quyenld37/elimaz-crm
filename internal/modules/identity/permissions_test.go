@@ -170,7 +170,8 @@ func TestPermissionsList(t *testing.T) {
 		// CTV (Task 282).
 		"affiliate.read": identity.ScopeNone, "affiliate.manage": identity.ScopeNone,
 		"affiliate.attribution.manage": identity.ScopeNone, "affiliate.attribution.override": identity.ScopeShop,
-		"affiliate.rules.manage": identity.ScopeShop, "affiliate.rules.approve": identity.ScopeShop,
+		"affiliate.attribution.release": identity.ScopeShop,
+		"affiliate.rules.manage":        identity.ScopeShop, "affiliate.rules.approve": identity.ScopeShop,
 		"affiliate.adjust": identity.ScopeShop, "affiliate.payout.prepare": identity.ScopeShop,
 		"affiliate.payout.approve": identity.ScopeShop, "affiliate.payout_profile.read": identity.ScopeShop,
 		"affiliate.settings.manage":   identity.ScopeShop,

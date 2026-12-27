@@ -942,6 +942,45 @@ func encodeAttachProductImageResponse(response AttachProductImageRes, w http.Res
 	}
 }
 
+func encodeCancelAffiliateChangeRequestResponse(response CancelAffiliateChangeRequestRes, w http.ResponseWriter) error {
+	switch response := response.(type) {
+	case *AffiliateChangeRequest:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(200)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *ErrorStatusCode:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		code := response.StatusCode
+		if code == 0 {
+			// Set default status code.
+			code = http.StatusOK
+		}
+		w.WriteHeader(code)
+
+		e := new(jx.Encoder)
+		response.Response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		if code >= http.StatusInternalServerError {
+			return errors.Wrapf(ht.ErrInternalServerErrorResponse, "code: %d, message: %s", code, http.StatusText(code))
+		}
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
+}
+
 func encodeCancelAffiliatePayoutRunResponse(response CancelAffiliatePayoutRunRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *PayoutRunDetail:
@@ -2800,6 +2839,45 @@ func encodeCreateAffiliateAdjustmentResponse(response CreateAffiliateAdjustmentR
 	}
 }
 
+func encodeCreateAffiliateChangeRequestResponse(response CreateAffiliateChangeRequestRes, w http.ResponseWriter) error {
+	switch response := response.(type) {
+	case *AffiliateChangeRequest:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(201)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *ErrorStatusCode:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		code := response.StatusCode
+		if code == 0 {
+			// Set default status code.
+			code = http.StatusOK
+		}
+		w.WriteHeader(code)
+
+		e := new(jx.Encoder)
+		response.Response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		if code >= http.StatusInternalServerError {
+			return errors.Wrapf(ht.ErrInternalServerErrorResponse, "code: %d, message: %s", code, http.StatusText(code))
+		}
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
+}
+
 func encodeCreateAffiliateCommissionRuleResponse(response CreateAffiliateCommissionRuleRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *CommissionRule:
@@ -4372,6 +4450,45 @@ func encodeCreateWebCampaignResponse(response CreateWebCampaignRes, w http.Respo
 	}
 }
 
+func encodeDecideAffiliateChangeRequestResponse(response DecideAffiliateChangeRequestRes, w http.ResponseWriter) error {
+	switch response := response.(type) {
+	case *AffiliateChangeRequest:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(200)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *ErrorStatusCode:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		code := response.StatusCode
+		if code == 0 {
+			// Set default status code.
+			code = http.StatusOK
+		}
+		w.WriteHeader(code)
+
+		e := new(jx.Encoder)
+		response.Response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		if code >= http.StatusInternalServerError {
+			return errors.Wrapf(ht.ErrInternalServerErrorResponse, "code: %d, message: %s", code, http.StatusText(code))
+		}
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
+}
+
 func encodeDecideLaunchRunResponse(response DecideLaunchRunRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *LaunchRun:
@@ -5551,6 +5668,45 @@ func encodeGetAddressFeeEstimateResponse(response GetAddressFeeEstimateRes, w ht
 func encodeGetAffiliateResponse(response GetAffiliateRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AffiliateDetail:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(200)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *ErrorStatusCode:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		code := response.StatusCode
+		if code == 0 {
+			// Set default status code.
+			code = http.StatusOK
+		}
+		w.WriteHeader(code)
+
+		e := new(jx.Encoder)
+		response.Response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		if code >= http.StatusInternalServerError {
+			return errors.Wrapf(ht.ErrInternalServerErrorResponse, "code: %d, message: %s", code, http.StatusText(code))
+		}
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
+}
+
+func encodeGetAffiliateAttributionBuyerResponse(response GetAffiliateAttributionBuyerRes, w http.ResponseWriter) error {
+	switch response := response.(type) {
+	case *AttributionBuyer:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(200)
 
@@ -9690,6 +9846,45 @@ func encodeListAdminUnitsResponse(response ListAdminUnitsRes, w http.ResponseWri
 func encodeListAffiliateAttributionsResponse(response ListAffiliateAttributionsRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
 	case *AttributionList:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		w.WriteHeader(200)
+
+		e := new(jx.Encoder)
+		response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		return nil
+
+	case *ErrorStatusCode:
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		code := response.StatusCode
+		if code == 0 {
+			// Set default status code.
+			code = http.StatusOK
+		}
+		w.WriteHeader(code)
+
+		e := new(jx.Encoder)
+		response.Response.Encode(e)
+		if _, err := e.WriteTo(w); err != nil {
+			return errors.Wrap(err, "write")
+		}
+
+		if code >= http.StatusInternalServerError {
+			return errors.Wrapf(ht.ErrInternalServerErrorResponse, "code: %d, message: %s", code, http.StatusText(code))
+		}
+		return nil
+
+	default:
+		return errors.Errorf("unexpected response type: %T", response)
+	}
+}
+
+func encodeListAffiliateChangeRequestsResponse(response ListAffiliateChangeRequestsRes, w http.ResponseWriter) error {
+	switch response := response.(type) {
+	case *AffiliateChangeRequestList:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(200)
 

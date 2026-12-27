@@ -152,7 +152,7 @@ func TestVerifyProfile_ClosedWithDebt(t *testing.T) {
 	adjust := func(amount int64, key string) {
 		t.Helper()
 		e.app(func(tx pgx.Tx) error {
-			_, err := e.w.Adjust(t.Context(), tx, old.ID, amount, "khách hoàn hàng sau khi đã chi", key, e.sa, t0)
+			_, err := e.w.Adjust(t.Context(), tx, old.ID, amount, "khách hoàn hàng sau khi đã chi", key, asOwner(e.sa), t0)
 			return err //nolint:wrapcheck // test
 		})
 	}

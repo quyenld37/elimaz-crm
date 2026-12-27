@@ -213,7 +213,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 
 **Khóa gì:** chuyển khoản tự động; chứng từ khấu trừ thuế; tệp 05/KK-TNCN.
 
-**Khi lỗi:** có hàng hoàn phát sinh sau khi lập → không cho duyệt, nhắc Làm mới. Sổ lệch → mọi nút chi khóa, link sang đối soát. Chưa xác nhận thuế → kỳ thật không duyệt được. Kỳ đã có khoản đã trả → không hủy được.
+**Khi lỗi:** có hàng hoàn phát sinh sau khi lập → không cho duyệt, nhắc Làm mới. Sổ lệch → mọi nút chi khóa, link sang đối soát. Chưa xác nhận thuế → kỳ thật không duyệt được. Kỳ đã có khoản đã trả → không hủy được. CTV bị tạm dừng hay đóng sau khi lập kỳ → không duyệt, không xuất bảng chuyển khoản: kỳ đang lập thì Làm mới, kỳ đã duyệt thì ghi Chuyển lỗi cho khoản đó; vẫn ghi được Đã trả vì tiền có thể đã chuyển.
 
 **API và cách kiểm:** `listAffiliatePayoutRuns`, `createAffiliatePayoutRun`, `refreshAffiliatePayoutRun`, `approveAffiliatePayoutRun`, `exportAffiliatePayoutRun`, `recordAffiliatePayoutPaid`, `markAffiliatePayoutFailed`, `cancelAffiliatePayoutRun`, `completeAffiliatePayoutTrial` đã có. Tệp xuất chứa số tài khoản: chỉ người có quyền, mỗi lần tải ghi nhật ký. Kiểm: một người vừa lập vừa duyệt bị chặn; bấm Ghi đã trả hai lần chỉ ghi một; 0, 1, 40 khoản.
 

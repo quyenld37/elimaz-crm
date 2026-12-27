@@ -128,7 +128,7 @@ type Handler interface {
 	// ApproveAffiliatePayoutRun implements approveAffiliatePayoutRun operation.
 	//
 	// Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409
-	// payout_stale, bấm Làm mới).
+	// payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới).
 	//
 	// POST /api/v1/affiliate-payout-runs/{id}/approve
 	ApproveAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params ApproveAffiliatePayoutRunParams) (ApproveAffiliatePayoutRunRes, error)
@@ -174,6 +174,12 @@ type Handler interface {
 	//
 	// POST /api/v1/catalog/products/{id}/images
 	AttachProductImage(ctx context.Context, req *AttachProductImageRequest, params AttachProductImageParams) (AttachProductImageRes, error)
+	// CancelAffiliateChangeRequest implements cancelAffiliateChangeRequest operation.
+	//
+	// Hủy đề nghị đang mở; chỉ người đề nghị hay Chủ shop.
+	//
+	// POST /api/v1/affiliate-change-requests/{id}/cancel
+	CancelAffiliateChangeRequest(ctx context.Context, req *AffiliateVersionRequest, params CancelAffiliateChangeRequestParams) (CancelAffiliateChangeRequestRes, error)
 	// CancelAffiliatePayoutRun implements cancelAffiliatePayoutRun operation.
 	//
 	// Hủy kỳ chưa có khoản nào đã trả.
@@ -504,10 +510,21 @@ type Handler interface {
 	CreateAffiliate(ctx context.Context, req *AffiliateInput, params CreateAffiliateParams) (CreateAffiliateRes, error)
 	// CreateAffiliateAdjustment implements createAffiliateAdjustment operation.
 	//
-	// Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do.
+	// Số dương chỉ Chủ shop ghi ngay được; người khác → 409 approval_required, tạo
+	// đề nghị ở createAffiliateChangeRequest. Số âm ghi ngay.
 	//
 	// POST /api/v1/affiliates/{id}/adjustments
 	CreateAffiliateAdjustment(ctx context.Context, req *AdjustmentRequest, params CreateAffiliateAdjustmentParams) (CreateAffiliateAdjustmentRes, error)
+	// CreateAffiliateChangeRequest implements createAffiliateChangeRequest operation.
+	//
+	// Đề nghị của Chủ shop có hiệu lực ngay, trả status approved. attribution cần
+	// affiliate.attribution.manage, adjustment cần affiliate.adjust, amount từ 1 tới 50 triệu.
+	// Người mua là CTV → 422 affiliate_buyer, kể cả với Chủ shop; đơn đang có đề
+	// nghị mở → 409 request_open; attributionVersion khác ghi nhận hiện tại → 409
+	// version_conflict.
+	//
+	// POST /api/v1/affiliate-change-requests
+	CreateAffiliateChangeRequest(ctx context.Context, req *CreateAffiliateChangeRequest, params CreateAffiliateChangeRequestParams) (CreateAffiliateChangeRequestRes, error)
 	// CreateAffiliateCommissionRule implements createAffiliateCommissionRule operation.
 	//
 	// Soạn quy tắc nháp (ruleKey có = phiên bản mới của quy tắc đó).
@@ -802,6 +819,16 @@ type Handler interface {
 	//
 	// POST /api/v1/web-campaigns
 	CreateWebCampaign(ctx context.Context, req *WebCampaignInput, params CreateWebCampaignParams) (CreateWebCampaignRes, error)
+	// DecideAffiliateChangeRequest implements decideAffiliateChangeRequest operation.
+	//
+	// Attribution cần affiliate.attribution.release (đơn đã giao, hủy, hoàn thì duyệt cần
+	// thêm affiliate.attribution.override); adjustment cần affiliate.payout.approve. Duyệt thì
+	// kiểm lại từ đầu rồi ghi trong cùng transaction. Tự quyết đề nghị của mình
+	// → 403 self_approval; ghi nhận đã đổi từ lúc đề nghị → 409 version_conflict; CTV
+	// không còn hoạt động, đơn đã xóa hay đề nghị đã đóng → 422 invalid_transition.
+	//
+	// POST /api/v1/affiliate-change-requests/{id}/decide
+	DecideAffiliateChangeRequest(ctx context.Context, req *DecideAffiliateChangeRequest, params DecideAffiliateChangeRequestParams) (DecideAffiliateChangeRequestRes, error)
 	// DecideLaunchRun implements decideLaunchRun operation.
 	//
 	// Không phải người quyết của lượt → 403 not_decider (dù có quyền); lượt đã
@@ -993,7 +1020,8 @@ type Handler interface {
 	// ExportAffiliatePayoutRun implements exportAffiliatePayoutRun operation.
 	//
 	// Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê
-	// thuế); ghi nhật ký.
+	// thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã
+	// đóng → 409 affiliate_suspended.
 	//
 	// GET /api/v1/affiliate-payout-runs/{id}/export
 	ExportAffiliatePayoutRun(ctx context.Context, params ExportAffiliatePayoutRunParams) (ExportAffiliatePayoutRunRes, error)
@@ -1033,6 +1061,14 @@ type Handler interface {
 	//
 	// GET /api/v1/affiliates/{id}
 	GetAffiliate(ctx context.Context, params GetAffiliateParams) (GetAffiliateRes, error)
+	// GetAffiliateAttributionBuyer implements getAffiliateAttributionBuyer operation.
+	//
+	// Total, orderCount tính mọi đơn máy đã cộng (không phí giao, trừ hàng đã trả);
+	// orders chỉ có đơn người gọi được xem, mới nhất trước, tối đa 50. Không có
+	// SĐT, địa chỉ.
+	//
+	// GET /api/v1/affiliate-attributions/buyer/{id}
+	GetAffiliateAttributionBuyer(ctx context.Context, params GetAffiliateAttributionBuyerParams) (GetAffiliateAttributionBuyerRes, error)
 	// GetAffiliateCommission implements getAffiliateCommission operation.
 	//
 	// Một hoa hồng kèm chuỗi truy vết: bút toán, khoản chi, ghi nhận, lượt bấm.
@@ -1766,6 +1802,13 @@ type Handler interface {
 	//
 	// GET /api/v1/affiliate-attributions
 	ListAffiliateAttributions(ctx context.Context, params ListAffiliateAttributionsParams) (ListAffiliateAttributionsRes, error)
+	// ListAffiliateChangeRequests implements listAffiliateChangeRequests operation.
+	//
+	// Trang sau: before là id dòng cuối trang trước. Đề nghị của đơn đã xóa hay ngoài
+	// giới hạn xem đơn không hiện.
+	//
+	// GET /api/v1/affiliate-change-requests
+	ListAffiliateChangeRequests(ctx context.Context, params ListAffiliateChangeRequestsParams) (ListAffiliateChangeRequestsRes, error)
 	// ListAffiliateCommissionRules implements listAffiliateCommissionRules operation.
 	//
 	// Quy tắc hoa hồng (nháp trước, rồi mới nhất trước).
@@ -2985,7 +3028,7 @@ type Handler interface {
 	RevealAffiliatePayoutProfile(ctx context.Context, params RevealAffiliatePayoutProfileParams) (RevealAffiliatePayoutProfileRes, error)
 	// ReviewAffiliateAttribution implements reviewAffiliateAttribution operation.
 	//
-	// Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do).
+	// Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.
 	//
 	// POST /api/v1/affiliate-attributions/{id}/review
 	ReviewAffiliateAttribution(ctx context.Context, req *ReviewAttributionRequest, params ReviewAffiliateAttributionParams) (ReviewAffiliateAttributionRes, error)
@@ -3122,8 +3165,9 @@ type Handler interface {
 	SendPrivateReply(ctx context.Context, req *SendPrivateReplyRequest, params SendPrivateReplyParams) (SendPrivateReplyRes, error)
 	// SetAffiliateOrderAttribution implements setAffiliateOrderAttribution operation.
 	//
-	// Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm
-	// affiliate.attribution.override.
+	// Gắn, đổi CTV (có affiliateId) chỉ Chủ shop làm ngay được; người khác → 409
+	// approval_required, tạo đề nghị ở createAffiliateChangeRequest. Bỏ CTV thì ai có quyền
+	// cũng làm được.
 	//
 	// PUT /api/v1/affiliate-attributions/by-order/{orderId}
 	SetAffiliateOrderAttribution(ctx context.Context, req *SetAttributionRequest, params SetAffiliateOrderAttributionParams) (SetAffiliateOrderAttributionRes, error)

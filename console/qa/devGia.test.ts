@@ -7,7 +7,7 @@ import { loadSpec } from "./fakeApi.ts";
 
 const spec = loadSpec(fileURLToPath(new URL("../../openapi/openapi.yaml", import.meta.url)));
 
-function call(profile: Parameters<typeof fakeApiMiddleware>[1], url: string) {
+function call(profile: Parameters<typeof fakeApiMiddleware>[1], url: string, headers: IncomingMessage["headers"] = {}) {
   const out = { status: 0, body: "", ended: false };
   const res = {
     writeHead: (s: number) => {
@@ -21,7 +21,11 @@ function call(profile: Parameters<typeof fakeApiMiddleware>[1], url: string) {
   };
   const next = vi.fn();
   // Chỉ dùng url, method của req và writeHead, end của res.
-  fakeApiMiddleware(spec, profile)({ url, method: "GET" } as IncomingMessage, res as unknown as ServerResponse, next);
+  fakeApiMiddleware(spec, profile)(
+    { url, method: "GET", headers } as IncomingMessage,
+    res as unknown as ServerResponse,
+    next,
+  );
   return { out, next };
 }
 
@@ -39,6 +43,13 @@ describe("API giả của dev:gia", () => {
   it("hồ sơ loi trả 500, hồ sơ tai không trả lời", () => {
     expect(call("loi", "/api/v1/orders").out.status).toBe(500);
     expect(call("tai", "/api/v1/orders").out.ended).toBe(false);
+  });
+
+  it("?thu=bo-<quyền>, la-thu-ha vẫn có tác dụng sau khi áp tài khoản giả", () => {
+    const me = (thu: string) => call("thuong", "/api/v1/me", { referer: `http://gia/ctv?thu=${thu}` }).out.body;
+    expect(me("")).toContain('"affiliate.adjust"');
+    expect(me("bo-affiliate.adjust")).not.toContain('"affiliate.adjust"');
+    expect(me("la-thu-ha")).toContain('"userId":"0195f3b2-0000-7000-8000-000000000002"');
   });
 
   it("hồ sơ: mặc định tron, tên sai thì báo kèm danh sách", () => {

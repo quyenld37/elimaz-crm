@@ -640,6 +640,7 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Cộng tác viên | Thêm, sửa, duyệt cộng tác viên | `affiliate.manage` | ready | GĐ, CHT |
 | Cộng tác viên | Gắn, đổi cộng tác viên của đơn chưa giao | `affiliate.attribution.manage` | ready | GĐ, CHT |
 | Cộng tác viên | Đổi cộng tác viên của đơn đã giao | `affiliate.attribution.override` | ready | GĐ, CHT |
+| Cộng tác viên | Duyệt gắn, đổi cộng tác viên, cho tính đơn tạm giữ | `affiliate.attribution.release` | ready |  |
 | Cộng tác viên | Soạn quy tắc hoa hồng | `affiliate.rules.manage` | ready | GĐ, CHT |
 | Cộng tác viên | Duyệt quy tắc hoa hồng | `affiliate.rules.approve` | ready | GĐ, CHT |
 | Cộng tác viên | Điều chỉnh hoa hồng | `affiliate.adjust` | ready | GĐ, CHT |
@@ -715,6 +716,7 @@ Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt C
 | `affiliate.manage` | Tạo, sửa, xác thực, duyệt, tạm dừng, đóng CTV; đổi mã; nhập hồ sơ nhận tiền |
 | `affiliate.attribution.manage` | Xử lý đơn tạm giữ; gắn, đổi CTV của đơn chưa giao |
 | `affiliate.attribution.override` | Đổi CTV của đơn đã giao, hủy hay hoàn |
+| `affiliate.attribution.release` | Cho tính đơn tạm giữ; duyệt, từ chối đề nghị gắn, đổi CTV của người khác |
 | `affiliate.rules.manage` | Soạn quy tắc hoa hồng (nháp) |
 | `affiliate.rules.approve` | Duyệt, ngừng quy tắc hoa hồng |
 | `affiliate.adjust` | Ghi bút toán điều chỉnh hoa hồng có lý do |

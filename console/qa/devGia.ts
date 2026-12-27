@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
 import { dangNhapGia, phienHet, sessionCookie } from "./fakeDangNhap.ts";
 import { caiDatGia } from "./fakeCaiDat.ts";
+import { ctvGia } from "./fakeCtv.ts";
 import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
 import { kiemKhoGia } from "./fakeKiemKho.ts";
@@ -16,7 +17,7 @@ import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
-import { tongQuanGia } from "./fakeTongQuan.ts";
+import { meTheoThu, tongQuanGia } from "./fakeTongQuan.ts";
 import { websiteGia, websiteGrants } from "./fakeWebsite.ts";
 import { xemDuLieuGia } from "./fakeXemDuLieu.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
@@ -193,7 +194,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(affiliate|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -223,6 +224,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         }
         send(
           denied ??
+            ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
@@ -235,8 +237,13 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     const reply = fakeResponse(spec, req.method ?? "GET", pathname, profile);
     send(pathname === "/api/v1/me" ? { ...reply, body: hopChatGrants(sanPhamGrants(reply.body)) } : reply);
 
-    function send(r: FakeResult) {
+    function send(r: FakeResult & { raw?: string; headers?: Record<string, string> }) {
       if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời
+      if (r.raw !== undefined) {
+        res.writeHead(r.status, r.headers);
+        res.end(r.raw);
+        return;
+      }
       // Tài khoản giả chỉ ở hồ sơ thường; hồ sơ dữ liệu khó giữ nguyên.
       const body =
         profile === "thuong" && r.status < 300
@@ -251,7 +258,11 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         body !== null
       ) {
         // Quyền đang tắt ở trang điều khiển Hộp chat: bỏ sau cùng, vì tài khoản giả thay cả danh sách quyền.
-        res.end(JSON.stringify(hopChatGrants({ ...Object(websiteGrants(body)), authMode: "password" })));
+        res.end(
+          JSON.stringify(
+            meTheoThu(hopChatGrants({ ...Object(websiteGrants(body)), authMode: "password" }), req.headers.referer),
+          ),
+        );
         return;
       }
       res.end(r.status === 204 ? "" : JSON.stringify(body));
