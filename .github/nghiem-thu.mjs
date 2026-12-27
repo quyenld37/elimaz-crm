@@ -53,7 +53,11 @@ const nhapDon = async (page, ma) => {
   await page.locator("#don-san-pham").fill(sku); await page.getByRole("option").filter({ hasText: sku }).first().click(); await page.getByLabel(/^Số lượng /).waitFor();
   await page.locator("#don-ma").fill(ma); await page.locator("#don-ma").press("Enter");
 };
-const luuDon = async (page) => { await luu(page); const t = page.getByText(/^Đã lưu đơn /).first(); await t.waitFor(); return (await t.innerText()).replace("Đã lưu đơn ", "").trim(); };
+const luuDon = async (page) => {
+  // Bấm nhanh hơn người thì form nhắc "Đang tính phí ship, chờ rồi bấm Lưu lại": chờ rồi bấm lại.
+  const t = page.getByText(/^Đã lưu đơn /).first();
+  for (let i = 0; i < 3; i += 1) { await page.waitForTimeout(1200); await luu(page); if (await t.waitFor({ timeout: 4000 }).then(() => true, () => false)) break; }
+  await t.waitFor({ timeout: 1000 }); return (await t.innerText()).replace("Đã lưu đơn ", "").trim(); };
 
 // ===== Máy tính, chủ shop
 {
