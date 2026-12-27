@@ -9,7 +9,8 @@ Ghi chung cho mọi hãng; tệp `docs/carriers/<hãng>.md` của từng hãng n
   tỉnh còn lại.
 - Tên hai bên so sau khi bỏ dấu, chữ thường, bỏ dấu câu và một tiền tố cấp ở đầu: "tỉnh", "thành phố", "tp", "phường",
   "p", "xã", "đặc khu". Phường/xã chỉ so trong tỉnh đã khớp.
-- Tên trùng (hai đơn vị cùng tên sau chuẩn hóa, ở bên nào cũng vậy) không ghép. Mã chưa khớp không bao giờ được gửi
+- Tên trùng sau chuẩn hóa (danh mục 27/12/2026 có 10 cặp trong cùng tỉnh, như "Xã Sơn Hà" và "Xã Sơn Hạ"): chỉ ghép khi
+  hai bên có cùng số đơn vị trùng tên và tên đầy đủ (cả dấu, cả cấp) giống hệt; còn lại không ghép. Mã chưa khớp không bao giờ được gửi
   đoán: báo phí, tạo vận đơn trả `address_unmapped`.
 - Danh sách mã của CRM chưa có mã hãng: `GET /api/v1/carrier-locations/unmapped?carrier=<khóa hãng>`.
 

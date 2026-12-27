@@ -44,6 +44,7 @@ import {
   usePerms,
 } from "../../shared/khung";
 import { CARRIER_STATUS as STATUS, LOCKED_CARRIERS } from "../../shared/carriers";
+import { CarrierAreas } from "./CarrierAreas";
 
 /** Đợi kết quả kiểm: hỏi lại sau mỗi nhịp, quá số nhịp thì thôi. */
 const POLL_MS = 1_500;
@@ -83,6 +84,7 @@ export function CarrierAccounts() {
   });
   const reload = () => void qc.invalidateQueries({ queryKey: ACCOUNTS });
   const list = accounts.data?.items.filter((a) => a.carrierKey === "spx") ?? [];
+  const connected = list.find((a) => a.status === "active");
 
   const watched = waiting === null ? undefined : list.find((a) => a.id === waiting.id);
   const answered = watched !== undefined && watched.status !== "checking" && watched.lastCheckAt !== waiting?.before;
@@ -253,6 +255,7 @@ export function CarrierAccounts() {
           })}
         </ul>
       )}
+      {connected !== undefined && <CarrierAreas accountId={connected.id} manage={manage} />}
       {accounts.data?.nextCursor !== undefined && (
         <p className="text-small text-muted-foreground">Còn tài khoản khác chưa hiện ở đây.</p>
       )}
