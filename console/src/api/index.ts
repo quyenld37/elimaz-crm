@@ -3618,6 +3618,7 @@ export type {
   SetWebIntakeRequest,
   SetWebIntakeResponse,
   SetWebIntakeResponses,
+  SharedBankAffiliate,
   ShipAccount,
   ShipAccountList,
   ShipAddress,

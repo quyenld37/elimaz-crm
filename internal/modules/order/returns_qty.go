@@ -167,7 +167,7 @@ func (w Writer) receiveQty(ctx context.Context, tx pgx.Tx, sellerID, returnID uu
 	a Actor, now time.Time,
 ) (Return, error) {
 	now = now.UTC()
-	return w.changeReturn(ctx, tx, sellerID, returnID, version, ReturnRequested, false, func(l lockedReturn) error {
+	return w.changeReturn(ctx, tx, sellerID, returnID, version, ReturnRequested, true, func(l lockedReturn) error {
 		return w.receive(ctx, tx, sellerID, l, build, a, now)
 	})
 }

@@ -2579,9 +2579,9 @@ func (s *Server) handleCancelAffiliatePayoutRunRequest(args [1]string, argsEscap
 
 // handleCancelOrderRequest handles cancelOrder operation.
 //
-// Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
-// PQ-1).
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/cancel
 func (s *Server) handleCancelOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9576,7 +9576,9 @@ func (s *Server) handleCreateReplyTemplateRequest(args [0]string, argsEscaped bo
 //
 // Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
 // đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
-// không tạo phiếu.
+// không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu
+// khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409
+// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/returns
 func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9983,7 +9985,9 @@ func (s *Server) handleCreateServiceKeyRequest(args [0]string, argsEscaped bool,
 //
 // Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
 // hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
+// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
+// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/shipments
 func (s *Server) handleCreateShipmentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -11942,7 +11946,9 @@ func (s *Server) handleDeleteFlashSaleRequest(args [1]string, argsEscaped bool, 
 // Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
 // mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
 // mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
-// order_not_deletable. Sai version → 409 version_conflict.
+// order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi
+// đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ
+// Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/delete
 func (s *Server) handleDeleteOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -34635,7 +34641,9 @@ func (s *Server) handlePutViewLimitsRequest(args [0]string, argsEscaped bool, w 
 
 // handleReceiveReturnRequest handles receiveReturn operation.
 //
-// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
+// Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món
+// trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận
+// được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/returns/{returnId}/receive
 func (s *Server) handleReceiveReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -37873,7 +37881,9 @@ func (s *Server) handleResolveAddressChangeRequest(args [1]string, argsEscaped b
 // cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
 // (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
 // đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
-// không đổi gì (PQ-1).
+// không đổi gì (PQ-1). Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi
+// hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người
+// khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 func (s *Server) handleResolveOrderDuplicateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -46096,11 +46106,9 @@ func (s *Server) handleUpdateMyAccountRequest(args [0]string, argsEscaped bool, 
 
 // handleUpdateOrderRequest handles updateOrder operation.
 //
-// Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
-// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
-// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
-// 403 forbidden.
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // PATCH /api/v1/orders/{id}
 func (s *Server) handleUpdateOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -47241,7 +47249,9 @@ func (s *Server) handleVerifyAffiliateIdentityRequest(args [1]string, argsEscape
 
 // handleVerifyAffiliatePayoutProfileRequest handles verifyAffiliatePayoutProfile operation.
 //
-// Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do).
+// Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng,
+// hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode,
+// debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
 //
 // POST /api/v1/affiliates/{id}/payout-profile/verify
 func (s *Server) handleVerifyAffiliatePayoutProfileRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
