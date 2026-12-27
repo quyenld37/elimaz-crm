@@ -746,8 +746,9 @@ func CommissionSummaryAt(ctx context.Context, tx pgx.Tx, now time.Time) (LedgerS
 // exportMaxRows là trần số dòng của tệp Excel sổ hoa hồng.
 const exportMaxRows = 20000
 
+// commissionStageLabel là chữ trạng thái hoa hồng, phải khớp COMMISSION_TEXT của màn Sổ hoa hồng (docs/plan/ctv.md, Bảng trạng thái).
 var commissionStageLabel = map[string]string{ //nolint:gochecknoglobals // bảng chữ cố định
-	"estimated": "Dự kiến", "pending": "Chờ hết đổi trả", "approved": "Chờ chi", "paid": "Đã trả", "cancelled": "Không tính",
+	"estimated": "Dự kiến", "pending": "Chờ duyệt", "approved": "Được duyệt", "paid": "Đã trả", "cancelled": "Đã hủy",
 }
 
 // ExportCommissions dựng tệp Excel sổ hoa hồng theo bộ lọc (mới nhất trước, tối đa exportMaxRows dòng). Không có dữ
@@ -773,7 +774,8 @@ func ExportCommissions(ctx context.Context, tx pgx.Tx, f CommissionFilter, now t
 		}
 		sh.Rows = append(sh.Rows, []any{
 			c.CreatedAt.In(vnZone).Format("02/01/2006"), r.OrderCode, r.AffiliateCode.String, r.AffiliateName, r.Sku, r.ProductName,
-			int64(c.Quantity), c.EligibleAmount, rate, c.Amount.Int64, -c.ReversedAmount, commissionStageLabel[c.Status], paid,
+			int64(c.Quantity), xlsx.Number(c.EligibleAmount), rate, xlsx.Number(c.Amount.Int64), xlsx.Number(-c.ReversedAmount),
+			commissionStageLabel[c.Status], paid,
 		})
 	}
 	var buf bytes.Buffer

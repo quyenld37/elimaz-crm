@@ -62,6 +62,7 @@ var (
 	ErrKeysMissing        = errors.New("affiliate: chưa cấu hình FIELD_ENC_KEYS")
 	ErrDefaultRuleNeeded  = errors.New("affiliate: chương trình đang chạy cần quy tắc mặc định")
 	ErrProfileUnverified  = errors.New("affiliate: hồ sơ nhận tiền đã đổi, chưa duyệt lại")
+	ErrAffiliateSuspended = errors.New("affiliate: kỳ chi có CTV đang tạm dừng hoặc đã đóng")
 	ErrDuplicateIdentity  = errors.New("affiliate: CCCD đã dùng ở hồ sơ CTV khác")
 	ErrApprovalRequired   = errors.New("affiliate: cần người thứ hai duyệt, tạo đề nghị")
 	ErrAffiliateBuyer     = errors.New("affiliate: người mua là CTV")

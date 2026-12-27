@@ -128,7 +128,7 @@ type Handler interface {
 	// ApproveAffiliatePayoutRun implements approveAffiliatePayoutRun operation.
 	//
 	// Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409
-	// payout_stale, bấm Làm mới).
+	// payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới).
 	//
 	// POST /api/v1/affiliate-payout-runs/{id}/approve
 	ApproveAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params ApproveAffiliatePayoutRunParams) (ApproveAffiliatePayoutRunRes, error)
@@ -1020,7 +1020,8 @@ type Handler interface {
 	// ExportAffiliatePayoutRun implements exportAffiliatePayoutRun operation.
 	//
 	// Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê
-	// thuế); ghi nhật ký.
+	// thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã
+	// đóng → 409 affiliate_suspended.
 	//
 	// GET /api/v1/affiliate-payout-runs/{id}/export
 	ExportAffiliatePayoutRun(ctx context.Context, params ExportAffiliatePayoutRunParams) (ExportAffiliatePayoutRunRes, error)

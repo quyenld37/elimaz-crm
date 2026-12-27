@@ -298,6 +298,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   keys_missing: "Chưa cấu hình khóa mã hóa hồ sơ nhận tiền",
   policy_incomplete: "Thiếu điều kiện để mở chương trình (quy tắc mặc định, điều khoản, kỳ thử, thuế)",
   profile_unverified: "Hồ sơ nhận tiền của CTV vừa đổi, chưa duyệt lại: duyệt hồ sơ rồi làm tiếp",
+  affiliate_suspended:
+    "Kỳ chi có CTV đang tạm dừng hoặc đã đóng. Kỳ đang lập thì bấm Làm mới; kỳ đã duyệt thì ghi Chuyển lỗi cho khoản đó.",
   duplicate_identity: "CCCD này đã dùng ở hồ sơ CTV khác",
   affiliate_commission_paid: "Đơn này đã trả hoa hồng cho CTV. Việc này làm shop phải hoàn tiền, chỉ Chủ shop làm được",
   approval_required: "Việc này cần người khác duyệt. Tải lại trang rồi gửi duyệt",
