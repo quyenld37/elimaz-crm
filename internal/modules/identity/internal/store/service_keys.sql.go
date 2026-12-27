@@ -14,7 +14,7 @@ import (
 )
 
 const getServiceKeyByPrefix = `-- name: GetServiceKeyByPrefix :one
-SELECT id, tenant_id, key_hash, permissions, allowed_cidrs::text[] AS allowed_cidrs, revoked_at
+SELECT id, tenant_id, website_id, key_hash, permissions, allowed_cidrs::text[] AS allowed_cidrs, revoked_at
 FROM identity.service_keys
 WHERE key_prefix = $1
 `
@@ -22,6 +22,7 @@ WHERE key_prefix = $1
 type GetServiceKeyByPrefixRow struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
+	WebsiteID    uuid.UUID
 	KeyHash      []byte
 	Permissions  []string
 	AllowedCidrs []string
@@ -34,6 +35,7 @@ func (q *Queries) GetServiceKeyByPrefix(ctx context.Context, keyPrefix string) (
 	err := row.Scan(
 		&i.ID,
 		&i.TenantID,
+		&i.WebsiteID,
 		&i.KeyHash,
 		&i.Permissions,
 		&i.AllowedCidrs,
@@ -44,13 +46,15 @@ func (q *Queries) GetServiceKeyByPrefix(ctx context.Context, keyPrefix string) (
 
 const insertServiceKey = `-- name: InsertServiceKey :one
 
-INSERT INTO identity.service_keys (tenant_id, name, key_prefix, key_hash, permissions, allowed_cidrs, created_by)
-VALUES ($1, $2, $3, $4, $5::text[], CAST($6::text[] AS cidr[]), $7)
+INSERT INTO identity.service_keys (tenant_id, website_id, name, key_prefix, key_hash, permissions, allowed_cidrs, created_by)
+VALUES ($1, $2, $3, $4, $5, $6::text[],
+    CAST($7::text[] AS cidr[]), $8)
 RETURNING id, created_at, version
 `
 
 type InsertServiceKeyParams struct {
 	TenantID     uuid.UUID
+	WebsiteID    uuid.UUID
 	Name         string
 	KeyPrefix    string
 	KeyHash      []byte
@@ -70,6 +74,7 @@ type InsertServiceKeyRow struct {
 func (q *Queries) InsertServiceKey(ctx context.Context, arg InsertServiceKeyParams) (InsertServiceKeyRow, error) {
 	row := q.db.QueryRow(ctx, insertServiceKey,
 		arg.TenantID,
+		arg.WebsiteID,
 		arg.Name,
 		arg.KeyPrefix,
 		arg.KeyHash,
@@ -83,14 +88,16 @@ func (q *Queries) InsertServiceKey(ctx context.Context, arg InsertServiceKeyPara
 }
 
 const listServiceKeys = `-- name: ListServiceKeys :many
-SELECT id, name, key_prefix, permissions, allowed_cidrs::text[] AS allowed_cidrs, created_at, revoked_at, last_used_at,
-    version
+SELECT id, website_id, name, key_prefix, permissions, allowed_cidrs::text[] AS allowed_cidrs, created_at, revoked_at,
+    last_used_at, version
 FROM identity.service_keys
+WHERE $1::uuid IS NULL OR website_id = $1::uuid
 ORDER BY created_at, id
 `
 
 type ListServiceKeysRow struct {
 	ID           uuid.UUID
+	WebsiteID    uuid.UUID
 	Name         string
 	KeyPrefix    string
 	Permissions  []string
@@ -101,8 +108,9 @@ type ListServiceKeysRow struct {
 	Version      int32
 }
 
-func (q *Queries) ListServiceKeys(ctx context.Context) ([]ListServiceKeysRow, error) {
-	rows, err := q.db.Query(ctx, listServiceKeys)
+// website_id NULL: khóa của mọi website trong shop (lệnh crm service-key revoke).
+func (q *Queries) ListServiceKeys(ctx context.Context, websiteID pgtype.UUID) ([]ListServiceKeysRow, error) {
+	rows, err := q.db.Query(ctx, listServiceKeys, websiteID)
 	if err != nil {
 		return nil, err
 	}
@@ -112,6 +120,7 @@ func (q *Queries) ListServiceKeys(ctx context.Context) ([]ListServiceKeysRow, er
 		var i ListServiceKeysRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.WebsiteID,
 			&i.Name,
 			&i.KeyPrefix,
 			&i.Permissions,
@@ -135,8 +144,8 @@ const revokeServiceKey = `-- name: RevokeServiceKey :one
 UPDATE identity.service_keys
 SET revoked_at = now(), revoked_by = $1, version = version + 1
 WHERE id = $2 AND version = $3 AND revoked_at IS NULL
-RETURNING id, name, key_prefix, permissions, allowed_cidrs::text[] AS allowed_cidrs, created_at, revoked_at, last_used_at,
-    version
+RETURNING id, website_id, name, key_prefix, permissions, allowed_cidrs::text[] AS allowed_cidrs, created_at, revoked_at,
+    last_used_at, version
 `
 
 type RevokeServiceKeyParams struct {
@@ -147,6 +156,7 @@ type RevokeServiceKeyParams struct {
 
 type RevokeServiceKeyRow struct {
 	ID           uuid.UUID
+	WebsiteID    uuid.UUID
 	Name         string
 	KeyPrefix    string
 	Permissions  []string
@@ -163,6 +173,7 @@ func (q *Queries) RevokeServiceKey(ctx context.Context, arg RevokeServiceKeyPara
 	var i RevokeServiceKeyRow
 	err := row.Scan(
 		&i.ID,
+		&i.WebsiteID,
 		&i.Name,
 		&i.KeyPrefix,
 		&i.Permissions,
@@ -201,4 +212,37 @@ type TouchServiceKeysParams struct {
 func (q *Queries) TouchServiceKeys(ctx context.Context, arg TouchServiceKeysParams) error {
 	_, err := q.db.Exec(ctx, touchServiceKeys, arg.At, arg.Ids)
 	return err
+}
+
+const websitesLastSeen = `-- name: WebsitesLastSeen :many
+SELECT website_id, max(last_used_at)::timestamptz AS last_seen_at
+FROM identity.service_keys
+WHERE revoked_at IS NULL AND last_used_at IS NOT NULL
+GROUP BY website_id
+`
+
+type WebsitesLastSeenRow struct {
+	WebsiteID  uuid.UUID
+	LastSeenAt time.Time
+}
+
+// Lần cuối mỗi website gọi CRM: mốc dùng lớn nhất của khóa còn hiệu lực. Website chưa gọi lần nào thì không có dòng.
+func (q *Queries) WebsitesLastSeen(ctx context.Context) ([]WebsitesLastSeenRow, error) {
+	rows, err := q.db.Query(ctx, websitesLastSeen)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WebsitesLastSeenRow{}
+	for rows.Next() {
+		var i WebsitesLastSeenRow
+		if err := rows.Scan(&i.WebsiteID, &i.LastSeenAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

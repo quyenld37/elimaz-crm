@@ -362,9 +362,37 @@ export type CreatedServiceKey = ServiceKey & {
 };
 
 export type CreateServiceKeyRequest = {
+    /**
+     * Website dùng khóa này; trống là website mặc định của shop
+     */
+    websiteId?: string;
     name: string;
     permissions: Array<string>;
     allowedCidrs?: Array<string>;
+};
+
+export type Website = {
+    id: string;
+    code: string;
+    name: string;
+    domain: string;
+    /**
+     * Các khối màn Website mở cho website này
+     */
+    blocks: Array<'banners' | 'looks' | 'carriers' | 'intake' | 'settings' | 'keys'>;
+    isDefault: boolean;
+    /**
+     * Đang tạm dừng nhận đơn từ website
+     */
+    paused: boolean;
+    /**
+     * Lần cuối website gọi CRM bằng khóa còn hiệu lực; trống là chưa gọi lần nào
+     */
+    lastSeenAt?: string;
+};
+
+export type WebsiteList = {
+    items: Array<Website>;
 };
 
 export type RevokeServiceKeyRequest = {
@@ -11671,10 +11699,67 @@ export type SetStaffPermissionsResponses = {
 
 export type SetStaffPermissionsResponse = SetStaffPermissionsResponses[keyof SetStaffPermissionsResponses];
 
-export type ListServiceKeysData = {
+export type ListWebsitesData = {
     body?: never;
     path?: never;
     query?: never;
+    url: '/api/v1/websites';
+};
+
+export type ListWebsitesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListWebsitesError = ListWebsitesErrors[keyof ListWebsitesErrors];
+
+export type ListWebsitesResponses = {
+    /**
+     * Danh sách website
+     */
+    200: WebsiteList;
+};
+
+export type ListWebsitesResponse = ListWebsitesResponses[keyof ListWebsitesResponses];
+
+export type GetWebsiteData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}';
+};
+
+export type GetWebsiteErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebsiteError = GetWebsiteErrors[keyof GetWebsiteErrors];
+
+export type GetWebsiteResponses = {
+    /**
+     * Website
+     */
+    200: Website;
+};
+
+export type GetWebsiteResponse = GetWebsiteResponses[keyof GetWebsiteResponses];
+
+export type ListServiceKeysData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Website cần xem khóa; trống là website mặc định của shop
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/identity/service-keys';
 };
 

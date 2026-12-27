@@ -430,6 +430,7 @@ func permissionLabels() map[Permission][3]string {
 		"promotion.flash.manage":     {groupPromo, "Soạn đợt flash sale (tên, giờ, món, giá, số suất)", ""},
 		"content.read":               {groupPromo, "Xem nội dung trang chủ website (banner)", ""},
 		"content.manage":             {groupPromo, "Sửa nội dung trang chủ website (banner)", ""},
+		"website.manage":             {groupPromo, "Cài đặt website", ""},
 		"fulfillment.read":           {groupShipping, "Xem vận đơn", ScopeWarehouse},
 		"fulfillment.ship":           {groupShipping, "Tạo vận đơn, giao hàng", ScopeWarehouse},
 		// M3 (Task M3-04).

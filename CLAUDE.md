@@ -53,6 +53,9 @@ Chủ shop duyệt, không đọc code.
 - Đề xuất nào cũng ghi: được · mất · tốn · cách khác.
 - Báo xong kèm kết quả thật (tên test, tên hàm khớp mã thật); chưa kiểm gì thì nói ra.
 - Sửa cùng một lỗi 2 lần không được: dừng, hỏi chủ shop.
+- Xem, nghiệm thu trang thật `crm.elimaz.com.vn`: mặc định dùng Chrome của chủ shop (Claude in Chrome), chủ shop đã
+  đăng nhập sẵn (chủ shop 28/12/2026). Không dùng trình duyệt trong app, không tự nhập mật khẩu; Chrome chưa kết nối
+  hay hết đăng nhập thì báo chủ shop. Trên đó là dữ liệu thật: việc đổi tồn, đơn, tiền hỏi trước.
 - Gọn nhất đạt yêu cầu (ponytail). Chọn công nghệ so bằng kiến trúc, vận hành, số đo, không vì "quen". Thư viện
   ngoài danh sách ADR-44 (`docs/adr/`): ghi một dòng vào `docs/phu-thuoc.md`.
 

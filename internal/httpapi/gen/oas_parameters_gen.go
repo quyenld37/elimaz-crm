@@ -25401,6 +25401,71 @@ func decodeGetWebCampaignParams(args [1]string, argsEscaped bool, r *http.Reques
 	return params, nil
 }
 
+// GetWebsiteParams is parameters of getWebsite operation.
+type GetWebsiteParams struct {
+	ID uuid.UUID
+}
+
+func unpackGetWebsiteParams(packed middleware.Parameters) (params GetWebsiteParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeGetWebsiteParams(args [1]string, argsEscaped bool, r *http.Request) (params GetWebsiteParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GoLivePageParams is parameters of goLivePage operation.
 type GoLivePageParams struct {
 	// Mã tài khoản kênh (channel_accounts.id), không phải Page ID của Meta.
@@ -46522,6 +46587,71 @@ func decodeListSalesReportRunsParams(args [0]string, argsEscaped bool, r *http.R
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ListServiceKeysParams is parameters of listServiceKeys operation.
+type ListServiceKeysParams struct {
+	// Website cần xem khóa; trống là website mặc định của shop.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackListServiceKeysParams(packed middleware.Parameters) (params ListServiceKeysParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeListServiceKeysParams(args [0]string, argsEscaped bool, r *http.Request) (params ListServiceKeysParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
 			In:   "query",
 			Err:  err,
 		}
