@@ -751,6 +751,9 @@ function page(q: URLSearchParams, viewer: Viewer): Obj {
 const DELETED: Obj[] = [];
 /** Đơn gốc của từng dòng đã xóa, để lọc theo phạm vi. */
 const DELETED_FROM = new WeakMap<Obj, Obj>();
+/** Kích thước của lần hỏi giá gần nhất, theo mã đơn. */
+const QUOTED_SIZE = new Map<string, string>();
+const sizeKey = (b: Obj) => JSON.stringify([b.lengthCm, b.widthCm, b.heightCm]);
 
 // ---- Trả hàng
 interface ReturnRow {
@@ -1555,9 +1558,12 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
     case "GET shipping-quotes":
       return ok(quotes(r, n));
     case "POST shipping-quotes":
+      QUOTED_SIZE.set(str(o.id), sizeKey(body));
       return ok({ requestId: nextId(0x34) }, 202);
     case "POST shipments": {
       const chosen = objs(quotes(r, n).items).find((x) => x.quoteId === body.quoteId);
+      // Như máy chủ: kích thước gửi khác lúc hỏi giá thì giá đó không dùng được.
+      if (chosen !== undefined && QUOTED_SIZE.get(str(o.id)) !== sizeKey(body)) return err(409, "quote_stale");
       // Đơn có mã chia hết cho 10: hãng từ chối; chia 10 dư 5: chưa rõ hãng đã nhận. Để thử hai đường lỗi.
       if (n < TOTAL && n % 10 === 0) return err(422, "address_unmapped");
       const s = newShipment(o, n, "awaiting_pickup", nowISO());
