@@ -51,10 +51,16 @@ func (e *flowEnv) assign(orderID uuid.UUID, to *uuid.UUID, version int64, overri
 	return e.assignBecause(staffReason, orderID, to, version, override)
 }
 
-// assignBecause như assign với lý do reason.
+// asOwner là người a khi đang ở nhóm Chủ shop.
+func asOwner(a affiliate.Actor) affiliate.Actor {
+	a.Owner = true
+	return a
+}
+
+// assignBecause như assign với lý do reason; người làm là Chủ shop nên có hiệu lực ngay (CTV-8).
 func (e *flowEnv) assignBecause(reason string, orderID uuid.UUID, to *uuid.UUID, version int64, override bool) func(tx pgx.Tx) error {
 	return func(tx pgx.Tx) error {
-		_, err := e.w.SetOrderAttribution(e.t.Context(), tx, orderID, to, version, reason, override, e.sb, t0.AddDate(0, 0, 3))
+		_, err := e.w.SetOrderAttribution(e.t.Context(), tx, orderID, to, version, reason, override, asOwner(e.sb), t0.AddDate(0, 0, 3))
 		return err //nolint:wrapcheck // test
 	}
 }
@@ -454,7 +460,7 @@ func TestSetAttribution_Refused(t *testing.T) {
 
 	for _, reason := range []string{"", "123456789", "  12345678  "} {
 		e.refusedField("lý do ngắn "+reason, "reason", func(tx pgx.Tx) error {
-			_, err := e.w.SetOrderAttribution(e.t.Context(), tx, web.ID, &f.ID, 0, reason, true, e.sb, t0)
+			_, err := e.w.SetOrderAttribution(e.t.Context(), tx, web.ID, &f.ID, 0, reason, true, asOwner(e.sb), t0)
 			return err //nolint:wrapcheck // test
 		})
 	}

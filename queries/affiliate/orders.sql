@@ -7,7 +7,7 @@ SELECT pg_advisory_xact_lock(hashtextextended('affiliate.order:' || (@order_id::
 
 -- name: GetOrder :one
 SELECT id, code, seller_id, customer_id, status, channel, order_type, coalesce(ship_phone, '')::text AS ship_phone,
-       cod_amount, current_shipment_id, created_at, referral_ref
+       cod_amount, current_shipment_id, created_at, referral_ref, (deleted_at IS NOT NULL)::boolean AS deleted
 FROM ord.orders_v
 WHERE id = @id;
 
@@ -96,7 +96,8 @@ ORDER BY f.id;
 -- name: BuyerOrders :many
 -- Đơn đang xét (kể cả chưa ghi nhận) và các đơn đã ghi nhận cho CTV đặt từ @since tới đơn đang xét (cùng lúc thì theo mã
 -- đơn), cùng SĐT nhận hoặc cùng xã; bên gọi so tiếp khóa địa chỉ. goods: tiền hàng sau giảm giá, không phí giao, trừ
--- hàng khách đã trả (cùng luật ReturnedQuantities). Không tính đơn hủy, hoàn hết, trả hàng, đã xóa, bị từ chối.
+-- hàng khách đã trả (cùng luật ReturnedQuantities). Không tính đơn hủy, hoàn hết, trả hàng, đã xóa, bị từ chối. visible:
+-- đơn trong giới hạn xem của người gọi, chỉ màn xem người mua dùng; tổng luôn cộng mọi đơn.
 WITH picked AS (
     SELECT @order_id::uuid AS order_id
     UNION ALL
@@ -107,6 +108,8 @@ WITH picked AS (
       AND (a.attributed_at < @at::timestamptz OR (a.attributed_at = @at::timestamptz AND a.order_id < @order_id::uuid))
 )
 SELECT o.id, o.ship_phone, s.province_code::text AS province_code, s.ward_code::text AS ward_code, s.street::text AS street,
+       o.code, o.created_at, ord.order_visible(o.id)::bool AS visible,
+       coalesce((SELECT a.review_status FROM affiliate.affiliate_attributions AS a WHERE a.order_id = o.id), '')::text AS review_status,
        (SELECT coalesce(sum(i.net_amount - i.net_amount * least(coalesce(t.qty, 0), i.quantity) / i.quantity), 0)
         FROM ord.order_items_v AS i
         LEFT JOIN (
@@ -134,10 +137,12 @@ SELECT EXISTS (SELECT 1 FROM affiliate.commissions WHERE order_id = @order_id AN
 -- name: InsertAttribution :one
 INSERT INTO affiliate.affiliate_attributions (tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence,
                                               model, window_days, review_status, review_reason, attributed_at, rule_at,
-                                              updated_at, review_note, reviewed_by, reviewed_at)
+                                              updated_at, review_note, reviewed_by, reviewed_at, judged_key,
+                                              judged_amount)
 VALUES (current_setting('app.tenant_id')::uuid, @seller_id, @order_id, @affiliate_id, @source_type,
         sqlc.narg(click_id)::uuid, @evidence, @model, @window_days, @review_status, @review_reason, @attributed_at,
-        @rule_at, @now, @review_note, sqlc.narg(reviewed_by)::uuid, sqlc.narg(reviewed_at)::timestamptz)
+        @rule_at, @now, @review_note, sqlc.narg(reviewed_by)::uuid, sqlc.narg(reviewed_at)::timestamptz,
+        sqlc.narg(judged_key)::bytea, sqlc.narg(judged_amount)::bigint)
 RETURNING *;
 
 -- name: GetAttributionByOrder :one
@@ -147,7 +152,7 @@ SELECT * FROM affiliate.affiliate_attributions WHERE order_id = @order_id;
 SELECT * FROM affiliate.affiliate_attributions WHERE id = @id;
 
 -- name: UpdateAttribution :one
--- Người đổi ghi nhận. judged_key, judged_amount chỉ có khi bấm Cho tính: dữ kiện người đó đã xem.
+-- Người đổi ghi nhận. judged_key, judged_amount chỉ có khi bấm Cho tính hay duyệt gắn CTV: dữ kiện người đó đã xem.
 UPDATE affiliate.affiliate_attributions
 SET affiliate_id  = @affiliate_id,
     source_type   = @source_type,
@@ -256,11 +261,13 @@ FOR UPDATE;
 
 -- name: OrderApprovable :one
 -- Điều kiện duyệt của đơn: ghi nhận ổn, đơn đang Thành công (hãng có thể vừa đảo "đã giao" mà sự kiện chưa chạy tới hoa
--- hồng), không phiếu trả mở, tiền COD đã về shop (chỉ xét khi cài đặt bật).
+-- hồng), không phiếu trả mở, không có đề nghị đổi CTV đang chờ, tiền COD đã về shop (chỉ xét khi cài đặt bật).
 SELECT (a.review_status = 'ok')::bool AS review_ok,
        (o.status = 'delivered' AND o.deleted_at IS NULL)::bool AS delivered,
        EXISTS (SELECT 1 FROM ord.returns_v AS r
                WHERE r.order_id = a.order_id AND r.status IN ('requested', 'received'))::bool AS return_open,
+       EXISTS (SELECT 1 FROM affiliate.change_requests AS q
+               WHERE q.order_id = a.order_id AND q.status = 'open')::bool AS request_open,
        (o.cod_amount = 0 OR coalesce(
            (SELECT s.shop_received > 0 AND s.carrier_holding = 0 AND s.to_collect = 0
             FROM cash.shipment_cod_v AS s WHERE s.shipment_id = o.current_shipment_id), false))::bool AS cod_settled
@@ -333,7 +340,9 @@ ORDER BY a.id DESC
 LIMIT @lim::int;
 
 -- name: ScopeOrders :many
--- Đơn của hoa hồng hay ghi nhận gọi theo mã (giới hạn xem đơn, PR PQ-5). Mã uuid duy nhất nên không cần nói loại.
+-- Đơn của hoa hồng, ghi nhận hay đề nghị gọi theo mã (giới hạn xem đơn, PR PQ-5). Mã uuid duy nhất nên không cần nói loại.
 SELECT c.order_id FROM affiliate.commissions AS c WHERE c.id = @id
 UNION
-SELECT a.order_id FROM affiliate.affiliate_attributions AS a WHERE a.id = @id;
+SELECT a.order_id FROM affiliate.affiliate_attributions AS a WHERE a.id = @id
+UNION
+SELECT r.order_id FROM affiliate.change_requests AS r WHERE r.id = @id AND r.order_id IS NOT NULL;

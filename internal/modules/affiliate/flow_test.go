@@ -431,7 +431,7 @@ func TestFlow_LinkOrderDeliverReturnApprovePay(t *testing.T) { //nolint:gocognit
 		if _, _, err = e.w.SaveSettings(ctx, tx, s, v, e.sa, feb); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err = e.w.Adjust(ctx, tx, a1.ID, 200000, "thưởng KOC tháng 1 theo thỏa thuận", "adj-1", e.sa, t0.AddDate(0, 0, 20))
+		_, err = e.w.Adjust(ctx, tx, a1.ID, 200000, "thưởng KOC tháng 1 theo thỏa thuận", "adj-1", asOwner(e.sa), t0.AddDate(0, 0, 20))
 		return err //nolint:wrapcheck // test
 	})
 	var run affiliate.Run

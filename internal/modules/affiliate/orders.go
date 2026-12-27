@@ -417,7 +417,7 @@ const (
 )
 
 // ApproveDue duyệt mọi hoa hồng chờ duyệt đã qua hạn của tenant lúc now: ghi nhận không bị giữ, đơn đang Thành công, không
-// phiếu trả mở, tiền COD đã về (nếu bật). Xét lại mọi đơn sắp duyệt trước (khóa đơn rồi mới khóa CTV, như sự kiện đơn) và
+// phiếu trả mở, không đề nghị đổi CTV đang chờ, tiền COD đã về (nếu bật). Xét lại mọi đơn sắp duyệt trước (khóa đơn rồi mới khóa CTV, như sự kiện đơn) và
 // chỉ duyệt đơn vừa xét: đơn vừa sửa mà sự kiện chưa chạy vẫn không lọt. Đơn chưa đạt
 // thì bỏ qua, không đổi gì, lượt sau xét lại. Trả số đã duyệt và bỏ qua. Chương trình đóng vẫn duyệt (khoản đã hứa).
 func (w Writer) ApproveDue(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, now time.Time) (map[string]int, error) {
@@ -510,7 +510,7 @@ func approveCommission(ctx context.Context, tx pgx.Tx, s Settings, c Commission,
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) { // không có đơn: không đủ điều kiện
 			return false, fmt.Errorf("kiểm điều kiện duyệt: %w", err)
 		}
-		ok = r.ReviewOk && r.Delivered && !r.ReturnOpen && (!s.RequireCODSettled || r.CodSettled)
+		ok = r.ReviewOk && r.Delivered && !r.ReturnOpen && !r.RequestOpen && (!s.RequireCODSettled || r.CodSettled)
 		okByOrder[c.OrderID] = ok
 	}
 	if !ok {
@@ -573,71 +573,61 @@ func (w Writer) ReviewAttribution(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	return w.changeAttribution(ctx, tx, fam, att.OrderID, p, a, now)
 }
 
-// SetOrderAttribution gắn hay đổi CTV của đơn orderID (nhân viên). Đơn đã giao, hủy hay hoàn thì ghi nhận đã khóa: cần
-// override (quyền affiliate.attribution.override). affiliateID nil: bỏ ghi nhận.
+// SetOrderAttribution gắn, đổi hay bỏ (affiliateID nil) CTV của đơn orderID ngay. Chỉ Chủ shop gắn, đổi ngay được, qua cùng
+// đường với đề nghị (CreateRequest); người khác → ErrApprovalRequired. Bỏ CTV không cộng tiền cho ai nên không cần người thứ
+// hai. Đơn đã giao, hủy hay hoàn thì ghi nhận đã khóa: cần override (quyền affiliate.attribution.override).
 func (w Writer) SetOrderAttribution(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, affiliateID *uuid.UUID, version int64,
 	reason string, override bool, a Actor, now time.Time,
 ) (Attribution, error) {
-	note, err := reviewNote(reason, 10)
+	note, err := reviewNote(reason, requestReasonMin)
 	if err != nil {
 		return Attribution{}, err
+	}
+	if affiliateID != nil {
+		if !a.Owner {
+			return Attribution{}, ErrApprovalRequired
+		}
+		if _, err := w.CreateRequest(ctx, tx, RequestInput{
+			Kind: RequestAttribution, AffiliateID: *affiliateID, OrderID: &orderID, AttributionVersion: version, Reason: note, Override: override,
+		}, a, now); err != nil {
+			return Attribution{}, err
+		}
+		return AttributionByOrder(ctx, tx, orderID)
 	}
 	q := store.New(tx)
 	fam, err := lockOrders(ctx, q, orderID)
 	if err != nil {
 		return Attribution{}, err
 	}
-	o, err := q.GetOrder(ctx, orderID)
-	if err := found(err, ErrNotFound, "đọc đơn"); err != nil {
+	if _, err := changeableOrder(ctx, q, orderID, override); err != nil {
 		return Attribution{}, err
 	}
-	if o.Channel != "web" && o.OrderType != "exchange" {
-		return Attribution{}, ErrInvalidTransition
-	}
-	if slices.Contains([]string{"delivered", "cancelled", "returned"}, o.Status) && !override {
-		return Attribution{}, ErrAttributionLocked
-	}
-	var to []uuid.UUID
-	if affiliateID != nil {
-		if err := assignable(ctx, q, *affiliateID); err != nil {
-			return Attribution{}, err
-		}
-		to = append(to, *affiliateID)
-	}
-	if _, err := lockAffiliates(ctx, q, fam, to...); err != nil {
+	if _, err := lockAffiliates(ctx, q, fam); err != nil {
 		return Attribution{}, err
 	}
 	att, err := q.GetAttributionByOrder(ctx, orderID)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		if affiliateID == nil {
-			return Attribution{}, ErrNotFound
-		}
-		s, _, err := LoadSettings(ctx, tx)
-		if err != nil {
-			return Attribution{}, err
-		}
-		ev, _ := json.Marshal(map[string]string{"reason": note, "by": a.StaffID.String()})
-		att, err = insertAttribution(ctx, q, store.InsertAttributionParams{
-			SellerID: o.SellerID, OrderID: o.ID, AffiliateID: *affiliateID, SourceType: SourceStaff, Evidence: ev, Model: s.Model,
-			WindowDays: int32(s.WindowDays), ReviewStatus: ReviewOK, AttributedAt: o.CreatedAt, RuleAt: o.CreatedAt, Now: now, //nolint:gosec // G115: ≤ 30
-			ReviewNote: note, ReviewedBy: staffID(a), ReviewedAt: &now,
-		})
-		if err != nil {
-			return Attribution{}, err
-		}
-		return att, w.settle(ctx, tx, a.TenantID, fam, orderID, true, now)
-	case err != nil:
-		return Attribution{}, fmt.Errorf("đọc ghi nhận: %w", err)
+	if err := found(err, ErrNotFound, "đọc ghi nhận"); err != nil {
+		return Attribution{}, err
 	}
-	p := store.UpdateAttributionParams{
+	return w.changeAttribution(ctx, tx, fam, orderID, store.UpdateAttributionParams{
 		AffiliateID: att.AffiliateID, SourceType: att.SourceType, ReviewStatus: ReviewRejected, ReviewReason: reasonManual,
 		ReviewNote: note, ID: att.ID, Version: version,
+	}, a, now)
+}
+
+// changeableOrder đọc đơn orderID mà nhân viên đổi được ghi nhận: đơn web hay đơn đổi; đã giao, hủy, hoàn thì cần override.
+func changeableOrder(ctx context.Context, q *store.Queries, orderID uuid.UUID, override bool) (store.GetOrderRow, error) {
+	o, err := q.GetOrder(ctx, orderID)
+	if err := found(err, ErrNotFound, "đọc đơn"); err != nil {
+		return o, err
 	}
-	if affiliateID != nil {
-		p.AffiliateID, p.SourceType, p.ReviewStatus, p.ReviewReason = *affiliateID, SourceStaff, ReviewOK, ""
+	if o.Channel != "web" && o.OrderType != "exchange" {
+		return o, ErrInvalidTransition
 	}
-	return w.changeAttribution(ctx, tx, fam, orderID, p, a, now)
+	if slices.Contains([]string{"delivered", "cancelled", "returned"}, o.Status) && !override {
+		return o, ErrAttributionLocked
+	}
+	return o, nil
 }
 
 // assignable báo CTV id nhận được đơn nhân viên gắn: có thật và đang hoạt động.

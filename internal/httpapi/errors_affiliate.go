@@ -38,6 +38,9 @@ const (
 	codePolicyIncomplete    = "policy_incomplete"
 	codeDuplicateIdentity   = "duplicate_identity"
 	codeCommissionPaid      = "affiliate_commission_paid"
+	codeApprovalRequired    = "approval_required"
+	codeAffiliateBuyer      = "affiliate_buyer"
+	codeRequestOpen         = "request_open"
 )
 
 // affiliateError đổi lỗi nghiệp vụ của module CTV sang mã HTTP.
@@ -76,6 +79,11 @@ func affiliateError(err error) (status int, code string, ok bool) {
 		{affiliate.ErrProfileUnverified, http.StatusConflict, codeProfileUnverified},
 		{affiliate.ErrDuplicateIdentity, http.StatusConflict, codeDuplicateIdentity},
 		{affiliate.ErrCommissionPaid, http.StatusConflict, codeCommissionPaid},
+		{affiliate.ErrApprovalRequired, http.StatusConflict, codeApprovalRequired},
+		{affiliate.ErrRequestOpen, http.StatusConflict, codeRequestOpen},
+		{affiliate.ErrNotRequester, http.StatusForbidden, codeForbidden},
+		{errForbiddenTarget, http.StatusForbidden, codeForbidden},
+		{affiliate.ErrAffiliateBuyer, http.StatusUnprocessableEntity, codeAffiliateBuyer},
 		{affiliate.ErrPeriodNotEnded, http.StatusUnprocessableEntity, codePeriodNotEnded},
 		{affiliate.ErrBalanceOpen, http.StatusUnprocessableEntity, codeBalanceOpen},
 		{affiliate.ErrClickTooOld, http.StatusUnprocessableEntity, codeClickTooOld},

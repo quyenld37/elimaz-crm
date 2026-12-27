@@ -82,6 +82,9 @@ import type {
   AttachProductImageData,
   AttachProductImageErrors,
   AttachProductImageResponses,
+  CancelAffiliateChangeRequestData,
+  CancelAffiliateChangeRequestErrors,
+  CancelAffiliateChangeRequestResponses,
   CancelAffiliatePayoutRunData,
   CancelAffiliatePayoutRunErrors,
   CancelAffiliatePayoutRunResponses,
@@ -223,6 +226,9 @@ import type {
   CreateAffiliateAdjustmentData,
   CreateAffiliateAdjustmentErrors,
   CreateAffiliateAdjustmentResponses,
+  CreateAffiliateChangeRequestData,
+  CreateAffiliateChangeRequestErrors,
+  CreateAffiliateChangeRequestResponses,
   CreateAffiliateCommissionRuleData,
   CreateAffiliateCommissionRuleErrors,
   CreateAffiliateCommissionRuleResponses,
@@ -346,6 +352,9 @@ import type {
   CreateWebCampaignData,
   CreateWebCampaignErrors,
   CreateWebCampaignResponses,
+  DecideAffiliateChangeRequestData,
+  DecideAffiliateChangeRequestErrors,
+  DecideAffiliateChangeRequestResponses,
   DecideLaunchRunData,
   DecideLaunchRunErrors,
   DecideLaunchRunResponses,
@@ -439,6 +448,9 @@ import type {
   GetAddressFeeEstimateData,
   GetAddressFeeEstimateErrors,
   GetAddressFeeEstimateResponses,
+  GetAffiliateAttributionBuyerData,
+  GetAffiliateAttributionBuyerErrors,
+  GetAffiliateAttributionBuyerResponses,
   GetAffiliateCommissionData,
   GetAffiliateCommissionErrors,
   GetAffiliateCommissionResponses,
@@ -756,6 +768,9 @@ import type {
   ListAffiliateAttributionsData,
   ListAffiliateAttributionsErrors,
   ListAffiliateAttributionsResponses,
+  ListAffiliateChangeRequestsData,
+  ListAffiliateChangeRequestsErrors,
+  ListAffiliateChangeRequestsResponses,
   ListAffiliateCommissionRulesData,
   ListAffiliateCommissionRulesErrors,
   ListAffiliateCommissionRulesResponses,
@@ -8852,6 +8867,8 @@ export const verifyAffiliatePayoutProfile = <ThrowOnError extends boolean = fals
 
 /**
  * Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do
+ *
+ * Số dương chỉ Chủ shop ghi ngay được; người khác → 409 approval_required, tạo đề nghị ở createAffiliateChangeRequest. Số âm ghi ngay.
  */
 export const createAffiliateAdjustment = <ThrowOnError extends boolean = false>(
   options: Options<CreateAffiliateAdjustmentData, ThrowOnError>,
@@ -9049,12 +9066,103 @@ export const listAffiliateAttributions = <ThrowOnError extends boolean = false>(
 
 /**
  * Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do)
+ *
+ * Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.
  */
 export const reviewAffiliateAttribution = <ThrowOnError extends boolean = false>(
   options: Options<ReviewAffiliateAttributionData, ThrowOnError>,
 ): RequestResult<ReviewAffiliateAttributionResponses, ReviewAffiliateAttributionErrors, ThrowOnError> =>
   (options.client ?? client).post<ReviewAffiliateAttributionResponses, ReviewAffiliateAttributionErrors, ThrowOnError>({
     url: "/api/v1/affiliate-attributions/{id}/review",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Các đơn của người nhận qua CTV đang được ghi nhận, để người duyệt xem trước khi cho tính
+ *
+ * total, orderCount tính mọi đơn máy đã cộng (không phí giao, trừ hàng đã trả); orders chỉ có đơn người gọi được xem, mới nhất trước, tối đa 50. Không có SĐT, địa chỉ.
+ */
+export const getAffiliateAttributionBuyer = <ThrowOnError extends boolean = false>(
+  options: Options<GetAffiliateAttributionBuyerData, ThrowOnError>,
+): RequestResult<GetAffiliateAttributionBuyerResponses, GetAffiliateAttributionBuyerErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetAffiliateAttributionBuyerResponses,
+    GetAffiliateAttributionBuyerErrors,
+    ThrowOnError
+  >({ url: "/api/v1/affiliate-attributions/buyer/{id}", ...options });
+
+/**
+ * Đề nghị gắn, đổi CTV của đơn và cộng số dư, mới nhất trước
+ *
+ * Trang sau: before là id dòng cuối trang trước. Đề nghị của đơn đã xóa hay ngoài giới hạn xem đơn không hiện.
+ */
+export const listAffiliateChangeRequests = <ThrowOnError extends boolean = false>(
+  options?: Options<ListAffiliateChangeRequestsData, ThrowOnError>,
+): RequestResult<ListAffiliateChangeRequestsResponses, ListAffiliateChangeRequestsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<
+    ListAffiliateChangeRequestsResponses,
+    ListAffiliateChangeRequestsErrors,
+    ThrowOnError
+  >({ url: "/api/v1/affiliate-change-requests", ...options });
+
+/**
+ * Đề nghị gắn, đổi CTV của đơn hay cộng số dư; chưa đổi gì cho tới khi người khác duyệt
+ *
+ * Đề nghị của Chủ shop có hiệu lực ngay, trả status approved. attribution cần affiliate.attribution.manage, adjustment cần affiliate.adjust, amount từ 1 tới 50 triệu. Người mua là CTV → 422 affiliate_buyer, kể cả với Chủ shop; đơn đang có đề nghị mở → 409 request_open; attributionVersion khác ghi nhận hiện tại → 409 version_conflict.
+ */
+export const createAffiliateChangeRequest = <ThrowOnError extends boolean = false>(
+  options: Options<CreateAffiliateChangeRequestData, ThrowOnError>,
+): RequestResult<CreateAffiliateChangeRequestResponses, CreateAffiliateChangeRequestErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    CreateAffiliateChangeRequestResponses,
+    CreateAffiliateChangeRequestErrors,
+    ThrowOnError
+  >({
+    url: "/api/v1/affiliate-change-requests",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Duyệt hay từ chối đề nghị của người khác
+ *
+ * attribution cần affiliate.attribution.release (đơn đã giao, hủy, hoàn thì duyệt cần thêm affiliate.attribution.override); adjustment cần affiliate.payout.approve. Duyệt thì kiểm lại từ đầu rồi ghi trong cùng transaction. Tự quyết đề nghị của mình → 403 self_approval; ghi nhận đã đổi từ lúc đề nghị → 409 version_conflict; CTV không còn hoạt động, đơn đã xóa hay đề nghị đã đóng → 422 invalid_transition.
+ */
+export const decideAffiliateChangeRequest = <ThrowOnError extends boolean = false>(
+  options: Options<DecideAffiliateChangeRequestData, ThrowOnError>,
+): RequestResult<DecideAffiliateChangeRequestResponses, DecideAffiliateChangeRequestErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    DecideAffiliateChangeRequestResponses,
+    DecideAffiliateChangeRequestErrors,
+    ThrowOnError
+  >({
+    url: "/api/v1/affiliate-change-requests/{id}/decide",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Hủy đề nghị đang mở; chỉ người đề nghị hay Chủ shop
+ */
+export const cancelAffiliateChangeRequest = <ThrowOnError extends boolean = false>(
+  options: Options<CancelAffiliateChangeRequestData, ThrowOnError>,
+): RequestResult<CancelAffiliateChangeRequestResponses, CancelAffiliateChangeRequestErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    CancelAffiliateChangeRequestResponses,
+    CancelAffiliateChangeRequestErrors,
+    ThrowOnError
+  >({
+    url: "/api/v1/affiliate-change-requests/{id}/cancel",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -9076,6 +9184,8 @@ export const getAffiliateOrderAttribution = <ThrowOnError extends boolean = fals
 
 /**
  * Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm affiliate.attribution.override
+ *
+ * Gắn, đổi CTV (có affiliateId) chỉ Chủ shop làm ngay được; người khác → 409 approval_required, tạo đề nghị ở createAffiliateChangeRequest. Bỏ CTV thì ai có quyền cũng làm được.
  */
 export const setAffiliateOrderAttribution = <ThrowOnError extends boolean = false>(
   options: Options<SetAffiliateOrderAttributionData, ThrowOnError>,

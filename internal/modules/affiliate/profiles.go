@@ -84,7 +84,8 @@ func last4(s string) string {
 }
 
 // PutProfile lưu hồ sơ của CTV (CTV tự nhập hay nhân viên nhập hộ). Mọi lần sửa phải duyệt lại. Tên chủ tài khoản phải
-// trùng họ tên CTV (bỏ dấu, hoa thường); khác → HolderMatches false (duyệt cần lý do).
+// trùng họ tên CTV (bỏ dấu, hoa thường); khác → HolderMatches false (duyệt cần lý do). Giữ lại nhân viên nhập, để người đó
+// không tự duyệt; CTV tự nhập (StaffID rỗng) thì không có.
 func (w Writer) PutProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, in ProfileInput, a Actor, now time.Time) (MaskedProfile, error) {
 	if w.Keys == nil {
 		return MaskedProfile{}, ErrKeysMissing
@@ -135,7 +136,7 @@ func (w Writer) PutProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID
 		TaxCodeEnc: taxEnc, TaxCodeKid: taxKid, TaxCodeLast4: last4(in.TaxCode), TaxCommitment: in.TaxCommitment,
 		BankBin: in.BankBIN, BankName: in.BankName, BankAccountEnc: acctEnc, BankAccountKid: acctKid,
 		BankAccountLast4: last4(in.BankAccount), AccountHolder: in.AccountHolder,
-		HolderMatches: textnorm.Fold(in.AccountHolder) == textnorm.Fold(f.FullName), Now: now,
+		HolderMatches: textnorm.Fold(in.AccountHolder) == textnorm.Fold(f.FullName), Now: now, EnteredBy: staffID(a),
 	})
 	if err != nil {
 		return MaskedProfile{}, fmt.Errorf("lưu hồ sơ nhận tiền: %w", err)
@@ -211,7 +212,8 @@ func (w Writer) Reveal(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, a 
 // approveNoteMin là độ dài tối thiểu (ký tự) của lý do khi tên chủ tài khoản khác tên CTV, khớp mô tả trong openapi.yaml.
 const approveNoteMin = 10
 
-// VerifyProfile ghi nhân viên đã đối chiếu hồ sơ và giữ nguyên văn lý do. Tên chủ tài khoản khác tên CTV cần lý do ít nhất
+// VerifyProfile ghi nhân viên đã đối chiếu hồ sơ và giữ nguyên văn lý do. Người nhập hồ sơ không tự duyệt, trừ Chủ shop →
+// ErrSelfApproval. Tên chủ tài khoản khác tên CTV cần lý do ít nhất
 // approveNoteMin ký tự; tên khớp thì lý do tùy chọn, có thì vẫn lưu. Lý do quá dài hay chứa số giấy tờ, số tài khoản → lỗi
 // ô reason. CCCD đang dùng ở CTV khác → *DuplicateIdentityError (checkTwins); trùng tài khoản ngân hàng thì vẫn duyệt, trả
 // SharedBank.
@@ -240,6 +242,9 @@ func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.U
 	}
 	if p.Version != version {
 		return StaffProfile{}, ErrVersionConflict
+	}
+	if p.EnteredBy != nil && *p.EnteredBy == a.StaffID && !a.Owner {
+		return StaffProfile{}, ErrSelfApproval
 	}
 	shared, err := w.checkTwins(ctx, tx, p, a.TenantID)
 	if err != nil {

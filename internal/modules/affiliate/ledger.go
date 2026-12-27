@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -110,19 +109,22 @@ func GetBalances(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID) (Balance
 
 const maxAdjustment = 50_000_000
 
-// Adjust ghi bút toán điều chỉnh amount (≠ 0, |amount| ≤ 50 triệu) vào ngăn được duyệt của CTV với lý do ≥ 10 ký tự;
-// idemKey là khóa chống trùng của yêu cầu.
+// Adjust ghi ngay bút toán điều chỉnh amount (≠ 0, |amount| ≤ 50 triệu) vào ngăn được duyệt của CTV với lý do ≥ 10 ký tự;
+// idemKey là khóa chống trùng của yêu cầu. Số dương chỉ Chủ shop ghi ngay được, qua cùng đường với đề nghị (CreateRequest);
+// người khác → ErrApprovalRequired.
 func (w Writer) Adjust(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, amount int64, reason, idemKey string, a Actor,
 	now time.Time,
 ) (uuid.UUID, error) {
-	reason = strings.TrimSpace(reason)
+	reason, err := reviewNote(reason, requestReasonMin)
 	switch {
 	case amount == 0 || amount > maxAdjustment || amount < -maxAdjustment:
 		return uuid.Nil, invalid("amount")
-	case utf8.RuneCountInString(reason) < 10 || utf8.RuneCountInString(reason) > 500:
-		return uuid.Nil, invalid("reason")
+	case err != nil:
+		return uuid.Nil, err
 	case a.StaffID == uuid.Nil || idemKey == "":
 		return uuid.Nil, invalid("actor")
+	case amount > 0 && !a.Owner:
+		return uuid.Nil, ErrApprovalRequired
 	}
 	f, err := lockAny(ctx, tx, affiliateID)
 	if err != nil {
@@ -131,14 +133,26 @@ func (w Writer) Adjust(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, am
 	if f.ErasedAt != nil {
 		return uuid.Nil, ErrInvalidTransition
 	}
-	id, _, err := post(ctx, tx, Transfer{
-		AffiliateID: affiliateID, Kind: calc.KindAdjustment, Reason: reason, Actor: a, IdempotencyKey: "adjustment:" + idemKey,
-		Legs: []Leg{{Account: calc.AccountApproved, Amount: amount}, {Account: calc.AccountAccrued, Amount: -amount}},
-	}, now)
+	var id uuid.UUID
+	if amount > 0 {
+		_, id, err = w.addApproved(ctx, tx, affiliateID, amount, reason, a, now)
+	} else {
+		id, _, err = postAdjustment(ctx, tx, affiliateID, amount, reason, "adjustment:"+idemKey, a, now)
+	}
 	if err != nil {
 		return uuid.Nil, err
 	}
 	return id, w.signal(ctx, tx, a.TenantID)
+}
+
+// postAdjustment ghi bút toán điều chỉnh amount; created false: khóa key đã dùng, không ghi gì. Số dương chỉ gọi từ một đề
+// nghị đã duyệt (requests.go).
+func postAdjustment(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, amount int64, reason, key string, a Actor, now time.Time,
+) (id uuid.UUID, created bool, err error) {
+	return post(ctx, tx, Transfer{
+		AffiliateID: affiliateID, Kind: calc.KindAdjustment, Reason: reason, Actor: a, IdempotencyKey: key,
+		Legs: []Leg{{Account: calc.AccountApproved, Amount: amount}, {Account: calc.AccountAccrued, Amount: -amount}},
+	}, now)
 }
 
 // LedgerRow là một bút toán trên màn hình.

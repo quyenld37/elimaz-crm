@@ -63,7 +63,7 @@ func notLegacyManager() []string {
 		"cash.statements.confirm", "cash.adjust", "cash.refunds.record", "cash.refunds.waive", "order.delete",
 		"reporting.launch.decide", "fulfillment.auto_dispatch.go_live", "affiliate.attribution.override",
 		"affiliate.rules.approve", "affiliate.adjust", "affiliate.payout.approve", "affiliate.payout_profile.read",
-		"affiliate.settings.manage",
+		"affiliate.settings.manage", "affiliate.attribution.release",
 	}
 }
 

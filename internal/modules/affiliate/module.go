@@ -63,6 +63,10 @@ var (
 	ErrDefaultRuleNeeded  = errors.New("affiliate: chương trình đang chạy cần quy tắc mặc định")
 	ErrProfileUnverified  = errors.New("affiliate: hồ sơ nhận tiền đã đổi, chưa duyệt lại")
 	ErrDuplicateIdentity  = errors.New("affiliate: CCCD đã dùng ở hồ sơ CTV khác")
+	ErrApprovalRequired   = errors.New("affiliate: cần người thứ hai duyệt, tạo đề nghị")
+	ErrAffiliateBuyer     = errors.New("affiliate: người mua là CTV")
+	ErrRequestOpen        = errors.New("affiliate: đơn đang có đề nghị đổi CTV")
+	ErrNotRequester       = errors.New("affiliate: không phải người đề nghị")
 	ErrCommissionPaid     = errors.New("affiliate: đơn đã chi hoa hồng")
 	ErrAmountOverflow     = calc.ErrAmountOverflow
 )
@@ -118,10 +122,12 @@ const (
 	actorSystem = "system"
 )
 
-// Actor là người làm: StaffID rỗng là hệ thống hoặc website.
+// Actor là người làm: StaffID rỗng là hệ thống hoặc website. Owner: đang ở nhóm Chủ shop, việc cộng tiền cho CTV không cần
+// người thứ hai; bên gọi chỉ điền ở các việc có luật đó, không điền là người thường.
 type Actor struct {
 	TenantID uuid.UUID
 	StaffID  uuid.UUID
+	Owner    bool
 }
 
 // Writer ghi dữ liệu CTV. Mọi phương thức chạy trong transaction có ngữ cảnh tenant của bên gọi, chạy lại được.
