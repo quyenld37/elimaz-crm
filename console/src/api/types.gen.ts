@@ -7699,6 +7699,10 @@ export type ChatPostRef = {
      * Ảnh bài đã chép về CRM (Task 501); đường dẫn 5 phút lấy bằng getAttachmentUrl của hội thoại comment trên bài
      */
     imageFileId?: string;
+    /**
+     * Link ảnh bài trên máy chủ của kênh, khi kênh không cho chép tệp về CRM (Pancake, HC-4)
+     */
+    imageUrl?: string;
 };
 
 export type PagePost = {

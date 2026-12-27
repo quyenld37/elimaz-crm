@@ -227,6 +227,7 @@ const listGroupConversations = `-- name: ListGroupConversations :many
 SELECT c.id, c.channel_account_id, c.customer_id, c.kind, c.status, c.assignee_id, c.unread_count, c.last_message_at,
        c.last_snippet, c.post_id, c.version, cu.full_name AS customer_name, p.snippet AS post_snippet,
        p.created_time AS post_created_time, p.permalink AS post_permalink, p.image_file_id AS post_image_file_id,
+       p.picture_url AS post_picture_url,
        EXISTS (SELECT 1 FROM ord.orders_v AS o
                WHERE o.conversation_id = c.id AND o.status = 'draft' AND o.deleted_at IS NULL)::boolean AS has_open_draft,
        (c.created_customer
@@ -270,6 +271,7 @@ type ListGroupConversationsRow struct {
 	PostCreatedTime  pgtype.Timestamptz
 	PostPermalink    pgtype.Text
 	PostImageFileID  pgtype.UUID
+	PostPictureUrl   pgtype.Text
 	HasOpenDraft     bool
 	NewLead          bool
 }
@@ -309,6 +311,7 @@ func (q *Queries) ListGroupConversations(ctx context.Context, arg ListGroupConve
 			&i.PostCreatedTime,
 			&i.PostPermalink,
 			&i.PostImageFileID,
+			&i.PostPictureUrl,
 			&i.HasOpenDraft,
 			&i.NewLead,
 		); err != nil {

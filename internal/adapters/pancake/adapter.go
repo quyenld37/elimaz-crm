@@ -20,7 +20,8 @@ const Key = "pancake"
 // RouteKind là loại tuyến webhook (platform.tenant_routes.kind) của một page Pancake; khóa tuyến là mã page.
 const RouteKind = "pancake_page"
 
-// Channel là adapter Pancake, hiện thực channel.MessagingAdapter cùng ProfileFetcher, MediaUploader. Dùng được từ nhiều goroutine.
+// Channel là adapter Pancake, hiện thực channel.MessagingAdapter cùng ProfileFetcher, PostFetcher, MediaUploader. Dùng được
+// từ nhiều goroutine.
 type Channel struct {
 	o      Options
 	client *Client

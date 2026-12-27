@@ -25732,14 +25732,21 @@ func (s *ChatPostRef) encodeFields(e *jx.Encoder) {
 			s.ImageFileId.Encode(e)
 		}
 	}
+	{
+		if s.ImageUrl.Set {
+			e.FieldStart("imageUrl")
+			s.ImageUrl.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfChatPostRef = [5]string{
+var jsonFieldsNameOfChatPostRef = [6]string{
 	0: "id",
 	1: "snippet",
 	2: "postedAt",
 	3: "permalink",
 	4: "imageFileId",
+	5: "imageUrl",
 }
 
 // Decode decodes ChatPostRef from json.
@@ -25802,6 +25809,16 @@ func (s *ChatPostRef) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"imageFileId\"")
+			}
+		case "imageUrl":
+			if err := func() error {
+				s.ImageUrl.Reset()
+				if err := s.ImageUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"imageUrl\"")
 			}
 		default:
 			return d.Skip()
