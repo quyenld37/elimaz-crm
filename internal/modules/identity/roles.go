@@ -514,6 +514,7 @@ func splitPermissionLabels() map[Permission][3]string {
 		"customer.detail":          {groupCustomer, "Xem chi tiết khách hàng", ""},
 		"customer.create":          {groupCustomer, "Thêm khách hàng", ""},
 		"customer.delete":          {groupCustomer, "Xóa, khôi phục khách hàng", ""},
+		"customer.phone.read":      {groupCustomer, "Hiển thị số điện thoại khách hàng", ""},
 		"report.revenue.read":      {groupPromo, "Xem báo cáo doanh thu", ""},
 		"report.order_status.read": {groupPromo, "Xem báo cáo trạng thái đơn hàng", ""},
 		"report.source.read":       {groupPromo, "Xem báo cáo theo nguồn", ""},

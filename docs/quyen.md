@@ -77,6 +77,24 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
 - **Tên vai trò cũ** (`manager`, `sale`, `warehouse`, `accountant`, `affiliate_manager`, tự định nghĩa) trong các mục trên
   là của trước PQ-3; các vai trò đó đã lưu trữ.
 
+## Che SĐT khách
+
+PQ-6, khóa `customer.phone.read`. Thiếu khóa thì mọi câu trả lời của API nhân viên chỉ có `******` và 4 số cuối (số dưới 8
+chữ số: `******`). Mã: `phoneGate`, `maskPhone` trong `internal/httpapi/phone_mask.go`.
+
+- **Che theo tên trường, mặc định là che**: trường có chữ `phone`, danh tính khách loại SĐT, ô liên hệ của góp ý. Route mới
+  có SĐT được che ngay; `TestPhoneMask_EveryReadRoute` đỏ tới khi route đó có dữ liệu thử.
+- **Không che**: SĐT của shop, nhà cung cấp, kho, cộng tác viên (`phoneExempt`, kèm lý do); chữ khách tự gõ trong tin nhắn,
+  bình luận, góp ý, ghi chú; API của website; việc nền; tệp nhãn do hãng in.
+- **Chỉ che khi trả lời**: khớp khách, tìm đơn trùng, gửi hãng vẫn dùng số đủ. Kết quả lưu theo khóa chống trùng cũng là số
+  đủ, che theo quyền của lần gọi lại.
+- **Tệp**: danh sách khách (Excel), khách sinh nhật (CSV) che cột SĐT. Tệp Excel đủ số thì người không có khóa không tải được.
+- **Tìm**: người thiếu khóa chỉ tìm được bằng đủ số hoặc đúng 4 số cuối; phần khác → 422 `query_too_short`.
+- **Ghi**: SĐT có dấu `*` → 422 `phone_masked`, với mọi người. Không gửi `phone` khi sửa đơn, sửa địa chỉ khách là giữ số cũ;
+  khi tạo đơn, máy chủ lấy số từ đơn được chỉ rồi tới khách (`order.PhoneSource`).
+- **Lúc đưa lên**: migration 0850 cấp khóa cho người đang có quyền riêng và vai trò tự định nghĩa. 14 nhóm mẫu không có sẵn:
+  người theo nhóm thấy số đã che, kể cả trên phiếu in, tới khi chủ shop tích dòng "Hiển thị số điện thoại khách hàng".
+
 ## Nhóm quyền
 
 ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
@@ -149,6 +167,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng; lịch sử mua cần thêm `order.read` |
 | `customer.create` | none | Phân quyền PQ-1 | owner, controller, director | Thêm khách hàng |
 | `customer.delete` | none | Phân quyền PQ-1 | owner | Xóa, khôi phục khách; xem danh sách khách đã xóa |
+| `customer.phone.read` | none | Phân quyền PQ-6 | owner | Xem đủ SĐT khách ở mọi API, phiếu in và tệp xuất; thiếu thì chỉ thấy 4 số cuối (xem mục "Che SĐT khách") |
 | `customer.merge` | none | M2 | owner | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | none | M2 | owner | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | none | M2 | owner | Tạo, sửa nhãn khách và quy tắc nhãn |
@@ -214,7 +233,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `report.inventory.read` | theo đích: warehouse | M6 | owner, controller, cs_lead | Xem báo cáo tồn hôm nay, tồn ngày đã qua, xuất nhập tồn của kho được giao (Task 225) |
 | `report.export` | toàn shop | M6 | owner | Xuất báo cáo bán hàng, tồn kho, danh sách sản phẩm ra Excel, tải tệp của mình (Task 225) |
 | `report.exports.manage` | toàn shop | M6 | owner | Xem, tải lần chạy và tệp xuất của mọi nhân viên, chỉ ở họ báo cáo mà người đó đọc được toàn shop: bán hàng cần `report.sales.read` toàn shop, tồn cần `report.inventory.read` toàn shop, khách cần `customer.export` (Task 225; review độc lập M6, Task 244) |
-| `customer.export` | toàn shop | M6 | owner | Xuất danh sách khách ra Excel (có SĐT; mỗi lần tạo, tải ghi nhật ký; tệp giữ 24 giờ) (Task 225) |
+| `customer.export` | toàn shop | M6 | owner | Xuất danh sách khách ra Excel (cột SĐT đủ số khi có `customer.phone.read`, không thì 4 số cuối; mỗi lần tạo, tải ghi nhật ký; tệp giữ 24 giờ) (Task 225) |
 | `catalog.launch.publish` | none | M7 | owner | Hiện hàng loạt sản phẩm nháp đủ điều kiện lên kệ, ẩn lại sản phẩm đang bán (đêm mở; Task 260, 261) |
 | `inventory.stocktake.opening` | theo đích: warehouse | M7 | owner | Tạo, đăng, kiểm lại phiên kiểm kho mở sổ của kho trống được giao (đếm thêm dùng `inventory.stocktake`; Task 260, 262) |
 | `inventory.legacy_return.create` | theo đích: warehouse | M7 | owner | Nhập hàng hoàn của đơn cũ (trước CRM) vào kho được giao bằng phiếu nhập có mã tham chiếu duy nhất, xem danh sách (Task 260, 264) |

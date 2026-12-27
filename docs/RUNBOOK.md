@@ -727,7 +727,7 @@ báo `in-doubt:<kind>` và `dead:<kind>` của M0 ở bảng trên.
 - Trả lời comment, nhắn riêng comment "không rõ": CRM tự tra Meta (`lookup`) trước khi hỏi; nhắn riêng chỉ được một lần
   mỗi comment, nên "Bỏ" mở khóa lại cho lần nhắn sau.
 - Tin **tự động** (tin chào, tự trả lời comment, tự nhắn riêng, nhắc theo dõi) không rõ đã gửi hay quá hạn 5 phút: CRM
-  tự bỏ (trạng thái "đã bỏ", lý do `auto_dropped`, lượt quy tắc `dropped`), không hỏi nhân viên, không gửi lại (04 mục
+  tự bỏ (trạng thái "đã bỏ", lý do `auto_dropped`; tin riêng không rõ là `auto_unknown` và vẫn tính là đã nhắn riêng; lượt quy tắc `dropped`), không hỏi nhân viên, không gửi lại (04 mục
   5.3). Muốn chắc khách đã nhận: xem hội thoại trên Business Suite, nhắn tay nếu cần.
 
 ### Theo dõi live bằng tay khi không tự nhận

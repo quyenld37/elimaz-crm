@@ -11,7 +11,7 @@ const TEXT_NETWORK_READ = "Mất kết nối. Kiểm tra mạng rồi bấm Th�
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // Chung (M0)
-  already_processed: "Việc này đã được xử lý rồi",
+  already_processed: "Việc này đã được xử lý rồi. Tải lại trang để xem kết quả",
   bad_origin: "Yêu cầu không đến từ trang CRM. Tải lại trang rồi thử lại",
   bad_request: "Dữ liệu gửi lên không đúng dạng. Tải lại trang rồi thử lại",
   body_too_large: "Dữ liệu gửi lên quá lớn",
@@ -103,6 +103,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   import_file_invalid: "Tệp nhập không dùng được. Tải lại tệp đúng mẫu",
   import_too_large: "Tệp nhập quá lớn hoặc quá nhiều dòng",
   invalid_phone: "Số điện thoại không hợp lệ",
+  phone_masked: "Số điện thoại đang bị che. Gõ lại đủ số, hoặc để nguyên nếu không đổi số",
   invalid_tag_rule: "Quy tắc nhãn chưa đúng. Kiểm tra lại các điều kiện",
   invalid_transition: "Đơn đang ở trạng thái không làm được việc này. Tải lại để xem trạng thái mới",
   line_discount_exceeds: "Giảm giá dòng lớn hơn thành tiền của dòng",
@@ -113,7 +114,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   needs_approval: "Đơn đang chờ duyệt giảm giá",
   order_discount_exceeds: "Giảm giá đơn lớn hơn tạm tính",
   order_locked_by_shipment: "Đơn đã gửi hãng vận chuyển, không sửa được mục này",
-  query_too_short: "Nhập thêm vài ký tự để tìm",
+  query_too_short: "Gõ thêm để tìm. Số điện thoại thì gõ đủ số hoặc 4 số cuối",
   return_not_allowed: "Đơn hoặc phiếu trả không ở trạng thái làm được việc này",
   return_qty_exceeds: "Số lượng trả vượt số còn trả được",
   qty_mismatch: "Số tốt, hỏng, thiếu của mỗi dòng phải cộng đúng bằng số trên phiếu, và đủ mọi dòng",
@@ -135,7 +136,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   exchange_credit_pending:
     "Đơn đổi chưa có phiếu cấn trừ tiền món trả. Chờ vài giây rồi gửi lại; chờ lâu mà chưa có thì tích Gửi không cấn trừ (khách trả đủ COD, tiền món trả hoàn qua Nghĩa vụ hoàn)",
   create_in_progress: "Đang gửi hãng hoặc chưa rõ hãng đã tạo vận đơn. Chờ kết quả hoặc xử lý mục Không rõ trước",
-  source_order_not_found: "Đơn gốc không còn, không sao chép được",
+  source_order_not_found: "Không lấy được thông tin từ đơn gốc: đơn không còn, của khách khác, hoặc bạn không được xem",
   order_not_deletable: "Bạn không thể xóa đơn hàng đang chuyển, thành công hoặc đã chuyển hoàn",
   order_not_shippable: "Đơn chưa ở trạng thái gửi hãng được (phải Đã xác nhận và chưa có vận đơn)",
   payment_exceeds_total: "Tổng tiền đã thu sẽ vượt tổng đơn. Kiểm lại số tiền",

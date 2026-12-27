@@ -119,9 +119,10 @@ fuzz-xlsx: ## Fuzz xlsx.Read 60 s trên byte ngẫu nhiên: không panic, không
 
 # ---- Cổng kiểm (Task 3). `make ci` là lưới cuối; CI trên máy chủ git chạy đúng lệnh này.
 # Task 4 thêm sinh mã sqlc và sqlc vet; Task 6 thêm ogen, bảng route, oasdiff.
+# oasdiff đứng đầu: chạy vài giây, nhánh cũ hơn main thì đỏ ngay chứ không đợi hết test (27/12/2026).
 .PHONY: mutation ci-tools ci build vet lint test test-part vuln catalog catalog-check jscpd test-guard hook-test gitleaks gen gen-check sqlc-vet oasdiff console-deps console-check
 
-ci: build vet lint gen-check sqlc-vet test vuln oasdiff catalog-check jscpd test-guard hook-test gitleaks console-check ## Toàn bộ cổng kiểm phần đã có
+ci: oasdiff build vet lint gen-check sqlc-vet test vuln catalog-check jscpd test-guard hook-test gitleaks console-check ## Toàn bộ cổng kiểm phần đã có
 
 gen: console-deps ## Sinh lại mã từ nguồn: sqlc (queries/ -> internal/**/internal/store), ogen, bảng route và client màn hình (openapi/openapi.yaml -> console/src/api)
 	sqlc generate

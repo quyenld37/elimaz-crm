@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// Trên máy chủ thật hôm nay (chưa có PQ-8): getMe chưa có isOwner, roleKey.
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+// Tab Nhân viên với đúng dạng trả lời của máy chủ: chế độ đăng nhập (getMe.authMode), quyền thiếu, lỗi.
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { PermissionMatrix, StaffMember } from "../../api";
+import type { Me, PermissionMatrix, StaffMember } from "../../api";
 import { meReply, renderScreens, reply } from "../../app/screenTestkit";
 import { StaffPage } from "./StaffPage";
 
@@ -31,7 +31,12 @@ const matrix: PermissionMatrix = {
   roles: [column],
 };
 
-function open(tab: string, permissions: string[], answer: (path: string, req: Request) => Response | undefined) {
+function open(
+  tab: string,
+  permissions: string[],
+  answer: (path: string, req: Request) => Response | undefined,
+  me: Partial<Me> = {},
+) {
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
@@ -39,7 +44,10 @@ function open(tab: string, permissions: string[], answer: (path: string, req: Re
       const path = new URL(req.url, "http://x").pathname.replace("/api/v1", "");
       if (path === "/me") {
         return Promise.resolve(
-          meReply(permissions.map((permission) => ({ permission, scope: { type: "all", id: "" } }))),
+          meReply(
+            permissions.map((permission) => ({ permission, scope: { type: "all", id: "" } })),
+            me,
+          ),
         );
       }
       calls.push(`${req.method} ${path}`);
@@ -51,19 +59,79 @@ function open(tab: string, permissions: string[], answer: (path: string, req: Re
   return calls;
 }
 
-it("tab Nhân viên đọc API thật; chưa có PQ-8 thì Thêm nhân viên, Đặt lại mật khẩu khóa", async () => {
-  const lists: Record<string, unknown> = {
-    "/identity/users": [member],
-    "/identity/roles": [],
-    "/inventory/warehouses": [],
+const lists = (rows: StaffMember[]): Record<string, unknown> => ({
+  "/identity/users": rows,
+  "/identity/roles": [{ key: "stock_keeper", name: "Thủ kho", status: "active" }],
+  "/inventory/warehouses": [],
+});
+const answerLists =
+  (rows: StaffMember[] = [member]) =>
+  (path: string) => {
+    const found = lists(rows)[path];
+    return found === undefined ? undefined : reply(found);
   };
-  open("nhan-vien", ["identity.users.manage"], (path) => (path in lists ? reply(lists[path]) : undefined));
+const openRowMenu = async () => {
   fireEvent.keyDown(await screen.findByRole("button", { name: "Thao tác với Người Kho" }), { key: "Enter" });
-  expect(screen.getByRole("menuitem", { name: /Đặt lại mật khẩu/ }).getAttribute("aria-disabled")).toBe("true");
-  expect(screen.getByRole("menuitem", { name: /Sửa/ }).getAttribute("aria-disabled")).toBeNull();
+};
+const locked = (name: RegExp) => screen.getByRole("menuitem", { name }).getAttribute("aria-disabled") === "true";
+const PASSWORD: Partial<Me> = { authMode: "password" };
+
+it.each([
+  ["access (getMe không có authMode)", {}, true],
+  ["password", PASSWORD, false],
+])("chế độ %s: khóa Thêm nhân viên, Đặt lại mật khẩu = %s", async (_, me, expected) => {
+  open("nhan-vien", ["identity.users.manage", "inventory.read"], answerLists(), me);
+  await openRowMenu();
+  expect(locked(/Đặt lại mật khẩu/u)).toBe(expected);
+  expect(locked(/Sửa/u)).toBe(false);
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-  fireEvent.keyDown(screen.getByRole("button", { name: /Thêm mới/ }), { key: "Enter" });
-  expect(screen.getByRole("menuitem", { name: /Thêm nhân viên/ }).getAttribute("aria-disabled")).toBe("true");
+  fireEvent.keyDown(screen.getByRole("button", { name: /Thêm mới/u }), { key: "Enter" });
+  expect(locked(/Thêm nhân viên/u)).toBe(expected);
+  expect(screen.queryByText("Dùng khi đăng nhập bằng mật khẩu") !== null).toBe(expected);
+});
+
+it("chế độ access: ?sua=moi không mở form tạo tài khoản", async () => {
+  open("nhan-vien&sua=moi", ["identity.users.manage", "inventory.read"], answerLists());
+  await screen.findByText("kho@vd.test");
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("cột Tên đăng nhập hiện username; chưa có thì gạch khi đăng nhập bằng mật khẩu", async () => {
+  const rows = [
+    { ...member, username: "kho.thu" },
+    { ...member, id: "u2", displayName: "Người Cũ", email: "cu@vd.test" },
+  ];
+  open("nhan-vien", ["identity.users.manage", "inventory.read"], answerLists(rows), PASSWORD);
+  expect(await screen.findByText("kho.thu")).toBeTruthy();
+  expect(screen.getByText("—")).toBeTruthy();
+  expect(screen.queryByText("cu@vd.test")).toBeNull();
+});
+
+it("thiếu inventory.read: không hỏi danh sách kho, bảng vẫn hiện số kho", async () => {
+  const calls = open("nhan-vien", ["identity.users.manage"], answerLists([{ ...member, warehouseIds: ["w1", "w2"] }]));
+  expect(await screen.findByText("2 kho")).toBeTruthy();
+  expect(calls).not.toContain("GET /inventory/warehouses");
+  await openRowMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name: /Sửa/u }));
+  expect(await screen.findByText(/Bạn chưa được cấp quyền xem danh sách kho. Kho đã giao giữ nguyên/u)).toBeTruthy();
+  expect(screen.queryByText(/Không chọn kho nào/u)).toBeNull();
+});
+
+it("đặt lại mật khẩu: máy chủ báo username_missing thì nói đúng câu", async () => {
+  const calls = open(
+    "nhan-vien",
+    ["identity.users.manage", "inventory.read"],
+    (path, req) =>
+      req.method === "PUT" ? reply({ error: "username_missing", request_id: "t" }, 409) : answerLists()(path),
+    PASSWORD,
+  );
+  await openRowMenu();
+  fireEvent.click(screen.getByRole("menuitem", { name: /Đặt lại mật khẩu/u }));
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.change(within(dialog).getByLabelText("Mật khẩu mới *"), { target: { value: "mat khau rat dai 2712" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Đặt lại" }));
+  expect(await within(dialog).findByText("Người này chưa có tên đăng nhập nên chưa đặt mật khẩu được")).toBeTruthy();
+  expect(calls).toContain("PUT /identity/staff/u1/password");
 });
 
 it("chỉ có quyền phân quyền: tab Phân quyền đọc danh sách rút gọn, không đọc danh sách có email", async () => {

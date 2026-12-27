@@ -356,7 +356,7 @@ func TestOrderView_Refunds(t *testing.T) {
 }
 
 // Mọi route nhận mã đơn, vận đơn, phiếu trả, yêu cầu, việc gọi lại: đối tượng của đơn ngoài phạm vi → 403 forbidden, thân
-// giống nhau; không lưu theo khóa. Tắt giới hạn thì route đọc không còn 403. Route nào phải có trong bảng:
+// giống nhau; riêng đơn gốc của createOrder → 422 source_order_not_found; không lưu theo khóa. Tắt giới hạn thì route đọc không còn 403. Route nào phải có trong bảng:
 // TestOrderRoutes_Declared.
 func TestOrderView_EveryOrderRoute(t *testing.T) {
 	t.Parallel()
@@ -380,9 +380,13 @@ func TestOrderView_EveryOrderRoute(t *testing.T) {
 	stored := e.count("SELECT count(*) FROM platform.idempotency_keys")
 	for _, rt := range tried {
 		rec := try(rt)
-		expect(t, rt.OperationID, rec, http.StatusForbidden, "forbidden")
+		status, code := http.StatusForbidden, "forbidden"
+		if rt.OperationID == "createOrder" { // đơn gốc ngoài phạm vi trả như đơn gốc không có (PQ-6)
+			status, code = http.StatusUnprocessableEntity, "source_order_not_found"
+		}
+		expect(t, rt.OperationID, rec, status, code)
 		if b := decodeJSON(t, rec); len(b) != 2 {
-			t.Errorf("%s: thân 403 có thêm trường: %v", rt.OperationID, b)
+			t.Errorf("%s: thân lỗi có thêm trường: %v", rt.OperationID, b)
 		}
 	}
 	if n := e.count("SELECT count(*) FROM platform.idempotency_keys"); n != stored {

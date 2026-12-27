@@ -198,7 +198,7 @@ func (w Writer) create(ctx context.Context, tx pgx.Tx, in CreateInput, lifecycle
 	}
 	var addr *AddressInput
 	if in.Address != nil {
-		v, err := validAddress(ctx, tx, *in.Address)
+		v, err := validAddress(ctx, tx, *in.Address, false)
 		if err != nil {
 			return Customer{}, nil, err
 		}

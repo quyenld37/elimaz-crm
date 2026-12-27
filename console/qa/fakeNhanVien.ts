@@ -1,7 +1,7 @@
 // Nhân viên giả của tab Nhân viên (hồ sơ "thuong" của dev:gia): 26 người, tên bịa. Danh sách, nhóm và kho, khóa, quyền
-// riêng trả đúng dạng và mã lỗi của máy chủ; tạo tài khoản, đặt lại mật khẩu theo plan PQ-8 (máy chủ chưa có).
+// riêng trả đúng dạng và mã lỗi của máy chủ; tạo tài khoản, đặt lại mật khẩu theo plan PQ-8.
 import type { SetStaffAccessRequest, StaffBasic, StaffMember, StaffPermissions } from "../src/api/index.ts";
-import type { NewStaff } from "../src/screens/staff/pendingApi.ts";
+import type { NewStaff } from "../src/screens/staff/staffFormRules.ts";
 import { donGia, type Viewer } from "./fakeDon.ts";
 import { orderViewOf, viewLimits } from "./fakeXemDuLieu.ts";
 import { SEED_ROWS } from "./matrixData.ts";
@@ -262,7 +262,8 @@ export function nhanVienGia(
         /^\/identity\/staff\/([^/]+)\/(access|password)$/u.exec(path));
   if (!list && !add && one === null) return undefined;
   if (!accountPerms(account, []).includes("identity.users.manage")) return fail(403, "forbidden");
-  if (list) return ok(staff().map(view));
+  // Chỉ listStaff kèm tên đăng nhập, như máy chủ.
+  if (list) return ok(staff().map((row) => ({ ...view(row), username: row.username })));
   const key = `${method} ${path} ${idem ?? ""}`;
   const seen = SEEN.get(key);
   if (seen !== undefined) return seen;

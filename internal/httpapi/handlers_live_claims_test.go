@@ -61,7 +61,7 @@ func newLiveClaimAPIEnv(t *testing.T) *liveClaimAPIEnv {
 	}{
 		liveOp:     {e.page.String(), []string{"live.operate", "conversation.read"}, true},
 		liveNoOrd:  {e.page.String(), []string{"live.operate", "conversation.read"}, false},
-		liveViewer: {e.page.String(), []string{"conversation.read"}, false},
+		liveViewer: {e.page.String(), []string{"conversation.read", "customer.phone.read"}, false},
 		liveOther:  {otherPage, []string{"live.operate", "conversation.read"}, true},
 	} {
 		id := e.staff.User(t, e.tenant, email, "active")
