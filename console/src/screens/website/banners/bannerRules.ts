@@ -2,7 +2,7 @@
 // Hiện/ẩn và lý do do máy chủ tính; ở đây chỉ dựng chữ, đổi danh sách đang sửa
 // và dựng thân HomeBanner theo loại. Máy chủ kiểm lại mọi luật (≤ 8 banner, độ dài chữ, ghim, ảnh, giờ).
 import { moveTo } from "../../../shared/uploadRules";
-import type { HomeBanner, HomeBannerHidden, HomeBannerKind, HomeBannerStatus, HomeBannerTheme } from "../../../api";
+import type { HomeBanner, HomeBannerHidden, HomeBannerKind, HomeBannerTheme } from "../../../api";
 
 export const MAX_BANNERS = 8;
 export const MAX_PINS = 3;
@@ -52,15 +52,6 @@ export const HIDDEN_TEXT: Readonly<Record<HomeBannerHidden, string>> = {
   "product-missing": "Sản phẩm liên kết không còn bán",
 };
 
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-
-/** Dòng trạng thái ở danh sách: "Đang hiện", "Đang ẩn: <lý do>"; chưa có trạng thái → rỗng. */
-export function hiddenLine(s: HomeBannerStatus | undefined): string {
-  if (s === undefined) return "";
-  if (s.shown) return "Đang hiện";
-  return s.reason === undefined ? "Đang ẩn" : `Đang ẩn: ${lowerFirst(HIDDEN_TEXT[s.reason])}`;
-}
-
 /** Banner mới của loại kind: bật; loại ảnh đích mặc định trang Ưu đãi. */
 export function newBanner(kind: HomeBannerKind, id: string): HomeBanner {
   if (kind === "image") return { id, enabled: true, kind, linkKind: "offers", alt: "" };
@@ -77,12 +68,7 @@ export function changeKind(b: HomeBanner, kind: HomeBannerKind): HomeBanner {
   };
 }
 
-/** Nhân bản: mã mới, bản sao tắt (như admin). */
-export function cloneBanner(b: HomeBanner, id: string): HomeBanner {
-  return { ...b, id, enabled: false, ...(b.productIds === undefined ? {} : { productIds: [...b.productIds] }) };
-}
-
-/** Dời banner ở vị trí i lên (-1) hay xuống (+1); ở mép thì giữ nguyên (moveTo của imageRules kẹp vị trí). */
+/** Dời banner ở vị trí i lên (-1) hay xuống (+1); ở mép thì giữ nguyên (moveTo kẹp vị trí). */
 export function moveBanner<T>(xs: readonly T[], i: number, dir: -1 | 1): T[] {
   return moveTo(xs, i, Math.max(i + dir, 0));
 }
@@ -133,6 +119,66 @@ export function sameBanners(a: readonly HomeBanner[], b: readonly HomeBanner[]):
   return JSON.stringify(toRequest(a)) === JSON.stringify(toRequest(b));
 }
 
+/** Ô bắt buộc còn thiếu, theo ô của form. Máy chủ từ chối cả danh sách khi một banner thiếu. */
+export type BannerField = "campaign" | "category" | "image" | "alt" | "link" | "window";
+export function bannerErrors(b: HomeBanner): Partial<Record<BannerField, string>> {
+  const e: Partial<Record<BannerField, string>> = {};
+  if (b.kind === "campaign" && !filled(b.campaignId)) e.campaign = "Chọn chiến dịch giảm giá";
+  if (b.kind === "category" && !filled(b.categoryId)) e.category = "Chọn danh mục";
+  if (b.kind === "image") {
+    if (!filled(b.imageDesktop)) e.image = "Tải ảnh máy tính";
+    if ((b.alt ?? "").trim() === "") e.alt = "Nhập mô tả ảnh";
+    if (b.linkKind !== "offers" && !filled(b.linkId)) e.link = "Chọn nơi bấm vào sẽ tới";
+  }
+  if (b.startsAt !== undefined && b.endsAt !== undefined && Date.parse(b.endsAt) <= Date.parse(b.startsAt))
+    e.window = "Giờ kết thúc phải sau giờ bắt đầu";
+  return e;
+}
+
+/** Bỏ trống một ô: nơi bấm tới, khung giờ, một ảnh. */
+export function clear(b: HomeBanner, what: "link" | "window" | Slot): HomeBanner {
+  const x = { ...b };
+  if (what === "link") delete x.linkId;
+  if (what === "desktop") delete x.imageDesktop;
+  if (what === "mobile") delete x.imageMobile;
+  if (what === "window") {
+    delete x.startsAt;
+    delete x.endsAt;
+  }
+  return x;
+}
+
+export const BANNER_MIN_WIDTH = 600;
+/** Kiểm ảnh ngay trên máy, trước khi tải lên. width: undefined khi trình duyệt không mở được ảnh. */
+export function checkImage(f: { type: string; size: number }, width: number | undefined): string | null {
+  if (!BANNER_ACCEPT.split(",").includes(f.type)) return "Loại ảnh không nhận, chọn JPEG, PNG hoặc WebP";
+  if (f.size > BANNER_MAX_BYTES) return "Ảnh nặng hơn 8 MB. Nén lại rồi tải lên";
+  if (width === undefined) return "Ảnh hỏng, không mở được";
+  if (width < BANNER_MIN_WIDTH)
+    return `Ảnh rộng ${String(width)} px, cần từ ${String(BANNER_MIN_WIDTH)} px. Xuất lại ảnh rồi tải lên`;
+  return null;
+}
+
+/** Chữ website tự điền khi để trống (theo website đang chạy). */
+export function autoText(b: HomeBanner, name: string | undefined): { kicker: string; title: string; cta: string } {
+  switch (b.kind) {
+    case "campaign":
+      return { kicker: "Ưu đãi có hạn", title: name ?? "Tên chiến dịch", cta: "Mua ngay" };
+    case "trending":
+      return { kicker: "Xu hướng", title: "Top bán chạy", cta: "Xem bán chạy" };
+    case "new":
+      return { kicker: "Hàng mới về", title: "Mẫu mới, mỗi tuần", cta: "Xem hàng mới" };
+    case "category":
+      return {
+        kicker: name ?? "Tên danh mục",
+        title: name ?? "Tên danh mục",
+        cta: `Xem ${(name ?? "danh mục").toLocaleLowerCase("vi")}`,
+      };
+    case "image":
+      return { kicker: "", title: b.alt ?? "", cta: "" };
+  }
+}
+
 export type Slot = "desktop" | "mobile";
 /** Khung ảnh khuyên dùng và vùng an toàn (giữa) của mỗi ô ảnh. */
 export const FRAME: Readonly<Record<Slot, { w: number; h: number; safe: number }>> = {
@@ -160,23 +206,25 @@ export interface ImageState {
 const SLOT_TEXT: Readonly<Record<Slot, string>> = { desktop: "máy tính", mobile: "điện thoại" };
 
 /**
- * Lý do nút Lưu khóa vì ảnh: ảnh đang tải, đang xử lý, bị từ chối, không còn; null khi lưu được. state(b, ô)
- * trả trạng thái ô ảnh của banner b (null khi ô trống). Chỉ banner ảnh có ảnh.
+ * Lý do nút Lưu khóa: quá 8 banner, ảnh đang tải, bị từ chối, không còn, banner thiếu ô bắt buộc; null khi lưu được.
+ * Ảnh đang xử lý vẫn lưu được: banner tự hiện khi ảnh xong. state(b, ô) trả trạng thái ô ảnh (null khi ô trống).
  */
 export function blockReason(
   bs: readonly HomeBanner[],
   state: (b: HomeBanner, slot: Slot) => ImageState | null,
 ): string | null {
+  if (bs.length > MAX_BANNERS)
+    return `Đang có ${String(bs.length)} banner, tối đa ${String(MAX_BANNERS)}. Xóa bớt rồi mới lưu được.`;
   for (const [i, b] of bs.entries()) {
-    if (b.kind !== "image") continue;
-    for (const slot of ["desktop", "mobile"] as const) {
+    for (const slot of b.kind === "image" ? (["desktop", "mobile"] as const) : []) {
       const s = state(b, slot);
       const who = `Ảnh ${SLOT_TEXT[slot]} của banner ${String(i + 1)}`;
       if (s?.phase === "uploading") return `${who} đang tải lên, chờ xong mới lưu được.`;
-      if (s?.phase === "processing") return `${who} đang xử lý, chờ xong mới lưu được.`;
       if (s?.phase === "rejected") return `${who} bị từ chối. Tải ảnh khác hoặc bỏ ảnh.`;
       if (s?.phase === "missing") return `${who} không còn trên máy chủ. Tải ảnh khác hoặc bỏ ảnh.`;
     }
+    const lack = Object.values(bannerErrors(b))[0];
+    if (lack !== undefined) return `Banner ${String(i + 1)} chưa đủ: ${lack}.`;
   }
   return null;
 }

@@ -76,6 +76,8 @@ export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms";
 export type { Need } from "./perms";
 /** Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu. */
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess";
+/** Ô chọn ngày bằng lịch, giá trị 2026-12-25 theo giờ Việt Nam. */
+export { DateField, dayText } from "./DateField";
 /** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range";
 export type { Range } from "./range";

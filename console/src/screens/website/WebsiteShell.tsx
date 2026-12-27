@@ -16,6 +16,7 @@ import {
 import { EmptyBlock, ErrorBlock, LoadingLines, NoAccess, PageHeader, TEXT_LATER, usePerms } from "../../shared/khung";
 import { cn } from "cn";
 import { BLOCKS, LATER, blocksOf } from "./blocks";
+import { BannerScreen } from "./banners/BannerScreen";
 import { NotLiveBar } from "./NotLiveBar";
 import type { Website, WebsiteBlock } from "./pendingApi";
 import { useWebsites } from "./useWebsites";
@@ -24,7 +25,9 @@ export interface BlockProps {
   site: Website;
 }
 /** Màn của từng mục; mục chưa có ở đây hiện có ổ khóa. */
-const SCREEN: Readonly<Partial<Record<WebsiteBlock, ComponentType<BlockProps>>>> = {};
+const SCREEN: Readonly<Partial<Record<WebsiteBlock, ComponentType<BlockProps>>>> = {
+  banners: BannerScreen,
+};
 
 const pathOf = (site: Website, block: WebsiteBlock) => `/website/${encodeURIComponent(site.code)}/${block}`;
 const labelOf = (key: WebsiteBlock) => BLOCKS.find((b) => b.key === key)?.label ?? key;

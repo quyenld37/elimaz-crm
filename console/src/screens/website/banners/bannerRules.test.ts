@@ -4,11 +4,11 @@ import type { HomeBanner, HomeBannerHidden } from "../../../api";
 import {
   HIDDEN_TEXT,
   MAX_BANNERS,
+  bannerErrors,
   blockReason,
   campaignWindow,
   changeKind,
-  cloneBanner,
-  hiddenLine,
+  checkImage,
   moveBanner,
   newBanner,
   ratioWarning,
@@ -59,15 +59,9 @@ describe("lý do ẩn", () => {
       "Sản phẩm liên kết không còn bán",
     ]);
   });
-  it("dòng danh sách: đang hiện, đang ẩn chữ thường, chưa có trạng thái", () => {
-    expect(hiddenLine({ id: ID, shown: true })).toBe("Đang hiện");
-    expect(hiddenLine({ id: ID, shown: false, reason: "scheduled" })).toBe("Đang ẩn: chưa tới giờ hiện");
-    expect(hiddenLine({ id: ID, shown: false })).toBe("Đang ẩn");
-    expect(hiddenLine(undefined)).toBe("");
-  });
 });
 
-describe("thêm, đổi loại, nhân bản, dời", () => {
+describe("thêm, đổi loại, dời", () => {
   it("banner mới: bật, màu tự động; banner ảnh: đích Ưu đãi, không màu", () => {
     expect(newBanner("campaign", ID)).toEqual({ id: ID, enabled: true, kind: "campaign", theme: "auto" });
     expect(newBanner("image", ID)).toEqual({ id: ID, enabled: true, kind: "image", linkKind: "offers", alt: "" });
@@ -87,12 +81,6 @@ describe("thêm, đổi loại, nhân bản, dời", () => {
       theme: "auto",
       startsAt: "2026-11-14T17:00:00Z",
     });
-  });
-  it("nhân bản: mã mới, tắt, chép ghim (mảng riêng)", () => {
-    const b: HomeBanner = { ...newBanner("category", ID), productIds: [C1] };
-    const c = cloneBanner(b, ID2);
-    expect(c).toEqual({ ...b, id: ID2, enabled: false });
-    expect(c.productIds).not.toBe(b.productIds);
   });
   it("dời lên/xuống, ở mép thì giữ nguyên", () => {
     const a = newBanner("new", ID);
@@ -162,6 +150,37 @@ describe("tỉ lệ ảnh", () => {
   });
 });
 
+describe("ô còn thiếu của một banner", () => {
+  it("theo loại: chiến dịch, danh mục, ảnh máy tính, mô tả, nơi tới", () => {
+    expect(bannerErrors(newBanner("new", ID))).toEqual({});
+    expect(bannerErrors(newBanner("campaign", ID))).toEqual({ campaign: "Chọn chiến dịch giảm giá" });
+    expect(bannerErrors(newBanner("category", ID))).toEqual({ category: "Chọn danh mục" });
+    expect(bannerErrors(newBanner("image", ID))).toEqual({
+      image: "Tải ảnh máy tính",
+      alt: "Nhập mô tả ảnh",
+    });
+    expect(bannerErrors(image({ linkKind: "product" }))).toEqual({ link: "Chọn nơi bấm vào sẽ tới" });
+    expect(bannerErrors(image({ alt: "   " }))).toEqual({ alt: "Nhập mô tả ảnh" });
+  });
+  it("giờ kết thúc phải sau giờ bắt đầu", () => {
+    const at = "2026-11-14T17:00:00Z";
+    expect(bannerErrors({ ...newBanner("new", ID), startsAt: at, endsAt: at })).toEqual({
+      window: "Giờ kết thúc phải sau giờ bắt đầu",
+    });
+  });
+});
+
+describe("ảnh vừa chọn trên máy", () => {
+  const f = (type: string, size: number) => ({ type, size });
+  it("sai loại, quá nặng, quá hẹp → nói rõ cỡ cần", () => {
+    expect(checkImage(f("image/gif", 10), 2368)).toBe("Loại ảnh không nhận, chọn JPEG, PNG hoặc WebP");
+    expect(checkImage(f("image/png", (8 << 20) + 1), 2368)).toBe("Ảnh nặng hơn 8 MB. Nén lại rồi tải lên");
+    expect(checkImage(f("image/png", 10), 599)).toBe("Ảnh rộng 599 px, cần từ 600 px. Xuất lại ảnh rồi tải lên");
+    expect(checkImage(f("image/png", 10), undefined)).toBe("Ảnh hỏng, không mở được");
+    expect(checkImage(f("image/png", 8 << 20), 600)).toBeNull();
+  });
+});
+
 describe("lý do khóa nút Lưu", () => {
   const st =
     (m: Record<string, ImageState>) =>
@@ -169,10 +188,8 @@ describe("lý do khóa nút Lưu", () => {
       const id = slot === "desktop" ? b.imageDesktop : b.imageMobile;
       return id === undefined ? null : (m[id] ?? { phase: "ready" });
     };
-  it("ảnh điện thoại đang xử lý → câu mockup", () => {
-    expect(blockReason([newBanner("new", ID2), image()], st({ [F2]: { phase: "processing" } }))).toBe(
-      "Ảnh điện thoại của banner 2 đang xử lý, chờ xong mới lưu được.",
-    );
+  it("ảnh đang xử lý vẫn lưu được: banner tự hiện khi ảnh xong", () => {
+    expect(blockReason([newBanner("new", ID2), image()], st({ [F2]: { phase: "processing" } }))).toBeNull();
   });
   it("đang tải lên, bị từ chối", () => {
     expect(blockReason([image()], st({ [F1]: { phase: "uploading" } }))).toBe(
@@ -185,6 +202,13 @@ describe("lý do khóa nút Lưu", () => {
   it("ảnh không còn trên máy chủ → khóa", () => {
     expect(blockReason([image()], st({ [F2]: { phase: "missing" } }))).toBe(
       "Ảnh điện thoại của banner 1 không còn trên máy chủ. Tải ảnh khác hoặc bỏ ảnh.",
+    );
+  });
+  it("quá 8 banner, hay banner còn thiếu ô bắt buộc → nói rõ banner nào", () => {
+    const nine = Array.from({ length: 9 }, (_, i) => newBanner("new", `${ID}${String(i)}`));
+    expect(blockReason(nine, st({}))).toBe("Đang có 9 banner, tối đa 8. Xóa bớt rồi mới lưu được.");
+    expect(blockReason([newBanner("new", ID2), newBanner("campaign", ID)], st({}))).toBe(
+      "Banner 2 chưa đủ: Chọn chiến dịch giảm giá.",
     );
   });
   it("ảnh sẵn sàng → không khóa; banner không phải ảnh bỏ qua trường ảnh", () => {

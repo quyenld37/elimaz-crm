@@ -20,8 +20,8 @@ Trạng thái: **chủ shop đã duyệt bản 2 ngày 27/12/2026.** Thay bản 
 
 ## Tiến độ
 
-- [ ] 1. Menu, danh sách website, khung một website
-- [ ] 2. Banner trang chủ
+- [x] 1. Menu, danh sách website, khung một website
+- [x] 2. Banner trang chủ
 - [ ] 3. Bộ phối
 - [ ] 4. Hãng giao trên website
 - [ ] 5. Nhận đơn từ website
