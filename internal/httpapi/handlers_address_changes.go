@@ -33,7 +33,7 @@ func (h *handler) RequestAddressChange(ctx context.Context, req *gen.RequestAddr
 	in := fulfillment.AddressChangeInput{
 		Address: order.ShipAddress{
 			Name: a.Name, Phone: logging.Phone(a.Phone), Line: logging.Address(a.Line), ProvinceCode: a.ProvinceCode,
-			WardCode: a.WardCode,
+			WardCode: a.WardCode, OldWardCode: a.OldWardCode.Or(""),
 		},
 		Note: req.Note.Or(""),
 	}

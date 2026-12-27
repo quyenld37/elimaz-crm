@@ -51,9 +51,9 @@ func (q *Queries) GetAddressOwner(ctx context.Context, id uuid.UUID) (uuid.UUID,
 const insertAddress = `-- name: InsertAddress :one
 
 INSERT INTO customer.customer_addresses (tenant_id, customer_id, recipient_name, phone, province_code, ward_code,
-                                         street, is_default, created_at, updated_at)
+                                         street, old_ward_code, is_default, created_at, updated_at)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3,
-        $4, $5, $6, $7, $8, $8)
+        $4, $5, $6, $7, $8, $9, $9)
 RETURNING id, version
 `
 
@@ -64,6 +64,7 @@ type InsertAddressParams struct {
 	ProvinceCode  string
 	WardCode      string
 	Street        string
+	OldWardCode   string
 	IsDefault     bool
 	Now           time.Time
 }
@@ -83,6 +84,7 @@ func (q *Queries) InsertAddress(ctx context.Context, arg InsertAddressParams) (I
 		arg.ProvinceCode,
 		arg.WardCode,
 		arg.Street,
+		arg.OldWardCode,
 		arg.IsDefault,
 		arg.Now,
 	)
@@ -93,27 +95,39 @@ func (q *Queries) InsertAddress(ctx context.Context, arg InsertAddressParams) (I
 
 const listGroupAddresses = `-- name: ListGroupAddresses :many
 SELECT a.id, a.customer_id, a.recipient_name, a.phone, a.province_code, a.ward_code, a.street, a.is_default, a.version,
-       coalesce(p.name, '') AS province_name, coalesce(w.name, '') AS ward_name
+       coalesce(p.name, '') AS province_name, coalesce(w.name, '') AS ward_name,
+       coalesce(ow.code, '') AS old_ward_code, coalesce(ow.name, '') AS old_ward_name,
+       coalesce(od.code, '') AS old_district_code, coalesce(od.name, '') AS old_district_name,
+       coalesce(op.code, '') AS old_province_code, coalesce(op.name, '') AS old_province_name
 FROM customer.customer_addresses a
 LEFT JOIN customer.admin_units p ON p.code = a.province_code
 LEFT JOIN customer.admin_units w ON w.code = a.ward_code
+LEFT JOIN customer.old_admin_units ow ON ow.code = a.old_ward_code
+LEFT JOIN customer.old_admin_units od ON od.code = ow.parent_code
+LEFT JOIN customer.old_admin_units op ON op.code = od.parent_code
 WHERE a.customer_id = ANY ($1::uuid[])
   AND a.deleted_at IS NULL
 ORDER BY a.is_default DESC, a.created_at, a.id
 `
 
 type ListGroupAddressesRow struct {
-	ID            uuid.UUID
-	CustomerID    uuid.UUID
-	RecipientName string
-	Phone         string
-	ProvinceCode  string
-	WardCode      string
-	Street        string
-	IsDefault     bool
-	Version       int64
-	ProvinceName  string
-	WardName      string
+	ID              uuid.UUID
+	CustomerID      uuid.UUID
+	RecipientName   string
+	Phone           string
+	ProvinceCode    string
+	WardCode        string
+	Street          string
+	IsDefault       bool
+	Version         int64
+	ProvinceName    string
+	WardName        string
+	OldWardCode     string
+	OldWardName     string
+	OldDistrictCode string
+	OldDistrictName string
+	OldProvinceCode string
+	OldProvinceName string
 }
 
 func (q *Queries) ListGroupAddresses(ctx context.Context, customerIds []uuid.UUID) ([]ListGroupAddressesRow, error) {
@@ -137,6 +151,12 @@ func (q *Queries) ListGroupAddresses(ctx context.Context, customerIds []uuid.UUI
 			&i.Version,
 			&i.ProvinceName,
 			&i.WardName,
+			&i.OldWardCode,
+			&i.OldWardName,
+			&i.OldDistrictCode,
+			&i.OldDistrictName,
+			&i.OldProvinceCode,
+			&i.OldProvinceName,
 		); err != nil {
 			return nil, err
 		}
@@ -181,7 +201,7 @@ func (q *Queries) ListRootMembers(ctx context.Context, rootIds []uuid.UUID) ([]L
 }
 
 const lockAddress = `-- name: LockAddress :one
-SELECT recipient_name, phone, province_code, ward_code, street, is_default, version
+SELECT recipient_name, phone, province_code, ward_code, street, old_ward_code, is_default, version
 FROM customer.customer_addresses
 WHERE id = $1
   AND deleted_at IS NULL
@@ -194,6 +214,7 @@ type LockAddressRow struct {
 	ProvinceCode  string
 	WardCode      string
 	Street        string
+	OldWardCode   string
 	IsDefault     bool
 	Version       int64
 }
@@ -207,6 +228,7 @@ func (q *Queries) LockAddress(ctx context.Context, id uuid.UUID) (LockAddressRow
 		&i.ProvinceCode,
 		&i.WardCode,
 		&i.Street,
+		&i.OldWardCode,
 		&i.IsDefault,
 		&i.Version,
 	)
@@ -243,11 +265,12 @@ SET recipient_name = $1,
     province_code  = $3,
     ward_code      = $4,
     street         = $5,
-    is_default     = $6,
-    updated_at     = $7,
+    old_ward_code  = $6,
+    is_default     = $7,
+    updated_at     = $8,
     version        = version + 1
-WHERE id = $8
-  AND version = $9
+WHERE id = $9
+  AND version = $10
   AND deleted_at IS NULL
 RETURNING version
 `
@@ -258,6 +281,7 @@ type UpdateAddressParams struct {
 	ProvinceCode  string
 	WardCode      string
 	Street        string
+	OldWardCode   string
 	IsDefault     bool
 	Now           time.Time
 	ID            uuid.UUID
@@ -271,6 +295,7 @@ func (q *Queries) UpdateAddress(ctx context.Context, arg UpdateAddressParams) (i
 		arg.ProvinceCode,
 		arg.WardCode,
 		arg.Street,
+		arg.OldWardCode,
 		arg.IsDefault,
 		arg.Now,
 		arg.ID,

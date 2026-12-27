@@ -365,6 +365,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/messages/{id}/resend", OperationID: "resendMessage", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/messages/{id}/revisions", OperationID: "listMessageRevisions", Permission: "conversation.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/messages/{id}/unhide", OperationID: "unhideComment", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/old-admin-units", OperationID: "listOldAdminUnits", Authenticated: true, Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/order-duplicate-check", OperationID: "checkOrderDuplicates", Permission: "order.create", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/order-duplicates", OperationID: "listOrderDuplicates", Permission: "order.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve", OperationID: "resolveOrderDuplicate", Permission: "order.duplicates.resolve", Write: true, IdempotencyMode: "required", Auth: "access"},

@@ -288,13 +288,14 @@ func (s *AddVariantRequest) SetCostPrice(val OptMoney) {
 
 // Ref: #/components/schemas/Address
 type Address struct {
-	Name         string    `json:"name"`
-	Phone        string    `json:"phone"`
-	Line         string    `json:"line"`
-	ProvinceCode OptString `json:"provinceCode"`
-	ProvinceName OptString `json:"provinceName"`
-	WardCode     OptString `json:"wardCode"`
-	WardName     OptString `json:"wardName"`
+	Name         string     `json:"name"`
+	Phone        string     `json:"phone"`
+	Line         string     `json:"line"`
+	ProvinceCode OptString  `json:"provinceCode"`
+	ProvinceName OptString  `json:"provinceName"`
+	WardCode     OptString  `json:"wardCode"`
+	WardName     OptString  `json:"wardName"`
+	OldArea      OptOldArea `json:"oldArea"`
 }
 
 // GetName returns the value of Name.
@@ -332,6 +333,11 @@ func (s *Address) GetWardName() OptString {
 	return s.WardName
 }
 
+// GetOldArea returns the value of OldArea.
+func (s *Address) GetOldArea() OptOldArea {
+	return s.OldArea
+}
+
 // SetName sets the value of Name.
 func (s *Address) SetName(val string) {
 	s.Name = val
@@ -365,6 +371,11 @@ func (s *Address) SetWardCode(val OptString) {
 // SetWardName sets the value of WardName.
 func (s *Address) SetWardName(val OptString) {
 	s.WardName = val
+}
+
+// SetOldArea sets the value of OldArea.
+func (s *Address) SetOldArea(val OptOldArea) {
+	s.OldArea = val
 }
 
 // Yêu cầu đổi địa chỉ (không trả lại địa chỉ).
@@ -679,6 +690,10 @@ type AddressInput struct {
 	Line         string     `json:"line"`
 	ProvinceCode string     `json:"provinceCode"`
 	WardCode     string     `json:"wardCode"`
+	// Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải
+	// đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ
+	// cũ.
+	OldWardCode OptString `json:"oldWardCode"`
 }
 
 // GetName returns the value of Name.
@@ -706,6 +721,11 @@ func (s *AddressInput) GetWardCode() string {
 	return s.WardCode
 }
 
+// GetOldWardCode returns the value of OldWardCode.
+func (s *AddressInput) GetOldWardCode() OptString {
+	return s.OldWardCode
+}
+
 // SetName sets the value of Name.
 func (s *AddressInput) SetName(val string) {
 	s.Name = val
@@ -729,6 +749,11 @@ func (s *AddressInput) SetProvinceCode(val string) {
 // SetWardCode sets the value of WardCode.
 func (s *AddressInput) SetWardCode(val string) {
 	s.WardCode = val
+}
+
+// SetOldWardCode sets the value of OldWardCode.
+func (s *AddressInput) SetOldWardCode(val OptString) {
+	s.OldWardCode = val
 }
 
 // Ref: #/components/schemas/AdjustmentRequest
@@ -23544,6 +23569,7 @@ func (*ErrorStatusCode) listMessageRevisionsRes()           {}
 func (*ErrorStatusCode) listMessagesRes()                   {}
 func (*ErrorStatusCode) listMyRemindersRes()                {}
 func (*ErrorStatusCode) listMySessionsRes()                 {}
+func (*ErrorStatusCode) listOldAdminUnitsRes()              {}
 func (*ErrorStatusCode) listOpeningStocktakesRes()          {}
 func (*ErrorStatusCode) listOrderDuplicatesRes()            {}
 func (*ErrorStatusCode) listOrderPaymentsRes()              {}
@@ -34500,6 +34526,54 @@ func (s *MessageSendStatus) UnmarshalText(data []byte) error {
 
 type Money int64
 
+// Ref: #/components/schemas/NewArea
+type NewArea struct {
+	ProvinceCode string `json:"provinceCode"`
+	ProvinceName string `json:"provinceName"`
+	WardCode     string `json:"wardCode"`
+	WardName     string `json:"wardName"`
+}
+
+// GetProvinceCode returns the value of ProvinceCode.
+func (s *NewArea) GetProvinceCode() string {
+	return s.ProvinceCode
+}
+
+// GetProvinceName returns the value of ProvinceName.
+func (s *NewArea) GetProvinceName() string {
+	return s.ProvinceName
+}
+
+// GetWardCode returns the value of WardCode.
+func (s *NewArea) GetWardCode() string {
+	return s.WardCode
+}
+
+// GetWardName returns the value of WardName.
+func (s *NewArea) GetWardName() string {
+	return s.WardName
+}
+
+// SetProvinceCode sets the value of ProvinceCode.
+func (s *NewArea) SetProvinceCode(val string) {
+	s.ProvinceCode = val
+}
+
+// SetProvinceName sets the value of ProvinceName.
+func (s *NewArea) SetProvinceName(val string) {
+	s.ProvinceName = val
+}
+
+// SetWardCode sets the value of WardCode.
+func (s *NewArea) SetWardCode(val string) {
+	s.WardCode = val
+}
+
+// SetWardName sets the value of WardName.
+func (s *NewArea) SetWardName(val string) {
+	s.WardName = val
+}
+
 // NewNilDate returns new NilDate with value set to v.
 func NewNilDate(v time.Time) NilDate {
 	return NilDate{
@@ -34865,6 +34939,133 @@ func (s *Note) SetCreatedAt(val time.Time) {
 
 func (*Note) addCustomerNoteRes() {}
 func (*Note) addOrderNoteRes()    {}
+
+// Ref: #/components/schemas/OldAdminUnit
+type OldAdminUnit struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+	// Các xã hiện hành nhận xã cũ này (nhiều hơn một khi xã cũ bị tách); rỗng với
+	// tỉnh, quận, huyện.
+	NewAreas []NewArea `json:"newAreas"`
+}
+
+// GetCode returns the value of Code.
+func (s *OldAdminUnit) GetCode() string {
+	return s.Code
+}
+
+// GetName returns the value of Name.
+func (s *OldAdminUnit) GetName() string {
+	return s.Name
+}
+
+// GetNewAreas returns the value of NewAreas.
+func (s *OldAdminUnit) GetNewAreas() []NewArea {
+	return s.NewAreas
+}
+
+// SetCode sets the value of Code.
+func (s *OldAdminUnit) SetCode(val string) {
+	s.Code = val
+}
+
+// SetName sets the value of Name.
+func (s *OldAdminUnit) SetName(val string) {
+	s.Name = val
+}
+
+// SetNewAreas sets the value of NewAreas.
+func (s *OldAdminUnit) SetNewAreas(val []NewArea) {
+	s.NewAreas = val
+}
+
+// Ref: #/components/schemas/OldAdminUnitList
+type OldAdminUnitList struct {
+	Items []OldAdminUnit `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *OldAdminUnitList) GetItems() []OldAdminUnit {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *OldAdminUnitList) SetItems(val []OldAdminUnit) {
+	s.Items = val
+}
+
+func (*OldAdminUnitList) listOldAdminUnitsRes() {}
+
+// Nơi theo địa giới trước 01/07/2025 mà khách đọc.
+// Ref: #/components/schemas/OldArea
+type OldArea struct {
+	WardCode     string `json:"wardCode"`
+	WardName     string `json:"wardName"`
+	DistrictCode string `json:"districtCode"`
+	DistrictName string `json:"districtName"`
+	ProvinceCode string `json:"provinceCode"`
+	ProvinceName string `json:"provinceName"`
+}
+
+// GetWardCode returns the value of WardCode.
+func (s *OldArea) GetWardCode() string {
+	return s.WardCode
+}
+
+// GetWardName returns the value of WardName.
+func (s *OldArea) GetWardName() string {
+	return s.WardName
+}
+
+// GetDistrictCode returns the value of DistrictCode.
+func (s *OldArea) GetDistrictCode() string {
+	return s.DistrictCode
+}
+
+// GetDistrictName returns the value of DistrictName.
+func (s *OldArea) GetDistrictName() string {
+	return s.DistrictName
+}
+
+// GetProvinceCode returns the value of ProvinceCode.
+func (s *OldArea) GetProvinceCode() string {
+	return s.ProvinceCode
+}
+
+// GetProvinceName returns the value of ProvinceName.
+func (s *OldArea) GetProvinceName() string {
+	return s.ProvinceName
+}
+
+// SetWardCode sets the value of WardCode.
+func (s *OldArea) SetWardCode(val string) {
+	s.WardCode = val
+}
+
+// SetWardName sets the value of WardName.
+func (s *OldArea) SetWardName(val string) {
+	s.WardName = val
+}
+
+// SetDistrictCode sets the value of DistrictCode.
+func (s *OldArea) SetDistrictCode(val string) {
+	s.DistrictCode = val
+}
+
+// SetDistrictName sets the value of DistrictName.
+func (s *OldArea) SetDistrictName(val string) {
+	s.DistrictName = val
+}
+
+// SetProvinceCode sets the value of ProvinceCode.
+func (s *OldArea) SetProvinceCode(val string) {
+	s.ProvinceCode = val
+}
+
+// SetProvinceName sets the value of ProvinceName.
+func (s *OldArea) SetProvinceName(val string) {
+	s.ProvinceName = val
+}
 
 // Ref: #/components/schemas/OpeningCheckResult
 type OpeningCheckResult struct {
@@ -40260,6 +40461,52 @@ func (o OptNilUpdateProductRequestMeasureCm) Get() (v UpdateProductRequestMeasur
 
 // Or returns value if set, or given parameter if does not.
 func (o OptNilUpdateProductRequestMeasureCm) Or(d UpdateProductRequestMeasureCm) UpdateProductRequestMeasureCm {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptOldArea returns new OptOldArea with value set to v.
+func NewOptOldArea(v OldArea) OptOldArea {
+	return OptOldArea{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOldArea is optional OldArea.
+type OptOldArea struct {
+	Value OldArea
+	Set   bool
+}
+
+// IsSet returns true if OptOldArea was set.
+func (o OptOldArea) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOldArea) Reset() {
+	var v OldArea
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOldArea) SetTo(v OldArea) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOldArea) Get() (v OldArea, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOldArea) Or(d OldArea) OldArea {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -63469,6 +63716,10 @@ type ShipAddress struct {
 	ProvinceCode OptString `json:"provinceCode"`
 	// Mã xã/phường; M2 thêm.
 	WardCode OptString `json:"wardCode"`
+	// Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải
+	// đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ
+	// cũ.
+	OldWardCode OptString `json:"oldWardCode"`
 }
 
 // GetName returns the value of Name.
@@ -63496,6 +63747,11 @@ func (s *ShipAddress) GetWardCode() OptString {
 	return s.WardCode
 }
 
+// GetOldWardCode returns the value of OldWardCode.
+func (s *ShipAddress) GetOldWardCode() OptString {
+	return s.OldWardCode
+}
+
 // SetName sets the value of Name.
 func (s *ShipAddress) SetName(val string) {
 	s.Name = val
@@ -63519,6 +63775,11 @@ func (s *ShipAddress) SetProvinceCode(val OptString) {
 // SetWardCode sets the value of WardCode.
 func (s *ShipAddress) SetWardCode(val OptString) {
 	s.WardCode = val
+}
+
+// SetOldWardCode sets the value of OldWardCode.
+func (s *ShipAddress) SetOldWardCode(val OptString) {
+	s.OldWardCode = val
 }
 
 // Ref: #/components/schemas/Shipment

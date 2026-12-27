@@ -244,7 +244,7 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 func shipAddressIn(a gen.ShipAddress) *order.ShipAddress {
 	return &order.ShipAddress{
 		Name: a.Name, Phone: logging.Phone(a.Phone), Line: logging.Address(a.Line),
-		ProvinceCode: a.ProvinceCode.Or(""), WardCode: a.WardCode.Or(""),
+		ProvinceCode: a.ProvinceCode.Or(""), WardCode: a.WardCode.Or(""), OldWardCode: a.OldWardCode.Or(""),
 	}
 }
 
@@ -324,6 +324,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var suggested *order.ShipAddress
 	var names map[uuid.UUID]string
 	var units map[string]string
+	var old map[string]customer.OldArea
 	var thumbs map[uuid.UUID]catalog.Image
 	var weights map[uuid.UUID]int64
 	maySuggest := identity.Can(u, "customer.detail", nil) && identity.Can(u, "order.update", nil)
@@ -344,6 +345,9 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		if units, err = order.AdminUnitNames(ctx, tx, addrs...); err != nil {
 			return err //nolint:wrapcheck // order đã bọc
 		}
+		if old, err = oldAreasOf(ctx, tx, addrs, func(a order.ShipAddress) order.ShipAddress { return a }); err != nil {
+			return err
+		}
 		names, err = actorNamesOf(ctx, tx, []*uuid.UUID{d.CareBy, d.CreatedBy}, func(p *uuid.UUID) *uuid.UUID { return p })
 		if err != nil {
 			return err
@@ -359,7 +363,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	}
 	out := orderDetailOut(d, names, thumbs, weights, h.now())
 	named := func(a order.ShipAddress) gen.OptAddress {
-		return gen.NewOptAddress(shipAddressOut(a, units[a.ProvinceCode], units[a.WardCode]))
+		return gen.NewOptAddress(shipAddressOut(a, units[a.ProvinceCode], units[a.WardCode], old[a.OldWardCode]))
 	}
 	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
@@ -406,7 +410,7 @@ func orderOut(o order.Order) *gen.Order {
 		LineDiscountTotal: gen.NewOptMoney(gen.Money(o.LineDiscountTotal)), OrderDiscount: gen.NewOptMoney(gen.Money(o.OrderDiscount)),
 		CouponDiscount: gen.NewOptMoney(gen.Money(o.CouponDiscount)), DiscountTotal: gen.NewOptMoney(gen.Money(o.DiscountTotal)),
 		PrepaidTotal: gen.NewOptMoney(gen.Money(o.PrepaidTotal)), DuplicateSuspect: gen.NewOptBool(o.DuplicateSuspect),
-		ShipAddress: gen.NewOptAddress(shipAddressOut(o.ShipAddress, "", "")),
+		ShipAddress: gen.NewOptAddress(shipAddressOut(o.ShipAddress, "", "", customer.OldArea{})),
 	}
 	if o.PendingReason != "" {
 		out.PendingReason = gen.NewOptPendingReason(gen.PendingReason(o.PendingReason))

@@ -730,6 +730,10 @@ export type ShipAddress = {
      * Mã xã/phường; M2 thêm
      */
     wardCode?: string;
+    /**
+     * Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+     */
+    oldWardCode?: string;
 };
 
 export type Order = {
@@ -3596,6 +3600,10 @@ export type AddressInput = {
     line: string;
     provinceCode: string;
     wardCode: string;
+    /**
+     * Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+     */
+    oldWardCode?: string;
 };
 
 export type Address = {
@@ -3606,6 +3614,7 @@ export type Address = {
     provinceName?: string;
     wardCode?: string;
     wardName?: string;
+    oldArea?: OldArea;
 };
 
 /**
@@ -3879,6 +3888,38 @@ export type AdminUnit = {
 
 export type AdminUnitList = {
     items: Array<AdminUnit>;
+};
+
+export type OldAdminUnitList = {
+    items: Array<OldAdminUnit>;
+};
+
+export type OldAdminUnit = {
+    code: string;
+    name: string;
+    /**
+     * Các xã hiện hành nhận xã cũ này (nhiều hơn một khi xã cũ bị tách); rỗng với tỉnh, quận, huyện
+     */
+    newAreas: Array<NewArea>;
+};
+
+export type NewArea = {
+    provinceCode: string;
+    provinceName: string;
+    wardCode: string;
+    wardName: string;
+};
+
+/**
+ * Nơi theo địa giới trước 01/07/2025 mà khách đọc
+ */
+export type OldArea = {
+    wardCode: string;
+    wardName: string;
+    districtCode: string;
+    districtName: string;
+    provinceCode: string;
+    provinceName: string;
 };
 
 export type MergeCandidate = {
@@ -14874,6 +14915,36 @@ export type ListAdminUnitsResponses = {
 };
 
 export type ListAdminUnitsResponse = ListAdminUnitsResponses[keyof ListAdminUnitsResponses];
+
+export type ListOldAdminUnitsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Mã tỉnh cũ hay mã quận, huyện cũ
+         */
+        parent?: string;
+    };
+    url: '/api/v1/old-admin-units';
+};
+
+export type ListOldAdminUnitsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListOldAdminUnitsError = ListOldAdminUnitsErrors[keyof ListOldAdminUnitsErrors];
+
+export type ListOldAdminUnitsResponses = {
+    /**
+     * listOldAdminUnits
+     */
+    200: OldAdminUnitList;
+};
+
+export type ListOldAdminUnitsResponse = ListOldAdminUnitsResponses[keyof ListOldAdminUnitsResponses];
 
 export type ListCustomerMergeCandidatesData = {
     body?: never;
