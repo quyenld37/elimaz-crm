@@ -353,7 +353,7 @@ func (e *importEnv) checkImported() {
 		if err != nil || c3.State != promotion.StateDraft || len(c3.TargetIDs) != 1 {
 			t.Errorf("chiến dịch theo danh mục = %+v %v", c3, err)
 		}
-		site := siteOfTx(t, tx)
+		site := siteOfTx(ctx, t, tx)
 		bs, err := content.GetBanners(ctx, tx, site)
 		if err != nil || len(bs.Banners) != 4 || bs.Banners[3].Kind != content.KindImage ||
 			bs.Banners[3].ImageDesktop == uuid.Nil || bs.Banners[3].ImageMobile == uuid.Nil || bs.Banners[0].Theme != "red" {
@@ -376,9 +376,9 @@ func (e *importEnv) checkImported() {
 }
 
 // siteOfTx trả mã website mặc định của tenant của tx.
-func siteOfTx(t *testing.T, tx pgx.Tx) uuid.UUID {
+func siteOfTx(ctx context.Context, t *testing.T, tx pgx.Tx) uuid.UUID {
 	t.Helper()
-	w, err := websites.Default(t.Context(), tx)
+	w, err := websites.Default(ctx, tx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +409,7 @@ func (e *importEnv) checkImportedSettings(ctx context.Context, tx pgx.Tx) error 
 	if err != nil || !g.Enabled || g.Amount != 50000 || g.DaysBefore != 7 || g.ValidDays != 14 || g.MinLeadDays != 30 {
 		t.Errorf("cài đặt quà = %+v %v", g, err)
 	}
-	site := siteOfTx(t, tx)
+	site := siteOfTx(ctx, t, tx)
 	wi, err := order.GetWebIntake(ctx, tx, site)
 	if err != nil || !wi.Paused || wi.Reason != "Bảo trì" {
 		t.Errorf("tạm dừng = %+v %v", wi, err)
@@ -538,7 +538,7 @@ func TestImportWebsite_CarriersNotConfiguredPreferred(t *testing.T) {
 		t.Fatalf("hãng hiện trên web = %d, mong 1", n)
 	}
 	e.app(e.tenant, func(tx pgx.Tx) error {
-		set, err := fulfillment.GetWebCarrierSettings(t.Context(), tx, siteOfTx(t, tx))
+		set, err := fulfillment.GetWebCarrierSettings(t.Context(), tx, siteOfTx(t.Context(), t, tx))
 		if err != nil || set.PreferredAccountID == nil || *set.PreferredAccountID != e.vtp {
 			t.Errorf("hãng ưu tiên = %+v %v", set, err)
 		}

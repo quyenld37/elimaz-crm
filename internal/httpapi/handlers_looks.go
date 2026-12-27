@@ -30,7 +30,7 @@ func (h *handler) GetLooks(ctx context.Context, params gen.GetLooksParams) (gen.
 		return err
 	})
 	if err != nil {
-		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
+		return nil, err
 	}
 	return out, nil
 }
@@ -63,7 +63,7 @@ func (h *handler) PreviewLooks(ctx context.Context, req *gen.PreviewLooksRequest
 		return nil
 	})
 	if err != nil {
-		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
+		return nil, err
 	}
 	return out, nil
 }
