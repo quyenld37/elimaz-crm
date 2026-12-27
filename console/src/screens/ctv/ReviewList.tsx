@@ -16,8 +16,6 @@ import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Textarea } from "@/components/ui/textarea";
 import {
   EmptyBlock,
   ErrorBlock,
@@ -40,6 +38,7 @@ import { RequestRows } from "./ChangeRequests";
 import { handledText, reasonError, reasonText } from "./commissionRules";
 import { CtvLink, OrderLink } from "./ledgerLinks";
 import type { Review } from "./useReview";
+import { Note } from "./AffiliateActions";
 
 interface Picked {
   item: Attribution;
@@ -374,22 +373,16 @@ function ReviewPopup({ item, release, onClose }: Picked & { onClose: () => void 
             <div className="text-foreground-mid">{reasonText(item.reviewReason)}</div>
           </div>
           {!release && (
-            <Field className="gap-1.5" data-invalid={tried && error !== undefined}>
-              <FieldLabel htmlFor="ctv-ly-do-khong-tinh">Lý do *</FieldLabel>
-              <Textarea
-                id="ctv-ly-do-khong-tinh"
-                rows={3}
-                maxLength={500}
-                placeholder="VD: Đã gọi khách, đơn do CTV tự đặt"
-                aria-invalid={tried && error !== undefined}
-                disabled={busy || handled !== null}
-                value={reason}
-                onChange={(e) => {
-                  setReason(e.target.value);
-                }}
-              />
-              {tried && error !== undefined && <FieldError>{error}</FieldError>}
-            </Field>
+            <Note
+              id="ctv-ly-do-khong-tinh"
+              label="Lý do *"
+              placeholder="VD: Đã gọi khách, đơn do CTV tự đặt"
+              max={500}
+              disabled={busy || handled !== null}
+              value={reason}
+              error={tried ? error : undefined}
+              onChange={setReason}
+            />
           )}
           {handled !== null ? (
             <PopupError>{handled}</PopupError>

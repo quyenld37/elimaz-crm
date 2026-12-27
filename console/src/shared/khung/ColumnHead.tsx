@@ -25,14 +25,15 @@ export function ColumnHead({
   );
 }
 
-/** Hàng ô đầu cột của bảng cho chữ đầu cột xuống dòng. `label`: chữ khác với tên cột (vd. cột menu chỉ đọc). */
+/** Hàng ô đầu cột của bảng. `wrap`: chữ đầu cột được xuống dòng. `label`: chữ khác với tên cột (vd. cột menu chỉ đọc). */
 export function columnHeads<Id extends string>(
   shown: readonly ShownColumn<Id>[],
   align: Partial<Record<Id, string>>,
   label: (col: ShownColumn<Id>) => ReactNode = (col) => col.label,
+  wrap = true,
 ) {
   return shown.map((col) => (
-    <ColumnHead key={col.id} col={col} align={cn("whitespace-normal", align[col.id])}>
+    <ColumnHead key={col.id} col={col} align={cn(wrap && "whitespace-normal", align[col.id])}>
       {label(col)}
     </ColumnHead>
   ));

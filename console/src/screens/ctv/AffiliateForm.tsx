@@ -1,12 +1,11 @@
 // Popup Thêm CTV (plan docs/plan/ctv.md việc 1) và Sửa thông tin (mở từ menu Thao tác của hồ sơ, chủ shop 25/12): cùng
 // một bộ ô.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRef, useState, type ComponentProps } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useRef, useState } from "react";
 import { Lock, Pencil, TriangleAlert, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import {
   createAffiliate,
-  getAffiliateSettings,
   updateAffiliate,
   type AffiliateDetail,
   type AffiliateInput,
@@ -18,11 +17,9 @@ import { queryKey } from "../../app/queryClient";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SelectItem } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  INPUT,
   Popup,
   PopupBody,
   PopupError,
@@ -30,11 +27,11 @@ import {
   cleanPhone,
   failToast,
   useLeaveGuard,
+  TextField,
 } from "../../shared/khung";
 import { useAct } from "./AffiliateActions";
 import {
   EMPTY_DRAFT,
-  OPEN_TIERS,
   TIER_TEXT,
   buildCreate,
   buildUpdate,
@@ -43,21 +40,8 @@ import {
   validateAffiliate,
   type AffiliateDraft,
 } from "./ctvRules";
-
-function Text({
-  id,
-  label,
-  error,
-  ...input
-}: { id: string; label: string; error?: string | undefined } & ComponentProps<typeof Input>) {
-  return (
-    <Field className="gap-1.5" data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input id={id} autoComplete="off" className={INPUT} aria-invalid={error !== undefined} {...input} />
-      {error !== undefined && <FieldError>{error}</FieldError>}
-    </Field>
-  );
-}
+import { TierSelect } from "./ctvParts";
+import { usePilotFull } from "./useCtvSettings";
 
 function Fields({
   draft,
@@ -75,7 +59,7 @@ function Fields({
 }) {
   return (
     <>
-      <Text
+      <TextField
         id="ctv-ten"
         label="Họ tên *"
         placeholder="Nhập họ tên CTV"
@@ -89,7 +73,7 @@ function Fields({
       />
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col items-start gap-1">
-          <Text
+          <TextField
             id="ctv-sdt"
             label="Số điện thoại *"
             placeholder="VD: 0912 345 678"
@@ -108,7 +92,7 @@ function Fields({
             </Button>
           )}
         </div>
-        <Text
+        <TextField
           id="ctv-email"
           label="Email"
           placeholder="VD: ten@gmail.com"
@@ -122,31 +106,18 @@ function Fields({
           }}
         />
       </div>
-      <Field className="gap-1.5">
-        <FieldLabel htmlFor="ctv-nhom">Nhóm</FieldLabel>
-        <Select
-          value={draft.tier}
-          disabled={busy}
-          onValueChange={(v) => {
-            const tier = OPEN_TIERS.find((t) => t === v);
-            if (tier !== undefined) set({ tier });
-          }}
-        >
-          <SelectTrigger id="ctv-nhom" className={`w-full ${INPUT}`}>
-            <SelectValue placeholder="Chọn nhóm" />
-          </SelectTrigger>
-          <SelectContent>
-            {OPEN_TIERS.map((t) => (
-              <SelectItem key={t} value={t}>
-                {TIER_TEXT[t]}
-              </SelectItem>
-            ))}
-            <SelectItem value="referrer" disabled>
-              {TIER_TEXT.referrer} <Lock aria-label="Đang khóa" className="size-3.5" />
-            </SelectItem>
-          </SelectContent>
-        </Select>
-      </Field>
+      <TierSelect
+        id="ctv-nhom"
+        value={draft.tier}
+        disabled={busy}
+        onChange={(tier) => {
+          set({ tier });
+        }}
+      >
+        <SelectItem value="referrer" disabled>
+          {TIER_TEXT.referrer} <Lock aria-label="Đang khóa" className="size-3.5" />
+        </SelectItem>
+      </TierSelect>
       <Field className="gap-1.5" data-invalid={errors.channels !== undefined}>
         <FieldLabel htmlFor="ctv-kenh">Kênh</FieldLabel>
         <Textarea
@@ -186,12 +157,7 @@ export function AffiliateForm({
   leave.setDirty(JSON.stringify(draft) !== JSON.stringify(EMPTY_DRAFT));
 
   // Giai đoạn thử đã đủ người: vẫn thêm được, chỉ chưa duyệt được. Không đọc được cài đặt thì thôi nhắc.
-  const settings = useQuery({
-    queryKey: queryKey("affiliate", "settings"),
-    queryFn: () => unwrap(getAffiliateSettings()),
-  }).data;
-  const full =
-    settings !== undefined && settings.mode !== "on" && (settings.activeCount ?? 0) >= settings.pilotMaxActive;
+  const full = usePilotFull();
 
   const errors = validateAffiliate(draft);
   const shown = tried ? errors : {};
@@ -236,12 +202,11 @@ export function AffiliateForm({
         }}
       >
         <PopupBody className="gap-3">
-          {full && (
+          {full !== null && (
             <Alert className="border-st-amber-line bg-st-amber-bg text-st-amber-fg">
               <TriangleAlert />
               <AlertDescription className="text-st-amber-fg">
-                Đã đủ {settings.pilotMaxActive} CTV đang hoạt động của giai đoạn thử. Vẫn thêm được, nhưng chưa duyệt
-                được người mới.
+                Đã đủ {full} CTV đang hoạt động của giai đoạn thử. Vẫn thêm được, nhưng chưa duyệt được người mới.
               </AlertDescription>
             </Alert>
           )}

@@ -1,6 +1,5 @@
 // Các dòng của danh sách khách. Máy tính: một bảng; điện thoại: mỗi khách một thẻ.
 import { addressText } from "../../shared/address";
-import type { MouseEvent } from "react";
 import { Link } from "react-router";
 import type { CustomerListItem } from "../../api";
 import { ChevronDown, Ellipsis, Filter, Pencil, Phone, Plus, Trash2 } from "lucide-react";
@@ -11,20 +10,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { TableBody, TableCell, TableRow } from "@/components/ui/table";
-import { cn } from "cn";
 import { oftenReturns } from "../../shared/CustomerBar";
 import { newOrderLink, seedOfCustomer } from "../../shared/newOrder";
 import {
-  ColumnHead,
   type Columns,
   Money,
   StatusBadge,
   displayPhone,
   formatCount,
   formatDate,
-  ColumnTable,
   PERM,
+  OpenItem,
+  OpenTable,
 } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
 import type { CustomerColumnId } from "./customerColumns";
@@ -37,12 +34,6 @@ interface Openable {
   onPurchases: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
-}
-
-/** Bấm chỗ trống của dòng là mở khách; nút, liên kết và menu (vẽ ngoài dòng) làm việc của chúng. */
-function openRow(e: MouseEvent<HTMLElement>, open: () => void) {
-  const t = e.target;
-  if (t instanceof Element && e.currentTarget.contains(t) && t.closest("a, button") === null) open();
 }
 
 const defaultAddress = (c: CustomerListItem) => {
@@ -262,53 +253,26 @@ export function DesktopTable({
     measure: Columns<CustomerColumnId>["measure"];
   }) {
   return (
-    <ColumnTable
+    <OpenTable
+      rows={rows}
+      columns={columns}
       measure={measure}
-      width={columns.total}
-      head={columns.shown.map((col) => (
-        <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
-          {col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label}
-        </ColumnHead>
-      ))}
-    >
-      <TableBody>
-        {rows.map((c) => (
-          // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
-          <TableRow
-            key={c.id}
-            className={cn(
-              "border-0 bg-card transition-none hover:bg-muted",
-              can(PERM.customerDetail) && "cursor-pointer",
-            )}
-            onClick={(e) => {
-              if (!can(PERM.customerDetail)) return;
-              openRow(e, () => {
-                onOpen(c.id);
-              });
-            }}
-          >
-            {columns.shown.map((col) => (
-              <TableCell
-                key={col.id}
-                style={col.style}
-                className={cn("border-b py-3 align-middle whitespace-normal", ALIGN[col.id], col.className)}
-              >
-                <CustomerCell
-                  id={col.id}
-                  c={c}
-                  columns={columns}
-                  can={can}
-                  onOpen={onOpen}
-                  onPurchases={onPurchases}
-                  onEdit={onEdit}
-                  onDelete={onDelete}
-                />
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </ColumnTable>
+      align={ALIGN}
+      head={(col) => (col.id === "menu" ? <span className="sr-only">{col.label}</span> : col.label)}
+      cell={(id, c) => (
+        <CustomerCell
+          id={id}
+          c={c}
+          columns={columns}
+          can={can}
+          onOpen={onOpen}
+          onPurchases={onPurchases}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      )}
+      onOpen={can(PERM.customerDetail) ? onOpen : undefined}
+    />
   );
 }
 
@@ -321,15 +285,7 @@ export function PhoneRow({
 }: RowProps & Omit<Openable, "onPurchases"> & { c: CustomerListItem }) {
   const s = c.stats;
   return (
-    <li
-      className="flex flex-col gap-1.5 p-3"
-      onClick={(e) => {
-        if (!can(PERM.customerDetail)) return;
-        openRow(e, () => {
-          onOpen(c.id);
-        });
-      }}
-    >
+    <OpenItem id={c.id} className="gap-1.5" onOpen={can(PERM.customerDetail) ? onOpen : undefined}>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <Name c={c} can={can} onOpen={onOpen} />
@@ -353,6 +309,6 @@ export function PhoneRow({
         </div>
         <Money value={s.totalSpent} className="text-base font-semibold" />
       </div>
-    </li>
+    </OpenItem>
   );
 }

@@ -27,9 +27,9 @@ import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "cn";
 import {
-  ColumnHead,
   ColumnMenu,
   ColumnTable,
+  columnHeads,
   DateField,
   EmptyBlock,
   ErrorBlock,
@@ -46,13 +46,11 @@ import {
   formatDate,
   useColumns,
   useDebounced,
-  useLeaveBlock,
-  useLeaveGuard,
   usePerms,
   type ColumnSpec,
 } from "../../../shared/khung";
-import { usePayoutSettings } from "../PayoutRunDialog";
-import { OPEN_TIERS, TIER_TEXT } from "../ctvRules";
+import { usePayoutSettings } from "../useCtvSettings";
+import { TIER_TEXT } from "../ctvRules";
 import {
   RULE_STATE_HUE,
   RULE_STATE_TEXT,
@@ -66,6 +64,8 @@ import {
   type RuleDraft,
 } from "./settingsRules";
 import { useSettingsWrite } from "./useSettingsWrite";
+import { DraftPopup, useDraftForm } from "./DraftPopup";
+import { TierSelect } from "../ctvParts";
 
 type ColumnId = "name" | "scope" | "target" | "rate" | "valid" | "state" | "version" | "actions";
 const COLUMNS: readonly ColumnSpec<ColumnId>[] = [
@@ -268,11 +268,7 @@ export function RulesTab() {
               <ColumnTable
                 measure={columns.measure}
                 width={columns.total}
-                head={columns.shown.map((col) => (
-                  <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
-                    {col.label}
-                  </ColumnHead>
-                ))}
+                head={columnHeads(columns.shown, ALIGN, undefined, false)}
               >
                 <TableBody>
                   {rows.map((r) => (
@@ -476,17 +472,11 @@ function RuleForm({
   target: string;
   onClose: () => void;
 }) {
-  const [start] = useState(() => draftOf(from));
-  const [draft, setDraft] = useState(start);
   const [ctv, setCtv] = useState<{ id: string; text: string } | null>(null);
   const [product, setProduct] = useState("");
-  const [tried, setTried] = useState(false);
   // Danh mục đã xóa vẫn có trong câu trả lời (để đọc tên ở quy tắc cũ), không cho chọn mới.
   const live = useCategories().filter((c) => c.status === "active");
   const { can } = usePerms();
-  const leave = useLeaveGuard("Quy tắc");
-  leave.setDirty(JSON.stringify(draft) !== JSON.stringify(start));
-  useLeaveBlock(leave);
   const write = useSettingsWrite(
     (key, body: CreateCommissionRuleRequest) =>
       unwrap(createAffiliateCommissionRule({ body, headers: { "Idempotency-Key": key } })),
@@ -495,24 +485,15 @@ function RuleForm({
   const busy = write.busy;
   const today = todayVN();
   const [tomorrow] = useState(() => todayVN(Date.now() + 86_400_000));
-  const errors = validateRule(draft, today);
-  const shown = tried ? errors : {};
   const fixed = from !== undefined;
-  const set = (patch: Partial<RuleDraft>) => {
-    write.reset();
-    setDraft((d) => ({ ...d, ...patch }));
-  };
-  const close = () => {
-    leave.guard(onClose);
-  };
-  const save = async () => {
-    setTried(true);
-    if (Object.keys(errors).length > 0) return;
-    if (await write.run(buildRule(draft, from?.ruleKey))) {
-      leave.setDirty(false);
-      onClose();
-    }
-  };
+  const form = useDraftForm({
+    name: "Quy tắc",
+    first: () => draftOf(from),
+    validate: (d) => validateRule(d, today),
+    onEdit: write.reset,
+    onClose,
+  });
+  const { draft, shown, set } = form;
   const { goods } = draft;
   const goodsOptions: readonly { key: Goods; text: string }[] = [
     ...(draft.scope === "affiliate" ? [{ key: "all" as const, text: "Mọi sản phẩm" }] : []),
@@ -521,241 +502,221 @@ function RuleForm({
   ];
 
   return (
-    <>
-      <Popup
-        icon={fixed ? Copy : Plus}
-        size="md"
-        title={fixed ? "Tạo phiên bản mới" : "Tạo quy tắc"}
-        text="Lưu thành nháp, duyệt rồi mới có hiệu lực"
-        busy={busy}
-        onClose={close}
-      >
-        <PopupBody className="gap-3">
-          <Field className="gap-1.5" data-invalid={shown.name !== undefined}>
-            <FieldLabel htmlFor="qt-ten">Tên *</FieldLabel>
-            <Input
-              id="qt-ten"
-              autoComplete="off"
-              className={INPUT}
-              maxLength={120}
-              placeholder="VD: Mặc định 10%"
-              disabled={busy}
-              aria-invalid={shown.name !== undefined}
-              value={draft.name}
-              onChange={(e) => {
-                set({ name: e.target.value });
-              }}
-            />
-            {shown.name !== undefined && <FieldError>{shown.name}</FieldError>}
-          </Field>
-          {fixed ? (
-            <p className="rounded-lg bg-muted px-3 py-2 break-words">
-              {SCOPE_TEXT[from.scope]} · {target}
-            </p>
-          ) : (
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="qt-pham-vi">Phạm vi *</FieldLabel>
-              <Select
-                value={draft.scope}
-                disabled={busy}
-                onValueChange={(v) => {
-                  const scope = SCOPES.find((s) => s === v);
-                  if (scope === undefined) return;
-                  setCtv(null);
-                  setProduct("");
-                  const first = scope === "affiliate" ? "all" : "product";
-                  set({ scope, affiliateId: "", goods: first, productId: "", categoryId: "" });
-                }}
-              >
-                <SelectTrigger
-                  id="qt-pham-vi"
-                  className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11"
-                >
-                  <SelectValue placeholder="Chọn phạm vi" />
-                </SelectTrigger>
-                <SelectContent>
-                  {SCOPES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {SCOPE_TEXT[s]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-          {!fixed && draft.scope === "tier" && (
-            <Field className="gap-1.5">
-              <FieldLabel htmlFor="qt-nhom">Nhóm *</FieldLabel>
-              <Select
-                value={draft.tier}
-                disabled={busy}
-                onValueChange={(v) => {
-                  const tier = OPEN_TIERS.find((t) => t === v);
-                  if (tier !== undefined) set({ tier });
-                }}
-              >
-                <SelectTrigger id="qt-nhom" className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11">
-                  <SelectValue placeholder="Chọn nhóm" />
-                </SelectTrigger>
-                <SelectContent>
-                  {OPEN_TIERS.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {TIER_TEXT[t]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          )}
-          {!fixed && draft.scope === "affiliate" && (
-            <Field className="gap-1.5" data-invalid={shown.ctv !== undefined}>
-              <FieldLabel htmlFor="qt-ctv">CTV *</FieldLabel>
-              <CtvPick
-                id="qt-ctv"
-                invalid={shown.ctv !== undefined}
-                value={ctv}
-                disabled={busy}
+    <DraftPopup
+      icon={fixed ? Copy : Plus}
+      size="md"
+      title={fixed ? "Tạo phiên bản mới" : "Tạo quy tắc"}
+      text="Lưu thành nháp, duyệt rồi mới có hiệu lực"
+      form={form}
+      busy={busy}
+      error={write.message}
+      onSave={() => void form.save(() => write.run(buildRule(draft, from?.ruleKey)))}
+    >
+      <Field className="gap-1.5" data-invalid={shown.name !== undefined}>
+        <FieldLabel htmlFor="qt-ten">Tên *</FieldLabel>
+        <Input
+          id="qt-ten"
+          autoComplete="off"
+          className={INPUT}
+          maxLength={120}
+          placeholder="VD: Mặc định 10%"
+          disabled={busy}
+          aria-invalid={shown.name !== undefined}
+          value={draft.name}
+          onChange={(e) => {
+            set({ name: e.target.value });
+          }}
+        />
+        {shown.name !== undefined && <FieldError>{shown.name}</FieldError>}
+      </Field>
+      {fixed ? (
+        <p className="rounded-lg bg-muted px-3 py-2 break-words">
+          {SCOPE_TEXT[from.scope]} · {target}
+        </p>
+      ) : (
+        <Field className="gap-1.5">
+          <FieldLabel htmlFor="qt-pham-vi">Phạm vi *</FieldLabel>
+          <Select
+            value={draft.scope}
+            disabled={busy}
+            onValueChange={(v) => {
+              const scope = SCOPES.find((s) => s === v);
+              if (scope === undefined) return;
+              setCtv(null);
+              setProduct("");
+              const first = scope === "affiliate" ? "all" : "product";
+              set({ scope, affiliateId: "", goods: first, productId: "", categoryId: "" });
+            }}
+          >
+            <SelectTrigger id="qt-pham-vi" className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11">
+              <SelectValue placeholder="Chọn phạm vi" />
+            </SelectTrigger>
+            <SelectContent>
+              {SCOPES.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {SCOPE_TEXT[s]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
+      {!fixed && draft.scope === "tier" && (
+        <TierSelect
+          id="qt-nhom"
+          label="Nhóm *"
+          className="data-[size=default]:h-9 max-md:data-[size=default]:h-11"
+          value={draft.tier}
+          disabled={busy}
+          onChange={(tier) => {
+            set({ tier });
+          }}
+        />
+      )}
+      {!fixed && draft.scope === "affiliate" && (
+        <Field className="gap-1.5" data-invalid={shown.ctv !== undefined}>
+          <FieldLabel htmlFor="qt-ctv">CTV *</FieldLabel>
+          <CtvPick
+            id="qt-ctv"
+            invalid={shown.ctv !== undefined}
+            value={ctv}
+            disabled={busy}
+            onPick={(v) => {
+              setCtv(v);
+              set({ affiliateId: v?.id ?? "" });
+            }}
+          />
+          {shown.ctv !== undefined && <FieldError>{shown.ctv}</FieldError>}
+        </Field>
+      )}
+      {!fixed && (draft.scope === "product" || draft.scope === "affiliate") && (
+        <div className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium">Áp cho sản phẩm</span>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            aria-label="Áp cho sản phẩm"
+            className="flex-wrap"
+            disabled={busy}
+            value={goods}
+            onValueChange={(v) => {
+              const next = goodsOptions.find((o) => o.key === v);
+              if (next === undefined) return;
+              setProduct("");
+              set({ goods: next.key, productId: "", categoryId: "" });
+            }}
+          >
+            {goodsOptions.map((o) => (
+              <ToggleGroupItem key={o.key} value={o.key} className="max-md:h-11">
+                {o.text}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          {!can("catalog.read") && goods !== "all" ? (
+            <p className="text-foreground-mid">Cần quyền xem sản phẩm mới chọn được.</p>
+          ) : goods === "product" ? (
+            draft.productId === "" ? (
+              <VariantSearch
+                aria-label="Sản phẩm"
+                placeholder="Tìm tên hoặc mã sản phẩm"
                 onPick={(v) => {
-                  setCtv(v);
-                  set({ affiliateId: v?.id ?? "" });
+                  setProduct(variantName(v));
+                  set({ productId: v.productId });
                 }}
               />
-              {shown.ctv !== undefined && <FieldError>{shown.ctv}</FieldError>}
-            </Field>
-          )}
-          {!fixed && (draft.scope === "product" || draft.scope === "affiliate") && (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-sm font-medium">Áp cho sản phẩm</span>
-              <ToggleGroup
-                type="single"
-                variant="outline"
-                aria-label="Áp cho sản phẩm"
-                className="flex-wrap"
+            ) : (
+              <Chosen
+                text={product}
+                label="Chọn sản phẩm khác"
                 disabled={busy}
-                value={goods}
-                onValueChange={(v) => {
-                  const next = goodsOptions.find((o) => o.key === v);
-                  if (next === undefined) return;
-                  setProduct("");
-                  set({ goods: next.key, productId: "", categoryId: "" });
+                onClear={() => {
+                  set({ productId: "" });
                 }}
+              />
+            )
+          ) : goods === "category" ? (
+            <Select
+              value={draft.categoryId}
+              disabled={busy}
+              onValueChange={(v) => {
+                set({ categoryId: v });
+              }}
+            >
+              <SelectTrigger
+                aria-label="Danh mục"
+                className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11"
               >
-                {goodsOptions.map((o) => (
-                  <ToggleGroupItem key={o.key} value={o.key} className="max-md:h-11">
-                    {o.text}
-                  </ToggleGroupItem>
+                <SelectValue placeholder="Chọn danh mục" />
+              </SelectTrigger>
+              <SelectContent>
+                {live.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
                 ))}
-              </ToggleGroup>
-              {!can("catalog.read") && goods !== "all" ? (
-                <p className="text-foreground-mid">Cần quyền xem sản phẩm mới chọn được.</p>
-              ) : goods === "product" ? (
-                draft.productId === "" ? (
-                  <VariantSearch
-                    aria-label="Sản phẩm"
-                    placeholder="Tìm tên hoặc mã sản phẩm"
-                    onPick={(v) => {
-                      setProduct(variantName(v));
-                      set({ productId: v.productId });
-                    }}
-                  />
-                ) : (
-                  <Chosen
-                    text={product}
-                    label="Chọn sản phẩm khác"
-                    disabled={busy}
-                    onClear={() => {
-                      set({ productId: "" });
-                    }}
-                  />
-                )
-              ) : goods === "category" ? (
-                <Select
-                  value={draft.categoryId}
-                  disabled={busy}
-                  onValueChange={(v) => {
-                    set({ categoryId: v });
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label="Danh mục"
-                    className="w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11"
-                  >
-                    <SelectValue placeholder="Chọn danh mục" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {live.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : null}
-            </div>
-          )}
-          {shown.target !== undefined && <FieldError>{shown.target}</FieldError>}
-          <Field className="gap-1.5" data-invalid={shown.rate !== undefined}>
-            <FieldLabel htmlFor="qt-ty-le">Tỷ lệ hoa hồng *</FieldLabel>
-            <InputGroup className={INPUT}>
-              <InputGroupInput
-                id="qt-ty-le"
-                inputMode="decimal"
-                autoComplete="off"
-                className="text-right tabular-nums"
-                placeholder="VD: 10"
-                disabled={busy}
-                aria-invalid={shown.rate !== undefined}
-                value={draft.rate}
-                onChange={(e) => {
-                  set({ rate: e.target.value });
-                }}
-              />
-              <InputGroupAddon align="inline-end">%</InputGroupAddon>
-            </InputGroup>
-            {shown.rate !== undefined && <FieldError>{shown.rate}</FieldError>}
-          </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field className="gap-1.5" data-invalid={shown.from !== undefined}>
-              <FieldLabel htmlFor="qt-tu">Từ ngày</FieldLabel>
-              <DateField
-                id="qt-tu"
-                label="Từ ngày"
-                placeholder="Từ lúc duyệt"
-                clearable
-                min={tomorrow}
-                value={draft.from}
-                disabled={busy}
-                invalid={shown.from !== undefined}
-                onChange={(v) => {
-                  set({ from: v });
-                }}
-              />
-              {shown.from !== undefined && <FieldError>{shown.from}</FieldError>}
-            </Field>
-            <Field className="gap-1.5" data-invalid={shown.to !== undefined}>
-              <FieldLabel htmlFor="qt-den">Đến ngày</FieldLabel>
-              <DateField
-                id="qt-den"
-                label="Đến ngày"
-                placeholder="Không hết hạn"
-                clearable
-                min={draft.from === "" ? today : draft.from}
-                value={draft.to}
-                disabled={busy}
-                invalid={shown.to !== undefined}
-                onChange={(v) => {
-                  set({ to: v });
-                }}
-              />
-              {shown.to !== undefined && <FieldError>{shown.to}</FieldError>}
-            </Field>
-          </div>
-          {write.message !== null && <PopupError>{write.message}</PopupError>}
-        </PopupBody>
-        <PopupFooter confirm="Lưu nháp" busy={busy} onCancel={close} onConfirm={() => void save()} />
-      </Popup>
-      {leave.ask}
-    </>
+              </SelectContent>
+            </Select>
+          ) : null}
+        </div>
+      )}
+      {shown.target !== undefined && <FieldError>{shown.target}</FieldError>}
+      <Field className="gap-1.5" data-invalid={shown.rate !== undefined}>
+        <FieldLabel htmlFor="qt-ty-le">Tỷ lệ hoa hồng *</FieldLabel>
+        <InputGroup className={INPUT}>
+          <InputGroupInput
+            id="qt-ty-le"
+            inputMode="decimal"
+            autoComplete="off"
+            className="text-right tabular-nums"
+            placeholder="VD: 10"
+            disabled={busy}
+            aria-invalid={shown.rate !== undefined}
+            value={draft.rate}
+            onChange={(e) => {
+              set({ rate: e.target.value });
+            }}
+          />
+          <InputGroupAddon align="inline-end">%</InputGroupAddon>
+        </InputGroup>
+        {shown.rate !== undefined && <FieldError>{shown.rate}</FieldError>}
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field className="gap-1.5" data-invalid={shown.from !== undefined}>
+          <FieldLabel htmlFor="qt-tu">Từ ngày</FieldLabel>
+          <DateField
+            id="qt-tu"
+            label="Từ ngày"
+            placeholder="Từ lúc duyệt"
+            clearable
+            min={tomorrow}
+            value={draft.from}
+            disabled={busy}
+            invalid={shown.from !== undefined}
+            onChange={(v) => {
+              set({ from: v });
+            }}
+          />
+          {shown.from !== undefined && <FieldError>{shown.from}</FieldError>}
+        </Field>
+        <Field className="gap-1.5" data-invalid={shown.to !== undefined}>
+          <FieldLabel htmlFor="qt-den">Đến ngày</FieldLabel>
+          <DateField
+            id="qt-den"
+            label="Đến ngày"
+            placeholder="Không hết hạn"
+            clearable
+            min={draft.from === "" ? today : draft.from}
+            value={draft.to}
+            disabled={busy}
+            invalid={shown.to !== undefined}
+            onChange={(v) => {
+              set({ to: v });
+            }}
+          />
+          {shown.to !== undefined && <FieldError>{shown.to}</FieldError>}
+        </Field>
+      </div>
+    </DraftPopup>
   );
 }
 

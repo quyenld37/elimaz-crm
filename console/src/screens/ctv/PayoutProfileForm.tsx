@@ -6,8 +6,7 @@ import { putAffiliatePayoutProfile, type AffiliateDetail, type PayoutProfileInpu
 import { unwrap } from "../../app/errors";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Label } from "@/components/ui/label";
 import {
   INPUT,
@@ -17,6 +16,7 @@ import {
   PopupError,
   PopupFooter,
   Suggest,
+  TextField,
   useLeaveGuard,
 } from "../../shared/khung";
 import { useAct } from "./AffiliateActions";
@@ -51,29 +51,9 @@ function validate(d: Draft): Partial<Record<keyof Draft, string>> {
   return errors;
 }
 
-function Text({
-  id,
-  label,
-  help,
-  error,
-  ...input
-}: { id: string; label: string; help?: string; error?: string | undefined } & ComponentProps<typeof Input>) {
-  return (
-    <Field className="gap-1.5" data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        autoComplete="off"
-        spellCheck={false}
-        className={`${INPUT} tabular-nums`}
-        aria-invalid={error !== undefined}
-        {...input}
-      />
-      {help !== undefined && <FieldDescription>{help}</FieldDescription>}
-      {error !== undefined && <FieldError>{error}</FieldError>}
-    </Field>
-  );
-}
+const Text = (p: ComponentProps<typeof TextField>) => (
+  <TextField spellCheck={false} className={`${INPUT} tabular-nums`} {...p} />
+);
 
 export function PayoutProfileForm({ detail, onClose }: { detail: AffiliateDetail; onClose: () => void }) {
   const { affiliate: a, profile: p } = detail;

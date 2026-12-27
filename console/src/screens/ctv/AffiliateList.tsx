@@ -1,12 +1,9 @@
 // Danh sách CTV /ctv (plan docs/plan/ctv.md việc 1). Tab, nhóm, ô Đã xóa và hồ sơ đang mở (?ctv=<mã nội bộ>) nằm trên
 // đường link; chữ tìm thì không. Popup hồ sơ (AffiliateDialog) đọc ?ctv=.
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { useSearchParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Search, UserSearch, Users } from "lucide-react";
 import { listAffiliates, type AffiliateListItem } from "../../api";
 import { unwrap } from "../../app/errors";
-import { queryKey } from "../../app/queryClient";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,36 +11,34 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
-import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
 import {
-  ColumnHead,
   ColumnMenu,
-  ColumnTable,
   EmptyBlock,
   ErrorBlock,
   LockedMenu,
   Money,
   PageHeader,
-  Pager,
-  SIZES,
   StatusBadge,
   formatCount,
   formatDate,
-  pageNav,
-  patchParams,
   useColumns,
-  useCursors,
   useDebounced,
   usePerms,
   type ColumnSpec,
-  type Columns,
+  ListPager,
+  OpenItem,
+  OpenTable,
+  TableLoading,
+  useLinkParams,
+  useTabInView,
 } from "../../shared/khung";
-import { AffiliateDialog } from "./AffiliateDialog";
+import { AffiliateFromLink } from "./AffiliateDialog";
 import { AffiliateForm } from "./AffiliateForm";
 import { OPEN_TIERS, STATUS_HUE, STATUS_TEXT, TABS, TIER_TEXT, readUrl } from "./ctvRules";
+import { useCtvList } from "./useCtvList";
+import { OpenLink } from "./ctvParts";
 
 type ColumnId = "ctv" | "joined" | "papers" | "recent" | "pending" | "approved" | "status";
 
@@ -67,7 +62,7 @@ const ALIGN: Partial<Record<ColumnId, string>> = {
 const ALL_TIERS = "all";
 
 export function AffiliateList() {
-  const [sp, setSp] = useSearchParams();
+  const [sp, change] = useLinkParams();
   const { tab, tier, erased } = readUrl(sp);
   const { can } = usePerms();
   const phone = useIsMobile();
@@ -78,13 +73,10 @@ export function AffiliateList() {
   const [adding, setAdding] = useState(false);
   const canAdd = can("affiliate.manage");
 
-  const change = (patch: Record<string, string>) => {
-    setSp((prev) => patchParams(prev, patch), { replace: true });
-  };
   const open = (id: string) => {
     change({ ctv: id, the: "" });
   };
-  const opened = sp.get("ctv");
+  const cell = (id: ColumnId, c: AffiliateListItem) => <Cell id={id} c={c} onOpen={open} />;
 
   const filter = {
     ...(tab === "all" ? {} : { status: tab }),
@@ -93,15 +85,8 @@ export function AffiliateList() {
     ...(q === "" ? {} : { q }),
     limit: Number(size),
   };
-  const pages = useCursors(filter);
-  const query = { ...filter, ...pages.page };
-  const list = useQuery({
-    queryKey: queryKey("affiliate", "list", query),
-    placeholderData: keepPreviousData,
-    queryFn: () => unwrap(listAffiliates({ query })),
-  });
+  const { pages, list } = useCtvList("list", filter, (query) => unwrap(listAffiliates({ query })));
   const rows = list.data?.items ?? [];
-  const from = pages.cursors.length * Number(size);
   const counts = list.data?.counts;
   const countOf = (key: string) =>
     counts === undefined
@@ -202,7 +187,7 @@ export function AffiliateList() {
           {list.data === undefined && list.isError ? (
             <ErrorBlock error={list.error} what="danh sách CTV" onRetry={() => void list.refetch()} />
           ) : list.data === undefined ? (
-            <Loading />
+            <TableLoading />
           ) : rows.length === 0 ? (
             filtered ? (
               <EmptyBlock
@@ -231,33 +216,21 @@ export function AffiliateList() {
                   ))}
                 </ul>
               ) : (
-                <DesktopTable rows={rows} columns={columns} measure={columns.measure} onOpen={open} />
+                <OpenTable
+                  rows={rows}
+                  columns={columns}
+                  measure={columns.measure}
+                  align={ALIGN}
+                  cell={cell}
+                  onOpen={open}
+                />
               )}
             </div>
           )}
         </div>
-        {rows.length > 0 && (
-          <Pager
-            from={from + 1}
-            to={from + rows.length}
-            total={list.data?.total}
-            size={size}
-            onSize={(v) => {
-              setSize(SIZES.find((s) => s === v) ?? "50");
-            }}
-            {...pageNav(pages.cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, pages.goTo)}
-          />
-        )}
+        <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       </Card>
-      {opened !== null && (
-        <AffiliateDialog
-          key={opened}
-          id={opened}
-          onClose={() => {
-            change({ ctv: "", the: "", "hh-tt": "", hh: "" });
-          }}
-        />
-      )}
+      <AffiliateFromLink />
       {adding && canAdd && (
         <AffiliateForm
           onClose={() => {
@@ -282,12 +255,7 @@ function StatusTabs({
   countOf: (key: string) => number | undefined;
   onTab: (tab: string) => void;
 }) {
-  // Điện thoại: hàng tab dài hơn màn, mở thẳng đường link thì cuộn tới tab đang đứng.
-  const bar = useRef<HTMLDivElement>(null);
-  const counted = countOf("all") !== undefined;
-  useEffect(() => {
-    bar.current?.querySelector('[data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [tab, counted]);
+  const bar = useTabInView(tab, countOf("all") !== undefined);
   return (
     <Tabs value={tab} onValueChange={onTab}>
       <div ref={bar} className="no-scrollbar shrink-0 overflow-x-auto border-b">
@@ -326,23 +294,11 @@ function StatusTabs({
   );
 }
 
-/** Bấm chỗ trống của dòng là mở hồ sơ; nút trong dòng làm việc của chúng. */
-function openRow(e: MouseEvent<HTMLElement>, open: () => void) {
-  const t = e.target;
-  if (t instanceof Element && e.currentTarget.contains(t) && t.closest("a, button") === null) open();
-}
-
 function Name({ c, onOpen }: { c: AffiliateListItem; onOpen: (id: string) => void }) {
   return (
-    <Button
-      variant="link"
-      className="h-auto max-w-full justify-start p-0 font-semibold text-foreground"
-      onClick={() => {
-        onOpen(c.id);
-      }}
-    >
+    <OpenLink id={c.id} onOpen={onOpen} className="max-w-full justify-start font-semibold text-foreground">
       <span className="truncate">{c.fullName}</span>
-    </Button>
+    </OpenLink>
   );
 }
 
@@ -395,65 +351,9 @@ function Cell({ id, c, onOpen }: { id: ColumnId; c: AffiliateListItem; onOpen: (
   }
 }
 
-function DesktopTable({
-  rows,
-  columns,
-  measure,
-  onOpen,
-}: {
-  rows: readonly AffiliateListItem[];
-  columns: Columns<ColumnId>;
-  measure: Columns<ColumnId>["measure"];
-  onOpen: (id: string) => void;
-}) {
-  return (
-    <ColumnTable
-      measure={measure}
-      width={columns.total}
-      head={columns.shown.map((col) => (
-        <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
-          {col.label}
-        </ColumnHead>
-      ))}
-    >
-      <TableBody>
-        {rows.map((c) => (
-          // Nền phải đặc: cột ghim lấy nền này để che phần cuộn bên dưới.
-          <TableRow
-            key={c.id}
-            className="cursor-pointer border-0 bg-card transition-none hover:bg-muted"
-            onClick={(e) => {
-              openRow(e, () => {
-                onOpen(c.id);
-              });
-            }}
-          >
-            {columns.shown.map((col) => (
-              <TableCell
-                key={col.id}
-                style={col.style}
-                className={cn("border-b py-3 align-middle whitespace-normal", ALIGN[col.id], col.className)}
-              >
-                <Cell id={col.id} c={c} onOpen={onOpen} />
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </ColumnTable>
-  );
-}
-
 function PhoneRow({ c, onOpen }: { c: AffiliateListItem; onOpen: (id: string) => void }) {
   return (
-    <li
-      className="flex flex-col gap-2 p-3"
-      onClick={(e) => {
-        openRow(e, () => {
-          onOpen(c.id);
-        });
-      }}
-    >
+    <OpenItem id={c.id} onOpen={onOpen}>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <Name c={c} onOpen={onOpen} />
@@ -467,16 +367,6 @@ function PhoneRow({ c, onOpen }: { c: AffiliateListItem; onOpen: (id: string) =>
         <span className="text-xs text-foreground-mid">Được duyệt</span>
         <Balance value={c.approved} className="text-base font-semibold" />
       </div>
-    </li>
-  );
-}
-
-function Loading() {
-  return (
-    <div className="flex flex-col gap-4 p-4" role="status" aria-label="Đang tải">
-      {Array.from({ length: 8 }, (_, i) => (
-        <Skeleton key={i} className="h-10 w-full" />
-      ))}
-    </div>
+    </OpenItem>
   );
 }

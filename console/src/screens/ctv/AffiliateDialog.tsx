@@ -1,18 +1,27 @@
 // Hồ sơ CTV (plan docs/plan/ctv.md việc 2): khung to trên danh sách, mở bằng ?ctv=<mã nội bộ>&the=<tab>. Tab Đơn và
 // hoa hồng là bảng của Sổ hoa hồng (CommissionTable).
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
-import { Copy, X } from "lucide-react";
-import { getAffiliate, getAffiliateSettings, type AffiliateDetail } from "../../api";
-import { ApiError, unwrap } from "../../app/errors";
+import { Copy } from "lucide-react";
+import { getAffiliate, type AffiliateDetail } from "../../api";
+import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "cn";
-import { EmptyBlock, ErrorBlock, FullDialog, Money, StatusBadge, patchParams, usePerms } from "../../shared/khung";
+import {
+  FullDialog,
+  Money,
+  StatusBadge,
+  patchParams,
+  usePerms,
+  DialogBar,
+  DialogPending,
+  useLinkParams,
+  useTabInView,
+} from "../../shared/khung";
 import { ActionButtons, ActionPopup } from "./AffiliateActions";
 import { AttachPopup } from "./AttachPopup";
 import { AffiliateEditForm } from "./AffiliateForm";
@@ -23,6 +32,8 @@ import { copyText } from "./copyText";
 import { STATUS_HUE, STATUS_TEXT, actionsOf, primaryOf, type ActionId } from "./ctvRules";
 import { InfoTab } from "./InfoTab";
 import { PayoutProfileTab } from "./PayoutProfileTab";
+import { usePilotFull } from "./useCtvSettings";
+import { DialogSkeleton } from "./ctvParts";
 
 const TABS = [
   { key: "tin", text: "Thông tin" },
@@ -31,7 +42,7 @@ const TABS = [
   { key: "so", text: "Lịch sử số dư" },
 ] as const;
 
-export function AffiliateDialog({ id, onClose }: { id: string; onClose: () => void }) {
+function AffiliateDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useQuery({
     queryKey: queryKey("affiliate", "detail", id),
     queryFn: () => unwrap(getAffiliate({ path: { id } })),
@@ -42,41 +53,34 @@ export function AffiliateDialog({ id, onClose }: { id: string; onClose: () => vo
         <View detail={q.data} onClose={onClose} />
       ) : (
         <>
-          <TopBar onClose={onClose} />
-          <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
-            {q.error instanceof ApiError && q.error.status === 404 ? (
-              <EmptyBlock
-                title="Không tìm thấy CTV"
-                text="Hồ sơ không còn hoặc đường link sai."
-                action={
-                  <Button variant="outline" onClick={onClose}>
-                    Về danh sách
-                  </Button>
-                }
-              />
-            ) : q.isError ? (
-              <ErrorBlock error={q.error} what="hồ sơ CTV này" onRetry={() => void q.refetch()} />
-            ) : (
-              <div className="flex flex-col gap-4" role="status" aria-label="Đang tải">
-                <Skeleton className="h-24 rounded-xl" />
-                <Skeleton className="h-80 rounded-xl" />
-              </div>
-            )}
-          </div>
+          <DialogBar className="items-start border-b md:items-center" onClose={onClose} />
+          <DialogPending
+            q={q}
+            what="hồ sơ CTV này"
+            missing={{ title: "Không tìm thấy CTV", text: "Hồ sơ không còn hoặc đường link sai." }}
+            onClose={onClose}
+          >
+            <DialogSkeleton />
+          </DialogPending>
         </>
       )}
     </FullDialog>
   );
 }
 
-function TopBar({ onClose, children }: { onClose: () => void; children?: ReactNode }) {
+/** Hồ sơ đang mở theo đường link (?ctv=…); đóng thì bỏ luôn tham số của các tab trong hồ sơ. */
+export function AffiliateFromLink() {
+  const [sp, change] = useLinkParams();
+  const id = sp.get("ctv");
+  if (id === null) return null;
   return (
-    <div className="flex shrink-0 items-start gap-2 border-b bg-background px-4 py-2.5 md:items-center md:px-6">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">{children}</div>
-      <Button variant="ghost" size="icon-lg" aria-label="Đóng" onClick={onClose}>
-        <X />
-      </Button>
-    </div>
+    <AffiliateDialog
+      key={id}
+      id={id}
+      onClose={() => {
+        change({ ctv: "", the: "", "hh-tt": "", hh: "" });
+      }}
+    />
   );
 }
 
@@ -88,24 +92,11 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
   const a = detail.affiliate;
   const erased = a.erasedAt !== undefined;
 
-  // Giai đoạn thử đủ người thì chưa duyệt, chưa kích hoạt thêm được. Không đọc được cài đặt thì máy chủ vẫn chặn.
-  const settings = useQuery({
-    queryKey: queryKey("affiliate", "settings"),
-    queryFn: () => unwrap(getAffiliateSettings()),
-  }).data;
-  const full =
-    settings !== undefined && settings.mode !== "on" && (settings.activeCount ?? 0) >= settings.pilotMaxActive
-      ? settings.pilotMaxActive
-      : null;
-  const actions = actionsOf(detail, can, full);
+  const actions = actionsOf(detail, can, usePilotFull());
   // Chờ duyệt đã ghi lý do khóa ở dải 3 bước; còn lại (Kích hoạt lại) ghi ở đầu thân.
   const main = primaryOf(actions);
   const why = main !== undefined && a.status !== "pending" ? main.locked : undefined;
-  // Điện thoại: hàng tab dài hơn màn, cuộn tới tab đang đứng.
-  const tabs = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    tabs.current?.querySelector('[data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [tab]);
+  const tabs = useTabInView(tab);
   const go = (next: string) => {
     setSp((prev) => patchParams(prev, { the: next === "tin" ? "" : next }), { replace: true });
   };
@@ -114,7 +105,7 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
 
   return (
     <>
-      <TopBar onClose={onClose}>
+      <DialogBar className="items-start border-b md:items-center" onClose={onClose}>
         <h2 className="max-w-full text-2xl font-bold tracking-tight break-words">{a.fullName}</h2>
         <span className="flex items-center gap-1 text-foreground-mid tabular-nums">
           {a.code ?? "Chưa có mã"}
@@ -135,7 +126,7 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
         <StatusBadge hue={STATUS_HUE[a.status]}>{STATUS_TEXT[a.status]}</StatusBadge>
         {erased && <StatusBadge hue="gray">Đã xóa</StatusBadge>}
         {buttons && <span className="ml-auto flex gap-2 max-md:hidden">{bar}</span>}
-      </TopBar>
+      </DialogBar>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 pt-4 pb-2 md:px-6">
           {!erased && !a.identityVerified && (a.status === "active" || a.status === "suspended") && (

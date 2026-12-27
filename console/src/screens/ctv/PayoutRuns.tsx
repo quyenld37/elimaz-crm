@@ -22,9 +22,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
-  ColumnHead,
   ColumnMenu,
   ColumnTable,
+  columnHeads,
   EmptyBlock,
   INPUT,
   ListPending,
@@ -45,7 +45,8 @@ import {
 import { Tiles } from "./AffiliateActions";
 import { periodText } from "./commissionRules";
 import { detailKey } from "./PayoutRunActions";
-import { LedgerLocked, PayoutRunDialog, SettingsFailed, usePayoutSettings } from "./PayoutRunDialog";
+import { LedgerLocked, PayoutRunDialog, SettingsFailed } from "./PayoutRunDialog";
+import { usePayoutSettings } from "./useCtvSettings";
 import { KIND_TEXT, RUN_HUE, RUN_TEXT, createProblem, endedMonths, payoutLock, runName } from "./payoutRules";
 
 type ColumnId = "period" | "kind" | "status" | "count" | "net" | "paid";
@@ -157,11 +158,7 @@ export function PayoutRuns() {
             <ColumnTable
               measure={columns.measure}
               width={columns.total}
-              head={columns.shown.map((col) => (
-                <ColumnHead key={col.id} col={col} align={ALIGN[col.id]}>
-                  {col.label}
-                </ColumnHead>
-              ))}
+              head={columnHeads(columns.shown, ALIGN, undefined, false)}
             >
               <TableBody>
                 {rows.map((r) => (

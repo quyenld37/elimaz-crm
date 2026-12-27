@@ -1656,24 +1656,27 @@ export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
 export { ColumnHead, ColumnRows, ColumnTable, PickAll, columnHeads } from "./ColumnHead";
+export { OpenItem, OpenTable } from "./OpenRow"; // Dòng bấm cả dòng là mở: OpenTable cho máy tính, OpenItem là thẻ trên điện thoại.
 export type { Columns } from "./useColumns";
 export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.
+export { DialogBar, DialogPending } from "./DialogBar"; // Hàng đầu của khung to có nút Đóng; DialogPending: thân khung khi không tìm thấy, lỗi, đang tải.
+export { useTabInView } from "./useTabInView"; // Hàng tab dài hơn màn điện thoại: cuộn tới tab đang đứng.
 export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock"; // Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần.
 export { FormDialog, useReport } from "./FormDialog"; // Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport.
 export type { FormReport } from "./FormDialog";
 export { CreateMenu, LockedBlock, LockedItem, LockedItems, LockedMenu, LockedSection, LockedTabs, RowMenuTrigger, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
-export { Pager, SIZES, pageNav, pageRange, sizeParam } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
-export { patchParams, useCursors, usePickedCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
+export { ListPager, Pager, SIZES, pageNav, pageRange, sizeParam } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
+export { patchParams, useCursors, useLinkParams, usePickedCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
 export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
 export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (màu, size) theo mã hoặc tên.
 export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập.
 export { INPUT, MoneyInput } from "./MoneyInput";
 export { DateField, dayText, toKey } from "./DateField"; // Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn).
 export { DateTimeField } from "./DateTimeField";
-export { TextField } from "./TextField"; // Ô chữ có nhãn, lỗi dưới ô.
+export { TextField } from "./TextField"; // Ô chữ có nhãn, câu chỉ dẫn (help) và lỗi dưới ô.
 export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.create").
 export type { Need } from "./perms";
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess"; // Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu.

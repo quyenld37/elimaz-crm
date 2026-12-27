@@ -50,7 +50,6 @@ import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import {
@@ -75,7 +74,6 @@ import {
   METHODS,
   METHOD_TEXT,
   OPEN_TIERS,
-  TIER_TEXT,
   adjustPreview,
   erasePhrase,
   longNumberError,
@@ -87,6 +85,7 @@ import {
   type AdjustDraft,
 } from "./ctvRules";
 import { TEXT_SELF_PROFILE, duplicateIdentity } from "./requestRules";
+import { TierSelect, WhoBox } from "./ctvParts";
 
 const ICON: Readonly<Record<ActionId, LucideIcon>> = {
   verify: ShieldCheck,
@@ -289,10 +288,7 @@ export function ActPopup({
     <>
       <Popup icon={icon} tone={tone} title={title} text={text} busy={busy} onClose={close}>
         <PopupBody className="gap-3">
-          <div className="rounded-lg bg-muted px-3 py-2">
-            <span className="font-semibold">{a.fullName}</span>
-            <span className="text-foreground-mid tabular-nums"> · {a.code ?? "Chưa có mã"}</span>
-          </div>
+          <WhoBox a={a} />
           {children}
           {stale !== undefined ? <PopupError>{stale}</PopupError> : error !== null && <PopupError>{error}</PopupError>}
         </PopupBody>
@@ -520,28 +516,7 @@ function ApprovePopup(p: PopupProps) {
         void act.run({ id: a.id, version: a.version, tier, ...(code === "" ? {} : { code: code.toUpperCase() }) });
       }}
     >
-      <Field className="gap-1.5">
-        <FieldLabel htmlFor="ctv-nhom-duyet">Nhóm</FieldLabel>
-        <Select
-          value={tier}
-          disabled={act.busy}
-          onValueChange={(v) => {
-            const hit = OPEN_TIERS.find((t) => t === v);
-            if (hit !== undefined) setTier(hit);
-          }}
-        >
-          <SelectTrigger id="ctv-nhom-duyet" className={`w-full ${INPUT}`}>
-            <SelectValue placeholder="Chọn nhóm" />
-          </SelectTrigger>
-          <SelectContent>
-            {OPEN_TIERS.map((t) => (
-              <SelectItem key={t} value={t}>
-                {TIER_TEXT[t]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
+      <TierSelect id="ctv-nhom-duyet" value={tier} disabled={act.busy} onChange={setTier} />
       <CodeField value={code} error={error} disabled={act.busy} onChange={setCode} />
     </ActPopup>
   );

@@ -30,6 +30,7 @@ import { REASON_SHORT, approveReasonError } from "./ctvRules";
 import { PayoutProfileForm } from "./PayoutProfileForm";
 import { duplicateIdentity } from "./requestRules";
 import { RevealDialog } from "./RevealDialog";
+import { WhoBox } from "./ctvParts";
 
 export function PayoutProfileTab({ detail }: { detail: AffiliateDetail }) {
   const { affiliate: a, profile: p } = detail;
@@ -266,10 +267,7 @@ function VerifyPopup({ detail, onClose }: { detail: AffiliateDetail; onClose: ()
         onClose={close}
       >
         <PopupBody className="gap-4">
-          <div className="rounded-lg bg-muted px-3 py-2">
-            <span className="font-semibold">{a.fullName}</span>
-            <span className="text-foreground-mid tabular-nums"> · {a.code ?? "Chưa có mã"}</span>
-          </div>
+          <WhoBox a={a} />
           {need && <Mismatch profile={p} name={a.fullName} />}
           <SharedBank profile={p} />
           <Facts profile={p} />

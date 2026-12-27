@@ -7,9 +7,9 @@ import { CTV_ROWS, balancesOf, ctvGia } from "../../../qa/fakeCtv";
 import { donGia } from "../../../qa/fakeDon";
 import { ME, OTHER } from "../../../qa/fakeKyChi";
 import type { AffiliateChangeRequest, Attribution } from "../../api";
-import { emptyWrites, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
+import { emptyWrites, type WriteQueue } from "../../app/screenTestkit";
 import { formatMoney } from "../../shared/khung";
-import { screens } from "./route";
+import { openCtv } from "./ctvTestkit";
 
 const PERMS = [
   "affiliate.read",
@@ -52,25 +52,13 @@ function open(path: string, o: { thu?: string; perms?: readonly string[] } = {})
   const thu = o.thu ?? "";
   const staff = thu.includes("la-thu-ha");
   const referer = `http://gia/ctv?thu=${thu}`;
-  const ask = (method: string, url: string, body: Record<string, unknown>, key?: string) => {
-    const u = new URL(url, "http://gia");
-    const a = ctvGia(method, u, body, key, referer) ?? donGia(method, u, body);
-    return a === undefined ? reply({ error: "not_found", request_id: "t" }, 404) : reply(a.body, a.status);
-  };
-  fake = stubApi(
+  ({ fake } = openCtv(
+    path,
     emptyWrites(),
-    (_, p, q) =>
-      p === "/api/v1/me"
-        ? reply({
-            userId: staff ? OTHER : ME,
-            email: "a@elimaz.vn",
-            isOwner: !staff,
-            grants: (o.perms ?? PERMS).map((permission) => ({ permission, scope: { type: "all", id: "" } })),
-          })
-        : ask("GET", `${p}?${q.toString()}`, {}),
-    (f, p, body) => ask("POST", p, body, f.writes.at(-1)?.key ?? undefined),
-  );
-  return renderScreens(screens, path);
+    o.perms ?? PERMS,
+    { userId: staff ? OTHER : ME, isOwner: !staff },
+    (method, url, body, key) => ctvGia(method, url, body, key, referer) ?? donGia(method, url, body),
+  ));
 }
 const REVIEW = "/ctv/so?muc=can-xem";
 /** Dòng của danh sách có chữ này. */

@@ -11,7 +11,7 @@ import type {
 } from "../src/api/index.ts";
 import { CATEGORIES } from "./fakeDanhMuc.ts";
 import { donGia } from "./fakeDon.ts";
-import type { Answer, FakeCtvRow } from "./fakeCtv.ts";
+import type { Answer, FakeCtvRow, Handle } from "./fakeCtv.ts";
 
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
@@ -323,14 +323,7 @@ export function caiDatGia(deps: Deps) {
     return { status: 200, body: hit === undefined ? { found: false } : { found: true, rule: hit } };
   }
 
-  function handle(
-    method: string,
-    path: string,
-    q: URLSearchParams,
-    body: Record<string, unknown>,
-    thu: readonly string[],
-    once: (work: () => Answer) => Answer,
-  ): Answer | undefined {
+  const handle: Handle = (method, path, q, body, thu, once) => {
     if (!/^\/affiliate-(settings|commission-rules|terms|reconcile-runs)(\/|$)/u.test(path)) return undefined;
     if (method === "GET") {
       if (thu.includes("cham-cd")) return { status: 200, body: null, hang: true };
@@ -422,7 +415,7 @@ export function caiDatGia(deps: Deps) {
       }
       return fail(404, "not_found");
     });
-  }
+  };
 
   return { settings, handle };
 }
