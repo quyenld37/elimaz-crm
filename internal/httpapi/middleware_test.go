@@ -108,6 +108,50 @@ func TestOriginRejectsWrites(t *testing.T) {
 	}
 }
 
+// ADR-54: uploadConversationMedia là đường ghi duy nhất nhận application/octet-stream thay cho JSON; Origin vẫn phải
+// khớp, kiểu mà trình duyệt gửi chéo trang không cần hỏi trước (text/plain, form) vẫn 403. Qua được origin thì tới
+// mediaGate: đường thử không có mã hội thoại nên 400.
+func TestOriginMediaUpload(t *testing.T) {
+	t.Parallel()
+	const octet = "application/octet-stream"
+	var buf bytes.Buffer
+	media := writeRoute()
+	media.OperationID = opUploadMedia
+	for _, c := range []struct {
+		name, origin, ctype string
+		route               Route
+		want                int
+	}{
+		{"tệp, đúng trang", testOrigin, octet, media, http.StatusBadRequest},
+		{"tệp, thiếu Origin", "", octet, media, http.StatusForbidden},
+		{"tệp, Origin lạ", "https://evil.example", octet, media, http.StatusForbidden},
+		{"tệp, Origin gần giống", testOrigin + ".evil.example", octet, media, http.StatusForbidden},
+		{"tệp, thiếu content-type", testOrigin, "", media, http.StatusForbidden},
+		{"tệp, text/plain", testOrigin, "text/plain", media, http.StatusForbidden},
+		{"tệp, form", testOrigin, "multipart/form-data; boundary=x", media, http.StatusForbidden},
+		{"tệp, JSON", testOrigin, "application/json", media, http.StatusForbidden},
+		{"đường khác không nhận tệp", testOrigin, octet, writeRoute(), http.StatusForbidden},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/x", strings.NewReader("tep"))
+			if c.origin != "" {
+				req.Header.Set("Origin", c.origin)
+			}
+			if c.ctype != "" {
+				req.Header.Set("Content-Type", c.ctype)
+			}
+			rec := httptest.NewRecorder()
+			chain(unitDeps(&buf), c.route, okHandler()).ServeHTTP(rec, req)
+			if rec.Code != c.want {
+				t.Fatalf("mong %d, có %d %s", c.want, rec.Code, rec.Body.String())
+			}
+			if b := decodeErr(t, rec); c.want == http.StatusForbidden && b.Error != codeBadOrigin {
+				t.Fatalf("mã lỗi phải bad_origin, có %q", b.Error)
+			}
+		})
+	}
+}
+
 // Task 539: qua NewServer, lệnh ghi không thân (retry job, không requestBody) thiếu Content-Type vẫn 403 bad_origin
 // (máy chủ không nới); có Content-Type JSON và thân {} (console/src/app/apiClient.ts gửi) qua được origin, tới lớp auth (401).
 func TestOriginBodylessWriteNeedsJSONContentType(t *testing.T) {

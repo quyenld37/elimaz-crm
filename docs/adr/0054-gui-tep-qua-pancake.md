@@ -3,7 +3,7 @@
 Trạng thái: đã duyệt cùng plan `docs/plan/ky-thuat/hop-chat-may-chu.md`, PR HC-5. Đường tải **đang tắt**: chưa gọi thử
 Pancake thật.
 Ngày: 27/12/2026
-Kiểm bằng: `internal/httpapi/handlers_media_test.go`, `internal/modules/conversation/internal/send/media_test.go`,
+Kiểm bằng: `TestOriginMediaUpload` (`internal/httpapi/middleware_test.go`), `internal/httpapi/handlers_media_test.go`, `internal/modules/conversation/internal/send/media_test.go`,
 `internal/adapters/pancake/media_test.go`.
 
 ## Bối cảnh
@@ -29,6 +29,9 @@ Nhân viên cần gửi ảnh, video cho khách trong hộp chat. Chủ shop kh�
 7. **Link xem lại** lấy từ bản sao tin mà hỏi bù đọc về, dù bản sao tới trước hay sau khi tin được ghi là đã gửi.
 8. **Cờ `PANCAKE_MEDIA_ENABLED`, mặc định tắt.** Kênh chưa bật trả 422 `media_not_supported`; danh sách kênh có
    `features.mediaUpload` để màn hình ẩn nút.
+9. **Ngoại lệ của luật chống gửi lệnh thay** (ADR-18, ADR-53; chủ shop duyệt 27/12/2026). Đường tải nhận đúng
+   `application/octet-stream`, không nhận JSON; mọi đường ghi khác vẫn chỉ JSON. `Origin` vẫn phải khớp `CONSOLE_ORIGINS`.
+   Trang khác không gửi được: kiểu này buộc trình duyệt hỏi trước (preflight) mà API không mở CORS.
 
 ## Chỉ dựa vào tài liệu Pancake, chưa thử thật
 
@@ -51,3 +54,5 @@ Trước khi bật cờ: chủ shop đồng ý, gọi thử ảnh 480 KB, ảnh 
 
 - Nhét tệp vào `sendMessage`: lệnh gửi chạy nền nên phải giữ tệp ở đâu đó, tức là lưu.
 - Lưu kho rồi xóa: trái yêu cầu không lưu.
+- Gói tệp base64 trong JSON: khỏi cần ngoại lệ ở mục 9, nhưng tệp nặng thêm khoảng 33% và phải làm lại giới hạn cỡ.
+- `multipart/form-data`: trình duyệt gửi chéo trang không cần hỏi trước, chỉ còn `Origin` chặn.

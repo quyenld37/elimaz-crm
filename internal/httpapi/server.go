@@ -246,7 +246,7 @@ func chain(d Deps, rt Route, h http.Handler) http.Handler {
 		h = healthToken(d.Config.HealthToken, h)
 	}
 	if rt.Write && !service {
-		h = origin(d.Config.ConsoleOrigins, h)
+		h = origin(d.Config.ConsoleOrigins, writeContentType(rt), h)
 	}
 	h = bodyLimit(rt.BodyLimit, h)
 	h = otelhttp.NewHandler(observability.ScrubPanics(h), rt.Pattern)
