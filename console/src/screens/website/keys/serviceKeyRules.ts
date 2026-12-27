@@ -1,6 +1,6 @@
 // Luật thuần của màn Khóa dịch vụ (kế hoạch M5 Task 208, M5-25; ADR-18,
 // Task 189). Máy chủ vẫn kiểm: quyền ngoài web.* → 422 permission_not_allowed_for_key, CIDR sai → 400 invalid_input.
-import type { ServiceKey } from "../../api";
+import type { ServiceKey } from "../../../api";
 
 export interface KeyPermission {
   /** Khóa quyền (identity.ServiceKeyPermissions, docs/quyen.md). */

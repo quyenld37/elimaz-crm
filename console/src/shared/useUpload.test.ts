@@ -5,10 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as api from "../../api";
-import type { FileInfo, Upload } from "../../api";
-import { NetworkError } from "../../app/errors";
-import { fail, ok } from "./productsTestkit";
+import * as api from "../api";
+import type { FileInfo, Upload } from "../api";
+import { NetworkError } from "../app/errors";
+import { fail, ok } from "../screens/products/productsTestkit";
 import {
   useUploads,
   type PutFile,
@@ -18,8 +18,8 @@ import {
   type UploadPhase,
 } from "./useUpload";
 
-vi.mock("../../api", async (orig) => ({
-  ...(await orig<typeof import("../../api")>()),
+vi.mock("../api", async (orig) => ({
+  ...(await orig<typeof import("../api")>()),
   createUpload: vi.fn(),
   completeUpload: vi.fn(),
   getFile: vi.fn(),

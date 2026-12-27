@@ -1,4 +1,4 @@
-// Tải ảnh sản phẩm thẳng lên kho tệp.
+// Tải ảnh (sản phẩm, banner) thẳng lên kho tệp.
 //
 // Mỗi tệp: createUpload (xin đường PUT ký sẵn) → PUT thẳng lên putUrl kèm headers (XMLHttpRequest: không phải
 // /api/v1, eslint chỉ cho lớp realtime dùng fetch) → completeUpload → chờ ảnh xử lý xong: hỏi getFile mỗi 2 s, báo
@@ -10,17 +10,17 @@
 // song song.
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { completeUpload, createUpload, getFile, type CreateUploadRequest, type FileInfo } from "../../api";
-import { NetworkError, unwrap } from "../../app/errors";
-import { abortReason as aborted, defaultSleep, useAbortOnUnmount, useWriteAction } from "../../app/idempotency";
-import { TOPICS, queryKey } from "../../app/queryClient";
+import { completeUpload, createUpload, getFile, type CreateUploadRequest, type FileInfo } from "../api";
+import { NetworkError, unwrap } from "../app/errors";
+import { abortReason as aborted, defaultSleep, useAbortOnUnmount, useWriteAction } from "../app/idempotency";
+import { TOPICS, queryKey } from "../app/queryClient";
 import {
   IMAGE_PURPOSE,
   rejectText,
   TEXT_PROCESSING_TIMEOUT,
   TEXT_UPLOAD_INCOMPLETE,
   uploadErrorText,
-} from "./imageRules";
+} from "./uploadRules";
 
 /** Ảnh mất cần thay: ảnh mới gắn với màu này rồi vào đúng chỗ ảnh mất (ImageManager). */
 export interface Replace {

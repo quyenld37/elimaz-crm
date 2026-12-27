@@ -1,8 +1,8 @@
 // Luật thuần của màn Banner trang chủ.
 // Hiện/ẩn và lý do do máy chủ tính; ở đây chỉ dựng chữ, đổi danh sách đang sửa
 // và dựng thân HomeBanner theo loại. Máy chủ kiểm lại mọi luật (≤ 8 banner, độ dài chữ, ghim, ảnh, giờ).
-import { moveTo } from "../products/imageRules";
-import type { HomeBanner, HomeBannerHidden, HomeBannerKind, HomeBannerStatus, HomeBannerTheme } from "../../api";
+import { moveTo } from "../../../shared/uploadRules";
+import type { HomeBanner, HomeBannerHidden, HomeBannerKind, HomeBannerStatus, HomeBannerTheme } from "../../../api";
 
 export const MAX_BANNERS = 8;
 export const MAX_PINS = 3;

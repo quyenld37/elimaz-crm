@@ -1,6 +1,6 @@
 // Luật thuần của màn Banner trang chủ.
 import { describe, expect, it } from "vitest";
-import type { HomeBanner, HomeBannerHidden } from "../../api";
+import type { HomeBanner, HomeBannerHidden } from "../../../api";
 import {
   HIDDEN_TEXT,
   MAX_BANNERS,

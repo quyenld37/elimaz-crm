@@ -41,8 +41,8 @@ const SCREENS: Screen[] = [
   scr("/kho/hang-hoan-cu", "Hàng hoàn đơn cũ", "Kho", "p", { hidden: true }),
   scr("/warehouse/returns/receive", "Nhận hàng hoàn", "Kho", "p", { hidden: true }),
   scr("/khach", "Danh sách khách hàng", "Khách hàng"),
-  scr("/website/banner", "Banner trang chủ", "Website", "p", { hidden: true }),
-  scr("/website/khoa-dich-vu", "Khóa dịch vụ", "Website"),
+  scr("/website", "Website", "Website"),
+  scr("/website/:code/:block?", "Website", "Website", "p", { hidden: true }),
   scr("/bao-cao/tong-quan", "Tổng quan", "Báo cáo"),
   scr("/bao-cao/don", "Báo cáo đơn", "Báo cáo"),
   scr("/suc-khoe", "Sức khỏe hệ thống", "Hệ thống"),
@@ -73,7 +73,7 @@ describe("buildMenu", () => {
 
   it("mục chỉ có dòng khóa: không có đường để bấm, dòng khóa đúng chữ và thứ tự", () => {
     const items = flat(buildMenu(SCREENS, ALL_GRANTS));
-    for (const k of ["cod", "website", "channels"] as const) {
+    for (const k of ["cod", "channels"] as const) {
       const item = items.find((i) => i.key === k);
       expect(item?.path).toBeNull();
       expect(item?.children).toEqual([]);
@@ -173,14 +173,7 @@ describe("buildMenu", () => {
     const settings = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "settings");
     expect(settings?.path).toBe("/cai-dat");
     expect(settings?.children.map((c) => c.path).sort()).toEqual(
-      [
-        "/cai-dat/don",
-        "/nhan-vien",
-        "/settings/carriers",
-        "/settings/channels",
-        "/suc-khoe",
-        "/website/khoa-dich-vu",
-      ].sort(),
+      ["/cai-dat/don", "/nhan-vien", "/settings/carriers", "/settings/channels", "/suc-khoe"].sort(),
     );
     const chat = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "chat");
     expect(chat?.children.map((c) => c.path)).toEqual(["/inbox"]);
@@ -191,6 +184,14 @@ describe("buildMenu", () => {
     expect(flat(buildMenu(list, [])).some((i) => i.key === "customers")).toBe(false);
     const own = flat(buildMenu(list, [grant("customer.read")])).find((i) => i.key === "customers");
     expect(own?.locked).toBe(LOCKED.customers);
+  });
+
+  it("Website: một mục, không dòng khóa; không vào được màn nào thì ẩn", () => {
+    const item = flat(buildMenu(SCREENS, ALL_GRANTS)).find((i) => i.key === "website");
+    expect(item?.path).toBe("/website");
+    expect(item?.children.map((c) => c.path)).toEqual(["/website"]);
+    expect(item?.locked).toEqual([]);
+    expect(flat(buildMenu(SCREENS, [], true)).some((i) => i.key === "website")).toBe(false);
   });
 
   it("Tổng quan luôn hiện, kể cả khi thiếu quyền xem số liệu", () => {
@@ -204,14 +205,7 @@ describe("buildMenu", () => {
     expect(keys(flat(buildMenu(SCREENS, only, false)))).toEqual(["home"]);
     // Chủ, hoặc máy chủ chưa trả isOwner: giữ các mục khóa.
     for (const owner of [true, undefined]) {
-      expect(keys(flat(buildMenu(SCREENS, only, owner)))).toEqual([
-        "home",
-        "products",
-        "stock",
-        "website",
-        "channels",
-        "cod",
-      ]);
+      expect(keys(flat(buildMenu(SCREENS, only, owner)))).toEqual(["home", "products", "stock", "channels", "cod"]);
     }
   });
 
@@ -269,10 +263,10 @@ describe("buildMenu", () => {
 
 describe("menuItemFor, isSettingsPath", () => {
   it("nhận đúng đường cài đặt", () => {
-    for (const p of ["/settings/inbox", "/cai-dat/don", "/website/khoa-dich-vu", "/cai-dat"]) {
+    for (const p of ["/settings/inbox", "/cai-dat/don", "/cai-dat"]) {
       expect(isSettingsPath(p)).toBe(true);
     }
-    for (const p of ["/website/banner", "/don", "/settings"]) expect(isSettingsPath(p)).toBe(false);
+    for (const p of ["/website", "/website/elimaz/keys", "/don", "/settings"]) expect(isSettingsPath(p)).toBe(false);
   });
   it("màn không có mục: Lên đơn → null", () => {
     expect(menuItemFor(scr("/don/moi", "Lên đơn", "Đơn hàng"))).toBeNull();

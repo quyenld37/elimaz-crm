@@ -16,6 +16,7 @@ import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { tongQuanGia } from "./fakeTongQuan.ts";
+import { websiteGia, websiteGrants } from "./fakeWebsite.ts";
 import { xemDuLieuGia } from "./fakeXemDuLieu.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 import { ACCOUNT_COOKIE, accountFromCookie, accountPerms, asAccount, forAccount } from "./taiKhoanGia.ts";
@@ -99,6 +100,21 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         res.writeHead(file?.bytes === undefined ? 404 : 200, { "content-type": file?.type ?? "text/plain" });
         res.end(file?.bytes);
       }
+      return;
+    }
+    // Website: hãng giao và tệp tải lên của màn này đi vào bộ giả riêng.
+    const onWebsite = () => new URL(req.headers.referer ?? "/", "http://gia").pathname.startsWith("/website");
+    if (
+      profile === "thuong" &&
+      (/^\/api\/v1\/(websites|content\/|web-intake|web-carrier-settings|gia\/website)/u.test(pathname) ||
+        (/^\/api\/v1\/(carrier-accounts|files\/)/u.test(pathname) && onWebsite()))
+    ) {
+      void readJSON(req).then((body) => {
+        const method = req.method ?? "GET";
+        const key = String(req.headers["idempotency-key"] ?? "");
+        const form = websiteGia(method, url, body) ?? sanPhamFormGia(method, url, body, key);
+        send(form === undefined || "drop" in form ? fakeResponse(spec, method, pathname, profile) : form);
+      });
       return;
     }
     // Kho và danh mục: màn Báo cáo, Cài đặt, Đơn hàng, Khách, Khuyến mãi, Nhân viên dùng bộ mẫu khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
@@ -217,7 +233,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         typeof body === "object" &&
         body !== null
       ) {
-        res.end(JSON.stringify({ ...body, authMode: "password" }));
+        res.end(JSON.stringify({ ...Object(websiteGrants(body)), authMode: "password" }));
         return;
       }
       res.end(r.status === 204 ? "" : JSON.stringify(body));
