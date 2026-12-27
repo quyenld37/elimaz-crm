@@ -32,7 +32,7 @@ import { CodeTable } from "./CodeTable";
 import { NearlyUsedUp } from "./ProgramTable";
 import { RedemptionTable } from "./RedemptionTable";
 import { copyCode } from "./copyCode";
-import { getProgram, type ProgramDetail as Detail, type ProgramRef } from "./pendingApi";
+import { getProgram, type ProgramDetail as Detail, type ProgramRef } from "./programApi";
 import { PROGRAM_TOPIC } from "./programData";
 import { STATE_TEXT, codeText, describeTerms, lastDay, rowActions } from "./programRules";
 import type { ProgramJobs } from "./useProgramJobs";
@@ -159,14 +159,16 @@ function View({ d }: { d: Detail }) {
       "Mã",
       <span key="code" className="-my-1 inline-flex min-w-0 items-center gap-1">
         <span className="font-semibold break-all tabular-nums">{codeText(d)}</span>
-        {d.code !== null && <CopyButton code={d.code} />}
+        {d.code !== undefined && <CopyButton code={d.code} />}
       </span>,
     ],
     ["Mức giảm", describeTerms(d)],
     ["Thời hạn", `${formatDate(d.validFrom)} đến hết ${lastDay(d.validTo)}`],
     [
       "Số lần sử dụng",
-      d.maxUses === null ? "Không giới hạn" : `${formatCount(d.maxUses)} lần${d.kind === "batch" ? " mỗi mã" : ""}`,
+      d.maxUses === undefined
+        ? "Không giới hạn"
+        : `${formatCount(d.maxUses)} lần${d.kind === "batch" ? " mỗi mã" : ""}`,
     ],
   ];
   return (
@@ -179,7 +181,7 @@ function View({ d }: { d: Detail }) {
           {formatCount(d.usedCount)} <span className="text-small font-normal text-foreground-mid">lượt</span>
         </Stat>
         <Stat label="Còn lại">
-          {d.remainingUses === null ? (
+          {d.remainingUses === undefined ? (
             "Không giới hạn"
           ) : (
             <>

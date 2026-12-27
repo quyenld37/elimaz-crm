@@ -9,13 +9,13 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
-| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | 🔄 Đang làm (PR 152) |
+| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
 | Phân quyền | 7/7 | ✅ Chốt 26/12 | 3/8 | ⬜ Chưa |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
-| Khuyến mãi | 0/4 | ⬜ Chưa | 0/3 | ⬜ Chưa |
+| Khuyến mãi | 4/4 | ⬜ Chưa | 3/3 | ✅ Đã nối 25/12, chưa bấm màn với máy chủ thật |
 | Hộp chat | 6/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 5/7 | ⬜ Chưa | 5/5 | ⬜ Chưa |
-| **Cả tám** | **40/48** | | **28/46** | |
+| **Cả tám** | **44/48** | | **31/46** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -80,7 +80,7 @@ Plan: `bao-cao-man-hinh.md`, `bao-cao-may-chu.md`.
 | BC-3 | Bán chạy | Opus | ✅ Xong | 26/12 | Pull request 130 đã gộp, CI xanh (`TestSellers_SumEqualsRevenue`, `TestSellersAPI_CostHidden`); reviewer ĐẠT ở `ba7a7a195`, trước lần sửa luật SQL cuối |
 | BC-4 | Trạng thái; Kênh bán và nguồn | Opus | ✅ Đã pass | 25/12 | Pull request 60: reviewer ĐẠT, CI xanh; đã gộp. Chưa đo kỳ 366 ngày |
 | BC-5 | Tồn kho: tìm theo tên, giá trị | Sonnet | ✅ Đã pass | 25/12 | Pull request 63: reviewer ĐẠT, CI xanh; gộp cùng dòng này. Chưa đo tốc độ tìm theo tên |
-| Màn 7 | Nối API thật | Sonnet | 🔄 Đang làm | 26/12 | PR 152: 5 màn gọi API thật, mỗi báo cáo mở theo khóa quyền riêng; tsc, eslint sạch, vitest 316 test đạt; tự xem 1512, 375 bằng dữ liệu giả. Chưa kiểm: máy chủ và database thật, đối số 10 đơn, so một tháng với Nhanh, từng vai trò, tốc độ kỳ 1 năm |
+| Màn 7 | Nối API thật | Sonnet | ✅ Đã pass | 26/12 | Pull request 152 đã gộp, CI xanh: 5 màn gọi API thật, mỗi báo cáo mở theo khóa quyền riêng; tsc, eslint sạch, vitest 316 test đạt; tự xem 1512, 375 bằng dữ liệu giả. Chưa kiểm: máy chủ và database thật, đối số 10 đơn, so một tháng với Nhanh, từng vai trò, tốc độ kỳ 1 năm |
 | Việc 8, 9, 10 | Xuất Excel, In; báo cáo khác |  | 🔒 Khóa |  |  |
 
 ## Khuyến mãi
@@ -89,14 +89,14 @@ Plan: `khuyen-mai-man-hinh.md`, `khuyen-mai-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Danh sách coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Thêm, sửa coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 3 | Xem một coupon | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Menu, tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| KM-1 | Số lần sử dụng, tự nhập nhiều mã | Opus | ⬜ Chưa |  |  |
-| KM-2 | Sửa, tắt, xóa một đợt | Opus | ⬜ Chưa |  |  |
-| KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ⬜ Chưa |  |  |
-| Màn 5 | Nối API thật | Sonnet | ⬜ Chưa |  |  |
+| Màn 1 | Danh sách coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 2 | Thêm, sửa coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 3 | Xem một coupon | Sonnet | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| Màn 4 | Menu, tự kiểm trọn luồng | Opus | ✅ Đã pass | 25/12 | Pull request 68: tsc, eslint sạch, vitest đạt; ảnh 1512, 768, 375 ở `bang-chung/khuyen-mai/` |
+| KM-1 | Số lần sử dụng, tự nhập nhiều mã | Opus | ✅ Đã pass | 25/12 | Pull request 72: `reviewer` ĐẠT, CI xanh, đã gộp |
+| KM-2 | Sửa, tắt, xóa một đợt | Opus | ✅ Đã pass | 25/12 | Pull request 85: `reviewer` ĐẠT, CI xanh, đã gộp |
+| KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ✅ Đã pass | 25/12 | Pull request 120: `reviewer` ĐẠT, CI xanh, đã gộp |
+| Màn 5 | Nối API thật | Opus | ✅ Đã pass | 25/12 | tsc, eslint sạch; vitest 64 test đạt; trọn luồng với máy chủ thật ở `TestCouponFlow_ScreenToOrder` (CI); tự bấm trên dữ liệu giả ở 1512, xem 768, 375. Chưa bấm màn với máy chủ thật |
 | Việc 6 | Chiến dịch giảm giá website |  | 🔒 Khóa |  |  |
 | Việc 7 | Flash sale |  | 🔒 Khóa |  |  |
 | Việc 8 | Quà sinh nhật |  | 🔒 Khóa |  |  |
