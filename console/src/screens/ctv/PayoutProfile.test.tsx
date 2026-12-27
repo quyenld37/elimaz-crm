@@ -146,13 +146,10 @@ describe("Xem số đầy đủ", () => {
     await screen.findByRole("button", { name: "Xem đầy đủ" });
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await reveal(r);
-    act(() => {
-      vi.advanceTimersByTime(55_000);
-    });
+    // Bản Async nhường cho React đặt xong bộ đếm; tua một mạch thì máy bận là test đỏ oan.
+    await act(() => vi.advanceTimersByTimeAsync(55_000));
     expect(traces(view)).toContain(secretsOf(r)[0]);
-    act(() => {
-      vi.advanceTimersByTime(6_000);
-    });
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
     expect(screen.queryByRole("dialog", { name: "Xem số đầy đủ" })).toBeNull();
     expectGone(view, secretsOf(r));
   });
