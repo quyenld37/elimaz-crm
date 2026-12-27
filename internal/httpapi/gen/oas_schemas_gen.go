@@ -32042,9 +32042,12 @@ func (s *LiveComment) SetCustomerHasOpenDraft(val bool) {
 
 // Ref: #/components/schemas/LiveCommentClaimRef
 type LiveCommentClaimRef struct {
-	By        Actor     `json:"by"`
-	OrderId   uuid.UUID `json:"orderId"`
-	OrderCode string    `json:"orderCode"`
+	By Actor `json:"by"`
+	// Toàn số 0 khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5); comment vẫn là
+	// đã chốt.
+	OrderId uuid.UUID `json:"orderId"`
+	// Rỗng khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5).
+	OrderCode string `json:"orderCode"`
 }
 
 // GetBy returns the value of By.

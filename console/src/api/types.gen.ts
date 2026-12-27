@@ -8094,7 +8094,13 @@ export type StartLiveSessionRequest = {
 
 export type LiveCommentClaimRef = {
     by: Actor;
+    /**
+     * Toàn số 0 khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5); comment vẫn là đã chốt
+     */
     orderId: string;
+    /**
+     * Rỗng khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5)
+     */
     orderCode: string;
 };
 
