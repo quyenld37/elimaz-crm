@@ -318,6 +318,11 @@ func detailedError(err error) (errorBody, int, bool) {
 	if body, status, ok := printTemplateDetail(err); ok {
 		return body, status, true
 	}
+	return fieldDetail(err)
+}
+
+// fieldDetail: lỗi của một ô cài đặt, kèm tên ô — cài đặt đơn ngoài khoảng, ô cài đặt website sai luật (WS-4). Đều 422.
+func fieldDetail(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*order.SettingOutOfRangeError](err); ok {
 		field := string(e.Field)
 		return errorBody{Error: codeSettingOutOfRange, Field: &field}, http.StatusUnprocessableEntity, true
