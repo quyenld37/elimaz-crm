@@ -29,6 +29,10 @@ const (
 	valkeyDownFor      = 2 * time.Minute
 	seriesLookback     = 8 * time.Minute
 	minuteGapTolerated = 2 * time.Minute
+	// Đăng nhập bằng mật khẩu (ADR-53 quyết định 12).
+	loginLookback   = 10 * time.Minute
+	loginLockedMany = 3
+	loginFailedMany = 50
 )
 
 // RuleOptions là đầu vào của CheckRules. Now là đồng hồ của lượt (rỗng: đồng hồ máy; test đặt đồng hồ giả): mốc do
@@ -105,6 +109,7 @@ func tableRules(ctx context.Context, d *db.DB, o RuleOptions) ([]alert, error) {
 	add(terminalRule(ctx, q, o, "dead", "dead:", 0))
 	add(terminalRule(ctx, q, o, "in_doubt", "in-doubt:", inDoubtAfter))
 	add(metricRules(ctx, q, o))
+	add(loginRules(ctx, q, o))
 	add(heartbeatRules(ctx, q, o))
 	add(backupRule(ctx, q, o))
 	add(fileSyncRules(ctx, q, o))
@@ -262,6 +267,46 @@ func seriesRule(k seriesKey, pts []point, now time.Time) (alert, bool) {
 		}
 	}
 	return alert{}, false
+}
+
+// loginRules: cảnh báo dò mật khẩu, đếm cả hệ thống trong 10 phút qua (tên chỉ số khai ở internal/modules/identity).
+func loginRules(ctx context.Context, q *store.Queries, o RuleOptions) ([]alert, error) {
+	rows, err := q.MetricSeries(ctx, store.MetricSeriesParams{
+		Names: []string{"login_failed", "login_locked", "login_ip_table_full"},
+		Since: o.Now.UTC().Truncate(time.Minute).Add(-loginLookback), Now: o.Now,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("đọc chỉ số đăng nhập: %w", err)
+	}
+	sum := map[string]int64{}
+	for _, r := range rows {
+		sum[r.Name] += int64(r.Sum)
+	}
+	return loginAlerts(sum["login_failed"], sum["login_locked"], sum["login_ip_table_full"]), nil
+}
+
+// loginAlerts: một lần khóa tạm là chuyện thường (gõ nhầm); nhiều người bị khóa, nhiều lần sai hay bảng đếm IP đầy là
+// đang bị dò. Không nêu tên ai.
+func loginAlerts(failed, locked, tableFull int64) []alert {
+	var out []alert
+	switch {
+	case locked >= loginLockedMany || failed >= loginFailedMany:
+		out = append(out, alert{
+			"login-attack", SeverityUrgent,
+			fmt.Sprintf("login-attack: %d lần đăng nhập sai, %d lần khóa tạm trong 10 phút qua", failed, locked),
+		})
+	case locked > 0:
+		out = append(out, alert{
+			"login-locked", SeverityNormal,
+			fmt.Sprintf("login-locked: %d tài khoản vừa bị khóa tạm vì gõ sai mật khẩu 5 lần", locked),
+		})
+	}
+	if tableFull > 0 {
+		out = append(out, alert{
+			"login-table-full", SeverityUrgent, "login-table-full: bảng đếm địa chỉ đăng nhập đã đầy, địa chỉ mới không bị giới hạn",
+		})
+	}
+	return out
 }
 
 // sumSince cộng giá trị các phút từ since trở đi.

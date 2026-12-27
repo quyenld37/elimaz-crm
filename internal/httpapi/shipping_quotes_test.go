@@ -89,6 +89,10 @@ func TestShippingQuotesAPI(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM platform.jobs WHERE kind = $1`, fulfillment.QuoteKindName); n != 2 {
 		t.Fatalf("việc báo phí = %d, muốn 2", n)
 	}
+	if n := e.count(`SELECT count(*) FROM platform.jobs WHERE kind = $1
+		AND payload @> '{"weightGrams":500,"lengthCm":30,"widthCm":20,"heightCm":10}'`, fulfillment.QuoteKindName); n != 2 {
+		t.Fatalf("việc báo phí mang đủ cân nặng, kích thước = %d, muốn 2", n)
+	}
 	w := queue.NewWorker(e.staff.App, nil, queue.WorkerOptions{
 		WorkerID: "test/" + uuid.NewString(),
 		Commands: commands.NewRunner(e.staff.App, []commands.Handler{fulfillment.NewQuoteCommand(m.Service)}),
@@ -120,7 +124,7 @@ func postQuotesTwice(t *testing.T, srv http.Handler, keys *cfaccesstest.AccessKe
 	t.Helper()
 	var reqID any
 	for i := range 2 {
-		rec := serveAs(srv, keys, http.MethodPost, path, shipAll, "k1", `{"weightGrams":500}`)
+		rec := serveAs(srv, keys, http.MethodPost, path, shipAll, "k1", `{"weightGrams":500,"lengthCm":30,"widthCm":20,"heightCm":10}`)
 		if rec.Code != http.StatusAccepted {
 			t.Fatalf("lần %d: %d %s, muốn 202", i+1, rec.Code, rec.Body.String())
 		}

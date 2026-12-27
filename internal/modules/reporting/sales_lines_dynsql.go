@@ -55,11 +55,7 @@ func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder)
 	start, end := b.Arg(p.Start), b.Arg(p.End)
 	within := func(at string) string { return at + " >= " + start + " AND " + at + " < " + end }
 
-	order := `CROSS JOIN LATERAL (
-		SELECT o.id, o.seller_id, o.status, o.warehouse_id FROM ord.orders_v o
-		WHERE o.id = ev.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type IN ('ship', 'exchange') AND o.deleted_at IS NULL` +
-		pageWarehouseConds(s, warehouses, b) + `
-		LIMIT 1) o`
+	order := salesOrderSQL(s, warehouses, b)
 	sold := `CROSS JOIN LATERAL (SELECT (CASE WHEN o.status = 'delivered' THEN i.quantity - coalesce((
 			SELECT sum(ui.quantity) FROM ord.returns_v u JOIN ord.return_items_v ui ON ui.return_id = u.id AND ui.order_item_id = i.id
 			WHERE u.order_id = o.id AND u.kind = 'partial_delivery' AND u.status <> 'cancelled'), 0)
@@ -96,6 +92,34 @@ FROM (
 	WHERE ev.kind IN ('customer_return', 'exchange') AND ev.status <> 'cancelled' AND ` + within("ev.received_at") + ` AND n.qty > 0
 ) x
 )`
+}
+
+// salesOrderSQL là phép nối đơn o của sự kiện ev (lần giao, phiếu trả): đơn giao hàng hay đơn thay thế, chưa xóa, trong phạm vi
+// Page của s và các kho đã lọc.
+func salesOrderSQL(s DataScope, warehouses []uuid.UUID, b *sqlBuilder) string {
+	return `CROSS JOIN LATERAL (
+		SELECT o.id, o.seller_id, o.status, o.warehouse_id FROM ord.orders_v o
+		WHERE o.id = ev.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type IN ('ship', 'exchange') AND o.deleted_at IS NULL` +
+		pageWarehouseConds(s, warehouses, b) + `
+		LIMIT 1) o`
+}
+
+// returnFeesSQL dựng câu (day, fee): phí trả hàng của các phiếu khách trả kho nhận trong kỳ, mỗi phiếu một dòng, cùng phạm vi đơn
+// với salesLinesSQL; đơn đã bị hãng đảo thì hàng trả không phải dòng bán nên phí cũng không tính. Kho nhận thiếu món thì phí
+// tính theo tiền hàng đã về trên tiền hàng trả, làm tròn lên: số trả khách làm tròn xuống (ADR-52), nên hai số cộng lại đúng bằng
+// tiền hàng đã về. Gọi checkSalesLines trước.
+func returnFeesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder) string {
+	return `SELECT to_char((ev.received_at AT TIME ZONE 'UTC') + interval '7 hours', 'YYYY-MM-DD') AS day,
+		ceil(round(ev.return_fee * g.back / g.total, 6))::bigint AS fee
+	FROM ord.returns_v ev
+	` + salesOrderSQL(s, warehouses, b) + `
+	CROSS JOIN LATERAL (
+		SELECT sum(oi.net_amount::numeric * (ri.quantity - ri.missing_qty) / oi.quantity) AS back,
+			sum(oi.net_amount::numeric * ri.quantity / oi.quantity) AS total
+		FROM ord.return_items_v ri JOIN ord.order_items_v oi ON oi.id = ri.order_item_id AND oi.order_id = o.id AND oi.seller_id = o.seller_id
+		WHERE ri.return_id = ev.id) g
+	WHERE ev.kind = 'customer_return' AND ev.status <> 'cancelled' AND ev.return_fee > 0 AND o.status = 'delivered' AND g.back > 0
+		AND ev.received_at >= ` + b.Arg(p.Start) + ` AND ev.received_at < ` + b.Arg(p.End)
 }
 
 // salesCostSQL là các phần của salesLinesSQL về Giá vốn: biểu thức cost của dòng bán và dòng trả, biểu thức missing_cost,

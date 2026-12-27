@@ -32,6 +32,12 @@ const (
 	RoleMigrate Role = "migrate"
 )
 
+// Cách nhân viên đăng nhập (STAFF_AUTH, ADR-53).
+const (
+	StaffAuthAccess   = "access"   // thẻ Cloudflare Access; mặc định
+	StaffAuthPassword = "password" // tên đăng nhập và mật khẩu, cookie phiên
+)
+
 // ErrInvalid bọc mọi lỗi cấu hình: biến thiếu hoặc sai giá trị.
 var ErrInvalid = errors.New("config: cấu hình không hợp lệ")
 
@@ -69,7 +75,10 @@ type Config struct {
 	SpoolDir              string
 	SelftestWebhookSecret string
 
-	// api
+	// api. StaffAuth là StaffAuthAccess hoặc StaffAuthPassword (rỗng coi như access). SessionKeys (SESSION_KEYS, dạng của
+	// FIELD_ENC_KEYS) ký cookie đăng nhập, chỉ đọc ở chế độ password; nhóm Access* chỉ đọc ở chế độ access.
+	StaffAuth        string
+	SessionKeys      logging.Secret
 	AccessTeamDomain string
 	AccessAUD        string
 	AccessMFAClaim   string
@@ -274,6 +283,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Int("db_conn_budget", c.DBConnBudget),
 		slog.Int("jobs_done_retention_days", c.JobsDoneRetentionDays),
 		slog.Bool("field_enc_keys_set", c.FieldEncKeys != ""),
+		slog.String("staff_auth", c.StaffAuth),
 		slog.Bool("valkey_cache_configured", c.ValkeyCacheURL != ""),
 		slog.Bool("valkey_gate_configured", c.ValkeyGateURL != ""),
 		slog.Bool("meta_enabled", c.Meta.Enabled),
@@ -325,11 +335,8 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		cfg.CarrierWebhookSecrets = r.carrierWebhookSecrets()
 	case RoleAPI:
 		cfg.Port = r.integer("PORT", 4190, 1, 65535)
-		cfg.AccessTeamDomain = r.required("ACCESS_TEAM_DOMAIN")
-		cfg.AccessAUD = r.required("ACCESS_AUD")
-		cfg.AccessMFAClaim = r.required("ACCESS_MFA_CLAIM")
-		cfg.AccessMFAValues = r.list("ACCESS_MFA_VALUES")
 		cfg.ConsoleOrigins = r.list("CONSOLE_ORIGINS")
+		r.staffAuth(&cfg)
 		cfg.HealthToken = r.secret("HEALTH_TOKEN")
 		cfg.WebsiteOrigin = r.websiteOrigin()
 		r.files(&cfg)
@@ -445,7 +452,6 @@ func (r *reader) secret(key string) string {
 	return v
 }
 
-// files đọc nhóm kho tệp, bắt buộc với api và worker (Task M1-41; Task 25 để tùy chọn, quyết định D1).
 // fieldEncKeys đọc FIELD_ENC_KEYS (tùy chọn): có mặt thì kiểm định dạng bằng keyspec; lỗi chỉ nêu tên biến và vị trí
 // mục, không in giá trị.
 func (r *reader) fieldEncKeys() string {
@@ -459,6 +465,40 @@ func (r *reader) fieldEncKeys() string {
 	return v
 }
 
+// staffAuth đọc cách nhân viên đăng nhập (ADR-53): access (mặc định) đòi đủ ACCESS_*; password đòi SESSION_KEYS và, ở
+// staging, production, mọi CONSOLE_ORIGINS là https. Giá trị khác là lỗi khởi động: gõ nhầm không được thành một chế độ.
+func (r *reader) staffAuth(cfg *Config) {
+	switch v := r.optional("STAFF_AUTH"); v {
+	case "", StaffAuthAccess:
+		cfg.StaffAuth = StaffAuthAccess
+		cfg.AccessTeamDomain = r.required("ACCESS_TEAM_DOMAIN")
+		cfg.AccessAUD = r.required("ACCESS_AUD")
+		cfg.AccessMFAClaim = r.required("ACCESS_MFA_CLAIM")
+		cfg.AccessMFAValues = r.list("ACCESS_MFA_VALUES")
+	case StaffAuthPassword:
+		cfg.StaffAuth = StaffAuthPassword
+		keys := r.required("SESSION_KEYS")
+		if keys != "" {
+			if _, err := keyspec.Parse(keys); err != nil {
+				r.problems = append(r.problems, "SESSION_KEYS sai định dạng: "+err.Error())
+			}
+		}
+		cfg.SessionKeys = logging.Secret(keys)
+		if cfg.Env != "staging" && cfg.Env != "production" {
+			return
+		}
+		for _, o := range cfg.ConsoleOrigins {
+			if !strings.HasPrefix(o, "https://") {
+				r.problems = append(r.problems, "CONSOLE_ORIGINS phải toàn https:// khi STAFF_AUTH=password")
+				return
+			}
+		}
+	default:
+		r.problems = append(r.problems, "STAFF_AUTH phải là access hoặc password")
+	}
+}
+
+// files đọc nhóm kho tệp, bắt buộc với api và worker (Task M1-41; Task 25 để tùy chọn, quyết định D1).
 func (r *reader) files(cfg *Config) {
 	cfg.S3Region = r.optional("S3_REGION")
 	if cfg.S3Region == "" {
