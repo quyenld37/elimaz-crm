@@ -70,7 +70,7 @@ type ListOldAdminUnitsRow struct {
 	Name string
 }
 
-// Danh mục ba cấp trước 01/07/2025 và xã hiện hành nhận từng xã cũ (migration 0844). Chỉ đọc.
+// Danh mục ba cấp trước 01/07/2025 và xã hiện hành nhận từng xã cũ (migration 0847). Chỉ đọc.
 // Đơn vị cũ ngay dưới parent_code; NULL là các tỉnh cũ.
 func (q *Queries) ListOldAdminUnits(ctx context.Context, parentCode pgtype.Text) ([]ListOldAdminUnitsRow, error) {
 	rows, err := q.db.Query(ctx, listOldAdminUnits, parentCode)

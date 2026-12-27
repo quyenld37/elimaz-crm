@@ -172,7 +172,7 @@ thứ tự không gặp nhau.
 (e) **Bảng M2 ngoài thứ tự nhóm** (Task M2-02 viết trước): chỉ chèn, không khóa dòng đã có — `customer.customer_notes`
 (M2-03; trigger chặn `UPDATE`/`DELETE`), `ord.order_notes` (M2-05; chỉ ghi thêm); danh mục tĩnh không theo tenant,
 chỉ migration ghi — `customer.admin_units` (M2-04), `customer.old_admin_units` và `customer.admin_unit_successors`
-(0844, địa giới trước sáp nhập); chỉ sửa trong transaction riêng (đổi tên, màu nhãn), không chung
+(0847, địa giới trước sáp nhập); chỉ sửa trong transaction riêng (đổi tên, màu nhãn), không chung
 transaction với bảng khác — `customer.customer_tags` (M2-03; gắn nhãn cho khách khóa `customer_tag_links`, không khóa
 `customer_tags`).
 
