@@ -113,7 +113,8 @@ function Settings({
       toast.success("Đã lưu cài đặt website");
       return;
     }
-    if (r.error instanceof ApiError && typeof r.error.details.field === "string") setRefused(r.error.details.field);
+    if (r.error instanceof ApiError && typeof r.error.details.websiteField === "string")
+      setRefused(r.error.details.websiteField);
     const fresh = await freshAfterConflict(r.error, "Chưa lưu được cài đặt", e.version, reload);
     if (fresh === undefined) return;
     setEdit({ ...e, version: fresh.version });
