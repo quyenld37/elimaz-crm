@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ViewLimits } from "./pendingApi";
+import type { ViewLimits } from "../../api";
 import { ADVANCED_GROUPS, buildLimits, draftOf, errorsOf, parseDays } from "./viewLimitRules";
 
 const LIMITS: ViewLimits = {

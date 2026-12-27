@@ -1,5 +1,5 @@
 // Tính toán của tab Phân quyền xem dữ liệu: hộp Cài đặt nâng cao (15 nhóm của Nhanh) và số ngày được xem.
-import type { ViewLimits } from "./pendingApi";
+import type { ViewLimits } from "../../api";
 
 /** Tên đúng như hộp của Nhanh; nối với nhóm quyền bằng `key`. null: CRM chưa có nhóm này, dòng khóa. */
 export const ADVANCED_GROUPS: readonly { key: string | null; name: string }[] = [

@@ -280,7 +280,7 @@ const listStatementLines = `-- name: ListStatementLines :many
 SELECT l.id, l.tenant_id, l.statement_id, l.line_no, l.tracking_code, l.cod_amount, l.fee_amount, l.other_fee, l.net_amount, l.paid_on, l.match_status, l.shipment_id, l.expected_amount, l.diff_amount, l.posted_transfer_id, l.created_at, l.updated_at, o.id AS order_id, o.code AS order_code
 FROM cash.cod_statement_lines l
 LEFT JOIN fulfillment.shipments_v s ON s.id = l.shipment_id
-LEFT JOIN ord.orders_v o ON o.id = s.order_id
+LEFT JOIN ord.orders_v o ON o.id = s.order_id AND ord.order_visible(o.id)
 WHERE l.statement_id = $1
   AND ($2::text IS NULL OR l.match_status = $2::text)
   AND ($3::text IS NULL OR strpos(upper(l.tracking_code), upper($3::text)) > 0)
@@ -321,7 +321,8 @@ type ListStatementLinesRow struct {
 
 // Dòng của bảng kê theo số dòng tăng dần, lọc tùy chọn theo kết quả khớp và theo chữ trong mã vận đơn (không phân biệt
 // hoa thường, strpos nên không có ký tự mẫu); trang sau bắt đầu sau số dòng cuối. Kèm mã,
-// số đơn của vận đơn đã khớp (view công bố của fulfillment, ord; dòng chưa khớp vận đơn: NULL) cho cột "Đơn" của màn.
+// số đơn của vận đơn đã khớp (view công bố của fulfillment, ord; dòng chưa khớp vận đơn, đơn ngoài giới hạn xem của
+// người gọi: NULL) cho cột "Đơn" của màn. Dòng vẫn hiện đủ để khớp tổng tệp hãng gửi.
 func (q *Queries) ListStatementLines(ctx context.Context, arg ListStatementLinesParams) ([]ListStatementLinesRow, error) {
 	rows, err := q.db.Query(ctx, listStatementLines,
 		arg.StatementID,

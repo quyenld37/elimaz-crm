@@ -47,6 +47,7 @@ func orderReadersKeepDeleted() map[string]string {
 		"queries/affiliate/orders.sql#RecentSamePhone":                   "chống gian lận: đơn cùng SĐT đã đặt vẫn tính dù đã xóa",
 		"queries/affiliate/report.sql#ReconcileFindings":                 "đối soát sổ: ghi nhận trỏ đơn không có; đơn đã xóa vẫn là đơn có thật",
 		"queries/fulfillment/auto_dispatch_run.sql#AutoDispatchSentRows": "theo dõi vận đơn việc nền đã gửi; đơn bị xóa sau khi vận đơn hủy thì lượt theo dõi chuyển review, danh sách cần duyệt đã lọc",
+		"queries/conversation/calls.sql#ListGroupCalls":                  "cuộc gọi của khách: chỉ lấy mã đơn đã gắn, đơn đã xóa vẫn giữ mã",
 		"queries/ord/dispatch.sql#DispatchOrderSignals":                  "tín hiệu của một đơn bên gọi vừa đọc bằng order.Get (đã lọc)",
 		"queries/ord/duplicates.sql#DuplicateSource":                     "consumer nghi trùng đọc đơn nguồn của sự kiện",
 		"queries/ord/duplicates.sql#SetDuplicateSuspect":                 "ghi cờ sau LockOrder; consumer gỡ cờ của đơn đã hủy, đã xóa",
@@ -60,6 +61,7 @@ func orderReadersKeepDeleted() map[string]string {
 		"internal/queries/aged_dynsql.go":                                "mã đơn của hàng đang giữ quá hạn: sót giữ hàng thì phải thấy đơn nào",
 		"internal/queries/picking_dynsql.go":                             "theo vận đơn được chọn; thiếu dòng là hỏng cả phiếu soạn",
 		"internal/modules/reporting/carriers_dynsql.go":                  "phí, COD của vận đơn thật theo hãng",
+		"internal/queries/order_view_dynsql.go":                          "kiểm phạm vi xem của mã đơn trong yêu cầu (PQ-5): đơn đã xóa cũng phải bị chặn; danh sách lọc deleted_at ở orders_dynsql.go",
 		"internal/queries/stock_moves_dynsql.go":                         "phiếu kho là chứng từ: đơn đã xóa vẫn để lại lần xuất, nhập trong sổ",
 	}
 }

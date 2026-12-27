@@ -20,7 +20,7 @@ const shipFixer = "sua-van-don@elimaz.test"
 // Đơn kẹt, Cần xem, đóng việc qua HTTP: fulfillment.read toàn shop thấy vận đơn kẹt và việc Cần xem (câu hướng dẫn,
 // counts); fulfillment.read kho w2 → rỗng, counts 0; getShipment có lastCarrierEventAt, lastSyncedAt, stuckSince.
 // Đóng in_doubt_create → 409 invalid_transition; đóng missing_items → 200, needsReview về false, có audit (không chép
-// lý do); không có fulfillment.correct → 403; có correct nhưng không thấy kho → 404; thiếu resolution → 400.
+// lý do); không có fulfillment.correct → 403; có correct nhưng không thấy kho → 403; thiếu resolution → 400.
 func TestShipmentListsAPI(t *testing.T) {
 	t.Parallel()
 	e, srv, stuck, review, inDoubt, missing := newListsAPI(t)
@@ -144,8 +144,8 @@ func checkResolveAPI(t *testing.T, e *orderAPIEnv, srv http.Handler, review, inD
 	if c := resolve(missing, shipAll, "r2", ok); c != http.StatusForbidden {
 		t.Fatalf("không có fulfillment.correct = %d, muốn 403", c)
 	}
-	if c := resolve(missing, shipW2, "r3", ok); c != http.StatusNotFound {
-		t.Fatalf("không thấy kho = %d, muốn 404", c)
+	if c := resolve(missing, shipW2, "r3", ok); c != http.StatusForbidden {
+		t.Fatalf("không thấy kho = %d, muốn 403", c)
 	}
 	if c := resolve(missing, shipFixer, "r4", `{}`); c != http.StatusBadRequest {
 		t.Fatalf("thiếu resolution = %d, muốn 400", c)

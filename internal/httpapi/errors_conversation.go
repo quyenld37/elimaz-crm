@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/google/uuid"
+
 	"elimaz.com.vn/crm/internal/modules/conversation"
 )
 
@@ -154,6 +156,9 @@ type liveDraftItem struct {
 func liveClaimDetail(err error) (errorBody, bool) {
 	if e, ok := errors.AsType[*conversation.CommentClaimedError](err); ok {
 		by, id, code := e.ByName, e.OrderID.String(), e.OrderCode
+		if e.OrderID == uuid.Nil { // đơn ngoài giới hạn xem của người gọi
+			return errorBody{Error: codeCommentClaimed, ClaimedBy: &by}, true
+		}
 		return errorBody{Error: codeCommentClaimed, ClaimedBy: &by, OrderID: &id, OrderCode: &code}, true
 	}
 	if e, ok := errors.AsType[*conversation.OpenDraftExistsError](err); ok {

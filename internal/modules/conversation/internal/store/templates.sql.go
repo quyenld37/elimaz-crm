@@ -247,7 +247,7 @@ func (q *Queries) TemplateCustomerName(ctx context.Context, id uuid.UUID) (Templ
 }
 
 const templateLatestOrder = `-- name: TemplateLatestOrder :one
-SELECT id, code
+SELECT id, code, ord.order_visible(id)::boolean AS order_visible
 FROM ord.orders_v
 WHERE customer_id = ANY($1::uuid[])
   AND status <> 'cancelled' AND deleted_at IS NULL AND order_type <> 'customer_return'
@@ -256,15 +256,17 @@ LIMIT 1
 `
 
 type TemplateLatestOrderRow struct {
-	ID   uuid.UUID
-	Code string
+	ID           uuid.UUID
+	Code         string
+	OrderVisible bool
 }
 
-// Đơn chưa hủy mới nhất của nhóm khách (mọi hồ sơ @members).
+// Đơn chưa hủy mới nhất của nhóm khách (mọi hồ sơ @members). order_visible sai: ngoài giới hạn xem của người gọi (PQ-5),
+// bên gọi coi là thiếu giá trị, không lấy đơn cũ hơn.
 func (q *Queries) TemplateLatestOrder(ctx context.Context, members []uuid.UUID) (TemplateLatestOrderRow, error) {
 	row := q.db.QueryRow(ctx, templateLatestOrder, members)
 	var i TemplateLatestOrderRow
-	err := row.Scan(&i.ID, &i.Code)
+	err := row.Scan(&i.ID, &i.Code, &i.OrderVisible)
 	return i, err
 }
 

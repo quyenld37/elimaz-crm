@@ -10,6 +10,9 @@ Viết trước ở Task M1-25 (kế hoạch M1, Q37; A16, A17, B11). Một modu
   `internal/queries` được nhắc. Kiểm bằng `tests/arch/sqlusage_test.go`.
 - Cột ghi đúng thứ tự trong view. `tests/arch/viewsdoc_test.go` so mọi view `_v` có trong database với dòng ở đây
   (dòng của view chưa tạo được bỏ qua; view có trong database mà thiếu dòng là lỗi).
+- Hàm `ord.order_visible(mã đơn)` (migration 0839, 0840, PR PQ-5): đơn có trong phạm vi xem của người gọi không, theo tham số
+  `app.order_view` của transaction; không đặt thì luôn đúng. Mọi module và `internal/queries` được gọi trong câu danh
+  sách, câu đếm có đơn; danh sách đơn viết điều kiện thẳng ở `internal/queries/order_view_dynsql.go`.
 - Mốc chủ của module mở rộng view bằng `CREATE OR REPLACE VIEW`, **chỉ thêm cột vào cuối**, giữ tên, kiểu, thứ tự cột
   đã có (Q-X2); sửa dòng ở đây trong cùng commit. Cột khóa của view lát mỏng (`ord.orders_v`,
   `fulfillment.shipments_v`) tên là `id` như bảng.

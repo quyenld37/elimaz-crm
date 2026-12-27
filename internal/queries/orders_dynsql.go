@@ -91,6 +91,8 @@ type OrderFilter struct {
 	// PageID: chỉ đơn của Page này. Unassigned: chỉ đơn chưa gán nhân viên. NoTrafficSource: chỉ đơn không rõ nguồn.
 	PageID                      *uuid.UUID
 	Unassigned, NoTrafficSource bool
+	// View: phạm vi xem của người gọi (PR PQ-5), áp cho cả danh sách lẫn số đếm; rỗng là thấy hết.
+	View OrderView
 	// trackingShipments: vận đơn khớp TrackingCode, do resolveTracking điền (rỗng: không đơn nào khớp).
 	trackingShipments []uuid.UUID
 }
@@ -465,7 +467,8 @@ func orderWhere(f OrderFilter, a *sqlArgs) ([]string, error) {
 		return nil, fmt.Errorf("danh sách đơn thiếu người bán: %w", ErrInvalidOrderFilter)
 	}
 	// Đơn đã xóa (deleted_at, migration 0803) không thuộc danh sách hay số đếm nào: chỉ còn ở "Lịch sử sửa xóa".
-	where := []string{"o.seller_id = " + a.add(f.SellerID), "o.deleted_at IS NULL"}
+	seller := a.add(f.SellerID)
+	where := append([]string{"o.seller_id = " + seller, "o.deleted_at IS NULL"}, orderViewConds(f.View, seller, a)...)
 	labels, err := labelConds(f)
 	if err != nil {
 		return nil, err
