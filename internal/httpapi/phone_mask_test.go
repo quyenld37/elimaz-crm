@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"maps"
 	"net/http"
@@ -73,8 +72,8 @@ func TestPhoneGate_MasksByFieldName(t *testing.T) {
 		return rec
 	}
 	rec := call("getOrder", phoneCaller("order.read"), jsonContentType)
-	if got := canonical(t, rec.Body.String()); got != canonical(t, masked) {
-		t.Errorf("thiếu quyền:\n%s\nmuốn\n%s", got, canonical(t, masked))
+	if got := rec.Body.String(); got != masked {
+		t.Errorf("thiếu quyền:\n%s\nmuốn\n%s", got, masked)
 	}
 	if rec.Header().Get("Content-Length") != "" {
 		t.Error("còn Content-Length của thân chưa che")
@@ -90,20 +89,57 @@ func TestPhoneGate_MasksByFieldName(t *testing.T) {
 	}
 }
 
-// canonical là JSON raw với khóa đã xếp; số giữ nguyên chữ.
-func canonical(t *testing.T, raw string) string {
-	t.Helper()
-	d := json.NewDecoder(strings.NewReader(raw))
-	d.UseNumber()
-	var v any
-	if err := d.Decode(&v); err != nil {
-		t.Fatalf("đọc JSON %s: %v", raw, err)
+// Che chỉ thay đúng giá trị SĐT, phần còn lại giữ nguyên từng byte.
+func TestMaskJSON_KeepsBytes(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ raw, want string }{
+		"không có SĐT": {
+			"{ \"z\" : 1.0, \"a\":[1e2, 9007199254740993 ,true,null],\n\t\"note\":\"\\u0110\\/ <b> & 0912345678\", \"m\":{}, \"l\":[] }\n",
+			"{ \"z\" : 1.0, \"a\":[1e2, 9007199254740993 ,true,null],\n\t\"note\":\"\\u0110\\/ <b> & 0912345678\", \"m\":{}, \"l\":[] }\n",
+		},
+		"thứ tự khóa, khoảng trắng, số lớn": {
+			`{"z":123456789012345678901234567890, "phone" : "+84912345678" ,"a":-0.10}` + "\n",
+			`{"z":123456789012345678901234567890, "phone" : "******5678" ,"a":-0.10}` + "\n",
+		},
+		"SĐT viết bằng ký tự thoát, sau chuỗi có ký tự thoát": {
+			`{"note":"\"phone\":\"0912345678\" \\","phone":"\u002b8491234567\u0038","x":"\u00e9"}`,
+			`{"note":"\"phone\":\"0912345678\" \\","phone":"******5678","x":"\u00e9"}`,
+		},
+		"tên khóa viết bằng ký tự thoát": {`{"\u0070hone":"0912345678"}`, `{"\u0070hone":"******5678"}`},
+		"tên trường nằm trong giá trị":   {`{"a":"phone","b":"0912345678"}`, `{"a":"phone","b":"0912345678"}`},
+		"khóa lặp thì che cả hai":        {`{"phone":"0912345678","phone":"0912345679"}`, `{"phone":"******5678","phone":"******5679"}`},
+		"danh sách, đối tượng ở trường SĐT": {
+			`{"phones":["0912345678",["0912345679"],7],"phone":{"b":"0912345670","a":null}}`,
+			`{"phones":["******5678",["******5679"],7],"phone":{"b":"******5670","a":null}}`,
+		},
+		"value đứng trước kind, có SĐT lồng phía sau": {
+			`[{"value":"0912345678","more":{"phone":"0912345679"},"kind":"phone"}]`,
+			`[{"value":"******5678","more":{"phone":"******5679"},"kind":"phone"}]`,
+		},
+		"liên hệ có chữ khác": {`{"contact":"<Lan> 0912 345 678 & chồng"}`, `{"contact":"<Lan> ******5678 & chồng"}`},
+		"giá trị đơn":         {` "0912345678" `, ` "0912345678" `},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, err := maskJSON([]byte(c.raw))
+			if err != nil || string(got) != c.want {
+				t.Errorf("được %s, lỗi %v\nmuốn %s", got, err, c.want)
+			}
+		})
 	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
+}
+
+// Thân hỏng hay thừa dữ liệu thì không trả gì, lỗi không mang số.
+func TestMaskJSON_Broken(t *testing.T) {
+	t.Parallel()
+	for _, raw := range []string{
+		`{"phone":"0912345678"`, `{"phone":"0912345678"} {"phone":"0912345678"}`, `{"a":1}0912345678`, `{"phone":"0912345678",}`,
+		`{"phone" "0912345678"}`, `["0912345678" 1]`, `{"phone":"0912345678`, ` `,
+	} {
+		if got, err := maskJSON([]byte(raw)); err == nil || got != nil || strings.Contains(err.Error(), "912345678") {
+			t.Errorf("%s: được %s, lỗi %v", raw, got, err)
+		}
 	}
-	return string(b)
 }
 
 // Câu trả lời hỏng dạng JSON không được ra ngoài khi chưa che được.
@@ -240,37 +276,10 @@ func TestPhoneRoutes_Declared(t *testing.T) {
 		if rt.Auth != authAccess {
 			continue
 		}
-		op := c.operation(t, rt)
 		seen[rt.OperationID] = true
-		responses := maps.Clone(op["responses"].(map[string]any)) //nolint:forcetypeassert // hợp đồng: operation nào cũng có responses
-		delete(responses, "default")
-		fields, file := map[string]bool{}, false
-		c.phoneFields(responses, map[string]bool{}, fields)
-		if ok, _ := responses["200"].(map[string]any); ok != nil {
-			content, _ := ok["content"].(map[string]any)
-			file = len(content) > 0 && content["application/json"] == nil
-		}
-		input := map[string]bool{}
-		c.phoneFields(op["requestBody"], map[string]bool{}, input)
-		why := exempt[rt.OperationID]
-		switch {
-		case file && why == "":
-			t.Errorf("%s trả tệp: khai ở phoneExempt vì sao tệp không có SĐT khách chưa che", rt.OperationID)
-		case why != "" && !file && len(fields)+len(input) == 0:
-			t.Errorf("%s không có SĐT: bỏ khỏi phoneExempt", rt.OperationID)
-		}
-		for name := range fields {
-			if why == "" && !isPhoneField(name) {
-				t.Errorf("%s trả trường %s mà cổng không che", rt.OperationID, name)
-			}
-		}
-		params, _ := op["parameters"].([]any)
-		hasQ := slices.ContainsFunc(params, func(p any) bool {
-			m, _ := p.(map[string]any)
-			m, _ = c.deref(m)
-			return m["name"] == "q"
-		})
-		if n := btoi(search[rt.OperationID]) + btoi(other[rt.OperationID] != ""); hasQ && n != 1 || !hasQ && n != 0 {
+		c.checkPhoneFields(t, rt, exempt[rt.OperationID])
+		hasQ := c.hasSearch(t, rt)
+		if n := btoi(search[rt.OperationID]) + btoi(other[rt.OperationID] != ""); n != btoi(hasQ) {
 			t.Errorf("%s: có ô tìm q là %v, khai %d lần; khai đúng một lần ở phoneSearch hay otherSearch", rt.OperationID, hasQ, n)
 		}
 	}
@@ -279,6 +288,42 @@ func TestPhoneRoutes_Declared(t *testing.T) {
 			t.Errorf("hợp đồng không có route nhân viên %s", op)
 		}
 	}
+}
+
+// checkPhoneFields kiểm trường SĐT và tệp trong câu trả lời của rt với lý do why ở phoneExempt (rỗng: cổng có che).
+func (c orderContract) checkPhoneFields(t *testing.T, rt Route, why string) {
+	t.Helper()
+	op := c.operation(t, rt)
+	responses := maps.Clone(op["responses"].(map[string]any)) //nolint:forcetypeassert // hợp đồng: operation nào cũng có responses
+	delete(responses, "default")
+	fields, input := map[string]bool{}, map[string]bool{}
+	c.phoneFields(responses, map[string]bool{}, fields)
+	c.phoneFields(op["requestBody"], map[string]bool{}, input)
+	ok, _ := responses["200"].(map[string]any)
+	content, _ := ok["content"].(map[string]any)
+	file := len(content) > 0 && content["application/json"] == nil
+	switch {
+	case file && why == "":
+		t.Errorf("%s trả tệp: khai ở phoneExempt vì sao tệp không có SĐT khách chưa che", rt.OperationID)
+	case why != "" && !file && len(fields)+len(input) == 0:
+		t.Errorf("%s không có SĐT: bỏ khỏi phoneExempt", rt.OperationID)
+	}
+	for name := range fields {
+		if why == "" && !isPhoneField(name) {
+			t.Errorf("%s trả trường %s mà cổng không che", rt.OperationID, name)
+		}
+	}
+}
+
+// hasSearch: rt có tham số q.
+func (c orderContract) hasSearch(t *testing.T, rt Route) bool {
+	t.Helper()
+	params, _ := c.operation(t, rt)["parameters"].([]any)
+	return slices.ContainsFunc(params, func(p any) bool {
+		m, _ := p.(map[string]any)
+		m, _ = c.deref(m)
+		return m["name"] == "q"
+	})
 }
 
 // otherSearch: route có ô tìm q không khớp SĐT khách, hay tự chặn việc dò số, kèm lý do.

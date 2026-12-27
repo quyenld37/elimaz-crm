@@ -285,7 +285,7 @@ func phoneDigits(q string) (string, bool) {
 	return s, s != "" && !strings.ContainsFunc(s, notDigit)
 }
 
-// ProbesPhone: q là một phần của SĐT mà không phải đúng 4 số cuối. Người không được xem SĐT mà tìm được bằng phần như vậy
+// ProbesPhone báo q là một phần của SĐT mà không phải đúng 4 số cuối. Người không được xem SĐT mà tìm được bằng phần như vậy
 // thì thêm từng chữ số là dò ra cả số.
 func ProbesPhone(q string) bool {
 	q = strings.TrimSpace(q)

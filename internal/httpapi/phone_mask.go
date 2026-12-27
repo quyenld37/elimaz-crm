@@ -161,17 +161,10 @@ func (w *phoneWriter) finish() error {
 	}
 	out := w.body.Bytes()
 	if len(out) > 0 {
-		v, err := parseJSON(out)
-		if err != nil {
+		var err error
+		if out, err = maskJSON(out); err != nil {
 			return fmt.Errorf("che SĐT của câu trả lời: %w", err)
 		}
-		var b bytes.Buffer
-		enc := json.NewEncoder(&b)
-		enc.SetEscapeHTML(false)
-		if err := enc.Encode(maskJSON(v)); err != nil {
-			return fmt.Errorf("ghi câu trả lời đã che SĐT: %w", err)
-		}
-		out = b.Bytes()
 	}
 	w.Header().Del("Content-Length")
 	w.ResponseWriter.WriteHeader(w.code)
@@ -202,28 +195,6 @@ func isPhoneField(name string) bool {
 	return name == contactField || strings.Contains(strings.ToLower(name), "phone")
 }
 
-// maskJSON che SĐT trong v (sửa tại chỗ): chuỗi ở trường SĐT, và value của danh tính khách ({kind, value}).
-func maskJSON(v any) any {
-	switch v := v.(type) {
-	case []any:
-		for i := range v {
-			v[i] = maskJSON(v[i])
-		}
-	case map[string]any:
-		for name, x := range v {
-			if isPhoneField(name) {
-				v[name] = eachString(x, func(s string) string { return maskField(name, s) })
-			} else {
-				v[name] = maskJSON(x)
-			}
-		}
-		if s, ok := v["value"].(string); ok && isPhoneIdentity(v, s) {
-			v["value"] = logging.Phone(s).Masked()
-		}
-	}
-	return v
-}
-
 func maskField(name, s string) string {
 	if name != contactField {
 		return logging.Phone(s).Masked()
@@ -231,9 +202,8 @@ func maskField(name, s string) string {
 	return typedPhone.ReplaceAllStringFunc(s, func(p string) string { return logging.Phone(p).Masked() })
 }
 
-// isPhoneIdentity: m là danh tính khách mang SĐT s; mã Zalo cũng có thể chính là SĐT.
-func isPhoneIdentity(m map[string]any, s string) bool {
-	kind, _ := m["kind"].(string)
+// isPhoneIdentity: danh tính khách loại kind mang SĐT s; mã Zalo cũng có thể chính là SĐT.
+func isPhoneIdentity(kind, s string) bool {
 	if kind == string(customer.IdentityPhone) {
 		return true
 	}

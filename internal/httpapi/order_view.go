@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -242,7 +241,10 @@ func (s *orderScope) check(ctx context.Context, tx pgx.Tx) (readOnly bool, err e
 	case readable && !s.write:
 		return true, nil
 	}
-	return false, cmp.Or(s.hidden, errOrderHidden)
+	if s.hidden != nil {
+		return false, s.hidden
+	}
+	return false, errOrderHidden
 }
 
 func ordersOfRef(ctx context.Context, tx pgx.Tx, kind orderRefKind, ids []uuid.UUID) ([]uuid.UUID, error) {

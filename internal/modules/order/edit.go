@@ -186,9 +186,7 @@ type editRequest struct {
 // prepareEdit kiểm EditInput không cần database.
 func prepareEdit(in EditInput) (editRequest, error) {
 	r := editRequest{in: in}
-	if (in.OrderDiscount != nil && !money(*in.OrderDiscount)) || (in.ShippingFee != nil && !money(*in.ShippingFee)) ||
-		(in.CarrierNote != nil && !optText(*in.CarrierNote, maxCarrierNoteRunes)) ||
-		(in.CareBy != nil && (*in.CareBy == uuid.Nil || in.ClearCareBy)) || (in.TrafficSourceID != nil && *in.TrafficSourceID == uuid.Nil) {
+	if !validEditFields(in) {
 		return editRequest{}, ErrInvalidInput
 	}
 	if in.CouponCode != nil {
@@ -210,6 +208,14 @@ func prepareEdit(in EditInput) (editRequest, error) {
 		}
 	}
 	return r, nil
+}
+
+// validEditFields: giảm đơn, phí ship, ghi chú, người phụ trách, nguồn đơn của in hợp lệ.
+func validEditFields(in EditInput) bool {
+	return (in.OrderDiscount == nil || money(*in.OrderDiscount)) && (in.ShippingFee == nil || money(*in.ShippingFee)) &&
+		(in.CarrierNote == nil || optText(*in.CarrierNote, maxCarrierNoteRunes)) &&
+		(in.CareBy == nil || (*in.CareBy != uuid.Nil && !in.ClearCareBy)) &&
+		(in.TrafficSourceID == nil || *in.TrafficSourceID != uuid.Nil)
 }
 
 // validEditLines: 1–100 dòng, biến thể có, số lượng > 0, giảm dòng hợp lệ, không hai dòng cùng biến thể hay cùng itemId.

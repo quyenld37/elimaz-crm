@@ -132,6 +132,26 @@ func localPhone(v string) string {
 	return v
 }
 
+// customerCells là một dòng của tệp; masked: SĐT chỉ có 4 số cuối.
+func customerCells(r customerRow, masked bool) []xlsx.Cell {
+	phone, last := xlsx.Empty(), xlsx.Empty()
+	switch {
+	case r.Phone == nil:
+	case masked:
+		phone = xlsx.Str(logging.Phone(*r.Phone).Masked())
+	default:
+		phone = xlsx.Str(localPhone(*r.Phone))
+	}
+	if r.LastOrderAt != nil {
+		last = xlsx.Date(*r.LastOrderAt)
+	}
+	return []xlsx.Cell{
+		xlsx.Str(r.Code), xlsx.Str(r.Name), phone, xlsx.Int(r.Orders), xlsx.Int(r.Delivered), xlsx.Int(r.Returned),
+		xlsx.Str(rateText(r.ReturnRateBP)), xlsx.Money(r.Spent), last, xlsx.Str(strings.Join(r.Tags, ", ")),
+		xlsx.Date(r.CreatedAt),
+	}
+}
+
 func customersExportRows(ctx context.Context, tx pgx.Tx, s DataScope, p Params, emit func([]xlsx.Cell) error) error {
 	pp, err := typed[CustomerExportParams](p)
 	if err != nil {
@@ -144,20 +164,7 @@ func customersExportRows(ctx context.Context, tx pgx.Tx, s DataScope, p Params, 
 			return err
 		}
 		for _, r := range rows {
-			phone, last := xlsx.Empty(), xlsx.Empty()
-			if r.Phone != nil {
-				if phone = xlsx.Str(localPhone(*r.Phone)); pp.PhoneMasked || !s.PhoneRead {
-					phone = xlsx.Str(logging.Phone(*r.Phone).Masked())
-				}
-			}
-			if r.LastOrderAt != nil {
-				last = xlsx.Date(*r.LastOrderAt)
-			}
-			if err := emit([]xlsx.Cell{
-				xlsx.Str(r.Code), xlsx.Str(r.Name), phone, xlsx.Int(r.Orders), xlsx.Int(r.Delivered), xlsx.Int(r.Returned),
-				xlsx.Str(rateText(r.ReturnRateBP)), xlsx.Money(r.Spent), last, xlsx.Str(strings.Join(r.Tags, ", ")),
-				xlsx.Date(r.CreatedAt),
-			}); err != nil {
+			if err := emit(customerCells(r, pp.PhoneMasked || !s.PhoneRead)); err != nil {
 				return err
 			}
 		}

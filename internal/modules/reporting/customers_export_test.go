@@ -371,7 +371,7 @@ func TestCustomersExport_MasksPhone(t *testing.T) {
 			WHERE user_id = $1`, u.UserID)
 	}
 	link := func(u identity.AuthUser, id uuid.UUID) error {
-		return e.st.TryExec(t.Context(), e.tenant, func(tx pgx.Tx) error { //nolint:wrapcheck // test
+		return e.st.TryExec(t.Context(), e.tenant, func(tx pgx.Tx) error {
 			_, _, err := reporting.FileLink(t.Context(), tx, u, reporting.FamilyCustomers, id, e.mem, 5*time.Minute, time.Now())
 			return err //nolint:wrapcheck // test
 		})

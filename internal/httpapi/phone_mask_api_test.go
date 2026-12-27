@@ -151,28 +151,42 @@ func TestPhoneMask_EveryReadRoute(t *testing.T) {
 			t.Errorf("%s: hợp đồng trả SĐT %v, có dữ liệu thử %v, lý do không thử %q", rt.OperationID, returns, seeded, reason)
 			continue
 		}
-		if !seeded {
-			path := strings.TrimPrefix(rt.Pattern, "GET ")
-			path = pathParamRe.ReplaceAllLiteralString(path, cmp.Or(ids[strings.Split(path, "/")[3]], uuid.NewString()))
-			rec := e.as(phoneBlind, http.MethodGet, path, "")
-			if body := rec.Body.String(); rec.Code == http.StatusTooManyRequests || strings.Contains(body, "901234567") || strings.Contains(body, chatPhone) {
-				t.Errorf("%s: HTTP %d, thân có SĐT đủ số: %s", rt.OperationID, rec.Code, body)
-			}
-			if rec.Code != http.StatusOK {
-				t.Logf("%s: chưa soi được thân thành công, HTTP %d", rt.OperationID, rec.Code)
-			}
-			continue
-		}
-		if rec := e.as(viewSeller, http.MethodGet, read.path, ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), read.full) {
-			t.Errorf("%s: người đủ quyền không thấy %s, phép thử không chứng minh gì: HTTP %d %s", rt.OperationID, read.full, rec.Code, rec.Body)
-		}
-		rec := e.as(phoneBlind, http.MethodGet, read.path, "")
-		if body := rec.Body.String(); rec.Code != http.StatusOK || strings.Contains(body, read.full) || !strings.Contains(body, read.masked) {
-			t.Errorf("%s: người thiếu quyền phải thấy %s, không thấy %s: HTTP %d %s", rt.OperationID, read.masked, read.full, rec.Code, body)
+		if seeded {
+			e.checkMasked(rt.OperationID, read)
+		} else {
+			e.checkNoPhone(rt, ids)
 		}
 	}
 	for op := range reads {
 		t.Errorf("phoneSeed có %s mà không có route đọc đó", op)
+	}
+}
+
+// checkMasked: người đủ quyền thấy read.full, người thiếu quyền thấy read.masked, đều 200.
+func (e *orderViewEnv) checkMasked(op string, read phoneRead) {
+	t := e.t
+	t.Helper()
+	if rec := e.as(viewSeller, http.MethodGet, read.path, ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), read.full) {
+		t.Errorf("%s: người đủ quyền không thấy %s, phép thử không chứng minh gì: HTTP %d %s", op, read.full, rec.Code, rec.Body)
+	}
+	rec := e.as(phoneBlind, http.MethodGet, read.path, "")
+	if body := rec.Body.String(); rec.Code != http.StatusOK || strings.Contains(body, read.full) || !strings.Contains(body, read.masked) {
+		t.Errorf("%s: người thiếu quyền phải thấy %s, không thấy %s: HTTP %d %s", op, read.masked, read.full, rec.Code, body)
+	}
+}
+
+// checkNoPhone gọi rt, route không có trường SĐT, bằng đối tượng ids theo tiền tố đường dẫn: thân không được có số nào.
+func (e *orderViewEnv) checkNoPhone(rt Route, ids map[string]string) {
+	t := e.t
+	t.Helper()
+	path := strings.TrimPrefix(rt.Pattern, "GET ")
+	path = pathParamRe.ReplaceAllLiteralString(path, cmp.Or(ids[strings.Split(path, "/")[3]], uuid.NewString()))
+	rec := e.as(phoneBlind, http.MethodGet, path, "")
+	if body := rec.Body.String(); rec.Code == http.StatusTooManyRequests || strings.Contains(body, "901234567") || strings.Contains(body, chatPhone) {
+		t.Errorf("%s: HTTP %d, thân có SĐT đủ số: %s", rt.OperationID, rec.Code, body)
+	}
+	if rec.Code != http.StatusOK {
+		t.Logf("%s: chưa soi được thân thành công, HTTP %d", rt.OperationID, rec.Code)
 	}
 }
 
