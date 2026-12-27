@@ -18872,15 +18872,11 @@ func (s *CreateReportRunRequestFormat) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/CreateReturnRequest
 type CreateReturnRequest struct {
-	Kind   CreateReturnRequestKind        `json:"kind"`
-	Lines  []CreateReturnRequestLinesItem `json:"lines"`
-	Reason OptString                      `json:"reason"`
-	// Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả;
-	// vắng là 0.
-	ReturnFee OptMoney `json:"returnFee"`
-	// Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng
-	// trả; vắng là tiền hàng trừ phí.
-	RefundAmount OptMoney `json:"refundAmount"`
+	Kind         CreateReturnRequestKind        `json:"kind"`
+	Lines        []CreateReturnRequestLinesItem `json:"lines"`
+	Reason       OptString                      `json:"reason"`
+	ReturnFee    OptMoney                       `json:"returnFee"`
+	RefundAmount OptMoney                       `json:"refundAmount"`
 	// Chỉ với exchange — dòng của đơn thay thế (không mã giảm giá, cùng khách).
 	Replacement OptCreateReturnRequestReplacement `json:"replacement"`
 }
@@ -44173,11 +44169,9 @@ type Order struct {
 	// Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
 	Kind OptOrderKind `json:"kind"`
 	// Đơn gốc của đơn trả hàng.
-	SourceOrderId   OptUUID   `json:"sourceOrderId"`
-	SourceOrderCode OptString `json:"sourceOrderCode"`
-	// Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng
-	// ở đơn thường.
-	CollectAmount OptSignedMoney `json:"collectAmount"`
+	SourceOrderId   OptUUID        `json:"sourceOrderId"`
+	SourceOrderCode OptString      `json:"sourceOrderCode"`
+	CollectAmount   OptSignedMoney `json:"collectAmount"`
 	// Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có.
 	ReturnOrders    []OrderRef       `json:"returnOrders"`
 	ID              uuid.UUID        `json:"id"`
@@ -45856,11 +45850,9 @@ type OrderListItem struct {
 	// Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
 	Kind OptOrderListItemKind `json:"kind"`
 	// Đơn gốc của đơn trả hàng.
-	SourceOrderId   OptUUID   `json:"sourceOrderId"`
-	SourceOrderCode OptString `json:"sourceOrderCode"`
-	// Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng
-	// ở đơn thường.
-	CollectAmount OptSignedMoney `json:"collectAmount"`
+	SourceOrderId   OptUUID        `json:"sourceOrderId"`
+	SourceOrderCode OptString      `json:"sourceOrderCode"`
+	CollectAmount   OptSignedMoney `json:"collectAmount"`
 	// Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có.
 	ReturnOrders  []OrderRef       `json:"returnOrders"`
 	ID            uuid.UUID        `json:"id"`
@@ -56883,9 +56875,7 @@ type Return struct {
 	Status       ReturnStatus `json:"status"`
 	Reason       OptString    `json:"reason"`
 	RefundAmount Money        `json:"refundAmount"`
-	// Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của
-	// từng dòng là tiền hàng.
-	ReturnFee OptMoney `json:"returnFee"`
+	ReturnFee    OptMoney     `json:"returnFee"`
 	// Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi,
 	// phiếu hoàn của hãng.
 	ReturnOrderId   OptUUID   `json:"returnOrderId"`
@@ -57135,12 +57125,10 @@ type ReturnItem struct {
 	// Số món thiếu khi kho nhận; chỉ có sau khi nhận.
 	Missing OptInt32 `json:"missing"`
 	// Tên món lúc mua.
-	Name OptString `json:"name"`
-	Sku  OptString `json:"sku"`
-	// Đơn giá lúc mua.
-	UnitPrice OptMoney `json:"unitPrice"`
-	// Phần giảm của dòng đơn chia theo số trả.
-	Discount OptMoney `json:"discount"`
+	Name      OptString `json:"name"`
+	Sku       OptString `json:"sku"`
+	UnitPrice OptMoney  `json:"unitPrice"`
+	Discount  OptMoney  `json:"discount"`
 	// Ảnh món; chỉ listReturns, getReturn điền, vắng khi mẫu chưa có ảnh.
 	Thumbnail OptProductCover `json:"thumbnail"`
 }

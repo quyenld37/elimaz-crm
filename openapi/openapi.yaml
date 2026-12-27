@@ -14724,10 +14724,9 @@ components:
           description: Đơn gốc của đơn trả hàng
         sourceOrderCode:
           type: string
+        # Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
         collectAmount:
-          allOf:
-            - $ref: "#/components/schemas/SignedMoney"
-          description: Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+          $ref: "#/components/schemas/SignedMoney"
         returnOrders:
           type: array
           description: Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
@@ -20298,10 +20297,9 @@ components:
           description: Đơn gốc của đơn trả hàng
         sourceOrderCode:
           type: string
+        # Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
         collectAmount:
-          allOf:
-            - $ref: "#/components/schemas/SignedMoney"
-          description: Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+          $ref: "#/components/schemas/SignedMoney"
         returnOrders:
           type: array
           description: Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
@@ -20563,14 +20561,12 @@ components:
           description: Tên món lúc mua
         sku:
           type: string
+        # Đơn giá lúc mua
         unitPrice:
-          allOf:
-            - $ref: "#/components/schemas/Money"
-          description: Đơn giá lúc mua
+          $ref: "#/components/schemas/Money"
+        # Phần giảm của dòng đơn chia theo số trả
         discount:
-          allOf:
-            - $ref: "#/components/schemas/Money"
-          description: Phần giảm của dòng đơn chia theo số trả
+          $ref: "#/components/schemas/Money"
         thumbnail:
           allOf:
             - $ref: "#/components/schemas/ProductCover"
@@ -20611,10 +20607,9 @@ components:
           type: string
         refundAmount:
           $ref: "#/components/schemas/Money"
+        # Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của từng dòng là tiền hàng
         returnFee:
-          allOf:
-            - $ref: "#/components/schemas/Money"
-          description: Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của từng dòng là tiền hàng
+          $ref: "#/components/schemas/Money"
         returnOrderId:
           type: string
           format: uuid
@@ -20687,14 +20682,12 @@ components:
         reason:
           type: string
           maxLength: 500
+        # Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là 0
         returnFee:
-          allOf:
-            - $ref: "#/components/schemas/Money"
-          description: Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là 0
+          $ref: "#/components/schemas/Money"
+        # Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là tiền hàng trừ phí
         refundAmount:
-          allOf:
-            - $ref: "#/components/schemas/Money"
-          description: Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là tiền hàng trừ phí
+          $ref: "#/components/schemas/Money"
         replacement:
           type: object
           additionalProperties: false

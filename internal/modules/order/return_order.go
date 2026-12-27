@@ -20,8 +20,8 @@ import (
 // khi tạo (nhãn "Đang chuyển"), delivered khi kho nhận, cancelled khi hủy phiếu. Không giữ hàng, không phát sự kiện: tồn,
 // khoản phải hoàn, thống kê chạy theo đơn gốc.
 
-// OrderRef là mã và số đơn của một đơn liên quan.
-type OrderRef struct {
+// Ref là mã và số đơn của một đơn liên quan.
+type Ref struct {
 	ID   uuid.UUID
 	Code string
 }
@@ -29,9 +29,9 @@ type OrderRef struct {
 // ReturnLinks là liên kết giữa đơn gốc và đơn trả hàng. Đơn trả: Source là đơn gốc, CollectAmount ≤ 0 là tiền thu người
 // nhận (trừ số phải trả khách của phiếu; phiếu đã hủy: 0). Đơn gốc: Returns là các đơn trả chưa hủy, cũ trước.
 type ReturnLinks struct {
-	Source        *OrderRef
+	Source        *Ref
 	CollectAmount int64
-	Returns       []OrderRef
+	Returns       []Ref
 }
 
 // rejectReturnOrder từ chối lệnh trên đơn trả hàng: đơn chỉ đổi qua phiếu trả của nó → ErrInvalidTransition.
@@ -144,7 +144,7 @@ func (w Writer) createReturnOrder(ctx context.Context, tx pgx.Tx, src Order, ret
 			return uuid.Nil, fmt.Errorf("sinh mã dòng đơn trả: %w", err)
 		}
 		if err := q.InsertOrderItem(ctx, store.InsertOrderItemParams{
-			ID: item, SellerID: src.SellerID, OrderID: id, Position: int32(i + 1), //nolint:gosec // ≤ maxReturnLines
+			ID: item, SellerID: src.SellerID, OrderID: id, Position: int32(i + 1),
 			VariantID: l.item.VariantID, SkuSnapshot: l.item.SKU, NameSnapshot: l.item.Name, Quantity: l.qty,
 			UnitPrice: l.item.UnitPrice, LineDiscount: l.discount, AllocatedOrderDiscount: l.allocated, NetAmount: l.net,
 		}); err != nil {
@@ -183,11 +183,11 @@ func readReturnLinks(ctx context.Context, q *store.Queries, sellerID uuid.UUID, 
 	}
 	out := make(map[uuid.UUID]ReturnLinks, len(rows))
 	for _, r := range rows {
-		back := ReturnLinks{Source: &OrderRef{ID: r.OrderID, Code: r.OrderCode}}
+		back := ReturnLinks{Source: &Ref{ID: r.OrderID, Code: r.OrderCode}}
 		if r.Status != ReturnCancelled {
 			back.CollectAmount = -r.RefundAmount
 			src := out[r.OrderID]
-			src.Returns = append(src.Returns, OrderRef{ID: r.ReturnOrderID, Code: r.ReturnOrderCode})
+			src.Returns = append(src.Returns, Ref{ID: r.ReturnOrderID, Code: r.ReturnOrderCode})
 			out[r.OrderID] = src
 		}
 		out[r.ReturnOrderID] = back
