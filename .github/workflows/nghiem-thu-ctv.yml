@@ -3,7 +3,6 @@ name: nghiem-thu-ctv
 on:
   push:
     branches: [ci/nghiem-thu-ctv-2812]
-    paths-ignore: [.github/workflows/thu-dong-ho.yml]
 permissions:
   contents: read
 concurrency:
@@ -37,7 +36,7 @@ jobs:
           dc run --rm -T crm-migrate seed-dev chu-shop@elimaz.dev >/dev/null 2>&1
           dc run --rm -T crm-migrate seed-staging --tenant-name ELIMAZ --customers 100 --orders 60 2>/dev/null | cut -c1-200
           umask 077; dc run --rm -T crm-migrate service-key create --staff-email chu@thu.elimaz.invalid --name nghiem-thu --perm web.orders.create,web.affiliate.track,web.affiliate.portal >/tmp/khoa-web 2>/tmp/khoa-loi || { cut -c1-300 /tmp/khoa-loi; exit 1; }
-          echo "::add-mask::$(tail -1 /tmp/khoa-web)"
+          echo "::add-mask::$(grep -oE 'ek_[A-Za-z0-9_-]+' /tmp/khoa-web | head -1)"
           dc up -d --wait --no-deps crm-ingest crm-api crm-worker >/dev/null 2>&1
           (cd console && nohup npx vite preview --host 127.0.0.1 --port 4192 --strictPort >/tmp/vite.log 2>&1 &)
           sleep 4; curl -s -o /dev/null -w 'man hinh %{http_code}\n' http://127.0.0.1:4192/ctv
@@ -47,7 +46,7 @@ jobs:
           cp .github/nghiem-thu-ctv.mjs /tmp/nt/ && cd /tmp/nt && KHOA_WEB=/tmp/khoa-web OUT=/tmp/nt/anh node nghiem-thu-ctv.mjs
       - name: Nhật ký khi hỏng
         if: failure()
-        run: tail -5 /tmp/vite.log; docker compose -p crm-ci -f docker/compose.dev.yml --profile app logs --tail 3000 crm-api crm-worker | grep -iE '"level":"(error|warn)' | cut -c1-400 | tail -30
+        run: tail -5 /tmp/vite.log; docker compose -p crm-ci -f docker/compose.dev.yml --profile app logs --tail 3000 crm-api crm-worker | grep -iE '"level":"(error|warn)' | grep -v webcache | cut -c1-400 | tail -30
       - name: Ảnh
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

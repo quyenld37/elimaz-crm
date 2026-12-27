@@ -7,7 +7,7 @@ import { execFileSync, execSync } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
 const BASE = "http://localhost:4192", API = "http://127.0.0.1:4197", OUT = process.env.OUT ?? "anh";
 mkdirSync(OUT, { recursive: true });
-const KHOA = readFileSync(process.env.KHOA_WEB, "utf8").trim().split("\n").at(-1).trim();
+const KHOA = /ek_[\w-]+/u.exec(readFileSync(process.env.KHOA_WEB, "utf8"))[0];
 const nghi = (ms) => new Promise((r) => setTimeout(r, ms));
 const so = (s) => s.replace(/\s+/gu, " ").trim();
 const che = (s) => so(String(s)).replace(/\+?\d{9,}/gu, "[số]").replace(/ek_\S+/gu, "[khóa]");
