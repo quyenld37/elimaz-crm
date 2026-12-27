@@ -4,17 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/httpapi/web"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
-	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Hãng giao hàng trên website (kế hoạch M5, Task 198). Nhân viên: đọc cần fulfillment.carrier_accounts.read, lưu cần
@@ -28,11 +27,7 @@ import (
 func (h *handler) GetWebCarrierSettings(ctx context.Context, params gen.GetWebCarrierSettingsParams,
 ) (gen.GetWebCarrierSettingsRes, error) {
 	var out *gen.WebCarrierSettings
-	if err := h.catalogRead(ctx, func(tx pgx.Tx) error {
-		site, err := siteOf(ctx, tx, params.WebsiteId)
-		if err != nil {
-			return err
-		}
+	if err := h.siteRead(ctx, params.WebsiteId, func(tx pgx.Tx, site uuid.UUID) error {
 		set, err := fulfillment.GetWebCarrierSettings(ctx, tx, site)
 		if err != nil {
 			return err //nolint:wrapcheck // fulfillment đã bọc
@@ -64,12 +59,8 @@ func (h *handler) SaveWebCarrierSettings(ctx context.Context, req *gen.SaveWebCa
 	if v, ok := req.FallbackFee.Get(); ok {
 		in.FallbackFee = new(int64(v))
 	}
-	out, err := h.refusableWrite(ctx, http.StatusOK, isWebCarrierRefusal, "lưu cài đặt hãng trên web",
-		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-			site, err := siteOf(ctx, tx, params.WebsiteId)
-			if err != nil {
-				return nil, err
-			}
+	out, err := h.siteWrite(ctx, params.WebsiteId, isWebCarrierRefusal, "lưu cài đặt hãng trên web",
+		func(tx pgx.Tx, u identity.AuthUser, site uuid.UUID) (any, error) {
 			ch, err := s.SaveWebCarrierSettings(ctx, tx, site, in, fulfillment.Actor{TenantID: u.TenantID, UserID: u.UserID})
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của fulfillment
@@ -90,7 +81,7 @@ func (h *handler) SaveWebCarrierSettings(ctx context.Context, req *gen.SaveWebCa
 // isWebCarrierRefusal: lỗi nghiệp vụ của SaveWebCarrierSettings — trả lời, không lưu theo khóa chống trùng.
 func isWebCarrierRefusal(err error) bool {
 	return errors.Is(err, fulfillment.ErrCarrierNotOnWeb) || errors.Is(err, fulfillment.ErrVersionConflict) ||
-		errors.Is(err, fulfillment.ErrSettingOutOfRange) || errors.Is(err, websites.ErrNotFound)
+		errors.Is(err, fulfillment.ErrSettingOutOfRange)
 }
 
 // ReorderWebCarriers (PUT /api/v1/web-carrier-settings/order, Task 488): đổi thứ tự cả danh sách hãng trên web khi
@@ -104,12 +95,8 @@ func (h *handler) ReorderWebCarriers(ctx context.Context, req *gen.ReorderWebCar
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.refusableWrite(ctx, http.StatusOK, isWebCarrierRefusal, "đổi thứ tự hãng trên web",
-		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-			site, err := siteOf(ctx, tx, params.WebsiteId)
-			if err != nil {
-				return nil, err
-			}
+	out, err := h.siteWrite(ctx, params.WebsiteId, isWebCarrierRefusal, "đổi thứ tự hãng trên web",
+		func(tx pgx.Tx, u identity.AuthUser, site uuid.UUID) (any, error) {
 			ch, err := s.ReorderWebCarriers(ctx, tx, site, req.AccountIds, int(req.Version),
 				fulfillment.Actor{TenantID: u.TenantID, UserID: u.UserID})
 			if err != nil {

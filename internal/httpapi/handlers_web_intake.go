@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,7 +12,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/queue"
-	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Tạm dừng nhận đơn web (kế hoạch M5, Task 456). Đọc cần order.read hoặc order.web_intake.manage (kiểm ở GetWebIntake),
@@ -30,11 +28,7 @@ func (h *handler) GetWebIntake(ctx context.Context, params gen.GetWebIntakeParam
 		return nil, errForbiddenTarget
 	}
 	var out *gen.WebIntake
-	if err := h.catalogRead(ctx, func(tx pgx.Tx) error {
-		site, err := siteOf(ctx, tx, params.WebsiteId)
-		if err != nil {
-			return err
-		}
+	if err := h.siteRead(ctx, params.WebsiteId, func(tx pgx.Tx, site uuid.UUID) error {
 		wi, err := order.GetWebIntake(ctx, tx, site)
 		if err != nil {
 			return err //nolint:wrapcheck // order đã bọc
@@ -54,23 +48,18 @@ func (h *handler) GetWebIntake(ctx context.Context, params gen.GetWebIntakeParam
 func (h *handler) SetWebIntake(ctx context.Context, req *gen.SetWebIntakeRequest, params gen.SetWebIntakeParams,
 ) (gen.SetWebIntakeRes, error) {
 	w := order.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
-	out, err := h.refusableWrite(ctx, http.StatusOK, isWebIntakeRefusal, "ghi trạng thái nhận đơn web",
-		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-			site, err := siteOf(ctx, tx, params.WebsiteId)
-			if err != nil {
-				return nil, err
-			}
+	out, err := h.siteWrite(ctx, params.WebsiteId, isWebIntakeRefusal, "ghi trạng thái nhận đơn web",
+		func(tx pgx.Tx, u identity.AuthUser, site uuid.UUID) (any, error) {
 			ch, err := w.SetWebIntake(ctx, tx, site, req.Paused, req.Reason.Or(""), int(req.Version),
 				order.Actor{TenantID: u.TenantID, UserID: u.UserID}, h.now())
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của order
 			}
-			out, err := webIntakeOut(ctx, tx, ch.After)
-			if err != nil {
+			before, after := siteAudit(site, ch.Before.AuditFields()), siteAudit(site, ch.After.AuditFields())
+			if err := h.audit(ctx, tx, u, "order.web_intake.set", "order.web_intake", u.TenantID, before, after); err != nil {
 				return nil, err
 			}
-			return out, h.audit(ctx, tx, u, "order.web_intake.set", "order.web_intake", u.TenantID,
-				siteAudit(site, ch.Before.AuditFields()), siteAudit(site, ch.After.AuditFields()))
+			return webIntakeOut(ctx, tx, ch.After)
 		})
 	if err != nil {
 		return nil, err
@@ -81,7 +70,7 @@ func (h *handler) SetWebIntake(ctx context.Context, req *gen.SetWebIntakeRequest
 // isWebIntakeRefusal: lỗi nghiệp vụ của SetWebIntake — trả lời, không lưu theo khóa chống trùng.
 func isWebIntakeRefusal(err error) bool {
 	return errors.Is(err, order.ErrReasonRequired) || errors.Is(err, order.ErrInvalidInput) ||
-		errors.Is(err, order.ErrVersionConflict) || errors.Is(err, websites.ErrNotFound)
+		errors.Is(err, order.ErrVersionConflict)
 }
 
 // webIntakeOut là trạng thái của hợp đồng nhân viên, kèm tên hiển thị của người đổi (staffNames; nhân viên không còn →

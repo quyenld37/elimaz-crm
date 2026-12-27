@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 
 	"github.com/google/uuid"
@@ -112,6 +114,32 @@ func websitesOut(ctx context.Context, tx pgx.Tx, sites []websites.Website) ([]ge
 func siteOf(ctx context.Context, tx pgx.Tx, id gen.OptUUID) (uuid.UUID, error) {
 	w, err := websites.Resolve(ctx, tx, id.Or(uuid.Nil))
 	return w.ID, err //nolint:wrapcheck // websites đã bọc
+}
+
+// siteRead chạy fn trong transaction đọc của shop với website id đã tìm (siteOf).
+func (h *handler) siteRead(ctx context.Context, id gen.OptUUID, fn func(tx pgx.Tx, site uuid.UUID) error) error {
+	return h.catalogRead(ctx, func(tx pgx.Tx) error {
+		site, err := siteOf(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		return fn(tx, site)
+	})
+}
+
+// siteWrite là refusableWrite (200) cho cài đặt của một website: change nhận mã website đã tìm (siteOf); website không có
+// cũng là câu trả lời, không lưu theo khóa chống trùng.
+func (h *handler) siteWrite(ctx context.Context, id gen.OptUUID, refusal func(error) bool, what string,
+	change func(tx pgx.Tx, u identity.AuthUser, site uuid.UUID) (any, error),
+) (any, error) {
+	refused := func(err error) bool { return refusal(err) || errors.Is(err, websites.ErrNotFound) }
+	return h.refusableWrite(ctx, http.StatusOK, refused, what, func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+		site, err := siteOf(ctx, tx, id)
+		if err != nil {
+			return nil, err
+		}
+		return change(tx, u, site)
+	})
 }
 
 // siteAudit thêm mã website vào giá trị audit của một cài đặt theo website.

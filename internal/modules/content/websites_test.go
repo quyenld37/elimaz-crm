@@ -80,20 +80,16 @@ func TestMigration_WebsiteScoped(t *testing.T) {
 	_, ownerURL, appURL := testkit.CreateDatabase(t)
 	testkit.MigrateBefore(t, ownerURL, "0853")
 	owner := testkit.OpenDB(t, ownerURL)
-	var tenants [2]uuid.UUID
-	for i, name := range []string{"A", "B"} {
-		if err := owner.Pool.QueryRow(t.Context(), "INSERT INTO platform.tenants (name) VALUES ($1) RETURNING id", name).
-			Scan(&tenants[i]); err != nil {
-			t.Fatal(err)
-		}
-		testkit.InTenant(t, owner, tenants[i], func(tx pgx.Tx) error { return seedShopScoped(t, tx, tenants[i]) })
+	s := &testkit.Staff{App: testkit.OpenDB(t, appURL), Owner: owner}
+	tenants := []uuid.UUID{s.Tenant(t, "A"), s.Tenant(t, "B")}
+	for _, tenant := range tenants {
+		s.Exec(t, tenant, func(tx pgx.Tx) error { return seedShopScoped(t, tx, tenant) })
 	}
 	if _, err := db.Migrate(t.Context(), ownerURL); err != nil {
 		t.Fatalf("migrate 0853: %v", err)
 	}
-	app := testkit.OpenDB(t, appURL)
 	for _, tenant := range tenants {
-		testkit.InTenant(t, app, tenant, func(tx pgx.Tx) error { return checkSiteScoped(t, tx) })
+		testkit.InTenant(t, s.App, tenant, func(tx pgx.Tx) error { return checkSiteScoped(t, tx) })
 	}
 	var forced int
 	if err := owner.Pool.QueryRow(t.Context(), `SELECT count(*) FROM pg_class WHERE relforcerowsecurity AND oid IN (
@@ -108,7 +104,6 @@ func TestMigration_WebsiteScoped(t *testing.T) {
 func seedShopScoped(t *testing.T, tx pgx.Tx, tenant uuid.UUID) error {
 	t.Helper()
 	for _, sql := range []string{
-		`INSERT INTO platform.websites (tenant_id, code, name, domain, is_default) VALUES ($1, 'elimaz', 'ELIMAZ', 'elimaz.test', true)`,
 		`INSERT INTO content.home_banner_sets (tenant_id, revision) VALUES ($1, 12)`,
 		`INSERT INTO content.home_banners (id, tenant_id, position, enabled, kind, title)
 			SELECT gen_random_uuid(), $1, i, true, 'new', 'Banner ' || i FROM generate_series(0, 7) AS i`,
