@@ -48,21 +48,25 @@ type TaxPolicy = calc.TaxPolicy
 
 // Settings là cài đặt chương trình CTV (platform.settings, khóa "affiliate").
 type Settings struct {
-	Mode              string    `json:"mode"`
-	Model             string    `json:"model"`
-	WindowDays        int       `json:"windowDays"`
-	CodeBeatsLink     bool      `json:"codeBeatsLink"`
-	ProxyOrders       bool      `json:"proxyOrders"`
-	ApproveWaitDays   int       `json:"approveWaitDays"`
-	RequireCODSettled bool      `json:"requireCodSettled"`
-	PayoutThreshold   int64     `json:"payoutThreshold"`
-	TwoPersonPayout   bool      `json:"twoPersonPayout"`
-	TwoPersonRules    bool      `json:"twoPersonRules"`
-	PilotMaxActive    int       `json:"pilotMaxActive"`
-	OpenTiers         []string  `json:"openTiers"`
-	BurstThreshold    int       `json:"burstThreshold"`
-	Tax               TaxPolicy `json:"tax"`
-	TaxNote           string    `json:"taxNote"`
+	Mode              string   `json:"mode"`
+	Model             string   `json:"model"`
+	WindowDays        int      `json:"windowDays"`
+	CodeBeatsLink     bool     `json:"codeBeatsLink"`
+	ProxyOrders       bool     `json:"proxyOrders"`
+	ApproveWaitDays   int      `json:"approveWaitDays"`
+	RequireCODSettled bool     `json:"requireCodSettled"`
+	PayoutThreshold   int64    `json:"payoutThreshold"`
+	TwoPersonPayout   bool     `json:"twoPersonPayout"`
+	TwoPersonRules    bool     `json:"twoPersonRules"`
+	PilotMaxActive    int      `json:"pilotMaxActive"`
+	OpenTiers         []string `json:"openTiers"`
+	// BurstThreshold: máy không dùng nữa (thay bằng BuyerHoldAmount), chỉ lưu và trả ở API để không phá hợp đồng.
+	BurstThreshold int `json:"burstThreshold"`
+	// BuyerHoldAmount, BuyerHoldDays: một người nhận mua qua một CTV từ số tiền này trong số ngày này thì giữ đơn.
+	BuyerHoldAmount int64     `json:"buyerHoldAmount"`
+	BuyerHoldDays   int       `json:"buyerHoldDays"`
+	Tax             TaxPolicy `json:"tax"`
+	TaxNote         string    `json:"taxNote"`
 	// PayoutsLocked: đối soát thấy sổ lệch; không lập, duyệt, ghi chi tới khi mở khóa.
 	PayoutsLocked bool `json:"payoutsLocked"`
 }
@@ -74,6 +78,7 @@ func DefaultSettings() Settings {
 		Mode: ModeOff, Model: ModelLastClick, WindowDays: 7, CodeBeatsLink: true, ProxyOrders: true, ApproveWaitDays: 14,
 		RequireCODSettled: false, PayoutThreshold: 200_000, TwoPersonPayout: true, PilotMaxActive: 30,
 		OpenTiers: []string{TierCTV, TierKOC, TierStrategic}, BurstThreshold: 3,
+		BuyerHoldAmount: 3_000_000, BuyerHoldDays: 30,
 		Tax: TaxPolicy{RateBP: 1000, Threshold: 5_000_000},
 	}
 }
@@ -100,6 +105,8 @@ func (s Settings) validate() error {
 		{"payoutThreshold", s.PayoutThreshold >= 0 && s.PayoutThreshold <= 50_000_000},
 		{"pilotMaxActive", between(s.PilotMaxActive, 1, 500)},
 		{"burstThreshold", between(s.BurstThreshold, 2, 50)},
+		{"buyerHoldAmount", s.BuyerHoldAmount >= 100_000 && s.BuyerHoldAmount <= 1_000_000_000},
+		{"buyerHoldDays", between(s.BuyerHoldDays, 1, 90)},
 		{"taxRateBp", between(s.Tax.RateBP, 0, 3000)},
 		{"taxThreshold", s.Tax.Threshold >= 0 && s.Tax.Threshold <= 1_000_000_000},
 		{"openTiers", !slices.ContainsFunc(s.OpenTiers, func(t string) bool { return !isTier(t) })},
@@ -223,6 +230,7 @@ func (s Settings) AuditFields() map[string]any {
 		"proxyOrders": s.ProxyOrders, "approveWaitDays": s.ApproveWaitDays, "requireCodSettled": s.RequireCODSettled,
 		"payoutThreshold": s.PayoutThreshold, "twoPersonPayout": s.TwoPersonPayout, "twoPersonRules": s.TwoPersonRules,
 		"pilotMaxActive": s.PilotMaxActive, "openTiers": s.OpenTiers, "burstThreshold": s.BurstThreshold,
+		"buyerHoldAmount": s.BuyerHoldAmount, "buyerHoldDays": s.BuyerHoldDays,
 		"taxRateBp": s.Tax.RateBP, "taxThreshold": s.Tax.Threshold, "taxConfirmed": s.Tax.ConfirmedAt != nil,
 		"payoutsLocked": s.PayoutsLocked,
 	}

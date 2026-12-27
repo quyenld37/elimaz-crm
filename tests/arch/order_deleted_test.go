@@ -44,7 +44,7 @@ func orderReadersKeepDeleted() map[string]string {
 		"queries/reporting/launch.sql":                 "bằng chứng nghiệm thu đêm mở: việc đã từng xảy ra",
 		// Tệp đã lọc ở các câu danh sách; từng câu dưới đây cố ý không lọc.
 		"queries/affiliate/orders.sql#GetOrder":                          "consumer hoa hồng đọc đơn của sự kiện, gồm sự kiện hủy của đơn vừa xóa",
-		"queries/affiliate/orders.sql#RecentSamePhone":                   "chống gian lận: đơn cùng SĐT đã đặt vẫn tính dù đã xóa",
+		"queries/affiliate/payouts.sql#PayoutReviewOrders":               "bốn số soát khoản chi đếm theo dòng sổ; đơn xóa sau khi vào khoản vẫn phải thấy",
 		"queries/affiliate/report.sql#ReconcileFindings":                 "đối soát sổ: ghi nhận trỏ đơn không có; đơn đã xóa vẫn là đơn có thật",
 		"queries/fulfillment/auto_dispatch_run.sql#AutoDispatchSentRows": "theo dõi vận đơn việc nền đã gửi; đơn bị xóa sau khi vận đơn hủy thì lượt theo dõi chuyển review, danh sách cần duyệt đã lọc",
 		"queries/conversation/calls.sql#ListGroupCalls":                  "cuộc gọi của khách: chỉ lấy mã đơn đã gắn, đơn đã xóa vẫn giữ mã",

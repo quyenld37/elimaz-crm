@@ -315,7 +315,7 @@ func webOrderState(o affiliate.PortalOrder) (gen.WebAffiliateOrderState, string)
 	case o.ReviewStatus == "held":
 		return gen.WebAffiliateOrderStateHeld, ""
 	case o.ReviewStatus == "rejected":
-		return gen.WebAffiliateOrderStateNotCounted, o.ReviewReason
+		return gen.WebAffiliateOrderStateNotCounted, "not_counted" // không nói vì sao: lý do chỉ cho nhân viên
 	case o.CancelReason != "" && o.Estimated+o.Pending+o.Approved+o.Paid == 0:
 		return gen.WebAffiliateOrderStateCancelled, o.CancelReason
 	case o.Paid > 0:

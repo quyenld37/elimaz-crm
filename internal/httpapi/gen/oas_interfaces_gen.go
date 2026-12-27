@@ -97,6 +97,10 @@ type AttachProductImageRes interface {
 	attachProductImageRes()
 }
 
+type CancelAffiliateChangeRequestRes interface {
+	cancelAffiliateChangeRequestRes()
+}
+
 type CancelAffiliatePayoutRunRes interface {
 	cancelAffiliatePayoutRunRes()
 }
@@ -285,6 +289,10 @@ type CreateAffiliateAdjustmentRes interface {
 	createAffiliateAdjustmentRes()
 }
 
+type CreateAffiliateChangeRequestRes interface {
+	createAffiliateChangeRequestRes()
+}
+
 type CreateAffiliateCommissionRuleRes interface {
 	createAffiliateCommissionRuleRes()
 }
@@ -449,6 +457,10 @@ type CreateWebCampaignRes interface {
 	createWebCampaignRes()
 }
 
+type DecideAffiliateChangeRequestRes interface {
+	decideAffiliateChangeRequestRes()
+}
+
 type DecideLaunchRunRes interface {
 	decideLaunchRunRes()
 }
@@ -571,6 +583,10 @@ type FlashSaleLiveRes interface {
 
 type GetAddressFeeEstimateRes interface {
 	getAddressFeeEstimateRes()
+}
+
+type GetAffiliateAttributionBuyerRes interface {
+	getAffiliateAttributionBuyerRes()
 }
 
 type GetAffiliateCommissionRes interface {
@@ -987,6 +1003,10 @@ type ListAdminUnitsRes interface {
 
 type ListAffiliateAttributionsRes interface {
 	listAffiliateAttributionsRes()
+}
+
+type ListAffiliateChangeRequestsRes interface {
+	listAffiliateChangeRequestsRes()
 }
 
 type ListAffiliateCommissionRulesRes interface {

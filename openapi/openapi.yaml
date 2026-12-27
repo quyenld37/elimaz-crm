@@ -2934,6 +2934,7 @@ paths:
     patch:
       operationId: updateOrder
       summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden'
+      description: 'Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)'
       x-permission: order.update
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -2959,7 +2960,9 @@ paths:
       summary: Tạo vận đơn cho đơn bằng một tài khoản hãng (vận đơn creating, lệnh tạo ở hãng chạy nền)
       description: >-
         Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn đổi
-        chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+        chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua
+        mà đơn gốc đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm
+        paidCommissionAmount (CTV-9).
       x-permission: fulfillment.ship
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -4238,6 +4241,7 @@ paths:
     post:
       operationId: cancelOrder
       summary: 'Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21, PQ-1)'
+      description: 'Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)'
       x-permission: order.cancel
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -4285,7 +4289,7 @@ paths:
     post:
       operationId: deleteOrder
       summary: 'Xóa đơn (không khôi phục): đơn rời mọi danh sách, số đếm, báo cáo, chỉ còn ở Lịch sử sửa xóa'
-      description: 'Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict.'
+      description: 'Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)'
       x-permission: order.delete
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -4434,6 +4438,7 @@ paths:
         Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang cancel_requested: cặp giữ mở (không có
         resolution) cho tới khi hãng xác nhận hủy (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432).
         Hủy đơn đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden, không đổi gì (PQ-1).
+        Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
       x-permission: order.duplicates.resolve
       parameters:
         - $ref: "#/components/parameters/DuplicateOrderID"
@@ -4460,7 +4465,9 @@ paths:
       summary: 'Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)'
       description: >-
         Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần
-        thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu.
+        thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập
+        được phiếu khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409 affiliate_commission_paid kèm
+        paidCommissionAmount (CTV-9).
       x-permission: order.return
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -4566,6 +4573,9 @@ paths:
     post:
       operationId: receiveReturn
       summary: 'Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22)'
+      description: >-
+        Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món trả, hay gửi không cấn trừ), đơn gốc đã
+        chi hoa hồng: chỉ Chủ shop nhận được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
       x-permission: order.return.receive
       parameters:
         - $ref: "#/components/parameters/ReturnID"
@@ -12156,6 +12166,9 @@ paths:
     post:
       operationId: verifyAffiliatePayoutProfile
       summary: Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do)
+      description: >-
+        Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng, hay đã đóng mà còn nợ → 409
+        duplicate_identity kèm affiliateId, affiliateCode, debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
       x-permission: affiliate.payout.approve
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -12179,6 +12192,9 @@ paths:
     post:
       operationId: createAffiliateAdjustment
       summary: Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do
+      description: >-
+        Số dương chỉ Chủ shop ghi ngay được; người khác → 409 approval_required, tạo đề nghị ở
+        createAffiliateChangeRequest. Số âm ghi ngay.
       x-permission: affiliate.adjust
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -12483,7 +12499,8 @@ paths:
     post:
       operationId: reviewAffiliateAttribution
       summary: 'Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do)'
-      x-permission: affiliate.attribution.manage
+      description: Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.
+      x-permission: affiliate.read
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -12500,6 +12517,142 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Attribution"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-attributions/buyer/{id}:
+    get:
+      operationId: getAffiliateAttributionBuyer
+      summary: Các đơn của người nhận qua CTV đang được ghi nhận, để người duyệt xem trước khi cho tính
+      description: >-
+        total, orderCount tính mọi đơn máy đã cộng (không phí giao, trừ hàng đã trả); orders chỉ có đơn người gọi được
+        xem, mới nhất trước, tối đa 50. Không có SĐT, địa chỉ.
+      x-permission: affiliate.read
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+      responses:
+        "200":
+          description: Đơn của người nhận
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttributionBuyer"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-change-requests:
+    get:
+      operationId: listAffiliateChangeRequests
+      summary: Đề nghị gắn, đổi CTV của đơn và cộng số dư, mới nhất trước
+      description: >-
+        Trang sau: before là id dòng cuối trang trước. Đề nghị của đơn đã xóa hay ngoài giới hạn xem đơn không hiện.
+      x-permission: affiliate.read
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/AffiliateChangeRequestStatus"
+        - name: kind
+          in: query
+          schema:
+            $ref: "#/components/schemas/AffiliateChangeRequestKind"
+        - name: affiliateId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: orderId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: before
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Một trang đề nghị và tổng số dòng của bộ lọc
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateChangeRequestList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createAffiliateChangeRequest
+      summary: Đề nghị gắn, đổi CTV của đơn hay cộng số dư; chưa đổi gì cho tới khi người khác duyệt
+      description: >-
+        Đề nghị của Chủ shop có hiệu lực ngay, trả status approved. attribution cần affiliate.attribution.manage,
+        adjustment cần affiliate.adjust, amount từ 1 tới 50 triệu. Người mua là CTV → 422 affiliate_buyer, kể cả với Chủ shop; đơn đang có đề nghị
+        mở → 409 request_open; attributionVersion khác ghi nhận hiện tại → 409 version_conflict.
+      x-permission: affiliate.read
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAffiliateChangeRequest"
+      responses:
+        "201":
+          description: Đề nghị vừa tạo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateChangeRequest"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-change-requests/{id}/decide:
+    post:
+      operationId: decideAffiliateChangeRequest
+      summary: Duyệt hay từ chối đề nghị của người khác
+      description: >-
+        attribution cần affiliate.attribution.release (đơn đã giao, hủy, hoàn thì duyệt cần thêm
+        affiliate.attribution.override); adjustment cần affiliate.payout.approve. Duyệt thì kiểm lại từ đầu rồi ghi trong
+        cùng transaction. Tự quyết đề nghị của mình → 403 self_approval; ghi nhận đã đổi từ lúc đề nghị → 409
+        version_conflict; CTV không còn hoạt động, đơn đã xóa hay đề nghị đã đóng → 422 invalid_transition.
+      x-permission: affiliate.read
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecideAffiliateChangeRequest"
+      responses:
+        "200":
+          description: Đề nghị sau khi quyết
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateChangeRequest"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/affiliate-change-requests/{id}/cancel:
+    post:
+      operationId: cancelAffiliateChangeRequest
+      summary: Hủy đề nghị đang mở; chỉ người đề nghị hay Chủ shop
+      x-permission: affiliate.read
+      parameters:
+        - $ref: "#/components/parameters/AffiliateID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AffiliateVersionRequest"
+      responses:
+        "200":
+          description: Đề nghị đã hủy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AffiliateChangeRequest"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/affiliate-attributions/by-order/{orderId}:
@@ -12526,6 +12679,9 @@ paths:
     put:
       operationId: setAffiliateOrderAttribution
       summary: Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm affiliate.attribution.override
+      description: >-
+        Gắn, đổi CTV (có affiliateId) chỉ Chủ shop làm ngay được; người khác → 409 approval_required, tạo đề nghị ở
+        createAffiliateChangeRequest. Bỏ CTV thì ai có quyền cũng làm được.
       x-permission: affiliate.attribution.manage
       parameters:
         - name: orderId
@@ -14228,6 +14384,11 @@ components:
         - policy_incomplete
         - default_rule_needed
         - profile_unverified
+        - duplicate_identity
+        - affiliate_commission_paid
+        - approval_required
+        - affiliate_buyer
+        - request_open
       properties:
         error:
           type: string
@@ -14249,7 +14410,17 @@ components:
         affiliateId:
           type: string
           format: uuid
-          description: Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
+          description: Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT; ở duplicate_identity — hồ sơ đang dùng CCCD đó (CTV-9)
+        affiliateCode:
+          type: string
+          description: Chỉ có ở duplicate_identity — mã CTV đang dùng CCCD đó; vắng khi CTV đó chưa được cấp mã (CTV-9)
+        debtAmount:
+          # Chỉ có ở duplicate_identity khi CTV trùng CCCD đã đóng mà còn nợ — số còn nợ (CTV-9)
+          $ref: "#/components/schemas/Money"
+        paidCommissionAmount:
+          # Chỉ có ở affiliate_commission_paid — hoa hồng đã chi của đơn, đã trừ phần thu hồi, cộng hoa hồng
+          # đã chi của các đơn mà nó thay thế qua đổi hàng, không trừ phần thu hồi (CTV-9)
+          $ref: "#/components/schemas/Money"
         blockingMergeId:
           type: string
           format: uuid
@@ -30592,6 +30763,21 @@ components:
           description: Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
         verifiedByName:
           type: string
+        sharedBank:
+          type: array
+          description: CTV khác đang dùng cùng ngân hàng và số tài khoản, để nhân viên xem lại; không chặn duyệt. Không có khi không trùng (CTV-9).
+          items:
+            $ref: "#/components/schemas/SharedBankAffiliate"
+    SharedBankAffiliate:
+      type: object
+      required: [affiliateId]
+      properties:
+        affiliateId:
+          type: string
+          format: uuid
+        affiliateCode:
+          type: string
+          description: Không có khi CTV chưa được cấp mã.
     FullPayoutProfile:
       allOf:
         - $ref: "#/components/schemas/MaskedPayoutProfile"
@@ -30640,6 +30826,10 @@ components:
           enum: [accrual, approve, reversal, clawback, adjustment, payout]
         reason:
           type: string
+        reasonCode:
+          type: string
+          enum: [order_cancelled, returned_before_delivery, fully_returned, partially_returned, delivery_reversed, attribution_rejected, attribution_changed, line_removed]
+          description: Vì sao trừ hoa hồng, chỉ có ở reversal, clawback. Không có khi hoa hồng đã được tính lại sau bút toán này nên không còn biết chắc lý do (CTV-9).
         actorType:
           type: string
         actorName:
@@ -30783,6 +30973,17 @@ components:
           format: int32
           minimum: 2
           maximum: 50
+          description: Ngừng dùng từ PR CTV-7 (thay bằng buyerHoldAmount), chỉ giữ để không phá hợp đồng.
+        buyerHoldAmount:
+          $ref: "#/components/schemas/Money"
+        buyerHoldDays:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 90
+          description: >-
+            Số ngày cộng tiền hàng của một người nhận qua một CTV; tổng từ buyerHoldAmount (100.000 đến 1.000.000.000) thì
+            giữ đơn. Lúc lưu, hai trường này không gửi thì giữ giá trị đang có.
         tax:
           $ref: "#/components/schemas/AffiliateTaxPolicy"
         taxNote:
@@ -30952,6 +31153,9 @@ components:
           $ref: "#/components/schemas/AttributionReviewStatus"
         reviewReason:
           type: string
+          description: >-
+            Mã lý do: rỗng, self_purchase, buyer_is_affiliate, buyer_total, manual, seller_not_enrolled; dòng cũ còn
+            same_address, burst.
         reviewNote:
           type: string
           description: Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
@@ -30984,6 +31188,178 @@ components:
             $ref: "#/components/schemas/Attribution"
         nextCursor:
           type: string
+    AffiliateChangeRequestStatus:
+      type: string
+      enum: [open, approved, rejected, cancelled]
+    AffiliateChangeRequestKind:
+      type: string
+      enum: [attribution, adjustment]
+    AffiliateChangeRequest:
+      type: object
+      required: [id, kind, status, affiliateId, affiliateName, reason, requestedBy, requestedByName, requestedAt, canDecide, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: "#/components/schemas/AffiliateChangeRequestKind"
+        status:
+          $ref: "#/components/schemas/AffiliateChangeRequestStatus"
+        affiliateId:
+          type: string
+          format: uuid
+        affiliateCode:
+          type: string
+        affiliateName:
+          type: string
+        orderId:
+          type: string
+          format: uuid
+          description: Chỉ có ở attribution
+        orderCode:
+          type: string
+          description: Không có khi đơn đã xóa
+        currentAffiliateId:
+          type: string
+          format: uuid
+          description: CTV của đơn lúc đề nghị; không có khi đơn chưa gắn ai
+        currentAffiliateCode:
+          type: string
+        currentAffiliateName:
+          type: string
+        amount:
+          $ref: "#/components/schemas/Money"
+        reason:
+          type: string
+        requestedBy:
+          type: string
+          format: uuid
+        requestedByName:
+          type: string
+        requestedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          type: string
+          format: uuid
+        decidedByName:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        decisionNote:
+          type: string
+        canDecide:
+          type: boolean
+          description: >-
+            Người đang xem có quyền quyết đề nghị này: đang mở, không phải của mình, đủ quyền theo loại. Đơn đã giao thì lúc
+            duyệt còn cần affiliate.attribution.override.
+        overThreshold:
+          type: boolean
+          description: Chỉ có ở attribution đang mở. Người mua đã tới mốc tiền cần xem lại; duyệt là đã xem
+        buyerTotal:
+          description: Chỉ có ở attribution đang mở. Tổng tiền của người mua, tính lúc trả lời; gửi lại số này khi duyệt
+          $ref: "#/components/schemas/Money"
+        version:
+          type: integer
+          format: int64
+    AffiliateChangeRequestList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AffiliateChangeRequest"
+        total:
+          type: integer
+          format: int32
+    CreateAffiliateChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [kind, affiliateId, reason]
+      properties:
+        kind:
+          $ref: "#/components/schemas/AffiliateChangeRequestKind"
+        affiliateId:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+          description: Bắt buộc với attribution, không gửi với adjustment
+        attributionVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Version của ghi nhận đang xem; bỏ trống khi đơn chưa gắn CTV
+        amount:
+          $ref: "#/components/schemas/Money"
+        reason:
+          type: string
+          minLength: 10
+          maxLength: 500
+    DecideAffiliateChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [decision, version]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        note:
+          type: string
+          maxLength: 500
+          description: Từ chối thì bắt buộc, ít nhất 10 ký tự
+        buyerTotal:
+          description: >-
+            Tổng tiền của người mua mà người duyệt đã thấy (buyerTotal của đề nghị). Bắt buộc khi approve một attribution; tổng
+            tính lại lớn hơn số này thì trả version_conflict.
+          $ref: "#/components/schemas/Money"
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+    AttributionBuyer:
+      type: object
+      required: [total, holdAmount, holdDays, orderCount, orders]
+      properties:
+        total:
+          $ref: "#/components/schemas/Money"
+        holdAmount:
+          $ref: "#/components/schemas/Money"
+        holdDays:
+          type: integer
+          format: int32
+        orderCount:
+          type: integer
+          format: int32
+        orders:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttributionBuyerOrder"
+    AttributionBuyerOrder:
+      type: object
+      required: [orderId, orderCode, createdAt, amount, samePhone, sameAddress, reviewStatus, isCurrent]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        orderCode:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        amount:
+          $ref: "#/components/schemas/Money"
+        samePhone:
+          type: boolean
+        sameAddress:
+          type: boolean
+        reviewStatus:
+          $ref: "#/components/schemas/AttributionReviewStatus"
+        isCurrent:
+          type: boolean
     ReviewAttributionRequest:
       type: object
       additionalProperties: false
@@ -31203,7 +31579,7 @@ components:
           $ref: "#/components/schemas/PayoutYear"
     Payout:
       type: object
-      required: [id, runId, affiliateId, affiliateCode, affiliateName, trial, gross, taxWithheld, net, status, blockedReasons, blockedLabels, carryReason, failedReason, version]
+      required: [id, runId, affiliateId, affiliateCode, affiliateName, trial, gross, taxWithheld, net, status, blockedReasons, blockedLabels, carryReason, failedReason, version, orderCount, recipientCount, staffAssignedCount, releasedCount]
       properties:
         id:
           type: string
@@ -31251,6 +31627,22 @@ components:
           format: int64
         bankName:
           type: string
+        orderCount:
+          type: integer
+          format: int32
+          description: Số đơn có dòng sổ trong khoản
+        recipientCount:
+          type: integer
+          format: int32
+          description: Số người nhận của các đơn đó; trùng SĐT hoặc trùng địa chỉ là một người
+        staffAssignedCount:
+          type: integer
+          format: int32
+          description: Số đơn do nhân viên gắn CTV
+        releasedCount:
+          type: integer
+          format: int32
+          description: Số đơn có người bấm cho tính hay duyệt gắn CTV
         accountLast4:
           description: 4 số cuối tài khoản nhận (chỉ có ở chi tiết kỳ).
           type: string
@@ -31692,6 +32084,7 @@ components:
           enum: [estimated, pending, approved, paid, cancelled, held, not_counted]
         reason:
           type: string
+          description: Rỗng khi held; luôn là not_counted khi không tính, không nói vì sao.
         eligibleAmount:
           $ref: "#/components/schemas/Money"
         commission:

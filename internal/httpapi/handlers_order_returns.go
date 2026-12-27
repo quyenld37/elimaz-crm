@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -10,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/affiliate"
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -34,7 +37,8 @@ func (h *handler) orderWriter() order.Writer {
 }
 
 // orderWriteWithBefore là orderWriteAsDefaultSeller có đọc đơn id trước khi ghi: change nhận thêm before (đơn lúc chưa
-// đổi, mốc "trước" của audit). Đơn không có → lỗi của order.Get, change không chạy. Từ chối theo isOrderCancelRefusal.
+// đổi, mốc "trước" của audit). Đơn không có → lỗi của order.Get, change không chạy. Từ chối theo isOrderCancelRefusal. change
+// làm shop phải hoàn tiền phiếu đổi của đơn đã chi hoa hồng → chỉ Chủ shop (exchangeRefundAllowed).
 func (h *handler) orderWriteWithBefore(ctx context.Context, status int, what string, id uuid.UUID,
 	change func(tx pgx.Tx, w order.Writer, u identity.AuthUser, a order.Actor, before order.Order, seller uuid.UUID) (any, error),
 ) (any, error) {
@@ -45,7 +49,15 @@ func (h *handler) orderWriteWithBefore(ctx context.Context, status int, what str
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order
 		}
-		return change(tx, w, u, a, before, seller)
+		owed, err := cash.ExchangeRefundOwed(ctx, tx, seller, id)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // cash đã bọc
+		}
+		out, err := change(tx, w, u, a, before, seller)
+		if err != nil {
+			return nil, err
+		}
+		return out, exchangeRefundAllowed(ctx, tx, u, seller, id, owed)
 	})
 }
 
@@ -64,8 +76,12 @@ func (h *handler) orderWriteAsDefaultSeller(ctx context.Context, status int, ref
 	})
 }
 
-// isReturnRefusal: lỗi nghiệp vụ của order, inventory (đã ánh xạ ở errors.go) và lỗi của lần tạo đơn thay thế.
+// isReturnRefusal: lỗi nghiệp vụ của order, inventory (đã ánh xạ ở errors.go), lỗi của lần tạo đơn thay thế và đơn đã chi
+// hoa hồng (paidCommissionAllowed).
 func isReturnRefusal(err error) bool {
+	if errors.Is(err, affiliate.ErrCommissionPaid) {
+		return true
+	}
 	if _, _, ok := orderError(err); ok {
 		return true
 	}
@@ -78,7 +94,7 @@ func isReturnRefusal(err error) bool {
 // CreateReturn (POST /api/v1/orders/{id}/returns, order.return): phiếu khách trả theo dòng, hoặc đổi hàng kèm đơn thay
 // thế (cùng transaction, giữ hàng của đơn mới) → 201 phiếu requested; chưa đổi tồn. Phiếu khách trả sinh đơn trả hàng. Audit order.return.create. Đổi hàng
 // còn cần order.create ở kho của đơn gốc (Task 436, B-06; docs/quyen.md), giảm dòng ở đơn thay thế cần order.discount
-// (PQ-1) → không thì 403, không lưu theo khóa.
+// (PQ-1) → không thì 403, không lưu theo khóa. Đơn đã chi hoa hồng: xem paidCommissionAllowed.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateReturn(ctx context.Context, req *gen.CreateReturnRequest, params gen.CreateReturnParams) (gen.CreateReturnRes, error) {
@@ -106,12 +122,59 @@ func (h *handler) CreateReturn(ctx context.Context, req *gen.CreateReturnRequest
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order
 		}
+		if err := paidCommissionAllowed(ctx, tx, u, seller, r); err != nil {
+			return nil, err
+		}
 		return returnOut(r), h.audit(ctx, tx, u, "order.return.create", "return", r.ID, nil, returnAudit(r))
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out.(*gen.Return), nil //nolint:forcetypeassert // fn trên trả *gen.Return
+}
+
+// paidCommissionAllowed chặn người không phải Chủ shop lập phiếu r làm shop hoàn tiền cho đơn đã chi hoa hồng (CTV-9): phiếu
+// khách trả, và phiếu đổi mà shop phải trả lại tiền chênh → *affiliate.CommissionPaidError (409, kèm số tiền). Gọi sau
+// CreateReturn trong cùng transaction: đơn đã khóa, số tiền là số thật của phiếu và đơn thay thế; lỗi thì lùi cả phiếu.
+func paidCommissionAllowed(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller uuid.UUID, r order.Return) error {
+	if r.Kind == order.ReturnExchange {
+		if r.ReplacementOrderID == nil {
+			return fmt.Errorf("phiếu đổi %s không có đơn thay thế", r.ID)
+		}
+		repl, err := order.Get(ctx, tx, seller, *r.ReplacementOrderID)
+		if err != nil {
+			return fmt.Errorf("đọc đơn thay thế: %w", err)
+		}
+		if cash.ExchangeRefundDue(r.RefundAmount, repl.GrandTotal) == 0 {
+			return nil
+		}
+	}
+	return ownerIfCommissionPaid(ctx, tx, u, r.OrderID)
+}
+
+// ownerIfCommissionPaid: đơn orderID, hay đơn nào mà nó thay thế qua các lần đổi hàng, đã chi hoa hồng mà u không phải Chủ
+// shop → *affiliate.CommissionPaidError.
+func ownerIfCommissionPaid(ctx context.Context, tx pgx.Tx, u identity.AuthUser, orderID uuid.UUID) error {
+	owner, err := identity.IsOwner(ctx, tx, u)
+	if err != nil || owner {
+		return err //nolint:wrapcheck // identity đã bọc
+	}
+	origins, err := cash.ExchangeOrigins(ctx, tx, orderID)
+	if err != nil {
+		return err //nolint:wrapcheck // cash đã bọc
+	}
+	return affiliate.CheckCommissionPaid(ctx, tx, orderID, origins...) //nolint:wrapcheck // affiliate đã bọc
+}
+
+// exchangeRefundAllowed chặn u làm phát sinh hay tăng khoản phải hoàn của phiếu đổi đã tạo đơn thay thế orderID khi đã chi
+// hoa hồng (ownerIfCommissionPaid; CTV-9). before là cash.ExchangeRefundOwed trước lần ghi; gọi sau lần ghi, cùng tx. Mọi
+// route để nhân viên nhận phiếu đổi, hủy, xóa hay sửa tiền đơn phải gọi; đường của hãng và việc nền không gọi.
+func exchangeRefundAllowed(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller, orderID uuid.UUID, before int64) error {
+	owed, err := cash.ExchangeRefundOwed(ctx, tx, seller, orderID)
+	if err != nil || owed <= before {
+		return err //nolint:wrapcheck // cash đã bọc
+	}
+	return ownerIfCommissionPaid(ctx, tx, u, orderID)
 }
 
 // exchangeWarehouseAllowed kiểm người gọi u có order.create ở kho giữ hàng của đơn thay thế — kho của đơn gốc orderID
@@ -240,7 +303,7 @@ func (h *handler) GetReturn(ctx context.Context, params gen.GetReturnParams) (ge
 // ReceiveReturn (POST /api/v1/returns/{returnId}/receive, order.return.receive): kho ghi tình trạng từng dòng và nhập
 // lại kho cùng lúc → 200 phiếu restocked. Thân có sellable, damaged, missing ở bất kỳ dòng nào → nhận theo số lượng
 // (M3-23; số không gửi là 0, condition bỏ qua; lệch → 422 qty_mismatch); không thì tình trạng cả dòng như M2. Audit
-// order.return.receive (phần trước/sau của phiếu).
+// order.return.receive (phần trước/sau của phiếu). Phiếu đổi mà shop phải hoàn tiền: xem exchangeRefundAllowed.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ReceiveReturn(ctx context.Context, req *gen.ReceiveReturnRequest, params gen.ReceiveReturnParams) (gen.ReceiveReturnRes, error) {
@@ -310,6 +373,11 @@ func (h *handler) returnChange(ctx context.Context, action, what string,
 		r, err := change(tx, w, seller, a)
 		if err != nil {
 			return nil, err
+		}
+		if before.Status == order.ReturnRequested && r.ReplacementOrderID != nil { // vừa nhận (phiếu hủy thì không còn khoản hoàn)
+			if err := exchangeRefundAllowed(ctx, tx, u, seller, *r.ReplacementOrderID, 0); err != nil {
+				return nil, err
+			}
 		}
 		return returnOut(r), h.audit(ctx, tx, u, action, "return", r.ID, returnAudit(before), returnAudit(r))
 	})

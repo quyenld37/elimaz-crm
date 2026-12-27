@@ -153,6 +153,9 @@ func staffProfileOut(p affiliate.StaffProfile, erased bool) gen.StaffPayoutProfi
 		VerifiedAt: m.VerifiedAt, UpdatedAt: m.UpdatedAt, Version: m.Version,
 		VerifiedBy: optUUIDOut(p.VerifiedBy), VerifiedByName: nonEmpty(p.VerifiedByName),
 	}
+	for _, s := range p.SharedBank {
+		out.SharedBank = append(out.SharedBank, gen.SharedBankAffiliate{AffiliateId: s.AffiliateID, AffiliateCode: nonEmpty(s.Code)})
+	}
 	if !erased {
 		out.ApproveNote = nonEmpty(p.ApproveNote)
 	}
@@ -257,6 +260,15 @@ func (h *handler) CreateAffiliate(ctx context.Context, req *gen.AffiliateInput, 
 	return out.(*gen.Affiliate), nil //nolint:forcetypeassert // fn trên trả *gen.Affiliate
 }
 
+// staffProfile đọc hồ sơ nhận tiền dạng che của f, kèm CTV khác cùng tài khoản ngân hàng khi f chưa xóa.
+func (h *handler) staffProfile(ctx context.Context, tx pgx.Tx, f affiliate.Affiliate, tenant uuid.UUID) (gen.StaffPayoutProfile, error) {
+	p, err := affiliate.GetStaffProfile(ctx, tx, f.ID)
+	if err == nil && f.ErasedAt == nil {
+		p.SharedBank, err = h.affiliateWriter().SharedBank(ctx, tx, f.ID, tenant)
+	}
+	return staffProfileOut(p, f.ErasedAt != nil), err
+}
+
 // GetAffiliate (GET /api/v1/affiliates/{id}).
 //
 //nolint:ireturn // chữ ký do ogen sinh
@@ -278,11 +290,9 @@ func (h *handler) GetAffiliate(ctx context.Context, params gen.GetAffiliateParam
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
 		out.Balances = balancesOut(b)
-		p, err := affiliate.GetStaffProfile(ctx, tx, f.ID)
-		if err != nil {
-			return err //nolint:wrapcheck // affiliate đã bọc
+		if out.Profile, err = h.staffProfile(ctx, tx, f, u.TenantID); err != nil {
+			return err
 		}
-		out.Profile = staffProfileOut(p, f.ErasedAt != nil)
 		links, err := affiliate.ListLinks(ctx, tx, f.ID, h.now())
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
@@ -480,13 +490,17 @@ func (h *handler) RevealAffiliatePayoutProfile(ctx context.Context, params gen.R
 func (h *handler) VerifyAffiliatePayoutProfile(ctx context.Context, req *gen.VerifyProfileRequest, params gen.VerifyAffiliatePayoutProfileParams,
 ) (gen.VerifyAffiliatePayoutProfileRes, error) {
 	out, err := h.affiliateWrite(ctx, http.StatusOK, "duyệt hồ sơ nhận tiền", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (any, error) {
-		p, err := w.VerifyProfile(ctx, tx, params.ID, req.Version, req.Reason.Or(""), affActor(u), h.now())
+		a, err := ownerActor(ctx, tx, u)
+		if err != nil {
+			return nil, err
+		}
+		p, err := w.VerifyProfile(ctx, tx, params.ID, req.Version, req.Reason.Or(""), a, h.now())
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của affiliate
 		}
 		body := staffProfileOut(p, false) // hồ sơ CTV đã xóa thì VerifyProfile từ chối
 		return &body, h.audit(ctx, tx, u, "affiliate.payout_profile.verify", "affiliate", params.ID, nil,
-			map[string]any{"holderMatches": p.HolderMatches, "hasReason": p.ApproveNote != ""})
+			map[string]any{"holderMatches": p.HolderMatches, "hasReason": p.ApproveNote != "", "sharedBankCount": len(p.SharedBank)})
 	})
 	if err != nil {
 		return nil, err
@@ -575,11 +589,13 @@ func settingsOut(s affiliate.Settings, version int64, active int) *gen.Affiliate
 		BurstThreshold: int32(s.BurstThreshold),                                                                                                             //nolint:gosec // G115: ≤ 50
 		Tax:            gen.AffiliateTaxPolicy{RateBp: int32(s.Tax.RateBP), Threshold: gen.Money(s.Tax.Threshold), ConfirmedAt: optTime(s.Tax.ConfirmedAt)}, //nolint:gosec // G115: ≤ 3000
 		TaxNote:        nonEmpty(s.TaxNote), PayoutsLocked: gen.NewOptBool(s.PayoutsLocked), ActiveCount: gen.NewOptInt32(int32(active)),                    //nolint:gosec // G115: số CTV
+		BuyerHoldAmount: gen.NewOptMoney(gen.Money(s.BuyerHoldAmount)), BuyerHoldDays: gen.NewOptInt32(int32(s.BuyerHoldDays)), //nolint:gosec // G115: ≤ 90
 		Version: version,
 	}
 }
 
-func settingsIn(req *gen.AffiliateSettings) affiliate.Settings {
+// settingsIn đọc yêu cầu lưu cài đặt; trường mới bên gọi không gửi thì lấy của cur, bản đang lưu.
+func settingsIn(req *gen.AffiliateSettings, cur affiliate.Settings) affiliate.Settings {
 	tiers := make([]string, 0, len(req.OpenTiers))
 	for _, t := range req.OpenTiers {
 		tiers = append(tiers, string(t))
@@ -589,7 +605,9 @@ func settingsIn(req *gen.AffiliateSettings) affiliate.Settings {
 		ProxyOrders: req.ProxyOrders, ApproveWaitDays: int(req.ApproveWaitDays), RequireCODSettled: req.RequireCodSettled,
 		PayoutThreshold: int64(req.PayoutThreshold), TwoPersonPayout: req.TwoPersonPayout, TwoPersonRules: req.TwoPersonRules,
 		PilotMaxActive: int(req.PilotMaxActive), OpenTiers: tiers, BurstThreshold: int(req.BurstThreshold),
-		Tax: affiliate.TaxPolicy{RateBP: int(req.Tax.RateBp), Threshold: int64(req.Tax.Threshold)},
+		BuyerHoldAmount: int64(req.BuyerHoldAmount.Or(gen.Money(cur.BuyerHoldAmount))),
+		BuyerHoldDays:   int(req.BuyerHoldDays.Or(int32(cur.BuyerHoldDays))), //nolint:gosec // G115: ≤ 90
+		Tax:             affiliate.TaxPolicy{RateBP: int(req.Tax.RateBp), Threshold: int64(req.Tax.Threshold)},
 	}
 }
 
@@ -620,7 +638,11 @@ func (h *handler) GetAffiliateSettings(ctx context.Context) (gen.GetAffiliateSet
 //nolint:ireturn // chữ ký do ogen sinh
 func (h *handler) UpdateAffiliateSettings(ctx context.Context, req *gen.AffiliateSettings, _ gen.UpdateAffiliateSettingsParams) (gen.UpdateAffiliateSettingsRes, error) {
 	out, err := h.affiliateWrite(ctx, http.StatusOK, "lưu cài đặt CTV", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (any, error) {
-		before, after, err := w.SaveSettings(ctx, tx, settingsIn(req), req.Version, affActor(u), h.now())
+		cur, _, err := affiliate.LoadSettings(ctx, tx)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // affiliate đã bọc
+		}
+		before, after, err := w.SaveSettings(ctx, tx, settingsIn(req, cur), req.Version, affActor(u), h.now())
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của affiliate
 		}

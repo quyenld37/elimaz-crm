@@ -570,6 +570,7 @@ crm/cong-tac-vien/cong-tac-vien/xem-cong-tac-vien-hoa-hong-ky-chi	crm/cong-tac-v
 crm/cong-tac-vien/cong-tac-vien/them-sua-duyet-cong-tac-vien	crm/cong-tac-vien/cong-tac-vien	3	Thêm, sửa, duyệt cộng tác viên	ready	affiliate.manage		store_manager director
 crm/cong-tac-vien/cong-tac-vien/gan-doi-cong-tac-vien-cua-don-chua-giao	crm/cong-tac-vien/cong-tac-vien	3	Gắn, đổi cộng tác viên của đơn chưa giao	ready	affiliate.attribution.manage		store_manager director
 crm/cong-tac-vien/cong-tac-vien/doi-cong-tac-vien-cua-don-da-giao	crm/cong-tac-vien/cong-tac-vien	3	Đổi cộng tác viên của đơn đã giao	ready	affiliate.attribution.override		store_manager director
+crm/cong-tac-vien/cong-tac-vien/duyet-gan-doi-cong-tac-vien-cho-tinh-don-tam-giu	crm/cong-tac-vien/cong-tac-vien	3	Duyệt gắn, đổi cộng tác viên, cho tính đơn tạm giữ	ready	affiliate.attribution.release	affiliate.read	
 crm/cong-tac-vien/cong-tac-vien/soan-quy-tac-hoa-hong	crm/cong-tac-vien/cong-tac-vien	3	Soạn quy tắc hoa hồng	ready	affiliate.rules.manage		store_manager director
 crm/cong-tac-vien/cong-tac-vien/duyet-quy-tac-hoa-hong	crm/cong-tac-vien/cong-tac-vien	3	Duyệt quy tắc hoa hồng	ready	affiliate.rules.approve		store_manager director
 crm/cong-tac-vien/cong-tac-vien/dieu-chinh-hoa-hong	crm/cong-tac-vien/cong-tac-vien	3	Điều chỉnh hoa hồng	ready	affiliate.adjust		store_manager director

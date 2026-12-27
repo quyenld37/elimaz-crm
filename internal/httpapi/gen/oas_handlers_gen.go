@@ -2474,6 +2474,109 @@ func (s *Server) handleAttachProductImageRequest(args [1]string, argsEscaped boo
 	}
 }
 
+// handleCancelAffiliateChangeRequestRequest handles cancelAffiliateChangeRequest operation.
+//
+// Hủy đề nghị đang mở; chỉ người đề nghị hay Chủ shop.
+//
+// POST /api/v1/affiliate-change-requests/{id}/cancel
+func (s *Server) handleCancelAffiliateChangeRequestRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CancelAffiliateChangeRequestOperation,
+			ID:   "cancelAffiliateChangeRequest",
+		}
+	)
+	params, err := decodeCancelAffiliateChangeRequestParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCancelAffiliateChangeRequestRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CancelAffiliateChangeRequestRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CancelAffiliateChangeRequestOperation,
+			OperationSummary: "Hủy đề nghị đang mở; chỉ người đề nghị hay Chủ shop",
+			OperationID:      "cancelAffiliateChangeRequest",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *AffiliateVersionRequest
+			Params   = CancelAffiliateChangeRequestParams
+			Response = CancelAffiliateChangeRequestRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCancelAffiliateChangeRequestParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CancelAffiliateChangeRequest(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CancelAffiliateChangeRequest(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCancelAffiliateChangeRequestResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCancelAffiliatePayoutRunRequest handles cancelAffiliatePayoutRun operation.
 //
 // Hủy kỳ chưa có khoản nào đã trả.
@@ -2579,9 +2682,9 @@ func (s *Server) handleCancelAffiliatePayoutRunRequest(args [1]string, argsEscap
 
 // handleCancelOrderRequest handles cancelOrder operation.
 //
-// Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
-// PQ-1).
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/cancel
 func (s *Server) handleCancelOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -6758,7 +6861,8 @@ func (s *Server) handleCreateAffiliateRequest(args [0]string, argsEscaped bool, 
 
 // handleCreateAffiliateAdjustmentRequest handles createAffiliateAdjustment operation.
 //
-// Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do.
+// Số dương chỉ Chủ shop ghi ngay được; người khác → 409 approval_required, tạo
+// đề nghị ở createAffiliateChangeRequest. Số âm ghi ngay.
 //
 // POST /api/v1/affiliates/{id}/adjustments
 func (s *Server) handleCreateAffiliateAdjustmentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -6851,6 +6955,109 @@ func (s *Server) handleCreateAffiliateAdjustmentRequest(args [1]string, argsEsca
 	}
 
 	if err := encodeCreateAffiliateAdjustmentResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreateAffiliateChangeRequestRequest handles createAffiliateChangeRequest operation.
+//
+// Đề nghị của Chủ shop có hiệu lực ngay, trả status approved. attribution cần
+// affiliate.attribution.manage, adjustment cần affiliate.adjust, amount từ 1 tới 50 triệu.
+// Người mua là CTV → 422 affiliate_buyer, kể cả với Chủ shop; đơn đang có đề
+// nghị mở → 409 request_open; attributionVersion khác ghi nhận hiện tại → 409
+// version_conflict.
+//
+// POST /api/v1/affiliate-change-requests
+func (s *Server) handleCreateAffiliateChangeRequestRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateAffiliateChangeRequestOperation,
+			ID:   "createAffiliateChangeRequest",
+		}
+	)
+	params, err := decodeCreateAffiliateChangeRequestParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreateAffiliateChangeRequestRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreateAffiliateChangeRequestRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateAffiliateChangeRequestOperation,
+			OperationSummary: "Đề nghị gắn, đổi CTV của đơn hay cộng số dư; chưa đổi gì cho tới khi người khác duyệt",
+			OperationID:      "createAffiliateChangeRequest",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *CreateAffiliateChangeRequest
+			Params   = CreateAffiliateChangeRequestParams
+			Response = CreateAffiliateChangeRequestRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreateAffiliateChangeRequestParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateAffiliateChangeRequest(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateAffiliateChangeRequest(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreateAffiliateChangeRequestResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -9576,7 +9783,9 @@ func (s *Server) handleCreateReplyTemplateRequest(args [0]string, argsEscaped bo
 //
 // Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
 // đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
-// không tạo phiếu.
+// không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu
+// khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409
+// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/returns
 func (s *Server) handleCreateReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9983,7 +10192,9 @@ func (s *Server) handleCreateServiceKeyRequest(args [0]string, argsEscaped bool,
 //
 // Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
 // hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
+// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
+// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/shipments
 func (s *Server) handleCreateShipmentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -10881,6 +11092,113 @@ func (s *Server) handleCreateWebCampaignRequest(args [0]string, argsEscaped bool
 	}
 
 	if err := encodeCreateWebCampaignResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleDecideAffiliateChangeRequestRequest handles decideAffiliateChangeRequest operation.
+//
+// Attribution cần affiliate.attribution.release (đơn đã giao, hủy, hoàn thì duyệt cần
+// thêm affiliate.attribution.override); adjustment cần affiliate.payout.approve. Duyệt thì
+// kiểm lại từ đầu rồi ghi trong cùng transaction. Tự quyết đề nghị của mình
+// → 403 self_approval; ghi nhận đã đổi từ lúc đề nghị → 409 version_conflict; CTV
+// không còn hoạt động, đơn đã xóa hay đề nghị đã đóng → 422 invalid_transition.
+//
+// POST /api/v1/affiliate-change-requests/{id}/decide
+func (s *Server) handleDecideAffiliateChangeRequestRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: DecideAffiliateChangeRequestOperation,
+			ID:   "decideAffiliateChangeRequest",
+		}
+	)
+	params, err := decodeDecideAffiliateChangeRequestParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeDecideAffiliateChangeRequestRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response DecideAffiliateChangeRequestRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    DecideAffiliateChangeRequestOperation,
+			OperationSummary: "Duyệt hay từ chối đề nghị của người khác",
+			OperationID:      "decideAffiliateChangeRequest",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *DecideAffiliateChangeRequest
+			Params   = DecideAffiliateChangeRequestParams
+			Response = DecideAffiliateChangeRequestRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackDecideAffiliateChangeRequestParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.DecideAffiliateChangeRequest(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.DecideAffiliateChangeRequest(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeDecideAffiliateChangeRequestResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -11942,7 +12260,9 @@ func (s *Server) handleDeleteFlashSaleRequest(args [1]string, argsEscaped bool, 
 // Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
 // mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
 // mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
-// order_not_deletable. Sai version → 409 version_conflict.
+// order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi
+// đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ
+// Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/delete
 func (s *Server) handleDeleteOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -13948,6 +14268,92 @@ func (s *Server) handleGetAffiliateRequest(args [1]string, argsEscaped bool, w h
 	}
 
 	if err := encodeGetAffiliateResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetAffiliateAttributionBuyerRequest handles getAffiliateAttributionBuyer operation.
+//
+// Total, orderCount tính mọi đơn máy đã cộng (không phí giao, trừ hàng đã trả);
+// orders chỉ có đơn người gọi được xem, mới nhất trước, tối đa 50. Không có
+// SĐT, địa chỉ.
+//
+// GET /api/v1/affiliate-attributions/buyer/{id}
+func (s *Server) handleGetAffiliateAttributionBuyerRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetAffiliateAttributionBuyerOperation,
+			ID:   "getAffiliateAttributionBuyer",
+		}
+	)
+	params, err := decodeGetAffiliateAttributionBuyerParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetAffiliateAttributionBuyerRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetAffiliateAttributionBuyerOperation,
+			OperationSummary: "Các đơn của người nhận qua CTV đang được ghi nhận, để người duyệt xem trước khi cho tính",
+			OperationID:      "getAffiliateAttributionBuyer",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetAffiliateAttributionBuyerParams
+			Response = GetAffiliateAttributionBuyerRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetAffiliateAttributionBuyerParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetAffiliateAttributionBuyer(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetAffiliateAttributionBuyer(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetAffiliateAttributionBuyerResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -22644,6 +23050,111 @@ func (s *Server) handleListAffiliateAttributionsRequest(args [0]string, argsEsca
 	}
 
 	if err := encodeListAffiliateAttributionsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListAffiliateChangeRequestsRequest handles listAffiliateChangeRequests operation.
+//
+// Trang sau: before là id dòng cuối trang trước. Đề nghị của đơn đã xóa hay ngoài
+// giới hạn xem đơn không hiện.
+//
+// GET /api/v1/affiliate-change-requests
+func (s *Server) handleListAffiliateChangeRequestsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListAffiliateChangeRequestsOperation,
+			ID:   "listAffiliateChangeRequests",
+		}
+	)
+	params, err := decodeListAffiliateChangeRequestsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListAffiliateChangeRequestsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListAffiliateChangeRequestsOperation,
+			OperationSummary: "Đề nghị gắn, đổi CTV của đơn và cộng số dư, mới nhất trước",
+			OperationID:      "listAffiliateChangeRequests",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "status",
+					In:   "query",
+				}: params.Status,
+				{
+					Name: "kind",
+					In:   "query",
+				}: params.Kind,
+				{
+					Name: "affiliateId",
+					In:   "query",
+				}: params.AffiliateId,
+				{
+					Name: "orderId",
+					In:   "query",
+				}: params.OrderId,
+				{
+					Name: "before",
+					In:   "query",
+				}: params.Before,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListAffiliateChangeRequestsParams
+			Response = ListAffiliateChangeRequestsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListAffiliateChangeRequestsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListAffiliateChangeRequests(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListAffiliateChangeRequests(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListAffiliateChangeRequestsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -34550,7 +35061,9 @@ func (s *Server) handlePutViewLimitsRequest(args [0]string, argsEscaped bool, w 
 
 // handleReceiveReturnRequest handles receiveReturn operation.
 //
-// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
+// Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món
+// trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận
+// được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/returns/{returnId}/receive
 func (s *Server) handleReceiveReturnRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -37788,7 +38301,9 @@ func (s *Server) handleResolveAddressChangeRequest(args [1]string, argsEscaped b
 // cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
 // (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
 // đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
-// không đổi gì (PQ-1).
+// không đổi gì (PQ-1). Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi
+// hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người
+// khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 func (s *Server) handleResolveOrderDuplicateRequest(args [2]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -38772,7 +39287,7 @@ func (s *Server) handleRevealAffiliatePayoutProfileRequest(args [1]string, argsE
 
 // handleReviewAffiliateAttributionRequest handles reviewAffiliateAttribution operation.
 //
-// Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do).
+// Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.
 //
 // POST /api/v1/affiliate-attributions/{id}/review
 func (s *Server) handleReviewAffiliateAttributionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -40375,8 +40890,9 @@ func (s *Server) handleSendPrivateReplyRequest(args [1]string, argsEscaped bool,
 
 // handleSetAffiliateOrderAttributionRequest handles setAffiliateOrderAttribution operation.
 //
-// Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm
-// affiliate.attribution.override.
+// Gắn, đổi CTV (có affiliateId) chỉ Chủ shop làm ngay được; người khác → 409
+// approval_required, tạo đề nghị ở createAffiliateChangeRequest. Bỏ CTV thì ai có quyền
+// cũng làm được.
 //
 // PUT /api/v1/affiliate-attributions/by-order/{orderId}
 func (s *Server) handleSetAffiliateOrderAttributionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -45907,11 +46423,9 @@ func (s *Server) handleUpdateMyAccountRequest(args [0]string, argsEscaped bool, 
 
 // handleUpdateOrderRequest handles updateOrder operation.
 //
-// Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
-// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
-// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
-// 403 forbidden.
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // PATCH /api/v1/orders/{id}
 func (s *Server) handleUpdateOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -47052,7 +47566,9 @@ func (s *Server) handleVerifyAffiliateIdentityRequest(args [1]string, argsEscape
 
 // handleVerifyAffiliatePayoutProfileRequest handles verifyAffiliatePayoutProfile operation.
 //
-// Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do).
+// Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng,
+// hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode,
+// debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
 //
 // POST /api/v1/affiliates/{id}/payout-profile/verify
 func (s *Server) handleVerifyAffiliatePayoutProfileRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
