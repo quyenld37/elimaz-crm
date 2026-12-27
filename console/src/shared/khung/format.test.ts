@@ -31,6 +31,8 @@ describe("maskPhone", () => {
   it("che giữa, giữ 4 số đầu 3 số cuối; bỏ dấu cách, gạch; số ngắn chỉ giữ 3 số cuối", () => {
     expect(maskPhone("0912345678")).toBe("0912 ••• 678");
     expect(maskPhone("0912 345-678")).toBe("0912 ••• 678");
+    // Đơn từ website, hộp chat lưu số dạng quốc tế: vẫn hiện như số nhân viên quen đọc.
+    expect(maskPhone("+84912345678")).toBe("0912 ••• 678");
     expect(maskPhone("12345")).toBe("••• 345");
     expect(maskPhone("")).toBe("");
   });

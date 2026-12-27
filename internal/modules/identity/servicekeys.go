@@ -24,6 +24,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity/internal/store"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Khóa dịch vụ của website (kế hoạch M5 Task 189, ADR-18): website gọi các route /api/v1/web/* bằng header
@@ -118,8 +119,10 @@ func keyAlphabet(s string) bool {
 	return !strings.ContainsFunc(s, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '2' || r > '7') })
 }
 
-// CreateServiceKeyInput là đầu vào của CreateServiceKey. AllowedCIDRs rỗng: mọi IP. Actor là nhân viên tạo khóa.
+// CreateServiceKeyInput là đầu vào của CreateServiceKey. WebsiteID uuid.Nil: website mặc định. AllowedCIDRs rỗng: mọi IP.
+// Actor là nhân viên tạo khóa.
 type CreateServiceKeyInput struct {
+	WebsiteID    uuid.UUID
 	Name         string
 	Permissions  []Permission
 	AllowedCIDRs []netip.Prefix
@@ -128,7 +131,7 @@ type CreateServiceKeyInput struct {
 
 // ServiceKey là một khóa dịch vụ (không bao giờ kèm băm hay bí mật).
 type ServiceKey struct {
-	ID                    uuid.UUID
+	ID, WebsiteID         uuid.UUID
 	Name, KeyPrefix       string
 	Permissions           []Permission
 	AllowedCIDRs          []netip.Prefix
@@ -138,7 +141,7 @@ type ServiceKey struct {
 }
 
 // CreateServiceKey tạo khóa trong tx của bên gọi (tenancy.WithTenant của in.Actor.TenantID): kiểm đầu vào (tên 1–80
-// ký tự, ít nhất một quyền, quyền ngoài ServiceKeyPermissions → ErrPermissionNotForKey, tối đa 32 CIDR hợp lệ), sinh
+// ký tự, ít nhất một quyền, website của shop khác → websites.ErrNotFound, quyền ngoài ServiceKeyPermissions → ErrPermissionNotForKey, tối đa 32 CIDR hợp lệ), sinh
 // khóa, ghi tuyến tenancy.PutRoute(service_key, tiền tố), dòng khóa (chỉ băm) và một dòng audit (không có khóa). Tiền
 // tố đã thuộc tenant khác (ErrRouteTaken) hay trùng trong tenant → sinh lại một lần trong cùng tx (savepoint); lần hai
 // vẫn trùng → lỗi. Trả khóa đầy đủ: bên gọi chỉ đưa nó ra sau khi commit, đúng một lần.
@@ -151,6 +154,11 @@ func createServiceKey(ctx context.Context, tx pgx.Tx, in CreateServiceKeyInput, 
 	if err != nil {
 		return ServiceKey{}, "", err
 	}
+	site, err := websites.Resolve(ctx, tx, in.WebsiteID)
+	if err != nil {
+		return ServiceKey{}, "", fmt.Errorf("tạo khóa dịch vụ: %w", err)
+	}
+	k.WebsiteID = site.ID
 	var full string
 	for attempt := range keyCreateRetries {
 		f, prefix, hash, err := GenerateServiceKey(r)
@@ -195,7 +203,7 @@ func insertServiceKey(ctx context.Context, tx pgx.Tx, in CreateServiceKeyInput, 
 		}
 		var err error
 		row, err = store.New(sp).InsertServiceKey(ctx, store.InsertServiceKeyParams{
-			TenantID: in.Actor.TenantID, Name: k.Name, KeyPrefix: prefix, KeyHash: hash[:],
+			TenantID: in.Actor.TenantID, WebsiteID: k.WebsiteID, Name: k.Name, KeyPrefix: prefix, KeyHash: hash[:],
 			Permissions: permStrings(k.Permissions), AllowedCidrs: prefixStrings(k.AllowedCIDRs), CreatedBy: in.Actor.UserID,
 		})
 		if pe, ok := errors.AsType[*pgconn.PgError](err); ok && pe.Code == "23505" {
@@ -278,9 +286,9 @@ func RevokeServiceKey(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int,
 
 const maxVersion = 1<<31 - 1
 
-// ListServiceKeys trả mọi khóa của tenant trong ngữ cảnh của tx (cũ trước), không có băm.
-func ListServiceKeys(ctx context.Context, tx pgx.Tx) ([]ServiceKey, error) {
-	rows, err := store.New(tx).ListServiceKeys(ctx)
+// ListServiceKeys trả khóa của website trong ngữ cảnh của tx (cũ trước), không có băm; uuid.Nil: khóa của mọi website.
+func ListServiceKeys(ctx context.Context, tx pgx.Tx, website uuid.UUID) ([]ServiceKey, error) {
+	rows, err := store.New(tx).ListServiceKeys(ctx, pgtype.UUID{Bytes: website, Valid: website != uuid.Nil})
 	if err != nil {
 		return nil, fmt.Errorf("liệt kê khóa dịch vụ: %w", err)
 	}
@@ -295,24 +303,38 @@ func ListServiceKeys(ctx context.Context, tx pgx.Tx) ([]ServiceKey, error) {
 	return out, nil
 }
 
+// WebsitesLastSeen trả lần cuối mỗi website gọi CRM: mốc dùng lớn nhất của các khóa còn hiệu lực. Website chưa gọi lần
+// nào (hay mọi khóa đã thu hồi) không có trong map.
+func WebsitesLastSeen(ctx context.Context, tx pgx.Tx) (map[uuid.UUID]time.Time, error) {
+	rows, err := store.New(tx).WebsitesLastSeen(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("đọc lần cuối website gọi CRM: %w", err)
+	}
+	out := make(map[uuid.UUID]time.Time, len(rows))
+	for _, r := range rows {
+		out[r.WebsiteID] = r.LastSeenAt.UTC()
+	}
+	return out, nil
+}
+
 func keyFromRow(r store.ListServiceKeysRow) (ServiceKey, error) {
 	cidrs, err := parsePrefixes(r.AllowedCidrs)
 	if err != nil {
 		return ServiceKey{}, err
 	}
 	return ServiceKey{
-		ID: r.ID, Name: r.Name, KeyPrefix: r.KeyPrefix, Permissions: toPermissions(r.Permissions), AllowedCIDRs: cidrs,
+		ID: r.ID, WebsiteID: r.WebsiteID, Name: r.Name, KeyPrefix: r.KeyPrefix, Permissions: toPermissions(r.Permissions), AllowedCIDRs: cidrs,
 		CreatedAt: r.CreatedAt, RevokedAt: optTime(r.RevokedAt), LastUsedAt: optTime(r.LastUsedAt), Version: int(r.Version),
 	}, nil
 }
 
 // ServiceKeyRecord là dòng khóa cho bước kiểm (có băm; chỉ bộ kiểm khóa giữ, không đưa ra API).
 type ServiceKeyRecord struct {
-	ID, TenantID uuid.UUID
-	Hash         [32]byte
-	Permissions  []Permission
-	AllowedCIDRs []netip.Prefix
-	RevokedAt    *time.Time
+	ID, TenantID, WebsiteID uuid.UUID
+	Hash                    [32]byte
+	Permissions             []Permission
+	AllowedCIDRs            []netip.Prefix
+	RevokedAt               *time.Time
 }
 
 // LoadServiceKey đọc khóa theo tiền tố trong tx của tenant (tenancy.Resolve(service_key, tiền tố) cho tenant). Không
@@ -330,7 +352,8 @@ func LoadServiceKey(ctx context.Context, tx pgx.Tx, prefix string) (ServiceKeyRe
 		return ServiceKeyRecord{}, err
 	}
 	rec := ServiceKeyRecord{
-		ID: r.ID, TenantID: r.TenantID, Permissions: toPermissions(r.Permissions), AllowedCIDRs: cidrs, RevokedAt: optTime(r.RevokedAt),
+		ID: r.ID, TenantID: r.TenantID, WebsiteID: r.WebsiteID, Permissions: toPermissions(r.Permissions), AllowedCIDRs: cidrs,
+		RevokedAt: optTime(r.RevokedAt),
 	}
 	copy(rec.Hash[:], r.KeyHash)
 	return rec, nil
@@ -357,7 +380,7 @@ func CheckServiceKey(rec ServiceKeyRecord, full string, ip netip.Addr) (AuthUser
 	for _, p := range rec.Permissions {
 		grants = append(grants, Grant{Permission: p, Scope: Scope{Type: ScopeAll}})
 	}
-	return AuthUser{TenantID: rec.TenantID, Grants: grants, Kind: KindService, ServiceKeyID: rec.ID}, nil
+	return AuthUser{TenantID: rec.TenantID, Grants: grants, Kind: KindService, ServiceKeyID: rec.ID, WebsiteID: rec.WebsiteID}, nil
 }
 
 // TouchServiceKeys đặt last_used_at = at cho các khóa ids của tenant trong tx khi mốc cũ hơn (chỉ tiến lên, không đổi
@@ -396,7 +419,7 @@ func auditActorID(u AuthUser) string {
 // keyAudit: trạng thái của khóa ghi vào audit (tiền tố không bí mật; không băm, không khóa).
 func keyAudit(k ServiceKey) map[string]any {
 	return map[string]any{
-		"name": k.Name, "keyPrefix": k.KeyPrefix, "permissions": permStrings(k.Permissions),
+		"websiteId": k.WebsiteID, "name": k.Name, "keyPrefix": k.KeyPrefix, "permissions": permStrings(k.Permissions),
 		"allowedCidrs": prefixStrings(k.AllowedCIDRs), "version": k.Version,
 	}
 }
