@@ -1,0 +1,48 @@
+# Diễn tập mục "Chuyển đăng nhập từ Cloudflare Access sang tên và mật khẩu" của docs/RUNBOOK.md. Chỉ dữ liệu giả, chỉ trên
+# runner; không vào máy chủ, không deploy. Nhánh này không gộp vào main.
+name: dien-tap-dang-nhap
+on:
+  push:
+    branches: [ci/dien-tap-dang-nhap-2812]
+permissions:
+  contents: read
+concurrency:
+  group: dien-tap-dang-nhap
+  cancel-in-progress: true
+jobs:
+  dien-tap:
+    name: ${{ matrix.phan }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        phan: [chuyen-va-lui, tai-bam, lui-image]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ matrix.phan == 'lui-image' && '0' || '1' }}
+          persist-credentials: false
+      - name: Dựng image
+        env:
+          PHAN: ${{ matrix.phan }}
+        run: |
+          set -eu
+          docker build -q -t crm:dien-tap . &
+          docker build -q --build-context backup=scripts/backup -t crm-postgres:dien-tap docker/postgres &
+          docker build -q -f tools/devaccess/Dockerfile -t crm-devaccess:dien-tap . &
+          wait
+          if [ "$PHAN" = lui-image ]; then
+            # Bản PQ-7 và bản ngay trước nó (cha thứ nhất của lần gộp PQ-7).
+            pq7=081a93303
+            for x in "pq7 $pq7" "truoc-pq7 $pq7^1"; do
+              set -- $x
+              mkdir "$RUNNER_TEMP/$1" && git archive "$2" | tar -x -C "$RUNNER_TEMP/$1"
+              docker build -q -t "crm:$1" "$RUNNER_TEMP/$1"
+            done
+          fi
+          docker image ls
+      - name: Diễn tập
+        env:
+          PHAN: ${{ matrix.phan }}
+        run: python3 .github/dien-tap/dien_tap.py "$PHAN"

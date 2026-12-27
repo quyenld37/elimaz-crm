@@ -1,0 +1,25 @@
+# Lớp phủ lên docker/compose.prod.yml cho diễn tập chuyển đăng nhập (nhánh ci/dien-tap-dang-nhap-2812, không gộp).
+# Khác máy chủ: máy phát thẻ Access giả (tools/devaccess) đứng thay Cloudflare Access; crm-api tin chứng chỉ của nó.
+services:
+  crm-api:
+    environment:
+      SSL_CERT_DIR: /etc/ssl/devaccess
+    volumes:
+      - devaccess-ca:/etc/ssl/devaccess:ro
+  devaccess:
+    image: crm-devaccess:dien-tap
+    environment:
+      CRM_ENV: dev
+      ACCESS_AUD: dien-tap-aud
+      ACCESS_MFA_CLAIM: amr
+    volumes:
+      - devaccess-data:/data
+      - devaccess-ca:/ca
+    healthcheck:
+      test: ["CMD", "/devaccess", "healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+volumes:
+  devaccess-data:
+  devaccess-ca:
