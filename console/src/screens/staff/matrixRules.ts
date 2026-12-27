@@ -1,6 +1,7 @@
 // Phần tính của bảng Phân quyền nhóm. Màn giữ bản máy chủ đã xác nhận và danh sách ô đang chờ lưu; bảng đang vẽ là bản
 // máy chủ cộng các ô đang chờ, nên một ô lỗi chỉ cần bỏ khỏi danh sách chờ là tự về như cũ.
-import type { FnRow, PermissionMatrix, RoleColumn } from "./pendingApi";
+import type { PermissionMatrix, PermissionMatrixRole as RoleColumn, PermissionMatrixRow as FnRow } from "../../api";
+import { ApiError } from "../../app/errors";
 
 export interface Tick {
   role: string;
@@ -38,6 +39,21 @@ export function applyTick(matrix: PermissionMatrix, { role, row, on }: Tick): Pe
 export const shown = (matrix: PermissionMatrix, pending: readonly Tick[]) => pending.reduce(applyTick, matrix);
 
 export const rollback = (pending: readonly QueuedTick[], seq: number) => pending.filter((t) => t.seq !== seq);
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
+
+const isColumn = (v: unknown): v is RoleColumn =>
+  isRecord(v) &&
+  typeof v.key === "string" &&
+  typeof v.name === "string" &&
+  typeof v.version === "number" &&
+  typeof v.hasColumn === "boolean" &&
+  Array.isArray(v.ticked) &&
+  v.ticked.every((t) => typeof t === "string");
+
+/** Bản mới của cột mà máy chủ gửi kèm 409 version_conflict của một ô tích; lỗi khác → undefined. */
+export const conflictColumn = (e: unknown): RoleColumn | undefined =>
+  e instanceof ApiError && e.code === "version_conflict" && isColumn(e.details.role) ? e.details.role : undefined;
 
 /** Mỗi cụm một module, đứng đầu là dòng module. */
 export function clustersOf(rows: readonly FnRow[]): FnRow[][] {

@@ -1,4 +1,4 @@
-import type { FnRow } from "../src/screens/staff/pendingApi.ts";
+import type { PermissionMatrixRow as FnRow } from "../src/api/index.ts";
 
 /** Một dòng của bảng quyền giả: dòng như API trả, cộng khóa và ô tích mặc định như functions.tsv của PQ-3. */
 export interface SeedRow extends FnRow {
