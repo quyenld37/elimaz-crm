@@ -637,13 +637,16 @@ function Products({ items }: { items: readonly OrderItem[] }) {
 
 function Total({ o, fee }: { o: Order; fee: number | undefined }) {
   const discount = o.discountTotal ?? 0;
+  // discountTotal gồm cả tiền của mã: tách ra để không ghi giảm giá sản phẩm thành của mã.
+  const coupon = o.couponDiscount ?? 0;
   const prepaid = o.prepaidTotal ?? 0;
   const rows = [
     { k: "Tiền hàng", v: o.subtotal },
-    { k: o.couponCode === undefined ? "Chiết khấu" : `Chiết khấu (mã ${o.couponCode})`, v: -discount, sale: true },
+    { k: "Chiết khấu", v: coupon - discount, sale: true, hide: discount === coupon },
+    { k: `Mã giảm giá ${o.couponCode ?? ""}`, v: -coupon, sale: true, hide: coupon === 0 },
     { k: "Phí ship báo khách", v: o.shippingFee },
     { k: "Đã trả trước", v: -prepaid, hide: prepaid === 0 },
-  ].filter((r) => r.hide !== true && !(r.sale === true && discount === 0));
+  ].filter((r) => r.hide !== true);
   return (
     <Section title="Thu người nhận" className="flex flex-col gap-3">
       <Money

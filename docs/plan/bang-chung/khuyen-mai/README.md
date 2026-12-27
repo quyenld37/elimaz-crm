@@ -44,8 +44,22 @@ Trình duyệt tự bấm trên màn thật, máy chủ và PostgreSQL thật, d
   tab; tìm theo mã trong đợt; lên đơn có mã ở form Đơn hàng; mã hết lượt; hủy đơn trả lại lượt; khóa mức giảm khi đã dùng;
   tắt, bật lại, xóa; hai người cùng sửa.
 - **Quản lý, Bán hàng, Kho, Kế toán (4 bước):** không vào được Coupon, menu không hiện, máy chủ trả 403. Đúng bảng quyền chép
-  từ Nhanh: chỉ Kiểm soát viên và Trưởng nhóm CSKH được tích sẵn (hai nhóm này chưa thử, dữ liệu mẫu không có tài khoản).
+  từ Nhanh: chỉ Kiểm soát viên và Trưởng nhóm CSKH được tích sẵn (thử ngày 28/12, xem dưới).
 - **iPhone (WebKit), Android giả lập (4 bước):** danh sách, chi tiết, thêm mã lẻ, trang không cuộn ngang.
+
+## Nghiệm thu lại trên bản mới nhất (28/12/2026)
+
+Các module khác vừa đổi phần dùng chung nên bấm lại từ đầu, cùng cách với lần trước: **đạt hết 31 bước**, [lượt chạy 52145081841](https://github.com/quyenld37/elimaz-crm/actions/runs/52145081841). Ca thêm so với lần trước:
+
+- **Doanh số:** gửi hãng giả, giao xong, màn ghi 778.000 = tiền hàng 798.000 trừ mã 20.000, không cộng phí ship.
+- **Mở lại đơn đã hủy:** đơn dùng lại đúng mã cũ, lượt đã dùng tăng lại.
+- **Kiểm soát viên, Trưởng nhóm CSKH:** thấy menu, xem đợt, thêm và tắt được coupon.
+
+Xem trên trang thật `crm.elimaz.com.vn` bằng tài khoản chủ, không lưu gì: danh sách, số đếm tab, tìm theo mã, menu dòng, chi tiết mã,
+form thêm và hộp hỏi khi thoát đều đúng.
+
+**Lỗi tìm thấy, đã sửa:** đơn vừa có hàng giảm sẵn vừa có mã thì màn đơn ghi cả hai khoản là của mã (DH0000009 ghi 114.500, mã chỉ
+giảm 20.000; tiền thu khách vẫn đúng). Nay tách hai dòng "Chiết khấu" và "Mã giảm giá". Bản dữ liệu giả cũng thôi cộng phí ship vào doanh số.
 
 ## Ảnh
 
@@ -57,5 +71,5 @@ Trình duyệt tự bấm trên màn thật, máy chủ và PostgreSQL thật, d
 
 ## Chưa kiểm gì
 
-- Doanh số sau khi giao xong: có test với máy chủ thật, chưa bấm trên màn với máy chủ thật.
+- Trang thật chưa có đơn dùng mã nào giao xong, nên doanh số ở đó đang là 0; chưa thêm, sửa hay lên đơn thử ở đó.
 - Chưa thử trên điện thoại thật, chỉ giả lập cỡ 375.
