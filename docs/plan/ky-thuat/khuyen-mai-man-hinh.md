@@ -91,5 +91,5 @@ export interface BatchBody { name: string; prefix?: string; quantity?: number; c
 
 ### Việc 5. Nối API thật (Sonnet; nhánh và pull request riêng)
 
-- [ ] Chờ KM-1, KM-2, KM-3 đã gộp. Thay `pendingApi.ts` bằng client sinh.
-- [ ] Lặp luồng của việc 4 trên bản dev; đối ba số đã dùng, còn lại, doanh số với danh sách đơn. Kiểm, commit, báo điều phối đánh ✅.
+- [x] Chờ KM-1, KM-2, KM-3 đã gộp. Thay `pendingApi.ts` bằng client sinh (`programApi.ts`).
+- [ ] Lặp luồng của việc 4 trên bản dev (chưa có bản dev; đã đi trọn luồng qua HTTP với máy chủ và PostgreSQL thật ở `TestCouponFlow_ScreenToOrder`); đối ba số đã dùng, còn lại, doanh số với danh sách đơn. Kiểm, commit, báo điều phối đánh ✅.

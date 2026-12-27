@@ -28,3 +28,16 @@ SELECT status
 FROM identity.roles
 WHERE id = @id
 FOR SHARE;
+
+-- name: LockRolesByKey :many
+-- Khởi tạo lại bảng tích: khóa các nhóm có cột theo id tăng dần trước khi đọc quyền và tính lại.
+SELECT id
+FROM identity.roles
+WHERE key = ANY(@keys::text[])
+ORDER BY id
+FOR UPDATE;
+
+-- name: ResetRoleRow :exec
+-- Nhóm về quyền mẫu: bỏ cờ customized để các lần đồng bộ sau lại thêm quyền mới.
+UPDATE identity.roles SET customized = false, version = version + 1
+WHERE id = @id;

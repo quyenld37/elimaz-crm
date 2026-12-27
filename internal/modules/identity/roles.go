@@ -175,6 +175,7 @@ var (
 
 const (
 	permRolesManage    Permission = "identity.roles.manage"
+	permOrderCreate    Permission = "order.create"
 	roleStatusArchived string     = "archived"
 	maxRoleName                   = 100
 	maxRolePermissions            = 200
@@ -219,19 +220,8 @@ func UpdateRole(ctx context.Context, tx pgx.Tx, actor AuthUser, roleID uuid.UUID
 	if err := checkRoleName(ctx, tx, name, roleID); err != nil {
 		return RoleChange{}, err
 	}
-	for _, p := range before.Permissions {
-		if !slices.Contains(want, p) {
-			if err := q.DeleteRolePermission(ctx, store.DeleteRolePermissionParams{RoleID: roleID, Permission: string(p)}); err != nil {
-				return RoleChange{}, fmt.Errorf("gỡ quyền %s khỏi vai trò: %w", p, err)
-			}
-		}
-	}
-	for _, p := range want {
-		if !slices.Contains(before.Permissions, p) {
-			if err := q.AddRolePermission(ctx, store.AddRolePermissionParams{TenantID: actor.TenantID, RoleID: roleID, Permission: string(p)}); err != nil {
-				return RoleChange{}, fmt.Errorf("thêm quyền %s vào vai trò: %w", p, err)
-			}
-		}
+	if err := writeRolePermissions(ctx, q, actor.TenantID, before, want); err != nil {
+		return RoleChange{}, err
 	}
 	if _, err := q.UpdateRoleRow(ctx, store.UpdateRoleRowParams{ID: roleID, Name: name}); err != nil {
 		return RoleChange{}, fmt.Errorf("sửa vai trò: %w", err)
@@ -359,8 +349,7 @@ func normalizeRoleInput(in RoleInput) (string, []Permission, error) {
 	return name, nonNil(slices.Compact(want)), nil
 }
 
-// canChangePermissions: mọi quyền có ở đúng một trong before, after (thêm vào hay gỡ khỏi vai trò) thỏa
-// Can(actor, p, all). Quyền lạ còn sót trong database (không có trong Permissions) không cho ai gì nên gỡ tự do.
+// canChangePermissions: mọi quyền thêm vào vai trò thỏa addsWithin, mọi quyền gỡ khỏi vai trò thỏa Can(actor, p, all). Quyền lạ còn sót trong database (không có trong Permissions) không cho ai gì nên gỡ tự do.
 func canChangePermissions(actor AuthUser, before, after []Permission) bool {
 	all := Scope{Type: ScopeAll}
 	for _, p := range before {
@@ -368,12 +357,7 @@ func canChangePermissions(actor AuthUser, before, after []Permission) bool {
 			return false
 		}
 	}
-	for _, p := range after {
-		if !slices.Contains(before, p) && !Can(actor, p, &all) {
-			return false
-		}
-	}
-	return true
+	return addsWithin(actor, before, after)
 }
 
 // PermissionInfo mô tả một quyền cho màn soạn vai trò: nhóm, nhãn tiếng Việt và loại phạm vi ("none": toàn shop từ
