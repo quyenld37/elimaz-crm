@@ -1,5 +1,4 @@
-// DỮ LIỆU MẪU để duyệt màn (vài quận, trích từ bảng chuyển đổi địa giới 01/07/2025; mã mới là mã của API giả).
-// Không gộp vào main: khi nối API, thay tệp này bằng danh mục cũ và bảng đối chiếu của máy chủ.
+// Vài quận của danh mục cũ cho API giả (trích từ bảng chuyển đổi 01/07/2025; mã xã mới là mã của fakeDon).
 
 export interface NewUnit {
   provinceCode: string;
@@ -294,3 +293,43 @@ export const OLD_AREAS: Record<string, Record<string, Record<string, NewUnit[]>>
     },
   },
 };
+
+const PROVINCES = Object.entries(OLD_AREAS).map(([name, districts], p) => ({
+  code: `C${String(p)}`,
+  name,
+  districts: Object.entries(districts).map(([district, wards], d) => ({
+    code: `C${String(p)}Q${String(d)}`,
+    name: district,
+    wards: Object.entries(wards).map(([ward, newAreas], w) => ({
+      code: `C${String(p)}Q${String(d)}X${String(w)}`,
+      name: ward,
+      newAreas,
+    })),
+  })),
+}));
+
+/** Như listOldAdminUnits: rỗng → tỉnh, mã tỉnh → quận, mã quận → xã kèm xã mới. */
+export function oldUnits(parent: string) {
+  const bare = (u: { code: string; name: string }) => ({ code: u.code, name: u.name, newAreas: [] });
+  if (parent === "") return PROVINCES.map(bare);
+  const province = PROVINCES.find((p) => p.code === parent);
+  if (province !== undefined) return province.districts.map(bare);
+  return PROVINCES.flatMap((p) => p.districts).find((d) => d.code === parent)?.wards ?? [];
+}
+
+/** Phần oldArea của địa chỉ trả về; mã rỗng hay lạ → undefined. */
+export function oldAreaOf(wardCode: unknown) {
+  for (const p of PROVINCES)
+    for (const d of p.districts)
+      for (const w of d.wards)
+        if (w.code === wardCode)
+          return {
+            provinceCode: p.code,
+            provinceName: p.name,
+            districtCode: d.code,
+            districtName: d.name,
+            wardCode: w.code,
+            wardName: w.name,
+          };
+  return undefined;
+}

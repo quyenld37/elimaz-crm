@@ -42,6 +42,7 @@ import {
   birthdayText,
   buildCreate,
   buildUpdate,
+  mergeAddress,
   mergeDraft,
   normalizePhone,
   validateAddress,
@@ -313,14 +314,14 @@ function NewCustomer(p: Inner & { onSaved: (id: string) => void }) {
           </div>
           {owner !== null && <PhoneTaken ownerId={owner} onOpen={p.onOpen} />}
           <AddressArea
-            value={{ provinceCode: draft.provinceCode, wardCode: draft.wardCode, wardName }}
+            value={{ provinceCode: draft.provinceCode, wardCode: draft.wardCode, wardName, oldArea: draft.oldArea }}
             disabled={busy}
             errors={{
               province: shown.address !== undefined && draft.provinceCode === "" ? "Chọn tỉnh, thành phố" : undefined,
               ward: shown.address !== undefined && draft.wardCode === "" ? "Chọn xã, phường" : undefined,
             }}
             onChange={(a) => {
-              set({ provinceCode: a.provinceCode, wardCode: a.wardCode });
+              set({ provinceCode: a.provinceCode, wardCode: a.wardCode, oldArea: a.oldArea });
               setWardName(a.wardName);
             }}
           />
@@ -379,6 +380,7 @@ const draftOf = (a: Customer["addresses"][number]): AddressDraft => ({
   provinceCode: a.address.provinceCode ?? "",
   wardCode: a.address.wardCode ?? "",
   wardName: a.address.wardName ?? "",
+  oldArea: a.address.oldArea,
 });
 
 const FIELD_NAME: Readonly<Record<keyof ProfileDraft, string>> = { fullName: "họ tên", birthday: "ngày sinh" };
@@ -441,7 +443,7 @@ function EditCustomer({ customer, ...p }: Inner & { customer: Customer }) {
             oldPhone: a.address.phone,
             version: a.version,
             base: next,
-            draft: mergeDraft(editor.draft, editor.base, next).draft,
+            draft: mergeAddress(editor.draft, editor.base, next),
           });
         }
       }

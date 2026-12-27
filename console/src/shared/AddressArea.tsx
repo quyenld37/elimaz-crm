@@ -1,41 +1,45 @@
 // Khối chọn địa giới của địa chỉ khách, đơn. Mặc định địa chỉ 2 cấp (tỉnh, xã). Tắt "Địa chỉ 2 cấp" thì chọn theo địa
 // chỉ cũ (tỉnh, quận, xã) và khối tự đổi sang tỉnh, xã mới; xã cũ tách ra nhiều xã mới thì nhân viên chọn.
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { listOldAdminUnits, type OldAdminUnit, type OldArea } from "../api";
+import { unwrap } from "../app/errors";
+import { queryKey } from "../app/queryClient";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { AreaField } from "./AreaField";
 import { Suggest } from "./khung";
-import { OLD_AREAS, type NewUnit } from "./oldAreasSample";
 
 export interface Area {
   provinceCode: string;
   wardCode: string;
   wardName: string;
+  /** Địa chỉ cũ khách đọc; đang chọn dở thì quận, xã còn rỗng và chưa có tỉnh, xã mới. */
+  oldArea: OldArea | undefined;
 }
 
-const NO_AREA: Area = { provinceCode: "", wardCode: "", wardName: "" };
-
-interface OldArea {
-  province: string;
-  district: string;
-  ward: string;
-  /** Tỉnh, xã mới mà lần chọn này đã điền vào form; form đổi sang chỗ khác (đổi khách) thì lần chọn này hết hiệu lực. */
-  filled: string;
-}
-
-const NO_OLD: OldArea = { province: "", district: "", ward: "", filled: "/" };
-
-const areaKey = (a: Area) => `${a.provinceCode}/${a.wardCode}`;
-
-/** Tỉnh mới tạm điền khi chưa chọn xã: tỉnh cũ nhập trọn vào một tỉnh mới, trừ một xã của Tiền Giang (chọn xã là đúng lại). */
-const newProvince = (province: string) =>
-  Object.values(OLD_AREAS[province] ?? {})
-    .flatMap((wards) => Object.values(wards))
-    .flat()[0]?.provinceCode ?? "";
+const NO_AREA: Area = { provinceCode: "", wardCode: "", wardName: "", oldArea: undefined };
+const NO_OLD: OldArea = {
+  provinceCode: "",
+  provinceName: "",
+  districtCode: "",
+  districtName: "",
+  wardCode: "",
+  wardName: "",
+};
 
 const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
+
+/** Một cấp của danh mục cũ; parent rỗng: chưa chọn cấp trên, undefined: các tỉnh. */
+const useOldUnits = (enabled: boolean, parent?: string) =>
+  useQuery({
+    queryKey: queryKey("customer.admin-units", "old", parent ?? ""),
+    enabled: enabled && parent !== "",
+    staleTime: Infinity,
+    queryFn: () => unwrap(listOldAdminUnits(parent === undefined ? {} : { query: { parent } })),
+  });
 
 export function AddressArea({
   value,
@@ -49,29 +53,29 @@ export function AddressArea({
   onChange: (a: Area) => void;
 }) {
   const id = useId();
-  const [twoLevel, setTwoLevel] = useState(true);
-  const [picked, setPicked] = useState<OldArea>(NO_OLD);
-  const old = picked.filled === areaKey(value) ? picked : NO_OLD;
-
-  const districts = OLD_AREAS[old.province] ?? {};
-  const wards = districts[old.district] ?? {};
-  const targets = wards[old.ward] ?? [];
-  const pick = (next: Omit<OldArea, "filled">, to?: NewUnit) => {
-    // Chọn dở thì vẫn điền tỉnh mới: form biết địa chỉ còn thiếu xã và không cho lưu.
-    const area: Area = {
-      provinceCode: to?.provinceCode ?? newProvince(next.province),
-      wardCode: to?.wardCode ?? "",
-      wardName: to?.wardName ?? "",
-    };
-    setPicked({ ...next, filled: areaKey(area) });
-    onChange(area);
-  };
+  const [byOld, setByOld] = useState(false);
+  const twoLevel = !byOld && value.oldArea === undefined;
+  const old = value.oldArea ?? NO_OLD;
+  const provinces = useOldUnits(!twoLevel);
+  const districts = useOldUnits(!twoLevel, old.provinceCode);
+  const wards = useOldUnits(!twoLevel, old.districtCode);
+  const targets = wards.data?.items.find((w) => w.code === old.wardCode)?.newAreas ?? [];
+  const [only] = targets.length === 1 ? targets : [];
   const missing = errors.province !== undefined || errors.ward !== undefined;
 
   return (
     <div className="flex flex-col gap-3">
       <Field orientation="horizontal" className="gap-2">
-        <Switch id={`${id}-cap`} checked={twoLevel} disabled={disabled} onCheckedChange={setTwoLevel} />
+        <Switch
+          id={`${id}-cap`}
+          checked={twoLevel}
+          disabled={disabled}
+          onCheckedChange={(on) => {
+            setByOld(!on);
+            // Về địa chỉ 2 cấp: bỏ địa chỉ cũ, giữ tỉnh, xã mới đã đổi được.
+            if (on && value.oldArea !== undefined) onChange({ ...value, oldArea: undefined });
+          }}
+        />
         <FieldLabel htmlFor={`${id}-cap`} className="flex-none!">
           Địa chỉ 2 cấp
         </FieldLabel>
@@ -99,7 +103,7 @@ export function AddressArea({
             disabled={disabled || value.provinceCode === ""}
             error={errors.ward}
             onChange={(u) => {
-              onChange({ provinceCode: value.provinceCode, wardCode: u.code, wardName: u.name });
+              onChange({ provinceCode: value.provinceCode, wardCode: u.code, wardName: u.name, oldArea: undefined });
             }}
           />
         </div>
@@ -110,52 +114,60 @@ export function AddressArea({
               id={`${id}-tinh`}
               label="Tỉnh, thành phố cũ"
               placeholder="Chọn tỉnh cũ"
-              names={Object.keys(OLD_AREAS)}
-              value={old.province}
+              units={provinces}
+              value={old.provinceName}
               disabled={disabled}
-              error={missing && old.province === "" ? "Chọn tỉnh, thành phố" : undefined}
-              onPick={(province) => {
-                pick({ province, district: "", ward: "" });
+              error={missing && old.provinceCode === "" ? "Chọn tỉnh, thành phố" : undefined}
+              onPick={(u) => {
+                onChange({ ...NO_AREA, oldArea: { ...NO_OLD, provinceCode: u.code, provinceName: u.name } });
               }}
             />
             <OldPick
               id={`${id}-quan`}
               label="Quận, huyện"
-              placeholder={old.province === "" ? "Chọn tỉnh trước" : "Chọn quận, huyện"}
-              names={Object.keys(districts)}
-              value={old.district}
-              disabled={disabled || old.province === ""}
-              error={missing && old.province !== "" && old.district === "" ? "Chọn quận, huyện" : undefined}
-              onPick={(district) => {
-                pick({ province: old.province, district, ward: "" });
+              placeholder={old.provinceCode === "" ? "Chọn tỉnh trước" : "Chọn quận, huyện"}
+              units={districts}
+              value={old.districtName}
+              disabled={disabled || old.provinceCode === ""}
+              error={missing && old.provinceCode !== "" && old.districtCode === "" ? "Chọn quận, huyện" : undefined}
+              onPick={(u) => {
+                onChange({
+                  ...NO_AREA,
+                  oldArea: { ...old, districtCode: u.code, districtName: u.name, wardCode: "", wardName: "" },
+                });
               }}
             />
             <OldPick
               id={`${id}-xa`}
               label="Xã, phường cũ"
-              placeholder={old.district === "" ? "Chọn quận trước" : "Chọn xã, phường"}
-              names={Object.keys(wards)}
-              value={old.ward}
-              disabled={disabled || old.district === ""}
-              error={missing && old.district !== "" && old.ward === "" ? "Chọn xã, phường" : undefined}
-              onPick={(ward) => {
-                const to = wards[ward] ?? [];
-                pick({ province: old.province, district: old.district, ward }, to.length === 1 ? to[0] : undefined);
+              placeholder={old.districtCode === "" ? "Chọn quận trước" : "Chọn xã, phường"}
+              units={wards}
+              value={old.wardName}
+              disabled={disabled || old.districtCode === ""}
+              error={missing && old.districtCode !== "" && old.wardCode === "" ? "Chọn xã, phường" : undefined}
+              onPick={(u) => {
+                const [to] = u.newAreas.length === 1 ? u.newAreas : [];
+                onChange({
+                  provinceCode: to?.provinceCode ?? "",
+                  wardCode: to?.wardCode ?? "",
+                  wardName: to?.wardName ?? "",
+                  oldArea: { ...old, wardCode: u.code, wardName: u.name },
+                });
               }}
             />
           </div>
-          {targets.length === 0 && value.wardCode !== "" && (
+          {value.oldArea === undefined && value.wardCode !== "" && (
             <p className="text-xs text-foreground-mid">
               Đang giữ {value.wardName === "" ? "địa chỉ mới đã chọn" : value.wardName}. Chọn địa chỉ cũ để thay.
             </p>
           )}
-          {targets.length === 1 && targets[0] !== undefined && (
+          {only !== undefined && (
             <p className="flex items-start gap-2 rounded-lg bg-muted px-3 py-2">
               <ArrowRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0">
                 Địa chỉ mới:{" "}
                 <span className="font-semibold">
-                  {targets[0].wardName}, {targets[0].provinceName}
+                  {only.wardName}, {only.provinceName}
                 </span>
               </span>
             </p>
@@ -163,7 +175,7 @@ export function AddressArea({
           {targets.length > 1 && (
             <div className="flex flex-col gap-2 rounded-lg bg-st-amber-bg px-3 py-2">
               <p id={`${id}-tach`} className="text-st-amber-fg">
-                {old.ward} đã tách vào {targets.length} xã, phường mới. Hỏi khách rồi chọn một:
+                {old.wardName} đã tách vào {targets.length} xã, phường mới. Hỏi khách rồi chọn một:
               </p>
               <RadioGroup
                 aria-labelledby={`${id}-tach`}
@@ -171,10 +183,14 @@ export function AddressArea({
                 disabled={disabled}
                 value={value.wardCode}
                 onValueChange={(code) => {
-                  pick(
-                    { province: old.province, district: old.district, ward: old.ward },
-                    targets.find((t) => t.wardCode === code),
-                  );
+                  const to = targets.find((t) => t.wardCode === code);
+                  if (to === undefined) return;
+                  onChange({
+                    provinceCode: to.provinceCode,
+                    wardCode: to.wardCode,
+                    wardName: to.wardName,
+                    oldArea: value.oldArea,
+                  });
                 }}
               >
                 {targets.map((t) => (
@@ -184,7 +200,7 @@ export function AddressArea({
                   </label>
                 ))}
               </RadioGroup>
-              {missing && <FieldError>Chọn xã, phường mới</FieldError>}
+              {missing && value.wardCode === "" && <FieldError>Chọn xã, phường mới</FieldError>}
             </div>
           )}
         </>
@@ -197,7 +213,7 @@ function OldPick({
   id,
   label,
   placeholder,
-  names,
+  units,
   value,
   disabled,
   error,
@@ -206,11 +222,11 @@ function OldPick({
   id: string;
   label: string;
   placeholder: string;
-  names: string[];
+  units: ReturnType<typeof useOldUnits>;
   value: string;
   disabled: boolean;
   error: string | undefined;
-  onPick: (name: string) => void;
+  onPick: (u: OldAdminUnit) => void;
 }) {
   const [text, setText] = useState<string | null>(null);
   return (
@@ -224,17 +240,17 @@ function OldPick({
         aria-invalid={error !== undefined}
         value={text ?? value}
         onValue={setText}
-        items={names.filter((n) => text === null || plain(n).includes(plain(text.trim())))}
-        loading={false}
-        empty="Không có tên này"
-        itemKey={(n) => n}
-        render={(n) => n}
+        items={units.data?.items.filter((u) => text === null || plain(u.name).includes(plain(text.trim())))}
+        loading={units.isPending}
+        empty={units.isError ? "Chưa tải được danh sách, thử lại sau" : "Không có tên này"}
+        itemKey={(u) => u.code}
+        render={(u) => u.name}
         onBlurCapture={() => {
           setText(null);
         }}
-        onPick={(n) => {
+        onPick={(u) => {
           setText(null);
-          onPick(n);
+          onPick(u);
         }}
       />
       {error !== undefined && <FieldError>{error}</FieldError>}

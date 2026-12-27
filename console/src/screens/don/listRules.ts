@@ -1,4 +1,5 @@
 // Quy tắc thuần của danh sách đơn: đơn làm được việc nào của thanh chọn nhiều, câu lý do khi một đơn chưa làm được.
+import { addressText } from "../../shared/address";
 import type { OrderLabel, OrderListItem } from "../../api";
 import { ApiError, errorMessage } from "../../app/errors";
 import type { OrderRow } from "./pendingApi";
@@ -27,7 +28,4 @@ export function bulkReason(e: unknown): string {
 }
 
 /** Địa chỉ giao trên một dòng; chưa có thì rỗng. */
-export const areaText = (o: Pick<OrderRow, "shipAddress">) =>
-  [o.shipAddress?.line, o.shipAddress?.wardName, o.shipAddress?.provinceName]
-    .filter((x) => x !== undefined && x !== "")
-    .join(", ");
+export const areaText = (o: Pick<OrderRow, "shipAddress">) => addressText(o.shipAddress);

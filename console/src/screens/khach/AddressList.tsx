@@ -8,7 +8,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { addressText } from "../../shared/address";
 import { AddressArea } from "../../shared/AddressArea";
+import { NewAreaLine } from "../../shared/NewAreaLine";
 import { INPUT, Popup, PopupBody, PopupFooter, StatusBadge, displayPhone } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
 import type { AddressDraft, validateAddress } from "./customerFormRules";
@@ -25,9 +27,6 @@ export interface AddressEditor {
   isDefault: boolean;
   tried: boolean;
 }
-
-export const addressLine = ({ address: a }: CustomerAddress) =>
-  [a.line, a.wardName, a.provinceName].filter((x) => x !== undefined && x !== "").join(", ");
 
 export function AddressList({
   customer,
@@ -87,7 +86,8 @@ export function AddressList({
           <div key={a.id} className="flex flex-col gap-1 rounded-lg border py-2 pr-2 pl-3">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1 break-words">
-                <div>{addressLine(a)}</div>
+                <div>{addressText(a.address)}</div>
+                <NewAreaLine address={a.address} />
                 <div className="text-xs text-muted-foreground tabular-nums">
                   {[a.address.name, displayPhone(a.address.phone)].filter((x) => x !== "").join(" · ")}
                 </div>
@@ -161,7 +161,7 @@ export function AddressList({
           }}
         >
           <PopupBody>
-            <p className="break-words">{addressLine(ask)}</p>
+            <p className="break-words">{addressText(ask.address)}</p>
             {ask.isDefault && (
               <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
                 Đây là địa chỉ mặc định. Xóa xong, xem địa chỉ nào còn ghi Mặc định; chưa có thì bấm Đặt mặc định.
@@ -238,7 +238,7 @@ function AddressFields({
         )}
       </div>
       <AddressArea
-        value={{ provinceCode: d.provinceCode, wardCode: d.wardCode, wardName: d.wardName }}
+        value={{ provinceCode: d.provinceCode, wardCode: d.wardCode, wardName: d.wardName, oldArea: d.oldArea }}
         disabled={disabled}
         errors={{
           province: errors.address !== undefined && d.provinceCode === "" ? "Chọn tỉnh, thành phố" : undefined,

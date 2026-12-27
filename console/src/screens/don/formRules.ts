@@ -131,10 +131,11 @@ export function addressErrors(a: AddressInput, full: boolean, kept?: string): Pa
     if (phone !== kept) e.phone = "Gõ lại đủ số điện thoại";
   } else if (!/^\+?\d{8,15}$/u.test(phone)) e.phone = "Số điện thoại gồm 8 đến 15 số";
   if (a.name.trim() === "") e.name = "Nhập tên khách";
-  const started = a.line.trim() !== "" || a.provinceCode !== "";
+  const started = a.line.trim() !== "" || a.provinceCode !== "" || a.oldArea !== undefined;
   if ((full || started) && a.line.trim() === "") e.line = "Nhập số nhà, tên đường";
   if (full && a.provinceCode === "") e.province = "Chọn tỉnh, thành phố";
-  if (full && a.wardCode === "") e.ward = "Chọn xã, phường";
+  // Chọn dở địa chỉ cũ thì chưa đổi được sang xã mới: chặn, không lặng lẽ bỏ.
+  if ((full || a.oldArea !== undefined) && a.wardCode === "") e.ward = "Chọn xã, phường";
   return e;
 }
 

@@ -1080,7 +1080,12 @@ function CustomerSection({
       </div>
       {text("line", "Địa chỉ", "Số nhà, tên đường", 300)}
       <AddressArea
-        value={{ provinceCode: address.provinceCode, wardCode: address.wardCode, wardName: address.wardName ?? "" }}
+        value={{
+          provinceCode: address.provinceCode,
+          wardCode: address.wardCode,
+          wardName: address.wardName ?? "",
+          oldArea: address.oldArea,
+        }}
         disabled={disabled}
         errors={{ province: error("province"), ward: error("ward") }}
         onChange={set}

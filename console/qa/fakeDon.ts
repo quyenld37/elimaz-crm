@@ -4,6 +4,7 @@
 import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
 import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
 import { access, type OrderFacts, type OrderView } from "./fakeXemDuLieu.ts";
+import { oldAreaOf, oldUnits } from "./oldAreas.ts";
 import { staffIdOf } from "./quyenGia.ts";
 import { DATE_BASES, STATUS_COLS, type DateBasis, type StatusCol } from "../src/shared/orderReport.ts";
 
@@ -1023,6 +1024,7 @@ function addressOf(a: Obj): Obj {
     ...a,
     ...(province === undefined ? {} : { provinceName: province.name }),
     ...(ward === undefined ? {} : { wardName: ward.name }),
+    oldArea: oldAreaOf(a.oldWardCode) ?? a.oldArea,
   };
 }
 function setLines(o: Obj, lines: readonly Obj[]): void {
@@ -1266,6 +1268,8 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
         { ...WAREHOUSE, status: "active" },
         { id: "0195f3b2-0071-7000-8000-000000000001", code: "PHU", name: "Kho phụ", status: "active" },
       ]);
+    case "GET /old-admin-units":
+      return ok({ items: oldUnits(q.get("parent") ?? "") });
     case "GET /admin-units": {
       const text = fold(q.get("q") ?? "");
       const parent = q.get("parent");

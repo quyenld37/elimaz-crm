@@ -1,6 +1,8 @@
 // Chi tiết đơn (plan việc 4): khung to trên danh sách, mở bằng ?don=<id>&tab=<tab>. Tab theo Nhanh: Thông tin, Xác nhận
 // (form sửa), In & đóng gói, Gửi vận chuyển, Lịch trình. Lệnh ghi gửi version đã đọc; đơn vừa bị người khác đổi thì đọc
 // lại bản mới và báo, không ghi đè.
+import { addressText } from "../../shared/address";
+import { NewAreaLine } from "../../shared/NewAreaLine";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
@@ -483,7 +485,7 @@ function Customer({ o }: { o: Order }) {
   const c = o.customer;
   const s = c?.stats;
   const name = c?.fullName ?? a?.name ?? "Khách";
-  const where = [a?.line, a?.wardName, a?.provinceName].filter((x) => x !== undefined && x !== "").join(", ");
+  const where = addressText(a);
   return (
     <Section
       title="Khách hàng"
@@ -525,6 +527,7 @@ function Customer({ o }: { o: Order }) {
             <span className="min-w-0 break-words">
               {where === "" ? "Chưa có địa chỉ giao" : where}
               {where !== "" && o.addressComplete === false && " (thiếu tỉnh hoặc xã/phường)"}
+              <NewAreaLine address={a} />
             </span>
           </span>
           {o.carrierNote !== undefined && o.carrierNote !== "" && (
