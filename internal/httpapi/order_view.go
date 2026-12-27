@@ -39,6 +39,10 @@ import (
 // errOrderHidden: đơn của yêu cầu ngoài phạm vi xem của người gọi → 403 forbidden, giống nhau cho mọi loại mã.
 var errOrderHidden = errors.New("httpapi: đơn ngoài phạm vi xem")
 
+// errSourceHidden: đơn gốc, đơn lấy SĐT của createOrder ngoài phạm vi xem → 422 source_order_not_found như khi không có đơn đó
+// (PQ-6), để không dò được đơn nào có thật.
+var errSourceHidden = fmt.Errorf("%w: %w", order.ErrSourceOrderNotFound, errOrderHidden)
+
 // orderRefKind là loại mã trong yêu cầu mà orderGate đổi ra đơn.
 type orderRefKind string
 
@@ -63,9 +67,11 @@ type orderRef struct {
 
 // orderRule là luật của một route: refs rỗng là route chỉ có danh sách, số đếm. readsOnly: route ghi nhưng chỉ đọc đơn
 // (chép đơn, dựng câu trả lời mẫu), nên công tắc "Chi tiết đơn hàng" cho qua.
+// hidden là lỗi khi đơn ngoài phạm vi; nil: errOrderHidden (403).
 type orderRule struct {
 	refs      []orderRef
 	readsOnly bool
+	hidden    error
 }
 
 // orderRoutes: mọi route của nhân viên bị giới hạn xem đơn, theo operationId.
@@ -91,17 +97,20 @@ func orderRoutes() map[string]orderRule {
 		"resolveOrderDuplicate":        path(refOrder, "orderId", "otherOrderId"),
 		"getAffiliateOrderAttribution": path(refOrder, "orderId"),
 		"setAffiliateOrderAttribution": path(refOrder, "orderId"),
-		"createOrder":                  reads(body(refOrder, "copiedFromOrderId")),
-		"setPackingStatus":             body(refOrder, "orderIds"),
-		"createCallLog":                body(refOrder, "orderId"),
-		"claimLiveComment":             body(refOrder, "orderId"),
-		"remindPendingDrafts":          body(refOrder, "orderIds"),
-		"renderReplyTemplate":          reads(body(refOrder, "orderId")),
-		"listRefundObligations":        query(refOrder, "orderId"),
-		"getPickingList":               query(refShipment, "shipmentIds"),
-		"createLabelBatch":             body(refShipment, "shipmentIds"),
-		"createCodAdjustment":          body(refShipment, "shipmentId"),
-		"previewCodAdjustment":         body(refShipment, "shipmentId"),
+		"createOrder": {
+			refs:      []orderRef{{kind: refOrder, body: "copiedFromOrderId"}, {kind: refOrder, body: "phoneFromOrderId"}},
+			readsOnly: true, hidden: errSourceHidden,
+		},
+		"setPackingStatus":      body(refOrder, "orderIds"),
+		"createCallLog":         body(refOrder, "orderId"),
+		"claimLiveComment":      body(refOrder, "orderId"),
+		"remindPendingDrafts":   body(refOrder, "orderIds"),
+		"renderReplyTemplate":   reads(body(refOrder, "orderId")),
+		"listRefundObligations": query(refOrder, "orderId"),
+		"getPickingList":        query(refShipment, "shipmentIds"),
+		"createLabelBatch":      body(refShipment, "shipmentIds"),
+		"createCodAdjustment":   body(refShipment, "shipmentId"),
+		"previewCodAdjustment":  body(refShipment, "shipmentId"),
 	}
 	byPath := map[orderRefKind][]string{
 		refOrder: {
@@ -174,6 +183,8 @@ type orderScope struct {
 	view  queries.OrderView
 	ids   map[orderRefKind][]uuid.UUID
 	write bool
+	// hidden là lỗi của route khi đơn ngoài phạm vi (orderRule.hidden).
+	hidden error
 	// readOnly: đơn ngoài phạm vi, chỉ đọc được nhờ công tắc "Chi tiết đơn hàng".
 	readOnly bool
 }
@@ -229,6 +240,9 @@ func (s *orderScope) check(ctx context.Context, tx pgx.Tx) (readOnly bool, err e
 		return false, nil
 	case readable && !s.write:
 		return true, nil
+	}
+	if s.hidden != nil {
+		return false, s.hidden
 	}
 	return false, errOrderHidden
 }
@@ -296,7 +310,7 @@ func scopeRequest(ctx context.Context, d Deps, u identity.AuthUser, r *http.Requ
 	if err != nil {
 		return nil, false, err //nolint:wrapcheck // queries đã bọc
 	}
-	s := &orderScope{view: view, write: write}
+	s := &orderScope{view: view, write: write, hidden: rule.hidden}
 	if s.ids, bad, err = orderRefsOf(r, rule); err != nil || bad {
 		return nil, bad, err
 	}

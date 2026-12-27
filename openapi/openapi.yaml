@@ -14019,6 +14019,7 @@ components:
         - order_not_deletable
         - order_discount_exceeds
         - order_locked_by_shipment
+        - phone_masked
         - qty_mismatch
         - query_too_short
         - return_not_allowed
@@ -15448,7 +15449,15 @@ components:
           format: uuid
           description: >-
             Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422
-            source_order_not_found. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
+            source_order_not_found; người gọi không được xem đơn gốc cũng nhận đúng lỗi đó. Không lưu vào đơn, chỉ ghi nhật
+            ký thao tác. Không gửi shipAddress.phone mà khách vẫn là khách của đơn gốc → lấy SĐT người nhận của đơn gốc (PQ-6).
+        phoneFromOrderId:
+          type: string
+          format: uuid
+          description: >-
+            Đơn mà SĐT đang che trên màn được lấy ra (PQ-6): không gửi shipAddress.phone thì máy chủ lấy SĐT người nhận của đơn
+            này. Chỉ đi cùng customerId; đơn không có, của khách khác, hay người gọi không được xem → 422
+            source_order_not_found. Không lưu vào đơn.
         items:
           type: array
           minItems: 1
@@ -15472,7 +15481,7 @@ components:
                 $ref: "#/components/schemas/Money"
                 description: Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn chốt live gửi → 400
         shipAddress:
-          $ref: "#/components/schemas/ShipAddress"
+          $ref: "#/components/schemas/ShipAddressInput"
         shippingFee:
           $ref: "#/components/schemas/Money"
         orderDiscount:
@@ -15525,6 +15534,43 @@ components:
         phone:
           type: string
           pattern: "^\\+?[0-9]{8,15}$"
+        line:
+          type: string
+          minLength: 1
+          maxLength: 500
+        provinceCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã tỉnh (danh mục hai cấp, Task M2-04); M2 thêm
+        wardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã/phường; M2 thêm
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+    ShipAddressInput:
+      type: object
+      additionalProperties: false
+      required: [name, line]
+      description: >-
+        Địa chỉ giao mà SĐT có thể bỏ trống khi người gõ chỉ thấy số đã che (PQ-6). Số có dấu * → 422 phone_masked.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          type: string
+          pattern: "^\\+?[0-9]{8,15}$"
+          description: >-
+            Bỏ trống ở updateOrder: giữ số của đơn, đơn chưa có số thì lấy như createOrder. Bỏ trống ở createOrder: lấy lần
+            lượt SĐT người nhận của copiedFromOrderId (khi khách không đổi), của phoneFromOrderId, rồi SĐT ở địa chỉ mặc định, địa chỉ
+            thêm gần nhất, SĐT của customerId. Không tìm ra số → 422 invalid_phone.
         line:
           type: string
           minLength: 1
@@ -20236,6 +20282,35 @@ components:
           minLength: 1
           maxLength: 16
           description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
+    AddressPatch:
+      type: object
+      additionalProperties: false
+      required: [name, line, provinceCode, wardCode]
+      description: Địa chỉ sửa của khách; không gửi phone là giữ số cũ (PQ-6), số có dấu * → 422 phone_masked
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        phone:
+          $ref: "#/components/schemas/PhoneInput"
+        line:
+          type: string
+          minLength: 1
+          maxLength: 500
+        provinceCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+        wardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+        oldWardCode:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: Mã xã cũ (listOldAdminUnits) khi khách đọc địa chỉ trước sáp nhập; xã cũ phải đã nhập vào wardCode, không thì 422 unknown_admin_unit. Không gửi là bỏ địa chỉ cũ
     Address:
       type: object
       required: [name, phone, line]
@@ -20691,7 +20766,7 @@ components:
           type: integer
           format: int64
         address:
-          $ref: "#/components/schemas/AddressInput"
+          $ref: "#/components/schemas/AddressPatch"
         isDefault:
           type: boolean
     AdminUnit:
@@ -21116,7 +21191,7 @@ components:
         shippingFee:
           $ref: "#/components/schemas/Money"
         shipAddress:
-          $ref: "#/components/schemas/ShipAddress"
+          $ref: "#/components/schemas/ShipAddressInput"
         carrierNote:
           type: string
           maxLength: 500
@@ -29255,8 +29330,9 @@ components:
       description: |
         Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
         careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
-        status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã,
-        ngày, khóa lọc; trường lạ hay sai → 400 bad_params.
+        status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders, phoneMasked).
+        Chỉ mã, ngày, khóa lọc; trường lạ hay sai → 400 bad_params. phoneMasked: true là cột SĐT chỉ có 4 số cuối; máy chủ tự
+        đặt khi người tạo thiếu customer.phone.read (PQ-6).
     CreateReportRunRequest:
       type: object
       required: [report, format, params]

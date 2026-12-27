@@ -29,7 +29,8 @@ FOR UPDATE;
 
 -- name: LatestPrivateReply :one
 -- Tin riêng mới nhất đã "dùng lượt" nhắn riêng comment mã ngoài parent_external_id của Page: đang sống (queued, sent,
--- checking, in_doubt) hay failed vì Meta báo đã nhắn (private_reply_used); bỏ qua tin exclude_id (lệnh hỏi lại chính
+-- checking, in_doubt) hay failed vì Meta báo đã nhắn (private_reply_used), hay tin riêng tự động không rõ đã
+-- gửi (discarded, auto_unknown: khách có thể đã nhận, HC-3); bỏ qua tin exclude_id (lệnh hỏi lại chính
 -- sách cho chính tin của nó). Không có → pgx.ErrNoRows (chưa dùng).
 SELECT id, sent_at
 FROM conversation.messages
@@ -38,7 +39,8 @@ WHERE channel_account_id = @channel_account_id
   AND kind = 'private_reply'
   AND id IS DISTINCT FROM sqlc.narg(exclude_id)::uuid
   AND (send_status IN ('queued', 'sent', 'checking', 'in_doubt')
-    OR (send_status = 'failed' AND fail_reason = 'private_reply_used'))
+    OR (send_status = 'failed' AND fail_reason = 'private_reply_used')
+    OR (send_status = 'discarded' AND fail_reason = 'auto_unknown'))
 ORDER BY sent_at DESC, id DESC
 LIMIT 1;
 

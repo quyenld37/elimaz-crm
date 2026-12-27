@@ -7,12 +7,10 @@ import (
 )
 
 // Các cửa sổ gửi của Messenger (spec 02 mục 3): tin thường trong 24 giờ sau tin cuối của khách; thẻ HUMAN_AGENT tới 7
-// ngày, chỉ cho tin người gõ; nhắn riêng một tin trong 7 ngày sau comment.
+// ngày, chỉ cho tin người gõ. Nhắn riêng: channel.PrivateReplyPolicy.
 const (
-	standardWindow     = 24 * time.Hour
-	humanAgentWindow   = 7 * 24 * time.Hour
-	privateReplyWindow = 7 * 24 * time.Hour
-	privateReplyLimit  = 1
+	standardWindow   = 24 * time.Hour
+	humanAgentWindow = 7 * 24 * time.Hour
 )
 
 // SendPolicy quyết định có gửi được không theo trạng thái hội thoại c lúc now (không gọi mạng). Mọi giới hạn chính
@@ -29,18 +27,7 @@ func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.S
 	case channel.PurposeMessage:
 		return messagePolicy(c, now)
 	case channel.PurposePrivateReply:
-		if c.PrivateReplyUsed {
-			return deny(channel.DenyPrivateReplyUsed)
-		}
-		if c.CommentCreatedAt == nil {
-			return deny(channel.DenyPrivateReplyExpired)
-		}
-		until := c.CommentCreatedAt.Add(privateReplyWindow)
-		if !now.Before(until) {
-			return deny(channel.DenyPrivateReplyExpired)
-		}
-		left := privateReplyLimit
-		return channel.SendPolicy{Allowed: true, Mode: channel.SendPrivateReply, Until: &until, Remaining: &left}
+		return channel.PrivateReplyPolicy(c, now)
 	case channel.PurposeCommentReply:
 		if c.CommentRemoved {
 			return deny(channel.DenyCommentRemoved)

@@ -51,7 +51,7 @@ func newCouponEnv(t *testing.T) *couponEnv {
 	m := e.staff.User(t, e.tenant, couponManager, "active")
 	e.staff.Grant(t, e.tenant, m, rolePerms(t, "manager"), "all", "")
 	s := e.staff.User(t, e.tenant, couponSale, "active")
-	e.staff.Grant(t, e.tenant, s, rolePerms(t, "sale"), "all", "")
+	e.staff.Grant(t, e.tenant, s, append(rolePerms(t, "sale"), "customer.phone.read"), "all", "")
 	authE := &authEnv{t: t, keys: e.keys}
 	e.now = vnTime(2026, 12, 15, 10)
 	e.srv = NewServer(Deps{
