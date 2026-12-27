@@ -6860,7 +6860,7 @@ export const listPagePosts = <ThrowOnError extends boolean = false>(
 /**
  * Đổi chế độ gửi của Page (read_only = chỉ xem, enabled = gửi thật); kiểm version, ghi nhật ký (Task 145)
  *
- * Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được.
+ * Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
  */
 export const setChannelSendMode = <ThrowOnError extends boolean = false>(
   options: Options<SetChannelSendModeData, ThrowOnError>,

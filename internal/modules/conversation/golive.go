@@ -35,11 +35,12 @@ type GoLiveResult struct {
 }
 
 // GoLivePage mở gửi Page accID và bật các quy tắc ruleKinds trong MỘT transaction của bên gọi (Task 267; MO03, MO06):
-// chỉ khi oldToolOff (đã tắt tự động ở công cụ cũ; không → ErrOldToolNotConfirmed). Thứ tự khóa ADR-46: tài khoản kênh
+// quy tắc còn bật từ trước mà không có trong ruleKinds thì tắt. Chỉ khi oldToolOff (đã tắt tự động ở công cụ cũ; không → ErrOldToolNotConfirmed). Thứ tự khóa ADR-46: tài khoản kênh
 // (nhóm 3, channel.Writer.SwitchSendMode read_only → enabled, đặt live_since = now) rồi quy tắc của Page (nhóm 6, id tăng
 // dần). Lỗi: ErrNotFound (không có channel.golive trên Page), channel.ErrAccountNotFound, ErrOldToolNotConfirmed,
 // channel.ErrModeMismatch (Page đã được mở bởi yêu cầu khác: không bật thêm gì), ErrRuleNotConfigured, ErrInvalidInput
-// (loại lạ). Mọi lỗi: bên gọi lùi transaction. Audit channel.go_live {oldToolAutomationsOff, ruleKinds}.
+// (loại lạ). Mọi lỗi: bên gọi lùi transaction. Audit channel.go_live {oldToolAutomationsOff, ruleKinds,
+// disabledRuleKinds}.
 func (w Writer) GoLivePage(ctx context.Context, tx pgx.Tx, accID uuid.UUID, ruleKinds []string, oldToolOff bool,
 	actor identity.AuthUser, now time.Time,
 ) (GoLiveResult, error) {
@@ -54,6 +55,11 @@ func (w Writer) GoLivePage(ctx context.Context, tx pgx.Tx, accID uuid.UUID, rule
 	if err != nil {
 		return GoLiveResult{}, err //nolint:wrapcheck // channel đã bọc
 	}
+	// Quy tắc còn bật từ lần mở trước (Page bị ngắt rồi nối lại): chỉ những loại người mở chọn lần này được chạy.
+	off, err := automation.DisableAll(ctx, tx, accID, actor.UserID, now)
+	if err != nil {
+		return GoLiveResult{}, err //nolint:wrapcheck // automation đã bọc
+	}
 	enabled, err := automation.EnableConfigured(ctx, tx, accID, ruleKinds, actor.UserID, now)
 	switch {
 	case errors.Is(err, automation.ErrInvalidRule):
@@ -64,11 +70,11 @@ func (w Writer) GoLivePage(ctx context.Context, tx pgx.Tx, accID uuid.UUID, rule
 	if err := w.staffAudit(ctx, tx, actor, identity.AuditEntry{
 		Action: "channel.go_live", EntityType: channel.EntityAccount, EntityID: accID.String(),
 		Before: map[string]any{"send_mode": channel.SendModeReadOnly},
-		After:  map[string]any{"send_mode": channel.SendModeEnabled, "oldToolAutomationsOff": true, "ruleKinds": enabled},
+		After:  map[string]any{"send_mode": channel.SendModeEnabled, "oldToolAutomationsOff": true, "ruleKinds": enabled, "disabledRuleKinds": off},
 	}); err != nil {
 		return GoLiveResult{}, err
 	}
-	if len(enabled) > 0 {
+	if len(enabled)+len(off) > 0 {
 		if err := assign.Signal(ctx, tx, w.Realtime, actor.TenantID, accID, EntityAutomationRule, accID); err != nil {
 			return GoLiveResult{}, err //nolint:wrapcheck // assign đã bọc
 		}
@@ -109,6 +115,35 @@ func (w Writer) BackToReadOnly(ctx context.Context, tx pgx.Tx, accID uuid.UUID, 
 		if err := assign.Signal(ctx, tx, w.Realtime, actor.TenantID, accID, EntityAutomationRule, accID); err != nil {
 			return channel.ChannelAccount{}, err //nolint:wrapcheck // assign đã bọc
 		}
+	}
+	return acc, nil
+}
+
+// SetSendMode là channel.Writer.SetSendMode (quyền channel.manage do route kiểm, so version) kèm tắt mọi quy tắc đang
+// bật của Page trong cùng transaction: tắt gửi thật rồi bật lại không được tự chạy tiếp quy tắc cũ. Thứ tự khóa như
+// BackToReadOnly. Có quy tắc bị tắt → audit automation.rules_disabled {disabledRuleKinds}. Lỗi của channel giữ nguyên.
+func (w Writer) SetSendMode(ctx context.Context, tx pgx.Tx, accID uuid.UUID, mode string, expectedVersion int32,
+	actor identity.AuthUser, now time.Time,
+) (channel.ChannelAccount, error) {
+	acc, err := channel.Writer{Realtime: w.Realtime, RequestID: w.RequestID}.SetSendMode(ctx, tx, accID, mode, expectedVersion, actor)
+	if err != nil {
+		return channel.ChannelAccount{}, err //nolint:wrapcheck // channel đã bọc
+	}
+	off, err := automation.DisableAll(ctx, tx, accID, actor.UserID, now)
+	if err != nil {
+		return channel.ChannelAccount{}, err //nolint:wrapcheck // automation đã bọc
+	}
+	if len(off) == 0 {
+		return acc, nil
+	}
+	if err := w.staffAudit(ctx, tx, actor, identity.AuditEntry{
+		Action: "automation.rules_disabled", EntityType: channel.EntityAccount, EntityID: accID.String(),
+		After: map[string]any{"disabledRuleKinds": off},
+	}); err != nil {
+		return channel.ChannelAccount{}, err
+	}
+	if err := assign.Signal(ctx, tx, w.Realtime, actor.TenantID, accID, EntityAutomationRule, accID); err != nil {
+		return channel.ChannelAccount{}, err //nolint:wrapcheck // assign đã bọc
 	}
 	return acc, nil
 }

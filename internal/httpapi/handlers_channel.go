@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/channel"
+	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
 
@@ -72,13 +74,21 @@ func (h *handler) RunChannelHealthCheck(ctx context.Context, params gen.RunChann
 	return out.(*gen.ChannelAccount), nil //nolint:forcetypeassert // fn trên trả *gen.ChannelAccount
 }
 
-// SetChannelSendMode (PUT /api/v1/channels/{id}/send-mode).
+// SetChannelSendMode (PUT /api/v1/channels/{id}/send-mode): về chỉ xem thì tắt luôn quy tắc tự động của Page.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) SetChannelSendMode(ctx context.Context, req *gen.SetChannelSendModeRequest, params gen.SetChannelSendModeParams) (gen.SetChannelSendModeRes, error) {
-	return h.channelChange(ctx, "đổi chế độ gửi", func(tx pgx.Tx, w channel.Writer, u identity.AuthUser) (channel.ChannelAccount, error) {
-		return w.SetSendMode(ctx, tx, params.ID, string(req.Mode), req.ExpectedVersion, u)
+	out, err := h.conversationChange(ctx, http.StatusOK, "đổi chế độ gửi", func(tx pgx.Tx, w conversation.Writer, u identity.AuthUser) (any, error) {
+		a, err := w.SetSendMode(ctx, tx, params.ID, string(req.Mode), req.ExpectedVersion, u, time.Now().UTC())
+		if err != nil {
+			return nil, err //nolint:wrapcheck // conversation, channel đã bọc; lỗi nghiệp vụ đổi ở errors_*.go
+		}
+		return channelAccountOut(a), nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return out.(*gen.ChannelAccount), nil //nolint:forcetypeassert // fn trên trả *gen.ChannelAccount
 }
 
 // SetChannelHumanAgent (PUT /api/v1/channels/{id}/human-agent).

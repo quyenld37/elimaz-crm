@@ -303,6 +303,27 @@ func TestConnect_Reconnect(t *testing.T) {
 	}
 }
 
+// Page đang gửi thật bị ngắt rồi nối lại → về chỉ xem, live_since NULL, version+1; nối lần nữa không đổi gì thêm.
+func TestConnect_AfterDisconnectReadOnly(t *testing.T) {
+	t.Parallel()
+	e := newConnEnv(t)
+	a := e.mustConnect("1001", "Shop Một", "EAAB-page-1", channel.TokenPageUser)
+	if err := e.in(t.Context(), func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE channel.channel_accounts SET send_mode = 'enabled', live_since = now() WHERE id = $1`, a.ID)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.disconnect(a.ID)
+	for range 2 {
+		b := e.mustConnect("1001", "Shop Một", "EAAB-page-2", channel.TokenPageUser)
+		if b.ID != a.ID || b.Status != channel.StatusActive || b.SendMode != channel.SendModeReadOnly || b.LiveSince != nil ||
+			b.Version != a.Version+1 {
+			t.Fatalf("nối lại sau khi ngắt = %+v", b)
+		}
+	}
+}
+
 // Ngắt kết nối → disconnected, một lệnh hủy đăng ký (payload không token); worker chạy → kênh nhận một lần hủy bằng
 // token cũ, rồi token bị xóa; tuyến còn. Ngắt lần hai không thêm lệnh, audit.
 func TestDisconnect(t *testing.T) {

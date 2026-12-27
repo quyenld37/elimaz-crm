@@ -644,11 +644,14 @@ func (q *Queries) SwitchSendMode(ctx context.Context, arg SwitchSendModeParams) 
 }
 
 const upsertAccount = `-- name: UpsertAccount :one
-INSERT INTO channel.channel_accounts (tenant_id, seller_id, channel, external_id, name, picture_url)
+INSERT INTO channel.channel_accounts AS a (tenant_id, seller_id, channel, external_id, name, picture_url)
 VALUES ($1, $2, $3, $4, $5, $6::text)
 ON CONFLICT (tenant_id, channel, external_id) DO UPDATE
-SET name = EXCLUDED.name, picture_url = EXCLUDED.picture_url, status = 'active', status_reason = NULL, updated_at = now()
-RETURNING id, (xmax = 0) AS inserted
+SET name = EXCLUDED.name, picture_url = EXCLUDED.picture_url, status = 'active', status_reason = NULL, updated_at = now(),
+    send_mode = CASE WHEN a.status = 'disconnected' THEN 'read_only' ELSE a.send_mode END,
+    live_since = CASE WHEN a.status = 'disconnected' THEN NULL ELSE a.live_since END,
+    version = CASE WHEN a.status = 'disconnected' AND a.send_mode = 'enabled' THEN a.version + 1 ELSE a.version END
+RETURNING a.id, (a.xmax = 0) AS inserted
 `
 
 type UpsertAccountParams struct {
@@ -666,7 +669,8 @@ type UpsertAccountRow struct {
 }
 
 // Kết nối Page (Task 149): mới → read_only, active (mặc định của bảng); đã có → đổi tên, ảnh (Task 561), về active,
-// xóa lý do; giữ send_mode, seller_id, version. inserted = true khi là dòng mới. Khóa dòng (ADR-46 nhóm 3).
+// xóa lý do; giữ seller_id. Đang disconnected thì về read_only, live_since NULL, version + 1 nếu đang enabled (nối lại
+// không tự gửi thật; Page chỉ hỏng token thì giữ send_mode, version). inserted = true khi là dòng mới. Khóa dòng (ADR-46 nhóm 3).
 func (q *Queries) UpsertAccount(ctx context.Context, arg UpsertAccountParams) (UpsertAccountRow, error) {
 	row := q.db.QueryRow(ctx, upsertAccount,
 		arg.TenantID,

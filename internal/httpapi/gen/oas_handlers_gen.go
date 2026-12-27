@@ -40500,7 +40500,7 @@ func (s *Server) handleSetChannelHumanAgentRequest(args [1]string, argsEscaped b
 // handleSetChannelSendModeRequest handles setChannelSendMode operation.
 //
 // Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage);
-// về read_only vẫn được.
+// về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
 //
 // PUT /api/v1/channels/{id}/send-mode
 func (s *Server) handleSetChannelSendModeRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

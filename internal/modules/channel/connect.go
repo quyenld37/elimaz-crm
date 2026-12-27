@@ -190,7 +190,7 @@ type ConnectInput struct {
 // Connect nối Page in trong tx của bên gọi (ADR-46: tuyến nhóm 1 → tài khoản nhóm 3 → jobs nhóm 13). Page Pancake
 // (Channel pancake, TokenKind pancake_page) không có lệnh subscribe_page. Ghi tuyến
 // webhook (Page của shop khác → ErrPageConnectedElsewhere; tx hỏng, bên gọi lùi), thêm hoặc cập nhật tài khoản (mới →
-// read_only, active; đã có → giữ send_mode, về active, xóa lý do), lưu token mã hóa, audit channel.connected hay
+// read_only, active; đã có → giữ send_mode, trừ Page đã ngắt thì về read_only, về active, xóa lý do), lưu token mã hóa, audit channel.connected hay
 // channel.reconnected (không token), báo hiệu channel.status, ghi lệnh subscribe_page. Không tăng version.
 func (w Writer) Connect(ctx context.Context, tx pgx.Tx, kr *fieldcrypt.Keyring, in ConnectInput, actor identity.AuthUser) (ChannelAccount, error) {
 	kind, err := connectKind(in.Channel, kr, in.Token != "")

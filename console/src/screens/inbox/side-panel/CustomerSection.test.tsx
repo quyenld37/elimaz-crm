@@ -30,3 +30,23 @@ it("một số che, một số đủ: chỉ số đủ gọi và sao chép đư�
   expect(document.querySelectorAll('a[href^="tel:"]')).toHaveLength(1);
   expect(document.querySelector('a[href*="*"]')).toBeNull();
 });
+
+it.each([
+  [["customer.read"], 0],
+  [["customer.read", "customer.detail"], 1],
+])("quyền %j: nút Mở hồ sơ hiện %d", async (perms, n) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(reply({ items: [] }))),
+  );
+  const card = {
+    customer: { ...conv(1).customer, phones: ["0900000002"], tags: [] },
+    recentOrders: [],
+  } as unknown as ConversationCustomerCard;
+  const detail = { conversation: conv(1), page: account(P1, "Trang") } as ConversationDetail;
+  renderScreens([], "/x", [
+    { path: "/x", element: <CustomerSection card={card} detail={detail} can={(p) => perms.includes(p)} /> },
+  ]);
+  await screen.findByRole("button", { name: /^Sao chép số/ });
+  expect(screen.queryAllByRole("link", { name: "Mở hồ sơ" })).toHaveLength(n);
+});
