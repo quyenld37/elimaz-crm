@@ -7,7 +7,14 @@ import {
   isFacebookAuthorizeUrl,
   quickReplyError,
   slotErrors,
-  tagClass,
+  canManageTemplate,
+  nextSort,
+  previewTemplate,
+  shortcutError,
+  tagNameError,
+  tagPatch,
+  templateBodyError,
+  templatePatch,
   unknownVariables,
 } from "./kenhRules";
 
@@ -65,7 +72,55 @@ it("địa chỉ đăng nhập chỉ là https://www.facebook.com", () => {
   expect(isFacebookAuthorizeUrl("javascript:alert(1)")).toBe(false);
 });
 
-it("màu nhãn lạ vẽ như Xám", () => {
-  expect(tagClass("success")).toBe("lb-3");
-  expect(tagClass("tím")).toBe("lb-2");
+describe("mẫu trả lời ở Cài đặt", () => {
+  const saved = { shortcut: "gia", title: "Báo giá", body: "350k {ten_khach}", pageId: "", version: 3 };
+
+  it("tên gọi tắt: trống, sai dạng, trùng (không phân biệt hoa thường)", () => {
+    expect(shortcutError("", [])).toBe("Nhập tên gọi tắt.");
+    expect(shortcutError("giá áo", [])).toBe("Chỉ dùng chữ không dấu, số, gạch ngang, gạch dưới, tối đa 32.");
+    expect(shortcutError("GIA", ["gia"])).toBe("Tên gọi tắt này đã có.");
+    expect(shortcutError("gia2", ["gia"])).toBeNull();
+  });
+  it("nội dung: trống, quá 2.000, từ khóa lạ", () => {
+    expect(templateBodyError("  ")).toBe("Nhập nội dung mẫu.");
+    expect(templateBodyError("a".repeat(2001))).toBe("Tối đa 2000 ký tự (đang 2001).");
+    expect(templateBodyError("Chào {ten_khach} {gia}")).toBe("Không có từ khóa {gia}.");
+    expect(templateBodyError("Chào {ten_khach}")).toBeNull();
+  });
+  it("PATCH chỉ gửi trường đã đổi; không đổi gì thì null", () => {
+    expect(templatePatch(saved, { ...saved, title: " Báo giá " })).toBeNull();
+    expect(templatePatch(saved, { ...saved, title: "Giá" })).toEqual({ expectedVersion: 3, title: "Giá" });
+    expect(templatePatch(saved, { ...saved, pageId: "p1" })).toEqual({ expectedVersion: 3, pageId: "p1" });
+    expect(templatePatch({ ...saved, pageId: "p1" }, saved)).toEqual({ expectedVersion: 3, pageId: null });
+  });
+  it("mẫu chung cần quyền cả shop, mẫu của trang cần quyền trang đó", () => {
+    const page = [{ permission: "conversation.settings", scope: { type: "page" as const, id: "p1" } }];
+    expect(canManageTemplate(page, undefined)).toBe(false);
+    expect(canManageTemplate(page, "p1")).toBe(true);
+    expect(canManageTemplate(page, "p2")).toBe(false);
+  });
+  it("xem trước điền dữ liệu mẫu", () => {
+    expect(previewTemplate("{ten_khach}: đơn {ma_don}, {ma_van_don} ({ten_page}, {nhan_vien}) {la}", "Shop A")).toBe(
+      "Chị Hoa: đơn DH000123, SPXVN000000123 (Shop A, An) {la}",
+    );
+  });
+});
+
+describe("nhãn hội thoại ở Cài đặt", () => {
+  it("tên: trống, quá 40, trùng", () => {
+    expect(tagNameError(" ", [])).toBe("Nhập tên nhãn.");
+    expect(tagNameError("a".repeat(41), [])).toBe("Tối đa 40 ký tự (đang 41).");
+    expect(tagNameError(" khách SỈ ", ["Khách sỉ"])).toBe("Tên nhãn này đã có.");
+    expect(tagNameError("Khách lẻ", ["Khách sỉ"])).toBeNull();
+  });
+  it("PATCH chỉ gửi trường đã đổi", () => {
+    const t = { name: "Đổi trả", color: "soft", version: 2 };
+    expect(tagPatch(t, { name: "Đổi trả ", color: "soft" })).toBeNull();
+    expect(tagPatch(t, { name: "Đổi trả", color: "success" })).toEqual({ expectedVersion: 2, color: "success" });
+  });
+  it("nhãn mới đứng cuối, không vượt 1000", () => {
+    expect(nextSort([])).toBe(0);
+    expect(nextSort([{ sort: 4 }, { sort: 1 }])).toBe(5);
+    expect(nextSort([{ sort: 1000 }])).toBe(1000);
+  });
 });
