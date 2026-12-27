@@ -137,8 +137,11 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   100 dòng. Sửa, xóa không lấy khóa này; không đường nào khác lấy, nên không khóa chéo.
 - `affiliate` (Task 289, 293): duyệt và kích hoạt lại CTV lấy `pg_advisory_xact_lock` theo tenant
   (`queries/affiliate/affiliates.sql` `LockActivation`) **trước mọi khóa dòng** rồi đếm số CTV đang hoạt động (giới hạn
-  giai đoạn thử). Xử lý đơn (`Writer.SyncOrder`) lấy khóa theo đơn (`LockOrder`) trước mọi khóa dòng nhóm 12: sự kiện
-  đơn và nhân viên đổi ghi nhận của cùng một đơn chạy lần lượt. Không đường nào giữ cả hai khóa.
+  giai đoạn thử). Xử lý đơn lấy khóa theo đơn (`LockOrder`) trước mọi khóa dòng nhóm 12: sự kiện đơn, nhân viên đổi ghi
+  nhận và lượt duyệt hoa hồng của cùng một đơn chạy lần lượt. Từ CTV-7 khóa đó theo **đơn gốc ngoài cùng** của chuỗi đơn
+  đổi (`lockOrders`), vì xét đơn đổi cần đơn gốc. `ApproveDue` lấy khóa của mọi đơn đến hạn theo mã đơn gốc tăng dần, rồi
+  khóa một lần mọi CTV dính tới chúng theo `id` tăng dần (`lockAffiliates`); không đường nào khóa thêm đơn khi đã giữ
+  dòng CTV. Không đường nào giữ cả khóa kích hoạt lẫn khóa đơn.
 
 ## Luật cho mốc sau (Q-X4, C14)
 

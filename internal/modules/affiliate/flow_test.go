@@ -159,11 +159,16 @@ func (e *flowEnv) click(code string, at time.Time) uuid.UUID {
 // webOrder tạo đơn web confirmed của khách phone với referral ref (nil: không), các dòng (v1 ×2 giảm 20.000, v2 ×1).
 func (e *flowEnv) webOrder(ref map[string]string, phone string, at time.Time) order.Order {
 	e.t.Helper()
+	return e.place(e.webInput(ref, phone), at)
+}
+
+// webInput là đầu vào của webOrder, để ca thử đổi món, địa chỉ trước khi đặt (place).
+func (e *flowEnv) webInput(ref map[string]string, phone string) order.CreateInput {
 	var raw json.RawMessage
 	if ref != nil {
 		raw, _ = json.Marshal(ref)
 	}
-	in := order.CreateInput{
+	return order.CreateInput{
 		IdempotencyKey: uuid.New(), Channel: order.ChannelWeb, Intent: order.IntentConfirmed, SellerID: e.shop.Seller,
 		WarehouseID: e.shop.Warehouse,
 		Customer:    customer.OrderCustomerInput{FullName: "Chị Mai", Phone: phone, Source: "web"},
@@ -171,6 +176,11 @@ func (e *flowEnv) webOrder(ref map[string]string, phone string, at time.Time) or
 		ShippingFee: 30000, ReferralRef: raw,
 		ShipAddress: &order.ShipAddress{Name: "Chị Mai", Phone: logging.Phone(phone), Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001"},
 	}
+}
+
+// place tạo đơn in lúc at rồi giao sự kiện của nó cho module CTV.
+func (e *flowEnv) place(in order.CreateInput, at time.Time) order.Order {
+	e.t.Helper()
 	var o order.Order
 	e.app(func(tx pgx.Tx) error {
 		res, err := e.ow().Create(e.t.Context(), tx, in, e.oa, at)

@@ -90,18 +90,19 @@ func (e *flowEnv) wantStatuses(label string, orderID, id uuid.UUID, n int, statu
 	}
 }
 
-// heldOrder dựng một CTV có hai đơn cùng SĐT nhận với ngưỡng 2 đơn: đơn đầu tính bình thường, đơn sau tạm giữ (burst).
+// heldOrder dựng một CTV có hai đơn 660.000đ của một người nhận với mốc 1.000.000đ: đơn đầu tính bình thường, đơn sau tạm
+// giữ (buyer_total).
 func (e *flowEnv) heldOrder() (f affiliate.Affiliate, first, held order.Order) {
 	e.t.Helper()
 	f = e.ctv(e.open(), "wa_1", "Nguyễn Văn Nam", "0912345678")
-	e.changeSettings(t0, func(s *affiliate.Settings) { s.BurstThreshold = 2 })
+	e.changeSettings(t0, func(s *affiliate.Settings) { s.BuyerHoldAmount = 1_000_000 })
 	ref := map[string]string{"typedCode": f.Code.String}
 	first = e.webOrder(ref, "0901111222", t0)
 	held = e.webOrder(ref, "0901111222", t0.Add(time.Hour))
 	if a := e.attribution(first.ID); a.ReviewStatus != affiliate.ReviewOK {
 		e.t.Fatalf("đơn đầu: %+v", a)
 	}
-	if a := e.attribution(held.ID); a.ReviewStatus != affiliate.ReviewHeld || a.ReviewReason != "burst" {
+	if a := e.attribution(held.ID); a.ReviewStatus != affiliate.ReviewHeld || a.ReviewReason != "buyer_total" {
 		e.t.Fatalf("đơn thứ hai phải tạm giữ: %+v", a)
 	}
 	e.wantMoney("tạm giữ", f.ID, affiliate.Balances{Estimated: 2 * orderCommission}, 0)

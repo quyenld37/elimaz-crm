@@ -70,6 +70,32 @@ func TestAffiliateAttributionAPI_Note(t *testing.T) {
 	e.wantPortalHidesNote("wa_1", rejectNote)
 }
 
+// Trang CTV không nói vì sao đơn bị giữ hay không tính: CTV biết luật nào chặn thì biết cách lách.
+func TestPortal_HeldHidesReason(t *testing.T) {
+	t.Parallel()
+	e := newReqAPIEnv(t, nil)
+	affiliateID := e.affiliateOnWeb("wa_1")
+	byOrder := "/api/v1/affiliate-attributions/by-order/" + e.webOrder("W-GIU", e.variant(e.shop.Seller, 199000, 3), 1, false).String()
+	a := e.ok("gắn CTV", serveAs(e.srv, e.keys, http.MethodPut, byOrder, reqOwner, e.nextKey(),
+		fmt.Sprintf(`{"affiliateId":%q,"reason":"khách xác nhận"}`, affiliateID)), http.StatusOK)
+	for _, c := range []struct{ review, reason, state, shown string }{
+		{"held", "buyer_total", "held", ""},
+		{"held", "self_purchase", "held", ""},
+		{"rejected", "self_purchase", "not_counted", "not_counted"},
+		{"rejected", "buyer_is_affiliate", "not_counted", "not_counted"},
+	} {
+		e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE affiliate.affiliate_attributions SET review_status = $2, review_reason = $3 WHERE id = $1`,
+			a["id"], c.review, c.reason)
+		raw := e.portal("wa_1", "me/orders")
+		if !strings.Contains(raw, fmt.Sprintf(`"state":%q,"reason":%q`, c.state, c.shown)) || strings.Contains(raw, c.reason) {
+			t.Errorf("%s/%s: %s", c.review, c.reason, raw)
+		}
+		if got := e.ok("nhân viên đọc", e.get(reqOwner, byOrder), http.StatusOK); got["reviewReason"] != c.reason {
+			t.Errorf("nhân viên vẫn phải thấy lý do: %v", got["reviewReason"])
+		}
+	}
+}
+
 // [CTV-4] Sổ hoa hồng tìm theo mã CTV hoặc mã đơn, trả total; chi tiết kèm tên quy tắc đã áp dụng, chưa có quy tắc thì
 // không có trường đó.
 func TestAffiliateCommissionAPI_SearchAndRuleName(t *testing.T) {
@@ -233,10 +259,11 @@ func (e *reqAPIEnv) portal(account, page string) string {
 	return rec.Body.String()
 }
 
-// wantPortalHidesNote: trang CTV thấy đơn không được tính với mã lý do, không thấy chữ nhân viên nhập.
+// wantPortalHidesNote: trang CTV thấy đơn không được tính với một mã chung, không thấy lý do thật hay chữ nhân viên nhập.
 func (e *reqAPIEnv) wantPortalHidesNote(account, note string) {
 	e.t.Helper()
-	if raw := e.portal(account, "me/orders"); !strings.Contains(raw, `"reason":"manual"`) || strings.Contains(raw, note) {
+	if raw := e.portal(account, "me/orders"); !strings.Contains(raw, `"reason":"not_counted"`) || strings.Contains(raw, note) ||
+		strings.Contains(raw, "manual") {
 		e.t.Fatalf("trang CTV: %s", raw)
 	}
 }

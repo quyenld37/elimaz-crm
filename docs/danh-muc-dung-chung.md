@@ -1345,7 +1345,10 @@ Package textnorm chuẩn hóa chữ tiếng Việt cho cột tìm kiếm (kế h
 **Khi nào không dùng:** Không dùng để hiển thị, lưu chữ gốc hay so khớp định danh (SKU, email, SĐT có chuẩn hóa riêng): Fold chỉ cho cột tìm kiếm như catalog.products.name_search, và cả cột lẫn chuỗi tìm phải qua cùng Fold. Không thêm thư viện bỏ dấu (x/text) khi bảng ánh xạ đủ.
 
 ```go
+func AddressKey(provinceCode, wardCode, street string) string
+func AddressTokens(street string) []string
 func Fold(s string) string
+func IsAreaMarker(t string) bool
 func Slug(s string, maxLen int) string
 ```
 
