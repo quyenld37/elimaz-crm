@@ -266,7 +266,7 @@ func (h *handler) staffProfile(ctx context.Context, tx pgx.Tx, f affiliate.Affil
 	if err == nil && f.ErasedAt == nil {
 		p.SharedBank, err = h.affiliateWriter().SharedBank(ctx, tx, f.ID, tenant)
 	}
-	return staffProfileOut(p, f.ErasedAt != nil), err //nolint:wrapcheck // affiliate đã bọc
+	return staffProfileOut(p, f.ErasedAt != nil), err
 }
 
 // GetAffiliate (GET /api/v1/affiliates/{id}).
