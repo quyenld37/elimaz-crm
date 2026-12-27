@@ -13,9 +13,9 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Phân quyền | 7/7 | ✅ Chốt 26/12 | 4/8 | ⬜ Chưa |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, chưa bấm màn với máy chủ thật |
-| Hộp chat | 6/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
+| Hộp chat | 7/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 7/7 | ⬜ Chưa | 5/6 | ⬜ Chưa |
-| **Cả tám** | **46/48** | | **32/47** | |
+| **Cả tám** | **47/48** | | **32/47** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -157,8 +157,8 @@ Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ
 | Màn 5 | Bình luận | Sonnet | ✅ Đã pass | 25/12 | Commit `9d36022f`, `d0ade5e8`: tsc, eslint sạch; vitest inbox và qa 130 test đạt; bấm thử 66/66 ở 1512, 1280, 375. Khóa: Nhắn riêng chờ HC-3, Ẩn bình luận |
 | Màn 6 | Mẫu trả lời, nhãn | Sonnet | ✅ Đã pass | 25/12 | Commit `21db71a4`, `2ca4a8d0`: tsc, eslint sạch; vitest 287 test đạt; bấm thử 140/140 ở 1512 và 1280, 119/119 ở 375. Khóa: ảnh trong mẫu |
 | Màn 7 | Kênh kết nối, menu | Sonnet | ✅ Đã pass | 25/12 | Commit `b9769793`: tsc, eslint sạch; vitest cả bộ 1260 test đạt; bấm thử 71/71 ở 1512, 1280, 375. Khóa: Thêm trang. Bật gửi thật đi qua `goLivePage`, cần `channel.golive` (chủ shop, quản lý) |
-| Màn 4 | Tab Tạo đơn | Opus | 🔄 Đang làm | 26/12 | Nhánh `feat/hop-chat-man-hinh-2512`; màn hình Phân quyền đã gộp (#149) |
-| Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  | |
+| Màn 4 | Tab Tạo đơn | Opus | ✅ Đã pass | 27/12 | Commit `5f972d42`: tsc, eslint sạch; vitest cả bộ 1485 test đạt; bấm thử 52/52 ở 1512 và 1280, 51/51 ở 375; Thêm, Sửa, Copy ở màn Đơn hàng vẫn như cũ |
+| Màn 8 | Tự kiểm trọn luồng | Opus | 🔄 Đang làm | 27/12 | Nhánh `feat/hop-chat-man-hinh-2512` |
 | HC-2 | Lọc nền tảng, khối Đơn chưa xác nhận | Sonnet | 🔄 Đang làm | 25/12 | Commit `3cc5522a` (reviewer ĐẠT), `7f94e120` (chặn chỉ số, đơn theo quyền; reviewer ĐẠT), build và test thuần đạt; chờ HC-1 rồi mở pull request, test database chưa chạy |
 | HC-3 | Nhắn riêng người bình luận | Opus | ⬜ Chưa |  | Gọi thật: chủ shop OK riêng |
 | HC-4 | Thẻ bài viết | Sonnet | ⬜ Chưa |  | |
