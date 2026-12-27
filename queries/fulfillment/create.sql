@@ -128,7 +128,8 @@ SELECT s.id, s.code, s.order_id, s.carrier_key, s.carrier_account_id, a.name AS 
        s.service, s.status, s.sub_status, s.create_state, s.cancel_kind, s.cod_amount, s.cod_collected_amount, s.fee,
        s.fee_actual, s.weight_grams, s.options, s.picked_up_at, s.delivered_at, s.last_status_at,
        s.last_carrier_event_at, s.last_synced_at, s.last_sync_error, s.stuck_since, s.needs_review,
-       (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id
+       (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id,
+       s.sort_code, s.zone_code, s.return_sort_code
 FROM fulfillment.shipments s
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
 WHERE s.id = @id;
@@ -139,7 +140,8 @@ SELECT s.id, s.code, s.order_id, s.carrier_key, s.carrier_account_id, a.name AS 
        s.service, s.status, s.sub_status, s.create_state, s.cancel_kind, s.cod_amount, s.cod_collected_amount, s.fee,
        s.fee_actual, s.weight_grams, s.options, s.picked_up_at, s.delivered_at, s.last_status_at,
        s.last_carrier_event_at, s.last_synced_at, s.last_sync_error, s.stuck_since, s.needs_review,
-       (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id
+       (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id,
+       s.sort_code, s.zone_code, s.return_sort_code
 FROM fulfillment.shipments s
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
 WHERE s.order_id = @order_id AND (sqlc.narg(after)::uuid IS NULL OR s.id < sqlc.narg(after)::uuid)

@@ -8,7 +8,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
-import { REFUSE_FEE, type ParcelDraft } from "./parcelDraft";
+import { REFUSE_FEE, badWeight, type ParcelDraft } from "./parcelDraft";
 import { INPUT, MoneyInput, moneyInput, parseMoney } from "../../shared/khung";
 
 /** Một tùy chọn bật tắt gọn trong một viên; `locked`: có như Nhanh nhưng chưa dùng được. */
@@ -115,7 +115,7 @@ export function ParcelFields({
             )}
           </Field>
         )}
-        <Field className="gap-1.5">
+        <Field className="gap-1.5" data-invalid={badWeight(value)}>
           <FieldLabel htmlFor="gui-weight">Khối lượng</FieldLabel>
           <InputGroup className={INPUT}>
             <InputGroupInput
@@ -123,6 +123,7 @@ export function ParcelFields({
               inputMode="numeric"
               className="tabular-nums"
               placeholder="VD: 300"
+              aria-invalid={badWeight(value)}
               disabled={disabled}
               value={value.weight}
               onChange={(e) => {
@@ -131,6 +132,7 @@ export function ParcelFields({
             />
             <InputGroupAddon align="inline-end">gram</InputGroupAddon>
           </InputGroup>
+          {badWeight(value) && <FieldError data-bad="true">Khối lượng từ 1 đến 1.000.000 gram.</FieldError>}
         </Field>
         <Field className="gap-1.5">
           <FieldLabel htmlFor="gui-length">Dài x Rộng x Cao</FieldLabel>
