@@ -23,7 +23,7 @@ func (h *handler) SendMessage(ctx context.Context, req *gen.SendMessageRequest, 
 ) (gen.SendMessageRes, error) {
 	in := conversation.SendInput{Text: req.Text.Or(""), AttachmentFileID: optUUID(req.AttachmentFileId), HumanAgent: req.HumanAgent.Or(false)}
 	m, err := h.writeChatMessage(ctx, http.StatusCreated, "gửi tin", func(tx pgx.Tx, u identity.AuthUser) (conversation.Message, error) {
-		return conversation.SendMessage(ctx, tx, h.sendEnv(), u, params.ID, in, h.now())
+		return conversation.SendMessage(ctx, tx, h.sendEnv(ctx), u, params.ID, in, h.now())
 	})
 	if err != nil {
 		return nil, err
@@ -31,9 +31,13 @@ func (h *handler) SendMessage(ctx context.Context, req *gen.SendMessageRequest, 
 	return m, nil
 }
 
-// sendEnv là phụ thuộc của đường gửi tin: bộ adapter kênh, hàng đợi, bus báo hiệu.
-func (h *handler) sendEnv() conversation.SendEnv {
-	return conversation.SendEnv{Registry: h.d.Channels, Queue: queue.NewQueue(), Bus: h.d.Realtime, Metrics: h.d.Metrics}
+// sendEnv là phụ thuộc của đường gửi tin: bộ adapter kênh, hàng đợi, bus báo hiệu; sổ sự kiện và RequestID cho lần
+// người trả lời tự nhận hội thoại.
+func (h *handler) sendEnv(ctx context.Context) conversation.SendEnv {
+	return conversation.SendEnv{
+		Registry: h.d.Channels, Queue: queue.NewQueue(), Bus: h.d.Realtime, Metrics: h.d.Metrics,
+		Events: h.d.Events, RequestID: RequestID(ctx),
+	}
 }
 
 // writeChatMessage chạy fn trong đường ghi có khóa chống trùng của hộp chat (lỗi nghiệp vụ không lưu) và trả tin của

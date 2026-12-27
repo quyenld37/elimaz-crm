@@ -19,7 +19,7 @@ import (
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ResendMessage(ctx context.Context, params gen.ResendMessageParams) (gen.ResendMessageRes, error) {
 	out, err := h.refusableWrite(ctx, http.StatusCreated, isConversationRefusal, "gửi lại tin", func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-		r, err := conversation.ResendMessage(ctx, tx, h.sendEnv(), u, params.ID, h.now())
+		r, err := conversation.ResendMessage(ctx, tx, h.sendEnv(ctx), u, params.ID, h.now())
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của conversation, đổi sang HTTP ở errors_conversation.go
 		}
@@ -38,7 +38,7 @@ func (h *handler) ResendMessage(ctx context.Context, params gen.ResendMessagePar
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DiscardMessage(ctx context.Context, params gen.DiscardMessageParams) (gen.DiscardMessageRes, error) {
 	m, err := h.writeChatMessage(ctx, http.StatusOK, "bỏ tin", func(tx pgx.Tx, u identity.AuthUser) (conversation.Message, error) {
-		return conversation.DiscardMessage(ctx, tx, h.sendEnv(), u, params.ID, h.now())
+		return conversation.DiscardMessage(ctx, tx, h.sendEnv(ctx), u, params.ID, h.now())
 	})
 	if err != nil {
 		return nil, err

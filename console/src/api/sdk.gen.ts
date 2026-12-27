@@ -6992,7 +6992,7 @@ export const listMessages = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed (Task 156)
+ * Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)
  */
 export const sendMessage = <ThrowOnError extends boolean = false>(
   options: Options<SendMessageData, ThrowOnError>,
@@ -7048,7 +7048,7 @@ export const getAttachmentUrl = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Trả lời công khai một comment của khách (Task 158)
+ * Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 158)
  */
 export const replyToComment = <ThrowOnError extends boolean = false>(
   options: Options<ReplyToCommentData, ThrowOnError>,
@@ -7063,7 +7063,7 @@ export const replyToComment = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used) (Task 158)
+ * Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used); hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158)
  */
 export const sendPrivateReply = <ThrowOnError extends boolean = false>(
   options: Options<SendPrivateReplyData, ThrowOnError>,
@@ -7203,7 +7203,7 @@ export const listMessageRevisions = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không rõ) (Task 157)
+ * Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự nhận (Task 157)
  */
 export const resendMessage = <ThrowOnError extends boolean = false>(
   options: Options<ResendMessageData, ThrowOnError>,
