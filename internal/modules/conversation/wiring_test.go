@@ -18,7 +18,7 @@ import (
 // command.fb.send_message (Task 156; không có adapter thì lệnh từ chối tin còn chờ) và command.fb.live_reconcile
 // (Task 171), thêm command.fb.fetch_post (Task 154), command.fb.live_detect và lịch live.detect (Task 170), một luồng
 // nền đọc comment live (Task 171), command.fb.fetch_history (Task 164, đọc được lịch sử) khi có adapter Facebook.
-// Phần chạy nền luôn có lịch conversation.send_reveal mỗi 15 s (Task 157), conversation.presence_cleanup (Task 163),
+// Phần chạy nền luôn có lịch conversation.send_reveal mỗi 15 s (Task 157), conversation.media_cleanup mỗi giờ (HC-5), conversation.presence_cleanup (Task 163),
 // conversation.reminders (Task 169) mỗi 60 s, conversation.follow_up (Task 168) mỗi 300 s, channel.comment_poll
 // (Task 150, đọc comment định kỳ) mỗi 30 s và conversation.delivery_audit (Task 266, đối chiếu tin nhắn) mỗi giờ, theo
 // tenant, đúng một handler cùng Kind.
@@ -127,7 +127,8 @@ func checkReminders(t *testing.T, d conversation.Deps) {
 		t.Errorf("việc chuẩn bị tin riêng tự động: %d handler, mong 1", len(all)-len(j))
 	}
 	want := []string{
-		conversation.SendRevealSchedule, conversation.FollowUpSchedule, conversation.PresenceCleanupSchedule,
+		conversation.SendRevealSchedule, conversation.MediaCleanupSchedule, conversation.FollowUpSchedule,
+		conversation.PresenceCleanupSchedule,
 		"conversation.reminders", "channel.comment_poll", conversation.DeliveryAuditSchedule,
 	}
 	if len(s) != len(want) || len(j) != len(want) {
@@ -146,7 +147,7 @@ func checkReminders(t *testing.T, d conversation.Deps) {
 			every = 30 * time.Second
 		case conversation.SendRevealSchedule:
 			every = 15 * time.Second
-		case conversation.DeliveryAuditSchedule:
+		case conversation.DeliveryAuditSchedule, conversation.MediaCleanupSchedule:
 			every = time.Hour
 		case conversation.FollowUpSchedule:
 			every = 300 * time.Second

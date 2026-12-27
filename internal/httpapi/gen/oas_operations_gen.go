@@ -503,6 +503,7 @@ const (
 	UpdateSupplierOperation                 OperationName = "UpdateSupplier"
 	UpdateTrafficSourceOperation            OperationName = "UpdateTrafficSource"
 	UpdateVariantOperation                  OperationName = "UpdateVariant"
+	UploadConversationMediaOperation        OperationName = "UploadConversationMedia"
 	VerifyAffiliateIdentityOperation        OperationName = "VerifyAffiliateIdentity"
 	VerifyAffiliatePayoutProfileOperation   OperationName = "VerifyAffiliatePayoutProfile"
 	VerifyFilesOperation                    OperationName = "VerifyFiles"

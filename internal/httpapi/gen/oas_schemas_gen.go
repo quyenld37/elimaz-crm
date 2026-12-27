@@ -10910,6 +10910,8 @@ type ChannelFeatures struct {
 	QuickReplies bool `json:"quickReplies"`
 	// Thẻ nhân viên (Human Agent).
 	HumanAgent bool `json:"humanAgent"`
+	// Tải ảnh, video thẳng lên kênh để gửi (uploadConversationMedia).
+	MediaUpload OptBool `json:"mediaUpload"`
 }
 
 // GetMessages returns the value of Messages.
@@ -10947,6 +10949,11 @@ func (s *ChannelFeatures) GetHumanAgent() bool {
 	return s.HumanAgent
 }
 
+// GetMediaUpload returns the value of MediaUpload.
+func (s *ChannelFeatures) GetMediaUpload() OptBool {
+	return s.MediaUpload
+}
+
 // SetMessages sets the value of Messages.
 func (s *ChannelFeatures) SetMessages(val bool) {
 	s.Messages = val
@@ -10980,6 +10987,11 @@ func (s *ChannelFeatures) SetQuickReplies(val bool) {
 // SetHumanAgent sets the value of HumanAgent.
 func (s *ChannelFeatures) SetHumanAgent(val bool) {
 	s.HumanAgent = val
+}
+
+// SetMediaUpload sets the value of MediaUpload.
+func (s *ChannelFeatures) SetMediaUpload(val OptBool) {
+	s.MediaUpload = val
 }
 
 // Nền tảng gốc của Page (page Pancake đọc theo tiền tố mã page).
@@ -15411,6 +15423,87 @@ func (s *ConversationKind) UnmarshalText(data []byte) error {
 		return nil
 	case ConversationKindComment:
 		*s = ConversationKindComment
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/ConversationMedia
+type ConversationMedia struct {
+	MediaId uuid.UUID             `json:"mediaId"`
+	Kind    ConversationMediaKind `json:"kind"`
+	// Quá mốc này thì tin gửi bằng mediaId lỗi media_expired, phải tải lại tệp.
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// GetMediaId returns the value of MediaId.
+func (s *ConversationMedia) GetMediaId() uuid.UUID {
+	return s.MediaId
+}
+
+// GetKind returns the value of Kind.
+func (s *ConversationMedia) GetKind() ConversationMediaKind {
+	return s.Kind
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *ConversationMedia) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetMediaId sets the value of MediaId.
+func (s *ConversationMedia) SetMediaId(val uuid.UUID) {
+	s.MediaId = val
+}
+
+// SetKind sets the value of Kind.
+func (s *ConversationMedia) SetKind(val ConversationMediaKind) {
+	s.Kind = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *ConversationMedia) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+func (*ConversationMedia) uploadConversationMediaRes() {}
+
+type ConversationMediaKind string
+
+const (
+	ConversationMediaKindImage ConversationMediaKind = "image"
+	ConversationMediaKindVideo ConversationMediaKind = "video"
+)
+
+// AllValues returns all ConversationMediaKind values.
+func (ConversationMediaKind) AllValues() []ConversationMediaKind {
+	return []ConversationMediaKind{
+		ConversationMediaKindImage,
+		ConversationMediaKindVideo,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ConversationMediaKind) MarshalText() ([]byte, error) {
+	switch s {
+	case ConversationMediaKindImage:
+		return []byte(s), nil
+	case ConversationMediaKindVideo:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ConversationMediaKind) UnmarshalText(data []byte) error {
+	switch ConversationMediaKind(data) {
+	case ConversationMediaKindImage:
+		*s = ConversationMediaKindImage
+		return nil
+	case ConversationMediaKindVideo:
+		*s = ConversationMediaKindVideo
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -23963,6 +24056,7 @@ func (*ErrorStatusCode) updateRoleRes()                     {}
 func (*ErrorStatusCode) updateSupplierRes()                 {}
 func (*ErrorStatusCode) updateTrafficSourceRes()            {}
 func (*ErrorStatusCode) updateVariantRes()                  {}
+func (*ErrorStatusCode) uploadConversationMediaRes()        {}
 func (*ErrorStatusCode) verifyAffiliateIdentityRes()        {}
 func (*ErrorStatusCode) verifyAffiliatePayoutProfileRes()   {}
 func (*ErrorStatusCode) verifyFilesRes()                    {}
@@ -58220,6 +58314,7 @@ func (s *RetryLaterHeaders) SetResponse(val Error) {
 	s.Response = val
 }
 
+func (*RetryLaterHeaders) uploadConversationMediaRes() {}
 func (*RetryLaterHeaders) webAffiliateRecordClickRes() {}
 func (*RetryLaterHeaders) webBirthdayGiftFailedRes()   {}
 func (*RetryLaterHeaders) webBirthdayStopRes()         {}
@@ -62934,11 +63029,13 @@ func (s *SendDenyReason) UnmarshalText(data []byte) error {
 	}
 }
 
-// Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng).
+// Đúng một trong text, attachmentFileId (ảnh mục đích chat_outgoing đã sẵn sàng),
+// mediaId (tệp của uploadConversationMedia).
 // Ref: #/components/schemas/SendMessageRequest
 type SendMessageRequest struct {
 	Text             OptString `json:"text"`
 	AttachmentFileId OptUUID   `json:"attachmentFileId"`
+	MediaId          OptUUID   `json:"mediaId"`
 	HumanAgent       OptBool   `json:"humanAgent"`
 }
 
@@ -62950,6 +63047,11 @@ func (s *SendMessageRequest) GetText() OptString {
 // GetAttachmentFileId returns the value of AttachmentFileId.
 func (s *SendMessageRequest) GetAttachmentFileId() OptUUID {
 	return s.AttachmentFileId
+}
+
+// GetMediaId returns the value of MediaId.
+func (s *SendMessageRequest) GetMediaId() OptUUID {
+	return s.MediaId
 }
 
 // GetHumanAgent returns the value of HumanAgent.
@@ -62965,6 +63067,11 @@ func (s *SendMessageRequest) SetText(val OptString) {
 // SetAttachmentFileId sets the value of AttachmentFileId.
 func (s *SendMessageRequest) SetAttachmentFileId(val OptUUID) {
 	s.AttachmentFileId = val
+}
+
+// SetMediaId sets the value of MediaId.
+func (s *SendMessageRequest) SetMediaId(val OptUUID) {
+	s.MediaId = val
 }
 
 // SetHumanAgent sets the value of HumanAgent.
@@ -73437,6 +73544,20 @@ func (s *Upload) SetExpiresAt(val time.Time) {
 }
 
 func (*Upload) createUploadRes() {}
+
+type UploadConversationMediaReq struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s UploadConversationMediaReq) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
 
 // Header phải gửi kèm PUT (đã nằm trong chữ ký).
 type UploadHeaders map[string]string

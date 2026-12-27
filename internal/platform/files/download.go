@@ -127,6 +127,7 @@ type VariantURL struct {
 	Width  int
 	Format string
 	URL    string
+	Size   int64 // byte
 }
 
 // PublicVariants trả biến thể công khai của các tệp ready, chưa xóa, trong tenant của tx, theo mã tệp, một câu SQL
@@ -145,6 +146,7 @@ func PublicVariants(ctx context.Context, tx pgx.Tx, fileIDs []uuid.UUID, baseURL
 	for _, r := range rows {
 		out[r.FileID] = append(out[r.FileID], VariantURL{
 			Preset: int(r.PresetVersion), Width: int(r.Width), Format: r.Format, URL: baseURL + "/" + r.Key,
+			Size: r.SizeBytes,
 		})
 	}
 	return out, nil

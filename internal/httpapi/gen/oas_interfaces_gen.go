@@ -1985,6 +1985,10 @@ type UpdateVariantRes interface {
 	updateVariantRes()
 }
 
+type UploadConversationMediaRes interface {
+	uploadConversationMediaRes()
+}
+
 type VerifyAffiliateIdentityRes interface {
 	verifyAffiliateIdentityRes()
 }

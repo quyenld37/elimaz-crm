@@ -104,6 +104,7 @@ type Deps struct {
 	Reports *reporting.Interactive
 
 	secretKey      []byte        // khóa HMAC ngẫu nhiên của tiến trình cho mã băm thân có mật khẩu (idempotent; prepare)
+	mediaSlots     chan struct{} // tệp tải thẳng lên kênh đang đi qua máy chủ, tối đa maxMediaUploads (prepare)
 	limiter        *userLimiter  // một bộ đếm chung cho mọi route của nhân viên (prepare)
 	serviceLimiter *userLimiter  // bộ đếm dự phòng của khóa dịch vụ khi RateLimiter nil (prepare)
 	webCatalog     *web.Catalog  // danh mục cho website (prepare)
@@ -129,6 +130,9 @@ func prepare(d Deps) Deps {
 	}
 	if d.serviceLimiter == nil {
 		d.serviceLimiter = newUserLimiter(RateLimit{Max: defaultServiceRateMax, Window: time.Minute, Now: d.RateLimit.Now})
+	}
+	if d.mediaSlots == nil {
+		d.mediaSlots = make(chan struct{}, maxMediaUploads)
 	}
 	if d.Events == nil {
 		d.Events = events.NewRegistry()
@@ -221,8 +225,9 @@ func newMux(d Deps) (*http.ServeMux, int) {
 // guard(route) → rateLimit (nhân viên: userRateLimit, bỏ qua Stream; service_key: serviceRateLimit) → admission
 // (route có Admission) → idempotent (route Write có IdempotencyMode required hoặc no-replay; route exempt bỏ qua,
 // ADR-47) → handler. Route Public bỏ qua auth, guard, rateLimit. Riêng healthDeep (công khai) qua healthToken (thẻ
-// HEALTH_TOKEN) ở chỗ của auth. Các route của chế độ password (passwordOnly) ở chế độ access trả 404 như đường không có, trước mọi
-// bước kiểm (403 của origin sẽ lộ là có đường). Cổng nhận vào đứng trước chống trùng: yêu cầu bị cổng từ chối không giữ khóa.
+// HEALTH_TOKEN) ở chỗ của auth; uploadConversationMedia qua mediaGate ở chỗ của admission. Các route của chế độ password
+// (passwordOnly) ở chế độ access trả 404 như đường không có, trước mọi bước kiểm (403 của origin sẽ lộ là có đường). Cổng
+// nhận vào đứng trước chống trùng: yêu cầu bị cổng từ chối không giữ khóa.
 func chain(d Deps, rt Route, h http.Handler) http.Handler {
 	d = prepare(d)
 	if passwordOnly(rt.OperationID) && !passwordMode(d) {
@@ -237,6 +242,9 @@ func chain(d Deps, rt Route, h http.Handler) http.Handler {
 	h = orderGate(d, rt, h) // trước idempotent: đơn ngoài phạm vi xem thì cả kết quả đã lưu cũng không phát lại
 	if rt.Admission != "" {
 		h = admission(d, rt, h)
+	}
+	if rt.OperationID == opUploadMedia {
+		h = mediaGate(d, h)
 	}
 	if !rt.Public {
 		switch {
@@ -256,7 +264,7 @@ func chain(d Deps, rt Route, h http.Handler) http.Handler {
 		h = healthToken(d.Config.HealthToken, h)
 	}
 	if rt.Write && !service {
-		h = origin(d.Config.ConsoleOrigins, h)
+		h = origin(d.Config.ConsoleOrigins, writeContentType(rt), h)
 	}
 	h = bodyLimit(rt.BodyLimit, h)
 	h = otelhttp.NewHandler(observability.ScrubPanics(h), rt.Pattern)

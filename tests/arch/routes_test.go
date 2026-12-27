@@ -144,7 +144,8 @@ func TestRoutesIdempotencyModes(t *testing.T) {
 
 // authProblems trả mỗi route sai luật x-auth (M5-05, luật openapi 6) một dòng nêu operationId: Auth chỉ nhận access,
 // service_key, public; public đúng khi Public; route service_key chỉ ở /api/v1/web/*, khai quyền web.*, path
-// /api/v1/web/* luôn service_key; Admission chỉ trên route service_key required; BodyLimit 0 hoặc 1 KiB – 8 MiB.
+// /api/v1/web/* luôn service_key; Admission chỉ trên route service_key required; BodyLimit 0 hoặc 1 KiB –
+// 15.000.000 byte (video của uploadConversationMedia, HC-5).
 func authProblems(routes []httpapi.Route) []string {
 	var out []string
 	for _, r := range routes {
@@ -163,8 +164,8 @@ func authProblems(routes []httpapi.Route) []string {
 		if r.Admission != "" && (r.Auth != "service_key" || r.IdempotencyMode != "required") {
 			out = append(out, r.OperationID+": Admission chỉ trên route service_key required")
 		}
-		if r.BodyLimit != 0 && (r.BodyLimit < 1<<10 || r.BodyLimit > 8<<20) {
-			out = append(out, r.OperationID+": BodyLimit ngoài 1 KiB – 8 MiB")
+		if r.BodyLimit != 0 && (r.BodyLimit < 1<<10 || r.BodyLimit > 15_000_000) {
+			out = append(out, r.OperationID+": BodyLimit ngoài 1 KiB – 15.000.000 byte")
 		}
 	}
 	return out

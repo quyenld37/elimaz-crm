@@ -186,7 +186,7 @@ func TestChannelAPI_ListFeatures(t *testing.T) {
 	f, ok := byID[e.pageB.String()]["features"].(map[string]any)
 	want := map[string]any{
 		"messages": true, "comments": true, "liveComments": false, "privateReply": true,
-		"hideComment": true, "quickReplies": false, "humanAgent": false,
+		"hideComment": true, "quickReplies": false, "humanAgent": false, "mediaUpload": false,
 	}
 	if !ok || len(f) != len(want) {
 		t.Fatalf("features Page B = %v: %s", f, body)
