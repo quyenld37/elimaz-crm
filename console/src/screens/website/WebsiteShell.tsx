@@ -18,6 +18,7 @@ import { cn } from "cn";
 import { BLOCKS, LATER, blocksOf } from "./blocks";
 import { BannerScreen } from "./banners/BannerScreen";
 import { CarrierBlock } from "./carriers/CarrierBlock";
+import { IntakeBlock } from "./intake/IntakeBlock";
 import { LookLibrary } from "./looks/LookLibrary";
 import { NotLiveBar } from "./NotLiveBar";
 import type { Website, WebsiteBlock } from "./pendingApi";
@@ -31,6 +32,7 @@ const SCREEN: Readonly<Partial<Record<WebsiteBlock, ComponentType<BlockProps>>>>
   banners: BannerScreen,
   looks: LookLibrary,
   carriers: CarrierBlock,
+  intake: IntakeBlock,
 };
 
 const pathOf = (site: Website, block: WebsiteBlock) => `/website/${encodeURIComponent(site.code)}/${block}`;

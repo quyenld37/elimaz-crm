@@ -24,7 +24,7 @@ Trạng thái: **chủ shop đã duyệt bản 2 ngày 27/12/2026.** Thay bản 
 - [x] 2. Banner trang chủ
 - [x] 3. Bộ phối
 - [x] 4. Hãng giao trên website
-- [ ] 5. Nhận đơn từ website
+- [x] 5. Nhận đơn từ website
 - [ ] 6. Cài đặt website
 - [ ] 7. Khóa kết nối
 - [ ] 8. Tự kiểm trọn luồng
