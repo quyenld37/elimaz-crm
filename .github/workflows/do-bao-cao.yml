@@ -1,0 +1,21 @@
+# TẠM: chỉ chạy trên nhánh ci/do-bao-cao-2712, không gộp vào main.
+name: do-bao-cao
+on:
+  push:
+    branches: [ci/do-bao-cao-2712]
+permissions:
+  contents: read
+env:
+  COMPOSE_PROJECT: crm-ci
+  GOTOOLCHAIN: local
+jobs:
+  do:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make db-up db-ci-fast
+      - run: go test -tags perf -count=1 -timeout 35m -run '^TestSalesReportsPerf$' -v ./internal/modules/reporting/
