@@ -15,9 +15,10 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 27/12 |
 | Hộp chat | 8/8 | ✅ Đã pass, chờ chủ shop chốt | 0/5 | ⬜ Chưa |
 | CTV | 7/7 | ⬜ Chưa | 5/6 | ⬜ Chưa |
-| **Cả tám** | **48/48** | | **33/47** | |
+| Website | 0/8 | ⬜ Chưa | 0/4 | ⬜ Chưa |
+| **Cả chín** | **48/56** | | **33/51** | |
 
-Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
+Live, Sổ kế toán, Tiền COD, Kênh bán: `🔒 Khóa`, không chia task.
 
 ## Đơn hàng
 
@@ -189,3 +190,27 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`. Các dòng xếp theo thứ tự làm
 | CTV-6 | Lưu lý do duyệt thông tin nhận tiền, tổng thuế kỳ chi (thêm ngoài plan, chủ shop duyệt 26/12) | Opus | 🔄 Đang làm | 27/12 | Pull request 143: reviewer ĐẠT, chờ CI |
 | Màn 9 | Nối API thật, chạy kỳ thử | Opus | ⬜ Chưa |  | |
 | Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  | |
+
+## Website
+
+Plan: `website-man-hinh.md`, `website-may-chu.md`. Hai làn chạy song song.
+
+**Chưa làm:** chủ shop duyệt plan 27/12 và dặn chưa bắt đầu. Không phiên nào lấy task ở đây tới khi chủ shop báo.
+
+| Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
+|---|---|---|---|---|---|
+| Màn 1 | Menu, danh sách website, khung | Sonnet | ⬜ Chưa |  |  |
+| Màn 2 | Banner trang chủ | Opus | ⬜ Chưa |  |  |
+| Màn 3 | Bộ phối | Opus | ⬜ Chưa |  |  |
+| Màn 4 | Hãng giao | Sonnet | ⬜ Chưa |  |  |
+| Màn 5 | Nhận đơn | Sonnet | ⬜ Chưa |  |  |
+| Màn 6 | Cài đặt website | Sonnet | ⬜ Chưa |  |  |
+| Màn 7 | Khóa kết nối | Opus | ⬜ Chưa |  |  |
+| Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
+| WS-1 | Bảng website, khóa gắn website, quyền | Opus | ⬜ Chưa |  |  |
+| WS-2 | Banner, bộ phối, hãng giao, nhận đơn theo website | Opus | ⬜ Chưa |  |  |
+| WS-3 | Đơn ghi website | Opus | ⬜ Chưa |  |  |
+| WS-4 | Cài đặt website | Sonnet | ⬜ Chưa |  |  |
+| Màn 9 | Nối API thật | Sonnet | ⬜ Chưa |  | Chạy lệnh chép dữ liệu trên máy chủ: chủ shop OK riêng |
+| Việc 10 | Website chuyển sang lấy dữ liệu từ CRM |  | 🔒 Khóa |  |  |
+| Việc 11 | Website thứ hai, các khối khác |  | 🔒 Khóa |  |  |
