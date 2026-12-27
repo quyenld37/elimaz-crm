@@ -91,7 +91,11 @@ func loginIP(d Deps, r *http.Request) netip.Addr {
 // phạm vi kho, Page khác lúc mở luồng → false (đóng luồng; nối lại là có quyền mới, hoặc 401). Không tính là đang dùng
 // phiên. Database lỗi tạm thì giữ luồng, quá streamErrorGrace thì đóng.
 func streamCheck(d Deps, cookie string, opened identity.AuthUser) func(context.Context) bool {
-	lastOK := time.Now()
+	now := d.Now
+	if now == nil {
+		now = time.Now
+	}
+	lastOK := now()
 	return func(ctx context.Context) bool {
 		ctx, cancel := context.WithTimeout(ctx, streamCheckTimeout)
 		defer cancel()
@@ -100,9 +104,9 @@ func streamCheck(d Deps, cookie string, opened identity.AuthUser) func(context.C
 		case errors.Is(err, identity.ErrNoSession):
 			return false
 		case err != nil:
-			return time.Since(lastOK) < streamErrorGrace
+			return now().Sub(lastOK) < streamErrorGrace
 		}
-		lastOK = time.Now()
+		lastOK = now()
 		return u.SameAccess(opened)
 	}
 }

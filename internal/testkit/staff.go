@@ -78,6 +78,27 @@ func (s *Staff) User(t testing.TB, tenantID uuid.UUID, email, status string) uui
 	return id
 }
 
+// Login đặt tên đăng nhập (kèm dòng định tuyến staff_username) và chuỗi băm mật khẩu cho user (ADR-53). hash rỗng: có tên
+// mà chưa đặt mật khẩu.
+func (s *Staff) Login(t testing.TB, tenantID, userID uuid.UUID, username, hash string) {
+	t.Helper()
+	ctx := t.Context()
+	s.Exec(t, tenantID, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT platform.put_tenant_route('staff_username', $1)", username); err != nil {
+			return fmt.Errorf("ghi tuyến tên đăng nhập: %w", err)
+		}
+		if _, err := tx.Exec(ctx, "UPDATE identity.users SET username = $2 WHERE id = $1", userID, username); err != nil {
+			return fmt.Errorf("đặt tên đăng nhập: %w", err)
+		}
+		if hash == "" {
+			return nil
+		}
+		_, err := tx.Exec(ctx, "INSERT INTO identity.user_credentials (tenant_id, user_id, password_hash) VALUES ($1, $2, $3)",
+			tenantID, userID, hash)
+		return err //nolint:wrapcheck // Exec báo lỗi kèm ngữ cảnh
+	})
+}
+
 // Grant cộng các quyền perms vào quyền riêng của user (identity.staff_access, ADR-50). Phạm vi "warehouse", "page" (scopeID)
 // thêm một kho, một Page vào danh sách được giao và áp cho mọi quyền theo đích của người đó; quyền không có hiệu lực ở
 // phạm vi hẹp đó (keptAt) thì bỏ, như identity.ConvertAccess. Phạm vi "all" không nới danh sách đã có. Vẫn ghi một vai trò

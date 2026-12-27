@@ -18,8 +18,8 @@ import (
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
-// Route công khai chỉ là ba đường health; route "chỉ cần đăng nhập" chỉ là GET /api/v1/me (Task 315), danh mục tỉnh
-// xã, thông tin shop (CD-1), mẫu in đang dùng (CD-3) và nguồn đơn (PQ-1); mọi route khác khai một quyền có trong
+// Route công khai chỉ là ba đường health và login (PQ-7); route "chỉ cần đăng nhập" chỉ là GET /api/v1/me (Task 315), danh
+// mục tỉnh xã, thông tin shop (CD-1), mẫu in đang dùng (CD-3), nguồn đơn (PQ-1), đăng xuất và phiên của mình (PQ-7); mọi route khác khai một quyền có trong
 // identity.Permissions.
 func TestRoutesPublicSetAndPermissions(t *testing.T) {
 	var public, authOnly []string

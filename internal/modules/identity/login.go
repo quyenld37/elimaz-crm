@@ -34,7 +34,8 @@ const (
 	lockWindow    = 15 * time.Minute
 	lockFor       = 15 * time.Minute
 
-	resolveTimeout   = 2 * time.Second
+	resolveTimeout = 2 * time.Second
+	// Hạn mặc định của mỗi transaction lúc đăng nhập và của một lần chờ khóa trong đó.
 	loginTxTimeout   = 300 * time.Millisecond
 	loginLockTimeout = 100 * time.Millisecond
 )
@@ -79,6 +80,8 @@ type AuthenticatorOptions struct {
 	Now     func() time.Time
 	// Wait chờ d hoặc tới khi ctx hủy (chờ mốc trả lời của một lần thất bại).
 	Wait func(ctx context.Context, d time.Duration)
+	// TxTimeout, LockTimeout trống: 300 ms, 100 ms. Test nới ra để máy chậm không làm đỏ ca khác.
+	TxTimeout, LockTimeout time.Duration
 }
 
 // Authenticator là đăng nhập bằng tên và mật khẩu, và phiên đăng nhập (STAFF_AUTH=password). Một tiến trình dùng một bản:
@@ -93,6 +96,12 @@ type Authenticator struct {
 func NewAuthenticator(o AuthenticatorOptions) *Authenticator {
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.TxTimeout <= 0 {
+		o.TxTimeout = loginTxTimeout
+	}
+	if o.LockTimeout <= 0 {
+		o.LockTimeout = loginLockTimeout
 	}
 	if o.Wait == nil {
 		o.Wait = func(ctx context.Context, d time.Duration) {
@@ -289,10 +298,10 @@ func (a *Authenticator) failure(ctx context.Context, err error) {
 
 // tx chạy fn đúng một lần, chờ khóa và cả bước đều có hạn, để lỗi không trượt sang mốc trả lời sau.
 func (a *Authenticator) tx(ctx context.Context, tenantID uuid.UUID, fn func(context.Context, pgx.Tx) error) error {
-	ctx, cancel := context.WithTimeout(ctx, loginTxTimeout)
+	ctx, cancel := context.WithTimeout(ctx, a.TxTimeout)
 	defer cancel()
 	return tenancy.WithTenant(ctx, a.DB, tenantID, func(tx pgx.Tx) error { return fn(ctx, tx) }, //nolint:wrapcheck // fn đã bọc
-		db.TxOptions{LockTimeout: loginLockTimeout, StatementTimeout: loginTxTimeout, Once: true})
+		db.TxOptions{LockTimeout: a.LockTimeout, StatementTimeout: a.TxTimeout, Once: true})
 }
 
 // count: (a) có phải máy quen đang không bị khóa của người này → (b) không thì giữ chỗ theo IP nếu chưa giữ → (c) rồi mới

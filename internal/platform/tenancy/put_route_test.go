@@ -37,14 +37,20 @@ func mustResolve(t *testing.T, s *testkit.Staff, kind, key string, want uuid.UUI
 	}
 }
 
-// PutRoute (M3 carrier_account, M4 fb_page, M5 service_key): ghi tuyến cho tenant trong ngữ cảnh; gọi lại không lỗi,
+// PutRoute (đủ bảy loại hàm nhận; viết lại hàm mà bỏ sót một loại là đỏ ở đây): ghi tuyến cho tenant trong ngữ cảnh; gọi lại không lỗi,
 // một dòng; khóa đã thuộc tenant khác → ErrRouteTaken và giữ dòng cũ.
 func TestPutRoute(t *testing.T) {
 	s := testkit.OpenStaff(t)
 	ctx := t.Context()
 	a, b := s.Tenant(t, "a"), s.Tenant(t, "b")
 	for _, c := range []struct{ kind, key string }{
-		{"fb_page", "123"}, {"service_key", "ab12cd34"}, {"carrier_account", "AbCdEfGh0123456789AbCdEfGh012345"},
+		{"fb_page", "123"},
+		{"service_key", "ab12cd34"},
+		{"carrier_account", "AbCdEfGh0123456789AbCdEfGh012345"},
+		{"fakechat_page", "f1"},
+		{"zalo_oa", "z1"},
+		{"pancake_page", "p1"},
+		{"staff_username", "lan.kho"},
 	} {
 		for range 2 {
 			if err := putAs(ctx, s, a, c.kind, c.key); err != nil {
@@ -62,7 +68,7 @@ func TestPutRoute(t *testing.T) {
 	}
 }
 
-// Ngoài ngữ cảnh tenant, kind ngoài ba loại được phép, khóa rỗng → lỗi (không phải ErrRouteTaken), không ghi gì.
+// Ngoài ngữ cảnh tenant, kind ngoài các loại được phép, khóa rỗng → lỗi (không phải ErrRouteTaken), không ghi gì.
 // crm_app vẫn không INSERT thẳng được vào platform.tenant_routes (như M1).
 func TestPutRouteRejects(t *testing.T) {
 	s := testkit.OpenStaff(t)
