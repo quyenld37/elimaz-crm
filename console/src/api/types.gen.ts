@@ -10190,6 +10190,7 @@ export type AffiliateChangeRequest = {
      * Chỉ có ở attribution đang mở. Người mua đã tới mốc tiền cần xem lại; duyệt là đã xem
      */
     overThreshold?: boolean;
+    buyerTotal?: Money;
     version: number;
 };
 
@@ -10219,6 +10220,7 @@ export type DecideAffiliateChangeRequest = {
      * Từ chối thì bắt buộc, ít nhất 10 ký tự
      */
     note?: string;
+    buyerTotal?: Money;
     version: number;
 };
 

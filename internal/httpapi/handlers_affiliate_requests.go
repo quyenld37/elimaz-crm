@@ -60,6 +60,9 @@ func changeRequestOut(r affiliate.ChangeRequestRow, u identity.AuthUser) gen.Aff
 	}
 	if open && q.Kind == affiliate.RequestAttribution {
 		out.OverThreshold = gen.NewOptBool(r.OverThreshold)
+		if r.BuyerTotal != nil {
+			out.BuyerTotal = gen.NewOptMoney(gen.Money(*r.BuyerTotal))
+		}
 	}
 	return out
 }
@@ -150,7 +153,7 @@ func (h *handler) CreateAffiliateChangeRequest(ctx context.Context, req *gen.Cre
 			if err := need(u, create); err != nil {
 				return affiliate.ChangeRequest{}, err
 			}
-			return w.CreateRequest(ctx, tx, affiliate.RequestInput{ //nolint:wrapcheck // sentinel của affiliate
+			return w.CreateRequest(ctx, tx, affiliate.RequestInput{
 				Kind: kind, AffiliateID: req.AffiliateId, OrderID: optUUID(req.OrderId), AttributionVersion: req.AttributionVersion.Or(0),
 				Amount: int64(req.Amount.Or(0)), Reason: req.Reason, Override: identity.Can(u, "affiliate.attribution.override", nil),
 			}, a, h.now())
@@ -177,8 +180,14 @@ func (h *handler) DecideAffiliateChangeRequest(ctx context.Context, req *gen.Dec
 			if err := need(u, decide); err != nil {
 				return r, err
 			}
-			override := identity.Can(u, "affiliate.attribution.override", nil)
-			return w.DecideRequest(ctx, tx, r.ID, req.Version, approve, req.Note.Or(""), override, a, h.now()) //nolint:wrapcheck // sentinel của affiliate
+			d := affiliate.Decision{
+				Version: req.Version, Approve: approve, Note: req.Note.Or(""),
+				Override: identity.Can(u, "affiliate.attribution.override", nil),
+			}
+			if seen, ok := req.BuyerTotal.Get(); ok {
+				d.BuyerTotal = new(int64(seen))
+			}
+			return w.DecideRequest(ctx, tx, r.ID, d, a, h.now())
 		})
 }
 
@@ -190,7 +199,7 @@ func (h *handler) CancelAffiliateChangeRequest(ctx context.Context, req *gen.Aff
 ) (gen.CancelAffiliateChangeRequestRes, error) {
 	return h.changeRequestWrite(ctx, http.StatusOK, "affiliate.change_request.cancel",
 		func(tx pgx.Tx, _ identity.AuthUser, w affiliate.Writer, a affiliate.Actor) (affiliate.ChangeRequest, error) {
-			return w.CancelRequest(ctx, tx, params.ID, req.Version, a, h.now()) //nolint:wrapcheck // sentinel của affiliate
+			return w.CancelRequest(ctx, tx, params.ID, req.Version, a, h.now())
 		})
 }
 

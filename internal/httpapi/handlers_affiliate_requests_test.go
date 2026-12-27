@@ -67,7 +67,7 @@ func TestChangeRequestAPI_Flow(t *testing.T) {
 	e, ctv, order := newRequestsEnv(t)
 	r := e.ok("đề nghị", e.send(reqProposer, http.MethodPost, requestsURL, attributionBody(ctv, order)), http.StatusCreated)
 	if r["status"] != "open" || r["canDecide"] != false || r["overThreshold"] != false || r["orderId"] != order || r["orderCode"] == nil ||
-		r["affiliateName"] == nil || r["requestedByName"] == nil || r["reason"] != whyPhone || r["amount"] != nil || r["currentAffiliateId"] != nil {
+		r["affiliateName"] == nil || r["requestedByName"] == nil || r["reason"] != whyPhone || r["buyerTotal"] != float64(199000) || r["amount"] != nil || r["currentAffiliateId"] != nil {
 		t.Fatalf("đề nghị: %v", r)
 	}
 	expect(t, "đơn đã có đề nghị", e.send(reqProposer, http.MethodPost, requestsURL, attributionBody(ctv, order)), http.StatusConflict, codeRequestOpen)
@@ -81,8 +81,10 @@ func TestChangeRequestAPI_Flow(t *testing.T) {
 	expect(t, "không quyền quyết", e.send(reqProposer, http.MethodPost, path+"/decide", `{"decision":"approve","version":1}`), http.StatusForbidden, codeForbidden)
 	expect(t, "từ chối không lý do", e.send(reqDecider, http.MethodPost, path+"/decide", `{"decision":"reject","version":1}`), http.StatusUnprocessableEntity, codeInvalidInput)
 	expect(t, "người khác hủy", e.send(reqDecider, http.MethodPost, path+"/cancel", `{"version":1}`), http.StatusForbidden, codeForbidden)
-	got := e.ok("duyệt", e.send(reqDecider, http.MethodPost, path+"/decide", `{"decision":"approve","version":1}`), http.StatusOK)
-	if got["status"] != "approved" || got["decidedByName"] == nil || got["decidedAt"] == nil || got["canDecide"] != false || got["version"] != float64(2) {
+	expect(t, "duyệt không gửi tổng", e.send(reqDecider, http.MethodPost, path+"/decide", `{"decision":"approve","version":1}`), http.StatusUnprocessableEntity, codeInvalidInput)
+	expect(t, "duyệt với tổng cũ", e.send(reqDecider, http.MethodPost, path+"/decide", `{"decision":"approve","version":1,"buyerTotal":198999}`), http.StatusConflict, codeVersionConflict)
+	got := e.ok("duyệt", e.send(reqDecider, http.MethodPost, path+"/decide", `{"decision":"approve","version":1,"buyerTotal":199000}`), http.StatusOK)
+	if got["status"] != "approved" || got["decidedByName"] == nil || got["decidedAt"] == nil || got["canDecide"] != false || got["buyerTotal"] != nil || got["version"] != float64(2) {
 		t.Fatalf("sau khi duyệt: %v", got)
 	}
 	a := e.ok("ghi nhận", e.get(reqOwner, "/api/v1/affiliate-attributions/by-order/"+order), http.StatusOK)
@@ -91,7 +93,7 @@ func TestChangeRequestAPI_Flow(t *testing.T) {
 	}
 
 	r = e.ok("đề nghị cộng", e.send(reqProposer, http.MethodPost, requestsURL, adjustmentBody(ctv, 200000)), http.StatusCreated)
-	if r["amount"] != float64(200000) || r["overThreshold"] != nil || r["orderId"] != nil {
+	if r["amount"] != float64(200000) || r["overThreshold"] != nil || r["buyerTotal"] != nil || r["orderId"] != nil {
 		t.Fatalf("đề nghị cộng: %v", r)
 	}
 	e.wantLedger("chờ duyệt", 0)

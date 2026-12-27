@@ -56,18 +56,23 @@ func (e *flowEnv) propose(in affiliate.RequestInput) affiliate.ChangeRequest {
 	return r
 }
 
-// decide: a quyết đề nghị r, có quyền đổi CTV của đơn đã giao; từ chối thì kèm lý do hợp lệ.
-func (e *flowEnv) decide(r affiliate.ChangeRequest, approve bool, a affiliate.Actor) func(tx pgx.Tx) error {
-	note := ""
-	if !approve {
-		note = rejectReason
-	}
-	return e.decideWith(r, approve, note, true, a)
+// approval là quyết định duyệt r của người có quyền đổi CTV của đơn đã giao, đã thấy tổng tiền người mua là seen.
+func approval(r affiliate.ChangeRequest, seen int64) affiliate.Decision {
+	return affiliate.Decision{Version: r.Version, Approve: true, BuyerTotal: &seen, Override: true}
 }
 
-func (e *flowEnv) decideWith(r affiliate.ChangeRequest, approve bool, note string, override bool, a affiliate.Actor) func(tx pgx.Tx) error {
+// decide: a quyết đề nghị r. Duyệt thì coi như đã thấy tổng tiền lớn hơn mọi ca thử; từ chối thì kèm lý do hợp lệ.
+func (e *flowEnv) decide(r affiliate.ChangeRequest, approve bool, a affiliate.Actor) func(tx pgx.Tx) error {
+	d := affiliate.Decision{Version: r.Version, Note: rejectReason}
+	if approve {
+		d = approval(r, 1_000_000_000)
+	}
+	return e.decideWith(r, d, a)
+}
+
+func (e *flowEnv) decideWith(r affiliate.ChangeRequest, d affiliate.Decision, a affiliate.Actor) func(tx pgx.Tx) error {
 	return func(tx pgx.Tx) error {
-		_, err := e.w.DecideRequest(e.t.Context(), tx, r.ID, r.Version, approve, note, override, a, t0.Add(48*time.Hour))
+		_, err := e.w.DecideRequest(e.t.Context(), tx, r.ID, d, a, t0.Add(48*time.Hour))
 		return err //nolint:wrapcheck // test
 	}
 }
@@ -159,7 +164,9 @@ func TestRequest_AttributionNoMoneyUntilApproved(t *testing.T) {
 		t.Fatalf("danh sách đang mở: %+v", rows)
 	}
 
-	e.refused("đơn đã giao, thiếu quyền ghi đè", affiliate.ErrAttributionLocked, e.decideWith(r, true, "", false, e.sb))
+	noOverride := approval(r, 660_000)
+	noOverride.Override = false
+	e.refused("đơn đã giao, thiếu quyền ghi đè", affiliate.ErrAttributionLocked, e.decideWith(r, noOverride, e.sb))
 	e.noAttribution("sau từ chối", o.ID)
 	e.app(e.decide(r, true, e.sb))
 	e.wantRequest("đã duyệt", r.ID, affiliate.RequestApproved, e.sb.StaffID)
@@ -234,7 +241,7 @@ func TestRequest_RejectKeepsOldAffiliate(t *testing.T) {
 		t.Fatalf("đề nghị thiếu CTV hiện tại: %+v", r)
 	}
 	for _, note := range []string{"", "123456789", "   12345678   "} {
-		e.refusedField("lý do từ chối ngắn", "reason", e.decideWith(r, false, note, true, e.sb))
+		e.refusedField("lý do từ chối ngắn", "reason", e.decideWith(r, affiliate.Decision{Version: r.Version, Note: note}, e.sb))
 	}
 	e.app(e.decide(r, false, e.sb))
 	e.wantRequest("đã từ chối", r.ID, affiliate.RequestRejected, e.sb.StaffID)
@@ -375,6 +382,53 @@ func TestRequest_OverThreshold(t *testing.T) {
 	e.wantMoney("cuối", f.ID, affiliate.Balances{Estimated: 2 * orderCommission}, 0)
 }
 
+// seenTotal là tổng tiền của người mua mà màn duyệt đang hiện ở đề nghị của đơn.
+func (e *flowEnv) seenTotal(orderID uuid.UUID) int64 {
+	e.t.Helper()
+	rows := e.requests(affiliate.RequestFilter{OrderID: &orderID})
+	if len(rows) != 1 || rows[0].BuyerTotal == nil {
+		e.t.Fatalf("đề nghị thiếu tổng của người mua: %+v", rows)
+	}
+	return *rows[0].BuyerTotal
+}
+
+// Người duyệt thấy 660.000đ, trong lúc đó người mua có thêm đơn: phải tải lại, thấy tổng mới rồi mới duyệt được.
+func TestRequest_BuyerTotalGrew(t *testing.T) {
+	t.Parallel()
+	e, f := oneCTV(t)
+	o := e.webOrder(nil, otherPhone, t0)
+	seen := func() int64 { return e.seenTotal(o.ID) }
+	r := e.propose(attribute(o.ID, f.ID, 0))
+	old := seen()
+	e.webOrder(map[string]string{"typedCode": f.Code.String}, otherPhone, t0.Add(-time.Hour))
+	if now := seen(); old != 660_000 || now != 1_320_000 {
+		t.Fatalf("tổng trước %d, sau %d", old, now)
+	}
+	e.refused("duyệt với tổng cũ", affiliate.ErrVersionConflict, e.decideWith(r, approval(r, old), e.sb))
+	e.refused("kém 1 đồng", affiliate.ErrVersionConflict, e.decideWith(r, approval(r, 1_319_999), e.sb))
+	e.refused("Chủ shop, tổng cũ", affiliate.ErrVersionConflict, e.decideWith(r, approval(r, old), asOwner(e.sb)))
+	missing := approval(r, 0)
+	missing.BuyerTotal = nil
+	e.refusedField("không gửi tổng", "buyerTotal", e.decideWith(r, missing, e.sb))
+	e.wantRequest("còn mở", r.ID, affiliate.RequestOpen, uuid.Nil)
+	e.noAttribution("chưa duyệt", o.ID)
+	e.wantMoney("chưa duyệt", f.ID, affiliate.Balances{Estimated: orderCommission}, 0)
+
+	e.app(e.decideWith(r, approval(r, seen()), e.sb))
+	e.wantMoney("đã duyệt", f.ID, affiliate.Balances{Estimated: 2 * orderCommission}, 0)
+	if rows := e.requests(affiliate.RequestFilter{}); rows[0].BuyerTotal != nil || rows[0].OverThreshold {
+		t.Fatalf("đề nghị đã đóng vẫn trả tổng: %+v", rows[0])
+	}
+	noTotal := approval(e.propose(addMoney(f.ID, bonus)), 0)
+	noTotal.BuyerTotal = nil
+	rows := e.requests(affiliate.RequestFilter{Kind: affiliate.RequestAdjustment})
+	if len(rows) != 1 || rows[0].BuyerTotal != nil {
+		t.Fatalf("đề nghị cộng số dư: %+v", rows)
+	}
+	e.app(e.decideWith(rows[0].AffiliateChangeRequest, noTotal, e.sb))
+	e.wantMoney("cộng số dư không cần tổng", f.ID, affiliate.Balances{Estimated: 2 * orderCommission, Approved: bonus}, 2)
+}
+
 // Hai người duyệt cùng lúc: cộng đúng một lần.
 func TestRequest_AdjustOnce(t *testing.T) {
 	t.Parallel()
@@ -492,7 +546,7 @@ func TestRequest_OtherTenant(t *testing.T) {
 		if n, err := affiliate.CountRequests(t.Context(), tx, affiliate.RequestFilter{}); err != nil || n != 0 {
 			t.Errorf("shop khác thấy %d đề nghị, lỗi %v", n, err)
 		}
-		_, err := e.w.DecideRequest(t.Context(), tx, r.ID, 1, true, "", true, affiliate.Actor{TenantID: other, StaffID: uuid.New(), Owner: true}, t0)
+		_, err := e.w.DecideRequest(t.Context(), tx, r.ID, approval(r, 0), affiliate.Actor{TenantID: other, StaffID: uuid.New(), Owner: true}, t0)
 		return err //nolint:wrapcheck // test
 	}); !errors.Is(err, affiliate.ErrNotFound) {
 		t.Fatalf("shop khác duyệt: %v, muốn ErrNotFound", err)

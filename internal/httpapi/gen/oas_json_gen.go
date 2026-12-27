@@ -3257,12 +3257,18 @@ func (s *AffiliateChangeRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.BuyerTotal.Set {
+			e.FieldStart("buyerTotal")
+			s.BuyerTotal.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
 }
 
-var jsonFieldsNameOfAffiliateChangeRequest = [23]string{
+var jsonFieldsNameOfAffiliateChangeRequest = [24]string{
 	0:  "id",
 	1:  "kind",
 	2:  "status",
@@ -3285,7 +3291,8 @@ var jsonFieldsNameOfAffiliateChangeRequest = [23]string{
 	19: "decisionNote",
 	20: "canDecide",
 	21: "overThreshold",
-	22: "version",
+	22: "buyerTotal",
+	23: "version",
 }
 
 // Decode decodes AffiliateChangeRequest from json.
@@ -3533,8 +3540,18 @@ func (s *AffiliateChangeRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"overThreshold\"")
 			}
+		case "buyerTotal":
+			if err := func() error {
+				s.BuyerTotal.Reset()
+				if err := s.BuyerTotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerTotal\"")
+			}
 		case "version":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -3557,7 +3574,7 @@ func (s *AffiliateChangeRequest) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b00101111,
 		0b11110000,
-		0b01010000,
+		0b10010000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -50331,15 +50348,22 @@ func (s *DecideAffiliateChangeRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.BuyerTotal.Set {
+			e.FieldStart("buyerTotal")
+			s.BuyerTotal.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
 }
 
-var jsonFieldsNameOfDecideAffiliateChangeRequest = [3]string{
+var jsonFieldsNameOfDecideAffiliateChangeRequest = [4]string{
 	0: "decision",
 	1: "note",
-	2: "version",
+	2: "buyerTotal",
+	3: "version",
 }
 
 // Decode decodes DecideAffiliateChangeRequest from json.
@@ -50371,8 +50395,18 @@ func (s *DecideAffiliateChangeRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"note\"")
 			}
+		case "buyerTotal":
+			if err := func() error {
+				s.BuyerTotal.Reset()
+				if err := s.BuyerTotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerTotal\"")
+			}
 		case "version":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -50393,7 +50427,7 @@ func (s *DecideAffiliateChangeRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000101,
+		0b00001001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

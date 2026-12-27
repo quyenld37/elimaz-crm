@@ -31233,6 +31233,9 @@ components:
         overThreshold:
           type: boolean
           description: Chỉ có ở attribution đang mở. Người mua đã tới mốc tiền cần xem lại; duyệt là đã xem
+        buyerTotal:
+          description: Chỉ có ở attribution đang mở. Tổng tiền của người mua, tính lúc trả lời; gửi lại số này khi duyệt
+          $ref: "#/components/schemas/Money"
         version:
           type: integer
           format: int64
@@ -31284,6 +31287,11 @@ components:
           type: string
           maxLength: 500
           description: Từ chối thì bắt buộc, ít nhất 10 ký tự
+        buyerTotal:
+          description: >-
+            Tổng tiền của người mua mà người duyệt đã thấy (buyerTotal của đề nghị). Bắt buộc khi approve một attribution; tổng
+            tính lại lớn hơn số này thì trả version_conflict.
+          $ref: "#/components/schemas/Money"
         version:
           type: integer
           format: int64

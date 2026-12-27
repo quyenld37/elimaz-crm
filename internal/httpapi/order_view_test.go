@@ -468,6 +468,57 @@ func TestOrderView_OpenOthersParts(t *testing.T) {
 	}
 }
 
+// Người mua của một đơn: người bị giới hạn kho, hay chỉ mở được đơn nhờ "Chi tiết đơn hàng", không thấy đơn khác ngoài phạm
+// vi (kho khác, người khác tạo); đơn đang xét luôn có; tổng và số đơn vẫn tính đủ.
+func TestOrderView_AttributionBuyer(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	var w2 uuid.UUID
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `INSERT INTO inventory.warehouses (tenant_id, operated_by_seller_id, code, name)
+			VALUES ($1, $2, 'W2', 'Kho phụ') RETURNING id`, e.shop.Tenant, e.shop.Seller).Scan(&w2)
+	})
+	away, others, mine, current := e.order(orderClerk), e.order(orderClerk), e.order(viewSeller), e.order(orderClerk)
+	e.set(away, "warehouse_id", w2)
+	for i, id := range []uuid.UUID{away, others, mine, current} { // cùng người nhận, đơn đang xét mới nhất
+		e.set(id, "created_at", time.Now().Add(time.Duration(i-10)*time.Minute))
+	}
+	e.staff.ExecSQL(t, e.shop.Tenant, `WITH a AS (
+			INSERT INTO affiliate.affiliates (tenant_id, full_name, phone, applied_via)
+			SELECT DISTINCT tenant_id, 'CTV thử', '0900000111', 'staff' FROM ord.orders RETURNING id)
+		INSERT INTO affiliate.affiliate_attributions (tenant_id, seller_id, order_id, affiliate_id, source_type, model, window_days,
+			attributed_at, rule_at, updated_at)
+		SELECT o.tenant_id, o.seller_id, o.id, a.id, 'staff', 'last_click', 7, o.created_at, o.created_at, now() FROM ord.orders AS o, a`)
+	var attribution, awayCode string
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT a.id::text, o.code FROM affiliate.affiliate_attributions AS a, ord.orders AS o
+			WHERE a.order_id = $1 AND o.id = $2`, current, away).Scan(&attribution, &awayCode)
+	})
+	check := func(name string, want ...uuid.UUID) {
+		t.Helper()
+		rec := e.as(viewSeller, http.MethodGet, "/api/v1/affiliate-attributions/buyer/"+attribution, "")
+		b := mustOK(t, name, rec, http.StatusOK)
+		orders, _ := b["orders"].([]any)
+		got := make([]string, 0, len(orders))
+		for _, o := range orders {
+			m, _ := o.(map[string]any)
+			got = append(got, fmt.Sprint(m["orderId"]))
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, idStrings(want...)) || b["orderCount"] != float64(4) || b["total"] != float64(400000) {
+			t.Errorf("%s: %v, muốn các đơn %v, đủ 4 đơn 400000", name, b, idStrings(want...))
+		}
+		if len(want) < 4 && strings.Contains(rec.Body.String(), awayCode) {
+			t.Errorf("%s: lộ mã đơn ở kho khác", name)
+		}
+	}
+	check("không giới hạn", away, others, mine, current)
+	e.staff.ExecSQL(t, e.shop.Tenant, "UPDATE identity.staff_access SET warehouse_ids = ARRAY[$2::uuid] WHERE user_id = $1", e.seller, e.shop.Warehouse)
+	check("giới hạn kho", others, mine, current)
+	e.limit(identity.ViewLimits{OwnOrders: true, OpenOtherOrders: true})
+	check("giới hạn kho, xem được đơn người khác", mine, current)
+}
+
 // Kiểm đơn trùng xét mọi đơn: đơn ngoài phạm vi chỉ có số lượng ở hiddenCount, không có mã; không giới hạn thì đủ đơn,
 // không có hiddenCount.
 func TestOrderView_DuplicateCheck(t *testing.T) {

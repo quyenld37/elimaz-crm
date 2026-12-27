@@ -1331,7 +1331,10 @@ type AffiliateChangeRequest struct {
 	// Chỉ có ở attribution đang mở. Người mua đã tới mốc tiền cần xem lại; duyệt
 	// là đã xem.
 	OverThreshold OptBool `json:"overThreshold"`
-	Version       int64   `json:"version"`
+	// Chỉ có ở attribution đang mở. Tổng tiền của người mua, tính lúc trả lời;
+	// gửi lại số này khi duyệt.
+	BuyerTotal OptMoney `json:"buyerTotal"`
+	Version    int64    `json:"version"`
 }
 
 // GetID returns the value of ID.
@@ -1442,6 +1445,11 @@ func (s *AffiliateChangeRequest) GetCanDecide() bool {
 // GetOverThreshold returns the value of OverThreshold.
 func (s *AffiliateChangeRequest) GetOverThreshold() OptBool {
 	return s.OverThreshold
+}
+
+// GetBuyerTotal returns the value of BuyerTotal.
+func (s *AffiliateChangeRequest) GetBuyerTotal() OptMoney {
+	return s.BuyerTotal
 }
 
 // GetVersion returns the value of Version.
@@ -1557,6 +1565,11 @@ func (s *AffiliateChangeRequest) SetCanDecide(val bool) {
 // SetOverThreshold sets the value of OverThreshold.
 func (s *AffiliateChangeRequest) SetOverThreshold(val OptBool) {
 	s.OverThreshold = val
+}
+
+// SetBuyerTotal sets the value of BuyerTotal.
+func (s *AffiliateChangeRequest) SetBuyerTotal(val OptMoney) {
+	s.BuyerTotal = val
 }
 
 // SetVersion sets the value of Version.
@@ -22614,8 +22627,12 @@ func (*CustomerTagRule) putCustomerTagRuleRes() {}
 type DecideAffiliateChangeRequest struct {
 	Decision DecideAffiliateChangeRequestDecision `json:"decision"`
 	// Từ chối thì bắt buộc, ít nhất 10 ký tự.
-	Note    OptString `json:"note"`
-	Version int64     `json:"version"`
+	Note OptString `json:"note"`
+	// Tổng tiền của người mua mà người duyệt đã thấy (buyerTotal của đề nghị).
+	// Bắt buộc khi approve một attribution; tổng tính lại lớn hơn số này thì trả
+	// version_conflict.
+	BuyerTotal OptMoney `json:"buyerTotal"`
+	Version    int64    `json:"version"`
 }
 
 // GetDecision returns the value of Decision.
@@ -22626,6 +22643,11 @@ func (s *DecideAffiliateChangeRequest) GetDecision() DecideAffiliateChangeReques
 // GetNote returns the value of Note.
 func (s *DecideAffiliateChangeRequest) GetNote() OptString {
 	return s.Note
+}
+
+// GetBuyerTotal returns the value of BuyerTotal.
+func (s *DecideAffiliateChangeRequest) GetBuyerTotal() OptMoney {
+	return s.BuyerTotal
 }
 
 // GetVersion returns the value of Version.
@@ -22641,6 +22663,11 @@ func (s *DecideAffiliateChangeRequest) SetDecision(val DecideAffiliateChangeRequ
 // SetNote sets the value of Note.
 func (s *DecideAffiliateChangeRequest) SetNote(val OptString) {
 	s.Note = val
+}
+
+// SetBuyerTotal sets the value of BuyerTotal.
+func (s *DecideAffiliateChangeRequest) SetBuyerTotal(val OptMoney) {
+	s.BuyerTotal = val
 }
 
 // SetVersion sets the value of Version.

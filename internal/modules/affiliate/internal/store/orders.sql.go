@@ -457,7 +457,7 @@ func (q *Queries) GetAttributionByOrder(ctx context.Context, orderID uuid.UUID) 
 
 const getOrder = `-- name: GetOrder :one
 SELECT id, code, seller_id, customer_id, status, channel, order_type, coalesce(ship_phone, '')::text AS ship_phone,
-       cod_amount, current_shipment_id, created_at, referral_ref, (deleted_at IS NOT NULL)::bool AS deleted
+       cod_amount, current_shipment_id, created_at, referral_ref, (deleted_at IS NOT NULL)::boolean AS deleted
 FROM ord.orders_v
 WHERE id = $1
 `

@@ -46,10 +46,11 @@ type (
 	// ChangeRequest là một đề nghị.
 	ChangeRequest = store.AffiliateChangeRequest
 	// ChangeRequestRow là một đề nghị kèm tên CTV, mã đơn, tên người; OverThreshold: đề nghị gắn CTV đang mở mà người mua đã
-	// tới mốc xem lại (luật 2).
+	// tới mốc xem lại (luật 2). BuyerTotal: tổng tiền của người mua lúc này, chỉ có ở đề nghị gắn CTV đang mở của đơn còn.
 	ChangeRequestRow struct {
 		store.ListChangeRequestsRow
 		OverThreshold bool
+		BuyerTotal    *int64
 	}
 )
 
@@ -322,17 +323,25 @@ func (w Writer) closeRequest(ctx context.Context, tx pgx.Tx, r ChangeRequest, st
 	return out, w.signal(ctx, tx, a.TenantID)
 }
 
-// DecideRequest duyệt hay từ chối (note ≥ 10 ký tự) đề nghị id. Người quyết phải khác người đề nghị → ErrSelfApproval. Duyệt
-// thì kiểm lại từ đầu rồi ghi vào ghi nhận hay sổ trong cùng transaction; override: người duyệt có quyền đổi CTV của đơn đã
-// giao. Bên gọi kiểm quyền theo loại đề nghị.
-func (w Writer) DecideRequest(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, approve bool, note string, override bool,
-	a Actor, now time.Time,
-) (ChangeRequest, error) {
+// Decision là quyết định về một đề nghị. Note: từ chối thì ≥ 10 ký tự. BuyerTotal: tổng tiền của người mua mà người duyệt đã
+// thấy, bắt buộc khi duyệt gắn CTV. Override: người duyệt có quyền đổi CTV của đơn đã giao.
+type Decision struct {
+	Version    int64
+	Approve    bool
+	Note       string
+	BuyerTotal *int64
+	Override   bool
+}
+
+// DecideRequest quyết đề nghị id theo d. Người quyết phải khác người đề nghị → ErrSelfApproval. Duyệt thì kiểm lại từ đầu rồi
+// ghi vào ghi nhận hay sổ trong cùng transaction; tổng của người mua đã lớn hơn số người duyệt thấy → ErrVersionConflict. Bên
+// gọi kiểm quyền theo loại đề nghị.
+func (w Writer) DecideRequest(ctx context.Context, tx pgx.Tx, id uuid.UUID, d Decision, a Actor, now time.Time) (ChangeRequest, error) {
 	atLeast := requestReasonMin
-	if approve {
+	if d.Approve {
 		atLeast = 0
 	}
-	note, err := reviewNote(note, atLeast)
+	note, err := reviewNote(d.Note, atLeast)
 	if err != nil {
 		return ChangeRequest{}, err
 	}
@@ -344,17 +353,19 @@ func (w Writer) DecideRequest(ctx context.Context, tx pgx.Tx, id uuid.UUID, vers
 		return ChangeRequest{}, ErrInvalidTransition
 	case r.RequestedBy == a.StaffID:
 		return ChangeRequest{}, ErrSelfApproval
+	case d.Approve && r.Kind == RequestAttribution && d.BuyerTotal == nil:
+		return ChangeRequest{}, invalid("buyerTotal")
 	}
 	status := RequestRejected
 	apply := func() error {
-		_, err := lockRequest(ctx, store.New(tx), id, version)
+		_, err := lockRequest(ctx, store.New(tx), id, d.Version)
 		return err
 	}
 	switch {
-	case approve && r.Kind == RequestAttribution:
-		status, apply = RequestApproved, func() error { return w.approveAttribution(ctx, tx, r, version, override, a, now) }
-	case approve:
-		status, apply = RequestApproved, func() error { return approveAdjustment(ctx, tx, r, version, a, now) }
+	case d.Approve && r.Kind == RequestAttribution:
+		status, apply = RequestApproved, func() error { return w.approveAttribution(ctx, tx, r, d, a, now) }
+	case d.Approve:
+		status, apply = RequestApproved, func() error { return approveAdjustment(ctx, tx, r, d.Version, a, now) }
 	}
 	if err := apply(); err != nil {
 		return ChangeRequest{}, err
@@ -362,15 +373,15 @@ func (w Writer) DecideRequest(ctx context.Context, tx pgx.Tx, id uuid.UUID, vers
 	return w.closeRequest(ctx, tx, r, status, note, a, now)
 }
 
-func (w Writer) approveAttribution(ctx context.Context, tx pgx.Tx, r ChangeRequest, version int64, override bool, a Actor, now time.Time) error {
-	p, err := assess(ctx, tx, *r.OrderID, r.AffiliateID, override)
+func (w Writer) approveAttribution(ctx context.Context, tx pgx.Tx, r ChangeRequest, d Decision, a Actor, now time.Time) error {
+	p, err := assess(ctx, tx, *r.OrderID, r.AffiliateID, d.Override)
 	if err != nil {
 		return err
 	}
-	if _, err := lockRequest(ctx, store.New(tx), r.ID, version); err != nil {
+	if _, err := lockRequest(ctx, store.New(tx), r.ID, d.Version); err != nil {
 		return err
 	}
-	if p.version() != r.AttributionVersion.Int64 {
+	if p.version() != r.AttributionVersion.Int64 || p.j.total > *d.BuyerTotal {
 		return ErrVersionConflict
 	}
 	return w.attach(ctx, tx, p, r, a, now)
@@ -431,7 +442,9 @@ func ListRequests(ctx context.Context, tx pgx.Tx, f RequestFilter) ([]ChangeRequ
 			if err != nil && !errors.Is(err, ErrNotFound) {
 				return nil, err
 			}
-			x.OverThreshold = err == nil && b.Total >= s.BuyerHoldAmount
+			if err == nil {
+				x.OverThreshold, x.BuyerTotal = b.Total >= s.BuyerHoldAmount, &b.Total
+			}
 		}
 		out = append(out, x)
 	}
@@ -461,8 +474,8 @@ type BuyerOrder struct {
 	SamePhone, SameAddress, Current bool
 }
 
-// Buyer là các đơn mà judge cộng vào tổng của người nhận: Total, OrderCount tính mọi đơn; Orders chỉ có đơn người gọi được
-// xem, mới nhất trước, tối đa buyerPage.
+// Buyer là các đơn mà judge cộng vào tổng của người nhận: Total, OrderCount tính mọi đơn; Orders chỉ có đơn đang xét và đơn
+// trong phạm vi xem của người gọi, mới nhất trước, tối đa buyerPage.
 type Buyer struct {
 	Total, HoldAmount    int64
 	HoldDays, OrderCount int
@@ -508,7 +521,7 @@ func readBuyer(ctx context.Context, tx pgx.Tx, s Settings, orderID, affiliateID 
 	})
 	for _, r := range rows {
 		out.Total += r.Goods
-		if r.Visible && len(out.Orders) < buyerPage {
+		if (r.Visible || r.ID == o.ID) && len(out.Orders) < buyerPage {
 			out.Orders = append(out.Orders, BuyerOrder{
 				ID: r.ID, Code: r.Code, ReviewStatus: r.ReviewStatus, CreatedAt: r.CreatedAt, Amount: r.Goods,
 				SamePhone: r.samePhone, SameAddress: r.sameAddress, Current: r.ID == o.ID,
