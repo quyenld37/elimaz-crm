@@ -3,6 +3,7 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -55,6 +56,9 @@ func TestOrderAPI_OldAddress(t *testing.T) {
 	expect(t, "xã cũ không nhập vào xã mới", e.post("old-bad1", m2Body("new", addr("00160", "26740"), 0, m2Line(v, 1, 0))),
 		http.StatusUnprocessableEntity, "unknown_admin_unit")
 	expect(t, "xã cũ mà chưa có xã mới", e.post("old-bad2", m2Body("new", addr("", "00166"), 0, m2Line(v, 1, 0))),
+		http.StatusBadRequest, "invalid_input")
+	noProvince := strings.Replace(addr("00160", "00166"), `,"provinceCode":"01"`, "", 1)
+	expect(t, "xã cũ mà thiếu tỉnh mới", e.post("old-bad3", m2Body("new", noProvince, 0, m2Line(v, 1, 0))),
 		http.StatusBadRequest, "invalid_input")
 	list := mustOK(t, "listOrders", e.get(confirmSale, "/api/v1/orders"), http.StatusOK)
 	row := list["items"].([]any)[0].(map[string]any) //nolint:forcetypeassert // test

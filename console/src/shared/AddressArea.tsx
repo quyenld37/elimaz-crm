@@ -35,7 +35,7 @@ const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/
 /** Một cấp của danh mục cũ; parent rỗng: chưa chọn cấp trên, undefined: các tỉnh. */
 const useOldUnits = (enabled: boolean, parent?: string) =>
   useQuery({
-    queryKey: queryKey("customer.admin-units", "old", parent ?? ""),
+    queryKey: queryKey("customer.admin-units", "old", parent ?? "tinh"),
     enabled: enabled && parent !== "",
     staleTime: Infinity,
     queryFn: () => unwrap(listOldAdminUnits(parent === undefined ? {} : { query: { parent } })),

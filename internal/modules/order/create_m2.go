@@ -327,7 +327,7 @@ func cleanAddress(in ShipAddress) (*ShipAddress, error) {
 	if !validText(a.Name, maxNameRunes) || !validText(string(a.Line), maxLineRunes) ||
 		!phoneRe.MatchString(string(a.Phone)) || !optText(a.ProvinceCode, maxUnitCodeRunes) ||
 		!optText(a.WardCode, maxUnitCodeRunes) || !optText(a.OldWardCode, maxUnitCodeRunes) ||
-		(a.OldWardCode != "" && a.WardCode == "") {
+		(a.OldWardCode != "" && (a.ProvinceCode == "" || a.WardCode == "")) {
 		return nil, ErrInvalidInput
 	}
 	return &a, nil
