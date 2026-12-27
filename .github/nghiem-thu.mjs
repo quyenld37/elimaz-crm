@@ -114,7 +114,7 @@ const luuDon = async (page) => {
       else { const x = await (await fetch(`${HANG}/admin/parcels/${ma}/advance`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to }) })).json(); dung(x.webhookStatus === 200, `webhook ${JSON.stringify(x).slice(0, 200)}`); }
       await doi(`đơn ${nhan}`, async () => (await layDon(don2.id)).label === nhan);
     }
-    const o = await layDon(don2.id); const mong = o.subtotal - o.discountTotal; dung(o.couponDiscount === 20000 && mong > 0, `đơn: ${o.subtotal}, ${o.discountTotal}, ${o.couponDiscount}`); await moXem(page, T); const ds = await oSo(page, "Doanh số mang về"); if (!GIA) dung(ds.startsWith(`${tien(mong)}đ`), `màn ghi ${ds}, tính tay ${tien(mong)}`); return `tiền hàng ${tien(o.subtotal)} trừ ${tien(o.discountTotal)} = ${ds.split("đ")[0]}, không cộng phí ship`; });
+    const o = await layDon(don2.id); await page.goto(`/don?ky=all&don=${don2.id}`); await hop(page).getByText(`Mã giảm giá ${o.couponCode}`).first().waitFor(); const mong = o.subtotal - o.discountTotal; dung(o.couponDiscount === 20000 && mong > 0, `đơn: ${o.subtotal}, ${o.discountTotal}, ${o.couponDiscount}`); await moXem(page, T); const ds = await oSo(page, "Doanh số mang về"); if (!GIA) dung(ds.startsWith(`${tien(mong)}đ`), `màn ghi ${ds}, tính tay ${tien(mong)}`); return `tiền hàng ${tien(o.subtotal)} trừ ${tien(o.discountTotal)} = ${ds.split("đ")[0]}, không cộng phí ship`; });
   await buoc("Hai người cùng sửa: người sau bị chặn, có nút tải bản mới", async () => {
     await tim(page, LE); await thaoTac(page, LE, "Sửa"); await page.locator("#km-ten").waitFor(); const p2 = await page.context().newPage(); await tim(p2, LE); await thaoTac(p2, LE, "Sửa"); await p2.locator("#km-so-lan").fill("5"); await luu(p2); await p2.getByText(`Đã lưu ${LE}`).first().waitFor(); await p2.close();
     await page.locator("#km-ten").fill(`${LE} X`); await luu(page); await hop(page).getByRole("button", { name: "Bỏ phần đang sửa, tải bản mới" }).click(); await page.waitForFunction(() => document.querySelector("#km-so-lan")?.value === "5"); }, /^409 PATCH/);
@@ -130,7 +130,7 @@ for (const [local, ten] of GIA ? [] : [["manager", "Quản lý"], ["sale", "Bán
 }
 // Xếp hai tài khoản thử vào hai nhóm được tích sẵn quyền Coupon.
 if (!GIA) {
-  const c = await mo(chromium, "chu", { viewport: { width: 1512, height: 900 } }); await c.page.goto("/ma-giam-gia"); const ds = await c.api("/api/v1/identity/staff"); const nguoi = ds.items ?? ds;
+  const c = await mo(chromium, "chu", { viewport: { width: 1512, height: 900 } }); await c.page.goto("/ma-giam-gia"); const ds = await c.api("/api/v1/identity/users"); const nguoi = ds.items ?? ds;
   for (const [local, roleKey] of [["warehouse", "controller"], ["accountant", "cs_lead"]]) { const u = nguoi.find((x) => x.email === `${local}@thu.elimaz.invalid`); const ma = await c.page.evaluate(async ([id, b]) => { const r = await fetch(`/api/v1/identity/staff/${id}/access`, { method: "PUT", headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify(b) }); return `${r.status} ${r.ok ? "" : await r.text()}`; }, [u.id, { roleKey, warehouseIds: null, version: u.version }]); console.log(`xếp ${local} vào ${roleKey}: ${ma}`); }
   await c.browser.close();
   for (const [local, ten, ma] of [["warehouse", "Kiểm soát viên", "KS"], ["accountant", "Trưởng nhóm CSKH", "TN"]]) {
