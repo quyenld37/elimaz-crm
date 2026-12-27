@@ -10,12 +10,12 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Đơn hàng | 6/6 | Phần A chốt 23/12; còn lại ⬜ | 8/13 | 0/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
 | Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
-| Phân quyền | 7/7 | ✅ Chốt 26/12 | 3/8 | ⬜ Chưa |
+| Phân quyền | 7/7 | ✅ Chốt 26/12 | 4/8 | ⬜ Chưa |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ⬜ Chưa | 3/3 | ✅ Đã nối 25/12, chưa bấm màn với máy chủ thật |
 | Hộp chat | 6/8 | ⬜ Chưa | 0/5 | ⬜ Chưa |
 | CTV | 5/7 | ⬜ Chưa | 5/5 | ⬜ Chưa |
-| **Cả tám** | **44/48** | | **31/46** | |
+| **Cả tám** | **44/48** | | **32/46** | |
 
 Live, Sổ kế toán, Tiền COD, Website, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -137,10 +137,10 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 | PQ-1 | Tách khóa: Đơn hàng, Khách hàng, Báo cáo | Opus | ✅ Đã pass | 25/12 | Pull request 88 đã gộp (`91bcb7c1`): 14 khóa mới gồm quyền sửa giá bán; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
 | PQ-2 | Tách khóa: Sản phẩm, Kho hàng, Cài đặt | Opus | ✅ Đã pass | 25/12 | Pull request 133 đã gộp (`ddbd59b3`): 24 khóa mới; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa xem e2e trên main |
 | PQ-3 | Mỗi người một nhóm, 14 nhóm mẫu | Opus | ✅ Đã pass | 26/12 | Pull request 142 đã gộp (`4aff5afb`): migration 0833; CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa chạy thử đường lui (ADR-50), phải làm trước deploy |
-| PQ-4 | API bảng tích, quyền riêng | Opus | 🔄 Đang làm | 26/12 | Pull request 155: reviewer ĐẠT, đang sửa CI |
+| PQ-4 | API bảng tích, quyền riêng | Opus | ✅ Đã pass | 27/12 | Pull request 155 đã gộp (`7110a18a`): CI xanh, 8/8 phần test; reviewer ĐẠT. Kế toán tích sẵn "Danh sách đơn đặt hàng" |
 | PQ-5 | Giới hạn xem đơn | Opus | ⬜ Chưa |  | Chờ hai nhánh Đơn hàng (mở lại đơn, đơn trả) gộp vì sửa cùng tệp |
 | PQ-6 | Che SĐT | Opus | ⬜ Chưa |  |  |
-| PQ-7 | Mật khẩu, phiên đăng nhập | Opus | 🔄 Đang làm | 26/12 | Nhánh `feat/pq-7-mat-khau-phien-2612`: viết ADR trước, soát rồi mới viết mã |
+| PQ-7 | Mật khẩu, phiên đăng nhập | Opus | 🔄 Đang làm | 27/12 | Nhánh `feat/pq-7-mat-khau-phien-2612`: ADR-0053 đã soát hai lượt, đang viết mã |
 | PQ-8 | Tạo tài khoản, chuyển cách đăng nhập | Opus | ⬜ Chưa |  |  |
 | Màn 8 | Nối API thật, chạy thử | Sonnet | ⬜ Chưa |  |  |
 
