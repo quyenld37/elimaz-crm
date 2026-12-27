@@ -28046,10 +28046,9 @@ components:
           description: delivered trừ discount
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
+        # Phí trả hàng của phiếu khách trả kho nhận trong kỳ; nhận thiếu món thì tính theo phần đã về
         returnFee:
-          description: 'Phí trả hàng của phiếu khách trả kho nhận trong kỳ; nhận thiếu món thì tính theo phần đã về'
-          allOf:
-            - $ref: "#/components/schemas/Money"
+          $ref: "#/components/schemas/Money"
         cost:
           description: Giá vốn lúc giao của các dòng có Giá vốn
           allOf:

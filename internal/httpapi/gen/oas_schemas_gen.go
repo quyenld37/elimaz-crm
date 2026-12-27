@@ -61069,10 +61069,8 @@ type SalesRevenueRow struct {
 	Delivered SignedMoney `json:"delivered"`
 	Discount  SignedMoney `json:"discount"`
 	// Delivered trừ discount.
-	Revenue SignedMoney `json:"revenue"`
-	// Phí trả hàng của phiếu khách trả kho nhận trong kỳ; nhận thiếu món thì tính
-	// theo phần đã về.
-	ReturnFee Money `json:"returnFee"`
+	Revenue   SignedMoney `json:"revenue"`
+	ReturnFee Money       `json:"returnFee"`
 	// Giá vốn lúc giao của các dòng có Giá vốn.
 	Cost OptSignedMoney `json:"cost"`
 	// Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu
