@@ -759,6 +759,7 @@ export type Order = {
     items: Array<OrderItem>;
     version?: number;
     label?: OrderLabel;
+    labelBefore?: OrderLabel;
     pendingReason?: PendingReason;
     warnings?: Array<OrderWarning>;
     customer?: OrderCustomer;

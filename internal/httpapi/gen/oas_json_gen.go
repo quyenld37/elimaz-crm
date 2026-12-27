@@ -79914,6 +79914,12 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.LabelBefore.Set {
+			e.FieldStart("labelBefore")
+			s.LabelBefore.Encode(e)
+		}
+	}
+	{
 		if s.PendingReason.Set {
 			e.FieldStart("pendingReason")
 			s.PendingReason.Encode(e)
@@ -80133,7 +80139,7 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrder = [52]string{
+var jsonFieldsNameOfOrder = [53]string{
 	0:  "kind",
 	1:  "sourceOrderId",
 	2:  "sourceOrderCode",
@@ -80151,41 +80157,42 @@ var jsonFieldsNameOfOrder = [52]string{
 	14: "items",
 	15: "version",
 	16: "label",
-	17: "pendingReason",
-	18: "warnings",
-	19: "customer",
-	20: "shipAddress",
-	21: "addressComplete",
-	22: "suggestedAddress",
-	23: "warehouseId",
-	24: "channel",
-	25: "trafficSourceId",
-	26: "externalRef",
-	27: "webShipping",
-	28: "carrierNote",
-	29: "careBy",
-	30: "createdBy",
-	31: "orderType",
-	32: "packingStatus",
-	33: "paymentStatus",
-	34: "lineDiscountTotal",
-	35: "orderDiscount",
-	36: "couponDiscount",
-	37: "discountTotal",
-	38: "prepaidTotal",
-	39: "couponCode",
-	40: "currentShipmentId",
-	41: "draftExpiresAt",
-	42: "confirmedAt",
-	43: "cancelledAt",
-	44: "cancelReason",
-	45: "cancelNote",
-	46: "cancelledViaCarrier",
-	47: "cancelKind",
-	48: "duplicateSuspect",
-	49: "editScope",
-	50: "replacedReturnId",
-	51: "returns",
+	17: "labelBefore",
+	18: "pendingReason",
+	19: "warnings",
+	20: "customer",
+	21: "shipAddress",
+	22: "addressComplete",
+	23: "suggestedAddress",
+	24: "warehouseId",
+	25: "channel",
+	26: "trafficSourceId",
+	27: "externalRef",
+	28: "webShipping",
+	29: "carrierNote",
+	30: "careBy",
+	31: "createdBy",
+	32: "orderType",
+	33: "packingStatus",
+	34: "paymentStatus",
+	35: "lineDiscountTotal",
+	36: "orderDiscount",
+	37: "couponDiscount",
+	38: "discountTotal",
+	39: "prepaidTotal",
+	40: "couponCode",
+	41: "currentShipmentId",
+	42: "draftExpiresAt",
+	43: "confirmedAt",
+	44: "cancelledAt",
+	45: "cancelReason",
+	46: "cancelNote",
+	47: "cancelledViaCarrier",
+	48: "cancelKind",
+	49: "duplicateSuspect",
+	50: "editScope",
+	51: "replacedReturnId",
+	52: "returns",
 }
 
 // Decode decodes Order from json.
@@ -80389,6 +80396,16 @@ func (s *Order) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"label\"")
+			}
+		case "labelBefore":
+			if err := func() error {
+				s.LabelBefore.Reset()
+				if err := s.LabelBefore.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"labelBefore\"")
 			}
 		case "pendingReason":
 			if err := func() error {

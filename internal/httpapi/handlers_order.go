@@ -379,10 +379,11 @@ func labeledDetail(ctx context.Context, tx pgx.Tx, seller, id uuid.UUID) (order.
 	if err != nil {
 		return d, err //nolint:wrapcheck // queries đã bọc
 	}
-	d.Label = orderview.Label(orderview.Axes{
+	axes := orderview.Axes{
 		Status: d.Status, PendingReason: d.PendingReason, PackingStatus: d.PackingStatus, OrderType: d.OrderType,
 		ShipmentStatus: ship,
-	})
+	}
+	d.Label, d.LabelBefore = orderview.Label(axes), orderview.LabelBefore(axes)
 	return d, nil
 }
 
