@@ -22367,13 +22367,28 @@ components:
     RequestShippingQuotesRequest:
       type: object
       additionalProperties: false
-      description: Mọi trường tùy chọn; bỏ trống carrierAccountIds = mọi tài khoản active báo phí được của kho đơn
+      description: Mọi trường tùy chọn; bỏ trống carrierAccountIds = mọi tài khoản active báo phí được của kho đơn. Cân nặng, kích thước, tùy chọn phải đúng số sẽ gửi ở tạo vận đơn, khác thì 409 quote_stale
       properties:
         weightGrams:
           type: integer
           format: int32
           minimum: 1
           maximum: 1000000
+        lengthCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        widthCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        heightCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
         declaredValue:
           $ref: "#/components/schemas/Money"
         options:

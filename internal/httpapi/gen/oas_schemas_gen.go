@@ -57017,10 +57017,14 @@ func (s *RequestAddressChangeRequest) SetNote(val OptString) {
 }
 
 // Mọi trường tùy chọn; bỏ trống carrierAccountIds = mọi tài khoản active báo phí
-// được của kho đơn.
+// được của kho đơn. Cân nặng, kích thước, tùy chọn phải đúng số sẽ gửi ở
+// tạo vận đơn, khác thì 409 quote_stale.
 // Ref: #/components/schemas/RequestShippingQuotesRequest
 type RequestShippingQuotesRequest struct {
 	WeightGrams       OptInt32          `json:"weightGrams"`
+	LengthCm          OptInt32          `json:"lengthCm"`
+	WidthCm           OptInt32          `json:"widthCm"`
+	HeightCm          OptInt32          `json:"heightCm"`
 	DeclaredValue     OptMoney          `json:"declaredValue"`
 	Options           OptCarrierOptions `json:"options"`
 	CarrierAccountIds []uuid.UUID       `json:"carrierAccountIds"`
@@ -57029,6 +57033,21 @@ type RequestShippingQuotesRequest struct {
 // GetWeightGrams returns the value of WeightGrams.
 func (s *RequestShippingQuotesRequest) GetWeightGrams() OptInt32 {
 	return s.WeightGrams
+}
+
+// GetLengthCm returns the value of LengthCm.
+func (s *RequestShippingQuotesRequest) GetLengthCm() OptInt32 {
+	return s.LengthCm
+}
+
+// GetWidthCm returns the value of WidthCm.
+func (s *RequestShippingQuotesRequest) GetWidthCm() OptInt32 {
+	return s.WidthCm
+}
+
+// GetHeightCm returns the value of HeightCm.
+func (s *RequestShippingQuotesRequest) GetHeightCm() OptInt32 {
+	return s.HeightCm
 }
 
 // GetDeclaredValue returns the value of DeclaredValue.
@@ -57049,6 +57068,21 @@ func (s *RequestShippingQuotesRequest) GetCarrierAccountIds() []uuid.UUID {
 // SetWeightGrams sets the value of WeightGrams.
 func (s *RequestShippingQuotesRequest) SetWeightGrams(val OptInt32) {
 	s.WeightGrams = val
+}
+
+// SetLengthCm sets the value of LengthCm.
+func (s *RequestShippingQuotesRequest) SetLengthCm(val OptInt32) {
+	s.LengthCm = val
+}
+
+// SetWidthCm sets the value of WidthCm.
+func (s *RequestShippingQuotesRequest) SetWidthCm(val OptInt32) {
+	s.WidthCm = val
+}
+
+// SetHeightCm sets the value of HeightCm.
+func (s *RequestShippingQuotesRequest) SetHeightCm(val OptInt32) {
+	s.HeightCm = val
 }
 
 // SetDeclaredValue sets the value of DeclaredValue.
