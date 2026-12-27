@@ -43,7 +43,7 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 
 | # | Module | Plan duyệt | Plan kỹ thuật | Dựng màn giả | Chủ shop chốt màn | Máy chủ bổ sung | Nối API, chạy thử | Gộp vào main |
 |---|---|---|---|---|---|---|---|---|
-| 1 | Đơn hàng | xong 23/12 | xong 25/12 (`ky-thuat/don-hang-man-hinh.md`, `don-hang-may-chu.md`: đủ PR 1–13 và nối API) | xong 24/12: 6 việc của plan màn hình | Phần A chốt 23/12; phần còn lại chưa | PR 1–10, 12, 13 xong; PR 11 (SPX) dừng, chờ gọi API SPX thật | xong 27/12; chạy trọn luồng với máy chủ thật 27/12 đạt 25/25 bước, hãng giả | màn hình: #11, #18; máy chủ PR 1–4: #13, PR 5: #40, PR 7: #82, PR 8: #84, PR 10: #103, PR 9: #154, PR 13: #156, PR 6: #157, PR 12: #175; nối API: #151, #SONOI |
+| 1 | Đơn hàng | xong 23/12 | xong 25/12 (`ky-thuat/don-hang-man-hinh.md`, `don-hang-may-chu.md`: đủ PR 1–13 và nối API) | xong 24/12: 6 việc của plan màn hình | Phần A chốt 23/12; phần còn lại chưa | PR 1–10, 12, 13 xong; PR 11 (SPX) dừng, chờ gọi API SPX thật | xong 27/12; chạy trọn luồng với máy chủ thật 27/12 đạt 25/25 bước, hãng giả | màn hình: #11, #18; máy chủ PR 1–4: #13, PR 5: #40, PR 7: #82, PR 8: #84, PR 10: #103, PR 9: #154, PR 13: #156, PR 6: #157, PR 12: #175; nối API: #151, #189 |
 | 2 | Sản phẩm | xong 24/12 | xong (PR #15) | xong 25/12: 8/8 | chốt 25/12 | xong 25/12: SP-1 đến SP-5 (PR #23, #34, #47, #20, #17) | nối API xong 25/12 (dữ liệu giả); chưa chạy thử máy chủ thật | xong 25/12 (PR #104) |
 | 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
