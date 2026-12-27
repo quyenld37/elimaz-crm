@@ -7,8 +7,6 @@ import { localPhone, type ShopProfile } from "../shopProfile";
 import { barcodeSvg } from "./code128";
 import type { Values } from "./printTemplates";
 
-/** Mã in trên phiếu gửi của SPX: API chưa có, thiếu thì để trống. */
-export type LabelShipment = Shipment & { sortCode?: string; returnSortCode?: string; zoneCode?: string };
 /** Phiếu trả đủ để in; tên khách, tên món là phần API chưa có. */
 export type PrintableReturn = Pick<Return, "code" | "createdAt" | "refundAmount" | "reason"> & {
   orderCode?: string;
@@ -27,7 +25,7 @@ const shopOf = (s: ShopProfile): Values => ({
   diaChiShop: s.address,
 });
 
-export function orderValues(o: Order, s: LabelShipment | undefined, shop: ShopProfile): Values {
+export function orderValues(o: Order, s: Shipment | undefined, shop: ShopProfile): Values {
   const a = o.shipAddress;
   const code = s?.trackingCode ?? "";
   const options = s?.options;

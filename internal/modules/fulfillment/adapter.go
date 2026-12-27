@@ -62,6 +62,7 @@ type CreateResult struct {
 	TrackingCode string
 	Fee          int64
 	FeeKnown     bool
+	Sort         SortCodes
 }
 
 // LookupResult là kết quả tra vận đơn theo mã của CRM. Inconclusive = true: hãng không trả lời chắc chắn (không được

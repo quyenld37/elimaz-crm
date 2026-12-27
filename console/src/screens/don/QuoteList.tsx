@@ -1,9 +1,10 @@
 // Bảng giá SPX của một đơn: tự hỏi khi mở, đổi khối lượng hay tùy chọn thì bấm Tính lại phí, hết hạn thì tự hỏi lại.
 import { useEffect, useEffectEvent, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Link } from "react-router";
-import { requestShippingQuotes, type Order, type ShippingQuote } from "../../api";
-import { unwrap } from "../../app/errors";
+import { requestDraftShippingQuotes, requestShippingQuotes, type Order, type ShippingQuote } from "../../api";
+import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -11,7 +12,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
-import { Money, formatCount } from "../../shared/khung";
+import { Money, formatCount, useDebounced } from "../../shared/khung";
 import { toParams, type Params } from "../shipping/parcelRules";
 import {
   buildRows,
@@ -22,6 +23,7 @@ import {
   resolvePick,
   type PickRow,
 } from "../shipping/quoteRules";
+import { queryKey } from "../../app/queryClient";
 import { useNowUntil, useQuotes } from "../shipping/useShipment";
 import { parcelForm, serviceProblem, sizeOf, type ParcelDraft, type ParcelSize } from "./parcelDraft";
 
@@ -90,6 +92,67 @@ export function useQuoteBoard(order: Order, parcel: ParcelDraft, onPick: (key: s
   };
 }
 export type QuoteBoard = ReturnType<typeof useQuoteBoard>;
+
+/** Đơn đang nhập, đủ để hỏi giá: nơi nhận, số món và tiền. */
+export interface DraftOrder {
+  provinceCode: string;
+  wardCode: string;
+  itemCount: number;
+  subtotal: number;
+  discountTotal: number;
+  codAmount: number;
+}
+
+/** Bảng giá của đơn chưa lưu: tự hỏi lại khi nơi nhận, món hay gói hàng đổi và đã đứng yên. Giá này để xem và chọn dịch vụ;
+ * gửi hãng thì so phí lại trên đơn đã lưu. */
+function useDraftBoard(o: DraftOrder, parcel: ParcelDraft, onPick: (key: string) => void): QuoteBoard {
+  const params = toParams(parcelForm(o, parcel));
+  const size = sizeOf(parcel);
+  const invalid = params === null || size === null;
+  const body = {
+    provinceCode: o.provinceCode,
+    wardCode: o.wardCode,
+    itemCount: o.itemCount,
+    codAmount: o.codAmount,
+    ...params,
+    ...size,
+  };
+  const key = JSON.stringify(body);
+  const settled = useDebounced(key, 600);
+  const stale = key !== settled;
+  const quotes = useQuery({
+    queryKey: queryKey("shipping.draft-quotes", settled),
+    enabled: !stale && !invalid,
+    staleTime: Infinity,
+    retry: false,
+    // Hết hạn giá thì hỏi lại; hãng đang lỗi thì chờ nhân viên bấm Tính lại phí.
+    refetchInterval: (q) => {
+      const until = (q.state.data?.items ?? []).flatMap((x) => x.validUntil ?? []).sort()[0];
+      return until === undefined ? false : Math.max(Date.parse(until) - Date.now(), 60_000);
+    },
+    // Chỉ chạy khi nội dung đã đứng yên, lúc đó `body` đúng là nội dung của khóa.
+    queryFn: () => unwrap(requestDraftShippingQuotes({ body })),
+  });
+  const rows = buildRows(quotes.isError ? [] : (quotes.data?.items ?? []), []);
+  const pick = resolvePick(rows, parcel.pick === "" ? null : parcel.pick);
+  const loading = !invalid && (stale || quotes.isFetching);
+  return {
+    rows,
+    pick,
+    onPick,
+    problem: pick?.kind === "quote" ? serviceProblem(pick.q.service, o.codAmount, parcel) : null,
+    loading,
+    stale: false,
+    expired: false,
+    invalid,
+    message: quotes.isError && !loading ? errorMessage(quotes.error) : null,
+    done: quotes.isSuccess && !loading,
+    recalc: async () => {
+      await quotes.refetch();
+    },
+    ready: !invalid && !loading && pick !== null && isPriced(pick) ? { quote: pick.q, params, size } : null,
+  };
+}
 export interface ReadyQuote {
   quote: ShippingQuote & { feeTotal: number };
   params: Params;
@@ -213,11 +276,33 @@ export function QuoteList({
   onPick: (key: string) => void;
   onFee: (fee: number | null) => void;
 }) {
-  const b = useQuoteBoard(order, parcel, onPick);
+  return <FeeTable b={useQuoteBoard(order, parcel, onPick)} onFee={onFee} />;
+}
+
+/** Bảng giá ở form Thêm đơn, đơn chưa lưu. */
+export function DraftQuoteList({
+  order,
+  parcel,
+  onPick,
+  onFee,
+}: {
+  order: DraftOrder;
+  parcel: ParcelDraft;
+  onPick: (key: string) => void;
+  onFee: (fee: number | null) => void;
+}) {
+  return <FeeTable b={useDraftBoard(order, parcel, onPick)} onFee={onFee} />;
+}
+
+function FeeTable({ b, onFee }: { b: QuoteBoard; onFee: (fee: number | null) => void }) {
   const fee = b.ready?.quote.feeTotal ?? null;
   const tell = useEffectEvent(onFee);
   useEffect(() => {
     tell(fee);
+    // Bảng giá đóng lại (đơn hết món, bỏ xã): phí cũ không còn dùng được.
+    return () => {
+      tell(null);
+    };
   }, [fee]);
   return <QuoteTable b={b} />;
 }
