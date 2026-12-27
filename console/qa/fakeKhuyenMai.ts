@@ -208,10 +208,11 @@ const wasUsed = (p: Prog) => p.codes.some((c) => c.used > 0) || usesOf(p).length
 const detail = (p: Prog): Obj => ({
   program: view(p),
   ...(p.maxUses === null ? {} : { remainingUses: left(p) }),
+  // Như máy chủ thật (queries.DeliveredGoods): tiền hàng sau giảm, không cộng phí ship.
   revenue: sum(
     usesOf(p)
       .filter((u) => u.releasedAt === undefined && u.delivered())
-      .map((u) => num(u.order.grandTotal)),
+      .map((u) => num(u.order.grandTotal) - num(u.order.shippingFee)),
   ),
   lockedAfterUse: wasUsed(p),
 });
