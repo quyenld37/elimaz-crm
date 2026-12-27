@@ -1,5 +1,5 @@
 // Nhân viên giả của tab Nhân viên (hồ sơ "thuong" của dev:gia): 26 người, tên bịa. Danh sách, nhóm và kho, khóa, quyền
-// riêng trả đúng dạng và mã lỗi của máy chủ; tạo tài khoản, đặt lại mật khẩu theo plan PQ-8 (máy chủ chưa có).
+// riêng trả đúng dạng và mã lỗi của máy chủ; tạo tài khoản, đặt lại mật khẩu theo plan PQ-8.
 import type { SetStaffAccessRequest, StaffBasic, StaffMember, StaffPermissions } from "../src/api/index.ts";
 import type { NewStaff } from "../src/screens/staff/staffFormRules.ts";
 import { donGia, type Viewer } from "./fakeDon.ts";

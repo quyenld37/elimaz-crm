@@ -446,6 +446,9 @@ export function OrderForm({
           customer.kind === "existing" ? keptPhone : undefined,
         );
   if (order === undefined && !narrow && errors.line !== undefined) errors.line = "Bạn chưa nhập địa chỉ khách hàng";
+  // Khách có nhiều số đang che thì ô để trống: người không được xem SĐT phải hỏi khách đủ số.
+  if (errors.phone !== undefined && address.phone === "" && customer.kind === "existing" && !can("customer.phone.read"))
+    errors.phone = "Gõ đủ số điện thoại của khách";
   const badSize = sizeOf(parcel) === null;
   const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
   const blocked =
