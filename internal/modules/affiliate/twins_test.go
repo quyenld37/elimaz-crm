@@ -241,7 +241,7 @@ func TestCheckCommissionPaid(t *testing.T) {
 	o := e.onlyOrder(f.ID)
 	check := func(label string, want int64) {
 		t.Helper()
-		err := e.try(func(tx pgx.Tx) error { return affiliate.CheckCommissionPaid(t.Context(), tx, o.ID) }) //nolint:wrapcheck // test
+		err := e.try(func(tx pgx.Tx) error { return affiliate.CheckCommissionPaid(t.Context(), tx, o.ID) })
 		var got int64
 		if paid, ok := errors.AsType[*affiliate.CommissionPaidError](err); ok {
 			got = paid.Amount
