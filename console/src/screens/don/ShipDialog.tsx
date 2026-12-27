@@ -1,5 +1,6 @@
 // Hộp hỏi lại trước khi gửi hãng nhiều đơn: bảng từng đơn (khách, tiền thu, phí SPX), tổng, rồi kết quả từng đơn. Đơn nào
 // chưa gửi được thì nói lý do ngay dưới dòng và có nút Sửa đơn.
+import type { OrderListItem } from "../../api";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Printer, TriangleAlert, Truck } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +11,6 @@ import { cn } from "cn";
 import { Money, Popup, PopupFooter, formatCount } from "../../shared/khung";
 import { areaText } from "./listRules";
 import { ORDER_TOPIC } from "./orderData";
-import type { OrderRow } from "./pendingApi";
 import { useShipSend } from "./useShipSend";
 
 const COLS = "sm:grid sm:grid-cols-[8rem_minmax(0,1fr)_7rem_7rem] sm:items-center sm:gap-4";
@@ -21,7 +21,7 @@ export function ShipDialog({
   onFix,
   onClose,
 }: {
-  rows: readonly OrderRow[];
+  rows: readonly OrderListItem[];
   onPrint: (ids: readonly string[]) => void;
   /** Mở đơn ở form sửa. */
   onFix: (id: string) => void;

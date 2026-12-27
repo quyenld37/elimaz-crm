@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { PackageCheck } from "lucide-react";
 import { toast } from "sonner";
-import { receiveReturn, type Order, type ReceiveReturnRequest } from "../../api";
+import { receiveReturn, type Order, type ReceiveReturnRequest, type Return } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -27,7 +27,6 @@ import {
 } from "../../shared/khung";
 import { TEXT_CONFLICT, failToast } from "./orderActions";
 import { ORDER_TOPIC, useReturn } from "./orderData";
-import type { ReturnRow } from "./pendingApi";
 import {
   EMPTY_SPLIT,
   QTY_KEYS,
@@ -75,7 +74,7 @@ function Load({ o, returnId, onClose }: { o: Order; returnId: string; onClose: (
   );
 }
 
-function Body({ o, ret, onClose }: { o: Order; ret: ReturnRow; onClose: () => void }) {
+function Body({ o, ret, onClose }: { o: Order; ret: Return; onClose: () => void }) {
   const qc = useQueryClient();
   const { can } = usePerms();
   // Đa số hàng về còn tốt: điền sẵn tốt = đủ số, chỉ sửa món hỏng hoặc thiếu.

@@ -4,7 +4,15 @@ import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { createReturn, getReturn, receiveReturn, type Order, type ReceiveReturnRequest, type Return } from "../../api";
+import {
+  createReturn,
+  getReturn,
+  receiveReturn,
+  type Order,
+  type ReceiveReturnRequest,
+  type Return,
+  type CreateReturnRequest,
+} from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -34,7 +42,6 @@ import {
   usePerms,
 } from "../../shared/khung";
 import { ORDER_TOPIC, entityMeta } from "./orderData";
-import type { NewReturn } from "./pendingApi";
 import { parseQty } from "./receiveRules";
 import { PayMethodPick, usePayRefund, type PayMethod } from "./refund";
 import { failToast } from "./orderActions";
@@ -139,7 +146,7 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pay = usePayRefund();
-  const create = useWriteAction((key, body: NewReturn) =>
+  const create = useWriteAction((key, body: CreateReturnRequest) =>
     unwrap(createReturn({ path: { id: o.id }, body, headers: { "Idempotency-Key": key } })),
   );
   const receive = useWriteAction((key, b: { id: string; body: ReceiveReturnRequest }) =>

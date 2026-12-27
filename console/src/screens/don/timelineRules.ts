@@ -79,6 +79,7 @@ function rowOf(t: TimelineItem, before: string | undefined, manyShipments: boole
       detail: kind === "" ? null : kind,
     };
   }
+  if (t.kind === "claim") return { action: "Nhận đơn", change: null, detail: null };
   if (t.kind === "payment") {
     return { action: "Thu tiền", change: formatMoney(Number(s.amount ?? 0)), detail: null };
   }

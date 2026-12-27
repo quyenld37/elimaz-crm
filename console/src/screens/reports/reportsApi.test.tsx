@@ -2,8 +2,7 @@
 // Tham số màn gửi máy chủ, kết quả chạy nền của Doanh thu, ghép trang tồn với tổng mọi trang.
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NO_SOURCE } from "../../shared/orderReport";
-import { reportListQuery } from "../don/pendingApi";
+import { NO_SOURCE, reportListQuery } from "../../shared/orderReport";
 import { clientWrapper, newClient } from "./reportsTestkit";
 import { parseRevenue, useSellersReport, useSourceReport, useStockReport } from "./reportsApi";
 

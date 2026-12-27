@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ChevronDown, CircleCheck, Printer, Truck, X } from "lucide-react";
 import { toast } from "sonner";
-import { getOrder } from "../../api";
+import { getOrder, type OrderListItem } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -19,7 +19,6 @@ import { LockedItem, TEXT_LATER, formatCount } from "../../shared/khung";
 import { bulkReason, confirmable, sendable } from "./listRules";
 import { sendAct } from "./orderActions";
 import { ORDER_TOPIC } from "./orderData";
-import type { OrderRow } from "./pendingApi";
 import { ShipDialog } from "./ShipDialog";
 
 const LOCKED = [
@@ -41,7 +40,7 @@ export function BulkBar({
   onPrint,
   onFix,
 }: {
-  chosen: readonly OrderRow[];
+  chosen: readonly OrderListItem[];
   can: (p: string) => boolean;
   onPicked: (ids: ReadonlySet<string>) => void;
   onPrint: (ids: readonly string[]) => void;
@@ -51,7 +50,7 @@ export function BulkBar({
   const qc = useQueryClient();
   const write = useWriteAction(sendAct);
   const [busy, setBusy] = useState(false);
-  const [shipping, setShipping] = useState<readonly OrderRow[] | null>(null);
+  const [shipping, setShipping] = useState<readonly OrderListItem[] | null>(null);
   const toConfirm = chosen.filter(confirmable);
   const toShip = chosen.filter((o) => sendable(o) && (o.status === "confirmed" || can("order.confirm")));
 

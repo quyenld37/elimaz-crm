@@ -15,7 +15,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
-import type { OrderListLine } from "../../api";
+import type { OrderListLine, OrderListItem } from "../../api";
 import {
   type Columns,
   Money,
@@ -34,7 +34,6 @@ import { areaText, receivedText } from "./listRules";
 import { OrderStatusBadge } from "./orderBits";
 import type { OrderColumnId } from "./orderColumns";
 import { cancelKindOf, type ActKey, type MenuOrder } from "./orderMenu";
-import type { OrderRow } from "./pendingApi";
 import { returnLinkOf } from "./returnRules";
 import { StatusMenu } from "./StatusMenu";
 
@@ -50,12 +49,12 @@ export interface RowProps {
   busy: string | null;
   /** Đơn vừa thêm: nền sáng một lát. */
   fresh: string | null;
-  onAct: (act: ActKey, o: OrderRow) => void;
+  onAct: (act: ActKey, o: OrderListItem) => void;
   onlyCustomer: (id: string) => void;
   newFor: (customerId: string) => void;
 }
 
-export const menuOrder = (o: OrderRow): MenuOrder => ({
+export const menuOrder = (o: OrderListItem): MenuOrder => ({
   label: o.label,
   cancelKind: cancelKindOf(o),
   tracking: (o.shipment?.trackingCode ?? "") !== "",
@@ -64,7 +63,7 @@ export const menuOrder = (o: OrderRow): MenuOrder => ({
 });
 
 /** Dòng dưới mã đơn của đơn khách trả lại hàng: tên loại đơn và đường về đơn gốc. */
-function FromOrder({ o, p }: { o: OrderRow; p: RowProps }) {
+function FromOrder({ o, p }: { o: OrderListItem; p: RowProps }) {
   const link = returnLinkOf(o);
   if (!link.isReturn) return null;
   return (
@@ -79,10 +78,10 @@ function FromOrder({ o, p }: { o: OrderRow; p: RowProps }) {
   );
 }
 
-const linesOf = (o: OrderRow): readonly (OrderListLine | undefined)[] =>
+const linesOf = (o: OrderListItem): readonly (OrderListLine | undefined)[] =>
   o.lines === undefined || o.lines.length === 0 ? [undefined] : o.lines;
 
-function Status({ o, p, className }: { o: OrderRow; p: RowProps; className?: string }) {
+function Status({ o, p, className }: { o: OrderListItem; p: RowProps; className?: string }) {
   return (
     <StatusMenu
       o={menuOrder(o)}
@@ -104,7 +103,7 @@ function Status({ o, p, className }: { o: OrderRow; p: RowProps; className?: str
   );
 }
 
-function PhoneMenu({ o, p }: { o: OrderRow; p: RowProps }) {
+function PhoneMenu({ o, p }: { o: OrderListItem; p: RowProps }) {
   const phone = o.shipPhone ?? "";
   if (phone === "") return <span className="text-foreground-mid">Chưa có SĐT</span>;
   const shown = displayPhone(phone);
@@ -158,7 +157,7 @@ function PhoneMenu({ o, p }: { o: OrderRow; p: RowProps }) {
   );
 }
 
-function Flags({ o }: { o: OrderRow }) {
+function Flags({ o }: { o: OrderListItem }) {
   if (!o.duplicateSuspect && o.customerOftenReturns !== true) return null;
   return (
     <div className="mt-1 flex flex-wrap gap-1">
@@ -168,7 +167,7 @@ function Flags({ o }: { o: OrderRow }) {
   );
 }
 
-function Goods({ l, o }: { l: OrderListLine | undefined; o: OrderRow }) {
+function Goods({ l, o }: { l: OrderListLine | undefined; o: OrderListItem }) {
   return (
     <div className="flex items-center gap-2.5">
       <Thumb src={thumbSrc(l?.thumbnail ?? o.thumbnails?.[0])} />
@@ -218,11 +217,22 @@ function Note({ text, className }: { text: string | undefined; className?: strin
   );
 }
 
-function Collect({ o, discount = true, paid: showPaid = true }: { o: OrderRow; discount?: boolean; paid?: boolean }) {
-  const paid = o.grandTotal - o.codAmount;
+/** Khách đã trả; đơn trả hàng không thu tiền nên là 0. */
+const paidOf = (o: OrderListItem) => (o.kind === "customer_return" ? 0 : o.grandTotal - o.codAmount);
+
+function Collect({
+  o,
+  discount = true,
+  paid: showPaid = true,
+}: {
+  o: OrderListItem;
+  discount?: boolean;
+  paid?: boolean;
+}) {
+  const paid = paidOf(o);
   return (
     <>
-      <Money value={o.codAmount} className="text-base font-semibold" />
+      <Money value={o.collectAmount ?? o.codAmount} className="text-base font-semibold" />
       {discount && (o.discountTotal ?? 0) > 0 && (
         <div className="text-xs text-st-orange-fg">
           giảm <Money value={o.discountTotal ?? 0} className="[&>span]:text-st-orange-fg" />
@@ -237,7 +247,7 @@ function Collect({ o, discount = true, paid: showPaid = true }: { o: OrderRow; d
   );
 }
 
-function Parcel({ o }: { o: OrderRow }) {
+function Parcel({ o }: { o: OrderListItem }) {
   if (returnLinkOf(o).isReturn) return <span className="text-foreground-mid">Tự vận chuyển</span>;
   if (o.shipment === undefined) return <span className="text-foreground-mid">Chưa gửi</span>;
   return (
@@ -280,7 +290,7 @@ function OrderCell({
   c,
 }: {
   id: OrderColumnId;
-  o: OrderRow;
+  o: OrderListItem;
   l: OrderListLine | undefined;
   p: RowProps;
   c: Columns<OrderColumnId>;
@@ -355,7 +365,7 @@ function OrderCell({
     case "discount":
       return <Amount value={o.discountTotal ?? 0} />;
     case "paid":
-      return <Amount value={o.grandTotal - o.codAmount} />;
+      return <Amount value={paidOf(o)} />;
     case "collect":
       return <Collect o={o} discount={!c.has("discount")} paid={!c.has("paid")} />;
     case "care":
@@ -386,7 +396,7 @@ export function DesktopTable({
   onPickAll,
   ...p
 }: RowProps & {
-  rows: readonly OrderRow[];
+  rows: readonly OrderListItem[];
   columns: Columns<OrderColumnId>;
   measure: Columns<OrderColumnId>["measure"];
   onPickAll: (on: boolean) => void;
@@ -460,7 +470,7 @@ export function DesktopTable({
   );
 }
 
-export function PhoneRow({ o, ...p }: RowProps & { o: OrderRow }) {
+export function PhoneRow({ o, ...p }: RowProps & { o: OrderListItem }) {
   const on = p.picked.has(o.id);
   const received = receivedText(o);
   return (

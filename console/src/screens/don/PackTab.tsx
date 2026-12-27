@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ArrowLeftRight, Lock, Save } from "lucide-react";
-import { getCustomer, type Order } from "../../api";
+import { getCustomer, type Order, type OrderItem, type VariantSearchHit } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { cn } from "@/lib/utils";
@@ -15,8 +15,7 @@ import { LockedMenu, Money, Section, Thumb, formatCount, thumbSrc } from "../../
 import { CustomerBar } from "../../shared/CustomerBar";
 import { Paper, fitFrame, printFrame } from "../../shared/in/PrintFrame";
 import { ORDER_KINDS, printDoc, type PrintKind } from "../../shared/in/printTemplates";
-import { useItemStock, useTimeline } from "./orderData";
-import type { PackItem, VariantHit } from "./pendingApi";
+import { useItemStock, useOrderWarehouse, useTimeline } from "./orderData";
 import { cutKindsText } from "./cutText";
 import { CutWarning, EditTemplateLink, NextStatus, PrintWarnings, useOrderFits, usePrint } from "./PrintDialog";
 
@@ -140,8 +139,8 @@ function Products({ o }: { o: Order }) {
     queryKey: queryKey("customer.changed", "detail", o.customerId),
     queryFn: () => unwrap(getCustomer({ path: { id: o.customerId } })),
   });
-  const items: readonly PackItem[] = o.items;
-  const sum = (f: (i: PackItem) => number) => items.reduce((n, i) => n + f(i), 0);
+  const items: readonly OrderItem[] = o.items;
+  const sum = (f: (i: OrderItem) => number) => items.reduce((n, i) => n + f(i), 0);
   const off = sum((i) => i.lineDiscount ?? 0);
   const goods = sum((i) => i.unitPrice * i.qty);
   const grams = items.some((i) => i.weightGrams === undefined) ? null : sum((i) => (i.weightGrams ?? 0) * i.qty);
@@ -237,7 +236,7 @@ function Products({ o }: { o: Order }) {
 
 /** Tồn từng sản phẩm theo kho như Nhanh. Shop có một kho và máy chủ chưa đổi kho của đơn được nên nút khóa. */
 function Warehouse({ o }: { o: Order }) {
-  const stock = useItemStock(o.items);
+  const stock = useItemStock(o.items, useOrderWarehouse(o));
   return (
     <Section
       title="Đổi kho hàng"
@@ -267,7 +266,7 @@ function Warehouse({ o }: { o: Order }) {
               <TableCell className="pl-3 font-medium">Elimaz</TableCell>
               <TableCell className="text-right text-muted-foreground">Chưa có</TableCell>
               {o.items.map((it, i) => {
-                const hits: readonly VariantHit[] = stock[i]?.data ?? [];
+                const hits: readonly VariantSearchHit[] = stock[i]?.data ?? [];
                 const free = hits.find((h) => h.variantId === it.variantId)?.available;
                 return (
                   <TableCell key={it.id} className="text-right tabular-nums">
