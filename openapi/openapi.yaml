@@ -28027,7 +28027,7 @@ components:
     SalesRevenueRow:
       type: object
       description: 'Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read'
-      required: [key, placed, delivered, discount, revenue]
+      required: [key, placed, delivered, discount, revenue, returnFee]
       properties:
         key:
           type: string
@@ -28046,12 +28046,16 @@ components:
           description: delivered trừ discount
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
+        returnFee:
+          description: 'Phí trả hàng của phiếu khách trả kho nhận trong kỳ; nhận thiếu món thì tính theo phần đã về'
+          allOf:
+            - $ref: "#/components/schemas/Money"
         cost:
           description: Giá vốn lúc giao của các dòng có Giá vốn
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
         profit:
-          description: 'Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không vào đây'
+          description: 'Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu Giá vốn không vào đây'
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
         missingCost:

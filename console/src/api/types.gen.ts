@@ -8617,11 +8617,15 @@ export type SalesRevenueRow = {
      */
     revenue: SignedMoney;
     /**
+     * Phí trả hàng của phiếu khách trả kho nhận trong kỳ; nhận thiếu món thì tính theo phần đã về
+     */
+    returnFee: Money;
+    /**
      * Giá vốn lúc giao của các dòng có Giá vốn
      */
     cost?: SignedMoney;
     /**
-     * Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không vào đây
+     * Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu Giá vốn không vào đây
      */
     profit?: SignedMoney;
     /**

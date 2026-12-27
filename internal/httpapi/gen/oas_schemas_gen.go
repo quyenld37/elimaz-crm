@@ -61070,10 +61070,13 @@ type SalesRevenueRow struct {
 	Discount  SignedMoney `json:"discount"`
 	// Delivered trừ discount.
 	Revenue SignedMoney `json:"revenue"`
+	// Phí trả hàng của phiếu khách trả kho nhận trong kỳ; nhận thiếu món thì tính
+	// theo phần đã về.
+	ReturnFee Money `json:"returnFee"`
 	// Giá vốn lúc giao của các dòng có Giá vốn.
 	Cost OptSignedMoney `json:"cost"`
-	// Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không
-	// vào đây.
+	// Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu
+	// Giá vốn không vào đây.
 	Profit OptSignedMoney `json:"profit"`
 	// Số dòng hàng bán, hàng trả thiếu Giá vốn (không phải 0 đồng).
 	MissingCost OptReportCount `json:"missingCost"`
@@ -61102,6 +61105,11 @@ func (s *SalesRevenueRow) GetDiscount() SignedMoney {
 // GetRevenue returns the value of Revenue.
 func (s *SalesRevenueRow) GetRevenue() SignedMoney {
 	return s.Revenue
+}
+
+// GetReturnFee returns the value of ReturnFee.
+func (s *SalesRevenueRow) GetReturnFee() Money {
+	return s.ReturnFee
 }
 
 // GetCost returns the value of Cost.
@@ -61142,6 +61150,11 @@ func (s *SalesRevenueRow) SetDiscount(val SignedMoney) {
 // SetRevenue sets the value of Revenue.
 func (s *SalesRevenueRow) SetRevenue(val SignedMoney) {
 	s.Revenue = val
+}
+
+// SetReturnFee sets the value of ReturnFee.
+func (s *SalesRevenueRow) SetReturnFee(val Money) {
+	s.ReturnFee = val
 }
 
 // SetCost sets the value of Cost.
