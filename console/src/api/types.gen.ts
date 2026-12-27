@@ -3951,6 +3951,14 @@ export type CancelOrderRequest = {
     note?: string;
 };
 
+export type ReopenOrderRequest = {
+    version: number;
+    /**
+     * Bỏ mã giảm giá của đơn và tính lại tổng tiền
+     */
+    dropCoupon?: boolean;
+};
+
 export type AddOrderNoteRequest = {
     body: string;
 };
@@ -9433,7 +9441,20 @@ export type MaskedPayoutProfile = {
 /**
  * Hồ sơ dạng che cho nhân viên, kèm lần duyệt gần nhất. Đường của website dùng MaskedPayoutProfile, không có các trường này.
  */
-export type StaffPayoutProfile = MaskedPayoutProfile & {
+export type StaffPayoutProfile = {
+    exists: boolean;
+    verified: boolean;
+    holderMatches: boolean;
+    taxCommitment: boolean;
+    idLast4: string;
+    taxCodeLast4: string;
+    bankLast4: string;
+    bankBin: string;
+    bankName: string;
+    accountHolder: string;
+    verifiedAt?: string;
+    updatedAt?: string;
+    version: number;
     /**
      * Nguyên văn lý do nhân viên nhập khi duyệt. Không có khi hồ sơ chưa duyệt, duyệt không kèm lý do, duyệt trước khi có trường này, hoặc CTV đã xóa.
      */
@@ -9710,13 +9731,7 @@ export type PayoutRun = {
     note?: string;
     closedAt?: string;
     payable: number;
-    /**
-     * Tổng trước thuế, cùng tập khoản với netTotal (nháp, đã duyệt, đã trả); grossTotal - taxTotal = netTotal.
-     */
     grossTotal?: Money;
-    /**
-     * Tổng thuế khấu trừ, cùng tập khoản với netTotal.
-     */
     taxTotal?: Money;
     netTotal: Money;
     paidCount: number;
@@ -15088,6 +15103,39 @@ export type CancelOrderResponses = {
 };
 
 export type CancelOrderResponse = CancelOrderResponses[keyof CancelOrderResponses];
+
+export type ReopenOrderData = {
+    body: ReopenOrderRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/reopen';
+};
+
+export type ReopenOrderErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ReopenOrderError = ReopenOrderErrors[keyof ReopenOrderErrors];
+
+export type ReopenOrderResponses = {
+    /**
+     * reopenOrder
+     */
+    200: Order;
+};
+
+export type ReopenOrderResponse = ReopenOrderResponses[keyof ReopenOrderResponses];
 
 export type DeleteOrderData = {
     body: SoftDeleteRequest;

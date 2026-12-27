@@ -23579,6 +23579,7 @@ func (*ErrorStatusCode) removeCustomerIdentityRes()         {}
 func (*ErrorStatusCode) removeCustomerTagRes()              {}
 func (*ErrorStatusCode) removeFlashItemRes()                {}
 func (*ErrorStatusCode) renderReplyTemplateRes()            {}
+func (*ErrorStatusCode) reopenOrderRes()                    {}
 func (*ErrorStatusCode) reorderProductImagesRes()           {}
 func (*ErrorStatusCode) reorderProductVariantsRes()         {}
 func (*ErrorStatusCode) reorderWebCarriersRes()             {}
@@ -44572,6 +44573,7 @@ func (*Order) approveOrderDiscountRes() {}
 func (*Order) cancelOrderRes()          {}
 func (*Order) confirmOrderRes()         {}
 func (*Order) getOrderRes()             {}
+func (*Order) reopenOrderRes()          {}
 func (*Order) setOrderPendingRes()      {}
 func (*Order) updateOrderRes()          {}
 
@@ -54877,6 +54879,33 @@ func (s *RenderedReplyTemplate) SetQuickReplies(val []QuickReply) {
 
 func (*RenderedReplyTemplate) renderReplyTemplateRes() {}
 
+// Ref: #/components/schemas/ReopenOrderRequest
+type ReopenOrderRequest struct {
+	Version int64 `json:"version"`
+	// Bỏ mã giảm giá của đơn và tính lại tổng tiền.
+	DropCoupon OptBool `json:"dropCoupon"`
+}
+
+// GetVersion returns the value of Version.
+func (s *ReopenOrderRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetDropCoupon returns the value of DropCoupon.
+func (s *ReopenOrderRequest) GetDropCoupon() OptBool {
+	return s.DropCoupon
+}
+
+// SetVersion sets the value of Version.
+func (s *ReopenOrderRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetDropCoupon sets the value of DropCoupon.
+func (s *ReopenOrderRequest) SetDropCoupon(val OptBool) {
+	s.DropCoupon = val
+}
+
 // Ref: #/components/schemas/ReorderProductImagesRequest
 type ReorderProductImagesRequest struct {
 	ProductVersion int64       `json:"productVersion"`
@@ -64703,7 +64732,8 @@ func (s *StaffMemberStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-// Merged schema.
+// Hồ sơ dạng che cho nhân viên, kèm lần duyệt gần nhất. Đường của website dùng
+// MaskedPayoutProfile, không có các trường này.
 // Ref: #/components/schemas/StaffPayoutProfile
 type StaffPayoutProfile struct {
 	Exists        bool        `json:"exists"`

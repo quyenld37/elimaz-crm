@@ -210,7 +210,7 @@ func (e *reqAPIEnv) writeID(q string, args ...any) string {
 	e.t.Helper()
 	var id string
 	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
-		return tx.QueryRow(e.t.Context(), q, args...).Scan(&id) //nolint:wrapcheck // test
+		return tx.QueryRow(e.t.Context(), q, args...).Scan(&id)
 	})
 	return id
 }

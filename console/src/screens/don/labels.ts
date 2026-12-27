@@ -63,7 +63,10 @@ export const CANCEL_KIND_TEXT: Readonly<Record<OrderCancelKind, string>> = {
   carrier: "HVC hủy",
 };
 
-/** Trường tạm của dòng đơn (pendingApi.ts): nhãn trước khi gửi hãng hoặc trước khi báo hãng hủy. */
+/**
+ * Nhãn trước khi gửi hãng hoặc trước khi báo hãng hủy. Hợp đồng chỉ có ở dòng danh sách, đơn đầy đủ (Order) chưa có
+ * nên đọc an toàn.
+ */
 export function labelBeforeOf(o: object): OrderLabel | undefined {
   const v: unknown = "labelBefore" in o ? o.labelBefore : undefined;
   return LABEL_ORDER.find((l) => l === v);
@@ -176,6 +179,7 @@ export function historyReasonText(reason: string | undefined): string | null {
 /** Tên trường đã sửa ở mục edit của lịch sử (EditField* của internal/modules/order/edit.go). */
 export const FIELD_TEXT: Readonly<Record<string, string>> = {
   lines: "Sản phẩm",
+  unitPrice: "Giá bán",
   orderDiscount: "Giảm giá đơn",
   couponCode: "Mã giảm giá",
   shippingFee: "Phí ship",

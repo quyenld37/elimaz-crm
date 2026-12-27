@@ -166,11 +166,11 @@ export function CategoryTable({
         return (
           <div className={indent(r.level)}>
             <div className={cn("line-clamp-3 break-words", r.level === 1 && "font-semibold")}>{r.name}</div>
-            {c.folded("code") && <div className="text-xs break-all text-foreground-mid">{r.slug}</div>}
+            {c.folded("code") && <div className="text-xs wrap-anywhere text-foreground-mid">{r.slug}</div>}
           </div>
         );
       case "code":
-        return <div className="break-all">{r.slug}</div>;
+        return <div className="wrap-anywhere">{r.slug}</div>;
       case "image":
       case "icon":
         return <NoPicture />;
@@ -219,7 +219,7 @@ export function CategoryCards({ rows, total, ...a }: CategoryActions & { rows: r
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className={cn("line-clamp-3 break-words", r.level === 1 && "font-semibold")}>{r.name}</div>
-                  <div className="text-xs break-all text-foreground-mid">{r.slug}</div>
+                  <div className="text-xs wrap-anywhere text-foreground-mid">{r.slug}</div>
                 </div>
                 {a.canManage && <RowMenu c={r} level={r.level} a={a} />}
               </div>

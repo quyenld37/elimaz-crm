@@ -34516,6 +34516,113 @@ func (s *Server) handleRenderReplyTemplateRequest(args [1]string, argsEscaped bo
 	}
 }
 
+// handleReopenOrderRequest handles reopenOrder operation.
+//
+// Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock;
+// mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã;
+// chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete;
+// đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai
+// version → version_conflict.
+//
+// POST /api/v1/orders/{id}/reopen
+func (s *Server) handleReopenOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ReopenOrderOperation,
+			ID:   "reopenOrder",
+		}
+	)
+	params, err := decodeReopenOrderParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeReopenOrderRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ReopenOrderRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ReopenOrderOperation,
+			OperationSummary: "Mở lại đơn đã hủy → Đã xác nhận: giữ hàng lại, dùng lại mã giảm giá, tính lại tiền đã thu và COD (ADR-51)",
+			OperationID:      "reopenOrder",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ReopenOrderRequest
+			Params   = ReopenOrderParams
+			Response = ReopenOrderRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackReopenOrderParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ReopenOrder(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ReopenOrder(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeReopenOrderResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleReorderProductImagesRequest handles reorderProductImages operation.
 //
 // Đặt thứ tự ảnh đang hiện của mẫu (đúng đủ mã ảnh đang hiện) khi version

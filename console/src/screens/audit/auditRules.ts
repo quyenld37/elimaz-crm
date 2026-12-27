@@ -10,6 +10,7 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "order.update": "Sửa đơn",
   "order.confirm": "Xác nhận đơn",
   "order.cancel": "Hủy đơn",
+  "order.reopen": "Mở lại đơn đã hủy",
   "order.packing": "Chuyển đơn sang đóng gói",
   "order.add_note": "Ghi chú đơn",
   "order.duplicate.resolve": "Xử lý đơn trùng",
@@ -216,6 +217,8 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   name: "tên",
   note: "ghi chú",
   version: "phiên bản",
+  unitPrice: "giá bán",
+  shipToFilled: "tự điền địa chỉ giao",
 };
 
 /** Trường đổi: nhãn ngắn cho tên thường gặp, còn lại nguyên tên; không có trường → "—". */

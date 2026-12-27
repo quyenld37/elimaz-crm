@@ -4,7 +4,7 @@
 -- name: UpdateOrderStatus :one
 -- Đổi trạng thái khi version còn khớp (đơn đã khóa hoặc so version, ADR-46 nhóm 7); trả version mới (không dòng nào →
 -- pgx.ErrNoRows). Rời draft thì bỏ hạn nháp; tới confirmed lần đầu ghi confirmed_at, confirmed_by; tới cancelled ghi
--- cancelled_at.
+-- cancelled_at, rời cancelled (mở lại đơn, ADR-51) thì bỏ.
 UPDATE ord.orders
 SET status           = @to_status::text,
     pending_reason   = @pending_reason::text,
@@ -13,7 +13,7 @@ SET status           = @to_status::text,
                             ELSE confirmed_at END,
     confirmed_by     = CASE WHEN @to_status::text = 'confirmed' AND confirmed_at IS NULL THEN sqlc.narg(actor_id)::uuid
                             ELSE confirmed_by END,
-    cancelled_at     = CASE WHEN @to_status::text = 'cancelled' THEN @now::timestamptz ELSE cancelled_at END,
+    cancelled_at     = CASE WHEN @to_status::text = 'cancelled' THEN @now::timestamptz END,
     version          = version + 1,
     updated_at       = @now::timestamptz
 WHERE seller_id = @seller_id AND id = @id AND version = @version

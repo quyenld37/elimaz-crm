@@ -3818,6 +3818,30 @@ paths:
                 $ref: "#/components/schemas/Order"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/reopen:
+    post:
+      operationId: reopenOrder
+      summary: 'Mở lại đơn đã hủy → Đã xác nhận: giữ hàng lại, dùng lại mã giảm giá, tính lại tiền đã thu và COD (ADR-51)'
+      description: 'Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock; mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã; chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete; đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai version → version_conflict.'
+      x-permission: order.confirm
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReopenOrderRequest"
+      responses:
+        "200":
+          description: reopenOrder
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/delete:
     post:
       operationId: deleteOrder
@@ -20157,6 +20181,17 @@ components:
         note:
           type: string
           maxLength: 500
+    ReopenOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version:
+          type: integer
+          format: int64
+        dropCoupon:
+          type: boolean
+          description: 'Bỏ mã giảm giá của đơn và tính lại tổng tiền'
     AddOrderNoteRequest:
       type: object
       additionalProperties: false
@@ -29298,19 +29333,47 @@ components:
           format: int64
     StaffPayoutProfile:
       description: Hồ sơ dạng che cho nhân viên, kèm lần duyệt gần nhất. Đường của website dùng MaskedPayoutProfile, không có các trường này.
-      allOf:
-        - $ref: "#/components/schemas/MaskedPayoutProfile"
-        - type: object
-          properties:
-            approveNote:
-              type: string
-              description: Nguyên văn lý do nhân viên nhập khi duyệt. Không có khi hồ sơ chưa duyệt, duyệt không kèm lý do, duyệt trước khi có trường này, hoặc CTV đã xóa.
-            verifiedBy:
-              type: string
-              format: uuid
-              description: Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
-            verifiedByName:
-              type: string
+      type: object
+      required: [exists, verified, holderMatches, taxCommitment, idLast4, taxCodeLast4, bankLast4, bankBin, bankName, accountHolder, version]
+      properties:
+        exists:
+          type: boolean
+        verified:
+          type: boolean
+        holderMatches:
+          type: boolean
+        taxCommitment:
+          type: boolean
+        idLast4:
+          type: string
+        taxCodeLast4:
+          type: string
+        bankLast4:
+          type: string
+        bankBin:
+          type: string
+        bankName:
+          type: string
+        accountHolder:
+          type: string
+        verifiedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+        approveNote:
+          type: string
+          description: Nguyên văn lý do nhân viên nhập khi duyệt. Không có khi hồ sơ chưa duyệt, duyệt không kèm lý do, duyệt trước khi có trường này, hoặc CTV đã xóa.
+        verifiedBy:
+          type: string
+          format: uuid
+          description: Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
+        verifiedByName:
+          type: string
     FullPayoutProfile:
       allOf:
         - $ref: "#/components/schemas/MaskedPayoutProfile"
@@ -29890,12 +29953,10 @@ components:
           format: int32
         grossTotal:
           description: Tổng trước thuế, cùng tập khoản với netTotal (nháp, đã duyệt, đã trả); grossTotal - taxTotal = netTotal.
-          allOf:
-            - $ref: "#/components/schemas/Money"
+          $ref: "#/components/schemas/Money"
         taxTotal:
           description: Tổng thuế khấu trừ, cùng tập khoản với netTotal.
-          allOf:
-            - $ref: "#/components/schemas/Money"
+          $ref: "#/components/schemas/Money"
         netTotal:
           $ref: "#/components/schemas/Money"
         paidCount:

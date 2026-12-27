@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { markShipmentReturnMessaged, syncShipment, type Order, type Shipment } from "../../api";
+import { markShipmentReturnMessaged, syncShipment, type Shipment } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { useNow } from "../../app/useNow";
@@ -13,6 +13,7 @@ import {
   ErrorBlock,
   LoadingLines,
   Money,
+  PERM,
   SHIPMENT_HUE,
   Section,
   StatusBadge,
@@ -21,11 +22,14 @@ import {
 } from "../../shared/khung";
 import { hoursSilent, isClosed, returnMessageText, statusText, syncErrorText } from "../shipping/shipmentRules";
 import { failToast } from "./orderActions";
+import type { ScopedOrder } from "./pendingApi";
 import { afterShipmentWrite, shipmentKey, useCurrentShipment } from "../shipping/useShipment";
 
-export function OrderShipment({ o, can }: { o: Order; can: (p: string) => boolean }) {
-  const q = useCurrentShipment(o.currentShipmentId);
-  if (o.currentShipmentId === undefined) return null;
+export function OrderShipment({ o, can }: { o: ScopedOrder; can: (p: string) => boolean }) {
+  // Không có quyền xem vận đơn thì không có khối này và không hỏi.
+  const id = can(PERM.shipmentRead) ? o.currentShipmentId : undefined;
+  const q = useCurrentShipment(id);
+  if (id === undefined) return null;
   if (q.data !== undefined) return <Body s={q.data} o={o} can={can} />;
   return (
     <Section title="Vận chuyển">
@@ -34,7 +38,7 @@ export function OrderShipment({ o, can }: { o: Order; can: (p: string) => boolea
   );
 }
 
-function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolean }) {
+function Body({ s, o, can }: { s: Shipment; o: ScopedOrder; can: (p: string) => boolean }) {
   const qc = useQueryClient();
   const now = useNow();
   const sync = useWriteAction((key, b: { id: string }) =>
@@ -62,7 +66,7 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
               {[s.accountName ?? s.carrierKey, s.service].filter((x) => x !== undefined && x !== "").join(" · ")}
             </div>
           </div>
-          {!closed && (
+          {!closed && o.readOnly !== true && (
             <div className="flex gap-2">
               {!manual && (
                 <Button
@@ -125,7 +129,7 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
               >
                 <Copy /> Sao chép tin
               </Button>
-              {can("fulfillment.cancel") && (
+              {o.readOnly !== true && can(PERM.shipmentCancel) && (
                 <Button
                   variant="outline"
                   disabled={messaged.pending}

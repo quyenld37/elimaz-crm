@@ -1497,6 +1497,10 @@ type RenderReplyTemplateRes interface {
 	renderReplyTemplateRes()
 }
 
+type ReopenOrderRes interface {
+	reopenOrderRes()
+}
+
 type ReorderProductImagesRes interface {
 	reorderProductImagesRes()
 }
