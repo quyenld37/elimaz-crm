@@ -14,7 +14,7 @@ import (
 )
 
 // Website của shop (WS-1), chỉ đọc. Route khai x-authenticated vì mở được khi có MỘT trong nhiều quyền: handler tự kiểm
-// bằng canSeeWebsites.
+// bằng canAny(websiteReaders).
 
 // websiteReaders là các quyền của các khối trong màn Website; có một quyền là thấy danh sách website.
 func websiteReaders() []identity.Permission {
@@ -24,8 +24,9 @@ func websiteReaders() []identity.Permission {
 	}
 }
 
-func canSeeWebsites(u identity.AuthUser) bool {
-	return slices.ContainsFunc(websiteReaders(), func(p identity.Permission) bool { return identity.Can(u, p, nil) })
+// canAny: u có ít nhất một trong perms.
+func canAny(u identity.AuthUser, perms ...identity.Permission) bool {
+	return slices.ContainsFunc(perms, func(p identity.Permission) bool { return identity.Can(u, p, nil) })
 }
 
 // ListWebsites (GET /api/v1/websites): mọi website của shop, website mặc định đứng đầu.
@@ -72,7 +73,7 @@ func (h *handler) GetWebsite(ctx context.Context, params gen.GetWebsiteParams) (
 
 // websitesRead chạy fn trong transaction đọc của shop khi người gọi có một trong websiteReaders; không có → 403.
 func (h *handler) websitesRead(ctx context.Context, fn func(pgx.Tx) error) error {
-	if u, ok := authUser(ctx); ok && !canSeeWebsites(u) {
+	if u, ok := authUser(ctx); ok && !canAny(u, websiteReaders()...) {
 		return errForbiddenTarget
 	}
 	return h.catalogRead(ctx, fn)

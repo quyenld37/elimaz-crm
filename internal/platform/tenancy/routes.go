@@ -86,7 +86,7 @@ func SeedTenant(ctx context.Context, owner *db.DB, name string) (uuid.UUID, erro
 		if err := SetTenant(ctx, tx, id); err != nil {
 			return err
 		}
-		return websites.EnsureDefault(ctx, tx, id) //nolint:wrapcheck // websites đã bọc
+		return websites.EnsureDefault(ctx, tx, id)
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("seed tenant: %w", err)

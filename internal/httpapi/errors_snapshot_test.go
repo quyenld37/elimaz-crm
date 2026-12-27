@@ -575,7 +575,7 @@ func domainErrorMembership() []membershipCase {
 		{"identityError", identityError, identity.ErrUnknownPermission},
 		{"identityError", identityError, identity.ErrFunctionLocked},
 		{"identityError", identityError, identity.ErrRoleNotFound},
-		{"identityError", identityError, websites.ErrNotFound},
+		{"contentError", contentError, websites.ErrNotFound},
 		{"catalogError", catalogError, catalog.ErrNotFound},
 		{"catalogError", catalogError, catalog.ErrSKUTaken},
 		{"catalogError", catalogError, catalog.ErrBarcodeTaken},

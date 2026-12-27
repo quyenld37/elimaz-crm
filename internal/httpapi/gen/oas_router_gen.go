@@ -32129,7 +32129,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 								switch method {
 								case "GET":
 									r.name = GetWebIntakeOperation
-									r.summary = "Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)"
+									r.summary = "Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403"
 									r.operationID = "getWebIntake"
 									r.operationGroup = ""
 									r.pathPattern = "/api/v1/web-intake"

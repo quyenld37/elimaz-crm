@@ -1679,7 +1679,7 @@ type Handler interface {
 	// GetWebIntake implements getWebIntake operation.
 	//
 	// Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào
-	// (Task 456).
+	// (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403.
 	//
 	// GET /api/v1/web-intake
 	GetWebIntake(ctx context.Context) (GetWebIntakeRes, error)

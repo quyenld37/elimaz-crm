@@ -115,5 +115,4 @@ export const READY_WITHOUT_KEY: readonly string[] = [
 export const CRM_WITH: Readonly<Record<string, readonly string[]>> = {
   "affiliate.payout.prepare": ["affiliate.read"],
   "affiliate.payout.approve": ["affiliate.read"],
-  "order.web_intake.manage": ["order.read"],
 };

@@ -21643,7 +21643,7 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 // handleGetWebIntakeRequest handles getWebIntake operation.
 //
 // Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào
-// (Task 456).
+// (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403.
 //
 // GET /api/v1/web-intake
 func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -21662,7 +21662,7 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetWebIntakeOperation,
-			OperationSummary: "Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)",
+			OperationSummary: "Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403",
 			OperationID:      "getWebIntake",
 			Body:             nil,
 			RawBody:          rawBody,

@@ -63,9 +63,9 @@ func TestMigration_WebsitesBackfill(t *testing.T) {
 	testkit.MigrateBefore(t, ownerURL, "0852")
 	owner := testkit.OpenDB(t, ownerURL)
 	type oldKey struct {
-		tenant  uuid.UUID
-		full    string
-		revoked bool
+		tenant uuid.UUID
+		full   string
+		want   error // lỗi khi xác thực
 	}
 	var keys []oldKey
 	var tenants [2]uuid.UUID
@@ -75,8 +75,9 @@ func TestMigration_WebsitesBackfill(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for i, k := range []oldKey{{tenant: tenants[0]}, {tenant: tenants[0], revoked: true}, {tenant: tenants[1]}} {
-		full, prefix, hash, err := identity.GenerateServiceKey(bytes.NewReader(seq(byte(1+50*i), 40)))
+	seeds := []byte{1, 51, 101}
+	for i, k := range []oldKey{{tenant: tenants[0]}, {tenant: tenants[0], want: identity.ErrRevoked}, {tenant: tenants[1]}} {
+		full, prefix, hash, err := identity.GenerateServiceKey(bytes.NewReader(seq(seeds[i], 40)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +91,7 @@ func TestMigration_WebsitesBackfill(t *testing.T) {
 			_, err := tx.Exec(t.Context(), `INSERT INTO identity.service_keys
 				(tenant_id, name, key_prefix, key_hash, permissions, created_by, revoked_at)
 				VALUES ($1, 'Web', $2, $3, '{web.catalog.read}', $4, CASE WHEN $5 THEN now() END)`,
-				k.tenant, prefix, hash[:], user, k.revoked)
+				k.tenant, prefix, hash[:], user, k.want != nil)
 			return err //nolint:wrapcheck // test
 		})
 		keys = append(keys, k)
@@ -104,9 +105,8 @@ func TestMigration_WebsitesBackfill(t *testing.T) {
 		if want := defaultSite(t, app, k.tenant); rec.WebsiteID != want {
 			t.Errorf("khóa %d gắn website %s, mong %s", i, rec.WebsiteID, want)
 		}
-		_, err := identity.CheckServiceKey(rec, k.full, netip.Addr{})
-		if k.revoked && !errors.Is(err, identity.ErrRevoked) || !k.revoked && err != nil {
-			t.Errorf("khóa %d (thu hồi %v): %v", i, k.revoked, err)
+		if _, err := identity.CheckServiceKey(rec, k.full, netip.Addr{}); !errors.Is(err, k.want) {
+			t.Errorf("khóa %d: %v, mong %v", i, err, k.want)
 		}
 	}
 	if defaultSite(t, app, tenants[0]) == defaultSite(t, app, tenants[1]) {
@@ -182,8 +182,8 @@ func TestWebsitesLastSeen(t *testing.T) {
 	a := e.actor(emailA)
 	base := time.Date(2026, 12, 27, 3, 0, 0, 0, time.UTC)
 	ids := make([]uuid.UUID, 0, 3)
-	for i := range 3 {
-		k, _, err := e.create(e.tenant, webInput(a, "web.catalog.read"), bytes.NewReader(seq(byte(1+50*i), 40)))
+	for i, seed := range []byte{1, 51, 101} {
+		k, _, err := e.create(e.tenant, webInput(a, "web.catalog.read"), bytes.NewReader(seq(seed, 40)))
 		if err != nil {
 			t.Fatal(err)
 		}

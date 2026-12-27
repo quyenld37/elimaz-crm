@@ -526,7 +526,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/web-carrier-settings", OperationID: "getWebCarrierSettings", Permission: "fulfillment.carrier_accounts.read", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/web-carrier-settings", OperationID: "saveWebCarrierSettings", Permission: "fulfillment.carrier_accounts.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/web-carrier-settings/order", OperationID: "reorderWebCarriers", Permission: "fulfillment.carrier_accounts.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
-	{Method: "GET", Pattern: "GET /api/v1/web-intake", OperationID: "getWebIntake", Permission: "order.read", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/web-intake", OperationID: "getWebIntake", Authenticated: true, Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/web-intake", OperationID: "setWebIntake", Permission: "order.web_intake.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/web/affiliate/applications", OperationID: "webAffiliateApply", Permission: "web.affiliate.portal", Write: true, IdempotencyMode: "required", Auth: "service_key"},
 	{Method: "POST", Pattern: "POST /api/v1/web/affiliate/clicks", OperationID: "webAffiliateRecordClick", Permission: "web.affiliate.track", Write: true, IdempotencyMode: "required", Auth: "service_key"},

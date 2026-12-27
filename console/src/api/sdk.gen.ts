@@ -4782,7 +4782,7 @@ export const reorderWebCarriers = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)
+ * Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403
  */
 export const getWebIntake = <ThrowOnError extends boolean = false>(
   options?: Options<GetWebIntakeData, ThrowOnError>,

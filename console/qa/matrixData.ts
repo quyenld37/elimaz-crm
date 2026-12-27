@@ -2539,7 +2539,6 @@ export const SEED_ROWS: readonly SeedRow[] = [
     name: "Nhận đơn từ website",
     state: "ready",
     key: "order.web_intake.manage",
-    with: ["order.read"],
     defaultFor: ["director"],
   },
   {

@@ -57,6 +57,9 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
   `GET /api/v1/admin-units` (tỉnh, xã), `GET /api/v1/old-admin-units` (địa giới cũ) và `GET /api/v1/settings/shop` (thông tin shop); từ CD-3 thêm
   `GET /api/v1/settings/print-templates` (mẫu in đang dùng: ai in phiếu cũng cần, không có dữ liệu khách); từ PQ-1
   thêm `GET /api/v1/traffic-sources` (nguồn đơn).
+- Khai `x-authenticated` nhưng handler đòi **một trong** nhiều quyền, không có quyền nào → 403 (Website WS-1):
+  `GET /api/v1/websites`, `GET /api/v1/websites/{id}` (`websiteReaders`) và `GET /api/v1/web-intake` (`order.read` hoặc
+  `order.web_intake.manage`).
 - **Tách khóa Đơn hàng, Khách hàng, Báo cáo** (PQ-1, migration `0824`): vai trò đang có khóa cũ nhận khóa mới tách ra
   từ nó, kể cả vai trò tự định nghĩa. Bốn chỗ không cấp thêm nên có vai trò mất việc cũ: vai trò chỉ có
   `order.confirm` không còn đặt được trạng thái chờ (cần `order.cancel`); vai trò chỉ có `order.cancel` không hủy được
@@ -190,7 +193,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `cash.refunds.record` | none | M3 | owner, accounting | Ghi phiếu chi trả khoản hoàn tiền cho khách |
 | `cash.refunds.waive` | none | M3 | owner | Đóng khoản hoàn "không hoàn" kèm lý do (khách đồng ý mất cọc) |
 | `identity.service_keys.manage` | toàn shop | M5 | owner | Tạo, xem, thu hồi khóa dịch vụ của website (khóa hiện một lần) |
-| `order.web_intake.manage` | toàn shop | M5 | owner, director | Tạm dừng (kèm lý do), mở lại nhận đơn web; xem trạng thái dùng `order.read` |
+| `order.web_intake.manage` | toàn shop | M5 | owner, director | Tạm dừng (kèm lý do), mở lại nhận đơn web; xem trạng thái cần quyền này hoặc `order.read` |
 | `order.requests.read` | none | M5 | owner | Xem yêu cầu về đơn của khách (hủy, đổi, trả, câu hỏi), ảnh kèm (link có hạn); nhận báo hiệu yêu cầu mới |
 | `order.requests.manage` | none | M5 | owner | Trả lời khách, ghi chú nội bộ, đổi trạng thái yêu cầu về đơn |
 | `promotion.birthday.manage` | toàn shop | M5 | owner | Cài đặt quà sinh nhật, Tạo mã ngay, đánh dấu Đã nhắn, xuất danh sách khách sinh nhật (xem dùng `promotion.read`) |

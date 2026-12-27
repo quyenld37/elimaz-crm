@@ -20,7 +20,7 @@ import (
 
 // Route công khai chỉ là ba đường health và login (PQ-7); route "chỉ cần đăng nhập" chỉ là GET /api/v1/me (Task 315), danh
 // mục tỉnh xã, thông tin shop (CD-1), mẫu in đang dùng (CD-3), nguồn đơn (PQ-1), đăng xuất và phiên của mình (PQ-7), tài khoản và mật khẩu của mình (PQ-8), website của shop (WS-1: handler
-// tự kiểm "một trong năm quyền", canSeeWebsites); mọi route khác khai một quyền có trong
+// tự kiểm "một trong năm quyền", websiteReaders), trạng thái nhận đơn web (WS-1: handler tự kiểm một trong hai quyền); mọi route khác khai một quyền có trong
 // identity.Permissions.
 func TestRoutesPublicSetAndPermissions(t *testing.T) {
 	var public, authOnly []string
@@ -49,7 +49,7 @@ func TestRoutesPublicSetAndPermissions(t *testing.T) {
 		"DELETE /api/v1/auth/sessions/{sessionId}",
 		"GET /api/v1/admin-units", "GET /api/v1/auth/sessions", "GET /api/v1/me", "GET /api/v1/me/account",
 		"GET /api/v1/old-admin-units", "GET /api/v1/settings/print-templates", "GET /api/v1/settings/shop",
-		"GET /api/v1/traffic-sources", "GET /api/v1/websites", "GET /api/v1/websites/{id}", "POST /api/v1/auth/logout",
+		"GET /api/v1/traffic-sources", "GET /api/v1/web-intake", "GET /api/v1/websites", "GET /api/v1/websites/{id}", "POST /api/v1/auth/logout",
 		"PUT /api/v1/me/account", "PUT /api/v1/me/password",
 	}; !slices.Equal(authOnly, want) {
 		t.Fatalf("tập route chỉ cần đăng nhập phải là %v, có %v", want, authOnly)

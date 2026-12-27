@@ -18,7 +18,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/internal/store"
 )
 
-// ErrNotFound: shop không có website này (hay chưa có website mặc định).
+// ErrNotFound là lỗi khi shop không có website này (hay chưa có website mặc định).
 var ErrNotFound = errors.New("websites: không có website này")
 
 // Website mặc định của shop mới; cùng giá trị với migration 0852.
