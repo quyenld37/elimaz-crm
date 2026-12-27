@@ -59,7 +59,7 @@ export function visibleItems<T extends { need?: Need | undefined }>(
   return items.filter((i) => allowed(i.need, can));
 }
 
-/** Tài khoản chủ, đọc từ getMe (PQ-8 thêm trường isOwner). Máy chủ chưa trả trường này → undefined: chưa biết. */
+/** Tài khoản chủ, đọc từ getMe.isOwner. Câu trả lời không có trường này → undefined: chưa biết. */
 export function isOwner(me: Me): boolean | undefined {
   return "isOwner" in me ? me.isOwner === true : undefined;
 }
