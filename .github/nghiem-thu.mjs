@@ -106,11 +106,13 @@ const luuDon = async (page) => {
 // ===== Vai trò khác
 for (const [local, ten] of GIA ? [] : [["manager", "Quản lý"], ["sale", "Bán hàng"], ["warehouse", "Kho"], ["accountant", "Kế toán"]]) {
   const { browser, page, buoc } = await mo(chromium, local, { viewport: { width: 1512, height: 900 } });
-  await buoc(`Tài khoản ${ten}: màn Coupon`, async () => { await page.goto("/ma-giam-gia"); await page.waitForTimeout(3000); const xem = await page.getByRole("link", { name: LE, exact: true }).count(); const them = await page.getByRole("button", { name: /Thêm mới/ }).count(); const sua = await page.getByRole("button", { name: /^Thao tác Nghiệm thu/ }).count(); return `xem: ${xem ? "có" : "không"}; thêm: ${them ? "có" : "không"}; sửa: ${sua ? "có" : "không"}`; });
+  // Bảng quyền chép Nhanh (functions.tsv): Coupon chỉ tích sẵn cho Kiểm soát viên và Trưởng nhóm CSKH; năm tài khoản thử không có hai nhóm này.
+  await buoc(`Tài khoản ${ten}: không vào được Coupon, menu không có Khuyến mãi, máy chủ từ chối`, async () => { await page.goto("/ma-giam-gia"); await page.getByText("Bạn không có quyền truy cập trang này").waitFor(); dung(await page.getByText("Khuyến mãi", { exact: true }).count() === 0, "menu còn Khuyến mãi"); const ma = await page.evaluate(async () => (await fetch("/api/v1/promotion/programs?limit=5")).status); dung(ma === 403, `máy chủ trả ${ma}`); return "máy chủ trả 403"; }, /^403 GET .*promotion.programs$/);
   await browser.close();
 }
 // ===== Điện thoại
 for (const [engine, dev, ten] of process.env.CHROME ? [[chromium, "Pixel 7", "Android"]] : [[webkit, "iPhone 13", "iPhone"], [chromium, "Pixel 7", "Android"]]) {
+  if (!GIA) await new Promise((r) => setTimeout(r, 30000)); // kịch bản bấm nhanh hơn người: chờ giới hạn gọi của tài khoản hồi lại
   const { browser, page, buoc } = await mo(engine, "chu", { ...devices[dev] });
   await buoc(`${ten}: danh sách và chi tiết`, async () => { await page.goto("/ma-giam-gia"); await page.locator("main li").first().waitFor(); await khongTran(page); await page.getByPlaceholder("Tên chương trình").fill(LE); await page.getByRole("link", { name: LE, exact: true }).click(); await hop(page).getByText("Doanh số mang về").waitFor(); await khongTran(page); });
   await buoc(`${ten}: thêm mã lẻ`, async () => { const t = `Nghiệm thu ${ten} ${ky}`; await moForm(page); await page.locator("#km-ten").fill(t); await ngay(page, "km-tu", false); await ngay(page, "km-den", true); await page.getByRole("tab", { name: "Tự nhập mã" }).click(); await page.locator("#km-ma").fill(`${ten.slice(0, 2).toUpperCase()}${ky}`); await page.locator("#km-gia-tri").fill("10000"); await khongTran(page); await page.screenshot({ path: `${OUT}/${ten}-form.png` }); await luu(page); await page.getByRole("link", { name: t, exact: true }).waitFor(); });
