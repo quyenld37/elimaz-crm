@@ -21,6 +21,9 @@ interface Post {
 }
 let posts: Post[];
 let extra: string[];
+/** SĐT ở thẻ khách; hồ sơ khách của A, undefined: không được xem. */
+let cardPhones: ((id: string) => string[]) | undefined;
+let profile: object | undefined;
 /** Trả lời lần tạo đơn thứ n; mặc định tạo được. */
 let answer: (p: Post, n: number) => Response | Promise<Response>;
 let context: (id: string) => Promise<void>;
@@ -29,6 +32,8 @@ const created = () => reply({ id: "o1", code: "DH1", version: 1, items: [] }, 20
 beforeEach(() => {
   posts = [];
   extra = [];
+  cardPhones = undefined;
+  profile = undefined;
   answer = created;
   context = () => Promise.resolve();
   orderDrafts.setOwner(crypto.randomUUID());
@@ -57,11 +62,16 @@ beforeEach(() => {
         }
         if (sub === "customer-card")
           return reply({
-            customer: { ...customerOf(id), phones: [id === A ? "0900000001" : "0900000002"], tags: [] },
+            customer: {
+              ...customerOf(id),
+              phones: cardPhones?.(id) ?? [id === A ? "0900000001" : "0900000002"],
+              tags: [],
+            },
             recentOrders: [],
           });
         return reply({ conversation: id === A ? conv(1) : conv(2), page: account(P1, "Trang") });
       }
+      if (kind === "customers" && profile !== undefined && id === customerOf(A).id) return reply(profile);
       if (kind === "customers") return reply({ error: "forbidden", request_id: "t" }, 403);
       return reply({ items: [] });
     }),
@@ -297,4 +307,52 @@ it("bản gọn: kích thước sai thì khối Vận chuyển không thu lại 
   fireEvent.change(screen.getByLabelText("Chiều dài"), { target: { value: "25" } });
   fireEvent.click(screen.getByRole("button", { name: "Thu gọn vận chuyển" }));
   expect(screen.getByText(/^25 x 20 x 10 cm/)).toBeTruthy();
+});
+
+/** Thêm món, lưu: thân gửi có địa chỉ của khách A, không có trường phone hay dấu *. */
+async function savedWithoutPhone() {
+  await pickNew();
+  await save();
+  await waitFor(() => {
+    expect(posts).toHaveLength(1);
+  });
+  const body = posts[0]?.body;
+  expect(body).toMatchObject({
+    customerId: customerOf(A).id,
+    conversationId: A,
+    shipAddress: { line: "5 Hàng Bông" },
+  });
+  expect(body).not.toHaveProperty("shipAddress.phone");
+  expect(JSON.stringify(body)).not.toContain("*");
+}
+
+it("SĐT đang che, xem được hồ sơ: lên đơn không gửi phone, địa chỉ vẫn gửi đủ", async () => {
+  extra = ["customer.detail"];
+  cardPhones = () => ["******0001"];
+  const id = customerOf(A).id;
+  const address = {
+    name: "Khách A",
+    phone: "******2222",
+    line: "5 Hàng Bông",
+    provinceCode: "01",
+    wardCode: "001",
+  };
+  profile = {
+    id,
+    fullName: "Khách A",
+    identities: [{ id: "i1", kind: "phone", value: "******0001" }],
+    addresses: [{ id: "a1", customerId: id, isDefault: true, version: 1, address }],
+    stats: { deliveredCount: 0, returnedCount: 0 },
+  };
+  open();
+  expect(await screen.findByText(/\*{6}2222/)).toBeTruthy();
+  await savedWithoutPhone();
+});
+
+it("SĐT đang che, không xem được hồ sơ: vẫn lên được đơn có địa chỉ, không gửi phone", async () => {
+  cardPhones = () => ["******0001"];
+  open();
+  fireEvent.change(await line(), { target: { value: "5 Hàng Bông" } });
+  expect(screen.getByText(/\*{6}0001/)).toBeTruthy();
+  await savedWithoutPhone();
 });

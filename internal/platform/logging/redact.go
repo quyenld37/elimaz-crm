@@ -54,6 +54,31 @@ type Phone string
 // LogValue che số điện thoại.
 func (Phone) LogValue() slog.Value { return slog.StringValue(redacted) }
 
+// maskedPhone là phần thay cho các số bị che; màn hình nhận ra số che nhờ dấu "*".
+const maskedPhone = "******"
+
+// minMaskedDigits: số ngắn hơn thì 4 số cuối đã là quá nửa số, nên che hết.
+const minMaskedDigits = 8
+
+// Masked là số chỉ còn 4 số cuối ("******5678"), dành cho người không được xem SĐT khách; dưới 8 chữ số thì che hết, rỗng
+// giữ rỗng. Số đã che một phần (có "*") chỉ giữ tối đa 4 số sau dấu "*" cuối.
+func (p Phone) Masked() string {
+	if p == "" {
+		return ""
+	}
+	star := strings.LastIndexByte(string(p), '*')
+	digits := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, string(p[star+1:]))
+	if star < 0 && len(digits) < minMaskedDigits {
+		return maskedPhone
+	}
+	return maskedPhone + digits[max(0, len(digits)-4):]
+}
+
 // Address là địa chỉ; ghi log luôn ra "[Redacted]".
 type Address string
 

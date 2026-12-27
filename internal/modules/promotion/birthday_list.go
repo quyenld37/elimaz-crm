@@ -255,7 +255,7 @@ type BirthdayCustomer struct {
 }
 
 // BirthdayCustomerQuery lọc danh sách: State rỗng hay "all" = mọi trạng thái, Month 0 = mọi tháng, Q tìm tên (bỏ dấu)
-// hay ≥ 3 chữ số SĐT. Cursor là con trỏ trang sau (rỗng: trang đầu); Limit 1–200 (ngoài → 50); All bỏ phân trang (xuất).
+// hay ≥ 3 chữ số SĐT; PhoneHidden (người tìm không được xem SĐT): chỉ khớp đủ số hay đúng 4 số cuối. Cursor là con trỏ trang sau (rỗng: trang đầu); Limit 1–200 (ngoài → 50); All bỏ phân trang (xuất).
 type BirthdayCustomerQuery struct {
 	State  string
 	Month  int
@@ -263,6 +263,8 @@ type BirthdayCustomerQuery struct {
 	Cursor string
 	Limit  int
 	All    bool
+
+	PhoneHidden bool
 }
 
 // BirthdayCustomerPage là một trang: khách, con trỏ trang sau (nil: hết), số khách mỗi trạng thái (đã lọc tháng, tìm)
@@ -310,7 +312,7 @@ func ListBirthdayCustomers(ctx context.Context, tx pgx.Tx, q BirthdayCustomerQue
 	}
 	var shown []BirthdayCustomer
 	for _, c := range all {
-		if !matchesText(c, text, digits) {
+		if !matchesText(c, text, digits, q.PhoneHidden) {
 			continue
 		}
 		inMonth, inState := q.Month == 0 || c.Month == q.Month, q.State == "" || c.State == q.State
@@ -347,10 +349,17 @@ func setPageItems(page *BirthdayCustomerPage, shown []BirthdayCustomer, q Birthd
 	}
 }
 
-// matchesText: chuỗi tìm rỗng, hay tên (bỏ dấu) chứa text, hay SĐT chứa digits (đủ minPhoneDigits số).
-func matchesText(c BirthdayCustomer, text, digits string) bool {
-	return text == "" || strings.Contains(customer.NormalizeName(string(c.FullName)), text) ||
-		(len(digits) >= minPhoneDigits && phoneHas(c.Phone, digits))
+// matchesText: chuỗi tìm rỗng, hay tên (bỏ dấu) chứa text, hay SĐT chứa digits (đủ minPhoneDigits số); phoneHidden: SĐT phải
+// đúng là digits, hay digits là đúng 4 số cuối, để không dò dần ra số.
+func matchesText(c BirthdayCustomer, text, digits string, phoneHidden bool) bool {
+	if text == "" || strings.Contains(customer.NormalizeName(string(c.FullName)), text) {
+		return true
+	}
+	if phoneHidden {
+		p, err := customer.NormalizePhone(digits)
+		return err == nil && p == c.Phone || len(digits) == 4 && strings.HasSuffix(string(c.Phone), digits)
+	}
+	return len(digits) >= minPhoneDigits && phoneHas(c.Phone, digits)
 }
 
 // checkCustomerQuery chuẩn hóa q (all → rỗng, Limit) và trả vị trí bắt đầu từ con trỏ.

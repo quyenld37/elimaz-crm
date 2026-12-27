@@ -157,7 +157,7 @@ export function chatAddressErrors(
 /** Thân sửa đơn đem gửi: bỏ SĐT đang che khỏi địa chỉ (`old` là SĐT của đơn đang sửa). */
 export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: string): UpdateOrderPatch {
   if (shipAddress === undefined) return req;
-  const { phone, ...rest } = shipAddress;
+  const { phone = "", ...rest } = shipAddress;
   return { ...req, shipAddress: { ...rest, ...phonePatch(old, phone) } };
 }
 
@@ -171,7 +171,7 @@ export function safeCreate(
 ): CreateOrderBody {
   const out: CreateOrderBody = { ...req, ...(copiedFrom === undefined ? {} : { copiedFromOrderId: copiedFrom }) };
   if (shipAddress === undefined) return out;
-  const { phone, ...rest } = shipAddress;
+  const { phone = "", ...rest } = shipAddress;
   if (!isMasked(phone)) return { ...out, shipAddress };
   return { ...out, shipAddress: rest, ...(phoneFrom === undefined ? {} : { phoneFromOrderId: phoneFrom }) };
 }

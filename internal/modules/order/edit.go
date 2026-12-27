@@ -65,6 +65,7 @@ type EditLine struct {
 // giảm tay — giảm đơn, giảm dòng phải như đang lưu, dòng mới không giảm (sai → ErrDiscountForbidden).
 // KeepPrices: người sửa không được gõ giá bán — dòng đang có giữ giá đang lưu (kể cả khi giá niêm yết đã đổi), dòng mới
 // theo giá hiện hành (sai → ErrPriceForbidden).
+// KeepShipPhone: người sửa không gửi SĐT người nhận — giữ số đang lưu (ShipAddress.Phone bỏ qua), xem keepPhone.
 type EditInput struct {
 	Version         int64
 	Lines           *[]EditLine
@@ -78,6 +79,7 @@ type EditInput struct {
 	TrafficSourceID *uuid.UUID
 	KeepDiscounts   bool
 	KeepPrices      bool
+	KeepShipPhone   bool
 }
 
 // EditResult là đơn sau sửa (như Get) và tên các trường đã đổi (EditField*, theo thứ tự cố định; rỗng khi không trường
@@ -137,6 +139,9 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 	if err != nil {
 		return EditResult{}, err
 	}
+	if err := req.keepPhone(ctx, tx, cur); err != nil {
+		return EditResult{}, err
+	}
 	coupon, err := promotion.OrderCouponCode(ctx, tx, id)
 	if err != nil {
 		return EditResult{}, fmt.Errorf("mã giảm giá của đơn: %w", err)
@@ -181,9 +186,7 @@ type editRequest struct {
 // prepareEdit kiểm EditInput không cần database.
 func prepareEdit(in EditInput) (editRequest, error) {
 	r := editRequest{in: in}
-	if (in.OrderDiscount != nil && !money(*in.OrderDiscount)) || (in.ShippingFee != nil && !money(*in.ShippingFee)) ||
-		(in.CarrierNote != nil && !optText(*in.CarrierNote, maxCarrierNoteRunes)) ||
-		(in.CareBy != nil && (*in.CareBy == uuid.Nil || in.ClearCareBy)) || (in.TrafficSourceID != nil && *in.TrafficSourceID == uuid.Nil) {
+	if !validEditFields(in) {
 		return editRequest{}, ErrInvalidInput
 	}
 	if in.CouponCode != nil {
@@ -193,7 +196,7 @@ func prepareEdit(in EditInput) (editRequest, error) {
 		}
 		r.coupon = &c
 	}
-	if in.ShipAddress != nil {
+	if in.ShipAddress != nil && !in.KeepShipPhone { // giữ số cũ: kiểm ở keepPhone, khi đã đọc đơn
 		var err error
 		if r.addr, err = cleanAddress(*in.ShipAddress); err != nil {
 			return editRequest{}, err
@@ -205,6 +208,14 @@ func prepareEdit(in EditInput) (editRequest, error) {
 		}
 	}
 	return r, nil
+}
+
+// validEditFields: giảm đơn, phí ship, ghi chú, người phụ trách, nguồn đơn của in hợp lệ.
+func validEditFields(in EditInput) bool {
+	return (in.OrderDiscount == nil || money(*in.OrderDiscount)) && (in.ShippingFee == nil || money(*in.ShippingFee)) &&
+		(in.CarrierNote == nil || optText(*in.CarrierNote, maxCarrierNoteRunes)) &&
+		(in.CareBy == nil || (*in.CareBy != uuid.Nil && !in.ClearCareBy)) &&
+		(in.TrafficSourceID == nil || *in.TrafficSourceID != uuid.Nil)
 }
 
 // validEditLines: 1–100 dòng, biến thể có, số lượng > 0, giảm dòng hợp lệ, không hai dòng cùng biến thể hay cùng itemId.

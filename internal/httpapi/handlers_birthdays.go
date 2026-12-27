@@ -147,6 +147,7 @@ func (h *handler) ListBirthdayCustomers(ctx context.Context, params gen.ListBirt
 	}
 	var out *gen.BirthdayCustomerPage
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) error {
+		q.PhoneHidden = !canReadPhone(ctx)
 		p, err := promotion.ListBirthdayCustomers(ctx, tx, q, h.now())
 		if err != nil {
 			return err //nolint:wrapcheck // sentinel của promotion
@@ -186,6 +187,7 @@ func (h *handler) ExportBirthdayCustomers(ctx context.Context, req *gen.Birthday
 	now := h.now()
 	out, err := h.refusableWrite(ctx, http.StatusOK, isPromotionRefusal, "xuất khách sinh nhật",
 		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+			q.PhoneHidden = !canReadPhone(ctx)
 			p, err := promotion.ListBirthdayCustomers(ctx, tx, q, now)
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của promotion
@@ -194,7 +196,7 @@ func (h *handler) ExportBirthdayCustomers(ctx context.Context, req *gen.Birthday
 			if err != nil {
 				return nil, err
 			}
-			text, err := birthdayCSV(p.Items, orders)
+			text, err := birthdayCSV(u, p.Items, orders)
 			if err != nil {
 				return nil, err
 			}
@@ -226,8 +228,9 @@ func birthdayOrderCodes(ctx context.Context, tx pgx.Tx, items []promotion.Birthd
 	return couponOrderCodes(ctx, tx, ids)
 }
 
-// birthdayCSV: một dòng tiêu đề, mỗi khách một dòng; ngày theo giờ Việt Nam; orders: mã đơn đã dùng theo mã quà.
-func birthdayCSV(items []promotion.BirthdayCustomer, orders map[uuid.UUID]usedOrder) (string, error) {
+// birthdayCSV: một dòng tiêu đề, mỗi khách một dòng; ngày theo giờ Việt Nam; orders: mã đơn đã dùng theo mã quà; SĐT che theo
+// quyền của người xuất u.
+func birthdayCSV(u identity.AuthUser, items []promotion.BirthdayCustomer, orders map[uuid.UUID]usedOrder) (string, error) {
 	var buf bytes.Buffer
 	buf.WriteString(csvBOM)
 	w := csv.NewWriter(&buf)
@@ -239,7 +242,7 @@ func birthdayCSV(items []promotion.BirthdayCustomer, orders map[uuid.UUID]usedOr
 	yes := map[bool]string{true: "có", false: "không"}
 	for _, c := range items {
 		rows = append(rows, []string{
-			csvSafe(string(c.FullName)), string(c.Phone), csvSafe(string(c.Email)),
+			csvSafe(string(c.FullName)), maskPhone(u, c.Phone), csvSafe(string(c.Email)),
 			strconv.Itoa(c.Day) + "/" + strconv.Itoa(c.Month), c.State, c.SendOn.In(vnZone()).Format("02/01/2006"), c.Code,
 			yes[c.Zalo], yes[c.Mail], c.SavedAt.In(vnZone()).Format("02/01/2006 15:04"), orders[c.CouponID].Code,
 		})

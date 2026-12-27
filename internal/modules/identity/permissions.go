@@ -180,6 +180,8 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"customer.detail", ScopeNone},
 	{"customer.create", ScopeNone},
 	{"customer.delete", ScopeNone},
+	// Xem đủ SĐT khách (PQ-6); thiếu thì API chỉ trả 4 số cuối.
+	{"customer.phone.read", ScopeNone},
 	{"report.revenue.read", ScopeNone},
 	{"report.order_status.read", ScopeNone},
 	{"report.source.read", ScopeNone},
