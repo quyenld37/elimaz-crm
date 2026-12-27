@@ -18,8 +18,6 @@ import (
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
-	"elimaz.com.vn/crm/internal/platform/webhooks"
-	"elimaz.com.vn/crm/internal/testkit"
 )
 
 const (
@@ -86,6 +84,13 @@ func (e *env) mustUpload() uuid.UUID {
 	return m.ID
 }
 
+// mustSendMedia tải một ảnh rồi gửi vào hội thoại của kênh giả.
+func (e *env) mustSendMedia() (uuid.UUID, send.Message) {
+	e.t.Helper()
+	id := e.mustUpload()
+	return id, e.mustSend(e.fakeConv, send.Input{MediaID: &id})
+}
+
 // mediaOf đọc mục đính kèm đầu tiên của tin id.
 func (e *env) mediaOf(id uuid.UUID) (a struct{ Status, URL, MediaID, Type string }) {
 	e.t.Helper()
@@ -103,8 +108,7 @@ func (e *env) mediaOf(id uuid.UUID) (a struct{ Status, URL, MediaID, Type string
 func TestMediaSend(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	id := e.mustUpload()
-	m := e.mustSend(e.fakeConv, send.Input{MediaID: &id})
+	id, m := e.mustSendMedia()
 	if len(m.Attachments) != 1 || m.Attachments[0].Type != "image" || *m.Attachments[0].MediaID != id {
 		t.Fatalf("đính kèm = %+v", m.Attachments)
 	}
@@ -251,21 +255,7 @@ func (e *env) mediaEcho(mid, url string) {
 		PageID: fakePageEx, UserID: psid, MID: mid, IsEcho: true, SentAt: time.Now().UTC(),
 		Attachments: []channel.AttachmentRef{{Type: "image", URL: url}},
 	}
-	body, err := json.Marshal(p)
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	ev := webhooks.InboundEvent{
-		Type: channel.EventMessageEcho, DedupeKey: "echo:" + uuid.NewString(), OrderKey: fake.Key + ":" + fakePageEx + ":" + psid,
-		OccurredAt: p.SentAt, Payload: body,
-	}
-	if err := tenancy.WithTenant(e.t.Context(), e.staff.App, e.tenant, func(tx pgx.Tx) error {
-		_, err := webhooks.EnqueueInbound(e.t.Context(), tx, queue.NewQueue(), e.tenant, fake.Key, ev, time.Now().UTC(), webhooks.ViaWebhook)
-		return err //nolint:wrapcheck // test
-	}); err != nil {
-		e.t.Fatal(err)
-	}
-	testkit.DrainDue(e.t, e.staff.Owner, e.inboundOnly)
+	e.deliverEcho(p, "echo:"+uuid.NewString())
 }
 
 // HC-5: link xem lại lấy từ bản sao của tin, dù bản sao tới trước hay sau lúc lệnh gửi ghi xong; vẫn một dòng tin; bản
@@ -277,8 +267,7 @@ func TestMediaSend_EchoKeepsLink(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e := newEnv(t)
-			id := e.mustUpload()
-			m := e.mustSend(e.fakeConv, send.Input{MediaID: &id})
+			id, m := e.mustSendMedia()
 			if before {
 				e.mediaEcho("fakechat-1", link)
 				e.drain()
