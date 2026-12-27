@@ -102,7 +102,8 @@ type OutboundCommand struct { …; PostID, CommenterID string } // chỉ dùng c
 - Lỗi mạng sau khi đã gửi → `unknown`, hỏi nhân viên; không tự gửi lại. Pancake báo đã nhắn rồi → `private_reply_used`: mã lỗi thật lấy từ lần gọi thật.
 - Module Live dùng lại đúng đường này (`live.md` việc 8), không viết bản thứ hai.
 
-- [ ] **Bước 1:** gọi thật một lần (cổng ở bảng), ghi mẫu trả lời đã xóa dữ liệu riêng vào test.
+- **Gửi thật 27/12/2026 (chủ shop OK):** một tin tới chính chủ shop. Hộp thư nhận tin đúng là `<page>_<người bình luận>`, trùng cách CRM tạo hộp thư, nên không đọc thêm `private_reply_conversation`. Mã lỗi khi nhắn lần hai chưa biết (không gửi thử lần hai): Pancake từ chối thì tin báo lỗi kèm mã Pancake.
+- [x] **Bước 1:** gọi thật một lần (cổng ở bảng), ghi mẫu trả lời đã xóa dữ liệu riêng vào test.
 - [ ] **Bước 2: test thất bại.** `TestSend_PrivateReplyBody` (đúng 5 trường, không có `content_ids`). `TestSendPolicy_PrivateReply` (6 ngày 23 giờ được; 7 ngày 1 phút → `private_reply_expired`; Zalo → từ chối). `TestPrivateReply_Pancake_OnlyOnce` (tuần tự và hai lần cùng lúc → một lần gọi Pancake, lần sau 409 `private_reply_used`). `TestPrivateReply_Pancake_Unknown`. `TestPrivateReply_ReadOnlyPage` → 409 `channel_read_only`. Các ca `TestPrivateReply_*` đang có vẫn xanh.
 - [ ] **Bước 3:** vet → sửa → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 

@@ -19,6 +19,25 @@ func RefuseBlocked(c ConversationState) (SendPolicy, bool) {
 	return SendPolicy{}, false
 }
 
+// privateReplyWindow là hạn nhắn riêng của Meta, tính từ lúc comment (Pancake ghi cùng hạn).
+const privateReplyWindow = 7 * 24 * time.Hour
+
+// PrivateReplyPolicy là chính sách nhắn riêng theo luật Meta, chung cho Facebook nối thẳng và Pancake: mỗi comment một
+// tin, trong 7 ngày từ lúc comment.
+func PrivateReplyPolicy(c ConversationState, now time.Time) SendPolicy {
+	if c.PrivateReplyUsed {
+		return Deny(DenyPrivateReplyUsed)
+	}
+	if c.CommentCreatedAt == nil {
+		return Deny(DenyPrivateReplyExpired)
+	}
+	until, left := c.CommentCreatedAt.Add(privateReplyWindow), 1
+	if !now.Before(until) {
+		return Deny(DenyPrivateReplyExpired)
+	}
+	return SendPolicy{Allowed: true, Mode: SendPrivateReply, Until: &until, Remaining: &left}
+}
+
 // Deny là chính sách không cho gửi vì r.
 func Deny(r DenyReason) SendPolicy { return SendPolicy{Reason: r} }
 

@@ -225,7 +225,7 @@ func privateState(acc channel.ChannelAccount, createdAt time.Time, used bool) ch
 	at := createdAt.UTC()
 	return channel.ConversationState{
 		Purpose: channel.PurposePrivateReply, Kind: kindComment, CommentCreatedAt: &at, PrivateReplyUsed: used,
-		ReadOnly: acc.SendMode != channel.SendModeEnabled,
+		ReadOnly: acc.SendMode != channel.SendModeEnabled, Platform: channel.PlatformOf(acc.Channel, acc.ExternalID),
 	}
 }
 
@@ -248,10 +248,16 @@ func latestPrivate(ctx context.Context, tx pgx.Tx, acc uuid.UUID, ext pgtype.Tex
 
 // commenterOf là mã người comment trong khóa luồng của hội thoại comment (<bài>:<người comment>).
 func commenterOf(threadRef string) string {
+	_, commenter := threadOf(threadRef)
+	return commenter
+}
+
+// threadOf tách khóa luồng của hội thoại comment thành mã bài và mã người comment; không có dấu ":" → bài rỗng.
+func threadOf(threadRef string) (post, commenter string) {
 	if i := strings.LastIndexByte(threadRef, ':'); i >= 0 {
-		return threadRef[i+1:]
+		return threadRef[:i], threadRef[i+1:]
 	}
-	return threadRef
+	return "", threadRef
 }
 
 // privateCommand là lệnh command.fb.private_reply: khuôn của lệnh gửi tin, khác phần đọc và OnDone (gắn PSID người

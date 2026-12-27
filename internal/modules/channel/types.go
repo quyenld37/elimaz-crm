@@ -60,6 +60,8 @@ type ConversationState struct {
 	LastCustomerMessageAt, CommentCreatedAt         *time.Time
 	PrivateReplyUsed, CommentRemoved, BlockedByUser bool
 	ReadOnly, HumanAgentEnabled, Automated          bool
+	// Platform là nền tảng gốc của Page (PlatformOf): một adapter nhiều nền tảng (Pancake) có luật riêng từng nền tảng.
+	Platform Platform
 }
 
 // SendMode là cách gửi kênh cho phép (thẻ tin của Meta…).
@@ -109,10 +111,12 @@ type QuickReply struct {
 type OutboundCommand struct {
 	Purpose                Purpose
 	RecipientID, CommentID string
-	Text                   string
-	ImageURL               string
-	QuickReplies           []QuickReply
-	Mode                   SendMode
+	// PostID, CommenterID là bài và người viết comment (mã của kênh), chỉ có khi nhắn riêng: Pancake đòi cả hai.
+	PostID, CommenterID string
+	Text                string
+	ImageURL            string
+	QuickReplies        []QuickReply
+	Mode                SendMode
 	// ClientRef là mã của CRM gắn vào tin (metadata) để khớp echo với lần gửi (Q23).
 	ClientRef string
 	// Hidden: ẩn (true) hay hiện (false) comment khi Purpose là hide.

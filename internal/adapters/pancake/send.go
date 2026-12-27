@@ -24,17 +24,19 @@ const (
 	minRateLimitWait = 5 * time.Second
 )
 
-// Thân POST .../messages theo action (developer.pancake.biz: InboxMessage, ReplyComment). message và content_ids
-// không gửi cùng nhau.
+// Thân POST .../messages theo action (developer.pancake.biz: InboxMessage, ReplyComment, PrivateReply).
+// message và content_ids không gửi cùng nhau.
 type sendRequest struct {
 	Action     string   `json:"action"`
 	Message    string   `json:"message,omitempty"`
 	MessageID  string   `json:"message_id,omitempty"`
 	ContentIDs []string `json:"content_ids,omitempty"`
+	PostID     string   `json:"post_id,omitempty"`
+	FromID     string   `json:"from_id,omitempty"`
 }
 
-// Send gửi một tin cho khách cmd.RecipientID (reply_inbox) hay trả lời comment cmd.CommentID (reply_comment) bằng
-// token của page. Mỗi tin chữ (≤ 2000 ký tự) hoặc một ảnh (tải từ cmd.ImageURL rồi đưa lên upload_contents: API gửi
+// Send gửi một tin cho khách cmd.RecipientID (reply_inbox), trả lời comment cmd.CommentID (reply_comment) hay
+// nhắn riêng người comment (private_replies, chỉ chữ) bằng token của page. Mỗi tin chữ (≤ 2000 ký tự) hoặc một ảnh (tải từ cmd.ImageURL rồi đưa lên upload_contents: API gửi
 // tin của Pancake không nhận link ảnh). Lệnh sai hay chưa có token → rejected, không gọi Pancake. Kết quả theo
 // Classify: sent kèm mã tin; rejected; not_sent (chưa tới Pancake hoặc bị giới hạn, kèm RetryAfter); unknown. Token
 // hỏng → rejected no_permission và trả kèm lỗi gốc để bên gọi báo kênh hỏng. Không tự gửi lại.
@@ -48,9 +50,12 @@ func (c *Channel) Send(ctx context.Context, acc channel.ChannelAccount, cred cha
 	page := acc.ExternalID
 	convID := conversationOf(page, cmd.RecipientID)
 	body := sendRequest{Action: "reply_inbox", Message: cmd.Text}
-	if cmd.Purpose == channel.PurposeCommentReply {
+	if cmd.Purpose != channel.PurposeMessage {
 		conv, msgID, _ := splitCommentRef(cmd.CommentID)
 		convID, body = conv, sendRequest{Action: "reply_comment", MessageID: msgID, Message: cmd.Text}
+		if cmd.Purpose == channel.PurposePrivateReply {
+			body.Action, body.PostID, body.FromID = "private_replies", cmd.PostID, cmd.CommenterID
+		}
 	}
 	if cmd.ImageURL != "" {
 		id, err := c.uploadImage(ctx, page, cred, cmd.ImageURL)
@@ -77,16 +82,20 @@ func (c *Channel) Send(ctx context.Context, acc channel.ChannelAccount, cred cha
 // validate trả câu tiếng Việt khi lệnh không gửi được qua Pancake, rỗng khi hợp lệ.
 func validate(cmd channel.OutboundCommand) string {
 	switch {
-	case cmd.Purpose != channel.PurposeMessage && cmd.Purpose != channel.PurposeCommentReply:
+	case cmd.Purpose == channel.PurposeHide:
 		return "Pancake chưa hỗ trợ thao tác này"
 	case cmd.Purpose == channel.PurposeMessage && cmd.RecipientID == "":
 		return "Thiếu người nhận"
-	case cmd.Purpose == channel.PurposeCommentReply && !hasCommentRef(cmd.CommentID):
+	case cmd.Purpose != channel.PurposeMessage && !hasCommentRef(cmd.CommentID):
 		return "Thiếu comment cần trả lời"
 	case cmd.Purpose == channel.PurposeMessage && (cmd.Text == "") == (cmd.ImageURL == ""):
 		return "Mỗi tin chỉ gửi chữ hoặc một ảnh"
-	case cmd.Purpose == channel.PurposeCommentReply && cmd.Text == "":
-		return "Trả lời comment cần có chữ"
+	case cmd.Purpose != channel.PurposeMessage && cmd.Text == "":
+		return "Trả lời comment, nhắn riêng cần có chữ"
+	case cmd.Purpose == channel.PurposePrivateReply && (cmd.PostID == "" || cmd.CommenterID == ""):
+		return "Thiếu bài hay người bình luận để nhắn riêng"
+	case cmd.Purpose == channel.PurposePrivateReply && cmd.ImageURL != "":
+		return "Nhắn riêng chỉ gửi chữ"
 	case utf8.RuneCountInString(cmd.Text) > maxMessageText:
 		return "Tin quá 2000 ký tự"
 	case len(cmd.QuickReplies) > 0:
