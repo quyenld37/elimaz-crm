@@ -78,7 +78,7 @@ Cột "Bề rộng" ghi nơi đã bấm thử. Lỗi mạng và lỗi máy chủ
 - In ra giấy. Lấy điện thoại quét thử mã vạch **in trên phiếu gửi** (không phải màn đóng gói bằng quét mã, màn đó còn
   khóa).
 - Gửi SPX thật.
-- Mọi thứ chạy với máy chủ thật.
+- ~~Mọi thứ chạy với máy chủ thật.~~ Đã thử 28/12, xem cuối tệp.
 - Hành trình của đơn gửi lại hãng lần hai: trên màn giả không đi tới được. Mới kiểm là popup chỉ đọc chặng của vận đơn
   hiện tại.
 
@@ -89,3 +89,48 @@ Cột "Bề rộng" ghi nơi đã bấm thử. Lỗi mạng và lỗi máy chủ
 - Đơn chưa rõ hãng đã nhận: chi tiết ghi "Chưa rõ hãng đã nhận", danh sách ghi "Đang gửi hãng" vì dữ liệu danh sách
   không có `createState`. API danh sách cần trả thêm trường này.
 - Xóa đơn đang mở bằng đường link: màn đọc lại đơn vừa xóa, máy chủ trả 404 (chỉ thấy trong console trình duyệt).
+
+# Nghiệm thu trên máy chủ thật (28/12/2026)
+
+Bấm trên `crm.elimaz.com.vn`, tài khoản chủ, Chrome, cỡ 1512. Chủ shop OK tạo đơn thử với sản phẩm "TEST Báo cáo", khách
+`[TEST] Nghiệm thu`.
+
+| Việc | Kết quả |
+|---|---|
+| Danh sách: số ở các tab, lọc trạng thái, mã vận đơn, tìm tên không dấu, Cột, Lọc thêm | Đạt |
+| Chi tiết, Lịch trình, hành trình giao hàng | Đạt; SĐT dạng +84 bị hiện sai đầu số (lỗi 1) |
+| Lưu form trống | Đạt: báo đỏ từng ô |
+| Thêm đơn 2 món, sửa giá, giảm dòng 10%, giảm cả đơn 20.000đ | Đạt: thu khách 660.000đ |
+| Bấm Lưu hai lần liền | Đạt: một đơn |
+| Chọn gợi ý bằng Enter ở ô xã, ô sản phẩm | **Lỗi 2** |
+| Sửa địa chỉ, hủy (đủ 9 lý do), mở lại, Copy đơn, thoát khi chưa lưu | Đạt |
+| In A4 (đọc nội dung bản in) | Đạt: đơn sang Đang đóng gói |
+| Xác nhận từ thanh chọn nhiều đơn | Đạt |
+| Phiếu trả: trả 3 khi mua 2 | Đạt: chặn lưu |
+| Phiếu trả 1 trong 2 cái, phí 10.000đ | Đạt: cần trả 290.000đ, có đơn trả riêng |
+| Nhận hàng trả, trả tiền mặt | Đạt: đơn trả sang Thành công, khoản hoàn 290.000đ ghi đã trả |
+| Tồn sau khi thêm, xóa đơn, nhận hàng trả | Đạt: có thể bán của size S 24 → 23 → 24, nhận trả 1 cái thành 25 |
+| Xóa đơn, Lịch sử sửa xóa | Đạt |
+| Khung 375: danh sách, chi tiết, form thêm, Trả hàng, Lịch sử sửa xóa | Đạt: không cuộn ngang |
+
+## Lỗi đã sửa (28/12, chưa lên máy chủ)
+
+1. Popup hành trình hiện "8490 ••• 000" với số lưu dạng +84. Nay hiện "0900 ••• 000".
+2. Ô gợi ý lấy từ máy chủ: danh sách vừa đổi thì Enter không chọn được dòng nào. Sửa ở `Suggest`.
+3. Tìm ra khi đọc mã: gõ tiếp rồi Enter ngay thì có thể chọn sản phẩm của chữ gõ trước đó. Sửa ở ô tìm sản phẩm, tìm
+   khách theo SĐT, tìm đơn khách trả.
+
+Test: `Suggest.test.tsx`, `VariantSearch.test.tsx`, `format.test.ts`.
+
+## Chưa kiểm trên máy chủ thật
+
+- **Gửi hãng.** Không đơn mới nào gửi được: 34/34 tỉnh chưa ghép mã hãng giả, 33/34 chưa ghép mã SPX, màn báo "Địa chỉ
+  chưa khớp địa giới của hãng". Phần SPX nằm ở pull request 219. Luồng gửi hãng mới đạt ở lượt chạy GitHub 27/12 với
+  hãng giả (25/25 bước).
+- SPX thật: phần còn lại là PR 11 của plan máy chủ (pull request 221).
+- Vai trò khác chủ shop, điện thoại thật, in ra giấy.
+
+## Còn lại trên máy chủ sau khi thử
+
+Đơn thử DH15858105, DH99822623 đã xóa. Ở lại: đơn trả DH75763378, phiếu trả TH0000016, khách KH000090; size S của sản
+phẩm thử dư 1 cái do phiếu trả nhập vào.
