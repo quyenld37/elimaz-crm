@@ -64,18 +64,22 @@ function start(over: Partial<Parameters<typeof createRealtimeClient>[0]> = {}) {
   const states: RealtimeState[] = [];
   const changed: ChangedEvent[] = [];
   let resyncs = 0;
+  let ticks = 0;
   const c = createRealtimeClient({
     url,
     onChanged: (e) => changed.push(e),
     onResync: () => {
       resyncs++;
     },
+    onTick: () => {
+      ticks++;
+    },
     onState: (s) => states.push(s),
     backoffMs: [20, 40],
     ...over,
   });
   clients.push(c);
-  return { client: c, states, changed, resyncs: () => resyncs };
+  return { client: c, states, changed, resyncs: () => resyncs, ticks: () => ticks };
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -232,7 +236,7 @@ describe("createRealtimeClient", () => {
   });
 
   // Đồng hồ giả: với đồng hồ thật, dưới tải setInterval 100 ms có thể chạy chưa tới 2 lần trong 350 ms.
-  it("refetchEveryMs: 100, luồng chỉ có nhịp tim: onResync mỗi 100 ms (3 lần trong 350 ms)", async () => {
+  it("refetchEveryMs: 100, luồng chỉ có nhịp tim: onTick mỗi 100 ms, không onResync (3 lần trong 350 ms)", async () => {
     vi.useFakeTimers();
     try {
       const sse = heldStreams();
@@ -244,7 +248,8 @@ describe("createRealtimeClient", () => {
         sse.send(0, ": ping\n\n");
       }
       await vi.advanceTimersByTimeAsync(0);
-      expect(t.resyncs()).toBe(3); // 100, 200, 300 ms; luồng không có khung resync
+      expect(t.ticks()).toBe(3); // 100, 200, 300 ms
+      expect(t.resyncs()).toBe(0); // luồng không có khung resync
     } finally {
       vi.useRealTimers();
     }
@@ -254,7 +259,7 @@ describe("createRealtimeClient", () => {
     handlers = [status(502)];
     const t = start({ refetchEveryMs: 50, backoffMs: [100] });
     await sleep(400);
-    expect(t.resyncs()).toBe(0);
+    expect(t.ticks()).toBe(0);
     expect(t.states.every((s) => s === "reconnecting")).toBe(true);
   });
 
@@ -316,11 +321,11 @@ describe("createRealtimeClient", () => {
     const t = start({ watchdogMs: 100, refetchEveryMs: 30 });
     await until(() => t.states.includes("connected"));
     t.client.close();
-    const n = t.resyncs();
+    const n = t.resyncs() + t.ticks();
     await sleep(300);
     expect(requests).toBe(1);
     expect(t.states).toEqual(["connected"]);
-    expect(t.resyncs()).toBe(n);
+    expect(t.resyncs() + t.ticks()).toBe(n);
   });
 
   it("gửi Accept: text/event-stream và không theo chuyển hướng", async () => {
