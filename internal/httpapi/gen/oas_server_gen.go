@@ -3117,7 +3117,7 @@ type Handler interface {
 	// SetChannelSendMode implements setChannelSendMode operation.
 	//
 	// Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage);
-	// về read_only vẫn được.
+	// về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
 	//
 	// PUT /api/v1/channels/{id}/send-mode
 	SetChannelSendMode(ctx context.Context, req *SetChannelSendModeRequest, params SetChannelSendModeParams) (SetChannelSendModeRes, error)

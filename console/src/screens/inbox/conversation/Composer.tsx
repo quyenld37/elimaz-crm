@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import { LockedItems, LockedMenu, failToast } from "../../../shared/khung";
 import { subscribeMedia } from "../../../shared/media";
-import { MEDIA_READY, PRIVATE_REPLY_READY } from "../pendingApi";
+import { accountsQuery } from "../accounts";
 import { TagMenu, useTagToggle } from "../TagMenu";
 import { commentSendLock, targetProblem } from "./commentRules";
 import { keyAction, sendState, textProblem } from "./composerRules";
@@ -62,6 +62,9 @@ export function Composer({
   const file = useSyncExternalStore(drafts.subscribe, () => drafts.file(id));
   const touch = useSyncExternalStore(onTouch, isTouch, () => false);
   const [shrinking, setShrinking] = useState(false);
+  // Máy chủ bật, tắt việc nhận tệp theo kênh (PANCAKE_MEDIA_ENABLED); chưa biết thì để khóa.
+  const accounts = useQuery(accountsQuery).data?.items;
+  const canMedia = accounts?.find((a) => a.id === detail.page.id)?.features?.mediaUpload === true;
   const field = useRef<HTMLTextAreaElement>(null);
   const { scrollToEnd } = useMessageScroller();
   const typing = useTyping(id);
@@ -267,7 +270,7 @@ export function Composer({
       <div className="flex flex-wrap items-center gap-2">
         {box !== "note" && (
           <>
-            {MEDIA_READY && !closed && !comment ? (
+            {canMedia && !closed && !comment ? (
               <PickMedia busy={shrinking} onPick={(f) => void pick(f)} />
             ) : (
               <LockedItems items={["Ảnh/Video"]} />
@@ -292,9 +295,7 @@ export function Composer({
   );
 }
 
-const PICK_FIRST = PRIVATE_REPLY_READY
-  ? "Bấm “Trả lời công khai” hay “Nhắn riêng” dưới một bình luận"
-  : "Bấm “Trả lời công khai” dưới một bình luận";
+const PICK_FIRST = "Bấm “Trả lời công khai” hay “Nhắn riêng” dưới một bình luận";
 
 const FIELD = {
   reply: "Tin trả lời",

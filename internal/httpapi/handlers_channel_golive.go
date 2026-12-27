@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
@@ -45,15 +46,17 @@ func (h *handler) GoLivePage(ctx context.Context, req *gen.GoLivePageRequest, pa
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) PageBackToReadOnly(ctx context.Context, req *gen.PageBackToReadOnlyRequest, params gen.PageBackToReadOnlyParams) (gen.PageBackToReadOnlyRes, error) {
-	out, err := h.conversationChange(ctx, http.StatusOK, "trả Page về chỉ xem", func(tx pgx.Tx, w conversation.Writer, u identity.AuthUser) (any, error) {
-		a, err := w.BackToReadOnly(ctx, tx, params.ID, req.Reason, u, time.Now().UTC())
-		if err != nil {
-			return nil, err //nolint:wrapcheck // conversation, channel đã bọc; lỗi nghiệp vụ đổi ở errors_*.go
-		}
-		return channelAccountOut(a), nil
+	return h.pageModeChange(ctx, "trả Page về chỉ xem", func(tx pgx.Tx, w conversation.Writer, u identity.AuthUser) (channel.ChannelAccount, error) {
+		return w.BackToReadOnly(ctx, tx, params.ID, req.Reason, u, time.Now().UTC())
 	})
-	if err != nil {
-		return nil, err
-	}
-	return out.(*gen.ChannelAccount), nil //nolint:forcetypeassert // fn trên trả *gen.ChannelAccount
+}
+
+// pageModeChange chạy op đổi chế độ gửi của một Page (lỗi nghiệp vụ như conversationChange), trả tài khoản sau khi đổi.
+func (h *handler) pageModeChange(ctx context.Context, what string,
+	op func(pgx.Tx, conversation.Writer, identity.AuthUser) (channel.ChannelAccount, error),
+) (*gen.ChannelAccount, error) {
+	w := h.conversationWriter(ctx)
+	return h.channelAccountWrite(ctx, isConversationRefusal, what, func(tx pgx.Tx, u identity.AuthUser) (channel.ChannelAccount, error) {
+		return op(tx, w, u)
+	})
 }

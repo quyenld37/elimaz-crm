@@ -13,10 +13,10 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Phân quyền | 7/7 | ✅ Chốt 26/12 | 8/8 | ✅ Đã nối 28/12, chưa chạy với máy chủ thật; đăng nhập mới chưa bật |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 27/12 |
-| Hộp chat | 8/8 | ✅ Đã pass, chờ chủ shop chốt | 0/5 | ⬜ Chưa |
+| Hộp chat | 8/8 | ✅ Đã pass, chủ shop chốt 27/12 | 5/5 (HC-1 đến HC-5) | 🔄 Chờ nghiệm thu trên máy chủ |
 | CTV | 7/8 | ⬜ Chưa | 6/9 | ⬜ Chưa |
 | Website | 0/8 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả chín** | **48/57** | | **41/54** | |
+| **Cả chín** | **48/57** | | **46/54** | |
 
 Live, Sổ kế toán, Tiền COD, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -173,8 +173,8 @@ Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ
 | HC-2 | Lọc nền tảng, khối Đơn chưa xác nhận | Sonnet | ✅ Đã pass | 27/12 | Reviewer ĐẠT tại `4f7ef2ee0`; `TestCard_OrderView`, `TestList_PlatformRespectsPages`; khối đơn theo giới hạn xem đơn (PQ-5); màn dùng kiểu sinh từ hợp đồng, vitest 246 test liên quan đạt |
 | HC-3 | Nhắn riêng người bình luận | Opus | ✅ Đã pass | 27/12 | Gửi thật một tin đạt; `TestSend_PrivateReplyBody`, `TestSendPolicy_PrivateReply`, `TestPrivateReply_Pancake_OnlyOnce`, `TestPrivateReply_AfterAutoUnknown`; reviewer ĐẠT tại `e58dfcf6f`. Trước khi bật gửi thật: kiểm quy tắc tự trả lời bình luận có tin riêng trên page Pancake |
 | HC-4 | Thẻ bài viết | Opus | ✅ Đã pass | 27/12 | Đọc thật bài Facebook có ảnh qua Pancake; `TestFetchPost`, `TestFetchPost_Missing`, `TestFetchPostPictureLink`; reviewer ĐẠT tại `888db8b86`. Sau khi deploy: xem thẻ bài thật đầu tiên |
-| HC-5 | Gửi ảnh, video thẳng qua Pancake | Opus | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng |
-| Màn 9 | Nối API thật, mở gửi tin thật | Sonnet | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng. Sửa trước khi mở gửi: Tắt gửi thật (`setChannelSendMode`) không tắt quy tắc tự động, bật lại là chạy tiếp; ngắt rồi nối lại vẫn giữ chế độ gửi thật. Nút Mở hồ sơ ở tab Thông tin hiện theo `customer.read` nhưng hồ sơ cần `customer.detail`: sửa cùng task này |
+| HC-5 | Gửi ảnh, video thẳng qua Pancake | Opus | ✅ Đã pass | 27/12 | Gộp ở pull request 186, CI xanh. Chưa gửi thật: đường tải còn tắt (`PANCAKE_MEDIA_ENABLED`), chủ shop OK riêng rồi thử ảnh 480 KB, 600 KB, video 12 MB |
+| Màn 9 | Nối API thật, mở gửi tin thật | Opus | 🔄 Đang làm | 28/12 | Nghiệm thu bằng dữ liệu giả 28/12: bốn luồng, mất mạng, từng quyền, ảnh, video, nhắn riêng ở 1512, 768, 375 đều đạt. Còn: nghiệm thu trên máy chủ sau khi deploy, gửi thật từng việc. Mã xong: màn gọi client sinh, mở Ảnh/Video (theo `features.mediaUpload`) và Nhắn riêng; tắt gửi thật tắt luôn quy tắc tự động (`TestSetSendMode_DisablesRules`), bật gửi chỉ chạy quy tắc được chọn (`TestGoLivePage_LeftoverRulesOff`), ngắt trang thì về chỉ xem, trang đã ngắt không bật gửi được (`TestConnect_AfterDisconnectReadOnly`); nút Mở hồ sơ theo `customer.detail`. Còn: trước khi bật gửi thật, đếm trang cũ đã ngắt mà vẫn `send_mode = 'enabled'` (phải là 0); kiểm trên máy chủ dev sau khi deploy, gửi thật (chủ shop OK riêng từng việc) |
 | Màn 9b | Gỡ luồng cũ trên giao diện | Sonnet | ⬜ Chưa |  | Chủ shop OK danh sách xóa |
 | Việc 10 | Khách chưa trả lời |  | 🔒 Khóa |  | |
 | Việc 11 | Tự động |  | 🔒 Khóa |  | |

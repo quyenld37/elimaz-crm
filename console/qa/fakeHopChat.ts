@@ -19,6 +19,17 @@ const page = (n: number, name: string, externalId: string): ChannelAccount => ({
   name,
   status: "active",
   sendMode: "enabled",
+  features: {
+    messages: true,
+    comments: true,
+    liveComments: false,
+    privateReply: true,
+    hideComment: false,
+    quickReplies: false,
+    humanAgent: false,
+    // Trang số 2: máy chủ chưa bật nhận tệp, nút Ảnh/Video khóa.
+    mediaUpload: n !== 2,
+  },
   humanAgentEnabled: false,
   subscribedFields: [],
   tokenCheckedAt: new Date(Date.now() - n * 17 * 60_000).toISOString(),
@@ -176,6 +187,7 @@ const messages = createMessages({
   page: (pid) => PAGES.find((p) => p.id === pid),
   signal,
   lacks: (p) => without.includes(p),
+  hasMedia: (pid) => PAGES.find((p) => p.id === pid)?.features?.mediaUpload === true,
   inboxOf: (c) => {
     let row = state.rows.find((r) => r.c.kind === "inbox" && r.c.customer.id === c.customer.id);
     if (row === undefined) {
