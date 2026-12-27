@@ -43,6 +43,7 @@ func (q *Queries) AttachedFiles(ctx context.Context, ids []uuid.UUID) ([]uuid.UU
 const countOrderRequests = `-- name: CountOrderRequests :many
 SELECT status, count(*)::int AS n
 FROM ord.order_requests
+WHERE ord.order_visible(order_id)
 GROUP BY status
 `
 
@@ -436,6 +437,7 @@ JOIN ord.orders AS o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
 LEFT JOIN customer.customers_v AS cu ON cu.tenant_id = o.tenant_id AND cu.id = o.customer_id
 LEFT JOIN customer.customers_v AS rt ON rt.tenant_id = cu.tenant_id AND rt.id = cu.root_id
 WHERE o.seller_id = $1
+  AND ord.order_visible(r.order_id)
   AND ($2::text[] IS NULL OR r.status = ANY ($2::text[]))
   AND ($3::text IS NULL OR r.kind = $3::text)
   AND ($4::text IS NULL OR r.ref = $4::text)
@@ -801,6 +803,18 @@ func (q *Queries) OrderItemQuantities(ctx context.Context, arg OrderItemQuantiti
 		return nil, err
 	}
 	return items, nil
+}
+
+const orderOfRequest = `-- name: OrderOfRequest :one
+SELECT order_id FROM ord.order_requests WHERE id = $1
+`
+
+// Đơn của một yêu cầu (giới hạn xem đơn, PR PQ-5).
+func (q *Queries) OrderOfRequest(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, orderOfRequest, id)
+	var order_id uuid.UUID
+	err := row.Scan(&order_id)
+	return order_id, err
 }
 
 const requestWantVariants = `-- name: RequestWantVariants :many

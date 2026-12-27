@@ -12,13 +12,14 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
 - **Mỗi người một nhóm** (PQ-3, ADR-50): một nhóm, một danh sách kho (trống là toàn shop), và quyền riêng nếu có (thay
   cho quyền của nhóm). Quyền hiệu lực tính ở một chỗ, view `identity.staff_permissions_v`. Mục "Nhóm quyền" ở dưới.
 - **Danh sách kho** chỉ thu hẹp quyền loại `theo đích: warehouse` và kho được lên đơn (`order.create`). Quyền loại `none`,
-  `toàn shop` và `theo đích: page` của người có giới hạn kho vẫn đủ như người toàn shop.
+  `toàn shop` và `theo đích: page` của người có giới hạn kho vẫn đủ như người toàn shop. Riêng đơn hàng: có `order.read`
+  vẫn chỉ thấy đơn của các kho được giao (mục "Giới hạn xem đơn").
 - **Loại phạm vi** `none`: quyền không gắn với đích. `theo đích: <loại>`: có ở mọi đích, hay chỉ ở các đích của người đó
   (một kho, một Page). Giới hạn Page chỉ còn ở người chuyển từ mô hình cũ; xếp nhóm là về mọi Page.
 - **Loại phạm vi** `toàn shop` (quyền quản trị, Task 315 lượt 2): chỉ có hiệu lực ở phạm vi `all`. Từ PQ-3 mọi nhóm đều
   cho quyền này ở `all`, nên cảnh báo `admin_needs_shop_scope` không còn gặp; `StaffMember.warnings` và `Me.warnings` còn
   trong hợp đồng, luôn rỗng.
-- Quyền quản trị (loại `toàn shop`) hiện có: `identity.users.manage`, `identity.roles.manage`, `platform.jobs.manage`,
+- Quyền quản trị (loại `toàn shop`) hiện có: `identity.users.manage`, `identity.roles.manage`, `identity.view_limits.manage` (PQ-5), `platform.jobs.manage`,
   `platform.health.read`, `platform.files.manage`, `audit.read`; chính sách toàn shop của M2: `order.settings.manage`,
   `order.source.manage` (PQ-2), `promotion.manage`; của M3: `fulfillment.carrier_accounts.manage`, `fulfillment.settings.manage`; của M5:
   `identity.service_keys.manage`, `order.web_intake.manage`, `content.read`, `content.manage`, `promotion.flash.manage`;
@@ -93,6 +94,10 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
   bằng đúng các dòng đã tích; rỗng là không quyền nào. Phần thêm phải nằm trong quyền và kho của người đặt. Không đặt cho
   chính mình (`cannot_modify_self`) hay tài khoản chủ (`owner_role_locked`). Khóa cũ không dòng nào thể hiện hiện ở
   `extraKeys` và mất khi lưu lại.
+- **Giới hạn xem đơn** (PQ-5, `identity.OrderViewOf`, cài đặt `identity.view_limits`): chồng lên `order.read` và mọi quyền
+  chạm đơn. Chủ không bao giờ bị giới hạn. Danh sách, số đếm chỉ tính đơn trong phạm vi; API theo mã đơn, vận đơn, phiếu trả
+  ngoài phạm vi → 403 `forbidden`. Người được giao kho chỉ thấy đơn của kho đó, kể cả khi mọi công tắc tắt. Route nào áp,
+  route nào không: bảng `orderRoutes`, `orderExempt` ở `internal/httpapi/order_view.go`.
 - **Đồng bộ nhóm mẫu**: mỗi lần `migrate` xong (`identity.SyncDefaultRoles`), shop chưa có nhóm nhận đủ; quyền mới của bảng
   này vào các nhóm chưa sửa; nhóm đã sửa (`customized`) không đổi, trừ `owner` luôn đủ.
 - **Xếp nhóm cho một người** (`PUT /api/v1/identity/staff/{id}/access`, quyền `identity.users.manage`): người xếp phải có mọi
@@ -127,6 +132,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `platform.files.manage` | toàn shop | M1 | owner | Quản trị kho tệp (khôi phục, tình trạng bản sao) |
 | `inventory.suppliers.manage` | none | M1 | owner | Quản lý danh bạ nhà cung cấp |
 | `identity.roles.manage` | toàn shop | M1 | owner | Phân quyền: bảng tích của nhóm, quyền riêng từng người (PQ-4) |
+| `identity.view_limits.manage` | toàn shop | M7 | owner | Phân quyền xem dữ liệu: giới hạn xem đơn (PQ-5) |
 | `inventory.read` | theo đích: warehouse | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, stock_keeper, stock_staff, director | Khóa kèm của các màn kho: xem kho, nhà cung cấp, sổ kho, kiểm kho mở sổ của kho được giao; từng danh sách cần khóa riêng bên dưới (PQ-2) |
 | `inventory.documents.create` | theo đích: warehouse | M1 | owner, controller, stock_keeper | Soạn, hủy nháp phiếu nhập, xuất, hàng lỗi; phiếu của nhà cung cấp cần thêm `inventory.receipt.create` hay `inventory.supplier_return.create` (PQ-2) |
 | `inventory.documents.post` | theo đích: warehouse | M1 | owner, controller, stock_keeper | Ghi sổ phiếu kho (lưu phiếu nhập, xuất cần cả `inventory.documents.create`; Kho nhận từ KHO-1); khóa kèm của việc sửa phiếu đã ghi sổ (KHO-5), cần thêm khóa sửa theo loại phiếu; xóa phiếu dùng `inventory.documents.delete` (PQ-2). Phiếu điều chỉnh còn cần `inventory.stocktake.apply` |

@@ -309,7 +309,7 @@ func todoOrders(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller uuid
 		return nil
 	}
 	labels, err := queries.OrderLabelCounts(ctx, tx, queries.OrderFilter{
-		SellerID: seller, Statuses: []string{order.StatusNew, order.StatusConfirmed},
+		SellerID: seller, Statuses: []string{order.StatusNew, order.StatusConfirmed}, View: orderViewFrom(ctx),
 	})
 	if err != nil {
 		return err //nolint:wrapcheck // queries đã bọc

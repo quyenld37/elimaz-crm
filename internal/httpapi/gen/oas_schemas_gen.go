@@ -22879,7 +22879,8 @@ type Error struct {
 	OrderId OptUUID `json:"orderId"`
 	// Chỉ có ở comment_claimed — mã đơn nháp của comment (M4, Task 172).
 	OrderCode OptString `json:"orderCode"`
-	// Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172).
+	// Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172);
+	// vắng khi mọi nháp đều ngoài giới hạn xem đơn của người gọi (PQ-5).
 	Drafts []LiveDraftRef `json:"drafts"`
 	// Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161);
 	// print_template_keyword — từ khóa sai; print_template_unsafe — thẻ, thuộc tính, kiểu
@@ -23497,6 +23498,7 @@ func (*ErrorStatusCode) getStocktakeCountImportRes()        {}
 func (*ErrorStatusCode) getStocktakeRes()                   {}
 func (*ErrorStatusCode) getT2ReportRes()                    {}
 func (*ErrorStatusCode) getTodoRes()                        {}
+func (*ErrorStatusCode) getViewLimitsRes()                  {}
 func (*ErrorStatusCode) getWarehousePickupRes()             {}
 func (*ErrorStatusCode) getWatchRes()                       {}
 func (*ErrorStatusCode) getWebCampaignRes()                 {}
@@ -23637,6 +23639,7 @@ func (*ErrorStatusCode) putAffiliatePayoutProfileRes()      {}
 func (*ErrorStatusCode) putCarrierCredentialsRes()          {}
 func (*ErrorStatusCode) putCustomerTagRuleRes()             {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
+func (*ErrorStatusCode) putViewLimitsRes()                  {}
 func (*ErrorStatusCode) receiveReturnRes()                  {}
 func (*ErrorStatusCode) recordAffiliatePayoutPaidRes()      {}
 func (*ErrorStatusCode) recordCallbackOutcomeRes()          {}
@@ -32070,9 +32073,12 @@ func (s *LiveComment) SetCustomerHasOpenDraft(val bool) {
 
 // Ref: #/components/schemas/LiveCommentClaimRef
 type LiveCommentClaimRef struct {
-	By        Actor     `json:"by"`
-	OrderId   uuid.UUID `json:"orderId"`
-	OrderCode string    `json:"orderCode"`
+	By Actor `json:"by"`
+	// Toàn số 0 khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5); comment vẫn là
+	// đã chốt.
+	OrderId uuid.UUID `json:"orderId"`
+	// Rỗng khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5).
+	OrderCode string `json:"orderCode"`
 }
 
 // GetBy returns the value of By.
@@ -44703,6 +44709,9 @@ type OptionText string
 
 // Ref: #/components/schemas/Order
 type Order struct {
+	// Đơn ngoài phạm vi xem của người gọi (giới hạn xem đơn), chỉ đọc; chỉ
+	// getOrder trả, vắng là không giới hạn.
+	ReadOnly OptBool `json:"readOnly"`
 	// Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
 	Kind OptOrderKind `json:"kind"`
 	// Đơn gốc của đơn trả hàng.
@@ -44764,6 +44773,11 @@ type Order struct {
 	EditScope           OptEditScope       `json:"editScope"`
 	ReplacedReturnId    OptUUID            `json:"replacedReturnId"`
 	Returns             []ReturnSummary    `json:"returns"`
+}
+
+// GetReadOnly returns the value of ReadOnly.
+func (s *Order) GetReadOnly() OptBool {
+	return s.ReadOnly
 }
 
 // GetKind returns the value of Kind.
@@ -45029,6 +45043,11 @@ func (s *Order) GetReplacedReturnId() OptUUID {
 // GetReturns returns the value of Returns.
 func (s *Order) GetReturns() []ReturnSummary {
 	return s.Returns
+}
+
+// SetReadOnly sets the value of ReadOnly.
+func (s *Order) SetReadOnly(val OptBool) {
+	s.ReadOnly = val
 }
 
 // SetKind sets the value of Kind.
@@ -45831,6 +45850,36 @@ func (s *OrderDuplicate) SetResolvedAt(val OptDateTime) {
 
 func (*OrderDuplicate) resolveOrderDuplicateRes() {}
 
+// Ref: #/components/schemas/OrderDuplicateCheck
+type OrderDuplicateCheck struct {
+	Items []OrderListItem `json:"items"`
+	// Số đơn có thể trùng nằm ngoài giới hạn xem đơn của người gọi (không trả
+	// mã); vắng khi không có.
+	HiddenCount OptInt32 `json:"hiddenCount"`
+}
+
+// GetItems returns the value of Items.
+func (s *OrderDuplicateCheck) GetItems() []OrderListItem {
+	return s.Items
+}
+
+// GetHiddenCount returns the value of HiddenCount.
+func (s *OrderDuplicateCheck) GetHiddenCount() OptInt32 {
+	return s.HiddenCount
+}
+
+// SetItems sets the value of Items.
+func (s *OrderDuplicateCheck) SetItems(val []OrderListItem) {
+	s.Items = val
+}
+
+// SetHiddenCount sets the value of HiddenCount.
+func (s *OrderDuplicateCheck) SetHiddenCount(val OptInt32) {
+	s.HiddenCount = val
+}
+
+func (*OrderDuplicateCheck) checkOrderDuplicatesRes() {}
+
 type OrderDuplicateMatchedBy string
 
 const (
@@ -46375,23 +46424,6 @@ func (s *OrderLineInput) SetQty(val int32) {
 func (s *OrderLineInput) SetLineDiscount(val OptMoney) {
 	s.LineDiscount = val
 }
-
-// Ref: #/components/schemas/OrderList
-type OrderList struct {
-	Items []OrderListItem `json:"items"`
-}
-
-// GetItems returns the value of Items.
-func (s *OrderList) GetItems() []OrderListItem {
-	return s.Items
-}
-
-// SetItems sets the value of Items.
-func (s *OrderList) SetItems(val []OrderListItem) {
-	s.Items = val
-}
-
-func (*OrderList) checkOrderDuplicatesRes() {}
 
 // Ref: #/components/schemas/OrderListItem
 type OrderListItem struct {
@@ -73492,6 +73524,124 @@ func (s *VersionRequest) GetVersion() int64 {
 // SetVersion sets the value of Version.
 func (s *VersionRequest) SetVersion(val int64) {
 	s.Version = val
+}
+
+// Ref: #/components/schemas/ViewLimitRole
+type ViewLimitRole struct {
+	On bool `json:"on"`
+	// Null là lấy ownOrdersDays.
+	Days NilInt32 `json:"days"`
+}
+
+// GetOn returns the value of On.
+func (s *ViewLimitRole) GetOn() bool {
+	return s.On
+}
+
+// GetDays returns the value of Days.
+func (s *ViewLimitRole) GetDays() NilInt32 {
+	return s.Days
+}
+
+// SetOn sets the value of On.
+func (s *ViewLimitRole) SetOn(val bool) {
+	s.On = val
+}
+
+// SetDays sets the value of Days.
+func (s *ViewLimitRole) SetDays(val NilInt32) {
+	s.Days = val
+}
+
+// Ref: #/components/schemas/ViewLimits
+type ViewLimits struct {
+	// Mọi nhóm (trừ Chủ) chỉ thấy đơn do mình tạo.
+	OwnOrders bool `json:"ownOrders"`
+	// Chỉ thấy đơn trong n ngày gần nhất, tính cả hôm nay; null là không giới hạn
+	// ngày.
+	OwnOrdersDays NilInt32 `json:"ownOrdersDays"`
+	// Bật riêng theo nhóm (khóa nhóm).
+	ByRole ViewLimitsByRole `json:"byRole"`
+	// Nhóm Nhân viên bán hàng chỉ thấy đơn gắn cho mình.
+	SalesAssignedOnly bool `json:"salesAssignedOnly"`
+	// Đọc được chi tiết đơn ngoài phạm vi, không sửa được.
+	OpenOtherOrders bool  `json:"openOtherOrders"`
+	Version         int64 `json:"version"`
+}
+
+// GetOwnOrders returns the value of OwnOrders.
+func (s *ViewLimits) GetOwnOrders() bool {
+	return s.OwnOrders
+}
+
+// GetOwnOrdersDays returns the value of OwnOrdersDays.
+func (s *ViewLimits) GetOwnOrdersDays() NilInt32 {
+	return s.OwnOrdersDays
+}
+
+// GetByRole returns the value of ByRole.
+func (s *ViewLimits) GetByRole() ViewLimitsByRole {
+	return s.ByRole
+}
+
+// GetSalesAssignedOnly returns the value of SalesAssignedOnly.
+func (s *ViewLimits) GetSalesAssignedOnly() bool {
+	return s.SalesAssignedOnly
+}
+
+// GetOpenOtherOrders returns the value of OpenOtherOrders.
+func (s *ViewLimits) GetOpenOtherOrders() bool {
+	return s.OpenOtherOrders
+}
+
+// GetVersion returns the value of Version.
+func (s *ViewLimits) GetVersion() int64 {
+	return s.Version
+}
+
+// SetOwnOrders sets the value of OwnOrders.
+func (s *ViewLimits) SetOwnOrders(val bool) {
+	s.OwnOrders = val
+}
+
+// SetOwnOrdersDays sets the value of OwnOrdersDays.
+func (s *ViewLimits) SetOwnOrdersDays(val NilInt32) {
+	s.OwnOrdersDays = val
+}
+
+// SetByRole sets the value of ByRole.
+func (s *ViewLimits) SetByRole(val ViewLimitsByRole) {
+	s.ByRole = val
+}
+
+// SetSalesAssignedOnly sets the value of SalesAssignedOnly.
+func (s *ViewLimits) SetSalesAssignedOnly(val bool) {
+	s.SalesAssignedOnly = val
+}
+
+// SetOpenOtherOrders sets the value of OpenOtherOrders.
+func (s *ViewLimits) SetOpenOtherOrders(val bool) {
+	s.OpenOtherOrders = val
+}
+
+// SetVersion sets the value of Version.
+func (s *ViewLimits) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*ViewLimits) getViewLimitsRes() {}
+func (*ViewLimits) putViewLimitsRes() {}
+
+// Bật riêng theo nhóm (khóa nhóm).
+type ViewLimitsByRole map[string]ViewLimitRole
+
+func (s *ViewLimitsByRole) init() ViewLimitsByRole {
+	m := *s
+	if m == nil {
+		m = map[string]ViewLimitRole{}
+		*s = m
+	}
+	return m
 }
 
 // Ref: #/components/schemas/WaiveRefundObligationRequest

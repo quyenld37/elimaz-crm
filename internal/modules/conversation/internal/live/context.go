@@ -67,7 +67,7 @@ func Context(ctx context.Context, tx pgx.Tx, u identity.AuthUser, commentID uuid
 	if err != nil {
 		return CommentContext{}, fmt.Errorf("đọc gốc khách của comment: %w", err)
 	}
-	drafts, err := openDrafts(ctx, q, root, *sid)
+	drafts, _, err := openDrafts(ctx, q, root, *sid)
 	if err != nil {
 		return CommentContext{}, err
 	}
@@ -81,19 +81,20 @@ func Context(ctx context.Context, tx pgx.Tx, u identity.AuthUser, commentID uuid
 	}, nil
 }
 
-// openDrafts trả đơn nháp còn draft của nhóm khách root có ghi nhận trong phiên session, kèm dòng; mới nhất trước.
-func openDrafts(ctx context.Context, q *store.Queries, root, session uuid.UUID) ([]Draft, error) {
+// openDrafts trả đơn nháp còn draft của nhóm khách root có ghi nhận trong phiên session, kèm dòng; mới nhất trước. found:
+// khách có nháp, kể cả khi mọi nháp đều ngoài giới hạn xem của người gọi (PQ-5) nên không có trong drafts.
+func openDrafts(ctx context.Context, q *store.Queries, root, session uuid.UUID) (drafts []Draft, found bool, err error) {
 	rows, err := q.OpenDraftsOfRootInSession(ctx, store.OpenDraftsOfRootInSessionParams{RootID: root, LiveSessionID: session})
 	if err != nil {
-		return nil, fmt.Errorf("đọc đơn nháp của khách trong phiên: %w", err)
+		return nil, false, fmt.Errorf("đọc đơn nháp của khách trong phiên: %w", err)
 	}
 	out := make([]Draft, 0, len(rows))
-	if len(rows) == 0 {
-		return out, nil
-	}
 	ids := make([]uuid.UUID, 0, len(rows))
 	at := make(map[uuid.UUID]int, len(rows))
 	for _, r := range rows {
+		if !r.OrderVisible {
+			continue
+		}
 		d := Draft{OrderID: r.ID, Code: r.Code, GrandTotal: r.GrandTotal, Version: r.Version, Items: []DraftItem{}}
 		if r.DraftExpiresAt.Valid {
 			t := r.DraftExpiresAt.Time.UTC()
@@ -103,13 +104,16 @@ func openDrafts(ctx context.Context, q *store.Queries, root, session uuid.UUID) 
 		out = append(out, d)
 		ids = append(ids, r.ID)
 	}
+	if len(ids) == 0 {
+		return out, len(rows) > 0, nil
+	}
 	items, err := q.DraftItems(ctx, ids)
 	if err != nil {
-		return nil, fmt.Errorf("đọc dòng đơn nháp: %w", err)
+		return nil, false, fmt.Errorf("đọc dòng đơn nháp: %w", err)
 	}
 	for _, it := range items {
 		i := at[it.OrderID]
 		out[i].Items = append(out[i].Items, DraftItem{VariantID: it.VariantID, Name: it.NameSnapshot, Qty: it.Quantity})
 	}
-	return out, nil
+	return out, true, nil
 }

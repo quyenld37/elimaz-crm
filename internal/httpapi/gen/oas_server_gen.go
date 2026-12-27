@@ -1607,6 +1607,12 @@ type Handler interface {
 	//
 	// GET /api/v1/todo
 	GetTodo(ctx context.Context) (GetTodoRes, error)
+	// GetViewLimits implements getViewLimits operation.
+	//
+	// Giới hạn xem đơn của shop; chưa lưu lần nào thì mọi công tắc tắt, version 0.
+	//
+	// GET /api/v1/identity/view-limits
+	GetViewLimits(ctx context.Context) (GetViewLimitsRes, error)
 	// GetWarehousePickup implements getWarehousePickup operation.
 	//
 	// Địa chỉ lấy hàng đang lưu của kho và version để ghi (chưa ghi lần nào: chỉ
@@ -2597,6 +2603,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/settings/shop
 	PutShopProfile(ctx context.Context, req *PutShopProfileRequest, params PutShopProfileParams) (PutShopProfileRes, error)
+	// PutViewLimits implements putViewLimits operation.
+	//
+	// Thay cả giới hạn xem đơn; version cũ → 409 version_conflict; số ngày ngoài 1..3650
+	// → 422 invalid_input.
+	//
+	// PUT /api/v1/identity/view-limits
+	PutViewLimits(ctx context.Context, req *ViewLimits, params PutViewLimitsParams) (PutViewLimitsRes, error)
 	// ReceiveReturn implements receiveReturn operation.
 	//
 	// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).

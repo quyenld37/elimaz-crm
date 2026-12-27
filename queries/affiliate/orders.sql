@@ -109,7 +109,7 @@ SELECT sqlc.embed(a), f.code AS affiliate_code, f.full_name AS affiliate_name, o
        coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = a.reviewed_by), '')::text AS reviewed_by_name
 FROM affiliate.affiliate_attributions AS a
 JOIN affiliate.affiliates AS f ON f.tenant_id = a.tenant_id AND f.id = a.affiliate_id
-JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL
+JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL AND ord.order_visible(o.id)
 WHERE (sqlc.narg(review_status)::text IS NULL OR a.review_status = sqlc.narg(review_status)::text)
   AND (sqlc.narg(affiliate_id)::uuid IS NULL OR a.affiliate_id = sqlc.narg(affiliate_id)::uuid)
   AND (sqlc.narg(order_id)::uuid IS NULL OR a.order_id = sqlc.narg(order_id)::uuid)
@@ -183,7 +183,7 @@ SELECT sqlc.embed(c), f.code AS affiliate_code, f.full_name AS affiliate_name, o
 FROM affiliate.commissions AS c
 JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
 JOIN affiliate.affiliate_attributions AS a ON a.tenant_id = c.tenant_id AND a.id = c.attribution_id
-JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL AND ord.order_visible(o.id)
 LEFT JOIN ord.order_items_v AS i ON i.id = c.order_item_id
 WHERE (sqlc.narg(status)::text IS NULL OR c.status = sqlc.narg(status)::text)
   AND (NOT @missing_rule::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
@@ -200,7 +200,7 @@ LIMIT @lim::int;
 SELECT count(*)::int
 FROM affiliate.commissions AS c
 JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
-JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL AND ord.order_visible(o.id)
 WHERE (sqlc.narg(status)::text IS NULL OR c.status = sqlc.narg(status)::text)
   AND (NOT @missing_rule::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
   AND (sqlc.narg(affiliate_id)::uuid IS NULL OR c.affiliate_id = sqlc.narg(affiliate_id)::uuid)
@@ -217,7 +217,8 @@ SELECT coalesce(sum(coalesce(c.amount, 0) - c.reversed_amount) FILTER (WHERE c.s
        (count(*) FILTER (WHERE c.status = 'approved'))::int                                                     AS approved_items,
        coalesce(sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'paid' AND c.paid_at >= @month_start::timestamptz), 0)::bigint AS paid_month,
        (count(DISTINCT c.affiliate_id) FILTER (WHERE c.status = 'paid' AND c.paid_at >= @month_start::timestamptz))::int AS paid_month_affiliates
-FROM affiliate.commissions AS c;
+FROM affiliate.commissions AS c
+WHERE ord.order_visible(c.order_id);
 
 -- name: PortalOrders :many
 -- Đơn của một CTV cho trang CTV: gộp theo đơn, không có dữ liệu khách.
@@ -239,3 +240,9 @@ WHERE a.affiliate_id = @affiliate_id
 GROUP BY a.id, o.code, a.attributed_at, a.review_status, a.review_reason
 ORDER BY a.id DESC
 LIMIT @lim::int;
+
+-- name: ScopeOrders :many
+-- Đơn của hoa hồng hay ghi nhận gọi theo mã (giới hạn xem đơn, PR PQ-5). Mã uuid duy nhất nên không cần nói loại.
+SELECT c.order_id FROM affiliate.commissions AS c WHERE c.id = @id
+UNION
+SELECT a.order_id FROM affiliate.affiliate_attributions AS a WHERE a.id = @id;

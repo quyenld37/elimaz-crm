@@ -1,4 +1,6 @@
 -- Danh sách "Lệch đối soát", "Quá hạn chưa có tiền" (kế hoạch M3, Task M3-32). Chạy trong tenancy.WithTenant; chỉ đọc.
+-- Người bị giới hạn xem đơn chỉ thấy, chỉ cộng mục của đơn trong phạm vi (ord.order_visible, PQ-5); dòng bảng kê không
+-- khớp vận đơn nào vẫn hiện.
 
 -- name: ListDiscrepancies :many
 -- Hợp của: dòng duplicate, external của bảng kê đã chốt; dòng amount_mismatch của bảng kê đã chốt khi vận đơn còn
@@ -30,6 +32,7 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
       LEFT JOIN ord.orders_v o ON o.id = s.order_id
       WHERE l.match_status IN ('duplicate', 'external', 'amount_mismatch')
         AND (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = st.carrier_account_id) = @seller_id
+        AND (s.order_id IS NULL OR ord.order_visible(s.order_id))
         AND (l.match_status <> 'amount_mismatch'
           OR EXISTS (SELECT 1 FROM cash.cod_open_holdings h WHERE h.shipment_id = l.shipment_id))
         AND (sqlc.narg(kind)::text IS NULL OR sqlc.narg(kind)::text = 'statement_line')
@@ -45,6 +48,7 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
       JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
       LEFT JOIN ord.orders_v o ON o.id = s.order_id
       WHERE s.seller_id = @seller_id
+        AND ord.order_visible(s.order_id)
         AND EXISTS (SELECT 1
                     FROM cash.cod_transfers t
                     WHERE t.shipment_id = b.shipment_id
@@ -69,6 +73,7 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
       LEFT JOIN ord.orders_v o ON o.id = s.order_id
       WHERE f.kind = 'remitted_then_returned'
         AND s.seller_id = @seller_id
+        AND ord.order_visible(s.order_id)
         AND (sqlc.narg(kind)::text IS NULL OR sqlc.narg(kind)::text = 'remitted_then_returned')
         AND (sqlc.narg(carrier_key)::text IS NULL OR s.carrier_key = sqlc.narg(carrier_key)::text)
         AND (sqlc.narg(before_id)::uuid IS NULL OR f.id < sqlc.narg(before_id)::uuid)
@@ -88,6 +93,7 @@ JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
 JOIN ord.orders_v o ON o.id = s.order_id
 WHERE b.carrier_holding > 0
   AND s.seller_id = @seller_id
+  AND ord.order_visible(s.order_id)
   AND s.status = 'delivered'
   AND s.delivered_at < @cutoff::timestamptz
   AND (sqlc.narg(carrier_key)::text IS NULL OR s.carrier_key = sqlc.narg(carrier_key)::text)
@@ -104,8 +110,10 @@ WITH lines AS (
     SELECT l.id, l.shipment_id, l.match_status, st.carrier_key::text AS carrier_key
     FROM cash.cod_statement_lines l
     JOIN cash.cod_statements st ON st.id = l.statement_id AND st.status = 'confirmed'
+    LEFT JOIN fulfillment.shipments_v s ON s.id = l.shipment_id
     WHERE l.match_status IN ('duplicate', 'external', 'amount_mismatch')
       AND (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = st.carrier_account_id) = @seller_id
+      AND (s.order_id IS NULL OR ord.order_visible(s.order_id))
       AND (l.match_status <> 'amount_mismatch'
         OR EXISTS (SELECT 1 FROM cash.cod_open_holdings h WHERE h.shipment_id = l.shipment_id))
 ), line_money AS (
@@ -129,6 +137,7 @@ SELECT 'open_remainder', s.carrier_key::text, count(*)::bigint,
 FROM cash.cod_open_remainders b
 JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
 WHERE s.seller_id = @seller_id
+  AND ord.order_visible(s.order_id)
   AND EXISTS (SELECT 1
               FROM cash.cod_transfers t
               WHERE t.shipment_id = b.shipment_id
@@ -146,6 +155,7 @@ FROM cash.reconcile_findings f
 JOIN fulfillment.shipments_v s ON s.id = f.shipment_id
 WHERE f.kind = 'remitted_then_returned'
   AND s.seller_id = @seller_id
+  AND ord.order_visible(s.order_id)
 GROUP BY s.carrier_key
 ORDER BY 1, 2;
 
@@ -158,6 +168,7 @@ JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
 JOIN ord.orders_v o ON o.id = s.order_id
 WHERE b.carrier_holding > 0
   AND s.seller_id = @seller_id
+  AND ord.order_visible(s.order_id)
   AND s.status = 'delivered'
   AND s.delivered_at < @cutoff::timestamptz
 GROUP BY s.carrier_key

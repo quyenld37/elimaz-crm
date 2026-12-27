@@ -137,6 +137,7 @@ JOIN customer.customers_v AS c ON c.id = o.customer_id
 JOIN customer.customers_v AS root ON root.id = c.root_id
 LEFT JOIN ord.orders AS ro ON ro.id = r.return_order_id AND ro.seller_id = o.seller_id
 WHERE o.seller_id = @seller_id
+  AND ord.order_visible(coalesce(r.return_order_id, r.order_id))
   AND (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
   AND (sqlc.narg(kind)::text IS NULL OR r.kind = sqlc.narg(kind)::text)
   AND (sqlc.narg(shipment_ids)::uuid[] IS NULL OR r.shipment_id = ANY(sqlc.narg(shipment_ids)::uuid[]))

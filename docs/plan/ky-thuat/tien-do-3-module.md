@@ -33,8 +33,8 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | SP-5 | Số sản phẩm theo danh mục | Sonnet | ✅ Đã pass | 24/12 | Pull request 17: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | Màn 6 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | Pull request 104: CI xanh, đã gộp; vitest 1.041 test đạt; điều phối tự bấm thêm, sửa, xóa, XNK trên dữ liệu giả ở 1512, xem danh sách 768, 375. Chưa chạy với máy chủ thật; ảnh tab Đã xóa làm ở pull request máy chủ riêng |
 | Lỗi nhỏ | Ảnh tab Đã xóa; giá dòng mới, xuống dòng tên dài, chữ tìm kiếm | Opus | ✅ Đã pass | 27/12 | Pull request 116 (reviewer ĐẠT), 147: CI xanh, đã gộp |
-| Màu, Size | Tạo sẵn thuộc tính Màu sắc, Kích thước: thiếu hai mục này thì máy chủ thật không thêm được sản phẩm | Opus | ✅ Đã pass | 27/12 | Pull request 163: reviewer ĐẠT tại `d03b4507`, CI xanh đủ 8 phần test; đã gộp. Chưa deploy |
-| Nghiệm thu | Thêm, sửa, xóa, khôi phục `[TEST]` trên máy chủ thật | Opus | Chờ deploy | | Máy chủ đang chạy bản trước pull request 163 |
+| Màu, Size | Tạo sẵn thuộc tính Màu sắc, Kích thước: thiếu hai mục này thì máy chủ thật không thêm được sản phẩm | Opus | ✅ Đã pass | 27/12 | Pull request 163: reviewer ĐẠT tại `d03b4507`, CI xanh đủ 8 phần test; đã gộp; lên máy chủ 27/12, bản `df93b03e` |
+| Nghiệm thu | Thêm, sửa, xóa, khôi phục `[TEST]` trên máy chủ thật | Opus | Còn lỗi tải ảnh | 27/12 | `docs/plan/bang-chung/san-pham/README.md`: các bước khác đạt; ảnh bị kho ảnh từ chối (CORS) |
 
 ## Kho hàng
 

@@ -103,6 +103,7 @@ LIMIT sqlc.arg(row_limit)::int;
 SELECT id, order_id, discount, status, created_at, released_at
 FROM promotion.coupon_redemptions
 WHERE coupon_id = @coupon_id
+  AND ord.order_visible(order_id)
   AND (sqlc.narg(after)::uuid IS NULL OR id < sqlc.narg(after)::uuid)
 ORDER BY id DESC
 LIMIT sqlc.arg(row_limit)::int;
@@ -115,7 +116,7 @@ SELECT root_id FROM customer.customers_v WHERE id = @id;
 -- Đơn của lượt dùng còn hiệu lực mới nhất của mỗi mã trong coupon_ids (Task 487: "Đã dùng · <mã đơn>").
 SELECT DISTINCT ON (coupon_id) coupon_id, order_id
 FROM promotion.coupon_redemptions
-WHERE coupon_id = ANY(sqlc.arg(coupon_ids)::uuid[]) AND status = 'active'
+WHERE coupon_id = ANY(sqlc.arg(coupon_ids)::uuid[]) AND status = 'active' AND ord.order_visible(order_id)
 ORDER BY coupon_id, id DESC;
 
 -- name: CouponStateCounts :one

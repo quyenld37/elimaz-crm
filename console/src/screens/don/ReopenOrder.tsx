@@ -9,10 +9,9 @@ import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Popup, PopupBody, PopupError, PopupFooter, isConflict } from "../../shared/khung";
 import { couponReasonText } from "../len-don/orderRules";
-import { TEXT_CONFLICT, failToast } from "./orderActions";
+import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
 import { OrderBrief } from "./OrderBrief";
-import { reopenOrder } from "./pendingApi";
 
 /** Câu lỗi khi mở lại: hết hàng gọi đúng tên món. */
 export function reopenError(o: Pick<Order, "items">, e: unknown): string | null {
@@ -32,10 +31,10 @@ export function reopenError(o: Pick<Order, "items">, e: unknown): string | null 
 
 export function ReopenOrder({ o, onDone, onClose }: { o: Order; onDone: () => void; onClose: () => void }) {
   const qc = useQueryClient();
-  const write = useWriteAction(reopenOrder);
+  const write = useWriteAction(sendAct);
   const coupon = write.error instanceof ApiError && write.error.code === "coupon_rejected";
   const submit = async () => {
-    const r = await write.run({ id: o.id, version: o.version ?? 0, dropCoupon: coupon });
+    const r = await write.run({ kind: "reopen", id: o.id, version: o.version ?? 0, dropCoupon: coupon });
     if (!r.ok) {
       failToast(`Chưa mở lại được đơn ${o.code}`, reopenError(o, r.error) ?? r.error);
       if (isConflict(r.error)) reloadOrder(qc, o.id);

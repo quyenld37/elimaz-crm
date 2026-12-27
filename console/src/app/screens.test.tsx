@@ -33,8 +33,7 @@ function permissionTable(): Set<string> {
   const doc = readFileSync(join(import.meta.dirname, "..", "..", "..", "docs", "quyen.md"), "utf8");
   return new Set([...doc.matchAll(/^\| `([a-z0-9_.]+)` \|/gm)].map((m) => m[1] ?? ""));
 }
-// identity.view_limits.manage: PQ-5 thêm ở máy chủ; PQ-5 gộp thì bỏ khóa này.
-const PERMISSIONS = new Set([...permissionTable(), "identity.view_limits.manage"]);
+const PERMISSIONS = permissionTable();
 
 /**
  * Lỗi quy ước của các mô-đun route.tsx (khóa là đường tệp, như import.meta.glob). Đủ trường, nhóm menu hợp lệ, không

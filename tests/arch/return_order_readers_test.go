@@ -27,6 +27,7 @@ func orderReadersOfAnyType() map[string]string {
 		"queries/cash/seller_scope.sql":                                      byRefund,
 		"queries/cash/statements.sql":                                        byShipment,
 		"queries/conversation/assign.sql#GetConversationRow":                 newLead,
+		"queries/conversation/calls.sql#ListGroupCalls":                      "chỉ lấy mã của đơn đã gắn vào cuộc gọi",
 		"queries/conversation/calls.sql#ListGroupConversations":              newLead,
 		"queries/conversation/calls.sql#OrderCustomer":                       "khách của một đơn nhân viên đã chọn để gọi; gọi khách của đơn trả là đúng",
 		"queries/conversation/card.sql#GroupDraftOrders":                     draftOnly,

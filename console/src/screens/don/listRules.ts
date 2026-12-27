@@ -2,7 +2,6 @@
 import { addressText } from "../../shared/address";
 import type { OrderLabel, OrderListItem } from "../../api";
 import { ApiError, errorMessage } from "../../app/errors";
-import type { OrderRow } from "./pendingApi";
 
 export const EMPTY_HINT: Partial<Readonly<Record<OrderLabel, string>>> = {
   cancel_requested: "Đơn đã gửi hãng mà bị hủy sẽ nằm ở đây cho tới khi hãng xác nhận.",
@@ -28,4 +27,4 @@ export function bulkReason(e: unknown): string {
 }
 
 /** Địa chỉ giao trên một dòng; chưa có thì rỗng. */
-export const areaText = (o: Pick<OrderRow, "shipAddress">) => addressText(o.shipAddress);
+export const areaText = (o: Pick<OrderListItem, "shipAddress">) => addressText(o.shipAddress);

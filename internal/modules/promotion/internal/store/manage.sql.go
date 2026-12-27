@@ -227,7 +227,7 @@ func (q *Queries) CouponStateCounts(ctx context.Context, now time.Time) (CouponS
 const couponUsedOrders = `-- name: CouponUsedOrders :many
 SELECT DISTINCT ON (coupon_id) coupon_id, order_id
 FROM promotion.coupon_redemptions
-WHERE coupon_id = ANY($1::uuid[]) AND status = 'active'
+WHERE coupon_id = ANY($1::uuid[]) AND status = 'active' AND ord.order_visible(order_id)
 ORDER BY coupon_id, id DESC
 `
 
@@ -726,6 +726,7 @@ const listRedemptions = `-- name: ListRedemptions :many
 SELECT id, order_id, discount, status, created_at, released_at
 FROM promotion.coupon_redemptions
 WHERE coupon_id = $1
+  AND ord.order_visible(order_id)
   AND ($2::uuid IS NULL OR id < $2::uuid)
 ORDER BY id DESC
 LIMIT $3::int

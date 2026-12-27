@@ -362,6 +362,9 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		return nil, fmt.Errorf("đọc đơn: %w", err)
 	}
 	out := orderDetailOut(d, names, thumbs, weights, h.now())
+	if orderReadOnly(ctx) {
+		out.ReadOnly = gen.NewOptBool(true)
+	}
 	named := func(a order.ShipAddress) gen.OptAddress {
 		return gen.NewOptAddress(shipAddressOut(a, units[a.ProvinceCode], units[a.WardCode], old[a.OldWardCode]))
 	}
