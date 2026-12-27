@@ -91,7 +91,7 @@ const luu = async (page, chieu) => { await nut(page, "Lưu").click(); await page
       const kq = [];
       // Xuất nhập kho
       dung((await tt("/api/v1/inventory/moves?limit=5")) === (co("inventory.documents.read") ? 200 : 403), "máy chủ cho xem phiếu không đúng quyền");
-      await page.goto("/kho/phieu"); await page.waitForLoadState("networkidle"); await page.waitForTimeout(700);
+      await page.goto("/kho/phieu"); await page.waitForTimeout(3000);
       const hang1 = await page.locator("tbody tr").count(); const them = await page.getByRole("button", { name: /Thêm mới/ }).count();
       dung((hang1 > 0) === co("inventory.documents.read"), `màn phiếu ${hang1} dòng, quyền xem ${co("inventory.documents.read")}`);
       dung((them > 0) === (co("inventory.documents.read") && co("inventory.documents.create") && co("inventory.documents.post")), `nút Thêm phiếu ${them}`);
@@ -101,7 +101,7 @@ const luu = async (page, chieu) => { await nut(page, "Lưu").click(); await page
       // Kiểm kho
       const moKiem = await ctx.request.post("/api/v1/inventory/stocktakes", { headers: id(), data: { warehouseId: kho.id } });
       dung(moKiem.ok() === co("inventory.stocktake"), `máy chủ lập phiếu kiểm: ${moKiem.status()}`); if (!moKiem.ok()) dung(moKiem.status() === 403, `mong 403, được ${moKiem.status()}`);
-      await page.goto("/kho/kiem-kho"); await page.waitForLoadState("networkidle"); await page.waitForTimeout(700);
+      await page.goto("/kho/kiem-kho"); await page.waitForTimeout(3000);
       const xemKiem = ["inventory.stocktake.read", "inventory.read", "catalog.read"].every(co); const themK = await page.getByRole("button", { name: /Thêm mới/ }).count();
       dung((themK > 0) === (xemKiem && co("inventory.stocktake")), `nút Thêm phiếu kiểm ${themK}`);
       if (!themK) { kq.push(xemKiem ? "chỉ xem kiểm kho" : "không vào kiểm kho"); return kq.join(", "); }
@@ -109,7 +109,7 @@ const luu = async (page, chieu) => { await nut(page, "Lưu").click(); await page
       const dem = 20 + NHOM.findIndex((x) => x[0] === k); await quet(page, A.sku); const o = page.getByLabel(`Thực tế ${A.sku}`); await o.waitFor(); await page.waitForTimeout(700); await o.fill(String(dem)); await o.press("Enter"); await page.waitForTimeout(1200);
       const bt = page.getByRole("button", { name: "Bù trừ kiểm kho" }); dung(((await bt.count()) > 0) === co("inventory.stocktake.apply"), `nút Bù trừ ${await bt.count()}`);
       if (!(await bt.count())) { kq.push("đếm được, không bù trừ"); return kq.join(", "); }
-      await bt.click(); await nut(page, "Bù trừ").click(); await page.getByText("Đã bù trừ").first().waitFor();
+      await bt.click(); { const xong = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/apply")); await nut(page, "Bù trừ").click(); const r = await xong; dung(r.ok(), `bù trừ ${r.status()}`); await page.getByRole("dialog").getByText("Đã bù trừ").first().waitFor(); }
       const h = (await chu.hang(A.sku)).v.stock; dung(h.onHand === dem, `tồn ${h.onHand}, đếm ${dem}`); kq.push(`bù trừ xong, tồn đúng ${dem}`); return kq.join(", ");
     }, /^403 GET/);
     await browser.close();
@@ -123,7 +123,7 @@ for (const [engine, dev, ten] of [[webkit, "iPhone 13", "iPhone"], [chromium, "P
   await buoc(`${ten}: danh sách phiếu`, async () => { await page.goto("/kho/phieu"); await page.locator("main li").first().waitFor(); await khongTran(page); });
   await buoc(`${ten}: nhập kho`, async () => { await lapPhieu(page, "Nhập"); await quet(page, sku); await page.getByLabel(/^Số lượng/).waitFor(); await page.getByLabel(/^Số lượng/).fill("2"); await khongTran(page); await page.screenshot({ path: `${OUT}/${ten}-form.png` }); return luu(page, "nhập"); });
   await buoc(`${ten}: kiểm kho`, async () => { await page.goto("/kho/kiem-kho"); await page.getByRole("button", { name: /Thêm mới/ }).first().click(); await chonKho(page, kho.name); await nut(page, "Lập phiếu").click(); await page.getByRole("heading", { name: /Phiếu kiểm K/ }).waitFor(); for (let i = 0; i < 4; i += 1) await quet(page, sku); await page.waitForFunction((x) => document.querySelector(`input[aria-label="Thực tế ${x}"]`)?.value === "4", sku, { timeout: 15000 }); await khongTran(page); });
-  await buoc(`${ten}: bù trừ tới cùng`, async () => { await page.getByRole("button", { name: "Bù trừ kiểm kho" }).click(); await nut(page, "Bù trừ").waitFor(); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/${ten}-butru.png` }); await nut(page, "Bù trừ").click(); await page.getByText("Đã bù trừ").first().waitFor(); const t = (await hang(sku)).v.stock.onHand; dung(t === 4, `tồn ${t}`); await khongTran(page); return "tồn đúng 4"; });
+  await buoc(`${ten}: bù trừ tới cùng`, async () => { await page.getByRole("button", { name: "Bù trừ kiểm kho" }).click(); await nut(page, "Bù trừ").waitFor(); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/${ten}-butru.png` }); { const xong = page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/apply")); await nut(page, "Bù trừ").click(); const r = await xong; dung(r.ok(), `bù trừ ${r.status()}`); await page.getByRole("dialog").getByText("Đã bù trừ").first().waitFor(); } const t = (await hang(sku)).v.stock.onHand; dung(t === 4, `tồn ${t}`); await khongTran(page); return "tồn đúng 4"; });
   await buoc(`${ten}: nhập, sửa rồi xóa phiếu`, async () => {
     const ton = async () => (await hang(sku)).v.stock.onHand; await lapPhieu(page, "Nhập"); await quet(page, sku); await page.getByLabel(/^Số lượng/).waitFor(); await page.getByLabel(/^Số lượng/).fill("5"); const ma = await luu(page, "nhập"); dung(await ton() === 9, `sau nhập ${await ton()}`);
     await page.getByRole("button", { name: "Xem chi tiết phiếu" }).click(); await page.getByRole("heading", { name: `Phiếu ${ma}` }).waitFor(); await khongTran(page); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/${ten}-chitiet.png` });
