@@ -160,6 +160,21 @@ func (q *Queries) GetRun(ctx context.Context, id uuid.UUID) (AffiliatePayoutRun,
 	return i, err
 }
 
+const inactivePayouts = `-- name: InactivePayouts :one
+SELECT count(*)::int
+FROM affiliate.payouts AS p
+JOIN affiliate.affiliates AS a ON a.tenant_id = p.tenant_id AND a.id = p.affiliate_id
+WHERE p.run_id = $1 AND NOT p.trial AND p.status IN ('draft', 'approved') AND a.status <> 'active'
+`
+
+// Khoản chi thật còn chờ chuyển (nháp, đã duyệt) của CTV không còn hoạt động: duyệt kỳ, xuất bảng chuyển khoản phải dừng.
+func (q *Queries) InactivePayouts(ctx context.Context, runID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, inactivePayouts, runID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const insertItem = `-- name: InsertItem :exec
 INSERT INTO affiliate.payout_items (tenant_id, payout_id, ledger_entry_id, amount, trial)
 VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4)

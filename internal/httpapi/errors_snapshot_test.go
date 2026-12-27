@@ -497,6 +497,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"affiliate.ErrTaxUnconfirmed", affiliate.ErrTaxUnconfirmed, http.StatusUnprocessableEntity, "tax_unconfirmed"},
 		{"affiliate.ErrDefaultRuleNeeded", affiliate.ErrDefaultRuleNeeded, http.StatusConflict, "default_rule_needed"},
 		{"affiliate.ErrProfileUnverified", affiliate.ErrProfileUnverified, http.StatusConflict, "profile_unverified"},
+		{"affiliate.ErrAffiliateSuspended", affiliate.ErrAffiliateSuspended, http.StatusConflict, "affiliate_suspended"},
 		{"affiliate.ErrDuplicateIdentity", affiliate.ErrDuplicateIdentity, http.StatusConflict, "duplicate_identity"},
 		{"affiliate.ErrCommissionPaid", affiliate.ErrCommissionPaid, http.StatusConflict, "affiliate_commission_paid"},
 		{"affiliate.ErrApprovalRequired", affiliate.ErrApprovalRequired, http.StatusConflict, "approval_required"},

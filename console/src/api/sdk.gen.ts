@@ -9304,7 +9304,7 @@ export const cancelAffiliatePayoutRun = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, bấm Làm mới)
+ * Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới)
  */
 export const approveAffiliatePayoutRun = <ThrowOnError extends boolean = false>(
   options: Options<ApproveAffiliatePayoutRunData, ThrowOnError>,
@@ -9338,7 +9338,7 @@ export const completeAffiliatePayoutTrial = <ThrowOnError extends boolean = fals
   });
 
 /**
- * Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký
+ * Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended
  */
 export const exportAffiliatePayoutRun = <ThrowOnError extends boolean = false>(
   options: Options<ExportAffiliatePayoutRunData, ThrowOnError>,
