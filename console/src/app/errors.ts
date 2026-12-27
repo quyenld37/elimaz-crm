@@ -6,6 +6,8 @@
 export const TEXT_UNKNOWN_ERROR = "Có lỗi, chưa làm được. Thử lại sau ít phút";
 /** Câu khi yêu cầu không tới được máy chủ (mạng, cổng vào). */
 export const TEXT_NETWORK = "Mất kết nối, chưa rõ đã lưu chưa. Bấm lại để gửi lại, không bị trùng";
+/** Như trên nhưng khi chỉ tải dữ liệu để xem: không có gì để lưu hay gửi trùng. */
+const TEXT_NETWORK_READ = "Mất kết nối. Kiểm tra mạng rồi bấm Thử lại";
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // Chung (M0)
@@ -420,4 +422,9 @@ export function errorMessage(err: unknown): string {
   const text = Object.hasOwn(ERROR_MESSAGES, err.code) ? ERROR_MESSAGES[err.code] : undefined;
   if (text !== undefined) return fill(text, err.details);
   return err.requestId === undefined ? TEXT_UNKNOWN_ERROR : `${TEXT_UNKNOWN_ERROR} (mã yêu cầu ${err.requestId})`;
+}
+
+/** Câu của một lỗi khi tải dữ liệu để xem (khối "Chưa tải được…"). */
+export function readErrorMessage(err: unknown): string {
+  return err instanceof NetworkError ? TEXT_NETWORK_READ : errorMessage(err);
 }
