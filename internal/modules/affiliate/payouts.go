@@ -319,9 +319,6 @@ func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	case s.PayoutsLocked:
 		return Run{}, ErrPayoutsLocked
 	}
-	if err := requireVerifiedProfiles(ctx, q, r.ID); err != nil {
-		return Run{}, err
-	}
 	ps, err := q.LockRunPayouts(ctx, r.ID)
 	if err != nil {
 		return Run{}, fmt.Errorf("khóa khoản chi: %w", err)
@@ -332,6 +329,10 @@ func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	}
 	if _, err := q.LockAffiliates(ctx, ids); err != nil {
 		return Run{}, fmt.Errorf("khóa CTV: %w", err)
+	}
+	// Sau khóa CTV: nhập lại hồ sơ hay tạm dừng CTV phải chờ, không lọt giữa lúc kiểm và lúc duyệt.
+	if err := requireVerifiedProfiles(ctx, q, r.ID); err != nil {
+		return Run{}, err
 	}
 	// Sau khi khóa CTV: lệnh tạm dừng, đóng chạy cùng lúc hoặc đã xong (thấy ở đây), hoặc chờ kỳ duyệt xong (Export chặn).
 	if err := requireActiveAffiliates(ctx, q, r.ID); err != nil {
