@@ -10161,7 +10161,15 @@ export type AffiliateSettings = {
     twoPersonRules: boolean;
     pilotMaxActive: number;
     openTiers: Array<AffiliateTier>;
+    /**
+     * Ngừng dùng từ PR CTV-7 (thay bằng buyerHoldAmount), chỉ giữ để không phá hợp đồng.
+     */
     burstThreshold: number;
+    buyerHoldAmount?: Money;
+    /**
+     * Số ngày cộng tiền hàng của một người nhận qua một CTV; tổng từ buyerHoldAmount (100.000 đến 1.000.000.000) thì giữ đơn. Lúc lưu, hai trường này không gửi thì giữ giá trị đang có.
+     */
+    buyerHoldDays?: number;
     tax: AffiliateTaxPolicy;
     taxNote?: string;
     payoutsLocked?: boolean;
@@ -10233,6 +10241,9 @@ export type Attribution = {
     model: string;
     windowDays: number;
     reviewStatus: AttributionReviewStatus;
+    /**
+     * Mã lý do: rỗng, self_purchase, buyer_is_affiliate, buyer_total, manual, seller_not_enrolled; dòng cũ còn same_address, burst.
+     */
     reviewReason: string;
     /**
      * Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
@@ -10604,6 +10615,9 @@ export type WebAffiliateOrder = {
     orderCodeMasked: string;
     createdAt: string;
     state: 'estimated' | 'pending' | 'approved' | 'paid' | 'cancelled' | 'held' | 'not_counted';
+    /**
+     * Rỗng khi held; luôn là not_counted khi không tính, không nói vì sao.
+     */
     reason: string;
     eligibleAmount: Money;
     commission: Money;

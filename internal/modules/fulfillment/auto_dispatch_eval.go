@@ -746,66 +746,24 @@ func IsVNMobile(s string) bool {
 	return strings.ContainsRune("35789", rune(d[1]))
 }
 
-// areaMarkers là từ (đã bỏ dấu) đứng trước một con số mà con số đó KHÔNG phải số nhà: ngõ, ngách, hẻm, kiệt, tổ, thôn,
-// xóm, ấp, khu, khóm, đội, cụm, phường, quận.
-func areaMarkers() []string {
-	return []string{"ngo", "ngach", "hem", "kiet", "to", "thon", "xom", "ap", "khu", "khom", "doi", "cum", "phuong", "quan"}
-}
-
-// addressTokens tách dòng địa chỉ đã bỏ dấu thành từ (cách bởi khoảng trắng, dấu phẩy, chấm phẩy, chấm); "ngõ12"
-// tách thành "ngo", "12".
-func addressTokens(street string) []string {
-	raw := strings.FieldsFunc(textnorm.Fold(street), func(r rune) bool {
-		return r == ' ' || r == ',' || r == ';' || r == '.'
-	})
-	out := make([]string, 0, len(raw))
-	for _, t := range raw {
-		split := false
-		for _, m := range areaMarkers() {
-			if rest, ok := strings.CutPrefix(t, m); ok && rest != "" && rest[0] >= '0' && rest[0] <= '9' {
-				out = append(out, m, rest)
-				split = true
-				break
-			}
-		}
-		if !split {
-			out = append(out, t)
-		}
-	}
-	return out
-}
-
 // HasHouseNumber báo dòng địa chỉ có số nhà (A1): một từ chứa chữ số mà từ đứng trước không phải ngõ, ngách, hẻm, tổ,
 // thôn… ("12 Nguyễn Trãi", "Số 5 ngõ 12", "Lô A5" có; "ngõ 12", "Thôn 3" không).
 func HasHouseNumber(street string) bool {
-	toks := addressTokens(street)
+	toks := textnorm.AddressTokens(street)
 	for i, t := range toks {
 		if !strings.ContainsAny(t, "0123456789") {
 			continue
 		}
-		if i == 0 || !slices.Contains(areaMarkers(), toks[i-1]) {
+		if i == 0 || !textnorm.IsAreaMarker(toks[i-1]) {
 			return true
 		}
 	}
 	return false
 }
 
-// AddressKey là khóa so địa chỉ nhận (K8): mã tỉnh, mã xã và dòng địa chỉ đã bỏ dấu, bỏ dấu câu, gộp khoảng trắng.
-// Thiếu xã hay dòng địa chỉ → "" (không so).
+// AddressKey là khóa so địa chỉ nhận (K8): textnorm.AddressKey.
 func AddressKey(provinceCode, wardCode, street string) string {
-	toks := addressTokens(strings.Map(func(r rune) rune {
-		if r == '/' || r == '-' {
-			return r
-		}
-		if r == ',' || r == '.' || r == ';' || r == ':' || r == '(' || r == ')' || r == '"' || r == '\'' {
-			return ' '
-		}
-		return r
-	}, street))
-	if wardCode == "" || len(toks) == 0 {
-		return ""
-	}
-	return provinceCode + "|" + wardCode + "|" + strings.Join(toks, " ")
+	return textnorm.AddressKey(provinceCode, wardCode, street)
 }
 
 // formatDong viết số tiền kiểu "1.250.000đ".
