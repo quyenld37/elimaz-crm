@@ -95,6 +95,7 @@ type Deps struct {
 	// 228). nil → bộ chạy mặc định (2 chỗ, 30 s) trên DB.
 	Reports *reporting.Interactive
 
+	mediaSlots     chan struct{} // tệp tải thẳng lên kênh đang đi qua máy chủ, tối đa maxMediaUploads (prepare)
 	limiter        *userLimiter  // một bộ đếm chung cho mọi route của nhân viên (prepare)
 	serviceLimiter *userLimiter  // bộ đếm dự phòng của khóa dịch vụ khi RateLimiter nil (prepare)
 	webCatalog     *web.Catalog  // danh mục cho website (prepare)
@@ -110,6 +111,9 @@ func prepare(d Deps) Deps {
 	}
 	if d.serviceLimiter == nil {
 		d.serviceLimiter = newUserLimiter(RateLimit{Max: defaultServiceRateMax, Window: time.Minute, Now: d.RateLimit.Now})
+	}
+	if d.mediaSlots == nil {
+		d.mediaSlots = make(chan struct{}, maxMediaUploads)
 	}
 	if d.Events == nil {
 		d.Events = events.NewRegistry()
@@ -195,7 +199,7 @@ func newMux(d Deps) (*http.ServeMux, int) {
 // guard(route) → rateLimit (nhân viên: userRateLimit, bỏ qua Stream; service_key: serviceRateLimit) → admission
 // (route có Admission) → idempotent (route Write có IdempotencyMode required hoặc no-replay; route exempt bỏ qua,
 // ADR-47) → handler. Route Public bỏ qua auth, guard, rateLimit. Riêng healthDeep (công khai) qua healthToken (thẻ
-// HEALTH_TOKEN) ở chỗ của auth. Cổng nhận vào đứng trước chống trùng: yêu cầu bị cổng từ chối không giữ khóa.
+// HEALTH_TOKEN) ở chỗ của auth; uploadConversationMedia qua mediaGate ở chỗ của admission. Cổng nhận vào đứng trước chống trùng: yêu cầu bị cổng từ chối không giữ khóa.
 func chain(d Deps, rt Route, h http.Handler) http.Handler {
 	d = prepare(d)
 	service := rt.Auth == authServiceKey
@@ -204,6 +208,9 @@ func chain(d Deps, rt Route, h http.Handler) http.Handler {
 	}
 	if rt.Admission != "" {
 		h = admission(d, rt, h)
+	}
+	if rt.OperationID == opUploadMedia {
+		h = mediaGate(d, h)
 	}
 	if !rt.Public {
 		switch {

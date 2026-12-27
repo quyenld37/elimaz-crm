@@ -18,8 +18,10 @@ import (
 const (
 	// maxMessageText: chữ tối đa của một tin (giới hạn của Messenger; Pancake gửi tiếp nguyên chữ).
 	maxMessageText = 2000
-	// maxImageBytes: ảnh lớn nhất được tải lên Pancake (giới hạn tệp của upload_contents là 15 MB cho video, tệp).
-	maxImageBytes = 15 << 20
+	// maxImageBytes: ảnh lớn nhất Pancake nhận ở upload_contents (tài liệu: ảnh 500 KB, tệp khác 15 MB).
+	maxImageBytes = 500_000
+	// codeMediaRejected: Pancake báo nền tảng không nhận tệp kèm tin (mã sai hay hết hạn, định dạng lạ).
+	codeMediaRejected = "invalid_upload_fb_attachments_result"
 	// minRateLimitWait: Pancake báo 429 mà không có Retry-After thì chờ ít nhất chừng này (giới hạn 5 lời gọi/giây/page).
 	minRateLimitWait = 5 * time.Second
 )
@@ -34,8 +36,8 @@ type sendRequest struct {
 }
 
 // Send gửi một tin cho khách cmd.RecipientID (reply_inbox) hay trả lời comment cmd.CommentID (reply_comment) bằng
-// token của page. Mỗi tin chữ (≤ 2000 ký tự) hoặc một ảnh (tải từ cmd.ImageURL rồi đưa lên upload_contents: API gửi
-// tin của Pancake không nhận link ảnh). Lệnh sai hay chưa có token → rejected, không gọi Pancake. Kết quả theo
+// token của page. Mỗi tin chữ (≤ 2000 ký tự) một ảnh (tải từ cmd.ImageURL rồi đưa lên upload_contents: API gửi
+// tin của Pancake không nhận link ảnh), hoặc một tệp đã tải trước (cmd.ContentID, UploadMedia). Lệnh sai hay chưa có token → rejected, không gọi Pancake. Kết quả theo
 // Classify: sent kèm mã tin; rejected; not_sent (chưa tới Pancake hoặc bị giới hạn, kèm RetryAfter); unknown. Token
 // hỏng → rejected no_permission và trả kèm lỗi gốc để bên gọi báo kênh hỏng. Không tự gửi lại.
 func (c *Channel) Send(ctx context.Context, acc channel.ChannelAccount, cred channel.Credentials, cmd channel.OutboundCommand) (channel.SendOutcome, error) {
@@ -51,6 +53,9 @@ func (c *Channel) Send(ctx context.Context, acc channel.ChannelAccount, cred cha
 	if cmd.Purpose == channel.PurposeCommentReply {
 		conv, msgID, _ := splitCommentRef(cmd.CommentID)
 		convID, body = conv, sendRequest{Action: "reply_comment", MessageID: msgID, Message: cmd.Text}
+	}
+	if cmd.ContentID != "" {
+		body.ContentIDs = []string{cmd.ContentID}
 	}
 	if cmd.ImageURL != "" {
 		id, err := c.uploadImage(ctx, page, cred, cmd.ImageURL)
@@ -83,8 +88,10 @@ func validate(cmd channel.OutboundCommand) string {
 		return "Thiếu người nhận"
 	case cmd.Purpose == channel.PurposeCommentReply && !hasCommentRef(cmd.CommentID):
 		return "Thiếu comment cần trả lời"
-	case cmd.Purpose == channel.PurposeMessage && (cmd.Text == "") == (cmd.ImageURL == ""):
-		return "Mỗi tin chỉ gửi chữ hoặc một ảnh"
+	case cmd.Purpose == channel.PurposeMessage && !oneOf(cmd.Text, cmd.ImageURL, cmd.ContentID):
+		return "Mỗi tin chỉ gửi chữ hoặc một tệp"
+	case cmd.Purpose == channel.PurposeCommentReply && cmd.ContentID != "":
+		return "Trả lời comment không kèm được tệp này"
 	case cmd.Purpose == channel.PurposeCommentReply && cmd.Text == "":
 		return "Trả lời comment cần có chữ"
 	case utf8.RuneCountInString(cmd.Text) > maxMessageText:
@@ -93,6 +100,17 @@ func validate(cmd channel.OutboundCommand) string {
 		return "Pancake không gửi nút trả lời nhanh"
 	}
 	return ""
+}
+
+// oneOf: đúng một chuỗi khác rỗng.
+func oneOf(vs ...string) bool {
+	n := 0
+	for _, v := range vs {
+		if v != "" {
+			n++
+		}
+	}
+	return n == 1
 }
 
 func hasCommentRef(ref string) bool {
@@ -121,14 +139,14 @@ func (c *Channel) uploadImage(ctx context.Context, pageID string, cred channel.C
 	case r.Status != http.StatusOK:
 		return "", &APIError{Sent: NotSent, build: true, Message: "tải ảnh để gửi: HTTP " + strconv.Itoa(r.Status)}
 	case len(r.Body) > maxImageBytes:
-		return "", &APIError{Sent: NotSent, build: true, Message: "ảnh quá 15 MB"}
+		return "", &APIError{Sent: NotSent, build: true, Message: "ảnh quá 500 KB"}
 	}
 	name := path.Base(rawURL)
 	if name == "" || name == "/" || name == "." {
 		name = "anh.jpg"
 	}
 	name, _, _ = strings.Cut(name, "?")
-	id, err := c.client.Upload(ctx, pageID, cred.AccessToken, name, r.Body)
+	id, err := c.client.Upload(ctx, pageID, cred.AccessToken, name, r.Body, callTimeout)
 	if err != nil {
 		// Tải lên lỗi: tin chưa gửi (content_id chưa dùng ở đâu).
 		if ae, ok := asAPIError(err); ok {
@@ -137,6 +155,12 @@ func (c *Channel) uploadImage(ctx context.Context, pageID string, cred channel.C
 		return "", err
 	}
 	return id, nil
+}
+
+// UploadMedia đưa ảnh, video của nhân viên lên Pancake (upload_contents), trả content_id cho cmd.ContentID. Tệp chỉ đi
+// qua bộ nhớ; log chỉ có loại lời gọi, thời gian (exchange). Lỗi xếp lớp bằng ClassifyError.
+func (c *Channel) UploadMedia(ctx context.Context, acc channel.ChannelAccount, cred channel.Credentials, _, name string, data []byte) (string, error) {
+	return c.client.Upload(ctx, acc.ExternalID, cred.AccessToken, name, data, mediaTimeout)
 }
 
 // Classify xếp lỗi của adapter: dựng yêu cầu lỗi → permanent; lỗi mạng chưa gửi → not_sent_retry, có thể đã gửi →
@@ -181,6 +205,9 @@ func outcome(err error) (channel.SendOutcome, error) {
 		wait = max(ae.RetryAfter, minRateLimitWait)
 	}
 	o := channel.OutcomeOf(class, "", detail(class, ae), wait)
+	if class == channel.ErrorPermanent && ae != nil && ae.Code == codeMediaRejected {
+		o.Reason = channel.DenyMediaRejected
+	}
 	if class == channel.ErrorAuth {
 		return o, err
 	}
@@ -205,8 +232,8 @@ func detail(class channel.ErrorClass, ae *APIError) string {
 	switch {
 	case ae.build:
 		return "Không gửi được: " + ae.Message
-	case ae.Code == "invalid_upload_fb_attachments_result":
-		return "Facebook không nhận ảnh này, thử ảnh khác"
+	case ae.Code == codeMediaRejected:
+		return "Facebook không nhận tệp này"
 	case ae.Code != "":
 		return fmt.Sprintf("Pancake từ chối (mã %s)", ae.Code)
 	}

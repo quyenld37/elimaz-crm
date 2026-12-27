@@ -44,6 +44,7 @@ func (h *handler) ListChannelAccounts(ctx context.Context) (gen.ListChannelAccou
 			o.Features = gen.NewOptChannelFeatures(gen.ChannelFeatures{
 				Messages: true, Comments: f.Comments, LiveComments: f.LiveComments, PrivateReply: f.PrivateReply,
 				HideComment: f.HideComment, QuickReplies: f.QuickReplies, HumanAgent: f.HumanAgent,
+				MediaUpload: gen.NewOptBool(f.MediaUpload),
 			})
 		}
 		out.Items = append(out.Items, *o)

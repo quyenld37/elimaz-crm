@@ -152,6 +152,8 @@ type SendInput struct { …; MediaID *uuid.UUID } // đúng một trong Text, At
 - **Link để xem lại:** trả lời lúc tải không có link. Link lấy từ bản sao tin mà hỏi bù đọc về. Hiện `DeleteUnmatchedEcho` xóa bản sao mà không giữ tệp đính kèm, còn bản sao tới sau thì bị bỏ: phải chép `attachments` của bản sao sang tin của CRM ở **cả hai chiều**.
 - Log chỉ có loại, cỡ, thời gian.
 
+- **Đã viết khác plan (27/12/2026, ADR-54):** hạn tải 55 giây thay 60, vì khóa chống trùng chỉ giữ 60 giây. Đường tải tắt mặc định (`PANCAKE_MEDIA_ENABLED`), kênh chưa bật → 422 `media_not_supported`. Bước 1 chưa làm: chủ shop chưa cho gọi Pancake thật, mã viết theo tài liệu.
+
 - [ ] **Bước 1:** gọi thật (cổng ở bảng): ảnh 480 KB, ảnh 600 KB, video 12 MB. Ảnh 600 KB được nhận thì vẫn giữ 500.000, ghi vào ADR.
 - [ ] **Bước 2: test thất bại.** `TestUploadMedia_Limits` (500.000 nhận, 500.001 → 413; video 15.000.000 nhận). `TestUploadMedia_NothingStored` (kho tệp không thêm đối tượng, `platform.files` không thêm dòng). `TestUploadMedia_Idempotent` (cùng khóa → một lần gọi Pancake). `TestUploadMedia_ReadOnly`, `TestUploadMedia_WindowClosed` (không gọi Pancake). `TestUploadMedia_NoLeak`. `TestMediaSend_OtherConversation` → 404. `TestOutgoingMedia_OtherTenant`. `TestMediaSend_Expired`. `TestMediaSend_Unknown`. `TestMediaSend_EchoKeepsLink` (bản sao tới trước; tới sau). `TestMediaSend_ResendReusesID` (chưa hết hạn thì gửi lại không tải lại).
 - [ ] **Bước 3:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.

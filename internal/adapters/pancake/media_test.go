@@ -1,0 +1,92 @@
+package pancake_test
+
+import (
+	"bytes"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"elimaz.com.vn/crm/internal/adapters/pancake"
+	"elimaz.com.vn/crm/internal/modules/channel"
+)
+
+// HC-5: UploadMedia gửi đúng một phần "file" mang nguyên byte và tên trung tính, Content-Length đúng; chạy quá hạn chung
+// của client vẫn xong (hạn riêng); Pancake từ chối → lỗi vĩnh viễn.
+func TestUploadMedia(t *testing.T) {
+	f, a := newFake(t)
+	acc, cred := target()
+	data := bytes.Repeat([]byte("video-thu-"), 1000)
+	f.set("slow")
+	id, err := a.UploadMedia(t.Context(), acc, cred, "video", "video.mp4", data)
+	if err != nil || id != "content-1" {
+		t.Fatalf("tải = %q, %v", id, err)
+	}
+	u := f.uploads[0]
+	_, params, err := mime.ParseMediaType(u.contentType)
+	if err != nil || u.length != int64(len(u.body)) {
+		t.Fatalf("Content-Type %q (%v), Content-Length %d, thân %d", u.contentType, err, u.length, len(u.body))
+	}
+	mr := multipart.NewReader(bytes.NewReader(u.body), params["boundary"])
+	part, err := mr.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(part)
+	if err != nil || part.FormName() != "file" || part.FileName() != "video.mp4" || !bytes.Equal(got, data) {
+		t.Fatalf("phần tệp = %s/%s, %d byte, %v", part.FormName(), part.FileName(), len(got), err)
+	}
+	if _, err := mr.NextPart(); err != io.EOF { //nolint:errorlint // io.EOF trả nguyên
+		t.Fatalf("còn phần thứ hai: %v", err)
+	}
+	f.set("reject")
+	if _, err := a.UploadMedia(t.Context(), acc, cred, "video", "video.mp4", data); a.ClassifyError(err) != channel.ErrorPermanent {
+		t.Fatalf("bị từ chối: %v", err)
+	}
+}
+
+// HC-5: tệp đã tải → content_ids, không kèm message, không tải lại; Pancake báo tệp không dùng được → media_rejected.
+func TestSendContentID(t *testing.T) {
+	f, a := newFake(t)
+	acc, cred := target()
+	cmd := channel.OutboundCommand{Purpose: channel.PurposeMessage, RecipientID: psid, ContentID: "content-9", Mode: channel.SendStandard}
+	out, err := a.Send(t.Context(), acc, cred, cmd)
+	if err != nil || out.Status != channel.OutcomeSent {
+		t.Fatalf("gửi: %+v, %v", out, err)
+	}
+	if want := `{"action":"reply_inbox","content_ids":["content-9"]}`; f.bodies[0] != want || len(f.uploads) != 0 {
+		t.Fatalf("thân = %s; %d lần tải", f.bodies[0], len(f.uploads))
+	}
+	f.set("reject")
+	if out, _ := a.Send(t.Context(), acc, cred, cmd); out.Status != channel.OutcomeRejected || out.Reason != channel.DenyMediaRejected {
+		t.Fatalf("bị từ chối: %+v", out)
+	}
+}
+
+// HC-5: ảnh trong kho quá 500.000 byte không được đưa lên Pancake; đúng 500.000 byte thì gửi.
+func TestSendImage_SizeLimit(t *testing.T) {
+	sizes := map[string]int{"/files/vua.jpg": 500_000, "/files/qua.jpg": 500_001}
+	img := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(make([]byte, sizes[r.URL.Path]))
+	}))
+	t.Cleanup(img.Close)
+	_, a := newFakeImages(t, img.URL+"/files")
+	acc, cred := target()
+	for path, want := range map[string]channel.OutcomeStatus{"/files/vua.jpg": channel.OutcomeSent, "/files/qua.jpg": channel.OutcomeRejected} {
+		out, _ := a.Send(t.Context(), acc, cred, channel.OutboundCommand{
+			Purpose: channel.PurposeMessage, RecipientID: psid, ImageURL: img.URL + path, Mode: channel.SendStandard,
+		})
+		if out.Status != want {
+			t.Errorf("%s: %+v; muốn %s", path, out, want)
+		}
+	}
+}
+
+// HC-5: đường tải tệp thẳng tắt mặc định, chỉ bật bằng MediaEnabled.
+func TestFeatures_MediaOffByDefault(t *testing.T) {
+	if pancake.New(pancake.Options{}).Features().MediaUpload || !pancake.New(pancake.Options{MediaEnabled: true}).Features().MediaUpload {
+		t.Fatal("MediaUpload phải theo MediaEnabled, mặc định tắt")
+	}
+}

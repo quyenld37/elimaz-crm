@@ -185,6 +185,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/claim", OperationID: "claimConversation", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/comment-replies", OperationID: "replyToComment", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/conversations/{id}/customer-card", OperationID: "getConversationCustomerCard", Permission: "conversation.read", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/media", OperationID: "uploadConversationMedia", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access", BodyLimit: 15000000},
 	{Method: "GET", Pattern: "GET /api/v1/conversations/{id}/messages", OperationID: "listMessages", Permission: "conversation.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/messages", OperationID: "sendMessage", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/notes", OperationID: "addConversationNote", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},

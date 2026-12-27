@@ -1465,6 +1465,9 @@ import type {
   UpdateVariantData,
   UpdateVariantErrors,
   UpdateVariantResponses,
+  UploadConversationMediaData,
+  UploadConversationMediaErrors,
+  UploadConversationMediaResponses,
   VerifyAffiliateIdentityData,
   VerifyAffiliateIdentityErrors,
   VerifyAffiliateIdentityResponses,
@@ -6930,7 +6933,7 @@ export const listMessages = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)
+ * Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)
  */
 export const sendMessage = <ThrowOnError extends boolean = false>(
   options: Options<SendMessageData, ThrowOnError>,
@@ -6940,6 +6943,29 @@ export const sendMessage = <ThrowOnError extends boolean = false>(
     ...options,
     headers: {
       "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Tải một ảnh, video thẳng lên kênh để gửi khách; CRM không lưu tệp (HC-5)
+ *
+ * Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa 500.000 byte; MP4, MOV tối đa
+ * 15.000.000 byte. Trả mediaId dùng ở sendMessage của chính hội thoại này tới expiresAt. Page chỉ xem → 409
+ * channel_read_only; ngoài chính sách → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+ * media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large; kênh từ chối tệp → 422
+ * attachment_rejected; đang đủ 4 tệp hay kênh bận → 503 retry_later.
+ *
+ */
+export const uploadConversationMedia = <ThrowOnError extends boolean = false>(
+  options: Options<UploadConversationMediaData, ThrowOnError>,
+): RequestResult<UploadConversationMediaResponses, UploadConversationMediaErrors, ThrowOnError> =>
+  (options.client ?? client).post<UploadConversationMediaResponses, UploadConversationMediaErrors, ThrowOnError>({
+    bodySerializer: null,
+    url: "/api/v1/conversations/{id}/media",
+    ...options,
+    headers: {
+      "Content-Type": "application/octet-stream",
       ...options.headers,
     },
   });

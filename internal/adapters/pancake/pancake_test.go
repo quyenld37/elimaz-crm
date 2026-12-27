@@ -198,6 +198,15 @@ type fakePancake struct {
 	bodies []string
 	srv    *httptest.Server
 	routes map[string]string
+	// uploads: các lần nhận tệp ở upload_contents.
+	uploads []upload
+}
+
+// upload là một lần nhận tệp.
+type upload struct {
+	contentType string
+	length      int64
+	body        []byte
 }
 
 func newFake(t *testing.T) (*fakePancake, *pancake.Channel) {
@@ -224,6 +233,16 @@ func (f *fakePancake) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/upload_contents") {
+		f.mu.Lock()
+		f.uploads = append(f.uploads, upload{contentType: r.Header.Get("Content-Type"), length: r.ContentLength, body: body})
+		f.mu.Unlock()
+		if next == "slow" { // lâu hơn hạn chung của client (300 ms)
+			time.Sleep(450 * time.Millisecond)
+		}
+		if next == "reject" {
+			_, _ = w.Write([]byte(`{"success":false,"message_code":"invalid_upload_fb_attachments_result"}`))
+			return
+		}
 		_, _ = w.Write([]byte(`{"success":true,"id":"content-1","attachment_type":"PHOTO"}`))
 		return
 	}
@@ -342,6 +361,8 @@ func TestSendCommentAndImage(t *testing.T) {
 	for _, bad := range []channel.OutboundCommand{
 		{Purpose: channel.PurposeMessage, RecipientID: psid, Mode: channel.SendStandard},
 		{Purpose: channel.PurposeMessage, RecipientID: psid, Text: "a", ImageURL: "x", Mode: channel.SendStandard},
+		{Purpose: channel.PurposeMessage, RecipientID: psid, Text: "a", ContentID: "x", Mode: channel.SendStandard},
+		{Purpose: channel.PurposeCommentReply, CommentID: page + "_99|99_7", Text: "a", ContentID: "x"},
 		{Purpose: channel.PurposeCommentReply, CommentID: "khong-co-ma-hoi-thoai", Text: "a"},
 		{Purpose: channel.PurposePrivateReply, RecipientID: psid, Text: "a"},
 		{Purpose: channel.PurposeMessage, RecipientID: psid, Text: strings.Repeat("a", 2001), Mode: channel.SendStandard},

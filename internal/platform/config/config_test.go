@@ -388,3 +388,19 @@ func TestLoadWebsiteOrigin(t *testing.T) {
 		t.Fatalf("worker không giữ: %q, %v", cfg.WebsiteOrigin, err)
 	}
 }
+
+// PANCAKE_MEDIA_ENABLED (HC-5, ADR-54): không đặt → tắt; "true" → bật; giá trị lạ → lỗi nêu tên biến.
+func TestLoadPancakeMediaEnabled(t *testing.T) {
+	cfg, err := config.Load(config.RoleWorker, env(workerEnv()))
+	if err != nil || cfg.PancakeMediaEnabled {
+		t.Fatalf("mặc định: %v, %v; muốn tắt", cfg.PancakeMediaEnabled, err)
+	}
+	cfg, err = config.Load(config.RoleWorker, env(with(workerEnv(), "PANCAKE_MEDIA_ENABLED", "true")))
+	if err != nil || !cfg.PancakeMediaEnabled {
+		t.Fatalf("true: %v, %v", cfg.PancakeMediaEnabled, err)
+	}
+	if _, err = config.Load(config.RoleWorker, env(with(workerEnv(), "PANCAKE_MEDIA_ENABLED", "maybe"))); err == nil ||
+		!strings.Contains(err.Error(), "PANCAKE_MEDIA_ENABLED") {
+		t.Fatalf("giá trị lạ: %v", err)
+	}
+}
