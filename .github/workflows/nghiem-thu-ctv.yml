@@ -1,0 +1,56 @@
+# TẠM: chỉ chạy trên nhánh này, không gộp vào main. Nghiệm thu trọn luồng CTV với máy chủ thật, database thật, dữ liệu giả.
+name: nghiem-thu-ctv
+on:
+  push:
+    branches: [ci/nghiem-thu-ctv-2812]
+    paths-ignore: [.github/workflows/thu-dong-ho.yml]
+permissions:
+  contents: read
+concurrency:
+  group: nghiem-thu-ctv
+  cancel-in-progress: true
+env:
+  COMPOSE_PROJECT: crm-ci
+  CRM_IMAGE: crm:thu
+jobs:
+  nghiem-thu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+      - name: Dựng máy chủ, màn hình, trình duyệt song song
+        run: |
+          make db-up & a=$!
+          make image >/dev/null 2>&1 & b=$!
+          (cd console && npm ci --silent --no-audit --no-fund && npx vite build >/dev/null) & c=$!
+          (mkdir -p /tmp/nt && cd /tmp/nt && npm init -y >/dev/null && npm i --silent playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null) & d=$!
+          wait $a; wait $b; wait $c; wait $d
+      - name: Nạp dữ liệu giả, bật máy chủ
+        run: |
+          export NT_KHOA="k1:$(openssl rand -base64 32)"; echo "::add-mask::$NT_KHOA"
+          dc() { docker compose -p crm-ci -f docker/compose.dev.yml -f .github/nghiem-thu-ctv.compose.yml --profile app --profile devaccess "$@"; }
+          dc up -d --wait --build devaccess >/dev/null 2>&1
+          dc run --rm -T crm-migrate >/dev/null 2>&1
+          dc run --rm -T crm-migrate seed-dev chu-shop@elimaz.dev >/dev/null 2>&1
+          dc run --rm -T crm-migrate seed-staging --tenant-name ELIMAZ --customers 100 --orders 60 2>/dev/null | cut -c1-200
+          umask 077; dc run --rm -T crm-migrate service-key create --staff-email chu@thu.elimaz.invalid --name nghiem-thu --perm web.orders.create,web.affiliate.track,web.affiliate.portal >/tmp/khoa-web 2>/tmp/khoa-loi || { cut -c1-300 /tmp/khoa-loi; exit 1; }
+          echo "::add-mask::$(tail -1 /tmp/khoa-web)"
+          dc up -d --wait --no-deps crm-ingest crm-api crm-worker >/dev/null 2>&1
+          (cd console && nohup npx vite preview --host 127.0.0.1 --port 4192 --strictPort >/tmp/vite.log 2>&1 &)
+          sleep 4; curl -s -o /dev/null -w 'man hinh %{http_code}\n' http://127.0.0.1:4192/ctv
+      - name: Nghiệm thu
+        run: |
+          sudo systemctl stop chrony chronyd systemd-timesyncd 2>/dev/null || true
+          cp .github/nghiem-thu-ctv.mjs /tmp/nt/ && cd /tmp/nt && KHOA_WEB=/tmp/khoa-web OUT=/tmp/nt/anh node nghiem-thu-ctv.mjs
+      - name: Nhật ký khi hỏng
+        if: failure()
+        run: tail -5 /tmp/vite.log; docker compose -p crm-ci -f docker/compose.dev.yml --profile app logs --tail 3000 crm-api crm-worker | grep -iE '"level":"(error|warn)' | cut -c1-400 | tail -30
+      - name: Ảnh
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: anh
+          path: /tmp/nt/anh

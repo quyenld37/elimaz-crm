@@ -1,0 +1,8 @@
+# TẠM (nhánh ci/nghiem-thu-ctv-2812, không gộp): khóa mã hóa trường sinh mỗi lần chạy, để nhập được thông tin nhận tiền.
+services:
+  crm-api:
+    environment:
+      FIELD_ENC_KEYS: ${NT_KHOA}
+  crm-worker:
+    environment:
+      FIELD_ENC_KEYS: ${NT_KHOA}
