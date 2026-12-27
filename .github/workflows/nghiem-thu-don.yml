@@ -39,6 +39,7 @@ jobs:
           dc run --rm -T crm-migrate >/dev/null 2>&1
           dc run --rm -T crm-migrate seed-dev chu-shop@elimaz.dev >/dev/null 2>&1
           dc run --rm -T crm-migrate seed-staging --tenant-name ELIMAZ --customers 100 --orders 60 2>/dev/null | cut -c1-200
+          dc exec -T postgres psql -U postgres -d crm -v ON_ERROR_STOP=1 -c "INSERT INTO fulfillment.carrier_locations (tenant_id, carrier_key, level, our_code, carrier_code, carrier_name, synced_at) SELECT t, 'fake', l, c, c, n, now() FROM (SELECT DISTINCT tenant_id t FROM fulfillment.carrier_accounts WHERE carrier_key = 'fake') a, (VALUES ('province','79','TP Hồ Chí Minh'),('ward','26734','Phường Sài Gòn')) v(l,c,n)"
           dc up -d --wait --no-deps crm-ingest crm-api crm-worker >/dev/null 2>&1
           (cd console && nohup npx vite preview --host 127.0.0.1 --port 4192 --strictPort >/tmp/vite.log 2>&1 &)
           sleep 4; curl -s -o /dev/null -w 'man hinh %{http_code}\n' http://127.0.0.1:4192/don

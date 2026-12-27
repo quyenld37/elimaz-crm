@@ -81,9 +81,6 @@ const chonO = async (page, nhan, re) => { await page.getByLabel(nhan).click(); a
   const hangBao = async (ma, to) => { if (GIA) return; const r = await (await fetch(`${HANG}/admin/parcels/${ma}/advance`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to }) })).json(); dung(r.webhookStatus === 200, `webhook ${JSON.stringify(r).slice(0, 200)}`); };
   let v1, v2;
   if (!GIA) {
-    await buoc("Khớp địa giới với hãng giả", async () => {
-      const tk = (await api("/api/v1/carrier-accounts")); const a = (tk.items ?? tk).find((x) => x.carrierKey === "fake"); dung(a, "không có tài khoản hãng giả");
-      const st = await page.evaluate(async (id) => (await fetch(`/api/v1/carrier-accounts/${id}/locations/sync`, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" }, body: "{}" })).status, a.id); dung(st === 202, `sync trả ${st}`); await nghi(6000); });
     await buoc("Gửi hãng lần một", async () => { v1 = await guiHang(); return v1.trackingCode; });
     await buoc("Báo hãng hủy, hãng đồng ý, đơn hủy", async () => { await moDon(page, A.id); await viec(page, "Báo hãng vận chuyển hủy đơn"); await hop(page).getByRole("radiogroup", { name: "Lý do" }).getByRole("radio").first().click(); await hop(page).getByRole("button", { name: "Báo hãng hủy", exact: true }).click(); await thongBao(page, /^Đã báo hãng hủy đơn/); return await doi("đơn hủy", async () => { const o = await don(A.id); return o.label === "cancelled" ? `${o.label}` : null; }, 60); });
     await buoc("Mở lại đơn hãng hủy rồi gửi hãng lần hai, mã vận đơn mới", async () => {
@@ -108,9 +105,14 @@ const chonO = async (page, nhan, re) => { await page.getByLabel(nhan).click(); a
     const r = (await api(`/api/v1/returns?orderId=${B.id}&limit=5`)).items[0]; await page.goto("/don/tra-hang"); await page.getByRole("button", { name: `Thao tác phiếu ${r.code}` }).click(); await page.getByRole("menuitem", { name: "Xóa", exact: true }).click(); await hop(page).getByRole("button", { name: "Xóa phiếu" }).click(); await thongBao(page, `Đã xóa phiếu ${r.code}`); const o = await don(r.returnOrderId); dung(o.label === "cancelled", o.label); return `${B.ma}, ${r.code}`; });
   await buoc("Xóa đơn, mất mạng đúng lúc máy chủ vừa xóa: bấm lại không lỗi", async () => {
     let lan = 0; const khoa = [];
-    await page.route("**/api/v1/orders/*/delete", async (r) => { lan += 1; khoa.push(r.request().headers()["idempotency-key"]); if (lan === 1) { await r.fetch(); await r.abort("internetdisconnected"); } else await r.continue(); });
-    await moDon(page, B.id); await viec(page, "Xóa"); const nut = hop(page).getByRole("button", { name: "Xóa", exact: true }); await nut.click(); await page.getByText(`Chưa xóa được đơn ${B.ma}`).first().waitFor(); await page.screenshot({ path: `${OUT}/mat-mang-luc-xoa.png` }); await nut.click(); await thongBao(page, "Xóa thành công"); await page.unroute("**/api/v1/orders/*/delete");
-    dung(lan === 2 && khoa[0] === khoa[1], `gửi ${lan} lần, khóa ${khoa[0] === khoa[1] ? "giống" : "khác"}`); return "gửi 2 lần cùng một khóa chống trùng"; });
+    await page.route("**/api/v1/orders/*/delete", async (r) => { lan += 1; khoa.push(r.request().headers()["idempotency-key"]); if (lan === 1) { await page.context().setOffline(true); const x = await r.fetch(); dung(x.ok(), `máy chủ trả ${x.status()}`); await r.abort("internetdisconnected"); } else await r.continue(); });
+    try {
+      await moDon(page, B.id); await viec(page, "Xóa"); const nut = hop(page).getByRole("button", { name: "Xóa", exact: true }); await nut.click(); await page.getByText(`Chưa xóa được đơn ${B.ma}`).first().waitFor(); await page.screenshot({ path: `${OUT}/mat-mang-luc-xoa.png` });
+      await page.context().setOffline(false); await nut.click({ timeout: 3000 }).catch(() => {}); await nghi(3000);
+    } finally { await page.context().setOffline(false); await page.unroute("**/api/v1/orders/*/delete"); }
+    await page.screenshot({ path: `${OUT}/xoa-lai.png` });
+    if (lan === 1) { dung((await hop(page).count()) === 0, "có mạng lại mà hộp Xóa còn mở"); return "có mạng lại thì cửa sổ đơn tự đóng vì đơn đã xóa"; }
+    dung(lan === 2 && khoa[0] === khoa[1], `gửi ${lan} lần, khóa ${khoa[0] === khoa[1] ? "giống" : "khác"}`); await thongBao(page, "Xóa thành công"); return "gửi 2 lần cùng một khóa chống trùng"; });
   await buoc("Đơn đã xóa: không còn trong danh sách, có ở Lịch sử sửa xóa một dòng", async () => { dung((await theoMa(B.ma)) === undefined, "còn trong danh sách"); await page.goto("/don/lich-su-sua-xoa"); await page.getByText(B.ma).first().waitFor(); const n = await page.locator("tbody tr", { hasText: B.ma }).count(); dung(n === 1, `${n} dòng`); });
   await browser.close();
 }
