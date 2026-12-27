@@ -54,6 +54,21 @@ func TestWebIntakeAPI_PauseReopen(t *testing.T) {
 	}
 }
 
+// Xem trạng thái cần một trong hai quyền: người chỉ tạm dừng được, không xem đơn, vẫn xem được; quyền khác → 403.
+func TestWebIntakeAPI_ReadPermissions(t *testing.T) {
+	t.Parallel()
+	e := newStaffAPIEnv(t)
+	for perm, want := range map[string]int{
+		"order.read": http.StatusOK, "order.web_intake.manage": http.StatusOK, "content.read": http.StatusForbidden,
+	} {
+		email := perm + "@elimaz.test"
+		e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, email, "active"), []string{perm}, "all", "")
+		if rec := e.do(http.MethodGet, webIntakePath, email, "", ""); rec.Code != want {
+			t.Errorf("%s: %d %s, mong %d", perm, rec.Code, rec.Body.String(), want)
+		}
+	}
+}
+
 // 50 lần setWebIntake song song cùng khóa chống trùng → mọi câu trả lời 200 (hay 409 request_in_progress), trạng thái
 // đổi một lần (version 2), một audit, một sự kiện.
 func TestWebIntakeAPI_ConcurrentSameKey(t *testing.T) {

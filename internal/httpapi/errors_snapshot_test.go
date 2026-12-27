@@ -22,6 +22,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/platform/files"
+	"elimaz.com.vn/crm/internal/platform/websites"
 	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/queries/webcatalog"
 	"elimaz.com.vn/crm/internal/queries/weborders"
@@ -152,6 +153,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"identity.ErrIPNotAllowed", identity.ErrIPNotAllowed, http.StatusForbidden, "ip_not_allowed"},
 		{"identity.ErrPermissionNotForKey", identity.ErrPermissionNotForKey, http.StatusUnprocessableEntity, "permission_not_allowed_for_key"},
 		{"identity.ErrServiceKeyNotFound", identity.ErrServiceKeyNotFound, http.StatusNotFound, "not_found"},
+		{"websites.ErrNotFound", websites.ErrNotFound, http.StatusNotFound, "not_found"},
 		{"catalog.ErrNotFound", catalog.ErrNotFound, http.StatusNotFound, "not_found"},
 		{"catalog.ErrSKUTaken", catalog.ErrSKUTaken, http.StatusConflict, "sku_taken"},
 		{"catalog.ErrBarcodeTaken", catalog.ErrBarcodeTaken, http.StatusConflict, "barcode_taken"},
@@ -575,6 +577,7 @@ func domainErrorMembership() []membershipCase {
 		{"identityError", identityError, identity.ErrUnknownPermission},
 		{"identityError", identityError, identity.ErrFunctionLocked},
 		{"identityError", identityError, identity.ErrRoleNotFound},
+		{"contentError", contentError, websites.ErrNotFound},
 		{"catalogError", catalogError, catalog.ErrNotFound},
 		{"catalogError", catalogError, catalog.ErrSKUTaken},
 		{"catalogError", catalogError, catalog.ErrBarcodeTaken},

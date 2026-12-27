@@ -323,7 +323,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Danh mục tin tức | Khóa |  | Module Website đang khóa |
 | Xóa tin tức | Khóa |  | Module Website đang khóa |
 | **Quản lý banner** | | | |
-| Quản lý banner | Khóa | `content.read`, `content.manage` | Module Website đang khóa |
+| Quản lý banner | Có sẵn quyền | `content.manage` (kèm `content.read`, `files.upload`) | Mở ở WS-1, gồm cả Bộ phối |
 | **Quản lý album ảnh** | | | |
 | Danh sách danh mục album | Khóa |  | Module Website đang khóa |
 | Crop ảnh chi tiết album | Khóa |  | Module Website đang khóa |
@@ -587,7 +587,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Đơn hàng từ Messenger Cart | Khóa |  | CRM chưa nối sàn |
 | Đồng bộ tồn kho lên FB | Khóa |  | CRM chưa nối sàn |
 | **/ecommerce/website** | | | |
-| Kênh bán website | Khóa | `order.web_intake.manage` | Module Website đang khóa |
+| Kênh bán website | Khóa |  | Dừng nhận đơn website nằm ở dòng CRM "Nhận đơn từ website" |
 
 ## Media
 
@@ -650,6 +650,8 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Live | Vận hành phiên Live | `live.operate` | locked | |
 | Tiền hoàn | Xem tiền thu hộ và khoản phải hoàn | `cash.cod.read` | ready | KT, GĐ |
 | Tiền hoàn | Ghi hoàn tiền cho khách | `cash.refunds.record` | ready | KT |
+| Website | Cài đặt website | `website.manage` | ready | GĐ |
+| Website | Nhận đơn từ website | `order.web_intake.manage` | ready | GĐ |
 
 Người có Lập kỳ chi hoặc Duyệt kỳ chi tự có khóa kèm `affiliate.read` để mở được màn. ID các dòng này có tiền tố `crm/`. Tổng ô mặc định 175 và 103 chỉ đếm 438 dòng của Nhanh.
 
