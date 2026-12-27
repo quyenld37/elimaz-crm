@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, UserRound } from "lucide-react";
-import { listChannelAccounts } from "../../api";
+import { getConversationCustomerCard, listChannelAccounts } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from 
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "cn";
-import { useDebounced, usePerms } from "../../shared/khung";
+import { PERM, orderSlots, useDebounced, usePerms } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { drafts } from "./conversation/drafts";
 import { Outbox } from "./conversation/Outbox";
@@ -22,6 +22,9 @@ import { ConversationList } from "./ConversationList";
 import { hasFilterParams, readFilters, writeFilters, type InboxFilters } from "./inboxRules";
 import { platformsOf, readDefaultPlatform, writeDefaultPlatform, type PlatformChoice } from "./platform";
 import { readSavedFilters, saveFilters } from "./prefs";
+import type { CustomerCard } from "./pendingApi";
+import { cardKey } from "./side-panel/keys";
+import { orderDrafts } from "./side-panel/orderDrafts";
 import { SidePanel } from "./side-panel/SidePanel";
 
 const TWO_COLUMNS = "(width < 1360px)";
@@ -68,7 +71,9 @@ export function InboxScreen() {
   const { userId } = usePerms();
   // Trước khi trình duyệt vẽ: chữ gõ dở của người đăng nhập trước trên tab này không kịp hiện.
   useLayoutEffect(() => {
-    if (userId !== "") drafts.setOwner(userId);
+    if (userId === "") return;
+    drafts.setOwner(userId);
+    orderDrafts.setOwner(userId);
   }, [userId]);
   const accounts = useQuery({
     queryKey: queryKey("channel.accounts"),
@@ -86,6 +91,7 @@ export function InboxScreen() {
     <div className="relative min-h-0 flex-1">
       <h1 className="sr-only">Hộp chat</h1>
       <Outbox />
+      <OpenOrder conversationId={conversationId} />
       <div className="absolute inset-0 flex overflow-hidden bg-background">
         {/* Điện thoại: khung chat phủ lên; danh sách chỉ ẩn đi để giữ chỗ đang cuộn. */}
         <section
@@ -121,6 +127,22 @@ export function InboxScreen() {
       </div>
     </div>
   );
+}
+
+/** Đơn mở to (?don=…), từ tab Thông tin, dải "Đã lưu đơn" hay câu báo: nằm ngoài ngăn kéo nên đóng ngăn kéo vẫn hiện. */
+function OpenOrder({ conversationId }: { conversationId: string | undefined }) {
+  const [sp] = useSearchParams();
+  const canOrder = usePerms().can(PERM.orderRead);
+  // Bản đệm của tab Thông tin: để sang đơn trước, đơn sau của khách.
+  const card = useQuery({
+    queryKey: cardKey(conversationId ?? ""),
+    queryFn: (): Promise<CustomerCard> => unwrap(getConversationCustomerCard({ path: { id: conversationId ?? "" } })),
+    enabled: canOrder && sp.has("don") && conversationId !== undefined,
+    meta: { realtimeEntity: conversationId ?? "" },
+  }).data;
+  const Peek = orderSlots()?.Peek;
+  if (!canOrder || Peek === undefined) return null;
+  return <Peek ids={[...(card?.unconfirmedOrders ?? []), ...(card?.recentOrders ?? [])].map((o) => o.id)} />;
 }
 
 /** Màn hai cột và điện thoại: khung phải mở bằng nút, điện thoại là ngăn kéo từ dưới. */

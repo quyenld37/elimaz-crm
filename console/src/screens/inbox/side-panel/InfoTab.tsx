@@ -36,7 +36,6 @@ import {
   failToast,
   formatCount,
   formatDate,
-  orderSlots,
 } from "../../../shared/khung";
 import type { CustomerCard } from "../pendingApi";
 import { canOnPage } from "../conversation/conversationRules";
@@ -68,7 +67,6 @@ export function InfoTab({ conversationId }: { conversationId: string }) {
   const can = (p: string) => canOnPage(grants, p, d.page.id);
   const canCustomer = can("customer.read");
   const canOrder = can("order.read");
-  const Peek = canOrder ? orderSlots()?.Peek : undefined;
   const openOrder = canOrder
     ? (id: string) => {
         const next = new URLSearchParams(sp);
@@ -145,7 +143,6 @@ export function InfoTab({ conversationId }: { conversationId: string }) {
           {c === undefined ? <LoadingLines /> : <RecentOrders card={c} canCustomer={canCustomer} onOpen={openOrder} />}
         </Block>
       )}
-      {Peek !== undefined && <Peek ids={[...unconfirmed, ...(c?.recentOrders ?? [])].map((o) => o.id)} />}
     </div>
   );
 }

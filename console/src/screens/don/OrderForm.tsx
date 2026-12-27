@@ -1,8 +1,10 @@
 // Form thêm và sửa đơn (plan việc 3), dùng ở hộp Thêm mới và tab Xác nhận của chi tiết. Thứ tự khối theo Nhanh: Khách
 // hàng, Sản phẩm, Vận chuyển, Đơn hàng, Thanh toán, thanh dưới. Lưu gồm một lệnh chính (tạo hoặc sửa) rồi vài lệnh nhỏ
 // (chờ khách, ghi chú nội bộ, mở lại): lệnh chính xong là đơn đã có, lệnh nhỏ lỗi thì báo riêng, không tạo đơn lần hai.
+// layout "column": một cột trong khung phải Hộp chat (OrderColumn.tsx). Khách của hội thoại cố định, chữ đang gõ và lệnh
+// đang chạy nằm trong ngăn nhớ (formMemory.ts) nên form bị tháo ra giữa chừng vẫn không mất, không gửi hai lần.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Lock, Minus, Plus, Printer, Save, Trash2, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -44,6 +46,7 @@ import {
   Money,
   MoneyInput,
   ORDER_HUE,
+  type OrderFormProps,
   PickField,
   Section,
   StatusBadge,
@@ -74,6 +77,7 @@ import {
   hasPhoneIdentity,
   maskPhone,
   warningText,
+  EMPTY_ADDRESS,
   type AddressInput,
   type FormState,
   type PickedCustomer,
@@ -86,6 +90,7 @@ import { SourceForm } from "../../shared/SourceForm";
 import {
   NO_DISCOUNT,
   addressErrors,
+  chatAddressErrors,
   formMoney,
   hitText,
   qtyOf,
@@ -96,6 +101,7 @@ import {
   type EditLine,
   type FormDraft,
 } from "./formRules";
+import { memoryOf, type Created } from "./formMemory";
 import { postOrder, type CreateOrderBody } from "./pendingApi";
 import { chipText } from "./labels";
 import { TEXT_CONFLICT, sendAct, failToast } from "./orderActions";
@@ -165,6 +171,9 @@ export function OrderForm({
   onSaved,
   onReload,
   onOpenOrder,
+  layout = "page",
+  initial,
+  column,
 }: {
   /** Đơn đang sửa; không có: đơn mới. */
   order?: Order;
@@ -179,7 +188,15 @@ export function OrderForm({
   onReload?: () => void;
   /** Có: toast lưu xong kèm nút Mở đơn (dùng khi lưu xong là rời màn Đơn). */
   onOpenOrder?: ((o: Order) => void) | undefined;
+  /** column: một cột cho khung hẹp; đi cùng `initial` và `column`. */
+  layout?: "page" | "column";
+  /** Điều đã biết khi lên đơn từ một hội thoại. */
+  initial?: OrderFormProps["initial"];
+  column?: Omit<OrderFormProps, "initial" | "round">;
 }) {
+  const narrow = layout === "column";
+  const [memory] = useState(() => (column === undefined ? undefined : memoryOf(column.box)));
+  const [was] = useState(() => memory?.kept);
   const qc = useQueryClient();
   const { can, userId } = usePerms();
   const sources = useSources();
@@ -188,32 +205,43 @@ export function OrderForm({
   const [order, setOrder] = useState(live);
   const scope = order?.editScope;
 
+  const fixedId = initial?.customerId ?? customerId;
   const [customer, setCustomer] = useState<PickedCustomer>(
-    order !== undefined
-      ? { kind: "existing", id: order.customerId }
-      : draft !== undefined
-        ? { kind: "existing", id: draft.customerId }
-        : customerId === undefined
-          ? { kind: "new" }
-          : { kind: "existing", id: customerId },
+    was !== undefined && initial?.customerId === undefined
+      ? was.customer
+      : order !== undefined
+        ? { kind: "existing", id: order.customerId }
+        : draft !== undefined
+          ? { kind: "existing", id: draft.customerId }
+          : fixedId === undefined
+            ? { kind: "new" }
+            : { kind: "existing", id: fixedId },
   );
   // Mở từ "Tạo đơn cho khách": tên, địa chỉ của dòng đang mở (hồ sơ khách tải được thì điền đè).
   const [seed] = useState(() =>
     order === undefined && draft === undefined && customerId !== undefined ? seedFor(customerId) : undefined,
   );
   const [address, setAddress] = useState<AddressInput>(
-    () => draft?.address ?? seed?.address ?? addressOf(order?.shipAddress),
+    () =>
+      was?.address ??
+      draft?.address ??
+      seed?.address ??
+      (initial === undefined
+        ? addressOf(order?.shipAddress)
+        : { ...EMPTY_ADDRESS, name: initial.name, phone: displayPhone(initial.phone) }),
   );
   // SĐT đang lưu ở máy chủ mà ô đang hiện: số che còn y nguyên thì được giữ, không bắt gõ lại.
   // `orderId`: số đó là số người nhận của một dòng đơn, không phải của hồ sơ khách.
-  const [kept, setKept] = useState<{ phone: string; orderId?: string | undefined }>(() => ({
-    phone: address.phone,
+  // `name`: tên đang có của khách, chỉ dùng ở cột Hộp chat.
+  const [kept, setKept] = useState<{ phone: string; name?: string; orderId?: string | undefined }>(() => ({
+    ...(was?.base ?? { phone: address.phone, name: address.name }),
     orderId: seed?.phoneFromOrderId,
   }));
   // Đơn đang copy; đổi khách thì thôi, vì máy chủ sẽ lấy SĐT của đơn gốc nếu khách lại trùng.
   const [copiedFrom, setCopiedFrom] = useState(draft?.fromId);
   const [lines, setLines] = useState<readonly EditLine[]>(
     () =>
+      was?.lines ??
       draft?.lines ??
       (order?.items ?? []).map((it, i) => ({
         key: i,
@@ -229,31 +257,35 @@ export function OrderForm({
         discount: asDiscount(it.lineDiscount),
       })),
   );
-  const nextKey = useRef(1_000);
+  const nextKey = useRef(was?.nextKey ?? 1_000);
   const [orderDiscount, setOrderDiscount] = useState<Discount>(
-    () => draft?.orderDiscount ?? asDiscount(order?.orderDiscount),
+    () => was?.orderDiscount ?? draft?.orderDiscount ?? asDiscount(order?.orderDiscount),
   );
-  const [couponText, setCouponText] = useState(order?.couponCode ?? "");
-  const [coupon, setCoupon] = useState(order?.couponCode ?? "");
-  const [typedFee, setTypedFee] = useState(moneyInput(order?.shippingFee ?? DEFAULT_FEE));
+  const [couponText, setCouponText] = useState(was?.couponText ?? order?.couponCode ?? "");
+  const [coupon, setCoupon] = useState(was?.coupon ?? order?.couponCode ?? "");
+  const [typedFee, setTypedFee] = useState(was?.typedFee ?? moneyInput(order?.shippingFee ?? DEFAULT_FEE));
   // Nhân viên đã gõ phí thì phí gợi ý không bao giờ đè lên nữa.
-  const [feeTouched, setFeeTouched] = useState(false);
-  const [appliedPick, setAppliedPick] = useState<ShippingFeePick>();
+  const [feeTouched, setFeeTouched] = useState(was?.feeTouched ?? false);
+  const [appliedPick, setAppliedPick] = useState<ShippingFeePick | undefined>(was?.appliedPick);
   // Phí SPX của bảng giá và ô "Lấy theo phí HVC": tích thì phí báo khách đi theo phí hãng.
   const [carrierFee, setCarrierFee] = useState<number | null>(null);
   const [follow, setFollow] = useState(false);
   const waitFee = follow && carrierFee === null;
   const shipFee = follow && carrierFee !== null ? moneyInput(carrierFee) : typedFee;
-  const [sourceId, setSourceId] = useState(draft?.trafficSourceId ?? order?.trafficSourceId ?? "");
+  const [sourceId, setSourceId] = useState(
+    was?.sourceId ?? draft?.trafficSourceId ?? order?.trafficSourceId ?? initial?.trafficSourceId ?? "",
+  );
   // Đơn mới không lên được với nguồn đã ẩn (đơn copy, hay nguồn vừa bị ẩn lúc đang gõ): coi như chưa chọn. Đơn đang
   // sửa thì giữ nguồn của nó.
   const retired = order === undefined && sources.items.some((s) => s.id === sourceId && !s.active);
   const chosenSource = retired ? "" : sourceId;
   const [addingSource, setAddingSource] = useState(false);
-  const [careBy, setCareBy] = useState(draft?.careBy ?? order?.careBy?.id ?? "");
-  const [printNote, setPrintNote] = useState(draft?.carrierNote ?? order?.carrierNote ?? "");
-  const [staffNote, setStaffNote] = useState(draft?.staffNote ?? "");
-  const [parcel, setParcel] = useState<ParcelDraft>(() => (order === undefined ? EMPTY_PARCEL : parcelOf(order.id)));
+  const [careBy, setCareBy] = useState(was?.careBy ?? draft?.careBy ?? order?.careBy?.id ?? initial?.careBy ?? "");
+  const [printNote, setPrintNote] = useState(was?.printNote ?? draft?.carrierNote ?? order?.carrierNote ?? "");
+  const [staffNote, setStaffNote] = useState(was?.staffNote ?? draft?.staffNote ?? "");
+  const [parcel, setParcel] = useState<ParcelDraft>(
+    () => was?.parcel ?? (order === undefined ? EMPTY_PARCEL : parcelOf(order.id)),
+  );
   // Trạng thái lưu được theo quyền: xác nhận (và mở lại đơn) cần quyền xác nhận; chờ khách, hết hàng, đưa về Mới của đơn
   // có sẵn cần quyền hủy đơn.
   const targets = targetsOf(order).filter(
@@ -262,9 +294,9 @@ export function OrderForm({
       (order === undefined && t.key === "new") ||
       can(t.key === "confirmed" ? PERM.orderConfirm : PERM.orderCancel),
   );
-  const [chosen, setTarget] = useState<Target | null>(null);
+  const [chosen, setTarget] = useState<Target | null>(() => targets.find((t) => t.key === was?.target)?.key ?? null);
   const target: Target = chosen ?? targets[0]?.key ?? "keep";
-  const [tried, setTried] = useState(false);
+  const [tried, setTried] = useState(was?.tried ?? false);
   const root = useRef<HTMLDivElement>(null);
   /** Mọi thay đổi của nhân viên đi qua đây để biết form còn thay đổi chưa lưu. */
   const edit =
@@ -282,7 +314,7 @@ export function OrderForm({
     queryFn: () => unwrap(getCustomer({ path: { id: pickedId } })),
   });
   // Đơn copy đã có sẵn địa chỉ của đơn gốc: không điền đè bằng địa chỉ mặc định của khách.
-  const filledFor = useRef(order?.customerId ?? draft?.customerId ?? "");
+  const filledFor = useRef(was?.filledFor ?? order?.customerId ?? draft?.customerId ?? "");
   useEffect(() => {
     const c = profile.data;
     if (c?.id !== pickedId || filledFor.current === c.id) return;
@@ -293,9 +325,17 @@ export function OrderForm({
     const saved = defaults.find((a) => a.customerId === c.id) ?? defaults[0] ?? c.addresses.at(-1);
     const phone = displayPhone(customerPhone(c.identities.filter((i) => i.kind === "phone").map((i) => i.value)));
     // Đồng bộ từ hồ sơ khách tải bất đồng bộ vào ô nhập, một lần mỗi khách.
-    setKept({ phone: saved === undefined ? phone : addressOf(saved.address).phone });
-    setAddress((now) => (saved === undefined ? { ...now, name: c.fullName, phone } : addressOf(saved.address)));
-  }, [profile.data, pickedId]);
+    const next = saved === undefined ? { ...EMPTY_ADDRESS, name: c.fullName, phone } : addressOf(saved.address);
+    setKept({ phone: next.phone, name: next.name });
+    setAddress((now) => {
+      if (!narrow) return saved === undefined ? { ...now, name: c.fullName, phone } : next;
+      // Hồ sơ về chậm: chữ nhân viên đã gõ, địa chỉ vừa lấy từ tin thì giữ, chỉ điền ô còn trống.
+      const name = now.name === "" || now.name === initial?.name ? next.name : now.name;
+      const own = now.phone !== "" && now.phone !== displayPhone(initial?.phone ?? "");
+      const area = now.line === "" && now.provinceCode === "" ? next : now;
+      return { ...area, name, phone: own ? now.phone : next.phone };
+    });
+  }, [profile.data, pickedId, narrow, initial]);
 
   // Tồn của các món đang có trong đơn: tìm theo mã; số bán được gồm cả phần đơn này đang giữ.
   const stock = useItemStock(order?.items ?? []);
@@ -388,8 +428,15 @@ export function OrderForm({
     (target === "keep" && order.shipAddress?.line !== undefined && order.shipAddress.line !== "");
   // Đổi sang khách mới thì số che của khách cũ không còn dùng được.
   const keptPhone = order === undefined ? kept.phone : addressOf(order.shipAddress).phone;
-  const errors = addressErrors(address, full, customer.kind === "existing" ? keptPhone : undefined);
-  if (order === undefined && errors.line !== undefined) errors.line = "Bạn chưa nhập địa chỉ khách hàng";
+  const errors =
+    narrow && customer.kind === "existing"
+      ? chatAddressErrors(address, target === "confirmed", { phone: kept.phone, name: kept.name ?? "" })
+      : addressErrors(
+          address,
+          narrow ? target === "confirmed" : full,
+          customer.kind === "existing" ? keptPhone : undefined,
+        );
+  if (order === undefined && !narrow && errors.line !== undefined) errors.line = "Bạn chưa nhập địa chỉ khách hàng";
   const badSize = sizeOf(parcel) === null;
   const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
   const blocked =
@@ -412,14 +459,47 @@ export function OrderForm({
   });
   const twins = (duplicates.data?.items ?? []).filter((x) => x.id !== order?.id);
 
-  const create = useWriteAction((key, body: CreateOrderBody) => postOrder(key, body));
-  const act = useWriteAction(sendAct);
-  const reopen = useWriteAction(reopenOrder);
-  const note = useWriteAction((key, b: { id: string; body: string }) =>
-    unwrap(addOrderNote({ path: { id: b.id }, body: { body: b.body }, headers: { "Idempotency-Key": key } })),
+  const create = useWriteAction(
+    async (key, body: CreateOrderBody): Promise<Created> =>
+      memory === undefined ? { order: await postOrder(key, body), changed: false } : memory.post(key, body),
+    { slot: memory?.create },
   );
-  const saving = create.pending || act.pending || reopen.pending || note.pending;
-  const [failed, setFailed] = useState<unknown>(null);
+  const act = useWriteAction(sendAct, { slot: memory?.act });
+  const reopen = useWriteAction(reopenOrder);
+  const note = useWriteAction(
+    (key, b: { id: string; body: string }): Promise<unknown> =>
+      unwrap(addOrderNote({ path: { id: b.id }, body: { body: b.body }, headers: { "Idempotency-Key": key } })),
+    { slot: memory?.note },
+  );
+  const saving = column?.saving ?? (create.pending || act.pending || reopen.pending || note.pending);
+  const [ownFailed, setFailed] = useState<unknown>(null);
+  const failed = column === undefined ? ownFailed : column.failed;
+  // Cất sau mỗi lần vẽ, trước khi kịp bấm sang hội thoại khác.
+  useLayoutEffect(() => {
+    memory?.keep({
+      customer,
+      address,
+      base: { phone: kept.phone, name: kept.name ?? "" },
+      filledFor: filledFor.current,
+      lines,
+      nextKey: nextKey.current,
+      orderDiscount,
+      couponText,
+      coupon,
+      typedFee,
+      feeTouched,
+      appliedPick,
+      sourceId,
+      careBy,
+      printNote,
+      staffNote,
+      parcel,
+      target: chosen ?? "",
+      tried,
+    });
+  });
+  /** Tên khách trong câu báo: lưu ở hội thoại này nhưng có thể đang xem hội thoại khác. */
+  const whose = initial === undefined ? "" : ` của ${initial.name}`;
 
   const state: FormState = {
     customer:
@@ -442,29 +522,29 @@ export function OrderForm({
     carrierNote: printNote,
   };
 
-  /** Lệnh chính: đơn đã lưu, hoặc null khi lỗi (đã ghi vào `failed`). */
-  const saveMain = async (): Promise<Order | null> => {
+  /** Lệnh chính: đơn đã lưu, hoặc lỗi. */
+  const saveMain = async (): Promise<Created | { error: unknown }> => {
     if (order === undefined) {
       const req = {
         ...buildRequest(state, target === "confirmed" ? "confirmed" : "new"),
         ...(careBy === "" ? {} : { careBy }),
+        // Máy chủ chỉ nhận mã hội thoại khi đơn đúng khách của hội thoại đó.
+        ...(initial?.customerId === undefined ? {} : { conversationId: initial.conversationId }),
       };
       const body = safeCreate(req, { copiedFrom, phoneFrom: kept.orderId });
       const r = await create.run(body);
       if (r.ok) return r.data;
-      failToast("Chưa tạo được đơn", r.error);
-      setFailed(r.error);
-      return null;
+      failToast(`Chưa tạo được đơn${whose}`, r.error);
+      return { error: r.error };
     }
     const patch = scope === undefined ? null : buildUpdate(state, order, scope);
     const care = scope?.careBy === true && careBy !== "" && careBy !== order.careBy?.id ? { careBy } : {};
-    if (patch === null && Object.keys(care).length === 0) return order;
+    if (patch === null && Object.keys(care).length === 0) return { order, changed: false };
     const req = safeUpdate({ version: order.version ?? 0, ...patch, ...care }, order.shipAddress?.phone ?? "");
     const r = await act.run({ kind: "update", id: order.id, req });
-    if (r.ok) return r.data;
+    if (r.ok) return { order: r.data, changed: false };
     failToast(`Chưa lưu được đơn ${order.code}`, r.error);
-    setFailed(r.error);
-    return null;
+    return { error: r.error };
   };
 
   const save = async (print: boolean) => {
@@ -484,19 +564,38 @@ export function OrderForm({
       toast.warning("Đang tính phí ship", { description: "Chờ một chút rồi bấm Lưu lại." });
       return;
     }
-    let saved = await saveMain();
-    if (saved === null) return;
+    if (column === undefined) {
+      const error = await submit(print);
+      if (error !== null) setFailed(error);
+      return;
+    }
+    if (!column.onStart()) return;
+    let error: unknown;
+    try {
+      error = await submit(print);
+    } catch (e) {
+      error = e;
+    }
+    column.onEnd(error);
+  };
+
+  /** Lưu thật; trả lỗi làm đơn chưa lưu xong, null: đã xong. */
+  const submit = async (print: boolean): Promise<unknown> => {
+    const main = await saveMain();
+    if ("error" in main) return main.error;
+    let saved = main.order;
     keepParcel(saved.id, parcel);
-    const problems: string[] = [];
+    const problems: string[] = main.changed
+      ? ["Đơn này đã lưu từ lần bấm trước. Phần sửa sau đó chưa vào đơn, mở đơn để sửa."]
+      : [];
     if (order?.label === "cancelled" && target === "confirmed") {
       const r = await reopen.run({ id: saved.id, version: saved.version ?? 0 });
       if (!r.ok) {
         // Nội dung đã lưu nhưng đơn chưa mở lại: ở lại form để sửa tiếp trên bản vừa lưu.
         failToast(`Đã lưu nội dung nhưng chưa mở lại được đơn ${saved.code}`, reopenError(order, r.error) ?? r.error);
-        setFailed(r.error);
         setOrder({ ...order, ...saved });
         reloadOrder(qc, saved.id);
-        return;
+        return r.error;
       }
       saved = r.data;
     } else if (order !== undefined && target === "confirmed") {
@@ -527,21 +626,29 @@ export function OrderForm({
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
     void qc.invalidateQueries({ queryKey: queryKey("catalog.changed") });
     const done = saved;
+    const goTo = column?.onOpenOrder;
+    const openIt =
+      onOpenOrder ??
+      (goTo === undefined
+        ? undefined
+        : (o: Order) => {
+            goTo(o.id);
+          });
     const open =
-      onOpenOrder === undefined
+      openIt === undefined
         ? {}
         : {
             action: {
               label: "Mở đơn",
               onClick: () => {
-                onOpenOrder(done);
+                openIt(done);
               },
             },
           };
     if (problems.length === 0)
-      toast.success(`Đã lưu đơn ${saved.code}`, { ...open, ...(onOpenOrder ? { duration: 10_000 } : {}) });
+      toast.success(`Đã lưu đơn ${saved.code}${whose}`, { ...open, ...(openIt ? { duration: 10_000 } : {}) });
     else {
-      toast.warning(`Đã lưu đơn ${saved.code}`, {
+      toast.warning(`Đã lưu đơn ${saved.code}${whose}`, {
         ...open,
         description: problems.join("\n"),
         duration: 15_000,
@@ -549,6 +656,7 @@ export function OrderForm({
       });
     }
     onSaved(saved, print);
+    return null;
   };
 
   const setLine = (key: number, patch: Partial<EditLine>) => {
@@ -568,9 +676,15 @@ export function OrderForm({
 
   return (
     <>
-      <div ref={root} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto grid w-full max-w-[90rem] gap-4 p-4 md:gap-6 md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+      {/* Cột Hộp chat: đang lưu thì khóa cả form, vì lưu xong là form mới, chữ gõ thêm sẽ mất. */}
+      <div ref={root} inert={narrow && saving} className="min-h-0 flex-1 overflow-y-auto">
+        <div
+          className={cn(
+            "mx-auto grid w-full max-w-[90rem] gap-4",
+            narrow ? "p-3" : "p-4 md:gap-6 md:p-6 lg:grid-cols-[minmax(0,1fr)_340px]",
+          )}
+        >
+          <div className={cn("flex min-w-0 flex-col gap-4", !narrow && "md:gap-6")}>
             {moved && (
               <Alert>
                 <TriangleAlert />
@@ -595,7 +709,14 @@ export function OrderForm({
               onAddress={edit(setAddress)}
               customer={customer}
               profile={profile.data}
-              canPick={order === undefined}
+              canPick={order === undefined && initial?.customerId === undefined}
+              narrow={narrow}
+              tool={column?.addressTool({
+                address,
+                fill: edit((a: Pick<AddressInput, "line" | "provinceCode" | "wardCode" | "wardName">) => {
+                  setAddress((now) => ({ name: now.name, phone: now.phone, ...a }));
+                }),
+              })}
               disabled={scope !== undefined && !scope.address}
               onPick={(c) => {
                 onDirty(true);
@@ -617,7 +738,7 @@ export function OrderForm({
               }}
               error={show}
             >
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className={cn("grid gap-3", !narrow && "sm:grid-cols-2")}>
                 <Field className="gap-1.5">
                   <FieldLabel htmlFor="don-ghi-chu-in">Ghi chú khách hàng (để in)</FieldLabel>
                   <Textarea
@@ -715,7 +836,7 @@ export function OrderForm({
               )}
             </Section>
           </div>
-          <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+          <div className={cn("flex min-w-0 flex-col gap-4", !narrow && "md:gap-6")}>
             <Section title="Đơn hàng" className="flex flex-col gap-3">
               <div className="flex items-end gap-2">
                 <div className="min-w-0 flex-1">
@@ -812,11 +933,16 @@ export function OrderForm({
               <Sums money={money} couponDiscount={couponDiscount} prepaid={order?.prepaidTotal ?? 0} />
               <LockedItems items={["Đặt cọc", "Chuyển khoản", "Quẹt thẻ"]} />
             </Section>
-            {pickedId !== "" && <RecentOrders customerId={pickedId} except={order?.id} />}
+            {pickedId !== "" && !narrow && <RecentOrders customerId={pickedId} except={order?.id} />}
           </div>
         </div>
       </div>
-      <footer className="shrink-0 border-t bg-background px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-6">
+      <footer
+        className={cn(
+          "shrink-0 border-t bg-background px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]",
+          !narrow && "md:px-6",
+        )}
+      >
         {failed !== null && (
           <div
             role="alert"
@@ -834,8 +960,10 @@ export function OrderForm({
           </div>
         )}
         <div className="mx-auto flex w-full max-w-[90rem] flex-wrap items-center gap-x-4 gap-y-3">
-          <div className="flex items-center gap-3 max-md:min-w-0 max-md:flex-1">
-            <span className="text-small font-semibold text-foreground-mid max-md:sr-only">Trạng thái đơn hàng</span>
+          <div className={cn("flex items-center gap-3 max-md:min-w-0 max-md:flex-1", narrow && "min-w-0 flex-1")}>
+            <span className={cn("text-small font-semibold text-foreground-mid max-md:sr-only", narrow && "sr-only")}>
+              Trạng thái đơn hàng
+            </span>
             {/* Thiếu quyền nên không đổi được trạng thái: hiện chữ, không để ô chọn khóa. */}
             {targets.length < 2 && targetsOf(order).length > 1 ? (
               targets.map((t) => (
@@ -854,7 +982,7 @@ export function OrderForm({
               >
                 <SelectTrigger
                   aria-label="Trạng thái đơn hàng"
-                  className="data-[size=default]:h-11 max-md:w-full md:min-w-52"
+                  className={cn("data-[size=default]:h-11 max-md:w-full", narrow ? "w-full" : "md:min-w-52")}
                 >
                   <SelectValue />
                 </SelectTrigger>
@@ -888,9 +1016,14 @@ export function OrderForm({
                 </dd>
               </div>
             )}
-            <div className="flex items-center gap-2 bg-st-green-bg px-4 text-st-green-fg max-md:flex-col max-md:items-end max-md:justify-center max-md:gap-0 max-md:px-3">
-              <dt className="text-small font-semibold max-md:text-xs">Thu khách</dt>
-              <dd className="text-2xl font-bold tracking-tight max-md:text-base">
+            <div
+              className={cn(
+                "flex items-center gap-2 bg-st-green-bg px-4 text-st-green-fg max-md:flex-col max-md:items-end max-md:justify-center max-md:gap-0 max-md:px-3",
+                narrow && "flex-col items-end justify-center gap-0 px-3",
+              )}
+            >
+              <dt className={cn("text-small font-semibold max-md:text-xs", narrow && "text-xs")}>Thu khách</dt>
+              <dd className={cn("text-2xl font-bold tracking-tight max-md:text-base", narrow && "text-base")}>
                 {money.totals === null ? (
                   "—"
                 ) : (
@@ -902,7 +1035,7 @@ export function OrderForm({
               </dd>
             </div>
           </dl>
-          <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
+          <div className={cn("flex gap-2 max-md:w-full max-md:[&>*]:flex-1", narrow && "w-full [&>*]:flex-1")}>
             {can(PERM.shipmentPrint) && (
               <Button
                 size="lg"
@@ -971,6 +1104,8 @@ function CustomerSection({
   customer,
   profile,
   canPick,
+  narrow,
+  tool,
   disabled,
   onPick,
   error,
@@ -981,11 +1116,16 @@ function CustomerSection({
   customer: PickedCustomer;
   profile: { code: string; fullName: string; stats: CustomerStats } | undefined;
   canPick: boolean;
+  /** Khung hẹp: mỗi ô một hàng. */
+  narrow: boolean;
+  /** Nút lấy địa chỉ từ tin, đứng ngay trên ô địa chỉ. */
+  tool: ReactNode;
   disabled: boolean;
   onPick: (c: CustomerListItem | null) => void;
   error: (k: AddressField) => string | undefined;
   children: ReactNode;
 }) {
+  const two = cn("grid gap-3", !narrow && "sm:grid-cols-2");
   const set = (patch: Partial<AddressInput>) => {
     onAddress({ ...address, ...patch });
   };
@@ -1042,7 +1182,7 @@ function CustomerSection({
         )
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className={two}>
         <Field className="gap-1.5" data-invalid={error("phone") !== undefined}>
           <FieldLabel htmlFor="khach-sdt">Số điện thoại</FieldLabel>
           <Suggest
@@ -1078,8 +1218,9 @@ function CustomerSection({
         </Field>
         {text("name", "Tên khách hàng", "Nhập tên khách hàng", 120)}
       </div>
+      {tool}
       {text("line", "Địa chỉ", "Số nhà, tên đường", 300)}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className={two}>
         <AreaField
           label="Tỉnh, thành phố"
           value={address.provinceCode}

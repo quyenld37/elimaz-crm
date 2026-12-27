@@ -138,6 +138,21 @@ export function addressErrors(a: AddressInput, full: boolean, kept?: string): Pa
   return e;
 }
 
+/**
+ * Ô địa chỉ của đơn lên từ Hộp chat: khách của hội thoại đã biết nên chưa có địa chỉ vẫn lưu được ở trạng thái chưa xác
+ * nhận. `base`: SĐT, tên đang có của khách. Máy chủ chỉ nhận SĐT, tên người nhận cùng địa chỉ, nên sửa hai ô đó mà chưa có
+ * số nhà thì báo, không bỏ chữ vừa gõ.
+ */
+export function chatAddressErrors(
+  a: AddressInput,
+  confirmed: boolean,
+  base: { phone: string; name: string },
+): Partial<Record<AddressField, string>> {
+  if (confirmed || a.line.trim() !== "" || a.provinceCode !== "") return addressErrors(a, confirmed, base.phone);
+  const untouched = cleanPhone(a.phone) === cleanPhone(base.phone) && a.name.trim() === base.name.trim();
+  return untouched ? {} : { line: "Nhập số nhà, tên đường để lưu được SĐT, tên vừa sửa" };
+}
+
 /** Thân sửa đơn đem gửi: bỏ SĐT đang che khỏi địa chỉ (`old` là SĐT của đơn đang sửa). */
 export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: string): UpdateOrderPatch {
   if (shipAddress === undefined) return req;

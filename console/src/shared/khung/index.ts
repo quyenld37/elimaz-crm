@@ -42,7 +42,7 @@ export { keepOnToast } from "./keepOnToast";
 /** Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu. */
 export { FullDialog, useLeaveGuard } from "./FullDialog";
 /** Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần. */
-export { forgetLeave, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock";
+export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock";
 /** Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport. */
 export { FormDialog, useReport } from "./FormDialog";
 export type { FormReport } from "./FormDialog";
@@ -90,6 +90,6 @@ export { useTableFit } from "./useTableFit";
 export type { Choice } from "./filters";
 /** Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ. */
 export { orderSlots, provideOrderSlots } from "./orderSlots";
-export type { OrderSlots } from "./orderSlots";
+export type { OrderAddress, OrderBox, OrderFormProps, OrderInitial, OrderSlots } from "./orderSlots";
 /** Ô tích thuần cho bảng hàng nghìn ô (Checkbox của shadcn nặng hơn nhiều). */
 export { TickBox } from "./TickBox";

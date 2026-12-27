@@ -31,6 +31,10 @@ export const CASES: Readonly<Record<number, string>> = {
   12: "Khách 40 đơn, 8 nhãn, không liên hệ, hay hoàn, có nhắc việc",
   13: "Không rõ đã gửi, gửi lỗi, quá hạn chờ, bị từ chối",
   14: "Trang chỉ xem",
+  16: "Tạo đơn: khách nhắn địa chỉ đủ phường, tỉnh",
+  17: "Tạo đơn: khách nhắn địa chỉ có phường không còn trong danh mục",
+  20: "Tạo đơn: hội thoại chưa có hồ sơ khách",
+  21: "Tạo đơn: khách đã có địa chỉ, vừa nhắn địa chỉ khác",
   15: "Ghi chú, tin tự động, hai nhân viên, tin hệ thống",
   4: "Bình luận: vài bình luận, đã trả lời",
   25: "Bình luận khó: chỉ có ảnh, đã xóa, đã sửa, đã ẩn, đã nhắn riêng, quá 7 ngày, rất dài, tên dài",
@@ -269,6 +273,12 @@ export function createMessages(w: World) {
           if (m.kind === "note" || m.kind === "system") delete m.sendStatus;
           return m;
         });
+      case 16:
+      case 20:
+        return [...usual(6, 25), at(3, { body: "12 Lê Lợi, phường Bến Thành, TP HCM nhé shop" }), last];
+      case 17:
+      case 21:
+        return [...usual(6, 25), at(3, { body: "Số 8 ngõ 45 Trần Duy Hưng, phường Trung Hòa, Hà Nội" }), last];
       default:
         return [...usual(6, 25), last];
     }

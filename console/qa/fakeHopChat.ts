@@ -198,6 +198,10 @@ const templates = createTemplates({
   lacks: (p) => without.includes(p),
   settingsPage: () => settingsPage,
 });
+/** POST /orders của mọi màn: khóa chống trùng, mã hội thoại, cách trả lời đang chọn ở trang điều khiển. */
+export const hopChatOrder = side.order;
+/** Quyền đang bị tắt ở trang điều khiển. */
+export const hopChatLacks = (p: string): boolean => without.includes(p);
 /** Bỏ các quyền đang tắt khỏi câu trả lời /api/v1/me. */
 export function hopChatGrants(body: unknown): unknown {
   if (typeof body !== "object" || body === null || !("grants" in body) || !Array.isArray(body.grants)) return body;
@@ -318,6 +322,13 @@ const ACTIONS: Readonly<Record<string, () => void>> = {
       "quyen=khong-xem-khach": ["customer.read", "customer.write"],
       "quyen=khong-xem-don": ["order.read", "order.create"],
       "quyen=chi-doc": ["conversation.reply", "conversation.assign", "customer.write", "order.create"],
+      "quyen=khong-tao-don": ["order.create"],
+      "quyen=khong-sua-gia": ["order.price"],
+      "quyen=khong-chiet-khau": ["order.discount"],
+      "quyen=khong-sua-khach": ["customer.write"],
+      "quyen=khong-chi-tiet-khach": ["customer.detail", "customer.read"],
+      "quyen=che-sdt": ["customer.phone.read"],
+      "quyen=khong-tra-loi": ["conversation.reply"],
       "quyen=khong-mo-gui": ["channel.golive"],
       "quyen=khong-kenh": ["channel.manage"],
     }).map(([k, off]) => [
@@ -395,6 +406,22 @@ const BUTTONS: readonly [string, string][] = [
   ["dien=tot", "Điền mẫu: bình thường"],
   ["dien=cham", "Điền mẫu: chậm 4 giây"],
   ["dien=loi", "Điền mẫu: lỗi"],
+  ["don=tot", "Lưu đơn: bình thường"],
+  ["don=cham", "Lưu đơn: chậm 4 giây"],
+  ["don=dut", "Lưu đơn: máy chủ đã lưu nhưng mất mạng"],
+  ["don=mat", "Lưu đơn: mất mạng, chưa tới máy chủ"],
+  ["don=loi", "Lưu đơn: máy chủ từ chối"],
+  ["nen=tot", "Mở tab Tạo đơn: bình thường"],
+  ["nen=cham", "Mở tab Tạo đơn: chậm 3 giây"],
+  ["nen=loi", "Mở tab Tạo đơn: lỗi tải"],
+  ["dchi=tot", "Lưu địa chỉ vào hồ sơ khách: bình thường"],
+  ["dchi=loi", "Lưu địa chỉ vào hồ sơ khách: lỗi"],
+  ["quyen=khong-tao-don", "Quyền: không tạo đơn (tải lại trang)"],
+  ["quyen=khong-sua-gia", "Quyền: không sửa giá (tải lại trang)"],
+  ["quyen=khong-chiet-khau", "Quyền: không chiết khấu (tải lại trang)"],
+  ["quyen=khong-sua-khach", "Quyền: không sửa khách (tải lại trang)"],
+  ["quyen=khong-chi-tiet-khach", "Quyền: không xem hồ sơ khách (tải lại trang)"],
+  ["quyen=che-sdt", "Quyền: SĐT bị che (tải lại trang)"],
   ["quyen=khong-quan-ly", "Quyền: không sửa được mẫu, nhãn (tải lại trang)"],
   ["quyen=theo-trang", "Quyền: chỉ sửa mẫu của page Outlet (tải lại trang)"],
   ["quyen=du", "Quyền: đủ (tải lại trang)"],
@@ -486,13 +513,20 @@ function read(url: URL): unknown {
 }
 
 const SIDE_PANEL =
-  /^\/api\/v1\/(conversations\/[^/]+\/(customer-card|reminders)|(me\/)?reminders(\/[^/]+\/done)?$|customers\/0195f3b2-0085-)/u;
+  /^\/api\/v1\/(conversations\/[^/]+\/(customer-card|reminders|order-context)|(me\/)?reminders(\/[^/]+\/done)?$|customers\/0195f3b2-0085-)/u;
 
 /** Trả lời nếu là đường của Hộp chat; đường khác thì false. */
 export function hopChatGia(req: IncomingMessage, res: ServerResponse, url: URL): boolean {
   if (url.pathname === "/api/v1/gia/hop-chat") {
     ACTIONS[url.search.slice(1)]?.();
     channels.control(url.search.slice(1));
+    const [key = "", value = ""] = url.search.slice(1).split("=");
+    side.control(key, value);
+    if (key === "dem") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(side.counts()));
+      return true;
+    }
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(panel());
     return true;

@@ -1,9 +1,10 @@
 // Một hội thoại, đúng hai dòng. Chỉ hai thứ nổi: chưa đọc (tên đậm, số nền xanh) và đang chọn (nền xanh nhạt).
-import { memo } from "react";
+import { memo, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import type { ChannelAccount, ConversationSummary } from "../../api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "cn";
+import { orderDrafts } from "./side-panel/orderDrafts";
 import { channelBadge, channelName, initial, timeText, unreadText } from "./inboxRules";
 
 export const ConversationRow = memo(function ConversationRow({
@@ -24,6 +25,7 @@ export const ConversationRow = memo(function ConversationRow({
 }) {
   const unread = row.unreadCount > 0;
   const failed = row.lastSendFailed === true;
+  const drafting = useSyncExternalStore(orderDrafts.subscribe, () => orderDrafts.drafting(row.id));
   const prefix = row.lastDirection === "out" ? "Bạn: " : row.kind === "comment" ? "Bình luận: " : "";
   return (
     <li className="[contain-intrinsic-size:auto_64px] [content-visibility:auto]">
@@ -60,6 +62,7 @@ export const ConversationRow = memo(function ConversationRow({
             </span>
           </span>
           <span className="flex items-center gap-2">
+            {drafting && <span className="shrink-0 text-xs font-semibold text-primary-strong">Đang soạn đơn</span>}
             <span
               className={cn(
                 "min-w-0 flex-1 truncate text-sm",

@@ -1,6 +1,5 @@
 // "Lấy địa chỉ từ tin HH:MM của khách": tìm tin khách mới nhất
-// trông như địa chỉ để chép nguyên văn vào ô "Số nhà, đường" của form lên đơn — nhân viên sửa và chọn tỉnh, xã; màn
-// không tự tách tỉnh, xã. Chỉ là gợi ý trên màn: không gửi gì, không lưu gì.
+// trông như địa chỉ. Đọc tỉnh, xã trong tin: addressMatch.ts.
 import type { ChatMessage } from "../../../api";
 import { shortTime } from "../../../app/time";
 

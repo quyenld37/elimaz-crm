@@ -9,7 +9,7 @@ import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
 import { kiemKhoGia } from "./fakeKiemKho.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
-import { hopChatGia, hopChatGrants, hopChatStream } from "./fakeHopChat.ts";
+import { hopChatGia, hopChatGrants, hopChatLacks, hopChatOrder, hopChatStream } from "./fakeHopChat.ts";
 import { khachGia } from "./fakeKhach.ts";
 import { phanQuyenGia } from "./fakeMatrix.ts";
 import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
@@ -184,8 +184,25 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         const idem = req.headers["idempotency-key"];
         const denied =
           method === "POST" && pathname === "/api/v1/orders"
-            ? chanTaoDon(body, accountPerms(accountFromCookie(req.headers.cookie), []))
+            ? chanTaoDon(
+                body,
+                accountPerms(accountFromCookie(req.headers.cookie), []).filter((p) => !hopChatLacks(p)),
+              )
             : undefined;
+        if (denied === undefined && method === "POST" && pathname === "/api/v1/orders") {
+          const r = hopChatOrder(body, typeof idem === "string" ? idem : "", () => {
+            const made =
+              khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+              donGia(method, url, body, viewerOf(accountFromCookie(req.headers.cookie))) ??
+              fakeResponse(spec, method, pathname, profile);
+            return { status: made.status, body: made.body };
+          });
+          setTimeout(() => {
+            if (r.drop === true) req.socket.destroy();
+            else send({ status: r.status, body: r.body });
+          }, r.wait ?? 0);
+          return;
+        }
         send(
           denied ??
             caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
@@ -215,7 +232,8 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         typeof body === "object" &&
         body !== null
       ) {
-        res.end(JSON.stringify({ ...body, authMode: "password" }));
+        // Quyền đang tắt ở trang điều khiển Hộp chat: bỏ sau cùng, vì tài khoản giả thay cả danh sách quyền.
+        res.end(JSON.stringify(hopChatGrants({ ...body, authMode: "password" })));
         return;
       }
       res.end(r.status === 204 ? "" : JSON.stringify(body));
