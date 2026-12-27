@@ -107879,6 +107879,24 @@ func (s *RequestShippingQuotesRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.LengthCm.Set {
+			e.FieldStart("lengthCm")
+			s.LengthCm.Encode(e)
+		}
+	}
+	{
+		if s.WidthCm.Set {
+			e.FieldStart("widthCm")
+			s.WidthCm.Encode(e)
+		}
+	}
+	{
+		if s.HeightCm.Set {
+			e.FieldStart("heightCm")
+			s.HeightCm.Encode(e)
+		}
+	}
+	{
 		if s.DeclaredValue.Set {
 			e.FieldStart("declaredValue")
 			s.DeclaredValue.Encode(e)
@@ -107902,11 +107920,14 @@ func (s *RequestShippingQuotesRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfRequestShippingQuotesRequest = [4]string{
+var jsonFieldsNameOfRequestShippingQuotesRequest = [7]string{
 	0: "weightGrams",
-	1: "declaredValue",
-	2: "options",
-	3: "carrierAccountIds",
+	1: "lengthCm",
+	2: "widthCm",
+	3: "heightCm",
+	4: "declaredValue",
+	5: "options",
+	6: "carrierAccountIds",
 }
 
 // Decode decodes RequestShippingQuotesRequest from json.
@@ -107926,6 +107947,36 @@ func (s *RequestShippingQuotesRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"weightGrams\"")
+			}
+		case "lengthCm":
+			if err := func() error {
+				s.LengthCm.Reset()
+				if err := s.LengthCm.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lengthCm\"")
+			}
+		case "widthCm":
+			if err := func() error {
+				s.WidthCm.Reset()
+				if err := s.WidthCm.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"widthCm\"")
+			}
+		case "heightCm":
+			if err := func() error {
+				s.HeightCm.Reset()
+				if err := s.HeightCm.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"heightCm\"")
 			}
 		case "declaredValue":
 			if err := func() error {

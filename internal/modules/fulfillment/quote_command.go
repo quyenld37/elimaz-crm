@@ -59,6 +59,9 @@ type quotePayload struct {
 	SellerID      uuid.UUID    `json:"sellerId"`
 	WarehouseID   uuid.UUID    `json:"warehouseId"`
 	WeightGrams   int          `json:"weightGrams"`
+	LengthCm      int          `json:"lengthCm,omitempty"`
+	WidthCm       int          `json:"widthCm,omitempty"`
+	HeightCm      int          `json:"heightCm,omitempty"`
 	DeclaredValue int64        `json:"declaredValue"`
 	ItemCount     int          `json:"itemCount"`
 	Options       quoteOptions `json:"options"`
@@ -85,7 +88,10 @@ func newQuoteOptions(o Options) quoteOptions {
 func (o quoteOptions) options() Options { return Options(o) }
 
 func (p quotePayload) parcel() Parcel {
-	return Parcel{WeightGrams: p.WeightGrams, DeclaredValue: p.DeclaredValue, ItemCount: p.ItemCount}
+	return Parcel{
+		WeightGrams: p.WeightGrams, LengthCm: p.LengthCm, WidthCm: p.WidthCm, HeightCm: p.HeightCm,
+		DeclaredValue: p.DeclaredValue, ItemCount: p.ItemCount,
+	}
 }
 
 // quoteOutcome là Outcome.Result của lệnh báo phí: chỉ phí, dịch vụ, băm, mã lỗi.
