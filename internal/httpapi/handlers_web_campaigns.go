@@ -17,6 +17,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/config"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/platform/websites"
 	"elimaz.com.vn/crm/internal/queries"
 )
 
@@ -83,7 +84,11 @@ func (h *handler) GetWebCampaign(ctx context.Context, params gen.GetWebCampaignP
 		if targets, err = promotion.CampaignTargetsByIDs(ctx, tx, seller, c.Scope, c.TargetIDs); err != nil {
 			return err //nolint:wrapcheck // promotion đã bọc
 		}
-		banners, err = content.GetBanners(ctx, tx)
+		site, err := websites.Default(ctx, tx) // vị trí banner hiện trên màn chiến dịch là của website mặc định
+		if err != nil {
+			return err //nolint:wrapcheck // websites đã bọc
+		}
+		banners, err = content.GetBanners(ctx, tx, site.ID)
 		return err //nolint:wrapcheck // content đã bọc
 	}); err != nil {
 		return nil, fmt.Errorf("đọc chiến dịch: %w", err)

@@ -79,6 +79,8 @@ interface World {
   page: (id: string) => ChannelAccount | undefined;
   signal: (topic: string, id: string) => void;
   lacks: (permission: string) => boolean;
+  /** Kênh của trang nhận ảnh, video (features.mediaUpload). */
+  hasMedia: (pageId: string) => boolean;
   /** Hội thoại tin nhắn của khách bên hội thoại bình luận c; chưa có thì tạo. */
   inboxOf: (c: ConversationSummary) => ConversationSummary;
 }
@@ -93,6 +95,15 @@ const link = (type: string, url: string, name?: string): ChatAttachment => ({
   url,
   ...(name === undefined ? {} : { name }),
 });
+/** Loại tệp theo nội dung, như máy chủ; loại không nhận thì undefined. */
+function sniff(b: Buffer): string | undefined {
+  if (b.subarray(4, 8).toString("latin1") === "ftyp")
+    return b.subarray(8, 10).toString("latin1") === "qt" ? "video/quicktime" : "video/mp4";
+  const head = b.subarray(0, 12).toString("latin1");
+  if (head.startsWith("\xff\xd8\xff")) return "image/jpeg";
+  if (head.startsWith("\x89PNG")) return "image/png";
+  return head.startsWith("RIFF") && head.endsWith("WEBP") ? "image/webp" : undefined;
+}
 const CHAT = [
   "Shop ơi còn mẫu này không ạ?",
   "Dạ còn chị ơi, chị mặc size gì ạ?",
@@ -444,15 +455,26 @@ export function createMessages(w: World) {
         if (d?.page.sendMode === "read_only") return error(409, "channel_read_only");
         if (d?.sendPolicy.allowed !== true) return error(409, "send_not_allowed", { denyReason: d?.sendPolicy.reason });
         if (m[2] === "media") {
+          if (!w.hasMedia(c.pageId)) return error(422, "media_not_supported");
+          const mime = sniff(a.body);
+          if (mime === undefined) return error(422, "file_type_not_allowed");
           const mediaId = uuid();
-          const kind = a.type.startsWith("video/") ? "video" : "image";
-          if (kind === "image" && a.body.length > 500_000) return error(413, "body_too_large");
-          media.set(mediaId, link(kind, `data:${a.type};base64,${a.body.toString("base64")}`));
+          const kind = mime.startsWith("video/") ? "video" : "image";
+          if (a.body.length > (kind === "image" ? 500_000 : 15_000_000)) return error(413, "body_too_large");
+          media.set(mediaId, link(kind, `data:${mime};base64,${a.body.toString("base64")}`));
           return lost({ status: 201, body: { mediaId, kind, expiresAt: new Date(Date.now() + HOUR).toISOString() } });
         }
         const b = json(a.body);
         const file = typeof b.mediaId === "string" ? media.get(b.mediaId) : undefined;
-        if (file !== undefined) return lost({ status: 201, body: post(c, { attachments: [file] }) });
+        if (file !== undefined) {
+          // Như máy chủ: tin mới gửi chưa có link, link về sau cùng bản sao của tin.
+          const sent = post(c, { attachments: [{ type: file.type, status: "pending" }] });
+          setTimeout(() => {
+            sent.attachments = [file];
+            w.signal("conversation.changed", c.id);
+          }, 6_000);
+          return lost({ status: 201, body: { ...sent } });
+        }
         const text = typeof b.text === "string" ? b.text : "";
         if (text === "" || Array.from(text).length > 2_000) return error(400, "bad_request");
         return lost({ status: 201, body: post(c, { body: text }) });
@@ -575,6 +597,8 @@ export function createMessages(w: World) {
       const slot = `${a.path} ${a.key}`;
       const old = a.key === "" ? undefined : answers.get(slot);
       if (old !== undefined) return lost({ status: old.status, body: old.body });
+      // origin.go: đường tải tệp chỉ nhận nguyên byte, kiểu khác bị chặn trước khi vào xử lý.
+      if (a.path.endsWith("/media") && a.type !== "application/octet-stream") return error(403, "bad_origin");
       const r = write(a);
       if (r !== undefined && r.status < 300) answers.set(slot, r);
       return r;

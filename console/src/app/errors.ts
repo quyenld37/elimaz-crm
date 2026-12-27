@@ -114,7 +114,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   needs_approval: "Đơn đang chờ duyệt giảm giá",
   order_discount_exceeds: "Giảm giá đơn lớn hơn tạm tính",
   order_locked_by_shipment: "Đơn đã gửi hãng vận chuyển, không sửa được mục này",
-  query_too_short: "Nhập thêm vài ký tự để tìm",
+  query_too_short: "Gõ thêm để tìm. Số điện thoại thì gõ đủ số hoặc 4 số cuối",
   return_not_allowed: "Đơn hoặc phiếu trả không ở trạng thái làm được việc này",
   return_qty_exceeds: "Số lượng trả vượt số còn trả được",
   qty_mismatch: "Số tốt, hỏng, thiếu của mỗi dòng phải cộng đúng bằng số trên phiếu, và đủ mọi dòng",
@@ -298,6 +298,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   keys_missing: "Chưa cấu hình khóa mã hóa hồ sơ nhận tiền",
   policy_incomplete: "Thiếu điều kiện để mở chương trình (quy tắc mặc định, điều khoản, kỳ thử, thuế)",
   profile_unverified: "Hồ sơ nhận tiền của CTV vừa đổi, chưa duyệt lại: duyệt hồ sơ rồi làm tiếp",
+  duplicate_identity: "CCCD này đã dùng ở hồ sơ CTV khác",
+  affiliate_commission_paid: "Đơn này đã trả hoa hồng cho CTV. Việc này làm shop phải hoàn tiền, chỉ Chủ shop làm được",
   default_rule_needed: "Chương trình đang chạy cần quy tắc mặc định: tạo bản mới và duyệt thay vì ngừng",
 };
 

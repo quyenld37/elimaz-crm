@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -44,6 +45,18 @@ type flowEnv struct {
 	sb     affiliate.Actor // nhân viên thứ hai (người duyệt)
 	w      affiliate.Writer
 	v1, v2 uuid.UUID // biến thể 250.000 và 180.000
+	cccds  map[uuid.UUID]string
+}
+
+// cccd là số CCCD mẫu của CTV id: mỗi người một số (CTV-9), người đầu tiên là 001090012345.
+func (e *flowEnv) cccd(id uuid.UUID) string {
+	if e.cccds == nil {
+		e.cccds = map[uuid.UUID]string{}
+	}
+	if _, ok := e.cccds[id]; !ok {
+		e.cccds[id] = fmt.Sprintf("%012d", 1090012345+len(e.cccds))
+	}
+	return e.cccds[id]
 }
 
 func newFlowEnv(t *testing.T) *flowEnv {
@@ -159,11 +172,16 @@ func (e *flowEnv) click(code string, at time.Time) uuid.UUID {
 // webOrder tạo đơn web confirmed của khách phone với referral ref (nil: không), các dòng (v1 ×2 giảm 20.000, v2 ×1).
 func (e *flowEnv) webOrder(ref map[string]string, phone string, at time.Time) order.Order {
 	e.t.Helper()
+	return e.place(e.webInput(ref, phone), at)
+}
+
+// webInput là đầu vào của webOrder, để ca thử đổi món, địa chỉ trước khi đặt (place).
+func (e *flowEnv) webInput(ref map[string]string, phone string) order.CreateInput {
 	var raw json.RawMessage
 	if ref != nil {
 		raw, _ = json.Marshal(ref)
 	}
-	in := order.CreateInput{
+	return order.CreateInput{
 		IdempotencyKey: uuid.New(), Channel: order.ChannelWeb, Intent: order.IntentConfirmed, SellerID: e.shop.Seller,
 		WarehouseID: e.shop.Warehouse,
 		Customer:    customer.OrderCustomerInput{FullName: "Chị Mai", Phone: phone, Source: "web"},
@@ -171,6 +189,11 @@ func (e *flowEnv) webOrder(ref map[string]string, phone string, at time.Time) or
 		ShippingFee: 30000, ReferralRef: raw,
 		ShipAddress: &order.ShipAddress{Name: "Chị Mai", Phone: logging.Phone(phone), Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001"},
 	}
+}
+
+// place tạo đơn in lúc at rồi giao sự kiện của nó cho module CTV.
+func (e *flowEnv) place(in order.CreateInput, at time.Time) order.Order {
+	e.t.Helper()
 	var o order.Order
 	e.app(func(tx pgx.Tx) error {
 		res, err := e.ow().Create(e.t.Context(), tx, in, e.oa, at)
@@ -186,7 +209,7 @@ func (e *flowEnv) changeAccount(id uuid.UUID, account string, at time.Time) {
 	e.t.Helper()
 	e.app(func(tx pgx.Tx) error {
 		_, err := e.w.PutProfile(e.t.Context(), tx, id, affiliate.ProfileInput{
-			IDNumber: "001090012345", BankBIN: "970436", BankName: "Vietcombank", BankAccount: account, AccountHolder: "NGUYEN VAN NAM",
+			IDNumber: e.cccd(id), BankBIN: "970436", BankName: "Vietcombank", BankAccount: account, AccountHolder: "NGUYEN VAN NAM",
 		}, affiliate.Actor{TenantID: e.tenant}, at)
 		return err //nolint:wrapcheck // test
 	})
@@ -705,6 +728,21 @@ func TestFlow_DeliveryReversedThenReturned(t *testing.T) {
 	}
 }
 
+// onlyOrder đọc lại đơn duy nhất có hoa hồng của CTV id.
+func (e *flowEnv) onlyOrder(id uuid.UUID) order.Order {
+	e.t.Helper()
+	var o order.Order
+	e.app(func(tx pgx.Tx) error {
+		rows, err := affiliate.ListCommissions(e.t.Context(), tx, affiliate.CommissionFilter{AffiliateID: &id, Limit: 1})
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		o, err = order.Get(e.t.Context(), tx, e.shop.Seller, rows[0].AffiliateCommission.OrderID)
+		return err //nolint:wrapcheck // test
+	})
+	return o
+}
+
 // Hoa hồng đã chi rồi đơn mới bị đảo và hoàn: khoản đã trả giữ nguyên trong sổ, số được duyệt âm để trừ kỳ sau.
 func TestFlow_PaidThenReversedAndReturned(t *testing.T) {
 	t.Parallel()
@@ -715,15 +753,7 @@ func TestFlow_PaidThenReversedAndReturned(t *testing.T) {
 	e.pay(ps[f.ID], inFeb)
 	e.wantMoney("đã trả", f.ID, affiliate.Balances{Paid: orderCommission}, 10)
 
-	var o order.Order
-	e.app(func(tx pgx.Tx) error {
-		rows, err := affiliate.ListCommissions(t.Context(), tx, affiliate.CommissionFilter{AffiliateID: &f.ID, Limit: 1})
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		o, err = order.Get(t.Context(), tx, e.shop.Seller, rows[0].AffiliateCommission.OrderID)
-		return err //nolint:wrapcheck // test
-	})
+	o := e.onlyOrder(f.ID)
 	e.reverse(o, *o.CurrentShipmentID, inMar)
 	e.returnToShop(o, *o.CurrentShipmentID, inMar)
 	e.sync(o.ID, inMar)

@@ -62,17 +62,19 @@ func TestWebCampaignAPI_MockupData(t *testing.T) {
 	id, _ := c["id"].(string)
 	other := e.ok("tạo khác", e.post("/api/v1/web-campaigns", "m2", e.campaignBody("Khác", 10)), http.StatusCreated)
 	otherID, _ := other["id"].(string)
+	site := e.staff.Site(t, e.tenant)
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `INSERT INTO content.home_banner_sets (tenant_id) VALUES ($1)`, e.tenant)
+		_, err := tx.Exec(t.Context(), `INSERT INTO content.home_banner_sets (tenant_id, website_id) VALUES ($1, $2)`,
+			e.tenant, site)
 		if err == nil {
-			_, err = tx.Exec(t.Context(), `INSERT INTO content.home_banners (id, tenant_id, position, enabled, kind,
+			_, err = tx.Exec(t.Context(), `INSERT INTO content.home_banners (id, tenant_id, website_id, position, enabled, kind,
 				campaign_id, image_desktop, alt, link_kind, link_id) VALUES
-				(gen_random_uuid(), $1, 0, true, 'new', NULL, NULL, '', NULL, NULL),
-				(gen_random_uuid(), $1, 1, true, 'campaign', $2, NULL, '', NULL, NULL),
-				(gen_random_uuid(), $1, 2, true, 'campaign', $3, NULL, '', NULL, NULL),
-				(gen_random_uuid(), $1, 3, false, 'image', NULL, gen_random_uuid(), 'Ảnh', 'campaign', $2),
-				(gen_random_uuid(), $1, 4, true, 'image', NULL, gen_random_uuid(), 'Ảnh', 'category', $4)`,
-				e.tenant, id, otherID, cat)
+				(gen_random_uuid(), $1, $5, 0, true, 'new', NULL, NULL, '', NULL, NULL),
+				(gen_random_uuid(), $1, $5, 1, true, 'campaign', $2, NULL, '', NULL, NULL),
+				(gen_random_uuid(), $1, $5, 2, true, 'campaign', $3, NULL, '', NULL, NULL),
+				(gen_random_uuid(), $1, $5, 3, false, 'image', NULL, gen_random_uuid(), 'Ảnh', 'campaign', $2),
+				(gen_random_uuid(), $1, $5, 4, true, 'image', NULL, gen_random_uuid(), 'Ảnh', 'category', $4)`,
+				e.tenant, id, otherID, cat, site)
 		}
 		return err //nolint:wrapcheck // test
 	})

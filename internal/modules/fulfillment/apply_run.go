@@ -86,6 +86,9 @@ func (s *Service) ApplyTracking(ctx context.Context, tx pgx.Tx, in ApplyInput) (
 	}); err != nil {
 		return ApplyReport{}, fmt.Errorf("ghi mốc đồng bộ vận đơn: %w", err)
 	}
+	if err := saveSortCodes(ctx, r.q, r.sh.ID, in.Tracking.Sort); err != nil {
+		return ApplyReport{}, err
+	}
 	r.rep.To = shipstate.Status(r.sh.Status)
 	if r.changed {
 		if err := s.publishShipment(ctx, tx, r.sh.TenantID, r.sh.ID, r.sh.WarehouseID); err != nil {

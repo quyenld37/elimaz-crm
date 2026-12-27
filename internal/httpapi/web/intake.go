@@ -20,17 +20,16 @@ import (
 // PostgreSQL (order.CreateFromWeb).
 const (
 	intakeTTL = 5 * time.Second
-	intakeKey = "state"
 )
 
-// IntakeStatus trả shop có đang tạm dừng nhận đơn web không.
+// IntakeStatus trả website site có đang tạm dừng nhận đơn web không.
 //
 //nolint:ireturn // kiểu trả của operation do ogen sinh (gen.Handler)
-func (c *Catalog) IntakeStatus(ctx context.Context, tenant uuid.UUID) (gen.WebIntakeStatusRes, error) {
-	raw, _, err := c.rc.GetOrLoad(ctx, tenant, cache.SpaceWebIntake, intakeKey, intakeTTL, func(ctx context.Context) ([]byte, error) {
+func (c *Catalog) IntakeStatus(ctx context.Context, tenant, site uuid.UUID) (gen.WebIntakeStatusRes, error) {
+	raw, _, err := c.rc.GetOrLoad(ctx, tenant, cache.SpaceWebIntake, site.String(), intakeTTL, func(ctx context.Context) ([]byte, error) {
 		var out gen.WebIntakeStatus
 		err := tenancy.WithTenant(ctx, c.db, tenant, func(tx pgx.Tx) error {
-			wi, err := order.GetWebIntake(ctx, tx)
+			wi, err := order.GetWebIntake(ctx, tx, site)
 			out.Paused = wi.Paused
 			return err //nolint:wrapcheck // order đã bọc
 		}, db.TxAPI)

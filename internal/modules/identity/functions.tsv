@@ -287,7 +287,7 @@ website/quan-ly-tin-tuc/danh-sach-tin-tuc	website/quan-ly-tin-tuc	3	Danh sách t
 website/quan-ly-tin-tuc/danh-muc-tin-tuc	website/quan-ly-tin-tuc	3	Danh mục tin tức	locked			director
 website/quan-ly-tin-tuc/xoa-tin-tuc	website/quan-ly-tin-tuc	3	Xóa tin tức	locked			
 website/quan-ly-banner	website	2	Quản lý banner				
-website/quan-ly-banner/quan-ly-banner	website/quan-ly-banner	3	Quản lý banner	locked			director
+website/quan-ly-banner/quan-ly-banner	website/quan-ly-banner	3	Quản lý banner	ready	content.manage	content.read files.upload	director
 website/quan-ly-album-anh	website	2	Quản lý album ảnh				
 website/quan-ly-album-anh/danh-sach-danh-muc-album	website/quan-ly-album-anh	3	Danh sách danh mục album	locked			director
 website/quan-ly-album-anh/crop-anh-chi-tiet-album	website/quan-ly-album-anh	3	Crop ảnh chi tiết album	locked			director
@@ -308,6 +308,9 @@ website/user	website	2	user
 website/user/danh-sach-user-dang-nhap	website/user	3	Danh sách user đăng nhập	locked			director
 website/cong-cu-giu-link	website	2	Công cụ giữ link				
 website/website-redirectlink	website	2	/website/redirectlink				
+crm/website	website	2	Kết nối website với CRM				
+crm/website/cai-dat-website	crm/website	3	Cài đặt website	ready	website.manage		director
+crm/website/nhan-don-tu-website	crm/website	3	Nhận đơn từ website	ready	order.web_intake.manage		director
 binh-luan-hoi-dap-danh-gia		1	Bình luận / Hỏi đáp / Đánh giá				
 khuyen-mai		1	Khuyến mại				
 khuyen-mai/cai-dat-khuyen-mai	khuyen-mai	2	Cài đặt khuyến mại				

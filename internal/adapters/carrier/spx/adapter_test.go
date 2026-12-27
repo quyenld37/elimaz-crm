@@ -423,6 +423,9 @@ func TestCreateWithRef(t *testing.T) {
 	if err != nil || !strings.HasPrefix(res.TrackingCode, "SPXVN") || res.Fee != 25000 || !res.FeeKnown {
 		t.Fatalf("CreateShipment = %+v %v", res, err)
 	}
+	if want := (fulfillment.SortCodes{Sort: "674", Zone: "n-33"}); res.Sort != want {
+		t.Errorf("mã chia lúc tạo = %+v, muốn %+v", res.Sort, want)
+	}
 	if !e.srv.Has("E261118ABC123") {
 		t.Error("máy chủ không có đơn E261118ABC123")
 	}

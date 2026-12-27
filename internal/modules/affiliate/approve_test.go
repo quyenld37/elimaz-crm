@@ -134,19 +134,25 @@ func TestApproveDue_WaitBoundary(t *testing.T) {
 	e.wantMoney("đúng 14 ngày", f.ID, affiliate.Balances{Approved: orderCommission}, 8)
 }
 
+// moreCommissions chép mỗi hoa hồng của đơn orderID thêm times dòng cùng trạng thái, để đơn có nhiều hơn một trang.
+func (e *flowEnv) moreCommissions(orderID uuid.UUID, times int) {
+	e.t.Helper()
+	e.staff.ExecSQL(e.t, e.tenant, `
+		INSERT INTO affiliate.commissions (tenant_id, seller_id, order_id, order_item_id, affiliate_id, attribution_id, rule_id,
+			quantity, eligible_amount, rate_bp, amount, accrual_seq, status, delivered_at, approve_after, created_at, updated_at)
+		SELECT c.tenant_id, c.seller_id, c.order_id, gen_random_uuid(), c.affiliate_id, c.attribution_id, c.rule_id,
+			c.quantity, c.eligible_amount, c.rate_bp, c.amount, c.accrual_seq, c.status, c.delivered_at, c.approve_after,
+			c.created_at, c.updated_at
+		FROM affiliate.commissions AS c, generate_series(1, $2::int) WHERE c.order_id = $1`, orderID, times)
+}
+
 // Hơn một trang (500) hoa hồng đến hạn của đơn chưa đạt đứng trước: đơn đạt đứng sau vẫn được duyệt ngay lượt này.
 func TestApproveDue_StuckDoNotBlock(t *testing.T) {
 	t.Parallel()
 	e := newFlowEnv(t)
 	f, stuck, _, due := e.deliveredOrder()
 	e.openReturn(stuck, 0, 1, due)
-	e.staff.ExecSQL(t, e.tenant, `
-		INSERT INTO affiliate.commissions (tenant_id, seller_id, order_id, order_item_id, affiliate_id, attribution_id, rule_id,
-			quantity, eligible_amount, rate_bp, amount, accrual_seq, status, delivered_at, approve_after, created_at, updated_at)
-		SELECT c.tenant_id, c.seller_id, c.order_id, gen_random_uuid(), c.affiliate_id, c.attribution_id, c.rule_id,
-			c.quantity, c.eligible_amount, c.rate_bp, c.amount, c.accrual_seq, c.status, c.delivered_at, c.approve_after,
-			c.created_at, c.updated_at
-		FROM affiliate.commissions AS c, generate_series(1, 250) WHERE c.order_id = $1`, stuck.ID)
+	e.moreCommissions(stuck.ID, 250)
 
 	good := e.webOrder(map[string]string{"typedCode": f.Code.String}, "0901111333", t0)
 	e.deliver(good, t0.Add(time.Hour))

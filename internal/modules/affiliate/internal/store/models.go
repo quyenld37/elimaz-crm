@@ -59,6 +59,10 @@ type AffiliateAffiliateAttribution struct {
 	UpdatedAt    time.Time
 	Version      int64
 	ReviewNote   string
+	JudgedKey    []byte
+	JudgedAmount pgtype.Int8
+	FromOriginal bool
+	JudgedAt     *time.Time
 }
 
 type AffiliateAffiliateClick struct {

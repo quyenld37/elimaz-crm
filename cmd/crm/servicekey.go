@@ -221,7 +221,7 @@ func revokeServiceKeyAnyTenant(ctx context.Context, d *db.DB, bus realtime.Bus, 
 // revokeInTenant: trong tx của tenantID, đọc version hiện tại của khóa id (không có → ErrServiceKeyNotFound), thu hồi
 // với người làm system, phát báo hiệu thu hồi.
 func revokeInTenant(ctx context.Context, tx pgx.Tx, bus realtime.Bus, tenantID, id uuid.UUID) error {
-	keys, err := identity.ListServiceKeys(ctx, tx)
+	keys, err := identity.ListServiceKeys(ctx, tx, uuid.Nil)
 	if err != nil {
 		return err //nolint:wrapcheck // identity đã bọc
 	}
