@@ -135,6 +135,9 @@ type LoginInput struct {
 	RequestID                   string
 }
 
+// String che mật khẩu và cookie khi lỡ in bằng fmt: logging.Secret chỉ tự che trong slog.
+func (LoginInput) String() string { return "[Redacted]" }
+
 func (in LoginInput) ip() string {
 	if !in.IP.IsValid() {
 		return ""
@@ -144,6 +147,9 @@ func (in LoginInput) ip() string {
 
 // LoginResult là giá trị hai cookie của một lần đăng nhập đúng; chỉ đi vào Set-Cookie.
 type LoginResult struct{ Session, Device logging.Secret }
+
+// String che hai cookie khi lỡ in bằng fmt.
+func (LoginResult) String() string { return "[Redacted]" }
 
 // loginTry là trạng thái của một lần thử.
 type loginTry struct {
