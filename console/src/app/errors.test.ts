@@ -10,6 +10,7 @@ import {
   TEXT_NETWORK,
   TEXT_UNKNOWN_ERROR,
   errorMessage,
+  readErrorMessage,
   unwrap,
 } from "./errors";
 
@@ -151,5 +152,18 @@ describe("unwrap", () => {
   it("lời hứa bị từ chối bởi fetch → NetworkError", async () => {
     const e: unknown = await unwrap(Promise.reject(new TypeError("Failed to fetch"))).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(NetworkError);
+  });
+});
+
+describe("readErrorMessage: câu lỗi khi tải dữ liệu để xem", () => {
+  it("mất mạng → không nói chuyện lưu, không nói chuyện trùng", () => {
+    const text = readErrorMessage(new NetworkError(new TypeError("Failed to fetch")));
+    expect(text).toBe("Mất kết nối. Kiểm tra mạng rồi bấm Thử lại");
+    expect(text).not.toMatch(/lưu|trùng/);
+  });
+
+  it("lỗi khác → đúng câu của errorMessage", () => {
+    const err = new TypeError("lạ");
+    expect(readErrorMessage(err)).toBe(errorMessage(err));
   });
 });
