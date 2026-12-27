@@ -26,7 +26,7 @@ async function mo(engine, local, opt) {
 }
 let kho;
 const quet = async (page, code) => { await page.getByLabel("Tìm sản phẩm").pressSequentially(code, { delay: 4 }); await page.keyboard.press("Enter"); };
-const chonKho = async (page, ten) => { const s = page.getByRole("dialog").getByRole("combobox", { name: /^Kho/ }).first(); if (!(await s.innerText()).includes(ten)) { await s.click(); await page.getByRole("option", { name: ten, exact: true }).click(); await page.getByRole("listbox").waitFor({ state: "hidden" }); } };
+const chonKho = async (page, ten) => { const s = page.getByRole("dialog").getByRole("combobox", { name: /^Kho/ }).first(); if (!(await s.innerText()).includes(ten)) { await s.click(); await page.waitForTimeout(250); await page.getByRole("option", { name: ten, exact: true }).click({ delay: 60 }); await page.waitForTimeout(250); } };
 const khongTran = async (page) => { const r = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]); dung(r[0] <= r[1], `trang cuộn ngang ${r[0]}/${r[1]}`); };
 const tranO = (page) => page.evaluate(() => [...document.querySelectorAll("td")].filter((t) => t.scrollWidth > t.clientWidth + 1).map((t) => t.textContent.slice(0, 30)));
 const nut = (page, name) => page.getByRole("dialog").last().getByRole("button", { name, exact: true });
