@@ -1324,6 +1324,7 @@ func ResolveTx(ctx context.Context, tx pgx.Tx, kind, externalKey string) (uuid.U
 func RouteOwners(ctx context.Context, tx pgx.Tx, kind string, keys []string) (map[string]uuid.UUID, error)
 func SeedTenant(ctx context.Context, owner *db.DB, name string) (uuid.UUID, error)
 func SetTenant(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error
+func WithSetting(ctx context.Context, set db.Setting) context.Context
 func WithTenant(ctx context.Context, d *db.DB, tenantID uuid.UUID, fn func(pgx.Tx) error, o ...db.TxOptions) error
 ```
 

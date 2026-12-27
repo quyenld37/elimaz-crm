@@ -22,8 +22,9 @@ ORDER BY id
 FOR UPDATE;
 
 -- name: GetCommentClaim :one
--- Dòng ghi nhận của comment message_id kèm tên hiển thị người chốt và mã đơn.
-SELECT cl.message_id, cl.live_session_id, cl.order_id, cl.claimed_by, cl.claimed_at, cl.ask_status, cl.ask_reason,
+-- Dòng ghi nhận của comment message_id kèm tên hiển thị người chốt và mã đơn; order_visible: đơn trong giới hạn xem của
+-- người gọi (PQ-5), sai thì bên gọi không trả đơn ra ngoài.
+SELECT ord.order_visible(cl.order_id)::boolean AS order_visible, cl.message_id, cl.live_session_id, cl.order_id, cl.claimed_by, cl.claimed_at, cl.ask_status, cl.ask_reason,
        cl.ask_message_id, coalesce(u.display_name, '')::text AS claimed_by_name, coalesce(o.code, '')::text AS order_code
 FROM conversation.live_comment_claims AS cl
 LEFT JOIN identity.users_v AS u ON u.id = cl.claimed_by
@@ -71,10 +72,11 @@ ON CONFLICT (tenant_id, message_id) DO NOTHING;
 -- Comment live của khách dưới bài của phiên (khớp mã bài, mã live hay mã video như MatchLiveComment), theo (sent_at, id)
 -- tăng dần sau mốc after; lọc có SĐT (mẫu thô, Go lọc lại chính xác) và chưa chốt. Kèm khách, ghi nhận, tin riêng mới
 -- nhất của comment, khách có nháp của phiên. @search (đã thoát %, _, \ ở bên gọi; rỗng: không lọc, Task 637): tên khách
--- hay chữ trong comment, không phân biệt hoa thường.
+-- hay chữ trong comment, không phân biệt hoa thường. Đơn ngoài giới hạn xem của người gọi (PQ-5): claim_order_id NULL, mã
+-- rỗng; comment đã chốt hay chưa xét theo claim_by.
 SELECT m.id, m.conversation_id, m.external_id, coalesce(m.body, '')::text AS body, m.is_hidden, m.sent_at,
        c.customer_id, coalesce(cu.full_name, '')::text AS customer_name,
-       cl.order_id AS claim_order_id, cl.claimed_by AS claim_by, coalesce(u.display_name, '')::text AS claim_by_name,
+       o.id AS claim_order_id, cl.claimed_by AS claim_by, coalesce(u.display_name, '')::text AS claim_by_name,
        coalesce(o.code, '')::text AS claim_order_code,
        coalesce(pr.id, '00000000-0000-0000-0000-000000000000'::uuid) AS private_id, pr.send_status AS private_status,
        EXISTS (SELECT 1 FROM conversation.live_comment_claims AS cl2

@@ -27229,8 +27229,10 @@ components:
         orderId:
           type: string
           format: uuid
+          description: Toàn số 0 khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5); comment vẫn là đã chốt
         orderCode:
           type: string
+          description: Rỗng khi đơn ngoài giới hạn xem đơn của người gọi (PQ-5)
     LiveComment:
       type: object
       required: [messageId, conversationId, customer, text, sentAt, hasPhone, isHidden, privateReply, customerHasOpenDraft]

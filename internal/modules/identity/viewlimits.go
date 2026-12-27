@@ -127,12 +127,11 @@ func LoadOrderView(ctx context.Context, tx pgx.Tx, u AuthUser, now time.Time) (O
 }
 
 // GetViewLimits đọc cài đặt và version (0: chưa lưu lần nào, mọi công tắc tắt).
-func GetViewLimits(ctx context.Context, tx pgx.Tx) (ViewLimits, int64, error) {
-	l, version, err := settings.Get(ctx, tx, viewLimitsKey, ViewLimits{})
-	if err != nil {
-		return ViewLimits{}, 0, fmt.Errorf("đọc giới hạn xem đơn: %w", err)
+func GetViewLimits(ctx context.Context, tx pgx.Tx) (l ViewLimits, version int64, err error) {
+	if l, version, err = settings.Get(ctx, tx, viewLimitsKey, l); err != nil {
+		err = fmt.Errorf("đọc giới hạn xem đơn: %w", err)
 	}
-	return l, version, nil
+	return l, version, err
 }
 
 // PutViewLimits thay cả cài đặt khi version khớp (lệch → ErrVersionConflict); sai luật → ErrViewLimits. Bên gọi kiểm

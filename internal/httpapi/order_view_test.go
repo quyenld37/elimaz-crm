@@ -287,6 +287,35 @@ func TestOrderView_ListsHideOthers(t *testing.T) {
 	}
 }
 
+// Khóa phiếu kho có mã đơn (out:<đơn>:<giờ>) của đơn ngoài phạm vi: mở phiếu được, không có thông tin đơn; mã đơn lấy từ
+// khóa không đọc được gì ở các route khác.
+func TestOrderView_StockMoveKey(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	id := e.order(orderClerk)
+	e.deliver(id)
+	e.limit(identity.ViewLimits{OwnOrders: true})
+	key := ""
+	items, _ := mustOK(t, "sổ kho", e.as(viewSeller, http.MethodGet, "/api/v1/inventory/moves", ""), http.StatusOK)["items"].([]any)
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		if k := fmt.Sprint(m["key"]); strings.HasPrefix(k, "out:"+id.String()) {
+			key = k
+		}
+	}
+	if key == "" {
+		t.Fatalf("sổ kho thiếu phiếu của đơn ngoài phạm vi: %v", items)
+	}
+	m := mustOK(t, "mở phiếu", e.as(viewSeller, http.MethodGet, "/api/v1/inventory/moves/"+key, ""), http.StatusOK)
+	if m["units"] != float64(1) || m["code"] != "" || m["orderId"] != nil || m["orderCode"] != nil || m["customerName"] != nil || m["total"] != nil {
+		t.Errorf("phiếu: %v", m)
+	}
+	base := "/api/v1/orders/" + strings.Split(key, ":")[1]
+	for _, path := range []string{base, base + "/timeline", base + "/shipments", base + "/payments"} {
+		expect(t, path, e.as(viewSeller, http.MethodGet, path, ""), http.StatusForbidden, "forbidden")
+	}
+}
+
 // Nghĩa vụ hoàn tiền: danh sách không gửi orderId chỉ có nghĩa vụ của đơn mình; số đếm và tổng còn phải hoàn khớp danh
 // sách; chi, miễn nghĩa vụ của đơn người khác → 403, của đơn mình thì được.
 func TestOrderView_Refunds(t *testing.T) {

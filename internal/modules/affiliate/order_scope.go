@@ -11,10 +11,9 @@ import (
 )
 
 // ScopeOrders trả đơn của hoa hồng hay ghi nhận mã id, rỗng khi không có. Lớp HTTP dùng để xét giới hạn xem đơn (PR PQ-5).
-func ScopeOrders(ctx context.Context, tx pgx.Tx, id uuid.UUID) ([]uuid.UUID, error) {
-	ids, err := store.New(tx).ScopeOrders(ctx, id)
-	if err != nil {
-		return nil, fmt.Errorf("đọc đơn của hoa hồng, ghi nhận: %w", err)
+func ScopeOrders(ctx context.Context, tx pgx.Tx, id uuid.UUID) (orders []uuid.UUID, err error) {
+	if orders, err = store.New(tx).ScopeOrders(ctx, id); err != nil {
+		err = fmt.Errorf("đọc đơn của hoa hồng, ghi nhận: %w", err)
 	}
-	return ids, nil
+	return orders, err
 }

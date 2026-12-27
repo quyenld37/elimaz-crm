@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
+	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory/invtest"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
@@ -290,6 +291,50 @@ func TestLiveClaimsAPI_ContextAndComments(t *testing.T) {
 	}
 	if w := e.send(http.MethodGet, "/api/v1/live-sessions/"+e.session.String()+"/comments", liveOther, ""); w.Code != http.StatusNotFound {
 		t.Errorf("Page khác: %d", w.Code)
+	}
+}
+
+// Giới hạn xem đơn (PQ-5): comment người khác đã chốt vẫn hiện là đã chốt, có tên người chốt, không có mã, số đơn; không nằm
+// trong lọc chưa chốt; chốt lần nữa → 409 comment_claimed kèm tên, không kèm đơn. Người chốt vẫn thấy đơn của mình.
+func TestLiveClaimsAPI_OrderView(t *testing.T) {
+	t.Parallel()
+	e := newLiveClaimAPIEnv(t)
+	const limited = "live-gioi-han@elimaz.test"
+	id := e.staff.User(t, e.tenant, limited, "active")
+	e.staff.Grant(t, e.tenant, id, []string{"live.operate", "conversation.read"}, "page", e.page.String())
+	e.staff.Grant(t, e.tenant, id, []string{"order.create", "order.update", "order.read"}, "all", "")
+	v := e.variant(5)
+	c := e.comment("Lan", "u1", "lấy 1 cái", time.Now().Add(-time.Minute).UTC())
+	made := mustOK(t, "chốt", e.send(http.MethodPost, claimPath(c), liveOp, claimBody(v, 1, `,"askAddress":false`)), http.StatusCreated)
+	orderID, code := fmt.Sprint(made["orderId"]), fmt.Sprint(made["orderCode"])
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		return identity.PutViewLimits(t.Context(), tx, id, 0, identity.ViewLimits{OwnOrders: true})
+	})
+	comments := "/api/v1/live-sessions/" + e.session.String() + "/comments"
+	claimOf := func(email string) map[string]any {
+		t.Helper()
+		items, _ := mustOK(t, "comment", e.send(http.MethodGet, comments, email, ""), http.StatusOK)["items"].([]any)
+		if len(items) != 1 {
+			t.Fatalf("%s: %d comment, muốn 1", email, len(items))
+		}
+		claim, _ := items[0].(map[string]any)["claim"].(map[string]any)
+		return claim
+	}
+	hidden := claimOf(limited)
+	by, _ := hidden["by"].(map[string]any)
+	if by["name"] != "An" || hidden["orderCode"] != "" || hidden["orderId"] != uuid.Nil.String() {
+		t.Errorf("người bị giới hạn: ghi nhận %v, muốn có tên An, không có đơn", hidden)
+	}
+	if own := claimOf(liveOp); own["orderId"] != orderID || own["orderCode"] != code {
+		t.Errorf("người chốt: %v, muốn đơn %s", own, code)
+	}
+	if items, _ := mustOK(t, "chưa chốt", e.send(http.MethodGet, comments+"?unhandledOnly=true", limited, ""), http.StatusOK)["items"].([]any); len(items) != 0 {
+		t.Errorf("lọc chưa chốt vẫn có comment đã chốt: %v", items)
+	}
+	again := e.send(http.MethodPost, claimPath(c), limited, claimBody(v, 1, `,"askAddress":false`))
+	if b := decodeJSON(t, again); again.Code != http.StatusConflict || b["error"] != "comment_claimed" || b["claimedBy"] != "An" ||
+		b["orderId"] != nil || b["orderCode"] != nil {
+		t.Errorf("chốt lần nữa: %d %v", again.Code, b)
 	}
 }
 

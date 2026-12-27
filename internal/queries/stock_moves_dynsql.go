@@ -76,6 +76,7 @@ type Move struct {
 	OrderID, DocumentID, StocktakeID       *uuid.UUID
 	Version                                *int64
 	Editable                               bool
+	OrderHidden                            bool // phiếu của đơn ngoài giới hạn xem của người gọi: phần của đơn để trống
 }
 
 // MoveLineRow là một biến thể của phiếu. UnitPrice là Total chia Quantity, làm tròn. Ảnh: cùng màu trước, rồi ảnh đầu
@@ -346,6 +347,9 @@ const moveTotalSQL = `CASE WHEN count(amount) = count(*) AND sum(amount) <= 9007
 //
 // r luôn một dòng và tính sẵn mã đơn: viết "n.id = coalesce(…)" thì PostgreSQL coi COALESCE là có thể lộ dữ liệu, không
 // đưa vào chỉ mục của bảng có RLS mà quét cả bảng đơn cho từng phiếu.
+//
+// Người bị giới hạn xem đơn (PR PQ-5) vẫn thấy đủ phiếu và số lượng; phiếu của đơn ngoài phạm vi (r.visible sai) để trống
+// mã đơn, mã phiếu trả, khách, tiền (tính theo giá bán của đơn). Phiếu trả xét theo đơn trả của nó.
 func stockMovesSQL(lines string, a *sqlArgs, cursor *MoveCursor, limit int) string {
 	after := "true"
 	if cursor != nil {
@@ -364,10 +368,12 @@ func stockMovesSQL(lines string, a *sqlArgs, cursor *MoveCursor, limit int) stri
     SELECT * FROM moves WHERE %s
     ORDER BY at DESC, key COLLATE "C" DESC LIMIT %s
 )
-SELECT t.n, p.key, p.at, p.warehouse_id, coalesce(w.name, ''), p.direction, p.source, p.skus, p.units, p.total,
+SELECT t.n, p.key, p.at, p.warehouse_id, coalesce(w.name, ''), p.direction, p.source, p.skus, p.units,
+       CASE WHEN r.visible THEN p.total END,
        p.document_id, p.stocktake_id, o.id, p.actor_id, coalesce(u.display_name, ''),
        coalesce(d.code, st.code, r.code, o.code, ''), coalesce(o.code, ''), coalesce(o.customer_name, ''),
-       coalesce(d.note, ''), CASE WHEN d.kind IN ('import', 'export') AND NOT d.legacy THEN d.version END
+       coalesce(d.note, ''), CASE WHEN d.kind IN ('import', 'export') AND NOT d.legacy THEN d.version END,
+       NOT coalesce(r.visible, true)
 FROM (SELECT count(*) AS n FROM moves) AS t
 LEFT JOIN page AS p ON true
 LEFT JOIN inventory.warehouses_v AS w ON w.warehouse_id = p.warehouse_id
@@ -381,8 +387,11 @@ LEFT JOIN LATERAL (
     SELECT n.code FROM inventory.stocktakes_v AS n WHERE n.stocktake_id = p.stocktake_id LIMIT 1
 ) AS st ON true
 LEFT JOIN LATERAL (
-    SELECT any_value(n.code) AS code, coalesce(p.order_id, any_value(n.order_id)) AS order_id
-    FROM ord.returns_v AS n WHERE n.id = p.return_id
+    SELECT CASE WHEN f.visible THEN g.code END AS code, g.order_id, f.visible
+    FROM (SELECT any_value(n.code) AS code, coalesce(p.order_id, any_value(n.order_id)) AS order_id,
+                 coalesce(p.order_id, any_value(n.return_order_id), any_value(n.order_id)) AS scope_id
+          FROM ord.returns_v AS n WHERE n.id = p.return_id) AS g
+    CROSS JOIN LATERAL (SELECT g.scope_id IS NULL OR ord.order_visible(g.scope_id) AS visible) AS f
 ) AS r ON true
 LEFT JOIN LATERAL (
     SELECT n.id, n.code, g.full_name AS customer_name
@@ -409,13 +418,14 @@ ORDER BY v.sku, g.variant_id`, lines, moveTotalSQL, variantImageJoin)
 }
 
 // docsOfCodeSQL tìm chứng từ của mã $1: phiếu kho, phiên kiểm, phiếu trả đúng mã; đơn đúng mã thì mọi giữ hàng, phiếu
-// trả và sự kiện vận đơn của nó.
+// trả và sự kiện vận đơn của nó. Đơn, phiếu trả ngoài giới hạn xem của người gọi thì như không có.
 func docsOfCodeSQL() string {
 	return `WITH o AS MATERIALIZED (SELECT o.id, o.seller_id FROM ord.orders_v AS o WHERE o.code = $1 AND ord.order_visible(o.id))
 SELECT ARRAY(SELECT d.document_id FROM inventory.stock_documents_v AS d WHERE d.code = $1),
        ARRAY(SELECT s.stocktake_id FROM inventory.stocktakes_v AS s WHERE s.code = $1),
-       ARRAY(SELECT r.id FROM ord.returns_v AS r WHERE r.code = $1
-             UNION SELECT r.id FROM o JOIN ord.returns_v AS r ON r.order_id = o.id),
+       ARRAY(SELECT r.id FROM ord.returns_v AS r WHERE r.code = $1 AND ord.order_visible(coalesce(r.return_order_id, r.order_id))
+             UNION SELECT r.id FROM o JOIN ord.returns_v AS r ON r.order_id = o.id
+             WHERE ord.order_visible(coalesce(r.return_order_id, r.order_id))),
        ARRAY(SELECT v.reservation_id FROM o
              JOIN ord.order_items_v AS i ON i.seller_id = o.seller_id AND i.order_id = o.id
              JOIN inventory.stock_reservations_v AS v ON v.order_item_id = i.id),
@@ -424,7 +434,8 @@ SELECT ARRAY(SELECT d.document_id FROM inventory.stock_documents_v AS d WHERE d.
              JOIN fulfillment.shipment_events_v AS e ON e.shipment_id = s.id)`
 }
 
-// reservationsOfOrderSQL: mọi giữ hàng của đơn $1 (chứng từ của phiếu out:<đơn>:…).
+// reservationsOfOrderSQL: mọi giữ hàng của đơn $1 (chứng từ của phiếu out:<đơn>:…). Không lọc theo giới hạn xem đơn: mở
+// một phiếu của sổ kho luôn được, phần của đơn do stockMovesSQL để trống.
 func reservationsOfOrderSQL() string {
 	return `SELECT ARRAY(
     SELECT v.reservation_id FROM ord.orders_v AS o
@@ -544,6 +555,11 @@ func StockMoveByKey(ctx context.Context, tx pgx.Tx, scope StockScope, key string
 	if err != nil {
 		return Move{}, nil, fmt.Errorf("đọc dòng phiếu kho: %w", err)
 	}
+	if rows[0].OrderHidden {
+		for i := range lines {
+			lines[i].UnitPrice, lines[i].Total = nil, nil
+		}
+	}
 	return rows[0], lines, nil
 }
 
@@ -585,6 +601,7 @@ func readMoves(ctx context.Context, tx pgx.Tx, s moveSelect, cursor *MoveCursor,
 	if _, err := pgx.ForEachRow(res, []any{
 		&total, &key, &at, &warehouse, &m.WarehouseName, &direction, &source, &skus, &units, &m.Total, &m.DocumentID,
 		&m.StocktakeID, &m.OrderID, &m.CreatedBy, &m.CreatedByName, &m.Code, &m.OrderCode, &m.CustomerName, &m.Note, &m.Version,
+		&m.OrderHidden,
 	}, func() error {
 		if key == nil {
 			return nil
@@ -604,10 +621,9 @@ func readMoves(ctx context.Context, tx pgx.Tx, s moveSelect, cursor *MoveCursor,
 // moveNote là ghi chú hiện ra: ghi chú của phiếu kho, hay câu dựng từ chứng từ gốc.
 func moveNote(m Move) string {
 	kind, rest, _ := strings.Cut(m.Key, ":")
-	fromOrder := kind == keyOut || kind == keyBack || kind == keyReturn || (kind == keyAdjust && strings.HasPrefix(rest, adjustLoss+":"))
 	switch {
-	case fromOrder && m.OrderCode == "":
-		return "" // đơn ngoài giới hạn xem của người gọi
+	case m.OrderHidden:
+		return ""
 	case kind == keyOut:
 		return "Từ đơn hàng " + m.OrderCode
 	case kind == keyBack:
