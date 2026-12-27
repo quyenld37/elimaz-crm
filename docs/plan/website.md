@@ -27,7 +27,7 @@ Trạng thái: **chủ shop đã duyệt bản 2 ngày 27/12/2026.** Thay bản 
 - [x] 5. Nhận đơn từ website
 - [x] 6. Cài đặt website
 - [x] 7. Khóa kết nối
-- [ ] 8. Tự kiểm trọn luồng
+- [x] 8. Tự kiểm trọn luồng
 - [ ] 9. Nối API thật
 - 10. Website chuyển sang lấy dữ liệu từ CRM: **khóa**, chờ chủ shop hẹn ngày
 - 11. Website thứ hai, các khối khác: **khóa**

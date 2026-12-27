@@ -28,6 +28,7 @@ import {
   SIZE_MAX,
   STORY_MAX,
   TITLE_MAX,
+  isBlank,
   lookErrors,
   photoUrl,
 } from "./lookRules";
@@ -65,7 +66,8 @@ export function LookEditor({
   onProduct: (p: ProductListItem) => void;
 }) {
   const [active, setActive] = useState(0);
-  const errors = lookErrors(l);
+  // Vừa mở, chưa điền gì thì chưa báo đỏ.
+  const errors: ReturnType<typeof lookErrors> = isBlank(l) ? {} : lookErrors(l);
   const nameOf = (id: string) => product(id)?.name ?? "Sản phẩm đã xóa";
   const current = Math.min(active, Math.max(0, l.items.length - 1));
   const src = photoUrl(

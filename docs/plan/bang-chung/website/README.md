@@ -1,0 +1,47 @@
+# Website: bằng chứng phần màn hình (27/12/2026)
+
+Bấm thử và chụp trên **màn giả**, dữ liệu bịa. Ảnh có ba bề rộng: `-1512`, `-768`, `-375`. **Chủ shop chưa chốt.**
+
+## Kết quả kiểm
+
+- `npx tsc --noEmit -p .`, `npx eslint src/screens/website src/shared qa`: không lỗi.
+- `npx vitest run`: 1405 ca qua, 0 hỏng (164 tệp).
+- Trình duyệt tự bấm 12 bước ở mỗi bề rộng: đạt hết, không có lỗi trong console.
+
+## Đã đi thử (cả 1512, 768, 375)
+
+1. Banner: thêm ảnh, xem trước, đổi thứ tự, lưu, mở lại còn đúng. Đặt giờ kết thúc đã qua thì banner tự ẩn, ghi "Đã hết thời gian hiện".
+2. Bộ phối: 3 món, đặt 3 chấm đúng chỗ bấm, chọn màu, danh mục. Trang chủ đủ 6 bộ thì không bật thêm được; bỏ một bộ thì bật được. Xóa bộ.
+   Hai người sửa cùng một bộ: hiện hai bản để chọn.
+3. Tạm dừng nhận đơn: thẻ website ở danh sách đổi theo, mở lại thì về như cũ.
+4. Đổi hotline khi người khác vừa sửa: không mất chữ của ai, ô cả hai cùng sửa có dòng nhắc.
+5. Hãng giao: chọn hãng ưu tiên, phí dự phòng 0đ, ẩn hãng đang ưu tiên.
+6. Khóa kết nối: tạo, sao chép, đóng, thu hồi. Đóng xong khóa không còn trên trang, đường link hay bộ nhớ trình duyệt.
+7. Rời trang khi chưa lưu thì bị hỏi, chữ còn nguyên. Máy chủ lỗi thì có nút thử lại.
+8. Thiếu từng quyền: không xem được thì không mở được mục; chỉ được xem thì không có nút sửa.
+9. Năm đường dẫn cũ mở đúng mục mới.
+10. Tên website dài, chữ dài: trang không cuộn ngang.
+
+## Đã sửa khi đi thử
+
+- Bộ phối ở 768: nút xóa tràn khỏi thẻ. Nay một cột cho tới 1024.
+- Vừa mở form thêm bộ phối đã báo đỏ. Nay điền rồi mới báo.
+
+## Ảnh
+
+| Ảnh | Xem gì |
+|---|---|
+| `0-danh-sach` | Danh sách website, thẻ đang tạm dừng nhận đơn |
+| `1-banner-danh-sach`, `1-banner-soan`, `1-banner-het-gio` | Banner: danh sách, soạn ảnh, hết giờ |
+| `2-bo-phoi`, `2-bo-phoi-soan`, `2-hai-nguoi-cung-sua` | Bộ phối: danh sách, đặt chấm, hai người cùng sửa |
+| `4-hang-giao` | Hãng khách được chọn, hãng ưu tiên, phí dự phòng |
+| `5-nhan-don`, `5-tam-dung` | Nhận đơn từ website, hộp hỏi lý do |
+| `6-cai-dat`, `6-hai-nguoi-cung-sua` | Cài đặt website |
+| `7-khoa`, `7-khoa-vua-tao` | Danh sách khóa, khóa hiện một lần |
+
+## Chưa kiểm gì
+
+- **Máy chủ thật:** chưa kiểm gì. Danh sách website và Cài đặt website chưa có API; các mục còn lại chưa tách theo website.
+- Điện thoại thật và Safari.
+- Bản xem trước banner so với website đang chạy.
+- Ảnh riêng cho điện thoại, tìm sản phẩm ghim ở banner, khung giờ của bộ phối.

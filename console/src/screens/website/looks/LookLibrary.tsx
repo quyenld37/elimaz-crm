@@ -299,7 +299,7 @@ function Library({
                 {canEdit ? 'Chưa có bộ nào. Bật "Trang chủ" ở một bộ trong thư viện.' : "Chưa có bộ nào."}
               </p>
             ) : (
-              <ol className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+              <ol className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
                 {home.map((l, i) =>
                   card(
                     l,
@@ -345,7 +345,7 @@ function Library({
               <EmptyBlock title="Không có bộ nào khớp" text="Thử tên khác hoặc mã sản phẩm." />
             ) : (
               <>
-                <ul className="grid gap-3 p-4 md:grid-cols-2 2xl:grid-cols-3">{shown.map((l) => card(l))}</ul>
+                <ul className="grid gap-3 p-4 lg:grid-cols-2 2xl:grid-cols-3">{shown.map((l) => card(l))}</ul>
                 <Pager
                   from={at * per + 1}
                   to={at * per + shown.length}
