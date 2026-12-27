@@ -314,7 +314,7 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 
 ## Việc 11. Chống gian lận: 5 luật (chủ shop chốt 27/12)
 
-**Trạng thái:** 5 luật đã chốt 27/12; plan này chờ chủ shop duyệt, chưa code.
+**Trạng thái:** 5 luật đã chốt 27/12; chủ shop duyệt plan và giao làm hết 28/12.
 
 **Bản chất:** CTV chỉ được tiền khi thật sự mang về một khách mua hàng và khách giữ hàng. Khoản nhỏ cho qua để không làm khổ người thật; chỉ chặn chỗ mất tiền lớn. Luật chỉ đụng tới **hoa hồng**: đơn vẫn giao, kho và doanh thu không đổi.
 

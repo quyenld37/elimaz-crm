@@ -20,7 +20,7 @@
 |---|---|---|---|
 | CTV-7 | Hàm xét đơn, mốc, xét lại, đơn đổi | Opus | Không |
 | CTV-8 | Đề nghị và người thứ hai, quyền | Opus | CTV-7 |
-| CTV-9 | CCCD, phiếu hoàn muộn, số ở kỳ chi, chữ ở sổ | Opus | CTV-8 |
+| CTV-9 | CCCD, phiếu hoàn muộn, số ở kỳ chi, chữ ở sổ | Opus | Không; riêng số ở kỳ chi chờ CTV-7. Chạy song song CTV-7 (đổi 28/12) |
 | Màn 10 | Sửa màn theo việc 11 (nhánh `feat/ctv-man-hinh-2512`) | Opus | Hợp đồng API của CTV-7, 8, 9 |
 
 Số migration: lấy số kế tiếp sau khi `git fetch`, rà mọi nhánh trên `origin` (27/12 đã dùng tới 0852). Mỗi PR: test thất bại trước → sửa → `make gen` → `go build ./...`, `go vet` → `reviewer` ĐẠT → pull request → CI xanh.
