@@ -241,6 +241,33 @@ func TestAffiliateAPI_ListFilters(t *testing.T) {
 	}
 }
 
+// Mốc giữ đơn: màn cũ không gửi hai trường mới thì giữ giá trị đang lưu; gửi ngoài khoảng, kể cả 0, thì từ chối.
+func TestAffiliateSettingsAPI_BuyerHold(t *testing.T) {
+	t.Parallel()
+	e := newAffEnv(t)
+	const path = "/api/v1/affiliate-settings"
+	want := func(label string, s map[string]any, amount, days float64) {
+		t.Helper()
+		if s["buyerHoldAmount"] != amount || s["buyerHoldDays"] != days {
+			t.Fatalf("%s: %v đồng, %v ngày", label, s["buyerHoldAmount"], s["buyerHoldDays"])
+		}
+	}
+	s := e.ok("mặc định", e.do(http.MethodGet, path, affOwner, "", ""), http.StatusOK)
+	want("mặc định", s, 3_000_000, 30)
+	s["buyerHoldAmount"], s["buyerHoldDays"] = 5_000_000, 45
+	s = e.ok("đổi mốc", e.do(http.MethodPut, path, affOwner, "h1", jsonBody(t, s)), http.StatusOK)
+	want("đổi mốc", s, 5_000_000, 45)
+	delete(s, "buyerHoldAmount")
+	delete(s, "buyerHoldDays")
+	s = e.ok("không gửi", e.do(http.MethodPut, path, affOwner, "h2", jsonBody(t, s)), http.StatusOK)
+	want("không gửi", s, 5_000_000, 45)
+	s["buyerHoldAmount"] = 0
+	expect(t, "mốc 0", e.do(http.MethodPut, path, affOwner, "h3", jsonBody(t, s)), http.StatusUnprocessableEntity, "invalid_input")
+	s["buyerHoldAmount"], s["buyerHoldDays"] = 5_000_000, 91
+	expect(t, "91 ngày", e.do(http.MethodPut, path, affOwner, "h4", jsonBody(t, s)), http.StatusBadRequest, codeBadRequest)
+	want("sau từ chối", e.ok("đọc lại", e.do(http.MethodGet, path, affOwner, "", ""), http.StatusOK), 5_000_000, 45)
+}
+
 func jsonBody(t *testing.T, v any) string {
 	t.Helper()
 	b, err := json.Marshal(v)

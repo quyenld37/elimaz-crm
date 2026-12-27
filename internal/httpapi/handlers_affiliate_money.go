@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -107,10 +108,31 @@ func (h *handler) attributionAction(ctx context.Context, action string,
 //nolint:ireturn // chữ ký do ogen sinh
 func (h *handler) ReviewAffiliateAttribution(ctx context.Context, req *gen.ReviewAttributionRequest, params gen.ReviewAffiliateAttributionParams,
 ) (gen.ReviewAffiliateAttributionRes, error) {
-	return h.attributionAction(ctx, "affiliate.attribution.review", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error) {
+	out, err := h.attributionAction(ctx, "affiliate.attribution.review", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error) {
 		a, err := w.ReviewAttribution(ctx, tx, params.ID, req.Version, req.Release, req.Reason.Or(""), affActor(u), h.now())
 		return a, map[string]any{"release": req.Release, "reviewStatus": a.ReviewStatus}, err //nolint:wrapcheck // sentinel của affiliate
 	})
+	if errors.Is(err, affiliate.ErrVersionConflict) {
+		if rerr := h.refreshReview(ctx, params.ID); rerr != nil {
+			return nil, rerr
+		}
+	}
+	return out, err
+}
+
+// refreshReview lưu kết quả xét mới của ghi nhận id sau một lần bấm bị từ chối vì số đã đổi: lần bấm đó đã lùi, không lưu ở
+// đây thì tải lại vẫn thấy số cũ và bấm mãi không được.
+func (h *handler) refreshReview(ctx context.Context, id uuid.UUID) error {
+	u, ok := authUser(ctx)
+	if !ok {
+		return errNoAuthUser
+	}
+	if err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error {
+		return h.affiliateWriter().RefreshReview(ctx, tx, u.TenantID, id, h.now())
+	}); err != nil {
+		return fmt.Errorf("lưu kết quả xét mới: %w", err)
+	}
+	return nil
 }
 
 // GetAffiliateOrderAttribution (GET /api/v1/affiliate-attributions/by-order/{orderId}).

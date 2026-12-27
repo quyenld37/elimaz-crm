@@ -5896,6 +5896,18 @@ func (s *AffiliateSettings) encodeFields(e *jx.Encoder) {
 		e.Int32(s.BurstThreshold)
 	}
 	{
+		if s.BuyerHoldAmount.Set {
+			e.FieldStart("buyerHoldAmount")
+			s.BuyerHoldAmount.Encode(e)
+		}
+	}
+	{
+		if s.BuyerHoldDays.Set {
+			e.FieldStart("buyerHoldDays")
+			s.BuyerHoldDays.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("tax")
 		s.Tax.Encode(e)
 	}
@@ -5923,7 +5935,7 @@ func (s *AffiliateSettings) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAffiliateSettings = [18]string{
+var jsonFieldsNameOfAffiliateSettings = [20]string{
 	0:  "mode",
 	1:  "model",
 	2:  "windowDays",
@@ -5937,11 +5949,13 @@ var jsonFieldsNameOfAffiliateSettings = [18]string{
 	10: "pilotMaxActive",
 	11: "openTiers",
 	12: "burstThreshold",
-	13: "tax",
-	14: "taxNote",
-	15: "payoutsLocked",
-	16: "activeCount",
-	17: "version",
+	13: "buyerHoldAmount",
+	14: "buyerHoldDays",
+	15: "tax",
+	16: "taxNote",
+	17: "payoutsLocked",
+	18: "activeCount",
+	19: "version",
 }
 
 // Decode decodes AffiliateSettings from json.
@@ -6109,8 +6123,28 @@ func (s *AffiliateSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"burstThreshold\"")
 			}
+		case "buyerHoldAmount":
+			if err := func() error {
+				s.BuyerHoldAmount.Reset()
+				if err := s.BuyerHoldAmount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerHoldAmount\"")
+			}
+		case "buyerHoldDays":
+			if err := func() error {
+				s.BuyerHoldDays.Reset()
+				if err := s.BuyerHoldDays.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerHoldDays\"")
+			}
 		case "tax":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Tax.Decode(d); err != nil {
 					return err
@@ -6150,7 +6184,7 @@ func (s *AffiliateSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"activeCount\"")
 			}
 		case "version":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -6172,8 +6206,8 @@ func (s *AffiliateSettings) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
 		0b11111111,
-		0b00111111,
-		0b00000010,
+		0b10011111,
+		0b00001000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
