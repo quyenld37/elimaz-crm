@@ -128,10 +128,6 @@ func (h *handler) CreateReturn(ctx context.Context, req *gen.CreateReturnRequest
 // khách trả, và phiếu đổi mà shop phải trả lại tiền chênh → *affiliate.CommissionPaidError (409, kèm số tiền). Gọi sau
 // CreateReturn trong cùng transaction: đơn đã khóa, số tiền là số thật của phiếu và đơn thay thế; lỗi thì lùi cả phiếu.
 func paidCommissionAllowed(ctx context.Context, tx pgx.Tx, u identity.AuthUser, seller uuid.UUID, r order.Return) error {
-	owner, err := identity.IsOwner(ctx, tx, u)
-	if err != nil || owner {
-		return err //nolint:wrapcheck // identity đã bọc
-	}
 	if r.Kind == order.ReturnExchange {
 		if r.ReplacementOrderID == nil {
 			return fmt.Errorf("phiếu đổi %s không có đơn thay thế", r.ID)
@@ -144,7 +140,16 @@ func paidCommissionAllowed(ctx context.Context, tx pgx.Tx, u identity.AuthUser, 
 			return nil
 		}
 	}
-	return affiliate.CheckCommissionPaid(ctx, tx, r.OrderID) //nolint:wrapcheck // affiliate đã bọc
+	return ownerIfCommissionPaid(ctx, tx, u, r.OrderID)
+}
+
+// ownerIfCommissionPaid: đơn orderID đã chi hoa hồng mà u không phải Chủ shop → *affiliate.CommissionPaidError.
+func ownerIfCommissionPaid(ctx context.Context, tx pgx.Tx, u identity.AuthUser, orderID uuid.UUID) error {
+	owner, err := identity.IsOwner(ctx, tx, u)
+	if err != nil || owner {
+		return err //nolint:wrapcheck // identity đã bọc
+	}
+	return affiliate.CheckCommissionPaid(ctx, tx, orderID) //nolint:wrapcheck // affiliate đã bọc
 }
 
 // exchangeWarehouseAllowed kiểm người gọi u có order.create ở kho giữ hàng của đơn thay thế — kho của đơn gốc orderID

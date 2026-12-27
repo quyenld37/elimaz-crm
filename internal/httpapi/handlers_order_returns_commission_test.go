@@ -23,12 +23,17 @@ const (
 func newPaidReturnEnv(t *testing.T) *orderAPIEnv {
 	t.Helper()
 	e := newReturnAPIEnv(t)
-	tenant := e.shop.Tenant
-	e.staff.Exec(t, tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(t.Context(), tx, tenant) })
-	for email, role := range map[string]string{returnOwner: "owner", returnDirector: "director"} {
-		assignRole(t, e.staff, tenant, e.staff.User(t, tenant, email, "active"), role)
-	}
+	e.addOwnerAndDirector()
 	return e
+}
+
+func (e *orderAPIEnv) addOwnerAndDirector() {
+	e.t.Helper()
+	tenant := e.shop.Tenant
+	e.staff.Exec(e.t, tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(e.t.Context(), tx, tenant) })
+	for email, role := range map[string]string{returnOwner: "owner", returnDirector: "director"} {
+		assignRole(e.t, e.staff, tenant, e.staff.User(e.t, tenant, email, "active"), role)
+	}
 }
 
 // commissionOn gắn cho đơn id một hoa hồng amount ở trạng thái status (chủ bảng; đường thật: internal/modules/affiliate).
@@ -136,4 +141,66 @@ func TestCreateReturn_EvenExchange(t *testing.T) {
 			t.Fatalf("đổi sang món %d: %d %v", price, code, body)
 		}
 	}
+}
+
+// Gửi đơn thay thế "không cấn trừ" làm toàn bộ tiền món trả thành khoản phải hoàn (lựa chọn nằm ở bước gửi hãng, không ở
+// phiếu đổi): đơn gốc đã chi hoa hồng thì chỉ Chủ shop chọn được. Đơn đã cấn trừ thì ô này không có tác dụng, không chặn.
+func TestCreateReturn_ExchangeWithoutOffset(t *testing.T) {
+	t.Parallel()
+	setup := func(t *testing.T, status string) (e *shipAPIEnv, repl, returnID string, send func(email, key string) (int, map[string]any)) {
+		t.Helper()
+		e = newShipAPIEnv(t)
+		e.addOwnerAndDirector()
+		orig := e.confirmedOrder("o1")
+		repl = e.confirmedOrder("o2")
+		returnID = e.exchangeOrder(orig, repl, 100000)
+		e.commissionOn(orig, status, paidAmount)
+		return e, repl, returnID, func(email, key string) (int, map[string]any) {
+			t.Helper()
+			rec := serveAs(e.srv, e.keys, http.MethodPost, "/api/v1/orders/"+repl+"/shipments", email, key,
+				fmt.Sprintf(`{"carrierAccountId":"%s","skipExchangeCredit":true}`, e.accounts[0]))
+			return rec.Code, decodeJSON(t, rec)
+		}
+	}
+	t.Run("đã chi", func(t *testing.T) {
+		t.Parallel()
+		e, repl, _, send := setup(t, "paid")
+		for _, email := range []string{shipAll, returnDirector} {
+			code, b := send(email, "s-"+email)
+			if code != http.StatusConflict || b["error"] != "affiliate_commission_paid" || b["paidCommissionAmount"] != float64(paidAmount) {
+				t.Fatalf("%s: %d %v", email, code, b)
+			}
+		}
+		for _, q := range []string{
+			"SELECT count(*) FROM fulfillment.shipments", "SELECT count(*) FROM cash.exchange_credit_skips",
+			"SELECT count(*) FROM platform.jobs WHERE kind LIKE '%create_shipment%'",
+		} {
+			if n := e.count(q); n != 0 {
+				t.Fatalf("còn lại sau khi bị chặn: %d (%s)", n, q)
+			}
+		}
+		if code, b := send(returnOwner, "s-chu"); code != http.StatusAccepted {
+			t.Fatalf("chủ shop: %d %v", code, b)
+		}
+		if n := e.count("SELECT count(*) FROM cash.exchange_credit_skips WHERE order_id = $1", repl); n != 1 {
+			t.Fatalf("dấu không cấn trừ của chủ shop: %d, muốn 1", n)
+		}
+	})
+	t.Run("chưa chi", func(t *testing.T) {
+		t.Parallel()
+		_, _, _, send := setup(t, "approved")
+		if code, b := send(shipAll, "s1"); code != http.StatusAccepted {
+			t.Fatalf("nhân viên: %d %v", code, b)
+		}
+	})
+	t.Run("đã chi, đã cấn trừ", func(t *testing.T) {
+		t.Parallel()
+		e, repl, returnID, send := setup(t, "paid")
+		e.staff.ExecSQL(t, e.shop.Tenant, `INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, actor_id)
+			SELECT tenant_id, id, 'exchange_credit', 100000, 'exchange:' || $2::text, now(), '00000000-0000-0000-0000-000000000000'
+			FROM ord.orders WHERE id = $1`, repl, returnID)
+		if code, b := send(shipAll, "s1"); code != http.StatusAccepted {
+			t.Fatalf("nhân viên: %d %v", code, b)
+		}
+	})
 }

@@ -739,7 +739,9 @@ type Handler interface {
 	//
 	// Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
 	// hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-	// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+	// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
+	// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
+	// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/shipments
 	CreateShipment(ctx context.Context, req *CreateShipmentRequest, params CreateShipmentParams) (CreateShipmentRes, error)
