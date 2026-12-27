@@ -87,6 +87,8 @@ type transitionOpt struct {
 	topic string
 	// carrierCorrection mở cạnh delivered → confirmed (hãng sửa "đã giao", M3-06; chỉ ReverseDelivery đặt).
 	carrierCorrection bool
+	// reopen mở cạnh cancelled → confirmed (ADR-51; chỉ Reopen đặt).
+	reopen bool
 	// partial đặt Changed.Partial của sự kiện (giao một phần, M3-06).
 	partial bool
 	// returned: payload là phiếu này (ReturnReceived, Changed điền sau khi đổi) thay cho Changed (kho nhận phiếu hoàn
@@ -101,6 +103,7 @@ func (w Writer) applyTransitionWith(ctx context.Context, tx pgx.Tx, o *Order, to
 	if err := state.Check(state.Status(o.Status), to, state.Conditions{
 		HasCurrentShipment: o.CurrentShipmentID != nil, AddressComplete: o.AddressComplete,
 		PendingReason: o.PendingReason, CarrierCorrection: opt.carrierCorrection, WebChannel: o.Channel == ChannelWeb,
+		Reopen: opt.reopen,
 	}); err != nil {
 		return stateError(err)
 	}

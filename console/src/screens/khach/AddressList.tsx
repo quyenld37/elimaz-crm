@@ -10,11 +10,14 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { AreaField } from "../../shared/AreaField";
 import { INPUT, Popup, PopupBody, PopupFooter, StatusBadge, displayPhone } from "../../shared/khung";
+import { isMasked } from "../../shared/phone";
 import type { AddressDraft, validateAddress } from "./customerFormRules";
 
 export interface AddressEditor {
   /** Không có: địa chỉ mới. */
   id?: string;
+  /** SĐT đang lưu của địa chỉ đang sửa (có thể đang bị che). */
+  oldPhone?: string;
   version: number;
   draft: AddressDraft;
   /** Bản đang có ở máy chủ lúc mở, để biết đã gõ gì và ghép khi người khác vừa sửa. */
@@ -227,7 +230,12 @@ function AddressFields({
     <div className="flex flex-col gap-3 rounded-lg border border-input bg-muted/50 p-3">
       <div className="grid gap-3 sm:grid-cols-2">
         {text("name", "Người nhận", "Nhập tên người nhận", 120)}
-        {text("phone", "SĐT người nhận", "VD: 0912 345 678", 20)}
+        {text(
+          "phone",
+          "SĐT người nhận",
+          isMasked(editor.oldPhone ?? "") ? "Để trống là giữ số đang che" : "VD: 0912 345 678",
+          20,
+        )}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <AreaField

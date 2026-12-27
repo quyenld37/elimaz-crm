@@ -226,13 +226,13 @@ export interface MenuSection {
 }
 
 /** Mục có màn thật, thiếu quyền xem thì ẩn cả mục dù còn dòng khóa. */
-const NEEDS_CHILD: readonly MenuKey[] = ["orders", "promo"];
+const NEEDS_CHILD: readonly MenuKey[] = ["orders", "promo", "customers"];
 
 /**
  * Menu theo quyền: khu và mục không còn màn nào được thấy thì bỏ. Mục có dòng khóa mà không có màn con vẫn hiện (không
  * có gì để lộ); riêng Đơn hàng và Khuyến mãi cần ít nhất một màn con được thấy.
  */
-export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]): MenuSection[] {
+export function buildMenu(screens: readonly Screen[], grants: readonly Grant[], owner?: boolean): MenuSection[] {
   const visible = allowedScreens(screens, grants).filter((s) => s.hidden !== true);
   const byKey = new Map<MenuKey, Screen[]>();
   for (const s of visible) {
@@ -247,11 +247,15 @@ export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]):
       const children = byKey.get(spec.key) ?? [];
       const first = children[0];
       const locked = LOCKED[spec.key] ?? [];
-      if (first === undefined && (locked.length === 0 || NEEDS_CHILD.includes(spec.key))) continue;
+      // Tổng quan luôn hiện như Nhanh; thiếu quyền thì bấm vào thấy NoAccess.
+      const overview = spec.key === "home" && screens.some((s) => s.path === OVERVIEW_PATH);
+      // Mục toàn dòng khóa chỉ để chủ shop thấy việc còn lại; chưa biết ai là chủ (owner undefined) thì vẫn hiện.
+      const bare = owner === false || locked.length === 0 || NEEDS_CHILD.includes(spec.key);
+      if (first === undefined && !overview && bare) continue;
       items.push({
         key: spec.key,
         label: spec.label,
-        path: spec.key === "settings" ? SETTINGS_PATH : (first?.path ?? null),
+        path: spec.key === "settings" ? SETTINGS_PATH : (first?.path ?? (overview ? OVERVIEW_PATH : null)),
         children,
         locked,
       });
@@ -265,7 +269,8 @@ export function buildMenu(screens: readonly Screen[], grants: readonly Grant[]):
 export function homePath(screens: readonly Screen[], grants: readonly Grant[]): string | undefined {
   const items = buildMenu(screens, grants).flatMap((s) => s.items);
   const home = items.find((i) => i.key === "home");
-  if (home?.path != null) return home.path;
+  // Mục Tổng quan hiện cả khi thiếu quyền; chỉ là trang mở đầu khi được xem.
+  if (home !== undefined && home.children.length > 0) return home.path ?? undefined;
   const first =
     items.find((i) => i.key !== "settings" && i.children.length > 0) ?? items.find((i) => i.children.length > 0);
   return first?.children.find((c) => !c.path.includes(":"))?.path;
