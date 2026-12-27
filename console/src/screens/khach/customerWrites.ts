@@ -6,9 +6,9 @@ import {
   removeCustomerIdentity,
   updateCustomerAddress,
   type AddressInput,
+  type AddressPatch,
 } from "../../api";
 import { unwrap } from "../../app/errors";
-import { patchAddress, type AddressPatch } from "./pendingApi";
 import { isConflict, failToast as toastFail } from "../../shared/khung";
 
 export type CustomerOp = { id: string } & (
@@ -33,7 +33,13 @@ export function sendCustomerOp(key: string, op: CustomerOp) {
         addCustomerAddress({ path: { id }, body: { address: op.address, isDefault: op.isDefault }, headers }),
       );
     case "edit-address":
-      return patchAddress(key, id, op.addressId, op.version, op.address);
+      return unwrap(
+        updateCustomerAddress({
+          path: { id, addressId: op.addressId },
+          body: { version: op.version, address: op.address },
+          headers,
+        }),
+      );
     case "default-address":
       return unwrap(
         updateCustomerAddress({

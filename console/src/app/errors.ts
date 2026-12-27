@@ -114,7 +114,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   needs_approval: "Đơn đang chờ duyệt giảm giá",
   order_discount_exceeds: "Giảm giá đơn lớn hơn tạm tính",
   order_locked_by_shipment: "Đơn đã gửi hãng vận chuyển, không sửa được mục này",
-  query_too_short: "Nhập thêm vài ký tự để tìm",
+  query_too_short: "Gõ thêm để tìm. Số điện thoại thì gõ đủ số hoặc 4 số cuối",
   return_not_allowed: "Đơn hoặc phiếu trả không ở trạng thái làm được việc này",
   return_qty_exceeds: "Số lượng trả vượt số còn trả được",
   qty_mismatch: "Số tốt, hỏng, thiếu của mỗi dòng phải cộng đúng bằng số trên phiếu, và đủ mọi dòng",
