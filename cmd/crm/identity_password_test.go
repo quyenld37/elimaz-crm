@@ -18,15 +18,36 @@ import (
 
 const typedPassword = "con mèo thứ 8 ngủ"
 
-// typing trả lần lượt các dòng như người gõ ở bàn phím.
-func typing(lines ...string) askSecret {
-	return func(string) (string, error) {
+// typing là bàn phím gõ lần lượt các dòng: hai lần mật khẩu rồi tên đăng nhập xác nhận.
+func typing(lines ...string) keyboard {
+	next := func(string) (string, error) {
 		if len(lines) == 0 {
 			return "", errNoTerminal
 		}
 		line := lines[0]
 		lines = lines[1:]
 		return line, nil
+	}
+	return keyboard{secret: next, line: next}
+}
+
+func TestConfirmTarget(t *testing.T) {
+	target := identity.ServerTarget{Username: "lan.kho", DisplayName: "Lan\x1b[2K Kho", HasUsername: true}
+	for typed, want := range map[string]error{
+		"lan.kho": nil, "lan.kho\r\n": nil, "": errNotConfirmed, "y": errNotConfirmed, "lan.kho2": errNotConfirmed, "Lan": errNotConfirmed,
+	} {
+		var out bytes.Buffer
+		if err := confirmTarget(target, typing(typed).line, &out); !errors.Is(err, want) {
+			t.Errorf("gõ %q: %v, mong %v", typed, err, want)
+		}
+		if s := out.String(); !strings.Contains(s, "tên đăng nhập lan.kho\n") || !strings.Contains(s, "Kho") || strings.Contains(s, "\x1b") {
+			t.Errorf("màn hình: %q", s)
+		}
+	}
+	var out bytes.Buffer
+	target.HasUsername = false
+	if err := confirmTarget(target, typing().line, &out); !errors.Is(err, errNoTerminal) || !strings.Contains(out.String(), "gán mới") {
+		t.Errorf("mất bàn phím giữa chừng: %v, %q", err, out.String())
 	}
 }
 
@@ -36,7 +57,8 @@ func TestIdentitySetPassword_NotInArgs(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	cfg := config.Config{Role: config.RoleMigrate, Migrate: &config.MigrateConfig{OwnerURL: "postgres://khong-co:1/x"}}
 	asked := false
-	ask := func(string) (string, error) { asked = true; return typedPassword, nil }
+	note := func(string) (string, error) { asked = true; return typedPassword, nil }
+	ask := keyboard{secret: note, line: note}
 	for _, args := range [][]string{
 		{},
 		{"la"},
@@ -70,7 +92,7 @@ func TestIdentitySetPassword_NotInArgs(t *testing.T) {
 	defer func() { _ = piped.Close() }()
 	args := []string{"set-password", "--username", "lan.kho"}
 	var out bytes.Buffer
-	if err := runIdentity(t.Context(), cfg, args, askTerminal(piped, &out), &out, log); !errors.Is(err, errNoTerminal) {
+	if err := runIdentity(t.Context(), cfg, args, terminal(piped, &out), &out, log); !errors.Is(err, errNoTerminal) {
 		t.Errorf("đọc từ tệp: %v", err)
 	}
 	if err := runIdentity(t.Context(), cfg, args, typing(typedPassword, typedPassword+"x"), &out, log); !errors.Is(err, errPasswordMismatch) {
@@ -95,9 +117,10 @@ func TestIdentitySetPassword(t *testing.T) {
 	lan := s.User(t, b, "chu@elimaz.test", "active")
 	s.Login(t, b, s.User(t, b, "khac@elimaz.test", "active"), "da.co", "")
 
+	confirm := "lan.kho"
 	run := func(args ...string) (string, error) {
 		var out, logs bytes.Buffer
-		err := runIdentity(t.Context(), cfg, append([]string{"set-password"}, args...), typing(typedPassword, typedPassword), &out,
+		err := runIdentity(t.Context(), cfg, append([]string{"set-password"}, args...), typing(typedPassword, typedPassword, confirm), &out,
 			slog.New(slog.NewTextHandler(&logs, nil)))
 		if strings.Contains(out.String()+logs.String(), typedPassword) {
 			t.Error("mật khẩu lọt ra màn hình hay log")
@@ -110,7 +133,17 @@ func TestIdentitySetPassword(t *testing.T) {
 	if _, err := run("--username", "da.co", "--email", "chu@elimaz.test"); !errors.Is(err, identity.ErrUsernameTaken) {
 		t.Fatalf("tên của người khác: %v", err)
 	}
-	if out, err := run("--username", "Lan.Kho", "--email", "Chu@elimaz.test"); err != nil || !strings.Contains(out, "đã đặt mật khẩu") {
+	confirm = "da.co"
+	if _, err := run("--username", "lan.kho", "--email", "chu@elimaz.test"); !errors.Is(err, errNotConfirmed) {
+		t.Fatalf("gõ lại sai tên: %v", err)
+	}
+	if n := s.CountIn(t, b, `SELECT (SELECT count(*) FROM identity.user_credentials)
+		+ (SELECT count(*) FROM identity.users WHERE username = 'lan.kho')`) + s.Count(t, "SELECT count(*) FROM platform.metrics_minute"); n != 0 {
+		t.Fatalf("gõ lại sai tên mà vẫn ghi %d dòng", n)
+	}
+	confirm = "lan.kho"
+	if out, err := run("--username", "Lan.Kho", "--email", "Chu@elimaz.test"); err != nil || !strings.Contains(out, "đã đặt mật khẩu cho") ||
+		!strings.Contains(out, "tên đăng nhập lan.kho; đã đóng") {
 		t.Fatalf("lần đầu: %q %v", out, err)
 	}
 	if _, err := run("--username", "lan.khac", "--email", "chu@elimaz.test"); !errors.Is(err, identity.ErrUsernameFixed) {

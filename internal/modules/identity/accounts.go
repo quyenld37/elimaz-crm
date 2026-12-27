@@ -293,66 +293,79 @@ func lockActive(ctx context.Context, q *store.Queries, userID uuid.UUID) error {
 	return nil
 }
 
-// ServerPassword là một lần đặt mật khẩu bằng lệnh trên máy chủ. Email chỉ cần khi người đó chưa có tên đăng nhập: tìm
-// người theo email rồi gán Username. Username, Email đã chuẩn hóa; Hash là chuỗi băm.
-type ServerPassword struct{ Username, Email, Hash string }
+// ServerTarget là người sẽ được đặt mật khẩu bằng lệnh trên máy chủ. HasUsername: đã có tên đăng nhập Username; không thì
+// Username sẽ được gán cho người này.
+type ServerTarget struct {
+	UserID                uuid.UUID
+	Username, DisplayName string
+	HasUsername           bool
+}
 
-// String che chuỗi băm khi lỡ in bằng fmt.
-func (ServerPassword) String() string { return "[Redacted]" }
-
-// SetPasswordFromServer đặt mật khẩu cho một người của tenantID, xóa khóa tạm, đóng mọi phiên, xóa mọi máy quen, kèm nhật
-// ký (người làm: system). Chạy bằng chủ bảng: crm_app không ghi được tên đăng nhập. Lỗi: ErrStaffNotFound,
-// ErrUsernameTaken, ErrUsernameFixed.
-func SetPasswordFromServer(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, in ServerPassword) error {
-	q := store.New(tx)
-	id, hasName, err := findForServer(ctx, q, in)
+// FindServerTarget tìm người theo tên đăng nhập, hoặc theo email khi người đó chưa có tên đăng nhập; username, email đã
+// chuẩn hóa. Lỗi: ErrStaffNotFound, ErrUsernameTaken (tên thuộc người khác với email), ErrUsernameFixed.
+func FindServerTarget(ctx context.Context, tx pgx.Tx, username, email string) (ServerTarget, error) {
+	id, err := findForServer(ctx, store.New(tx), username, email)
 	if err != nil {
-		return err
+		return ServerTarget{}, err
 	}
-	if _, err := q.LockLoginUser(ctx, id); err != nil {
+	acc, err := GetAccount(ctx, tx, id)
+	if err != nil {
+		return ServerTarget{}, err
+	}
+	if acc.Username != "" && acc.Username != username {
+		return ServerTarget{}, ErrUsernameFixed
+	}
+	return ServerTarget{UserID: id, Username: username, DisplayName: acc.DisplayName, HasUsername: acc.Username != ""}, nil
+}
+
+// SetPasswordFromServer đặt mật khẩu (chuỗi băm hash) cho target của tenantID, xóa khóa tạm, đóng mọi phiên, xóa mọi máy
+// quen, kèm nhật ký (người làm: system). Chạy bằng chủ bảng: crm_app không ghi được tên đăng nhập. Lỗi: ErrUsernameTaken,
+// ErrUsernameFixed (vừa có người gán tên khác).
+func SetPasswordFromServer(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, target ServerTarget, hash string) error {
+	q := store.New(tx)
+	if _, err := q.LockLoginUser(ctx, target.UserID); err != nil {
 		return fmt.Errorf("khóa dòng nhân viên: %w", err)
 	}
-	if !hasName {
-		if err := assignUsername(ctx, q, id, in.Username); err != nil {
+	if !target.HasUsername {
+		if err := assignUsername(ctx, q, target.UserID, target.Username); err != nil {
 			return err
 		}
 	}
 	now := time.Now()
-	if err := putPassword(ctx, q, tenantID, id, in.Hash, now); err != nil {
+	if err := putPassword(ctx, q, tenantID, target.UserID, hash, now); err != nil {
 		return err
 	}
-	if err := endLogins(ctx, tx, id, revokeReasonServer, now); err != nil {
+	if err := endLogins(ctx, tx, target.UserID, revokeReasonServer, now); err != nil {
 		return err
 	}
 	return RecordAudit(ctx, tx, AuditEntry{
 		TenantID: tenantID, ActorType: "system", Action: "identity.password.server", EntityType: "identity.user",
-		EntityID: id.String(), After: map[string]any{"usernameAssigned": !hasName},
+		EntityID: target.UserID.String(), After: map[string]any{"usernameAssigned": !target.HasUsername},
 	})
 }
 
-// findForServer tìm người theo tên đăng nhập, không có thì theo email; hasName: đã có đúng tên này.
-func findForServer(ctx context.Context, q *store.Queries, in ServerPassword) (id uuid.UUID, hasName bool, err error) {
-	byName, err := q.GetLoginUser(ctx, in.Username)
+func findForServer(ctx context.Context, q *store.Queries, username, email string) (uuid.UUID, error) {
+	byName, err := q.GetLoginUser(ctx, username)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, false, fmt.Errorf("tìm theo tên đăng nhập: %w", err)
+		return uuid.Nil, fmt.Errorf("tìm theo tên đăng nhập: %w", err)
 	}
-	hasName = err == nil
-	if in.Email == "" {
+	hasName := err == nil
+	if email == "" {
 		if !hasName {
-			return uuid.Nil, false, ErrStaffNotFound
+			return uuid.Nil, ErrStaffNotFound
 		}
-		return byName.ID, true, nil
+		return byName.ID, nil
 	}
-	byEmail, err := q.GetUserByEmail(ctx, in.Email)
+	byEmail, err := q.GetUserByEmail(ctx, email)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return uuid.Nil, false, ErrStaffNotFound
+		return uuid.Nil, ErrStaffNotFound
 	case err != nil:
-		return uuid.Nil, false, fmt.Errorf("tìm theo email: %w", err)
+		return uuid.Nil, fmt.Errorf("tìm theo email: %w", err)
 	case hasName && byName.ID != byEmail.ID:
-		return uuid.Nil, false, ErrUsernameTaken
+		return uuid.Nil, ErrUsernameTaken
 	}
-	return byEmail.ID, hasName, nil
+	return byEmail.ID, nil
 }
 
 func assignUsername(ctx context.Context, q *store.Queries, id uuid.UUID, username string) error {

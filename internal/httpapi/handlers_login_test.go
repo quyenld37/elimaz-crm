@@ -105,7 +105,9 @@ func TestAccessMode_LoginRoutesNotFound(t *testing.T) {
 			{http.MethodPost, "/api/v1/auth/logout"},
 			{http.MethodGet, "/api/v1/auth/sessions"},
 			{http.MethodDelete, "/api/v1/auth/sessions/" + uuid.NewString()},
-			{http.MethodGet, accountURL}, {http.MethodPut, accountURL}, {http.MethodPut, passwordURL},
+			{http.MethodGet, accountURL},
+			{http.MethodPut, accountURL},
+			{http.MethodPut, passwordURL},
 		} {
 			for name, mod := range map[string]func(*http.Request){"có Origin": setHeader("X", "1"), "thiếu Origin": dropHeader("Origin")} {
 				rec := serve(srv, jsonRequest(t, r[0], r[1], loginBody("a", "b"), mod))
@@ -438,8 +440,11 @@ func TestLogs_NoCredentials(t *testing.T) {
 			t.Errorf("log có %q", secret)
 		}
 	}
-	for _, in := range []any{identity.LoginInput{Password: "bi-mat-1"}, identity.LoginResult{Session: "bi-mat-1", Device: "bi-mat-1"},
-		identity.PasswordChangeInput{Current: "bi-mat-1", Next: "bi-mat-1"}, identity.ServerPassword{Hash: "bi-mat-1"}} {
+	for _, in := range []any{
+		identity.LoginInput{Password: "bi-mat-1"},
+		identity.LoginResult{Session: "bi-mat-1", Device: "bi-mat-1"},
+		identity.PasswordChangeInput{Current: "bi-mat-1", Next: "bi-mat-1"},
+	} {
 		if s := fmt.Sprintf("%v %+v", in, in); strings.Contains(s, "bi-mat-1") {
 			t.Errorf("in ra lộ bí mật: %s", s)
 		}

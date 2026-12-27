@@ -404,7 +404,7 @@ func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, get
 		return oneOffExit(recomputeCostsCommand, nil, runRecomputeCosts(ctx, cfg, stdout, logger), stderr)
 	}
 	if isIdentityCommand(args) {
-		return setPasswordExit(runIdentity(ctx, cfg, args[1:], askTerminal(os.Stdin, stdout), stdout, logger), stderr)
+		return setPasswordExit(runIdentity(ctx, cfg, args[1:], terminal(os.Stdin, stdout), stdout, logger), stderr)
 	}
 	if isVerifyFlashCommand(args) {
 		return runVerifyFlash(ctx, cfg, args[2], stdout, stderr)

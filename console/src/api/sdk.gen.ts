@@ -2177,7 +2177,7 @@ export const updateMyAccount = <ThrowOnError extends boolean = false>(
 /**
  * Đổi mật khẩu của chính mình; đóng các phiên khác, xóa các máy quen khác (PQ-8; STAFF_AUTH=access trả 404)
  *
- * Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính vào giới hạn gõ sai như lúc đăng nhập; quá giới hạn → 429 rate_limited kèm Retry-After. Mật khẩu mới không đạt → 422 password_policy, không tính.
+ * Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính vào giới hạn gõ sai như lúc đăng nhập; quá giới hạn → 429 rate_limited kèm Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422 password_policy, không tính.
  */
 export const changeMyPassword = <ThrowOnError extends boolean = false>(
   options: Options<ChangeMyPasswordData, ThrowOnError>,

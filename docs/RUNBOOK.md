@@ -965,7 +965,8 @@ Dùng khi đặt mật khẩu đầu tiên cho chủ shop và nhân viên, và k
 <C> run --rm -it crm-migrate identity set-password --username <tên đăng nhập>                           # các lần sau
 ```
 
-- Lệnh hỏi mật khẩu hai lần, không hiện chữ. Không nhận mật khẩu qua tham số, biến môi trường hay đường ống. Phải có `-it`.
+- Lệnh hỏi mật khẩu hai lần, không hiện chữ, rồi in tên hiển thị, tên đăng nhập của người sẽ bị đổi và đòi gõ lại đúng tên đăng nhập. Gõ sai thì
+  không đổi gì. Không nhận mật khẩu qua tham số, biến môi trường hay đường ống. Phải có `-it`.
 - Tên đăng nhập gán rồi không đổi được: gõ đúng ngay lần đầu.
 - Mỗi lần chạy: xóa khóa tạm, đóng mọi phiên, xóa mọi máy quen của người đó, ghi nhật ký và gửi cảnh báo gấp `password-server`.
 - **Chưa chạy trên database thật** (27/12/2026): máy làm PQ-8 không có database. Trước khi dùng ở máy chủ: chạy cả hai lệnh trên bản dev, ghi kết quả vào đây.
@@ -1021,6 +1022,10 @@ chưa chạm tới trang đăng nhập.
    COMMIT;
    ```
 3. Đặt `STAFF_AUTH=access`, kiểm `ACCESS_*` còn đủ, `up -d --wait crm-api`. Chủ shop vào thử.
+4. Đóng mọi phiên **thêm một lần**: chạy lại khối SQL ở bước 2, sau khi `crm-api` đã chạy `access`. Giữa bước 2 và bước 3 máy chủ vẫn nhận đăng nhập bằng mật khẩu,
+   nên người đang giữ mật khẩu bị lộ có thể đã mở phiên mới; phiên đó sống lại nếu bật `password` trong 7 ngày.
+5. Trước khi bật lại `password`: đặt lại mật khẩu cho **mọi người nghi bị lộ** (`set-password`, hoặc quản lý đặt lại ở màn Nhân viên). Đóng phiên không làm mật khẩu
+   cũ mất hiệu lực. Không rõ lộ của ai thì đặt lại cho tất cả, chủ shop trước.
 
 Sau khi lui: người chỉ có tên đăng nhập, không có email thì không vào được; ai đã đổi email thì phải vào Access bằng email mới (thêm email đó vào chính sách
 Access). Đã tạo người không có email thì **không lùi image quá bản PQ-7**: bản cũ hơn đọc `email` như ô luôn có.

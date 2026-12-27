@@ -39,16 +39,19 @@ type PasswordChange struct {
 // String che hai chuỗi băm khi lỡ in bằng fmt.
 func (*PasswordChange) String() string { return "[Redacted]" }
 
-// PreparePasswordChange làm phần nằm ngoài transaction ghi của việc tự đổi mật khẩu: kiểm luật mật khẩu mới, tính trước
+// PreparePasswordChange làm phần nằm ngoài transaction ghi của việc tự đổi mật khẩu: kiểm luật mật khẩu mới (kể cả không được trùng mật khẩu cũ), tính trước
 // một lần thử vào đúng các bộ đếm của đăng nhập (máy quen thì bộ đếm riêng, không thì địa chỉ và bộ đếm chung), so mật
 // khẩu cũ, băm mật khẩu mới trong cùng một chỗ băm. Lỗi: ErrPasswordPolicy (chưa tính lần nào), *RateLimitedError,
 // ErrHashBusy, ErrWrongPassword, lỗi database.
 func (a *Authenticator) PreparePasswordChange(ctx context.Context, u AuthUser, in PasswordChangeInput) (*PasswordChange, error) {
+	next := normalizePassword(string(in.Next))
+	if next == normalizePassword(string(in.Current)) { // chỉ so hai ô vừa gõ, không cho biết ô cũ đúng hay sai
+		return nil, fmt.Errorf("%w: trùng mật khẩu hiện tại", ErrPasswordPolicy)
+	}
 	username, err := a.usernameOf(ctx, u)
 	if err != nil {
 		return nil, err
 	}
-	next := normalizePassword(string(in.Next))
 	if err := checkPassword(username, next); err != nil {
 		return nil, err
 	}

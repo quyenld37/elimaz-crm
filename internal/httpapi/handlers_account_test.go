@@ -254,6 +254,7 @@ func TestChangePassword_KeepsCurrent(t *testing.T) {
 	e, session, device := newOwnerPwEnv(t)
 	other, otherDevice := e.login()
 	expect(t, "mật khẩu mới yếu", e.call(http.MethodPut, passwordURL, passwordsBody(staffPassword, "123456789012"), session, device), 422, "password_policy")
+	expect(t, "mới trùng cũ", e.call(http.MethodPut, passwordURL, passwordsBody(staffPassword, staffPassword), session, device), 422, "password_policy")
 	expect(t, "sai mật khẩu cũ", e.call(http.MethodPut, passwordURL, passwordsBody("sai hoàn toàn 9?", newPassword), session, device), 422, "wrong_password")
 	expect(t, "thiếu trường", e.call(http.MethodPut, passwordURL, `{"current":"x"}`, session), 400, "bad_request")
 	expect(t, "quá 4 KiB", e.call(http.MethodPut, passwordURL, passwordsBody(strings.Repeat("x", 5000), "y"), session), 413, "body_too_large")

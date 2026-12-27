@@ -230,7 +230,8 @@ type Handler interface {
 	//
 	// Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính
 	// vào giới hạn gõ sai như lúc đăng nhập; quá giới hạn → 429 rate_limited kèm
-	// Retry-After. Mật khẩu mới không đạt → 422 password_policy, không tính.
+	// Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422
+	// password_policy, không tính.
 	//
 	// PUT /api/v1/me/password
 	ChangeMyPassword(ctx context.Context, req *ChangeMyPasswordRequest, params ChangeMyPasswordParams) (ChangeMyPasswordRes, error)

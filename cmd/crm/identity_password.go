@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,16 +32,20 @@ var (
 		"--email khi người đó chưa có tên đăng nhập. Mật khẩu gõ ở bàn phím, không nhận qua tham số hay biến môi trường")
 	errNoTerminal       = errors.New("mật khẩu chỉ đọc từ bàn phím: chạy lệnh trong một terminal (docker compose run -it, ssh -t)")
 	errPasswordMismatch = errors.New("hai lần gõ không giống nhau, chưa đổi gì")
+	errNotConfirmed     = errors.New("tên đăng nhập gõ lại không khớp, chưa đổi gì")
 )
 
-// askSecret hiện prompt rồi đọc một dòng không hiện chữ.
-type askSecret func(prompt string) (string, error)
+// askLine hiện prompt rồi đọc một dòng từ bàn phím.
+type askLine func(prompt string) (string, error)
+
+// keyboard là hai cách đọc bàn phím: secret không hiện chữ, line hiện chữ.
+type keyboard struct{ secret, line askLine }
 
 func isIdentityCommand(args []string) bool { return len(args) >= 1 && args[0] == identityCommand }
 
-// askTerminal đọc từ bàn phím của in, tắt hiện chữ; in không phải terminal (đường ống, tệp) → errNoTerminal.
-func askTerminal(in *os.File, out io.Writer) askSecret {
-	return func(prompt string) (string, error) {
+// terminal đọc từ bàn phím của in; in không phải terminal (đường ống, tệp) → errNoTerminal.
+func terminal(in *os.File, out io.Writer) keyboard {
+	secret := func(prompt string) (string, error) {
 		fd := int(in.Fd()) //nolint:gosec // số hiệu tệp nhỏ, không tràn
 		if !term.IsTerminal(fd) {
 			return "", errNoTerminal
@@ -52,11 +58,38 @@ func askTerminal(in *os.File, out io.Writer) askSecret {
 		}
 		return string(b), nil
 	}
+	line := func(prompt string) (string, error) {
+		_, _ = fmt.Fprint(out, prompt)
+		s, err := bufio.NewReader(in).ReadString('\n')
+		if err != nil {
+			return "", fmt.Errorf("đọc bàn phím: %w", err)
+		}
+		return s, nil
+	}
+	return keyboard{secret: secret, line: line}
+}
+
+// confirmTarget in người sẽ bị đổi rồi đòi gõ lại đúng tên đăng nhập; khác → errNotConfirmed. Tên hiển thị in bằng %q: nhân
+// viên tự đặt được tên này, ký tự điều khiển trong đó không được vẽ lại màn hình.
+func confirmTarget(t identity.ServerTarget, ask askLine, out io.Writer) error {
+	note := ""
+	if !t.HasUsername {
+		note = " (gán mới, sau này không đổi được)"
+	}
+	_, _ = fmt.Fprintf(out, "Sẽ đặt mật khẩu cho %q, tên đăng nhập %s%s\n", t.DisplayName, t.Username, note)
+	typed, err := ask("Gõ lại tên đăng nhập để xác nhận: ")
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(typed) != t.Username {
+		return errNotConfirmed
+	}
+	return nil
 }
 
 func setPasswordExit(err error, stderr io.Writer) int {
 	return oneOffExit(identityCommand+" set-password", []error{
-		errSetPasswordUsage, errNoTerminal, errPasswordMismatch, identity.ErrPasswordPolicy, identity.ErrStaffNotFound,
+		errSetPasswordUsage, errNoTerminal, errPasswordMismatch, errNotConfirmed, identity.ErrPasswordPolicy, identity.ErrStaffNotFound,
 		identity.ErrUsernameTaken, identity.ErrUsernameFixed,
 	}, err, stderr)
 }
@@ -81,10 +114,11 @@ func parseSetPassword(args []string) (username, email string, err error) {
 	return username, identity.NormalizeEmail(*mail), nil
 }
 
-// runIdentity chạy `crm identity set-password` bằng chủ bảng: hỏi mật khẩu hai lần, kiểm luật, băm, ghi chỉ số để worker
+// runIdentity chạy `crm identity set-password` bằng chủ bảng: hỏi mật khẩu hai lần, kiểm luật, băm, in người sẽ bị đổi và
+// đòi gõ lại tên đăng nhập, ghi chỉ số để worker
 // gửi cảnh báo gấp, rồi đổi mật khẩu, đóng mọi phiên và xóa mọi máy quen trong một transaction. Không ghi được chỉ số thì
 // không đổi gì: việc này không được xảy ra mà không ai biết.
-func runIdentity(ctx context.Context, cfg config.Config, args []string, ask askSecret, stdout io.Writer, logger *slog.Logger) error {
+func runIdentity(ctx context.Context, cfg config.Config, args []string, kb keyboard, stdout io.Writer, logger *slog.Logger) error {
 	username, email, err := parseSetPassword(args)
 	if err != nil {
 		return err
@@ -92,11 +126,11 @@ func runIdentity(ctx context.Context, cfg config.Config, args []string, ask askS
 	if cfg.Migrate == nil {
 		return errSetPasswordUsage
 	}
-	pw, err := ask("Mật khẩu mới: ")
+	pw, err := kb.secret("Mật khẩu mới: ")
 	if err != nil {
 		return err
 	}
-	again, err := ask("Gõ lại mật khẩu mới: ")
+	again, err := kb.secret("Gõ lại mật khẩu mới: ")
 	if err != nil {
 		return err
 	}
@@ -116,6 +150,17 @@ func runIdentity(ctx context.Context, cfg config.Config, args []string, ask askS
 	if err != nil {
 		return err
 	}
+	var target identity.ServerTarget
+	err = tenancy.WithTenant(ctx, owner, tenantID, func(tx pgx.Tx) (err error) {
+		target, err = identity.FindServerTarget(ctx, tx, username, email)
+		return err //nolint:wrapcheck // sentinel của identity
+	})
+	if err != nil {
+		return fmt.Errorf("tìm nhân viên: %w", err)
+	}
+	if err := confirmTarget(target, kb.line, stdout); err != nil {
+		return err
+	}
 	reg := metrics.NewRegistry()
 	reg.Inc(identity.MetricPasswordServer, "", 1)
 	flusher := &metrics.Flusher{DB: owner, Reg: reg, Process: metrics.ProcessName(cfg.Role), Role: cfg.Role, Log: logger}
@@ -123,12 +168,13 @@ func runIdentity(ctx context.Context, cfg config.Config, args []string, ask askS
 		return fmt.Errorf("ghi chỉ số để cảnh báo, chưa đổi mật khẩu: %w", err)
 	}
 	err = tenancy.WithTenant(ctx, owner, tenantID, func(tx pgx.Tx) error {
-		return identity.SetPasswordFromServer(ctx, tx, tenantID, identity.ServerPassword{Username: username, Email: email, Hash: hash})
+		return identity.SetPasswordFromServer(ctx, tx, tenantID, target, hash)
 	})
 	if err != nil {
 		return fmt.Errorf("đặt mật khẩu: %w", err)
 	}
-	_, _ = fmt.Fprintln(stdout, "đã đặt mật khẩu, đóng mọi phiên và xóa mọi máy quen của người này")
+	_, _ = fmt.Fprintf(stdout, "đã đặt mật khẩu cho %q, tên đăng nhập %s; đã đóng mọi phiên và xóa mọi máy quen của người này\n",
+		target.DisplayName, target.Username)
 	return nil
 }
 
