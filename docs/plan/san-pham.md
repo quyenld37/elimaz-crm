@@ -14,18 +14,18 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 Phần A, dữ liệu giả:
 
-- [ ] 1. Danh sách, bộ lọc, phân trang
-- [ ] 2. Thêm sản phẩm, sửa sản phẩm
-- [ ] 3. Chi tiết sản phẩm: Thông tin, Tồn kho, Ảnh
-- [ ] 8. Danh mục (chủ shop 23/12 tối: làm, luồng nghiệp vụ như Nhanh)
-- [ ] 9. Thuộc tính: xem, thêm thuộc tính, thêm giá trị như màu, size mới (chủ shop 23/12 tối: mở khóa); sửa, xóa thuộc tính và giá trị (chủ shop 24/12)
-- [ ] 7. Xóa sản phẩm, Đã xóa (chủ shop 23/12 tối: mở khóa)
-- [ ] 4. Menu Sản phẩm, các mục phụ khóa
-- [ ] 5. Tự kiểm trọn luồng → chủ shop chốt giao diện
+- [x] 1. Danh sách, bộ lọc, phân trang
+- [x] 2. Thêm sản phẩm, sửa sản phẩm
+- [x] 3. Chi tiết sản phẩm: Thông tin, Tồn kho, Ảnh
+- [x] 8. Danh mục (chủ shop 23/12 tối: làm, luồng nghiệp vụ như Nhanh)
+- [x] 9. Thuộc tính: xem, thêm thuộc tính, thêm giá trị như màu, size mới (chủ shop 23/12 tối: mở khóa); sửa, xóa thuộc tính và giá trị (chủ shop 24/12)
+- [x] 7. Xóa sản phẩm, Đã xóa (chủ shop 23/12 tối: mở khóa)
+- [x] 4. Menu Sản phẩm, các mục phụ khóa
+- [x] 5. Tự kiểm trọn luồng → chủ shop chốt giao diện
 
 Phần B:
 
-- [ ] 6. Nối API thật
+- [x] 6. Nối API thật
 
 **Để sau, đang khóa:**
 

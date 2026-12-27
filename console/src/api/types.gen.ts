@@ -362,9 +362,37 @@ export type CreatedServiceKey = ServiceKey & {
 };
 
 export type CreateServiceKeyRequest = {
+    /**
+     * Website dùng khóa này; trống là website mặc định của shop
+     */
+    websiteId?: string;
     name: string;
     permissions: Array<string>;
     allowedCidrs?: Array<string>;
+};
+
+export type Website = {
+    id: string;
+    code: string;
+    name: string;
+    domain: string;
+    /**
+     * Các khối màn Website mở cho website này
+     */
+    blocks: Array<'banners' | 'looks' | 'carriers' | 'intake' | 'settings' | 'keys'>;
+    isDefault: boolean;
+    /**
+     * Đang tạm dừng nhận đơn từ website
+     */
+    paused: boolean;
+    /**
+     * Lần cuối website gọi CRM bằng khóa còn hiệu lực; trống là chưa gọi lần nào
+     */
+    lastSeenAt?: string;
+};
+
+export type WebsiteList = {
+    items: Array<Website>;
 };
 
 export type RevokeServiceKeyRequest = {
@@ -10503,6 +10531,11 @@ export type AffiliateId = string;
 export type WebAccountId = string;
 
 /**
+ * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+ */
+export type WebsiteQuery = string;
+
+/**
  * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
  */
 export type IdempotencyKey = string;
@@ -11657,10 +11690,67 @@ export type SetStaffPermissionsResponses = {
 
 export type SetStaffPermissionsResponse = SetStaffPermissionsResponses[keyof SetStaffPermissionsResponses];
 
-export type ListServiceKeysData = {
+export type ListWebsitesData = {
     body?: never;
     path?: never;
     query?: never;
+    url: '/api/v1/websites';
+};
+
+export type ListWebsitesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListWebsitesError = ListWebsitesErrors[keyof ListWebsitesErrors];
+
+export type ListWebsitesResponses = {
+    /**
+     * Danh sách website
+     */
+    200: WebsiteList;
+};
+
+export type ListWebsitesResponse = ListWebsitesResponses[keyof ListWebsitesResponses];
+
+export type GetWebsiteData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}';
+};
+
+export type GetWebsiteErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebsiteError = GetWebsiteErrors[keyof GetWebsiteErrors];
+
+export type GetWebsiteResponses = {
+    /**
+     * Website
+     */
+    200: Website;
+};
+
+export type GetWebsiteResponse = GetWebsiteResponses[keyof GetWebsiteResponses];
+
+export type ListServiceKeysData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Website cần xem khóa; trống là website mặc định của shop
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/identity/service-keys';
 };
 
@@ -17967,7 +18057,12 @@ export type GetWebCampaignSettingsResponse = GetWebCampaignSettingsResponses[key
 export type GetWebCarrierSettingsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings';
 };
 
@@ -17998,7 +18093,12 @@ export type SaveWebCarrierSettingsData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings';
 };
 
@@ -18029,7 +18129,12 @@ export type ReorderWebCarriersData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings/order';
 };
 
@@ -18054,7 +18159,12 @@ export type ReorderWebCarriersResponse = ReorderWebCarriersResponses[keyof Reord
 export type GetWebIntakeData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-intake';
 };
 
@@ -18085,7 +18195,12 @@ export type SetWebIntakeData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-intake';
 };
 
@@ -18110,7 +18225,12 @@ export type SetWebIntakeResponse = SetWebIntakeResponses[keyof SetWebIntakeRespo
 export type GetBannersData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners';
 };
 
@@ -18141,7 +18261,12 @@ export type SaveBannersData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners';
 };
 
@@ -18166,7 +18291,12 @@ export type SaveBannersResponse = SaveBannersResponses[keyof SaveBannersResponse
 export type PreviewBannersData = {
     body: PreviewBannersRequest;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners/preview';
 };
 
@@ -18191,7 +18321,12 @@ export type PreviewBannersResponse = PreviewBannersResponses[keyof PreviewBanner
 export type GetLooksData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks';
 };
 
@@ -18222,7 +18357,12 @@ export type SaveLooksData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks';
 };
 
@@ -18247,7 +18387,12 @@ export type SaveLooksResponse = SaveLooksResponses[keyof SaveLooksResponses];
 export type PreviewLooksData = {
     body: PreviewLooksRequest;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks/preview';
 };
 

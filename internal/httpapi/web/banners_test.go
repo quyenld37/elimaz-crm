@@ -35,8 +35,13 @@ func (e *env) bannerImages(n int) (ready []uuid.UUID, processing uuid.UUID) {
 
 func (e *env) saveBanners(list []content.Banner) {
 	e.t.Helper()
+	e.saveBannersAt(e.staff.Site(e.t, e.tenant), list)
+}
+
+func (e *env) saveBannersAt(site uuid.UUID, list []content.Banner) {
+	e.t.Helper()
 	e.app(func(tx pgx.Tx) error {
-		_, err := content.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}.SaveBanners(e.t.Context(), tx, list, 0,
+		_, err := content.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}.SaveBanners(e.t.Context(), tx, site, list, 0,
 			content.Actor{TenantID: e.tenant, UserID: e.owner.UserID}, time.Now())
 		return err //nolint:wrapcheck // test
 	})

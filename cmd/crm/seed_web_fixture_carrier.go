@@ -11,6 +11,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // webCarrierRef là mã ở hãng của tài khoản hãng giả cho e2e website (riêng với fake-1 của seed-dev, để không đổi tên
@@ -117,14 +118,18 @@ func (a *fixtureApply) webCarrierAccount(ctx context.Context, svc *fulfillment.S
 
 // webCarrierSettings đặt tài khoản id là ưu tiên trên web và phí dự phòng fee khi khác cài đặt đang có.
 func (a *fixtureApply) webCarrierSettings(ctx context.Context, id uuid.UUID, fee int64, svc *fulfillment.Service, actor fulfillment.Actor) error {
-	cur, err := fulfillment.GetWebCarrierSettings(ctx, a.tx)
+	site, err := websites.Default(ctx, a.tx)
+	if err != nil {
+		return err //nolint:wrapcheck // websites đã bọc
+	}
+	cur, err := fulfillment.GetWebCarrierSettings(ctx, a.tx, site.ID)
 	if err != nil {
 		return err //nolint:wrapcheck // fulfillment đã bọc
 	}
 	if cur.PreferredAccountID != nil && *cur.PreferredAccountID == id && cur.FallbackFee != nil && *cur.FallbackFee == fee {
 		return nil
 	}
-	ch, err := svc.SaveWebCarrierSettings(ctx, a.tx,
+	ch, err := svc.SaveWebCarrierSettings(ctx, a.tx, site.ID,
 		fulfillment.WebCarrierSettings{PreferredAccountID: &id, FallbackFee: &fee, Version: cur.Version}, actor)
 	if err != nil {
 		return fmt.Errorf("lưu cài đặt hãng trên web: %w", err)

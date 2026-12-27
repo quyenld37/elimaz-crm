@@ -675,11 +675,56 @@ paths:
                 $ref: "#/components/schemas/StaffPermissions"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/websites:
+    get:
+      operationId: listWebsites
+      summary: Website của shop, website mặc định đứng đầu (WS-1)
+      description: >-
+        Cần một trong các quyền content.read, website.manage, order.web_intake.manage,
+        fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+      x-authenticated: true
+      responses:
+        "200":
+          description: Danh sách website
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/websites/{id}:
+    get:
+      operationId: getWebsite
+      summary: Một website của shop (quyền như listWebsites; website của shop khác → 404)
+      x-authenticated: true
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Website
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Website"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/service-keys:
     get:
       operationId: listServiceKeys
       summary: Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm)
       x-permission: identity.service_keys.manage
+      parameters:
+        - name: websiteId
+          in: query
+          description: Website cần xem khóa; trống là website mặc định của shop
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Khóa, cũ trước
@@ -5485,6 +5530,8 @@ paths:
         Chưa lưu lần nào → không ưu tiên, không phí dự phòng, version 1. carriers gồm mọi tài khoản bật showOnWeb trừ
         revoked (tài khoản không active không hiện trên website); shipments30d đếm vận đơn chưa hủy tạo trong 30 ngày.
       x-permission: fulfillment.carrier_accounts.read
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getWebCarrierSettings
@@ -5504,6 +5551,7 @@ paths:
         (tài khoản nhập tay, hãng lỗi hay quá 3 s); không có thì website nhận 503 retry_later.
       x-permission: fulfillment.carrier_accounts.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5531,6 +5579,7 @@ paths:
         fulfillment.web_carrier_order.update; sự kiện carrier.web_settings_changed làm mới bộ đệm website.
       x-permission: fulfillment.carrier_accounts.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5550,8 +5599,10 @@ paths:
   /api/v1/web-intake:
     get:
       operationId: getWebIntake
-      summary: 'Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)'
-      x-permission: order.read
+      summary: 'Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403'
+      x-authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getWebIntake
@@ -5570,6 +5621,7 @@ paths:
         Mở lại không cần lý do (gửi rỗng thì xóa lý do cũ).
       x-permission: order.web_intake.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5591,6 +5643,8 @@ paths:
       operationId: getBanners
       summary: 'Danh sách banner trang chủ theo thứ tự hiện, kèm revision, trạng thái hiện/ẩn (lý do), ảnh, chiến dịch, danh mục, mẫu được nhắc (Task 453)'
       x-permission: content.read
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getBanners
@@ -5610,6 +5664,7 @@ paths:
         Ghim ≤ 3 mẫu đang bán thuộc nguồn của banner (chiến dịch, danh mục và danh mục con).
       x-permission: content.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5633,6 +5688,8 @@ paths:
       x-permission: content.read
       x-idempotency: exempt
       x-idempotency-reason: "Chỉ tính hiện/ẩn từ thân yêu cầu, không ghi dữ liệu"
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       requestBody:
         required: true
         content:
@@ -5653,6 +5710,8 @@ paths:
       operationId: getLooks
       summary: 'Danh sách bộ phối theo thứ tự, kèm revision, trạng thái hiện/ẩn (lý do, món gây ra, tiêu đề tự động, link), mẫu, ảnh của các món, danh mục (Task 454)'
       x-permission: content.read
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getLooks
@@ -5673,6 +5732,7 @@ paths:
         6 ký tự, chiều cao 130–200, ≤ 6 danh mục, mã và link key khác nhau (invalid_look). Món không cần đang bán (bộ ẩn).
       x-permission: content.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5696,6 +5756,8 @@ paths:
       x-permission: content.read
       x-idempotency: exempt
       x-idempotency-reason: "Chỉ tính hiện/ẩn từ thân yêu cầu, không ghi dữ liệu"
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       requestBody:
         required: true
         content:
@@ -8998,7 +9060,7 @@ paths:
     put:
       operationId: setChannelSendMode
       summary: 'Đổi chế độ gửi của Page (read_only = chỉ xem, enabled = gửi thật); kiểm version, ghi nhật ký (Task 145)'
-      description: Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được.
+      description: Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
       x-permission: channel.manage
       parameters:
         - $ref: "#/components/parameters/ChannelID"
@@ -13147,6 +13209,13 @@ components:
       schema:
         type: string
         pattern: "^[A-Za-z0-9_-]{1,64}$"
+    WebsiteQuery:
+      name: websiteId
+      in: query
+      description: Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+      schema:
+        type: string
+        format: uuid
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -14660,6 +14729,10 @@ components:
       required: [name, permissions]
       additionalProperties: false
       properties:
+        websiteId:
+          type: string
+          format: uuid
+          description: Website dùng khóa này; trống là website mặc định của shop
         name:
           type: string
           minLength: 1
@@ -14676,6 +14749,42 @@ components:
           items:
             type: string
             maxLength: 50
+    Website:
+      type: object
+      required: [id, code, name, domain, blocks, isDefault, paused]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        domain:
+          type: string
+        blocks:
+          type: array
+          description: Các khối màn Website mở cho website này
+          items:
+            type: string
+            enum: [banners, looks, carriers, intake, settings, keys]
+        isDefault:
+          type: boolean
+        paused:
+          type: boolean
+          description: Đang tạm dừng nhận đơn từ website
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: Lần cuối website gọi CRM bằng khóa còn hiệu lực; trống là chưa gọi lần nào
+    WebsiteList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Website"
     RevokeServiceKeyRequest:
       type: object
       required: [version]

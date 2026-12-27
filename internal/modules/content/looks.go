@@ -51,11 +51,11 @@ type LookChange struct {
 	Before, After LookSet
 }
 
-// GetLooks đọc danh sách bộ phối của tenant của tx (không khóa).
-func GetLooks(ctx context.Context, tx pgx.Tx) (LookSet, error) {
+// GetLooks đọc danh sách bộ phối của website site trong tenant của tx (không khóa).
+func GetLooks(ctx context.Context, tx pgx.Tx, site uuid.UUID) (LookSet, error) {
 	q := store.New(tx)
 	var s LookSet
-	head, err := q.GetLookSet(ctx)
+	head, err := q.GetLookSet(ctx, site)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
@@ -63,11 +63,11 @@ func GetLooks(ctx context.Context, tx pgx.Tx) (LookSet, error) {
 	default:
 		s = LookSet{Revision: int(head.Revision), UpdatedBy: head.UpdatedBy, UpdatedAt: head.UpdatedAt}
 	}
-	rows, err := q.ListLooks(ctx)
+	rows, err := q.ListLooks(ctx, site)
 	if err != nil {
 		return LookSet{}, fmt.Errorf("đọc bộ phối: %w", err)
 	}
-	items, err := q.ListLookItems(ctx)
+	items, err := q.ListLookItems(ctx, site)
 	if err != nil {
 		return LookSet{}, fmt.Errorf("đọc món của bộ phối: %w", err)
 	}
@@ -90,26 +90,27 @@ func GetLooks(ctx context.Context, tx pgx.Tx) (LookSet, error) {
 	return s, nil
 }
 
-// SaveLooks thay cả danh sách bộ phối của tenant bằng list (chuẩn hóa, kiểm bằng ValidateLooks trên dữ liệu đọc trong
+// SaveLooks thay cả danh sách bộ phối của website site bằng list (chuẩn hóa, kiểm bằng ValidateLooks trên dữ liệu đọc trong
 // tx) khi revision khớp: khóa dòng look_sets (ADR-46 nhóm 12d; chưa có thì tạo revision 0), lệch →
 // ErrRevisionConflict; giới hạn trang chủ kiểm sau khi khóa; revision + 1, phát TopicLooksChanged và báo hiệu màn hình
 // trong tx. Gán lại mọi kết quả mỗi lần chạy (RetryTx có thể chạy lại).
-func (w Writer) SaveLooks(ctx context.Context, tx pgx.Tx, list []Look, revision int, a Actor, now time.Time) (LookChange, error) {
+func (w Writer) SaveLooks(ctx context.Context, tx pgx.Tx, site uuid.UUID, list []Look, revision int, a Actor, now time.Time,
+) (LookChange, error) {
 	if w.Events == nil || w.Queue == nil {
 		return LookChange{}, fmt.Errorf("lưu bộ phối: Writer thiếu Events, Queue: %w", events.ErrInvalidEvent)
 	}
 	q := store.New(tx)
-	if err := q.EnsureLookSet(ctx, a.TenantID); err != nil {
+	if err := q.EnsureLookSet(ctx, store.EnsureLookSetParams{TenantID: a.TenantID, WebsiteID: site}); err != nil {
 		return LookChange{}, fmt.Errorf("tạo danh sách bộ phối: %w", err)
 	}
-	rev, err := q.LockLookSet(ctx)
+	rev, err := q.LockLookSet(ctx, site)
 	if err != nil {
 		return LookChange{}, fmt.Errorf("khóa danh sách bộ phối: %w", err)
 	}
 	if int(rev) != revision {
 		return LookChange{}, fmt.Errorf("lưu bộ phối revision %d (hiện %d): %w", revision, rev, ErrRevisionConflict)
 	}
-	before, err := GetLooks(ctx, tx)
+	before, err := GetLooks(ctx, tx, site)
 	if err != nil {
 		return LookChange{}, err
 	}
@@ -121,15 +122,17 @@ func (w Writer) SaveLooks(ctx context.Context, tx pgx.Tx, list []Look, revision 
 	if err := ValidateLooks(ls, ref, before.Looks); err != nil {
 		return LookChange{}, err
 	}
-	if err := writeLooks(ctx, q, a.TenantID, ls); err != nil {
+	if err := writeLooks(ctx, q, a.TenantID, site, ls); err != nil {
 		return LookChange{}, err
 	}
-	head, err := q.BumpLookSet(ctx, store.BumpLookSetParams{UpdatedBy: a.UserID, UpdatedAt: now, TenantID: a.TenantID})
+	head, err := q.BumpLookSet(ctx, store.BumpLookSetParams{
+		UpdatedBy: a.UserID, UpdatedAt: now, TenantID: a.TenantID, WebsiteID: site,
+	})
 	if err != nil {
 		return LookChange{}, fmt.Errorf("tăng revision bộ phối: %w", err)
 	}
 	after := LookSet{Revision: int(head.Revision), Looks: ls, UpdatedBy: head.UpdatedBy, UpdatedAt: head.UpdatedAt}
-	if err := w.listChanged(ctx, tx, a.TenantID, after.Revision, aggregateLooks, TopicLooksChanged, looksSignalTopic,
+	if err := w.listChanged(ctx, tx, a.TenantID, site, after.Revision, aggregateLooks, TopicLooksChanged, looksSignalTopic,
 		LooksChanged{Revision: after.Revision}); err != nil {
 		return LookChange{}, err
 	}
@@ -137,14 +140,14 @@ func (w Writer) SaveLooks(ctx context.Context, tx pgx.Tx, list []Look, revision 
 }
 
 // writeLooks xóa danh sách cũ (món xóa dây chuyền) rồi chèn ls theo thứ tự: bộ trước, món sau (thứ tự 12d).
-func writeLooks(ctx context.Context, q *store.Queries, tenant uuid.UUID, ls []Look) error {
-	if err := q.DeleteLooks(ctx, tenant); err != nil {
+func writeLooks(ctx context.Context, q *store.Queries, tenant, site uuid.UUID, ls []Look) error {
+	if err := q.DeleteLooks(ctx, store.DeleteLooksParams{TenantID: tenant, WebsiteID: site}); err != nil {
 		return fmt.Errorf("xóa bộ phối cũ: %w", err)
 	}
 	for i, l := range ls {
 		height := pgtype.Int4{Int32: int32(l.ModelHeightCM), Valid: l.ModelHeightCM != 0} //nolint:gosec // G115: 130–200
 		if err := q.InsertLook(ctx, store.InsertLookParams{
-			ID: l.ID, TenantID: tenant, Position: int32(i), OnHome: l.OnHome, Name: l.Name, Title: l.Title,
+			ID: l.ID, TenantID: tenant, WebsiteID: site, Position: int32(i), OnHome: l.OnHome, Name: l.Name, Title: l.Title,
 			Headline: l.Headline, Story: l.Story, PhotoFileID: l.PhotoFileID, CategoryIds: l.CategoryIDs,
 			ModelHeightCm: height, ModelSize: l.ModelSize, StartsAt: l.StartsAt, EndsAt: l.EndsAt,
 		}); err != nil {

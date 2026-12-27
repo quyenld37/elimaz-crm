@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/modules/channel"
+	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
 
@@ -72,12 +74,12 @@ func (h *handler) RunChannelHealthCheck(ctx context.Context, params gen.RunChann
 	return out.(*gen.ChannelAccount), nil //nolint:forcetypeassert // fn trên trả *gen.ChannelAccount
 }
 
-// SetChannelSendMode (PUT /api/v1/channels/{id}/send-mode).
+// SetChannelSendMode (PUT /api/v1/channels/{id}/send-mode): về chỉ xem thì tắt luôn quy tắc tự động của Page.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) SetChannelSendMode(ctx context.Context, req *gen.SetChannelSendModeRequest, params gen.SetChannelSendModeParams) (gen.SetChannelSendModeRes, error) {
-	return h.channelChange(ctx, "đổi chế độ gửi", func(tx pgx.Tx, w channel.Writer, u identity.AuthUser) (channel.ChannelAccount, error) {
-		return w.SetSendMode(ctx, tx, params.ID, string(req.Mode), req.ExpectedVersion, u)
+	return h.pageModeChange(ctx, "đổi chế độ gửi", func(tx pgx.Tx, w conversation.Writer, u identity.AuthUser) (channel.ChannelAccount, error) {
+		return w.SetSendMode(ctx, tx, params.ID, string(req.Mode), req.ExpectedVersion, u, time.Now().UTC())
 	})
 }
 
@@ -96,8 +98,17 @@ func (h *handler) channelChange(ctx context.Context, what string,
 	op func(tx pgx.Tx, w channel.Writer, u identity.AuthUser) (channel.ChannelAccount, error),
 ) (*gen.ChannelAccount, error) {
 	w := channel.Writer{Realtime: h.d.Realtime, RequestID: RequestID(ctx)}
-	out, err := h.refusableWrite(ctx, http.StatusOK, isChannelRefusal, what, func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-		a, err := op(tx, w, u)
+	return h.channelAccountWrite(ctx, isChannelRefusal, what, func(tx pgx.Tx, u identity.AuthUser) (channel.ChannelAccount, error) {
+		return op(tx, w, u)
+	})
+}
+
+// channelAccountWrite chạy op trong refusableWrite rồi trả tài khoản kênh sau khi đổi.
+func (h *handler) channelAccountWrite(ctx context.Context, refusal func(error) bool, what string,
+	op func(tx pgx.Tx, u identity.AuthUser) (channel.ChannelAccount, error),
+) (*gen.ChannelAccount, error) {
+	out, err := h.refusableWrite(ctx, http.StatusOK, refusal, what, func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+		a, err := op(tx, u)
 		if err != nil {
 			return nil, err
 		}
