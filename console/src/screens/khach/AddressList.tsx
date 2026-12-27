@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { AreaField } from "../../shared/AreaField";
+import { AddressArea } from "../../shared/AddressArea";
 import { INPUT, Popup, PopupBody, PopupFooter, StatusBadge, displayPhone } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
 import type { AddressDraft, validateAddress } from "./customerFormRules";
@@ -237,29 +237,15 @@ function AddressFields({
           20,
         )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <AreaField
-          label="Tỉnh, thành phố"
-          value={d.provinceCode}
-          disabled={disabled}
-          error={errors.address !== undefined && d.provinceCode === "" ? "Chọn tỉnh, thành phố" : undefined}
-          onChange={(u) => {
-            // Xã thuộc tỉnh trước: bỏ.
-            set({ provinceCode: u.code, wardCode: "", wardName: "" });
-          }}
-        />
-        <AreaField
-          label="Xã, phường"
-          parent={d.provinceCode}
-          value={d.wardCode}
-          valueName={d.wardName}
-          disabled={disabled || d.provinceCode === ""}
-          error={errors.address !== undefined && d.wardCode === "" ? "Chọn xã, phường" : undefined}
-          onChange={(u) => {
-            set({ wardCode: u.code, wardName: u.name });
-          }}
-        />
-      </div>
+      <AddressArea
+        value={{ provinceCode: d.provinceCode, wardCode: d.wardCode, wardName: d.wardName }}
+        disabled={disabled}
+        errors={{
+          province: errors.address !== undefined && d.provinceCode === "" ? "Chọn tỉnh, thành phố" : undefined,
+          ward: errors.address !== undefined && d.wardCode === "" ? "Chọn xã, phường" : undefined,
+        }}
+        onChange={set}
+      />
       {text("line", "Địa chỉ", "Số nhà, tên đường", 500)}
       {errors.address !== undefined && <FieldError>{errors.address}</FieldError>}
       {editor.id === undefined && (

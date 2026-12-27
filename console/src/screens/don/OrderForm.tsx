@@ -78,7 +78,7 @@ import {
   type FormState,
   type PickedCustomer,
 } from "../len-don/orderRules";
-import { AreaField } from "../../shared/AreaField";
+import { AddressArea } from "../../shared/AddressArea";
 import { customerPhone, seedFor, seedOfCustomer } from "../../shared/newOrder";
 import { isMasked } from "../../shared/phone";
 import { CustomerBar } from "../../shared/CustomerBar";
@@ -1079,35 +1079,12 @@ function CustomerSection({
         {text("name", "Tên khách hàng", "Nhập tên khách hàng", 120)}
       </div>
       {text("line", "Địa chỉ", "Số nhà, tên đường", 300)}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <AreaField
-          label="Tỉnh, thành phố"
-          value={address.provinceCode}
-          disabled={disabled}
-          error={error("province")}
-          onChange={(u) => {
-            // Bỏ tên xã cũ: xã thuộc tỉnh trước.
-            onAddress({
-              name: address.name,
-              phone: address.phone,
-              line: address.line,
-              provinceCode: u.code,
-              wardCode: "",
-            });
-          }}
-        />
-        <AreaField
-          label="Xã, phường"
-          parent={address.provinceCode}
-          value={address.wardCode}
-          valueName={address.wardName}
-          disabled={disabled || address.provinceCode === ""}
-          error={error("ward")}
-          onChange={(u) => {
-            set({ wardCode: u.code, wardName: u.name });
-          }}
-        />
-      </div>
+      <AddressArea
+        value={{ provinceCode: address.provinceCode, wardCode: address.wardCode, wardName: address.wardName ?? "" }}
+        disabled={disabled}
+        errors={{ province: error("province"), ward: error("ward") }}
+        onChange={set}
+      />
       {profile !== undefined && <CustomerBar stats={profile.stats} />}
       {children}
       <LockedItems items={["Cấp độ khách"]} />
