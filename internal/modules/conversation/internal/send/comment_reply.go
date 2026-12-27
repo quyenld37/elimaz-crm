@@ -30,7 +30,7 @@ const (
 // now, trong tx tenant của bên gọi (WriteTx). Thứ tự (ADR-46 nhóm 6): khóa hội thoại → quyền conversation.reply trên
 // Page (không có → access.ErrNotFound) → hội thoại không phải comment, chữ rỗng hay quá 8 000 ký tự → ErrInvalidInput
 // → comment không thuộc hội thoại → ErrNotCustomerComment → Page chỉ xem → ErrReadOnly → SendPolicy(comment_reply)
-// (comment đã xóa → *NotAllowedError comment_removed) → chèn tin out kind comment (comment cha, bài) queued, cập nhật
+// (comment đã xóa → *NotAllowedError comment_removed) → chưa ai phụ trách thì u nhận → chèn tin out kind comment (comment cha, bài) queued, cập nhật
 // hội thoại → lệnh command.fb.reply_comment → báo hiệu.
 func ReplyToComment(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, conversationID uuid.UUID,
 	in CommentInput, now time.Time,
@@ -55,6 +55,9 @@ func ReplyToComment(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser
 		Purpose: channel.PurposeCommentReply, Kind: c.Kind, CommentRemoved: cm.RemovedAt.Valid,
 	}, now); err != nil {
 		return Message{}, env.countBlocked(acc.ID, err)
+	}
+	if err := env.claim(ctx, tx, u, c.ID); err != nil {
+		return Message{}, err
 	}
 	m, err := insertAction(ctx, tx, u, actionRow{
 		conv: c.ID, acc: acc, kind: kindComment, parent: cm, text: in.Text, jobKind: ReplyCommentKind(), jobQueue: env.Queue,
