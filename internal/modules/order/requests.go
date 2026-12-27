@@ -245,6 +245,18 @@ func (w Writer) publishRequest(ctx context.Context, tx pgx.Tx, tenant, id uuid.U
 	return nil
 }
 
+// OrderOfRequest trả đơn của yêu cầu id (giới hạn xem đơn, PR PQ-5); không có → ErrRequestNotFound.
+func OrderOfRequest(ctx context.Context, tx pgx.Tx, id uuid.UUID) (uuid.UUID, error) {
+	orderID, err := store.New(tx).OrderOfRequest(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, ErrRequestNotFound
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("đọc đơn của yêu cầu: %w", err)
+	}
+	return orderID, nil
+}
+
 // GetRequest đọc yêu cầu id trên đơn của người bán sellerID (ADR-29; yêu cầu chỉ có trên đơn web của người bán mặc
 // định) của tenant đang chạy, không khóa, kèm tin, dòng (cả biến thể muốn đổi sang), tệp, lịch sử trạng thái. Không có
 // (kể cả tenant, người bán khác) → ErrRequestNotFound.

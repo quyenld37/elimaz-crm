@@ -70,6 +70,7 @@ JOIN customer.customers_v c ON c.id = o.customer_id
 WHERE o.seller_id = $2
   AND o.id <> $3::uuid
   AND o.status <> 'cancelled' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
+  AND ord.order_visible(o.id)
   AND o.created_at BETWEEN $4::timestamptz AND $5::timestamptz
   AND (c.root_id = $1::uuid OR ($6::text <> '' AND o.ship_phone = $6::text))
   AND EXISTS (SELECT 1 FROM ord.order_items i
@@ -219,6 +220,7 @@ JOIN ord.orders a ON a.id = l.order_id
 JOIN ord.orders b ON b.id = l.other_order_id
 WHERE a.seller_id = $1 AND b.seller_id = $1 AND l.resolution IS NULL AND a.status <> 'cancelled' AND b.status <> 'cancelled'
   AND a.deleted_at IS NULL AND b.deleted_at IS NULL
+  AND ord.order_visible(a.id) AND ord.order_visible(b.id)
   AND ($2::timestamptz IS NULL
        OR (l.created_at, l.order_id, l.other_order_id)
           < ($2::timestamptz, $3::uuid, $4::uuid))

@@ -95,6 +95,7 @@ JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.ca
 JOIN ord.orders_v o ON o.tenant_id = s.tenant_id AND o.id = s.order_id
 WHERE s.status = 'cancelled' AND s.cancel_kind = 'carrier_cancelled'
   AND s.seller_id = $1
+  AND ord.order_visible(s.order_id)
   AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))
   AND ($4::timestamptz IS NULL
        OR (s.last_status_at, s.id) < ($4::timestamptz, $5::uuid))
@@ -170,6 +171,7 @@ JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.ca
 JOIN ord.orders_v o ON o.tenant_id = s.tenant_id AND o.id = s.order_id
 WHERE x.status = 'open'
   AND s.seller_id = $1
+  AND ord.order_visible(s.order_id)
   AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))
   AND ($4::timestamptz IS NULL
        OR (x.created_at, x.id) > ($4::timestamptz, $5::uuid))
@@ -247,6 +249,7 @@ JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.ca
 JOIN ord.orders_v o ON o.tenant_id = s.tenant_id AND o.id = s.order_id
 WHERE s.stuck_since IS NOT NULL
   AND s.seller_id = $1
+  AND ord.order_visible(s.order_id)
   AND s.status IN ('creating', 'awaiting_pickup', 'shipping', 'delivery_failed', 'returning', 'cancel_requested')
   AND ($2::text IS NULL OR s.status = $2::text)
   AND ($3::uuid IS NULL OR s.carrier_account_id = $3::uuid)
@@ -398,32 +401,32 @@ SELECT
     (SELECT count(*) FROM fulfillment.shipment_anomalies x
      JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE x.status = 'open' AND s.seller_id = $1::uuid
+     WHERE x.status = 'open' AND s.seller_id = $1::uuid AND ord.order_visible(s.order_id)
        AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))) AS review,
     (SELECT count(*) FROM fulfillment.shipments s
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE s.stuck_since IS NOT NULL AND s.seller_id = $1::uuid
+     WHERE s.stuck_since IS NOT NULL AND s.seller_id = $1::uuid AND ord.order_visible(s.order_id)
        AND s.status IN ('creating', 'awaiting_pickup', 'shipping', 'delivery_failed', 'returning', 'cancel_requested')
        AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))) AS stuck,
     (SELECT count(*) FROM fulfillment.callback_tasks c
      JOIN fulfillment.shipments s ON s.tenant_id = c.tenant_id AND s.id = c.shipment_id
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE c.status IN ('open', 'in_progress') AND s.seller_id = $1::uuid
+     WHERE c.status IN ('open', 'in_progress') AND s.seller_id = $1::uuid AND ord.order_visible(s.order_id)
        AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))) AS callbacks_open,
     (SELECT count(*) FROM fulfillment.callback_tasks c
      JOIN fulfillment.shipments s ON s.tenant_id = c.tenant_id AND s.id = c.shipment_id
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE c.status IN ('open', 'in_progress') AND s.seller_id = $1::uuid AND c.due_at < $4::timestamptz
+     WHERE c.status IN ('open', 'in_progress') AND s.seller_id = $1::uuid AND ord.order_visible(s.order_id) AND c.due_at < $4::timestamptz
        AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[])))
         AS callbacks_overdue,
     (SELECT count(*) FROM fulfillment.shipment_anomalies x
      JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE x.status = 'open' AND s.seller_id = $1::uuid AND x.kind = ANY ($5::text[])
+     WHERE x.status = 'open' AND s.seller_id = $1::uuid AND ord.order_visible(s.order_id) AND x.kind = ANY ($5::text[])
        AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))) AS in_doubt,
     (SELECT count(*) FROM fulfillment.shipments s
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE s.status = 'cancelled' AND s.cancel_kind = 'carrier_cancelled' AND s.seller_id = $1::uuid
+     WHERE s.status = 'cancelled' AND s.cancel_kind = 'carrier_cancelled' AND s.seller_id = $1::uuid AND ord.order_visible(s.order_id)
        AND ($2::bool OR a.warehouse_id = ANY ($3::uuid[]))) AS carrier_cancelled
 `
 

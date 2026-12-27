@@ -354,7 +354,7 @@ const openDraftsOfRootInSession = `-- name: OpenDraftsOfRootInSession :many
 SELECT o.id, o.code, o.grand_total, o.version, o.draft_expires_at
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS cu ON cu.id = o.customer_id
-WHERE o.status = 'draft' AND o.deleted_at IS NULL
+WHERE o.status = 'draft' AND o.deleted_at IS NULL AND ord.order_visible(o.id)
   AND cu.root_id = $1
   AND EXISTS (SELECT 1 FROM conversation.live_comment_claims AS cl
               WHERE cl.order_id = o.id AND cl.live_session_id = $2)

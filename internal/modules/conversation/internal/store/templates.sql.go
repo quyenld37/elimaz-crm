@@ -250,6 +250,7 @@ const templateLatestOrder = `-- name: TemplateLatestOrder :one
 SELECT id, code
 FROM ord.orders_v
 WHERE customer_id = ANY($1::uuid[])
+  AND ord.order_visible(id)
   AND status <> 'cancelled' AND deleted_at IS NULL AND order_type <> 'customer_return'
 ORDER BY created_at DESC, id DESC
 LIMIT 1

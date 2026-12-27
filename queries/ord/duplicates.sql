@@ -19,6 +19,7 @@ JOIN customer.customers_v c ON c.id = o.customer_id
 WHERE o.seller_id = @seller_id
   AND o.id <> @exclude_id::uuid
   AND o.status <> 'cancelled' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
+  AND ord.order_visible(o.id)
   AND o.created_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz
   AND (c.root_id = sqlc.narg(root_id)::uuid OR (@ship_phone::text <> '' AND o.ship_phone = @ship_phone::text))
   AND EXISTS (SELECT 1 FROM ord.order_items i
@@ -87,6 +88,7 @@ JOIN ord.orders a ON a.id = l.order_id
 JOIN ord.orders b ON b.id = l.other_order_id
 WHERE a.seller_id = @seller_id AND b.seller_id = @seller_id AND l.resolution IS NULL AND a.status <> 'cancelled' AND b.status <> 'cancelled'
   AND a.deleted_at IS NULL AND b.deleted_at IS NULL
+  AND ord.order_visible(a.id) AND ord.order_visible(b.id)
   AND (sqlc.narg(after_at)::timestamptz IS NULL
        OR (l.created_at, l.order_id, l.other_order_id)
           < (sqlc.narg(after_at)::timestamptz, @after_order_id::uuid, @after_other_order_id::uuid))
