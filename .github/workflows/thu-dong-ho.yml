@@ -1,0 +1,26 @@
+# TẠM: thử xem máy CI chịu được việc vặn đồng hồ tới trước không (nghiệm thu CTV cần qua 14 ngày chờ và qua tháng).
+name: thu-dong-ho
+on:
+  push:
+    branches: [ci/nghiem-thu-ctv-2812]
+    paths: [.github/workflows/thu-dong-ho.yml]
+permissions:
+  contents: read
+jobs:
+  thu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Tới 20 ngày rồi 35 ngày
+        run: |
+          date; sudo systemctl stop chrony chronyd systemd-timesyncd 2>/dev/null || true
+          sudo date -s '+20 days'; sleep 60; date; docker run --rm alpine date
+          sudo date -s '+15 days'; for i in $(seq 1 7); do sleep 60; date; done
+      - name: Bước sau khi vặn
+        run: date; mkdir -p a; date > a/x.txt; for i in 1 2 3 4; do sleep 60; date; done
+      - name: Trả đồng hồ
+        if: always()
+        run: sudo date -s '-35 days'; date
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with: { name: a, path: a }
