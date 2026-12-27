@@ -20,6 +20,7 @@ import {
 } from "../../shared/khung";
 import { RoleMatrix } from "./RoleMatrix";
 import { StaffPermissionsTab } from "./StaffPermissionsTab";
+import { TEXT_NEEDS_PASSWORD_LOGIN } from "./staffFormRules";
 import { StaffTable } from "./StaffTable";
 import { useMatrixWrites } from "./useMatrixWrites";
 import { ViewLimitsTab } from "./ViewLimitsTab";
@@ -89,7 +90,7 @@ export function StaffPage() {
                   <UserPlus /> Thêm nhân viên
                 </DropdownMenuItem>
               ) : (
-                <LockedItem text="Thêm nhân viên" />
+                <LockedItem text="Thêm nhân viên" why={TEXT_NEEDS_PASSWORD_LOGIN} />
               )}
               <LockedItem text="Gắn tài khoản đã có sẵn" />
             </CreateMenu>

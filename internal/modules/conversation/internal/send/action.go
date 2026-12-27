@@ -33,6 +33,7 @@ func policyFor(reg *channel.Registry, acc channel.ChannelAccount, st channel.Con
 	if ad == nil {
 		return channel.SendPolicy{}, &NotAllowedError{Reason: channel.DenyNoPermission}
 	}
+	st.Platform = channel.PlatformOf(acc.Channel, acc.ExternalID)
 	pol := ad.SendPolicy(st, now)
 	if !pol.Allowed {
 		return pol, &NotAllowedError{Reason: pol.Reason, Until: pol.Until}
@@ -65,6 +66,7 @@ func (c sendCommand) channelFor(ctx context.Context, tx pgx.Tx, accID uuid.UUID,
 	}
 	cs := st(acc)
 	cs.ReadOnly = acc.SendMode != channel.SendModeEnabled
+	cs.Platform = channel.PlatformOf(acc.Channel, acc.ExternalID)
 	pol := ad.SendPolicy(cs, now)
 	if !pol.Allowed {
 		return prepared{}, pol, string(pol.Reason), nil
@@ -85,7 +87,8 @@ type actionState func(ctx context.Context, tx pgx.Tx, m store.GetOutgoingActionR
 	found bool) (channel.ConversationState, string, error)
 
 // executeAction là Execute của lệnh trả lời comment, nhắn riêng: tin còn queued, comment cha, trạng thái st, hỏi lại
-// SendPolicy, lượt gửi của Page, gọi kênh với mục đích purpose (comment cha, nội dung, client_ref).
+// SendPolicy, lượt gửi của Page, gọi kênh với mục đích purpose (comment cha, nội dung, client_ref; nhắn riêng thêm bài và
+// người comment).
 func (c sendCommand) executeAction(ctx context.Context, j queue.Job, purpose channel.Purpose, st actionState,
 ) (commands.Outcome, error) {
 	return c.run(ctx, j, func(ctx context.Context, tx pgx.Tx, p payload, now time.Time) (prepared, string, error) {
@@ -115,6 +118,13 @@ func (c sendCommand) executeAction(ctx context.Context, j queue.Job, purpose cha
 		pr.cmd = channel.OutboundCommand{
 			Purpose: purpose, CommentID: m.ParentExternalID.String, Text: m.Body.String, Mode: pol.Mode,
 			ClientRef: uuid.UUID(m.ClientRef.Bytes).String(),
+		}
+		if purpose == channel.PurposePrivateReply {
+			th, err := store.New(tx).GetConversationThread(ctx, parent.ConversationID)
+			if err != nil {
+				return prepared{}, "", fmt.Errorf("đọc hội thoại comment: %w", err)
+			}
+			pr.cmd.PostID, pr.cmd.CommenterID = threadOf(th.ExternalThreadRef)
 		}
 		pr.clickedAt = m.SentAt
 		return pr, "", nil

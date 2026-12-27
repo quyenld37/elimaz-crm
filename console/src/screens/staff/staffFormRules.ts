@@ -1,9 +1,8 @@
 // Luật của form và bảng Nhân viên. Máy chủ kiểm lại mọi điều (docs/plan/ky-thuat/phan-quyen-may-chu.md, PQ-3, PQ-7,
 // PQ-8); ở đây chỉ để báo đỏ đúng ô và không gửi thứ chắc chắn bị từ chối.
-import type { SetStaffAccessRequest, StaffMember } from "../../api";
+import type { CreateStaffRequest, SetStaffAccessRequest, StaffMember } from "../../api";
 import { ApiError } from "../../app/errors";
 import { TEXT_WEAK_PASSWORD, validatePassword } from "../../shared/passwordRules";
-import type { NewStaff } from "./pendingApi";
 
 export interface StaffDraft {
   roleKey: string;
@@ -36,6 +35,17 @@ export function validateNew(d: StaffDraft): StaffErrors {
 
 /** Không chọn kho nào là làm mọi kho: gửi null, không gửi mảng rỗng. */
 const warehousesOf = (d: StaffDraft) => (d.warehouseIds.length === 0 ? null : d.warehouseIds);
+
+/** Thân tạo tài khoản bằng tên đăng nhập: đủ bốn ô mà hợp đồng để tùy chọn cho thân cũ. */
+export type NewStaff = Required<
+  Pick<CreateStaffRequest, "username" | "password" | "displayName" | "roleKey" | "warehouseIds">
+>;
+
+/** Cái tên để nhận ra tài khoản: tên đăng nhập, chưa có thì email. */
+/** Vì sao mục Thêm nhân viên, Đặt lại mật khẩu khóa ở chế độ đăng nhập access. */
+export const TEXT_NEEDS_PASSWORD_LOGIN = "Dùng khi đăng nhập bằng mật khẩu";
+
+export const loginName = (r: StaffMember) => r.username ?? r.email;
 
 export function buildCreate(d: StaffDraft): NewStaff {
   return {
@@ -86,6 +96,6 @@ export function filterStaff(rows: readonly StaffMember[], f: StaffFilter): Staff
       (f.warehouse === "" || r.warehouseIds === null || r.warehouseIds.includes(f.warehouse)) &&
       (f.role === "" || (r.roleKey ?? NO_ROLE) === f.role) &&
       (f.status === "" || r.status === f.status) &&
-      (text === "" || fold(`${r.displayName} ${r.email}`).includes(text)),
+      (text === "" || fold(`${r.displayName} ${r.username ?? ""} ${r.email}`).includes(text)),
   );
 }

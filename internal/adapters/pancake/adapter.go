@@ -45,10 +45,10 @@ func Adapter(cfg config.Config) channel.MessagingAdapter { //nolint:ireturn // R
 // Key là khóa kênh.
 func (*Channel) Key() string { return Key }
 
-// Features trả tính năng của kênh: có comment và trả lời comment; nhắn riêng, ẩn comment, live, nút trả lời nhanh, thẻ Human Agent chưa làm
-// qua Pancake; tải ảnh, video thẳng chỉ khi MediaEnabled.
+// Features trả tính năng của kênh: có comment, trả lời comment, nhắn riêng (Facebook, Instagram); ẩn comment, live, nút
+// trả lời nhanh, thẻ Human Agent chưa làm qua Pancake; tải ảnh, video thẳng chỉ khi MediaEnabled.
 func (c *Channel) Features() channel.Features {
-	return channel.Features{Comments: true, MediaUpload: c.o.MediaEnabled}
+	return channel.Features{Comments: true, PrivateReply: true, MediaUpload: c.o.MediaEnabled}
 }
 
 // ClassifyError xếp lỗi của adapter vào một lớp của channel.
@@ -82,7 +82,8 @@ func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, c
 const standardWindow = 24 * time.Hour
 
 // SendPolicy quyết định có gửi được không (không gọi mạng): chỉ xem, khách chặn → từ chối; tin nhắn trong 24 giờ sau
-// tin cuối của khách; trả lời comment khi comment còn; nhắn riêng, ẩn comment chưa có qua Pancake.
+// tin cuối của khách; trả lời comment khi comment còn; nhắn riêng một lần trong 7 ngày, chỉ page Facebook (đã
+// thử thật), Instagram (theo tài liệu); ẩn comment chưa có qua Pancake.
 func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.SendPolicy {
 	if p, refused := channel.RefuseBlocked(c); refused {
 		return p
@@ -98,7 +99,15 @@ func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.S
 			return channel.Deny(channel.DenyCommentRemoved)
 		}
 		return channel.SendPolicy{Allowed: true, Mode: channel.SendCommentReply}
-	case channel.PurposePrivateReply, channel.PurposeHide:
+	case channel.PurposePrivateReply:
+		if c.Platform != channel.PlatformFacebook && c.Platform != channel.PlatformInstagram {
+			return channel.Deny(channel.DenyNoPermission)
+		}
+		if c.CommentRemoved {
+			return channel.Deny(channel.DenyCommentRemoved)
+		}
+		return channel.PrivateReplyPolicy(c, now)
+	case channel.PurposeHide:
 		return channel.Deny(channel.DenyNoPermission)
 	}
 	return channel.Deny(channel.DenyNoPermission)
