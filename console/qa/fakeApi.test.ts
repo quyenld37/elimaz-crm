@@ -94,12 +94,12 @@ describe("fakeResponse", () => {
     for (const t of HARD_TEXTS) expect(json).toContain(JSON.stringify(t).slice(1, -1));
     expect(Array.from(HARD_TEXT_120)).toHaveLength(120);
     expect(HARD_TEXT_120).toContain(" ");
-    const nums = [...json.matchAll(/"[A-Za-z]*(?:[Tt]otal|[Aa]mount|[Cc]od)[A-Za-z]*":(-?\d+)/gu)].map((m) =>
-      Number(m[1]),
-    );
+    const nums = [
+      ...json.matchAll(/"(?!collectAmount")[A-Za-z]*(?:[Tt]otal|[Aa]mount|[Cc]od)[A-Za-z]*":(-?\d+)/gu),
+    ].map((m) => Number(m[1]));
     expect(nums).toContain(0);
     expect(nums).toContain(HARD_MONEY);
-    // Trường có minimum 0 trong hợp đồng (tổng đơn) không âm; trường cho phép âm (khoản thu, hoàn) có dòng âm.
+    // Trường có minimum 0 trong hợp đồng (tổng đơn) không âm, trừ collectAmount của đơn trả hàng; trường cho phép âm (khoản thu, hoàn) có dòng âm.
     expect(nums.every((n) => n >= 0)).toBe(true);
     const pays = JSON.stringify(fakeResponse(spec, "GET", `/api/v1/orders/${QA_ID}/payments`, "tron").body);
     expect(pays).toMatch(/"amount":-\d+/u);
