@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -69,6 +70,20 @@ func writeRoute() Route {
 	return Route{Method: http.MethodPost, Pattern: "POST /api/v1/x", OperationID: "x", Public: true, Write: true}
 }
 
+// postFrom gửi một lệnh ghi tới writeRoute từ trang origin với kiểu thân ctype; rỗng là không gửi header đó.
+func postFrom(h http.Handler, origin, ctype string) *httptest.ResponseRecorder {
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/x", strings.NewReader("{}"))
+	if origin != "" {
+		req.Header.Set("Origin", origin)
+	}
+	if ctype != "" {
+		req.Header.Set("Content-Type", ctype)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
 func TestOriginRejectsWrites(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
@@ -87,15 +102,7 @@ func TestOriginRejectsWrites(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/x", strings.NewReader("{}"))
-			if c.origin != "" {
-				req.Header.Set("Origin", c.origin)
-			}
-			if c.ctype != "" {
-				req.Header.Set("Content-Type", c.ctype)
-			}
-			rec := httptest.NewRecorder()
-			h.ServeHTTP(rec, req)
+			rec := postFrom(h, c.origin, c.ctype)
 			if rec.Code != c.want {
 				t.Fatalf("mong %d, có %d %s", c.want, rec.Code, rec.Body.String())
 			}
@@ -133,15 +140,7 @@ func TestOriginMediaUpload(t *testing.T) {
 		{"đường khác không nhận tệp", testOrigin, octet, writeRoute(), http.StatusForbidden},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/x", strings.NewReader("tep"))
-			if c.origin != "" {
-				req.Header.Set("Origin", c.origin)
-			}
-			if c.ctype != "" {
-				req.Header.Set("Content-Type", c.ctype)
-			}
-			rec := httptest.NewRecorder()
-			chain(unitDeps(&buf), c.route, okHandler()).ServeHTTP(rec, req)
+			rec := postFrom(chain(unitDeps(&buf), c.route, okHandler()), c.origin, c.ctype)
 			if rec.Code != c.want {
 				t.Fatalf("mong %d, có %d %s", c.want, rec.Code, rec.Body.String())
 			}

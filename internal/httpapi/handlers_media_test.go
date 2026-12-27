@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -179,12 +180,14 @@ func TestUploadMedia_Idempotent(t *testing.T) {
 }
 
 // refused đòi lần tải bị từ chối code khi chưa đọc thân, không gọi kênh.
-func (e *mediaAPIEnv) refused(name, email string, status int, code string) {
+func (e *mediaAPIEnv) refused(name, email string, status int, code string) *httptest.ResponseRecorder {
 	e.t.Helper()
-	expect(e.t, name, e.upload(email, uuid.NewString(), unread{e.t}, 1000), status, code)
+	rec := e.upload(email, uuid.NewString(), unread{e.t}, 1000)
+	expect(e.t, name, rec, status, code)
 	if n := len(e.chat.Media()); n != 0 {
 		e.t.Errorf("%s: kênh nhận %d tệp", name, n)
 	}
+	return rec
 }
 
 // HC-5: Page chỉ xem, người chỉ có quyền khác → từ chối khi chưa đọc thân.
@@ -196,12 +199,19 @@ func TestUploadMedia_ReadOnly(t *testing.T) {
 	e.refused("chỉ xem", chatSaleA, http.StatusConflict, "channel_read_only")
 }
 
-// HC-5: khách nhắn quá 7 ngày trước → 409 send_not_allowed khi chưa đọc thân, không gọi kênh.
+// HC-5: khách nhắn quá 7 ngày trước → 409 send_not_allowed kèm denyReason window_closed khi chưa đọc thân, không gọi kênh.
 func TestUploadMedia_WindowClosed(t *testing.T) {
 	t.Parallel()
 	e := newMediaAPIEnv(t)
 	e.exec(`UPDATE conversation.conversations SET last_customer_message_at = $1 WHERE id = $2`, e.now.Add(-8*24*time.Hour), e.convA)
-	e.refused("hết cửa sổ", chatSaleA, http.StatusConflict, "send_not_allowed")
+	rec := e.refused("hết cửa sổ", chatSaleA, http.StatusConflict, "")
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["error"] != "send_not_allowed" || body["denyReason"] != "window_closed" {
+		t.Errorf("thân = %v", body)
+	}
 }
 
 // HC-5: đủ 4 tệp đang đi qua → 503 retry_later kèm Retry-After khi chưa đọc thân; trả chỗ thì nhận lại.
