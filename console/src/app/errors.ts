@@ -11,7 +11,7 @@ const TEXT_NETWORK_READ = "Mất kết nối. Kiểm tra mạng rồi bấm Th�
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // Chung (M0)
-  already_processed: "Việc này đã được xử lý rồi",
+  already_processed: "Việc này đã được xử lý rồi. Tải lại trang để xem kết quả",
   bad_origin: "Yêu cầu không đến từ trang CRM. Tải lại trang rồi thử lại",
   bad_request: "Dữ liệu gửi lên không đúng dạng. Tải lại trang rồi thử lại",
   body_too_large: "Dữ liệu gửi lên quá lớn",
