@@ -39,7 +39,7 @@ export function useListDraft<T extends { id: string }>(
       items.length === base.items.length &&
       items.every((x, i) => {
         const was = base.items[i];
-        return was?.id === x.id && same(was, x);
+        return was === x || (was?.id === x.id && same(was, x));
       });
     return unchanged ? null : { base, items };
   };

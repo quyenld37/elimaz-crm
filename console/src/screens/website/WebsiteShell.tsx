@@ -17,6 +17,7 @@ import { EmptyBlock, ErrorBlock, LoadingLines, NoAccess, PageHeader, TEXT_LATER,
 import { cn } from "cn";
 import { BLOCKS, LATER, blocksOf } from "./blocks";
 import { BannerScreen } from "./banners/BannerScreen";
+import { LookLibrary } from "./looks/LookLibrary";
 import { NotLiveBar } from "./NotLiveBar";
 import type { Website, WebsiteBlock } from "./pendingApi";
 import { useWebsites } from "./useWebsites";
@@ -27,6 +28,7 @@ export interface BlockProps {
 /** Màn của từng mục; mục chưa có ở đây hiện có ổ khóa. */
 const SCREEN: Readonly<Partial<Record<WebsiteBlock, ComponentType<BlockProps>>>> = {
   banners: BannerScreen,
+  looks: LookLibrary,
 };
 
 const pathOf = (site: Website, block: WebsiteBlock) => `/website/${encodeURIComponent(site.code)}/${block}`;

@@ -3,11 +3,12 @@
 // đã lấy dữ liệu từ CRM), {"rong": true} (không có website), {"loi": true} (mọi lời gọi báo lỗi), {"thieu": ["content.manage"]} (chủ thiếu
 // các quyền này; [] là đủ lại).
 //   {"banner": 0 | 1 | 8} số banner; {"nguoikhac": "banner" | "banner-moi"} người khác vừa sửa banner đầu, hay vừa thêm một
-//   banner; {"chiendich": false} chưa có chiến dịch; {"loiluu": true} lưu báo lỗi. Ảnh banner tải lên xử lý 5 giây mới xong.
+//   banner; {"bophoi": 0 | 6 | 500} số bộ phối; {"nguoikhac": "bophoi"} người khác vừa sửa bộ đầu; {"chiendich": false} chưa có chiến dịch; {"loiluu": true} lưu báo lỗi. Ảnh banner tải lên xử lý 5 giây mới xong.
 import type { FakeResult } from "./fakeApi.ts";
 import type { HomeBanner, HomeBannerHidden, HomeBannerList } from "../src/api/index.ts";
 import { CATEGORIES, subtree } from "./fakeDanhMuc.ts";
 import { PRODUCTS } from "./fakeSanPhamList.ts";
+import { lookCall, lookSwitch } from "./fakeBoPhoi.ts";
 
 type Obj = Record<string, unknown>;
 const uuid = (kind: number, i: number) =>
@@ -273,6 +274,7 @@ export function websiteGia(method: string, url: URL, body: Obj): FakeResult | un
     if (typeof body.chiendich === "boolean") campaigns = body.chiendich ? CAMPAIGNS : [];
     if (typeof body.loiluu === "boolean") failSave = body.loiluu;
     if (body.nguoikhac === "banner" || body.nguoikhac === "banner-moi") otherBanner(body.nguoikhac === "banner-moi");
+    lookSwitch(body);
     return ok({ ...view, thieu: missing });
   }
   if (view.loi) return err(500, "internal");
@@ -284,5 +286,6 @@ export function websiteGia(method: string, url: URL, body: Obj): FakeResult | un
     const status = fileStatus(id);
     return status === undefined ? err(404, "not_found") : ok({ id, purpose: "web_banner", status, variants: [] });
   }
-  return bannerCall(`${method} ${path}`, body);
+  const call = `${method} ${path}`;
+  return bannerCall(call, body) ?? lookCall(call, body, failSave);
 }

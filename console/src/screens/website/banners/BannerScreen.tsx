@@ -35,10 +35,7 @@ import {
   PopupFooter,
   Section,
   StatusBadge,
-  TEXT_CONFLICT_NOT_LOADED,
-  failToast,
   formatDateTime,
-  isConflict,
   thumbSrc,
   useDebounced,
   useLeaveBlock,
@@ -50,6 +47,7 @@ import { ConflictPopup } from "../ConflictPopup";
 import { useCovers } from "../ProductPicker";
 import { SaveBar } from "../SaveBar";
 import { useListDraft } from "../useListDraft";
+import { useListSave } from "../useListSave";
 import { useWide } from "../useWide";
 import { windowText } from "../WindowFields";
 import type { BlockProps } from "../WebsiteShell";
@@ -208,29 +206,19 @@ function Editor({
     draft.change((xs) => [...xs, b]);
     setSelected(b.id);
   };
-  // Cả lúc đọc lại bản mới để gộp cũng khóa: sửa lúc đó sẽ bị bản gộp đè mất.
-  const [saving, setSaving] = useState(false);
   const reason = blockReason(items, images.image);
-  const submit = async () => {
-    const r = await save.run({ revision: draft.revision, banners: toRequest(items.map(images.ready)) });
-    if (r.ok) {
-      qc.setQueryData(key, r.data);
-      draft.reset();
-      toast.success("Đã lưu banner");
-      return;
-    }
-    if (!isConflict(r.error)) {
-      failToast("Chưa lưu được banner", r.error);
-      return;
-    }
-    const fresh = await reload();
-    if (fresh === undefined || fresh.revision === draft.revision) failToast("Chưa lưu", TEXT_CONFLICT_NOT_LOADED);
-    else if (draft.merge({ revision: fresh.revision, items: fresh.banners }))
-      toast.info(`${fresh.updatedByName ?? "Người khác"} vừa lưu banner`, {
-        description: "Đã gộp với phần bạn đang sửa. Kiểm lại rồi bấm Lưu.",
-        duration: 10_000,
-      });
-  };
+  const { saving, submit } = useListSave({
+    what: "banner",
+    draft,
+    send: (revision) => save.run({ revision, banners: toRequest(items.map(images.ready)) }),
+    onSaved: (r) => {
+      qc.setQueryData(key, r);
+    },
+    reload: async () => {
+      const r = await reload();
+      return r && { revision: r.revision, items: r.banners, by: r.updatedByName };
+    },
+  });
 
   const editor = (b: HomeBanner) => (
     <div className="flex min-w-0 flex-col gap-4">
@@ -322,12 +310,7 @@ function Editor({
           onCancel={() => {
             leave.guard(draft.reset);
           }}
-          onSave={() => {
-            setSaving(true);
-            void submit().finally(() => {
-              setSaving(false);
-            });
-          }}
+          onSave={submit}
         />
       )}
 
