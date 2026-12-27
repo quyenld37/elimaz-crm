@@ -106,10 +106,11 @@ func salesOrderSQL(s DataScope, warehouses []uuid.UUID, b *sqlBuilder) string {
 
 // returnFeesSQL dựng câu (day, fee): phí trả hàng của các phiếu khách trả kho nhận trong kỳ, mỗi phiếu một dòng, cùng phạm vi đơn
 // với salesLinesSQL; đơn đã bị hãng đảo thì hàng trả không phải dòng bán nên phí cũng không tính. Kho nhận thiếu món thì phí
-// tính theo tiền hàng đã về trên tiền hàng trả, làm tròn tới đồng, như số trả khách (ADR-52). Gọi checkSalesLines trước.
+// tính theo tiền hàng đã về trên tiền hàng trả, làm tròn lên: số trả khách làm tròn xuống (ADR-52), nên hai số cộng lại đúng bằng
+// tiền hàng đã về. Gọi checkSalesLines trước.
 func returnFeesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder) string {
 	return `SELECT to_char((ev.received_at AT TIME ZONE 'UTC') + interval '7 hours', 'YYYY-MM-DD') AS day,
-		round(ev.return_fee * g.back / g.total)::bigint AS fee
+		ceil(round(ev.return_fee * g.back / g.total, 6))::bigint AS fee
 	FROM ord.returns_v ev
 	` + salesOrderSQL(s, warehouses, b) + `
 	CROSS JOIN LATERAL (
