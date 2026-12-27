@@ -76,8 +76,8 @@ func m2Operations() [][3]string {
 
 func TestM2Contract_Operations(t *testing.T) {
 	want := m2Operations()
-	if len(want) != 57 {
-		t.Fatalf("bảng kế hoạch có 55 operation mới và 2 của M1, bảng test có %d", len(want))
+	if len(want) != 58 {
+		t.Fatalf("bảng kế hoạch có 56 operation mới và 2 của M1, bảng test có %d", len(want))
 	}
 	checkContractOps(t, "M2", want)
 }

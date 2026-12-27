@@ -31,7 +31,9 @@ func TestClaimOrder_OncePerUser(t *testing.T) {
 			t.Fatalf("lần %d: %d %s", i, rec.Code, rec.Body.String())
 		}
 	}
-	if rec := claim(orderClerk, "k2", id); rec.Code != http.StatusNoContent {
+	const second = "nhan-don-2@elimaz.test"
+	e.staff.Grant(t, e.shop.Tenant, e.staff.User(t, e.shop.Tenant, second, "active"), []string{"order.update"}, "all", "")
+	if rec := claim(second, "k2", id); rec.Code != http.StatusNoContent {
 		t.Fatalf("người thứ hai: %d %s", rec.Code, rec.Body.String())
 	}
 	actors := map[any]bool{}

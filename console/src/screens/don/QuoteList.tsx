@@ -25,7 +25,7 @@ import {
 import { useNowUntil, useQuotes } from "../shipping/useShipment";
 import { parcelForm, serviceProblem, sizeOf, type ParcelDraft, type ParcelSize } from "./parcelDraft";
 
-export function useQuoteBoard(order: Order, parcel: ParcelDraft, onPick: (key: string) => void) {
+export function useQuoteBoard(order: Order, parcel: ParcelDraft, onPick: (key: string) => void, enabled = true) {
   const [asked, setAsked] = useState<{ requestId: string; key: string } | null>(null);
   const ask = useWriteAction((key, b: { id: string; params: Params }) =>
     unwrap(requestShippingQuotes({ path: { id: b.id }, body: b.params, headers: { "Idempotency-Key": key } })),
@@ -34,7 +34,7 @@ export function useQuoteBoard(order: Order, parcel: ParcelDraft, onPick: (key: s
   const size = sizeOf(parcel);
   const key = JSON.stringify([params, size]);
   const recalc = async () => {
-    if (params === null || size === null) return;
+    if (!enabled || params === null || size === null) return;
     const r = await ask.run({ id: order.id, params });
     if (r.ok) setAsked({ requestId: r.data.requestId, key });
   };
@@ -52,7 +52,7 @@ export function useQuoteBoard(order: Order, parcel: ParcelDraft, onPick: (key: s
     return () => {
       clearTimeout(t);
     };
-  }, [order.id, order.version]);
+  }, [order.id, order.version, enabled]);
   useEffect(() => {
     if (!expired) return undefined;
     const t = setTimeout(auto, 0);

@@ -14,6 +14,8 @@ import { unwrap } from "../../app/errors";
 import { TOPICS, queryKey, type RealtimeMeta } from "../../app/queryClient";
 import { usePerms } from "../../shared/khung";
 import { useSourceList } from "../../shared/sources";
+import type { ScopedOrder } from "./pendingApi";
+
 /** Chủ đề realtime của đơn (cùng chữ với máy chủ). */
 export const ORDER_TOPIC = "order.changed";
 
@@ -40,8 +42,9 @@ export function useOrderWarehouse(o: Pick<Order, "warehouseId"> | undefined): st
   return o?.warehouseId ?? q.data?.find((w) => w.status === "active")?.id;
 }
 
-/** Tồn ở kho warehouse của từng món trong đơn, cùng thứ tự với items. */
+/** Tồn ở kho warehouse của từng món trong đơn, cùng thứ tự với items. Không xem được sản phẩm thì không hỏi. */
 export function useItemStock(items: readonly { sku: string }[], warehouse: string | undefined) {
+  const enabled = usePerms().can("catalog.read");
   return useQueries({
     queries: items.map((it) => ({
       queryKey: queryKey("catalog.changed", "variant-search", it.sku, 5, warehouse ?? ""),
@@ -51,17 +54,20 @@ export function useItemStock(items: readonly { sku: string }[], warehouse: strin
             query: { q: it.sku, limit: 5, ...(warehouse === undefined ? {} : { warehouseId: warehouse }) },
           }),
         ),
+      enabled,
     })),
   });
 }
 export const entityMeta = (id: string): RealtimeMeta => ({ realtimeEntity: id });
+
+export const fetchOrder = (id: string): Promise<ScopedOrder> => unwrap(getOrder({ path: { id } }));
 
 /** Một đơn; chỉ tải lại khi báo hiệu order.changed đúng đơn này. */
 export function useOrder(id: string) {
   return useQuery({
     queryKey: orderKey(id),
     meta: entityMeta(id),
-    queryFn: () => unwrap(getOrder({ path: { id } })),
+    queryFn: () => fetchOrder(id),
   });
 }
 

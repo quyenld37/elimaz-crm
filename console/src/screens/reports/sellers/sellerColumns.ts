@@ -1,7 +1,10 @@
 // Cột của báo cáo Sản phẩm → Bán chạy, đúng tên và thứ tự của Nhanh (plan docs/plan/bao-cao.md việc 4), và luật quyền:
-// Lợi nhuận cần catalog.cost.read, Tồn cần report.inventory.read; thứ tự sắp xếp là việc của máy chủ.
+// Doanh thu cần report.revenue.read, Lợi nhuận cần catalog.cost.read, Tồn cần report.inventory.read; thứ tự sắp xếp là việc
+// của máy chủ.
 import type { ColumnSpec, LaterColumn } from "../../../shared/khung";
 import { visibleColumns } from "../reportRules";
+
+const REVENUE = "report.revenue.read";
 
 export const SELLER_SORTS = ["sold", "discount", "revenue", "profit"] as const;
 export type SellerSort = (typeof SELLER_SORTS)[number];
@@ -33,13 +36,20 @@ const COLUMNS: readonly SellerColumn[] = [
   number("profit", "Lợi nhuận", 176),
 ];
 
-export const sellerLater: readonly LaterColumn[] = [
-  { after: "revenue", label: "VAT" },
-  { after: "revenue", label: "Doanh thu + VAT" },
-];
+/** Cột chưa làm trong nút Cột; "Doanh thu + VAT" đi theo quyền xem doanh thu. */
+export function sellerLater(can: (permission: string) => boolean): LaterColumn[] {
+  return can(REVENUE)
+    ? [
+        { after: "revenue", label: "VAT" },
+        { after: "revenue", label: "Doanh thu + VAT" },
+      ]
+    : [{ after: "discount", label: "VAT" }];
+}
 
 export function sellerColumnsFor(can: (permission: string) => boolean): SellerColumn[] {
-  return visibleColumns(COLUMNS, can).filter((c) => c.id !== "onHand" || can("report.inventory.read"));
+  return visibleColumns(COLUMNS, can).filter(
+    (c) => (c.id !== "onHand" || can("report.inventory.read")) && (c.id !== "revenue" || can(REVENUE)),
+  );
 }
 
 /** Cột và chiều sắp xếp lấy từ đường link; giá trị lạ hay cột không được xem thì về mặc định: SL bán giảm dần. */
@@ -49,6 +59,7 @@ export function sellerSort(
   can: (permission: string) => boolean,
 ): { by: SellerSort; dir: "asc" | "desc" } {
   const found = SELLER_SORTS.find((s) => s === by);
-  if (found === undefined || (found === "profit" && !can("catalog.cost.read"))) return { by: "sold", dir: "desc" };
+  const hidden = (found === "profit" && !can("catalog.cost.read")) || (found === "revenue" && !can(REVENUE));
+  if (found === undefined || hidden) return { by: "sold", dir: "desc" };
   return { by: found, dir: dir === "tang" ? "asc" : "desc" };
 }
