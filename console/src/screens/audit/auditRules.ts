@@ -47,6 +47,9 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "cash.statement.import": "Nhập bảng đối soát COD",
   "cash.statement.confirm": "Xác nhận bảng đối soát COD",
   "cash.cod.adjust": "Điều chỉnh COD",
+  "identity.login": "Đăng nhập",
+  "identity.logout": "Đăng xuất",
+  "identity.session.revoke": "Đóng phiên đăng nhập",
   "customer.create": "Tạo khách",
   "customer.update": "Sửa khách",
   "customer.merge": "Gộp khách",
@@ -147,6 +150,7 @@ const ENTITY_TEXT: Readonly<Record<string, string>> = {
   "inventory.stocktake": "Kiểm kho",
   warehouse: "Kho",
   "identity.service_key": "Khóa dịch vụ",
+  "identity.session": "Phiên đăng nhập",
   "platform.job": "Việc nền",
   "platform.file_preset": "Cỡ ảnh",
 };

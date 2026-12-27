@@ -20,6 +20,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   internal: "Hệ thống gặp lỗi, chưa làm được. Thử lại sau ít phút",
   invalid_input: "Có ô nhập chưa đúng. Kiểm tra lại các ô được đánh dấu",
   job_state_conflict: "Việc nền đã đổi trạng thái. Tải lại để xem trạng thái mới",
+  login_failed: "Tên đăng nhập hoặc mật khẩu không đúng",
+  login_required: "Phiên đã hết, đăng nhập lại để tiếp tục",
   mfa_required: "Cần đăng nhập lại có bước xác minh thứ hai",
   not_found: "Không tìm thấy, có thể đã bị xóa",
   not_implemented: "Chức năng này chưa có",

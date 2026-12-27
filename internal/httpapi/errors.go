@@ -336,7 +336,7 @@ func stockShortage(err error) (code, variantID string, available int32, ok bool)
 }
 
 // writeAuthError đổi lỗi của bước xác thực (kiểm thẻ, nạp nhân viên) sang câu trả lời: thẻ sai 401 unauthenticated,
-// thiếu bước hai 401 mfa_required, nhân viên lạ hoặc bị khóa 403 forbidden (không cho biết email có tồn tại), lỗi
+// thiếu bước hai 401 mfa_required, chưa có hay hết phiên (chế độ mật khẩu) 401 login_required, nhân viên lạ hoặc bị khóa 403 forbidden (không cho biết email có tồn tại), lỗi
 // tạm của database 503 retry_later. Lỗi khác: log một lần (không có email, không có thẻ) rồi 500.
 func writeAuthError(d Deps, w http.ResponseWriter, r *http.Request, err error) {
 	switch {
@@ -344,6 +344,8 @@ func writeAuthError(d Deps, w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, r, http.StatusUnauthorized, codeMFARequired)
 	case errors.Is(err, identity.ErrInvalidToken):
 		writeError(w, r, http.StatusUnauthorized, codeUnauthenticated)
+	case errors.Is(err, identity.ErrNoSession):
+		writeError(w, r, http.StatusUnauthorized, codeLoginRequired)
 	case errors.Is(err, identity.ErrUnknownUser), errors.Is(err, identity.ErrLocked):
 		writeError(w, r, http.StatusForbidden, codeForbidden)
 	case errors.Is(err, db.ErrRetryLater), db.Unreachable(err):
