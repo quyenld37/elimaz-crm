@@ -11,7 +11,7 @@ import {
   type Order,
 } from "../../api";
 import { unwrap } from "../../app/errors";
-import { TOPICS, queryKey, type RealtimeMeta } from "../../app/queryClient";
+import { queryKey, type RealtimeMeta } from "../../app/queryClient";
 import { usePerms } from "../../shared/khung";
 import { useSourceList } from "../../shared/sources";
 import type { ScopedOrder } from "./pendingApi";
@@ -34,7 +34,7 @@ export function useTimeline(id: string) {
 export function useOrderWarehouse(o: Pick<Order, "warehouseId"> | undefined): string | undefined {
   const canStock = usePerms().can("inventory.read");
   const q = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     enabled: canStock && o?.warehouseId === undefined,
     queryFn: () => unwrap(listWarehouses()),
   });
@@ -91,7 +91,7 @@ export function useSources() {
 
 /** `enabled` = false: chưa đọc. */
 export function useOrderSettings(enabled = true) {
-  return useQuery({ queryKey: queryKey(ORDER_TOPIC, "settings"), queryFn: () => unwrap(getOrderSettings()), enabled });
+  return useQuery({ queryKey: queryKey("order.settings"), queryFn: () => unwrap(getOrderSettings()), enabled });
 }
 
 /**

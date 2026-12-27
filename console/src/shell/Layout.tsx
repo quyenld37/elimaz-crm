@@ -98,7 +98,7 @@ function CountChip({ c, className }: { c: Count; className?: string }) {
       variant={c.late > 0 ? "destructive" : "secondary"}
     >
       {c.n > 99 ? "99+" : c.n}
-      <span className="sr-only">{c.late > 0 ? ` việc, ${String(c.late)} quá hạn` : " việc"}</span>
+      <span className="sr-only">{c.late > 0 ? ` việc, ${String(c.late)} cần xử lý` : " việc"}</span>
     </Badge>
   );
 }

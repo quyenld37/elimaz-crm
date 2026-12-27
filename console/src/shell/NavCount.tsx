@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect } from "react";
 export interface NavCountProps {
   /** Số việc đang chờ. */
   n: number;
-  /** Số việc quá hạn trong n (tùy chọn). */
+  /** Số việc cần xử lý gấp trong n (tùy chọn): có thì huy hiệu đỏ. */
   late?: number;
 }
 
