@@ -130,7 +130,9 @@ func TestJudge_OwnCustomerLinkedLater(t *testing.T) {
 	e.wantReview("chưa biết là CTV", first.ID, affiliate.ReviewOK, "")
 	e.staff.ExecSQL(t, e.tenant, `INSERT INTO customer.customer_identities (tenant_id, customer_id, kind, value, source)
 		SELECT tenant_id, customer_id, 'phone', $2, 'staff' FROM ord.orders WHERE id = $1`, first.ID, f.Phone)
-	second := e.webOrder(ref, otherPhone, t0.Add(time.Hour))
+	in := e.webInput(ref, otherPhone)
+	in.Customer.CustomerID = &first.CustomerID // cùng hồ sơ khách; webInput mặc định tạo khách mới
+	second := e.place(in, t0.Add(time.Hour))
 	e.wantReview("đơn sau", second.ID, affiliate.ReviewRejected, "self_purchase")
 	e.sync(first.ID, t0.Add(time.Hour))
 	e.wantReview("đơn trước, xét lại", first.ID, affiliate.ReviewRejected, "self_purchase")
