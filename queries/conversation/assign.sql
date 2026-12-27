@@ -42,6 +42,7 @@ SELECT c.id, c.channel_account_id, c.customer_id, c.kind, c.status, c.assignee_i
        coalesce(cu.full_name, '')::text AS customer_name,
        coalesce(u.display_name, '')::text AS assignee_name,
        p.snippet AS post_snippet, p.created_time AS post_created_time, p.permalink AS post_permalink, p.image_file_id AS post_image_file_id,
+       p.picture_url AS post_picture_url,
        EXISTS (SELECT 1 FROM ord.orders_v AS o WHERE o.conversation_id = c.id AND o.status = 'draft'
                  AND o.deleted_at IS NULL) AS has_open_draft,
        (c.created_customer

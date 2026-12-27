@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -14,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/identity/internal/store"
-	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
 // Lỗi của quản lý nhân viên (PQ07). Lớp HTTP đổi sang mã ở internal/httpapi/errors.go. Lỗi không mang email.
@@ -49,7 +47,8 @@ const (
 // User là một nhân viên (không kèm grant).
 type User struct {
 	ID          uuid.UUID
-	Email       string
+	Email       string // rỗng: chỉ có tên đăng nhập
+	Username    string // rỗng: chưa có tên đăng nhập; chỉ ListStaff, GetStaff điền
 	DisplayName string
 	Status      string // active, locked
 	Version     int64
@@ -98,7 +97,7 @@ func staffRows(ctx context.Context, q *store.Queries, userID pgtype.UUID) ([]Sta
 	out := make([]StaffRow, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, StaffRow{
-			User:    User{ID: r.ID, Email: r.Email, DisplayName: r.DisplayName, Status: r.Status, Version: r.Version, CreatedAt: r.CreatedAt},
+			User:    User{ID: r.ID, Email: r.Email, Username: r.Username, DisplayName: r.DisplayName, Status: r.Status, Version: r.Version, CreatedAt: r.CreatedAt},
 			RoleKey: r.RoleKey, RoleName: r.RoleName, WarehouseIDs: r.WarehouseIds, PageIDs: r.PageIds,
 			HasOwn: r.OwnPermissions != nil, OwnPermissions: r.OwnPermissions, IsOwner: r.RoleKey == RoleKeyOwner,
 		})
@@ -114,8 +113,8 @@ func CreateStaff(ctx context.Context, tx pgx.Tx, actor AuthUser, email, displayN
 		return User{}, ErrGrantExceedsActor
 	}
 	key := NormalizeEmail(email)
-	name := strings.TrimSpace(displayName)
-	if !validEmail(key) || name == "" || utf8.RuneCountInString(name) > maxDisplayName {
+	name, ok := cleanDisplayName(displayName)
+	if !validEmail(key) || !ok {
 		return User{}, ErrInvalidInput
 	}
 	q := store.New(tx)
@@ -136,9 +135,9 @@ func CreateStaff(ctx context.Context, tx pgx.Tx, actor AuthUser, email, displayN
 	return User{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Status: u.Status, Version: u.Version, CreatedAt: u.CreatedAt}, nil
 }
 
-// EmailCheck là kết quả CheckEmail: Taken khi email đã có tài khoản (ở shop này hay shop khác); DisplayName chỉ khi tài
-// khoản thuộc shop của người hỏi (tên của shop khác không lộ).
-type EmailCheck struct {
+// LoginNameCheck là kết quả CheckEmail, CheckUsername: Taken khi email hay tên đã có tài khoản (ở shop này hay shop khác);
+// DisplayName chỉ khi tài khoản thuộc shop của người hỏi (tên của shop khác không lộ).
+type LoginNameCheck struct {
 	Taken       bool
 	DisplayName string
 }
@@ -146,31 +145,15 @@ type EmailCheck struct {
 // CheckEmail cho biết CreateStaff với email này có gặp ErrEmailTaken không, dùng khi nhân viên rời ô email ở hộp Thêm
 // nhân viên (Task 647). Đọc tuyến email (platform.tenant_routes, không RLS) trong tx của tenant của actor; không ghi.
 // Lỗi: ErrGrantExceedsActor (actor thiếu identity.users.manage), ErrInvalidInput (email sai dạng).
-func CheckEmail(ctx context.Context, tx pgx.Tx, actor AuthUser, email string) (EmailCheck, error) {
+func CheckEmail(ctx context.Context, tx pgx.Tx, actor AuthUser, email string) (LoginNameCheck, error) {
 	if !Can(actor, permUsersManage, nil) {
-		return EmailCheck{}, ErrGrantExceedsActor
+		return LoginNameCheck{}, ErrGrantExceedsActor
 	}
 	key := NormalizeEmail(email)
 	if !validEmail(key) {
-		return EmailCheck{}, ErrInvalidInput
+		return LoginNameCheck{}, ErrInvalidInput
 	}
-	tenantID, found, err := tenancy.ResolveTx(ctx, tx, RouteKindStaffEmail, key)
-	if err != nil {
-		return EmailCheck{}, fmt.Errorf("kiểm email nhân viên: %w", err)
-	}
-	if !found {
-		return EmailCheck{}, nil
-	}
-	out := EmailCheck{Taken: true}
-	if tenantID != actor.TenantID {
-		return out, nil
-	}
-	name, err := store.New(tx).StaffNameByEmail(ctx, key)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return EmailCheck{}, fmt.Errorf("đọc tên nhân viên theo email: %w", err)
-	}
-	out.DisplayName = name
-	return out, nil
+	return checkLoginName(ctx, tx, actor, RouteKindStaffEmail, key, store.New(tx).StaffNameByEmail)
 }
 
 // validEmail: kiểm hình thức tối thiểu (một @, hai phần khác rỗng, không khoảng trắng); Cloudflare Access mới là

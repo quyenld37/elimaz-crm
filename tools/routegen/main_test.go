@@ -199,6 +199,7 @@ func TestWriteRouteProblems(t *testing.T) {
 	ok := []string{
 		pre + `IdempotencyMode: "required", Auth: "access"},`,
 		pre + `IdempotencyMode: "no-replay", IdempotencyReason: "Trả bí mật một lần", Auth: "access"},`,
+		`{Method: "PUT", Pattern: "PUT /api/v1/x", OperationID: "op", Permission: "x", Write: true, IdempotencyMode: "no-replay", IdempotencyReason: "Không lưu thân", Auth: "access"},`,
 		webPre + `IdempotencyMode: "exempt", IdempotencyReason: "Chỉ tính giá, có \"ngoặc\"", Auth: "service_key"},`,
 		webPre + `IdempotencyMode: "required", Auth: "service_key", Admission: "flash", BodyLimit: 6291456},`,
 	}
@@ -237,7 +238,7 @@ func TestWriteRouteProblems(t *testing.T) {
 var routeField = regexp.MustCompile(`(\w+): ("(?:[^"\\]|\\.)*"|\w+)`)
 
 // writeRouteProblems kiểm một dòng route ghi đã sinh theo luật openapi 3 và 6: chế độ chống trùng thuộc {required,
-// exempt, no-replay}; required không có lý do; exempt, no-replay có lý do không rỗng và chỉ cho POST; Auth của route
+// exempt, no-replay}; required không có lý do; exempt, no-replay có lý do không rỗng và chỉ cho POST (no-replay: cả PUT); Auth của route
 // ghi là access hoặc service_key (riêng login công khai); service_key đúng khi và chỉ khi path /api/v1/web/*. Trả các vi phạm, rỗng là đạt.
 func writeRouteProblems(line string) []string {
 	f := map[string]string{}
@@ -262,7 +263,7 @@ func writeRouteProblems(line string) []string {
 		if strings.TrimSpace(reason) == "" {
 			problems = append(problems, "route "+mode+" cần lý do (IdempotencyReason) không rỗng")
 		}
-		if f["Method"] != "POST" {
+		if f["Method"] != "POST" && (mode != modeNoReplay || f["Method"] != "PUT") {
 			problems = append(problems, "route "+mode+" chỉ cho POST, có "+f["Method"])
 		}
 	default:

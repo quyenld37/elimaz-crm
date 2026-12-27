@@ -35,7 +35,7 @@ func (q *Queries) FindCommentConversation(ctx context.Context, arg FindCommentCo
 }
 
 const findPost = `-- name: FindPost :one
-SELECT id
+SELECT id, fetched_at
 FROM conversation.posts
 WHERE channel_account_id = $1
   AND external_id = $2
@@ -46,12 +46,17 @@ type FindPostParams struct {
 	ExternalID       string
 }
 
-// Mã bài của Page theo mã ngoài, không khóa.
-func (q *Queries) FindPost(ctx context.Context, arg FindPostParams) (uuid.UUID, error) {
+type FindPostRow struct {
+	ID        uuid.UUID
+	FetchedAt pgtype.Timestamptz
+}
+
+// Mã bài của Page theo mã ngoài và mốc đọc bài (NULL: chưa đọc lần nào), không khóa.
+func (q *Queries) FindPost(ctx context.Context, arg FindPostParams) (FindPostRow, error) {
 	row := q.db.QueryRow(ctx, findPost, arg.ChannelAccountID, arg.ExternalID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+	var i FindPostRow
+	err := row.Scan(&i.ID, &i.FetchedAt)
+	return i, err
 }
 
 const insertComment = `-- name: InsertComment :one

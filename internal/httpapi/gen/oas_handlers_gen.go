@@ -3287,6 +3287,108 @@ func (s *Server) handleChangeAffiliateCodeRequest(args [1]string, argsEscaped bo
 	}
 }
 
+// handleChangeMyPasswordRequest handles changeMyPassword operation.
+//
+// Mật khẩu hiện tại sai → 422 wrong_password (không dùng 401: phiên vẫn còn), tính
+// vào giới hạn gõ sai như lúc đăng nhập; quá giới hạn → 429 rate_limited kèm
+// Retry-After. Mật khẩu mới không đạt hay trùng mật khẩu hiện tại → 422
+// password_policy, không tính.
+//
+// PUT /api/v1/me/password
+func (s *Server) handleChangeMyPasswordRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ChangeMyPasswordOperation,
+			ID:   "changeMyPassword",
+		}
+	)
+	params, err := decodeChangeMyPasswordParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeChangeMyPasswordRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ChangeMyPasswordRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ChangeMyPasswordOperation,
+			OperationSummary: "Đổi mật khẩu của chính mình; đóng các phiên khác, xóa các máy quen khác (PQ-8; STAFF_AUTH=access trả 404)",
+			OperationID:      "changeMyPassword",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ChangeMyPasswordRequest
+			Params   = ChangeMyPasswordParams
+			Response = ChangeMyPasswordRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackChangeMyPasswordParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ChangeMyPassword(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ChangeMyPassword(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeChangeMyPasswordResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCheckCarrierAccountRequest handles checkCarrierAccount operation.
 //
 // Kiểm kết nối với hãng (việc nền; kết quả active hoặc auth_failed) (Task M3-09).
@@ -3731,6 +3833,91 @@ func (s *Server) handleCheckStaffEmailRequest(args [0]string, argsEscaped bool, 
 	}
 
 	if err := encodeCheckStaffEmailResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCheckStaffUsernameRequest handles checkStaffUsername operation.
+//
+// Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản,
+// PQ-8); tên người chỉ trả khi thuộc shop này.
+//
+// GET /api/v1/identity/users/username-check
+func (s *Server) handleCheckStaffUsernameRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CheckStaffUsernameOperation,
+			ID:   "checkStaffUsername",
+		}
+	)
+	params, err := decodeCheckStaffUsernameParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CheckStaffUsernameRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CheckStaffUsernameOperation,
+			OperationSummary: "Tên đăng nhập đã có người dùng chưa (kiểm khi rời ô ở hộp Tạo tài khoản, PQ-8); tên người chỉ trả khi thuộc shop này",
+			OperationID:      "checkStaffUsername",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "username",
+					In:   "query",
+				}: params.Username,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CheckStaffUsernameParams
+			Response = CheckStaffUsernameRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCheckStaffUsernameParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CheckStaffUsername(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CheckStaffUsername(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCheckStaffUsernameResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -9899,7 +10086,11 @@ func (s *Server) handleCreateShipmentRequest(args [1]string, argsEscaped bool, w
 
 // handleCreateStaffRequest handles createStaff operation.
 //
-// Tạo nhân viên mới (chưa có vai trò nào).
+// Thân có password (PQ-8, ADR-53): tạo người, tên đăng nhập, mật khẩu, nhóm và kho
+// trong một lần; cần đủ username, password, roleKey, warehouseIds (null là toàn shop),
+// không gửi email. Thiếu hay sai → 422 invalid_input; trùng tên → 409 username_taken; mật
+// khẩu không đạt → 422 password_policy. Thân cũ chỉ có email, displayName còn nhận
+// tới khi bỏ chế độ đăng nhập access: tạo người chưa xếp nhóm.
 //
 // POST /api/v1/identity/users
 func (s *Server) handleCreateStaffRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -9947,7 +10138,7 @@ func (s *Server) handleCreateStaffRequest(args [0]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateStaffOperation,
-			OperationSummary: "Tạo nhân viên mới (chưa có vai trò nào)",
+			OperationSummary: "Tạo tài khoản nhân viên (tên đăng nhập, mật khẩu, nhóm, kho)",
 			OperationID:      "createStaff",
 			Body:             request,
 			RawBody:          rawBody,
@@ -17607,6 +17798,71 @@ func (s *Server) handleGetMeRequest(args [0]string, argsEscaped bool, w http.Res
 	}
 
 	if err := encodeGetMeResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetMyAccountRequest handles getMyAccount operation.
+//
+// Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404).
+//
+// GET /api/v1/me/account
+func (s *Server) handleGetMyAccountRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetMyAccountRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetMyAccountOperation,
+			OperationSummary: "Tài khoản của chính người gọi (PQ-8; STAFF_AUTH=access trả 404)",
+			OperationID:      "getMyAccount",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetMyAccountRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetMyAccount(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetMyAccount(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetMyAccountResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -31409,8 +31665,8 @@ func (s *Server) handleListWebCampaignsRequest(args [0]string, argsEscaped bool,
 
 // handleLockStaffRequest handles lockStaff operation.
 //
-// Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa
-// mình).
+// Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ,
+// kể cả bởi Chủ khác; không tự khóa mình).
 //
 // POST /api/v1/identity/users/{id}/lock
 func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -31443,7 +31699,7 @@ func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    LockStaffOperation,
-			OperationSummary: "Khóa nhân viên (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)",
+			OperationSummary: "Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ, kể cả bởi Chủ khác; không tự khóa mình)",
 			OperationID:      "lockStaff",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -37028,6 +37284,113 @@ func (s *Server) handleResetPermissionMatrixRequest(args [0]string, argsEscaped 
 	}
 
 	if err := encodeResetPermissionMatrixResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleResetStaffPasswordRequest handles resetStaffPassword operation.
+//
+// Không đặt cho tài khoản chủ (409 owner_role_locked), cho chính mình (403
+// cannot_modify_self) hay người có quyền, kho mình không có (403 grant_exceeds_actor).
+// Người chưa có tên đăng nhập → 409 username_missing. Mật khẩu không đạt → 422
+// password_policy. Khai độ dài ở mô tả, không ở schema, để lỗi kiểm hợp đồng
+// không mang giá trị.
+//
+// PUT /api/v1/identity/staff/{id}/password
+func (s *Server) handleResetStaffPasswordRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ResetStaffPasswordOperation,
+			ID:   "resetStaffPassword",
+		}
+	)
+	params, err := decodeResetStaffPasswordParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeResetStaffPasswordRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ResetStaffPasswordRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ResetStaffPasswordOperation,
+			OperationSummary: "Đặt lại mật khẩu cho nhân viên; đóng mọi phiên và xóa mọi máy quen của người đó (PQ-8)",
+			OperationID:      "resetStaffPassword",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ResetStaffPasswordRequest
+			Params   = ResetStaffPasswordParams
+			Response = ResetStaffPasswordRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackResetStaffPasswordParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ResetStaffPassword(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ResetStaffPassword(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeResetStaffPasswordResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -45139,6 +45502,106 @@ func (s *Server) handleUpdateFulfillmentSettingsRequest(args [0]string, argsEsca
 	}
 
 	if err := encodeUpdateFulfillmentSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleUpdateMyAccountRequest handles updateMyAccount operation.
+//
+// Email, phone rỗng là xóa. Tên rỗng, email sai dạng, tài khoản chủ bỏ email → 422
+// invalid_input; SĐT sai → 422 invalid_phone; email đã có người dùng → 409 email_taken.
+//
+// PUT /api/v1/me/account
+func (s *Server) handleUpdateMyAccountRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UpdateMyAccountOperation,
+			ID:   "updateMyAccount",
+		}
+	)
+	params, err := decodeUpdateMyAccountParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUpdateMyAccountRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UpdateMyAccountRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UpdateMyAccountOperation,
+			OperationSummary: "Sửa tên hiển thị, email, SĐT của chính mình (tên đăng nhập không đổi được)",
+			OperationID:      "updateMyAccount",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *UpdateMyAccountRequest
+			Params   = UpdateMyAccountParams
+			Response = UpdateMyAccountRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUpdateMyAccountParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UpdateMyAccount(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UpdateMyAccount(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUpdateMyAccountResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

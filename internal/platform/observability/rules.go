@@ -272,17 +272,35 @@ func seriesRule(k seriesKey, pts []point, now time.Time) (alert, bool) {
 // loginRules: cảnh báo dò mật khẩu, đếm cả hệ thống trong 10 phút qua (tên chỉ số khai ở internal/modules/identity).
 func loginRules(ctx context.Context, q *store.Queries, o RuleOptions) ([]alert, error) {
 	rows, err := q.MetricSeries(ctx, store.MetricSeriesParams{
-		Names: []string{"login_failed", "login_locked", "login_ip_table_full"},
+		Names: []string{"login_failed", "login_locked", "login_ip_table_full", metricPasswordServer},
 		Since: o.Now.UTC().Truncate(time.Minute).Add(-loginLookback), Now: o.Now,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc chỉ số đăng nhập: %w", err)
 	}
 	sum := map[string]int64{}
+	var out []alert
 	for _, r := range rows {
+		if r.Name == metricPasswordServer {
+			out = append(out, serverPasswordAlert(r.Process, r.Bucket, int64(r.Sum)))
+			continue
+		}
 		sum[r.Name] += int64(r.Sum)
 	}
-	return loginAlerts(sum["login_failed"], sum["login_locked"], sum["login_ip_table_full"]), nil
+	return append(out, loginAlerts(sum["login_failed"], sum["login_locked"], sum["login_ip_table_full"])...), nil
+}
+
+// metricPasswordServer: đặt mật khẩu bằng lệnh trên máy chủ (identity.MetricPasswordServer).
+const metricPasswordServer = "login_password_server"
+
+// serverPasswordAlert: ai vào được máy chủ là đặt được mật khẩu của chủ shop, nên lần nào cũng báo gấp. Khóa gồm tiến trình,
+// phút và số đếm, để lần sau không bị gộp vào lần vừa báo.
+func serverPasswordAlert(process string, bucket time.Time, n int64) alert {
+	return alert{
+		fmt.Sprintf("password-server:%s:%d:%d", process, bucket.Unix(), n), SeverityUrgent,
+		"password-server: vừa có người chạy lệnh đặt mật khẩu nhân viên trên máy chủ lúc " + bucket.UTC().Format("15:04 02/01/2006") +
+			" UTC; không phải shop tự làm thì coi như máy chủ đã lộ",
+	}
 }
 
 // loginAlerts: một lần khóa tạm là chuyện thường (gõ nhầm); nhiều người bị khóa, nhiều lần sai hay bảng đếm IP đầy là

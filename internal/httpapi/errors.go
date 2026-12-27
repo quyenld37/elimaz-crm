@@ -243,7 +243,7 @@ func writeDomainError(w http.ResponseWriter, r *http.Request, err error) bool {
 // mới của vùng đã có chỉ sửa tệp của vùng đó.
 func domainErrorMappers() []func(error) (int, string, bool) {
 	return []func(error) (int, string, bool){
-		identityError, catalogError, filesError, orderError, customerError, promotionError, inventoryError,
+		identityError, accountError, catalogError, filesError, orderError, customerError, promotionError, inventoryError,
 		queriesError, fulfillmentError, cashError, webError, contentError, channelError, conversationError, reportsError,
 		affiliateError,
 	}

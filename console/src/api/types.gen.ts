@@ -161,6 +161,9 @@ export type LoginSession = {
     expiresAt: string;
 };
 
+/**
+ * username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner: máy chủ từ PQ-8 luôn trả
+ */
 export type Me = {
     /**
      * Chỉ có khi máy chủ nhận đăng nhập bằng mật khẩu (STAFF_AUTH=password)
@@ -168,6 +171,25 @@ export type Me = {
     authMode?: 'password';
     userId: string;
     email: string;
+    /**
+     * Rỗng khi chưa có tên đăng nhập
+     */
+    username?: string;
+    displayName?: string;
+    /**
+     * Nhóm quyền; null là chưa xếp nhóm
+     */
+    roleKey?: string | null;
+    roleName?: string | null;
+    /**
+     * Có quyền riêng, không theo nhóm
+     */
+    hasOwnPermissions?: boolean;
+    /**
+     * Các kho được giao; null là toàn shop
+     */
+    warehouseIds?: Array<string> | null;
+    isOwner?: boolean;
     /**
      * Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn shop (ADR-50)
      */
@@ -204,7 +226,14 @@ export type StaffGrant = {
 
 export type StaffMember = {
     id: string;
+    /**
+     * Rỗng khi người này không có email
+     */
     email: string;
+    /**
+     * Tên đăng nhập, chỉ có ở listStaff và khi đã đặt; câu trả lời của lệnh ghi không kèm (thân đó nằm trong khóa chống trùng)
+     */
+    username?: string;
     displayName: string;
     status: 'active' | 'locked';
     version: number;
@@ -232,9 +261,62 @@ export type StaffMember = {
     warnings?: Array<ScopeWarning>;
 };
 
+/**
+ * Độ dài và mẫu của username, password kiểm ở máy chủ, không khai ở đây để lỗi kiểm hợp đồng không mang giá trị
+ */
 export type CreateStaffRequest = {
-    email: string;
+    /**
+     * Chỉ của thân cũ (không có password)
+     */
+    email?: string;
     displayName: string;
+    /**
+     * 3 đến 50 ký tự a-z 0-9 . _ -, đổi về chữ thường; không đổi được về sau
+     */
+    username?: string;
+    /**
+     * 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+     */
+    password?: string;
+    roleKey?: string;
+    /**
+     * Các kho được giao; null là toàn shop; thiếu trường hay mảng rỗng → 422
+     */
+    warehouseIds?: Array<string> | null;
+};
+
+export type ResetStaffPasswordRequest = {
+    /**
+     * 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+     */
+    password: string;
+};
+
+export type MyAccount = {
+    username: string;
+    displayName: string;
+    /**
+     * Rỗng khi chưa có
+     */
+    email: string;
+    /**
+     * Dạng +84…; rỗng khi chưa có
+     */
+    phone: string;
+};
+
+export type UpdateMyAccountRequest = {
+    displayName: string;
+    email: string;
+    phone: string;
+};
+
+export type ChangeMyPasswordRequest = {
+    current: string;
+    /**
+     * 12 đến 128 ký tự, không chứa tên đăng nhập, không dễ đoán
+     */
+    next: string;
 };
 
 export type SetStaffAccessRequest = {
@@ -554,7 +636,7 @@ export type JobCounts = {
 
 export type StaffEmailCheck = {
     /**
-     * Email đã có tài khoản (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken
+     * Email hay tên đăng nhập đã có người dùng (ở shop này hay shop khác); createStaff sẽ trả 409 email_taken, username_taken
      */
     taken: boolean;
     /**
@@ -7617,6 +7699,10 @@ export type ChatPostRef = {
      * Ảnh bài đã chép về CRM (Task 501); đường dẫn 5 phút lấy bằng getAttachmentUrl của hội thoại comment trên bài
      */
     imageFileId?: string;
+    /**
+     * Link ảnh bài trên máy chủ của kênh, khi kênh không cho chép tệp về CRM (Pancake, HC-4)
+     */
+    imageUrl?: string;
 };
 
 export type PagePost = {
@@ -10885,6 +10971,36 @@ export type CheckStaffEmailResponses = {
 
 export type CheckStaffEmailResponse = CheckStaffEmailResponses[keyof CheckStaffEmailResponses];
 
+export type CheckStaffUsernameData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Tên cần kiểm, không phân biệt hoa thường; không ghi vào log. Sai dạng → 422 invalid_input
+         */
+        username: string;
+    };
+    url: '/api/v1/identity/users/username-check';
+};
+
+export type CheckStaffUsernameErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CheckStaffUsernameError = CheckStaffUsernameErrors[keyof CheckStaffUsernameErrors];
+
+export type CheckStaffUsernameResponses = {
+    /**
+     * checkStaffUsername
+     */
+    200: StaffEmailCheck;
+};
+
+export type CheckStaffUsernameResponse = CheckStaffUsernameResponses[keyof CheckStaffUsernameResponses];
+
 export type ListStaffBasicData = {
     body?: never;
     path?: never;
@@ -10975,6 +11091,39 @@ export type SetStaffAccessResponses = {
 };
 
 export type SetStaffAccessResponse = SetStaffAccessResponses[keyof SetStaffAccessResponses];
+
+export type ResetStaffPasswordData = {
+    body: ResetStaffPasswordRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/staff/{id}/password';
+};
+
+export type ResetStaffPasswordErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ResetStaffPasswordError = ResetStaffPasswordErrors[keyof ResetStaffPasswordErrors];
+
+export type ResetStaffPasswordResponses = {
+    /**
+     * Nhân viên (không đổi version)
+     */
+    200: StaffMember;
+};
+
+export type ResetStaffPasswordResponse = ResetStaffPasswordResponses[keyof ResetStaffPasswordResponses];
 
 export type LockStaffData = {
     body?: never;
@@ -11691,6 +11840,93 @@ export type GetMeResponses = {
 };
 
 export type GetMeResponse = GetMeResponses[keyof GetMeResponses];
+
+export type GetMyAccountData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/account';
+};
+
+export type GetMyAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetMyAccountError = GetMyAccountErrors[keyof GetMyAccountErrors];
+
+export type GetMyAccountResponses = {
+    /**
+     * Tài khoản
+     */
+    200: MyAccount;
+};
+
+export type GetMyAccountResponse = GetMyAccountResponses[keyof GetMyAccountResponses];
+
+export type UpdateMyAccountData = {
+    body: UpdateMyAccountRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/account';
+};
+
+export type UpdateMyAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateMyAccountError = UpdateMyAccountErrors[keyof UpdateMyAccountErrors];
+
+export type UpdateMyAccountResponses = {
+    /**
+     * Tài khoản sau khi sửa
+     */
+    200: MyAccount;
+};
+
+export type UpdateMyAccountResponse = UpdateMyAccountResponses[keyof UpdateMyAccountResponses];
+
+export type ChangeMyPasswordData = {
+    body: ChangeMyPasswordRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/me/password';
+};
+
+export type ChangeMyPasswordErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ChangeMyPasswordError = ChangeMyPasswordErrors[keyof ChangeMyPasswordErrors];
+
+export type ChangeMyPasswordResponses = {
+    /**
+     * Đã đổi
+     */
+    204: void;
+};
+
+export type ChangeMyPasswordResponse = ChangeMyPasswordResponses[keyof ChangeMyPasswordResponses];
 
 export type GetShopProfileData = {
     body?: never;

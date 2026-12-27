@@ -117,6 +117,7 @@ func (c *Channel) FetchPost(ctx context.Context, acc channel.ChannelAccount, cre
 
 - Adapter hiện thực `channel.PostFetcher` là lệnh `fetch_post` đang có tự chạy khi gặp bài mới. Đọc bằng `post_ids`, một bài một lần.
 - Chữ: 200 ký tự đầu. Link: mã bài dạng số của Facebook → `https://www.facebook.com/<mã bài>`; nền tảng khác để trống, màn ẩn nút Mở bài.
+- **Đọc thật 27/12/2026 (chủ shop OK):** có ảnh ở `attachments.data[].url`. Chỉ lưu link: thêm cột `conversation.posts.picture_url`, API trả `imageUrl`.
 - Ảnh: tài liệu không ghi trường ảnh. Lần gọi thật có thì điền `PictureURL`; không có thì thẻ chỉ có chữ. Không thêm đường tải ảnh mới.
 - Bài cũ đã ghi trước PR này: hội thoại có bình luận mới thì đọc lại một lần; không quét lại toàn bộ.
 

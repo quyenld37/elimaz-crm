@@ -332,7 +332,16 @@ thì tiến trình không lên. Thêm dòng vào `docker/compose.prod.env.exampl
 Tạo tài khoản có tên và mật khẩu, đặt lại và tự đổi mật khẩu, khóa tài khoản đóng phiên trong cùng transaction, lệnh `set-password`, thông tin thêm của
 `getMe`, RUNBOOK chuyển và lui. PQ-7 chưa có API nào ghi mật khẩu, nên bật `password` ngay sau PQ-7 thì không ai vào được.
 
-`must_change` (bắt đổi mật khẩu ở lần vào đầu): PQ-7 chỉ tạo cột, mặc định `false`, chưa đọc. Plan và hợp đồng màn chưa nói ai đặt nó, màn hiện gì; PQ-8 phải chốt.
+PQ-8 đã làm (27/12/2026), những điều chốt thêm:
+
+- Ba đường tài khoản của mình (`GET`, `PUT /api/v1/me/account`, `PUT /api/v1/me/password`) trả 404 ở chế độ `access`, như các đường đăng nhập: ở chế độ đó email
+  là danh tính do Access xác nhận, tự đổi là tự khóa mình ngoài cửa. Tạo tài khoản và đặt lại mật khẩu chạy ở cả hai chế độ, để chuẩn bị xong người trước khi đổi.
+- Mã băm thân lưu cùng khóa chống trùng được bọc HMAC bằng khóa ngẫu nhiên của tiến trình khi thân có mật khẩu: sha256 trần cho người đọc được bảng dò mật khẩu nhanh
+  hơn argon2id rất nhiều. Đổi lại: gửi lại cùng khóa sau khi máy chủ khởi động lại nhận 422, không nhận kết quả cũ.
+- `updateMyAccount` khai `no-replay`, nên email, SĐT không nằm trong khóa chống trùng; gửi lại cùng khóa nhận 409 `already_processed`.
+- Lệnh trên máy chủ ghi chỉ số `login_password_server` trước rồi mới đổi mật khẩu; worker gửi cảnh báo gấp `password-server` mỗi lần. Ghi chỉ số lỗi thì không đổi gì.
+
+`must_change` (**không dùng**, chốt 27/12/2026; phần dưới giữ để tra): PQ-7 chỉ tạo cột, mặc định `false`, chưa đọc. Plan và hợp đồng màn chưa nói ai đặt nó, màn hiện gì; PQ-8 phải chốt.
 Nếu dùng thì **máy chủ** chặn mọi route trừ `getMe`, đổi mật khẩu, `logout`; chỉ nhắc trên màn là không đủ.
 
 `changeMyPassword` xóa các máy quen **khác** của người đó, giữ máy đang dùng, cùng transaction với đóng các phiên khác (đã chốt).
