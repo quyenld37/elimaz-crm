@@ -11,7 +11,7 @@ import (
 	"github.com/go-faster/yaml"
 )
 
-var orderDataName = regexp.MustCompile(`(?i)^(.*order(id|ids|code|codes)|copiedFromOrderId|.*shipment(id|ids|code)|returnId|trackingCode)$`)
+var orderDataName = regexp.MustCompile(`(?i)^(.*order(id|ids|code|codes)|copiedFromOrderId|.*shipment(id|ids|code)|returnId|trackingCode|lastError)$`) // lastError: chữ của việc nền, có thể kèm mã đơn
 
 var orderDataPath = regexp.MustCompile(`^/api/v1/(orders|order-requests|shipments|returns|callback-tasks|shipment-anomalies|address-changes|label-batches)(/|$)`)
 

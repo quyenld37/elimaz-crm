@@ -4154,7 +4154,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/OrderList"
+                $ref: "#/components/schemas/OrderDuplicateCheck"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/order-duplicates:
@@ -13967,7 +13967,7 @@ components:
           description: Chỉ có ở comment_claimed — mã đơn nháp của comment (M4, Task 172)
         drafts:
           type: array
-          description: Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172)
+          description: Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172); vắng khi mọi nháp đều ngoài giới hạn xem đơn của người gọi (PQ-5)
           items:
             $ref: "#/components/schemas/LiveDraftRef"
         name:
@@ -20786,6 +20786,18 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OrderListItem"
+    OrderDuplicateCheck:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderListItem"
+        hiddenCount:
+          type: integer
+          format: int32
+          description: Số đơn có thể trùng nằm ngoài giới hạn xem đơn của người gọi (không trả mã); vắng khi không có
     DeletedOrderList:
       type: object
       required: [items]

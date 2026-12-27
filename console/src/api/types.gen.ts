@@ -62,7 +62,7 @@ export type Error = {
      */
     orderCode?: string;
     /**
-     * Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172)
+     * Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172); vắng khi mọi nháp đều ngoài giới hạn xem đơn của người gọi (PQ-5)
      */
     drafts?: Array<LiveDraftRef>;
     /**
@@ -4208,6 +4208,14 @@ export type OrderPage = {
 
 export type OrderList = {
     items: Array<OrderListItem>;
+};
+
+export type OrderDuplicateCheck = {
+    items: Array<OrderListItem>;
+    /**
+     * Số đơn có thể trùng nằm ngoài giới hạn xem đơn của người gọi (không trả mã); vắng khi không có
+     */
+    hiddenCount?: number;
 };
 
 export type DeletedOrderList = {
@@ -15801,7 +15809,7 @@ export type CheckOrderDuplicatesResponses = {
     /**
      * checkOrderDuplicates
      */
-    200: OrderList;
+    200: OrderDuplicateCheck;
 };
 
 export type CheckOrderDuplicatesResponse = CheckOrderDuplicatesResponses[keyof CheckOrderDuplicatesResponses];

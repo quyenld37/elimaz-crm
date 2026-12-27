@@ -33,15 +33,16 @@ WHERE cl.message_id = @message_id;
 
 -- name: OpenDraftsOfRootInSession :many
 -- Đơn nháp còn draft của nhóm khách root_id có ghi nhận trong phiên live_session_id (gợi ý thêm vào nháp, LV09); mới
--- nhất trước.
-SELECT o.id, o.code, o.grand_total, o.version, o.draft_expires_at
+-- nhất trước. Trả cả nháp ngoài giới hạn xem của người gọi (order_visible sai, xếp sau): có nháp là phải chặn lên đơn thứ
+-- hai (PQ-5); bên gọi không trả nháp đó ra ngoài.
+SELECT o.id, o.code, o.grand_total, o.version, o.draft_expires_at, ord.order_visible(o.id)::boolean AS order_visible
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS cu ON cu.id = o.customer_id
-WHERE o.status = 'draft' AND o.deleted_at IS NULL AND ord.order_visible(o.id)
+WHERE o.status = 'draft' AND o.deleted_at IS NULL
   AND cu.root_id = @root_id
   AND EXISTS (SELECT 1 FROM conversation.live_comment_claims AS cl
               WHERE cl.order_id = o.id AND cl.live_session_id = @live_session_id)
-ORDER BY o.created_at DESC, o.id DESC
+ORDER BY order_visible DESC, o.created_at DESC, o.id DESC
 LIMIT 20;
 
 -- name: DraftItems :many

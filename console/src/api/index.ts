@@ -2774,6 +2774,7 @@ export type {
   OrderCustomer,
   OrderDateBasis,
   OrderDuplicate,
+  OrderDuplicateCheck,
   OrderDuplicatePage,
   OrderGroup,
   OrderId,

@@ -22854,7 +22854,8 @@ type Error struct {
 	OrderId OptUUID `json:"orderId"`
 	// Chỉ có ở comment_claimed — mã đơn nháp của comment (M4, Task 172).
 	OrderCode OptString `json:"orderCode"`
-	// Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172).
+	// Chỉ có ở open_draft_exists — đơn nháp khách đang có trong phiên live (M4, Task 172);
+	// vắng khi mọi nháp đều ngoài giới hạn xem đơn của người gọi (PQ-5).
 	Drafts []LiveDraftRef `json:"drafts"`
 	// Chỉ có ở template_variable_missing — tên biến thiếu giá trị (M4, Task 161);
 	// print_template_keyword — từ khóa sai; print_template_unsafe — thẻ, thuộc tính, kiểu
@@ -45368,6 +45369,36 @@ func (s *OrderDuplicate) SetResolvedAt(val OptDateTime) {
 
 func (*OrderDuplicate) resolveOrderDuplicateRes() {}
 
+// Ref: #/components/schemas/OrderDuplicateCheck
+type OrderDuplicateCheck struct {
+	Items []OrderListItem `json:"items"`
+	// Số đơn có thể trùng nằm ngoài giới hạn xem đơn của người gọi (không trả
+	// mã); vắng khi không có.
+	HiddenCount OptInt32 `json:"hiddenCount"`
+}
+
+// GetItems returns the value of Items.
+func (s *OrderDuplicateCheck) GetItems() []OrderListItem {
+	return s.Items
+}
+
+// GetHiddenCount returns the value of HiddenCount.
+func (s *OrderDuplicateCheck) GetHiddenCount() OptInt32 {
+	return s.HiddenCount
+}
+
+// SetItems sets the value of Items.
+func (s *OrderDuplicateCheck) SetItems(val []OrderListItem) {
+	s.Items = val
+}
+
+// SetHiddenCount sets the value of HiddenCount.
+func (s *OrderDuplicateCheck) SetHiddenCount(val OptInt32) {
+	s.HiddenCount = val
+}
+
+func (*OrderDuplicateCheck) checkOrderDuplicatesRes() {}
+
 type OrderDuplicateMatchedBy string
 
 const (
@@ -45912,23 +45943,6 @@ func (s *OrderLineInput) SetQty(val int32) {
 func (s *OrderLineInput) SetLineDiscount(val OptMoney) {
 	s.LineDiscount = val
 }
-
-// Ref: #/components/schemas/OrderList
-type OrderList struct {
-	Items []OrderListItem `json:"items"`
-}
-
-// GetItems returns the value of Items.
-func (s *OrderList) GetItems() []OrderListItem {
-	return s.Items
-}
-
-// SetItems sets the value of Items.
-func (s *OrderList) SetItems(val []OrderListItem) {
-	s.Items = val
-}
-
-func (*OrderList) checkOrderDuplicatesRes() {}
 
 // Ref: #/components/schemas/OrderListItem
 type OrderListItem struct {

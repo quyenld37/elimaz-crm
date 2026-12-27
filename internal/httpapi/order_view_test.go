@@ -408,6 +408,47 @@ func TestOrderView_OpenOthers(t *testing.T) {
 	}
 }
 
+// Đơn mở được nhờ công tắc "Chi tiết đơn hàng": phần đi kèm theo mã đơn đó (nghĩa vụ hoàn tiền, ghi nhận CTV) phải đủ, không
+// trả "không có"; danh sách chung vẫn chỉ có của đơn mình.
+func TestOrderView_OpenOthersParts(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	ids := e.refSeed()
+	order := ids[refOrder].String()
+	const refunds = "/api/v1/refund-obligations"
+	e.limit(identity.ViewLimits{OwnOrders: true, OpenOtherOrders: true})
+	if got := e.ids(viewSeller, refunds+"?orderId="+order); !slices.Equal(got, idStrings(ids[refRefund])) {
+		t.Errorf("hoàn tiền của đơn: %v, muốn %s", got, ids[refRefund])
+	}
+	if a := mustOK(t, "ghi nhận CTV", e.as(viewSeller, http.MethodGet, "/api/v1/affiliate-attributions/by-order/"+order, ""), http.StatusOK); a["id"] != ids[refAffiliate].String() {
+		t.Errorf("ghi nhận CTV: %v, muốn %s", a["id"], ids[refAffiliate])
+	}
+	if got := e.ids(viewSeller, refunds); len(got) != 0 {
+		t.Errorf("danh sách chung: %v, muốn trống", got)
+	}
+}
+
+// Kiểm đơn trùng xét mọi đơn: đơn ngoài phạm vi chỉ có số lượng ở hiddenCount, không có mã; không giới hạn thì đủ đơn,
+// không có hiddenCount.
+func TestOrderView_DuplicateCheck(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	mine, other := e.order(viewSeller), e.order(orderClerk)
+	path := "/api/v1/order-duplicate-check?phone=0901234567&variantIds=" + e.v.String()
+	check := func(name string, hidden any, want []string) {
+		t.Helper()
+		if got := e.ids(viewSeller, path); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, muốn %v", name, got, want)
+		}
+		if b := mustOK(t, name, e.as(viewSeller, http.MethodGet, path, ""), http.StatusOK); b["hiddenCount"] != hidden {
+			t.Errorf("%s: hiddenCount %v, muốn %v", name, b["hiddenCount"], hidden)
+		}
+	}
+	check("không giới hạn", nil, idStrings(mine, other))
+	e.limit(identity.ViewLimits{OwnOrders: true})
+	check("chỉ đơn mình tạo", 1.0, idStrings(mine))
+}
+
 // Người bị giới hạn không nhận được đơn website chưa ai tạo; tắt giới hạn thì nhận được.
 func TestOrderView_ClaimWebOrder(t *testing.T) {
 	t.Parallel()
@@ -570,6 +611,10 @@ func visibleBySQL(t *testing.T, s *testkit.Staff, tenant uuid.UUID, v queries.Or
 	ctx := tenancy.WithSetting(t.Context(), db.Setting{Name: queries.OrderViewSetting, Value: value})
 	var out []string
 	if err := tenancy.WithTenant(ctx, s.App, tenant, func(tx pgx.Tx) error {
+		// Ép chạy trong tiến trình song song: hai hàm khai PARALLEL SAFE (0840) phải cho cùng kết quả ở đó.
+		if _, err := tx.Exec(ctx, "SET LOCAL debug_parallel_query = on"); err != nil {
+			return err //nolint:wrapcheck // test
+		}
 		return tx.QueryRow(ctx, `SELECT coalesce(array_agg(id::text ORDER BY id::text), '{}') FROM ord.orders WHERE ord.order_visible(id)`).Scan(&out)
 	}); err != nil {
 		t.Fatal(err)
@@ -622,6 +667,16 @@ func TestOrderView_SQLMatchesList(t *testing.T) {
 	}
 	if len(sizes) < 4 {
 		t.Errorf("dữ liệu thử không phân biệt các phạm vi: %v", sizes)
+	}
+}
+
+// Hai hàm giới hạn xem đơn không được chặn kế hoạch song song của câu gọi chúng (migration 0840).
+func TestOrderView_ParallelSafe(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	if n := e.count(`SELECT count(*) FROM pg_proc WHERE proparallel = 's'
+		AND oid IN ('ord.order_visible(uuid)'::regprocedure, 'ord.order_in_view(uuid,jsonb)'::regprocedure)`); n != 2 {
+		t.Errorf("%d hàm PARALLEL SAFE, muốn 2", n)
 	}
 }
 

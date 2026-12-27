@@ -12,14 +12,13 @@ WHERE o.seller_id = @seller_id AND o.id = @id;
 -- name: FindDuplicateCandidates :many
 -- Đơn khác cancelled của người bán, tạo trong [from, to], cùng gốc khách root_id hoặc cùng SĐT giao (khác rỗng), có ít
 -- nhất một biến thể trong variant_ids. matched_by: customer khi cùng gốc, còn lại phone. exclude_id: đơn X (uuid rỗng
--- khi kiểm ở form trước khi tạo). Mới nhất trước.
-SELECT o.id, (CASE WHEN c.root_id = sqlc.narg(root_id)::uuid THEN 'customer' ELSE 'phone' END)::text AS matched_by
+-- khi kiểm ở form trước khi tạo). Mới nhất trước. order_visible sai: ngoài giới hạn xem của người gọi (PQ-5).
+SELECT o.id, ord.order_visible(o.id)::boolean AS order_visible, (CASE WHEN c.root_id = sqlc.narg(root_id)::uuid THEN 'customer' ELSE 'phone' END)::text AS matched_by
 FROM ord.orders o
 JOIN customer.customers_v c ON c.id = o.customer_id
 WHERE o.seller_id = @seller_id
   AND o.id <> @exclude_id::uuid
   AND o.status <> 'cancelled' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
-  AND ord.order_visible(o.id)
   AND o.created_at BETWEEN @from_at::timestamptz AND @to_at::timestamptz
   AND (c.root_id = sqlc.narg(root_id)::uuid OR (@ship_phone::text <> '' AND o.ship_phone = @ship_phone::text))
   AND EXISTS (SELECT 1 FROM ord.order_items i

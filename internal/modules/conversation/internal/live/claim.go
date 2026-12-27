@@ -312,11 +312,11 @@ func (r *claimRun) notClaimed(ctx context.Context) error {
 // create là bước 3–4 của ModeNew.
 func (r *claimRun) create(ctx context.Context, def PageDefaults) (ClaimResult, error) {
 	if !r.in.ForceNew {
-		drafts, err := openDrafts(ctx, r.q, r.root, r.session.ID)
+		drafts, found, err := openDrafts(ctx, r.q, r.root, r.session.ID)
 		if err != nil {
 			return ClaimResult{}, err
 		}
-		if len(drafts) > 0 {
+		if found {
 			return ClaimResult{}, &OpenDraftExistsError{Drafts: drafts}
 		}
 	}

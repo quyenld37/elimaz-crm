@@ -153,10 +153,14 @@ func orderRoutes() map[string]orderRule {
 // operationId, kèm lý do. Hỏi trước khi thêm: route có trả hay sửa được một đơn cụ thể ngoài phạm vi không; có thì
 // phải ở orderRoutes.
 func orderExempt() map[string]string {
+	const jobWhy = "màn vận hành (platform.jobs.manage): không trả payload; chữ lỗi của việc hỏng có thể kèm mã đơn, mở đơn vẫn qua cổng kiểm"
 	return map[string]string{
 		"listSalesOrdersDrilldown":   "báo cáo tính trên cả shop, khóa bằng quyền báo cáo (plan PQ-5, mục Không áp)",
 		"pickShippingFee":            "tính phí ship từ giỏ hàng gửi lên, không đọc đơn nào",
 		"listUnmatchedCarrierEvents": "sự kiện hãng chưa khớp vận đơn nào nên chưa thuộc đơn nào",
+		"listJobs":                   jobWhy,
+		"retryJob":                   jobWhy,
+		"abandonJob":                 jobWhy,
 		"stream":                     "báo hiệu chỉ có chủ đề và mã đối tượng; đọc nội dung phải qua API có kiểm",
 		"getCatalogImportTemplate":   "tệp mẫu nhập sản phẩm, không có đơn",
 		"getCustomerImportTemplate":  "tệp mẫu nhập khách, không có đơn",
@@ -293,12 +297,18 @@ func orderGate(d Deps, rt Route, next http.Handler) http.Handler {
 				writeHandlerError(d, w, r, err)
 				return
 			}
+			if s.readOnly {
+				// Yêu cầu chỉ hỏi về các đơn vừa xét: câu SQL đi kèm (hoàn tiền, ghi nhận CTV) không lọc nữa, kẻo báo nhầm "không có".
+				ctx = tenancy.WithSetting(ctx, db.Setting{Name: queries.OrderViewSetting})
+			}
 		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
-// withOrderScope đọc phạm vi xem đơn của u; bị giới hạn thì trả ctx mang orderScope và tham số cho ord.order_visible.
+// withOrderScope đọc phạm vi xem đơn của u; bị giới hạn thì trả ctx mang orderScope và tham số cho ord.order_visible. Đọc
+// bằng transaction riêng: gộp vào identity.LoadUser thì mọi route đều trả giá, gộp vào transaction của handler thì đã muộn
+// (tham số phải đặt lúc mở transaction, và cổng phải đứng trước phần phát lại câu trả lời đã lưu).
 func withOrderScope(r *http.Request, d Deps, u identity.AuthUser) (context.Context, error) {
 	ctx := r.Context()
 	now := time.Now

@@ -13,6 +13,9 @@ import (
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/templates"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/platform/db"
+	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/queries"
 )
 
 func (e *tplEnv) render(id uuid.UUID, in templates.RenderInput) (templates.Rendered, error) {
@@ -102,6 +105,39 @@ func TestRender_OrderCode(t *testing.T) {
 	vd := e.mustCreate(e.owner, templates.Input{Shortcut: "vd", Title: "Vận đơn", Body: "Mã vận đơn {ma_van_don}"})
 	if _, err := e.render(vd.ID, templates.RenderInput{ConversationID: e.convLan, Actor: &e.reader}); missingName(err) != "ma_van_don" {
 		t.Fatalf("mã vận đơn: %v", err)
+	}
+}
+
+// Giới hạn xem đơn (PQ-5): đơn mới nhất của khách ngoài phạm vi của người gọi → thiếu giá trị, không lấy đơn cũ hơn (gửi
+// khách nhầm mã đơn).
+func TestRender_OrderCodeOutOfView(t *testing.T) {
+	t.Parallel()
+	e := newTplEnv(t)
+	tp := e.mustCreate(e.owner, templates.Input{Shortcut: "don", Title: "Đơn", Body: "Đơn {ma_don} đã lên ạ"})
+	mine, mineCode := e.order(e.lan)
+	latest, _ := e.order(e.lan)
+	own := func(id uuid.UUID) {
+		e.staff.ExecSQL(t, e.tenant, "UPDATE ord.orders SET created_by = $2 WHERE id = $1", id, e.reader.UserID)
+	}
+	own(mine)
+	value, err := queries.OrderView{CreatedBy: &e.reader.UserID}.SettingValue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := tenancy.WithSetting(t.Context(), db.Setting{Name: queries.OrderViewSetting, Value: value})
+	render := func() (out templates.Rendered, err error) {
+		err = tenancy.WithTenant(ctx, e.staff.App, e.tenant, func(tx pgx.Tx) (err error) {
+			out, err = templates.Render(ctx, tx, tp.ID, templates.RenderInput{ConversationID: e.convLan, Actor: &e.reader})
+			return err //nolint:wrapcheck // test
+		})
+		return out, err
+	}
+	if got, err := render(); missingName(err) != "ma_don" {
+		t.Errorf("đơn mới nhất của người khác: %+v %v, muốn thiếu ma_don (đơn cũ hơn là %s)", got, err, mineCode)
+	}
+	own(latest)
+	if got, err := render(); err != nil || got.Text == "" {
+		t.Errorf("đơn mới nhất của mình: %+v %v", got, err)
 	}
 }
 

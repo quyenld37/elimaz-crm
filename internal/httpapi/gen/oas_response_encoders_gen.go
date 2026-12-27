@@ -1373,7 +1373,7 @@ func encodeCheckOpeningStocktakeResponse(response CheckOpeningStocktakeRes, w ht
 
 func encodeCheckOrderDuplicatesResponse(response CheckOrderDuplicatesRes, w http.ResponseWriter) error {
 	switch response := response.(type) {
-	case *OrderList:
+	case *OrderDuplicateCheck:
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(200)
 
