@@ -21,3 +21,13 @@ func (s *Staff) SeedAdminUnits(t testing.TB) {
 		t.Fatalf("testkit: chèn danh mục hành chính mẫu: %v", err)
 	}
 }
+
+// RetireAdminUnits cho mọi đơn vị hành chính ngoài các mã keep ngừng dùng, để test đếm hay khớp cả danh mục chỉ còn
+// thấy dữ liệu mẫu của mình (migration đã nạp danh mục thật hơn ba nghìn xã).
+func (s *Staff) RetireAdminUnits(t testing.TB, keep ...string) {
+	t.Helper()
+	if _, err := s.Owner.Pool.Exec(t.Context(), `UPDATE customer.admin_units SET retired_on = DATE '2026-12-27'
+		WHERE code <> ALL (coalesce($1::text[], '{}'))`, keep); err != nil {
+		t.Fatalf("testkit: cho ngừng dùng danh mục hành chính: %v", err)
+	}
+}

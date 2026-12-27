@@ -509,6 +509,9 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 		}
 	}
 	out.Label = gen.NewOptOrderLabel(gen.OrderLabel(d.Label))
+	if d.LabelBefore != "" {
+		out.LabelBefore = gen.NewOptOrderLabel(gen.OrderLabel(d.LabelBefore))
+	}
 	s := d.EditScope
 	out.EditScope = gen.NewOptEditScope(gen.EditScope{
 		Lines: s.Lines, Discounts: s.Discounts, Coupon: s.Coupon, Address: s.Address, Shipping: s.ShippingFee,

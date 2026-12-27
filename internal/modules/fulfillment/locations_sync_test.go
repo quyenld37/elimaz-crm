@@ -27,6 +27,7 @@ const (
 
 func seedLocUnits(e *shipEnv) {
 	e.t.Helper()
+	e.staff.RetireAdminUnits(e.t)
 	e.ownerExec(`INSERT INTO customer.admin_units (code, level, parent_code, name, name_search, effective_from, source)
 		SELECT c, l, p, n, lower(n), DATE '2025-07-01', 'test' FROM (VALUES
 		('L01', 'province', NULL, 'Thành phố Hà Nội'), ('L64', 'province', NULL, 'Tỉnh Gia Lai'),

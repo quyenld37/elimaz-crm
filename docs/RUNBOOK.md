@@ -534,6 +534,29 @@ CRM_ROLE=migrate go run ./cmd/crm seed-web-fixture --file /tmp/elimaz-fixture.js
 - Chưa làm (tệp task 218, 511): ảnh sản phẩm (cần kho tệp và worker xử lý ảnh); giữ thứ tự biến thể của fixture (CRM
   chưa có thứ tự biến thể do nhân viên đặt; web và màn hình nhân viên cùng xếp theo thứ tự tạo).
 
+## Cập nhật danh mục tỉnh, xã khi địa giới đổi
+
+Danh mục nằm trong bảng `customer.admin_units`, chỉ migration ghi. Nguồn: dịch vụ công khai của Cục Thống kê
+`https://danhmuchanhchinh.nso.gov.vn/DMDVHC.asmx`, hai lệnh `DanhMucTinh` và `DanhMucPhuongXa`, tham số `DenNgay` dạng
+`ngày/tháng/năm`. Tệp đang dùng: `data/admin-units/2026-12-27.csv` (34 tỉnh, 3.321 xã).
+
+1. Lấy hai danh sách ở ngày cần, lập tệp `data/admin-units/<ngày>.csv` cột `code,level,parent_code,name`. Mã giữ đủ số 0
+   ở đầu; gộp khoảng trắng và dấu xuống dòng thừa trong tên; nháy cong đổi thành nháy thẳng.
+2. So tệp mới với tệp cũ (`git diff --no-index`): mỗi dòng khác phải có nghị quyết tương ứng.
+3. Sinh migration số mới, `-source` khác mọi lần trước (mã của nguồn cũ không còn trong tệp sẽ thành ngừng dùng):
+
+```
+go run ./tools/adminunits -in data/admin-units/2026-12-27.csv -out migrations/<số mới>_admin_units_data.sql \
+  -source "Cục Thống kê, danhmuchanhchinh.nso.gov.vn, 27/12/2026" -effective-from 2026-12-27
+# in: 34 tỉnh, 3321 xã
+```
+
+4. Sau deploy: đồng bộ lại địa giới của từng hãng vận chuyển rồi xem danh sách chưa khớp. Bộ đệm địa giới của web giữ
+   1 ngày.
+
+Xã ngừng dùng vẫn ở trong bảng để đơn, khách cũ hiện tên; lưu địa chỉ mới bằng mã đó bị từ chối. Đường lui: sinh
+migration mới từ tệp CSV cũ.
+
 ## Nhập dữ liệu website đêm mở (`crm import-website-data`, Task 467)
 
 Nhập một lần dữ liệu admin cũ của website (chiến dịch giảm giá, banner trang chủ kèm ảnh, bộ phối, góp ý, cài đặt quà
