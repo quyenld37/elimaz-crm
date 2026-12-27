@@ -44,6 +44,7 @@ import {
   usePerms,
   type Hue,
 } from "../../shared/khung";
+import { CarrierAreas } from "./CarrierAreas";
 
 const LOCKED_CARRIERS = ["GHN", "Viettel Post", "J&T Express", "EMS", "Best Express", "VNPost", "Ahamove", "Grab"];
 const STATUS: Readonly<Record<CarrierAccount["status"], { text: string; hue: Hue }>> = {
@@ -93,6 +94,7 @@ export function CarrierAccounts() {
   });
   const reload = () => void qc.invalidateQueries({ queryKey: ACCOUNTS });
   const list = accounts.data?.items.filter((a) => a.carrierKey === "spx") ?? [];
+  const connected = list.find((a) => a.status === "active");
 
   const watched = waiting === null ? undefined : list.find((a) => a.id === waiting.id);
   const answered = watched !== undefined && watched.status !== "checking" && watched.lastCheckAt !== waiting?.before;
@@ -263,6 +265,7 @@ export function CarrierAccounts() {
           })}
         </ul>
       )}
+      {connected !== undefined && <CarrierAreas accountId={connected.id} manage={manage} />}
       {accounts.data?.nextCursor !== undefined && (
         <p className="text-small text-muted-foreground">Còn tài khoản khác chưa hiện ở đây.</p>
       )}

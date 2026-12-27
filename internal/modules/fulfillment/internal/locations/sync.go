@@ -1,6 +1,6 @@
 // Package locations khớp địa giới của CRM (bộ 2025, customer.admin_units_v) với địa giới của từng hãng vận chuyển
-// (kế hoạch M3, Task M3-18, Q-19): so tên đã chuẩn hóa trong cùng cha đã khớp; tên trùng thì không ghép (không gửi
-// đoán). Gói không gọi hãng, không đọc database: lệnh đồng bộ của fulfillment làm việc đó.
+// (kế hoạch M3, Task M3-18, Q-19): so tên đã chuẩn hóa trong cùng cha đã khớp; tên trùng thì chỉ ghép khi tên đầy đủ
+// giống hệt (không gửi đoán). Gói không gọi hãng, không đọc database: lệnh đồng bộ của fulfillment làm việc đó.
 package locations
 
 import (
@@ -53,23 +53,37 @@ type Pair struct {
 	OurCode, CarrierCode, CarrierName string
 }
 
+// fullName là tên đầy đủ để phân biệt các tên trùng nhau sau Normalize: giữ dấu và cấp, chữ thường, gộp khoảng trắng.
+func fullName(name string) string {
+	return strings.ToLower(strings.Join(strings.Fields(name), " "))
+}
+
 // Match ghép ours với theirs (cùng một nhóm: mọi tỉnh, hay xã của một tỉnh đã khớp) theo tên đã Normalize: chỉ ghép khi
-// tên khác rỗng và đúng một đơn vị mỗi bên mang tên đó. Trả cặp theo mã CRM tăng dần và số mã CRM chưa ghép được.
+// tên khác rỗng và đúng một đơn vị mỗi bên mang tên đó. Hai bên cùng có nhiều đơn vị mang tên đó, số lượng bằng
+// nhau ("Xã Sơn Hà", "Xã Sơn Hạ"), thì ghép từng đơn vị có tên đầy đủ (cả dấu, cả cấp) giống hệt. Trả cặp theo mã CRM tăng dần và số mã CRM chưa ghép.
 func Match(ours []Unit, theirs []Remote) ([]Pair, int) {
 	byName := make(map[string][]Remote, len(theirs))
+	byFull := make(map[string][]Remote, len(theirs))
 	for _, r := range theirs {
 		if n := Normalize(r.Name); n != "" {
 			byName[n] = append(byName[n], r)
+			byFull[fullName(r.Name)] = append(byFull[fullName(r.Name)], r)
 		}
 	}
-	ourCount := make(map[string]int, len(ours))
+	nameCount := make(map[string]int, len(ours))
+	fullCount := make(map[string]int, len(ours))
 	for _, u := range ours {
-		ourCount[Normalize(u.Name)]++
+		nameCount[Normalize(u.Name)]++
+		fullCount[fullName(u.Name)]++
 	}
 	pairs := make([]Pair, 0, len(ours))
 	for _, u := range ours {
-		n := Normalize(u.Name)
-		if rs := byName[n]; n != "" && ourCount[n] == 1 && len(rs) == 1 {
+		n, full := Normalize(u.Name), fullName(u.Name)
+		rs, count := byName[n], nameCount[n]
+		if count > 1 && len(rs) == count {
+			rs, count = byFull[full], fullCount[full]
+		}
+		if n != "" && count == 1 && len(rs) == 1 {
 			pairs = append(pairs, Pair{OurCode: u.Code, CarrierCode: rs[0].Code, CarrierName: rs[0].Name})
 		}
 	}
