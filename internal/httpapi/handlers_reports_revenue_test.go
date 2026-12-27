@@ -54,8 +54,8 @@ func checkRevenueBody(t *testing.T, name string, body map[string]any, seeCost bo
 				t.Errorf("%s: có khóa %s là %v, mong %v", name, k, ok, seeCost)
 			}
 		}
-		if _, ok := row["returnFee"]; ok {
-			t.Errorf("%s: có returnFee, phí trả hàng đang tạm khóa", name)
+		if row["returnFee"] != 0.0 {
+			t.Errorf("%s: returnFee = %v, mong 0", name, row["returnFee"])
 		}
 	}
 }

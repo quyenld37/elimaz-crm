@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/google/uuid"
@@ -83,6 +84,9 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		if x, ok := extras[r.ID]; ok {
 			item.ShipAddress = gen.NewOptAddress(shipAddressOut(x.ShipAddress, x.ProvinceName, x.WardName))
 			item.CarrierNote = nonEmpty(x.CarrierNote)
+			l := returnLinksOut(x.Links)
+			item.SourceOrderId, item.SourceOrderCode, item.CollectAmount = l.sourceID, l.sourceCode, l.collect
+			item.ReturnOrders = l.returns
 		}
 		item.CustomerOftenReturns = gen.NewOptBool(customer.RiskOfCounts(r.CustomerDelivered, r.CustomerReturned, rr) == customer.RiskHigh)
 		out.Items = append(out.Items, item)
@@ -139,6 +143,9 @@ func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln ord
 			ShopReceived: gen.SignedMoney(c.ShopReceived),
 		})
 	}
+	if r.OrderType == order.OrderTypeCustomerReturn {
+		item.Kind = gen.NewOptOrderListItemKind(gen.OrderListItemKindCustomerReturn)
+	}
 	item.DiscountTotal = gen.NewOptMoney(gen.Money(r.DiscountTotal))
 	if r.LabelBefore != "" {
 		item.LabelBefore = gen.NewOptOrderLabel(gen.OrderLabel(r.LabelBefore))
@@ -160,6 +167,26 @@ func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln ord
 		item.Lines = append(item.Lines, line)
 	}
 	return item
+}
+
+// orderLinks là phần liên kết đơn gốc, đơn trả hàng (ADR-52) của thân đơn; mọi trường trống khi đơn không có liên kết.
+type orderLinks struct {
+	sourceID   gen.OptUUID
+	sourceCode gen.OptString
+	collect    gen.OptSignedMoney
+	returns    []gen.OrderRef
+}
+
+func returnLinksOut(l order.ReturnLinks) orderLinks {
+	var out orderLinks
+	if l.Source != nil {
+		out.sourceID, out.sourceCode = gen.NewOptUUID(l.Source.ID), gen.NewOptString(l.Source.Code)
+		out.collect = gen.NewOptSignedMoney(gen.SignedMoney(l.CollectAmount))
+	}
+	for _, r := range l.Returns {
+		out.returns = append(out.returns, gen.OrderRef{ID: r.ID, Code: r.Code})
+	}
+	return out
 }
 
 // readOrders chạy read trong transaction đọc của người bán mặc định sau khi giải phần tìm của danh sách đơn (q, khách:
@@ -439,16 +466,46 @@ func (h *handler) AddOrderNote(ctx context.Context, req *gen.AddOrderNoteRequest
 	})
 }
 
+// ClaimOrder (POST /api/v1/orders/{id}/claim, order.update): ghi "nhận đơn" vào lịch sử thao tác, mỗi người mỗi đơn một lần;
+// lần sau vẫn 204, không ghi thêm. Đơn không có, đã xóa → 404.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) ClaimOrder(ctx context.Context, params gen.ClaimOrderParams) (gen.ClaimOrderRes, error) {
+	if _, err := h.refusableWrite(ctx, http.StatusNoContent, isOrderChangeRefusal, "nhận đơn", func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+		seller, err := catalog.DefaultSeller(ctx, tx)
+		if err != nil {
+			return nil, fmt.Errorf("người bán mặc định: %w", err)
+		}
+		first, err := order.Claim(ctx, tx, seller, params.ID, u.UserID, orderAudit)
+		if err != nil || !first {
+			return nil, err //nolint:wrapcheck // sentinel của order
+		}
+		if err := identity.RecordAudit(ctx, tx, identity.AuditEntry{
+			TenantID: u.TenantID, ActorType: "staff", ActorID: u.UserID.String(), Action: order.ActionClaim,
+			EntityType: "order", EntityID: params.ID.String(), RequestID: RequestID(ctx),
+		}); err != nil {
+			return nil, fmt.Errorf("ghi audit %s: %w", order.ActionClaim, err)
+		}
+		return nil, nil //nolint:nilnil // 204 không có thân
+	}); err != nil {
+		return nil, err
+	}
+	return &gen.ClaimOrderNoContent{}, nil
+}
+
 // orderDetailOut là thân getOrder (Task M2-24): orderOut của đơn cộng nhãn, phạm vi sửa, khách, mã, cảnh báo, phiếu trả,
-// lý do hủy, người phụ trách, người tạo (tên từ names), ảnh từng dòng (thumbs theo mã dòng, Task 593).
+// lý do hủy, người phụ trách, người tạo (tên từ names), ảnh (Task 593) và khối lượng từng dòng (thumbs, weights theo mã dòng).
 func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[uuid.UUID]catalog.Image,
-	now time.Time,
+	weights map[uuid.UUID]int64, now time.Time,
 ) *gen.Order {
 	out := orderOut(d.Order)
 	out.CancelledViaCarrier = gen.NewOptBool(d.CancelledViaCarrier)
 	for i := range out.Items {
 		if img, ok := thumbs[out.Items[i].ID]; ok {
 			out.Items[i].Thumbnail = gen.NewOptProductCover(thumbnailsOut([]catalog.Image{img})[0])
+		}
+		if g, ok := weights[out.Items[i].ID]; ok {
+			out.Items[i].WeightGrams = gen.NewOptInt32(int32(g)) //nolint:gosec // ≤ 50.000 (CHECK của database)
 		}
 	}
 	out.Label = gen.NewOptOrderLabel(gen.OrderLabel(d.Label))
@@ -472,6 +529,12 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 			ID: r.ID, Code: r.Code, Kind: gen.ReturnKind(r.Kind), Status: gen.ReturnStatus(r.Status),
 		})
 	}
+	if d.OrderType == order.OrderTypeCustomerReturn {
+		out.Kind = gen.NewOptOrderKind(gen.OrderKindCustomerReturn)
+	}
+	l := returnLinksOut(d.Links)
+	out.SourceOrderId, out.SourceOrderCode, out.CollectAmount = l.sourceID, l.sourceCode, l.collect
+	out.ReturnOrders = l.returns
 	if d.CancelReason != nil {
 		out.CancelReason = gen.NewOptCancelReason(gen.CancelReason(*d.CancelReason))
 	}

@@ -702,6 +702,20 @@ export type ShipAddress = {
 };
 
 export type Order = {
+    /**
+     * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+     */
+    kind?: 'customer_return';
+    /**
+     * Đơn gốc của đơn trả hàng
+     */
+    sourceOrderId?: string;
+    sourceOrderCode?: string;
+    collectAmount?: SignedMoney;
+    /**
+     * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+     */
+    returnOrders?: Array<OrderRef>;
     id: string;
     code: string;
     status: OrderStatus;
@@ -766,6 +780,10 @@ export type OrderItem = {
     lineDiscount?: Money;
     allocatedOrderDiscount?: Money;
     thumbnail?: ProductCover;
+    /**
+     * Khối lượng một cái, gram (bảng sản phẩm ở tab In và đóng gói); chỉ getOrder điền, biến thể chưa nhập khối lượng thì bỏ
+     */
+    weightGrams?: number;
 };
 
 /**
@@ -2825,6 +2843,14 @@ export type VariantSearchHit = {
      */
     sellable: boolean;
     saleStatus: ProductStatus;
+    /**
+     * Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu chưa có ảnh
+     */
+    thumbnail?: ProductCover;
+    /**
+     * Có thể bán ở kho warehouseId, có thể âm; vắng khi không gửi kho hay không có quyền xem kho
+     */
+    available?: number;
 };
 
 /**
@@ -3568,7 +3594,7 @@ export type Note = {
 export type TimelineItem = {
     at: string;
     /**
-     * Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return.
+     * Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge, merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn.
      */
     kind: string;
     refId: string;
@@ -4002,7 +4028,10 @@ export type UpdateOrderRequest = {
     shippingFee?: Money;
     shipAddress?: ShipAddress;
     carrierNote?: string;
-    careBy?: string;
+    /**
+     * Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên
+     */
+    careBy?: string | null;
     trafficSourceId?: string;
 };
 
@@ -4040,6 +4069,20 @@ export type AddOrderNoteRequest = {
 };
 
 export type OrderListItem = {
+    /**
+     * Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+     */
+    kind?: 'customer_return';
+    /**
+     * Đơn gốc của đơn trả hàng
+     */
+    sourceOrderId?: string;
+    sourceOrderCode?: string;
+    collectAmount?: SignedMoney;
+    /**
+     * Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+     */
+    returnOrders?: Array<OrderRef>;
     id: string;
     code: string;
     label: OrderLabel;
@@ -4197,6 +4240,22 @@ export type ReturnItem = {
      * Số món thiếu khi kho nhận; chỉ có sau khi nhận
      */
     missing?: number;
+    /**
+     * Tên món lúc mua
+     */
+    name?: string;
+    sku?: string;
+    unitPrice?: Money;
+    discount?: Money;
+    /**
+     * Ảnh món; chỉ listReturns, getReturn điền, vắng khi mẫu chưa có ảnh
+     */
+    thumbnail?: ProductCover;
+};
+
+export type OrderRef = {
+    id: string;
+    code: string;
 };
 
 export type Return = {
@@ -4215,6 +4274,25 @@ export type Return = {
     status: ReturnStatus;
     reason?: string;
     refundAmount: Money;
+    returnFee?: Money;
+    /**
+     * Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi, phiếu hoàn của hãng
+     */
+    returnOrderId?: string;
+    returnOrderCode?: string;
+    /**
+     * Mã đơn gốc
+     */
+    orderCode?: string;
+    customerName?: string;
+    /**
+     * SĐT người nhận của đơn gốc; chỉ listReturns, getReturn điền, vắng khi người gọi không có order.read
+     */
+    customerPhone?: string;
+    /**
+     * Người tạo phiếu; chỉ listReturns, getReturn điền, vắng khi hệ thống tạo
+     */
+    createdBy?: Actor;
     replacementOrderId?: string;
     items: Array<ReturnItem>;
     receivedAt?: string;
@@ -4234,6 +4312,8 @@ export type CreateReturnRequest = {
         qty: number;
     }>;
     reason?: string;
+    returnFee?: Money;
+    refundAmount?: Money;
     /**
      * Chỉ với exchange — dòng của đơn thay thế (không mã giảm giá, cùng khách)
      */
@@ -8575,12 +8655,13 @@ export type SalesRevenueRow = {
      * delivered trừ discount
      */
     revenue: SignedMoney;
+    returnFee: Money;
     /**
      * Giá vốn lúc giao của các dòng có Giá vốn
      */
     cost?: SignedMoney;
     /**
-     * Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không vào đây
+     * Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu Giá vốn không vào đây
      */
     profit?: SignedMoney;
     /**
@@ -12348,6 +12429,10 @@ export type SearchVariantsData = {
          * Bỏ sản phẩm Ngừng bán, Hết hàng và biến thể Ngừng bán, trừ khi chữ tìm khớp đúng SKU hay mã vạch (ô tìm của phiếu nhập, xuất)
          */
         activeOnly?: boolean;
+        /**
+         * Kho để tính available; người gọi không có inventory.read ở kho này thì kết quả không có available
+         */
+        warehouseId?: string;
     };
     url: '/api/v1/catalog/variants/search';
 };
@@ -13439,7 +13524,7 @@ export type ListOrdersData = {
          */
         packStep?: OrderPackStep;
         /**
-         * Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)
+         * Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635). Gửi cùng label thì lấy hợp: đơn hủy đúng loại cộng đơn có nhãn đó; nhãn cancelled khi đó chỉ còn các loại hủy đã chọn
          */
         cancelKind?: Array<OrderCancelKind>;
         /**
@@ -15523,6 +15608,39 @@ export type GetOrderTimelineResponses = {
 
 export type GetOrderTimelineResponse = GetOrderTimelineResponses[keyof GetOrderTimelineResponses];
 
+export type ClaimOrderData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/claim';
+};
+
+export type ClaimOrderErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ClaimOrderError = ClaimOrderErrors[keyof ClaimOrderErrors];
+
+export type ClaimOrderResponses = {
+    /**
+     * Đã ghi (hoặc đã nhận từ trước)
+     */
+    204: void;
+};
+
+export type ClaimOrderResponse = ClaimOrderResponses[keyof ClaimOrderResponses];
+
 export type AddOrderNoteData = {
     body: AddOrderNoteRequest;
     headers: {
@@ -15696,6 +15814,22 @@ export type ListReturnsData = {
          * Mã vận đơn của hãng (quét nhãn hoặc gõ tay, G11 Task 649): chỉ phiếu của vận đơn có mã đó. Khớp đúng sau khi chuẩn hóa (hoa/thường, bỏ khoảng trắng); không khớp vận đơn nào thì trang rỗng.
          */
         trackingCode?: string;
+        /**
+         * Mã phiếu TH…, mã đơn gốc hay đơn trả DH…, SĐT người nhận (đủ hoặc đuôi từ 4 số) hoặc tên khách. Người không có order.read tìm bằng SĐT thì trang rỗng.
+         */
+        q?: string;
+        /**
+         * Chỉ phiếu tạo từ thời điểm này
+         */
+        createdFrom?: string;
+        /**
+         * Chỉ phiếu tạo trước thời điểm này
+         */
+        createdTo?: string;
+        /**
+         * Chỉ phiếu có đơn gốc hay đơn trả là đơn này
+         */
+        orderId?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */

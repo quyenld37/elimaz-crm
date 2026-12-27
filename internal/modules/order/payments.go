@@ -93,5 +93,8 @@ func (w Writer) lockForPayment(ctx context.Context, tx pgx.Tx, sellerID, orderID
 	}
 	q := store.New(tx)
 	o, err := lockOrder(ctx, q, sellerID, orderID)
+	if err == nil {
+		err = rejectReturnOrder(o)
+	}
 	return q, o, err
 }

@@ -22,6 +22,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
@@ -309,7 +310,8 @@ func isOrderRefusal(err error) bool {
 }
 
 // GetOrder (GET /api/v1/orders/{id}, order.read): chi tiết đơn của người bán mặc định (Task M2-24, order.GetDetail):
-// dòng đơn, nhãn, phạm vi sửa, khách, mã giảm giá, cảnh báo đơn trùng, phiếu trả, tên người phụ trách và người tạo.
+// dòng đơn, nhãn, phạm vi sửa, khách, mã giảm giá, cảnh báo đơn trùng, phiếu trả, tên người phụ trách và người tạo,
+// tên tỉnh, xã của địa chỉ (phiếu in dùng).
 // suggestedAddress lấy từ hồ sơ khách nên chỉ đọc, trả cho người có customer.detail và order.update.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -321,7 +323,9 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var d order.OrderDetail
 	var suggested *order.ShipAddress
 	var names map[uuid.UUID]string
+	var units map[string]string
 	var thumbs map[uuid.UUID]catalog.Image
+	var weights map[uuid.UUID]int64
 	maySuggest := identity.Can(u, "customer.detail", nil) && identity.Can(u, "order.update", nil)
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
@@ -333,29 +337,35 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 				return fmt.Errorf("địa chỉ gợi ý: %w", err)
 			}
 		}
+		addrs := []order.ShipAddress{d.ShipAddress}
+		if suggested != nil {
+			addrs = append(addrs, *suggested)
+		}
+		if units, err = order.AdminUnitNames(ctx, tx, addrs...); err != nil {
+			return err //nolint:wrapcheck // order đã bọc
+		}
 		names, err = actorNamesOf(ctx, tx, []*uuid.UUID{d.CareBy, d.CreatedBy}, func(p *uuid.UUID) *uuid.UUID { return p })
 		if err != nil {
 			return err
 		}
-		thumbs, err = h.orderItemThumbs(ctx, tx, seller, d.ID)
-		return err
+		if thumbs, err = h.orderItemThumbs(ctx, tx, seller, d.ID); err != nil {
+			return err
+		}
+		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)
+		return err //nolint:wrapcheck // queries đã bọc
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc đơn: %w", err)
 	}
-	out := orderDetailOut(d, names, thumbs, h.now())
+	out := orderDetailOut(d, names, thumbs, weights, h.now())
+	named := func(a order.ShipAddress) gen.OptAddress {
+		return gen.NewOptAddress(shipAddressOut(a, units[a.ProvinceCode], units[a.WardCode]))
+	}
+	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
-		out.SuggestedAddress = gen.NewOptAddress(orderAddressOut(*suggested))
+		out.SuggestedAddress = named(*suggested)
 	}
 	return out, nil
-}
-
-// orderAddressOut là địa chỉ giao a dạng trả về của hợp đồng.
-func orderAddressOut(a order.ShipAddress) gen.Address {
-	return gen.Address{
-		Name: a.Name, Phone: string(a.Phone), Line: string(a.Line), ProvinceCode: nonEmpty(a.ProvinceCode),
-		WardCode: nonEmpty(a.WardCode),
-	}
 }
 
 // orderOut là thân đơn (createOrder, xác nhận…): trường M1 và trường M2 đọc được từ order.Order (Task M2-16); getOrder
@@ -368,7 +378,7 @@ func orderOut(o order.Order) *gen.Order {
 
 		Version: gen.NewOptInt64(o.Version), AddressComplete: gen.NewOptBool(o.AddressComplete),
 		Label: gen.NewOptOrderLabel(gen.OrderLabel(orderview.Label(orderview.Axes{
-			Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus,
+			Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus, OrderType: o.OrderType,
 		}))),
 		WarehouseId: gen.NewOptUUID(o.WarehouseID), Channel: gen.NewOptString(o.Channel),
 		CarrierNote: gen.NewOptString(o.CarrierNote), OrderType: gen.NewOptOrderOrderType(gen.OrderOrderType(o.OrderType)),
@@ -377,7 +387,7 @@ func orderOut(o order.Order) *gen.Order {
 		LineDiscountTotal: gen.NewOptMoney(gen.Money(o.LineDiscountTotal)), OrderDiscount: gen.NewOptMoney(gen.Money(o.OrderDiscount)),
 		CouponDiscount: gen.NewOptMoney(gen.Money(o.CouponDiscount)), DiscountTotal: gen.NewOptMoney(gen.Money(o.DiscountTotal)),
 		PrepaidTotal: gen.NewOptMoney(gen.Money(o.PrepaidTotal)), DuplicateSuspect: gen.NewOptBool(o.DuplicateSuspect),
-		ShipAddress: gen.NewOptAddress(orderAddressOut(o.ShipAddress)),
+		ShipAddress: gen.NewOptAddress(shipAddressOut(o.ShipAddress, "", "")),
 	}
 	if o.PendingReason != "" {
 		out.PendingReason = gen.NewOptPendingReason(gen.PendingReason(o.PendingReason))

@@ -1506,6 +1506,13 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: warehouseId
+          in: query
+          required: false
+          description: Kho để tính available; người gọi không có inventory.read ở kho này thì kết quả không có available
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Biến thể khớp
@@ -2472,7 +2479,7 @@ paths:
         - name: cancelKind
           in: query
           required: false
-          description: 'Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635)'
+          description: 'Chỉ đơn đã hủy có loại hủy theo Nhanh thuộc danh sách (lặp tham số cho nhiều loại; Task 635). Gửi cùng label thì lấy hợp: đơn hủy đúng loại cộng đơn có nhãn đó; nhãn cancelled khi đó chỉ còn các loại hủy đã chọn'
           schema:
             type: array
             maxItems: 4
@@ -4041,6 +4048,19 @@ paths:
                 $ref: "#/components/schemas/OrderTimeline"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/claim:
+    post:
+      operationId: claimOrder
+      summary: 'Ghi "nhận đơn" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người mỗi đơn một lần, lần sau không ghi thêm'
+      x-permission: order.update
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Đã ghi (hoặc đã nhận từ trước)
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/notes:
     post:
       operationId: addOrderNote
@@ -4198,6 +4218,36 @@ paths:
           schema:
             type: string
             maxLength: 64
+        - name: q
+          in: query
+          required: false
+          description: >-
+            Mã phiếu TH…, mã đơn gốc hay đơn trả DH…, SĐT người nhận (đủ hoặc đuôi từ 4 số) hoặc tên khách. Người không
+            có order.read tìm bằng SĐT thì trang rỗng.
+          schema:
+            type: string
+            maxLength: 100
+        - name: createdFrom
+          in: query
+          required: false
+          description: Chỉ phiếu tạo từ thời điểm này
+          schema:
+            type: string
+            format: date-time
+        - name: createdTo
+          in: query
+          required: false
+          description: Chỉ phiếu tạo trước thời điểm này
+          schema:
+            type: string
+            format: date-time
+        - name: orderId
+          in: query
+          required: false
+          description: Chỉ phiếu có đơn gốc hay đơn trả là đơn này
+          schema:
+            type: string
+            format: uuid
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -14938,6 +14988,24 @@ components:
       type: object
       required: [id, code, status, customerId, subtotal, shippingFee, grandTotal, codAmount, items, createdAt]
       properties:
+        kind:
+          type: string
+          enum: [customer_return]
+          description: Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+        sourceOrderId:
+          type: string
+          format: uuid
+          description: Đơn gốc của đơn trả hàng
+        sourceOrderCode:
+          type: string
+        # Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+        collectAmount:
+          $ref: "#/components/schemas/SignedMoney"
+        returnOrders:
+          type: array
+          description: Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+          items:
+            $ref: "#/components/schemas/OrderRef"
         id:
           type: string
           format: uuid
@@ -15090,6 +15158,10 @@ components:
         thumbnail:
           $ref: "#/components/schemas/ProductCover"
           description: Ảnh món của dòng (ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu); chỉ getOrder điền, dòng không có ảnh thì bỏ (Task 593)
+        weightGrams:
+          type: integer
+          format: int32
+          description: Khối lượng một cái, gram (bảng sản phẩm ở tab In và đóng gói); chỉ getOrder điền, biến thể chưa nhập khối lượng thì bỏ
     CreateShipmentRequest:
       type: object
       required: [carrierAccountId]
@@ -18423,6 +18495,14 @@ components:
         saleStatus:
           $ref: "#/components/schemas/ProductStatus"
           description: Trạng thái bán của mẫu; mẫu Mới hay Đang bán mà sellable sai là biến thể Ngừng bán
+        thumbnail:
+          allOf:
+            - $ref: "#/components/schemas/ProductCover"
+          description: Ảnh cùng màu với biến thể, không có thì ảnh đầu của mẫu; vắng khi mẫu chưa có ảnh
+        available:
+          type: integer
+          format: int64
+          description: Có thể bán ở kho warehouseId, có thể âm; vắng khi không gửi kho hay không có quyền xem kho
     ClassName:
       type: string
       minLength: 1
@@ -19639,7 +19719,7 @@ components:
           type: string
           description: >-
             Chuỗi mở, không phải enum (M4 thêm conversation, call; C7, Task 169). Khách: order_created, order_status, note, merge,
-            merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return.
+            merge_undone, tag. Đơn: status, edit, note; M3 thêm shipment, payment, return; claim là nhân viên nhận đơn.
         refId:
           type: string
           format: uuid
@@ -20421,6 +20501,8 @@ components:
         careBy:
           type: string
           format: uuid
+          nullable: true
+          description: Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên
         trafficSourceId:
           type: string
           format: uuid
@@ -20479,6 +20561,24 @@ components:
       type: object
       required: [id, code, label, status, customerId, customerName, grandTotal, codAmount, itemCount, createdAt, duplicateSuspect]
       properties:
+        kind:
+          type: string
+          enum: [customer_return]
+          description: Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường
+        sourceOrderId:
+          type: string
+          format: uuid
+          description: Đơn gốc của đơn trả hàng
+        sourceOrderCode:
+          type: string
+        # Thu người nhận của đơn trả hàng, số âm hoặc 0 (tiền shop trả khách); vắng ở đơn thường
+        collectAmount:
+          $ref: "#/components/schemas/SignedMoney"
+        returnOrders:
+          type: array
+          description: Các đơn trả hàng chưa hủy của đơn, cũ trước; vắng khi không có
+          items:
+            $ref: "#/components/schemas/OrderRef"
         id:
           type: string
           format: uuid
@@ -20730,6 +20830,30 @@ components:
           type: integer
           format: int32
           description: Số món thiếu khi kho nhận; chỉ có sau khi nhận
+        name:
+          type: string
+          description: Tên món lúc mua
+        sku:
+          type: string
+        # Đơn giá lúc mua
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+        # Phần giảm của dòng đơn chia theo số trả
+        discount:
+          $ref: "#/components/schemas/Money"
+        thumbnail:
+          allOf:
+            - $ref: "#/components/schemas/ProductCover"
+          description: Ảnh món; chỉ listReturns, getReturn điền, vắng khi mẫu chưa có ảnh
+    OrderRef:
+      type: object
+      required: [id, code]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
     Return:
       type: object
       required: [id, code, orderId, kind, status, refundAmount, items, createdAt, version]
@@ -20757,6 +20881,27 @@ components:
           type: string
         refundAmount:
           $ref: "#/components/schemas/Money"
+        # Phí trả hàng. refundAmount của phiếu là số phải trả khách (đã trừ phí), của từng dòng là tiền hàng
+        returnFee:
+          $ref: "#/components/schemas/Money"
+        returnOrderId:
+          type: string
+          format: uuid
+          description: Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi, phiếu hoàn của hãng
+        returnOrderCode:
+          type: string
+        orderCode:
+          type: string
+          description: Mã đơn gốc
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+          description: SĐT người nhận của đơn gốc; chỉ listReturns, getReturn điền, vắng khi người gọi không có order.read
+        createdBy:
+          allOf:
+            - $ref: "#/components/schemas/Actor"
+          description: Người tạo phiếu; chỉ listReturns, getReturn điền, vắng khi hệ thống tạo
         replacementOrderId:
           type: string
           format: uuid
@@ -20811,6 +20956,12 @@ components:
         reason:
           type: string
           maxLength: 500
+        # Phí trả hàng, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là 0
+        returnFee:
+          $ref: "#/components/schemas/Money"
+        # Số phải trả khách, chỉ với customer_return, từ 0 tới tiền hàng của các dòng trả; vắng là tiền hàng trừ phí
+        refundAmount:
+          $ref: "#/components/schemas/Money"
         replacement:
           type: object
           additionalProperties: false
@@ -27967,7 +28118,7 @@ components:
     SalesRevenueRow:
       type: object
       description: 'Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read'
-      required: [key, placed, delivered, discount, revenue]
+      required: [key, placed, delivered, discount, revenue, returnFee]
       properties:
         key:
           type: string
@@ -27986,12 +28137,15 @@ components:
           description: delivered trừ discount
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
+        # Phí trả hàng của phiếu khách trả kho nhận trong kỳ; nhận thiếu món thì tính theo phần đã về
+        returnFee:
+          $ref: "#/components/schemas/Money"
         cost:
           description: Giá vốn lúc giao của các dòng có Giá vốn
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
         profit:
-          description: 'Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không vào đây'
+          description: 'Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu Giá vốn không vào đây'
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
         missingCost:

@@ -10,17 +10,17 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1 đầy đủ
 
 Phần A, dữ liệu giả:
 
-- [ ] 1. Trang Cài đặt và menu
+- [x] 1. Trang Cài đặt và menu (PR 122)
 - [ ] 2. Nhân viên và nhóm quyền: **phiên Cài đặt không dựng**; phiên Phân quyền dựng theo `phan-quyen.md` việc 2 đến 5
-- [ ] 3. Đơn hàng và vận chuyển (SPX)
-- [ ] 4. Cài đặt chung
-- [ ] 5. Mẫu in
-- [ ] 6. Nguồn đơn hàng
+- [x] 3. Đơn hàng và vận chuyển (SPX) (PR 122; chưa thử SPX thật)
+- [x] 4. Cài đặt chung (PR 122, 138)
+- [x] 5. Mẫu in (PR 122; chưa thử in ra giấy)
+- [x] 6. Nguồn đơn hàng (PR 122, 113)
 - [x] 7. Tự kiểm → chủ shop chốt giao diện (25/12/2026, `bang-chung/cai-dat/`)
 
 Phần B:
 
-- [ ] 8. Nối API thật
+- [x] 8. Nối API thật (PR 136)
 
 **Đã chuyển sang `phan-quyen.md`:** việc 9 (sửa quyền của nhóm) nay là `phan-quyen.md` việc 3, làm ở phiên Phân quyền.
 

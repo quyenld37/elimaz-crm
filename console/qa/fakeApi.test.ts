@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { HARD_MONEY, HARD_NAME_120, HARD_TEXTS, HARD_TEXT_120 } from "./hardData.ts";
 import { QA_HOST, fakeResponse, loadSpec } from "./fakeApi.ts";
+import { SUA } from "./fakeSanPhamList.ts";
 
 const QA_ID = "0195f3b2-0000-7000-8000-000000000a01";
 
@@ -36,8 +37,9 @@ describe("fakeResponse", () => {
     const none = permsOf("khong-quyen");
     expect(none).toContain("catalog.read");
     expect(none).not.toContain("catalog.manage");
+    expect(none).not.toContain("catalog.update");
     expect(none).not.toContain("catalog.import");
-    expect(none.length).toBe(spec.permissions.length - 2);
+    expect(none.length).toBe(spec.permissions.filter((p) => ![...SUA, "catalog.import"].includes(p)).length);
   });
 
   it("danh sách: hồ sơ 'kho' trả 200 dòng, tên 120 ký tự không dấu cách, còn trang sau; 'rong' trả 0 dòng, hết trang", () => {
@@ -94,12 +96,12 @@ describe("fakeResponse", () => {
     for (const t of HARD_TEXTS) expect(json).toContain(JSON.stringify(t).slice(1, -1));
     expect(Array.from(HARD_TEXT_120)).toHaveLength(120);
     expect(HARD_TEXT_120).toContain(" ");
-    const nums = [...json.matchAll(/"[A-Za-z]*(?:[Tt]otal|[Aa]mount|[Cc]od)[A-Za-z]*":(-?\d+)/gu)].map((m) =>
-      Number(m[1]),
-    );
+    const nums = [
+      ...json.matchAll(/"(?!collectAmount")[A-Za-z]*(?:[Tt]otal|[Aa]mount|[Cc]od)[A-Za-z]*":(-?\d+)/gu),
+    ].map((m) => Number(m[1]));
     expect(nums).toContain(0);
     expect(nums).toContain(HARD_MONEY);
-    // Trường có minimum 0 trong hợp đồng (tổng đơn) không âm; trường cho phép âm (khoản thu, hoàn) có dòng âm.
+    // Trường có minimum 0 trong hợp đồng (tổng đơn) không âm, trừ collectAmount của đơn trả hàng; trường cho phép âm (khoản thu, hoàn) có dòng âm.
     expect(nums.every((n) => n >= 0)).toBe(true);
     const pays = JSON.stringify(fakeResponse(spec, "GET", `/api/v1/orders/${QA_ID}/payments`, "tron").body);
     expect(pays).toMatch(/"amount":-\d+/u);

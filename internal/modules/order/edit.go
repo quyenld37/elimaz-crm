@@ -61,7 +61,7 @@ type EditLine struct {
 
 // EditInput là một lần sửa đơn (kế hoạch M2, Task M2-20): Version là version người sửa đã đọc; trường nil là không
 // sửa. Lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên (dòng không có trong danh sách bị bỏ). CouponCode ""
-// là bỏ mã. CareBy, TrafficSourceID chỉ đặt được (hợp đồng không có cách bỏ). KeepDiscounts: người sửa không được đổi
+// là bỏ mã. ClearCareBy bỏ người phụ trách (không đi cùng CareBy); TrafficSourceID chỉ đặt được. KeepDiscounts: người sửa không được đổi
 // giảm tay — giảm đơn, giảm dòng phải như đang lưu, dòng mới không giảm (sai → ErrDiscountForbidden).
 // KeepPrices: người sửa không được gõ giá bán — dòng đang có giữ giá đang lưu (kể cả khi giá niêm yết đã đổi), dòng mới
 // theo giá hiện hành (sai → ErrPriceForbidden).
@@ -74,6 +74,7 @@ type EditInput struct {
 	ShipAddress     *ShipAddress
 	CarrierNote     *string
 	CareBy          *uuid.UUID
+	ClearCareBy     bool
 	TrafficSourceID *uuid.UUID
 	KeepDiscounts   bool
 	KeepPrices      bool
@@ -182,7 +183,7 @@ func prepareEdit(in EditInput) (editRequest, error) {
 	r := editRequest{in: in}
 	if (in.OrderDiscount != nil && !money(*in.OrderDiscount)) || (in.ShippingFee != nil && !money(*in.ShippingFee)) ||
 		(in.CarrierNote != nil && !optText(*in.CarrierNote, maxCarrierNoteRunes)) ||
-		(in.CareBy != nil && *in.CareBy == uuid.Nil) || (in.TrafficSourceID != nil && *in.TrafficSourceID == uuid.Nil) {
+		(in.CareBy != nil && (*in.CareBy == uuid.Nil || in.ClearCareBy)) || (in.TrafficSourceID != nil && *in.TrafficSourceID == uuid.Nil) {
 		return editRequest{}, ErrInvalidInput
 	}
 	if in.CouponCode != nil {
@@ -304,7 +305,7 @@ func (p *editPlan) planFields(cur Order) {
 		p.carrierNote = *in.CarrierNote
 		p.fields = append(p.fields, EditFieldCarrierNote)
 	}
-	if in.CareBy != nil && (cur.CareBy == nil || *cur.CareBy != *in.CareBy) {
+	if (in.CareBy != nil && (cur.CareBy == nil || *cur.CareBy != *in.CareBy)) || (in.ClearCareBy && cur.CareBy != nil) {
 		p.careBy = in.CareBy
 		p.fields = append(p.fields, EditFieldCareBy)
 	}

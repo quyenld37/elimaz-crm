@@ -42,14 +42,15 @@ export interface SortState {
 }
 
 export interface RowProps {
-  /** Quyền sửa sản phẩm: không có thì menu dòng không có Sửa, Xóa. */
-  canManage: boolean;
   canStock: boolean;
-  onEdit: (id: string) => void;
-  /** Hỏi lại rồi xóa. */
-  onDelete: (row: ProductRowApi) => void;
-  /** Mở chi tiết: bấm một dòng. */
-  onOpen: (id: string) => void;
+  /** Xem được lịch sử xuất nhập: Mã thành nút. */
+  canMoves: boolean;
+  /** Thiếu quyền thì không truyền: menu dòng không có Sửa. */
+  onEdit?: ((id: string) => void) | undefined;
+  /** Hỏi lại rồi xóa. Thiếu quyền thì không truyền. */
+  onDelete?: ((row: ProductRowApi) => void) | undefined;
+  /** Mở chi tiết: bấm một dòng. Thiếu quyền thì không truyền: dòng không bấm được. */
+  onOpen?: ((id: string) => void) | undefined;
   /** Bấm Mã (có quyền kho): mở lịch sử xuất nhập của cả sản phẩm (variantId ""), hay của đúng một màu, size. */
   onMoves: (id: string, variantId: string) => void;
   picked: ReadonlySet<string>;
@@ -87,21 +88,21 @@ function RowMenu({ p, row }: { p: RowProps; row: ProductRowApi }) {
       <RowMenuTrigger code={row.code} />
       <DropdownMenuContent align="end" className="w-52">
         <LockedItem text="Khuyến mại" />
-        {p.canManage && (
+        {p.onEdit !== undefined && (
           <DropdownMenuItem
             onSelect={() => {
-              p.onEdit(row.id);
+              p.onEdit?.(row.id);
             }}
           >
             Sửa
           </DropdownMenuItem>
         )}
         <LockedItem text="Xem trên website" />
-        {p.canManage && (
+        {p.onDelete !== undefined && (
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => {
-              p.onDelete(row);
+              p.onDelete?.(row);
             }}
           >
             Xóa
@@ -148,7 +149,7 @@ function Range({ values }: { values: readonly (number | undefined)[] }) {
 /** Mã của một dòng: có quyền xem kho thì bấm ra lịch sử xuất nhập; không thì là chữ thường. */
 function Code({ p, row, v }: { p: RowProps; row: ProductRowApi; v?: VariantRowApi | undefined }) {
   const code = v === undefined ? row.code : v.sku;
-  if (!p.canStock) return code;
+  if (!p.canMoves) return code;
   return (
     <Button
       variant="link"
@@ -233,16 +234,20 @@ function Cell({
             <Arrow />
           </Button>
           <div className="min-w-0">
-            {/* Nút để mở chi tiết bằng bàn phím. */}
-            <Button
-              variant="ghost"
-              className="h-auto w-full shrink justify-start p-0 text-left font-semibold whitespace-normal hover:bg-transparent"
-              onClick={() => {
-                p.onOpen(row.id);
-              }}
-            >
-              <span className="line-clamp-3">{row.name}</span>
-            </Button>
+            {p.onOpen === undefined ? (
+              <span className="line-clamp-3 font-semibold">{row.name}</span>
+            ) : (
+              // Nút để mở chi tiết bằng bàn phím.
+              <Button
+                variant="ghost"
+                className="h-auto w-full shrink justify-start p-0 text-left font-semibold whitespace-normal hover:bg-transparent"
+                onClick={() => {
+                  p.onOpen?.(row.id);
+                }}
+              >
+                <span className="line-clamp-3">{row.name}</span>
+              </Button>
+            )}
             {/* Cột Mã, Bán màn tự ẩn vì hẹp: nội dung nằm ở đây. */}
             {c.folded("code") && (
               <div className="text-xs wrap-anywhere text-foreground-mid tabular-nums">
@@ -389,9 +394,12 @@ export function DesktopTable({
             {lines.map((v, i) => (
               <TableRow
                 key={v?.id ?? row.id}
-                className="cursor-pointer border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit has-aria-expanded:hover:bg-muted"
+                className={cn(
+                  p.onOpen !== undefined && "cursor-pointer",
+                  "border-0 bg-inherit transition-none hover:bg-muted has-aria-expanded:bg-inherit has-aria-expanded:hover:bg-muted",
+                )}
                 onClick={(e) => {
-                  if (opens(e)) p.onOpen(row.id);
+                  if (opens(e)) p.onOpen?.(row.id);
                 }}
               >
                 {c.shown.map((col) => (
@@ -424,23 +432,32 @@ export function PhoneCard({ row, ...p }: RowProps & { row: ProductRowApi }) {
   const open = p.flipped.has(row.id);
   const Arrow = open ? ChevronDown : ChevronRight;
   const total = sumStock(row.variants);
+  const head = (
+    <>
+      <Thumb src={thumbSrc(row.cover)} className="size-14" />
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 font-semibold">{row.name}</span>
+        <span className="block text-xs wrap-anywhere text-foreground-mid tabular-nums">{row.code}</span>
+        <span className="block tabular-nums">{priceText(priceRange(row.variants.map((v) => v.price)))}</span>
+      </span>
+    </>
+  );
   return (
     <li className="p-3">
       <div className="flex items-start gap-2">
-        <Button
-          variant="ghost"
-          className="h-auto min-w-0 flex-1 shrink items-start justify-start gap-3 p-0 text-left font-normal whitespace-normal hover:bg-transparent"
-          onClick={() => {
-            p.onOpen(row.id);
-          }}
-        >
-          <Thumb src={thumbSrc(row.cover)} className="size-14" />
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 font-semibold">{row.name}</span>
-            <span className="block text-xs wrap-anywhere text-foreground-mid tabular-nums">{row.code}</span>
-            <span className="block tabular-nums">{priceText(priceRange(row.variants.map((v) => v.price)))}</span>
-          </span>
-        </Button>
+        {p.onOpen === undefined ? (
+          <div className="flex min-w-0 flex-1 items-start gap-3">{head}</div>
+        ) : (
+          <Button
+            variant="ghost"
+            className="h-auto min-w-0 flex-1 shrink items-start justify-start gap-3 p-0 text-left font-normal whitespace-normal hover:bg-transparent"
+            onClick={() => {
+              p.onOpen?.(row.id);
+            }}
+          >
+            {head}
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon-sm"
@@ -468,9 +485,9 @@ export function PhoneCard({ row, ...p }: RowProps & { row: ProductRowApi }) {
           {row.variants.map((v) => (
             <li
               key={v.id}
-              className="flex cursor-pointer items-center justify-between gap-3 py-2"
+              className={cn("flex items-center justify-between gap-3 py-2", p.onOpen !== undefined && "cursor-pointer")}
               onClick={() => {
-                p.onOpen(row.id);
+                p.onOpen?.(row.id);
               }}
             >
               <div className="min-w-0">

@@ -1,5 +1,6 @@
 -- Đọc đơn đủ cột M2 (kế hoạch M2, Task M2-05). Chạy trong tenancy.WithTenant; điều kiện seller_id ở tầng dưới cùng
--- (ADR-29). order.Get (M1) và các hàm đọc của M2 dùng câu này. Đơn đã xóa (deleted_at, 0803) coi như không có.
+-- (ADR-29). order.Get (M1) và các hàm đọc của M2 dùng câu này. Đơn đã xóa (deleted_at, 0803) coi như không có,
+-- trừ khi with_deleted (kho nhận phiếu trả của đơn gốc đã xóa, ADR-52).
 
 -- name: GetOrderBase :one
 SELECT id, seller_id, code, checkout_group_id, customer_id, channel, channel_account_id, traffic_source_id,
@@ -10,4 +11,4 @@ SELECT id, seller_id, code, checkout_group_id, customer_id, channel, channel_acc
        discount_approved_at, cancel_reason, cancel_note, cancelled_at, duplicate_suspect, replaced_return_id,
        created_at, updated_at, version
 FROM ord.orders
-WHERE seller_id = @seller_id AND id = @id AND deleted_at IS NULL;
+WHERE seller_id = @seller_id AND id = @id AND (deleted_at IS NULL OR @with_deleted::boolean);

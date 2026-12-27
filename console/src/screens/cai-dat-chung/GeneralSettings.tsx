@@ -1,4 +1,4 @@
-// Màn Cài đặt chung (docs/plan/cai-dat.md, việc 4). Hai khối làm, mỗi khối một quyền: thiếu thì ẩn. Phần còn lại của
+// Màn Cài đặt chung (docs/plan/cai-dat.md, việc 4). Thiếu quyền thì khối ẩn. Phần còn lại của
 // Nhanh hiện đủ tên, có ổ khóa.
 import { LockedBlock } from "../../shared/khung";
 import { SettingsPage } from "../../shared/SettingsPage";
@@ -19,7 +19,8 @@ export function GeneralSettings() {
               <LockedBlock title="Thông tin hộ kinh doanh" items={BUSINESS_ITEMS} />
             </>
           )}
-          {can("fulfillment.settings.manage") && <PickupForm />}
+          {/* Ô chọn kho đọc listWarehouses (inventory.read). */}
+          {can("shop.settings.manage") && can("inventory.read") && <PickupForm />}
           <LockedBlock title="Cài đặt khác" items={OTHER_GROUPS} />
         </>
       )}
