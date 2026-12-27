@@ -18,7 +18,7 @@ it("ô máy chủ từ chối thì báo dưới ô đó", async () => {
     vi.fn((req: Request) =>
       Promise.resolve(
         req.method === "PUT"
-          ? reply({ error: "invalid_input", field: "facebookUrl", request_id: "r" }, 422)
+          ? reply({ error: "invalid_input", websiteField: "facebookUrl", request_id: "r" }, 422)
           : reply({ ...EMPTY, version: 0 }),
       ),
     ),
