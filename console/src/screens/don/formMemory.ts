@@ -1,14 +1,13 @@
 // Ngăn nhớ của form đơn đặt trong khung Hộp chat: form bị tháo ra (đổi hội thoại, đóng ngăn kéo) rồi dựng lại vẫn đúng
 // chữ đang gõ, đúng lệnh đang chạy và khóa chống trùng. Chỉ ở bộ nhớ, không ghi xuống máy.
-import type { Order, ShippingFeePick } from "../../api";
-import { ApiError } from "../../app/errors";
+import { createOrder, type CreateOrderRequest, type Order, type ShippingFeePick } from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { newWriteSlot } from "../../app/idempotency";
 import type { OrderBox } from "../../shared/khung";
 import type { AddressInput, PickedCustomer } from "../len-don/orderRules";
 import type { Discount, EditLine } from "./formRules";
 import type { Act } from "./orderActions";
 import type { ParcelDraft } from "./parcelDraft";
-import { postOrder, type CreateOrderBody } from "./pendingApi";
 
 /** Mọi ô của form. */
 export interface FormKept {
@@ -41,13 +40,16 @@ export interface Created {
   changed: boolean;
 }
 
+const send = (key: string, body: CreateOrderRequest) =>
+  unwrap(createOrder({ body, headers: { "Idempotency-Key": key } }));
+
 export class FormMemory {
   kept: FormKept | undefined;
-  readonly create = newWriteSlot<CreateOrderBody, Created>();
+  readonly create = newWriteSlot<CreateOrderRequest, Created>();
   readonly act = newWriteSlot<Act, Order>();
   readonly note = newWriteSlot<{ id: string; body: string }, unknown>();
   /** Các thân đã gửi bằng khóa đang dùng. */
-  private sent: { key: string; bodies: CreateOrderBody[] } = { key: "", bodies: [] };
+  private sent: { key: string; bodies: CreateOrderRequest[] } = { key: "", bodies: [] };
 
   keep(f: FormKept) {
     this.kept = f;
@@ -57,18 +59,18 @@ export class FormMemory {
    * Tạo đơn đúng một lần kể cả khi lần trước mất mạng rồi nhân viên sửa thêm: gửi thân mới bằng khóa cũ, máy chủ đã có đơn
    * thì báo idempotency_key_reused, khi đó gửi lại đúng thân cũ để nhận lại đơn đó.
    */
-  async post(key: string, body: CreateOrderBody): Promise<Created> {
+  async post(key: string, body: CreateOrderRequest): Promise<Created> {
     if (this.sent.key !== key) this.sent = { key, bodies: [] };
-    const same = (x: CreateOrderBody) => JSON.stringify(x) === JSON.stringify(body);
+    const same = (x: CreateOrderRequest) => JSON.stringify(x) === JSON.stringify(body);
     const older = this.sent.bodies.filter((x) => !same(x));
     this.sent.bodies = [...older, body];
     try {
-      return { order: await postOrder(key, body), changed: false };
+      return { order: await send(key, body), changed: false };
     } catch (e) {
       if (!isReused(e)) throw e;
       for (const old of older.reverse()) {
         try {
-          return { order: await postOrder(key, old), changed: true };
+          return { order: await send(key, old), changed: true };
         } catch (again) {
           if (!isReused(again)) throw again;
         }
