@@ -94,7 +94,13 @@ def dung_len():
     len_api()
 
 
+nhat_ky = []  # log của mọi container crm-api đã chạy: đổi chế độ là dựng lại, log cũ mất
+
+
 def len_api():
+    if c := cid():
+        p = chay(["docker", "logs", c])
+        nhat_ky.append(p.stdout + p.stderr)
     chay(DC + ["up", "-d", "--wait", "crm-api"])
 
 
@@ -328,8 +334,9 @@ def duong_lui(t, pw, chu1, kho1, bh):
 def chuyen_va_lui():
     t, pw = buoc_1()
     duong_lui(t, pw, *buoc_4(t, pw))
-    log = chay(DC + ["logs", "--no-log-prefix", "crm-api"]).stdout
-    kiem("Log crm-api không có mật khẩu, cookie, thẻ", not any(v in log for v in bi_mat), f"{len(log.splitlines())} dòng")
+    len_api()
+    log = "".join(nhat_ky)
+    kiem("Log crm-api không có mật khẩu, cookie, thẻ", not any(v in log for v in bi_mat), f"{len(log.splitlines())} dòng, {len(nhat_ky)} lần dựng")
 
 
 def pct(ds, p):
@@ -396,6 +403,12 @@ def tai_bam():
     for n in (16, 64):
         _, _, _, ghi = dot(f"{n} khách, mỗi lần một địa chỉ, 30 giây", n, 30, p, True)
         kiem(f"Tải: {n} khách cùng lúc (tham khảo)", True, ghi)
+    lenh = next(m[1] for m in re.finditer(r"^ *```bash\n(.*?)^ *```", RUNBOOK, re.S | re.M) if "do_tai 4 480" in m[1])
+    lenh = lenh.replace("<C>", " ".join(f"'{x}'" for x in DC)).replace("https://crm.<tên miền>", ORIGIN)
+    ra = chay(["bash", "-c", "set -eu\n" + lenh]).stdout.strip().splitlines()
+    print("SỐ ĐO lệnh RUNBOOK: " + " // ".join(ra), flush=True)
+    m = re.fullmatch(r"401: 480 p99: ([\d.]+) max: [\d.]+ khac: 0", ra[0])
+    kiem("Tải: lệnh do_tai chép nguyên từ RUNBOOK chạy được, đạt tiêu chí", len(ra) == 2 and m and float(m[1]) < 0.6, " // ".join(ra))
     c = cid()
     dinh = pathlib.Path(f"/sys/fs/cgroup/system.slice/docker-{c}.scope/memory.peak")
     if dinh.exists():

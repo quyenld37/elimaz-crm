@@ -1045,10 +1045,24 @@ chưa chạm tới trang đăng nhập.
    ```
 
    Rồi mở website, xem một sản phẩm: đường `/api/v1/web/*` qua `web-api.` vẫn phải chạy từ máy website.
-3. **Đo tải băm.** Đo trên máy chủ thử cùng cấu hình (`mem_limit: 512m`), đang ở `STAFF_AUTH=password`, bằng một tài khoản giả: giữ 4 lần đăng nhập sai cùng lúc
-   liên tục trong 1 phút (đổi tên đăng nhập giả mỗi lần để không dừng ở khóa tạm; giới hạn theo địa chỉ sẽ trả 429, chỉ tính các lần trả 401). Ghi bộ nhớ của
-   `crm-api` (`docker stats`), thời gian của `GET /api/v1/me` trong lúc đó, và p99 của một lần đăng nhập sai. **p99 phải dưới 500 ms**, bộ nhớ không chạm giới hạn.
-   Không đạt thì dừng, không sang bước 4.
+3. **Đo tải băm.** Đo trên máy chủ thử cùng cấu hình (`mem_limit: 512m`), đang ở `STAFF_AUTH=password`. Chạy ngay trên máy đó, gọi thẳng container: mỗi lần một tên
+   đăng nhập giả và một địa chỉ giả, vì từ một địa chỉ chỉ 20 lần trong 10 phút được xét, còn lại là 429 và không băm. `<C>` như mục trên:
+
+   ```bash
+   IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$(<C> ps -q crm-api)" | cut -d' ' -f1)
+   do_tai() { # $1 số lần cùng lúc, $2 tổng số lần; in: số lần 401, p99 và lớn nhất (giây), số trả lời khác 401
+     seq "$2" | xargs -P "$1" -I{} curl -s -o /dev/null -w '%{http_code} %{time_total}\n' "http://$IP:4190/api/v1/auth/login" \
+       -H 'Origin: https://crm.<tên miền>' -H 'Content-Type: application/json' -H "Cf-Connecting-Ip: 2001:db8:{}::1" \
+       -d '{"username":"gia.{}","password":"Sai-hoan-toan-9-lan"}' | sort -k2 -n |
+       awk '$1==401{t[++n]=$2;next}{k++}END{i=int(n*.99);print "401:",n+0,"p99:",t[i<1?1:i],"max:",t[n],"khac:",k+0}'
+   }
+   do_tai 4 480    # khoảng 1 phút
+   do_tai 64 3000  # dồn đủ 4 chỗ băm, để tham khảo
+   ```
+
+   Trong lúc chạy, ở cửa sổ khác: `docker stats` xem bộ nhớ `crm-api`, và mở vài màn xem có chậm không. **Đạt khi** `do_tai 4 480` ra đủ 480 lần 401 và p99 dưới 0,6 giây,
+   bộ nhớ không chạm giới hạn. Không đo được dưới 500 ms: lần sai nào cũng bị giữ tới bội số của 500 ms (`loginFloor`), nên băm kịp thì ra khoảng 0,50 giây, băm không kịp
+   thì nhảy sang khoảng 1 giây. Không đạt thì dừng, không sang bước 4.
 4. **Đổi chế độ, Access vẫn đứng trước.** Đặt `STAFF_AUTH=password`, `up -d --wait crm-api`. Chủ shop qua Access như thường rồi đăng nhập thật bằng tên và mật khẩu, mở vài
    màn, đăng xuất, đăng nhập lại. Một nhân viên làm như vậy trên điện thoại.
 5. **Gỡ Access, chỉ ở `crm.`.** Jaeger và công cụ vận hành vẫn sau Access. Trước khi gỡ: CSP đã bật thật, giới hạn tần suất của Cloudflare cho
