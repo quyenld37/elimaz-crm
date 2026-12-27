@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { reply } from "../../app/screenTestkit";
-import type { ReturnRow } from "./pendingApi";
+import type { Return } from "../../api";
 import { PrintReturn, TEXT_MASKED_PRINT } from "./PrintDialog";
 
 afterEach(() => {
@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const row = (customerPhone: string): ReturnRow => ({
+const row = (customerPhone: string): Return => ({
   id: "r1",
   code: "TH1",
   orderId: "o1",

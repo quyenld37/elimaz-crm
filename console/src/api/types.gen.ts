@@ -759,6 +759,7 @@ export type Order = {
     items: Array<OrderItem>;
     version?: number;
     label?: OrderLabel;
+    labelBefore?: OrderLabel;
     pendingReason?: PendingReason;
     warnings?: Array<OrderWarning>;
     customer?: OrderCustomer;
@@ -5146,10 +5147,13 @@ export type UnmappedLocationPage = {
 };
 
 /**
- * Mọi trường tùy chọn; bỏ trống carrierAccountIds = mọi tài khoản active báo phí được của kho đơn
+ * Mọi trường tùy chọn; bỏ trống carrierAccountIds = mọi tài khoản active báo phí được của kho đơn. Cân nặng, kích thước, tùy chọn phải đúng số sẽ gửi ở tạo vận đơn, khác thì 409 quote_stale
  */
 export type RequestShippingQuotesRequest = {
     weightGrams?: number;
+    lengthCm?: number;
+    widthCm?: number;
+    heightCm?: number;
     declaredValue?: Money;
     options?: CarrierOptions;
     carrierAccountIds?: Array<string>;

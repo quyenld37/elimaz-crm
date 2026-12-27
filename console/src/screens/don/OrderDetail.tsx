@@ -2,11 +2,11 @@
 // (form sửa), In & đóng gói, Gửi vận chuyển, Lịch trình. Lệnh ghi gửi version đã đọc; đơn vừa bị người khác đổi thì đọc
 // lại bản mới và báo, không ghi đè.
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronDown, ChevronLeft, ChevronRight, MapPin, Phone, Printer, StickyNote, X } from "lucide-react";
 import { toast } from "sonner";
-import { addOrderNote, type Order, type OrderItem } from "../../api";
+import { addOrderNote, claimOrder, type Order, type OrderItem } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -46,6 +46,7 @@ import {
 import { useCurrentShipment } from "../shipping/useShipment";
 import { isMasked } from "../../shared/phone";
 import { CarrierSim } from "./CarrierSim";
+import { NO_STAFF } from "../../shared/orderReport";
 import { CustomerBar } from "../../shared/CustomerBar";
 import { RETURN_KIND_TEXT, RETURN_STATUS_TEXT } from "./labels";
 import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
@@ -279,7 +280,7 @@ function View({
         <OrderStatusBadge
           o={{ ...o, backAtShop: shipment?.status === "returned", createState: shipment?.createState }}
         />
-        <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />
+        {!link.isReturn && <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />}
         {o.duplicateSuspect === true && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
         {link.isReturn && <StatusBadge hue="gray">Khách trả lại hàng</StatusBadge>}
         <span className="ml-auto flex gap-2 max-md:hidden">
@@ -375,6 +376,13 @@ function EditTab({
   onSaved: (o: Order, print: boolean) => void;
 }) {
   const [dirty, setDirty] = useState(false);
+  // Mở tab là nhận đơn: lịch trình ghi ai nhận, mỗi người một lần (máy chủ lo). Ghi hỏng thì thôi, không chặn việc sửa.
+  const qc = useQueryClient();
+  useEffect(() => {
+    void claimOrder({ path: { id: o.id }, headers: { "Idempotency-Key": crypto.randomUUID() } }).then((r) =>
+      r.error === undefined ? qc.invalidateQueries({ queryKey: timelineKey(o.id) }) : undefined,
+    );
+  }, [qc, o.id]);
   const [shown, setShown] = useState(o.version);
   if (!dirty && shown !== o.version) setShown(o.version);
   const note = (v: boolean) => {
@@ -408,7 +416,7 @@ function Info({
   const link = returnLinkOf(o);
   const qc = useQueryClient();
   const write = useWriteAction(sendAct);
-  const save = async (req: { careBy?: string; trafficSourceId?: string }, done: string) => {
+  const save = async (req: { careBy?: string | null; trafficSourceId?: string }, done: string) => {
     const r = await write.run({ kind: "update", id: o.id, req: { version: o.version ?? 0, ...req } });
     if (r.ok) toast.success(done);
     else failToast("Chưa lưu được thay đổi", r.error);
@@ -636,7 +644,10 @@ function Total({ o, fee }: { o: Order; fee: number | undefined }) {
   ].filter((r) => r.hide !== true && !(r.sale === true && discount === 0));
   return (
     <Section title="Thu người nhận" className="flex flex-col gap-3">
-      <Money value={o.codAmount} className="text-big font-bold tracking-tight [&>span]:ml-1 [&>span]:text-base" />
+      <Money
+        value={o.collectAmount ?? o.codAmount}
+        className="text-big font-bold tracking-tight [&>span]:ml-1 [&>span]:text-base"
+      />
       <Separator />
       <dl className="flex flex-col gap-2">
         {rows.map(({ k, v, sale }) => (
@@ -677,7 +688,7 @@ function Owner({
 }: {
   o: ScopedOrder;
   busy: boolean;
-  onSave: (req: { careBy?: string; trafficSourceId?: string }, done: string) => void;
+  onSave: (req: { careBy?: string | null; trafficSourceId?: string }, done: string) => void;
   children: ReactNode;
 }) {
   const { can, userId } = usePerms();
@@ -709,10 +720,13 @@ function Owner({
             label="Nhân viên bán hàng"
             empty="Chưa giao ai"
             value={o.careBy?.id ?? ""}
-            options={[...people].map(([id, name]) => ({ id, name }))}
+            options={[
+              ...[...people].map(([id, name]) => ({ id, name })),
+              ...(o.careBy === undefined ? [] : [{ id: NO_STAFF, name: "Chưa giao ai" }]),
+            ]}
             disabled={busy || o.editScope?.careBy !== true}
             onChange={(careBy) => {
-              onSave({ careBy }, "Đã đổi nhân viên bán hàng");
+              onSave({ careBy: careBy === NO_STAFF ? null : careBy }, "Đã đổi nhân viên bán hàng");
             }}
           />
           <PickField

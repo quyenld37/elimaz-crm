@@ -24,14 +24,15 @@ const (
 	quoteCleanupBatch = 1000
 )
 
-// QuoteRequest là yêu cầu so phí: cân nặng (≤ 0: DefaultWeightGramsPerItem × số món), giá trị khai (< 0 → 0), tùy chọn
+// QuoteRequest là yêu cầu so phí: cân nặng (≤ 0: DefaultWeightGramsPerItem × số món), kích thước cm (0: không khai;
+// hãng tính cước theo kích thước, và InputHash có kích thước nên phải đúng số sẽ gửi ở ShipInput), giá trị khai (< 0 → 0), tùy chọn
 // (nil: tùy chọn mặc định của từng tài khoản; ghi chú không dùng), tài khoản (rỗng: mọi tài khoản active báo phí được
 // của người bán của đơn ở kho của đơn).
 type QuoteRequest struct {
-	WeightGrams   int
-	DeclaredValue int64
-	Options       *Options
-	AccountIDs    []uuid.UUID
+	WeightGrams, LengthCm, WidthCm, HeightCm int
+	DeclaredValue                            int64
+	Options                                  *Options
+	AccountIDs                               []uuid.UUID
 }
 
 // QuoteAccount là một tài khoản được báo phí.
@@ -97,10 +98,12 @@ func (s *Service) RequestQuotes(ctx context.Context, tx pgx.Tx, o order.Order, i
 	}
 	out := QuoteAccepted{RequestID: reqID, Accounts: make([]QuoteAccount, 0, len(rows))}
 	parcel := QuoteParcel(o, in.WeightGrams, in.DeclaredValue, st)
+	parcel.LengthCm, parcel.WidthCm, parcel.HeightCm = in.LengthCm, in.WidthCm, in.HeightCm
 	for _, r := range rows {
 		p := quotePayload{
 			RequestID: reqID, OrderID: o.ID, AccountID: r.ID, SellerID: o.SellerID, WarehouseID: o.WarehouseID,
-			WeightGrams: parcel.WeightGrams, DeclaredValue: parcel.DeclaredValue, ItemCount: parcel.ItemCount,
+			WeightGrams: parcel.WeightGrams, LengthCm: parcel.LengthCm, WidthCm: parcel.WidthCm, HeightCm: parcel.HeightCm,
+			DeclaredValue: parcel.DeclaredValue, ItemCount: parcel.ItemCount,
 			Options: requestOptions(in.Options, r.DefaultOptions),
 		}
 		if err := s.enqueueQuote(ctx, tx, q, a.TenantID, p, r.CarrierKey, InputHash(shipTo(o), parcel, o.CODAmount, "", p.Options.options())); err != nil {
