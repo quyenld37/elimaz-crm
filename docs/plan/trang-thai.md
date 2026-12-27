@@ -48,7 +48,7 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | xong 25/12: 4/4 | chốt 25/12 | xong 26/12: TQ-1 đến TQ-4 (PR #41, #43, #45, #69), màn nối API (PR #64), Bán chạy (PR #130) | chưa | chưa |
-| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chốt 26/12 | đang: BC-1, BC-2, BC-4, BC-5 xong (PR #71, #107, #60, #63); khóa Phí trả hàng (chủ shop 25/12); BC-3 xong (PR #130) | nối API xong 26/12; đối số trên máy chủ dev 27/12, còn Lợi nhuận và từng vai trò | xong 26/12 (PR #152) |
+| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chốt 26/12 | đang: BC-1, BC-2, BC-4, BC-5 xong (PR #71, #107, #60, #63); Phí trả hàng mở 27/12; BC-3 xong (PR #130) | nối API xong 26/12; đối số trên máy chủ dev 27/12, còn Lợi nhuận và từng vai trò | xong 26/12 (PR #152) |
 | 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | xong 25/12: 4/4 (PR #68) | chốt 27/12 | xong 25/12: KM-1 đến KM-3 (PR #72, #85, #120) | xong 27/12: nối API, nghiệm thu với máy chủ thật đạt 27 bước | xong 27/12 (PR #145) |
 | 8 | Cài đặt | xong 24/12 | xong 25/12 (`ky-thuat/cai-dat-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 8 | Phân quyền | xong 24/12 | xong 25/12 (`ky-thuat/phan-quyen-*.md`) | chưa | chưa | chưa | chưa | chưa |
