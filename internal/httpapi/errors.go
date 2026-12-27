@@ -86,6 +86,8 @@ type errorBody struct {
 	Reason          *string `json:"reason,omitempty"`
 	// Chỉ có ở setting_out_of_range (Task M2-15): tên trường cài đặt ngoài khoảng.
 	Field *string `json:"field,omitempty"`
+	// Chỉ có ở invalid_input của saveWebsiteSettings (WS-4): tên ô cài đặt website sai luật.
+	WebsiteField *string `json:"websiteField,omitempty"`
 	// Chỉ có ở statement_duplicate (Task M3-31): bảng kê COD đã nhập trước với cùng tệp.
 	StatementID *string `json:"statementId,omitempty"`
 	// Chỉ có ở quote_changed (Task 194): báo giá CRM hiện tại (WebQuote); item_unavailable: biến thể không bán được.
@@ -328,7 +330,7 @@ func fieldDetail(err error) (errorBody, int, bool) {
 		return errorBody{Error: codeSettingOutOfRange, Field: &field}, http.StatusUnprocessableEntity, true
 	}
 	if e, ok := errors.AsType[*websites.FieldError](err); ok {
-		return errorBody{Error: codeInvalidInput, Field: &e.Field}, http.StatusUnprocessableEntity, true
+		return errorBody{Error: codeInvalidInput, WebsiteField: &e.Field}, http.StatusUnprocessableEntity, true
 	}
 	return errorBody{}, 0, false
 }

@@ -34118,7 +34118,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "PUT":
 										r.name = SaveWebsiteSettingsOperation
-										r.summary = "Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm field"
+										r.summary = "Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField"
 										r.operationID = "saveWebsiteSettings"
 										r.operationGroup = ""
 										r.pathPattern = "/api/v1/websites/{id}/settings"

@@ -4367,7 +4367,7 @@ func (UnimplementedHandler) SaveWebCarrierSettings(ctx context.Context, req *Sav
 // SaveWebsiteSettings implements saveWebsiteSettings operation.
 //
 // Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
-// luật → 422 invalid_input kèm field.
+// luật → 422 invalid_input kèm websiteField.
 //
 // PUT /api/v1/websites/{id}/settings
 func (UnimplementedHandler) SaveWebsiteSettings(ctx context.Context, req *WebsiteSettings, params SaveWebsiteSettingsParams) (r SaveWebsiteSettingsRes, _ error) {
