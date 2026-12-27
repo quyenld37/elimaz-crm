@@ -23,7 +23,8 @@ func TestOrderAPI_SuggestedAddress(t *testing.T) {
 	for i := range 2 {
 		got := mustOK(t, "getOrder", e.get(confirmSale, path), http.StatusOK)
 		a, _ := got["suggestedAddress"].(map[string]any)
-		if a["line"] != "8 Hai Bà Trưng" || a["wardCode"] != "T01001" || got["addressComplete"] != false ||
+		if a["line"] != "8 Hai Bà Trưng" || a["wardCode"] != "T01001" ||
+			a["wardName"] != "Phường Bến Thử" || a["provinceName"] != "Thành phố Thử Một" || got["addressComplete"] != false ||
 			got["version"] != o["version"] {
 			t.Errorf("lần đọc %d: %v", i+1, got)
 		}

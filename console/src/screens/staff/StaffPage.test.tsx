@@ -21,6 +21,7 @@ it("tích một ô thì trang không tự cuộn", async () => {
       if (pathname === "/api/v1/me") {
         return Promise.resolve(meReply([{ permission: "identity.roles.manage", scope: { type: "all", id: "" } }]));
       }
+      if (pathname === "/api/v1/identity/users/basic") return Promise.resolve(reply([]));
       if (req.method === "PUT") return Promise.resolve(reply({ ...role, version: 2, ticked: ["r"] }));
       return Promise.resolve(reply({ rows, roles: [role] }));
     }),

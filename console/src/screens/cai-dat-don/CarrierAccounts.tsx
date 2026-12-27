@@ -293,13 +293,13 @@ export function CarrierAccounts() {
   );
 }
 
-/** SPX cần địa chỉ lấy hàng của kho. Chỉ người đổi được cài đặt vận chuyển đọc được địa chỉ này. */
+/** SPX cần địa chỉ lấy hàng của kho. Chỉ người đổi được cài đặt của shop đọc được địa chỉ này. */
 function PickupWarning({ warehouse }: { warehouse: Warehouse | undefined }) {
   const { can } = usePerms();
   const id = warehouse?.id ?? "";
   const pickup = useQuery({
     queryKey: queryKey("inventory.pickup", id),
-    enabled: id !== "" && can("fulfillment.settings.manage"),
+    enabled: id !== "" && can("shop.settings.manage"),
     queryFn: () => unwrap(getWarehousePickup({ path: { id } })),
   });
   if (pickup.data === undefined || (pickup.data.wardCode ?? "") !== "") return null;

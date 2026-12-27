@@ -35,7 +35,8 @@ const NO_FILTER: AttributeFilter = { id: "", name: "", code: "" };
 
 export function AttributeList() {
   const { can, loaded } = usePerms();
-  const canManage = can("catalog.manage");
+  const canManage = can("catalog.attribute.manage");
+  const canValues = can("catalog.attribute_value.manage");
   const phone = useIsMobile();
   const { tight } = useTableFit();
   const columns = useColumns(ATTRIBUTE_COLUMNS_KEY, ATTRIBUTE_COLUMNS, tight ? TIGHT_HIDDEN : []);
@@ -168,7 +169,7 @@ export function AttributeList() {
       {open !== undefined && (
         <AttributeValues
           attribute={open}
-          canManage={canManage}
+          canManage={canValues}
           onClose={() => {
             setOpened("");
           }}

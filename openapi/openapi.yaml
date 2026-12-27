@@ -11799,7 +11799,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/MaskedPayoutProfile"
+                $ref: "#/components/schemas/StaffPayoutProfile"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/affiliates/{id}/adjustments:
@@ -29478,7 +29478,7 @@ components:
         balances:
           $ref: "#/components/schemas/AffiliateBalances"
         profile:
-          $ref: "#/components/schemas/MaskedPayoutProfile"
+          $ref: "#/components/schemas/StaffPayoutProfile"
         links:
           type: array
           items:
@@ -29635,6 +29635,49 @@ components:
         version:
           type: integer
           format: int64
+    StaffPayoutProfile:
+      description: Hồ sơ dạng che cho nhân viên, kèm lần duyệt gần nhất. Đường của website dùng MaskedPayoutProfile, không có các trường này.
+      type: object
+      required: [exists, verified, holderMatches, taxCommitment, idLast4, taxCodeLast4, bankLast4, bankBin, bankName, accountHolder, version]
+      properties:
+        exists:
+          type: boolean
+        verified:
+          type: boolean
+        holderMatches:
+          type: boolean
+        taxCommitment:
+          type: boolean
+        idLast4:
+          type: string
+        taxCodeLast4:
+          type: string
+        bankLast4:
+          type: string
+        bankBin:
+          type: string
+        bankName:
+          type: string
+        accountHolder:
+          type: string
+        verifiedAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int64
+        approveNote:
+          type: string
+          description: Nguyên văn lý do nhân viên nhập khi duyệt. Không có khi hồ sơ chưa duyệt, duyệt không kèm lý do, duyệt trước khi có trường này, hoặc CTV đã xóa.
+        verifiedBy:
+          type: string
+          format: uuid
+          description: Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
+        verifiedByName:
+          type: string
     FullPayoutProfile:
       allOf:
         - $ref: "#/components/schemas/MaskedPayoutProfile"
@@ -29659,6 +29702,7 @@ components:
         reason:
           type: string
           maxLength: 500
+          description: Lý do duyệt, được lưu nguyên văn. Tên chủ tài khoản khác tên CTV thì bắt buộc, ít nhất 10 ký tự (thiếu là holder_mismatch); tên khớp thì tùy chọn. Có dãy từ 9 chữ số, kể cả viết cách bằng khoảng trắng, chấm hay gạch, là invalid_input.
     AdjustmentRequest:
       type: object
       additionalProperties: false
@@ -30211,6 +30255,12 @@ components:
         payable:
           type: integer
           format: int32
+        grossTotal:
+          description: Tổng trước thuế, cùng tập khoản với netTotal (nháp, đã duyệt, đã trả); grossTotal - taxTotal = netTotal.
+          $ref: "#/components/schemas/Money"
+        taxTotal:
+          description: Tổng thuế khấu trừ, cùng tập khoản với netTotal.
+          $ref: "#/components/schemas/Money"
         netTotal:
           $ref: "#/components/schemas/Money"
         paidCount:
