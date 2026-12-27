@@ -50,7 +50,7 @@ import {
 } from "../../shared/khung";
 import { ResetPassword, StaffForm } from "./StaffForm";
 import { STAFF_KEY, roleOptions, useStaffData, type StaffData } from "./staffData";
-import { NO_ROLE, canManage, filterStaff } from "./staffFormRules";
+import { NO_ROLE, canManage, filterStaff, loginName } from "./staffFormRules";
 
 type ColumnId = "pick" | "name" | "username" | "role" | "warehouse" | "status" | "menu";
 
@@ -394,7 +394,8 @@ export function StaffTable() {
             <ul className="flex list-disc flex-col gap-1 pl-5">
               {locking.map((r) => (
                 <li key={r.id} className="break-words">
-                  {r.displayName} ({r.email})
+                  {r.displayName}
+                  {loginName(r) !== "" && ` (${loginName(r)})`}
                 </li>
               ))}
             </ul>
@@ -415,6 +416,9 @@ export function StaffTable() {
   );
 }
 
+/** Đăng nhập bằng mật khẩu mà chưa đặt tên đăng nhập thì để gạch, không lấy email thế vào. */
+const usernameText = (r: StaffMember, passwordAccounts: boolean) => r.username ?? (passwordAccounts ? "—" : r.email);
+
 function RoleText({ r, data }: { r: StaffMember; data: StaffData }) {
   if (r.isOwner) return <span>Tài khoản chủ</span>;
   if (r.roleKey === null) return <span className="font-semibold text-st-amber-fg">Chưa xếp nhóm</span>;
@@ -424,7 +428,9 @@ function RoleText({ r, data }: { r: StaffMember; data: StaffData }) {
 const warehouseText = (r: StaffMember, data: StaffData) =>
   r.warehouseIds === null
     ? "Tất cả kho"
-    : r.warehouseIds.map((id) => data.warehouses.find((w) => w.id === id)?.name ?? "Kho đã xóa").join(", ");
+    : data.warehouses === null
+      ? `${formatCount(r.warehouseIds.length)} kho`
+      : r.warehouseIds.map((id) => data.warehouses?.find((w) => w.id === id)?.name ?? "Kho đã xóa").join(", ");
 
 const State = ({ r }: { r: StaffMember }) =>
   r.status === "locked" ? <StatusBadge hue="gray">Khóa</StatusBadge> : <StatusBadge hue="green">Hoạt động</StatusBadge>;
@@ -543,12 +549,14 @@ function DesktopTable({
             {r.displayName}
           </div>
         );
-      case "username":
+      case "username": {
+        const name = usernameText(r, a.passwordAccounts);
         return (
-          <div className="truncate" title={r.email}>
-            {r.email}
+          <div className="truncate" title={name}>
+            {name}
           </div>
         );
+      }
       case "role":
         return <RoleText r={r} data={a.data} />;
       case "warehouse":
@@ -628,7 +636,7 @@ function PhoneRow({
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="truncate font-semibold">{r.displayName}</div>
-        <div className="truncate text-xs text-foreground-mid">{r.email}</div>
+        <div className="truncate text-xs text-foreground-mid">{usernameText(r, a.passwordAccounts)}</div>
         <div>
           <RoleText r={r} data={a.data} />
         </div>
