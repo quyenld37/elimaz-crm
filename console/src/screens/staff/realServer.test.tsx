@@ -87,6 +87,7 @@ it.each([
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
   fireEvent.keyDown(screen.getByRole("button", { name: /Thêm mới/u }), { key: "Enter" });
   expect(locked(/Thêm nhân viên/u)).toBe(expected);
+  expect(screen.queryByText("Dùng khi đăng nhập bằng mật khẩu") !== null).toBe(expected);
 });
 
 it("chế độ access: ?sua=moi không mở form tạo tài khoản", async () => {
@@ -112,7 +113,8 @@ it("thiếu inventory.read: không hỏi danh sách kho, bảng vẫn hiện s�
   expect(calls).not.toContain("GET /inventory/warehouses");
   await openRowMenu();
   fireEvent.click(screen.getByRole("menuitem", { name: /Sửa/u }));
-  expect(await screen.findByText("Bạn chưa được cấp quyền xem danh sách kho")).toBeTruthy();
+  expect(await screen.findByText(/Bạn chưa được cấp quyền xem danh sách kho. Kho đã giao giữ nguyên/u)).toBeTruthy();
+  expect(screen.queryByText(/Không chọn kho nào/u)).toBeNull();
 });
 
 it("đặt lại mật khẩu: máy chủ báo username_missing thì nói đúng câu", async () => {

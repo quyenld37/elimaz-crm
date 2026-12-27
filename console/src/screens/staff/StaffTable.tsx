@@ -50,7 +50,7 @@ import {
 } from "../../shared/khung";
 import { ResetPassword, StaffForm } from "./StaffForm";
 import { STAFF_KEY, roleOptions, useStaffData, type StaffData } from "./staffData";
-import { NO_ROLE, canManage, filterStaff, loginName } from "./staffFormRules";
+import { NO_ROLE, canManage, filterStaff, loginName, TEXT_NEEDS_PASSWORD_LOGIN } from "./staffFormRules";
 
 type ColumnId = "pick" | "name" | "username" | "role" | "warehouse" | "status" | "menu";
 
@@ -469,7 +469,7 @@ function RowMenu({ r, a }: { r: StaffMember; a: Actions }) {
             <KeyRound /> Đặt lại mật khẩu
           </DropdownMenuItem>
         ) : (
-          <LockedItem text="Đặt lại mật khẩu" />
+          <LockedItem text="Đặt lại mật khẩu" why={TEXT_NEEDS_PASSWORD_LOGIN} />
         )}
         {r.status === "locked" ? (
           <DropdownMenuItem

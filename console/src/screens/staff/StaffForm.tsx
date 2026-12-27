@@ -264,6 +264,8 @@ function Access({
   onChange: (patch: Partial<StaffDraft>) => void;
 }) {
   // Kho đã đóng chỉ hiện khi người này đang được gán, để còn bỏ được.
+  // Không xem được kho mà người này đang có kho: lưu thì giữ nguyên, không nói câu "tất cả kho".
+  const kept = data.warehouses === null && draft.warehouseIds.length > 0;
   const warehouses = (data.warehouses ?? []).filter((w) => w.status === "active" || draft.warehouseIds.includes(w.id));
   return (
     <>
@@ -295,7 +297,9 @@ function Access({
         </FieldLegend>
         <div className="flex max-h-36 flex-col overflow-y-auto rounded-lg border border-input px-3 py-1">
           {data.warehouses === null && (
-            <p className="py-2 text-foreground-mid">Bạn chưa được cấp quyền xem danh sách kho</p>
+            <p className="py-2 text-foreground-mid">
+              Bạn chưa được cấp quyền xem danh sách kho{kept && ". Kho đã giao giữ nguyên"}
+            </p>
           )}
           {warehouses.map((w) => (
             <Label key={w.id} className="min-h-9 shrink-0 font-normal">
@@ -313,7 +317,7 @@ function Access({
             </Label>
           ))}
         </div>
-        <FieldDescription className="text-xs">Không chọn kho nào: làm việc ở tất cả kho.</FieldDescription>
+        {!kept && <FieldDescription className="text-xs">Không chọn kho nào: làm việc ở tất cả kho.</FieldDescription>}
       </FieldSet>
       <Field className="gap-1.5">
         <FieldLabel htmlFor="nv-phong">

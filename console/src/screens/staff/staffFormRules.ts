@@ -42,6 +42,9 @@ export type NewStaff = Required<
 >;
 
 /** Cái tên để nhận ra tài khoản: tên đăng nhập, chưa có thì email. */
+/** Vì sao mục Thêm nhân viên, Đặt lại mật khẩu khóa ở chế độ đăng nhập access. */
+export const TEXT_NEEDS_PASSWORD_LOGIN = "Dùng khi đăng nhập bằng mật khẩu";
+
 export const loginName = (r: StaffMember) => r.username ?? r.email;
 
 export function buildCreate(d: StaffDraft): NewStaff {
