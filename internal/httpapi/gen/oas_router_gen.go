@@ -26597,7 +26597,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "POST":
 											r.name = ResendMessageOperation
-											r.summary = "Gửi lại tin \"không rõ đã gửi\" hay \"chưa gửi được\" (mayDuplicate khi tin cũ không rõ) (Task 157)"
+											r.summary = "Gửi lại tin \"không rõ đã gửi\" hay \"chưa gửi được\" (mayDuplicate khi tin cũ không rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự nhận (Task 157)"
 											r.operationID = "resendMessage"
 											r.operationGroup = ""
 											r.pathPattern = "/api/v1/messages/{id}/resend"

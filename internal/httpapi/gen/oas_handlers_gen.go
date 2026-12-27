@@ -36194,7 +36194,8 @@ func (s *Server) handleRequestShippingQuotesRequest(args [1]string, argsEscaped 
 // handleResendMessageRequest handles resendMessage operation.
 //
 // Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không
-// rõ) (Task 157).
+// rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự
+// nhận (Task 157).
 //
 // POST /api/v1/messages/{id}/resend
 func (s *Server) handleResendMessageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -36227,7 +36228,7 @@ func (s *Server) handleResendMessageRequest(args [1]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ResendMessageOperation,
-			OperationSummary: "Gửi lại tin \"không rõ đã gửi\" hay \"chưa gửi được\" (mayDuplicate khi tin cũ không rõ) (Task 157)",
+			OperationSummary: "Gửi lại tin \"không rõ đã gửi\" hay \"chưa gửi được\" (mayDuplicate khi tin cũ không rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự nhận (Task 157)",
 			OperationID:      "resendMessage",
 			Body:             nil,
 			RawBody:          rawBody,

@@ -3943,7 +3943,8 @@ func (UnimplementedHandler) RequestShippingQuotes(ctx context.Context, req *Requ
 // ResendMessage implements resendMessage operation.
 //
 // Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không
-// rõ) (Task 157).
+// rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự
+// nhận (Task 157).
 //
 // POST /api/v1/messages/{id}/resend
 func (UnimplementedHandler) ResendMessage(ctx context.Context, params ResendMessageParams) (r ResendMessageRes, _ error) {

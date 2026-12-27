@@ -7141,7 +7141,7 @@ export const listMessageRevisions = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không rõ) (Task 157)
+ * Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự nhận (Task 157)
  */
 export const resendMessage = <ThrowOnError extends boolean = false>(
   options: Options<ResendMessageData, ThrowOnError>,

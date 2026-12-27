@@ -46,7 +46,7 @@ Quyền: dùng khóa đang có (`conversation.read`, `conversation.reply`), khô
 
 ## Quyết định thêm (chủ shop 27/12/2026)
 
-- **HC-6, trả lời thì tự nhận:** nhân viên gửi tin, trả lời công khai hay nhắn riêng ở hội thoại chưa ai phụ trách thì thành người phụ trách (lý do `self`, sự kiện và audit như bấm Nhận xử lý). Đã có người thì giữ nguyên. Người gửi không đủ điều kiện phụ trách: tin vẫn gửi, không nhận. Nhắn riêng xét cả hội thoại bình luận và hộp thư nhận tin. Gửi lại tin của nhân viên cũng tính là trả lời. Không tính: tin tự động, tin của phiên live (xin địa chỉ, nhắc địa chỉ), ghi chú nội bộ. `version` của hội thoại tăng: màn đọc lại hội thoại sau khi gửi rồi mới giao người hay đổi trạng thái.
+- **HC-6, trả lời thì tự nhận:** nhân viên gửi tin, trả lời công khai hay nhắn riêng ở hội thoại chưa ai phụ trách thì thành người phụ trách (lý do `self`, sự kiện và audit như bấm Nhận xử lý). Đã có người thì giữ nguyên. Người gửi không đủ điều kiện phụ trách: tin vẫn gửi, không nhận. Nhắn riêng xét cả hội thoại bình luận và hộp thư nhận tin. Gửi lại tin của nhân viên cũng tính là trả lời, chỉ xét hội thoại chứa tin đó (tin riêng: hộp thư). Không tính: tin tự động, tin của phiên live (xin địa chỉ, nhắc địa chỉ), ghi chú nội bộ. `version` của hội thoại tăng: màn đọc lại hội thoại sau khi gửi rồi mới giao người hay đổi trạng thái.
 
 ---
 
