@@ -153,6 +153,9 @@ func staffProfileOut(p affiliate.StaffProfile, erased bool) gen.StaffPayoutProfi
 		VerifiedAt: m.VerifiedAt, UpdatedAt: m.UpdatedAt, Version: m.Version,
 		VerifiedBy: optUUIDOut(p.VerifiedBy), VerifiedByName: nonEmpty(p.VerifiedByName),
 	}
+	for _, s := range p.SharedBank {
+		out.SharedBank = append(out.SharedBank, gen.SharedBankAffiliate{AffiliateId: s.AffiliateID, AffiliateCode: nonEmpty(s.Code)})
+	}
 	if !erased {
 		out.ApproveNote = nonEmpty(p.ApproveNote)
 	}
@@ -257,6 +260,15 @@ func (h *handler) CreateAffiliate(ctx context.Context, req *gen.AffiliateInput, 
 	return out.(*gen.Affiliate), nil //nolint:forcetypeassert // fn trên trả *gen.Affiliate
 }
 
+// staffProfile đọc hồ sơ nhận tiền dạng che của f, kèm CTV khác cùng tài khoản ngân hàng khi f chưa xóa.
+func (h *handler) staffProfile(ctx context.Context, tx pgx.Tx, f affiliate.Affiliate, tenant uuid.UUID) (gen.StaffPayoutProfile, error) {
+	p, err := affiliate.GetStaffProfile(ctx, tx, f.ID)
+	if err == nil && f.ErasedAt == nil {
+		p.SharedBank, err = h.affiliateWriter().SharedBank(ctx, tx, f.ID, tenant)
+	}
+	return staffProfileOut(p, f.ErasedAt != nil), err
+}
+
 // GetAffiliate (GET /api/v1/affiliates/{id}).
 //
 //nolint:ireturn // chữ ký do ogen sinh
@@ -278,11 +290,9 @@ func (h *handler) GetAffiliate(ctx context.Context, params gen.GetAffiliateParam
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
 		out.Balances = balancesOut(b)
-		p, err := affiliate.GetStaffProfile(ctx, tx, f.ID)
-		if err != nil {
-			return err //nolint:wrapcheck // affiliate đã bọc
+		if out.Profile, err = h.staffProfile(ctx, tx, f, u.TenantID); err != nil {
+			return err
 		}
-		out.Profile = staffProfileOut(p, f.ErasedAt != nil)
 		links, err := affiliate.ListLinks(ctx, tx, f.ID, h.now())
 		if err != nil {
 			return err //nolint:wrapcheck // affiliate đã bọc
@@ -486,7 +496,7 @@ func (h *handler) VerifyAffiliatePayoutProfile(ctx context.Context, req *gen.Ver
 		}
 		body := staffProfileOut(p, false) // hồ sơ CTV đã xóa thì VerifyProfile từ chối
 		return &body, h.audit(ctx, tx, u, "affiliate.payout_profile.verify", "affiliate", params.ID, nil,
-			map[string]any{"holderMatches": p.HolderMatches, "hasReason": p.ApproveNote != ""})
+			map[string]any{"holderMatches": p.HolderMatches, "hasReason": p.ApproveNote != "", "sharedBankCount": len(p.SharedBank)})
 	})
 	if err != nil {
 		return nil, err
