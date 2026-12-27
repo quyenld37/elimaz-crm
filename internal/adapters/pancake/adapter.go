@@ -81,8 +81,8 @@ func (c *Channel) HealthCheck(ctx context.Context, acc channel.ChannelAccount, c
 const standardWindow = 24 * time.Hour
 
 // SendPolicy quyết định có gửi được không (không gọi mạng): chỉ xem, khách chặn → từ chối; tin nhắn trong 24 giờ sau
-// tin cuối của khách; trả lời comment khi comment còn; nhắn riêng một lần trong 7 ngày, chỉ page Facebook, Instagram
-// (nền tảng khác chưa thử thật); ẩn comment chưa có qua Pancake.
+// tin cuối của khách; trả lời comment khi comment còn; nhắn riêng một lần trong 7 ngày, chỉ page Facebook (đã
+// thử thật), Instagram (theo tài liệu); ẩn comment chưa có qua Pancake.
 func (*Channel) SendPolicy(c channel.ConversationState, now time.Time) channel.SendPolicy {
 	if p, refused := channel.RefuseBlocked(c); refused {
 		return p

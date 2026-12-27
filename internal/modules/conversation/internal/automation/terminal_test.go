@@ -10,7 +10,7 @@ import (
 )
 
 // 04 mục 5.3 (Task 182, review độc lập M4): tự trả lời công khai và tự nhắn riêng không rõ đã gửi → cả hai tin bỏ
-// (discarded, lý do auto_dropped), không thành "không rõ đã gửi chưa" chờ nhân viên; lượt dropped; Meta nhận đúng 1 lần
+// (discarded; trả lời công khai lý do auto_dropped, tin riêng auto_unknown và vẫn tính là đã nhắn riêng), không thành "không rõ đã gửi chưa" chờ nhân viên; lượt dropped; Meta nhận đúng 1 lần
 // mỗi tin (không gửi lại).
 func TestAutoReply_InDoubtDropped(t *testing.T) {
 	t.Parallel()
@@ -30,8 +30,9 @@ func TestAutoReply_InDoubtDropped(t *testing.T) {
 		}
 	}
 	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM conversation.messages WHERE origin = 'automation'
-		AND parent_external_id = $1 AND fail_reason = 'auto_dropped'`, c.CommentID); n != 2 {
-		t.Errorf("lý do auto_dropped: %d tin, muốn 2", n)
+		AND parent_external_id = $1 AND (kind, fail_reason) IN (('comment', 'auto_dropped'), ('private_reply', 'auto_unknown'))`,
+		c.CommentID); n != 2 {
+		t.Errorf("đúng lý do: %d tin, muốn 2", n)
 	}
 	if len(e.replyCalls(c.CommentID)) != 1 || e.privateCalls(c.CommentID) != 1 {
 		t.Fatalf("Meta nhận %d trả lời, %d tin riêng; muốn 1 và 1", len(e.replyCalls(c.CommentID)), e.privateCalls(c.CommentID))

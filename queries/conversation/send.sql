@@ -49,8 +49,8 @@ SET command_job_id = @command_job_id
 WHERE id = @id;
 
 -- name: GetOutgoingMessage :one
--- Tin của một lệnh gửi (không khóa): trạng thái, nội dung, ảnh, mốc bấm gửi.
-SELECT id, conversation_id, channel_account_id, client_ref, origin, body, attachments, quick_replies, send_status,
+-- Tin của một lệnh gửi (không khóa): loại, trạng thái, nội dung, ảnh, mốc bấm gửi.
+SELECT id, conversation_id, channel_account_id, client_ref, kind, origin, body, attachments, quick_replies, send_status,
        fail_reason, sent_at
 FROM conversation.messages
 WHERE id = @id;

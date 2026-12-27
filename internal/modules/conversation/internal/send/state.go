@@ -45,6 +45,7 @@ const (
 	reasonInDoubt           = "in_doubt"        // không rõ kênh đã nhận chưa
 	reasonExpiredQueued     = "expired"         // quá hạn chờ của lệnh mà chưa gửi được
 	reasonAutoDropped       = "auto_dropped"    // tin tự động không rõ đã gửi hay quá 5 phút: đã bỏ
+	reasonAutoUnknown       = "auto_unknown"    // tin riêng tự động không rõ đã gửi: đã bỏ, vẫn tính là đã nhắn riêng (HC-3)
 )
 
 // failTexts là câu tiếng Việt của từng mã lý do (màn hình hiện dưới tin).
@@ -68,6 +69,7 @@ var failTexts = map[string]string{
 	reasonInDoubt:                           "Không rõ tin đã tới khách chưa",
 	reasonExpiredQueued:                     "Quá hạn chờ (tin 3 phút, trả lời comment và nhắn riêng 5 phút) mà chưa gửi được",
 	reasonAutoDropped:                       "Tin tự động không gửi kịp hoặc không rõ đã tới khách, đã bỏ (không gửi lại)",
+	reasonAutoUnknown:                       "Không rõ tin riêng tự động đã tới khách chưa, không gửi lại: xem hộp thư của khách trước khi nhắn",
 }
 
 // FailReasonText trả câu tiếng Việt của mã lý do code (fail_reason của tin); mã lạ → câu chung.

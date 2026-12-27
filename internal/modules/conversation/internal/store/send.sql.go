@@ -112,7 +112,7 @@ func (q *Queries) GetConversationForSend(ctx context.Context, id uuid.UUID) (Get
 }
 
 const getOutgoingMessage = `-- name: GetOutgoingMessage :one
-SELECT id, conversation_id, channel_account_id, client_ref, origin, body, attachments, quick_replies, send_status,
+SELECT id, conversation_id, channel_account_id, client_ref, kind, origin, body, attachments, quick_replies, send_status,
        fail_reason, sent_at
 FROM conversation.messages
 WHERE id = $1
@@ -123,6 +123,7 @@ type GetOutgoingMessageRow struct {
 	ConversationID   uuid.UUID
 	ChannelAccountID uuid.UUID
 	ClientRef        pgtype.UUID
+	Kind             string
 	Origin           string
 	Body             pgtype.Text
 	Attachments      []byte
@@ -132,7 +133,7 @@ type GetOutgoingMessageRow struct {
 	SentAt           time.Time
 }
 
-// Tin của một lệnh gửi (không khóa): trạng thái, nội dung, ảnh, mốc bấm gửi.
+// Tin của một lệnh gửi (không khóa): loại, trạng thái, nội dung, ảnh, mốc bấm gửi.
 func (q *Queries) GetOutgoingMessage(ctx context.Context, id uuid.UUID) (GetOutgoingMessageRow, error) {
 	row := q.db.QueryRow(ctx, getOutgoingMessage, id)
 	var i GetOutgoingMessageRow
@@ -141,6 +142,7 @@ func (q *Queries) GetOutgoingMessage(ctx context.Context, id uuid.UUID) (GetOutg
 		&i.ConversationID,
 		&i.ChannelAccountID,
 		&i.ClientRef,
+		&i.Kind,
 		&i.Origin,
 		&i.Body,
 		&i.Attachments,

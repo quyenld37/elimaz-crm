@@ -150,3 +150,23 @@ func TestPrivateReply_ReadOnlyPage(t *testing.T) {
 		t.Fatalf("Pancake nhận %d lần, muốn 0", n)
 	}
 }
+
+// Tin riêng tự động mất mạng sau khi Pancake đã nhận (bỏ, auto_unknown): khách có thể đã nhận nên nhân viên không nhắn
+// riêng lần hai được; tin tự động quá hạn chưa gửi (auto_dropped) thì vẫn nhắn được.
+func TestPrivateReply_AfterAutoUnknown(t *testing.T) {
+	t.Parallel()
+	e, s := newPancakeEnv(t)
+	for reason, want := range map[string]error{"auto_unknown": send.ErrPrivateReplyUsed, "auto_dropped": nil} {
+		th := e.commentThread(pancakePageExt+"_9|"+reason, commenterID+reason, time.Now().Add(-time.Hour))
+		e.exec(`INSERT INTO conversation.messages (tenant_id, conversation_id, channel_account_id, direction, kind, origin,
+			parent_external_id, body, send_status, fail_reason, sent_at)
+			VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'out', 'private_reply', 'automation', $3, 'Dạ còn ạ',
+			'discarded', $4, now())`, e.fbConv, e.fbPage, th.commentExt, reason)
+		if _, err := e.private(th, textPrivate); !errors.Is(err, want) {
+			t.Errorf("%s: %v, muốn %v", reason, err, want)
+		}
+	}
+	if n := len(s.sent()); n != 0 {
+		t.Errorf("Pancake nhận %d lần trước khi chạy lệnh, muốn 0", n)
+	}
+}
