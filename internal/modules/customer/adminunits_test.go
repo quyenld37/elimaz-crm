@@ -370,6 +370,15 @@ func TestRetiredAdminUnits(t *testing.T) {
 		if slices.Contains(codes(all), "T01002") {
 			t.Error("xã ngừng dùng còn ở danh mục cho website")
 		}
+		return nil
+	})
+	checkRetiredRefused(t, inTx)
+}
+
+// checkRetiredRefused: địa chỉ mới dùng mã ngừng dùng bị từ chối, tên vẫn tra được ở view công bố.
+func checkRetiredRefused(t *testing.T, inTx func(func(pgx.Tx) error)) {
+	t.Helper()
+	inTx(func(tx pgx.Tx) error {
 		for _, c := range [][2]string{{"T01", "T01002"}, {"T02", "T02001"}} {
 			if _, err := customer.ValidateUnits(t.Context(), tx, c[0], c[1]); !errors.Is(err, customer.ErrUnknownAdminUnit) {
 				t.Errorf("%v: lỗi %v, muốn ErrUnknownAdminUnit", c, err)
