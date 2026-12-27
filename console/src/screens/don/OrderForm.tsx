@@ -1240,7 +1240,10 @@ function CustomerSection({
   const set = (patch: Partial<AddressInput>) => {
     onAddress({ ...address, ...patch });
   };
-  const q = customerQuery(useDebounced(address.phone));
+  const typed = useDebounced(address.phone);
+  const q = customerQuery(typed);
+  // Kết quả còn của chữ trước thì chưa hiện, kẻo Enter chọn nhầm.
+  const current = typed === address.phone;
   // Không có quyền Danh sách khách hàng thì gõ thẳng khách, không gợi ý.
   const canSearch = usePerms().can(PERM.customerRead);
   const searching = canSearch && canPick && customer.kind === "new" && q.kind === "query";
@@ -1288,8 +1291,8 @@ function CustomerSection({
           setWho(true);
           set({ phone });
         }}
-        items={searching ? (partial ? [] : found.data?.items) : undefined}
-        loading={searching && found.isFetching}
+        items={searching && current ? (partial ? [] : found.data?.items) : undefined}
+        loading={searching && (!current || found.isFetching)}
         empty={partial ? "Gõ đủ số hoặc 4 số cuối để tìm khách cũ" : undefined}
         itemKey={(c) => c.id}
         render={(c) => (
@@ -1477,7 +1480,10 @@ function ProductSection({
   onRemove: (key: number) => void;
 }) {
   const [text, setText] = useState("");
-  const q = useDebounced(text.trim());
+  const typed = text.trim();
+  const q = useDebounced(typed);
+  // Kết quả còn của chữ trước thì chưa hiện, kẻo Enter chọn nhầm.
+  const current = q === typed;
   const hits = useQuery({
     queryKey: queryKey("catalog.changed", "variant-search", q, 20, warehouse ?? ""),
     enabled: q !== "",
@@ -1487,7 +1493,8 @@ function ProductSection({
       ),
   });
   // Chưa gõ thì vẫn mở danh sách với câu nhắc, để biết ô đang nhận chữ.
-  const found: readonly VariantSearchHit[] | undefined = q === "" || hits.isError ? [] : hits.data;
+  const found: readonly VariantSearchHit[] | undefined =
+    typed === "" ? [] : !current ? undefined : hits.isError ? [] : hits.data;
   const goods = lines.reduce((n, l) => n + qtyOf(l) * l.price, 0);
   const net = lines.reduce((n, l) => n + qtyOf(l) * l.price - (money.lineDiscount.get(l.key) ?? 0), 0);
   const count = lines.reduce((n, l) => n + qtyOf(l), 0);
@@ -1506,9 +1513,9 @@ function ProductSection({
       value={text}
       onValue={setText}
       items={found}
-      loading={q !== "" && hits.isFetching}
+      loading={typed !== "" && (!current || hits.isFetching)}
       empty={
-        q === ""
+        typed === ""
           ? narrow
             ? undefined
             : "Nhập mã hoặc tên sản phẩm, gõ không dấu cũng được."
