@@ -82,7 +82,8 @@ cỡ. Không lần nào màn gọi API cần quyền đang thiếu, không có l
 |---|---|
 | `affiliate.manage` | Thêm CTV, xác thực, duyệt, sửa, tạm dừng, đóng, đổi mã, nhập thông tin nhận tiền |
 | `affiliate.adjust` | Điều chỉnh số dư |
-| `affiliate.attribution.manage` | Không tính, Cho tính |
+| `affiliate.attribution.manage` | Không tính, Gắn vào đơn |
+| `affiliate.attribution.release` | Cho tính, duyệt đề nghị gắn đơn (Màn 10) |
 | `affiliate.payout.prepare` | Lập kỳ, Làm mới, Hủy kỳ |
 | `affiliate.payout.approve` | Duyệt kỳ, Duyệt thông tin nhận tiền |
 | `affiliate.payout_profile.read` | Xem đầy đủ |
@@ -128,10 +129,46 @@ Chụp ở 1512, 768, 375, vẫn với dữ liệu giả.
 
 Ghép `main` mới làm `?thu=bo-<quyền>` và `la-thu-ha` của bản giả mất tác dụng. Đã sửa, có test trong `devGia.test.ts`.
 
+## Chống gian lận và người thứ hai duyệt (Màn 10)
+
+Chụp ở 1512, 768, 375 (`10-mua-them` không có 768), dữ liệu giả. Trong bản giả, "Mẫu" là QUYNH002, "Thử" là SEN001;
+Quyên là Chủ shop, `?thu=la-thu-ha` là Thu Hà, nhân viên.
+
+| Ca trong bảng ví dụ | Đơn giả | Kết quả |
+|---|---|---|
+| Mẹ của CTV mua 600.000đ | DH33000001 | 60.000đ |
+| Khách quen mua 4 lần, 2.000.000đ | DH33000010 đến 13 | 200.000đ |
+| Một đơn 5.000.000đ | DH33000020 | Giữ. Cho tính thì 500.000đ |
+| 50 đơn 879.000đ cùng nhà | DH33000100 đến 149 | 3 đơn tính, 263.700đ; 47 đơn giữ |
+| CTV mua qua mã CTV khác | DH33000030 | Không tính, 0đ |
+| Nhân viên gắn đơn cho CTV | DH33000060 | Chờ duyệt thì 0đ. Duyệt xong 87.900đ |
+| Đơn đổi của đơn đang giữ | DH33000040, 41 | Xử lý ở đơn gốc, đơn đổi theo |
+
+| Xem gì | Ảnh |
+|---|---|
+| Cần xem: đề nghị chờ duyệt, đơn máy giữ, tên dài | `10-can-xem` |
+| Các đơn cùng người nhận, tổng đã mua, mốc giữ | `10-nguoi-mua`, lỗi tải: `10-loi` |
+| Hộp Cho tính, hộp Duyệt đề nghị | `10-cho-tinh`, `10-duyet` |
+| CTV tạm dừng nên chưa duyệt được | `10-duyet-loi` |
+| Người mua mua thêm trong lúc duyệt: báo số trước, số nay | `10-mua-them` |
+| Đề nghị của chính mình: chỉ hủy được | `10-cua-minh` |
+| Không có gì cần xem | `10-trong` |
+| Hồ sơ: đề nghị đang chờ; Gắn vào đơn; cộng số dư Gửi duyệt | `10-ho-so`, `10-gan-don`, `10-cong-so-du` |
+| Trùng CCCD thì chặn, trùng tài khoản thì cảnh báo | `10-trung-cccd`, `10-trung-tai-khoan` |
+| Kỳ chi: số đơn, người nhận, đơn gắn tay, đơn từng giữ | `10-ky-chi` |
+| Cài đặt: hai ô mốc giữ; gợi ý điều khoản có thêm ba ý | `10-cai-dat`, `10-dieu-khoan` |
+| Phiếu trả của đơn đã trả hoa hồng | `10-phieu-tra` |
+| Sổ ghi "Hoàn hàng" | `10-so-du` |
+
+Màn này chạy với kiểu tạm ở `console/src/screens/ctv/newApi.ts`, chưa chạy với máy chủ thật.
+
 ## Khác plan, cần chủ shop biết
 
-- Bấm Không tính, sổ ghi dòng lấy lại tiền là **"Hoàn hàng"** (`8-3d`) dù khách không trả hàng. Máy chủ dùng chung một
-  loại cho hai việc, không kèm lý do. Chưa đổi chữ, chờ chủ shop chọn.
+- Bấm Không tính, sổ từng ghi nhầm là "Hoàn hàng" (`8-3d`). Màn 10 đã tách: "Hoàn hàng" và "Không tính" theo lý do máy
+  chủ trả; không rõ lý do thì ghi "Trừ hoa hồng".
+- Nhóm "Chờ người thứ hai duyệt" nằm trên "Đơn máy giữ", vì đơn giữ có thể dài hàng chục dòng.
+- "Dự kiến" của CTV gồm cả hoa hồng của đơn đang giữ, theo cách máy chủ cộng: SEN001 hiện 4.395.000đ dù mới 263.700đ được
+  tính.
 - Khi Ghi đã trả mà rớt mạng, thông báo nổi nói "Bấm lại để gửi lại", còn trong hộp nói khoản đã được ghi và khóa nút.
   Tiền không sai; câu trong hộp là câu đúng.
 
