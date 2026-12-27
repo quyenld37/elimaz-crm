@@ -273,8 +273,8 @@ function Goods({ l }: { l: ReturnItem | undefined }) {
     <div className="flex items-center gap-2.5">
       <Thumb src={thumbSrc(l.thumbnail)} />
       <div className="min-w-0">
-        <div className="line-clamp-2">{l.name ?? "Sản phẩm"}</div>
-        <div className="truncate text-xs text-muted-foreground">{l.sku}</div>
+        <div className="line-clamp-3">{l.name ?? "Sản phẩm"}</div>
+        <div className="text-xs break-all text-muted-foreground">{l.sku}</div>
       </div>
     </div>
   );
@@ -316,10 +316,13 @@ function DesktopTable({
 }) {
   const head = "text-small font-semibold text-foreground-mid";
   const cell = "py-2.5 align-top whitespace-normal";
+  // Màn hẹp: giữ cột Sản phẩm đủ rộng, bảng cuộn ngang, cột Trạng thái (nút thao tác) ghim bên phải.
+  const pinned =
+    "sticky right-0 bg-inherit after:absolute after:inset-y-0 after:left-0 after:w-px after:bg-input min-[1500px]:after:hidden";
   return (
-    <Table className="table-fixed">
+    <Table className="min-w-260 table-fixed xl:min-w-300">
       <TableHeader className="sticky top-0 z-10 bg-muted">
-        <TableRow className="hover:bg-transparent">
+        <TableRow className="bg-inherit hover:bg-inherit">
           <TableHead className={cn(head, "w-28 pl-4")}>ID</TableHead>
           <TableHead className={cn(head, "w-36")}>Khách hàng</TableHead>
           <TableHead className={head}>Sản phẩm</TableHead>
@@ -329,16 +332,16 @@ function DesktopTable({
           <TableHead className={cn(head, "w-28 text-right max-xl:hidden")}>Phí trả hàng</TableHead>
           <TableHead className={cn(head, "w-26 text-right")}>Tổng tiền</TableHead>
           <TableHead className={cn(head, "w-40 pl-5")}>Ghi chú</TableHead>
-          <TableHead className={cn(head, "w-44")}>Trạng thái</TableHead>
+          <TableHead className={cn(head, "w-44", pinned)}>Trạng thái</TableHead>
         </TableRow>
       </TableHeader>
       {rows.map((r) => {
         const lines = linesOf(r);
         const span = lines.length;
         return (
-          <TableBody key={r.id} className="border-b hover:bg-muted/50">
+          <TableBody key={r.id} className="border-b bg-card hover:bg-muted">
             {lines.map((l, i) => (
-              <TableRow key={l?.id ?? i} className={cn("border-0 hover:bg-transparent", i > 0 && "[&>td]:pt-0")}>
+              <TableRow key={l?.id ?? i} className={cn("border-0 bg-inherit hover:bg-inherit", i > 0 && "[&>td]:pt-0")}>
                 {i === 0 && (
                   <>
                     <TableCell rowSpan={span} className={cn(cell, "pl-4")}>
@@ -378,7 +381,7 @@ function DesktopTable({
                       <div className="line-clamp-2 text-muted-foreground">{r.reason}</div>
                       <OrderLink r={r} />
                     </TableCell>
-                    <TableCell rowSpan={span} className={cn(cell, "pt-1.5")}>
+                    <TableCell rowSpan={span} className={cn(cell, "pt-1.5", pinned)}>
                       {menu(r)}
                     </TableCell>
                   </>
