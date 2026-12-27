@@ -21,7 +21,7 @@ import (
 // cũ, đã gửi hãng, hết hàng, mã bị từ chối, giảm giá cần duyệt…) không lưu theo khóa. Audit order.update ghi tên các
 // trường đổi (không giá trị địa chỉ, SĐT), mốc là now đã đưa vào Writer.Edit; không trường nào đổi thì không ghi gì.
 // Đổi giảm tay (dòng, đơn) cần thêm order.discount, thiếu → 403 (EditInput.KeepDiscounts, PQ-1);
-// đổi giá bán cần thêm order.price (EditInput.KeepPrices).
+// đổi giá bán cần thêm order.price (EditInput.KeepPrices). Không gửi shipAddress.phone là giữ số cũ (PQ-6).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, params gen.UpdateOrderParams) (gen.UpdateOrderRes, error) {
@@ -91,7 +91,7 @@ func editOrderInput(req *gen.UpdateOrderRequest) order.EditInput {
 		in.CarrierNote = &v
 	}
 	if a, ok := req.ShipAddress.Get(); ok {
-		in.ShipAddress = shipAddressIn(a)
+		in.ShipAddress, in.KeepShipPhone = shipAddressOf(a), !a.Phone.Set
 	}
 	return in
 }
@@ -104,7 +104,7 @@ func isOrderEditRefusal(err error) bool {
 		order.ErrInvalidInput, order.ErrOutOfStock,
 		order.ErrNotForSale, order.ErrMixedSellers, order.ErrVariantNotFound, order.ErrTotalOverflow,
 		order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds, order.ErrTrafficSourceInactive, order.ErrReturnNotAllowed,
-		promotion.ErrCouponRejected, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,
+		promotion.ErrCouponRejected, customer.ErrInvalidPhone, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,
 	} {
 		if errors.Is(err, e) {
 			return true

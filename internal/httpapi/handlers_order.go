@@ -68,8 +68,10 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 	if err != nil {
 		return nil, err
 	}
-	copiedFrom := optUUID(req.CopiedFromOrderId)
-	if err := createOrderAllowed(u, &in, copiedFrom); err != nil {
+	src := order.PhoneSource{
+		CustomerID: in.Customer.CustomerID, CopiedFrom: optUUID(req.CopiedFromOrderId), PhoneFrom: optUUID(req.PhoneFromOrderId),
+	}
+	if err := createOrderAllowed(u, &in, src); err != nil {
 		return nil, err
 	}
 	w := order.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
@@ -87,7 +89,7 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 		}
 		if err == nil {
 			run.WarehouseID = wh
-			res, err = createOrder(ctx, tx, w, run, copiedFrom, u, h.now().UTC())
+			res, err = createOrder(ctx, tx, w, run, src, u, h.now().UTC())
 		}
 		switch {
 		case isOrderRefusal(err):
@@ -118,12 +120,16 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 }
 
 // createOrderAllowed kiểm phần quyền của lần tạo đơn mà route không kiểm: sao chép đơn cần order.copy, giảm tay (dòng
-// hay đơn) khác 0 cần order.discount; mã giảm giá không phải giảm tay. Thiếu → errForbiddenTarget (403). Không có
+// hay đơn) khác 0 cần order.discount; mã giảm giá không phải giảm tay. Thiếu → errForbiddenTarget (403). Lấy SĐT từ một đơn
+// cần order.read, thiếu → order.ErrSourceOrderNotFound như đơn không được xem. Không có
 // order.price thì đặt in.KeepPrices: giá niêm yết đọc trong transaction nên module order so giá (lệch →
 // order.ErrPriceForbidden, 403).
-func createOrderAllowed(u identity.AuthUser, in *order.CreateInput, copiedFrom *uuid.UUID) error {
-	if copiedFrom != nil && !identity.Can(u, permOrderCopy, nil) {
+func createOrderAllowed(u identity.AuthUser, in *order.CreateInput, src order.PhoneSource) error {
+	if src.CopiedFrom != nil && !identity.Can(u, permOrderCopy, nil) {
 		return fmt.Errorf("sao chép đơn: %w", errForbiddenTarget)
+	}
+	if src.PhoneFrom != nil && !identity.Can(u, permOrdRead, nil) {
+		return order.ErrSourceOrderNotFound
 	}
 	discounted := in.OrderDiscount != 0 ||
 		slices.ContainsFunc(in.Lines, func(l order.LineInput) bool { return l.LineDiscount != 0 })
@@ -134,21 +140,25 @@ func createOrderAllowed(u identity.AuthUser, in *order.CreateInput, copiedFrom *
 	return nil
 }
 
-// sourceOrderExists: đơn gốc id (nil: không phải sao chép) là đơn chưa xóa của người bán mặc định; không →
-// order.ErrSourceOrderNotFound.
-func sourceOrderExists(ctx context.Context, tx pgx.Tx, id *uuid.UUID) error {
-	if id == nil {
+// fillShipPhone kiểm đơn gốc, đơn lấy SĐT của src và điền SĐT người nhận vào in khi bên gọi không gửi số (PQ-6;
+// order.PhoneSource). in.ShipAddress được thay bằng bản mới: hàm chạy lại được với cùng đầu vào gốc.
+func fillShipPhone(ctx context.Context, tx pgx.Tx, in *order.CreateInput, src order.PhoneSource) error {
+	need := in.ShipAddress != nil && in.ShipAddress.Phone == ""
+	if !need && src.CopiedFrom == nil && src.PhoneFrom == nil {
 		return nil
 	}
 	seller, err := catalog.DefaultSeller(ctx, tx)
 	if err != nil {
 		return err //nolint:wrapcheck // sentinel của catalog
 	}
-	_, err = order.Get(ctx, tx, seller, *id)
-	if errors.Is(err, order.ErrNotFound) {
-		return order.ErrSourceOrderNotFound
+	phone, err := src.Resolve(ctx, tx, seller, need)
+	if err != nil || !need {
+		return err //nolint:wrapcheck // sentinel của order, customer
 	}
-	return err //nolint:wrapcheck // order đã bọc
+	addr := *in.ShipAddress
+	addr.Phone = phone
+	in.ShipAddress = &addr
+	return nil
 }
 
 // orderConversationAt gắn đơn sắp tạo vào hội thoại conv (khi có; lên đơn trong khung chat, Task 176, 01 mục 6):
@@ -219,7 +229,7 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 		}
 	}
 	if a, ok := req.ShipAddress.Get(); ok {
-		in.ShipAddress = shipAddressIn(a)
+		in.ShipAddress = shipAddressOf(a)
 	} else if in.Intent == "" || in.Intent == order.IntentConfirmed {
 		return order.CreateInput{}, fmt.Errorf("tạo đơn confirmed thiếu địa chỉ giao: %w", order.ErrInvalidInput)
 	}
@@ -239,8 +249,15 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 	return in, nil
 }
 
-// shipAddressIn dịch địa chỉ giao của hợp đồng (createOrder, updateOrder, đơn thay thế của createReturn) sang
-// order.ShipAddress.
+// shipAddressOf dịch địa chỉ giao của createOrder, updateOrder; SĐT rỗng khi bên gọi không gửi (PQ-6).
+func shipAddressOf(a gen.ShipAddressInput) *order.ShipAddress {
+	return &order.ShipAddress{
+		Name: a.Name, Phone: logging.Phone(a.Phone.Or("")), Line: logging.Address(a.Line),
+		ProvinceCode: a.ProvinceCode.Or(""), WardCode: a.WardCode.Or(""),
+	}
+}
+
+// shipAddressIn dịch địa chỉ giao của đơn thay thế (createReturn) sang order.ShipAddress.
 func shipAddressIn(a gen.ShipAddress) *order.ShipAddress {
 	return &order.ShipAddress{
 		Name: a.Name, Phone: logging.Phone(a.Phone), Line: logging.Address(a.Line),
@@ -261,11 +278,12 @@ func optUUID(o gen.OptUUID) *uuid.UUID {
 	return nil
 }
 
-// createOrder tạo đơn và ghi audit order.create trong tx; copiedFrom khác nil thì đơn gốc phải có và audit ghi mã của nó.
-func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.CreateInput, copiedFrom *uuid.UUID,
+// createOrder tạo đơn và ghi audit order.create trong tx, sau khi kiểm đơn gốc và điền SĐT còn thiếu theo src; sao chép đơn thì
+// audit ghi mã đơn gốc.
+func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.CreateInput, src order.PhoneSource,
 	u identity.AuthUser, now time.Time,
 ) (order.CreateResult, error) {
-	if err := sourceOrderExists(ctx, tx, copiedFrom); err != nil {
+	if err := fillShipPhone(ctx, tx, &in, src); err != nil {
 		return order.CreateResult{}, err
 	}
 	res, err := w.Create(ctx, tx, in, orderActor(u), now)
@@ -274,8 +292,8 @@ func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.Create
 	}
 	// order không nhập identity (04 mục 3): audit ghi ở đây, cùng tx.
 	after := res.Order.AuditFields()
-	if copiedFrom != nil {
-		after["copiedFromOrderId"] = copiedFrom.String()
+	if src.CopiedFrom != nil {
+		after["copiedFromOrderId"] = src.CopiedFrom.String()
 	}
 	if len(res.PriceChanges) > 0 {
 		after["priceChanges"] = res.PriceChanges

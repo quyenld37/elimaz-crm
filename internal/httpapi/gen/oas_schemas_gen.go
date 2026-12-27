@@ -731,6 +731,67 @@ func (s *AddressInput) SetWardCode(val string) {
 	s.WardCode = val
 }
 
+// Địa chỉ sửa của khách; không gửi phone là giữ số cũ (PQ-6), số có dấu * →
+// 422 phone_masked.
+// Ref: #/components/schemas/AddressPatch
+type AddressPatch struct {
+	Name         string        `json:"name"`
+	Phone        OptPhoneInput `json:"phone"`
+	Line         string        `json:"line"`
+	ProvinceCode string        `json:"provinceCode"`
+	WardCode     string        `json:"wardCode"`
+}
+
+// GetName returns the value of Name.
+func (s *AddressPatch) GetName() string {
+	return s.Name
+}
+
+// GetPhone returns the value of Phone.
+func (s *AddressPatch) GetPhone() OptPhoneInput {
+	return s.Phone
+}
+
+// GetLine returns the value of Line.
+func (s *AddressPatch) GetLine() string {
+	return s.Line
+}
+
+// GetProvinceCode returns the value of ProvinceCode.
+func (s *AddressPatch) GetProvinceCode() string {
+	return s.ProvinceCode
+}
+
+// GetWardCode returns the value of WardCode.
+func (s *AddressPatch) GetWardCode() string {
+	return s.WardCode
+}
+
+// SetName sets the value of Name.
+func (s *AddressPatch) SetName(val string) {
+	s.Name = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *AddressPatch) SetPhone(val OptPhoneInput) {
+	s.Phone = val
+}
+
+// SetLine sets the value of Line.
+func (s *AddressPatch) SetLine(val string) {
+	s.Line = val
+}
+
+// SetProvinceCode sets the value of ProvinceCode.
+func (s *AddressPatch) SetProvinceCode(val string) {
+	s.ProvinceCode = val
+}
+
+// SetWardCode sets the value of WardCode.
+func (s *AddressPatch) SetWardCode(val string) {
+	s.WardCode = val
+}
+
 // Ref: #/components/schemas/AdjustmentRequest
 type AdjustmentRequest struct {
 	Amount SignedMoney `json:"amount"`
@@ -18182,15 +18243,22 @@ type CreateOrderRequest struct {
 	// 411, docs/quyen.md).
 	WarehouseId OptUUID `json:"warehouseId"`
 	// Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không
-	// có đơn gốc (hay đã xóa) → 422 source_order_not_found. Không lưu vào đơn, chỉ ghi
-	// nhật ký thao tác.
-	CopiedFromOrderId OptUUID                       `json:"copiedFromOrderId"`
-	Items             []CreateOrderRequestItemsItem `json:"items"`
-	ShipAddress       OptShipAddress                `json:"shipAddress"`
-	ShippingFee       Money                         `json:"shippingFee"`
-	OrderDiscount     OptMoney                      `json:"orderDiscount"`
-	CouponCode        OptString                     `json:"couponCode"`
-	TrafficSourceId   OptUUID                       `json:"trafficSourceId"`
+	// có đơn gốc (hay đã xóa) → 422 source_order_not_found; người gọi không được xem
+	// đơn gốc cũng nhận đúng lỗi đó. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
+	// Không gửi shipAddress.phone mà khách vẫn là khách của đơn gốc → lấy SĐT người
+	// nhận của đơn gốc (PQ-6).
+	CopiedFromOrderId OptUUID `json:"copiedFromOrderId"`
+	// Đơn mà SĐT đang che trên màn được lấy ra (PQ-6): không gửi shipAddress.phone thì
+	// máy chủ lấy SĐT người nhận của đơn này. Chỉ đi cùng customerId; đơn không
+	// có, của khách khác, hay người gọi không được xem → 422 source_order_not_found.
+	// Không lưu vào đơn.
+	PhoneFromOrderId OptUUID                       `json:"phoneFromOrderId"`
+	Items            []CreateOrderRequestItemsItem `json:"items"`
+	ShipAddress      OptShipAddressInput           `json:"shipAddress"`
+	ShippingFee      Money                         `json:"shippingFee"`
+	OrderDiscount    OptMoney                      `json:"orderDiscount"`
+	CouponCode       OptString                     `json:"couponCode"`
+	TrafficSourceId  OptUUID                       `json:"trafficSourceId"`
 	// Ghi chú cho hãng vận chuyển (ghi chú nội bộ là addOrderNote).
 	CarrierNote OptString `json:"carrierNote"`
 	// Nhân viên phụ trách.
@@ -18238,13 +18306,18 @@ func (s *CreateOrderRequest) GetCopiedFromOrderId() OptUUID {
 	return s.CopiedFromOrderId
 }
 
+// GetPhoneFromOrderId returns the value of PhoneFromOrderId.
+func (s *CreateOrderRequest) GetPhoneFromOrderId() OptUUID {
+	return s.PhoneFromOrderId
+}
+
 // GetItems returns the value of Items.
 func (s *CreateOrderRequest) GetItems() []CreateOrderRequestItemsItem {
 	return s.Items
 }
 
 // GetShipAddress returns the value of ShipAddress.
-func (s *CreateOrderRequest) GetShipAddress() OptShipAddress {
+func (s *CreateOrderRequest) GetShipAddress() OptShipAddressInput {
 	return s.ShipAddress
 }
 
@@ -18328,13 +18401,18 @@ func (s *CreateOrderRequest) SetCopiedFromOrderId(val OptUUID) {
 	s.CopiedFromOrderId = val
 }
 
+// SetPhoneFromOrderId sets the value of PhoneFromOrderId.
+func (s *CreateOrderRequest) SetPhoneFromOrderId(val OptUUID) {
+	s.PhoneFromOrderId = val
+}
+
 // SetItems sets the value of Items.
 func (s *CreateOrderRequest) SetItems(val []CreateOrderRequestItemsItem) {
 	s.Items = val
 }
 
 // SetShipAddress sets the value of ShipAddress.
-func (s *CreateOrderRequest) SetShipAddress(val OptShipAddress) {
+func (s *CreateOrderRequest) SetShipAddress(val OptShipAddressInput) {
 	s.ShipAddress = val
 }
 
@@ -35262,6 +35340,52 @@ func (o OptAddressInput) Or(d AddressInput) AddressInput {
 	return d
 }
 
+// NewOptAddressPatch returns new OptAddressPatch with value set to v.
+func NewOptAddressPatch(v AddressPatch) OptAddressPatch {
+	return OptAddressPatch{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAddressPatch is optional AddressPatch.
+type OptAddressPatch struct {
+	Value AddressPatch
+	Set   bool
+}
+
+// IsSet returns true if OptAddressPatch was set.
+func (o OptAddressPatch) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAddressPatch) Reset() {
+	var v AddressPatch
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAddressPatch) SetTo(v AddressPatch) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAddressPatch) Get() (v AddressPatch, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAddressPatch) Or(d AddressPatch) AddressPatch {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAffiliateFunnel returns new OptAffiliateFunnel with value set to v.
 func NewOptAffiliateFunnel(v AffiliateFunnel) OptAffiliateFunnel {
 	return OptAffiliateFunnel{
@@ -42796,6 +42920,52 @@ func (o OptShipAddress) Get() (v ShipAddress, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptShipAddress) Or(d ShipAddress) ShipAddress {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptShipAddressInput returns new OptShipAddressInput with value set to v.
+func NewOptShipAddressInput(v ShipAddressInput) OptShipAddressInput {
+	return OptShipAddressInput{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptShipAddressInput is optional ShipAddressInput.
+type OptShipAddressInput struct {
+	Value ShipAddressInput
+	Set   bool
+}
+
+// IsSet returns true if OptShipAddressInput was set.
+func (o OptShipAddressInput) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptShipAddressInput) Reset() {
+	var v ShipAddressInput
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptShipAddressInput) SetTo(v ShipAddressInput) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptShipAddressInput) Get() (v ShipAddressInput, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptShipAddressInput) Or(d ShipAddressInput) ShipAddressInput {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -56521,8 +56691,9 @@ type ReportMoneyOrNull int64
 // Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to,
 // basis, groupBy, channel, sourceId, careBy, createdBy, pageId, carrierKey, cellDimension, cellKey,
 // metric, level, date, warehouseId, warehouseIds, q; products: status, q; customers: createdFrom,
-// createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã, ngày, khóa lọc;
-// trường lạ hay sai → 400 bad_params.
+// createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders, phoneMasked). Chỉ mã, ngày,
+// khóa lọc; trường lạ hay sai → 400 bad_params. phoneMasked: true là cột SĐT chỉ có 4
+// số cuối; máy chủ tự đặt khi người tạo thiếu customer.phone.read (PQ-6).
 // Ref: #/components/schemas/ReportParams
 type ReportParams map[string]jx.Raw
 
@@ -63550,6 +63721,74 @@ func (s *ShipAddress) SetProvinceCode(val OptString) {
 
 // SetWardCode sets the value of WardCode.
 func (s *ShipAddress) SetWardCode(val OptString) {
+	s.WardCode = val
+}
+
+// Địa chỉ giao mà SĐT có thể bỏ trống khi người gõ chỉ thấy số đã che
+// (PQ-6). Số có dấu * → 422 phone_masked.
+// Ref: #/components/schemas/ShipAddressInput
+type ShipAddressInput struct {
+	Name string `json:"name"`
+	// Bỏ trống ở updateOrder: giữ số của đơn, đơn chưa có số thì lấy như
+	// createOrder. Bỏ trống ở createOrder: lấy lần lượt SĐT người nhận của
+	// copiedFromOrderId (khi khách không đổi), của phoneFromOrderId, rồi SĐT ở địa chỉ
+	// mặc định, địa chỉ thêm gần nhất, SĐT của customerId. Không tìm ra số → 422
+	// invalid_phone.
+	Phone OptString `json:"phone"`
+	Line  string    `json:"line"`
+	// Mã tỉnh (danh mục hai cấp, Task M2-04); M2 thêm.
+	ProvinceCode OptString `json:"provinceCode"`
+	// Mã xã/phường; M2 thêm.
+	WardCode OptString `json:"wardCode"`
+}
+
+// GetName returns the value of Name.
+func (s *ShipAddressInput) GetName() string {
+	return s.Name
+}
+
+// GetPhone returns the value of Phone.
+func (s *ShipAddressInput) GetPhone() OptString {
+	return s.Phone
+}
+
+// GetLine returns the value of Line.
+func (s *ShipAddressInput) GetLine() string {
+	return s.Line
+}
+
+// GetProvinceCode returns the value of ProvinceCode.
+func (s *ShipAddressInput) GetProvinceCode() OptString {
+	return s.ProvinceCode
+}
+
+// GetWardCode returns the value of WardCode.
+func (s *ShipAddressInput) GetWardCode() OptString {
+	return s.WardCode
+}
+
+// SetName sets the value of Name.
+func (s *ShipAddressInput) SetName(val string) {
+	s.Name = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *ShipAddressInput) SetPhone(val OptString) {
+	s.Phone = val
+}
+
+// SetLine sets the value of Line.
+func (s *ShipAddressInput) SetLine(val string) {
+	s.Line = val
+}
+
+// SetProvinceCode sets the value of ProvinceCode.
+func (s *ShipAddressInput) SetProvinceCode(val OptString) {
+	s.ProvinceCode = val
+}
+
+// SetWardCode sets the value of WardCode.
+func (s *ShipAddressInput) SetWardCode(val OptString) {
 	s.WardCode = val
 }
 
@@ -71170,7 +71409,7 @@ func (s *UpdateCouponRequest) SetStatus(val OptCouponStatus) {
 // Ref: #/components/schemas/UpdateCustomerAddressRequest
 type UpdateCustomerAddressRequest struct {
 	Version   int64           `json:"version"`
-	Address   OptAddressInput `json:"address"`
+	Address   OptAddressPatch `json:"address"`
 	IsDefault OptBool         `json:"isDefault"`
 }
 
@@ -71180,7 +71419,7 @@ func (s *UpdateCustomerAddressRequest) GetVersion() int64 {
 }
 
 // GetAddress returns the value of Address.
-func (s *UpdateCustomerAddressRequest) GetAddress() OptAddressInput {
+func (s *UpdateCustomerAddressRequest) GetAddress() OptAddressPatch {
 	return s.Address
 }
 
@@ -71195,7 +71434,7 @@ func (s *UpdateCustomerAddressRequest) SetVersion(val int64) {
 }
 
 // SetAddress sets the value of Address.
-func (s *UpdateCustomerAddressRequest) SetAddress(val OptAddressInput) {
+func (s *UpdateCustomerAddressRequest) SetAddress(val OptAddressPatch) {
 	s.Address = val
 }
 
@@ -71801,10 +72040,10 @@ type UpdateOrderRequest struct {
 	Lines         []EditOrderLine `json:"lines"`
 	OrderDiscount OptMoney        `json:"orderDiscount"`
 	// Chuỗi rỗng = bỏ mã.
-	CouponCode  OptString      `json:"couponCode"`
-	ShippingFee OptMoney       `json:"shippingFee"`
-	ShipAddress OptShipAddress `json:"shipAddress"`
-	CarrierNote OptString      `json:"carrierNote"`
+	CouponCode  OptString           `json:"couponCode"`
+	ShippingFee OptMoney            `json:"shippingFee"`
+	ShipAddress OptShipAddressInput `json:"shipAddress"`
+	CarrierNote OptString           `json:"carrierNote"`
 	// Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên.
 	CareBy          OptNilUUID `json:"careBy"`
 	TrafficSourceId OptUUID    `json:"trafficSourceId"`
@@ -71836,7 +72075,7 @@ func (s *UpdateOrderRequest) GetShippingFee() OptMoney {
 }
 
 // GetShipAddress returns the value of ShipAddress.
-func (s *UpdateOrderRequest) GetShipAddress() OptShipAddress {
+func (s *UpdateOrderRequest) GetShipAddress() OptShipAddressInput {
 	return s.ShipAddress
 }
 
@@ -71881,7 +72120,7 @@ func (s *UpdateOrderRequest) SetShippingFee(val OptMoney) {
 }
 
 // SetShipAddress sets the value of ShipAddress.
-func (s *UpdateOrderRequest) SetShipAddress(val OptShipAddress) {
+func (s *UpdateOrderRequest) SetShipAddress(val OptShipAddressInput) {
 	s.ShipAddress = val
 }
 

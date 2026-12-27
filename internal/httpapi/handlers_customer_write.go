@@ -104,14 +104,17 @@ func (h *handler) AddCustomerAddress(ctx context.Context, req *gen.CustomerAddre
 	})
 }
 
-// UpdateCustomerAddress (PATCH /api/v1/customers/{id}/addresses/{addressId}, customer.write): sửa khi version còn khớp.
+// UpdateCustomerAddress (PATCH /api/v1/customers/{id}/addresses/{addressId}, customer.write): sửa khi version còn khớp;
+// không gửi address.phone là giữ số cũ (PQ-6).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateCustomerAddress(ctx context.Context, req *gen.UpdateCustomerAddressRequest, params gen.UpdateCustomerAddressParams) (gen.UpdateCustomerAddressRes, error) {
 	var p customer.AddressPatch
 	if a, ok := req.Address.Get(); ok {
-		addr := addressIn(a)
-		p.Address = &addr
+		p.Address = &customer.AddressInput{
+			Name: a.Name, Phone: string(a.Phone.Or("")), Line: a.Line, ProvinceCode: a.ProvinceCode, WardCode: a.WardCode,
+		}
+		p.KeepPhone = !a.Phone.Set
 	}
 	if d, ok := req.IsDefault.Get(); ok {
 		p.IsDefault = &d

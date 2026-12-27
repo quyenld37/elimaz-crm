@@ -716,16 +716,20 @@ export type CreateOrderRequest = {
      */
     warehouseId?: string;
     /**
-     * Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422 source_order_not_found. Không lưu vào đơn, chỉ ghi nhật ký thao tác.
+     * Đơn gốc khi sao chép đơn (PQ-1): cần thêm order.copy, thiếu → 403 forbidden; không có đơn gốc (hay đã xóa) → 422 source_order_not_found; người gọi không được xem đơn gốc cũng nhận đúng lỗi đó. Không lưu vào đơn, chỉ ghi nhật ký thao tác. Không gửi shipAddress.phone mà khách vẫn là khách của đơn gốc → lấy SĐT người nhận của đơn gốc (PQ-6).
      */
     copiedFromOrderId?: string;
+    /**
+     * Đơn mà SĐT đang che trên màn được lấy ra (PQ-6): không gửi shipAddress.phone thì máy chủ lấy SĐT người nhận của đơn này. Chỉ đi cùng customerId; đơn không có, của khách khác, hay người gọi không được xem → 422 source_order_not_found. Không lưu vào đơn.
+     */
+    phoneFromOrderId?: string;
     items: Array<{
         variantId: string;
         qty: number;
         lineDiscount?: Money;
         unitPrice?: Money;
     }>;
-    shipAddress?: ShipAddress;
+    shipAddress?: ShipAddressInput;
     shippingFee: Money;
     orderDiscount?: Money;
     couponCode?: string;
@@ -755,6 +759,26 @@ export type CreateOrderRequest = {
 export type ShipAddress = {
     name: string;
     phone: string;
+    line: string;
+    /**
+     * Mã tỉnh (danh mục hai cấp, Task M2-04); M2 thêm
+     */
+    provinceCode?: string;
+    /**
+     * Mã xã/phường; M2 thêm
+     */
+    wardCode?: string;
+};
+
+/**
+ * Địa chỉ giao mà SĐT có thể bỏ trống khi người gõ chỉ thấy số đã che (PQ-6). Số có dấu * → 422 phone_masked.
+ */
+export type ShipAddressInput = {
+    name: string;
+    /**
+     * Bỏ trống ở updateOrder: giữ số của đơn, đơn chưa có số thì lấy như createOrder. Bỏ trống ở createOrder: lấy lần lượt SĐT người nhận của copiedFromOrderId (khi khách không đổi), của phoneFromOrderId, rồi SĐT ở địa chỉ mặc định, địa chỉ thêm gần nhất, SĐT của customerId. Không tìm ra số → 422 invalid_phone.
+     */
+    phone?: string;
     line: string;
     /**
      * Mã tỉnh (danh mục hai cấp, Task M2-04); M2 thêm
@@ -3636,6 +3660,17 @@ export type AddressInput = {
     wardCode: string;
 };
 
+/**
+ * Địa chỉ sửa của khách; không gửi phone là giữ số cũ (PQ-6), số có dấu * → 422 phone_masked
+ */
+export type AddressPatch = {
+    name: string;
+    phone?: PhoneInput;
+    line: string;
+    provinceCode: string;
+    wardCode: string;
+};
+
 export type Address = {
     name: string;
     phone: string;
@@ -3904,7 +3939,7 @@ export type CustomerAddressInput = {
 
 export type UpdateCustomerAddressRequest = {
     version: number;
-    address?: AddressInput;
+    address?: AddressPatch;
     isDefault?: boolean;
 };
 
@@ -4096,7 +4131,7 @@ export type UpdateOrderRequest = {
      */
     couponCode?: string;
     shippingFee?: Money;
-    shipAddress?: ShipAddress;
+    shipAddress?: ShipAddressInput;
     carrierNote?: string;
     /**
      * Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên
@@ -9008,8 +9043,9 @@ export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' 
 /**
  * Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
  * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
- * status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders). Chỉ mã,
- * ngày, khóa lọc; trường lạ hay sai → 400 bad_params.
+ * status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders, phoneMasked).
+ * Chỉ mã, ngày, khóa lọc; trường lạ hay sai → 400 bad_params. phoneMasked: true là cột SĐT chỉ có 4 số cuối; máy chủ tự
+ * đặt khi người tạo thiếu customer.phone.read (PQ-6).
  *
  */
 export type ReportParams = {
