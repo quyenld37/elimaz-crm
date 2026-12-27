@@ -14,14 +14,19 @@ import (
 )
 
 const ensureWebIntake = `-- name: EnsureWebIntake :exec
-INSERT INTO ord.web_intake (tenant_id)
-VALUES ($1)
-ON CONFLICT (tenant_id) DO NOTHING
+INSERT INTO ord.web_intake (tenant_id, website_id)
+VALUES ($1, $2)
+ON CONFLICT (tenant_id, website_id) DO NOTHING
 `
 
-// Chèn dòng mặc định (đang nhận đơn, version 1) nếu tenant chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
-func (q *Queries) EnsureWebIntake(ctx context.Context, tenantID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, ensureWebIntake, tenantID)
+type EnsureWebIntakeParams struct {
+	TenantID  uuid.UUID
+	WebsiteID uuid.UUID
+}
+
+// Chèn dòng mặc định (đang nhận đơn, version 1) nếu website chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
+func (q *Queries) EnsureWebIntake(ctx context.Context, arg EnsureWebIntakeParams) error {
+	_, err := q.db.Exec(ctx, ensureWebIntake, arg.TenantID, arg.WebsiteID)
 	return err
 }
 
@@ -29,6 +34,7 @@ const getWebIntake = `-- name: GetWebIntake :one
 
 SELECT paused, reason, changed_by, changed_at, version
 FROM ord.web_intake
+WHERE website_id = $1
 `
 
 type GetWebIntakeRow struct {
@@ -39,11 +45,11 @@ type GetWebIntakeRow struct {
 	Version   int32
 }
 
-// Tạm dừng nhận đơn web (kế hoạch M5, Task 456). Một dòng mỗi tenant; chạy trong tenancy.WithTenant (RLS).
+// Tạm dừng nhận đơn web (kế hoạch M5, Task 456). Một dòng mỗi website; chạy trong tenancy.WithTenant (RLS).
 // Trạng thái nhận đơn web, không khóa: tạo đơn web (order.Writer.CreateFromWeb) và đường đọc dùng câu này. Tên người
 // đổi do lớp HTTP đọc qua identity (order không gọi identity, 04 mục 3).
-func (q *Queries) GetWebIntake(ctx context.Context) (GetWebIntakeRow, error) {
-	row := q.db.QueryRow(ctx, getWebIntake)
+func (q *Queries) GetWebIntake(ctx context.Context, websiteID uuid.UUID) (GetWebIntakeRow, error) {
+	row := q.db.QueryRow(ctx, getWebIntake, websiteID)
 	var i GetWebIntakeRow
 	err := row.Scan(
 		&i.Paused,
@@ -58,6 +64,7 @@ func (q *Queries) GetWebIntake(ctx context.Context) (GetWebIntakeRow, error) {
 const lockWebIntake = `-- name: LockWebIntake :one
 SELECT paused, reason, changed_by, changed_at, version
 FROM ord.web_intake
+WHERE website_id = $1
 FOR UPDATE
 `
 
@@ -69,9 +76,9 @@ type LockWebIntakeRow struct {
 	Version   int32
 }
 
-// Khóa dòng của tenant (nhóm 7 ADR-46, bảng cuối nhóm) trước khi so version (order.Writer.SetWebIntake).
-func (q *Queries) LockWebIntake(ctx context.Context) (LockWebIntakeRow, error) {
-	row := q.db.QueryRow(ctx, lockWebIntake)
+// Khóa dòng của website (nhóm 7 ADR-46, bảng cuối nhóm) trước khi so version (order.Writer.SetWebIntake).
+func (q *Queries) LockWebIntake(ctx context.Context, websiteID uuid.UUID) (LockWebIntakeRow, error) {
+	row := q.db.QueryRow(ctx, lockWebIntake, websiteID)
 	var i LockWebIntakeRow
 	err := row.Scan(
 		&i.Paused,
@@ -90,7 +97,7 @@ SET paused     = $1::boolean,
     changed_by = $3::uuid,
     changed_at = $4::timestamptz,
     version    = version + 1
-WHERE version = $5::int
+WHERE website_id = $5 AND version = $6::int
 RETURNING paused, reason, changed_by, changed_at, version
 `
 
@@ -99,6 +106,7 @@ type UpdateWebIntakeParams struct {
 	Reason    pgtype.Text
 	ChangedBy uuid.UUID
 	ChangedAt time.Time
+	WebsiteID uuid.UUID
 	Version   int32
 }
 
@@ -116,6 +124,7 @@ func (q *Queries) UpdateWebIntake(ctx context.Context, arg UpdateWebIntakeParams
 		arg.Reason,
 		arg.ChangedBy,
 		arg.ChangedAt,
+		arg.WebsiteID,
 		arg.Version,
 	)
 	var i UpdateWebIntakeRow

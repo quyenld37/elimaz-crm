@@ -34,6 +34,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/files/filestest"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/websites"
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
@@ -352,12 +353,13 @@ func (e *importEnv) checkImported() {
 		if err != nil || c3.State != promotion.StateDraft || len(c3.TargetIDs) != 1 {
 			t.Errorf("chiến dịch theo danh mục = %+v %v", c3, err)
 		}
-		bs, err := content.GetBanners(ctx, tx)
+		site := siteOfTx(ctx, t, tx)
+		bs, err := content.GetBanners(ctx, tx, site)
 		if err != nil || len(bs.Banners) != 4 || bs.Banners[3].Kind != content.KindImage ||
 			bs.Banners[3].ImageDesktop == uuid.Nil || bs.Banners[3].ImageMobile == uuid.Nil || bs.Banners[0].Theme != "red" {
 			t.Errorf("banner = %+v %v", bs, err)
 		}
-		ls, err := content.GetLooks(ctx, tx)
+		ls, err := content.GetLooks(ctx, tx, site)
 		if err != nil || len(ls.Looks) != 2 || ls.Looks[0].PhotoFileID != e.p1Images[1] || !ls.Looks[0].OnHome ||
 			ls.Looks[0].ModelHeightCM != 165 || len(ls.Looks[1].CategoryIDs) != 1 {
 			t.Errorf("bộ phối = %+v %v", ls, err)
@@ -371,6 +373,16 @@ func (e *importEnv) checkImported() {
 		importSystemID().String()); n == 0 {
 		t.Error("không có audit của tài khoản hệ thống")
 	}
+}
+
+// siteOfTx trả mã website mặc định của tenant của tx.
+func siteOfTx(ctx context.Context, t *testing.T, tx pgx.Tx) uuid.UUID {
+	t.Helper()
+	w, err := websites.Default(ctx, tx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w.ID
 }
 
 // checkImportedSettings: góp ý (giữ id, trạng thái, giờ sửa, ghi chú, gắn khách), cài đặt quà, tạm dừng, hãng ưu tiên.
@@ -397,11 +409,12 @@ func (e *importEnv) checkImportedSettings(ctx context.Context, tx pgx.Tx) error 
 	if err != nil || !g.Enabled || g.Amount != 50000 || g.DaysBefore != 7 || g.ValidDays != 14 || g.MinLeadDays != 30 {
 		t.Errorf("cài đặt quà = %+v %v", g, err)
 	}
-	wi, err := order.GetWebIntake(ctx, tx)
+	site := siteOfTx(ctx, t, tx)
+	wi, err := order.GetWebIntake(ctx, tx, site)
 	if err != nil || !wi.Paused || wi.Reason != "Bảo trì" {
 		t.Errorf("tạm dừng = %+v %v", wi, err)
 	}
-	set, err := fulfillment.GetWebCarrierSettings(ctx, tx)
+	set, err := fulfillment.GetWebCarrierSettings(ctx, tx, site)
 	if err != nil || set.PreferredAccountID == nil || *set.PreferredAccountID != e.vtp {
 		t.Errorf("hãng ưu tiên = %+v %v", set, err)
 	}
@@ -525,7 +538,7 @@ func TestImportWebsite_CarriersNotConfiguredPreferred(t *testing.T) {
 		t.Fatalf("hãng hiện trên web = %d, mong 1", n)
 	}
 	e.app(e.tenant, func(tx pgx.Tx) error {
-		set, err := fulfillment.GetWebCarrierSettings(t.Context(), tx)
+		set, err := fulfillment.GetWebCarrierSettings(t.Context(), tx, siteOfTx(t.Context(), t, tx))
 		if err != nil || set.PreferredAccountID == nil || *set.PreferredAccountID != e.vtp {
 			t.Errorf("hãng ưu tiên = %+v %v", set, err)
 		}

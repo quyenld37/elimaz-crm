@@ -52,19 +52,24 @@ export function formatDateTime(d: Date | string, now: Date = new Date()): string
   return a.year === b.year ? `${dm} ${hm}` : `${dm}/${a.year ?? ""} ${hm}`;
 }
 
+/** Chỉ các chữ số, dạng trong nước: "+84912345678" → "0912345678". */
+function localDigits(phone: string): string {
+  const d = phone.replace(/\D/gu, "");
+  return d.startsWith("84") && d.length === 11 ? `0${d.slice(2)}` : d;
+}
+
 /** SĐT che giữa, chỉ để nhận ra: "0912345678" → "0912 ••• 678". Số ngắn hơn 7 chữ số chỉ giữ 3 số cuối. */
 export function maskPhone(phone: string): string {
   // Máy chủ đã che ("******1234") thì giữ nguyên.
   if (phone.includes("*")) return phone;
-  const d = phone.replace(/\D/gu, "");
+  const d = localDigits(phone);
   if (d.length < 7) return d.length <= 3 ? d : `••• ${d.slice(-3)}`;
   return `${d.slice(0, 4)} ••• ${d.slice(-3)}`;
 }
 
 /** SĐT đầy đủ của khách đã chọn: "+84912345678" → "0912 345 678"; dạng khác giữ nguyên. */
 export function displayPhone(phone: string): string {
-  const d = phone.replace(/\D/g, "");
-  const local = d.startsWith("84") && d.length === 11 ? `0${d.slice(2)}` : d;
+  const local = localDigits(phone);
   return /^0\d{9}$/.test(local) ? `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}` : phone;
 }
 

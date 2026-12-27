@@ -16,7 +16,7 @@ import (
 func (e *webEnv) reorder(ids []uuid.UUID, version int) (fulfillment.WebCarrierOrderChange, error) {
 	var ch fulfillment.WebCarrierOrderChange
 	err := e.app(func(tx pgx.Tx) (err error) {
-		ch, err = e.svc.ReorderWebCarriers(e.t.Context(), tx, ids, version, e.actor)
+		ch, err = e.svc.ReorderWebCarriers(e.t.Context(), tx, e.site, ids, version, e.actor)
 		return err //nolint:wrapcheck // test
 	})
 	return ch, err

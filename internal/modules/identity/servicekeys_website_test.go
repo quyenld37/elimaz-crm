@@ -29,17 +29,6 @@ func defaultSite(t *testing.T, d *db.DB, tenant uuid.UUID) uuid.UUID {
 	return id
 }
 
-// addSite thêm website phụ code cho tenant bằng chủ bảng.
-func addSite(t *testing.T, s *testkit.Staff, tenant uuid.UUID, code string) uuid.UUID {
-	t.Helper()
-	var id uuid.UUID
-	s.Exec(t, tenant, func(tx pgx.Tx) error {
-		return tx.QueryRow(t.Context(), `INSERT INTO platform.websites (tenant_id, code, name, domain)
-			VALUES ($1, $2, 'Phụ', 'phu.test') RETURNING id`, tenant, code).Scan(&id)
-	})
-	return id
-}
-
 func loadKey(t *testing.T, d *db.DB, tenant uuid.UUID, full string) identity.ServiceKeyRecord {
 	t.Helper()
 	prefix, ok := identity.SplitServiceKey(full)
@@ -126,7 +115,7 @@ func TestCreateServiceKey_Website(t *testing.T) {
 	t.Parallel()
 	e := newKeyEnv(t)
 	a := e.actor(emailA)
-	extra := addSite(t, e.s, e.tenant, "phu")
+	extra := e.s.AddSite(t, e.tenant, "phu")
 	def, other := defaultSite(t, e.s.App, e.tenant), defaultSite(t, e.s.App, e.tenantB)
 	in := webInput(a, "web.catalog.read")
 	k1, _, err := e.create(e.tenant, in, bytes.NewReader(seq(1, 40)))
@@ -164,7 +153,7 @@ func TestVerifyKey_CarriesWebsite(t *testing.T) {
 	t.Parallel()
 	e := newKeyEnv(t)
 	in := webInput(e.actor(emailA), "web.catalog.read")
-	in.WebsiteID = addSite(t, e.s, e.tenant, "phu")
+	in.WebsiteID = e.s.AddSite(t, e.tenant, "phu")
 	_, full, err := e.create(e.tenant, in, bytes.NewReader(seq(1, 40)))
 	if err != nil {
 		t.Fatal(err)
@@ -192,7 +181,7 @@ func TestWebsitesLastSeen(t *testing.T) {
 			return identity.TouchServiceKeys(t.Context(), tx, []uuid.UUID{k.ID}, base.Add(time.Duration(i)*time.Hour))
 		})
 	}
-	extra := addSite(t, e.s, e.tenant, "phu")
+	extra := e.s.AddSite(t, e.tenant, "phu")
 	check := func(what string, want time.Time) {
 		t.Helper()
 		testkit.InTenant(t, e.s.App, e.tenant, func(tx pgx.Tx) error {

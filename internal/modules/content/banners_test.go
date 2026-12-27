@@ -23,6 +23,7 @@ type env struct {
 	t      *testing.T
 	staff  *testkit.Staff
 	tenant uuid.UUID
+	site   uuid.UUID // website mặc định
 	user   uuid.UUID
 	seller uuid.UUID
 	seq    atomic.Int64
@@ -33,7 +34,7 @@ func newEnv(t *testing.T) *env {
 	content.RegisterFilePurposes()
 	staff := testkit.OpenStaff(t)
 	tenant := staff.Tenant(t, "A")
-	e := &env{t: t, staff: staff, tenant: tenant, user: staff.User(t, tenant, "nv@elimaz.test", "active")}
+	e := &env{t: t, staff: staff, tenant: tenant, site: staff.Site(t, tenant), user: staff.User(t, tenant, "nv@elimaz.test", "active")}
 	staff.Exec(t, tenant, func(tx pgx.Tx) (err error) {
 		e.seller = catalogtest.Seller(t, tx, tenant, "ELIMAZ", "own")
 		return err
@@ -52,21 +53,27 @@ func writer() content.Writer {
 }
 
 func (e *env) save(list []content.Banner, rev int) (content.BannerChange, error) {
+	return e.saveAt(e.site, list, rev)
+}
+
+func (e *env) saveAt(site uuid.UUID, list []content.Banner, rev int) (content.BannerChange, error) {
 	var ch content.BannerChange
 	err := e.app(func(tx pgx.Tx) error {
 		var err error
-		ch, err = writer().SaveBanners(e.t.Context(), tx, list, rev, content.Actor{TenantID: e.tenant, UserID: e.user}, time.Now())
+		ch, err = writer().SaveBanners(e.t.Context(), tx, site, list, rev, content.Actor{TenantID: e.tenant, UserID: e.user}, time.Now())
 		return err //nolint:wrapcheck // test
 	})
 	return ch, err
 }
 
-func (e *env) get() content.BannerSet {
+func (e *env) get() content.BannerSet { return e.getAt(e.site) }
+
+func (e *env) getAt(site uuid.UUID) content.BannerSet {
 	e.t.Helper()
 	var s content.BannerSet
 	if err := e.app(func(tx pgx.Tx) error {
 		var err error
-		s, err = content.GetBanners(e.t.Context(), tx)
+		s, err = content.GetBanners(e.t.Context(), tx, site)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		e.t.Fatal(err)
@@ -211,7 +218,7 @@ func (e *env) checkEvents(n int) {
 	for seq := 1; seq <= n; seq++ {
 		if n := e.staff.CountIn(e.t, e.tenant, `SELECT count(*) FROM platform.domain_events WHERE topic = $1
 			AND aggregate_type = 'home_banners' AND aggregate_id = $2 AND seq = $3`, content.TopicBannersChanged,
-			e.tenant.String(), seq); n != 1 {
+			e.site.String(), seq); n != 1 {
 			e.t.Fatalf("sự kiện seq %d: %d", seq, n)
 		}
 	}
@@ -346,8 +353,7 @@ func TestBanners_OtherTenant(t *testing.T) {
 	if _, err := e.save([]content.Banner{{ID: uuid.New(), Kind: content.KindNew}}, 0); err != nil {
 		t.Fatal(err)
 	}
-	b := &env{t: t, staff: e.staff, tenant: e.staff.Tenant(t, "B")}
-	b.user = e.staff.User(t, b.tenant, "nv@b.test", "active")
+	b := e.tenantB()
 	if s := b.get(); s.Revision != 0 || len(s.Banners) != 0 {
 		t.Fatalf("tenant B thấy: %+v", s)
 	}

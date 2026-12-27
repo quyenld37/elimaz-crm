@@ -1,23 +1,23 @@
--- Hãng giao hàng trên website (kế hoạch M5, Task 198). Một dòng mỗi (tenant, kênh 'web'); chạy trong
+-- Hãng giao hàng trên website (kế hoạch M5, Task 198). Một dòng mỗi (website, kênh 'web'); chạy trong
 -- tenancy.WithTenant (RLS). Thứ tự khóa nhóm 8 ADR-46: carrier_accounts trước, channel_carrier_settings sau.
 
 -- name: GetWebCarrierSettings :one
--- Cài đặt kênh web, không khóa (đường đọc, báo phí cho web).
+-- Cài đặt kênh web của một website, không khóa (đường đọc, báo phí cho web).
 SELECT preferred_account_id, fallback_fee, version, updated_by, updated_at
 FROM fulfillment.channel_carrier_settings
-WHERE channel = 'web';
+WHERE website_id = @website_id AND channel = 'web';
 
 -- name: EnsureWebCarrierSettings :exec
 -- Chèn dòng mặc định (không ưu tiên, không phí dự phòng, version 1) nếu chưa có; RLS (WITH CHECK) từ chối tenant khác.
-INSERT INTO fulfillment.channel_carrier_settings (tenant_id, channel)
-VALUES (@tenant_id, 'web')
-ON CONFLICT (tenant_id, channel) DO NOTHING;
+INSERT INTO fulfillment.channel_carrier_settings (tenant_id, website_id, channel)
+VALUES (@tenant_id, @website_id, 'web')
+ON CONFLICT (tenant_id, website_id, channel) DO NOTHING;
 
 -- name: LockWebCarrierSettings :one
 -- Khóa dòng kênh web (bảng cuối nhóm 8) trước khi so version hay bỏ ưu tiên.
 SELECT preferred_account_id, fallback_fee, version, updated_by, updated_at
 FROM fulfillment.channel_carrier_settings
-WHERE channel = 'web'
+WHERE website_id = @website_id AND channel = 'web'
 FOR UPDATE;
 
 -- name: UpdateWebCarrierSettings :one
@@ -28,7 +28,7 @@ SET preferred_account_id = sqlc.narg(preferred_account_id)::uuid,
     updated_by           = @updated_by::uuid,
     updated_at           = now(),
     version              = version + 1
-WHERE channel = 'web'
+WHERE website_id = @website_id AND channel = 'web'
 RETURNING preferred_account_id, fallback_fee, version, updated_by, updated_at;
 
 -- name: LockWebAccount :one

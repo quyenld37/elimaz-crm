@@ -1624,7 +1624,7 @@ func (UnimplementedHandler) GetAutoDispatchShadowReport(ctx context.Context, par
 // do), ảnh, chiến dịch, danh mục, mẫu được nhắc (Task 453).
 //
 // GET /api/v1/content/banners
-func (UnimplementedHandler) GetBanners(ctx context.Context) (r GetBannersRes, _ error) {
+func (UnimplementedHandler) GetBanners(ctx context.Context, params GetBannersParams) (r GetBannersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1963,7 +1963,7 @@ func (UnimplementedHandler) GetLiveCommentContext(ctx context.Context, params Ge
 // ra, tiêu đề tự động, link), mẫu, ảnh của các món, danh mục (Task 454).
 //
 // GET /api/v1/content/looks
-func (UnimplementedHandler) GetLooks(ctx context.Context) (r GetLooksRes, _ error) {
+func (UnimplementedHandler) GetLooks(ctx context.Context, params GetLooksParams) (r GetLooksRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2441,7 +2441,7 @@ func (UnimplementedHandler) GetWebCampaignSettings(ctx context.Context) (r GetWe
 // ngày.
 //
 // GET /api/v1/web-carrier-settings
-func (UnimplementedHandler) GetWebCarrierSettings(ctx context.Context) (r GetWebCarrierSettingsRes, _ error) {
+func (UnimplementedHandler) GetWebCarrierSettings(ctx context.Context, params GetWebCarrierSettingsParams) (r GetWebCarrierSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2451,7 +2451,7 @@ func (UnimplementedHandler) GetWebCarrierSettings(ctx context.Context) (r GetWeb
 // (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403.
 //
 // GET /api/v1/web-intake
-func (UnimplementedHandler) GetWebIntake(ctx context.Context) (r GetWebIntakeRes, _ error) {
+func (UnimplementedHandler) GetWebIntake(ctx context.Context, params GetWebIntakeParams) (r GetWebIntakeRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3733,7 +3733,7 @@ func (UnimplementedHandler) PreviewAffiliateCommissionRule(ctx context.Context, 
 // luật kiểm như saveBanners (Task 453).
 //
 // POST /api/v1/content/banners/preview
-func (UnimplementedHandler) PreviewBanners(ctx context.Context, req *PreviewBannersRequest) (r PreviewBannersRes, _ error) {
+func (UnimplementedHandler) PreviewBanners(ctx context.Context, req *PreviewBannersRequest, params PreviewBannersParams) (r PreviewBannersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3753,7 +3753,7 @@ func (UnimplementedHandler) PreviewCodAdjustment(ctx context.Context, req *CodAd
 // cùng luật kiểm như saveLooks (Task 454).
 //
 // POST /api/v1/content/looks/preview
-func (UnimplementedHandler) PreviewLooks(ctx context.Context, req *PreviewLooksRequest) (r PreviewLooksRes, _ error) {
+func (UnimplementedHandler) PreviewLooks(ctx context.Context, req *PreviewLooksRequest, params PreviewLooksParams) (r PreviewLooksRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4507,7 +4507,7 @@ func (UnimplementedHandler) SetChannelHumanAgent(ctx context.Context, req *SetCh
 // SetChannelSendMode implements setChannelSendMode operation.
 //
 // Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage);
-// về read_only vẫn được.
+// về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
 //
 // PUT /api/v1/channels/{id}/send-mode
 func (UnimplementedHandler) SetChannelSendMode(ctx context.Context, req *SetChannelSendModeRequest, params SetChannelSendModeParams) (r SetChannelSendModeRes, _ error) {
