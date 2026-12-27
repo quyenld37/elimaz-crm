@@ -379,11 +379,11 @@ func isOneOffCommand(args []string) bool {
 	return isServiceKeyCommand(args) || isSeedFixtureCommand(args) || isImportWebsiteCommand(args) ||
 		isSeedStagingCommand(args) || isVerifyFlashCommand(args) || isNhanhImportProductsCommand(args) ||
 		isNhanhImportCustomersCommand(args) || isPancakeConnectCommand(args) || isRecomputeAllCommand(args) ||
-		isRecomputeCostsCommand(args)
+		isRecomputeCostsCommand(args) || isIdentityCommand(args)
 }
 
 // runOneOffCommand chạy một lệnh chạy một lần rồi thoát: import-website-data, seed-staging, verify-flash (vận hành),
-// nhanh-import-products (ADR-48), recompute-all-customer-stats, recompute-variant-costs, còn lại là lệnh dev (runDevCommand: service-key, seed-web-fixture); trả mã thoát.
+// nhanh-import-products (ADR-48), recompute-all-customer-stats, recompute-variant-costs, identity set-password, còn lại là lệnh dev (runDevCommand: service-key, seed-web-fixture); trả mã thoát.
 func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, getenv func(string) string, stdout, stderr io.Writer, logger *slog.Logger) int {
 	if isImportWebsiteCommand(args) {
 		return importWebsiteExit(runImportWebsite(ctx, cfg, args[1:], stdout, logger), stderr)
@@ -402,6 +402,9 @@ func runOneOffCommand(ctx context.Context, cfg config.Config, args []string, get
 	}
 	if isRecomputeCostsCommand(args) {
 		return oneOffExit(recomputeCostsCommand, nil, runRecomputeCosts(ctx, cfg, stdout, logger), stderr)
+	}
+	if isIdentityCommand(args) {
+		return setPasswordExit(runIdentity(ctx, cfg, args[1:], askTerminal(os.Stdin, stdout), stdout, logger), stderr)
 	}
 	if isVerifyFlashCommand(args) {
 		return runVerifyFlash(ctx, cfg, args[2], stdout, stderr)

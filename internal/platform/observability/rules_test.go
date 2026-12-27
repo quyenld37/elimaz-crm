@@ -149,6 +149,31 @@ func TestRuleLoginAttack(t *testing.T) {
 	wantKey(t, keys, "login-attack", true)
 }
 
+// Mỗi lần đặt mật khẩu bằng lệnh trên máy chủ là một cảnh báo riêng, không gộp vào lần trước.
+func TestRuleServerPassword(t *testing.T) {
+	now := time.Now()
+	e := newEnv(t)
+	fresh(t, e)
+	count := func() (n int) {
+		keys, _ := check(t, e, observability.RuleOptions{Now: now})
+		for _, k := range keys {
+			if strings.HasPrefix(k, "password-server:") {
+				n++
+			}
+		}
+		return n
+	}
+	if n := count(); n != 0 {
+		t.Fatalf("chưa có gì mà báo %d", n)
+	}
+	e.metric(t, now, "migrate@a", "login_password_server", "", 1)
+	e.metric(t, now, "migrate@b", "login_password_server", "", 1)
+	e.metric(t, now.Add(-30*time.Minute), "migrate@c", "login_password_server", "", 1)
+	if n := count(); n != 2 {
+		t.Fatalf("%d cảnh báo, mong 2", n)
+	}
+}
+
 func TestRuleListenDown(t *testing.T) {
 	now := time.Now()
 	e := newEnv(t)
