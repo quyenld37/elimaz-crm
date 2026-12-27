@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -16,11 +17,13 @@ import (
 )
 
 // getIntake đọc trạng thái nhận đơn web của tenant của e.
-func (e *orderEnv) getIntake() order.WebIntake {
+func (e *orderEnv) getIntake() order.WebIntake { return e.getIntakeAt(e.staff.Site(e.t, e.tenant)) }
+
+func (e *orderEnv) getIntakeAt(site uuid.UUID) order.WebIntake {
 	e.t.Helper()
 	var wi order.WebIntake
 	if err := e.app(func(tx pgx.Tx) (err error) {
-		wi, err = order.GetWebIntake(e.t.Context(), tx)
+		wi, err = order.GetWebIntake(e.t.Context(), tx, site)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		e.t.Fatalf("GetWebIntake: %v", err)
@@ -31,9 +34,14 @@ func (e *orderEnv) getIntake() order.WebIntake {
 // setIntake đổi trạng thái nhận đơn web bằng Writer w trong một transaction crm_app.
 func (e *orderEnv) setIntake(w order.Writer, paused bool, reason string, version int, now time.Time,
 ) (order.WebIntakeChange, error) {
+	return e.setIntakeAt(e.staff.Site(e.t, e.tenant), w, paused, reason, version, now)
+}
+
+func (e *orderEnv) setIntakeAt(site uuid.UUID, w order.Writer, paused bool, reason string, version int, now time.Time,
+) (order.WebIntakeChange, error) {
 	var ch order.WebIntakeChange
 	err := e.app(func(tx pgx.Tx) (err error) {
-		ch, err = w.SetWebIntake(e.t.Context(), tx, paused, reason, version, e.actor, now)
+		ch, err = w.SetWebIntake(e.t.Context(), tx, site, paused, reason, version, e.actor, now)
 		return err //nolint:wrapcheck // test
 	})
 	return ch, err
@@ -114,7 +122,7 @@ func TestWebIntake_PauseAndReopen(t *testing.T) {
 	}
 	for seq := 2; seq <= 3; seq++ {
 		if n := e.count(`SELECT count(*) FROM platform.domain_events WHERE topic = $1 AND aggregate_id = $2 AND seq = $3`,
-			order.TopicWebIntakeChanged, e.tenant.String(), seq); n != 1 {
+			order.TopicWebIntakeChanged, e.staff.Site(t, e.tenant).String(), seq); n != 1 {
 			t.Errorf("sự kiện seq %d: %d dòng", seq, n)
 		}
 	}
@@ -211,5 +219,46 @@ func TestCreateFromWeb_IntakePaused(t *testing.T) {
 	}
 	if n := orders(); n != n0+2 {
 		t.Errorf("số đơn %d, mong %d", n, n0+2)
+	}
+}
+
+// Mỗi website tạm dừng riêng: tạm dừng website phụ thì đơn gửi thẳng của nó bị từ chối, website mặc định vẫn nhận; cả hai
+// cùng đổi tới version 2 mà sự kiện không trùng; đơn không nêu website → ErrInvalidInput.
+func TestWebIntake_PerSite(t *testing.T) {
+	t.Parallel()
+	e := newWebEnv(t)
+	other := e.staff.AddSite(t, e.tenant, "phu")
+	_, vs := e.product(10, 200000)
+	w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
+	now := time.Now().UTC().Truncate(time.Second)
+	if _, err := e.setIntakeAt(other, w, true, "Sửa trang", 1, now); err != nil {
+		t.Fatal(err)
+	}
+	if wi := e.getIntake(); wi.Paused || wi.Version != 1 {
+		t.Fatalf("website mặc định bị tạm dừng theo: %+v", wi)
+	}
+	in := e.webInput("0904000901", "", wl(vs[0], 1, 200000))
+	in.WebsiteID = other
+	if _, err := e.createWeb(in); !errors.Is(err, order.ErrWebIntakePaused) {
+		t.Fatalf("đơn của website đang tạm dừng: %v, mong ErrWebIntakePaused", err)
+	}
+	if _, err := e.createWeb(e.webInput("0904000902", "", wl(vs[0], 1, 200000))); err != nil {
+		t.Fatalf("đơn của website đang nhận: %v", err)
+	}
+	if _, err := e.setIntake(w, true, "Nghỉ Tết", 1, now); err != nil {
+		t.Fatalf("tạm dừng website mặc định: %v", err)
+	}
+	if _, err := e.setIntakeAt(other, w, false, "", 2, now); err != nil {
+		t.Fatalf("mở lại website phụ: %v", err)
+	}
+	if a, b := e.getIntake(), e.getIntakeAt(other); !a.Paused || b.Paused {
+		t.Fatalf("trạng thái: mặc định %+v, phụ %+v", a, b)
+	}
+	none := e.webInput("0904000903", "", wl(vs[0], 1, 200000))
+	if err := e.app(func(tx pgx.Tx) error {
+		_, err := e.writer().CreateFromWeb(t.Context(), tx, none, e.service, e.now)
+		return err //nolint:wrapcheck // test
+	}); !errors.Is(err, order.ErrInvalidInput) {
+		t.Fatalf("đơn không nêu website: %v, mong ErrInvalidInput", err)
 	}
 }

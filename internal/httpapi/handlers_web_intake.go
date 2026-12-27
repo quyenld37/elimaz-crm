@@ -13,6 +13,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Tạm dừng nhận đơn web (kế hoạch M5, Task 456). Đọc cần order.read hoặc order.web_intake.manage (kiểm ở GetWebIntake),
@@ -24,13 +25,17 @@ import (
 // order.read lẫn order.web_intake.manage → 403.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) GetWebIntake(ctx context.Context) (gen.GetWebIntakeRes, error) {
+func (h *handler) GetWebIntake(ctx context.Context, params gen.GetWebIntakeParams) (gen.GetWebIntakeRes, error) {
 	if u, ok := authUser(ctx); ok && !canAny(u, "order.read", "order.web_intake.manage") {
 		return nil, errForbiddenTarget
 	}
 	var out *gen.WebIntake
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) error {
-		wi, err := order.GetWebIntake(ctx, tx)
+		site, err := siteOf(ctx, tx, params.WebsiteId)
+		if err != nil {
+			return err
+		}
+		wi, err := order.GetWebIntake(ctx, tx, site)
 		if err != nil {
 			return err //nolint:wrapcheck // order đã bọc
 		}
@@ -46,11 +51,16 @@ func (h *handler) GetWebIntake(ctx context.Context) (gen.GetWebIntakeRes, error)
 // version khớp (409); audit order.web_intake.set kèm lý do; sự kiện order.web_intake.changed làm mới bộ đệm website.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
-func (h *handler) SetWebIntake(ctx context.Context, req *gen.SetWebIntakeRequest, _ gen.SetWebIntakeParams) (gen.SetWebIntakeRes, error) {
+func (h *handler) SetWebIntake(ctx context.Context, req *gen.SetWebIntakeRequest, params gen.SetWebIntakeParams,
+) (gen.SetWebIntakeRes, error) {
 	w := order.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
 	out, err := h.refusableWrite(ctx, http.StatusOK, isWebIntakeRefusal, "ghi trạng thái nhận đơn web",
 		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-			ch, err := w.SetWebIntake(ctx, tx, req.Paused, req.Reason.Or(""), int(req.Version),
+			site, err := siteOf(ctx, tx, params.WebsiteId)
+			if err != nil {
+				return nil, err
+			}
+			ch, err := w.SetWebIntake(ctx, tx, site, req.Paused, req.Reason.Or(""), int(req.Version),
 				order.Actor{TenantID: u.TenantID, UserID: u.UserID}, h.now())
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của order
@@ -60,7 +70,7 @@ func (h *handler) SetWebIntake(ctx context.Context, req *gen.SetWebIntakeRequest
 				return nil, err
 			}
 			return out, h.audit(ctx, tx, u, "order.web_intake.set", "order.web_intake", u.TenantID,
-				ch.Before.AuditFields(), ch.After.AuditFields())
+				siteAudit(site, ch.Before.AuditFields()), siteAudit(site, ch.After.AuditFields()))
 		})
 	if err != nil {
 		return nil, err
@@ -71,7 +81,7 @@ func (h *handler) SetWebIntake(ctx context.Context, req *gen.SetWebIntakeRequest
 // isWebIntakeRefusal: lỗi nghiệp vụ của SetWebIntake — trả lời, không lưu theo khóa chống trùng.
 func isWebIntakeRefusal(err error) bool {
 	return errors.Is(err, order.ErrReasonRequired) || errors.Is(err, order.ErrInvalidInput) ||
-		errors.Is(err, order.ErrVersionConflict)
+		errors.Is(err, order.ErrVersionConflict) || errors.Is(err, websites.ErrNotFound)
 }
 
 // webIntakeOut là trạng thái của hợp đồng nhân viên, kèm tên hiển thị của người đổi (staffNames; nhân viên không còn →

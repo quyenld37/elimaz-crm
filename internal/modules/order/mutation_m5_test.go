@@ -350,6 +350,7 @@ func TestMutM5_WebIntakeWiringAndCancelNote(t *testing.T) {
 	t.Parallel()
 	e := newOrderEnv(t)
 	now := time.Now().UTC().Truncate(time.Second)
+	site := e.staff.Site(t, e.tenant)
 	for name, w := range map[string]order.Writer{
 		"thiếu Queue":  {Events: events.NewRegistry()},
 		"thiếu Events": {Queue: queue.NewQueue()},
@@ -357,9 +358,9 @@ func TestMutM5_WebIntakeWiringAndCancelNote(t *testing.T) {
 		var wi order.WebIntake
 		var setErr error
 		err := e.app(func(tx pgx.Tx) error {
-			_, setErr = w.SetWebIntake(t.Context(), tx, true, "Nghỉ Tết", 1, e.actor, now)
+			_, setErr = w.SetWebIntake(t.Context(), tx, site, true, "Nghỉ Tết", 1, e.actor, now)
 			var err error
-			wi, err = order.GetWebIntake(t.Context(), tx)
+			wi, err = order.GetWebIntake(t.Context(), tx, site)
 			return err //nolint:wrapcheck // test
 		})
 		if setErr == nil || err != nil || wi.Paused || wi.Version != 1 {

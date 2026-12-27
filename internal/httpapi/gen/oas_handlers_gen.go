@@ -14782,8 +14782,22 @@ func (s *Server) handleGetBannersRequest(args [0]string, argsEscaped bool, w htt
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetBannersOperation,
+			ID:   "getBanners",
+		}
 	)
+	params, err := decodeGetBannersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -14796,13 +14810,18 @@ func (s *Server) handleGetBannersRequest(args [0]string, argsEscaped bool, w htt
 			OperationID:      "getBanners",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetBannersParams
 			Response = GetBannersRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -14812,14 +14831,14 @@ func (s *Server) handleGetBannersRequest(args [0]string, argsEscaped bool, w htt
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetBannersParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetBanners(ctx)
+				response, err = s.h.GetBanners(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetBanners(ctx)
+		response, err = s.h.GetBanners(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -17686,8 +17705,22 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetLooksOperation,
+			ID:   "getLooks",
+		}
 	)
+	params, err := decodeGetLooksParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -17700,13 +17733,18 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 			OperationID:      "getLooks",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetLooksParams
 			Response = GetLooksRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -17716,14 +17754,14 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetLooksParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetLooks(ctx)
+				response, err = s.h.GetLooks(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetLooks(ctx)
+		response, err = s.h.GetLooks(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -21586,8 +21624,22 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebCarrierSettingsOperation,
+			ID:   "getWebCarrierSettings",
+		}
 	)
+	params, err := decodeGetWebCarrierSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -21600,13 +21652,18 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 			OperationID:      "getWebCarrierSettings",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetWebCarrierSettingsParams
 			Response = GetWebCarrierSettingsRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -21616,14 +21673,14 @@ func (s *Server) handleGetWebCarrierSettingsRequest(args [0]string, argsEscaped 
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetWebCarrierSettingsParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetWebCarrierSettings(ctx)
+				response, err = s.h.GetWebCarrierSettings(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetWebCarrierSettings(ctx)
+		response, err = s.h.GetWebCarrierSettings(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -21652,8 +21709,22 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 	ctx := r.Context()
 
 	var (
-		err error
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebIntakeOperation,
+			ID:   "getWebIntake",
+		}
 	)
+	params, err := decodeGetWebIntakeParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 
@@ -21666,13 +21737,18 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 			OperationID:      "getWebIntake",
 			Body:             nil,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = struct{}
-			Params   = struct{}
+			Params   = GetWebIntakeParams
 			Response = GetWebIntakeRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -21682,14 +21758,14 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 		](
 			m,
 			mreq,
-			nil,
+			unpackGetWebIntakeParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.GetWebIntake(ctx)
+				response, err = s.h.GetWebIntake(ctx, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.GetWebIntake(ctx)
+		response, err = s.h.GetWebIntake(ctx, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -33280,6 +33356,16 @@ func (s *Server) handlePreviewBannersRequest(args [0]string, argsEscaped bool, w
 			ID:   "previewBanners",
 		}
 	)
+	params, err := decodePreviewBannersParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePreviewBannersRequest(r)
@@ -33307,13 +33393,18 @@ func (s *Server) handlePreviewBannersRequest(args [0]string, argsEscaped bool, w
 			OperationID:      "previewBanners",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *PreviewBannersRequest
-			Params   = struct{}
+			Params   = PreviewBannersParams
 			Response = PreviewBannersRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -33323,14 +33414,14 @@ func (s *Server) handlePreviewBannersRequest(args [0]string, argsEscaped bool, w
 		](
 			m,
 			mreq,
-			nil,
+			unpackPreviewBannersParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PreviewBanners(ctx, request)
+				response, err = s.h.PreviewBanners(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PreviewBanners(ctx, request)
+		response, err = s.h.PreviewBanners(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -33465,6 +33556,16 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 			ID:   "previewLooks",
 		}
 	)
+	params, err := decodePreviewLooksParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
 
 	var rawBody []byte
 	request, rawBody, close, err := s.decodePreviewLooksRequest(r)
@@ -33492,13 +33593,18 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 			OperationID:      "previewLooks",
 			Body:             request,
 			RawBody:          rawBody,
-			Params:           middleware.Parameters{},
-			Raw:              r,
+			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+			},
+			Raw: r,
 		}
 
 		type (
 			Request  = *PreviewLooksRequest
-			Params   = struct{}
+			Params   = PreviewLooksParams
 			Response = PreviewLooksRes
 		)
 		response, err = middleware.HookMiddleware[
@@ -33508,14 +33614,14 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 		](
 			m,
 			mreq,
-			nil,
+			unpackPreviewLooksParams,
 			func(ctx context.Context, request Request, params Params) (response Response, err error) {
-				response, err = s.h.PreviewLooks(ctx, request)
+				response, err = s.h.PreviewLooks(ctx, request, params)
 				return response, err
 			},
 		)
 	} else {
-		response, err = s.h.PreviewLooks(ctx, request)
+		response, err = s.h.PreviewLooks(ctx, request, params)
 	}
 	if err != nil {
 		defer recordError("Internal", err)
@@ -36221,6 +36327,10 @@ func (s *Server) handleReorderWebCarriersRequest(args [0]string, argsEscaped boo
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",
@@ -39274,6 +39384,10 @@ func (s *Server) handleSaveBannersRequest(args [0]string, argsEscaped bool, w ht
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
+				{
 					Name: "Idempotency-Key",
 					In:   "header",
 				}: params.IdempotencyKey,
@@ -39479,6 +39593,10 @@ func (s *Server) handleSaveLooksRequest(args [0]string, argsEscaped bool, w http
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",
@@ -39795,6 +39913,10 @@ func (s *Server) handleSaveWebCarrierSettingsRequest(args [0]string, argsEscaped
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",
@@ -42292,6 +42414,10 @@ func (s *Server) handleSetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 			Body:             request,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
+				{
+					Name: "websiteId",
+					In:   "query",
+				}: params.WebsiteId,
 				{
 					Name: "Idempotency-Key",
 					In:   "header",

@@ -51,7 +51,7 @@ UPDATE content.home_banner_sets
 SET revision   = revision + 1,
     updated_by = $1::uuid,
     updated_at = $2::timestamptz
-WHERE tenant_id = $3
+WHERE tenant_id = $3 AND website_id = $4
 RETURNING revision, updated_by, updated_at
 `
 
@@ -59,6 +59,7 @@ type BumpBannerSetParams struct {
 	UpdatedBy uuid.UUID
 	UpdatedAt time.Time
 	TenantID  uuid.UUID
+	WebsiteID uuid.UUID
 }
 
 type BumpBannerSetRow struct {
@@ -68,7 +69,12 @@ type BumpBannerSetRow struct {
 }
 
 func (q *Queries) BumpBannerSet(ctx context.Context, arg BumpBannerSetParams) (BumpBannerSetRow, error) {
-	row := q.db.QueryRow(ctx, bumpBannerSet, arg.UpdatedBy, arg.UpdatedAt, arg.TenantID)
+	row := q.db.QueryRow(ctx, bumpBannerSet,
+		arg.UpdatedBy,
+		arg.UpdatedAt,
+		arg.TenantID,
+		arg.WebsiteID,
+	)
 	var i BumpBannerSetRow
 	err := row.Scan(&i.Revision, &i.UpdatedBy, &i.UpdatedAt)
 	return i, err
@@ -76,23 +82,33 @@ func (q *Queries) BumpBannerSet(ctx context.Context, arg BumpBannerSetParams) (B
 
 const deleteBanners = `-- name: DeleteBanners :exec
 DELETE FROM content.home_banners
-WHERE tenant_id = $1
+WHERE tenant_id = $1 AND website_id = $2
 `
 
-func (q *Queries) DeleteBanners(ctx context.Context, tenantID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteBanners, tenantID)
+type DeleteBannersParams struct {
+	TenantID  uuid.UUID
+	WebsiteID uuid.UUID
+}
+
+func (q *Queries) DeleteBanners(ctx context.Context, arg DeleteBannersParams) error {
+	_, err := q.db.Exec(ctx, deleteBanners, arg.TenantID, arg.WebsiteID)
 	return err
 }
 
 const ensureBannerSet = `-- name: EnsureBannerSet :exec
-INSERT INTO content.home_banner_sets (tenant_id)
-VALUES ($1)
-ON CONFLICT (tenant_id) DO NOTHING
+INSERT INTO content.home_banner_sets (tenant_id, website_id)
+VALUES ($1, $2)
+ON CONFLICT (tenant_id, website_id) DO NOTHING
 `
 
-// Chèn dòng revision 0 nếu tenant chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
-func (q *Queries) EnsureBannerSet(ctx context.Context, tenantID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, ensureBannerSet, tenantID)
+type EnsureBannerSetParams struct {
+	TenantID  uuid.UUID
+	WebsiteID uuid.UUID
+}
+
+// Chèn dòng revision 0 nếu website chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
+func (q *Queries) EnsureBannerSet(ctx context.Context, arg EnsureBannerSetParams) error {
+	_, err := q.db.Exec(ctx, ensureBannerSet, arg.TenantID, arg.WebsiteID)
 	return err
 }
 
@@ -100,6 +116,7 @@ const getBannerSet = `-- name: GetBannerSet :one
 
 SELECT revision, updated_by, updated_at
 FROM content.home_banner_sets
+WHERE website_id = $1
 `
 
 type GetBannerSetRow struct {
@@ -111,26 +128,27 @@ type GetBannerSetRow struct {
 // Banner trang chủ (kế hoạch M5, Task 453). Mọi câu chạy trong tenancy.WithTenant (RLS). Module khác chỉ đọc qua view
 // công bố (docs/views.md): chiến dịch web của promotion, mẫu, biến thể, danh mục, ảnh của catalog, biến thể ảnh của
 // platform.
-// revision của cả danh sách, không khóa (đường đọc). Chưa có dòng → pgx.ErrNoRows (= rỗng, revision 0).
-func (q *Queries) GetBannerSet(ctx context.Context) (GetBannerSetRow, error) {
-	row := q.db.QueryRow(ctx, getBannerSet)
+// revision của danh sách một website, không khóa (đường đọc). Chưa có dòng → pgx.ErrNoRows (= rỗng, revision 0).
+func (q *Queries) GetBannerSet(ctx context.Context, websiteID uuid.UUID) (GetBannerSetRow, error) {
+	row := q.db.QueryRow(ctx, getBannerSet, websiteID)
 	var i GetBannerSetRow
 	err := row.Scan(&i.Revision, &i.UpdatedBy, &i.UpdatedAt)
 	return i, err
 }
 
 const insertBanner = `-- name: InsertBanner :exec
-INSERT INTO content.home_banners (id, tenant_id, position, enabled, kind, campaign_id, category_id, kicker, title, cta,
-                                  theme, starts_at, ends_at, product_ids, image_desktop, image_mobile, alt, link_kind,
+INSERT INTO content.home_banners (id, tenant_id, website_id, position, enabled, kind, campaign_id, category_id, kicker, title,
+                                  cta, theme, starts_at, ends_at, product_ids, image_desktop, image_mobile, alt, link_kind,
                                   link_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, $11, $12, $13, $14::uuid[], $15,
-        $16, $17, $18, $19)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+        $9, $10, $11, $12, $13, $14, $15::uuid[], $16,
+        $17, $18, $19, $20)
 `
 
 type InsertBannerParams struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID
+	WebsiteID    uuid.UUID
 	Position     int32
 	Enabled      bool
 	Kind         string
@@ -154,6 +172,7 @@ func (q *Queries) InsertBanner(ctx context.Context, arg InsertBannerParams) erro
 	_, err := q.db.Exec(ctx, insertBanner,
 		arg.ID,
 		arg.TenantID,
+		arg.WebsiteID,
 		arg.Position,
 		arg.Enabled,
 		arg.Kind,
@@ -179,6 +198,7 @@ const listBanners = `-- name: ListBanners :many
 SELECT id, position, enabled, kind, campaign_id, category_id, kicker, title, cta, theme, starts_at, ends_at,
        product_ids, image_desktop, image_mobile, alt, link_kind, link_id
 FROM content.home_banners
+WHERE website_id = $1
 ORDER BY position
 `
 
@@ -203,8 +223,8 @@ type ListBannersRow struct {
 	LinkID       *uuid.UUID
 }
 
-func (q *Queries) ListBanners(ctx context.Context) ([]ListBannersRow, error) {
-	rows, err := q.db.Query(ctx, listBanners)
+func (q *Queries) ListBanners(ctx context.Context, websiteID uuid.UUID) ([]ListBannersRow, error) {
+	rows, err := q.db.Query(ctx, listBanners, websiteID)
 	if err != nil {
 		return nil, err
 	}
@@ -245,12 +265,13 @@ func (q *Queries) ListBanners(ctx context.Context) ([]ListBannersRow, error) {
 const lockBannerSet = `-- name: LockBannerSet :one
 SELECT revision
 FROM content.home_banner_sets
+WHERE website_id = $1
 FOR UPDATE
 `
 
-// Khóa dòng của tenant (ADR-46 nhóm 12d, bảng đầu nhóm) trước khi so revision và thay danh sách.
-func (q *Queries) LockBannerSet(ctx context.Context) (int32, error) {
-	row := q.db.QueryRow(ctx, lockBannerSet)
+// Khóa dòng của website (ADR-46 nhóm 12d, bảng đầu nhóm) trước khi so revision và thay danh sách.
+func (q *Queries) LockBannerSet(ctx context.Context, websiteID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, lockBannerSet, websiteID)
 	var revision int32
 	err := row.Scan(&revision)
 	return revision, err

@@ -121,5 +121,5 @@ func (h *handler) WebIntakeStatus(ctx context.Context) (gen.WebIntakeStatusRes, 
 	if !ok {
 		return nil, errNoAuthUser
 	}
-	return h.d.webCatalog.IntakeStatus(ctx, u.TenantID) //nolint:wrapcheck // như trên
+	return h.d.webCatalog.IntakeStatus(ctx, u.TenantID, u.WebsiteID) //nolint:wrapcheck // như trên
 }

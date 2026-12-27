@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
@@ -79,18 +80,18 @@ func (h *handler) websitesRead(ctx context.Context, fn func(pgx.Tx) error) error
 	return h.catalogRead(ctx, fn)
 }
 
-// websitesOut kèm lần cuối website gọi CRM và trạng thái nhận đơn (hiện là của cả shop, ord.web_intake).
+// websitesOut kèm lần cuối website gọi CRM và trạng thái nhận đơn của từng website.
 func websitesOut(ctx context.Context, tx pgx.Tx, sites []websites.Website) ([]gen.Website, error) {
 	seen, err := identity.WebsitesLastSeen(ctx, tx)
 	if err != nil {
 		return nil, err //nolint:wrapcheck // identity đã bọc
 	}
-	intake, err := order.GetWebIntake(ctx, tx)
-	if err != nil {
-		return nil, err //nolint:wrapcheck // order đã bọc
-	}
 	out := make([]gen.Website, 0, len(sites))
-	for _, s := range sites {
+	for _, s := range sites { // mỗi shop chỉ có vài website: đọc từng dòng
+		intake, err := order.GetWebIntake(ctx, tx, s.ID)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // order đã bọc
+		}
 		w := gen.Website{
 			ID: s.ID, Code: s.Code, Name: s.Name, Domain: s.Domain, IsDefault: s.IsDefault, Paused: intake.Paused,
 			Blocks: make([]gen.WebsiteBlocksItem, 0, len(s.Blocks)),
@@ -104,4 +105,17 @@ func websitesOut(ctx context.Context, tx pgx.Tx, sites []websites.Website) ([]ge
 		out = append(out, w)
 	}
 	return out, nil
+}
+
+// siteOf trả mã website mà nhân viên chọn (tham số websiteId; trống: website mặc định của shop); không có, hay của shop
+// khác → websites.ErrNotFound (404).
+func siteOf(ctx context.Context, tx pgx.Tx, id gen.OptUUID) (uuid.UUID, error) {
+	w, err := websites.Resolve(ctx, tx, id.Or(uuid.Nil))
+	return w.ID, err //nolint:wrapcheck // websites đã bọc
+}
+
+// siteAudit thêm mã website vào giá trị audit của một cài đặt theo website.
+func siteAudit(site uuid.UUID, fields map[string]any) map[string]any {
+	fields["websiteId"] = site.String()
+	return fields
 }

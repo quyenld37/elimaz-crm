@@ -60,14 +60,19 @@ func (q *Queries) DeliveryMedianDays(ctx context.Context, arg DeliveryMedianDays
 }
 
 const ensureWebCarrierSettings = `-- name: EnsureWebCarrierSettings :exec
-INSERT INTO fulfillment.channel_carrier_settings (tenant_id, channel)
-VALUES ($1, 'web')
-ON CONFLICT (tenant_id, channel) DO NOTHING
+INSERT INTO fulfillment.channel_carrier_settings (tenant_id, website_id, channel)
+VALUES ($1, $2, 'web')
+ON CONFLICT (tenant_id, website_id, channel) DO NOTHING
 `
 
+type EnsureWebCarrierSettingsParams struct {
+	TenantID  uuid.UUID
+	WebsiteID uuid.UUID
+}
+
 // Chèn dòng mặc định (không ưu tiên, không phí dự phòng, version 1) nếu chưa có; RLS (WITH CHECK) từ chối tenant khác.
-func (q *Queries) EnsureWebCarrierSettings(ctx context.Context, tenantID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, ensureWebCarrierSettings, tenantID)
+func (q *Queries) EnsureWebCarrierSettings(ctx context.Context, arg EnsureWebCarrierSettingsParams) error {
+	_, err := q.db.Exec(ctx, ensureWebCarrierSettings, arg.TenantID, arg.WebsiteID)
 	return err
 }
 
@@ -75,7 +80,7 @@ const getWebCarrierSettings = `-- name: GetWebCarrierSettings :one
 
 SELECT preferred_account_id, fallback_fee, version, updated_by, updated_at
 FROM fulfillment.channel_carrier_settings
-WHERE channel = 'web'
+WHERE website_id = $1 AND channel = 'web'
 `
 
 type GetWebCarrierSettingsRow struct {
@@ -86,11 +91,11 @@ type GetWebCarrierSettingsRow struct {
 	UpdatedAt          time.Time
 }
 
-// Hãng giao hàng trên website (kế hoạch M5, Task 198). Một dòng mỗi (tenant, kênh 'web'); chạy trong
+// Hãng giao hàng trên website (kế hoạch M5, Task 198). Một dòng mỗi (website, kênh 'web'); chạy trong
 // tenancy.WithTenant (RLS). Thứ tự khóa nhóm 8 ADR-46: carrier_accounts trước, channel_carrier_settings sau.
-// Cài đặt kênh web, không khóa (đường đọc, báo phí cho web).
-func (q *Queries) GetWebCarrierSettings(ctx context.Context) (GetWebCarrierSettingsRow, error) {
-	row := q.db.QueryRow(ctx, getWebCarrierSettings)
+// Cài đặt kênh web của một website, không khóa (đường đọc, báo phí cho web).
+func (q *Queries) GetWebCarrierSettings(ctx context.Context, websiteID uuid.UUID) (GetWebCarrierSettingsRow, error) {
+	row := q.db.QueryRow(ctx, getWebCarrierSettings, websiteID)
 	var i GetWebCarrierSettingsRow
 	err := row.Scan(
 		&i.PreferredAccountID,
@@ -125,7 +130,7 @@ func (q *Queries) LockWebAccount(ctx context.Context, id uuid.UUID) (LockWebAcco
 const lockWebCarrierSettings = `-- name: LockWebCarrierSettings :one
 SELECT preferred_account_id, fallback_fee, version, updated_by, updated_at
 FROM fulfillment.channel_carrier_settings
-WHERE channel = 'web'
+WHERE website_id = $1 AND channel = 'web'
 FOR UPDATE
 `
 
@@ -138,8 +143,8 @@ type LockWebCarrierSettingsRow struct {
 }
 
 // Khóa dòng kênh web (bảng cuối nhóm 8) trước khi so version hay bỏ ưu tiên.
-func (q *Queries) LockWebCarrierSettings(ctx context.Context) (LockWebCarrierSettingsRow, error) {
-	row := q.db.QueryRow(ctx, lockWebCarrierSettings)
+func (q *Queries) LockWebCarrierSettings(ctx context.Context, websiteID uuid.UUID) (LockWebCarrierSettingsRow, error) {
+	row := q.db.QueryRow(ctx, lockWebCarrierSettings, websiteID)
 	var i LockWebCarrierSettingsRow
 	err := row.Scan(
 		&i.PreferredAccountID,
@@ -228,7 +233,7 @@ SET preferred_account_id = $1::uuid,
     updated_by           = $3::uuid,
     updated_at           = now(),
     version              = version + 1
-WHERE channel = 'web'
+WHERE website_id = $4 AND channel = 'web'
 RETURNING preferred_account_id, fallback_fee, version, updated_by, updated_at
 `
 
@@ -236,6 +241,7 @@ type UpdateWebCarrierSettingsParams struct {
 	PreferredAccountID pgtype.UUID
 	FallbackFee        pgtype.Int8
 	UpdatedBy          uuid.UUID
+	WebsiteID          uuid.UUID
 }
 
 type UpdateWebCarrierSettingsRow struct {
@@ -248,7 +254,12 @@ type UpdateWebCarrierSettingsRow struct {
 
 // Bên gọi đã khóa dòng (LockWebCarrierSettings) và so version.
 func (q *Queries) UpdateWebCarrierSettings(ctx context.Context, arg UpdateWebCarrierSettingsParams) (UpdateWebCarrierSettingsRow, error) {
-	row := q.db.QueryRow(ctx, updateWebCarrierSettings, arg.PreferredAccountID, arg.FallbackFee, arg.UpdatedBy)
+	row := q.db.QueryRow(ctx, updateWebCarrierSettings,
+		arg.PreferredAccountID,
+		arg.FallbackFee,
+		arg.UpdatedBy,
+		arg.WebsiteID,
+	)
 	var i UpdateWebCarrierSettingsRow
 	err := row.Scan(
 		&i.PreferredAccountID,

@@ -63,6 +63,29 @@ func (s *Staff) Tenant(t testing.TB, name string) uuid.UUID {
 	return id
 }
 
+// Site trả mã website mặc định của tenant.
+func (s *Staff) Site(t testing.TB, tenant uuid.UUID) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
+		w, err := websites.Default(t.Context(), tx)
+		id = w.ID
+		return err //nolint:wrapcheck // test
+	})
+	return id
+}
+
+// AddSite thêm website phụ code cho tenant và trả mã của nó.
+func (s *Staff) AddSite(t testing.TB, tenant uuid.UUID, code string) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	s.Exec(t, tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `INSERT INTO platform.websites (tenant_id, code, name, domain)
+			VALUES ($1, $2, 'Phụ', $2 || '.test') RETURNING id`, tenant, code).Scan(&id)
+	})
+	return id
+}
+
 // User chèn nhân viên (status active hoặc locked) và dòng định tuyến staff_email → tenant; trả mã user.
 func (s *Staff) User(t testing.TB, tenantID uuid.UUID, email, status string) uuid.UUID {
 	t.Helper()
