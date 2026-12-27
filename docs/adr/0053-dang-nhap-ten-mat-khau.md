@@ -1,6 +1,6 @@
 # ADR-53 — Đăng nhập bằng tên đăng nhập và mật khẩu
 
-Trạng thái: chờ reviewer (PR PQ-7, 26/12/2026; sửa 27/12/2026 theo 6 điểm reviewer nêu). Thay ADR-35; sửa ADR-18 (câu "không dùng cookie để xác thực") và ADR-46
+Trạng thái: chờ reviewer (PR PQ-7, 26/12/2026; sửa 27/12/2026 theo reviewer). Thay ADR-35; sửa ADR-18 (câu "không dùng cookie để xác thực") và ADR-46
 nhóm 2. Hướng đi do chủ shop chốt 24/12/2026: đăng nhập thẳng như Nhanh, không qua Cloudflare Access, 2 lớp làm sau.
 Ngày: 26/12/2026
 Kiểm bằng: test ở mục "Kiểm ở đâu" (chưa có, viết ở Bước 2 của PQ-7). Yêu cầu gốc: `docs/plan/ky-thuat/phan-quyen-may-chu.md`,
@@ -67,24 +67,38 @@ Chọn bằng **một** chỗ rẽ lúc dựng máy chủ, không rẽ theo nộ
   Sheet (đọc 26/12/2026). Thư viện `golang.org/x/crypto/argon2`, hàm `IDKey(password, salt, time, memory KiB, threads, keyLen)`: chỉ sinh
   khóa, không có hàm mã hóa chuỗi hay so sánh, và panic khi `time` hoặc `threads` bằng 0. CRM tự ghi chuỗi PHC
   (`$argon2id$v=19$m=…,t=…,p=…$muối$băm`), so bằng `subtle.ConstantTimeCompare`, và **kiểm khoảng thông số đọc từ database trước khi băm**
-  (chuỗi hỏng không được làm sập hay xin nhiều bộ nhớ). Thông số cũ thì băm lại ở lần đăng nhập đúng kế tiếp.
+  (chuỗi hỏng không được làm sập hay xin nhiều bộ nhớ). Thông số cũ thì băm lại ở lần đăng nhập đúng kế tiếp, chỉ ở
+  đường thường: đường máy quen không khóa `user_credentials`.
 - `x/crypto` đang ở `go.mod` bản v0.60.0 (gián tiếp), thành trực tiếp; OSV 26/12/2026: 0 lỗ hổng cho bản này. ADR-44 đã chọn thư viện nên
   không ghi `docs/phu-thuoc.md`. Không thêm thư viện bọc argon2.
 - NFC dùng `golang.org/x/text/unicode/norm` (đang gián tiếp trong `go.mod`), đã ghi một dòng ở `docs/phu-thuoc.md`.
-- Lúc **đặt**: đưa về NFC (bộ gõ tiếng Việt ra hai dạng của cùng một chữ), 12 đến 128 ký tự, không thuộc loại phổ biến (nguồn: "Chờ chốt", điểm C), không chứa
-  tên đăng nhập. So danh sách và tên bằng chữ thường. Lúc **đăng nhập** chỉ đưa về NFC, không áp luật, để không có câu trả lời riêng.
+- Lúc **đặt**: đưa về NFC (bộ gõ tiếng Việt ra hai dạng của cùng một chữ), 12 đến 128 ký tự, không thuộc loại dễ đoán (dưới đây), không chứa
+  tên đăng nhập. So bằng chữ thường. Lúc **đăng nhập** chỉ đưa về NFC, không áp luật, để không có câu trả lời riêng.
+- **Loại dễ đoán** (điều phối chốt 27/12/2026: luật trong mã, không tải danh sách; plan ghi 10.000 mật khẩu phổ biến, nhưng danh sách đó chủ yếu ngắn hơn
+  12 ký tự nên hầu như không chặn được gì). Cấm khi có một trong các dấu hiệu:
+  - toàn chữ số (ngày sinh, số điện thoại);
+  - ít hơn 5 ký tự khác nhau; hoặc cả chuỗi là một đoạn lặp lại;
+  - chỉ gồm dãy tăng, giảm, hàng phím hay đường chéo bàn phím (`1q2w3e4r5t6y`, `1qaz2wsx3edc`, `q1w2e3r4t5y6`, `zaq12wsxcde3`), kể cả ghép vài đoạn;
+  - đổi `@→a`, `0→o`, `1→i` hoặc `l`, `3→e`, `$→s`, bỏ số và dấu, mà phần còn lại **ghép hoàn toàn** từ các từ trong một danh sách viết trong mã
+    (`matkhau`, `password`, `admin`, `shop`, `elimaz`, `thoitrang`, `iloveyou`, `anhyeuem`, `qwerty`, tên người hay gặp…). Thử cả khi đổi và khi không đổi.
+  **Bỏ sót:** chuỗi dài quen thuộc không theo mẫu nào. Chủ shop muốn thêm danh sách tải về thì thêm sau, không phải đổi gì khác.
 - Hợp đồng `login` không khai độ dài hay mẫu cho hai ô: khai thì lớp kiểm tự trả lỗi khác 401.
 
 ### 4. Một lần đăng nhập
 
 1. Kiểm `Origin` và JSON; thân tối đa 4 KiB, đọc xong trong 10 giây. Chưa giữ chỗ nào nên gửi nhỏ giọt không chiếm được gì.
-2. Xem cookie máy quen (quyết định 5). HMAC đúng → chưa cần chỗ theo IP. Còn lại → **giữ chỗ theo IP** (quyết định 6); hết chỗ → 429
-   `rate_limited` (mã đang có) kèm `Retry-After`.
-3. **Lấy chỗ băm** (quyết định 8). Chờ quá 2 giây → 503 `retry_later`; chưa tính lần sai nào, trả lại chỗ theo IP. **Mốc giờ bắt đầu ở đây.**
+2. **Giữ chỗ trong bộ nhớ, trước khi lấy chỗ băm.** Cookie máy (quyết định 5) đúng HMAC → giữ một chỗ của bộ đếm theo `sha256` mã máy: 20 lần sai trong
+   10 phút, giữ trước và trả lại như IP. Cookie máy đã bị xóa dòng vẫn đúng HMAC, nên thiếu bộ đếm này thì một cookie cũ chiếm chỗ băm mãi. Không có
+   cookie máy, sai HMAC, hoặc bộ đếm mã máy đã đầy → **giữ chỗ theo IP** (quyết định 6); hết chỗ → 429 `rate_limited` (mã đang có) kèm
+   `Retry-After`.
+3. **Lấy chỗ băm** (quyết định 8). Chờ quá 2 giây → 503 `retry_later`; chưa tính lần sai nào, trả lại mọi chỗ đã giữ. **Mốc giờ bắt đầu ở đây.**
 4. Tra shop theo tên.
-5. Transaction ngắn **tính trước một lần thử** vào đúng một bộ đếm (quyết định 5), đọc người dùng và mật khẩu băm. Cookie máy đúng HMAC mà
-   không phải máy quen của người này, hoặc máy quen đang bị khóa: phải giữ chỗ theo IP ngay lúc này, hết chỗ → 429.
-6. Băm đúng một lần, **ngoài** transaction. Tên lạ, chưa có mật khẩu: băm với chuỗi giả cùng thông số, sinh lúc khởi động. Xong thì trả chỗ băm.
+5. Transaction ngắn **tính trước một lần thử** vào đúng một bộ đếm (quyết định 5), đọc người dùng và mật khẩu băm. Thứ tự bắt buộc:
+   (a) xem có phải máy quen của người này, đang không bị khóa → (b) không phải thì giữ chỗ theo IP nếu chưa giữ, hết chỗ → 429 → (c) rồi mới tăng
+   bộ đếm. Nhận 429 thì **không** bộ đếm tài khoản nào tăng: không thì IP đã bị chặn vẫn khóa được người khác. 429 ở đây không băm, và cũng chờ mốc
+   trả lời như thất bại.
+6. Băm đúng một lần, **ngoài** transaction. Tên lạ, chưa có mật khẩu: băm với chuỗi giả cùng thông số, sinh lúc khởi động. Bước 5 lỗi cũng
+   băm đúng một lần, và **luôn là thất bại** dù mật khẩu đúng. Xong thì trả chỗ băm.
 7. Đúng: transaction tạo phiên (quyết định 7). Sai: ghi `login_attempts`, cảnh báo nếu vừa khóa.
 8. Thất bại thì chờ tới mốc trả lời rồi mới trả 401 `login_failed`.
 
@@ -99,7 +113,8 @@ Chọn bằng **một** chỗ rẽ lúc dựng máy chủ, không rẽ theo nộ
   chỉ xảy ra khi mật khẩu đúng. Lỗi vẫn vào chỉ số và log (không kèm tên). Database hỏng từ bước 4 thì ai cũng 503 như nhau. **Mất:** lỗi thoáng
   qua lúc gõ đúng hiện là "sai mật khẩu", gõ lại là vào.
 - Bước 5 chạy **một lần**, chờ khóa tối đa 100 ms, cả bước tối đa 300 ms. `RetryTx` hôm nay luôn chạy lại 3 lần (với `TxAPI` là hơn 4 giây, đủ
-  thấy tên có thật), nên chặng 2 thêm lựa chọn chạy một lần.
+  thấy tên có thật), nên có thêm lựa chọn chạy một lần. **Bước 7 cũng vậy:** một
+  lần, chờ khóa tối đa 100 ms, cả bước tối đa 300 ms, để lỗi ở đó không trượt sang mốc sau.
 - Một lần băm khoảng 16 ms trên máy Mac M5. Trên máy chủ, cả một lần thất bại phải xong dưới 500 ms ở p99; đo ở PQ-8 trước khi gỡ Access, không đạt
   thì nâng mốc.
 - Lúc chờ mốc không giữ chỗ băm, transaction hay kết nối. Đăng nhập đúng trả ngay.
@@ -139,7 +154,7 @@ vào được. Vì vậy làm **máy quen** ngay trong PQ-7.
   `sha256` không gồm HMAC nên không phải sửa dòng nào, và bỏ khóa cũ sau 90 ngày là an toàn.
 - Tối đa **10 máy** mỗi người, quá thì bỏ máy lâu không dùng nhất. Chỉ người đăng nhập đúng mới thêm được máy nên người ngoài không đẩy máy ra được.
 - **Không thay mật khẩu.** Nó chỉ đổi bộ đếm: 5 lần trong 15 phút của riêng dòng đó, cũng đếm trước khi băm; bỏ qua khóa chung và giới hạn IP.
-  Bộ đếm riêng bị khóa thì thất bại như thường, **không** rơi về bộ đếm chung, và từ đó phải giữ chỗ theo IP (không thì một cookie bắt máy chủ băm
+  Trong bộ nhớ còn một bộ đếm theo mã máy, đứng trước chỗ băm (quyết định 4, bước 2). Bộ đếm riêng bị khóa thì thất bại như thường, **không** rơi về bộ đếm chung, và từ đó phải giữ chỗ theo IP (không thì một cookie bắt máy chủ băm
   mãi).
 - Đăng nhập đúng từ máy quen chỉ xóa bộ đếm của nó, không xóa khóa chung: không thì người dò được lợi mỗi khi chủ tài khoản đăng nhập.
 - Khóa tài khoản hay đặt lại mật khẩu thì xóa mọi máy quen của người đó, cùng transaction (PQ-8).
@@ -294,24 +309,10 @@ là 401.
 
 Migration chỉ mở rộng: bốn bảng mới (`user_credentials`, `user_devices`, `user_sessions`, `login_attempts`), `users.username` cho phép trống, bỏ `NOT NULL` của `email`. Không ai bị đổi cách đăng nhập khi chưa đặt biến.
 
-## Chờ chốt
+## Đã chốt với điều phối
 
-**C. Danh sách mật khẩu phổ biến** (đang hỏi chủ shop việc tải tệp; chưa tải gì). Plan ghi 10.000 mật khẩu phổ biến nhất, nhưng CRM đã đòi 12 ký tự mà
-danh sách loại này chủ yếu là chuỗi ngắn, nên phần lớn không bao giờ chặn được gì. Cần 10.000 mật khẩu phổ biến nhất **trong số từ 12 ký tự trở lên**.
-
-| | C1. Tải một tệp, lọc rồi nhúng | C2. Không tải gì |
-|---|---|---|
-| Làm gì | Tệp `Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt` của kho `danielmiessler/SecLists`, ghim commit `913b327317496d062bcc7cace524aaad8a693be2`; lọc từ 12 ký tự, lấy 10.000 dòng đầu, chỉ nhúng phần đã lọc | Luật viết trong mã: ít hơn 5 ký tự khác nhau; một đoạn lặp lại (`abcabcabcabc`); dãy tăng giảm hay hàng phím (`123456789012`, `qwertyuiop12`); bỏ số và dấu ở hai đầu mà còn đúng một từ trong khoảng 200 từ tự viết (`matkhau`, `password`, `elimaz`, tên người, tên hãng hay gặp) |
-| Địa chỉ | `https://github.com/danielmiessler/SecLists/blob/913b327317496d062bcc7cace524aaad8a693be2/Passwords/Common-Credentials/xato-net-10-million-passwords-1000000.txt` | không có |
-| Giấy phép | MIT (cả kho, theo GitHub) | mã của mình |
-| Cỡ | 8.557.632 byte (8,6 MB) tải về; phần nhúng ước khoảng 140 KB | vài KB |
-| Được | Bắt được chuỗi người ta thật sự hay dùng | Không phụ thuộc nguồn ngoài; bắt được cả biến thể danh sách không có, và từ tiếng Việt |
-| Mất | Dữ liệu từ các vụ lộ năm 2015 trở về trước, ít tiếng Việt; repo công khai sẽ chứa danh sách này | Bỏ sót chuỗi dài quen thuộc không theo mẫu nào |
-
-Chưa biết: tệp có đủ 10.000 dòng từ 12 ký tự hay không, phải tải mới đếm được. Địa chỉ, cỡ, giấy phép đọc qua API của GitHub 27/12/2026; README của kho ghi
-bộ gốc xếp từ phổ biến nhất tới ít nhất. **Chủ shop chưa trả lời thì chặng 2 làm C2**; thêm C1 sau không phải đổi gì khác.
-
-Đã chốt 26/12/2026: máy quen làm ngay (quyết định 5); việc phiên không nghỉ khi tab mở để sau (mục dưới); thứ tự chuyển chế độ sửa trong plan PQ-8.
+Máy quen làm ngay (quyết định 5); mật khẩu dễ đoán theo luật trong mã, không tải tệp (quyết định 3); việc phiên không nghỉ khi tab mở để sau (mục dưới); thứ tự
+chuyển chế độ sửa trong plan PQ-8.
 
 ## Để sau
 
@@ -333,7 +334,7 @@ Tạo tài khoản có tên và mật khẩu, đặt lại và tự đổi mật
 `must_change` (bắt đổi mật khẩu ở lần vào đầu): PQ-7 chỉ tạo cột, mặc định `false`, chưa đọc. Plan và hợp đồng màn chưa nói ai đặt nó, màn hiện gì; PQ-8 phải chốt.
 Nếu dùng thì **máy chủ** chặn mọi route trừ `getMe`, đổi mật khẩu, `logout`; chỉ nhắc trên màn là không đủ.
 
-`changeMyPassword` cũng phải xóa các máy quen khác của người đó, giữ máy đang dùng (đề xuất, cùng nghĩa với "đóng các phiên khác").
+`changeMyPassword` xóa các máy quen **khác** của người đó, giữ máy đang dùng, cùng transaction với đóng các phiên khác (đã chốt).
 
 ## Kiểm ở đâu
 
@@ -344,7 +345,8 @@ băm lâu, mốc vẫn tính từ lúc có chỗ băm), `TestLogin_LockTimeoutLo
 `TestLogin_NeedsOrigin`, `TestLogin_OtherTenantCookie`, `TestSession_BadCookieNoDB` (rác, sai HMAC, mã shop toàn 0, quá dài, cookie máy
 dùng làm cookie phiên → 401, 0 kết nối), `TestSessionKeys_Rotate`, `TestLogin_DisconnectStillCounts`,
 `TestDevice_BypassesSharedLock` (khóa chung và IP đầy mà máy quen vẫn vào; khóa chung còn nguyên), `TestDevice_OwnLock` (lần 6 đúng vẫn 401, không rơi về bộ
-đếm chung, lần sau tính vào IP), `TestDevice_NotOwner` (sai, hết hạn, của người khác → như đường thường), `TestDevice_MaxTen`,
+đếm chung, lần sau tính vào IP), `TestDevice_DeletedRowLimited` (dòng đã xóa + IP đầy → 429,
+`failed_count` không đổi, quá 20 lần theo mã máy thì không lấy chỗ băm), `TestDevice_NotOwner` (sai, hết hạn, của người khác → như đường thường), `TestDevice_MaxTen`,
 `TestDevice_KeptAfterLogout`, `TestLogin_HashBusy` (503, không tính lần sai), `TestClientIP_MissingInProduction`,
 `TestLogin_IPv6Tiers` (/64, /48, `::ffff:`), `TestLogin_IPTableFull` (số cũ còn, địa chỉ mới đi tiếp), `TestConfig_StaffAuth` (thiếu `SESSION_KEYS`, origin `http` ở máy thật),
 `TestTenantRoute_KeepsKinds`,

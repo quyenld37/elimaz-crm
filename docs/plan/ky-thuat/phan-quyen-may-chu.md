@@ -251,7 +251,7 @@ func maskPhone(u identity.AuthUser, p logging.Phone) string // có customer.phon
 | Điểm | Chọn | Vì sao |
 |---|---|---|
 | Băm | argon2id `m=19 MiB, t=2, p=1`, muối 16 byte; tối đa 4 lần băm cùng lúc | Đã soát ở threat model, ADR-44 đã chọn thư viện |
-| Mật khẩu | 12 đến 128 ký tự, chặn 10.000 mật khẩu phổ biến, không chứa tên đăng nhập | Không còn lớp Cloudflare đứng trước |
+| Mật khẩu | 12 đến 128 ký tự, chặn loại dễ đoán bằng luật trong mã (sửa 27/12/2026, ADR-53), không chứa tên đăng nhập | Không còn lớp Cloudflare đứng trước |
 | Khóa tạm | 5 lần sai trong 15 phút → khóa 15 phút; mỗi IP 20 lần sai trong 10 phút → 429 | Như threat model |
 | Phiên | Cookie `__Host-crm_session`, `HttpOnly; Secure; SameSite=Strict`; database chỉ giữ `sha256` | Mã chạy trên trang không đọc được |
 | Hạn phiên | Không dùng 12 giờ thì hết; tối đa 7 ngày; tối đa 5 phiên mỗi người | Đủ một ca làm, không phải đăng nhập lại giữa ca |
@@ -281,7 +281,7 @@ func RevokeSessions(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uu
 
 - `createStaff` nhận `username, password, displayName, roleKey, warehouseIds` trong một transaction; thiếu nhóm → 422. Thân cũ theo email còn nhận tới khi bỏ chế độ `access`. `checkStaffUsername` thay `checkStaffEmail`. Trùng tên → 409 `username_taken`.
 - `resetStaffPassword` (`PUT /api/v1/identity/staff/{id}/password`, quyền `identity.users.manage`): đặt mật khẩu mới, đóng mọi phiên và xóa mọi máy quen của người đó. Không đặt được cho tài khoản chủ và người có quyền cao hơn mình.
-- `updateMyAccount` (tên đầy đủ, email, SĐT), `changeMyPassword` (cần mật khẩu cũ; đóng các phiên khác, giữ phiên đang dùng).
+- `updateMyAccount` (tên đầy đủ, email, SĐT), `changeMyPassword` (cần mật khẩu cũ; đóng các phiên khác, xóa các máy quen khác, giữ phiên và máy đang dùng).
 - Đường dẫn màn đang gọi: `GET`, `PUT /api/v1/me/account` (`username` chỉ đọc, `displayName`, `email`, `phone`); `PUT /api/v1/me/password` thân `{current, next}`, lỗi 422 `wrong_password` hoặc `password_policy`, không dùng 401. Đoán mật khẩu cũ ở `changeMyPassword` cũng tính vào giới hạn sai.
 - `lockStaff` đóng mọi phiên, xóa mọi máy quen trong cùng transaction. Mọi chỗ đổi mật khẩu, khóa tài khoản khóa dòng `users` trước (ADR-46).
 - `must_change`: PQ-7 đã tạo cột, chưa dùng. Chốt ai đặt và màn hiện gì trước khi làm; nếu dùng thì máy chủ chặn, không chỉ nhắc trên màn.

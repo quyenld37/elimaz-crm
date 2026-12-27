@@ -88,7 +88,7 @@ Cột "Việc" ghi PR làm; test in tên là phải viết (chưa có), test đ�
 
 | STRIDE | Mối đe dọa | Cách xử lý | Việc | Test |
 |---|---|---|---|---|
-| S | Mật khẩu đoán được | 12–128 ký tự sau NFC, chặn mật khẩu phổ biến (danh sách nhúng hoặc luật trong mã, ADR-53 điểm C; không gọi dịch vụ ngoài), không chứa tên đăng nhập | PQ-7 | `TestPassword_Policy` |
+| S | Mật khẩu đoán được | 12–128 ký tự sau NFC, chặn loại dễ đoán bằng luật trong mã (toàn số, ít ký tự khác nhau, lặp đoạn, dãy và đường chéo bàn phím, ghép toàn từ quen kể cả đổi `@`, `0`, `1`, `3`, `$`; ADR-53 quyết định 3). **Bỏ sót** chuỗi dài quen thuộc không theo mẫu nào, không chứa tên đăng nhập | PQ-7 | `TestPassword_Policy` |
 | I | Mật khẩu lộ khi database hay bản sao lưu bị đọc | argon2id `m = 19 MiB, t = 2, p = 1`, muối 16 byte, chuỗi PHC; so bằng `subtle.ConstantTimeCompare`; thông số cũ → băm lại lần đăng nhập đúng kế tiếp | PQ-7 | `TestPassword_Policy`, test thuần của chuỗi PHC |
 | D | Chuỗi băm hỏng trong database làm thư viện panic hay xin nhiều bộ nhớ | Kiểm khoảng `m`, `t`, `p`, độ dài trước khi băm; sai thì coi như chưa có mật khẩu | PQ-7 | test thuần của chuỗi PHC |
 | S | Lấy được phiên rồi đổi mật khẩu để chiếm tài khoản | Đổi phải có mật khẩu cũ; đoán sai tính vào giới hạn; đổi xong đóng các phiên khác | PQ-8 | `TestChangePassword_KeepsCurrent` |
@@ -102,7 +102,7 @@ Cột "Việc" ghi PR làm; test in tên là phải viết (chưa có), test đ�
 | S | Gửi hàng trăm yêu cầu cùng lúc để vượt ngưỡng trước khi lần sai đầu được ghi | Tính trước một lần thử bằng một câu `UPDATE … RETURNING` có điều kiện rồi mới băm: tối đa 5 mật khẩu được xét; xóa đếm chỉ khi khóa chưa bị ai đổi | PQ-7 | `TestLogin_ParallelEvaluatesFive` |
 | S | Dò nhiều tài khoản từ một máy (rải mật khẩu) | 20 lần sai mỗi IP trong 10 phút → 429; giữ chỗ trước nên gửi song song không lọt; IPv6 theo /64 (20) và /48 (100); `::ffff:` về IPv4; đầy bảng đếm thì giữ số cũ, địa chỉ mới đi tiếp, cảnh báo gấp | PQ-7 | `TestLogin_IPLimit`, `TestLogin_IPv6Tiers`, `TestLogin_IPTableFull` |
 | S | Gửi mật khẩu rồi ngắt kết nối để không bị tính lần sai | Từ khi có chỗ băm, việc chạy tới hết; ngắt không trả lại lần thử | PQ-7 | `TestLogin_DisconnectStillCounts` |
-| S | Lấy được cookie máy quen | Không thay mật khẩu; bộ đếm riêng 5 lần/15 phút; đặt lại mật khẩu, khóa tài khoản thì xóa; tối đa 10 máy, 90 ngày | PQ-7, PQ-8 | `TestDevice_OwnLock`, `TestDevice_NotOwner`, `TestDevice_MaxTen` |
+| S | Lấy được cookie máy quen | Không thay mật khẩu; bộ đếm riêng 5 lần/15 phút; đặt lại mật khẩu, khóa tài khoản thì xóa; tối đa 10 máy, 90 ngày; mỗi mã máy 20 lần sai/10 phút trong bộ nhớ, đứng trước chỗ băm nên cookie của dòng đã xóa cũng bị chặn | PQ-7, PQ-8 | `TestDevice_OwnLock`, `TestDevice_DeletedRowLimited`, `TestDevice_NotOwner`, `TestDevice_MaxTen` |
 | S | Rải mật khẩu từ rất nhiều IP | Khóa theo tài khoản vẫn đúng; ≥ 3 tài khoản bị khóa hay ≥ 50 lần sai trong 10 phút → cảnh báo gấp; giới hạn tần suất của Cloudflare | PQ-7, PQ-8 | test luật cảnh báo |
 | I | Dò tên có thật qua câu trả lời | Tên lạ, sai dạng, sai mật khẩu, đang khóa, chưa có mật khẩu, bị quản lý khóa: cùng mã, thân, header; hợp đồng không khai độ dài hai ô | PQ-7 | `TestLogin_SameAnswer` |
 | I | Dò tên có thật qua **thời gian** | Mọi ca băm đúng một lần; thất bại chỉ trả ở bội số của 500 ms, tính từ lúc đã đọc xong thân và có chỗ băm (hai khoảng chờ người ngoài điều khiển được) | PQ-7 | `TestLogin_SameAnswer`, `TestLogin_FailureFloor` |
