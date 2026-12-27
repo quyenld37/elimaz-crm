@@ -215,6 +215,8 @@ type Config struct {
 	SpoolDir              string
 	SelftestWebhookSecret string
 
+	StaffAuth        string
+	SessionKeys      logging.Secret
 	AccessTeamDomain string
 	AccessAUD        string
 	AccessMFAClaim   string
@@ -435,6 +437,7 @@ type TxOptions struct {
 	StatementTimeout time.Duration
 	IsoLevel         pgx.TxIsoLevel
 	ReadOnly         bool
+	Once             bool
 	Settings         []Setting
 }
 ```
@@ -1193,6 +1196,9 @@ type SSEOptions struct {
 	MaxPending int
 
 	Stop <-chan struct{}
+
+	Check      func(context.Context) bool
+	CheckEvery time.Duration
 }
 type Signal struct {
 	TenantID uuid.UUID

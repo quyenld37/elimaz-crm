@@ -94,10 +94,13 @@ services:
       <<: [*crm-env, *crm-s3]
       CRM_ROLE: api
       PORT: "4190"
-      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:?}
-      ACCESS_AUD: ${ACCESS_AUD:?}
-      ACCESS_MFA_CLAIM: ${ACCESS_MFA_CLAIM:?}
-      ACCESS_MFA_VALUES: ${ACCESS_MFA_VALUES:?}
+      # access (mặc định) đòi ACCESS_*, password đòi SESSION_KEYS: tiến trình tự kiểm, thiếu là không lên (ADR-53).
+      STAFF_AUTH: ${STAFF_AUTH:-access}
+      SESSION_KEYS: ${SESSION_KEYS:-}
+      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:-}
+      ACCESS_AUD: ${ACCESS_AUD:-}
+      ACCESS_MFA_CLAIM: ${ACCESS_MFA_CLAIM:-}
+      ACCESS_MFA_VALUES: ${ACCESS_MFA_VALUES:-}
       CONSOLE_ORIGINS: ${CONSOLE_ORIGINS:?}
       HEALTH_TOKEN: ${HEALTH_TOKEN:?}
       GOMEMLIMIT: 460MiB

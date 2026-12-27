@@ -36,7 +36,7 @@ type sendRequest struct {
 }
 
 // Send gửi một tin cho khách cmd.RecipientID (reply_inbox) hay trả lời comment cmd.CommentID (reply_comment) bằng
-// token của page. Mỗi tin chữ (≤ 2000 ký tự) một ảnh (tải từ cmd.ImageURL rồi đưa lên upload_contents: API gửi
+// token của page. Mỗi tin chữ (≤ 2000 ký tự), một ảnh (tải từ cmd.ImageURL rồi đưa lên upload_contents: API gửi
 // tin của Pancake không nhận link ảnh), hoặc một tệp đã tải trước (cmd.ContentID, UploadMedia). Lệnh sai hay chưa có token → rejected, không gọi Pancake. Kết quả theo
 // Classify: sent kèm mã tin; rejected; not_sent (chưa tới Pancake hoặc bị giới hạn, kèm RetryAfter); unknown. Token
 // hỏng → rejected no_permission và trả kèm lỗi gốc để bên gọi báo kênh hỏng. Không tự gửi lại.

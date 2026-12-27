@@ -18637,6 +18637,29 @@ func (s *LiveSlot) Validate() error {
 	return nil
 }
 
+func (s *LoginSessionList) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Sessions == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "sessions",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
 func (s *Look) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -19299,6 +19322,24 @@ func (s *Me) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.AuthMode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "authMode",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if s.Grants == nil {
 			return errors.New("nil is invalid value")
 		}
@@ -19355,6 +19396,15 @@ func (s *Me) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s MeAuthMode) Validate() error {
+	switch s {
+	case "password":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *MeasureCm) Validate() error {

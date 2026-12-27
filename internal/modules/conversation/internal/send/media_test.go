@@ -316,15 +316,16 @@ func TestMediaSend_EchoLeavesTextAlone(t *testing.T) {
 	}
 }
 
-// HC-5: gửi lại tin lỗi khi mã còn hạn → tin mới dùng lại mã, không tải tệp lần hai.
+// HC-5: gửi lại tin chưa gửi được khi mã còn hạn → tin mới dùng lại mã, không tải tệp lần hai.
 func TestMediaSend_ResendReusesID(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	id := e.mustUpload()
-	e.chat.SetSendBehavior("reject_policy")
+	e.chat.SetSendBehavior("fail_before_send")
 	m := e.mustSend(e.fakeConv, send.Input{MediaID: &id})
 	e.drain()
-	if got := e.message(m.ID); got.Status != "failed" {
+	e.expireJob(m.ID)
+	if got := e.message(m.ID); got.Status != "expired" {
 		t.Fatalf("tin đầu = %+v", got)
 	}
 	e.chat.SetSendBehavior("ok")

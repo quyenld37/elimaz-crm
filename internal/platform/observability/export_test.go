@@ -37,3 +37,12 @@ func DeepHealthAt(ctx context.Context, d *db.DB, now time.Time) (DeepHealthRepor
 func CheckRulesAt(ctx context.Context, d *db.DB, a Alerter, o RuleOptions, goNow time.Time) ([]string, error) {
 	return checkRules(ctx, d, a, o, goNow)
 }
+
+// LoginAlerts mở loginAlerts: "khóa mức" của từng cảnh báo.
+func LoginAlerts(failed, locked, tableFull int64) []string {
+	var out []string
+	for _, a := range loginAlerts(failed, locked, tableFull) {
+		out = append(out, a.key+" "+a.severity)
+	}
+	return out
+}

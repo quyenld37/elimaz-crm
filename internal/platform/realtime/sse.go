@@ -2,6 +2,7 @@ package realtime
 
 import (
 	"bytes"
+	"context"
 	"net/http"
 	"sync"
 	"time"
@@ -27,6 +28,9 @@ type SSEOptions struct {
 	MaxPending int
 	// Stop đóng thì mọi luồng kết thúc (cmd/crm đóng nó khi tắt máy chủ HTTP: Shutdown không tự cắt luồng dài).
 	Stop <-chan struct{}
+	// Check (nil: không kiểm) chạy mỗi CheckEvery khi luồng đang mở; trả false thì đóng luồng (phiên hết, quyền đổi; ADR-53).
+	Check      func(context.Context) bool
+	CheckEvery time.Duration
 }
 
 func (o SSEOptions) withDefaults() SSEOptions {
@@ -44,7 +48,7 @@ func (o SSEOptions) withDefaults() SSEOptions {
 
 // ServeSSE phục vụ GET /api/v1/stream cho nhân viên u (lớp HTTP đã xác thực, kiểm realtime.subscribe): đăng ký vào
 // bus, gửi khung đầu "event: resync", rồi các lô khung changed; ": ping" mỗi Heartbeat khi bus đang nghe. Trả khi
-// client đóng, ghi lỗi, hoặc o.Stop đóng; hủy đăng ký trước khi trả.
+// client đóng, ghi lỗi, o.Check trả false, hoặc o.Stop đóng; hủy đăng ký trước khi trả.
 func ServeSSE(w http.ResponseWriter, r *http.Request, bus Bus, u identity.AuthUser, o SSEOptions) {
 	o = o.withDefaults()
 	q := newPending(o.MaxPending)
@@ -62,6 +66,12 @@ func ServeSSE(w http.ResponseWriter, r *http.Request, bus Bus, u identity.AuthUs
 	}
 	heartbeat := time.NewTicker(o.Heartbeat)
 	defer heartbeat.Stop()
+	var check <-chan time.Time // nil: không bao giờ tới lượt
+	if o.Check != nil && o.CheckEvery > 0 {
+		t := time.NewTicker(o.CheckEvery)
+		defer t.Stop()
+		check = t.C
+	}
 	batch := time.NewTimer(o.Batch)
 	batch.Stop()
 	armed := false
@@ -72,6 +82,10 @@ func ServeSSE(w http.ResponseWriter, r *http.Request, bus Bus, u identity.AuthUs
 			return
 		case <-o.Stop:
 			return
+		case <-check:
+			if !o.Check(r.Context()) {
+				return
+			}
 		case <-q.ready:
 			if !armed {
 				batch.Reset(o.Batch)

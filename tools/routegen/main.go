@@ -4,7 +4,8 @@
 //	go run ./tools/routegen -in openapi/openapi.yaml -out internal/httpapi/routes_gen.go
 //
 // Thoát khác 0, không ghi tệp, và nêu operationId khi một operation thiếu operationId, không có đúng một trong
-// `x-permission: <khóa quyền>`, `x-public: true` hoặc `x-authenticated: true` (route đọc chỉ cần đăng nhập), hoặc là operation ghi (POST, PUT, PATCH, DELETE) mà không có
+// `x-permission: <khóa quyền>`, `x-public: true` hoặc `x-authenticated: true` (route đọc chỉ cần đăng nhập, và các route ghi nêu
+// đích danh ở selfWriteOperations), hoặc là operation ghi (POST, PUT, PATCH, DELETE) mà không có
 // tham số `$ref: '#/components/parameters/IdempotencyKey'` (ở operation hoặc ở đường dẫn).
 //
 // Ngoại lệ chống trùng (ADR-47, Q-X5): `x-idempotency: exempt | no-replay` kèm `x-idempotency-reason: "<lý do>"`.
@@ -32,6 +33,11 @@ import (
 
 	"github.com/ogen-go/ogen"
 )
+
+// selfWriteOperations là các route ghi được khai x-authenticated: chỉ chạm phiên, tài khoản của chính người gọi, nên người
+// chưa có quyền nào cũng dùng được (ADR-53 quyết định 13). Thêm tên ở đây thì thêm cả ở guard (internal/httpapi/guard.go)
+// và TestRoutesPublicSetAndPermissions.
+func selfWriteOperations() []string { return []string{"logout", "revokeMySession"} }
 
 const idempotencyKeyRef = "#/components/parameters/IdempotencyKey"
 
@@ -191,7 +197,7 @@ func checkOperation(path, method string, item *ogen.PathItem, op *ogen.Operation
 		if b, err := strconv.ParseBool(authNode.Value); authNode.Tag != "!!bool" || err != nil || !b {
 			problems = append(problems, name+": x-authenticated chỉ nhận giá trị true")
 		}
-		if r.Write {
+		if r.Write && !slices.Contains(selfWriteOperations(), op.OperationID) {
 			problems = append(problems, name+": x-authenticated chỉ cho route đọc; route ghi phải khai x-permission")
 		}
 		r.Authenticated = true
@@ -322,8 +328,8 @@ type Route struct {
 	OperationID string
 	Permission  string // khóa quyền (x-permission); rỗng khi Public hoặc Authenticated
 	Public      bool   // x-public: true, bỏ qua auth và guard
-	// Authenticated (x-authenticated: true, chỉ route đọc): qua auth (thẻ, MFA, tài khoản không khóa) là đủ, guard
-	// không đòi quyền. Chỉ dùng cho route trả dữ liệu của chính người gọi (GET /api/v1/me).
+	// Authenticated (x-authenticated: true, chỉ route đọc, thêm logout và revokeMySession): qua auth là đủ, guard không
+	// đòi quyền. Chỉ dùng cho route trả hay sửa dữ liệu của chính người gọi, và dữ liệu danh mục không nhạy cảm.
 	Authenticated bool
 	Write       bool   // POST, PUT, PATCH, DELETE: kiểm origin và khóa chống trùng
 	Stream      bool   // câu trả lời text/event-stream: không đếm vào giới hạn tần suất

@@ -51,6 +51,7 @@ ngoài máy chủ. Mọi ô "chủ shop" nghĩa là chủ shop tự cất ở ha
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `CRM_SEAWEEDFS_S3_CONFIG` | Kho tệp trên máy | Sinh mới lúc dựng | Tệp biến của máy |
 | `CLOUDFLARE_TUNNEL_TOKEN` | Đường hầm vào máy | Cloudflare Zero Trust | Chủ shop (tài khoản Cloudflare) |
 | `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD`, `ACCESS_MFA_CLAIM`, `ACCESS_MFA_VALUES` | Kiểm thẻ đăng nhập | Ứng dụng Access của `crm` | Không bí mật; ghi trong bản xuất |
+| `SESSION_KEYS` | Ký cookie đăng nhập khi `STAFF_AUTH=password` (ADR-53) | Sinh mới lúc dựng, dạng `k1:$(openssl rand -base64 32)` | Tệp biến của máy; mất thì mọi người đăng nhập lại |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `TELEGRAM_URGENT_CHAT_ID` | Cảnh báo | BotFather | Chủ shop |
 | `HEARTBEAT_URL` | Nhịp sống gửi ra ngoài | Dịch vụ nhận nhịp sống chủ shop chọn | Chủ shop |
 | `HEALTH_TOKEN` | Bảo vệ `/health/deep` | Sinh mới | Tệp biến của máy và cấu hình bộ kiểm từ ngoài |
