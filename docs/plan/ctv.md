@@ -13,7 +13,7 @@ Làm lần lượt từ việc 1. Phát sinh khác plan thì dừng và hỏi.
 - Một tầng, không đa cấp, không thu phí CTV. Một đơn chỉ tính cho một CTV.
 - Khách tự gõ mã thì mã thắng link. Bấm nhiều link thì tính link cuối, nhớ 7 ngày.
 - Mã CTV không giảm giá cho khách, là ô riêng, không dùng chung ô mã giảm giá.
-- CTV tự mua bằng SĐT của mình: đơn vẫn giao, không tính hoa hồng. Trùng địa chỉ, hoặc 3 đơn một ngày: giữ lại để người xem.
+- CTV mua (qua mã của mình hay của CTV khác): đơn vẫn giao, không tính hoa hồng. Một người nhận mua qua một CTV tới 3.000.000đ trong 30 ngày: giữ lại để người xem. Đủ 5 luật ở việc 11 (chủ shop chốt 27/12, thay luật trùng địa chỉ và 3 đơn một ngày).
 - Chỉ tính đơn đặt trên website. Đơn chốt trong chat không tính.
 
 **Phụ thuộc module Website đang khóa (rà 24/12):** hoa hồng chỉ sinh từ đơn web, mà Website đang khóa (`tong.md`: nhận đơn web thật cần mở `website.md` việc 4, 5 và `don-hang.md` việc 15). Nhân viên gắn CTV cho đơn cũng chỉ được với đơn kênh web hoặc đơn đổi (`SetOrderAttribution`). Kỳ chạy thử lấy đơn web từ đâu: mục Rà 24/12 ở cuối tệp.
@@ -55,6 +55,7 @@ Phần B:
 
 - [ ] 9. Nối API thật, chạy một kỳ thử
 - [ ] 10. Test máy chủ cho 6 đường tiền hoa hồng chưa có test (không phải màn hình; làm trước khi chạy kỳ thử)
+- [ ] 11. Chống gian lận: 5 luật (làm trước việc 9)
 
 **Khóa, để sau:** Báo cáo CTV (việc 7); chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
 
@@ -260,7 +261,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 Dữ liệu giả, ở 1512 và 375:
 1. Đăng ký trên web → xác thực → duyệt → có mã → đơn web 2 món → đã giao → được duyệt → kỳ thử → kỳ thật → đã trả.
 2. Đơn đã trả hoa hồng rồi khách hoàn 1 món → số dư trừ ở kỳ sau.
-3. CTV tự mua → không tính. Trùng địa chỉ → vào Cần xem → Không tính.
+3. CTV tự mua → không tính. Một người mua tới mốc → vào Cần xem → Không tính (từ 27/12 theo việc 11, thay ca trùng địa chỉ).
 4. Khoản dưới 200.000đ → dồn sang kỳ sau.
 
 ## Việc 9. Nối API thật
@@ -310,6 +311,62 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 - [ ] Kiểm: `scripts/agent/ci-task.sh` xanh (test cần database, chạy trên GitHub); reviewer một lượt vì là vùng tiền.
 
 **Được:** hủy kỳ, chi lỗi, mở khóa chi, gán và duyệt đơn cho CTV, xóa dữ liệu cá nhân có test canh trước khi bật chương trình. **Mất / rủi ro:** không đổi hành vi (trừ `ErasePersonalData`, đổi ở việc 9); tốn lượt chạy GitHub. **Tốn:** khoảng 300 đến 400 dòng test, nửa ngày (ước, chưa đo). **Cách khác:** không làm, để 6 đường này chạy thật khi chưa ai thử; không chọn vì là tiền trả cho người ngoài.
+
+## Việc 11. Chống gian lận: 5 luật (chủ shop chốt 27/12)
+
+**Trạng thái:** 5 luật đã chốt 27/12; chủ shop duyệt plan và giao làm hết 28/12.
+
+**Bản chất:** CTV chỉ được tiền khi thật sự mang về một khách mua hàng và khách giữ hàng. Khoản nhỏ cho qua để không làm khổ người thật; chỉ chặn chỗ mất tiền lớn. Luật chỉ đụng tới **hoa hồng**: đơn vẫn giao, kho và doanh thu không đổi.
+
+| Luật | Nội dung |
+|---|---|
+| 1. CTV mua thì không tính | SĐT nhận hoặc hồ sơ khách của đơn là của một CTV (chính người đó hay CTV khác) → **Không tính**. CTV khác chỉ xét khi người mua đã được duyệt làm CTV **trước** lúc đặt đơn: khách mua xong mới đăng ký làm CTV thì đơn cũ vẫn tính |
+| 2. Mốc theo người nhận | Cộng tiền hàng các đơn **cùng SĐT hoặc cùng địa chỉ nhận**, qua cùng một CTV, trong **30 ngày**. Tới **3.000.000đ** thì đơn làm chạm mốc và các đơn sau được **Giữ**; đơn trước đó vẫn tính. Hai số này sửa được ở Cài đặt CTV |
+| 3. Cộng tiền bằng tay cần hai người | Gắn hoặc đổi CTV của đơn, cộng số dư: chỉ là **đề nghị**, người khác duyệt mới có hiệu lực. Người nhập tài khoản nhận tiền không tự duyệt. Cho tính đơn máy giữ: cần quyền riêng. Chủ shop tự làm được các việc này |
+| 4. Xét lại | Đơn được xét lại khi sửa thông tin, đổi hàng, và ngay trước khi duyệt hoa hồng. Đơn đổi không bao giờ nhẹ hơn đơn gốc |
+| 5. Giấy tờ và trả hàng muộn | Mỗi CCCD một CTV. Trùng số tài khoản ngân hàng chỉ **cảnh báo**. Đơn **đã trả** hoa hồng mà phải hoàn tiền cho khách: chỉ Chủ shop lập được phiếu |
+
+**Bỏ hai luật cũ:** giữ đơn vì trùng địa chỉ CTV, và giữ khi có 3 đơn một ngày.
+
+**Ví dụ phải đúng (quần 879.000đ, hoa hồng 10%):**
+
+| Tình huống | Kết quả |
+|---|---|
+| Mẹ CTV mua 600.000đ, SĐT của mẹ, giao cùng nhà | Tính 60.000đ |
+| Khách mua 4 lần, tổng 2.000.000đ | Tính hết |
+| Khách mua một đơn 5.000.000đ | Giữ; người có quyền bấm Cho tính → tính 500.000đ |
+| Thử đặt 50 quần, mỗi quần một đơn, đổi SIM, giao cùng nhà | 3 đơn đầu tính 263.700đ; từ đơn thứ 4 giữ |
+| Thử mua bằng SĐT của mình qua mã của Mẫu | Không tính |
+| Nhân viên gắn Thử vào đơn của chị Lan, chưa ai duyệt | Thử 0đ |
+| Đơn đang giữ đem đổi size | Đơn đổi cũng giữ |
+
+**Mở từ đâu:** Sổ hoa hồng → tab Cần xem; hồ sơ CTV; Kỳ chi; Cài đặt CTV → Chương trình.
+
+**Hiện gì:**
+- **Cần xem**, nhóm "Đơn máy giữ": người mua đã mua bao nhiêu qua CTV này trong 30 ngày, mốc là bao nhiêu, các đơn cùng SĐT hoặc cùng địa chỉ.
+- **Cần xem**, nhóm mới "Chờ người thứ hai duyệt": gắn CTV hoặc cộng số dư, ai đề nghị, lúc nào, lý do, số tiền.
+- **Hồ sơ CTV:** đề nghị đang chờ của CTV đó; cảnh báo trùng số tài khoản; báo trùng CCCD kèm link hồ sơ kia.
+- **Kỳ chi**, mỗi CTV: số đơn, số người nhận khác nhau, số đơn gắn tay, số đơn từng giữ rồi cho tính.
+- **Cài đặt CTV:** ô "Giữ khi một người mua tới" (đ) và "Trong" (ngày). Bỏ ô mốc 3 đơn một ngày.
+- **Sổ tiền:** "Hoàn hàng" và "Không tính" là hai chữ riêng.
+- **CTV** chỉ thấy "Đang kiểm tra" hoặc "Không tính", không thấy vì dấu hiệu nào.
+
+**Bấm từng bước:**
+1. Đơn máy giữ: mở ra xem các đơn cùng người nhận → còn nghi thì gọi **người mua** theo SĐT trên đơn → Cho tính hoặc Không tính (nhập lý do).
+2. Gắn CTV: chọn CTV, nhập lý do → Gửi duyệt → người khác vào Cần xem → Duyệt hoặc Từ chối. Từ chối thì đơn giữ nguyên CTV cũ.
+3. Cộng số dư: như trên. Trừ số dư, bỏ CTV khỏi đơn, bấm Không tính: có hiệu lực ngay như cũ.
+
+**Khóa gì:** tự tạm dừng CTV; gửi tin cho CTV.
+
+**Khi lỗi:** tự duyệt đề nghị của mình → "Người đề nghị không tự duyệt được". Người khác đã xử lý → hiện ai, lúc nào. CTV bị tạm dừng trước khi duyệt đề nghị → không duyệt được, nói rõ lý do. Trùng CCCD → "CCCD này đã dùng ở hồ sơ <mã>". Nhân viên lập phiếu trả của đơn đã trả hoa hồng → "Đơn này đã trả 500.000đ hoa hồng. Chỉ Chủ shop lập được phiếu hoàn tiền."
+
+**API và cách kiểm:** `ky-thuat/ctv-chong-gian-lan.md`.
+
+**Không chặn được, đã nói với chủ shop:** nhờ người khác đặt, giao nơi khác, mỗi người dưới mốc; CTV chia hoa hồng cho khách quen của shop; hai người trong shop thông đồng; đổi cả SIM lẫn địa chỉ; địa chỉ viết khác hẳn nhau, hoặc đơn thiếu xã (chỉ so được SĐT).
+
+**Được:** mọi khoản cộng cho CTV đều qua luật hoặc người thứ hai. **Mất:** có đơn thật bị giữ, phải có người xem mỗi tuần. **Tốn:** 3 pull request máy chủ, sửa 5 màn. **Cách khác:** giữ như cũ, soát tay trước kỳ chi; không chọn vì dễ sót.
+
+**Chỉnh mốc:** chạy chế độ Thử một kỳ chi, đếm số đơn bị giữ và số giữ nhầm, rồi chủ shop quyết. Mốc mới chỉ áp cho hoa hồng chưa duyệt.
 
 ## Việc chủ shop phải tự bấm trước khi mở chương trình
 
