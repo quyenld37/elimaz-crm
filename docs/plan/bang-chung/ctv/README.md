@@ -160,8 +160,19 @@ Quyên là Chủ shop, `?thu=la-thu-ha` là Thu Hà, nhân viên.
 | Phiếu trả của đơn đã trả hoa hồng | `10-phieu-tra` |
 | Sổ ghi "Hoàn hàng" | `10-so-du` |
 
-Màn đã gọi API sinh của CTV-7, 8, 9 (`console/src/api`), không còn kiểu tạm. Ảnh chụp với dữ liệu giả, chưa chạy với
-máy chủ thật.
+Màn đã gọi API sinh của CTV-7, 8, 9 (`console/src/api`), không còn kiểu tạm. Ảnh `10-*` chụp với dữ liệu giả.
+
+## Nghiệm thu với máy chủ thật (28/12/2026)
+
+Máy chủ, database, màn hình thật dựng tạm trên GitHub Actions, dữ liệu giả: **100/100 bước đạt**,
+https://github.com/quyenld37/elimaz-crm/actions/runs/52169286572 (nhánh tạm `ci/nghiem-thu-ctv-2812`, không gộp). Ảnh `9-that-*`. Không
+dùng SQL; thời gian đi tới bằng cách vặn đồng hồ máy CI. Đặt đơn, giao hàng, đổi hàng gọi API.
+
+- Đủ các ca của bảng ví dụ việc 11; người thứ hai duyệt; quyền từng vai; trùng CCCD, trùng tài khoản.
+- Ba kỳ chi liên tiếp: thuế, dồn kỳ, số dư âm cấn trừ, chuyển lỗi rồi chi lại, hủy rồi lập lại, tạm dừng giữa chừng; đối soát
+  sổ khớp.
+- Lỗi tìm ra và đã sửa (CTV-10): lập kỳ xong mới tạm dừng CTV thì vẫn duyệt chi được; tiền trong Excel là chữ.
+- **Chờ chủ shop chốt:** đơn đặt lúc CTV tạm dừng, xác nhận sau khi mở lại, hiện vẫn được tính.
 
 ## Khác plan, cần chủ shop biết
 
@@ -175,9 +186,6 @@ máy chủ thật.
 
 ## Chưa kiểm gì
 
-- API thật và máy chủ thật: chưa chạy lần nào. Mọi kết quả trên là của màn với bản giả.
 - Website: trang đăng ký CTV, ô nhập mã, link giới thiệu.
-- Việc máy chủ tự làm: phát hiện tự mua, trùng địa chỉ, đơn dồn dập; tự duyệt khi hết 14 ngày; nhận phiếu trả.
-- Nội dung tệp Excel thật: bản giả chỉ trả tệp chữ.
 - Safari và điện thoại thật: chỉ chạy Chrome trên máy Mac, thu cửa sổ về 375.
 - Thiếu từng quyền ở 768 và 375: chỉ xem ca chỉ có quyền xem và ca không có quyền xem.
