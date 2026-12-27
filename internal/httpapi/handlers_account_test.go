@@ -311,6 +311,7 @@ func TestMyAccount(t *testing.T) {
 	if _, err := identity.LoadUser(t.Context(), e.s.App, "lan@elimaz.test"); err == nil {
 		t.Error("tuyến email cũ phải mất")
 	}
+	mustOK(t, "gửi lại y nguyên: không ghi nhật ký", put("Lan Nguyễn", "lan2@elimaz.test", "+84912000345"), http.StatusOK)
 	expect(t, "email trùng", put("Lan", "khac@elimaz.test", ""), http.StatusConflict, "email_taken")
 	expect(t, "email sai", put("Lan", "khong-phai", ""), http.StatusUnprocessableEntity, "invalid_input")
 	expect(t, "SĐT sai", put("Lan", "lan2@elimaz.test", "12"), http.StatusUnprocessableEntity, "invalid_phone")
@@ -319,6 +320,9 @@ func TestMyAccount(t *testing.T) {
 	if n := e.s.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'identity.account.update'
 		AND after = '{"fields": ["displayName", "email", "phone"]}'::jsonb`); n != 1 {
 		t.Errorf("%d dòng nhật ký chỉ có tên trường, mong 1", n)
+	}
+	if n := e.s.CountIn(t, e.tenant, "SELECT count(*) FROM identity.audit_logs WHERE action = 'identity.account.update'"); n != 1 {
+		t.Errorf("%d dòng nhật ký sửa tài khoản, mong 1", n)
 	}
 	if n := e.s.CountIn(t, e.tenant, "SELECT count(*) FROM platform.idempotency_keys WHERE response_body::text ILIKE '%lan%'"); n != 0 {
 		t.Error("khóa chống trùng giữ thân tài khoản")

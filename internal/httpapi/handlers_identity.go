@@ -275,6 +275,7 @@ type written[O any] struct {
 	entityID      uuid.UUID
 	before, after map[string]any
 	out           *O
+	unchanged     bool // không đổi gì: không ghi audit
 }
 
 // record ghi dòng audit của lần ghi w (người thao tác u) trong tx.
@@ -319,7 +320,7 @@ func identityWrite[O any](ctx context.Context, h *handler, status int, action, e
 			refused = err
 			return 0, nil, false, nil
 		}
-		if err == nil {
+		if err == nil && !w.unchanged {
 			err = w.record(ctx, tx, u, action, entityType)
 		}
 		if err != nil {

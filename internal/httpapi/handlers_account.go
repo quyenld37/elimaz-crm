@@ -151,7 +151,7 @@ func (h *handler) UpdateMyAccount(ctx context.Context, req *gen.UpdateMyAccountR
 		func(tx pgx.Tx, u identity.AuthUser) (written[gen.MyAccount], error) {
 			a, fields, err := identity.UpdateAccount(ctx, tx, u, in)
 			return written[gen.MyAccount]{
-				entityID: u.UserID, after: map[string]any{"fields": fields}, out: accountOut(a),
+				entityID: u.UserID, after: map[string]any{"fields": fields}, out: accountOut(a), unchanged: len(fields) == 0,
 			}, err
 		})
 }
