@@ -9,8 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 import { ErrorBlock, LoadingLines } from "../../shared/khung";
 import { AdvancedDays } from "./AdvancedDays";
-import { getViewLimits } from "./pendingApi";
-import { VIEW_KEY, useSaveViewLimits } from "./useSaveViewLimits";
+import { VIEW_KEY, readViewLimits, useSaveViewLimits } from "./useSaveViewLimits";
 
 interface Limit {
   name: string;
@@ -53,7 +52,7 @@ const LIMITS: readonly Limit[] = [
 ];
 
 export function ViewLimitsTab() {
-  const query = useQuery({ queryKey: VIEW_KEY, queryFn: getViewLimits });
+  const query = useQuery({ queryKey: VIEW_KEY, queryFn: readViewLimits });
   const { save, busy, sending } = useSaveViewLimits();
   const [advanced, setAdvanced] = useState(false);
   const data = query.data;

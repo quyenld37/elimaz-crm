@@ -465,8 +465,8 @@ Nhớ cột đã chọn theo tài khoản: chưa làm, màn đang nhớ trên t�
 
 ### Đợt 2, sau PR 5 đến 10, 12, 13
 
-- [ ] **Bước 1:** thay `reopenOrder`, `ReturnRow`, `NewReturn`, `VariantHit`, `PackItem`, phần còn lại của `OrderRow`.
-- [ ] **Bước 2:** xóa `pendingApi.ts`. Riêng `LabelShipment` chờ PR 11: chưa có thì chuyển kiểu này sang `printData.ts`, phiếu in để trống mã chia.
+- [x] **Bước 1:** thay `reopenOrder`, `ReturnRow`, `NewReturn`, `VariantHit`, `PackItem`, phần còn lại của `OrderRow`.
+- [x] **Bước 2:** xóa phần Đơn hàng ở `pendingApi.ts` (còn lại là của Phân quyền, chờ PQ-5, PQ-6). Riêng `LabelShipment` chờ PR 11: chưa có thì chuyển kiểu này sang `printData.ts`, phiếu in để trống mã chia.
 - [ ] **Bước 3: chạy thử trọn luồng với máy chủ thật**, đi lại ba đường của việc 8 trong `don-hang.md`, thêm hai ca chưa thử được trên màn giả: hành trình của đơn gửi lại hãng lần hai; ngắt mạng đúng lúc bấm Xóa rồi bấm lại (đơn xóa một lần, không báo lỗi sai).
 - [ ] **Bước 4:** báo kết quả từng đường, ảnh ở 1512 và 375, điều phối đánh ✅.
 

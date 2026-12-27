@@ -20,6 +20,7 @@ import {
 } from "../../shared/khung";
 import { RoleMatrix } from "./RoleMatrix";
 import { StaffPermissionsTab } from "./StaffPermissionsTab";
+import { TEXT_NEEDS_PASSWORD_LOGIN } from "./staffFormRules";
 import { StaffTable } from "./StaffTable";
 import { useMatrixWrites } from "./useMatrixWrites";
 import { ViewLimitsTab } from "./ViewLimitsTab";
@@ -44,7 +45,7 @@ const CONTENT: Readonly<Record<Exclude<TabKey, "phan-quyen-nhom">, ReactNode>> =
 
 export function StaffPage() {
   const [sp, setSp] = useSearchParams();
-  const { can, loaded } = usePerms();
+  const { can, loaded, passwordAccounts } = usePerms();
   const shown = TABS.filter((t) => can(t.need));
   const open = shown.filter((t) => !("locked" in t));
   const tab = (open.find((t) => t.key === sp.get("tab")) ?? open[0])?.key;
@@ -79,14 +80,18 @@ export function StaffPage() {
         actions={
           tab === "nhan-vien" ? (
             <CreateMenu later="Nhập từ excel">
-              <DropdownMenuItem
-                className="py-1.5"
-                onSelect={() => {
-                  setSp((prev) => patchParams(prev, { sua: "moi" }), { replace: true });
-                }}
-              >
-                <UserPlus /> Thêm nhân viên
-              </DropdownMenuItem>
+              {passwordAccounts ? (
+                <DropdownMenuItem
+                  className="py-1.5"
+                  onSelect={() => {
+                    setSp((prev) => patchParams(prev, { sua: "moi" }), { replace: true });
+                  }}
+                >
+                  <UserPlus /> Thêm nhân viên
+                </DropdownMenuItem>
+              ) : (
+                <LockedItem text="Thêm nhân viên" why={TEXT_NEEDS_PASSWORD_LOGIN} />
+              )}
               <LockedItem text="Gắn tài khoản đã có sẵn" />
             </CreateMenu>
           ) : undefined

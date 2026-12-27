@@ -23,6 +23,7 @@ SELECT count(*) AS total,
 FROM fulfillment.dispatch_reviews r
 JOIN ord.orders_v o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
 WHERE r.seller_id = $1
+  AND ord.order_visible(r.order_id)
   AND o.status IN ('new', 'confirmed') AND o.current_shipment_id IS NULL AND o.deleted_at IS NULL
   AND ($2::bool OR r.warehouse_id = ANY ($3::uuid[]))
 `
@@ -81,6 +82,7 @@ SELECT r.order_id, o.code AS order_code, o.channel, o.cod_amount, o.version AS o
 FROM fulfillment.dispatch_reviews r
 JOIN ord.orders_v o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
 WHERE r.seller_id = $1
+  AND ord.order_visible(r.order_id)
   AND o.status IN ('new', 'confirmed') AND o.current_shipment_id IS NULL AND o.deleted_at IS NULL
   AND ($2::bool OR r.warehouse_id = ANY ($3::uuid[]))
   AND ($4::text IS NULL OR $4::text = ANY (r.groups))

@@ -62,7 +62,8 @@ func (h *handler) RequestShippingQuotes(ctx context.Context, req *gen.RequestShi
 		return nil, err
 	}
 	in := fulfillment.QuoteRequest{
-		WeightGrams: int(req.WeightGrams.Or(0)), DeclaredValue: int64(req.DeclaredValue.Or(0)),
+		WeightGrams: int(req.WeightGrams.Or(0)), LengthCm: int(req.LengthCm.Or(0)), WidthCm: int(req.WidthCm.Or(0)),
+		HeightCm: int(req.HeightCm.Or(0)), DeclaredValue: int64(req.DeclaredValue.Or(0)),
 		AccountIDs: req.CarrierAccountIds,
 	}
 	if o, ok := req.Options.Get(); ok {

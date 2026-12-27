@@ -16,7 +16,7 @@ import (
 const lockOrdersForPacking = `-- name: LockOrdersForPacking :many
 
 SELECT id, tenant_id, seller_id, customer_id, status, pending_reason, current_shipment_id, address_complete, version,
-       packing_status
+       packing_status, order_type
 FROM ord.orders
 WHERE seller_id = $1 AND id = ANY($2::uuid[])
 ORDER BY id
@@ -39,6 +39,7 @@ type LockOrdersForPackingRow struct {
 	AddressComplete   bool
 	Version           int64
 	PackingStatus     string
+	OrderType         string
 }
 
 // Hàm đơn hàng cho vận chuyển (kế hoạch M3, Task M3-06): đóng gói chỉ đi tới, đổi địa chỉ khi hãng đã nhận. Chạy trong
@@ -64,6 +65,7 @@ func (q *Queries) LockOrdersForPacking(ctx context.Context, arg LockOrdersForPac
 			&i.AddressComplete,
 			&i.Version,
 			&i.PackingStatus,
+			&i.OrderType,
 		); err != nil {
 			return nil, err
 		}

@@ -1,9 +1,10 @@
 // Đơn hàng giả cho hồ sơ "thuong" của dev:gia: đơn đủ mọi trạng thái, khách và SĐT bịa. Thêm, sửa, xác nhận, hủy, mở lại,
 // gửi hãng, hãng đổi trạng thái (POST /gia/hang), nhận hoàn, trả hàng đều chạy được trong bộ nhớ, khởi động lại là về như đầu.
-// Trường và đường chưa có ở máy chủ thật: src/screens/don/pendingApi.ts. Hồ sơ khác vẫn dùng bộ sinh theo schema.
+// Hồ sơ khác vẫn dùng bộ sinh theo schema.
 import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
 import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
 import { access, type OrderFacts, type OrderView } from "./fakeXemDuLieu.ts";
+import { oldAreaOf, oldUnits } from "./oldAreas.ts";
 import { staffIdOf } from "./quyenGia.ts";
 import { DATE_BASES, STATUS_COLS, type DateBasis, type StatusCol } from "../src/shared/orderReport.ts";
 
@@ -61,13 +62,57 @@ const STAFF = [
 ] as const;
 const PROVINCES = ["TP Hồ Chí Minh", "Hà Nội", "Ninh Bình", "Huế", "Hưng Yên", "Đà Nẵng", "Khánh Hòa"];
 const WARDS: readonly string[][] = [
-  ["Phường Sài Gòn", "Phường Long Bình", "Phường Bến Thành", "Phường Tân Định", "Phường Bình Thạnh", "Phường Gò Vấp"],
-  ["Phường Hà Đông", "Phường Cầu Giấy", "Phường Hoàn Kiếm", "Phường Thanh Xuân"],
+  [
+    "Phường Sài Gòn",
+    "Phường Long Bình",
+    "Phường Bến Thành",
+    "Phường Tân Định",
+    "Phường Bình Thạnh",
+    "Phường Gò Vấp",
+    "Phường Cầu Ông Lãnh",
+    "Phường Đức Nhuận",
+    "Phường Cầu Kiệu",
+    "Phường Phú Nhuận",
+    "Xã Hóc Môn",
+    "Xã Đông Thạnh",
+    "Xã Xuân Thới Sơn",
+    "Xã Bà Điểm",
+    "Phường Vũng Tàu",
+    "Phường Tam Thắng",
+    "Phường Rạch Dừa",
+    "Phường Phước Thắng",
+    "Xã Long Sơn",
+  ],
+  [
+    "Phường Hà Đông",
+    "Phường Cầu Giấy",
+    "Phường Hoàn Kiếm",
+    "Phường Thanh Xuân",
+    "Phường Ngọc Hà",
+    "Phường Tây Hồ",
+    "Phường Nghĩa Đô",
+    "Phường Yên Hòa",
+    "Phường Từ Liêm",
+    "Phường Phú Diễn",
+    "Phường Đại Mỗ",
+    "Phường Xuân Phương",
+    "Phường Tây Mỗ",
+    "Phường Dương Nội",
+  ],
   ["Phường Yên Thắng", "Phường Hoa Lư"],
   ["Phường Thuận Hóa", "Phường Vỹ Dạ"],
   ["Xã Phù Cừ", "Phường Phố Hiến"],
   ["Phường Hải Châu", "Phường Sơn Trà"],
-  ["Phường Nha Trang", "Phường Cam Ranh"],
+  [
+    "Phường Nha Trang",
+    "Phường Cam Ranh",
+    "Phường Đô Vinh",
+    "Phường Bảo An",
+    "Phường Phan Rang",
+    "Phường Đông Hải",
+    "Phường Ninh Chử",
+    "Xã Phước Dinh",
+  ],
 ];
 const COLORS = ["Xanh", "Be", "Đỏ", "Trắng", "Đen", "Hồng"];
 const SIZES = ["S", "M", "L"];
@@ -492,6 +537,7 @@ function itemOf(r: Row): Obj {
     kind: o.kind,
     sourceOrderId: o.sourceOrderId,
     sourceOrderCode: o.sourceOrderCode,
+    collectAmount: o.collectAmount,
     status: o.status,
     pendingReason: o.pendingReason,
     cancelReason: o.cancelReason,
@@ -739,7 +785,7 @@ function page(q: URLSearchParams, viewer: Viewer): Obj {
   const hits = match(q, viewer).filter(
     (r) =>
       (labels.length === 0 || labels.includes(r.label)) &&
-      // cancelKind chỉ thu hẹp phần đơn đã hủy; nhãn khác trong danh sách vẫn giữ (pendingApi.ts, việc 9).
+      // cancelKind chỉ thu hẹp phần đơn đã hủy; nhãn khác trong danh sách vẫn giữ như máy chủ.
       (kinds.length === 0 || (r.label === "cancelled" ? kinds.includes(cancelKind(r.order)) : labels.length > 0)),
   );
   const at = Number(q.get("cursor") ?? "0");
@@ -751,6 +797,9 @@ function page(q: URLSearchParams, viewer: Viewer): Obj {
 const DELETED: Obj[] = [];
 /** Đơn gốc của từng dòng đã xóa, để lọc theo phạm vi. */
 const DELETED_FROM = new WeakMap<Obj, Obj>();
+/** Kích thước của lần hỏi giá gần nhất, theo mã đơn. */
+const QUOTED_SIZE = new Map<string, string>();
+const sizeKey = (b: Obj) => JSON.stringify([b.lengthCm, b.widthCm, b.heightCm]);
 
 // ---- Trả hàng
 interface ReturnRow {
@@ -825,7 +874,6 @@ function returnOrder(r: Row, ret: Obj): void {
     lineDiscount: it.discount,
     netAmount: it.refundAmount,
   }));
-  const total = -num(ret.refundAmount);
   const order: Obj = {
     id: nextId(0x15),
     code: `DT${String(2_600_100 + RETURNS.length)}`,
@@ -855,8 +903,9 @@ function returnOrder(r: Row, ret: Obj): void {
     returns: [],
     subtotal: sum(items.map((x) => num(x.unitPrice) * num(x.qty))),
     discountTotal: sum(items.map((x) => num(x.lineDiscount))),
-    grandTotal: total,
-    codAmount: total,
+    grandTotal: sum(items.map((x) => num(x.netAmount))),
+    codAmount: 0,
+    collectAmount: -num(ret.refundAmount),
   };
   const row: Row = {
     order,
@@ -976,6 +1025,7 @@ function addressOf(a: Obj): Obj {
     ...a,
     ...(province === undefined ? {} : { provinceName: province.name }),
     ...(ward === undefined ? {} : { wardName: ward.name }),
+    oldArea: oldAreaOf(a.oldWardCode) ?? a.oldArea,
   };
 }
 function setLines(o: Obj, lines: readonly Obj[]): void {
@@ -1007,6 +1057,7 @@ function applyFields(o: Obj, body: Obj): void {
     Object.assign(o, { couponCode: code, couponDiscount: discount });
     if (o.label !== "cancelled") takeCode(code, o, discount, () => o.label === "delivered");
   }
+  if (body.careBy === null) delete o.careBy;
   if (typeof body.careBy === "string") {
     const s = STAFF_ROWS.find((x) => x.id === body.careBy);
     if (s !== undefined) o.careBy = s;
@@ -1219,6 +1270,8 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
         { ...WAREHOUSE, status: "active" },
         { id: "0195f3b2-0071-7000-8000-000000000001", code: "PHU", name: "Kho phụ", status: "active" },
       ]);
+    case "GET /old-admin-units":
+      return ok({ items: oldUnits(q.get("parent") ?? "") });
     case "GET /admin-units": {
       const text = fold(q.get("q") ?? "");
       const parent = q.get("parent");
@@ -1257,7 +1310,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
             sellable: v.sellable !== false,
             saleStatus: v.saleStatus ?? "active",
             thumbnail: v.thumbnail,
-            available: v.available,
+            ...(q.has("warehouseId") ? { available: v.available } : {}),
           })),
       );
     }
@@ -1301,6 +1354,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       const orderId = q.get("orderId");
       const text = fold(q.get("q") ?? "").replace(/\s/gu, "");
       const from = Date.parse(q.get("createdFrom") ?? "1970-01-01");
+      const to = Date.parse(q.get("createdTo") ?? "2999-01-01");
       const hits = RETURNS.filter((x) => listed(x.row.order, viewer))
         .map((x) => x.ret)
         .filter(
@@ -1309,10 +1363,9 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
             (status === null || r.status === status) &&
             (orderId === null || r.orderId === orderId) &&
             Date.parse(str(r.createdAt)) >= from &&
+            Date.parse(str(r.createdAt)) < to &&
             fold(
-              `${str(r.code)} ${str(r.orderCode)} ${str(r.customerName)} ${str(r.customerPhone)} ${objs(r.items)
-                .map((x) => `${str(x.name)} ${str(x.sku)}`)
-                .join(" ")}`,
+              `${str(r.code)} ${str(r.orderCode)} ${str(r.returnOrderCode)} ${str(r.customerName)} ${str(r.customerPhone)}`,
             )
               .replace(/\s/gu, "")
               .includes(text),
@@ -1489,6 +1542,9 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       log(r, { kind: "status", summary: { from: "new", to: "new", ...(to === "new" ? {} : { toPending: to }) } });
       return ok(relabel(r, to));
     }
+    case "POST claim":
+      if (!r.timeline.some((t) => t.kind === "claim")) log(r, { kind: "claim" });
+      return { status: 204, body: null };
     case "POST reopen": {
       const bad = short(objs(o.items));
       if (bad !== null) return bad;
@@ -1547,7 +1603,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       };
       DELETED.unshift(gone);
       DELETED_FROM.set(gone, o);
-      return { status: 204, body: undefined };
+      return { status: 204, body: null };
     }
     case "POST notes":
       log(r, { kind: "note", note: body.body });
@@ -1555,9 +1611,12 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
     case "GET shipping-quotes":
       return ok(quotes(r, n));
     case "POST shipping-quotes":
+      QUOTED_SIZE.set(str(o.id), sizeKey(body));
       return ok({ requestId: nextId(0x34) }, 202);
     case "POST shipments": {
       const chosen = objs(quotes(r, n).items).find((x) => x.quoteId === body.quoteId);
+      // Như máy chủ: kích thước gửi khác lúc hỏi giá thì giá đó không dùng được.
+      if (chosen !== undefined && QUOTED_SIZE.get(str(o.id)) !== sizeKey(body)) return err(409, "quote_stale");
       // Đơn có mã chia hết cho 10: hãng từ chối; chia 10 dư 5: chưa rõ hãng đã nhận. Để thử hai đường lỗi.
       if (n < TOTAL && n % 10 === 0) return err(422, "address_unmapped");
       const s = newShipment(o, n, "awaiting_pickup", nowISO());

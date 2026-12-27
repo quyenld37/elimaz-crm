@@ -1,12 +1,11 @@
 // Luật thuần của form thêm, sửa đơn (plan việc 3): đọc ô chiết khấu, tính tiền, ô nào còn thiếu. Tiền tính bằng
 // len-don/pricing.ts (khớp máy chủ); máy chủ vẫn kiểm lại hết.
-import type { CreateOrderRequest, Order, UpdateOrderRequest } from "../../api";
+import type { CreateOrderRequest, Order, UpdateOrderRequest, VariantSearchHit } from "../../api";
 import { isMasked, phonePatch } from "../../shared/phone";
 import { addressOf, type AddressInput } from "../len-don/orderRules";
 import type { CreateOrderBody, UpdateOrderPatch } from "./pendingApi";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
 import { cleanPhone, formatCount, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
-import type { VariantHit } from "./pendingApi";
 
 export type Unit = "đ" | "%";
 export interface Discount {
@@ -26,7 +25,7 @@ export function discountOf(d: Discount, base: number): number | null {
 }
 
 /** Chữ dưới giá ở ô tìm sản phẩm: vì sao không chọn được, hay còn bao nhiêu. */
-export function hitText(v: Pick<VariantHit, "sellable" | "saleStatus" | "available">): string {
+export function hitText(v: Pick<VariantSearchHit, "sellable" | "saleStatus" | "available">): string {
   if (!v.sellable) return v.saleStatus === "out_of_stock" ? "Hết hàng" : "Ngừng bán";
   if (v.available === undefined) return "";
   return v.available <= 0 ? "Hết hàng" : `Tồn ${formatCount(v.available)}`;
@@ -131,17 +130,34 @@ export function addressErrors(a: AddressInput, full: boolean, kept?: string): Pa
     if (phone !== kept) e.phone = "Gõ lại đủ số điện thoại";
   } else if (!/^\+?\d{8,15}$/u.test(phone)) e.phone = "Số điện thoại gồm 8 đến 15 số";
   if (a.name.trim() === "") e.name = "Nhập tên khách";
-  const started = a.line.trim() !== "" || a.provinceCode !== "";
+  const started = a.line.trim() !== "" || a.provinceCode !== "" || a.oldArea !== undefined;
   if ((full || started) && a.line.trim() === "") e.line = "Nhập số nhà, tên đường";
   if (full && a.provinceCode === "") e.province = "Chọn tỉnh, thành phố";
-  if (full && a.wardCode === "") e.ward = "Chọn xã, phường";
+  // Chọn dở địa chỉ cũ thì chưa đổi được sang xã mới: chặn, không lặng lẽ bỏ.
+  if ((full || a.oldArea !== undefined) && a.wardCode === "") e.ward = "Chọn xã, phường";
   return e;
+}
+
+/**
+ * Ô địa chỉ của đơn lên từ Hộp chat: khách của hội thoại đã biết nên chưa có địa chỉ vẫn lưu được ở trạng thái chưa xác
+ * nhận. `base`: SĐT, tên đang có của khách. Máy chủ chỉ nhận SĐT, tên người nhận cùng địa chỉ, nên sửa hai ô đó mà chưa có
+ * số nhà thì báo, không bỏ chữ vừa gõ.
+ */
+export function chatAddressErrors(
+  a: AddressInput,
+  confirmed: boolean,
+  base: { phone: string; name: string },
+): Partial<Record<AddressField, string>> {
+  if (confirmed || a.line.trim() !== "" || a.provinceCode !== "" || a.oldArea !== undefined)
+    return addressErrors(a, confirmed, base.phone);
+  const untouched = cleanPhone(a.phone) === cleanPhone(base.phone) && a.name.trim() === base.name.trim();
+  return untouched ? {} : { line: "Nhập số nhà, tên đường để lưu được SĐT, tên vừa sửa" };
 }
 
 /** Thân sửa đơn đem gửi: bỏ SĐT đang che khỏi địa chỉ (`old` là SĐT của đơn đang sửa). */
 export function safeUpdate({ shipAddress, ...req }: UpdateOrderRequest, old: string): UpdateOrderPatch {
   if (shipAddress === undefined) return req;
-  const { phone, ...rest } = shipAddress;
+  const { phone = "", ...rest } = shipAddress;
   return { ...req, shipAddress: { ...rest, ...phonePatch(old, phone) } };
 }
 
@@ -155,7 +171,7 @@ export function safeCreate(
 ): CreateOrderBody {
   const out: CreateOrderBody = { ...req, ...(copiedFrom === undefined ? {} : { copiedFromOrderId: copiedFrom }) };
   if (shipAddress === undefined) return out;
-  const { phone, ...rest } = shipAddress;
+  const { phone = "", ...rest } = shipAddress;
   if (!isMasked(phone)) return { ...out, shipAddress };
   return { ...out, shipAddress: rest, ...(phoneFrom === undefined ? {} : { phoneFromOrderId: phoneFrom }) };
 }

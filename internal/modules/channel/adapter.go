@@ -114,6 +114,12 @@ type AttachmentDownloader interface {
 	Download(ctx context.Context, rawURL string, maxBytes int64) (io.ReadCloser, DownloadInfo, error)
 }
 
+// MediaUploader (tùy chọn) đưa ảnh, video của nhân viên thẳng lên kênh, trả mã tệp dùng ở OutboundCommand.ContentID. kind
+// là image hay video; name là tên trung tính của CRM. Không giữ data sau khi trả về.
+type MediaUploader interface {
+	UploadMedia(ctx context.Context, acc ChannelAccount, cred Credentials, kind, name string, data []byte) (contentID string, err error)
+}
+
 // LiveSource (tùy chọn) nhận biết phiên live và đọc comment live.
 type LiveSource interface {
 	DetectLive(ctx context.Context, acc ChannelAccount, cred Credentials) ([]LiveVideo, error)

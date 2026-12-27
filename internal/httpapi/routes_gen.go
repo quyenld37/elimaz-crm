@@ -10,8 +10,8 @@ type Route struct {
 	OperationID string
 	Permission  string // khóa quyền (x-permission); rỗng khi Public hoặc Authenticated
 	Public      bool   // x-public: true, bỏ qua auth và guard
-	// Authenticated (x-authenticated: true, chỉ route đọc): qua auth (thẻ, MFA, tài khoản không khóa) là đủ, guard
-	// không đòi quyền. Chỉ dùng cho route trả dữ liệu của chính người gọi (GET /api/v1/me).
+	// Authenticated (x-authenticated: true, route đọc và các route ghi ở selfWriteOperations): qua auth là đủ, guard không
+	// đòi quyền. Chỉ dùng cho route trả hay sửa dữ liệu của chính người gọi, và dữ liệu danh mục không nhạy cảm.
 	Authenticated bool
 	Write         bool // POST, PUT, PATCH, DELETE: kiểm origin và khóa chống trùng
 	Stream        bool // câu trả lời text/event-stream: không đếm vào giới hạn tần suất
@@ -77,6 +77,10 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/affiliates/{id}/payout-profile/verify", OperationID: "verifyAffiliatePayoutProfile", Permission: "affiliate.payout.approve", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/affiliates/{id}/status", OperationID: "setAffiliateStatus", Permission: "affiliate.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/affiliates/{id}/verify-identity", OperationID: "verifyAffiliateIdentity", Permission: "affiliate.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/auth/login", OperationID: "login", Public: true, Write: true, IdempotencyMode: "exempt", IdempotencyReason: "Mỗi lần gửi là một lần thử mật khẩu, gửi lại phải tính là lần mới", Auth: "public", BodyLimit: 4096},
+	{Method: "POST", Pattern: "POST /api/v1/auth/logout", OperationID: "logout", Authenticated: true, Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/auth/sessions", OperationID: "listMySessions", Authenticated: true, Auth: "access"},
+	{Method: "DELETE", Pattern: "DELETE /api/v1/auth/sessions/{sessionId}", OperationID: "revokeMySession", Authenticated: true, Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/birthday-customers", OperationID: "listBirthdayCustomers", Permission: "promotion.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/birthday-customers/export", OperationID: "exportBirthdayCustomers", Permission: "promotion.birthday.manage", Write: true, IdempotencyMode: "no-replay", IdempotencyReason: "Tệp xuất chứa SĐT, không lưu theo khóa; mỗi lần xuất ghi nhật ký riêng", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/birthday-gifts/messaged", OperationID: "markBirthdayMessaged", Permission: "promotion.birthday.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
@@ -185,6 +189,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/claim", OperationID: "claimConversation", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/comment-replies", OperationID: "replyToComment", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/conversations/{id}/customer-card", OperationID: "getConversationCustomerCard", Permission: "conversation.read", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/media", OperationID: "uploadConversationMedia", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access", BodyLimit: 15000000},
 	{Method: "GET", Pattern: "GET /api/v1/conversations/{id}/messages", OperationID: "listMessages", Permission: "conversation.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/messages", OperationID: "sendMessage", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/conversations/{id}/notes", OperationID: "addConversationNote", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
@@ -294,6 +299,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/identity/service-keys", OperationID: "createServiceKey", Permission: "identity.service_keys.manage", Write: true, IdempotencyMode: "no-replay", IdempotencyReason: "Trả bí mật của khóa đúng một lần", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/service-keys/{id}/revoke", OperationID: "revokeServiceKey", Permission: "identity.service_keys.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/identity/staff/{id}/access", OperationID: "setStaffAccess", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/identity/staff/{id}/password", OperationID: "resetStaffPassword", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access", BodyLimit: 4096},
 	{Method: "DELETE", Pattern: "DELETE /api/v1/identity/staff/{id}/permissions", OperationID: "clearStaffPermissions", Permission: "identity.roles.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/identity/staff/{id}/permissions", OperationID: "getStaffPermissions", Permission: "identity.roles.manage", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/identity/staff/{id}/permissions", OperationID: "setStaffPermissions", Permission: "identity.roles.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
@@ -301,9 +307,12 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/identity/users", OperationID: "createStaff", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/identity/users/basic", OperationID: "listStaffBasic", Permission: "identity.roles.manage", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/identity/users/email-check", OperationID: "checkStaffEmail", Permission: "identity.users.manage", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/identity/users/username-check", OperationID: "checkStaffUsername", Permission: "identity.users.manage", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/identity/users/{id}/grants", OperationID: "replaceStaffGrants", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/users/{id}/lock", OperationID: "lockStaff", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/users/{id}/unlock", OperationID: "unlockStaff", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/identity/view-limits", OperationID: "getViewLimits", Permission: "identity.view_limits.manage", Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/identity/view-limits", OperationID: "putViewLimits", Permission: "identity.view_limits.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/aged-reservations", OperationID: "listAgedReservations", Permission: "inventory.aged.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/balances", OperationID: "listBalances", Permission: "inventory.balance.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/balances/counts", OperationID: "countBalances", Permission: "inventory.balance.read", Auth: "access"},
@@ -355,12 +364,16 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/live-sessions/{id}/pending-drafts", OperationID: "listPendingDrafts", Permission: "conversation.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/live-sessions/{id}/pending-drafts/remind", OperationID: "remindPendingDrafts", Permission: "live.operate", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/me", OperationID: "getMe", Authenticated: true, Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/me/account", OperationID: "getMyAccount", Authenticated: true, Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/me/account", OperationID: "updateMyAccount", Authenticated: true, Write: true, IdempotencyMode: "no-replay", IdempotencyReason: "Câu trả lời có tên đăng nhập, email, SĐT; không lưu vào khóa chống trùng", Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/me/password", OperationID: "changeMyPassword", Authenticated: true, Write: true, IdempotencyMode: "required", Auth: "access", BodyLimit: 4096},
 	{Method: "GET", Pattern: "GET /api/v1/me/reminders", OperationID: "listMyReminders", Permission: "conversation.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/messages/{id}/discard", OperationID: "discardMessage", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/messages/{id}/hide", OperationID: "hideComment", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/messages/{id}/resend", OperationID: "resendMessage", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/messages/{id}/revisions", OperationID: "listMessageRevisions", Permission: "conversation.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/messages/{id}/unhide", OperationID: "unhideComment", Permission: "conversation.reply", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/old-admin-units", OperationID: "listOldAdminUnits", Authenticated: true, Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/order-duplicate-check", OperationID: "checkOrderDuplicates", Permission: "order.create", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/order-duplicates", OperationID: "listOrderDuplicates", Permission: "order.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve", OperationID: "resolveOrderDuplicate", Permission: "order.duplicates.resolve", Write: true, IdempotencyMode: "required", Auth: "access"},
@@ -383,6 +396,7 @@ var Routes = []Route{
 	{Method: "PATCH", Pattern: "PATCH /api/v1/orders/{id}", OperationID: "updateOrder", Permission: "order.update", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/approve-discount", OperationID: "approveOrderDiscount", Permission: "order.discount.approve", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/cancel", OperationID: "cancelOrder", Permission: "order.cancel", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/claim", OperationID: "claimOrder", Permission: "order.update", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/confirm", OperationID: "confirmOrder", Permission: "order.confirm", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/delete", OperationID: "deleteOrder", Permission: "order.delete", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/{id}/notes", OperationID: "addOrderNote", Permission: "order.note", Write: true, IdempotencyMode: "required", Auth: "access"},

@@ -62,7 +62,7 @@ perf-test: ## Trần thời gian câu nhận việc ở 100.000 việc chờ (50
 # xuất 200.000 dòng dưới 60 s và bộ nhớ dưới 100 MB, chụp tồn một ngày dưới 10 s. Quy mô đủ cần máy rảnh (hàng triệu
 # dòng, vài GB); REPORT_PERF_SCALE=0.1 chạy 1/10 (số đo ghi kèm quy mô). Kết quả: các dòng "PERF" của -v.
 perf-reports: ## Đo báo cáo M6 trên dữ liệu gấp 10 lần (Task 243); REPORT_PERF_SCALE=0.1 chạy cỡ nhỏ
-	go test -tags perf -count=1 -timeout 120m -run '^TestReportsPerf$$' -v ./internal/modules/reporting/
+	go test -tags perf -count=1 -timeout 120m -run '^(TestReportsPerf|TestSalesReportsPerf)$$' -v ./internal/modules/reporting/
 
 # Tải báo cáo nặng giữa giờ bán (BC05): xem loadtest/README.md, mục "Bộ thử tải báo cáo M6".
 perf-reports-load: ## Thử tải BC05: tạo đơn 5/giây, thêm 4 người xem báo cáo kỳ 366 ngày (loadtest/reports_run.sh)
@@ -119,9 +119,10 @@ fuzz-xlsx: ## Fuzz xlsx.Read 60 s trên byte ngẫu nhiên: không panic, không
 
 # ---- Cổng kiểm (Task 3). `make ci` là lưới cuối; CI trên máy chủ git chạy đúng lệnh này.
 # Task 4 thêm sinh mã sqlc và sqlc vet; Task 6 thêm ogen, bảng route, oasdiff.
+# oasdiff đứng đầu: chạy vài giây, nhánh cũ hơn main thì đỏ ngay chứ không đợi hết test (27/12/2026).
 .PHONY: mutation ci-tools ci build vet lint test test-part vuln catalog catalog-check jscpd test-guard hook-test gitleaks gen gen-check sqlc-vet oasdiff console-deps console-check
 
-ci: build vet lint gen-check sqlc-vet test vuln oasdiff catalog-check jscpd test-guard hook-test gitleaks console-check ## Toàn bộ cổng kiểm phần đã có
+ci: oasdiff build vet lint gen-check sqlc-vet test vuln catalog-check jscpd test-guard hook-test gitleaks console-check ## Toàn bộ cổng kiểm phần đã có
 
 gen: console-deps ## Sinh lại mã từ nguồn: sqlc (queries/ -> internal/**/internal/store), ogen, bảng route và client màn hình (openapi/openapi.yaml -> console/src/api)
 	sqlc generate

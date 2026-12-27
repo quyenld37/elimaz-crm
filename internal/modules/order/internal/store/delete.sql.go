@@ -24,6 +24,7 @@ JOIN customer.customers_v AS r ON r.id = c.root_id
 LEFT JOIN customer.admin_units_v AS p ON p.code = o.ship_address ->> 'provinceCode'
 LEFT JOIN customer.admin_units_v AS w ON w.code = o.ship_address ->> 'wardCode'
 WHERE o.seller_id = $1 AND o.deleted_at IS NOT NULL
+  AND ord.order_visible(o.id)
   AND (NOT $2::boolean OR (o.deleted_at, o.id) < ($3::timestamptz, $4::uuid))
 ORDER BY o.deleted_at DESC, o.id DESC
 LIMIT $5

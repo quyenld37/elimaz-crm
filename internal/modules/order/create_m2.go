@@ -39,6 +39,8 @@ const (
 const (
 	OrderTypeShip     = "ship"
 	OrderTypeExchange = "exchange"
+	// OrderTypeCustomerReturn: đơn trả hàng sinh từ phiếu khách trả (ADR-52, return_order.go); không tạo bằng Create.
+	OrderTypeCustomerReturn = "customer_return"
 )
 
 // WarningPhoneBelongsToOtherCustomer là cảnh báo khi SĐT nhân viên đánh dấu là của khách đang thuộc nhóm khách khác (RefID là gốc
@@ -320,10 +322,12 @@ func cleanAddress(in ShipAddress) (*ShipAddress, error) {
 		Line:         logging.Address(strings.TrimSpace(string(in.Line))),
 		ProvinceCode: strings.TrimSpace(in.ProvinceCode),
 		WardCode:     strings.TrimSpace(in.WardCode),
+		OldWardCode:  strings.TrimSpace(in.OldWardCode),
 	}
 	if !validText(a.Name, maxNameRunes) || !validText(string(a.Line), maxLineRunes) ||
 		!phoneRe.MatchString(string(a.Phone)) || !optText(a.ProvinceCode, maxUnitCodeRunes) ||
-		!optText(a.WardCode, maxUnitCodeRunes) {
+		!optText(a.WardCode, maxUnitCodeRunes) || !optText(a.OldWardCode, maxUnitCodeRunes) ||
+		(a.OldWardCode != "" && (a.ProvinceCode == "" || a.WardCode == "")) {
 		return nil, ErrInvalidInput
 	}
 	return &a, nil
@@ -552,8 +556,8 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 		d.version = 2
 	}
 	if p.unitsComplete {
-		if _, err := customer.ValidateUnits(ctx, tx, p.addr.ProvinceCode, p.addr.WardCode); err != nil {
-			return drafted{}, fmt.Errorf("kiểm địa chỉ giao: %w", err)
+		if err := validateUnits(ctx, tx, *p.addr); err != nil {
+			return drafted{}, err
 		}
 		d.addrComplete = true
 	}

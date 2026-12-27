@@ -10,7 +10,8 @@ import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ApiError } from "../../app/errors";
+import { createStaff, resetStaffPassword, setStaffAccess, type StaffMember } from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import {
   ErrorBlock,
@@ -25,7 +26,6 @@ import {
   isConflict,
   useLeaveGuard,
 } from "../../shared/khung";
-import { createStaffAccount, resetStaffPassword, setStaffAccess, type StaffRow } from "./pendingApi";
 import { validatePassword } from "../../shared/passwordRules";
 import { STAFF_KEY, roleOptions, useStaffData, type StaffData } from "./staffData";
 import {
@@ -33,6 +33,7 @@ import {
   buildAccess,
   buildCreate,
   dropsOwn,
+  loginName,
   serverError,
   validateNew,
   type StaffDraft,
@@ -40,7 +41,7 @@ import {
 
 const TEXT_CONFLICT = "Người khác vừa sửa người này. Đã tải bản mới, xem lại rồi bấm Lưu.";
 
-const draftOf = (row: StaffRow | undefined): StaffDraft =>
+const draftOf = (row: StaffMember | undefined): StaffDraft =>
   row === undefined
     ? EMPTY_STAFF
     : { ...EMPTY_STAFF, roleKey: row.roleKey ?? "", warehouseIds: row.warehouseIds ?? [] };
@@ -48,7 +49,7 @@ const draftOf = (row: StaffRow | undefined): StaffDraft =>
 const sameAccess = (a: StaffDraft, b: StaffDraft) =>
   a.roleKey === b.roleKey && [...a.warehouseIds].sort().join() === [...b.warehouseIds].sort().join();
 
-export function StaffForm({ row, onClose }: { row: StaffRow | undefined; onClose: () => void }) {
+export function StaffForm({ row, onClose }: { row: StaffMember | undefined; onClose: () => void }) {
   const source = useStaffData();
   const qc = useQueryClient();
   const leave = useLeaveGuard(row === undefined ? "Nhân viên mới" : "Nhân viên");
@@ -59,9 +60,11 @@ export function StaffForm({ row, onClose }: { row: StaffRow | undefined; onClose
   const [confirming, setConfirming] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [sent, setSent] = useState<StaffDraft>();
-  const create = useWriteAction((key, body: ReturnType<typeof buildCreate>) => createStaffAccount(key, body));
+  const create = useWriteAction((key, body: ReturnType<typeof buildCreate>) =>
+    unwrap(createStaff({ body, headers: { "Idempotency-Key": key } })),
+  );
   const edit = useWriteAction((key, b: { id: string; body: ReturnType<typeof buildAccess> }) =>
-    setStaffAccess(key, b.id, b.body),
+    unwrap(setStaffAccess({ path: { id: b.id }, body: b.body, headers: { "Idempotency-Key": key } })),
   );
   const write = base === undefined ? create : edit;
   const busy = write.pending;
@@ -140,7 +143,7 @@ export function StaffForm({ row, onClose }: { row: StaffRow | undefined; onClose
       text={
         base === undefined
           ? "Người này đăng nhập bằng tên đăng nhập và mật khẩu"
-          : `${base.displayName} · ${base.username}`
+          : [base.displayName, loginName(base)].filter(Boolean).join(" · ")
       }
       busy={busy}
       onClose={close}
@@ -261,7 +264,9 @@ function Access({
   onChange: (patch: Partial<StaffDraft>) => void;
 }) {
   // Kho đã đóng chỉ hiện khi người này đang được gán, để còn bỏ được.
-  const warehouses = data.warehouses.filter((w) => w.status === "active" || draft.warehouseIds.includes(w.id));
+  // Không xem được kho mà người này đang có kho: lưu thì giữ nguyên, không nói câu "tất cả kho".
+  const kept = data.warehouses === null && draft.warehouseIds.length > 0;
+  const warehouses = (data.warehouses ?? []).filter((w) => w.status === "active" || draft.warehouseIds.includes(w.id));
   return (
     <>
       <Field className="gap-1.5" data-invalid={error !== undefined}>
@@ -291,6 +296,11 @@ function Access({
           Cửa hàng
         </FieldLegend>
         <div className="flex max-h-36 flex-col overflow-y-auto rounded-lg border border-input px-3 py-1">
+          {data.warehouses === null && (
+            <p className="py-2 text-foreground-mid">
+              Bạn chưa được cấp quyền xem danh sách kho{kept && ". Kho đã giao giữ nguyên"}
+            </p>
+          )}
           {warehouses.map((w) => (
             <Label key={w.id} className="min-h-9 shrink-0 font-normal">
               <Checkbox
@@ -307,7 +317,7 @@ function Access({
             </Label>
           ))}
         </div>
-        <FieldDescription className="text-xs">Không chọn kho nào: làm việc ở tất cả kho.</FieldDescription>
+        {!kept && <FieldDescription className="text-xs">Không chọn kho nào: làm việc ở tất cả kho.</FieldDescription>}
       </FieldSet>
       <Field className="gap-1.5">
         <FieldLabel htmlFor="nv-phong">
@@ -319,17 +329,22 @@ function Access({
   );
 }
 
-export function ResetPassword({ row, onClose }: { row: StaffRow; onClose: () => void }) {
+export function ResetPassword({ row, onClose }: { row: StaffMember; onClose: () => void }) {
   const [password, setPassword] = useState("");
   const [tried, setTried] = useState(false);
   const [sent, setSent] = useState("");
-  const write = useWriteAction((key, b: { id: string; password: string }) => resetStaffPassword(key, b.id, b.password));
+  const write = useWriteAction((key, b: { id: string; password: string }) =>
+    unwrap(
+      resetStaffPassword({ path: { id: b.id }, body: { password: b.password }, headers: { "Idempotency-Key": key } }),
+    ),
+  );
   const server = serverError(write.error);
   const error =
-    (tried ? validatePassword(password, row.username) : undefined) ?? (sent === password ? server?.text : undefined);
+    (tried ? validatePassword(password, row.username ?? "") : undefined) ??
+    (sent === password ? server?.text : undefined);
   const save = async () => {
     setTried(true);
-    if (validatePassword(password, row.username) !== undefined) return;
+    if (validatePassword(password, row.username ?? "") !== undefined) return;
     setSent(password);
     const r = await write.run({ id: row.id, password });
     if (!r.ok) {
@@ -344,7 +359,7 @@ export function ResetPassword({ row, onClose }: { row: StaffRow; onClose: () => 
       icon={KeyRound}
       tone="warning"
       title="Đặt lại mật khẩu"
-      text={`${row.displayName} · ${row.username}`}
+      text={[row.displayName, loginName(row)].filter(Boolean).join(" · ")}
       busy={write.pending}
       onClose={onClose}
     >

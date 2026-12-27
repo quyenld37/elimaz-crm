@@ -23,7 +23,8 @@ import (
 // tenant (RLS lọc như ứng dụng). Đơn không có dòng (tổng 0) để trigger tổng tiền đạt. M3 (Task M3-28): mọi đơn
 // confirmed, delivered, returned, cancel_requested có một vận đơn hiện hành của hãng fake_a hay fake_b (confirmed rải
 // trên creating, awaiting_pickup, shipping, delivery_failed), vận đơn delivered có bút toán phải thu rồi hãng đã thu.
-// PR BC-4: vận đơn tạo sau đơn một ngày; đơn delivered, returned có dòng lịch sử giao xong sau đơn ba ngày.
+// PR BC-4: vận đơn tạo sau đơn một ngày; đơn delivered, returned có dòng lịch sử giao xong sau đơn ba ngày. PR PQ-5: một
+// phần mười số đơn do explainCreator tạo.
 func listExplainSeed(a, b, seller uuid.UUID) testkit.Seed {
 	q := []string{
 		"SET ROLE crm_owner",
@@ -45,19 +46,20 @@ func listExplainSeed(a, b, seller uuid.UUID) testkit.Seed {
 				FROM generate_series(1, %d) AS g`, c.customers),
 			fmt.Sprintf(`INSERT INTO ord.orders (tenant_id, seller_id, code, customer_id, channel, idempotency_key, status,
 					pending_reason, packing_status, ship_address, subtotal, cod_amount, grand_total, warehouse_id,
-					ship_phone, ship_phone_reversed, created_at, confirmed_at)
+					ship_phone, ship_phone_reversed, created_at, confirmed_at, created_by)
 				SELECT current_setting('app.tenant_id')::uuid, '%[1]s', 'DH' || lpad((g + %[3]d)::text, 7, '0'),
 				       cs.ids[1 + g %% %[4]d], (ARRAY['manual','facebook','web'])[1 + g %% 3], gen_random_uuid(), st.s,
 				       CASE WHEN st.s = 'new' AND g %% 5 = 0 THEN 'awaiting_customer' ELSE '' END, 'none', '{}', 0, 0, 0,
 				       w.id, '+849' || lpad(g::text, 8, '0'), reverse('849' || lpad(g::text, 8, '0')),
 				       timestamptz '2026-01-01' + g * interval '1 minute',
-				       CASE WHEN st.s IN ('confirmed','delivered') THEN timestamptz '2026-01-01' END
+				       CASE WHEN st.s IN ('confirmed','delivered') THEN timestamptz '2026-01-01' END,
+				       CASE WHEN g %% 10 = 3 THEN '%[5]s'::uuid END
 				FROM generate_series(1, %[2]d) AS g
 				CROSS JOIN (SELECT array_agg(id ORDER BY id) AS ids FROM customer.customers) AS cs
 				CROSS JOIN (SELECT id FROM inventory.warehouses WHERE code = 'MAIN') AS w
 				CROSS JOIN LATERAL (SELECT (ARRAY['new','confirmed','confirmed','delivered','delivered','delivered',
 				       'cancelled','returned','cancel_requested','confirmed'])[1 + g %% 10] AS s) AS st`,
-				c.seller, c.orders, map[bool]int{true: 0, false: 5000000}[c.tenant == a], c.customers),
+				c.seller, c.orders, map[bool]int{true: 0, false: 5000000}[c.tenant == a], c.customers, explainCreator()),
 			fmt.Sprintf(`INSERT INTO fulfillment.carrier_accounts (tenant_id, seller_id, carrier_key, name, external_account_ref,
 					warehouse_id)
 				SELECT current_setting('app.tenant_id')::uuid, '%s', k, 'Hãng ' || k, 'explain:' || k, w.id
@@ -98,6 +100,14 @@ func listExplainSeed(a, b, seller uuid.UUID) testkit.Seed {
 			"cash.cod_transfers, cash.cod_ledger_entries")}
 }
 
+func explainCreator() uuid.UUID { return testkit.FixedUUID("order-list-explain/creator") }
+
+// limitedViews: giới hạn xem đơn theo người tạo, có và không có số ngày (PR PQ-5); lastDays là 7 ngày cuối của dữ liệu.
+func limitedViews() (all, lastDays queries.OrderView) {
+	by, since := explainCreator(), time.Date(2026, 5, 12, 17, 0, 0, 0, time.UTC)
+	return queries.OrderView{CreatedBy: &by}, queries.OrderView{CreatedBy: &by, Since: &since}
+}
+
 // listExplainFixture lấy database thử có dữ liệu của listExplainSeed (dựng một lần làm database mẫu) và kiểm số đơn
 // của A; trả pool crm_app, tenant A, người bán của A, một khách của A.
 func listExplainFixture(t *testing.T) (app *db.DB, a, seller, cust uuid.UUID) {
@@ -134,6 +144,7 @@ func TestOrderListPlans(t *testing.T) {
 	app, a, seller, cust := listExplainFixture(t)
 	mid := queries.OrderCursor{CreatedAt: time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), ID: uuid.Max}
 	variant := uuid.New()
+	own, ownDays := limitedViews()
 	cell := func(basis orderview.DateBasis, col orderview.ReportColumn) queries.OrderFilter {
 		return queries.OrderFilter{Report: &queries.OrderReport{
 			Columns: []orderview.ReportColumn{col}, Basis: basis,
@@ -168,6 +179,8 @@ func TestOrderListPlans(t *testing.T) {
 		{"ô báo cáo, ngày gửi hãng", cell(orderview.DateHandedOver, orderview.ReportShipping), queries.OrderCursor{}},
 		{"ô báo cáo, ngày giao", cell(orderview.DateDelivered, orderview.ReportDelivered), queries.OrderCursor{}},
 		{"lọc mã vận đơn không khớp", queries.WithTrackingShipments(queries.OrderFilter{}, "TR123", nil), queries.OrderCursor{}},
+		{"giới hạn đơn mình tạo", queries.OrderFilter{View: own}, queries.OrderCursor{}},
+		{"giới hạn đơn mình tạo 7 ngày", queries.OrderFilter{View: ownDays}, queries.OrderCursor{}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -265,6 +278,7 @@ type explainNode struct {
 func TestOrderCountPlans(t *testing.T) {
 	app, a, seller, _ := listExplainFixture(t)
 	variant := uuid.New()
+	_, ownDays := limitedViews()
 	from, to := time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 3, 8, 0, 0, 0, 0, time.UTC)
 	count := func(f queries.OrderFilter) (string, []any) {
 		f.SellerID = seller
@@ -285,6 +299,7 @@ func TestOrderCountPlans(t *testing.T) {
 		f    queries.OrderFilter
 	}{
 		{"đếm 7 ngày", queries.OrderFilter{CreatedFrom: &from, CreatedTo: &to}},
+		{"đếm 7 ngày, giới hạn đơn mình tạo", queries.OrderFilter{View: ownDays}},
 		{"đếm 7 ngày, kênh web", queries.OrderFilter{CreatedFrom: &from, CreatedTo: &to, Channels: []string{"web"}}},
 		{"đếm việc chờ (mới)", queries.OrderFilter{Statuses: []string{"new"}}},
 		{"đếm đuôi SĐT", queries.OrderFilter{Search: queries.OrderSearch{PhoneTail: "8765"}}},
@@ -300,6 +315,7 @@ func TestOrderCountPlans(t *testing.T) {
 		plan{"bán 30 ngày", queries.ProductSold30SQL, []any{seller, from, from.Add(queries.SoldWindow), []uuid.UUID{uuid.New()}}},
 		plan{"dòng sản phẩm của trang", queries.OrderLineRowsSQL, []any{seller, []uuid.UUID{uuid.New(), uuid.New()}, queries.MaxListLines}},
 		plan{"ảnh dòng chi tiết đơn", queries.OrderItemImagesSQL, []any{seller, uuid.New()}},
+		plan{"khối lượng dòng chi tiết đơn", queries.OrderItemWeightsSQL, []any{seller, uuid.New()}},
 	)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

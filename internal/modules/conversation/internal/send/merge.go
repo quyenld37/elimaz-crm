@@ -91,8 +91,8 @@ func (c sendCommand) begin(ctx context.Context, j queue.Job, raw json.RawMessage
 }
 
 // settleSent khóa hội thoại, tin m; đổi nhãn echo hỏi bù cùng mã ext (Task 157); xóa dòng own_echo_unmatched cùng
-// mã ext (echo không metadata tới trước) và chép mốc, đã nhận, đã xem, cảm xúc của nó; đặt tin sent kèm mã ngoài
-// (ext rỗng: giữ mã đã có); báo hiệu.
+// mã ext (echo không metadata tới trước) và chép mốc, đã nhận, đã xem, cảm xúc, link tệp tải thẳng của nó; đặt tin sent
+// kèm mã ngoài (ext rỗng: giữ mã đã có); báo hiệu.
 func (c sendCommand) settleSent(ctx context.Context, tx pgx.Tx, j queue.Job, m store.GetOutgoingMessageRow, ext string) error {
 	if _, err := lock(ctx, tx, m); err != nil {
 		return err
@@ -115,6 +115,7 @@ func (c sendCommand) settleSent(ctx context.Context, tx pgx.Tx, j queue.Job, m s
 		}
 		for _, e := range echoes { // tối đa một dòng (unique theo mã ngoài)
 			mark.SentAt, mark.DeliveredAt, mark.ReadAt, mark.Reactions = e.SentAt.UTC(), e.DeliveredAt, e.ReadAt, e.Reactions
+			mark.MediaUrl = echoLink(e.Attachments)
 		}
 	}
 	return c.markSent(ctx, tx, j, m, mark)
@@ -150,6 +151,9 @@ func settleParams(m store.GetOutgoingMessageRow, status string, auto bool, now t
 	case auto && (status == queue.StatusExpired || status == queue.StatusInDoubt):
 		set.SendStatus = pgtype.Text{String: statusDiscarded, Valid: true}
 		set.FailReason = pgtype.Text{String: reasonAutoDropped, Valid: true}
+		if m.Kind == kindPrivate && status == queue.StatusInDoubt {
+			set.FailReason.String = reasonAutoUnknown // khách có thể đã nhận: không cho nhắn riêng lần hai (LatestPrivateReply)
+		}
 	case status == queue.StatusDead:
 		set.SendStatus = pgtype.Text{String: statusFailed, Valid: true}
 		if !m.FailReason.Valid {
@@ -171,7 +175,7 @@ func settleParams(m store.GetOutgoingMessageRow, status string, auto bool, now t
 
 // settle là thân của OnTerminal; auto (lệnh command.fb.auto_send, command.fb.auto_reply_comment,
 // command.fb.auto_private_reply): expired, in_doubt → discarded với lý do
-// reasonAutoDropped (04 mục 5.3: tin tự động không rõ hay quá hạn thì bỏ, không hỏi nhân viên, không gửi lại).
+// reasonAutoDropped, tin riêng in_doubt thì reasonAutoUnknown (04 mục 5.3: tin tự động không rõ hay quá hạn thì bỏ, không hỏi nhân viên, không gửi lại).
 func (c sendCommand) settle(ctx context.Context, j queue.Job, status string, tx pgx.Tx, auto bool) error {
 	m, ok, err := target(ctx, tx, j)
 	if err != nil || !ok || m.SendStatus.String != statusQueued {

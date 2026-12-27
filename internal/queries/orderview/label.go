@@ -2,10 +2,18 @@ package orderview
 
 // Axes là ba trục của một đơn. Status là một trong 7 trạng thái đơn; PendingReason (”, awaiting_customer,
 // out_of_stock, discount_approval) chỉ có nghĩa ở draft, new; PackingStatus là none, picking, packed; ShipmentStatus là
-// trạng thái của vận đơn hiện hành, "" khi đơn chưa có vận đơn hiện hành.
+// trạng thái của vận đơn hiện hành, "" khi đơn chưa có vận đơn hiện hành. OrderType là loại đơn (ship, exchange,
+// customer_return; rỗng như ship): chỉ đơn trả hàng đổi nhãn (ADR-52).
 type Axes struct {
 	Status, PendingReason, PackingStatus, ShipmentStatus string
+	OrderType                                            string
 }
+
+// orderTypeReturn là loại đơn trả hàng (order.OrderTypeCustomerReturn).
+const orderTypeReturn = "customer_return"
+
+// IsReturnOrder báo đơn trả hàng (ADR-52): hàng đang từ khách về shop, không vận đơn, không đóng gói.
+func (a Axes) IsReturnOrder() bool { return a.OrderType == orderTypeReturn }
 
 // LabelKey là khóa của nhãn gộp (17 giá trị, Labels: 16 của M2 cộng sending của M3).
 type LabelKey string
@@ -51,6 +59,9 @@ func Label(a Axes) LabelKey {
 	case "new":
 		return newLabel(a.PendingReason)
 	case "confirmed":
+		if a.IsReturnOrder() { // hàng đang từ khách về, chưa tới kho
+			return LabelShipping
+		}
 		return confirmedLabel(a.PackingStatus, a.ShipmentStatus)
 	case "cancel_requested":
 		return LabelCancelRequested

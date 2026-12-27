@@ -173,3 +173,22 @@ func TestLoggerAddsTraceID(t *testing.T) {
 		t.Fatalf("ngoài span không được có trace_id: %v", second)
 	}
 }
+
+func TestPhone_Masked(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[logging.Phone]string{
+		"":              "",
+		"+84912345678":  "******5678",
+		"0912 345 678":  "******5678",
+		"12345678":      "******5678",
+		"1234567":       "******",
+		"0912 *** 781":  "******781",
+		"******5678":    "******5678",
+		"******":        "******",
+		"0912***345678": "******5678",
+	} {
+		if got := in.Masked(); got != want {
+			t.Errorf("che %q ra %q, muốn %q", string(in), got, want)
+		}
+	}
+}

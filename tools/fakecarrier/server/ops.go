@@ -234,7 +234,7 @@ func (*Server) locations(w http.ResponseWriter, r *http.Request) {
 		{Level: "province", Code: "79", Name: "TP Hồ Chí Minh"},
 		{Level: "ward", Code: "00004", Name: "Phường Ba Đình", Parent: "01"},
 		{Level: "ward", Code: "00070", Name: "Phường Hoàn Kiếm", Parent: "01"},
-		{Level: "ward", Code: "26734", Name: "Phường Sài Gòn", Parent: "79"},
+		{Level: "ward", Code: "26740", Name: "Phường Sài Gòn", Parent: "79"},
 	}
 	level, parent := r.URL.Query().Get("level"), r.URL.Query().Get("parent")
 	out := []location{}

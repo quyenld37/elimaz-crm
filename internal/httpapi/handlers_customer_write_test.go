@@ -37,7 +37,7 @@ type customerAPIEnv struct {
 func newCustomerAPIEnv(t *testing.T) *customerAPIEnv {
 	t.Helper()
 	e := &customerAPIEnv{t: t, staff: testkit.OpenStaff(t), keys: cfaccesstest.AccessKeyServer(t)}
-	// Danh mục mẫu mã T… (dữ liệu thật chưa nạp, chờ chủ shop OK): mã, cấp, tỉnh cha, tên, tên bỏ dấu.
+	// Danh mục mẫu mã T… (không trùng mã số của danh mục thật): mã, cấp, tỉnh cha, tên, tên bỏ dấu.
 	for _, u := range [][5]string{
 		{"T01", "province", "", "Thành phố Thử Một", "thanh pho thu mot"},
 		{"T02", "province", "", "Tỉnh Thử Hai", "tinh thu hai"},
@@ -52,8 +52,10 @@ func newCustomerAPIEnv(t *testing.T) *customerAPIEnv {
 		}
 	}
 	e.tenant, e.other = e.staff.Tenant(t, "A"), e.staff.Tenant(t, "B")
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerWriter, "active"), []string{"customer.read", "customer.detail", "customer.create", "customer.write"}, "all", "")
-	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerReader, "active"), []string{"customer.read", "customer.detail"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerWriter, "active"),
+		[]string{"customer.read", "customer.detail", "customer.create", "customer.write", "customer.phone.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, customerReader, "active"),
+		[]string{"customer.read", "customer.detail", "customer.phone.read"}, "all", "")
 	e.serve()
 	return e
 }

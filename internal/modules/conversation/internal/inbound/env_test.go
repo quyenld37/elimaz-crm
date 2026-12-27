@@ -101,6 +101,7 @@ type envOptions struct {
 	cdn   map[string][]byte
 	store files.FileStore
 	zalo  bool
+	posts map[string]channel.PostInfo
 }
 
 type envOption func(*envOptions)
@@ -131,6 +132,21 @@ func (c cdnChannel) Download(_ context.Context, rawURL string, maxBytes int64) (
 	return io.NopCloser(bytes.NewReader(b)), channel.DownloadInfo{
 		ContentType: http.DetectContentType(b), Size: int64(len(b)), SHA256: hex.EncodeToString(sum[:]),
 	}, nil
+}
+
+// linkChannel là kênh đọc được bài nhưng không cho tải tệp về CRM (như Pancake): không hiện thực AttachmentDownloader.
+type linkChannel struct {
+	channel.MessagingAdapter
+	posts map[string]channel.PostInfo
+}
+
+func (c linkChannel) FetchPost(_ context.Context, _ channel.ChannelAccount, _ channel.Credentials, id string) (channel.PostInfo, error) {
+	return c.posts[id], nil
+}
+
+// withLinkPosts: kênh giả đọc được bài từ bảng posts, chỉ có link ảnh (linkChannel); Page giả có token.
+func withLinkPosts(posts map[string]channel.PostInfo) envOption {
+	return func(o *envOptions) { o.posts = posts }
 }
 
 // withZalo: thêm tài khoản Zalo OA zaloOAExt, adapter và handler vào của nguồn zalo, ZALO_APP_ID = zaloAppID.
@@ -179,7 +195,11 @@ func newEnvWith(t *testing.T, fg *fakegraph.Server, opts ...envOption) *env {
 		fbAdapter, d.Files, e.files = cdnChannel{Channel: fb, files: o.cdn}, o.store, o.store
 	}
 	if fg != nil {
-		reg, err := channel.NewRegistry(fbAdapter, fk)
+		var fakeAdapter channel.MessagingAdapter = fk
+		if o.posts != nil {
+			fakeAdapter = linkChannel{MessagingAdapter: fk, posts: o.posts}
+		}
+		reg, err := channel.NewRegistry(fbAdapter, fakeAdapter)
 		// Khóa mã hóa token thử: 32 byte của secret32.
 		kr, kerr := fieldcrypt.ParseKeyring(logging.Secret("k1:" + base64.StdEncoding.EncodeToString([]byte(secret32))))
 		if err != nil || kerr != nil {
@@ -187,6 +207,11 @@ func newEnvWith(t *testing.T, fg *fakegraph.Server, opts ...envOption) *env {
 		}
 		d.Registry, d.Keys = reg, kr
 		staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+			if o.posts != nil {
+				if err := channel.StoreCredentials(t.Context(), tx, d.Keys, e.fakePage, logging.Secret(fgToken), "page_user"); err != nil {
+					return err //nolint:wrapcheck // test
+				}
+			}
 			return channel.StoreCredentials(t.Context(), tx, d.Keys, e.page1, logging.Secret(fgToken), "page_user")
 		})
 		e.runner = commands.NewRunner(staff.App, inbound.Parts(d).Commands)

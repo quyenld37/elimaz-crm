@@ -12,11 +12,11 @@ import {
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction, type WriteResult } from "../../app/idempotency";
-import { toParams } from "../shipping/parcelRules";
+import { toParams, type Params } from "../shipping/parcelRules";
 import { buildRows, isExpired, isPriced, quoteErrorText } from "../shipping/quoteRules";
 import { bulkReason } from "./listRules";
 import { sendAct } from "./orderActions";
-import { parcelForm, parcelOf, serviceProblem, sizeOf } from "./parcelDraft";
+import { parcelForm, parcelOf, serviceProblem, sizeOf, type ParcelSize } from "./parcelDraft";
 
 const POLL_MAX = 15;
 const POLL_MS = 1_000;
@@ -58,7 +58,7 @@ export function useShipSend(ids: readonly string[]) {
   const [results, setResults] = useState<ReadonlyMap<string, SendResult>>(new Map());
   const [sending, setSending] = useState(false);
   const act = useWriteAction(sendAct);
-  const quote = useWriteAction((key, b: { id: string; params: NonNullable<ReturnType<typeof toParams>> }) =>
+  const quote = useWriteAction((key, b: { id: string; params: Params & ParcelSize }) =>
     unwrap(requestShippingQuotes({ path: { id: b.id }, body: b.params, headers: { "Idempotency-Key": key } })),
   );
   const ship = useWriteAction((key, b: { id: string; body: CreateShipmentRequest }) =>
@@ -72,7 +72,7 @@ export function useShipSend(ids: readonly string[]) {
       const size = sizeOf(parcel);
       if (params === null || size === null)
         return { ok: false, reason: "Khối lượng, kích thước chưa đúng, mở đơn để sửa" };
-      const asked = await quote.run({ id, params });
+      const asked = await quote.run({ id, params: { ...params, ...size } });
       if (!asked.ok) return { ok: false, reason: errorMessage(asked.error) };
       let q: ShippingQuote | null = null;
       let why: string | undefined;

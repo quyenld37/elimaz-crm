@@ -142,7 +142,7 @@ export function DocForm({
   };
   const title = edit === undefined ? TEXT[direction].title : `Sửa phiếu ${edit.code}`;
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     queryFn: () => unwrap(listWarehouses()),
   });
   return (
@@ -248,6 +248,14 @@ function Editor({
   const { verb, party: partyLabel, done, note: noteHint } = TEXT[direction];
   const kind = direction === "in" ? "import" : "export";
   const showPrice = direction === "in" && can("catalog.cost.read");
+  // Khóa theo đúng phần máy chủ kiểm (documentPerms, editDenied). Phiếu nhà cung cấp cần khóa thêm phiếu; phiếu đã ghi
+  // sổ còn khóa riêng cho đổi loại, ghi chú, dòng, bỏ dòng.
+  const canSupplier = can(direction === "in" ? "inventory.receipt.create" : "inventory.supplier_return.create");
+  const canSwitch =
+    edit === undefined || (can("inventory.supplier_documents.update") && can("inventory.documents.update"));
+  const canParty = (p: StockDocumentParty) => p === initial.party || (canSwitch && (p === "other" || canSupplier));
+  const canNote = edit === undefined || can("inventory.documents.note");
+  const canLines = edit === undefined || can("inventory.move_lines.update");
 
   const [picked, setPicked] = useState(initial.warehouseId);
   // Chỉ một kho thì chọn sẵn.
@@ -506,7 +514,7 @@ function Editor({
                   </SelectTrigger>
                   <SelectContent>
                     {PARTIES.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
+                      <SelectItem key={p.id} value={p.id} disabled={!canParty(p.id)}>
                         {p.label}
                       </SelectItem>
                     ))}
@@ -550,7 +558,7 @@ function Editor({
               <VariantFinder
                 warehouseId={warehouseId}
                 verb={verb}
-                disabled={pending}
+                disabled={pending || !canLines}
                 invalid={linesError !== undefined}
                 autoFocus={!phone}
                 onVariant={addOne}
@@ -585,6 +593,11 @@ function Editor({
                   showPrice={showPrice}
                   showAvailable={direction === "out"}
                   disabled={pending}
+                  readOnly={!canLines}
+                  // Dòng vừa thêm chưa nằm trong sổ thì bỏ được.
+                  canRemove={(id) =>
+                    edit === undefined || can("inventory.move_lines.delete") || !base.some((b) => b.variantId === id)
+                  }
                   onChange={patchLine}
                   onRemove={(variantId) => {
                     touch();
@@ -611,7 +624,7 @@ function Editor({
                 id="phieu-ghi-chu"
                 placeholder={noteHint}
                 maxLength={NOTE_MAX}
-                disabled={locked}
+                disabled={locked || !canNote}
                 value={note}
                 onChange={(e) => {
                   touch();
@@ -627,7 +640,7 @@ function Editor({
                       variant="outline"
                       size="sm"
                       className="max-md:h-11"
-                      disabled={locked}
+                      disabled={locked || !canNote}
                       onClick={() => {
                         touch();
                         setNote((old) => addReason(old, r, NOTE_MAX));
@@ -681,9 +694,11 @@ function Editor({
       {finished !== null && (
         <Popup icon={Check} title={done} text={`Phiếu ${finished.code}`} onClose={onClose}>
           <div className="flex flex-col gap-2 p-5">
-            <Button className="h-11" onClick={() => void view(finished.code)}>
-              <ArrowRight /> Xem chi tiết phiếu
-            </Button>
+            {can("inventory.documents.read") && can("inventory.documents.detail") && (
+              <Button className="h-11" onClick={() => void view(finished.code)}>
+                <ArrowRight /> Xem chi tiết phiếu
+              </Button>
+            )}
             <Button
               variant="outline"
               className="h-11"

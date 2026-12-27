@@ -49,8 +49,8 @@ SET command_job_id = @command_job_id
 WHERE id = @id;
 
 -- name: GetOutgoingMessage :one
--- Tin của một lệnh gửi (không khóa): trạng thái, nội dung, ảnh, mốc bấm gửi.
-SELECT id, conversation_id, channel_account_id, client_ref, origin, body, attachments, quick_replies, send_status,
+-- Tin của một lệnh gửi (không khóa): loại, trạng thái, nội dung, ảnh, mốc bấm gửi.
+SELECT id, conversation_id, channel_account_id, client_ref, kind, origin, body, attachments, quick_replies, send_status,
        fail_reason, sent_at
 FROM conversation.messages
 WHERE id = @id;
@@ -73,16 +73,17 @@ WHERE id = @id
 
 -- name: DeleteUnmatchedEcho :many
 -- Echo của CRM không có metadata đã tới trước khi lệnh gửi ghi xong (Q23): xóa dòng own_echo_unmatched cùng mid,
--- trả mốc của kênh, đã nhận, đã xem, cảm xúc để chép sang tin của mình.
+-- trả mốc của kênh, đã nhận, đã xem, cảm xúc, đính kèm để chép sang tin của mình.
 DELETE FROM conversation.messages
 WHERE channel_account_id = @channel_account_id
   AND external_id = @external_id
   AND origin = 'own_echo_unmatched'
-RETURNING sent_at, delivered_at, read_at, reactions;
+RETURNING sent_at, delivered_at, read_at, reactions, attachments;
 
 -- name: MarkOwnMessageSent :execrows
 -- Kênh xác nhận đã gửi: tin chưa sent (chờ, kiểm tra, không rõ, quá hạn, bỏ — sự thật thắng) thành sent với mã ngoài
--- mid khi mid chưa thuộc dòng khác (giữ unique), mốc của kênh, đã nhận, đã xem, cảm xúc (giữ cái đã có).
+-- mid khi mid chưa thuộc dòng khác (giữ unique), mốc của kênh, đã nhận, đã xem, cảm xúc (giữ cái đã có); tin gửi bằng
+-- mã tệp nhận link media_url của bản sao (HC-5).
 UPDATE conversation.messages AS m
 SET send_status         = 'sent',
     external_id         = CASE
@@ -98,6 +99,13 @@ SET send_status         = 'sent',
     delivered_at        = coalesce(m.delivered_at, sqlc.narg(delivered_at)::timestamptz),
     read_at             = coalesce(m.read_at, sqlc.narg(read_at)::timestamptz),
     reactions           = coalesce(m.reactions, sqlc.narg(reactions)::jsonb),
+    attachments         = CASE
+                              WHEN sqlc.narg(media_url)::text IS NOT NULL
+                                  AND m.attachments #>> '{0,mediaId}' IS NOT NULL
+                                  THEN jsonb_set(m.attachments, '{0}', (m.attachments -> 0) ||
+                                                 jsonb_build_object('status', 'link', 'url', sqlc.narg(media_url)::text))
+                              ELSE m.attachments
+                          END,
     fail_reason         = NULL,
     fail_detail         = NULL,
     send_checking_since = NULL

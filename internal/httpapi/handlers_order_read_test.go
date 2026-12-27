@@ -378,6 +378,14 @@ func TestOrderAPI_ListLines(t *testing.T) {
 		t.Errorf("mã xã lạ: %v, mong có wardCode, không wardName, còn provinceName", a)
 	}
 
+	// getOrder (chi tiết đơn, phiếu in) trả cùng tên tỉnh, xã như dòng danh sách.
+	for id, ward := range map[any]any{o["id"]: "Phường Bến Thử", other["id"]: nil} {
+		d := mustOK(t, "getOrder", e.get(orderViewer, fmt.Sprintf("/api/v1/orders/%v", id)), http.StatusOK)
+		if a, _ := d["shipAddress"].(map[string]any); a["provinceName"] != "Thành phố Thử Một" || a["wardName"] != ward {
+			t.Errorf("getOrder: shipAddress %v, mong provinceName và wardName %v", a, ward)
+		}
+	}
+
 	byVariant := mustOK(t, "lọc variantId", e.get(orderViewer, fmt.Sprintf("/api/v1/orders?variantId=%s", v1)), http.StatusOK)
 	if codes := listCodes(t, byVariant); len(codes) != 1 || codes[0] != o["code"] {
 		t.Errorf("lọc variantId: %v, mong chỉ %v", codes, o["code"])

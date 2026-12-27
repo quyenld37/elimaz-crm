@@ -53,3 +53,9 @@ describe("tạo đơn khi SĐT bị che", () => {
     expect(safeCreate(typed, { phoneFrom: "o9" })).toEqual(typed);
   });
 });
+
+it("chọn dở địa chỉ cũ thì chặn lưu, kể cả đơn chưa cần đủ địa chỉ", () => {
+  const none = { wardCode: "", wardName: "", districtCode: "", districtName: "" };
+  const oldArea = { ...none, provinceCode: "01", provinceName: "Thành phố Hà Nội" };
+  expect(addressErrors({ ...addr, phone: "0900005678", oldArea }, false)).toEqual({ ward: "Chọn xã, phường" });
+});

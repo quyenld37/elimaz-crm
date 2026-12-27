@@ -93,11 +93,12 @@ ON CONFLICT ON CONSTRAINT cod_statement_lines_line_key DO NOTHING;
 -- name: ListStatementLines :many
 -- Dòng của bảng kê theo số dòng tăng dần, lọc tùy chọn theo kết quả khớp và theo chữ trong mã vận đơn (không phân biệt
 -- hoa thường, strpos nên không có ký tự mẫu); trang sau bắt đầu sau số dòng cuối. Kèm mã,
--- số đơn của vận đơn đã khớp (view công bố của fulfillment, ord; dòng chưa khớp vận đơn: NULL) cho cột "Đơn" của màn.
+-- số đơn của vận đơn đã khớp (view công bố của fulfillment, ord; dòng chưa khớp vận đơn, đơn ngoài giới hạn xem của
+-- người gọi: NULL) cho cột "Đơn" của màn. Dòng vẫn hiện đủ để khớp tổng tệp hãng gửi.
 SELECT l.*, o.id AS order_id, o.code AS order_code
 FROM cash.cod_statement_lines l
 LEFT JOIN fulfillment.shipments_v s ON s.id = l.shipment_id
-LEFT JOIN ord.orders_v o ON o.id = s.order_id
+LEFT JOIN ord.orders_v o ON o.id = s.order_id AND ord.order_visible(o.id)
 WHERE l.statement_id = @statement_id
   AND (sqlc.narg(match_status)::text IS NULL OR l.match_status = sqlc.narg(match_status)::text)
   AND (sqlc.narg(tracking)::text IS NULL OR strpos(upper(l.tracking_code), upper(sqlc.narg(tracking)::text)) > 0)

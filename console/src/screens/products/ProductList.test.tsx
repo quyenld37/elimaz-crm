@@ -4,7 +4,7 @@ import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { listProducts, type Me } from "../../api";
 import { ProductList } from "./ProductList";
-import { ok, renderAt } from "./productsTestkit";
+import { ok, renderAt, stubBrowser } from "./productsTestkit";
 
 vi.mock("../../api", async (original) => ({
   ...(await original()),
@@ -13,16 +13,7 @@ vi.mock("../../api", async (original) => ({
 }));
 
 beforeEach(() => {
-  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
-  vi.stubGlobal(
-    "ResizeObserver",
-    class {
-      observe = vi.fn();
-      unobserve = vi.fn();
-      disconnect = vi.fn();
-    },
-  );
-  Element.prototype.scrollTo = vi.fn();
+  stubBrowser();
   vi.mocked(listProducts).mockImplementation(() =>
     ok({
       total: 1,

@@ -1,9 +1,8 @@
-// Quy luật thuần của màn hội thoại: chính sách gửi → ô gõ khóa hay mở
-// kèm câu lý do và đồng hồ, trạng thái gửi → chữ và nút, khóa nhắn riêng (CH05), câu lý do
-// lỗi gửi. Không gọi
-// API, không đụng DOM.
-import type { ChatMessage, ConversationDetail, Grant, SendDenyReason } from "../../../api";
-import { VN_TIME_ZONE, shortTime } from "../../../app/time";
+// Quy luật thuần của màn hội thoại: trạng thái gửi → chữ và nút, khóa nhắn riêng (CH05), câu lý do lỗi gửi, gộp trang
+// tin, dải ngày và nhóm tin. Ô soạn khóa hay mở: composerRules.ts. Không gọi API, không đụng DOM.
+import type { ChatMessage, Grant, MessagePage, SendDenyReason } from "../../../api";
+import { VN_TIME_ZONE } from "../../../app/time";
+import type { Outgoing } from "./drafts";
 
 /** Có quyền perm ở phạm vi cả shop hoặc đúng Page pageId (máy chủ vẫn kiểm; thiếu → 404/403). */
 export function canOnPage(grants: readonly Grant[], perm: string, pageId: string): boolean {
@@ -14,18 +13,6 @@ export function canOnPage(grants: readonly Grant[], perm: string, pageId: string
 
 /** "1.234". */
 export const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-
-/** Thời gian còn lại tới untilMs: "N ngày M giờ", "N giờ M phút", "N phút"; hết → null. */
-export function remaining(untilMs: number, nowMs: number): string | null {
-  const min = Math.floor((untilMs - nowMs) / 60_000);
-  if (min < 1) return null;
-  const d = Math.floor(min / 1440);
-  const h = Math.floor((min % 1440) / 60);
-  const m = min % 60;
-  if (d > 0) return h > 0 ? `${String(d)} ngày ${String(h)} giờ` : `${String(d)} ngày`;
-  if (h > 0) return m > 0 ? `${String(h)} giờ ${String(m)} phút` : `${String(h)} giờ`;
-  return `${String(m)} phút`;
-}
 
 /** Câu (đậm) khi chính sách gửi của kênh không cho gửi, theo lý do (SendDenyReason). */
 export const DENY_TEXT: Readonly<Record<SendDenyReason, string>> = {
@@ -39,69 +26,6 @@ export const DENY_TEXT: Readonly<Record<SendDenyReason, string>> = {
 };
 
 export const isDenyReason = (v: unknown): v is SendDenyReason => typeof v === "string" && Object.hasOwn(DENY_TEXT, v);
-
-/** Câu giải thích thêm dưới câu đậm (nếu có). */
-const DENY_MORE: Partial<Record<SendDenyReason, string>> = {
-  window_closed: "Facebook không cho Page nhắn tiếp tới khi khách nhắn lại. Vẫn viết được ghi chú nội bộ.",
-  blocked_by_user: "Tin mới không tới được khách. Vẫn viết được ghi chú nội bộ.",
-  no_permission: "CRM chưa gửi được gì ra Facebook cho tới khi kết nối lại. Vẫn viết được ghi chú nội bộ.",
-};
-
-export const TEXT_NO_REPLY = "Bạn chưa được cấp quyền trả lời hội thoại ở Page này";
-
-/** Ô gõ theo chính sách gửi: khóa (kèm câu lý do) hay mở (kèm đồng hồ còn lại, chế độ Human Agent). */
-export type ComposerPolicy =
-  | { locked: true; title: string; more?: string; box: "box-soft" | "box-info"; oaManager?: boolean }
-  | { locked: false; humanAgent: boolean; clock: string | null; until?: string };
-
-/** Địa chỉ OA Manager: trả lời khách Zalo quá 7 ngày. */
-export const OA_MANAGER_URL = "https://oa.zalo.me";
-
-/** Câu khi khách Zalo chưa nhắn lại 7 ngày. */
-export const ZALO_CLOSED_TEXT = "Khách chưa nhắn lại 7 ngày nên Zalo không cho gửi từ CRM.";
-
-/** Dòng cửa sổ gửi của hội thoại Zalo: trong 48 giờ "Miễn phí thêm …" (theo freeUntil); 48
- * giờ–7 ngày "Quá 48 giờ: có tính phí · gửi được tới HH:mm DD/MM" (paid). null khi không phải Zalo, không cho gửi, hay
- * máy chủ không trả mốc. */
-export function zaloWindow(d: ConversationDetail, nowMs: number): { text: string; paid: boolean } | null {
-  const p = d.sendPolicy;
-  if (d.page.channel !== "zalo" || !p.allowed) return null;
-  if (p.freeUntil !== undefined) {
-    const min = Math.floor((Date.parse(p.freeUntil) - nowMs) / 60_000);
-    // Mockup ghi theo giờ ("Miễn phí thêm 47 giờ"); dưới 1 giờ ghi phút.
-    if (min >= 60) return { text: `Miễn phí thêm ${String(Math.floor(min / 60))} giờ`, paid: false };
-    if (min >= 1) return { text: `Miễn phí thêm ${String(min)} phút`, paid: false };
-  }
-  if (p.until === undefined) return null;
-  return { text: `Quá 48 giờ: có tính phí · gửi được tới ${shortTime(p.until)}`, paid: true };
-}
-
-export function composerPolicy(d: ConversationDetail, canReply: boolean, nowMs: number): ComposerPolicy {
-  if (!canReply) return { locked: true, title: TEXT_NO_REPLY, box: "box-soft" };
-  const p = d.sendPolicy;
-  if (d.page.sendMode === "read_only" || p.reason === "read_only")
-    return {
-      locked: true,
-      title: "Chỉ xem:",
-      more: "trả lời khách bằng công cụ đang dùng.",
-      box: "box-info",
-    };
-  if (!p.allowed && d.page.channel === "zalo" && (p.reason ?? "window_closed") === "window_closed") {
-    return { locked: true, title: ZALO_CLOSED_TEXT, box: "box-soft", oaManager: true };
-  }
-  if (!p.allowed) {
-    const reason = p.reason ?? "window_closed";
-    const more = DENY_MORE[reason];
-    return { locked: true, title: DENY_TEXT[reason], ...(more === undefined ? {} : { more }), box: "box-soft" };
-  }
-  const left = p.until === undefined ? null : remaining(Date.parse(p.until), nowMs);
-  return {
-    locked: false,
-    humanAgent: p.mode === "human_agent",
-    clock: left,
-    ...(p.until === undefined ? {} : { until: p.until }),
-  };
-}
 
 /** Mã lý do lỗi gửi (fail_reason) → câu tiếng Việt; chép từ internal/modules/conversation/internal/send/state.go. */
 const FAIL_TEXT: Readonly<Record<string, string>> = {
@@ -121,10 +45,19 @@ const FAIL_TEXT: Readonly<Record<string, string>> = {
   in_doubt: "Không rõ tin đã tới khách chưa",
   expired: "Quá hạn chờ (tin 3 phút, trả lời comment và nhắn riêng 5 phút) mà chưa gửi được",
   auto_dropped: "Tin tự động không gửi kịp hoặc không rõ đã tới khách, đã bỏ (không gửi lại)",
+  auto_unknown: "Không rõ tin riêng tự động đã tới khách chưa, không gửi lại: xem hộp thư của khách trước khi nhắn",
 };
 
 export function failText(code: string | undefined): string {
   return (code === undefined ? undefined : FAIL_TEXT[code]) ?? "Chưa gửi được tin";
+}
+
+/** Kênh từ chối tin ảnh, video: gửi lại đúng tệp đó cũng hỏng. */
+function rejectedFile(m: ChatMessage): string | null {
+  const type = m.attachments[0]?.type;
+  if (m.failReason !== "rejected" || (type !== "image" && type !== "video")) return null;
+  const name = type === "image" ? "ảnh" : "video";
+  return `Facebook không nhận ${name} này, thử ${name} khác`;
 }
 
 /** Lý do lỗi tạm: khách chắc chắn chưa nhận nên gửi lại an toàn. */
@@ -175,9 +108,9 @@ export function statusView(m: ChatMessage): StatusView | null {
       return {
         kind: "fix",
         title: "Lỗi:",
-        text: failText(m.failReason),
+        text: rejectedFile(m) ?? failText(m.failReason),
         resend: temp,
-        discard: temp,
+        discard: true,
         confirm: false,
       };
     }
@@ -186,7 +119,7 @@ export function statusView(m: ChatMessage): StatusView | null {
         kind: "line",
         tone: "muted",
         text: "Đã bỏ, không gửi",
-        ...(m.failReason === "auto_dropped" ? { note: failText(m.failReason) } : {}),
+        ...(m.failReason === "auto_dropped" || m.failReason === "auto_unknown" ? { note: failText(m.failReason) } : {}),
       };
   }
 }
@@ -224,6 +157,29 @@ export function mergeMessages(pages: readonly (readonly ChatMessage[])[]): ChatM
     const t = Date.parse(a.sentAt) - Date.parse(b.sentAt);
     return t !== 0 ? t : a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
+}
+
+/** Trang `p` với các tin `items` và con trỏ tin cũ hơn (undefined: đã hết tin cũ). */
+function withOlder(p: MessagePage, olderCursor: string | undefined, items: ChatMessage[]): MessagePage {
+  const next: MessagePage = { ...p, items };
+  delete next.olderCursor;
+  return olderCursor === undefined ? next : { ...next, olderCursor };
+}
+
+/**
+ * Trang tin mới nhất vừa tải, gộp vào phần đã xem của hội thoại: giữ các tin cũ đã bấm "Xem tin cũ hơn". Hai phần không
+ * chạm nhau (nhiều tin tới hơn một trang) thì bỏ phần cũ, để không thiếu tin ở giữa mà không ai biết.
+ */
+export function mergeLatest(seen: MessagePage | undefined, latest: MessagePage): MessagePage {
+  if (seen === undefined) return latest;
+  const first = latest.items[0];
+  if (first === undefined || !seen.items.some((m) => m.id === first.id)) return latest;
+  return withOlder(latest, seen.olderCursor, mergeMessages([seen.items, latest.items]));
+}
+
+/** Trang tin cũ hơn vừa tải, nối vào đầu phần đã xem. */
+export function prependOlder(seen: MessagePage, older: MessagePage): MessagePage {
+  return withOlder(seen, older.olderCursor, mergeMessages([older.items, seen.items]));
 }
 
 /** Lý do ẩn comment → đoạn đầu câu dưới chip "Đã ẩn trên Page". */
@@ -285,4 +241,20 @@ export function placeMessages(items: readonly ChatMessage[], nowMs: number): Pla
     out.push({ m, day, cont: day === null && same(prev), last: !same(next) || failed });
   });
   return out;
+}
+
+/** Giờ máy nhân viên và giờ máy chủ lệch nhau chừng này vẫn nhận ra cùng một tin. */
+const CLOCK_SLACK_MS = 5_000;
+
+/**
+ * Tin đang chờ còn phải vẽ. Máy chủ ghi tin rồi báo realtime trước khi trả lời lệnh gửi (mạng chậm thì cách vài giây):
+ * tin đó đã nằm trong danh sách, vẽ thêm bản đang chờ thì nhân viên tưởng gửi hai lần.
+ */
+export function unseenOutgoing(outgoing: readonly Outgoing[], items: readonly ChatMessage[]): readonly Outgoing[] {
+  return outgoing.filter(
+    (o) =>
+      o.phase !== "sending" ||
+      o.media !== undefined ||
+      !items.some((m) => m.direction === "out" && m.body === o.text && Date.parse(m.sentAt) >= o.at - CLOCK_SLACK_MS),
+  );
 }

@@ -292,7 +292,8 @@ func finishFile(ctx context.Context, tx pgx.Tx, rj runJob, fileName, purpose, ke
 // FileLink trả đường dẫn tải ký sẵn (hạn ttl, không quá hạn của lần chạy) tới tệp của lần chạy id họ f cho u, trong tx
 // ghi của bên gọi (ngữ cảnh tenant của u): luật xem của GetRun (không thấy → ErrRunNotFound); dạng json →
 // ErrBadParams; queued, running, failed → ErrRunNotReady; expired hay now ≥ expires_at, tệp đã xóa, hết hạn →
-// ErrRunExpired; họ sales, inventory cần report.export lúc tải → ErrExportForbidden. Mỗi lần gọi ghi một dòng audit
+// ErrRunExpired; họ sales, inventory cần report.export lúc tải → ErrExportForbidden; tệp danh sách khách đủ SĐT cần
+// customer.phone.read lúc tải → ErrForbidden (PQ-6). Mỗi lần gọi ghi một dòng audit
 // (report.file_downloaded hay customer.export_downloaded, người tải, entity_id = mã lần chạy) trước khi ký. Ký bằng
 // files.DownloadURL (kiểm tệp ready, chưa xóa, chưa hết hạn, đúng tenant), tên tải về là tên đã đăng ký lúc tạo tệp
 // (Def.FileName lúc chạy: tên theo "hôm nay" không đổi khi tải ngày sau).
@@ -314,6 +315,8 @@ func FileLink(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f Family, id 
 		return "", time.Time{}, fmt.Errorf("lần chạy %s không có tệp: %w", id, ErrRunExpired)
 	case f != FamilyCustomers && !identity.Can(u, permExport, nil):
 		return "", time.Time{}, fmt.Errorf("tải tệp %s: %w", id, ErrExportForbidden)
+	case phonesHidden(u, f, run.Params):
+		return "", time.Time{}, fmt.Errorf("tải tệp %s có SĐT khách: %w", id, ErrForbidden)
 	}
 	action := "report.file_downloaded"
 	if f == FamilyCustomers {

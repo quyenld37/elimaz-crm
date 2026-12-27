@@ -63,6 +63,7 @@ import { DeleteProduct } from "./DeleteProduct";
 import { DeletedProducts } from "./DeletedProducts";
 import { ProductDetail } from "./ProductDetail";
 import { ProductForm } from "./ProductForm";
+import { productRights } from "./productRights";
 import { DesktopTable, PhoneCard, type RowProps, type SortState } from "./ProductTable";
 
 const ALL = "all";
@@ -119,6 +120,10 @@ export function ProductList() {
   const navigate = useNavigate();
   const canStock = can("inventory.read");
   const canCost = can("catalog.cost.read");
+  const rights = productRights(can);
+  const deletedTab = f.deleted && rights.deleted;
+  // Bấm Mã sang tab Sản phẩm của màn Kho: route cần documents.read, tab cần move_lines.read.
+  const canMoves = can("inventory.documents.read") && can("inventory.move_lines.read");
   const phone = useIsMobile();
   const { narrow, tight } = useTableFit();
   const specs = useMemo(
@@ -136,7 +141,7 @@ export function ProductList() {
 
   const categories = useCategories();
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     enabled: canStock,
     queryFn: () => unwrap(listWarehouses()),
   });
@@ -159,7 +164,7 @@ export function ProductList() {
   const query: ProductQuery = { ...filter, limit: size, ...(cursor === undefined ? {} : { cursor }) };
   const list = useQuery({
     queryKey: queryKey(TOPICS.product, "rows", query),
-    enabled: loaded && !f.deleted,
+    enabled: loaded && !deletedTab,
     placeholderData: keepPreviousData,
     queryFn: () => listProductRows(query),
   });
@@ -193,15 +198,19 @@ export function ProductList() {
   };
 
   const row: RowProps = {
-    canManage: can("catalog.manage"),
     canStock,
-    onEdit: (id) => {
-      f.set({ sua: id });
-    },
-    onDelete: setDeleting,
-    onOpen: (id) => {
-      f.set({ xem: id, tab: "", con: "" });
-    },
+    canMoves,
+    onEdit: rights.edit
+      ? (id) => {
+          f.set({ sua: id });
+        }
+      : undefined,
+    onDelete: rights.remove ? setDeleting : undefined,
+    onOpen: rights.detail
+      ? (id) => {
+          f.set({ xem: id, tab: "", con: "" });
+        }
+      : undefined,
     // Màn Kho lọc sẵn đúng dòng đã bấm (plan san-pham.md, "bấm Mã").
     onMoves: (id, con) => {
       const query = new URLSearchParams({ tab: "san-pham", product: id, ...(con === "" ? {} : { variant: con }) });
@@ -241,7 +250,7 @@ export function ProductList() {
       <PageHeader
         title="Sản phẩm"
         actions={
-          can("catalog.manage") && (
+          rights.create && (
             <CreateMenu later="Nhập từ Excel sản phẩm Combo" menuClassName="w-72">
               <DropdownMenuItem
                 onSelect={() => {
@@ -279,7 +288,7 @@ export function ProductList() {
           }}
         />
       )}
-      {can("catalog.manage") && (f.adding || f.editing !== "") && (
+      {(f.adding ? rights.create : f.editing !== "" && rights.edit) && (
         <ProductForm
           key={`${f.editing}:${String(round)}`}
           {...(f.editing === "" ? {} : { id: f.editing })}
@@ -307,7 +316,7 @@ export function ProductList() {
       )}
       <Card className="min-h-0 flex-1 gap-0 py-0">
         <Tabs
-          value={f.deleted ? "deleted" : "list"}
+          value={deletedTab ? "deleted" : "list"}
           onValueChange={(v) => {
             f.set({ muc: v === "deleted" ? "da-xoa" : "" });
           }}
@@ -324,21 +333,22 @@ export function ProductList() {
               >
                 Sản phẩm
               </TabsTrigger>
-              <TabsTrigger
-                value="deleted"
-                className="flex-none px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong"
-              >
-                Đã xóa
-              </TabsTrigger>
+              {rights.deleted && (
+                <TabsTrigger
+                  value="deleted"
+                  className="flex-none px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong"
+                >
+                  Đã xóa
+                </TabsTrigger>
+              )}
               <TabsTrigger value="log" disabled className="flex-none gap-1.5 px-3">
                 Lịch sử sửa xóa <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
               </TabsTrigger>
             </TabsList>
           </div>
         </Tabs>
-        {f.deleted ? (
+        {deletedTab ? (
           <DeletedProducts
-            canManage={can("catalog.manage")}
             size={f.size}
             onSize={(v) => {
               f.set(sizeParam(v));
