@@ -28,7 +28,7 @@
 
 | PR | Việc | Màn nào chờ | Cổng |
 |---|---|---|---|
-| WS-1 | Bảng website, khóa gắn website, quyền | Việc 1, 7 | Chủ shop duyệt `website.md` bản 2 |
+| WS-1 | Bảng website, khóa gắn website, quyền | Việc 1, 7 | Không |
 | WS-2 | Banner, bộ phối, hãng giao, nhận đơn theo website | Việc 2 đến 5 | WS-1 |
 | WS-3 | Đơn ghi website | Không | WS-1 |
 | WS-4 | Cài đặt website | Việc 6 | WS-1 |

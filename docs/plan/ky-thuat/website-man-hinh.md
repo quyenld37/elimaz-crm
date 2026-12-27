@@ -7,7 +7,7 @@
 
 **Cách làm:** một thư mục `screens/website/` cho cả module; đường dẫn `/website`, `/website/:code/:block`. Mục nào hiện là do `blocks` của website, không viết riêng cho ELIMAZ. **Công nghệ:** React 19, TypeScript, shadcn, TanStack Query, vitest. **Spec:** `docs/plan/website.md`, `DESIGN.md`. **Làn:** A.
 
-**Cổng:** chủ shop duyệt `website.md` bản 2.
+**Cổng:** không, chủ shop đã duyệt `website.md` bản 2 ngày 27/12.
 
 ## Chỗ dễ sai, người soát xem kỹ
 

@@ -197,7 +197,7 @@ Plan: `website-man-hinh.md`, `website-may-chu.md`. Hai làn chạy song song.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Menu, danh sách website, khung | Sonnet | ⬜ Chưa |  | Chờ chủ shop duyệt `website.md` bản 2 |
+| Màn 1 | Menu, danh sách website, khung | Sonnet | ⬜ Chưa |  |  |
 | Màn 2 | Banner trang chủ | Opus | ⬜ Chưa |  |  |
 | Màn 3 | Bộ phối | Opus | ⬜ Chưa |  |  |
 | Màn 4 | Hãng giao | Sonnet | ⬜ Chưa |  |  |
@@ -205,7 +205,7 @@ Plan: `website-man-hinh.md`, `website-may-chu.md`. Hai làn chạy song song.
 | Màn 6 | Cài đặt website | Sonnet | ⬜ Chưa |  |  |
 | Màn 7 | Khóa kết nối | Opus | ⬜ Chưa |  |  |
 | Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| WS-1 | Bảng website, khóa gắn website, quyền | Opus | ⬜ Chưa |  | Chờ chủ shop duyệt `website.md` bản 2 |
+| WS-1 | Bảng website, khóa gắn website, quyền | Opus | ⬜ Chưa |  |  |
 | WS-2 | Banner, bộ phối, hãng giao, nhận đơn theo website | Opus | ⬜ Chưa |  |  |
 | WS-3 | Đơn ghi website | Opus | ⬜ Chưa |  |  |
 | WS-4 | Cài đặt website | Sonnet | ⬜ Chưa |  |  |

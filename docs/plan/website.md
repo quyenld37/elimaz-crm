@@ -1,6 +1,6 @@
 # Plan module Website
 
-Trạng thái: **bản 2, 27/12/2026, chờ chủ shop duyệt.** Thay bản 1 (viết cho một website, khóa hết). Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`. Plan kỹ thuật: `ky-thuat/website-man-hinh.md`, `ky-thuat/website-may-chu.md`.
+Trạng thái: **chủ shop đã duyệt bản 2 ngày 27/12/2026.** Thay bản 1 (viết cho một website, khóa hết). Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`. Plan kỹ thuật: `ky-thuat/website-man-hinh.md`, `ky-thuat/website-may-chu.md`.
 
 **Mục tiêu:** một nơi quản lý mọi website của shop. Mỗi website có các khối riêng, bật khối nào thì có khối đó. Đợt này chỉ có một website: ELIMAZ.
 

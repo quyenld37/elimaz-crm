@@ -24,7 +24,7 @@ Ngày 23/12/2026. Trang này chỉ đường: mỗi module một tệp, thứ t�
 | 10 (chủ shop 24/12: làm luôn) | CTV | `ctv.md` | Đã duyệt 24/12; luồng chính trước, chương trình vẫn Tắt | Duyệt CTV, hoa hồng, kỳ chi |
 | Khóa (chủ shop 24/12: khóa menu, chưa làm) | Sổ kế toán | `ke-toan.md` | Khóa, không dựng màn | Plan giữ để sau |
 | Khóa hết | Tiền COD | `tien-cod.md` | Đã duyệt 24/12 | Để sau |
-| 11 (chủ shop 27/12: mở khóa) | Website | `website.md` | Bản 2, chờ duyệt | Quản lý nhiều website; đợt này chỉ ELIMAZ: Banner, Bộ phối, Hãng giao, Nhận đơn, Cài đặt, Khóa kết nối |
+| 11 (chủ shop 27/12: mở khóa) | Website | `website.md` | Bản 2, đã duyệt 27/12 | Quản lý nhiều website; đợt này chỉ ELIMAZ: Banner, Bộ phối, Hãng giao, Nhận đơn, Cài đặt, Khóa kết nối |
 | Khóa hết | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Đã duyệt 24/12 | Hiện trên menu, khóa hết (chủ shop 23/12 tối) |
 | Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Đã duyệt 24/12 | Đưa từng màn về đúng chỗ |
 

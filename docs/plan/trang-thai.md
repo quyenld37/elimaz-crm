@@ -54,7 +54,7 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | 8 | Phân quyền | xong 24/12 | xong 25/12 (`ky-thuat/phan-quyen-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 9 | Hộp chat | xong 24/12 | xong 25/12 (`ky-thuat/hop-chat-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 10 | CTV | xong 24/12 | xong 25/12 (`ky-thuat/ctv-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 11 | Website | chờ chủ shop (bản 2, 27/12) | xong 27/12 (`ky-thuat/website-*.md`) | chưa | chưa | chưa | chưa | chưa |
+| 11 | Website | xong 27/12 (bản 2) | xong 27/12 (`ky-thuat/website-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | | Live, Sổ kế toán, Tiền COD, Kênh bán | | | khóa | | khóa | khóa | |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
@@ -98,4 +98,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 25/12/2026 · Đơn hàng · máy chủ PR 7 (sửa giá bán), PR 8 (địa chỉ mặc định), PR 10 (bán âm) đã gộp (PR #82, #84, #103) · reviewer từng nhánh ĐẠT, CI xanh. Test cần database chỉ chạy trên CI. Chưa nối màn hình; chưa có nhãn `unitPrice` ở lịch trình đơn. Chờ chủ shop quyết: tự gửi hàng (đang tắt mặc định) chưa nhận ra đơn gõ giá thấp.
 - 27/12/2026 · Khuyến mãi · **chủ shop chốt giao diện Coupon**; KM-3 và màn nối API đã gộp (PR #120, #145), CI xanh. `TestCouponFlow_ScreenToOrder` đi trọn luồng từ tạo mã tới doanh số. Còn bấm màn với máy chủ thật khi có bản dev; việc 6 đến 9 khóa.
 - 27/12/2026 · Khuyến mãi · nghiệm thu màn Coupon với máy chủ và PostgreSQL thật trên GitHub, đạt hết 27 bước ([lượt chạy 52109965838](https://github.com/quyenld37/elimaz-crm/actions/runs/52109965838)). Không phải sửa mã nào. Việc 6 đến 9 khóa.
-- 27/12/2026 · điều phối · Website · chủ shop mở khóa: quản lý nhiều website, làm ELIMAZ trước; viết lại `website.md` (bản 2) và plan kỹ thuật, 13 task · mới đối mã, chưa chạy thử. Chờ chủ shop duyệt bản 2.
+- 27/12/2026 · điều phối · Website · chủ shop mở khóa: quản lý nhiều website, làm ELIMAZ trước; viết lại `website.md` (bản 2) và plan kỹ thuật, 13 task · mới đối mã, chưa chạy thử. **Chủ shop duyệt bản 2.**
