@@ -1601,6 +1601,10 @@ type RequestAddressFeeEstimateRes interface {
 	requestAddressFeeEstimateRes()
 }
 
+type RequestDraftShippingQuotesRes interface {
+	requestDraftShippingQuotesRes()
+}
+
 type RequestShipmentReturnRes interface {
 	requestShipmentReturnRes()
 }

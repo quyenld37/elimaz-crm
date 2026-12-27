@@ -113,9 +113,10 @@ import { chipText } from "./labels";
 import { TEXT_CONFLICT, sendAct, failToast } from "./orderActions";
 import { OrderStatusBadge, orderHue } from "./orderBits";
 import { ORDER_TOPIC, reloadOrder, useItemStock, useOrderWarehouse, useSources } from "./orderData";
-import { EMPTY_PARCEL, keepParcel, parcelOf, sizeOf, type ParcelDraft } from "./parcelDraft";
+import { goodsValue } from "../shipping/parcelRules";
+import { EMPTY_PARCEL, badWeight, changedDraft, keepParcel, parcelOf, sizeOf, type ParcelDraft } from "./parcelDraft";
 import { ParcelFields, ShipFeeField } from "./ParcelFields";
-import { QuoteList } from "./QuoteList";
+import { DraftQuoteList, QuoteList } from "./QuoteList";
 import { DiscountInput, RemoveButton, Stepper, StockChip } from "./lineInputs";
 import { Block, CompactLine, FoldButton, countText } from "./compactBits";
 import { CompactExtras, CompactOrigin, CompactShipping } from "./compactBlocks";
@@ -292,7 +293,7 @@ export function OrderForm({
   const [printNote, setPrintNote] = useState(was?.printNote ?? draft?.carrierNote ?? order?.carrierNote ?? "");
   const [staffNote, setStaffNote] = useState(was?.staffNote ?? draft?.staffNote ?? "");
   const [parcel, setParcel] = useState<ParcelDraft>(
-    () => was?.parcel ?? (order === undefined ? EMPTY_PARCEL : parcelOf(order.id)),
+    () => was?.parcel ?? (order === undefined ? EMPTY_PARCEL : parcelOf(order)),
   );
   // Trạng thái lưu được theo quyền: xác nhận (và mở lại đơn) cần quyền xác nhận; chờ khách, hết hàng, đưa về Mới của đơn
   // có sẵn cần quyền hủy đơn.
@@ -450,6 +451,20 @@ export function OrderForm({
   if (errors.phone !== undefined && address.phone === "" && customer.kind === "existing" && !can("customer.phone.read"))
     errors.phone = "Gõ đủ số điện thoại của khách";
   const badSize = sizeOf(parcel) === null;
+  // Đơn chưa lưu: đủ món và nơi nhận thì hỏi giá SPX. Tiền thu hộ không tính phí ship khi phí đó đang lấy theo hãng, không
+  // thì giá về lại đổi câu hỏi và hỏi mãi.
+  const goods = money.totals === null ? 0 : goodsValue(money.totals);
+  const draftOrder =
+    order !== undefined || money.totals === null || known.length === 0 || address.wardCode === ""
+      ? null
+      : {
+          provinceCode: address.provinceCode,
+          wardCode: address.wardCode,
+          itemCount: known.reduce((n, l) => n + qtyOf(l), 0),
+          subtotal: money.totals.subtotal,
+          discountTotal: money.totals.discountTotal,
+          codAmount: goods + (follow ? 0 : money.shippingFee),
+        };
   const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
   const blocked =
     Object.keys(errors).length > 0 ||
@@ -459,7 +474,8 @@ export function OrderForm({
     couponCheck.isFetching ||
     waitFee ||
     badSize ||
-    badDeclared;
+    badDeclared ||
+    badWeight(parcel);
   const show = (k: AddressField) => (tried ? errors[k] : undefined);
 
   const variantIds = [...new Set(lines.map((l) => l.variantId))];
@@ -539,12 +555,15 @@ export function OrderForm({
 
   /** Lệnh chính: đơn đã lưu, hoặc lỗi. */
   const saveMain = async (): Promise<Created | { error: unknown }> => {
+    // Đã có vận đơn thì lựa chọn gửi hãng nằm ở vận đơn, không lưu nữa.
+    const shipping = order?.currentShipmentId === undefined ? changedDraft(parcel, order?.shippingDraft) : null;
     if (order === undefined) {
       const req = {
         ...buildRequest(state, target === "confirmed" ? "confirmed" : "new"),
         ...(careBy === "" ? {} : { careBy }),
         // Máy chủ chỉ nhận mã hội thoại khi đơn đúng khách của hội thoại đó.
         ...(initial?.customerId === undefined ? {} : { conversationId: initial.conversationId }),
+        ...(shipping === null ? {} : { shippingDraft: shipping }),
       };
       const body = safeCreate(req, { copiedFrom, phoneFrom: kept.orderId });
       const r = await create.run(body);
@@ -555,8 +574,11 @@ export function OrderForm({
     const patch = scope === undefined ? null : buildUpdate(state, order, scope);
     const care =
       scope?.careBy === true && careBy !== (order.careBy?.id ?? "") ? { careBy: careBy === "" ? null : careBy } : {};
-    if (patch === null && Object.keys(care).length === 0) return { order, changed: false };
-    const req = safeUpdate({ version: order.version ?? 0, ...patch, ...care }, order.shipAddress?.phone ?? "");
+    if (patch === null && Object.keys(care).length === 0 && shipping === null) return { order, changed: false };
+    const req = safeUpdate(
+      { version: order.version ?? 0, ...patch, ...care, ...(shipping === null ? {} : { shippingDraft: shipping }) },
+      order.shipAddress?.phone ?? "",
+    );
     const r = await act.run({ kind: "update", id: order.id, req });
     if (r.ok) return { order: r.data, changed: false };
     failToast(`Chưa lưu được đơn ${order.code}`, r.error);
@@ -600,7 +622,7 @@ export function OrderForm({
     const main = await saveMain();
     if ("error" in main) return main.error;
     let saved = main.order;
-    keepParcel(saved.id, parcel);
+    keepParcel({ ...saved, shippingDraft: order?.shippingDraft }, parcel);
     const problems: string[] = main.changed
       ? ["Đơn này đã lưu từ lần bấm trước. Phần sửa sau đó chưa vào đơn, mở đơn để sửa."]
       : [];
@@ -989,7 +1011,7 @@ export function OrderForm({
                     disabled={scope !== undefined && !scope.shipping}
                     follow={follow}
                     noFollow={!can(PERM.shipmentQuote)}
-                    followHint={follow || carrierFee !== null ? null : "Tích được khi đơn đã có phí SPX."}
+                    followHint={follow || carrierFee !== null ? null : "Tích được khi đã có phí SPX."}
                     hint={feeHint}
                     onChange={changeFee}
                     onFollow={edit((on: boolean) => {
@@ -1003,7 +1025,21 @@ export function OrderForm({
                   <FieldError data-bad="true">Kích thước: điền đủ dài, rộng, cao bằng số, hoặc bỏ trống.</FieldError>
                 )}
                 {!can(PERM.shipmentQuote) ? null : order === undefined ? (
-                  <p className="text-muted-foreground">Bảng giá SPX hiện ngay sau khi lưu đơn.</p>
+                  draftOrder === null ? (
+                    <p className="text-muted-foreground">Nhập món hàng, tỉnh và phường xã để xem giá SPX.</p>
+                  ) : (
+                    <>
+                      <Separator />
+                      <DraftQuoteList
+                        order={draftOrder}
+                        parcel={parcel}
+                        onPick={edit((pick: string) => {
+                          setParcel((p) => ({ ...p, pick }));
+                        })}
+                        onFee={setCarrierFee}
+                      />
+                    </>
+                  )
                 ) : order.currentShipmentId === undefined && order.label !== "cancelled" ? (
                   <>
                     <Separator />

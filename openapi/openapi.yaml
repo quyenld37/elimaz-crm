@@ -6406,6 +6406,29 @@ paths:
                 $ref: "#/components/schemas/ShippingQuoteList"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/shipping-quotes:
+    post:
+      operationId: requestDraftShippingQuotes
+      summary: 'Báo phí các hãng cho đơn đang nhập, chưa lưu; hỏi hãng ngay trong yêu cầu, không ghi gì (Đơn hàng PR 11)'
+      description: 'Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí 0.'
+      x-permission: fulfillment.quote
+      x-idempotency: exempt
+      x-idempotency-reason: "Chỉ hỏi giá ở hãng từ thân yêu cầu, không ghi dữ liệu"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DraftShippingQuotesRequest"
+      responses:
+        "200":
+          description: requestDraftShippingQuotes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShippingQuoteList"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/shipping-accounts:
     get:
       operationId: listOrderShippingAccounts
@@ -15529,6 +15552,8 @@ components:
               unitPrice:
                 $ref: "#/components/schemas/Money"
                 description: Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn chốt live gửi → 400
+        shippingDraft:
+          $ref: "#/components/schemas/OrderShippingDraft"
         shipAddress:
           $ref: "#/components/schemas/ShipAddressInput"
         shippingFee:
@@ -15709,6 +15734,10 @@ components:
           $ref: "#/components/schemas/Address"
         addressComplete:
           type: boolean
+        shippingDraft:
+          allOf:
+            - $ref: "#/components/schemas/OrderShippingDraft"
+          description: Lựa chọn gửi hãng đã nhập ở đơn; chỉ getOrder trả, vắng là chưa nhập (Đơn hàng PR 11)
         suggestedAddress:
           $ref: "#/components/schemas/Address"
           description: >-
@@ -15898,6 +15927,15 @@ components:
         trackingCode:
           type: string
           description: Mã của hãng; chưa có khi vận đơn còn creating
+        sortCode:
+          type: string
+          description: Mã chia in ô lớn của phiếu gửi; vắng khi hãng chưa cho
+        zoneCode:
+          type: string
+          description: Mã khu vực, ô cạnh mã chia; vắng khi hãng chưa cho
+        returnSortCode:
+          type: string
+          description: Mã chia khi hoàn hàng, ô dưới mã QR; vắng khi hãng chưa cho
         status:
           $ref: "#/components/schemas/ShipmentStatus"
         codAmount:
@@ -21239,6 +21277,8 @@ components:
           description: Chuỗi rỗng = bỏ mã
         shippingFee:
           $ref: "#/components/schemas/Money"
+        shippingDraft:
+          $ref: "#/components/schemas/OrderShippingDraft"
         shipAddress:
           $ref: "#/components/schemas/ShipAddressInput"
         carrierNote:
@@ -23008,6 +23048,93 @@ components:
             $ref: "#/components/schemas/UnmappedLocation"
         nextCursor:
           type: string
+    DraftShippingQuotesRequest:
+      type: object
+      additionalProperties: false
+      required: [provinceCode, wardCode, codAmount]
+      properties:
+        warehouseId:
+          type: string
+          format: uuid
+          description: Bỏ trống → kho chính. Cần fulfillment.quote ở kho này, thiếu → 403
+        provinceCode:
+          type: string
+          pattern: '^[0-9A-Za-z]{1,10}$'
+          description: Mã tỉnh của CRM
+        wardCode:
+          type: string
+          pattern: '^[0-9A-Za-z]{1,10}$'
+          description: Mã xã/phường của CRM
+        itemCount:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+          description: Tổng số món; bỏ trống weightGrams thì cân = cân mặc định mỗi món × số này
+        weightGrams:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+        lengthCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        widthCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        heightCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        codAmount:
+          $ref: "#/components/schemas/Money"
+        declaredValue:
+          $ref: "#/components/schemas/Money"
+        options:
+          $ref: "#/components/schemas/CarrierOptions"
+    OrderShippingDraft:
+      type: object
+      additionalProperties: false
+      description: Lựa chọn gửi hãng đã nhập ở đơn; trường vắng là chưa nhập (dùng mặc định). Gửi lên là thay cả bộ.
+      required: [partialDelivery]
+      properties:
+        carrierAccountId:
+          type: string
+          format: uuid
+        service:
+          type: string
+          maxLength: 64
+        weightGrams:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+        lengthCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        widthCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        heightCm:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000
+        declaredValue:
+          $ref: "#/components/schemas/Money"
+        feeOnRefuse:
+          $ref: "#/components/schemas/Money"
+        partialDelivery:
+          type: boolean
     RequestShippingQuotesRequest:
       type: object
       additionalProperties: false

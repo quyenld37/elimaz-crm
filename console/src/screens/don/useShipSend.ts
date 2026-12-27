@@ -66,8 +66,8 @@ export function useShipSend(ids: readonly string[]) {
   );
   const priceOne = useEffectEvent(async (id: string, live: () => boolean): Promise<Price> => {
     try {
-      const parcel = parcelOf(id);
       const order = await unwrap(getOrder({ path: { id } }));
+      const parcel = parcelOf(order);
       const params = toParams(parcelForm(order, parcel));
       const size = sizeOf(parcel);
       if (params === null || size === null)
