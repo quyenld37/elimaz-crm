@@ -36,16 +36,16 @@ Tên hàm, bảng, view thật của mốc trước: `docs/khoi-dong/doi-chieu-g
    ▼
  Cloudflare (TLS, Cf-Connecting-Ip; KHÔNG Access) ══ Tunnel, máy không mở cổng ══▶ crm-api                     (B1)
    │
-   ├─ POST /api/v1/auth/login: Origin ─ chỗ theo IP (20/10 phút) ─ chỗ băm (≤ 4) ─ tenant_routes(staff_username)
-   │      ─ tính trước một lần thử (5/15 phút) ─ argon2id ─ phiên + cookie __Host-crm_session                (B2, B3)
-   ├─ mọi route nhân viên: cookie ─ sessionAuth ─ guard ─ chống trùng ─ handler; SSE kiểm lại 10 giây          (B4)
-   └─ /api/v1/web/* : khóa dịch vụ, không đọc cookie (phải chặn ở crm., chỉ mở ở web-api.)                     (B1)
+   ├─ POST /api/v1/auth/login: Origin ─ máy quen? ─ chỗ theo IP (20/10 phút) ─ chỗ băm (≤ 4) ─ tenant_routes(staff_username)
+   │      ─ tính trước một lần thử (5/15 phút) ─ argon2id ─ phiên + cookie __Host-crm_session, __Host-crm_device  (B2, B3)
+   ├─ mọi route nhân viên: cookie ─ HMAC (chưa chạm database) ─ sessionAuth ─ guard ─ chống trùng ─ handler; SSE kiểm lại 10 giây          (B4)
+   └─ /api/v1/web/* : khóa dịch vụ, không đọc cookie (chặn ở crm.; web-api. chỉ cho đường này)                (B1)
                                                                │
                                                                ▼
                                                       PostgreSQL: identity.user_credentials (argon2id),
-                                                      user_sessions (sha256 mã phiên), login_attempts (chỉ ghi thêm)
+                                                      user_sessions, user_devices (sha256), login_attempts (chỉ ghi thêm)
 
- (B5) Quản lý ──▶ đặt lại mật khẩu, khóa tài khoản ──▶ đóng mọi phiên     Máy chủ ──▶ crm identity set-password
+ (B5) Quản lý ──▶ đặt lại mật khẩu, khóa tài khoản ──▶ đóng mọi phiên, xóa máy quen     Máy chủ ──▶ crm identity set-password
 
  (B6) Nhân viên kho ──▶ createUpload (mục đích inventory_count_import | order_fallback_import, ≤ 5 MiB, .xlsx)
          ──▶ kho tệp riêng tư (bucket private) ──▶ worker FileStore.Open + xlsx.Read (giới hạn M1)
@@ -62,7 +62,8 @@ Tên hàm, bảng, view thật của mốc trước: `docs/khoi-dong/doi-chieu-g
 
 **Dữ liệu nhạy cảm mới:**
 
-- Mật khẩu (chỉ dạng băm argon2id), mã phiên (chỉ `sha256` trong database; tới trình duyệt chỉ qua `Set-Cookie`).
+- Mật khẩu (chỉ dạng băm argon2id), mã phiên (chỉ `sha256` trong database; tới trình duyệt chỉ qua `Set-Cookie`). Mã máy quen: như mã phiên.
+- Khóa HMAC của cookie (`SESSION_KEYS`): chỉ ở biến môi trường của `api`; lộ thì mất lớp chặn cookie rác, không vào được CRM.
 - Tên đăng nhập: không bí mật nhưng biết nó là dò và chặn được người đó (B3); không ghi log.
 - Tệp đơn dự phòng: tên, SĐT, địa chỉ người nhận (dữ liệu cá nhân).
 - Sản phẩm chưa mở bán (bí mật kinh doanh tới đêm mở).
@@ -76,6 +77,7 @@ Cột "Việc" ghi PR làm; test in tên là phải viết (chưa có), test đ�
 |---|---|---|---|---|
 | S | Lộ một mật khẩu là vào được: không còn bước hai | **Nhận** (chủ shop 24/12): giảm bằng B2, B3, cảnh báo, đóng phiên từ xa; bước hai làm đợt sau | PQ-7, PQ-8 | — rủi ro chấp nhận |
 | S | Gửi thẻ Access giả hay cũ ở chế độ `password`, cookie ở chế độ `access` | Mỗi chế độ một cách nhận, chọn lúc dựng máy chủ; loại kia bị bỏ qua | PQ-7 | `TestAuthMode_OnlyOne`, `TestAccessMode_LoginRoutesNotFound` |
+| E | Gọi `login` và route nhân viên qua `web-api.` để vòng qua các lớp ở `crm.`. `Origin` không chặn được: `curl` tự đặt được | `web-api.` chỉ cho đi `/api/v1/web/*`, đường khác 404 ở Cloudflare, **bắt buộc trước khi** gỡ Access; tường lửa theo IP là lớp thêm | PQ-8 | bước RUNBOOK, thử từ ngoài |
 | S | Giả `Cf-Connecting-Ip` để né giới hạn theo IP | Máy chỉ nhận kết nối qua Tunnel, không mở cổng; không đọc `X-Forwarded-For`; thiếu header ở staging, production thì mọi yêu cầu chung một chỗ đếm | PQ-7 | `TestProdCompose_OnlyCloudflareIngress` (có), `TestClientIP_MissingInProduction` |
 | E | Gỡ Access làm `/api/v1/web/*` gọi được từ internet qua `crm.`, vòng qua tường lửa của `web-api.` | Vẫn cần khóa dịch vụ (băm, thu hồi được, giới hạn IP theo khóa); chặn đường này ở `crm.` **trước khi** gỡ | PQ-8 | bước RUNBOOK, thử từ ngoài |
 | I | Gỡ Access nhầm cả Jaeger, công cụ vận hành | Chỉ gỡ ở `crm.` | PQ-8 | bước RUNBOOK, thử từ ngoài |
@@ -86,7 +88,7 @@ Cột "Việc" ghi PR làm; test in tên là phải viết (chưa có), test đ�
 
 | STRIDE | Mối đe dọa | Cách xử lý | Việc | Test |
 |---|---|---|---|---|
-| S | Mật khẩu đoán được | 12–128 ký tự sau NFC, chặn 10.000 mật khẩu phổ biến dài từ 12 ký tự (nhúng, không gọi dịch vụ ngoài), không chứa tên đăng nhập | PQ-7 | `TestPassword_Policy` |
+| S | Mật khẩu đoán được | 12–128 ký tự sau NFC, chặn mật khẩu phổ biến (danh sách nhúng hoặc luật trong mã, ADR-53 điểm C; không gọi dịch vụ ngoài), không chứa tên đăng nhập | PQ-7 | `TestPassword_Policy` |
 | I | Mật khẩu lộ khi database hay bản sao lưu bị đọc | argon2id `m = 19 MiB, t = 2, p = 1`, muối 16 byte, chuỗi PHC; so bằng `subtle.ConstantTimeCompare`; thông số cũ → băm lại lần đăng nhập đúng kế tiếp | PQ-7 | `TestPassword_Policy`, test thuần của chuỗi PHC |
 | D | Chuỗi băm hỏng trong database làm thư viện panic hay xin nhiều bộ nhớ | Kiểm khoảng `m`, `t`, `p`, độ dài trước khi băm; sai thì coi như chưa có mật khẩu | PQ-7 | test thuần của chuỗi PHC |
 | S | Lấy được phiên rồi đổi mật khẩu để chiếm tài khoản | Đổi phải có mật khẩu cũ; đoán sai tính vào giới hạn; đổi xong đóng các phiên khác | PQ-8 | `TestChangePassword_KeepsCurrent` |
@@ -98,12 +100,15 @@ Cột "Việc" ghi PR làm; test in tên là phải viết (chưa có), test đ�
 |---|---|---|---|---|
 | S | Dò mật khẩu một tài khoản | 5 lần sai trong 15 phút → khóa 15 phút; lần gõ lúc đang khóa không kéo dài khóa | PQ-7 | `TestLogin_LockAfterFive` |
 | S | Gửi hàng trăm yêu cầu cùng lúc để vượt ngưỡng trước khi lần sai đầu được ghi | Tính trước một lần thử bằng một câu `UPDATE … RETURNING` có điều kiện rồi mới băm: tối đa 5 mật khẩu được xét; xóa đếm chỉ khi khóa chưa bị ai đổi | PQ-7 | `TestLogin_ParallelEvaluatesFive` |
-| S | Dò nhiều tài khoản từ một máy (rải mật khẩu) | 20 lần sai mỗi IP trong 10 phút → 429; giữ chỗ trước nên gửi song song không lọt; IPv6 theo /64; kiểm trước khi chạm database | PQ-7 | `TestLogin_IPLimit` |
+| S | Dò nhiều tài khoản từ một máy (rải mật khẩu) | 20 lần sai mỗi IP trong 10 phút → 429; giữ chỗ trước nên gửi song song không lọt; IPv6 theo /64 (20) và /48 (100); `::ffff:` về IPv4; đầy bảng đếm thì giữ số cũ, địa chỉ mới đi tiếp, cảnh báo gấp | PQ-7 | `TestLogin_IPLimit`, `TestLogin_IPv6Tiers`, `TestLogin_IPTableFull` |
+| S | Gửi mật khẩu rồi ngắt kết nối để không bị tính lần sai | Từ khi có chỗ băm, việc chạy tới hết; ngắt không trả lại lần thử | PQ-7 | `TestLogin_DisconnectStillCounts` |
+| S | Lấy được cookie máy quen | Không thay mật khẩu; bộ đếm riêng 5 lần/15 phút; đặt lại mật khẩu, khóa tài khoản thì xóa; tối đa 10 máy, 90 ngày | PQ-7, PQ-8 | `TestDevice_OwnLock`, `TestDevice_NotOwner`, `TestDevice_MaxTen` |
 | S | Rải mật khẩu từ rất nhiều IP | Khóa theo tài khoản vẫn đúng; ≥ 3 tài khoản bị khóa hay ≥ 50 lần sai trong 10 phút → cảnh báo gấp; giới hạn tần suất của Cloudflare | PQ-7, PQ-8 | test luật cảnh báo |
 | I | Dò tên có thật qua câu trả lời | Tên lạ, sai dạng, sai mật khẩu, đang khóa, chưa có mật khẩu, bị quản lý khóa: cùng mã, thân, header; hợp đồng không khai độ dài hai ô | PQ-7 | `TestLogin_SameAnswer` |
-| I | Dò tên có thật qua **thời gian** | Mọi ca băm đúng một lần; thất bại chỉ trả ở bội số của 500 ms nên số câu database khác nhau không lộ | PQ-7 | `TestLogin_SameAnswer`, `TestLogin_FailureFloor` |
-| D | Cố tình gõ sai để khóa người khác | Người đang có phiên không bị ảnh hưởng; cảnh báo; lệnh `set-password` xóa khóa. **Phần còn lại là rủi ro nhận**, nặng hơn bản cũ vì không còn đường Access; đề xuất "máy quen" ở ADR-53 điểm A | PQ-7 | `TestLogin_LockAfterFive` — rủi ro chấp nhận |
-| D | Dồn đăng nhập làm hết bộ nhớ, CPU | ≤ 4 lần băm cùng lúc (76 MiB); chờ quá 2 giây → 503, không tính lần sai; băm ngoài transaction; giới hạn IP đứng trước | PQ-7 | `TestLogin_HashBusy` |
+| I | Dò tên có thật qua **thời gian** | Mọi ca băm đúng một lần; thất bại chỉ trả ở bội số của 500 ms, tính từ lúc đã đọc xong thân và có chỗ băm (hai khoảng chờ người ngoài điều khiển được) | PQ-7 | `TestLogin_SameAnswer`, `TestLogin_FailureFloor` |
+| I | Dò tên bằng cách làm nghẽn khóa dòng: chỉ tên có thật mới ra 503 hay chậm hẳn | Lỗi sau khi tra tên trả như thất bại thường; chờ khóa tối đa 100 ms, không chạy lại; tên lạ cũng mở một transaction | PQ-7 | `TestLogin_LockTimeoutLooksFailed` |
+| D | Cố tình gõ sai để khóa người khác (một IP giữ khóa được khoảng 6 người) | Máy quen có bộ đếm riêng, không bị khóa chung và giới hạn IP chặn; người đang có phiên không bị; cảnh báo; lệnh `set-password` xóa khóa. **Còn hở, nhận:** máy mới, máy mất cookie, người vừa bị đặt lại mật khẩu | PQ-7 | `TestDevice_BypassesSharedLock`, `TestDevice_KeptAfterLogout` |
+| D | Dồn đăng nhập làm hết bộ nhớ, CPU | ≤ 4 lần băm cùng lúc (76 MiB); chờ quá 2 giây → 503, không tính lần sai; băm ngoài transaction; giới hạn IP đứng trước; máy quen bị khóa thì hết được miễn giới hạn IP. Đo tải trên máy chủ trước khi gỡ Access | PQ-7, PQ-8 | `TestLogin_HashBusy`; số đo ở RUNBOOK |
 | D | Gửi thân nhỏ giọt để giữ chỗ | Thân ≤ 4 KiB, đọc xong trong 10 giây rồi mới lấy chỗ băm | PQ-7 | ca trong `TestLogin_HashBusy` |
 | T | Trang khác đăng nhập nạn nhân vào tài khoản của kẻ xấu | `login` cũng đòi `Origin` của CRM và JSON | PQ-7 | `TestLogin_NeedsOrigin` |
 | S | Đăng nhập bằng mật khẩu cũ chạy chen lúc quản lý đặt lại mật khẩu hay khóa tài khoản | Transaction tạo phiên khóa `users`, kiểm lại trạng thái và chuỗi băm vừa so | PQ-7 | `TestLogin_PasswordChangedMidway` |
@@ -118,9 +123,10 @@ Cột "Việc" ghi PR làm; test in tên là phải viết (chưa có), test đ�
 | I | Mã phiên lộ khi database bị đọc | Chỉ giữ `sha256`; mã 32 byte `crypto/rand` | PQ-7 | `TestSession_TokenHashed` |
 | T | Trang khác gửi lệnh thay (CSRF), kể cả từ website cùng tên miền gốc mà `SameSite` không chặn | Lệnh ghi đòi `Origin` đúng `CONSOLE_ORIGINS` và JSON; `SameSite=Strict` là lớp thêm; `GET` không đổi dữ liệu; không mở CORS | PQ-7 | `TestSession_OriginRequired`, `TestOriginRejectsWrites` (có) |
 | T | Trang cùng tên miền gốc đặt đè cookie phiên | Tiền tố `__Host-`: trình duyệt cấm `Domain`, bắt `Secure`, `Path=/`; cùng bộ cờ ở mọi môi trường | PQ-7 | ca cờ cookie trong `TestSession_TokenHashed` |
-| S | Phiên để quên trên máy dùng chung | 12 giờ không dùng, tối đa 7 ngày, tối đa 5 phiên; SSE không tính là đang dùng. **Còn hở:** tab để mở tự tải lại mỗi 20 giây nên không bao giờ "không dùng"; đề xuất ở ADR-53 điểm B | PQ-7 | `TestSession_Idle`, `TestSession_Max`, `TestSession_MaxFive`, `TestStream_DoesNotTouchSession` |
-| E | Người bị khóa, bị gỡ quyền vẫn dùng phiên cũ | Nạp người dùng, quyền ở mỗi yêu cầu; khóa tài khoản đóng phiên trong cùng transaction; SSE kiểm lại mỗi 10 giây | PQ-7, PQ-8 | `TestStream_ClosesOnRevoke`, `TestLock_RevokesSessions` |
-| S | Cookie sai dạng, hay sửa mã shop trong cookie | Mã shop chỉ chọn ngữ cảnh RLS; băm cả chuỗi; sai → 401 `login_required`, không 500 | PQ-7 | `TestLogin_OtherTenantCookie` |
+| S | Phiên để quên trên máy dùng chung | 12 giờ không dùng, tối đa 7 ngày, tối đa 5 phiên; SSE không tính là đang dùng. **Còn hở:** tab để mở tự tải lại mỗi 20 giây nên không bao giờ "không dùng"; ADR-53, "Để sau" | PQ-7 | `TestSession_Idle`, `TestSession_Max`, `TestSession_MaxFive`, `TestStream_DoesNotTouchSession` |
+| E | Người bị khóa, bị gỡ quyền vẫn dùng phiên cũ | Nạp người dùng, quyền ở mỗi yêu cầu; khóa tài khoản đóng phiên trong cùng transaction; SSE kiểm lại mỗi 10 giây, quyền đổi cũng đóng luồng | PQ-7, PQ-8 | `TestStream_ClosesOnRevoke`, `TestStream_ClosesOnPermissionChange`, `TestLock_RevokesSessions` |
+| S | Cookie sai dạng, hay sửa mã shop trong cookie | Mã shop chỉ chọn ngữ cảnh RLS; băm cả chuỗi; mã shop toàn 0 là sai dạng; sai → 401 `login_required`, không 500 | PQ-7 | `TestLogin_OtherTenantCookie`, `TestSession_BadCookieNoDB` |
+| D | Gửi cookie rác để mỗi yêu cầu mở một transaction, làm cạn pool | Độ dài cố định và HMAC (`SESSION_KEYS`) kiểm trước khi chạm database. Còn: cookie thật đã hết hạn, chặn ở Cloudflare | PQ-7 | `TestSession_BadCookieNoDB`, `TestSessionKeys_Rotate` |
 | E | Đóng phiên của người khác qua `revokeMySession` | Chỉ phiên của chính mình, còn lại 404 | PQ-7 | ca trong `TestSession_MaxFive` |
 | T | Hết phiên giữa chừng, lệnh gửi lại chạy hai lần | 401 trước chống trùng và handler: máy chủ chưa làm gì, gửi lại cùng khóa là an toàn | PQ-7 | ca 401 trong `TestSession_Idle` |
 | D | Bảng phiên phình mãi | Dọn phiên hết hạn quá 30 ngày; `login_attempts` không dọn, không ghi lần gõ lúc đang khóa | PQ-7 | test việc dọn (31 ngày xóa, 29 ngày còn) |
@@ -130,7 +136,7 @@ Cột "Việc" ghi PR làm; test in tên là phải viết (chưa có), test đ�
 | STRIDE | Mối đe dọa | Cách xử lý | Việc | Test |
 |---|---|---|---|---|
 | E | Quản lý đặt lại mật khẩu của chủ hay người quyền cao hơn để chiếm tài khoản | Từ chối tài khoản chủ và người có quyền mình không có | PQ-8 | `TestResetPassword_HigherRole` |
-| S | Phiên cũ còn dùng được sau khi đặt lại | Đóng mọi phiên trong cùng transaction | PQ-8 | `TestLock_RevokesSessions` và ca đặt lại |
+| S | Phiên cũ, máy quen cũ còn dùng được sau khi đặt lại | Đóng mọi phiên, xóa mọi máy quen trong cùng transaction | PQ-8 | `TestLock_RevokesSessions` và ca đặt lại |
 | S | Gọi điện mạo danh nhân viên xin đặt lại | Ngoài phần mềm: gọi lại số đã biết. **Nặng hơn trước** vì không còn bước hai | PQ-8 | — rủi ro chấp nhận |
 | E | Ai vào được máy chủ đều đặt lại được mật khẩu của mọi người | Chấp nhận; audit và cảnh báo gấp mỗi lần | PQ-8 | — rủi ro chấp nhận |
 | I | Mật khẩu nằm trong lịch sử lệnh, danh sách tiến trình | Đọc từ bàn phím, không nhận qua tham số | PQ-8 | `TestIdentitySetPassword_NotInArgs` |
@@ -179,9 +185,9 @@ Cột "Việc" ghi PR làm; test in tên là phải viết (chưa có), test đ�
 ## Rủi ro chấp nhận
 
 - Đăng nhập chỉ một lớp: lộ mật khẩu là vào được (B1). Hết khi có bước hai.
-- Khóa tạm 15 phút có thể bị lợi dụng để chặn một người **đăng nhập mới**; không còn đường nào khác để vào, người đang có phiên
-  không bị (B3; ADR-53 điểm A).
-- Tab để mở giữ phiên tới 7 ngày (B4; ADR-53 điểm B).
+- Khóa tạm 15 phút có thể bị lợi dụng để chặn **đăng nhập mới** từ máy chưa quen, máy mất cookie, hay người vừa bị đặt lại mật khẩu; một IP giữ
+  khóa được khoảng 6 người. Máy quen và người đang có phiên không bị (B3; ADR-53 quyết định 5).
+- Tab để mở giữ phiên tới 7 ngày (B4; ADR-53, "Để sau").
 - Người có quyền vào máy chủ đặt lại được mật khẩu của bất kỳ ai; mỗi lần là cảnh báo gấp (B5).
 - Lừa đảo qua điện thoại để xin đặt lại mật khẩu: chỉ chống bằng quy trình (B5).
 - Ô "đã tắt ở công cụ cũ" khi mở gửi là tự khai (B7).

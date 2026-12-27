@@ -25,7 +25,7 @@ bảng ghi trong ô.
 | Thứ tự | Nhóm (module) | Bảng, theo thứ tự | Mốc thêm |
 |---|---|---|---|
 | 1 | `platform`: quản trị tenant | `platform.tenants` → `platform.tenant_routes` | spec |
-| 2 | `identity` | `identity.users` → `identity.roles` → `identity.role_permissions` → `identity.user_role_grants` → `identity.staff_access` → `identity.user_credentials` → `identity.user_second_factors` → `identity.user_sessions` → `identity.service_keys` | spec; `identity.role_permissions`: M0 Task 7; M5 (Task M5-00 viết trước, M5-06 tạo ở 0501): `service_keys`; PQ-3 (0833, ADR-50): `staff_access` thay `user_role_grants` (chỉ lần chuyển người cũ còn đọc bảng đó, không khóa); PQ-7 (ADR-53): tạo `user_credentials`, `user_sessions`; `user_second_factors` giữ chỗ cho bước hai, chưa tạo |
+| 2 | `identity` | `identity.users` → `identity.roles` → `identity.role_permissions` → `identity.user_role_grants` → `identity.staff_access` → `identity.user_credentials` → `identity.user_second_factors` → `identity.user_devices` → `identity.user_sessions` → `identity.service_keys` | spec; `identity.role_permissions`: M0 Task 7; M5 (Task M5-00 viết trước, M5-06 tạo ở 0501): `service_keys`; PQ-3 (0833, ADR-50): `staff_access` thay `user_role_grants` (chỉ lần chuyển người cũ còn đọc bảng đó, không khóa); PQ-7 (ADR-53): tạo `user_credentials`, `user_devices`, `user_sessions`; `user_second_factors` giữ chỗ cho bước hai, chưa tạo |
 | 3 | `channel` | `channel.channel_accounts` → `channel.send_buckets` → `channel.oauth_sessions` | spec; M4 (Task M2-33 viết khung, M4-03 = Task 143 đã đối chiếu 25/11, khớp; M4-05 = Task 145 tạo cả ba bảng ở migration 0401): `send_buckets`, `oauth_sessions`. `AcquireSendToken` chỉ đọc `channel_accounts` (không khóa) rồi ghi `send_buckets` trong transaction riêng; đổi cài đặt Page khóa một dòng `channel_accounts` |
 | 4 | `catalog` | `catalog.imports` → `catalog.sellers` → `catalog.categories` → `catalog.attributes` → `catalog.attribute_values` → `catalog.tags` → `catalog.products` → `catalog.product_attribute_values` → `catalog.product_tags` → `catalog.product_images` → `catalog.variants` → `catalog.barcode_counters` | spec; M1 (Task M1-25 viết trước): `sellers`, `variants`, `barcode_counters` M1-27; `categories`, `attributes`, `attribute_values`, `tags`, `product_attribute_values`, `product_tags` M1-34; `product_images` M1-44; `imports` M1-47 |
 | 5 | `customer` | `customer.customers` → `customer.customer_identities` → `customer.customer_deleted_identities` → `customer.customer_addresses` → `customer.customer_tag_links` → `customer.customer_tag_rules` → `customer.customer_merges` → `customer.customer_imports` → `customer.feedback` → `customer.birthday_profiles` | spec; M2 (Task M2-02 viết trước, M2-03 tạo): `customer_addresses`, `customer_tag_links`, `customer_tag_rules`, `customer_merges`, `customer_imports`; M5 (Task 450 viết trước, M5-43 tạo ở 0523, M5-56 ở 0525): `feedback`, `birthday_profiles`; Task 570 (0545, ADR-49): `customer_deleted_identities` (xóa, khôi phục, dọn khách: khóa nhóm khách theo id tăng dần → danh tính → danh tính đã cất → `birthday_profiles`) |
@@ -72,10 +72,13 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   `platform.files` (12b, `id` tăng dần).
 - **Khách trước hội thoại (C11, M4):** mọi đường của M4 khóa khách (nhóm 5) trước hội thoại (nhóm 6), kể cả đường chốt
   đơn từ comment live (khách gốc → hội thoại theo `id` tăng dần → đơn).
-- **Đăng nhập (PQ-7, ADR-53):** hai transaction rời, băm mật khẩu ở giữa, không giữ khóa nào lúc băm. (1) Tính trước một lần thử: chỉ
-  khóa một dòng `user_credentials`. (2) Tạo phiên: `users` (`FOR SHARE`) → `user_credentials` → `user_sessions` của người đó (`id` tăng
-  dần, đóng phiên thứ 6) → chèn phiên mới. Khóa tài khoản, đặt lại mật khẩu (PQ-8) đi cùng thứ tự, bắt đầu bằng `users` `FOR UPDATE`, nên
-  không chen vào giữa bước 2 được. Ghi `last_seen_at` là transaction riêng, một dòng `user_sessions`.
+- **Đăng nhập (PQ-7, ADR-53):** các transaction rời, băm mật khẩu ở giữa, không giữ khóa nào lúc băm. (1) Tính trước một lần thử: chỉ
+  khóa **một** dòng, `user_devices` (máy quen) hoặc `user_credentials` (còn lại); chờ khóa tối đa 100 ms, không chạy lại. (2) Tạo phiên:
+  `users` (`FOR NO KEY UPDATE`) → `user_credentials` (chỉ đường thường; đường máy quen chỉ đọc) → `user_devices` → `user_sessions` → chèn
+  dòng mới. Nhiều dòng trong một bảng thì theo `id` tăng dần. Bước `user_sessions` khóa **chung một lượt** phiên thừa của người đó và phiên cũ
+  mà trình duyệt đang mang, phiên này có thể của người khác cùng shop; không khóa dòng `users` của người kia. Khóa tài khoản, đặt lại mật khẩu (PQ-8)
+  đi cùng thứ tự, bắt đầu bằng `users` `FOR UPDATE`, nên không chen vào giữa bước 2 được. Ghi `last_seen_at` là transaction riêng, một dòng
+  `user_sessions`.
 - Hai đường chính đã khớp bảng: lượt mua flash sale của ADR-40 khóa `flash_sale_claims` (10) → `flash_sale_units`
   bằng `SKIP LOCKED` (11) → tạo đơn (dòng mới) → `idempotency_keys` (13); tạo đơn bán thường tạo đơn (dòng mới) →
   `coupons` (10) → `stock_balances` (11) → `idempotency_keys` (13).
