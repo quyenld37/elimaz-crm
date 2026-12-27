@@ -24,7 +24,7 @@ Ngày 23/12/2026. Trang này chỉ đường: mỗi module một tệp, thứ t�
 | 10 (chủ shop 24/12: làm luôn) | CTV | `ctv.md` | Đã duyệt 24/12; luồng chính trước, chương trình vẫn Tắt | Duyệt CTV, hoa hồng, kỳ chi |
 | Khóa (chủ shop 24/12: khóa menu, chưa làm) | Sổ kế toán | `ke-toan.md` | Khóa, không dựng màn | Plan giữ để sau |
 | Khóa hết | Tiền COD | `tien-cod.md` | Đã duyệt 24/12 | Để sau |
-| Khóa hết | Website | `website.md` | Đã duyệt 24/12 | Để sau |
+| 11 (chủ shop 27/12: mở khóa) | Website | `website.md` | Bản 2, chờ duyệt | Quản lý nhiều website; đợt này chỉ ELIMAZ: Banner, Bộ phối, Hãng giao, Nhận đơn, Cài đặt, Khóa kết nối |
 | Khóa hết | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Đã duyệt 24/12 | Hiện trên menu, khóa hết (chủ shop 23/12 tối) |
 | Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Đã duyệt 24/12 | Đưa từng màn về đúng chỗ |
 
@@ -56,7 +56,7 @@ Thứ tự làm là số ở cột Thứ tự (bản chủ shop chốt 20/12, s�
 
 **Khóa menu, chưa làm:** Live và Sổ kế toán (chủ shop 24/12). Tới lượt Live thì dùng `live.md`, sau khi Đơn hàng nối xong API thật.
 
-**Khóa, chưa hẹn ngày:** Tiền COD, Website, Kênh bán.
+**Khóa, chưa hẹn ngày:** Tiền COD, Kênh bán.
 
 Việc đang khóa thì không dựng màn, không viết API. Chỉ mở khóa khi chủ shop nói. Hai mốc bắt buộc phải mở sớm nằm ở mục "Phải mở khóa trước một mốc".
 
@@ -164,7 +164,7 @@ Bản gộp của nhật ký bên dưới. Chi tiết nằm trong plan từng mo
 - **Phân quyền:** đúng như Nhanh, 14 nhóm, bảng tích ô, quyền riêng từng người; thiếu quyền thì ẩn hẳn, ổ khóa chỉ cho chức năng chưa làm. Công tắc xem dữ liệu: 3 làm, 15 khóa (24/12 khóa thêm công tắc khách hàng phụ trách); bấm là lưu ngay. Đổi nhóm của một người thì quyền riêng bị xóa. Đăng nhập thẳng bằng tên đăng nhập và mật khẩu, không qua Cloudflare Access, có khóa khi gõ sai nhiều lần; 2 lớp để sau. Cần ADR mới thay ADR-35 trước khi code (`phan-quyen.md`).
 - **Hộp chat:** dựng lại, chỉ Facebook và Zalo OA qua Pancake; ảnh, video gửi thẳng qua Pancake, không lưu ở máy chủ.
 - **CTV:** luồng chính trước, chương trình vẫn Tắt. Hoa hồng 10%, duyệt theo trạng thái đơn và số ngày chờ của CRM, không cần tiền thu hộ đã về. Xóa CTV chỉ gắn cờ đã xóa, giữ hồ sơ nhận tiền.
-- **Khóa menu:** Live, Sổ kế toán. **Khóa hết:** Tiền COD, Website, Kênh bán (vẫn hiện trên menu). Giao hàng gộp vào Đơn hàng.
+- **Khóa menu:** Live, Sổ kế toán. **Khóa hết:** Tiền COD, Kênh bán (vẫn hiện trên menu). Website: mở khóa 27/12, làm ELIMAZ trước (`website.md`). Giao hàng gộp vào Đơn hàng.
 
 ## Chờ chủ shop quyết (rà 24/12, trước khi code)
 

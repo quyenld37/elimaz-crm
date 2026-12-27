@@ -1,91 +1,179 @@
 # Plan module Website
 
-Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026). Nội dung của Nhanh: `docs/luong-nhanh/website.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **bản 2, 27/12/2026, chờ chủ shop duyệt.** Thay bản 1 (viết cho một website, khóa hết). Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`. Plan kỹ thuật: `ky-thuat/website-man-hinh.md`, `ky-thuat/website-may-chu.md`.
 
-**Mục tiêu:** đổi banner, bộ phối và cách nhận đơn của website ELIMAZ ngay trong CRM.
+**Mục tiêu:** một nơi quản lý mọi website của shop. Mỗi website có các khối riêng, bật khối nào thì có khối đó. Đợt này chỉ có một website: ELIMAZ.
 
-**Phạm vi:** chủ shop chốt 20/12 là để ở nhóm cuối, sau 7 module chính. Website đang chạy lấy banner, bộ phối, hãng giao từ trang admin cũ. Vì vậy **mọi việc dưới đây đang khóa**; mở khóa khi website chuyển sang lấy dữ liệu từ CRM.
+## Chủ shop chốt 27/12
 
-**Nguồn:** menu Website của Nhanh là bộ dựng web của Nhanh, không áp vào website của shop. Các màn dưới đây lấy từ trang admin đang dùng và máy chủ CRM đã làm theo nó.
+- Module này quản lý **nhiều website**, mỗi website có cấu hình riêng.
+- **Chưa có website thứ hai: làm ELIMAZ trước.** Làm sẵn nền nhiều website; các khối chưa cần thì khóa.
+
+## Cách tổ chức
+
+- **Khối** là một chức năng làm sẵn: Banner, Bộ phối, Hãng giao, Nhận đơn, Cài đặt, Khóa kết nối. Mỗi website có danh sách khối của nó.
+- CRM giữ dữ liệu, website lấy về hiển thị. **Không làm** kéo thả dựng trang, không cho tự tạo ô cấu hình.
+- Sản phẩm, danh mục, tồn, đơn, khách, coupon **dùng chung** cả shop.
+- Có website thứ hai mới làm: thêm website trên màn, bật tắt khối trên màn, chọn sản phẩm và danh mục riêng cho từng website, lọc đơn theo website, bật hãng giao riêng từng website.
+
+**Cần nhớ:** website ELIMAZ đang chạy **chưa lấy dữ liệu từ CRM**. Tới khi website chuyển sang, sửa ở đây thì khách chưa thấy gì đổi. Màn nào cũng phải nói rõ điều này.
 
 ## Tiến độ
 
-- [ ] 1. Menu: hiện các mục, khóa hết
-
-**Để sau, đang khóa:**
-
+- [ ] 1. Menu, danh sách website, khung một website
 - [ ] 2. Banner trang chủ
 - [ ] 3. Bộ phối
 - [ ] 4. Hãng giao trên website
 - [ ] 5. Nhận đơn từ website
-- [ ] 6. Khóa kết nối
-- [ ] 7. Các mục Website của Nhanh
+- [ ] 6. Cài đặt website
+- [ ] 7. Khóa kết nối
+- [ ] 8. Tự kiểm trọn luồng
+- [ ] 9. Nối API thật
+- 10. Website chuyển sang lấy dữ liệu từ CRM: **khóa**, chờ chủ shop hẹn ngày
+- 11. Website thứ hai, các khối khác: **khóa**
 
-## Việc 1. Menu
+## Việc 1. Menu, danh sách website, khung một website
 
-**Mở từ đâu:** menu trái "Website". **Hiện gì:** Banner, Bộ phối, Hãng giao, Nhận đơn, Khóa kết nối; rồi các mục Website của Nhanh (chủ shop 23/12: hiện, khóa): Nội dung, Cài đặt, Menu, Tin tức, Tag, Album, Liên hệ, Newsletter, Javascript, Ngôn ngữ, User đăng nhập. Tất cả chữ mờ, có ổ khóa. **Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm. **API và cách kiểm:** không cần.
+**Mở từ đâu:** menu trái → Website.
 
-## Việc 2 (khóa, để sau). Banner trang chủ
+**Hiện gì:**
+- Danh sách website, mỗi website một thẻ: tên, tên miền, đang nhận đơn hay tạm dừng, **lần cuối website lấy dữ liệu từ CRM** ("Chưa kết nối" nếu chưa bao giờ).
+- Bấm vào một website: tên và tên miền ở trên, cột mục bên trái: Banner, Bộ phối, Hãng giao, Nhận đơn, Cài đặt, Khóa kết nối. Dưới là các mục khóa như Nhanh: Nội dung, Menu, Tin tức, Tag, Album, Liên hệ, Newsletter, Javascript, Ngôn ngữ, User đăng nhập.
+- Điện thoại: cột mục thành ô chọn ở đầu màn.
+- Website chưa từng lấy dữ liệu từ CRM thì mọi mục (trừ Khóa kết nối) có dải vàng: "Website chưa lấy dữ liệu từ CRM. Sửa ở đây được lưu lại, khách chưa thấy."
 
-**Mở từ đâu:** Website → Banner.
+**Bấm từng bước:** Website → thẻ ELIMAZ → vào mục Banner. Bấm mục khác thì đổi phần bên phải, còn thay đổi chưa lưu thì hỏi trước.
 
-**Hiện gì:** danh sách banner theo thứ tự trên trang chủ, tối đa 8: ảnh, loại (chiến dịch, bán chạy, hàng mới, danh mục, ảnh tải lên), tiêu đề, thời gian, đang hiện hay ẩn và vì sao. Bản xem trước máy tính và điện thoại.
+**Khóa gì:** nút Thêm website; đổi tên miền; các mục của Nhanh ở trên.
 
-**Bấm từng bước:** Thêm → chọn loại → ảnh máy tính, ảnh điện thoại, link → Xem trước → Lưu → website đổi. Kéo để đổi thứ tự.
+**Khi lỗi:** không tải được → câu lỗi và nút Thử lại. Không có quyền với mục nào thì mục đó ẩn; không có quyền với mục nào cả thì ẩn luôn menu Website.
 
-**Khóa gì:** không có. **Khi lỗi:** ảnh quá nhỏ, quá nặng → nói cỡ cần. Chiến dịch hết hạn → banner tự ẩn, ghi lý do.
+**API và cách kiểm:** thiếu, thêm `listWebsites`, `getWebsite`. Kiểm: có một website, tên dài, thiếu từng quyền, 1512 và 375.
 
-**API và cách kiểm:** `getBanners`, `saveBanners`, `previewBanners`: đủ. Kiểm: 8 banner, thiếu ảnh điện thoại, hai người cùng sửa.
+## Việc 2. Banner trang chủ
 
-## Việc 3 (khóa, để sau). Bộ phối
+**Mở từ đâu:** Website → ELIMAZ → Banner.
 
-**Mở từ đâu:** Website → Bộ phối.
+**Hiện gì:** danh sách tối đa 8 banner theo đúng thứ tự trên trang chủ: ảnh, loại, tiêu đề, khung giờ, **đang hiện hay ẩn và vì sao**. Năm loại: Giảm giá (theo chiến dịch), Xu hướng, Hàng mới, Danh mục, Ảnh thiết kế. Bên phải là bản xem trước máy tính và điện thoại.
 
-**Hiện gì:** thư viện bộ phối (tối đa 500), bộ đang ở trang chủ (tối đa 6). Mỗi bộ: ảnh, tên, 1 đến 3 món, chấm đặt trên ảnh, chiều cao và size người mẫu, thời gian hiện.
+**Bấm từng bước:**
+1. Thêm banner → chọn loại → điền chữ nhỏ (40 ký tự), tiêu đề (60), chữ trên nút (30), màu nền, giờ bắt đầu và kết thúc.
+2. Ảnh thiết kế: tải ảnh máy tính, ảnh điện thoại, mô tả ảnh, chọn nơi bấm vào sẽ tới (chiến dịch, danh mục, sản phẩm, trang ưu đãi).
+3. Loại khác: ghim tối đa 3 sản phẩm, không ghim thì website tự chọn.
+4. Bấm mũi tên lên, xuống để đổi thứ tự. Bật, tắt từng banner. Xóa thì hỏi lại.
+5. Lưu → lưu cả danh sách một lần.
 
-**Bấm từng bước:** Thêm → chọn ảnh từ sản phẩm → bấm lên ảnh để đặt chấm → chọn món → Lưu. Bật "Hiện ở trang chủ".
+**Khóa gì:** tạo chiến dịch ngay từ đây (Chiến dịch giảm giá đang khóa ở Khuyến mãi). Chưa có chiến dịch nào thì loại Giảm giá ghi "Chưa có chiến dịch".
 
-**Khóa gì:** không có. **Khi lỗi:** món hết hàng hoặc ngừng bán → bộ tự ẩn, ghi lý do.
+**Khi lỗi:** ảnh hẹp hơn 600 px, nặng hơn 8 MB hoặc sai loại → nói rõ cỡ cần. Hết giờ, sản phẩm hết hàng, ảnh hỏng → banner tự ẩn, ghi lý do. Người khác vừa lưu → báo, tải bản mới, giữ phần đang sửa để so.
 
-**API và cách kiểm:** `getLooks`, `saveLooks`, `previewLooks`: đủ. Kiểm: 500 bộ, món vừa hết hàng.
+**API và cách kiểm:** `getBanners`, `saveBanners`, `previewBanners`, `createUpload` đã có; thêm cho biết banner của website nào. Kiểm: 0, 1, 8 banner; thiếu ảnh điện thoại; hai người cùng sửa; banner hẹn giờ.
 
-## Việc 4 (khóa, để sau). Hãng giao trên website
+## Việc 3. Bộ phối
 
-**Mở từ đâu:** Website → Hãng giao. **Hiện gì:** các hãng khách được chọn, thứ tự, hãng ưu tiên, phí dự phòng khi hãng không báo giá được (0 đến 500.000đ).
+**Mở từ đâu:** Website → ELIMAZ → Bộ phối.
 
-**Bấm từng bước:** bật, tắt, kéo thứ tự → Lưu → trang thanh toán đổi. **Khóa gì:** hãng chưa kết nối; hiện CRM chỉ có SPX.
+**Hiện gì:** hai phần: **Đang ở trang chủ** (tối đa 6, đổi được thứ tự) và **Thư viện** (tối đa 500, có ô tìm, phân trang). Mỗi bộ: ảnh, tên, 1 đến 3 món, đang hiện hay ẩn và vì sao, nút sao chép link.
 
-**Khi lỗi:** tắt hết hãng mà không có phí dự phòng → cảnh báo khách không đặt được.
+**Bấm từng bước:**
+1. Thêm bộ phối → tìm và chọn 1 đến 3 sản phẩm → chọn ảnh trong ảnh của các sản phẩm đó.
+2. Bấm lên ảnh để đặt chấm cho từng món, bấm chỗ khác để đặt lại. Chọn màu của món.
+3. Điền tên (28 ký tự), tiêu đề, dòng dẫn, câu chuyện, chiều cao và size người mẫu, khung giờ, danh mục liên quan. Tiêu đề để trống thì máy tự đặt.
+4. Bật "Hiện ở trang chủ" → Lưu.
 
-**API và cách kiểm:** `getWebCarrierSettings`, `saveWebCarrierSettings`, `reorderWebCarriers`, `updateCarrierAccount`. Kiểm: một hãng, không hãng nào.
+**Khóa gì:** tải ảnh ngoài (ảnh phải là ảnh sản phẩm).
 
-## Việc 5 (khóa, để sau). Nhận đơn từ website
+**Khi lỗi:** món hết hàng, ngừng bán → bộ tự ẩn, ghi rõ món nào. Đã đủ 6 bộ ở trang chủ → báo, bắt bỏ bớt một bộ. Hai người cùng sửa: như Banner.
 
-**Mở từ đâu:** Website → Nhận đơn. **Hiện gì:** một công tắc lớn: đang nhận hay tạm dừng, ai đổi, lúc nào, lý do.
+**API và cách kiểm:** `getLooks`, `saveLooks`, `previewLooks` đã có. Kiểm: 0, 6, 500 bộ; 1 và 3 món; đặt chấm trên điện thoại; món vừa hết hàng.
 
-**Bấm từng bước:** Tạm dừng → bắt nhập lý do → hỏi lại → website báo khách tạm ngưng nhận đơn. Mở lại → nhận ngay.
+## Việc 4. Hãng giao trên website
 
-**Khóa gì:** không có. **Khi lỗi:** không lưu được → nói rõ website vẫn đang ở trạng thái nào.
+**Mở từ đâu:** Website → ELIMAZ → Hãng giao.
 
-**API và cách kiểm:** `getWebIntake`, `setWebIntake`. Kiểm: đơn gửi đúng lúc vừa tạm dừng.
+**Hiện gì:** các hãng khách được chọn khi đặt hàng, theo thứ tự; hãng ưu tiên; phí dự phòng khi hãng không báo giá được (0 đến 500.000đ); số vận đơn 30 ngày.
 
-## Việc 6 (khóa, để sau). Khóa kết nối
+**Bấm từng bước:** bật, tắt, đổi thứ tự hãng; chọn hãng ưu tiên; sửa phí dự phòng → Lưu.
 
-**Mở từ đâu:** Website → Khóa kết nối. Việc kỹ thuật, chỉ người có quyền mới thấy, theo `phan-quyen.md` (bản trước ghi "chỉ Chủ thấy", là vai trò cũ). **Hiện gì:** tên khóa, quyền, ngày tạo, lần dùng cuối.
+**Khóa gì:** hãng chưa kết nối, hiện chỉ có SPX. Mốc miễn phí giao hàng chỉ xem ở việc 6.
 
-**Bấm từng bước:** Tạo khóa → **chỉ hiện một lần** → sao chép. Thu hồi → website mất kết nối ngay, hỏi lại trước.
+**Khi lỗi:** tắt hãng cuối cùng → máy chủ từ chối, nói rõ phải còn ít nhất một hãng. Phí dự phòng để trống → cảnh báo: hãng lỗi thì khách không đặt được.
 
-**Khóa gì:** không có. **Khi lỗi:** đóng hộp khi chưa sao chép → tạo khóa mới.
+**API và cách kiểm:** `getWebCarrierSettings`, `saveWebCarrierSettings`, `reorderWebCarriers`, `updateCarrierAccount` đã có. Kiểm: một hãng, hãng đang lỗi, người chỉ có quyền xem.
 
-**API và cách kiểm:** `listServiceKeys`, `createServiceKey`, `revokeServiceKey`.
+## Việc 5. Nhận đơn từ website
 
-## Việc 7 (khóa, để sau). Các mục Website của Nhanh
+**Mở từ đâu:** Website → ELIMAZ → Nhận đơn.
 
-Nội dung, Cài đặt, Menu, Tin tức, Tag, Album, Liên hệ, Newsletter, Javascript, Ngôn ngữ, User đăng nhập: thuộc bộ dựng web của Nhanh, website ELIMAZ không dùng. Phần lớn 0 dòng.
+**Hiện gì:** một công tắc lớn: Đang nhận đơn hay Tạm dừng; ai đổi, lúc nào, lý do.
+
+**Bấm từng bước:** Tạm dừng → nhập lý do (bắt buộc) → hỏi lại → website báo khách tạm ngưng nhận đơn. Mở lại → hỏi lại → nhận ngay.
+
+**Khóa gì:** hẹn giờ tạm dừng.
+
+**Khi lỗi:** không lưu được → nói rõ website vẫn đang ở trạng thái nào. Đơn khách gửi trước lúc dừng mà còn nằm trong hàng đợi thì vẫn vào CRM: ghi sẵn câu này dưới công tắc.
+
+**API và cách kiểm:** `getWebIntake`, `setWebIntake` đã có. Kiểm: hai người cùng bấm; lý do trống.
+
+## Việc 6. Cài đặt website
+
+**Mở từ đâu:** Website → ELIMAZ → Cài đặt.
+
+**Hiện gì:** các thông tin website đang hiện ở chân trang và trang chính sách. Hiện nay chúng nằm trong cấu hình máy chủ, muốn đổi phải nhờ người kỹ thuật:
+
+| Nhóm | Ô |
+|---|---|
+| Liên hệ | Hotline, Email, Giờ hỗ trợ, Link Zalo OA |
+| Mạng xã hội | Facebook, Instagram, TikTok |
+| Thông tin kinh doanh | Hộ kinh doanh hay công ty, Tên, Mã số thuế, Ngày cấp, Nơi cấp, Địa chỉ, Người đại diện, Link Bộ Công Thương |
+
+**Bấm từng bước:** sửa → thanh "Có thay đổi chưa lưu" → Lưu hoặc Hủy.
+
+**Khóa gì:** mốc miễn phí giao hàng (đụng tiền, phải khớp với mức tính ở trang thanh toán); trang chính sách; mã theo dõi quảng cáo; tiêu đề và ảnh chia sẻ.
+
+**Khi lỗi:** link không bắt đầu bằng https, email sai → báo dưới ô. Để trống ô nào thì website ẩn ô đó.
+
+**API và cách kiểm:** thiếu, thêm `getWebsiteSettings`, `saveWebsiteSettings`. Đây là thông tin của website, **khác** Thông tin shop in trên phiếu ở module Cài đặt; hai chỗ không tự chép sang nhau.
+
+## Việc 7. Khóa kết nối
+
+**Mở từ đâu:** Website → ELIMAZ → Khóa kết nối. Chỉ tài khoản chủ thấy.
+
+**Hiện gì:** tên khóa, được làm gì, ngày tạo, lần dùng cuối, đã thu hồi chưa. Không bao giờ hiện lại khóa.
+
+**Bấm từng bước:** Tạo khóa → đặt tên, tích quyền → **khóa hiện đúng một lần** → sao chép. Thu hồi → hỏi lại, ghi rõ website mất kết nối ngay.
+
+**Khóa gì:** giới hạn theo địa chỉ máy (máy chủ có, màn để sau).
+
+**Khi lỗi:** đóng hộp khi chưa bấm Sao chép → hỏi lại. Lỡ mất khóa → thu hồi, tạo khóa mới.
+
+**API và cách kiểm:** `listServiceKeys`, `createServiceKey`, `revokeServiceKey` đã có. Kiểm: khóa không nằm trong đường link, bộ nhớ trình duyệt hay log.
+
+## Việc 8. Tự kiểm trọn luồng
+
+Dữ liệu giả, ở 1512, 768 và 375:
+1. Thêm banner ảnh → xem trước → đổi thứ tự → lưu → banner hết giờ tự ẩn, có lý do.
+2. Tạo bộ phối 3 món → đặt chấm → đưa lên trang chủ khi đã đủ 6 bộ.
+3. Tạm dừng nhận đơn → thẻ website ở danh sách đổi theo → mở lại.
+4. Đổi hotline khi người khác vừa sửa.
+
+## Việc 9. Nối API thật
+
+- Thay dữ liệu giả bằng API. Chạy thử trên bản dev.
+- Banner, bộ phối đang có ở website cũ: chép sang bằng lệnh `crm import-website-data` đã có, chạy khô trước. Chạy thật trên máy chủ cần chủ shop OK riêng.
+- Cài đặt website: chủ shop hoặc phiên code nhập tay một lần theo chân trang đang chạy.
+
+## Việc 10 (khóa). Website chuyển sang lấy dữ liệu từ CRM
+
+Làm ở mã website, theo luật của website, không nằm trong module này. Trước khi chuyển phải xong: việc 9; Yêu cầu về đơn hàng (`don-hang.md` việc 15); website đọc được cài đặt ở việc 6; CRM ngừng thì website vẫn hiện được bản đã nhớ. Deploy cần chủ shop OK riêng.
+
+## Việc 11 (khóa). Website thứ hai, các khối khác
+
+Nội dung, Danh mục riêng, Sản phẩm riêng, Liên hệ, Menu, Tin tức, Tag, Album, Newsletter, Javascript, Ngôn ngữ, User đăng nhập. Khi có website thật mới viết: phải biết web đó bán hàng hay chỉ giới thiệu, hàng và giá có khác ELIMAZ không, ai làm giao diện.
 
 ## Chưa rõ
 
 | Điều chưa rõ | Tạm làm |
 |---|---|
-| Các mục Website của Nhanh (việc 7): bỏ hẳn hay vẫn hiện khóa | **Chủ shop 23/12:** khóa lại đã, tức hiện trong menu Website và có ổ khóa; việc 1 thêm các mục này |
-| Khi nào website chuyển sang lấy dữ liệu từ CRM | Chưa có ngày; tới đó mới mở khóa |
+| Khi nào website ELIMAZ chuyển sang lấy dữ liệu từ CRM | Làm màn và máy chủ trước, dải vàng nhắc chưa có tác dụng |
+| Ai được sửa banner, bộ phối, cài đặt | Giám đốc, như bảng quyền của Nhanh; sửa được ở Phân quyền |
