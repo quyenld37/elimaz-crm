@@ -31,7 +31,7 @@ import {
 } from "../../shared/khung";
 import { DateField } from "./DateField";
 import { LockedField } from "./LockedField";
-import { createProgram, getProgram, updateProgram, type ProgramDetail, type ProgramRef } from "./pendingApi";
+import { createProgram, getProgram, updateProgram, type ProgramDetail, type ProgramRef } from "./programApi";
 import { PROGRAM_TOPIC, TEXT_CONFLICT, reloadPrograms } from "./programData";
 import {
   EMPTY_FORM,
@@ -664,7 +664,7 @@ function Body({
                   className={cn(INPUT, "text-right tabular-nums")}
                   inputMode="numeric"
                   autoComplete="off"
-                  placeholder={old?.maxUses === null ? "Không giới hạn" : "VD: 1"}
+                  placeholder={old !== undefined && old.maxUses === undefined ? "Không giới hạn" : "VD: 1"}
                   disabled={off("maxUses")}
                   aria-invalid={e.maxUses !== undefined}
                   value={d.maxUses}

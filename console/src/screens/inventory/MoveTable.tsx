@@ -137,7 +137,7 @@ function Cell({ id, row, c, ...p }: RowProps & { id: MoveColumnId; row: StockMov
     case "total":
       return <Total row={row} />;
     case "by":
-      return row.createdByName ?? "—";
+      return <div className="line-clamp-2 wrap-anywhere">{row.createdByName ?? "—"}</div>;
     case "customer":
       return <div className="truncate">{row.customerName ?? "—"}</div>;
     case "note":

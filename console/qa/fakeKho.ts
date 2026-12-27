@@ -248,7 +248,7 @@ function history(): Phieu[] {
               : i % 6 === 0
                 ? "Hỏng"
                 : "",
-      ...(source === "delivery" ? {} : { createdByName: "Thủ kho (giả)" }),
+      ...(source === "delivery" ? {} : { createdByName: i % 5 === 0 ? "quan-ly-kho@elimaz.example" : "Thủ kho (giả)" }),
       ...(o === undefined ? {} : { orderCode: o.code, orderId: o.id, customerName: o.customerName }),
       ...(manual ? { documentId: id(0x86, 800_000 + i) } : {}),
       ...(source === "stocktake" ? { stocktakeId: id(0x88, i) } : {}),

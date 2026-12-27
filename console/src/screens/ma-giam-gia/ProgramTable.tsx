@@ -25,7 +25,7 @@ import {
   ColumnTable,
   ColumnHead,
 } from "../../shared/khung";
-import type { Program } from "./pendingApi";
+import type { Program } from "./programApi";
 import type { ProgramColumnId } from "./programColumns";
 import { STATE_TEXT, codeText, describeTerms, lastDay, rowActions, valueText, type RowAction } from "./programRules";
 
@@ -137,7 +137,7 @@ function cell(id: ProgramColumnId, p: Program, row: RowProps): ReactNode {
       return (
         <>
           {formatCount(p.usedCount)}
-          {p.maxUses !== null && (
+          {p.maxUses !== undefined && (
             <div className="text-xs text-foreground-mid">/ {formatCount(p.maxUses * p.quantity)}</div>
           )}
         </>
@@ -147,7 +147,7 @@ function cell(id: ProgramColumnId, p: Program, row: RowProps): ReactNode {
     case "value":
       return p.discountKind === "percent" ? valueText(p) : <Money value={p.value} />;
     case "max":
-      return p.maxDiscount === null ? none : <Money value={p.maxDiscount} />;
+      return p.maxDiscount === undefined ? none : <Money value={p.maxDiscount} />;
     case "length":
       return formatCount(p.codeLength);
     case "prefix":
@@ -245,7 +245,7 @@ export function PhoneRow({ p, ...row }: RowProps & { p: Program }) {
         </span>
         <span>
           Đã dùng {formatCount(p.usedCount)}
-          {p.maxUses !== null && ` / ${formatCount(p.maxUses * p.quantity)}`}
+          {p.maxUses !== undefined && ` / ${formatCount(p.maxUses * p.quantity)}`}
           {p.givenCount > 0 && ` · đã tặng ${formatCount(p.givenCount)}`}
         </span>
       </div>

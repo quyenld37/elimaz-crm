@@ -404,3 +404,25 @@ func syncOldTenant(t *testing.T, s *testkit.Staff, a uuid.UUID, email string, mi
 	}
 	return rolesByKey(t, s, a)
 }
+
+// Kế toán của shop có trước 26/12/2026: chưa sửa thì đồng bộ thêm quyền xem đơn, đã sửa thì không.
+func TestSyncDefaultRoles_AccountingReadsOrders(t *testing.T) {
+	t.Parallel()
+	s := testkit.OpenStaff(t)
+	fresh, edited := s.Tenant(t, "A"), s.Tenant(t, "B")
+	for _, tenant := range []uuid.UUID{fresh, edited} {
+		s.Exec(t, tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(t.Context(), tx, tenant) })
+		execAll(t, s, tenant, `DELETE FROM identity.role_permissions WHERE permission IN ('order.read', 'fulfillment.read')
+			AND role_id = (SELECT id FROM identity.roles WHERE key = 'accounting')`)
+	}
+	execAll(t, s, edited, "UPDATE identity.roles SET customized = true WHERE key = 'accounting'")
+	if _, err := identity.SyncDefaultRoles(t.Context(), s.Owner); err != nil {
+		t.Fatal(err)
+	}
+	for tenant, want := range map[uuid.UUID]bool{fresh: true, edited: false} {
+		got := rolesByKey(t, s, tenant)["accounting"].Permissions
+		if slices.Contains(got, "order.read") != want || slices.Contains(got, "fulfillment.read") != want {
+			t.Errorf("đã sửa %v: Kế toán có %v", !want, got)
+		}
+	}
+}
