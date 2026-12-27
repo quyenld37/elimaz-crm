@@ -202,7 +202,7 @@ func (w Writer) receive(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, l lo
 	if err != nil {
 		return err
 	}
-	full, err := Get(ctx, tx, sellerID, l.order.ID)
+	full, err := getOrder(ctx, tx, sellerID, l.order.ID, true) // đơn gốc đã xóa vẫn nhận được hàng (ADR-52)
 	if err != nil {
 		return err
 	}
@@ -215,7 +215,10 @@ func (w Writer) receive(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, l lo
 	if byCarrier {
 		return w.receiveCarrier(ctx, tx, stock, l, lines, full, who, a, now)
 	}
-	return w.receiveCustomer(ctx, tx, stock, l, lines, full, total, who, a, now)
+	if err := w.receiveCustomer(ctx, tx, stock, l, lines, full, total, who, a, now); err != nil {
+		return err
+	}
+	return w.moveReturnOrder(ctx, tx, l, state.Delivered, a, now)
 }
 
 // releaseCarrierCoupon trả lượt mã của đơn khi kho nhận phiếu hoàn của hãng (giao không thành, khách chưa nhận hàng;
@@ -239,19 +242,25 @@ func receivedRefund(ln qtyLine) int64 {
 	return pricing.RefundFor(ln.item.RefundAmount, int64(ln.item.Quantity), 0, int64(ln.Sellable+ln.Damaged), 0)
 }
 
-// markReceived ghi ba số, tình trạng, tiền hoàn (receivedRefund) từng dòng và phiếu requested → restocked; trả tổng
-// tiền hoàn.
+// markReceived ghi ba số, tình trạng, tiền hàng đã về (receivedRefund) từng dòng và phiếu requested → restocked; trả số
+// phải trả khách của phiếu: số đã chốt lúc tạo (đã trừ phí, ADR-52) theo tỉ lệ tiền hàng đã về, không thiếu món thì đúng
+// số đã chốt.
 func markReceived(ctx context.Context, l lockedReturn, lines []qtyLine, a Actor, now time.Time) (int64, error) {
-	var total int64
+	var goods, back int64
 	for _, ln := range lines {
 		refund := receivedRefund(ln)
+		goods += ln.item.RefundAmount
 		if err := l.q.SetReturnItemQty(ctx, store.SetReturnItemQtyParams{
 			Condition: ln.condition(), RefundAmount: refund, SellableQty: ln.Sellable, DamagedQty: ln.Damaged,
 			MissingQty: ln.Missing, ID: ln.item.ID,
 		}); err != nil {
 			return 0, fmt.Errorf("ghi số nhận của dòng phiếu: %w", err)
 		}
-		total += refund
+		back += refund
+	}
+	total := l.r.RefundAmount
+	if back != goods {
+		total = pricing.RefundFor(l.r.RefundAmount, goods, 0, back, 0)
 	}
 	_, err := l.q.MarkReturnReceived(ctx, store.MarkReturnReceivedParams{
 		RefundAmount: total, ReceivedBy: a.id(), Now: now, ID: l.r.ID, Version: l.r.Version,

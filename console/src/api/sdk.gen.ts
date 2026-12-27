@@ -127,6 +127,9 @@ import type {
   ClaimLiveCommentData,
   ClaimLiveCommentErrors,
   ClaimLiveCommentResponses,
+  ClaimOrderData,
+  ClaimOrderErrors,
+  ClaimOrderResponses,
   ClearStaffPermissionsData,
   ClearStaffPermissionsErrors,
   ClearStaffPermissionsResponses,
@@ -3790,6 +3793,17 @@ export const getOrderTimeline = <ThrowOnError extends boolean = false>(
 ): RequestResult<GetOrderTimelineResponses, GetOrderTimelineErrors, ThrowOnError> =>
   (options.client ?? client).get<GetOrderTimelineResponses, GetOrderTimelineErrors, ThrowOnError>({
     url: "/api/v1/orders/{id}/timeline",
+    ...options,
+  });
+
+/**
+ * Ghi "nhận đơn" vào lịch sử thao tác khi nhân viên mở tab Xác nhận; mỗi người mỗi đơn một lần, lần sau không ghi thêm
+ */
+export const claimOrder = <ThrowOnError extends boolean = false>(
+  options: Options<ClaimOrderData, ThrowOnError>,
+): RequestResult<ClaimOrderResponses, ClaimOrderErrors, ThrowOnError> =>
+  (options.client ?? client).post<ClaimOrderResponses, ClaimOrderErrors, ThrowOnError>({
+    url: "/api/v1/orders/{id}/claim",
     ...options,
   });
 

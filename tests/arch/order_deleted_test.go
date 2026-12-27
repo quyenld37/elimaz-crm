@@ -110,7 +110,17 @@ func orderSQLUnits(t *testing.T) map[string]string {
 // báo cáo, thống kê khách, hoa hồng CTV). Dòng cho phép thừa (không còn khớp câu nào chưa lọc) cũng làm test đỏ.
 func TestOrderReadersFilterDeleted(t *testing.T) {
 	t.Parallel()
-	allowed := orderReadersKeepDeleted()
+	checkOrderReaders(t, orderReadersKeepDeleted(), func(body string) bool {
+		// Chỉ chọn cột deleted_at (LockOrder) hay chiếu thành cờ "(… deleted_at IS NOT NULL)::boolean AS deleted" không
+		// tính là lọc: bỏ đoạn chiếu cờ trước khi so.
+		return deletedFilterRe.MatchString(deletedFlagRe.ReplaceAllString(body, ""))
+	}, "không lọc deleted_at IS NULL: thêm điều kiện, hoặc ghi vào orderReadersKeepDeleted kèm lý do")
+}
+
+// checkOrderReaders đòi mọi đoạn SQL chạm bảng đơn thỏa ok hoặc nằm trong allowed (khóa theo tệp hay theo câu) kèm lý do;
+// dòng cho phép thừa làm test đỏ. problem nói lỗi và cách sửa.
+func checkOrderReaders(t *testing.T, allowed map[string]string, ok func(body string) bool, problem string) {
+	t.Helper()
 	used := map[string]bool{}
 	seen := 0
 	for key, body := range orderSQLUnits(t) {
@@ -118,9 +128,7 @@ func TestOrderReadersFilterDeleted(t *testing.T) {
 			continue
 		}
 		seen++
-		// Chỉ chọn cột deleted_at (LockOrder) hay chiếu thành cờ "(… deleted_at IS NOT NULL)::boolean AS deleted" không
-		// tính là lọc: bỏ đoạn chiếu cờ trước khi so.
-		if deletedFilterRe.MatchString(deletedFlagRe.ReplaceAllString(body, "")) {
+		if ok(body) {
 			continue
 		}
 		file, _, _ := strings.Cut(key, "#")
@@ -130,7 +138,7 @@ func TestOrderReadersFilterDeleted(t *testing.T) {
 		case allowed[file] != "":
 			used[file] = true
 		default:
-			t.Errorf("%s đọc bảng đơn mà không lọc deleted_at IS NULL: thêm điều kiện, hoặc ghi vào orderReadersKeepDeleted kèm lý do", key)
+			t.Errorf("%s đọc bảng đơn mà %s", key, problem)
 		}
 	}
 	if seen < 100 {
@@ -138,7 +146,7 @@ func TestOrderReadersFilterDeleted(t *testing.T) {
 	}
 	for key, reason := range allowed {
 		if !used[key] || strings.TrimSpace(reason) == "" {
-			t.Errorf("orderReadersKeepDeleted có dòng thừa hoặc thiếu lý do: %s", key)
+			t.Errorf("danh sách cho phép có dòng thừa hoặc thiếu lý do: %s", key)
 		}
 	}
 }

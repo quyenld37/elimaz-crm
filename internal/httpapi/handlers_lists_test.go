@@ -104,6 +104,44 @@ func TestListsAPI(t *testing.T) {
 	}
 }
 
+// searchVariants kèm ảnh cùng màu và số có thể bán: chỉ có available khi gửi kho mà người gọi xem được; kho không xem
+// được vẫn 200, chỉ bỏ available; biến thể chưa có số dư là 0; mẫu chưa có ảnh thì không có thumbnail.
+func TestSearchVariants_ThumbAndAvailable(t *testing.T) {
+	t.Parallel()
+	e := newInvAPIEnv(t)
+	e.variant(e.w1, 7)
+	e.variant(e.w1, 0)
+	e.listUsers(true, "catalog.read")
+	const path = "/api/v1/catalog/variants/search?q=qk01-"
+	search := func(who, query string) []map[string]any {
+		t.Helper()
+		hits := mustOKArray(t, who+query, e.do(http.MethodGet, path+query, who, "", ""))
+		if len(hits) != 2 {
+			t.Fatalf("%s%s: %d biến thể, muốn 2", who, query, len(hits))
+		}
+		return []map[string]any{hits[0].(map[string]any), hits[1].(map[string]any)} //nolint:forcetypeassert // test
+	}
+	if h := search(listReaderW1, "")[0]; h["thumbnail"] != nil || h["available"] != nil {
+		t.Errorf("chưa có ảnh, không gửi kho: %v", h)
+	}
+	red := e.colorImages()
+	w1, w2 := "&warehouseId="+e.w1.String(), "&warehouseId="+e.w2.String()
+	for i, h := range search(listReaderW1, w1) {
+		cover, _ := h["thumbnail"].(map[string]any)
+		if cover["imageId"] != red.String() {
+			t.Errorf("biến thể %v: ảnh %v, muốn ảnh màu Đỏ %s", h["sku"], cover, red)
+		}
+		if want := []float64{7, 0}[i]; h["available"] != want {
+			t.Errorf("biến thể %v: có thể bán %v, muốn %v", h["sku"], h["available"], want)
+		}
+	}
+	for _, c := range []struct{ who, query string }{{listReaderW1, w2}, {listCatalogOnly, w1}} {
+		if h := search(c.who, c.query)[0]; h["available"] != nil || h["thumbnail"] == nil {
+			t.Errorf("%s%s: muốn có ảnh, không có available: %v", c.who, c.query, h)
+		}
+	}
+}
+
 // listUsers tạo người đọc của test danh sách: listReaderW1 (inventory.read và khóa tách từ nó chỉ ở kho w1, thêm catalog.read mọi nơi khi
 // readerCatalog), listCatalogOnly (catalog.read), listOtherB ở tenant B2 với quyền otherB mọi nơi.
 func (e *invAPIEnv) listUsers(readerCatalog bool, otherB string) {

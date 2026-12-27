@@ -170,6 +170,8 @@ Chỗ nào ở trên còn ghi "chờ quyết" thì đáp án nằm ở đây. C�
 **Xem lại Nhanh ở bước 2 của module (chỉ xem), không cần chủ shop:**
 - Tab "Chưa kích hoạt" và "Ngừng khuyến mại" gồm những chương trình nào. Tạm khi dựng dữ liệu giả: Chưa kích hoạt là mã đang tắt (`disabled`), Ngừng khuyến mại là mã hết hạn hoặc hết lượt (`ended`).
 
+**Quyền Coupon (chủ shop 27/12):** giữ như Nhanh. Ngoài Chủ, chỉ Kiểm soát viên và Trưởng nhóm CSKH được tích sẵn; Giám đốc không có.
+
 **Còn chờ chủ shop:** không.
 
 ## Rà 25/12: viết plan kỹ thuật

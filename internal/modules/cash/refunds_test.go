@@ -366,6 +366,41 @@ func TestReceiveReturn_UndeliveredUnpaid(t *testing.T) {
 	}
 }
 
+// Đơn trả hàng (ADR-52): phiếu trả 1 cái 300.000 phí 20.000 → một nghĩa vụ 280.000 của đơn gốc, đơn trả không có nghĩa vụ,
+// không thu tiền được.
+func TestReturnOrder_RefundAfterFee(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	o := e.orderD2()
+	ctx, a, now := t.Context(), e.orderActor(), time.Now().UTC()
+	var r order.Return
+	if err := e.app(func(tx pgx.Tx) (err error) {
+		r, err = e.w.CreateReturn(ctx, tx, e.seller, o.ID, order.CreateReturnInput{
+			Kind: order.ReturnCustomer, Lines: []order.ReturnLineInput{{OrderItemID: o.Items[0].ID, Quantity: 1}}, ReturnFee: 20000,
+		}, a, now)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.record(*r.ReturnOrderID, cash.MethodCash, 1000); !errors.Is(err, cash.ErrPaymentNotAllowed) {
+		t.Errorf("thu tiền đơn trả: %v", err)
+	}
+	if err := e.app(func(tx pgx.Tx) error {
+		_, err := e.w.ReceiveReturn(ctx, tx, e.seller, r.ID, r.Version,
+			[]order.ReceiveLine{{OrderItemID: o.Items[0].ID, Condition: order.ConditionSellable}}, a, now)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.mustDeliver(e.orderEvent(o.ID, order.TopicOrderPartiallyReturned))
+	if obs := e.obligations(o.ID); len(obs) != 1 || obs[0].Amount != 280000 {
+		t.Errorf("nghĩa vụ đơn gốc: %+v", obs)
+	}
+	if obs := e.obligations(*r.ReturnOrderID); len(obs) != 0 {
+		t.Errorf("nghĩa vụ đơn trả: %+v", obs)
+	}
+}
+
 // returnOne tạo phiếu khách trả 1 cái của dòng đầu đơn o và kho nhận tốt; trả mã phiếu và sự kiện của lần nhận.
 func (e *payEnv) returnOne(o order.Order, topic string) (uuid.UUID, events.StoredEvent) {
 	e.t.Helper()

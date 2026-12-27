@@ -236,7 +236,7 @@ SELECT (SELECT coalesce(sum(missing), 0) FROM conversation.delivery_audits_v
           AND created_at < $2::timestamptz)::int AS adjustments_since_opening,
        (SELECT count(*) FROM ord.orders_v
         WHERE created_at >= $1::timestamptz AND created_at < $2::timestamptz
-          AND deleted_at IS NULL)::int AS orders
+          AND deleted_at IS NULL AND order_type <> 'customer_return')::int AS orders
 `
 
 type WatchDayCountsParams struct {
