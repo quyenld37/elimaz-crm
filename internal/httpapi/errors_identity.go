@@ -38,6 +38,9 @@ const (
 // khóa giữa lúc xác thực và lúc ghi: như bước xác thực, 403 forbidden. ErrStaffNotFound: không có hoặc của tenant
 // khác, không cho biết là có.
 func identityError(err error) (status int, code string, ok bool) {
+	if status, code, ok = accountError(err); ok {
+		return status, code, true
+	}
 	return matchError(err, []errorMapping{
 		{identity.ErrSelfModify, http.StatusForbidden, codeCannotModifySelf},
 		{identity.ErrGrantExceedsActor, http.StatusForbidden, codeGrantExceedsActor},
@@ -61,6 +64,12 @@ func identityError(err error) (status int, code string, ok bool) {
 		{identity.ErrIPNotAllowed, http.StatusForbidden, codeIPNotAllowed},
 		{identity.ErrPermissionNotForKey, http.StatusUnprocessableEntity, codePermissionNotForKey},
 		{identity.ErrServiceKeyNotFound, http.StatusNotFound, codeNotFound},
+	})
+}
+
+// accountError đổi lỗi đăng nhập và tài khoản nhân viên (ADR-53) sang mã HTTP.
+func accountError(err error) (status int, code string, ok bool) {
+	return matchError(err, []errorMapping{
 		// Đăng nhập bằng mật khẩu (ADR-53).
 		{identity.ErrLoginFailed, http.StatusUnauthorized, codeLoginFailed},
 		{identity.ErrNoSession, http.StatusUnauthorized, codeLoginRequired},
