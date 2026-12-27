@@ -297,7 +297,8 @@ func TestRevenue_NotCounted(t *testing.T) {
 // setType đổi loại đơn (đơn dựng sẵn luôn là ship).
 func (e setEnv) setType(t *testing.T, order uuid.UUID, typ string) {
 	t.Helper()
-	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET order_type = $2 WHERE id = $1", order, typ)
+	e.st.ExecSQL(t, e.tenant, `UPDATE ord.orders SET order_type = $2::text,
+		cod_amount = CASE WHEN $2::text = 'customer_return' THEN 0 ELSE cod_amount END WHERE id = $1`, order, typ)
 }
 
 // Đổi hàng tính cả hai vế như Nhanh (chủ shop 25/12/2026). Khách mua 2 món 300.000 giảm 20.000, vốn 100.000, trả một món (hoàn

@@ -83,6 +83,9 @@ func (h *handler) ListOrders(ctx context.Context, params gen.ListOrdersParams) (
 		if x, ok := extras[r.ID]; ok {
 			item.ShipAddress = gen.NewOptAddress(shipAddressOut(x.ShipAddress, x.ProvinceName, x.WardName))
 			item.CarrierNote = nonEmpty(x.CarrierNote)
+			l := returnLinksOut(x.Links)
+			item.SourceOrderId, item.SourceOrderCode, item.CollectAmount = l.sourceID, l.sourceCode, l.collect
+			item.ReturnOrders = l.returns
 		}
 		item.CustomerOftenReturns = gen.NewOptBool(customer.RiskOfCounts(r.CustomerDelivered, r.CustomerReturned, rr) == customer.RiskHigh)
 		out.Items = append(out.Items, item)
@@ -139,6 +142,9 @@ func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln ord
 			ShopReceived: gen.SignedMoney(c.ShopReceived),
 		})
 	}
+	if r.OrderType == order.OrderTypeCustomerReturn {
+		item.Kind = gen.NewOptOrderListItemKind(gen.OrderListItemKindCustomerReturn)
+	}
 	item.DiscountTotal = gen.NewOptMoney(gen.Money(r.DiscountTotal))
 	if r.LabelBefore != "" {
 		item.LabelBefore = gen.NewOptOrderLabel(gen.OrderLabel(r.LabelBefore))
@@ -160,6 +166,26 @@ func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln ord
 		item.Lines = append(item.Lines, line)
 	}
 	return item
+}
+
+// orderLinks là phần liên kết đơn gốc, đơn trả hàng (ADR-52) của thân đơn; mọi trường trống khi đơn không có liên kết.
+type orderLinks struct {
+	sourceID   gen.OptUUID
+	sourceCode gen.OptString
+	collect    gen.OptSignedMoney
+	returns    []gen.OrderRef
+}
+
+func returnLinksOut(l order.ReturnLinks) orderLinks {
+	var out orderLinks
+	if l.Source != nil {
+		out.sourceID, out.sourceCode = gen.NewOptUUID(l.Source.ID), gen.NewOptString(l.Source.Code)
+		out.collect = gen.NewOptSignedMoney(gen.SignedMoney(l.CollectAmount))
+	}
+	for _, r := range l.Returns {
+		out.returns = append(out.returns, gen.OrderRef{ID: r.ID, Code: r.Code})
+	}
+	return out
 }
 
 // readOrders chạy read trong transaction đọc của người bán mặc định sau khi giải phần tìm của danh sách đơn (q, khách:
@@ -472,6 +498,12 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 			ID: r.ID, Code: r.Code, Kind: gen.ReturnKind(r.Kind), Status: gen.ReturnStatus(r.Status),
 		})
 	}
+	if d.OrderType == order.OrderTypeCustomerReturn {
+		out.Kind = gen.NewOptOrderKind(gen.OrderKindCustomerReturn)
+	}
+	l := returnLinksOut(d.Links)
+	out.SourceOrderId, out.SourceOrderCode, out.CollectAmount = l.sourceID, l.sourceCode, l.collect
+	out.ReturnOrders = l.returns
 	if d.CancelReason != nil {
 		out.CancelReason = gen.NewOptCancelReason(gen.CancelReason(*d.CancelReason))
 	}
