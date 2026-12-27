@@ -71,6 +71,46 @@ func (q *Queries) LockRoleNames(ctx context.Context) error {
 	return err
 }
 
+const lockRolesByKey = `-- name: LockRolesByKey :many
+SELECT id
+FROM identity.roles
+WHERE key = ANY($1::text[])
+ORDER BY id
+FOR UPDATE
+`
+
+// Khởi tạo lại bảng tích: khóa các nhóm có cột theo id tăng dần trước khi đọc quyền và tính lại.
+func (q *Queries) LockRolesByKey(ctx context.Context, keys []string) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockRolesByKey, keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const resetRoleRow = `-- name: ResetRoleRow :exec
+UPDATE identity.roles SET customized = false, version = version + 1
+WHERE id = $1
+`
+
+// Nhóm về quyền mẫu: bỏ cờ customized để các lần đồng bộ sau lại thêm quyền mới.
+func (q *Queries) ResetRoleRow(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, resetRoleRow, id)
+	return err
+}
+
 const shareLockRole = `-- name: ShareLockRole :one
 SELECT status
 FROM identity.roles

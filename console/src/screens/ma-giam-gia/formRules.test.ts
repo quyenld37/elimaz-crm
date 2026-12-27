@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ProgramDetail } from "./pendingApi";
+import type { ProgramDetail } from "./programApi";
 import {
   EMPTY_FORM,
   draftOf,
@@ -52,7 +52,7 @@ describe("toRequest", () => {
   it("từ hai mã: tạo đợt có danh sách mã", () => {
     const r = toRequest({ ...F, mode: "typed", codes: "TET50\nTET60" });
     expect(r.kind).toBe("batch");
-    expect(r.body).toMatchObject({ codes: ["TET50", "TET60"], maxUses: 1 });
+    expect(r.body).toMatchObject({ name: "Tết 2027", codes: ["TET50", "TET60"], template: { maxUses: 1 } });
     expect(r.body).not.toHaveProperty("quantity");
   });
   it("ngẫu nhiên: tạo đợt có số lượng, tiền tố viết hoa", () => {
@@ -67,8 +67,8 @@ describe("toRequest", () => {
     }
   });
   it("phần trăm gửi theo phần vạn; tiền mặt thì bỏ mức tối đa còn sót", () => {
-    expect(toRequest({ ...F, ...PERCENT }).body).toMatchObject({ value: 1000, maxDiscount: 50_000 });
-    expect(toRequest({ ...F, maxDiscount: "50.000" }).body.maxDiscount ?? null).toBeNull();
+    expect(toRequest({ ...F, ...PERCENT }).body).toMatchObject({ template: { value: 1000, maxDiscount: 50_000 } });
+    expect(JSON.stringify(toRequest({ ...F, maxDiscount: "50.000" }))).not.toContain("maxDiscount");
   });
 });
 
@@ -104,7 +104,6 @@ const DETAIL: ProgramDetail = {
   kind: "batch",
   id: "b1",
   name: "Tết 2027",
-  code: null,
   prefix: "TET",
   codeLength: 12,
   purpose: "manual",
@@ -122,6 +121,7 @@ const DETAIL: ProgramDetail = {
   nearlyUsedUp: false,
   maxUses: 1,
   version: 4,
+  createdAt: "2026-12-01T03:00:00Z",
   remainingUses: 97,
   revenue: 0,
   lockedAfterUse: true,
