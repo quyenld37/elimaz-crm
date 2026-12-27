@@ -132,9 +132,9 @@ func (e setEnv) bulkIssues(t *testing.T) {
 			`INSERT INTO inventory.stock_ledger (tenant_id, variant_id, warehouse_id, bucket, delta, doc_type, doc_id, step, actor_type)
 				SELECT r.tenant_id, r.variant_id, r.warehouse_id, 'on_hand', -1, 'order', r.id, 'consume_partial', 'system'
 				FROM inventory.stock_reservations r`,
-			`INSERT INTO ord.returns (tenant_id, code, order_id, kind, status, received_at)
+			`INSERT INTO ord.returns (tenant_id, code, order_id, kind, status, received_at, return_fee)
 				SELECT h.tenant_id, 'TH9' || lpad(row_number() OVER ()::text, 9, '0'), h.order_id, k.kind, k.status,
-					h.occurred_at + interval '1 day'
+					h.occurred_at + interval '1 day', (CASE WHEN k.kind = 'customer_return' THEN 1000 ELSE 0 END)
 				FROM ord.order_status_history h
 				CROSS JOIN (VALUES ('customer_return', 'restocked'), ('partial_delivery', 'cancelled')) k (kind, status)
 				WHERE h.to_status = 'delivered'`,

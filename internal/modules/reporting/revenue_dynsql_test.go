@@ -182,8 +182,8 @@ func TestRevenue_MissingItem(t *testing.T) {
 }
 
 // Phí trả hàng: tính một lần mỗi phiếu dù phiếu có mấy dòng, ở ngày kho nhận; kho nhận thiếu món thì tính theo phần đã về như
-// số trả khách (ADR-52): dòng 200.000 về đủ, dòng 100.000 không về, phí 30.000 còn 20.000. Không tính phiếu chưa nhận, đã hủy,
-// không món nào về, phiếu đổi hàng không phí, đơn bị hãng đảo; người lọc kho khác không thấy.
+// số trả khách (ADR-52): dòng 200.000 về đủ, dòng 100.000 không về, phí 30.000 còn 20.000; về 1 trong 3 món, phí 10.000 thì khách nhận
+// floor(290.000 / 3) = 96.666, phí là 3.334. Không tính phiếu chưa nhận, đã hủy, không món nào về, đơn bị hãng đảo; người lọc kho khác không thấy.
 func TestRevenue_ReturnFee(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
@@ -204,6 +204,9 @@ func TestRevenue_ReturnFee(t *testing.T) {
 	lost1, lost2 := reportseed.ReturnLine{Item: 0, Qty: 2, Missing: 2}, reportseed.ReturnLine{Item: 1, Qty: 1, Missing: 1}
 	two("DU", done, fee("restocked", &at, 7, got1, got2))
 	two("THIEU", done, fee("restocked", &at, 30_000, got1, lost2))
+	third := received(at, 3, 100_000)
+	third.Fee, third.Lines[0].Sellable, third.Lines[0].Missing = 10_000, 1, 2
+	e.one(t, "BA", 3, 100_000, 0, done, third)
 	two("MAT", done, fee("restocked", &at, 1_000_000, lost1, lost2))
 	two("CHO", done, fee("requested", nil, 2_000_000, got1))
 	two("HUY", done, fee("cancelled", &at, 4_000_000, got1))
@@ -212,12 +215,12 @@ func TestRevenue_ReturnFee(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Rows) != 2 || r.Rows[0].Key != "2026-11-18" || r.Rows[0].ReturnFee != 20_007 || r.Rows[1].ReturnFee != 0 || r.Total.ReturnFee != 20_007 {
-		t.Errorf("phí trả hàng: %+v, mong 20007 ở ngày 18", r)
+	if len(r.Rows) != 2 || r.Rows[0].Key != "2026-11-18" || r.Rows[0].ReturnFee != 23_341 || r.Rows[1].ReturnFee != 0 || r.Total.ReturnFee != 23_341 {
+		t.Errorf("phí trả hàng: %+v, mong 23341 ở ngày 18", r)
 	}
 	// Mọi dòng thiếu giá vốn: Lợi nhuận chỉ còn phí.
-	if r.Total.Profit != 20_007 {
-		t.Errorf("lợi nhuận %d, mong 20007", r.Total.Profit)
+	if r.Total.Profit != 23_341 {
+		t.Errorf("lợi nhuận %d, mong 23341", r.Total.Profit)
 	}
 	other := byDay(t, "2026-11-17", "2026-11-18")
 	other.WarehouseIDs = []uuid.UUID{e.seed.Warehouse("Kho hai")}
