@@ -10,6 +10,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/affiliate"
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -32,9 +34,16 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 		now := h.now().UTC()
 		in.KeepDiscounts = !identity.Can(u, permOrderDiscount, nil)
 		in.KeepPrices = !identity.Can(u, permOrderPrice, nil)
+		owed, err := cash.ExchangeRefundOwed(ctx, tx, seller, params.ID)
+		if err != nil {
+			return nil, err //nolint:wrapcheck // cash đã bọc
+		}
 		res, err := w.Edit(ctx, tx, seller, params.ID, in, a, now)
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của order, promotion
+		}
+		if err := exchangeRefundAllowed(ctx, tx, u, seller, params.ID, owed); err != nil {
+			return nil, err
 		}
 		if len(res.Fields) > 0 {
 			after := res.Order.AuditFields()
@@ -104,7 +113,7 @@ func isOrderEditRefusal(err error) bool {
 		order.ErrInvalidInput, order.ErrOutOfStock,
 		order.ErrNotForSale, order.ErrMixedSellers, order.ErrVariantNotFound, order.ErrTotalOverflow,
 		order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds, order.ErrTrafficSourceInactive, order.ErrReturnNotAllowed,
-		promotion.ErrCouponRejected, customer.ErrInvalidPhone, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,
+		affiliate.ErrCommissionPaid, promotion.ErrCouponRejected, customer.ErrInvalidPhone, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,
 	} {
 		if errors.Is(err, e) {
 			return true
