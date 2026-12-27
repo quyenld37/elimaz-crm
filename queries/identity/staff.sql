@@ -94,3 +94,10 @@ WHERE u.status = 'active'
   AND (NOT @by_page::boolean OR p.page_ids IS NULL OR @scope_id::text = ANY(p.page_ids))
   AND (NOT @by_warehouse::boolean OR p.warehouse_ids IS NULL OR @scope_id::text = ANY(p.warehouse_ids::text[]))
 ORDER BY u.display_name, u.id;
+
+-- name: PutOwnPermissions :exec
+-- Quyền riêng của một nhân viên; NULL là về theo nhóm. Không đụng nhóm, kho, Page.
+INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions, updated_by)
+VALUES (@tenant_id, @user_id, sqlc.narg(own_permissions)::text[], sqlc.narg(updated_by))
+ON CONFLICT (tenant_id, user_id) DO UPDATE
+SET own_permissions = EXCLUDED.own_permissions, updated_by = EXCLUDED.updated_by, updated_at = now();

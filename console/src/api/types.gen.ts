@@ -94,6 +94,7 @@ export type Error = {
      * Chỉ có ở category_in_use — số danh mục con đang dùng
      */
     children?: number;
+    role?: PermissionMatrixRole;
     /**
      * Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task 263)
      */
@@ -276,6 +277,81 @@ export type Role = {
      * Nhóm có cột trên bảng Phân quyền nhóm
      */
     hasColumn: boolean;
+};
+
+export type StaffBasic = {
+    id: string;
+    displayName: string;
+    /**
+     * Nhóm quyền; null là chưa xếp nhóm
+     */
+    roleKey: string | null;
+    hasOwnPermissions: boolean;
+    isOwner: boolean;
+    status: 'active' | 'locked';
+};
+
+export type PermissionMatrix = {
+    rows: Array<PermissionMatrixRow>;
+    /**
+     * 14 nhóm có cột, đúng thứ tự cột, rồi Nhân viên vận chuyển (hasColumn false); không có Chủ
+     */
+    roles: Array<PermissionMatrixRole>;
+};
+
+export type PermissionMatrixRow = {
+    id: string;
+    parentId: string | null;
+    /**
+     * 1: module, 2: nhóm chức năng, 3: chức năng (chỉ cấp này tích được)
+     */
+    level: number;
+    name: string;
+    state: 'ready' | 'waiting' | 'locked';
+};
+
+export type PermissionMatrixRole = {
+    key: string;
+    name: string;
+    version: number;
+    ticked: Array<string>;
+    /**
+     * Nhóm có cột trên bảng Phân quyền nhóm
+     */
+    hasColumn: boolean;
+};
+
+export type SetRoleFunctionRequest = {
+    on: boolean;
+    version: number;
+};
+
+export type StaffPermissions = {
+    /**
+     * Các dòng quyền riêng đang tích; null là theo nhóm, rỗng là không quyền nào
+     */
+    own: Array<string> | null;
+    /**
+     * Các dòng của nhóm người đó; rỗng khi chưa xếp nhóm
+     */
+    role: Array<string>;
+    /**
+     * version của nhân viên (StaffMember.version)
+     */
+    version: number;
+    /**
+     * Khóa quyền riêng đang có hiệu lực mà không dòng nào ở own thể hiện (người chuyển từ mô hình cũ). Lưu lại quyền riêng thì mất
+     */
+    extraKeys: Array<string>;
+    /**
+     * Khóa kèm của các dòng ở own mà người này chưa có (người chuyển từ mô hình cũ). Lưu lại quyền riêng thì có thêm
+     */
+    missingKeys: Array<string>;
+};
+
+export type SetStaffPermissionsRequest = {
+    ticked: Array<string>;
+    version: number;
 };
 
 export type CreateRoleRequest = {
@@ -3949,6 +4025,14 @@ export type CancelOrderRequest = {
      */
     reason: 'customer_changed_mind' | 'out_of_stock' | 'unreachable' | 'wrong_info' | 'other' | 'wrong_product' | 'shipping_fee_high' | 'no_prepay' | 'duplicate' | 'slow_delivery' | 'bought_in_store';
     note?: string;
+};
+
+export type ReopenOrderRequest = {
+    version: number;
+    /**
+     * Bỏ mã giảm giá của đơn và tính lại tổng tiền
+     */
+    dropCoupon?: boolean;
 };
 
 export type AddOrderNoteRequest = {
@@ -9356,7 +9440,7 @@ export type AffiliateList = {
 export type AffiliateDetail = {
     affiliate: Affiliate;
     balances: AffiliateBalances;
-    profile: MaskedPayoutProfile;
+    profile: StaffPayoutProfile;
     links: Array<WebAffiliateLink>;
 };
 
@@ -9430,6 +9514,34 @@ export type MaskedPayoutProfile = {
     version: number;
 };
 
+/**
+ * Hồ sơ dạng che cho nhân viên, kèm lần duyệt gần nhất. Đường của website dùng MaskedPayoutProfile, không có các trường này.
+ */
+export type StaffPayoutProfile = {
+    exists: boolean;
+    verified: boolean;
+    holderMatches: boolean;
+    taxCommitment: boolean;
+    idLast4: string;
+    taxCodeLast4: string;
+    bankLast4: string;
+    bankBin: string;
+    bankName: string;
+    accountHolder: string;
+    verifiedAt?: string;
+    updatedAt?: string;
+    version: number;
+    /**
+     * Nguyên văn lý do nhân viên nhập khi duyệt. Không có khi hồ sơ chưa duyệt, duyệt không kèm lý do, duyệt trước khi có trường này, hoặc CTV đã xóa.
+     */
+    approveNote?: string;
+    /**
+     * Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
+     */
+    verifiedBy?: string;
+    verifiedByName?: string;
+};
+
 export type FullPayoutProfile = MaskedPayoutProfile & {
     idNumber: string;
     taxCode: string;
@@ -9438,6 +9550,9 @@ export type FullPayoutProfile = MaskedPayoutProfile & {
 
 export type VerifyProfileRequest = {
     version: number;
+    /**
+     * Lý do duyệt, được lưu nguyên văn. Tên chủ tài khoản khác tên CTV thì bắt buộc, ít nhất 10 ký tự (thiếu là holder_mismatch); tên khớp thì tùy chọn. Có dãy từ 9 chữ số, kể cả viết cách bằng khoảng trắng, chấm hay gạch, là invalid_input.
+     */
     reason?: string;
 };
 
@@ -9692,6 +9807,8 @@ export type PayoutRun = {
     note?: string;
     closedAt?: string;
     payable: number;
+    grossTotal?: Money;
+    taxTotal?: Money;
     netTotal: Money;
     paidCount: number;
     version: number;
@@ -10528,6 +10645,31 @@ export type CheckStaffEmailResponses = {
 
 export type CheckStaffEmailResponse = CheckStaffEmailResponses[keyof CheckStaffEmailResponses];
 
+export type ListStaffBasicData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/users/basic';
+};
+
+export type ListStaffBasicErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListStaffBasicError = ListStaffBasicErrors[keyof ListStaffBasicErrors];
+
+export type ListStaffBasicResponses = {
+    /**
+     * Nhân viên
+     */
+    200: Array<StaffBasic>;
+};
+
+export type ListStaffBasicResponse = ListStaffBasicResponses[keyof ListStaffBasicResponses];
+
 export type ReplaceStaffGrantsData = {
     body: ReplaceGrantsRequest;
     headers: {
@@ -10831,6 +10973,200 @@ export type ListPermissionsResponses = {
 };
 
 export type ListPermissionsResponse = ListPermissionsResponses[keyof ListPermissionsResponses];
+
+export type GetPermissionMatrixData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/permission-matrix';
+};
+
+export type GetPermissionMatrixErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPermissionMatrixError = GetPermissionMatrixErrors[keyof GetPermissionMatrixErrors];
+
+export type GetPermissionMatrixResponses = {
+    /**
+     * Bảng tích
+     */
+    200: PermissionMatrix;
+};
+
+export type GetPermissionMatrixResponse = GetPermissionMatrixResponses[keyof GetPermissionMatrixResponses];
+
+export type ResetPermissionMatrixData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/identity/permission-matrix/reset';
+};
+
+export type ResetPermissionMatrixErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ResetPermissionMatrixError = ResetPermissionMatrixErrors[keyof ResetPermissionMatrixErrors];
+
+export type ResetPermissionMatrixResponses = {
+    /**
+     * Bảng tích sau khi khởi tạo
+     */
+    200: PermissionMatrix;
+};
+
+export type ResetPermissionMatrixResponse = ResetPermissionMatrixResponses[keyof ResetPermissionMatrixResponses];
+
+export type SetRoleFunctionData = {
+    body: SetRoleFunctionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Khóa của nhóm (PermissionMatrixRole.key)
+         */
+        key: string;
+        /**
+         * Mã dòng (PermissionMatrixRow.id); dấu / trong mã gửi thành %2F
+         */
+        rowId: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/roles/{key}/functions/{rowId}';
+};
+
+export type SetRoleFunctionErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetRoleFunctionError = SetRoleFunctionErrors[keyof SetRoleFunctionErrors];
+
+export type SetRoleFunctionResponses = {
+    /**
+     * Nhóm sau khi đổi
+     */
+    200: PermissionMatrixRole;
+};
+
+export type SetRoleFunctionResponse = SetRoleFunctionResponses[keyof SetRoleFunctionResponses];
+
+export type ClearStaffPermissionsData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * version của nhân viên (StaffPermissions.version)
+         */
+        version: number;
+    };
+    url: '/api/v1/identity/staff/{id}/permissions';
+};
+
+export type ClearStaffPermissionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ClearStaffPermissionsError = ClearStaffPermissionsErrors[keyof ClearStaffPermissionsErrors];
+
+export type ClearStaffPermissionsResponses = {
+    /**
+     * Quyền sau khi đổi
+     */
+    200: StaffPermissions;
+};
+
+export type ClearStaffPermissionsResponse = ClearStaffPermissionsResponses[keyof ClearStaffPermissionsResponses];
+
+export type GetStaffPermissionsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/staff/{id}/permissions';
+};
+
+export type GetStaffPermissionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetStaffPermissionsError = GetStaffPermissionsErrors[keyof GetStaffPermissionsErrors];
+
+export type GetStaffPermissionsResponses = {
+    /**
+     * Quyền của nhân viên
+     */
+    200: StaffPermissions;
+};
+
+export type GetStaffPermissionsResponse = GetStaffPermissionsResponses[keyof GetStaffPermissionsResponses];
+
+export type SetStaffPermissionsData = {
+    body: SetStaffPermissionsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/identity/staff/{id}/permissions';
+};
+
+export type SetStaffPermissionsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetStaffPermissionsError = SetStaffPermissionsErrors[keyof SetStaffPermissionsErrors];
+
+export type SetStaffPermissionsResponses = {
+    /**
+     * Quyền sau khi đổi
+     */
+    200: StaffPermissions;
+};
+
+export type SetStaffPermissionsResponse = SetStaffPermissionsResponses[keyof SetStaffPermissionsResponses];
 
 export type ListServiceKeysData = {
     body?: never;
@@ -15062,6 +15398,39 @@ export type CancelOrderResponses = {
 };
 
 export type CancelOrderResponse = CancelOrderResponses[keyof CancelOrderResponses];
+
+export type ReopenOrderData = {
+    body: ReopenOrderRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/reopen';
+};
+
+export type ReopenOrderErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ReopenOrderError = ReopenOrderErrors[keyof ReopenOrderErrors];
+
+export type ReopenOrderResponses = {
+    /**
+     * reopenOrder
+     */
+    200: Order;
+};
+
+export type ReopenOrderResponse = ReopenOrderResponses[keyof ReopenOrderResponses];
 
 export type DeleteOrderData = {
     body: SoftDeleteRequest;
@@ -25844,7 +26213,7 @@ export type VerifyAffiliatePayoutProfileResponses = {
     /**
      * Hồ sơ dạng che
      */
-    200: MaskedPayoutProfile;
+    200: StaffPayoutProfile;
 };
 
 export type VerifyAffiliatePayoutProfileResponse = VerifyAffiliatePayoutProfileResponses[keyof VerifyAffiliatePayoutProfileResponses];

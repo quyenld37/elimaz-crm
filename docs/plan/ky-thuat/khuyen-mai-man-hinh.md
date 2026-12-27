@@ -87,9 +87,9 @@ export interface BatchBody { name: string; prefix?: string; quantity?: number; c
 
 - [ ] Menu đúng thứ tự của plan module; chín mục còn lại khóa. Gõ thẳng đường dẫn màn khóa → trang nói chưa làm, không phải lỗi.
 - [ ] Ở 1512, 768, 375: tạo mã → lên đơn có mã → số lượt tăng → hủy đơn → lượt trả lại; tự nhập 3 mã; sửa mã đã dùng; tắt rồi bật; mã trùng; mất mạng lúc lưu.
-- [ ] Gói ảnh ở `docs/plan/bang-chung/khuyen-mai/`, có mục "Chưa kiểm gì". Gửi chủ shop chốt.
+- [x] Gói ảnh ở `docs/plan/bang-chung/khuyen-mai/`, có mục "Chưa kiểm gì". Gửi chủ shop chốt (chốt 27/12).
 
 ### Việc 5. Nối API thật (Sonnet; nhánh và pull request riêng)
 
-- [ ] Chờ KM-1, KM-2, KM-3 đã gộp. Thay `pendingApi.ts` bằng client sinh.
-- [ ] Lặp luồng của việc 4 trên bản dev; đối ba số đã dùng, còn lại, doanh số với danh sách đơn. Kiểm, commit, báo điều phối đánh ✅.
+- [x] Chờ KM-1, KM-2, KM-3 đã gộp. Thay `pendingApi.ts` bằng client sinh (`programApi.ts`).
+- [ ] Lặp luồng của việc 4 trên bản dev (chưa có bản dev; đã đi trọn luồng qua HTTP với máy chủ và PostgreSQL thật ở `TestCouponFlow_ScreenToOrder`); đối ba số đã dùng, còn lại, doanh số với danh sách đơn. Kiểm, commit, báo điều phối đánh ✅.

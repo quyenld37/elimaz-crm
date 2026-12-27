@@ -83,6 +83,23 @@ Không nhóm nào nhận được các khóa này cho tới khi có dòng riêng
 | `customer.merge`, `customer.tags.manage`, `customer.feedback.*`, `order.discount.approve`, `order.requests.*`, `fulfillment.correct`, `fulfillment.callbacks.work`, `inventory.aged.read` | Không dòng nào nói tới việc này |
 | `cash.statements.*`, `cash.adjust`, `cash.payments.record`, `cash.refunds.waive` | Tiền; chưa có dòng |
 
+## Bảng tích và quyền riêng (PQ-4)
+
+1. **Đổi một dòng của nhóm** là tính lại toàn bộ quyền của nhóm từ các dòng đang tích, nên khóa kèm dùng chung chỉ mất khi
+   không còn dòng nào cần. Khóa của nhóm không thuộc dòng đang tích nào (chỉ có khi từng sửa bằng `updateRole` cũ) thì mất;
+   dòng audit giữ danh sách khóa trước và sau.
+2. **Chỉ phần thêm phải nằm trong quyền người gọi**, ở cả ba việc: đổi dòng của nhóm, khởi tạo mặc định, đặt hay bỏ quyền
+   riêng. Bớt quyền thì không đòi, để người quản phân quyền thu hẹp được quyền mình không có. Quyền người gọi đọc lại sau khi
+   đã khóa dòng, nên người vừa bị gỡ quyền không lấy lại được bằng cách đổi nhóm mình đang ở hay bấm khởi tạo mặc định.
+   `updateRole` cũ vẫn đòi cả phần gỡ.
+3. **Khởi tạo mặc định** chỉ đụng 14 nhóm có cột và chỉ ghi nhóm có thay đổi. Nhóm lại nhận quyền mẫu mới khi đồng bộ.
+4. **Quyền riêng lưu đúng bằng các dòng đã tích.** Người chuyển từ mô hình cũ có thể giữ khóa không dòng nào thể hiện:
+   `getStaffPermissions` trả chúng ở `extraKeys`, và khóa kèm còn thiếu ở `missingKeys`. Lưu lại quyền riêng thì `extraKeys`
+   mất và khóa kèm được thêm (tính là quyền thêm, theo luật 2). Không âm thầm giữ, vì khi đó màn nói một người có ít quyền hơn
+   thật. Tích rỗng lưu `'{}'`, không có cả `realtime.subscribe`.
+5. **Danh sách nhân viên cho tab Phân quyền** là route riêng `listStaffBasic` (`identity.roles.manage`): mã, tên hiển thị,
+   nhóm, cờ quyền riêng, cờ chủ, trạng thái. Guard nhận một quyền mỗi route; mở `listStaff` cho quyền này sẽ lộ email và kho.
+
 ## Chuyển người cũ
 
 Chạy sau migrate, mỗi shop một transaction, chỉ xét người chưa có dòng `staff_access`, nên chạy lại không đổi gì. Chỉ vai
@@ -144,4 +161,5 @@ xong mới đổi nhóm. Sau deploy, xem audit `identity.user.grants` trong kho�
 `internal/modules/identity`: `functions_test.go` (số dòng, ô tích, khóa không trùng, mọi khóa có chỗ), `convert_test.go`
 (không ai thêm quyền, chạy lại không đổi), `staff_test.go` (xếp nhóm, kho, chủ, shop khác), `roles_custom_test.go` (sửa quyền
 của nhóm). `internal/httpapi`: `function_rows_test.go` (tích một dòng là gọi được API của dòng đó),
-`handlers_identity_test.go` (API xếp nhóm).
+`handlers_identity_test.go` (API xếp nhóm), `handlers_permission_matrix_test.go` (API bảng tích, quyền riêng). Luật của bảng
+tích và quyền riêng: `internal/modules/identity/matrix_test.go`.
