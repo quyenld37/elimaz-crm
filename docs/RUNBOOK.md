@@ -570,6 +570,13 @@ go run ./tools/adminunits -in data/admin-units/2026-12-27.csv -out migrations/<s
 4. Sau deploy: đồng bộ lại địa giới của từng hãng vận chuyển rồi xem danh sách chưa khớp. Bộ đệm địa giới của web giữ
    1 ngày.
 
+5. Địa chỉ cũ: `customer.old_admin_units` (địa giới trước 01/07/2025, không đổi nữa) và `customer.admin_unit_successors`
+   (xã cũ → xã hiện hành). Xã hiện hành nào bị thay thì thêm vào cùng migration các dòng xã cũ → xã thay nó; thiếu thì
+   nhân viên chọn xã cũ đó không thấy xã mới. `TestOldAdminUnitsData` báo khi có xã hiện hành chưa có xã cũ nào.
+   Tệp đang dùng: `data/admin-units/cu-2025-06-30.csv`, dựng từ bảng chuyển đổi 01/07/2025 ở repo công khai
+   `sunshine-tech/VietnamProvinces` (tệp `BangChuyendoiĐVHCmoi_cu_khong_merge.csv`), đã sửa 3 mã xã gõ trùng (Đặng Xá
+   00556, Mỹ Hưng 01651, Phú Thịnh 02482), 2 dòng ghi sai tỉnh (Tân An, Hà Tiên), thêm 5 huyện đảo không có xã.
+
 Xã ngừng dùng vẫn ở trong bảng để đơn, khách cũ hiện tên; lưu địa chỉ mới bằng mã đó bị từ chối. Đường lui: sinh
 migration mới từ tệp CSV cũ.
 

@@ -1,5 +1,5 @@
 // Luật của form thêm, sửa khách: kiểm ô nhập, thân gửi máy chủ, ghép bản đang gõ với bản người khác vừa sửa.
-import type { AddressInput, CreateCustomerRequest, UpdateCustomerRequest } from "../../api";
+import type { AddressInput, CreateCustomerRequest, OldArea, UpdateCustomerRequest } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
 import { cleanPhone } from "../../shared/khung";
 import { isMasked, phonePatch } from "../../shared/phone";
@@ -14,6 +14,8 @@ export interface AreaDraft {
   line: string;
   provinceCode: string;
   wardCode: string;
+  /** Địa chỉ cũ khách đọc; đang chọn dở thì chưa có tỉnh, xã mới. */
+  oldArea?: OldArea | undefined;
 }
 export type CustomerDraft = ProfileDraft & AreaDraft & { phone: string };
 /** Địa chỉ đang gõ; wardName chỉ để hiện trong ô chọn. */
@@ -67,7 +69,7 @@ export function validatePhone(phone: string): string | undefined {
 const missingArea = (a: AreaDraft) =>
   [
     a.line.trim() === "" ? "số nhà, đường" : "",
-    a.provinceCode === "" ? "tỉnh, thành phố" : "",
+    a.provinceCode === "" && a.oldArea === undefined ? "tỉnh, thành phố" : "",
     a.wardCode === "" ? "phường, xã" : "",
   ].filter((x) => x !== "");
 
@@ -87,7 +89,7 @@ function only<K extends string>(all: Record<K, string | undefined>): Errors<K> {
 }
 
 export function validateCustomer(d: CustomerDraft, today: Date) {
-  const hasAddress = d.line.trim() !== "" || d.provinceCode !== "" || d.wardCode !== "";
+  const hasAddress = d.line.trim() !== "" || d.provinceCode !== "" || d.oldArea !== undefined;
   return only({
     fullName: d.fullName.trim() === "" ? "Nhập họ tên" : undefined,
     phone: validatePhone(d.phone),
@@ -111,6 +113,7 @@ export const addressInput = (a: AddressDraft): AddressInput => ({
   line: a.line.trim(),
   provinceCode: a.provinceCode,
   wardCode: a.wardCode,
+  ...(a.oldArea === undefined ? {} : { oldWardCode: a.oldArea.wardCode }),
 });
 
 /** Thân sửa địa chỉ: SĐT đang che mà chưa gõ lại thì không gửi. */
@@ -157,4 +160,20 @@ export function mergeDraft<T extends { [K in keyof T]: string }>(draft: T, old: 
     out[k] = next[k];
   }
   return { draft: out, dropped };
+}
+
+/** Như mergeDraft cho địa chỉ: tỉnh, xã, địa chỉ cũ đi liền nhau, máy chủ đổi một thì lấy cả ba của máy chủ. */
+export function mergeAddress(draft: AddressDraft, old: AddressDraft, next: AddressDraft): AddressDraft {
+  const text = ({ name, phone, line }: AddressDraft) => ({ name, phone, line });
+  const area = ({ provinceCode, wardCode, wardName, oldArea }: AddressDraft) => ({
+    provinceCode,
+    wardCode,
+    wardName,
+    oldArea,
+  });
+  const moved =
+    old.provinceCode !== next.provinceCode ||
+    old.wardCode !== next.wardCode ||
+    old.oldArea?.wardCode !== next.oldArea?.wardCode;
+  return { ...mergeDraft(text(draft), text(old), text(next)).draft, ...area(moved ? next : draft) };
 }

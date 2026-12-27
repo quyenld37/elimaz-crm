@@ -74,7 +74,8 @@ export function usePerms() {
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const grants = me.data?.grants ?? [];
   return {
-    loaded: me.isSuccess,
+    // Theo data, không theo isSuccess: đọc lại lỗi (429, rớt mạng) vẫn giữ màn đang mở và chữ đang gõ.
+    loaded: me.data !== undefined,
     userId: me.data?.userId ?? "",
     roleKey: me.data === undefined ? undefined : myRoleKey(me.data),
     // PQ-8 chưa lên máy chủ (getMe chưa có isOwner) thì chưa tạo tài khoản, đặt lại mật khẩu được.

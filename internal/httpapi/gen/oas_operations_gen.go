@@ -309,6 +309,7 @@ const (
 	ListMessagesOperation                   OperationName = "ListMessages"
 	ListMyRemindersOperation                OperationName = "ListMyReminders"
 	ListMySessionsOperation                 OperationName = "ListMySessions"
+	ListOldAdminUnitsOperation              OperationName = "ListOldAdminUnits"
 	ListOpeningStocktakesOperation          OperationName = "ListOpeningStocktakes"
 	ListOrderDuplicatesOperation            OperationName = "ListOrderDuplicates"
 	ListOrderPaymentsOperation              OperationName = "ListOrderPayments"

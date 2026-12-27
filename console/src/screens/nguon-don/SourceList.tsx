@@ -141,7 +141,7 @@ export function SourceList() {
     <Button
       size="lg"
       className="h-10 max-md:h-11"
-      disabled={!sources.isSuccess || toggle.pending}
+      disabled={sources.data === undefined || toggle.pending}
       onClick={() => {
         setForm("");
       }}

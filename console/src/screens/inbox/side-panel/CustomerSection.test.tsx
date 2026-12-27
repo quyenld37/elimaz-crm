@@ -2,9 +2,8 @@
 // SĐT đang che ở khối Khách: chỉ là chữ, không có nút gọi hay sao chép số có dấu *.
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { ConversationDetail } from "../../../api";
+import type { ConversationCustomerCard, ConversationDetail } from "../../../api";
 import { renderScreens, reply } from "../../../app/screenTestkit";
-import type { CustomerCard } from "../pendingApi";
 import { P1, account, conv } from "../inboxTestkit";
 import { CustomerSection } from "./CustomerSection";
 
@@ -21,7 +20,7 @@ it("một số che, một số đủ: chỉ số đủ gọi và sao chép đư�
   const card = {
     customer: { ...conv(1).customer, phones: ["******0001", "0900000002"], tags: [] },
     recentOrders: [],
-  } as unknown as CustomerCard;
+  } as unknown as ConversationCustomerCard;
   const detail = { conversation: conv(1), page: account(P1, "Trang") } as ConversationDetail;
   renderScreens([], "/x", [
     { path: "/x", element: <CustomerSection card={card} detail={detail} can={(p) => p === "customer.read"} /> },

@@ -3,13 +3,14 @@
 import type {
   AddressInput,
   CallLog,
+  ChatOrderRef,
+  ConversationCustomerCard,
   ConversationSummary,
   CreateCallLogRequest,
   CustomerAddress,
   OrderListItem,
   Reminder,
 } from "../src/api/index.ts";
-import type { CustomerCard, UnconfirmedOrder } from "../src/screens/inbox/pendingApi.ts";
 import { PEOPLE_ROWS, SOURCE_ROWS, donGia } from "./fakeDon.ts";
 import type { Reply } from "./fakeTinNhan.ts";
 
@@ -108,7 +109,7 @@ export function createSidePanel(w: World) {
     return (r?.body as { items: OrderListItem[] }).items;
   };
 
-  function card(conversationId: string): CustomerCard | undefined {
+  function card(conversationId: string): ConversationCustomerCard | undefined {
     const row = w.row(conversationId);
     if (row === undefined) return undefined;
     const n = w.caseOf(conversationId);
@@ -117,7 +118,7 @@ export function createSidePanel(w: World) {
     const all = orders();
     // Đơn vừa lên từ hội thoại này đứng đầu.
     const mine = all.filter((o) => o.customerId === id);
-    const open: UnconfirmedOrder[] = [];
+    const open: ChatOrderRef[] = [];
     if (n === BIG_CUSTOMER || n === 1) {
       for (const label of ["new", "awaiting_customer", "out_of_stock"] as const) {
         const o = all.find((x) => x.label === label);
@@ -125,9 +126,11 @@ export function createSidePanel(w: World) {
           open.push({
             id: o.id,
             code: o.code,
+            status: "new",
             label,
             grandTotal: n === 1 ? 128_450_000 : o.grandTotal,
             createdAt: o.createdAt,
+            version: 1,
           });
       }
     }
@@ -166,7 +169,7 @@ export function createSidePanel(w: World) {
   }
 
   /** Như máy chủ (HC-2): thiếu customer.read thì không SĐT, chỉ số bằng 0; thiếu order.read thì các khối đơn rỗng. */
-  function trim(c: CustomerCard): CustomerCard {
+  function trim(c: ConversationCustomerCard): ConversationCustomerCard {
     const { id, rootId, name, nameSource, doNotContact } = c.customer;
     const zero = { orderCount: 0, deliveredCount: 0, returnedCount: 0, returnRateBp: 0, totalSpent: 0 };
     return {

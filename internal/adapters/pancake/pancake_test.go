@@ -1,9 +1,11 @@
 package pancake_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -301,6 +303,30 @@ func TestSend(t *testing.T) {
 	}
 }
 
+// Token page nằm trong query của URL, mà lỗi mạng của net/http mang nguyên URL: lỗi và log của adapter không được có token
+// (ADR-55).
+func TestErrorsHideToken(t *testing.T) {
+	const secret = "TOKEN-BI-MAT"
+	var logs bytes.Buffer
+	a := pancake.New(pancake.Options{
+		BaseURL: "http://127.0.0.1:1", Logger: slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+	})
+	acc, cred := target()
+	cred.AccessToken = secret
+	_, err := a.HealthCheck(t.Context(), acc, cred)
+	if err == nil {
+		t.Fatal("máy không có ai nghe mà không lỗi")
+	}
+	for e := err; e != nil; e = errors.Unwrap(e) {
+		if strings.Contains(e.Error(), secret) {
+			t.Fatal("lỗi mang token")
+		}
+	}
+	if strings.Contains(logs.String(), secret) {
+		t.Fatal("log mang token")
+	}
+}
+
 func TestSendCommentAndImage(t *testing.T) {
 	img := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/files/chuyen" {
@@ -415,7 +441,8 @@ func TestClassify(t *testing.T) {
 
 func TestPlatform(t *testing.T) {
 	for id, want := range map[string]string{
-		"1487628587763358": "facebook", "tt_6711731671916708866": "tiktok", "pzl_123": "zalo", "igo_1": "instagram", "": "other",
+		"1487628587763358": "facebook", "tt_6711731671916708866": "tiktok", "pzl_123": "zalo_personal", "zl_123": "zalo",
+		"ttm_1": "tiktok", "tts_1": "tiktok", "igo_1": "instagram", "": "other",
 	} {
 		if got := pancake.Platform(id); got != want {
 			t.Errorf("Platform(%q) = %s, muốn %s", id, got, want)

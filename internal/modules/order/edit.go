@@ -549,8 +549,8 @@ func (e *editRun) readMore(ctx context.Context) error {
 		a := e.p.addr
 		e.addrComplete = a.ProvinceCode != "" && a.WardCode != ""
 		if e.addrComplete {
-			if _, err := customer.ValidateUnits(ctx, e.tx, a.ProvinceCode, a.WardCode); err != nil {
-				return fmt.Errorf("kiểm địa chỉ giao: %w", err)
+			if err := validateUnits(ctx, e.tx, a); err != nil {
+				return err
 			}
 		} else if e.cur.Status == StatusConfirmed {
 			return ErrAddressIncomplete

@@ -166,6 +166,7 @@ func isCustomerRefusal(err error) bool {
 func addressIn(a gen.AddressInput) customer.AddressInput {
 	return customer.AddressInput{
 		Name: a.Name, Phone: string(a.Phone), Line: a.Line, ProvinceCode: a.ProvinceCode, WardCode: a.WardCode,
+		OldWardCode: a.OldWardCode.Or(""),
 	}
 }
 
@@ -231,7 +232,7 @@ func statsOut(s customer.Stats, now time.Time) gen.CustomerStats {
 func addressOut(a customer.Address) gen.CustomerAddress {
 	addr := gen.Address{
 		Name: string(a.Name), Phone: string(a.Phone), Line: string(a.Line),
-		ProvinceCode: gen.NewOptString(a.ProvinceCode), WardCode: gen.NewOptString(a.WardCode),
+		ProvinceCode: gen.NewOptString(a.ProvinceCode), WardCode: gen.NewOptString(a.WardCode), OldArea: oldAreaOut(a.OldArea),
 	}
 	if a.ProvinceName != "" {
 		addr.ProvinceName = gen.NewOptString(a.ProvinceName)

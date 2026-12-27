@@ -187,7 +187,7 @@ export function CarrierAccounts() {
         )
       }
     >
-      {accounts.isError ? (
+      {accounts.data === undefined && accounts.isError ? (
         <ErrorBlock error={accounts.error} what="tài khoản hãng" onRetry={() => void refetch()} />
       ) : accounts.isPending ? (
         <LoadingLines />

@@ -4,7 +4,13 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ChevronDown, Copy, Phone, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { addCustomerIdentity, listCustomerCalls, setCustomerDoNotContact, type ConversationDetail } from "../../../api";
+import {
+  addCustomerIdentity,
+  listCustomerCalls,
+  setCustomerDoNotContact,
+  type ConversationCustomerCard,
+  type ConversationDetail,
+} from "../../../api";
 import { ApiError, unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { Button } from "@/components/ui/button";
@@ -32,7 +38,6 @@ import {
   formatDate,
 } from "../../../shared/khung";
 import { isMasked } from "../../../shared/phone";
-import type { CustomerCard } from "../pendingApi";
 import { idem, refreshConversation } from "../conversation/messageWrites";
 import { CallDialog } from "./CallDialog";
 import { customerPrivate } from "./infoRules";
@@ -56,7 +61,7 @@ export function CustomerSection({
   detail,
   can,
 }: {
-  card: CustomerCard;
+  card: ConversationCustomerCard;
   detail: ConversationDetail;
   can: (p: string) => boolean;
 }) {
