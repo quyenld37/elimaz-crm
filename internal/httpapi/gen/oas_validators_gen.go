@@ -14747,6 +14747,42 @@ func (s *Error) Validate() error {
 
 	var failures []validate.FieldError
 	if err := func() error {
+		if value, ok := s.DebtAmount.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "debtAmount",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.PaidCommissionAmount.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "paidCommissionAmount",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.Reason.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -18117,6 +18153,24 @@ func (s *LedgerEntry) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.ReasonCode.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "reasonCode",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Pending.Validate(); err != nil {
 			return err
 		}
@@ -18179,6 +18233,29 @@ func (s LedgerEntryKind) Validate() error {
 	case "adjustment":
 		return nil
 	case "payout":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s LedgerEntryReasonCode) Validate() error {
+	switch s {
+	case "order_cancelled":
+		return nil
+	case "returned_before_delivery":
+		return nil
+	case "fully_returned":
+		return nil
+	case "partially_returned":
+		return nil
+	case "delivery_reversed":
+		return nil
+	case "attribution_rejected":
+		return nil
+	case "attribution_changed":
+		return nil
+	case "line_removed":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)

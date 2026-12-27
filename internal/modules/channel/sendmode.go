@@ -53,8 +53,8 @@ func (w Writer) SetSendMode(ctx context.Context, tx pgx.Tx, id uuid.UUID, mode s
 // kiện chế độ nguồn (Task 267; không đổi chữ ký SetSendMode, Q-X1): sang enabled đặt live_since = now, về read_only đặt
 // NULL; version tăng 1; audit channel.send_mode_changed, báo hiệu channel.status như SetSendMode; sang enabled ghi
 // lệnh cảnh báo thường send-mode:<id>. Khóa dòng tài khoản (ADR-46 nhóm 3) trước khi so chế độ. Lỗi:
-// ErrInvalidSendMode (from, to lạ hay bằng nhau), ErrAccountNotFound, ErrModeMismatch (chế độ hiện tại ≠ from, không
-// đổi gì). Bên gọi (mở gửi) khóa quy tắc tự động (nhóm 6) sau hàm này.
+// ErrInvalidSendMode (from, to lạ hay bằng nhau), ErrAccountNotFound, ErrModeMismatch (chế độ hiện tại ≠ from, hay bật
+// gửi cho Page đã ngắt; không đổi gì). Bên gọi (mở gửi) khóa quy tắc tự động (nhóm 6) sau hàm này.
 func (w Writer) SwitchSendMode(ctx context.Context, tx pgx.Tx, id uuid.UUID, from, to string, actor identity.AuthUser,
 	now time.Time,
 ) (ChannelAccount, error) {
@@ -63,8 +63,12 @@ func (w Writer) SwitchSendMode(ctx context.Context, tx pgx.Tx, id uuid.UUID, fro
 		return ChannelAccount{}, ErrInvalidSendMode
 	}
 	q := store.New(tx)
-	if _, err := q.LockAccount(ctx, id); err != nil {
+	cur, err := q.LockAccount(ctx, id)
+	if err != nil {
 		return ChannelAccount{}, notFound(err, "khóa tài khoản kênh")
+	}
+	if to == SendModeEnabled && cur.Status == StatusDisconnected {
+		return ChannelAccount{}, ErrModeMismatch
 	}
 	n, err := q.SwitchSendMode(ctx, store.SwitchSendModeParams{ToMode: to, FromMode: from, Now: now.UTC(), ID: id})
 	if err != nil {

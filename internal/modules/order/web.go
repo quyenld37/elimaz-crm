@@ -49,7 +49,9 @@ type WebQuoted struct {
 // Lines, CouponCode, ShippingFee như WebQuoteInput; Note là ghi chú của khách (thành ghi chú nội bộ của đơn);
 // ReferralRef như CreateInput. Giá, giảm chiến dịch, giảm mã luôn do CRM tính lại; số của website chỉ để so. Shipping
 // (nil: website không gửi) là hãng/dịch vụ khách chọn, đã được lớp HTTP đối chiếu (Task 490), lưu lên đơn.
+// WebsiteID là website của khóa dịch vụ (bắt buộc): tạm dừng nhận đơn xét theo website này.
 type WebOrderInput struct {
+	WebsiteID    uuid.UUID
 	ExternalRef  string
 	Customer     WebCustomer
 	ShipAddress  ShipAddress
@@ -118,7 +120,7 @@ const maxWebNoteRunes = 2000
 // CreateFromWeb tạo đơn website in trong tx của bên gọi (một transaction; lỗi nào bên gọi cũng lùi cả). Người bán là
 // catalog.DefaultSeller, nguồn là nguồn có key web (SourceByKey), kênh web, ý định new, actor a là khóa dịch vụ. Thứ tự:
 //
-//  1. Đã có đơn web của ExternalRef → trả đơn đó (Replayed), không ghi gì. Chưa có mà shop đang tạm dừng nhận đơn web
+//  1. Đã có đơn web của ExternalRef → trả đơn đó (Replayed), không ghi gì. Chưa có mà website của khóa đang tạm dừng nhận đơn
 //     (GetWebIntake, đọc không khóa) và đơn gửi thẳng (sync) → ErrWebIntakePaused; queued vẫn nhận (Task 456).
 //     Lựa chọn giao hàng có vấn đề (shipProblem, Task 490): sync → ErrShipCarrierUnavailable, ErrShipFeeMismatch,
 //     ErrShipUnverified; queued → vẫn tạo, price_review, lựa chọn lưu kèm vấn đề.
@@ -149,7 +151,7 @@ func (w Writer) CreateFromWeb(ctx context.Context, tx pgx.Tx, in WebOrderInput, 
 	if res, found, err := webOrderByRef(ctx, tx, seller, in.ExternalRef); found || err != nil {
 		return res, err
 	}
-	if err := checkWebIntake(ctx, tx, in.SubmittedVia); err != nil {
+	if err := checkWebIntake(ctx, tx, in.WebsiteID, in.SubmittedVia); err != nil {
 		return WebOrderResult{}, err
 	}
 	src, err := SourceByKey(ctx, tx, SourceKeyWeb)
@@ -173,7 +175,7 @@ func (w Writer) CreateFromWeb(ctx context.Context, tx pgx.Tx, in WebOrderInput, 
 
 // validateWebOrder kiểm phần riêng của đơn web (dòng, phí, mã: QuoteWeb; địa chỉ, tham chiếu: Create).
 func validateWebOrder(in WebOrderInput) error {
-	if in.ExternalRef == "" || !optText(in.ExternalRef, maxExternalRefRunes) ||
+	if in.WebsiteID == uuid.Nil || in.ExternalRef == "" || !optText(in.ExternalRef, maxExternalRefRunes) ||
 		(in.SubmittedVia != SubmittedSync && in.SubmittedVia != SubmittedQueued) ||
 		!money(in.Quoted.GrandTotal) || utf8.RuneCountInString(in.Note) > maxWebNoteRunes || !validShipChoice(in.Shipping) {
 		return fmt.Errorf("%w: đơn web", ErrInvalidInput)

@@ -2934,6 +2934,7 @@ paths:
     patch:
       operationId: updateOrder
       summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden'
+      description: 'Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)'
       x-permission: order.update
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -2959,7 +2960,9 @@ paths:
       summary: Tạo vận đơn cho đơn bằng một tài khoản hãng (vận đơn creating, lệnh tạo ở hãng chạy nền)
       description: >-
         Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn đổi
-        chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+        chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua
+        mà đơn gốc đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm
+        paidCommissionAmount (CTV-9).
       x-permission: fulfillment.ship
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -4238,6 +4241,7 @@ paths:
     post:
       operationId: cancelOrder
       summary: 'Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21, PQ-1)'
+      description: 'Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)'
       x-permission: order.cancel
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -4285,7 +4289,7 @@ paths:
     post:
       operationId: deleteOrder
       summary: 'Xóa đơn (không khôi phục): đơn rời mọi danh sách, số đếm, báo cáo, chỉ còn ở Lịch sử sửa xóa'
-      description: 'Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict.'
+      description: 'Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)'
       x-permission: order.delete
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -4434,6 +4438,7 @@ paths:
         Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang cancel_requested: cặp giữ mở (không có
         resolution) cho tới khi hãng xác nhận hủy (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432).
         Hủy đơn đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden, không đổi gì (PQ-1).
+        Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
       x-permission: order.duplicates.resolve
       parameters:
         - $ref: "#/components/parameters/DuplicateOrderID"
@@ -4460,7 +4465,9 @@ paths:
       summary: 'Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)'
       description: >-
         Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần
-        thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu.
+        thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập
+        được phiếu khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409 affiliate_commission_paid kèm
+        paidCommissionAmount (CTV-9).
       x-permission: order.return
       parameters:
         - $ref: "#/components/parameters/OrderID"
@@ -4566,6 +4573,9 @@ paths:
     post:
       operationId: receiveReturn
       summary: 'Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22)'
+      description: >-
+        Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món trả, hay gửi không cấn trừ), đơn gốc đã
+        chi hoa hồng: chỉ Chủ shop nhận được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
       x-permission: order.return.receive
       parameters:
         - $ref: "#/components/parameters/ReturnID"
@@ -5530,6 +5540,8 @@ paths:
         Chưa lưu lần nào → không ưu tiên, không phí dự phòng, version 1. carriers gồm mọi tài khoản bật showOnWeb trừ
         revoked (tài khoản không active không hiện trên website); shipments30d đếm vận đơn chưa hủy tạo trong 30 ngày.
       x-permission: fulfillment.carrier_accounts.read
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getWebCarrierSettings
@@ -5549,6 +5561,7 @@ paths:
         (tài khoản nhập tay, hãng lỗi hay quá 3 s); không có thì website nhận 503 retry_later.
       x-permission: fulfillment.carrier_accounts.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5576,6 +5589,7 @@ paths:
         fulfillment.web_carrier_order.update; sự kiện carrier.web_settings_changed làm mới bộ đệm website.
       x-permission: fulfillment.carrier_accounts.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5597,6 +5611,8 @@ paths:
       operationId: getWebIntake
       summary: 'Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403'
       x-authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getWebIntake
@@ -5615,6 +5631,7 @@ paths:
         Mở lại không cần lý do (gửi rỗng thì xóa lý do cũ).
       x-permission: order.web_intake.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5636,6 +5653,8 @@ paths:
       operationId: getBanners
       summary: 'Danh sách banner trang chủ theo thứ tự hiện, kèm revision, trạng thái hiện/ẩn (lý do), ảnh, chiến dịch, danh mục, mẫu được nhắc (Task 453)'
       x-permission: content.read
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getBanners
@@ -5655,6 +5674,7 @@ paths:
         Ghim ≤ 3 mẫu đang bán thuộc nguồn của banner (chiến dịch, danh mục và danh mục con).
       x-permission: content.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5678,6 +5698,8 @@ paths:
       x-permission: content.read
       x-idempotency: exempt
       x-idempotency-reason: "Chỉ tính hiện/ẩn từ thân yêu cầu, không ghi dữ liệu"
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       requestBody:
         required: true
         content:
@@ -5698,6 +5720,8 @@ paths:
       operationId: getLooks
       summary: 'Danh sách bộ phối theo thứ tự, kèm revision, trạng thái hiện/ẩn (lý do, món gây ra, tiêu đề tự động, link), mẫu, ảnh của các món, danh mục (Task 454)'
       x-permission: content.read
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       responses:
         "200":
           description: getLooks
@@ -5718,6 +5742,7 @@ paths:
         6 ký tự, chiều cao 130–200, ≤ 6 danh mục, mã và link key khác nhau (invalid_look). Món không cần đang bán (bộ ẩn).
       x-permission: content.manage
       parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
@@ -5741,6 +5766,8 @@ paths:
       x-permission: content.read
       x-idempotency: exempt
       x-idempotency-reason: "Chỉ tính hiện/ẩn từ thân yêu cầu, không ghi dữ liệu"
+      parameters:
+        - $ref: "#/components/parameters/WebsiteQuery"
       requestBody:
         required: true
         content:
@@ -9066,7 +9093,7 @@ paths:
     put:
       operationId: setChannelSendMode
       summary: 'Đổi chế độ gửi của Page (read_only = chỉ xem, enabled = gửi thật); kiểm version, ghi nhật ký (Task 145)'
-      description: Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được.
+      description: Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
       x-permission: channel.manage
       parameters:
         - $ref: "#/components/parameters/ChannelID"
@@ -12162,6 +12189,9 @@ paths:
     post:
       operationId: verifyAffiliatePayoutProfile
       summary: Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do)
+      description: >-
+        Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng, hay đã đóng mà còn nợ → 409
+        duplicate_identity kèm affiliateId, affiliateCode, debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
       x-permission: affiliate.payout.approve
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -13215,6 +13245,13 @@ components:
       schema:
         type: string
         pattern: "^[A-Za-z0-9_-]{1,64}$"
+    WebsiteQuery:
+      name: websiteId
+      in: query
+      description: Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+      schema:
+        type: string
+        format: uuid
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -14227,6 +14264,8 @@ components:
         - policy_incomplete
         - default_rule_needed
         - profile_unverified
+        - duplicate_identity
+        - affiliate_commission_paid
       properties:
         error:
           type: string
@@ -14248,7 +14287,17 @@ components:
         affiliateId:
           type: string
           format: uuid
-          description: Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
+          description: Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT; ở duplicate_identity — hồ sơ đang dùng CCCD đó (CTV-9)
+        affiliateCode:
+          type: string
+          description: Chỉ có ở duplicate_identity — mã CTV đang dùng CCCD đó; vắng khi CTV đó chưa được cấp mã (CTV-9)
+        debtAmount:
+          # Chỉ có ở duplicate_identity khi CTV trùng CCCD đã đóng mà còn nợ — số còn nợ (CTV-9)
+          $ref: "#/components/schemas/Money"
+        paidCommissionAmount:
+          # Chỉ có ở affiliate_commission_paid — hoa hồng đã chi của đơn, đã trừ phần thu hồi, cộng hoa hồng
+          # đã chi của các đơn mà nó thay thế qua đổi hàng, không trừ phần thu hồi (CTV-9)
+          $ref: "#/components/schemas/Money"
         blockingMergeId:
           type: string
           format: uuid
@@ -30695,6 +30744,21 @@ components:
           description: Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
         verifiedByName:
           type: string
+        sharedBank:
+          type: array
+          description: CTV khác đang dùng cùng ngân hàng và số tài khoản, để nhân viên xem lại; không chặn duyệt. Không có khi không trùng (CTV-9).
+          items:
+            $ref: "#/components/schemas/SharedBankAffiliate"
+    SharedBankAffiliate:
+      type: object
+      required: [affiliateId]
+      properties:
+        affiliateId:
+          type: string
+          format: uuid
+        affiliateCode:
+          type: string
+          description: Không có khi CTV chưa được cấp mã.
     FullPayoutProfile:
       allOf:
         - $ref: "#/components/schemas/MaskedPayoutProfile"
@@ -30743,6 +30807,10 @@ components:
           enum: [accrual, approve, reversal, clawback, adjustment, payout]
         reason:
           type: string
+        reasonCode:
+          type: string
+          enum: [order_cancelled, returned_before_delivery, fully_returned, partially_returned, delivery_reversed, attribution_rejected, attribution_changed, line_removed]
+          description: Vì sao trừ hoa hồng, chỉ có ở reversal, clawback. Không có khi hoa hồng đã được tính lại sau bút toán này nên không còn biết chắc lý do (CTV-9).
         actorType:
           type: string
         actorName:

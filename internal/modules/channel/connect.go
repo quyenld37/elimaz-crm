@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -251,7 +252,8 @@ func putRoute(ctx context.Context, tx pgx.Tx, kind, key string) error {
 	return nil
 }
 
-// Disconnect ngắt Page id trong tx của bên gọi: khóa dòng, status = disconnected (giữ tuyến: tin tới sau vẫn được
+// Disconnect ngắt Page id trong tx của bên gọi: khóa dòng, đang gửi thật thì về chỉ xem (SwitchSendMode, có audit; nối
+// lại không tự gửi thật), status = disconnected (giữ tuyến: tin tới sau vẫn được
 // lưu), audit channel.disconnected, báo hiệu, ghi lệnh unsubscribe_page; token chỉ bị xóa khi lệnh đó kết thúc (OA
 // Zalo: xóa ngay, không lệnh). Đã
 // disconnected → trả tài khoản, không ghi gì. Không có → ErrAccountNotFound.
@@ -263,6 +265,11 @@ func (w Writer) Disconnect(ctx context.Context, tx pgx.Tx, id uuid.UUID, actor i
 	cur := accountFrom(accountRow(r))
 	if cur.Status == StatusDisconnected {
 		return cur, nil
+	}
+	if cur.SendMode == SendModeEnabled {
+		if _, err := w.SwitchSendMode(ctx, tx, id, SendModeEnabled, SendModeReadOnly, actor, time.Now().UTC()); err != nil {
+			return ChannelAccount{}, err
+		}
 	}
 	if _, err := MarkStatus(ctx, tx, id, StatusDisconnected, ""); err != nil {
 		return ChannelAccount{}, err

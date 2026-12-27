@@ -119,7 +119,7 @@ Còn lại dùng client sinh. Dữ liệu giả: tạo `console/qa/fakeHopChat.t
 
 ### Việc 9. Nối API thật (Sonnet; nhánh và pull request riêng)
 
-- [ ] Chờ HC-2 đến HC-5 gộp. Thay `pendingApi.ts` bằng client sinh; mở nút Ảnh/Video, Nhắn riêng.
+- [x] Chờ HC-2 đến HC-5 gộp. Thay `pendingApi.ts` bằng client sinh; mở nút Ảnh/Video, Nhắn riêng.
 - [ ] Bản dev, page ở chế độ chỉ xem: tin Facebook và Zalo OA về đủ, đúng giờ, đúng khách; tạo đơn từ chat, đơn mang đúng nguồn và hội thoại.
 - [ ] **Bật gửi thật: chỉ khi chủ shop OK riêng**, chỉ gửi vào hội thoại của chủ shop: chữ, ảnh, video, trả lời bình luận, nhắn riêng. Xong trả page về chỉ xem. Kiểm, commit, báo điều phối đánh ✅.
 

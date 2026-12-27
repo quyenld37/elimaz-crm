@@ -52192,6 +52192,24 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.AffiliateCode.Set {
+			e.FieldStart("affiliateCode")
+			s.AffiliateCode.Encode(e)
+		}
+	}
+	{
+		if s.DebtAmount.Set {
+			e.FieldStart("debtAmount")
+			s.DebtAmount.Encode(e)
+		}
+	}
+	{
+		if s.PaidCommissionAmount.Set {
+			e.FieldStart("paidCommissionAmount")
+			s.PaidCommissionAmount.Encode(e)
+		}
+	}
+	{
 		if s.BlockingMergeId.Set {
 			e.FieldStart("blockingMergeId")
 			s.BlockingMergeId.Encode(e)
@@ -52345,35 +52363,38 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfError = [28]string{
+var jsonFieldsNameOfError = [31]string{
 	0:  "error",
 	1:  "request_id",
 	2:  "variantId",
 	3:  "available",
 	4:  "ownerId",
 	5:  "affiliateId",
-	6:  "blockingMergeId",
-	7:  "reason",
-	8:  "field",
-	9:  "statementId",
-	10: "quote",
-	11: "variantIds",
-	12: "denyReason",
-	13: "until",
-	14: "claimedBy",
-	15: "orderId",
-	16: "orderCode",
-	17: "drafts",
-	18: "name",
-	19: "assignee",
-	20: "shortages",
-	21: "codes",
-	22: "count",
-	23: "existingId",
-	24: "products",
-	25: "children",
-	26: "role",
-	27: "candidates",
+	6:  "affiliateCode",
+	7:  "debtAmount",
+	8:  "paidCommissionAmount",
+	9:  "blockingMergeId",
+	10: "reason",
+	11: "field",
+	12: "statementId",
+	13: "quote",
+	14: "variantIds",
+	15: "denyReason",
+	16: "until",
+	17: "claimedBy",
+	18: "orderId",
+	19: "orderCode",
+	20: "drafts",
+	21: "name",
+	22: "assignee",
+	23: "shortages",
+	24: "codes",
+	25: "count",
+	26: "existingId",
+	27: "products",
+	28: "children",
+	29: "role",
+	30: "candidates",
 }
 
 // Decode decodes Error from json.
@@ -52448,6 +52469,36 @@ func (s *Error) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"affiliateId\"")
+			}
+		case "affiliateCode":
+			if err := func() error {
+				s.AffiliateCode.Reset()
+				if err := s.AffiliateCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateCode\"")
+			}
+		case "debtAmount":
+			if err := func() error {
+				s.DebtAmount.Reset()
+				if err := s.DebtAmount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"debtAmount\"")
+			}
+		case "paidCommissionAmount":
+			if err := func() error {
+				s.PaidCommissionAmount.Reset()
+				if err := s.PaidCommissionAmount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paidCommissionAmount\"")
 			}
 		case "blockingMergeId":
 			if err := func() error {
@@ -66723,6 +66774,12 @@ func (s *LedgerEntry) encodeFields(e *jx.Encoder) {
 		e.Str(s.Reason)
 	}
 	{
+		if s.ReasonCode.Set {
+			e.FieldStart("reasonCode")
+			s.ReasonCode.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("actorType")
 		e.Str(s.ActorType)
 	}
@@ -66770,20 +66827,21 @@ func (s *LedgerEntry) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfLedgerEntry = [13]string{
+var jsonFieldsNameOfLedgerEntry = [14]string{
 	0:  "id",
 	1:  "kind",
 	2:  "reason",
-	3:  "actorType",
-	4:  "actorName",
-	5:  "createdAt",
-	6:  "commissionId",
-	7:  "payoutId",
-	8:  "orderCode",
-	9:  "pending",
-	10: "approved",
-	11: "paid",
-	12: "taxWithheld",
+	3:  "reasonCode",
+	4:  "actorType",
+	5:  "actorName",
+	6:  "createdAt",
+	7:  "commissionId",
+	8:  "payoutId",
+	9:  "orderCode",
+	10: "pending",
+	11: "approved",
+	12: "paid",
+	13: "taxWithheld",
 }
 
 // Decode decodes LedgerEntry from json.
@@ -66829,8 +66887,18 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
+		case "reasonCode":
+			if err := func() error {
+				s.ReasonCode.Reset()
+				if err := s.ReasonCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reasonCode\"")
+			}
 		case "actorType":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.ActorType = string(v)
@@ -66852,7 +66920,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"actorName\"")
 			}
 		case "createdAt":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -66884,7 +66952,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"payoutId\"")
 			}
 		case "orderCode":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.OrderCode = string(v)
@@ -66896,7 +66964,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"orderCode\"")
 			}
 		case "pending":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Pending.Decode(d); err != nil {
 					return err
@@ -66906,7 +66974,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"pending\"")
 			}
 		case "approved":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Approved.Decode(d); err != nil {
 					return err
@@ -66916,7 +66984,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"approved\"")
 			}
 		case "paid":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Paid.Decode(d); err != nil {
 					return err
@@ -66926,7 +66994,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"paid\"")
 			}
 		case "taxWithheld":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.TaxWithheld.Decode(d); err != nil {
 					return err
@@ -66945,8 +67013,8 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00101111,
-		0b00011111,
+		0b01010111,
+		0b00111110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -67036,6 +67104,58 @@ func (s LedgerEntryKind) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *LedgerEntryKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LedgerEntryReasonCode as json.
+func (s LedgerEntryReasonCode) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes LedgerEntryReasonCode from json.
+func (s *LedgerEntryReasonCode) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LedgerEntryReasonCode to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch LedgerEntryReasonCode(v) {
+	case LedgerEntryReasonCodeOrderCancelled:
+		*s = LedgerEntryReasonCodeOrderCancelled
+	case LedgerEntryReasonCodeReturnedBeforeDelivery:
+		*s = LedgerEntryReasonCodeReturnedBeforeDelivery
+	case LedgerEntryReasonCodeFullyReturned:
+		*s = LedgerEntryReasonCodeFullyReturned
+	case LedgerEntryReasonCodePartiallyReturned:
+		*s = LedgerEntryReasonCodePartiallyReturned
+	case LedgerEntryReasonCodeDeliveryReversed:
+		*s = LedgerEntryReasonCodeDeliveryReversed
+	case LedgerEntryReasonCodeAttributionRejected:
+		*s = LedgerEntryReasonCodeAttributionRejected
+	case LedgerEntryReasonCodeAttributionChanged:
+		*s = LedgerEntryReasonCodeAttributionChanged
+	case LedgerEntryReasonCodeLineRemoved:
+		*s = LedgerEntryReasonCodeLineRemoved
+	default:
+		*s = LedgerEntryReasonCode(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LedgerEntryReasonCode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LedgerEntryReasonCode) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -78618,6 +78738,39 @@ func (s OptLaunchStepResult) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptLaunchStepResult) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LedgerEntryReasonCode as json.
+func (o OptLedgerEntryReasonCode) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes LedgerEntryReasonCode from json.
+func (o *OptLedgerEntryReasonCode) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptLedgerEntryReasonCode to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptLedgerEntryReasonCode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptLedgerEntryReasonCode) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -124269,6 +124422,119 @@ func (s *SetWebIntakeRequest) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *SharedBankAffiliate) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SharedBankAffiliate) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("affiliateId")
+		json.EncodeUUID(e, s.AffiliateId)
+	}
+	{
+		if s.AffiliateCode.Set {
+			e.FieldStart("affiliateCode")
+			s.AffiliateCode.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfSharedBankAffiliate = [2]string{
+	0: "affiliateId",
+	1: "affiliateCode",
+}
+
+// Decode decodes SharedBankAffiliate from json.
+func (s *SharedBankAffiliate) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SharedBankAffiliate to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "affiliateId":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.AffiliateId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateId\"")
+			}
+		case "affiliateCode":
+			if err := func() error {
+				s.AffiliateCode.Reset()
+				if err := s.AffiliateCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateCode\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SharedBankAffiliate")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSharedBankAffiliate) {
+					name = jsonFieldsNameOfSharedBankAffiliate[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SharedBankAffiliate) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SharedBankAffiliate) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ShipAccount) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -130180,9 +130446,19 @@ func (s *StaffPayoutProfile) encodeFields(e *jx.Encoder) {
 			s.VerifiedByName.Encode(e)
 		}
 	}
+	{
+		if s.SharedBank != nil {
+			e.FieldStart("sharedBank")
+			e.ArrStart()
+			for _, elem := range s.SharedBank {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfStaffPayoutProfile = [16]string{
+var jsonFieldsNameOfStaffPayoutProfile = [17]string{
 	0:  "exists",
 	1:  "verified",
 	2:  "holderMatches",
@@ -130199,6 +130475,7 @@ var jsonFieldsNameOfStaffPayoutProfile = [16]string{
 	13: "approveNote",
 	14: "verifiedBy",
 	15: "verifiedByName",
+	16: "sharedBank",
 }
 
 // Decode decodes StaffPayoutProfile from json.
@@ -130206,7 +130483,7 @@ func (s *StaffPayoutProfile) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode StaffPayoutProfile to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -130392,6 +130669,23 @@ func (s *StaffPayoutProfile) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"verifiedByName\"")
 			}
+		case "sharedBank":
+			if err := func() error {
+				s.SharedBank = make([]SharedBankAffiliate, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem SharedBankAffiliate
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.SharedBank = append(s.SharedBank, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sharedBank\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -130401,9 +130695,10 @@ func (s *StaffPayoutProfile) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
 		0b00010011,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

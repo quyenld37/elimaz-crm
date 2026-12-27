@@ -141,13 +141,13 @@ func entitiesOf(e events.StoredEvent) ([]realtime.Entity, error) {
 		// (website tự tính từ danh sách) nên không xóa khóa sản phẩm.
 		return []realtime.Entity{{Type: EntityWebCampaign, ID: e.AggregateID}}, nil
 	case order.TopicWebIntakeChanged:
-		// Trạng thái nhận đơn web của shop (SpaceWebIntake, một khóa mỗi tenant: làm mới cả vùng).
+		// Trạng thái nhận đơn (SpaceWebIntake, một khóa mỗi website: làm mới cả vùng của shop).
 		return []realtime.Entity{{Type: EntityWebIntake, ID: e.AggregateID}}, nil
 	case content.TopicBannersChanged:
-		// Banner trang chủ của shop (SpaceBanners, một khóa mỗi tenant: làm mới cả vùng; Task 453).
+		// Banner trang chủ (SpaceBanners, một khóa mỗi website: làm mới cả vùng của shop; Task 453).
 		return []realtime.Entity{{Type: EntityHomeBanners, ID: e.AggregateID}}, nil
 	case content.TopicLooksChanged:
-		// Bộ phối của shop (SpaceLooks, hai khóa mỗi tenant: làm mới cả vùng; Task 454).
+		// Bộ phối (SpaceLooks, vài khóa mỗi website: làm mới cả vùng của shop; Task 454).
 		return []realtime.Entity{{Type: EntityHomeLooks, ID: e.AggregateID}}, nil
 	}
 	// Chủ đề khác (order.cancelled đi flashItemOfCancelled): không nghe.
