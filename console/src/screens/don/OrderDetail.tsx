@@ -64,7 +64,6 @@ import { historyRows } from "./timelineRules";
 import { Journey } from "./Journey";
 import { returnLinkOf } from "./returnRules";
 import { Steps } from "./Steps";
-import type { ScopedOrder } from "./pendingApi";
 import type { DetailTab, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
 
@@ -212,7 +211,7 @@ function View({
   onDirty,
   afterSave,
   ...p
-}: OrderDetailProps & { o: ScopedOrder; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
+}: OrderDetailProps & { o: Order; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
   const { can } = usePerms();
   // Không có quyền xem vận đơn thì không hỏi.
   const shipment = useCurrentShipment(can(PERM.shipmentRead) ? o.currentShipmentId : undefined).data;
@@ -410,7 +409,7 @@ function Info({
   fee,
   onGo,
 }: {
-  o: ScopedOrder;
+  o: Order;
   can: (p: string) => boolean;
   fee: number | undefined;
   onGo: (id: string) => void;
@@ -689,7 +688,7 @@ function Owner({
   onSave,
   children,
 }: {
-  o: ScopedOrder;
+  o: Order;
   busy: boolean;
   onSave: (req: { careBy?: string | null; trafficSourceId?: string }, done: string) => void;
   children: ReactNode;

@@ -1,9 +1,8 @@
 // Luật của form thêm, sửa khách: kiểm ô nhập, thân gửi máy chủ, ghép bản đang gõ với bản người khác vừa sửa.
-import type { AddressInput, CreateCustomerRequest, OldArea, UpdateCustomerRequest } from "../../api";
+import type { AddressInput, CreateCustomerRequest, OldArea, UpdateCustomerRequest, AddressPatch } from "../../api";
 import { VN_TIME_ZONE } from "../../app/time";
 import { cleanPhone } from "../../shared/khung";
 import { isMasked, phonePatch } from "../../shared/phone";
-import type { AddressPatch } from "./pendingApi";
 
 export interface ProfileDraft {
   fullName: string;

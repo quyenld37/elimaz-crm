@@ -14,7 +14,6 @@ import { unwrap } from "../../app/errors";
 import { queryKey, type RealtimeMeta } from "../../app/queryClient";
 import { usePerms } from "../../shared/khung";
 import { useSourceList } from "../../shared/sources";
-import type { ScopedOrder } from "./pendingApi";
 
 /** Chủ đề realtime của đơn (cùng chữ với máy chủ). */
 export const ORDER_TOPIC = "order.changed";
@@ -60,7 +59,7 @@ export function useItemStock(items: readonly { sku: string }[], warehouse: strin
 }
 export const entityMeta = (id: string): RealtimeMeta => ({ realtimeEntity: id });
 
-export const fetchOrder = (id: string): Promise<ScopedOrder> => unwrap(getOrder({ path: { id } }));
+export const fetchOrder = (id: string): Promise<Order> => unwrap(getOrder({ path: { id } }));
 
 /** Một đơn; chỉ tải lại khi báo hiệu order.changed đúng đơn này. */
 export function useOrder(id: string) {
