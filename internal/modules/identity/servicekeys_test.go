@@ -343,7 +343,7 @@ func (e *keyEnv) list(tenant uuid.UUID) []identity.ServiceKey {
 	var out []identity.ServiceKey
 	if err := tenancy.WithTenant(e.t.Context(), e.s.App, tenant, func(tx pgx.Tx) error {
 		var err error
-		out, err = identity.ListServiceKeys(e.t.Context(), tx)
+		out, err = identity.ListServiceKeys(e.t.Context(), tx, uuid.Nil)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		e.t.Fatal(err)

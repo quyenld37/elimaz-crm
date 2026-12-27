@@ -675,11 +675,56 @@ paths:
                 $ref: "#/components/schemas/StaffPermissions"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/websites:
+    get:
+      operationId: listWebsites
+      summary: Website của shop, website mặc định đứng đầu (WS-1)
+      description: >-
+        Cần một trong các quyền content.read, website.manage, order.web_intake.manage,
+        fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+      x-authenticated: true
+      responses:
+        "200":
+          description: Danh sách website
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebsiteList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/websites/{id}:
+    get:
+      operationId: getWebsite
+      summary: Một website của shop (quyền như listWebsites; website của shop khác → 404)
+      x-authenticated: true
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Website
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Website"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/identity/service-keys:
     get:
       operationId: listServiceKeys
       summary: Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm)
       x-permission: identity.service_keys.manage
+      parameters:
+        - name: websiteId
+          in: query
+          description: Website cần xem khóa; trống là website mặc định của shop
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Khóa, cũ trước
@@ -5550,8 +5595,8 @@ paths:
   /api/v1/web-intake:
     get:
       operationId: getWebIntake
-      summary: 'Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)'
-      x-permission: order.read
+      summary: 'Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403'
+      x-authenticated: true
       responses:
         "200":
           description: getWebIntake
@@ -14683,6 +14728,10 @@ components:
       required: [name, permissions]
       additionalProperties: false
       properties:
+        websiteId:
+          type: string
+          format: uuid
+          description: Website dùng khóa này; trống là website mặc định của shop
         name:
           type: string
           minLength: 1
@@ -14699,6 +14748,42 @@ components:
           items:
             type: string
             maxLength: 50
+    Website:
+      type: object
+      required: [id, code, name, domain, blocks, isDefault, paused]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        domain:
+          type: string
+        blocks:
+          type: array
+          description: Các khối màn Website mở cho website này
+          items:
+            type: string
+            enum: [banners, looks, carriers, intake, settings, keys]
+        isDefault:
+          type: boolean
+        paused:
+          type: boolean
+          description: Đang tạm dừng nhận đơn từ website
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: Lần cuối website gọi CRM bằng khóa còn hiệu lực; trống là chưa gọi lần nào
+    WebsiteList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Website"
     RevokeServiceKeyRequest:
       type: object
       required: [version]

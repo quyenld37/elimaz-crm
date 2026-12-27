@@ -9,14 +9,14 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | ✅ Chốt: Phần A 23/12, còn lại 27/12 | 12/13 | 2/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
-| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; chạy thử 12 đơn, 4 vai trò trên máy chủ dev 27/12, khớp số tính tay. Chưa so một tháng với Nhanh |
-| Phân quyền | 7/7 | ✅ Chốt 26/12 | 8/8 | ⬜ Chưa |
+| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; nghiệm thu trên máy chủ dev 28/12 (`401e338f6`), đạt. Khi có đơn thật: so một tháng với Nhanh |
+| Phân quyền | 7/7 | ✅ Chốt 26/12 | 8/8 | ✅ Đã nối 28/12, chưa chạy với máy chủ thật; đăng nhập mới chưa bật |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 27/12 |
 | Hộp chat | 8/8 | ✅ Đã pass, chờ chủ shop chốt | 0/5 | ⬜ Chưa |
-| CTV | 7/7 | ⬜ Chưa | 5/6 | ⬜ Chưa |
+| CTV | 7/8 | ⬜ Chưa | 6/9 | ⬜ Chưa |
 | Website | 0/8 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả chín** | **48/56** | | **36/51** | |
+| **Cả chín** | **48/57** | | **41/54** | |
 
 Live, Sổ kế toán, Tiền COD, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -47,6 +47,7 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 13 | Bốn việc nhỏ của form và danh sách | Opus | ✅ Đã pass | 27/12 | Pull request 156: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 11 | SPX: giá, dịch vụ, mã chia | Opus | ⛔ Dừng |  | Chờ gọi API SPX thật một lần |
 | Nối API đợt 2 | Phần còn lại, chạy thử trọn luồng | Opus | ✅ Đã pass | 27/12 | Pull request 189 đã gộp, CI xanh; **chủ shop chốt giao diện 27/12**. tsc, eslint sạch; vitest 1369 test đạt. **Chạy trọn luồng với máy chủ thật trên GitHub 27/12, 25/25 bước đạt** (dữ liệu và hãng giả, có iPhone, Android): gửi hãng, hãng hủy, gửi lại lần hai, giao xong, trả hàng, hoàn tiền, ngắt mạng lúc bấm Xóa. Tìm ra và sửa hai lỗi: #185, #187. Chưa chạy với SPX thật |
+| Nghiệm thu | Bấm thử trên máy chủ thật | Opus | ✅ Đã pass | 28/12 | Đạt các luồng thêm, sửa, hủy, mở lại, in, trả hàng, xóa; sửa 3 lỗi màn hình. **Chưa thử được gửi hãng** (địa giới chưa ghép mã hãng). Chi tiết: `../bang-chung/don-hang/README.md` |
 
 ## Tổng quan
 
@@ -88,8 +89,10 @@ Nghiệm thu trên máy chủ dev 27/12 (bản `df93b03e0`, chủ shop giao tự
 
 - Trạng thái, Kênh bán: 275 ô số mở ra danh sách đơn đúng số đơn và đúng tiền. Bán chạy, Tồn kho: 78 phép so khớp. Tổng quan: 95 phép so khớp ở 8 kỳ.
 - Lỗi 500, 403, 429, mất mạng, tính chạy nền thật, đường dẫn sai tham số, 375 và 768px, tài khoản Chủ và 4 vai trò: đạt.
-- Lỗi tìm ra và đã sửa: mất mạng khi xem lại báo "chưa rõ đã lưu chưa" (`readErrorMessage`, sửa cho mọi khối "Chưa tải được…", pull request 202). Chưa lên máy chủ dev.
-- Chưa kiểm: một tháng so với Nhanh (cần đơn thật), điện thoại thật, lọc khi có từ hai kho (dev chỉ có Kho chính).
+- Lỗi tìm ra và đã sửa: mất mạng khi xem lại báo "chưa rõ đã lưu chưa" (`readErrorMessage`, sửa cho mọi khối "Chưa tải được…", pull request 202). Đã lên máy chủ dev 28/12, thử lại trên trang thật: đạt.
+- Chạy lại 28/12 trên bản `401e338f6` (có giới hạn xem đơn của PQ-5): Trạng thái 195 ô, Kênh bán 81 ô, Bán chạy và Tồn kho 78, Tổng quan 96 phép so, lệch 0; 4 vai trò sai 0; mở đủ 6 màn trên trang thật.
+- Nhóm CSKH bật "chỉ thấy đơn mình tạo": danh sách từ 67 còn 0 đơn, bốn báo cáo giữ nguyên số cả shop, đúng plan phân quyền. Đã trả cài đặt.
+- Chưa kiểm được: một tháng so với Nhanh (cần đơn thật); điện thoại thật; lọc khi có từ hai kho (CRM chưa có chức năng thêm kho).
 
 ## Khuyến mãi
 
@@ -149,8 +152,8 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 | PQ-5 | Giới hạn xem đơn | Opus | ✅ Đã pass | 27/12 | Pull request 182 đã gộp (`866a4057`): reviewer ĐẠT, CI xanh |
 | PQ-6 | Che SĐT | Opus | ✅ Đã pass | 27/12 | Pull request 203 đã gộp (`2c56028b`): migration 0850; reviewer ĐẠT, CI xanh. Khi lên bản, nhóm chưa tích dòng xem SĐT chỉ thấy 4 số cuối |
 | PQ-7 | Mật khẩu, phiên đăng nhập | Opus | ✅ Đã pass | 27/12 | Pull request 169 đã gộp (`081a9330`): CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa bật, bật thật ở PQ-8 cần OK deploy |
-| PQ-8 | Tạo tài khoản, đổi mật khẩu, chuyển cách đăng nhập | Opus | ✅ Đã pass | 27/12 | Pull request 190 đã gộp (`23b78b95`): reviewer ĐẠT, CI xanh. Chưa bật: các bước chuyển trong RUNBOOK chưa chạy thử, bật thật cần OK deploy |
-| Màn 8 | Nối API thật, chạy thử | Sonnet | 🔄 Đang làm | 27/12 | Đợt 1 đã gộp ở pull request 167 (`24d5a2ed`): nhân viên, bảng tích, quyền riêng. Đợt 2: nhân viên, tài khoản ở pull request 211; che SĐT và giới hạn xem đơn đang làm |
+| PQ-8 | Tạo tài khoản, đổi mật khẩu, chuyển cách đăng nhập | Opus | ✅ Đã pass | 27/12 | Pull request 190 đã gộp (`23b78b95`): reviewer ĐẠT, CI xanh. Đã diễn tập chuyển và đường lui trên GitHub 28/12 (pull request 223), trừ phần Cloudflare. Chưa bật, bật thật cần chủ shop OK |
+| Màn 8 | Nối API thật, chạy thử | Sonnet | 🔄 Đang làm | 27/12 | Đợt 1 đã gộp ở pull request 167 (`24d5a2ed`): nhân viên, bảng tích, quyền riêng. Đợt 2 đã gộp ở pull request 211 và 215 (`50705ea7`): CI xanh, vitest 1555 test đạt, thử trên bản giả ở 1512 và 375. Còn chạy thử trên máy chủ thật |
 
 ## Hộp chat
 
@@ -178,7 +181,7 @@ Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ
 
 ## CTV
 
-Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`. Các dòng xếp theo thứ tự làm; hai làn chạy song song.
+Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`, `ctv-chong-gian-lan.md`. Các dòng xếp theo thứ tự làm; hai làn chạy song song.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
@@ -194,7 +197,11 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`. Các dòng xếp theo thứ tự làm
 | CTV-5 | Lưu lý do "Không tính", giữ khoản chi lỗi khi hủy kỳ (thêm ngoài plan, chủ shop duyệt 25/12) | Opus | ✅ Đã pass | 25/12 | Pull request 119 đã gộp: reviewer ĐẠT, CI xanh |
 | CTV-3 | Xóa bằng cờ, đăng ký lại | Opus | ✅ Đã pass | 25/12 | Pull request 105: reviewer ĐẠT, CI xanh; đã gộp |
 | CTV-4 | Lọc nhóm, lọc Đã xóa, tổng số dòng | Sonnet | ✅ Đã pass | 25/12 | Pull request 131 đã gộp: reviewer ĐẠT, CI xanh |
-| CTV-6 | Lưu lý do duyệt thông tin nhận tiền, tổng thuế kỳ chi (thêm ngoài plan, chủ shop duyệt 26/12) | Opus | 🔄 Đang làm | 27/12 | Pull request 143: reviewer ĐẠT, chờ CI |
+| CTV-6 | Lưu lý do duyệt thông tin nhận tiền, tổng thuế kỳ chi (thêm ngoài plan, chủ shop duyệt 26/12) | Opus | ✅ Đã pass | 27/12 | Pull request 143 đã gộp: reviewer ĐẠT, CI xanh |
+| CTV-7 | Một hàm xét đơn, mốc theo người nhận, xét lại (chủ shop chốt 5 luật 27/12) | Opus | ⬜ Chưa |  | |
+| CTV-8 | Đề nghị và người thứ hai duyệt | Opus | ⬜ Chưa |  | |
+| CTV-9 | Trùng CCCD, phiếu hoàn muộn, số ở kỳ chi | Opus | ⬜ Chưa |  | |
+| Màn 10 | Sửa màn theo 5 luật (làm trước Màn 9) | Opus | ⬜ Chưa |  | |
 | Màn 9 | Nối API thật, chạy kỳ thử | Opus | ⬜ Chưa |  | |
 | Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  | |
 

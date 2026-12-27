@@ -953,6 +953,10 @@ type GetWebIntakeRes interface {
 	getWebIntakeRes()
 }
 
+type GetWebsiteRes interface {
+	getWebsiteRes()
+}
+
 type GoLivePageRes interface {
 	goLivePageRes()
 }
@@ -1387,6 +1391,10 @@ type ListWarehousesRes interface {
 
 type ListWebCampaignsRes interface {
 	listWebCampaignsRes()
+}
+
+type ListWebsitesRes interface {
+	listWebsitesRes()
 }
 
 type LockStaffRes interface {

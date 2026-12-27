@@ -114,9 +114,14 @@ if (!khop.includes(CRM_MARK)) {
 }
 const crm = part(part(khop, CRM_MARK, 1), "\nNgười có Lập kỳ chi", 0);
 module = undefined;
+const website: { name: string; key: string }[] = [];
 for (const line of crm.split("\n")) {
   if (!line.startsWith("| ") || line.startsWith("| Module |")) continue;
   const [mod = "", name = "", key = "", state = "", ticks = ""] = cells(line);
+  if (mod === "Website") {
+    website.push({ name, key: key.replaceAll("`", "") });
+    continue;
+  }
   if (module?.name !== mod) {
     module = header(mod, undefined, "crm/");
     group = header(mod, module);
@@ -134,6 +139,24 @@ for (const line of crm.split("\n")) {
     defaultFor: ROLES.filter(([, , s]) => short.includes(s)).map(([role]) => role),
   });
 }
+
+// Module Website có sẵn ở Nhanh: dòng CRM thêm nằm cuối module đó, thành một nhóm riêng; đều tích sẵn cho Giám đốc.
+const websiteGroup = { id: "crm/website", parentId: "website", level: 2, state: "locked" } as const;
+rows.splice(
+  rows.findLastIndex((r) => r.id.startsWith("website/")) + 1,
+  0,
+  { ...websiteGroup, name: "Kết nối website với CRM", defaultFor: [] },
+  ...website.map(({ name, key }): SeedRow => ({
+    id: `${websiteGroup.id}/${slug(name)}`,
+    parentId: websiteGroup.id,
+    level: 3,
+    name,
+    state: "ready",
+    key,
+    ...(CRM_WITH[key] === undefined ? {} : { with: CRM_WITH[key] }),
+    defaultFor: ["director"],
+  })),
+);
 
 // Ô chủ shop cho tích sẵn thêm so với Nhanh.
 const extra = part(part(doc(BANG_KHOP), "**Ô CRM tích sẵn thêm so với Nhanh.**", 1), "\n## ", 0);

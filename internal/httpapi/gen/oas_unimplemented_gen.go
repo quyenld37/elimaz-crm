@@ -2395,10 +2395,19 @@ func (UnimplementedHandler) GetWebCarrierSettings(ctx context.Context) (r GetWeb
 // GetWebIntake implements getWebIntake operation.
 //
 // Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào
-// (Task 456).
+// (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403.
 //
 // GET /api/v1/web-intake
 func (UnimplementedHandler) GetWebIntake(ctx context.Context) (r GetWebIntakeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetWebsite implements getWebsite operation.
+//
+// Một website của shop (quyền như listWebsites; website của shop khác → 404).
+//
+// GET /api/v1/websites/{id}
+func (UnimplementedHandler) GetWebsite(ctx context.Context, params GetWebsiteParams) (r GetWebsiteRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3293,7 +3302,7 @@ func (UnimplementedHandler) ListSalesReportRuns(ctx context.Context, params List
 // Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm).
 //
 // GET /api/v1/identity/service-keys
-func (UnimplementedHandler) ListServiceKeys(ctx context.Context) (r ListServiceKeysRes, _ error) {
+func (UnimplementedHandler) ListServiceKeys(ctx context.Context, params ListServiceKeysParams) (r ListServiceKeysRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3490,6 +3499,16 @@ func (UnimplementedHandler) ListWarehouses(ctx context.Context) (r ListWarehouse
 //
 // GET /api/v1/web-campaigns
 func (UnimplementedHandler) ListWebCampaigns(ctx context.Context, params ListWebCampaignsParams) (r ListWebCampaignsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListWebsites implements listWebsites operation.
+//
+// Cần một trong các quyền content.read, website.manage, order.web_intake.manage,
+// fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+//
+// GET /api/v1/websites
+func (UnimplementedHandler) ListWebsites(ctx context.Context) (r ListWebsitesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

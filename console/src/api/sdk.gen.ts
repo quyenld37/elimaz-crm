@@ -724,6 +724,9 @@ import type {
   GetWebIntakeData,
   GetWebIntakeErrors,
   GetWebIntakeResponses,
+  GetWebsiteData,
+  GetWebsiteErrors,
+  GetWebsiteResponses,
   GoLivePageData,
   GoLivePageErrors,
   GoLivePageResponses,
@@ -1053,6 +1056,9 @@ import type {
   ListWebCampaignsData,
   ListWebCampaignsErrors,
   ListWebCampaignsResponses,
+  ListWebsitesData,
+  ListWebsitesErrors,
+  ListWebsitesResponses,
   LockStaffData,
   LockStaffErrors,
   LockStaffResponses,
@@ -2082,6 +2088,30 @@ export const setStaffPermissions = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Website của shop, website mặc định đứng đầu (WS-1)
+ *
+ * Cần một trong các quyền content.read, website.manage, order.web_intake.manage, fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+ */
+export const listWebsites = <ThrowOnError extends boolean = false>(
+  options?: Options<ListWebsitesData, ThrowOnError>,
+): RequestResult<ListWebsitesResponses, ListWebsitesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListWebsitesResponses, ListWebsitesErrors, ThrowOnError>({
+    url: "/api/v1/websites",
+    ...options,
+  });
+
+/**
+ * Một website của shop (quyền như listWebsites; website của shop khác → 404)
+ */
+export const getWebsite = <ThrowOnError extends boolean = false>(
+  options: Options<GetWebsiteData, ThrowOnError>,
+): RequestResult<GetWebsiteResponses, GetWebsiteErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetWebsiteResponses, GetWebsiteErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}",
+    ...options,
   });
 
 /**
@@ -4755,7 +4785,7 @@ export const reorderWebCarriers = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)
+ * Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403
  */
 export const getWebIntake = <ThrowOnError extends boolean = false>(
   options?: Options<GetWebIntakeData, ThrowOnError>,
