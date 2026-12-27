@@ -2,12 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, errorMessage, paidCommissionText } from "../../app/errors";
 import { ledgerText } from "./ctvRules";
-import type { ChangeRequest, LedgerRow, PayoutRow } from "./newApi";
+import type { AffiliateChangeRequest, LedgerEntry, Payout } from "../../api";
 import { TEXT_SELF_REQUEST, decideProblem, duplicateIdentity, longReasonError, reviewCounts } from "./requestRules";
 
 const err = (code: string, status = 409, details: Record<string, unknown> = {}) =>
   new ApiError({ status, code, details });
-const request = (more: Partial<ChangeRequest> = {}): ChangeRequest => ({
+const request = (more: Partial<AffiliateChangeRequest> = {}): AffiliateChangeRequest => ({
   id: "r1",
   kind: "attribution",
   status: "open",
@@ -72,15 +72,14 @@ it("trùng CCCD: nói hồ sơ nào, còn nợ bao nhiêu", () => {
   expect(duplicateIdentity(err("not_found", 404))).toBeNull();
 });
 
-it("bốn số soát; máy chủ chưa trả thì không hiện", () => {
-  const p = { orderCount: 5, recipientCount: 1, staffAssignedCount: 2, releasedCount: 0 } as PayoutRow;
+it("bốn số soát", () => {
+  const p = { orderCount: 5, recipientCount: 1, staffAssignedCount: 2, releasedCount: 0 } as Payout;
   expect(reviewCounts(p)).toEqual({ orders: "5 đơn, 1 người nhận", marks: ["2 đơn gắn tay"] });
-  expect(reviewCounts({} as PayoutRow)).toBeNull();
 });
 
 it("sổ tiền: Hoàn hàng và Không tính là hai chữ, không rõ lý do thì chữ trung tính", () => {
-  const row = (kind: LedgerRow["kind"], reasonCode?: string) =>
-    ledgerText({ kind, ...(reasonCode === undefined ? {} : { reasonCode }) } as LedgerRow);
+  const row = (kind: LedgerEntry["kind"], reasonCode?: string) =>
+    ledgerText({ kind, ...(reasonCode === undefined ? {} : { reasonCode }) } as LedgerEntry);
   expect(row("reversal", "fully_returned")).toBe("Hoàn hàng");
   expect(row("reversal", "attribution_rejected")).toBe("Không tính");
   expect(row("clawback", "partially_returned")).toBe("Thu hồi · Hoàn hàng");

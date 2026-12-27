@@ -4,7 +4,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { BadgeCheck, Ban, Undo2 } from "lucide-react";
 import { toast } from "sonner";
-import { getAffiliate } from "../../api";
+import {
+  cancelAffiliateChangeRequest,
+  decideAffiliateChangeRequest,
+  getAffiliate,
+  listAffiliateChangeRequests,
+  type AffiliateChangeRequest,
+} from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -26,8 +32,7 @@ import {
 } from "../../shared/khung";
 import { Note } from "./AffiliateActions";
 import { CtvLink, OrderLink } from "./ledgerLinks";
-import { cancelChangeRequest, decideChangeRequest, listChangeRequests, type ChangeRequest } from "./newApi";
-import { buyerText, decideProblem, longReasonError, newErrorText, requestTitle } from "./requestRules";
+import { buyerText, decideProblem, longReasonError, requestTitle } from "./requestRules";
 
 const MAX = 100;
 
@@ -36,7 +41,11 @@ export function useOpenRequests(affiliateId?: string) {
   return useQuery({
     queryKey: queryKey("affiliate", "change-requests", affiliateId ?? ""),
     queryFn: () =>
-      unwrap(listChangeRequests({ status: "open", limit: MAX, ...(affiliateId === undefined ? {} : { affiliateId }) })),
+      unwrap(
+        listAffiliateChangeRequests({
+          query: { status: "open", limit: MAX, ...(affiliateId === undefined ? {} : { affiliateId }) },
+        }),
+      ),
   });
 }
 
@@ -74,13 +83,13 @@ export function RequestRows({
   total,
   own = false,
 }: {
-  items: readonly ChangeRequest[];
+  items: readonly AffiliateChangeRequest[];
   total: number;
   /** Trong hồ sơ CTV: không cần nhắc lại tên CTV. */
   own?: boolean;
 }) {
   const { userId } = usePerms();
-  const [picked, setPicked] = useState<{ item: ChangeRequest; act: Act } | null>(null);
+  const [picked, setPicked] = useState<{ item: AffiliateChangeRequest; act: Act } | null>(null);
   return (
     <>
       <ul className="@container divide-y">
@@ -115,13 +124,23 @@ export function RequestRows({
 }
 
 /** Đơn đang tính cho ai. */
-function currentText(r: ChangeRequest): string {
+function currentText(r: AffiliateChangeRequest): string {
   if (r.currentAffiliateId === undefined) return "Đơn chưa gắn CTV nào";
   const code = r.currentAffiliateCode === undefined ? "" : ` (${r.currentAffiliateCode})`;
   return `Đang tính cho ${r.currentAffiliateName ?? "CTV khác"}${code}`;
 }
 
-function Row({ r, own, mine, onAct }: { r: ChangeRequest; own: boolean; mine: boolean; onAct: (act: Act) => void }) {
+function Row({
+  r,
+  own,
+  mine,
+  onAct,
+}: {
+  r: AffiliateChangeRequest;
+  own: boolean;
+  mine: boolean;
+  onAct: (act: Act) => void;
+}) {
   const button = "h-9 max-md:h-11 max-md:flex-1";
   return (
     <li className="flex flex-col gap-3 p-4 @3xl:flex-row @3xl:items-center">
@@ -204,7 +223,7 @@ const TEXT: Readonly<Record<Act, { title: string; confirm: string; done: string;
 const ICON = { approve: BadgeCheck, reject: Ban, cancel: Undo2 } as const;
 
 /** Bấm xong thì chuyện gì xảy ra. */
-function effect(r: ChangeRequest, act: Act): string {
+function effect(r: AffiliateChangeRequest, act: Act): string {
   if (act !== "approve")
     return r.kind === "adjustment"
       ? "Số dư của CTV giữ nguyên"
@@ -216,7 +235,7 @@ function effect(r: ChangeRequest, act: Act): string {
     : `Hoa hồng của đơn tính cho ${r.affiliateName}`;
 }
 
-function DecidePopup({ item, act, onClose }: { item: ChangeRequest; act: Act; onClose: () => void }) {
+function DecidePopup({ item, act, onClose }: { item: AffiliateChangeRequest; act: Act; onClose: () => void }) {
   const qc = useQueryClient();
   const [current, setCurrent] = useState(item);
   const [note, setNote] = useState("");
@@ -227,12 +246,20 @@ function DecidePopup({ item, act, onClose }: { item: ChangeRequest; act: Act; on
   const write = useWriteAction((key, b: { id: string; version: number; note: string; buyerTotal?: number }) =>
     unwrap(
       act === "cancel"
-        ? cancelChangeRequest(key, b.id, b.version)
-        : decideChangeRequest(key, b.id, {
-            decision: act,
-            version: b.version,
-            ...(b.note === "" ? {} : { note: b.note }),
-            ...(b.buyerTotal === undefined ? {} : { buyerTotal: b.buyerTotal }),
+        ? cancelAffiliateChangeRequest({
+            path: { id: b.id },
+            body: { version: b.version },
+            headers: { "Idempotency-Key": key },
+          })
+        : decideAffiliateChangeRequest({
+            path: { id: b.id },
+            body: {
+              decision: act,
+              version: b.version,
+              ...(b.note === "" ? {} : { note: b.note }),
+              ...(b.buyerTotal === undefined ? {} : { buyerTotal: b.buyerTotal }),
+            },
+            headers: { "Idempotency-Key": key },
           }),
     ),
   );
@@ -263,10 +290,12 @@ function DecidePopup({ item, act, onClose }: { item: ChangeRequest; act: Act; on
     // Đọc lại để nói đúng vì sao: ai đã xử lý, CTV còn hoạt động không.
     const [list, ctv] = await Promise.all([
       unwrap(
-        listChangeRequests({
-          affiliateId: current.affiliateId,
-          limit: MAX,
-          ...(current.orderId === undefined ? {} : { orderId: current.orderId }),
+        listAffiliateChangeRequests({
+          query: {
+            affiliateId: current.affiliateId,
+            limit: MAX,
+            ...(current.orderId === undefined ? {} : { orderId: current.orderId }),
+          },
         }),
       ).catch(() => null),
       unwrap(getAffiliate({ path: { id: current.affiliateId } })).catch(() => null),
@@ -276,13 +305,13 @@ function DecidePopup({ item, act, onClose }: { item: ChangeRequest; act: Act; on
     if (latest?.status === "open") setCurrent(latest);
     if (why?.done === true) finished.current = true;
     setProblem(why ?? null);
-    failToast(text.failed, why?.text ?? newErrorText(r.error) ?? r.error);
+    failToast(text.failed, why?.text ?? r.error);
     void refresh();
   };
   const close = () => {
     leave.guard(onClose);
   };
-  const message = problem?.text ?? newErrorText(write.error) ?? write.message;
+  const message = problem?.text ?? write.message;
   return (
     <>
       <Popup

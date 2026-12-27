@@ -1,8 +1,7 @@
 // Đề nghị cần người thứ hai duyệt và các đơn cùng người nhận, bản giả (plan docs/plan/ctv.md việc 11), theo hợp đồng của
 // CTV-8. ?thu= trên màn: la-thu-ha (nhân viên, không phải Chủ shop), nguoi-khac (người khác duyệt trước), mua-them (người mua mua thêm lúc đang xem), rong, loi-dn
 // (lỗi đọc đề nghị), loi-mua (lỗi đọc đơn cùng người nhận), cham (đang tải), bo-<quyền>.
-import type { Attribution } from "../src/api/index.ts";
-import type { Buyer, ChangeRequest } from "../src/screens/ctv/newApi.ts";
+import type { AffiliateChangeRequest, Attribution, AttributionBuyer } from "../src/api/index.ts";
 import type { Answer, FakeCtvRow } from "./fakeCtv.ts";
 import { ME, OTHER } from "./fakeKyChi.ts";
 
@@ -11,7 +10,9 @@ const fail = (status: number, error: string): Answer => ({ status, body: { error
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const chars = (s: string) => Array.from(s).length;
 
-type Stored = Omit<ChangeRequest, "canDecide" | "overThreshold" | "buyerTotal"> & { attributionVersion?: number };
+type Stored = Omit<AffiliateChangeRequest, "canDecide" | "overThreshold" | "buyerTotal"> & {
+  attributionVersion?: number;
+};
 type Attr = Omit<Attribution, "commission">;
 
 interface Deps {
@@ -20,7 +21,7 @@ interface Deps {
   orderOf: (orderId: string) => { code: string; channel: string } | undefined;
   /** Người mua của đơn là CTV. */
   buyerIsCtv: (orderId: string) => boolean;
-  buyerOf: (orderId: string, affiliateId: string) => Buyer;
+  buyerOf: (orderId: string, affiliateId: string) => AttributionBuyer;
   attach: (r: FakeCtvRow, orderId: string, reason: string, by: string) => void;
   adjust: (r: FakeCtvRow, amount: number, reason: string, by: string) => void;
 }
@@ -73,8 +74,8 @@ export function duyetGia(deps: Deps) {
     return { total: b.total + (more.get(r.id) ?? 0), hold: b.holdAmount };
   };
 
-  function view(r: Stored, me: string, can: (p: string) => boolean): ChangeRequest {
-    const out: ChangeRequest & { attributionVersion?: number } = {
+  function view(r: Stored, me: string, can: (p: string) => boolean): AffiliateChangeRequest {
+    const out: AffiliateChangeRequest & { attributionVersion?: number } = {
       ...r,
       canDecide:
         r.status === "open" &&
@@ -90,7 +91,7 @@ export function duyetGia(deps: Deps) {
     return out;
   }
 
-  const close = (r: Stored, status: ChangeRequest["status"], by: { id: string; name: string }, note = "") =>
+  const close = (r: Stored, status: AffiliateChangeRequest["status"], by: { id: string; name: string }, note = "") =>
     Object.assign(r, {
       status,
       decidedBy: by.id,

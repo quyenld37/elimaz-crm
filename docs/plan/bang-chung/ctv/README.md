@@ -160,7 +160,8 @@ Quyên là Chủ shop, `?thu=la-thu-ha` là Thu Hà, nhân viên.
 | Phiếu trả của đơn đã trả hoa hồng | `10-phieu-tra` |
 | Sổ ghi "Hoàn hàng" | `10-so-du` |
 
-Màn này chạy với kiểu tạm ở `console/src/screens/ctv/newApi.ts`, chưa chạy với máy chủ thật.
+Màn đã gọi API sinh của CTV-7, 8, 9 (`console/src/api`), không còn kiểu tạm. Ảnh chụp với dữ liệu giả, chưa chạy với
+máy chủ thật.
 
 ## Khác plan, cần chủ shop biết
 

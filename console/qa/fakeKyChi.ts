@@ -9,7 +9,6 @@ import type {
   PayoutRun,
   PayoutRunDetail,
 } from "../src/api/index.ts";
-import type { PayoutRow } from "../src/screens/ctv/newApi.ts";
 import type { Answer, FakeCtvRow } from "./fakeCtv.ts";
 
 /** Người đang dùng dev:gia (userId của /api/v1/me trong fakeApi) và người lập các kỳ có sẵn. */
@@ -18,7 +17,8 @@ export const OTHER = "0195f3b2-0000-7000-8000-000000000002";
 const NAME: Readonly<Record<string, string>> = { [ME]: "Quyên", [OTHER]: "Thu Hà" };
 
 type Item = Pick<LedgerEntry, "id"> & { amount: number };
-interface FakePayout extends PayoutRow {
+/** Thiếu bốn số soát thì tính từ dòng sổ đang giữ lúc trả lời. */
+interface FakePayout extends Omit<Payout, keyof ReviewCounts>, Partial<ReviewCounts> {
   /** Dòng sổ đang giữ; ghi lỗi thì nhả hết. */
   items: Item[];
 }
@@ -38,9 +38,7 @@ interface FakeRun {
   payouts: FakePayout[];
 }
 
-export type ReviewCounts = Required<
-  Pick<PayoutRow, "orderCount" | "recipientCount" | "staffAssignedCount" | "releasedCount">
->;
+export type ReviewCounts = Pick<Payout, "orderCount" | "recipientCount" | "staffAssignedCount" | "releasedCount">;
 
 /** Lần trả đã qua của một CTV, có sẵn trong sổ lúc dựng dữ liệu. */
 export interface PastPayout {
@@ -171,10 +169,10 @@ export function kyChi(deps: Deps) {
     version: 1,
   });
 
-  const totals = (ps: readonly Payout[]) => {
+  const totals = (ps: readonly FakePayout[]) => {
     // Ba tổng cùng một tập khoản, như SumPayouts của máy chủ.
     const pay = ps.filter((p) => PAYABLE.includes(p.status));
-    const sum = (of: (p: Payout) => number) => pay.reduce((n, p) => n + of(p), 0);
+    const sum = (of: (p: FakePayout) => number) => pay.reduce((n, p) => n + of(p), 0);
     return {
       payable: pay.length,
       grossTotal: sum((p) => p.gross),
@@ -186,7 +184,7 @@ export function kyChi(deps: Deps) {
   function payoutView(p: FakePayout, bank = true): Payout {
     const ids = new Set(p.items.flatMap((i) => deps.entryOf.get(i.id) ?? []));
     // Khoản dựng cho đủ số dòng (sized) có sẵn bốn số.
-    const out: PayoutRow & { items?: Item[] } = { ...deps.countsOf(ids), ...p };
+    const out: Payout & { items?: Item[] } = { ...deps.countsOf(ids), ...p };
     delete out.items;
     const f = rowOf(p.affiliateId)?.profile;
     return bank && f !== undefined && f !== null

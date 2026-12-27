@@ -6,10 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CTV_ROWS, balancesOf, ctvGia } from "../../../qa/fakeCtv";
 import { donGia } from "../../../qa/fakeDon";
 import { ME, OTHER } from "../../../qa/fakeKyChi";
-import type { Attribution } from "../../api";
+import type { AffiliateChangeRequest, Attribution } from "../../api";
 import { emptyWrites, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
 import { formatMoney } from "../../shared/khung";
-import type { ChangeRequest } from "./newApi";
 import { screens } from "./route";
 
 const PERMS = [
@@ -47,7 +46,7 @@ const attribution = (code: string) =>
     (a) => a.orderCode === code,
   );
 const requests = (status = "open") =>
-  (call("GET", `/affiliate-change-requests?status=${status}`) as { items: ChangeRequest[] }).items;
+  (call("GET", `/affiliate-change-requests?status=${status}`) as { items: AffiliateChangeRequest[] }).items;
 
 function open(path: string, o: { thu?: string; perms?: readonly string[] } = {}) {
   const thu = o.thu ?? "";
