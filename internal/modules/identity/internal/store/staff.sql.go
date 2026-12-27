@@ -73,7 +73,7 @@ func (q *Queries) GetRoleByKey(ctx context.Context, key string) (GetRoleByKeyRow
 }
 
 const getStaffUser = `-- name: GetStaffUser :one
-SELECT id, email::text AS email, display_name, status, version, created_at
+SELECT id, coalesce(email::text, '')::text AS email, display_name, status, version, created_at
 FROM identity.users
 WHERE id = $1
 `
@@ -121,7 +121,7 @@ func (q *Queries) InsertRoleIfMissing(ctx context.Context, arg InsertRoleIfMissi
 const insertStaffUser = `-- name: InsertStaffUser :one
 INSERT INTO identity.users (tenant_id, email, display_name)
 VALUES ($1, $2::citext, $3)
-RETURNING id, email::text AS email, display_name, status, version, created_at
+RETURNING id, coalesce(email::text, '')::text AS email, display_name, status, version, created_at
 `
 
 type InsertStaffUserParams struct {
@@ -209,7 +209,7 @@ func (q *Queries) ListRolesWithPermissions(ctx context.Context) ([]ListRolesWith
 
 const listStaffRows = `-- name: ListStaffRows :many
 
-SELECT u.id, u.email::text AS email, u.display_name, u.status, u.version, u.created_at,
+SELECT u.id, coalesce(u.email::text, '')::text AS email, u.display_name, u.status, u.version, u.created_at,
        coalesce(r.key, '')::text AS role_key, coalesce(r.name, '')::text AS role_name,
        a.warehouse_ids, a.page_ids, a.own_permissions
 FROM identity.users AS u
@@ -269,7 +269,7 @@ func (q *Queries) ListStaffRows(ctx context.Context, userID pgtype.UUID) ([]List
 }
 
 const listStaffWithPermissionAt = `-- name: ListStaffWithPermissionAt :many
-SELECT DISTINCT u.id, u.email::text AS email, u.display_name, u.status, u.version, u.created_at
+SELECT DISTINCT u.id, coalesce(u.email::text, '')::text AS email, u.display_name, u.status, u.version, u.created_at
 FROM identity.users AS u
 JOIN identity.staff_permissions_v AS p ON p.user_id = u.id
 WHERE u.status = 'active'

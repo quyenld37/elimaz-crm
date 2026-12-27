@@ -26,11 +26,15 @@ type Setting struct {
 // khóa dòng (FOR UPDATE), nextval bằng SQLSTATE 25006 — lỗi không tạm thời, RetryTx không chạy lại. NOTIFY/pg_notify
 // vẫn được phép: chỉ đọc không chặn phát realtime. Dùng cho đường đọc (TxAPIRead). ReadOnly không lấy từ DefaultTx của
 // pool: bên gọi phải ghi rõ, để đường ghi không bị khóa ngầm.
+//
+// Once: gặp lỗi tạm thời thì trả ErrRetryLater ngay, không chờ, không chạy lại — cho đường mà thời gian trả lời lộ thông
+// tin (đăng nhập, ADR-53). Cũng không lấy từ DefaultTx của pool.
 type TxOptions struct {
 	LockTimeout      time.Duration
 	StatementTimeout time.Duration
 	IsoLevel         pgx.TxIsoLevel
 	ReadOnly         bool
+	Once             bool
 	Settings         []Setting
 }
 
@@ -70,7 +74,7 @@ func (d *DB) RetryTx(ctx context.Context, o TxOptions, fn func(pgx.Tx) error) er
 		if !transient {
 			return err
 		}
-		if attempt > maxRetries {
+		if o.Once || attempt > maxRetries {
 			if d.OnExhausted != nil {
 				d.OnExhausted(code)
 			}
@@ -85,7 +89,7 @@ func (d *DB) RetryTx(ctx context.Context, o TxOptions, fn func(pgx.Tx) error) er
 	}
 }
 
-// withDefaults điền trường bằng 0 của o từ DefaultTx của pool (trừ ReadOnly); Settings của pool đứng trước Settings của o.
+// withDefaults điền trường bằng 0 của o từ DefaultTx của pool (trừ ReadOnly, Once); Settings của pool đứng trước Settings của o.
 func (d *DB) withDefaults(o TxOptions) TxOptions {
 	if o.LockTimeout == 0 {
 		o.LockTimeout = d.defaultTx.LockTimeout
