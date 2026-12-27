@@ -23545,6 +23545,7 @@ func (*ErrorStatusCode) listLostFilesRes()                  {}
 func (*ErrorStatusCode) listMessageRevisionsRes()           {}
 func (*ErrorStatusCode) listMessagesRes()                   {}
 func (*ErrorStatusCode) listMyRemindersRes()                {}
+func (*ErrorStatusCode) listMySessionsRes()                 {}
 func (*ErrorStatusCode) listOpeningStocktakesRes()          {}
 func (*ErrorStatusCode) listOrderDuplicatesRes()            {}
 func (*ErrorStatusCode) listOrderPaymentsRes()              {}
@@ -23587,6 +23588,8 @@ func (*ErrorStatusCode) listUnmatchedCarrierEventsRes()     {}
 func (*ErrorStatusCode) listWarehousesRes()                 {}
 func (*ErrorStatusCode) listWebCampaignsRes()               {}
 func (*ErrorStatusCode) lockStaffRes()                      {}
+func (*ErrorStatusCode) loginRes()                          {}
+func (*ErrorStatusCode) logoutRes()                         {}
 func (*ErrorStatusCode) markAffiliatePayoutFailedRes()      {}
 func (*ErrorStatusCode) markBirthdayMessagedRes()           {}
 func (*ErrorStatusCode) markConversationReadRes()           {}
@@ -23653,6 +23656,7 @@ func (*ErrorStatusCode) retireAffiliateCommissionRuleRes()  {}
 func (*ErrorStatusCode) retryJobRes()                       {}
 func (*ErrorStatusCode) revealAffiliatePayoutProfileRes()   {}
 func (*ErrorStatusCode) reviewAffiliateAttributionRes()     {}
+func (*ErrorStatusCode) revokeMySessionRes()                {}
 func (*ErrorStatusCode) revokeServiceKeyRes()               {}
 func (*ErrorStatusCode) runAffiliateReconcileRes()          {}
 func (*ErrorStatusCode) runBirthdayGiftsRes()               {}
@@ -32591,6 +32595,132 @@ func (s *LiveSlot) SetTrafficSourceId(val uuid.UUID) {
 	s.TrafficSourceId = val
 }
 
+// LoginNoContent is response for Login operation.
+type LoginNoContent struct{}
+
+func (*LoginNoContent) loginRes() {}
+
+// Ref: #/components/schemas/LoginRequest
+type LoginRequest struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+// GetUsername returns the value of Username.
+func (s *LoginRequest) GetUsername() string {
+	return s.Username
+}
+
+// GetPassword returns the value of Password.
+func (s *LoginRequest) GetPassword() string {
+	return s.Password
+}
+
+// SetUsername sets the value of Username.
+func (s *LoginRequest) SetUsername(val string) {
+	s.Username = val
+}
+
+// SetPassword sets the value of Password.
+func (s *LoginRequest) SetPassword(val string) {
+	s.Password = val
+}
+
+// Ref: #/components/schemas/LoginSession
+type LoginSession struct {
+	ID uuid.UUID `json:"id"`
+	// Phiên của chính yêu cầu này.
+	Current bool `json:"current"`
+	// Địa chỉ lúc đăng nhập; không có khi máy chủ không biết.
+	IP        OptString `json:"ip"`
+	CreatedAt time.Time `json:"createdAt"`
+	// Có thể trễ tối đa 5 phút.
+	LastSeenAt time.Time `json:"lastSeenAt"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+}
+
+// GetID returns the value of ID.
+func (s *LoginSession) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCurrent returns the value of Current.
+func (s *LoginSession) GetCurrent() bool {
+	return s.Current
+}
+
+// GetIP returns the value of IP.
+func (s *LoginSession) GetIP() OptString {
+	return s.IP
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *LoginSession) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetLastSeenAt returns the value of LastSeenAt.
+func (s *LoginSession) GetLastSeenAt() time.Time {
+	return s.LastSeenAt
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *LoginSession) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// SetID sets the value of ID.
+func (s *LoginSession) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCurrent sets the value of Current.
+func (s *LoginSession) SetCurrent(val bool) {
+	s.Current = val
+}
+
+// SetIP sets the value of IP.
+func (s *LoginSession) SetIP(val OptString) {
+	s.IP = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *LoginSession) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetLastSeenAt sets the value of LastSeenAt.
+func (s *LoginSession) SetLastSeenAt(val time.Time) {
+	s.LastSeenAt = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *LoginSession) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// Ref: #/components/schemas/LoginSessionList
+type LoginSessionList struct {
+	Sessions []LoginSession `json:"sessions"`
+}
+
+// GetSessions returns the value of Sessions.
+func (s *LoginSessionList) GetSessions() []LoginSession {
+	return s.Sessions
+}
+
+// SetSessions sets the value of Sessions.
+func (s *LoginSessionList) SetSessions(val []LoginSession) {
+	s.Sessions = val
+}
+
+func (*LoginSessionList) listMySessionsRes() {}
+
+// LogoutNoContent is response for Logout operation.
+type LogoutNoContent struct{}
+
+func (*LogoutNoContent) logoutRes() {}
+
 // Một bộ phối (Task 454). onHome: hiện trên trang chủ (≤ 6); bộ nào cũng mở
 // được bằng link. title rỗng = tên các món; headline, story rỗng = không hiện.
 // photoFileId là mã tệp của một ảnh sản phẩm của các món. Giới hạn (kiểm ở
@@ -33660,13 +33790,20 @@ func (*MaskedPayoutProfile) webAffiliatePutPayoutProfileRes() {}
 
 // Ref: #/components/schemas/Me
 type Me struct {
-	UserId uuid.UUID `json:"userId"`
-	Email  string    `json:"email"`
+	// Chỉ có khi máy chủ nhận đăng nhập bằng mật khẩu (STAFF_AUTH=password).
+	AuthMode OptMeAuthMode `json:"authMode"`
+	UserId   uuid.UUID     `json:"userId"`
+	Email    string        `json:"email"`
 	// Quyền có hiệu lực; quyền theo kho ở từng kho được giao, quyền khác ở toàn
 	// shop (ADR-50).
 	Grants []Grant `json:"grants"`
 	// Không còn cảnh báo nào (ADR-50); luôn rỗng.
 	Warnings []ScopeWarning `json:"warnings"`
+}
+
+// GetAuthMode returns the value of AuthMode.
+func (s *Me) GetAuthMode() OptMeAuthMode {
+	return s.AuthMode
 }
 
 // GetUserId returns the value of UserId.
@@ -33687,6 +33824,11 @@ func (s *Me) GetGrants() []Grant {
 // GetWarnings returns the value of Warnings.
 func (s *Me) GetWarnings() []ScopeWarning {
 	return s.Warnings
+}
+
+// SetAuthMode sets the value of AuthMode.
+func (s *Me) SetAuthMode(val OptMeAuthMode) {
+	s.AuthMode = val
 }
 
 // SetUserId sets the value of UserId.
@@ -33710,6 +33852,41 @@ func (s *Me) SetWarnings(val []ScopeWarning) {
 }
 
 func (*Me) getMeRes() {}
+
+// Chỉ có khi máy chủ nhận đăng nhập bằng mật khẩu (STAFF_AUTH=password).
+type MeAuthMode string
+
+const (
+	MeAuthModePassword MeAuthMode = "password"
+)
+
+// AllValues returns all MeAuthMode values.
+func (MeAuthMode) AllValues() []MeAuthMode {
+	return []MeAuthMode{
+		MeAuthModePassword,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s MeAuthMode) MarshalText() ([]byte, error) {
+	switch s {
+	case MeAuthModePassword:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *MeAuthMode) UnmarshalText(data []byte) error {
+	switch MeAuthMode(data) {
+	case MeAuthModePassword:
+		*s = MeAuthModePassword
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Số đo của mẫu (Task 516, 517): Dài, Rộng, Cao theo cm, 0,1–1000, tối đa một chữ
 // số thập phân (vd 72.5), mỗi số tùy chọn (vắng mặt là chưa nhập). Số ngoài
@@ -39587,6 +39764,52 @@ func (o OptLookHidden) Get() (v LookHidden, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptLookHidden) Or(d LookHidden) LookHidden {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptMeAuthMode returns new OptMeAuthMode with value set to v.
+func NewOptMeAuthMode(v MeAuthMode) OptMeAuthMode {
+	return OptMeAuthMode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptMeAuthMode is optional MeAuthMode.
+type OptMeAuthMode struct {
+	Value MeAuthMode
+	Set   bool
+}
+
+// IsSet returns true if OptMeAuthMode was set.
+func (o OptMeAuthMode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptMeAuthMode) Reset() {
+	var v MeAuthMode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptMeAuthMode) SetTo(v MeAuthMode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptMeAuthMode) Get() (v MeAuthMode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptMeAuthMode) Or(d MeAuthMode) MeAuthMode {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -57906,6 +58129,11 @@ func (s *ReviewAttributionRequest) SetRelease(val bool) {
 func (s *ReviewAttributionRequest) SetReason(val OptString) {
 	s.Reason = val
 }
+
+// RevokeMySessionNoContent is response for RevokeMySession operation.
+type RevokeMySessionNoContent struct{}
+
+func (*RevokeMySessionNoContent) revokeMySessionRes() {}
 
 // Ref: #/components/schemas/RevokeServiceKeyRequest
 type RevokeServiceKeyRequest struct {

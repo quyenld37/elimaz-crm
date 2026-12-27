@@ -31,7 +31,7 @@ func (q *Queries) AddRolePermission(ctx context.Context, arg AddRolePermissionPa
 
 const getUserByEmail = `-- name: GetUserByEmail :one
 
-SELECT id, email::text AS email, status
+SELECT id, coalesce(email::text, '')::text AS email, status
 FROM identity.users
 WHERE email = $1::citext
 `
@@ -51,7 +51,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, tenant_id, email::text AS email, status
+SELECT id, tenant_id, coalesce(email::text, '')::text AS email, status
 FROM identity.users
 WHERE id = $1
 `

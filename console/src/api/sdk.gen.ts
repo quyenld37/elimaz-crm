@@ -915,6 +915,9 @@ import type {
   ListMyRemindersData,
   ListMyRemindersErrors,
   ListMyRemindersResponses,
+  ListMySessionsData,
+  ListMySessionsErrors,
+  ListMySessionsResponses,
   ListOpeningStocktakesData,
   ListOpeningStocktakesErrors,
   ListOpeningStocktakesResponses,
@@ -1041,6 +1044,12 @@ import type {
   LockStaffData,
   LockStaffErrors,
   LockStaffResponses,
+  LoginData,
+  LoginErrors,
+  LoginResponses,
+  LogoutData,
+  LogoutErrors,
+  LogoutResponses,
   MarkAffiliatePayoutFailedData,
   MarkAffiliatePayoutFailedErrors,
   MarkAffiliatePayoutFailedResponses,
@@ -1239,6 +1248,9 @@ import type {
   ReviewAffiliateAttributionData,
   ReviewAffiliateAttributionErrors,
   ReviewAffiliateAttributionResponses,
+  RevokeMySessionData,
+  RevokeMySessionErrors,
+  RevokeMySessionResponses,
   RevokeServiceKeyData,
   RevokeServiceKeyErrors,
   RevokeServiceKeyResponses,
@@ -2059,6 +2071,56 @@ export const revokeServiceKey = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Đăng nhập bằng tên đăng nhập và mật khẩu (ADR-53; STAFF_AUTH=access trả 404)
+ *
+ * Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai mật khẩu, đang khóa) cùng một câu 401 login_failed. Quá nhiều lần sai từ một địa chỉ: 429 rate_limited kèm Retry-After. Hai ô không khai độ dài hay mẫu, để lớp kiểm hợp đồng không trả lỗi khác 401.
+ */
+export const login = <ThrowOnError extends boolean = false>(
+  options: Options<LoginData, ThrowOnError>,
+): RequestResult<LoginResponses, LoginErrors, ThrowOnError> =>
+  (options.client ?? client).post<LoginResponses, LoginErrors, ThrowOnError>({
+    url: "/api/v1/auth/login",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen)
+ */
+export const logout = <ThrowOnError extends boolean = false>(
+  options: Options<LogoutData, ThrowOnError>,
+): RequestResult<LogoutResponses, LogoutErrors, ThrowOnError> =>
+  (options.client ?? client).post<LogoutResponses, LogoutErrors, ThrowOnError>({
+    url: "/api/v1/auth/logout",
+    ...options,
+  });
+
+/**
+ * Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước
+ */
+export const listMySessions = <ThrowOnError extends boolean = false>(
+  options?: Options<ListMySessionsData, ThrowOnError>,
+): RequestResult<ListMySessionsResponses, ListMySessionsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListMySessionsResponses, ListMySessionsErrors, ThrowOnError>({
+    url: "/api/v1/auth/sessions",
+    ...options,
+  });
+
+/**
+ * Đóng một phiên của chính người gọi (phiên của người khác trả 404)
+ */
+export const revokeMySession = <ThrowOnError extends boolean = false>(
+  options: Options<RevokeMySessionData, ThrowOnError>,
+): RequestResult<RevokeMySessionResponses, RevokeMySessionErrors, ThrowOnError> =>
+  (options.client ?? client).delete<RevokeMySessionResponses, RevokeMySessionErrors, ThrowOnError>({
+    url: "/api/v1/auth/sessions/{sessionId}",
+    ...options,
   });
 
 /**

@@ -40,6 +40,9 @@ cùng một image không root, mỗi vai trò một ngân sách kết nối data
 
 ## (2) Nhân viên → Cloudflare Access → `api`
 
+Đúng khi `STAFF_AUTH=access` (mặc định). Chế độ `password` (ADR-53) bỏ lớp Access và bước hai: xem `docs/threat-model-m7.md`, mục B1
+đến B5. Các dòng CSRF, RLS, chống trùng, quyền dưới đây vẫn đúng ở cả hai chế độ.
+
 | STRIDE | Mối đe dọa | Xử lý | Test / bước kiểm |
 |---|---|---|---|
 | S | Thẻ giả, hết hạn, sai `aud`, sai khóa | Giảm: kiểm chữ ký theo bộ khóa của Access, `aud`, hạn; khóa lạ thì tải lại có giới hạn | `cfaccess`: `TestVerify`, `TestKeyRotation`, `TestUnknownKidThrottled`; `httpapi`: `TestAuthTokens` |

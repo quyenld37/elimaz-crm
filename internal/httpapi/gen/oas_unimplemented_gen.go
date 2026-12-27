@@ -3027,6 +3027,15 @@ func (UnimplementedHandler) ListMyReminders(ctx context.Context, params ListMyRe
 	return r, ht.ErrNotImplemented
 }
 
+// ListMySessions implements listMySessions operation.
+//
+// Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước.
+//
+// GET /api/v1/auth/sessions
+func (UnimplementedHandler) ListMySessions(ctx context.Context) (r ListMySessionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListOpeningStocktakes implements listOpeningStocktakes operation.
 //
 // Phiên kiểm kho mở sổ của các kho được giao, kèm số dòng phải đếm, đã đếm
@@ -3446,6 +3455,27 @@ func (UnimplementedHandler) ListWebCampaigns(ctx context.Context, params ListWeb
 //
 // POST /api/v1/identity/users/{id}/lock
 func (UnimplementedHandler) LockStaff(ctx context.Context, params LockStaffParams) (r LockStaffRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// Login implements login operation.
+//
+// Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai
+// mật khẩu, đang khóa) cùng một câu 401 login_failed. Quá nhiều lần sai từ một
+// địa chỉ: 429 rate_limited kèm Retry-After. Hai ô không khai độ dài hay mẫu, để
+// lớp kiểm hợp đồng không trả lỗi khác 401.
+//
+// POST /api/v1/auth/login
+func (UnimplementedHandler) Login(ctx context.Context, req *LoginRequest) (r LoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// Logout implements logout operation.
+//
+// Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen).
+//
+// POST /api/v1/auth/logout
+func (UnimplementedHandler) Logout(ctx context.Context, params LogoutParams) (r LogoutRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4116,6 +4146,15 @@ func (UnimplementedHandler) RevealAffiliatePayoutProfile(ctx context.Context, pa
 //
 // POST /api/v1/affiliate-attributions/{id}/review
 func (UnimplementedHandler) ReviewAffiliateAttribution(ctx context.Context, req *ReviewAttributionRequest, params ReviewAffiliateAttributionParams) (r ReviewAffiliateAttributionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RevokeMySession implements revokeMySession operation.
+//
+// Đóng một phiên của chính người gọi (phiên của người khác trả 404).
+//
+// DELETE /api/v1/auth/sessions/{sessionId}
+func (UnimplementedHandler) RevokeMySession(ctx context.Context, params RevokeMySessionParams) (r RevokeMySessionRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

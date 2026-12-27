@@ -1,7 +1,7 @@
 -- Người dùng và quyền theo phạm vi (kế hoạch M0, Task 7). Mọi câu chạy trong tenancy.WithTenant (RLS).
 
 -- name: GetUserByEmail :one
-SELECT id, email::text AS email, status
+SELECT id, coalesce(email::text, '')::text AS email, status
 FROM identity.users
 WHERE email = @email::citext;
 
@@ -43,6 +43,6 @@ SET role_id = EXCLUDED.role_id, warehouse_ids = EXCLUDED.warehouse_ids, page_ids
 
 -- name: GetUserByID :one
 -- Nhân viên theo mã (worker nạp lại người tạo một lần chạy nền, kế hoạch M6 Task 235): trạng thái và email đọc lúc chạy.
-SELECT id, tenant_id, email::text AS email, status
+SELECT id, tenant_id, coalesce(email::text, '')::text AS email, status
 FROM identity.users
 WHERE id = @id;
