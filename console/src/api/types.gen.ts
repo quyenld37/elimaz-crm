@@ -845,6 +845,7 @@ export type CreateOrderRequest = {
         lineDiscount?: Money;
         unitPrice?: Money;
     }>;
+    shippingDraft?: OrderShippingDraft;
     shipAddress?: ShipAddressInput;
     shippingFee: Money;
     orderDiscount?: Money;
@@ -951,6 +952,10 @@ export type Order = {
     customer?: OrderCustomer;
     shipAddress?: Address;
     addressComplete?: boolean;
+    /**
+     * Lựa chọn gửi hãng đã nhập ở đơn; chỉ getOrder trả, vắng là chưa nhập (Đơn hàng PR 11)
+     */
+    shippingDraft?: OrderShippingDraft;
     suggestedAddress?: Address;
     warehouseId?: string;
     channel?: string;
@@ -1047,6 +1052,18 @@ export type Shipment = {
      * Mã của hãng; chưa có khi vận đơn còn creating
      */
     trackingCode?: string;
+    /**
+     * Mã chia in ô lớn của phiếu gửi; vắng khi hãng chưa cho
+     */
+    sortCode?: string;
+    /**
+     * Mã khu vực, ô cạnh mã chia; vắng khi hãng chưa cho
+     */
+    zoneCode?: string;
+    /**
+     * Mã chia khi hoàn hàng, ô dưới mã QR; vắng khi hãng chưa cho
+     */
+    returnSortCode?: string;
     status: ShipmentStatus;
     codAmount: Money;
     fee?: Money;
@@ -4296,6 +4313,7 @@ export type UpdateOrderRequest = {
      */
     couponCode?: string;
     shippingFee?: Money;
+    shippingDraft?: OrderShippingDraft;
     shipAddress?: ShipAddressInput;
     carrierNote?: string;
     /**
@@ -5390,6 +5408,47 @@ export type UnmappedLocation = {
 export type UnmappedLocationPage = {
     items: Array<UnmappedLocation>;
     nextCursor?: string;
+};
+
+export type DraftShippingQuotesRequest = {
+    /**
+     * Bỏ trống → kho chính. Cần fulfillment.quote ở kho này, thiếu → 403
+     */
+    warehouseId?: string;
+    /**
+     * Mã tỉnh của CRM
+     */
+    provinceCode: string;
+    /**
+     * Mã xã/phường của CRM
+     */
+    wardCode: string;
+    /**
+     * Tổng số món; bỏ trống weightGrams thì cân = cân mặc định mỗi món × số này
+     */
+    itemCount?: number;
+    weightGrams?: number;
+    lengthCm?: number;
+    widthCm?: number;
+    heightCm?: number;
+    codAmount: Money;
+    declaredValue?: Money;
+    options?: CarrierOptions;
+};
+
+/**
+ * Lựa chọn gửi hãng đã nhập ở đơn; trường vắng là chưa nhập (dùng mặc định). Gửi lên là thay cả bộ.
+ */
+export type OrderShippingDraft = {
+    carrierAccountId?: string;
+    service?: string;
+    weightGrams?: number;
+    lengthCm?: number;
+    widthCm?: number;
+    heightCm?: number;
+    declaredValue?: Money;
+    feeOnRefuse?: Money;
+    partialDelivery: boolean;
 };
 
 /**
@@ -19347,6 +19406,31 @@ export type RequestShippingQuotesResponses = {
 };
 
 export type RequestShippingQuotesResponse = RequestShippingQuotesResponses[keyof RequestShippingQuotesResponses];
+
+export type RequestDraftShippingQuotesData = {
+    body: DraftShippingQuotesRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shipping-quotes';
+};
+
+export type RequestDraftShippingQuotesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RequestDraftShippingQuotesError = RequestDraftShippingQuotesErrors[keyof RequestDraftShippingQuotesErrors];
+
+export type RequestDraftShippingQuotesResponses = {
+    /**
+     * requestDraftShippingQuotes
+     */
+    200: ShippingQuoteList;
+};
+
+export type RequestDraftShippingQuotesResponse = RequestDraftShippingQuotesResponses[keyof RequestDraftShippingQuotesResponses];
 
 export type ListOrderShippingAccountsData = {
     body?: never;

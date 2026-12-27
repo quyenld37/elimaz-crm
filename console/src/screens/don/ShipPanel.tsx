@@ -55,12 +55,12 @@ export function ShipPanel({ o, can, onPrint }: { o: Order; can: (p: string) => b
 
 function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
   const qc = useQueryClient();
-  const [parcel, setParcel] = useState(() => parcelOf(o.id));
+  const [parcel, setParcel] = useState(() => parcelOf(o));
   const [asking, setAsking] = useState(false);
   const [result, setResult] = useState<SendResult | null>(null);
   const change = (d: ParcelDraft) => {
     setParcel(d);
-    keepParcel(o.id, d);
+    keepParcel(o, d);
   };
   const canQuote = can(PERM.shipmentQuote);
   const board = useQuoteBoard(

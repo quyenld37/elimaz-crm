@@ -4095,6 +4095,18 @@ func (UnimplementedHandler) RequestAddressFeeEstimate(ctx context.Context, req *
 	return r, ht.ErrNotImplemented
 }
 
+// RequestDraftShippingQuotes implements requestDraftShippingQuotes operation.
+//
+// Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như
+// listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi
+// được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí
+// 0.
+//
+// POST /api/v1/shipping-quotes
+func (UnimplementedHandler) RequestDraftShippingQuotes(ctx context.Context, req *DraftShippingQuotesRequest) (r RequestDraftShippingQuotesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RequestShipmentReturn implements requestShipmentReturn operation.
 //
 // Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
