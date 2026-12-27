@@ -39,6 +39,7 @@ func splitRoutes() []splitRoute {
 		{"order.update", "updateOrder"},
 		{"order.note", "addOrderNote"},
 		{"order.confirm", "confirmOrder"},
+		{"order.confirm", "reopenOrder"},
 		{"order.cancel", "cancelOrder"},
 		{"order.cancel", "setOrderPending"},
 		{"order.deleted.read", "listDeletedOrders"},

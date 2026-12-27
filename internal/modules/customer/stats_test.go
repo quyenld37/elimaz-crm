@@ -404,6 +404,30 @@ func (e *statsEnv) expectRawPurchases(label string, id uuid.UUID, first, last *t
 	}
 }
 
+// Đơn hủy rồi mở lại (ADR-51): số đơn của khách về 0 rồi lại 1.
+func TestStats_ReopenedOrder(t *testing.T) {
+	t.Parallel()
+	e := newStatsEnv(t)
+	c := e.newCustomer("Chị Mở Lại")
+	o := e.cancelled(c, 250000)
+	e.feed(false)
+	if n := e.stats(c).OrderCount; n != 0 {
+		t.Fatalf("sau hủy: %d đơn, mong 0", n)
+	}
+	e.app(func(tx pgx.Tx) error {
+		cur, err := order.Get(t.Context(), tx, e.shop.Seller, o.ID)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = e.ow().Reopen(t.Context(), tx, e.shop.Seller, o.ID, order.ReopenInput{Version: cur.Version}, e.oa, e.now)
+		return err //nolint:wrapcheck // test
+	})
+	e.feed(false)
+	if n := e.stats(c).OrderCount; n != 1 {
+		t.Errorf("sau mở lại: %d đơn, mong 1", n)
+	}
+}
+
 // KH-1: ngày mua = lúc đơn sang Thành công (lịch sử trạng thái), chỉ tính đơn đang delivered. Không có ca xóa đơn mua
 // cuối: đơn Thành công không xóa được (CHECK orders_deleted_is_cancelled; đơn delivered thật luôn còn vận đơn nên
 // order.Writer.Delete chặn từ đó), "đơn mua cuối mất đi" chỉ xảy ra khi hãng đảo "đã giao".
