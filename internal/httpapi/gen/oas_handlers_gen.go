@@ -29044,6 +29044,22 @@ func (s *Server) handleListReturnsRequest(args [0]string, argsEscaped bool, w ht
 					In:   "query",
 				}: params.TrackingCode,
 				{
+					Name: "q",
+					In:   "query",
+				}: params.Q,
+				{
+					Name: "createdFrom",
+					In:   "query",
+				}: params.CreatedFrom,
+				{
+					Name: "createdTo",
+					In:   "query",
+				}: params.CreatedTo,
+				{
+					Name: "orderId",
+					In:   "query",
+				}: params.OrderId,
+				{
 					Name: "cursor",
 					In:   "query",
 				}: params.Cursor,

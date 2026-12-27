@@ -45772,6 +45772,9 @@ type OrderItem struct {
 	// Ảnh món của dòng (ảnh cùng màu với biến thể, không có thì ảnh đầu của
 	// mẫu); chỉ getOrder điền, dòng không có ảnh thì bỏ (Task 593).
 	Thumbnail OptProductCover `json:"thumbnail"`
+	// Khối lượng một cái, gram (bảng sản phẩm ở tab In và đóng gói); chỉ getOrder
+	// điền, biến thể chưa nhập khối lượng thì bỏ.
+	WeightGrams OptInt32 `json:"weightGrams"`
 }
 
 // GetID returns the value of ID.
@@ -45829,6 +45832,11 @@ func (s *OrderItem) GetThumbnail() OptProductCover {
 	return s.Thumbnail
 }
 
+// GetWeightGrams returns the value of WeightGrams.
+func (s *OrderItem) GetWeightGrams() OptInt32 {
+	return s.WeightGrams
+}
+
 // SetID sets the value of ID.
 func (s *OrderItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -45882,6 +45890,11 @@ func (s *OrderItem) SetAllocatedOrderDiscount(val OptMoney) {
 // SetThumbnail sets the value of Thumbnail.
 func (s *OrderItem) SetThumbnail(val OptProductCover) {
 	s.Thumbnail = val
+}
+
+// SetWeightGrams sets the value of WeightGrams.
+func (s *OrderItem) SetWeightGrams(val OptInt32) {
+	s.WeightGrams = val
 }
 
 // Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
@@ -57381,8 +57394,16 @@ type Return struct {
 	ReturnFee    OptMoney     `json:"returnFee"`
 	// Đơn trả hàng sinh từ phiếu khách trả (ADR-52); vắng ở phiếu cũ, phiếu đổi,
 	// phiếu hoàn của hãng.
-	ReturnOrderId      OptUUID      `json:"returnOrderId"`
-	ReturnOrderCode    OptString    `json:"returnOrderCode"`
+	ReturnOrderId   OptUUID   `json:"returnOrderId"`
+	ReturnOrderCode OptString `json:"returnOrderCode"`
+	// Mã đơn gốc.
+	OrderCode    OptString `json:"orderCode"`
+	CustomerName OptString `json:"customerName"`
+	// SĐT người nhận của đơn gốc; chỉ listReturns, getReturn điền, vắng khi người
+	// gọi không có order.read.
+	CustomerPhone OptString `json:"customerPhone"`
+	// Người tạo phiếu; chỉ listReturns, getReturn điền, vắng khi hệ thống tạo.
+	CreatedBy          OptActor     `json:"createdBy"`
 	ReplacementOrderId OptUUID      `json:"replacementOrderId"`
 	Items              []ReturnItem `json:"items"`
 	ReceivedAt         OptDateTime  `json:"receivedAt"`
@@ -57448,6 +57469,26 @@ func (s *Return) GetReturnOrderId() OptUUID {
 // GetReturnOrderCode returns the value of ReturnOrderCode.
 func (s *Return) GetReturnOrderCode() OptString {
 	return s.ReturnOrderCode
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *Return) GetOrderCode() OptString {
+	return s.OrderCode
+}
+
+// GetCustomerName returns the value of CustomerName.
+func (s *Return) GetCustomerName() OptString {
+	return s.CustomerName
+}
+
+// GetCustomerPhone returns the value of CustomerPhone.
+func (s *Return) GetCustomerPhone() OptString {
+	return s.CustomerPhone
+}
+
+// GetCreatedBy returns the value of CreatedBy.
+func (s *Return) GetCreatedBy() OptActor {
+	return s.CreatedBy
 }
 
 // GetReplacementOrderId returns the value of ReplacementOrderId.
@@ -57535,6 +57576,26 @@ func (s *Return) SetReturnOrderCode(val OptString) {
 	s.ReturnOrderCode = val
 }
 
+// SetOrderCode sets the value of OrderCode.
+func (s *Return) SetOrderCode(val OptString) {
+	s.OrderCode = val
+}
+
+// SetCustomerName sets the value of CustomerName.
+func (s *Return) SetCustomerName(val OptString) {
+	s.CustomerName = val
+}
+
+// SetCustomerPhone sets the value of CustomerPhone.
+func (s *Return) SetCustomerPhone(val OptString) {
+	s.CustomerPhone = val
+}
+
+// SetCreatedBy sets the value of CreatedBy.
+func (s *Return) SetCreatedBy(val OptActor) {
+	s.CreatedBy = val
+}
+
 // SetReplacementOrderId sets the value of ReplacementOrderId.
 func (s *Return) SetReplacementOrderId(val OptUUID) {
 	s.ReplacementOrderId = val
@@ -57579,6 +57640,13 @@ type ReturnItem struct {
 	Damaged OptInt32 `json:"damaged"`
 	// Số món thiếu khi kho nhận; chỉ có sau khi nhận.
 	Missing OptInt32 `json:"missing"`
+	// Tên món lúc mua.
+	Name      OptString `json:"name"`
+	Sku       OptString `json:"sku"`
+	UnitPrice OptMoney  `json:"unitPrice"`
+	Discount  OptMoney  `json:"discount"`
+	// Ảnh món; chỉ listReturns, getReturn điền, vắng khi mẫu chưa có ảnh.
+	Thumbnail OptProductCover `json:"thumbnail"`
 }
 
 // GetID returns the value of ID.
@@ -57621,6 +57689,31 @@ func (s *ReturnItem) GetMissing() OptInt32 {
 	return s.Missing
 }
 
+// GetName returns the value of Name.
+func (s *ReturnItem) GetName() OptString {
+	return s.Name
+}
+
+// GetSku returns the value of Sku.
+func (s *ReturnItem) GetSku() OptString {
+	return s.Sku
+}
+
+// GetUnitPrice returns the value of UnitPrice.
+func (s *ReturnItem) GetUnitPrice() OptMoney {
+	return s.UnitPrice
+}
+
+// GetDiscount returns the value of Discount.
+func (s *ReturnItem) GetDiscount() OptMoney {
+	return s.Discount
+}
+
+// GetThumbnail returns the value of Thumbnail.
+func (s *ReturnItem) GetThumbnail() OptProductCover {
+	return s.Thumbnail
+}
+
 // SetID sets the value of ID.
 func (s *ReturnItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -57659,6 +57752,31 @@ func (s *ReturnItem) SetDamaged(val OptInt32) {
 // SetMissing sets the value of Missing.
 func (s *ReturnItem) SetMissing(val OptInt32) {
 	s.Missing = val
+}
+
+// SetName sets the value of Name.
+func (s *ReturnItem) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetSku sets the value of Sku.
+func (s *ReturnItem) SetSku(val OptString) {
+	s.Sku = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *ReturnItem) SetUnitPrice(val OptMoney) {
+	s.UnitPrice = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *ReturnItem) SetDiscount(val OptMoney) {
+	s.Discount = val
+}
+
+// SetThumbnail sets the value of Thumbnail.
+func (s *ReturnItem) SetThumbnail(val OptProductCover) {
+	s.Thumbnail = val
 }
 
 type ReturnItemCondition string
@@ -61303,11 +61421,12 @@ type SalesRevenueRow struct {
 	Delivered SignedMoney `json:"delivered"`
 	Discount  SignedMoney `json:"discount"`
 	// Delivered trừ discount.
-	Revenue SignedMoney `json:"revenue"`
+	Revenue   SignedMoney `json:"revenue"`
+	ReturnFee Money       `json:"returnFee"`
 	// Giá vốn lúc giao của các dòng có Giá vốn.
 	Cost OptSignedMoney `json:"cost"`
-	// Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không
-	// vào đây.
+	// Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu
+	// Giá vốn không vào đây.
 	Profit OptSignedMoney `json:"profit"`
 	// Số dòng hàng bán, hàng trả thiếu Giá vốn (không phải 0 đồng).
 	MissingCost OptReportCount `json:"missingCost"`
@@ -61336,6 +61455,11 @@ func (s *SalesRevenueRow) GetDiscount() SignedMoney {
 // GetRevenue returns the value of Revenue.
 func (s *SalesRevenueRow) GetRevenue() SignedMoney {
 	return s.Revenue
+}
+
+// GetReturnFee returns the value of ReturnFee.
+func (s *SalesRevenueRow) GetReturnFee() Money {
+	return s.ReturnFee
 }
 
 // GetCost returns the value of Cost.
@@ -61376,6 +61500,11 @@ func (s *SalesRevenueRow) SetDiscount(val SignedMoney) {
 // SetRevenue sets the value of Revenue.
 func (s *SalesRevenueRow) SetRevenue(val SignedMoney) {
 	s.Revenue = val
+}
+
+// SetReturnFee sets the value of ReturnFee.
+func (s *SalesRevenueRow) SetReturnFee(val Money) {
+	s.ReturnFee = val
 }
 
 // SetCost sets the value of Cost.

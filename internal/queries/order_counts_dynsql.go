@@ -289,6 +289,22 @@ func OrderItemImages(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID
 	return out, nil
 }
 
+// orderItemWeightsSQL: $1 người bán, $2 mã đơn. Mỗi dòng đơn có khối lượng một dòng kết quả (mã dòng, gram).
+const orderItemWeightsSQL = `SELECT i.id, v.weight_grams::bigint
+FROM ord.order_items_v AS i
+JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id AND v.seller_id = $1
+WHERE i.seller_id = $1 AND i.order_id = $2 AND v.weight_grams IS NOT NULL`
+
+// OrderItemWeights trả khối lượng một cái (gram) của từng dòng đơn orderID của người bán sellerID theo mã dòng; biến thể
+// chưa nhập khối lượng: không có khóa. Đơn của người bán, tenant khác: rỗng. Chạy trong tenancy.WithTenant.
+func OrderItemWeights(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := map[uuid.UUID]int64{}
+	if err := idAmounts(ctx, tx, out, orderItemWeightsSQL, sellerID, orderID); err != nil {
+		return nil, fmt.Errorf("đọc khối lượng dòng đơn: %w", err)
+	}
+	return out, nil
+}
+
 // DeliveredGoods trả tiền hàng sau giảm (subtotal − discount_total, như doanh số của báo cáo) của các đơn orderIDs của
 // người bán sellerID đã giao thành công; đơn khác trạng thái, của người bán hay tenant khác: không có khóa. Dùng cho
 // "doanh số mang về" của mã giảm giá (Task 576). Chạy trong tenancy.WithTenant.

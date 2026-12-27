@@ -8,7 +8,7 @@ import (
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
-// revenueSQL dựng câu của Doanh thu theo thời gian: cộng sales_lines và Đơn đặt theo ngày hay tháng giờ VN, mới nhất trước.
+// revenueSQL dựng câu của Doanh thu theo thời gian: cộng sales_lines, phí trả hàng (returnFeesSQL) và Đơn đặt theo ngày hay tháng giờ VN, mới nhất trước.
 // Đơn đặt là tiền hàng trước giảm (subtotal) của đơn giao hàng và đơn thay thế khi đổi hàng tạo trong kỳ, bỏ đơn hủy, đang hoàn, đã hoàn (cột báo cáo thuộc
 // orderview.ReportLost; riêng cột Hết hàng giữ đơn đang chờ hàng), trừ tiền hàng khách trả nhận trong kỳ.
 func revenueSQL(s DataScope, p RevenueParams, b *sqlBuilder) (string, error) {
@@ -32,19 +32,21 @@ func revenueSQL(s DataScope, p RevenueParams, b *sqlBuilder) (string, error) {
 			kept = append(kept, string(c))
 		}
 	}
-	key := "l.day"
+	key, feeKey := "l.day", "f.day"
 	if p.GroupBy == RowByMonth {
-		key = "left(l.day, 7)"
+		key, feeKey = "left(l.day, 7)", "left(f.day, 7)"
 	}
 	return "WITH " + salesLinesSQL(s, p.Period, p.WarehouseIDs, b) + `
 SELECT x.k, sum(x.placed)::bigint, sum(x.delivered)::bigint, sum(x.discount)::bigint, coalesce(sum(x.cost), 0)::bigint,
-	coalesce(sum(x.priced), 0)::bigint, sum(x.missing)::bigint
+	coalesce(sum(x.priced), 0)::bigint, sum(x.missing)::bigint, sum(x.fee)::bigint
 FROM (
 	SELECT ` + key + ` AS k, (CASE WHEN l.qty < 0 THEN l.gross ELSE 0 END)::bigint AS placed, l.gross AS delivered, l.discount,
-		l.cost, (CASE WHEN l.cost IS NOT NULL THEN l.gross - l.discount END) AS priced, l.missing_cost AS missing
+		l.cost, (CASE WHEN l.cost IS NOT NULL THEN l.gross - l.discount END) AS priced, l.missing_cost AS missing, 0::bigint AS fee
 	FROM ` + salesLinesName + ` l
 	UNION ALL
-	SELECT ` + created + `, o.subtotal, 0, 0, NULL, NULL, 0
+	SELECT ` + feeKey + `, 0, 0, 0, NULL, NULL, 0, f.fee FROM (` + returnFeesSQL(s, p.Period, p.WarehouseIDs, b) + `) f
+	UNION ALL
+	SELECT ` + created + `, o.subtotal, 0, 0, NULL, NULL, 0, 0
 	` + orders + ` AND o.status <> 'cancelled' AND (` + column + `) = ANY(` + b.Arg(kept) + `::text[])
 ) x
 GROUP BY x.k

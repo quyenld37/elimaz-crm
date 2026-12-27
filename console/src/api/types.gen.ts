@@ -811,6 +811,10 @@ export type OrderItem = {
     lineDiscount?: Money;
     allocatedOrderDiscount?: Money;
     thumbnail?: ProductCover;
+    /**
+     * Khối lượng một cái, gram (bảng sản phẩm ở tab In và đóng gói); chỉ getOrder điền, biến thể chưa nhập khối lượng thì bỏ
+     */
+    weightGrams?: number;
 };
 
 /**
@@ -4267,6 +4271,17 @@ export type ReturnItem = {
      * Số món thiếu khi kho nhận; chỉ có sau khi nhận
      */
     missing?: number;
+    /**
+     * Tên món lúc mua
+     */
+    name?: string;
+    sku?: string;
+    unitPrice?: Money;
+    discount?: Money;
+    /**
+     * Ảnh món; chỉ listReturns, getReturn điền, vắng khi mẫu chưa có ảnh
+     */
+    thumbnail?: ProductCover;
 };
 
 export type OrderRef = {
@@ -4296,6 +4311,19 @@ export type Return = {
      */
     returnOrderId?: string;
     returnOrderCode?: string;
+    /**
+     * Mã đơn gốc
+     */
+    orderCode?: string;
+    customerName?: string;
+    /**
+     * SĐT người nhận của đơn gốc; chỉ listReturns, getReturn điền, vắng khi người gọi không có order.read
+     */
+    customerPhone?: string;
+    /**
+     * Người tạo phiếu; chỉ listReturns, getReturn điền, vắng khi hệ thống tạo
+     */
+    createdBy?: Actor;
     replacementOrderId?: string;
     items: Array<ReturnItem>;
     receivedAt?: string;
@@ -8658,12 +8686,13 @@ export type SalesRevenueRow = {
      * delivered trừ discount
      */
     revenue: SignedMoney;
+    returnFee: Money;
     /**
      * Giá vốn lúc giao của các dòng có Giá vốn
      */
     cost?: SignedMoney;
     /**
-     * Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost; dòng thiếu Giá vốn không vào đây
+     * Lợi nhuận: doanh thu của các dòng có Giá vốn trừ cost, cộng returnFee; dòng thiếu Giá vốn không vào đây
      */
     profit?: SignedMoney;
     /**
@@ -15930,6 +15959,22 @@ export type ListReturnsData = {
          * Mã vận đơn của hãng (quét nhãn hoặc gõ tay, G11 Task 649): chỉ phiếu của vận đơn có mã đó. Khớp đúng sau khi chuẩn hóa (hoa/thường, bỏ khoảng trắng); không khớp vận đơn nào thì trang rỗng.
          */
         trackingCode?: string;
+        /**
+         * Mã phiếu TH…, mã đơn gốc hay đơn trả DH…, SĐT người nhận (đủ hoặc đuôi từ 4 số) hoặc tên khách. Người không có order.read tìm bằng SĐT thì trang rỗng.
+         */
+        q?: string;
+        /**
+         * Chỉ phiếu tạo từ thời điểm này
+         */
+        createdFrom?: string;
+        /**
+         * Chỉ phiếu tạo trước thời điểm này
+         */
+        createdTo?: string;
+        /**
+         * Chỉ phiếu có đơn gốc hay đơn trả là đơn này
+         */
+        orderId?: string;
         /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
