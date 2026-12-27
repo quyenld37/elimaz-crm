@@ -42,12 +42,14 @@ type ReturnSummary struct {
 // dùng ("" khi không), cảnh báo đơn nghi trùng chưa xử lý, phiếu trả (cũ trước).
 type OrderDetail struct { //nolint:revive // tên theo Interfaces của kế hoạch M2 (Task M2-24), task sau dùng
 	Order
-	Label      orderview.LabelKey
-	EditScope  EditScope
-	Customer   CustomerSummary
-	CouponCode string
-	Warnings   []Warning
-	Returns    []ReturnSummary
+	Label orderview.LabelKey
+	// LabelBefore là nhãn trước bước đang chờ hãng (orderview.LabelBefore); GetDetail để rỗng, API điền cùng lúc với Label.
+	LabelBefore orderview.LabelKey
+	EditScope   EditScope
+	Customer    CustomerSummary
+	CouponCode  string
+	Warnings    []Warning
+	Returns     []ReturnSummary
 	// CancelledViaCarrier: đơn sang cancelled lúc còn vận đơn hiện hành (cancel_requested, hãng xác nhận hủy hay lệnh
 	// tạo vận đơn chết) — "HVC hủy" (Task 593); CancelReason vẫn là lý do nhân viên chọn.
 	CancelledViaCarrier bool
