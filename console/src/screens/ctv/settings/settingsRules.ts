@@ -11,7 +11,6 @@ import type {
   PayoutRun,
 } from "../../../api";
 import { moneyInput, parseMoney, type Hue } from "../../../shared/khung";
-import type { Settings } from "../newApi";
 
 export type Mode = AffiliateSettings["mode"];
 export type Model = AffiliateSettings["model"];
@@ -114,7 +113,7 @@ const money = (text: string, max: number, min = 0): number | null => {
   return n !== null && n >= min && n <= max ? n : null;
 };
 
-export const formOf = (s: Settings): SettingsForm => ({
+export const formOf = (s: AffiliateSettings): SettingsForm => ({
   mode: s.mode,
   model: s.model,
   windowDays: String(s.windowDays),
@@ -170,7 +169,7 @@ export function validateSettings(f: SettingsForm): SettingsErrors {
  * Máy chủ thay cả cài đặt: lấy bản máy chủ, chỉ đè ô màn cho sửa. Điều kiện tiền thu hộ luôn tắt (chủ shop 24/12).
  * Gọi sau khi validateSettings không còn lỗi.
  */
-export function toRequest(f: SettingsForm, server: Settings): Settings {
+export function toRequest(f: SettingsForm, server: AffiliateSettings): AffiliateSettings {
   const v = parsed(f);
   return {
     ...server,
@@ -180,7 +179,7 @@ export function toRequest(f: SettingsForm, server: Settings): Settings {
     proxyOrders: f.proxyOrders,
     windowDays: v.windowDays ?? server.windowDays,
     approveWaitDays: v.approveWaitDays ?? server.approveWaitDays,
-    // Máy chủ chưa có hai mốc này thì không gửi.
+    // Hai mốc giữ không bắt buộc trong API: máy chủ không trả thì không gửi, để máy chủ giữ số đang có.
     ...(server.buyerHoldAmount === undefined
       ? {}
       : { buyerHoldAmount: v.buyerHoldAmount ?? server.buyerHoldAmount, buyerHoldDays: v.buyerHoldDays ?? 30 }),

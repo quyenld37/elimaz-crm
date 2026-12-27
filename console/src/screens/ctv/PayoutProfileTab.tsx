@@ -27,7 +27,6 @@ import {
 } from "../../shared/khung";
 import { Note, useAct } from "./AffiliateActions";
 import { REASON_SHORT, approveReasonError } from "./ctvRules";
-import type { PayoutProfile } from "./newApi";
 import { PayoutProfileForm } from "./PayoutProfileForm";
 import { duplicateIdentity } from "./requestRules";
 import { RevealDialog } from "./RevealDialog";
@@ -161,7 +160,7 @@ function Mismatch({ profile: p, name }: { profile: StaffPayoutProfile; name: str
 }
 
 /** Tài khoản này hồ sơ khác cũng dùng: chỉ cảnh báo, vẫn duyệt được. */
-function SharedBank({ profile: { sharedBank = [] } }: { profile: PayoutProfile }) {
+function SharedBank({ profile: { sharedBank = [] } }: { profile: StaffPayoutProfile }) {
   if (sharedBank.length === 0) return null;
   return (
     <Alert className="border-st-amber-line bg-st-amber-bg text-st-amber-fg">

@@ -39,7 +39,6 @@ import { BuyerOrders } from "./BuyerOrders";
 import { RequestRows } from "./ChangeRequests";
 import { handledText, reasonError, reasonText } from "./commissionRules";
 import { CtvLink, OrderLink } from "./ledgerLinks";
-import { newErrorText } from "./requestRules";
 import type { Review } from "./useReview";
 
 interface Picked {
@@ -334,7 +333,7 @@ function ReviewPopup({ item, release, onClose }: Picked & { onClose: () => void 
     }
     const stale = isConflict(r.error) || (r.error instanceof ApiError && r.error.code === "invalid_transition");
     if (!stale) {
-      failToast("Chưa xử lý được đơn", newErrorText(r.error) ?? r.error);
+      failToast("Chưa xử lý được đơn", r.error);
       return;
     }
     // Đơn đã đổi ở máy chủ: đọc lại để nói ai đã xử lý.
@@ -353,7 +352,7 @@ function ReviewPopup({ item, release, onClose }: Picked & { onClose: () => void 
     );
   };
 
-  const message = problem ?? newErrorText(write.error) ?? write.message;
+  const message = problem ?? write.message;
   const close = () => {
     leave.guard(onClose);
   };

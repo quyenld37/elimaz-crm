@@ -2,8 +2,13 @@
 // lỗi với internal/modules/affiliate. ?thu= trên màn: chua-mo (chương trình tắt, chưa đủ điều kiện), chua-thue, lech
 // (sổ lệch), khop-lai (đang khóa, đã khớp), rong (chưa có quy tắc, điều khoản, lần đối soát), cham-cd (đang tải),
 // cham-luu (đang lưu), loi-cd (lỗi đọc), cam-cd (403), nguoi-khac (người khác lưu trước), mot-nguoi.
-import type { AffiliateReconcileRun, AffiliateTerms, CommissionRule, VariantSearchHit } from "../src/api/index.ts";
-import type { Settings } from "../src/screens/ctv/newApi.ts";
+import type {
+  AffiliateReconcileRun,
+  AffiliateSettings,
+  AffiliateTerms,
+  CommissionRule,
+  VariantSearchHit,
+} from "../src/api/index.ts";
 import { CATEGORIES } from "./fakeDanhMuc.ts";
 import { donGia } from "./fakeDon.ts";
 import type { Answer, FakeCtvRow } from "./fakeCtv.ts";
@@ -27,7 +32,7 @@ function variants(): VariantSearchHit[] {
 }
 
 export function caiDatGia(deps: Deps) {
-  let saved: Settings = {
+  let saved: AffiliateSettings = {
     mode: "pilot",
     model: "last_click",
     windowDays: 7,
@@ -55,7 +60,7 @@ export function caiDatGia(deps: Deps) {
   let collided = false;
   let next = 100;
 
-  const settings = (thu: readonly string[]): Settings => {
+  const settings = (thu: readonly string[]): AffiliateSettings => {
     const tax = { ...saved.tax };
     if (thu.includes("chua-thue") || thu.includes("chua-mo")) delete tax.confirmedAt;
     return {
@@ -194,7 +199,7 @@ export function caiDatGia(deps: Deps) {
     (r.validTo === undefined || Date.parse(r.validTo) > at);
 
   function save(body: Record<string, unknown>, thu: readonly string[]): Answer {
-    const b = body as unknown as Settings;
+    const b = body as unknown as AffiliateSettings;
     const ok =
       ["off", "pilot", "on"].includes(b.mode) &&
       ["last_click", "first_click"].includes(b.model) &&

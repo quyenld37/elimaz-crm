@@ -300,9 +300,9 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   profile_unverified: "Hồ sơ nhận tiền của CTV vừa đổi, chưa duyệt lại: duyệt hồ sơ rồi làm tiếp",
   duplicate_identity: "CCCD này đã dùng ở hồ sơ CTV khác",
   affiliate_commission_paid: "Đơn này đã trả hoa hồng cho CTV. Việc này làm shop phải hoàn tiền, chỉ Chủ shop làm được",
-  approval_required: "Việc này cần người khác duyệt. Gửi đề nghị rồi chờ duyệt",
-  affiliate_buyer: "Người mua đơn này là CTV, không gắn được",
-  request_open: "Đơn này đang có đề nghị đổi CTV chờ duyệt",
+  approval_required: "Việc này cần người khác duyệt. Tải lại trang rồi gửi duyệt",
+  affiliate_buyer: "Người mua của đơn này là CTV nên đơn không được tính hoa hồng",
+  request_open: "Đơn này đang có một đề nghị chờ duyệt. Xử lý đề nghị đó trước",
   default_rule_needed: "Chương trình đang chạy cần quy tắc mặc định: tạo bản mới và duyệt thay vì ngừng",
 };
 

@@ -22,11 +22,13 @@ import {
   approveAffiliate,
   changeAffiliateCode,
   createAffiliateAdjustment,
+  createAffiliateChangeRequest,
   eraseAffiliatePersonalData,
   setAffiliateStatus,
   verifyAffiliateIdentity,
   type AdjustmentRequest,
   type AffiliateBalances,
+  type AffiliateChangeRequest,
   type AffiliateDetail,
   type AffiliateStatusRequest,
   type ApproveAffiliateRequest,
@@ -84,8 +86,7 @@ import {
   type ActionId,
   type AdjustDraft,
 } from "./ctvRules";
-import { createChangeRequest, type ChangeRequest } from "./newApi";
-import { TEXT_SELF_PROFILE, duplicateIdentity, newErrorText } from "./requestRules";
+import { TEXT_SELF_PROFILE, duplicateIdentity } from "./requestRules";
 
 const ICON: Readonly<Record<ActionId, LucideIcon>> = {
   verify: ShieldCheck,
@@ -206,8 +207,6 @@ function textOf(e: unknown): string | undefined {
   if (isConflict(e))
     return "Người khác vừa sửa hồ sơ này. Đã tải bản mới, phần bạn nhập vẫn còn. Xem lại rồi bấm lần nữa.";
   if (!(e instanceof ApiError)) return undefined;
-  const fresh = newErrorText(e);
-  if (fresh !== undefined) return fresh;
   const same = duplicateIdentity(e);
   if (same !== null) return same.text;
   if (e.code === "self_approval") return TEXT_SELF_PROFILE;
@@ -688,10 +687,18 @@ function AdjustPopup(p: PopupProps) {
   const [draft, setDraft] = useState<AdjustDraft>({ sign: "add", amount: "", reason: "" });
   const [tried, setTried] = useState(false);
   const act = useAct(
-    (key, body: AdjustmentRequest & { id: string; ask: boolean }): Promise<AffiliateBalances | ChangeRequest> => {
+    (
+      key,
+      body: AdjustmentRequest & { id: string; ask: boolean },
+    ): Promise<AffiliateBalances | AffiliateChangeRequest> => {
       const { id: target, ask: request, ...data } = body;
       return request
-        ? unwrap(createChangeRequest(key, { kind: "adjustment", affiliateId: target, ...data }))
+        ? unwrap(
+            createAffiliateChangeRequest({
+              body: { kind: "adjustment", affiliateId: target, ...data },
+              headers: { "Idempotency-Key": key },
+            }),
+          )
         : unwrap(createAffiliateAdjustment({ path: { id: target }, body: data, headers: { "Idempotency-Key": key } }));
     },
     (r) =>

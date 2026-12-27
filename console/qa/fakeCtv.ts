@@ -9,14 +9,15 @@ import type {
   AffiliateStatus,
   AffiliateTier,
   Attribution,
+  AttributionBuyer,
   Commission,
   FullPayoutProfile,
+  LedgerEntry,
   MaskedPayoutProfile,
   StaffPayoutProfile,
   PayoutRunList,
   WebAffiliateLink,
 } from "../src/api/index.ts";
-import type { Buyer, LedgerRow as LedgerEntry, PayoutProfile } from "../src/screens/ctv/newApi.ts";
 import { caiDatGia } from "./fakeCtvCaiDat.ts";
 import { duyetGia } from "./fakeCtvDuyet.ts";
 import { deliverCtvOrder, orderFacts, seedCtvOrder } from "./fakeDon.ts";
@@ -203,7 +204,7 @@ function entry(
   commissionId?: string,
   reason = "",
   by = "Thu Hà",
-  reasonCode?: string,
+  reasonCode?: LedgerEntry["reasonCode"],
 ) {
   const id = `${r.affiliate.id}-${String(r.ledger.length)}`;
   if (commissionId !== undefined) ENTRY_OF.set(id, commissionId);
@@ -802,11 +803,11 @@ const sharing = (r: FakeCtvRow, same: (p: FullPayoutProfile, mine: FullPayoutPro
   );
 
 /** Hồ sơ cho nhân viên: thêm ai duyệt và lý do; CTV đã xóa thì không trả lý do (staffProfileOut của máy chủ). */
-function staffProfileOf(r: FakeCtvRow): PayoutProfile {
+function staffProfileOf(r: FakeCtvRow): StaffPayoutProfile {
   const sharedBank = sharing(r, (p, mine) => p.bankAccount === mine.bankAccount && p.bankBin === mine.bankBin).map(
     ({ affiliate: a }) => ({ affiliateId: a.id, ...(a.code === undefined ? {} : { affiliateCode: a.code }) }),
   );
-  const out: PayoutProfile = {
+  const out: StaffPayoutProfile = {
     ...profileOf(r),
     ...r.approval,
     ...(sharedBank.length === 0 ? {} : { sharedBank }),
@@ -914,7 +915,7 @@ function review(a: Attr, release: boolean, reason: string, by: string): Answer {
 }
 
 /** Các đơn cùng SĐT hay cùng địa chỉ nhận qua một CTV, trong số ngày của mốc tới đơn đang xét (BuyerOrders). */
-function buyerOf(orderId: string, affiliateId: string): Buyer {
+function buyerOf(orderId: string, affiliateId: string): AttributionBuyer {
   const { buyerHoldAmount = 0, buyerHoldDays = 0 } = ctvSettings();
   const key = BUYERS.get(orderId);
   const at = Date.parse(orderFacts(orderId)?.createdAt ?? "");

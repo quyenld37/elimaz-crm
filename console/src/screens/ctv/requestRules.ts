@@ -1,8 +1,7 @@
 // Chữ và luật của đề nghị cần người thứ hai duyệt, của các đơn cùng người nhận (plan docs/plan/ctv.md việc 11).
-import type { AffiliateStatus } from "../../api";
-import { ApiError } from "../../app/errors";
+import type { AffiliateChangeRequest, AffiliateStatus, AttributionBuyerOrder, Payout } from "../../api";
+import { ApiError, errorMessage } from "../../app/errors";
 import { formatDateTime, formatMoney, isConflict } from "../../shared/khung";
-import type { BuyerOrder, ChangeRequest, PayoutRow } from "./newApi";
 
 /** Lý do của đề nghị, của lần từ chối: 10 đến 500 ký tự sau khi bỏ khoảng trắng hai đầu. */
 export function longReasonError(reason: string): string | undefined {
@@ -13,28 +12,19 @@ export function longReasonError(reason: string): string | undefined {
 export const TEXT_SELF_REQUEST = "Người đề nghị không tự duyệt được";
 export const TEXT_SELF_PROFILE = "Người nhập không tự duyệt được. Nhờ người khác có quyền duyệt.";
 
-const CODE_TEXT: Readonly<Record<string, string>> = {
-  affiliate_buyer: "Người mua của đơn này là CTV nên đơn không được tính hoa hồng.",
-  request_open: "Đơn này đang có một đề nghị chờ duyệt. Xử lý đề nghị đó trước.",
-  approval_required: "Khoản cộng này cần người khác duyệt. Tải lại trang rồi gửi duyệt.",
-};
-/** Câu của các mã lỗi mới; mã khác dùng câu chung. */
-export const newErrorText = (e: unknown): string | undefined =>
-  e instanceof ApiError && Object.hasOwn(CODE_TEXT, e.code) ? CODE_TEXT[e.code] : undefined;
-
-export function requestTitle(r: ChangeRequest): string {
+export function requestTitle(r: AffiliateChangeRequest): string {
   if (r.kind === "adjustment") return "Cộng số dư";
   return r.currentAffiliateId === undefined ? "Gắn CTV cho đơn" : "Đổi CTV của đơn";
 }
 
-const DONE: Readonly<Record<Exclude<ChangeRequest["status"], "open">, string>> = {
+const DONE: Readonly<Record<Exclude<AffiliateChangeRequest["status"], "open">, string>> = {
   approved: "đã duyệt",
   rejected: "đã từ chối",
   cancelled: "đã hủy",
 };
 
 /** Đề nghị đã có người xử lý: ai, lúc nào, vì sao. Còn mở → undefined. */
-function handledBy(r: ChangeRequest): string | undefined {
+function handledBy(r: AffiliateChangeRequest): string | undefined {
   if (r.status === "open") return undefined;
   const when = r.decidedAt === undefined ? "" : ` lúc ${formatDateTime(r.decidedAt)}`;
   const why = r.decisionNote === undefined || r.decisionNote === "" ? "" : ` Lý do: ${r.decisionNote}`;
@@ -47,8 +37,8 @@ function handledBy(r: ChangeRequest): string | undefined {
  */
 export function decideProblem(
   e: unknown,
-  sent: ChangeRequest,
-  latest: ChangeRequest | null,
+  sent: AffiliateChangeRequest,
+  latest: AffiliateChangeRequest | null,
   ctv: AffiliateStatus | undefined,
 ): { text: string; done: boolean } | undefined {
   const taken = latest === null ? undefined : handledBy(latest);
@@ -57,8 +47,7 @@ export function decideProblem(
   if (e.code === "self_approval") return { text: TEXT_SELF_REQUEST, done: false };
   if (e.code === "attribution_locked")
     return { text: "Đơn đã giao nên bạn chưa đủ quyền duyệt. Nhờ Chủ shop duyệt.", done: false };
-  if (e.code === "affiliate_buyer")
-    return { text: `${CODE_TEXT.affiliate_buyer ?? ""} Chỉ còn từ chối đề nghị.`, done: false };
+  if (e.code === "affiliate_buyer") return { text: `${errorMessage(e)}. Chỉ còn từ chối đề nghị.`, done: false };
   if (isConflict(e) && latest?.buyerTotal !== undefined && latest.buyerTotal > (sent.buyerTotal ?? 0))
     return {
       text: `Người mua vừa mua thêm: trước ${formatMoney(sent.buyerTotal ?? 0)}, nay ${formatMoney(latest.buyerTotal)}. Xem lại rồi bấm lần nữa.`,
@@ -82,7 +71,7 @@ export function decideProblem(
 }
 
 /** Người mua đã mua bao nhiêu qua CTV của đề nghị. */
-export const buyerText = (r: ChangeRequest): string | undefined =>
+export const buyerText = (r: AffiliateChangeRequest): string | undefined =>
   r.buyerTotal === undefined
     ? undefined
     : `Người mua đã mua ${formatMoney(r.buyerTotal)} qua CTV này${r.overThreshold === true ? ", đã tới mốc giữ" : ""}.`;
@@ -99,17 +88,16 @@ export function duplicateIdentity(e: unknown): { id: string; text: string } | nu
   };
 }
 
-export const sameText = (o: BuyerOrder) =>
+export const sameText = (o: AttributionBuyerOrder) =>
   o.samePhone && o.sameAddress ? "Cùng SĐT, cùng địa chỉ" : o.samePhone ? "Cùng SĐT" : "Cùng địa chỉ";
 
-/** Bốn số để soát một khoản chi; máy chủ chưa trả thì không có gì. */
-export function reviewCounts(p: PayoutRow): { orders: string; marks: string[] } | null {
-  if (p.orderCount === undefined || p.recipientCount === undefined) return null;
+/** Bốn số để soát một khoản chi. */
+export function reviewCounts(p: Payout): { orders: string; marks: string[] } {
   return {
     orders: `${String(p.orderCount)} đơn, ${String(p.recipientCount)} người nhận`,
     marks: [
-      ...((p.staffAssignedCount ?? 0) > 0 ? [`${String(p.staffAssignedCount)} đơn gắn tay`] : []),
-      ...((p.releasedCount ?? 0) > 0 ? [`${String(p.releasedCount)} đơn từng giữ`] : []),
+      ...(p.staffAssignedCount > 0 ? [`${String(p.staffAssignedCount)} đơn gắn tay`] : []),
+      ...(p.releasedCount > 0 ? [`${String(p.releasedCount)} đơn từng giữ`] : []),
     ],
   };
 }

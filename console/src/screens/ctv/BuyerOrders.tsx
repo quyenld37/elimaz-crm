@@ -1,11 +1,11 @@
 // Các đơn cùng người nhận của một đơn máy giữ (plan docs/plan/ctv.md việc 11): đã mua bao nhiêu qua CTV này, mốc bao
 // nhiêu, đơn nào cùng SĐT hay cùng địa chỉ. Chỉ tải khi mở ra xem.
 import { useQuery } from "@tanstack/react-query";
+import { getAffiliateAttributionBuyer } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { ErrorBlock, LoadingLines, Money, formatCount, formatDate, formatMoney } from "../../shared/khung";
 import { OrderLink } from "./ledgerLinks";
-import { getAttributionBuyer } from "./newApi";
 import { sameText } from "./requestRules";
 
 const REVIEW = { ok: "Được tính", held: "Đang giữ", rejected: "Không tính" } as const;
@@ -13,7 +13,7 @@ const REVIEW = { ok: "Được tính", held: "Đang giữ", rejected: "Không t�
 export function BuyerOrders({ id }: { id: string }) {
   const q = useQuery({
     queryKey: queryKey("affiliate", "attributions", "buyer", id),
-    queryFn: () => unwrap(getAttributionBuyer(id)),
+    queryFn: () => unwrap(getAffiliateAttributionBuyer({ path: { id } })),
   });
   if (q.data === undefined)
     return q.isError ? (

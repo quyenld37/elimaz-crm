@@ -3,7 +3,13 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link2, X } from "lucide-react";
-import { getAffiliateOrderAttribution, listOrders, type Attribution } from "../../api";
+import {
+  createAffiliateChangeRequest,
+  getAffiliateOrderAttribution,
+  listOrders,
+  type Attribution,
+  type CreateAffiliateChangeRequest,
+} from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -11,7 +17,6 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { INPUT, Money, Suggest, formatDate, useDebounced, usePerms } from "../../shared/khung";
 import { ActPopup, Note, useAct, type PopupProps } from "./AffiliateActions";
 import { reasonText } from "./commissionRules";
-import { createChangeRequest, type NewChangeRequest } from "./newApi";
 import { longReasonError } from "./requestRules";
 
 /** Đơn đang tính cho ai; `block`: vì sao không gắn được từ đây. */
@@ -53,7 +58,8 @@ export function AttachPopup(p: PopupProps) {
       }),
   });
   const act = useAct(
-    (key, body: NewChangeRequest) => unwrap(createChangeRequest(key, body)),
+    (key, body: CreateAffiliateChangeRequest) =>
+      unwrap(createAffiliateChangeRequest({ body, headers: { "Idempotency-Key": key } })),
     (r) => (r.status === "approved" ? "Đã gắn đơn cho CTV" : "Đã gửi duyệt. Người khác duyệt xong mới tính cho CTV"),
     owner ? "Chưa gắn được đơn" : "Chưa gửi duyệt được",
     p.onClose,

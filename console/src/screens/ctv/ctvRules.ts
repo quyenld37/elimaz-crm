@@ -5,11 +5,11 @@ import type {
   AffiliateInput,
   AffiliateStatus,
   AffiliateTier,
+  LedgerEntry,
   UpdateAffiliateRequest,
   VerifyIdentityRequest,
 } from "../../api";
 import { cleanPhone, parseMoney, type Hue } from "../../shared/khung";
-import type { LedgerRow } from "./newApi";
 import { longReasonError } from "./requestRules";
 
 export const STATUS_TEXT: Readonly<Record<AffiliateStatus, string>> = {
@@ -234,7 +234,7 @@ export function validateAdjust(d: AdjustDraft): { amount?: string; reason?: stri
 export const adjustPreview = (balance: number, sign: AdjustDraft["sign"], amount: number) =>
   sign === "add" ? balance + amount : balance - amount;
 
-const LEDGER_TEXT: Readonly<Record<LedgerRow["kind"], string>> = {
+const LEDGER_TEXT: Readonly<Record<LedgerEntry["kind"], string>> = {
   accrual: "Ghi nhận",
   approve: "Duyệt",
   reversal: "Trừ hoa hồng",
@@ -256,14 +256,14 @@ const TAKEN_TEXT: Readonly<Record<string, string>> = {
 };
 
 /** Tên dòng sổ. Máy chủ không rõ lý do trừ thì dùng chữ trung tính. */
-export function ledgerText(e: LedgerRow): string {
+export function ledgerText(e: LedgerEntry): string {
   const why = e.reasonCode === undefined ? undefined : TAKEN_TEXT[e.reasonCode];
   if (why === undefined || (e.kind !== "reversal" && e.kind !== "clawback")) return LEDGER_TEXT[e.kind];
   return e.kind === "reversal" ? why : `${LEDGER_TEXT.clawback} · ${why}`;
 }
 
 /** Số tiền của một dòng sổ: phần đổi ở "Được duyệt", không đụng tới thì phần đổi ở "Chờ duyệt". Không cộng trừ lại. */
-export const ledgerAmount = (e: LedgerRow) =>
+export const ledgerAmount = (e: LedgerEntry) =>
   e.approved !== 0 ? { value: e.approved, bucket: "Được duyệt" } : { value: e.pending, bucket: "Chờ duyệt" };
 
 /** Địa chỉ website; link giới thiệu là trang web kèm ?ref=<mã> (spec 03-affiliate mục 3). */

@@ -1,6 +1,6 @@
 // Luật của màn Cài đặt CTV (plan việc 6): bốn điều kiện mở, thân gửi khi lưu, tỷ lệ phần trăm, quy tắc.
 import { describe, expect, it } from "vitest";
-import type { AffiliateTermsList, CommissionRule, PayoutRun } from "../../../api";
+import type { AffiliateSettings, AffiliateTermsList, CommissionRule, PayoutRun } from "../../../api";
 import {
   buildRule,
   formOf,
@@ -14,11 +14,10 @@ import {
   validateSettings,
   type RuleDraft,
 } from "./settingsRules";
-import type { Settings } from "../newApi";
 
 const NOW = Date.parse("2026-12-25T03:00:00Z");
 
-const server: Settings = {
+const server: AffiliateSettings = {
   mode: "off",
   model: "last_click",
   windowDays: 7,
@@ -57,7 +56,7 @@ const rule = (more: Partial<CommissionRule> = {}): CommissionRule => ({
 });
 const terms: AffiliateTermsList = { items: [], currentId: "t1" };
 const trial = (more: Partial<PayoutRun> = {}) => ({ kind: "trial", status: "closed", ...more }) as PayoutRun;
-const done = (s: Settings, rules: CommissionRule[], t: AffiliateTermsList, runs: PayoutRun[]) =>
+const done = (s: AffiliateSettings, rules: CommissionRule[], t: AffiliateTermsList, runs: PayoutRun[]) =>
   openConditions(s, rules, t, runs, NOW)
     .filter((c) => !c.done)
     .map((c) => c.id);
