@@ -1201,6 +1201,10 @@ type ListMyRemindersRes interface {
 	listMyRemindersRes()
 }
 
+type ListMySessionsRes interface {
+	listMySessionsRes()
+}
+
 type ListOpeningStocktakesRes interface {
 	listOpeningStocktakesRes()
 }
@@ -1367,6 +1371,14 @@ type ListWebCampaignsRes interface {
 
 type LockStaffRes interface {
 	lockStaffRes()
+}
+
+type LoginRes interface {
+	loginRes()
+}
+
+type LogoutRes interface {
+	logoutRes()
 }
 
 type MarkAffiliatePayoutFailedRes interface {
@@ -1627,6 +1639,10 @@ type RevealAffiliatePayoutProfileRes interface {
 
 type ReviewAffiliateAttributionRes interface {
 	reviewAffiliateAttributionRes()
+}
+
+type RevokeMySessionRes interface {
+	revokeMySessionRes()
 }
 
 type RevokeServiceKeyRes interface {

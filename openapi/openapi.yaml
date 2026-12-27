@@ -651,6 +651,73 @@ paths:
                 $ref: "#/components/schemas/ServiceKey"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Đăng nhập bằng tên đăng nhập và mật khẩu (ADR-53; STAFF_AUTH=access trả 404)
+      description: >-
+        Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai mật khẩu, đang khóa) cùng
+        một câu 401 login_failed. Quá nhiều lần sai từ một địa chỉ: 429 rate_limited kèm Retry-After. Hai ô không khai độ dài
+        hay mẫu, để lớp kiểm hợp đồng không trả lỗi khác 401.
+      x-public: true
+      x-idempotency: exempt
+      x-idempotency-reason: "Mỗi lần gửi là một lần thử mật khẩu, gửi lại phải tính là lần mới"
+      x-body-limit: 4096
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "204":
+          description: Đã đăng nhập, cookie trong Set-Cookie
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen)
+      x-authenticated: true
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Đã đăng xuất
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/sessions:
+    get:
+      operationId: listMySessions
+      summary: Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước
+      x-authenticated: true
+      responses:
+        "200":
+          description: Danh sách phiên (tối đa 5)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginSessionList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/auth/sessions/{sessionId}:
+    delete:
+      operationId: revokeMySession
+      summary: Đóng một phiên của chính người gọi (phiên của người khác trả 404)
+      x-authenticated: true
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: Đã đóng phiên
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/me:
     get:
       operationId: getMe
@@ -13608,6 +13675,9 @@ components:
         - unauthenticated
         - unsupported_media_type
         - version_conflict
+        # Đăng nhập bằng mật khẩu (PQ-7, ADR-53)
+        - login_failed
+        - login_required
         # Nhân viên và vai trò (M1-26, M1-56)
         - cannot_modify_self
         - email_taken
@@ -14037,10 +14107,54 @@ components:
           type: string
         scope:
           $ref: "#/components/schemas/Scope"
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+    LoginSessionList:
+      type: object
+      required: [sessions]
+      properties:
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/LoginSession"
+    LoginSession:
+      type: object
+      required: [id, current, createdAt, lastSeenAt, expiresAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        current:
+          type: boolean
+          description: Phiên của chính yêu cầu này
+        ip:
+          type: string
+          description: Địa chỉ lúc đăng nhập; không có khi máy chủ không biết
+        createdAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: Có thể trễ tối đa 5 phút
+        expiresAt:
+          type: string
+          format: date-time
     Me:
       type: object
       required: [userId, email, grants]
       properties:
+        authMode:
+          type: string
+          enum: [password]
+          description: Chỉ có khi máy chủ nhận đăng nhập bằng mật khẩu (STAFF_AUTH=password)
         userId:
           type: string
           format: uuid
