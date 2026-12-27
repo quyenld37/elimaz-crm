@@ -1,7 +1,9 @@
 package locations_test
 
 import (
+	"encoding/csv"
 	"fmt"
+	"os"
 	"slices"
 	"testing"
 
@@ -68,6 +70,69 @@ func TestMatch(t *testing.T) {
 	}
 	if !slices.Equal(pairs, want) || unmatched != 4 {
 		t.Fatalf("Match = %+v, chưa khớp %d; muốn %+v, 4", pairs, unmatched, want)
+	}
+}
+
+// Tên chỉ trùng nhau sau khi bỏ dấu, bỏ cấp ("Xã Sơn Hà" và "Xã Sơn Hạ") thì ghép theo tên đầy đủ có dấu; một bên viết
+// không dấu, thiếu cấp, hay hai bên lệch số lượng thì vẫn không ghép.
+func TestMatch_FullNameBreaksTie(t *testing.T) {
+	ours := []locations.Unit{
+		{Code: "1", Name: "Xã Sơn Hà"},
+		{Code: "2", Name: "Xã Sơn Hạ"},
+		{Code: "3", Name: "Xã Đồng Tiến"},
+		{Code: "4", Name: "Phường Đông Tiến"},
+		{Code: "5", Name: "Xã Ba Tơ"},
+		{Code: "6", Name: "Xã Ba Tô"},
+		{Code: "7", Name: "Xã Tân Phú"},
+	}
+	theirs := []locations.Remote{
+		{Code: "A", Name: "xã  Sơn Hạ"},
+		{Code: "B", Name: "Xã Sơn Hà"},
+		{Code: "C", Name: "Phường Đông Tiến"},
+		{Code: "C2", Name: "Đồng Tiến"},
+		{Code: "D", Name: "Xa Ba To"},
+		{Code: "E", Name: "Xã Tân Phú"},
+		{Code: "F", Name: "Xã Tân Phú"},
+	}
+	pairs, unmatched := locations.Match(ours, theirs)
+	want := []locations.Pair{
+		{OurCode: "1", CarrierCode: "B", CarrierName: "Xã Sơn Hà"},
+		{OurCode: "2", CarrierCode: "A", CarrierName: "xã  Sơn Hạ"},
+		{OurCode: "4", CarrierCode: "C", CarrierName: "Phường Đông Tiến"},
+	}
+	if !slices.Equal(pairs, want) || unmatched != 4 {
+		t.Fatalf("Match = %+v, chưa khớp %d; muốn %+v, 4", pairs, unmatched, want)
+	}
+}
+
+// Danh mục nhà nước khớp với chính nó (tệp SPX tự lập có đúng các tên này): đủ mọi tỉnh, mọi xã.
+func TestMatch_NationalList(t *testing.T) {
+	f, err := os.Open("../../../../../data/admin-units/2026-12-27.csv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	rows, err := csv.NewReader(f).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ours, theirs := map[string][]locations.Unit{}, map[string][]locations.Remote{}
+	for _, r := range rows[1:] { // code, level, parent_code, name
+		ours[r[2]] = append(ours[r[2]], locations.Unit{Code: r[0], Name: r[3]})
+		theirs[r[2]] = append(theirs[r[2]], locations.Remote{Code: r[0], Name: r[3]})
+	}
+	matched := 0
+	for parent := range ours {
+		pairs, _ := locations.Match(ours[parent], theirs[parent])
+		for _, p := range pairs {
+			if p.OurCode != p.CarrierCode {
+				t.Errorf("ghép nhầm %+v", p)
+			}
+		}
+		matched += len(pairs)
+	}
+	if want := 34 + 3321; matched != want {
+		t.Fatalf("khớp %d, muốn %d", matched, want)
 	}
 }
 

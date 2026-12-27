@@ -567,7 +567,8 @@ go run ./tools/adminunits -in data/admin-units/2026-12-27.csv -out migrations/<s
 # in: 34 tỉnh, 3321 xã
 ```
 
-4. Sau deploy: đồng bộ lại địa giới của từng hãng vận chuyển rồi xem danh sách chưa khớp. Bộ đệm địa giới của web giữ
+4. Sau deploy: sinh lại tệp địa chỉ SPX tự lập nếu đang dùng (`docs/carriers/spx.md`, mục "Địa chỉ và địa giới"), rồi
+   đồng bộ lại địa giới của từng hãng vận chuyển (Cài đặt → Đơn hàng và vận chuyển) và xem danh sách chưa khớp. Bộ đệm địa giới của web giữ
    1 ngày.
 
 5. Địa chỉ cũ: `customer.old_admin_units` (địa giới trước 01/07/2025, không đổi nữa) và `customer.admin_unit_successors`

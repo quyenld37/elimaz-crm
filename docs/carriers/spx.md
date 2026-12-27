@@ -102,6 +102,11 @@ liệu không buộc dùng V2 (QĐ-129-4).
 - Môi trường thử (link 403): chủ shop đặt `SPX_ADDRESS_FILE` trỏ tới tệp `.xlsx` có cột `State`, `Ward` (tệp SPX gửi,
   hoặc chủ shop tự lập từ bộ 2025 khi chấp nhận rủi ro tên lệch — đơn sai tên chỉ bị SPX từ chối 13051, không đi sai
   địa chỉ) rồi bấm "Đồng bộ địa giới" (QĐ-129-2).
+- Tệp tự lập (chủ shop chọn 28/12/2026, chưa có tệp SPX gửi): `data/admin-units/spx-2026-12-27.xlsx`, 34 tỉnh, 3.321 xã,
+  tên đầy đủ theo danh mục nhà nước ("Thành phố Hà Nội"; 2.3 từ chối tên tỉnh ngắn). Danh mục đổi thì sinh lại, chép
+  lên máy chủ, khởi động lại worker (bảng giữ 1 giờ), đồng bộ lại:
+  `go run ./tools/adminunits -in data/admin-units/<ngày>.csv -spx-out data/admin-units/spx-<ngày>.xlsx`. Chưa đối chiếu
+  từng tên với SPX; trước khi gửi hàng thật nên thay bằng tệp SPX gửi.
 
 ## Giới hạn chặn trước khi gọi mạng (VN)
 
