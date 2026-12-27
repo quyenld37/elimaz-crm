@@ -31,7 +31,8 @@ type payload struct {
 // Thứ tự (ADR-46 nhóm 6, 13): khóa hội thoại → kiểm quyền conversation.reply trên Page (không có → access.ErrNotFound,
 // như không có hội thoại) → Page chỉ xem → ErrReadOnly → SendPolicy của adapter (không cho → *NotAllowedError; chỉ còn
 // thẻ nhân viên mà không có HumanAgent → *NotAllowedError window_closed kèm hạn 7 ngày) → ảnh (mục đích chat_outgoing,
-// ready) → chèn tin queued, cập nhật hội thoại → ghi lệnh command.fb.send_message → báo hiệu.
+// ready) → chưa ai phụ trách thì u nhận (Env.claim) → chèn tin queued, cập nhật hội thoại → ghi lệnh
+// command.fb.send_message → báo hiệu.
 func Send(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, conversationID uuid.UUID, in Input, now time.Time,
 ) (Message, error) {
 	if err := in.validate(); err != nil {
@@ -61,6 +62,9 @@ func Send(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, conversa
 	}
 	atts, err := outgoingAttachments(ctx, tx, in.AttachmentFileID)
 	if err != nil {
+		return Message{}, err
+	}
+	if err := env.claim(ctx, tx, u, c.ID); err != nil {
 		return Message{}, err
 	}
 	return insert(ctx, tx, env, u, c.ID, acc, outgoing{text: in.Text, atts: atts}, now)

@@ -11,17 +11,22 @@
 package send
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/channel"
+	"elimaz.com.vn/crm/internal/modules/conversation/internal/assign"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/deps"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/t2"
+	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/commands"
+	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/metrics"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime"
@@ -135,6 +140,23 @@ type Env struct {
 	Bus      realtime.Bus
 	// Metrics đếm lần gửi bị chặn vì Page chỉ xem (báo cáo T2, Task 266); nil: không đếm.
 	Metrics *metrics.Registry
+	// Events là sổ sự kiện của conversation.assigned khi người trả lời tự nhận hội thoại (nil: sổ rỗng).
+	Events *events.Registry
+	// RequestID ghi vào audit của lần tự nhận.
+	RequestID string
+}
+
+// claim nhận các hội thoại convs (bên gọi đã khóa) về nhân viên u vừa trả lời khách, hội thoại nào chưa có người phụ
+// trách (assign.ClaimOnReply; chủ shop 27/12/2026). Chỉ gọi ở đường nhân viên tự bấm gửi: tin tự động, tin hệ thống,
+// tin của phiên live và ghi chú không qua đây. Báo hiệu do đường gửi phát.
+func (e Env) claim(ctx context.Context, tx pgx.Tx, u identity.AuthUser, convs ...uuid.UUID) error {
+	w := assign.Writer{Events: e.Events, Queue: e.Queue, RequestID: e.RequestID}
+	for _, id := range convs {
+		if err := w.ClaimOnReply(ctx, tx, u, id); err != nil {
+			return err //nolint:wrapcheck // assign đã bọc việc đang làm
+		}
+	}
+	return nil
 }
 
 // countBlocked đếm một lần gửi của nhân viên bị chặn vì Page accID chỉ xem (err là lỗi của chính sách gửi; lỗi khác
