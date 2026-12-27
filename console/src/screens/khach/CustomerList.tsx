@@ -22,10 +22,7 @@ import {
   LockedMenu,
   LockedItems,
   PageHeader,
-  Pager,
-  SIZES,
   formatCount,
-  pageNav,
   useColumns,
   useDebounced,
   usePerms,
@@ -33,6 +30,8 @@ import {
   patchParams,
   CreateMenu,
   TableLoading,
+  ListPager,
+  useTabInView,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
 import { CustomerDetail } from "./CustomerDetail";
@@ -156,8 +155,6 @@ export function CustomerList() {
   });
   const deleted = useDeletedCustomers(seeDeleted);
   const rows = list.data?.items ?? [];
-  const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
-  const from = cursors.length * Number(size);
 
   // Xóa dòng cuối của trang cuối: lùi một trang thay vì đứng ở trang trống.
   const emptied = !deletedTab && !list.isPlaceholderData && list.data?.items.length === 0 && cursors.length > 0;
@@ -303,19 +300,15 @@ export function CustomerList() {
                 </div>
               )}
             </div>
-            {rows.length > 0 && (
-              <Pager
-                from={from + 1}
-                to={from + rows.length}
-                total={list.data?.total}
-                size={size}
-                onSize={(v) => {
-                  setSize(SIZES.find((s) => s === v) ?? "50");
-                  firstPage();
-                }}
-                {...pageNav(cursors, nextCursor, goTo)}
-              />
-            )}
+            <ListPager
+              list={list}
+              pages={{ cursors, goTo }}
+              size={size}
+              onSize={(v) => {
+                setSize(v);
+                firstPage();
+              }}
+            />
           </>
         )}
       </Card>
@@ -375,12 +368,7 @@ function CustomerTabs({
     often: counts?.tabs.buyOften,
     lapsed: counts?.tabs.buyLapsed,
   };
-  // Điện thoại: hàng tab dài hơn màn, mở thẳng đường link thì cuộn tới tab đang đứng. Số đếm về sau làm hàng dài thêm.
-  const bar = useRef<HTMLDivElement>(null);
-  const counted = counts !== undefined && (!seeDeleted || deleted !== undefined);
-  useEffect(() => {
-    bar.current?.querySelector('[data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [tab, counted]);
+  const bar = useTabInView(tab, counts !== undefined && (!seeDeleted || deleted !== undefined));
   return (
     <Tabs
       value={tab}

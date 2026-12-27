@@ -19,19 +19,17 @@ import {
   LoadingLines,
   LockedItems,
   Money,
-  Pager,
   PickField,
   RANGES,
   RANGE_TEXT,
-  SIZES,
   StatusBadge,
   formatCount,
   formatDate,
-  pageNav,
   rangeQuery,
   vnMidnight,
   patchParams,
   useCursors,
+  ListPager,
 } from "../../shared/khung";
 import { purchaseName } from "./purchaseName";
 
@@ -56,8 +54,8 @@ export function DetailPurchases({ c }: { c: Customer }) {
     ...(type === "all" ? {} : { type }),
     limit: Number(size),
   };
-  const { cursors, page: after, goTo } = useCursors(filter);
-  const query = { ...filter, ...after };
+  const pages = useCursors(filter);
+  const query = { ...filter, ...pages.page };
   const list = useQuery({
     queryKey: queryKey("order.changed", "customer-purchases", c.id, query),
     placeholderData: keepPreviousData,
@@ -65,7 +63,7 @@ export function DetailPurchases({ c }: { c: Customer }) {
   });
   // Sang trang thì về đầu bảng, như danh sách khách; lần mở đầu thì để yên.
   const top = useRef<HTMLDivElement>(null);
-  const page = cursors.length;
+  const page = pages.cursors.length;
   const seen = useRef(page);
   useEffect(() => {
     if (seen.current === page) return;
@@ -73,7 +71,6 @@ export function DetailPurchases({ c }: { c: Customer }) {
     top.current?.scrollIntoView({ block: "start" });
   }, [page]);
   const rows = list.data?.items ?? [];
-  const start = cursors.length * Number(size);
   const filtered = range !== "all" || type !== "all";
   const set = (patch: Record<string, string>) => {
     setSp((prev) => patchParams(prev, patch), { replace: true });
@@ -141,18 +138,7 @@ export function DetailPurchases({ c }: { c: Customer }) {
           </div>
         )}
       </div>
-      {rows.length > 0 && (
-        <Pager
-          from={start + 1}
-          to={start + rows.length}
-          total={list.data?.total}
-          size={size}
-          onSize={(v) => {
-            setSize(SIZES.find((s) => s === v) ?? "50");
-          }}
-          {...pageNav(cursors, list.isPlaceholderData ? undefined : list.data?.nextCursor, goTo)}
-        />
-      )}
+      <ListPager list={list} pages={pages} size={size} onSize={setSize} />
     </Card>
   );
 }
