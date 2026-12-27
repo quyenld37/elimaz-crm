@@ -157,6 +157,10 @@ type ClaimLiveCommentRes interface {
 	claimLiveCommentRes()
 }
 
+type ClaimOrderRes interface {
+	claimOrderRes()
+}
+
 type ClearStaffPermissionsRes interface {
 	clearStaffPermissionsRes()
 }
