@@ -4,60 +4,27 @@
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { onRealtimeResync } from "../../app/queryClient";
-import { meReply, renderScreens, reply } from "../../app/screenTestkit";
+import { renderScreens, reply } from "../../app/screenTestkit";
 import { AttributeList } from "./AttributeList";
 import { ProductList } from "./ProductList";
-import { stubBrowser } from "./productsTestkit";
+import { catalogApi, stubBrowser } from "./productsTestkit";
 
 const KEYS = ["catalog.read", "catalog.detail", "catalog.create", "catalog.update", "catalog.attribute_value.manage"];
-const PRODUCT = {
-  id: "p1",
-  code: "EA27.001",
-  name: "Khăn lụa",
-  slug: "khan-lua",
-  status: "active",
-  description: "",
-  article: [],
-  articleHtml: "",
-  version: 1,
-  images: [],
-  variants: [
-    { id: "v1", sku: "EA27.001-01", barcode: "893", color: "Đen", size: "S", price: 1, status: "active", version: 1 },
-  ],
-};
-const ATTRIBUTE = {
-  id: "a1",
-  name: "Chất liệu",
-  code: "chat-lieu",
-  position: 1,
-  version: 1,
-  productCount: 0,
-  values: [],
-};
-
 let down = false;
 
 beforeEach(() => {
   down = false;
   stubBrowser();
   Element.prototype.scrollIntoView = vi.fn();
+  const api = catalogApi(KEYS);
   vi.stubGlobal(
     "fetch",
     vi.fn((req: Request) => {
-      const at = new URL(req.url).pathname.replace("/api/v1", "");
-      if (at === "/me")
-        return Promise.resolve(
-          meReply(KEYS.map((permission) => ({ permission, scope: { type: "all" as const, id: "" } }))),
-        );
-      if (down) return Promise.resolve(reply({ error: "rate_limited", request_id: "t" }, 429));
+      if (down && !req.url.endsWith("/me"))
+        return Promise.resolve(reply({ error: "rate_limited", request_id: "t" }, 429));
       if (req.method === "POST")
         return Promise.resolve(reply({ id: "n1", value: "Lụa", position: 1, version: 1, productCount: 0 }, 201));
-      if (at === "/catalog/products") return Promise.resolve(reply({ total: 1, items: [PRODUCT] }));
-      if (at === "/catalog/products/p1") return Promise.resolve(reply(PRODUCT));
-      if (at === "/catalog/products/p1/classification")
-        return Promise.resolve(reply({ productId: "p1", version: 1, attributeValueIds: [], tagIds: [] }));
-      if (at === "/catalog/attributes") return Promise.resolve(reply([ATTRIBUTE]));
-      return Promise.resolve(reply([]));
+      return api(req);
     }),
   );
 });
@@ -77,7 +44,12 @@ it.each(["/x?sua=p1", "/x?moi=1"])("%s: tải lại hỏng thì form và chữ �
   });
   await waitFor(() => {
     expect(qc.isFetching()).toBe(0);
-    expect(qc.getQueryCache().findAll({ type: "active" }).some((q) => q.state.status === "error")).toBe(true);
+    expect(
+      qc
+        .getQueryCache()
+        .findAll({ type: "active" })
+        .some((q) => q.state.status === "error"),
+    ).toBe(true);
   });
   expect(screen.getByLabelText<HTMLInputElement>("Tên*").value).toBe("Tên đang gõ");
   expect(screen.getByText("Sản phẩm con")).toBeTruthy();

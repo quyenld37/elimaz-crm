@@ -2,12 +2,12 @@
 // Thiếu từng khóa thì ẩn (hay khóa sẵn) đúng phần máy chủ sẽ từ chối.
 import { cleanup, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { meReply, renderScreens, reply } from "../../app/screenTestkit";
+import { renderScreens } from "../../app/screenTestkit";
 import { AttributeList } from "./AttributeList";
 import { CategoryList } from "./CategoryList";
 import { ProductList } from "./ProductList";
 import { productRights } from "./productRights";
-import { stubBrowser } from "./productsTestkit";
+import { catalogApi, stubBrowser } from "./productsTestkit";
 
 const WRITE = [
   "catalog.create",
@@ -22,31 +22,6 @@ const WRITE = [
 ];
 const READ = ["catalog.read", "catalog.detail"];
 
-const PRODUCT = {
-  id: "p1",
-  code: "EA27.001",
-  name: "Khăn lụa",
-  slug: "khan-lua",
-  status: "active",
-  description: "",
-  article: [],
-  articleHtml: "",
-  version: 1,
-  images: [{ id: "i1", fileId: "f1", position: 0 }],
-  variants: [
-    {
-      id: "v1",
-      sku: "EA27.001-01",
-      barcode: "893",
-      color: "Đen",
-      size: "S",
-      price: 199000,
-      status: "active",
-      version: 1,
-    },
-  ],
-};
-
 beforeEach(() => {
   stubBrowser();
   Element.prototype.scrollIntoView = vi.fn();
@@ -57,32 +32,7 @@ afterEach(() => {
 });
 
 function open(permissions: readonly string[], path: string, element = <ProductList />) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn((req: Request) => {
-      const url = new URL(req.url);
-      const at = url.pathname.replace("/api/v1", "");
-      if (at === "/me")
-        return Promise.resolve(
-          meReply(permissions.map((permission) => ({ permission, scope: { type: "all" as const, id: "" } }))),
-        );
-      if (at === "/catalog/products") return Promise.resolve(reply({ total: 1, items: [PRODUCT] }));
-      if (at === "/catalog/products/p1") return Promise.resolve(reply(PRODUCT));
-      if (at === "/catalog/products/p1/classification")
-        return Promise.resolve(reply({ productId: "p1", version: 1, attributeValueIds: [], tagIds: [] }));
-      if (at === "/catalog/categories")
-        return Promise.resolve(
-          reply([{ id: "c1", name: "Váy", slug: "vay", depth: 0, position: 1, status: "active", version: 1 }]),
-        );
-      if (at === "/catalog/attributes")
-        return Promise.resolve(
-          reply([
-            { id: "a1", name: "Chất liệu", code: "chat-lieu", position: 1, version: 1, productCount: 0, values: [] },
-          ]),
-        );
-      return Promise.resolve(reply([]));
-    }),
-  );
+  vi.stubGlobal("fetch", vi.fn(catalogApi(permissions)));
   renderScreens([], path, [{ path: "/x", element }]);
 }
 
