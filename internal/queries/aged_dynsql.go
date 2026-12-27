@@ -20,7 +20,7 @@ const (
 SELECT i.id, o.id, o.code
 FROM ord.order_items_v AS i
 JOIN ord.orders_v AS o ON o.id = i.order_id
-WHERE i.id = ANY($1::uuid[])`
+WHERE i.id = ANY($1::uuid[]) AND ord.order_visible(o.id)`
 	agedSKUsSQL = `
 SELECT v.variant_id, v.sku
 FROM catalog.variants_v AS v

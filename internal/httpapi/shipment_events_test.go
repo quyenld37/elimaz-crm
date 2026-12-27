@@ -17,15 +17,15 @@ import (
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
-// listShipmentEvents: không có fulfillment.read ở kho của tài khoản hãng → 404; có quyền → mới nhất trước, đủ trường,
+// listShipmentEvents: không có fulfillment.read ở kho của tài khoản hãng → 403; có quyền → mới nhất trước, đủ trường,
 // không có khóa raw; phân trang theo con trỏ; vận đơn lạ → 404.
 func TestShipmentEventsAPI(t *testing.T) {
 	t.Parallel()
 	e := newOrderAPIEnv(t)
 	shipmentID := seedShipmentEvents(t, e)
 	path := fmt.Sprintf("/api/v1/shipments/%s/events", shipmentID)
-	if rec := serveAs(e.srv, e.keys, http.MethodGet, path, shipW2, "", ""); rec.Code != http.StatusNotFound {
-		t.Fatalf("fulfillment.read kho w2 = %d %s, muốn 404", rec.Code, rec.Body.String())
+	if rec := serveAs(e.srv, e.keys, http.MethodGet, path, shipW2, "", ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("fulfillment.read kho w2 = %d %s, muốn 403", rec.Code, rec.Body.String())
 	}
 	if rec := serveAs(e.srv, e.keys, http.MethodGet, path, orderViewer, "", ""); rec.Code != http.StatusForbidden {
 		t.Fatalf("chỉ order.read = %d, muốn 403", rec.Code)

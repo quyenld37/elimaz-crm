@@ -7,20 +7,14 @@ import (
 )
 
 // Đồng bộ địa giới qua HTTP (kế hoạch M3, Task M3-18): hãng giả của tools/fakecarrier trả 2 tỉnh, 3 phường (mã trùng
-// mã CRM); danh mục thử của CRM có thêm "Phường Bến Nghé" mà hãng không có. POST …/locations/sync (manage) → 202
+// mã CRM); danh mục của CRM có thêm "Phường Bến Thành" mà hãng không có. POST …/locations/sync (manage) → 202
 // jobId; chạy worker → GET /carrier-locations/unmapped?carrier=fake chỉ còn phường đó; quyền read đọc được danh sách
 // nhưng không đồng bộ được (403); thiếu carrier → 400; cursor hỏng → 400; tài khoản lạ → 404.
 func TestCarrierLocationsAPI(t *testing.T) {
 	t.Parallel()
 	e := newCAEnv(t)
-	if _, err := e.staff.Owner.Pool.Exec(t.Context(), `INSERT INTO customer.admin_units
-		(code, level, parent_code, name, name_search, effective_from, source)
-		SELECT c, l, p, n, lower(n), DATE '2025-07-01', 'test' FROM (VALUES
-		('01', 'province', NULL, 'Thành phố Hà Nội'), ('79', 'province', NULL, 'Thành phố Hồ Chí Minh'),
-		('00004', 'ward', '01', 'Phường Ba Đình'), ('00070', 'ward', '01', 'Phường Hoàn Kiếm'),
-		('26734', 'ward', '79', 'Phường Sài Gòn'), ('26740', 'ward', '79', 'Phường Bến Nghé')) AS v (c, l, p, n)`); err != nil {
-		t.Fatal(err)
-	}
+	// Danh mục thật (migration) thu về 2 tỉnh, 4 phường.
+	e.staff.RetireAdminUnits(t, "01", "79", "00004", "00070", "26740", "26743")
 	id := e.activeAccount()
 	if code, _, raw := e.send(http.MethodPost, "/api/v1/carrier-accounts/"+id+"/locations/sync", caReader, ""); code != http.StatusForbidden {
 		t.Fatalf("quyền read đồng bộ: %d %s", code, raw)
@@ -58,7 +52,7 @@ func (e *caEnv) activeAccount() string {
 	return id
 }
 
-// checkUnmapped: sau đồng bộ chỉ còn "Phường Bến Nghé" chưa khớp với fake; hãng chưa đồng bộ (vtp) có mọi mã, phân
+// checkUnmapped: sau đồng bộ chỉ còn "Phường Bến Thành" chưa khớp với fake; hãng chưa đồng bộ (vtp) có mọi mã, phân
 // trang theo cursor; tham số sai → 400; không quyền đọc → 403.
 func (e *caEnv) checkUnmapped() {
 	t := e.t
@@ -68,7 +62,7 @@ func (e *caEnv) checkUnmapped() {
 	if code != http.StatusOK || len(items) != 1 || page["nextCursor"] != nil {
 		t.Fatalf("chưa khớp: %d %s", code, raw)
 	}
-	if it, _ := items[0].(map[string]any); it["level"] != "ward" || it["ourCode"] != "26740" || it["name"] != "Phường Bến Nghé" ||
+	if it, _ := items[0].(map[string]any); it["level"] != "ward" || it["ourCode"] != "26743" || it["name"] != "Phường Bến Thành" ||
 		it["parentCode"] != "79" {
 		t.Fatalf("dòng chưa khớp: %v", it)
 	}

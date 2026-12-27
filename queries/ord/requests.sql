@@ -140,6 +140,10 @@ FROM ord.order_requests
 WHERE order_id = @order_id
 ORDER BY created_at DESC, id DESC;
 
+-- name: OrderOfRequest :one
+-- Đơn của một yêu cầu (giới hạn xem đơn, PR PQ-5).
+SELECT order_id FROM ord.order_requests WHERE id = @id;
+
 -- name: ListOrderRequests :many
 -- Danh sách cho nhân viên, mới trước (keyset created_at, id). Bộ lọc NULL: không lọc; statuses: một trong các trạng
 -- thái. customer_roots: đơn của khách thuộc các nhóm gốc đó (tìm theo tên, không dấu, qua customer.Search). Kèm tên gốc
@@ -152,6 +156,7 @@ JOIN ord.orders AS o ON o.tenant_id = r.tenant_id AND o.id = r.order_id
 LEFT JOIN customer.customers_v AS cu ON cu.tenant_id = o.tenant_id AND cu.id = o.customer_id
 LEFT JOIN customer.customers_v AS rt ON rt.tenant_id = cu.tenant_id AND rt.id = cu.root_id
 WHERE o.seller_id = @seller_id
+  AND ord.order_visible(r.order_id)
   AND (sqlc.narg(statuses)::text[] IS NULL OR r.status = ANY (sqlc.narg(statuses)::text[]))
   AND (sqlc.narg(kind)::text IS NULL OR r.kind = sqlc.narg(kind)::text)
   AND (sqlc.narg(ref)::text IS NULL OR r.ref = sqlc.narg(ref)::text)
@@ -170,6 +175,7 @@ LIMIT @lim::int;
 -- trên đơn web của người bán mặc định (tạo qua LockWebOrderForRequest).
 SELECT status, count(*)::int AS n
 FROM ord.order_requests
+WHERE ord.order_visible(order_id)
 GROUP BY status;
 
 -- name: RequestWantVariants :many

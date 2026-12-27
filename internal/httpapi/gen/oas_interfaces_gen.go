@@ -913,6 +913,10 @@ type GetTodoRes interface {
 	getTodoRes()
 }
 
+type GetViewLimitsRes interface {
+	getViewLimitsRes()
+}
+
 type GetWarehousePickupRes interface {
 	getWarehousePickupRes()
 }
@@ -1471,6 +1475,10 @@ type PutCustomerTagRuleRes interface {
 
 type PutShopProfileRes interface {
 	putShopProfileRes()
+}
+
+type PutViewLimitsRes interface {
+	putViewLimitsRes()
 }
 
 type ReceiveReturnRes interface {

@@ -1,6 +1,6 @@
 // Luật giới hạn xem đơn của dữ liệu giả, đúng từng luật PQ-5 (bảng ca như TestOrderViewOf của máy chủ).
 import { describe, expect, it } from "vitest";
-import type { ViewLimits } from "../src/screens/staff/pendingApi.ts";
+import type { ViewLimits } from "../src/api/index.ts";
 import { access, orderViewOf, type OrderFacts, type Viewee } from "./fakeXemDuLieu.ts";
 
 const user = (roleKey: string, more: Partial<Viewee> = {}): Viewee => ({

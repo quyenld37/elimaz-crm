@@ -61,8 +61,9 @@ FROM ord.orders_v
 WHERE id = @id AND deleted_at IS NULL;
 
 -- name: TemplateLatestOrder :one
--- Đơn chưa hủy mới nhất của nhóm khách (mọi hồ sơ @members).
-SELECT id, code
+-- Đơn chưa hủy mới nhất của nhóm khách (mọi hồ sơ @members). order_visible sai: ngoài giới hạn xem của người gọi (PQ-5),
+-- bên gọi coi là thiếu giá trị, không lấy đơn cũ hơn.
+SELECT id, code, ord.order_visible(id)::boolean AS order_visible
 FROM ord.orders_v
 WHERE customer_id = ANY(@members::uuid[])
   AND status <> 'cancelled' AND deleted_at IS NULL AND order_type <> 'customer_return'

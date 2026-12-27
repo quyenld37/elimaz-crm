@@ -23,6 +23,7 @@ SELECT coalesce(sum(coalesce(c.amount, 0) - c.reversed_amount) FILTER (WHERE c.s
        coalesce(sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'paid' AND c.paid_at >= $1::timestamptz), 0)::bigint AS paid_month,
        (count(DISTINCT c.affiliate_id) FILTER (WHERE c.status = 'paid' AND c.paid_at >= $1::timestamptz))::int AS paid_month_affiliates
 FROM affiliate.commissions AS c
+WHERE ord.order_visible(c.order_id)
 `
 
 type CommissionSummaryRow struct {
@@ -57,7 +58,7 @@ const countCommissions = `-- name: CountCommissions :one
 SELECT count(*)::int
 FROM affiliate.commissions AS c
 JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
-JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL AND ord.order_visible(o.id)
 WHERE ($1::text IS NULL OR c.status = $1::text)
   AND (NOT $2::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
   AND ($3::uuid IS NULL OR c.affiliate_id = $3::uuid)
@@ -406,7 +407,7 @@ SELECT a.id, a.tenant_id, a.seller_id, a.order_id, a.affiliate_id, a.source_type
        coalesce((SELECT u.display_name FROM identity.users_v AS u WHERE u.id = a.reviewed_by), '')::text AS reviewed_by_name
 FROM affiliate.affiliate_attributions AS a
 JOIN affiliate.affiliates AS f ON f.tenant_id = a.tenant_id AND f.id = a.affiliate_id
-JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL
+JOIN ord.orders_v AS o ON o.id = a.order_id AND o.deleted_at IS NULL AND ord.order_visible(o.id)
 WHERE ($1::text IS NULL OR a.review_status = $1::text)
   AND ($2::uuid IS NULL OR a.affiliate_id = $2::uuid)
   AND ($3::uuid IS NULL OR a.order_id = $3::uuid)
@@ -493,7 +494,7 @@ SELECT c.id, c.tenant_id, c.seller_id, c.order_id, c.order_item_id, c.affiliate_
 FROM affiliate.commissions AS c
 JOIN affiliate.affiliates AS f ON f.tenant_id = c.tenant_id AND f.id = c.affiliate_id
 JOIN affiliate.affiliate_attributions AS a ON a.tenant_id = c.tenant_id AND a.id = c.attribution_id
-JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL
+JOIN ord.orders_v AS o ON o.id = c.order_id AND o.deleted_at IS NULL AND ord.order_visible(o.id)
 LEFT JOIN ord.order_items_v AS i ON i.id = c.order_item_id
 WHERE ($1::text IS NULL OR c.status = $1::text)
   AND (NOT $2::bool OR (c.amount IS NULL AND c.status <> 'cancelled'))
@@ -1065,6 +1066,33 @@ func (q *Queries) SaveCommission(ctx context.Context, arg SaveCommissionParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const scopeOrders = `-- name: ScopeOrders :many
+SELECT c.order_id FROM affiliate.commissions AS c WHERE c.id = $1
+UNION
+SELECT a.order_id FROM affiliate.affiliate_attributions AS a WHERE a.id = $1
+`
+
+// Đơn của hoa hồng hay ghi nhận gọi theo mã (giới hạn xem đơn, PR PQ-5). Mã uuid duy nhất nên không cần nói loại.
+func (q *Queries) ScopeOrders(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, scopeOrders, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var order_id uuid.UUID
+		if err := rows.Scan(&order_id); err != nil {
+			return nil, err
+		}
+		items = append(items, order_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const sellerKind = `-- name: SellerKind :one

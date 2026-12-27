@@ -309,6 +309,8 @@ var Routes = []Route{
 	{Method: "PUT", Pattern: "PUT /api/v1/identity/users/{id}/grants", OperationID: "replaceStaffGrants", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/users/{id}/lock", OperationID: "lockStaff", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/identity/users/{id}/unlock", OperationID: "unlockStaff", Permission: "identity.users.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/identity/view-limits", OperationID: "getViewLimits", Permission: "identity.view_limits.manage", Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/identity/view-limits", OperationID: "putViewLimits", Permission: "identity.view_limits.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/aged-reservations", OperationID: "listAgedReservations", Permission: "inventory.aged.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/balances", OperationID: "listBalances", Permission: "inventory.balance.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/balances/counts", OperationID: "countBalances", Permission: "inventory.balance.read", Auth: "access"},
