@@ -5,7 +5,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { CircleAlert, Pencil, Printer, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
-import { getOrder, getShipment, setPackingStatus, type Order, type SetPackingStatusRequest } from "../../api";
+import { getShipment, setPackingStatus, type Order, type SetPackingStatusRequest } from "../../api";
 import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
@@ -13,7 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "cn";
-import { EmptyBlock, ErrorBlock, FullDialog, Section, formatCount, usePerms } from "../../shared/khung";
+import { EmptyBlock, ErrorBlock, FullDialog, PERM, Section, formatCount, usePerms } from "../../shared/khung";
+import { isMasked } from "../../shared/phone";
 import { shipmentKey } from "../shipping/useShipment";
 import { DEFAULT_SHOP_NAME, orderValues, returnValues, type LabelShipment } from "../../shared/in/printData";
 import { Paper, PrintPreview, printFrame } from "../../shared/in/PrintFrame";
@@ -24,7 +25,7 @@ import { useShopProfile, type ShopProfile } from "../../shared/shopProfile";
 import { cutText } from "./cutText";
 import { failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge } from "./orderBits";
-import { entityMeta, orderKey } from "./orderData";
+import { entityMeta, fetchOrder, orderKey } from "./orderData";
 import type { ReturnRow } from "./pendingApi";
 
 /** Shop, mẫu in của shop: có đủ mới in được. `gate`: đang tải hoặc lỗi, vẽ nó thay cho bản in. */
@@ -105,7 +106,7 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     queries: ids.map((id) => ({
       queryKey: orderKey(id),
       meta: entityMeta(id),
-      queryFn: () => unwrap(getOrder({ path: { id } })),
+      queryFn: () => fetchOrder(id),
     })),
   });
   const shipIds = [...new Set(orders.flatMap((q) => q.data?.currentShipmentId ?? []))];
@@ -142,9 +143,11 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
     };
   }
   // Như Nhanh: in đơn chưa gửi hãng thì đơn sang Đang đóng gói; đơn Mới được xác nhận trước.
-  const fresh = can("order.confirm") ? ready.filter((o) => o.label === "new") : [];
-  const unsent = can("fulfillment.pack")
-    ? [...ready.filter((o) => o.label === "confirmed" && o.currentShipmentId === undefined), ...fresh]
+  // Đơn chỉ đọc (ngoài phạm vi xem) thì in được nhưng không đổi trạng thái.
+  const writable = ready.filter((o) => o.readOnly !== true);
+  const fresh = can(PERM.orderConfirm) ? writable.filter((o) => o.label === "new") : [];
+  const unsent = can(PERM.shipmentPack)
+    ? [...writable.filter((o) => o.label === "confirmed" && o.currentShipmentId === undefined), ...fresh]
     : [];
   const afterPrint = async () => {
     if (unsent.length === 0) return;
@@ -171,6 +174,17 @@ export function usePrint(ids: readonly string[]): { gate: ReactNode } | PrintJob
   };
 }
 
+export const TEXT_MASKED_PRINT =
+  "SĐT khách trên phiếu đang bị che, shipper sẽ không gọi được. Nhờ người có quyền xem SĐT in";
+
+function MaskedPhoneWarning() {
+  return (
+    <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+      {TEXT_MASKED_PRINT}
+    </p>
+  );
+}
+
 /** Đo mọi khổ của các đơn sắp in, dùng cho câu báo in thiếu món. undefined: đang đo. */
 export function useOrderFits(job: ReturnType<typeof usePrint>): Fits | undefined {
   return useFits("gate" in job ? [] : ORDER_KINDS.map(job.kindOf), "gate" in job ? [] : job.values);
@@ -190,6 +204,7 @@ export function CutWarning({ text }: { text: string | null }) {
 export function PrintWarnings({ job }: { job: PrintJob }) {
   return (
     <>
+      {job.ready.some((o) => isMasked(o.shipAddress?.phone ?? "")) && <MaskedPhoneWarning />}
       {job.failed > 0 && (
         <p role="alert" className="rounded-lg bg-st-red-bg px-3 py-2 text-st-red-fg">
           {formatCount(job.failed)} đơn chưa tải được nên không có trong bản in.
@@ -370,6 +385,7 @@ export function PrintReturn({ r, onClose }: { r: ReturnRow; onClose: () => void 
           <>
             <ShopWarning shop={sheet.shop} />
             {sheet.base && <BaseWarning />}
+            {isMasked(r.customerPhone ?? "") && <MaskedPhoneWarning />}
             <PrintPreview kind={sheet.kindOf(RETURN_KIND_PRINT)} values={[returnValues(r, sheet.shop)]} frame={frame} />
           </>
         )}

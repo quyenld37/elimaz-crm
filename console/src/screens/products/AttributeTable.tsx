@@ -98,7 +98,7 @@ export function AttributeTable({
         return (
           <div>
             <Name a={a} act={act} />
-            {!withCode && <div className="text-xs break-all text-foreground-mid">{a.code}</div>}
+            {!withCode && <div className="text-xs wrap-anywhere text-foreground-mid">{a.code}</div>}
           </div>
         );
       case "values":
@@ -115,7 +115,7 @@ export function AttributeTable({
           </Button>
         );
       case "code":
-        return <span className="break-all">{a.code}</span>;
+        return <span className="wrap-anywhere">{a.code}</span>;
       case "position":
         return <span className="tabular-nums">{a.position}</span>;
       case "menu":
@@ -148,7 +148,7 @@ export function AttributeCards({ rows, ...act }: AttributeActions & { rows: read
         <li key={a.id} className="flex items-start gap-2 p-3">
           <div className="min-w-0 flex-1">
             <Name a={a} act={act} />
-            <div className="text-xs break-all text-foreground-mid">{a.code}</div>
+            <div className="text-xs wrap-anywhere text-foreground-mid">{a.code}</div>
             <div className="text-xs text-foreground-mid tabular-nums">
               {formatCount(a.values.length)} giá trị · Thứ tự {a.position} · ID {shortId(a.id)}
             </div>

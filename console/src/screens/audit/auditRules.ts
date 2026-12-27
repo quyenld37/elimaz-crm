@@ -10,6 +10,7 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "order.update": "Sửa đơn",
   "order.confirm": "Xác nhận đơn",
   "order.cancel": "Hủy đơn",
+  "order.reopen": "Mở lại đơn đã hủy",
   "order.packing": "Chuyển đơn sang đóng gói",
   "order.add_note": "Ghi chú đơn",
   "order.duplicate.resolve": "Xử lý đơn trùng",
@@ -91,11 +92,15 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "inventory.supplier.update": "Sửa nhà cung cấp",
   "identity.user.create": "Tạo nhân viên",
   "identity.user.grants": "Đổi quyền nhân viên",
+  "identity.user.access": "Đổi nhóm, kho của nhân viên",
+  "identity.user.permissions": "Sửa quyền riêng của nhân viên",
   "identity.user.lock": "Khóa nhân viên",
   "identity.user.unlock": "Mở khóa nhân viên",
   "identity.role.create": "Tạo vai trò",
   "identity.role.update": "Sửa vai trò",
   "identity.role.archive": "Lưu trữ vai trò",
+  "identity.role.function": "Tích, bỏ tích quyền của nhóm",
+  "identity.role.reset": "Khởi tạo phân quyền mặc định",
   "identity.service_key.create": "Tạo khóa dịch vụ",
   "identity.service_key.revoke": "Thu hồi khóa dịch vụ",
   "platform.job.retry": "Chạy lại việc nền",
@@ -216,6 +221,8 @@ const FIELD_TEXT: Readonly<Record<string, string>> = {
   name: "tên",
   note: "ghi chú",
   version: "phiên bản",
+  unitPrice: "giá bán",
+  shipToFilled: "tự điền địa chỉ giao",
 };
 
 /** Trường đổi: nhãn ngắn cho tên thường gặp, còn lại nguyên tên; không có trường → "—". */

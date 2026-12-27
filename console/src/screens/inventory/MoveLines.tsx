@@ -271,7 +271,7 @@ function Cell({ id, line: l, c, canOrder, onOpen }: CellProps & { id: LineColumn
     case "note":
       return <div className="line-clamp-3 [overflow-wrap:anywhere]">{l.note}</div>;
     case "by":
-      return l.createdByName ?? "—";
+      return <div className="line-clamp-2 wrap-anywhere">{l.createdByName ?? "—"}</div>;
     case "customer":
       return <div className="truncate">{l.customerName ?? "—"}</div>;
   }

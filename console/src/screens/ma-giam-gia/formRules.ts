@@ -1,7 +1,7 @@
 // Luật của form Thêm, Sửa coupon: đọc ô nhập, báo lỗi, dựng yêu cầu gửi máy chủ, câu ví dụ.
 import { formatCount, formatMoney, moneyInput, parseMoney } from "../../shared/khung";
 import type { DiscountKind } from "../../api";
-import type { BatchBody, CreateBody, ProgramDetail, ProgramPatch, Terms } from "./pendingApi";
+import type { CreateBody, ProgramDetail, ProgramPatch, Terms } from "./programApi";
 import { discountOf } from "./programRules";
 
 export const MAX_QUANTITY = 20_000;
@@ -98,10 +98,11 @@ export function parseCodes(text: string): { codes: string[]; error: string | nul
 function termsOf(d: FormDraft): Terms | null {
   const value = valueOf(d);
   if (value === null) return null;
+  const max = d.kind === "percent" ? positive(d.maxDiscount) : null;
   return {
     discountKind: d.kind,
     value,
-    maxDiscount: d.kind === "percent" ? positive(d.maxDiscount) : null,
+    ...(max === null ? {} : { maxDiscount: max }),
     minSubtotal: parseMoney(d.minSubtotal) ?? 0,
   };
 }
@@ -123,7 +124,7 @@ export function formErrors(d: FormDraft, old?: ProgramDetail): FormErrors {
   }
   const uses = positive(d.maxUses);
   // Mã cũ không giới hạn lượt: để trống là giữ nguyên.
-  if (!(old?.maxUses === null && d.maxUses.trim() === "")) {
+  if (!(old !== undefined && old.maxUses === undefined && d.maxUses.trim() === "")) {
     if (uses === null || uses > MAX_USES) e.maxUses = `Nhập từ 1 đến ${formatCount(MAX_USES)}`;
     else if (old?.kind === "coupon" && uses < old.usedCount) {
       e.maxUses = `Mã đã dùng ${formatCount(old.usedCount)} lần, nhập từ số đó trở lên`;
@@ -146,29 +147,31 @@ export function formErrors(d: FormDraft, old?: ProgramDetail): FormErrors {
 export function toRequest(d: FormDraft): CreateBody {
   const terms = termsOf(d);
   if (terms === null) throw new Error("form coupon còn lỗi");
-  const common = {
+  const template = {
+    ...terms,
     name: d.name.trim(),
     validFrom: startOfDayVN(d.from),
     validTo: endOfDayVN(d.to),
     maxUses: positive(d.maxUses) ?? 1,
-    ...(d.active ? {} : { status: "disabled" as const }),
   };
+  const status = d.active ? {} : { status: "disabled" as const };
   const codes = d.mode === "typed" ? parseCodes(d.codes).codes : [];
   const [only] = codes;
   if (codes.length === 1 && only !== undefined) {
-    const { maxDiscount, ...rest } = terms;
-    return {
-      kind: "coupon",
-      body: { ...common, ...rest, code: only, ...(maxDiscount === null ? {} : { maxDiscount }) },
-    };
+    return { kind: "coupon", body: { ...template, ...status, code: only } };
   }
   const prefix = d.prefix.trim().toUpperCase();
-  const body: BatchBody = {
-    ...common,
-    ...terms,
-    ...(d.mode === "typed" ? { codes } : { quantity: positive(d.quantity) ?? 1, ...(prefix === "" ? {} : { prefix }) }),
+  return {
+    kind: "batch",
+    body: {
+      name: template.name,
+      template,
+      ...status,
+      ...(d.mode === "typed"
+        ? { codes }
+        : { quantity: positive(d.quantity) ?? 1, ...(prefix === "" ? {} : { prefix }) }),
+    },
   };
-  return { kind: "batch", body };
 }
 
 // ---- Sửa
@@ -183,10 +186,10 @@ export function draftOf(p: ProgramDetail): FormDraft {
     prefix: p.prefix,
     quantity: moneyInput(p.quantity),
     codes: p.code ?? "",
-    maxUses: p.maxUses === null ? "" : moneyInput(p.maxUses),
+    maxUses: p.maxUses === undefined ? "" : moneyInput(p.maxUses),
     kind: p.discountKind,
     value: p.discountKind === "percent" ? String(p.value / 100).replace(".", ",") : moneyInput(p.value),
-    maxDiscount: p.maxDiscount === null ? "" : moneyInput(p.maxDiscount),
+    maxDiscount: p.maxDiscount === undefined ? "" : moneyInput(p.maxDiscount),
   };
 }
 
@@ -212,7 +215,7 @@ export function toPatch(p: ProgramDetail, d: FormDraft): ProgramPatch {
   if (terms !== null && changed("kind", "value", "maxDiscount", "minSubtotal")) {
     if (terms.discountKind !== p.discountKind) out.discountKind = terms.discountKind;
     if (terms.value !== p.value) out.value = terms.value;
-    if (terms.maxDiscount !== p.maxDiscount) out.maxDiscount = terms.maxDiscount;
+    if (terms.maxDiscount !== p.maxDiscount) out.maxDiscount = terms.maxDiscount ?? null;
     if (terms.minSubtotal !== p.minSubtotal) out.minSubtotal = terms.minSubtotal;
   }
   return out;

@@ -1,11 +1,12 @@
 // Báo cáo Doanh thu → Theo thời gian (plan docs/plan/bao-cao.md việc 2). Số là của máy chủ; dòng Tổng lấy từ máy chủ,
 // không cộng dòng.
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { SalesRevenueRow } from "../../../api";
 import { LockedItems, Money, type LaterColumn } from "../../../shared/khung";
 import { orderReportLink } from "../../../shared/orderReport";
 import { dayLabel } from "../format";
-import { usePendingReport, type RevenueRow } from "../pendingApi";
 import { addDays } from "../period";
+import { useRevenueReport } from "../reportsApi";
 import { useReportAccess } from "../reportAccess";
 import { ReportBody, ReportFrame } from "../ReportFrame";
 import { averagePerDay, fillRevenue, shareOfTotal, visibleColumns, type MoneyField } from "../reportRules";
@@ -14,7 +15,7 @@ import { useReportFilter } from "../useReportFilter";
 import { RevenueChart, type RevenuePoint } from "./RevenueChart";
 import { revenueColumns } from "./revenueColumns";
 
-interface Line extends RevenueRow {
+interface Line extends SalesRevenueRow {
   no: number;
 }
 
@@ -37,7 +38,7 @@ function amount(value: number) {
 }
 
 /** Ô số; ô Lợi nhuận kèm số dòng hàng chưa có giá vốn. */
-function moneyCell(row: RevenueRow, field: MoneyField) {
+function moneyCell(row: SalesRevenueRow, field: MoneyField) {
   const value = row[field] ?? 0;
   const missing = row.missingCost ?? 0;
   if (field !== "profit" || missing === 0) return amount(value);
@@ -65,7 +66,7 @@ function deliveredLink(key: string, from: string, to: string, warehouseId: strin
 }
 
 /** Ba dòng đứng yên đầu bảng. */
-function summaryRows(total: RevenueRow, periods: number): SummaryRow[] {
+function summaryRows(total: SalesRevenueRow, periods: number): SummaryRow[] {
   const share = shareOfTotal(total);
   const rows: SummaryRow[] = [
     { key: "total", cells: { time: "Tổng" } },
@@ -130,9 +131,8 @@ export function RevenueReport() {
   );
   const specs = visibleColumns(linked, access.can);
   const columns = useReportColumns("bao-cao.doanh-thu", specs);
-  const report = usePendingReport(
-    "revenue",
-    { from: f.period.from, to: f.period.to, warehouseId: f.warehouseId, group },
+  const report = useRevenueReport(
+    { from: f.period.from, to: f.period.to, warehouseId: f.warehouseId, groupBy: group },
     f.bad === null,
   );
   const profit = access.can("catalog.cost.read");

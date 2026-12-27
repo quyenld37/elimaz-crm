@@ -1,7 +1,7 @@
 // Tiền và ô bắt buộc của form đơn (plan việc 3).
 import { describe, expect, it } from "vitest";
 import { EMPTY_ADDRESS } from "../len-don/orderRules";
-import { NO_DISCOUNT, addressErrors, discountOf, formMoney, type EditLine } from "./formRules";
+import { NO_DISCOUNT, addressErrors, discountOf, formMoney, hitText, type EditLine } from "./formRules";
 
 const line = (over: Partial<EditLine> = {}): EditLine => ({
   key: 1,
@@ -68,4 +68,14 @@ it("giá bán sửa tay: tính theo giá mới, để trống hay sai chữ thì
   for (const priceText of ["", "abc"]) {
     expect(formMoney([line({ priceText })], NO_DISCOUNT, 0, "0").lineErrors.get(line().key)).toMatch(/giá bán/u);
   }
+});
+
+it("ô tìm sản phẩm: mẫu Hết hàng ghi Hết hàng, chỉ hàng ngừng bán mới ghi Ngừng bán", () => {
+  expect(hitText({ sellable: false, saleStatus: "out_of_stock" })).toBe("Hết hàng");
+  expect(hitText({ sellable: false, saleStatus: "discontinued" })).toBe("Ngừng bán");
+  // Mẫu đang bán mà màu, size này ngừng bán.
+  expect(hitText({ sellable: false, saleStatus: "active" })).toBe("Ngừng bán");
+  expect(hitText({ sellable: true, saleStatus: "active", available: 0 })).toBe("Hết hàng");
+  expect(hitText({ sellable: true, saleStatus: "active", available: 12 })).toBe("Tồn 12");
+  expect(hitText({ sellable: true, saleStatus: "active" })).toBe("");
 });

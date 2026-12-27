@@ -4,7 +4,10 @@ import { useQueries, useQuery, type QueryClient } from "@tanstack/react-query";
 import { getOrder, getOrderSettings, getOrderTimeline, getReturn, searchVariants } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey, type RealtimeMeta } from "../../app/queryClient";
+import { usePerms } from "../../shared/khung";
 import { useSourceList } from "../../shared/sources";
+import type { ScopedOrder } from "./pendingApi";
+
 /** Chủ đề realtime của đơn (cùng chữ với máy chủ). */
 export const ORDER_TOPIC = "order.changed";
 
@@ -19,23 +22,27 @@ export function useTimeline(id: string) {
     queryFn: () => unwrap(getOrderTimeline({ path: { id } })),
   });
 }
-/** Tồn của từng món trong đơn, cùng thứ tự với items. */
+/** Tồn của từng món trong đơn, cùng thứ tự với items. Không xem được sản phẩm thì không hỏi. */
 export function useItemStock(items: readonly { sku: string }[]) {
+  const enabled = usePerms().can("catalog.read");
   return useQueries({
     queries: items.map((it) => ({
       queryKey: queryKey("catalog.changed", "variant-search", it.sku, 5),
       queryFn: () => unwrap(searchVariants({ query: { q: it.sku, limit: 5 } })),
+      enabled,
     })),
   });
 }
 export const entityMeta = (id: string): RealtimeMeta => ({ realtimeEntity: id });
+
+export const fetchOrder = (id: string): Promise<ScopedOrder> => unwrap(getOrder({ path: { id } }));
 
 /** Một đơn; chỉ tải lại khi báo hiệu order.changed đúng đơn này. */
 export function useOrder(id: string) {
   return useQuery({
     queryKey: orderKey(id),
     meta: entityMeta(id),
-    queryFn: () => unwrap(getOrder({ path: { id } })),
+    queryFn: () => fetchOrder(id),
   });
 }
 

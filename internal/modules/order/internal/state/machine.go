@@ -45,6 +45,8 @@ type Conditions struct {
 	CarrierCorrection bool
 	// WebChannel: đơn kênh web (mở cạnh draft → new: đơn nháp flash sale hoàn tất, M5 Task 202, QĐ7).
 	WebChannel bool
+	// Reopen: nhân viên mở lại đơn đã hủy (mở cạnh cancelled → confirmed, ADR-51); chỉ order.Reopen đặt.
+	Reopen bool
 }
 
 // Check trả nil khi đơn được chuyển from → to với điều kiện c. Chỉ đúng các cạnh của sơ đồ đơn ở 05 mục 2, cộng
@@ -58,6 +60,8 @@ type Conditions struct {
 //     ErrNeedsApproval);
 //   - confirmed → cancelled chỉ khi chưa có vận đơn hiện hành, confirmed → cancel_requested chỉ khi có;
 //   - delivered → confirmed chỉ khi CarrierCorrection (M3-06: hãng sửa "đã giao" thành "hoàn");
+//   - cancelled → confirmed chỉ khi Reopen (ADR-51) và không còn vận đơn hiện hành, cần AddressComplete (không thì
+//     ErrAddressIncomplete);
 //   - draft → new chỉ khi WebChannel (M5 Task 202, QĐ7: đơn nháp flash sale khách hoàn tất vào luồng đơn web thường).
 //
 // Mọi cặp khác trả ErrInvalidTransition.
@@ -94,6 +98,14 @@ func Check(from, to Status, c Conditions) error {
 	case [2]Status{Draft, New}:
 		if !c.WebChannel {
 			return ErrInvalidTransition
+		}
+		return nil
+	case [2]Status{Cancelled, Confirmed}:
+		switch {
+		case !c.Reopen || c.HasCurrentShipment:
+			return ErrInvalidTransition
+		case !c.AddressComplete:
+			return ErrAddressIncomplete
 		}
 		return nil
 	case [2]Status{Delivered, Confirmed}:

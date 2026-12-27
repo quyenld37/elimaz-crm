@@ -48,8 +48,8 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | xong 25/12: 4/4 | chốt 25/12 | xong 26/12: TQ-1 đến TQ-4 (PR #41, #43, #45, #69), màn nối API (PR #64), Bán chạy (PR #130) | chưa | chưa |
-| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chờ chủ shop | đang: BC-1, BC-2, BC-4, BC-5 xong (PR #71, #107, #60, #63); khóa Phí trả hàng (chủ shop 25/12); BC-3 xong (PR #130) | chưa | chưa |
-| 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | chưa | chưa | chưa | chưa | chưa |
+| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chốt 26/12 | đang: BC-1, BC-2, BC-4, BC-5 xong (PR #71, #107, #60, #63); khóa Phí trả hàng (chủ shop 25/12); BC-3 xong (PR #130) | nối API xong 26/12 (dữ liệu giả); chưa chạy thử máy chủ thật | xong 26/12 (PR #152) |
+| 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | xong 25/12: 4/4 (PR #68) | chốt 27/12 | xong 25/12: KM-1 đến KM-3 (PR #72, #85, #120) | nối API xong 27/12 (dữ liệu giả; trọn luồng với máy chủ thật bằng test); chưa bấm màn với máy chủ thật | xong 27/12 (PR #145) |
 | 8 | Cài đặt | xong 24/12 | xong 25/12 (`ky-thuat/cai-dat-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 8 | Phân quyền | xong 24/12 | xong 25/12 (`ky-thuat/phan-quyen-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 9 | Hộp chat | xong 24/12 | xong 25/12 (`ky-thuat/hop-chat-*.md`) | chưa | chưa | chưa | chưa | chưa |
@@ -95,3 +95,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 25/12/2026 · điều phối · Tổng quan · TQ-4 lợi nhuận và màn nối API đã gộp (PR #69, #64), CI xanh. Còn Bán chạy (chờ BC-3), đối số thật.
 - 26/12/2026 · điều phối · Tổng quan · Bán chạy (BC-3) và khối trên Tổng quan đã gộp (PR #130), CI xanh. Đã nối đủ 6 khối. Còn chạy thử hết luồng với database thật, đối số thật khi CRM deploy.
 - 25/12/2026 · Đơn hàng · máy chủ PR 7 (sửa giá bán), PR 8 (địa chỉ mặc định), PR 10 (bán âm) đã gộp (PR #82, #84, #103) · reviewer từng nhánh ĐẠT, CI xanh. Test cần database chỉ chạy trên CI. Chưa nối màn hình; chưa có nhãn `unitPrice` ở lịch trình đơn. Chờ chủ shop quyết: tự gửi hàng (đang tắt mặc định) chưa nhận ra đơn gõ giá thấp.
+- 27/12/2026 · Khuyến mãi · **chủ shop chốt giao diện Coupon**; KM-3 và màn nối API đã gộp (PR #120, #145), CI xanh. `TestCouponFlow_ScreenToOrder` đi trọn luồng từ tạo mã tới doanh số. Còn bấm màn với máy chủ thật khi có bản dev; việc 6 đến 9 khóa.
