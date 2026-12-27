@@ -62,7 +62,7 @@ perf-test: ## Trần thời gian câu nhận việc ở 100.000 việc chờ (50
 # xuất 200.000 dòng dưới 60 s và bộ nhớ dưới 100 MB, chụp tồn một ngày dưới 10 s. Quy mô đủ cần máy rảnh (hàng triệu
 # dòng, vài GB); REPORT_PERF_SCALE=0.1 chạy 1/10 (số đo ghi kèm quy mô). Kết quả: các dòng "PERF" của -v.
 perf-reports: ## Đo báo cáo M6 trên dữ liệu gấp 10 lần (Task 243); REPORT_PERF_SCALE=0.1 chạy cỡ nhỏ
-	go test -tags perf -count=1 -timeout 120m -run '^TestReportsPerf$$' -v ./internal/modules/reporting/
+	go test -tags perf -count=1 -timeout 120m -run '^(TestReportsPerf|TestSalesReportsPerf)$$' -v ./internal/modules/reporting/
 
 # Tải báo cáo nặng giữa giờ bán (BC05): xem loadtest/README.md, mục "Bộ thử tải báo cáo M6".
 perf-reports-load: ## Thử tải BC05: tạo đơn 5/giây, thêm 4 người xem báo cáo kỳ 366 ngày (loadtest/reports_run.sh)

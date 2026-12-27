@@ -251,7 +251,7 @@ func maskPhone(u identity.AuthUser, p logging.Phone) string // có customer.phon
 | Điểm | Chọn | Vì sao |
 |---|---|---|
 | Băm | argon2id `m=19 MiB, t=2, p=1`, muối 16 byte; tối đa 4 lần băm cùng lúc | Đã soát ở threat model, ADR-44 đã chọn thư viện |
-| Mật khẩu | 12 đến 128 ký tự, chặn 10.000 mật khẩu phổ biến, không chứa tên đăng nhập | Không còn lớp Cloudflare đứng trước |
+| Mật khẩu | 12 đến 128 ký tự, chặn loại dễ đoán bằng luật trong mã (sửa 27/12/2026, ADR-53), không chứa tên đăng nhập | Không còn lớp Cloudflare đứng trước |
 | Khóa tạm | 5 lần sai trong 15 phút → khóa 15 phút; mỗi IP 20 lần sai trong 10 phút → 429 | Như threat model |
 | Phiên | Cookie `__Host-crm_session`, `HttpOnly; Secure; SameSite=Strict`; database chỉ giữ `sha256` | Mã chạy trên trang không đọc được |
 | Hạn phiên | Không dùng 12 giờ thì hết; tối đa 7 ngày; tối đa 5 phiên mỗi người | Đủ một ca làm, không phải đăng nhập lại giữa ca |
@@ -264,7 +264,7 @@ func LoadSession(ctx context.Context, d *db.DB, token string, now time.Time) (Au
 func RevokeSessions(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uuid.UUID, reason string) error
 ```
 
-- Bảng `identity.user_credentials` (hash, failed_count, first_failed_at, locked_until, must_change), `identity.user_sessions`, `identity.login_attempts` (chỉ ghi thêm). `identity.users` thêm `username citext`; `email` cho phép NULL.
+- Bảng `identity.user_credentials` (hash, failed_count, first_failed_at, locked_until, must_change), `identity.user_devices` (máy quen, ADR-53 quyết định 5), `identity.user_sessions`, `identity.login_attempts` (chỉ ghi thêm). `identity.users` thêm `username citext`; `email` cho phép NULL.
 - Tên đăng nhập: 3 đến 50 ký tự `a-z 0-9 . _ -`, không phân biệt hoa thường, không trùng trong cả hệ thống, vì lúc đăng nhập chưa biết shop nào. Tìm shop qua `tenancy` với loại định tuyến mới `staff_username`.
 - API: `login` (`POST /api/v1/auth/login`, công khai, `x-idempotency: exempt`), `logout`, `listMySessions`, `revokeMySession`. Mọi kiểu sai (sai mật khẩu, tên lạ, đang khóa) trả cùng mã 401 `login_failed`, cùng thời gian: tên lạ vẫn băm một lần.
 - Cấu hình `STAFF_AUTH=access|password`, mặc định `access`. Chế độ nào thì chỉ nhận đúng loại đó; không nhận cả hai.
@@ -280,13 +280,21 @@ func RevokeSessions(ctx context.Context, tx pgx.Tx, userID uuid.UUID, except *uu
 **Model:** Opus. **Tệp:** sửa `internal/modules/identity/staff.go`, `internal/httpapi/{handlers_identity,handlers_me}.go`, `openapi/openapi.yaml`; tạo `cmd/crm/identity_password.go` và test; `docs/RUNBOOK.md`.
 
 - `createStaff` nhận `username, password, displayName, roleKey, warehouseIds` trong một transaction; thiếu nhóm → 422. Thân cũ theo email còn nhận tới khi bỏ chế độ `access`. `checkStaffUsername` thay `checkStaffEmail`. Trùng tên → 409 `username_taken`.
-- `resetStaffPassword` (`PUT /api/v1/identity/staff/{id}/password`, quyền `identity.users.manage`): đặt mật khẩu mới, đóng mọi phiên của người đó. Không đặt được cho tài khoản chủ và người có quyền cao hơn mình.
-- `updateMyAccount` (tên đầy đủ, email, SĐT), `changeMyPassword` (cần mật khẩu cũ; đóng các phiên khác, giữ phiên đang dùng).
+- `resetStaffPassword` (`PUT /api/v1/identity/staff/{id}/password`, quyền `identity.users.manage`): đặt mật khẩu mới, đóng mọi phiên và xóa mọi máy quen của người đó. Không đặt được cho tài khoản chủ và người có quyền cao hơn mình.
+- `updateMyAccount` (tên đầy đủ, email, SĐT), `changeMyPassword` (cần mật khẩu cũ; đóng các phiên khác, xóa các máy quen khác, giữ phiên và máy đang dùng).
 - Đường dẫn màn đang gọi: `GET`, `PUT /api/v1/me/account` (`username` chỉ đọc, `displayName`, `email`, `phone`); `PUT /api/v1/me/password` thân `{current, next}`, lỗi 422 `wrong_password` hoặc `password_policy`, không dùng 401. Đoán mật khẩu cũ ở `changeMyPassword` cũng tính vào giới hạn sai.
-- `lockStaff` đóng mọi phiên trong cùng transaction.
+- `lockStaff` đóng mọi phiên, xóa mọi máy quen trong cùng transaction. Mọi chỗ đổi mật khẩu, khóa tài khoản khóa dòng `users` trước (ADR-46).
+- `must_change`: PQ-7 đã tạo cột, chưa dùng. Chốt ai đặt và màn hiện gì trước khi làm; nếu dùng thì máy chủ chặn, không chỉ nhắc trên màn.
 - `getMe` thêm `username, displayName, roleKey, roleName, hasOwnPermissions, warehouseIds, isOwner`.
 - Lệnh `crm identity set-password --username …`: đọc mật khẩu từ bàn phím, không qua tham số; dùng đặt mật khẩu đầu tiên cho tài khoản chủ và khi quên.
-- `docs/RUNBOOK.md`: thứ tự chuyển (đặt mật khẩu chủ → đăng nhập thử → đổi `STAFF_AUTH` → gỡ Access) và đường lui (đổi lại `access`). Chạy thử cả hai chiều trên bản dev, trích kết quả. **Không đổi trên máy chủ khi chủ shop chưa OK deploy.**
+- `docs/RUNBOOK.md`: thứ tự chuyển (sửa 27/12/2026 theo ADR-53: ở chế độ `access` thì `login` là 404 nên không đăng nhập thử trước khi đổi được):
+  1. Đặt `SESSION_KEYS`; đặt mật khẩu cho chủ và mọi nhân viên bằng lệnh trên máy chủ.
+  2. Chặn `/api/v1/web/*` ở `crm.`; `web-api.` chỉ cho đi `/api/v1/web/*`. Thử từ ngoài bằng `curl` có `Origin` đúng, từ máy lạ và máy website.
+  3. Đo tải băm trên máy chủ: 4 lần băm liên tục, ghi bộ nhớ của `api`, thời gian các route khác, p99 một lần đăng nhập sai (phải dưới 500 ms). Không đạt thì dừng.
+  4. Đổi `STAFF_AUTH=password`, Access vẫn đứng trước. Chủ shop đăng nhập thử thật.
+  5. Gỡ Access khỏi `crm.`, chỉ `crm.`.
+
+  Đường lui: dựng lại Access ở `crm.` trước, rồi đổi lại `access`. Chạy thử cả hai chiều trên bản dev, trích kết quả. **Không đổi trên máy chủ khi chủ shop chưa OK deploy.**
 
 - [ ] **Bước 1: test thất bại.** `TestCreateStaff_LoginWorks`, `TestCreateStaff_UsernameTaken` (khác hoa thường), `TestCreateStaff_Atomic` (nhóm sai → không có người dùng nào được tạo), `TestLock_RevokesSessions`, `TestResetPassword_HigherRole` → 403, `TestChangePassword_KeepsCurrent`, `TestIdentitySetPassword_NotInArgs`.
 - [ ] **Bước 2:** như PQ-7 bước 3.

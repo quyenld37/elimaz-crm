@@ -27312,6 +27312,71 @@ func (s *Server) handleListMyRemindersRequest(args [0]string, argsEscaped bool, 
 	}
 }
 
+// handleListMySessionsRequest handles listMySessions operation.
+//
+// Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước.
+//
+// GET /api/v1/auth/sessions
+func (s *Server) handleListMySessionsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response ListMySessionsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListMySessionsOperation,
+			OperationSummary: "Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước",
+			OperationID:      "listMySessions",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListMySessionsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListMySessions(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListMySessions(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListMySessionsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListOpeningStocktakesRequest handles listOpeningStocktakes operation.
 //
 // Phiên kiểm kho mở sổ của các kho được giao, kèm số dòng phải đếm, đã đếm
@@ -31269,6 +31334,177 @@ func (s *Server) handleLockStaffRequest(args [1]string, argsEscaped bool, w http
 	}
 
 	if err := encodeLockStaffResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleLoginRequest handles login operation.
+//
+// Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai
+// mật khẩu, đang khóa) cùng một câu 401 login_failed. Quá nhiều lần sai từ một
+// địa chỉ: 429 rate_limited kèm Retry-After. Hai ô không khai độ dài hay mẫu, để
+// lớp kiểm hợp đồng không trả lỗi khác 401.
+//
+// POST /api/v1/auth/login
+func (s *Server) handleLoginRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: LoginOperation,
+			ID:   "login",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeLoginRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response LoginRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    LoginOperation,
+			OperationSummary: "Đăng nhập bằng tên đăng nhập và mật khẩu (ADR-53; STAFF_AUTH=access trả 404)",
+			OperationID:      "login",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *LoginRequest
+			Params   = struct{}
+			Response = LoginRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.Login(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.Login(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeLoginResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleLogoutRequest handles logout operation.
+//
+// Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen).
+//
+// POST /api/v1/auth/logout
+func (s *Server) handleLogoutRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: LogoutOperation,
+			ID:   "logout",
+		}
+	)
+	params, err := decodeLogoutParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response LogoutRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    LogoutOperation,
+			OperationSummary: "Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen)",
+			OperationID:      "logout",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = LogoutParams
+			Response = LogoutRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackLogoutParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.Logout(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.Logout(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeLogoutResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -35667,7 +35903,8 @@ func (s *Server) handleReplyOrderRequestRequest(args [1]string, argsEscaped bool
 
 // handleReplyToCommentRequest handles replyToComment operation.
 //
-// Trả lời công khai một comment của khách (Task 158).
+// Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người
+// gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/comment-replies
 func (s *Server) handleReplyToCommentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -35715,7 +35952,7 @@ func (s *Server) handleReplyToCommentRequest(args [1]string, argsEscaped bool, w
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ReplyToCommentOperation,
-			OperationSummary: "Trả lời công khai một comment của khách (Task 158)",
+			OperationSummary: "Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 158)",
 			OperationID:      "replyToComment",
 			Body:             request,
 			RawBody:          rawBody,
@@ -36193,7 +36430,8 @@ func (s *Server) handleRequestShippingQuotesRequest(args [1]string, argsEscaped 
 // handleResendMessageRequest handles resendMessage operation.
 //
 // Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không
-// rõ) (Task 157).
+// rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự
+// nhận (Task 157).
 //
 // POST /api/v1/messages/{id}/resend
 func (s *Server) handleResendMessageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -36226,7 +36464,7 @@ func (s *Server) handleResendMessageRequest(args [1]string, argsEscaped bool, w 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ResendMessageOperation,
-			OperationSummary: "Gửi lại tin \"không rõ đã gửi\" hay \"chưa gửi được\" (mayDuplicate khi tin cũ không rõ) (Task 157)",
+			OperationSummary: "Gửi lại tin \"không rõ đã gửi\" hay \"chưa gửi được\" (mayDuplicate khi tin cũ không rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự nhận (Task 157)",
 			OperationID:      "resendMessage",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -37739,6 +37977,94 @@ func (s *Server) handleReviewAffiliateAttributionRequest(args [1]string, argsEsc
 	}
 }
 
+// handleRevokeMySessionRequest handles revokeMySession operation.
+//
+// Đóng một phiên của chính người gọi (phiên của người khác trả 404).
+//
+// DELETE /api/v1/auth/sessions/{sessionId}
+func (s *Server) handleRevokeMySessionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RevokeMySessionOperation,
+			ID:   "revokeMySession",
+		}
+	)
+	params, err := decodeRevokeMySessionParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response RevokeMySessionRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RevokeMySessionOperation,
+			OperationSummary: "Đóng một phiên của chính người gọi (phiên của người khác trả 404)",
+			OperationID:      "revokeMySession",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "sessionId",
+					In:   "path",
+				}: params.SessionId,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = RevokeMySessionParams
+			Response = RevokeMySessionRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRevokeMySessionParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RevokeMySession(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RevokeMySession(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRevokeMySessionResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRevokeServiceKeyRequest handles revokeServiceKey operation.
 //
 // Thu hồi khóa dịch vụ (yêu cầu kế tiếp dùng khóa nhận 401 trong vài giây).
@@ -38933,7 +39259,8 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 // handleSendMessageRequest handles sendMessage operation.
 //
 // Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-// chính sách → 409 send_not_allowed (Task 156).
+// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
+// nhận (Task 156).
 //
 // POST /api/v1/conversations/{id}/messages
 func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -38981,7 +39308,7 @@ func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SendMessageOperation,
-			OperationSummary: "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed (Task 156)",
+			OperationSummary: "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)",
 			OperationID:      "sendMessage",
 			Body:             request,
 			RawBody:          rawBody,
@@ -39036,8 +39363,8 @@ func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w ht
 
 // handleSendPrivateReplyRequest handles sendPrivateReply operation.
 //
-// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used)
-// (Task 158).
+// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used);
+// hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/private-replies
 func (s *Server) handleSendPrivateReplyRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39085,7 +39412,7 @@ func (s *Server) handleSendPrivateReplyRequest(args [1]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SendPrivateReplyOperation,
-			OperationSummary: "Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used) (Task 158)",
+			OperationSummary: "Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used); hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158)",
 			OperationID:      "sendPrivateReply",
 			Body:             request,
 			RawBody:          rawBody,

@@ -3018,6 +3018,15 @@ func (UnimplementedHandler) ListMyReminders(ctx context.Context, params ListMyRe
 	return r, ht.ErrNotImplemented
 }
 
+// ListMySessions implements listMySessions operation.
+//
+// Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước.
+//
+// GET /api/v1/auth/sessions
+func (UnimplementedHandler) ListMySessions(ctx context.Context) (r ListMySessionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListOpeningStocktakes implements listOpeningStocktakes operation.
 //
 // Phiên kiểm kho mở sổ của các kho được giao, kèm số dòng phải đếm, đã đếm
@@ -3437,6 +3446,27 @@ func (UnimplementedHandler) ListWebCampaigns(ctx context.Context, params ListWeb
 //
 // POST /api/v1/identity/users/{id}/lock
 func (UnimplementedHandler) LockStaff(ctx context.Context, params LockStaffParams) (r LockStaffRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// Login implements login operation.
+//
+// Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai
+// mật khẩu, đang khóa) cùng một câu 401 login_failed. Quá nhiều lần sai từ một
+// địa chỉ: 429 rate_limited kèm Retry-After. Hai ô không khai độ dài hay mẫu, để
+// lớp kiểm hợp đồng không trả lỗi khác 401.
+//
+// POST /api/v1/auth/login
+func (UnimplementedHandler) Login(ctx context.Context, req *LoginRequest) (r LoginRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// Logout implements logout operation.
+//
+// Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen).
+//
+// POST /api/v1/auth/logout
+func (UnimplementedHandler) Logout(ctx context.Context, params LogoutParams) (r LogoutRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3886,7 +3916,8 @@ func (UnimplementedHandler) ReplyOrderRequest(ctx context.Context, req *ReplyOrd
 
 // ReplyToComment implements replyToComment operation.
 //
-// Trả lời công khai một comment của khách (Task 158).
+// Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người
+// gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/comment-replies
 func (UnimplementedHandler) ReplyToComment(ctx context.Context, req *ReplyToCommentRequest, params ReplyToCommentParams) (r ReplyToCommentRes, _ error) {
@@ -3942,7 +3973,8 @@ func (UnimplementedHandler) RequestShippingQuotes(ctx context.Context, req *Requ
 // ResendMessage implements resendMessage operation.
 //
 // Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không
-// rõ) (Task 157).
+// rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự
+// nhận (Task 157).
 //
 // POST /api/v1/messages/{id}/resend
 func (UnimplementedHandler) ResendMessage(ctx context.Context, params ResendMessageParams) (r ResendMessageRes, _ error) {
@@ -4100,6 +4132,15 @@ func (UnimplementedHandler) ReviewAffiliateAttribution(ctx context.Context, req 
 	return r, ht.ErrNotImplemented
 }
 
+// RevokeMySession implements revokeMySession operation.
+//
+// Đóng một phiên của chính người gọi (phiên của người khác trả 404).
+//
+// DELETE /api/v1/auth/sessions/{sessionId}
+func (UnimplementedHandler) RevokeMySession(ctx context.Context, params RevokeMySessionParams) (r RevokeMySessionRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RevokeServiceKey implements revokeServiceKey operation.
 //
 // Thu hồi khóa dịch vụ (yêu cầu kế tiếp dùng khóa nhận 401 trong vài giây).
@@ -4242,7 +4283,8 @@ func (UnimplementedHandler) SearchVariants(ctx context.Context, params SearchVar
 // SendMessage implements sendMessage operation.
 //
 // Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-// chính sách → 409 send_not_allowed (Task 156).
+// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
+// nhận (Task 156).
 //
 // POST /api/v1/conversations/{id}/messages
 func (UnimplementedHandler) SendMessage(ctx context.Context, req *SendMessageRequest, params SendMessageParams) (r SendMessageRes, _ error) {
@@ -4251,8 +4293,8 @@ func (UnimplementedHandler) SendMessage(ctx context.Context, req *SendMessageReq
 
 // SendPrivateReply implements sendPrivateReply operation.
 //
-// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used)
-// (Task 158).
+// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used);
+// hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158).
 //
 // POST /api/v1/conversations/{id}/private-replies
 func (UnimplementedHandler) SendPrivateReply(ctx context.Context, req *SendPrivateReplyRequest, params SendPrivateReplyParams) (r SendPrivateReplyRes, _ error) {

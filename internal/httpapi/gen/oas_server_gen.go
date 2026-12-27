@@ -2110,6 +2110,12 @@ type Handler interface {
 	//
 	// GET /api/v1/me/reminders
 	ListMyReminders(ctx context.Context, params ListMyRemindersParams) (ListMyRemindersRes, error)
+	// ListMySessions implements listMySessions operation.
+	//
+	// Các phiên đang mở của chính người gọi, dùng gần nhất đứng trước.
+	//
+	// GET /api/v1/auth/sessions
+	ListMySessions(ctx context.Context) (ListMySessionsRes, error)
 	// ListOpeningStocktakes implements listOpeningStocktakes operation.
 	//
 	// Phiên kiểm kho mở sổ của các kho được giao, kèm số dòng phải đếm, đã đếm
@@ -2406,6 +2412,21 @@ type Handler interface {
 	//
 	// POST /api/v1/identity/users/{id}/lock
 	LockStaff(ctx context.Context, params LockStaffParams) (LockStaffRes, error)
+	// Login implements login operation.
+	//
+	// Đúng: 204 kèm hai cookie __Host-crm_session, __Host-crm_device. Mọi kiểu sai (tên lạ, sai
+	// mật khẩu, đang khóa) cùng một câu 401 login_failed. Quá nhiều lần sai từ một
+	// địa chỉ: 429 rate_limited kèm Retry-After. Hai ô không khai độ dài hay mẫu, để
+	// lớp kiểm hợp đồng không trả lỗi khác 401.
+	//
+	// POST /api/v1/auth/login
+	Login(ctx context.Context, req *LoginRequest) (LoginRes, error)
+	// Logout implements logout operation.
+	//
+	// Đóng phiên đang dùng và xóa cookie phiên (giữ cookie máy quen).
+	//
+	// POST /api/v1/auth/logout
+	Logout(ctx context.Context, params LogoutParams) (LogoutRes, error)
 	// MarkAffiliatePayoutFailed implements markAffiliatePayoutFailed operation.
 	//
 	// Ghi khoản chuyển không thành; dòng sổ về kỳ sau.
@@ -2720,7 +2741,8 @@ type Handler interface {
 	ReplyOrderRequest(ctx context.Context, req *ReplyOrderRequestRequest, params ReplyOrderRequestParams) (ReplyOrderRequestRes, error)
 	// ReplyToComment implements replyToComment operation.
 	//
-	// Trả lời công khai một comment của khách (Task 158).
+	// Trả lời công khai một comment của khách; hội thoại chưa ai phụ trách → người
+	// gửi tự nhận (Task 158).
 	//
 	// POST /api/v1/conversations/{id}/comment-replies
 	ReplyToComment(ctx context.Context, req *ReplyToCommentRequest, params ReplyToCommentParams) (ReplyToCommentRes, error)
@@ -2761,7 +2783,8 @@ type Handler interface {
 	// ResendMessage implements resendMessage operation.
 	//
 	// Gửi lại tin "không rõ đã gửi" hay "chưa gửi được" (mayDuplicate khi tin cũ không
-	// rõ) (Task 157).
+	// rõ); tin của nhân viên ở hội thoại chưa ai phụ trách → người gửi lại tự
+	// nhận (Task 157).
 	//
 	// POST /api/v1/messages/{id}/resend
 	ResendMessage(ctx context.Context, params ResendMessageParams) (ResendMessageRes, error)
@@ -2871,6 +2894,12 @@ type Handler interface {
 	//
 	// POST /api/v1/affiliate-attributions/{id}/review
 	ReviewAffiliateAttribution(ctx context.Context, req *ReviewAttributionRequest, params ReviewAffiliateAttributionParams) (ReviewAffiliateAttributionRes, error)
+	// RevokeMySession implements revokeMySession operation.
+	//
+	// Đóng một phiên của chính người gọi (phiên của người khác trả 404).
+	//
+	// DELETE /api/v1/auth/sessions/{sessionId}
+	RevokeMySession(ctx context.Context, params RevokeMySessionParams) (RevokeMySessionRes, error)
 	// RevokeServiceKey implements revokeServiceKey operation.
 	//
 	// Thu hồi khóa dịch vụ (yêu cầu kế tiếp dùng khóa nhận 401 trong vài giây).
@@ -2977,14 +3006,15 @@ type Handler interface {
 	// SendMessage implements sendMessage operation.
 	//
 	// Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-	// chính sách → 409 send_not_allowed (Task 156).
+	// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
+	// nhận (Task 156).
 	//
 	// POST /api/v1/conversations/{id}/messages
 	SendMessage(ctx context.Context, req *SendMessageRequest, params SendMessageParams) (SendMessageRes, error)
 	// SendPrivateReply implements sendPrivateReply operation.
 	//
-	// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used)
-	// (Task 158).
+	// Nhắn riêng người comment (một lần mỗi comment; lần hai → 409 private_reply_used);
+	// hội thoại comment và hộp thư chưa ai phụ trách → người gửi tự nhận (Task 158).
 	//
 	// POST /api/v1/conversations/{id}/private-replies
 	SendPrivateReply(ctx context.Context, req *SendPrivateReplyRequest, params SendPrivateReplyParams) (SendPrivateReplyRes, error)

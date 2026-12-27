@@ -31,8 +31,12 @@ func runRevenue(ctx context.Context, d *db.DB, s DataScope, p RevenueParams) (Re
 }
 
 func (r RevenueRow) text() string {
-	return fmt.Sprintf("%s: đặt %d, giao %d, giảm %d, thu %d, vốn %d, lãi %d, thiếu %d", r.Key, r.Placed, r.Delivered, r.Discount,
-		r.Revenue, r.Cost, r.Profit, r.MissingCost)
+	fee := ""
+	if r.ReturnFee != 0 {
+		fee = fmt.Sprintf(", phí %d", r.ReturnFee)
+	}
+	return fmt.Sprintf("%s: đặt %d, giao %d, giảm %d, thu %d, vốn %d, lãi %d, thiếu %d%s", r.Key, r.Placed, r.Delivered, r.Discount,
+		r.Revenue, r.Cost, r.Profit, r.MissingCost, fee)
 }
 
 // wantRevenue so các dòng (mới nhất trước) rồi dòng Tổng của báo cáo.
@@ -89,19 +93,21 @@ func (e setEnv) one(t *testing.T, sku string, qty int, price, discount int64, hi
 }
 
 // Số viết tay của plan: A giao 2 × 300.000 giảm 60.000, giá vốn 150.000; B giao 1 × 200.000, giá vốn 80.000; khách trả 1 món
-// của A. Phí trả hàng tạm khóa nên Lợi nhuận là 240.000.
+// của A, phí trả hàng 20.000. Lợi nhuận 470.000 − 230.000 + 20.000 = 260.000.
 func TestRevenue_Worked(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
 	done := stepsAt(novAt(17, 9, 0, 0), "new", "confirmed", "delivered")
-	a := e.one(t, "A", 2, 300_000, 60_000, done, received(novAt(18, 9, 0, 0), 1, 270_000))
+	back := received(novAt(18, 9, 0, 0), 1, 270_000)
+	back.Fee = 20_000
+	a := e.one(t, "A", 2, 300_000, 60_000, done, back)
 	b := e.one(t, "B", 1, 200_000, 0, done)
 	e.issue(t, a, issue{pos: 1, qty: 2, cost: new(int64(150_000))})
 	e.issue(t, b, issue{pos: 1, qty: 1, cost: new(int64(80_000))})
 	e.wantRevenue(t, "số viết tay", e.all, byDay(t, "2026-11-17", "2026-11-18"),
-		"2026-11-18: đặt -300000, giao -300000, giảm -30000, thu -270000, vốn -150000, lãi -120000, thiếu 0",
+		"2026-11-18: đặt -300000, giao -300000, giảm -30000, thu -270000, vốn -150000, lãi -100000, thiếu 0, phí 20000",
 		"2026-11-17: đặt 800000, giao 800000, giảm 60000, thu 740000, vốn 380000, lãi 360000, thiếu 0",
-		"total: đặt 500000, giao 500000, giảm 30000, thu 470000, vốn 230000, lãi 240000, thiếu 0")
+		"total: đặt 500000, giao 500000, giảm 30000, thu 470000, vốn 230000, lãi 260000, thiếu 0, phí 20000")
 }
 
 // Đơn đặt: đủ mọi trạng thái còn sống, kể cả chờ hàng; không đơn hủy, đang hoàn, đã hoàn, đã xóa; đơn chưa giao không có số
@@ -173,6 +179,54 @@ func TestRevenue_MissingItem(t *testing.T) {
 	e.issue(t, o, issue{pos: 1, qty: 3, cost: new(int64(40_000))})
 	const left = "đặt 100000, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0"
 	e.wantRevenue(t, "kho nhận thiếu", e.all, byMonth(t, "2026-11-01", "2026-11-30"), "2026-11: "+left, "total: "+left)
+}
+
+// Phí trả hàng: tính một lần mỗi phiếu dù phiếu có mấy dòng, ở ngày kho nhận; kho nhận thiếu món thì tính theo phần đã về như
+// số trả khách (ADR-52): dòng 200.000 về đủ, dòng 100.000 không về, phí 30.000 còn 20.000; về 1 trong 3 món, phí 10.000 thì khách nhận
+// floor(290.000 / 3) = 96.666, phí là 3.334. Không tính phiếu chưa nhận, đã hủy, không món nào về, đơn bị hãng đảo; người lọc kho khác không thấy.
+func TestRevenue_ReturnFee(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	at, done := novAt(18, 9, 0, 0), stepsAt(novAt(17, 9, 0, 0), "new", "confirmed", "delivered")
+	fee := func(status string, received *time.Time, fee int64, lines ...reportseed.ReturnLine) reportseed.ReturnSpec {
+		return reportseed.ReturnSpec{Kind: "customer_return", Status: status, CreatedAt: at, ReceivedAt: received, Fee: fee, Lines: lines}
+	}
+	two := func(sku string, history []reportseed.Step, r reportseed.ReturnSpec) {
+		e.seed.Order(reportseed.OrderSpec{
+			Items: []reportseed.Item{
+				{Variant: e.seed.Variant(e.seed.Own(), "Áo "+sku, sku+"-1"), Qty: 2, Price: 100_000},
+				{Variant: e.seed.Variant(e.seed.Own(), "Áo "+sku, sku+"-2"), Qty: 1, Price: 100_000},
+			},
+			History: history, Returns: []reportseed.ReturnSpec{r},
+		})
+	}
+	got1, got2 := reportseed.ReturnLine{Item: 0, Qty: 2, Sellable: 2, Refund: 200_000}, reportseed.ReturnLine{Item: 1, Qty: 1, Sellable: 1, Refund: 100_000}
+	lost1, lost2 := reportseed.ReturnLine{Item: 0, Qty: 2, Missing: 2}, reportseed.ReturnLine{Item: 1, Qty: 1, Missing: 1}
+	two("DU", done, fee("restocked", &at, 7, got1, got2))
+	two("THIEU", done, fee("restocked", &at, 30_000, got1, lost2))
+	third := received(at, 3, 100_000)
+	third.Fee, third.Lines[0].Sellable, third.Lines[0].Missing = 10_000, 1, 2
+	e.one(t, "BA", 3, 100_000, 0, done, third)
+	two("MAT", done, fee("restocked", &at, 1_000_000, lost1, lost2))
+	two("CHO", done, fee("requested", nil, 2_000_000, got1))
+	two("HUY", done, fee("cancelled", &at, 4_000_000, got1))
+	two("DAO", stepsAt(novAt(17, 9, 0, 0), "new", "confirmed", "delivered", "confirmed"), fee("restocked", &at, 8_000_000, got1))
+	r, err := runRevenue(t.Context(), e.st.App, e.all, byDay(t, "2026-11-17", "2026-11-18"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Rows) != 2 || r.Rows[0].Key != "2026-11-18" || r.Rows[0].ReturnFee != 23_341 || r.Rows[1].ReturnFee != 0 || r.Total.ReturnFee != 23_341 {
+		t.Errorf("phí trả hàng: %+v, mong 23341 ở ngày 18", r)
+	}
+	// Mọi dòng thiếu giá vốn: Lợi nhuận chỉ còn phí.
+	if r.Total.Profit != 23_341 {
+		t.Errorf("lợi nhuận %d, mong 23341", r.Total.Profit)
+	}
+	other := byDay(t, "2026-11-17", "2026-11-18")
+	other.WarehouseIDs = []uuid.UUID{e.seed.Warehouse("Kho hai")}
+	if r, err = runRevenue(t.Context(), e.st.App, e.all, other); err != nil || r.Total.ReturnFee != 0 {
+		t.Errorf("lọc kho khác: phí %d (lỗi %v), mong 0", r.Total.ReturnFee, err)
+	}
 }
 
 // Một dòng đơn có hai dòng giá vốn (giao 1 món ở giá 100.000, rồi 2 món ở giá 160.001): tiền hàng không nhân đôi, giá vốn
@@ -435,7 +489,7 @@ func checkRevenue(rt *rapid.T, name string, r RevenueReport) {
 func (r RevenueRow) plus(b RevenueRow) RevenueRow {
 	return RevenueRow{
 		r.Key, r.Placed + b.Placed, r.Delivered + b.Delivered, r.Discount + b.Discount, r.Revenue + b.Revenue, r.Cost + b.Cost,
-		r.Profit + b.Profit, r.MissingCost + b.MissingCost,
+		r.Profit + b.Profit, r.MissingCost + b.MissingCost, r.ReturnFee + b.ReturnFee,
 	}
 }
 
