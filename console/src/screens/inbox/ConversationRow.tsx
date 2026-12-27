@@ -1,4 +1,4 @@
-// Một hội thoại, đúng hai dòng. Chỉ hai thứ nổi: chưa đọc (tên đậm, số nền xanh) và đang chọn (nền xanh nhạt).
+// Một hội thoại: hai dòng, thêm dòng nhỏ tên trang khi đang xem gộp nhiều trang. Chỉ hai thứ nổi: chưa đọc (tên đậm, số nền xanh) và đang chọn (nền xanh nhạt).
 import { memo, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import type { ChannelAccount, ConversationSummary } from "../../api";
@@ -12,6 +12,7 @@ import { initial, timeText, unreadText } from "./inboxRules";
 export const ConversationRow = memo(function ConversationRow({
   row,
   page,
+  showPage,
   now,
   selected,
   flash,
@@ -19,6 +20,7 @@ export const ConversationRow = memo(function ConversationRow({
 }: {
   row: ConversationSummary;
   page: ChannelAccount | undefined;
+  showPage: boolean;
   now: number;
   selected: boolean;
   /** Vừa có tin mới: sáng nền một lát. */
@@ -30,12 +32,18 @@ export const ConversationRow = memo(function ConversationRow({
   const drafting = useSyncExternalStore(orderDrafts.subscribe, () => orderDrafts.drafting(row.id));
   const prefix = row.lastDirection === "out" ? "Bạn: " : row.kind === "comment" ? "Bình luận: " : "";
   return (
-    <li className="[contain-intrinsic-size:auto_64px] [content-visibility:auto]">
+    <li
+      className={cn(
+        "[content-visibility:auto]",
+        showPage ? "[contain-intrinsic-size:auto_80px]" : "[contain-intrinsic-size:auto_64px]",
+      )}
+    >
       <Link
         to={to}
         aria-current={selected ? "true" : undefined}
         className={cn(
-          "flex h-16 items-center gap-3 px-3 transition-colors duration-200",
+          "flex items-center gap-3 px-3 transition-colors duration-200",
+          showPage ? "h-20" : "h-16",
           selected ? "bg-primary-soft" : flash ? "bg-muted" : "hover:bg-muted/60",
         )}
       >
@@ -74,6 +82,9 @@ export const ConversationRow = memo(function ConversationRow({
               </span>
             )}
           </span>
+          {showPage && page !== undefined && (
+            <span className="block truncate text-xs text-muted-foreground">{page.name}</span>
+          )}
         </span>
       </Link>
     </li>

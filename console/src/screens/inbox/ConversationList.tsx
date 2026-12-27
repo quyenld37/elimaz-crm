@@ -3,25 +3,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowUp, ChevronsUpDown, MessageSquareOff, Search, Unplug } from "lucide-react";
+import { ArrowUp, MessageSquareOff, Search, Unplug } from "lucide-react";
 import type { ChannelAccount } from "../../api";
 import { useNow } from "../../app/useNow";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyBlock, ErrorBlock, LockedItems, usePerms } from "../../shared/khung";
-import { PlatformIcon } from "../../shared/PlatformIcon";
 import { useRealtimeState } from "../../shell/realtimeState";
 import { ConversationRow } from "./ConversationRow";
 import { FilterChips, FilterButton } from "./FilterPanel";
@@ -33,12 +23,11 @@ import {
   isDefault,
   listQuery,
   searchable,
-  unreadText,
   type Held,
   type InboxFilters,
 } from "./inboxRules";
-import { PLATFORM_LABEL, pagesOf, platformChoice, platformsOf, type PlatformChoice } from "./platform";
-import { useConversationCounts } from "./useConversationCounts";
+import { PagePick } from "./PagePick";
+import { pagesOf, type PlatformChoice } from "./platform";
 import { useConversationList } from "./useConversationList";
 
 /** Cuộn quá mức này là đang đọc ở dưới. */
@@ -60,7 +49,7 @@ export function ConversationList({ state, platform, accounts, selected }: ListPr
   return (
     <>
       <div className="flex flex-col gap-2 border-b p-3">
-        <PlatformPick state={state} platform={platform} accounts={accounts ?? []} />
+        <PagePick state={state} platform={platform} accounts={accounts ?? []} />
         <div className="flex items-center gap-2">
           <SearchBox text={state.text} onText={state.setText} />
           <FilterButton filters={filters} platform={platform} accounts={accounts ?? []} onChange={set} />
@@ -71,81 +60,6 @@ export function ConversationList({ state, platform, accounts, selected }: ListPr
       </div>
       <Rows state={state} platform={platform} accounts={accounts} selected={selected} />
     </>
-  );
-}
-
-function PlatformPick({
-  state,
-  platform,
-  accounts,
-}: {
-  state: InboxFilterState;
-  platform: PlatformChoice;
-  accounts: readonly ChannelAccount[];
-}) {
-  const counts = useConversationCounts().data;
-  const unreadOf = (p: PlatformChoice) => {
-    if (counts === undefined) return 0;
-    const pages = new Set(pagesOf(accounts, p));
-    return counts.byPage.reduce((sum, c) => sum + (p === "all" || pages.has(c.pageId) ? c.unread : 0), 0);
-  };
-  const pagesText = (p: PlatformChoice) => `${String(pagesOf(accounts, p).length)} trang`;
-  const unreadBadge = (p: PlatformChoice) =>
-    unreadOf(p) > 0 && (
-      <span className="min-w-5 shrink-0 rounded-full bg-primary px-1.5 text-center text-xs leading-5 font-semibold text-primary-foreground! tabular-nums">
-        {unreadText(unreadOf(p))}
-        <span className="sr-only"> chưa đọc</span>
-      </span>
-    );
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="outline"
-          aria-label={`Nền tảng: ${PLATFORM_LABEL[platform]}`}
-          className="h-13 w-full justify-start gap-3 border-primary/30 bg-primary-soft px-3 hover:bg-primary-soft hover:border-primary aria-expanded:border-primary aria-expanded:bg-primary-soft"
-        >
-          <PlatformIcon platform={platform} decorative className="size-8" />
-          <span className="flex min-w-0 flex-1 flex-col items-start leading-tight">
-            <span className="max-w-full truncate text-base font-semibold">{PLATFORM_LABEL[platform]}</span>
-            <span className="text-xs font-normal text-foreground-mid tabular-nums">{pagesText(platform)}</span>
-          </span>
-          {unreadBadge(platform)}
-          <ChevronsUpDown className="text-foreground-mid" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-(--radix-dropdown-menu-trigger-width) p-1.5">
-        <DropdownMenuRadioGroup
-          value={platform}
-          onValueChange={(v) => {
-            const p = platformChoice(v);
-            if (p !== undefined) state.set({ platform: p === state.defaultPlatform ? "" : p, page: "" });
-          }}
-        >
-          {(["all", ...platformsOf(accounts)] as const).map((p) => (
-            <DropdownMenuRadioItem
-              key={p}
-              value={p}
-              className="min-h-11 gap-3 data-[state=checked]:bg-primary-soft data-[state=checked]:font-semibold"
-            >
-              <PlatformIcon platform={p} decorative className="size-7" />
-              <span className="min-w-0 flex-1 truncate">{PLATFORM_LABEL[p]}</span>
-              {unreadBadge(p)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          className="max-md:min-h-11"
-          disabled={platform === state.defaultPlatform}
-          onSelect={() => {
-            state.makeDefault(platform);
-          }}
-        >
-          {platform === state.defaultPlatform ? "Đang là mặc định" : "Đặt làm mặc định"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
@@ -253,6 +167,8 @@ function Rows({ state, platform, accounts, selected }: ListProps) {
     void qc.invalidateQueries({ queryKey: ["channel.accounts"] });
   };
   const pageById = new Map((accounts ?? []).map((a) => [a.id, a]));
+  // Đang xem gộp nhiều trang thì mỗi dòng ghi khách nhắn vào trang nào.
+  const showPage = state.filters.page === "" && pagesOf(accounts ?? [], platform).length > 1;
   const broken = (accounts ?? []).filter((a) => a.status === "degraded");
   // Mất mạng thì băng chung trên đầu màn đã báo, kèm nút Tải lại ngay.
   const lost = realtime === "reconnecting";
@@ -269,10 +185,9 @@ function Rows({ state, platform, accounts, selected }: ListProps) {
           }
         />
       )}
-      {broken.map((a) => (
+      {broken[0] !== undefined && (
         <Notice
-          key={a.id}
-          text={`${a.name} mất kết nối`}
+          text={broken.length === 1 ? `${broken[0].name} mất kết nối` : `${String(broken.length)} trang mất kết nối`}
           action={
             perms.can("channel.manage") ? (
               <Button asChild size="sm" variant="outline" className="max-md:h-11">
@@ -281,7 +196,7 @@ function Rows({ state, platform, accounts, selected }: ListProps) {
             ) : undefined
           }
         />
-      ))}
+      )}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {view.fresh > 0 && (
           <Button
@@ -314,6 +229,7 @@ function Rows({ state, platform, accounts, selected }: ListProps) {
                   key={r.id}
                   row={r}
                   page={pageById.get(r.pageId)}
+                  showPage={showPage}
                   now={now}
                   selected={r.id === selected}
                   flash={list.flash.has(r.id)}

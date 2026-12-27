@@ -28,6 +28,10 @@ const PAGES = [
   page(1, "ELIMAZ Official", "100000000000001"),
   page(2, "ELIMAZ Outlet Hà Nội", "100000000000002"),
   page(3, "ELIMAZ Zalo OA", "zl_000000000000000001"),
+  page(4, "ELIMAZ Sài Gòn", "100000000000004"),
+  page(5, "ELIMAZ Đầm Dự Tiệc", "100000000000005"),
+  page(6, "ELIMAZ Thời Trang Công Sở Cao Cấp Chi Nhánh Đà Nẵng", "100000000000006"),
+  page(7, "ELIMAZ Bán Sỉ", "100000000000007"),
 ];
 
 const PEOPLE = [
@@ -90,7 +94,7 @@ function postOf(i: number, at: number): ChatPostRef {
 }
 
 function make(i: number, now: number): Row {
-  const pageNo = i % 5 === 3 ? 2 : i % 2;
+  const pageNo = i % 5 === 3 ? 2 : i < 4 ? i % 2 : (i * 3) % PAGES.length === 2 ? 0 : (i * 3) % PAGES.length;
   // Zalo OA không có bình luận.
   const comment = i % 7 === 4 && pageNo !== 2;
   const out = i % 4 === 2;

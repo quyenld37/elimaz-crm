@@ -1,5 +1,6 @@
-// Bộ lọc của danh sách: nút mở bảng chọn (Trang, Trạng thái, Người phụ trách, Nhãn, Loại) và hàng chip của bộ lọc đang
-// bật, bấm x để bỏ. "Của tôi", "Chưa nhận", "Chưa đọc" đã hiện ở nút lọc nhanh nên không lặp thành chip.
+// Bộ lọc của danh sách: nút mở bảng chọn (Trạng thái, Người phụ trách, Nhãn, Loại) và hàng chip của bộ lọc đang
+// bật, bấm x để bỏ. "Của tôi", "Chưa nhận", "Chưa đọc" đã hiện ở nút lọc nhanh nên không lặp thành chip;
+// trang chọn ở ô nền tảng (PagePick).
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal, X } from "lucide-react";
 import { listAssignableUsers, listConversationTags, type ChannelAccount } from "../../api";
@@ -59,16 +60,6 @@ function Fields({ filters, accounts, onChange }: Props) {
   return (
     <>
       <PickField
-        label="Trang"
-        empty="Mọi trang"
-        value={filters.page || ANY}
-        options={[{ id: ANY, name: "Mọi trang" }, ...accounts]}
-        disabled={false}
-        onChange={(v) => {
-          onChange({ page: pick(v) });
-        }}
-      />
-      <PickField
         label="Trạng thái"
         empty="Chọn trạng thái"
         value={filters.status}
@@ -122,10 +113,6 @@ export function FilterChips({ filters, accounts, onChange }: Props) {
   const person = filters.assignee !== "" && filters.assignee !== "me" && filters.assignee !== "none";
   const staff = useAssignees(person ? accounts : []);
   const chips: { key: string; text: string; clear: Partial<InboxFilters> }[] = [];
-  if (filters.page !== "") {
-    const text = accounts.find((a) => a.id === filters.page)?.name ?? "Một trang";
-    chips.push({ key: "page", text, clear: { page: "" } });
-  }
   if (filters.status !== DEFAULT_FILTERS.status) {
     const text = STATUS_OPTIONS.find(([k]) => k === filters.status)?.[1] ?? filters.status;
     chips.push({ key: "status", text, clear: { status: DEFAULT_FILTERS.status } });

@@ -22,6 +22,21 @@ export function pagesOf(accounts: readonly ChannelAccount[], p: PlatformChoice):
   return accounts.filter((a) => p === "all" || platformOf(a) === p).map((a) => a.id);
 }
 
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
+
+/** Trang xếp theo nền tảng; có chữ tìm thì chỉ giữ trang có tên, hay tên nền tảng, chứa chữ đó (không cần dấu). */
+export function pageGroups(accounts: readonly ChannelAccount[], text = "") {
+  const q = fold(text.trim());
+  return platformsOf(accounts)
+    .map((platform) => ({
+      platform,
+      pages: accounts.filter(
+        (a) => platformOf(a) === platform && (fold(a.name).includes(q) || fold(PLATFORM_LABEL[platform]).includes(q)),
+      ),
+    }))
+    .filter((g) => g.pages.length > 0);
+}
+
 const CHOICES: readonly PlatformChoice[] = ["all", ...ORDER];
 
 /** Lựa chọn nền tảng đọc từ URL hay máy; chữ lạ → undefined. */

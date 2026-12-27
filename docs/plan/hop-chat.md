@@ -74,10 +74,10 @@ Phần B:
 └──────────────────────┴─────────────────────────────────┴───────────────────┘
 ```
 
-- Đầu danh sách: **ô nền tảng** (Tất cả nền tảng, Facebook, TikTok, Zalo OA…, kèm số chưa đọc; có nút "Đặt làm mặc định", lúc đầu mặc định Facebook). Dưới là ô tìm và nút Bộ lọc.
+- Đầu danh sách: **ô nền tảng và trang** (Tất cả nền tảng, rồi từng nền tảng kèm logo, dưới là từng trang, mỗi dòng có số chưa đọc). Bấm nền tảng thì xem gộp, bấm trang thì chỉ xem trang đó; từ 6 trang có ô tìm (chủ shop 27/12). Có nút "Đặt làm mặc định", lúc đầu mặc định Facebook. Dưới là ô tìm và nút Bộ lọc.
 - Bốn nút lọc nhanh: **Tất cả, Chưa đọc, Của tôi, Chưa nhận**.
-- Bộ lọc: Trang, Trạng thái (Đang mở, Chờ khách, Mọi trạng thái), Người phụ trách, Nhãn, Loại (Tin và bình luận, Chỉ tin nhắn, Chỉ bình luận).
-- Mỗi hội thoại đúng **hai dòng**: ảnh chữ cái đầu kèm dấu nhỏ của nền tảng, tên khách, giờ; dòng dưới là tin cuối và số chưa đọc. Tin shop gửi ghi "Bạn: …", bình luận ghi "Bình luận: …", gửi lỗi ghi chữ đỏ "Chưa gửi được".
+- Bộ lọc: Trạng thái (Đang mở, Chờ khách, Mọi trạng thái), Người phụ trách, Nhãn, Loại (Tin và bình luận, Chỉ tin nhắn, Chỉ bình luận).
+- Mỗi hội thoại **hai dòng** (đang xem gộp nhiều trang thì thêm dòng nhỏ tên trang): ảnh chữ cái đầu kèm dấu nhỏ của nền tảng, tên khách, giờ; dòng dưới là tin cuối và số chưa đọc. Tin shop gửi ghi "Bạn: …", bình luận ghi "Bình luận: …", gửi lỗi ghi chữ đỏ "Chưa gửi được".
 - Chưa đọc: tên đậm và số nền xanh. Đang chọn: nền xanh nhạt. Không thêm màu nào khác, để mắt chỉ thấy hai thứ này.
 
 **Bấm từng bước:**
