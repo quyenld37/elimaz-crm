@@ -32,9 +32,13 @@ export type Error = {
     blockingMergeId?: string;
     reason?: CouponRejectReason;
     /**
-     * Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15), và invalid_input của saveWebsiteSettings — tên ô sai luật (WS-4)
+     * Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15)
      */
-    field?: 'draftTtlMinutes' | 'duplicateWindowMinutes' | 'discountApprovalThresholdBp' | 'returnWarningDays' | 'hotline' | 'email' | 'supportHours' | 'zaloUrl' | 'facebookUrl' | 'instagramUrl' | 'tiktokUrl' | 'businessName' | 'taxCode' | 'registeredOn' | 'registeredAt' | 'address' | 'representative' | 'moitUrl';
+    field?: 'draftTtlMinutes' | 'duplicateWindowMinutes' | 'discountApprovalThresholdBp' | 'returnWarningDays';
+    /**
+     * Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật (WS-4)
+     */
+    websiteField?: 'hotline' | 'email' | 'supportHours' | 'zaloUrl' | 'facebookUrl' | 'instagramUrl' | 'tiktokUrl' | 'businessName' | 'taxCode' | 'registeredOn' | 'registeredAt' | 'address' | 'representative' | 'moitUrl';
     /**
      * Chỉ có ở statement_duplicate — bảng kê COD đã nhập trước với cùng tệp (Task M3-31)
      */

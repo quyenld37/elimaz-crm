@@ -2132,7 +2132,7 @@ export const getWebsiteSettings = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm field
+ * Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField
  */
 export const saveWebsiteSettings = <ThrowOnError extends boolean = false>(
   options: Options<SaveWebsiteSettingsData, ThrowOnError>,

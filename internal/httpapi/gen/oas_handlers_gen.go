@@ -40049,7 +40049,7 @@ func (s *Server) handleSaveWebCarrierSettingsRequest(args [0]string, argsEscaped
 // handleSaveWebsiteSettingsRequest handles saveWebsiteSettings operation.
 //
 // Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
-// luật → 422 invalid_input kèm field.
+// luật → 422 invalid_input kèm websiteField.
 //
 // PUT /api/v1/websites/{id}/settings
 func (s *Server) handleSaveWebsiteSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -40097,7 +40097,7 @@ func (s *Server) handleSaveWebsiteSettingsRequest(args [1]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SaveWebsiteSettingsOperation,
-			OperationSummary: "Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm field",
+			OperationSummary: "Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField",
 			OperationID:      "saveWebsiteSettings",
 			Body:             request,
 			RawBody:          rawBody,

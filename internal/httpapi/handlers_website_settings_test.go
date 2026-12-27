@@ -12,7 +12,7 @@ const emptySettings = `"hotline":"","email":"","supportHours":"","zaloUrl":"","f
 	`"household":false,"businessName":"","taxCode":"","registeredOn":"","registeredAt":"","address":"","representative":"","moitUrl":""`
 
 // Đọc, lưu cài đặt website qua HTTP: chưa lưu → version 0; lưu → version 1, một sự kiện, một audit chỉ có tên ô; ô sai →
-// 422 invalid_input kèm field; version cũ → 409; thiếu website.manage → 403; website lạ → 404.
+// 422 invalid_input kèm websiteField; version cũ → 409; thiếu website.manage → 403; website lạ → 404.
 func TestWebsiteSettingsAPI(t *testing.T) {
 	t.Parallel()
 	e := newStaffAPIEnv(t)
@@ -34,7 +34,7 @@ func TestWebsiteSettingsAPI(t *testing.T) {
 		t.Fatalf("lưu: %d %s", code, raw)
 	}
 	if code, raw := put(body("1", `"moitUrl":""`, `"moitUrl":"https://elimaz.test"`)); code != http.StatusUnprocessableEntity ||
-		!strings.Contains(raw, `"invalid_input"`) || !strings.Contains(raw, `"field":"moitUrl"`) {
+		!strings.Contains(raw, `"invalid_input"`) || !strings.Contains(raw, `"websiteField":"moitUrl"`) {
 		t.Fatalf("link Bộ Công Thương sai: %d %s", code, raw)
 	}
 	if code, raw := put(body("0", "", "")); code != http.StatusConflict || !strings.Contains(raw, codeVersionConflict) {

@@ -23267,9 +23267,11 @@ type Error struct {
 	// Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước.
 	BlockingMergeId OptUUID               `json:"blockingMergeId"`
 	Reason          OptCouponRejectReason `json:"reason"`
-	// Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task
-	// M2-15), và invalid_input của saveWebsiteSettings — tên ô sai luật (WS-4).
+	// Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15).
 	Field OptErrorField `json:"field"`
+	// Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật
+	// (WS-4).
+	WebsiteField OptErrorWebsiteField `json:"websiteField"`
 	// Chỉ có ở statement_duplicate — bảng kê COD đã nhập trước với cùng tệp (Task
 	// M3-31).
 	StatementId OptUUID     `json:"statementId"`
@@ -23360,6 +23362,11 @@ func (s *Error) GetReason() OptCouponRejectReason {
 // GetField returns the value of Field.
 func (s *Error) GetField() OptErrorField {
 	return s.Field
+}
+
+// GetWebsiteField returns the value of WebsiteField.
+func (s *Error) GetWebsiteField() OptErrorWebsiteField {
+	return s.WebsiteField
 }
 
 // GetStatementId returns the value of StatementId.
@@ -23502,6 +23509,11 @@ func (s *Error) SetField(val OptErrorField) {
 	s.Field = val
 }
 
+// SetWebsiteField sets the value of WebsiteField.
+func (s *Error) SetWebsiteField(val OptErrorWebsiteField) {
+	s.WebsiteField = val
+}
+
 // SetStatementId sets the value of StatementId.
 func (s *Error) SetStatementId(val OptUUID) {
 	s.StatementId = val
@@ -23597,8 +23609,7 @@ func (s *Error) SetCandidates(val []AmbiguousCodeCandidate) {
 	s.Candidates = val
 }
 
-// Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task
-// M2-15), và invalid_input của saveWebsiteSettings — tên ô sai luật (WS-4).
+// Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15).
 type ErrorField string
 
 const (
@@ -23606,20 +23617,6 @@ const (
 	ErrorFieldDuplicateWindowMinutes      ErrorField = "duplicateWindowMinutes"
 	ErrorFieldDiscountApprovalThresholdBp ErrorField = "discountApprovalThresholdBp"
 	ErrorFieldReturnWarningDays           ErrorField = "returnWarningDays"
-	ErrorFieldHotline                     ErrorField = "hotline"
-	ErrorFieldEmail                       ErrorField = "email"
-	ErrorFieldSupportHours                ErrorField = "supportHours"
-	ErrorFieldZaloUrl                     ErrorField = "zaloUrl"
-	ErrorFieldFacebookUrl                 ErrorField = "facebookUrl"
-	ErrorFieldInstagramUrl                ErrorField = "instagramUrl"
-	ErrorFieldTiktokUrl                   ErrorField = "tiktokUrl"
-	ErrorFieldBusinessName                ErrorField = "businessName"
-	ErrorFieldTaxCode                     ErrorField = "taxCode"
-	ErrorFieldRegisteredOn                ErrorField = "registeredOn"
-	ErrorFieldRegisteredAt                ErrorField = "registeredAt"
-	ErrorFieldAddress                     ErrorField = "address"
-	ErrorFieldRepresentative              ErrorField = "representative"
-	ErrorFieldMoitUrl                     ErrorField = "moitUrl"
 )
 
 // AllValues returns all ErrorField values.
@@ -23629,20 +23626,6 @@ func (ErrorField) AllValues() []ErrorField {
 		ErrorFieldDuplicateWindowMinutes,
 		ErrorFieldDiscountApprovalThresholdBp,
 		ErrorFieldReturnWarningDays,
-		ErrorFieldHotline,
-		ErrorFieldEmail,
-		ErrorFieldSupportHours,
-		ErrorFieldZaloUrl,
-		ErrorFieldFacebookUrl,
-		ErrorFieldInstagramUrl,
-		ErrorFieldTiktokUrl,
-		ErrorFieldBusinessName,
-		ErrorFieldTaxCode,
-		ErrorFieldRegisteredOn,
-		ErrorFieldRegisteredAt,
-		ErrorFieldAddress,
-		ErrorFieldRepresentative,
-		ErrorFieldMoitUrl,
 	}
 }
 
@@ -23656,34 +23639,6 @@ func (s ErrorField) MarshalText() ([]byte, error) {
 	case ErrorFieldDiscountApprovalThresholdBp:
 		return []byte(s), nil
 	case ErrorFieldReturnWarningDays:
-		return []byte(s), nil
-	case ErrorFieldHotline:
-		return []byte(s), nil
-	case ErrorFieldEmail:
-		return []byte(s), nil
-	case ErrorFieldSupportHours:
-		return []byte(s), nil
-	case ErrorFieldZaloUrl:
-		return []byte(s), nil
-	case ErrorFieldFacebookUrl:
-		return []byte(s), nil
-	case ErrorFieldInstagramUrl:
-		return []byte(s), nil
-	case ErrorFieldTiktokUrl:
-		return []byte(s), nil
-	case ErrorFieldBusinessName:
-		return []byte(s), nil
-	case ErrorFieldTaxCode:
-		return []byte(s), nil
-	case ErrorFieldRegisteredOn:
-		return []byte(s), nil
-	case ErrorFieldRegisteredAt:
-		return []byte(s), nil
-	case ErrorFieldAddress:
-		return []byte(s), nil
-	case ErrorFieldRepresentative:
-		return []byte(s), nil
-	case ErrorFieldMoitUrl:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -23704,48 +23659,6 @@ func (s *ErrorField) UnmarshalText(data []byte) error {
 		return nil
 	case ErrorFieldReturnWarningDays:
 		*s = ErrorFieldReturnWarningDays
-		return nil
-	case ErrorFieldHotline:
-		*s = ErrorFieldHotline
-		return nil
-	case ErrorFieldEmail:
-		*s = ErrorFieldEmail
-		return nil
-	case ErrorFieldSupportHours:
-		*s = ErrorFieldSupportHours
-		return nil
-	case ErrorFieldZaloUrl:
-		*s = ErrorFieldZaloUrl
-		return nil
-	case ErrorFieldFacebookUrl:
-		*s = ErrorFieldFacebookUrl
-		return nil
-	case ErrorFieldInstagramUrl:
-		*s = ErrorFieldInstagramUrl
-		return nil
-	case ErrorFieldTiktokUrl:
-		*s = ErrorFieldTiktokUrl
-		return nil
-	case ErrorFieldBusinessName:
-		*s = ErrorFieldBusinessName
-		return nil
-	case ErrorFieldTaxCode:
-		*s = ErrorFieldTaxCode
-		return nil
-	case ErrorFieldRegisteredOn:
-		*s = ErrorFieldRegisteredOn
-		return nil
-	case ErrorFieldRegisteredAt:
-		*s = ErrorFieldRegisteredAt
-		return nil
-	case ErrorFieldAddress:
-		*s = ErrorFieldAddress
-		return nil
-	case ErrorFieldRepresentative:
-		*s = ErrorFieldRepresentative
-		return nil
-	case ErrorFieldMoitUrl:
-		*s = ErrorFieldMoitUrl
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -24417,6 +24330,133 @@ func (s *ErrorSummary) SetFirstSeenAt(val time.Time) {
 // SetLastSeenAt sets the value of LastSeenAt.
 func (s *ErrorSummary) SetLastSeenAt(val time.Time) {
 	s.LastSeenAt = val
+}
+
+// Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật
+// (WS-4).
+type ErrorWebsiteField string
+
+const (
+	ErrorWebsiteFieldHotline        ErrorWebsiteField = "hotline"
+	ErrorWebsiteFieldEmail          ErrorWebsiteField = "email"
+	ErrorWebsiteFieldSupportHours   ErrorWebsiteField = "supportHours"
+	ErrorWebsiteFieldZaloUrl        ErrorWebsiteField = "zaloUrl"
+	ErrorWebsiteFieldFacebookUrl    ErrorWebsiteField = "facebookUrl"
+	ErrorWebsiteFieldInstagramUrl   ErrorWebsiteField = "instagramUrl"
+	ErrorWebsiteFieldTiktokUrl      ErrorWebsiteField = "tiktokUrl"
+	ErrorWebsiteFieldBusinessName   ErrorWebsiteField = "businessName"
+	ErrorWebsiteFieldTaxCode        ErrorWebsiteField = "taxCode"
+	ErrorWebsiteFieldRegisteredOn   ErrorWebsiteField = "registeredOn"
+	ErrorWebsiteFieldRegisteredAt   ErrorWebsiteField = "registeredAt"
+	ErrorWebsiteFieldAddress        ErrorWebsiteField = "address"
+	ErrorWebsiteFieldRepresentative ErrorWebsiteField = "representative"
+	ErrorWebsiteFieldMoitUrl        ErrorWebsiteField = "moitUrl"
+)
+
+// AllValues returns all ErrorWebsiteField values.
+func (ErrorWebsiteField) AllValues() []ErrorWebsiteField {
+	return []ErrorWebsiteField{
+		ErrorWebsiteFieldHotline,
+		ErrorWebsiteFieldEmail,
+		ErrorWebsiteFieldSupportHours,
+		ErrorWebsiteFieldZaloUrl,
+		ErrorWebsiteFieldFacebookUrl,
+		ErrorWebsiteFieldInstagramUrl,
+		ErrorWebsiteFieldTiktokUrl,
+		ErrorWebsiteFieldBusinessName,
+		ErrorWebsiteFieldTaxCode,
+		ErrorWebsiteFieldRegisteredOn,
+		ErrorWebsiteFieldRegisteredAt,
+		ErrorWebsiteFieldAddress,
+		ErrorWebsiteFieldRepresentative,
+		ErrorWebsiteFieldMoitUrl,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ErrorWebsiteField) MarshalText() ([]byte, error) {
+	switch s {
+	case ErrorWebsiteFieldHotline:
+		return []byte(s), nil
+	case ErrorWebsiteFieldEmail:
+		return []byte(s), nil
+	case ErrorWebsiteFieldSupportHours:
+		return []byte(s), nil
+	case ErrorWebsiteFieldZaloUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldFacebookUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldInstagramUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldTiktokUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldBusinessName:
+		return []byte(s), nil
+	case ErrorWebsiteFieldTaxCode:
+		return []byte(s), nil
+	case ErrorWebsiteFieldRegisteredOn:
+		return []byte(s), nil
+	case ErrorWebsiteFieldRegisteredAt:
+		return []byte(s), nil
+	case ErrorWebsiteFieldAddress:
+		return []byte(s), nil
+	case ErrorWebsiteFieldRepresentative:
+		return []byte(s), nil
+	case ErrorWebsiteFieldMoitUrl:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ErrorWebsiteField) UnmarshalText(data []byte) error {
+	switch ErrorWebsiteField(data) {
+	case ErrorWebsiteFieldHotline:
+		*s = ErrorWebsiteFieldHotline
+		return nil
+	case ErrorWebsiteFieldEmail:
+		*s = ErrorWebsiteFieldEmail
+		return nil
+	case ErrorWebsiteFieldSupportHours:
+		*s = ErrorWebsiteFieldSupportHours
+		return nil
+	case ErrorWebsiteFieldZaloUrl:
+		*s = ErrorWebsiteFieldZaloUrl
+		return nil
+	case ErrorWebsiteFieldFacebookUrl:
+		*s = ErrorWebsiteFieldFacebookUrl
+		return nil
+	case ErrorWebsiteFieldInstagramUrl:
+		*s = ErrorWebsiteFieldInstagramUrl
+		return nil
+	case ErrorWebsiteFieldTiktokUrl:
+		*s = ErrorWebsiteFieldTiktokUrl
+		return nil
+	case ErrorWebsiteFieldBusinessName:
+		*s = ErrorWebsiteFieldBusinessName
+		return nil
+	case ErrorWebsiteFieldTaxCode:
+		*s = ErrorWebsiteFieldTaxCode
+		return nil
+	case ErrorWebsiteFieldRegisteredOn:
+		*s = ErrorWebsiteFieldRegisteredOn
+		return nil
+	case ErrorWebsiteFieldRegisteredAt:
+		*s = ErrorWebsiteFieldRegisteredAt
+		return nil
+	case ErrorWebsiteFieldAddress:
+		*s = ErrorWebsiteFieldAddress
+		return nil
+	case ErrorWebsiteFieldRepresentative:
+		*s = ErrorWebsiteFieldRepresentative
+		return nil
+	case ErrorWebsiteFieldMoitUrl:
+		*s = ErrorWebsiteFieldMoitUrl
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/ExchangeFacebookOAuthRequest
@@ -38872,6 +38912,52 @@ func (o OptErrorField) Get() (v ErrorField, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptErrorField) Or(d ErrorField) ErrorField {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptErrorWebsiteField returns new OptErrorWebsiteField with value set to v.
+func NewOptErrorWebsiteField(v ErrorWebsiteField) OptErrorWebsiteField {
+	return OptErrorWebsiteField{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptErrorWebsiteField is optional ErrorWebsiteField.
+type OptErrorWebsiteField struct {
+	Value ErrorWebsiteField
+	Set   bool
+}
+
+// IsSet returns true if OptErrorWebsiteField was set.
+func (o OptErrorWebsiteField) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptErrorWebsiteField) Reset() {
+	var v ErrorWebsiteField
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptErrorWebsiteField) SetTo(v ErrorWebsiteField) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptErrorWebsiteField) Get() (v ErrorWebsiteField, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptErrorWebsiteField) Or(d ErrorWebsiteField) ErrorWebsiteField {
 	if v, ok := o.Get(); ok {
 		return v
 	}

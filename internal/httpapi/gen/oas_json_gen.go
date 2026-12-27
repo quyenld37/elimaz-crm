@@ -51928,6 +51928,12 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.WebsiteField.Set {
+			e.FieldStart("websiteField")
+			s.WebsiteField.Encode(e)
+		}
+	}
+	{
 		if s.StatementId.Set {
 			e.FieldStart("statementId")
 			s.StatementId.Encode(e)
@@ -52063,7 +52069,7 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfError = [28]string{
+var jsonFieldsNameOfError = [29]string{
 	0:  "error",
 	1:  "request_id",
 	2:  "variantId",
@@ -52073,25 +52079,26 @@ var jsonFieldsNameOfError = [28]string{
 	6:  "blockingMergeId",
 	7:  "reason",
 	8:  "field",
-	9:  "statementId",
-	10: "quote",
-	11: "variantIds",
-	12: "denyReason",
-	13: "until",
-	14: "claimedBy",
-	15: "orderId",
-	16: "orderCode",
-	17: "drafts",
-	18: "name",
-	19: "assignee",
-	20: "shortages",
-	21: "codes",
-	22: "count",
-	23: "existingId",
-	24: "products",
-	25: "children",
-	26: "role",
-	27: "candidates",
+	9:  "websiteField",
+	10: "statementId",
+	11: "quote",
+	12: "variantIds",
+	13: "denyReason",
+	14: "until",
+	15: "claimedBy",
+	16: "orderId",
+	17: "orderCode",
+	18: "drafts",
+	19: "name",
+	20: "assignee",
+	21: "shortages",
+	22: "codes",
+	23: "count",
+	24: "existingId",
+	25: "products",
+	26: "children",
+	27: "role",
+	28: "candidates",
 }
 
 // Decode decodes Error from json.
@@ -52196,6 +52203,16 @@ func (s *Error) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"field\"")
+			}
+		case "websiteField":
+			if err := func() error {
+				s.WebsiteField.Reset()
+				if err := s.WebsiteField.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"websiteField\"")
 			}
 		case "statementId":
 			if err := func() error {
@@ -52509,34 +52526,6 @@ func (s *ErrorField) Decode(d *jx.Decoder) error {
 		*s = ErrorFieldDiscountApprovalThresholdBp
 	case ErrorFieldReturnWarningDays:
 		*s = ErrorFieldReturnWarningDays
-	case ErrorFieldHotline:
-		*s = ErrorFieldHotline
-	case ErrorFieldEmail:
-		*s = ErrorFieldEmail
-	case ErrorFieldSupportHours:
-		*s = ErrorFieldSupportHours
-	case ErrorFieldZaloUrl:
-		*s = ErrorFieldZaloUrl
-	case ErrorFieldFacebookUrl:
-		*s = ErrorFieldFacebookUrl
-	case ErrorFieldInstagramUrl:
-		*s = ErrorFieldInstagramUrl
-	case ErrorFieldTiktokUrl:
-		*s = ErrorFieldTiktokUrl
-	case ErrorFieldBusinessName:
-		*s = ErrorFieldBusinessName
-	case ErrorFieldTaxCode:
-		*s = ErrorFieldTaxCode
-	case ErrorFieldRegisteredOn:
-		*s = ErrorFieldRegisteredOn
-	case ErrorFieldRegisteredAt:
-		*s = ErrorFieldRegisteredAt
-	case ErrorFieldAddress:
-		*s = ErrorFieldAddress
-	case ErrorFieldRepresentative:
-		*s = ErrorFieldRepresentative
-	case ErrorFieldMoitUrl:
-		*s = ErrorFieldMoitUrl
 	default:
 		*s = ErrorField(v)
 	}
@@ -52751,6 +52740,70 @@ func (s *ErrorSummary) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ErrorSummary) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ErrorWebsiteField as json.
+func (s ErrorWebsiteField) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ErrorWebsiteField from json.
+func (s *ErrorWebsiteField) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ErrorWebsiteField to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ErrorWebsiteField(v) {
+	case ErrorWebsiteFieldHotline:
+		*s = ErrorWebsiteFieldHotline
+	case ErrorWebsiteFieldEmail:
+		*s = ErrorWebsiteFieldEmail
+	case ErrorWebsiteFieldSupportHours:
+		*s = ErrorWebsiteFieldSupportHours
+	case ErrorWebsiteFieldZaloUrl:
+		*s = ErrorWebsiteFieldZaloUrl
+	case ErrorWebsiteFieldFacebookUrl:
+		*s = ErrorWebsiteFieldFacebookUrl
+	case ErrorWebsiteFieldInstagramUrl:
+		*s = ErrorWebsiteFieldInstagramUrl
+	case ErrorWebsiteFieldTiktokUrl:
+		*s = ErrorWebsiteFieldTiktokUrl
+	case ErrorWebsiteFieldBusinessName:
+		*s = ErrorWebsiteFieldBusinessName
+	case ErrorWebsiteFieldTaxCode:
+		*s = ErrorWebsiteFieldTaxCode
+	case ErrorWebsiteFieldRegisteredOn:
+		*s = ErrorWebsiteFieldRegisteredOn
+	case ErrorWebsiteFieldRegisteredAt:
+		*s = ErrorWebsiteFieldRegisteredAt
+	case ErrorWebsiteFieldAddress:
+		*s = ErrorWebsiteFieldAddress
+	case ErrorWebsiteFieldRepresentative:
+		*s = ErrorWebsiteFieldRepresentative
+	case ErrorWebsiteFieldMoitUrl:
+		*s = ErrorWebsiteFieldMoitUrl
+	default:
+		*s = ErrorWebsiteField(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ErrorWebsiteField) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ErrorWebsiteField) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -78024,6 +78077,39 @@ func (s OptErrorField) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptErrorField) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ErrorWebsiteField as json.
+func (o OptErrorWebsiteField) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ErrorWebsiteField from json.
+func (o *OptErrorWebsiteField) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptErrorWebsiteField to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptErrorWebsiteField) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptErrorWebsiteField) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

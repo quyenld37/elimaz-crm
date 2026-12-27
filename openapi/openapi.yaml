@@ -736,7 +736,7 @@ paths:
           $ref: "#/components/responses/Error"
     put:
       operationId: saveWebsiteSettings
-      summary: Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm field
+      summary: Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField
       x-permission: website.manage
       parameters:
         - name: id
@@ -14333,12 +14333,13 @@ components:
           $ref: "#/components/schemas/CouponRejectReason"
         field:
           type: string
-          enum: [draftTtlMinutes, duplicateWindowMinutes, discountApprovalThresholdBp, returnWarningDays,
-            hotline, email, supportHours, zaloUrl, facebookUrl, instagramUrl, tiktokUrl, businessName,
+          enum: [draftTtlMinutes, duplicateWindowMinutes, discountApprovalThresholdBp, returnWarningDays]
+          description: Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15)
+        websiteField:
+          type: string
+          enum: [hotline, email, supportHours, zaloUrl, facebookUrl, instagramUrl, tiktokUrl, businessName,
             taxCode, registeredOn, registeredAt, address, representative, moitUrl]
-          description: >-
-            Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15), và invalid_input của
-            saveWebsiteSettings — tên ô sai luật (WS-4)
+          description: Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật (WS-4)
         statementId:
           type: string
           format: uuid
