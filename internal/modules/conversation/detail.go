@@ -52,7 +52,7 @@ func Get(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, id uuid.UUID) 
 		},
 		AssigneeName: r.AssigneeName, LastCustomerMessageAt: assign.OptTime(r.LastCustomerMessageAt), BlockedByUser: r.BlockedByUser,
 	}
-	c.SetPostCard(r.PostCreatedTime, r.PostPermalink, r.PostImageFileID)
+	c.SetPostCard(r.PostCreatedTime, r.PostPermalink, r.PostImageFileID, r.PostPictureUrl)
 	for _, t := range tags {
 		c.Tags = append(c.Tags, Tag(t))
 	}

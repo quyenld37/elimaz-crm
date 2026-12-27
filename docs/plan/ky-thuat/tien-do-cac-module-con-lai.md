@@ -169,7 +169,7 @@ Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ
 | Màn 8 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 27/12 | Commit `743c3cfb`: bốn luồng đạt ở 1512, 768, 375 bằng dữ liệu giả; tsc, eslint sạch; vitest cả bộ 1486 test đạt; sửa 4 lỗi; gói 35 ảnh ở `bang-chung/hop-chat/` trên nhánh `feat/hop-chat-man-hinh-2512` |
 | HC-2 | Lọc nền tảng, khối Đơn chưa xác nhận | Sonnet | ✅ Đã pass | 27/12 | Reviewer ĐẠT tại `4f7ef2ee0`; `TestCard_OrderView`, `TestList_PlatformRespectsPages`; khối đơn theo giới hạn xem đơn (PQ-5); màn dùng kiểu sinh từ hợp đồng, vitest 246 test liên quan đạt |
 | HC-3 | Nhắn riêng người bình luận | Opus | ⬜ Chưa |  | Gọi thật: chủ shop OK riêng |
-| HC-4 | Thẻ bài viết | Sonnet | ⬜ Chưa |  | |
+| HC-4 | Thẻ bài viết | Opus | ✅ Đã pass | 27/12 | Đọc thật bài Facebook có ảnh qua Pancake; `TestFetchPost`, `TestFetchPost_Missing`, `TestFetchPostPictureLink`; reviewer ĐẠT tại `888db8b86`. Sau khi deploy: xem thẻ bài thật đầu tiên |
 | HC-5 | Gửi ảnh, video thẳng qua Pancake | Opus | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng |
 | Màn 9 | Nối API thật, mở gửi tin thật | Sonnet | ⬜ Chưa |  | Gửi thật: chủ shop OK riêng. Sửa trước khi mở gửi: Tắt gửi thật (`setChannelSendMode`) không tắt quy tắc tự động, bật lại là chạy tiếp; ngắt rồi nối lại vẫn giữ chế độ gửi thật. Nút Mở hồ sơ ở tab Thông tin hiện theo `customer.read` nhưng hồ sơ cần `customer.detail`: sửa cùng task này |
 | Màn 9b | Gỡ luồng cũ trên giao diện | Sonnet | ⬜ Chưa |  | Chủ shop OK danh sách xóa |

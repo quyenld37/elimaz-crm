@@ -11774,6 +11774,9 @@ type ChatPostRef struct {
 	// Ảnh bài đã chép về CRM (Task 501); đường dẫn 5 phút lấy bằng getAttachmentUrl
 	// của hội thoại comment trên bài.
 	ImageFileId OptUUID `json:"imageFileId"`
+	// Link ảnh bài trên máy chủ của kênh, khi kênh không cho chép tệp về CRM (Pancake,
+	// HC-4).
+	ImageUrl OptURI `json:"imageUrl"`
 }
 
 // GetID returns the value of ID.
@@ -11801,6 +11804,11 @@ func (s *ChatPostRef) GetImageFileId() OptUUID {
 	return s.ImageFileId
 }
 
+// GetImageUrl returns the value of ImageUrl.
+func (s *ChatPostRef) GetImageUrl() OptURI {
+	return s.ImageUrl
+}
+
 // SetID sets the value of ID.
 func (s *ChatPostRef) SetID(val uuid.UUID) {
 	s.ID = val
@@ -11824,6 +11832,11 @@ func (s *ChatPostRef) SetPermalink(val OptURI) {
 // SetImageFileId sets the value of ImageFileId.
 func (s *ChatPostRef) SetImageFileId(val OptUUID) {
 	s.ImageFileId = val
+}
+
+// SetImageUrl sets the value of ImageUrl.
+func (s *ChatPostRef) SetImageUrl(val OptURI) {
+	s.ImageUrl = val
 }
 
 // Ref: #/components/schemas/ChatPrivateReplyRef

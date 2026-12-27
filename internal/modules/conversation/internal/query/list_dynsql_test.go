@@ -245,9 +245,9 @@ func TestList_PostCardAndNewLead(t *testing.T) {
 	u := e.user("co-moi@elimaz.test", uuid.Nil, "conversation.read")
 	posted := time.Date(2026, 11, 19, 8, 0, 0, 0, time.UTC)
 	post := e.post(e.pageA, "post-anh", "post", &posted)
-	img := uuid.New()
+	img, picture := uuid.New(), "https://content.pancake.vn/p1.jpg"
 	e.exec(`UPDATE conversation.posts SET permalink = 'https://www.facebook.com/post-anh', snippet = 'Áo len',
-		image_file_id = $2 WHERE id = $1`, post, img)
+		image_file_id = $2, picture_url = $3 WHERE id = $1`, post, img, picture)
 	fresh, withDraft, rootOf, merged, old := e.customer("Mới", ""), e.customer("Có nháp", ""), e.customer("Gốc", ""),
 		e.customer("Đã gộp", ""), e.customer("Cũ", "")
 	e.exec(`UPDATE customer.customers SET root_id = $1 WHERE id = $2`, rootOf, merged)
@@ -271,7 +271,7 @@ func TestList_PostCardAndNewLead(t *testing.T) {
 			t.Errorf("hội thoại %s: NewLead = %v, muốn %v", r.ID, r.NewLead, want[r.ID])
 		}
 		if r.PostPostedAt == nil || !r.PostPostedAt.Equal(posted) || r.PostPermalink != "https://www.facebook.com/post-anh" ||
-			r.PostImageFileID == nil || *r.PostImageFileID != img || r.PostSnippet != "Áo len" {
+			r.PostImageFileID == nil || *r.PostImageFileID != img || r.PostPictureURL != picture || r.PostSnippet != "Áo len" {
 			t.Errorf("thẻ bài: %+v", r.CustomerConversation)
 		}
 	}
@@ -280,7 +280,7 @@ func TestList_PostCardAndNewLead(t *testing.T) {
 		if err := e.read(func(tx pgx.Tx) (err error) {
 			c, err = conversation.Get(t.Context(), tx, u, id)
 			return err //nolint:wrapcheck // test
-		}); err != nil || c.NewLead != w || c.PostImageFileID == nil || c.PostPostedAt == nil || c.PostPermalink == "" {
+		}); err != nil || c.NewLead != w || c.PostImageFileID == nil || c.PostPictureURL != picture || c.PostPostedAt == nil || c.PostPermalink == "" {
 			t.Errorf("chi tiết %s: %+v (lỗi %v)", id, c.CustomerConversation, err)
 		}
 	}
@@ -288,7 +288,7 @@ func TestList_PostCardAndNewLead(t *testing.T) {
 	if err := e.read(func(tx pgx.Tx) (err error) {
 		group, _, err = conversation.ListCustomerConversations(t.Context(), tx, u, fresh, nil, 0)
 		return err //nolint:wrapcheck // test
-	}); err != nil || len(group) != 1 || !group[0].NewLead || group[0].PostImageFileID == nil || group[0].PostPermalink == "" {
+	}); err != nil || len(group) != 1 || !group[0].NewLead || group[0].PostImageFileID == nil || group[0].PostPictureURL != picture || group[0].PostPermalink == "" {
 		t.Errorf("hội thoại của khách: %+v (lỗi %v)", group, err)
 	}
 }
