@@ -1,6 +1,6 @@
 # ADR-30 — Bảy bổ sung vận hành và phòng vệ
 
-Trạng thái: đã duyệt (spec 07-adr, 12/11/2026); mục 6 thay bởi ADR-35; mục 2, 3 bổ sung bởi ADR-38; mục 5 (đồng bộ tệp) đổi thành mỗi giờ bởi ADR-36
+Trạng thái: đã duyệt (spec 07-adr, 12/11/2026); mục 6 thay bởi ADR-35, rồi ADR-53; mục 2, 3 bổ sung bởi ADR-38; mục 5 (đồng bộ tệp) đổi thành mỗi giờ bởi ADR-36
 Ngày: 12/11/2026
 Kiểm bằng: internal/platform/webhooks/lockout_test.go; internal/httpapi/ratelimit_test.go; internal/platform/logging/dailyfile_test.go; internal/platform/observability (errors_test.go, alerter_test.go, summary_test.go); diễn tập dựng lại máy: Task 23 (`REBUILD.md`)
 

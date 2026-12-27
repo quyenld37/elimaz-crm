@@ -27,5 +27,9 @@ func (h *handler) GetMe(ctx context.Context) (gen.GetMeRes, error) {
 			Scope:      gen.Scope{Type: gen.ScopeType(g.Scope.Type), ID: g.Scope.ID},
 		})
 	}
-	return &gen.Me{UserId: u.UserID, Email: u.Email, Grants: grants, Warnings: []gen.ScopeWarning{}}, nil
+	me := &gen.Me{UserId: u.UserID, Email: u.Email, Grants: grants, Warnings: []gen.ScopeWarning{}}
+	if passwordMode(h.d) {
+		me.AuthMode.SetTo(gen.MeAuthModePassword)
+	}
+	return me, nil
 }

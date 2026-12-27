@@ -93,6 +93,25 @@ func TestRetryTxPlainErrorRollsBackOnce(t *testing.T) {
 	}
 }
 
+// Once: lỗi tạm thời đầu tiên trả ErrRetryLater ngay, không chạy lại (đường đăng nhập, ADR-53).
+func TestRetryTxOnce(t *testing.T) {
+	d, owner := openApp(t, db.PoolOptions{})
+	probe(t, owner)
+	h := &hooks{}
+	h.attach(d)
+	calls := 0
+	err := d.RetryTx(t.Context(), db.TxOptions{Once: true}, insertThen(t.Context(), &calls, func() error {
+		return &pgconn.PgError{Code: "55P03"}
+	}))
+	retries, exhausted := h.counts()
+	if !errors.Is(err, db.ErrRetryLater) || calls != 1 || len(retries) != 0 || !slices.Equal(exhausted, []string{"55P03"}) {
+		t.Fatalf("err=%v calls=%d retries=%v exhausted=%v, muốn ErrRetryLater sau đúng 1 lần", err, calls, retries, exhausted)
+	}
+	if n := countItems(t, d); n != 0 {
+		t.Fatalf("dòng đã chèn phải lùi, còn %d", n)
+	}
+}
+
 func TestRetryTxPanicRollsBackAndRepanics(t *testing.T) {
 	d, owner := openApp(t, db.PoolOptions{})
 	probe(t, owner)

@@ -10,8 +10,8 @@ type Route struct {
 	OperationID string
 	Permission  string // khóa quyền (x-permission); rỗng khi Public hoặc Authenticated
 	Public      bool   // x-public: true, bỏ qua auth và guard
-	// Authenticated (x-authenticated: true, chỉ route đọc): qua auth (thẻ, MFA, tài khoản không khóa) là đủ, guard
-	// không đòi quyền. Chỉ dùng cho route trả dữ liệu của chính người gọi (GET /api/v1/me).
+	// Authenticated (x-authenticated: true, chỉ route đọc, thêm logout và revokeMySession): qua auth là đủ, guard không
+	// đòi quyền. Chỉ dùng cho route trả hay sửa dữ liệu của chính người gọi, và dữ liệu danh mục không nhạy cảm.
 	Authenticated bool
 	Write         bool // POST, PUT, PATCH, DELETE: kiểm origin và khóa chống trùng
 	Stream        bool // câu trả lời text/event-stream: không đếm vào giới hạn tần suất
@@ -77,6 +77,10 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/affiliates/{id}/payout-profile/verify", OperationID: "verifyAffiliatePayoutProfile", Permission: "affiliate.payout.approve", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/affiliates/{id}/status", OperationID: "setAffiliateStatus", Permission: "affiliate.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/affiliates/{id}/verify-identity", OperationID: "verifyAffiliateIdentity", Permission: "affiliate.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/auth/login", OperationID: "login", Public: true, Write: true, IdempotencyMode: "exempt", IdempotencyReason: "Mỗi lần gửi là một lần thử mật khẩu, gửi lại phải tính là lần mới", Auth: "public", BodyLimit: 4096},
+	{Method: "POST", Pattern: "POST /api/v1/auth/logout", OperationID: "logout", Authenticated: true, Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/auth/sessions", OperationID: "listMySessions", Authenticated: true, Auth: "access"},
+	{Method: "DELETE", Pattern: "DELETE /api/v1/auth/sessions/{sessionId}", OperationID: "revokeMySession", Authenticated: true, Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/birthday-customers", OperationID: "listBirthdayCustomers", Permission: "promotion.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/birthday-customers/export", OperationID: "exportBirthdayCustomers", Permission: "promotion.birthday.manage", Write: true, IdempotencyMode: "no-replay", IdempotencyReason: "Tệp xuất chứa SĐT, không lưu theo khóa; mỗi lần xuất ghi nhật ký riêng", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/birthday-gifts/messaged", OperationID: "markBirthdayMessaged", Permission: "promotion.birthday.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
