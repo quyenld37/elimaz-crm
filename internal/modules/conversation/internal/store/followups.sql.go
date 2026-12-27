@@ -98,7 +98,7 @@ JOIN LATERAL (
       AND m.kind = 'message'
       AND m.origin IN ('staff', 'page_external')
       AND coalesce(m.send_status, 'sent') NOT IN ('failed', 'expired', 'discarded')
-      -- Tin page_external sau một tin tự động bị bỏ vì không rõ đã gửi (auto_dropped) mà khách chưa nhắn lại có thể
+      -- Tin page_external sau một tin tự động bị bỏ vì không rõ đã gửi (auto_dropped, auto_unknown) mà khách chưa nhắn lại có thể
       -- là echo hỏi bù của chính tin tự động (không mã CRM, không mid để ghép): không coi là tin người thật (Task 497).
       AND NOT (m.origin = 'page_external' AND EXISTS (
           SELECT 1
@@ -108,7 +108,7 @@ JOIN LATERAL (
             AND a.direction = 'out'
             AND a.origin = 'automation'
             AND a.send_status = 'discarded'
-            AND a.fail_reason = 'auto_dropped'
+            AND a.fail_reason IN ('auto_dropped', 'auto_unknown')
             AND a.sent_at > c.last_customer_message_at
             AND a.sent_at <= m.sent_at))
     ORDER BY m.sent_at DESC, m.id DESC

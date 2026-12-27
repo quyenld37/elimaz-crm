@@ -185,12 +185,79 @@ func TestSendPolicy(t *testing.T) {
 		{"chỉ xem", channel.ConversationState{Purpose: channel.PurposeMessage, LastCustomerMessageAt: &recent, ReadOnly: true}, false},
 		{"trả lời comment", channel.ConversationState{Purpose: channel.PurposeCommentReply}, true},
 		{"comment đã xóa", channel.ConversationState{Purpose: channel.PurposeCommentReply, CommentRemoved: true}, false},
-		{"nhắn riêng chưa có", channel.ConversationState{Purpose: channel.PurposePrivateReply}, false},
 	} {
 		p := a.SendPolicy(c.st, now)
 		if p.Allowed != c.ok || (!c.ok && p.Reason == "") {
 			t.Errorf("%s: %+v; muốn cho = %v (từ chối phải có Reason)", c.name, p, c.ok)
 		}
+	}
+}
+
+// Nhắn riêng: một lần, trong 7 ngày từ lúc comment, chỉ page Facebook, Instagram.
+func TestSendPolicy_PrivateReply(t *testing.T) {
+	a := pancake.New(pancake.Options{})
+	if !a.Features().PrivateReply {
+		t.Error("Features thiếu PrivateReply")
+	}
+	now := time.Date(2026, 12, 27, 10, 0, 0, 0, time.UTC)
+	ok, late := now.Add(-(6*24+23)*time.Hour), now.Add(-7*24*time.Hour-time.Minute)
+	for _, c := range []struct {
+		name string
+		st   channel.ConversationState
+		want channel.DenyReason
+	}{
+		{"6 ngày 23 giờ", channel.ConversationState{Platform: channel.PlatformFacebook, CommentCreatedAt: &ok}, ""},
+		{"Instagram", channel.ConversationState{Platform: channel.PlatformInstagram, CommentCreatedAt: &ok}, ""},
+		{"7 ngày 1 phút", channel.ConversationState{Platform: channel.PlatformFacebook, CommentCreatedAt: &late}, channel.DenyPrivateReplyExpired},
+		{"đã nhắn", channel.ConversationState{Platform: channel.PlatformFacebook, CommentCreatedAt: &ok, PrivateReplyUsed: true}, channel.DenyPrivateReplyUsed},
+		{"đã xóa", channel.ConversationState{Platform: channel.PlatformFacebook, CommentCreatedAt: &ok, CommentRemoved: true}, channel.DenyCommentRemoved},
+		{"chỉ xem", channel.ConversationState{Platform: channel.PlatformFacebook, CommentCreatedAt: &ok, ReadOnly: true}, channel.DenyReadOnly},
+		{"Zalo", channel.ConversationState{Platform: channel.PlatformZalo, CommentCreatedAt: &ok}, channel.DenyNoPermission},
+		{"không rõ nền tảng", channel.ConversationState{CommentCreatedAt: &ok}, channel.DenyNoPermission},
+	} {
+		c.st.Purpose = channel.PurposePrivateReply
+		p := a.SendPolicy(c.st, now)
+		if p.Allowed != (c.want == "") || p.Reason != c.want {
+			t.Errorf("%s: %+v; muốn %q", c.name, p, c.want)
+		}
+		if p.Allowed && (p.Mode != channel.SendPrivateReply || p.Until == nil || !p.Until.Equal(ok.Add(7*24*time.Hour))) {
+			t.Errorf("%s: cách gửi, hạn = %+v", c.name, p)
+		}
+	}
+}
+
+// Thân gửi đúng như lần gọi thật 27/12/2026; trả lời chỉ có mã tin, không có người nhận.
+func TestSend_PrivateReplyBody(t *testing.T) {
+	f, a := newFake(t)
+	acc, cred := target()
+	cmd := channel.OutboundCommand{
+		Purpose: channel.PurposePrivateReply, CommentID: page + "_99|99_7", PostID: page + "_99", CommenterID: psid, Text: "dạ còn ạ",
+		Mode: channel.SendPrivateReply,
+	}
+	out, err := a.Send(t.Context(), acc, cred, cmd)
+	if err != nil || out.Status != channel.OutcomeSent || out.ExternalID != "m_sent" || out.RecipientID != "" {
+		t.Fatalf("nhắn riêng: %+v, %v", out, err)
+	}
+	want := `{"action":"private_replies","message":"dạ còn ạ","message_id":"99_7","post_id":"` + page + `_99","from_id":"` + psid + `"}`
+	if f.bodies[0] != want {
+		t.Errorf("thân gửi = %s; muốn %s", f.bodies[0], want)
+	}
+	for name, change := range map[string]func(*channel.OutboundCommand){
+		"thiếu bài":     func(c *channel.OutboundCommand) { c.PostID = "" },
+		"thiếu người":   func(c *channel.OutboundCommand) { c.CommenterID = "" },
+		"thiếu comment": func(c *channel.OutboundCommand) { c.CommentID = "" },
+		"không chữ":     func(c *channel.OutboundCommand) { c.Text = "" },
+		"kèm ảnh":       func(c *channel.OutboundCommand) { c.ImageURL = "https://a/b.jpg" },
+		"kèm tệp":       func(c *channel.OutboundCommand) { c.ContentID = "content-1" },
+	} {
+		bad := cmd
+		change(&bad)
+		if out, err := a.Send(t.Context(), acc, cred, bad); err != nil || out.Status != channel.OutcomeRejected {
+			t.Errorf("%s: %+v, %v; muốn rejected", name, out, err)
+		}
+	}
+	if len(f.bodies) != 1 {
+		t.Errorf("gọi Pancake %d lần, muốn 1", len(f.bodies))
 	}
 }
 
