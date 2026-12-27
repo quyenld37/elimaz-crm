@@ -26,7 +26,8 @@ SET verified_at = NULL, verified_by = NULL, approve_note = '', updated_at = @now
 WHERE affiliate_id = @affiliate_id AND verified_at IS NOT NULL;
 
 -- name: PaidCommissionOfOrder :one
--- Hoa hồng đã chi còn lại của đơn (đã trừ phần thu hồi), cộng mọi CTV.
-SELECT coalesce(sum(amount - reversed_amount), 0)::bigint AS amount
+-- Hoa hồng đã chi còn lại của đơn (đã trừ phần thu hồi), cộng hoa hồng đã chi của các đơn origins mà đơn này thay thế
+-- (không trừ phần thu hồi: phần đó chuyển sang đơn thay thế); cộng mọi CTV.
+SELECT coalesce(sum(CASE WHEN order_id = @order_id::uuid THEN amount - reversed_amount ELSE amount END), 0)::bigint AS amount
 FROM affiliate.commissions
-WHERE order_id = @order_id AND status = 'paid';
+WHERE (order_id = @order_id::uuid OR order_id = ANY (@origins::uuid[])) AND status = 'paid';

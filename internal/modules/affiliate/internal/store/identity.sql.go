@@ -25,14 +25,20 @@ func (q *Queries) LockIdentity(ctx context.Context) error {
 }
 
 const paidCommissionOfOrder = `-- name: PaidCommissionOfOrder :one
-SELECT coalesce(sum(amount - reversed_amount), 0)::bigint AS amount
+SELECT coalesce(sum(CASE WHEN order_id = $1::uuid THEN amount - reversed_amount ELSE amount END), 0)::bigint AS amount
 FROM affiliate.commissions
-WHERE order_id = $1 AND status = 'paid'
+WHERE (order_id = $1::uuid OR order_id = ANY ($2::uuid[])) AND status = 'paid'
 `
 
-// Hoa hồng đã chi còn lại của đơn (đã trừ phần thu hồi), cộng mọi CTV.
-func (q *Queries) PaidCommissionOfOrder(ctx context.Context, orderID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, paidCommissionOfOrder, orderID)
+type PaidCommissionOfOrderParams struct {
+	OrderID uuid.UUID
+	Origins []uuid.UUID
+}
+
+// Hoa hồng đã chi còn lại của đơn (đã trừ phần thu hồi), cộng hoa hồng đã chi của các đơn origins mà đơn này thay thế
+// (không trừ phần thu hồi: phần đó chuyển sang đơn thay thế); cộng mọi CTV.
+func (q *Queries) PaidCommissionOfOrder(ctx context.Context, arg PaidCommissionOfOrderParams) (int64, error) {
+	row := q.db.QueryRow(ctx, paidCommissionOfOrder, arg.OrderID, arg.Origins)
 	var amount int64
 	err := row.Scan(&amount)
 	return amount, err

@@ -69,10 +69,16 @@ func ExchangeRefundDue(refund, replacementTotal int64) int64 {
 	return refunds.SurplusAtCreate(refund, replacementTotal)
 }
 
-// ExchangeOriginalOrder trả đơn gốc của đơn thay thế orderID (đơn khách trả món cũ). Chỉ gọi với đơn đổi: đơn không có phiếu
-// đổi là lỗi.
-func ExchangeOriginalOrder(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (uuid.UUID, error) {
-	return refunds.OriginalOrder(ctx, tx, orderID) //nolint:wrapcheck // refunds đã bọc
+// ExchangeRefundOwed là khoản shop phải hoàn của phiếu đổi đã tạo đơn thay thế orderID, theo tình trạng đơn đó lúc này; đơn
+// thường hay kho chưa nhận phiếu → 0. So trước và sau một lần hủy, sửa, nhận hàng (trong cùng tx) để biết lần đó có làm
+// phát sinh khoản hoàn không.
+func ExchangeRefundOwed(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID) (int64, error) {
+	return refunds.Owed(ctx, tx, sellerID, orderID) //nolint:wrapcheck // refunds đã bọc
+}
+
+// ExchangeOrigins trả các đơn mà orderID thay thế, gần nhất trước (đổi nhiều lần thì cả chuỗi); đơn thường → rỗng.
+func ExchangeOrigins(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) ([]uuid.UUID, error) {
+	return refunds.Origins(ctx, tx, orderID) //nolint:wrapcheck // refunds đã bọc
 }
 
 // RecordExchangeCreditSkip ghi dấu "gửi không cấn trừ có chủ ý" (Task 614) khi nhân viên gửi hãng đơn đổi orderID với

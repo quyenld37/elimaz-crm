@@ -208,15 +208,6 @@ func CreditPending(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (bool, err
 	return st.pending, err
 }
 
-// OriginalOrder trả đơn gốc của phiếu đổi đã tạo đơn thay thế orderID. Không ghi, không khóa gì.
-func OriginalOrder(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (uuid.UUID, error) {
-	r, err := store.New(tx).ExchangeReturnOfReplacement(ctx, orderID)
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("đọc phiếu đổi của đơn thay thế: %w", err)
-	}
-	return r.OrderID, nil
-}
-
 // RecordSkip ghi dấu "gửi không cấn trừ có chủ ý" (Task 614) cho vận đơn shipmentID của đơn orderID, người gửi actorID,
 // trong tx của bên gửi hãng (sau Ship: vận đơn đã gắn, đơn đã khóa). Chỉ ghi khi đơn còn phải cấn trừ (luật của
 // CreditPending) và shipmentID là vận đơn hiện hành; trả true khi dấu có (vừa ghi hay đã có). Ghi lại không thêm dòng.

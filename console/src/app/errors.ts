@@ -299,7 +299,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   policy_incomplete: "Thiếu điều kiện để mở chương trình (quy tắc mặc định, điều khoản, kỳ thử, thuế)",
   profile_unverified: "Hồ sơ nhận tiền của CTV vừa đổi, chưa duyệt lại: duyệt hồ sơ rồi làm tiếp",
   duplicate_identity: "CCCD này đã dùng ở hồ sơ CTV khác",
-  affiliate_commission_paid: "Đơn này đã trả hoa hồng cho CTV. Chỉ Chủ shop lập được phiếu hoàn tiền",
+  affiliate_commission_paid: "Đơn này đã trả hoa hồng cho CTV. Việc này làm shop phải hoàn tiền, chỉ Chủ shop làm được",
   default_rule_needed: "Chương trình đang chạy cần quy tắc mặc định: tạo bản mới và duyệt thay vì ngừng",
 };
 

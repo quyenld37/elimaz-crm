@@ -109,11 +109,7 @@ func skipExchangeCredit(ctx context.Context, tx pgx.Tx, u identity.AuthUser, v f
 	if !skipped {
 		return nil
 	}
-	orig, err := cash.ExchangeOriginalOrder(ctx, tx, v.OrderID)
-	if err != nil {
-		return err //nolint:wrapcheck // cash đã bọc
-	}
-	return ownerIfCommissionPaid(ctx, tx, u, orig)
+	return ownerIfCommissionPaid(ctx, tx, u, v.OrderID)
 }
 
 // exchangeCreditReady: đơn orderID không phải đơn đổi còn phải cấn trừ; còn → cash.ErrExchangeCreditPending.

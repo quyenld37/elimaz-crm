@@ -262,9 +262,9 @@ func (UnimplementedHandler) CancelAffiliatePayoutRun(ctx context.Context, req *A
 
 // CancelOrder implements cancelOrder operation.
 //
-// Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
-// PQ-1).
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/cancel
 func (UnimplementedHandler) CancelOrder(ctx context.Context, req *CancelOrderRequest, params CancelOrderParams) (r CancelOrderRes, _ error) {
@@ -1255,7 +1255,9 @@ func (UnimplementedHandler) DeleteFlashSale(ctx context.Context, params DeleteFl
 // Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
 // mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
 // mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
-// order_not_deletable. Sai version → 409 version_conflict.
+// order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi
+// đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ
+// Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/delete
 func (UnimplementedHandler) DeleteOrder(ctx context.Context, req *SoftDeleteRequest, params DeleteOrderParams) (r DeleteOrderRes, _ error) {
@@ -3772,7 +3774,9 @@ func (UnimplementedHandler) PutViewLimits(ctx context.Context, req *ViewLimits, 
 
 // ReceiveReturn implements receiveReturn operation.
 //
-// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
+// Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món
+// trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận
+// được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/returns/{returnId}/receive
 func (UnimplementedHandler) ReceiveReturn(ctx context.Context, req *ReceiveReturnRequest, params ReceiveReturnParams) (r ReceiveReturnRes, _ error) {
@@ -4110,7 +4114,9 @@ func (UnimplementedHandler) ResolveAddressChange(ctx context.Context, req *Resol
 // cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
 // (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
 // đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
-// không đổi gì (PQ-1).
+// không đổi gì (PQ-1). Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi
+// hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người
+// khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 func (UnimplementedHandler) ResolveOrderDuplicate(ctx context.Context, req *ResolveOrderDuplicateRequest, params ResolveOrderDuplicateParams) (r ResolveOrderDuplicateRes, _ error) {
@@ -4928,11 +4934,9 @@ func (UnimplementedHandler) UpdateMyAccount(ctx context.Context, req *UpdateMyAc
 
 // UpdateOrder implements updateOrder operation.
 //
-// Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
-// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
-// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
-// 403 forbidden.
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // PATCH /api/v1/orders/{id}
 func (UnimplementedHandler) UpdateOrder(ctx context.Context, req *UpdateOrderRequest, params UpdateOrderParams) (r UpdateOrderRes, _ error) {

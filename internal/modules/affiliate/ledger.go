@@ -174,9 +174,10 @@ func ReasonCode(r LedgerRow) string {
 }
 
 // CheckCommissionPaid trả *CommissionPaidError khi đơn orderID còn hoa hồng đã chi cho CTV; chưa chi, hay đã thu hồi hết
-// → nil. Lập phiếu hoàn tiền cho đơn đó làm CTV nợ shop.
-func CheckCommissionPaid(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) error {
-	n, err := store.New(tx).PaidCommissionOfOrder(ctx, orderID)
+// → nil. Lập phiếu hoàn tiền cho đơn đó làm CTV nợ shop. origins là các đơn mà orderID thay thế (đổi hàng): hoa hồng đã chi
+// của chúng tính cả phần sổ đã thu hồi, vì phần đó chỉ được bù khi đơn thay thế còn.
+func CheckCommissionPaid(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, origins ...uuid.UUID) error {
+	n, err := store.New(tx).PaidCommissionOfOrder(ctx, store.PaidCommissionOfOrderParams{OrderID: orderID, Origins: origins})
 	if err != nil {
 		return fmt.Errorf("đọc hoa hồng đã chi của đơn: %w", err)
 	}
