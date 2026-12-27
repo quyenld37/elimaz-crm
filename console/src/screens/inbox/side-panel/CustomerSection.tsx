@@ -31,6 +31,7 @@ import {
   formatCount,
   formatDate,
 } from "../../../shared/khung";
+import { isMasked } from "../../../shared/phone";
 import type { CustomerCard } from "../pendingApi";
 import { idem, refreshConversation } from "../conversation/messageWrites";
 import { CallDialog } from "./CallDialog";
@@ -83,7 +84,7 @@ export function CustomerSection({
     refreshConversation(qc, conversationId);
   };
   const last = calls.data?.items[0];
-  const phone = secret?.phones[0];
+  const phone = secret?.phones.find((p) => !isMasked(p));
   const newLead = detail.conversation.newLead === true;
 
   return (
@@ -137,31 +138,38 @@ export function CustomerSection({
         )}
         {secret !== null && (
           <>
-            {secret.phones.map((p) => (
-              <div key={p} className="flex items-center gap-1">
-                <Button asChild variant="link" className="h-auto px-0 text-primary-strong tabular-nums max-md:h-11">
-                  <a href={`tel:${cleanPhone(p)}`}>
-                    <Phone /> {displayPhone(p)}
-                  </a>
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="max-md:size-11"
-                  aria-label={`Sao chép số ${displayPhone(p)}`}
-                  onClick={() => {
-                    navigator.clipboard.writeText(p).then(
-                      () => toast.success("Đã sao chép số điện thoại"),
-                      () => {
-                        failToast("Chưa sao chép được", "Trình duyệt không cho sao chép");
-                      },
-                    );
-                  }}
-                >
-                  <Copy />
-                </Button>
-              </div>
-            ))}
+            {secret.phones.map((p) =>
+              // Số đang che: không gọi, không sao chép được.
+              isMasked(p) ? (
+                <p key={p} className="text-sm tabular-nums">
+                  {displayPhone(p)}
+                </p>
+              ) : (
+                <div key={p} className="flex items-center gap-1">
+                  <Button asChild variant="link" className="h-auto px-0 text-primary-strong tabular-nums max-md:h-11">
+                    <a href={`tel:${cleanPhone(p)}`}>
+                      <Phone /> {displayPhone(p)}
+                    </a>
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="max-md:size-11"
+                    aria-label={`Sao chép số ${displayPhone(p)}`}
+                    onClick={() => {
+                      navigator.clipboard.writeText(p).then(
+                        () => toast.success("Đã sao chép số điện thoại"),
+                        () => {
+                          failToast("Chưa sao chép được", "Trình duyệt không cho sao chép");
+                        },
+                      );
+                    }}
+                  >
+                    <Copy />
+                  </Button>
+                </div>
+              ),
+            )}
             {secret.phones.length === 0 && (
               <AddPhone customerId={info.rootId} conversationId={conversationId} canWrite={canWrite} />
             )}

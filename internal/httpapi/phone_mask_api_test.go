@@ -133,21 +133,22 @@ func (e *orderViewEnv) seedPhoneCustomers() [2]string {
 }
 
 // Mọi route đọc của nhân viên có trường SĐT (theo hợp đồng): người đủ quyền thấy đủ số, người thiếu quyền chỉ thấy 4 số
-// cuối. Route mới có trường SĐT mà chưa có dữ liệu thử ở phoneSeed thì đỏ. Route đọc còn lại, gọi bằng đối tượng có
+// cuối, đều phải trả 200. Route mới có trường SĐT mà không có ở phoneSeed hay phoneUnseeded thì đỏ. Route đọc còn lại, gọi bằng đối tượng có
 // thật, không được có số nào trong thân, dù tên trường là gì.
 func TestPhoneMask_EveryReadRoute(t *testing.T) {
 	t.Parallel()
 	e := newPhoneEnv(t)
 	reads, ids := e.phoneSeed()
-	contract, exempt := readOrderContract(t), phoneExempt()
+	contract, exempt, unseeded := readOrderContract(t), phoneExempt(), phoneUnseeded()
 	for _, rt := range Routes {
 		if rt.Auth != authAccess || rt.Method != http.MethodGet || exempt[rt.OperationID] != "" {
 			continue
 		}
 		read, seeded := reads[rt.OperationID]
 		delete(reads, rt.OperationID)
-		if contract.returnsPhone(t, rt) != seeded {
-			t.Errorf("%s: hợp đồng trả SĐT %v, có dữ liệu thử %v", rt.OperationID, !seeded, seeded)
+		returns, reason := contract.returnsPhone(t, rt), unseeded[rt.OperationID]
+		if returns != (seeded || reason != "") || (seeded && reason != "") {
+			t.Errorf("%s: hợp đồng trả SĐT %v, có dữ liệu thử %v, lý do không thử %q", rt.OperationID, returns, seeded, reason)
 			continue
 		}
 		if !seeded {
@@ -156,6 +157,9 @@ func TestPhoneMask_EveryReadRoute(t *testing.T) {
 			rec := e.as(phoneBlind, http.MethodGet, path, "")
 			if body := rec.Body.String(); rec.Code == http.StatusTooManyRequests || strings.Contains(body, "901234567") || strings.Contains(body, chatPhone) {
 				t.Errorf("%s: HTTP %d, thân có SĐT đủ số: %s", rt.OperationID, rec.Code, body)
+			}
+			if rec.Code != http.StatusOK {
+				t.Logf("%s: chưa soi được thân thành công, HTTP %d", rt.OperationID, rec.Code)
 			}
 			continue
 		}

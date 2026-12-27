@@ -304,3 +304,42 @@ func btoi(b bool) int {
 	}
 	return 0
 }
+
+// phoneUnseeded là các route có trường SĐT mà TestPhoneMask_EveryReadRoute không gọi, kèm lý do. Lệnh ghi đi qua cùng
+// phoneGate với route đọc nên chỉ khai ở đây.
+func phoneUnseeded() map[string]string {
+	out := map[string]string{}
+	for reason, ops := range map[string][]string{
+		"lệnh ghi, trả đơn như getOrder":                      {"createOrder", "updateOrder", "approveOrderDiscount", "cancelOrder", "confirmOrder", "setOrderPending", "reopenOrder"},
+		"lệnh ghi, trả khách như getCustomer":                 {"createCustomer", "updateCustomer", "addCustomerAddress", "deleteCustomerAddress", "updateCustomerAddress", "addCustomerIdentity", "removeCustomerIdentity", "restoreCustomer", "removeCustomerTag", "addCustomerTag"},
+		"lệnh ghi, trả phiếu hoàn như getReturn":              {"createReturn", "cancelReturn", "closeReturn", "receiveReturn"},
+		"lệnh ghi, trả mã giảm giá như getCoupon":             {"createCoupon", "updateCoupon"},
+		"lệnh ghi, trả góp ý như listFeedback":                {"updateFeedback"},
+		"lệnh ghi, trả cặp đơn trùng như listOrderDuplicates": {"resolveOrderDuplicate"},
+	} {
+		for _, op := range ops {
+			out[op] = reason
+		}
+	}
+	return out
+}
+
+// Danh sách phoneUnseeded khớp hợp đồng: thiếu lệnh ghi nào trả SĐT, hay thừa route nào không trả, đều đỏ.
+func TestPhoneUnseeded_MatchesContract(t *testing.T) {
+	t.Parallel()
+	contract, exempt, left := readOrderContract(t), phoneExempt(), phoneUnseeded()
+	for _, rt := range Routes {
+		if rt.Auth != authAccess || exempt[rt.OperationID] != "" {
+			continue
+		}
+		listed := left[rt.OperationID] != ""
+		delete(left, rt.OperationID)
+		returns := contract.returnsPhone(t, rt)
+		if listed && !returns || returns && !listed && rt.Method != http.MethodGet {
+			t.Errorf("%s: hợp đồng trả SĐT %v, có trong phoneUnseeded %v", rt.OperationID, returns, listed)
+		}
+	}
+	for op := range left {
+		t.Errorf("phoneUnseeded có %s mà không có route nhân viên đó", op)
+	}
+}
