@@ -31,6 +31,9 @@ func TestTrack(t *testing.T) {
 		{Key: "spx:" + tr + ":2001:2025-11-30T01:00:00Z", RawStatus: "2001", Canonical: fulfillment.CanonInTransit, SubStatus: "Status 2001", OccurredAt: t1.UTC()},
 		{Key: "spx:" + tr + ":3001:2025-11-30T02:00:00Z", RawStatus: "3001", Canonical: fulfillment.CanonUnknown, SubStatus: "Status 3001", OccurredAt: t2.UTC()},
 	}
+	if want := (fulfillment.SortCodes{Sort: "104125", Return: "Test RR pickup"}); got.Sort != want {
+		t.Errorf("mã chia của 1.3 = %+v, muốn %+v", got.Sort, want)
+	}
 	if got.TrackingCode != tr || len(got.Events) != len(want) {
 		t.Fatalf("Track = %+v", got)
 	}

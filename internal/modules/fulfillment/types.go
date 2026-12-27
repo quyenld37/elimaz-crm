@@ -124,6 +124,7 @@ type Tracking struct {
 	Events                  []CarrierEvent
 	CODCollected, FeeActual *int64
 	ReturnFeeActual         *int64
+	Sort                    SortCodes
 }
 
 // CancelResult là kết quả hủy ở hãng.

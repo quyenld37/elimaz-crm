@@ -739,6 +739,9 @@ import type {
   GetWebsiteData,
   GetWebsiteErrors,
   GetWebsiteResponses,
+  GetWebsiteSettingsData,
+  GetWebsiteSettingsErrors,
+  GetWebsiteSettingsResponses,
   GoLivePageData,
   GoLivePageErrors,
   GoLivePageResponses,
@@ -1227,6 +1230,9 @@ import type {
   RequestAddressFeeEstimateData,
   RequestAddressFeeEstimateErrors,
   RequestAddressFeeEstimateResponses,
+  RequestDraftShippingQuotesData,
+  RequestDraftShippingQuotesErrors,
+  RequestDraftShippingQuotesResponses,
   RequestShipmentReturnData,
   RequestShipmentReturnErrors,
   RequestShipmentReturnResponses,
@@ -1317,6 +1323,9 @@ import type {
   SaveWebCarrierSettingsData,
   SaveWebCarrierSettingsErrors,
   SaveWebCarrierSettingsResponses,
+  SaveWebsiteSettingsData,
+  SaveWebsiteSettingsErrors,
+  SaveWebsiteSettingsResponses,
   ScheduleFlashSaleData,
   ScheduleFlashSaleErrors,
   ScheduleFlashSaleResponses,
@@ -1684,6 +1693,9 @@ import type {
   WebShippingQuoteData,
   WebShippingQuoteErrors,
   WebShippingQuoteResponses,
+  WebSiteData,
+  WebSiteErrors,
+  WebSiteResponses,
   WebSold30dData,
   WebSold30dErrors,
   WebSold30dResponses,
@@ -2124,6 +2136,32 @@ export const getWebsite = <ThrowOnError extends boolean = false>(
   (options.client ?? client).get<GetWebsiteResponses, GetWebsiteErrors, ThrowOnError>({
     url: "/api/v1/websites/{id}",
     ...options,
+  });
+
+/**
+ * Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi ô trống, version 0
+ */
+export const getWebsiteSettings = <ThrowOnError extends boolean = false>(
+  options: Options<GetWebsiteSettingsData, ThrowOnError>,
+): RequestResult<GetWebsiteSettingsResponses, GetWebsiteSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetWebsiteSettingsResponses, GetWebsiteSettingsErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}/settings",
+    ...options,
+  });
+
+/**
+ * Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField
+ */
+export const saveWebsiteSettings = <ThrowOnError extends boolean = false>(
+  options: Options<SaveWebsiteSettingsData, ThrowOnError>,
+): RequestResult<SaveWebsiteSettingsResponses, SaveWebsiteSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<SaveWebsiteSettingsResponses, SaveWebsiteSettingsErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}/settings",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**
@@ -5291,6 +5329,23 @@ export const requestShippingQuotes = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Báo phí các hãng cho đơn đang nhập, chưa lưu; hỏi hãng ngay trong yêu cầu, không ghi gì (Đơn hàng PR 11)
+ *
+ * Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí 0.
+ */
+export const requestDraftShippingQuotes = <ThrowOnError extends boolean = false>(
+  options: Options<RequestDraftShippingQuotesData, ThrowOnError>,
+): RequestResult<RequestDraftShippingQuotesResponses, RequestDraftShippingQuotesErrors, ThrowOnError> =>
+  (options.client ?? client).post<RequestDraftShippingQuotesResponses, RequestDraftShippingQuotesErrors, ThrowOnError>({
+    url: "/api/v1/shipping-quotes",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
  * Tài khoản hãng gửi được cho đơn (active, cùng người bán và kho của đơn; api có adapter, nhập tay, tự giao); chỉ id, tên, hãng, chế độ, trạng thái (Task 449)
  *
  * Quyền fulfillment.ship ở kho của đơn (thiếu → 403); đơn lạ → 404. Không bao giờ có khóa API, địa chỉ lấy hàng, cấu hình hay webhookUrl.
@@ -6307,6 +6362,21 @@ export const webCampaign = <ThrowOnError extends boolean = false>(
 ): RequestResult<WebCampaignResponses, WebCampaignErrors, ThrowOnError> =>
   (options.client ?? client).get<WebCampaignResponses, WebCampaignErrors, ThrowOnError>({
     url: "/api/v1/web/campaigns/{linkKey}",
+    ...options,
+  });
+
+/**
+ * Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag
+ *
+ * WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả lời. Bộ đệm 60 s, làm mới sớm
+ * hơn theo sự kiện platform.website_settings.changed.
+ *
+ */
+export const webSite = <ThrowOnError extends boolean = false>(
+  options?: Options<WebSiteData, ThrowOnError>,
+): RequestResult<WebSiteResponses, WebSiteErrors, ThrowOnError> =>
+  (options?.client ?? client).get<WebSiteResponses, WebSiteErrors, ThrowOnError>({
+    url: "/api/v1/web/site",
     ...options,
   });
 

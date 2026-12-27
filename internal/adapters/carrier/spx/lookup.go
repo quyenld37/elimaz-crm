@@ -1,6 +1,7 @@
 package spx
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -25,6 +26,7 @@ type searchOrder struct {
 	TrackingNo  string        `json:"tracking_no"`
 	StatusCode  string        `json:"status_code"`
 	Routes      []searchRoute `json:"routes"`
+	SortInfo    sortCodes     `json:"sort_code_info"`
 	Fulfillment struct {
 		Partial json.Number `json:"allow_partial_delivery"`
 	} `json:"fulfillment_info"`
@@ -32,6 +34,38 @@ type searchOrder struct {
 		Items     []itemQty `json:"item_list"`
 		Delivered []itemQty `json:"delivered_item_list"`
 	} `json:"parcel_info"`
+}
+
+// sortCodes là mã chia SPX in trên nhãn (đối chiếu nhãn và 1.3 thật, docs/carriers/spx.md): ô lớn bên trái, ô bên phải,
+// ô dưới mã QR.
+type sortCodes struct {
+	First  sortCode `json:"r_first_sort_code"`
+	Third  sortCode `json:"r_third_sort_code"`
+	Return sortCode `json:"return_first_sort_code"`
+}
+
+// sortCode nhận cả chuỗi lẫn số, dạng khác coi như không có: mã chỉ để in, không được làm hỏng việc đọc phản hồi tạo đơn.
+type sortCode string
+
+func (c *sortCode) UnmarshalJSON(b []byte) error {
+	var s string
+	var n json.Number
+	switch {
+	case json.Unmarshal(b, &s) == nil:
+		*c = sortCode(s)
+	case json.Unmarshal(b, &n) == nil:
+		*c = sortCode(n)
+	default:
+		*c = ""
+	}
+	return nil
+}
+
+// or lấy từng mã của c, mã nào trống thì lấy ở b.
+func (c sortCodes) or(b sortCodes) fulfillment.SortCodes {
+	return fulfillment.SortCodes{
+		Sort: string(cmp.Or(c.First, b.First)), Zone: string(cmp.Or(c.Third, b.Third)), Return: string(cmp.Or(c.Return, b.Return)),
+	}
 }
 
 // itemQty là số lượng của một món trong item_list, delivered_item_list (1.3).

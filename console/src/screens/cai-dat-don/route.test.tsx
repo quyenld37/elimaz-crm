@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // Màn Cài đặt đơn tự đăng ký đúng đường, quyền, chỗ trên menu; đọc lại lỗi thì giữ nguyên màn.
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { canSee } from "../../app/nav";
 import { routeRows } from "../../app/routeTestkit";
-import { meReply, renderScreens, reply } from "../../app/screenTestkit";
+import { emptyWrites, meReply, renderScreens, reply, stubApi } from "../../app/screenTestkit";
 import { screens } from "./route";
 
 afterEach(() => {
@@ -61,4 +61,66 @@ it("đọc lại bị 429 (kể cả /me): bảng phí và popup đang mở gi�
   expect(screen.getByDisplayValue("Đang gõ")).toBeTruthy();
   expect(screen.getAllByText("Đồng giá").length).toBeGreaterThan(0);
   expect(screen.queryByText(/Chưa tải được/u)).toBeNull();
+});
+
+// Khối Địa giới SPX.
+const READ = "fulfillment.carrier_accounts.read";
+const MANAGE = "fulfillment.carrier_accounts.manage";
+const ward = (n: number) => ({ level: "ward", ourCode: String(n), name: `Xã Số ${String(n)}` });
+
+function setup(perms: string[], count: number, status = "active") {
+  const fake = stubApi(
+    { ...emptyWrites(), count },
+    (f, path, q) => {
+      if (path === "/api/v1/me") return meReply(perms.map(grant));
+      if (path === "/api/v1/inventory/warehouses") return reply([]);
+      if (path === "/api/v1/carrier-locations/unmapped") {
+        expect(q.get("carrier")).toBe("spx");
+        const items = Array.from({ length: Math.min(f.count, 100) }, (_, i) => ward(i + 1));
+        return reply(f.count > 100 ? { items, nextCursor: "ward:100" } : { items });
+      }
+      const account = { id: "tk1", name: "SPX chính", carrierKey: "spx", mode: "api", status, warehouseId: "k1" };
+      return reply({ items: [{ ...account, hasCredentials: true, isDefaultForWarehouse: true, version: 1 }] });
+    },
+    (f) => {
+      f.count = 0;
+      return reply({ jobId: "v1" }, 202);
+    },
+  );
+  renderScreens(screens, "/cai-dat/don");
+  return fake;
+}
+
+it("bấm Đồng bộ địa giới: gửi đúng tài khoản, đọc lại thấy đã khớp hết", async () => {
+  const fake = setup([READ, MANAGE], 150);
+  expect(await screen.findByText(/Còn hơn 100 tỉnh, phường xã chưa khớp/u)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Đồng bộ địa giới" }));
+  expect(await screen.findByText("Mọi tỉnh, phường xã đã khớp với SPX.")).toBeTruthy();
+  expect(fake.writes.map((w) => w.path)).toEqual(["/api/v1/carrier-accounts/tk1/locations/sync"]);
+  expect(fake.writes[0]?.key).toBeTruthy();
+});
+
+it("chỉ có quyền xem: thấy nơi chưa khớp, không có nút", async () => {
+  setup([READ], 2);
+  expect(await screen.findByText(/Còn 2 tỉnh, phường xã chưa khớp.*Xã Số 1, Xã Số 2/u)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Đồng bộ địa giới" })).toBeNull();
+});
+
+it("máy chủ từ chối: báo lỗi, nút bấm lại được", async () => {
+  const fake = setup([READ, MANAGE], 2);
+  fake.replies.push({ status: 409, body: { error: "carrier_account_unavailable", request_id: "t" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Đồng bộ địa giới" }));
+  await waitFor(() => {
+    expect(fake.writes).toHaveLength(1);
+  });
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Đồng bộ địa giới" }).hasAttribute("disabled")).toBe(false);
+  });
+  expect(screen.getByText(/Còn 2 tỉnh/u)).toBeTruthy();
+});
+
+it("chưa có tài khoản đang nối: không hiện khối", async () => {
+  setup([READ, MANAGE], 2, "paused");
+  expect(await screen.findByText("SPX chính")).toBeTruthy();
+  expect(screen.queryByText("Địa giới SPX")).toBeNull();
 });

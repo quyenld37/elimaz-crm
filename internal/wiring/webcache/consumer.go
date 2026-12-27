@@ -19,6 +19,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/realtime"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 const (
@@ -59,7 +60,7 @@ func (c *Consumer) Topics() []string {
 		catalog.TopicProductUpdated, catalog.TopicPriceChanged, inventory.TopicStockChanged,
 		topicFlashOpened, topicFlashClosed, topicFlashChanged, string(topicOrderCancelled), fulfillment.TopicWebCarrierSettingsChanged,
 		promotion.TopicWebCampaignChanged, order.TopicWebIntakeChanged, content.TopicBannersChanged,
-		content.TopicLooksChanged,
+		content.TopicLooksChanged, websites.TopicSettingsChanged,
 	}
 }
 
@@ -149,6 +150,8 @@ func entitiesOf(e events.StoredEvent) ([]realtime.Entity, error) {
 	case content.TopicLooksChanged:
 		// Bộ phối (SpaceLooks, vài khóa mỗi website: làm mới cả vùng của shop; Task 454).
 		return []realtime.Entity{{Type: EntityHomeLooks, ID: e.AggregateID}}, nil
+	case websites.TopicSettingsChanged:
+		return []realtime.Entity{{Type: EntityWebsiteSettings, ID: e.AggregateID}}, nil
 	}
 	// Chủ đề khác (order.cancelled đi flashItemOfCancelled): không nghe.
 	return nil, nil

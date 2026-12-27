@@ -22272,6 +22272,91 @@ func (s *Server) handleGetWebsiteRequest(args [1]string, argsEscaped bool, w htt
 	}
 }
 
+// handleGetWebsiteSettingsRequest handles getWebsiteSettings operation.
+//
+// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+// ô trống, version 0.
+//
+// GET /api/v1/websites/{id}/settings
+func (s *Server) handleGetWebsiteSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebsiteSettingsOperation,
+			ID:   "getWebsiteSettings",
+		}
+	)
+	params, err := decodeGetWebsiteSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetWebsiteSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetWebsiteSettingsOperation,
+			OperationSummary: "Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi ô trống, version 0",
+			OperationID:      "getWebsiteSettings",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetWebsiteSettingsParams
+			Response = GetWebsiteSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetWebsiteSettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetWebsiteSettings(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetWebsiteSettings(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetWebsiteSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGoLivePageRequest handles goLivePage operation.
 //
 // Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -37518,6 +37603,93 @@ func (s *Server) handleRequestAddressFeeEstimateRequest(args [1]string, argsEsca
 	}
 }
 
+// handleRequestDraftShippingQuotesRequest handles requestDraftShippingQuotes operation.
+//
+// Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như
+// listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi
+// được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí
+// 0.
+//
+// POST /api/v1/shipping-quotes
+func (s *Server) handleRequestDraftShippingQuotesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RequestDraftShippingQuotesOperation,
+			ID:   "requestDraftShippingQuotes",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeRequestDraftShippingQuotesRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response RequestDraftShippingQuotesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RequestDraftShippingQuotesOperation,
+			OperationSummary: "Báo phí các hãng cho đơn đang nhập, chưa lưu; hỏi hãng ngay trong yêu cầu, không ghi gì (Đơn hàng PR 11)",
+			OperationID:      "requestDraftShippingQuotes",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *DraftShippingQuotesRequest
+			Params   = struct{}
+			Response = RequestDraftShippingQuotesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RequestDraftShippingQuotes(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RequestDraftShippingQuotes(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRequestDraftShippingQuotesResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleRequestShipmentReturnRequest handles requestShipmentReturn operation.
 //
 // Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
@@ -40468,6 +40640,110 @@ func (s *Server) handleSaveWebCarrierSettingsRequest(args [0]string, argsEscaped
 	}
 
 	if err := encodeSaveWebCarrierSettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSaveWebsiteSettingsRequest handles saveWebsiteSettings operation.
+//
+// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+// luật → 422 invalid_input kèm websiteField.
+//
+// PUT /api/v1/websites/{id}/settings
+func (s *Server) handleSaveWebsiteSettingsRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SaveWebsiteSettingsOperation,
+			ID:   "saveWebsiteSettings",
+		}
+	)
+	params, err := decodeSaveWebsiteSettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSaveWebsiteSettingsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SaveWebsiteSettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SaveWebsiteSettingsOperation,
+			OperationSummary: "Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField",
+			OperationID:      "saveWebsiteSettings",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *WebsiteSettings
+			Params   = SaveWebsiteSettingsParams
+			Response = SaveWebsiteSettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSaveWebsiteSettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SaveWebsiteSettings(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SaveWebsiteSettings(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSaveWebsiteSettingsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -52370,6 +52646,91 @@ func (s *Server) handleWebShippingQuoteRequest(args [0]string, argsEscaped bool,
 	}
 
 	if err := encodeWebShippingQuoteResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleWebSiteRequest handles webSite operation.
+//
+// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+//
+// GET /api/v1/web/site
+func (s *Server) handleWebSiteRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: WebSiteOperation,
+			ID:   "webSite",
+		}
+	)
+	params, err := decodeWebSiteParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response WebSiteRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    WebSiteOperation,
+			OperationSummary: "Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag",
+			OperationID:      "webSite",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "If-None-Match",
+					In:   "header",
+				}: params.IfNoneMatch,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = WebSiteParams
+			Response = WebSiteRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackWebSiteParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.WebSite(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.WebSite(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeWebSiteResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

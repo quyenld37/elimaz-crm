@@ -2464,6 +2464,16 @@ func (UnimplementedHandler) GetWebsite(ctx context.Context, params GetWebsitePar
 	return r, ht.ErrNotImplemented
 }
 
+// GetWebsiteSettings implements getWebsiteSettings operation.
+//
+// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+// ô trống, version 0.
+//
+// GET /api/v1/websites/{id}/settings
+func (UnimplementedHandler) GetWebsiteSettings(ctx context.Context, params GetWebsiteSettingsParams) (r GetWebsiteSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GoLivePage implements goLivePage operation.
 //
 // Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -4095,6 +4105,18 @@ func (UnimplementedHandler) RequestAddressFeeEstimate(ctx context.Context, req *
 	return r, ht.ErrNotImplemented
 }
 
+// RequestDraftShippingQuotes implements requestDraftShippingQuotes operation.
+//
+// Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như
+// listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi
+// được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí
+// 0.
+//
+// POST /api/v1/shipping-quotes
+func (UnimplementedHandler) RequestDraftShippingQuotes(ctx context.Context, req *DraftShippingQuotesRequest) (r RequestDraftShippingQuotesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RequestShipmentReturn implements requestShipmentReturn operation.
 //
 // Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
@@ -4418,6 +4440,16 @@ func (UnimplementedHandler) SaveWebCampaign(ctx context.Context, req *SaveWebCam
 //
 // PUT /api/v1/web-carrier-settings
 func (UnimplementedHandler) SaveWebCarrierSettings(ctx context.Context, req *SaveWebCarrierSettingsRequest, params SaveWebCarrierSettingsParams) (r SaveWebCarrierSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SaveWebsiteSettings implements saveWebsiteSettings operation.
+//
+// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+// luật → 422 invalid_input kèm websiteField.
+//
+// PUT /api/v1/websites/{id}/settings
+func (UnimplementedHandler) SaveWebsiteSettings(ctx context.Context, req *WebsiteSettings, params SaveWebsiteSettingsParams) (r SaveWebsiteSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5749,6 +5781,16 @@ func (UnimplementedHandler) WebShippingCarriers(ctx context.Context) (r WebShipp
 //
 // POST /api/v1/web/shipping/quote
 func (UnimplementedHandler) WebShippingQuote(ctx context.Context, req *WebShippingQuoteRequest) (r WebShippingQuoteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebSite implements webSite operation.
+//
+// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+//
+// GET /api/v1/web/site
+func (UnimplementedHandler) WebSite(ctx context.Context, params WebSiteParams) (r WebSiteRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

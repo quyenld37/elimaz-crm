@@ -6,7 +6,10 @@
 // hình nhân viên (báo hiệu hệ thống không bao giờ tới SSE). Gói chỉ được cmd/ nhập (luật kiến trúc (m)).
 package webcache
 
-import "elimaz.com.vn/crm/internal/platform/cache"
+import (
+	"elimaz.com.vn/crm/internal/platform/cache"
+	"elimaz.com.vn/crm/internal/platform/websites"
+)
 
 // TopicInvalidate là chủ đề của báo hiệu hệ thống mà Consumer phát và Invalidator nghe.
 const TopicInvalidate = "cache.invalidate"
@@ -22,6 +25,7 @@ const (
 	EntityWebIntake       = "web_intake"
 	EntityHomeBanners     = "home_banners"
 	EntityHomeLooks       = "home_looks"
+	EntityWebsiteSettings = websites.AggregateSettings
 )
 
 // action là một việc trên bộ đệm: xóa đúng mã của đối tượng trong space (byID), hoặc làm mới cả space.
@@ -46,6 +50,8 @@ func actionsFor(entityType string) []action {
 		return []action{{cache.SpaceBanners, false}}
 	case EntityHomeLooks:
 		return []action{{cache.SpaceLooks, false}}
+	case EntityWebsiteSettings:
+		return []action{{cache.SpaceSite, false}}
 	case EntityWebIntake:
 		return []action{{cache.SpaceWebIntake, false}}
 	case EntityCarrierSettings:

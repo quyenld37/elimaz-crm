@@ -42,6 +42,10 @@ export type Error = {
      */
     field?: 'draftTtlMinutes' | 'duplicateWindowMinutes' | 'discountApprovalThresholdBp' | 'returnWarningDays';
     /**
+     * Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật (WS-4)
+     */
+    websiteField?: 'hotline' | 'email' | 'supportHours' | 'zaloUrl' | 'facebookUrl' | 'instagramUrl' | 'tiktokUrl' | 'businessName' | 'taxCode' | 'registeredOn' | 'registeredAt' | 'address' | 'representative' | 'moitUrl';
+    /**
      * Chỉ có ở statement_duplicate — bảng kê COD đã nhập trước với cùng tệp (Task M3-31)
      */
     statementId?: string;
@@ -399,6 +403,61 @@ export type Website = {
 
 export type WebsiteList = {
     items: Array<Website>;
+};
+
+/**
+ * Thông tin chân trang, trang chính sách của một website (WS-4). Ô trống là chuỗi rỗng, website ẩn ô đó. Mỗi ô tối đa 300 ký tự; link bắt đầu bằng https://; moitUrl thuộc online.gov.vn. version 0 là chưa lưu lần nào.
+ */
+export type WebsiteSettings = {
+    hotline: string;
+    email: string;
+    supportHours: string;
+    zaloUrl: string;
+    facebookUrl: string;
+    instagramUrl: string;
+    tiktokUrl: string;
+    businessName: string;
+    taxCode: string;
+    /**
+     * Ngày cấp, dạng 2017-04-19
+     */
+    registeredOn: string;
+    registeredAt: string;
+    address: string;
+    representative: string;
+    moitUrl: string;
+    /**
+     * Hộ kinh doanh; false là công ty
+     */
+    household: boolean;
+    version: number;
+};
+
+/**
+ * Cài đặt của website mang khóa (WS-4); ô chưa nhập thì không có trong câu trả lời
+ */
+export type WebSiteInfo = {
+    hotline?: string;
+    email?: string;
+    supportHours?: string;
+    zaloUrl?: string;
+    facebookUrl?: string;
+    instagramUrl?: string;
+    tiktokUrl?: string;
+    businessName?: string;
+    taxCode?: string;
+    /**
+     * Ngày cấp, dạng 2017-04-19
+     */
+    registeredOn?: string;
+    registeredAt?: string;
+    address?: string;
+    representative?: string;
+    moitUrl?: string;
+    /**
+     * Hộ kinh doanh; false là công ty
+     */
+    household: boolean;
 };
 
 export type RevokeServiceKeyRequest = {
@@ -845,6 +904,7 @@ export type CreateOrderRequest = {
         lineDiscount?: Money;
         unitPrice?: Money;
     }>;
+    shippingDraft?: OrderShippingDraft;
     shipAddress?: ShipAddressInput;
     shippingFee: Money;
     orderDiscount?: Money;
@@ -951,6 +1011,10 @@ export type Order = {
     customer?: OrderCustomer;
     shipAddress?: Address;
     addressComplete?: boolean;
+    /**
+     * Lựa chọn gửi hãng đã nhập ở đơn; chỉ getOrder trả, vắng là chưa nhập (Đơn hàng PR 11)
+     */
+    shippingDraft?: OrderShippingDraft;
     suggestedAddress?: Address;
     warehouseId?: string;
     channel?: string;
@@ -1047,6 +1111,18 @@ export type Shipment = {
      * Mã của hãng; chưa có khi vận đơn còn creating
      */
     trackingCode?: string;
+    /**
+     * Mã chia in ô lớn của phiếu gửi; vắng khi hãng chưa cho
+     */
+    sortCode?: string;
+    /**
+     * Mã khu vực, ô cạnh mã chia; vắng khi hãng chưa cho
+     */
+    zoneCode?: string;
+    /**
+     * Mã chia khi hoàn hàng, ô dưới mã QR; vắng khi hãng chưa cho
+     */
+    returnSortCode?: string;
     status: ShipmentStatus;
     codAmount: Money;
     fee?: Money;
@@ -4296,6 +4372,7 @@ export type UpdateOrderRequest = {
      */
     couponCode?: string;
     shippingFee?: Money;
+    shippingDraft?: OrderShippingDraft;
     shipAddress?: ShipAddressInput;
     carrierNote?: string;
     /**
@@ -5390,6 +5467,47 @@ export type UnmappedLocation = {
 export type UnmappedLocationPage = {
     items: Array<UnmappedLocation>;
     nextCursor?: string;
+};
+
+export type DraftShippingQuotesRequest = {
+    /**
+     * Bỏ trống → kho chính. Cần fulfillment.quote ở kho này, thiếu → 403
+     */
+    warehouseId?: string;
+    /**
+     * Mã tỉnh của CRM
+     */
+    provinceCode: string;
+    /**
+     * Mã xã/phường của CRM
+     */
+    wardCode: string;
+    /**
+     * Tổng số món; bỏ trống weightGrams thì cân = cân mặc định mỗi món × số này
+     */
+    itemCount?: number;
+    weightGrams?: number;
+    lengthCm?: number;
+    widthCm?: number;
+    heightCm?: number;
+    codAmount: Money;
+    declaredValue?: Money;
+    options?: CarrierOptions;
+};
+
+/**
+ * Lựa chọn gửi hãng đã nhập ở đơn; trường vắng là chưa nhập (dùng mặc định). Gửi lên là thay cả bộ.
+ */
+export type OrderShippingDraft = {
+    carrierAccountId?: string;
+    service?: string;
+    weightGrams?: number;
+    lengthCm?: number;
+    widthCm?: number;
+    heightCm?: number;
+    declaredValue?: Money;
+    feeOnRefuse?: Money;
+    partialDelivery: boolean;
 };
 
 /**
@@ -11888,6 +12006,66 @@ export type GetWebsiteResponses = {
 };
 
 export type GetWebsiteResponse = GetWebsiteResponses[keyof GetWebsiteResponses];
+
+export type GetWebsiteSettingsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}/settings';
+};
+
+export type GetWebsiteSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebsiteSettingsError = GetWebsiteSettingsErrors[keyof GetWebsiteSettingsErrors];
+
+export type GetWebsiteSettingsResponses = {
+    /**
+     * Cài đặt
+     */
+    200: WebsiteSettings;
+};
+
+export type GetWebsiteSettingsResponse = GetWebsiteSettingsResponses[keyof GetWebsiteSettingsResponses];
+
+export type SaveWebsiteSettingsData = {
+    body: WebsiteSettings;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}/settings';
+};
+
+export type SaveWebsiteSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SaveWebsiteSettingsError = SaveWebsiteSettingsErrors[keyof SaveWebsiteSettingsErrors];
+
+export type SaveWebsiteSettingsResponses = {
+    /**
+     * Cài đặt sau khi lưu
+     */
+    200: WebsiteSettings;
+};
+
+export type SaveWebsiteSettingsResponse = SaveWebsiteSettingsResponses[keyof SaveWebsiteSettingsResponses];
 
 export type ListServiceKeysData = {
     body?: never;
@@ -19348,6 +19526,31 @@ export type RequestShippingQuotesResponses = {
 
 export type RequestShippingQuotesResponse = RequestShippingQuotesResponses[keyof RequestShippingQuotesResponses];
 
+export type RequestDraftShippingQuotesData = {
+    body: DraftShippingQuotesRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shipping-quotes';
+};
+
+export type RequestDraftShippingQuotesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RequestDraftShippingQuotesError = RequestDraftShippingQuotesErrors[keyof RequestDraftShippingQuotesErrors];
+
+export type RequestDraftShippingQuotesResponses = {
+    /**
+     * requestDraftShippingQuotes
+     */
+    200: ShippingQuoteList;
+};
+
+export type RequestDraftShippingQuotesResponse = RequestDraftShippingQuotesResponses[keyof RequestDraftShippingQuotesResponses];
+
 export type ListOrderShippingAccountsData = {
     body?: never;
     path: {
@@ -21654,6 +21857,37 @@ export type WebCampaignResponses = {
 };
 
 export type WebCampaignResponse = WebCampaignResponses[keyof WebCampaignResponses];
+
+export type WebSiteData = {
+    body?: never;
+    headers?: {
+        /**
+         * ETag của lần đọc trước (website, Task 190)
+         */
+        'If-None-Match'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/site';
+};
+
+export type WebSiteErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebSiteError = WebSiteErrors[keyof WebSiteErrors];
+
+export type WebSiteResponses = {
+    /**
+     * Cài đặt của website
+     */
+    200: WebSiteInfo;
+};
+
+export type WebSiteResponse = WebSiteResponses[keyof WebSiteResponses];
 
 export type WebHomeBannersData = {
     body?: never;

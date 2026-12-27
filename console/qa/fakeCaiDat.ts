@@ -104,6 +104,19 @@ const view = (a: Account) => ({
   needsRewrap: false,
 });
 
+/** Địa giới SPX chưa khớp; bấm đồng bộ thì chạy nền, xong là khớp hết. */
+let areasSyncedAt = Infinity;
+const unmapped = (): Reply => {
+  if (Date.now() >= areasSyncedAt) return ok({ items: [] });
+  const items = Array.from({ length: 100 }, (_, i) => ({
+    level: "ward",
+    ourCode: String(i + 1).padStart(5, "0"),
+    name: `Phường Chưa Khớp ${String(i + 1)}`,
+    parentCode: "01",
+  }));
+  return ok({ items, nextCursor: "ward:00100" });
+};
+
 /** Việc kiểm chạy nền: tới giờ thì có kết quả. */
 function settle(a: Account): void {
   if (a.checkAt === undefined || Date.now() < a.checkAt) return;
@@ -120,6 +133,7 @@ const badKey = (credentials: unknown) => {
 };
 
 function accounts(method: string, path: string, body: Obj): Reply | undefined {
+  if (path === "/carrier-locations/unmapped") return unmapped();
   if (path === "/carrier-accounts") {
     if (method === "GET") {
       ACCOUNTS.forEach(settle);
@@ -139,11 +153,16 @@ function accounts(method: string, path: string, body: Obj): Reply | undefined {
     ACCOUNTS.push(a);
     return ok(view(a), 201);
   }
-  const hit = /^\/carrier-accounts\/([^/]+)(\/credentials|\/check|\/status)?$/u.exec(path);
+  const hit = /^\/carrier-accounts\/([^/]+)(\/credentials|\/check|\/status|\/locations\/sync)?$/u.exec(path);
   if (hit === null) return undefined;
   const a = ACCOUNTS.find((x) => x.id === hit[1]);
   if (a === undefined) return err(404, "not_found");
   settle(a);
+  if (hit[2] === "/locations/sync") {
+    if (a.status !== "active") return err(409, "carrier_account_unavailable");
+    areasSyncedAt = Date.now() + 4 * CHECK_MS;
+    return ok({ jobId: uuid(0xf3, 2) }, 202);
+  }
   if (hit[2] === "/check") {
     a.status = "checking";
     a.checkAt = Date.now() + CHECK_MS;

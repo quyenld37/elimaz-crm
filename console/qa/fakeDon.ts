@@ -1110,6 +1110,7 @@ function setLines(o: Obj, lines: readonly Obj[]): void {
   });
 }
 function applyFields(o: Obj, body: Obj): void {
+  if (body.shippingDraft !== undefined) o.shippingDraft = body.shippingDraft;
   if (body.shipAddress !== undefined) {
     // Không gửi phone (số đang bị che): giữ số cũ.
     const a = addressOf({ phone: obj(o.shipAddress).phone, ...obj(body.shipAddress) });
@@ -1317,6 +1318,13 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       return ok(page(q, viewer));
     case "POST /orders":
       return create(body, viewer);
+    // Báo phí của đơn chưa lưu: như đơn đã lưu, không có mã báo phí.
+    case "POST /shipping-quotes":
+      return ok({
+        items: objs(quotes({ order: { addressComplete: true } } as unknown as Row, num(body.itemCount)).items).map(
+          (x) => ({ ...x, quoteId: undefined }),
+        ),
+      });
     case "GET /orders/counts":
       return ok(counts(q, viewer));
     // Công tắc giả lập hãng vận chuyển: không phải lệnh của nhân viên, không theo phạm vi.
