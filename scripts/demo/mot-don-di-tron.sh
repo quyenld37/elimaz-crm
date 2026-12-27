@@ -14,7 +14,7 @@
 #   FAKECARRIER_URL  hãng giả (mặc định http://127.0.0.1:4194; trang /admin chỉ nghe máy nội bộ)
 #   PRODUCT_CODE     mã mẫu (mặc định DEMO<giờ phút giây>)
 #   WAIT_SECONDS     hạn chờ mỗi bước sau commit (mặc định 10)
-#   PROVINCE_CODE, WARD_CODE  mã tỉnh, phường của địa chỉ giao (mặc định 79, 26734: hãng giả có cùng mã; tenant phải
+#   PROVINCE_CODE, WARD_CODE  mã tỉnh, phường của địa chỉ giao (mặc định 79, 26740: hãng giả có cùng mã; tenant phải
 #                    có hai mã đã khớp cho hãng giả trong carrier_locations, xem syncCarrierLocations)
 #
 # Cần: bash, curl, jq. Không in SĐT, địa chỉ, thẻ.
@@ -30,7 +30,7 @@ fc="${fc%/}"
 code="${PRODUCT_CODE:-DEMO$(date +%H%M%S)}"
 wait_s="${WAIT_SECONDS:-10}"
 province="${PROVINCE_CODE:-79}"
-ward="${WARD_CODE:-26734}"
+ward="${WARD_CODE:-26740}"
 
 for c in curl jq; do
   command -v "$c" >/dev/null || { echo "thiếu lệnh $c" >&2; exit 2; }

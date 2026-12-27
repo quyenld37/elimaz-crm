@@ -29,7 +29,7 @@ type carrierFixture struct {
 // Mã tỉnh, phường của địa chỉ giao thử: hãng giả (tools/fakecarrier /v1/locations) có cùng mã.
 const (
 	carrierProvince = "79"
-	carrierWard     = "26734"
+	carrierWard     = "26740"
 	// carrierWorkers: số yêu cầu tạo đơn, vận đơn cùng lúc (chia đều cho các nhân viên thử, dưới giới hạn 300/60 s).
 	carrierWorkers = 16
 )

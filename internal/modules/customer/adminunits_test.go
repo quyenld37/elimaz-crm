@@ -13,10 +13,11 @@ import (
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/testkit"
+	"elimaz.com.vn/crm/migrations"
 )
 
 // seedAdminUnits chèn danh mục mẫu bằng chủ bảng (crm_app không ghi được): hai tỉnh T01, T02 và năm xã. Mã có chữ T
-// để không trùng mã số của danh mục thật (migration 0203).
+// để không trùng mã số của danh mục thật (migration 0843).
 func seedAdminUnits(t *testing.T, s *testkit.Staff) {
 	t.Helper()
 	_, err := s.Owner.Pool.Exec(t.Context(), `INSERT INTO customer.admin_units
@@ -300,6 +301,14 @@ func TestEnsureFixtureAdminUnits(t *testing.T) {
 	if n, c := ensure(units); n != 0 || c != nil {
 		t.Fatalf("chạy lại: mong chèn 0, có %d, %v", n, c)
 	}
+	// Danh mục thật nạp sau đã cho mã thử ngừng dùng: seed lại thì dùng lại.
+	s.RetireAdminUnits(t)
+	if n, c := ensure(units); n != 2 || c != nil {
+		t.Fatalf("mã ngừng dùng: mong ghi 2, có %d, %v", n, c)
+	}
+	if n := s.Count(t, "SELECT count(*) FROM customer.admin_units WHERE code IN ('W101', 'W10101') AND retired_on IS NULL"); n != 2 {
+		t.Fatalf("mã thử dùng lại = %d, muốn 2", n)
+	}
 	var name, search string
 	if err := s.Owner.Pool.QueryRow(t.Context(),
 		"SELECT name, name_search FROM customer.admin_units WHERE code = 'W10101' AND parent_code = 'W101' AND level = 'ward'",
@@ -327,5 +336,111 @@ func TestEnsureFixtureAdminUnits(t *testing.T) {
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
 		t.Fatalf("crm_app phải bị từ chối (42501), có %v", err)
+	}
+}
+
+// Mã đã ngừng dùng (địa giới đổi): không có trong danh sách chọn, địa chỉ mới dùng mã đó bị từ chối, nhưng dòng vẫn còn
+// để view công bố tra ra tên cho đơn cũ.
+func TestRetiredAdminUnits(t *testing.T) {
+	t.Parallel()
+	s, inTx := adminEnv(t)
+	if _, err := s.Owner.Pool.Exec(t.Context(),
+		`UPDATE customer.admin_units SET retired_on = DATE '2026-12-27' WHERE code IN ('T02', 'T01002')`); err != nil {
+		t.Fatal(err)
+	}
+	inTx(func(tx pgx.Tx) error {
+		provinces, err := customer.ListProvinces(t.Context(), tx)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if got := codes(provinces); slices.Contains(got, "T02") || !slices.Contains(got, "T01") {
+			t.Errorf("tỉnh để chọn: %v", got)
+		}
+		wards, err := customer.ListWards(t.Context(), tx, "T01", "", 0)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if got := codes(wards); !slices.Equal(got, []string{"T01001", "T01003"}) {
+			t.Errorf("xã để chọn: %v", got)
+		}
+		all, err := customer.ListAllWards(t.Context(), tx)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if slices.Contains(codes(all), "T01002") {
+			t.Error("xã ngừng dùng còn ở danh mục cho website")
+		}
+		return nil
+	})
+	checkRetiredRefused(t, inTx)
+}
+
+// checkRetiredRefused: địa chỉ mới dùng mã ngừng dùng bị từ chối, tên vẫn tra được ở view công bố.
+func checkRetiredRefused(t *testing.T, inTx func(func(pgx.Tx) error)) {
+	t.Helper()
+	inTx(func(tx pgx.Tx) error {
+		for _, c := range [][2]string{{"T01", "T01002"}, {"T02", "T02001"}} {
+			if _, err := customer.ValidateUnits(t.Context(), tx, c[0], c[1]); !errors.Is(err, customer.ErrUnknownAdminUnit) {
+				t.Errorf("%v: lỗi %v, muốn ErrUnknownAdminUnit", c, err)
+			}
+		}
+		var name string
+		if err := tx.QueryRow(t.Context(), "SELECT name FROM customer.admin_units_v WHERE code = 'T01002'").Scan(&name); err != nil ||
+			name != "Phường Đa Kao" {
+			t.Errorf("tên xã cũ: %q %v", name, err)
+		}
+		return nil
+	})
+}
+
+// Danh mục thật do migration nạp (Cục Thống kê, hiện hành 27/12/2026): 34 tỉnh, 3.321 xã, có các thay đổi của năm 2026.
+func TestRealAdminUnits(t *testing.T) {
+	t.Parallel()
+	s := testkit.OpenStaff(t)
+	for level, want := range map[string]int{"province": 34, "ward": 3321} {
+		if n := s.Count(t, "SELECT count(*) FROM customer.admin_units WHERE retired_on IS NULL AND level = $1", level); n != want {
+			t.Errorf("%s = %d, muốn %d", level, n, want)
+		}
+	}
+	for code, want := range map[string]string{
+		"24": "Thành phố Bắc Ninh", "79": "Thành phố Hồ Chí Minh", "09319": "Phường Tiên Du", "26368": "Phường Long Thành",
+		"26740": "Phường Sài Gòn", "24412": "Xã M'Drắk",
+	} {
+		var name string
+		if err := s.Owner.Pool.QueryRow(t.Context(), "SELECT name FROM customer.admin_units WHERE code = $1", code).Scan(&name); err != nil || name != want {
+			t.Errorf("%s = %q %v, muốn %q", code, name, err, want)
+		}
+	}
+}
+
+// Nạp danh mục đè lên bảng đã có dữ liệu (máy chủ dev có sẵn tỉnh, xã thử): mã trùng lấy tên thật và dùng lại, mã ngoài
+// danh mục ngừng dùng chứ không mất; mỗi lệnh chạy lại được.
+func TestAdminUnitsMigrationOverExisting(t *testing.T) {
+	t.Parallel()
+	s, _ := adminEnv(t)
+	if _, err := s.Owner.Pool.Exec(t.Context(), `UPDATE customer.admin_units
+		SET name = 'TP Hồ Chí Minh', source = 'web-fixture', retired_on = DATE '2026-01-01' WHERE code = '79'`); err != nil {
+		t.Fatal(err)
+	}
+	sql, err := migrations.FS.ReadFile("0843_admin_units_data.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := s.Owner.Pool.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err := conn.Conn().PgConn().Exec(t.Context(), string(sql)).ReadAll(); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.Count(t, "SELECT count(*) FROM customer.admin_units WHERE retired_on IS NULL"); n != 34+3321 {
+		t.Errorf("đang dùng = %d, muốn %d", n, 34+3321)
+	}
+	if n := s.Count(t, "SELECT count(*) FROM customer.admin_units WHERE code LIKE 'T%' AND retired_on IS NOT NULL"); n != 7 {
+		t.Errorf("mã thử ngừng dùng = %d, muốn 7", n)
+	}
+	if n := s.Count(t, "SELECT count(*) FROM customer.admin_units WHERE code = '79' AND name = 'Thành phố Hồ Chí Minh'"); n != 1 {
+		t.Error("tỉnh 79 phải lấy tên thật")
 	}
 }

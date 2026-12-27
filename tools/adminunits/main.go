@@ -1,15 +1,17 @@
 // Lệnh adminunits đọc tệp danh mục đơn vị hành chính hai cấp (tỉnh, xã/phường) và sinh migration dữ liệu cho bảng
 // customer.admin_units (kế hoạch M2, Task M2-04).
 //
-//	go run ./tools/adminunits -in data/admin-units/<tệp>.csv -out migrations/0203_admin_units_data.sql \
-//	    -source "<nguồn>" [-effective-from 2025-07-01]
+//	go run ./tools/adminunits -in data/admin-units/<ngày>.csv -out migrations/<số>_admin_units_data.sql \
+//	    -source "<nguồn, ngày lấy>" -effective-from <ngày lấy>
 //
 // Tệp vào: CSV UTF-8, dòng tiêu đề đúng `code,level,parent_code,name`, mỗi đơn vị một dòng; level là `province` (để
 // trống parent_code) hoặc `ward` (parent_code là mã một tỉnh trong tệp). Kiểm: không trùng mã, mỗi xã có tỉnh cha, tên
 // không rỗng, có ít nhất một tỉnh. Lỗi thì thoát khác 0, nêu mã hoặc số dòng sai, không ghi tệp. Đúng thì in số tỉnh
 // và số xã, ghi SQL: tỉnh trước xã, một câu INSERT … VALUES mỗi 500 dòng, name_search = textnorm.Fold(name).
+// Mã đã có trong bảng thì lấy theo tệp; mã không có trong tệp thì ghi retired_on (ngừng dùng), không xóa. Việc đó dựa
+// vào cột source nên mỗi lần nạp -source phải khác các lần trước.
 //
-// Tệp gốc đổi thì sinh migration mới với số mới (không sửa migration đã commit).
+// Danh mục đổi thì sinh migration mới với số mới (không sửa migration đã commit).
 package main
 
 import (
@@ -174,8 +176,15 @@ func render(units []unit, source, effective string) string {
 				b.WriteByte(',')
 			}
 		}
-		b.WriteString(";\n")
+		b.WriteString(`
+ON CONFLICT (code) DO UPDATE
+SET level = EXCLUDED.level, parent_code = EXCLUDED.parent_code, name = EXCLUDED.name,
+    name_search = EXCLUDED.name_search, effective_from = EXCLUDED.effective_from, source = EXCLUDED.source,
+    retired_on = NULL;
+`)
 	}
+	fmt.Fprintf(&b, "\nUPDATE customer.admin_units SET retired_on = DATE %s\nWHERE source <> %s AND retired_on IS NULL;\n",
+		quote(effective), quote(source))
 	return b.String()
 }
 
