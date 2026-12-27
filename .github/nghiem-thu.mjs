@@ -12,11 +12,12 @@ async function mo(engine, local, opt) {
   const browser = await engine.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const ctx = await browser.newContext({ baseURL: BASE, locale: "vi-VN", timezoneId: "Asia/Ho_Chi_Minh", extraHTTPHeaders: await token(local), ...opt });
   const page = await ctx.newPage(); page.setDefaultTimeout(12000);
-  const loi = [];
+  const loi = []; const goi = []; page.on("request", (q) => { if (q.url().includes("/api/")) goi.push(Date.now()); });
+  const nhip = async () => { while (!GIA && goi.filter((t) => t > Date.now() - 60000).length > 150) await new Promise((x) => setTimeout(x, 1000)); };
   page.on("pageerror", (e) => loi.push(`JS: ${e.message.slice(0, 200)}`));
   page.on("response", (r) => { if (r.status() >= 400 && r.url().includes("/api/")) loi.push(`${r.status()} ${r.request().method()} ${new URL(r.url()).pathname}`); });
   const buoc = async (ten, f, choPhep = /^$/) => {
-    n += 1; const stt = String(n).padStart(2, "0"); loi.length = 0; const t = Date.now();
+    await nhip(); n += 1; const stt = String(n).padStart(2, "0"); loi.length = 0; const t = Date.now();
     try { const note = await f(); const la = loi.filter((l) => !choPhep.test(l)); if (la.length) throw new Error(`lỗi ngầm: ${la.join("; ")}`); console.log(`ĐẠT  ${stt} ${ten}${note ? ` — ${note}` : ""} (${Date.now() - t} ms)`); }
     catch (e) { hong += 1; console.log(`HỎNG ${stt} ${ten} — ${so(String(e.message)).slice(0, 600)} ${loi.length ? `[${loi.join("; ")}]` : ""}`); }
     await page.screenshot({ path: `${OUT}/${stt}.png` }).catch(() => {});
@@ -82,7 +83,7 @@ const chonO = async (page, nhan, re) => { await page.getByLabel(nhan).click(); a
   if (!GIA) {
     await buoc("Khớp địa giới với hãng giả", async () => {
       const tk = (await api("/api/v1/carrier-accounts")); const a = (tk.items ?? tk).find((x) => x.carrierKey === "fake"); dung(a, "không có tài khoản hãng giả");
-      const st = await page.evaluate(async (id) => (await fetch(`/api/v1/carrier-accounts/${id}/locations/sync`, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() } })).status, a.id); dung(st === 202, `sync trả ${st}`); await nghi(6000); });
+      const st = await page.evaluate(async (id) => (await fetch(`/api/v1/carrier-accounts/${id}/locations/sync`, { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID(), "Content-Type": "application/json" }, body: "{}" })).status, a.id); dung(st === 202, `sync trả ${st}`); await nghi(6000); });
     await buoc("Gửi hãng lần một", async () => { v1 = await guiHang(); return v1.trackingCode; });
     await buoc("Báo hãng hủy, hãng đồng ý, đơn hủy", async () => { await moDon(page, A.id); await viec(page, "Báo hãng vận chuyển hủy đơn"); await hop(page).getByRole("radiogroup", { name: "Lý do" }).getByRole("radio").first().click(); await hop(page).getByRole("button", { name: "Báo hãng hủy", exact: true }).click(); await thongBao(page, /^Đã báo hãng hủy đơn/); return await doi("đơn hủy", async () => { const o = await don(A.id); return o.label === "cancelled" ? `${o.label}` : null; }, 60); });
     await buoc("Mở lại đơn hãng hủy rồi gửi hãng lần hai, mã vận đơn mới", async () => {
@@ -96,7 +97,7 @@ const chonO = async (page, nhan, re) => { await page.getByLabel(nhan).click(); a
     await hop(page).getByRole("checkbox").first().click(); await hop(page).getByLabel("SL trả").first().fill("1"); await page.locator("#tra-phi").fill("20000"); await page.locator("#tra-ghi-chu").fill("Khách đổi ý"); await page.screenshot({ path: `${OUT}/tao-phieu-tra.png` });
     await hop(page).getByRole("button", { name: "Lưu phiếu trả" }).click(); await page.getByText(/^Đã lưu phiếu trả /).first().waitFor(); P = (await api(`/api/v1/returns?orderId=${A.id}&limit=5`)).items.find((r) => r.kind === "customer_return"); dung(P.returnFee === 20000, `phí ${P.returnFee}`); return `${P.code}, đơn trả ${P.returnOrderCode}, cần trả ${P.refundAmount}`; });
   await buoc("Đơn trả: số âm, trỏ về đơn gốc", async () => { const o = await don(P.returnOrderId); await moDon(page, P.returnOrderId); await nghi(800); const s = await chu(page); dung(s.includes(A.ma), "không trỏ về đơn gốc"); dung(/[−-]\s?\d/.test(s), "không có số âm"); await page.goto("/don?ky=all"); await page.getByLabel("Tìm đơn").fill(P.returnOrderCode); await page.getByText(P.returnOrderCode).first().waitFor(); return `${P.returnOrderCode}: thu ${o.collectAmount}, nhãn ${o.label}`; });
-  await buoc("Màn Trả hàng: tìm theo phiếu, đơn, tên, đuôi SĐT; đủ tên hàng, SĐT, phí", async () => { for (const q of [P.code, A.ma, P.returnOrderCode, "nghiệm thu", sdt.slice(-5)]) { await page.goto("/don/tra-hang"); await page.getByLabel("Tìm phiếu trả").fill(q); await page.getByText(P.code).first().waitFor(); } const s = so(await page.locator("tbody", { hasText: P.code }).first().innerText()); dung(s.includes(sku) && /20\.000/.test(s) && s.includes("Khách nghiệm thu"), s); return s; });
+  await buoc("Màn Trả hàng: tìm theo phiếu, đơn, tên, đuôi SĐT; đủ tên hàng, SĐT, phí", async () => { for (const q of [P.code, A.ma, P.returnOrderCode, "nghiệm thu", sdt.slice(-5)]) { if (!GIA) await nghi(4000); await page.goto("/don/tra-hang"); await page.getByLabel("Tìm phiếu trả").fill(q); await page.getByText(P.code).first().waitFor(); } const s = so(await page.locator("tbody", { hasText: P.code }).first().innerText()); dung(s.includes(sku) && /20\.000/.test(s) && s.includes("Khách nghiệm thu"), s); return s; });
   await buoc("Nhận hàng trả, ghi hoàn tiền, đơn trả Thành công, tồn tăng 1", async () => {
     const ton = async () => (await api(`/api/v1/catalog/products?include=variants&limit=50&status=active`)).items.flatMap((p) => p.variants).find((x) => x.sku === sku)?.stock; const t0 = await ton();
     await page.goto("/don/tra-hang"); await page.getByRole("button", { name: `Thao tác phiếu ${P.code}` }).click(); await page.getByRole("menuitem", { name: "Nhận hàng" }).click(); await hop(page).getByRole("button", { name: "Lưu", exact: true }).click(); await thongBao(page, `Đã nhận hàng của đơn ${A.ma}`);

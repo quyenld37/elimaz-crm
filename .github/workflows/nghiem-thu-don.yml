@@ -27,7 +27,14 @@ jobs:
       - name: Nạp dữ liệu giả, bật máy chủ
         run: |
           export CRM_FAKECARRIER_SECRET=$(openssl rand -hex 32)
-          dc() { docker compose -p crm-ci -f docker/compose.dev.yml --profile app --profile fakecarrier --profile devaccess "$@"; }
+          cat > /tmp/api-hang-gia.yml <<'Y'
+          services:
+            crm-api:
+              environment:
+                FAKECARRIER_URL: http://fakecarrier:4194
+                FAKECARRIER_WEBHOOK_SECRET: ${CRM_FAKECARRIER_SECRET}
+          Y
+          dc() { docker compose -p crm-ci -f docker/compose.dev.yml -f /tmp/api-hang-gia.yml --profile app --profile fakecarrier --profile devaccess "$@"; }
           dc up -d --wait --build devaccess fakecarrier >/dev/null 2>&1
           dc run --rm -T crm-migrate >/dev/null 2>&1
           dc run --rm -T crm-migrate seed-dev chu-shop@elimaz.dev >/dev/null 2>&1
@@ -39,7 +46,7 @@ jobs:
         run: cp .github/nghiem-thu.mjs /tmp/nt/ && cd /tmp/nt && BASE=http://localhost:4192 OUT=/tmp/nt/anh node nghiem-thu.mjs
       - name: Nhật ký khi hỏng
         if: failure()
-        run: tail -5 /tmp/vite.log; docker compose -p crm-ci -f docker/compose.dev.yml --profile app logs --tail 200 crm-api crm-worker crm-ingest | grep -iE "error|warn" | cut -c1-400 | tail -30
+        run: tail -5 /tmp/vite.log; docker compose -p crm-ci -f docker/compose.dev.yml --profile app logs --tail 200 crm-api crm-worker crm-ingest | grep -iE "error|warn" | grep -v webcache | cut -c1-400 | tail -30
       - name: Ảnh
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
