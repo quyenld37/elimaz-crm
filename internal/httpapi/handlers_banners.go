@@ -34,7 +34,7 @@ func (h *handler) GetBanners(ctx context.Context, params gen.GetBannersParams) (
 		return err
 	})
 	if err != nil {
-		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
+		return nil, err
 	}
 	return out, nil
 }
@@ -59,7 +59,7 @@ func (h *handler) PreviewBanners(ctx context.Context, req *gen.PreviewBannersReq
 		return nil
 	})
 	if err != nil {
-		return nil, err //nolint:wrapcheck // lỗi của fn trả nguyên
+		return nil, err
 	}
 	return out, nil
 }
