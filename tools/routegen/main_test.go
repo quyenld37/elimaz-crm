@@ -32,7 +32,8 @@ func TestRejectsBadContracts(t *testing.T) {
 		{"write-without-key.yaml", []string{"deleteThingNoKey", "IdempotencyKey"}},
 		{"both-markers.yaml", []string{"bothMarkers"}},
 		{"bad-markers.yaml", []string{"publicFalse", "emptyPermission", "GET /api/v1/c", "operationId"}},
-		// Task 315: x-authenticated (chỉ cần đăng nhập) loại trừ hai dấu kia, chỉ nhận true, chỉ trên route đọc.
+		// Task 315: x-authenticated (chỉ cần đăng nhập) loại trừ hai dấu kia, chỉ nhận true, chỉ trên route đọc và
+		// các route ghi nêu đích danh (ADR-53).
 		{"authenticated-bad.yaml", []string{"authWithPermission", "authWithPublic", "authFalse", "authOnWrite", "x-authenticated"}},
 		// ADR-47: mỗi dòng của bảng luật ở điểm 2.
 		{"exempt-no-reason.yaml", []string{"exemptMissingReason", "exemptBlankReason", "reasonWithoutMode", "x-idempotency-reason"}},
@@ -198,6 +199,7 @@ func TestWriteRouteProblems(t *testing.T) {
 	ok := []string{
 		pre + `IdempotencyMode: "required", Auth: "access"},`,
 		pre + `IdempotencyMode: "no-replay", IdempotencyReason: "Trả bí mật một lần", Auth: "access"},`,
+		`{Method: "PUT", Pattern: "PUT /api/v1/x", OperationID: "op", Permission: "x", Write: true, IdempotencyMode: "no-replay", IdempotencyReason: "Không lưu thân", Auth: "access"},`,
 		webPre + `IdempotencyMode: "exempt", IdempotencyReason: "Chỉ tính giá, có \"ngoặc\"", Auth: "service_key"},`,
 		webPre + `IdempotencyMode: "required", Auth: "service_key", Admission: "flash", BodyLimit: 6291456},`,
 	}
@@ -236,8 +238,8 @@ func TestWriteRouteProblems(t *testing.T) {
 var routeField = regexp.MustCompile(`(\w+): ("(?:[^"\\]|\\.)*"|\w+)`)
 
 // writeRouteProblems kiểm một dòng route ghi đã sinh theo luật openapi 3 và 6: chế độ chống trùng thuộc {required,
-// exempt, no-replay}; required không có lý do; exempt, no-replay có lý do không rỗng và chỉ cho POST; Auth của route
-// ghi là access hoặc service_key; service_key đúng khi và chỉ khi path /api/v1/web/*. Trả các vi phạm, rỗng là đạt.
+// exempt, no-replay}; required không có lý do; exempt, no-replay có lý do không rỗng và chỉ cho POST (no-replay: cả PUT); Auth của route
+// ghi là access hoặc service_key (riêng login công khai); service_key đúng khi và chỉ khi path /api/v1/web/*. Trả các vi phạm, rỗng là đạt.
 func writeRouteProblems(line string) []string {
 	f := map[string]string{}
 	for _, m := range routeField.FindAllStringSubmatch(line, -1) {
@@ -261,7 +263,7 @@ func writeRouteProblems(line string) []string {
 		if strings.TrimSpace(reason) == "" {
 			problems = append(problems, "route "+mode+" cần lý do (IdempotencyReason) không rỗng")
 		}
-		if f["Method"] != "POST" {
+		if f["Method"] != "POST" && (mode != modeNoReplay || f["Method"] != "PUT") {
 			problems = append(problems, "route "+mode+" chỉ cho POST, có "+f["Method"])
 		}
 	default:
@@ -269,6 +271,7 @@ func writeRouteProblems(line string) []string {
 	}
 	onWeb := strings.Contains(f["Pattern"], " "+webPathPrefix)
 	switch auth := f["Auth"]; {
+	case auth == authPublic && f["OperationID"] == "login": // route ghi công khai duy nhất (ADR-53 quyết định 13)
 	case auth != authAccess && auth != authServiceKey:
 		problems = append(problems, "Auth của route ghi phải access hoặc service_key, có "+strconv.Quote(auth))
 	case onWeb != (auth == authServiceKey):

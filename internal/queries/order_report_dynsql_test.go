@@ -34,6 +34,7 @@ func TestReportColumn_SQLMatchesGo(t *testing.T) {
 	columns := orderview.ReportColumns()
 	rapid.Check(t, func(rt *rapid.T) {
 		c := drawOrderColumns(rt)
+		c.axes.OrderType = "ship" // báo cáo chỉ tính đơn giao
 		var kind orderview.CancelKind
 		if c.axes.Status == "cancelled" {
 			kind = orderview.CancelKindOf(c.kind, c.reason, c.via)
@@ -46,7 +47,7 @@ func TestReportColumn_SQLMatchesGo(t *testing.T) {
 		}
 		if err := tenancy.WithTenant(t.Context(), s.App, tenant, func(tx pgx.Tx) error {
 			return tx.QueryRow(t.Context(), sql, c.axes.Status, c.axes.PendingReason, c.axes.PackingStatus, c.reason, c.kind,
-				c.via, c.axes.ShipmentStatus).Scan(append(dest, &expr)...)
+				c.via, c.axes.ShipmentStatus, c.axes.OrderType).Scan(append(dest, &expr)...)
 		}); err != nil {
 			rt.Fatal(err)
 		}

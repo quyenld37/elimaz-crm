@@ -39,6 +39,7 @@ func m2Operations() [][3]string {
 		{"getCustomerImport", "GET /api/v1/customer-imports/{importId}", "customer.import"},
 		{"listOrders", "GET /api/v1/orders", "order.read"},
 		{"updateOrder", "PATCH /api/v1/orders/{id}", "order.update"},
+		{"claimOrder", "POST /api/v1/orders/{id}/claim", "order.update"},
 		{"confirmOrder", "POST /api/v1/orders/{id}/confirm", "order.confirm"},
 		{"approveOrderDiscount", "POST /api/v1/orders/{id}/approve-discount", "order.discount.approve"},
 		{"setOrderPending", "POST /api/v1/orders/{id}/pending", "order.cancel"},
@@ -75,8 +76,8 @@ func m2Operations() [][3]string {
 
 func TestM2Contract_Operations(t *testing.T) {
 	want := m2Operations()
-	if len(want) != 57 {
-		t.Fatalf("bảng kế hoạch có 55 operation mới và 2 của M1, bảng test có %d", len(want))
+	if len(want) != 58 {
+		t.Fatalf("bảng kế hoạch có 56 operation mới và 2 của M1, bảng test có %d", len(want))
 	}
 	checkContractOps(t, "M2", want)
 }
@@ -146,7 +147,7 @@ func TestM2Contract_ViewsDoc(t *testing.T) {
 		"ord.order_status_history_v": "id, tenant_id, order_id, from_status, to_status, from_pending, to_pending, actor_type, " +
 			"actor_id, reason, occurred_at, recorded_at",
 		"ord.returns_v": "id, tenant_id, code, order_id, shipment_id, kind, status, refund_amount, replacement_order_id, " +
-			"received_at, created_at",
+			"received_at, created_at, return_fee, return_order_id", // hai cột cuối: 0836, ADR-52
 		// M3 Task 92 nối ba cột số lượng vào cuối (Q-X2: chỉ thêm cuối).
 		"ord.return_items_v": "id, tenant_id, return_id, order_item_id, quantity, condition, refund_amount, " +
 			"sellable_qty, damaged_qty, missing_qty",

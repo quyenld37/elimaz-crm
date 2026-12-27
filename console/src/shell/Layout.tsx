@@ -1,6 +1,14 @@
 // Vỏ của app: menu trái (Sidebar của shadcn, thu nhỏ được), điện thoại có thanh dưới bốn mục và "Thêm" mở menu đầy đủ.
 // Mục và màn con theo quyền (src/app/menu.ts); màn con hiện dưới mục đang mở.
-import { useCallback, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import {
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import { Link, useLocation } from "react-router";
 import { ChevronDown, ChevronsUpDown, Lock, LogOut, Menu, PanelLeft, UserRound } from "lucide-react";
 import type { Grant } from "../api";
@@ -38,6 +46,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { TEXT_LATER } from "../shared/khung";
+import { subscribeMedia } from "../shared/media";
 import { cn } from "cn";
 import { MENU_ICON } from "./icons";
 import { NavCountSink } from "./NavCount";
@@ -89,7 +98,7 @@ function CountChip({ c, className }: { c: Count; className?: string }) {
       variant={c.late > 0 ? "destructive" : "secondary"}
     >
       {c.n > 99 ? "99+" : c.n}
-      <span className="sr-only">{c.late > 0 ? ` việc, ${String(c.late)} quá hạn` : " việc"}</span>
+      <span className="sr-only">{c.late > 0 ? ` việc, ${String(c.late)} cần xử lý` : " việc"}</span>
     </Badge>
   );
 }
@@ -110,9 +119,23 @@ const TABS: readonly { key: MenuKey; label: string }[] = [
   { key: "products", label: "Sản phẩm" },
 ];
 
+const TABLET = "(width < 1200px)";
+const onTablet = subscribeMedia(TABLET);
+const isTablet = () => typeof window.matchMedia === "function" && window.matchMedia(TABLET).matches;
+
+/** Máy tính bảng vào Hộp chat thì menu trái tự thu gọn, nhường chỗ cho khung chat; mở ra lại được, rời màn thì như cũ. */
+function useMenuOpen(pathname: string) {
+  const tight = useSyncExternalStore(onTablet, isTablet, () => false) && /^\/inbox(\/|$)/u.test(pathname);
+  const [open, setOpen] = useState(true);
+  const [tightOpen, setTightOpen] = useState(false);
+  if (!tight && tightOpen) setTightOpen(false);
+  return tight ? { open: tightOpen, onOpenChange: setTightOpen } : { open, onOpenChange: setOpen };
+}
+
 export function Layout(props: LayoutProps) {
   const { screens, grants, owner, email, userId, onSignOut, loading = false, banner, children } = props;
   const { pathname } = useLocation();
+  const menu = useMenuOpen(pathname);
   const [counts, setCounts] = useState<Counts>({});
   const sections = useMemo(() => buildMenu(screens, grants, owner), [screens, grants, owner]);
   const attention = useSystemAttention(grants);
@@ -136,7 +159,7 @@ export function Layout(props: LayoutProps) {
 
   return (
     <TooltipProvider>
-      <SidebarProvider>
+      <SidebarProvider {...menu}>
         <Sidebar collapsible="icon">
           <Brand />
           <SidebarContent role="navigation" aria-label="Menu">

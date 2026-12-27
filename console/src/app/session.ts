@@ -6,7 +6,7 @@
 // đó đăng nhập xong thì mỗi yêu cầu gửi lại một lần, nguyên thân và khóa chống trùng (401 nghĩa là máy chủ chưa làm
 // gì). Người khác đăng nhập thì không gửi gì nữa và nạp lại trang. Không chỗ nào ở đây ghi mật khẩu hay mã phiên.
 import { FILTERS_STORAGE_KEY } from "../screens/inbox/inboxRules";
-import { forgetLeave } from "../shared/khung";
+import { forgetLeave, letUnload } from "../shared/khung";
 import { ApiError, errorMessage } from "./errors";
 
 export const LOGIN_PATH = "/dang-nhap";
@@ -56,6 +56,7 @@ export function wipeUserStorage(): void {
 export function leaveFor(path: string): void {
   wipeUserStorage();
   forgetLeave();
+  letUnload();
   window.location.replace(path);
 }
 

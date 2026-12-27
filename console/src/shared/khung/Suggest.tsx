@@ -91,7 +91,8 @@ export function Suggest<T>({
         )}
         <PopoverContent
           align="start"
-          className="w-(--radix-popover-trigger-width) min-w-72 p-1"
+          // Vừa đóng là ẩn (không dùng invisible, bị trễ theo duration): chữ đã bị xóa, khung đang mờ dần sẽ nháy câu 'không khớp ""'.
+          className={cn("w-(--radix-popover-trigger-width) min-w-72 p-1", !open && "hidden")}
           onOpenAutoFocus={(e) => {
             e.preventDefault();
           }}

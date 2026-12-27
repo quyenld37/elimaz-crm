@@ -285,6 +285,18 @@ func phoneDigits(q string) (string, bool) {
 	return s, s != "" && !strings.ContainsFunc(s, notDigit)
 }
 
+// ProbesPhone báo q là một phần của SĐT mà không phải đúng 4 số cuối. Người không được xem SĐT mà tìm được bằng phần như vậy
+// thì thêm từng chữ số là dò ra cả số.
+func ProbesPhone(q string) bool {
+	q = strings.TrimSpace(q)
+	digits, ok := phoneDigits(q)
+	if !ok || len(digits) == minTailDigits {
+		return false
+	}
+	_, err := NormalizePhone(q)
+	return err != nil
+}
+
 func dedupe(ids []uuid.UUID) []uuid.UUID {
 	seen := make(map[uuid.UUID]bool, len(ids))
 	out := ids[:0]

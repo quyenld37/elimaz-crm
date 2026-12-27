@@ -27,6 +27,8 @@ func TestGuardReadRouteNeedsPermission(t *testing.T) {
 		{"đọc không khai quyền", Route{Method: "GET"}, has, http.StatusForbidden},
 		{"Authenticated, ai đã xác thực cũng qua", Route{Method: "GET", Authenticated: true}, none, http.StatusNoContent},
 		{"Authenticated nhưng là route ghi", Route{Method: "POST", Authenticated: true, Write: true}, has, http.StatusForbidden},
+		{"Authenticated, ghi, có tên trong danh sách", Route{Method: "POST", OperationID: "logout", Authenticated: true, Write: true}, none, http.StatusNoContent},
+		{"tên trong danh sách mà không Authenticated", Route{Method: "POST", OperationID: "logout", Write: true}, has, http.StatusForbidden},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

@@ -1,4 +1,4 @@
-// Ô chọn ngày bằng lịch. Giá trị là chuỗi 2026-12-25 (giờ Việt Nam); "" là chưa chọn.
+// Ô chọn ngày bằng lịch shadcn, không dùng ô ngày của trình duyệt. Giá trị là chuỗi 2026-12-25; "" là chưa chọn.
 import { useState } from "react";
 import { CalendarDays, X } from "lucide-react";
 import { vi } from "react-day-picker/locale";
@@ -9,12 +9,12 @@ import { cn } from "cn";
 
 const two = (n: number) => String(n).padStart(2, "0");
 /** Lịch dùng ngày theo máy đang mở; chỉ lấy năm, tháng, ngày nên không lệch múi giờ. */
-const toKey = (d: Date) => `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+export const toKey = (d: Date) => `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 function toDate(key: string): Date | undefined {
   const [y, m, d] = key.split("-").map(Number);
   return y === undefined || m === undefined || d === undefined || key === "" ? undefined : new Date(y, m - 1, d);
 }
-const dayText = (key: string) => key.split("-").reverse().join("/");
+export const dayText = (key: string) => key.split("-").reverse().join("/");
 
 export function DateField({
   id,
@@ -47,6 +47,7 @@ export function DateField({
   const picked = toDate(value);
   const from = toDate(min);
   const to = toDate(max);
+  const outside = [from === undefined ? [] : { before: from }, to === undefined ? [] : { after: to }].flat();
   return (
     <div className={cn("relative", className)}>
       <Popover open={open} onOpenChange={setOpen}>
@@ -71,10 +72,10 @@ export function DateField({
           <Calendar
             mode="single"
             locale={vi}
-            className="max-md:[--cell-size:--spacing(10)]"
+            className="[--cell-size:--spacing(8)] max-md:[--cell-size:--spacing(10)]"
             selected={picked}
             defaultMonth={picked ?? from ?? new Date()}
-            disabled={[...(from === undefined ? [] : [{ before: from }]), ...(to === undefined ? [] : [{ after: to }])]}
+            disabled={outside}
             onSelect={(d) => {
               if (d === undefined) return;
               onChange(toKey(d));

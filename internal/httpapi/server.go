@@ -6,6 +6,8 @@ package httpapi
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/sha256"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -44,6 +46,12 @@ type Deps struct {
 	Files files.FileStore
 	// Access kiểm thẻ Cloudflare Access (cmd/crm nối internal/adapters/cfaccess). nil → mọi route không công khai 401.
 	Access identity.Verifier
+	// StaffLogin là đăng nhập bằng mật khẩu và phiên (cmd/crm nối khi STAFF_AUTH=password). nil ở chế độ đó → mọi route
+	// không công khai 401. Chế độ access không dùng tới.
+	StaffLogin *identity.Authenticator
+	// Hasher băm mật khẩu cho createStaff, resetStaffPassword, ở cả hai chế độ. nil → bản của StaffLogin, để mọi lần băm
+	// trong tiến trình chung một số chỗ; không có StaffLogin (chế độ access) → bản riêng.
+	Hasher *identity.Hasher
 	// RateLimit: ngưỡng giới hạn tần suất theo nhân viên; để trống lấy mặc định 300 yêu cầu / 60 s.
 	RateLimit RateLimit
 	// WriteLockTimeout > 0 thay lock_timeout của db.TxAPI cho WriteTx (test ca retry_later); 0: db.TxAPI.
@@ -95,6 +103,8 @@ type Deps struct {
 	// 228). nil → bộ chạy mặc định (2 chỗ, 30 s) trên DB.
 	Reports *reporting.Interactive
 
+	secretKey      []byte        // khóa HMAC ngẫu nhiên của tiến trình cho mã băm thân có mật khẩu (idempotent; prepare)
+	mediaSlots     chan struct{} // tệp tải thẳng lên kênh đang đi qua máy chủ, tối đa maxMediaUploads (prepare)
 	limiter        *userLimiter  // một bộ đếm chung cho mọi route của nhân viên (prepare)
 	serviceLimiter *userLimiter  // bộ đếm dự phòng của khóa dịch vụ khi RateLimiter nil (prepare)
 	webCatalog     *web.Catalog  // danh mục cho website (prepare)
@@ -108,8 +118,21 @@ func prepare(d Deps) Deps {
 	if d.limiter == nil {
 		d.limiter = newUserLimiter(d.RateLimit)
 	}
+	if d.Hasher == nil && d.StaffLogin != nil {
+		d.Hasher = d.StaffLogin.Hasher
+	}
+	if d.Hasher == nil {
+		d.Hasher = identity.NewHasher(identity.HasherOptions{})
+	}
+	if len(d.secretKey) == 0 {
+		d.secretKey = make([]byte, sha256.Size)
+		_, _ = rand.Read(d.secretKey) // crypto/rand.Read không trả lỗi (Go ≥ 1.24)
+	}
 	if d.serviceLimiter == nil {
 		d.serviceLimiter = newUserLimiter(RateLimit{Max: defaultServiceRateMax, Window: time.Minute, Now: d.RateLimit.Now})
+	}
+	if d.mediaSlots == nil {
+		d.mediaSlots = make(chan struct{}, maxMediaUploads)
 	}
 	if d.Events == nil {
 		d.Events = events.NewRegistry()
@@ -178,8 +201,15 @@ func newMux(d Deps) (*http.ServeMux, int) {
 	registered := 0
 	for _, rt := range Routes {
 		var h http.Handler = api
-		if rt.Stream {
+		switch {
+		case rt.Stream:
 			h = stream(d) // câu trả lời text/event-stream: handler SSE riêng, không qua ogen
+		case rt.OperationID == opLogin:
+			h = login(d)
+		case rt.OperationID == opLogout:
+			h = logout(d)
+		case rt.OperationID == opChangeMyPassword:
+			h = changeMyPassword(d)
 		}
 		mux.Handle(rt.Pattern, chain(d, rt, h))
 		registered++
@@ -195,15 +225,27 @@ func newMux(d Deps) (*http.ServeMux, int) {
 // guard(route) → rateLimit (nhân viên: userRateLimit, bỏ qua Stream; service_key: serviceRateLimit) → admission
 // (route có Admission) → idempotent (route Write có IdempotencyMode required hoặc no-replay; route exempt bỏ qua,
 // ADR-47) → handler. Route Public bỏ qua auth, guard, rateLimit. Riêng healthDeep (công khai) qua healthToken (thẻ
-// HEALTH_TOKEN) ở chỗ của auth. Cổng nhận vào đứng trước chống trùng: yêu cầu bị cổng từ chối không giữ khóa.
+// HEALTH_TOKEN) ở chỗ của auth; uploadConversationMedia qua mediaGate ở chỗ của admission. Các route của chế độ password
+// (passwordOnly) ở chế độ access trả 404 như đường không có, trước mọi bước kiểm (403 của origin sẽ lộ là có đường). Cổng
+// nhận vào đứng trước chống trùng: yêu cầu bị cổng từ chối không giữ khóa.
 func chain(d Deps, rt Route, h http.Handler) http.Handler {
 	d = prepare(d)
+	if passwordOnly(rt.OperationID) && !passwordMode(d) {
+		return requestID(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeError(w, r, http.StatusNotFound, codeNotFound)
+		}))
+	}
 	service := rt.Auth == authServiceKey
 	if rt.Write && (rt.IdempotencyMode == modeRequired || rt.IdempotencyMode == modeNoReplay) {
 		h = idempotent(d, rt, h)
 	}
+	h = orderGate(d, rt, h) // trước idempotent: đơn ngoài phạm vi xem thì cả kết quả đã lưu cũng không phát lại
+	h = phoneGate(d, rt, h) // ngoài idempotent: kết quả đã lưu cũng che theo quyền của lần gọi này
 	if rt.Admission != "" {
 		h = admission(d, rt, h)
+	}
+	if rt.OperationID == opUploadMedia {
+		h = mediaGate(d, h)
 	}
 	if !rt.Public {
 		switch {
@@ -216,14 +258,14 @@ func chain(d Deps, rt Route, h http.Handler) http.Handler {
 		if service {
 			h = serviceKeyAuth(d, h)
 		} else {
-			h = auth(d, h)
+			h = staffAuth(d, h)
 		}
 	}
 	if rt.OperationID == opHealthDeep {
 		h = healthToken(d.Config.HealthToken, h)
 	}
 	if rt.Write && !service {
-		h = origin(d.Config.ConsoleOrigins, h)
+		h = origin(d.Config.ConsoleOrigins, writeContentType(rt), h)
 	}
 	h = bodyLimit(rt.BodyLimit, h)
 	h = otelhttp.NewHandler(observability.ScrubPanics(h), rt.Pattern)

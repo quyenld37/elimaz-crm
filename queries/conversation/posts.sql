@@ -4,14 +4,16 @@
 -- Ghi bài viết của Page theo mã ngoài (gửi lại không tạo trùng); loại đã biết không bị 'unknown' ghi đè, trường
 -- rỗng giữ giá trị cũ.
 INSERT INTO conversation.posts (tenant_id, channel_account_id, external_id, kind, permalink, snippet, created_time,
-                                fetched_at)
+                                picture_url, fetched_at)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @channel_account_id, @external_id, @kind,
-        sqlc.narg(permalink)::text, sqlc.narg(snippet)::text, sqlc.narg(created_time)::timestamptz, @fetched_at)
+        sqlc.narg(permalink)::text, sqlc.narg(snippet)::text, sqlc.narg(created_time)::timestamptz,
+        sqlc.narg(picture_url)::text, @fetched_at)
 ON CONFLICT (tenant_id, channel_account_id, external_id) DO UPDATE
 SET kind         = CASE WHEN EXCLUDED.kind = 'unknown' THEN conversation.posts.kind ELSE EXCLUDED.kind END,
     permalink    = coalesce(EXCLUDED.permalink, conversation.posts.permalink),
     snippet      = coalesce(EXCLUDED.snippet, conversation.posts.snippet),
     created_time = coalesce(EXCLUDED.created_time, conversation.posts.created_time),
+    picture_url  = coalesce(EXCLUDED.picture_url, conversation.posts.picture_url),
     fetched_at   = EXCLUDED.fetched_at
 RETURNING id, kind;
 

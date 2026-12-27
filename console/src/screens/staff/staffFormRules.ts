@@ -1,8 +1,8 @@
 // Luật của form và bảng Nhân viên. Máy chủ kiểm lại mọi điều (docs/plan/ky-thuat/phan-quyen-may-chu.md, PQ-3, PQ-7,
 // PQ-8); ở đây chỉ để báo đỏ đúng ô và không gửi thứ chắc chắn bị từ chối.
+import type { CreateStaffRequest, SetStaffAccessRequest, StaffMember } from "../../api";
 import { ApiError } from "../../app/errors";
 import { TEXT_WEAK_PASSWORD, validatePassword } from "../../shared/passwordRules";
-import type { NewStaff, StaffAccess, StaffRow } from "./pendingApi";
 
 export interface StaffDraft {
   roleKey: string;
@@ -36,6 +36,17 @@ export function validateNew(d: StaffDraft): StaffErrors {
 /** Không chọn kho nào là làm mọi kho: gửi null, không gửi mảng rỗng. */
 const warehousesOf = (d: StaffDraft) => (d.warehouseIds.length === 0 ? null : d.warehouseIds);
 
+/** Thân tạo tài khoản bằng tên đăng nhập: đủ bốn ô mà hợp đồng để tùy chọn cho thân cũ. */
+export type NewStaff = Required<
+  Pick<CreateStaffRequest, "username" | "password" | "displayName" | "roleKey" | "warehouseIds">
+>;
+
+/** Cái tên để nhận ra tài khoản: tên đăng nhập, chưa có thì email. */
+/** Vì sao mục Thêm nhân viên, Đặt lại mật khẩu khóa ở chế độ đăng nhập access. */
+export const TEXT_NEEDS_PASSWORD_LOGIN = "Dùng khi đăng nhập bằng mật khẩu";
+
+export const loginName = (r: StaffMember) => r.username ?? r.email;
+
 export function buildCreate(d: StaffDraft): NewStaff {
   return {
     username: d.username.trim(),
@@ -46,17 +57,17 @@ export function buildCreate(d: StaffDraft): NewStaff {
   };
 }
 
-export const buildAccess = (d: StaffDraft, version: number): StaffAccess => ({
+export const buildAccess = (d: StaffDraft, version: number): SetStaffAccessRequest => ({
   roleKey: d.roleKey,
   warehouseIds: warehousesOf(d),
   version,
 });
 
 /** Đổi nhóm thì máy chủ xóa quyền riêng: phải hỏi lại trước. Chỉ đổi kho thì quyền riêng còn nguyên. */
-export const dropsOwn = (row: StaffRow, roleKey: string) => row.hasOwnPermissions && roleKey !== row.roleKey;
+export const dropsOwn = (row: StaffMember, roleKey: string) => row.hasOwnPermissions && roleKey !== row.roleKey;
 
 /** Sửa nhóm, khóa, đặt lại mật khẩu: không với tài khoản chủ, không với chính mình. */
-export const canManage = (row: StaffRow, meId: string) => !row.isOwner && row.id !== meId;
+export const canManage = (row: StaffMember, meId: string) => !row.isOwner && row.id !== meId;
 
 export function serverError(e: unknown): { field: "username" | "password"; text: string } | null {
   if (!(e instanceof ApiError)) return null;
@@ -78,13 +89,13 @@ export interface StaffFilter {
 
 export const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
 
-export function filterStaff(rows: readonly StaffRow[], f: StaffFilter): StaffRow[] {
+export function filterStaff(rows: readonly StaffMember[], f: StaffFilter): StaffMember[] {
   const text = fold(f.text.trim());
   return rows.filter(
     (r) =>
       (f.warehouse === "" || r.warehouseIds === null || r.warehouseIds.includes(f.warehouse)) &&
       (f.role === "" || (r.roleKey ?? NO_ROLE) === f.role) &&
       (f.status === "" || r.status === f.status) &&
-      (text === "" || fold(`${r.displayName} ${r.username}`).includes(text)),
+      (text === "" || fold(`${r.displayName} ${r.username ?? ""} ${r.email}`).includes(text)),
   );
 }

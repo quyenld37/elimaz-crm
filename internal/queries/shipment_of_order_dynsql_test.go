@@ -66,6 +66,17 @@ func TestTrackingCodeOfOrder(t *testing.T) {
 	ship(&cur)
 	exec(`UPDATE fulfillment.shipments SET tracking_code = 'VTP123456', status = 'shipping' WHERE id = $1`, cur)
 	exec(`UPDATE ord.orders SET current_shipment_id = $2 WHERE id = $1`, o.ID, cur)
+	for tenant, want := range map[uuid.UUID]string{f.a: "shipping", other: ""} {
+		if err := tenancy.WithTenant(t.Context(), f.s.App, tenant, func(tx pgx.Tx) error {
+			got, err := queries.ShipmentStatusOfOrder(t.Context(), tx, o.ID)
+			if got != want {
+				t.Errorf("ShipmentStatusOfOrder = %q, muốn %q", got, want)
+			}
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if code, ok := read(f.a, o.ID); !ok || code != "VTP123456" {
 		t.Fatalf("vận đơn hiện hành: %q %v", code, ok)
 	}

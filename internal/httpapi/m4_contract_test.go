@@ -67,7 +67,7 @@ func TestM4Contract_StatusCodes(t *testing.T) {
 		req := httptest.NewRequestWithContext(t.Context(), r.Method, path, strings.NewReader(body))
 		if r.Write {
 			req.Header.Set("Origin", testOrigin)
-			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Content-Type", writeContentType(r))
 		}
 		noToken := httptest.NewRecorder()
 		srv.ServeHTTP(noToken, req)
@@ -79,12 +79,12 @@ func TestM4Contract_StatusCodes(t *testing.T) {
 			key++
 			return fmt.Sprintf("m4-%d", key)
 		}
-		expect(t, r.OperationID+" không quyền", serveAs(srv, keys, r.Method, path, "kho-m4@elimaz.test", next(), body),
+		expect(t, r.OperationID+" không quyền", serveTyped(srv, keys, r.Method, path, "kho-m4@elimaz.test", next(), writeContentType(r), body),
 			http.StatusForbidden, "forbidden")
 		if !pending[r.OperationID] {
 			continue
 		}
-		rec := serveAs(srv, keys, r.Method, path, "chu-m4@elimaz.test", next(), body)
+		rec := serveTyped(srv, keys, r.Method, path, "chu-m4@elimaz.test", next(), writeContentType(r), body)
 		if rec.Code != http.StatusNotImplemented && (!r.Write || rec.Code != http.StatusBadRequest) {
 			t.Errorf("%s (owner, chưa làm): mong 501 not_implemented, có %d %s", r.OperationID, rec.Code, rec.Body.String())
 		}

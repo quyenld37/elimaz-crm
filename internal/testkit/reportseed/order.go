@@ -44,11 +44,12 @@ type ReturnLine struct {
 }
 
 // ReturnSpec là một phiếu trả (Kind: carrier_return, customer_return…; Status: requested, received…). ReceivedAt
-// nil → chưa nhận. Tiền hoàn của phiếu là tổng Refund của các dòng.
+// nil → chưa nhận. Tiền hoàn của phiếu là tổng Refund của các dòng; Fee là phí trả hàng của phiếu.
 type ReturnSpec struct {
 	Kind, Status string
 	ReceivedAt   *time.Time
 	CreatedAt    time.Time
+	Fee          int64
 	Lines        []ReturnLine
 }
 
@@ -264,9 +265,9 @@ func (s *Seed) insertReturns(ctx context.Context, tx pgx.Tx, o OrderSpec, id uui
 		}
 		var rid uuid.UUID
 		if err := tx.QueryRow(ctx, `INSERT INTO ord.returns (tenant_id, code, order_id, kind, status, refund_amount, received_at,
-				created_at, updated_at)
-			VALUES ($1, $8, $2, $3, $4, $5, $6, $7, $7) RETURNING id`,
-			s.tenant, id, r.Kind, r.Status, total, r.ReceivedAt, r.CreatedAt, s.docCode("TH")).Scan(&rid); err != nil {
+				created_at, updated_at, return_fee)
+			VALUES ($1, $8, $2, $3, $4, $5, $6, $7, $7, $9) RETURNING id`,
+			s.tenant, id, r.Kind, r.Status, total, r.ReceivedAt, r.CreatedAt, s.docCode("TH"), r.Fee).Scan(&rid); err != nil {
 			return fmt.Errorf("phiếu trả: %w", err)
 		}
 		for _, l := range r.Lines {

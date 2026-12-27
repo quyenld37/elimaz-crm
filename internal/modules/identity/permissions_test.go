@@ -100,6 +100,7 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"customer.detail":          identity.ScopeNone,
 		"customer.create":          identity.ScopeNone,
 		"customer.delete":          identity.ScopeNone,
+		"customer.phone.read":      identity.ScopeNone, // PQ-6
 		"report.revenue.read":      identity.ScopeNone,
 		"report.order_status.read": identity.ScopeNone,
 		"report.source.read":       identity.ScopeNone,
@@ -144,8 +145,9 @@ func TestPermissionsList(t *testing.T) {
 		"catalog.cost.read": identity.ScopeNone, // SP-2
 		"order.create":      identity.ScopeNone, "order.read": identity.ScopeNone, "files.upload": identity.ScopeNone,
 		"platform.files.manage": identity.ScopeShop, "inventory.suppliers.manage": identity.ScopeNone,
-		"identity.roles.manage": identity.ScopeShop,
-		"inventory.read":        identity.ScopeByTarget, "inventory.documents.create": identity.ScopeByTarget,
+		"identity.roles.manage":       identity.ScopeShop,
+		"identity.view_limits.manage": identity.ScopeShop,
+		"inventory.read":              identity.ScopeByTarget, "inventory.documents.create": identity.ScopeByTarget,
 		"inventory.documents.post": identity.ScopeByTarget, "inventory.stocktake": identity.ScopeByTarget,
 		"inventory.stocktake.apply": identity.ScopeByTarget, "fulfillment.read": identity.ScopeByTarget,
 		"fulfillment.ship": identity.ScopeByTarget,

@@ -293,14 +293,14 @@ func TestOrdersReport_NineOrdersCompletedAndScope(t *testing.T) {
 	}
 }
 
-// Chiều ngược của nhãn: trên đủ miền bốn trục (7 trạng thái × 4 lý do chờ × 3 trạng thái đóng gói × 10 trạng thái vận
-// đơn kể cả chưa có), điều kiện SQL queries.OrderLabelCond của mỗi nhãn chọn đúng các bộ mà orderview.Label cho ra nhãn
+// Chiều ngược của nhãn: trên đủ miền năm trục (7 trạng thái × 4 lý do chờ × 3 trạng thái đóng gói × 10 trạng thái vận
+// đơn kể cả chưa có × đơn thường, đơn trả), điều kiện SQL queries.OrderLabelCond của mỗi nhãn chọn đúng các bộ mà orderview.Label cho ra nhãn
 // đó; mỗi bộ thuộc đúng một nhãn (hợp các tập phủ đủ miền).
 func TestStatusLabelCond_Domain(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
-	st, pr, pk, ss, axes := labelDomain()
-	if len(axes) != 840 {
+	st, pr, pk, ss, ot, axes := labelDomain()
+	if len(axes) != 1680 {
 		t.Fatalf("miền có %d bộ", len(axes))
 	}
 	seen := make([]int, len(axes))
@@ -309,11 +309,11 @@ func TestStatusLabelCond_Domain(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		rows, err := e.st.App.Pool.Query(t.Context(), `SELECT t.i FROM unnest($1::text[], $2::text[], $3::text[], $4::text[])
-				WITH ORDINALITY AS t(st, pr, pk, ss, i)
-			CROSS JOIN LATERAL (SELECT t.st AS status, t.pr AS pending_reason, t.pk AS packing_status) AS o
+		rows, err := e.st.App.Pool.Query(t.Context(), `SELECT t.i FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[])
+				WITH ORDINALITY AS t(st, pr, pk, ss, ot, i)
+			CROSS JOIN LATERAL (SELECT t.st AS status, t.pr AS pending_reason, t.pk AS packing_status, t.ot AS order_type) AS o
 			CROSS JOIN LATERAL (SELECT nullif(t.ss, '') AS status) AS s
-			WHERE `+cond, st, pr, pk, ss)
+			WHERE `+cond, st, pr, pk, ss, ot)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -335,9 +335,9 @@ func TestStatusLabelCond_Domain(t *testing.T) {
 	}
 }
 
-// labelDomain là đủ miền bốn trục của nhãn gộp (cột theo CHECK của ord.orders và fulfillment.shipments; vận đơn "" là
-// chưa có vận đơn hiện hành), dạng bốn mảng song song và bộ trục.
-func labelDomain() (st, pr, pk, ss []string, axes []orderview.Axes) {
+// labelDomain là đủ miền năm trục của nhãn gộp (cột theo CHECK của ord.orders và fulfillment.shipments; vận đơn "" là
+// chưa có vận đơn hiện hành), dạng năm mảng song song và bộ trục.
+func labelDomain() (st, pr, pk, ss, ot []string, axes []orderview.Axes) {
 	for _, s := range []string{"draft", "new", "confirmed", "cancel_requested", "cancelled", "delivered", "returned"} {
 		for _, p := range []string{"", "awaiting_customer", "out_of_stock", "discount_approval"} {
 			for _, k := range []string{"none", "picking", "packed"} {
@@ -345,11 +345,15 @@ func labelDomain() (st, pr, pk, ss []string, axes []orderview.Axes) {
 					"", "creating", "awaiting_pickup", "shipping", "cancel_requested", "returning",
 					"delivery_failed", "delivered", "returned", "cancelled",
 				} {
-					st, pr, pk, ss = append(st, s), append(pr, p), append(pk, k), append(ss, h)
-					axes = append(axes, orderview.Axes{Status: s, PendingReason: p, PackingStatus: k, ShipmentStatus: h})
+					for _, y := range []string{"ship", "customer_return"} {
+						st, pr, pk, ss, ot = append(st, s), append(pr, p), append(pk, k), append(ss, h), append(ot, y)
+						axes = append(axes, orderview.Axes{
+							Status: s, PendingReason: p, PackingStatus: k, ShipmentStatus: h, OrderType: y,
+						})
+					}
 				}
 			}
 		}
 	}
-	return st, pr, pk, ss, axes
+	return st, pr, pk, ss, ot, axes
 }

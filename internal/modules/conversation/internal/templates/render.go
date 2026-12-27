@@ -291,11 +291,11 @@ func (v *values) order(ctx context.Context) (uuid.UUID, string, error) {
 		return uuid.Nil, "", fmt.Errorf("đọc nhóm khách cho mẫu: %w", err)
 	}
 	o, err := v.q.TemplateLatestOrder(ctx, members)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, "", &VariableMissingError{Name: VarOrderCode}
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, "", fmt.Errorf("đọc đơn mới nhất cho mẫu: %w", err)
+	}
+	if err != nil || !o.OrderVisible {
+		return uuid.Nil, "", &VariableMissingError{Name: VarOrderCode}
 	}
 	return o.ID, o.Code, nil
 }

@@ -3,16 +3,22 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { getViewLimits, putViewLimits, type ViewLimits } from "../../api";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { failToast, isConflict } from "../../shared/khung";
-import { getViewLimits, putViewLimits, type ViewLimits } from "./pendingApi";
 
 export const VIEW_KEY = queryKey("identity.view-limits");
 
+export const readViewLimits = () => unwrap(getViewLimits());
+
+const sendLimits = (key: string, body: ViewLimits) =>
+  unwrap(putViewLimits({ body, headers: { "Idempotency-Key": key } }));
+
 export function useSaveViewLimits() {
   const qc = useQueryClient();
-  const write = useWriteAction(putViewLimits);
+  const write = useWriteAction(sendLimits);
   const [sent, setSent] = useState<ViewLimits>();
 
   /** Trả bản đã lưu, hoặc bản mới của máy chủ khi 409 (saved: false). */
@@ -26,7 +32,7 @@ export function useSaveViewLimits() {
       toast.success("Lưu cài đặt thành công");
       return { saved: true, fresh: r.data };
     }
-    const fresh = await qc.query({ queryKey: VIEW_KEY, queryFn: getViewLimits, staleTime: 0 }).catch(() => undefined);
+    const fresh = await qc.query({ queryKey: VIEW_KEY, queryFn: readViewLimits, staleTime: 0 }).catch(() => undefined);
     if (isConflict(r.error)) {
       toast.warning("Cài đặt vừa được người khác sửa", { description: "Đã tải bản mới, xem lại rồi làm lại." });
     } else failToast("Chưa lưu được cài đặt", r.error);

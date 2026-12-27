@@ -31,7 +31,7 @@ func (q *Queries) AddRolePermission(ctx context.Context, arg AddRolePermissionPa
 
 const getUserByEmail = `-- name: GetUserByEmail :one
 
-SELECT id, email::text AS email, status
+SELECT id, coalesce(email::text, '')::text AS email, status
 FROM identity.users
 WHERE email = $1::citext
 `
@@ -51,7 +51,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, tenant_id, email::text AS email, status
+SELECT id, tenant_id, coalesce(email::text, '')::text AS email, status
 FROM identity.users
 WHERE id = $1
 `
@@ -138,6 +138,21 @@ func (q *Queries) PutStaffAccess(ctx context.Context, arg PutStaffAccessParams) 
 		arg.UpdatedBy,
 	)
 	return err
+}
+
+const staffRoleKey = `-- name: StaffRoleKey :one
+SELECT r.key
+FROM identity.staff_access AS a
+JOIN identity.roles AS r ON r.tenant_id = a.tenant_id AND r.id = a.role_id
+WHERE a.user_id = $1
+`
+
+// Khóa nhóm của một nhân viên; không dòng: chưa xếp nhóm (giới hạn xem đơn, PR PQ-5).
+func (q *Queries) StaffRoleKey(ctx context.Context, userID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, staffRoleKey, userID)
+	var key string
+	err := row.Scan(&key)
+	return key, err
 }
 
 const upsertUser = `-- name: UpsertUser :one

@@ -210,11 +210,15 @@ type Config struct {
 	HeartbeatURL string
 	DBMaxConns   int32
 
+	PancakeMediaEnabled bool
+
 	Port int
 
 	SpoolDir              string
 	SelftestWebhookSecret string
 
+	StaffAuth        string
+	SessionKeys      logging.Secret
 	AccessTeamDomain string
 	AccessAUD        string
 	AccessMFAClaim   string
@@ -435,6 +439,7 @@ type TxOptions struct {
 	StatementTimeout time.Duration
 	IsoLevel         pgx.TxIsoLevel
 	ReadOnly         bool
+	Once             bool
 	Settings         []Setting
 }
 ```
@@ -750,6 +755,7 @@ type VariantURL struct {
 	Width  int
 	Format string
 	URL    string
+	Size   int64
 }
 func SelectPreset(vs []VariantURL, want int) []VariantURL
 type Verifier struct {
@@ -816,6 +822,7 @@ func (d *DailyFile) Dropped() int64
 func (d *DailyFile) Write(p []byte) (int, error)
 type Phone string
 func (Phone) LogValue() slog.Value
+func (p Phone) Masked() string
 type Secret string
 func (Secret) LogValue() slog.Value
 ```
@@ -1193,6 +1200,9 @@ type SSEOptions struct {
 	MaxPending int
 
 	Stop <-chan struct{}
+
+	Check      func(context.Context) bool
+	CheckEvery time.Duration
 }
 type Signal struct {
 	TenantID uuid.UUID
@@ -1324,6 +1334,7 @@ func ResolveTx(ctx context.Context, tx pgx.Tx, kind, externalKey string) (uuid.U
 func RouteOwners(ctx context.Context, tx pgx.Tx, kind string, keys []string) (map[string]uuid.UUID, error)
 func SeedTenant(ctx context.Context, owner *db.DB, name string) (uuid.UUID, error)
 func SetTenant(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error
+func WithSetting(ctx context.Context, set db.Setting) context.Context
 func WithTenant(ctx context.Context, d *db.DB, tenantID uuid.UUID, fn func(pgx.Tx) error, o ...db.TxOptions) error
 ```
 
@@ -1559,7 +1570,7 @@ export { watchApiLive } from "../shell/apiHealth"; // Canh API bằng /health/li
 export type { ApiLiveOptions } from "../shell/apiHealth";
 export { Banner, TEXT_API_DOWN, TEXT_RECONNECTING, TEXT_SESSION_EXPIRED } from "../shell/Banner"; // Băng báo của khung theo câu chữ spec 04 mục 6.
 export type { BannerProps } from "../shell/Banner";
-export { RealtimeStateContext, useRealtimeState } from "../shell/realtimeState"; // Trạng thái lớp realtime của tab cho màn cần nói riêng về nó (băng có nút "Tải lại ngay" của Inbox).
+export { RealtimeStateContext, useRealtimeState } from "../shell/realtimeState"; // Trạng thái lớp realtime của tab (Hộp chat không báo lỗi riêng khi băng chung đã báo mất kết nối).
 export { TEXT_BUSY, useWriteAction } from "../app/idempotency"; // Gửi yêu cầu ghi với khóa chống trùng; tự gửi lại cùng khóa khi máy chủ bận (503 retry_later, 409 request_in_progress, mạng).
 export type { WriteAction, WriteActionOptions, WriteResult } from "../app/idempotency";
 export { ApiError, ERROR_MESSAGES, NetworkError, TEXT_NETWORK, TEXT_UNKNOWN_ERROR, errorMessage, unwrap } from "../app/errors"; // Lỗi API: đổi kết quả client sinh thành dữ liệu hoặc ApiError/NetworkError; câu tiếng Việt cho mọi mã lỗi của hợp đồng.
@@ -1594,17 +1605,18 @@ export { EmptyBlock, ErrorBlock, Fact, ListPending, LoadingLines, Money, PageHea
 export { cleanPhone, displayPhone, formatCount, formatDate, formatDateTime, formatMoney, maskPhone, moneyInput, parseMoney } from "./format"; // Số, tiền, ngày giờ thành chữ; SĐT che giữa.
 export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ.
 export type { Hue } from "./status";
+export { TAG_COLORS, TagChip } from "./TagChip"; // Nhãn hội thoại theo màu đặt ở Cài đặt.
 export { ColumnMenu } from "./ColumnMenu"; // Chọn cột, ghim cột cho bảng: màn khai ColumnSpec, gọi useColumns, đặt nút ColumnMenu.
 export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
 export { ColumnHead, ColumnRows, ColumnTable, PickAll, columnHeads } from "./ColumnHead";
 export type { Columns } from "./useColumns";
-export { Popup, PopupBody, PopupError, PopupFooter } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
+export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.
-export { forgetLeave, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock"; // Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần.
+export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock"; // Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần.
 export { FormDialog, useReport } from "./FormDialog"; // Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport.
 export type { FormReport } from "./FormDialog";
 export { CreateMenu, LockedBlock, LockedItem, LockedItems, LockedMenu, LockedSection, LockedTabs, RowMenuTrigger, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
@@ -1614,8 +1626,10 @@ export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm 
 export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (màu, size) theo mã hoặc tên.
 export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập.
 export { INPUT, MoneyInput } from "./MoneyInput";
+export { DateField, dayText, toKey } from "./DateField"; // Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn).
+export { DateTimeField } from "./DateTimeField";
 export { TextField } from "./TextField"; // Ô chữ có nhãn, lỗi dưới ô.
-export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.write").
+export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.create").
 export type { Need } from "./perms";
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess"; // Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu.
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range"; // Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam.
@@ -1626,6 +1640,6 @@ export { AllSelect, FilterSelect, MoreFilters, RangeOptions, SearchBox } from ".
 export { useTableFit } from "./useTableFit"; // Bề rộng màn của bảng danh sách: narrow < 1440px, tight < 1100px.
 export type { Choice } from "./filters";
 export { orderSlots, provideOrderSlots } from "./orderSlots"; // Nhãn trạng thái đơn và chi tiết đơn của màn Đơn hàng, cho màn khác hiện lại tại chỗ.
-export type { OrderSlots } from "./orderSlots";
+export type { OrderAddress, OrderBox, OrderFormProps, OrderInitial, OrderSlots } from "./orderSlots";
 export { TickBox } from "./TickBox"; // Ô tích thuần cho bảng hàng nghìn ô (Checkbox của shadcn nặng hơn nhiều).
 ```

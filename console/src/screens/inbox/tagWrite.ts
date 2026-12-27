@@ -1,5 +1,5 @@
-// Gắn hay gỡ một nhãn của hội thoại (addConversationTag, removeConversationTag, có khóa chống trùng): dùng chung cho
-// khung Nhãn ở tab Thông tin (TagPicker) và thanh nhãn nhanh dưới khung chat (TagBar).
+// Gắn hay gỡ một nhãn của hội thoại (addConversationTag, removeConversationTag, có khóa chống trùng): TagMenu.tsx
+// dùng cho tab Thông tin và ô soạn.
 import { addConversationTag, removeConversationTag } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";

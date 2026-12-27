@@ -13,26 +13,50 @@ import (
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/send"
 	"elimaz.com.vn/crm/internal/platform/commands"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/platform/schedules"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/testkit"
 )
+
+// revealParts trả lịch conversation.send_reveal và việc nền cùng Kind của send.Parts, chọn theo tên; mỗi thứ phải có đúng
+// một.
+func revealParts(t *testing.T, d deps.Deps) (schedules.Schedule, queue.Handler) { //nolint:ireturn // handler của module chỉ có kiểu interface queue.Handler
+	t.Helper()
+	p := send.Parts(d)
+	var ss []schedules.Schedule
+	for _, s := range p.Schedules {
+		if s.Name == send.RevealSchedule {
+			ss = append(ss, s)
+		}
+	}
+	if len(ss) != 1 {
+		t.Fatalf("lịch %s: %d, muốn 1 (%+v)", send.RevealSchedule, len(ss), p.Schedules)
+	}
+	var hs []queue.Handler
+	for _, h := range p.Jobs {
+		if h.Kind().Name == ss[0].Kind.Name {
+			hs = append(hs, h)
+		}
+	}
+	if len(hs) != 1 {
+		t.Fatalf("việc nền %s: %d, muốn 1", ss[0].Kind.Name, len(hs))
+	}
+	return ss[0], hs[0]
+}
 
 // reveal chạy lịch conversation.send_reveal một lần cho tenant A (qua việc nền của lịch, worker thật) với đồng hồ của
 // env.
 func (e *env) reveal() {
 	e.t.Helper()
-	p := send.Parts(e.d)
-	if len(p.Schedules) != 1 || len(p.Jobs) != 1 {
-		e.t.Fatalf("send.Parts: %d lịch, %d việc nền; muốn 1, 1", len(p.Schedules), len(p.Jobs))
-	}
+	s, h := revealParts(e.t, e.d)
 	tenant := e.tenant
 	if err := tenancy.WithTenant(e.t.Context(), e.staff.App, e.tenant, func(tx pgx.Tx) error {
-		_, _, err := e.d.Queue.Enqueue(e.t.Context(), tx, p.Schedules[0].Kind, queue.NewJob{TenantID: &tenant, Payload: map[string]any{}, DedupeKey: uuid.NewString()})
+		_, _, err := e.d.Queue.Enqueue(e.t.Context(), tx, s.Kind, queue.NewJob{TenantID: &tenant, Payload: map[string]any{}, DedupeKey: uuid.NewString()})
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		e.t.Fatal(err)
 	}
-	w := queue.NewWorker(e.staff.App, p.Jobs, queue.WorkerOptions{WorkerID: "w-reveal", Logger: slog.New(slog.DiscardHandler)})
+	w := queue.NewWorker(e.staff.App, []queue.Handler{h}, queue.WorkerOptions{WorkerID: "w-reveal", Logger: slog.New(slog.DiscardHandler)})
 	testkit.DrainDue(e.t, e.staff.Owner, w)
 }
 
@@ -50,13 +74,13 @@ func (e *env) resolve() (done, requeued, still int) {
 func TestRevealSchedule(t *testing.T) {
 	t.Parallel()
 	p := send.Parts(deps.Deps{})
-	if len(p.Schedules) != 1 {
-		t.Fatalf("lịch = %+v", p.Schedules)
+	if len(p.Schedules) != 2 || len(p.Jobs) != 2 { // send_reveal và media_cleanup (HC-5)
+		t.Fatalf("%d việc nền, lịch = %+v; muốn 2, 2", len(p.Jobs), p.Schedules)
 	}
-	s := p.Schedules[0]
-	if send.RevealSchedule != "conversation.send_reveal" || s.Name != send.RevealSchedule || s.Every != 15*time.Second || !s.PerTenant ||
-		s.Kind.Name != p.Jobs[0].Kind().Name || s.Kind.Policy.MaxAttempts != 1 {
-		t.Fatalf("lịch = %+v, việc %q", s, p.Jobs[0].Kind().Name)
+	s, h := revealParts(t, deps.Deps{})
+	if send.RevealSchedule != "conversation.send_reveal" || s.Every != 15*time.Second || !s.PerTenant ||
+		s.Kind.Policy.MaxAttempts != 1 {
+		t.Fatalf("lịch = %+v, việc %q", s, h.Kind().Name)
 	}
 	if _, ok := any(p.Commands[0]).(commands.Looker); !ok {
 		t.Fatal("lệnh gửi tin phải có Looker (tra lại in_doubt)")

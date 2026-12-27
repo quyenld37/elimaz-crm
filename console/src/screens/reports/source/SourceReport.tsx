@@ -34,7 +34,7 @@ export function SourceReport() {
     { from: f.period.from, to: f.period.to, warehouseId: f.warehouseId, basis, channel, pageId, sourceId },
     f.bad === null && access.known,
   );
-  const choices = useQuery({ queryKey: queryKey("order.changed", "report-filters"), queryFn: loadReportFilters });
+  const choices = useQuery({ queryKey: queryKey("reports.filters"), queryFn: loadReportFilters });
   const columns = useReportColumns("bao-cao.kenh-ban", sourceColumns);
 
   const link = (group: GroupKey, row: SourceRow): string | undefined => {

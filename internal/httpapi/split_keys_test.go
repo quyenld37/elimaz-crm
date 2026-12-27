@@ -38,6 +38,7 @@ func splitRoutes() []splitRoute {
 		{"order.create", "createOrder"},
 		{"order.update", "updateOrder"},
 		{"order.note", "addOrderNote"},
+		{"order.update", "claimOrder"},
 		{"order.confirm", "confirmOrder"},
 		{"order.confirm", "reopenOrder"},
 		{"order.cancel", "cancelOrder"},
@@ -636,7 +637,7 @@ func TestCreateOrderAllowed_KeepPrices(t *testing.T) {
 			u.Grants = append(u.Grants, identity.Grant{Permission: identity.Permission(p), Scope: identity.Scope{Type: identity.ScopeAll}})
 		}
 		var in order.CreateInput
-		if err := createOrderAllowed(u, &in, nil); err != nil || in.KeepPrices != c.want {
+		if err := createOrderAllowed(u, &in, order.PhoneSource{}); err != nil || in.KeepPrices != c.want {
 			t.Errorf("thiếu %q: KeepPrices = %v, lỗi %v; mong %v", c.skip, in.KeepPrices, err, c.want)
 		}
 	}

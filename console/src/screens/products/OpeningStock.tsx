@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { createSupplier, type CreateSupplierRequest, type Supplier, type Warehouse } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
-import { TOPICS, queryKey } from "../../app/queryClient";
+import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -21,6 +21,7 @@ export function OpeningStock({
   warehouseId,
   supplierId,
   locked,
+  canSupplier,
   canAddSupplier,
   error,
   onWarehouse,
@@ -32,6 +33,8 @@ export function OpeningStock({
   supplierId: string;
   /** Phiếu đã lập: không đổi cửa hàng, nhà cung cấp được nữa. */
   locked: boolean;
+  /** Chọn nhà cung cấp làm phiếu thành phiếu nhập nhà cung cấp (inventory.receipt.create). */
+  canSupplier: boolean;
   canAddSupplier: boolean;
   error: string | undefined;
   onWarehouse: (id: string) => void;
@@ -68,7 +71,7 @@ export function OpeningStock({
           <div className="flex gap-2">
             <Select
               value={supplierId === "" ? NONE : supplierId}
-              disabled={locked}
+              disabled={locked || !canSupplier}
               onValueChange={(v) => {
                 onSupplier(v === NONE ? "" : v);
               }}
@@ -136,7 +139,7 @@ function SupplierForm({ onClose, onDone }: { onClose: () => void; onDone: (s: Su
       failToast("Chưa thêm được nhà cung cấp", r.error);
       return;
     }
-    qc.setQueryData<Supplier[]>(queryKey(TOPICS.balance, "suppliers"), (old) => [...(old ?? []), r.data]);
+    qc.setQueryData<Supplier[]>(queryKey("inventory.suppliers"), (old) => [...(old ?? []), r.data]);
     toast.success("Đã thêm nhà cung cấp");
     onDone(r.data);
   };

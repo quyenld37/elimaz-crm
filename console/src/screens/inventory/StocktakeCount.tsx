@@ -77,7 +77,7 @@ export function StocktakeCount({ id, onClose }: { id: string; onClose: () => voi
   const detail = useQuery({ queryKey: detailKey, queryFn: () => unwrap(getStocktake({ path: { id } })) });
   const data = detail.data;
   const warehouses = useQuery({
-    queryKey: queryKey(TOPICS.balance, "warehouses"),
+    queryKey: queryKey("inventory.warehouses"),
     queryFn: () => unwrap(listWarehouses()),
   });
   const refresh = () => void qc.invalidateQueries({ queryKey: detailKey });

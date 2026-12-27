@@ -1,6 +1,6 @@
 // Mở form Thêm đơn hay một đơn từ màn khác (màn Khách hàng) rồi quay lại đúng chỗ đó.
 
-import type { Address, CustomerListItem } from "../api";
+import type { Address, CustomerListItem, OldArea } from "../api";
 import { displayPhone } from "./khung/format";
 import { isMasked } from "./phone";
 
@@ -17,6 +17,7 @@ export interface OrderSeed {
     provinceCode: string;
     wardCode: string;
     wardName?: string;
+    oldArea?: OldArea | undefined;
   };
 }
 
@@ -29,6 +30,7 @@ export function addressFields(a: Address): OrderSeed["address"] {
     provinceCode: a.provinceCode ?? "",
     wardCode: a.wardCode ?? "",
     ...(a.wardName === undefined ? {} : { wardName: a.wardName }),
+    ...(a.oldArea === undefined ? {} : { oldArea: a.oldArea }),
   };
 }
 

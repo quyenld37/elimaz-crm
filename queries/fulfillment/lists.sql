@@ -62,6 +62,7 @@ JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.ca
 JOIN ord.orders_v o ON o.tenant_id = s.tenant_id AND o.id = s.order_id
 WHERE s.stuck_since IS NOT NULL
   AND s.seller_id = @seller_id
+  AND ord.order_visible(s.order_id)
   AND s.status IN ('creating', 'awaiting_pickup', 'shipping', 'delivery_failed', 'returning', 'cancel_requested')
   AND (sqlc.narg(status)::text IS NULL OR s.status = sqlc.narg(status)::text)
   AND (sqlc.narg(account_id)::uuid IS NULL OR s.carrier_account_id = sqlc.narg(account_id)::uuid)
@@ -82,6 +83,7 @@ JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.ca
 JOIN ord.orders_v o ON o.tenant_id = s.tenant_id AND o.id = s.order_id
 WHERE s.status = 'cancelled' AND s.cancel_kind = 'carrier_cancelled'
   AND s.seller_id = @seller_id
+  AND ord.order_visible(s.order_id)
   AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))
   AND (sqlc.narg(after_at)::timestamptz IS NULL
        OR (s.last_status_at, s.id) < (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
@@ -100,6 +102,7 @@ JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.ca
 JOIN ord.orders_v o ON o.tenant_id = s.tenant_id AND o.id = s.order_id
 WHERE x.status = 'open'
   AND s.seller_id = @seller_id
+  AND ord.order_visible(s.order_id)
   AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))
   AND (sqlc.narg(after_at)::timestamptz IS NULL
        OR (x.created_at, x.id) > (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
@@ -114,32 +117,32 @@ SELECT
     (SELECT count(*) FROM fulfillment.shipment_anomalies x
      JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE x.status = 'open' AND s.seller_id = sqlc.arg(seller_id)::uuid
+     WHERE x.status = 'open' AND s.seller_id = sqlc.arg(seller_id)::uuid AND ord.order_visible(s.order_id)
        AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))) AS review,
     (SELECT count(*) FROM fulfillment.shipments s
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE s.stuck_since IS NOT NULL AND s.seller_id = sqlc.arg(seller_id)::uuid
+     WHERE s.stuck_since IS NOT NULL AND s.seller_id = sqlc.arg(seller_id)::uuid AND ord.order_visible(s.order_id)
        AND s.status IN ('creating', 'awaiting_pickup', 'shipping', 'delivery_failed', 'returning', 'cancel_requested')
        AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))) AS stuck,
     (SELECT count(*) FROM fulfillment.callback_tasks c
      JOIN fulfillment.shipments s ON s.tenant_id = c.tenant_id AND s.id = c.shipment_id
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE c.status IN ('open', 'in_progress') AND s.seller_id = sqlc.arg(seller_id)::uuid
+     WHERE c.status IN ('open', 'in_progress') AND s.seller_id = sqlc.arg(seller_id)::uuid AND ord.order_visible(s.order_id)
        AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))) AS callbacks_open,
     (SELECT count(*) FROM fulfillment.callback_tasks c
      JOIN fulfillment.shipments s ON s.tenant_id = c.tenant_id AND s.id = c.shipment_id
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE c.status IN ('open', 'in_progress') AND s.seller_id = sqlc.arg(seller_id)::uuid AND c.due_at < sqlc.arg(now)::timestamptz
+     WHERE c.status IN ('open', 'in_progress') AND s.seller_id = sqlc.arg(seller_id)::uuid AND ord.order_visible(s.order_id) AND c.due_at < sqlc.arg(now)::timestamptz
        AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[])))
         AS callbacks_overdue,
     (SELECT count(*) FROM fulfillment.shipment_anomalies x
      JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE x.status = 'open' AND s.seller_id = sqlc.arg(seller_id)::uuid AND x.kind = ANY (sqlc.arg(in_doubt_kinds)::text[])
+     WHERE x.status = 'open' AND s.seller_id = sqlc.arg(seller_id)::uuid AND ord.order_visible(s.order_id) AND x.kind = ANY (sqlc.arg(in_doubt_kinds)::text[])
        AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))) AS in_doubt,
     (SELECT count(*) FROM fulfillment.shipments s
      JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
-     WHERE s.status = 'cancelled' AND s.cancel_kind = 'carrier_cancelled' AND s.seller_id = sqlc.arg(seller_id)::uuid
+     WHERE s.status = 'cancelled' AND s.cancel_kind = 'carrier_cancelled' AND s.seller_id = sqlc.arg(seller_id)::uuid AND ord.order_visible(s.order_id)
        AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))) AS carrier_cancelled;
 
 -- name: AnomalyForResolve :one

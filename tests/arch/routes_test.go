@@ -18,8 +18,8 @@ import (
 	"elimaz.com.vn/crm/internal/testkit"
 )
 
-// Route công khai chỉ là ba đường health; route "chỉ cần đăng nhập" chỉ là GET /api/v1/me (Task 315), danh mục tỉnh
-// xã, thông tin shop (CD-1), mẫu in đang dùng (CD-3) và nguồn đơn (PQ-1); mọi route khác khai một quyền có trong
+// Route công khai chỉ là ba đường health và login (PQ-7); route "chỉ cần đăng nhập" chỉ là GET /api/v1/me (Task 315), danh
+// mục tỉnh xã, thông tin shop (CD-1), mẫu in đang dùng (CD-3), nguồn đơn (PQ-1), đăng xuất và phiên của mình (PQ-7), tài khoản và mật khẩu của mình (PQ-8); mọi route khác khai một quyền có trong
 // identity.Permissions.
 func TestRoutesPublicSetAndPermissions(t *testing.T) {
 	var public, authOnly []string
@@ -27,8 +27,8 @@ func TestRoutesPublicSetAndPermissions(t *testing.T) {
 		switch {
 		case r.Public && r.Permission != "":
 			t.Errorf("%s vừa công khai vừa có quyền", r.OperationID)
-		case r.Authenticated && (r.Public || r.Permission != "" || r.Write):
-			t.Errorf("%s chỉ cần đăng nhập mà vẫn công khai, có quyền hoặc là route ghi", r.OperationID)
+		case r.Authenticated && (r.Public || r.Permission != ""):
+			t.Errorf("%s chỉ cần đăng nhập mà vẫn công khai hoặc có quyền", r.OperationID)
 		case r.Authenticated:
 			authOnly = append(authOnly, r.Pattern)
 		case r.Public:
@@ -39,13 +39,17 @@ func TestRoutesPublicSetAndPermissions(t *testing.T) {
 	}
 	slices.Sort(public)
 	slices.Sort(authOnly)
-	want := []string{"GET /health/deep", "GET /health/live", "GET /health/ready"}
+	want := []string{"GET /health/deep", "GET /health/live", "GET /health/ready", "POST /api/v1/auth/login"}
 	if !slices.Equal(public, want) {
 		t.Fatalf("tập route công khai phải là %v, có %v", want, public)
 	}
+	// Route ghi ở đây chỉ được chạm phiên, tài khoản của chính người gọi (ADR-53 quyết định 13).
 	if want := []string{
-		"GET /api/v1/admin-units", "GET /api/v1/me", "GET /api/v1/settings/print-templates", "GET /api/v1/settings/shop",
-		"GET /api/v1/traffic-sources",
+		"DELETE /api/v1/auth/sessions/{sessionId}",
+		"GET /api/v1/admin-units", "GET /api/v1/auth/sessions", "GET /api/v1/me", "GET /api/v1/me/account",
+		"GET /api/v1/old-admin-units", "GET /api/v1/settings/print-templates", "GET /api/v1/settings/shop",
+		"GET /api/v1/traffic-sources", "POST /api/v1/auth/logout",
+		"PUT /api/v1/me/account", "PUT /api/v1/me/password",
 	}; !slices.Equal(authOnly, want) {
 		t.Fatalf("tập route chỉ cần đăng nhập phải là %v, có %v", want, authOnly)
 	}
@@ -61,6 +65,8 @@ func TestRoutesAllServed(t *testing.T) {
 		Logger: slog.New(slog.NewJSONHandler(&logs, nil)),
 	})
 	param := regexp.MustCompile(`\{[^}]+\}`)
+	// Chế độ access (mặc định): các route của chế độ password phải y như đường không có (ADR-53).
+	passwordOnly := []string{"login", "logout", "listMySessions", "revokeMySession", "getMyAccount", "updateMyAccount", "changeMyPassword"}
 	for _, r := range httpapi.Routes {
 		_, path, _ := strings.Cut(r.Pattern, " ")
 		path = param.ReplaceAllString(path, "0195f3a0-0000-7000-8000-000000000001")
@@ -69,6 +75,12 @@ func TestRoutesAllServed(t *testing.T) {
 		req.Header.Set("Content-Type", "application/json")
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
+		if slices.Contains(passwordOnly, r.OperationID) {
+			if rec.Code != http.StatusNotFound {
+				t.Errorf("%s ở chế độ access phải 404, có %d", r.OperationID, rec.Code)
+			}
+			continue
+		}
 		if rec.Code == http.StatusNotFound || rec.Code == http.StatusMethodNotAllowed {
 			t.Errorf("%s (%s) không được phục vụ: %d %s", r.OperationID, r.Pattern, rec.Code, rec.Body.String())
 		}
@@ -81,7 +93,7 @@ func TestRoutesAllServed(t *testing.T) {
 }
 
 // idempotencyProblems trả mỗi route sai luật chống trùng một dòng nêu operationId (ADR-41, ADR-47): route exempt hoặc
-// no-replay phải là POST và có lý do; route ghi khác phải required; route đọc không có chế độ.
+// no-replay phải là POST (no-replay: cả PUT) và có lý do; route ghi khác phải required; route đọc không có chế độ.
 func idempotencyProblems(routes []httpapi.Route) []string {
 	var out []string
 	for _, r := range routes {
@@ -93,8 +105,8 @@ func idempotencyProblems(routes []httpapi.Route) []string {
 			if strings.TrimSpace(r.IdempotencyReason) == "" {
 				out = append(out, r.OperationID+": "+r.IdempotencyMode+" thiếu IdempotencyReason")
 			}
-			if r.Method != http.MethodPost {
-				out = append(out, r.OperationID+": "+r.IdempotencyMode+" chỉ cho POST")
+			if r.Method != http.MethodPost && (r.IdempotencyMode != "no-replay" || r.Method != http.MethodPut) {
+				out = append(out, r.OperationID+": "+r.IdempotencyMode+" chỉ cho POST (no-replay: cả PUT)")
 			}
 		case r.IdempotencyMode != "required":
 			out = append(out, r.OperationID+": route ghi phải IdempotencyMode required, có "+strconv.Quote(r.IdempotencyMode))
@@ -132,7 +144,8 @@ func TestRoutesIdempotencyModes(t *testing.T) {
 
 // authProblems trả mỗi route sai luật x-auth (M5-05, luật openapi 6) một dòng nêu operationId: Auth chỉ nhận access,
 // service_key, public; public đúng khi Public; route service_key chỉ ở /api/v1/web/*, khai quyền web.*, path
-// /api/v1/web/* luôn service_key; Admission chỉ trên route service_key required; BodyLimit 0 hoặc 1 KiB – 8 MiB.
+// /api/v1/web/* luôn service_key; Admission chỉ trên route service_key required; BodyLimit 0 hoặc 1 KiB –
+// 15.000.000 byte (video của uploadConversationMedia, HC-5).
 func authProblems(routes []httpapi.Route) []string {
 	var out []string
 	for _, r := range routes {
@@ -151,8 +164,8 @@ func authProblems(routes []httpapi.Route) []string {
 		if r.Admission != "" && (r.Auth != "service_key" || r.IdempotencyMode != "required") {
 			out = append(out, r.OperationID+": Admission chỉ trên route service_key required")
 		}
-		if r.BodyLimit != 0 && (r.BodyLimit < 1<<10 || r.BodyLimit > 8<<20) {
-			out = append(out, r.OperationID+": BodyLimit ngoài 1 KiB – 8 MiB")
+		if r.BodyLimit != 0 && (r.BodyLimit < 1<<10 || r.BodyLimit > 15_000_000) {
+			out = append(out, r.OperationID+": BodyLimit ngoài 1 KiB – 15.000.000 byte")
 		}
 	}
 	return out

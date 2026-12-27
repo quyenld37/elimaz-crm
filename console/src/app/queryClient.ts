@@ -2,8 +2,9 @@
 //
 // Quy ước khóa truy vấn: phần tử đầu là chủ đề realtime của dữ liệu (`queryKey(TOPICS.product, "list", params)`).
 // Báo hiệu changed của chủ đề X → đánh dấu cũ mọi truy vấn bắt đầu bằng X, chỉ tải lại truy vấn đang mở (có màn đang
-// xem). resync (nối lại, lưới an toàn 20 s) → như vậy cho mọi truy vấn. Báo hiệu không mang dữ liệu: luôn tải lại
-// bằng API (spec 04 mục 6).
+// xem). resync (vừa nối hay nối lại) → như vậy cho mọi truy vấn. Báo hiệu không mang dữ liệu: luôn tải lại bằng API
+// (spec 04 mục 6). Nhịp dự phòng 20 s chỉ cho LIVE_TOPICS (chủ shop 27/12/2026); dữ liệu khác mới lại khi vào màn, khi
+// có báo hiệu, khi mở lại tab.
 import { QueryClient, type QueryKey } from "@tanstack/react-query";
 import type { ChangedEvent } from "../realtime/client";
 import { ApiError } from "./errors";
@@ -91,4 +92,33 @@ export function onRealtimeChanged(qc: QueryClient, e: ChangedEvent): void {
 /** Nối onResync của createRealtimeClient: tải lại mọi truy vấn đang mở. */
 export function onRealtimeResync(qc: QueryClient): void {
   void qc.invalidateQueries({ refetchType: "active" });
+}
+
+/** Số cũ là bán nhầm hay trả lời sót: đơn, vận đơn, tồn kho, hội thoại. Chỉ nhóm này có nhịp dự phòng. */
+const LIVE_TOPICS: readonly unknown[] = ["order.changed", "shipment.changed", TOPICS.balance, "conversation.changed"];
+const FRESH_MS = 20_000;
+
+/** Nối onTick của createRealtimeClient. Tab ẩn thì bỏ nhịp; truy vấn có refetchInterval đã tự gọi thì không gọi thêm. */
+export function refreshLive(qc: QueryClient): void {
+  if (document.visibilityState !== "visible") return;
+  void qc.invalidateQueries({
+    refetchType: "active",
+    predicate: (q) =>
+      LIVE_TOPICS.includes(q.queryKey[0]) && !q.observers.some((o) => Boolean(o.options.refetchInterval)),
+  });
+}
+
+/** Mở lại tab: tải một lần các truy vấn đang mở đã quá 20 s. Trả hàm hủy. */
+export function refreshOnReturn(qc: QueryClient): () => void {
+  const onVisible = () => {
+    if (document.visibilityState !== "visible") return;
+    void qc.invalidateQueries({
+      refetchType: "active",
+      predicate: (q) => Date.now() - q.state.dataUpdatedAt >= FRESH_MS,
+    });
+  };
+  document.addEventListener("visibilitychange", onVisible);
+  return () => {
+    document.removeEventListener("visibilitychange", onVisible);
+  };
 }

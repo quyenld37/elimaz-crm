@@ -6,10 +6,12 @@
 export const TEXT_UNKNOWN_ERROR = "Có lỗi, chưa làm được. Thử lại sau ít phút";
 /** Câu khi yêu cầu không tới được máy chủ (mạng, cổng vào). */
 export const TEXT_NETWORK = "Mất kết nối, chưa rõ đã lưu chưa. Bấm lại để gửi lại, không bị trùng";
+/** Như trên nhưng khi chỉ tải dữ liệu để xem: không có gì để lưu hay gửi trùng. */
+const TEXT_NETWORK_READ = "Mất kết nối. Kiểm tra mạng rồi bấm Thử lại";
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // Chung (M0)
-  already_processed: "Việc này đã được xử lý rồi",
+  already_processed: "Việc này đã được xử lý rồi. Tải lại trang để xem kết quả",
   bad_origin: "Yêu cầu không đến từ trang CRM. Tải lại trang rồi thử lại",
   bad_request: "Dữ liệu gửi lên không đúng dạng. Tải lại trang rồi thử lại",
   body_too_large: "Dữ liệu gửi lên quá lớn",
@@ -20,6 +22,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   internal: "Hệ thống gặp lỗi, chưa làm được. Thử lại sau ít phút",
   invalid_input: "Có ô nhập chưa đúng. Kiểm tra lại các ô được đánh dấu",
   job_state_conflict: "Việc nền đã đổi trạng thái. Tải lại để xem trạng thái mới",
+  login_failed: "Tên đăng nhập hoặc mật khẩu không đúng",
+  login_required: "Phiên đã hết, đăng nhập lại để tiếp tục",
   mfa_required: "Cần đăng nhập lại có bước xác minh thứ hai",
   not_found: "Không tìm thấy, có thể đã bị xóa",
   not_implemented: "Chức năng này chưa có",
@@ -33,10 +37,14 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // Nhân viên và vai trò
   cannot_modify_self: "Bạn không thể sửa quyền hay khóa chính mình",
   email_taken: "Email này đã có trong hệ thống",
+  password_policy: "Mật khẩu quá dễ đoán, chọn mật khẩu khác",
+  username_missing: "Người này chưa có tên đăng nhập nên chưa đặt mật khẩu được",
+  username_taken: "Tên đăng nhập này đã có",
+  wrong_password: "Mật khẩu hiện tại không đúng",
   function_locked: "Dòng này chưa mở, không tích được. Tải lại trang để xem bảng mới",
-  grant_exceeds_actor: "Bạn không thể cấp quyền mà chính bạn không có",
+  grant_exceeds_actor: "Vượt quá quyền của bạn: chỉ đổi được quyền và kho mà chính bạn đang có",
   last_owner: "Phải còn ít nhất một Chủ đang hoạt động",
-  owner_role_locked: "Vai trò Chủ luôn có đủ mọi quyền, không sửa được",
+  owner_role_locked: "Tài khoản chủ luôn đủ quyền: không khóa, không đổi nhóm, kho hay quyền được",
   role_archived: "Vai trò đã lưu trữ, không gán được",
   role_name_taken: "Đã có vai trò cùng tên",
   roles_fixed: "Danh sách nhóm quyền là cố định, không thêm hay lưu trữ được",
@@ -81,6 +89,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   file_purpose_not_allowed: "Không tải được loại tệp này vào chỗ này",
   file_too_large: "Tệp quá lớn",
   file_type_not_allowed: "Loại tệp này không được nhận",
+  media_not_supported: "Trang này chưa gửi được ảnh, video từ CRM",
   import_not_ready: "Tệp nhập chưa kiểm xong hoặc còn dòng lỗi",
   restore_expired: "Đã quá hạn khôi phục",
   unknown_preset: "Bộ kích thước ảnh này chưa có",
@@ -94,6 +103,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   import_file_invalid: "Tệp nhập không dùng được. Tải lại tệp đúng mẫu",
   import_too_large: "Tệp nhập quá lớn hoặc quá nhiều dòng",
   invalid_phone: "Số điện thoại không hợp lệ",
+  phone_masked: "Số điện thoại đang bị che. Gõ lại đủ số, hoặc để nguyên nếu không đổi số",
   invalid_tag_rule: "Quy tắc nhãn chưa đúng. Kiểm tra lại các điều kiện",
   invalid_transition: "Đơn đang ở trạng thái không làm được việc này. Tải lại để xem trạng thái mới",
   line_discount_exceeds: "Giảm giá dòng lớn hơn thành tiền của dòng",
@@ -104,7 +114,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   needs_approval: "Đơn đang chờ duyệt giảm giá",
   order_discount_exceeds: "Giảm giá đơn lớn hơn tạm tính",
   order_locked_by_shipment: "Đơn đã gửi hãng vận chuyển, không sửa được mục này",
-  query_too_short: "Nhập thêm vài ký tự để tìm",
+  query_too_short: "Gõ thêm để tìm. Số điện thoại thì gõ đủ số hoặc 4 số cuối",
   return_not_allowed: "Đơn hoặc phiếu trả không ở trạng thái làm được việc này",
   return_qty_exceeds: "Số lượng trả vượt số còn trả được",
   qty_mismatch: "Số tốt, hỏng, thiếu của mỗi dòng phải cộng đúng bằng số trên phiếu, và đủ mọi dòng",
@@ -126,7 +136,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   exchange_credit_pending:
     "Đơn đổi chưa có phiếu cấn trừ tiền món trả. Chờ vài giây rồi gửi lại; chờ lâu mà chưa có thì tích Gửi không cấn trừ (khách trả đủ COD, tiền món trả hoàn qua Nghĩa vụ hoàn)",
   create_in_progress: "Đang gửi hãng hoặc chưa rõ hãng đã tạo vận đơn. Chờ kết quả hoặc xử lý mục Không rõ trước",
-  source_order_not_found: "Đơn gốc không còn, không sao chép được",
+  source_order_not_found: "Không lấy được thông tin từ đơn gốc: đơn không còn, của khách khác, hoặc bạn không được xem",
   order_not_deletable: "Bạn không thể xóa đơn hàng đang chuyển, thành công hoặc đã chuyển hoàn",
   order_not_shippable: "Đơn chưa ở trạng thái gửi hãng được (phải Đã xác nhận và chưa có vận đơn)",
   payment_exceeds_total: "Tổng tiền đã thu sẽ vượt tổng đơn. Kiểm lại số tiền",
@@ -418,4 +428,9 @@ export function errorMessage(err: unknown): string {
   const text = Object.hasOwn(ERROR_MESSAGES, err.code) ? ERROR_MESSAGES[err.code] : undefined;
   if (text !== undefined) return fill(text, err.details);
   return err.requestId === undefined ? TEXT_UNKNOWN_ERROR : `${TEXT_UNKNOWN_ERROR} (mã yêu cầu ${err.requestId})`;
+}
+
+/** Câu của một lỗi khi tải dữ liệu để xem (khối "Chưa tải được…"). */
+export function readErrorMessage(err: unknown): string {
+  return err instanceof NetworkError ? TEXT_NETWORK_READ : errorMessage(err);
 }

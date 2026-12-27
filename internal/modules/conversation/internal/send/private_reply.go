@@ -46,7 +46,7 @@ const noteIdentityTaken = "Facebook báo người nhận tin riêng đã thuộc
 // PrivateReply nhắn riêng người viết comment in.CommentMessageID của hội thoại comment conversationID bằng nhân viên u
 // lúc now, trong tx tenant của bên gọi (WriteTx). Tin kind private_reply nằm trong hội thoại hộp thư của cùng khách và
 // Page (đúng khóa luồng = mã người comment, không có thì hộp thư mới nhất của khách, không có nữa thì tạo); hai hội
-// thoại khóa theo id tăng dần (ADR-46 nhóm 6). Lỗi: không có hay không quyền → access.ErrNotFound; không phải hội thoại
+// thoại khóa theo id tăng dần (ADR-46 nhóm 6), hội thoại nào chưa ai phụ trách thì u nhận. Lỗi: không có hay không quyền → access.ErrNotFound; không phải hội thoại
 // comment, chữ rỗng hay quá 2 000 ký tự → ErrInvalidInput; không phải comment của khách → ErrNotCustomerComment; Page
 // chỉ xem → ErrReadOnly; đã nhắn → ErrPrivateReplyUsed; quá 7 ngày → *NotAllowedError private_reply_expired.
 func PrivateReply(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, conversationID uuid.UUID,
@@ -80,6 +80,9 @@ func PrivateReply(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, 
 		return Message{}, privateUsed(env.countBlocked(acc.ID, err))
 	}
 	if inbox, err = ensureInbox(ctx, tx, th, inbox, now); err != nil {
+		return Message{}, err
+	}
+	if err := env.claim(ctx, tx, u, c.ID, inbox); err != nil {
 		return Message{}, err
 	}
 	m, err := insertAction(ctx, tx, u, actionRow{
@@ -222,7 +225,7 @@ func privateState(acc channel.ChannelAccount, createdAt time.Time, used bool) ch
 	at := createdAt.UTC()
 	return channel.ConversationState{
 		Purpose: channel.PurposePrivateReply, Kind: kindComment, CommentCreatedAt: &at, PrivateReplyUsed: used,
-		ReadOnly: acc.SendMode != channel.SendModeEnabled,
+		ReadOnly: acc.SendMode != channel.SendModeEnabled, Platform: channel.PlatformOf(acc.Channel, acc.ExternalID),
 	}
 }
 
@@ -245,10 +248,16 @@ func latestPrivate(ctx context.Context, tx pgx.Tx, acc uuid.UUID, ext pgtype.Tex
 
 // commenterOf là mã người comment trong khóa luồng của hội thoại comment (<bài>:<người comment>).
 func commenterOf(threadRef string) string {
+	_, commenter := threadOf(threadRef)
+	return commenter
+}
+
+// threadOf tách khóa luồng của hội thoại comment thành mã bài và mã người comment; không có dấu ":" → bài rỗng.
+func threadOf(threadRef string) (post, commenter string) {
 	if i := strings.LastIndexByte(threadRef, ':'); i >= 0 {
-		return threadRef[i+1:]
+		return threadRef[:i], threadRef[i+1:]
 	}
-	return threadRef
+	return "", threadRef
 }
 
 // privateCommand là lệnh command.fb.private_reply: khuôn của lệnh gửi tin, khác phần đọc và OnDone (gắn PSID người

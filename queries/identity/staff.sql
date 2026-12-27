@@ -3,7 +3,8 @@
 
 -- name: ListStaffRows :many
 -- Mọi nhân viên, hoặc một nhân viên khi user_id khác NULL, kèm nhóm và kho; thiếu dòng staff_access là chưa xếp nhóm.
-SELECT u.id, u.email::text AS email, u.display_name, u.status, u.version, u.created_at,
+SELECT u.id, coalesce(u.email::text, '')::text AS email, coalesce(u.username::text, '')::text AS username,
+       u.display_name, u.status, u.version, u.created_at,
        coalesce(r.key, '')::text AS role_key, coalesce(r.name, '')::text AS role_name,
        a.warehouse_ids, a.page_ids, a.own_permissions
 FROM identity.users AS u
@@ -13,20 +14,25 @@ WHERE sqlc.narg(user_id)::uuid IS NULL OR u.id = sqlc.narg(user_id)::uuid
 ORDER BY u.created_at, u.id;
 
 -- name: GetStaffUser :one
-SELECT id, email::text AS email, display_name, status, version, created_at
+SELECT id, coalesce(email::text, '')::text AS email, display_name, status, version, created_at
 FROM identity.users
 WHERE id = @id;
 
 -- name: InsertStaffUser :one
 INSERT INTO identity.users (tenant_id, email, display_name)
 VALUES (@tenant_id, @email::citext, @display_name)
-RETURNING id, email::text AS email, display_name, status, version, created_at;
+RETURNING id, coalesce(email::text, '')::text AS email, display_name, status, version, created_at;
 
 -- name: StaffNameByEmail :one
 -- Tên hiển thị của nhân viên có email này trong tenant của giao dịch (RLS); không có → pgx.ErrNoRows (Task 647).
 SELECT display_name
 FROM identity.users
 WHERE email = @email::citext;
+
+-- name: StaffNameByUsername :one
+SELECT display_name
+FROM identity.users
+WHERE username = @username::citext;
 
 -- name: AddStaffRoute :exec
 SELECT platform.add_staff_route(@email::citext);
@@ -86,7 +92,7 @@ SELECT id, customized FROM identity.roles WHERE key = @key FOR SHARE;
 -- name: ListStaffWithPermissionAt :many
 -- Nhân viên active có quyền hiệu lực @permission trên đích scope_id (Task 160: người được giao hội thoại của một Page);
 -- by_page, by_warehouse: quyền kiểm theo Page hay theo kho (không cái nào: đích bỏ qua). Sắp theo tên hiển thị.
-SELECT DISTINCT u.id, u.email::text AS email, u.display_name, u.status, u.version, u.created_at
+SELECT DISTINCT u.id, coalesce(u.email::text, '')::text AS email, u.display_name, u.status, u.version, u.created_at
 FROM identity.users AS u
 JOIN identity.staff_permissions_v AS p ON p.user_id = u.id
 WHERE u.status = 'active'

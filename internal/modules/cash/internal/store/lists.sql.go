@@ -18,8 +18,10 @@ WITH lines AS (
     SELECT l.id, l.shipment_id, l.match_status, st.carrier_key::text AS carrier_key
     FROM cash.cod_statement_lines l
     JOIN cash.cod_statements st ON st.id = l.statement_id AND st.status = 'confirmed'
+    LEFT JOIN fulfillment.shipments_v s ON s.id = l.shipment_id
     WHERE l.match_status IN ('duplicate', 'external', 'amount_mismatch')
       AND (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = st.carrier_account_id) = $1
+      AND (s.order_id IS NULL OR ord.order_visible(s.order_id))
       AND (l.match_status <> 'amount_mismatch'
         OR EXISTS (SELECT 1 FROM cash.cod_open_holdings h WHERE h.shipment_id = l.shipment_id))
 ), line_money AS (
@@ -43,6 +45,7 @@ SELECT 'open_remainder', s.carrier_key::text, count(*)::bigint,
 FROM cash.cod_open_remainders b
 JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
 WHERE s.seller_id = $1
+  AND ord.order_visible(s.order_id)
   AND EXISTS (SELECT 1
               FROM cash.cod_transfers t
               WHERE t.shipment_id = b.shipment_id
@@ -60,6 +63,7 @@ FROM cash.reconcile_findings f
 JOIN fulfillment.shipments_v s ON s.id = f.shipment_id
 WHERE f.kind = 'remitted_then_returned'
   AND s.seller_id = $1
+  AND ord.order_visible(s.order_id)
 GROUP BY s.carrier_key
 ORDER BY 1, 2
 `
@@ -120,6 +124,7 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
       LEFT JOIN ord.orders_v o ON o.id = s.order_id
       WHERE l.match_status IN ('duplicate', 'external', 'amount_mismatch')
         AND (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = st.carrier_account_id) = $1
+        AND (s.order_id IS NULL OR ord.order_visible(s.order_id))
         AND (l.match_status <> 'amount_mismatch'
           OR EXISTS (SELECT 1 FROM cash.cod_open_holdings h WHERE h.shipment_id = l.shipment_id))
         AND ($2::text IS NULL OR $2::text = 'statement_line')
@@ -135,6 +140,7 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
       JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
       LEFT JOIN ord.orders_v o ON o.id = s.order_id
       WHERE s.seller_id = $1
+        AND ord.order_visible(s.order_id)
         AND EXISTS (SELECT 1
                     FROM cash.cod_transfers t
                     WHERE t.shipment_id = b.shipment_id
@@ -159,6 +165,7 @@ FROM ((SELECT 'statement_line'::text AS kind, l.id AS item_id, l.statement_id::u
       LEFT JOIN ord.orders_v o ON o.id = s.order_id
       WHERE f.kind = 'remitted_then_returned'
         AND s.seller_id = $1
+        AND ord.order_visible(s.order_id)
         AND ($2::text IS NULL OR $2::text = 'remitted_then_returned')
         AND ($3::text IS NULL OR s.carrier_key = $3::text)
         AND ($4::uuid IS NULL OR f.id < $4::uuid)
@@ -193,6 +200,8 @@ type ListDiscrepanciesRow struct {
 }
 
 // Danh sách "Lệch đối soát", "Quá hạn chưa có tiền" (kế hoạch M3, Task M3-32). Chạy trong tenancy.WithTenant; chỉ đọc.
+// Người bị giới hạn xem đơn chỉ thấy, chỉ cộng mục của đơn trong phạm vi (ord.order_visible, PQ-5); dòng bảng kê không
+// khớp vận đơn nào vẫn hiện.
 // Hợp của: dòng duplicate, external của bảng kê đã chốt; dòng amount_mismatch của bảng kê đã chốt khi vận đơn còn
 // carrier_holding ≠ 0 (TI05: trả đủ phần còn lại thì rời danh sách); vận đơn đã có remitted chưa bị đảo mà
 // carrier_holding ≠ 0 và không có dòng amount_mismatch nào ở trên (phần còn mở, diff = −carrier_holding); phát hiện
@@ -254,6 +263,7 @@ JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
 JOIN ord.orders_v o ON o.id = s.order_id
 WHERE b.carrier_holding > 0
   AND s.seller_id = $1
+  AND ord.order_visible(s.order_id)
   AND s.status = 'delivered'
   AND s.delivered_at < $2::timestamptz
   AND ($3::text IS NULL OR s.carrier_key = $3::text)
@@ -325,6 +335,7 @@ JOIN fulfillment.shipments_v s ON s.id = b.shipment_id
 JOIN ord.orders_v o ON o.id = s.order_id
 WHERE b.carrier_holding > 0
   AND s.seller_id = $1
+  AND ord.order_visible(s.order_id)
   AND s.status = 'delivered'
   AND s.delivered_at < $2::timestamptz
 GROUP BY s.carrier_key

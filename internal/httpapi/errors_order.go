@@ -76,7 +76,8 @@ func orderError(err error) (status int, code string, ok bool) {
 // splitKeyError đổi lỗi của tách khóa quyền (PQ-1) sang mã HTTP; orderError gọi khi không khớp lỗi ở bảng trên.
 func splitKeyError(err error) (status int, code string, ok bool) {
 	return matchError(err, []errorMapping{
-		{order.ErrSourceOrderNotFound, http.StatusUnprocessableEntity, codeSourceOrderNotFound},
+		{order.ErrSourceOrderNotFound, http.StatusUnprocessableEntity, codeSourceOrderNotFound}, // trước errOrderHidden: errSourceHidden mang cả hai
+		{errOrderHidden, http.StatusForbidden, codeForbidden},                                   // giới hạn xem đơn (PQ-5)
 		{order.ErrDiscountForbidden, http.StatusForbidden, codeForbidden},
 		{order.ErrPriceForbidden, http.StatusForbidden, codeForbidden},
 	})

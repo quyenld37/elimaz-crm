@@ -47,6 +47,7 @@ func orderReadersKeepDeleted() map[string]string {
 		"queries/affiliate/orders.sql#RecentSamePhone":                   "chống gian lận: đơn cùng SĐT đã đặt vẫn tính dù đã xóa",
 		"queries/affiliate/report.sql#ReconcileFindings":                 "đối soát sổ: ghi nhận trỏ đơn không có; đơn đã xóa vẫn là đơn có thật",
 		"queries/fulfillment/auto_dispatch_run.sql#AutoDispatchSentRows": "theo dõi vận đơn việc nền đã gửi; đơn bị xóa sau khi vận đơn hủy thì lượt theo dõi chuyển review, danh sách cần duyệt đã lọc",
+		"queries/conversation/calls.sql#ListGroupCalls":                  "cuộc gọi của khách: chỉ lấy mã đơn đã gắn, đơn đã xóa vẫn giữ mã",
 		"queries/ord/dispatch.sql#DispatchOrderSignals":                  "tín hiệu của một đơn bên gọi vừa đọc bằng order.Get (đã lọc)",
 		"queries/ord/duplicates.sql#DuplicateSource":                     "consumer nghi trùng đọc đơn nguồn của sự kiện",
 		"queries/ord/duplicates.sql#SetDuplicateSuspect":                 "ghi cờ sau LockOrder; consumer gỡ cờ của đơn đã hủy, đã xóa",
@@ -60,6 +61,7 @@ func orderReadersKeepDeleted() map[string]string {
 		"internal/queries/aged_dynsql.go":                                "mã đơn của hàng đang giữ quá hạn: sót giữ hàng thì phải thấy đơn nào",
 		"internal/queries/picking_dynsql.go":                             "theo vận đơn được chọn; thiếu dòng là hỏng cả phiếu soạn",
 		"internal/modules/reporting/carriers_dynsql.go":                  "phí, COD của vận đơn thật theo hãng",
+		"internal/queries/order_view_dynsql.go":                          "kiểm phạm vi xem của mã đơn trong yêu cầu (PQ-5): đơn đã xóa cũng phải bị chặn; danh sách lọc deleted_at ở orders_dynsql.go",
 		"internal/queries/stock_moves_dynsql.go":                         "phiếu kho là chứng từ: đơn đã xóa vẫn để lại lần xuất, nhập trong sổ",
 	}
 }
@@ -110,7 +112,17 @@ func orderSQLUnits(t *testing.T) map[string]string {
 // báo cáo, thống kê khách, hoa hồng CTV). Dòng cho phép thừa (không còn khớp câu nào chưa lọc) cũng làm test đỏ.
 func TestOrderReadersFilterDeleted(t *testing.T) {
 	t.Parallel()
-	allowed := orderReadersKeepDeleted()
+	checkOrderReaders(t, orderReadersKeepDeleted(), func(body string) bool {
+		// Chỉ chọn cột deleted_at (LockOrder) hay chiếu thành cờ "(… deleted_at IS NOT NULL)::boolean AS deleted" không
+		// tính là lọc: bỏ đoạn chiếu cờ trước khi so.
+		return deletedFilterRe.MatchString(deletedFlagRe.ReplaceAllString(body, ""))
+	}, "không lọc deleted_at IS NULL: thêm điều kiện, hoặc ghi vào orderReadersKeepDeleted kèm lý do")
+}
+
+// checkOrderReaders đòi mọi đoạn SQL chạm bảng đơn thỏa ok hoặc nằm trong allowed (khóa theo tệp hay theo câu) kèm lý do;
+// dòng cho phép thừa làm test đỏ. problem nói lỗi và cách sửa.
+func checkOrderReaders(t *testing.T, allowed map[string]string, ok func(body string) bool, problem string) {
+	t.Helper()
 	used := map[string]bool{}
 	seen := 0
 	for key, body := range orderSQLUnits(t) {
@@ -118,9 +130,7 @@ func TestOrderReadersFilterDeleted(t *testing.T) {
 			continue
 		}
 		seen++
-		// Chỉ chọn cột deleted_at (LockOrder) hay chiếu thành cờ "(… deleted_at IS NOT NULL)::boolean AS deleted" không
-		// tính là lọc: bỏ đoạn chiếu cờ trước khi so.
-		if deletedFilterRe.MatchString(deletedFlagRe.ReplaceAllString(body, "")) {
+		if ok(body) {
 			continue
 		}
 		file, _, _ := strings.Cut(key, "#")
@@ -130,7 +140,7 @@ func TestOrderReadersFilterDeleted(t *testing.T) {
 		case allowed[file] != "":
 			used[file] = true
 		default:
-			t.Errorf("%s đọc bảng đơn mà không lọc deleted_at IS NULL: thêm điều kiện, hoặc ghi vào orderReadersKeepDeleted kèm lý do", key)
+			t.Errorf("%s đọc bảng đơn mà %s", key, problem)
 		}
 	}
 	if seen < 100 {
@@ -138,7 +148,7 @@ func TestOrderReadersFilterDeleted(t *testing.T) {
 	}
 	for key, reason := range allowed {
 		if !used[key] || strings.TrimSpace(reason) == "" {
-			t.Errorf("orderReadersKeepDeleted có dòng thừa hoặc thiếu lý do: %s", key)
+			t.Errorf("danh sách cho phép có dòng thừa hoặc thiếu lý do: %s", key)
 		}
 	}
 }

@@ -11,6 +11,7 @@ import {
   type CountOrdersData,
   type ListOrdersData,
   type OrderCounts,
+  type OrderListItem,
 } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey, subscribeChanged } from "../../app/queryClient";
@@ -71,6 +72,7 @@ import {
   ORDER_REPORT_KEYS,
   readOrderReport,
   statusColsText,
+  reportListQuery,
   type OrderReportFilter,
 } from "../../shared/orderReport";
 import { BulkBar } from "./BulkBar";
@@ -83,7 +85,6 @@ import { OrderDetail } from "./OrderDetail";
 import { NewOrder } from "./OrderForm";
 import { fromNewOrderLink, fromOrderLink, rememberSeed, seedOfOrder } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
-import { reportListQuery, type OrderRow } from "./pendingApi";
 import { PrintDialog } from "./PrintDialog";
 import { STATUS_FILTERS, TABS, sliceCount, sliceQuery, type SubTab } from "./tabs";
 import { DETAIL_TABS, useOrderJobs } from "./useOrderJobs";
@@ -258,24 +259,20 @@ export function OrderList() {
     ...(f.care === "" ? {} : { careBy: f.care }),
     ...(f.customer === "" ? {} : { customerId: f.customer }),
     ...(f.dup ? { duplicateSuspect: true } : {}),
-  };
-  // Lọc theo hãng (số đếm), mã vận đơn, sản phẩm: máy chủ thật chưa lọc (pendingApi.ts), gửi kèm để khi có là chạy.
-  const carrier = {
     ...(f.carrier === "" ? {} : { carrierKey: f.carrier }),
     ...(f.tracking === "" ? {} : { trackingCode: f.tracking }),
     ...(f.variant === "" ? {} : { variantId: f.variant }),
   };
-  const countQuery = { ...base, ...carrier };
   const counts = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "counts", countQuery),
+    queryKey: queryKey(ORDER_TOPIC, "counts", base),
     meta: { realtimeManual: true },
     refetchInterval: REFRESH_MS,
     placeholderData: keepPreviousData,
-    queryFn: () => unwrap(countOrders({ query: countQuery })),
+    queryFn: () => unwrap(countOrders({ query: base })),
   });
 
   const slice = f.status?.slice ?? f.sub?.slice ?? f.tab?.slice ?? { labels: [] };
-  const filter: NonNullable<ListOrdersData["query"]> = { ...base, ...carrier, ...sliceQuery(slice) };
+  const filter: NonNullable<ListOrdersData["query"]> = { ...base, ...sliceQuery(slice) };
   const { key: filterKey, cursors, cursor, picked, goTo, pick, toggle } = usePickedCursors([filter, f.size]);
   const size = Number(f.size);
   const query = { ...filter, limit: size, ...(cursor === undefined ? {} : { cursor }) };
@@ -286,7 +283,7 @@ export function OrderList() {
     placeholderData: keepPreviousData,
     queryFn: () => unwrap(listOrders({ query })),
   });
-  const rows: readonly OrderRow[] = list.data?.items ?? [];
+  const rows: readonly OrderListItem[] = list.data?.items ?? [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   const total = counts.data === undefined ? undefined : sliceCount(counts.data, slice);
 

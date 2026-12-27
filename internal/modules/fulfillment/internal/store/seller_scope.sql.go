@@ -11,6 +11,47 @@ import (
 	"github.com/google/uuid"
 )
 
+const scopeOrders = `-- name: ScopeOrders :many
+SELECT c.order_id FROM fulfillment.callback_tasks AS c WHERE c.id = $1
+UNION
+SELECT s.order_id
+FROM fulfillment.address_change_requests AS r
+JOIN fulfillment.shipments AS s ON s.tenant_id = r.tenant_id AND s.id = r.shipment_id
+WHERE r.id = $1
+UNION
+SELECT s.order_id
+FROM fulfillment.shipment_anomalies AS x
+JOIN fulfillment.shipments AS s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
+WHERE x.id = $1
+UNION
+SELECT s.order_id
+FROM fulfillment.label_batches AS b
+JOIN fulfillment.shipments AS s ON s.tenant_id = b.tenant_id AND s.id = ANY (b.shipment_ids)
+WHERE b.id = $1
+`
+
+// Đơn của đối tượng gọi theo mã (giới hạn xem đơn, PR PQ-5): việc gọi lại, yêu cầu đổi địa chỉ, việc cần xem, hay mọi vận
+// đơn của lô nhãn. Mã uuid duy nhất nên không cần nói loại.
+func (q *Queries) ScopeOrders(ctx context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, scopeOrders, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var order_id uuid.UUID
+		if err := rows.Scan(&order_id); err != nil {
+			return nil, err
+		}
+		items = append(items, order_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const sellerOfAddressChange = `-- name: SellerOfAddressChange :one
 SELECT s.seller_id
 FROM fulfillment.address_change_requests r

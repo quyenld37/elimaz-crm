@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/google/uuid"
+
 	"elimaz.com.vn/crm/internal/modules/conversation"
 )
 
@@ -21,6 +23,7 @@ const (
 	codeSendNotAllowed          = "send_not_allowed"               // chính sách gửi của kênh không cho (Task 156, CH09)
 	codeAttachmentNotReady      = "attachment_not_ready"           // ảnh gửi kèm, tệp đính kèm chưa xử lý xong (Task 156, 155)
 	codeAttachmentRejected      = "attachment_rejected"            // tệp sai mục đích hay bị kho tệp từ chối (Task 156, 155)
+	codeMediaNotSupported       = "media_not_supported"            // kênh của Page không nhận, chưa bật nhận tệp thẳng (HC-5)
 	codePrivateReplyUsed        = "private_reply_used"             // comment đã được nhắn riêng (Task 158, CH05)
 	codeCommentClaimed          = "comment_claimed"                // comment live đã có đơn (Task 172, LV07), kèm claimedBy…
 	codeOpenDraftExists         = "open_draft_exists"              // khách đã có đơn nháp trong phiên (Task 172, LV09), kèm drafts
@@ -79,6 +82,10 @@ func sendErrorMappings() []errorMapping {
 		{conversation.ErrRuleNotConfigured, http.StatusUnprocessableEntity, codeRuleNotConfigured},
 		{conversation.ErrAttachmentNotReady, http.StatusUnprocessableEntity, codeAttachmentNotReady},
 		{conversation.ErrAttachmentRejected, http.StatusUnprocessableEntity, codeAttachmentRejected},
+		// Tải ảnh, video thẳng lên kênh (HC-5): sai loại → 422; quá cỡ → 413; kênh không nhận → 422.
+		{conversation.ErrMediaType, http.StatusUnprocessableEntity, codeFileTypeNotAllowed},
+		{conversation.ErrMediaTooLarge, http.StatusRequestEntityTooLarge, codeBodyTooLarge},
+		{conversation.ErrMediaUnsupported, http.StatusUnprocessableEntity, codeMediaNotSupported},
 		// Đọc hộp chat, đổi trạng thái (Task 159): trạng thái lạ → 422 invalid_input.
 		{conversation.ErrInvalidStatus, http.StatusUnprocessableEntity, codeInvalidInput},
 		// Gửi lại, bỏ tin (Task 157): trạng thái đã đổi (màn hình đang cũ) hay lệnh đang chạy → 409.
@@ -154,6 +161,9 @@ type liveDraftItem struct {
 func liveClaimDetail(err error) (errorBody, bool) {
 	if e, ok := errors.AsType[*conversation.CommentClaimedError](err); ok {
 		by, id, code := e.ByName, e.OrderID.String(), e.OrderCode
+		if e.OrderID == uuid.Nil { // đơn ngoài giới hạn xem của người gọi
+			return errorBody{Error: codeCommentClaimed, ClaimedBy: &by}, true
+		}
 		return errorBody{Error: codeCommentClaimed, ClaimedBy: &by, OrderID: &id, OrderCode: &code}, true
 	}
 	if e, ok := errors.AsType[*conversation.OpenDraftExistsError](err); ok {

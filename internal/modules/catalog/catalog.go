@@ -2,8 +2,8 @@
 // ADR-29). Là module mẫu cho module có chiều người bán: mọi hàm đọc và mọi hàm sửa mẫu, biến thể nhận sellerID (câu SQL
 // lọc seller_id, tests/arch/sellerfilter_test.go), sửa có version, module khác đọc qua view catalog.*_v.
 //
-// Phần công khai: hàm đọc (GetProduct, VariantForSale, VariantsForSale, DefaultSeller, EnsureDefaultSeller), bài viết
-// (DecodeArticle, RenderArticleHTML — bộ dựng HTML duy nhất của CRM, R7) và Writer (mọi đường ghi: tự ghi sự kiện,
+// Phần công khai: hàm đọc (GetProduct, VariantForSale, VariantsForSale, DefaultSeller), dữ liệu khởi tạo của shop mới
+// (EnsureDefaultSeller, EnsureOptionAttributes), bài viết (DecodeArticle, RenderArticleHTML — bộ dựng HTML duy nhất của CRM, R7) và Writer (mọi đường ghi: tự ghi sự kiện,
 // báo hiệu, audit cùng transaction).
 //
 // Khi nào không dùng: module khác không đọc bảng catalog.* (đọc view catalog.*_v); không dựng HTML bài viết ở chỗ
@@ -227,4 +227,19 @@ func EnsureDefaultSeller(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) (uu
 		return uuid.Nil, fmt.Errorf("đọc người bán mặc định: %w", err)
 	}
 	return id, nil
+}
+
+// EnsureOptionAttributes tạo hai thuộc tính Màu sắc (color), Kích thước (size) của tenantID nếu chưa có: form sản phẩm
+// chọn màu, size từ đây. Shop đã chạy trước 0838 được migration đó tạo. Chạy trong tenancy.WithTenant của tenantID; chạy
+// lại được.
+func EnsureOptionAttributes(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID) error {
+	q := store.New(tx)
+	for _, a := range []struct{ code, name string }{{codeColor, "Màu sắc"}, {codeSize, "Kích thước"}} {
+		if err := q.InsertAttributeIfMissing(ctx, store.InsertAttributeIfMissingParams{
+			TenantID: tenantID, Code: a.code, Name: a.name,
+		}); err != nil {
+			return fmt.Errorf("ghi thuộc tính %s: %w", a.code, err)
+		}
+	}
+	return nil
 }

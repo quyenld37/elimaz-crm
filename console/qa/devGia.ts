@@ -10,6 +10,7 @@ import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
 import { kiemKhoGia } from "./fakeKiemKho.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
+import { hopChatGia, hopChatGrants, hopChatLacks, hopChatOrder, hopChatStream } from "./fakeHopChat.ts";
 import { khachGia } from "./fakeKhach.ts";
 import { phanQuyenGia } from "./fakeMatrix.ts";
 import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
@@ -79,12 +80,8 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       }
     }
     if (pathname === "/api/v1/stream") {
-      // Kênh realtime: không có báo hiệu nào, chỉ nhịp tim 20 s như máy chủ (im 60 s thì màn báo "Mất kết nối").
-      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-      const beat = setInterval(() => res.write(": nhip-tim\n\n"), 20_000);
-      res.on("close", () => {
-        clearInterval(beat);
-      });
+      // Kênh realtime: im, trừ tin bơm thử của Hộp chat giả; có nhịp tim như máy chủ.
+      hopChatStream(res);
       return;
     }
     const image = /^\/api\/v1\/gia\/san-pham\/anh\/([^/]+)$/u.exec(pathname)?.[1];
@@ -102,11 +99,11 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       }
       return;
     }
-    // Kho và danh mục: màn Báo cáo, Cài đặt, Đơn hàng, Khách, Khuyến mãi có bộ mẫu riêng, khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
+    // Kho và danh mục: màn Báo cáo, Cài đặt, Đơn hàng, Khách, Khuyến mãi, Nhân viên dùng bộ mẫu khớp với đơn giả; màn khác dùng bộ của Sản phẩm.
     const ownLists =
       req.method === "GET" &&
       /^\/api\/v1\/(catalog\/categories|inventory\/warehouses)$/u.test(pathname) &&
-      /^\/(bao-cao|cai-dat|don|khach|ma-giam-gia|khuyen-mai)(\/|$)/u.test(
+      /^\/(bao-cao|cai-dat|don|khach|ma-giam-gia|khuyen-mai|nhan-vien)(\/|$)/u.test(
         new URL(req.headers.referer ?? "/", "http://gia").pathname,
       );
     if (
@@ -130,6 +127,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       });
       return;
     }
+    if (profile === "thuong" && hopChatGia(req, res, url)) return;
     if (
       profile === "thuong" &&
       /^\/api\/v1\/identity\/(staff|roles|users|permission-matrix|view-limits)(\/|$)/u.test(pathname)
@@ -157,7 +155,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       const viewer = viewerOf(accountFromCookie(req.headers.cookie));
       const own = req.method === "GET" ? tongQuanGia(url, req.headers.referer, base, viewer) : undefined;
       if (own !== undefined) {
-        send(pathname === "/api/v1/me" ? { ...own, body: sanPhamGrants(own.body) } : own);
+        send(pathname === "/api/v1/me" ? { ...own, body: hopChatGrants(sanPhamGrants(own.body)) } : own);
         return;
       }
     }
@@ -178,7 +176,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(affiliate|orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|carrier-accounts|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(affiliate|orders|deleted-orders|order-duplicate-check|shipments|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -187,8 +185,25 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         const idem = req.headers["idempotency-key"];
         const denied =
           method === "POST" && pathname === "/api/v1/orders"
-            ? chanTaoDon(body, accountPerms(accountFromCookie(req.headers.cookie), []))
+            ? chanTaoDon(
+                body,
+                accountPerms(accountFromCookie(req.headers.cookie), []).filter((p) => !hopChatLacks(p)),
+              )
             : undefined;
+        if (denied === undefined && method === "POST" && pathname === "/api/v1/orders") {
+          const r = hopChatOrder(body, typeof idem === "string" ? idem : "", () => {
+            const made =
+              khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+              donGia(method, url, body, viewerOf(accountFromCookie(req.headers.cookie))) ??
+              fakeResponse(spec, method, pathname, profile);
+            return { status: made.status, body: made.body };
+          });
+          setTimeout(() => {
+            if (r.drop === true) req.socket.destroy();
+            else send({ status: r.status, body: r.body });
+          }, r.wait ?? 0);
+          return;
+        }
         send(
           denied ??
             ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
@@ -202,7 +217,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       return;
     }
     const reply = fakeResponse(spec, req.method ?? "GET", pathname, profile);
-    send(pathname === "/api/v1/me" ? { ...reply, body: sanPhamGrants(reply.body) } : reply);
+    send(pathname === "/api/v1/me" ? { ...reply, body: hopChatGrants(sanPhamGrants(reply.body)) } : reply);
 
     function send(r: FakeResult & { raw?: string; headers?: Record<string, string> }) {
       if (r.hang === true) return; // hồ sơ "tai": không bao giờ trả lời
@@ -224,7 +239,8 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         typeof body === "object" &&
         body !== null
       ) {
-        res.end(JSON.stringify(meTheoThu({ ...body, authMode: "password" }, req.headers.referer)));
+        // Quyền đang tắt ở trang điều khiển Hộp chat: bỏ sau cùng, vì tài khoản giả thay cả danh sách quyền.
+        res.end(JSON.stringify(meTheoThu(hopChatGrants({ ...body, authMode: "password" }), req.headers.referer)));
         return;
       }
       res.end(r.status === 204 ? "" : JSON.stringify(body));

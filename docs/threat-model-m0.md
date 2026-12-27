@@ -40,12 +40,15 @@ cùng một image không root, mỗi vai trò một ngân sách kết nối data
 
 ## (2) Nhân viên → Cloudflare Access → `api`
 
+Đúng khi `STAFF_AUTH=access` (mặc định). Chế độ `password` (ADR-53) bỏ lớp Access và bước hai: xem `docs/threat-model-m7.md`, mục B1
+đến B5. Các dòng CSRF, RLS, chống trùng, quyền dưới đây vẫn đúng ở cả hai chế độ.
+
 | STRIDE | Mối đe dọa | Xử lý | Test / bước kiểm |
 |---|---|---|---|
 | S | Thẻ giả, hết hạn, sai `aud`, sai khóa | Giảm: kiểm chữ ký theo bộ khóa của Access, `aud`, hạn; khóa lạ thì tải lại có giới hạn | `cfaccess`: `TestVerify`, `TestKeyRotation`, `TestUnknownKidThrottled`; `httpapi`: `TestAuthTokens` |
 | S | Đăng nhập không qua bước hai | Giảm: đòi dấu bước hai trong thẻ (ADR-35) | `identity`: `TestCheckMFA`, `TestCheckMFAProperty` |
 | S | Tài khoản bị khóa vẫn dùng thẻ còn hạn | Giảm: đọc trạng thái người dùng mỗi yêu cầu | `httpapi`: `TestAuthUsersAndGrants` |
-| T | Trang khác gửi yêu cầu ghi bằng phiên của nhân viên (CSRF) | Giảm: yêu cầu ghi đòi `Origin` thuộc `CONSOLE_ORIGINS` và kiểu nội dung JSON | `httpapi`: `TestOriginRejectsWrites`, `TestOriginSkipsReads` |
+| T | Trang khác gửi yêu cầu ghi bằng phiên của nhân viên (CSRF) | Giảm: yêu cầu ghi đòi `Origin` thuộc `CONSOLE_ORIGINS` và kiểu nội dung JSON; riêng tải ảnh, video hộp chat là `application/octet-stream` (ADR-54), cũng buộc preflight | `httpapi`: `TestOriginRejectsWrites`, `TestOriginMediaUpload`, `TestOriginSkipsReads` |
 | T | Bấm hai lần, mạng chập làm ghi hai lần | Loại: mọi đường ghi có `Idempotency-Key`, lưu cùng transaction | `idempotency`: `TestAcquireConcurrentSameKeyOneClaim`, `TestPropertyCounterMatchesFinalKeys`; `arch`: `TestRoutesIdempotencyModes` |
 | R | Nhân viên chối đã sửa | Giảm: nhật ký thao tác chỉ ghi thêm, cùng transaction | `identity`: `TestAuditLogsAppendOnly`, `TestRecordAuditRolledBackWithTransaction` |
 | I | Thấy dữ liệu của shop khác | Loại: RLS ép cả chủ bảng, ngữ cảnh tenant mỗi transaction | `tenancy`: `TestTenantsSeeOnlyOwnRows`, `TestPropertyQueriesOnlySeeOwnTenant`, `TestReusedConnectionOutsideContextSeesNothing` |

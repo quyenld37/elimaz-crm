@@ -1,6 +1,6 @@
 // Phần tính của tab Phân quyền một người: ô tích cả cụm, chép quyền nhóm, lưu rỗng. Chỉ dòng chức năng đã làm được tích.
 import { canTick } from "./matrixRules";
-import type { FnRow } from "./pendingApi";
+import type { PermissionMatrixRow as FnRow } from "../../api";
 
 export type Tri = "on" | "off" | "mixed";
 

@@ -22,6 +22,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
@@ -67,8 +68,10 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 	if err != nil {
 		return nil, err
 	}
-	copiedFrom := optUUID(req.CopiedFromOrderId)
-	if err := createOrderAllowed(u, &in, copiedFrom); err != nil {
+	src := order.PhoneSource{
+		CustomerID: in.Customer.CustomerID, CopiedFrom: optUUID(req.CopiedFromOrderId), PhoneFrom: optUUID(req.PhoneFromOrderId),
+	}
+	if err := createOrderAllowed(u, &in, src); err != nil {
 		return nil, err
 	}
 	w := order.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
@@ -86,7 +89,7 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 		}
 		if err == nil {
 			run.WarehouseID = wh
-			res, err = createOrder(ctx, tx, w, run, copiedFrom, u, h.now().UTC())
+			res, err = createOrder(ctx, tx, w, run, src, u, h.now().UTC())
 		}
 		switch {
 		case isOrderRefusal(err):
@@ -117,12 +120,16 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 }
 
 // createOrderAllowed kiểm phần quyền của lần tạo đơn mà route không kiểm: sao chép đơn cần order.copy, giảm tay (dòng
-// hay đơn) khác 0 cần order.discount; mã giảm giá không phải giảm tay. Thiếu → errForbiddenTarget (403). Không có
+// hay đơn) khác 0 cần order.discount; mã giảm giá không phải giảm tay. Thiếu → errForbiddenTarget (403). Lấy SĐT từ một đơn
+// cần order.read, thiếu → order.ErrSourceOrderNotFound như đơn không được xem. Không có
 // order.price thì đặt in.KeepPrices: giá niêm yết đọc trong transaction nên module order so giá (lệch →
 // order.ErrPriceForbidden, 403).
-func createOrderAllowed(u identity.AuthUser, in *order.CreateInput, copiedFrom *uuid.UUID) error {
-	if copiedFrom != nil && !identity.Can(u, permOrderCopy, nil) {
+func createOrderAllowed(u identity.AuthUser, in *order.CreateInput, src order.PhoneSource) error {
+	if src.CopiedFrom != nil && !identity.Can(u, permOrderCopy, nil) {
 		return fmt.Errorf("sao chép đơn: %w", errForbiddenTarget)
+	}
+	if src.PhoneFrom != nil && !identity.Can(u, permOrdRead, nil) {
+		return order.ErrSourceOrderNotFound
 	}
 	discounted := in.OrderDiscount != 0 ||
 		slices.ContainsFunc(in.Lines, func(l order.LineInput) bool { return l.LineDiscount != 0 })
@@ -133,21 +140,25 @@ func createOrderAllowed(u identity.AuthUser, in *order.CreateInput, copiedFrom *
 	return nil
 }
 
-// sourceOrderExists: đơn gốc id (nil: không phải sao chép) là đơn chưa xóa của người bán mặc định; không →
-// order.ErrSourceOrderNotFound.
-func sourceOrderExists(ctx context.Context, tx pgx.Tx, id *uuid.UUID) error {
-	if id == nil {
+// fillShipPhone kiểm đơn gốc, đơn lấy SĐT của src và điền SĐT người nhận vào in khi bên gọi không gửi số (PQ-6;
+// order.PhoneSource). in.ShipAddress được thay bằng bản mới: hàm chạy lại được với cùng đầu vào gốc.
+func fillShipPhone(ctx context.Context, tx pgx.Tx, in *order.CreateInput, src order.PhoneSource) error {
+	need := in.ShipAddress != nil && in.ShipAddress.Phone == ""
+	if !need && src.CopiedFrom == nil && src.PhoneFrom == nil {
 		return nil
 	}
 	seller, err := catalog.DefaultSeller(ctx, tx)
 	if err != nil {
 		return err //nolint:wrapcheck // sentinel của catalog
 	}
-	_, err = order.Get(ctx, tx, seller, *id)
-	if errors.Is(err, order.ErrNotFound) {
-		return order.ErrSourceOrderNotFound
+	phone, err := src.Resolve(ctx, tx, seller, need)
+	if err != nil || !need {
+		return err //nolint:wrapcheck // sentinel của order, customer
 	}
-	return err //nolint:wrapcheck // order đã bọc
+	addr := *in.ShipAddress
+	addr.Phone = phone
+	in.ShipAddress = &addr
+	return nil
 }
 
 // orderConversationAt gắn đơn sắp tạo vào hội thoại conv (khi có; lên đơn trong khung chat, Task 176, 01 mục 6):
@@ -218,7 +229,7 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 		}
 	}
 	if a, ok := req.ShipAddress.Get(); ok {
-		in.ShipAddress = shipAddressIn(a)
+		in.ShipAddress = shipAddressOf(a)
 	} else if in.Intent == "" || in.Intent == order.IntentConfirmed {
 		return order.CreateInput{}, fmt.Errorf("tạo đơn confirmed thiếu địa chỉ giao: %w", order.ErrInvalidInput)
 	}
@@ -238,12 +249,19 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 	return in, nil
 }
 
-// shipAddressIn dịch địa chỉ giao của hợp đồng (createOrder, updateOrder, đơn thay thế của createReturn) sang
-// order.ShipAddress.
+// shipAddressOf dịch địa chỉ giao của createOrder, updateOrder; SĐT rỗng khi bên gọi không gửi (PQ-6).
+func shipAddressOf(a gen.ShipAddressInput) *order.ShipAddress {
+	return &order.ShipAddress{
+		Name: a.Name, Phone: logging.Phone(a.Phone.Or("")), Line: logging.Address(a.Line),
+		ProvinceCode: a.ProvinceCode.Or(""), WardCode: a.WardCode.Or(""), OldWardCode: a.OldWardCode.Or(""),
+	}
+}
+
+// shipAddressIn dịch địa chỉ giao của đơn thay thế (createReturn) sang order.ShipAddress.
 func shipAddressIn(a gen.ShipAddress) *order.ShipAddress {
 	return &order.ShipAddress{
 		Name: a.Name, Phone: logging.Phone(a.Phone), Line: logging.Address(a.Line),
-		ProvinceCode: a.ProvinceCode.Or(""), WardCode: a.WardCode.Or(""),
+		ProvinceCode: a.ProvinceCode.Or(""), WardCode: a.WardCode.Or(""), OldWardCode: a.OldWardCode.Or(""),
 	}
 }
 
@@ -260,11 +278,12 @@ func optUUID(o gen.OptUUID) *uuid.UUID {
 	return nil
 }
 
-// createOrder tạo đơn và ghi audit order.create trong tx; copiedFrom khác nil thì đơn gốc phải có và audit ghi mã của nó.
-func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.CreateInput, copiedFrom *uuid.UUID,
+// createOrder tạo đơn và ghi audit order.create trong tx, sau khi kiểm đơn gốc và điền SĐT còn thiếu theo src; sao chép đơn thì
+// audit ghi mã đơn gốc.
+func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.CreateInput, src order.PhoneSource,
 	u identity.AuthUser, now time.Time,
 ) (order.CreateResult, error) {
-	if err := sourceOrderExists(ctx, tx, copiedFrom); err != nil {
+	if err := fillShipPhone(ctx, tx, &in, src); err != nil {
 		return order.CreateResult{}, err
 	}
 	res, err := w.Create(ctx, tx, in, orderActor(u), now)
@@ -273,8 +292,8 @@ func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.Create
 	}
 	// order không nhập identity (04 mục 3): audit ghi ở đây, cùng tx.
 	after := res.Order.AuditFields()
-	if copiedFrom != nil {
-		after["copiedFromOrderId"] = copiedFrom.String()
+	if src.CopiedFrom != nil {
+		after["copiedFromOrderId"] = src.CopiedFrom.String()
 	}
 	if len(res.PriceChanges) > 0 {
 		after["priceChanges"] = res.PriceChanges
@@ -309,7 +328,8 @@ func isOrderRefusal(err error) bool {
 }
 
 // GetOrder (GET /api/v1/orders/{id}, order.read): chi tiết đơn của người bán mặc định (Task M2-24, order.GetDetail):
-// dòng đơn, nhãn, phạm vi sửa, khách, mã giảm giá, cảnh báo đơn trùng, phiếu trả, tên người phụ trách và người tạo.
+// dòng đơn, nhãn, phạm vi sửa, khách, mã giảm giá, cảnh báo đơn trùng, phiếu trả, tên người phụ trách và người tạo,
+// tên tỉnh, xã của địa chỉ (phiếu in dùng).
 // suggestedAddress lấy từ hồ sơ khách nên chỉ đọc, trả cho người có customer.detail và order.update.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -321,41 +341,83 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var d order.OrderDetail
 	var suggested *order.ShipAddress
 	var names map[uuid.UUID]string
+	var named func(order.ShipAddress) gen.OptAddress
 	var thumbs map[uuid.UUID]catalog.Image
+	var weights map[uuid.UUID]int64
 	maySuggest := identity.Can(u, "customer.detail", nil) && identity.Can(u, "order.update", nil)
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
-		if d, err = order.GetDetail(ctx, tx, seller, params.ID); err != nil {
-			return err //nolint:wrapcheck // sentinel của order
+		if d, err = labeledDetail(ctx, tx, seller, params.ID); err != nil {
+			return err
 		}
 		if maySuggest {
 			if suggested, err = order.SuggestedAddress(ctx, tx, d); err != nil {
 				return fmt.Errorf("địa chỉ gợi ý: %w", err)
 			}
 		}
+		addrs := []order.ShipAddress{d.ShipAddress}
+		if suggested != nil {
+			addrs = append(addrs, *suggested)
+		}
+		if named, err = addressNamer(ctx, tx, addrs); err != nil {
+			return err
+		}
 		names, err = actorNamesOf(ctx, tx, []*uuid.UUID{d.CareBy, d.CreatedBy}, func(p *uuid.UUID) *uuid.UUID { return p })
 		if err != nil {
 			return err
 		}
-		thumbs, err = h.orderItemThumbs(ctx, tx, seller, d.ID)
-		return err
+		if thumbs, err = h.orderItemThumbs(ctx, tx, seller, d.ID); err != nil {
+			return err
+		}
+		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)
+		return err //nolint:wrapcheck // queries đã bọc
 	})
 	if err != nil {
 		return nil, fmt.Errorf("đọc đơn: %w", err)
 	}
-	out := orderDetailOut(d, names, thumbs, h.now())
+	out := orderDetailOut(d, names, thumbs, weights, h.now())
+	if orderReadOnly(ctx) {
+		out.ReadOnly = gen.NewOptBool(true)
+	}
+	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
-		out.SuggestedAddress = gen.NewOptAddress(orderAddressOut(*suggested))
+		out.SuggestedAddress = named(*suggested)
 	}
 	return out, nil
 }
 
-// orderAddressOut là địa chỉ giao a dạng trả về của hợp đồng.
-func orderAddressOut(a order.ShipAddress) gen.Address {
-	return gen.Address{
-		Name: a.Name, Phone: string(a.Phone), Line: string(a.Line), ProvinceCode: nonEmpty(a.ProvinceCode),
-		WardCode: nonEmpty(a.WardCode),
+// addressNamer tra tên tỉnh, xã và địa chỉ cũ của addrs, trả hàm dựng thân của từng địa chỉ đó.
+func addressNamer(ctx context.Context, tx pgx.Tx, addrs []order.ShipAddress) (func(order.ShipAddress) gen.OptAddress, error) {
+	units, err := order.AdminUnitNames(ctx, tx, addrs...)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // order đã bọc
 	}
+	old, err := oldAreasOf(ctx, tx, addrs, func(a order.ShipAddress) order.ShipAddress { return a })
+	if err != nil {
+		return nil, err
+	}
+	return func(a order.ShipAddress) gen.OptAddress {
+		return gen.NewOptAddress(shipAddressOut(a, units[a.ProvinceCode], units[a.WardCode], old[a.OldWardCode]))
+	}, nil
+}
+
+// labeledDetail là order.GetDetail với nhãn tính đủ trục như danh sách đơn: order không đọc được trạng thái vận đơn, nên
+// đơn đã gửi hãng mà lấy nhãn của GetDetail thì vẫn là "Đã xác nhận".
+func labeledDetail(ctx context.Context, tx pgx.Tx, seller, id uuid.UUID) (order.OrderDetail, error) {
+	d, err := order.GetDetail(ctx, tx, seller, id)
+	if err != nil || d.CurrentShipmentID == nil {
+		return d, err //nolint:wrapcheck // sentinel của order
+	}
+	ship, err := queries.ShipmentStatusOfOrder(ctx, tx, d.ID)
+	if err != nil {
+		return d, err //nolint:wrapcheck // queries đã bọc
+	}
+	axes := orderview.Axes{
+		Status: d.Status, PendingReason: d.PendingReason, PackingStatus: d.PackingStatus, OrderType: d.OrderType,
+		ShipmentStatus: ship,
+	}
+	d.Label, d.LabelBefore = orderview.Label(axes), orderview.LabelBefore(axes)
+	return d, nil
 }
 
 // orderOut là thân đơn (createOrder, xác nhận…): trường M1 và trường M2 đọc được từ order.Order (Task M2-16); getOrder
@@ -368,7 +430,7 @@ func orderOut(o order.Order) *gen.Order {
 
 		Version: gen.NewOptInt64(o.Version), AddressComplete: gen.NewOptBool(o.AddressComplete),
 		Label: gen.NewOptOrderLabel(gen.OrderLabel(orderview.Label(orderview.Axes{
-			Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus,
+			Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus, OrderType: o.OrderType,
 		}))),
 		WarehouseId: gen.NewOptUUID(o.WarehouseID), Channel: gen.NewOptString(o.Channel),
 		CarrierNote: gen.NewOptString(o.CarrierNote), OrderType: gen.NewOptOrderOrderType(gen.OrderOrderType(o.OrderType)),
@@ -377,7 +439,7 @@ func orderOut(o order.Order) *gen.Order {
 		LineDiscountTotal: gen.NewOptMoney(gen.Money(o.LineDiscountTotal)), OrderDiscount: gen.NewOptMoney(gen.Money(o.OrderDiscount)),
 		CouponDiscount: gen.NewOptMoney(gen.Money(o.CouponDiscount)), DiscountTotal: gen.NewOptMoney(gen.Money(o.DiscountTotal)),
 		PrepaidTotal: gen.NewOptMoney(gen.Money(o.PrepaidTotal)), DuplicateSuspect: gen.NewOptBool(o.DuplicateSuspect),
-		ShipAddress: gen.NewOptAddress(orderAddressOut(o.ShipAddress)),
+		ShipAddress: gen.NewOptAddress(shipAddressOut(o.ShipAddress, "", "", customer.OldArea{})),
 	}
 	if o.PendingReason != "" {
 		out.PendingReason = gen.NewOptPendingReason(gen.PendingReason(o.PendingReason))

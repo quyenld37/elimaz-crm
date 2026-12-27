@@ -16,7 +16,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { AreaField } from "../../shared/AreaField";
+import { AddressArea } from "../../shared/AddressArea";
 import {
   ErrorBlock,
   FormDialog,
@@ -42,6 +42,7 @@ import {
   birthdayText,
   buildCreate,
   buildUpdate,
+  mergeAddress,
   mergeDraft,
   normalizePhone,
   validateAddress,
@@ -312,30 +313,18 @@ function NewCustomer(p: Inner & { onSaved: (id: string) => void }) {
             />
           </div>
           {owner !== null && <PhoneTaken ownerId={owner} onOpen={p.onOpen} />}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <AreaField
-              label="Tỉnh, thành phố"
-              value={draft.provinceCode}
-              disabled={busy}
-              error={shown.address !== undefined && draft.provinceCode === "" ? "Chọn tỉnh, thành phố" : undefined}
-              onChange={(u) => {
-                set({ provinceCode: u.code, wardCode: "" });
-                setWardName("");
-              }}
-            />
-            <AreaField
-              label="Xã, phường"
-              parent={draft.provinceCode}
-              value={draft.wardCode}
-              valueName={wardName}
-              disabled={busy || draft.provinceCode === ""}
-              error={shown.address !== undefined && draft.wardCode === "" ? "Chọn xã, phường" : undefined}
-              onChange={(u) => {
-                set({ wardCode: u.code });
-                setWardName(u.name);
-              }}
-            />
-          </div>
+          <AddressArea
+            value={{ provinceCode: draft.provinceCode, wardCode: draft.wardCode, wardName, oldArea: draft.oldArea }}
+            disabled={busy}
+            errors={{
+              province: shown.address !== undefined && draft.provinceCode === "" ? "Chọn tỉnh, thành phố" : undefined,
+              ward: shown.address !== undefined && draft.wardCode === "" ? "Chọn xã, phường" : undefined,
+            }}
+            onChange={(a) => {
+              set({ provinceCode: a.provinceCode, wardCode: a.wardCode, oldArea: a.oldArea });
+              setWardName(a.wardName);
+            }}
+          />
           <TextField
             id="kh-dia-chi"
             label="Địa chỉ"
@@ -391,6 +380,7 @@ const draftOf = (a: Customer["addresses"][number]): AddressDraft => ({
   provinceCode: a.address.provinceCode ?? "",
   wardCode: a.address.wardCode ?? "",
   wardName: a.address.wardName ?? "",
+  oldArea: a.address.oldArea,
 });
 
 const FIELD_NAME: Readonly<Record<keyof ProfileDraft, string>> = { fullName: "họ tên", birthday: "ngày sinh" };
@@ -453,7 +443,7 @@ function EditCustomer({ customer, ...p }: Inner & { customer: Customer }) {
             oldPhone: a.address.phone,
             version: a.version,
             base: next,
-            draft: mergeDraft(editor.draft, editor.base, next).draft,
+            draft: mergeAddress(editor.draft, editor.base, next),
           });
         }
       }

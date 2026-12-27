@@ -27,7 +27,7 @@ import { parcelForm, serviceProblem, sizeOf, type ParcelDraft, type ParcelSize }
 
 export function useQuoteBoard(order: Order, parcel: ParcelDraft, onPick: (key: string) => void, enabled = true) {
   const [asked, setAsked] = useState<{ requestId: string; key: string } | null>(null);
-  const ask = useWriteAction((key, b: { id: string; params: Params }) =>
+  const ask = useWriteAction((key, b: { id: string; params: Params & ParcelSize }) =>
     unwrap(requestShippingQuotes({ path: { id: b.id }, body: b.params, headers: { "Idempotency-Key": key } })),
   );
   const params = toParams(parcelForm(order, parcel));
@@ -35,7 +35,8 @@ export function useQuoteBoard(order: Order, parcel: ParcelDraft, onPick: (key: s
   const key = JSON.stringify([params, size]);
   const recalc = async () => {
     if (!enabled || params === null || size === null) return;
-    const r = await ask.run({ id: order.id, params });
+    // Kích thước phải có ở báo giá: hãng tính cước theo nó, và máy chủ chặn gửi (quote_stale) khi hai bên khác nhau.
+    const r = await ask.run({ id: order.id, params: { ...params, ...size } });
     if (r.ok) setAsked({ requestId: r.data.requestId, key });
   };
   const quotes = useQuotes(order.id, asked?.requestId ?? null, asked !== null);

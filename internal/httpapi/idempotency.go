@@ -3,10 +3,11 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -96,18 +97,18 @@ func idempotent(d Deps, rt Route, next http.Handler) http.Handler {
 			writeHandlerError(d, w, r, errNoActor)
 			return
 		}
-		body, err := io.ReadAll(r.Body) // bodyLimit đã giới hạn (Route.BodyLimit, mặc định 1 MiB)
+		body, err := readBody(r) // bodyLimit đã giới hạn (Route.BodyLimit, mặc định 1 MiB)
 		if err != nil {
 			writeHandlerError(d, w, r, fmt.Errorf("đọc thân yêu cầu: %w", err))
 			return
 		}
-		r.Body = io.NopCloser(bytes.NewReader(body))
+		r.Body = &bufferedBody{Reader: bytes.NewReader(body), raw: body}
 		target := r.URL.EscapedPath()
 		if r.URL.RawQuery != "" {
 			target += "?" + r.URL.RawQuery
 		}
 		scope := idempotency.Scope{TenantID: u.TenantID, Actor: idempotencyActor(u), Route: rt.Pattern}
-		claim, stored, err := idempotency.Acquire(ctx, d.DB, scope, key, idempotency.RequestHash(r.Method, target, body), time.Now())
+		claim, stored, err := idempotency.Acquire(ctx, d.DB, scope, key, requestHash(d, rt, r.Method, target, body), time.Now())
 		switch {
 		case err != nil:
 			writeHandlerError(d, w, r, err)
@@ -130,6 +131,51 @@ func idempotent(d Deps, rt Route, next http.Handler) http.Handler {
 			writeStored(w, st.result)
 		}
 	})
+}
+
+// requestHash là mã băm thân lưu cùng khóa chống trùng. Thân có mật khẩu thì bọc thêm HMAC bằng khóa ngẫu nhiên của tiến
+// trình: sha256 trần của thân cho người đọc được bảng dò mật khẩu nhanh hơn argon2id rất nhiều. Đổi lại, gửi lại cùng khóa
+// sau khi máy chủ khởi động lại nhận 422 idempotency_key_reused thay cho kết quả cũ.
+func requestHash(d Deps, rt Route, method, target string, body []byte) []byte {
+	sum := idempotency.RequestHash(method, target, body)
+	if !hasPassword(rt, body) {
+		return sum
+	}
+	mac := hmac.New(sha256.New, d.secretKey)
+	mac.Write(sum)
+	return mac.Sum(nil)
+}
+
+func hasPassword(rt Route, body []byte) bool {
+	switch rt.OperationID {
+	case opResetPassword, opChangeMyPassword:
+		return true
+	case opCreateStaff: // thân cũ theo email không có mật khẩu: giữ nguyên cách phát lại
+		var b struct {
+			Password json.RawMessage `json:"password"`
+		}
+		return json.Unmarshal(body, &b) != nil || b.Password != nil
+	}
+	return false
+}
+
+// bufferedBody là thân yêu cầu đã đọc trọn vào bộ nhớ; handler nhận tệp lớn lấy thẳng raw, không chép lần hai.
+type bufferedBody struct {
+	*bytes.Reader
+
+	raw []byte
+}
+
+func (*bufferedBody) Close() error { return nil }
+
+// readBody đọc trọn thân r vào vùng nhớ cấp một lần theo Content-Length (io.ReadAll tăng dần, tốn gấp đôi với tệp lớn).
+func readBody(r *http.Request) ([]byte, error) {
+	var buf bytes.Buffer
+	if r.ContentLength > 0 {
+		buf.Grow(int(r.ContentLength) + bytes.MinRead) // bodyLimit đã chặn Content-Length quá trần
+	}
+	_, err := buf.ReadFrom(r.Body)
+	return buf.Bytes(), err
 }
 
 // idempotencyActor là người gọi trong phạm vi khóa chống trùng: "svc:<ServiceKeyID>" cho khóa dịch vụ (Task 189),
@@ -207,7 +253,8 @@ func releaseClaim(ctx context.Context, d Deps, c idempotency.Claim) {
 // json.Marshal; route no-replay không lưu thân) trong cùng transaction rồi commit; sau commit, chính status và byte
 // đã lưu là câu trả lời của yêu cầu (middleware idempotent ghi, bỏ thân handler ghi). Không final (câu trả lời "thử
 // lại") thì lùi và trả lại khóa, WriteTx trả nil và handler tự ghi câu trả lời đó. fn có thể chạy tới 4 lần
-// (ADR-46): không gọi mạng, gán lại kết quả ở mỗi lần.
+// (ADR-46): không gọi mạng, gán lại kết quả ở mỗi lần. Trước fn, trong cùng transaction, xét lại phạm vi xem đơn của route
+// (checkOrderScope).
 //
 // Lỗi: db.ErrRetryLater hay db.Unavailable (database ngừng, quá hạn; Task 529) → lùi, trả lại khóa, trả lỗi
 // (writeHandlerError: 503 retry_later, Retry-After: 1; không lưu). Lỗi khác của fn → lùi, dòng khóa giữ running tới
@@ -235,6 +282,9 @@ func WriteTxWith(ctx context.Context, d Deps, tenantID uuid.UUID, o db.TxOptions
 	var result *idempotency.Stored
 	err := tenancy.WithTenant(ctx, d.DB, tenantID, func(tx pgx.Tx) error {
 		result = nil // fn có thể chạy lại: gán lại kết quả ở mỗi lần
+		if err := checkOrderScope(ctx, tx); err != nil {
+			return err
+		}
 		status, body, final, err := fn(tx)
 		if err != nil {
 			return err
@@ -263,6 +313,8 @@ func WriteTxWith(ctx context.Context, d Deps, tenantID uuid.UUID, o db.TxOptions
 	case errors.Is(err, errNotFinal):
 		releaseClaim(ctx, d, st.claim)
 		return nil
+	case errors.Is(err, errOrderHidden):
+		releaseClaim(ctx, d, st.claim) // 403, chưa chạy fn: gửi lại cùng khóa thì xét lại
 	case errors.Is(err, db.ErrRetryLater), db.Unavailable(err):
 		// 503 retry_later mời gửi lại cùng khóa: trả lại khóa ngay. An toàn cả khi COMMIT đã xong mà mất câu trả lời
 		// (dòng khóa đã done, Release không xóa); database ngừng hẳn thì Release cũng hỏng, khóa hết giữ chỗ sau 60 s.

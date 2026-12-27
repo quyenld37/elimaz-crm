@@ -10,6 +10,10 @@ Một phần mở rộng OpenAPI duy nhất `x-idempotency` (giá trị `exempt`
 buộc; `routegen` từ chối khai sai. `exempt` chỉ cho POST chỉ đọc và các bước đăng nhập; `no-replay` cho thao tác trả
 bí mật một lần (có khóa, không lưu thân trả lời).
 
+Bổ sung 27/12/2026 (PQ-8, ADR-53): `no-replay` nhận cả PUT, cho `updateMyAccount`: thân trả lời có tên đăng nhập, email, SĐT của
+nhân viên. `exempt` vẫn chỉ cho POST. Test: `TestRejectsBadContracts` và các ca `writeRouteProblems` (tools/routegen/main_test.go), `TestMyAccount`
+(internal/httpapi/handlers_account_test.go).
+
 ## Kiểm ở đâu
 
 - Luật `routegen` (mỗi dòng bảng điểm 2 thoát khác 0, tệp hợp lệ mang cờ và lý do): `TestRejectsBadContracts`, `TestGeneratesIdempotencyModes` (tools/routegen/main_test.go).

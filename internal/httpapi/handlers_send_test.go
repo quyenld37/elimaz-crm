@@ -171,3 +171,34 @@ func TestSendMessageAPI_Refusals(t *testing.T) {
 		t.Fatalf("ca từ chối đã ghi %d lệnh", n)
 	}
 }
+
+// Trả lời hội thoại chưa ai phụ trách qua HTTP (HC-6): người gửi thành người phụ trách, audit mang mã yêu cầu; gọi lại
+// cùng Idempotency-Key sau khi quản lý bỏ giao → trả câu cũ, không nhận lần hai.
+func TestSendMessageAPI_ClaimsOnce(t *testing.T) {
+	t.Parallel()
+	e := newSendAPIEnv(t)
+	path := "/api/v1/conversations/" + e.convA.String() + "/messages"
+	call := func() string {
+		rec := serveAs(e.srv, e.keys, http.MethodPost, path, chatSaleA, "nhan-1", `{"text":"Dạ shop chào chị"}`)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("gửi: %d %s", rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+	first := call()
+	const mine = `SELECT count(*) FROM conversation.conversations WHERE id = $1 AND assignee_id = $2`
+	if n := e.staff.CountIn(t, e.tenant, mine, e.convA, e.saleA); n != 1 {
+		t.Fatal("người gửi chưa thành người phụ trách")
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'conversation.assigned'
+		AND entity_id = $1 AND actor_id = $2 AND request_id <> ''`, e.convA.String(), e.saleA.String()); n != 1 {
+		t.Fatalf("audit có mã yêu cầu = %d, muốn 1", n)
+	}
+	e.exec(`UPDATE conversation.conversations SET assignee_id = NULL WHERE id = $1`, e.convA)
+	if again := call(); again != first {
+		t.Fatal("gọi lại cùng khóa phải trả đúng câu cũ")
+	}
+	if n := e.staff.CountIn(t, e.tenant, mine, e.convA, e.saleA); n != 0 {
+		t.Fatal("gọi lại cùng khóa không được nhận lần hai")
+	}
+}

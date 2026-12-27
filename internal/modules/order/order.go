@@ -77,6 +77,8 @@ type ShipAddress struct {
 	Line         logging.Address `json:"line"`
 	ProvinceCode string          `json:"provinceCode,omitempty"`
 	WardCode     string          `json:"wardCode,omitempty"`
+	// OldWardCode là mã xã cũ khách đọc (địa giới trước 01/07/2025), chỉ để hiện; gửi hãng và tính phí dùng WardCode.
+	OldWardCode string `json:"oldWardCode,omitempty"`
 }
 
 // LogValue che toàn bộ địa chỉ giao khi bị ghi log.
@@ -156,8 +158,13 @@ func (w Writer) stock() (inventory.Writer, error) {
 
 // Get trả đơn id của người bán sellerID kèm dòng đơn; không có (hay của người bán, tenant khác) → ErrNotFound.
 func Get(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (Order, error) {
+	return getOrder(ctx, tx, sellerID, id, false)
+}
+
+// getOrder là Get; withDeleted đọc cả đơn đã xóa (nhận phiếu trả của đơn gốc đã xóa, ADR-52).
+func getOrder(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, withDeleted bool) (Order, error) {
 	q := store.New(tx)
-	r, err := q.GetOrderBase(ctx, store.GetOrderBaseParams{SellerID: sellerID, ID: id})
+	r, err := q.GetOrderBase(ctx, store.GetOrderBaseParams{SellerID: sellerID, ID: id, WithDeleted: withDeleted})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Order{}, ErrNotFound
 	}

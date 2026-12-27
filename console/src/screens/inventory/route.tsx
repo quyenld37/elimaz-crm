@@ -5,7 +5,7 @@ import type { ScreenRoute } from "../../app/loadScreens";
 import { MoveList } from "./MoveList";
 import { StocktakeList } from "./StocktakeList";
 
-// Kiểm kho còn gọi listWarehouses, getStocktake (inventory.read) và listProducts (catalog.read).
+// Kiểm kho còn gọi listWarehouses (inventory.read) và listProducts (catalog.read).
 const STOCKTAKE_ALSO = ["inventory.read", "catalog.read"];
 
 // Menu Kho hàng chỉ bấm được Xuất nhập kho và Kiểm kho; đường cũ ẩn khỏi menu và gõ thẳng thì về /kho/phieu.
@@ -17,19 +17,19 @@ export const screens: readonly ScreenRoute[] = [
     path: "/kho/ton",
     label: "Tồn kho",
     group: "Kho",
-    permission: "inventory.read",
+    permission: "inventory.documents.read",
     hidden: true,
     order: 10,
     element: TO_PHIEU,
   },
-  // Task 328: Xuất nhập kho (menu; trước là Phiếu kho). Soạn cần inventory.documents.create, ghi sổ cần
-  // inventory.documents.post; màn tự ẩn, khóa nút theo quyền, API kiểm theo kho.
+  // Task 328: Xuất nhập kho (menu; trước là Phiếu kho). Danh sách cần inventory.documents.read; soạn, ghi sổ, sửa,
+  // xóa có khóa riêng: màn tự ẩn, khóa theo quyền, API kiểm theo kho.
   {
     path: "/kho/phieu",
     also: ["/kho/phieu/:id"],
     label: "Xuất nhập kho",
     group: "Kho",
-    permission: "inventory.read",
+    permission: "inventory.documents.read",
     order: 20,
     element: <MoveList />,
   },
@@ -37,7 +37,7 @@ export const screens: readonly ScreenRoute[] = [
     path: "/kho/phieu/:id",
     label: "Phiếu kho",
     group: "Kho",
-    permission: "inventory.read",
+    permission: "inventory.documents.read",
     hidden: true,
     order: 20,
     element: <DangLamLai />,
@@ -48,7 +48,7 @@ export const screens: readonly ScreenRoute[] = [
     path: "/kho/kiem-kho",
     label: "Kiểm kho",
     group: "Kho",
-    permission: "inventory.stocktake",
+    permission: "inventory.stocktake.read",
     alsoRequires: STOCKTAKE_ALSO,
     order: 30,
     also: ["/kho/kiem-kho/:id"],
@@ -58,7 +58,7 @@ export const screens: readonly ScreenRoute[] = [
     path: "/kho/kiem-kho/:id",
     label: "Kiểm kho",
     group: "Kho",
-    permission: "inventory.stocktake",
+    permission: "inventory.stocktake.read",
     alsoRequires: STOCKTAKE_ALSO,
     order: 31,
     hidden: true,
@@ -69,7 +69,7 @@ export const screens: readonly ScreenRoute[] = [
     path: "/kho/nha-cung-cap",
     label: "Nhà cung cấp",
     group: "Kho",
-    permission: "inventory.read",
+    permission: "inventory.documents.read",
     hidden: true,
     order: 40,
     element: TO_PHIEU,

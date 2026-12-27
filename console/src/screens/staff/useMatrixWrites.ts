@@ -3,17 +3,18 @@
 import { notifyManager, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { useWriteAction } from "../../app/idempotency";
-import { queryKey } from "../../app/queryClient";
-import { failToast, isConflict } from "../../shared/khung";
-import { rollback, withColumn, type QueuedTick, type Tick } from "./matrixRules";
 import {
   getPermissionMatrix,
   resetPermissionMatrix,
   setRoleFunction,
   type PermissionMatrix,
-  type RoleColumn,
-} from "./pendingApi";
+  type PermissionMatrixRole,
+} from "../../api";
+import { unwrap } from "../../app/errors";
+import { useWriteAction } from "../../app/idempotency";
+import { queryKey } from "../../app/queryClient";
+import { failToast, isConflict } from "../../shared/khung";
+import { conflictColumn, rollback, withColumn, type QueuedTick, type Tick } from "./matrixRules";
 
 export const MATRIX_KEY = queryKey("identity.matrix");
 /** Người đang tích có thể vừa đổi quyền của chính nhóm mình: đọc lại để menu, tab theo ngay. */
@@ -25,14 +26,20 @@ export const cellKey = (role: string, row: string) => `${role}|${row}`;
 export function useMatrixWrites() {
   const qc = useQueryClient();
   const write = useWriteAction((key, b: Tick & { version: number }) =>
-    setRoleFunction(key, b.role, b.row, { on: b.on, version: b.version }),
+    unwrap(
+      setRoleFunction({
+        path: { key: b.role, rowId: b.row },
+        body: { on: b.on, version: b.version },
+        headers: { "Idempotency-Key": key },
+      }),
+    ),
   );
   // `tick` phải giữ nguyên qua các lần vẽ để dòng không tích không vẽ lại.
   const writeRef = useRef(write);
   useEffect(() => {
     writeRef.current = write;
   });
-  const reset = useWriteAction((key) => resetPermissionMatrix(key));
+  const reset = useWriteAction((key) => unwrap(resetPermissionMatrix({ headers: { "Idempotency-Key": key } })));
   const [pending, setPending] = useState<readonly QueuedTick[]>([]);
   const [flash, setFlash] = useState<ReadonlySet<string>>(new Set());
   const queue = useRef<QueuedTick[]>([]);
@@ -40,7 +47,7 @@ export function useMatrixWrites() {
   const seq = useRef(0);
 
   const put = useCallback(
-    async (column: RoleColumn) => {
+    async (column: PermissionMatrixRole) => {
       // Lượt tải đang dở mang bản cũ hơn: bỏ, kẻo đè version vừa lưu.
       await qc.cancelQueries({ queryKey: MATRIX_KEY });
       qc.setQueryData<PermissionMatrix>(MATRIX_KEY, (m) => m && withColumn(m, column));
@@ -63,11 +70,14 @@ export function useMatrixWrites() {
         }, FLASH_MS);
         return;
       }
-      // 409 hay mất mạng (chưa rõ đã lưu chưa): lấy bản máy chủ của cột này, các cột khác giữ nguyên.
-      const fresh = await getPermissionMatrix().then(
-        (m) => m.roles.find((r) => r.key === t.role),
-        () => undefined,
-      );
+      // 409 kèm sẵn bản mới của cột. Mất mạng (chưa rõ đã lưu chưa) hay lỗi khác: đọc lại rồi lấy cột này, các cột
+      // khác giữ nguyên.
+      const fresh =
+        conflictColumn(result.error) ??
+        (await unwrap(getPermissionMatrix()).then(
+          (m) => m.roles.find((r) => r.key === t.role),
+          () => undefined,
+        ));
       if (fresh !== undefined) await put(fresh);
       if (isConflict(result.error)) {
         toast.warning("Bảng vừa được người khác sửa", { description: `Cột ${column.name} đã cập nhật bản mới.` });

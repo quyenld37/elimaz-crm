@@ -60,6 +60,7 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"platform.files.manage", ScopeShop},
 	{"inventory.suppliers.manage", ScopeNone},
 	{"identity.roles.manage", ScopeShop},
+	{"identity.view_limits.manage", ScopeShop},
 	{"inventory.read", ScopeByTarget},
 	{"inventory.documents.create", ScopeByTarget},
 	{"inventory.documents.post", ScopeByTarget},
@@ -179,6 +180,8 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"customer.detail", ScopeNone},
 	{"customer.create", ScopeNone},
 	{"customer.delete", ScopeNone},
+	// Xem đủ SĐT khách (PQ-6); thiếu thì API chỉ trả 4 số cuối.
+	{"customer.phone.read", ScopeNone},
 	{"report.revenue.read", ScopeNone},
 	{"report.order_status.read", ScopeNone},
 	{"report.source.read", ScopeNone},
@@ -255,6 +258,16 @@ type AuthUser struct {
 	ServiceKeyID uuid.UUID
 	// WarehouseIDs là các kho được giao (ADR-50); nil: toàn shop.
 	WarehouseIDs []uuid.UUID
+	// RoleKey là khóa nhóm quyền ("" khi chưa xếp nhóm). Chỉ LoadOrderView điền; nơi khác luôn rỗng.
+	RoleKey string
+	// SessionID là phiên đăng nhập bằng mật khẩu của yêu cầu này (ADR-53); uuid.Nil ở chế độ Access.
+	SessionID uuid.UUID
+}
+
+// SameAccess cho biết u và o có cùng quyền và cùng phạm vi kho, Page không (luồng SSE đóng khi quyền đổi).
+func (u AuthUser) SameAccess(o AuthUser) bool {
+	return slices.Equal(u.Grants, o.Grants) && slices.Equal(u.WarehouseIDs, o.WarehouseIDs) &&
+		(u.WarehouseIDs == nil) == (o.WarehouseIDs == nil)
 }
 
 // InWarehouse cho biết kho id có trong phạm vi của u không (toàn shop thì luôn có). Không trả lời u có quyền gì: dùng cùng

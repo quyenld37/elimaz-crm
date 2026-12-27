@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"mime/multipart"
 	"net/http"
@@ -20,6 +21,9 @@ import (
 const (
 	// callTimeout là hạn một lời gọi Pancake (đo 15/12/2026: đọc hội thoại 0,09 s, đọc tin 0,14 s).
 	callTimeout = 15 * time.Second
+	// mediaTimeout là hạn tải một ảnh, video của nhân viên lên Pancake: 15 s không đủ cho video 15 MB. Ngắn hơn 60 s giữ
+	// khóa chống trùng (idempotency.LockFor), để gửi lại cùng khóa không tải tệp lần hai khi lần đầu còn chạy.
+	mediaTimeout = 55 * time.Second
 	// maxReply là cỡ tối đa thân trả lời được đọc (một trang tin kèm thông tin khách có thể vài trăm KB).
 	maxReply = 8 << 20
 	// DefaultBaseURL là gốc API của Pancake (developer.pancake.biz): /v1 (tài khoản), /public_api/v1, /public_api/v2 (Page).
@@ -40,6 +44,9 @@ type Options struct {
 	WebhookEnabled bool
 	// ImageBaseURL là gốc URL ảnh được tải để gửi (FILES_PUBLIC_BASE_URL của CRM); rỗng → không gửi được ảnh.
 	ImageBaseURL string
+	// MediaEnabled bật đường nhân viên tải ảnh, video thẳng lên Pancake (PANCAKE_MEDIA_ENABLED; ADR-54: mới viết theo tài
+	// liệu, tắt tới khi gọi thật một lần).
+	MediaEnabled bool
 }
 
 // Client gọi API Page của Pancake: token Page đi trong query page_access_token (Pancake không nhận header), nên mọi lỗi
@@ -111,36 +118,39 @@ func (c *Client) Do(ctx context.Context, method, path string, token logging.Secr
 	build := func(ctx context.Context) (*http.Request, error) {
 		return outcall.JSONRequest(ctx, method, c.url(path, token, q), body)
 	}
-	return c.exchange(ctx, method, path, token, build, out)
+	return c.exchange(ctx, c.o.HTTP, callTimeout, method, path, token, build, out)
 }
 
-// Upload gửi tệp data (tên name) lên upload_contents của Page pageID, trả content_id dùng trong content_ids khi gửi tin.
-func (c *Client) Upload(ctx context.Context, pageID string, token logging.Secret, name string, data []byte) (string, error) {
+// Upload gửi tệp data (tên name) lên upload_contents của Page pageID, trả content_id dùng trong content_ids khi gửi tin;
+// timeout là hạn của riêng lần tải (thay hạn của client). Phần đầu, cuối multipart ghép quanh data, không chép data.
+func (c *Client) Upload(ctx context.Context, pageID string, token logging.Secret, name string, data []byte, timeout time.Duration) (string, error) {
 	path := "public_api/v1/pages/" + url.PathEscape(pageID) + "/upload_contents"
 	build := func(ctx context.Context) (*http.Request, error) {
-		var buf bytes.Buffer
-		mw := multipart.NewWriter(&buf)
-		fw, err := mw.CreateFormFile("file", name)
-		if err != nil {
+		var frame bytes.Buffer
+		mw := multipart.NewWriter(&frame)
+		if _, err := mw.CreateFormFile("file", name); err != nil {
 			return nil, fmt.Errorf("dựng tệp tải lên: %w", err)
 		}
-		if _, err := fw.Write(data); err != nil {
-			return nil, fmt.Errorf("ghi tệp tải lên: %w", err)
-		}
+		head := frame.Len()
 		if err := mw.Close(); err != nil {
 			return nil, fmt.Errorf("đóng tệp tải lên: %w", err)
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url(path, token, nil), &buf)
+		f := frame.Bytes()
+		body := io.MultiReader(bytes.NewReader(f[:head]), bytes.NewReader(data), bytes.NewReader(f[head:]))
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url(path, token, nil), body)
 		if err != nil {
 			return nil, errors.New("dựng yêu cầu tải tệp")
 		}
+		req.ContentLength = int64(len(f) + len(data))
 		req.Header.Set("Content-Type", mw.FormDataContentType())
 		return req, nil
 	}
 	var out struct {
 		ID string `json:"id"`
 	}
-	if err := c.exchange(ctx, http.MethodPost, path, token, build, &out); err != nil {
+	hc := *c.o.HTTP
+	hc.Timeout = 0 // hạn đặt ở timeout
+	if err := c.exchange(ctx, &hc, timeout, http.MethodPost, path, token, build, &out); err != nil {
 		return "", err
 	}
 	if out.ID == "" {
@@ -164,7 +174,7 @@ func (c *Client) url(path string, token logging.Secret, q url.Values) string {
 	return u
 }
 
-func (c *Client) exchange(ctx context.Context, method, path string, token logging.Secret,
+func (c *Client) exchange(ctx context.Context, hc *http.Client, timeout time.Duration, method, path string, token logging.Secret,
 	build func(context.Context) (*http.Request, error), out any,
 ) (err error) {
 	start := c.o.Now()
@@ -172,7 +182,7 @@ func (c *Client) exchange(ctx context.Context, method, path string, token loggin
 		c.o.Logger.DebugContext(ctx, "pancake", "call", method+" "+redactIDs(path), "ms", c.o.Now().Sub(start).Milliseconds(),
 			"class", string(Classify(err)))
 	}()
-	r, err := outcall.Exchange(ctx, c.o.HTTP, callTimeout, maxReply, build)
+	r, err := outcall.Exchange(ctx, hc, timeout, maxReply, build)
 	if be, ok := errors.AsType[*outcall.BuildError](err); ok {
 		return &APIError{Sent: NotSent, Message: "dựng yêu cầu Pancake", build: true, err: be.Err}
 	}

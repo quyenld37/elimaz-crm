@@ -152,7 +152,34 @@ func TestGenerateBatches(t *testing.T) {
 			t.Fatalf("câu %d không kết thúc bằng ;", i+1)
 		}
 	}
-	if strings.Count(s, "DATE '2025-06-12'") != 1001 {
+	if strings.Count(s, "DATE '2025-06-12'") != 1002 { // 1001 dòng và câu ngừng dùng
 		t.Fatal("effective_from phải lấy từ cờ")
+	}
+}
+
+// Nạp lại danh mục mới: mã đã có thì đổi theo tệp và dùng lại, mã của nguồn khác thì ngừng dùng chứ không xóa (đơn cũ
+// còn tra tên), nằm sau mọi câu INSERT.
+func TestGenerateReplacesOldCatalog(t *testing.T) {
+	code, _, stderr, out := runTool(t, "testdata/ok.csv", "-effective-from", "2026-12-27")
+	if code != 0 {
+		t.Fatalf("mã thoát %d: %s", code, stderr)
+	}
+	b, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(b)
+	if n := strings.Count(s, "ON CONFLICT (code) DO UPDATE"); n != 1 {
+		t.Fatalf("muốn 1 câu ON CONFLICT, có %d", n)
+	}
+	if !strings.Contains(s, "retired_on = NULL") {
+		t.Fatal("mã có lại trong tệp phải hết ngừng dùng")
+	}
+	retire := "UPDATE customer.admin_units SET retired_on = DATE '2026-12-27'\nWHERE source <> 'Danh mục thử' AND retired_on IS NULL;\n"
+	if !strings.HasSuffix(s, retire) {
+		t.Fatalf("thiếu câu ngừng dùng ở cuối:\n%s", s)
+	}
+	if strings.Contains(s, "DELETE") {
+		t.Fatal("không được xóa mã cũ")
 	}
 }

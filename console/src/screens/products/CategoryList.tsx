@@ -30,6 +30,7 @@ import {
   PopupBody,
   PopupError,
   PopupFooter,
+  PopupReload,
   TEXT_LATER,
   failToast,
   formatCount,
@@ -49,7 +50,7 @@ type Editing = { id?: string; parentId?: string } | null;
 
 export function CategoryList() {
   const { can, loaded } = usePerms();
-  const canManage = can("catalog.manage");
+  const canManage = can("catalog.category.manage");
   const phone = useIsMobile();
   const { tight } = useTableFit();
   const columns = useColumns(CATEGORY_COLUMNS_KEY, CATEGORY_COLUMNS, tight ? TIGHT_HIDDEN : []);
@@ -300,18 +301,7 @@ function DeleteCategory({ category, onClose }: { category: Category; onClose: ()
       <PopupBody>
         <p>Xóa rồi thì không chọn được cho sản phẩm nữa, và chưa có nút lấy lại. Mã và tên vẫn giữ chỗ.</p>
         {archive.error !== null && <PopupError>{inUse ?? errorMessage(archive.error)}</PopupError>}
-        {conflict && (
-          <Button
-            variant="outline"
-            className="self-start"
-            onClick={() => {
-              void reload();
-              onClose();
-            }}
-          >
-            Tải lại
-          </Button>
-        )}
+        {conflict && <PopupReload onReload={() => void reload()} onClose={onClose} />}
       </PopupBody>
       <PopupFooter
         confirm="Xóa danh mục"

@@ -3,13 +3,12 @@ import type { ScreenRoute } from "../../app/loadScreens";
 import { SourceList } from "./SourceList";
 
 export const screens: readonly ScreenRoute[] = [
-  // Thêm, sửa nguồn cần order.settings.manage (x-permission của API); đọc cần order.read.
+  // Thêm, sửa nguồn cần order.source.manage (x-permission của API); đọc chỉ cần đăng nhập.
   {
     path: "/cai-dat/nguon-don",
     label: "Nguồn đơn hàng",
     group: "Đơn hàng",
-    permission: "order.settings.manage",
-    alsoRequires: ["order.read"],
+    permission: "order.source.manage",
     order: 42,
     element: <SourceList />,
     khung: true,

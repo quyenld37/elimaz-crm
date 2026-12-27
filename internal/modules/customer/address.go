@@ -24,11 +24,15 @@ type AddressInput struct {
 	Line         string
 	ProvinceCode string
 	WardCode     string
+	// OldWardCode là mã xã cũ khi khách đọc địa chỉ trước sáp nhập (ValidateOldWard); rỗng: nhập theo địa chỉ mới.
+	OldWardCode string
 }
 
-// AddressPatch là phần sửa một địa chỉ: Address nil giữ nguyên địa chỉ; IsDefault nil giữ nguyên cờ mặc định.
+// AddressPatch là phần sửa một địa chỉ: Address nil giữ nguyên địa chỉ; KeepPhone giữ số đang lưu (Address.Phone bỏ qua),
+// cho người sửa chỉ thấy số đã che; IsDefault nil giữ nguyên cờ mặc định.
 type AddressPatch struct {
 	Address   *AddressInput
+	KeepPhone bool
 	IsDefault *bool
 }
 
@@ -41,6 +45,7 @@ type Address struct {
 	Line                       logging.Address
 	ProvinceCode, ProvinceName string
 	WardCode, WardName         string
+	OldArea                    OldArea
 	IsDefault                  bool
 	Version                    int64
 }
@@ -55,7 +60,7 @@ func (w Writer) AddAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID,
 	if err := w.check(); err != nil {
 		return uuid.Nil, err
 	}
-	v, err := validAddress(ctx, tx, in)
+	v, err := validAddress(ctx, tx, in, false)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -81,7 +86,7 @@ func (w Writer) AddAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID,
 		return uuid.Nil, fmt.Errorf("ghi địa chỉ: %w", err)
 	}
 	if err := w.audit(ctx, tx, cust.TenantID, a, "customer.address.add", customerID, nil,
-		addressAudit(row.ID, []string{"recipient_name", "phone", "street", "province_code", "ward_code"}, isDefault, row.Version)); err != nil {
+		addressAudit(row.ID, []string{"recipient_name", "phone", "street", "province_code", "ward_code", "old_ward_code"}, isDefault, row.Version)); err != nil {
 		return uuid.Nil, err
 	}
 	if err := w.signal(ctx, tx, cust.TenantID, cust.RootID); err != nil {
@@ -101,7 +106,7 @@ func (w Writer) UpdateAddress(ctx context.Context, tx pgx.Tx, customerID, addres
 	}
 	var in *AddressInput
 	if p.Address != nil {
-		v, err := validAddress(ctx, tx, *p.Address)
+		v, err := validAddress(ctx, tx, *p.Address, p.KeepPhone)
 		if err != nil {
 			return err
 		}
@@ -124,10 +129,13 @@ func (w Writer) UpdateAddress(ctx context.Context, tx pgx.Tx, customerID, addres
 	}
 	next := store.UpdateAddressParams{
 		RecipientName: cur.RecipientName, Phone: cur.Phone, ProvinceCode: cur.ProvinceCode, WardCode: cur.WardCode,
-		Street: cur.Street, IsDefault: cur.IsDefault, Now: now, ID: addressID, Version: version,
+		Street: cur.Street, OldWardCode: cur.OldWardCode, IsDefault: cur.IsDefault, Now: now, ID: addressID, Version: version,
 	}
 	var fields []string
 	if in != nil {
+		if p.KeepPhone {
+			in.Phone = cur.Phone
+		}
 		fields = applyAddress(&next, *in)
 	}
 	if p.IsDefault != nil && *p.IsDefault != cur.IsDefault {
@@ -191,6 +199,7 @@ func applyAddress(next *store.UpdateAddressParams, in AddressInput) []string {
 		{"street", &next.Street, in.Line},
 		{"province_code", &next.ProvinceCode, in.ProvinceCode},
 		{"ward_code", &next.WardCode, in.WardCode},
+		{"old_ward_code", &next.OldWardCode, in.OldWardCode},
 	} {
 		if *f.dst != f.val {
 			*f.dst = f.val
@@ -258,6 +267,40 @@ func DefaultAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (*Addr
 	return best, nil
 }
 
+// ShipPhone là SĐT giao hàng của khách customerID khi người lên đơn không gõ số: số ở địa chỉ mà danh sách khách đang hiện
+// (pickAddress), không có địa chỉ thì SĐT thêm sớm nhất của nhóm hồ sơ; rỗng khi khách không có số nào. Không có khách →
+// ErrNotFound.
+func ShipPhone(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (logging.Phone, error) {
+	root, err := RootOf(ctx, tx, customerID)
+	if err != nil {
+		return "", err
+	}
+	members, err := GroupMembers(ctx, tx, root)
+	if err != nil {
+		return "", err
+	}
+	q := store.New(tx)
+	rows, err := q.ListGroupAddresses(ctx, members)
+	if err != nil {
+		return "", fmt.Errorf("đọc địa chỉ của khách: %w", err)
+	}
+	addrs := make([]Address, 0, len(rows))
+	for _, r := range rows {
+		addrs = append(addrs, addressOf(r))
+	}
+	if a := pickAddress(root, addrs); a != nil {
+		return a.Phone, nil
+	}
+	phones, err := q.ListGroupPhones(ctx, []uuid.UUID{root})
+	if err != nil {
+		return "", fmt.Errorf("đọc SĐT của khách: %w", err)
+	}
+	if len(phones) == 0 {
+		return "", nil
+	}
+	return logging.Phone(phones[0].Value), nil
+}
+
 func hasDefaultAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (bool, error) {
 	rows, err := store.New(tx).ListGroupAddresses(ctx, []uuid.UUID{customerID})
 	if err != nil {
@@ -272,8 +315,8 @@ func hasDefaultAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (bo
 }
 
 // validAddress kiểm và chuẩn hóa một địa chỉ: tên 1–120, số nhà 1–500 ký tự, SĐT về +84…, tỉnh và xã có trong danh
-// mục, xã thuộc tỉnh.
-func validAddress(ctx context.Context, tx pgx.Tx, in AddressInput) (AddressInput, error) {
+// mục, xã thuộc tỉnh. noPhone: không xét SĐT, trả SĐT rỗng.
+func validAddress(ctx context.Context, tx pgx.Tx, in AddressInput, noPhone bool) (AddressInput, error) {
 	name, err := validName(in.Name)
 	if err != nil {
 		return AddressInput{}, err
@@ -282,20 +325,27 @@ func validAddress(ctx context.Context, tx pgx.Tx, in AddressInput) (AddressInput
 	if err != nil {
 		return AddressInput{}, err
 	}
-	phone, err := NormalizePhone(in.Phone)
-	if err != nil {
-		return AddressInput{}, err
+	var phone logging.Phone
+	if !noPhone {
+		if phone, err = NormalizePhone(in.Phone); err != nil {
+			return AddressInput{}, err
+		}
 	}
 	if _, err := ValidateUnits(ctx, tx, in.ProvinceCode, in.WardCode); err != nil {
 		return AddressInput{}, err
 	}
-	return AddressInput{Name: name, Phone: string(phone), Line: line, ProvinceCode: in.ProvinceCode, WardCode: in.WardCode}, nil
+	if err := ValidateOldWard(ctx, tx, in.OldWardCode, in.WardCode); err != nil {
+		return AddressInput{}, err
+	}
+	return AddressInput{
+		Name: name, Phone: string(phone), Line: line, ProvinceCode: in.ProvinceCode, WardCode: in.WardCode, OldWardCode: in.OldWardCode,
+	}, nil
 }
 
 func insertAddressParams(customerID uuid.UUID, in AddressInput, isDefault bool, now time.Time) store.InsertAddressParams {
 	return store.InsertAddressParams{
 		CustomerID: customerID, RecipientName: in.Name, Phone: in.Phone, ProvinceCode: in.ProvinceCode,
-		WardCode: in.WardCode, Street: in.Line, IsDefault: isDefault, Now: now,
+		WardCode: in.WardCode, Street: in.Line, OldWardCode: in.OldWardCode, IsDefault: isDefault, Now: now,
 	}
 }
 
