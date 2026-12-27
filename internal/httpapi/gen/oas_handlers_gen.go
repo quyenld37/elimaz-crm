@@ -39512,9 +39512,9 @@ func (s *Server) handleSearchVariantsRequest(args [0]string, argsEscaped bool, w
 
 // handleSendMessageRequest handles sendMessage operation.
 //
-// Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài
-// chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự
-// nhận (Task 156).
+// Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem →
+// 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ
+// trách → người gửi tự nhận (Task 156).
 //
 // POST /api/v1/conversations/{id}/messages
 func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -39562,7 +39562,7 @@ func (s *Server) handleSendMessageRequest(args [1]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SendMessageOperation,
-			OperationSummary: "Gửi tin cho khách (chữ hoặc một ảnh); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)",
+			OperationSummary: "Gửi tin cho khách (chữ, một ảnh hoặc một tệp đã tải thẳng); Page chỉ xem → 409 channel_read_only; ngoài chính sách → 409 send_not_allowed; hội thoại chưa ai phụ trách → người gửi tự nhận (Task 156)",
 			OperationID:      "sendMessage",
 			Body:             request,
 			RawBody:          rawBody,
@@ -46072,6 +46072,115 @@ func (s *Server) handleUpdateVariantRequest(args [1]string, argsEscaped bool, w 
 	}
 
 	if err := encodeUpdateVariantResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleUploadConversationMediaRequest handles uploadConversationMedia operation.
+//
+// Thân là nguyên byte tệp. Loại nhận dạng theo nội dung: JPEG, PNG, WebP tối đa
+// 500.000 byte; MP4, MOV tối đa 15.000.000 byte. Trả mediaId dùng ở sendMessage của chính
+// hội thoại này tới expiresAt. Page chỉ xem → 409 channel_read_only; ngoài chính sách
+// → 409 send_not_allowed; kênh không nhận tệp (ChannelFeatures.mediaUpload) → 422
+// media_not_supported; sai loại → 422 file_type_not_allowed; quá cỡ → 413 body_too_large;
+// kênh từ chối tệp → 422 attachment_rejected; đang đủ 4 tệp hay kênh bận → 503
+// retry_later.
+//
+// POST /api/v1/conversations/{id}/media
+func (s *Server) handleUploadConversationMediaRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: UploadConversationMediaOperation,
+			ID:   "uploadConversationMedia",
+		}
+	)
+	params, err := decodeUploadConversationMediaParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeUploadConversationMediaRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response UploadConversationMediaRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    UploadConversationMediaOperation,
+			OperationSummary: "Tải một ảnh, video thẳng lên kênh để gửi khách; CRM không lưu tệp (HC-5)",
+			OperationID:      "uploadConversationMedia",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = UploadConversationMediaReq
+			Params   = UploadConversationMediaParams
+			Response = UploadConversationMediaRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackUploadConversationMediaParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.UploadConversationMedia(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.UploadConversationMedia(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeUploadConversationMediaResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

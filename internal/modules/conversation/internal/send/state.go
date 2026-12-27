@@ -42,6 +42,7 @@ const (
 	reasonNoCustomerMessage = "no_customer_message"
 	reasonNoAdapter         = "no_adapter"      // tiến trình không có adapter của kênh
 	reasonNoAttachment      = "attachment_gone" // ảnh không còn biến thể công khai
+	reasonMediaExpired      = "media_expired"   // mã tệp tải thẳng quá hạn hay đã dọn
 	reasonInDoubt           = "in_doubt"        // không rõ kênh đã nhận chưa
 	reasonExpiredQueued     = "expired"         // quá hạn chờ của lệnh mà chưa gửi được
 	reasonAutoDropped       = "auto_dropped"    // tin tự động không rõ đã gửi hay quá 5 phút: đã bỏ
@@ -65,6 +66,8 @@ var failTexts = map[string]string{
 	reasonRejected:                          "Facebook từ chối tin này",
 	reasonNoAdapter:                         "Kênh của Page chưa được bật trên máy chủ",
 	reasonNoAttachment:                      "Ảnh không còn trên kho tệp",
+	reasonMediaExpired:                      "Tệp đã hết hạn, chọn lại tệp",
+	string(channel.DenyMediaRejected):       "Facebook không nhận tệp này",
 	reasonInDoubt:                           "Không rõ tin đã tới khách chưa",
 	reasonExpiredQueued:                     "Quá hạn chờ (tin 3 phút, trả lời comment và nhắn riêng 5 phút) mà chưa gửi được",
 	reasonAutoDropped:                       "Tin tự động không gửi kịp hoặc không rõ đã tới khách, đã bỏ (không gửi lại)",

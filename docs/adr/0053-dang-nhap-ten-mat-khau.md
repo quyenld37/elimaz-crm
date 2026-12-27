@@ -236,7 +236,8 @@ giảm số chỗ hay nâng mốc 500 ms.
 Từ khi dùng cookie, trình duyệt tự gửi danh tính theo, nên đây là phần thay cho "chỉ đọc header" của ADR-18.
 
 - Lệnh ghi: `Origin` phải đúng nguyên văn một mục `CONSOLE_ORIGINS` và `content-type: application/json`; thiếu hay lạ → 403 `bad_origin`. Mã
-  `origin.go` đang làm đúng vậy cho mọi lệnh ghi của nhân viên, không nới.
+  `origin.go` đang làm đúng vậy cho mọi lệnh ghi của nhân viên. Ngoại lệ duy nhất (chủ shop duyệt 27/12/2026, ADR-54):
+  `uploadConversationMedia` nhận đúng `application/octet-stream` thay cho JSON, `Origin` vẫn phải khớp.
 - **`login` cũng qua luật này** dù công khai: không thì trang khác đăng nhập nạn nhân vào tài khoản của kẻ xấu, khách nhập vào rơi vào tay họ.
 - `SameSite=Strict` **không** chặn được trang cùng tên miền gốc: website bán hàng, ảnh, webhook đều là anh em của tên miền CRM. Vì vậy `Origin` là
   chốt chính, cookie là lớp thêm; và lệnh `GET` không được đổi dữ liệu nghiệp vụ.

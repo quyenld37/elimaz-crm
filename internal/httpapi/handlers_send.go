@@ -12,8 +12,8 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
-// SendMessage (POST /api/v1/conversations/{id}/messages, conversation.reply trên Page của hội thoại): gửi chữ hoặc một
-// ảnh chat_outgoing cho khách (Task 156; CH03, CH04, CH09). Hội thoại không có hay Page không được trả lời → 404; Page
+// SendMessage (POST /api/v1/conversations/{id}/messages, conversation.reply trên Page của hội thoại): gửi chữ, một
+// ảnh chat_outgoing hoặc một tệp đã tải thẳng (UploadConversationMedia) cho khách (Task 156; CH03, CH04, CH09). Hội thoại không có hay Page không được trả lời → 404; Page
 // chỉ xem → 409 channel_read_only; chính sách của kênh không cho → 409 send_not_allowed kèm denyReason, until; ảnh chưa
 // xong → 422 attachment_not_ready, sai mục đích → 422 attachment_rejected; không đúng một trong chữ, ảnh → 400. 201
 // kèm tin queued; lệnh command.fb.send_message gửi sau commit. Lỗi nghiệp vụ không lưu theo khóa chống trùng.
@@ -21,7 +21,9 @@ import (
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) SendMessage(ctx context.Context, req *gen.SendMessageRequest, params gen.SendMessageParams,
 ) (gen.SendMessageRes, error) {
-	in := conversation.SendInput{Text: req.Text.Or(""), AttachmentFileID: optUUID(req.AttachmentFileId), HumanAgent: req.HumanAgent.Or(false)}
+	in := conversation.SendInput{
+		Text: req.Text.Or(""), AttachmentFileID: optUUID(req.AttachmentFileId), MediaID: optUUID(req.MediaId), HumanAgent: req.HumanAgent.Or(false),
+	}
 	m, err := h.writeChatMessage(ctx, http.StatusCreated, "gửi tin", func(tx pgx.Tx, u identity.AuthUser) (conversation.Message, error) {
 		return conversation.SendMessage(ctx, tx, h.sendEnv(ctx), u, params.ID, in, h.now())
 	})

@@ -170,7 +170,7 @@ func Resend(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, id uui
 
 // resendMessage gửi lại tin thường r (hội thoại hộp thư): hỏi lại chế độ chỉ xem và SendPolicy như gửi mới (không có
 // thẻ nhân viên: chỉ còn gửi được bằng "Trả lời (nhân viên)" → *NotAllowedError window_closed; tin tự động như tin
-// tự động); kiểm lại ảnh; tin cũ → discarded; tin mới giữ nguồn (tin chào gửi lại vẫn là tin tự động, không đổi mốc tin
+// tự động); kiểm lại ảnh (tệp tải thẳng giữ mã, không tải lại); tin cũ → discarded; tin mới giữ nguồn (tin chào gửi lại vẫn là tin tự động, không đổi mốc tin
 // nhân viên) và nút trả lời nhanh (Task 497).
 func resendMessage(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser, r recoverable, now time.Time) (Message, error) {
 	if r.conv.Kind != kindInbox {
@@ -183,13 +183,15 @@ func resendMessage(ctx context.Context, tx pgx.Tx, env Env, u identity.AuthUser,
 	if err := json.Unmarshal(r.msg.Attachments, &atts); err != nil {
 		return Message{}, fmt.Errorf("đọc ảnh của tin cũ: %w", err)
 	}
-	var fileID *uuid.UUID
-	if len(atts) > 0 {
-		fileID = atts[0].FileID
-	}
-	atts, err := outgoingAttachments(ctx, tx, fileID)
-	if err != nil {
-		return Message{}, err
+	if len(atts) == 0 || atts[0].MediaID == nil { // tệp tải thẳng: dùng lại mã cũ, lệnh gửi kiểm hạn
+		var fileID *uuid.UUID
+		if len(atts) > 0 {
+			fileID = atts[0].FileID
+		}
+		var err error
+		if atts, err = outgoingAttachments(ctx, tx, fileID); err != nil {
+			return Message{}, err
+		}
 	}
 	if r.msg.Body.String == "" && len(atts) == 0 {
 		return Message{}, ErrNotRecoverable

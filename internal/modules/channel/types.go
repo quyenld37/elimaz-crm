@@ -11,6 +11,8 @@ import (
 // Features là các tính năng một kênh hỗ trợ; màn hình và quy tắc tự động ẩn phần kênh không có.
 type Features struct {
 	Comments, LiveComments, PrivateReply, HideComment, QuickReplies, HumanAgent bool
+	// MediaUpload: nhân viên tải ảnh, video thẳng lên kênh để gửi (adapter có MediaUploader; HC-5).
+	MediaUpload bool
 }
 
 // ChannelAccount là một tài khoản kênh (một Page) của shop; không bao giờ mang token.
@@ -86,6 +88,8 @@ const (
 	DenyNoPermission        DenyReason = "no_permission"
 	DenyReadOnly            DenyReason = "read_only"
 	DenyCommentRemoved      DenyReason = "comment_removed"
+	// DenyMediaRejected: nền tảng không nhận tệp kèm tin (chỉ có ở kết quả gửi, HC-5).
+	DenyMediaRejected DenyReason = "media_rejected"
 )
 
 // SendPolicy là câu trả lời của adapter: có gửi được không, gửi kiểu gì, tới lúc nào, còn mấy lần.
@@ -111,8 +115,10 @@ type OutboundCommand struct {
 	RecipientID, CommentID string
 	Text                   string
 	ImageURL               string
-	QuickReplies           []QuickReply
-	Mode                   SendMode
+	// ContentID là mã tệp đã tải thẳng lên kênh (MediaUploader); thay cho Text, ImageURL.
+	ContentID    string
+	QuickReplies []QuickReply
+	Mode         SendMode
 	// ClientRef là mã của CRM gắn vào tin (metadata) để khớp echo với lần gửi (Q23).
 	ClientRef string
 	// Hidden: ẩn (true) hay hiện (false) comment khi Purpose là hide.

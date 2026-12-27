@@ -116,7 +116,7 @@ ON CONFLICT DO NOTHING;
 
 -- name: ListPublicVariants :many
 -- Biến thể công khai của các tệp ready, chưa xóa, của mục đích chế độ standard (R10: không bao giờ có ảnh riêng tư).
-SELECT v.file_id, v.preset_version, v.width, v.format, v.key
+SELECT v.file_id, v.preset_version, v.width, v.format, v.key, v.size_bytes
 FROM platform.file_variants v
 JOIN platform.files f ON f.tenant_id = v.tenant_id AND f.id = v.file_id
 JOIN platform.file_purposes p ON p.key = f.purpose
