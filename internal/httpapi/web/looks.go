@@ -19,7 +19,7 @@ import (
 	"elimaz.com.vn/crm/internal/queries/webcatalog"
 )
 
-// Bộ phối cho website (kế hoạch M5, Task 454). Bộ đệm SpaceLooks 60 s, hai khóa: "home" (trang chủ) và "link" (mọi bộ
+// Bộ phối cho website (kế hoạch M5, Task 454). Bộ đệm SpaceLooks 60 s, khóa mỗi website ("<mã website>_<phần>"): "home" (trang chủ) và "link" (mọi bộ
 // mở được bằng link, trang /bo-phoi đọc từ đây). Hiện/ẩn đổi theo giờ, tồn, mẫu, ảnh mà không có sự kiện riêng;
 // content.looks.changed làm mới sớm hơn (webcache).
 const (
@@ -40,15 +40,17 @@ const (
 	lookAll
 )
 
-func (m lookMode) key() string {
+// key là khóa đệm của danh sách này ở website site.
+func (m lookMode) key(site uuid.UUID) string {
+	part := looksAllKey
 	switch m {
 	case lookHome:
-		return looksHomeKey
+		part = looksHomeKey
 	case lookLink:
-		return looksLinkKey
+		part = looksLinkKey
 	case lookAll:
 	}
-	return looksAllKey
+	return site.String() + "_" + part
 }
 
 // lookWatched: lý do ẩn của bộ đang bật trang chủ mà website báo Telegram (watch.ts); bộ tắt, chưa tới giờ, hết giờ là
@@ -61,12 +63,12 @@ func lookWatched() []string {
 // If-None-Match khớp → 304.
 //
 //nolint:ireturn // kiểu trả của operation do ogen sinh (gen.Handler)
-func (c *Catalog) HomeLooks(ctx context.Context, tenant uuid.UUID, p gen.WebHomeLooksParams) (gen.WebHomeLooksRes, error) {
+func (c *Catalog) HomeLooks(ctx context.Context, tenant, site uuid.UUID, p gen.WebHomeLooksParams) (gen.WebHomeLooksRes, error) {
 	mode := lookLink
 	if p.Home {
 		mode = lookHome
 	}
-	raw, err := c.lookList(ctx, tenant, mode)
+	raw, err := c.lookList(ctx, tenant, site, mode)
 	if err != nil {
 		return nil, err
 	}
@@ -85,8 +87,8 @@ func (c *Catalog) HomeLooks(ctx context.Context, tenant uuid.UUID, p gen.WebHome
 // kèm hidden là lý do (Task 678: website hiện "tạm hết" như nguồn cũ); không có, đã xóa → content.ErrLookNotFound (404).
 //
 //nolint:ireturn // kiểu trả của operation do ogen sinh (gen.Handler)
-func (c *Catalog) Look(ctx context.Context, tenant uuid.UUID, p gen.WebLookParams) (gen.WebLookRes, error) {
-	raw, err := c.lookList(ctx, tenant, lookAll)
+func (c *Catalog) Look(ctx context.Context, tenant, site uuid.UUID, p gen.WebLookParams) (gen.WebLookRes, error) {
+	raw, err := c.lookList(ctx, tenant, site, lookAll)
 	if err != nil {
 		return nil, err
 	}
@@ -103,13 +105,13 @@ func (c *Catalog) Look(ctx context.Context, tenant uuid.UUID, p gen.WebLookParam
 }
 
 // lookList đọc bản JSON của WebLookList (theo mode) qua bộ đệm.
-func (c *Catalog) lookList(ctx context.Context, tenant uuid.UUID, mode lookMode) ([]byte, error) {
-	raw, _, err := c.rc.GetOrLoad(ctx, tenant, cache.SpaceLooks, mode.key(), looksTTL, func(ctx context.Context) ([]byte, error) {
+func (c *Catalog) lookList(ctx context.Context, tenant, site uuid.UUID, mode lookMode) ([]byte, error) {
+	raw, _, err := c.rc.GetOrLoad(ctx, tenant, cache.SpaceLooks, mode.key(site), looksTTL, func(ctx context.Context) ([]byte, error) {
 		var out gen.WebLookList
 		now := c.clock()
 		err := tenancy.WithTenant(ctx, c.db, tenant, func(tx pgx.Tx) error {
 			var err error
-			out, err = c.loadLooks(ctx, tx, now, mode)
+			out, err = c.loadLooks(ctx, tx, site, now, mode)
 			return err
 		}, db.TxAPI)
 		if err != nil {
@@ -126,9 +128,10 @@ func (c *Catalog) lookList(ctx context.Context, tenant uuid.UUID, mode lookMode)
 // loadLooks: lookHome → bộ hiện trên trang chủ ở now theo thứ tự, và bộ đang bật trang chủ mà bị ẩn vì lý do website
 // báo; lookLink → mọi bộ hiện trên trang link (content.ForLink); lookAll → mọi bộ đã lưu, bộ ẩn trên trang link có
 // hidden là lý do. Gán lại kết quả mỗi lần (RetryTx).
-func (c *Catalog) loadLooks(ctx context.Context, tx pgx.Tx, now time.Time, mode lookMode) (gen.WebLookList, error) {
+func (c *Catalog) loadLooks(ctx context.Context, tx pgx.Tx, site uuid.UUID, now time.Time, mode lookMode,
+) (gen.WebLookList, error) {
 	home := mode == lookHome
-	set, err := content.GetLooks(ctx, tx)
+	set, err := content.GetLooks(ctx, tx, site)
 	if err != nil {
 		return gen.WebLookList{}, err //nolint:wrapcheck // content đã bọc
 	}

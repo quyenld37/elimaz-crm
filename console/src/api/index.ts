@@ -4372,6 +4372,7 @@ export type {
   WebSiteErrors,
   WebSiteInfo,
   WebsiteList,
+  WebsiteQuery,
   WebSiteResponse,
   WebSiteResponses,
   WebsiteSettings,

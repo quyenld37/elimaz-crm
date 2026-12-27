@@ -74,7 +74,7 @@ func TestWebSite_OwnSiteOnly(t *testing.T) {
 }
 
 // Bộ đệm thật: lưu xong còn bản cũ tới khi vùng site được làm mới (việc webcache làm khi có sự kiện, xem
-// TestConsumer, TestInvalidator của webcache), rồi thấy bản mới ngay.
+// TestConsumer_Payloads, TestInvalidator_Mapping), rồi thấy bản mới ngay.
 func TestWebSite_RefreshedAfterSave(t *testing.T) {
 	t.Parallel()
 	_, conn := valkeyCache(t)

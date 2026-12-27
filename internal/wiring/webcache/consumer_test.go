@@ -22,8 +22,8 @@ import (
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/realtime"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
-	"elimaz.com.vn/crm/internal/platform/websites"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/websites"
 	"elimaz.com.vn/crm/internal/wiring/webcache"
 )
 
@@ -47,6 +47,7 @@ func TestConsumer_NameTopics(t *testing.T) {
 		"product.updated", "price.changed", "stock.changed", "flash_sale.opened", "flash_sale.closed",
 		"flash_sale.changed", "order.cancelled", "carrier.web_settings_changed", "promotion.web_campaign.changed",
 		"order.web_intake.changed", "content.banners.changed", "content.looks.changed",
+		"platform.website_settings.changed",
 	}
 	if got := c.Topics(); !slices.Equal(got, want) {
 		t.Fatalf("Topics = %v, muốn %v", got, want)

@@ -21,19 +21,19 @@ import (
 // promotion.web_campaign.changed làm mới sớm hơn (webcache).
 const (
 	bannersTTL = 60 * time.Second
-	bannersKey = "live"
 )
 
-// HomeBanners trả banner đang hiện theo thứ tự (khóa "live" của SpaceBanners), có ETag; If-None-Match khớp → 304.
+// HomeBanners trả banner đang hiện của website site theo thứ tự (khóa của SpaceBanners là mã website), có ETag; If-None-Match khớp → 304.
 //
 //nolint:ireturn // kiểu trả của operation do ogen sinh (gen.Handler)
-func (c *Catalog) HomeBanners(ctx context.Context, tenant uuid.UUID, p gen.WebHomeBannersParams) (gen.WebHomeBannersRes, error) {
-	raw, _, err := c.rc.GetOrLoad(ctx, tenant, cache.SpaceBanners, bannersKey, bannersTTL, func(ctx context.Context) ([]byte, error) {
+func (c *Catalog) HomeBanners(ctx context.Context, tenant, site uuid.UUID, p gen.WebHomeBannersParams,
+) (gen.WebHomeBannersRes, error) {
+	raw, _, err := c.rc.GetOrLoad(ctx, tenant, cache.SpaceBanners, site.String(), bannersTTL, func(ctx context.Context) ([]byte, error) {
 		var out gen.WebHomeBannerList
 		now := c.clock()
 		err := tenancy.WithTenant(ctx, c.db, tenant, func(tx pgx.Tx) error {
 			var err error
-			out, err = c.loadHomeBanners(ctx, tx, now)
+			out, err = c.loadHomeBanners(ctx, tx, site, now)
 			return err
 		}, db.TxAPI)
 		if err != nil {
@@ -56,8 +56,8 @@ func (c *Catalog) HomeBanners(ctx context.Context, tenant uuid.UUID, p gen.WebHo
 }
 
 // loadHomeBanners: banner hiện ở now (content.Visibility) kèm đường dẫn ảnh; gán lại kết quả mỗi lần (RetryTx).
-func (c *Catalog) loadHomeBanners(ctx context.Context, tx pgx.Tx, now time.Time) (gen.WebHomeBannerList, error) {
-	set, err := content.GetBanners(ctx, tx)
+func (c *Catalog) loadHomeBanners(ctx context.Context, tx pgx.Tx, site uuid.UUID, now time.Time) (gen.WebHomeBannerList, error) {
+	set, err := content.GetBanners(ctx, tx, site)
 	if err != nil {
 		return gen.WebHomeBannerList{}, err //nolint:wrapcheck // content đã bọc
 	}
