@@ -26,7 +26,7 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
   của M6: `report.export`, `report.exports.manage`, `customer.export` (xuất, tệp xuất của người khác, danh sách khách:
   Q13, Q14 của kế hoạch M6); của M7: `reporting.launch.run`, `reporting.launch.decide` (đêm mở, QĐ-260-2); tự gửi hãng (Task 580):
   `fulfillment.auto_dispatch.manage`, `fulfillment.auto_dispatch.go_live`; của Cài đặt: `shop.settings.manage`,
-  `print.templates.manage`.
+  `print.templates.manage`; của Website: `website.manage`.
 - **Quyền `web.*` chỉ khóa dịch vụ giữ** (Task 189, ADR-18): khóa của website (`ek_…`, header `Authorization`) chỉ mang
   các quyền `web.*` được cấp lúc tạo (mã: `identity.ServiceKeyPermissions`, không thuộc `identity.Permissions`); không
   nhóm nhân viên nào nhận được chúng (sửa nhóm → `unknown_permission`), và khóa không nhận quyền nào
@@ -190,14 +190,15 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `cash.refunds.record` | none | M3 | owner, accounting | Ghi phiếu chi trả khoản hoàn tiền cho khách |
 | `cash.refunds.waive` | none | M3 | owner | Đóng khoản hoàn "không hoàn" kèm lý do (khách đồng ý mất cọc) |
 | `identity.service_keys.manage` | toàn shop | M5 | owner | Tạo, xem, thu hồi khóa dịch vụ của website (khóa hiện một lần) |
-| `order.web_intake.manage` | toàn shop | M5 | owner | Tạm dừng (kèm lý do), mở lại nhận đơn web; xem trạng thái dùng `order.read` |
+| `order.web_intake.manage` | toàn shop | M5 | owner, director | Tạm dừng (kèm lý do), mở lại nhận đơn web; xem trạng thái dùng `order.read` |
 | `order.requests.read` | none | M5 | owner | Xem yêu cầu về đơn của khách (hủy, đổi, trả, câu hỏi), ảnh kèm (link có hạn); nhận báo hiệu yêu cầu mới |
 | `order.requests.manage` | none | M5 | owner | Trả lời khách, ghi chú nội bộ, đổi trạng thái yêu cầu về đơn |
 | `promotion.birthday.manage` | toàn shop | M5 | owner | Cài đặt quà sinh nhật, Tạo mã ngay, đánh dấu Đã nhắn, xuất danh sách khách sinh nhật (xem dùng `promotion.read`) |
 | `promotion.flash.read` | none | M5 | owner | Xem đợt flash sale và món của đợt (Task 199) |
 | `promotion.flash.manage` | toàn shop | M5 | owner | Tạo, sửa đợt flash sale nháp; thêm, sửa, bỏ món (giá flash, số suất, giới hạn mỗi khách, phút giữ) (Task 199) |
-| `content.read` | toàn shop | M5 | owner | Xem banner trang chủ website, trạng thái hiện/ẩn, xem trước (Task 453) |
-| `content.manage` | toàn shop | M5 | owner | Sửa, sắp xếp, bật/tắt banner trang chủ website; tải ảnh banner dùng thêm `files.upload` (Task 453) |
+| `content.read` | toàn shop | M5 | owner, director | Xem banner trang chủ website, trạng thái hiện/ẩn, xem trước (Task 453) |
+| `content.manage` | toàn shop | M5 | owner, director | Sửa, sắp xếp, bật/tắt banner trang chủ website; tải ảnh banner dùng thêm `files.upload` (Task 453) |
+| `website.manage` | toàn shop | Website WS-1 | owner, director | Cài đặt của từng website (thông tin cửa hàng, liên hệ; WS-4). Có quyền này là xem được danh sách website |
 | `customer.feedback.read` | toàn shop | M5 | owner | Xem góp ý của khách (cả nội dung, liên lạc) và khối góp ý trong hồ sơ khách (Task 455) |
 | `customer.feedback.manage` | toàn shop | M5 | owner | Đổi trạng thái góp ý (mới, đã xem, đã trả lời), ghi chú nội bộ (Task 455) |
 | `channel.manage` | toàn shop | M4 | owner, cs_lead, director | Kết nối, ngắt kết nối Page, đổi chế độ gửi (chỉ xem / gửi thật), bật trả lời "nhân viên", kiểm sức khỏe kênh (Task 143) |

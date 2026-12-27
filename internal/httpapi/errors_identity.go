@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Mã lỗi chỉ vùng identity trả.
@@ -56,6 +57,7 @@ func identityError(err error) (status int, code string, ok bool) {
 		{identity.ErrIPNotAllowed, http.StatusForbidden, codeIPNotAllowed},
 		{identity.ErrPermissionNotForKey, http.StatusUnprocessableEntity, codePermissionNotForKey},
 		{identity.ErrServiceKeyNotFound, http.StatusNotFound, codeNotFound},
+		{websites.ErrNotFound, http.StatusNotFound, codeNotFound}, // khóa gắn vào website (WS-1)
 		// Đăng nhập bằng mật khẩu (ADR-53).
 		{identity.ErrLoginFailed, http.StatusUnauthorized, codeLoginFailed},
 		{identity.ErrNoSession, http.StatusUnauthorized, codeLoginRequired},

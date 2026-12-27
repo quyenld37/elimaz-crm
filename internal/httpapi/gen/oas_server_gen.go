@@ -1683,6 +1683,12 @@ type Handler interface {
 	//
 	// GET /api/v1/web-intake
 	GetWebIntake(ctx context.Context) (GetWebIntakeRes, error)
+	// GetWebsite implements getWebsite operation.
+	//
+	// Một website của shop (quyền như listWebsites; website của shop khác → 404).
+	//
+	// GET /api/v1/websites/{id}
+	GetWebsite(ctx context.Context, params GetWebsiteParams) (GetWebsiteRes, error)
 	// GoLivePage implements goLivePage operation.
 	//
 	// Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -2304,7 +2310,7 @@ type Handler interface {
 	// Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm).
 	//
 	// GET /api/v1/identity/service-keys
-	ListServiceKeys(ctx context.Context) (ListServiceKeysRes, error)
+	ListServiceKeys(ctx context.Context, params ListServiceKeysParams) (ListServiceKeysRes, error)
 	// ListShipmentAddressChanges implements listShipmentAddressChanges operation.
 	//
 	// Quyền fulfillment.read theo kho của tài khoản hãng của vận đơn; thiếu phạm vi →
@@ -2444,6 +2450,13 @@ type Handler interface {
 	//
 	// GET /api/v1/web-campaigns
 	ListWebCampaigns(ctx context.Context, params ListWebCampaignsParams) (ListWebCampaignsRes, error)
+	// ListWebsites implements listWebsites operation.
+	//
+	// Cần một trong các quyền content.read, website.manage, order.web_intake.manage,
+	// fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+	//
+	// GET /api/v1/websites
+	ListWebsites(ctx context.Context) (ListWebsitesRes, error)
 	// LockStaff implements lockStaff operation.
 	//
 	// Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ,

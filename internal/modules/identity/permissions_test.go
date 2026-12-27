@@ -130,6 +130,7 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"inventory.move_lines.update":         identity.ScopeByTarget,
 		"inventory.move_lines.delete":         identity.ScopeByTarget,
 		"order.source.manage":                 identity.ScopeShop,
+		"website.manage":                      identity.ScopeShop,
 	}
 }
 
