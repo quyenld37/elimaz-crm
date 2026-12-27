@@ -51,6 +51,7 @@ import {
   rangeQuery,
   thumbSrc,
   useDebounced,
+  PERM,
   usePerms,
   vnMidnight,
 } from "../../shared/khung";
@@ -119,10 +120,9 @@ export function ReturnList() {
         >
           In
         </DropdownMenuItem>
-        {r.status === "requested" && (
+        {r.status === "requested" && can(PERM.returnReceive) && (
           <DropdownMenuItem
             className="py-1.5"
-            disabled={!can("order.return.receive")}
             onSelect={() => {
               setJob({ key: "receive", r });
             }}
@@ -131,19 +131,20 @@ export function ReturnList() {
           </DropdownMenuItem>
         )}
         <LockedItem text="Sửa" why="Xóa phiếu rồi tạo lại" />
-        {r.status === "requested" ? (
-          <DropdownMenuItem
-            variant="destructive"
-            className="py-1.5"
-            disabled={!can("order.return")}
-            onSelect={() => {
-              setJob({ key: "remove", r });
-            }}
-          >
-            Xóa
-          </DropdownMenuItem>
-        ) : (
+        {r.status !== "requested" ? (
           <LockedItem text="Xóa" why="Hàng đã vào kho" />
+        ) : (
+          can(PERM.returnCreate) && (
+            <DropdownMenuItem
+              variant="destructive"
+              className="py-1.5"
+              onSelect={() => {
+                setJob({ key: "remove", r });
+              }}
+            >
+              Xóa
+            </DropdownMenuItem>
+          )
         )}
         <LockedItem text="Hóa đơn điện tử" />
         <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
@@ -156,16 +157,17 @@ export function ReturnList() {
       <PageHeader
         title="Trả hàng"
         actions={
-          <Button
-            size="lg"
-            className="h-10"
-            disabled={!can("order.return")}
-            onClick={() => {
-              setJob({ key: "pick" });
-            }}
-          >
-            <Plus /> Thêm mới
-          </Button>
+          can(PERM.returnCreate) && (
+            <Button
+              size="lg"
+              className="h-10"
+              onClick={() => {
+                setJob({ key: "pick" });
+              }}
+            >
+              <Plus /> Thêm mới
+            </Button>
+          )
         }
       />
       <Card className="min-h-0 flex-1 gap-0 py-0">

@@ -12,7 +12,8 @@ import type {
 } from "../../api";
 import { COUPON_REASON_MESSAGES, ERROR_MESSAGES } from "../../app/errors";
 import { shortTime } from "../../app/time";
-import { cleanPhone, displayPhone } from "../../shared/khung";
+import { cleanPhone } from "../../shared/khung";
+import { addressFields } from "../../shared/newOrder";
 
 export type Intent = "draft" | "new" | "confirmed";
 
@@ -204,15 +205,7 @@ export function buildRequest(f: FormState, intent: Intent): CreateOrderRequest {
 
 /** Địa chỉ giao của đơn thành ô nhập của form (sửa đơn); SĐT dạng đọc được. */
 export function addressOf(a: Address | undefined): AddressInput {
-  if (a === undefined) return EMPTY_ADDRESS;
-  return {
-    name: a.name,
-    phone: displayPhone(a.phone),
-    line: a.line,
-    provinceCode: a.provinceCode ?? "",
-    wardCode: a.wardCode ?? "",
-    ...(a.wardName === undefined ? {} : { wardName: a.wardName }),
-  };
+  return a === undefined ? EMPTY_ADDRESS : addressFields(a);
 }
 
 // SĐT so sánh được: chỉ chữ số, đầu 84 (11 số) đổi thành 0.

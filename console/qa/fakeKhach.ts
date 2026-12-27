@@ -420,7 +420,10 @@ function writeCustomer(
   if (body.version !== cur.version) return fail(409, "version_conflict");
   const isDefault = body.isDefault === true || cur.isDefault;
   const next: CustomerAddress = {
-    ...(body.address === undefined ? cur : addressOf(d.id, body.address as AddressInput, isDefault)),
+    // Thân không có phone (SĐT đang che, không gõ lại): giữ số cũ như máy chủ.
+    ...(body.address === undefined
+      ? cur
+      : addressOf(d.id, Object.assign({ phone: cur.address.phone }, body.address as AddressInput), isDefault)),
     id: cur.id,
     isDefault,
     version: cur.version + 1,
