@@ -83,7 +83,7 @@ func (s *Service) PrepareDraftQuotes(ctx context.Context, tx pgx.Tx, in DraftQuo
 		t.acc = accs[0]
 		t.in = QuoteInput{
 			From: t.acc.Pickup, To: Address{ProvinceCode: in.ProvinceCode, WardCode: in.WardCode}, Parcel: parcel,
-			COD: in.COD, Options: requestOptions(in.Options, r.DefaultOptions).options(),
+			COD: in.COD, Options: s.requestOptions(in.Options, r.DefaultOptions, r.CarrierKey, st).options(),
 		}
 		out.targets = append(out.targets, t)
 	}

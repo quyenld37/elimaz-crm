@@ -15,6 +15,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
@@ -319,6 +320,84 @@ func TestCorrection_BlockedByRemittance(t *testing.T) {
 	}
 }
 
+const blockedByReturn = "Đơn đã có phiếu khách trả hoặc đổi hàng, sửa nữa thì kho nhận hàng hai lần — phiếu chưa nhận hàng thì hủy phiếu trước"
+
+// customerReturn lập phiếu khách trả một món vA của đơn o đã giao.
+func (e *applyEnv) customerReturn(o order.Order, vA uuid.UUID) order.Return {
+	e.t.Helper()
+	i := slices.IndexFunc(o.Items, func(it order.Item) bool { return it.VariantID == vA })
+	w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
+	var r order.Return
+	if err := e.app(func(tx pgx.Tx) (err error) {
+		r, err = w.CreateReturn(e.t.Context(), tx, e.seller, o.ID, order.CreateReturnInput{
+			Kind: order.ReturnCustomer, Lines: []order.ReturnLineInput{{OrderItemID: o.Items[i].ID, Quantity: 1}},
+		}, order.Actor{TenantID: e.tenant, UserID: e.actor.UserID}, testDay().Add(16*time.Hour))
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatalf("lập phiếu khách trả: %v", err)
+	}
+	return r
+}
+
+// stillDelivered: nhân viên đảo bị chặn có câu lý do, hãng báo hoàn (sự kiện key lúc hour giờ) không áp; đơn, vận đơn giữ
+// Thành công, tồn đúng stock, không có phiếu Hãng hoàn.
+func (e *applyEnv) stillDelivered(o order.Order, s fulfillment.Shipment, key string, hour int, stock map[uuid.UUID][3]int32) {
+	e.t.Helper()
+	p := e.mustPreview(s.ID)
+	if !slices.Equal(p.Blocking, []string{blockedByReturn}) {
+		e.t.Fatalf("Blocking = %q, muốn %q", p.Blocking, blockedByReturn)
+	}
+	if _, err := e.correct(s.ID, p.Token); !errors.Is(err, fulfillment.ErrCorrectionBlocked) {
+		e.t.Fatalf("áp khi đã có phiếu trả = %v, muốn ErrCorrectionBlocked", err)
+	}
+	if r := e.apply(s.ID, ev(key, fulfillment.CanonReturning, hour, 0)); r.Applied != 0 {
+		e.t.Fatalf("hãng báo hoàn: áp %d, muốn 0", r.Applied)
+	}
+	if n := e.anomalies(s.ID, "invalid_edge"); n != 1 {
+		e.t.Fatalf("việc Cần xem invalid_edge = %d, muốn 1", n)
+	}
+	e.shipmentIs(s.ID, fulfillment.StatusDelivered)
+	e.orderIs(o.ID, order.StatusDelivered)
+	e.stockAll(stock)
+	if n := e.count(`SELECT count(*) FROM ord.returns WHERE order_id = $1 AND kind = 'carrier_return'`, o.ID); n != 0 {
+		e.t.Fatalf("phiếu Hãng hoàn = %d, muốn 0", n)
+	}
+}
+
+// Đơn đã giao có phiếu khách trả (chưa nhận, rồi đã nhận) → không đảo được bằng đường nào, nên món đã về kho không được
+// cộng lần nữa (28/12/2026: tồn 24 thành 25).
+func TestCorrection_BlockedByReturn(t *testing.T) {
+	t.Parallel()
+	e, o, vA, vB, s := deliveredD1(t)
+	r := e.customerReturn(o, vA)
+	e.stillDelivered(o, s, "r1", 17, map[uuid.UUID][3]int32{vA: {4, 0, 0}, vB: {8, 0, 0}})
+	e.receiveQty(r, order.ReceiveQtyLine{OrderItemID: r.Items[0].OrderItemID, Sellable: 1})
+	e.stillDelivered(o, s, "r2", 18, map[uuid.UUID][3]int32{vA: {5, 0, 0}, vB: {8, 0, 0}})
+}
+
+// Hủy phiếu khách trả chưa nhận thì đảo được như đơn chưa có phiếu.
+func TestCorrection_ReturnCancelled(t *testing.T) {
+	t.Parallel()
+	e, o, vA, vB, s := deliveredD1(t)
+	r := e.customerReturn(o, vA)
+	w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
+	if err := e.app(func(tx pgx.Tx) error {
+		_, err := w.CancelReturn(t.Context(), tx, e.seller, r.ID, r.Version, order.Actor{TenantID: e.tenant, UserID: e.actor.UserID},
+			testDay().Add(17*time.Hour))
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatalf("hủy phiếu: %v", err)
+	}
+	p := e.mustPreview(s.ID)
+	if len(p.Blocking) != 0 {
+		t.Fatalf("Blocking sau khi hủy phiếu = %q, muốn rỗng", p.Blocking)
+	}
+	if _, err := e.correct(s.ID, p.Token); err != nil {
+		t.Fatalf("đảo sau khi hủy phiếu: %v", err)
+	}
+	e.returningIs(o, s, vA, vB)
+}
+
 // Từ chối: vận đơn chưa giao, đã giao một phần → ErrCorrectionNotAllowed; lý do trống, đích khác returning, áp thiếu
 // token → ErrCorrectionInvalid; vận đơn lạ → ErrNotFound. Không đổi gì.
 func TestCorrection_Refusals(t *testing.T) {
@@ -374,6 +453,19 @@ func TestCorrection_ManualStatusBlocked(t *testing.T) {
 		t.Fatalf("ghi tay returning khi tiền đã về = %v, muốn ErrCorrectionBlocked", err)
 	}
 	e.shipmentIs(blocked.ID, fulfillment.StatusDelivered)
+	var o order.Order
+	returned := delivered()
+	if err := e.app(func(tx pgx.Tx) (err error) {
+		o, err = order.Get(t.Context(), tx, e.seller, returned.OrderID)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.customerReturn(o, o.Items[0].VariantID)
+	if _, err := e.setManual(returned.ID, back); !errors.Is(err, fulfillment.ErrCorrectionBlocked) {
+		t.Fatalf("ghi tay returning khi đã có phiếu khách trả = %v, muốn ErrCorrectionBlocked", err)
+	}
+	e.shipmentIs(returned.ID, fulfillment.StatusDelivered)
 	free := delivered()
 	if v := e.mustSetManual(free.ID, back); v.Status != string(fulfillment.StatusReturning) {
 		t.Fatalf("ghi tay returning chưa có tiền về = %s", v.Status)

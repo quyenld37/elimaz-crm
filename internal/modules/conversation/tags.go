@@ -181,7 +181,8 @@ func tagAudit(t Tag) map[string]any {
 	return map[string]any{"name": t.Name, "color": t.Color, "sort": t.Sort}
 }
 
-// tagChanged ghi audit và báo hiệu conversation.changed thực thể conversation_tag (mọi người có conversation.read).
+// tagChanged ghi audit và báo hiệu conversation.changed thực thể conversation_tag. Nhãn chung cả shop, không thuộc Page
+// nào: báo cho người đọc mọi Page; người chỉ đọc vài Page thấy ở nhịp dự phòng của màn hình.
 func (w Writer) tagChanged(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, action string, id uuid.UUID,
 	before, after map[string]any,
 ) error {
@@ -195,6 +196,7 @@ func (w Writer) tagChanged(ctx context.Context, tx pgx.Tx, actor identity.AuthUs
 	}
 	if err := w.Realtime.Publish(ctx, tx, realtime.Signal{
 		TenantID: actor.TenantID, Topic: TopicConversationChanged, Requires: assign.PermRead,
+		Scope:  &identity.Scope{Type: identity.ScopeAll},
 		Entity: realtime.Entity{Type: EntityTag, ID: id.String()},
 	}); err != nil {
 		return fmt.Errorf("báo hiệu nhãn hội thoại: %w", err)

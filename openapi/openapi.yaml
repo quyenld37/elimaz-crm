@@ -1370,7 +1370,8 @@ paths:
       summary: Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh EAN-13)
       description: >-
         status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm catalog.status, thiếu → 403 forbidden,
-        không tạo gì (PQ-2)
+        không tạo gì (PQ-2). active luôn thiếu ảnh nên → 422 not_ready_for_shelf: tạo ở draft, thêm ảnh rồi đổi trạng thái
+        (SP-6)
       x-permission: catalog.create
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1435,7 +1436,8 @@ paths:
       summary: Sửa tên, mô tả, bài viết, trạng thái của mẫu khi version còn khớp
       description: >-
         Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update; thiếu → 403 forbidden, không ghi gì.
-        Gửi lại đúng giá trị đang lưu không tính là đổi (PQ-2)
+        Gửi lại đúng giá trị đang lưu không tính là đổi (PQ-2). draft sang active mà chưa đủ điều kiện lên kệ → 422
+        not_ready_for_shelf kèm reasons, không ghi gì (SP-6)
       x-permission: catalog.manage
       parameters:
         - $ref: "#/components/parameters/ProductID"
@@ -14247,6 +14249,7 @@ components:
         - invalid_article
         - invalid_price
         - not_for_sale
+        - not_ready_for_shelf
         - sku_taken
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
@@ -14602,6 +14605,11 @@ components:
           type: integer
           format: int32
           description: Chỉ có ở category_in_use — số danh mục con đang dùng
+        reasons:
+          type: array
+          description: Chỉ có ở not_ready_for_shelf — mã điều kiện còn thiếu, như reasons của ProductReadiness (SP-6)
+          items:
+            type: string
         role:
           # Chỉ có ở version_conflict của setRoleFunction — bản mới của nhóm (PQ-4)
           $ref: "#/components/schemas/PermissionMatrixRole"
@@ -25559,7 +25567,7 @@ components:
         hasRules: {type: boolean, description: 'false: shop chưa có dòng phí nào; true mà ruleId null: có dòng nhưng không dòng nào hợp đơn, fee 0'}
     FulfillmentSettings:
       type: object
-      required: [stuckHours, callbackDeadlineHours, pollMinutes, defaultWeightGramsPerItem, quoteValidMinutes, returnRisk, codOverdueDays, agedDays, version]
+      required: [stuckHours, callbackDeadlineHours, pollMinutes, defaultWeightGramsPerItem, quoteValidMinutes, returnRisk, codOverdueDays, agedDays, feeOnRefuse, version]
       properties:
         stuckHours:
           type: object
@@ -25589,6 +25597,10 @@ components:
           format: int32
         agedDays:
           $ref: "#/components/schemas/AgedDaysSettings"
+        feeOnRefuse:
+          allOf:
+            - $ref: "#/components/schemas/Money"
+          description: Phí thu khi khách từ chối nhận, áp cho mọi đơn; 0 = chọn theo từng đơn
         version:
           type: integer
           format: int64
@@ -25625,6 +25637,10 @@ components:
           format: int32
         agedDays:
           $ref: "#/components/schemas/AgedDaysSettings"
+        feeOnRefuse:
+          allOf:
+            - $ref: "#/components/schemas/Money"
+          description: 0 hoặc 5.000–100.000 (ngoài khoảng → 422); vắng = giữ số đang lưu
         version:
           type: integer
           format: int64
@@ -29966,7 +29982,7 @@ components:
           type: array
           description: >-
             Mã lý do chưa đủ điều kiện lên kệ: no_variant, no_price, no_image, image_processing, no_category,
-            missing_attr:<mã thuộc tính>, no_tag
+            missing_attr:<mã thuộc tính>
           items:
             type: string
     ProductReadinessPage:

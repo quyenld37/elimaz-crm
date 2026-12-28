@@ -7,7 +7,7 @@ import type { OrderBox } from "../../shared/khung";
 import type { AddressInput, PickedCustomer } from "../len-don/orderRules";
 import type { Discount, EditLine } from "./formRules";
 import type { Act } from "./orderActions";
-import type { ParcelDraft } from "./parcelDraft";
+import type { RawParcel } from "./parcelDraft";
 
 /** Mọi ô của form. */
 export interface FormKept {
@@ -30,7 +30,7 @@ export interface FormKept {
   careBy: string;
   printNote: string;
   staffNote: string;
-  parcel: ParcelDraft;
+  parcel: RawParcel;
   /** Trạng thái đã chọn; "": theo mặc định. */
   target: string;
   tried: boolean;

@@ -28,10 +28,11 @@ const (
 	codeProductCodeDeleted = "product_code_deleted"
 	codeAttributeInUse     = "attribute_in_use"
 	codeAttributeProtected = "attribute_protected"
+	codeNotReadyForShelf   = "not_ready_for_shelf"
 )
 
-// catalogDetail: category_in_use kèm số mẫu (products) và số danh mục con (children), attribute_in_use kèm số mẫu, để
-// màn hình nói rõ còn gì.
+// catalogDetail: category_in_use kèm số mẫu (products) và số danh mục con (children), attribute_in_use kèm số mẫu,
+// not_ready_for_shelf kèm mã lý do (reasons), để màn hình nói rõ còn gì.
 func catalogDetail(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*catalog.CategoryInUseError](err); ok {
 		products := int32(min(e.Products, math.MaxInt32)) //nolint:gosec // đã chặn trên
@@ -41,6 +42,9 @@ func catalogDetail(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*catalog.AttributeInUseError](err); ok {
 		products := int32(min(e.Products, math.MaxInt32)) //nolint:gosec // đã chặn trên
 		return errorBody{Error: codeAttributeInUse, Products: &products}, http.StatusConflict, true
+	}
+	if e, ok := errors.AsType[*catalog.NotReadyForShelfError](err); ok {
+		return errorBody{Error: codeNotReadyForShelf, Reasons: e.Reasons}, http.StatusUnprocessableEntity, true
 	}
 	return errorBody{}, 0, false
 }
@@ -84,6 +88,7 @@ func classificationError(err error) (status int, code string, ok bool) {
 		{catalog.ErrCategoryTooDeep, http.StatusUnprocessableEntity, codeCategoryTooDeep},
 		{catalog.ErrCategoryInUse, http.StatusConflict, codeCategoryInUse},
 		{catalog.ErrAttributeInUse, http.StatusConflict, codeAttributeInUse},
+		{catalog.ErrNotReadyForShelf, http.StatusUnprocessableEntity, codeNotReadyForShelf},
 		{catalog.ErrAttributeProtected, http.StatusConflict, codeAttributeProtected},
 	})
 }

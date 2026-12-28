@@ -6,13 +6,14 @@ import { OrderList } from "./OrderList";
 import { OrderListBadge, OrderPeek } from "./OrderPeek";
 import { OrderRedirect } from "./OrderRedirect";
 import { RefundList } from "./RefundList";
+import { RequestJobs } from "./RequestJobs";
 import { ReturnList } from "./ReturnList";
 import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
 import { provideOrderSlots } from "../../shared/khung";
 
 // Tổng quan hiện nhãn và chi tiết đơn tại chỗ; Hộp chat lên đơn ngay trong khung phải.
-provideOrderSlots({ Badge: OrderListBadge, Peek: OrderPeek, Form: OrderColumn });
+provideOrderSlots({ Badge: OrderListBadge, Peek: OrderPeek, Form: OrderColumn, Jobs: RequestJobs });
 
 // Chủ shop 24/12: màn này không còn trên menu (hiện thành dòng khóa); gõ thẳng đường cũ thì về Danh sách đơn.
 export const screens: readonly ScreenRoute[] = [

@@ -138,8 +138,8 @@ export function RulesTab() {
     // Bản hết hạn vì đã có bản sau thì không tạo tiếp từ nó.
     const newest = !rows.some((x) => x.ruleKey === r.ruleKey && x.ruleVersion > r.ruleVersion);
     const live = state === "active" || state === "scheduled";
-    // Máy chủ không cho ngừng quy tắc mặc định đã duyệt khi chương trình đang chạy.
-    const needed = r.scope === "default" && r.status === "approved" && mode !== undefined && mode !== "off";
+    // Máy chủ không cho ngừng quy tắc mặc định đã duyệt khi chương trình đang chạy; chưa đọc được chế độ thì cũng không vẽ nút.
+    const needed = r.scope === "default" && r.status === "approved" && mode !== "off";
     return (
       <div className="flex flex-wrap items-center gap-1.5">
         {state === "draft" && approver && (

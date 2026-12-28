@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Màn Cài đặt đơn tự đăng ký đúng đường, quyền, chỗ trên menu; đọc lại lỗi thì giữ nguyên màn.
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, expect, it, vi } from "vitest";
 import { canSee } from "../../app/nav";
 import { routeRows } from "../../app/routeTestkit";
@@ -123,4 +124,57 @@ it("chưa có tài khoản đang nối: không hiện khối", async () => {
   setup([READ, MANAGE], 2, "paused");
   expect(await screen.findByText("SPX chính")).toBeTruthy();
   expect(screen.queryByText("Địa giới SPX")).toBeNull();
+});
+
+// Khối Thu phí khi khách từ chối nhận hàng.
+const SHIPPING = { version: 2, feeOnRefuse: 30_000, codOverdueDays: 14 };
+function setupFee(status = 200) {
+  const fake = stubApi(
+    { ...emptyWrites(), fee: 30_000 },
+    (f, path) => {
+      if (path === "/api/v1/me") return meReply(["fulfillment.settings.manage", "fulfillment.read"].map(grant));
+      if (path === "/api/v1/fulfillment-settings") return reply({ ...SHIPPING, feeOnRefuse: f.fee });
+      return reply({ items: [] });
+    },
+    () =>
+      status === 200
+        ? reply({ ...SHIPPING, version: 3, feeOnRefuse: 45_000 })
+        : reply({ error: "version_conflict" }, status),
+  );
+  renderScreens(screens, "/cai-dat/don");
+  return fake;
+}
+const feeBox = () => screen.findByLabelText("Mức phí");
+const saveFee = () => screen.getByRole("button", { name: "Lưu" });
+
+it("phí khi từ chối: ngoài 5.000 đến 100.000 không lưu được, đúng thì gửi cả bộ kèm version", async () => {
+  const fake = setupFee();
+  expect(await feeBox()).toHaveProperty("value", "30.000");
+  expect(saveFee()).toHaveProperty("disabled", true);
+  fireEvent.change(await feeBox(), { target: { value: "150.000" } });
+  expect(screen.getByText("Phí từ 5.000 đến 100.000đ.")).toBeTruthy();
+  expect(saveFee()).toHaveProperty("disabled", true);
+  fireEvent.change(await feeBox(), { target: { value: "45.000" } });
+  fireEvent.click(saveFee());
+  await waitFor(() => {
+    expect(fake.writes).toHaveLength(1);
+  });
+  expect(fake.writes[0]).toMatchObject({
+    path: "/api/v1/fulfillment-settings",
+    body: { ...SHIPPING, feeOnRefuse: 45_000 },
+  });
+  await waitFor(async () => {
+    expect(await feeBox()).toHaveProperty("value", "45.000");
+  });
+});
+
+it("phí khi từ chối: người khác vừa đổi thì báo", async () => {
+  const error = vi.spyOn(toast, "error");
+  setupFee(409);
+  fireEvent.change(await feeBox(), { target: { value: "45.000" } });
+  fireEvent.click(saveFee());
+  await waitFor(() => {
+    expect(JSON.stringify(error.mock.calls)).toContain("Cài đặt vừa đổi ở chỗ khác");
+  });
+  expect(await feeBox()).toHaveProperty("value", "45.000");
 });

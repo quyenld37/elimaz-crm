@@ -64,6 +64,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invalid_article: "Bài viết có khối không hợp lệ. Kiểm tra lại các khối được đánh dấu",
   invalid_price: "Giá không hợp lệ",
   not_for_sale: "Biến thể này không bán được (đã ngừng bán)",
+  not_ready_for_shelf: "Sản phẩm chưa đủ điều kiện hiện lên website",
   sku_taken: "Mã hàng đã có",
   // Kho
   document_not_draft: "Phiếu đã ghi sổ hoặc đã hủy, không sửa được",
@@ -132,7 +133,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   carrier_account_unavailable:
     "Tài khoản hãng chưa sẵn sàng (chưa kết nối, tạm dừng hoặc lỗi khóa). Chọn tài khoản khác hoặc báo quản lý",
   cod_locked_by_shipment: "Đơn đã gửi hãng, không đổi được tiền thu hộ. Ghi tiền sau khi vận đơn kết thúc hoặc đã hủy",
-  correction_blocked: "Chưa sửa được: vận đơn đã có tiền về trong bảng kê đã chốt. Kế toán điều chỉnh tiền trước",
+  correction_blocked:
+    "Chưa sửa được: đơn đã có phiếu khách trả hoặc đổi hàng (phiếu chưa nhận thì hủy phiếu trước), hoặc tiền COD đã về trong bảng kê đã chốt (kế toán điều chỉnh tiền trước)",
   exchange_credit_pending:
     "Đơn đổi chưa có phiếu cấn trừ tiền món trả. Chờ vài giây rồi gửi lại; chờ lâu mà chưa có thì tích Gửi không cấn trừ (khách trả đủ COD, tiền món trả hoàn qua Nghĩa vụ hoàn)",
   create_in_progress: "Đang gửi hãng hoặc chưa rõ hãng đã tạo vận đơn. Chờ kết quả hoặc xử lý mục Không rõ trước",

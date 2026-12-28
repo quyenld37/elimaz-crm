@@ -184,6 +184,9 @@ func TestFulfillmentSettingsAPI(t *testing.T) {
 		AND NOT changed_fields && ARRAY['returnRisk', 'pollMinutes']`); n != 1 {
 		t.Errorf("audit của lần lưu (changed_fields chỉ stuckHours): %d dòng", n)
 	}
+	if got["feeOnRefuse"] != float64(30000) {
+		t.Fatalf("vắng feeOnRefuse: giữ 30000, có %v", got["feeOnRefuse"])
+	}
 	if code, b := e.send(http.MethodPut, "/api/v1/fulfillment-settings", m3Manager, fulfillmentSettingsBody(0, 3000, 80)); code != http.StatusConflict || b["error"] != "version_conflict" {
 		t.Fatalf("version cũ: mong 409 version_conflict, có %d %v", code, b)
 	}
@@ -195,6 +198,18 @@ func TestFulfillmentSettingsAPI(t *testing.T) {
 	}
 	if _, got = e.send(http.MethodGet, "/api/v1/fulfillment-settings", m3Owner, ""); got["version"] != float64(1) {
 		t.Fatalf("lần từ chối không được đổi cài đặt: %v", got)
+	}
+	withFee := func(version int64, fee int) string {
+		return strings.Replace(fulfillmentSettingsBody(version, 3000, 96), `{`, fmt.Sprintf(`{"feeOnRefuse":%d,`, fee), 1)
+	}
+	if code, b := e.send(http.MethodPut, "/api/v1/fulfillment-settings", m3Manager, withFee(1, 1000)); code != http.StatusUnprocessableEntity {
+		t.Fatalf("phí từ chối 1.000: mong 422, có %d %v", code, b)
+	}
+	if code, b := e.send(http.MethodPut, "/api/v1/fulfillment-settings", m3Manager, withFee(1, 0)); code != http.StatusOK || b["feeOnRefuse"] != float64(0) {
+		t.Fatalf("tắt phí từ chối: %d %v", code, b)
+	}
+	if code, b := e.send(http.MethodPut, "/api/v1/fulfillment-settings", m3Manager, fulfillmentSettingsBody(2, 3000, 90)); code != http.StatusOK || b["feeOnRefuse"] != float64(0) {
+		t.Fatalf("vắng feeOnRefuse sau khi tắt: phải giữ 0, có %d %v", code, b)
 	}
 }
 

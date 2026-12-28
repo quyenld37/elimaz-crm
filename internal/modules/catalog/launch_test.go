@@ -132,11 +132,12 @@ func TestLaunch_Readiness(t *testing.T) {
 	f := e.draft(e.seller, "F1", shoptest.Lack{NoVariant: true})
 	g := e.draft(e.seller, "G1", shoptest.Lack{NoCategory: true, NoTag: true})
 	h := e.draft(e.seller, "H1", shoptest.Lack{NoVariant: true, NoImage: true, NoCategory: true, NoAttr: true, NoTag: true})
+	i := e.draft(e.seller, "I1", shoptest.Lack{NoTag: true}) // shop không dùng nhãn: vẫn đủ (SP-6)
 	got := e.readiness(nil)
 	want := map[uuid.UUID][]string{
 		a: {}, b: {"no_image"}, c: {"image_processing"}, d: {"no_price"}, ee: {"missing_attr:chat_lieu"},
-		f: {"no_variant"}, g: {"no_category", "no_tag"},
-		h: {"no_variant", "no_image", "no_category", "missing_attr:chat_lieu", "no_tag"},
+		f: {"no_variant"}, g: {"no_category"}, i: {},
+		h: {"no_variant", "no_image", "no_category", "missing_attr:chat_lieu"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("Readiness(nil): %d dòng, mong %d", len(got), len(want))
