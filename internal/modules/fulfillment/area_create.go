@@ -286,12 +286,13 @@ type shipPlan struct {
 }
 
 // shipPlan dựng dữ liệu gửi: nơi nhận shipTo(o), kiện QuoteParcel (cùng nguồn với báo phí để InputHash khớp) cộng
-// kích thước của in, dịch vụ và tùy chọn mặc định của tài khoản khi in để trống. Cài đặt chỉ đọc khi cần cân mặc định.
+// kích thước của in, dịch vụ mặc định của tài khoản và defaultOptions khi in để trống. Cài đặt chỉ đọc khi cần.
 // Giao một phần (allow) với hãng nhận tùy chọn đó → danh sách món shipItems (thiếu cân nặng → ErrItemWeightMissing).
 func (s *Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc store.ShareAccountForShipRow, o order.Order,
 ) (shipPlan, error) {
 	var st Settings
-	if in.WeightGrams <= 0 {
+	useDefaults := !in.OptionsSet && in.Options == (Options{})
+	if in.WeightGrams <= 0 || useDefaults {
 		var err error
 		if st, _, err = LoadSettings(ctx, tx); err != nil {
 			return shipPlan{}, err
@@ -303,12 +304,11 @@ func (s *Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc sto
 	if p.service == "" {
 		p.service = acc.DefaultService
 	}
-	if !in.OptionsSet && p.options == (Options{}) {
-		var d optionsDoc
-		if err := json.Unmarshal(acc.DefaultOptions, &d); err != nil {
-			return shipPlan{}, fmt.Errorf("đọc tùy chọn mặc định của tài khoản hãng: %w", err)
+	if useDefaults {
+		var err error
+		if p.options, err = s.defaultOptions(acc.DefaultOptions, acc.CarrierKey, st); err != nil {
+			return shipPlan{}, err
 		}
-		p.options = d.options()
 	}
 	if p.options.PartialDelivery == PartialAllow {
 		if ad, ok := s.adapter(acc.CarrierKey); ok && ad.Capabilities().PartialDelivery {

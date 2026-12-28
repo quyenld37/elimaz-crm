@@ -8,8 +8,9 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
-import { REFUSE_FEE, badWeight, type ParcelDraft } from "./parcelDraft";
+import { badWeight, type ParcelDraft } from "./parcelDraft";
 import { INPUT, MoneyInput, moneyInput, parseMoney } from "../../shared/khung";
+import { REFUSE_FEE, REFUSE_FEE_TEXT, badRefuseFee, useRefuseFee } from "../../shared/refuseFee";
 
 /** Một tùy chọn bật tắt gọn trong một viên; `locked`: có như Nhanh nhưng chưa dùng được. */
 function Option({
@@ -68,7 +69,11 @@ export function ParcelFields({
   /** Ô đứng đầu hàng (phí ship báo khách). */
   children?: ReactNode;
 }) {
-  const [refuse, setRefuse] = useState(value.feeOnRefuse !== "");
+  // Bật mà xóa trắng ô thì công tắc vẫn bật để gõ số khác.
+  const [typing, setTyping] = useState(false);
+  const refuse = typing || value.feeOnRefuse !== "";
+  const badRefuse = badRefuseFee(value.feeOnRefuse);
+  const refuseFee = useRefuseFee() || REFUSE_FEE;
   const badDeclared = value.declared.trim() !== "" && parseMoney(value.declared) === null;
   const size = (k: "length" | "width" | "height", label: string, hint: string) => (
     <InputGroupInput
@@ -164,8 +169,8 @@ export function ParcelFields({
           checked={refuse}
           disabled={disabled}
           onChange={(on) => {
-            setRefuse(on);
-            onChange({ ...value, feeOnRefuse: on ? moneyInput(REFUSE_FEE) : "" });
+            setTyping(on);
+            onChange({ ...value, feeOnRefuse: on ? moneyInput(refuseFee) : "" });
           }}
         >
           {refuse && (
@@ -175,8 +180,10 @@ export function ParcelFields({
                 placeholder="VD: 30.000"
                 className="h-8 max-md:h-9"
                 disabled={disabled}
+                invalid={badRefuse}
                 value={value.feeOnRefuse}
                 onChange={(feeOnRefuse) => {
+                  setTyping(true);
                   onChange({ ...value, feeOnRefuse });
                 }}
               />
@@ -190,6 +197,7 @@ export function ParcelFields({
           </>
         )}
       </div>
+      {badRefuse && <FieldError data-bad="true">{REFUSE_FEE_TEXT}</FieldError>}
     </div>
   );
 }

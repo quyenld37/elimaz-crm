@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  EMPTY_PARCEL,
+  EMPTY_PARCEL as RAW,
   badWeight,
   changedDraft,
   draftOf,
@@ -9,7 +9,11 @@ import {
   parcelFrom,
   parcelOf,
   serviceProblem,
+  withRefuseFee,
 } from "./parcelDraft";
+import { toParams } from "../shipping/parcelRules";
+
+const EMPTY_PARCEL = withRefuseFee(RAW, 30_000);
 
 const OFF = { ...EMPTY_PARCEL, feeOnRefuse: "" };
 
@@ -45,9 +49,22 @@ it("lưu ở máy chủ rồi đọc lại ra đúng các ô đã nhập, kể c
 });
 
 it("chỉ gửi lựa chọn khi khác bản đã nhớ", () => {
-  expect(changedDraft(EMPTY_PARCEL, undefined)).toBeNull();
-  expect(changedDraft(FULL, draftOf(FULL))).toBeNull();
-  expect(changedDraft(EMPTY_PARCEL, draftOf(FULL))).toEqual(draftOf(EMPTY_PARCEL));
+  expect(changedDraft(RAW, undefined, 30_000)).toBeNull();
+  expect(changedDraft(FULL, draftOf(FULL), 30_000)).toBeNull();
+  expect(changedDraft(EMPTY_PARCEL, draftOf(FULL), 30_000)).toEqual(draftOf(EMPTY_PARCEL));
+});
+
+it("phí khi từ chối: chưa đụng tới thì theo mức chung, sửa ô khác thì lưu kèm mức chung, tắt thì gửi hẳn 0", () => {
+  expect(withRefuseFee(RAW, 45_000).feeOnRefuse).toBe("45.000");
+  expect(withRefuseFee(RAW, 0).feeOnRefuse).toBe("");
+  expect(withRefuseFee({ ...RAW, feeOnRefuse: "" }, 45_000).feeOnRefuse).toBe("");
+  expect(changedDraft({ ...RAW, weight: "500" }, undefined, 45_000)).toMatchObject({ feeOnRefuse: 45_000 });
+  expect(changedDraft(OFF, undefined, 45_000)).toEqual(draftOf(OFF));
+  const o = { subtotal: 500_000, discountTotal: 0 };
+  expect(toParams(parcelForm(o, OFF))?.options).toEqual({ feeOnRefuse: 0 });
+  expect(toParams(parcelForm(o, EMPTY_PARCEL))?.options).toEqual({ feeOnRefuse: 30_000 });
+  for (const feeOnRefuse of ["4.999", "100.001", "abc"])
+    expect(toParams(parcelForm(o, { ...OFF, feeOnRefuse }))).toBeNull();
 });
 
 it("ô vừa sửa trong tab được giữ, trừ khi máy chủ đã có bản của người khác", () => {

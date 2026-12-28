@@ -279,6 +279,31 @@ function rules(method: string, url: URL, path: string, body: Obj): Reply | undef
   return ok(withWards(next));
 }
 
+let SHIPPING: Obj = {
+  stuckHours: { awaiting_pickup: 48, shipping: 72, delivery_failed: 24, returning: 168, cancel_requested: 24 },
+  callbackDeadlineHours: 24,
+  pollMinutes: { awaiting_pickup: 120, shipping: 60, delivery_failed: 30, returning: 360, cancel_requested: 15 },
+  defaultWeightGramsPerItem: ITEM_GRAMS,
+  quoteValidMinutes: 30,
+  returnRisk: { watchMinReturned: 1, highMinReturned: 2, highRateBp: 3000 },
+  codOverdueDays: 14,
+  agedDays: { held: 20, inTransit: 180 },
+  feeOnRefuse: 30_000,
+  version: 0,
+};
+
+function shipping(method: string, body: Obj): Reply | undefined {
+  if (method === "GET") return ok(SHIPPING);
+  if (method !== "PUT") return undefined;
+  const { feeOnRefuse: old, ...rest } = SHIPPING;
+  if (!shape(body, Object.keys(rest), ["feeOnRefuse"])) return BAD();
+  const fee = Number(body.feeOnRefuse ?? old);
+  if (fee !== 0 && (fee < 5_000 || fee > 100_000)) return err(422, "setting_out_of_range");
+  if (body.version !== SHIPPING.version) return err(409, "version_conflict");
+  SHIPPING = { ...body, feeOnRefuse: fee, version: Number(SHIPPING.version) + 1 };
+  return ok(SHIPPING);
+}
+
 /** Mọi tỉnh, xã của danh mục giả của fakeDon. */
 function allUnits() {
   const units = (query: string) =>
@@ -397,6 +422,7 @@ function needs(method: string, path: string): string | null {
   if (path === "/settings/shop") return method === "GET" ? null : "shop.settings.manage";
   if (path.startsWith("/settings/print-templates/history")) return "print.templates.read";
   if (path.startsWith("/settings/print-templates")) return method === "GET" ? null : "print.templates.manage";
+  if (path === "/fulfillment-settings") return method === "GET" ? "fulfillment.read" : "fulfillment.settings.manage";
   if (path.startsWith("/settings/shipping-fee-rules") || path.endsWith("/pickup")) return "fulfillment.settings.manage";
   if (path.startsWith("/traffic-sources")) return method === "GET" ? null : "order.settings.manage";
   return null;
@@ -424,6 +450,7 @@ export function caiDatGia(
   const at = /^\/inventory\/warehouses\/([^/]+)\/pickup$/u.exec(path);
   if (method === "POST" && path === "/orders/shipping-fee") r = pick(body);
   else if (at !== null) r = pickup(method, at[1] ?? "", body);
+  else if (path === "/fulfillment-settings") r = shipping(method, body);
   else if (path === "/settings/shop") r = shop(method, body, can("shop.settings.manage"));
   else if (path.startsWith("/settings/print-templates")) r = mauInGia(method, url, body);
   else r = sources(method, path, body) ?? accounts(method, path, body) ?? rules(method, url, path, body);

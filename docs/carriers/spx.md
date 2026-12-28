@@ -154,6 +154,11 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
 - Phí khi khách không nhận (`FeeOnRefuse`): `vas_types = ["1"]` ("use collect fee when buyer reject"),
   `collect_fee_amount`. Tài liệu (1.2, 1.3): "SPX Express does not guarantee to collect 100% of the amount" — tiền
   này không chắc về; không ghi vào sổ như tiền đã thu.
+  Gọi thật môi trường thử 28/12/2026: 2.1 nhận 5.000–100.000đ, ngoài khoảng trả "collection amount can not be less than
+  5000" / "greater than 100000" (tài liệu không ghi khoảng này; có khóa thật thì kiểm lại); bật hay không thì phí ship báo
+  về như nhau; 1.3 trả lại số đã đặt ở `vas_ino.collect_fee_amount` (SPX viết thiếu chữ f). Mức chung của shop:
+  `Settings.FeeOnRefuse` (Cài đặt → Đơn hàng và vận chuyển), áp khi bên gửi không kèm tùy chọn (Tự gửi hãng); 0 là
+  không áp chung.
 - Giao một phần (`allow_partial_delivery`, chỉ VN): lõi chưa có tùy chọn "cho giao một phần" lúc tạo (`Options`
   không có trường đó; ghi nhận giao một phần của M3 là việc sau khi giao) → luôn gửi 0 (1.2 không gửi, 1.11 gửi lại
   giá trị 1.3). **Việc sau** nếu chủ shop muốn bật.
