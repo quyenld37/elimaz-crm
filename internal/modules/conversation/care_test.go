@@ -219,13 +219,17 @@ func TestCareRun_Sales(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM conversation.care_tasks WHERE kind = 'second' AND due_at = '2026-12-28 16:59Z'`); n != 1 {
 		t.Error("việc mời mua phải lùi sang cuối ngày thứ Hai 28/12")
 	}
-	e.mustTx(func(tx pgx.Tx) error {
-		p, err := e.w.SetFlags(t.Context(), tx, e.sale, e.kb, false, true, "", e.now)
-		if err == nil && (!p.Customer.NoAds || p.Customer.DoNotContact || len(p.OpenTasks) != 1) {
-			t.Errorf("hồ sơ: %+v", p)
-		}
-		return err //nolint:wrapcheck // test
-	})
+	reader := e.sale
+	reader.Grants = append(slices.Clone(reader.Grants), identity.Grant{Permission: "customer.care.read", Scope: identity.Scope{Type: identity.ScopeAll}})
+	for want, u := range []identity.AuthUser{e.sale, reader} { // người chỉ sửa được khách không thấy việc
+		e.mustTx(func(tx pgx.Tx) error {
+			p, err := e.w.SetFlags(t.Context(), tx, u, e.kb, false, true, "", e.now)
+			if err == nil && (!p.Customer.NoAds || p.Customer.DoNotContact || len(p.OpenTasks) != want) {
+				t.Errorf("hồ sơ, muốn %d việc: %+v", want, p)
+			}
+			return err //nolint:wrapcheck // test
+		})
+	}
 	err := e.tx(func(tx pgx.Tx) error {
 		_, err := e.w.CreateTask(t.Context(), tx, e.sale, conversation.CareTaskInput{CustomerID: e.ka, Kind: "sell", DueDay: e.now}, e.now)
 		return err //nolint:wrapcheck // test
@@ -320,7 +324,7 @@ func TestCareHistoryAndDetail(t *testing.T) {
 		e.now = e.now.Add(time.Minute)
 		e.mustRecord(nil, conversation.CareResultInput{Contact: "no_answer"})
 	}
-	for _, c := range []uuid.UUID{e.convA, e.convB} {
+	for _, c := range []*uuid.UUID{&e.convA, &e.convB, nil} {
 		e.staff.ExecSQL(t, e.tenant, `INSERT INTO conversation.call_logs (tenant_id, customer_id, conversation_id, outcome, created_by, created_at)
 			VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'closed', $3, $4)`, e.ka, c, e.lead.UserID, e.now.Add(-time.Hour))
 	}
@@ -344,8 +348,17 @@ func TestCareHistoryAndDetail(t *testing.T) {
 			}
 		}
 		slices.SortFunc(got, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
-		if n := len(slices.Compact(got)); n != 4 {
-			t.Errorf("lịch sử có %d dòng, muốn 4 (ba lần chăm sóc, một cuộc gọi trên Page được xem)", n)
+		if n := len(slices.Compact(got)); n != 5 {
+			t.Errorf("lịch sử có %d dòng, muốn 5 (ba lần chăm sóc, cuộc gọi trên Page được xem, cuộc gọi không gắn hội thoại)", n)
+		}
+		// Không xem được Hộp chat thì không thấy cuộc gọi nào ghi ở đó, kể cả cuộc gọi không gắn hội thoại.
+		own, _, err := conversation.ListCareHistory(ctx, tx, identity.AuthUser{UserID: e.lead.UserID, TenantID: e.tenant},
+			conversation.CareHistoryFilter{CustomerID: &e.kb}, e.now)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if len(own) != 3 {
+			t.Errorf("người không xem Hộp chat thấy %d dòng, muốn 3", len(own))
 		}
 		if err := conversation.TouchCareTask(ctx, tx, e.lead, task.ID, e.now); err != nil {
 			return err //nolint:wrapcheck // test

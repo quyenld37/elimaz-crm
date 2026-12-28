@@ -1,6 +1,7 @@
 package care
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -124,12 +125,7 @@ func parseCursor(s string) (cursor, error) {
 	return c, nil
 }
 
-func clamp(limit int) int {
-	if limit <= 0 {
-		return defaultLimit
-	}
-	return min(limit, maxLimit)
-}
+func clamp(limit int) int { return min(cmp.Or(max(limit, 0), defaultLimit), maxLimit) }
 
 // ListTasks trả một trang việc đang mở: quá hạn, hôm nay, bảy ngày tới; trong nhóm thì khách không hài lòng trước, rồi
 // đơn hoàn, rồi hạn gần nhất.
@@ -166,12 +162,7 @@ func ListTasks(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f TaskFilter
 	return out, err
 }
 
-func orEmpty[T any](v []T) []T {
-	if v == nil {
-		return []T{}
-	}
-	return v
-}
+func orEmpty[T any](v []T) []T { return append([]T{}, v...) }
 
 // pickPage đếm ba nhóm trên mọi dòng và trả mã của trang sau c.Last (after); last khác nil khi còn trang nữa.
 func pickPage(rows []store.ListOpenCareTasksRow, c cursor, after bool, limit int) ([]uuid.UUID, Counts, *sortKey) {
@@ -429,13 +420,12 @@ func ListHistory(ctx context.Context, tx pgx.Tx, u identity.AuthUser, f HistoryF
 	if err != nil {
 		return nil, nil, fmt.Errorf("đọc lịch sử chăm sóc: %w", err)
 	}
-	var next *customer.ListCursor
-	if len(rows) > limit {
-		rows = rows[:limit]
-		next = &customer.ListCursor{CreatedAt: rows[limit-1].CreatedAt, ID: rows[limit-1].ID}
+	out, err := results(ctx, tx, rows[:min(limit, len(rows))])
+	if err != nil || len(rows) <= limit {
+		return out, nil, err
 	}
-	out, err := results(ctx, tx, rows)
-	return out, next, err
+	last := rows[limit-1]
+	return out, &customer.ListCursor{CreatedAt: last.CreatedAt, ID: last.ID}, nil
 }
 
 // TaskDetail là một việc trong popup làm việc.

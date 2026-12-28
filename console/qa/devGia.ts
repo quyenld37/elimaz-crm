@@ -196,7 +196,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(affiliate|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(affiliate|care|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {

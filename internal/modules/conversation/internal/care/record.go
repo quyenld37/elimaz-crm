@@ -290,10 +290,7 @@ func (g group) diff(was map[uuid.UUID]taskState) []taskState {
 // Record ghi một lần liên hệ: một dòng kết quả, đổi việc theo apply, bật hai cờ khi khách không muốn liên hệ. Việc đã xong
 // → ErrTaskDone, không ghi gì.
 func (w Writer) Record(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in ResultInput, now time.Time) (Saved, error) {
-	if err := in.check(now); err != nil {
-		return Saved{}, err
-	}
-	happy, err := happyOf(ctx, tx, in)
+	happy, err := happyOf(ctx, tx, in, now)
 	if err != nil {
 		return Saved{}, err
 	}
@@ -331,10 +328,7 @@ func (w Writer) Record(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in R
 // Edit sửa kết quả id: hoàn lại những gì lần ghi đó đã đổi rồi làm lại như vừa liên hệ, giữ giờ và việc cũ. Chỉ của chính
 // u, trong ngày, và là lần gần nhất của khách; ngược lại → ErrResultLocked.
 func (w Writer) Edit(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.UUID, in ResultInput, now time.Time) (Saved, error) {
-	if err := in.check(now); err != nil {
-		return Saved{}, err
-	}
-	happy, err := happyOf(ctx, tx, in)
+	happy, err := happyOf(ctx, tx, in, now)
 	if err != nil {
 		return Saved{}, err
 	}
@@ -474,7 +468,11 @@ func saved(ctx context.Context, tx pgx.Tx, id uuid.UUID, orderID pgtype.UUID) (S
 	return out, nil
 }
 
-func happyOf(ctx context.Context, tx pgx.Tx, in ResultInput) (*bool, error) {
+// happyOf kiểm kết quả vừa nhập và trả khách có hài lòng không; nil khi không gặp được khách.
+func happyOf(ctx context.Context, tx pgx.Tx, in ResultInput, now time.Time) (*bool, error) {
+	if err := in.check(now); err != nil {
+		return nil, err
+	}
 	if in.ReasonID == "" {
 		return nil, nil //nolint:nilnil // không gặp được khách thì không có phản hồi
 	}
@@ -489,12 +487,7 @@ func happyOf(ctx context.Context, tx pgx.Tx, in ResultInput) (*bool, error) {
 	return &r.Happy, nil
 }
 
-func boolOf(v *bool) (out pgtype.Bool) {
-	if v != nil {
-		out = pgtype.Bool{Bool: *v, Valid: true}
-	}
-	return out
-}
+func boolOf(v *bool) pgtype.Bool { return pgtype.Bool{Bool: v != nil && *v, Valid: v != nil} }
 
 func (w Writer) setFlags(ctx context.Context, tx pgx.Tx, u identity.AuthUser, root uuid.UUID, f flags, requestID string,
 	now time.Time,
@@ -510,7 +503,7 @@ func (w Writer) setFlags(ctx context.Context, tx pgx.Tx, u identity.AuthUser, ro
 }
 
 // SetFlags đặt hai cờ của khách từ hồ sơ; bật Không liên hệ thì đóng mọi việc, bật Không nhận quảng cáo thì đóng việc
-// mời mua.
+// mời mua. Người chỉ có customer.write không nhận danh sách việc.
 func (w Writer) SetFlags(ctx context.Context, tx pgx.Tx, u identity.AuthUser, customerID uuid.UUID, doNotContact, noAds bool,
 	requestID string, now time.Time,
 ) (Profile, error) {
@@ -535,7 +528,14 @@ func (w Writer) SetFlags(ctx context.Context, tx pgx.Tx, u identity.AuthUser, cu
 	if err := signal(ctx, tx, w.Bus, u.TenantID, g.root.ID); err != nil {
 		return Profile{}, err
 	}
-	return GetProfile(ctx, tx, u, g.root.ID, now)
+	p, err := GetProfile(ctx, tx, u, g.root.ID, now)
+	if err != nil {
+		return Profile{}, err
+	}
+	if !identity.Can(u, permRead, nil) {
+		p.OpenTasks = nil
+	}
+	return p, nil
 }
 
 func isSales(kind string) bool { return kind == KindSecond || kind == KindWinback || kind == KindSell }

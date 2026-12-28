@@ -1,4 +1,4 @@
-// Máy chủ giả của Chăm sóc khách (/api/v1/gia/cham-soc/…), luật theo docs/plan/cham-soc-khach.md đợt 1. Khách, đơn lấy từ
+// Máy chủ giả của Chăm sóc khách (/api/v1/care/…, /customers/{id}/care), luật theo docs/plan/cham-soc-khach.md đợt 1. Khách, đơn lấy từ
 // fakeKhach.ts, fakeDon.ts nên bấm mở là có thật trong bản giả. Thêm ?thu= trên đường link để xem ca khó:
 // trong (0 việc), mot (1 việc), loi (không tải được), xung-dot (người khác vừa làm xong lúc bấm Lưu).
 import type {
@@ -8,11 +8,13 @@ import type {
   CareProfile,
   CareReason,
   CareResult,
-  CareResultInput,
+  CareResultRequest,
   CareRule,
   CareTask,
   CareTaskDetail,
-} from "../src/screens/khach/cham-soc/careTypes.ts";
+  CustomerListItem,
+  CustomerPurchase,
+} from "../src/api/index.ts";
 import {
   MAX_RETRY,
   daysError,
@@ -22,7 +24,6 @@ import {
   vnDay,
   vnDayEnd,
 } from "../src/screens/khach/cham-soc/careRules.ts";
-import type { CustomerListItem, CustomerPurchase } from "../src/api/index.ts";
 import { fold } from "./fakeDon.ts";
 import { khachGia } from "./fakeKhach.ts";
 
@@ -127,7 +128,7 @@ function past(
   more: Pick<CareResult, "contact" | "method"> & Partial<CareResult>,
   by = OTHERS[0] ?? ME,
 ): CareResult {
-  return { id: newId("2"), customer: c, byId: by.id, byName: by.name, at: iso(at), ...more };
+  return { id: newId("2"), customer: c, byId: by.id, byName: by.name, at: iso(at), editable: false, ...more };
 }
 
 function seed() {
@@ -259,7 +260,7 @@ const historyOf = (customerId?: string) =>
     .filter((h) => customerId === undefined || h.customer.id === customerId)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
-function save(b: CareResultInput, at = Date.now()): Reply {
+function save(b: CareResultRequest, at = Date.now()): Reply {
   const now = Date.now();
   const t = b.taskId === undefined ? undefined : tasks.find((x) => x.id === b.taskId);
   if (b.taskId !== undefined && t === undefined) return fail(404, "not_found");
@@ -292,6 +293,7 @@ function save(b: CareResultInput, at = Date.now()): Reply {
     byId: ME.id,
     byName: ME.name,
     at: iso(at),
+    editable: true,
   };
   history.push(result);
 
@@ -372,16 +374,15 @@ export function chamSocGia(
   idem: string | undefined,
   referer: string | undefined,
 ): Reply | undefined {
-  const BASE = "/api/v1/gia/cham-soc";
-  if (!url.pathname.startsWith(`${BASE}/`)) return undefined;
+  const path = url.pathname.replace(/^\/api\/v1/u, "");
+  if (!/^\/(care\/|customers\/[^/]+\/care(-flags)?$)/u.test(path)) return undefined;
   if (tasks.length === 0 && history.length === 0) seed();
-  const path = url.pathname.slice(BASE.length);
   const trial = new URL(referer ?? "/", "http://gia").searchParams.get("thu") ?? "";
   if (method === "GET") return get(path, url.searchParams, trial);
   const key = idem === undefined ? undefined : `${path} ${idem}`;
   const seen = key === undefined ? undefined : SEEN.get(key);
   if (seen !== undefined) return seen;
-  const r = post(path, body, trial);
+  const r = write(path, body, trial);
   if (key !== undefined) SEEN.set(key, structuredClone(r));
   return r;
 }
@@ -389,8 +390,8 @@ export function chamSocGia(
 function get(path: string, q: URLSearchParams, trial: string): Reply {
   const now = Date.now();
   const rows = trial === "trong" ? [] : trial === "mot" ? open().slice(0, 1) : open();
-  if (path === "/tasks/count") return ok(countsOf(rows, now));
-  if (path === "/tasks") {
+  if (path === "/care/tasks/count") return ok(countsOf(rows, now));
+  if (path === "/care/tasks") {
     if (trial === "loi") return fail(500, "internal");
     const text = fold(str(q.get("q")));
     const digits = text.replace(/\D/gu, "");
@@ -404,16 +405,16 @@ function get(path: string, q: URLSearchParams, trial: string): Reply {
     );
     return ok({ ...page(sortTasks(found, now).map(publicTask), q), counts: countsOf(found, now) });
   }
-  if (path === "/staff") return ok({ items: [ME, ...OTHERS] });
-  const one = /^\/tasks\/([^/]+)$/u.exec(path)?.[1];
+  if (path === "/care/staff") return ok({ items: [ME, ...OTHERS] });
+  const one = /^\/care\/tasks\/([^/]+)$/u.exec(path)?.[1];
   if (one !== undefined) {
     const t = tasks.find((x) => x.id === one);
     return t === undefined ? fail(404, "not_found") : ok(detail(t));
   }
-  if (path === "/history") {
+  if (path === "/care/history") {
     const has = (k: string, v: string | undefined) => q.get(k) === null || q.get(k) === v;
     const at = (k: string) => Date.parse(q.get(k) ?? "");
-    const phone = str(q.get("phone")).replace(/\D/gu, "");
+    const phone = str(q.get("q")).replace(/\D/gu, "");
     const found = historyOf(q.get("customerId") ?? undefined).filter(
       (h) =>
         has("contact", h.contact) &&
@@ -426,25 +427,35 @@ function get(path: string, q: URLSearchParams, trial: string): Reply {
     );
     return ok(page(found, q));
   }
-  if (path === "/rules") return ok({ weeklyMax, items: rules.map(ruleRow) });
-  if (path === "/rules/preview") {
+  if (path === "/care/rules") return ok({ weeklyMax, items: rules.map(ruleRow) });
+  const previewed = /^\/care\/rules\/([^/]+)\/preview$/u.exec(path)?.[1];
+  if (previewed !== undefined) {
     const days = Number(q.get("days") ?? "1");
-    const base = { ask: 41, returned: 6, unhappy: 5, second: 330, winback: 420 }[str(q.get("key"))] ?? 0;
+    const base = { ask: 41, returned: 6, unhappy: 5, second: 330, winback: 420 }[previewed] ?? 0;
     return ok({ perWeek: base > 100 ? Math.round(base / Math.max(days, 7)) : base });
   }
-  if (path === "/reasons") return ok({ items: reasons });
-  const customer = /^\/customers\/([^/]+)$/u.exec(path)?.[1];
+  if (path === "/care/reasons") return ok({ items: reasons });
+  const customer = /^\/customers\/([^/]+)\/care$/u.exec(path)?.[1];
   return customer === undefined ? fail(404, "not_found") : ok(profile(customer));
 }
 
-function post(path: string, body: Obj, trial: string): Reply {
+function write(path: string, body: Obj, trial: string): Reply {
   const now = Date.now();
-  switch (path) {
-    case "/tasks": {
+  // Đường có id: /care/results/{id}, /care/rules/{key}, /care/reasons/{id}, /customers/{id}/care-flags.
+  const [, group = "", kind = "", id = "", tail = ""] = path.split("/");
+  switch (group === "customers" ? "flags" : tail === "" ? kind + (id === "" ? "" : "/id") : tail) {
+    case "presence":
+      return { status: 204, body: undefined };
+    case "tasks": {
       const c = personOf(str(body.customerId));
       const due = Date.parse(`${str(body.dueDay)}T23:59:00+07:00`);
       if (c === undefined || !(due >= vnDay(now))) return fail(422, "invalid_input");
-      if (flags.get(c.id)?.doNotContact === true) return fail(409, "customer_do_not_contact");
+      const f = flags.get(c.id);
+      if (f?.doNotContact === true) return fail(409, "customer_do_not_contact");
+      if (f?.noAds === true && ["sell", "second", "winback"].includes(str(body.kind)))
+        return fail(409, "customer_no_ads");
+      if (body.kind !== "other" && open().some((t) => t.customer.id === c.id && t.kind === body.kind))
+        return fail(409, "care_task_exists");
       const note = str(body.note);
       const t: Row = {
         id: newId("1"),
@@ -459,8 +470,8 @@ function post(path: string, body: Obj, trial: string): Reply {
       tasks.push(t);
       return ok(publicTask(t));
     }
-    case "/results": {
-      const b = body as unknown as CareResultInput;
+    case "results": {
+      const b = body as unknown as CareResultRequest;
       const t = tasks.find((x) => x.id === b.taskId);
       if (trial === "xung-dot" && t?.status === "open") {
         const last = past(
@@ -481,15 +492,15 @@ function post(path: string, body: Obj, trial: string): Reply {
       }
       return save(b);
     }
-    case "/results/edit": {
-      const old = history.find((h) => h.id === body.id);
-      const back = undo.get(str(body.id));
+    case "results/id": {
+      const old = history.find((h) => h.id === id);
+      const back = undo.get(id);
       if (old === undefined || back === undefined) return fail(404, "not_found");
       back();
-      return save(body as unknown as CareResultInput, Date.parse(old.at));
+      return save(body as unknown as CareResultRequest, Date.parse(old.at));
     }
-    case "/rules": {
-      const r = rules.find((x) => x.key === body.key);
+    case "rules/id": {
+      const r = rules.find((x) => x.key === id);
       if (r === undefined || daysError(String(body.days)) !== undefined) return fail(422, "invalid_input");
       Object.assign(r, {
         enabled: r.key === "unhappy" || body.enabled === true,
@@ -497,13 +508,13 @@ function post(path: string, body: Obj, trial: string): Reply {
         hint: str(body.hint),
       });
       if (!r.enabled && body.closeOpen === true) for (const t of open()) if (t.kind === r.key) t.status = "done";
-      return ok(ruleRow(r));
+      return ok({ weeklyMax, items: rules.map(ruleRow) });
     }
-    case "/weekly-max":
+    case "weekly-max":
       weeklyMax = Number(body.weeklyMax);
       return ok({ weeklyMax, items: rules.map(ruleRow) });
-    case "/reasons": {
-      const id = str(body.id);
+    case "reasons":
+    case "reasons/id": {
       if (reasonError(str(body.name), reasons, id) !== undefined) return fail(409, "already_exists");
       const next = { name: str(body.name).trim(), happy: body.happy === true, active: body.active !== false };
       const at = reasons.find((r) => r.id === id);
@@ -512,16 +523,14 @@ function post(path: string, body: Obj, trial: string): Reply {
       reasons.push(made);
       return ok(made);
     }
-    case "/reasons/order": {
+    case "reason-order": {
       const ids = body.ids as string[];
       reasons.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
       return ok({ items: reasons });
     }
-    case "/flags": {
-      const id = str(body.customerId);
-      flags.set(id, { doNotContact: body.doNotContact === true, noAds: body.noAds === true });
-      return ok(profile(id));
-    }
+    case "flags":
+      flags.set(kind, { doNotContact: body.doNotContact === true, noAds: body.noAds === true });
+      return ok(profile(kind));
     default:
       return fail(404, "not_found");
   }

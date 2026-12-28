@@ -1,96 +1,61 @@
-// Lời gọi dữ liệu của Chăm sóc khách. API chưa có: đang gọi máy chủ giả (qa/fakeChamSoc.ts, chỉ chạy ở npm run dev:gia).
-// Khi nối API thì thay từng hàm bằng client sinh cùng tên, màn không đổi.
-import { client } from "../../../api/client.gen";
+// Lời gọi API của Chăm sóc khách, lỗi đã đổi thành ApiError. Lệnh ghi nhận khóa chống trùng của useWriteAction.
+import * as api from "../../../api";
+import type {
+  CareFlagsRequest,
+  CareReasonOrderRequest,
+  CareReasonRequest,
+  CareResultRequest,
+  CareRuleKey,
+  CareRuleRequest,
+  CareWeeklyMaxRequest,
+  CreateCareTaskData,
+  ListCareHistoryData,
+  ListCareTasksData,
+} from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
-import type {
-  CareContact,
-  CareCounts,
-  CareKind,
-  CareMethod,
-  CareProfile,
-  CareReason,
-  CareResult,
-  CareResultInput,
-  CareResultSaved,
-  CareRule,
-  CareRuleInput,
-  CareRuleKey,
-  CareRules,
-  CareTask,
-  CareTaskDetail,
-  CareTaskList,
-} from "./careTypes";
 
 const TOPIC = "customer.care";
 export const careKey = (...parts: unknown[]) => queryKey(TOPIC, ...parts);
+const idem = (key: string) => ({ "Idempotency-Key": key });
 
-const BASE = "/api/v1/gia/cham-soc";
-const read = <T>(path: string, query: Record<string, unknown> = {}) =>
-  unwrap(client.get<{ 200: T }>({ url: `${BASE}${path}`, query }));
-const send = <T>(path: string, key: string, body: object) =>
-  unwrap(
-    client.post<{ 200: T }>({
-      url: `${BASE}${path}`,
-      body,
-      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-    }),
-  );
-
-export interface TaskQuery {
-  kind?: CareKind;
-  /** Người làm gần nhất. */
-  by?: string;
-  q?: string;
-  limit: number;
-  cursor?: string;
-}
-export const listCareTasks = (query: TaskQuery) => read<CareTaskList>("/tasks", { ...query });
-export const countCareTasks = () => read<CareCounts>("/tasks/count");
-export const getCareTask = (id: string) => read<CareTaskDetail>(`/tasks/${id}`);
+export const listCareTasks = (query: NonNullable<ListCareTasksData["query"]>) => unwrap(api.listCareTasks({ query }));
+export const countCareTasks = () => unwrap(api.countCareTasks());
+export const getCareTask = (id: string) => unwrap(api.getCareTask({ path: { id } }));
+/** Báo "tôi đang mở việc này" cho người khác thấy; mỗi nhịp là một yêu cầu mới nên khóa mới. */
+export const touchCareTask = (id: string) =>
+  unwrap(api.touchCareTask({ path: { id }, headers: idem(crypto.randomUUID()) }));
 /** Người đã từng làm việc chăm sóc, cho ô lọc. */
-export const listCareStaff = () => read<{ items: { id: string; name: string }[] }>("/staff");
-export interface NewTask {
-  customerId: string;
-  kind: CareKind;
-  /** Hạn: ngày Việt Nam, "2026-12-29". */
-  dueDay: string;
-  note?: string;
-}
-export const createCareTask = (key: string, body: NewTask) => send<CareTask>("/tasks", key, body);
-export const recordCareResult = (key: string, body: CareResultInput) => send<CareResultSaved>("/results", key, body);
-export const editCareResult = (key: string, body: CareResultInput & { id: string }) =>
-  send<CareResultSaved>("/results/edit", key, body);
+export const listCareStaff = () => unwrap(api.listCareStaff());
+export const createCareTask = (key: string, body: CreateCareTaskData["body"]) =>
+  unwrap(api.createCareTask({ body, headers: idem(key) }));
+export const recordCareResult = (key: string, body: CareResultRequest) =>
+  unwrap(api.recordCareResult({ body, headers: idem(key) }));
+export const editCareResult = (key: string, { id, ...body }: CareResultRequest & { id: string }) =>
+  unwrap(api.editCareResult({ path: { id }, body, headers: idem(key) }));
 
-export interface HistoryQuery {
-  customerId?: string;
-  /** ID khách, như KH1024. */
-  code?: string;
-  phone?: string;
-  contact?: CareContact;
-  method?: CareMethod;
-  reasonId?: string;
-  createdFrom?: string;
-  createdTo?: string;
-  limit: number;
-  cursor?: string;
-}
-export const listCareHistory = (query: HistoryQuery) =>
-  read<{ items: CareResult[]; nextCursor?: string }>("/history", { ...query });
+export const listCareHistory = (query: NonNullable<ListCareHistoryData["query"]>) =>
+  unwrap(api.listCareHistory({ query }));
 
-export const listCareRules = () => read<CareRules>("/rules");
-export const updateCareRule = (key: string, body: CareRuleInput) => send<CareRule>("/rules", key, body);
-export const setCareWeeklyMax = (key: string, body: { weeklyMax: number }) => send<CareRules>("/weekly-max", key, body);
+export const listCareRules = () => unwrap(api.listCareRules());
+export const updateCareRule = (key: string, { rule, ...body }: CareRuleRequest & { rule: CareRuleKey }) =>
+  unwrap(api.updateCareRule({ path: { key: rule }, body, headers: idem(key) }));
+export const setCareWeeklyMax = (key: string, body: CareWeeklyMaxRequest) =>
+  unwrap(api.setCareWeeklyMax({ body, headers: idem(key) }));
 /** Ước số việc mỗi tuần theo 30 ngày qua. */
 export const previewCareRule = (key: CareRuleKey, days: number) =>
-  read<{ perWeek: number }>("/rules/preview", { key, days });
+  unwrap(api.previewCareRule({ path: { key }, query: { days } }));
 
-export const listCareReasons = () => read<{ items: CareReason[] }>("/reasons");
-export const saveCareReason = (key: string, body: Omit<CareReason, "id"> & { id?: string }) =>
-  send<CareReason>("/reasons", key, body);
-export const orderCareReasons = (key: string, body: { ids: string[] }) =>
-  send<{ items: CareReason[] }>("/reasons/order", key, body);
+export const listCareReasons = () => unwrap(api.listCareReasons());
+export const saveCareReason = (key: string, { id, ...body }: CareReasonRequest & { id?: string }) =>
+  unwrap(
+    id === undefined
+      ? api.createCareReason({ body, headers: idem(key) })
+      : api.updateCareReason({ path: { id }, body, headers: idem(key) }),
+  );
+export const orderCareReasons = (key: string, body: CareReasonOrderRequest) =>
+  unwrap(api.orderCareReasons({ body, headers: idem(key) }));
 
-export const getCareProfile = (customerId: string) => read<CareProfile>(`/customers/${customerId}`);
-export const setCareFlags = (key: string, body: { customerId: string; doNotContact: boolean; noAds: boolean }) =>
-  send<CareProfile>("/flags", key, body);
+export const getCareProfile = (id: string) => unwrap(api.getCareProfile({ path: { id } }));
+export const setCareFlags = (key: string, { customerId, ...body }: CareFlagsRequest & { customerId: string }) =>
+  unwrap(api.setCareFlags({ path: { id: customerId }, body, headers: idem(key) }));

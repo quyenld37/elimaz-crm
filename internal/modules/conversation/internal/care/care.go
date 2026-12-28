@@ -169,16 +169,15 @@ func audit(ctx context.Context, tx pgx.Tx, u identity.AuthUser, action, entity, 
 
 func text(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
 
-func timeOf(v *time.Time) (out pgtype.Timestamptz) {
-	if v != nil {
-		out = pgtype.Timestamptz{Time: *v, Valid: true}
-	}
-	return out
+func timeOf(v *time.Time) pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: *cmp.Or(v, &time.Time{}), Valid: v != nil}
 }
 
 func ptr[T any](v T, ok bool) *T {
-	if !ok {
+	switch {
+	case ok:
+		return &v
+	default:
 		return nil
 	}
-	return &v
 }

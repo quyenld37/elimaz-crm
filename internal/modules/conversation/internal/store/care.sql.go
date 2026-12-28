@@ -806,8 +806,8 @@ WITH h AS (
            CASE WHEN l.outcome IN ('closed', 'other') THEN 'reached' ELSE l.outcome END, 'call', NULL::text,
            NULL::boolean, l.callback_at, l.note, l.created_by, l.created_at, false
     FROM conversation.call_logs AS l
-    WHERE l.conversation_id IS NULL
-       OR $16::boolean
+    WHERE $16::boolean
+       OR (l.conversation_id IS NULL AND cardinality($17::uuid[]) > 0)
        OR EXISTS (SELECT 1 FROM conversation.conversations AS v
                 WHERE v.id = l.conversation_id AND v.channel_account_id = ANY ($17::uuid[]))
 )
@@ -876,7 +876,7 @@ type ListCareHistoryRow struct {
 	Editable   bool
 }
 
-// Các lần chăm sóc và các cuộc gọi ghi ở Hộp chat (own = false; chỉ Page được xem), mới nhất trước, trang theo
+// Các lần chăm sóc và các cuộc gọi ghi ở Hộp chat (own = false; chỉ Page được xem, không xem được Page nào thì không có), mới nhất trước, trang theo
 // (created_at, id) giảm dần. editable: kết quả của chính người gọi, trong ngày, và là lần gần nhất của khách.
 func (q *Queries) ListCareHistory(ctx context.Context, arg ListCareHistoryParams) ([]ListCareHistoryRow, error) {
 	rows, err := q.db.Query(ctx, listCareHistory,

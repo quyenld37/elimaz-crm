@@ -97,7 +97,7 @@ WHERE m.root_id = ANY (@roots::uuid[])
 ORDER BY m.root_id, c.last_customer_message_at DESC NULLS LAST, c.id DESC;
 
 -- name: ListCareHistory :many
--- Các lần chăm sóc và các cuộc gọi ghi ở Hộp chat (own = false; chỉ Page được xem), mới nhất trước, trang theo
+-- Các lần chăm sóc và các cuộc gọi ghi ở Hộp chat (own = false; chỉ Page được xem, không xem được Page nào thì không có), mới nhất trước, trang theo
 -- (created_at, id) giảm dần. editable: kết quả của chính người gọi, trong ngày, và là lần gần nhất của khách.
 WITH h AS (
     SELECT c.id, c.customer_id, c.task_id, c.kind, c.order_id, c.missed, c.contact, c.method, c.reason_id, c.happy,
@@ -108,8 +108,8 @@ WITH h AS (
            CASE WHEN l.outcome IN ('closed', 'other') THEN 'reached' ELSE l.outcome END, 'call', NULL::text,
            NULL::boolean, l.callback_at, l.note, l.created_by, l.created_at, false
     FROM conversation.call_logs AS l
-    WHERE l.conversation_id IS NULL
-       OR @all_pages::boolean
+    WHERE @all_pages::boolean
+       OR (l.conversation_id IS NULL AND cardinality(@pages::uuid[]) > 0)
        OR EXISTS (SELECT 1 FROM conversation.conversations AS v
                 WHERE v.id = l.conversation_id AND v.channel_account_id = ANY (@pages::uuid[]))
 )

@@ -20,7 +20,7 @@ import {
   resultInput,
   type Draft,
 } from "./careRules";
-import type { CareResult, CareResultInput, CareResultSaved, CareTask } from "./careTypes";
+import type { CareResult, CareResultRequest, CareResultSaved, CareTask } from "../../../api";
 import { useCareReasons, useCareReload } from "./useCare";
 
 const CHOICE =
@@ -52,7 +52,7 @@ export function useResult({
   const [draft, setDraft] = useState(start);
   const [tried, setTried] = useState(false);
   const [asking, setAsking] = useState(false);
-  const write = useWriteAction((key, b: CareResultInput) =>
+  const write = useWriteAction((key, b: CareResultRequest) =>
     editing === undefined ? recordCareResult(key, b) : editCareResult(key, { ...b, id: editing.id }),
   );
   const send = async () => {

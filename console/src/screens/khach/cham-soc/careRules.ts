@@ -5,11 +5,10 @@ import type {
   CareKind,
   CareMethod,
   CareReason,
-  CareResult,
-  CareResultInput,
+  CareResultRequest,
   CareRuleKey,
   CareTask,
-} from "./careTypes";
+} from "../../../api";
 
 const DAY = 86_400_000;
 const VN = 7 * 3_600_000;
@@ -148,7 +147,7 @@ export function draftErrors(d: Draft, now: number): DraftErrors {
 export function resultInput(
   d: Draft & { contact: CareContact },
   who: { taskId?: string | undefined; customerId: string },
-): CareResultInput {
+): CareResultRequest {
   const note = d.note.trim();
   return {
     ...(who.taskId === undefined ? {} : { taskId: who.taskId }),
@@ -189,10 +188,6 @@ export function afterSave(
       return "Bật Không liên hệ và đóng mọi việc của khách.";
   }
 }
-
-/** Sửa kết quả: của chính mình, trong ngày. */
-export const canEdit = (r: Pick<CareResult, "byId" | "at">, me: string, now: number) =>
-  r.byId === me && Date.parse(r.at) >= vnDay(now);
 
 export interface RuleText {
   name: string;
