@@ -161,10 +161,8 @@ func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 	if err != nil {
 		return Product{}, fmt.Errorf("sửa mẫu: %w", err)
 	}
-	if patch.CheckShelf && before.Status == StatusDraft && after.Status == StatusActive {
-		if err := requireShelfReady(ctx, q, after.SellerID, id); err != nil {
-			return Product{}, err
-		}
+	if err := patch.checkShelf(ctx, q, before, after); err != nil {
+		return Product{}, err
 	}
 	if after.Variants, err = listVariants(ctx, q, after.SellerID, id); err != nil {
 		return Product{}, err

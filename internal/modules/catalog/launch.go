@@ -105,6 +105,14 @@ func requireShelfReady(ctx context.Context, q *store.Queries, sellerID, id uuid.
 	return nil
 }
 
+// checkShelf kiểm điều kiện lên kệ khi CheckShelf bật và lần sửa đưa mẫu từ Mới sang Đang bán; ca khác không kiểm.
+func (p ProductPatch) checkShelf(ctx context.Context, q *store.Queries, before, after Product) error {
+	if !p.CheckShelf || before.Status != StatusDraft || after.Status != StatusActive {
+		return nil
+	}
+	return requireShelfReady(ctx, q, after.SellerID, after.ID)
+}
+
 func readinessFrom(r store.ReadinessPageRow) ProductReadiness {
 	reasons := r.Reasons
 	if reasons == nil {
