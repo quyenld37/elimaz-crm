@@ -51,7 +51,10 @@ type ShipInput struct {
 	Options                                  Options
 	// OptionsSet: bên gọi đã gửi options, kể cả khi mọi ô trống hay 0đ → không thay bằng mặc định của tài khoản (khớp
 	// QuoteRequest.Options khác nil).
-	OptionsSet   bool
+	OptionsSet bool
+	// FeeOnRefuse: phí thu khi khách từ chối nhân viên đã đặt ở đơn (0: tắt), thay mức chung khi dùng tùy chọn mặc định và
+	// hãng có tùy chọn này; nil: chưa đụng tới, theo mức chung.
+	FeeOnRefuse  *int64
 	TrackingCode string
 	FeeActual    *int64
 	Authorize    Authorize
@@ -308,6 +311,9 @@ func (s *Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc sto
 		var err error
 		if p.options, err = s.defaultOptions(acc.DefaultOptions, acc.CarrierKey, st); err != nil {
 			return shipPlan{}, err
+		}
+		if ad, ok := s.adapter(acc.CarrierKey); ok && in.FeeOnRefuse != nil && ad.Capabilities().FeeOnRefuse {
+			p.options.FeeOnRefuse = *in.FeeOnRefuse
 		}
 	}
 	if p.options.PartialDelivery == PartialAllow {

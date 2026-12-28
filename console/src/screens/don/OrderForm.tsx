@@ -121,7 +121,9 @@ import {
   keepParcel,
   parcelOf,
   sizeOf,
+  editedParcel,
   withRefuseFee,
+  type ParcelDraft,
   type RawParcel,
 } from "./parcelDraft";
 import { badRefuseFee, useRefuseFee } from "../../shared/refuseFee";
@@ -305,8 +307,11 @@ export function OrderForm({
   const [rawParcel, setParcel] = useState<RawParcel>(
     () => was?.parcel ?? (order === undefined ? EMPTY_PARCEL : parcelOf(order)),
   );
-  const refuseFee = useRefuseFee();
-  const parcel = withRefuseFee(rawParcel, refuseFee);
+  const { fee: refuseFee } = useRefuseFee();
+  const parcel = withRefuseFee(rawParcel, refuseFee ?? 0);
+  const changeParcel = (d: ParcelDraft) => {
+    setParcel((raw) => editedParcel(raw, parcel, d));
+  };
   // Trạng thái lưu được theo quyền: xác nhận (và mở lại đơn) cần quyền xác nhận; chờ khách, hết hàng, đưa về Mới của đơn
   // có sẵn cần quyền hủy đơn.
   const targets = targetsOf(order).filter(
@@ -569,8 +574,7 @@ export function OrderForm({
   /** Lệnh chính: đơn đã lưu, hoặc lỗi. */
   const saveMain = async (): Promise<Created | { error: unknown }> => {
     // Đã có vận đơn thì lựa chọn gửi hãng nằm ở vận đơn, không lưu nữa.
-    const shipping =
-      order?.currentShipmentId === undefined ? changedDraft(rawParcel, order?.shippingDraft, refuseFee) : null;
+    const shipping = order?.currentShipmentId === undefined ? changedDraft(rawParcel, order?.shippingDraft) : null;
     if (order === undefined) {
       const req = {
         ...buildRequest(state, target === "confirmed" ? "confirmed" : "new"),
@@ -941,7 +945,7 @@ export function OrderForm({
             {customerBlock}
             <CompactShipping
               parcel={parcel}
-              onParcel={edit(setParcel)}
+              onParcel={edit(changeParcel)}
               declare={money.totals === null ? 0 : money.totals.subtotal - money.totals.discountTotal}
               fee={shipFee}
               feeError={money.shipError}
@@ -1015,7 +1019,7 @@ export function OrderForm({
               >
                 <ParcelFields
                   value={parcel}
-                  onChange={edit(setParcel)}
+                  onChange={edit(changeParcel)}
                   declare={money.totals === null ? 0 : money.totals.subtotal - money.totals.discountTotal}
                 >
                   <ShipFeeField
@@ -1060,6 +1064,7 @@ export function OrderForm({
                     <QuoteList
                       order={order}
                       parcel={parcel}
+                      enabled={rawParcel.feeOnRefuse !== null || refuseFee !== undefined}
                       onPick={edit((pick: string) => {
                         setParcel((p) => ({ ...p, pick }));
                       })}

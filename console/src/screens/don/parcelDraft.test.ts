@@ -4,6 +4,7 @@ import {
   badWeight,
   changedDraft,
   draftOf,
+  editedParcel,
   keepParcel,
   parcelForm,
   parcelFrom,
@@ -36,7 +37,7 @@ const FULL = {
   declared: "1.000.000",
   partial: true,
   pick: "tk1|2",
-  feeOnRefuse: "0",
+  feeOnRefuse: "45.000",
   length: "40",
   width: "30",
   height: "20",
@@ -44,22 +45,26 @@ const FULL = {
 
 it("lưu ở máy chủ rồi đọc lại ra đúng các ô đã nhập, kể cả 0đ và ô bỏ trống", () => {
   const blank = { ...EMPTY_PARCEL, feeOnRefuse: "", length: "", width: "", height: "" };
-  for (const d of [FULL, EMPTY_PARCEL, blank]) expect(parcelFrom(draftOf(d))).toEqual(d);
-  expect(draftOf(blank)).toEqual({ partialDelivery: false });
+  for (const d of [FULL, RAW, EMPTY_PARCEL, blank]) expect(parcelFrom(draftOf(d))).toEqual(d);
+  expect(draftOf(blank)).toEqual({ partialDelivery: false, feeOnRefuse: 0 });
+  expect(draftOf(RAW).feeOnRefuse).toBeUndefined();
 });
 
 it("chỉ gửi lựa chọn khi khác bản đã nhớ", () => {
-  expect(changedDraft(RAW, undefined, 30_000)).toBeNull();
-  expect(changedDraft(FULL, draftOf(FULL), 30_000)).toBeNull();
-  expect(changedDraft(EMPTY_PARCEL, draftOf(FULL), 30_000)).toEqual(draftOf(EMPTY_PARCEL));
+  expect(changedDraft(RAW, undefined)).toBeNull();
+  expect(changedDraft(FULL, draftOf(FULL))).toBeNull();
+  expect(changedDraft(EMPTY_PARCEL, draftOf(FULL))).toEqual(draftOf(EMPTY_PARCEL));
 });
 
-it("phí khi từ chối: chưa đụng tới thì theo mức chung, sửa ô khác thì lưu kèm mức chung, tắt thì gửi hẳn 0", () => {
+it("phí khi từ chối: chưa đụng tới thì theo mức chung, sửa ô khác vẫn là chưa đụng tới, tắt thì gửi hẳn 0", () => {
   expect(withRefuseFee(RAW, 45_000).feeOnRefuse).toBe("45.000");
   expect(withRefuseFee(RAW, 0).feeOnRefuse).toBe("");
   expect(withRefuseFee({ ...RAW, feeOnRefuse: "" }, 45_000).feeOnRefuse).toBe("");
-  expect(changedDraft({ ...RAW, weight: "500" }, undefined, 45_000)).toMatchObject({ feeOnRefuse: 45_000 });
-  expect(changedDraft(OFF, undefined, 45_000)).toEqual(draftOf(OFF));
+  const shown = withRefuseFee(RAW, 45_000);
+  const heavier = editedParcel(RAW, shown, { ...shown, weight: "500" });
+  expect(heavier.feeOnRefuse).toBeNull();
+  expect(changedDraft(heavier, undefined)?.feeOnRefuse).toBeUndefined();
+  expect(changedDraft(editedParcel(RAW, shown, { ...shown, feeOnRefuse: "" }), undefined)?.feeOnRefuse).toBe(0);
   const o = { subtotal: 500_000, discountTotal: 0 };
   expect(toParams(parcelForm(o, OFF))?.options).toEqual({ feeOnRefuse: 0 });
   expect(toParams(parcelForm(o, EMPTY_PARCEL))?.options).toEqual({ feeOnRefuse: 30_000 });

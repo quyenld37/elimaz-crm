@@ -274,13 +274,16 @@ export function QuoteList({
   parcel,
   onPick,
   onFee,
+  enabled,
 }: {
   order: Order;
   parcel: ParcelDraft;
   onPick: (key: string) => void;
   onFee: (fee: number | null) => void;
+  /** Đã rõ mọi ô để hỏi phí. */
+  enabled: boolean;
 }) {
-  return <FeeTable b={useQuoteBoard(order, parcel, onPick)} onFee={onFee} />;
+  return <FeeTable b={useQuoteBoard(order, parcel, onPick, enabled)} onFee={onFee} />;
 }
 
 /** Bảng giá ở form Thêm đơn, đơn chưa lưu. */

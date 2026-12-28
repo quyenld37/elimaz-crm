@@ -73,7 +73,7 @@ export function ParcelFields({
   const [typing, setTyping] = useState(false);
   const refuse = typing || value.feeOnRefuse !== "";
   const badRefuse = badRefuseFee(value.feeOnRefuse);
-  const refuseFee = useRefuseFee() || REFUSE_FEE;
+  const { fee = 0 } = useRefuseFee();
   const badDeclared = value.declared.trim() !== "" && parseMoney(value.declared) === null;
   const size = (k: "length" | "width" | "height", label: string, hint: string) => (
     <InputGroupInput
@@ -170,7 +170,7 @@ export function ParcelFields({
           disabled={disabled}
           onChange={(on) => {
             setTyping(on);
-            onChange({ ...value, feeOnRefuse: on ? moneyInput(refuseFee) : "" });
+            onChange({ ...value, feeOnRefuse: on ? moneyInput(fee === 0 ? REFUSE_FEE : fee) : "" });
           }}
         >
           {refuse && (

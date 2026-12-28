@@ -22,6 +22,9 @@ export const withRefuseFee = (d: RawParcel, fee: number): ParcelDraft => ({
   ...d,
   feeOnRefuse: d.feeOnRefuse ?? (fee === 0 ? "" : moneyInput(fee)),
 });
+/** Nhân viên vừa sửa bộ đang hiện `shown` thành `next`: không đổi phí khi từ chối thì phí vẫn là chưa đụng tới. */
+export const editedParcel = (raw: RawParcel, shown: ParcelDraft, next: ParcelDraft): RawParcel =>
+  next.feeOnRefuse === shown.feeOnRefuse ? { ...next, feeOnRefuse: raw.feeOnRefuse } : next;
 /** Như Nhanh đang điền sẵn cho shop: hộp 30 x 20 x 10 cm. */
 export const EMPTY_PARCEL: RawParcel = {
   weight: "",
@@ -44,8 +47,8 @@ const cash = (name: string, text: string) => {
   const n = text.trim() === "" ? null : parseMoney(text);
   return n === null ? {} : { [name]: n };
 };
-/** Bộ lưu ở máy chủ; ô trống ↔ trường vắng. */
-export function draftOf(d: ParcelDraft): OrderShippingDraft {
+/** Bộ lưu ở máy chủ; ô trống ↔ trường vắng. Riêng phí khi từ chối: vắng là chưa đụng tới, tắt là 0. */
+export function draftOf(d: RawParcel): OrderShippingDraft {
   const [carrierAccountId = "", service = ""] = d.pick.split("|");
   return {
     ...(carrierAccountId === "" ? {} : { carrierAccountId }),
@@ -55,7 +58,7 @@ export function draftOf(d: ParcelDraft): OrderShippingDraft {
     ...whole("widthCm", d.width, 999),
     ...whole("heightCm", d.height, 999),
     ...cash("declaredValue", d.declared),
-    ...cash("feeOnRefuse", d.feeOnRefuse),
+    ...(d.feeOnRefuse === null ? {} : cash("feeOnRefuse", d.feeOnRefuse.trim() || "0")),
     partialDelivery: d.partial,
   };
 }
@@ -71,17 +74,14 @@ export function parcelFrom(s: OrderShippingDraft | undefined): RawParcel {
     width: text(s.widthCm),
     height: text(s.heightCm),
     declared: vnd(s.declaredValue),
-    feeOnRefuse: vnd(s.feeOnRefuse),
+    feeOnRefuse: s.feeOnRefuse === undefined ? null : s.feeOnRefuse === 0 ? "" : moneyInput(s.feeOnRefuse),
     partial: s.partialDelivery,
   };
 }
-const same = (d: RawParcel) => JSON.stringify([d.feeOnRefuse === null, draftOf(withRefuseFee(d, 0))]);
-/** Bộ cần gửi kèm khi lưu đơn (phí chưa đụng tới thì lưu mức chung `fee`); null: đúng như máy chủ đang nhớ. */
-export const changedDraft = (
-  d: RawParcel,
-  saved: OrderShippingDraft | undefined,
-  fee: number,
-): OrderShippingDraft | null => (same(d) === same(parcelFrom(saved)) ? null : draftOf(withRefuseFee(d, fee)));
+const same = (d: RawParcel) => JSON.stringify(draftOf(d));
+/** Bộ cần gửi kèm khi lưu đơn; null: đúng như máy chủ đang nhớ. */
+export const changedDraft = (d: RawParcel, saved: OrderShippingDraft | undefined): OrderShippingDraft | null =>
+  same(d) === same(parcelFrom(saved)) ? null : draftOf(d);
 
 type Remembered = Pick<Order, "id" | "shippingDraft">;
 const drafts = new Map<string, { d: RawParcel; base: string }>();

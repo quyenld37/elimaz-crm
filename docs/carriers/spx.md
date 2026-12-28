@@ -158,7 +158,8 @@ Lỗi có câu tiếng Việt trong `Err`, không chứa SĐT hay địa chỉ.
   5000" / "greater than 100000" (tài liệu không ghi khoảng này; có khóa thật thì kiểm lại); bật hay không thì phí ship báo
   về như nhau; 1.3 trả lại số đã đặt ở `vas_ino.collect_fee_amount` (SPX viết thiếu chữ f). Mức chung của shop:
   `Settings.FeeOnRefuse` (Cài đặt → Đơn hàng và vận chuyển), áp khi bên gửi không kèm tùy chọn (Tự gửi hãng); 0 là
-  không áp chung.
+  không áp chung. Đơn đã tự đặt hay đã tắt (`shippingDraft.feeOnRefuse`, 0 là tắt) thì theo đơn. SPX Hỏa tốc (đang tắt,
+  `SPX_INSTANT_ENABLED`) từ chối phí này: trước khi bật lại phải cho Tự gửi bỏ qua mức chung với dịch vụ `"2"`.
 - Giao một phần (`allow_partial_delivery`, chỉ VN): lõi chưa có tùy chọn "cho giao một phần" lúc tạo (`Options`
   không có trường đó; ghi nhận giao một phần của M3 là việc sau khi giao) → luôn gửi 0 (1.2 không gửi, 1.11 gửi lại
   giá trị 1.3). **Việc sau** nếu chủ shop muốn bật.

@@ -21,8 +21,11 @@ export const settingsQuery = queryOptions({
   queryFn: () => unwrap(getFulfillmentSettings()),
 });
 
-export function useRefuseFee(): number {
+/** fee vắng: chưa đọc được mức chung, đừng hỏi phí hay gửi hãng theo số đoán. */
+export function useRefuseFee(): { fee?: number; failed: boolean } {
   const { can } = usePerms();
-  const q = useQuery({ ...settingsQuery, enabled: can("fulfillment.read") });
-  return q.data?.feeOnRefuse ?? REFUSE_FEE;
+  const allowed = can("fulfillment.read");
+  const q = useQuery({ ...settingsQuery, enabled: allowed });
+  const fee = q.data?.feeOnRefuse;
+  return { ...(fee === undefined ? {} : { fee }), failed: fee === undefined && (!allowed || q.isError) };
 }
