@@ -107,7 +107,7 @@ Plan: `khuyen-mai-man-hinh.md`, `khuyen-mai-may-chu.md`.
 | KM-4 | Chiến dịch: nơi áp, danh mục con, báo trùng | Opus | ⬜ Chưa |  |  |
 | KM-5 | Giá chiến dịch ở đơn nhân viên lên | Opus | ⬜ Chưa |  |  |
 | Màn 6 | Chiến dịch giảm giá | Sonnet | ⬜ Chưa |  |  |
-| KM-6 | Mã sinh nhật dùng ở đơn nhân viên | Sonnet | ⬜ Chưa |  |  |
+| KM-6 | Mã sinh nhật dùng ở đơn nhân viên | Sonnet | ✅ Xong | 28/12 | Pull request mang dòng này; `TestBirthdayCoupon_StaffOrder`, `TestBirthdayCoupon_WebStillWorks` |
 | Màn 8 | Quà sinh nhật | Sonnet | ⬜ Chưa |  |  |
 | Màn 7 | Flash sale | Sonnet | ⬜ Chưa |  |  |
 | Nghiệm thu đợt 28/12 | Ba màn trên máy chủ thật và web mới | Opus | ⬜ Chưa |  |  |

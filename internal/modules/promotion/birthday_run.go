@@ -39,7 +39,6 @@ const (
 	birthdayLastHour  = 21
 	vnOffset          = 7 * 3600
 	secondsPerDay     = 86400
-	birthdayChannel   = "web"
 )
 
 // civil là một ngày theo lịch Việt Nam, đếm từ 1970-01-01.
@@ -361,7 +360,7 @@ func (w Writer) giveBirthdayGroup(ctx context.Context, tx pgx.Tx, runID uuid.UUI
 		Name: name, Purpose: PurposeBirthday, Quantity: len(list), BoundPhones: phones,
 		Template: CouponTemplate{
 			Name: "Quà sinh nhật", DiscountKind: KindFixed, Value: s.Amount, MinSubtotal: s.MinOrder,
-			Channels: []string{birthdayChannel}, ValidFrom: today.start(), ValidTo: validTo,
+			ValidFrom: today.start(), ValidTo: validTo, // không giới hạn kênh: mã gắn SĐT, dùng ở web và đơn nhân viên
 		},
 	}, a)
 	if err != nil {
