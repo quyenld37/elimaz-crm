@@ -76,14 +76,15 @@ Bản `401e338f6`, tài khoản chủ, Chrome 1512, 768 và 606 (Chrome không t
 | Form thêm đơn tìm sản phẩm trạng thái Mới (không lưu đơn) | Đạt |
 | Màn 768 và 606 | Đạt: không tràn ngang |
 
-Lỗi trên sửa ở [PR 224](https://github.com/quyenld37/elimaz-crm/pull/224), test trong `useSaveProduct.test.ts`; **chưa lên
-máy chủ, chưa thử lại trên CRM thật**.
+Lỗi trên sửa ở [PR 224](https://github.com/quyenld37/elimaz-crm/pull/224), test trong `useSaveProduct.test.ts`. Lên máy
+chủ 28/12 cùng bản `cec48dc58`, thử lại trên CRM thật: **đạt**. Đổi giá mọi sản phẩm con, thêm một ảnh, đổi thứ tự ảnh
+rồi Lưu một lần: giá, ba ảnh và ảnh bìa đều đúng, không còn báo nhầm.
 
 Quyền nhân viên mới kiểm bằng test: màn hình `quyen.test.tsx` (9 test xanh ngày 28/12); máy chủ có
 `TestCatalogAPI_CostHidden`, `TestCatalogAPI_UpdateVariant_KeepsCostWithoutPermission`,
 `TestCatalogAPI_CreateWithCostNeedsPermission`, `TestProducts_SortCostNeedsPermission` (chạy trên CI).
 
-Đã dọn: xóa `TEST-2712` và hai danh mục. Màu "Test rêu đậm 2812" còn lại, xóa là mất hẳn nên chờ chủ shop.
+Đã dọn: xóa `TEST-2712`, hai danh mục và màu thử.
 
 ## Chưa kiểm
 
