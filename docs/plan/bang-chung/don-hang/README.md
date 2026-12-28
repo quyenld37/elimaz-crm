@@ -150,9 +150,24 @@ Bấm trên `crm.elimaz.com.vn`, tài khoản chủ, Chrome, cỡ 1512, SPX bả
 | Hủy, mở lại, xóa, Lịch sử sửa xóa | Đạt |
 | Hỏi giá mỗi tỉnh một xã (0,5 kg), sau khi đồng bộ địa giới | 31/34 tỉnh có giá: 30.000đ hoặc 50.000đ |
 
-Còn lại:
+Quảng Ninh, Bắc Ninh, Đồng Nai lúc đầu bị SPX từ chối vì SPX còn dùng tên "Tỉnh …". Sửa tệp địa chỉ (PR 237) rồi đồng bộ
+lại: cả 15 xã đã thử có giá, đủ 34/34 tỉnh. Hai xã bị từ chối ở lần hỏi đầu, hỏi lại 3 lần đều được, chưa rõ nguyên nhân.
 
-- **SPX từ chối cả ba tỉnh Quảng Ninh, Bắc Ninh, Đồng Nai** (15/15 xã đã thử). Nghi SPX còn dùng tên "Tỉnh …", chưa chứng minh.
-- Sửa sau lượt này, chưa lên máy chủ: dòng lỗi ở bảng giá ghi tên hãng; hãng không cho số ngày thì để trống, không ghi
-  "0 ngày". Test: `QuoteTable.test.tsx`.
-- Chưa kiểm: gửi đơn sang SPX, mã chia trên phiếu, bấm In thật ở lượt này, khung 375 ở lượt này.
+# Nghiệm thu lượt 3: gửi đơn sang SPX bản thử (28/12/2026, chủ shop OK)
+
+Đơn giả DH84814407, máy chủ `test-stable.spx.vn`.
+
+| Việc | Kết quả |
+|---|---|
+| Hộp xem lại trước khi gửi | Đạt: đúng khách, dịch vụ, cước 50.000đ, thu 230.000đ |
+| Gửi SPX | Đạt: một lần, có mã SPXVN06859065136C, đơn sang Chờ thu gom |
+| Mã chia | Đạt: 104125, mã trả hàng "Test RR pickup"; SPX bản thử không trả mã vùng nên ô đó trống |
+| Xem trước phiếu A5, 80mm, nhãn | Đạt: mã vạch, mã chia (A5, nhãn), QR (A5) |
+| Báo hãng hủy | Đạt: SPX đồng ý, vận đơn hủy, đơn sang HVC hủy, hàng giữ cho đơn đã nhả |
+| Lịch trình | Đạt: đủ các bước |
+
+Sửa sau lượt này, chưa lên máy chủ: dòng lỗi ở bảng giá ghi tên hãng, không hiện "0 ngày" (PR 236); vận đơn hiện "SPX thử · 1",
+nay hiện tên dịch vụ. Test: `QuoteTable.test.tsx`, `quoteRules.test.ts`.
+
+Chưa kiểm: tài khoản SPX chạy thật, shipper quét mã trên phiếu in ra giấy, hành trình giao hàng do SPX gửi về, khung 375.
+Ở lại trên máy chủ: đơn DH84814407 và vận đơn của nó, đều đã hủy.

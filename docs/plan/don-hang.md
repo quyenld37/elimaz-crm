@@ -37,7 +37,7 @@ Phần A, dữ liệu giả:
 
 Phần B:
 
-- [ ] 9. (28/12: đã nối, đã chạy thử trên máy chủ thật; còn gửi một đơn sang SPX) Nối API thật: các mục ở "Việc 9", chạy thử với máy chủ thật, commit
+- [x] 9. ✅ (28/12, chạy thử trên máy chủ thật, gửi và hủy đơn với SPX bản thử) Nối API thật: các mục ở "Việc 9", chạy thử với máy chủ thật, commit
 
 Việc chưa xong, gom đủ một chỗ: mục "Còn lại" ở cuối tệp.
 
