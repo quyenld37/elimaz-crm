@@ -111,6 +111,26 @@ type AffiliateAffiliatePayoutProfile struct {
 	UpdatedAt        time.Time
 	Version          int64
 	ApproveNote      string
+	EnteredBy        *uuid.UUID
+}
+
+type AffiliateChangeRequest struct {
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	Kind               string
+	Status             string
+	AffiliateID        uuid.UUID
+	OrderID            *uuid.UUID
+	CurrentAffiliateID *uuid.UUID
+	AttributionVersion pgtype.Int8
+	Amount             pgtype.Int8
+	Reason             string
+	RequestedBy        uuid.UUID
+	RequestedAt        time.Time
+	DecidedBy          *uuid.UUID
+	DecidedAt          *time.Time
+	DecisionNote       string
+	Version            int64
 }
 
 type AffiliateCommission struct {

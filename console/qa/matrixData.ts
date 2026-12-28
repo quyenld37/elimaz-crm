@@ -4538,6 +4538,16 @@ export const SEED_ROWS: readonly SeedRow[] = [
     defaultFor: ["store_manager", "director"],
   },
   {
+    id: "crm/cong-tac-vien/cong-tac-vien/duyet-gan-doi-cong-tac-vien-cho-tinh-don-tam-giu",
+    parentId: "crm/cong-tac-vien/cong-tac-vien",
+    level: 3,
+    name: "Duyệt gắn, đổi cộng tác viên, cho tính đơn tạm giữ",
+    state: "ready",
+    key: "affiliate.attribution.release",
+    with: ["affiliate.read"],
+    defaultFor: [],
+  },
+  {
     id: "crm/cong-tac-vien/cong-tac-vien/soan-quy-tac-hoa-hong",
     parentId: "crm/cong-tac-vien/cong-tac-vien",
     level: 3,

@@ -21,7 +21,9 @@ func orderReadersOfAnyType() map[string]string {
 	return map[string]string{
 		"queries/affiliate/ledger.sql":                                       byAffil,
 		"queries/affiliate/orders.sql":                                       byAffil,
+		"queries/affiliate/payouts.sql#PayoutReviewOrders":                   byAffil,
 		"queries/affiliate/report.sql#ReconcileFindings":                     byAffil,
+		"queries/affiliate/requests.sql":                                     "đề nghị đổi CTV chỉ tạo được cho đơn web hay đơn đổi, không cho đơn trả",
 		"queries/cash/lists.sql":                                             byShipment,
 		"queries/cash/refunds.sql":                                           byRefund,
 		"queries/cash/seller_scope.sql":                                      byRefund,

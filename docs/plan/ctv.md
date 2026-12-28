@@ -42,20 +42,20 @@ Tỷ lệ trên bản nháp cũ là 3%, 4%, 5%; nay đổi thành 10% để bằ
 
 Phần A, dữ liệu giả:
 
-- [ ] 1. Danh sách CTV, thêm CTV
-- [ ] 2. Hồ sơ CTV: xác thực, duyệt, đổi mã, tạm dừng
-- [ ] 3. Thông tin nhận tiền
-- [ ] 4. Sổ hoa hồng và mục Cần xem
-- [ ] 5. Kỳ chi
-- [ ] 6. Cài đặt CTV: chương trình, quy tắc, thuế, điều khoản, đối soát sổ
+- [x] 1. Danh sách CTV, thêm CTV
+- [x] 2. Hồ sơ CTV: xác thực, duyệt, đổi mã, tạm dừng
+- [x] 3. Thông tin nhận tiền
+- [x] 4. Sổ hoa hồng và mục Cần xem
+- [x] 5. Kỳ chi
+- [x] 6. Cài đặt CTV: chương trình, quy tắc, thuế, điều khoản, đối soát sổ
 - [ ] 7. Báo cáo CTV (khóa, để sau: phần phụ, chủ shop 23/12)
-- [ ] 8. Tự kiểm trọn luồng ở 1512 và 375 → gửi chủ shop chốt
+- [ ] 8. Tự kiểm trọn luồng ở 1512 và 375 (xong 27/12) → chờ chủ shop chốt giao diện
 
 Phần B:
 
-- [ ] 9. Nối API thật, chạy một kỳ thử
-- [ ] 10. Test máy chủ cho 6 đường tiền hoa hồng chưa có test (không phải màn hình; làm trước khi chạy kỳ thử)
-- [ ] 11. Chống gian lận: 5 luật (làm trước việc 9)
+- [x] 9. Nối API thật, chạy một kỳ thử
+- [x] 10. Test máy chủ cho 6 đường tiền hoa hồng chưa có test (không phải màn hình; làm trước khi chạy kỳ thử)
+- [x] 11. Chống gian lận: 5 luật (làm trước việc 9)
 
 **Khóa, để sau:** Báo cáo CTV (việc 7); chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
 
@@ -213,7 +213,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 
 **Khóa gì:** chuyển khoản tự động; chứng từ khấu trừ thuế; tệp 05/KK-TNCN.
 
-**Khi lỗi:** có hàng hoàn phát sinh sau khi lập → không cho duyệt, nhắc Làm mới. Sổ lệch → mọi nút chi khóa, link sang đối soát. Chưa xác nhận thuế → kỳ thật không duyệt được. Kỳ đã có khoản đã trả → không hủy được.
+**Khi lỗi:** có hàng hoàn phát sinh sau khi lập → không cho duyệt, nhắc Làm mới. Sổ lệch → mọi nút chi khóa, link sang đối soát. Chưa xác nhận thuế → kỳ thật không duyệt được. Kỳ đã có khoản đã trả → không hủy được. CTV bị tạm dừng hay đóng sau khi lập kỳ → không duyệt, không xuất bảng chuyển khoản: kỳ đang lập thì Làm mới, kỳ đã duyệt thì ghi Chuyển lỗi cho khoản đó; vẫn ghi được Đã trả vì tiền có thể đã chuyển.
 
 **API và cách kiểm:** `listAffiliatePayoutRuns`, `createAffiliatePayoutRun`, `refreshAffiliatePayoutRun`, `approveAffiliatePayoutRun`, `exportAffiliatePayoutRun`, `recordAffiliatePayoutPaid`, `markAffiliatePayoutFailed`, `cancelAffiliatePayoutRun`, `completeAffiliatePayoutTrial` đã có. Tệp xuất chứa số tài khoản: chỉ người có quyền, mỗi lần tải ghi nhật ký. Kiểm: một người vừa lập vừa duyệt bị chặn; bấm Ghi đã trả hai lần chỉ ghi một; 0, 1, 40 khoản.
 

@@ -21,6 +21,7 @@ import {
   formatDateTime,
 } from "../../shared/khung";
 import { hoursSilent, isClosed, returnMessageText, statusText, syncErrorText } from "../shipping/shipmentRules";
+import { serviceName } from "../shipping/quoteRules";
 import { failToast } from "./orderActions";
 import { afterShipmentWrite, shipmentKey, useCurrentShipment } from "../shipping/useShipment";
 
@@ -62,7 +63,9 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
           <div className="min-w-0">
             <div className="text-base font-semibold break-all tabular-nums">{code}</div>
             <div className="text-xs text-muted-foreground">
-              {[s.accountName ?? s.carrierKey, s.service].filter((x) => x !== undefined && x !== "").join(" · ")}
+              {[s.accountName ?? s.carrierKey, serviceName(s.carrierKey, s.service)]
+                .filter((x) => x !== undefined && x !== "")
+                .join(" · ")}
             </div>
           </div>
           {!closed && o.readOnly !== true && (

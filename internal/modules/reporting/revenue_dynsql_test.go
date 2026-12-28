@@ -93,7 +93,7 @@ func (e setEnv) one(t *testing.T, sku string, qty int, price, discount int64, hi
 }
 
 // Số viết tay của plan: A giao 2 × 300.000 giảm 60.000, giá vốn 150.000; B giao 1 × 200.000, giá vốn 80.000; khách trả 1 món
-// của A, phí trả hàng 20.000. Lợi nhuận 470.000 − 230.000 + 20.000 = 260.000.
+// của A, phí trả hàng 20.000. Lợi nhuận 470.000 − 230.000 + 20.000 = 260.000. Đơn đặt đã trừ giảm giá: 540.000 + 200.000.
 func TestRevenue_Worked(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
@@ -105,12 +105,12 @@ func TestRevenue_Worked(t *testing.T) {
 	e.issue(t, a, issue{pos: 1, qty: 2, cost: new(int64(150_000))})
 	e.issue(t, b, issue{pos: 1, qty: 1, cost: new(int64(80_000))})
 	e.wantRevenue(t, "số viết tay", e.all, byDay(t, "2026-11-17", "2026-11-18"),
-		"2026-11-18: đặt -300000, giao -300000, giảm -30000, thu -270000, vốn -150000, lãi -100000, thiếu 0, phí 20000",
-		"2026-11-17: đặt 800000, giao 800000, giảm 60000, thu 740000, vốn 380000, lãi 360000, thiếu 0",
-		"total: đặt 500000, giao 500000, giảm 30000, thu 470000, vốn 230000, lãi 260000, thiếu 0, phí 20000")
+		"2026-11-18: đặt -270000, giao -300000, giảm -30000, thu -270000, vốn -150000, lãi -100000, thiếu 0, phí 20000",
+		"2026-11-17: đặt 740000, giao 800000, giảm 60000, thu 740000, vốn 380000, lãi 360000, thiếu 0",
+		"total: đặt 470000, giao 500000, giảm 30000, thu 470000, vốn 230000, lãi 260000, thiếu 0, phí 20000")
 }
 
-// Đơn đặt: đủ mọi trạng thái còn sống, kể cả chờ hàng; không đơn hủy, đang hoàn, đã hoàn, đã xóa; đơn chưa giao không có số
+// Đơn đặt (đã trừ giảm giá): đủ mọi trạng thái còn sống, kể cả chờ hàng; không đơn thất bại, hủy, đang hoàn, đã hoàn, đã xóa; đơn chưa giao không có số
 // ở cột nào khác.
 func TestRevenue_Placed(t *testing.T) {
 	t.Parallel()
@@ -129,13 +129,38 @@ func TestRevenue_Placed(t *testing.T) {
 		History:   stepsAt(at, "new", "confirmed"),
 		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "returning", CreatedAt: at}},
 	})
+	e.seed.Order(reportseed.OrderSpec{
+		Items:     []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo", "THATBAI"), Qty: 1, Price: 100_000_000}},
+		History:   stepsAt(at, "new", "confirmed"),
+		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "delivery_failed", CreatedAt: at}},
+	})
 	// Chỉ đơn hủy mới xóa được. Đơn này có phần đã giao, nên chỉ điều kiện deleted_at loại được nó khỏi cột giao.
 	gone := e.one(t, "XOA", 2, 10_000_000, 0, stepsAt(at, "new", "confirmed", "delivered", "confirmed", "cancelled"))
 	e.issue(t, gone, issue{pos: 1, partQty: 1})
 	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET deleted_at = now() WHERE id = $1", gone)
 	e.wantRevenue(t, "đơn đặt", e.all, byDay(t, "2026-11-17", "2026-11-17"),
-		"2026-11-17: đặt 111, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
-		"total: đặt 111, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0")
+		"2026-11-17: đặt 61, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
+		"total: đặt 61, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0")
+}
+
+// Đơn đặt trừ hàng trả theo ngày tạo phiếu, kể cả khi kho chưa nhận; Đơn thành công theo ngày kho nhận (đối số trên Nhanh 28/12/2026).
+func TestRevenue_PlacedReturnDay(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	late := received(novAt(20, 9, 0, 0), 1, 90_000)
+	late.CreatedAt = novAt(18, 9, 0, 0)
+	open := received(novAt(19, 9, 0, 0), 1, 90_000)
+	open.Status, open.ReceivedAt = "requested", nil
+	e.one(t, "A", 3, 100_000, 30_000, stepsAt(novAt(17, 9, 0, 0), "new", "confirmed", "delivered"), late, open)
+	e.wantRevenue(t, "ngày tạo phiếu", e.all, byDay(t, "2026-11-17", "2026-11-20"),
+		"2026-11-20: đặt 0, giao -100000, giảm -10000, thu -90000, vốn 0, lãi 0, thiếu 1",
+		"2026-11-19: đặt -90000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
+		"2026-11-18: đặt -90000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
+		"2026-11-17: đặt 270000, giao 300000, giảm 30000, thu 270000, vốn 0, lãi 0, thiếu 1",
+		"total: đặt 90000, giao 200000, giảm 20000, thu 180000, vốn 0, lãi 0, thiếu 2")
+	e.wantRevenue(t, "theo tháng", e.all, byMonth(t, "2026-11-01", "2026-11-30"),
+		"2026-11: đặt 90000, giao 200000, giảm 20000, thu 180000, vốn 0, lãi 0, thiếu 2",
+		"total: đặt 90000, giao 200000, giảm 20000, thu 180000, vốn 0, lãi 0, thiếu 2")
 }
 
 // Giao tháng 11, khách trả tháng 12: phần trừ nằm ở tháng 12, số tháng 11 không đổi.
@@ -160,11 +185,11 @@ func TestRevenue_PartialDelivery(t *testing.T) {
 		undelivered(at.Add(time.Hour), 1), received(novAt(18, 9, 0, 0), 1, 96_666), received(novAt(19, 9, 0, 0), 1, 96_668))
 	e.issue(t, o, issue{pos: 1, partQty: 2, partCost: new(int64(40_000))})
 	e.wantRevenue(t, "giao một phần", e.all, byDay(t, "2026-11-17", "2026-11-17"),
-		"2026-11-17: đặt 300000, giao 200000, giảm 6666, thu 193334, vốn 80000, lãi 113334, thiếu 0",
-		"total: đặt 300000, giao 200000, giảm 6666, thu 193334, vốn 80000, lãi 113334, thiếu 0")
+		"2026-11-17: đặt 290000, giao 200000, giảm 6666, thu 193334, vốn 80000, lãi 113334, thiếu 0",
+		"total: đặt 290000, giao 200000, giảm 6666, thu 193334, vốn 80000, lãi 113334, thiếu 0")
 	e.wantRevenue(t, "trả hết", e.all, byMonth(t, "2026-11-01", "2026-11-30"),
-		"2026-11: đặt 100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
-		"total: đặt 100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0")
+		"2026-11: đặt 96666, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
+		"total: đặt 96666, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0")
 }
 
 // Khách trả 2 trong 3 món nhưng kho chỉ nhận 1 (thiếu 1): chỉ trừ món kho nhận, hoàn floor(290.000 × 1 / 3) = 96.666; trả nốt
@@ -177,7 +202,7 @@ func TestRevenue_MissingItem(t *testing.T) {
 	o := e.one(t, "A", 3, 100_000, 10_000, stepsAt(novAt(17, 9, 0, 0), "new", "confirmed", "delivered"),
 		short, received(novAt(19, 9, 0, 0), 1, 96_667))
 	e.issue(t, o, issue{pos: 1, qty: 3, cost: new(int64(40_000))})
-	const left = "đặt 100000, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0"
+	const left = "đặt 96667, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0"
 	e.wantRevenue(t, "kho nhận thiếu", e.all, byMonth(t, "2026-11-01", "2026-11-30"), "2026-11: "+left, "total: "+left)
 }
 
@@ -274,7 +299,7 @@ func TestRevenue_MissingCost(t *testing.T) {
 		"total: đặt 202460, giao 202460, giảm 0, thu 202460, vốn 0, lãi 0, thiếu 0")
 }
 
-// Đơn đã giao rồi bị hãng đảo (đang hoàn, chưa giao lại; đã hoàn) không phải dòng bán, phiếu trả của nó cũng không trừ; riêng
+// Đơn đã giao rồi bị hãng đảo (đang hoàn, chưa giao lại; đã hoàn) không phải dòng bán, phiếu trả của nó cũng không trừ (chỉ trừ ở Đơn đặt, như Nhanh); riêng
 // phần khách đã nhận của lần giao một phần vẫn tính.
 func TestRevenue_Reversed(t *testing.T) {
 	t.Parallel()
@@ -283,13 +308,15 @@ func TestRevenue_Reversed(t *testing.T) {
 	e.one(t, "DAO", 1, 100_000, 0, stepsAt(at, "new", "confirmed", "delivered", "confirmed"), received(novAt(17, 12, 0, 0), 1, 100_000))
 	e.one(t, "HOAN", 1, 100_000, 0, stepsAt(at, "new", "confirmed", "delivered", "confirmed", "returned"))
 	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET created_at = created_at - interval '30 days'")
-	e.wantRevenue(t, "đã đảo", e.all, byDay(t, "2026-11-17", "2026-11-17"), zeroTotal)
+	e.wantRevenue(t, "đã đảo", e.all, byDay(t, "2026-11-17", "2026-11-17"),
+		"2026-11-17: đặt -100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
+		"total: đặt -100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0")
 
 	part := e.one(t, "PHAN", 3, 100_000, 10_000, stepsAt(at, "new", "confirmed", "delivered", "confirmed", "returned"))
 	e.issue(t, part, issue{pos: 1, partQty: 1, partCost: new(int64(40_000))})
 	e.wantRevenue(t, "đảo, còn phần đã giao", e.all, byDay(t, "2026-11-17", "2026-11-17"),
-		"2026-11-17: đặt 0, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0",
-		"total: đặt 0, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0")
+		"2026-11-17: đặt -100000, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0",
+		"total: đặt -100000, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0")
 }
 
 // Giao tháng 11, bị đảo, giao lại tháng 12: chỉ ở tháng 12, đúng một lần, kể cả khi hai mốc giao cùng một giờ.
@@ -332,7 +359,7 @@ func TestRevenue_Empty(t *testing.T) {
 	e.wantRevenue(t, "rỗng theo tháng", e.all, byMonth(t, "2026-11-01", "2026-12-31"), zeroTotal)
 }
 
-// Phiếu khách trả hay phiếu đổi chưa nhận, đã hủy, và món thiếu không trừ; đơn trả không phải dòng bán.
+// Phiếu khách trả hay phiếu đổi chưa nhận chỉ trừ ở Đơn đặt; đã hủy, và món thiếu không trừ; đơn trả không phải dòng bán.
 func TestRevenue_NotCounted(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
@@ -344,7 +371,7 @@ func TestRevenue_NotCounted(t *testing.T) {
 	done := stepsAt(at, "new", "confirmed", "delivered")
 	e.one(t, "BAN", 4, 10, 0, done, waiting, cancelled, missing, swap)
 	e.setType(t, e.one(t, "TRA", 1, 1_000, 0, done), "customer_return")
-	const row = "đặt 40, giao 40, giảm 0, thu 40, vốn 0, lãi 0, thiếu 1"
+	const row = "đặt 20, giao 40, giảm 0, thu 40, vốn 0, lãi 0, thiếu 1"
 	e.wantRevenue(t, "không tính", e.all, byDay(t, "2026-11-17", "2026-11-17"), "2026-11-17: "+row, "total: "+row)
 }
 
@@ -374,9 +401,9 @@ func TestRevenue_Exchange(t *testing.T) {
 	e.wantRevenue(t, "đổi hàng", e.all, byDay(t, "2026-11-16", "2026-11-20"),
 		"2026-11-20: đặt -500000, giao -500000, giảm 0, thu -500000, vốn -180000, lãi -320000, thiếu 0",
 		"2026-11-19: đặt 0, giao 500000, giảm 0, thu 500000, vốn 180000, lãi 320000, thiếu 0",
-		"2026-11-18: đặt -300000, giao -300000, giảm -10000, thu -290000, vốn -100000, lãi -190000, thiếu 0",
-		"2026-11-17: đặt 200000, giao -300000, giảm -10000, thu -290000, vốn -100000, lãi -190000, thiếu 0",
-		"2026-11-16: đặt 600000, giao 600000, giảm 20000, thu 580000, vốn 200000, lãi 380000, thiếu 0",
+		"2026-11-18: đặt -290000, giao -300000, giảm -10000, thu -290000, vốn -100000, lãi -190000, thiếu 0",
+		"2026-11-17: đặt 210000, giao -300000, giảm -10000, thu -290000, vốn -100000, lãi -190000, thiếu 0",
+		"2026-11-16: đặt 580000, giao 600000, giảm 20000, thu 580000, vốn 200000, lãi 380000, thiếu 0",
 		zeroTotal)
 }
 
@@ -423,7 +450,7 @@ func TestRevenue_Scope(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if r.Total.Revenue != c.want || r.Total.Discount != -c.want || r.Total.Delivered != 0 || r.Total.Placed != 0 {
+		if r.Total.Revenue != c.want || r.Total.Discount != -c.want || r.Total.Delivered != 0 || r.Total.Placed != c.want {
 			t.Errorf("%s: %s, mong doanh thu %d", c.name, r.Total.text(), c.want)
 		}
 	}

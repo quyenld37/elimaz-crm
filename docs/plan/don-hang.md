@@ -37,7 +37,7 @@ Phần A, dữ liệu giả:
 
 Phần B:
 
-- [ ] 9. Nối API thật: các mục ở "Việc 9", chạy thử với máy chủ thật, commit
+- [x] 9. ✅ (28/12, chạy thử trên máy chủ thật, gửi và hủy đơn với SPX bản thử) Nối API thật: các mục ở "Việc 9", chạy thử với máy chủ thật, commit
 
 Việc chưa xong, gom đủ một chỗ: mục "Còn lại" ở cuối tệp.
 
@@ -130,6 +130,8 @@ dài, giảm giá, chưa có địa chỉ, 0 đơn, hơn 1 trang.
 **Xóa và Tạo phiếu trả hàng: làm, giống Nhanh** (chủ shop 24/12, sau khi thử lại trên Nhanh bằng đơn test). **Xóa** có ở đúng các trạng thái menu của Nhanh có: đơn chưa gửi hãng và đơn hủy không còn mã vận đơn; chỉ người có quyền "Xóa đơn đặt hàng" mới thấy (bảng quyền của Nhanh: chỉ Giám đốc). **Tạo phiếu trả hàng** bấm được ở mọi trạng thái, không còn khóa ở đơn chưa Thành công. Chi tiết ở việc 7d và 7e.
 
 **Đơn chưa có địa chỉ** (chủ shop 23/12 tối, cùng luật ở `khach-hang.md`, việc 3): lúc mở đơn hoặc bấm Xác nhận, đơn chưa có địa chỉ thì lấy địa chỉ mặc định của khách điền vào; khách cũng chưa có địa chỉ thì Xác nhận và Gửi sang hãng báo "Đơn thiếu địa chỉ" và mở form sửa ngay ô địa chỉ. Đơn đã có địa chỉ thì giữ nguyên, sửa địa chỉ khách không đổi đơn. Đơn đến từ website, hộp chat thì lưu đơn Mới không bắt địa chỉ; **riêng form Thêm đơn của nhân viên thì bắt nhập địa chỉ, như Nhanh** (thử trên Nhanh 24/12: thiếu địa chỉ thì form báo "Bạn chưa nhập địa chỉ khách hàng" và không lưu, kể cả đơn Mới tự vận chuyển); khách gửi địa chỉ sau thì nhân viên thêm vào hồ sơ khách (module Khách hàng), mở lại đơn là đơn có địa chỉ. **Đã kiểm máy chủ 24/12:** cho tạo đơn Mới chưa có địa chỉ (chỉ bắt địa chỉ khi tạo thẳng đơn Đã xác nhận); bấm Xác nhận đơn thiếu địa chỉ thì từ chối với lỗi địa chỉ chưa đủ (`ErrAddressIncomplete`, `internal/modules/order/confirm.go`). Còn thiếu: tự lấy địa chỉ mặc định của khách (việc 9).
+
+**Lưu địa chỉ vào hồ sơ khách** (chủ shop 28/12): lên đơn có đủ tỉnh, xã mà hồ sơ khách (cả nhóm đã gộp) chưa có địa chỉ nào thì địa chỉ giao của đơn thành địa chỉ mặc định của khách, lần sau chọn khách là có sẵn. Hồ sơ đã có địa chỉ thì không đổi. Đơn website không lưu, vì khách tự khai SĐT. Sửa địa chỉ của đơn đã lên không đổi hồ sơ khách.
 
 **Copy đơn hàng: làm, ở mọi trạng thái** (mở khóa tối 23/12). Shop dùng nhiều: trong 50 phiếu xuất kho mới nhất ngày 23/12 có hơn 10 phiếu ghi "Copy từ đơn hàng …", và tháng 12 có 72 đơn thuộc hai nguồn "lên_lại_đơn". Bấm thì mở form Thêm đơn điền sẵn khách, sản phẩm, giá, chiết khấu của đơn gốc; ghi chú CSKH tự có dòng "Copy từ đơn hàng <ID>" như Nhanh; lưu thành đơn mới, đơn gốc không đổi.
 

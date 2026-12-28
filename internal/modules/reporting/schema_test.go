@@ -300,6 +300,7 @@ func TestReportingSchema_Indexes(t *testing.T) {
 		"ord.order_status_history_report":   "(tenant_id, to_status, occurred_at)",
 		"inventory.stock_ledger_created":    "(tenant_id, created_at)",
 		"ord.returns_received":              "(tenant_id, received_at)",
+		"ord.returns_created":               "(tenant_id, created_at)",
 		"fulfillment.shipments_created":     "(tenant_id, created_at)",
 		"catalog.variants_sku_prefix":       "(tenant_id, seller_id, sku text_pattern_ops)",
 		"reporting.report_runs_requester":   "(tenant_id, requested_by, created_at DESC, id DESC)",

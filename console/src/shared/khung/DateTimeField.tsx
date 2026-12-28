@@ -8,6 +8,53 @@ const steps = (n: number, by: number) => Array.from({ length: n / by }, (_, i) =
 const HOURS = steps(24, 1);
 const MINUTES = steps(60, 5);
 
+/** Ô Giờ, ô Phút. Phút đang lưu không chia hết cho 5 (23:59) vẫn có trong danh sách. */
+export function TimeSelects({
+  label,
+  hour,
+  minute,
+  disabled = false,
+  invalid = false,
+  onChange,
+}: {
+  label: string;
+  hour: string;
+  minute: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  onChange: (hour: string, minute: string) => void;
+}) {
+  const part = (name: string, value: string, options: readonly string[], pick: (x: string) => void) => (
+    <Select value={value} disabled={disabled} onValueChange={pick}>
+      <SelectTrigger
+        aria-label={`${label}: ${name.toLowerCase()}`}
+        aria-invalid={invalid}
+        className="w-20 data-[size=default]:h-9 max-md:data-[size=default]:h-11"
+      >
+        <SelectValue placeholder={name} />
+      </SelectTrigger>
+      <SelectContent className="max-h-64">
+        {options.map((o) => (
+          <SelectItem key={o} value={o} className="tabular-nums max-md:py-2.5">
+            {o}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  return (
+    <>
+      {part("Giờ", hour, HOURS, (h) => {
+        onChange(h, minute);
+      })}
+      <span aria-hidden>:</span>
+      {part("Phút", minute, MINUTES.includes(minute) ? MINUTES : [...MINUTES, minute].sort(), (m) => {
+        onChange(hour, m);
+      })}
+    </>
+  );
+}
+
 export function DateTimeField({
   id,
   label,
@@ -32,24 +79,6 @@ export function DateTimeField({
     setV(next);
     onChange(next.day === "" || next.hour === "" ? "" : `${next.day}T${next.hour}:${next.minute}`);
   };
-  const part = (name: string, value: string, options: readonly string[], pick: (x: string) => void) => (
-    <Select value={value} disabled={disabled} onValueChange={pick}>
-      <SelectTrigger
-        aria-label={`${label}: ${name.toLowerCase()}`}
-        aria-invalid={invalid}
-        className="w-20 data-[size=default]:h-9 max-md:data-[size=default]:h-11"
-      >
-        <SelectValue placeholder={name} />
-      </SelectTrigger>
-      <SelectContent className="max-h-64">
-        {options.map((o) => (
-          <SelectItem key={o} value={o} className="tabular-nums max-md:py-2.5">
-            {o}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
   return (
     <div className="flex items-center gap-2">
       <DateField
@@ -65,13 +94,16 @@ export function DateTimeField({
           set({ day });
         }}
       />
-      {part("Giờ", v.hour, HOURS, (hour) => {
-        set({ hour });
-      })}
-      <span aria-hidden>:</span>
-      {part("Phút", v.minute, MINUTES, (minute) => {
-        set({ minute });
-      })}
+      <TimeSelects
+        label={label}
+        hour={v.hour}
+        minute={v.minute}
+        disabled={disabled}
+        invalid={invalid}
+        onChange={(hour, minute) => {
+          set({ hour, minute });
+        }}
+      />
     </div>
   );
 }

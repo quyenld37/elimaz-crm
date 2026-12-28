@@ -60,6 +60,8 @@ export function LatestOrders() {
         <ul className="divide-y">
           {rows.map((o) => {
             const source = sources.data?.items.find((s) => s.id === o.trafficSourceId)?.name ?? "";
+            // Đơn khách trả là một đơn riêng (ADR-52): số tiền như cột Tiền thu của màn Đơn hàng, không như một đơn bán.
+            const isReturn = o.kind === "customer_return";
             const Icon = CHANNEL_ICON[o.channel ?? "manual"] ?? UserRound;
             return (
               <li key={o.id}>
@@ -71,11 +73,16 @@ export function LatestOrders() {
                     {/* Tên dài cùng tiền lớn không đủ một dòng thì tiền xuống dòng dưới, tên giữ trọn bề rộng. */}
                     <span className="flex flex-wrap items-baseline gap-x-2">
                       <span className="max-w-full truncate text-sm font-semibold">{o.customerName}</span>
-                      <Money value={o.grandTotal} className="ml-auto text-sm font-semibold" />
+                      <Money
+                        value={isReturn ? (o.collectAmount ?? 0) : o.grandTotal}
+                        className="ml-auto text-sm font-semibold"
+                      />
                     </span>
                     <span className="flex items-center gap-2">
                       <span className="min-w-0 flex-1 truncate text-xs text-foreground-mid tabular-nums">
-                        {[listTime(o.createdAt, today), source].filter((x) => x !== "").join(" · ")}
+                        {[isReturn ? "Khách trả" : "", listTime(o.createdAt, today), source]
+                          .filter((x) => x !== "")
+                          .join(" · ")}
                       </span>
                       {slots !== undefined && <slots.Badge o={o} />}
                     </span>

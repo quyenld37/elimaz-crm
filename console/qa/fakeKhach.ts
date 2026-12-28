@@ -13,6 +13,7 @@ import type {
   TimelineItem,
 } from "../src/api/index.ts";
 import { donGia, PEOPLE_ROWS } from "./fakeDon.ts";
+import { normPhone } from "./normPhone.ts";
 import { oldAreaOf } from "./oldAreas.ts";
 
 const DAY = 86_400_000;
@@ -252,10 +253,6 @@ function syncRow(i: number, d: Customer) {
 }
 
 // ---- Ghi: cùng luật với máy chủ ở chỗ màn hình thấy được (SĐT trùng, phiên bản lệch, khóa chống trùng).
-const normPhone = (raw: unknown): string | null => {
-  const m = /^(?:\+84|84|0)([1-9]\d{8,9})$/u.exec(String(raw).replace(/[\s.-]/gu, ""));
-  return m?.[1] === undefined ? null : `+84${m[1]}`;
-};
 const fail = (status: number, error: string, more: Record<string, unknown> = {}): Answer => ({
   status,
   body: { error, request_id: "gia-1", ...more },

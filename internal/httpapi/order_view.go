@@ -67,10 +67,12 @@ type orderRef struct {
 
 // orderRule là luật của một route: refs rỗng là route chỉ có danh sách, số đếm. readsOnly: route ghi nhưng chỉ đọc đơn
 // (chép đơn, dựng câu trả lời mẫu), nên công tắc "Chi tiết đơn hàng" cho qua.
-// hidden là lỗi khi đơn ngoài phạm vi; nil: errOrderHidden (403).
+// hidden là lỗi khi đơn ngoài phạm vi; nil: errOrderHidden (403). filtered: câu trả lời còn có đơn khác ngoài đơn được hỏi,
+// nên dù đơn được hỏi mở được nhờ "Chi tiết đơn hàng", câu SQL vẫn lọc theo phạm vi; handler tự trả đơn được hỏi.
 type orderRule struct {
 	refs      []orderRef
 	readsOnly bool
+	filtered  bool
 	hidden    error
 }
 
@@ -101,16 +103,18 @@ func orderRoutes() map[string]orderRule {
 			refs:      []orderRef{{kind: refOrder, body: "copiedFromOrderId"}, {kind: refOrder, body: "phoneFromOrderId"}},
 			readsOnly: true, hidden: errSourceHidden,
 		},
-		"setPackingStatus":      body(refOrder, "orderIds"),
-		"createCallLog":         body(refOrder, "orderId"),
-		"claimLiveComment":      body(refOrder, "orderId"),
-		"remindPendingDrafts":   body(refOrder, "orderIds"),
-		"renderReplyTemplate":   reads(body(refOrder, "orderId")),
-		"listRefundObligations": query(refOrder, "orderId"),
-		"getPickingList":        query(refShipment, "shipmentIds"),
-		"createLabelBatch":      body(refShipment, "shipmentIds"),
-		"createCodAdjustment":   body(refShipment, "shipmentId"),
-		"previewCodAdjustment":  body(refShipment, "shipmentId"),
+		"setPackingStatus":             body(refOrder, "orderIds"),
+		"createCallLog":                body(refOrder, "orderId"),
+		"createAffiliateChangeRequest": body(refOrder, "orderId"),
+		"getAffiliateAttributionBuyer": {refs: []orderRef{{kind: refAffiliate, path: "id"}}, filtered: true},
+		"claimLiveComment":             body(refOrder, "orderId"),
+		"remindPendingDrafts":          body(refOrder, "orderIds"),
+		"renderReplyTemplate":          reads(body(refOrder, "orderId")),
+		"listRefundObligations":        query(refOrder, "orderId"),
+		"getPickingList":               query(refShipment, "shipmentIds"),
+		"createLabelBatch":             body(refShipment, "shipmentIds"),
+		"createCodAdjustment":          body(refShipment, "shipmentId"),
+		"previewCodAdjustment":         body(refShipment, "shipmentId"),
 	}
 	byPath := map[orderRefKind][]string{
 		refOrder: {
@@ -129,9 +133,12 @@ func orderRoutes() map[string]orderRule {
 			"resolveAddressChange", "resolveShipmentAnomaly", "assignCallbackTask", "listCallbackTaskCalls",
 			"recordCallbackOutcome", "getLabelBatch",
 		},
-		refRequest:   {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
-		refRefund:    {"payRefundObligation", "waiveRefundObligation"},
-		refAffiliate: {"reviewAffiliateAttribution", "getAffiliateCommission"},
+		refRequest: {"getOrderRequest", "replyOrderRequest", "setOrderRequestStatus"},
+		refRefund:  {"payRefundObligation", "waiveRefundObligation"},
+		refAffiliate: {
+			"reviewAffiliateAttribution", "getAffiliateCommission",
+			"decideAffiliateChangeRequest", "cancelAffiliateChangeRequest",
+		},
 	}
 	for kind, ops := range byPath {
 		for _, op := range ops {
@@ -141,21 +148,27 @@ func orderRoutes() map[string]orderRule {
 	for _, op := range []string{"getReturn", "receiveReturn", "closeReturn", "cancelReturn"} {
 		out[op] = path(refReturn, "returnId")
 	}
-	// Danh sách, số đếm, tệp xuất: câu SQL lọc dòng, hay để trống mã đơn ở dòng phải giữ (sổ kho, sổ CTV, bảng kê, cuộc gọi).
-	for _, op := range []string{
+	for _, op := range orderListRoutes() {
+		out[op] = orderRule{}
+	}
+	return out
+}
+
+// orderListRoutes: danh sách, số đếm, tệp xuất; câu SQL lọc dòng, hay để trống mã đơn ở dòng phải giữ (sổ kho, sổ CTV, bảng
+// kê, cuộc gọi).
+func orderListRoutes() []string {
+	return []string{
 		"listOrders", "countOrders", "getTodo", "listDeletedOrders", "checkOrderDuplicates", "listOrderDuplicates", "listReturns",
 		"listCustomerPurchases", "getCustomerTimeline", "getConversationCustomerCard", "listStuckShipments",
 		"listCarrierCancelledShipments", "listShipmentsForReview", "listCallbackTasks", "listDispatchReviews",
 		"listOrderRequests", "countOrderRequests", "listPendingDrafts", "countLivePending", "getLiveCommentContext",
 		"countRefundObligations", "getCodStatement", "listCodDiscrepancies", "listCodOverdue", "listReconcileFindings",
 		"listAffiliateAttributions", "listAffiliateCommissions", "exportAffiliateCommissions", "getAffiliateLedger",
+		"listAffiliateChangeRequests",
 		"listStockMoves", "listStockMoveLines", "getStockMove", "listAgedReservations", "applyStocktake",
 		"listCoupons", "createCoupon", "getCoupon", "updateCoupon", "listCouponRedemptions", "listBirthdayCustomers",
 		"exportBirthdayCustomers", "listCustomerCalls", "listLiveComments", "createFallbackImport", "getFallbackImport",
-	} {
-		out[op] = orderRule{}
 	}
-	return out
 }
 
 // orderExempt: route của nhân viên có dữ liệu đơn, hay trả tệp, luồng sự kiện, mà cố ý không áp giới hạn xem đơn, theo
@@ -322,7 +335,7 @@ func scopeRequest(ctx context.Context, d Deps, u identity.AuthUser, r *http.Requ
 			return nil, false, err //nolint:wrapcheck // errOrderHidden hay lỗi đã bọc
 		}
 	}
-	if s.readOnly {
+	if s.readOnly && !rule.filtered {
 		// Yêu cầu chỉ hỏi về các đơn vừa xét: câu SQL đi kèm (hoàn tiền, ghi nhận CTV) không lọc, kẻo báo nhầm "không có".
 		value = ""
 	}

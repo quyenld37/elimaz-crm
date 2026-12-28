@@ -103,10 +103,20 @@ liệu không buộc dùng V2 (QĐ-129-4).
   hoặc chủ shop tự lập từ bộ 2025 khi chấp nhận rủi ro tên lệch — đơn sai tên chỉ bị SPX từ chối 13051, không đi sai
   địa chỉ) rồi bấm "Đồng bộ địa giới" (QĐ-129-2).
 - Tệp tự lập (chủ shop chọn 28/12/2026, chưa có tệp SPX gửi): `data/admin-units/spx-2026-12-27.xlsx`, 34 tỉnh, 3.321 xã,
-  tên đầy đủ theo danh mục nhà nước ("Thành phố Hà Nội"; 2.3 từ chối tên tỉnh ngắn). Danh mục đổi thì sinh lại, chép
-  lên máy chủ, khởi động lại worker (bảng giữ 1 giờ), đồng bộ lại:
-  `go run ./tools/adminunits -in data/admin-units/<ngày>.csv -spx-out data/admin-units/spx-<ngày>.xlsx`. Chưa đối chiếu
-  từng tên với SPX; trước khi gửi hàng thật nên thay bằng tệp SPX gửi.
+  tên đầy đủ theo danh mục nhà nước ("Thành phố Hà Nội"; 2.3 từ chối tên tỉnh ngắn), đổi theo `data/admin-units/spx-ten-khac.csv`
+  ở nơi SPX viết khác. Danh mục đổi thì sinh lại, chép lên máy chủ, khởi động lại worker (bảng giữ 1 giờ), đồng bộ lại:
+  `go run ./tools/adminunits -in data/admin-units/<ngày>.csv -spx-out data/admin-units/spx-<ngày>.xlsx -spx-names data/admin-units/spx-ten-khac.csv`.
+- **Đã gọi thật 2.1 cho cả 3.321 xã (môi trường thử, 28/12/2026; lô 100 đơn):** SPX so tên đúng từng chữ. Khác danh mục
+  nhà nước 27/12/2026 ở: 3 tỉnh còn ghi "Tỉnh" (Quảng Ninh, Bắc Ninh, Đồng Nai); 22 xã mới lên phường còn ghi "Xã"; cách đặt
+  dấu ("Hòa", "Thủy", không "Hoà", "Thuỷ"); nháy cong ("Xã Ea H’Leo"). Tổng 39 xã, đều ở `spx-ten-khac.csv`. Còn 3 phường
+  không lấy được giá (13051), hỏi kỹ 28/12 bằng 2.1, đọc `message` của `fail_list`:
+  - Nhân Hòa (09253, Bắc Ninh), Bình Dương (25760, TP. Hồ Chí Minh): `NotSupportDeliverAddressErrorCode`. Tên đúng, SPX có
+    phường này nhưng không nhận giao tới. Viết khác đi ("Nhân Hoà", "Xã Bình Dương") thì ra lỗi tên lạ ở dòng dưới.
+  - Phú Thuỷ (22924, Lâm Đồng): `route code is not matched by location`, đúng lỗi của một tên bịa. Đã thử 180 cách viết, mọi
+    tỉnh, tên các phường cũ gộp vào: SPX chưa có phường này.
+  - Địa chỉ 3 cấp cũ (`version` 0, 1, không ghi) cũng ra 13051. Không gửi tên phường bên cạnh thay vào: hàng đi sai tuyến.
+  Phải để SPX sửa phía họ; tới lúc đó đơn tới 3 phường này gửi hãng khác hoặc shop tự giao. Khi SPX cập nhật tên mới (tỉnh lên thành phố, xã lên phường) thì đơn tới đó ra 13051: gọi 2.1 lại và sửa bảng.
+  Chưa đối chiếu với môi trường thật.
 
 ## Giới hạn chặn trước khi gọi mạng (VN)
 

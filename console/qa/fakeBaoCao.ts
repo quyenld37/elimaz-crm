@@ -101,6 +101,7 @@ function factsOf(q: Query): ReportFact[] {
 
 const NOT_PLACED: readonly StatusCol[] = [
   "transfer",
+  "failed",
   "cancel_customer",
   "cancel_system",
   "cancel_carrier",
@@ -125,7 +126,7 @@ function revenue(q: Query): SalesRevenueReport {
     const returnFee = own.length > 0 && seeded(`phi${key}`, 5) === 0 ? 20_000 : 0;
     return {
       key,
-      placed: gross(placed.filter((x) => x.days.created === key)),
+      placed: placed.filter((x) => x.days.created === key).reduce((n, x) => n + x.amount, 0),
       delivered,
       discount,
       revenue: net,
@@ -201,13 +202,21 @@ function status(q: Query): OrderStatusMatrix {
 
 function sourceRow(channel: string, label: string, facts: readonly ReportFact[]): OrderSourceFunnelRow {
   const lost = facts.filter((x) => LOST_COLS.includes(x.col));
+  const delivered = facts.filter((x) => x.col === "delivered");
+  // Vài đơn đã giao có khách trả cả đơn, kho đã nhận.
+  const returned = delivered.reduce(
+    (n, x) => n + (seeded(`tra${x.days.created}${String(x.amount)}`, 12) === 0 ? x.amount : 0),
+    0,
+  );
   return {
     channel,
     label,
     created: cellOf(facts),
     lost: cellOf(lost),
     net: cellOf(facts.filter((x) => !LOST_COLS.includes(x.col))),
-    delivered: cellOf(facts.filter((x) => x.col === "delivered")),
+    delivered: cellOf(delivered),
+    createdReturns: returned,
+    deliveredReturns: returned,
   };
 }
 

@@ -8880,7 +8880,7 @@ export type OrderStatusMatrix = {
 };
 
 /**
- * created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công
+ * created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công. Các ô chưa trừ hàng khách trả; cột Doanh thu như Nhanh là created, net trừ createdReturns, delivered trừ deliveredReturns
  */
 export type OrderSourceFunnelRow = {
     /**
@@ -8896,13 +8896,21 @@ export type OrderSourceFunnelRow = {
     lost: OrderStatusCell;
     net: OrderStatusCell;
     delivered: OrderStatusCell;
+    /**
+     * Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0
+     */
+    createdReturns: Money;
+    /**
+     * Phần của createdReturns mà kho đã nhận
+     */
+    deliveredReturns: Money;
 };
 
 export type OrderSourceFunnel = {
     from: string;
     to: string;
     /**
-     * Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
+     * Mỗi kênh có đơn hay có phiếu khách trả một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
      */
     rows: Array<OrderSourceFunnelRow>;
     total: OrderSourceFunnelRow;
@@ -9083,7 +9091,7 @@ export type SalesRevenueRow = {
      */
     key: string;
     /**
-     * Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn hủy, đang hoàn, đã hoàn; trừ hàng khách trả
+     * Đơn đặt: tiền hàng sau giảm giá của đơn tạo trong kỳ, không tính đơn thất bại, hủy, đang hoàn, đã hoàn; trừ hàng trả theo ngày tạo phiếu
      */
     placed: SignedMoney;
     /**
@@ -10266,6 +10274,101 @@ export type AttributionList = {
     nextCursor?: string;
 };
 
+export type AffiliateChangeRequestStatus = 'open' | 'approved' | 'rejected' | 'cancelled';
+
+export type AffiliateChangeRequestKind = 'attribution' | 'adjustment';
+
+export type AffiliateChangeRequest = {
+    id: string;
+    kind: AffiliateChangeRequestKind;
+    status: AffiliateChangeRequestStatus;
+    affiliateId: string;
+    affiliateCode?: string;
+    affiliateName: string;
+    /**
+     * Chỉ có ở attribution
+     */
+    orderId?: string;
+    /**
+     * Không có khi đơn đã xóa
+     */
+    orderCode?: string;
+    /**
+     * CTV của đơn lúc đề nghị; không có khi đơn chưa gắn ai
+     */
+    currentAffiliateId?: string;
+    currentAffiliateCode?: string;
+    currentAffiliateName?: string;
+    amount?: Money;
+    reason: string;
+    requestedBy: string;
+    requestedByName: string;
+    requestedAt: string;
+    decidedBy?: string;
+    decidedByName?: string;
+    decidedAt?: string;
+    decisionNote?: string;
+    /**
+     * Người đang xem có quyền quyết đề nghị này: đang mở, không phải của mình, đủ quyền theo loại. Đơn đã giao thì lúc duyệt còn cần affiliate.attribution.override.
+     */
+    canDecide: boolean;
+    /**
+     * Chỉ có ở attribution đang mở. Người mua đã tới mốc tiền cần xem lại; duyệt là đã xem
+     */
+    overThreshold?: boolean;
+    buyerTotal?: Money;
+    version: number;
+};
+
+export type AffiliateChangeRequestList = {
+    items: Array<AffiliateChangeRequest>;
+    total: number;
+};
+
+export type CreateAffiliateChangeRequest = {
+    kind: AffiliateChangeRequestKind;
+    affiliateId: string;
+    /**
+     * Bắt buộc với attribution, không gửi với adjustment
+     */
+    orderId?: string;
+    /**
+     * Version của ghi nhận đang xem; bỏ trống khi đơn chưa gắn CTV
+     */
+    attributionVersion?: number;
+    amount?: Money;
+    reason: string;
+};
+
+export type DecideAffiliateChangeRequest = {
+    decision: 'approve' | 'reject';
+    /**
+     * Từ chối thì bắt buộc, ít nhất 10 ký tự
+     */
+    note?: string;
+    buyerTotal?: Money;
+    version: number;
+};
+
+export type AttributionBuyer = {
+    total: Money;
+    holdAmount: Money;
+    holdDays: number;
+    orderCount: number;
+    orders: Array<AttributionBuyerOrder>;
+};
+
+export type AttributionBuyerOrder = {
+    orderId: string;
+    orderCode: string;
+    createdAt: string;
+    amount: Money;
+    samePhone: boolean;
+    sameAddress: boolean;
+    reviewStatus: AttributionReviewStatus;
+    isCurrent: boolean;
+};
+
 export type ReviewAttributionRequest = {
     version: number;
     /**
@@ -10393,6 +10496,22 @@ export type Payout = {
     failedReason: string;
     version: number;
     bankName?: string;
+    /**
+     * Số đơn có dòng sổ trong khoản
+     */
+    orderCount: number;
+    /**
+     * Số người nhận của các đơn đó; trùng SĐT hoặc trùng địa chỉ là một người
+     */
+    recipientCount: number;
+    /**
+     * Số đơn do nhân viên gắn CTV
+     */
+    staffAssignedCount: number;
+    /**
+     * Số đơn có người bấm cho tính hay duyệt gắn CTV
+     */
+    releasedCount: number;
     /**
      * 4 số cuối tài khoản nhận (chỉ có ở chi tiết kỳ).
      */
@@ -27937,6 +28056,162 @@ export type ReviewAffiliateAttributionResponses = {
 };
 
 export type ReviewAffiliateAttributionResponse = ReviewAffiliateAttributionResponses[keyof ReviewAffiliateAttributionResponses];
+
+export type GetAffiliateAttributionBuyerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-attributions/buyer/{id}';
+};
+
+export type GetAffiliateAttributionBuyerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAffiliateAttributionBuyerError = GetAffiliateAttributionBuyerErrors[keyof GetAffiliateAttributionBuyerErrors];
+
+export type GetAffiliateAttributionBuyerResponses = {
+    /**
+     * Đơn của người nhận
+     */
+    200: AttributionBuyer;
+};
+
+export type GetAffiliateAttributionBuyerResponse = GetAffiliateAttributionBuyerResponses[keyof GetAffiliateAttributionBuyerResponses];
+
+export type ListAffiliateChangeRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: AffiliateChangeRequestStatus;
+        kind?: AffiliateChangeRequestKind;
+        affiliateId?: string;
+        orderId?: string;
+        before?: string;
+        limit?: number;
+    };
+    url: '/api/v1/affiliate-change-requests';
+};
+
+export type ListAffiliateChangeRequestsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAffiliateChangeRequestsError = ListAffiliateChangeRequestsErrors[keyof ListAffiliateChangeRequestsErrors];
+
+export type ListAffiliateChangeRequestsResponses = {
+    /**
+     * Một trang đề nghị và tổng số dòng của bộ lọc
+     */
+    200: AffiliateChangeRequestList;
+};
+
+export type ListAffiliateChangeRequestsResponse = ListAffiliateChangeRequestsResponses[keyof ListAffiliateChangeRequestsResponses];
+
+export type CreateAffiliateChangeRequestData = {
+    body: CreateAffiliateChangeRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-change-requests';
+};
+
+export type CreateAffiliateChangeRequestErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateAffiliateChangeRequestError = CreateAffiliateChangeRequestErrors[keyof CreateAffiliateChangeRequestErrors];
+
+export type CreateAffiliateChangeRequestResponses = {
+    /**
+     * Đề nghị vừa tạo
+     */
+    201: AffiliateChangeRequest;
+};
+
+export type CreateAffiliateChangeRequestResponse = CreateAffiliateChangeRequestResponses[keyof CreateAffiliateChangeRequestResponses];
+
+export type DecideAffiliateChangeRequestData = {
+    body: DecideAffiliateChangeRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-change-requests/{id}/decide';
+};
+
+export type DecideAffiliateChangeRequestErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DecideAffiliateChangeRequestError = DecideAffiliateChangeRequestErrors[keyof DecideAffiliateChangeRequestErrors];
+
+export type DecideAffiliateChangeRequestResponses = {
+    /**
+     * Đề nghị sau khi quyết
+     */
+    200: AffiliateChangeRequest;
+};
+
+export type DecideAffiliateChangeRequestResponse = DecideAffiliateChangeRequestResponses[keyof DecideAffiliateChangeRequestResponses];
+
+export type CancelAffiliateChangeRequestData = {
+    body: AffiliateVersionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-change-requests/{id}/cancel';
+};
+
+export type CancelAffiliateChangeRequestErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CancelAffiliateChangeRequestError = CancelAffiliateChangeRequestErrors[keyof CancelAffiliateChangeRequestErrors];
+
+export type CancelAffiliateChangeRequestResponses = {
+    /**
+     * Đề nghị đã hủy
+     */
+    200: AffiliateChangeRequest;
+};
+
+export type CancelAffiliateChangeRequestResponse = CancelAffiliateChangeRequestResponses[keyof CancelAffiliateChangeRequestResponses];
 
 export type GetAffiliateOrderAttributionData = {
     body?: never;

@@ -47,7 +47,7 @@ import { Gate } from "./formFields";
 import { OpeningStock } from "./OpeningStock";
 import { productRights } from "./productRights";
 import type { FormImage } from "./saveSteps";
-import { useUploads } from "./useUpload";
+import { useUploads } from "../../shared/useUpload";
 import { hasOpening, imagesOf, useSaveProduct, type SaveFail, type StepName } from "./useSaveProduct";
 import type { Choice } from "./ValuePicker";
 

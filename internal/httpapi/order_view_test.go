@@ -194,6 +194,10 @@ func (e *orderViewEnv) refSeed() map[orderRefKind]uuid.UUID {
 			SELECT $1, $2, $3, a.id, 'staff', 'last_click', 7, now(), now(), now() FROM a RETURNING id`,
 			e.shop.Tenant, e.shop.Seller, orderID).Scan(&attribution)
 	})
+	e.staff.ExecSQL(e.t, e.shop.Tenant, `INSERT INTO affiliate.change_requests
+			(tenant_id, kind, affiliate_id, order_id, attribution_version, reason, requested_by, requested_at)
+		SELECT tenant_id, 'attribution', affiliate_id, order_id, version, 'khách nói CTV này giới thiệu', $2, now()
+		FROM affiliate.affiliate_attributions WHERE id = $1`, attribution, e.seller)
 	refund = e.refund(orderID, 50000)
 	out[refShipment], out[refShipWork], out[refRequest], out[refRefund], out[refAffiliate] = shipment, task, request, refund, attribution
 	return out
@@ -249,6 +253,7 @@ func TestOrderView_ListsHideOthers(t *testing.T) {
 	seeded := map[string]bool{
 		"listOrders": true, "listReturns": true, "listOrderRequests": true, "listCallbackTasks": true, "listStockMoves": true,
 		"listStockMoveLines": true, "listAffiliateAttributions": true, "listCustomerPurchases": true,
+		"listAffiliateChangeRequests": true,
 	}
 	lists := orderLists(t, seeded)
 	leak := func(rt Route) string {
@@ -355,6 +360,24 @@ func TestOrderView_Refunds(t *testing.T) {
 	mustOK(t, "chi hoàn đơn mình", e.as(viewSeller, http.MethodPost, list+"/"+mine.String()+"/payments", `{"amount":1000}`), http.StatusOK)
 }
 
+// Đề nghị đổi CTV của đơn ngoài phạm vi, gọi thẳng theo mã đề nghị: quyết, hủy đều 403, đề nghị không đổi.
+func TestOrderView_ChangeRequest(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	e.refSeed()
+	var id uuid.UUID
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), "SELECT id FROM affiliate.change_requests").Scan(&id)
+	})
+	e.limit(identity.ViewLimits{OwnOrders: true, OpenOtherOrders: true})
+	for path, body := range map[string]string{"/decide": `{"decision":"approve","version":1}`, "/cancel": `{"version":1}`} {
+		expect(t, path, e.as(viewSeller, http.MethodPost, "/api/v1/affiliate-change-requests/"+id.String()+path, body), http.StatusForbidden, "forbidden")
+	}
+	if n := e.count("SELECT count(*) FROM affiliate.change_requests WHERE status = 'open'"); n != 1 {
+		t.Fatal("đề nghị bị đổi")
+	}
+}
+
 // Mọi route nhận mã đơn, vận đơn, phiếu trả, yêu cầu, việc gọi lại: đối tượng của đơn ngoài phạm vi → 403 forbidden, thân
 // giống nhau; riêng đơn gốc của createOrder → 422 source_order_not_found; không lưu theo khóa. Tắt giới hạn thì route đọc không còn 403. Route nào phải có trong bảng:
 // TestOrderRoutes_Declared.
@@ -443,6 +466,57 @@ func TestOrderView_OpenOthersParts(t *testing.T) {
 	if got := e.ids(viewSeller, refunds); len(got) != 0 {
 		t.Errorf("danh sách chung: %v, muốn trống", got)
 	}
+}
+
+// Người mua của một đơn: người bị giới hạn kho, hay chỉ mở được đơn nhờ "Chi tiết đơn hàng", không thấy đơn khác ngoài phạm
+// vi (kho khác, người khác tạo); đơn đang xét luôn có; tổng và số đơn vẫn tính đủ.
+func TestOrderView_AttributionBuyer(t *testing.T) {
+	t.Parallel()
+	e := newOrderViewEnv(t)
+	var w2 uuid.UUID
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `INSERT INTO inventory.warehouses (tenant_id, operated_by_seller_id, code, name)
+			VALUES ($1, $2, 'W2', 'Kho phụ') RETURNING id`, e.shop.Tenant, e.shop.Seller).Scan(&w2)
+	})
+	away, others, mine, current := e.order(orderClerk), e.order(orderClerk), e.order(viewSeller), e.order(orderClerk)
+	e.set(away, "warehouse_id", w2)
+	for i, id := range []uuid.UUID{away, others, mine, current} { // cùng người nhận, đơn đang xét mới nhất
+		e.set(id, "created_at", time.Now().Add(time.Duration(i-10)*time.Minute))
+	}
+	e.staff.ExecSQL(t, e.shop.Tenant, `WITH a AS (
+			INSERT INTO affiliate.affiliates (tenant_id, full_name, phone, applied_via)
+			SELECT DISTINCT tenant_id, 'CTV thử', '0900000111', 'staff' FROM ord.orders RETURNING id)
+		INSERT INTO affiliate.affiliate_attributions (tenant_id, seller_id, order_id, affiliate_id, source_type, model, window_days,
+			attributed_at, rule_at, updated_at)
+		SELECT o.tenant_id, o.seller_id, o.id, a.id, 'staff', 'last_click', 7, o.created_at, o.created_at, now() FROM ord.orders AS o, a`)
+	var attribution, awayCode string
+	e.staff.Exec(t, e.shop.Tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT a.id::text, o.code FROM affiliate.affiliate_attributions AS a, ord.orders AS o
+			WHERE a.order_id = $1 AND o.id = $2`, current, away).Scan(&attribution, &awayCode)
+	})
+	check := func(name string, want ...uuid.UUID) {
+		t.Helper()
+		rec := e.as(viewSeller, http.MethodGet, "/api/v1/affiliate-attributions/buyer/"+attribution, "")
+		b := mustOK(t, name, rec, http.StatusOK)
+		orders, _ := b["orders"].([]any)
+		got := make([]string, 0, len(orders))
+		for _, o := range orders {
+			m, _ := o.(map[string]any)
+			got = append(got, fmt.Sprint(m["orderId"]))
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, idStrings(want...)) || b["orderCount"] != float64(4) || b["total"] != float64(400000) {
+			t.Errorf("%s: %v, muốn các đơn %v, đủ 4 đơn 400000", name, b, idStrings(want...))
+		}
+		if len(want) < 4 && strings.Contains(rec.Body.String(), awayCode) {
+			t.Errorf("%s: lộ mã đơn ở kho khác", name)
+		}
+	}
+	check("không giới hạn", away, others, mine, current)
+	e.staff.ExecSQL(t, e.shop.Tenant, "UPDATE identity.staff_access SET warehouse_ids = ARRAY[$2::uuid] WHERE user_id = $1", e.seller, e.shop.Warehouse)
+	check("giới hạn kho", others, mine, current)
+	e.limit(identity.ViewLimits{OwnOrders: true, OpenOtherOrders: true})
+	check("giới hạn kho, xem được đơn người khác", mine, current)
 }
 
 // Kiểm đơn trùng xét mọi đơn: đơn ngoài phạm vi chỉ có số lượng ở hiddenCount, không có mã; không giới hạn thì đủ đơn,

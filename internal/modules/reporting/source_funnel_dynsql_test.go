@@ -3,6 +3,7 @@ package reporting
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -79,6 +80,62 @@ func TestSourceFunnel_NetAndSources(t *testing.T) {
 	_, matrix := e.matrix(t, e.all, MatrixParams{Period: mustPeriod(t, "2026-11-01", "2026-11-30"), Basis: orderview.DateCreated, RowBy: RowByMonth})
 	if total.Created != matrix.Sum() || total.Delivered != matrix.Cells["delivered"] || total.Net.Amount != total.Created.Amount-total.Lost.Amount {
 		t.Errorf("Tổng %+v không khớp ma trận %+v", total, matrix)
+	}
+}
+
+// Hàng khách trả, trừ ở cột Doanh thu như Nhanh: Đơn tạo theo ngày tạo phiếu kể cả chưa nhận, Đơn thành công chỉ phiếu đã nhận; theo
+// ngày giao thì cả hai theo ngày kho nhận; ngày gửi hãng không có. Về kênh và nguồn của đơn gốc, kể cả khi kỳ không có đơn nào; số đơn
+// không đổi; theo đúng phạm vi Page và bộ lọc. Không tính phiếu hủy, phần khách không nhận, phiếu đổi hàng, đơn thay thế.
+func TestSourceFunnel_Returns(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	p1, src, w2 := e.seed.Page("P1"), e.seed.Source("Quảng cáo"), e.seed.Warehouse("Kho hai")
+	item := []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo A", "AOA-S"), Qty: 5, Price: 100_000}}
+	may := novAt(1, 9, 0, 0).AddDate(0, -1, 0)
+	add := func(o reportseed.OrderSpec, returns ...reportseed.ReturnSpec) uuid.UUID {
+		o.Items, o.History, o.Returns = item, stepsAt(may, "new", "confirmed", "delivered"), returns
+		return e.seed.Order(o)
+	}
+	at := novAt(17, 9, 0, 0)
+	open, cancelled, swap := received(at, 1, 20), received(at, 1, 1_000), received(at, 1, 1_000)
+	open.Status, open.ReceivedAt = "requested", nil
+	cancelled.Status, swap.Kind = "cancelled", "exchange"
+	early := received(novAt(18, 9, 0, 0), 1, 300) // tạo phiếu tháng 10, kho nhận tháng 11
+	early.CreatedAt = may.Add(time.Hour)
+	add(reportseed.OrderSpec{Channel: "facebook", Page: p1, Source: src}, received(at, 1, 1), open, cancelled, swap, undelivered(at, 1))
+	manual := add(reportseed.OrderSpec{Channel: "manual"}, early, received(at, 1, 4_000))
+	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET warehouse_id = $2 WHERE id = $1", manual, w2)
+	e.setType(t, add(reportseed.OrderSpec{Channel: "web"}, received(at, 1, 50_000)), "exchange")
+	e.outsiders(t, p1)
+
+	const facebook = "facebook 21/1; facebook/nguồn 21/1"
+	onP1, none := e.pageScopes(p1)
+	for _, c := range []struct {
+		name string
+		s    DataScope
+		p    FunnelParams
+		want string
+	}{
+		{"ngày tạo", e.all, FunnelParams{}, facebook + "; manual 4000/4000; manual/none 4000/4000; Tổng 4021/4001"},
+		{"ngày giao", e.all, FunnelParams{Basis: orderview.DateDelivered}, "facebook 1/1; facebook/nguồn 1/1; manual 4300/4300; manual/none 4300/4300; Tổng 4301/4301"},
+		{"ngày gửi hãng", e.all, FunnelParams{Basis: orderview.DateHandedOver}, "Tổng 0/0"},
+		{"một Page", onP1, FunnelParams{}, facebook + "; Tổng 21/1"},
+		{"không grant", none, FunnelParams{}, "Tổng 0/0"},
+		{"lọc Page", e.all, FunnelParams{PageIDs: []uuid.UUID{p1}}, facebook + "; Tổng 21/1"},
+		{"lọc nguồn", e.all, FunnelParams{SourceIDs: []uuid.UUID{src}}, facebook + "; Tổng 21/1"},
+		{"lọc kênh", e.all, FunnelParams{Channels: []string{"facebook"}}, facebook + "; Tổng 21/1"},
+		{"lọc kho", e.all, FunnelParams{WarehouseIDs: []uuid.UUID{w2}}, "manual 4000/4000; manual/none 4000/4000; Tổng 4000/4000"},
+	} {
+		rows, total, err := e.funnel(t, c.s, c.p)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := returnsText(append(rows, total)); got != c.want {
+			t.Errorf("%s: %s\nmong %s", c.name, got, c.want)
+		}
+		if total.Created != (StatusCell{}) || total.Delivered != (StatusCell{}) {
+			t.Errorf("%s: phiếu trả làm đổi ô đơn: %+v", c.name, total)
+		}
 	}
 }
 

@@ -72,6 +72,8 @@ export function usePerms() {
     // Theo data, không theo isSuccess: đọc lại lỗi (429, rớt mạng) vẫn giữ màn đang mở và chữ đang gõ.
     loaded: me.data !== undefined,
     userId: me.data?.userId ?? "",
+    /** Chủ shop. Chưa biết thì coi như không phải. */
+    owner: me.data !== undefined && isOwner(me.data) === true,
     /** Nhóm quyền của người đang dùng; chưa xếp nhóm → undefined. */
     roleKey: me.data?.roleKey ?? undefined,
     // Chế độ đăng nhập access (getMe không có authMode): tài khoản tên đăng nhập, mật khẩu chưa vào được, nên chưa

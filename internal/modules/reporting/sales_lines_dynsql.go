@@ -98,10 +98,22 @@ FROM (
 // Page của s và các kho đã lọc.
 func salesOrderSQL(s DataScope, warehouses []uuid.UUID, b *sqlBuilder) string {
 	return `CROSS JOIN LATERAL (
-		SELECT o.id, o.seller_id, o.status, o.warehouse_id FROM ord.orders_v o
+		SELECT o.id, o.seller_id, o.status, o.warehouse_id, o.order_type, o.channel, o.channel_account_id, o.traffic_source_id
+		FROM ord.orders_v o
 		WHERE o.id = ev.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type IN ('ship', 'exchange') AND o.deleted_at IS NULL` +
 		pageWarehouseConds(s, warehouses, b) + `
 		LIMIT 1) o`
+}
+
+// returnGoodsSQL là FROM … WHERE của các phiếu trả ev chưa hủy có mốc at (cột của ev) trong kỳ, kể cả phiếu kho chưa nhận: o là đơn gốc
+// (salesOrderSQL), g.goods là tiền hàng trả sau giảm giá. Bên gọi thêm loại phiếu. Đơn đặt và Kênh bán trừ số này theo ngày tạo phiếu
+// như Nhanh; Doanh thu, Bán chạy đi theo dòng trả của salesLinesSQL.
+func returnGoodsSQL(s DataScope, p Period, at string, warehouses []uuid.UUID, b *sqlBuilder) string {
+	return `FROM ord.returns_v ev
+	` + salesOrderSQL(s, warehouses, b) + `
+	CROSS JOIN LATERAL (
+		SELECT coalesce(sum(ri.refund_amount), 0)::bigint AS goods FROM ord.return_items_v ri WHERE ri.return_id = ev.id) g
+	WHERE ev.status <> 'cancelled' AND ` + at + ` >= ` + b.Arg(p.Start) + ` AND ` + at + ` < ` + b.Arg(p.End)
 }
 
 // returnFeesSQL dựng câu (day, fee): phí trả hàng của các phiếu khách trả kho nhận trong kỳ, mỗi phiếu một dòng, cùng phạm vi đơn

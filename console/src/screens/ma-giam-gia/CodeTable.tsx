@@ -26,7 +26,7 @@ import {
   useCursors,
 } from "../../shared/khung";
 import { RedemptionPopup } from "./RedemptionTable";
-import { copyCode } from "./copyCode";
+import { copyCode } from "../../shared/copyCode";
 import { listCodes, type CodeRow, type CodeState } from "./programApi";
 import { PROGRAM_TOPIC } from "./programData";
 import { CODE_STATES, CODE_STATE_TEXT } from "./programRules";

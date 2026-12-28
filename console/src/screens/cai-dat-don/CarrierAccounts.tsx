@@ -42,20 +42,10 @@ import {
   formatDateTime,
   isConflict,
   usePerms,
-  type Hue,
 } from "../../shared/khung";
+import { CARRIER_STATUS as STATUS, LOCKED_CARRIERS } from "../../shared/carriers";
 import { CarrierAreas } from "./CarrierAreas";
 
-const LOCKED_CARRIERS = ["GHN", "Viettel Post", "J&T Express", "EMS", "Best Express", "VNPost", "Ahamove", "Grab"];
-const STATUS: Readonly<Record<CarrierAccount["status"], { text: string; hue: Hue }>> = {
-  draft: { text: "Chưa kiểm tra", hue: "gray" },
-  checking: { text: "Đang kiểm tra", hue: "amber" },
-  active: { text: "Đã kết nối", hue: "green" },
-  auth_failed: { text: "Sai khóa", hue: "red" },
-  paused: { text: "Tạm dừng", hue: "orange" },
-  revoked: { text: "Đã ngắt", hue: "gray" },
-  disabled: { text: "Đã ngắt", hue: "gray" },
-};
 /** Đợi kết quả kiểm: hỏi lại sau mỗi nhịp, quá số nhịp thì thôi. */
 const POLL_MS = 1_500;
 const MAX_POLLS = 20;

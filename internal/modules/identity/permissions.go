@@ -162,6 +162,7 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"affiliate.manage", ScopeNone},
 	{"affiliate.attribution.manage", ScopeNone},
 	{"affiliate.attribution.override", ScopeShop},
+	{"affiliate.attribution.release", ScopeShop},
 	{"affiliate.rules.manage", ScopeShop},
 	{"affiliate.rules.approve", ScopeShop},
 	{"affiliate.adjust", ScopeShop},
