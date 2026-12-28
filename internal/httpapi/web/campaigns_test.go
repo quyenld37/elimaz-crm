@@ -3,6 +3,7 @@ package web_test
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -196,4 +197,54 @@ func (e *env) foreignCampaign() string {
 		e.t.Fatal(err)
 	}
 	return key
+}
+
+// [KM-4] Danh sách cho website và trang chiến dịch trả đích đã mở rộng: danh mục cha kèm danh mục con còn dùng.
+func TestPublicCampaign_ExpandedTargets(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, nil)
+	var root, child uuid.UUID
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.categories (tenant_id, name, slug, depth)
+			VALUES ($1, 'Áo', 'ao', 1) RETURNING id`, e.tenant).Scan(&root); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		return tx.QueryRow(t.Context(), `INSERT INTO catalog.categories (tenant_id, parent_id, name, slug, depth)
+			VALUES ($1, $2, 'Áo sơ mi', 'ao-so-mi', 2) RETURNING id`, e.tenant, root).Scan(&child)
+	})
+	now := time.Now()
+	a := promotion.Actor{TenantID: e.tenant, UserID: e.owner.UserID}
+	var c promotion.WebCampaign
+	e.app(func(tx pgx.Tx) error {
+		w := campaignWriter()
+		var err error
+		if c, err = w.CreateCampaign(t.Context(), tx, a, e.seller, promotion.WebCampaignInput{
+			Name: "Áo", Percent: 20, Scope: promotion.ScopeCategories, TargetIDs: []uuid.UUID{root},
+			StartsAt: now.Add(-time.Hour), EndsAt: now.Add(time.Hour),
+		}); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		p, err := w.PreviewCampaign(t.Context(), tx, e.seller, c.ID, c.Revision)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = w.SetCampaignState(t.Context(), tx, a, e.seller, c.ID, c.Revision, promotion.StateEnabled, "bật", p.PreviewCounts)
+		return err //nolint:wrapcheck // test
+	})
+	var l campaignList
+	rec := e.get(e.key, "/api/v1/web/campaigns")
+	if err := json.Unmarshal(rec.Body.Bytes(), &l); err != nil || len(l.Items) != 1 {
+		t.Fatalf("danh sách: %d %s", rec.Code, rec.Body.String())
+	}
+	var one map[string]any
+	rec = e.get(e.key, "/api/v1/web/campaigns/"+c.LinkKey)
+	if err := json.Unmarshal(rec.Body.Bytes(), &one); err != nil {
+		t.Fatalf("trang chiến dịch: %d %s", rec.Code, rec.Body.String())
+	}
+	for name, it := range map[string]map[string]any{"danh sách": l.Items[0], "trang": one} {
+		ids, _ := it["targetIds"].([]any)
+		if len(ids) != 2 || !slices.Contains(ids, any(root.String())) || !slices.Contains(ids, any(child.String())) {
+			t.Fatalf("%s: targetIds %v, cần %s và %s", name, ids, root, child)
+		}
+	}
 }

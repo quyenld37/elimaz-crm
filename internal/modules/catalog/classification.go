@@ -161,6 +161,11 @@ func (w Writer) CreateCategory(ctx context.Context, tx pgx.Tx, in CategoryInput,
 	if err := w.audit(ctx, tx, actor, "catalog.category.create", "catalog.category", c.ID, nil, categoryAudit(c)); err != nil {
 		return Category{}, err
 	}
+	if c.ParentID != nil {
+		if err := w.categoryTreeChanged(ctx, tx, actor.TenantID, c); err != nil {
+			return Category{}, err
+		}
+	}
 	return c, nil
 }
 
@@ -184,17 +189,8 @@ func (w Writer) UpdateCategory(ctx context.Context, tx pgx.Tx, id uuid.UUID, ver
 	if err != nil {
 		return Category{}, err
 	}
-	after := before
-	if patch.Name != nil {
-		after.Name = *patch.Name
-	}
-	if patch.Slug != nil {
-		after.Slug = *patch.Slug
-	}
-	if patch.Position != nil {
-		after.Position = *patch.Position
-	}
-	if after.Name, after.Slug, err = categoryText(after.Name, after.Slug); err != nil {
+	after, err := patch.withText(before)
+	if err != nil {
 		return Category{}, err
 	}
 	if patch.Move {
@@ -221,7 +217,32 @@ func (w Writer) UpdateCategory(ctx context.Context, tx pgx.Tx, id uuid.UUID, ver
 	if err := w.audit(ctx, tx, actor, "catalog.category.update", "catalog.category", id, categoryAudit(before), categoryAudit(after)); err != nil {
 		return Category{}, err
 	}
+	if !sameParent(before.ParentID, after.ParentID) {
+		if err := w.categoryTreeChanged(ctx, tx, actor.TenantID, after); err != nil {
+			return Category{}, err
+		}
+	}
 	return after, nil
+}
+
+// withText trả c với tên, slug, vị trí mới của p, đã chuẩn hóa và kiểm.
+func (p CategoryPatch) withText(c Category) (Category, error) {
+	if p.Name != nil {
+		c.Name = *p.Name
+	}
+	if p.Slug != nil {
+		c.Slug = *p.Slug
+	}
+	if p.Position != nil {
+		c.Position = *p.Position
+	}
+	var err error
+	c.Name, c.Slug, err = categoryText(c.Name, c.Slug)
+	return c, err
+}
+
+func sameParent(a, b *uuid.UUID) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
 // moveTarget kiểm việc đổi cha của c sang parentID (nil → gốc) dưới khóa cây và trả cha, depth mới của c.

@@ -94,10 +94,12 @@ func (c *Catalog) Campaign(ctx context.Context, tenant uuid.UUID, p gen.WebCampa
 	return &out, nil
 }
 
+// publicCampaign: targetIds là phạm vi đã mở rộng (CoverIDs: danh mục cha kèm danh mục con), vì website lọc sản phẩm
+// theo đúng danh mục của mẫu.
 func publicCampaign(c promotion.WebCampaign, now time.Time) gen.WebCampaignPublic {
 	return gen.WebCampaignPublic{
 		ID: c.ID, SellerId: c.SellerID, Name: c.Name, Percent: int32(c.Percent), //nolint:gosec // G115: 1–99
-		Scope: gen.WebCampaignScope(c.Scope), TargetIds: c.TargetIDs, AllowCoupon: c.AllowCoupon, Clearance: c.Clearance,
+		Scope: gen.WebCampaignScope(c.Scope), TargetIds: c.CoverIDs, AllowCoupon: c.AllowCoupon, Clearance: c.Clearance,
 		StartsAt: c.StartsAt, EndsAt: c.EndsAt, Status: gen.WebCampaignStatus(promotion.CampaignStatus(c, now)),
 		Revision: int32(c.Revision), Slug: promotion.CampaignSlug(c.Name), LinkKey: c.LinkKey, //nolint:gosec // G115: int4
 	}

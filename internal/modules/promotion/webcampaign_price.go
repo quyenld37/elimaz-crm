@@ -34,6 +34,12 @@ const (
 	ScopeCategories = "categories"
 )
 
+// Nơi áp của chiến dịch (KM-4): chỉ website, hay website và đơn nhân viên lên.
+const (
+	AppliesWeb       = "web"
+	AppliesAllOrders = "all_orders"
+)
+
 // maxSafeInteger là Number.MAX_SAFE_INTEGER: ngoài vùng này phép nhân số thực của website không còn chính xác, nên
 // chiến dịch không áp (giá thật của shop nhỏ hơn rất nhiều).
 const maxSafeInteger = 1<<53 - 1
@@ -73,16 +79,17 @@ func Running(c WebCampaign, now time.Time) bool {
 	return c.State == StateEnabled && CampaignStatus(c, now) == CampaignActive
 }
 
-// CampaignCovers cho biết phạm vi của c phủ biến thể v: cả shop, mẫu của v (products) hay đúng danh mục của mẫu
-// (categories; không tính danh mục cha), như campaignCovers của website.
+// CampaignCovers cho biết phạm vi của c phủ biến thể v: cả shop, mẫu của v (products) hay danh mục của mẫu
+// (categories). So với CoverIDs: chọn danh mục cha thì phủ cả danh mục con (KM-4). Website so bằng campaignCovers trên
+// danh sách đích đã mở rộng mà CRM công bố, nên hai bên ra cùng một giá.
 func CampaignCovers(c WebCampaign, v VariantRef) bool {
 	switch c.Scope {
 	case ScopeAll:
 		return true
 	case ScopeProducts:
-		return contains(c.TargetIDs, v.ProductID)
+		return contains(c.CoverIDs, v.ProductID)
 	case ScopeCategories:
-		return v.CategoryID != uuid.Nil && contains(c.TargetIDs, v.CategoryID)
+		return v.CategoryID != uuid.Nil && contains(c.CoverIDs, v.CategoryID)
 	}
 	return false
 }

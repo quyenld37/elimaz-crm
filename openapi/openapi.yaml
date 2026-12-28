@@ -25656,6 +25656,10 @@ components:
     WebCampaignScope:
       type: string
       enum: [all, products, categories]
+    WebCampaignAppliesTo:
+      type: string
+      enum: [web, all_orders]
+      description: Nơi áp — web chỉ website; all_orders website và đơn nhân viên lên (KM-4)
     WebCampaignState:
       type: string
       enum: [draft, enabled, paused]
@@ -25960,6 +25964,9 @@ components:
           type: boolean
           default: false
           description: Hàng cắt mã — mẫu thuộc chiến dịch đang chạy hiện ở "Siêu ưu đãi"
+        appliesTo:
+          $ref: "#/components/schemas/WebCampaignAppliesTo"
+          description: Không gửi thì là web (chỉ website)
         startsAt:
           type: string
           format: date-time
@@ -26002,7 +26009,7 @@ components:
           minimum: 0
     WebCampaignPreview:
       type: object
-      required: [revision, modelCount, variantCount, samples]
+      required: [revision, modelCount, variantCount, overlapCount, samples]
       properties:
         revision:
           type: integer
@@ -26013,6 +26020,10 @@ components:
         variantCount:
           type: integer
           format: int32
+        overlapCount:
+          type: integer
+          format: int32
+          description: Số mẫu sẽ đổi giá đang nằm trong một chiến dịch khác đã bật và chồng giờ (khách được giá thấp hơn, không cộng dồn)
         samples:
           type: array
           items:
@@ -26067,7 +26078,7 @@ components:
           maxLength: 300
     WebCampaign:
       type: object
-      required: [id, name, percent, scope, targetIds, allowCoupon, clearance, startsAt, endsAt, state, status, revision,
+      required: [id, name, percent, scope, targetIds, allowCoupon, clearance, appliesTo, startsAt, endsAt, state, status, revision,
                  linkKey, path, url, createdAt, updatedAt]
       properties:
         id:
@@ -26089,6 +26100,8 @@ components:
           type: boolean
         clearance:
           type: boolean
+        appliesTo:
+          $ref: "#/components/schemas/WebCampaignAppliesTo"
         startsAt:
           type: string
           format: date-time
@@ -26161,7 +26174,7 @@ components:
         modelCount:
           type: integer
           format: int32
-          description: Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục (Task 487)
+          description: Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục và các danh mục con còn dùng (Task 487, KM-4)
     WebCampaignSettings:
       type: object
       required: [maxPercent]
@@ -26202,6 +26215,7 @@ components:
           $ref: "#/components/schemas/WebCampaignScope"
         targetIds:
           type: array
+          description: Mẫu, hay danh mục đã chọn cộng mọi danh mục con còn dùng (KM-4); có thể nhiều hơn 30
           items:
             type: string
             format: uuid

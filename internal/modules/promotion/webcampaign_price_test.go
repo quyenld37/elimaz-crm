@@ -135,7 +135,8 @@ func TestBestCampaign(t *testing.T) {
 	}
 }
 
-// Phạm vi: all phủ mọi mẫu; products theo mã mẫu; categories theo đúng danh mục của mẫu (không tính danh mục cha).
+// Phạm vi: all phủ mọi mẫu; products theo mã mẫu; categories theo danh mục của mẫu trong CoverIDs
+// (KM-4: chọn cha thì CoverIDs có cả con; chỉ có TargetIDs là chưa đọc phạm vi nên không phủ gì).
 func TestCampaignCovers(t *testing.T) {
 	t.Parallel()
 	p, other, cat, parent := uuid.New(), uuid.New(), uuid.New(), uuid.New()
@@ -145,15 +146,18 @@ func TestCampaignCovers(t *testing.T) {
 		want bool
 	}{
 		{promotion.WebCampaign{Scope: promotion.ScopeAll}, true},
-		{promotion.WebCampaign{Scope: promotion.ScopeProducts, TargetIDs: []uuid.UUID{other, p}}, true},
-		{promotion.WebCampaign{Scope: promotion.ScopeProducts, TargetIDs: []uuid.UUID{other}}, false},
-		{promotion.WebCampaign{Scope: promotion.ScopeProducts, TargetIDs: []uuid.UUID{cat}}, false},
-		{promotion.WebCampaign{Scope: promotion.ScopeCategories, TargetIDs: []uuid.UUID{cat}}, true},
-		{promotion.WebCampaign{Scope: promotion.ScopeCategories, TargetIDs: []uuid.UUID{parent}}, false},
-		{promotion.WebCampaign{Scope: promotion.ScopeCategories, TargetIDs: []uuid.UUID{p}}, false},
+		{promotion.WebCampaign{Scope: promotion.ScopeProducts, CoverIDs: []uuid.UUID{other, p}}, true},
+		{promotion.WebCampaign{Scope: promotion.ScopeProducts, CoverIDs: []uuid.UUID{other}}, false},
+		{promotion.WebCampaign{Scope: promotion.ScopeProducts, CoverIDs: []uuid.UUID{cat}}, false},
+		{promotion.WebCampaign{Scope: promotion.ScopeCategories, CoverIDs: []uuid.UUID{cat}}, true},
+		{promotion.WebCampaign{
+			Scope: promotion.ScopeCategories, TargetIDs: []uuid.UUID{parent}, CoverIDs: []uuid.UUID{parent, cat},
+		}, true},
+		{promotion.WebCampaign{Scope: promotion.ScopeCategories, CoverIDs: []uuid.UUID{parent}}, false},
+		{promotion.WebCampaign{Scope: promotion.ScopeCategories, CoverIDs: []uuid.UUID{p}}, false},
 	} {
 		if got := promotion.CampaignCovers(tc.c, ref); got != tc.want {
-			t.Errorf("%s %v: %v, cần %v", tc.c.Scope, tc.c.TargetIDs, got, tc.want)
+			t.Errorf("%s %v: %v, cần %v", tc.c.Scope, tc.c.CoverIDs, got, tc.want)
 		}
 	}
 }

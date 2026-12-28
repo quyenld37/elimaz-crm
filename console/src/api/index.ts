@@ -4183,6 +4183,7 @@ export type {
   WebBirthdayStopResponses,
   WebBirthdayStopResult,
   WebCampaign,
+  WebCampaignAppliesTo,
   WebCampaignCounts,
   WebCampaignData,
   WebCampaignError,

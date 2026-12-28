@@ -138,6 +138,7 @@ hay bỏ khóa đã có.
 |---|---|---|---|---|
 | `product.updated` | `product` (mã mẫu) | `{productId, sellerId, version}` | tạo, sửa mẫu; thêm, sửa biến thể (version mẫu tăng) | 27 |
 | `price.changed` | `variant` (mã biến thể) | `{productId, sellerId, variantIds: [<id>], price}` | giá bán của biến thể đổi | 27 |
+| `category.tree_changed` | `category` (mã danh mục) | `{categoryId, version}` | thêm danh mục con, đổi cha của danh mục (`catalog.Writer`; seq = `version` mới). Consumer `webcache` làm mới vùng `campaigns`, `banners`: chiến dịch ở danh mục cha phủ cả danh mục con | KM-4 |
 | `stock.changed` | `balance:<variant>:<warehouse>` | `{variantIds: [<variant>], warehouseId, sellerId}` | số dư tồn đổi | 28 |
 | `order.created` | `order` (mã đơn) | `{orderId, sellerId, version, customerId, status}` | tạo đơn (seq 1; Task 73 thêm `customerId`, `status`) | 30, 73 |
 | `order.confirmed` | `order` (mã đơn) | `{orderId, sellerId, version, customerId, status}` | đơn sang Đã xác nhận (tạo thẳng confirmed: ngay khi tạo, seq 2; mở lại đơn đã hủy `Writer.Reopen`, ADR-51: ngay sau một `order.updated`) | 30, 73 |
