@@ -33,12 +33,13 @@ export const screens: readonly ScreenRoute[] = [
     element: <AttributeList />,
   },
   // Task 324: thêm mẫu ("/san-pham/moi") và sửa mẫu; Task 723: đường cũ chuyển về danh sách mở khung phải. Xem cần
-  // catalog.read; thêm, sửa, xóa theo khóa riêng (productRights.ts).
+  // catalog.read và catalog.detail; thêm, sửa, xóa theo khóa riêng (productRights.ts).
   {
     path: "/san-pham/:id",
     label: "Sửa mẫu",
     group: "Sản phẩm",
     permission: "catalog.read",
+    alsoRequires: ["catalog.detail"],
     hidden: true,
     order: 10,
     element: <ProductRedirect />,
