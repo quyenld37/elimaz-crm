@@ -330,6 +330,7 @@ func (r *claimRun) create(ctx context.Context, def PageDefaults) (ClaimResult, e
 		ExternalRef: fmt.Sprintf(externalRefFmt, r.cm.ExternalID.String), TrafficSourceID: def.TrafficSourceID,
 		Customer: customer.OrderCustomerInput{CustomerID: &cust, Source: customer.SourceChat}, Lines: lines,
 		Intent: order.IntentDraft, ConversationID: &conv, ChannelAccountID: &acc,
+		AutoCampaign: true, // không có người xem giá: tự áp chiến dịch đang chạy (KM-5)
 	}, r.env.Actor, r.now)
 	if err != nil {
 		return ClaimResult{}, sellerErr(fmt.Errorf("tạo đơn nháp từ comment: %w", err))
@@ -360,8 +361,9 @@ func (r *claimRun) addToDraft(ctx context.Context) (ClaimResult, error) {
 		return ClaimResult{}, ErrDraftMismatch
 	}
 	lines := mergeLines(d.Items, r.in.Items)
-	res, err := r.env.Orders.Edit(ctx, r.tx, r.acc.SellerID, d.ID, order.EditInput{Version: r.in.ExpectedVersion, Lines: &lines},
-		r.env.Actor, r.now)
+	res, err := r.env.Orders.Edit(ctx, r.tx, r.acc.SellerID, d.ID, order.EditInput{
+		Version: r.in.ExpectedVersion, Lines: &lines, AutoCampaign: true,
+	}, r.env.Actor, r.now)
 	if err != nil {
 		return ClaimResult{}, sellerErr(fmt.Errorf("thêm vào đơn nháp: %w", err))
 	}
@@ -377,7 +379,7 @@ func sellerErr(err error) error {
 	return err
 }
 
-// mergeLines là dòng mong muốn của đơn sau khi thêm items: dòng cũ giữ ItemID (cộng số lượng khi trùng biến thể), biến
+// mergeLines là dòng mong muốn của đơn sau khi thêm items: dòng cũ giữ ItemID, chiến dịch (cộng số lượng khi trùng biến thể), biến
 // thể mới thành dòng mới theo thứ tự gửi.
 func mergeLines(cur []order.Item, items []ClaimItem) []order.EditLine {
 	out := make([]order.EditLine, 0, len(cur)+len(items))
@@ -385,7 +387,11 @@ func mergeLines(cur []order.Item, items []ClaimItem) []order.EditLine {
 	for _, it := range cur {
 		id := it.ID
 		at[it.VariantID] = len(out)
-		out = append(out, order.EditLine{ItemID: &id, VariantID: it.VariantID, Quantity: it.Qty, LineDiscount: it.LineDiscount})
+		l := order.EditLine{ItemID: &id, VariantID: it.VariantID, Quantity: it.Qty, LineDiscount: it.LineDiscount}
+		if l.Campaign = it.Campaign.Claim(); l.Campaign != nil {
+			l.LineDiscount = 0 // giảm của dòng là giảm chiến dịch, máy chủ nhân lại theo số lượng
+		}
+		out = append(out, l)
 	}
 	for _, it := range items {
 		if i, ok := at[it.VariantID]; ok {

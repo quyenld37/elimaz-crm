@@ -54,7 +54,7 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy dùng 
 | TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-3 | Tổng tồn, giá trị tồn | Opus | ✅ Đã pass | 25/12 | Pull request 45: reviewer ĐẠT, CI xanh; đã gộp |
-| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Máy chủ dev 28/12: Doanh thu, số đơn, Lợi nhuận, 4 nhóm trạng thái, Bán chạy, Tồn kho khớp số cộng tay từ danh sách đơn và báo cáo; mọi lựa chọn kỳ, bấm số, bấm ngày, bấm mã đạt; 375 không tràn. Sửa một lỗi: Đơn mới hiện đơn khách trả như đơn bán. Dữ liệu chủ yếu là đơn thử. Chưa kiểm: điện thoại thật, Safari trên máy thật |
+| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Máy chủ dev 28/12: Doanh thu, số đơn, Lợi nhuận, 4 nhóm trạng thái, Bán chạy, Tồn kho khớp số cộng tay từ danh sách đơn và báo cáo; mọi lựa chọn kỳ, bấm số, bấm ngày, bấm mã đạt; 375 không tràn. Sửa một lỗi: Đơn mới hiện đơn khách trả như đơn bán. Bản sửa đã lên máy chủ 28/12, thử lại đạt. Dữ liệu chủ yếu là đơn thử. Chưa kiểm: điện thoại thật, Safari trên máy thật |
 | TQ-4 | Lợi nhuận theo kênh | Opus | ✅ Xong | 25/12 | Pull request 69 đã gộp, reviewer ĐẠT, CI xanh (`TestOverview_Cost`, `TestReportsAPI_OverviewProfit`) |
 
 ## Báo cáo
@@ -105,7 +105,7 @@ Plan: `khuyen-mai-man-hinh.md`, `khuyen-mai-may-chu.md`.
 | KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ✅ Đã pass | 25/12 | Pull request 120: `reviewer` ĐẠT, CI xanh, đã gộp |
 | Màn 5 | Nối API thật | Opus | ✅ Đã pass | 25/12 | tsc, eslint sạch; vitest 64 test đạt; trọn luồng với máy chủ thật ở `TestCouponFlow_ScreenToOrder` (CI); tự bấm trên dữ liệu giả ở 1512, xem 768, 375. Nghiệm thu với máy chủ thật 27/12: đạt 27 bước; bấm lại 28/12 trên bản mới nhất: đạt 31 bước, [lượt chạy 52145081841](https://github.com/quyenld37/elimaz-crm/actions/runs/52145081841) |
 | KM-4 | Chiến dịch: nơi áp, danh mục con, báo trùng | Opus | ✅ Xong | 28/12 | Pull request mang dòng này: thêm Nơi áp (chưa có tác dụng ở đơn nhân viên tới khi KM-5 gộp), danh mục cha tính cả danh mục con, số sản phẩm trùng chiến dịch khác. Test chạy ở CI |
-| KM-5 | Giá chiến dịch ở đơn nhân viên lên | Opus | ⬜ Chưa |  |  |
+| KM-5 | Giá chiến dịch ở đơn nhân viên lên | Opus | ✅ Xong | 29/12 | Pull request mang dòng này: đơn nhân viên và chốt live lấy giá chiến dịch "Mọi đơn", lệch giá thì báo giá mới, sửa đơn giữ giá đã chốt (ADR-56). Form đơn chưa nối (Màn 6 Bước 3). Test chạy ở CI |
 | Màn 6 | Chiến dịch giảm giá | Sonnet | ⬜ Chưa |  |  |
 | KM-6 | Mã sinh nhật dùng ở đơn nhân viên | Sonnet | ⬜ Chưa |  |  |
 | Màn 8 | Quà sinh nhật | Sonnet | ⬜ Chưa |  |  |
@@ -207,6 +207,7 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`, `ctv-chong-gian-lan.md`. Các dòng x
 | Màn 9 | Nối API thật, chạy kỳ thử | Opus | ✅ Đã pass | 28/12 | Pull request 234 đã gộp; nghiệm thu 100/100 bước, ba kỳ chi khớp sổ: https://github.com/quyenld37/elimaz-crm/actions/runs/52169286572. Trang CTV trên website mới kiểm API |
 | CTV-11 | Đơn lúc tạm dừng, số Đang giữ, bỏ CTV khỏi đơn (plan việc 12, chủ shop duyệt 28/12) | Opus | ✅ Đã pass | 28/12 | Pull request mang dòng này; vitest 140 test CTV đạt; nghiệm thu trọn luồng trên máy chủ thử 139/139 bước (lượt 52275158915) |
 | Màn 10 | Thử như thật trên trang thật | Opus | ✅ Đạt tới bước Được duyệt | 28/12 | 11 đơn thử tạo trong CRM: mua qua mã, tự mua, quá mốc giữ, sai mã, lúc tạm dừng, trả hàng, hủy đơn trả trước, bỏ CTV, hai người duyệt, máy tự duyệt; đối soát sổ Khớp. Đã xóa dữ liệu thử, cài đặt về Tắt, 14 ngày. Chưa thử: kỳ chi (tháng 12 lập được từ 1/1/2027), thông tin nhận tiền, đơn đặt từ website. Trước khi bật: thay quy tắc, điều khoản, xác nhận thuế bản thử; bật phần CTV trên web; sửa link giới thiệu đang trỏ web cũ |
+| Màn 10 | Đặt đơn từ web, thiết lập như live, kỳ chi | Opus | ✅ Đạt trên trang thật tới kỳ thử | 28/12 | 4 đơn đặt từ web.elimaz.com.vn đạt (link, gõ mã, tự mua, mã sai). Cài đặt: quy tắc 10%, điều khoản 2026-12-28, chế độ Mở. Link giới thiệu theo tên miền website (pull request 266, trang thật chạy `7c5f3a05`). Kỳ chi trên trang thật: chặn tháng chưa hết, chặn kỳ thật khi chưa có kỳ thử, dồn khoản dưới 200.000đ, chặn khi thiếu hồ sơ nhận tiền. Trừ thuế, duyệt kỳ thật, ghi đã trả: đạt trên GitHub (run 52337584451, 138/139 bước; bước hỏng sửa ở pull request 281), chưa bấm trên trang thật. Đã xóa dữ liệu thử. Còn: hỏi kế toán về thuế, tài khoản khách trên web để CTV đồng ý điều khoản |
 | Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  | |
 
 ## Website

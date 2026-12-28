@@ -51,6 +51,10 @@ export type Error = {
     statementId?: string;
     quote?: WebQuote;
     /**
+     * Chỉ có ở campaign_changed — giá chiến dịch hiện tại của các dòng lệch, theo thứ tự gửi (KM-5)
+     */
+    campaignPrices?: Array<CampaignPrice>;
+    /**
      * Chỉ có ở item_unavailable — biến thể không bán được trên web, theo thứ tự gửi (Task 194); ở out_of_stock — đúng một phần tử, biến thể của variantId (chốt comment live đọc mảng, Task 172)
      */
     variantIds?: Array<string>;
@@ -903,6 +907,7 @@ export type CreateOrderRequest = {
         qty: number;
         lineDiscount?: Money;
         unitPrice?: Money;
+        campaign?: LineCampaignRef;
     }>;
     shippingDraft?: OrderShippingDraft;
     shipAddress?: ShipAddressInput;
@@ -1066,6 +1071,7 @@ export type OrderItem = {
      * Khối lượng một cái, gram (bảng sản phẩm ở tab In và đóng gói); chỉ getOrder điền, biến thể chưa nhập khối lượng thì bỏ
      */
     weightGrams?: number;
+    campaign?: LineCampaign;
 };
 
 /**
@@ -4347,6 +4353,42 @@ export type ReturnSummary = {
     status: ReturnStatus;
 };
 
+/**
+ * Chiến dịch áp cho dòng và số tiền giảm mỗi cái nhân viên đang thấy (KM-5). Máy chủ tính lại: khác hoặc đã hết → 409 campaign_changed kèm campaignPrices, không ghi gì. Gửi cùng unitPrice hay lineDiscount khác 0, ở đơn web, đơn đổi hàng → 400. Không phải giảm tay: không cần order.discount. Khi sửa đơn, gửi đúng chiến dịch đang lưu của dòng thì giữ số giảm mỗi cái đó (kể cả chiến dịch đã hết), nhân theo số lượng; dòng đang có chiến dịch mà không gửi, lại đổi số lượng, giá hay giảm dòng → mất chiến dịch.
+ */
+export type LineCampaignRef = {
+    id: string;
+    unitDiscount: Money;
+};
+
+export type LineCampaign = {
+    id: string;
+    /**
+     * Rỗng khi chiến dịch đã xóa
+     */
+    name: string;
+    percent: number;
+    unitDiscount: Money;
+    /**
+     * false → tiền của dòng nằm ngoài phần được áp mã giảm giá
+     */
+    allowCoupon: boolean;
+};
+
+export type CampaignPrice = {
+    variantId: string;
+    listPrice: Money;
+    campaign?: LineCampaign;
+};
+
+export type CampaignPriceList = {
+    items: Array<CampaignPrice>;
+};
+
+export type QuoteStaffCampaignsRequest = {
+    variantIds: Array<string>;
+};
+
 export type OrderLineInput = {
     variantId: string;
     qty: number;
@@ -4362,6 +4404,7 @@ export type EditOrderLine = {
     qty: number;
     lineDiscount?: Money;
     unitPrice?: Money;
+    campaign?: LineCampaignRef;
 };
 
 /**
@@ -21447,6 +21490,31 @@ export type PickShippingFeeResponses = {
 };
 
 export type PickShippingFeeResponse = PickShippingFeeResponses[keyof PickShippingFeeResponses];
+
+export type QuoteStaffCampaignsData = {
+    body: QuoteStaffCampaignsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/orders/campaign-prices';
+};
+
+export type QuoteStaffCampaignsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type QuoteStaffCampaignsError = QuoteStaffCampaignsErrors[keyof QuoteStaffCampaignsErrors];
+
+export type QuoteStaffCampaignsResponses = {
+    /**
+     * quoteStaffCampaigns
+     */
+    200: CampaignPriceList;
+};
+
+export type QuoteStaffCampaignsResponse = QuoteStaffCampaignsResponses[keyof QuoteStaffCampaignsResponses];
 
 export type GetAutoDispatchSettingsData = {
     body?: never;

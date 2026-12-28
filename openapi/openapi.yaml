@@ -7793,6 +7793,29 @@ paths:
                 $ref: "#/components/schemas/ShippingFeePick"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/orders/campaign-prices:
+    post:
+      operationId: quoteStaffCampaigns
+      summary: 'Giá chiến dịch lúc này của các biến thể cho đơn nhân viên đang lên; chỉ đọc (KM-5)'
+      description: 'Chỉ tính chiến dịch đang chạy áp "Mọi đơn" (appliesTo = all_orders). Biến thể không bán được thì không có trong kết quả; biến thể không có chiến dịch thì dòng không có campaign. Lúc tạo, sửa đơn máy chủ tính lại: lệch → 409 campaign_changed kèm giá mới.'
+      x-permission: order.create
+      x-idempotency: exempt
+      x-idempotency-reason: "Chỉ đọc giá chiến dịch từ thân yêu cầu, không ghi dữ liệu"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuoteStaffCampaignsRequest"
+      responses:
+        "200":
+          description: quoteStaffCampaigns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CampaignPriceList"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/fulfillment-auto-dispatch/settings:
     get:
       operationId: getAutoDispatchSettings
@@ -14336,6 +14359,8 @@ components:
         - print_template_too_long
         # Chiến dịch giảm giá web (M5, Task 452)
         - campaign_running
+        # Giá chiến dịch ở đơn nhân viên (KM-5), kèm campaignPrices
+        - campaign_changed
         - percent_too_high
         - preview_required
         # Đơn web (M5, Task 194)
@@ -14542,6 +14567,11 @@ components:
         quote:
           # Chỉ có ở quote_changed — báo giá CRM hiện tại của đơn web (Task 194)
           $ref: "#/components/schemas/WebQuote"
+        campaignPrices:
+          type: array
+          items:
+            $ref: "#/components/schemas/CampaignPrice"
+          description: Chỉ có ở campaign_changed — giá chiến dịch hiện tại của các dòng lệch, theo thứ tự gửi (KM-5)
         variantIds:
           type: array
           items:
@@ -15859,6 +15889,8 @@ components:
               unitPrice:
                 $ref: "#/components/schemas/Money"
                 description: Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn chốt live gửi → 400
+              campaign:
+                $ref: "#/components/schemas/LineCampaignRef"
         shippingDraft:
           $ref: "#/components/schemas/OrderShippingDraft"
         shipAddress:
@@ -16158,6 +16190,9 @@ components:
           type: integer
           format: int32
           description: Khối lượng một cái, gram (bảng sản phẩm ở tab In và đóng gói); chỉ getOrder điền, biến thể chưa nhập khối lượng thì bỏ
+        campaign:
+          $ref: "#/components/schemas/LineCampaign"
+          description: Chiến dịch đang áp trên dòng của đơn nhân viên, đơn chốt live (KM-5); chỉ getOrder điền, đơn web và dòng không có chiến dịch thì bỏ
     CreateShipmentRequest:
       type: object
       required: [carrierAccountId]
@@ -21528,6 +21563,72 @@ components:
           $ref: "#/components/schemas/ReturnKind"
         status:
           $ref: "#/components/schemas/ReturnStatus"
+    LineCampaignRef:
+      type: object
+      additionalProperties: false
+      required: [id, unitDiscount]
+      description: >-
+        Chiến dịch áp cho dòng và số tiền giảm mỗi cái nhân viên đang thấy (KM-5). Máy chủ tính lại: khác hoặc đã hết → 409
+        campaign_changed kèm campaignPrices, không ghi gì. Gửi cùng unitPrice hay lineDiscount khác 0, ở đơn web, đơn đổi hàng
+        → 400. Không phải giảm tay: không cần order.discount. Khi sửa đơn, gửi đúng chiến dịch đang lưu của dòng thì giữ số
+        giảm mỗi cái đó (kể cả chiến dịch đã hết), nhân theo số lượng; dòng đang có chiến dịch mà không gửi, lại đổi số lượng,
+        giá hay giảm dòng → mất chiến dịch.
+      properties:
+        id:
+          type: string
+          format: uuid
+        unitDiscount:
+          $ref: "#/components/schemas/Money"
+    LineCampaign:
+      type: object
+      required: [id, name, percent, unitDiscount, allowCoupon]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: Rỗng khi chiến dịch đã xóa
+        percent:
+          type: integer
+          format: int32
+        unitDiscount:
+          $ref: "#/components/schemas/Money"
+        allowCoupon:
+          type: boolean
+          description: false → tiền của dòng nằm ngoài phần được áp mã giảm giá
+    CampaignPrice:
+      type: object
+      required: [variantId, listPrice]
+      properties:
+        variantId:
+          type: string
+          format: uuid
+        listPrice:
+          $ref: "#/components/schemas/Money"
+        campaign:
+          $ref: "#/components/schemas/LineCampaign"
+          description: Bỏ khi không có chiến dịch nào áp được
+    CampaignPriceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CampaignPrice"
+    QuoteStaffCampaignsRequest:
+      type: object
+      additionalProperties: false
+      required: [variantIds]
+      properties:
+        variantIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
     OrderLineInput:
       type: object
       additionalProperties: false
@@ -21565,6 +21666,8 @@ components:
         unitPrice:
           $ref: "#/components/schemas/Money"
           description: Giá bán nhân viên gõ; bỏ trống thì dòng đang có giữ giá cũ, dòng mới lấy giá hiện hành. Đơn web, đơn chốt live gửi → 400
+        campaign:
+          $ref: "#/components/schemas/LineCampaignRef"
     UpdateOrderRequest:
       type: object
       additionalProperties: false

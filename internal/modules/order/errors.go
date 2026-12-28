@@ -110,6 +110,9 @@ var (
 	// ErrPriceForbidden: người lên, sửa đơn không được gõ giá bán (KeepPrices) mà đơn giá khác giá niêm yết (đơn mới,
 	// dòng mới) hay khác giá đang lưu (dòng đang có).
 	ErrPriceForbidden = errors.New("order: không được sửa giá bán")
+	// ErrCampaignChanged: chiến dịch bên gọi nêu cho dòng đơn đã đổi giá, đã hết hay không áp cho đơn nhân viên (KM-5); lỗi
+	// cụ thể là *CampaignChangedError.
+	ErrCampaignChanged = errors.New("order: chiến dịch của dòng đơn đã đổi")
 )
 
 // FallbackImportExistsError là chi tiết của ErrFallbackImportExists: bản nhập đã có của cùng tệp.

@@ -240,7 +240,7 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 	for _, it := range req.Items {
 		in.Lines = append(in.Lines, order.LineInput{
 			VariantID: it.VariantId, Quantity: it.Qty, LineDiscount: int64(it.LineDiscount.Or(0)),
-			UnitPrice: optMoney(it.UnitPrice),
+			UnitPrice: optMoney(it.UnitPrice), Campaign: campaignClaimIn(it.Campaign),
 		})
 	}
 	if r, ok := req.ReferralRef.Get(); ok {
@@ -319,7 +319,7 @@ func isOrderRefusal(err error) bool {
 		order.ErrOutOfStock, order.ErrNotForSale, order.ErrMixedSellers, order.ErrTotalOverflow, order.ErrInvalidInput,
 		order.ErrDuplicateOrder, order.ErrVariantNotFound, order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds,
 		order.ErrAddressIncomplete, order.ErrTrafficSourceInactive, order.ErrSourceOrderNotFound,
-		order.ErrPriceForbidden,
+		order.ErrPriceForbidden, order.ErrCampaignChanged,
 		customer.ErrInvalidInput, customer.ErrNotFound,
 		customer.ErrInvalidPhone, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,
 		promotion.ErrCouponRejected,

@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -17,7 +16,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order/internal/pricing"
-	"elimaz.com.vn/crm/internal/modules/order/internal/store"
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/logging"
 )
@@ -230,42 +228,17 @@ func webStock(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]in
 	return out, nil
 }
 
-// webCampaigns trả chiến dịch thắng của các dòng bán được (danh mục của mẫu đọc từ catalog.products_v).
+// webCampaigns trả chiến dịch thắng của các dòng bán được.
 func webCampaigns(ctx context.Context, tx pgx.Tx, seller uuid.UUID, lines []WebLine, sale map[uuid.UUID]catalog.SaleVariant,
 	now time.Time,
 ) (map[uuid.UUID]promotion.Applied, error) {
-	var products []uuid.UUID
-	for _, l := range lines {
-		if sv, ok := sale[l.VariantID]; ok && !slices.Contains(products, sv.ProductID) {
-			products = append(products, sv.ProductID)
-		}
-	}
-	if len(products) == 0 {
-		return map[uuid.UUID]promotion.Applied{}, nil
-	}
-	rows, err := store.New(tx).ProductCategories(ctx, store.ProductCategoriesParams{SellerID: seller, ProductIds: products})
-	if err != nil {
-		return nil, fmt.Errorf("đọc danh mục của mẫu: %w", err)
-	}
-	cats := make(map[uuid.UUID]uuid.UUID, len(rows))
-	for _, r := range rows {
-		if r.CategoryID.Valid {
-			cats[r.ProductID] = uuid.UUID(r.CategoryID.Bytes)
-		}
-	}
-	refs := make([]promotion.VariantRef, 0, len(lines))
+	vs := make([]catalog.SaleVariant, 0, len(lines))
 	for _, l := range lines {
 		if sv, ok := sale[l.VariantID]; ok {
-			refs = append(refs, promotion.VariantRef{
-				VariantID: sv.ID, ProductID: sv.ProductID, CategoryID: cats[sv.ProductID], ListPrice: sv.Price,
-			})
+			vs = append(vs, sv)
 		}
 	}
-	out, err := promotion.ActiveForVariants(ctx, tx, seller, refs, now)
-	if err != nil {
-		return nil, fmt.Errorf("báo giá web: %w", err)
-	}
-	return out, nil
+	return runningCampaigns(ctx, tx, seller, vs, promotion.PlaceWeb, now)
 }
 
 // applyWebCoupon kiểm mã code (promotion.Check, chỉ đọc) trên nền là tiền sau giảm chiến dịch của các dòng được áp mã

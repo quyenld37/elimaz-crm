@@ -1158,6 +1158,9 @@ import type {
   PutViewLimitsData,
   PutViewLimitsErrors,
   PutViewLimitsResponses,
+  QuoteStaffCampaignsData,
+  QuoteStaffCampaignsErrors,
+  QuoteStaffCampaignsResponses,
   ReceiveReturnData,
   ReceiveReturnErrors,
   ReceiveReturnResponses,
@@ -6122,6 +6125,23 @@ export const pickShippingFee = <ThrowOnError extends boolean = false>(
 ): RequestResult<PickShippingFeeResponses, PickShippingFeeErrors, ThrowOnError> =>
   (options.client ?? client).post<PickShippingFeeResponses, PickShippingFeeErrors, ThrowOnError>({
     url: "/api/v1/orders/shipping-fee",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Giá chiến dịch lúc này của các biến thể cho đơn nhân viên đang lên; chỉ đọc (KM-5)
+ *
+ * Chỉ tính chiến dịch đang chạy áp "Mọi đơn" (appliesTo = all_orders). Biến thể không bán được thì không có trong kết quả; biến thể không có chiến dịch thì dòng không có campaign. Lúc tạo, sửa đơn máy chủ tính lại: lệch → 409 campaign_changed kèm giá mới.
+ */
+export const quoteStaffCampaigns = <ThrowOnError extends boolean = false>(
+  options: Options<QuoteStaffCampaignsData, ThrowOnError>,
+): RequestResult<QuoteStaffCampaignsResponses, QuoteStaffCampaignsErrors, ThrowOnError> =>
+  (options.client ?? client).post<QuoteStaffCampaignsResponses, QuoteStaffCampaignsErrors, ThrowOnError>({
+    url: "/api/v1/orders/campaign-prices",
     ...options,
     headers: {
       "Content-Type": "application/json",

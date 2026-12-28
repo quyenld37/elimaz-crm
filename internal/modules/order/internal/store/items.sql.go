@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const insertOrderItem = `-- name: InsertOrderItem :exec
@@ -52,6 +53,58 @@ func (q *Queries) InsertOrderItem(ctx context.Context, arg InsertOrderItemParams
 		arg.NetAmount,
 	)
 	return err
+}
+
+const itemCampaigns = `-- name: ItemCampaigns :many
+SELECT i.id, i.web_campaign_id, i.web_campaign_revision, i.web_campaign_percent, i.web_campaign_discount, i.no_coupon,
+       coalesce(c.name, '')::text AS name
+FROM ord.order_items AS i
+LEFT JOIN promotion.web_campaigns_v AS c ON c.id = i.web_campaign_id AND c.seller_id = i.seller_id
+WHERE i.seller_id = $1 AND i.order_id = $2 AND i.web_campaign_id IS NOT NULL
+`
+
+type ItemCampaignsParams struct {
+	SellerID uuid.UUID
+	OrderID  uuid.UUID
+}
+
+type ItemCampaignsRow struct {
+	ID                  uuid.UUID
+	WebCampaignID       pgtype.UUID
+	WebCampaignRevision pgtype.Int4
+	WebCampaignPercent  pgtype.Int4
+	WebCampaignDiscount pgtype.Int8
+	NoCoupon            bool
+	Name                string
+}
+
+// Dòng của đơn nhân viên, đơn chốt live được giảm theo chiến dịch (KM-5) kèm tên chiến dịch (đã xóa → rỗng).
+func (q *Queries) ItemCampaigns(ctx context.Context, arg ItemCampaignsParams) ([]ItemCampaignsRow, error) {
+	rows, err := q.db.Query(ctx, itemCampaigns, arg.SellerID, arg.OrderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ItemCampaignsRow{}
+	for rows.Next() {
+		var i ItemCampaignsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WebCampaignID,
+			&i.WebCampaignRevision,
+			&i.WebCampaignPercent,
+			&i.WebCampaignDiscount,
+			&i.NoCoupon,
+			&i.Name,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listOrderItems = `-- name: ListOrderItems :many

@@ -106,6 +106,9 @@ func checkReopen(ctx context.Context, tx pgx.Tx, q *store.Queries, o *Order) err
 // reopenMoney dùng lại hay bỏ mã giảm giá của đơn đã hủy e.cur, tính lại và ghi tiền của đơn (version + 1), phát
 // order.updated. Đường của Edit với dòng, giá, phí giữ nguyên; chỉ trường mã có thể đổi.
 func (e *editRun) reopenMoney(ctx context.Context, drop bool) error {
+	if err := attachCampaigns(ctx, e.q, &e.cur); err != nil {
+		return err
+	}
 	code, held, err := e.couponOfCancelled(ctx)
 	if err != nil {
 		return err

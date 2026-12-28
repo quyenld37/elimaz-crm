@@ -35,6 +35,8 @@ export function orderValues(o: Order, s: Shipment | undefined, shop: ShopProfile
   return {
     ...shopOf(shop, o.warehouseId),
     maDon: o.code,
+    // "self": hãng tự giao (fulfillment.SelfCarrierKey).
+    tuGiao: s?.carrierKey === "self" ? "1" : "",
     maVanDon: code,
     coMa: code,
     chuaGui: code === "" ? "1" : "",

@@ -189,17 +189,8 @@ func (w Writer) UpdateCategory(ctx context.Context, tx pgx.Tx, id uuid.UUID, ver
 	if err != nil {
 		return Category{}, err
 	}
-	after := before
-	if patch.Name != nil {
-		after.Name = *patch.Name
-	}
-	if patch.Slug != nil {
-		after.Slug = *patch.Slug
-	}
-	if patch.Position != nil {
-		after.Position = *patch.Position
-	}
-	if after.Name, after.Slug, err = categoryText(after.Name, after.Slug); err != nil {
+	after, err := patch.withText(before)
+	if err != nil {
 		return Category{}, err
 	}
 	if patch.Move {
@@ -232,6 +223,22 @@ func (w Writer) UpdateCategory(ctx context.Context, tx pgx.Tx, id uuid.UUID, ver
 		}
 	}
 	return after, nil
+}
+
+// withText trả c với tên, slug, vị trí mới của p, đã chuẩn hóa và kiểm.
+func (p CategoryPatch) withText(c Category) (Category, error) {
+	if p.Name != nil {
+		c.Name = *p.Name
+	}
+	if p.Slug != nil {
+		c.Slug = *p.Slug
+	}
+	if p.Position != nil {
+		c.Position = *p.Position
+	}
+	var err error
+	c.Name, c.Slug, err = categoryText(c.Name, c.Slug)
+	return c, err
 }
 
 func sameParent(a, b *uuid.UUID) bool {

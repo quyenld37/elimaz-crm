@@ -513,15 +513,11 @@ func (c quoteCart) check(rt *rapid.T, in order.WebQuoteInput, q order.WebQuote) 
 	}
 }
 
-// [KM-4] Web hiện một giá, giỏ hàng tính một giá: chiến dịch ở danh mục cha, mẫu ở danh mục cháu. Website lọc mẫu theo
-// đúng danh mục trong danh sách đích CRM công bố (CoverIDs); mẫu nào web thấy giảm thì báo giá phải giảm đúng bằng thế.
-func TestCampaign_ChildCategory_WebQuoteMatches(t *testing.T) {
-	t.Parallel()
-	e := newQuoteEnv(t)
-	inTree, v1 := e.product(5, 333333)
-	outside, v2 := e.product(5, 200000)
-	var cats [4]uuid.UUID // ao > ao-so-mi > ao-so-mi-lua, vay
-	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+// categoryTree tạo cây ao > ao-so-mi > ao-so-mi-lua và danh mục vay; inTree nằm ở ao-so-mi-lua, outside ở vay.
+func (e *quoteEnv) categoryTree(inTree, outside uuid.UUID) [4]uuid.UUID {
+	e.t.Helper()
+	var cats [4]uuid.UUID
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
 		for i, c := range []struct {
 			slug   string
 			parent int
@@ -531,18 +527,29 @@ func TestCampaign_ChildCategory_WebQuoteMatches(t *testing.T) {
 			if c.parent >= 0 {
 				parent, depth = &cats[c.parent], c.parent+2
 			}
-			if err := tx.QueryRow(t.Context(), `INSERT INTO catalog.categories (tenant_id, parent_id, name, slug, depth)
+			if err := tx.QueryRow(e.t.Context(), `INSERT INTO catalog.categories (tenant_id, parent_id, name, slug, depth)
 				VALUES ($1, $2, $3, $3, $4) RETURNING id`, e.tenant, parent, c.slug, depth).Scan(&cats[i]); err != nil {
 				return err //nolint:wrapcheck // test
 			}
 		}
 		for p, c := range map[uuid.UUID]uuid.UUID{inTree: cats[2], outside: cats[3]} {
-			if _, err := tx.Exec(t.Context(), `UPDATE catalog.products SET category_id = $1 WHERE id = $2`, c, p); err != nil {
+			if _, err := tx.Exec(e.t.Context(), `UPDATE catalog.products SET category_id = $1 WHERE id = $2`, c, p); err != nil {
 				return err //nolint:wrapcheck // test
 			}
 		}
 		return nil
 	})
+	return cats
+}
+
+// [KM-4] Web hiện một giá, giỏ hàng tính một giá: chiến dịch ở danh mục cha, mẫu ở danh mục cháu. Website lọc mẫu theo
+// đúng danh mục trong danh sách đích CRM công bố (CoverIDs); mẫu nào web thấy giảm thì báo giá phải giảm đúng bằng thế.
+func TestCampaign_ChildCategory_WebQuoteMatches(t *testing.T) {
+	t.Parallel()
+	e := newQuoteEnv(t)
+	inTree, v1 := e.product(5, 333333)
+	outside, v2 := e.product(5, 200000)
+	cats := e.categoryTree(inTree, outside)
 	e.enableCampaign(promotion.WebCampaignInput{
 		Name: "Áo", Percent: 30, Scope: promotion.ScopeCategories, TargetIDs: []uuid.UUID{cats[0]},
 		StartsAt: e.now.Add(-time.Hour), EndsAt: e.now.Add(time.Hour),

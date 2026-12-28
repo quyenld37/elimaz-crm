@@ -90,6 +90,9 @@ func GetDetail(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (OrderDet
 		return OrderDetail{}, fmt.Errorf("đọc mã giảm giá của đơn: %w", err)
 	}
 	q := store.New(tx)
+	if err := attachCampaigns(ctx, q, &d.Order); err != nil {
+		return OrderDetail{}, err
+	}
 	flags, err := q.OrderCancelFlags(ctx, store.OrderCancelFlagsParams{SellerID: sellerID, ID: o.ID})
 	if err != nil {
 		return OrderDetail{}, fmt.Errorf("đọc cờ hủy qua hãng, kiểu hủy: %w", err)

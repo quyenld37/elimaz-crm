@@ -137,7 +137,7 @@ func (e *env) active(vs []promotion.VariantRef, now time.Time) map[uuid.UUID]pro
 	var out map[uuid.UUID]promotion.Applied
 	if err := e.app(func(tx pgx.Tx) error {
 		var err error
-		out, err = promotion.ActiveForVariants(e.t.Context(), tx, e.shop.Seller, vs, now)
+		out, err = promotion.ActiveForVariants(e.t.Context(), tx, e.shop.Seller, vs, promotion.PlaceWeb, now)
 		return err //nolint:wrapcheck // test
 	}); err != nil {
 		e.t.Fatal(err)
