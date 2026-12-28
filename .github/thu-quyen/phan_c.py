@@ -118,6 +118,10 @@ MUC = [("home", "Tổng quan"), ("chat", "Hộp chat"), ("orders", "Đơn hàng"
        ("reports", "Báo cáo"), ("settings", "Cài đặt")]
 
 
+MUC_WEB = {"banners": "content.read", "looks": "content.read", "carriers": "fulfillment.carrier_accounts.read",
+           "intake": "order.web_intake.manage", "settings": "website.manage", "keys": "identity.service_keys.manage"}
+
+
 def thay(q, s):
     return any(p in q for p in [s["permission"], *s["or"]]) and all(p in q for p in s["also"])
 
@@ -210,6 +214,9 @@ def kiem_man(b, rong, g, nguoi, that, ra):
         dich = next((z for z in MAN["screens"] if z["path"] == m.p.url.split("8443")[1].split("?")[0]), s)
         if dich is not s and duoc:  # đường cũ chuyển sang màn khác: theo luật của màn đến
             duoc = thay(quyen, dich)
+        # Link cũ của Website chuyển sang một mục: theo quyền của mục đó (docs/quyen.md), không phải của menu Website.
+        if muc_web := re.search(r"8443/website/[^/]+/(\w+)", m.p.url):
+            duoc = MUC_WEB[muc_web[1]] in quyen
         if duoc == chan_man:
             sai.append((s["path"], "có quyền mà bị chặn" if duoc else "thiếu quyền mà không báo", m.p.url.split("8443")[1]))
             m.anh(f"C5-{g}-SAI{s['path'].replace('/', '_').replace(':', '')}")

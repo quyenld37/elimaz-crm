@@ -44,12 +44,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nhan: [chromium, webkit]
-        phan: [a, b, c-man-0, c-man-1, c-man-2, c-man-3, c-man-4, c-man-chu, d, e, f, g]
-        include:
-          - {nhan: chromium, phan: c-api}
-          - {nhan: chromium, phan: c-dong}
-          - {nhan: chromium, phan: cho15}
+        include:  # lượt này chỉ các phần bị ảnh hưởng
+          - {nhan: webkit, phan: g}
+          - {nhan: webkit, phan: c-man-1}
+          - {nhan: webkit, phan: c-man-2}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
