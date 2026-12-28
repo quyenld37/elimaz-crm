@@ -831,6 +831,7 @@ const heldOf = (r: FakeCtvRow) => {
 };
 
 const detail = (r: FakeCtvRow): AffiliateDetail => ({
+  websiteDomain: "web.elimaz.com.vn",
   affiliate: view(r.affiliate),
   balances: balancesOf(r),
   held: heldOf(r),

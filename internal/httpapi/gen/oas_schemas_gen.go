@@ -1757,11 +1757,18 @@ func (s *AffiliateDayRow) SetCommission(val Money) {
 
 // Ref: #/components/schemas/AffiliateDetail
 type AffiliateDetail struct {
-	Affiliate Affiliate          `json:"affiliate"`
-	Balances  AffiliateBalances  `json:"balances"`
-	Held      AffiliateHeld      `json:"held"`
-	Profile   StaffPayoutProfile `json:"profile"`
-	Links     []WebAffiliateLink `json:"links"`
+	// Tên miền website mặc định của shop, để dựng link giới thiệu (?ref=<mã>).
+	WebsiteDomain string             `json:"websiteDomain"`
+	Affiliate     Affiliate          `json:"affiliate"`
+	Balances      AffiliateBalances  `json:"balances"`
+	Held          AffiliateHeld      `json:"held"`
+	Profile       StaffPayoutProfile `json:"profile"`
+	Links         []WebAffiliateLink `json:"links"`
+}
+
+// GetWebsiteDomain returns the value of WebsiteDomain.
+func (s *AffiliateDetail) GetWebsiteDomain() string {
+	return s.WebsiteDomain
 }
 
 // GetAffiliate returns the value of Affiliate.
@@ -1787,6 +1794,11 @@ func (s *AffiliateDetail) GetProfile() StaffPayoutProfile {
 // GetLinks returns the value of Links.
 func (s *AffiliateDetail) GetLinks() []WebAffiliateLink {
 	return s.Links
+}
+
+// SetWebsiteDomain sets the value of WebsiteDomain.
+func (s *AffiliateDetail) SetWebsiteDomain(val string) {
+	s.WebsiteDomain = val
 }
 
 // SetAffiliate sets the value of Affiliate.

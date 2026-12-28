@@ -91,6 +91,10 @@ func TestAffiliateAPI_StaffFlow(t *testing.T) { //nolint:gocognit,funlen // mộ
 	if f["code"] != "NAM001" || f["status"] != "active" || f["tier"] != "koc" {
 		t.Fatalf("sau duyệt: %v", f)
 	}
+	e.staff.ExecSQL(t, e.tenant, `UPDATE platform.websites SET domain = 'web.shop.test' WHERE is_default`)
+	if d := e.ok("chi tiết CTV", e.do(http.MethodGet, "/api/v1/affiliates/"+id, affMgr, "", ""), http.StatusOK); d["websiteDomain"] != "web.shop.test" {
+		t.Fatalf("tên miền dựng link: %v", d["websiteDomain"])
+	}
 	list := e.ok("danh sách", e.do(http.MethodGet, "/api/v1/affiliates?q=nam", affMgr, "", ""), http.StatusOK)
 	counts, _ := list["counts"].(map[string]any)
 	if items, _ := list["items"].([]any); len(items) != 1 || counts["active"] != float64(1) {

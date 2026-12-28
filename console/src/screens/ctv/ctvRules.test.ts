@@ -7,6 +7,7 @@ import {
   approveReasonError,
   identityWarning,
   longNumberError,
+  refLink,
   validateAdjust,
 } from "./ctvRules";
 
@@ -181,5 +182,14 @@ describe("ghi chú, lý do có dãy số dài (hasLongNumber của máy chủ)",
     expect(approveReasonError("ă".repeat(10))).toBeUndefined();
     expect(approveReasonError("😀".repeat(500))).toBeUndefined();
     expect(approveReasonError("a".repeat(501))).toBe("Lý do dài 501 ký tự, tối đa 500");
+  });
+});
+
+describe("refLink", () => {
+  it("dựng link theo tên miền website của shop, giữ trang đích và tham số có sẵn", () => {
+    expect(refLink("web.elimaz.com.vn", "NAM001")).toBe("https://web.elimaz.com.vn/?ref=NAM001");
+    expect(refLink("web.elimaz.com.vn", "NAM001", "/san-pham/vay?mau=den")).toBe(
+      "https://web.elimaz.com.vn/san-pham/vay?mau=den&ref=NAM001",
+    );
   });
 });
