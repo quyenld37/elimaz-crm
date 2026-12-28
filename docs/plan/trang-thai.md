@@ -45,19 +45,19 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 
 | # | Module | Màn hình | Chủ shop chốt màn | Máy chủ | Nối API | Nghiệm thu máy chủ thật | Còn lại |
 |---|---|---|---|---|---|---|---|
-| 1 | Đơn hàng | 6/6 | ✅ 23/12, 27/12 | 13/13 | ✅ 27/12 | ✅ 28/12 | Tài khoản SPX chạy thật, in ra giấy |
-| 2 | Sản phẩm | 8/8 | ✅ 25/12 | 5/5 | ✅ 25/12 | ✅ 28/12 |  |
+| 1 | Đơn hàng | 6/10 | ✅ 23/12, 27/12 | 13/15 | ✅ 27/12 | ✅ 28/12 | Tài khoản SPX chạy thật, in ra giấy. Mở khóa 28/12: Yêu cầu về đơn, Đặt cọc, Cần gọi lại, Chuyển chậm |
+| 2 | Sản phẩm | 8/9 | ✅ 25/12 | 5/6 | ✅ 25/12 | ✅ 28/12 | Mở khóa 28/12: tab Website |
 | 3 | Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 | ✅ 28/12 |  |
 | 4 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 | ⬜ Chưa | Nghiệm thu với máy chủ thật |
 | 5 | Tổng quan | 4/4 | ✅ 25/12 | 4/4 | ✅ 26/12 | ✅ 28/12 |  |
 | 6 | Báo cáo | 6/6 | ✅ 26/12 | 5/5 | ✅ 26/12 | ✅ 28/12 |  |
-| 7 | Khuyến mãi | 4/4 | ✅ 27/12 | 3/3 | ✅ 25/12 | ✅ 28/12 |  |
+| 7 | Khuyến mãi | 4/7 | ✅ 27/12 | 3/6 | ✅ 25/12 | ✅ 28/12 | Mở khóa 28/12: Chiến dịch, Quà sinh nhật, Flash sale. Các cột ✅ là của Coupon |
 | 8 | Cài đặt | 6/6 | ✅ 25/12 | 3/3 | ✅ 25/12 | ✅ 27/12 | SPX thật, in ra giấy |
 | 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12 | Đã bật đăng nhập mới trên máy chủ dev; còn thử điện thoại thật |
 | 9 | Hộp chat | 8/9 | ✅ 27/12 | 5/5 | ✅ 28/12 | ✅ 28/12, chỉ xem | Gỡ màn cũ (Màn 9b): chờ chủ shop OK danh sách xóa. Chưa bật gửi thật |
 | 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
 | 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
-| | **Cả 12 module** | **81/82** | | **69/70** | | | |
+| | **Cả 12 module** | **81/90** | | **69/76** | | | |
 | | Live, Sổ kế toán, Tiền COD, Kênh bán | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
@@ -112,3 +112,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 28/12/2026 · CTV · **chủ shop chốt giao diện**
 - 28/12/2026 · Đơn hàng · sửa lỗi mất khoản hoàn tiền khách (đơn đổi hủy, đơn rẻ đi, hãng giao hỏng); thêm thẻ và danh sách Cần hoàn khách (`don-hang.md` 7h). Chưa deploy
 - 28/12/2026 · điều phối · Tiến độ · chủ shop duyệt gộp về một bảng tổng ở tệp này; sửa số lệch của Website, Đơn hàng, Kho hàng, Khách hàng, Cài đặt, Phân quyền, Hộp chat, CTV · đếm lại từ từng dòng task và pull request đã gộp.
+- 28/12/2026 · điều phối · Đơn hàng, Sản phẩm, Khuyến mãi · chủ shop duyệt mở khóa 8 mục (pull request 268); viết bước code: 8 việc màn hình, 6 PR máy chủ · mới đối mã, chưa code dòng nào.

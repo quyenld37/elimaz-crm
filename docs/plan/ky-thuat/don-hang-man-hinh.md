@@ -303,3 +303,44 @@ export function journeySteps(events: readonly ShipmentEvent[]): JourneyStep[];
 - Nối API thật (việc 9 của `don-hang.md`): `don-hang-may-chu.md`.
 - Khóa mục Live và Sổ kế toán trên menu: thuộc `live.md`, `ke-toan.md`.
 - Việc 12 đến 16: đang khóa.
+
+---
+
+# Đợt mở khóa 28/12/2026 (Đơn hàng và Giao hàng)
+
+Nội dung màn: `don-hang.md` việc 15, 17; `giao-hang.md` việc 2, 3. Không chép lại ở đây. API của Màn 7, 9, 10 đã đủ nên dựng thẳng bằng client sinh, dữ liệu giả đặt ở `console/qa/`. Màn cũ đã xóa ở commit `2d2a8ecab`; xem lại bằng `git show 2d2a8ecab^:<tệp>`, chỉ mượn luật, không mượn giao diện.
+
+**Chỗ dễ sai:** gửi nhầm ghi chú nội bộ cho khách (Màn 7); số "Thu khách" trên form khác số thu hộ gửi hãng (Màn 8); bấm Giao lại hai lần (Màn 9).
+
+### Màn 7. Yêu cầu về đơn hàng
+
+**Tệp:** `screens/order-requests/`: `RequestList.tsx`, `RequestDetail.tsx`, `requestRules.ts` và test; sửa `route.tsx`, `app/menu.ts`.
+
+- [ ] **Bước 1: test đỏ trước** `requestRules.ts`: `actionsOf(kind, status)` đúng bảng nút của plan, "Đồng ý đổi" chỉ ở Đổi hàng; ghi chú nội bộ và trả lời khách là hai thân gửi khác nhau.
+- [ ] **Bước 2:** danh sách, popup, số trên menu tự đổi theo báo hiệu `order_request.changed`. Dữ liệu giả: đủ 4 loại × 8 trạng thái, 0 ảnh và 5 ảnh, lời khách 1.000 chữ, món đổi hết hàng.
+- [ ] **Bước 3:** kiểm chung, xem 1512 và 375, chủ shop chốt.
+
+### Màn 8. Đặt cọc, Chuyển khoản
+
+**Tệp:** `screens/don/OrderForm.tsx`, `compactBlocks.tsx`, `OrderDetail.tsx`; `pendingApi.ts` cho tới khi PR 15 gộp.
+
+- [ ] **Bước 1: test đỏ trước:** Thu khách = tổng − cọc − chuyển khoản; vượt tổng → lỗi ô; đơn đã gửi hãng → không gửi `prepaid`.
+- [ ] **Bước 2:** hai ô thay chỗ khóa, giữ khóa Quẹt thẻ. Có ở cả form thường và form gọn trong Hộp chat.
+- [ ] **Bước 3:** chờ PR 15, nối API, bỏ phần tạm. Kiểm chung, 1512 và 375, chủ shop chốt.
+
+### Màn 9. Cần gọi lại
+
+**Tệp:** tạo `screens/don/CallbackList.tsx`, `CallbackPanel.tsx`; sửa `tabs.ts`. Luật cũ còn ở `screens/ops-lists/opsRules.ts`: dùng lại, chuyển vào `screens/don/`.
+
+- [ ] Tab con, bộ lọc, ngăn Ghi kết quả với 5 lựa chọn. Đang ghi thì khóa cả ngăn. SĐT lấy từ `getOrder`, che theo quyền như màn đơn.
+- [ ] Dữ liệu giả: quá hạn, thất bại lần 3, lệnh giao lại bị hãng từ chối, việc vừa bị người khác đóng. Kiểm chung, 1512 và 375, chủ shop chốt.
+
+### Màn 10. Chuyển chậm (Haiku hoặc Sonnet)
+
+**Tệp:** tạo `screens/don/StuckList.tsx`; sửa `tabs.ts` (`cham`).
+
+- [ ] Danh sách, lọc, số trên tab, bấm mở chi tiết đơn. Kiểm chung, 1512 và 375.
+
+### Nghiệm thu đợt này
+
+- [ ] Trên máy chủ thật: gửi yêu cầu từ website rồi xử lý; đơn cọc 200.000đ gửi SPX bản thử, đối tiền thu hộ; ghi kết quả gọi. Đăng nhập thêm một tài khoản CSKH để thử quyền.

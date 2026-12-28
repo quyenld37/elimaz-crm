@@ -213,3 +213,17 @@ type CategoryInUseError struct{ Products, Children int } // Is ErrCategoryInUse 
 
 - [ ] **Bước 1: test thất bại.** `TestCategory_ProductCount`: cha 2, con 3, một sản phẩm đã xóa → 2 và 3. `TestCategory_Archive`: thêm ca còn 1 sản phẩm Mới → `CategoryInUseError{Products: 1}`; còn 2 danh mục con → `Children: 2`. `TestCatalogAPI_Classification`: thân 409 có hai số.
 - [ ] **Bước 2:** vet, sửa, `make gen`, `go build ./...`, reviewer ĐẠT, commit, pull request, CI xanh → báo điều phối đánh ✅.
+
+## SP-6. Điều kiện hiện lên website (mở khóa 28/12/2026)
+
+**Model:** Opus. Spec: `san-pham.md` việc 13. **Tệp:** migration `08xx_product_readiness_no_tag.sql`, `internal/modules/catalog/products.go`, `launch.go`, test; `internal/httpapi/errors_catalog.go`, `openapi/openapi.yaml`.
+
+- Migration: `CREATE OR REPLACE VIEW catalog.product_readiness_v`, bỏ `no_tag`. Giữ nguyên cột, thứ tự lý do. Sửa mô tả lý do ở `openapi.yaml`, hai test `launch_test.go`, `launch_property_test.go`.
+- `UpdateProduct` đổi trạng thái **từ Mới sang Đang bán** thì đọc điều kiện sau khi ghi các trường khác trong cùng transaction; thiếu → lỗi mới `ErrNotReadyForShelf`, trả 422 `not_ready_for_shelf` kèm `reasons`, không ghi gì. Đang Đang bán sẵn, hoặc từ Hết hàng, Ngừng bán về Đang bán: không kiểm.
+- Đổi qua `UpdateProduct` cũng đặt `published_at` như `Publish`.
+- `createProduct` với trạng thái Đang bán: lúc tạo chưa có ảnh nên luôn thiếu → cũng trả `not_ready_for_shelf`. Màn tạo sản phẩm ở Mới, thêm ảnh xong mới đổi trạng thái.
+
+**Chỗ dễ sai:** nhập sản phẩm từ Nhanh (`nhanh-import-products`) hoặc từ Excel có dòng Đang bán không được bị chặn oan: rà đường gọi trước khi sửa.
+
+- [ ] **Bước 1: test thất bại.** `TestUpdateProduct_ActivateNotReady` (thiếu ảnh → 422, tên sửa cùng lúc cũng không lưu), `TestUpdateProduct_ActivateReady`, `TestUpdateProduct_ActiveStays`, `TestReadiness_NoTagOK`, `TestProductImport_ActiveUnchanged`.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → `reviewer` ĐẠT (`model: opus`) → commit → pull request → CI xanh → đánh ✅.
