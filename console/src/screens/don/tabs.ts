@@ -11,8 +11,10 @@ export interface Slice {
 export interface SubTab {
   key: string;
   text: string;
-  /** Không có: mục còn khóa. */
+  /** Không có cả slice lẫn view: mục còn khóa. */
   slice?: Slice;
+  /** Danh sách riêng, không phải lát cắt của danh sách đơn. */
+  view?: "callbacks" | "stuck";
 }
 export interface Tab extends SubTab {
   subs?: readonly SubTab[];
@@ -46,12 +48,14 @@ export const TABS: readonly Tab[] = [
     },
     subs: [
       { key: "xu-ly", text: "Cần xử lý", slice: { labels: ["delivery_failed", "cancel_requested"] } },
+      { key: "goi-lai", text: "Cần gọi lại", view: "callbacks" },
       { key: "hvc-huy", text: "HVC hủy đơn", slice: { labels: ["cancelled"], kinds: ["carrier"] } },
       { key: "vuot-can", text: "Vượt cân" },
       { key: "hoan", text: "Xác nhận hoàn", slice: { labels: ["returning"] } },
-      { key: "cham", text: "Chuyển chậm" },
+      { key: "cham", text: "Chuyển chậm", view: "stuck" },
       { key: "het", text: "Hết hàng", slice: { labels: ["out_of_stock", "cancelled"], kinds: ["out_of_stock"] } },
       { key: "dat-truoc", text: "Đơn đặt trước" },
+      { key: "can-xem", text: "Cần xem" },
     ],
   },
   { key: "tien", text: "Thanh toán" },
@@ -70,7 +74,7 @@ const cancelled = (k: OrderCancelKind) => ({
   slice: { labels: ["cancelled" as const], kinds: [k] },
 });
 /** Ô lọc Trạng thái: từng trạng thái một, theo đường đi của đơn. */
-export const STATUS_FILTERS: readonly Required<SubTab>[] = [
+export const STATUS_FILTERS: readonly Required<Omit<SubTab, "view">>[] = [
   // Tên trạng thái của Nhanh: nháp và chờ duyệt giảm giá nằm trong Mới; đơn đang gửi hãng nằm trong Đã xác nhận.
   one("new", "draft", "awaiting_discount_approval"),
   ...(["awaiting_customer", "out_of_stock"] as const).map((l) => one(l)),
