@@ -27,7 +27,7 @@ func newFeed(t *testing.T) *feed {
 	t.Helper()
 	f := &feed{e: newPayEnv(t), seen: map[uuid.UUID]bool{}}
 	f.e.staff.Exec(t, f.e.tenant, func(tx pgx.Tx) error {
-		return order.EnsureDefaults(t.Context(), tx, f.e.tenant) //nolint:wrapcheck // test
+		return order.EnsureDefaults(t.Context(), tx, f.e.tenant)
 	})
 	return f
 }
