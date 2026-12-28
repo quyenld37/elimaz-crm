@@ -121,6 +121,8 @@ type errorBody struct {
 	// danh mục con active đang chặn lưu trữ.
 	Products *int32 `json:"products,omitempty"`
 	Children *int32 `json:"children,omitempty"`
+	// Chỉ có ở not_ready_for_shelf (SP-6): mã điều kiện còn thiếu, như reasons của ProductReadiness.
+	Reasons []string `json:"reasons,omitempty"`
 	// Chỉ có ở ambiguous_code (M7, Task 263): các biến thể trùng mã quét giữa người bán (AmbiguousCodeCandidate).
 	Candidates []ambiguousCandidateBody `json:"candidates,omitempty"`
 	// Chỉ có ở affiliate_phone_taken (CTV-4): hồ sơ CTV đang giữ SĐT.

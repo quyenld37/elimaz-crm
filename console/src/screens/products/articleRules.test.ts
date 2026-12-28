@@ -1,18 +1,17 @@
 // Luật của trình soạn bài viết: khối API ↔ khối đang soạn, kiểm khối theo đúng luật của
-// article.Validate trên máy chủ, tìm khối sai khi máy chủ trả invalid_article, thu gọn bài dài, lựa chọn ảnh.
+// article.Validate trên máy chủ, tìm khối sai khi máy chủ trả invalid_article, ảnh vừa tải lên.
 import { describe, expect, it } from "vitest";
-import type { ArticleBlock, ProductImage } from "../../api";
+import type { ArticleBlock } from "../../api";
 import {
   articleBody,
   articleSummary,
   checkArticle,
-  collapsedRange,
   editBlocks,
-  imageChoices,
   locateInvalid,
   MAX_BLOCKS,
   newBlock,
   sameArticle,
+  withUploads,
   type EditBlock,
 } from "./articleRules";
 
@@ -21,18 +20,7 @@ const F2 = "0195f3b2-0000-7000-8000-00000000f002";
 const F3 = "0195f3b2-0000-7000-8000-00000000f003";
 const XSS = "Mẹo phối: đi cùng giày mũi nhọn. <img src=x onerror=alert(1)>";
 
-const IMAGES: ProductImage[] = [
-  {
-    id: "i1",
-    fileId: F1,
-    position: 1,
-    status: "ready",
-    color: "Đen",
-    variants: [{ width: 400, format: "jpeg", url: "/a1.jpg" }],
-  },
-  { id: "i2", fileId: F2, position: 2, status: "lost" },
-  { id: "i3", fileId: F3, position: 3, status: "ready", variants: [{ width: 400, format: "jpeg", url: "/a3.jpg" }] },
-];
+const OK = new Set([F1, F3]);
 
 const ARTICLE: ArticleBlock[] = [
   { type: "heading", text: "Chất liệu và form dáng", level: 2 },
@@ -90,7 +78,7 @@ describe("checkArticle", () => {
     expect(r.blocks).toEqual({
       [bs[0]?.key ?? ""]: "Danh sách cần ít nhất một dòng.",
       [bs[1]?.key ?? ""]: "Khối chưa có chữ.",
-      [bs[2]?.key ?? ""]: "Chọn một ảnh của mẫu.",
+      [bs[2]?.key ?? ""]: "Chọn ảnh cho khối này.",
     });
   });
 
@@ -134,13 +122,13 @@ describe("locateInvalid (máy chủ trả invalid_article)", () => {
       block({ type: "image", fileId: "0195f3b2-0000-7000-8000-00000000f0ff" }),
       block({ type: "list", lines: "" }),
     ];
-    const r = locateInvalid(bs, IMAGES);
+    const r = locateInvalid(bs, OK);
     expect(Object.keys(r)).toEqual([bs[1]?.key, bs[2]?.key, bs[3]?.key]);
     expect(r[bs[1]?.key ?? ""]).toBe("Ảnh này không còn dùng được, chọn ảnh khác.");
   });
 
   it("không tìm ra khối nào → rỗng (màn báo câu chung)", () => {
-    expect(locateInvalid(editBlocks(ARTICLE), IMAGES)).toEqual({});
+    expect(locateInvalid(editBlocks(ARTICLE), OK)).toEqual({});
   });
 });
 
@@ -156,31 +144,15 @@ describe("articleSummary", () => {
   });
 });
 
-describe("collapsedRange", () => {
-  it("30 khối: thu gọn khối 5–28 (chỉ số 4..27)", () => {
-    expect(collapsedRange(30, [], false)).toEqual({ from: 4, to: 28 });
-  });
-  it("ít khối, đã mở, hay có khối sai trong đoạn thu gọn → không thu gọn", () => {
-    expect(collapsedRange(8, [], false)).toBeNull();
-    expect(collapsedRange(30, [], true)).toBeNull();
-    expect(collapsedRange(30, [10], false)).toBeNull();
-    expect(collapsedRange(30, [29], false)).toEqual({ from: 4, to: 28 });
-  });
-});
-
-describe("imageChoices", () => {
-  it("chỉ ảnh sẵn sàng, đánh số theo thứ tự ảnh của mẫu, kèm màu", () => {
-    expect(imageChoices(IMAGES, "")).toEqual([
-      { value: "", label: "Chọn ảnh" },
-      { value: F1, label: "Ảnh 1 · Đen" },
-      { value: F3, label: "Ảnh 3" },
-    ]);
-  });
-  it("ảnh đang chọn không còn dùng được → vẫn hiện để nhân viên thấy", () => {
-    expect(imageChoices(IMAGES, F2)).toEqual([
-      { value: F2, label: "Ảnh không còn dùng được" },
-      { value: F1, label: "Ảnh 1 · Đen" },
-      { value: F3, label: "Ảnh 3" },
-    ]);
+describe("withUploads", () => {
+  it("chỉ khối đang chờ ảnh đã tải xong mới nhận mã tệp", () => {
+    const wait = block({ type: "image", uploadKey: "u1" });
+    const busy = block({ type: "image", uploadKey: "u2" });
+    const has = block({ type: "image", fileId: F1, uploadKey: "u1" });
+    const ups = [
+      { key: "u1", phase: "ready", fileId: F3 },
+      { key: "u2", phase: "processing", fileId: F2 },
+    ];
+    expect(withUploads([wait, busy, has], ups).map((b) => b.fileId)).toEqual([F3, "", F1]);
   });
 });

@@ -24,7 +24,7 @@ import {
   formatDateTime,
   isConflict,
 } from "../../../shared/khung";
-import { websitesKey } from "../useWebsites";
+import { websitesKey } from "../../../shared/websites";
 import type { BlockProps } from "../WebsiteShell";
 import type { Website } from "../../../api";
 

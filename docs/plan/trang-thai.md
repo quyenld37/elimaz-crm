@@ -46,7 +46,7 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | # | Module | Màn hình | Chủ shop chốt màn | Máy chủ | Nối API | Nghiệm thu máy chủ thật | Còn lại |
 |---|---|---|---|---|---|---|---|
 | 1 | Đơn hàng | 6/10 | ✅ 23/12, 27/12 | 13/15 | ✅ 27/12 | ✅ 28/12 | Tài khoản SPX chạy thật, in ra giấy. Mở khóa 28/12: Yêu cầu về đơn, Đặt cọc, Cần gọi lại, Chuyển chậm |
-| 2 | Sản phẩm | 8/9 | ✅ 25/12 | 5/6 | ✅ 25/12 | ✅ 28/12 | Mở khóa 28/12: tab Website |
+| 2 | Sản phẩm | 9/9 | ✅ 25/12, 28/12 | 6/6 | ✅ 28/12 | ✅ 28/12, trừ tab Website | Deploy PR 274 rồi thử tab Website trên trang thật |
 | 3 | Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 | ✅ 28/12 |  |
 | 4 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 | ⬜ Chưa | Nghiệm thu với máy chủ thật |
 | 5 | Tổng quan | 4/4 | ✅ 25/12 | 4/4 | ✅ 26/12 | ✅ 28/12 |  |

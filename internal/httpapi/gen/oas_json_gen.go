@@ -54242,6 +54242,16 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Reasons != nil {
+			e.FieldStart("reasons")
+			e.ArrStart()
+			for _, elem := range s.Reasons {
+				e.Str(elem)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		if s.Role.Set {
 			e.FieldStart("role")
 			s.Role.Encode(e)
@@ -54259,7 +54269,7 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfError = [33]string{
+var jsonFieldsNameOfError = [34]string{
 	0:  "error",
 	1:  "request_id",
 	2:  "variantId",
@@ -54291,8 +54301,9 @@ var jsonFieldsNameOfError = [33]string{
 	28: "existingId",
 	29: "products",
 	30: "children",
-	31: "role",
-	32: "candidates",
+	31: "reasons",
+	32: "role",
+	33: "candidates",
 }
 
 // Decode decodes Error from json.
@@ -54656,6 +54667,25 @@ func (s *Error) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"children\"")
+			}
+		case "reasons":
+			if err := func() error {
+				s.Reasons = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Reasons = append(s.Reasons, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reasons\"")
 			}
 		case "role":
 			if err := func() error {

@@ -1,7 +1,7 @@
 // Mảnh của màn Đơn hàng mà màn khác hiện lại (Tổng quan: nhãn trạng thái, chi tiết đơn mở tại chỗ). Không màn nào nhập
 // từ thư mục màn khác, mà chi tiết đơn quá lớn để dời ra đây, nên màn Đơn đăng ký ở route.tsx của nó, màn cần thì lấy.
 import type { ComponentType, ReactNode } from "react";
-import type { OrderListItem } from "../../api";
+import type { OrderListItem, OrderRequestKind } from "../../api";
 import type { OrderSeed } from "../newOrder";
 
 /** Ngăn nhớ của một đơn đang soạn ngoài màn Đơn. Form tự cất, tự đọc; nơi giữ chỉ giữ, và chỉ giữ ở bộ nhớ. */
@@ -52,6 +52,8 @@ export interface OrderSlots {
   Badge: ComponentType<{ o: OrderListItem }>;
   /** Chi tiết của đơn ?don=…&tab=… trên địa chỉ; không có `don` thì không vẽ gì. `ids`: để sang đơn trước, sau. */
   Peek: ComponentType<{ ids: readonly string[] }>;
+  /** Nút mở thẳng việc phải làm ở đơn của một yêu cầu từ website (hủy, trả hàng, hoàn tiền), kèm hộp của việc đó. */
+  Jobs: ComponentType<{ orderId: string; kind: OrderRequestKind }>;
   /** Nơi dùng đặt key theo hội thoại: đổi hội thoại là dựng form khác. */
   Form: ComponentType<OrderFormProps>;
 }

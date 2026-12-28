@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyBlock, ErrorBlock, PageHeader, StatusBadge, formatDateTime } from "../../shared/khung";
 import type { Website } from "../../api";
-import { useWebsites } from "./useWebsites";
+import { useWebsites } from "../../shared/websites";
 
 export function WebsiteList() {
   const sites = useWebsites();
