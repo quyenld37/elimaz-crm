@@ -168,9 +168,11 @@ func (w Writer) Create(ctx context.Context, tx pgx.Tx, in CreateInput, a Actor, 
 
 // webPricing là phần riêng của đơn web (CreateFromWeb) khi tạo đơn; nil ở mọi đơn khác. Giảm dòng của đơn web là giảm
 // chiến dịch CRM tự tính (QĐ33), không phải giảm tay: không xét ngưỡng duyệt giảm tay. noCoupon là các biến thể thuộc
-// chiến dịch cấm mã (QĐ29): không vào nền mã, không nhận phần chia mã (couponBases, như QuoteWeb).
+// chiến dịch cấm mã (QĐ29): không vào nền mã, không nhận phần chia mã (couponBases, như QuoteWeb). website là website của
+// khóa kết nối, ghi lên đơn (WS-3); không nằm ở CreateInput để đơn nhân viên lập không nêu được.
 type webPricing struct {
 	noCoupon map[uuid.UUID]bool
+	website  uuid.UUID
 }
 
 // create là thân của Create; web khác nil cho đơn web (CreateInput của đơn web không có giảm tay cấp đơn).
@@ -625,6 +627,10 @@ func insertOrder(ctx context.Context, tx pgx.Tx, p prepared, d drafted, customer
 	if status == StatusConfirmed {
 		confirmedAt = pgtype.Timestamptz{Time: now, Valid: true}
 	}
+	var website pgtype.UUID
+	if p.web != nil {
+		website = pgtype.UUID{Bytes: p.web.website, Valid: true}
+	}
 	t := d.totals
 	err = store.New(tx).InsertOrder(ctx, store.InsertOrderParams{
 		ID: id, SellerID: p.seller, Code: code, CustomerID: customerID, Channel: p.channel,
@@ -638,7 +644,7 @@ func insertOrder(ctx context.Context, tx pgx.Tx, p prepared, d drafted, customer
 		CareBy: db.NullUUID(p.in.CareBy), ConversationID: db.NullUUID(p.in.ConversationID),
 		ChannelAccountID: db.NullUUID(p.in.ChannelAccountID), OrderType: p.oType, ReplacedReturnID: db.NullUUID(p.in.ReplacedReturnID),
 		ConfirmedAt: confirmedAt, ConfirmedBy: confirmedBy(status, a), DiscountApprovedBy: d.approval.approvedBy,
-		DiscountApprovedAt: d.approval.approvedAt, Now: now,
+		DiscountApprovedAt: d.approval.approvedAt, WebsiteID: website, Now: now,
 	})
 	if pe, ok := errors.AsType[*pgconn.PgError](err); ok && pe.Code == pgUniqueViolate {
 		switch pe.ConstraintName {

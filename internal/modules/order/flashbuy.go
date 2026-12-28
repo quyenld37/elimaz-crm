@@ -44,12 +44,12 @@ var ErrFlashRetry = errors.New("order: đơn vị suất flash sale đang bị k
 var errFlashRefTaken = errors.New("order: mã ngoài của lượt mua đã có đơn")
 
 // FlashBuyInput là một lượt mua: món, khách (đã xác định ở lớp gọi), số lượng, mã đơn của website (khóa nghiệp vụ), giờ
-// của lượt.
+// của lượt. WebsiteID (bắt buộc) là website của khóa kết nối, ghi lên đơn nháp.
 type FlashBuyInput struct {
-	ItemID, CustomerID uuid.UUID
-	Qty                int
-	ExternalRef        string
-	Now                time.Time
+	WebsiteID, ItemID, CustomerID uuid.UUID
+	Qty                           int
+	ExternalRef                   string
+	Now                           time.Time
 }
 
 // FlashBuyResult là kết quả lượt mua: Result là một trong FlashBought, FlashSoldOut, FlashOverLimit, FlashNotOpen; đơn
@@ -82,8 +82,8 @@ func (w Writer) BuyFlash(ctx context.Context, tx pgx.Tx, in FlashBuyInput, a Act
 		return FlashBuyResult{}, err
 	}
 	in.ExternalRef = strings.TrimSpace(in.ExternalRef)
-	if in.ItemID == uuid.Nil || in.CustomerID == uuid.Nil || in.Qty < 1 || in.Qty > maxFlashQty || in.Now.IsZero() ||
-		in.ExternalRef == "" || !optText(in.ExternalRef, maxExternalRefRunes) {
+	if in.WebsiteID == uuid.Nil || in.ItemID == uuid.Nil || in.CustomerID == uuid.Nil ||
+		in.Qty < 1 || in.Qty > maxFlashQty || in.Now.IsZero() || in.ExternalRef == "" || !optText(in.ExternalRef, maxExternalRefRunes) {
 		return FlashBuyResult{}, fmt.Errorf("%w: lượt mua flash sale", ErrInvalidInput)
 	}
 	now := in.Now.UTC()
@@ -254,7 +254,8 @@ func insertFlashDraft(ctx context.Context, tx pgx.Tx, b flashBuy, expires time.T
 		Subtotal: total, CodAmount: total, GrandTotal: total, CreatedBy: b.a.id(), Version: 1,
 		WarehouseID: b.it.WarehouseID, TrafficSourceID: pgtype.UUID{Bytes: b.source, Valid: true},
 		ExternalRef:    pgtype.Text{String: b.in.ExternalRef, Valid: true},
-		DraftExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true}, OrderType: OrderTypeShip, Now: b.now,
+		DraftExpiresAt: pgtype.Timestamptz{Time: expires, Valid: true}, OrderType: OrderTypeShip,
+		WebsiteID: pgtype.UUID{Bytes: b.in.WebsiteID, Valid: true}, Now: b.now,
 	})
 	if pe, ok := errors.AsType[*pgconn.PgError](err); ok && pe.Code == pgUniqueViolate &&
 		(pe.ConstraintName == idempotencyIdx || pe.ConstraintName == externalRefKey) {

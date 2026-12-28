@@ -502,3 +502,18 @@ func TestWebCreateOrder_GuardsAndTooFast(t *testing.T) {
 		t.Fatalf("SĐT khác: %d %s", r.Code, r.Body)
 	}
 }
+
+// Khóa của website phụ đặt đơn → đơn ghi website phụ (WS-3): website lấy từ khóa kết nối, không từ thân yêu cầu.
+func TestWebCreateOrder_WebsiteFromKey(t *testing.T) {
+	t.Parallel()
+	o := newOrderEnv(t, nil)
+	v := o.product("PWS", "[]").Variants[0].ID
+	o.stock(v, 5)
+	site := o.staff.AddSite(t, o.tenant, "phu")
+	w := o.order(phone(1), "", quoteLine(v, 1, 350000))
+	rec := o.placeRaw(o.serviceKeyAt(site, "web.orders.create"), w.ref, w.body())
+	c := created(t, rec.Code, rec.Body.Bytes())
+	if n := o.staff.CountIn(t, o.tenant, `SELECT count(*) FROM ord.orders WHERE id = $1 AND website_id = $2`, c.OrderID, site); n != 1 {
+		t.Fatal("đơn không ghi website của khóa kết nối")
+	}
+}
