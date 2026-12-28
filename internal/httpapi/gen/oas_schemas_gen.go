@@ -68358,7 +68358,10 @@ type ShopProfile struct {
 	Phone    string                 `json:"phone"`
 	Address  string                 `json:"address"`
 	Business OptShopBusinessProfile `json:"business"`
-	Version  int64                  `json:"version"`
+	// Kho đã có địa chỉ lấy hàng, kho đang dùng đứng trước. Phiếu lấy SĐT, địa
+	// chỉ ở đây khi phone, address của shop để trống.
+	Senders []ShopSender `json:"senders"`
+	Version int64        `json:"version"`
 }
 
 // GetName returns the value of Name.
@@ -68379,6 +68382,11 @@ func (s *ShopProfile) GetAddress() string {
 // GetBusiness returns the value of Business.
 func (s *ShopProfile) GetBusiness() OptShopBusinessProfile {
 	return s.Business
+}
+
+// GetSenders returns the value of Senders.
+func (s *ShopProfile) GetSenders() []ShopSender {
+	return s.Senders
 }
 
 // GetVersion returns the value of Version.
@@ -68406,6 +68414,11 @@ func (s *ShopProfile) SetBusiness(val OptShopBusinessProfile) {
 	s.Business = val
 }
 
+// SetSenders sets the value of Senders.
+func (s *ShopProfile) SetSenders(val []ShopSender) {
+	s.Senders = val
+}
+
 // SetVersion sets the value of Version.
 func (s *ShopProfile) SetVersion(val int64) {
 	s.Version = val
@@ -68413,6 +68426,44 @@ func (s *ShopProfile) SetVersion(val int64) {
 
 func (*ShopProfile) getShopProfileRes() {}
 func (*ShopProfile) putShopProfileRes() {}
+
+// SĐT, địa chỉ lấy hàng của một kho, viết đủ để in lên phiếu.
+// Ref: #/components/schemas/ShopSender
+type ShopSender struct {
+	WarehouseId uuid.UUID `json:"warehouseId"`
+	Phone       string    `json:"phone"`
+	Address     string    `json:"address"`
+}
+
+// GetWarehouseId returns the value of WarehouseId.
+func (s *ShopSender) GetWarehouseId() uuid.UUID {
+	return s.WarehouseId
+}
+
+// GetPhone returns the value of Phone.
+func (s *ShopSender) GetPhone() string {
+	return s.Phone
+}
+
+// GetAddress returns the value of Address.
+func (s *ShopSender) GetAddress() string {
+	return s.Address
+}
+
+// SetWarehouseId sets the value of WarehouseId.
+func (s *ShopSender) SetWarehouseId(val uuid.UUID) {
+	s.WarehouseId = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *ShopSender) SetPhone(val string) {
+	s.Phone = val
+}
+
+// SetAddress sets the value of Address.
+func (s *ShopSender) SetAddress(val string) {
+	s.Address = val
+}
 
 type SignedMoney int64
 

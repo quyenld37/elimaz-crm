@@ -102,7 +102,7 @@ Thiếu: bảng phí ship báo khách (việc 8). Kiểm: sai khóa, hai tài kh
 **Mở từ đâu:** Cài đặt → Cài đặt chung.
 
 **Hiện gì:**
-- **Thông tin shop:** tên shop, SĐT, địa chỉ; dùng để in lên phiếu.
+- **Thông tin shop:** tên shop, SĐT, địa chỉ; dùng để in lên phiếu. Như Nhanh (chủ shop chốt 28/12/2026): SĐT, địa chỉ để trống thì phiếu lấy theo Địa chỉ lấy hàng của kho xử lý đơn; chỉ điền khi muốn in khác.
 - **Thông tin hộ kinh doanh:** tên hộ, địa chỉ, mã số thuế, địa điểm kinh doanh; dùng để in sổ kế toán (`ke-toan.md`). Khóa: Sổ kế toán đang khóa menu, chưa làm (chủ shop 24/12).
 - **Địa chỉ lấy hàng của kho:** người giao, SĐT, địa chỉ, tỉnh, phường xã.
 - Các nhóm của Nhanh, khóa: Sản phẩm, Kế toán, Bảo hành, Xác thực SĐT, Open API, Bảo mật, Doanh nghiệp.

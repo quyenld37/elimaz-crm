@@ -18,7 +18,7 @@ import {
   useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
-import { localPhone, shopProfileKey, useShopProfile } from "../../shared/shopProfile";
+import { localPhone, senderOf, shopProfileKey, useShopProfile } from "../../shared/shopProfile";
 import { MAX, shopBody, validateShop, type ShopValues } from "./shopRules";
 import { TextField } from "./TextField";
 import { TEXT_CONFLICT_LOADED, TypedBefore, useDraft, type Reload } from "./useDraft";
@@ -48,6 +48,7 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: Reload }) {
   const save = useWriteAction((key, body: PutShopProfileRequest) =>
     unwrap(putShopProfile({ body, headers: { "Idempotency-Key": key } })),
   );
+  const kho = senderOf({ ...shop, phone: "", address: "" });
   const errors = tried ? validateShop(form.values) : {};
 
   const set = (patch: Partial<ShopValues>) => {
@@ -103,6 +104,9 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: Reload }) {
       {shop.version === 0 && (
         <p className="text-small text-muted-foreground">Chưa nhập lần nào. Phiếu in cần ít nhất tên shop.</p>
       )}
+      <p className="text-small text-muted-foreground">
+        Để trống SĐT, địa chỉ thì phiếu in lấy theo Địa chỉ lấy hàng của kho. Chỉ điền khi muốn in khác.
+      </p>
       <div className="grid items-start gap-3 md:grid-cols-2">
         <TextField
           id="shop-ten"
@@ -120,7 +124,7 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: Reload }) {
           id="shop-sdt"
           label="SĐT"
           inputMode="tel"
-          placeholder="VD: 0900 000 000"
+          placeholder={kho.phone === "" ? "VD: 0900 000 000" : `Theo kho: ${kho.phone}`}
           maxLength={MAX.phone}
           disabled={save.pending}
           value={form.values.phone}
@@ -133,7 +137,7 @@ function Fields({ shop, reload }: { shop: ShopProfile; reload: Reload }) {
           id="shop-dia-chi"
           label="Địa chỉ"
           className="md:col-span-2"
-          placeholder="VD: Số 1 đường Thử, phường Mẫu, Hà Nội"
+          placeholder={kho.address === "" ? "VD: Số 1 đường Thử, phường Mẫu, Hà Nội" : `Theo kho: ${kho.address}`}
           maxLength={MAX.shopAddress}
           disabled={save.pending}
           value={form.values.address}

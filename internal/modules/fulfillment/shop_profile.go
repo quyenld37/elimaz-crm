@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/fulfillment/internal/store"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/settings"
 )
@@ -98,6 +99,28 @@ func GetShopProfile(ctx context.Context, tx pgx.Tx) (ShopProfile, int64, error) 
 		return ShopProfile{}, 0, fmt.Errorf("đọc thông tin shop: %w", err)
 	}
 	return p, v, nil
+}
+
+// ShopSender là SĐT, địa chỉ lấy hàng của một kho, viết đủ để in lên phiếu.
+type ShopSender struct {
+	WarehouseID uuid.UUID
+	Phone       logging.Phone
+	Address     logging.Address
+}
+
+// ListShopSenders đọc các kho đã có địa chỉ lấy hàng của tenant trong tx, kho đang dùng đứng trước.
+func ListShopSenders(ctx context.Context, tx pgx.Tx) ([]ShopSender, error) {
+	rows, err := store.New(tx).ShopSenders(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("đọc địa chỉ kho để in: %w", err)
+	}
+	out := make([]ShopSender, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ShopSender{
+			WarehouseID: r.WarehouseID, Phone: logging.Phone(r.PickupPhone), Address: logging.Address(r.Address),
+		})
+	}
+	return out, nil
 }
 
 // PutShopProfile kiểm p rồi ghi khi version còn khớp (0: chưa lưu lần nào) trong tx của bên gọi (một mình, ADR-46 nhóm

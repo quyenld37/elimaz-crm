@@ -287,7 +287,7 @@ function allUnits() {
         items: { code: string; name: string }[];
       }
     ).items;
-  return units("").flatMap((p) => units(`?parent=${p.code}`));
+  return units("").flatMap((p) => [p, ...units(`?parent=${p.code}`)]);
 }
 
 /** Tên xã kèm mức phí. Mã không còn trong danh mục thì máy chủ trả chính mã đó làm tên. */
@@ -324,7 +324,16 @@ const PICKUPS = new Map<string, Obj & { version: number }>([
 ]);
 
 function shop(method: string, body: Obj, manage: boolean): Reply {
-  const view = () => (manage ? { ...SHOP, business: BUSINESS } : SHOP);
+  const units = allUnits();
+  const area = (code: unknown) => units.find((u) => u.code === code)?.name ?? "";
+  const senders = [...PICKUPS.values()]
+    .filter((p) => p.line !== undefined)
+    .map((p) => ({
+      warehouseId: p.warehouseId,
+      phone: p.phone,
+      address: `${String(p.line)}, ${area(p.wardCode)}, ${area(p.provinceCode)}`,
+    }));
+  const view = () => ({ ...SHOP, senders, ...(manage ? { business: BUSINESS } : {}) });
   if (method === "GET") return ok(view());
   if (!shape(body, ["version", "name", "phone", "address"], ["business"])) return BAD();
   const { name, phone, address } = body;
