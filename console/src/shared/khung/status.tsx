@@ -75,6 +75,13 @@ export const CAMPAIGN_HUE: Readonly<Record<"draft" | "paused" | "scheduled" | "a
   active: "green",
   ended: "gray",
 };
+/** Đợt flash sale. */
+export const FLASH_HUE: Readonly<Record<"draft" | "scheduled" | "open" | "closed", Hue>> = {
+  draft: "gray",
+  scheduled: "sky",
+  open: "green",
+  closed: "gray",
+};
 /** Quà sinh nhật của một khách. */
 export const GIFT_HUE: Readonly<
   Record<"manual" | "due" | "unconfirmed" | "given" | "waiting" | "used" | "expired" | "stopped", Hue>

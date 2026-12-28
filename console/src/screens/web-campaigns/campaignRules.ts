@@ -8,7 +8,7 @@ import type {
   WebCampaignScope,
   WebCampaignStatus,
 } from "../../api";
-import { formatCount } from "../../shared/khung";
+import { formatCount, vnLocal, vnMoment } from "../../shared/khung";
 
 export const NAME_MAX = 120;
 export const TARGET_MAX = 30;
@@ -49,12 +49,6 @@ export function scopeText(c: Pick<WebCampaign, "scope" | "targetIds">, names: Re
   const known = c.targetIds.flatMap((id) => names.get(id) ?? []);
   return known.length === c.targetIds.length ? known.join(", ") : `${formatCount(c.targetIds.length)} danh mục`;
 }
-
-const VN = 7 * 3_600_000;
-/** Ngày, giờ Việt Nam → mốc gửi máy chủ; chưa chọn ngày: null. */
-export const vnMoment = (day: string, time: string): string | null =>
-  day === "" ? null : new Date(Date.parse(`${day}T${time}:00+07:00`)).toISOString();
-const vnLocal = (iso: string) => new Date(Date.parse(iso) + VN).toISOString();
 
 /** Vì sao chưa bật được; null: bật được. `seen`: số của lần xem trước vừa rồi. */
 export function enableBlock(

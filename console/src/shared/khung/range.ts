@@ -43,3 +43,10 @@ export function listTime(iso: string, today: number): string {
   if (t >= today - DAY_MS) return "Hôm qua";
   return shortTime(iso).split(" ")[1] ?? "";
 }
+
+const VN_OFFSET = 7 * 3_600_000;
+/** Ngày, giờ Việt Nam ("2026-12-25", "20:00") thành mốc gửi máy chủ; chưa chọn ngày: null. */
+export const vnMoment = (day: string, time: string): string | null =>
+  day === "" ? null : new Date(Date.parse(`${day}T${time}:00+07:00`)).toISOString();
+/** Mốc của máy chủ thành chuỗi giờ Việt Nam: cắt 0-10 là ngày, 11-16 là giờ. */
+export const vnLocal = (iso: string) => new Date(Date.parse(iso) + VN_OFFSET).toISOString();

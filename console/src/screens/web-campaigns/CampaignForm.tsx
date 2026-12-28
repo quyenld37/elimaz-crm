@@ -13,7 +13,6 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 import {
-  DateField,
   ErrorBlock,
   FormDialog,
   FormFooter,
@@ -21,14 +20,15 @@ import {
   Labeled,
   LoadingLines,
   LockedField,
+  MomentField,
   Section,
-  TimeSelects,
   failToast,
   formatDateTime,
   formatMoney,
   isConflict,
   useLeaveGuard,
   useReport,
+  vnMoment,
   type FormReport,
 } from "../../shared/khung";
 import { TargetPicker } from "./TargetPicker";
@@ -41,7 +41,6 @@ import {
   draftOf,
   savedTargets,
   toInput,
-  vnMoment,
   type CampaignDraft,
   type DraftErrors,
 } from "./campaignRules";
@@ -226,57 +225,6 @@ function Pick<K extends string>({
   );
 }
 
-function Moment({
-  id,
-  label,
-  day,
-  time,
-  min,
-  error,
-  disabled,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  day: string;
-  time: string;
-  min?: string;
-  error: string | undefined;
-  disabled: boolean;
-  onChange: (day: string, time: string) => void;
-}) {
-  return (
-    <Labeled id={id} label={`${label} *`} error={error}>
-      <div className="flex flex-wrap items-center gap-2">
-        <DateField
-          id={id}
-          label={label}
-          className="min-w-36 flex-1"
-          {...(min === undefined ? {} : { min })}
-          disabled={disabled}
-          invalid={error !== undefined}
-          value={day}
-          onChange={(v) => {
-            onChange(v, time);
-          }}
-        />
-        <div className="flex items-center gap-2">
-          <TimeSelects
-            label={label}
-            hour={time.slice(0, 2)}
-            minute={time.slice(3, 5)}
-            disabled={disabled}
-            invalid={error !== undefined}
-            onChange={(h, m) => {
-              onChange(day, `${h}:${m}`);
-            }}
-          />
-        </div>
-      </div>
-    </Labeled>
-  );
-}
-
 function Toggle({
   id,
   label,
@@ -358,7 +306,7 @@ function Body({
               />
             </Labeled>
             <LockedField label="Giảm theo số tiền" text="VD: 50.000đ mỗi sản phẩm" />
-            <Moment
+            <MomentField
               id="cd-tu"
               label="Từ"
               day={d.fromDay}
@@ -369,7 +317,7 @@ function Body({
                 onChange({ fromDay, fromTime });
               }}
             />
-            <Moment
+            <MomentField
               id="cd-den"
               label="Đến"
               day={d.toDay}

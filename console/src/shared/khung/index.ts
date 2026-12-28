@@ -29,6 +29,7 @@ export {
 export {
   CAMPAIGN_HUE,
   CODE_HUE,
+  FLASH_HUE,
   GIFT_HUE,
   ORDER_HUE,
   PROGRAM_HUE,
@@ -64,7 +65,7 @@ export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock 
 export { FormDialog, useReport } from "./FormDialog";
 export type { FormReport } from "./FormDialog";
 /** Ô có nhãn kèm lỗi, gợi ý; chân form có Hủy, Lưu. */
-export { FormFooter, Labeled } from "./FormParts";
+export { FormFooter, Labeled, MomentField } from "./FormParts";
 /** Ô nhập chưa làm: hiện đúng chỗ, có ổ khóa. */
 export { LockedField } from "./LockedField";
 /** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedTabs hàng tab, LockedMenu một nút mở ra danh sách. CreateMenu: nút Thêm mới có mục khóa. */
@@ -102,7 +103,7 @@ export type { Need } from "./perms";
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess";
 /** Ô chọn ngày bằng lịch, giá trị 2026-12-25 theo giờ Việt Nam. */
 /** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
-export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range";
+export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnLocal, vnMidnight, vnMoment } from "./range";
 export type { Range } from "./range";
 /** Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb. */
 export { thumbSrc } from "./thumb";

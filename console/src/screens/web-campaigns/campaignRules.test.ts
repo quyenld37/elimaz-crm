@@ -7,9 +7,9 @@ import {
   enableBlock,
   rowActions,
   toInput,
-  vnMoment,
   type CampaignDraft,
 } from "./campaignRules";
+import { vnMoment } from "../../shared/khung";
 
 const saved: WebCampaign = {
   id: "0195f3b2-0000-7000-8000-000000000001",

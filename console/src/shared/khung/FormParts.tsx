@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
+import { DateField } from "./DateField";
+import { TimeSelects } from "./DateTimeField";
 
 export function Labeled({
   id,
@@ -76,5 +78,57 @@ export function FormFooter({
         </div>
       </div>
     </footer>
+  );
+}
+
+/** Một mốc ngày giờ Việt Nam: ô ngày và ô giờ, phút trên một hàng. */
+export function MomentField({
+  id,
+  label,
+  day,
+  time,
+  min,
+  error,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  day: string;
+  time: string;
+  min?: string;
+  error: string | undefined;
+  disabled: boolean;
+  onChange: (day: string, time: string) => void;
+}) {
+  return (
+    <Labeled id={id} label={`${label} *`} error={error}>
+      <div className="flex flex-wrap items-center gap-2">
+        <DateField
+          id={id}
+          label={label}
+          className="min-w-36 flex-1"
+          {...(min === undefined ? {} : { min })}
+          disabled={disabled}
+          invalid={error !== undefined}
+          value={day}
+          onChange={(v) => {
+            onChange(v, time);
+          }}
+        />
+        <div className="flex items-center gap-2">
+          <TimeSelects
+            label={label}
+            hour={time.slice(0, 2)}
+            minute={time.slice(3, 5)}
+            disabled={disabled}
+            invalid={error !== undefined}
+            onChange={(h, m) => {
+              onChange(day, `${h}:${m}`);
+            }}
+          />
+        </div>
+      </div>
+    </Labeled>
   );
 }

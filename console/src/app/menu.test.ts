@@ -127,7 +127,6 @@ describe("buildMenu", () => {
       "Đổi điểm",
       "Quà tặng",
       "Hoa hồng bán hàng",
-      "Flash sale",
     ]);
     expect(flat(buildMenu(list, [grant("inventory.read")])).some((i) => i.key === "promo")).toBe(false);
   });
