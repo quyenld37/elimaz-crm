@@ -75,6 +75,6 @@ export function parseMovements(v: unknown): InventoryMovements | null {
 export const warehousesKey = () => queryKey("inventory.warehouse", "report-list");
 
 /** Kho người xem được chọn (máy chủ đã lọc theo quyền). */
-export function useReportWarehouses() {
-  return useQuery({ queryKey: warehousesKey(), queryFn: () => unwrap(listWarehouses()) });
+export function useReportWarehouses(enabled = true) {
+  return useQuery({ queryKey: warehousesKey(), queryFn: () => unwrap(listWarehouses()), enabled });
 }

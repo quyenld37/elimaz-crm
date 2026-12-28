@@ -50,7 +50,6 @@ import { subscribeMedia } from "../shared/media";
 import { cn } from "cn";
 import { MENU_ICON } from "./icons";
 import { NavCountSink } from "./NavCount";
-import { useAccount } from "./useAccount";
 import { useSystemAttention } from "./useSystemAttention";
 
 export interface LayoutProps {
@@ -60,8 +59,10 @@ export interface LayoutProps {
   owner?: boolean | undefined;
   /** Email người đang đăng nhập; rỗng khi chưa tải xong /api/v1/me. */
   email: string;
-  /** Mã người đang đăng nhập (để tìm tên và vai trò); chưa biết thì chỉ hiện email. */
-  userId?: string;
+  /** Tên người đang đăng nhập; chưa biết thì hiện email. */
+  name?: string;
+  /** Nhóm quyền của người đó; rỗng khi chưa xếp nhóm. */
+  role?: string;
   /** Đăng nhập bằng mật khẩu: tên người dùng mở menu Sửa thông tin, Đăng xuất. */
   onSignOut?: () => void;
   /** Chưa đọc được quyền: menu vẽ đang tải, không vẽ như không có quyền. */
@@ -133,7 +134,7 @@ function useMenuOpen(pathname: string) {
 }
 
 export function Layout(props: LayoutProps) {
-  const { screens, grants, owner, email, userId, onSignOut, loading = false, banner, children } = props;
+  const { screens, grants, owner, email, name = "", role = "", onSignOut, loading = false, banner, children } = props;
   const { pathname } = useLocation();
   const menu = useMenuOpen(pathname);
   const [counts, setCounts] = useState<Counts>({});
@@ -195,7 +196,7 @@ export function Layout(props: LayoutProps) {
               </p>
             )}
           </SidebarContent>
-          <User grants={grants} email={email} userId={userId} onSignOut={onSignOut} />
+          <User email={email} displayName={name} role={role} onSignOut={onSignOut} />
         </Sidebar>
         <SidebarInset className="min-w-0 bg-page pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
           {banner}
@@ -355,19 +356,19 @@ function LockedRows({ group }: { group: LockedGroup }) {
 }
 
 function User({
-  grants,
   email,
-  userId,
+  displayName,
+  role,
   onSignOut,
 }: {
-  grants: readonly Grant[];
   email: string;
-  userId: string | undefined;
+  displayName: string;
+  role: string;
   onSignOut: (() => void) | undefined;
 }) {
-  const account = useAccount(grants, userId);
   const { setOpenMobile } = useSidebar();
-  const name = account?.name ?? (email === "" && onSignOut !== undefined ? "Tài khoản" : email);
+  const name = displayName || email || (onSignOut === undefined ? "" : "Tài khoản");
+  const under = role || (name === email ? "" : email);
   if (name === "") return null;
   const who = (
     <>
@@ -378,9 +379,7 @@ function User({
       </Avatar>
       <div className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
         <div className="truncate text-sm font-semibold">{name}</div>
-        {account !== null && (
-          <div className="truncate text-xs text-muted-foreground">{account.role === "" ? email : account.role}</div>
-        )}
+        {under !== "" && <div className="truncate text-xs text-muted-foreground">{under}</div>}
       </div>
     </>
   );

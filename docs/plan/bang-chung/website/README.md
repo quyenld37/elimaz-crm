@@ -14,6 +14,22 @@ Bấm thử và chụp trên **màn giả**, dữ liệu bịa. Ảnh có ba b�
 - `npx vitest run src/screens/website qa`: 149 ca qua. tsc, eslint: không lỗi.
 - Tự bấm lại 12 bước × 3 bề rộng: đạt hết. Chrome của chủ shop (1512): mở 6 mục, lưu cài đặt, tạm dừng nhận đơn, tạo khóa; không có lỗi trong console.
 
+## Trang thật crm.elimaz.com.vn (28/12/2026, bản `e9a151fab`)
+
+- Chrome của chủ shop (1512), chỉ xem, không lưu: danh sách website và cả 6 mục mở được, API đều trả 200, không có lỗi
+  trong console. Gõ rồi chuyển mục thì bị hỏi "Bỏ các thay đổi chưa lưu?".
+- Banner, Bộ phối, Cài đặt đang trống. Hãng giao, Nhận đơn, Khóa kết nối có dữ liệu.
+- Khóa của website thử vẫn gọi được API sau khi đổi bản.
+- Lỗi thấy: Khóa kết nối thiếu 3 quyền của máy chủ (`web.catalog.preview`, `web.affiliate.track`, `web.affiliate.portal`).
+  Đã sửa, có `serviceKeyRules.test.ts` đối chiếu với danh sách của máy chủ; chờ lượt deploy sau.
+
+## Thử lưu trên trang thật (28/12/2026, 12:43 đến 12:46, bản `e9a151fab`)
+
+- Banner: thêm một banner "THỬ nghiệm thu" đang tắt, lưu, tải lại còn đúng; xóa, lưu, danh sách về trống.
+- Bộ phối: chọn một sản phẩm thật, chọn ảnh, đặt chấm, lưu, tải lại còn đúng; xóa, lưu, thư viện về trống.
+- Cài đặt: link Facebook thiếu https:// thì báo đỏ và khóa nút Lưu; lưu ô Giờ hỗ trợ, tải lại còn đúng; trả về trống.
+- Màn CTV (danh sách, sổ hoa hồng, kỳ chi, cài đặt): mở đúng, chỉ xem, API trả 200.
+
 ## Đã đi thử (cả 1512, 768, 375)
 
 1. Banner: thêm ảnh, xem trước, đổi thứ tự, lưu, mở lại còn đúng. Đặt giờ kết thúc đã qua thì banner tự ẩn, ghi "Đã hết thời gian hiện".
@@ -47,7 +63,7 @@ Bấm thử và chụp trên **màn giả**, dữ liệu bịa. Ảnh có ba b�
 
 ## Chưa kiểm gì
 
-- **Máy chủ thật:** màn đã nối API thật (Việc 9) nhưng mới chạy với máy chủ giả; chờ lên trang thật mới nghiệm thu được.
+- **Trang thật:** chưa tạm dừng nhận đơn, tạo hay thu hồi khóa; chưa nhập dữ liệu website cũ; chưa xem ở cỡ điện thoại.
 - Điện thoại thật và Safari.
 - Bản xem trước banner so với website đang chạy.
 - Ảnh riêng cho điện thoại, tìm sản phẩm ghim ở banner, khung giờ của bộ phối.

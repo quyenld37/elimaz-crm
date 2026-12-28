@@ -23926,6 +23926,28 @@ func (s *OrderSourceFunnelRow) Validate() error {
 			Error: err,
 		})
 	}
+	if err := func() error {
+		if err := s.CreatedReturns.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "createdReturns",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.DeliveredReturns.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "deliveredReturns",
+			Error: err,
+		})
+	}
 	if len(failures) > 0 {
 		return &validate.Error{Fields: failures}
 	}

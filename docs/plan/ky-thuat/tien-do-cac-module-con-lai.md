@@ -8,13 +8,13 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | ✅ Chốt: Phần A 23/12, còn lại 27/12 | 12/13 | 2/2 |
-| Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
-| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; nghiệm thu trên máy chủ dev 28/12 (`401e338f6`), đạt. Khi có đơn thật: so một tháng với Nhanh |
+| Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, nghiệm thu trên máy chủ dev 28/12 |
+| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; nghiệm thu trên máy chủ dev 28/12 (`401e338f6`), đạt; so tháng 11 với Nhanh 28/12, hai cột còn khác đã sửa theo Nhanh 28/12 (PR #245), đạt trên máy chủ dev |
 | Phân quyền | 7/7 | ✅ Chốt 26/12 | 8/8 | ✅ Đã nối 28/12, chưa chạy với máy chủ thật; đăng nhập mới chưa bật |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 28/12 |
-| Hộp chat | 8/8 | ✅ Đã pass, chủ shop chốt 27/12 | 5/5 (HC-1 đến HC-5) | 🔄 Chờ nghiệm thu trên máy chủ |
-| CTV | 8/8 | ⬜ Chưa | 10/10 | ✅ Đã nối 28/12; nghiệm thu với máy chủ và database thật trên CI, dữ liệu giả, 100/100 bước. Chưa bật chương trình |
+| Hộp chat | 8/8 | ✅ Đã pass, chủ shop chốt 27/12 | 5/5 (HC-1 đến HC-5) | ✅ Đã nối, nghiệm thu máy chủ dev 28/12 ở chế độ chỉ xem; chưa bật gửi thật |
+| CTV | 8/8 | ⬜ Chưa | 10/10 | ✅ Đã nối 28/12; nghiệm thu với máy chủ và database thật trên CI, dữ liệu giả, 132/132 bước. Chưa bật chương trình |
 | Website | 0/8 | ⬜ Chưa | 0/4 | ⬜ Chưa |
 | **Cả chín** | **49/57** | | **50/55** | |
 
@@ -45,7 +45,7 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 6 | Đơn trả là đơn riêng, phí trả hàng | Opus | ✅ Đã pass | 27/12 | Pull request 157: reviewer ĐẠT, CI xanh; đã gộp. ADR-52 |
 | PR 12 | Danh sách phiếu trả đủ thông tin | Opus | ✅ Đã pass | 27/12 | Pull request 175: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 13 | Bốn việc nhỏ của form và danh sách | Opus | ✅ Đã pass | 27/12 | Pull request 156: reviewer ĐẠT, CI xanh; đã gộp |
-| PR 11 | SPX: giá, dịch vụ, mã chia | Opus | ✅ Đã pass | 28/12 | PR #221, reviewer ĐẠT, CI đầy đủ xanh ([lượt 52159109845](https://github.com/quyenld37/elimaz-crm/actions/runs/52159109845)); đã lên máy chủ. Chưa kiểm: mã chia in trên phiếu, chờ vận đơn SPX đầu tiên |
+| PR 11 | SPX: giá, dịch vụ, mã chia | Opus | ✅ Đã pass | 28/12 | PR #221, reviewer ĐẠT, CI đầy đủ xanh ([lượt 52159109845](https://github.com/quyenld37/elimaz-crm/actions/runs/52159109845)); đã lên máy chủ. Đã gửi, xem mã chia trên phiếu, hủy với SPX bản thử |
 | Nối API đợt 2 | Phần còn lại, chạy thử trọn luồng | Opus | ✅ Đã pass | 27/12 | Pull request 189 đã gộp, CI xanh; **chủ shop chốt giao diện 27/12**. tsc, eslint sạch; vitest 1369 test đạt. **Chạy trọn luồng với máy chủ thật trên GitHub 27/12, 25/25 bước đạt** (dữ liệu và hãng giả, có iPhone, Android): gửi hãng, hãng hủy, gửi lại lần hai, giao xong, trả hàng, hoàn tiền, ngắt mạng lúc bấm Xóa. Tìm ra và sửa hai lỗi: #185, #187. Chưa chạy với SPX thật |
 | Nghiệm thu | Bấm thử trên máy chủ thật | Opus | ✅ Đã pass | 28/12 | Đạt các luồng thêm, sửa, hủy, mở lại, in, trả hàng, xóa; sửa 3 lỗi màn hình. **Chưa thử được gửi hãng** (địa giới chưa ghép mã hãng). Chi tiết: `../bang-chung/don-hang/README.md` |
 
@@ -62,7 +62,7 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy dùng 
 | TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-3 | Tổng tồn, giá trị tồn | Opus | ✅ Đã pass | 25/12 | Pull request 45: reviewer ĐẠT, CI xanh; đã gộp |
-| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Đối số với đơn thật làm khi CRM deploy |
+| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Máy chủ dev 28/12: Doanh thu, số đơn, Lợi nhuận, 4 nhóm trạng thái, Bán chạy, Tồn kho khớp số cộng tay từ danh sách đơn và báo cáo; mọi lựa chọn kỳ, bấm số, bấm ngày, bấm mã đạt; 375 không tràn. Sửa một lỗi: Đơn mới hiện đơn khách trả như đơn bán. Dữ liệu chủ yếu là đơn thử. Chưa kiểm: điện thoại thật, Safari trên máy thật |
 | TQ-4 | Lợi nhuận theo kênh | Opus | ✅ Xong | 25/12 | Pull request 69 đã gộp, reviewer ĐẠT, CI xanh (`TestOverview_Cost`, `TestReportsAPI_OverviewProfit`) |
 
 ## Báo cáo
@@ -92,7 +92,11 @@ Nghiệm thu trên máy chủ dev 27/12 (bản `df93b03e0`, chủ shop giao tự
 - Lỗi tìm ra và đã sửa: mất mạng khi xem lại báo "chưa rõ đã lưu chưa" (`readErrorMessage`, sửa cho mọi khối "Chưa tải được…", pull request 202). Đã lên máy chủ dev 28/12, thử lại trên trang thật: đạt.
 - Chạy lại 28/12 trên bản `401e338f6` (có giới hạn xem đơn của PQ-5): Trạng thái 195 ô, Kênh bán 81 ô, Bán chạy và Tồn kho 78, Tổng quan 96 phép so, lệch 0; 4 vai trò sai 0; mở đủ 6 màn trên trang thật.
 - Nhóm CSKH bật "chỉ thấy đơn mình tạo": danh sách từ 67 còn 0 đơn, bốn báo cáo giữ nguyên số cả shop, đúng plan phân quyền. Đã trả cài đặt.
-- Chưa kiểm được: một tháng so với Nhanh (cần đơn thật); điện thoại thật; lọc khi có từ hai kho (CRM chưa có chức năng thêm kho).
+- 28/12, bản `cec48dc5`, chạy trên bản sao dữ liệu tách mạng (đã xóa):
+  - Hai kho: kho 1 cộng kho 2 bằng tất cả ở cả 6 màn; 144 phép so với SQL, lệch 0. Nhân viên chỉ được kho 1 hỏi tồn kho 2 bị 403; bốn báo cáo đơn giới hạn theo Page, không theo kho.
+  - Điện thoại: 6 màn trên WebKit giả lập iPhone 15 và iPhone SE, không tràn ngang, không lỗi. Chưa thử máy thật.
+  - Tháng 11 so với Nhanh, khớp từng đồng: Trạng thái (Tổng của tháng), Doanh thu 30/30 ngày (Đơn thành công, Chiết khấu, Doanh thu), Bán chạy 139/139 mã (số lượng, Tổng bán, Doanh thu). Chưa so Giá vốn, Lợi nhuận.
+  - Khác Nhanh, chủ shop chọn sửa theo Nhanh (28/12, PR #245, ✅ đạt trên máy chủ dev bản `7307331d`: API và màn hình khớp số tính riêng bằng SQL, cả hai kênh và từng ngày của tháng 12): cột Doanh thu ở Kênh bán (Nhanh trừ phiếu khách trả) và cột Đơn đặt ở Doanh thu (đang ẩn). Cách Nhanh tính: `../../luong-nhanh/tong-quan-bao-cao.md`.
 
 ## Khuyến mãi
 
@@ -174,7 +178,7 @@ Plan: `hop-chat-man-hinh.md`, `hop-chat-may-chu.md`. Các dòng xếp theo thứ
 | HC-3 | Nhắn riêng người bình luận | Opus | ✅ Đã pass | 27/12 | Gửi thật một tin đạt; `TestSend_PrivateReplyBody`, `TestSendPolicy_PrivateReply`, `TestPrivateReply_Pancake_OnlyOnce`, `TestPrivateReply_AfterAutoUnknown`; reviewer ĐẠT tại `e58dfcf6f`. Trước khi bật gửi thật: kiểm quy tắc tự trả lời bình luận có tin riêng trên page Pancake |
 | HC-4 | Thẻ bài viết | Opus | ✅ Đã pass | 27/12 | Đọc thật bài Facebook có ảnh qua Pancake; `TestFetchPost`, `TestFetchPost_Missing`, `TestFetchPostPictureLink`; reviewer ĐẠT tại `888db8b86`. Sau khi deploy: xem thẻ bài thật đầu tiên |
 | HC-5 | Gửi ảnh, video thẳng qua Pancake | Opus | ✅ Đã pass | 27/12 | Gộp ở pull request 186, CI xanh. Chưa gửi thật: đường tải còn tắt (`PANCAKE_MEDIA_ENABLED`), chủ shop OK riêng rồi thử ảnh 480 KB, 600 KB, video 12 MB |
-| Màn 9 | Nối API thật, mở gửi tin thật | Opus | 🔄 Đang làm | 28/12 | Nghiệm thu bằng dữ liệu giả 28/12: bốn luồng, mất mạng, từng quyền, ảnh, video, nhắn riêng ở 1512, 768, 375 đều đạt. Còn: nghiệm thu trên máy chủ sau khi deploy, gửi thật từng việc. Mã xong: màn gọi client sinh, mở Ảnh/Video (theo `features.mediaUpload`) và Nhắn riêng; tắt gửi thật tắt luôn quy tắc tự động (`TestSetSendMode_DisablesRules`), bật gửi chỉ chạy quy tắc được chọn (`TestGoLivePage_LeftoverRulesOff`), ngắt trang thì về chỉ xem, trang đã ngắt không bật gửi được (`TestConnect_AfterDisconnectReadOnly`); nút Mở hồ sơ theo `customer.detail`. Còn: trước khi bật gửi thật, đếm trang cũ đã ngắt mà vẫn `send_mode = 'enabled'` (phải là 0); kiểm trên máy chủ dev sau khi deploy, gửi thật (chủ shop OK riêng từng việc) |
+| Màn 9 | Nối API thật, mở gửi tin thật | Opus | ✅ Đã pass | 28/12 | Nghiệm thu bằng dữ liệu giả 28/12: bốn luồng, mất mạng, từng quyền, ảnh, video, nhắn riêng ở 1512, 768, 375 đều đạt. Nghiệm thu trên máy chủ dev 28/12 (`cec48dc58`), trang Facebook chỉ xem: danh sách, lọc, nhận và trả hội thoại, tin riêng về đúng khách, kênh kết nối, quy tắc tự động đều tắt. Sửa: đơn từ chat trống nguồn (`TestOrderContext_DefaultSource`), nhãn liên kết. Còn, chủ shop OK riêng: gửi thật ảnh, video, bật gửi thật; thẻ bài thật chờ bình luận mới. Mã xong: màn gọi client sinh, mở Ảnh/Video (theo `features.mediaUpload`) và Nhắn riêng; tắt gửi thật tắt luôn quy tắc tự động (`TestSetSendMode_DisablesRules`), bật gửi chỉ chạy quy tắc được chọn (`TestGoLivePage_LeftoverRulesOff`), ngắt trang thì về chỉ xem, trang đã ngắt không bật gửi được (`TestConnect_AfterDisconnectReadOnly`); nút Mở hồ sơ theo `customer.detail`. Còn: trước khi bật gửi thật, đếm trang cũ đã ngắt mà vẫn `send_mode = 'enabled'` (phải là 0); kiểm trên máy chủ dev sau khi deploy, gửi thật (chủ shop OK riêng từng việc) |
 | Màn 9b | Gỡ luồng cũ trên giao diện | Sonnet | ⬜ Chưa |  | Chủ shop OK danh sách xóa |
 | Việc 10 | Khách chưa trả lời |  | 🔒 Khóa |  | |
 | Việc 11 | Tự động |  | 🔒 Khóa |  | |

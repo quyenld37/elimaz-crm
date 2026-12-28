@@ -12,3 +12,7 @@ it("route.tsx khai đúng path, nhãn, nhóm, quyền, trang ẩn, also, order",
     ["/san-pham/:id", "Sửa mẫu", "Sản phẩm", "catalog.read", true, [], 10],
   ]);
 });
+
+it("mở thẳng địa chỉ chi tiết cần cả quyền xem chi tiết", () => {
+  expect(screens.find((s) => s.path === "/san-pham/:id")?.alsoRequires).toEqual(["catalog.detail"]);
+});
