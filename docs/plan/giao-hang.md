@@ -10,8 +10,8 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 **Để sau, đang khóa:**
 
-- [ ] 2. Cần gọi lại: mở khóa 28/12, chờ duyệt nội dung
-- [ ] 3. Chuyển chậm (đơn kẹt): mở khóa 28/12, chờ duyệt nội dung
+- [ ] 2. Cần gọi lại: chủ shop duyệt 28/12, chưa làm
+- [ ] 3. Chuyển chậm (đơn kẹt): chủ shop duyệt 28/12, chưa làm
 - [ ] 3b. Cần xem: vẫn khóa
 - [ ] 4. Chờ duyệt gửi, Tự gửi hãng
 - [ ] 5. Máy chủ ghi tiền một kiểu trong lý do giao hàng (không phải màn hình). Để sau vì `tong.md` chỉ cho làm việc 1 của tệp này, việc khóa thì không viết API; làm sớm hay không: xem mục Rà 24/12 ở cuối tệp
@@ -35,7 +35,7 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 ## Việc 2. Cần gọi lại
 
-**Mở khóa 28/12/2026, chờ chủ shop duyệt nội dung.** Nhanh không có danh sách gọi riêng: đơn giao thất bại nằm chung ở Cần xử lý, nhân viên tự nhớ đã gọi ai. Lịch sử đơn trên Nhanh cho thấy shop có làm việc này: hãng báo "Thất bại", sau đó đơn có "Yêu cầu phát tiếp" và chạy lại.
+**Chủ shop duyệt 28/12/2026.** Nhanh không có danh sách gọi riêng: đơn giao thất bại nằm chung ở Cần xử lý, nhân viên tự nhớ đã gọi ai. Lịch sử đơn trên Nhanh cho thấy shop có làm việc này: hãng báo "Thất bại", sau đó đơn có "Yêu cầu phát tiếp" và chạy lại.
 
 **Ví dụ:** SPX báo giao thất bại vì khách không nghe máy. Đơn vào Cần gọi lại, hạn gọi trong 24 giờ. Nhân viên gọi, khách hẹn chiều mai nhận. Nhân viên bấm Giao lại, CRM báo SPX giao tiếp, đơn rời danh sách.
 
@@ -68,7 +68,7 @@ Giao việc cho người khác: bấm tên ở cột Người nhận việc. Đ�
 
 ## Việc 3. Chuyển chậm (đơn kẹt)
 
-**Mở khóa 28/12/2026, chờ chủ shop duyệt nội dung.** Nhanh có tab con này, shop đang có đơn trong đó.
+**Chủ shop duyệt 28/12/2026.** Nhanh có tab con này, shop đang có đơn trong đó.
 
 **Ví dụ:** đơn gửi đi 4 ngày, SPX không cập nhật gì. Đơn tự vào Chuyển chậm để nhân viên hỏi hãng, trước khi khách gọi hỏi.
 

@@ -16,7 +16,7 @@ Làm (chủ shop đồng ý 23/12):
 - [x] 4. Menu Khuyến mãi, tự kiểm (xong 25/12, bằng chứng: `bang-chung/khuyen-mai/`) → **chủ shop chốt giao diện 27/12**
 - [x] 5. Nối API thật (25/12; nghiệm thu với máy chủ thật 27/12: đạt 27 bước, `bang-chung/khuyen-mai/`)
 
-**Mở khóa 28/12/2026, chờ duyệt nội dung.** Làm theo thứ tự 6 → 8 → 7: Flash sale khó nhất nên làm cuối.
+**Chủ shop duyệt 28/12/2026, chưa làm.** Làm theo thứ tự 6 → 8 → 7: Flash sale khó nhất nên làm cuối.
 
 - [ ] 6. Chiến dịch giảm giá
 - [ ] 8. Quà sinh nhật
@@ -125,7 +125,7 @@ Vùng tiền: test trước, `reviewer` ĐẠT rồi mới commit. Việc máy c
 
 ## Việc 6. Chiến dịch giảm giá
 
-**Mở khóa 28/12/2026, chờ chủ shop duyệt nội dung.**
+**Chủ shop duyệt 28/12/2026.**
 
 **Ví dụ:** cuối tuần giảm 30% mọi áo sơ mi, từ 0h thứ Bảy tới hết Chủ nhật. Tạo một lần; đúng giờ giá web tự giảm, hết giờ tự về giá cũ. Nếu chọn áp cả đơn nhân viên thì khách mua qua Facebook cũng được đúng giá đó, nhân viên không phải tự tính.
 
@@ -174,7 +174,7 @@ Kiểm: đủ ba phạm vi; danh mục có con; hai chiến dịch trùng nhau; 
 
 ## Việc 7. Flash sale
 
-**Mở khóa 28/12/2026, chờ chủ shop duyệt nội dung.** Làm sau việc 6 và 8.
+**Chủ shop duyệt 28/12/2026.** Làm sau việc 6 và 8.
 
 **Ví dụ:** 20h đến 21h, 20 áo size M giá 99.000đ, mỗi khách một cái. Lên lịch xong, CRM giữ riêng 20 cái, nhân viên không bán nhầm qua Facebook. Tới 20h web tự mở; bán hết hoặc tới 21h thì đóng, cái còn thừa về lại kho.
 
@@ -202,7 +202,7 @@ Kiểm: hai khách tranh suất cuối; khách giữ suất rồi bỏ; thêm su
 
 ## Việc 8. Quà sinh nhật
 
-**Mở khóa 28/12/2026, chờ chủ shop duyệt nội dung.**
+**Chủ shop duyệt 28/12/2026.**
 
 **Ví dụ:** chị B sinh ngày 10/3. Ngày 3/3 máy tự tạo mã giảm 50.000đ của riêng chị. Nhân viên mở danh sách, bấm Nhắn khách, gửi lời chúc kèm mã, rồi bấm Đã nhắn. Chị B dùng mã trước hạn.
 

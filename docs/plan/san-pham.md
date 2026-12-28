@@ -33,7 +33,7 @@ Phần B:
 - [ ] 10. Nhà cung cấp
 - [ ] 11. Nhập từ Excel, Xuất dữ liệu
 - [ ] 12. In mã vạch
-- [ ] 13. Tab Website của sản phẩm: mở khóa 28/12, chờ duyệt nội dung
+- [ ] 13. Tab Website của sản phẩm: chủ shop duyệt 28/12, chưa làm
 - [ ] 14. Các màn máy chủ chưa có gì
 
 ## Từng mục của Nhanh: làm hay khóa
@@ -271,7 +271,7 @@ Mở khóa: không thêm được màu, size mới thì không tạo được s�
 
 ## Việc 13. Tab Website của sản phẩm
 
-**Mở khóa 28/12/2026, chờ chủ shop duyệt nội dung.** Website mới lấy sản phẩm từ CRM, nên mô tả và bài viết khách đọc phải gõ ở đây.
+**Chủ shop duyệt 28/12/2026.** Website mới lấy sản phẩm từ CRM, nên mô tả và bài viết khách đọc phải gõ ở đây.
 
 **Ví dụ:** áo mới về, nhân viên thêm sản phẩm, nhập tồn. Sản phẩm ở trạng thái Mới: lên đơn được, khách chưa thấy trên web. Viết xong mô tả, có ảnh thì bấm **Hiện lên website**; sản phẩm sang Đang bán và khách mua được.
 

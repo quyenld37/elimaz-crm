@@ -32,8 +32,8 @@ Phần A, dữ liệu giả:
 - [ ] 12. Đơn trùng
 - [ ] 13. Đóng gói bằng quét mã
 - [ ] 14. Đơn chờ gửi vận chuyển
-- [ ] 15. Yêu cầu về đơn hàng (từ website): mở khóa 28/12, chờ duyệt nội dung
-- [ ] 17. Đặt cọc, Chuyển khoản ở form đơn: mở khóa 28/12, chờ duyệt nội dung
+- [ ] 15. Yêu cầu về đơn hàng (từ website): chủ shop duyệt 28/12, chưa làm
+- [ ] 17. Đặt cọc, Chuyển khoản ở form đơn: chủ shop duyệt 28/12, chưa làm
 - [ ] 16. Biên bản bàn giao, Khiếu nại, Xác nhận thanh toán
 
 Phần B:
@@ -465,7 +465,7 @@ cùng một đơn; thử bằng máy quét hoặc điện thoại thật.
 
 ## Việc 15. Yêu cầu về đơn hàng (từ website)
 
-**Mở khóa 28/12/2026, chờ chủ shop duyệt nội dung.** Nhanh không có màn này. Khách mua trên website bấm "Hủy đơn", "Đổi hàng", "Trả hàng" hoặc "Hỏi về đơn" ở trang đơn của họ; yêu cầu rơi vào đây cho nhân viên xử lý.
+**Chủ shop duyệt 28/12/2026.** Nhanh không có màn này. Khách mua trên website bấm "Hủy đơn", "Đổi hàng", "Trả hàng" hoặc "Hỏi về đơn" ở trang đơn của họ; yêu cầu rơi vào đây cho nhân viên xử lý.
 
 **Ví dụ:** chị A đặt áo size M trên web, nhận hàng thấy chật, gửi yêu cầu đổi sang size L kèm 2 ảnh. Nhân viên mở yêu cầu, thấy size L còn hàng, bấm Đồng ý đổi, gõ địa chỉ gửi về và hạn gửi. Hàng về, nhân viên bấm Đã nhận hàng, lập phiếu trả và đơn mới (việc 7d), rồi bấm Hoàn tất.
 
@@ -521,7 +521,7 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 
 ## Việc 17. Đặt cọc, Chuyển khoản ở form đơn
 
-**Mở khóa 28/12/2026, chờ chủ shop duyệt nội dung.** Trên Nhanh hai ô này nằm ở form Thêm đơn, khối Thanh toán, ngay dưới Chiết khấu (xem lại Nhanh 28/12).
+**Chủ shop duyệt 28/12/2026.** Trên Nhanh hai ô này nằm ở form Thêm đơn, khối Thanh toán, ngay dưới Chiết khấu (xem lại Nhanh 28/12).
 
 **Ví dụ:** đơn 500.000đ, khách chuyển trước 200.000đ. Nhân viên gõ 200.000 vào ô Tiền chuyển khoản. Thu khách tự còn 300.000đ; gửi SPX thì tiền thu hộ là 300.000đ.
 
