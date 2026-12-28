@@ -25,7 +25,7 @@ jobs:
           make db-up & a=$!
           make image >/dev/null 2>&1 & b=$!
           (cd console && npm ci --silent --no-audit --no-fund && npx vite build >/dev/null) & c=$!
-          (mkdir -p /tmp/nt && cd /tmp/nt && npm init -y >/dev/null && npm i --silent playwright@1.63.0 && npx playwright install --with-deps chromium >/dev/null) & d=$!
+          (mkdir -p /tmp/nt && cd /tmp/nt && npm init -y >/dev/null && npm i --silent playwright@1.63.0 && npx playwright install --with-deps chromium webkit >/dev/null) & d=$!
           wait $a; wait $b; wait $c; wait $d
       - name: Nạp dữ liệu giả, bật máy chủ
         run: |
