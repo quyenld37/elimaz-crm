@@ -194,6 +194,7 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`, `ctv-chong-gian-lan.md`. Các dòng x
 | Màn 10 | Sửa màn theo 5 luật (làm trước Màn 9) | Opus | ✅ Đã pass | 28/12 | Pull request 234 đã gộp: vitest 1709 test đạt, jscpd 0; điều phối xem ảnh 1512, 375 |
 | Màn 9 | Nối API thật, chạy kỳ thử | Opus | ✅ Đã pass | 28/12 | Pull request 234 đã gộp; nghiệm thu 100/100 bước, ba kỳ chi khớp sổ: https://github.com/quyenld37/elimaz-crm/actions/runs/52169286572. Trang CTV trên website mới kiểm API |
 | CTV-11 | Đơn lúc tạm dừng, số Đang giữ, bỏ CTV khỏi đơn (plan việc 12, chủ shop duyệt 28/12) | Opus | ✅ Đã pass | 28/12 | Pull request mang dòng này; vitest 140 test CTV đạt; nghiệm thu trọn luồng trên máy chủ thử 139/139 bước (lượt 52275158915) |
+| Màn 10 | Thử như thật trên trang thật | Opus | ✅ Đạt tới bước Được duyệt | 28/12 | 11 đơn thử tạo trong CRM: mua qua mã, tự mua, quá mốc giữ, sai mã, lúc tạm dừng, trả hàng, hủy đơn trả trước, bỏ CTV, hai người duyệt, máy tự duyệt; đối soát sổ Khớp. Đã xóa dữ liệu thử, cài đặt về Tắt, 14 ngày. Chưa thử: kỳ chi (tháng 12 lập được từ 1/1/2027), thông tin nhận tiền, đơn đặt từ website. Trước khi bật: thay quy tắc, điều khoản, xác nhận thuế bản thử; bật phần CTV trên web; sửa link giới thiệu đang trỏ web cũ |
 | Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  | |
 
 ## Website
