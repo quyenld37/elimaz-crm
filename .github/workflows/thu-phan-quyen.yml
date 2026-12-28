@@ -45,7 +45,6 @@ jobs:
       fail-fast: false
       matrix:
         include:  # lượt này chỉ các phần bị ảnh hưởng
-          - {nhan: webkit, phan: g}
           - {nhan: webkit, phan: c-man-1}
           - {nhan: webkit, phan: c-man-2}
     steps:

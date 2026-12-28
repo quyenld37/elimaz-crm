@@ -215,7 +215,8 @@ def kiem_man(b, rong, g, nguoi, that, ra):
         if dich is not s and duoc:  # đường cũ chuyển sang màn khác: theo luật của màn đến
             duoc = thay(quyen, dich)
         # Link cũ của Website chuyển sang một mục: theo quyền của mục đó (docs/quyen.md), không phải của menu Website.
-        if muc_web := re.search(r"8443/website/[^/]+/(\w+)", m.p.url):
+        muc_web = re.search(r"8443/website/[^/]+/([a-z]+)$", m.p.url.split("?")[0])
+        if muc_web and muc_web[1] in MUC_WEB:
             duoc = MUC_WEB[muc_web[1]] in quyen
         if duoc == chan_man:
             sai.append((s["path"], "có quyền mà bị chặn" if duoc else "thiếu quyền mà không báo", m.p.url.split("8443")[1]))
