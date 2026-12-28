@@ -46,6 +46,10 @@ it("lịch trình đơn: tạo, đổi trạng thái, chờ, sửa, ghi chú; lo
     action: "Tiền đặt cọc",
     change: "50.000đ → 0đ",
   });
+  expect(one("payment", { method: "bank_transfer", amount: "-50000" })).toMatchObject({
+    action: "Tiền chuyển khoản",
+    change: "Giảm 50.000đ",
+  });
   expect(one("claim")).toMatchObject({ action: "Nhận đơn", change: null });
   expect(one("la-hoac")).toBeUndefined();
 });

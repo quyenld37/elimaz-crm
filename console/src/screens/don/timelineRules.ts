@@ -88,7 +88,10 @@ function rowOf(t: TimelineItem, before: string | undefined, manyShipments: boole
       const to = formatMoney(Number(s.to));
       return { action: prepaid, change: from === 0 ? to : `${formatMoney(from)} → ${to}`, detail: null };
     }
-    return { action: "Thu tiền", change: formatMoney(Number(s.amount ?? 0)), detail: null };
+    const amount = Number(s.amount ?? 0);
+    // Đơn đã từng chi hoàn: máy chủ không gửi số trước, số sau.
+    if (prepaid !== null && amount < 0) return { action: prepaid, change: `Giảm ${formatMoney(-amount)}`, detail: null };
+    return { action: "Thu tiền", change: formatMoney(amount), detail: null };
   }
   return null;
 }
