@@ -19235,6 +19235,7 @@ func (*CreateOrderOK) createOrderRes() {}
 // intent là confirmed.
 // Ref: #/components/schemas/CreateOrderRequest
 type CreateOrderRequest struct {
+	Prepaid    OptOrderPrepaid               `json:"prepaid"`
 	Customer   OptCreateOrderRequestCustomer `json:"customer"`
 	CustomerId OptUUID                       `json:"customerId"`
 	// Chỉ đi cùng customerId (gửi cùng customer → 400 invalid_input). true → SĐT người
@@ -19282,6 +19283,11 @@ type CreateOrderRequest struct {
 	ExternalRef    OptString       `json:"externalRef"`
 	// Dấu giới thiệu (affiliate, P2); chỉ chuỗi.
 	ReferralRef OptCreateOrderRequestReferralRef `json:"referralRef"`
+}
+
+// GetPrepaid returns the value of Prepaid.
+func (s *CreateOrderRequest) GetPrepaid() OptOrderPrepaid {
+	return s.Prepaid
 }
 
 // GetCustomer returns the value of Customer.
@@ -19382,6 +19388,11 @@ func (s *CreateOrderRequest) GetExternalRef() OptString {
 // GetReferralRef returns the value of ReferralRef.
 func (s *CreateOrderRequest) GetReferralRef() OptCreateOrderRequestReferralRef {
 	return s.ReferralRef
+}
+
+// SetPrepaid sets the value of Prepaid.
+func (s *CreateOrderRequest) SetPrepaid(val OptOrderPrepaid) {
+	s.Prepaid = val
 }
 
 // SetCustomer sets the value of Customer.
@@ -43428,6 +43439,52 @@ func (o OptOrderPaymentStatus) Or(d OrderPaymentStatus) OrderPaymentStatus {
 	return d
 }
 
+// NewOptOrderPrepaid returns new OptOrderPrepaid with value set to v.
+func NewOptOrderPrepaid(v OrderPrepaid) OptOrderPrepaid {
+	return OptOrderPrepaid{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderPrepaid is optional OrderPrepaid.
+type OptOrderPrepaid struct {
+	Value OrderPrepaid
+	Set   bool
+}
+
+// IsSet returns true if OptOrderPrepaid was set.
+func (o OptOrderPrepaid) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderPrepaid) Reset() {
+	var v OrderPrepaid
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderPrepaid) SetTo(v OrderPrepaid) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderPrepaid) Get() (v OrderPrepaid, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderPrepaid) Or(d OrderPrepaid) OrderPrepaid {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptOrderRequestKind returns new OptOrderRequestKind with value set to v.
 func NewOptOrderRequestKind(v OrderRequestKind) OptOrderRequestKind {
 	return OptOrderRequestKind{
@@ -47118,6 +47175,7 @@ type Order struct {
 	CouponDiscount    OptMoney              `json:"couponDiscount"`
 	DiscountTotal     OptMoney              `json:"discountTotal"`
 	PrepaidTotal      OptMoney              `json:"prepaidTotal"`
+	Prepaid           OptOrderPrepaid       `json:"prepaid"`
 	CouponCode        OptString             `json:"couponCode"`
 	CurrentShipmentId OptUUID               `json:"currentShipmentId"`
 	DraftExpiresAt    OptDateTime           `json:"draftExpiresAt"`
@@ -47343,6 +47401,11 @@ func (s *Order) GetDiscountTotal() OptMoney {
 // GetPrepaidTotal returns the value of PrepaidTotal.
 func (s *Order) GetPrepaidTotal() OptMoney {
 	return s.PrepaidTotal
+}
+
+// GetPrepaid returns the value of Prepaid.
+func (s *Order) GetPrepaid() OptOrderPrepaid {
+	return s.Prepaid
 }
 
 // GetCouponCode returns the value of CouponCode.
@@ -47618,6 +47681,11 @@ func (s *Order) SetDiscountTotal(val OptMoney) {
 // SetPrepaidTotal sets the value of PrepaidTotal.
 func (s *Order) SetPrepaidTotal(val OptMoney) {
 	s.PrepaidTotal = val
+}
+
+// SetPrepaid sets the value of Prepaid.
+func (s *Order) SetPrepaid(val OptOrderPrepaid) {
+	s.Prepaid = val
 }
 
 // SetCouponCode sets the value of CouponCode.
@@ -49619,6 +49687,37 @@ func (s *OrderPaymentStatus) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi
+// lên là tổng mong muốn, không phải số cộng thêm; không gửi thì tiền giữ
+// nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422
+// payment_exceeds_total; đổi tiền khi đơn đã gửi hãng → 409 cod_locked_by_shipment;
+// đơn không còn nhận tiền → 409 invalid_transition.
+// Ref: #/components/schemas/OrderPrepaid
+type OrderPrepaid struct {
+	Deposit      Money `json:"deposit"`
+	BankTransfer Money `json:"bankTransfer"`
+}
+
+// GetDeposit returns the value of Deposit.
+func (s *OrderPrepaid) GetDeposit() Money {
+	return s.Deposit
+}
+
+// GetBankTransfer returns the value of BankTransfer.
+func (s *OrderPrepaid) GetBankTransfer() Money {
+	return s.BankTransfer
+}
+
+// SetDeposit sets the value of Deposit.
+func (s *OrderPrepaid) SetDeposit(val Money) {
+	s.Deposit = val
+}
+
+// SetBankTransfer sets the value of BankTransfer.
+func (s *OrderPrepaid) SetBankTransfer(val Money) {
+	s.BankTransfer = val
 }
 
 // Ref: #/components/schemas/OrderRef
@@ -74935,6 +75034,7 @@ func (s *UpdateMyAccountRequest) SetPhone(val string) {
 // nguyên.
 // Ref: #/components/schemas/UpdateOrderRequest
 type UpdateOrderRequest struct {
+	Prepaid       OptOrderPrepaid `json:"prepaid"`
 	Version       int64           `json:"version"`
 	Lines         []EditOrderLine `json:"lines"`
 	OrderDiscount OptMoney        `json:"orderDiscount"`
@@ -74947,6 +75047,11 @@ type UpdateOrderRequest struct {
 	// Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên.
 	CareBy          OptNilUUID `json:"careBy"`
 	TrafficSourceId OptUUID    `json:"trafficSourceId"`
+}
+
+// GetPrepaid returns the value of Prepaid.
+func (s *UpdateOrderRequest) GetPrepaid() OptOrderPrepaid {
+	return s.Prepaid
 }
 
 // GetVersion returns the value of Version.
@@ -74997,6 +75102,11 @@ func (s *UpdateOrderRequest) GetCareBy() OptNilUUID {
 // GetTrafficSourceId returns the value of TrafficSourceId.
 func (s *UpdateOrderRequest) GetTrafficSourceId() OptUUID {
 	return s.TrafficSourceId
+}
+
+// SetPrepaid sets the value of Prepaid.
+func (s *UpdateOrderRequest) SetPrepaid(val OptOrderPrepaid) {
+	s.Prepaid = val
 }
 
 // SetVersion sets the value of Version.

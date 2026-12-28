@@ -42302,6 +42302,12 @@ func (s *CreateOrderRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CreateOrderRequest) encodeFields(e *jx.Encoder) {
 	{
+		if s.Prepaid.Set {
+			e.FieldStart("prepaid")
+			s.Prepaid.Encode(e)
+		}
+	}
+	{
 		if s.Customer.Set {
 			e.FieldStart("customer")
 			s.Customer.Encode(e)
@@ -42423,27 +42429,28 @@ func (s *CreateOrderRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateOrderRequest = [20]string{
-	0:  "customer",
-	1:  "customerId",
-	2:  "phoneIsCustomers",
-	3:  "intent",
-	4:  "warehouseId",
-	5:  "copiedFromOrderId",
-	6:  "phoneFromOrderId",
-	7:  "items",
-	8:  "shippingDraft",
-	9:  "shipAddress",
-	10: "shippingFee",
-	11: "orderDiscount",
-	12: "couponCode",
-	13: "trafficSourceId",
-	14: "carrierNote",
-	15: "careBy",
-	16: "conversationId",
-	17: "channel",
-	18: "externalRef",
-	19: "referralRef",
+var jsonFieldsNameOfCreateOrderRequest = [21]string{
+	0:  "prepaid",
+	1:  "customer",
+	2:  "customerId",
+	3:  "phoneIsCustomers",
+	4:  "intent",
+	5:  "warehouseId",
+	6:  "copiedFromOrderId",
+	7:  "phoneFromOrderId",
+	8:  "items",
+	9:  "shippingDraft",
+	10: "shipAddress",
+	11: "shippingFee",
+	12: "orderDiscount",
+	13: "couponCode",
+	14: "trafficSourceId",
+	15: "carrierNote",
+	16: "careBy",
+	17: "conversationId",
+	18: "channel",
+	19: "externalRef",
+	20: "referralRef",
 }
 
 // Decode decodes CreateOrderRequest from json.
@@ -42455,6 +42462,16 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "prepaid":
+			if err := func() error {
+				s.Prepaid.Reset()
+				if err := s.Prepaid.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"prepaid\"")
+			}
 		case "customer":
 			if err := func() error {
 				s.Customer.Reset()
@@ -42526,7 +42543,7 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"phoneFromOrderId\"")
 			}
 		case "items":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 0
 			if err := func() error {
 				s.Items = make([]CreateOrderRequestItemsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -42564,7 +42581,7 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"shipAddress\"")
 			}
 		case "shippingFee":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.ShippingFee.Decode(d); err != nil {
 					return err
@@ -42673,8 +42690,8 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
-		0b10000000,
-		0b00000100,
+		0b00000000,
+		0b00001001,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -81589,6 +81606,39 @@ func (s *OptOrderPaymentStatus) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes OrderPrepaid as json.
+func (o OptOrderPrepaid) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes OrderPrepaid from json.
+func (o *OptOrderPrepaid) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptOrderPrepaid to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptOrderPrepaid) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptOrderPrepaid) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes OrderRequestOutcome as json.
 func (o OptOrderRequestOutcome) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -84171,6 +84221,12 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Prepaid.Set {
+			e.FieldStart("prepaid")
+			s.Prepaid.Encode(e)
+		}
+	}
+	{
 		if s.CouponCode.Set {
 			e.FieldStart("couponCode")
 			s.CouponCode.Encode(e)
@@ -84254,7 +84310,7 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrder = [55]string{
+var jsonFieldsNameOfOrder = [56]string{
 	0:  "readOnly",
 	1:  "kind",
 	2:  "sourceOrderId",
@@ -84297,19 +84353,20 @@ var jsonFieldsNameOfOrder = [55]string{
 	39: "couponDiscount",
 	40: "discountTotal",
 	41: "prepaidTotal",
-	42: "couponCode",
-	43: "currentShipmentId",
-	44: "draftExpiresAt",
-	45: "confirmedAt",
-	46: "cancelledAt",
-	47: "cancelReason",
-	48: "cancelNote",
-	49: "cancelledViaCarrier",
-	50: "cancelKind",
-	51: "duplicateSuspect",
-	52: "editScope",
-	53: "replacedReturnId",
-	54: "returns",
+	42: "prepaid",
+	43: "couponCode",
+	44: "currentShipmentId",
+	45: "draftExpiresAt",
+	46: "confirmedAt",
+	47: "cancelledAt",
+	48: "cancelReason",
+	49: "cancelNote",
+	50: "cancelledViaCarrier",
+	51: "cancelKind",
+	52: "duplicateSuspect",
+	53: "editScope",
+	54: "replacedReturnId",
+	55: "returns",
 }
 
 // Decode decodes Order from json.
@@ -84770,6 +84827,16 @@ func (s *Order) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"prepaidTotal\"")
+			}
+		case "prepaid":
+			if err := func() error {
+				s.Prepaid.Reset()
+				if err := s.Prepaid.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"prepaid\"")
 			}
 		case "couponCode":
 			if err := func() error {
@@ -88560,6 +88627,115 @@ func (s OrderPaymentStatus) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OrderPaymentStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *OrderPrepaid) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *OrderPrepaid) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("deposit")
+		s.Deposit.Encode(e)
+	}
+	{
+		e.FieldStart("bankTransfer")
+		s.BankTransfer.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfOrderPrepaid = [2]string{
+	0: "deposit",
+	1: "bankTransfer",
+}
+
+// Decode decodes OrderPrepaid from json.
+func (s *OrderPrepaid) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode OrderPrepaid to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "deposit":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Deposit.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"deposit\"")
+			}
+		case "bankTransfer":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.BankTransfer.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bankTransfer\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode OrderPrepaid")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfOrderPrepaid) {
+					name = jsonFieldsNameOfOrderPrepaid[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *OrderPrepaid) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OrderPrepaid) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -146250,6 +146426,12 @@ func (s *UpdateOrderRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *UpdateOrderRequest) encodeFields(e *jx.Encoder) {
 	{
+		if s.Prepaid.Set {
+			e.FieldStart("prepaid")
+			s.Prepaid.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
@@ -146313,17 +146495,18 @@ func (s *UpdateOrderRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUpdateOrderRequest = [10]string{
-	0: "version",
-	1: "lines",
-	2: "orderDiscount",
-	3: "couponCode",
-	4: "shippingFee",
-	5: "shippingDraft",
-	6: "shipAddress",
-	7: "carrierNote",
-	8: "careBy",
-	9: "trafficSourceId",
+var jsonFieldsNameOfUpdateOrderRequest = [11]string{
+	0:  "prepaid",
+	1:  "version",
+	2:  "lines",
+	3:  "orderDiscount",
+	4:  "couponCode",
+	5:  "shippingFee",
+	6:  "shippingDraft",
+	7:  "shipAddress",
+	8:  "carrierNote",
+	9:  "careBy",
+	10: "trafficSourceId",
 }
 
 // Decode decodes UpdateOrderRequest from json.
@@ -146335,8 +146518,18 @@ func (s *UpdateOrderRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "prepaid":
+			if err := func() error {
+				s.Prepaid.Reset()
+				if err := s.Prepaid.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"prepaid\"")
+			}
 		case "version":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -146454,7 +146647,7 @@ func (s *UpdateOrderRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00000001,
+		0b00000010,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

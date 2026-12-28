@@ -2907,6 +2907,7 @@ export type {
   OrderPackStep,
   OrderPage,
   OrderPageId,
+  OrderPrepaid,
   OrderRef,
   OrderReportColumn,
   OrderReportColumns,

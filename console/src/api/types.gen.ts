@@ -873,6 +873,7 @@ export type PlatformHealth = {
  * Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn lại tạo khách mới). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
  */
 export type CreateOrderRequest = {
+    prepaid?: OrderPrepaid;
     customer?: {
         fullName: string;
         phone?: PhoneInput;
@@ -1036,6 +1037,7 @@ export type Order = {
     couponDiscount?: Money;
     discountTotal?: Money;
     prepaidTotal?: Money;
+    prepaid?: OrderPrepaid;
     couponCode?: string;
     currentShipmentId?: string;
     draftExpiresAt?: string;
@@ -4369,9 +4371,18 @@ export type EditOrderLine = {
 };
 
 /**
+ * Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi lên là tổng mong muốn, không phải số cộng thêm; không gửi thì tiền giữ nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422 payment_exceeds_total; đổi tiền khi đơn đã gửi hãng → 409 cod_locked_by_shipment; đơn không còn nhận tiền → 409 invalid_transition
+ */
+export type OrderPrepaid = {
+    deposit: Money;
+    bankTransfer: Money;
+};
+
+/**
  * Chỉ gửi trường muốn đổi; lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên
  */
 export type UpdateOrderRequest = {
+    prepaid?: OrderPrepaid;
     version: number;
     lines?: Array<EditOrderLine>;
     orderDiscount?: Money;

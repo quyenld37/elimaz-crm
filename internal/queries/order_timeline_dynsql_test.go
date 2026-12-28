@@ -1,6 +1,7 @@
 package queries_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -127,5 +128,48 @@ func TestOrderShippingTimeline(t *testing.T) {
 	}
 	if n := len(f.read(t, f.a, f.shop.Seller, f.empty.ID)); n != 0 {
 		t.Errorf("đơn chưa vận đơn, chưa thu: %d mục", n)
+	}
+}
+
+// Sửa tiền chuyển khoản: mục của phiếu mang số trước, số sau (from, to) theo thứ tự ghi; tiền mặt không có; sau một lần chi hoàn
+// thì không còn ghi hai số đó.
+func TestOrderShippingTimeline_PrepaidFromTo(t *testing.T) {
+	f := newOneShop(t)
+	o := f.order(t)
+	f.s.Exec(t, f.a, func(tx pgx.Tx) error {
+		for i, p := range []struct {
+			method string
+			amount int64
+			fix    bool
+		}{
+			{"bank_transfer", 200000, false},
+			{"bank_transfer", -50000, true},
+			{"deposit", 10000, false},
+			{"cash", 5000, false},
+			{"refund", -1000, false},
+			{"bank_transfer", 7000, false},
+		} {
+			if _, err := tx.Exec(t.Context(), `INSERT INTO cash.payments (tenant_id, order_id, method, amount, received_at, actor_id,
+				is_correction) VALUES ($1, $2, $3, $4, now() + $5 * interval '1 second', $6, $7)`,
+				f.a, o.ID, p.method, p.amount, i, f.user, p.fix); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		return nil
+	})
+	var got []string
+	if err := tenancy.WithTenant(t.Context(), f.s.App, f.a, func(tx pgx.Tx) error {
+		es, err := queries.OrderShippingTimeline(t.Context(), tx, f.shop.Seller, o.ID)
+		got = nil
+		for _, e := range es {
+			got = append(got, e.Summary["method"]+" "+e.Summary["from"]+">"+e.Summary["to"])
+		}
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"bank_transfer 0>200000", "bank_transfer 200000>150000", "deposit 0>10000", "cash >", "refund >", "bank_transfer >"}
+	if !slices.Equal(got, want) {
+		t.Errorf("lịch trình tiền %q, muốn %q", got, want)
 	}
 }

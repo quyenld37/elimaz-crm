@@ -19,6 +19,8 @@ export interface FormKept {
   lines: readonly EditLine[];
   nextKey: number;
   orderDiscount: Discount;
+  deposit: string;
+  bank: string;
   couponText: string;
   coupon: string;
   typedFee: string;

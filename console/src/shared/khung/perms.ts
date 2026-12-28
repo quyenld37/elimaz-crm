@@ -26,6 +26,7 @@ export const PERM = {
   returnReceive: "order.return.receive",
   refundRead: "cash.cod.read",
   refundRecord: "cash.refunds.record",
+  paymentRecord: "cash.payments.record",
   refundWaive: "cash.refunds.waive",
   shipmentRead: "fulfillment.read",
   shipmentShip: "fulfillment.ship",
