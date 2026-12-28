@@ -421,6 +421,15 @@ func (w Writer) SetStatus(ctx context.Context, tx pgx.Tx, id uuid.UUID, version 
 		return Affiliate{}, ErrInvalidTransition
 	}
 	f.Status, f.StatusReason = to, reason
+	switch to {
+	case StatusSuspended:
+		err = store.New(tx).StartSuspension(ctx, store.StartSuspensionParams{AffiliateID: f.ID, Now: now})
+	case StatusActive:
+		err = store.New(tx).EndSuspension(ctx, store.EndSuspensionParams{AffiliateID: f.ID, Now: now})
+	}
+	if err != nil {
+		return Affiliate{}, fmt.Errorf("ghi khoảng tạm dừng: %w", err)
+	}
 	if to == StatusClosed {
 		if err := store.New(tx).RetireCode(ctx, store.RetireCodeParams{Now: &now, AffiliateID: f.ID}); err != nil {
 			return Affiliate{}, fmt.Errorf("nghỉ mã CTV: %w", err)

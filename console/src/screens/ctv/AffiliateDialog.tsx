@@ -230,19 +230,20 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
   );
 }
 
-/** Dòng tiền, số của máy chủ; Được duyệt (tiền sẽ chi) to nhất. */
+/** Dòng tiền, số của máy chủ; Được duyệt (tiền sẽ chi) to nhất. Đang giữ: hoa hồng của đơn chờ người xem. */
 function Balances({ detail }: { detail: AffiliateDetail }) {
-  const b = detail.balances;
+  const { balances: b, held } = detail;
   const items = [
-    { text: "Dự kiến", value: b.estimated },
-    { text: "Chờ duyệt", value: b.pending },
+    { text: "Dự kiến", value: b.estimated - held.estimated },
+    { text: "Đang giữ", value: held.estimated + held.pending },
+    { text: "Chờ duyệt", value: b.pending - held.pending },
     { text: "Được duyệt", value: b.approved, big: true },
     { text: "Đã trả", value: b.paid },
     { text: "Thuế đã khấu trừ", value: b.taxWithheld },
   ];
   return (
     <Card className="py-0">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 md:grid-cols-[1fr_1fr_1.4fr_1fr_1fr]">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-4 md:grid-cols-[1fr_1fr_1fr_1.4fr_1fr_1fr]">
         {items.map((i) => (
           <div
             key={i.text}

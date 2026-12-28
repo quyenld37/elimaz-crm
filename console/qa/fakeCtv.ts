@@ -638,7 +638,7 @@ const listItem = (r: FakeCtvRow): AffiliateListItem => {
     ...view(r.affiliate),
     hasProfile: r.profile !== null,
     profileVerified: r.profile?.verified ?? false,
-    pending: b.pending,
+    pending: b.pending - heldOf(r).pending,
     approved: b.approved,
     ordersRecent: r.ordersRecent,
     deliveredRecent: r.deliveredRecent,
@@ -822,9 +822,18 @@ function staffProfileOf(r: FakeCtvRow): StaffPayoutProfile {
   return out;
 }
 
+const heldOf = (r: FakeCtvRow) => {
+  const sum = (status: Commission["status"]) =>
+    COMMISSIONS.filter(
+      (c) => c.affiliateId === r.affiliate.id && c.status === status && c.reviewStatus === "held",
+    ).reduce((n, c) => n + (c.amount ?? 0) - c.reversedAmount, 0);
+  return { estimated: sum("estimated"), pending: sum("pending") };
+};
+
 const detail = (r: FakeCtvRow): AffiliateDetail => ({
   affiliate: view(r.affiliate),
   balances: balancesOf(r),
+  held: heldOf(r),
   profile: staffProfileOf(r),
   links: linksOf(r),
 });
@@ -897,6 +906,13 @@ function review(a: Attr, release: boolean, reason: string, by: string): Answer {
   // Đơn đổi giữ theo đơn gốc: xử lý ở đơn gốc.
   const from = ATTRIBUTIONS.find((x) => x.orderId === EXCHANGES.get(a.orderId));
   if (from?.reviewStatus === "held") return fail(422, "invalid_transition");
+  return decide(a, release, reason, by);
+}
+
+/** Writer.SetOrderAttribution khi bỏ CTV: hoa hồng của đơn về 0, khoản đã duyệt hay đã trả thì thu lại. */
+const drop = (a: Attr, reason: string, by: string): Answer => decide(a, false, reason, by);
+
+function decide(a: Attr, release: boolean, reason: string, by: string): Answer {
   if (release) RELEASED.add(a.orderId);
   a.reviewStatus = release ? "ok" : "rejected";
   a.reviewReason = release ? "" : "manual";
@@ -909,8 +925,9 @@ function review(a: Attr, release: boolean, reason: string, by: string): Answer {
     c.reviewStatus = a.reviewStatus;
     if (release || c.status === "cancelled") continue;
     const net = (c.amount ?? 0) - c.reversedAmount;
-    if (row !== undefined && c.status === "pending")
-      entry(row, "reversal", a.reviewedAt, c.orderCode, { pending: -net }, c.id, "", undefined, "attribution_rejected");
+    const from = c.status === "pending" ? { pending: -net } : c.status === "estimated" ? null : { approved: -net };
+    if (row !== undefined && from !== null)
+      entry(row, "reversal", a.reviewedAt, c.orderCode, from, c.id, "", undefined, "attribution_rejected");
     c.status = "cancelled";
     c.cancelReason = "attribution_rejected";
     delete c.approveAfter;
@@ -1114,6 +1131,14 @@ function money(
   const byOrder = /^\/by-order\/([^/]+)$/u.exec(rest)?.[1];
   if (byOrder !== undefined) {
     const a = ATTRIBUTIONS.find((x) => x.orderId === byOrder);
+    if (method === "PUT" && a !== undefined) {
+      if (thu.includes("khoa-don")) return fail(422, "attribution_locked");
+      return once(idem, () => {
+        if (length(text(body.reason)) < 10) return fail(422, "invalid_input");
+        if (body.version !== a.version) return fail(409, "version_conflict");
+        return drop(a, text(body.reason), nameOf(thu));
+      });
+    }
     return a === undefined ? fail(404, "not_found") : { status: 200, body: attributionView(a) };
   }
   const id = /^\/([^/]+)\/review$/u.exec(rest)?.[1];

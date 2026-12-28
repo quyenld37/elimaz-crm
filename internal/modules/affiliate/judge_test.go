@@ -222,6 +222,13 @@ func TestJudge_FiftyOrders(t *testing.T) {
 		e.deliver(o, deliveredAt)
 	}
 	e.wantMoney("giao hết", f.ID, affiliate.Balances{Pending: orders * commission}, 2*orders)
+	e.app(func(tx pgx.Tx) error {
+		h, err := affiliate.GetHeld(t.Context(), tx, f.ID)
+		if want := (affiliate.Held{Pending: (orders - counted) * commission}); err == nil && h != want {
+			t.Fatalf("đang giữ %+v, muốn %+v", h, want)
+		}
+		return err //nolint:wrapcheck // test
+	})
 	e.wantApprove("đến hạn", deliveredAt.AddDate(0, 0, 14), counted, orders-counted)
 	e.wantMoney("đã duyệt", f.ID, affiliate.Balances{Pending: (orders - counted) * commission, Approved: 263_700}, 2*orders+2*counted)
 	e.reconcileOK("cuối")

@@ -107,6 +107,18 @@ func GetBalances(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID) (Balance
 	return Balances{Estimated: r.Estimated, Pending: r.Pending, Approved: r.Approved, Paid: r.Paid, TaxWithheld: r.TaxWithheld}, nil
 }
 
+// Held là phần của Balances.Estimated và Balances.Pending nằm ở đơn máy đang giữ.
+type Held struct{ Estimated, Pending int64 }
+
+// GetHeld đọc số đang giữ của CTV affiliateID; chỉ để hiện, không đổi số dư.
+func GetHeld(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID) (Held, error) {
+	r, err := store.New(tx).HeldAmounts(ctx, affiliateID)
+	if err != nil {
+		return Held{}, fmt.Errorf("đọc số đang giữ của CTV: %w", err)
+	}
+	return Held{Estimated: r.Estimated, Pending: r.Pending}, nil
+}
+
 const maxAdjustment = 50_000_000
 
 // Adjust ghi ngay bút toán điều chỉnh amount (≠ 0, |amount| ≤ 50 triệu) vào ngăn được duyệt của CTV với lý do ≥ 10 ký tự;

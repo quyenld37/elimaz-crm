@@ -9967,9 +9967,18 @@ export type AffiliateList = {
     summary?: AffiliateListSummary;
 };
 
+/**
+ * Phần của balances.estimated và balances.pending nằm ở đơn máy đang giữ, chưa ai cho tính
+ */
+export type AffiliateHeld = {
+    estimated: Money;
+    pending: Money;
+};
+
 export type AffiliateDetail = {
     affiliate: Affiliate;
     balances: AffiliateBalances;
+    held: AffiliateHeld;
     profile: StaffPayoutProfile;
     links: Array<WebAffiliateLink>;
 };

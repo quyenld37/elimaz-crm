@@ -23,6 +23,14 @@ SELECT coalesce(sum(amount) FILTER (WHERE account = 'pending'), 0)::bigint      
 FROM affiliate.affiliate_ledger_entries
 WHERE affiliate_id = @affiliate_id;
 
+-- name: HeldAmounts :one
+-- Phần của số dự kiến và số chờ duyệt (Balances) nằm ở đơn máy đang giữ.
+SELECT coalesce(sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'estimated'), 0)::bigint AS estimated,
+       coalesce(sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'pending'), 0)::bigint   AS pending
+FROM affiliate.commissions AS c
+JOIN affiliate.affiliate_attributions AS a ON a.tenant_id = c.tenant_id AND a.id = c.attribution_id
+WHERE c.affiliate_id = @affiliate_id AND a.review_status = 'held';
+
 -- name: ListTransfers :many
 -- Bút toán của CTV, mới nhất trước; mỗi bút toán một dòng với số đổi của từng ngăn. Đơn ngoài giới
 -- hạn xem của người gọi: dòng vẫn hiện để khớp số dư, không kèm mã đơn.
