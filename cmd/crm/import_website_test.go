@@ -373,6 +373,13 @@ func (e *importEnv) checkImported() {
 		importSystemID().String()); n == 0 {
 		t.Error("không có audit của tài khoản hệ thống")
 	}
+	// Bốn cài đặt theo website ghi mã website như màn hình nhân viên (httpapi siteAudit).
+	if n := e.count(e.tenant, `SELECT count(DISTINCT a.action) FROM identity.audit_logs AS a
+		JOIN platform.websites AS w ON w.is_default AND a.before->>'websiteId' = w.id::text AND a.after->>'websiteId' = w.id::text
+		WHERE a.actor_id = $1 AND a.action IN ('order.web_intake.set', 'fulfillment.web_carrier_settings.update',
+			'content.banners.save', 'content.look.save')`, importSystemID().String()); n != 4 {
+		t.Errorf("%d loại audit có mã website, mong 4", n)
+	}
 }
 
 // siteOfTx trả mã website mặc định của tenant của tx.
