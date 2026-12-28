@@ -47,6 +47,7 @@ import {
 } from "../../shared/khung";
 import { useCurrentShipment } from "../shipping/useShipment";
 import { isMasked } from "../../shared/phone";
+import { NO_PREPAID } from "./formRules";
 import { CarrierRefused } from "./CarrierRefused";
 import { CarrierSim } from "./CarrierSim";
 import { NO_STAFF } from "../../shared/orderReport";
@@ -643,13 +644,16 @@ function Total({ o, fee }: { o: Order; fee: number | undefined }) {
   const discount = o.discountTotal ?? 0;
   // discountTotal gồm cả tiền của mã: tách ra để không ghi giảm giá sản phẩm thành của mã.
   const coupon = o.couponDiscount ?? 0;
-  const prepaid = o.prepaidTotal ?? 0;
+  const { deposit, bankTransfer } = o.prepaid ?? NO_PREPAID;
+  const other = (o.prepaidTotal ?? 0) - deposit - bankTransfer;
   const rows = [
     { k: "Tiền hàng", v: o.subtotal },
     { k: "Chiết khấu", v: coupon - discount, sale: true, hide: discount === coupon },
     { k: `Mã giảm giá ${o.couponCode ?? ""}`, v: -coupon, sale: true, hide: coupon === 0 },
     { k: "Phí ship báo khách", v: o.shippingFee },
-    { k: "Đã trả trước", v: -prepaid, hide: prepaid === 0 },
+    { k: "Tiền đặt cọc", v: -deposit, hide: deposit === 0 },
+    { k: "Tiền chuyển khoản", v: -bankTransfer, hide: bankTransfer === 0 },
+    { k: "Đã trả trước", v: -other, hide: other === 0 },
   ].filter((r) => r.hide !== true);
   return (
     <Section title="Thu người nhận" className="flex flex-col gap-3">

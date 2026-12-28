@@ -35,6 +35,17 @@ it("lịch trình đơn: tạo, đổi trạng thái, chờ, sửa, ghi chú; lo
     detail: "Khách trả",
   });
   expect(one("payment", { method: "cash", amount: "50000" })?.change).toBe("50.000đ");
+  expect(one("payment", { method: "bank_transfer", amount: "200000", from: "0", to: "200000" })).toMatchObject({
+    action: "Tiền chuyển khoản",
+    change: "200.000đ",
+  });
+  expect(one("payment", { method: "bank_transfer", amount: "-50000", from: "200000", to: "150000" })?.change).toBe(
+    "200.000đ → 150.000đ",
+  );
+  expect(one("payment", { method: "deposit", amount: "-50000", from: "50000", to: "0" })).toMatchObject({
+    action: "Tiền đặt cọc",
+    change: "50.000đ → 0đ",
+  });
   expect(one("claim")).toMatchObject({ action: "Nhận đơn", change: null });
   expect(one("la-hoac")).toBeUndefined();
 });

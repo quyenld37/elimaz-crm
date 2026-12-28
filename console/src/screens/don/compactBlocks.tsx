@@ -212,7 +212,7 @@ export function CompactOrigin({
       {open && <div className="flex flex-col gap-3">{children}</div>}
       <LaterLine
         text="8 mục làm sau"
-        items={["Cấp độ khách", "Nhãn", "Loại đơn", "Kho hàng", "Lý do xử lý", "Đặt cọc", "Chuyển khoản", "Quẹt thẻ"]}
+        items={["Cấp độ khách", "Nhãn", "Loại đơn", "Kho hàng", "Lý do xử lý", "Quẹt thẻ"]}
       />
     </section>
   );

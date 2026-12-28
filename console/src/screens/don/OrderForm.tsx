@@ -34,7 +34,7 @@ import { DEFAULT_FEE, nextFee } from "../../shared/shippingFee";
 import { useNow } from "../../app/useNow";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -107,6 +107,9 @@ import {
   type Discount,
   type EditLine,
   type FormDraft,
+  NO_PREPAID,
+  prepaidCheck,
+  prepaidPatch,
 } from "./formRules";
 import { memoryOf, type Created } from "./formMemory";
 import { chipText } from "./labels";
@@ -270,6 +273,20 @@ export function OrderForm({
   const [orderDiscount, setOrderDiscount] = useState<Discount>(
     () => was?.orderDiscount ?? draft?.orderDiscount ?? asDiscount(order?.orderDiscount),
   );
+  // Tiền trả trước. Tạo đơn thì ai thêm được đơn cũng ghi được; đơn có sẵn: chưa gửi hãng, chưa hủy, và có quyền ghi tiền.
+  const had = order?.prepaid ?? NO_PREPAID;
+  const [deposit, setDeposit] = useState(was?.deposit ?? moneyInput(had.deposit || undefined));
+  const [bank, setBank] = useState(was?.bank ?? moneyInput(had.bankTransfer || undefined));
+  const prepaidLock =
+    order === undefined
+      ? null
+      : scope?.discounts !== true
+        ? order.label === "cancelled"
+          ? "Đơn đã hủy, không đổi được tiền trả trước"
+          : "Đơn đã gửi hãng, không đổi được tiền trả trước"
+        : can(PERM.paymentRecord)
+          ? null
+          : "Bạn không có quyền đổi tiền trả trước";
   const [couponText, setCouponText] = useState(was?.couponText ?? order?.couponCode ?? "");
   const [coupon, setCoupon] = useState(was?.coupon ?? order?.couponCode ?? "");
   const [typedFee, setTypedFee] = useState(was?.typedFee ?? moneyInput(order?.shippingFee ?? DEFAULT_FEE));
@@ -394,6 +411,15 @@ export function OrderForm({
           ? couponReasonText(couponCheck.data.reason)
           : null;
   const money = formMoney(known, orderDiscount, couponDiscount, shipFee);
+  const paid = prepaidCheck({
+    deposit,
+    bank,
+    grand: money.totals?.grandTotal ?? null,
+    had,
+    other: Math.max(0, (order?.prepaidTotal ?? 0) - had.deposit - had.bankTransfer),
+    locked: scope !== undefined && !scope.discounts,
+  });
+  const prepaidSum = money.totals === null || paid.collect === null ? 0 : money.totals.grandTotal - paid.collect;
   // Phí ship gợi ý theo bảng phí: chỉ đơn mới (sửa đơn cũ không tự đổi phí), tính lại khi đổi món, số lượng, tỉnh, xã.
   const question: PickShippingFeeRequest | null =
     order !== undefined || feeTouched || known.length === 0 || money.lineErrors.size > 0
@@ -463,7 +489,7 @@ export function OrderForm({
           itemCount: known.reduce((n, l) => n + qtyOf(l), 0),
           subtotal: money.totals.subtotal,
           discountTotal: money.totals.discountTotal,
-          codAmount: goods + (follow ? 0 : money.shippingFee),
+          codAmount: Math.max(0, goods + (follow ? 0 : money.shippingFee) - prepaidSum),
         };
   const badDeclared = parcel.declared.trim() !== "" && parseMoney(parcel.declared) === null;
   const blocked =
@@ -475,6 +501,9 @@ export function OrderForm({
     waitFee ||
     badSize ||
     badDeclared ||
+    paid.value === null ||
+    paid.depositError !== null ||
+    paid.bankError !== null ||
     badWeight(parcel);
   const show = (k: AddressField) => (tried ? errors[k] : undefined);
 
@@ -515,6 +544,8 @@ export function OrderForm({
       lines,
       nextKey: nextKey.current,
       orderDiscount,
+      deposit,
+      bank,
       couponText,
       coupon,
       typedFee,
@@ -564,6 +595,7 @@ export function OrderForm({
         // Máy chủ chỉ nhận mã hội thoại khi đơn đúng khách của hội thoại đó.
         ...(initial?.customerId === undefined ? {} : { conversationId: initial.conversationId }),
         ...(shipping === null ? {} : { shippingDraft: shipping }),
+        ...prepaidPatch(paid.value, NO_PREPAID, false, false),
       };
       const body = safeCreate(req, { copiedFrom, phoneFrom: kept.orderId });
       const r = await create.run(body);
@@ -574,9 +606,17 @@ export function OrderForm({
     const patch = scope === undefined ? null : buildUpdate(state, order, scope);
     const care =
       scope?.careBy === true && careBy !== (order.careBy?.id ?? "") ? { careBy: careBy === "" ? null : careBy } : {};
-    if (patch === null && Object.keys(care).length === 0 && shipping === null) return { order, changed: false };
+    const prepaid = prepaidPatch(paid.value, had, patch !== null, scope?.discounts !== true);
+    if (patch === null && Object.keys({ ...care, ...prepaid }).length === 0 && shipping === null)
+      return { order, changed: false };
     const req = safeUpdate(
-      { version: order.version ?? 0, ...patch, ...care, ...(shipping === null ? {} : { shippingDraft: shipping }) },
+      {
+        version: order.version ?? 0,
+        ...patch,
+        ...care,
+        ...prepaid,
+        ...(shipping === null ? {} : { shippingDraft: shipping }),
+      },
       order.shipAddress?.phone ?? "",
     );
     const r = await act.run({ kind: "update", id: order.id, req });
@@ -806,6 +846,34 @@ export function OrderForm({
       <Money value={money.orderDiscount} />
     </div>
   );
+  const prepaidField = (
+    id: string,
+    label: string,
+    value: string,
+    error: string | null,
+    onChange: (v: string) => void,
+    note: string | null,
+  ) => (
+    <Field className="gap-1.5" data-invalid={error !== null}>
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <MoneyInput
+        id={id}
+        label={label}
+        placeholder="0"
+        value={value}
+        invalid={error !== null}
+        disabled={prepaidLock !== null}
+        onChange={(v) => {
+          // Rời ô gọi lại với đúng số đang có: không tính là đã sửa.
+          if (v !== value) edit(onChange)(v);
+        }}
+      />
+      {error !== null && <FieldError>{error}</FieldError>}
+      {note !== null && <FieldDescription>{note}</FieldDescription>}
+    </Field>
+  );
+  const depositField = prepaidField("don-coc", "Tiền đặt cọc", deposit, paid.depositError, setDeposit, null);
+  const bankField = prepaidField("don-ck", "Tiền chuyển khoản", bank, paid.bankError, setBank, prepaidLock);
   const couponField = (
     <Field className="gap-1.5" data-invalid={couponError !== null}>
       <FieldLabel htmlFor="don-ma">Mã giảm giá</FieldLabel>
@@ -945,6 +1013,8 @@ export function OrderForm({
                   field: can(PERM.orderDiscount) ? discountField : null,
                   filled: orderDiscount.text !== "",
                 },
+                { id: "don-coc", name: "Đặt cọc", field: depositField, filled: deposit !== "" },
+                { id: "don-ck", name: "Chuyển khoản", field: bankField, filled: bank !== "" },
                 { id: "don-ma", name: "Mã giảm giá", field: couponField, filled: couponText !== "" },
                 { id: "don-ghi-chu-in", name: "Ghi chú in phiếu", field: printNoteField, filled: printNote !== "" },
                 {
@@ -957,8 +1027,8 @@ export function OrderForm({
             >
               {(money.totals === null
                 ? lines.length > 0
-                : money.totals.lineDiscountTotal + money.totals.orderDiscount + couponDiscount > 0) && (
-                <Sums money={money} couponDiscount={couponDiscount} prepaid={0} />
+                : money.totals.lineDiscountTotal + money.totals.orderDiscount + couponDiscount + prepaidSum > 0) && (
+                <Sums money={money} couponDiscount={couponDiscount} prepaid={prepaidSum} />
               )}
             </CompactExtras>
             <CompactOrigin
@@ -1064,10 +1134,12 @@ export function OrderForm({
               </Section>
               <Section title="Thanh toán" className="flex flex-col gap-3">
                 {discountField}
+                {depositField}
+                {bankField}
                 {couponField}
                 <Separator />
-                <Sums money={money} couponDiscount={couponDiscount} prepaid={order?.prepaidTotal ?? 0} />
-                <LockedItems items={["Đặt cọc", "Chuyển khoản", "Quẹt thẻ"]} />
+                <Sums money={money} couponDiscount={couponDiscount} prepaid={prepaidSum} />
+                <LockedItems items={["Quẹt thẻ"]} />
               </Section>
               {pickedId !== "" && <RecentOrders customerId={pickedId} except={order?.id} />}
             </div>
@@ -1146,10 +1218,7 @@ export function OrderForm({
               <div className="flex items-center gap-2 bg-background px-4 max-md:hidden">
                 <dt className="text-small text-foreground-mid">Trả shop</dt>
                 <dd>
-                  <Money
-                    value={money.totals.grandTotal - (order?.prepaidTotal ?? 0) - carrierFee}
-                    className="font-semibold"
-                  />
+                  <Money value={money.totals.grandTotal - prepaidSum - carrierFee} className="font-semibold" />
                 </dd>
               </div>
             )}
@@ -1161,14 +1230,7 @@ export function OrderForm({
             >
               <dt className={cn("text-small font-semibold max-md:text-xs", narrow && "text-xs")}>Thu khách</dt>
               <dd className={cn("text-2xl font-bold tracking-tight max-md:text-base", narrow && "text-base")}>
-                {money.totals === null ? (
-                  "—"
-                ) : (
-                  <Money
-                    value={money.totals.grandTotal - (order?.prepaidTotal ?? 0)}
-                    className="[&>span]:text-st-green-fg"
-                  />
-                )}
+                {paid.collect === null ? "—" : <Money value={paid.collect} className="[&>span]:text-st-green-fg" />}
               </dd>
             </div>
           </dl>
