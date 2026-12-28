@@ -16,6 +16,11 @@ def g():
                 m.mo("/don", 1000)
                 kiem(f"G1 [{rong}] đối chứng: đang xem danh sách đơn", don[1] in m.chu())
                 m.p.evaluate("window.__con = 1")
+
+                def con_don():
+                    n = m.p.locator("nav[aria-label='Mục chính']" if rong < 600 else "[role=navigation][aria-label='Menu']")
+                    return "Đơn" in " ".join(n.all_inner_texts())
+                co_truoc = con_don()
                 r = rieng(x, [HANG_CUA["catalog.read"]])
                 kiem(f"G1 [{rong}] gỡ quyền: lần gọi API kế tiếp 403 ngay", r[0] == 200 and goi("GET", "/api/v1/orders", ai=x)[0] == 403, ma(r))
                 m.api.clear()
@@ -28,11 +33,19 @@ def g():
                 m.anh("G1-sau-khi-go-quyen")
                 bi = [a for a in m.api if a[0] == 403]
                 kiem(f"G1 [{rong}] bấm tiếp trên màn đang mở: không trắng, không lỗi JavaScript, có câu báo", not trang(m) and not m.loi and ("quyền" in t), m.loi or [z for z in t.splitlines() if "quyền" in z][:4])
-                kiem(f"G1 [{rong}] menu tự rút theo quyền mới, không cần tải lại trang", m.p.evaluate("window.__con") == 1 and
-                     (m.p.locator("nav[aria-label='Mục chính']").get_by_text("Đơn hàng").count() == 0 if rong < 600 else m.p.get_by_role("navigation", name="Menu").get_by_role("link", name="Đơn hàng").count() == 0), f"{len(bi)} API 403")
+                if rong < 600:
+                    m.p.keyboard.press("Escape")
+                    m.p.wait_for_timeout(800)
+                het = time.time()
+                while con_don() and time.time() - het < 75:
+                    m.p.wait_for_timeout(1000)
+                lau = round(time.time() - het)
+                m.anh("G1-menu-sau")
+                kiem(f"G1 [{rong}] menu tự rút theo quyền mới sau lần bấm bị từ chối (docs/plan/phan-quyen.md việc 1), không cần tải lại trang",
+                     co_truoc and lau < 5 and m.p.evaluate("window.__con") == 1, f"{len(bi)} API 403; mục Đơn hàng còn trên menu {lau} giây" + (" (hết giờ chờ, vẫn còn)" if con_don() else ""))
                 m.mo("/don", 800)
                 m.anh("G1-tai-lai")
-                kiem(f"G1 [{rong}] tải lại: báo không có quyền", KHONG_QUYEN in m.chu())
+                kiem(f"G1 [{rong}] tải lại: báo không có quyền, menu không còn mục Đơn hàng", KHONG_QUYEN in m.chu() and not con_don())
                 rieng(x, [HANG_CUA["catalog.read"], HANG_CUA["order.read"]])
                 m.mo("/don", 1000)
                 kiem(f"G1 [{rong}] cấp lại quyền: vào được ngay, không phải đăng nhập lại", don[1] in m.chu())

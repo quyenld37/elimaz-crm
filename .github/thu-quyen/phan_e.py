@@ -98,23 +98,27 @@ def e():
         def tra(o):
             it = trong_shop(f"SELECT id FROM ord.order_items WHERE order_id = '{o['id']}' LIMIT 1")
             return goi("POST", f"/api/v1/orders/{o['id']}/returns", {"kind": "customer_return", "lines": [{"orderItemId": it, "qty": 1}], "reason": "thử"}, ai=chu)
+        b3 = tao_don(b, customer={"fullName": "Khách Của ban.b", "phone": "0" + dong(f"SELECT ship_phone FROM ord.orders WHERE id = '{ngoai}'")[0][0][-9:]})
         ta, tb = tra(a1), tra(b1)
         rieng(a, [h["id"] for h in SAN_SANG])
         r = goi("GET", "/api/v1/returns?limit=100", ai=a)[1]
         kiem("E3 danh sách trả hàng: chỉ phiếu của đơn mình", {i["orderId"] for i in r.get("items", [])} == {a1["id"]}, [i.get("orderCode") for i in r.get("items", [])])
         kiem("E3 mở thẳng phiếu trả của người khác 403, của mình 200", (goi("GET", f"/api/v1/returns/{tb[1].get('id')}", ai=a)[0], goi("GET", f"/api/v1/returns/{ta[1].get('id')}", ai=a)[0]) == (403, 200))
+        r, rc = goi("GET", "/api/v1/order-duplicates", ai=a), goi("GET", "/api/v1/order-duplicates", ai=chu)
+        kiem("E3 danh sách đơn trùng: không lộ đơn ngoài phạm vi (chủ thì thấy)", r[0] == 200 and all(o not in json.dumps(r[1]) for o in (ngoai, b3["id"], b_care["id"])) and b3["id"] in json.dumps(rc[1]), f"{len(r[1].get('items', []))} cặp / chủ {len(rc[1].get('items', []))}")
+        trong_shop(f"UPDATE ord.orders SET status = 'delivered' WHERE id = '{b3['id']}'")  # lịch sử mua chỉ có đơn Thành công
         kh = b1["customerId"]
         r = goi("GET", f"/api/v1/customers/{kh}/purchases", ai=a)
         rc = goi("GET", f"/api/v1/customers/{kh}/purchases", ai=chu)
-        kiem("E3 lịch sử mua của khách: không lộ đơn ngoài phạm vi (chủ thì thấy)", b1["code"] not in json.dumps(r[1]) and b1["code"] in json.dumps(rc[1]), f"{ma(r)}/{ma(rc)}")
+        kiem("E3 lịch sử mua của khách: không lộ đơn ngoài phạm vi (chủ thì thấy)", b3["code"] not in json.dumps(r[1]) and r[1]["total"] == 0 and b3["code"] in json.dumps(rc[1]), f"{ma(r)} {r[1].get('total')} dòng / chủ {rc[1].get('total')} dòng")
         t = goi("GET", f"/api/v1/customers/{kh}/timeline", ai=a)
         kiem("E3 dòng thời gian của khách: không lộ đơn ngoài phạm vi", b1["code"] not in json.dumps(t[1]) and ngoai not in json.dumps(t[1]), ma(t))
         sdt = dong(f"SELECT ship_phone FROM ord.orders WHERE id = '{ngoai}'")[0][0]
         w = "/api/v1/order-duplicate-check?variantIds=%s&phone=%s" % (may["bt"], "0" + sdt[-9:])
         r, rc = goi("GET", w, ai=a), goi("GET", w, ai=chu)
         kiem("E3 kiểm đơn trùng lúc lên đơn: không đưa đơn ngoài phạm vi (chủ thì thấy)", r[0] == 200 and ngoai not in json.dumps(r[1]) and ngoai in json.dumps(rc[1]), json.dumps(r[1])[:300])
-        r, rc = goi("GET", "/api/v1/order-duplicates", ai=a), goi("GET", "/api/v1/order-duplicates", ai=chu)
-        kiem("E3 danh sách đơn trùng: không lộ đơn ngoài phạm vi", r[0] == 200 and all(o not in json.dumps(r[1]) for o in (ngoai, b_care["id"])), f"{len(r[1].get('items', []))} cặp / chủ {len(rc[1].get('items', []))}")
+        a1["tra"] = trong_shop(f"SELECT return_order_id FROM ord.returns WHERE order_id = '{a1['id']}'")
+        kiem("E3 đơn trả do chủ lập cho đơn của mình thì mình vẫn thấy (đúng luật: xét theo đơn gốc)", ds(a) == {a1["id"], a2["id"], a1["tra"]})
 
     with ca("E4 sổ kho, kiểm kho"):
         r, rc = goi("GET", "/api/v1/inventory/moves?limit=100", ai=a), goi("GET", "/api/v1/inventory/moves?limit=100", ai=chu)
@@ -145,7 +149,7 @@ def e():
         gioi_han(ownOrders=True, openOtherOrders=True)
         r = goi("GET", f"/api/v1/orders/{ngoai}", ai=a)
         kiem("E6 bật công tắc: mở được đơn người khác, có dấu chỉ đọc", r[0] == 200 and r[1].get("readOnly") is True, (ma(r), r[1].get("readOnly")))
-        kiem("E6 danh sách vẫn chỉ đơn mình", ds(a) == {a1["id"], a2["id"]})
+        kiem("E6 danh sách vẫn chỉ đơn mình", ds(a) == {a1["id"], a2["id"], a1["tra"]})
         w = [ma(goi("PATCH", f"/api/v1/orders/{ngoai}", {"version": 1, "shippingFee": 1}, ai=a)), ma(goi("POST", f"/api/v1/orders/{ngoai}/cancel", {"version": 1, "reason": "other"}, ai=a)), ma(goi("POST", f"/api/v1/orders/{ngoai}/notes", {"body": "x"}, ai=a))]
         kiem("E6 sửa, hủy, ghi chú đơn người khác vẫn 403", all(x == "403 forbidden" for x in w), w)
 
@@ -155,7 +159,7 @@ def e():
         gioi_han(ownOrdersDays=5)
         kiem("E7 chỉ điền số ngày mà không bật công tắc nào: chưa giới hạn gì", {cu["id"], ngoai} <= ds(a))
         gioi_han(ownOrders=True, ownOrdersDays=5)
-        kiem("E7 giới hạn 5 ngày: đơn 10 ngày trước biến khỏi danh sách và mở thẳng 403", ds(a) == {a1["id"], a2["id"]} and goi("GET", f"/api/v1/orders/{cu['id']}", ai=a)[0] == 403)
+        kiem("E7 giới hạn 5 ngày: đơn 10 ngày trước biến khỏi danh sách và mở thẳng 403", ds(a) == {a1["id"], a2["id"], a1["tra"]} and goi("GET", f"/api/v1/orders/{cu['id']}", ai=a)[0] == 403)
         gd = tao_nv("giam.doc", "director")
         rieng(gd, [HANG_CUA["order.read"], HANG_CUA["order.create"]])
         cg = tao_don(gd)
@@ -165,7 +169,7 @@ def e():
         kiem("E7 số ngày riêng của nhóm (30) thắng số mặc định (5)", cu["id"] in ds(a))
         gioi_han(byRole={"controller": {"on": True, "days": None}})
         cs = tao_nv("cs.thuong", "cs")
-        kiem("E7 bật riêng một nhóm: nhóm đó chỉ thấy đơn mình, nhóm khác thấy đủ", ds(a) == {a1["id"], a2["id"], cu["id"]} and ngoai in ds(cs))
+        kiem("E7 bật riêng một nhóm: nhóm đó chỉ thấy đơn mình, nhóm khác thấy đủ", ds(a) == {a1["id"], a2["id"], a1["tra"], cu["id"]} and ngoai in ds(cs))
         r = [goi("PUT", "/api/v1/identity/view-limits", {**goi("GET", "/api/v1/identity/view-limits", ai=chu)[1], "ownOrdersDays": n}, ai=chu)[0] for n in (-1, 3651)]
         kiem("E7 số ngày sai (âm, quá 3650) bị từ chối", r == [422, 422] or all(z in (400, 422) for z in r), r)
 

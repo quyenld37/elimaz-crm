@@ -169,6 +169,7 @@ def d():
                         can_che = False  # khung khách nằm sau một nút ở điện thoại
                     kiem(f"D6 [{rong}] màn {ten}: không có số đủ{', có số che' if can_che else ''}", not lo(t, loi_so) and (not can_che or "****" in t or "••••" in t or sdt[-4:] in t) and not m.loi, m.loi or lo(t, loi_so))
                 with ca(f"D6 [{rong}] phiếu in"):
+                    m.p.wait_for_timeout(61000)  # tám màn mở liền nhau chạm trần 300 yêu cầu/phút của một người
                     m.mo(f"/don?don={don}", 1200)
                     m.p.get_by_role("button", name="In đơn").last.click()
                     m.p.locator("iframe[title]").first.wait_for()

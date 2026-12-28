@@ -38,7 +38,7 @@ def f():
         kiem("F1 không việc nào ở trên đổi được bảng quyền", not [x for x in r["roles"] if x["key"] in ("director", "cs") and thieu["id"] in x["ticked"]] and {g["permission"] for g in me(ql)[1]["grants"]} == can)
         bi("đối chứng: quản lý tích cho nhóm khác dòng mình có", tich("cs", HANG_CUA["catalog.detail"], True, ai=ql), "200")
         bi("đối chứng: quản lý cấp riêng quyền mình có", rieng(nv, [HANG_CUA["order.read"]], ai=ql), "200")
-        bi("đối chứng: quản lý tạo người nhóm thấp hơn", goi("POST", "/api/v1/identity/users", {"username": "thap.hon", "password": mat_khau(), "displayName": "Thấp Hơn", "roleKey": "cs", "warehouseIds": None}, ai=ql), "201")
+        bi("đối chứng: quản lý tạo người nhóm thấp hơn", goi("POST", "/api/v1/identity/users", {"username": "thap.hon", "password": mat_khau(), "displayName": "Thấp Hơn", "roleKey": "vendor", "warehouseIds": None}, ai=ql), "201")
         ks = tao_nv("kiem.soat", "controller", hien="Kiểm Soát")
         bi("quản lý hạ nhóm người quyền cao hơn mình", xep(ks, "vendor", ai=ql), "403 grant_exceeds_actor")
         r = goi("PUT", f"/api/v1/identity/staff/{ks['id']}/password", {"password": mat_khau()}, ai=ql)

@@ -1,5 +1,5 @@
 """Khung thử Phân quyền: dựng api, worker, database, màn hình thật trên runner, dữ liệu giả. Bí mật sinh lúc chạy, che trong log."""
-import base64, contextlib, csv, http.client, itertools, json, os, pathlib, pty, re, secrets, select, subprocess, sys, threading, time, traceback, uuid
+import base64, collections, contextlib, csv, http.client, itertools, json, os, pathlib, pty, re, secrets, select, subprocess, sys, threading, time, traceback, uuid
 import yaml
 
 GOC = pathlib.Path(__file__).resolve().parents[2]
@@ -53,6 +53,7 @@ def ca(ten):
     except Exception as e:  # noqa: BLE001
         noi_ra(traceback.format_exc()[-2500:])
         with contextlib.suppress(Exception):
+            noi_ra("   API của màn cuối:", collections.Counter(Man.cuoi.api).most_common(12))
             Man.cuoi.anh("HONG-" + re.sub(r"[^A-Za-z0-9]+", "-", ten))
         kiem(f"{ten}: chạy hết ca", False, f"{type(e).__name__}: {str(e)[:700]}")
 

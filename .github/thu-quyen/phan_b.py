@@ -186,7 +186,7 @@ def b():
                 n = len(goi("GET", "/api/v1/orders", ai=x)[1].get("items", []))
                 kiem(f"B9 [{o.rong}] bật 'Chỉ thấy đơn do mình tạo': Kiểm soát viên (chưa tạo đơn nào) thấy 0 đơn, chủ vẫn thấy đủ",
                      n == 0 and len(goi("GET", "/api/v1/orders", ai=chu)[1]["items"]) > 10, f"{n} đơn; trước đó {json.dumps(truoc)[:120]}")
-                o.p.get_by_role("button", name="Cài đặt nâng cao").first.click()
+                o.p.locator("button:not([disabled])", has_text="Cài đặt nâng cao").first.click()
                 o.p.fill("[aria-label='Mặc định ngày xem']", "7")
                 if o.p.locator("#nhom-cs").get_attribute("aria-checked") != "true":
                     o.p.locator("#nhom-cs").click()
