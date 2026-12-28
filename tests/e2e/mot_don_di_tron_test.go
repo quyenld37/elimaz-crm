@@ -289,11 +289,11 @@ func (r *orderRun) mustCall(method, path string, body any, want int) map[string]
 	return m
 }
 
-// productWithStock tạo mẫu code (một biến thể giá 250000, đang bán), phiếu nhập qty ở kho MAIN và ghi sổ; trả biến thể.
+// productWithStock tạo mẫu code (một biến thể giá 250000, trạng thái Mới: nhân viên lên đơn được), phiếu nhập qty ở kho MAIN và ghi sổ; trả biến thể.
 func (r *orderRun) productWithStock(code string, qty int) uuid.UUID {
 	r.t.Helper()
 	p := r.mustCall(http.MethodPost, "/api/v1/catalog/products", map[string]any{
-		"code": code, "name": "Đầm thử " + code, "status": "active",
+		"code": code, "name": "Đầm thử " + code,
 		"variants": []map[string]any{{"sku": code + "-DO-S", "color": "Đỏ", "size": "S", "price": 250000}},
 	}, http.StatusCreated)
 	vs, _ := p["variants"].([]any)

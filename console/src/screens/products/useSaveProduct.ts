@@ -1,5 +1,5 @@
 // Lưu form sản phẩm: tạo (hoặc sửa) sản phẩm, rồi phân loại, sản phẩm con, ảnh, rồi phiếu tồn đầu. Mỗi vòng làm đúng việc
-// đầu tiên còn lại so với bản máy chủ đang có, nên lỗi giữa chừng thì bấm Lưu lần nữa chỉ làm tiếp, không tạo lần hai.
+// đầu tiên còn lại so với bản máy chủ đang có (đổi sang Đang bán đi sau cùng), nên lỗi giữa chừng thì bấm Lưu lần nữa chỉ làm tiếp, không tạo lần hai.
 import { useRef, useState } from "react";
 import {
   addVariant,
@@ -21,6 +21,7 @@ import {
   type ReorderProductImagesRequest,
   type ReorderProductVariantsRequest,
   type Product,
+  type ProductStatus,
   type ReplaceStockDocumentLinesRequest,
   type UpdateProductRequest,
   type UpdateVariantRequest,
@@ -35,6 +36,7 @@ import {
   applyVariant,
   createBody,
   draftFromProduct,
+  launching,
   orderIds,
   savePlan,
   type ClassificationBody,
@@ -54,7 +56,7 @@ export interface SaveInput {
   canCost: boolean;
 }
 
-export type StepName = "product" | "classification" | "variant" | "image" | "document" | "lines" | "post";
+export type StepName = "product" | "classification" | "variant" | "image" | "document" | "lines" | "post" | "launch";
 export interface SaveFail {
   step: StepName;
   error: unknown;
@@ -62,7 +64,12 @@ export interface SaveFail {
   rowKey?: string;
   imageKey?: string;
 }
-export type SaveResult = { draft: Draft; images: FormImage[] } & ({ ok: true } | { ok: false; fail: SaveFail });
+export type SaveResult = {
+  draft: Draft;
+  images: FormImage[];
+  /** Trạng thái đang có ở máy chủ; vắng: chưa tạo được sản phẩm. */
+  saved?: ProductStatus | undefined;
+} & ({ ok: true } | { ok: false; fail: SaveFail });
 
 /** Bản máy chủ đang có: mốc để tính phần còn lại. */
 export interface ServerState {
@@ -138,7 +145,13 @@ export function useSaveProduct(initial?: ServerState) {
       done.current = { ...done.current, ...p };
       setProgress(done.current);
     };
-    const stop = (fail: SaveFail): SaveResult => ({ ok: false, fail, draft, images });
+    const stop = (fail: SaveFail): SaveResult => ({
+      ok: false,
+      fail,
+      draft,
+      images,
+      saved: server.current?.base.status,
+    });
     /** Gửi một việc; lỗi thì ném ra ngoài vòng lặp. */
     const send = async <B, R>(w: WriteAction<B, R>, body: B, at: Omit<SaveFail, "error">): Promise<R> => {
       const r = await w.run(body);
@@ -297,11 +310,18 @@ export function useSaveProduct(initial?: ServerState) {
           mark({ posted: true });
         }
       }
+
+      if (launching(at.base, draft)) {
+        const body = { status: "active" as const, version: at.base.version };
+        const pair = applyProduct({ base: at.base, edit: draft }, await send(patch, { id, body }, { step: "launch" }));
+        at.base = pair.base;
+        draft = pair.edit;
+      }
     } catch (e) {
       if (e instanceof Stop) return stop(e.fail);
       throw e;
     }
-    return { ok: true, draft, images };
+    return { ok: true, draft, images, saved: draft.status };
   };
 
   const save = async (input: SaveInput): Promise<SaveResult> => {

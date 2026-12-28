@@ -1,6 +1,6 @@
 # Plan module Chăm sóc khách
 
-Trạng thái: **chờ chủ shop duyệt** (bản 1, 28/12/2026). Chưa code. Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
+Trạng thái: **chủ shop duyệt 28/12/2026**. Đợt 1 đã dựng màn bằng dữ liệu giả, chờ chủ shop chốt giao diện; chưa có API. Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
 Nội dung của Nhanh: `docs/luong-nhanh/khach-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** mỗi sáng mở một màn là biết hôm nay cần gọi, nhắn ai, vì sao; làm xong bấm một chạm là ghi xong.
@@ -42,6 +42,14 @@ Omnisend công bố tỷ lệ mua từ email tự động: báo hàng về 6,72%
 - [ ] 4. Lịch sử chăm sóc
 - [ ] 5. Lý do chăm sóc
 
+**Màn đợt 1 khác plan ở đâu** (28/12, chờ chủ shop chốt cùng giao diện):
+- Quà sinh nhật chưa có màn nên dòng này còn khóa.
+- Thứ tự phản hồi đổi bằng nút lên, xuống, không kéo: bấm được cả trên điện thoại.
+- Thêm ô "Liên hệ bằng" ở phần ghi kết quả, vì Lịch sử cần Hình thức.
+- Ô lọc là "Người làm gần nhất": việc chưa giao cho ai nên không có người phụ trách.
+- Việc Xử lý không hài lòng mà khách vẫn chưa hài lòng: việc còn mở, hạn hôm sau, không thêm việc mới.
+- Chỉ mở ở `npm run dev:gia` (`CARE_OPEN` trong `console/src/app/menu.ts`); bản thật còn ổ khóa.
+
 Đợt 2:
 
 - [ ] 6. Nhóm khách
@@ -53,7 +61,7 @@ Omnisend công bố tỷ lệ mua từ email tự động: báo hàng về 6,72%
 
 - [ ] 10. Gửi tự động
 
-**Khác thứ tự đã chốt 16/12** (nhóm khách → tặng mã → kịch bản → gửi tự động), cần chủ shop OK:
+**Khác thứ tự đã chốt 16/12** (nhóm khách → tặng mã → kịch bản → gửi tự động), chủ shop OK 28/12:
 - **Được:** hỏi thăm và xử lý khách không hài lòng chạy ngay từ đơn đầu tiên trong CRM.
 - **Mất:** tặng mã theo nhóm có chậm hơn một đợt.
 - **Tốn:** không thêm việc, chỉ đổi thứ tự.
@@ -267,7 +275,7 @@ Dữ liệu giả, 1512 và 375, rồi nối API:
 3. Đơn hoàn → việc hỏi lý do trong 24 giờ; đơn đó không nằm ở Cần gọi lại nữa.
 4. Khách xin không liên hệ → mọi việc của khách đóng, đơn mới giao cũng không sinh việc.
 
-## Cần chủ shop chốt
+## Chủ shop đã chốt (28/12/2026, theo đề xuất)
 
 | Câu | Đề xuất |
 |---|---|

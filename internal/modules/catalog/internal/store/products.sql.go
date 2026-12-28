@@ -420,8 +420,11 @@ func (q *Queries) SoftDeleteProduct(ctx context.Context, arg SoftDeleteProductPa
 
 const updateProduct = `-- name: UpdateProduct :one
 UPDATE catalog.products
-SET name = $1, name_search = $2, description = $3, article = $4, status = $5,
+SET name = $1, name_search = $2, description = $3, article = $4, status = $5::text,
     length_mm = $6::int, width_mm = $7::int, height_mm = $8::int,
+    published_at = CASE WHEN $5::text = 'draft' THEN NULL
+                        WHEN status = 'draft' AND $5::text = 'active' THEN now()
+                        ELSE published_at END,
     version = version + 1, updated_at = now()
 WHERE seller_id = $9 AND id = $10 AND version = $11
 RETURNING version
@@ -441,6 +444,7 @@ type UpdateProductParams struct {
 	Version     int64
 }
 
+// published_at như Publish, Unpublish: đặt lúc draft sang active, NULL khi về draft, còn lại giữ (vế phải là giá trị cũ).
 func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (int64, error) {
 	row := q.db.QueryRow(ctx, updateProduct,
 		arg.Name,

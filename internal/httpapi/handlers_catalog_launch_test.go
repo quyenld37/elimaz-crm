@@ -219,3 +219,38 @@ func TestLaunchAPI_IDsUnpublishReadiness(t *testing.T) {
 		t.Errorf("sau khi ẩn A: readyCount %v", n)
 	}
 }
+
+// [SP-6] updateProduct, createProduct sang Đang bán khi thiếu điều kiện → 422 not_ready_for_shelf kèm reasons, không ghi
+// gì; mẫu đủ điều kiện → 200 active.
+func TestLaunchAPI_UpdateProductNotReady(t *testing.T) {
+	t.Parallel()
+	e := newLaunchAPIEnv(t)
+	const editor = "sua-ke@elimaz.test"
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, editor, "active"),
+		[]string{"catalog.manage", "catalog.update", "catalog.status", "catalog.create"}, "all", "")
+	send := func(method, path, key, body string) *httptest.ResponseRecorder {
+		return serveAs(e.srv, e.keys, method, "/api/v1/catalog/products"+path, editor, key, body)
+	}
+	wantReasons := func(name string, rec *httptest.ResponseRecorder, want ...any) {
+		t.Helper()
+		b := decodeJSON(t, rec)
+		got, _ := b["reasons"].([]any)
+		if rec.Code != http.StatusUnprocessableEntity || b["error"] != "not_ready_for_shelf" || !slices.Equal(got, want) {
+			t.Errorf("%s: %d %v, mong 422 not_ready_for_shelf %v", name, rec.Code, b, want)
+		}
+	}
+	const activate = `{"version":1,"name":"Tên mới","status":"active"}`
+	wantReasons("thiếu ảnh", send(http.MethodPatch, "/"+e.b.String(), "s1", activate), "no_image")
+	wantReasons("ảnh đang xử lý", send(http.MethodPatch, "/"+e.c.String(), "s2", activate), "image_processing")
+	if e.status(e.b) != "draft" || e.events(e.b) != 0 {
+		t.Errorf("B phải giữ nguyên: %s, %d sự kiện", e.status(e.b), e.events(e.b))
+	}
+	wantReasons("tạo Đang bán", send(http.MethodPost, "", "s3", `{"code":"N1","name":"Áo","status":"active","variants":[]}`),
+		"no_variant", "no_image", "no_category", "missing_attr:chat_lieu")
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM catalog.products WHERE code = 'N1'`); n != 0 {
+		t.Errorf("mẫu N1 được ghi dù bị từ chối")
+	}
+	if rec := send(http.MethodPatch, "/"+e.a.String(), "s4", activate); rec.Code != http.StatusOK || e.status(e.a) != "active" {
+		t.Errorf("A đủ điều kiện: %d %s", rec.Code, rec.Body.String())
+	}
+}

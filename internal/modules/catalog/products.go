@@ -34,7 +34,8 @@ var codePattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9._-]{0,63}$`)
 // actor.TenantID). Mã mẫu, SKU viết hoa; barcode rỗng → EAN-13 tự sinh. Khối image của bài viết phải trỏ tệp ảnh
 // sản phẩm ready của tenant (ErrInvalidArticle). Ghi product.updated (Seq 1), báo hiệu, audit.
 // Lỗi: ErrInvalidInput, ErrInvalidPrice, ErrInvalidArticle, ErrCodeTaken, ErrCodeDeleted (mã của mẫu đã xóa), ErrSKUTaken, ErrBarcodeTaken,
-// ErrDuplicateOption, ErrNotFound (người bán không có). Lỗi trả về thì tx phải lùi.
+// ErrDuplicateOption, ErrNotFound (người bán không có), NotReadyForShelfError (in.CheckShelf: mẫu mới tạo chưa có ảnh nên
+// Đang bán luôn thiếu). Lỗi trả về thì tx phải lùi.
 func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, actor identity.AuthUser) (Product, error) {
 	if err := w.check(); err != nil {
 		return Product{}, err
@@ -83,6 +84,11 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 		}
 		p.Variants = append(p.Variants, created)
 	}
+	if in.CheckShelf && p.Status == StatusActive {
+		if err := requireShelfReady(ctx, q, p.SellerID, p.ID); err != nil {
+			return Product{}, err
+		}
+	}
 	if err := w.productChanged(ctx, tx, actor.TenantID, p.SellerID, p.ID, p.Version); err != nil {
 		return Product{}, err
 	}
@@ -95,7 +101,8 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 // UpdateProduct sửa tên, mô tả, bài viết, trạng thái, số đo của mẫu id của người bán sellerID khi version còn khớp; version tăng 1. Khóa dòng mẫu
 // trước khi so version (hai người cùng version: đúng một người thành công). Lỗi: ErrNotFound, ErrVersionConflict,
 // ErrInvalidInput, ErrInvalidMeasure, ErrInvalidArticle (gồm khối image mới trỏ tệp không phải ảnh sản phẩm ready của
-// tenant), ErrProductChangeForbidden (patch.KeepStatus, KeepFields).
+// tenant), ErrProductChangeForbidden (patch.KeepStatus, KeepFields), NotReadyForShelfError (patch.CheckShelf). published_at
+// đặt lúc Mới sang Đang bán, bỏ khi về Mới, như Publish và Unpublish.
 func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, patch ProductPatch,
 	actor identity.AuthUser,
 ) (Product, error) {
@@ -153,6 +160,9 @@ func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 	}
 	if err != nil {
 		return Product{}, fmt.Errorf("sửa mẫu: %w", err)
+	}
+	if err := patch.checkShelf(ctx, q, before, after); err != nil {
+		return Product{}, err
 	}
 	if after.Variants, err = listVariants(ctx, q, after.SellerID, id); err != nil {
 		return Product{}, err

@@ -2555,7 +2555,7 @@ export const listProducts = <ThrowOnError extends boolean = false>(
 /**
  * Tạo mẫu sản phẩm kèm biến thể màu/size (barcode để trống thì CRM tự sinh EAN-13)
  *
- * status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2)
+ * status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2). active luôn thiếu ảnh nên → 422 not_ready_for_shelf: tạo ở draft, thêm ảnh rồi đổi trạng thái (SP-6)
  */
 export const createProduct = <ThrowOnError extends boolean = false>(
   options: Options<CreateProductData, ThrowOnError>,
@@ -2596,7 +2596,7 @@ export const getProduct = <ThrowOnError extends boolean = false>(
 /**
  * Sửa tên, mô tả, bài viết, trạng thái của mẫu khi version còn khớp
  *
- * Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update; thiếu → 403 forbidden, không ghi gì. Gửi lại đúng giá trị đang lưu không tính là đổi (PQ-2)
+ * Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update; thiếu → 403 forbidden, không ghi gì. Gửi lại đúng giá trị đang lưu không tính là đổi (PQ-2). draft sang active mà chưa đủ điều kiện lên kệ → 422 not_ready_for_shelf kèm reasons, không ghi gì (SP-6)
  */
 export const updateProduct = <ThrowOnError extends boolean = false>(
   options: Options<UpdateProductData, ThrowOnError>,

@@ -9,6 +9,7 @@
 // khác vừa xóa (hay vừa khôi phục) sản phẩm đó. Còn tồn: EA27.001; tồn 0: EA27.005; không ảnh: EA27.004; tên dài: EA27.003.
 // Đã xóa có 55 dòng: EA27.101 tên dài, EA27.102 không ảnh, EA27.155 quá 30 ngày (trang 2).
 import type {
+  ArticleBlock,
   DeletedItem,
   ProductPage,
   ProductStatus,
@@ -114,6 +115,8 @@ export interface Product {
   photo?: string;
   version?: number;
   measureCm?: Obj;
+  description?: string;
+  article?: ArticleBlock[];
   tagIds?: string[];
   attributeValueIds?: string[];
   images?: { id: string; fileId: string; color?: string; url: string }[];

@@ -29,8 +29,11 @@ import {
   patchParams,
   DialogBar,
   DialogPending,
+  useTabInView,
 } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
+import { CARE_OPEN } from "../../app/menu";
+import { CareFlags, CustomerCare } from "./cham-soc/CustomerCare";
 import { customerQuery } from "./customerQuery";
 import { DeleteCustomer } from "./DeleteCustomer";
 import { DetailInfo, phonesOf } from "./DetailInfo";
@@ -60,9 +63,9 @@ export function CustomerDetail({
         <View
           key={q.data.id}
           c={q.data}
-          tab={sp.get("the") === "mua" ? "mua" : "tin"}
+          tab={TAB_KEYS.find((t) => t === sp.get("the")) ?? "tin"}
           onTab={(tab) => {
-            setSp((prev) => patchParams(prev, { the: tab === "mua" ? "mua" : "" }), { replace: true });
+            setSp((prev) => patchParams(prev, { the: tab === "tin" ? "" : tab }), { replace: true });
           }}
           onClose={onClose}
           onEdit={onEdit}
@@ -102,6 +105,9 @@ export function CustomerDetail({
   );
 }
 
+const TAB_KEYS = ["tin", "mua", "cham-soc"] as const;
+type TabKey = (typeof TAB_KEYS)[number];
+
 const TAB =
   "flex-none gap-1.5 px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong";
 
@@ -114,7 +120,7 @@ function View({
   onDelete,
 }: {
   c: Customer;
-  tab: "tin" | "mua";
+  tab: TabKey;
   onTab: (tab: string) => void;
   onClose: () => void;
   onEdit: (id: string) => void;
@@ -125,7 +131,9 @@ function View({
   const deleted = c.deletedAt !== undefined;
   // Lịch sử mua cần cả quyền xem đơn.
   const seeOrders = can("order.read");
-  const shown = seeOrders ? tab : "tin";
+  const seeCare = CARE_OPEN && can("conversation.read");
+  const shown = (tab === "mua" && !seeOrders) || (tab === "cham-soc" && !seeCare) ? "tin" : tab;
+  const bar = useTabInView(shown);
   const create = can("order.create") && !deleted && (
     <Button asChild size="lg" className="h-10 max-md:h-11 max-md:flex-1">
       <Link {...newOrderLink(c.id)}>
@@ -173,6 +181,7 @@ function View({
           ),
         )}
         {oftenReturns(c.stats) && <StatusBadge hue="orange">Hay hoàn hàng</StatusBadge>}
+        {seeCare && <CareFlags customerId={c.id} />}
         {deleted && <StatusBadge hue="gray">Đã xóa</StatusBadge>}
         <span className="ml-auto flex gap-2 max-md:hidden">
           {more}
@@ -181,7 +190,7 @@ function View({
         </span>
       </DialogBar>
       <Tabs value={shown} onValueChange={onTab}>
-        <div className="no-scrollbar shrink-0 overflow-x-auto border-b bg-background">
+        <div ref={bar} className="no-scrollbar shrink-0 overflow-x-auto border-b bg-background">
           <TabsList
             variant="line"
             aria-label="Phần của khách"
@@ -195,13 +204,27 @@ function View({
                 Lịch sử mua hàng
               </TabsTrigger>
             )}
-            <LockedTabs items={["Lịch sử chăm sóc", "Bảo hành", "Lịch sử sửa"]} className={TAB} />
+            {seeCare && (
+              <TabsTrigger value="cham-soc" className={TAB}>
+                Lịch sử chăm sóc
+              </TabsTrigger>
+            )}
+            <LockedTabs
+              items={[...(CARE_OPEN ? [] : ["Lịch sử chăm sóc"]), "Bảo hành", "Lịch sử sửa"]}
+              className={TAB}
+            />
           </TabsList>
         </div>
       </Tabs>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
-          {shown === "tin" ? <DetailInfo c={c} /> : <DetailPurchases c={c} />}
+          {shown === "tin" ? (
+            <DetailInfo c={c} />
+          ) : shown === "mua" ? (
+            <DetailPurchases c={c} />
+          ) : (
+            <CustomerCare c={c} />
+          )}
         </div>
       </div>
       <div className="flex shrink-0 gap-2 border-t bg-background p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:hidden">

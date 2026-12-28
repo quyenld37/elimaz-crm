@@ -104,6 +104,10 @@ export type Error = {
      * Chỉ có ở category_in_use — số danh mục con đang dùng
      */
     children?: number;
+    /**
+     * Chỉ có ở not_ready_for_shelf — mã điều kiện còn thiếu, như reasons của ProductReadiness (SP-6)
+     */
+    reasons?: Array<string>;
     role?: PermissionMatrixRole;
     /**
      * Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task 263)
@@ -9656,7 +9660,7 @@ export type ProductReadiness = {
     status: ProductStatus;
     ready: boolean;
     /**
-     * Mã lý do chưa đủ điều kiện lên kệ: no_variant, no_price, no_image, image_processing, no_category, missing_attr:<mã thuộc tính>, no_tag
+     * Mã lý do chưa đủ điều kiện lên kệ: no_variant, no_price, no_image, image_processing, no_category, missing_attr:<mã thuộc tính>
      */
     reasons: Array<string>;
 };

@@ -87,7 +87,6 @@ describe("buildMenu", () => {
       "Chờ duyệt gửi",
       "Khiếu nại",
       "Xác nhận thanh toán",
-      "Yêu cầu về đơn hàng",
     ]);
     expect(items.find((i) => i.key === "channels")?.locked.map((g) => g.title)).toEqual(["Cửa hàng", "Sàn TMĐT"]);
   });

@@ -23,7 +23,7 @@ import (
 )
 
 // CreateProduct (POST /api/v1/catalog/products, catalog.create) tạo mẫu của người bán mặc định → 201. Trạng thái khác
-// draft cần thêm catalog.status (createProductAllowed, PQ-2).
+// draft cần thêm catalog.status (createProductAllowed, PQ-2); active → 422 not_ready_for_shelf (mẫu mới chưa có ảnh, SP-6).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductRequest, _ gen.CreateProductParams) (gen.CreateProductRes, error) {
@@ -41,7 +41,7 @@ func (h *handler) CreateProduct(ctx context.Context, req *gen.CreateProductReque
 	}
 	in := catalog.ProductInput{
 		Code: string(req.Code), Name: req.Name, Description: req.Description.Value, Article: rawArticle(req.Article),
-		Status: catalog.ProductStatus(req.Status.Value),
+		Status: catalog.ProductStatus(req.Status.Value), CheckShelf: true,
 	}
 	if req.MeasureCm.Set {
 		v := req.MeasureCm.Value
@@ -103,11 +103,12 @@ func (h *handler) GetProduct(ctx context.Context, params gen.GetProductParams) (
 }
 
 // UpdateProduct (PATCH /api/v1/catalog/products/{id}, catalog.manage) sửa mẫu khi version còn khớp. Đổi trạng thái cần thêm
-// catalog.status, đổi trường khác cần catalog.update (PQ-2): module so với mẫu đang lưu, lệch → 403.
+// catalog.status, đổi trường khác cần catalog.update (PQ-2): module so với mẫu đang lưu, lệch → 403. Mới sang Đang bán mà
+// chưa đủ điều kiện lên kệ → 422 not_ready_for_shelf kèm reasons (SP-6).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateProduct(ctx context.Context, req *gen.UpdateProductRequest, params gen.UpdateProductParams) (gen.UpdateProductRes, error) {
-	patch := catalog.ProductPatch{}
+	patch := catalog.ProductPatch{CheckShelf: true}
 	if req.Name.Set {
 		patch.Name = &req.Name.Value
 	}
