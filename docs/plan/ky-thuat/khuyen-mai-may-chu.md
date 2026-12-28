@@ -99,3 +99,67 @@ func CountPrograms(ctx context.Context, tx pgx.Tx, now time.Time) (ProgramCounts
 
 - [x] **Bước 1: test thất bại.** `TestPrograms_States` (bảng ca bốn tab, gồm hết hạn hôm nay lúc 23:59 giờ Việt Nam, tắt và hết hạn, đợt hết lượt một phần). `TestPrograms_CountMatchesList`. `TestPrograms_Paging` (45 dòng lẫn hai loại, 5 dòng cùng giây, trang 20: không sót, không lặp). `TestPrograms_WebBatchShown`. `TestCodeState`. `TestBatchRevenue_CancelledOrder` (đơn hủy không tính).
 - [x] **Bước 2:** như KM-1. Kèm `EXPLAIN` với 200 đợt, 100.000 mã.
+
+---
+
+# Đợt mở khóa 28/12/2026: Chiến dịch, Quà sinh nhật, Flash sale
+
+Spec: `khuyen-mai.md` việc 6, 7, 8. Quyền: PR 14 ở `don-hang-may-chu.md`.
+
+| PR | Việc | Màn nào chờ | Cổng |
+|---|---|---|---|
+| KM-4 | Nơi áp, danh mục con, báo trùng | Màn 6 | Không |
+| KM-5 | Giá chiến dịch ở đơn nhân viên lên | Màn 6, form đơn | KM-4 |
+| KM-6 | Mã sinh nhật dùng ở đơn nhân viên | Màn 8 | Không |
+
+Flash sale: máy chủ đủ, không có PR.
+
+**Chỗ dễ sai, người soát xem kỹ:**
+1. Web hiện một giá, giỏ hàng tính một giá. `TestCampaign_ChildCategory_WebQuoteMatches` (KM-4).
+2. Chiến dịch "Chỉ website" lọt vào đơn nhân viên. `TestStaffCampaign_WebOnlyIgnored` (KM-5).
+3. Sửa đơn cũ làm đổi giá món đã chốt với khách. `TestEditOrder_KeepsCampaignPrice` (KM-5).
+4. Vừa giảm chiến dịch vừa giảm tay một dòng. `TestStaffCampaign_ManualWins` (KM-5).
+5. Chiến dịch cấm mã mà đơn nhân viên vẫn áp được mã. `TestStaffCampaign_NoCoupon` (KM-5).
+
+## PR KM-4. Nơi áp, danh mục con, báo trùng
+
+**Model:** Opus. **Tệp:** migration `08xx_web_campaign_applies_to.sql`; `internal/modules/promotion/webcampaign.go`, `webcampaign_price.go`, test; `queries/promotion/web_campaigns.sql`; `internal/httpapi/handlers_web_campaigns.go`; `openapi/openapi.yaml`.
+
+- Cột `applies_to text NOT NULL DEFAULT 'web' CHECK (applies_to IN ('web', 'all_orders'))`. API: `appliesTo`. Chiến dịch cũ giữ "Chỉ website".
+- **Danh mục con, mở rộng ở một chỗ:** `attachTargets` điền thêm `CoverIDs`: với phạm vi danh mục là các đích cộng mọi danh mục con còn dùng; phạm vi khác thì bằng `TargetIDs`. `CampaignCovers`, `computePreview` và số sản phẩm ở `TargetCategories` đều dùng nó.
+- Website tự lọc sản phẩm theo `targetIds` nhận từ CRM (`campaignCovers` ở `src/server/campaigns/rules.ts`). Vì vậy **danh sách công bố cho web trả `targetIds` đã mở rộng**, không phải sửa mã web. API của nhân viên vẫn trả đúng mục đã chọn.
+- Đổi cây danh mục, hoặc đổi danh mục của sản phẩm, khi chiến dịch đang chạy → giá đổi theo ngay. Bộ đệm web phải được báo; kiểm đường báo hiệu hiện có của danh mục.
+- Xem trước thêm `overlapCount`: số sản phẩm trong phạm vi đang ở một chiến dịch khác đã bật và chồng giờ. Không đưa vào phép so "xem trước khớp".
+
+- [ ] **Bước 1: test thất bại.** Test 1 ở trên; sửa `TestCampaignCovers` (nay khẳng định không tính danh mục cha); `TestPreview_ChildCategory`, `TestPreview_Overlap`, `TestPublicCampaign_ExpandedTargets`, `TestCampaign_MovedCategory`, `TestCampaign_AppliesToDefault`.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → `reviewer` ĐẠT (`model: opus`) → commit → pull request → CI xanh → đánh ✅.
+
+## PR KM-5. Giá chiến dịch ở đơn nhân viên lên
+
+**Model:** Opus. **Tệp:** `internal/modules/promotion/webcampaign.go`; `internal/modules/order/create_m2.go`, `create_coupon.go`, `edit.go`, tạo `staff_campaign.go`, test; `internal/modules/conversation/internal/live/claim.go`; `internal/httpapi/handlers_order.go`; `openapi/openapi.yaml`.
+
+- `ActiveForVariants` thêm tham số nơi hỏi: web lấy mọi chiến dịch, đơn nhân viên chỉ lấy `all_orders`.
+- Đọc giá cho màn: `quoteStaffCampaigns` (`POST /api/v1/orders/campaign-prices`, quyền `order.create`), nhận tối đa 100 biến thể, trả tên chiến dịch, %, số tiền giảm mỗi cái, có cho dùng mã không. Chỉ đọc.
+- Dòng đơn thêm `campaign: { id, unitDiscount }`:
+  - Có gửi → máy chủ tính lại. Đúng → ghi giảm và bốn cột `web_campaign_*`, `no_coupon` như đơn web (`SetOrderItemWebCampaign`). Khác hoặc hết giờ → 409 `campaign_changed` kèm giá mới, không tạo đơn.
+  - Không gửi → theo giá và giảm nhân viên gõ, không dính chiến dịch.
+  - Gửi cùng `unitPrice` hay `lineDiscount` khác 0 → 400 `invalid_input`.
+- Giảm chiến dịch không phải giảm tay: người không có `order.discount` vẫn lên được đơn có chiến dịch.
+- **Sửa đơn:** dòng giữ nguyên giữ phần giảm mỗi cái đã lưu, kể cả khi chiến dịch đã hết; đổi số lượng thì nhân lại. Nhân viên sửa giá hay giảm dòng → xóa dấu chiến dịch của dòng. Dòng mới theo luật tạo đơn.
+- Chốt đơn Live không có người xem giá: máy chủ tự áp chiến dịch đang chạy.
+- Sao chép đơn: hỏi giá chiến dịch lúc này, không chép giảm cũ. Đơn đổi hàng, đơn khách trả: không áp.
+- Đơn khách trả lại của đơn có chiến dịch: tiền hoàn theo giá sau giảm. Có test.
+- Mã giảm giá: dòng cấm mã nằm ngoài nền mã, dùng lại `couponBases`.
+
+- [ ] **Bước 1: test thất bại.** Test 2 đến 5 ở trên, thêm `TestStaffCampaign_Create`, `TestStaffCampaign_Changed`, `TestStaffCampaign_NoDiscountPermission`, `TestEditOrder_CampaignQty`, `TestEditOrder_NewLineCampaign`, `TestLiveClaim_Campaign`, `TestReturn_CampaignRefund`, `TestCampaignRevenue_StaffOrders`. Test đơn web đang có phải xanh nguyên.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → `reviewer` ĐẠT (`model: opus`) → commit → pull request → CI xanh → đánh ✅. Đổi luật giá nên thêm một ADR.
+
+## PR KM-6. Mã sinh nhật dùng ở đơn nhân viên
+
+**Model:** Sonnet. **Tệp:** `internal/modules/promotion/birthday_run.go` và test.
+
+- Mã phát mới không giới hạn kênh (`Channels` rỗng là mọi kênh). Mã vẫn gắn SĐT, một lượt; `ownsBoundPhone` chặn khách khác dùng.
+- Mã đã phát trước đó giữ nguyên, chỉ dùng trên web.
+
+- [ ] **Bước 1: test thất bại.** `TestBirthdayCoupon_StaffOrder` (đúng khách → được giảm; khách khác → từ chối), `TestBirthdayCoupon_WebStillWorks`.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → `reviewer` ĐẠT (`model: opus`) → commit → pull request → CI xanh → đánh ✅.

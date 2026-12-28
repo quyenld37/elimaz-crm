@@ -93,3 +93,37 @@ export interface BatchBody { name: string; prefix?: string; quantity?: number; c
 
 - [x] Chờ KM-1, KM-2, KM-3 đã gộp. Thay `pendingApi.ts` bằng client sinh (`programApi.ts`).
 - [ ] Lặp luồng của việc 4 trên bản dev (chưa có bản dev; đã đi trọn luồng qua HTTP với máy chủ và PostgreSQL thật ở `TestCouponFlow_ScreenToOrder`); đối ba số đã dùng, còn lại, doanh số với danh sách đơn. Kiểm, commit, báo điều phối đánh ✅.
+
+---
+
+# Đợt mở khóa 28/12/2026
+
+Nội dung màn: `khuyen-mai.md` việc 6, 8, 7, làm đúng thứ tự đó. Màn cũ đã xóa ở commit `2d2a8ecab`: mượn luật bằng `git show 2d2a8ecab^:<tệp>`, không mượn giao diện. Dùng lại danh sách, form, popup của Coupon.
+
+### Màn 6. Chiến dịch giảm giá
+
+**Tệp:** `screens/web-campaigns/`: `CampaignList.tsx`, `CampaignForm.tsx`, `CampaignPreview.tsx`, `campaignRules.ts` và test; sửa `app/menu.ts`, `screens/don/OrderForm.tsx`, `website/banners/BannerForm.tsx`.
+
+- [ ] **Bước 1: test đỏ trước** `campaignRules.ts`: `rowActions(status)`; đang bật thì không sửa; đổi bất kỳ ô nào → phải xem trước lại; giờ Việt Nam đổi sang UTC đúng.
+- [ ] **Bước 2:** danh sách, form, xem trước, Bật, Tạm dừng bằng dữ liệu giả; phần "Nơi áp" và số trùng nằm ở `pendingApi.ts` tới khi KM-4 gộp. Chủ shop chốt.
+- [ ] **Bước 3:** form đơn: dòng có chiến dịch hiện tên và số giảm; sửa giá thì mất dấu; `campaign_changed` → hiện giá cũ, giá mới, nhân viên bấm Lưu lại. Test đỏ trước cho thân gửi của dòng đơn. Chờ KM-5.
+- [ ] **Bước 4:** nối API, kiểm chung, 1512 và 375. Ở form banner, câu "Chưa có chiến dịch" thêm link tạo chiến dịch.
+
+### Màn 8. Quà sinh nhật
+
+**Tệp:** `screens/birthday-gifts/`: `BirthdayPage.tsx`, `TodoTab.tsx`, `CustomersTab.tsx`, `SettingsTab.tsx`.
+
+- [ ] Ba tab như plan. Nhắn khách: tìm hội thoại bằng mã khách, mở Hộp chat với lời điền sẵn, **không tự gửi**. Lời nhắn có tên, mã, số tiền, hạn dùng.
+- [ ] Xem web đang nối kênh gửi nào (`src/server/birthday/send.ts`, cấu hình trên máy chủ web), ghi vào báo cáo. Kiểm chung, 1512 và 375, chủ shop chốt.
+
+### Màn 7. Flash sale
+
+**Tệp:** `screens/flash-sales/`: `FlashList.tsx`, `FlashEditor.tsx`, `FlashLive.tsx`, `flashRules.ts` và test.
+
+- [ ] **Bước 1: test đỏ trước:** giá flash phải thấp hơn giá thường; tổng số cái sẽ giữ khi lên lịch; nút theo trạng thái.
+- [ ] **Bước 2:** danh sách, soạn đợt, lên lịch, bảng thiếu hàng, số đang chạy, thêm suất, đóng sớm. Kiểm chung, 1512 và 375, chủ shop chốt.
+- [ ] **Bước 3:** bật `FLASH_SALE_ENABLED` trên web mới: việc của phiên web, hỏi chủ shop trước khi deploy.
+
+### Nghiệm thu đợt này
+
+- [ ] Trên máy chủ thật và web mới: chiến dịch danh mục cha → giá ở web, giỏ, đơn nhân viên bằng nhau; hết giờ giá về cũ; mã sinh nhật dùng ở đơn nhân viên; hai máy tranh suất flash cuối. Tắt hết sau khi thử.
