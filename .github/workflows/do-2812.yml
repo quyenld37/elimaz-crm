@@ -18,4 +18,4 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: make db-up db-ci-fast
-      - run: make --no-print-directory test-part TEST_FLAGS="-vet=off -run=TestSave_IDOfOtherSite|TestImportWebsite_SampleDryRunApplyAgain" RACE="./internal/modules/content ./cmd/crm"
+      - run: go test -race -count=1 -timeout 20m -v -run 'TestSave_IDOfOtherSite|TestImportWebsite_SampleDryRunApplyAgain' ./internal/modules/content ./cmd/crm
