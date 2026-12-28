@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "cn";
 import {
+  CodeLink,
   FilterSelect,
   ListPager,
   failToast,
@@ -163,19 +164,14 @@ interface RowProps {
   onWrite: (t: CallbackTask) => void;
 }
 
-function OrderCode({ t, onOpenOrder }: { t: CallbackTask; onOpenOrder: RowProps["onOpenOrder"] }) {
-  return (
-    <Button
-      variant="link"
-      className="h-auto p-0 font-semibold tabular-nums"
-      onClick={() => {
-        onOpenOrder(t.orderId);
-      }}
-    >
-      {t.orderCode}
-    </Button>
-  );
-}
+const OrderCode = ({ t, onOpenOrder }: { t: CallbackTask; onOpenOrder: RowProps["onOpenOrder"] }) => (
+  <CodeLink
+    code={t.orderCode}
+    onOpen={() => {
+      onOpenOrder(t.orderId);
+    }}
+  />
+);
 
 function Customer({ t }: { t: CallbackTask }) {
   const s = t.deliveryStats;

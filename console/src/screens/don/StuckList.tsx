@@ -5,11 +5,11 @@ import { listCarrierAccounts, listStuckShipments, type ShipmentStatus, type Stuc
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
-import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "cn";
 import {
+  CodeLink,
   FilterSelect,
   ListPager,
   OpenItem,
@@ -133,15 +133,12 @@ function Code({ s, onOpenOrder }: { s: StuckShipment; onOpenOrder: (id: string) 
   const { orderId } = s;
   if (orderId === undefined) return <span className="font-semibold tabular-nums">{s.orderCode}</span>;
   return (
-    <Button
-      variant="link"
-      className="h-auto p-0 font-semibold tabular-nums"
-      onClick={() => {
+    <CodeLink
+      code={s.orderCode}
+      onOpen={() => {
         onOpenOrder(orderId);
       }}
-    >
-      {s.orderCode}
-    </Button>
+    />
   );
 }
 

@@ -29,9 +29,13 @@ WHERE seller_id = @seller_id AND id = @id AND deleted_at IS NULL
 FOR UPDATE;
 
 -- name: UpdateProduct :one
+-- published_at như Publish, Unpublish: đặt lúc draft sang active, NULL khi về draft, còn lại giữ (vế phải là giá trị cũ).
 UPDATE catalog.products
-SET name = @name, name_search = @name_search, description = @description, article = @article, status = @status,
+SET name = @name, name_search = @name_search, description = @description, article = @article, status = @status::text,
     length_mm = sqlc.narg(length_mm)::int, width_mm = sqlc.narg(width_mm)::int, height_mm = sqlc.narg(height_mm)::int,
+    published_at = CASE WHEN @status::text = 'draft' THEN NULL
+                        WHEN status = 'draft' AND @status::text = 'active' THEN now()
+                        ELSE published_at END,
     version = version + 1, updated_at = now()
 WHERE seller_id = @seller_id AND id = @id AND version = @version
 RETURNING version;

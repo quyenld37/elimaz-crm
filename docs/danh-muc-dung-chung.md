@@ -1636,6 +1636,7 @@ export type { OrderReportFilter } from "./orderReport";
 export { PasswordField } from "./PasswordField"; // Ô mật khẩu có nút hiện chữ.
 export { TEXT_WEAK_PASSWORD, validatePassword } from "./passwordRules"; // Luật mật khẩu của form tạo, đặt lại, đổi mật khẩu.
 export { sourcesKey, useSourceList } from "./sources"; // Nguồn đơn: khóa truy vấn và danh sách (kể cả nguồn đã ẩn), popup thêm, đổi tên (màn Nguồn đơn hàng, form đơn).
+export { useWebsites, websitesKey } from "./websites"; // Website của shop (tên, tên miền, website mặc định): màn Website, tab Website của sản phẩm.
 export { SourceForm } from "./SourceForm";
 ```
 

@@ -80,6 +80,53 @@ func TestFunctions_AccountingReadsOrders(t *testing.T) {
 	}
 }
 
+// Màn mở khóa 28/12/2026: khóa đi kèm dòng chính, bỏ tích dòng chính thì mất.
+func TestFunctions_UnlockedScreens(t *testing.T) {
+	t.Parallel()
+	perms := func(key string) []identity.Permission {
+		i := slices.IndexFunc(identity.DefaultRoles, func(r identity.RoleDef) bool { return r.Key == key })
+		return identity.DefaultRoles[i].Permissions
+	}
+	requests := []identity.Permission{
+		"order.requests.read", "order.requests.manage", "fulfillment.callbacks.work", "cash.payments.record",
+	}
+	promo := []identity.Permission{"promotion.flash.read", "promotion.flash.manage", "promotion.birthday.manage"}
+	for _, c := range []struct {
+		role      string
+		has, none []identity.Permission
+	}{
+		{"cs", requests, append([]identity.Permission{"cash.adjust", "cash.refunds.record", "cash.statements.import"}, promo...)},
+		{"cs_lead", slices.Concat(requests, promo), nil},
+		{"accounting", requests[:1], requests[1:]},
+		{"stock_keeper", []identity.Permission{"catalog.launch.publish"}, promo},
+		{"sales", nil, slices.Concat(requests, promo, []identity.Permission{"catalog.launch.publish"})},
+	} {
+		got := perms(c.role)
+		for _, p := range c.has {
+			if !slices.Contains(got, p) {
+				t.Errorf("%s thiếu %s", c.role, p)
+			}
+		}
+		for _, p := range c.none {
+			if slices.Contains(got, p) {
+				t.Errorf("%s không được có %s", c.role, p)
+			}
+		}
+	}
+	left := slices.DeleteFunc(identity.TickedRows(perms("cs")), func(id string) bool {
+		return id == "don-hang/quan-ly-don-hang/sua-don-hang"
+	})
+	got := identity.PermissionsOf(left)
+	for _, p := range requests[1:] {
+		if slices.Contains(got, p) {
+			t.Errorf("bỏ tích Sửa đơn hàng mà còn %s", p)
+		}
+	}
+	if !slices.Contains(got, "order.requests.read") {
+		t.Error("còn Danh sách đơn thì vẫn xem được yêu cầu")
+	}
+}
+
 // Mỗi khóa là khóa chính của nhiều nhất một dòng: tích dòng này không đổi dòng kia. Khóa kèm phải có trong hệ thống.
 func TestFunctions_KeysUnique(t *testing.T) {
 	t.Parallel()
@@ -146,7 +193,7 @@ func TestPermissionsOf_TickedRows(t *testing.T) {
 	t.Parallel()
 	const row = "san-pham/quan-ly-san-pham/sua-san-pham"
 	got := identity.PermissionsOf([]string{row, "san-pham", "live", "khong-co"})
-	if want := []identity.Permission{"catalog.manage", "catalog.update", "realtime.subscribe"}; !slices.Equal(got, want) {
+	if want := []identity.Permission{"catalog.launch.publish", "catalog.manage", "catalog.update", "realtime.subscribe"}; !slices.Equal(got, want) {
 		t.Errorf("PermissionsOf = %v, mong %v", got, want)
 	}
 	if ticked := identity.TickedRows(got); !slices.Equal(ticked, []string{row}) {

@@ -2,7 +2,7 @@
 // A, B, C). Bài viết là danh sách khối (paragraph, heading, list, image), không HTML. Máy chủ (article.Validate) là nơi
 // quyết định; ở đây kiểm cùng luật để chỉ ra khối sai trước khi gửi, và để tìm khối sai khi máy chủ trả invalid_article
 // (thân lỗi chỉ có mã, không nói khối nào).
-import type { ArticleBlock, ProductImage } from "../../api";
+import type { ArticleBlock } from "../../api";
 
 export type BlockType = ArticleBlock["type"];
 
@@ -21,6 +21,8 @@ export interface EditBlock {
   fileId: string;
   /** image: giữ chú thích đã lưu. */
   caption: string;
+  /** image: ảnh đang tải lên cho khối này (khóa của useUploads), không gửi đi. */
+  uploadKey?: string;
 }
 
 /** Giới hạn của article.Validate (internal/modules/catalog/internal/article). */
@@ -95,7 +97,7 @@ const TEXT_LIST_EMPTY = "Danh sách cần ít nhất một dòng.";
 const TEXT_LIST_MANY = `Danh sách tối đa ${String(MAX_ITEMS)} dòng.`;
 const TEXT_LINE_LONG = `Mỗi dòng tối đa ${NUM.format(MAX_TEXT)} ký tự.`;
 const TEXT_CONTROL = "Có ký tự điều khiển (như Tab) không dùng được, xóa đi.";
-const TEXT_NO_IMAGE = "Chọn một ảnh của mẫu.";
+const TEXT_NO_IMAGE = "Chọn ảnh cho khối này.";
 const TEXT_IMAGE_GONE = "Ảnh này không còn dùng được, chọn ảnh khác.";
 const TEXT_MANY_BLOCKS = `Bài viết tối đa ${String(MAX_BLOCKS)} khối.`;
 const TEXT_TOO_BIG = "Bài viết quá dài (tối đa 200 KB), bớt khối hoặc chữ.";
@@ -163,15 +165,22 @@ export function checkArticle(blocks: readonly EditBlock[]): ArticleCheck {
   return { blocks: out };
 }
 
-/** Ảnh của mẫu dùng được trong bài: sẵn sàng, có biến thể. */
-const usable = (img: ProductImage) => img.status === "ready" && (img.variants ?? []).length > 0;
+/** Khối ảnh vừa tải xong nhận mã tệp của máy chủ. */
+export function withUploads(
+  blocks: readonly EditBlock[],
+  uploads: readonly { key: string; phase: string; fileId?: string }[],
+): EditBlock[] {
+  return blocks.map((b) => {
+    const up = b.fileId === "" ? uploads.find((u) => u.key === b.uploadKey) : undefined;
+    return up?.phase === "ready" && up.fileId !== undefined ? { ...b, fileId: up.fileId } : b;
+  });
+}
 
 /**
  * Máy chủ trả invalid_article: tìm khối sai. Ngoài luật của checkArticle, máy chủ chỉ nhận khối ảnh trỏ tệp ảnh sản
- * phẩm sẵn sàng — khối ảnh trỏ ảnh không còn trong mẫu hay bị mất là khối nghi sai. Rỗng: không tìm ra (màn báo câu chung).
+ * phẩm sẵn sàng: khối ảnh không có trong `ok` (ảnh màn đang hiện được) là khối nghi sai. Rỗng: không tìm ra (màn báo câu chung).
  */
-export function locateInvalid(blocks: readonly EditBlock[], images: readonly ProductImage[]): Record<string, string> {
-  const ok = new Set(images.filter(usable).map((i) => i.fileId));
+export function locateInvalid(blocks: readonly EditBlock[], ok: ReadonlySet<string>): Record<string, string> {
   const own = checkArticle(blocks).blocks;
   const out: Record<string, string> = {};
   for (const b of blocks) {
@@ -199,55 +208,3 @@ export function articleSummary(
     detail: `Khối ${String(first.n)} (${BLOCK_LABEL[first.b.type]}): ${lowerFirst(first.e)} Sửa khối được tô đỏ rồi lưu lại.`,
   };
 }
-
-/** Bài dài hơn số khối này thì thu gọn đoạn giữa. */
-const COLLAPSE_OVER = 8;
-const HEAD = 4;
-const TAIL = 2;
-
-/** Đoạn khối thu gọn [from, to) theo chỉ số; null khi không thu gọn (bài ngắn, đã mở, hay có khối sai trong đoạn). */
-export function collapsedRange(
-  count: number,
-  errorIndexes: readonly number[],
-  expanded: boolean,
-): { from: number; to: number } | null {
-  if (expanded || count <= COLLAPSE_OVER) return null;
-  const from = HEAD;
-  const to = count - TAIL;
-  if (errorIndexes.some((i) => i >= from && i < to)) return null;
-  return { from, to };
-}
-
-export interface ImageChoice {
-  value: string;
-  label: string;
-}
-
-/**
- * Lựa chọn của ô "Chọn từ ảnh của mẫu": ảnh sẵn sàng, đánh số theo thứ tự ảnh của mẫu (như khối Ảnh), kèm màu. Ảnh đang
- * chọn không còn dùng được vẫn hiện ở đầu (để nhân viên thấy và đổi); chưa chọn → "Chọn ảnh".
- */
-export function imageChoices(images: readonly ProductImage[], current: string): ImageChoice[] {
-  const out: ImageChoice[] = [];
-  const list = images.flatMap((img, i) =>
-    usable(img)
-      ? [
-          {
-            value: img.fileId,
-            label: `Ảnh ${String(i + 1)}${img.color === undefined || img.color === "" ? "" : ` · ${img.color}`}`,
-          },
-        ]
-      : [],
-  );
-  if (current === "") out.push({ value: "", label: "Chọn ảnh" });
-  else if (!list.some((c) => c.value === current)) out.push({ value: current, label: "Ảnh không còn dùng được" });
-  return [...out, ...list];
-}
-
-/** Ảnh của mẫu ứng với fileId (để vẽ ảnh nhỏ, xem trước); không dùng được → undefined. */
-export function imageOf(images: readonly ProductImage[], fileId: string): ProductImage | undefined {
-  return images.find((i) => i.fileId === fileId && usable(i));
-}
-
-/** Còn ảnh nào để thêm khối ảnh. */
-export const hasUsableImage = (images: readonly ProductImage[]) => images.some(usable);

@@ -166,6 +166,15 @@ export function TableLoading() {
   );
 }
 
+/** Mã bấm được trong bảng, thẻ: mở chi tiết của mã đó. */
+export function CodeLink({ code, onOpen }: { code: string; onOpen: () => void }) {
+  return (
+    <Button variant="link" className="h-auto p-0 font-semibold tabular-nums" onClick={onOpen}>
+      {code}
+    </Button>
+  );
+}
+
 /** Một cặp nhãn, giá trị trong <dl>. */
 export function Fact({
   label,

@@ -122,7 +122,6 @@ const (
 	ownerSystem    = "vận hành hệ thống, nhật ký, khóa của website"
 	ownerLaunch    = "việc của đợt chuyển sang CRM"
 	ownerSwitch    = "công tắc ảnh hưởng cả shop"
-	ownerNoScreen  = "màn chưa mở"
 	ownerBulk      = "nhập hàng loạt từ tệp"
 	ownerRowLocked = "dòng tương ứng của bảng tích đang khóa"
 	ownerNoRow     = "không dòng nào của bảng tích nói tới việc này"
@@ -141,7 +140,6 @@ func ownerOnly() map[Permission]string {
 		"reporting.launch.read":             ownerLaunch,
 		"reporting.launch.run":              ownerLaunch,
 		"reporting.launch.decide":           ownerLaunch,
-		"catalog.launch.publish":            ownerLaunch,
 		"channel.golive":                    ownerLaunch,
 		"conversation.t2.read":              ownerLaunch,
 		"inventory.stocktake.opening":       ownerLaunch,
@@ -150,9 +148,6 @@ func ownerOnly() map[Permission]string {
 		"fulfillment.auto_dispatch.manage":  ownerSwitch,
 		"fulfillment.auto_dispatch.go_live": ownerSwitch,
 		"order.fallback.import":             ownerSwitch,
-		"promotion.birthday.manage":         ownerNoScreen,
-		"promotion.flash.read":              ownerNoScreen,
-		"promotion.flash.manage":            ownerNoScreen,
 		"catalog.import":                    ownerBulk,
 		"customer.import":                   ownerBulk,
 		"order.duplicates.resolve":          ownerRowLocked,
@@ -167,15 +162,11 @@ func ownerOnly() map[Permission]string {
 		"customer.feedback.read":            ownerNoRow,
 		"customer.feedback.manage":          ownerNoRow,
 		"order.discount.approve":            ownerNoRow,
-		"order.requests.read":               ownerNoRow,
-		"order.requests.manage":             ownerNoRow,
 		"fulfillment.correct":               ownerNoRow,
-		"fulfillment.callbacks.work":        ownerNoRow,
 		"inventory.aged.read":               ownerNoRow,
 		"cash.statements.import":            ownerMoney,
 		"cash.statements.confirm":           ownerMoney,
 		"cash.adjust":                       ownerMoney,
-		"cash.payments.record":              ownerMoney,
 		"cash.refunds.waive":                ownerMoney,
 	}
 }

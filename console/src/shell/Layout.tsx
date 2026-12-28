@@ -316,7 +316,11 @@ function MainItem({
         <SidebarMenuSub className="my-1">
           {item.children.map((c) => (
             <SidebarMenuSubItem key={c.path}>
-              <SidebarMenuSubButton asChild isActive={isOpen(c)} className="h-8 data-active:font-medium">
+              <SidebarMenuSubButton
+                asChild
+                isActive={isOpen(c)}
+                className="h-auto min-h-8 py-1 data-active:font-medium"
+              >
                 <Link to={c.path} onClick={close} aria-current={isOpen(c) ? "page" : undefined}>
                   <span className="flex-1">{c.label}</span>
                   <CountChip c={counts[c.path] ?? NO_COUNT} />
