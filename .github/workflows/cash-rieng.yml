@@ -1,0 +1,23 @@
+# TẠM: chạy riêng nhóm test cash trên đúng mã 7c5f3a05 (lượt toan-bo 52326803747 quá 30 phút ở nhóm này). Không gộp.
+name: cash-rieng
+on:
+  push:
+    branches: [ci/cash-rieng-2812]
+permissions:
+  contents: read
+env:
+  COMPOSE_PROJECT: crm-ci
+  GOTOOLCHAIN: local
+jobs:
+  cash:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: make db-up db-ci-fast
+      - run: make test-part RACE="./internal/modules/cash/..." TEST_FLAGS="-v" > /tmp/t.log 2>&1; rc=$?; grep -E '^(ok|FAIL|panic)' /tmp/t.log; grep -E '^--- ' /tmp/t.log | sort -t'(' -k2 -rn | head -12; exit $rc
+        shell: bash {0}
