@@ -18,4 +18,4 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: make db-up db-ci-fast
-      - run: make --no-print-directory test-part RACE=./internal/modules/cash TEST_FLAGS='-vet=off -v -run=NoMoneyLost'
+      - run: make --no-print-directory test-part RACE=./internal/modules/cash TEST_FLAGS='-vet=off -v'
