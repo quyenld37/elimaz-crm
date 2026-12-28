@@ -122,6 +122,18 @@ Bấm trên `crm.elimaz.com.vn`, tài khoản chủ, Chrome, cỡ 1512. Chủ sh
 
 Test: `Suggest.test.tsx`, `VariantSearch.test.tsx`, `format.test.ts`.
 
+Thử lại trên máy chủ thật (28/12, 12:55, bản `e9a151fab`, Chrome, cỡ 1512):
+
+| Việc | Kết quả |
+|---|---|
+| Enter chọn tỉnh, xã, sản phẩm sau khi gõ | Đạt |
+| Popup hành trình DH14600762 | Đạt: "0900 ••• 000" |
+| Lên đơn cho khách chưa có địa chỉ (PR 243), mở form mới chọn lại khách | Đạt: địa chỉ, tỉnh, xã có sẵn |
+| Bảng giá vận chuyển của đơn mới | SPX báo cước 50.000đ; hãng giả vẫn chưa khớp địa giới. Không bấm gửi |
+
+Lỗi 3 (gõ tiếp rồi Enter ngay) chỉ kiểm bằng unit test. Đơn thử DH81222510 đã xóa; khách KH000090 nay có một địa chỉ. Lúc
+thử bấm nhầm Xác nhận ở đơn thử DH96270032 của lượt khác: Mới → Đã xác nhận, chưa gửi hãng.
+
 ## Chưa kiểm trên máy chủ thật
 
 - **Gửi hãng.** Không đơn mới nào gửi được: 34/34 tỉnh chưa ghép mã hãng giả, 33/34 chưa ghép mã SPX, màn báo "Địa chỉ
