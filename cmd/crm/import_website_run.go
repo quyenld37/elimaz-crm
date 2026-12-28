@@ -154,6 +154,15 @@ func (im *websiteImporter) audit(ctx context.Context, tx pgx.Tx, action, entity,
 	return nil
 }
 
+// auditSite ghi audit của một cài đặt theo website: mã website nằm trong before, after như màn hình nhân viên
+// (siteAudit của httpapi).
+func (im *websiteImporter) auditSite(ctx context.Context, tx pgx.Tx, site uuid.UUID, action, entity string,
+	before, after map[string]any,
+) error {
+	before["websiteId"], after["websiteId"] = site.String(), site.String()
+	return im.audit(ctx, tx, action, entity, im.Tenant.String(), before, after)
+}
+
 // feedback nhập góp ý (nhóm 5): khóa tự nhiên là id; gắn khách như form góp ý.
 func (im *websiteImporter) feedback(ctx context.Context, tx pgx.Tx, list []wxFeedback, c *importCount) error {
 	w := customer.Writer{Events: im.Events, Queue: im.Queue, Realtime: im.Bus}
@@ -221,7 +230,7 @@ func (im *websiteImporter) pause(ctx context.Context, tx pgx.Tx, p wxPause, c *i
 		return nil
 	}
 	c.Added++
-	return im.audit(ctx, tx, "order.web_intake.set", "order.web_intake", im.Tenant.String(),
+	return im.auditSite(ctx, tx, site.ID, "order.web_intake.set", "order.web_intake",
 		ch.Before.AuditFields(), ch.After.AuditFields())
 }
 
@@ -330,8 +339,8 @@ func (im *websiteImporter) preferredCarrier(ctx context.Context, tx pgx.Tx, acco
 		if err != nil {
 			return err //nolint:wrapcheck // sentinel của fulfillment
 		}
-		return im.audit(ctx, sp, "fulfillment.web_carrier_settings.update", "fulfillment.web_carrier_settings",
-			im.Tenant.String(), ch.Before.AuditFields(), ch.After.AuditFields())
+		return im.auditSite(ctx, sp, site.ID, "fulfillment.web_carrier_settings.update", "fulfillment.web_carrier_settings",
+			ch.Before.AuditFields(), ch.After.AuditFields())
 	})
 	if err != nil {
 		c.fail("hãng ưu tiên "+code, err)

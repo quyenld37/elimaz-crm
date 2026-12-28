@@ -146,11 +146,15 @@ func writeLooks(ctx context.Context, q *store.Queries, tenant, site uuid.UUID, l
 	}
 	for i, l := range ls {
 		height := pgtype.Int4{Int32: int32(l.ModelHeightCM), Valid: l.ModelHeightCM != 0} //nolint:gosec // G115: 130–200
-		if err := q.InsertLook(ctx, store.InsertLookParams{
+		err := q.InsertLook(ctx, store.InsertLookParams{
 			ID: l.ID, TenantID: tenant, WebsiteID: site, Position: int32(i), OnHome: l.OnHome, Name: l.Name, Title: l.Title,
 			Headline: l.Headline, Story: l.Story, PhotoFileID: l.PhotoFileID, CategoryIds: l.CategoryIDs,
 			ModelHeightCm: height, ModelSize: l.ModelSize, StartsAt: l.StartsAt, EndsAt: l.EndsAt,
-		}); err != nil {
+		})
+		if idTaken(err, "looks_pkey") {
+			return fmt.Errorf("bộ phối %d: mã đã thuộc website khác: %w", i+1, ErrInvalidLook)
+		}
+		if err != nil {
 			return fmt.Errorf("ghi bộ phối %d: %w", i+1, err)
 		}
 		for k, it := range l.Items {
