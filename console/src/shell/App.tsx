@@ -179,7 +179,8 @@ function Shell({ screens }: { screens: readonly Screen[] }) {
         grants={grants}
         owner={me.data === undefined ? undefined : isOwner(me.data)}
         email={me.data?.email ?? ""}
-        {...(me.data === undefined ? {} : { userId: me.data.userId })}
+        name={me.data?.displayName ?? ""}
+        role={me.data?.roleName ?? ""}
         {...(password ? { onSignOut: () => void signOut() } : {})}
         loading={me.data === undefined}
         banner={
