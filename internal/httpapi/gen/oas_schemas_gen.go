@@ -51397,9 +51397,9 @@ type OrderSourceFunnelRow struct {
 	Lost      OrderStatusCell `json:"lost"`
 	Net       OrderStatusCell `json:"net"`
 	Delivered OrderStatusCell `json:"delivered"`
-	// Tiền hàng của phiếu khách trả chưa hủy, đơn gốc còn Thành công, về kênh và
-	// nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis
-	// delivered); basis handed_over luôn 0.
+	// Tiền hàng của phiếu khách trả chưa hủy, đơn gốc không thuộc Đơn hoàn hủy,
+	// về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong
+	// kỳ (basis delivered); basis handed_over luôn 0.
 	CreatedReturns Money `json:"createdReturns"`
 	// Phần của createdReturns mà kho đã nhận.
 	DeliveredReturns Money `json:"deliveredReturns"`

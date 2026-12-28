@@ -109,9 +109,13 @@ func TestSourceFunnel_Returns(t *testing.T) {
 	// Khách trả rồi hãng đảo đơn: đơn đã nằm trong Đơn hoàn hủy, phiếu không trừ thêm.
 	e.seed.Order(reportseed.OrderSpec{Channel: "facebook", Page: p1, Source: src, Items: item, History: stepsAt(may, "new", "confirmed", "delivered", "confirmed", "returned"),
 		Returns: []reportseed.ReturnSpec{received(at, 1, 700_000)}})
+	// Đơn đang chuyển đã có phiếu khách trả vẫn nằm trong Đơn tạo, nên phiếu vẫn trừ.
+	e.seed.Order(reportseed.OrderSpec{Channel: "facebook", Page: p1, Source: src, Items: item, History: stepsAt(may, "new", "confirmed"),
+		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "shipping", CreatedAt: may}},
+		Returns:   []reportseed.ReturnSpec{received(at, 1, 100)}})
 	e.outsiders(t, p1)
 
-	const facebook = "facebook 21/1; facebook/nguồn 21/1"
+	const facebook = "facebook 121/101; facebook/nguồn 121/101"
 	onP1, none := e.pageScopes(p1)
 	for _, c := range []struct {
 		name string
@@ -119,14 +123,14 @@ func TestSourceFunnel_Returns(t *testing.T) {
 		p    FunnelParams
 		want string
 	}{
-		{"ngày tạo", e.all, FunnelParams{}, facebook + "; manual 4000/4000; manual/none 4000/4000; Tổng 4021/4001"},
-		{"ngày giao", e.all, FunnelParams{Basis: orderview.DateDelivered}, "facebook 1/1; facebook/nguồn 1/1; manual 4300/4300; manual/none 4300/4300; Tổng 4301/4301"},
+		{"ngày tạo", e.all, FunnelParams{}, facebook + "; manual 4000/4000; manual/none 4000/4000; Tổng 4121/4101"},
+		{"ngày giao", e.all, FunnelParams{Basis: orderview.DateDelivered}, "facebook 101/101; facebook/nguồn 101/101; manual 4300/4300; manual/none 4300/4300; Tổng 4401/4401"},
 		{"ngày gửi hãng", e.all, FunnelParams{Basis: orderview.DateHandedOver}, "Tổng 0/0"},
-		{"một Page", onP1, FunnelParams{}, facebook + "; Tổng 21/1"},
+		{"một Page", onP1, FunnelParams{}, facebook + "; Tổng 121/101"},
 		{"không grant", none, FunnelParams{}, "Tổng 0/0"},
-		{"lọc Page", e.all, FunnelParams{PageIDs: []uuid.UUID{p1}}, facebook + "; Tổng 21/1"},
-		{"lọc nguồn", e.all, FunnelParams{SourceIDs: []uuid.UUID{src}}, facebook + "; Tổng 21/1"},
-		{"lọc kênh", e.all, FunnelParams{Channels: []string{"facebook"}}, facebook + "; Tổng 21/1"},
+		{"lọc Page", e.all, FunnelParams{PageIDs: []uuid.UUID{p1}}, facebook + "; Tổng 121/101"},
+		{"lọc nguồn", e.all, FunnelParams{SourceIDs: []uuid.UUID{src}}, facebook + "; Tổng 121/101"},
+		{"lọc kênh", e.all, FunnelParams{Channels: []string{"facebook"}}, facebook + "; Tổng 121/101"},
 		{"lọc kho", e.all, FunnelParams{WarehouseIDs: []uuid.UUID{w2}}, "manual 4000/4000; manual/none 4000/4000; Tổng 4000/4000"},
 	} {
 		rows, total, err := e.funnel(t, c.s, c.p)

@@ -305,7 +305,11 @@ func TestRevenue_Reversed(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
 	at := novAt(17, 9, 0, 0)
-	e.one(t, "DAO", 1, 100_000, 0, stepsAt(at, "new", "confirmed", "delivered", "confirmed"), received(novAt(17, 12, 0, 0), 1, 100_000))
+	e.seed.Order(reportseed.OrderSpec{
+		Items:   []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo", "DAO"), Qty: 1, Price: 100_000}},
+		History: stepsAt(at, "new", "confirmed", "delivered", "confirmed"), Returns: []reportseed.ReturnSpec{received(novAt(17, 12, 0, 0), 1, 100_000)},
+		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "returning", CreatedAt: at}},
+	})
 	e.one(t, "HOAN", 1, 100_000, 0, stepsAt(at, "new", "confirmed", "delivered", "confirmed", "returned"))
 	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET created_at = created_at - interval '30 days'")
 	e.wantRevenue(t, "đã đảo", e.all, byDay(t, "2026-11-17", "2026-11-17"),
@@ -316,6 +320,20 @@ func TestRevenue_Reversed(t *testing.T) {
 	e.wantRevenue(t, "đảo, còn phần đã giao", e.all, byDay(t, "2026-11-17", "2026-11-17"),
 		"2026-11-17: đặt 0, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0",
 		"total: đặt 0, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0")
+}
+
+// Đơn đang chuyển đã có phiếu khách trả: Đơn đặt vẫn tính đơn đó nên trừ phiếu; chưa giao nên các cột bán là 0.
+func TestRevenue_ReturnWhileShipping(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	at := novAt(17, 9, 0, 0)
+	e.seed.Order(reportseed.OrderSpec{
+		Items:   []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo", "CHUYEN"), Qty: 3, Price: 100_000}},
+		History: stepsAt(at, "new", "confirmed"), Returns: []reportseed.ReturnSpec{received(novAt(17, 12, 0, 0), 1, 100_000)},
+		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: "shipping", CreatedAt: at}},
+	})
+	const row = "đặt 200000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0"
+	e.wantRevenue(t, "đang chuyển", e.all, byDay(t, "2026-11-17", "2026-11-17"), "2026-11-17: "+row, "total: "+row)
 }
 
 // Giao tháng 11, bị đảo, giao lại tháng 12: chỉ ở tháng 12, đúng một lần, kể cả khi hai mốc giao cùng một giờ.
