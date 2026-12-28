@@ -56,12 +56,13 @@ function Loaded({ c, canManage, jobs, onEdit, onClose }: Props & { c: WebCampaig
   const qc = useQueryClient();
   const [seen, setSeen] = useState<WebCampaignPreview | null>(null);
   const [reason, setReason] = useState("");
+  const [now] = useState(Date.now);
   const look = useWriteAction(previewCampaign);
   const enable = useWriteAction(setCampaignState);
   const busy = look.pending || enable.pending || jobs.pending;
   const off = c.state !== "enabled";
   const current = seen?.revision === c.revision ? seen : null;
-  const block = enableBlock(c, seen, Date.now());
+  const block = enableBlock(c, seen, now);
   const error = enable.error ?? look.error;
 
   const preview = async () => {
@@ -129,12 +130,13 @@ function Loaded({ c, canManage, jobs, onEdit, onClose }: Props & { c: WebCampaig
                 Giá chưa đổi. Xem trước để biết sản phẩm nào đổi giá, rồi mới bật được.
               </p>
             ) : (
-              <Result p={current} />
+              <Counts p={current} />
             )}
             {current !== null && block === null && (
               <ReasonField placeholder="VD: Sale cuối tuần" disabled={busy} value={reason} onChange={setReason} />
             )}
-            {current !== null && block !== null && <Warn>{block}</Warn>}
+            {block !== null && (current !== null || Date.parse(c.endsAt) <= now) && <Warn>{block}</Warn>}
+            {current !== null && <Samples p={current} />}
           </section>
         )}
         {error !== null && (
@@ -200,7 +202,7 @@ function Facts({ c }: { c: WebCampaign }) {
   const banners = c.bannerPositions ?? [];
   return (
     <div className="flex flex-col gap-3">
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
         <Row label="Trạng thái">
           <CampaignBadge c={c} />
         </Row>
@@ -242,7 +244,7 @@ function Facts({ c }: { c: WebCampaign }) {
   );
 }
 
-function Result({ p }: { p: WebCampaignPreview }) {
+function Counts({ p }: { p: WebCampaignPreview }) {
   return (
     <>
       <p>
@@ -254,6 +256,13 @@ function Result({ p }: { p: WebCampaignPreview }) {
           {`${formatCount(p.overlapCount)} sản phẩm đang ở chiến dịch khác trùng giờ. Khách được giá thấp nhất, không cộng dồn.`}
         </Warn>
       )}
+    </>
+  );
+}
+
+function Samples({ p }: { p: WebCampaignPreview }) {
+  return (
+    <>
       {p.samples.length > 0 && (
         <ul className="divide-y rounded-lg border">
           {p.samples.map((s) => (

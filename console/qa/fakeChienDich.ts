@@ -180,7 +180,7 @@ function answer(method: string, url: URL, body: Obj): Reply | undefined {
   const q = url.searchParams;
   const start = Number(q.get("cursor") ?? "0");
   const limit = Number(q.get("limit") ?? "50");
-  const page = <T>(all: readonly T[]) =>
+  const page = (all: readonly unknown[]) =>
     ok({
       items: all.slice(start, start + limit),
       ...(start + limit < all.length ? { nextCursor: String(start + limit) } : {}),

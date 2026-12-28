@@ -51,9 +51,9 @@ export const targetsQuery = (kind: "product" | "category", q: string, limit: num
   queryFn: () => unwrap(listCampaignTargets({ query: { kind, limit, ...(q === "" ? {} : { q }) } })),
 });
 
-export const createCampaign = (body: WebCampaignInput, key: string) =>
+export const createCampaign = (key: string, body: WebCampaignInput) =>
   unwrap(createWebCampaign({ body, headers: once(key) }));
-export const saveCampaign = (r: { id: string; revision: number; campaign: WebCampaignInput }, key: string) =>
+export const saveCampaign = (key: string, r: { id: string; revision: number; campaign: WebCampaignInput }) =>
   unwrap(
     saveWebCampaign({
       path: { campaignId: r.id },
@@ -61,9 +61,9 @@ export const saveCampaign = (r: { id: string; revision: number; campaign: WebCam
       headers: once(key),
     }),
   );
-export const previewCampaign = (r: { id: string; revision: number }, key: string) =>
+export const previewCampaign = (key: string, r: { id: string; revision: number }) =>
   unwrap(previewWebCampaign({ path: { campaignId: r.id }, body: { revision: r.revision }, headers: once(key) }));
-export const setCampaignState = ({ id, ...body }: SetWebCampaignStateRequest & { id: string }, key: string) =>
+export const setCampaignState = (key: string, { id, ...body }: SetWebCampaignStateRequest & { id: string }) =>
   unwrap(setWebCampaignState({ path: { campaignId: id }, body, headers: once(key) }));
-export const deleteCampaign = ({ id, ...body }: DeleteWebCampaignRequest & { id: string }, key: string) =>
+export const deleteCampaign = (key: string, { id, ...body }: DeleteWebCampaignRequest & { id: string }) =>
   unwrap(deleteWebCampaign({ path: { campaignId: id }, body, headers: once(key) }));
