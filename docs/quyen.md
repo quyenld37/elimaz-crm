@@ -202,22 +202,22 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `fulfillment.pack` | theo đích: warehouse | M3 | owner, controller, cs_lead, cs, director | Đánh dấu đơn đã đóng gói |
 | `fulfillment.manual_status` | theo đích: warehouse | M3 | owner | Cập nhật tay trạng thái vận đơn (hãng tự giao, nhập mã tay) |
 | `fulfillment.correct` | none | M3 | owner | Sửa sai vận đơn (đảo "Thành công"), giao một phần, xử lý vận đơn "Cần xem" |
-| `fulfillment.callbacks.work` | none | M3 | owner | Làm danh sách gọi lại khách giao thất bại: ghi kết quả, nhận việc |
+| `fulfillment.callbacks.work` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Làm danh sách gọi lại khách giao thất bại: ghi kết quả, nhận việc |
 | `inventory.aged.read` | theo đích: warehouse | M3 | owner | Xem hàng giữ quá hạn của kho được giao |
 | `cash.cod.read` | none | M3 | owner, accounting, director | Xem tiền COD theo vận đơn, bảng kê, lệch đối soát, quá hạn, khoản phải hoàn |
 | `cash.statements.import` | none | M3 | owner | Nhập bảng kê COD của hãng |
 | `cash.statements.confirm` | none | M3 | owner | Chốt bảng kê COD (ghi tiền về sổ) |
 | `cash.adjust` | none | M3 | owner | Điều chỉnh sổ COD có xem trước và lý do |
-| `cash.payments.record` | none | M3 | owner | Ghi phiếu thu, cọc, chuyển khoản trên đơn |
+| `cash.payments.record` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Ghi phiếu thu, cọc, chuyển khoản trên đơn |
 | `cash.refunds.record` | none | M3 | owner, accounting | Ghi phiếu chi trả khoản hoàn tiền cho khách |
 | `cash.refunds.waive` | none | M3 | owner | Đóng khoản hoàn "không hoàn" kèm lý do (khách đồng ý mất cọc) |
 | `identity.service_keys.manage` | toàn shop | M5 | owner | Tạo, xem, thu hồi khóa dịch vụ của website (khóa hiện một lần) |
 | `order.web_intake.manage` | toàn shop | M5 | owner, director | Tạm dừng (kèm lý do), mở lại nhận đơn web; xem trạng thái cần quyền này hoặc `order.read` |
-| `order.requests.read` | none | M5 | owner | Xem yêu cầu về đơn của khách (hủy, đổi, trả, câu hỏi), ảnh kèm (link có hạn); nhận báo hiệu yêu cầu mới |
-| `order.requests.manage` | none | M5 | owner | Trả lời khách, ghi chú nội bộ, đổi trạng thái yêu cầu về đơn |
-| `promotion.birthday.manage` | toàn shop | M5 | owner | Cài đặt quà sinh nhật, Tạo mã ngay, đánh dấu Đã nhắn, xuất danh sách khách sinh nhật (xem dùng `promotion.read`) |
-| `promotion.flash.read` | none | M5 | owner | Xem đợt flash sale và món của đợt (Task 199) |
-| `promotion.flash.manage` | toàn shop | M5 | owner | Tạo, sửa đợt flash sale nháp; thêm, sửa, bỏ món (giá flash, số suất, giới hạn mỗi khách, phút giữ) (Task 199) |
+| `order.requests.read` | none | M5 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Xem yêu cầu về đơn của khách (hủy, đổi, trả, câu hỏi), ảnh kèm (link có hạn); nhận báo hiệu yêu cầu mới |
+| `order.requests.manage` | none | M5 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Trả lời khách, ghi chú nội bộ, đổi trạng thái yêu cầu về đơn |
+| `promotion.birthday.manage` | toàn shop | M5 | owner, controller, cs_lead | Cài đặt quà sinh nhật, Tạo mã ngay, đánh dấu Đã nhắn, xuất danh sách khách sinh nhật (xem dùng `promotion.read`) |
+| `promotion.flash.read` | none | M5 | owner, controller, cs_lead | Xem đợt flash sale và món của đợt (Task 199) |
+| `promotion.flash.manage` | toàn shop | M5 | owner, controller, cs_lead | Tạo, sửa đợt flash sale nháp; thêm, sửa, bỏ món (giá flash, số suất, giới hạn mỗi khách, phút giữ) (Task 199) |
 | `content.read` | toàn shop | M5 | owner, director | Xem banner trang chủ website, trạng thái hiện/ẩn, xem trước (Task 453) |
 | `content.manage` | toàn shop | M5 | owner, director | Sửa, sắp xếp, bật/tắt banner trang chủ website; tải ảnh banner dùng thêm `files.upload` (Task 453) |
 | `website.manage` | toàn shop | Website WS-1 | owner, director | Cài đặt của từng website (thông tin cửa hàng, liên hệ; WS-4). Có quyền này là xem được danh sách website |
@@ -238,7 +238,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `report.export` | toàn shop | M6 | owner | Xuất báo cáo bán hàng, tồn kho, danh sách sản phẩm ra Excel, tải tệp của mình (Task 225) |
 | `report.exports.manage` | toàn shop | M6 | owner | Xem, tải lần chạy và tệp xuất của mọi nhân viên, chỉ ở họ báo cáo mà người đó đọc được toàn shop: bán hàng cần `report.sales.read` toàn shop, tồn cần `report.inventory.read` toàn shop, khách cần `customer.export` (Task 225; review độc lập M6, Task 244) |
 | `customer.export` | toàn shop | M6 | owner | Xuất danh sách khách ra Excel (cột SĐT đủ số khi có `customer.phone.read`, không thì 4 số cuối; mỗi lần tạo, tải ghi nhật ký; tệp giữ 24 giờ) (Task 225) |
-| `catalog.launch.publish` | none | M7 | owner | Hiện hàng loạt sản phẩm nháp đủ điều kiện lên kệ, ẩn lại sản phẩm đang bán (đêm mở; Task 260, 261) |
+| `catalog.launch.publish` | none | M7 | owner, controller, reconciler, stock_keeper, stock_staff, director | Hiện hàng loạt sản phẩm nháp đủ điều kiện lên kệ, ẩn lại sản phẩm đang bán (đêm mở; Task 260, 261) |
 | `inventory.stocktake.opening` | theo đích: warehouse | M7 | owner | Tạo, đăng, kiểm lại phiên kiểm kho mở sổ của kho trống được giao (đếm thêm dùng `inventory.stocktake`; Task 260, 262) |
 | `inventory.legacy_return.create` | theo đích: warehouse | M7 | owner | Nhập hàng hoàn của đơn cũ (trước CRM) vào kho được giao bằng phiếu nhập có mã tham chiếu duy nhất, xem danh sách (Task 260, 264) |
 | `fulfillment.unmatched.read` | none | M7 | owner | Xem sự kiện hãng của vận đơn ngoài hệ thống (mã vận đơn, hãng, số lần; không dữ liệu khách; Task 260, 265) |

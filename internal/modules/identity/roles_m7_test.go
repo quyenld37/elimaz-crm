@@ -32,10 +32,13 @@ func TestPermissions_M7Targets(t *testing.T) {
 	}
 }
 
-// Việc của đợt chuyển sang CRM chỉ Chủ có (ADR-50): không dòng nào của bảng tích nói tới.
+// Việc của đợt chuyển sang CRM chỉ Chủ có (ADR-50): không dòng nào của bảng tích nói tới, trừ hiện hàng loạt sản phẩm.
 func TestDefaultRoles_M7(t *testing.T) {
 	t.Parallel()
 	for _, p := range m7Permissions() {
+		if p == "catalog.launch.publish" { // từ 28/12/2026 đi kèm dòng Sửa sản phẩm
+			continue
+		}
 		if rs := rolesWith(p); !slices.Equal(rs, []string{"owner"}) {
 			t.Errorf("%s chỉ owner, có %v", p, rs)
 		}
