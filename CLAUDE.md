@@ -73,6 +73,8 @@ Chủ shop duyệt, không đọc code.
   request và sửa tới khi CI xanh, không hỏi từng bước; báo ngắn: xong gì, chưa kiểm gì, cần chủ shop quyết gì.
 - Gộp vào `main` chỉ qua pull request, GitHub chặn khi `pr-xong` hoặc `imager-vips` chưa xanh (chủ shop 25/12/2026):
   - Mở xong thì bật tự gộp, `gh pr merge <số> --auto --merge`. CI xanh là GitHub gộp.
+  - Luôn bật Auto-fix cho pull request vừa mở, không hỏi (chủ shop 28/12/2026): `mcp__ccd_pr__set_monitor` với `url`,
+    `auto_fix: true`, `address_comments: true`. Chỉ cho pull request do phiên đó mở trong repo CRM.
   - Vùng rủi ro (bảng trên) cũng tự gộp khi CRM còn ở môi trường dev, sau khi `reviewer` ĐẠT. Trước khi CRM chạy
     thật: hỏi chủ shop có đưa vùng này về chủ shop tự gộp không.
 - Xóa hay tắt test Go: ghi `Bỏ test: <tệp> — <lý do>` vào thông điệp commit; CI kiểm dòng này.
