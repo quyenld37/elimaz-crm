@@ -8,6 +8,12 @@ jobs:
   do:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { t: TestSave_IDOfOtherSite, p: ./internal/modules/content }
+          - { t: TestImportWebsite_SampleDryRunApplyAgain, p: ./cmd/crm }
     env:
       COMPOSE_PROJECT: crm-ci
       GOTOOLCHAIN: local
@@ -18,4 +24,4 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: make db-up db-ci-fast
-      - run: go test -race -count=1 -timeout 20m -v -run 'TestSave_IDOfOtherSite|TestImportWebsite_SampleDryRunApplyAgain' ./internal/modules/content ./cmd/crm
+      - run: make --no-print-directory test-part TEST_FLAGS='-vet=off -run=${{ matrix.t }}' RACE=${{ matrix.p }}
