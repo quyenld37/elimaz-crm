@@ -86,6 +86,23 @@ Quyền nhân viên mới kiểm bằng test: màn hình `quyen.test.tsx` (9 tes
 
 Đã dọn: xóa `TEST-2712`, hai danh mục và màu thử.
 
+## Tab Website (việc 13), trên CRM thật 29/12
+
+Bản `d0878cac5`, sản phẩm thử `TEST-WEB2912`, thử bằng Chrome.
+
+| Ca | Kết quả |
+|---|---|
+| Thêm mới chọn Đang bán, thiếu ảnh và danh mục | Đạt: lưu ở Mới, liệt kê đúng hai thứ thiếu, bấm Chưa chọn danh mục nhảy tới đúng ô |
+| Bài viết: đoạn văn có `&`, `<b>`; tiêu đề; tải hai ảnh một lần | Đạt: chữ giữ nguyên, thành hai khối ảnh |
+| Kéo khối đổi thứ tự | Đạt; nhả chuột ngay khi vừa chạm khối thì trượt, đã sửa ở `ArticleEditor.tsx`, chưa lên máy chủ |
+| Hiện lên website | Đạt: sang Đang bán, database đúng thứ tự khối |
+| Chi tiết, tab Website; Xem trên website | Đạt: mở đúng trang sản phẩm |
+| Website hiện mô tả ngắn | Đạt |
+| Website hiện bài viết chi tiết | **Chưa:** CRM trả `articleHtml` đúng, trang sản phẩm của web chưa vẽ. Đã chuyển phiên web |
+| Ẩn sản phẩm đang trong giỏ khách (`EA27.020`), rồi hiện lại | Đạt: giỏ báo "Món này đã ngừng bán", không đặt được; hiện lại thì giỏ như cũ |
+
+Còn giữ `TEST-WEB2912` để phiên web thử bài viết.
+
 ## Chưa kiểm
 
 - Đăng nhập bằng vai trò khác chủ shop: cổng máy chủ chỉ vào bằng tài khoản chủ.
