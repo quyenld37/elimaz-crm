@@ -153,6 +153,9 @@ func TestTags_Update(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if n := len(e.bus.Signals()); n != 1 {
+		t.Fatalf("báo hiệu khi tạo nhãn = %d", n)
+	}
 	u := convtest.Load(t, e.s, chatManager)
 	update := func(id uuid.UUID, v int32) (conversation.Tag, error) {
 		var out conversation.Tag

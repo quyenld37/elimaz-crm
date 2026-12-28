@@ -1,5 +1,6 @@
 // Gửi hãng (SPX) một hay nhiều đơn: hỏi phí từng đơn theo khối lượng, tùy chọn đã nhập, sau đó
 // gửi lần lượt bằng đúng dòng báo phí đã hiện. Kết quả không chắc → "chưa rõ", không tự gửi lại (tránh trùng vận đơn).
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useState } from "react";
 import {
   createShipment,
@@ -12,11 +13,12 @@ import {
 } from "../../api";
 import { ApiError, errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction, type WriteResult } from "../../app/idempotency";
+import { settingsQuery } from "../../shared/refuseFee";
 import { toParams, type Params } from "../shipping/parcelRules";
 import { buildRows, isExpired, isPriced, quoteErrorText } from "../shipping/quoteRules";
 import { bulkReason } from "./listRules";
 import { sendAct } from "./orderActions";
-import { parcelForm, parcelOf, serviceProblem, sizeOf, type ParcelSize } from "./parcelDraft";
+import { parcelForm, parcelOf, serviceProblem, sizeOf, withRefuseFee, type ParcelSize } from "./parcelDraft";
 
 const POLL_MAX = 15;
 const POLL_MS = 1_000;
@@ -57,6 +59,7 @@ export function useShipSend(ids: readonly string[]) {
   const [prices, setPrices] = useState<ReadonlyMap<string, Price>>(new Map());
   const [results, setResults] = useState<ReadonlyMap<string, SendResult>>(new Map());
   const [sending, setSending] = useState(false);
+  const qc = useQueryClient();
   const act = useWriteAction(sendAct);
   const quote = useWriteAction((key, b: { id: string; params: Params & ParcelSize }) =>
     unwrap(requestShippingQuotes({ path: { id: b.id }, body: b.params, headers: { "Idempotency-Key": key } })),
@@ -67,7 +70,8 @@ export function useShipSend(ids: readonly string[]) {
   const priceOne = useEffectEvent(async (id: string, live: () => boolean): Promise<Price> => {
     try {
       const order = await unwrap(getOrder({ path: { id } }));
-      const parcel = parcelOf(order);
+      const raw = parcelOf(order);
+      const parcel = withRefuseFee(raw, raw.feeOnRefuse === null ? (await qc.query(settingsQuery)).feeOnRefuse : 0);
       const params = toParams(parcelForm(order, parcel));
       const size = sizeOf(parcel);
       if (params === null || size === null)

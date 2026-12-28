@@ -247,6 +247,18 @@ func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID u
 	return b, nil
 }
 
+// HasCustomerReturn cho biết đơn orderID có phiếu khách trả hay phiếu đổi chưa hủy (kho nhận rồi hay chưa). Bên gọi đang giữ khóa
+// đơn (LockSnapshot): phiếu của đơn chỉ đổi khi giữ khóa đó.
+func HasCustomerReturn(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (bool, error) {
+	lines, err := store.New(tx).ReturnedLinesOfOrder(ctx, orderID)
+	if err != nil {
+		return false, fmt.Errorf("đọc phiếu trả của đơn: %w", err)
+	}
+	return slices.ContainsFunc(lines, func(l store.ReturnedLinesOfOrderRow) bool {
+		return l.Kind == ReturnCustomer || l.Kind == ReturnExchange
+	}), nil
+}
+
 // newReturnCode sinh mã (uuid v7) và mã TH… (sequence của M2) cho phiếu mới.
 func newReturnCode(ctx context.Context, tx pgx.Tx) (uuid.UUID, string, error) {
 	id, err := uuid.NewV7()

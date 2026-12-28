@@ -26,11 +26,13 @@ type quoteCarrier struct {
 	err       error
 	hang      time.Duration
 	locations bool
-	calls     atomic.Int32
-	mu        sync.Mutex
-	deadline  time.Time // hạn của ctx ở lần gọi gần nhất (zero: không có hạn)
-	calledAt  time.Time // lúc lần gọi gần nhất bắt đầu
-	cut       bool      // lần treo gần nhất kết thúc vì ctx hết hạn
+	// noFeeOnRefuse: hãng không có tùy chọn thu phí khi khách từ chối.
+	noFeeOnRefuse bool
+	calls         atomic.Int32
+	mu            sync.Mutex
+	deadline      time.Time // hạn của ctx ở lần gọi gần nhất (zero: không có hạn)
+	calledAt      time.Time // lúc lần gọi gần nhất bắt đầu
+	cut           bool      // lần treo gần nhất kết thúc vì ctx hết hạn
 }
 
 // lastCall trả hạn của ctx, lúc gọi và việc lần treo có bị ctx cắt không, của lần gọi gần nhất.
@@ -43,7 +45,7 @@ func (q *quoteCarrier) lastCall() (deadline, calledAt time.Time, cut bool) {
 func (q *quoteCarrier) Key() string { return q.key }
 
 func (q *quoteCarrier) Capabilities() fulfillment.Capabilities {
-	return fulfillment.Capabilities{Quote: true, Locations: q.locations}
+	return fulfillment.Capabilities{Quote: true, Locations: q.locations, FeeOnRefuse: !q.noFeeOnRefuse}
 }
 
 func (q *quoteCarrier) Quote(ctx context.Context, _ fulfillment.Account, _ fulfillment.QuoteInput) ([]fulfillment.QuoteResult, error) {

@@ -53,6 +53,7 @@ func (h *handler) UpdateFulfillmentSettings(ctx context.Context, req *gen.Update
 			if err != nil {
 				return nil, err //nolint:wrapcheck // fulfillment đã bọc
 			}
+			next.FeeOnRefuse = int64(req.FeeOnRefuse.Or(gen.Money(before.FeeOnRefuse))) // vắng: giữ số đang lưu
 			version, err := fulfillment.SaveSettings(ctx, tx, next, req.Version, fulfillment.Actor{TenantID: u.TenantID, UserID: u.UserID})
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của fulfillment
@@ -98,6 +99,7 @@ func fulfillmentSettingsOut(s fulfillment.Settings, version int64) *gen.Fulfillm
 		AgedDays: gen.AgedDaysSettings{
 			Held: int32(s.AgedDays.Held), InTransit: int32(s.AgedDays.InTransit), //nolint:gosec // như trên
 		},
-		Version: version,
+		FeeOnRefuse: gen.Money(s.FeeOnRefuse),
+		Version:     version,
 	}
 }

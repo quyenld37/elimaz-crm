@@ -7101,6 +7101,10 @@ export type FulfillmentSettings = {
     codOverdueDays: number;
     agedDays: AgedDaysSettings;
     /**
+     * Phí thu khi khách từ chối nhận, áp cho mọi đơn; 0 = chọn theo từng đơn
+     */
+    feeOnRefuse: Money;
+    /**
      * 0 khi shop chưa lưu cài đặt nào (đang dùng mặc định)
      */
     version: number;
@@ -7122,6 +7126,10 @@ export type UpdateFulfillmentSettingsRequest = {
     returnRisk: ReturnRiskSettings;
     codOverdueDays: number;
     agedDays: AgedDaysSettings;
+    /**
+     * 0 hoặc 5.000–100.000 (ngoài khoảng → 422); vắng = giữ số đang lưu
+     */
+    feeOnRefuse?: Money;
     /**
      * Version đang lưu (0 khi shop chưa lưu lần nào); âm → 400
      */

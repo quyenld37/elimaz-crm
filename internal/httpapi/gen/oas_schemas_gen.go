@@ -29674,6 +29674,8 @@ type FulfillmentSettings struct {
 	ReturnRisk                ReturnRiskSettings             `json:"returnRisk"`
 	CodOverdueDays            int32                          `json:"codOverdueDays"`
 	AgedDays                  AgedDaysSettings               `json:"agedDays"`
+	// Phí thu khi khách từ chối nhận, áp cho mọi đơn; 0 = chọn theo từng đơn.
+	FeeOnRefuse Money `json:"feeOnRefuse"`
 	// 0 khi shop chưa lưu cài đặt nào (đang dùng mặc định).
 	Version int64 `json:"version"`
 }
@@ -29716,6 +29718,11 @@ func (s *FulfillmentSettings) GetCodOverdueDays() int32 {
 // GetAgedDays returns the value of AgedDays.
 func (s *FulfillmentSettings) GetAgedDays() AgedDaysSettings {
 	return s.AgedDays
+}
+
+// GetFeeOnRefuse returns the value of FeeOnRefuse.
+func (s *FulfillmentSettings) GetFeeOnRefuse() Money {
+	return s.FeeOnRefuse
 }
 
 // GetVersion returns the value of Version.
@@ -29761,6 +29768,11 @@ func (s *FulfillmentSettings) SetCodOverdueDays(val int32) {
 // SetAgedDays sets the value of AgedDays.
 func (s *FulfillmentSettings) SetAgedDays(val AgedDaysSettings) {
 	s.AgedDays = val
+}
+
+// SetFeeOnRefuse sets the value of FeeOnRefuse.
+func (s *FulfillmentSettings) SetFeeOnRefuse(val Money) {
+	s.FeeOnRefuse = val
 }
 
 // SetVersion sets the value of Version.
@@ -76622,6 +76634,8 @@ type UpdateFulfillmentSettingsRequest struct {
 	ReturnRisk                ReturnRiskSettings                          `json:"returnRisk"`
 	CodOverdueDays            int32                                       `json:"codOverdueDays"`
 	AgedDays                  AgedDaysSettings                            `json:"agedDays"`
+	// 0 hoặc 5.000–100.000 (ngoài khoảng → 422); vắng = giữ số đang lưu.
+	FeeOnRefuse OptMoney `json:"feeOnRefuse"`
 	// Version đang lưu (0 khi shop chưa lưu lần nào); âm → 400.
 	Version int64 `json:"version"`
 }
@@ -76664,6 +76678,11 @@ func (s *UpdateFulfillmentSettingsRequest) GetCodOverdueDays() int32 {
 // GetAgedDays returns the value of AgedDays.
 func (s *UpdateFulfillmentSettingsRequest) GetAgedDays() AgedDaysSettings {
 	return s.AgedDays
+}
+
+// GetFeeOnRefuse returns the value of FeeOnRefuse.
+func (s *UpdateFulfillmentSettingsRequest) GetFeeOnRefuse() OptMoney {
+	return s.FeeOnRefuse
 }
 
 // GetVersion returns the value of Version.
@@ -76709,6 +76728,11 @@ func (s *UpdateFulfillmentSettingsRequest) SetCodOverdueDays(val int32) {
 // SetAgedDays sets the value of AgedDays.
 func (s *UpdateFulfillmentSettingsRequest) SetAgedDays(val AgedDaysSettings) {
 	s.AgedDays = val
+}
+
+// SetFeeOnRefuse sets the value of FeeOnRefuse.
+func (s *UpdateFulfillmentSettingsRequest) SetFeeOnRefuse(val OptMoney) {
+	s.FeeOnRefuse = val
 }
 
 // SetVersion sets the value of Version.
