@@ -1,6 +1,6 @@
 // Đơn mẫu cho bản xem trước ở màn Mẫu in: khách, mã vận đơn đều là giả.
 import { renderSVG } from "uqr";
-import { localPhone, type ShopProfile } from "../shopProfile";
+import { senderOf, type ShopProfile } from "../shopProfile";
 import { barcodeSvg } from "./code128";
 import { DEFAULT_SHOP_NAME } from "./printData";
 import type { PrintKey, Values } from "./printTemplates";
@@ -13,10 +13,11 @@ const ITEMS = [
 
 export function sampleValues(kind: PrintKey, shop: ShopProfile | undefined): Values {
   const name = shop?.name.trim() ?? "";
+  const from = senderOf(shop);
   const common = {
     tenShop: name === "" ? DEFAULT_SHOP_NAME : name,
-    sdtShop: localPhone(shop?.phone ?? "") || "0900 000 000",
-    diaChiShop: (shop?.address ?? "") || "Số 1 đường Thử, phường Mẫu, Hà Nội",
+    sdtShop: from.phone || "0900 000 000",
+    diaChiShop: from.address || "Số 1 đường Thử, phường Mẫu, Hà Nội",
     tenKhach: "Nguyễn Thị Khách Thử",
     sdt: "0900 000 001",
     maDon: "DH000123",

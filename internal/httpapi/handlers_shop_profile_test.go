@@ -3,9 +3,11 @@ package httpapi
 import (
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
 	"elimaz.com.vn/crm/internal/testkit"
@@ -106,5 +108,42 @@ func TestShopProfile_BusinessNeedsPermission(t *testing.T) {
 	}
 	if other["name"] != "Shop thử" || other["phone"] != "+84900000000" || other["address"] != "Số 1 đường Thử" || other["version"] != float64(1) {
 		t.Errorf("thiếu quyền vẫn thấy tên, SĐT, địa chỉ: %v", other)
+	}
+}
+
+// Phiếu in lấy SĐT, địa chỉ theo kho: ai đăng nhập cũng đọc được địa chỉ kho viết đủ tên xã, tỉnh (kể cả kho không có
+// quyền xem kho); kho đang dùng đứng trước, kho chưa nhập không có, không lẫn kho của tenant khác.
+func TestShopProfile_Senders(t *testing.T) {
+	t.Parallel()
+	e := newShopEnv(t)
+	e.staff.SeedAdminUnits(t)
+	add := func(tenant uuid.UUID, code, status, address string) {
+		e.staff.Exec(t, tenant, func(tx pgx.Tx) error {
+			_, err := tx.Exec(t.Context(), `WITH s AS (INSERT INTO catalog.sellers (tenant_id, code, name, kind)
+					VALUES ($1, 'S-' || $2::text, 'Người bán', 'own') RETURNING id)
+				INSERT INTO inventory.warehouses
+				(tenant_id, operated_by_seller_id, code, name, status, pickup_address, pickup_phone)
+				SELECT $1, id, $2::text, $2::text, $3, $4, '+84900000001' FROM s`, tenant, code, status, address)
+			return err //nolint:wrapcheck // test
+		})
+	}
+	const full = `{"name":"Kho","line":"Số 1 đường Thử","province_code":"T01","ward_code":"T01001"}`
+	add(e.tenant, "A-CU", "closed", full)
+	add(e.tenant, "B-DUNG", "active", `{"name":"Kho","line":"Số 2 đường Thử","province_code":"T01","ward_code":"T01001"}`)
+	add(e.tenant, "C-TRONG", "active", `{}`)
+	add(e.staff.Tenant(t, "B"), "KHAC", "active", full)
+	get := mustOK(t, "đọc", serveAs(e.srv, e.keys, http.MethodGet, shopPath, shopOther, "", ""), http.StatusOK)
+	senders, _ := get["senders"].([]any)
+	var got []string
+	for _, s := range senders {
+		m, _ := s.(map[string]any)
+		got = append(got, fmt.Sprint(m["address"], "|", m["phone"]))
+	}
+	want := []string{
+		"Số 2 đường Thử, Phường Bến Thử, Thành phố Thử Một|+84900000001",
+		"Số 1 đường Thử, Phường Bến Thử, Thành phố Thử Một|+84900000001",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("kho để in: %q, mong %q", got, want)
 	}
 }

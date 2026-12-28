@@ -23197,7 +23197,20 @@ components:
         address: {type: string}
         business:
           $ref: "#/components/schemas/ShopBusinessProfile"
+        senders:
+          type: array
+          description: 'Kho đã có địa chỉ lấy hàng, kho đang dùng đứng trước. Phiếu lấy SĐT, địa chỉ ở đây khi phone, address của shop để trống.'
+          items:
+            $ref: "#/components/schemas/ShopSender"
         version: {type: integer, format: int64}
+    ShopSender:
+      type: object
+      required: [warehouseId, phone, address]
+      description: SĐT, địa chỉ lấy hàng của một kho, viết đủ để in lên phiếu.
+      properties:
+        warehouseId: {type: string, format: uuid}
+        phone: {type: string}
+        address: {type: string}
     PutShopProfileRequest:
       type: object
       additionalProperties: false

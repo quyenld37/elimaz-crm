@@ -3692,6 +3692,7 @@ export type {
   ShippingQuoteRequestAccepted,
   ShopBusinessProfile,
   ShopProfile,
+  ShopSender,
   SignedMoney,
   SignedUrl,
   SoftDeleteRequest,

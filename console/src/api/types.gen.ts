@@ -5340,7 +5340,20 @@ export type ShopProfile = {
     phone: string;
     address: string;
     business?: ShopBusinessProfile;
+    /**
+     * Kho đã có địa chỉ lấy hàng, kho đang dùng đứng trước. Phiếu lấy SĐT, địa chỉ ở đây khi phone, address của shop để trống.
+     */
+    senders?: Array<ShopSender>;
     version: number;
+};
+
+/**
+ * SĐT, địa chỉ lấy hàng của một kho, viết đủ để in lên phiếu.
+ */
+export type ShopSender = {
+    warehouseId: string;
+    phone: string;
+    address: string;
 };
 
 export type PutShopProfileRequest = {

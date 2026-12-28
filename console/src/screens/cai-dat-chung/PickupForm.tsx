@@ -31,7 +31,7 @@ import {
   useLeaveBlock,
   useLeaveGuard,
 } from "../../shared/khung";
-import { localPhone, useShopProfile } from "../../shared/shopProfile";
+import { localPhone, shopProfileKey, useShopProfile } from "../../shared/shopProfile";
 import { MAX, pickupBody, validatePickup, type PickupValues } from "./shopRules";
 import { TextField } from "./TextField";
 import { TEXT_CONFLICT_LOADED, TypedBefore, useDraft, type Reload } from "./useDraft";
@@ -164,6 +164,8 @@ function Fields({
     const r = await save.run(pickupBody(v, form.version));
     if (r.ok) {
       qc.setQueryData(queryKey("inventory.pickup", warehouse.id), r.data);
+      // Phiếu in lấy SĐT, địa chỉ của kho qua thông tin shop.
+      void qc.invalidateQueries({ queryKey: shopProfileKey });
       form.saved();
       onDirty(false);
       setTried(false);
