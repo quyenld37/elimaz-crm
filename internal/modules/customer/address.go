@@ -95,6 +95,33 @@ func (w Writer) AddAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID,
 	return row.ID, nil
 }
 
+// SaveFirstAddress thêm địa chỉ giao của một đơn làm địa chỉ mặc định của hồ sơ customerID khi cả nhóm hồ sơ chưa có địa
+// chỉ nào; đã có thì không làm gì. SĐT người nhận không chuẩn hóa được thì bỏ qua: đơn nhận số đó, hồ sơ khách thì không.
+// Bên gọi đang giữ khóa hồ sơ và gốc (FindOrCreateForOrder), nên hai đơn cùng lúc không lưu hai lần.
+func (w Writer) SaveFirstAddress(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, in AddressInput, a Actor, now time.Time,
+) error {
+	if _, err := NormalizePhone(in.Phone); err != nil {
+		return nil //nolint:nilerr // số lạ không chặn đơn
+	}
+	root, err := RootOf(ctx, tx, customerID)
+	if err != nil {
+		return err
+	}
+	members, err := GroupMembers(ctx, tx, root)
+	if err != nil {
+		return err
+	}
+	rows, err := store.New(tx).ListGroupAddresses(ctx, members)
+	if err != nil {
+		return fmt.Errorf("đọc địa chỉ của khách: %w", err)
+	}
+	if len(rows) > 0 {
+		return nil
+	}
+	_, err = w.AddAddress(ctx, tx, customerID, in, true, a, now)
+	return err
+}
+
 // UpdateAddress sửa địa chỉ addressID của nhóm customerID khi version còn khớp (ErrVersionConflict); địa chỉ không
 // có, đã xóa hay thuộc nhóm khác → ErrNotFound. Khóa dòng hồ sơ giữ địa chỉ rồi mới khóa địa chỉ (ADR-46).
 // IsDefault = true → địa chỉ khác của hồ sơ hết mặc định.

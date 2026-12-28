@@ -66,10 +66,7 @@ func TestOrderAPI_OldAddress(t *testing.T) {
 		t.Errorf("danh sách đơn: %q", a)
 	}
 
-	e.staff.ExecSQL(t, e.shop.Tenant, `INSERT INTO customer.customer_addresses
-		(tenant_id, customer_id, recipient_name, phone, province_code, ward_code, old_ward_code, street, is_default)
-		SELECT tenant_id, id, 'Chị Lan', '0901000002', '01', '00160', '00166', '8 Trần Đăng Ninh', true
-		FROM customer.customers WHERE id = $1`, fmt.Sprint(o["customerId"]))
+	// Đơn trên đã lưu địa chỉ, kèm xã cũ, vào hồ sơ khách.
 	bare := e.mustCreate("old2", `{"customerId":"`+fmt.Sprint(o["customerId"])+`","intent":"new","items":[`+m2Line(v, 1, 0)+`],"shippingFee":0}`)
 	got = mustOK(t, "getOrder", e.get(confirmSale, "/api/v1/orders/"+fmt.Sprint(bare["id"])), http.StatusOK)
 	if a := oldAreaOf(got["suggestedAddress"]); a != dichVong {
