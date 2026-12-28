@@ -14,10 +14,8 @@ func TestOrderAPI_SuggestedAddress(t *testing.T) {
 	v := e.variant(e.shop.Seller, 250000, 9)
 	first := e.mustCreate("s0", m2Body("new", fullAddr, 0, m2Line(v, 1, 0)))
 	cust := fmt.Sprint(first["customerId"])
-	e.staff.ExecSQL(t, e.shop.Tenant, `INSERT INTO customer.customer_addresses
-		(tenant_id, customer_id, recipient_name, phone, province_code, ward_code, street, is_default)
-		SELECT tenant_id, id, 'Chị Lan', '0901000002', 'T01', 'T01001', '8 Hai Bà Trưng', true
-		FROM customer.customers WHERE id = $1`, cust)
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE customer.customer_addresses
+		SET phone = '0901000002', street = '8 Hai Bà Trưng' WHERE customer_id = $1`, cust)
 	o := e.mustCreate("s1", `{"customerId":"`+cust+`","intent":"new","items":[`+m2Line(v, 1, 0)+`],"shippingFee":0}`)
 	path := "/api/v1/orders/" + fmt.Sprint(o["id"])
 	for i := range 2 {

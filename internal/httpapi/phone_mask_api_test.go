@@ -422,6 +422,8 @@ func TestCreateOrder_PhoneFromCustomer(t *testing.T) {
 		if r := create(); r.status != http.StatusCreated || e.shipPhone(r.id) != step.want {
 			t.Errorf("%s: %+v", step.name, r)
 		}
+		// Đơn đầu tiên lưu địa chỉ của nó vào hồ sơ: bỏ đi để chỉ còn địa chỉ của từng bước.
+		e.staff.ExecSQL(t, e.shop.Tenant, `DELETE FROM customer.customer_addresses WHERE customer_id = $1 AND phone = '+84912000333'`, cust)
 	}
 	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE customer.customer_addresses SET is_default = false WHERE customer_id = $1`, cust)
 	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE customer.customer_addresses SET created_at = now() + interval '1 minute'

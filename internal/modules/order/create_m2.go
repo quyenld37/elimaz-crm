@@ -393,7 +393,7 @@ func (p *prepared) resolveDefaults(ctx context.Context, tx pgx.Tx) error {
 }
 
 // customerInput là đầu vào tìm-hoặc-tạo khách: SĐT khách vắng mà nhân viên đánh dấu SĐT người nhận là của khách thì
-// dùng SĐT người nhận (DH12: không đánh dấu thì SĐT người nhận không chạm hồ sơ khách).
+// dùng SĐT người nhận (DH12: không đánh dấu thì SĐT người nhận không thành số của khách).
 func (p prepared) customerInput() customer.OrderCustomerInput {
 	c := p.in.Customer
 	if c.Phone == "" && c.PhoneIsCustomers && p.addr != nil {
