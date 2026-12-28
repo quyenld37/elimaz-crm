@@ -29,7 +29,7 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | Màu, Size | Tạo sẵn thuộc tính Màu sắc, Kích thước: thiếu hai mục này thì máy chủ thật không thêm được sản phẩm | Opus | ✅ Đã pass | 27/12 | Pull request 163: reviewer ĐẠT tại `d03b4507`, CI xanh đủ 8 phần test; đã gộp; lên máy chủ 27/12, bản `df93b03e` |
 | Nghiệm thu | Thêm, sửa, xóa, khôi phục `[TEST]` trên máy chủ thật | Opus | ✅ Đã pass phần đã thử | 27/12 | `docs/plan/bang-chung/san-pham/README.md`: đạt, kể cả tải ảnh, tồn đầu, mất mạng; tìm ra hai lỗi ở form, đã sửa, thử lại trên CRM thật đạt 28/12; đối chiếu nốt với plan 28/12: đạt; một lỗi lưu sản phẩm con cùng ảnh đã sửa (PR 224), thử lại trên CRM thật đạt; còn chưa thử đăng nhập vai trò nhân viên, điện thoại thật |
 | SP-6 | Điều kiện hiện lên website | Opus | ⬜ Chưa |  |  |
-| Màn 13 | Tab Website của sản phẩm | Sonnet | ⬜ Chưa |  |  |
+| Màn 13 | Tab Website của sản phẩm | Opus | 🔵 Đã dựng, nối API, chờ chủ shop chốt màn | 28/12 | Điều phối tự xem 1512, 375 bằng dữ liệu giả: bài 10 ảnh, khối trống, thiếu ảnh, hiện, ẩn, người khác vừa sửa. Chưa thử trên CRM thật |
 
 ## Kho hàng
 

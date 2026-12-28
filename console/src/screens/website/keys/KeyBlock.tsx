@@ -23,7 +23,7 @@ import {
   formatDateTime,
   isConflict,
 } from "../../../shared/khung";
-import { websitesKey } from "../useWebsites";
+import { websitesKey } from "../../../shared/websites";
 import type { BlockProps } from "../WebsiteShell";
 import { NewKeyDialog } from "./NewKeyDialog";
 import { permNames, prefixText, sortKeys, usedRecently } from "./serviceKeyRules";
