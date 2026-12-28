@@ -1,6 +1,6 @@
 // Địa chỉ khách trên phiếu in lấy tên xã, tỉnh của getOrder, không in mã.
 import { expect, it } from "vitest";
-import type { Order } from "../../api";
+import type { Order, Shipment } from "../../api";
 import { orderValues } from "./printData";
 
 const order: Order = {
@@ -45,4 +45,20 @@ it("SĐT, địa chỉ người gửi: ô shop để trống thì lấy kho củ
   // Kho của đơn chưa nhập địa chỉ: để trống, không lấy nhầm kho khác.
   expect(from({}, "w3")).toEqual(["", ""]);
   expect(from({})).toEqual(["0900 000 001", "Kho 1"]);
+});
+
+it("chỉ vận đơn của hãng tự giao mới đánh dấu shop tự giao", () => {
+  const ship: Shipment = {
+    id: "s1",
+    orderId: "o1",
+    code: "E1",
+    carrierKey: "self",
+    carrierAccountId: "a1",
+    status: "shipping",
+    codAmount: 0,
+    createdAt: "2026-12-27T00:00:00Z",
+  };
+  expect(orderValues(order, ship, shop).tuGiao).toBe("1");
+  expect(orderValues(order, { ...ship, carrierKey: "spx" }, shop).tuGiao).toBe("");
+  expect(orderValues(order, undefined, shop).tuGiao).toBe("");
 });
