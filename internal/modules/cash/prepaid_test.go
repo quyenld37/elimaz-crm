@@ -237,17 +237,23 @@ func TestSetPrepaid_AfterRefund(t *testing.T) {
 				t.Errorf("hoàn hết, mở lại, còn %+v", p)
 			}
 			for i := range 2 {
-				ch, err := e.setPrepaid(o.ID, c.want.Deposit, c.want.BankTransfer)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if ch.Changed() != (i == 0) || e.prepaid(o.ID) != c.want {
-					t.Errorf("lần %d: đổi %+v, đọc lại %+v", i, ch, e.prepaid(o.ID))
-				}
-				if sum := c.want.Deposit + c.want.BankTransfer; e.money(o.ID).cod != 630000-sum {
-					t.Errorf("lần %d: thu hộ %d", i, e.money(o.ID).cod)
-				}
+				checkSetPrepaid(t, e, o.ID, c.want, i == 0)
 			}
 		})
+	}
+}
+
+// checkSetPrepaid đặt tiền trả trước của đơn 630.000 về want rồi đọc lại; changed: lần này phải ghi phiếu.
+func checkSetPrepaid(t *testing.T, e *payEnv, orderID uuid.UUID, want cash.Prepaid, changed bool) {
+	t.Helper()
+	ch, err := e.setPrepaid(orderID, want.Deposit, want.BankTransfer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ch.Changed() != changed || e.prepaid(orderID) != want {
+		t.Errorf("đổi %+v (mong ghi phiếu: %t), đọc lại %+v", ch, changed, e.prepaid(orderID))
+	}
+	if cod := e.money(orderID).cod; cod != 630000-want.Deposit-want.BankTransfer {
+		t.Errorf("thu hộ %d", cod)
 	}
 }

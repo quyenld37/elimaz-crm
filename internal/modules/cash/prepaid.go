@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -16,7 +17,7 @@ import (
 // Tiền đặt cọc, chuyển khoản lưu cùng form đơn (PR 15 Đơn hàng, chủ shop duyệt 28/12/2026): bên gọi gửi tổng mong muốn,
 // module ghi phiếu chênh lệch vào sổ chỉ ghi thêm.
 
-// ErrPrepaidExceedsTotal: tiền khách trả trước (kể cả sau khi sửa đơn rẻ đi) lớn hơn tổng đơn.
+// ErrPrepaidExceedsTotal là lỗi tiền khách trả trước (kể cả sau khi sửa đơn rẻ đi) lớn hơn tổng đơn.
 var ErrPrepaidExceedsTotal = errors.New("cash: tiền trả trước vượt tổng đơn")
 
 // Prepaid là tổng tiền đặt cọc, tổng tiền chuyển khoản của một đơn (đồng, không âm).
@@ -25,7 +26,7 @@ type Prepaid struct{ Deposit, BankTransfer int64 }
 // PrepaidChange là tiền trả trước lúc trước và sau một lần SetPrepaid; hai số bằng nhau là không đổi gì.
 type PrepaidChange struct{ Before, After Prepaid }
 
-// Changed: lần đặt này có ghi phiếu.
+// Changed báo lần đặt này có ghi phiếu.
 func (c PrepaidChange) Changed() bool { return c.Before != c.After }
 
 // add cộng một phiếu vào tiền đang có. Chi hoàn trừ vào chuyển khoản trước rồi tới cọc đang có lúc đó, phần dư là hoàn tiền
@@ -87,8 +88,7 @@ func (s *Service) SetPrepaid(ctx context.Context, tx pgx.Tx, tenantID, orderID u
 	case !open:
 		return PrepaidChange{}, fmt.Errorf("%w: đơn %s", ErrPaymentNotAllowed, snap.Status)
 	}
-	q := store.New(tx)
-	sums, err := q.OrderTotals(ctx, orderID)
+	sums, err := store.New(tx).OrderTotals(ctx, orderID)
 	if err != nil {
 		return PrepaidChange{}, fmt.Errorf("đọc tổng phiếu của đơn: %w", err)
 	}
@@ -101,10 +101,24 @@ func (s *Service) SetPrepaid(ctx context.Context, tx pgx.Tx, tenantID, orderID u
 		return c, nil
 	}
 	now := s.d.Now().UTC()
+	if err := s.writePrepaid(ctx, tx, tenantID, orderID, c, a, now); err != nil {
+		return PrepaidChange{}, err
+	}
+	return c, s.applyTotals(ctx, tx, tenantID, snap, max(sums.Paid+delta, 0), a, now)
+}
+
+// writePrepaid ghi phiếu chênh lệch của c: tăng là phiếu thu kèm payment.received, giảm là phiếu sửa âm cùng phương thức.
+func (s *Service) writePrepaid(
+	ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, c PrepaidChange, a Actor, now time.Time,
+) error {
+	q := store.New(tx)
 	for _, m := range []struct {
 		method string
 		amount int64
-	}{{MethodDeposit, want.Deposit - cur.Deposit}, {MethodBankTransfer, want.BankTransfer - cur.BankTransfer}} {
+	}{
+		{MethodDeposit, c.After.Deposit - c.Before.Deposit},
+		{MethodBankTransfer, c.After.BankTransfer - c.Before.BankTransfer},
+	} {
 		if m.amount == 0 {
 			continue
 		}
@@ -112,16 +126,16 @@ func (s *Service) SetPrepaid(ctx context.Context, tx pgx.Tx, tenantID, orderID u
 			OrderID: orderID, Method: m.method, Amount: m.amount, ReceivedAt: now, ActorID: a.ID, IsCorrection: m.amount < 0,
 		})
 		if err != nil {
-			return PrepaidChange{}, fmt.Errorf("ghi phiếu trả trước: %w", err)
+			return fmt.Errorf("ghi phiếu trả trước: %w", err)
 		}
 		if m.amount < 0 {
 			continue
 		}
 		if err := s.emitReceived(ctx, tx, tenantID, p); err != nil {
-			return PrepaidChange{}, err
+			return err
 		}
 	}
-	return c, s.applyTotals(ctx, tx, tenantID, snap, max(sums.Paid+delta, 0), a, now)
+	return nil
 }
 
 // emitReceived phát payment.received của phiếu thu p.

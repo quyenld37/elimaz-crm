@@ -82,20 +82,7 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 	var refused error
 	err = WriteTx(ctx, h.d, u.TenantID, func(tx pgx.Tx) (int, any, bool, error) {
 		out, replayed, refused = nil, false, nil // fn có thể chạy lại (ADR-46): gán lại mỗi lần
-		var res order.CreateResult
-		run := in // kho đích, bối cảnh hội thoại tính lại mỗi lần chạy
-		err := orderConversationAt(ctx, tx, u, req.ConversationId, &run)
-		var wh uuid.UUID
-		if err == nil {
-			wh, err = orderWarehouseAt(ctx, tx, u, in.WarehouseID)
-		}
-		if err == nil {
-			run.WarehouseID = wh
-			res, err = createOrder(ctx, tx, w, run, src, u, h.now().UTC())
-		}
-		if err == nil && !res.Replayed { // gửi lại cùng khóa: tiền đã ghi ở lần đầu
-			res.Order, err = h.setOrderPrepaid(ctx, tx, u, res.Order, req.Prepaid, "")
-		}
+		res, err := h.createPaidOrder(ctx, tx, w, u, req, in, src)
 		switch {
 		case isOrderRefusal(err):
 			refused = err
@@ -128,6 +115,28 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 		return (*gen.CreateOrderOK)(out), nil
 	}
 	return (*gen.CreateOrderCreated)(out), nil
+}
+
+// createPaidOrder tạo đơn rồi ghi tiền trả trước của req trong tx. in nhận theo giá trị: kho đích, bối cảnh hội thoại tính
+// lại mỗi lần chạy. Gửi lại cùng khóa thì không ghi tiền nữa: tiền đã ghi ở lần đầu.
+func (h *handler) createPaidOrder(
+	ctx context.Context, tx pgx.Tx, w order.Writer, u identity.AuthUser, req *gen.CreateOrderRequest, in order.CreateInput,
+	src order.PhoneSource,
+) (order.CreateResult, error) {
+	if err := orderConversationAt(ctx, tx, u, req.ConversationId, &in); err != nil {
+		return order.CreateResult{}, err
+	}
+	wh, err := orderWarehouseAt(ctx, tx, u, in.WarehouseID)
+	if err != nil {
+		return order.CreateResult{}, err
+	}
+	in.WarehouseID = wh
+	res, err := createOrder(ctx, tx, w, in, src, u, h.now().UTC())
+	if err != nil || res.Replayed {
+		return res, err
+	}
+	res.Order, err = h.setOrderPrepaid(ctx, tx, u, res.Order, req.Prepaid, "")
+	return res, err
 }
 
 // createOrderAllowed kiểm phần quyền của lần tạo đơn mà route không kiểm: sao chép đơn cần order.copy, giảm tay (dòng

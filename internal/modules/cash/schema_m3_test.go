@@ -172,7 +172,7 @@ func TestSchemaM3Cash_Constraints(t *testing.T) {
 		}
 	}
 	for v, n := range map[string]int64{
-		"cash.payments_v": 2, "cash.refund_obligations_v": 1, "cash.reconcile_runs_v": 1, "cash.cod_transfers_v": 0,
+		"cash.payments_v": 3, "cash.refund_obligations_v": 1, "cash.reconcile_runs_v": 1, "cash.cod_transfers_v": 0,
 	} {
 		if got := e.count("SELECT count(*) FROM " + v); got != n {
 			t.Errorf("%s: %d dòng, mong %d", v, got, n)
