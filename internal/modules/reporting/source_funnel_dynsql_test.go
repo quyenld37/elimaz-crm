@@ -106,6 +106,9 @@ func TestSourceFunnel_Returns(t *testing.T) {
 	manual := add(reportseed.OrderSpec{Channel: "manual"}, early, received(at, 1, 4_000))
 	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET warehouse_id = $2 WHERE id = $1", manual, w2)
 	e.setType(t, add(reportseed.OrderSpec{Channel: "web"}, received(at, 1, 50_000)), "exchange")
+	// Khách trả rồi hãng đảo đơn: đơn đã nằm trong Đơn hoàn hủy, phiếu không trừ thêm.
+	e.seed.Order(reportseed.OrderSpec{Channel: "facebook", Page: p1, Source: src, Items: item, History: stepsAt(may, "new", "confirmed", "delivered", "confirmed", "returned"),
+		Returns: []reportseed.ReturnSpec{received(at, 1, 700_000)}})
 	e.outsiders(t, p1)
 
 	const facebook = "facebook 21/1; facebook/nguồn 21/1"

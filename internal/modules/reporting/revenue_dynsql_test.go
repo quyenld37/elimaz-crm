@@ -299,7 +299,7 @@ func TestRevenue_MissingCost(t *testing.T) {
 		"total: đặt 202460, giao 202460, giảm 0, thu 202460, vốn 0, lãi 0, thiếu 0")
 }
 
-// Đơn đã giao rồi bị hãng đảo (đang hoàn, chưa giao lại; đã hoàn) không phải dòng bán, phiếu trả của nó cũng không trừ (chỉ trừ ở Đơn đặt, như Nhanh); riêng
+// Đơn đã giao rồi bị hãng đảo (đang hoàn, chưa giao lại; đã hoàn) không phải dòng bán, phiếu trả của nó cũng không trừ, kể cả ở Đơn đặt; riêng
 // phần khách đã nhận của lần giao một phần vẫn tính.
 func TestRevenue_Reversed(t *testing.T) {
 	t.Parallel()
@@ -309,14 +309,13 @@ func TestRevenue_Reversed(t *testing.T) {
 	e.one(t, "HOAN", 1, 100_000, 0, stepsAt(at, "new", "confirmed", "delivered", "confirmed", "returned"))
 	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET created_at = created_at - interval '30 days'")
 	e.wantRevenue(t, "đã đảo", e.all, byDay(t, "2026-11-17", "2026-11-17"),
-		"2026-11-17: đặt -100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
-		"total: đặt -100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0")
+		zeroTotal)
 
 	part := e.one(t, "PHAN", 3, 100_000, 10_000, stepsAt(at, "new", "confirmed", "delivered", "confirmed", "returned"))
 	e.issue(t, part, issue{pos: 1, partQty: 1, partCost: new(int64(40_000))})
 	e.wantRevenue(t, "đảo, còn phần đã giao", e.all, byDay(t, "2026-11-17", "2026-11-17"),
-		"2026-11-17: đặt -100000, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0",
-		"total: đặt -100000, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0")
+		"2026-11-17: đặt 0, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0",
+		"total: đặt 0, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0")
 }
 
 // Giao tháng 11, bị đảo, giao lại tháng 12: chỉ ở tháng 12, đúng một lần, kể cả khi hai mốc giao cùng một giờ.

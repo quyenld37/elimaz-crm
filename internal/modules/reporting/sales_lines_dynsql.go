@@ -106,14 +106,15 @@ func salesOrderSQL(s DataScope, warehouses []uuid.UUID, b *sqlBuilder) string {
 }
 
 // returnGoodsSQL là FROM … WHERE của các phiếu trả ev chưa hủy có mốc at (cột của ev) trong kỳ, kể cả phiếu kho chưa nhận: o là đơn gốc
-// (salesOrderSQL), g.goods là tiền hàng trả sau giảm giá. Bên gọi thêm loại phiếu. Đơn đặt và Kênh bán trừ số này theo ngày tạo phiếu
+// (salesOrderSQL) còn Thành công, g.goods là tiền hàng trả sau giảm giá. Đơn đã bị hãng đảo (đang hoàn, đã hoàn) nằm trong Đơn hoàn hủy
+// nên phiếu của nó không trừ thêm lần nữa, cùng luật với salesLinesSQL và returnFeesSQL. Bên gọi thêm loại phiếu. Đơn đặt và Kênh bán trừ số này theo ngày tạo phiếu
 // như Nhanh; Doanh thu, Bán chạy đi theo dòng trả của salesLinesSQL.
 func returnGoodsSQL(s DataScope, p Period, at string, warehouses []uuid.UUID, b *sqlBuilder) string {
 	return `FROM ord.returns_v ev
 	` + salesOrderSQL(s, warehouses, b) + `
 	CROSS JOIN LATERAL (
 		SELECT coalesce(sum(ri.refund_amount), 0)::bigint AS goods FROM ord.return_items_v ri WHERE ri.return_id = ev.id) g
-	WHERE ev.status <> 'cancelled' AND ` + at + ` >= ` + b.Arg(p.Start) + ` AND ` + at + ` < ` + b.Arg(p.End)
+	WHERE ev.status <> 'cancelled' AND o.status = 'delivered' AND ` + at + ` >= ` + b.Arg(p.Start) + ` AND ` + at + ` < ` + b.Arg(p.End)
 }
 
 // returnFeesSQL dựng câu (day, fee): phí trả hàng của các phiếu khách trả kho nhận trong kỳ, mỗi phiếu một dòng, cùng phạm vi đơn
