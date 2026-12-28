@@ -49,31 +49,40 @@ func TestDecide_NoMoneyManyLines(t *testing.T) {
 	}
 }
 
-// Luật chặn khớp cash (postings/rules.go): shop_received ≠ 0 (cả âm) hoặc còn bút toán remitted chưa đảo.
+// Luật chặn khớp cash (postings/rules.go): shop_received ≠ 0 (cả âm) hoặc còn bút toán remitted chưa đảo; và đơn đã có
+// phiếu khách trả, phiếu đổi.
 func TestBlocking(t *testing.T) {
 	cases := []struct {
 		name     string
 		received int64
 		remitted bool
+		returned bool
 		want     []string
 	}{
-		{"chưa có tiền về", 0, false, nil},
-		{"bảng kê đã chốt 598.000", 598000, true, []string{
+		{"chưa có tiền về", 0, false, false, nil},
+		{"bảng kê đã chốt 598.000", 598000, true, false, []string{
 			"Vận đơn đã có tiền về shop 598.000 đ trong bảng kê đã chốt — kế toán điều chỉnh sổ COD trước",
 		}},
-		{"shop_received âm", -1000, false, []string{
+		{"shop_received âm", -1000, false, false, []string{
 			"Vận đơn đã có tiền về shop -1.000 đ trong bảng kê đã chốt — kế toán điều chỉnh sổ COD trước",
 		}},
-		{"remitted còn sống, số dư 0", 0, true, []string{
+		{"remitted còn sống, số dư 0", 0, true, false, []string{
 			"Vận đơn đã có bút toán tiền về shop trong bảng kê đã chốt — kế toán điều chỉnh sổ COD trước",
+		}},
+		{"đã có phiếu khách trả", 0, false, true, []string{
+			"Đơn đã có phiếu khách trả hoặc đổi hàng, sửa nữa thì kho nhận hàng hai lần — phiếu chưa nhận hàng thì hủy phiếu trước",
+		}},
+		{"cả tiền về lẫn phiếu trả", 0, true, true, []string{
+			"Vận đơn đã có bút toán tiền về shop trong bảng kê đã chốt — kế toán điều chỉnh sổ COD trước",
+			"Đơn đã có phiếu khách trả hoặc đổi hàng, sửa nữa thì kho nhận hàng hai lần — phiếu chưa nhận hàng thì hủy phiếu trước",
 		}},
 	}
 	for _, c := range cases {
-		if got := correction.Blocking(c.received, c.remitted); !slices.Equal(got, c.want) {
+		if got := correction.Blocking(c.received, c.remitted, c.returned); !slices.Equal(got, c.want) {
 			t.Errorf("%s: Blocking = %q, muốn %q", c.name, got, c.want)
 		}
 		f := d1()
-		f.ShopReceived, f.Remitted = c.received, c.remitted
+		f.ShopReceived, f.Remitted, f.Returned = c.received, c.remitted, c.returned
 		if got := correction.Decide(f).Blocking; !slices.Equal(got, c.want) {
 			t.Errorf("%s: Decide.Blocking = %q, muốn %q", c.name, got, c.want)
 		}
