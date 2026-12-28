@@ -108,8 +108,10 @@ func TestUpdateProduct_ActiveStays(t *testing.T) {
 func TestCreateProduct_ActiveNotReady(t *testing.T) {
 	t.Parallel()
 	e := newLaunchEnv(t)
-	in := catalog.ProductInput{SellerID: e.seller, Code: "AO01", Name: "Áo", Status: catalog.StatusActive, CheckShelf: true,
-		Variants: []catalog.VariantInput{{SKU: "AO01-S", Color: "Đỏ", Size: "S", Price: 100000}}}
+	in := catalog.ProductInput{
+		SellerID: e.seller, Code: "AO01", Name: "Áo", Status: catalog.StatusActive, CheckShelf: true,
+		Variants: []catalog.VariantInput{{SKU: "AO01-S", Color: "Đỏ", Size: "S", Price: 100000}},
+	}
 	_, err := e.create(in)
 	notReady, ok := errors.AsType[*catalog.NotReadyForShelfError](err)
 	if !ok || !slices.Equal(notReady.Reasons, []string{"no_image", "no_category", "missing_attr:chat_lieu"}) {
