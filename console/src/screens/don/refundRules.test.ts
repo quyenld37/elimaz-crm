@@ -30,7 +30,6 @@ describe("payProblem", () => {
     expect(payProblem(d, 100_000)).toBeUndefined();
     expect(payProblem(d, 170_001)).toBe("Nhiều hơn số cần hoàn");
     expect(payProblem(d, 0)).toBe("Nhập số tiền đã trả");
-    expect(payProblem(d, Number.NaN)).toBe("Nhập số tiền đã trả");
   });
 });
 

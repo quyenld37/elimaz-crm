@@ -21,6 +21,8 @@ import {
   PopupError,
   PopupFooter,
   Section,
+  moneyInput,
+  parseMoney,
   usePerms,
 } from "../../shared/khung";
 import { failToast } from "./orderActions";
@@ -144,8 +146,8 @@ function Brief({ d }: { d: RefundObligation }) {
 function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
   const qc = useQueryClient();
   const [method, setMethod] = useState<PayMethod>("Chuyển khoản");
-  const [text, setText] = useState(String(remaining(d)));
-  const amount = Number(text);
+  const [text, setText] = useState(moneyInput(remaining(d)));
+  const amount = parseMoney(text) ?? 0;
   const problem = payProblem(d, amount);
   const write = useWriteAction((key, body: { amount: number; reference: PayMethod }) =>
     unwrap(
