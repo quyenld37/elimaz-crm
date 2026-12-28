@@ -5,6 +5,8 @@ on:
     branches: [ci/tai-hien-hoan-tien-2812]
 permissions:
   contents: read
+env:
+  COMPOSE_PROJECT: crm-ci
 jobs:
   test:
     runs-on: ubuntu-24.04
@@ -15,4 +17,5 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go test ./internal/modules/cash -run 'NoMoneyLost' -count=1 -v
+      - run: make db-up db-ci-fast
+      - run: make --no-print-directory test-part RACE=./internal/modules/cash TEST_FLAGS='-vet=off -v -run=NoMoneyLost'
