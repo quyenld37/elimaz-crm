@@ -337,8 +337,8 @@ func TestShip_Quote(t *testing.T) {
 	o, _ := e.order(2)
 	to := fulfillment.Address{Name: "Chị Lan", Line: "12 Lê Lợi, Q1"}
 	parcel := fulfillment.Parcel{WeightGrams: fulfillment.DefaultSettings().DefaultWeightGramsPerItem * 2, ItemCount: 2}
-	good := fulfillment.InputHash(to, parcel, o.CODAmount, "", fulfillment.Options{FeeOnRefuse: 30000})
-	moved := fulfillment.InputHash(fulfillment.Address{Line: "99 Hai Bà Trưng"}, parcel, o.CODAmount, "", fulfillment.Options{FeeOnRefuse: 30000})
+	good := fulfillment.InputHash(to, parcel, o.CODAmount, "", fulfillment.Options{})
+	moved := fulfillment.InputHash(fulfillment.Address{Line: "99 Hai Bà Trưng"}, parcel, o.CODAmount, "", fulfillment.Options{})
 	quote := func(account uuid.UUID, hash []byte, valid string) uuid.UUID {
 		var id uuid.UUID
 		e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {

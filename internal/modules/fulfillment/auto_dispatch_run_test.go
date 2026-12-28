@@ -122,7 +122,7 @@ type quoteFake struct {
 
 func (q *quoteFake) Capabilities() fulfillment.Capabilities {
 	c := q.Carrier.Capabilities()
-	c.Quote = true
+	c.Quote, c.FeeOnRefuse = true, true
 	return c
 }
 

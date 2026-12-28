@@ -295,7 +295,9 @@ func (s *Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc sto
 ) (shipPlan, error) {
 	var st Settings
 	useDefaults := !in.OptionsSet && in.Options == (Options{})
-	if in.WeightGrams <= 0 || useDefaults {
+	ad, ok := s.adapter(acc.CarrierKey)
+	refuseFee := useDefaults && ok && ad.Capabilities().FeeOnRefuse
+	if in.WeightGrams <= 0 || refuseFee {
 		var err error
 		if st, _, err = LoadSettings(ctx, tx); err != nil {
 			return shipPlan{}, err
@@ -312,12 +314,12 @@ func (s *Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc sto
 		if p.options, err = s.defaultOptions(acc.DefaultOptions, acc.CarrierKey, st); err != nil {
 			return shipPlan{}, err
 		}
-		if ad, ok := s.adapter(acc.CarrierKey); ok && in.FeeOnRefuse != nil && ad.Capabilities().FeeOnRefuse {
+		if refuseFee && in.FeeOnRefuse != nil {
 			p.options.FeeOnRefuse = *in.FeeOnRefuse
 		}
 	}
 	if p.options.PartialDelivery == PartialAllow {
-		if ad, ok := s.adapter(acc.CarrierKey); ok && ad.Capabilities().PartialDelivery {
+		if ok && ad.Capabilities().PartialDelivery {
 			items, err := shipItems(ctx, store.New(tx), o)
 			if err != nil {
 				return shipPlan{}, err
