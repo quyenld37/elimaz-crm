@@ -54,7 +54,7 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy dùng 
 | TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-3 | Tổng tồn, giá trị tồn | Opus | ✅ Đã pass | 25/12 | Pull request 45: reviewer ĐẠT, CI xanh; đã gộp |
-| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Máy chủ dev 28/12: Doanh thu, số đơn, Lợi nhuận, 4 nhóm trạng thái, Bán chạy, Tồn kho khớp số cộng tay từ danh sách đơn và báo cáo; mọi lựa chọn kỳ, bấm số, bấm ngày, bấm mã đạt; 375 không tràn. Sửa một lỗi: Đơn mới hiện đơn khách trả như đơn bán. Dữ liệu chủ yếu là đơn thử. Chưa kiểm: điện thoại thật, Safari trên máy thật |
+| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Máy chủ dev 28/12: Doanh thu, số đơn, Lợi nhuận, 4 nhóm trạng thái, Bán chạy, Tồn kho khớp số cộng tay từ danh sách đơn và báo cáo; mọi lựa chọn kỳ, bấm số, bấm ngày, bấm mã đạt; 375 không tràn. Sửa một lỗi: Đơn mới hiện đơn khách trả như đơn bán. Bản sửa đã lên máy chủ 28/12, thử lại đạt. Dữ liệu chủ yếu là đơn thử. Chưa kiểm: điện thoại thật, Safari trên máy thật |
 | TQ-4 | Lợi nhuận theo kênh | Opus | ✅ Xong | 25/12 | Pull request 69 đã gộp, reviewer ĐẠT, CI xanh (`TestOverview_Cost`, `TestReportsAPI_OverviewProfit`) |
 
 ## Báo cáo

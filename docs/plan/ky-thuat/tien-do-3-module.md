@@ -53,7 +53,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ✅ Đã pass | 25/12 | Pull request 77: reviewer ĐẠT, CI xanh; đã gộp |
 | KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ✅ Đã pass | 25/12 | Pull request 24: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | Màn 7 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | PR 110, CI xanh, đã gộp; vitest 1.101 test đạt; bấm thử trên dữ liệu giả, chưa chạy với máy chủ thật |
-| Nghiệm thu | Mọi luồng Kho trên máy chủ thật với hàng giả, và xem trang thật | Opus | ✅ Đã pass | 28/12 | 44/44 bước trình duyệt (lượt GitHub 52146390732): phiếu, kiểm kho, bù trừ, 14 nhóm quyền, giấu giá nhập với Kiểm soát viên, iPhone và Android giả lập. Trang thật bản `401e338f`: xem đủ màn, lập rồi hủy KK-000003, tồn không đổi. Lỗi tìm thấy đã sửa ở pull request 160, 170. Chưa kiểm: máy quét và điện thoại cầm tay thật |
+| Nghiệm thu | Mọi luồng Kho trên máy chủ thật với hàng giả, và xem trang thật | Opus | ✅ Đã pass | 28/12 | 46/46 bước trình duyệt trên `main` 28/12 (lượt GitHub 52338372186): phiếu, kiểm kho, bù trừ, 14 nhóm quyền, giấu giá nhập với Kiểm soát viên, iPhone và Android giả lập. Trang thật, mẫu TEST-NV2812: nhập, sửa, xóa NK-000043; xuất quá số bị chặn, xuất XK-000044; quét và bù trừ KK-000005; tồn về đúng 20 và 9. Lỗi tìm thấy đã sửa ở pull request 160, 170. Chưa kiểm: máy quét và điện thoại cầm tay thật |
 
 ## Khách hàng
 
