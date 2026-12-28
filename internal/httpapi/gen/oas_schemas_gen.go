@@ -51284,8 +51284,8 @@ func (s *OrderShippingDraft) SetPartialDelivery(val bool) {
 type OrderSourceFunnel struct {
 	From time.Time `json:"from"`
 	To   time.Time `json:"to"`
-	// Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng
-	// cuối.
+	// Mỗi kênh có đơn hay có phiếu khách trả một dòng, ngay sau là các nguồn của
+	// kênh theo tên, none đứng cuối.
 	Rows  []OrderSourceFunnelRow `json:"rows"`
 	Total OrderSourceFunnelRow   `json:"total"`
 }
@@ -51333,7 +51333,8 @@ func (s *OrderSourceFunnel) SetTotal(val OrderSourceFunnelRow) {
 func (*OrderSourceFunnel) getOrderSourceFunnelRes() {}
 
 // Created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created
-// − lost; delivered: cột Thành công.
+// − lost; delivered: cột Thành công. Các ô chưa trừ hàng khách trả; cột Doanh thu
+// như Nhanh là created, net trừ createdReturns, delivered trừ deliveredReturns.
 // Ref: #/components/schemas/OrderSourceFunnelRow
 type OrderSourceFunnelRow struct {
 	// Facebook, web, manual, unknown; rỗng ở dòng Tổng.
@@ -51345,6 +51346,12 @@ type OrderSourceFunnelRow struct {
 	Lost      OrderStatusCell `json:"lost"`
 	Net       OrderStatusCell `json:"net"`
 	Delivered OrderStatusCell `json:"delivered"`
+	// Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc:
+	// phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over
+	// luôn 0.
+	CreatedReturns Money `json:"createdReturns"`
+	// Phần của createdReturns mà kho đã nhận.
+	DeliveredReturns Money `json:"deliveredReturns"`
 }
 
 // GetChannel returns the value of Channel.
@@ -51382,6 +51389,16 @@ func (s *OrderSourceFunnelRow) GetDelivered() OrderStatusCell {
 	return s.Delivered
 }
 
+// GetCreatedReturns returns the value of CreatedReturns.
+func (s *OrderSourceFunnelRow) GetCreatedReturns() Money {
+	return s.CreatedReturns
+}
+
+// GetDeliveredReturns returns the value of DeliveredReturns.
+func (s *OrderSourceFunnelRow) GetDeliveredReturns() Money {
+	return s.DeliveredReturns
+}
+
 // SetChannel sets the value of Channel.
 func (s *OrderSourceFunnelRow) SetChannel(val string) {
 	s.Channel = val
@@ -51415,6 +51432,16 @@ func (s *OrderSourceFunnelRow) SetNet(val OrderStatusCell) {
 // SetDelivered sets the value of Delivered.
 func (s *OrderSourceFunnelRow) SetDelivered(val OrderStatusCell) {
 	s.Delivered = val
+}
+
+// SetCreatedReturns sets the value of CreatedReturns.
+func (s *OrderSourceFunnelRow) SetCreatedReturns(val Money) {
+	s.CreatedReturns = val
+}
+
+// SetDeliveredReturns sets the value of DeliveredReturns.
+func (s *OrderSourceFunnelRow) SetDeliveredReturns(val Money) {
+	s.DeliveredReturns = val
 }
 
 // Ref: #/components/schemas/OrderStatus
@@ -64157,8 +64184,8 @@ func (s *SalesRevenueReportStatus) UnmarshalText(data []byte) error {
 type SalesRevenueRow struct {
 	// YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng.
 	Key string `json:"key"`
-	// Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn
-	// hủy, đang hoàn, đã hoàn; trừ hàng khách trả.
+	// Đơn đặt: tiền hàng sau giảm giá của đơn tạo trong kỳ, không tính đơn thất
+	// bại, hủy, đang hoàn, đã hoàn; trừ hàng trả theo ngày tạo phiếu.
 	Placed SignedMoney `json:"placed"`
 	// Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả.
 	Delivered SignedMoney `json:"delivered"`

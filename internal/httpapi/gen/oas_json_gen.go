@@ -91943,9 +91943,17 @@ func (s *OrderSourceFunnelRow) encodeFields(e *jx.Encoder) {
 		e.FieldStart("delivered")
 		s.Delivered.Encode(e)
 	}
+	{
+		e.FieldStart("createdReturns")
+		s.CreatedReturns.Encode(e)
+	}
+	{
+		e.FieldStart("deliveredReturns")
+		s.DeliveredReturns.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfOrderSourceFunnelRow = [7]string{
+var jsonFieldsNameOfOrderSourceFunnelRow = [9]string{
 	0: "channel",
 	1: "sourceId",
 	2: "label",
@@ -91953,6 +91961,8 @@ var jsonFieldsNameOfOrderSourceFunnelRow = [7]string{
 	4: "lost",
 	5: "net",
 	6: "delivered",
+	7: "createdReturns",
+	8: "deliveredReturns",
 }
 
 // Decode decodes OrderSourceFunnelRow from json.
@@ -91960,7 +91970,7 @@ func (s *OrderSourceFunnelRow) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode OrderSourceFunnelRow to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -92038,6 +92048,26 @@ func (s *OrderSourceFunnelRow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"delivered\"")
 			}
+		case "createdReturns":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.CreatedReturns.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"createdReturns\"")
+			}
+		case "deliveredReturns":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.DeliveredReturns.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"deliveredReturns\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -92047,8 +92077,9 @@ func (s *OrderSourceFunnelRow) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111101,
+	for i, mask := range [2]uint8{
+		0b11111101,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

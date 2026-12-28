@@ -20,8 +20,8 @@ type RevenueParams struct {
 	WarehouseIDs []uuid.UUID
 }
 
-// RevenueRow là một ngày (YYYY-MM-DD), một tháng (YYYY-MM) hay dòng Tổng (TotalKey). Placed: tiền hàng của đơn tạo trong kỳ còn
-// sống, trừ hàng khách trả. Delivered: tiền hàng đã giao trừ hàng khách trả, trước giảm giá. Revenue = Delivered − Discount.
+// RevenueRow là một ngày (YYYY-MM-DD), một tháng (YYYY-MM) hay dòng Tổng (TotalKey). Placed: tiền hàng sau giảm giá của đơn tạo trong
+// kỳ còn sống (không gồm Thất bại), trừ hàng trả của phiếu tạo trong kỳ. Delivered: tiền hàng đã giao trừ hàng khách trả, trước giảm giá. Revenue = Delivered − Discount.
 // ReturnFee: phí trả hàng của phiếu kho nhận trong kỳ. Cost chỉ của các dòng có Giá vốn; Profit = doanh thu của các dòng đó − Cost +
 // ReturnFee; MissingCost là số dòng bán, dòng trả thiếu Giá vốn. Mọi số có thể âm (ngày chỉ có hàng trả), trừ MissingCost,
 // ReturnFee. Người xem thiếu DataScope.CostRead: Cost, Profit, MissingCost không được trả ra ngoài.
