@@ -14,7 +14,7 @@ import (
 )
 
 const coveredVariants = `-- name: CoveredVariants :many
-SELECT v.product_id, v.product_name, v.variant_id, v.sku, v.price
+SELECT v.product_id, p.category_id, v.product_name, v.variant_id, v.sku, v.price
 FROM catalog.variants_v AS v
 JOIN catalog.products_v AS p ON p.product_id = v.product_id AND p.seller_id = v.seller_id
 WHERE v.seller_id = $1 AND v.sellable AND p.deleted_at IS NULL
@@ -33,6 +33,7 @@ type CoveredVariantsParams struct {
 
 type CoveredVariantsRow struct {
 	ProductID   uuid.UUID
+	CategoryID  *uuid.UUID
 	ProductName string
 	VariantID   uuid.UUID
 	Sku         string
@@ -57,6 +58,7 @@ func (q *Queries) CoveredVariants(ctx context.Context, arg CoveredVariantsParams
 		var i CoveredVariantsRow
 		if err := rows.Scan(
 			&i.ProductID,
+			&i.CategoryID,
 			&i.ProductName,
 			&i.VariantID,
 			&i.Sku,
@@ -146,7 +148,7 @@ INSERT INTO promotion.web_campaigns (id, tenant_id, seller_id, name, percent, sc
 VALUES ($1, NULLIF(current_setting('app.tenant_id', true), '')::uuid, $2, $3, $4, $5,
         $6, $7, $8, $9, $10, $11, $12, $12)
 ON CONFLICT DO NOTHING
-RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
           preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 `
 
@@ -173,6 +175,7 @@ type InsertImportedWebCampaignRow struct {
 	Scope           string
 	AllowCoupon     bool
 	Clearance       bool
+	AppliesTo       string
 	StartsAt        time.Time
 	EndsAt          time.Time
 	State           string
@@ -213,6 +216,7 @@ func (q *Queries) InsertImportedWebCampaign(ctx context.Context, arg InsertImpor
 		&i.Scope,
 		&i.AllowCoupon,
 		&i.Clearance,
+		&i.AppliesTo,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.State,
@@ -231,12 +235,12 @@ func (q *Queries) InsertImportedWebCampaign(ctx context.Context, arg InsertImpor
 
 const insertWebCampaign = `-- name: InsertWebCampaign :one
 
-INSERT INTO promotion.web_campaigns (id, tenant_id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at,
-                                     ends_at, created_by)
+INSERT INTO promotion.web_campaigns (id, tenant_id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to,
+                                     starts_at, ends_at, created_by)
 VALUES ($1, NULLIF(current_setting('app.tenant_id', true), '')::uuid, $2, $3, $4, $5,
-        $6, $7, $8, $9, $10)
+        $6, $7, $8, $9, $10, $11)
 ON CONFLICT DO NOTHING
-RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
           preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 `
 
@@ -248,6 +252,7 @@ type InsertWebCampaignParams struct {
 	Scope       string
 	AllowCoupon bool
 	Clearance   bool
+	AppliesTo   string
 	StartsAt    time.Time
 	EndsAt      time.Time
 	CreatedBy   uuid.UUID
@@ -261,6 +266,7 @@ type InsertWebCampaignRow struct {
 	Scope           string
 	AllowCoupon     bool
 	Clearance       bool
+	AppliesTo       string
 	StartsAt        time.Time
 	EndsAt          time.Time
 	State           string
@@ -288,6 +294,7 @@ func (q *Queries) InsertWebCampaign(ctx context.Context, arg InsertWebCampaignPa
 		arg.Scope,
 		arg.AllowCoupon,
 		arg.Clearance,
+		arg.AppliesTo,
 		arg.StartsAt,
 		arg.EndsAt,
 		arg.CreatedBy,
@@ -301,6 +308,7 @@ func (q *Queries) InsertWebCampaign(ctx context.Context, arg InsertWebCampaignPa
 		&i.Scope,
 		&i.AllowCoupon,
 		&i.Clearance,
+		&i.AppliesTo,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.State,
@@ -335,7 +343,7 @@ func (q *Queries) InsertWebCampaignTargets(ctx context.Context, arg InsertWebCam
 }
 
 const listWebCampaigns = `-- name: ListWebCampaigns :many
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns AS c
 WHERE c.seller_id = $1 AND c.deleted_at IS NULL
@@ -368,6 +376,7 @@ type ListWebCampaignsRow struct {
 	Scope           string
 	AllowCoupon     bool
 	Clearance       bool
+	AppliesTo       string
 	StartsAt        time.Time
 	EndsAt          time.Time
 	State           string
@@ -408,6 +417,7 @@ func (q *Queries) ListWebCampaigns(ctx context.Context, arg ListWebCampaignsPara
 			&i.Scope,
 			&i.AllowCoupon,
 			&i.Clearance,
+			&i.AppliesTo,
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.State,
@@ -432,7 +442,7 @@ func (q *Queries) ListWebCampaigns(ctx context.Context, arg ListWebCampaignsPara
 }
 
 const liveWebCampaigns = `-- name: LiveWebCampaigns :many
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns
 WHERE state = 'enabled' AND deleted_at IS NULL AND ends_at > $1::timestamptz
@@ -453,6 +463,7 @@ type LiveWebCampaignsRow struct {
 	Scope           string
 	AllowCoupon     bool
 	Clearance       bool
+	AppliesTo       string
 	StartsAt        time.Time
 	EndsAt          time.Time
 	State           string
@@ -485,6 +496,93 @@ func (q *Queries) LiveWebCampaigns(ctx context.Context, arg LiveWebCampaignsPara
 			&i.Scope,
 			&i.AllowCoupon,
 			&i.Clearance,
+			&i.AppliesTo,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.State,
+			&i.LinkKey,
+			&i.Revision,
+			&i.PreviewRevision,
+			&i.PreviewModels,
+			&i.PreviewVariants,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedBy,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const overlappingWebCampaigns = `-- name: OverlappingWebCampaigns :many
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
+       preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
+FROM promotion.web_campaigns
+WHERE seller_id = $1 AND id <> $2 AND state = 'enabled' AND deleted_at IS NULL AND ends_at > now()
+  AND starts_at < $3 AND ends_at > $4
+ORDER BY id
+`
+
+type OverlappingWebCampaignsParams struct {
+	SellerID uuid.UUID
+	ID       uuid.UUID
+	EndsAt   time.Time
+	StartsAt time.Time
+}
+
+type OverlappingWebCampaignsRow struct {
+	ID              uuid.UUID
+	SellerID        uuid.UUID
+	Name            string
+	Percent         int32
+	Scope           string
+	AllowCoupon     bool
+	Clearance       bool
+	AppliesTo       string
+	StartsAt        time.Time
+	EndsAt          time.Time
+	State           string
+	LinkKey         string
+	Revision        int32
+	PreviewRevision *int32
+	PreviewModels   *int32
+	PreviewVariants *int32
+	CreatedBy       uuid.UUID
+	CreatedAt       time.Time
+	UpdatedBy       *uuid.UUID
+	UpdatedAt       time.Time
+}
+
+// Chiến dịch khác của người bán đã bật, chưa hết giờ và chồng giờ với [@starts_at, @ends_at) (xem trước: báo trùng).
+func (q *Queries) OverlappingWebCampaigns(ctx context.Context, arg OverlappingWebCampaignsParams) ([]OverlappingWebCampaignsRow, error) {
+	rows, err := q.db.Query(ctx, overlappingWebCampaigns,
+		arg.SellerID,
+		arg.ID,
+		arg.EndsAt,
+		arg.StartsAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OverlappingWebCampaignsRow{}
+	for rows.Next() {
+		var i OverlappingWebCampaignsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SellerID,
+			&i.Name,
+			&i.Percent,
+			&i.Scope,
+			&i.AllowCoupon,
+			&i.Clearance,
+			&i.AppliesTo,
 			&i.StartsAt,
 			&i.EndsAt,
 			&i.State,
@@ -536,7 +634,7 @@ const setWebCampaignState = `-- name: SetWebCampaignState :one
 UPDATE promotion.web_campaigns
 SET state = $1, revision = revision + 1, updated_by = $2, updated_at = now()
 WHERE id = $3 AND revision = $4 AND deleted_at IS NULL
-RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
           preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 `
 
@@ -555,6 +653,7 @@ type SetWebCampaignStateRow struct {
 	Scope           string
 	AllowCoupon     bool
 	Clearance       bool
+	AppliesTo       string
 	StartsAt        time.Time
 	EndsAt          time.Time
 	State           string
@@ -585,6 +684,7 @@ func (q *Queries) SetWebCampaignState(ctx context.Context, arg SetWebCampaignSta
 		&i.Scope,
 		&i.AllowCoupon,
 		&i.Clearance,
+		&i.AppliesTo,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.State,
@@ -622,10 +722,17 @@ func (q *Queries) SoftDeleteWebCampaign(ctx context.Context, arg SoftDeleteWebCa
 }
 
 const targetCategories = `-- name: TargetCategories :many
+WITH RECURSIVE tree AS (
+    SELECT r.category_id AS root_id, r.category_id FROM catalog.categories_v AS r
+    UNION
+    SELECT tree.root_id, k.category_id
+    FROM tree
+    JOIN catalog.categories_v AS k ON k.parent_id = tree.category_id AND k.status = 'active'
+)
 SELECT c.category_id AS id, c.slug AS code, c.name,
        (SELECT count(*) FROM catalog.products_v AS p
-        WHERE p.seller_id = $1 AND p.category_id = c.category_id AND p.deleted_at IS NULL
-          AND p.status = 'active')::int AS model_count
+        WHERE p.seller_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
+          AND p.category_id IN (SELECT tree.category_id FROM tree WHERE tree.root_id = c.category_id))::int AS model_count
 FROM catalog.categories_v AS c
 WHERE ($2::text IS NULL OR c.name ILIKE '%' || $2::text || '%' OR c.slug ILIKE '%' || $2::text || '%')
   AND ($3::uuid IS NULL OR c.category_id > $3::uuid)
@@ -647,7 +754,7 @@ type TargetCategoriesRow struct {
 	ModelCount int32
 }
 
-// model_count: số mẫu đang bán, chưa xóa của người bán trong danh mục (Task 487, "64 mẫu" của mockup).
+// model_count: số mẫu đang bán, chưa xóa của người bán trong danh mục và mọi danh mục con còn dùng (Task 487, KM-4).
 func (q *Queries) TargetCategories(ctx context.Context, arg TargetCategoriesParams) ([]TargetCategoriesRow, error) {
 	rows, err := q.db.Query(ctx, targetCategories,
 		arg.SellerID,
@@ -679,10 +786,17 @@ func (q *Queries) TargetCategories(ctx context.Context, arg TargetCategoriesPara
 }
 
 const targetCategoriesByIDs = `-- name: TargetCategoriesByIDs :many
+WITH RECURSIVE tree AS (
+    SELECT r.category_id AS root_id, r.category_id FROM catalog.categories_v AS r
+    UNION
+    SELECT tree.root_id, k.category_id
+    FROM tree
+    JOIN catalog.categories_v AS k ON k.parent_id = tree.category_id AND k.status = 'active'
+)
 SELECT c.category_id AS id, c.slug AS code, c.name,
        (SELECT count(*) FROM catalog.products_v AS p
-        WHERE p.seller_id = $1 AND p.category_id = c.category_id AND p.deleted_at IS NULL
-          AND p.status = 'active')::int AS model_count
+        WHERE p.seller_id = $1 AND p.deleted_at IS NULL AND p.status = 'active'
+          AND p.category_id IN (SELECT tree.category_id FROM tree WHERE tree.root_id = c.category_id))::int AS model_count
 FROM catalog.categories_v AS c
 WHERE c.category_id = ANY($2::uuid[])
 `
@@ -818,9 +932,9 @@ func (q *Queries) TargetProductsByIDs(ctx context.Context, arg TargetProductsByI
 const updateWebCampaign = `-- name: UpdateWebCampaign :one
 UPDATE promotion.web_campaigns
 SET name = $1, percent = $2, scope = $3, allow_coupon = $4, clearance = $5,
-    starts_at = $6, ends_at = $7, revision = revision + 1, updated_by = $8, updated_at = now()
-WHERE id = $9 AND revision = $10 AND deleted_at IS NULL
-RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+    applies_to = $6, starts_at = $7, ends_at = $8, revision = revision + 1, updated_by = $9, updated_at = now()
+WHERE id = $10 AND revision = $11 AND deleted_at IS NULL
+RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
           preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 `
 
@@ -830,6 +944,7 @@ type UpdateWebCampaignParams struct {
 	Scope       string
 	AllowCoupon bool
 	Clearance   bool
+	AppliesTo   string
 	StartsAt    time.Time
 	EndsAt      time.Time
 	UpdatedBy   *uuid.UUID
@@ -845,6 +960,7 @@ type UpdateWebCampaignRow struct {
 	Scope           string
 	AllowCoupon     bool
 	Clearance       bool
+	AppliesTo       string
 	StartsAt        time.Time
 	EndsAt          time.Time
 	State           string
@@ -868,6 +984,7 @@ func (q *Queries) UpdateWebCampaign(ctx context.Context, arg UpdateWebCampaignPa
 		arg.Scope,
 		arg.AllowCoupon,
 		arg.Clearance,
+		arg.AppliesTo,
 		arg.StartsAt,
 		arg.EndsAt,
 		arg.UpdatedBy,
@@ -883,6 +1000,7 @@ func (q *Queries) UpdateWebCampaign(ctx context.Context, arg UpdateWebCampaignPa
 		&i.Scope,
 		&i.AllowCoupon,
 		&i.Clearance,
+		&i.AppliesTo,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.State,
@@ -900,7 +1018,7 @@ func (q *Queries) UpdateWebCampaign(ctx context.Context, arg UpdateWebCampaignPa
 }
 
 const webCampaignByID = `-- name: WebCampaignByID :one
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns
 WHERE id = $1 AND seller_id = $2 AND deleted_at IS NULL
@@ -919,6 +1037,7 @@ type WebCampaignByIDRow struct {
 	Scope           string
 	AllowCoupon     bool
 	Clearance       bool
+	AppliesTo       string
 	StartsAt        time.Time
 	EndsAt          time.Time
 	State           string
@@ -944,6 +1063,7 @@ func (q *Queries) WebCampaignByID(ctx context.Context, arg WebCampaignByIDParams
 		&i.Scope,
 		&i.AllowCoupon,
 		&i.Clearance,
+		&i.AppliesTo,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.State,
@@ -961,7 +1081,7 @@ func (q *Queries) WebCampaignByID(ctx context.Context, arg WebCampaignByIDParams
 }
 
 const webCampaignByIDForUpdate = `-- name: WebCampaignByIDForUpdate :one
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns
 WHERE id = $1 AND seller_id = $2 AND deleted_at IS NULL
@@ -981,6 +1101,7 @@ type WebCampaignByIDForUpdateRow struct {
 	Scope           string
 	AllowCoupon     bool
 	Clearance       bool
+	AppliesTo       string
 	StartsAt        time.Time
 	EndsAt          time.Time
 	State           string
@@ -1007,6 +1128,7 @@ func (q *Queries) WebCampaignByIDForUpdate(ctx context.Context, arg WebCampaignB
 		&i.Scope,
 		&i.AllowCoupon,
 		&i.Clearance,
+		&i.AppliesTo,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.State,
@@ -1024,7 +1146,7 @@ func (q *Queries) WebCampaignByIDForUpdate(ctx context.Context, arg WebCampaignB
 }
 
 const webCampaignByLinkKey = `-- name: WebCampaignByLinkKey :one
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns
 WHERE link_key = $1 AND deleted_at IS NULL
@@ -1038,6 +1160,7 @@ type WebCampaignByLinkKeyRow struct {
 	Scope           string
 	AllowCoupon     bool
 	Clearance       bool
+	AppliesTo       string
 	StartsAt        time.Time
 	EndsAt          time.Time
 	State           string
@@ -1063,6 +1186,7 @@ func (q *Queries) WebCampaignByLinkKey(ctx context.Context, linkKey string) (Web
 		&i.Scope,
 		&i.AllowCoupon,
 		&i.Clearance,
+		&i.AppliesTo,
 		&i.StartsAt,
 		&i.EndsAt,
 		&i.State,
@@ -1077,6 +1201,48 @@ func (q *Queries) WebCampaignByLinkKey(ctx context.Context, linkKey string) (Web
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const webCampaignCover = `-- name: WebCampaignCover :many
+WITH RECURSIVE cover AS (
+    SELECT t.campaign_id, t.target_id AS category_id
+    FROM promotion.web_campaign_targets AS t
+    WHERE t.campaign_id = ANY($1::uuid[]) AND t.target_kind = 'category'
+    UNION
+    SELECT cover.campaign_id, c.category_id
+    FROM cover
+    JOIN catalog.categories_v AS c ON c.parent_id = cover.category_id AND c.status = 'active'
+)
+SELECT cover.campaign_id::uuid AS campaign_id, cover.category_id::uuid AS category_id
+FROM cover
+ORDER BY 1, 2
+`
+
+type WebCampaignCoverRow struct {
+	CampaignID uuid.UUID
+	CategoryID uuid.UUID
+}
+
+// Danh mục mà chiến dịch theo danh mục phủ (KM-4): các danh mục đã chọn cộng mọi danh mục con cháu còn dùng. UNION bỏ
+// trùng (chọn cả cha lẫn con) và dừng được kể cả khi cây có vòng.
+func (q *Queries) WebCampaignCover(ctx context.Context, campaignIds []uuid.UUID) ([]WebCampaignCoverRow, error) {
+	rows, err := q.db.Query(ctx, webCampaignCover, campaignIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WebCampaignCoverRow{}
+	for rows.Next() {
+		var i WebCampaignCoverRow
+		if err := rows.Scan(&i.CampaignID, &i.CategoryID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const webCampaignIDExists = `-- name: WebCampaignIDExists :one

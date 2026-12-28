@@ -2983,7 +2983,7 @@ paths:
           $ref: "#/components/responses/Error"
     patch:
       operationId: updateOrder
-      summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden'
+      summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, đổi tiền trả trước (prepaid) cần thêm cash.payments.record, thiếu → 403 forbidden'
       description: 'Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)'
       x-permission: order.update
       parameters:
@@ -16220,6 +16220,8 @@ components:
         Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn lại tạo khách mới). shipAddress bắt buộc khi
         không gửi intent (luật M1) và khi intent là confirmed.
       properties:
+        prepaid:
+          $ref: "#/components/schemas/OrderPrepaid"
         customer:
           type: object
           additionalProperties: false
@@ -16517,6 +16519,9 @@ components:
           $ref: "#/components/schemas/Money"
         prepaidTotal:
           $ref: "#/components/schemas/Money"
+        # Chỉ createOrder, updateOrder, getOrder trả
+        prepaid:
+          $ref: "#/components/schemas/OrderPrepaid"
         couponCode:
           type: string
         currentShipmentId:
@@ -22218,12 +22223,27 @@ components:
         unitPrice:
           $ref: "#/components/schemas/Money"
           description: Giá bán nhân viên gõ; bỏ trống thì dòng đang có giữ giá cũ, dòng mới lấy giá hiện hành. Đơn web, đơn chốt live gửi → 400
+    OrderPrepaid:
+      type: object
+      additionalProperties: false
+      required: [deposit, bankTransfer]
+      description: >-
+        Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi lên là tổng mong muốn, không phải số cộng
+        thêm; không gửi thì tiền giữ nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422 payment_exceeds_total;
+        đổi tiền khi đơn đã gửi hãng → 409 cod_locked_by_shipment; đơn không còn nhận tiền → 409 invalid_transition
+      properties:
+        deposit:
+          $ref: "#/components/schemas/Money"
+        bankTransfer:
+          $ref: "#/components/schemas/Money"
     UpdateOrderRequest:
       type: object
       additionalProperties: false
       required: [version]
       description: Chỉ gửi trường muốn đổi; lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên
       properties:
+        prepaid:
+          $ref: "#/components/schemas/OrderPrepaid"
         version:
           type: integer
           format: int64
@@ -26317,6 +26337,10 @@ components:
     WebCampaignScope:
       type: string
       enum: [all, products, categories]
+    WebCampaignAppliesTo:
+      type: string
+      enum: [web, all_orders]
+      description: Nơi áp — web chỉ website; all_orders website và đơn nhân viên lên (KM-4)
     WebCampaignState:
       type: string
       enum: [draft, enabled, paused]
@@ -26621,6 +26645,9 @@ components:
           type: boolean
           default: false
           description: Hàng cắt mã — mẫu thuộc chiến dịch đang chạy hiện ở "Siêu ưu đãi"
+        appliesTo:
+          $ref: "#/components/schemas/WebCampaignAppliesTo"
+          description: Không gửi thì là web (chỉ website)
         startsAt:
           type: string
           format: date-time
@@ -26663,7 +26690,7 @@ components:
           minimum: 0
     WebCampaignPreview:
       type: object
-      required: [revision, modelCount, variantCount, samples]
+      required: [revision, modelCount, variantCount, overlapCount, samples]
       properties:
         revision:
           type: integer
@@ -26674,6 +26701,10 @@ components:
         variantCount:
           type: integer
           format: int32
+        overlapCount:
+          type: integer
+          format: int32
+          description: Số mẫu sẽ đổi giá đang nằm trong một chiến dịch khác đã bật và chồng giờ (khách được giá thấp hơn, không cộng dồn)
         samples:
           type: array
           items:
@@ -26728,7 +26759,7 @@ components:
           maxLength: 300
     WebCampaign:
       type: object
-      required: [id, name, percent, scope, targetIds, allowCoupon, clearance, startsAt, endsAt, state, status, revision,
+      required: [id, name, percent, scope, targetIds, allowCoupon, clearance, appliesTo, startsAt, endsAt, state, status, revision,
                  linkKey, path, url, createdAt, updatedAt]
       properties:
         id:
@@ -26750,6 +26781,8 @@ components:
           type: boolean
         clearance:
           type: boolean
+        appliesTo:
+          $ref: "#/components/schemas/WebCampaignAppliesTo"
         startsAt:
           type: string
           format: date-time
@@ -26822,7 +26855,7 @@ components:
         modelCount:
           type: integer
           format: int32
-          description: Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục (Task 487)
+          description: Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục và các danh mục con còn dùng (Task 487, KM-4)
     WebCampaignSettings:
       type: object
       required: [maxPercent]
@@ -26863,6 +26896,7 @@ components:
           $ref: "#/components/schemas/WebCampaignScope"
         targetIds:
           type: array
+          description: Mẫu, hay danh mục đã chọn cộng mọi danh mục con còn dùng (KM-4); có thể nhiều hơn 30
           items:
             type: string
             format: uuid
@@ -29741,7 +29775,7 @@ components:
         delivered:
           $ref: "#/components/schemas/OrderStatusCell"
         createdReturns:
-          description: 'Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0'
+          description: 'Tiền hàng của phiếu khách trả chưa hủy, đơn gốc không thuộc Đơn hoàn hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0'
           allOf:
             - $ref: "#/components/schemas/Money"
         deliveredReturns:

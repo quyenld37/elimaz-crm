@@ -33,12 +33,12 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 11 | SPX: giá, dịch vụ, mã chia | Opus | ✅ Đã pass | 28/12 | PR #221, reviewer ĐẠT, CI đầy đủ xanh ([lượt 52159109845](https://github.com/quyenld37/elimaz-crm/actions/runs/52159109845)); đã lên máy chủ. Đã gửi, xem mã chia trên phiếu, hủy với SPX bản thử |
 | Nối API đợt 2 | Phần còn lại, chạy thử trọn luồng | Opus | ✅ Đã pass | 27/12 | Pull request 189 đã gộp, CI xanh; **chủ shop chốt giao diện 27/12**. tsc, eslint sạch; vitest 1369 test đạt. **Chạy trọn luồng với máy chủ thật trên GitHub 27/12, 25/25 bước đạt** (dữ liệu và hãng giả, có iPhone, Android): gửi hãng, hãng hủy, gửi lại lần hai, giao xong, trả hàng, hoàn tiền, ngắt mạng lúc bấm Xóa. Tìm ra và sửa hai lỗi: #185, #187. Chưa chạy với SPX thật |
 | Nghiệm thu | Bấm thử trên máy chủ thật | Opus | ✅ Đã pass | 28/12 | Đạt các luồng thêm, sửa, hủy, mở lại, in, trả hàng, xóa; sửa 3 lỗi màn hình. **Chưa thử được gửi hãng** (địa giới chưa ghép mã hãng). Chi tiết: `../bang-chung/don-hang/README.md` |
-| Màn 7 | Yêu cầu về đơn hàng | Sonnet | ⬜ Chưa |  |  |
-| Màn 8 | Đặt cọc, Chuyển khoản ở form đơn | Opus | ⬜ Chưa |  |  |
-| Màn 9 | Cần gọi lại | Sonnet | ⬜ Chưa |  |  |
-| Màn 10 | Chuyển chậm | Sonnet | ⬜ Chưa |  |  |
-| PR 14 | Quyền cho các màn mở khóa 28/12, cả 3 module | Opus | ⬜ Chưa |  |  |
-| PR 15 | Đặt cọc, chuyển khoản lưu cùng đơn | Opus | ⬜ Chưa |  |  |
+| Màn 7 | Yêu cầu về đơn hàng | Sonnet | 🟡 Đã gộp, chờ chủ shop chốt | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/275 đã gộp, CI xanh: 439 test màn đạt; tự xem 1512, 375 |
+| Màn 8 | Đặt cọc, Chuyển khoản ở form đơn | Opus | 🟡 Xong mã, chờ gộp và chủ shop chốt | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/287: chung PR với máy chủ; reviewer ĐẠT; tự xem form thường, Hộp chat, 375 |
+| Màn 9 | Cần gọi lại | Sonnet | 🟡 Xong mã, chờ gộp và chủ shop chốt | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/289: 451 test màn đạt; tự thử 1512, 375: người khác vừa ghi, việc bị đóng, bấm Lưu hai lần |
+| Màn 10 | Chuyển chậm | Sonnet | 🟡 Xong mã, chờ gộp và chủ shop chốt | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/289: chung PR với Màn 9; tự xem 1512, 375 |
+| PR 14 | Quyền cho các màn mở khóa 28/12, cả 3 module | Opus | ✅ Đã pass | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/272 đã gộp, CI xanh: reviewer ĐẠT |
+| PR 15 | Đặt cọc, chuyển khoản lưu cùng đơn | Opus | 🟡 Xong mã, chờ gộp | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/287: reviewer ĐẠT cả nhánh; test cần database chờ CI |
 | Nghiệm thu đợt 28/12 | Bốn màn trên máy chủ thật | Opus | ⬜ Chưa |  |  |
 
 ## Tổng quan
@@ -89,6 +89,9 @@ Nghiệm thu trên máy chủ dev 27/12 (bản `df93b03e0`, chủ shop giao tự
   - Điện thoại: 6 màn trên WebKit giả lập iPhone 15 và iPhone SE, không tràn ngang, không lỗi. Chưa thử máy thật.
   - Tháng 11 so với Nhanh, khớp từng đồng: Trạng thái (Tổng của tháng), Doanh thu 30/30 ngày (Đơn thành công, Chiết khấu, Doanh thu), Bán chạy 139/139 mã (số lượng, Tổng bán, Doanh thu). Chưa so Giá vốn, Lợi nhuận.
   - Khác Nhanh, chủ shop chọn sửa theo Nhanh (28/12, PR #245, ✅ đạt trên máy chủ dev bản `7307331d`: API và màn hình khớp số tính riêng bằng SQL, cả hai kênh và từng ngày của tháng 12): cột Doanh thu ở Kênh bán (Nhanh trừ phiếu khách trả) và cột Đơn đặt ở Doanh thu (đang ẩn). Cách Nhanh tính: `../../luong-nhanh/tong-quan-bao-cao.md`.
+- 28/12 đêm, trang thật, 11 đơn thử đủ ca (giao xong, hủy, đang chuyển, giao thất bại, mới, đang hoàn; khách trả chưa nhận, đã nhận, có phí, đã hủy phiếu; đổi hàng): Kênh bán, Doanh thu, Bán chạy khớp số tính tay từng đồng. Trạng thái, Tồn kho, Tổng quan xem trên màn hình, đúng.
+  - Lỗi tìm ra: khách trả hàng rồi đơn bị đảo sang đang hoàn thì Kênh bán và cột Đơn đặt trừ đơn đó hai lần. Đã sửa ở nhánh `fix/bao-cao-don-bi-dao-2812`, chờ lên máy chủ dev để đối lại (đơn thử DH89862259).
+  - Lỗi ngoài Báo cáo, chưa sửa: cùng ca đó, kho cộng món đã về thêm một lần (tồn 24 thành 25).
 
 ## Khuyến mãi
 
@@ -104,10 +107,10 @@ Plan: `khuyen-mai-man-hinh.md`, `khuyen-mai-may-chu.md`.
 | KM-2 | Sửa, tắt, xóa một đợt | Opus | ✅ Đã pass | 25/12 | Pull request 85: `reviewer` ĐẠT, CI xanh, đã gộp |
 | KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ✅ Đã pass | 25/12 | Pull request 120: `reviewer` ĐẠT, CI xanh, đã gộp |
 | Màn 5 | Nối API thật | Opus | ✅ Đã pass | 25/12 | tsc, eslint sạch; vitest 64 test đạt; trọn luồng với máy chủ thật ở `TestCouponFlow_ScreenToOrder` (CI); tự bấm trên dữ liệu giả ở 1512, xem 768, 375. Nghiệm thu với máy chủ thật 27/12: đạt 27 bước; bấm lại 28/12 trên bản mới nhất: đạt 31 bước, [lượt chạy 52145081841](https://github.com/quyenld37/elimaz-crm/actions/runs/52145081841) |
-| KM-4 | Chiến dịch: nơi áp, danh mục con, báo trùng | Opus | ⬜ Chưa |  |  |
+| KM-4 | Chiến dịch: nơi áp, danh mục con, báo trùng | Opus | ✅ Xong | 28/12 | Pull request mang dòng này: thêm Nơi áp (chưa có tác dụng ở đơn nhân viên tới khi KM-5 gộp), danh mục cha tính cả danh mục con, số sản phẩm trùng chiến dịch khác. Test chạy ở CI |
 | KM-5 | Giá chiến dịch ở đơn nhân viên lên | Opus | ⬜ Chưa |  |  |
 | Màn 6 | Chiến dịch giảm giá | Sonnet | ⬜ Chưa |  |  |
-| KM-6 | Mã sinh nhật dùng ở đơn nhân viên | Sonnet | ⬜ Chưa |  |  |
+| KM-6 | Mã sinh nhật dùng ở đơn nhân viên | Sonnet | ✅ Xong | 28/12 | Pull request mang dòng này; `TestBirthdayCoupon_StaffOrder`, `TestBirthdayCoupon_WebStillWorks` |
 | Màn 8 | Quà sinh nhật | Sonnet | ⬜ Chưa |  |  |
 | Màn 7 | Flash sale | Sonnet | ⬜ Chưa |  |  |
 | Nghiệm thu đợt 28/12 | Ba màn trên máy chủ thật và web mới | Opus | ⬜ Chưa |  |  |

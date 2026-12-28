@@ -9,10 +9,12 @@ FROM ord.orders_v
 WHERE id = @id;
 
 -- name: InsertPayment :one
--- Chèn một phiếu (thu: amount > 0; chi hoàn: method refund, amount < 0, refund_obligation_id có). Chỉ ghi thêm.
-INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id)
+-- Chèn một phiếu (thu: amount > 0; chi hoàn: method refund, amount < 0, refund_obligation_id có; giảm cọc hay chuyển khoản
+-- đã ghi: is_correction, amount < 0). Chỉ ghi thêm.
+INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id,
+                           is_correction)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @order_id, @method, @amount, @reference,
-        @received_at::timestamptz, sqlc.narg(refund_obligation_id)::uuid, @actor_id)
+        @received_at::timestamptz, sqlc.narg(refund_obligation_id)::uuid, @actor_id, @is_correction)
 RETURNING *;
 
 -- name: OrderTotals :one
@@ -41,6 +43,17 @@ SELECT (coalesce(sum(p.amount), 0) - (SELECT refunded FROM credit))::bigint AS n
 FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
 WHERE p.order_id = @order_id;
+
+-- name: PrepaidEntries :many
+-- Phiếu quyết định tiền đặt cọc, chuyển khoản đang còn của đơn, theo thứ tự ghi (mã uuidv7): cọc, chuyển khoản (kể cả phiếu
+-- giảm) và chi hoàn tiền khách trả cho đơn (không tính phiếu khách trả, phiếu đổi, như OrderTotals).
+SELECT p.method, p.amount
+FROM cash.payments AS p
+LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
+WHERE p.order_id = @order_id
+  AND (p.method IN ('deposit', 'bank_transfer')
+       OR p.method = 'refund' AND coalesce(r.source, '') NOT IN ('customer_return', 'exchange'))
+ORDER BY p.id;
 
 -- name: PaidBeforeCancel :one
 -- Tổng tiền khách đã trả cho đơn tính vào nghĩa vụ hoàn khi hủy: mọi phiếu trừ bù đổi hàng (exchange_credit là tiền

@@ -9546,7 +9546,8 @@ type CampaignTarget struct {
 	// Mã mẫu, hay slug của danh mục.
 	Code string `json:"code"`
 	Name string `json:"name"`
-	// Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục (Task 487).
+	// Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục và các danh mục con còn
+	// dùng (Task 487, KM-4).
 	ModelCount OptInt32 `json:"modelCount"`
 }
 
@@ -20849,6 +20850,7 @@ func (*CreateOrderOK) createOrderRes() {}
 // intent là confirmed.
 // Ref: #/components/schemas/CreateOrderRequest
 type CreateOrderRequest struct {
+	Prepaid    OptOrderPrepaid               `json:"prepaid"`
 	Customer   OptCreateOrderRequestCustomer `json:"customer"`
 	CustomerId OptUUID                       `json:"customerId"`
 	// Chỉ đi cùng customerId (gửi cùng customer → 400 invalid_input). true → SĐT người
@@ -20896,6 +20898,11 @@ type CreateOrderRequest struct {
 	ExternalRef    OptString       `json:"externalRef"`
 	// Dấu giới thiệu (affiliate, P2); chỉ chuỗi.
 	ReferralRef OptCreateOrderRequestReferralRef `json:"referralRef"`
+}
+
+// GetPrepaid returns the value of Prepaid.
+func (s *CreateOrderRequest) GetPrepaid() OptOrderPrepaid {
+	return s.Prepaid
 }
 
 // GetCustomer returns the value of Customer.
@@ -20996,6 +21003,11 @@ func (s *CreateOrderRequest) GetExternalRef() OptString {
 // GetReferralRef returns the value of ReferralRef.
 func (s *CreateOrderRequest) GetReferralRef() OptCreateOrderRequestReferralRef {
 	return s.ReferralRef
+}
+
+// SetPrepaid sets the value of Prepaid.
+func (s *CreateOrderRequest) SetPrepaid(val OptOrderPrepaid) {
+	s.Prepaid = val
 }
 
 // SetCustomer sets the value of Customer.
@@ -45337,6 +45349,52 @@ func (o OptOrderPaymentStatus) Or(d OrderPaymentStatus) OrderPaymentStatus {
 	return d
 }
 
+// NewOptOrderPrepaid returns new OptOrderPrepaid with value set to v.
+func NewOptOrderPrepaid(v OrderPrepaid) OptOrderPrepaid {
+	return OptOrderPrepaid{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderPrepaid is optional OrderPrepaid.
+type OptOrderPrepaid struct {
+	Value OrderPrepaid
+	Set   bool
+}
+
+// IsSet returns true if OptOrderPrepaid was set.
+func (o OptOrderPrepaid) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderPrepaid) Reset() {
+	var v OrderPrepaid
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderPrepaid) SetTo(v OrderPrepaid) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderPrepaid) Get() (v OrderPrepaid, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderPrepaid) Or(d OrderPrepaid) OrderPrepaid {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptOrderRequestKind returns new OptOrderRequestKind with value set to v.
 func NewOptOrderRequestKind(v OrderRequestKind) OptOrderRequestKind {
 	return OptOrderRequestKind{
@@ -48327,6 +48385,52 @@ func (o OptVariantStock) Or(d VariantStock) VariantStock {
 	return d
 }
 
+// NewOptWebCampaignAppliesTo returns new OptWebCampaignAppliesTo with value set to v.
+func NewOptWebCampaignAppliesTo(v WebCampaignAppliesTo) OptWebCampaignAppliesTo {
+	return OptWebCampaignAppliesTo{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebCampaignAppliesTo is optional WebCampaignAppliesTo.
+type OptWebCampaignAppliesTo struct {
+	Value WebCampaignAppliesTo
+	Set   bool
+}
+
+// IsSet returns true if OptWebCampaignAppliesTo was set.
+func (o OptWebCampaignAppliesTo) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebCampaignAppliesTo) Reset() {
+	var v WebCampaignAppliesTo
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebCampaignAppliesTo) SetTo(v WebCampaignAppliesTo) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebCampaignAppliesTo) Get() (v WebCampaignAppliesTo, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebCampaignAppliesTo) Or(d WebCampaignAppliesTo) WebCampaignAppliesTo {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptWebCampaignPreviewCounts returns new OptWebCampaignPreviewCounts with value set to v.
 func NewOptWebCampaignPreviewCounts(v WebCampaignPreviewCounts) OptWebCampaignPreviewCounts {
 	return OptWebCampaignPreviewCounts{
@@ -48981,6 +49085,7 @@ type Order struct {
 	CouponDiscount    OptMoney              `json:"couponDiscount"`
 	DiscountTotal     OptMoney              `json:"discountTotal"`
 	PrepaidTotal      OptMoney              `json:"prepaidTotal"`
+	Prepaid           OptOrderPrepaid       `json:"prepaid"`
 	CouponCode        OptString             `json:"couponCode"`
 	CurrentShipmentId OptUUID               `json:"currentShipmentId"`
 	DraftExpiresAt    OptDateTime           `json:"draftExpiresAt"`
@@ -49206,6 +49311,11 @@ func (s *Order) GetDiscountTotal() OptMoney {
 // GetPrepaidTotal returns the value of PrepaidTotal.
 func (s *Order) GetPrepaidTotal() OptMoney {
 	return s.PrepaidTotal
+}
+
+// GetPrepaid returns the value of Prepaid.
+func (s *Order) GetPrepaid() OptOrderPrepaid {
+	return s.Prepaid
 }
 
 // GetCouponCode returns the value of CouponCode.
@@ -49481,6 +49591,11 @@ func (s *Order) SetDiscountTotal(val OptMoney) {
 // SetPrepaidTotal sets the value of PrepaidTotal.
 func (s *Order) SetPrepaidTotal(val OptMoney) {
 	s.PrepaidTotal = val
+}
+
+// SetPrepaid sets the value of Prepaid.
+func (s *Order) SetPrepaid(val OptOrderPrepaid) {
+	s.Prepaid = val
 }
 
 // SetCouponCode sets the value of CouponCode.
@@ -51484,6 +51599,37 @@ func (s *OrderPaymentStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi
+// lên là tổng mong muốn, không phải số cộng thêm; không gửi thì tiền giữ
+// nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422
+// payment_exceeds_total; đổi tiền khi đơn đã gửi hãng → 409 cod_locked_by_shipment;
+// đơn không còn nhận tiền → 409 invalid_transition.
+// Ref: #/components/schemas/OrderPrepaid
+type OrderPrepaid struct {
+	Deposit      Money `json:"deposit"`
+	BankTransfer Money `json:"bankTransfer"`
+}
+
+// GetDeposit returns the value of Deposit.
+func (s *OrderPrepaid) GetDeposit() Money {
+	return s.Deposit
+}
+
+// GetBankTransfer returns the value of BankTransfer.
+func (s *OrderPrepaid) GetBankTransfer() Money {
+	return s.BankTransfer
+}
+
+// SetDeposit sets the value of Deposit.
+func (s *OrderPrepaid) SetDeposit(val Money) {
+	s.Deposit = val
+}
+
+// SetBankTransfer sets the value of BankTransfer.
+func (s *OrderPrepaid) SetBankTransfer(val Money) {
+	s.BankTransfer = val
+}
+
 // Ref: #/components/schemas/OrderRef
 type OrderRef struct {
 	ID   uuid.UUID `json:"id"`
@@ -53332,9 +53478,9 @@ type OrderSourceFunnelRow struct {
 	Lost      OrderStatusCell `json:"lost"`
 	Net       OrderStatusCell `json:"net"`
 	Delivered OrderStatusCell `json:"delivered"`
-	// Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc:
-	// phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over
-	// luôn 0.
+	// Tiền hàng của phiếu khách trả chưa hủy, đơn gốc không thuộc Đơn hoàn hủy,
+	// về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong
+	// kỳ (basis delivered); basis handed_over luôn 0.
 	CreatedReturns Money `json:"createdReturns"`
 	// Phần của createdReturns mà kho đã nhận.
 	DeliveredReturns Money `json:"deliveredReturns"`
@@ -76803,6 +76949,7 @@ func (s *UpdateMyAccountRequest) SetPhone(val string) {
 // nguyên.
 // Ref: #/components/schemas/UpdateOrderRequest
 type UpdateOrderRequest struct {
+	Prepaid       OptOrderPrepaid `json:"prepaid"`
 	Version       int64           `json:"version"`
 	Lines         []EditOrderLine `json:"lines"`
 	OrderDiscount OptMoney        `json:"orderDiscount"`
@@ -76815,6 +76962,11 @@ type UpdateOrderRequest struct {
 	// Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên.
 	CareBy          OptNilUUID `json:"careBy"`
 	TrafficSourceId OptUUID    `json:"trafficSourceId"`
+}
+
+// GetPrepaid returns the value of Prepaid.
+func (s *UpdateOrderRequest) GetPrepaid() OptOrderPrepaid {
+	return s.Prepaid
 }
 
 // GetVersion returns the value of Version.
@@ -76865,6 +77017,11 @@ func (s *UpdateOrderRequest) GetCareBy() OptNilUUID {
 // GetTrafficSourceId returns the value of TrafficSourceId.
 func (s *UpdateOrderRequest) GetTrafficSourceId() OptUUID {
 	return s.TrafficSourceId
+}
+
+// SetPrepaid sets the value of Prepaid.
+func (s *UpdateOrderRequest) SetPrepaid(val OptOrderPrepaid) {
+	s.Prepaid = val
 }
 
 // SetVersion sets the value of Version.
@@ -80595,19 +80752,20 @@ func (*WebBirthdayStopResult) webBirthdayStopRes() {}
 
 // Ref: #/components/schemas/WebCampaign
 type WebCampaign struct {
-	ID          uuid.UUID         `json:"id"`
-	Name        string            `json:"name"`
-	Percent     int32             `json:"percent"`
-	Scope       WebCampaignScope  `json:"scope"`
-	TargetIds   []uuid.UUID       `json:"targetIds"`
-	AllowCoupon bool              `json:"allowCoupon"`
-	Clearance   bool              `json:"clearance"`
-	StartsAt    time.Time         `json:"startsAt"`
-	EndsAt      time.Time         `json:"endsAt"`
-	State       WebCampaignState  `json:"state"`
-	Status      WebCampaignStatus `json:"status"`
-	Revision    int32             `json:"revision"`
-	LinkKey     string            `json:"linkKey"`
+	ID          uuid.UUID            `json:"id"`
+	Name        string               `json:"name"`
+	Percent     int32                `json:"percent"`
+	Scope       WebCampaignScope     `json:"scope"`
+	TargetIds   []uuid.UUID          `json:"targetIds"`
+	AllowCoupon bool                 `json:"allowCoupon"`
+	Clearance   bool                 `json:"clearance"`
+	AppliesTo   WebCampaignAppliesTo `json:"appliesTo"`
+	StartsAt    time.Time            `json:"startsAt"`
+	EndsAt      time.Time            `json:"endsAt"`
+	State       WebCampaignState     `json:"state"`
+	Status      WebCampaignStatus    `json:"status"`
+	Revision    int32                `json:"revision"`
+	LinkKey     string               `json:"linkKey"`
 	// Đường dẫn trang chiến dịch trên website, /uu-dai/<tên>-.
 	Path string `json:"path"`
 	// Liên kết đầy đủ = gốc website (cấu hình WEBSITE_ORIGIN) + path (Task 487).
@@ -80660,6 +80818,11 @@ func (s *WebCampaign) GetAllowCoupon() bool {
 // GetClearance returns the value of Clearance.
 func (s *WebCampaign) GetClearance() bool {
 	return s.Clearance
+}
+
+// GetAppliesTo returns the value of AppliesTo.
+func (s *WebCampaign) GetAppliesTo() WebCampaignAppliesTo {
+	return s.AppliesTo
 }
 
 // GetStartsAt returns the value of StartsAt.
@@ -80767,6 +80930,11 @@ func (s *WebCampaign) SetClearance(val bool) {
 	s.Clearance = val
 }
 
+// SetAppliesTo sets the value of AppliesTo.
+func (s *WebCampaign) SetAppliesTo(val WebCampaignAppliesTo) {
+	s.AppliesTo = val
+}
+
 // SetStartsAt sets the value of StartsAt.
 func (s *WebCampaign) SetStartsAt(val time.Time) {
 	s.StartsAt = val
@@ -80841,6 +81009,49 @@ func (*WebCampaign) createWebCampaignRes()   {}
 func (*WebCampaign) getWebCampaignRes()      {}
 func (*WebCampaign) saveWebCampaignRes()     {}
 func (*WebCampaign) setWebCampaignStateRes() {}
+
+// Nơi áp — web chỉ website; all_orders website và đơn nhân viên lên (KM-4).
+// Ref: #/components/schemas/WebCampaignAppliesTo
+type WebCampaignAppliesTo string
+
+const (
+	WebCampaignAppliesToWeb       WebCampaignAppliesTo = "web"
+	WebCampaignAppliesToAllOrders WebCampaignAppliesTo = "all_orders"
+)
+
+// AllValues returns all WebCampaignAppliesTo values.
+func (WebCampaignAppliesTo) AllValues() []WebCampaignAppliesTo {
+	return []WebCampaignAppliesTo{
+		WebCampaignAppliesToWeb,
+		WebCampaignAppliesToAllOrders,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebCampaignAppliesTo) MarshalText() ([]byte, error) {
+	switch s {
+	case WebCampaignAppliesToWeb:
+		return []byte(s), nil
+	case WebCampaignAppliesToAllOrders:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebCampaignAppliesTo) UnmarshalText(data []byte) error {
+	switch WebCampaignAppliesTo(data) {
+	case WebCampaignAppliesToWeb:
+		*s = WebCampaignAppliesToWeb
+		return nil
+	case WebCampaignAppliesToAllOrders:
+		*s = WebCampaignAppliesToAllOrders
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Số chiến dịch chưa xóa theo trạng thái hiển thị; draft + paused + scheduled + active
 // + ended = total.
@@ -80926,9 +81137,11 @@ type WebCampaignInput struct {
 	// Dòng có chiến dịch này vẫn được dùng mã giảm giá.
 	AllowCoupon OptBool `json:"allowCoupon"`
 	// Hàng cắt mã — mẫu thuộc chiến dịch đang chạy hiện ở "Siêu ưu đãi".
-	Clearance OptBool   `json:"clearance"`
-	StartsAt  time.Time `json:"startsAt"`
-	EndsAt    time.Time `json:"endsAt"`
+	Clearance OptBool `json:"clearance"`
+	// Không gửi thì là web (chỉ website).
+	AppliesTo OptWebCampaignAppliesTo `json:"appliesTo"`
+	StartsAt  time.Time               `json:"startsAt"`
+	EndsAt    time.Time               `json:"endsAt"`
 }
 
 // GetName returns the value of Name.
@@ -80959,6 +81172,11 @@ func (s *WebCampaignInput) GetAllowCoupon() OptBool {
 // GetClearance returns the value of Clearance.
 func (s *WebCampaignInput) GetClearance() OptBool {
 	return s.Clearance
+}
+
+// GetAppliesTo returns the value of AppliesTo.
+func (s *WebCampaignInput) GetAppliesTo() OptWebCampaignAppliesTo {
+	return s.AppliesTo
 }
 
 // GetStartsAt returns the value of StartsAt.
@@ -80999,6 +81217,11 @@ func (s *WebCampaignInput) SetAllowCoupon(val OptBool) {
 // SetClearance sets the value of Clearance.
 func (s *WebCampaignInput) SetClearance(val OptBool) {
 	s.Clearance = val
+}
+
+// SetAppliesTo sets the value of AppliesTo.
+func (s *WebCampaignInput) SetAppliesTo(val OptWebCampaignAppliesTo) {
+	s.AppliesTo = val
 }
 
 // SetStartsAt sets the value of StartsAt.
@@ -81084,9 +81307,12 @@ func (*WebCampaignPage) listWebCampaignsRes() {}
 
 // Ref: #/components/schemas/WebCampaignPreview
 type WebCampaignPreview struct {
-	Revision     int32               `json:"revision"`
-	ModelCount   int32               `json:"modelCount"`
-	VariantCount int32               `json:"variantCount"`
+	Revision     int32 `json:"revision"`
+	ModelCount   int32 `json:"modelCount"`
+	VariantCount int32 `json:"variantCount"`
+	// Số mẫu sẽ đổi giá đang nằm trong một chiến dịch khác đã bật và chồng
+	// giờ (khách được giá thấp hơn, không cộng dồn).
+	OverlapCount int32               `json:"overlapCount"`
 	Samples      []WebCampaignSample `json:"samples"`
 }
 
@@ -81103,6 +81329,11 @@ func (s *WebCampaignPreview) GetModelCount() int32 {
 // GetVariantCount returns the value of VariantCount.
 func (s *WebCampaignPreview) GetVariantCount() int32 {
 	return s.VariantCount
+}
+
+// GetOverlapCount returns the value of OverlapCount.
+func (s *WebCampaignPreview) GetOverlapCount() int32 {
+	return s.OverlapCount
 }
 
 // GetSamples returns the value of Samples.
@@ -81123,6 +81354,11 @@ func (s *WebCampaignPreview) SetModelCount(val int32) {
 // SetVariantCount sets the value of VariantCount.
 func (s *WebCampaignPreview) SetVariantCount(val int32) {
 	s.VariantCount = val
+}
+
+// SetOverlapCount sets the value of OverlapCount.
+func (s *WebCampaignPreview) SetOverlapCount(val int32) {
+	s.OverlapCount = val
 }
 
 // SetSamples sets the value of Samples.
@@ -81171,11 +81407,13 @@ func (s *WebCampaignPreviewCounts) SetVariantCount(val int32) {
 
 // Ref: #/components/schemas/WebCampaignPublic
 type WebCampaignPublic struct {
-	ID          uuid.UUID         `json:"id"`
-	SellerId    uuid.UUID         `json:"sellerId"`
-	Name        string            `json:"name"`
-	Percent     int32             `json:"percent"`
-	Scope       WebCampaignScope  `json:"scope"`
+	ID       uuid.UUID        `json:"id"`
+	SellerId uuid.UUID        `json:"sellerId"`
+	Name     string           `json:"name"`
+	Percent  int32            `json:"percent"`
+	Scope    WebCampaignScope `json:"scope"`
+	// Mẫu, hay danh mục đã chọn cộng mọi danh mục con còn dùng (KM-4); có thể nhiều
+	// hơn 30.
 	TargetIds   []uuid.UUID       `json:"targetIds"`
 	AllowCoupon bool              `json:"allowCoupon"`
 	Clearance   bool              `json:"clearance"`

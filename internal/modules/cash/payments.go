@@ -14,7 +14,6 @@ import (
 	"elimaz.com.vn/crm/internal/modules/cash/internal/store"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/db"
-	"elimaz.com.vn/crm/internal/platform/events"
 )
 
 // Phiếu thu, cọc trước khi gửi hãng (kế hoạch M3, Task M3-30; Q-17): tổng phiếu của đơn đẩy về đơn bằng
@@ -100,7 +99,8 @@ type PaymentInput struct {
 	ReceivedAt time.Time
 }
 
-// PaymentView là một phiếu đã ghi (thu: Amount > 0; chi hoàn: Method refund, Amount < 0, RefundObligationID có).
+// PaymentView là một phiếu đã ghi (thu: Amount > 0; chi hoàn: Method refund, Amount < 0, RefundObligationID có; giảm cọc,
+// chuyển khoản đã ghi: cùng phương thức, Amount < 0).
 type PaymentView struct {
 	ID, OrderID        uuid.UUID
 	Method             string
@@ -203,10 +203,7 @@ func (s *Service) RecordPayment(ctx context.Context, tx pgx.Tx, tenantID uuid.UU
 	if err := s.applyTotals(ctx, tx, tenantID, snap, total+in.Amount, a, now); err != nil {
 		return PaymentView{}, err
 	}
-	if err := s.emit(ctx, tx, events.Event{
-		TenantID: tenantID, AggregateType: aggregatePayment, AggregateID: p.ID.String(), Seq: 1, Topic: TopicPaymentReceived,
-		Payload: PaymentReceived{PaymentID: p.ID, OrderID: p.OrderID, Method: p.Method, Amount: p.Amount},
-	}); err != nil {
+	if err := s.emitReceived(ctx, tx, tenantID, p); err != nil {
 		return PaymentView{}, err
 	}
 	return paymentView(p), nil

@@ -286,6 +286,7 @@ func TestLoadRefData_PoolAndVisibility(t *testing.T) {
 	noPhoto := e.product(empty, false, 250000)
 	e.product(empty, true, 0) // chưa có giá: không lên banner
 	running := e.campaign("enabled", child)
+	onParent := e.campaign("enabled", parent)
 	onEmpty := e.campaign("enabled", empty)
 	paused := e.campaign("paused")
 	deleted := e.campaign("enabled")
@@ -311,6 +312,7 @@ func TestLoadRefData_PoolAndVisibility(t *testing.T) {
 		},
 		{"hàng mới", b(content.KindNew, func(*content.Banner) {}), nil, ""},
 		{"chiến dịch chạy", b(content.KindCampaign, func(x *content.Banner) { x.CampaignID = running }), nil, ""},
+		{"chiến dịch ở danh mục cha", b(content.KindCampaign, func(x *content.Banner) { x.CampaignID = onParent }), nil, ""},
 		{
 			"chiến dịch không mẫu", b(content.KindCampaign, func(x *content.Banner) { x.CampaignID = onEmpty }), nil,
 			content.HiddenNoProducts,

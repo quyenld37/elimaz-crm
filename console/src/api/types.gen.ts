@@ -873,6 +873,7 @@ export type PlatformHealth = {
  * Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn lại tạo khách mới). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
  */
 export type CreateOrderRequest = {
+    prepaid?: OrderPrepaid;
     customer?: {
         fullName: string;
         phone?: PhoneInput;
@@ -1036,6 +1037,7 @@ export type Order = {
     couponDiscount?: Money;
     discountTotal?: Money;
     prepaidTotal?: Money;
+    prepaid?: OrderPrepaid;
     couponCode?: string;
     currentShipmentId?: string;
     draftExpiresAt?: string;
@@ -4569,9 +4571,18 @@ export type EditOrderLine = {
 };
 
 /**
+ * Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi lên là tổng mong muốn, không phải số cộng thêm; không gửi thì tiền giữ nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422 payment_exceeds_total; đổi tiền khi đơn đã gửi hãng → 409 cod_locked_by_shipment; đơn không còn nhận tiền → 409 invalid_transition
+ */
+export type OrderPrepaid = {
+    deposit: Money;
+    bankTransfer: Money;
+};
+
+/**
  * Chỉ gửi trường muốn đổi; lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên
  */
 export type UpdateOrderRequest = {
+    prepaid?: OrderPrepaid;
     version: number;
     lines?: Array<EditOrderLine>;
     orderDiscount?: Money;
@@ -7164,6 +7175,11 @@ export type OrderCodSummary = {
 
 export type WebCampaignScope = 'all' | 'products' | 'categories';
 
+/**
+ * Nơi áp — web chỉ website; all_orders website và đơn nhân viên lên (KM-4)
+ */
+export type WebCampaignAppliesTo = 'web' | 'all_orders';
+
 export type WebCampaignState = 'draft' | 'enabled' | 'paused';
 
 /**
@@ -7336,6 +7352,7 @@ export type WebCampaignInput = {
      * Hàng cắt mã — mẫu thuộc chiến dịch đang chạy hiện ở "Siêu ưu đãi"
      */
     clearance?: boolean;
+    appliesTo?: WebCampaignAppliesTo;
     startsAt: string;
     endsAt: string;
 };
@@ -7359,6 +7376,10 @@ export type WebCampaignPreview = {
     revision: number;
     modelCount: number;
     variantCount: number;
+    /**
+     * Số mẫu sẽ đổi giá đang nằm trong một chiến dịch khác đã bật và chồng giờ (khách được giá thấp hơn, không cộng dồn)
+     */
+    overlapCount: number;
     samples: Array<WebCampaignSample>;
 };
 
@@ -7394,6 +7415,7 @@ export type WebCampaign = {
     targetIds: Array<string>;
     allowCoupon: boolean;
     clearance: boolean;
+    appliesTo: WebCampaignAppliesTo;
     startsAt: string;
     endsAt: string;
     state: WebCampaignState;
@@ -7435,7 +7457,7 @@ export type CampaignTarget = {
     code: string;
     name: string;
     /**
-     * Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục (Task 487)
+     * Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục và các danh mục con còn dùng (Task 487, KM-4)
      */
     modelCount?: number;
 };
@@ -7458,6 +7480,9 @@ export type WebCampaignPublic = {
     name: string;
     percent: number;
     scope: WebCampaignScope;
+    /**
+     * Mẫu, hay danh mục đã chọn cộng mọi danh mục con còn dùng (KM-4); có thể nhiều hơn 30
+     */
     targetIds: Array<string>;
     allowCoupon: boolean;
     clearance: boolean;
@@ -9126,7 +9151,7 @@ export type OrderSourceFunnelRow = {
     net: OrderStatusCell;
     delivered: OrderStatusCell;
     /**
-     * Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0
+     * Tiền hàng của phiếu khách trả chưa hủy, đơn gốc không thuộc Đơn hoàn hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0
      */
     createdReturns: Money;
     /**

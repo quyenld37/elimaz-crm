@@ -8,6 +8,8 @@ import {
   discountOf,
   formMoney,
   hitText,
+  prepaidCheck,
+  prepaidPatch,
   type EditLine,
 } from "./formRules";
 
@@ -108,4 +110,53 @@ describe("chatAddressErrors: đơn lên từ Hộp chat", () => {
     const masked = { ...none, line: "8 Lê Lợi", phone: "******0001" };
     expect(chatAddressErrors(masked, false, { phone: "******0001", name: "Lan" })).toEqual({});
   });
+});
+
+describe("prepaidCheck", () => {
+  const had = { deposit: 0, bankTransfer: 0 };
+  const at = (
+    deposit: string,
+    bank: string,
+    grand: number | null,
+    over: Partial<Parameters<typeof prepaidCheck>[0]> = {},
+  ) => prepaidCheck({ deposit, bank, grand, had, other: 0, locked: false, ...over });
+  it("Thu khách = tổng − cọc − chuyển khoản; ô trống là 0đ; trả đủ thì còn 0đ", () => {
+    expect(at("", "200.000", 500_000)).toMatchObject({ collect: 300_000, depositError: null, bankError: null });
+    expect(at("50.000", "200.000", 500_000).collect).toBe(250_000);
+    expect(at("", "", 500_000)).toMatchObject({ collect: 500_000, value: had });
+    expect(at("100.000", "400.000", 500_000)).toMatchObject({ collect: 0, bankError: null });
+    expect(at("", "200.000", null).collect).toBeNull();
+  });
+  it("vượt tổng một đồng, ô sai dạng: đỏ đúng ô", () => {
+    expect(at("", "500.001", 500_000).bankError).toContain("lớn hơn tổng đơn 500.000đ");
+    expect(at("500.001", "", 500_000).depositError).toContain("lớn hơn tổng đơn");
+    expect(at("abc", "", 500_000)).toMatchObject({ depositError: "Nhập số tiền bằng số, ví dụ 200.000", value: null });
+  });
+  it("bớt hàng làm tổng nhỏ hơn tiền đã trả: nói rõ khách đã trả bao nhiêu", () => {
+    const paid = { had: { deposit: 50_000, bankTransfer: 200_000 } };
+    expect(at("50.000", "200.000", 199_000, paid).bankError).toBe(
+      "Khách đã trả trước 250.000đ, lớn hơn tổng đơn 199.000đ",
+    );
+  });
+  it("khoản đã thu khác trừ vào Thu khách; tiền cấn trừ đổi hàng thừa không chặn sửa đơn", () => {
+    expect(at("", "100.000", 500_000, { other: 150_000 }).collect).toBe(250_000);
+    expect(at("", "400.000", 500_000, { other: 150_000 }).bankError).not.toBeNull();
+    expect(at("", "", 100_000, { other: 150_000 })).toMatchObject({ bankError: null, depositError: null });
+  });
+  it("đơn đã gửi hãng: không báo lỗi, không gửi", () => {
+    const v = { had: { deposit: 0, bankTransfer: 200_000 }, locked: true };
+    expect(at("", "200.000", 100_000, v)).toMatchObject({ bankError: null, depositError: null });
+    expect(prepaidPatch(v.had, v.had, true, true)).toEqual({});
+  });
+});
+
+it("prepaidPatch: gửi khi đổi tiền, hoặc khi sửa đơn đang có tiền trả trước (máy chủ kiểm lại với tổng mới)", () => {
+  const none = { deposit: 0, bankTransfer: 0 };
+  const paid = { deposit: 0, bankTransfer: 200_000 };
+  expect(prepaidPatch(paid, none, false, false)).toEqual({ prepaid: paid });
+  expect(prepaidPatch(none, paid, false, false)).toEqual({ prepaid: none });
+  expect(prepaidPatch(paid, paid, false, false)).toEqual({});
+  expect(prepaidPatch(paid, paid, true, false)).toEqual({ prepaid: paid });
+  expect(prepaidPatch(none, none, true, false)).toEqual({});
+  expect(prepaidPatch(null, paid, true, false)).toEqual({});
 });

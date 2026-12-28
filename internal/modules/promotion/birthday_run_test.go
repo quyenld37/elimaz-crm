@@ -160,7 +160,7 @@ func TestBirthdayDue_Rules(t *testing.T) {
 }
 
 // [WB05] Lượt phát: chỉ khách đủ điều kiện (đăng ký đủ sớm, có đơn giao hay cờ đơn cũ, chưa dừng, sinh nhật trong cửa
-// sổ) nhận đúng một mã gắn SĐT, mỗi mã một lượt, giảm 50.000 cho đơn từ 300.000, kênh web; chạy lại cùng ngày không phát
+// sổ) nhận đúng một mã gắn SĐT, mỗi mã một lượt, giảm 50.000 cho đơn từ 300.000, mọi kênh; chạy lại cùng ngày không phát
 // mã thứ hai; tắt → không phát. Lượt ghi vào birthday_runs.
 func TestRunBirthdayGifts_OnlyEligibleOnce(t *testing.T) {
 	t.Parallel()
@@ -185,7 +185,7 @@ func TestRunBirthdayGifts_OnlyEligibleOnce(t *testing.T) {
 		n := e.count(`SELECT count(*) FROM promotion.birthday_gifts g JOIN promotion.coupons k ON k.id = g.coupon_id
 			JOIN promotion.coupon_batches b ON b.id = k.batch_id
 			WHERE g.customer_id = $1 AND g.gift_year = 2026 AND g.run_id = $2 AND k.bound_phone = $3 AND k.max_uses = 1
-			AND k.discount_kind = 'fixed' AND k.value = 50000 AND k.min_subtotal = 300000 AND k.channels = '{web}'
+			AND k.discount_kind = 'fixed' AND k.value = 50000 AND k.min_subtotal = 300000 AND k.channels = '{}'
 			AND k.valid_from = '2026-11-24 00:00+07' AND k.given_at IS NULL AND b.purpose = 'birthday'`,
 			c.customerID, r.ID, "+84"+c.phone[1:])
 		if want := map[bool]int{true: 1, false: 0}[c.expectGift]; n != want {
@@ -224,6 +224,53 @@ func TestRunBirthdayGifts_OnlyEligibleOnce(t *testing.T) {
 	e.seedBirthday(late)
 	if r, err := e.runGifts(promotion.BirthdayTriggerManual, bdNow()); err != nil || r.Given != 0 {
 		t.Errorf("tắt vẫn phát: %+v %v", r, err)
+	}
+}
+
+// giftCode phát quà cho khách c (đủ điều kiện) rồi trả mã đã phát.
+func (e *env) giftCode(c *bdCustomer) string {
+	e.t.Helper()
+	e.seedBirthday(c)
+	if r, err := e.runGifts(promotion.BirthdayTriggerManual, bdNow()); err != nil || r.Given != 1 {
+		e.t.Fatalf("lượt phát: %+v %v", r, err)
+	}
+	var code string
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(e.t.Context(), `SELECT code FROM promotion.coupons`).Scan(&code)
+	})
+	return code
+}
+
+// [KM-6] Mã sinh nhật dùng được ở đơn nhân viên lên (Facebook, tự nhập) cho đúng khách; SĐT của khách khác bị từ chối.
+func TestBirthdayCoupon_StaffOrder(t *testing.T) {
+	t.Parallel()
+	e := newGiftEnv(t)
+	c := &bdCustomer{phone: "0912000001", day: 28, month: 11, savedAgo: 60 * 24 * time.Hour, delivered: 1}
+	code := e.giftCode(c)
+	for _, channel := range []string{"facebook", "manual"} {
+		in := promotion.EvalInput{Base: 400000, Channel: channel, Phone: "0912000001", Now: bdNow()}
+		if r := e.check(code, in); r.Reason != "" || r.Discount != 50000 {
+			t.Errorf("%s, đúng khách: %+v", channel, r)
+		}
+		in.Phone = "0912000009"
+		if r := e.check(code, in); r.Reason != promotion.ReasonBoundOther || r.Discount != 0 {
+			t.Errorf("%s, khách khác: %+v", channel, r)
+		}
+	}
+}
+
+// [KM-6] Mã phát mới vẫn dùng trên web như trước: đúng SĐT được giảm, dưới mức đơn tối thiểu thì không.
+func TestBirthdayCoupon_WebStillWorks(t *testing.T) {
+	t.Parallel()
+	e := newGiftEnv(t)
+	code := e.giftCode(&bdCustomer{phone: "0912000001", day: 28, month: 11, savedAgo: 60 * 24 * time.Hour, delivered: 1})
+	in := promotion.EvalInput{Base: 300000, Channel: "web", Phone: "0912000001", Now: bdNow()}
+	if r := e.check(code, in); r.Reason != "" || r.Discount != 50000 {
+		t.Errorf("web: %+v", r)
+	}
+	in.Base = 299999
+	if r := e.check(code, in); r.Reason != promotion.ReasonMinSubtotal {
+		t.Errorf("web, đơn nhỏ: %+v", r)
 	}
 }
 

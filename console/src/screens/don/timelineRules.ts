@@ -81,7 +81,18 @@ function rowOf(t: TimelineItem, before: string | undefined, manyShipments: boole
   }
   if (t.kind === "claim") return { action: "Nhận đơn", change: null, detail: null };
   if (t.kind === "payment") {
-    return { action: "Thu tiền", change: formatMoney(Number(s.amount ?? 0)), detail: null };
+    // Tiền trả trước: ghi số trước, số sau; phiếu giảm (số âm) không hiện thành một lần thu.
+    const prepaid = s.method === "deposit" ? "Tiền đặt cọc" : s.method === "bank_transfer" ? "Tiền chuyển khoản" : null;
+    if (prepaid !== null && s.to !== undefined) {
+      const from = Number(s.from ?? 0);
+      const to = formatMoney(Number(s.to));
+      return { action: prepaid, change: from === 0 ? to : `${formatMoney(from)} → ${to}`, detail: null };
+    }
+    const amount = Number(s.amount ?? 0);
+    // Đơn đã từng chi hoàn: máy chủ không gửi số trước, số sau.
+    if (prepaid !== null && amount < 0)
+      return { action: prepaid, change: `Giảm ${formatMoney(-amount)}`, detail: null };
+    return { action: "Thu tiền", change: formatMoney(amount), detail: null };
   }
   return null;
 }

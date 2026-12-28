@@ -14,6 +14,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "cn";
 import {
+  CodeLink,
   EmptyBlock,
   FilterSelect,
   ListPager,
@@ -211,19 +212,14 @@ interface RowProps {
   onOpenOrder: ((orderId: string) => void) | undefined;
 }
 
-function Ref({ r, onOpen }: { r: OrderRequestSummary; onOpen: (id: string) => void }) {
-  return (
-    <Button
-      variant="link"
-      className="h-auto p-0 font-semibold tabular-nums"
-      onClick={() => {
-        onOpen(r.id);
-      }}
-    >
-      {r.ref}
-    </Button>
-  );
-}
+const Ref = ({ r, onOpen }: { r: OrderRequestSummary; onOpen: (id: string) => void }) => (
+  <CodeLink
+    code={r.ref}
+    onOpen={() => {
+      onOpen(r.id);
+    }}
+  />
+);
 
 function OrderCode({ r, onOpenOrder }: { r: OrderRequestSummary; onOpenOrder: RowProps["onOpenOrder"] }) {
   if (onOpenOrder === undefined) return <span className="tabular-nums">{r.orderCode}</span>;
