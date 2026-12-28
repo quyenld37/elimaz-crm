@@ -531,6 +531,12 @@ function write(path: string, body: Obj, trial: string): Reply {
     }
     case "flags":
       flags.set(kind, { doNotContact: body.doNotContact === true, noAds: body.noAds === true });
+      for (const t of open())
+        if (
+          t.customer.id === kind &&
+          (body.doNotContact === true || (body.noAds === true && ["sell", "second", "winback"].includes(t.kind)))
+        )
+          t.status = "done";
       return ok(profile(kind));
     default:
       return fail(404, "not_found");
