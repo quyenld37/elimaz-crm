@@ -301,7 +301,7 @@ SELECT s.id, s.code, s.order_id, s.carrier_key, s.carrier_account_id, a.name AS 
        s.fee_actual, s.weight_grams, s.options, s.picked_up_at, s.delivered_at, s.last_status_at,
        s.last_carrier_event_at, s.last_synced_at, s.last_sync_error, s.stuck_since, s.needs_review,
        (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id,
-       s.sort_code, s.zone_code, s.return_sort_code
+       s.sort_code, s.zone_code, s.return_sort_code, s.last_carrier_error
 FROM fulfillment.shipments s
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
 WHERE s.order_id = $1 AND ($2::uuid IS NULL OR s.id < $2::uuid)
@@ -351,6 +351,7 @@ type OrderShipmentViewsRow struct {
 	SortCode           string
 	ZoneCode           string
 	ReturnSortCode     string
+	LastCarrierError   pgtype.Text
 }
 
 // Mọi vận đơn của đơn (cả đã hủy), mới nhất trước (id uuidv7 giảm dần), trang sau after.
@@ -399,6 +400,7 @@ func (q *Queries) OrderShipmentViews(ctx context.Context, arg OrderShipmentViews
 			&i.SortCode,
 			&i.ZoneCode,
 			&i.ReturnSortCode,
+			&i.LastCarrierError,
 		); err != nil {
 			return nil, err
 		}
@@ -444,7 +446,7 @@ func (q *Queries) QuoteForShip(ctx context.Context, id uuid.UUID) (QuoteForShipR
 const resendShipmentCreate = `-- name: ResendShipmentCreate :one
 UPDATE fulfillment.shipments
 SET create_state = 'pending', create_attempts = create_attempts + 1, create_in_doubt_at = NULL, updated_at = now(),
-    version = version + 1
+    last_carrier_error = NULL, last_carrier_error_at = NULL, version = version + 1
 WHERE id = $1 AND status = 'creating' AND create_state = 'not_sent'
 RETURNING create_attempts, version
 `
@@ -455,7 +457,7 @@ type ResendShipmentCreateRow struct {
 }
 
 // "Gửi lại": vận đơn creating mà chắc chắn hãng chưa tạo → lần gửi mới (create_attempts + 1), chờ kết quả. Không đúng
-// trạng thái → pgx.ErrNoRows.
+// trạng thái → pgx.ErrNoRows. Xóa lỗi hãng của lần gửi trước để lần này không báo nhầm lý do cũ.
 func (q *Queries) ResendShipmentCreate(ctx context.Context, id uuid.UUID) (ResendShipmentCreateRow, error) {
 	row := q.db.QueryRow(ctx, resendShipmentCreate, id)
 	var i ResendShipmentCreateRow
@@ -548,7 +550,7 @@ SELECT s.id, s.code, s.order_id, s.carrier_key, s.carrier_account_id, a.name AS 
        s.fee_actual, s.weight_grams, s.options, s.picked_up_at, s.delivered_at, s.last_status_at,
        s.last_carrier_event_at, s.last_synced_at, s.last_sync_error, s.stuck_since, s.needs_review,
        (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id,
-       s.sort_code, s.zone_code, s.return_sort_code
+       s.sort_code, s.zone_code, s.return_sort_code, s.last_carrier_error
 FROM fulfillment.shipments s
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
 WHERE s.id = $1
@@ -590,6 +592,7 @@ type ShipmentViewByIDRow struct {
 	SortCode           string
 	ZoneCode           string
 	ReturnSortCode     string
+	LastCarrierError   pgtype.Text
 }
 
 // Một vận đơn cho màn (ShipmentView, không ship_to) kèm kho của tài khoản (phạm vi quyền).
@@ -632,6 +635,7 @@ func (q *Queries) ShipmentViewByID(ctx context.Context, id uuid.UUID) (ShipmentV
 		&i.SortCode,
 		&i.ZoneCode,
 		&i.ReturnSortCode,
+		&i.LastCarrierError,
 	)
 	return i, err
 }

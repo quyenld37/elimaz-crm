@@ -28,7 +28,7 @@ import { Paper, PrintPreview, printFrame } from "../../shared/in/PrintFrame";
 import { ORDER_KINDS, RETURN_KIND_PRINT, type PrintKind, type Values } from "../../shared/in/printTemplates";
 import { useFits, type Fits } from "../../shared/in/printFit";
 import { usePrintTemplates, withShopTemplate } from "../../shared/in/shopTemplates";
-import { useShopProfile, type ShopProfile } from "../../shared/shopProfile";
+import { senderOf, useShopProfile, type ShopProfile } from "../../shared/shopProfile";
 import { cutText } from "./cutText";
 import { failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge } from "./orderBits";
@@ -216,7 +216,7 @@ export function PrintWarnings({ job }: { job: PrintJob }) {
           {formatCount(job.failed)} đơn chưa tải được nên không có trong bản in.
         </p>
       )}
-      <ShopWarning shop={job.shop} />
+      <ShopWarning shop={job.shop} warehouses={job.ready.map((o) => o.warehouseId)} />
       {job.base && <BaseWarning />}
     </>
   );
@@ -230,16 +230,20 @@ function BaseWarning() {
   );
 }
 
-/** Shop chưa nhập đủ thông tin: nói trước khi in, kèm chỗ nhập. */
-function ShopWarning({ shop }: { shop: ShopProfile }) {
+/** Shop và kho của đơn chưa nhập đủ thông tin: nói trước khi in, kèm chỗ nhập. */
+function ShopWarning({ shop, warehouses }: { shop: ShopProfile; warehouses: readonly (string | undefined)[] }) {
   const { can } = usePerms();
   const noName = shop.name.trim() === "";
-  const missing = [shop.phone === "" ? "SĐT" : "", shop.address === "" ? "địa chỉ" : ""].filter((x) => x !== "");
+  const from = warehouses.map((id) => senderOf(shop, id));
+  const missing = [
+    from.some((f) => f.phone === "") ? "SĐT" : "",
+    from.some((f) => f.address === "") ? "địa chỉ" : "",
+  ].filter((x) => x !== "");
   if (!noName && missing.length === 0) return null;
   return (
     <p role="alert" className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
       {noName && `Chưa có tên shop, phiếu đang ghi ${DEFAULT_SHOP_NAME}. `}
-      {missing.length > 0 && `Chưa có ${missing.join(", ")} của shop, chỗ đó trên phiếu để trống. `}
+      {missing.length > 0 && `Chưa có ${missing.join(", ")} của kho, chỗ đó trên phiếu để trống. `}
       {can("shop.settings.manage") ? (
         <Link to="/cai-dat/chung" className="font-semibold underline">
           Nhập ở Cài đặt chung
@@ -389,7 +393,7 @@ export function PrintReturn({ r, onClose }: { r: Return; onClose: () => void }) 
           sheet.gate
         ) : (
           <>
-            <ShopWarning shop={sheet.shop} />
+            <ShopWarning shop={sheet.shop} warehouses={[undefined]} />
             {sheet.base && <BaseWarning />}
             {isMasked(r.customerPhone ?? "") && <MaskedPhoneWarning />}
             <PrintPreview kind={sheet.kindOf(RETURN_KIND_PRINT)} values={[returnValues(r, sheet.shop)]} frame={frame} />

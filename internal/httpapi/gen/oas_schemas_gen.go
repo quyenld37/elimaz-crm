@@ -1757,11 +1757,18 @@ func (s *AffiliateDayRow) SetCommission(val Money) {
 
 // Ref: #/components/schemas/AffiliateDetail
 type AffiliateDetail struct {
-	Affiliate Affiliate          `json:"affiliate"`
-	Balances  AffiliateBalances  `json:"balances"`
-	Held      AffiliateHeld      `json:"held"`
-	Profile   StaffPayoutProfile `json:"profile"`
-	Links     []WebAffiliateLink `json:"links"`
+	// Tên miền website mặc định của shop, để dựng link giới thiệu (?ref=<mã>).
+	WebsiteDomain string             `json:"websiteDomain"`
+	Affiliate     Affiliate          `json:"affiliate"`
+	Balances      AffiliateBalances  `json:"balances"`
+	Held          AffiliateHeld      `json:"held"`
+	Profile       StaffPayoutProfile `json:"profile"`
+	Links         []WebAffiliateLink `json:"links"`
+}
+
+// GetWebsiteDomain returns the value of WebsiteDomain.
+func (s *AffiliateDetail) GetWebsiteDomain() string {
+	return s.WebsiteDomain
 }
 
 // GetAffiliate returns the value of Affiliate.
@@ -1787,6 +1794,11 @@ func (s *AffiliateDetail) GetProfile() StaffPayoutProfile {
 // GetLinks returns the value of Links.
 func (s *AffiliateDetail) GetLinks() []WebAffiliateLink {
 	return s.Links
+}
+
+// SetWebsiteDomain sets the value of WebsiteDomain.
+func (s *AffiliateDetail) SetWebsiteDomain(val string) {
+	s.WebsiteDomain = val
 }
 
 // SetAffiliate sets the value of Affiliate.
@@ -19216,10 +19228,10 @@ type CreateOrderOK Order
 
 func (*CreateOrderOK) createOrderRes() {}
 
-// Đúng một trong customerId (khách có sẵn), customer (khách mới; SĐT đã là của hồ
-// sơ khác thì khách mới không giữ số, đơn ghi cảnh báo
-// phone_belongs_to_other_customer, Task 435). shipAddress bắt buộc khi không gửi intent (luật
-// M1) và khi intent là confirmed.
+// Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT
+// đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn
+// lại tạo khách mới). shipAddress bắt buộc khi không gửi intent (luật M1) và khi
+// intent là confirmed.
 // Ref: #/components/schemas/CreateOrderRequest
 type CreateOrderRequest struct {
 	Customer   OptCreateOrderRequestCustomer `json:"customer"`
@@ -66457,7 +66469,10 @@ type Shipment struct {
 	// Kết quả lệnh tạo ở hãng (Q-5); unknown là "không rõ hãng đã tạo chưa".
 	CreateState OptShipmentCreateState `json:"createState"`
 	// Lý do hủy: order_cancel, replace, create_rejected, carrier_cancelled, manual, staff_after_unknown.
-	CancelKind         OptString         `json:"cancelKind"`
+	CancelKind OptString `json:"cancelKind"`
+	// Vì sao không tạo được vận đơn: "<mã>: <thông điệp đã che>" (hãng từ chối,
+	// hay tài khoản hãng không dùng được). Chỉ có khi cancelKind là create_rejected.
+	CreateError        OptString         `json:"createError"`
 	CodCollectedAmount OptMoney          `json:"codCollectedAmount"`
 	FeeActual          OptMoney          `json:"feeActual"`
 	WeightGrams        OptInt32          `json:"weightGrams"`
@@ -66601,6 +66616,11 @@ func (s *Shipment) GetCreateState() OptShipmentCreateState {
 // GetCancelKind returns the value of CancelKind.
 func (s *Shipment) GetCancelKind() OptString {
 	return s.CancelKind
+}
+
+// GetCreateError returns the value of CreateError.
+func (s *Shipment) GetCreateError() OptString {
+	return s.CreateError
 }
 
 // GetCodCollectedAmount returns the value of CodCollectedAmount.
@@ -66826,6 +66846,11 @@ func (s *Shipment) SetCreateState(val OptShipmentCreateState) {
 // SetCancelKind sets the value of CancelKind.
 func (s *Shipment) SetCancelKind(val OptString) {
 	s.CancelKind = val
+}
+
+// SetCreateError sets the value of CreateError.
+func (s *Shipment) SetCreateError(val OptString) {
+	s.CreateError = val
 }
 
 // SetCodCollectedAmount sets the value of CodCollectedAmount.
@@ -68358,7 +68383,10 @@ type ShopProfile struct {
 	Phone    string                 `json:"phone"`
 	Address  string                 `json:"address"`
 	Business OptShopBusinessProfile `json:"business"`
-	Version  int64                  `json:"version"`
+	// Kho đã có địa chỉ lấy hàng, kho đang dùng đứng trước. Phiếu lấy SĐT, địa
+	// chỉ ở đây khi phone, address của shop để trống.
+	Senders []ShopSender `json:"senders"`
+	Version int64        `json:"version"`
 }
 
 // GetName returns the value of Name.
@@ -68379,6 +68407,11 @@ func (s *ShopProfile) GetAddress() string {
 // GetBusiness returns the value of Business.
 func (s *ShopProfile) GetBusiness() OptShopBusinessProfile {
 	return s.Business
+}
+
+// GetSenders returns the value of Senders.
+func (s *ShopProfile) GetSenders() []ShopSender {
+	return s.Senders
 }
 
 // GetVersion returns the value of Version.
@@ -68406,6 +68439,11 @@ func (s *ShopProfile) SetBusiness(val OptShopBusinessProfile) {
 	s.Business = val
 }
 
+// SetSenders sets the value of Senders.
+func (s *ShopProfile) SetSenders(val []ShopSender) {
+	s.Senders = val
+}
+
 // SetVersion sets the value of Version.
 func (s *ShopProfile) SetVersion(val int64) {
 	s.Version = val
@@ -68413,6 +68451,44 @@ func (s *ShopProfile) SetVersion(val int64) {
 
 func (*ShopProfile) getShopProfileRes() {}
 func (*ShopProfile) putShopProfileRes() {}
+
+// SĐT, địa chỉ lấy hàng của một kho, viết đủ để in lên phiếu.
+// Ref: #/components/schemas/ShopSender
+type ShopSender struct {
+	WarehouseId uuid.UUID `json:"warehouseId"`
+	Phone       string    `json:"phone"`
+	Address     string    `json:"address"`
+}
+
+// GetWarehouseId returns the value of WarehouseId.
+func (s *ShopSender) GetWarehouseId() uuid.UUID {
+	return s.WarehouseId
+}
+
+// GetPhone returns the value of Phone.
+func (s *ShopSender) GetPhone() string {
+	return s.Phone
+}
+
+// GetAddress returns the value of Address.
+func (s *ShopSender) GetAddress() string {
+	return s.Address
+}
+
+// SetWarehouseId sets the value of WarehouseId.
+func (s *ShopSender) SetWarehouseId(val uuid.UUID) {
+	s.WarehouseId = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *ShopSender) SetPhone(val string) {
+	s.Phone = val
+}
+
+// SetAddress sets the value of Address.
+func (s *ShopSender) SetAddress(val string) {
+	s.Address = val
+}
 
 type SignedMoney int64
 

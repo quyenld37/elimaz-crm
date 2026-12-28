@@ -374,6 +374,9 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 **a. Đơn đặt lúc CTV bị tạm dừng:** xét theo lúc khách đặt, không theo lúc shop xác nhận.
 - Đặt trong lúc tạm dừng → 0đ, kể cả khi CTV hoạt động lại rồi shop mới xác nhận.
 - Đặt trước lúc tạm dừng → vẫn tính, dù máy xử lý đơn sau đó.
+- Đơn đổi hàng theo đơn gốc (cách chạy có từ trước, không đổi): đơn gốc được tính thì đơn đổi cũng được tính, kể cả khi đổi trong lúc tạm dừng.
+- CTV bị dừng trước bản này: lấy lần sửa hồ sơ gần nhất làm lúc bắt đầu dừng. Khi deploy, nếu đã có CTV bị dừng thì đối chiếu với nhật ký.
+- Lùi về bản chạy cũ: bản cũ không ghi khoảng dừng. Trong lúc đó đừng tạm dừng hay kích hoạt lại CTV.
 - Dừng nhầm: kích hoạt lại CTV → menu Thao tác, Gắn vào đơn → người thứ hai duyệt.
 
 **b. Số Đang giữ:** hồ sơ CTV tách hoa hồng của đơn máy giữ thành ô riêng, bớt khỏi Dự kiến và Chờ duyệt. Cột Chờ duyệt ở Danh sách CTV cũng không gồm phần đang giữ. Chỉ đổi cách hiện, tiền trả không đổi.

@@ -37,11 +37,11 @@ func NewFlash(d *db.DB, orders order.Writer, customers customer.Writer, now func
 
 func (f *Flash) clock() time.Time { return nowUTC(f.now) }
 
-// FlashBuyInput là một lượt mua: đợt và món trên đường dẫn, khách (đã tìm hay tạo), số lượng, mã đơn của website.
+// FlashBuyInput là một lượt mua: website của khóa kết nối, đợt và món trên đường dẫn, khách (đã tìm hay tạo), số lượng, mã đơn của website.
 type FlashBuyInput struct {
-	SaleID, ItemID, CustomerID uuid.UUID
-	Qty                        int
-	ExternalRef                string
+	WebsiteID, SaleID, ItemID, CustomerID uuid.UUID
+	Qty                                   int
+	ExternalRef                           string
 }
 
 // Customer tìm hay tạo khách của SĐT phone (đã chuẩn hóa) trong một transaction riêng của tenant (db.TxAPI): SĐT là
@@ -74,7 +74,8 @@ func (f *Flash) Buy(ctx context.Context, tx pgx.Tx, in FlashBuyInput, a order.Ac
 		return order.FlashBuyResult{}, fmt.Errorf("món không thuộc đợt: %w", promotion.ErrNotFound)
 	}
 	res, err := f.orders.BuyFlash(ctx, tx, order.FlashBuyInput{
-		ItemID: in.ItemID, CustomerID: in.CustomerID, Qty: in.Qty, ExternalRef: in.ExternalRef, Now: f.clock(),
+		WebsiteID: in.WebsiteID, ItemID: in.ItemID, CustomerID: in.CustomerID, Qty: in.Qty, ExternalRef: in.ExternalRef,
+		Now: f.clock(),
 	}, a)
 	if err != nil {
 		return order.FlashBuyResult{}, err //nolint:wrapcheck // sentinel của order giữ nguyên cho errors_web.go

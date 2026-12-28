@@ -15787,7 +15787,7 @@ components:
       additionalProperties: false
       required: [items, shippingFee]
       description: >-
-        Đúng một trong customerId (khách có sẵn), customer (khách mới; SĐT đã là của hồ sơ khác thì khách mới không giữ số, đơn ghi cảnh báo phone_belongs_to_other_customer, Task 435). shipAddress bắt buộc khi
+        Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn lại tạo khách mới). shipAddress bắt buộc khi
         không gửi intent (luật M1) và khi intent là confirmed.
       properties:
         customer:
@@ -16272,6 +16272,10 @@ components:
         cancelKind:
           type: string
           description: 'Lý do hủy: order_cancel, replace, create_rejected, carrier_cancelled, manual, staff_after_unknown'
+        createError:
+          type: string
+          maxLength: 300
+          description: 'Vì sao không tạo được vận đơn: "<mã>: <thông điệp đã che>" (hãng từ chối, hay tài khoản hãng không dùng được). Chỉ có khi cancelKind là create_rejected'
         codCollectedAmount:
           $ref: "#/components/schemas/Money"
         feeActual:
@@ -23197,7 +23201,20 @@ components:
         address: {type: string}
         business:
           $ref: "#/components/schemas/ShopBusinessProfile"
+        senders:
+          type: array
+          description: 'Kho đã có địa chỉ lấy hàng, kho đang dùng đứng trước. Phiếu lấy SĐT, địa chỉ ở đây khi phone, address của shop để trống.'
+          items:
+            $ref: "#/components/schemas/ShopSender"
         version: {type: integer, format: int64}
+    ShopSender:
+      type: object
+      required: [warehouseId, phone, address]
+      description: SĐT, địa chỉ lấy hàng của một kho, viết đủ để in lên phiếu.
+      properties:
+        warehouseId: {type: string, format: uuid}
+        phone: {type: string}
+        address: {type: string}
     PutShopProfileRequest:
       type: object
       additionalProperties: false
@@ -30861,8 +30878,11 @@ components:
           $ref: "#/components/schemas/Money"
     AffiliateDetail:
       type: object
-      required: [affiliate, balances, held, profile, links]
+      required: [affiliate, balances, held, profile, links, websiteDomain]
       properties:
+        websiteDomain:
+          type: string
+          description: Tên miền website mặc định của shop, để dựng link giới thiệu (?ref=<mã>)
         affiliate:
           $ref: "#/components/schemas/Affiliate"
         balances:

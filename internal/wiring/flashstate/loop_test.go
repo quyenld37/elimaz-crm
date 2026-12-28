@@ -48,6 +48,7 @@ type env struct {
 	gate   cache.AdmissionGate
 	shift  atomic.Int64 // độ lệch đồng hồ của cổng (ns)
 	tenant uuid.UUID
+	site   uuid.UUID // website mặc định của tenant
 	reg    *events.Registry
 	worker *queue.Worker
 	sale   flashtest.Sale
@@ -63,6 +64,7 @@ func newEnv(t *testing.T, slots int) *env {
 	t.Helper()
 	e := &env{t: t, staff: testkit.OpenStaff(t)}
 	e.tenant = e.staff.Tenant(t, "A")
+	e.site = e.staff.Site(t, e.tenant)
 	e.startHub(e.staff.App.Pool.Config().ConnString())
 	e.vk = testkit.StartValkey(t)
 	conn, err := cache.Dial(t.Context(), e.vk.URL("crm_gate"), cache.DialOptions{Name: "gate", OpTimeout: 2 * time.Second})
@@ -182,7 +184,7 @@ func (e *env) buy() string {
 	if err := tenancy.WithTenant(ctx, e.staff.App, e.tenant, func(tx pgx.Tx) error {
 		var err error
 		res, err = e.writer().BuyFlash(ctx, tx, order.FlashBuyInput{
-			ItemID: e.sale.Item, CustomerID: cust, Qty: 1, ExternalRef: fmt.Sprintf("FS-%d", n), Now: time.Now().UTC(),
+			WebsiteID: e.site, ItemID: e.sale.Item, CustomerID: cust, Qty: 1, ExternalRef: fmt.Sprintf("FS-%d", n), Now: time.Now().UTC(),
 		}, order.Actor{TenantID: e.tenant, UserID: uuid.New(), Type: order.ActorService})
 		return err //nolint:wrapcheck // test
 	}, db.TxFlashBuy); err != nil {

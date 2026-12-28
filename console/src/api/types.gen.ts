@@ -866,7 +866,7 @@ export type PlatformHealth = {
 };
 
 /**
- * Đúng một trong customerId (khách có sẵn), customer (khách mới; SĐT đã là của hồ sơ khác thì khách mới không giữ số, đơn ghi cảnh báo phone_belongs_to_other_customer, Task 435). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
+ * Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn lại tạo khách mới). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
  */
 export type CreateOrderRequest = {
     customer?: {
@@ -1146,6 +1146,10 @@ export type Shipment = {
      * Lý do hủy: order_cancel, replace, create_rejected, carrier_cancelled, manual, staff_after_unknown
      */
     cancelKind?: string;
+    /**
+     * Vì sao không tạo được vận đơn: "<mã>: <thông điệp đã che>" (hãng từ chối, hay tài khoản hãng không dùng được). Chỉ có khi cancelKind là create_rejected
+     */
+    createError?: string;
     codCollectedAmount?: Money;
     feeActual?: Money;
     weightGrams?: number;
@@ -5340,7 +5344,20 @@ export type ShopProfile = {
     phone: string;
     address: string;
     business?: ShopBusinessProfile;
+    /**
+     * Kho đã có địa chỉ lấy hàng, kho đang dùng đứng trước. Phiếu lấy SĐT, địa chỉ ở đây khi phone, address của shop để trống.
+     */
+    senders?: Array<ShopSender>;
     version: number;
+};
+
+/**
+ * SĐT, địa chỉ lấy hàng của một kho, viết đủ để in lên phiếu.
+ */
+export type ShopSender = {
+    warehouseId: string;
+    phone: string;
+    address: string;
 };
 
 export type PutShopProfileRequest = {
@@ -9976,6 +9993,10 @@ export type AffiliateHeld = {
 };
 
 export type AffiliateDetail = {
+    /**
+     * Tên miền website mặc định của shop, để dựng link giới thiệu (?ref=<mã>)
+     */
+    websiteDomain: string;
     affiliate: Affiliate;
     balances: AffiliateBalances;
     held: AffiliateHeld;

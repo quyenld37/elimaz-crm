@@ -198,6 +198,7 @@ func shipmentViewOut(v fulfillment.ShipmentView) *gen.Shipment {
 	if v.CancelKind != "" {
 		out.CancelKind = gen.NewOptString(v.CancelKind)
 	}
+	out.CreateError = nonEmpty(v.CreateError)
 	if v.LastSyncError != "" {
 		out.LastSyncError = gen.NewOptString(v.LastSyncError)
 	}

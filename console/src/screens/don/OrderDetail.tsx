@@ -47,6 +47,7 @@ import {
 } from "../../shared/khung";
 import { useCurrentShipment } from "../shipping/useShipment";
 import { isMasked } from "../../shared/phone";
+import { CarrierRefused } from "./CarrierRefused";
 import { CarrierSim } from "./CarrierSim";
 import { NO_STAFF } from "../../shared/orderReport";
 import { CustomerBar } from "../../shared/CustomerBar";
@@ -329,6 +330,7 @@ function View({
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
             {import.meta.env.MODE === "gia" && writable && <CarrierSim o={o} />}
+            {tab !== "in" && <CarrierRefused o={o} canRead={can(PERM.shipmentRead)} />}
             {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} onGo={p.onGo} />}
             {tab === "in" && <PackTab o={o} />}
             {tab === "gui" && (

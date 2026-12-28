@@ -158,6 +158,9 @@ XẾ" thay vì số tiền. Đơn SPX đã xem có đủ 4 kiểu in như mọi 
 - Đầu form có băng: "Tính năng sẽ ngừng hỗ trợ… Bạn cần sử dụng phiên bản mới v2". Bản đã xem là bản cũ (`/order/manage/add`); **bản V2 chưa mở xem**.
 - **Món hết hàng:** gõ đúng mã một màu, size đang có thể bán âm thì dòng vẫn được thêm vào đơn. Cột T cạnh ô SL hiện số tồn màu đỏ. Không có câu báo, nút Lưu vẫn bấm được.
 - **Chọn khách cũ:** gõ SĐT hiện gợi ý tên kèm SĐT; chọn thì Tên, Địa chỉ, Phường xã của khách được chép vào các ô của đơn, hiện thanh số đơn, cấp độ và khối Đơn hàng gần đây. Cạnh ô Điện thoại có nút lưu khách. Địa chỉ sau đó là của riêng đơn, sửa ngay trong form.
+- **Trùng SĐT (xem 28/12/2026, chỉ xem):** Nhanh coi một SĐT là một khách. Màn Đơn trùng 26–28/12 có 4 SĐT, mỗi số 2 đơn; tra từng số ở Danh sách
+  khách hàng đều ra đúng 1 hồ sơ, kể cả khi hai đơn khác kênh (Facebook và API). CRM làm theo: lên đơn không chọn khách mà SĐT đã có hồ sơ thì đơn
+  gắn vào hồ sơ đó, tên hồ sơ giữ nguyên, người nhận trên đơn theo tên đã gõ. Chưa thử trên Nhanh: gõ tên khác thì tên hồ sơ có đổi không.
 - Giá bán ở từng dòng là ô nhập. Cạnh ô trạng thái có dấu hỏi: "Trạng thái được ghi nhớ và chọn sẵn cho lần tiếp theo".
 - Trong trang có câu "Lưu đơn nháp khi khách chưa chốt mua sản phẩm, chỉ cung cấp tên, số điện thoại"; chưa tìm ra nó gắn với nút nào.
 

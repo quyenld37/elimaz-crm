@@ -139,3 +139,11 @@ export interface MoveLine { id: string; at: string; warehouseId: string; warehou
 - [ ] **Bước 1:** thay từng hàm của `pendingApi.ts` bằng client sinh; tệp trống thì xóa. Tab XNK giữ dữ liệu giả tới khi KHO-4 gộp.
 - [ ] **Bước 2:** kiểm hai tài khoản: chủ shop, nhân viên bán hàng. Mở tab Network: nhân viên bán hàng không nhận được `costPrice`, `avgCost`.
 - [ ] **Bước 3:** `npx tsc --noEmit -p .`, eslint, `npx vitest run src/screens/products src/app qa`; chạy lại 3 luồng. Commit, pull request, CI xanh → báo điều phối đánh ✅.
+
+### Màn 13. Tab Website (mở khóa 28/12/2026)
+
+**Tệp:** tạo `screens/products/WebsiteTab.tsx`, `ArticleEditor.tsx`; sửa `ProductForm.tsx`, `ProductDetail.tsx`, `editRules.ts`, `useSaveProduct.ts`. Nội dung: `san-pham.md` việc 13. Luật bài viết đã có ở `articleRules.ts`; bản soạn cũ xem ở `git log --diff-filter=D -- console/src/screens/products/ArticleEditor.tsx`.
+
+- [ ] **Bước 1:** mô tả ngắn, bốn loại khối, kéo đổi thứ tự, ảnh trong bài tải bằng đường tải ảnh đang dùng. Các ô khóa hiện đúng chỗ.
+- [ ] **Bước 2:** Hiện, Ẩn khỏi website; thiếu gì thì liệt kê bằng tiếng Việt, bấm vào nhảy tới đúng ô. Thêm mới mà chọn Đang bán: lưu ở Mới, tải ảnh, rồi mới đổi trạng thái; đổi không được thì nói rõ sản phẩm đã lưu ở Mới.
+- [ ] **Bước 3:** nối SP-6. Kiểm chung; 1512 và 375; mở website xem đúng bài vừa lưu; chủ shop chốt.

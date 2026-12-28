@@ -1250,6 +1250,8 @@ const CARRIER_MOVES: Record<string, string> = {
   delivery_failed: "delivery_failed",
   returning: "returning",
 };
+/** Vận đơn hãng từ chối của từng đơn: đơn không còn trỏ tới, chỉ còn trong danh sách vận đơn của đơn. */
+const REFUSED = new Map<string, Obj>();
 function carrierMove(body: Obj): Reply {
   const r = ROWS.find((x) => x.order.id === body.orderId);
   const to = str(body.to);
@@ -1267,6 +1269,19 @@ function carrierMove(body: Obj): Reply {
     logStatus(r, r.label, back, { reason: "carrier_rejected_cancel" }, CARRIER);
     s.status = back;
     return ok(relabel(r, back));
+  }
+  if (to === "create_rejected") {
+    REFUSED.set(str(r.order.id), {
+      ...s,
+      status: "cancelled",
+      createState: "rejected",
+      cancelKind: "create_rejected",
+      createError: "spx_13451: Get Product Info Failed",
+      trackingCode: undefined,
+      lastStatusAt: nowISO(),
+    });
+    r.shipment = undefined;
+    return ok(relabel(r, "confirmed", { currentShipmentId: undefined }));
   }
   if (to === "back_at_shop") {
     s.status = "returned";
@@ -1724,6 +1739,8 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
     case "POST shipping-quotes":
       QUOTED_SIZE.set(str(o.id), sizeKey(body));
       return ok({ requestId: nextId(0x34) }, 202);
+    case "GET shipments":
+      return ok({ items: [r.shipment, REFUSED.get(str(o.id))].filter((x) => x !== undefined) });
     case "POST shipments": {
       const chosen = objs(quotes(r, n).items).find((x) => x.quoteId === body.quoteId);
       // Như máy chủ: kích thước gửi khác lúc hỏi giá thì giá đó không dùng được.

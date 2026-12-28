@@ -16,11 +16,14 @@ Làm (chủ shop đồng ý 23/12):
 - [x] 4. Menu Khuyến mãi, tự kiểm (xong 25/12, bằng chứng: `bang-chung/khuyen-mai/`) → **chủ shop chốt giao diện 27/12**
 - [x] 5. Nối API thật (25/12; nghiệm thu với máy chủ thật 27/12: đạt 27 bước, `bang-chung/khuyen-mai/`)
 
-**Để sau, đang khóa:**
+**Chủ shop duyệt 28/12/2026, chưa làm.** Làm theo thứ tự 6 → 8 → 7: Flash sale khó nhất nên làm cuối.
 
-- [ ] 6. Chiến dịch giảm giá trên website
-- [ ] 7. Flash sale
+- [ ] 6. Chiến dịch giảm giá
 - [ ] 8. Quà sinh nhật
+- [ ] 7. Flash sale
+
+**Đang khóa:**
+
 - [ ] 9. Các màn máy chủ chưa có gì
 
 ## Từng mục: làm hay khóa
@@ -29,7 +32,7 @@ Làm (chủ shop đồng ý 23/12):
 |---|---|---|
 | Coupon | Nhanh. Xem lại tối 23/12: cả 4 chương trình đang có là mã thử hoặc do website tự tạo, chưa có chương trình nào nhân viên lập để bán hàng | Làm (chủ shop 23/12) |
 | Chiết khấu, Bảng giá, Tích điểm, Đổi điểm, Quà tặng, Hoa hồng bán hàng | Nhanh, 0 dòng | Khóa |
-| Chiến dịch giảm giá, Flash sale, Quà sinh nhật | Nhanh không có; máy chủ CRM làm sẵn cho website | Khóa |
+| Chiến dịch giảm giá, Flash sale, Quà sinh nhật | Nhanh không có; máy chủ CRM làm sẵn cho website | Mở khóa 28/12, việc 6, 7, 8 |
 
 ---
 
@@ -111,41 +114,120 @@ Vùng tiền: test trước, `reviewer` ĐẠT rồi mới commit. Việc máy c
 
 ---
 
-## Việc 6 (khóa, để sau). Chiến dịch giảm giá trên website
+## Chọn loại khuyến mãi nào
+
+| Muốn gì | Dùng | Khách thấy |
+|---|---|---|
+| Khách phải nhập mã mới được giảm | Coupon (việc 1 đến 3) | Giá thường, giảm lúc nhập mã |
+| Giảm giá cả nhóm hàng vài ngày | Chiến dịch (việc 6) | Giá gạch, giá mới ở mọi trang |
+| Giá sốc, ít suất, trong vài giờ | Flash sale (việc 7) | Đồng hồ đếm ngược, số suất còn |
+| Tặng riêng từng khách dịp sinh nhật | Quà sinh nhật (việc 8) | Mã riêng của khách |
+
+## Việc 6. Chiến dịch giảm giá
+
+**Chủ shop duyệt 28/12/2026.**
+
+**Ví dụ:** cuối tuần giảm 30% mọi áo sơ mi, từ 0h thứ Bảy tới hết Chủ nhật. Tạo một lần; đúng giờ giá web tự giảm, hết giờ tự về giá cũ. Nếu chọn áp cả đơn nhân viên thì khách mua qua Facebook cũng được đúng giá đó, nhân viên không phải tự tính.
 
 **Mở từ đâu:** menu Khuyến mãi → Chiến dịch giảm giá.
 
-**Hiện gì:** danh sách: tên, % giảm, phạm vi (mọi sản phẩm, chọn sản phẩm, danh mục), thời gian, trạng thái, doanh số. Form: tên, %, phạm vi, cho dùng kèm mã giảm giá, hàng xả, từ ngày, đến ngày.
+**Hiện gì:**
+- **Danh sách:** Tên · Giảm % · Áp cho (mọi sản phẩm, số sản phẩm, tên danh mục) · Nơi áp · Thời gian · Trạng thái (Nháp, Tạm dừng, Sắp chạy, Đang chạy, Đã kết thúc) · Doanh thu của đơn đã giao · menu. Tab theo trạng thái, ô tìm theo tên.
+- **Form:**
+  - Tên (tối đa 120 ký tự); Giảm %, không quá mức trần của shop (đang là 50%).
+  - Áp cho: mọi sản phẩm, chọn sản phẩm, chọn danh mục (tối đa 30 mục). **Chọn danh mục cha thì tính cả danh mục con**; ghi rõ bao nhiêu sản phẩm.
+  - **Nơi áp:** Chỉ website (mặc định), hoặc Website và đơn nhân viên lên.
+  - Cho dùng thêm mã giảm giá: mặc định tắt.
+  - Hiện là "Siêu ưu đãi" trên website.
+  - Từ ngày giờ, đến ngày giờ.
 
-**Bấm từng bước:** tạo → **Xem trước bắt buộc** (bao nhiêu sản phẩm đổi giá, giá mới) → Bật, ghi lý do → giá trên website đổi. Tạm dừng → giá về như cũ. Đang bật thì phải tạm dừng mới sửa được.
+**Bấm từng bước:**
+1. Thêm mới → Lưu: ở trạng thái Nháp, giá chưa đổi.
+2. **Xem trước:** số sản phẩm, số màu và size bị đổi giá, tối đa 12 ví dụ giá cũ → giá mới. Phải xem trước mới bật được.
+3. **Bật** → ghi lý do → tới giờ thì giá đổi.
+4. **Tạm dừng** → ghi lý do → giá về như cũ ngay. Đang bật thì phải tạm dừng mới sửa được.
+5. Menu dòng: Sao chép link ưu đãi (để đăng Facebook), Xóa (không xóa được khi đang bật).
 
-**Khóa gì:** không có. **Khi lỗi:** sản phẩm đổi sau khi xem trước → bắt xem trước lại.
+**Đơn nhân viên lên, khi chiến dịch áp cả hai nơi:**
+- Chọn sản phẩm vào đơn → dòng đó tự có giảm giá, ghi tên chiến dịch.
+- Nhân viên tự sửa giá hoặc giảm giá dòng đó → theo số nhân viên gõ, dòng không tính vào chiến dịch nữa.
+- Đơn đã lưu giữ nguyên giá, chiến dịch hết giờ cũng không đổi. Sửa đơn thêm món mới thì món mới theo giá lúc sửa.
+- Chiến dịch vừa hết giờ trong lúc đang gõ đơn → lúc Lưu báo giá đã đổi, hiện giá mới để nhân viên xem lại.
+- Đơn chốt từ Hộp chat và Live theo cùng cách này.
 
-**API và cách kiểm:** `listWebCampaigns`, `createWebCampaign`, `saveWebCampaign`, `previewWebCampaign`, `setWebCampaignState`, `listCampaignTargets`, `deleteWebCampaign`: đủ. Website đang chạy lấy chiến dịch từ trang admin cũ; mở khóa thì phải chọn một nơi, không chạy cả hai.
+**Hai chiến dịch trùng sản phẩm:** lấy giá thấp nhất, không cộng dồn. Xem trước báo có bao nhiêu sản phẩm đang ở chiến dịch khác.
 
-## Việc 7 (khóa, để sau). Flash sale
+**Khóa gì:** giảm theo số tiền, mua X tặng Y, giảm theo nhóm khách.
+
+**Khi lỗi:** % vượt trần → đỏ dưới ô, ghi mức trần. Sản phẩm đổi sau khi xem trước → bắt xem trước lại. Người khác vừa sửa → tải lại. Chiến dịch không có sản phẩm nào → không cho bật.
+
+**Quyền:** như Coupon (`promotion.read`, `promotion.manage`): Chủ, Kiểm soát viên, Trưởng nhóm CSKH.
+
+**API và cách kiểm:** `listWebCampaigns`, `countWebCampaigns`, `getWebCampaign`, `createWebCampaign`, `saveWebCampaign`, `previewWebCampaign`, `setWebCampaignState`, `deleteWebCampaign`, `listCampaignTargets`, `getWebCampaignSettings`: đủ cho phần website. **Máy chủ phải thêm:**
+- Trường Nơi áp cho chiến dịch.
+- Tính giá chiến dịch khi nhân viên tạo, sửa đơn (nay chỉ có ở đơn website).
+- Danh mục cha tính cả danh mục con (nay chỉ đúng danh mục được chọn).
+- Xem trước báo số sản phẩm trùng chiến dịch khác.
+
+Vùng tiền: viết test trước, `reviewer` ĐẠT. Báo cáo Chiết khấu đã tách riêng phần giảm của chiến dịch.
+Kiểm: đủ ba phạm vi; danh mục có con; hai chiến dịch trùng nhau; mã giảm giá đi kèm khi bật và khi tắt; đơn nhân viên trước giờ, trong giờ, sau giờ; giá ở web, CRM, báo cáo khớp nhau.
+
+## Việc 7. Flash sale
+
+**Chủ shop duyệt 28/12/2026.** Làm sau việc 6 và 8.
+
+**Ví dụ:** 20h đến 21h, 20 áo size M giá 99.000đ, mỗi khách một cái. Lên lịch xong, CRM giữ riêng 20 cái, nhân viên không bán nhầm qua Facebook. Tới 20h web tự mở; bán hết hoặc tới 21h thì đóng, cái còn thừa về lại kho.
 
 **Mở từ đâu:** menu Khuyến mãi → Flash sale.
 
-**Hiện gì:** danh sách đợt: tên, giờ, trạng thái (nháp, đã lên lịch, đang mở, đã đóng), số món, đã bán, doanh thu. Trong đợt: từng màu, size, giá thường, giá flash, số suất, mỗi khách tối đa.
+**Hiện gì:**
+- **Danh sách:** Tên · Giờ mở, giờ đóng · Trạng thái (Nháp, Đã lên lịch, Đang mở, Đã đóng) · Số món.
+- **Trong đợt, mỗi dòng một màu và size:** Giá thường · Giá flash · Số suất (1 đến 20.000) · Mỗi khách tối đa (1 đến 10, mặc định 1) · Giữ hàng mấy phút khi khách đang đặt (5 đến 30, mặc định 10).
+- **Khi đang chạy:** từng món còn trống, đang giữ, đã bán, đã trả, số khách.
 
-**Bấm từng bước:** tạo đợt → thêm món → Lên lịch, **hàng được giữ riêng cho đợt**, có thể bán ở kênh khác giảm → tới giờ tự mở → đóng, suất thừa về lại kho.
+**Bấm từng bước:**
+1. Thêm mới: tên, giờ mở, giờ đóng (dài nhất 7 ngày) → Lưu nháp.
+2. Thêm món: chọn sản phẩm, tích màu và size, đặt một giá và số suất cho cả nhóm, sửa riêng dòng cần khác.
+3. **Lên lịch** → hỏi lại, ghi rõ sẽ giữ bao nhiêu cái; "Có thể bán" ở kênh khác giảm đúng số đó.
+4. Tới giờ tự mở, hết giờ tự đóng. Đang chạy chỉ **Thêm suất** hoặc **Đóng sớm**, không sửa giá.
 
-**Khóa gì:** không có. **Khi lỗi:** thiếu hàng → nói món nào thiếu mấy cái. Trùng giờ đợt khác → chặn.
+**Khóa gì:** đơn nhân viên lên không bán theo giá flash; đợt lặp lại hằng tuần.
 
-**API và cách kiểm:** `listFlashSales`, `createFlashSale`, `addFlashItem`, `updateFlashItem`, `addFlashSlots`, `scheduleFlashSale`, `closeFlashSale`, `flashSaleLive`: đủ. Kiểm: hai khách mua suất cuối.
+**Khi lỗi:** thiếu hàng → bảng từng món cần mấy, còn mấy; không giữ món nào. Trùng giờ đợt khác có cùng món → chặn. Giá flash không thấp hơn giá thường → đỏ ở dòng đó. Đợt chưa có món → không lên lịch được.
 
-## Việc 8 (khóa, để sau). Quà sinh nhật
+**Quyền:** hiện chỉ tài khoản chủ có `promotion.flash.read`, `promotion.flash.manage`. Đề xuất: như Coupon.
 
-**Mở từ đâu:** menu Khuyến mãi → Quà sinh nhật.
+**API và cách kiểm:** `listFlashSales`, `countFlashSales`, `getFlashSale`, `createFlashSale`, `updateFlashSale`, `deleteFlashSale`, `addFlashItem`, `updateFlashItem`, `removeFlashItem`, `scheduleFlashSale`, `addFlashSlots`, `closeFlashSale`, `flashSaleLive`: đủ. **Phía website:** tính năng đang tắt (`FLASH_SALE_ENABLED`), phải bật và deploy web; làm ở phiên web, hỏi chủ shop trước khi deploy.
+Kiểm: hai khách tranh suất cuối; khách giữ suất rồi bỏ; thêm suất khi đang chạy; đóng sớm; tồn kho trước và sau đợt khớp nhau.
 
-**Hiện gì:** cài đặt: bật tắt, số tiền tặng, đơn tối thiểu, tặng trước mấy ngày, hạn dùng. Danh sách khách tới ngày, mã đã tặng, đã nhắn chưa.
+## Việc 8. Quà sinh nhật
 
-**Bấm từng bước:** mỗi ngày máy tự tạo mã → nhân viên nhắn khách → bấm Đã nhắn. **Khóa gì:** gửi tự động.
+**Chủ shop duyệt 28/12/2026.**
 
-**Khi lỗi:** khách chưa có SĐT hay kênh chat → ghi rõ, để nhắn tay.
+**Ví dụ:** chị B sinh ngày 10/3. Ngày 3/3 máy tự tạo mã giảm 50.000đ của riêng chị. Nhân viên mở danh sách, bấm Nhắn khách, gửi lời chúc kèm mã, rồi bấm Đã nhắn. Chị B dùng mã trước hạn.
 
-**API và cách kiểm:** `getBirthdaySettings`, `saveBirthdaySettings`, `runBirthdayGifts`, `listBirthdayTodo`, `markBirthdayMessaged`, `listBirthdayCustomers`, `exportBirthdayCustomers`: đủ. Website đang chạy tự tặng mã qua Nhanh; mở khóa thì phải tắt một bên để không tặng hai lần.
+**Mở từ đâu:** menu Khuyến mãi → Quà sinh nhật, có số khách cần nhắn. Khi Chăm sóc khách có danh sách "Việc hôm nay" thì phần Cần nhắn hiện thêm ở đó, cùng một dữ liệu; cài đặt và danh sách khách vẫn ở đây.
+
+**Hiện gì, 3 tab:**
+- **Cần nhắn:** Khách · SĐT · Sinh nhật còn mấy ngày · Mã, số tiền · Hạn dùng · Đồng ý nhận qua (Zalo, email) · nút.
+- **Tất cả khách:** lọc theo trạng thái, tháng sinh; ô tìm. Trạng thái: Cần nhắn, Sắp có mã, Chưa có đơn giao thành công, Đã nhắn, Chưa tới ngày, Đã dùng (kèm mã đơn), Hết hạn, Khách không nhận tin.
+- **Cài đặt:** Bật; Số tiền tặng (10.000đ đến 1.000.000đ); Đơn tối thiểu; Tặng trước mấy ngày (0 đến 30); Dùng được mấy ngày (1 đến 60); Khách phải để lại ngày sinh trước mấy ngày (0 đến 120); lượt tạo mã gần nhất.
+
+**Bấm từng bước:**
+1. Cài đặt → bật → Lưu. Máy tạo mã mỗi giờ, chỉ trong 9h đến 21h. **Tạo mã ngay** để chạy liền.
+2. Cần nhắn → **Nhắn khách**: khách đã có hội thoại thì mở Hộp chat, lời nhắn điền sẵn, **nhân viên tự bấm gửi**. Không có hội thoại thì có nút Sao chép lời nhắn và SĐT.
+3. Bấm **Đã nhắn**, chọn được nhiều khách một lúc.
+
+**Website tự gửi:** web đã có sẵn phần gửi mã qua Zalo, email cho khách đồng ý nhận, chạy khi web đã nối kênh gửi. Khách nhận được theo đường này thì không nằm ở Cần nhắn nữa, nên không bị nhắn hai lần. Lúc làm phải xem web đang nối kênh nào.
+
+**Khóa gì:** CRM tự gửi tin qua Hộp chat. Facebook giới hạn việc nhắn khách lâu không trả lời; Hộp chat không cho gửi thì nhắn tay qua Zalo.
+
+**Khi lỗi:** lượt khác đang chạy → báo chờ. Một số khách chưa tạo được mã → ghi số lượng, lượt sau tự làm lại. Cài đặt vừa bị người khác đổi → tải lại.
+
+**Quyền:** xem theo Coupon. Cài đặt, Tạo mã ngay, Đã nhắn, Xuất danh sách hiện chỉ tài khoản chủ có (`promotion.birthday.manage`). Đề xuất: như Coupon.
+
+**API và cách kiểm:** `getBirthdaySettings`, `saveBirthdaySettings`, `runBirthdayGifts`, `listBirthdayTodo`, `markBirthdayMessaged`, `listBirthdayCustomers`, `exportBirthdayCustomers`; tìm hội thoại bằng `listConversations`. Khách có đơn giao thành công ở kênh nào cũng được tặng, máy chủ đã tính vậy. **Máy chủ phải sửa một chỗ:** mã dùng được cả ở đơn nhân viên lên (nay chỉ dùng trên website), vì shop bán chính qua Facebook.
+Kiểm: bật rồi tắt; khách sinh 29/2; sinh nhật đúng hôm nay; khách không nhận tin; bấm Tạo mã ngay hai lần không tặng đôi; dùng mã ở web và ở đơn nhân viên.
 
 ## Việc 9 (khóa, để sau). Các màn máy chủ chưa có gì
 

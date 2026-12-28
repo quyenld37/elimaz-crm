@@ -9,7 +9,7 @@
 - Trước khi giao mỗi việc: `git fetch`, tách nhánh từ `origin/main` mới nhất, mỗi nhánh một worktree riêng. Máy chủ: mỗi PR một nhánh. Màn hình: mỗi module một nhánh, mỗi việc một commit; nối API là nhánh và PR riêng.
 - PR sau cần PR trước thì chờ PR trước gộp vào `main` rồi mới tách nhánh.
 - Tối đa hai agent viết code cùng lúc: một làn A, một làn B.
-- `tien-do-3-module.md` và `trang-thai.md` chỉ phiên điều phối sửa, qua PR tài liệu nhỏ, để hai làn không ghi đè nhau. Agent code báo lại lệnh, kết quả, ảnh, số PR; không tự đánh ✅.
+- Tiến độ: xong task nào thì pull request của task đó sửa luôn dòng của task và bảng tổng (mục "Đánh trạng thái"). Hai làn sửa cùng chỗ mà conflict thì giữ cả hai phía, cộng lại số.
 - Mỗi agent chỉ nhận: tệp này, plan module, plan kỹ thuật và đúng một task.
 
 | Model | Task |
@@ -27,13 +27,13 @@
 
 "Làm xong task nào thì phải đánh trạng thái đã pass, để nắm tổng quan tiến độ."
 
-- Bảng tiến độ duy nhất của ba module: `tien-do-3-module.md`. Bốn trạng thái: `⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng`.
-- Phiên điều phối đánh. Bắt đầu một task: đổi sang 🔄, ghi nhánh. **Xong task nào báo điều phối đánh ✅ ngay task đó**, không gom cuối ngày.
-- Chỉ báo điều phối đánh ✅ khi đã kiểm, kèm ngày và bằng chứng trong cùng dòng:
+- Bảng tổng duy nhất: `docs/plan/trang-thai.md`, mục "Đang ở đâu". Từng task: `tien-do-3-module.md`, `tien-do-cac-module-con-lai.md`. Bốn trạng thái: `⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng`.
+- Phiên làm task tự đánh. Bắt đầu một task: đổi sang 🔄, ghi nhánh. **Xong task nào đánh ✅ ngay task đó**, không gom cuối ngày. Plan nào còn ghi "báo điều phối đánh ✅" thì hiểu là tự đánh.
+- Chỉ đánh ✅ khi đã kiểm, kèm ngày và bằng chứng trong cùng dòng:
   - Task màn hình: lệnh kiểm và kết quả, ảnh đã xem ở 1512 và 375.
   - Task máy chủ: số pull request và CI xanh. Viết code xong mà CI chưa xanh vẫn là 🔄.
 - Hỏng lại sau khi đã ✅: đổi về 🔄, ghi lý do.
-- Sửa dòng "Tổng" đầu tệp cùng lúc. Xong cả một phần thì đổi thêm ô của module trong `docs/plan/trang-thai.md`.
+- Sửa số của module ở bảng "Đang ở đâu" cùng lúc. Không thêm bảng tổng ở tệp khác.
 - Cột "Chủ shop chốt giao diện" chỉ đánh sau khi chủ shop nói chốt.
 
 ## Mọi task màn hình (làn A)

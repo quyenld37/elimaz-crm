@@ -19,7 +19,7 @@ import (
 // còn dùng tới thì phải có khoản hoàn đúng số đó. Hai nguồn: order_excess (tiền khách trả thẳng cho đơn) và exchange (tiền
 // món cũ đã cấn trừ vào đơn thay thế). Máy chỉ ghi khoản phải hoàn, không tự chuyển tiền.
 
-// SourceOrderExcess: khách đã trả nhiều hơn số đơn còn phải thu (đơn sửa rẻ đi, hãng giao hỏng hàng về kho).
+// SourceOrderExcess là nguồn khoản hoàn khi khách đã trả nhiều hơn số đơn còn phải thu (đơn sửa rẻ đi, hãng giao hỏng hàng về kho).
 const SourceOrderExcess = "order_excess"
 
 // statusOpen, statusPaid, statusWaived là trạng thái nghĩa vụ; reasonNotDue là lý do máy đóng khoản không còn phải hoàn.

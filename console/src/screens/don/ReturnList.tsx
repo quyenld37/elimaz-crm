@@ -24,9 +24,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
-  EmptyBlock,
-  ErrorBlock,
-  LoadingLines,
   LockedItem,
   Money,
   PageHeader,
@@ -56,6 +53,7 @@ import {
   vnMidnight,
 } from "../../shared/khung";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ListBody } from "./ListBody";
 import { RETURN_STATUS_TEXT } from "./labels";
 import { TEXT_CONFLICT, failToast } from "./orderActions";
 import { ORDER_TOPIC } from "./orderData";
@@ -214,32 +212,23 @@ export function ReturnList() {
             )}
           </InputGroup>
         </div>
-        <div className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
-          {list.data === undefined && list.isError ? (
-            <ErrorBlock error={list.error} what="danh sách trả hàng" onRetry={() => void list.refetch()} />
-          ) : list.data === undefined ? (
-            <div className="p-4">
-              <LoadingLines />
-            </div>
-          ) : rows.length === 0 ? (
-            <EmptyBlock
-              title="Không có phiếu trả nào"
-              text="Phiếu trả tạo từ menu trạng thái của đơn. Thử chọn khoảng ngày dài hơn."
-            />
+        <ListBody
+          list={list}
+          empty={rows.length === 0}
+          what="danh sách trả hàng"
+          title="Không có phiếu trả nào"
+          text="Phiếu trả tạo từ menu trạng thái của đơn. Thử chọn khoảng ngày dài hơn."
+        >
+          {phone ? (
+            <ul className="divide-y">
+              {rows.map((r) => (
+                <PhoneRow key={r.id} r={r} today={today} menu={menu(r)} />
+              ))}
+            </ul>
           ) : (
-            <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-              {phone ? (
-                <ul className="divide-y">
-                  {rows.map((r) => (
-                    <PhoneRow key={r.id} r={r} today={today} menu={menu(r)} />
-                  ))}
-                </ul>
-              ) : (
-                <DesktopTable rows={rows} today={today} menu={menu} />
-              )}
-            </div>
+            <DesktopTable rows={rows} today={today} menu={menu} />
           )}
-        </div>
+        </ListBody>
         {rows.length > 0 && (
           <Pager
             {...pageRange(cursors.length, size, rows.length)}

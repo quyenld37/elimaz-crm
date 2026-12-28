@@ -216,8 +216,12 @@ func TestShip_ResolveCreateByStaff(t *testing.T) {
 		t.Fatalf("lệnh = %s, muốn expired (bỏ)", st)
 	}
 	e.carrier.SetMode(fake.ModeOK)
+	e.ownerExec("UPDATE fulfillment.shipments SET last_carrier_error = 'cu: loi lan truoc', last_carrier_error_at = now() WHERE id = $1", s2.ID)
 	if _, err := e.resend(s2.ID); err != nil {
 		t.Fatalf("gửi lại sau not_created: %v", err)
+	}
+	if e.count("SELECT count(*) FROM fulfillment.shipments WHERE id = $1 AND last_carrier_error IS NULL", s2.ID) != 1 {
+		t.Fatal("gửi lại mà còn lỗi hãng của lần trước")
 	}
 	e.drain()
 	if v := e.view(s2.ID); v.Status != "awaiting_pickup" {
@@ -237,6 +241,9 @@ func TestShip_RejectedThenOtherAccount(t *testing.T) {
 	v := e.view(s.ID)
 	if v.Status != "cancelled" || v.CancelKind != "create_rejected" || v.CreateState != "rejected" {
 		t.Fatalf("sau từ chối: %+v", v)
+	}
+	if v.CreateError == "" {
+		t.Fatal("hãng từ chối mà vận đơn không có lý do (CreateError)")
 	}
 	if got := e.getOrder(o.ID); got.CurrentShipmentID != nil || got.Status != "confirmed" {
 		t.Fatalf("đơn: %v %s", got.CurrentShipmentID, got.Status)
@@ -267,8 +274,8 @@ func TestShip_RejectedThenOtherAccount(t *testing.T) {
 		t.Fatalf("gửi bằng tài khoản khác: %+v %v", v2, err)
 	}
 	e.drain()
-	if v := e.view(v2.ID); v.Status != "awaiting_pickup" {
-		t.Fatalf("vận đơn mới = %s", v.Status)
+	if v := e.view(v2.ID); v.Status != "awaiting_pickup" || v.CreateError != "" {
+		t.Fatalf("vận đơn mới = %s, CreateError %q", v.Status, v.CreateError)
 	}
 }
 
@@ -296,6 +303,8 @@ func TestShip_AccountUnavailable(t *testing.T) {
 	}
 	if v := e.view(s.ID); v.Status != "cancelled" || v.CancelKind != "create_rejected" || e.carrier.Calls("create") != 0 {
 		t.Fatalf("vận đơn %s %s, gọi hãng %d", v.Status, v.CancelKind, e.carrier.Calls("create"))
+	} else if !strings.HasPrefix(v.CreateError, "account_unavailable: ") {
+		t.Fatalf("CreateError = %q, muốn account_unavailable", v.CreateError)
 	}
 	e.ownerExec("UPDATE fulfillment.carrier_accounts SET status = 'active' WHERE id = $1", e.account)
 

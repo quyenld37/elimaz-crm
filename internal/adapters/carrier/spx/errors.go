@@ -244,13 +244,14 @@ func notSent(c string) *fulfillment.CarrierError {
 }
 
 // rejected là hãng (hay adapter, trước khi gọi) từ chối dữ liệu; msg là câu tiếng Việt cho người đọc (rỗng: không
-// có), không bao giờ chứa SĐT, địa chỉ.
+// có), không bao giờ chứa SĐT, địa chỉ. Câu hiện trên đơn sau logging.ScrubText: tránh các nhãn bị che ("số điện
+// thoại", "địa chỉ"…), không thì mất phần chữ đứng sau.
 func rejected(c, msg string) *fulfillment.CarrierError {
 	err := fulfillment.ErrRejected
 	if msg != "" {
 		err = fmt.Errorf("SPX: %s: %w", msg, fulfillment.ErrRejected)
 	}
-	return &fulfillment.CarrierError{Class: fulfillment.ClassRejected, Code: c, Err: err}
+	return &fulfillment.CarrierError{Class: fulfillment.ClassRejected, Code: c, Err: err, Message: msg}
 }
 
 // missing là dữ liệu CRM thiếu một trường tài liệu SPX ghi bắt buộc (what: tên tiếng Việt của trường): chặn trước khi
