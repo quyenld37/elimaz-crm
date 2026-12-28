@@ -1544,7 +1544,10 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
     if (debt[2] === "waive") {
       return ok(Object.assign(d, { status: "waived", waiveReason: body.reason, version: num(d.version) + 1 }));
     }
-    return ok(Object.assign(d, { paidAmount: d.amount, status: "paid", version: num(d.version) + 1 }));
+    const paidAmount = num(d.paidAmount) + num(body.amount);
+    if (paidAmount > num(d.amount)) return err(422, "invalid_input");
+    const status = paidAmount === d.amount ? "paid" : "open";
+    return ok(Object.assign(d, { paidAmount, status, version: num(d.version) + 1 }));
   }
 
   const ret = /^\/returns\/([^/]+)(?:\/(.+))?$/u.exec(path);

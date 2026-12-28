@@ -27,4 +27,10 @@ const CLOSED_BY_SYSTEM: Readonly<Record<string, string>> = {
 export const waiveText = (reason: string | undefined): string =>
   reason === undefined ? "" : (CLOSED_BY_SYSTEM[reason] ?? reason);
 
+/** Vì sao chưa ghi được số tiền đã trả; undefined: ghi được. */
+export function payProblem(d: RefundObligation, amount: number): string | undefined {
+  if (!(amount > 0)) return "Nhập số tiền đã trả";
+  return amount > remaining(d) ? "Nhiều hơn số cần hoàn" : undefined;
+}
+
 export const remaining = (d: RefundObligation): number => (d.status === "open" ? d.amount - d.paidAmount : 0);

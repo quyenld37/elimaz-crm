@@ -422,3 +422,25 @@ func TestRefund_FilterByReplacement(t *testing.T) {
 		}
 	}
 }
+
+// Giao hỏng, shop giữ 30.000 phí ship theo thỏa thuận: ghi trả 170.000 rồi không hoàn phần còn lại; máy không mở lại.
+func TestPrepaid_KeepPartOfRefund(t *testing.T) {
+	t.Parallel()
+	f := newFeed(t)
+	o := f.e.orderD2()
+	f.e.mustRecord(o.ID, cash.MethodDeposit, 200000)
+	f.run()
+	f.carrierReturn(o.ID)
+	ob := f.e.oneObligation(o.ID)
+	if _, err := f.e.pay(ob.ID, 170000); err != nil {
+		t.Fatal(err)
+	}
+	f.run()
+	f.e.wantObligation("đã trả 170.000", f.e.oneObligation(o.ID), cash.RefundOpen, 200000, 170000)
+	if _, err := f.e.waive(ob.ID, "Khách đồng ý chịu phí ship"); err != nil {
+		t.Fatal(err)
+	}
+	f.run()
+	f.e.wantObligation("giữ lại 30.000", f.e.oneObligation(o.ID), cash.RefundWaived, 200000, 170000)
+	f.wantOwed("giữ lại 30.000", 0, o.ID)
+}

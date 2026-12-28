@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RefundObligation } from "../../api";
-import { remaining, waiveText } from "./refundRules";
+import { payProblem, remaining, waiveText } from "./refundRules";
 
 const debt = (p: Partial<RefundObligation>): RefundObligation => ({
   id: "k1",
@@ -20,6 +20,17 @@ describe("remaining", () => {
     expect(remaining(debt({ paidAmount: 150_000 }))).toBe(50_000);
     expect(remaining(debt({ status: "paid", paidAmount: 200_000 }))).toBe(0);
     expect(remaining(debt({ status: "waived", paidAmount: 170_000 }))).toBe(0);
+  });
+});
+
+describe("payProblem", () => {
+  it("trả được một phần, không trả quá số còn phải hoàn", () => {
+    const d = debt({ paidAmount: 30_000 });
+    expect(payProblem(d, 170_000)).toBeUndefined();
+    expect(payProblem(d, 100_000)).toBeUndefined();
+    expect(payProblem(d, 170_001)).toBe("Nhiều hơn số cần hoàn");
+    expect(payProblem(d, 0)).toBe("Nhập số tiền đã trả");
+    expect(payProblem(d, Number.NaN)).toBe("Nhập số tiền đã trả");
   });
 });
 

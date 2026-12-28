@@ -9,11 +9,12 @@ import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import {
   ErrorBlock,
   Money,
+  MoneyInput,
   PERM,
   Popup,
   PopupBody,
@@ -25,7 +26,7 @@ import {
 import { failToast } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
 import { PayMethodPick, type PayMethod } from "./refund";
-import { DEBT_REASON, remaining } from "./refundRules";
+import { DEBT_REASON, payProblem, remaining } from "./refundRules";
 
 /** Máy ghi khoản hoàn sau lệnh hủy, sửa vài giây và không báo hiệu riêng, nên màn tự đọc lại. */
 export const DEBT_REFRESH = 15_000;
@@ -143,11 +144,14 @@ function Brief({ d }: { d: RefundObligation }) {
 function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
   const qc = useQueryClient();
   const [method, setMethod] = useState<PayMethod>("Chuyển khoản");
-  const write = useWriteAction((key, reference: PayMethod) =>
+  const [text, setText] = useState(String(remaining(d)));
+  const amount = Number(text);
+  const problem = payProblem(d, amount);
+  const write = useWriteAction((key, body: { amount: number; reference: PayMethod }) =>
     unwrap(
       payRefundObligation({
         path: { id: d.id },
-        body: { amount: remaining(d), reference },
+        body,
         headers: { "Idempotency-Key": key },
       }),
     ),
@@ -162,6 +166,28 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
     >
       <PopupBody>
         <Brief d={d} />
+        <Field className="gap-2" data-invalid={problem !== undefined}>
+          <FieldLabel htmlFor="so-tien-da-tra">Số tiền đã trả</FieldLabel>
+          <MoneyInput
+            id="so-tien-da-tra"
+            label="Số tiền đã trả"
+            placeholder="0"
+            value={text}
+            disabled={write.pending}
+            invalid={problem !== undefined}
+            onChange={setText}
+          />
+          {problem !== undefined ? (
+            <FieldError>{problem}</FieldError>
+          ) : (
+            amount < remaining(d) && (
+              <p className="text-xs text-foreground-mid">
+                Còn <Money value={remaining(d) - amount} /> vẫn nằm ở Cần hoàn khách. Shop giữ lại thì bấm Không hoàn và
+                ghi lý do.
+              </p>
+            )
+          )}
+        </Field>
         <PayMethodPick value={method} disabled={write.pending} onChange={setMethod} />
         {write.message !== null && <PopupError>{write.message}</PopupError>}
       </PopupBody>
@@ -169,9 +195,10 @@ function PayDebt({ d, onClose }: { d: RefundObligation; onClose: () => void }) {
         confirm="Ghi đã trả"
         icon={HandCoins}
         busy={write.pending}
+        disabled={problem !== undefined}
         onCancel={onClose}
         onConfirm={() =>
-          void write.run(method).then((r) => {
+          void write.run({ amount, reference: method }).then((r) => {
             reload(qc, d.orderId);
             if (!r.ok) {
               failToast("Chưa ghi được khoản hoàn", r.error);
