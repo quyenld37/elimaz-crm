@@ -31,3 +31,25 @@ it("shop chưa có SĐT: phiếu không thừa dấu gạch sau tên shop", () =
     expect(printDoc(k, [{ tenShop: "ELIMAZ", sdtShop: "0900 000 000" }])).toContain("ELIMAZ - 0900 000 000");
   }
 });
+it("đơn shop tự giao: không ghi SPX Express, in rõ số tiền thu; cả khi shop đã sửa mẫu", () => {
+  for (const k of ORDER_KINDS) {
+    for (const kind of [k, { ...k, body: `<p>Shop sửa</p>${k.body}` }]) {
+      const doc = printDoc(kind, [{ tuGiao: "1", tienThu: "330.000đ" }]);
+      expect(doc).not.toContain("SPX Express");
+      expect(doc).not.toContain("ỨNG DỤNG TÀI XẾ");
+      expect(doc).toContain("330.000đ");
+    }
+  }
+});
+it("in chung một lượt: đơn SPX vẫn giữ nguyên mẫu SPX", () => {
+  const a5 = ORDER_KINDS.filter((k) => k.key === "a5");
+  expect(a5).toHaveLength(1);
+  for (const k of a5) {
+    const doc = printDoc(k, [
+      { tuGiao: "1", tienThu: "330.000đ" },
+      { tuGiao: "", tienThu: "799.000đ" },
+    ]);
+    expect(doc.split("SPX Express").length - 1).toBe(1);
+    expect(doc).not.toContain("799.000đ");
+  }
+});

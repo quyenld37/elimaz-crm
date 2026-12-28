@@ -1,6 +1,7 @@
 package content_test
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -70,6 +71,38 @@ func TestSaveLooks_OtherSiteUntouched(t *testing.T) {
 	}
 	if s := e.looksAt(other); s.Revision != 1 || len(s.Looks) != 1 || s.Looks[0].ID != keep.ID || len(s.Looks[0].Items) != 1 {
 		t.Fatalf("website phụ bị đổi: %+v", s)
+	}
+}
+
+// Mã banner, mã bộ phối duy nhất trong cả shop: gửi mã đang thuộc website khác → lỗi dữ liệu gửi lên (422), không phải
+// lỗi máy chủ; hai website giữ nguyên.
+func TestSave_IDOfOtherSite(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	other := e.staff.AddSite(t, e.tenant, "phu")
+	b := newBanner("Của phụ")
+	product, photo := e.piece(uuid.Nil)
+	l := content.Look{
+		ID: uuid.New(), Name: "Bộ của phụ", PhotoFileID: photo,
+		Items: []content.LookItem{{ProductID: product, Color: "Đen", X: 40, Y: 20}},
+	}
+	if _, err := e.saveAt(other, []content.Banner{b}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.saveLooksAt(other, []content.Look{l}, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.save([]content.Banner{newBanner("Của chính"), b}, 0); !errors.Is(err, content.ErrInvalidBanner) {
+		t.Errorf("banner mang mã của website khác: %v, mong ErrInvalidBanner", err)
+	}
+	if _, err := e.saveLooks([]content.Look{l}, 0); !errors.Is(err, content.ErrInvalidLook) {
+		t.Errorf("bộ phối mang mã của website khác: %v, mong ErrInvalidLook", err)
+	}
+	if s, o := e.get(), e.getAt(other); s.Revision != 0 || len(s.Banners) != 0 || o.Revision != 1 || len(o.Banners) != 1 {
+		t.Errorf("banner bị đổi: chính %+v, phụ %+v", s, o)
+	}
+	if s, o := e.looks(), e.looksAt(other); s.Revision != 0 || len(s.Looks) != 0 || o.Revision != 1 || len(o.Looks) != 1 {
+		t.Errorf("bộ phối bị đổi: chính %+v, phụ %+v", s, o)
 	}
 }
 
