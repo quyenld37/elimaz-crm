@@ -83,7 +83,7 @@ Không nhóm nào nhận được các khóa này cho tới khi có dòng riêng
 | `cash.statements.*`, `cash.adjust`, `cash.refunds.waive` | Tiền; chưa có dòng |
 
 **28/12/2026, mở thêm màn (PR 14 Đơn hàng):** các khóa sau đi kèm dòng đang có, không thêm ô. Người và nhóm đang có khóa chính
-nhận thêm bằng migration 0867.
+nhận thêm bằng migration 0870.
 
 | Dòng | Khóa kèm thêm |
 |---|---|

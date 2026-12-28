@@ -11,12 +11,12 @@ import (
 	"elimaz.com.vn/crm/migrations"
 )
 
-// Migration 0867: ai có khóa chính nhận đúng các khóa kèm mới, một lần kể cả khi tệp chạy lại: quyền riêng, nhóm đã sửa,
+// Migration 0870: ai có khóa chính nhận đúng các khóa kèm mới, một lần kể cả khi tệp chạy lại: quyền riêng, nhóm đã sửa,
 // vai trò tự định nghĩa. Không có khóa chính thì không nhận gì.
-func TestMigration0867_UnlockedScreens(t *testing.T) {
+func TestMigration0870_UnlockedScreens(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
-	body, err := migrations.FS.ReadFile("0867_unlocked_screens_permissions.sql")
+	body, err := migrations.FS.ReadFile("0870_unlocked_screens_permissions.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
