@@ -302,7 +302,7 @@ func TestCareEdit(t *testing.T) {
 	if err := e.edit(e.sale, s.Result.ID, conversation.CareResultInput{Contact: "reached", ReasonID: "chat-rong"}); err != nil {
 		t.Fatal(err)
 	}
-	if e.wantKinds("sửa thành không ưng", "unhappy", "sell"); flags() != 0 {
+	if e.wantKinds("sửa thành không ưng, việc mời mua tạm ẩn", "unhappy"); flags() != 0 {
 		t.Error("sửa lại mà cờ còn bật")
 	}
 	if err := e.edit(e.sale, s.Result.ID, conversation.CareResultInput{Contact: "reached", ReasonID: "hai-long"}); err != nil {
