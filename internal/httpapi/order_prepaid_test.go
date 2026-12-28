@@ -18,10 +18,14 @@ func newPrepaidEnv(t *testing.T) *orderAPIEnv {
 	t.Helper()
 	e := newOrderConfirmEnv(t)
 	e.staff.Grant(t, e.shop.Tenant, e.staff.User(t, e.shop.Tenant, editorNoMoney, "active"), []string{"order.read", "order.update"}, "all", "")
-	d := testServerDeps(t, e.staff, e.keys, 0)
+	e.serveCash(testServerDeps(t, e.staff, e.keys, 0))
+	return e
+}
+
+// serveCash dựng lại máy chủ của môi trường trên d, có thêm module tiền.
+func (e *orderAPIEnv) serveCash(d Deps) {
 	d.Cash = cash.New(cash.Deps{DB: e.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry()}).Service
 	e.srv = NewServer(d)
-	return e
 }
 
 func withPrepaid(body string, deposit, bank int64) string {

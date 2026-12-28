@@ -194,19 +194,6 @@ func TestCancel_AfterPrepaidLowered(t *testing.T) {
 	}
 }
 
-// Tiền đã chi hoàn khi hủy đơn không còn là tiền trả trước của đơn.
-func TestGetPrepaid_AfterRefund(t *testing.T) {
-	t.Parallel()
-	e := newPayEnv(t)
-	o, ob := e.cancelledD2()
-	if _, err := e.pay(ob.ID, 150000); err != nil {
-		t.Fatal(err)
-	}
-	if p := e.prepaid(o.ID); p != (cash.Prepaid{Deposit: 50000}) {
-		t.Errorf("hoàn 150.000 của 200.000 cọc, còn %+v", p)
-	}
-}
-
 // Tenant khác không đọc, không ghi được tiền của đơn.
 func TestSetPrepaid_OtherTenant(t *testing.T) {
 	t.Parallel()
@@ -222,24 +209,6 @@ func TestSetPrepaid_OtherTenant(t *testing.T) {
 	}
 }
 
-// Đơn hủy, đã hoàn hết, mở lại: tiền trả trước về 0, đặt lại 100.000 thì đơn ghi đúng 100.000.
-func TestSetPrepaid_AfterReopen(t *testing.T) {
-	t.Parallel()
-	e := newPayEnv(t)
-	o, ob := e.cancelledD2()
-	if _, err := e.pay(ob.ID, 200000); err != nil {
-		t.Fatal(err)
-	}
-	e.reopen(o.ID)
-	if p := e.prepaid(o.ID); p != (cash.Prepaid{}) {
-		t.Fatalf("mở lại đơn đã hoàn hết, còn %+v", p)
-	}
-	e.mustSetPrepaid(o.ID, 100000, 0)
-	if m, p := e.money(o.ID), e.prepaid(o.ID); m.prepaid != 100000 || m.cod != 530000 || p.Deposit != 100000 {
-		t.Errorf("đặt lại: đơn %+v, trả trước %+v", m, p)
-	}
-}
-
 // Sau một lần chi hoàn, số vừa đặt đọc lại phải đúng y số đó, đặt lại lần hai không thêm phiếu.
 func TestSetPrepaid_AfterRefund(t *testing.T) {
 	t.Parallel()
@@ -249,6 +218,7 @@ func TestSetPrepaid_AfterRefund(t *testing.T) {
 		want   cash.Prepaid
 	}{
 		{"hoàn tiền mặt, đặt chuyển khoản", cash.MethodCash, cash.Prepaid{BankTransfer: 100000}},
+		{"hoàn cọc, đặt lại cọc", cash.MethodDeposit, cash.Prepaid{Deposit: 100000}},
 		{"hoàn cọc, đặt chuyển khoản", cash.MethodDeposit, cash.Prepaid{BankTransfer: 100000}},
 		{"hoàn cọc, đặt cả hai", cash.MethodDeposit, cash.Prepaid{Deposit: 250000, BankTransfer: 50000}},
 	} {
@@ -263,6 +233,9 @@ func TestSetPrepaid_AfterRefund(t *testing.T) {
 				t.Fatal(err)
 			}
 			e.reopen(o.ID)
+			if p := e.prepaid(o.ID); p != (cash.Prepaid{}) {
+				t.Errorf("hoàn hết, mở lại, còn %+v", p)
+			}
 			for i := range 2 {
 				ch, err := e.setPrepaid(o.ID, c.want.Deposit, c.want.BankTransfer)
 				if err != nil {

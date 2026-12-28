@@ -90,7 +90,8 @@ function rowOf(t: TimelineItem, before: string | undefined, manyShipments: boole
     }
     const amount = Number(s.amount ?? 0);
     // Đơn đã từng chi hoàn: máy chủ không gửi số trước, số sau.
-    if (prepaid !== null && amount < 0) return { action: prepaid, change: `Giảm ${formatMoney(-amount)}`, detail: null };
+    if (prepaid !== null && amount < 0)
+      return { action: prepaid, change: `Giảm ${formatMoney(-amount)}`, detail: null };
     return { action: "Thu tiền", change: formatMoney(amount), detail: null };
   }
   return null;
