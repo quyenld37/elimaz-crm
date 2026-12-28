@@ -26,13 +26,21 @@ WHERE id = @id AND deleted_at IS NULL;
 
 -- name: ListGroupCalls :many
 -- Cuộc gọi của nhóm khách, mới nhất trước, trang theo (created_at, id) giảm dần (index call_logs_customer).
--- Đơn ngoài giới hạn xem của người gọi: cuộc gọi vẫn hiện, không kèm đơn.
+-- Đơn ngoài giới hạn xem của người gọi: cuộc gọi vẫn hiện, không kèm đơn. Gồm cả cuộc gọi ghi ở Chăm sóc khách
+-- (care_results, gặp được là closed): một lần gọi chỉ ghi một chỗ.
 SELECT l.id, l.customer_id, l.conversation_id, o.id AS order_id, l.outcome, l.note, l.callback_at, l.created_by, l.created_at
-FROM conversation.call_logs AS l
+FROM (SELECT g.tenant_id, g.id, g.customer_id, g.conversation_id, g.order_id, g.outcome, g.note, g.callback_at, g.created_by,
+             g.created_at
+      FROM conversation.call_logs AS g
+      WHERE g.customer_id = ANY(@members::uuid[])
+      UNION ALL
+      SELECT c.tenant_id, c.id, c.customer_id, NULL::uuid, c.order_id,
+             CASE WHEN c.contact = 'reached' THEN 'closed' ELSE c.contact END, c.note, c.callback_at, c.created_by, c.created_at
+      FROM conversation.care_results AS c
+      WHERE c.customer_id = ANY(@members::uuid[]) AND c.method = 'call') AS l
 LEFT JOIN ord.orders_v AS o ON o.id = l.order_id AND ord.order_visible(o.id)
 LEFT JOIN conversation.conversations AS c ON c.tenant_id = l.tenant_id AND c.id = l.conversation_id
-WHERE l.customer_id = ANY(@members::uuid[])
-  AND (l.conversation_id IS NULL OR @all_pages::boolean OR c.channel_account_id = ANY(@pages::uuid[]))
+WHERE (l.conversation_id IS NULL OR @all_pages::boolean OR c.channel_account_id = ANY(@pages::uuid[]))
   AND (l.created_at, l.id) < (@before_at::timestamptz, @before_id::uuid)
 ORDER BY l.created_at DESC, l.id DESC
 LIMIT @lim::int;

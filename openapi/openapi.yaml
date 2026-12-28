@@ -10378,6 +10378,423 @@ paths:
           description: setCustomerDoNotContact
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/care/tasks:
+    get:
+      operationId: listCareTasks
+      summary: 'Việc chăm sóc đang mở: quá hạn, hôm nay, 7 ngày tới'
+      x-permission: customer.care.read
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema: {$ref: "#/components/schemas/CareKind"}
+        - name: by
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+        - name: q
+          in: query
+          required: false
+          schema: {type: string, maxLength: 100}
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listCareTasks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareTaskPage"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createCareTask
+      summary: 'Thêm một việc chăm sóc cho khách'
+      x-permission: customer.care.work
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCareTaskRequest"
+      responses:
+        "201":
+          description: createCareTask
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareTask"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/tasks/count:
+    get:
+      operationId: countCareTasks
+      summary: 'Số việc quá hạn và hôm nay, cho số trên menu'
+      x-permission: customer.care.read
+      responses:
+        "200":
+          description: countCareTasks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareCounts"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/tasks/{id}:
+    get:
+      operationId: getCareTask
+      summary: 'Một việc chăm sóc: khách, đơn, gợi ý, ba lần gần nhất, ai đang mở'
+      x-permission: customer.care.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: getCareTask
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareTaskDetail"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/tasks/{id}/presence:
+    post:
+      operationId: touchCareTask
+      summary: 'Nhịp "đang mở việc này" (hạn 75 giây; khóa chống trùng mới mỗi lần)'
+      x-permission: customer.care.work
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: touchCareTask
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/staff:
+    get:
+      operationId: listCareStaff
+      summary: 'Người có ghi chăm sóc trong 90 ngày, cho ô lọc'
+      x-permission: customer.care.read
+      responses:
+        "200":
+          description: listCareStaff
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareStaffList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/results:
+    post:
+      operationId: recordCareResult
+      summary: 'Ghi kết quả một lần liên hệ, của một việc hay từ hồ sơ khách'
+      x-permission: customer.care.work
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareResultRequest"
+      responses:
+        "201":
+          description: recordCareResult
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareResultSaved"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/results/{id}:
+    put:
+      operationId: editCareResult
+      summary: 'Sửa kết quả của chính mình trong ngày, khi còn là lần gần nhất của khách'
+      x-permission: customer.care.work
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareResultRequest"
+      responses:
+        "200":
+          description: editCareResult
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareResultSaved"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/history:
+    get:
+      operationId: listCareHistory
+      summary: 'Lịch sử chăm sóc, gồm cuộc gọi ghi ở Hộp chat'
+      x-permission: customer.care.read
+      parameters:
+        - name: customerId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+        - name: code
+          in: query
+          required: false
+          schema: {type: string, maxLength: 20}
+        - name: q
+          in: query
+          required: false
+          schema: {type: string, maxLength: 100}
+        - name: contact
+          in: query
+          required: false
+          schema: {$ref: "#/components/schemas/CareContact"}
+        - name: method
+          in: query
+          required: false
+          schema: {$ref: "#/components/schemas/CareMethod"}
+        - name: reasonId
+          in: query
+          required: false
+          schema: {type: string, maxLength: 60}
+        - name: createdFrom
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: createdTo
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listCareHistory
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareResultPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/rules:
+    get:
+      operationId: listCareRules
+      summary: 'Kịch bản tự sinh việc chăm sóc'
+      x-permission: customer.care.read
+      responses:
+        "200":
+          description: listCareRules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareRules"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/rules/{key}:
+    put:
+      operationId: updateCareRule
+      summary: 'Bật, tắt, đổi số ngày và gợi ý của một kịch bản'
+      x-permission: customer.care.manage
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: {$ref: "#/components/schemas/CareRuleKey"}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareRuleRequest"
+      responses:
+        "200":
+          description: updateCareRule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareRules"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/rules/{key}/preview:
+    get:
+      operationId: previewCareRule
+      summary: 'Ước số việc mỗi tuần theo 30 ngày qua'
+      x-permission: customer.care.manage
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema: {$ref: "#/components/schemas/CareRuleKey"}
+        - name: days
+          in: query
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 365}
+      responses:
+        "200":
+          description: previewCareRule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareRulePreview"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/weekly-max:
+    put:
+      operationId: setCareWeeklyMax
+      summary: 'Số lần liên hệ tối đa mỗi khách mỗi tuần'
+      x-permission: customer.care.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareWeeklyMaxRequest"
+      responses:
+        "200":
+          description: setCareWeeklyMax
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareRules"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/reasons:
+    get:
+      operationId: listCareReasons
+      summary: 'Phản hồi của khách để chọn khi gặp được'
+      x-permission: customer.care.read
+      responses:
+        "200":
+          description: listCareReasons
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareReasonList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createCareReason
+      summary: 'Thêm một phản hồi'
+      x-permission: customer.care.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareReasonRequest"
+      responses:
+        "201":
+          description: createCareReason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareReason"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/reasons/{id}:
+    put:
+      operationId: updateCareReason
+      summary: 'Sửa một phản hồi'
+      x-permission: customer.care.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, maxLength: 60}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareReasonRequest"
+      responses:
+        "200":
+          description: updateCareReason
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareReason"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/reason-order:
+    put:
+      operationId: orderCareReasons
+      summary: 'Xếp lại thứ tự phản hồi'
+      x-permission: customer.care.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareReasonOrderRequest"
+      responses:
+        "200":
+          description: orderCareReasons
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareReasonList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/care:
+    get:
+      operationId: getCareProfile
+      summary: 'Cờ liên hệ, SĐT sai và việc đang mở của một khách'
+      x-permission: customer.care.read
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+      responses:
+        "200":
+          description: getCareProfile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareProfile"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/care-flags:
+    put:
+      operationId: setCareFlags
+      summary: 'Đặt Không liên hệ, Không nhận quảng cáo; đóng các việc không còn được làm'
+      x-permission: customer.write
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareFlagsRequest"
+      responses:
+        "200":
+          description: setCareFlags
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareProfile"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/live-sessions:
     get:
       operationId: listLiveSessions
@@ -14445,6 +14862,11 @@ components:
         - mode_mismatch
         - old_tool_not_confirmed
         - rule_not_configured
+        # Chăm sóc khách
+        - care_result_locked
+        - care_task_exists
+        - customer_do_not_contact
+        - customer_no_ads
         - import_exists
         - run_in_progress
         - step_out_of_order
@@ -20729,6 +21151,229 @@ components:
           type: string
         oldArea:
           $ref: "#/components/schemas/OldArea"
+    CareKind:
+      type: string
+      enum: [ask, returned, unhappy, second, winback, sell, other]
+    CareRuleKey:
+      type: string
+      enum: [ask, returned, unhappy, second, winback]
+    CareContact:
+      type: string
+      enum: [reached, no_answer, callback, wrong_number, declined]
+    CareMethod:
+      type: string
+      enum: [call, message, visit]
+    CareCustomer:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name: {type: string}
+        phone: {type: string}
+        wrongPhone: {type: boolean}
+    CareOrder:
+      type: object
+      description: Đơn đã sinh ra việc; at là lúc giao, hay lúc hoàn khi returned
+      required: [id, code, item, moreItems, at, returned]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        item: {type: string}
+        moreItems: {type: integer, minimum: 0}
+        at: {type: string, format: date-time}
+        returned: {type: boolean}
+    CareChat:
+      type: object
+      description: Hội thoại để nhắn khách; không có openUntil là đã hết khung 24 giờ
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+        openUntil: {type: string, format: date-time}
+    CareResult:
+      type: object
+      required: [id, customer, contact, method, byId, byName, at, editable]
+      properties:
+        id: {type: string, format: uuid}
+        customer: {$ref: "#/components/schemas/CareCustomer"}
+        taskId: {type: string, format: uuid}
+        missed: {type: integer, minimum: 0}
+        kind: {$ref: "#/components/schemas/CareKind"}
+        orderCode: {type: string}
+        contact: {$ref: "#/components/schemas/CareContact"}
+        method: {$ref: "#/components/schemas/CareMethod"}
+        reasonId: {type: string}
+        reasonName: {type: string}
+        happy: {type: boolean}
+        callbackAt: {type: string, format: date-time}
+        note: {type: string}
+        byId: {type: string, format: uuid}
+        byName: {type: string}
+        at: {type: string, format: date-time}
+        editable: {type: boolean}
+    CareTask:
+      type: object
+      required: [id, kind, customer, dueAt, allDay, missed]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: "#/components/schemas/CareKind"}
+        customer: {$ref: "#/components/schemas/CareCustomer"}
+        order: {$ref: "#/components/schemas/CareOrder"}
+        note: {type: string}
+        dueAt: {type: string, format: date-time}
+        allDay: {type: boolean}
+        missed: {type: integer, minimum: 0}
+        chat: {$ref: "#/components/schemas/CareChat"}
+        last: {$ref: "#/components/schemas/CareResult"}
+    CareTaskDetail:
+      type: object
+      required: [id, kind, customer, dueAt, allDay, missed, status, hint, stats, recent, viewers, otherOpen]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: "#/components/schemas/CareKind"}
+        customer: {$ref: "#/components/schemas/CareCustomer"}
+        order: {$ref: "#/components/schemas/CareOrder"}
+        note: {type: string}
+        dueAt: {type: string, format: date-time}
+        allDay: {type: boolean}
+        missed: {type: integer, minimum: 0}
+        chat: {$ref: "#/components/schemas/CareChat"}
+        last: {$ref: "#/components/schemas/CareResult"}
+        status: {type: string, enum: [open, done]}
+        hint: {type: string}
+        stats: {$ref: "#/components/schemas/CareCustomerStats"}
+        recent: {type: array, items: {$ref: "#/components/schemas/CareResult"}}
+        viewers: {type: array, items: {type: string}}
+        otherOpen: {type: integer, minimum: 0}
+    CareCustomerStats:
+      type: object
+      required: [deliveredCount, returnedCount]
+      properties:
+        deliveredCount: {type: integer, minimum: 0}
+        returnedCount: {type: integer, minimum: 0}
+    CareCounts:
+      type: object
+      required: [overdue, today, week]
+      properties:
+        overdue: {type: integer, minimum: 0}
+        today: {type: integer, minimum: 0}
+        week: {type: integer, minimum: 0}
+    CareTaskPage:
+      type: object
+      required: [items, counts]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CareTask"}}
+        counts: {$ref: "#/components/schemas/CareCounts"}
+        nextCursor: {type: string}
+    CareResultPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CareResult"}}
+        nextCursor: {type: string}
+    CareStaffList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/Actor"}}
+    CreateCareTaskRequest:
+      type: object
+      required: [customerId, kind, dueDay]
+      properties:
+        customerId: {type: string, format: uuid}
+        kind: {$ref: "#/components/schemas/CareKind"}
+        dueDay: {type: string, format: date}
+        note: {type: string, maxLength: 1000}
+    CareResultRequest:
+      type: object
+      description: 'reasonId chỉ có (và bắt buộc) khi reached; callbackAt chỉ có (và bắt buộc) khi callback. Sửa kết quả thì taskId, customerId không dùng'
+      required: [customerId, contact, method]
+      properties:
+        taskId: {type: string, format: uuid}
+        customerId: {type: string, format: uuid}
+        contact: {$ref: "#/components/schemas/CareContact"}
+        method: {$ref: "#/components/schemas/CareMethod"}
+        reasonId: {type: string, maxLength: 60}
+        callbackAt: {type: string, format: date-time}
+        note: {type: string, maxLength: 1000}
+    CareResultSaved:
+      type: object
+      required: [result, askReturn]
+      properties:
+        result: {$ref: "#/components/schemas/CareResult"}
+        askReturn: {type: boolean}
+    CareRule:
+      type: object
+      required: [key, enabled, days, hint, openCount]
+      properties:
+        key: {$ref: "#/components/schemas/CareRuleKey"}
+        enabled: {type: boolean}
+        days: {type: integer, minimum: 0}
+        hint: {type: string}
+        openCount: {type: integer, minimum: 0}
+    CareRules:
+      type: object
+      required: [weeklyMax, items]
+      properties:
+        weeklyMax: {type: integer, minimum: 0}
+        items: {type: array, items: {$ref: "#/components/schemas/CareRule"}}
+    CareRuleRequest:
+      type: object
+      required: [enabled, days, hint, closeOpen]
+      properties:
+        enabled: {type: boolean}
+        days: {type: integer, minimum: 1, maximum: 365}
+        hint: {type: string, maxLength: 500}
+        closeOpen: {type: boolean}
+    CareRulePreview:
+      type: object
+      required: [perWeek]
+      properties:
+        perWeek: {type: integer, minimum: 0}
+    CareWeeklyMaxRequest:
+      type: object
+      required: [weeklyMax]
+      properties:
+        weeklyMax: {type: integer, minimum: 1, maximum: 5}
+    CareReason:
+      type: object
+      required: [id, name, happy, active]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        happy: {type: boolean}
+        active: {type: boolean}
+    CareReasonList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CareReason"}}
+    CareReasonRequest:
+      type: object
+      required: [name, happy, active]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 60}
+        happy: {type: boolean}
+        active: {type: boolean}
+    CareReasonOrderRequest:
+      type: object
+      required: [ids]
+      properties:
+        ids: {type: array, maxItems: 50, items: {type: string}}
+    CareProfile:
+      type: object
+      required: [doNotContact, noAds, wrongPhone, openTasks]
+      properties:
+        doNotContact: {type: boolean}
+        noAds: {type: boolean}
+        wrongPhone: {type: boolean}
+        openTasks: {type: array, items: {$ref: "#/components/schemas/CareTask"}}
+    CareFlagsRequest:
+      type: object
+      required: [doNotContact, noAds]
+      properties:
+        doNotContact: {type: boolean}
+        noAds: {type: boolean}
     Actor:
       type: object
       required: [id, name]

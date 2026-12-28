@@ -564,6 +564,11 @@ crm/hop-chat/hop-chat/tra-loi-hoi-thoai	crm/hop-chat/hop-chat	3	Trả lời hộ
 crm/hop-chat/hop-chat/giao-hoi-thoai-cho-nhan-vien-khac	crm/hop-chat/hop-chat	3	Giao hội thoại cho nhân viên khác	ready	conversation.assign	conversation.read	cs_lead director
 crm/hop-chat/hop-chat/cai-dat-hop-chat	crm/hop-chat/hop-chat	3	Cài đặt hộp chat	ready	conversation.settings		cs_lead director
 crm/hop-chat/hop-chat/ket-noi-page	crm/hop-chat/hop-chat	3	Kết nối Page	ready	channel.manage		cs_lead director
+crm/cham-soc-khach		1	Chăm sóc khách				
+crm/cham-soc-khach/cham-soc-khach	crm/cham-soc-khach	2	Chăm sóc khách				
+crm/cham-soc-khach/cham-soc-khach/xem-viec-va-lich-su-cham-soc	crm/cham-soc-khach/cham-soc-khach	3	Xem việc và lịch sử chăm sóc	ready	customer.care.read		store_manager cs_lead cs sales director
+crm/cham-soc-khach/cham-soc-khach/lam-viec-ghi-ket-qua-cham-soc	crm/cham-soc-khach/cham-soc-khach	3	Làm việc, ghi kết quả chăm sóc	ready	customer.care.work	customer.care.read	store_manager cs_lead cs sales director
+crm/cham-soc-khach/cham-soc-khach/sua-kich-ban-va-phan-hoi	crm/cham-soc-khach/cham-soc-khach	3	Sửa kịch bản và phản hồi	ready	customer.care.manage	customer.care.read	store_manager cs_lead director
 crm/cong-tac-vien		1	Cộng tác viên				
 crm/cong-tac-vien/cong-tac-vien	crm/cong-tac-vien	2	Cộng tác viên				
 crm/cong-tac-vien/cong-tac-vien/xem-cong-tac-vien-hoa-hong-ky-chi	crm/cong-tac-vien/cong-tac-vien	3	Xem cộng tác viên, hoa hồng, kỳ chi	ready	affiliate.read		store_manager director

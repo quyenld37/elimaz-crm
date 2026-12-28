@@ -94,3 +94,27 @@ func (q *Queries) SetNameFromChannel(ctx context.Context, arg SetNameFromChannel
 	err := row.Scan(&i.TenantID, &i.RootID, &i.Version)
 	return i, err
 }
+
+const setNoAds = `-- name: SetNoAds :one
+UPDATE customer.customers
+SET no_ads     = $1::boolean,
+    updated_at = $2,
+    version    = version + 1
+WHERE id = $3
+  AND no_ads <> $1::boolean
+RETURNING tenant_id
+`
+
+type SetNoAdsParams struct {
+	Enabled bool
+	Now     time.Time
+	ID      uuid.UUID
+}
+
+// Cờ "không nhận quảng cáo" (chặn việc mời mua). Như SetDoNotContact: bên gọi đã khóa dòng gốc, đúng rồi thì 0 dòng.
+func (q *Queries) SetNoAds(ctx context.Context, arg SetNoAdsParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, setNoAds, arg.Enabled, arg.Now, arg.ID)
+	var tenant_id uuid.UUID
+	err := row.Scan(&tenant_id)
+	return tenant_id, err
+}
