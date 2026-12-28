@@ -28,20 +28,33 @@ type PrepaidChange struct{ Before, After Prepaid }
 // Changed: lần đặt này có ghi phiếu.
 func (c PrepaidChange) Changed() bool { return c.Before != c.After }
 
-// prepaidLeft trừ phần đã chi hoàn refunded vào chuyển khoản trước rồi tới cọc: đơn hủy, đã hoàn, rồi mở lại thì tiền cũ
-// không còn là tiền của đơn.
-func prepaidLeft(deposit, bank, refunded int64) Prepaid {
-	left := max(bank-refunded, 0)
-	return Prepaid{Deposit: max(deposit-max(refunded-bank, 0), 0), BankTransfer: left}
+// add cộng một phiếu vào tiền đang có. Chi hoàn trừ vào chuyển khoản trước rồi tới cọc đang có lúc đó, phần dư là hoàn tiền
+// mặt nên bỏ qua: tiền ghi sau lần hoàn (đơn hủy, đã hoàn, rồi mở lại) không bị lần hoàn cũ trừ.
+func (p Prepaid) add(method string, amount int64) Prepaid {
+	switch method {
+	case MethodDeposit:
+		p.Deposit += amount
+	case MethodBankTransfer:
+		p.BankTransfer += amount
+	case MethodRefund:
+		bank := min(-amount, p.BankTransfer)
+		p.BankTransfer -= bank
+		p.Deposit -= min(-amount-bank, p.Deposit)
+	}
+	return p
 }
 
 // GetPrepaid đọc tiền đặt cọc, chuyển khoản đang còn của đơn orderID; đơn chưa có phiếu hay không có → 0.
 func (*Service) GetPrepaid(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) (Prepaid, error) {
-	r, err := store.New(tx).PrepaidTotals(ctx, orderID)
+	rows, err := store.New(tx).PrepaidEntries(ctx, orderID)
 	if err != nil {
 		return Prepaid{}, fmt.Errorf("đọc tiền trả trước của đơn: %w", err)
 	}
-	return prepaidLeft(r.Deposit, r.BankTransfer, r.Refunded), nil
+	var p Prepaid
+	for _, r := range rows {
+		p = p.add(r.Method, r.Amount)
+	}
+	return p, nil
 }
 
 // SetPrepaid đưa tổng cọc, tổng chuyển khoản của đơn orderID về đúng want trong tx (WriteTx của tenantID), người ghi a: khóa

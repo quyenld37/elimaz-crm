@@ -44,16 +44,16 @@ FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
 WHERE p.order_id = @order_id;
 
--- name: PrepaidTotals :one
--- Tiền đặt cọc, chuyển khoản đang còn của đơn, sau các phiếu giảm. refunded là phần đã chi hoàn của tiền khách trả cho đơn
--- (không tính phiếu khách trả, phiếu đổi, như OrderTotals); bên gọi trừ vào chuyển khoản trước rồi tới cọc.
-SELECT coalesce(sum(p.amount) FILTER (WHERE p.method = 'deposit'), 0)::bigint AS deposit,
-       coalesce(sum(p.amount) FILTER (WHERE p.method = 'bank_transfer'), 0)::bigint AS bank_transfer,
-       coalesce(-sum(p.amount) FILTER (WHERE p.method = 'refund'
-                                         AND coalesce(r.source, '') NOT IN ('customer_return', 'exchange')), 0)::bigint AS refunded
+-- name: PrepaidEntries :many
+-- Phiếu quyết định tiền đặt cọc, chuyển khoản đang còn của đơn, theo thứ tự ghi (mã uuidv7): cọc, chuyển khoản (kể cả phiếu
+-- giảm) và chi hoàn tiền khách trả cho đơn (không tính phiếu khách trả, phiếu đổi, như OrderTotals).
+SELECT p.method, p.amount
 FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
-WHERE p.order_id = @order_id;
+WHERE p.order_id = @order_id
+  AND (p.method IN ('deposit', 'bank_transfer')
+       OR p.method = 'refund' AND coalesce(r.source, '') NOT IN ('customer_return', 'exchange'))
+ORDER BY p.id;
 
 -- name: PaidBeforeCancel :one
 -- Tổng tiền khách đã trả cho đơn tính vào nghĩa vụ hoàn khi hủy: mọi phiếu trừ bù đổi hàng (exchange_credit là tiền

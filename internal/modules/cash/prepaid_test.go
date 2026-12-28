@@ -239,3 +239,42 @@ func TestSetPrepaid_AfterReopen(t *testing.T) {
 		t.Errorf("đặt lại: đơn %+v, trả trước %+v", m, p)
 	}
 }
+
+// Sau một lần chi hoàn, số vừa đặt đọc lại phải đúng y số đó, đặt lại lần hai không thêm phiếu.
+func TestSetPrepaid_AfterRefund(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name   string
+		method string
+		want   cash.Prepaid
+	}{
+		{"hoàn tiền mặt, đặt chuyển khoản", cash.MethodCash, cash.Prepaid{BankTransfer: 100000}},
+		{"hoàn cọc, đặt chuyển khoản", cash.MethodDeposit, cash.Prepaid{BankTransfer: 100000}},
+		{"hoàn cọc, đặt cả hai", cash.MethodDeposit, cash.Prepaid{Deposit: 250000, BankTransfer: 50000}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newPayEnv(t)
+			o := e.orderD2()
+			e.mustRecord(o.ID, c.method, 200000)
+			e.cancel(o.ID)
+			e.mustDeliver(e.orderEvent(o.ID, "order.cancelled"))
+			if _, err := e.pay(e.obligations(o.ID)[0].ID, 200000); err != nil {
+				t.Fatal(err)
+			}
+			e.reopen(o.ID)
+			for i := range 2 {
+				ch, err := e.setPrepaid(o.ID, c.want.Deposit, c.want.BankTransfer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if ch.Changed() != (i == 0) || e.prepaid(o.ID) != c.want {
+					t.Errorf("lần %d: đổi %+v, đọc lại %+v", i, ch, e.prepaid(o.ID))
+				}
+				if sum := c.want.Deposit + c.want.BankTransfer; e.money(o.ID).cod != 630000-sum {
+					t.Errorf("lần %d: thu hộ %d", i, e.money(o.ID).cod)
+				}
+			}
+		})
+	}
+}

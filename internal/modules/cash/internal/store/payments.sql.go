@@ -199,27 +199,39 @@ func (q *Queries) PaidBeforeCancel(ctx context.Context, orderID uuid.UUID) (int6
 	return total, err
 }
 
-const prepaidTotals = `-- name: PrepaidTotals :one
-SELECT coalesce(sum(p.amount) FILTER (WHERE p.method = 'deposit'), 0)::bigint AS deposit,
-       coalesce(sum(p.amount) FILTER (WHERE p.method = 'bank_transfer'), 0)::bigint AS bank_transfer,
-       coalesce(-sum(p.amount) FILTER (WHERE p.method = 'refund'
-                                         AND coalesce(r.source, '') NOT IN ('customer_return', 'exchange')), 0)::bigint AS refunded
+const prepaidEntries = `-- name: PrepaidEntries :many
+SELECT p.method, p.amount
 FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
 WHERE p.order_id = $1
+  AND (p.method IN ('deposit', 'bank_transfer')
+       OR p.method = 'refund' AND coalesce(r.source, '') NOT IN ('customer_return', 'exchange'))
+ORDER BY p.id
 `
 
-type PrepaidTotalsRow struct {
-	Deposit      int64
-	BankTransfer int64
-	Refunded     int64
+type PrepaidEntriesRow struct {
+	Method string
+	Amount int64
 }
 
-// Tiền đặt cọc, chuyển khoản đang còn của đơn, sau các phiếu giảm. refunded là phần đã chi hoàn của tiền khách trả cho đơn
-// (không tính phiếu khách trả, phiếu đổi, như OrderTotals); bên gọi trừ vào chuyển khoản trước rồi tới cọc.
-func (q *Queries) PrepaidTotals(ctx context.Context, orderID uuid.UUID) (PrepaidTotalsRow, error) {
-	row := q.db.QueryRow(ctx, prepaidTotals, orderID)
-	var i PrepaidTotalsRow
-	err := row.Scan(&i.Deposit, &i.BankTransfer, &i.Refunded)
-	return i, err
+// Phiếu quyết định tiền đặt cọc, chuyển khoản đang còn của đơn, theo thứ tự ghi (mã uuidv7): cọc, chuyển khoản (kể cả phiếu
+// giảm) và chi hoàn tiền khách trả cho đơn (không tính phiếu khách trả, phiếu đổi, như OrderTotals).
+func (q *Queries) PrepaidEntries(ctx context.Context, orderID uuid.UUID) ([]PrepaidEntriesRow, error) {
+	rows, err := q.db.Query(ctx, prepaidEntries, orderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PrepaidEntriesRow{}
+	for rows.Next() {
+		var i PrepaidEntriesRow
+		if err := rows.Scan(&i.Method, &i.Amount); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
