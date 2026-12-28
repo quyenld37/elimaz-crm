@@ -1,5 +1,6 @@
 // Luật thuần của việc lưu sản phẩm (plan việc 2): bước kế tiếp khi một lần lưu dở dang, việc còn lại của khối Ảnh, và tìm
 // giá trị thuộc tính đã có để không tạo trùng.
+import { foldText, lowerText } from "../../shared/foldText.ts";
 import { nextStep as docStep, type DocProgress, type DocStep } from "../../shared/stockDocSteps.ts";
 
 /** Phần đã xong của lần lưu; giữ lại để bấm Lưu lần nữa chỉ làm tiếp. */
@@ -13,11 +14,8 @@ export function nextStep(p: SaveProgress, hasOpeningStock: boolean): NextStep {
   return hasOpeningStock ? docStep(p) : "done";
 }
 
-const lower = (s: string) => s.trim().replace(/\s+/gu, " ").normalize("NFC").toLocaleLowerCase("vi");
-export const foldText = (s: string) => lower(s).normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gu, "d");
-
 /** Cùng một chữ: không kể hoa thường, khoảng trắng thừa, CÓ kể dấu. */
-export const sameValue = (a: string, b: string) => lower(a) === lower(b);
+export const sameValue = (a: string, b: string) => lowerText(a) === lowerText(b);
 
 /**
  * Giá trị đã có trùng với chữ gõ (máy chủ theo cùng luật): cùng chữ, có kể dấu; riêng chữ gõ hoàn toàn không dấu thì
@@ -27,9 +25,9 @@ export function findValue(
   values: readonly { id: string; value: string }[],
   text: string,
 ): { id: string; value: string } | null {
-  const want = lower(text);
+  const want = lowerText(text);
   if (want === "") return null;
-  const exact = values.find((v) => lower(v.value) === want);
+  const exact = values.find((v) => lowerText(v.value) === want);
   if (exact !== undefined || foldText(text) !== want) return exact ?? null;
   return values.find((v) => foldText(v.value) === want) ?? null;
 }

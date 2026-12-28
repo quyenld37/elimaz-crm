@@ -2,7 +2,8 @@
 import { ApiError, errorMessage } from "../../app/errors";
 import { formatCount } from "../../shared/khung";
 import type { Attribute, UpdateAttributeRequest } from "../../api";
-import { findValue, foldText } from "./saveSteps";
+import { foldText } from "../../shared/foldText";
+import { findValue } from "./saveSteps";
 
 /** Màu sắc và Kích thước gắn với sản phẩm con: máy chủ không cho xóa. */
 export const isProtected = (code: string) => code === "color" || code === "size";

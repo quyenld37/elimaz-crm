@@ -79,7 +79,7 @@ export { PickField } from "./PickField";
 export { INPUT, MoneyInput } from "./MoneyInput";
 /** Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn). Không dùng ô ngày của trình duyệt, lint chặn. */
 export { DateField, dayText, toKey } from "./DateField";
-export { DateTimeField } from "./DateTimeField";
+export { DateTimeField, TimeSelects } from "./DateTimeField";
 /** Ô chữ có nhãn, câu chỉ dẫn (help) và lỗi dưới ô. */
 export { TextField } from "./TextField";
 /** Quyền của người xem: can("order.create"). */
@@ -87,6 +87,7 @@ export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms";
 export type { Need } from "./perms";
 /** Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu. */
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess";
+/** Ô chọn ngày bằng lịch, giá trị 2026-12-25 theo giờ Việt Nam. */
 /** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
 export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range";
 export type { Range } from "./range";
