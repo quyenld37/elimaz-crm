@@ -446,7 +446,8 @@ export function createBody(d: Draft, { canCost = true }: CostRule = {}): CreateP
   const out: CreateProductRequest = {
     code: d.code.trim(),
     name: d.name.trim(),
-    status: d.status,
+    // Đang bán phải đủ ảnh, danh mục: tạo ở Mới, đổi trạng thái ở bước cuối (launching).
+    status: d.status === "active" ? "draft" : d.status,
     variants: d.rows.map((r) => variantInput(r, canCost)),
   };
   if (d.description !== "") out.description = d.description;
@@ -490,6 +491,12 @@ export function classificationChanged(base: Draft, edit: Draft): boolean {
 }
 
 /**
+ * Lần lưu này đưa sản phẩm từ Mới sang Đang bán: máy chủ kiểm ảnh, danh mục, giá, nên bước đổi trạng thái đi sau cùng,
+ * không nằm trong savePlan.
+ */
+export const launching = (base: Draft, edit: Draft) => base.status === "draft" && edit.status === "active";
+
+/**
  * Các bước lưu bản nháp edit so với bản đã lưu base, theo thứ tự: sửa mẫu → phân loại → thêm biến thể → sắp thứ tự
  * biến thể → sửa biến thể. Bốn bước đầu khóa theo version của mẫu (mỗi bước +1); sửa biến thể chỉ kiểm version của
  * biến thể nên đi sau cùng. Sắp thứ tự chỉ khi thứ tự bảng khác thứ tự máy chủ sẽ có sau các bước thêm (dòng đã lưu
@@ -501,7 +508,7 @@ export function savePlan(base: Draft, edit: Draft, { canCost = true }: CostRule 
   const p: Omit<UpdateProductRequest, "version"> = {};
   if (edit.name.trim() !== base.name) p.name = edit.name.trim();
   if (edit.description !== base.description) p.description = edit.description;
-  if (edit.status !== base.status) p.status = edit.status;
+  if (edit.status !== base.status && !launching(base, edit)) p.status = edit.status;
   if (!sameArticle(base.article, edit.article)) p.article = articleBody(edit.article);
   if (!sameMeasure(base.measure, edit.measure)) p.measureCm = measureBody(edit.measure) ?? null;
   if (Object.keys(p).length > 0) steps.push({ kind: "product", body: p });

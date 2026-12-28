@@ -25,7 +25,7 @@ import { NotLiveBar } from "./NotLiveBar";
 import type { Website } from "../../api";
 import type { WebsiteBlock } from "./blocks";
 import { SettingsBlock } from "./settings/SettingsBlock";
-import { useWebsites } from "./useWebsites";
+import { useWebsites } from "../../shared/websites";
 
 export interface BlockProps {
   site: Website;

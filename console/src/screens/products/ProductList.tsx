@@ -101,6 +101,8 @@ function useFilters() {
     editing: sp.get("sua") ?? "",
     /** Form sửa mở tại khối Sản phẩm con. */
     atVariants: sp.get("khoi") === "con",
+    /** Form sửa mở ở tab Website. */
+    atWebsite: sp.get("khoi") === "web",
     /** Popup chi tiết đang mở, tab của nó và sản phẩm con đang lọc. */
     viewing: sp.get("xem") ?? "",
     tab: sp.get("tab") ?? "",
@@ -281,7 +283,7 @@ export function ProductList() {
             f.set({ xem: "", tab: "", con: "" });
           }}
           onEdit={() => {
-            f.set({ sua: f.viewing });
+            f.set({ sua: f.viewing, khoi: f.tab === "website" ? "web" : "" });
           }}
           onAddVariant={() => {
             f.set({ sua: f.viewing, khoi: "con" });
@@ -293,10 +295,11 @@ export function ProductList() {
           key={`${f.editing}:${String(round)}`}
           {...(f.editing === "" ? {} : { id: f.editing })}
           atVariants={f.atVariants}
+          atWebsite={f.atWebsite}
           onClose={closeForm}
           onNew={() => {
             setRound(round + 1);
-            f.set({ moi: "1", sua: "" });
+            f.set({ moi: "1", sua: "", khoi: "" });
           }}
           onEdit={(id) => {
             f.set({ moi: "", sua: id });

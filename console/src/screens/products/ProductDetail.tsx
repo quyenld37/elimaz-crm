@@ -30,6 +30,7 @@ import { DetailImages } from "./DetailImages";
 import { DetailInfo } from "./DetailInfo";
 import { DetailMoves } from "./DetailMoves";
 import { DetailStock } from "./DetailStock";
+import { DetailWebsite } from "./WebsiteTab";
 import { productRights } from "./productRights";
 import { STATUS_CHIP } from "./productRules";
 
@@ -39,7 +40,7 @@ const TABS = [
   { key: "kho", text: "Tồn kho", need: "inventory.read" },
   { key: "anh", text: "Ảnh" },
   { key: "khuyen-mai", text: "Khuyến mại", locked: true },
-  { key: "website", text: "Website", locked: true },
+  { key: "website", text: "Website" },
   { key: "lich-su", text: "Lịch sử sửa", locked: true },
   { key: "xnk", text: "XNK", need: "inventory.move_lines.read" },
   { key: "api", text: "API", locked: true },
@@ -165,6 +166,8 @@ export function ProductDetail(p: ProductDetailProps) {
             <DetailStock product={data} variantId={p.variantId} onVariant={p.onVariant} />
           ) : tab === "anh" ? (
             <DetailImages product={data} canManage={rights.edit && rights.upload} />
+          ) : tab === "website" ? (
+            <DetailWebsite key={data.version} product={data} />
           ) : (
             <DetailMoves product={data} variantId={p.variantId} onVariant={p.onVariant} />
           )}
