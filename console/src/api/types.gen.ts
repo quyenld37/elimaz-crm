@@ -20639,7 +20639,7 @@ export type ListRefundObligationsData = {
     query?: {
         status?: 'open' | 'paid' | 'waived';
         /**
-         * Chỉ nghĩa vụ của đơn này (thẻ Nghĩa vụ hoàn trên chi tiết đơn, Task 524)
+         * Chỉ nghĩa vụ của đơn này (thẻ Cần hoàn khách trên chi tiết đơn); đơn thay thế thấy cả khoản của phiếu đổi đã tạo ra nó
          */
         orderId?: string;
         /**

@@ -21,6 +21,7 @@ export const SOURCE_TEXT: Record<RefundObligation["source"], string> = {
   customer_return: "Khách trả hàng",
   exchange: "Đổi hàng (dư tiền món trả)",
   partial_delivery: "Giao một phần",
+  order_excess: "Khách trả thừa",
 };
 
 export const ACCOUNT_TEXT: Record<CodAccount, string> = {

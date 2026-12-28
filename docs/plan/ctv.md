@@ -49,7 +49,7 @@ Phần A, dữ liệu giả:
 - [x] 5. Kỳ chi
 - [x] 6. Cài đặt CTV: chương trình, quy tắc, thuế, điều khoản, đối soát sổ
 - [ ] 7. Báo cáo CTV (khóa, để sau: phần phụ, chủ shop 23/12)
-- [ ] 8. Tự kiểm trọn luồng ở 1512 và 375 (xong 27/12) → chờ chủ shop chốt giao diện
+- [x] 8. Tự kiểm trọn luồng ở 1512 và 375 (xong 27/12) → chủ shop chốt giao diện 28/12
 
 Phần B:
 

@@ -45459,7 +45459,8 @@ func decodeListReconcileFindingsParams(args [0]string, argsEscaped bool, r *http
 // ListRefundObligationsParams is parameters of listRefundObligations operation.
 type ListRefundObligationsParams struct {
 	Status OptListRefundObligationsStatus `json:",omitempty,omitzero"`
-	// Chỉ nghĩa vụ của đơn này (thẻ Nghĩa vụ hoàn trên chi tiết đơn, Task 524).
+	// Chỉ nghĩa vụ của đơn này (thẻ Cần hoàn khách trên chi tiết đơn); đơn thay
+	// thế thấy cả khoản của phiếu đổi đã tạo ra nó.
 	OrderId OptUUID `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`

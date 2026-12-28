@@ -62,6 +62,7 @@ import { ShipPanel } from "./ShipPanel";
 import { StatusMenu } from "./StatusMenu";
 import { historyRows } from "./timelineRules";
 import { Journey } from "./Journey";
+import { OrderDebts } from "./RefundDebt";
 import { returnLinkOf } from "./returnRules";
 import { Steps } from "./Steps";
 import type { DetailTab, useOrderJobs } from "./useOrderJobs";
@@ -465,6 +466,7 @@ function Info({
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        <OrderDebts orderId={o.id} />
         <Total o={o} fee={fee} />
         <Owner o={o} busy={write.pending} onSave={(req, done) => void save(req, done)}>
           {write.message !== null && (
