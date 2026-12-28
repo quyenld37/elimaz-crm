@@ -243,17 +243,61 @@ func (q *Queries) LockRefundObligation(ctx context.Context, id uuid.UUID) (CashR
 	return i, err
 }
 
-const openReturnRefunds = `-- name: OpenReturnRefunds :one
+const lockRefundOf = `-- name: LockRefundOf :one
+SELECT id, amount, paid_amount, status, waive_reason
+FROM cash.refund_obligations
+WHERE order_id = $1
+  AND source = $2
+  AND return_id IS NOT DISTINCT FROM $3::uuid
+FOR UPDATE
+`
+
+type LockRefundOfParams struct {
+	OrderID  uuid.UUID
+	Source   string
+	ReturnID pgtype.UUID
+}
+
+type LockRefundOfRow struct {
+	ID          uuid.UUID
+	Amount      int64
+	PaidAmount  int64
+	Status      string
+	WaiveReason pgtype.Text
+}
+
+// Khóa nghĩa vụ của (đơn, nguồn, phiếu trả) sau khi đã khóa đơn; mỗi bộ ba một dòng (refund_obligations_source_key).
+func (q *Queries) LockRefundOf(ctx context.Context, arg LockRefundOfParams) (LockRefundOfRow, error) {
+	row := q.db.QueryRow(ctx, lockRefundOf, arg.OrderID, arg.Source, arg.ReturnID)
+	var i LockRefundOfRow
+	err := row.Scan(
+		&i.ID,
+		&i.Amount,
+		&i.PaidAmount,
+		&i.Status,
+		&i.WaiveReason,
+	)
+	return i, err
+}
+
+const openOtherRefunds = `-- name: OpenOtherRefunds :one
 SELECT coalesce(sum(amount - paid_amount), 0)::bigint AS total
 FROM cash.refund_obligations
 WHERE order_id = $1
-  AND source = 'customer_return'
+  AND source IN ('customer_return', 'order_excess')
+  AND source <> $2::text
   AND status = 'open'
 `
 
-// Phần chưa chi của các nghĩa vụ customer_return còn mở của đơn (đơn đã khóa): lúc hủy đơn, số này không hoàn lần hai.
-func (q *Queries) OpenReturnRefunds(ctx context.Context, orderID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, openReturnRefunds, orderID)
+type OpenOtherRefundsParams struct {
+	OrderID    uuid.UUID
+	SkipSource string
+}
+
+// Phần chưa chi của các nghĩa vụ customer_return, order_excess còn mở của đơn (đơn đã khóa), trừ nguồn skip_source: số này đã
+// có khoản hoàn riêng nên không hoàn lần hai.
+func (q *Queries) OpenOtherRefunds(ctx context.Context, arg OpenOtherRefundsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, openOtherRefunds, arg.OrderID, arg.SkipSource)
 	var total int64
 	err := row.Scan(&total)
 	return total, err
@@ -332,21 +376,22 @@ func (q *Queries) RefundObligationCounts(ctx context.Context, sellerID uuid.UUID
 }
 
 const refundObligationOrder = `-- name: RefundObligationOrder :one
-SELECT order_id, source
+SELECT order_id, source, return_id
 FROM cash.refund_obligations
 WHERE id = $1
 `
 
 type RefundObligationOrderRow struct {
-	OrderID uuid.UUID
-	Source  string
+	OrderID  uuid.UUID
+	Source   string
+	ReturnID pgtype.UUID
 }
 
-// Đơn và nguồn của nghĩa vụ (không khóa: bên gọi khóa đơn trước rồi mới khóa nghĩa vụ).
+// Đơn, nguồn, phiếu trả của nghĩa vụ (không khóa: bên gọi khóa đơn trước rồi mới khóa nghĩa vụ).
 func (q *Queries) RefundObligationOrder(ctx context.Context, id uuid.UUID) (RefundObligationOrderRow, error) {
 	row := q.db.QueryRow(ctx, refundObligationOrder, id)
 	var i RefundObligationOrderRow
-	err := row.Scan(&i.OrderID, &i.Source)
+	err := row.Scan(&i.OrderID, &i.Source, &i.ReturnID)
 	return i, err
 }
 
@@ -378,6 +423,36 @@ func (q *Queries) ReturnRefundDue(ctx context.Context, arg ReturnRefundDueParams
 	var due int64
 	err := row.Scan(&due)
 	return due, err
+}
+
+const setRefundAmount = `-- name: SetRefundAmount :exec
+UPDATE cash.refund_obligations
+SET amount       = $1,
+    status       = $2,
+    waive_reason = $3::text,
+    updated_at   = $4::timestamptz,
+    version      = version + 1
+WHERE id = $5
+`
+
+type SetRefundAmountParams struct {
+	Amount int64
+	Status string
+	Reason pgtype.Text
+	Now    time.Time
+	ID     uuid.UUID
+}
+
+// Đặt lại số phải hoàn, trạng thái của nghĩa vụ (đã khóa) theo số tính lại; reason chỉ có khi status là waived.
+func (q *Queries) SetRefundAmount(ctx context.Context, arg SetRefundAmountParams) error {
+	_, err := q.db.Exec(ctx, setRefundAmount,
+		arg.Amount,
+		arg.Status,
+		arg.Reason,
+		arg.Now,
+		arg.ID,
+	)
+	return err
 }
 
 const waiveRefundObligation = `-- name: WaiveRefundObligation :one

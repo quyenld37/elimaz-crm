@@ -24,7 +24,8 @@ const (
 // max(grand_total − paidTotal, 0), payment_status unpaid (0) / partial (< grand_total) / paid; version + 1, sự kiện
 // order.updated (seq = version mới), báo hiệu. Khóa đơn trước (ADR-46 nhóm 7). Cả ba giá trị như hiện tại → không đổi
 // gì (gọi lại an toàn). Lỗi: paidTotal âm hay vượt 9007199254740991 → ErrInvalidInput; đơn có vận đơn hiện hành mà
-// cod_amount sẽ đổi → ErrLockedByShipment (đổi COD phải qua hãng, M3); không có đơn → ErrNotFound.
+// cod_amount sẽ đổi → ErrLockedByShipment (đổi COD phải qua hãng, M3), trừ đơn returned (kiện đã về kho, hãng không còn
+// thu); không có đơn → ErrNotFound.
 func (w Writer) ApplyPaymentTotals(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID, paidTotal int64,
 	_ Actor, now time.Time,
 ) error {
@@ -45,7 +46,7 @@ func (w Writer) ApplyPaymentTotals(ctx context.Context, tx pgx.Tx, sellerID, ord
 	if paidTotal == o.PrepaidTotal && cod == o.CodAmount && status == o.PaymentStatus {
 		return nil
 	}
-	if o.CurrentShipmentID.Valid && cod != o.CodAmount {
+	if o.CurrentShipmentID.Valid && cod != o.CodAmount && o.Status != StatusReturned {
 		return fmt.Errorf("%w: COD %d → %d", ErrLockedByShipment, o.CodAmount, cod)
 	}
 	version, err := q.SetPaymentTotals(ctx, store.SetPaymentTotalsParams{

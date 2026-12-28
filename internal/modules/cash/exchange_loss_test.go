@@ -1,7 +1,9 @@
 package cash_test
 
 import (
+	"errors"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -205,4 +207,199 @@ func TestPrepaid_NoMoneyLost(t *testing.T) {
 			}
 		})
 	}
+}
+
+// settle trả đủ mọi khoản hoàn đang mở của các đơn ids; trả tổng đã trả.
+func (f *feed) settle(ids ...uuid.UUID) int64 {
+	f.e.t.Helper()
+	var n int64
+	for _, id := range ids {
+		for _, ob := range f.e.obligations(id) {
+			if ob.Status != cash.RefundOpen {
+				continue
+			}
+			rest := ob.Amount - ob.PaidAmount
+			if _, err := f.e.pay(ob.ID, rest); err != nil {
+				f.e.t.Fatalf("trả khoản %s %d: %v", ob.Source, rest, err)
+			}
+			n += rest
+		}
+	}
+	f.run()
+	return n
+}
+
+// wantOwed: tổng còn phải hoàn của các đơn ids.
+func (f *feed) wantOwed(label string, want int64, ids ...uuid.UUID) {
+	f.e.t.Helper()
+	if got := f.owed(ids...); got != want {
+		f.e.t.Errorf("%s: còn phải hoàn %d, muốn %d", label, got, want)
+	}
+}
+
+// Đơn mới rẻ đi rồi đắt lên lại khi chưa trả: khoản hoàn tự đóng (no_longer_due); rẻ đi lần nữa thì mở lại đúng dòng đó.
+func TestExchange_PriceBackUpBeforePaying(t *testing.T) {
+	t.Parallel()
+	f := newFeed(t)
+	x := f.e.exchanged(180000)
+	f.run()
+	f.receive(x)
+	f.discount(x.replacement, 30000)
+	f.wantOwed("còn 150.000", 27049, x.orig.ID, x.replacement)
+	f.discount(x.replacement, 0)
+	f.wantOwed("về 180.000", 0, x.orig.ID, x.replacement)
+	ob := f.e.oneObligation(x.orig.ID)
+	if ob.Status != cash.RefundWaived || ob.WaiveReason != "no_longer_due" {
+		t.Errorf("khoản hoàn: %+v", ob)
+	}
+	f.e.wantMoney("về 180.000", x.replacement, order.PaymentPartial, 177049, 2951)
+	f.discount(x.replacement, 40000)
+	f.wantOwed("còn 140.000", 37049, x.orig.ID, x.replacement)
+	f.e.oneObligation(x.orig.ID)
+}
+
+// Đã trả lại 27.049 rồi đơn mới đắt lên 180.000: COD tính lại đủ 30.000 (shop không mất 27.049). Sau đó hủy: chỉ còn phải
+// hoàn 150.000, cả hai lần đúng bằng tiền món cũ 177.049.
+func TestExchange_PriceBackUpAfterPaying(t *testing.T) {
+	t.Parallel()
+	f := newFeed(t)
+	x := f.e.exchanged(180000)
+	f.run()
+	f.receive(x)
+	f.discount(x.replacement, 30000)
+	paid := f.settle(x.orig.ID)
+	f.e.wantMoney("đã trả 27.049", x.replacement, order.PaymentPaid, 150000, 0)
+	f.discount(x.replacement, 0)
+	f.e.wantMoney("về 180.000", x.replacement, order.PaymentPartial, 150000, 30000)
+	f.wantOwed("về 180.000", 0, x.orig.ID, x.replacement)
+	f.e.cancel(x.replacement)
+	f.run()
+	f.wantOwed("hủy", 150000, x.orig.ID, x.replacement)
+	if paid += f.settle(x.orig.ID, x.replacement); paid != 177049 {
+		t.Errorf("trả tất cả %d, muốn 177.049", paid)
+	}
+}
+
+// Khách bù thêm 2.951 cho đơn đổi rồi hủy: hoàn đủ cả tiền món cũ và tiền bù, mỗi đồng một lần.
+func TestExchange_ToppedUpThenCancelled(t *testing.T) {
+	t.Parallel()
+	f := newFeed(t)
+	x := f.e.exchanged(180000)
+	f.run()
+	f.e.mustRecord(x.replacement, cash.MethodBankTransfer, 2951)
+	f.receive(x)
+	f.wantOwed("chưa hủy", 0, x.orig.ID, x.replacement)
+	f.e.cancel(x.replacement)
+	f.run()
+	f.wantOwed("hủy", 180000, x.orig.ID, x.replacement)
+	if paid := f.settle(x.orig.ID, x.replacement); paid != 180000 {
+		t.Errorf("trả %d, muốn 180.000", paid)
+	}
+	f.wantOwed("trả xong", 0, x.orig.ID, x.replacement)
+}
+
+// Đơn thường trả đủ 630.000, giảm 100.000: trả lại 100.000 thì đơn còn 530.000 đã thu; đắt lên lại thì COD 100.000; hủy
+// thì hoàn nốt 530.000 và đơn thành đã hoàn tiền.
+func TestPrepaid_ExcessPaidThenCancelled(t *testing.T) {
+	t.Parallel()
+	f := newFeed(t)
+	o := f.e.orderD2()
+	f.e.mustRecord(o.ID, cash.MethodBankTransfer, 630000)
+	f.run()
+	f.discount(o.ID, 100000)
+	ob := f.e.oneObligation(o.ID)
+	f.e.wantObligation("rẻ đi", ob, cash.RefundOpen, 100000, 0)
+	if ob.Source != cash.RefundOrderExcess {
+		t.Errorf("nguồn %q", ob.Source)
+	}
+	f.settle(o.ID)
+	f.e.wantMoney("đã trả 100.000", o.ID, order.PaymentPaid, 530000, 0)
+	f.discount(o.ID, 0)
+	f.e.wantMoney("về 630.000", o.ID, order.PaymentPartial, 530000, 100000)
+	f.e.cancel(o.ID)
+	f.run()
+	f.wantOwed("hủy", 530000, o.ID)
+	f.settle(o.ID)
+	f.e.wantMoney("hoàn hết", o.ID, order.PaymentRefunded, 0, 630000)
+}
+
+// Phần trả thừa chưa trả mà đơn hủy luôn: hai khoản cộng lại đúng 630.000, không tính 100.000 hai lần; mở lại đơn thì chỉ
+// còn 100.000.
+func TestPrepaid_ExcessOpenThenCancelled(t *testing.T) {
+	t.Parallel()
+	f := newFeed(t)
+	o := f.e.orderD2()
+	f.e.mustRecord(o.ID, cash.MethodBankTransfer, 630000)
+	f.run()
+	f.discount(o.ID, 100000)
+	f.e.cancel(o.ID)
+	f.run()
+	f.wantOwed("hủy", 630000, o.ID)
+	f.e.reopen(o.ID)
+	f.run()
+	f.wantOwed("mở lại", 100000, o.ID)
+	f.e.cancel(o.ID)
+	f.run()
+	f.wantOwed("hủy lần hai", 630000, o.ID)
+	f.settle(o.ID)
+	f.e.wantMoney("hoàn hết", o.ID, order.PaymentRefunded, 0, 530000)
+}
+
+// Hãng giao hỏng, hoàn đủ 200.000: đơn thành đã hoàn tiền dù còn gắn vận đơn cũ.
+func TestPrepaid_CarrierReturnPaid(t *testing.T) {
+	t.Parallel()
+	f := newFeed(t)
+	o := f.e.orderD2()
+	f.e.mustRecord(o.ID, cash.MethodDeposit, 200000)
+	f.run()
+	f.carrierReturn(o.ID)
+	f.settle(o.ID)
+	f.e.wantMoney("hoàn đủ", o.ID, order.PaymentRefunded, 0, 630000)
+	f.wantOwed("hoàn đủ", 0, o.ID)
+}
+
+// Người có quyền chọn không hoàn: đơn đổi gì khác cũng không tự mở lại; số phải hoàn lớn hơn số họ đã xem thì mở lại.
+func TestPrepaid_WaivedStaysUntilMoreIsDue(t *testing.T) {
+	t.Parallel()
+	f := newFeed(t)
+	o := f.e.orderD2()
+	f.e.mustRecord(o.ID, cash.MethodBankTransfer, 630000)
+	f.run()
+	f.discount(o.ID, 100000)
+	if _, err := f.e.waive(f.e.oneObligation(o.ID).ID, "Khách cho shop"); err != nil {
+		t.Fatal(err)
+	}
+	f.discount(o.ID, 80000)
+	f.e.wantObligation("còn thừa 80.000", f.e.oneObligation(o.ID), cash.RefundWaived, 100000, 0)
+	f.discount(o.ID, 150000)
+	f.e.wantObligation("thừa 150.000", f.e.oneObligation(o.ID), cash.RefundOpen, 150000, 0)
+}
+
+// Kế toán trả khoản hoàn đúng lúc máy tính lại khoản đó: không khóa chéo, trả đúng một lần.
+func TestExchange_PayWhileResync(t *testing.T) {
+	t.Parallel()
+	f := newFeed(t)
+	x := f.e.exchanged(180000)
+	f.run()
+	f.receive(x)
+	f.discount(x.replacement, 30000)
+	ob, ev := f.e.oneObligation(x.orig.ID), f.e.orderEvent(x.replacement, order.TopicOrderUpdated)
+	var wg sync.WaitGroup
+	errs := make([]error, 8)
+	for i := range errs {
+		wg.Go(func() {
+			if i%2 == 0 {
+				errs[i] = f.e.deliver(ev)
+			} else if _, err := f.e.pay(ob.ID, 27049); err != nil && !errors.Is(err, cash.ErrObligationClosed) {
+				errs[i] = err
+			}
+		})
+	}
+	wg.Wait()
+	for i, err := range errs {
+		if err != nil {
+			t.Errorf("lượt %d: %v", i, err)
+		}
+	}
+	f.e.wantObligation("sau cùng", f.e.oneObligation(x.orig.ID), cash.RefundPaid, 27049, 27049)
 }

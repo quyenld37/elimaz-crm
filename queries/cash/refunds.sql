@@ -30,13 +30,34 @@ WHERE order_id = @order_id
   AND source = 'order_cancel'
   AND reopened_at IS NULL;
 
--- name: OpenReturnRefunds :one
--- Phần chưa chi của các nghĩa vụ customer_return còn mở của đơn (đơn đã khóa): lúc hủy đơn, số này không hoàn lần hai.
+-- name: OpenOtherRefunds :one
+-- Phần chưa chi của các nghĩa vụ customer_return, order_excess còn mở của đơn (đơn đã khóa), trừ nguồn skip_source: số này đã
+-- có khoản hoàn riêng nên không hoàn lần hai.
 SELECT coalesce(sum(amount - paid_amount), 0)::bigint AS total
 FROM cash.refund_obligations
 WHERE order_id = @order_id
-  AND source = 'customer_return'
+  AND source IN ('customer_return', 'order_excess')
+  AND source <> @skip_source::text
   AND status = 'open';
+
+-- name: LockRefundOf :one
+-- Khóa nghĩa vụ của (đơn, nguồn, phiếu trả) sau khi đã khóa đơn; mỗi bộ ba một dòng (refund_obligations_source_key).
+SELECT id, amount, paid_amount, status, waive_reason
+FROM cash.refund_obligations
+WHERE order_id = @order_id
+  AND source = @source
+  AND return_id IS NOT DISTINCT FROM sqlc.narg(return_id)::uuid
+FOR UPDATE;
+
+-- name: SetRefundAmount :exec
+-- Đặt lại số phải hoàn, trạng thái của nghĩa vụ (đã khóa) theo số tính lại; reason chỉ có khi status là waived.
+UPDATE cash.refund_obligations
+SET amount       = @amount,
+    status       = @status,
+    waive_reason = sqlc.narg(reason)::text,
+    updated_at   = @now::timestamptz,
+    version      = version + 1
+WHERE id = @id;
 
 -- name: ReturnRefundDue :one
 -- Phần tiền hoàn refund của phiếu khách trả return_id chưa được nghĩa vụ nào của đơn tính (đơn đã khóa): tổng tiền hoàn
@@ -55,8 +76,8 @@ SELECT least(@refund::bigint, greatest(
                      OR (o.source = 'customer_return' AND o.return_id <> @return_id::uuid))), 0))::bigint AS due;
 
 -- name: RefundObligationOrder :one
--- Đơn và nguồn của nghĩa vụ (không khóa: bên gọi khóa đơn trước rồi mới khóa nghĩa vụ).
-SELECT order_id, source
+-- Đơn, nguồn, phiếu trả của nghĩa vụ (không khóa: bên gọi khóa đơn trước rồi mới khóa nghĩa vụ).
+SELECT order_id, source, return_id
 FROM cash.refund_obligations
 WHERE id = @id;
 

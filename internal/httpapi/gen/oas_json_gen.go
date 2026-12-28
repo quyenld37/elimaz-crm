@@ -107285,6 +107285,8 @@ func (s *RefundObligationSource) Decode(d *jx.Decoder) error {
 		*s = RefundObligationSourceExchange
 	case RefundObligationSourcePartialDelivery:
 		*s = RefundObligationSourcePartialDelivery
+	case RefundObligationSourceOrderExcess:
+		*s = RefundObligationSourceOrderExcess
 	default:
 		*s = RefundObligationSource(v)
 	}
