@@ -157,7 +157,7 @@ func UpdateRule(ctx context.Context, tx pgx.Tx, bus realtime.Bus, u identity.Aut
 			return Rules{}, fmt.Errorf("đóng việc của kịch bản đã tắt: %w", err)
 		}
 	case key == KindAsk && next.Days != old.Days:
-		if err := q.ShiftAskCareTasks(ctx, int32(next.Days-old.Days)); err != nil {
+		if err := q.ShiftAskCareTasks(ctx, int32(next.Days-old.Days)); err != nil { //nolint:gosec // G115: hai số đều trong 1–365
 			return Rules{}, fmt.Errorf("dời hạn việc hỏi thăm: %w", err)
 		}
 	}
@@ -214,7 +214,7 @@ func Preview(ctx context.Context, tx pgx.Tx, key string, days int, now time.Time
 		n, err = q.PreviewUnhappyCare(ctx, since)
 	case KindSecond, KindWinback:
 		n, err = q.PreviewSalesCare(ctx, store.PreviewSalesCareParams{
-			Second: key == KindSecond, Days: int32(days), Since: since, Now: now, //nolint:gosec // đã kiểm 1–365
+			Second: key == KindSecond, Days: int32(days), Since: since, Now: now,
 		})
 	default:
 		return 0, ErrNotFound

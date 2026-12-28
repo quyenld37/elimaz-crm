@@ -170,9 +170,8 @@ func (q *Queries) CareNames(ctx context.Context, ids []uuid.UUID) ([]CareNamesRo
 
 const careOrders = `-- name: CareOrders :many
 SELECT o.id, o.code, (o.status = 'returned')::boolean AS returned,
-       coalesce((SELECT concat_ws(', ', i.name_snapshot, nullif(v.color, ''), nullif(v.size, ''))
+       coalesce((SELECT i.name_snapshot
                  FROM ord.order_items_v AS i
-                 LEFT JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id
                  WHERE i.order_id = o.id
                  ORDER BY i.position, i.id
                  LIMIT 1), '')::text AS item,
@@ -193,7 +192,7 @@ type CareOrdersRow struct {
 	At        time.Time
 }
 
-// Đơn của việc, chỉ đơn người gọi được xem: món đầu kèm màu, size; số món khác; lúc giao hay hoàn gần nhất.
+// Đơn của việc, chỉ đơn người gọi được xem: món đầu (tên lưu trong đơn đã kèm màu, size); số món khác; lúc giao hay hoàn gần nhất.
 func (q *Queries) CareOrders(ctx context.Context, ids []uuid.UUID) ([]CareOrdersRow, error) {
 	rows, err := q.db.Query(ctx, careOrders, ids)
 	if err != nil {

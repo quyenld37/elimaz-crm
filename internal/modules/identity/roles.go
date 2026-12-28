@@ -421,9 +421,6 @@ func permissionLabels() map[Permission][3]string {
 		"customer.merge":             {groupCustomer, "Gộp khách, hoàn tác gộp", ""},
 		"customer.import":            {groupCustomer, "Nhập khách từ Excel", ""},
 		"customer.tags.manage":       {groupCustomer, "Quản lý nhãn khách", ""},
-		"customer.care.read":         {groupCustomer, "Xem việc và lịch sử chăm sóc", ""},
-		"customer.care.work":         {groupCustomer, "Làm việc, ghi kết quả chăm sóc", ""},
-		"customer.care.manage":       {groupCustomer, "Sửa kịch bản và phản hồi chăm sóc", ""},
 		"customer.feedback.read":     {groupCustomer, "Xem góp ý của khách", ""},
 		"customer.feedback.manage":   {groupCustomer, "Đổi trạng thái, ghi chú góp ý của khách", ""},
 		"promotion.read":             {groupPromo, "Xem mã giảm giá", ""},
@@ -473,6 +470,7 @@ func permissionLabels() map[Permission][3]string {
 		"identity.service_keys.manage": {groupAdmin, "Quản lý khóa cho website", ""},
 		"identity.view_limits.manage":  {groupAdmin, "Phân quyền xem dữ liệu", ""},
 	}
+	maps.Copy(labels, carePermissionLabels())
 	maps.Copy(labels, reportPermissionLabels())
 	maps.Copy(labels, launchPermissionLabels())
 	maps.Copy(labels, splitPermissionLabels())
@@ -493,6 +491,15 @@ var targetTypes = sync.OnceValue(func() map[Permission]string { //nolint:gocheck
 
 // targetType trả đích của quyền p: ScopeWarehouse, ScopePage; rỗng khi p không kiểm theo đích.
 func targetType(p Permission) string { return targetTypes()[p] }
+
+// carePermissionLabels là nhãn của quyền chăm sóc khách.
+func carePermissionLabels() map[Permission][3]string {
+	return map[Permission][3]string{
+		"customer.care.read":   {groupCustomer, "Xem việc và lịch sử chăm sóc", ""},
+		"customer.care.work":   {groupCustomer, "Làm việc, ghi kết quả chăm sóc", ""},
+		"customer.care.manage": {groupCustomer, "Sửa kịch bản và phản hồi chăm sóc", ""},
+	}
+}
 
 // reportPermissionLabels là nhãn của quyền báo cáo, xuất tệp.
 func reportPermissionLabels() map[Permission][3]string {

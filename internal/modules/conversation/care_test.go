@@ -28,8 +28,7 @@ func newCareEnv(t *testing.T) *careEnv {
 	t.Helper()
 	e := &careEnv{chatEnv: newChatEnv(t), now: at(10, 0, 0)}
 	e.w.Customers = customer.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
-	e.staff.ExecSQL(t, e.tenant, `INSERT INTO catalog.sellers (tenant_id, code, name, kind)
-		VALUES (current_setting('app.tenant_id')::uuid, 'S1', 'Shop', 'own')`)
+	// Người bán đã có sẵn: newChatEnv tạo khi nối Page.
 	e.staff.ExecSQL(t, e.tenant, `INSERT INTO inventory.warehouses (tenant_id, operated_by_seller_id, code, name)
 		SELECT tenant_id, id, 'MAIN', 'Kho' FROM catalog.sellers`)
 	return e

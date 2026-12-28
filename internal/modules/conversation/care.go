@@ -17,24 +17,42 @@ import (
 // đây là dữ liệu cá nhân.
 
 type (
-	CareWriter        = care.Writer
-	CareTask          = care.Task
-	CareTaskDetail    = care.TaskDetail
-	CareTaskFilter    = care.TaskFilter
-	CareTaskPage      = care.TaskPage
-	CareTaskInput     = care.TaskInput
-	CareCounts        = care.Counts
-	CareStaff         = care.Staff
-	CareResult        = care.Result
-	CareResultInput   = care.ResultInput
-	CareSaved         = care.Saved
+	// CareWriter ghi việc, kết quả, cờ và kịch bản chăm sóc khách.
+	CareWriter = care.Writer
+	// CareTask là một việc trong danh sách.
+	CareTask = care.Task
+	// CareTaskDetail là popup của một việc.
+	CareTaskDetail = care.TaskDetail
+	// CareTaskFilter là bộ lọc danh sách việc.
+	CareTaskFilter = care.TaskFilter
+	// CareTaskPage là một trang việc kèm số đếm.
+	CareTaskPage = care.TaskPage
+	// CareTaskInput là việc nhân viên tự thêm.
+	CareTaskInput = care.TaskInput
+	// CareCounts là số việc của ba nhóm: quá hạn, hôm nay, tuần này.
+	CareCounts = care.Counts
+	// CareStaff là một nhân viên ở ô lọc người làm.
+	CareStaff = care.Staff
+	// CareResult là một lần liên hệ khách.
+	CareResult = care.Result
+	// CareResultInput là nội dung ghi của một lần liên hệ.
+	CareResultInput = care.ResultInput
+	// CareSaved là kết quả vừa ghi, kèm có cần hỏi tạo yêu cầu đổi trả không.
+	CareSaved = care.Saved
+	// CareHistoryFilter là bộ lọc lịch sử chăm sóc.
 	CareHistoryFilter = care.HistoryFilter
-	CareProfile       = care.Profile
-	CareCustomer      = care.Customer
-	CareRules         = care.Rules
-	CareRuleInput     = care.RuleInput
-	CareReason        = care.Reason
-	CareChanges       = care.Changes
+	// CareProfile là phần chăm sóc ở hồ sơ khách.
+	CareProfile = care.Profile
+	// CareCustomer là thẻ khách của một việc.
+	CareCustomer = care.Customer
+	// CareRules là các kịch bản và số lần liên hệ mỗi tuần.
+	CareRules = care.Rules
+	// CareRuleInput là nội dung sửa một kịch bản.
+	CareRuleInput = care.RuleInput
+	// CareReason là một phản hồi của khách.
+	CareReason = care.Reason
+	// CareChanges là số việc đổi trong một lượt chạy nền.
+	CareChanges = care.Changes
 )
 
 // TopicCare là chủ đề báo hiệu của Chăm sóc khách.
