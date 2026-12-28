@@ -5,9 +5,9 @@
 // xem). resync (vừa nối hay nối lại) → như vậy cho mọi truy vấn. Báo hiệu không mang dữ liệu: luôn tải lại bằng API
 // (spec 04 mục 6). Nhịp dự phòng 20 s chỉ cho LIVE_TOPICS (chủ shop 27/12/2026); dữ liệu khác mới lại khi vào màn, khi
 // có báo hiệu, khi mở lại tab.
-import { QueryClient, type QueryKey } from "@tanstack/react-query";
+import { QueryCache, QueryClient, type QueryKey } from "@tanstack/react-query";
 import type { ChangedEvent } from "../realtime/client";
-import { ApiError } from "./errors";
+import { ApiError, emitForbidden } from "./errors";
 
 /** Chủ đề realtime của M1 (máy chủ: realtime.Signal.Topic). */
 export const TOPICS = {
@@ -31,6 +31,12 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
+    // Lệnh xem bị 403: quyền vừa đổi, vỏ đọc lại getMe để menu theo quyền mới. Bỏ qua chính getMe, không thì đọc lại mãi.
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        if (error instanceof ApiError && error.status === 403 && query.queryKey[0] !== "identity.me") emitForbidden();
+      },
+    }),
     defaultOptions: {
       queries: {
         retry: shouldRetry,
