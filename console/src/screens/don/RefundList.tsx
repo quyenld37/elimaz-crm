@@ -10,21 +10,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
-  EmptyBlock,
-  ErrorBlock,
-  LoadingLines,
   Money,
   PageHeader,
-  Pager,
+  ListPager,
   StatusBadge,
   formatCount,
   listTime,
-  pageNav,
-  pageRange,
+  useCursors,
   vnMidnight,
   type Hue,
 } from "../../shared/khung";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ListBody } from "./ListBody";
 import { DEBT_REFRESH, DebtButtons, debtKey } from "./RefundDebt";
 import { DEBT_REASON, DEBT_STATUS, remaining, waiveText, type DebtStatus } from "./refundRules";
 
@@ -37,11 +34,8 @@ export function RefundList() {
   const today = vnMidnight(useNow(), 0);
   const status = STATUSES.find((s) => s === sp.get("tt")) ?? "open";
   const [size, setSize] = useState<string>("50");
-  const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
-  const key = `${status}/${size}`;
-  const cursors = at.key === key ? at.cursors : [];
-  const cursor = cursors.at(-1);
-  const query = { status, limit: Number(size), ...(cursor === undefined ? {} : { cursor }) };
+  const pages = useCursors({ status, size });
+  const query = { status, limit: Number(size), ...pages.page };
   const list = useQuery({
     queryKey: debtKey("list", query),
     placeholderData: keepPreviousData,
@@ -54,7 +48,6 @@ export function RefundList() {
     queryFn: () => unwrap(countRefundObligations()),
   });
   const rows = list.data?.items ?? [];
-  const next = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   return (
     <div className="flex flex-col gap-3 p-4 md:h-0 md:grow md:gap-4 md:px-6 md:pt-5 md:pb-4">
       <PageHeader
@@ -87,42 +80,24 @@ export function RefundList() {
             </SelectContent>
           </Select>
         </div>
-        <div className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
-          {list.data === undefined && list.isError ? (
-            <ErrorBlock error={list.error} what="khoản cần hoàn khách" onRetry={() => void list.refetch()} />
-          ) : list.data === undefined ? (
-            <div className="p-4">
-              <LoadingLines />
-            </div>
-          ) : rows.length === 0 ? (
-            <EmptyBlock
-              title={status === "open" ? "Không còn khoản nào cần hoàn" : "Chưa có khoản nào"}
-              text="Máy tự ghi khoản cần hoàn khi đơn hủy, giảm tiền, giao hỏng hoặc khách trả hàng."
-            />
+        <ListBody
+          list={list}
+          empty={rows.length === 0}
+          what="khoản cần hoàn khách"
+          title={status === "open" ? "Không còn khoản nào cần hoàn" : "Chưa có khoản nào"}
+          text="Máy tự ghi khoản cần hoàn khi đơn hủy, giảm tiền, giao hỏng hoặc khách trả hàng."
+        >
+          {phone ? (
+            <ul className="divide-y">
+              {rows.map((d) => (
+                <PhoneRow key={d.id} d={d} today={today} />
+              ))}
+            </ul>
           ) : (
-            <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-              {phone ? (
-                <ul className="divide-y">
-                  {rows.map((d) => (
-                    <PhoneRow key={d.id} d={d} today={today} />
-                  ))}
-                </ul>
-              ) : (
-                <DesktopTable rows={rows} today={today} />
-              )}
-            </div>
+            <DesktopTable rows={rows} today={today} />
           )}
-        </div>
-        {rows.length > 0 && (
-          <Pager
-            {...pageRange(cursors.length, size, rows.length)}
-            size={size}
-            onSize={setSize}
-            {...pageNav(cursors, next, (c) => {
-              setAt({ key, cursors: c });
-            })}
-          />
-        )}
+        </ListBody>
+        <ListPager list={list} pages={pages} size={size} onSize={setSize} />
       </Card>
     </div>
   );

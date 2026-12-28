@@ -123,14 +123,43 @@ func (f *feed) carrierReturn(id uuid.UUID) {
 func (f *feed) owed(ids ...uuid.UUID) int64 {
 	f.e.t.Helper()
 	var n int64
+	for _, ob := range f.open(ids) {
+		n += ob.Amount - ob.PaidAmount
+	}
+	return n
+}
+
+// open là các khoản hoàn đang mở của các đơn ids.
+func (f *feed) open(ids []uuid.UUID) []cash.RefundObligation {
+	f.e.t.Helper()
+	var out []cash.RefundObligation
 	for _, id := range ids {
 		for _, ob := range f.e.obligations(id) {
 			if ob.Status == cash.RefundOpen {
-				n += ob.Amount - ob.PaidAmount
+				out = append(out, ob)
 			}
 		}
 	}
-	return n
+	return out
+}
+
+// exchangeFeed: đơn đổi có món mới giá price, chưa ai làm gì thêm.
+func exchangeFeed(t *testing.T, price int64) (*feed, exchangeCase) {
+	t.Helper()
+	f := newFeed(t)
+	x := f.e.exchanged(price)
+	f.run()
+	return f, x
+}
+
+// prepaidFeed: đơn thường 630.000, khách đã trả trước paid.
+func prepaidFeed(t *testing.T, method string, paid int64) (*feed, order.Order) {
+	t.Helper()
+	f := newFeed(t)
+	o := f.e.orderD2()
+	f.e.mustRecord(o.ID, method, paid)
+	f.run()
+	return f, o
 }
 
 func TestExchange_NoMoneyLost(t *testing.T) {
@@ -171,9 +200,7 @@ func TestExchange_NoMoneyLost(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := newFeed(t)
-			x := f.e.exchanged(c.price)
-			f.run()
+			f, x := exchangeFeed(t, c.price)
 			c.steps(f, x)
 			if got := f.owed(x.orig.ID, x.replacement); got != c.want {
 				t.Errorf("khoản phải hoàn %d, muốn %d", got, c.want)
@@ -197,10 +224,7 @@ func TestPrepaid_NoMoneyLost(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := newFeed(t)
-			o := f.e.orderD2()
-			f.e.mustRecord(o.ID, cash.MethodBankTransfer, c.paid)
-			f.run()
+			f, o := prepaidFeed(t, cash.MethodBankTransfer, c.paid)
 			c.steps(f, o.ID)
 			if got := f.owed(o.ID); got != c.want {
 				t.Errorf("khoản phải hoàn %d, muốn %d", got, c.want)
@@ -213,17 +237,12 @@ func TestPrepaid_NoMoneyLost(t *testing.T) {
 func (f *feed) settle(ids ...uuid.UUID) int64 {
 	f.e.t.Helper()
 	var n int64
-	for _, id := range ids {
-		for _, ob := range f.e.obligations(id) {
-			if ob.Status != cash.RefundOpen {
-				continue
-			}
-			rest := ob.Amount - ob.PaidAmount
-			if _, err := f.e.pay(ob.ID, rest); err != nil {
-				f.e.t.Fatalf("trả khoản %s %d: %v", ob.Source, rest, err)
-			}
-			n += rest
+	for _, ob := range f.open(ids) {
+		rest := ob.Amount - ob.PaidAmount
+		if _, err := f.e.pay(ob.ID, rest); err != nil {
+			f.e.t.Fatalf("trả khoản %s %d: %v", ob.Source, rest, err)
 		}
+		n += rest
 	}
 	f.run()
 	return n
@@ -240,9 +259,7 @@ func (f *feed) wantOwed(label string, want int64, ids ...uuid.UUID) {
 // Đơn mới rẻ đi rồi đắt lên lại khi chưa trả: khoản hoàn tự đóng (no_longer_due); rẻ đi lần nữa thì mở lại đúng dòng đó.
 func TestExchange_PriceBackUpBeforePaying(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	x := f.e.exchanged(180000)
-	f.run()
+	f, x := exchangeFeed(t, 180000)
 	f.receive(x)
 	f.discount(x.replacement, 30000)
 	f.wantOwed("còn 150.000", 27049, x.orig.ID, x.replacement)
@@ -262,9 +279,7 @@ func TestExchange_PriceBackUpBeforePaying(t *testing.T) {
 // hoàn 150.000, cả hai lần đúng bằng tiền món cũ 177.049.
 func TestExchange_PriceBackUpAfterPaying(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	x := f.e.exchanged(180000)
-	f.run()
+	f, x := exchangeFeed(t, 180000)
 	f.receive(x)
 	f.discount(x.replacement, 30000)
 	paid := f.settle(x.orig.ID)
@@ -283,9 +298,7 @@ func TestExchange_PriceBackUpAfterPaying(t *testing.T) {
 // Khách bù thêm 2.951 cho đơn đổi rồi hủy: hoàn đủ cả tiền món cũ và tiền bù, mỗi đồng một lần.
 func TestExchange_ToppedUpThenCancelled(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	x := f.e.exchanged(180000)
-	f.run()
+	f, x := exchangeFeed(t, 180000)
 	f.e.mustRecord(x.replacement, cash.MethodBankTransfer, 2951)
 	f.receive(x)
 	f.wantOwed("chưa hủy", 0, x.orig.ID, x.replacement)
@@ -302,10 +315,7 @@ func TestExchange_ToppedUpThenCancelled(t *testing.T) {
 // thì hoàn nốt 530.000 và đơn thành đã hoàn tiền.
 func TestPrepaid_ExcessPaidThenCancelled(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	o := f.e.orderD2()
-	f.e.mustRecord(o.ID, cash.MethodBankTransfer, 630000)
-	f.run()
+	f, o := prepaidFeed(t, cash.MethodBankTransfer, 630000)
 	f.discount(o.ID, 100000)
 	ob := f.e.oneObligation(o.ID)
 	f.e.wantObligation("rẻ đi", ob, cash.RefundOpen, 100000, 0)
@@ -327,10 +337,7 @@ func TestPrepaid_ExcessPaidThenCancelled(t *testing.T) {
 // còn 100.000.
 func TestPrepaid_ExcessOpenThenCancelled(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	o := f.e.orderD2()
-	f.e.mustRecord(o.ID, cash.MethodBankTransfer, 630000)
-	f.run()
+	f, o := prepaidFeed(t, cash.MethodBankTransfer, 630000)
 	f.discount(o.ID, 100000)
 	f.e.cancel(o.ID)
 	f.run()
@@ -348,10 +355,7 @@ func TestPrepaid_ExcessOpenThenCancelled(t *testing.T) {
 // Hãng giao hỏng, hoàn đủ 200.000: đơn thành đã hoàn tiền dù còn gắn vận đơn cũ.
 func TestPrepaid_CarrierReturnPaid(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	o := f.e.orderD2()
-	f.e.mustRecord(o.ID, cash.MethodDeposit, 200000)
-	f.run()
+	f, o := prepaidFeed(t, cash.MethodDeposit, 200000)
 	f.carrierReturn(o.ID)
 	f.settle(o.ID)
 	f.e.wantMoney("hoàn đủ", o.ID, order.PaymentRefunded, 0, 630000)
@@ -361,10 +365,7 @@ func TestPrepaid_CarrierReturnPaid(t *testing.T) {
 // Người có quyền chọn không hoàn: đơn đổi gì khác cũng không tự mở lại; số phải hoàn lớn hơn số họ đã xem thì mở lại.
 func TestPrepaid_WaivedStaysUntilMoreIsDue(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	o := f.e.orderD2()
-	f.e.mustRecord(o.ID, cash.MethodBankTransfer, 630000)
-	f.run()
+	f, o := prepaidFeed(t, cash.MethodBankTransfer, 630000)
 	f.discount(o.ID, 100000)
 	if _, err := f.e.waive(f.e.oneObligation(o.ID).ID, "Khách cho shop"); err != nil {
 		t.Fatal(err)
@@ -378,9 +379,7 @@ func TestPrepaid_WaivedStaysUntilMoreIsDue(t *testing.T) {
 // Kế toán trả khoản hoàn đúng lúc máy tính lại khoản đó: không khóa chéo, trả đúng một lần.
 func TestExchange_PayWhileResync(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	x := f.e.exchanged(180000)
-	f.run()
+	f, x := exchangeFeed(t, 180000)
 	f.receive(x)
 	f.discount(x.replacement, 30000)
 	ob, ev := f.e.oneObligation(x.orig.ID), f.e.orderEvent(x.replacement, order.TopicOrderUpdated)
@@ -407,9 +406,7 @@ func TestExchange_PayWhileResync(t *testing.T) {
 // Lọc theo đơn thay thế thấy khoản hoàn của phiếu đổi, dù khoản đó ghi ở đơn gốc; đơn khác không thấy.
 func TestRefund_FilterByReplacement(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	x := f.e.exchanged(150000)
-	f.run()
+	f, x := exchangeFeed(t, 150000)
 	f.receive(x)
 	other := f.e.orderD2()
 	for id, want := range map[uuid.UUID]int{x.orig.ID: 1, x.replacement: 1, other.ID: 0} {
@@ -426,10 +423,7 @@ func TestRefund_FilterByReplacement(t *testing.T) {
 // Giao hỏng, shop giữ 30.000 phí ship theo thỏa thuận: ghi trả 170.000 rồi không hoàn phần còn lại; máy không mở lại.
 func TestPrepaid_KeepPartOfRefund(t *testing.T) {
 	t.Parallel()
-	f := newFeed(t)
-	o := f.e.orderD2()
-	f.e.mustRecord(o.ID, cash.MethodDeposit, 200000)
-	f.run()
+	f, o := prepaidFeed(t, cash.MethodDeposit, 200000)
 	f.carrierReturn(o.ID)
 	ob := f.e.oneObligation(o.ID)
 	if _, err := f.e.pay(ob.ID, 170000); err != nil {
