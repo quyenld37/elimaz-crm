@@ -16,6 +16,7 @@ import {
   LoadingLines,
   LockedItems,
   PageHeader,
+  usePerms,
   type Columns,
   type LaterColumn,
 } from "../../shared/khung";
@@ -126,7 +127,10 @@ type WarehousePick = <T extends { id: string }>(list: readonly T[]) => readonly 
 
 function WarehouseFilter({ pick }: { pick: WarehousePick }) {
   const f = useReportFilter();
-  const q = useReportWarehouses();
+  // Danh sách kho cần inventory.read. Thiếu quyền thì ẩn ô lọc; link có sẵn kho thì giữ ô để bỏ lọc được.
+  const can = usePerms().can("inventory.read");
+  const q = useReportWarehouses(can);
+  if (!can && f.warehouseId === "") return null;
   return (
     <Select
       value={f.warehouseId === "" ? ALL : f.warehouseId}
