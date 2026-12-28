@@ -32,6 +32,7 @@ import (
 type flashEnv struct {
 	*orderEnv
 	service order.Actor
+	site    uuid.UUID // website mặc định của shop
 	start   time.Time
 	refSeq  atomic.Int64
 }
@@ -41,6 +42,7 @@ func newFlashEnv(t *testing.T) *flashEnv {
 	f := &flashEnv{orderEnv: newOrderEnv(t)}
 	f.staff.Exec(t, f.tenant, func(tx pgx.Tx) error { return order.EnsureDefaults(t.Context(), tx, f.tenant) })
 	f.service = order.Actor{TenantID: f.tenant, UserID: uuid.New(), Type: order.ActorService}
+	f.site = f.staff.Site(t, f.tenant)
 	f.start = time.Now().UTC().Truncate(time.Second).Add(2 * time.Hour)
 	return f
 }
@@ -118,7 +120,7 @@ func (f *flashEnv) customers(n int) []uuid.UUID {
 // in là lượt mua qty của khách c ở món của s, mã ngoài mới, lúc start + 1 phút.
 func (f *flashEnv) in(s flashSale, c uuid.UUID, qty int) order.FlashBuyInput {
 	return order.FlashBuyInput{
-		ItemID: s.item, CustomerID: c, Qty: qty, ExternalRef: fmt.Sprintf("FS-%d", f.refSeq.Add(1)),
+		WebsiteID: f.site, ItemID: s.item, CustomerID: c, Qty: qty, ExternalRef: fmt.Sprintf("FS-%d", f.refSeq.Add(1)),
 		Now: f.start.Add(time.Minute),
 	}
 }

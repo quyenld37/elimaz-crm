@@ -542,3 +542,18 @@ func counterOf(reg *metrics.Registry, name string) int64 {
 	}
 	return n
 }
+
+// Khóa của website phụ mua flash sale → đơn nháp ghi website phụ (WS-3).
+func TestWebFlashBuy_WebsiteFromKey(t *testing.T) {
+	t.Parallel()
+	f := newFlashEnv(t, flashOpts{slots: 1, limit: 1, phoneMax: 100})
+	site := f.staff.AddSite(t, f.tenant, "phu")
+	f.buyKey = f.serviceKeyAt(site, "web.flash.buy")
+	b := f.buyer(1)
+	if r := f.send(b, 1); r.result != "bought" {
+		t.Fatalf("lượt mua: %+v", r)
+	}
+	if n := f.staff.CountIn(t, f.tenant, `SELECT count(*) FROM ord.orders WHERE external_ref = $1 AND website_id = $2`, b.ref, site); n != 1 {
+		t.Fatal("đơn nháp không ghi website của khóa kết nối")
+	}
+}

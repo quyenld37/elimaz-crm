@@ -182,7 +182,7 @@ func (e *env) buy() string {
 	if err := tenancy.WithTenant(ctx, e.staff.App, e.tenant, func(tx pgx.Tx) error {
 		var err error
 		res, err = e.writer().BuyFlash(ctx, tx, order.FlashBuyInput{
-			ItemID: e.sale.Item, CustomerID: cust, Qty: 1, ExternalRef: fmt.Sprintf("FS-%d", n), Now: time.Now().UTC(),
+			WebsiteID: e.staff.Site(e.t, e.tenant), ItemID: e.sale.Item, CustomerID: cust, Qty: 1, ExternalRef: fmt.Sprintf("FS-%d", n), Now: time.Now().UTC(),
 		}, order.Actor{TenantID: e.tenant, UserID: uuid.New(), Type: order.ActorService})
 		return err //nolint:wrapcheck // test
 	}, db.TxFlashBuy); err != nil {

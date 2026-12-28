@@ -53,7 +53,8 @@ func (h *handler) WebFlashBuy(ctx context.Context, req *gen.WebFlashBuyRequest, 
 		return nil, err //nolint:wrapcheck // web đã bọc
 	}
 	in := web.FlashBuyInput{
-		SaleID: p.SaleId, ItemID: p.ItemId, CustomerID: cust, Qty: int(req.Qty), ExternalRef: req.ExternalRef,
+		WebsiteID: u.WebsiteID, SaleID: p.SaleId, ItemID: p.ItemId, CustomerID: cust, Qty: int(req.Qty),
+		ExternalRef: req.ExternalRef,
 	}
 	a := order.Actor{TenantID: u.TenantID, UserID: u.ServiceKeyID, Type: order.ActorService}
 	txCtx, span := otel.Tracer(flashTracer).Start(ctx, "flash.buy")

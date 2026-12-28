@@ -315,7 +315,7 @@ func (o *webOrder) quote(ctx context.Context, tx pgx.Tx) (WebQuote, error) {
 
 // insert tạo đơn theo báo giá q trong savepoint sp và ghi phần web.
 func (o *webOrder) insert(ctx context.Context, sp pgx.Tx, q WebQuote) (WebOrderResult, error) {
-	web := &webPricing{noCoupon: map[uuid.UUID]bool{}}
+	web := &webPricing{noCoupon: map[uuid.UUID]bool{}, website: o.in.WebsiteID}
 	lines := make([]LineInput, len(q.Lines))
 	for i, l := range q.Lines {
 		lines[i] = LineInput{VariantID: l.VariantID, Quantity: int32(l.Qty), LineDiscount: l.CampaignDiscount} //nolint:gosec // G115: Qty ≤ MaxWebQty
