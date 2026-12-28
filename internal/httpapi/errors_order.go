@@ -4,6 +4,7 @@ package httpapi
 // này và x-error-codes của openapi.yaml khi có mã mới; thứ tự kiểm giữa các vùng ở domainErrorMappers, errors.go).
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
@@ -14,6 +15,7 @@ import (
 // Mã lỗi chỉ vùng order trả.
 const (
 	codeOutOfStock              = "out_of_stock"
+	codeCampaignChanged         = "campaign_changed"
 	codeMixedSellers            = "mixed_sellers"
 	codeTotalOverflow           = "total_overflow"
 	codeShipmentAlreadyAttached = "shipment_already_attached"
@@ -37,6 +39,7 @@ const (
 func orderError(err error) (status int, code string, ok bool) {
 	if s, c, ok := matchError(err, []errorMapping{
 		{order.ErrOutOfStock, http.StatusConflict, codeOutOfStock},
+		{order.ErrCampaignChanged, http.StatusConflict, codeCampaignChanged}, // kèm campaignPrices ở campaignChangedDetail
 		{order.ErrNotForSale, http.StatusUnprocessableEntity, codeVariantNotForSale},
 		{order.ErrMixedSellers, http.StatusUnprocessableEntity, codeMixedSellers},
 		{order.ErrTotalOverflow, http.StatusUnprocessableEntity, codeTotalOverflow},
@@ -81,6 +84,19 @@ func splitKeyError(err error) (status int, code string, ok bool) {
 		{order.ErrDiscountForbidden, http.StatusForbidden, codeForbidden},
 		{order.ErrPriceForbidden, http.StatusForbidden, codeForbidden},
 	})
+}
+
+// campaignChangedDetail: chiến dịch nêu ở dòng đơn đã đổi (409 campaign_changed, KM-5) kèm giá hiện tại của các dòng lệch.
+func campaignChangedDetail(err error) (errorBody, int, bool) {
+	e, ok := errors.AsType[*order.CampaignChangedError](err)
+	if !ok {
+		return errorBody{}, 0, false
+	}
+	raw, encErr := json.Marshal(campaignPricesOut(e.Lines))
+	if encErr != nil {
+		return errorBody{}, 0, false // chỉ chữ, số: không xảy ra
+	}
+	return errorBody{Error: codeCampaignChanged, CampaignPrices: raw}, http.StatusConflict, true
 }
 
 // orderFallbackDetail: tệp bảng tính dự phòng đã nhập (409 import_exists, Task 268) kèm existingId để màn hình mở bản

@@ -157,6 +157,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   tracking_code_conflict: "Mã vận đơn của hãng đã dùng cho vận đơn khác",
   // Chiến dịch giảm giá web
   campaign_running: "Chiến dịch đang bật. Tạm dừng trước rồi mới sửa hoặc xóa",
+  campaign_changed: "Giá chiến dịch vừa đổi hoặc đã hết. Xem lại giá mới rồi bấm Lưu lại",
   percent_too_high: "Phần trăm giảm vượt mức tối đa cài đặt của shop (mặc định 50%)",
   preview_required: "Cần xem trước giá của bản hiện tại (hoặc xem lại vì hàng đã đổi) rồi mới bật",
   // Đợt mã của website

@@ -135,6 +135,7 @@ type VariantRef struct {
 // Applied là chiến dịch thắng cho một biến thể: đơn giá sau giảm và số giảm mỗi đơn vị.
 type Applied struct {
 	CampaignID          uuid.UUID
+	Name                string
 	Revision, Percent   int
 	AllowCoupon         bool
 	UnitPrice, Discount int64
@@ -712,8 +713,9 @@ func WebCampaignByLinkKey(ctx context.Context, tx pgx.Tx, key string) (WebCampai
 
 // ActiveForVariants trả, cho mỗi biến thể của vs có chiến dịch của seller đang chạy ở now phủ nó và cho giá áp được,
 // chiến dịch thắng (BestCampaign trên giá niêm yết ListPrice của bên gọi). Biến thể không có chiến dịch không có trong
-// map. Dùng ở danh mục web, báo giá, tạo đơn web (M5-07, 09, 10).
-func ActiveForVariants(ctx context.Context, tx pgx.Tx, seller uuid.UUID, vs []VariantRef, now time.Time) (
+// map. place: website lấy mọi chiến dịch, đơn nhân viên chỉ lấy chiến dịch áp mọi đơn (AppliesAllOrders, KM-5). Dùng ở
+// danh mục web, báo giá, tạo đơn web (M5-07, 09, 10), đơn nhân viên lên.
+func ActiveForVariants(ctx context.Context, tx pgx.Tx, seller uuid.UUID, vs []VariantRef, place Place, now time.Time) (
 	map[uuid.UUID]Applied, error,
 ) {
 	out := map[uuid.UUID]Applied{}
@@ -726,7 +728,7 @@ func ActiveForVariants(ctx context.Context, tx pgx.Tx, seller uuid.UUID, vs []Va
 	}
 	running := live[:0]
 	for _, c := range live {
-		if Running(c, now) {
+		if Running(c, now) && (place == PlaceWeb || c.AppliesTo == AppliesAllOrders) {
 			running = append(running, c)
 		}
 	}

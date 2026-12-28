@@ -514,6 +514,9 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 		if g, ok := weights[out.Items[i].ID]; ok {
 			out.Items[i].WeightGrams = gen.NewOptInt32(int32(g)) //nolint:gosec // ≤ 50.000 (CHECK của database)
 		}
+		if c := d.Items[i].Campaign; c != nil {
+			out.Items[i].Campaign = gen.NewOptLineCampaign(lineCampaignOut(*c))
+		}
 	}
 	out.Label = gen.NewOptOrderLabel(gen.OrderLabel(d.Label))
 	if d.LabelBefore != "" {

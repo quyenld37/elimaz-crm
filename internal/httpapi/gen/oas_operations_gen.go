@@ -389,6 +389,7 @@ const (
 	PutCustomerTagRuleOperation             OperationName = "PutCustomerTagRule"
 	PutShopProfileOperation                 OperationName = "PutShopProfile"
 	PutViewLimitsOperation                  OperationName = "PutViewLimits"
+	QuoteStaffCampaignsOperation            OperationName = "QuoteStaffCampaigns"
 	ReceiveReturnOperation                  OperationName = "ReceiveReturn"
 	RecordAffiliatePayoutPaidOperation      OperationName = "RecordAffiliatePayoutPaid"
 	RecordCallbackOutcomeOperation          OperationName = "RecordCallbackOutcome"

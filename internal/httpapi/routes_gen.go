@@ -394,6 +394,7 @@ var Routes = []Route{
 	{Method: "PATCH", Pattern: "PATCH /api/v1/order-settings", OperationID: "updateOrderSettings", Permission: "order.settings.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/orders", OperationID: "listOrders", Permission: "order.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders", OperationID: "createOrder", Permission: "order.create", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/orders/campaign-prices", OperationID: "quoteStaffCampaigns", Permission: "order.create", Write: true, IdempotencyMode: "exempt", IdempotencyReason: "Chỉ đọc giá chiến dịch từ thân yêu cầu, không ghi dữ liệu", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/orders/counts", OperationID: "countOrders", Permission: "order.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/packing", OperationID: "setPackingStatus", Permission: "fulfillment.pack", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/orders/shipping-fee", OperationID: "pickShippingFee", Permission: "order.create", Write: true, IdempotencyMode: "exempt", IdempotencyReason: "Chỉ tính phí gợi ý từ thân yêu cầu, không ghi dữ liệu", Auth: "access"},

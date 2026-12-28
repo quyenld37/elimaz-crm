@@ -50,13 +50,16 @@ const (
 // EditLine là một dòng mong muốn của đơn sau sửa. ItemID: dòng đang có (giữ đơn giá, ảnh chụp lúc đặt, KH11; VariantID
 // phải đúng biến thể của dòng); nil: dòng mới (chụp giá hiện hành), trừ khi biến thể trùng một dòng đang có mà không
 // dòng nào khác trỏ tới — khi đó là dòng đang có. UnitPrice là giá bán gõ tay (chỉ đơn staffOrder, đơn khác →
-// ErrInvalidInput); nil: dòng đang có giữ giá đang lưu, dòng mới lấy giá hiện hành.
+// ErrInvalidInput); nil: dòng đang có giữ giá đang lưu, dòng mới lấy giá hiện hành. Campaign (KM-5; đơn web, đơn đổi hàng →
+// ErrInvalidInput): nêu đúng chiến dịch đang lưu của dòng thì giữ giảm mỗi cái đó, kể cả khi chiến dịch đã hết, nhân theo số
+// lượng; nêu khác thì tính lại như dòng mới. Dòng đang có chiến dịch mà không nêu: còn y nguyên thì giữ, đổi gì cũng mất dấu.
 type EditLine struct {
 	ItemID       *uuid.UUID
 	VariantID    uuid.UUID
 	Quantity     int32
 	LineDiscount int64
 	UnitPrice    *int64
+	Campaign     *CampaignClaim
 }
 
 // EditInput là một lần sửa đơn (kế hoạch M2, Task M2-20): Version là version người sửa đã đọc; trường nil là không
@@ -80,6 +83,7 @@ type EditInput struct {
 	KeepDiscounts   bool
 	KeepPrices      bool
 	KeepShipPhone   bool
+	AutoCampaign    bool // dòng mới tự áp chiến dịch đang chạy (chốt live), như CreateInput.AutoCampaign
 }
 
 // EditResult là đơn sau sửa (như Get) và tên các trường đã đổi (EditField*, theo thứ tự cố định; rỗng khi không trường
@@ -137,6 +141,9 @@ func (w Writer) Edit(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, in 
 	}
 	cur, err := Get(ctx, tx, sellerID, id)
 	if err != nil {
+		return EditResult{}, err
+	}
+	if err := attachCampaigns(ctx, q, &cur); err != nil {
 		return EditResult{}, err
 	}
 	if err := req.keepPhone(ctx, tx, cur); err != nil {
@@ -227,7 +234,7 @@ func validEditLines(ls []EditLine) error {
 	items := make(map[uuid.UUID]bool, len(ls))
 	for _, l := range ls {
 		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || !validUnitPrice(l.UnitPrice) ||
-			variants[l.VariantID] || (l.ItemID != nil && items[*l.ItemID]) {
+			!validClaim(l.Campaign, l.UnitPrice, l.LineDiscount) || variants[l.VariantID] || (l.ItemID != nil && items[*l.ItemID]) {
 			return fmt.Errorf("%w: dòng sửa", ErrInvalidInput)
 		}
 		variants[l.VariantID] = true
@@ -239,13 +246,16 @@ func validEditLines(ls []EditLine) error {
 }
 
 // editedLine là một dòng của đơn sau sửa: item khác nil là dòng giữ nguyên (ảnh chụp từ item). price nil: đơn giá của
-// item, dòng mới thì giá hiện hành của biến thể.
+// item, dòng mới thì giá hiện hành của biến thể. campaign: chiến dịch đang áp sau sửa (discount là giảm của nó); claim: chiến
+// dịch nêu còn phải kiểm (readLines).
 type editedLine struct {
 	item     *Item
 	variant  uuid.UUID
 	qty      int32
 	discount int64
 	price    *int64
+	campaign *ItemCampaign
+	claim    *CampaignClaim
 }
 
 // editPlan là phần so sánh của lần sửa với đơn hiện tại (chưa đọc database thêm).
@@ -277,6 +287,10 @@ func planEdit(cur Order, coupon string, req editRequest) (editPlan, error) {
 			slices.ContainsFunc(*in.Lines, func(l EditLine) bool { return l.UnitPrice != nil }) {
 			return editPlan{}, fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
 		}
+		if (cur.Channel == ChannelWeb || cur.OrderType != OrderTypeShip) &&
+			slices.ContainsFunc(*in.Lines, func(l EditLine) bool { return l.Campaign != nil }) {
+			return editPlan{}, fmt.Errorf("%w: đơn không nêu chiến dịch", ErrInvalidInput)
+		}
 		changed, err := p.planLines(cur, *in.Lines)
 		if err != nil {
 			return editPlan{}, err
@@ -287,7 +301,7 @@ func planEdit(cur Order, coupon string, req editRequest) (editPlan, error) {
 	} else {
 		for i := range cur.Items {
 			it := cur.Items[i]
-			p.lines = append(p.lines, editedLine{item: &it, variant: it.VariantID, qty: it.Qty, discount: it.LineDiscount})
+			p.lines = append(p.lines, editedLine{item: &it, variant: it.VariantID, qty: it.Qty, discount: it.LineDiscount, campaign: it.Campaign})
 		}
 	}
 	p.planFields(cur)
@@ -356,7 +370,9 @@ func (p *editPlan) planLines(cur Order, want []EditLine) (bool, error) {
 			kept[it.ID] = l // cùng biến thể với dòng đang có: vẫn là dòng đó (giữ đơn giá)
 			continue
 		}
-		added = append(added, editedLine{variant: l.VariantID, qty: l.Quantity, discount: l.LineDiscount, price: l.UnitPrice})
+		added = append(added, editedLine{
+			variant: l.VariantID, qty: l.Quantity, discount: l.LineDiscount, price: l.UnitPrice, claim: l.Campaign,
+		})
 	}
 	changed := len(added) > 0
 	for i := range cur.Items {
@@ -367,24 +383,45 @@ func (p *editPlan) planLines(cur Order, want []EditLine) (bool, error) {
 			changed = true
 			continue
 		}
-		changed = changed || l.Quantity != it.Qty || l.LineDiscount != it.LineDiscount ||
+		el := keptLine(it, l)
+		changed = changed || el.qty != it.Qty || el.discount != it.LineDiscount || el.claim != nil || el.campaign != it.Campaign ||
 			(l.UnitPrice != nil && *l.UnitPrice != it.UnitPrice)
-		p.lines = append(p.lines, editedLine{
-			item: it, variant: it.VariantID, qty: l.Quantity, discount: l.LineDiscount, price: l.UnitPrice,
-		})
+		p.lines = append(p.lines, el)
 	}
 	p.lines = append(p.lines, added...)
 	return changed, nil
 }
 
-// manualDiscountChanged: giảm đơn khác đơn cur, dòng giữ lại đổi giảm dòng, hay dòng mới có giảm. Bỏ dòng, đổi số lượng
+// keptLine là dòng đang có it theo dòng mong muốn l (luật chiến dịch: EditLine.Campaign).
+func keptLine(it *Item, l EditLine) editedLine {
+	out := editedLine{item: it, variant: it.VariantID, qty: l.Quantity, discount: l.LineDiscount, price: l.UnitPrice}
+	untouched := l.Campaign == nil && l.Quantity == it.Qty && l.LineDiscount == it.LineDiscount &&
+		(l.UnitPrice == nil || *l.UnitPrice == it.UnitPrice)
+	switch {
+	case it.Campaign != nil && (untouched || it.Campaign.is(l.Campaign)):
+		out.campaign, out.discount = it.Campaign, it.Campaign.total(l.Quantity)
+	default:
+		out.claim = l.Campaign
+	}
+	return out
+}
+
+// manualDiscount là giảm tay của dòng sau sửa: giảm chiến dịch không tính.
+func (l editedLine) manualDiscount() int64 {
+	if l.campaign != nil || l.claim != nil {
+		return 0
+	}
+	return l.discount
+}
+
+// manualDiscountChanged: giảm đơn khác đơn cur, dòng giữ lại đổi giảm tay, hay dòng mới có giảm tay. Bỏ dòng, đổi số lượng
 // mà giữ nguyên giảm dòng không tính.
 func (p editPlan) manualDiscountChanged(cur Order) bool {
 	return p.orderDiscount != cur.OrderDiscount || slices.ContainsFunc(p.lines, func(l editedLine) bool {
 		if l.item == nil {
-			return l.discount != 0
+			return l.manualDiscount() != 0
 		}
-		return l.discount != l.item.LineDiscount
+		return l.manualDiscount() != l.item.manualDiscount()
 	})
 }
 
@@ -531,25 +568,10 @@ func sameUnitNet(net1, qty1, net2, qty2 int64) bool {
 	return h1 == h2 && l1 == l2
 }
 
-// readMore đọc (không khóa) phần cần cho các trường đổi: biến thể của dòng mới, đơn vị hành chính, nguồn đơn.
+// readMore đọc (không khóa) phần cần cho các trường đổi: biến thể của dòng mới, chiến dịch, đơn vị hành chính, nguồn đơn.
 func (e *editRun) readMore(ctx context.Context) error {
-	var fresh []LineInput
-	for _, l := range e.p.lines {
-		if l.item == nil {
-			fresh = append(fresh, LineInput{
-				VariantID: l.variant, Quantity: l.qty, LineDiscount: l.discount, UnitPrice: l.price,
-			})
-		}
-	}
-	if len(fresh) > 0 {
-		ls, err := saleLines(ctx, e.tx, e.cur.SellerID, fresh, catalog.ForStaff)
-		if err != nil {
-			return err
-		}
-		e.sale = make(map[uuid.UUID]line, len(ls))
-		for _, l := range ls {
-			e.sale[l.variant.ID] = l
-		}
+	if err := e.readLines(ctx); err != nil {
+		return err
 	}
 	if e.p.has(EditFieldShipAddress) {
 		a := e.p.addr
@@ -566,6 +588,78 @@ func (e *editRun) readMore(ctx context.Context) error {
 		return ActiveSource(ctx, e.tx, *e.p.trafficSource)
 	}
 	return nil
+}
+
+// readLines đọc biến thể của dòng mới và chiến dịch của các dòng nêu chiến dịch (hay tự áp, EditInput.AutoCampaign), ghi giảm
+// chiến dịch vào e.p.lines. Chiến dịch nêu đã đổi → *CampaignChangedError.
+func (e *editRun) readLines(ctx context.Context) error {
+	var fresh []LineInput
+	var at []int
+	for i, l := range e.p.lines {
+		if l.item == nil {
+			fresh = append(fresh, LineInput{
+				VariantID: l.variant, Quantity: l.qty, LineDiscount: l.discount, UnitPrice: l.price, Campaign: l.claim,
+			})
+			at = append(at, i)
+		}
+	}
+	var changed []CampaignPrice
+	if len(fresh) > 0 {
+		ls, err := saleLines(ctx, e.tx, e.cur.SellerID, fresh, catalog.ForStaff)
+		if err != nil {
+			return err
+		}
+		if changed, err = applyCampaigns(ctx, e.tx, e.cur.SellerID, fresh, ls, e.p.req.in.AutoCampaign, e.now); err != nil {
+			return err
+		}
+		e.sale = make(map[uuid.UUID]line, len(ls))
+		for i, l := range ls {
+			e.sale[l.variant.ID] = l
+			e.p.lines[at[i]].campaign, e.p.lines[at[i]].discount = l.campaign, l.discount
+		}
+	}
+	more, err := e.claimsOnKept(ctx)
+	if err != nil {
+		return err
+	}
+	return campaignChanged(append(changed, more...))
+}
+
+// claimsOnKept áp chiến dịch mới nêu cho dòng đang có (bỏ món rồi thêm lại đúng món đó). Chiến dịch tính trên giá niêm yết:
+// dòng đang bán giá khác giá niêm yết thì không áp được.
+func (e *editRun) claimsOnKept(ctx context.Context) ([]CampaignPrice, error) {
+	var ids []uuid.UUID
+	for _, l := range e.p.lines {
+		if l.item != nil && l.claim != nil {
+			ids = append(ids, l.variant)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	sale, err := catalog.VariantsForSale(ctx, e.tx, e.cur.SellerID, ids, catalog.ForStaff)
+	if err != nil {
+		return nil, fmt.Errorf("kiểm biến thể: %w", err)
+	}
+	var changed []CampaignPrice
+	for i, l := range e.p.lines {
+		if l.item == nil || l.claim == nil {
+			continue
+		}
+		v, ok := sale[l.variant]
+		if !ok || v.Price != l.item.UnitPrice {
+			changed = append(changed, CampaignPrice{VariantID: l.variant, ListPrice: l.item.UnitPrice})
+			continue
+		}
+		one := []line{{variant: v, qty: l.qty}}
+		bad, err := applyCampaigns(ctx, e.tx, e.cur.SellerID, []LineInput{{VariantID: v.ID, Quantity: l.qty, Campaign: l.claim}}, one, false, e.now)
+		if err != nil {
+			return nil, err
+		}
+		changed = append(changed, bad...)
+		e.p.lines[i].campaign, e.p.lines[i].discount = one[0].campaign, one[0].discount
+	}
+	return changed, nil
 }
 
 // recordPriceChanges ghi các dòng đổi giá bán bằng tay và thêm EditFieldUnitPrice vào các trường đổi (cùng luật khóa với
@@ -620,11 +714,21 @@ func (e *editRun) decideApproval(ctx context.Context, t pricing.Totals) error {
 	if !e.p.has(EditFieldLines) && !e.p.has(EditFieldOrderDiscount) {
 		return nil
 	}
-	bp := pricing.ManualDiscountBP(t)
-	old := pricing.ManualDiscountBP(pricing.Totals{
+	var now, before int64 // giảm chiến dịch sau và trước sửa: không phải giảm tay
+	for _, l := range e.p.lines {
+		if l.campaign != nil {
+			now += l.discount
+		}
+	}
+	for _, it := range e.cur.Items {
+		before += it.LineDiscount - it.manualDiscount()
+	}
+	t = withoutCampaign(t, now)
+	was := withoutCampaign(pricing.Totals{
 		Subtotal: e.cur.Subtotal, LineDiscountTotal: e.cur.LineDiscountTotal, OrderDiscount: e.cur.OrderDiscount,
-	})
-	moreMoney := t.LineDiscountTotal+t.OrderDiscount > e.cur.LineDiscountTotal+e.cur.OrderDiscount
+	}, before)
+	bp, old := pricing.ManualDiscountBP(t), pricing.ManualDiscountBP(was)
+	moreMoney := t.LineDiscountTotal+t.OrderDiscount > was.LineDiscountTotal+was.OrderDiscount
 	if bp == 0 || (bp <= old && !moreMoney) {
 		return nil
 	}
@@ -644,19 +748,19 @@ func (e *editRun) decideApproval(ctx context.Context, t pricing.Totals) error {
 	return nil
 }
 
-// couponBase là nền mã của đơn sau sửa (t: tiền sau sửa, chưa có mã). Đơn có dòng cấm mã (đơn web, Task 681): chỉ dòng
-// được áp, nền từng dòng là tiền sau giảm dòng và giảm cấp đơn, như lúc tạo (couponBases; đơn web lúc tạo không có giảm
-// cấp đơn nên trùng create_coupon.go); bases là nền chia mã về dòng. Đơn khác: bases nil, nền là cả tạm tính như cũ.
+// couponBase là nền mã của đơn sau sửa (t: tiền sau sửa, chưa có mã) theo couponNet.
 func (e *editRun) couponBase(t pricing.Totals) (bases []int64, base int64) {
-	blocked := func(l editedLine) bool { return l.item != nil && e.noCoupon[l.item.ID] }
-	if !slices.ContainsFunc(e.p.lines, blocked) {
-		return nil, t.Subtotal - t.LineDiscountTotal - t.OrderDiscount
-	}
-	lines := slices.Clone(t.Lines)
-	for i := range lines {
-		lines[i].Base = lines[i].Net
-	}
-	return couponBases(lines, func(i int) bool { return !blocked(e.p.lines[i]) })
+	return couponNet(t, func(i int) bool { return e.blocksCoupon(e.p.lines[i]) })
+}
+
+// blocksCoupon: dòng l sau sửa thuộc chiến dịch cấm mã (đơn web: cờ lúc đặt, noCoupon).
+func (e *editRun) blocksCoupon(l editedLine) bool {
+	return (l.item != nil && e.noCoupon[l.item.ID]) || (l.campaign != nil && l.campaign.NoCoupon)
+}
+
+// hadBlocked: trước sửa, đơn nhân viên có dòng thuộc chiến dịch cấm mã.
+func (e *editRun) hadBlocked() bool {
+	return slices.ContainsFunc(e.cur.Items, func(it Item) bool { return it.Campaign != nil && it.Campaign.NoCoupon })
 }
 
 // noCouponItems đọc các dòng cấm mã của đơn web cur (đã khóa); đơn khác → nil, không đọc.
@@ -692,7 +796,7 @@ func (e *editRun) applyCoupon(ctx context.Context, base int64, blocked bool) (in
 			return 0, err
 		}
 		return 0, nil
-	case e.p.coupon != "" && (blocked || base != oldBase):
+	case e.p.coupon != "" && (blocked || e.hadBlocked() || base != oldBase):
 		// Giữ mã đã áp: chỉ tính lại theo tiền (mã tắt, hết hạn sau lúc áp vẫn giữ; Task 433, C-03). Đơn có dòng cấm mã
 		// luôn tính lại (oldBase là cả tạm tính, không so được với nền chỉ gồm dòng được áp).
 		d, err := promotion.Reprice(ctx, e.tx, e.cur.ID, base)
@@ -781,8 +885,8 @@ func (e *editRun) writeLines(ctx context.Context) error {
 		}
 		e.added[l.variant] = id
 	}
-	if len(upd.Ids) == 0 {
-		return nil
+	if err := e.writeCampaigns(ctx); err != nil || len(upd.Ids) == 0 {
+		return err
 	}
 	n, err := e.q.UpdateEditedItems(ctx, upd)
 	if err != nil {
@@ -790,6 +894,24 @@ func (e *editRun) writeLines(ctx context.Context) error {
 	}
 	if n != int64(len(upd.Ids)) {
 		return fmt.Errorf("%w: sửa %d/%d dòng đơn", ErrVersionConflict, n, len(upd.Ids)) // đã khóa: không xảy ra
+	}
+	return nil
+}
+
+// writeCampaigns ghi hay xóa dấu chiến dịch của các dòng có dấu đổi (dòng mới vừa chèn, dòng đổi số lượng, dòng mất dấu).
+func (e *editRun) writeCampaigns(ctx context.Context) error {
+	for _, l := range e.p.lines {
+		var before *ItemCampaign
+		same := false
+		if l.item != nil {
+			before, same = l.item.Campaign, l.qty == l.item.Qty
+		}
+		if l.campaign == before && (same || before == nil) {
+			continue
+		}
+		if err := writeCampaign(ctx, e.q, e.cur.SellerID, e.cur.ID, l.variant, l.campaign, l.qty); err != nil {
+			return err
+		}
 	}
 	return nil
 }

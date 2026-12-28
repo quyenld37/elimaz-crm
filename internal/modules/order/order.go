@@ -102,6 +102,8 @@ type Item struct {
 	SKU, Name                            string
 	UnitPrice, NetAmount                 int64
 	LineDiscount, AllocatedOrderDiscount int64
+	// Campaign: chiến dịch đang áp trên dòng của đơn không phải web; chỉ GetDetail điền (Get để nil).
+	Campaign *ItemCampaign
 }
 
 // Order là một đơn kèm dòng đơn theo position. Trường M2 (Task M2-05; 05 mục 2): DiscountTotal = LineDiscountTotal +
