@@ -52,6 +52,8 @@ def ca(ten):
         yield
     except Exception as e:  # noqa: BLE001
         noi_ra(traceback.format_exc()[-2500:])
+        with contextlib.suppress(Exception):
+            Man.cuoi.anh("HONG-" + re.sub(r"[^A-Za-z0-9]+", "-", ten))
         kiem(f"{ten}: chạy hết ca", False, f"{type(e).__name__}: {str(e)[:700]}")
 
 
@@ -136,7 +138,8 @@ def dung_len(don=40, shop_b=False):
              CRM_APP_DATABASE_URL=f"postgres://crm_app:{app}@postgres:5432/crm?sslmode=disable",
              CRM_OWNER_DATABASE_URL=f"postgres://crm_owner:{chu}@postgres:5432/crm?sslmode=disable",
              CONSOLE_ORIGINS=WEB, STAFF_AUTH="password",
-             SESSION_KEYS="k1:" + che(base64.b64encode(secrets.token_bytes(32)).decode()))
+             SESSION_KEYS="k1:" + che(base64.b64encode(secrets.token_bytes(32)).decode()),
+             THU_FIELD_ENC_KEYS="k1:" + che(base64.b64encode(secrets.token_bytes(32)).decode()), THU_META_APP_SECRET=che(secrets.token_hex(16)))
     chay(DC + ["up", "-d", "--wait", "postgres", "seaweedfs"])
     chay(DC + ["exec", "-T", "-e", f"CONSOLE_ORIGINS={WEB}", "seaweedfs", "sh", "/opt/bootstrap.sh", "main", "http://127.0.0.1:8333", "/etc/seaweedfs/s3.json"])
     sql = next("\n".join(d[len(m[1]):] for d in m[2].splitlines()) + "\n"
@@ -167,7 +170,7 @@ def dung_len(don=40, shop_b=False):
 so_ip = itertools.count(10)
 
 
-def goi(cach, duong, than=None, ai=None, phien=None, quen=None, dia_chi=None, khoa=True, tho=False, thu_lai=True):
+def goi(cach, duong, than=None, ai=None, phien=None, quen=None, dia_chi=None, khoa=True, tho=False, thu_lai=True, kieu="application/json"):
     """Gọi thẳng api bằng phiên của `ai`. Trả (mã, JSON, Set-Cookie); tho: chữ nguyên thay cho JSON."""
     phien = phien or (ai or {}).get("phien")
     h = {"Host": "localhost:8443", "Origin": WEB, "Cf-Connecting-Ip": dia_chi or (ai or {}).get("ip", "203.0.113.9")}
@@ -175,12 +178,12 @@ def goi(cach, duong, than=None, ai=None, phien=None, quen=None, dia_chi=None, kh
     if cks:
         h["Cookie"] = "; ".join(cks)
     if cach != "GET":
-        h["Content-Type"] = "application/json"
+        h["Content-Type"] = kieu
         if khoa:
             h["Idempotency-Key"] = str(uuid.uuid4())
     for _ in range(6):
         c = http.client.HTTPConnection(may["ip"], 4190, timeout=40)
-        c.request(cach, duong, None if than is None else json.dumps(than).encode(), h)
+        c.request(cach, duong, than if than is None or isinstance(than, bytes) else json.dumps(than).encode(), h)
         r = c.getresponse()
         raw = r.read() if "/api/v1/stream" not in duong else b""
         c.close()
@@ -245,7 +248,7 @@ def tich(nhom, hang, on, ai=None):
 
 def gioi_han(**kw):
     v = goi("GET", "/api/v1/identity/view-limits", ai=may["chu"])[1]
-    moi = {"ownOrders": False, "ownOrdersDays": 0, "byRole": {}, "salesAssignedOnly": False, "openOtherOrders": False, "version": v["version"], **kw}
+    moi = {"ownOrders": False, "ownOrdersDays": None, "byRole": {}, "salesAssignedOnly": False, "openOtherOrders": False, "version": v["version"], **kw}
     r = goi("PUT", "/api/v1/identity/view-limits", moi, ai=may["chu"])
     if r[0] != 200:
         raise RuntimeError(f"đặt giới hạn: {ma(r)} {r[1]}")
@@ -278,7 +281,8 @@ def hop_dong():
             if m in ("get", "post", "put", "patch", "delete"):
                 ps = [ts[q["$ref"].split("/")[-1]] if "$ref" in q else q for q in chung + x.get("parameters", [])]
                 ra.append({"op": x["operationId"], "cach": m.upper(), "duong": p, "quyen": x.get("x-permission"), "khoa_dv": x.get("x-auth") == "service_key",
-                           "chung": x.get("x-authenticated"), "mo": x.get("x-public"), "than": "requestBody" in x, "tham": ps})
+                           "chung": x.get("x-authenticated"), "mo": x.get("x-public"), "than": "requestBody" in x,
+                           "kieu": "application/octet-stream" if x["operationId"] == "uploadConversationMedia" else "application/json", "tham": ps})
     return ra
 
 
@@ -326,12 +330,21 @@ class Man:
         self.p = self.ctx.new_page()
         self.p.set_default_timeout(15000)
         self.loi, self.api, self.rong = [], [], rong
+        Man.cuoi = self
         self.p.on("pageerror", lambda e: self.loi.append(str(e)[:300]))
         self.p.on("response", lambda r: self.api.append((r.status, r.request.method, r.url.split("8443")[1].split("?")[0])) if "/api/" in r.url else None)
 
     def mo(self, duong, cho=900):
         self.loi.clear(), self.api.clear()
-        self.p.goto(WEB + duong, wait_until="load")
+        for lan in range(4):
+            try:
+                self.p.goto(WEB + duong, wait_until="load")
+                break
+            except Exception as e:  # noqa: BLE001
+                if "ERR_NETWORK_CHANGED" not in str(e) or lan == 3:  # mạng docker của runner vừa đổi, không phải lỗi màn
+                    raise
+                self.p.wait_for_timeout(2000)
+        Man.cuoi = self
         self.yen(cho)
         return self
 
@@ -371,7 +384,7 @@ def xong(phan):
     log = "".join(chay(["docker", "logs", cid(dv)]).stdout + chay(["docker", "logs", cid(dv)]).stderr for dv in ("crm-api", "crm-worker") if cid(dv))
     lo = [v for v in bi_mat if v in log]
     print(f"log máy chủ: {len(log.splitlines())} dòng, bí mật lọt: {len(lo)}")
-    for d in [d for d in log.splitlines() if '"level":"ERROR"' in d or "panic" in d][:25]:
+    for d in [d for d in log.splitlines() if ('"level":"ERROR"' in d or "panic" in d) and "api.telegram.org" not in d][:25]:
         noi_ra("  LỖI MÁY CHỦ:", d[:500])
     print(f"{phan}: {len(ket_qua) - len(hong)}/{len(ket_qua)} đạt")
     sys.exit(1 if hong or lo else 0)

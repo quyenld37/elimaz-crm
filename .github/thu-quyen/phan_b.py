@@ -139,11 +139,11 @@ def b():
                 giua = goi("GET", "/api/v1/orders", ai=x)[0]
                 o.anh("B7-da-tich")
                 o.mo("/nhan-vien?tab=phan-quyen-nhom&nhom=purchaser", 1500)
-                con = hop.get_attribute("aria-checked")
+                con = hop.is_checked()
                 hop.click()
                 o.p.wait_for_timeout(1500)
                 sau = goi("GET", "/api/v1/orders", ai=x)[0]
-                kiem(f"B7 [{o.rong}] tích rồi bỏ tích 'Danh sách đơn đặt hàng' của nhóm: người trong nhóm 403 → 200 → 403 ngay", (truoc, giua, con, sau) == (403, 200, "true", 403), (truoc, giua, con, sau))
+                kiem(f"B7 [{o.rong}] tích rồi bỏ tích 'Danh sách đơn đặt hàng' của nhóm: người trong nhóm 403 → 200 → 403 ngay", (truoc, giua, con, sau) == (403, 200, True, 403), (truoc, giua, con, sau))
             tich("purchaser", HANG_CUA["order.read"], True)
             m.mo("/nhan-vien?tab=phan-quyen-nhom", 1500)
             m.p.get_by_role("button", name="Khởi tạo phân quyền mặc định").click()

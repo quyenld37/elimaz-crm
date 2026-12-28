@@ -27,14 +27,16 @@ def a():
                 m.dang_nhap(nv["ten"].upper(), nv["pw"])
                 m.p.wait_for_url(lambda u: "/dang-nhap" not in u)
                 m.yen()
-                kiem(f"A1 [{rong}] đăng nhập đúng (gõ tên chữ HOA) thì vào lại /don", m.p.url.split("8443")[1].startswith("/don") and "Kiểm Soát Thử" in m.p.content() or rong < 600, m.p.url)
+                kiem(f"A1 [{rong}] đăng nhập đúng (gõ tên chữ HOA) thì vào lại /don", m.p.url.split("8443")[1].startswith("/don") and m.p.get_by_role("heading", name="Đơn hàng").count() > 0, m.p.url)
+                if rong > 600:
+                    kiem("A1 [1512] góc tài khoản dưới menu hiện tên người đang đăng nhập", "Kiểm Soát Thử" in m.p.content(), m.p.get_by_role("button", name=re.compile("^Tài khoản")).last.inner_text())
                 m.anh("A1-vao-duoc")
                 m.dong()
             t = {}
             for ten in (nv["ten"], "ten.la.hoan.toan"):
                 s = time.time()
                 r = vao(ten, "Sai-mat-khau-123", dia_chi="192.0.2.77")[0]
-                t[ten] = (ma(r), json.dumps(r[1], sort_keys=True).replace(str(r[1].get("requestId")), ""), round(time.time() - s, 2))
+                t[ten] = (ma(r), json.dumps(r[1], sort_keys=True).replace(str(r[1].get("request_id")), ""), round(time.time() - s, 2))
             x = list(t.values())
             kiem("A1 API: sai mật khẩu và tên lạ trả cùng mã, cùng thân, thời gian lệch < 0,3 giây", x[0][:2] == x[1][:2] and abs(x[0][2] - x[1][2]) < .3, [y[0::2] for y in x])
 
@@ -85,11 +87,11 @@ def a():
             t = doi(d["pw"], "password123456")
             kiem("A3 mật khẩu dễ đoán bị từ chối", "dễ đoán" in t, "password123456")
             may1.anh("A3-mat-khau-yeu")
-            kiem("A3 mật khẩu chứa tên đăng nhập bị từ chối", "không được chứa tên đăng nhập" in doi(d["pw"], d["ten"] + "-2026"))
+            kiem("A3 mật khẩu chứa tên đăng nhập bị từ chối", "không được chứa tên đăng nhập" in doi(d["pw"], d["ten"] + "-2026-dai"))
             moi = mat_khau()
             t = doi(mat_khau(), moi)
             kiem("A3 sai mật khẩu hiện tại bị từ chối", "không đúng" in t.lower() or "chưa đúng" in t.lower(), [x for x in t.splitlines() if "mật khẩu" in x.lower()][-4:])
-            for yeu in ("Ngan-123", "password123456", d["ten"] + "-2026", d["pw"]):
+            for yeu in ("Ngan-123", "password123456", d["ten"] + "-2026-dai", d["pw"]):
                 r = goi("PUT", "/api/v1/me/password", {"current": d["pw"], "next": yeu}, ai=d)
                 kiem(f"A3 API cũng từ chối mật khẩu yếu ({'trùng mật khẩu cũ' if yeu == d['pw'] else yeu})", ma(r) == "422 password_policy", ma(r))
             t = doi(d["pw"], moi)
@@ -107,7 +109,7 @@ def a():
 
         with ca("A4 đăng xuất"):
             ck = next(c["value"] for c in may1.ctx.cookies() if c["name"] == "__Host-crm_session")
-            may1.p.get_by_role("button", name="Tài khoản Đổi Mật Khẩu").click()
+            may1.p.get_by_role("button", name=re.compile("^Tài khoản")).last.click()
             may1.p.get_by_role("menuitem", name="Đăng xuất").click()
             may1.p.locator("#dn-ten").wait_for()
             kiem("A4 đăng xuất trên màn thì về đăng nhập, cookie cũ không dùng lại được", goi("GET", "/api/v1/me", phien=che(ck))[0] == 401)

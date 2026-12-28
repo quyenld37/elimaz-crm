@@ -13,7 +13,7 @@ def chan(r):
 def thu_route(rt, ai):
     if rt["op"] == "stream":
         return goi("GET", rt["duong"], ai=ai)
-    return goi(rt["cach"], duong_that(rt), {} if rt["than"] else None, ai=ai)
+    return goi(rt["cach"], duong_that(rt), (b"x" if "octet" in rt["kieu"] else {}) if rt["than"] else None, ai=ai, kieu=rt["kieu"])
 
 
 def c_api():
@@ -23,7 +23,7 @@ def c_api():
     dv = [r for r in hd if r["khoa_dv"]]
     kiem("C0 quét hợp đồng", len(nv_route) > 400, f"{len(hd)} route: {len(nv_route)} có khóa quyền, {len(chung_)} chỉ cần đăng nhập, {len(dv)} của khóa website")
 
-    ls = [(r["op"], ma(goi(r["cach"], duong_that(r), {} if r["than"] else None))) for r in hd if not r["mo"]]
+    ls = [(r["op"], ma(thu_route(r, None))) for r in hd if not r["mo"]]
     xau = [x for x in ls if not x[1].startswith("401")]
     kiem("C1 không đăng nhập: mọi route đều 401", not xau, xau or f"{len(ls)} route")
 
@@ -76,7 +76,9 @@ def c_api():
         ls = list(tp.map(lambda rt: (rt["op"], ma(thu_route(rt, may["chu"]))), [r for r in nv_route if r["op"] not in SAU_CUNG]))
     xau = [x for x in ls if x[1][:3] in ("401", "403")]
     kiem("C3 đối chứng: chủ shop gọi cùng các route, cùng thân, không route nào bị chặn quyền", not xau, xau or f"{len(ls)} route")
-    nam = [x for x in ls if x[1].startswith("5")]
+    thieu_khoa = [x for x in ls if x[1] in ("503 keys_missing", "503 retry_later")]
+    noi_ra("   503 vì runner không có khóa của dịch vụ ngoài:", thieu_khoa)
+    nam = [x for x in ls if x[1].startswith("5") and x not in thieu_khoa]
     kiem("C3 không route nào trả lỗi máy chủ (5xx) với mã giả, thân rỗng", not nam, nam)
 
 
@@ -182,7 +184,7 @@ def kiem_man(b, rong, g, nguoi, that, ra):
     for k, nhan, con in mong if rong > 600 else []:
         if k == "settings" or not con:
             continue
-        m.p.get_by_role("navigation", name="Menu").get_by_role("link", name=nhan).first.click()
+        m.p.get_by_role("navigation", name="Menu").get_by_role("link", name=nhan, exact=True).first.click()
         m.p.wait_for_timeout(500)
         thay_ = [a.get_attribute("href") for a in m.p.locator("[data-sidebar=menu-sub-button]").all() if a.get_attribute("href")]
         if thay_ and thay_ != con:
@@ -205,6 +207,9 @@ def kiem_man(b, rong, g, nguoi, that, ra):
             m.mo(dien_duong(s, that), 500)
             t = m.chu()
             chan_man = KHONG_QUYEN in t
+        dich = next((z for z in MAN["screens"] if z["path"] == m.p.url.split("8443")[1].split("?")[0]), s)
+        if dich is not s and duoc:  # đường cũ chuyển sang màn khác: theo luật của màn đến
+            duoc = thay(quyen, dich)
         if duoc == chan_man:
             sai.append((s["path"], "có quyền mà bị chặn" if duoc else "thiếu quyền mà không báo", m.p.url.split("8443")[1]))
             m.anh(f"C5-{g}-SAI{s['path'].replace('/', '_').replace(':', '')}")
@@ -215,7 +220,10 @@ def kiem_man(b, rong, g, nguoi, that, ra):
         js += [(s["path"], e) for e in m.loi]
         if duoc:
             mo_ += 1
-            api403 += [(s["path"], a[1], a[2]) for a in m.api if a[0] == 403]
+            cam = [(s["path"], a[1], re.sub(r"[0-9a-f-]{36}", "{id}", a[2])) for a in m.api if a[0] == 403]
+            api403 += cam
+            if cam:
+                m.anh(f"C6-{g}-API403{s['path'].replace('/', '_').replace(':', '')}")
         else:
             chan_ += 1
             goi_ = [a for a in m.api if a[0] < 400 and s["path"].split("/")[1] in a[2]]

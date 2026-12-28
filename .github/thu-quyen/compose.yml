@@ -1,6 +1,14 @@
 # Lớp phủ lên docker/compose.prod.yml để thử Phân quyền trên runner (nhánh ci/thu-phan-quyen-2812, không gộp).
 # Khác máy chủ: Caddy chứng chỉ tự ký thay Cloudflare; kho tệp dùng khóa dev có sẵn trong repo.
 services:
+  crm-api:
+    environment:  # kênh Facebook giả để mở được hộp chat; không gọi ra Meta
+      FIELD_ENC_KEYS: ${THU_FIELD_ENC_KEYS}
+      META_APP_ID: "1000000000"
+      META_APP_SECRET: ${THU_META_APP_SECRET}
+      META_LOGIN_CONFIG_ID: "1000000001"
+      META_OAUTH_REDIRECT_URL: https://localhost:8443/ket-noi/facebook
+    extra_hosts: ["graph.facebook.com:127.0.0.1"]
   crm-worker:
     extra_hosts: ["api.telegram.org:127.0.0.1"]
   seaweedfs:

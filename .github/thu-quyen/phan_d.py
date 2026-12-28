@@ -91,8 +91,8 @@ def d():
             kiem(f"D3 tìm {op}: đủ số và 4 số cuối được, một khúc số khác bị từ chối", [v.split()[0] for v in kq[op]] == ["200", "200", "422", "422"] and kq[op][2].endswith("query_too_short"), kq[op])
         a = goi("GET", f"/api/v1/orders?q={so0}", ai=x)[1]["items"]
         kiem("D3 tìm đơn bằng đủ số ra đúng đơn, số trong kết quả vẫn che", any(i["id"] == don for i in a) and all("*" in i.get("shipPhone", "*") for i in a), len(a))
-        a = goi("GET", f"/api/v1/customers?q={so0[:7]}", ai=chu)
-        kiem("D3 đối chứng: chủ tìm được bằng một khúc số", a[0] == 200 and len(a[1]["items"]) > 0, ma(a))
+        a = goi("GET", f"/api/v1/customers?q={sdt[-6:]}", ai=chu)
+        kiem("D3 đối chứng: chủ tìm được bằng 6 số cuối (người bị che thì không)", a[0] == 200 and len(a[1]["items"]) > 0, ma(a))
         dai = [goi("GET", "/api/v1/customers?q=" + urllib.request.quote(q), ai=x)[0] for q in ("+84" + dang(sdt), "0" + dang(sdt)[:3] + " " + dang(sdt)[3:6] + " " + dang(sdt)[6:])]
         kiem("D3 đủ số viết +84 hay có dấu cách vẫn tìm được", dai == [200, 200], dai)
 
@@ -212,8 +212,8 @@ def d():
                 m.mo(f"/don?don={don}", 1500)
                 kiem("D8 màn chi tiết đơn hiện đủ số", lo(m.chu(), {dang(sdt)}))
                 m.anh("D8-thay-du")
-                r = goi("GET", f"/api/v1/customers?q={so0[:7]}", ai=x)
-                kiem("D8 có quyền thì tìm bằng một khúc số được", r[0] == 200 and r[1]["items"], ma(r))
+                r = goi("GET", f"/api/v1/customers?q={sdt[-6:]}", ai=x)
+                kiem("D8 có quyền thì tìm bằng 6 số cuối được", r[0] == 200 and r[1]["items"], ma(r))
                 rieng(x, moi_dong)
                 kiem("D8 bỏ tích: che lại ngay", not lo(goi("GET", f"/api/v1/orders/{don}", ai=x, tho=True)[1], loi_so))
                 m.dong()

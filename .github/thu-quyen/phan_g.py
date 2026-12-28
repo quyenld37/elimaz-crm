@@ -20,7 +20,7 @@ def g():
                 kiem(f"G1 [{rong}] gỡ quyền: lần gọi API kế tiếp 403 ngay", r[0] == 200 and goi("GET", "/api/v1/orders", ai=x)[0] == 403, ma(r))
                 m.api.clear()
                 if rong > 600:
-                    m.p.get_by_role("navigation", name="Menu").get_by_role("link", name="Trả hàng").first.click()
+                    m.p.get_by_role("navigation", name="Menu").get_by_role("link", name="Lịch sử sửa xóa").first.click()
                 else:
                     m.p.locator(f"a:has-text('{don[1]}')").first.click()
                 m.yen(2500)
@@ -61,7 +61,7 @@ def g():
                 moi = mat_khau()
                 goi("PUT", f"/api/v1/identity/staff/{x['id']}/password", {"password": moi}, ai=chu)
                 if rong > 600:
-                    m.p.get_by_role("navigation", name="Menu").get_by_role("link", name="Trả hàng").first.click()
+                    m.p.get_by_role("navigation", name="Menu").get_by_role("link", name="Lịch sử sửa xóa").first.click()
                 else:
                     m.p.locator(f"a:has-text('{don[1]}')").first.click()
                 m.yen(2000)

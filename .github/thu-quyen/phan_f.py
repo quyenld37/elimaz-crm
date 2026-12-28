@@ -31,14 +31,14 @@ def f():
         bi("tích dòng mình không có cho nhóm khác", tich("cs", thieu["id"], True, ai=ql), "403 grant_exceeds_actor")
         bi("cấp riêng cho người khác quyền mình không có", rieng(nv, [thieu["id"]], ai=ql), "403 grant_exceeds_actor")
         bi("xếp người khác vào nhóm cao hơn mình (Kiểm soát viên)", xep(nv, "controller", ai=ql), "403 grant_exceeds_actor")
-        bi("tạo người vào nhóm cao hơn mình", goi("POST", "/api/v1/identity/users", {"username": "cao.hon", "password": mat_khau(), "displayName": "Cao Hơn", "roleKey": "controller"}, ai=ql), "403 grant_exceeds_actor")
-        for x in (goi("POST", "/api/v1/identity/users", {"username": "lam.chu", "password": mat_khau(), "displayName": "Làm Chủ", "roleKey": "owner"}, ai=ql), xep(nv, "owner", ai=ql), xep(nv, "owner", ai=chu)):
+        bi("tạo người vào nhóm cao hơn mình", goi("POST", "/api/v1/identity/users", {"username": "cao.hon", "password": mat_khau(), "displayName": "Cao Hơn", "roleKey": "controller", "warehouseIds": None}, ai=ql), "403 grant_exceeds_actor")
+        for x in (goi("POST", "/api/v1/identity/users", {"username": "lam.chu", "password": mat_khau(), "displayName": "Làm Chủ", "roleKey": "owner", "warehouseIds": None}, ai=ql), xep(nv, "owner", ai=ql), xep(nv, "owner", ai=chu)):
             bi("đưa người vào nhóm Chủ (kể cả chủ làm)", x, "409 owner_role_locked", "403 grant_exceeds_actor", "403 owner_role_locked", "422 owner_role_locked")
         r = goi("GET", "/api/v1/identity/permission-matrix", ai=chu)[1]
         kiem("F1 không việc nào ở trên đổi được bảng quyền", not [x for x in r["roles"] if x["key"] in ("director", "cs") and thieu["id"] in x["ticked"]] and {g["permission"] for g in me(ql)[1]["grants"]} == can)
         bi("đối chứng: quản lý tích cho nhóm khác dòng mình có", tich("cs", HANG_CUA["catalog.detail"], True, ai=ql), "200")
         bi("đối chứng: quản lý cấp riêng quyền mình có", rieng(nv, [HANG_CUA["order.read"]], ai=ql), "200")
-        bi("đối chứng: quản lý tạo người nhóm thấp hơn", goi("POST", "/api/v1/identity/users", {"username": "thap.hon", "password": mat_khau(), "displayName": "Thấp Hơn", "roleKey": "cs"}, ai=ql), "201")
+        bi("đối chứng: quản lý tạo người nhóm thấp hơn", goi("POST", "/api/v1/identity/users", {"username": "thap.hon", "password": mat_khau(), "displayName": "Thấp Hơn", "roleKey": "cs", "warehouseIds": None}, ai=ql), "201")
         ks = tao_nv("kiem.soat", "controller", hien="Kiểm Soát")
         bi("quản lý hạ nhóm người quyền cao hơn mình", xep(ks, "vendor", ai=ql), "403 grant_exceeds_actor")
         r = goi("PUT", f"/api/v1/identity/staff/{ks['id']}/password", {"password": mat_khau()}, ai=ql)
@@ -113,7 +113,7 @@ def f():
         lo_ = [rt["op"] for rt in hop_dong() if rt["cach"] == "GET" and rt["quyen"] and not rt["khoa_dv"] and rt["op"] != "stream" and "{" not in rt["duong"]
                and any(z in goi("GET", duong_that(rt, {"warehouseId": K1}, True), ai=b, tho=True)[1] for z in (may["shop"], don, kh, ql["id"], K1 + '"', "Quản Lý Thử"))]
         kiem("F4 quét mọi danh sách bằng chủ shop B: không có mã, tên nào của shop A", not lo_, lo_)
-        r = goi("POST", "/api/v1/identity/users", {"username": "quan.ly", "password": mat_khau(), "displayName": "Trùng Shop", "roleKey": "cs"}, ai=b)
+        r = goi("POST", "/api/v1/identity/users", {"username": "quan.ly", "password": mat_khau(), "displayName": "Trùng Shop", "roleKey": "cs", "warehouseIds": None}, ai=b)
         kiem("F4 tên đăng nhập đã có ở shop khác: báo đã có, không nói của ai", ma(r) == "409 username_taken" and "Quản Lý" not in json.dumps(r[1], ensure_ascii=False), ma(r))
         kiem("F4 quản lý shop A còn nguyên", me(ql)[0] == 200)
 
@@ -145,7 +145,7 @@ def f():
             hop.click()
             m.p.wait_for_timeout(1500)
             m.anh("F6-tich-vuot-quyen")
-            kiem("F6 quản lý tích dòng mình không có: màn báo lỗi, ô trở lại như cũ", hop.get_attribute("aria-checked") == "false" and "Chưa lưu được" in m.chu(), [z for z in m.chu().splitlines() if "Chưa lưu" in z][:2])
+            kiem("F6 quản lý tích dòng mình không có: màn báo lỗi, ô trở lại như cũ", not hop.is_checked() and "Chưa lưu được" in m.chu(), [z for z in m.chu().splitlines() if "Chưa lưu" in z][:2])
             m.mo(f"/nhan-vien?tab=phan-quyen&nv={ql['id']}", 1200)
             m.anh("F6-quyen-cua-minh")
             kiem("F6 mở quyền riêng của chính mình: khóa, có câu nói rõ", "Bạn không sửa được quyền riêng của chính mình" in m.chu())
