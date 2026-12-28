@@ -32,7 +32,7 @@ import { longReasonError } from "./requestRules";
 export function CommissionDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const phone = useIsMobile();
   const { can } = usePerms();
-  const [dropping, setDropping] = useState<CommissionDetail | null>(null);
+  const [dropping, setDropping] = useState(false);
   const q = useQuery({
     queryKey: queryKey("affiliate", "commission", id),
     queryFn: () => unwrap(getAffiliateCommission({ path: { id } })),
@@ -59,7 +59,16 @@ export function CommissionDrawer({ id, onClose }: { id: string; onClose: () => v
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {q.data !== undefined ? (
-            <Body d={q.data} onDrop={canDrop(q.data, can("affiliate.attribution.manage")) ? setDropping : undefined} />
+            <Body
+              d={q.data}
+              onDrop={
+                canDrop(q.data, can("affiliate.attribution.manage"))
+                  ? () => {
+                      setDropping(true);
+                    }
+                  : undefined
+              }
+            />
           ) : q.error instanceof ApiError && q.error.status === 404 ? (
             <EmptyBlock title="Không tìm thấy dòng hoa hồng" text="Dòng không còn hoặc đường link sai." />
           ) : q.isError ? (
@@ -71,11 +80,11 @@ export function CommissionDrawer({ id, onClose }: { id: string; onClose: () => v
           )}
         </div>
       </SheetContent>
-      {dropping !== null && (
+      {dropping && q.data !== undefined && (
         <DropPopup
-          d={dropping}
+          d={q.data}
           onClose={() => {
-            setDropping(null);
+            setDropping(false);
           }}
         />
       )}
@@ -87,7 +96,7 @@ export function CommissionDrawer({ id, onClose }: { id: string; onClose: () => v
 const canDrop = (d: CommissionDetail, manage: boolean) =>
   manage && d.attribution.reviewStatus !== "rejected" && d.commission.status !== "cancelled";
 
-function Body({ d, onDrop }: { d: CommissionDetail; onDrop: ((d: CommissionDetail) => void) | undefined }) {
+function Body({ d, onDrop }: { d: CommissionDetail; onDrop: (() => void) | undefined }) {
   const c = d.commission;
   const [now] = useState(() => Date.now());
   return (
@@ -162,13 +171,7 @@ function Body({ d, onDrop }: { d: CommissionDetail; onDrop: ((d: CommissionDetai
         </div>
       )}
       {onDrop !== undefined && (
-        <Button
-          variant="outline"
-          className="h-10 self-start text-st-red-fg max-md:h-11 max-md:w-full"
-          onClick={() => {
-            onDrop(d);
-          }}
-        >
+        <Button variant="outline" className="h-10 self-start text-st-red-fg max-md:h-11 max-md:w-full" onClick={onDrop}>
           <Ban /> Bỏ CTV khỏi đơn
         </Button>
       )}

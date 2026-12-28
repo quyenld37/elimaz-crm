@@ -5,7 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { ctvGia } from "../../../qa/fakeCtv";
 import { donGia } from "../../../qa/fakeDon";
 import { ME } from "../../../qa/fakeKyChi";
-import type { AffiliateDetail, Commission } from "../../api";
+import type { AffiliateDetail, Commission, CommissionDetail } from "../../api";
 import { emptyWrites } from "../../app/screenTestkit";
 import { formatMoney } from "../../shared/khung";
 import { openCtv } from "./ctvTestkit";
@@ -45,6 +45,36 @@ it("bỏ CTV khỏi đơn: bắt lý do, hoa hồng của đơn về 0đ", async
   fireEvent.click(within(box).getByRole("button", { name: "Bỏ CTV" }));
   await waitFor(() => {
     expect(rows().filter((x) => x.orderId === c.orderId && x.status !== "cancelled")).toEqual([]);
+  });
+});
+
+it("người khác vừa sửa: tải bản mới, giữ chữ đang gõ, bấm lại thì gửi bản mới", async () => {
+  const c = pick(live);
+  const detail = get(`/affiliate-commissions/${c.id}`) as CommissionDetail;
+  const newer = { ...detail, attribution: { ...detail.attribution, version: detail.attribution.version + 1 } };
+  const sent: unknown[] = [];
+  openCtv(`/ctv/so?hh=${c.id}`, emptyWrites(), MANAGE, { userId: ME, isOwner: true }, (method, url, body, key) => {
+    if (method === "PUT") {
+      sent.push(body.version);
+      if (sent.length === 1) return { status: 409, body: { error: "version_conflict", request_id: "x" } };
+      return { status: 200, body: newer.attribution };
+    }
+    if (sent.length > 0 && url.pathname.endsWith(`/affiliate-commissions/${c.id}`)) return { status: 200, body: newer };
+    return ctvGia(method, url, body, key, "http://gia/ctv") ?? donGia(method, url, body);
+  });
+  fireEvent.click(await within(await drawer()).findByRole("button", { name: "Bỏ CTV khỏi đơn" }));
+  const box = await screen.findByRole("dialog", { name: "Bỏ CTV khỏi đơn" });
+  const note = within(box).getByLabelText<HTMLTextAreaElement>(/Lý do/u);
+  fireEvent.change(note, { target: { value: "Khách tự tìm tới shop" } });
+  const press = () => {
+    fireEvent.click(within(box).getByRole("button", { name: "Bỏ CTV" }));
+  };
+  press();
+  await within(box).findByRole("alert");
+  expect(note.value).toBe("Khách tự tìm tới shop");
+  press();
+  await waitFor(() => {
+    expect(sent).toEqual([detail.attribution.version, detail.attribution.version + 1]);
   });
 });
 
