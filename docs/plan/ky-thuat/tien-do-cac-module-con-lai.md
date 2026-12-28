@@ -10,7 +10,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Đơn hàng | 6/6 | ✅ Chốt: Phần A 23/12, còn lại 27/12 | 12/13 | 2/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, nghiệm thu trên máy chủ dev 28/12 |
 | Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; nghiệm thu trên máy chủ dev 28/12 (`401e338f6`), đạt; so tháng 11 với Nhanh 28/12, hai cột còn khác đã sửa theo Nhanh 28/12 (PR #245), đạt trên máy chủ dev |
-| Phân quyền | 7/7 | ✅ Chốt 26/12 | 8/8 | ✅ Đã nối 28/12, chưa chạy với máy chủ thật; đăng nhập mới chưa bật |
+| Phân quyền | 7/7 | ✅ Chốt 26/12 | 8/8 | ✅ Đã nối, đã thử đủ kịch bản 28/12; đăng nhập mới chưa bật, chờ chủ shop đặt mật khẩu tài khoản chủ |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 28/12 |
 | Hộp chat | 8/8 | ✅ Đã pass, chủ shop chốt 27/12 | 5/5 (HC-1 đến HC-5) | ✅ Đã nối, nghiệm thu máy chủ dev 28/12 ở chế độ chỉ xem; chưa bật gửi thật |
@@ -157,7 +157,7 @@ Plan: `phan-quyen-man-hinh.md`, `phan-quyen-may-chu.md`.
 | PQ-6 | Che SĐT | Opus | ✅ Đã pass | 27/12 | Pull request 203 đã gộp (`2c56028b`): migration 0850; reviewer ĐẠT, CI xanh. Khi lên bản, nhóm chưa tích dòng xem SĐT chỉ thấy 4 số cuối |
 | PQ-7 | Mật khẩu, phiên đăng nhập | Opus | ✅ Đã pass | 27/12 | Pull request 169 đã gộp (`081a9330`): CI xanh, 8/8 phần test; reviewer ĐẠT. Chưa bật, bật thật ở PQ-8 cần OK deploy |
 | PQ-8 | Tạo tài khoản, đổi mật khẩu, chuyển cách đăng nhập | Opus | ✅ Đã pass | 27/12 | Pull request 190 đã gộp (`23b78b95`): reviewer ĐẠT, CI xanh. Đã diễn tập chuyển và đường lui trên GitHub 28/12 (pull request 223), trừ phần Cloudflare. Chưa bật, bật thật cần chủ shop OK |
-| Màn 8 | Nối API thật, chạy thử | Sonnet | 🔄 Đang làm | 27/12 | Đợt 1 đã gộp ở pull request 167 (`24d5a2ed`): nhân viên, bảng tích, quyền riêng. Đợt 2 đã gộp ở pull request 211 và 215 (`50705ea7`): CI xanh, vitest 1555 test đạt, thử trên bản giả ở 1512 và 375. Còn chạy thử trên máy chủ thật |
+| Màn 8 | Nối API thật, chạy thử | Sonnet | ✅ Đã pass | 28/12 | Đợt 1 đã gộp ở pull request 167 (`24d5a2ed`): nhân viên, bảng tích, quyền riêng. Đợt 2 đã gộp ở pull request 211 và 215 (`50705ea7`): CI xanh, vitest 1555 test đạt, thử trên bản giả ở 1512 và 375. Lên máy chủ dev ở `7307331df`. Thử 14 nhóm quyền trên bản CRM dựng riêng, dữ liệu giả ([lượt chạy](https://github.com/quyenld37/elimaz-crm/actions/runs/52274324495)): Chrome 602/604, WebKit (nhân của Safari, có cỡ iPhone) 427/431, gồm chờ thật 15 phút khóa tạm. Sáu mục chưa đạt: bốn do kịch bản (link cũ của Website), hai là menu rút chậm trên WebKit, đã sửa, thử lại 30/30. Trên máy chủ dev đã đổi sang `password` rồi lui, cả hai chiều đạt. Chưa thử: đăng nhập thật trên máy chủ, điện thoại thật |
 
 ## Hộp chat
 

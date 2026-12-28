@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Quyền đổi giữa chừng và lúc chưa tải xong quyền: lệnh ghi bị 403 thì báo để tải lại getMe; menu không vẽ như không có
+// Quyền đổi giữa chừng và lúc chưa tải xong quyền: lệnh bị 403 thì báo để tải lại getMe; menu không vẽ như không có
 // quyền; khối cần quyền chưa gửi request.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, render, renderHook } from "@testing-library/react";
@@ -9,6 +9,7 @@ import { useStaff } from "../screens/don/useStaff";
 import { Layout } from "../shell/Layout";
 import { ApiError, onForbidden } from "./errors";
 import { useWriteAction } from "./idempotency";
+import { createQueryClient, queryKey } from "./queryClient";
 
 afterEach(() => {
   cleanup();
@@ -28,6 +29,26 @@ it("lệnh ghi 403 thì báo cho người nghe; lỗi khác thì không", async 
   await act(() => result.current.run({ n: 2 }));
   expect(heard).toHaveBeenCalledOnce();
   off();
+});
+
+it("lệnh xem 403 cũng báo; lỗi khác và chính getMe thì không", async () => {
+  const heard = vi.fn();
+  const off = onForbidden(heard);
+  const qc = createQueryClient();
+  const read = (key: string, status: number) =>
+    qc
+      .query({
+        queryKey: queryKey(key),
+        queryFn: () => Promise.reject(new ApiError({ status, code: "forbidden", details: {} })),
+      })
+      .catch(() => undefined);
+  await read("ord.order", 404);
+  await read("identity.me", 403); // báo ở đây thì đọc lại getMe mãi
+  expect(heard).not.toHaveBeenCalled();
+  await read("ord.order", 403);
+  expect(heard).toHaveBeenCalledOnce();
+  off();
+  qc.clear();
 });
 
 it("menu đang tải quyền: vẽ trạng thái tải, không vẽ menu", () => {

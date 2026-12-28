@@ -1021,8 +1021,8 @@ Dùng khi đặt mật khẩu đầu tiên cho chủ shop và nhân viên, và k
 
 ## Chuyển đăng nhập từ Cloudflare Access sang tên và mật khẩu (PQ-8, ADR-53)
 
-**Trạng thái 28/12/2026: đã diễn tập bước 1, 3, 4 và đường lui 2–5 trên runner GitHub với dữ liệu giả; chưa chạy bước nào trên máy chủ.** Chưa thử ở đâu: bước 2, bước 5,
-đường lui 1 (cần Cloudflare thật), đăng nhập bằng trình duyệt và điện thoại, cảnh báo `password-server` tới Telegram. Bắt đầu và mỗi bước đụng máy chủ hay Cloudflare cần chủ shop OK
+**Trạng thái 28/12/2026: máy chủ dev đang ở `access`. Đã chạy thật trên đó: khóa phiên (bước 1), đo tải (bước 3), đổi sang `password` rồi lui (bước 4, đường lui 2–4);
+chưa ai có mật khẩu nên chưa ai đăng nhập thật.** Chưa thử ở đâu: bước 2, bước 5, đường lui 1 (cần Cloudflare thật), điện thoại thật, cảnh báo `password-server` tới Telegram. Bắt đầu và mỗi bước đụng máy chủ hay Cloudflare cần chủ shop OK
 riêng. Chạy cả hai chiều trên bản dev trước, ghi ngày và kết quả vào bảng cuối mục. Bước nào không đạt thì dừng: tới hết bước 4, Access vẫn đứng trước nên người ngoài
 chưa chạm tới trang đăng nhập.
 
@@ -1098,7 +1098,19 @@ Access). Đã tạo người không có email thì **không lùi image quá bả
 | 28/12/2026 | Runner GitHub, dữ liệu giả ([lượt chạy](https://github.com/quyenld37/elimaz-crm/actions/runs/52144109892)) | Đi: bước 1, 4 | Đạt |
 | 28/12/2026 | như trên | Đi: bước 3 | Đạt trên runner 4 CPU, **máy chủ thật vẫn phải đo**. `do_tai 4 480`: 480 lần 401, p99 0,503 giây. `do_tai 64 3000`: p99 0,763 giây, lớn nhất 0,975 giây. Bộ nhớ cao nhất 273/512 MiB. `/me` p99 32 ms khi có 4 lần cùng lúc, 54 ms khi có 64 |
 | 28/12/2026 | như trên | Lui: bước 2–5, rồi bật lại `password` | Đạt. Phiên cũ không sống lại; đối chứng: không chạy SQL thì phiên cũ sống lại |
-| 28/12/2026 | như trên | Lui image | Về bản PQ-7 (`081a93303`): chạy được. Về bản ngay trước (`1be738c78`): danh sách nhân viên lỗi 500 khi có người không email |
+| 28/12/2026 | Máy chủ dev, `7307331df` | Đi: bước 3, trên container phụ không mở cổng | Đạt. `do_tai 4 480`: 480 lần 401, p99 0,545 giây, lớn nhất 1,02 giây, bộ nhớ cao nhất 172,6/512 MiB. Không chạy `do_tai 64 3000` vì máy chủ dùng chung với dịch vụ khác |
+| 28/12/2026 | như trên | Đi rồi lui: `bat-dang-nhap.sh password`, 75 giây sau `bat-dang-nhap.sh access` | Đạt. Đi 20 giây, lui 26 giây; `/api/v1/me` không có phiên trả 401 lúc `password`; lui xong vào lại như cũ. Chưa có phiên nào nên phần đóng phiên chạy trên 0 dòng |
+| 28/12/2026 | Runner GitHub, dữ liệu giả | Lui image | Về bản PQ-7 (`081a93303`): chạy được. Về bản ngay trước (`1be738c78`): danh sách nhân viên lỗi 500 khi có người không email |
+
+Trên máy chủ dev, các bước nằm trong hai script ở `/opt/elimaz-crm-thu`:
+
+```bash
+ssh -t root@<máy chủ> /opt/elimaz-crm-thu/dat-mat-khau.sh     # chủ shop tự gõ tên và mật khẩu
+./bat-dang-nhap.sh password   # dừng nếu chủ chưa có mật khẩu
+# in: XONG: password
+./bat-dang-nhap.sh access     # đường lui: đóng mọi phiên, xóa máy quen, trước và sau khi đổi
+# in: UPDATE 0 / DELETE 0 (hai lần) … XONG: access
+```
 
 Diễn tập khác máy chủ ở chỗ: thẻ Access do `tools/devaccess` phát, gọi thẳng `crm-api` không qua Cloudflare, không có kho sao lưu. Kịch bản ở nhánh
 `ci/dien-tap-dang-nhap-2812` (`.github/dien-tap/`), không gộp vào `main`.
