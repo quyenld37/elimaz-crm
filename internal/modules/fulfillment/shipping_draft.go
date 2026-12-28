@@ -13,7 +13,7 @@ import (
 )
 
 // ShippingDraft là lựa chọn gửi hãng nhân viên nhập ở đơn trước khi có vận đơn (PR 11): dòng giá đã chọn (tài khoản,
-// dịch vụ), kiện, khai giá, tùy chọn. Số 0, con trỏ nil: chưa nhập, lúc gửi dùng mặc định.
+// dịch vụ), kiện, khai giá, tùy chọn. Số 0, con trỏ nil: chưa nhập, lúc gửi dùng mặc định. FeeOnRefuse trỏ tới 0: đã tắt.
 type ShippingDraft struct {
 	CarrierAccountID                         *uuid.UUID
 	Service                                  string

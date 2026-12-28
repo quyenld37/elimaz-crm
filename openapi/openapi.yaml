@@ -25547,7 +25547,7 @@ components:
         hasRules: {type: boolean, description: 'false: shop chưa có dòng phí nào; true mà ruleId null: có dòng nhưng không dòng nào hợp đơn, fee 0'}
     FulfillmentSettings:
       type: object
-      required: [stuckHours, callbackDeadlineHours, pollMinutes, defaultWeightGramsPerItem, quoteValidMinutes, returnRisk, codOverdueDays, agedDays, version]
+      required: [stuckHours, callbackDeadlineHours, pollMinutes, defaultWeightGramsPerItem, quoteValidMinutes, returnRisk, codOverdueDays, agedDays, feeOnRefuse, version]
       properties:
         stuckHours:
           type: object
@@ -25577,6 +25577,10 @@ components:
           format: int32
         agedDays:
           $ref: "#/components/schemas/AgedDaysSettings"
+        feeOnRefuse:
+          allOf:
+            - $ref: "#/components/schemas/Money"
+          description: Phí thu khi khách từ chối nhận, áp cho mọi đơn; 0 = chọn theo từng đơn
         version:
           type: integer
           format: int64
@@ -25613,6 +25617,10 @@ components:
           format: int32
         agedDays:
           $ref: "#/components/schemas/AgedDaysSettings"
+        feeOnRefuse:
+          allOf:
+            - $ref: "#/components/schemas/Money"
+          description: 0 hoặc 5.000–100.000 (ngoài khoảng → 422); vắng = giữ số đang lưu
         version:
           type: integer
           format: int64

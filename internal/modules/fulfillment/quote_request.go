@@ -26,7 +26,7 @@ const (
 
 // QuoteRequest là yêu cầu so phí: cân nặng (≤ 0: DefaultWeightGramsPerItem × số món), kích thước cm (0: không khai;
 // hãng tính cước theo kích thước, và InputHash có kích thước nên phải đúng số sẽ gửi ở ShipInput), giá trị khai (< 0 → 0), tùy chọn
-// (nil: tùy chọn mặc định của từng tài khoản; ghi chú không dùng), tài khoản (rỗng: mọi tài khoản active báo phí được
+// (nil: tùy chọn mặc định, xem defaultOptions; ghi chú không dùng), tài khoản (rỗng: mọi tài khoản active báo phí được
 // của người bán của đơn ở kho của đơn).
 type QuoteRequest struct {
 	WeightGrams, LengthCm, WidthCm, HeightCm int
@@ -104,7 +104,7 @@ func (s *Service) RequestQuotes(ctx context.Context, tx pgx.Tx, o order.Order, i
 			RequestID: reqID, OrderID: o.ID, AccountID: r.ID, SellerID: o.SellerID, WarehouseID: o.WarehouseID,
 			WeightGrams: parcel.WeightGrams, LengthCm: parcel.LengthCm, WidthCm: parcel.WidthCm, HeightCm: parcel.HeightCm,
 			DeclaredValue: parcel.DeclaredValue, ItemCount: parcel.ItemCount,
-			Options: requestOptions(in.Options, r.DefaultOptions),
+			Options: s.requestOptions(in.Options, r.DefaultOptions, r.CarrierKey, st),
 		}
 		if err := s.enqueueQuote(ctx, tx, q, a.TenantID, p, r.CarrierKey, InputHash(shipTo(o), parcel, o.CODAmount, "", p.Options.options())); err != nil {
 			return QuoteAccepted{}, err
@@ -143,16 +143,31 @@ func (s *Service) quoteAccounts(ctx context.Context, q *store.Queries, o order.O
 	return out, nil
 }
 
-// requestOptions: tùy chọn của yêu cầu, không có thì tùy chọn mặc định của tài khoản (cột default_options); bỏ ghi chú.
-func requestOptions(in *Options, accountDefault []byte) quoteOptions {
+// requestOptions: tùy chọn của yêu cầu, không có thì defaultOptions; bỏ ghi chú.
+func (s *Service) requestOptions(in *Options, accountDefault []byte, carrier string, st Settings) quoteOptions {
 	if in != nil {
 		return newQuoteOptions(*in)
 	}
-	var d optionsDoc
-	if json.Unmarshal(accountDefault, &d) != nil {
+	o, err := s.defaultOptions(accountDefault, carrier, st)
+	if err != nil {
 		return quoteOptions{}
 	}
-	return newQuoteOptions(d.options())
+	return newQuoteOptions(o)
+}
+
+// defaultOptions là tùy chọn khi người gửi không chọn: tùy chọn mặc định của tài khoản (cột default_options), cộng phí
+// thu khi khách từ chối của cài đặt chung nếu tài khoản không đặt riêng và hãng có tùy chọn đó. Báo phí và gửi hãng cùng
+// dùng hàm này để InputHash khớp.
+func (s *Service) defaultOptions(accountDefault []byte, carrier string, st Settings) (Options, error) {
+	var d optionsDoc
+	if err := json.Unmarshal(accountDefault, &d); err != nil {
+		return Options{}, fmt.Errorf("đọc tùy chọn mặc định của tài khoản hãng: %w", err)
+	}
+	o := d.options()
+	if ad, ok := s.adapter(carrier); ok && o.FeeOnRefuse == 0 && ad.Capabilities().FeeOnRefuse {
+		o.FeeOnRefuse = st.FeeOnRefuse
+	}
+	return o, nil
 }
 
 // enqueueQuote chèn dòng pending (băm hash) và lệnh báo phí của payload p trong tx.

@@ -3,6 +3,7 @@ package fulfillment_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -121,7 +122,7 @@ type quoteFake struct {
 
 func (q *quoteFake) Capabilities() fulfillment.Capabilities {
 	c := q.Carrier.Capabilities()
-	c.Quote = true
+	c.Quote, c.FeeOnRefuse = true, true
 	return c
 }
 
@@ -408,6 +409,43 @@ func TestAutoDispatchDeclaredGoodsValue(t *testing.T) {
 				t.Fatalf("giá trị khai gửi %d, báo phí %d; muốn %d", dv, q, c.want)
 			}
 		})
+	}
+}
+
+// Phí thu khi khách từ chối của đơn tự gửi: chưa đụng tới (kể cả đã lưu ô khác) thì theo mức chung, tắt hay đặt số khác ở
+// đơn thì theo đơn.
+func TestAutoDispatchFeeOnRefuseDraft(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	want := map[uuid.UUID]int64{}
+	for i, c := range []struct {
+		draft *fulfillment.ShippingDraft
+		want  int64
+	}{
+		{nil, 30000},
+		{&fulfillment.ShippingDraft{WeightGrams: 500}, 30000},
+		{&fulfillment.ShippingDraft{FeeOnRefuse: new(int64(0))}, 0},
+		{&fulfillment.ShippingDraft{FeeOnRefuse: new(int64(45000))}, 45000},
+	} {
+		o := a.orderTo(dispatchAddr("Chị Lan", fmt.Sprintf("090100010%d", i), fmt.Sprintf("Số %d Lê Lợi", 12+i)), 1)
+		a.ownerExec(`UPDATE ord.orders SET channel = 'web', created_at = $2 WHERE id = $1`, o.ID, a.now().Add(-50*time.Minute))
+		if c.draft != nil {
+			if err := a.app(func(tx pgx.Tx) error {
+				return fulfillment.SaveShippingDraft(t.Context(), tx, o.ID, *c.draft)
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want[o.ID] = c.want
+	}
+	a.run()
+	a.setNow(vnAt(10, 31))
+	a.run()
+	for id, fee := range want {
+		if got := a.shipmentOfOrder(id).Options.FeeOnRefuse; got != fee {
+			t.Errorf("phí từ chối %d, muốn %d", got, fee)
+		}
 	}
 }
 

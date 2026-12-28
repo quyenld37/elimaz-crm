@@ -15,14 +15,23 @@ export type ParcelDraft = Pick<ParcelForm, "weight" | "feeOnRefuse"> & {
   width: string;
   height: string;
 };
-/** Như Nhanh đang điền sẵn cho shop: bật thu phí khi khách từ chối, hộp 30 x 20 x 10 cm. */
-export const REFUSE_FEE = 30_000;
-export const EMPTY_PARCEL: ParcelDraft = {
+/** Ô của đơn chưa điền phí khi khách từ chối; feeOnRefuse null: chưa ai đụng tới, theo mức chung ở Cài đặt. */
+export type RawParcel = Omit<ParcelDraft, "feeOnRefuse"> & { feeOnRefuse: string | null };
+/** Điền mức chung (0: không thu) vào ô chưa ai đụng tới. */
+export const withRefuseFee = (d: RawParcel, fee: number): ParcelDraft => ({
+  ...d,
+  feeOnRefuse: d.feeOnRefuse ?? (fee === 0 ? "" : moneyInput(fee)),
+});
+/** Nhân viên vừa sửa bộ đang hiện `shown` thành `next`: không đổi phí khi từ chối thì phí vẫn là chưa đụng tới. */
+export const editedParcel = (raw: RawParcel, shown: ParcelDraft, next: ParcelDraft): RawParcel =>
+  next.feeOnRefuse === shown.feeOnRefuse ? { ...next, feeOnRefuse: raw.feeOnRefuse } : next;
+/** Như Nhanh đang điền sẵn cho shop: hộp 30 x 20 x 10 cm. */
+export const EMPTY_PARCEL: RawParcel = {
   weight: "",
   declared: "",
   partial: false,
   pick: "",
-  feeOnRefuse: moneyInput(REFUSE_FEE),
+  feeOnRefuse: null,
   length: "30",
   width: "20",
   height: "10",
@@ -38,8 +47,8 @@ const cash = (name: string, text: string) => {
   const n = text.trim() === "" ? null : parseMoney(text);
   return n === null ? {} : { [name]: n };
 };
-/** Bộ lưu ở máy chủ; ô trống ↔ trường vắng. */
-export function draftOf(d: ParcelDraft): OrderShippingDraft {
+/** Bộ lưu ở máy chủ; ô trống ↔ trường vắng. Riêng phí khi từ chối: vắng là chưa đụng tới, tắt là 0. */
+export function draftOf(d: RawParcel): OrderShippingDraft {
   const [carrierAccountId = "", service = ""] = d.pick.split("|");
   return {
     ...(carrierAccountId === "" ? {} : { carrierAccountId }),
@@ -49,12 +58,12 @@ export function draftOf(d: ParcelDraft): OrderShippingDraft {
     ...whole("widthCm", d.width, 999),
     ...whole("heightCm", d.height, 999),
     ...cash("declaredValue", d.declared),
-    ...cash("feeOnRefuse", d.feeOnRefuse),
+    ...(d.feeOnRefuse === null ? {} : cash("feeOnRefuse", d.feeOnRefuse.trim() || "0")),
     partialDelivery: d.partial,
   };
 }
 /** Ô nhập từ bộ máy chủ đã nhớ; đơn chưa nhớ: mặc định. */
-export function parcelFrom(s: OrderShippingDraft | undefined): ParcelDraft {
+export function parcelFrom(s: OrderShippingDraft | undefined): RawParcel {
   if (s === undefined) return EMPTY_PARCEL;
   const text = (n: number | undefined) => (n === undefined ? "" : String(n));
   const vnd = (n: number | undefined) => (n === undefined ? "" : moneyInput(n));
@@ -65,34 +74,35 @@ export function parcelFrom(s: OrderShippingDraft | undefined): ParcelDraft {
     width: text(s.widthCm),
     height: text(s.heightCm),
     declared: vnd(s.declaredValue),
-    feeOnRefuse: vnd(s.feeOnRefuse),
+    feeOnRefuse: s.feeOnRefuse === undefined ? null : s.feeOnRefuse === 0 ? "" : moneyInput(s.feeOnRefuse),
     partial: s.partialDelivery,
   };
 }
-const same = (d: ParcelDraft) => JSON.stringify(draftOf(d));
+const same = (d: RawParcel) => JSON.stringify(draftOf(d));
 /** Bộ cần gửi kèm khi lưu đơn; null: đúng như máy chủ đang nhớ. */
-export const changedDraft = (d: ParcelDraft, saved: OrderShippingDraft | undefined): OrderShippingDraft | null =>
+export const changedDraft = (d: RawParcel, saved: OrderShippingDraft | undefined): OrderShippingDraft | null =>
   same(d) === same(parcelFrom(saved)) ? null : draftOf(d);
 
 type Remembered = Pick<Order, "id" | "shippingDraft">;
-const drafts = new Map<string, { d: ParcelDraft; base: string }>();
+const drafts = new Map<string, { d: RawParcel; base: string }>();
 /** Ô vừa sửa trong tab này; máy chủ đã có bản khác (người khác vừa lưu) thì theo máy chủ. */
-export function parcelOf(o: Remembered): ParcelDraft {
+export function parcelOf(o: Remembered): RawParcel {
   const saved = parcelFrom(o.shippingDraft);
   const own = drafts.get(o.id);
   return own !== undefined && (own.base === same(saved) || same(own.d) === same(saved)) ? own.d : saved;
 }
 /** `o`: đơn ở bản máy chủ lúc sửa. */
-export const keepParcel = (o: Remembered, d: ParcelDraft) => {
+export const keepParcel = (o: Remembered, d: RawParcel) => {
   drafts.set(o.id, { d, base: same(parcelFrom(o.shippingDraft)) });
 };
 
-/** Ô gửi hãng của đơn: khai giá theo ô đã nhập (để trống: theo tiền hàng), ghi chú để máy chủ lấy từ đơn. */
+/** Ô gửi hãng của đơn: khai giá theo ô đã nhập (để trống: theo tiền hàng), phí khi từ chối để trống
+ * là không thu (gửi 0, vì không gửi thì máy chủ áp mức chung), ghi chú để máy chủ lấy từ đơn. */
 export const parcelForm = (o: Pick<Order, "subtotal" | "discountTotal">, d: ParcelDraft): ParcelForm => ({
   ...initialForm(o),
   weight: d.weight,
   partial: d.partial ? "allow" : "",
-  feeOnRefuse: d.feeOnRefuse,
+  feeOnRefuse: d.feeOnRefuse.trim() === "" ? "0" : d.feeOnRefuse,
   declared: d.declared.trim() === "" ? moneyInput(goodsValue(o)) : d.declared,
 });
 
