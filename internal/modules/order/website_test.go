@@ -130,8 +130,10 @@ func TestMigration_OrderWebsite(t *testing.T) {
 	s := &testkit.Staff{Owner: owner}
 	old := time.Date(2026, 12, 1, 3, 0, 0, 0, time.UTC)
 	kinds := []struct{ channel, oType string }{
-		{order.ChannelWeb, order.OrderTypeShip}, {order.ChannelWeb, order.OrderTypeCustomerReturn},
-		{order.ChannelWeb, order.OrderTypeExchange}, {order.ChannelManual, order.OrderTypeShip},
+		{order.ChannelWeb, order.OrderTypeShip},
+		{order.ChannelWeb, order.OrderTypeCustomerReturn},
+		{order.ChannelWeb, order.OrderTypeExchange},
+		{order.ChannelManual, order.OrderTypeShip},
 		{order.ChannelFacebook, order.OrderTypeShip},
 	}
 	tenants := []uuid.UUID{s.Tenant(t, "A"), s.Tenant(t, "B")}
