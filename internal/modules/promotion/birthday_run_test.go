@@ -236,7 +236,7 @@ func (e *env) giftCode(c *bdCustomer) string {
 	}
 	var code string
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
-		return tx.QueryRow(e.t.Context(), `SELECT code FROM promotion.coupons`).Scan(&code) //nolint:wrapcheck // test
+		return tx.QueryRow(e.t.Context(), `SELECT code FROM promotion.coupons`).Scan(&code)
 	})
 	return code
 }
