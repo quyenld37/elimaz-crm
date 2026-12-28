@@ -205,7 +205,7 @@ func (a *Adapter) UpdateAddress(ctx context.Context, acc fulfillment.Account, tr
 		return "", fmt.Errorf("sửa địa chỉ SPX: %w", err)
 	}
 	if strings.TrimSpace(to.Line) == "" { // deliver_detail_address "Y": nơi nhận mới phải có số nhà, đường
-		return "", fmt.Errorf("sửa địa chỉ SPX: %w", missing("địa chỉ chi tiết nơi nhận mới (deliver_detail_address)"))
+		return "", fmt.Errorf("sửa địa chỉ SPX: %w", missing("số nhà, tên đường nơi nhận mới (deliver_detail_address)"))
 	}
 	newPhone := "" // địa chỉ mới không có SĐT → giữ SĐT cũ
 	if strings.TrimSpace(string(to.Phone)) != "" {
@@ -394,7 +394,7 @@ func mapPlace(acc fulfillment.Account, a fulfillment.Address) (state, city strin
 func phone9(p logging.Phone, who string) (string, error) {
 	s := strings.NewReplacer(" ", "", ".", "", "-", "").Replace(strings.TrimSpace(string(p)))
 	s = strings.TrimPrefix(s, "+")
-	bad := rejected(codePhone, "số điện thoại "+who+" không viết được theo định dạng sửa đơn của SPX (9 chữ số)")
+	bad := rejected(codePhone, "số liên hệ của "+who+" không viết được theo định dạng sửa đơn của SPX (9 chữ số)")
 	if s == "" || strings.Trim(s, "0123456789") != "" {
 		return "", bad
 	}

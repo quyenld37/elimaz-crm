@@ -143,8 +143,9 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
       void board.recalc();
     } else {
       setResult(out);
-      if (out.state === "sent") toast.success(`Đã gửi SPX đơn ${o.code}`);
-      else if (out.state === "failed") failToast(`Chưa gửi được đơn ${o.code}`, out.reason);
+      if (out.state === "sent") {
+        toast.success(`Đã chuyển đơn ${o.code} sang SPX`, { description: "SPX không nhận thì đơn báo đỏ kèm lý do." });
+      } else if (out.state === "failed") failToast(`Chưa gửi được đơn ${o.code}`, out.reason);
       else toast.warning(`Chưa rõ SPX đã nhận đơn ${o.code}`, { description: out.reason, duration: 15_000 });
     }
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });

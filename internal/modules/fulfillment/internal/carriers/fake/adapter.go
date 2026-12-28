@@ -222,7 +222,7 @@ func (c *Carrier) Advance(tracking, raw string) {
 // Key trả "fake".
 func (*Carrier) Key() string { return Key }
 
-// CreateShipment theo chế độ: fail_before_create → ErrNotSent; reject → ErrRejected; timeout_after_create → tạo kiện
+// CreateShipment theo chế độ: fail_before_create → ErrNotSent; reject → CarrierError bọc ErrRejected; timeout_after_create → tạo kiện
 // rồi trả lỗi không rõ; timeout_no_create → lỗi không rõ, không tạo; ok → tạo (hoặc trả kiện cũ cùng mã). Móc
 // SetCreateHook chạy trước khi trả lời.
 func (c *Carrier) CreateShipment(_ context.Context, _ fulfillment.Account, r fulfillment.CreateRequest) (fulfillment.CreateResult, error) {
@@ -243,8 +243,10 @@ func (c *Carrier) create(r fulfillment.CreateRequest) (fulfillment.CreateResult,
 	switch c.mode {
 	case ModeFailBeforeCreate:
 		return fulfillment.CreateResult{}, c.createHook, fulfillment.ErrNotSent
-	case ModeReject:
-		return fulfillment.CreateResult{}, c.createHook, fulfillment.ErrRejected
+	case ModeReject: // kèm mã lỗi như SPX, VTP thật
+		return fulfillment.CreateResult{}, c.createHook, &fulfillment.CarrierError{
+			Class: fulfillment.ClassRejected, Code: "carrier_rejected", Err: fulfillment.ErrRejected,
+		}
 	case ModeTimeoutNoCreate:
 		return fulfillment.CreateResult{}, c.createHook, errTimeout
 	}

@@ -255,6 +255,11 @@ func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 		return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonOrderCancelRequested}, nil
 	}
 	if t.refused != nil {
+		if t.refused.Status == commands.StatusRejected { // chưa gọi hãng: ghi lý do thật để đơn không báo nhầm là hãng từ chối
+			c.svc.noteCarrierError(ctx, *j.TenantID, t.row.ID, &CarrierError{
+				Code: t.refused.Reason, Message: "tài khoản hãng không dùng được, chưa gửi sang hãng",
+			})
+		}
 		return c.refuse(ctx, j, t, *t.refused, "")
 	}
 	req, err := createRequest(t)
