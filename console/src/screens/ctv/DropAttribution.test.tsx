@@ -78,6 +78,28 @@ it("người khác vừa sửa: tải bản mới, giữ chữ đang gõ, bấm 
   });
 });
 
+it("người khác đã bỏ trước: báo rõ, bấm lại không ghi đè người đã bỏ", async () => {
+  const c = pick(live);
+  const detail = get(`/affiliate-commissions/${c.id}`) as CommissionDetail;
+  const gone = { ...detail, attribution: { ...detail.attribution, reviewStatus: "rejected" } };
+  let sent = 0;
+  openCtv(`/ctv/so?hh=${c.id}`, emptyWrites(), MANAGE, { userId: ME, isOwner: true }, (method, url, body, key) => {
+    if (method === "PUT") {
+      sent += 1;
+      return { status: 409, body: { error: "version_conflict", request_id: "x" } };
+    }
+    if (sent > 0 && url.pathname.endsWith(`/affiliate-commissions/${c.id}`)) return { status: 200, body: gone };
+    return ctvGia(method, url, body, key, "http://gia/ctv") ?? donGia(method, url, body);
+  });
+  fireEvent.click(await within(await drawer()).findByRole("button", { name: "Bỏ CTV khỏi đơn" }));
+  const box = await screen.findByRole("dialog", { name: "Bỏ CTV khỏi đơn" });
+  fireEvent.change(within(box).getByLabelText(/Lý do/u), { target: { value: "Khách tự tìm tới shop" } });
+  fireEvent.click(within(box).getByRole("button", { name: "Bỏ CTV" }));
+  await within(box).findByText("Người khác đã bỏ CTV khỏi đơn này.");
+  fireEvent.click(within(box).getByRole("button", { name: "Bỏ CTV" }));
+  expect(sent).toBe(1);
+});
+
 it("đơn đã giao mà thiếu quyền: báo nhờ Chủ shop", async () => {
   const c = pick(live);
   open(`/ctv/so?hh=${c.id}`, MANAGE, "khoa-don");

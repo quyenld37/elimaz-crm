@@ -197,6 +197,7 @@ function DropPopup({ d, onClose }: { d: CommissionDetail; onClose: () => void })
     onClose,
   );
   const error = longReasonError(reason);
+  const gone = a.reviewStatus === "rejected";
   const late = d.commission.status === "approved" || d.commission.status === "paid";
   return (
     <Popup
@@ -233,7 +234,8 @@ function DropPopup({ d, onClose }: { d: CommissionDetail; onClose: () => void })
           error={tried ? error : undefined}
           onChange={setReason}
         />
-        {act.message !== null && (
+        {gone && <PopupError>Người khác đã bỏ CTV khỏi đơn này.</PopupError>}
+        {!gone && act.message !== null && (
           <PopupError>
             {act.code === "attribution_locked" ? "Đơn đã giao nên bạn chưa đủ quyền. Nhờ Chủ shop bỏ." : act.message}
           </PopupError>
@@ -247,7 +249,7 @@ function DropPopup({ d, onClose }: { d: CommissionDetail; onClose: () => void })
         onCancel={onClose}
         onConfirm={() => {
           setTried(true);
-          if (error === undefined) void act.run(reason.trim());
+          if (!gone && error === undefined) void act.run(reason.trim());
         }}
       />
     </Popup>
