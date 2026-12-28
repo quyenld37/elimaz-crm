@@ -21,6 +21,15 @@ type feed struct {
 	seen map[uuid.UUID]bool
 }
 
+func newFeed(t *testing.T) *feed {
+	t.Helper()
+	f := &feed{e: newPayEnv(t), seen: map[uuid.UUID]bool{}}
+	f.e.staff.Exec(t, f.e.tenant, func(tx pgx.Tx) error {
+		return order.EnsureDefaults(t.Context(), tx) //nolint:wrapcheck // test
+	})
+	return f
+}
+
 func (f *feed) run() {
 	f.e.t.Helper()
 	var evs []events.StoredEvent
@@ -160,7 +169,7 @@ func TestExchange_NoMoneyLost(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := &feed{e: newPayEnv(t), seen: map[uuid.UUID]bool{}}
+			f := newFeed(t)
 			x := f.e.exchanged(c.price)
 			f.run()
 			c.steps(f, x)
@@ -186,7 +195,7 @@ func TestPrepaid_NoMoneyLost(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			f := &feed{e: newPayEnv(t), seen: map[uuid.UUID]bool{}}
+			f := newFeed(t)
 			o := f.e.orderD2()
 			f.e.mustRecord(o.ID, cash.MethodBankTransfer, c.paid)
 			f.run()
