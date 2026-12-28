@@ -163,7 +163,8 @@ Bấm trên `crm.elimaz.com.vn`, tài khoản chủ, Chrome, cỡ 1512, SPX bả
 | Hỏi giá mỗi tỉnh một xã (0,5 kg), sau khi đồng bộ địa giới | 31/34 tỉnh có giá: 30.000đ hoặc 50.000đ |
 
 Quảng Ninh, Bắc Ninh, Đồng Nai lúc đầu bị SPX từ chối vì SPX còn dùng tên "Tỉnh …". Sửa tệp địa chỉ (PR 237) rồi đồng bộ
-lại: cả 15 xã đã thử có giá, đủ 34/34 tỉnh. Hai xã bị từ chối ở lần hỏi đầu, hỏi lại 3 lần đều được, chưa rõ nguyên nhân.
+lại: cả 15 xã đã thử có giá, đủ 34/34 tỉnh. Sáu xã tên có dấu nháy (Ea H'Leo, Cư M'gar, Ea M'Droh, M'Drắk, Cư M'ta, B'Lao)
+đồng bộ lại lúc 12:55 ngày 28/12, hỏi giá lại đều được. Còn 3 phường SPX chưa giao tới, xem `docs/carriers/spx.md`. Hai xã bị từ chối ở lần hỏi đầu, hỏi lại 3 lần đều được, chưa rõ nguyên nhân.
 
 # Nghiệm thu lượt 3: gửi đơn sang SPX bản thử (28/12/2026, chủ shop OK)
 
