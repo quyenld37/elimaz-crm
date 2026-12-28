@@ -111,7 +111,7 @@ func (c *reportsRun) products() {
 			vars = append(vars, map[string]any{"sku": x.sku, "color": x.color, "size": x.size, "price": p.price})
 		}
 		got := c.mustCall(http.MethodPost, "/api/v1/catalog/products", map[string]any{
-			"code": p.code, "name": p.name, "status": "active", "variants": vars,
+			"code": p.code, "name": p.name, "variants": vars,
 		}, http.StatusCreated)
 		list, _ := got["variants"].([]any)
 		for _, it := range list {

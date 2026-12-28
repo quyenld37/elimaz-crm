@@ -10,6 +10,7 @@ import { useSaveProduct, type SaveInput } from "./useSaveProduct";
 
 vi.mock("../../api", () => ({
   createProduct: vi.fn(),
+  updateProduct: vi.fn(),
   updateVariant: vi.fn(),
   attachProductImage: vi.fn(),
   createStockDocument: vi.fn(),
@@ -112,5 +113,41 @@ describe("useSaveProduct", () => {
     expect(res.ok).toBe(true);
     expect(api.updateVariant).toHaveBeenCalledTimes(1);
     expect(vi.mocked(api.attachProductImage).mock.calls[0]?.[0]).toMatchObject({ body: { productVersion: 2 } });
+  });
+
+  describe("chọn Đang bán", () => {
+    const withImage = () => {
+      vi.mocked(api.attachProductImage).mockImplementation(
+        () => ok({ ...PRODUCT, version: 2, images: [{ id: "i1", fileId: "f1" }] }) as never,
+      );
+      const base = input();
+      const draft = { ...setRow(base.draft, "new:Đen|S", { opening: "" }), status: "active" as const };
+      return { ...base, draft, images: [{ key: "a", fileId: "f1", color: "" }] };
+    };
+
+    it("tạo ở Mới, gắn ảnh xong mới đổi sang Đang bán", async () => {
+      vi.mocked(api.updateProduct).mockImplementation(() => ok({ ...PRODUCT, status: "active", version: 3 }) as never);
+      const { result } = renderHook(() => useSaveProduct());
+      const res = await act(() => result.current.save(withImage()));
+
+      expect(res).toMatchObject({ ok: true, saved: "active" });
+      expect(vi.mocked(api.createProduct).mock.calls[0]?.[0]).toMatchObject({ body: { status: "draft" } });
+      expect(vi.mocked(api.updateProduct).mock.calls[0]?.[0]).toMatchObject({ body: { status: "active", version: 2 } });
+      const at = (fn: unknown) => vi.mocked(fn as () => void).mock.invocationCallOrder[0] ?? 0;
+      expect(at(api.updateProduct)).toBeGreaterThan(at(api.attachProductImage));
+    });
+
+    it("máy chủ báo còn thiếu: phần khác đã lưu, sản phẩm ở Mới, lưu lại chỉ gửi bước đổi trạng thái", async () => {
+      vi.mocked(api.updateProduct).mockImplementation(() => fail(422, "not_ready_for_shelf"));
+      const { result } = renderHook(() => useSaveProduct());
+      const sent = withImage();
+      const res = await act(() => result.current.save(sent));
+      expect(res).toMatchObject({ ok: false, fail: { step: "launch" }, saved: "draft" });
+
+      await act(() => result.current.save({ ...sent, draft: res.draft, images: res.images }));
+      expect(api.createProduct).toHaveBeenCalledTimes(1);
+      expect(api.attachProductImage).toHaveBeenCalledTimes(1);
+      expect(api.updateProduct).toHaveBeenCalledTimes(2);
+    });
   });
 });

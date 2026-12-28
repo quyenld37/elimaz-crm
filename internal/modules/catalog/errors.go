@@ -53,6 +53,8 @@ var (
 	ErrAttributeInUse = errors.New("catalog: thuộc tính đang được dùng")
 	// ErrAttributeProtected: thuộc tính màu, size (gắn với biến thể) và thuộc tính bắt buộc để lên kệ không xóa được.
 	ErrAttributeProtected = errors.New("catalog: thuộc tính này không xóa được")
+	// ErrNotReadyForShelf: mẫu Mới chưa đủ điều kiện để sang Đang bán (NotReadyForShelfError mang lý do; SP-6).
+	ErrNotReadyForShelf = errors.New("catalog: mẫu chưa đủ điều kiện hiện lên website")
 	// ErrFileNotReady: tệp gắn vào mẫu chưa xử lý xong, bị từ chối hay không phải ảnh sản phẩm (Task M1-44); tệp nhập
 	// Excel không phải mục đích catalog_import hay chưa tải lên xong (Task M1-47).
 	ErrFileNotReady = errors.New("catalog: tệp chưa sẵn sàng hoặc không phải ảnh sản phẩm")
@@ -71,6 +73,14 @@ func (e *CategoryInUseError) Error() string { return ErrCategoryInUse.Error() }
 
 // Is cho errors.Is(err, ErrCategoryInUse).
 func (e *CategoryInUseError) Is(target error) bool { return target == ErrCategoryInUse }
+
+// NotReadyForShelfError là ErrNotReadyForShelf kèm mã lý do (thứ tự và mã như ProductReadiness.Reasons).
+type NotReadyForShelfError struct{ Reasons []string }
+
+func (e *NotReadyForShelfError) Error() string { return ErrNotReadyForShelf.Error() }
+
+// Is cho errors.Is(err, ErrNotReadyForShelf).
+func (e *NotReadyForShelfError) Is(target error) bool { return target == ErrNotReadyForShelf }
 
 // Tên ràng buộc unique trong migrations/0114_catalog.sql, 0120_catalog_classification.sql → sentinel.
 const (
