@@ -172,6 +172,10 @@ dùng SQL; thời gian đi tới bằng cách vặn đồng hồ máy CI. Đặt
 - Ba kỳ chi liên tiếp: thuế, dồn kỳ, số dư âm cấn trừ, chuyển lỗi rồi chi lại, hủy rồi lập lại, tạm dừng giữa chừng; đối soát
   sổ khớp.
 - Lỗi tìm ra và đã sửa (CTV-10): lập kỳ xong mới tạm dừng CTV thì vẫn duyệt chi được; tiền trong Excel là chữ.
+- **Lượt bổ sung trên `main` tới PR #244:** 132/132 bước đạt,
+  https://github.com/quyenld37/elimaz-crm/actions/runs/52213921129. Thêm 12 bước bấm thật ở 375, 14 bước ghi ở màn Khách,
+  6 bước WebKit của Playwright cỡ iPhone 15 (không phải iPhone thật). Một lượt trước đó (52208293646) bị treo, GitHub cắt,
+  không còn nhật ký nên chưa rõ nguyên nhân.
 - **Chờ chủ shop chốt:** đơn đặt lúc CTV tạm dừng, xác nhận sau khi mở lại, hiện vẫn được tính.
 
 ## Khác plan, cần chủ shop biết
@@ -187,5 +191,5 @@ dùng SQL; thời gian đi tới bằng cách vặn đồng hồ máy CI. Đặt
 ## Chưa kiểm gì
 
 - Website: trang đăng ký CTV, ô nhập mã, link giới thiệu.
-- Safari và điện thoại thật: chỉ chạy Chrome trên máy Mac, thu cửa sổ về 375.
+- iPhone, điện thoại Android thật: mới chạy Chrome và WebKit thu về cỡ điện thoại.
 - Thiếu từng quyền ở 768 và 375: chỉ xem ca chỉ có quyền xem và ca không có quyền xem.
