@@ -90,8 +90,9 @@ Nghiệm thu trên máy chủ dev 27/12 (bản `df93b03e0`, chủ shop giao tự
   - Tháng 11 so với Nhanh, khớp từng đồng: Trạng thái (Tổng của tháng), Doanh thu 30/30 ngày (Đơn thành công, Chiết khấu, Doanh thu), Bán chạy 139/139 mã (số lượng, Tổng bán, Doanh thu). Chưa so Giá vốn, Lợi nhuận.
   - Khác Nhanh, chủ shop chọn sửa theo Nhanh (28/12, PR #245, ✅ đạt trên máy chủ dev bản `7307331d`: API và màn hình khớp số tính riêng bằng SQL, cả hai kênh và từng ngày của tháng 12): cột Doanh thu ở Kênh bán (Nhanh trừ phiếu khách trả) và cột Đơn đặt ở Doanh thu (đang ẩn). Cách Nhanh tính: `../../luong-nhanh/tong-quan-bao-cao.md`.
 - 28/12 đêm, trang thật, 11 đơn thử đủ ca (giao xong, hủy, đang chuyển, giao thất bại, mới, đang hoàn; khách trả chưa nhận, đã nhận, có phí, đã hủy phiếu; đổi hàng): Kênh bán, Doanh thu, Bán chạy khớp số tính tay từng đồng. Trạng thái, Tồn kho, Tổng quan xem trên màn hình, đúng.
-  - Lỗi tìm ra: khách trả hàng rồi đơn bị đảo sang đang hoàn thì Kênh bán và cột Đơn đặt trừ đơn đó hai lần. Đã sửa ở nhánh `fix/bao-cao-don-bi-dao-2812`, chờ lên máy chủ dev để đối lại (đơn thử DH89862259).
-  - Lỗi ngoài Báo cáo, chưa sửa: cùng ca đó, kho cộng món đã về thêm một lần (tồn 24 thành 25).
+  - Lỗi tìm ra: khách trả hàng rồi đơn bị đảo sang đang hoàn thì Kênh bán và cột Đơn đặt trừ đơn đó hai lần. ✅ Đã sửa (PR 280), 29/12 đối lại trên trang thật bản `d0878cac5`, đơn thử DH89862259: tiền phiếu bị trừ 1.070.000 về 770.000; tiền còn lại ở Kênh bán, Đơn thành công và cột Đơn đặt bằng đúng số trước khi đảo.
+  - Lỗi ngoài Báo cáo: cùng ca đó, kho cộng món đã về thêm một lần (tồn 24 thành 25). ✅ Đã sửa (PR 288): đơn có phiếu khách trả hay đổi hàng chưa hủy thì không đảo Thành công sang Đang chuyển hoàn. 29/12 thử qua API trên trang thật: phiếu chưa nhận, đã nhận, đổi hàng đều bị chặn `correction_blocked`, tồn không đổi; hủy phiếu rồi thì không còn chặn; đơn có phiếu đã hủy đảo được, kho nhận hàng hoàn, tồn cộng đúng một. Đường hãng tự báo hoàn chỉ có test, chưa thử trên trang thật.
+  - Còn lại: màn hình chưa có nút sửa trạng thái vận đơn (API có sẵn). Ca ngược chưa chặn: hãng báo hoàn trước rồi lập thêm phiếu khách trả, kho nhận cả hai thì cộng hai lần; chờ chủ shop quyết.
 
 ## Khuyến mãi
 
