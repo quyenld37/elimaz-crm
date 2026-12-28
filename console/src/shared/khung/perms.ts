@@ -24,7 +24,9 @@ export const PERM = {
   returnRead: "order.return.read",
   returnCreate: "order.return",
   returnReceive: "order.return.receive",
+  refundRead: "cash.cod.read",
   refundRecord: "cash.refunds.record",
+  refundWaive: "cash.refunds.waive",
   shipmentRead: "fulfillment.read",
   shipmentShip: "fulfillment.ship",
   shipmentQuote: "fulfillment.quote",
@@ -59,7 +61,7 @@ export function visibleItems<T extends { need?: Need | undefined }>(
   return items.filter((i) => allowed(i.need, can));
 }
 
-/** Tài khoản chủ, đọc từ getMe (PQ-8 thêm trường isOwner). Máy chủ chưa trả trường này → undefined: chưa biết. */
+/** Tài khoản chủ, đọc từ getMe.isOwner. Câu trả lời không có trường này → undefined: chưa biết. */
 export function isOwner(me: Me): boolean | undefined {
   return "isOwner" in me ? me.isOwner === true : undefined;
 }
@@ -72,6 +74,8 @@ export function usePerms() {
     // Theo data, không theo isSuccess: đọc lại lỗi (429, rớt mạng) vẫn giữ màn đang mở và chữ đang gõ.
     loaded: me.data !== undefined,
     userId: me.data?.userId ?? "",
+    /** Chủ shop. Chưa biết thì coi như không phải. */
+    owner: me.data !== undefined && isOwner(me.data) === true,
     /** Nhóm quyền của người đang dùng; chưa xếp nhóm → undefined. */
     roleKey: me.data?.roleKey ?? undefined,
     // Chế độ đăng nhập access (getMe không có authMode): tài khoản tên đăng nhập, mật khẩu chưa vào được, nên chưa

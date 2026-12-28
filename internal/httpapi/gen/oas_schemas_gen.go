@@ -1299,6 +1299,414 @@ func (s *AffiliateBalances) SetTaxWithheld(val Money) {
 
 func (*AffiliateBalances) createAffiliateAdjustmentRes() {}
 
+// Ref: #/components/schemas/AffiliateChangeRequest
+type AffiliateChangeRequest struct {
+	ID            uuid.UUID                    `json:"id"`
+	Kind          AffiliateChangeRequestKind   `json:"kind"`
+	Status        AffiliateChangeRequestStatus `json:"status"`
+	AffiliateId   uuid.UUID                    `json:"affiliateId"`
+	AffiliateCode OptString                    `json:"affiliateCode"`
+	AffiliateName string                       `json:"affiliateName"`
+	// Chỉ có ở attribution.
+	OrderId OptUUID `json:"orderId"`
+	// Không có khi đơn đã xóa.
+	OrderCode OptString `json:"orderCode"`
+	// CTV của đơn lúc đề nghị; không có khi đơn chưa gắn ai.
+	CurrentAffiliateId   OptUUID     `json:"currentAffiliateId"`
+	CurrentAffiliateCode OptString   `json:"currentAffiliateCode"`
+	CurrentAffiliateName OptString   `json:"currentAffiliateName"`
+	Amount               OptMoney    `json:"amount"`
+	Reason               string      `json:"reason"`
+	RequestedBy          uuid.UUID   `json:"requestedBy"`
+	RequestedByName      string      `json:"requestedByName"`
+	RequestedAt          time.Time   `json:"requestedAt"`
+	DecidedBy            OptUUID     `json:"decidedBy"`
+	DecidedByName        OptString   `json:"decidedByName"`
+	DecidedAt            OptDateTime `json:"decidedAt"`
+	DecisionNote         OptString   `json:"decisionNote"`
+	// Người đang xem có quyền quyết đề nghị này: đang mở, không phải của mình,
+	// đủ quyền theo loại. Đơn đã giao thì lúc duyệt còn cần
+	// affiliate.attribution.override.
+	CanDecide bool `json:"canDecide"`
+	// Chỉ có ở attribution đang mở. Người mua đã tới mốc tiền cần xem lại; duyệt
+	// là đã xem.
+	OverThreshold OptBool `json:"overThreshold"`
+	// Chỉ có ở attribution đang mở. Tổng tiền của người mua, tính lúc trả lời;
+	// gửi lại số này khi duyệt.
+	BuyerTotal OptMoney `json:"buyerTotal"`
+	Version    int64    `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *AffiliateChangeRequest) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *AffiliateChangeRequest) GetKind() AffiliateChangeRequestKind {
+	return s.Kind
+}
+
+// GetStatus returns the value of Status.
+func (s *AffiliateChangeRequest) GetStatus() AffiliateChangeRequestStatus {
+	return s.Status
+}
+
+// GetAffiliateId returns the value of AffiliateId.
+func (s *AffiliateChangeRequest) GetAffiliateId() uuid.UUID {
+	return s.AffiliateId
+}
+
+// GetAffiliateCode returns the value of AffiliateCode.
+func (s *AffiliateChangeRequest) GetAffiliateCode() OptString {
+	return s.AffiliateCode
+}
+
+// GetAffiliateName returns the value of AffiliateName.
+func (s *AffiliateChangeRequest) GetAffiliateName() string {
+	return s.AffiliateName
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *AffiliateChangeRequest) GetOrderId() OptUUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *AffiliateChangeRequest) GetOrderCode() OptString {
+	return s.OrderCode
+}
+
+// GetCurrentAffiliateId returns the value of CurrentAffiliateId.
+func (s *AffiliateChangeRequest) GetCurrentAffiliateId() OptUUID {
+	return s.CurrentAffiliateId
+}
+
+// GetCurrentAffiliateCode returns the value of CurrentAffiliateCode.
+func (s *AffiliateChangeRequest) GetCurrentAffiliateCode() OptString {
+	return s.CurrentAffiliateCode
+}
+
+// GetCurrentAffiliateName returns the value of CurrentAffiliateName.
+func (s *AffiliateChangeRequest) GetCurrentAffiliateName() OptString {
+	return s.CurrentAffiliateName
+}
+
+// GetAmount returns the value of Amount.
+func (s *AffiliateChangeRequest) GetAmount() OptMoney {
+	return s.Amount
+}
+
+// GetReason returns the value of Reason.
+func (s *AffiliateChangeRequest) GetReason() string {
+	return s.Reason
+}
+
+// GetRequestedBy returns the value of RequestedBy.
+func (s *AffiliateChangeRequest) GetRequestedBy() uuid.UUID {
+	return s.RequestedBy
+}
+
+// GetRequestedByName returns the value of RequestedByName.
+func (s *AffiliateChangeRequest) GetRequestedByName() string {
+	return s.RequestedByName
+}
+
+// GetRequestedAt returns the value of RequestedAt.
+func (s *AffiliateChangeRequest) GetRequestedAt() time.Time {
+	return s.RequestedAt
+}
+
+// GetDecidedBy returns the value of DecidedBy.
+func (s *AffiliateChangeRequest) GetDecidedBy() OptUUID {
+	return s.DecidedBy
+}
+
+// GetDecidedByName returns the value of DecidedByName.
+func (s *AffiliateChangeRequest) GetDecidedByName() OptString {
+	return s.DecidedByName
+}
+
+// GetDecidedAt returns the value of DecidedAt.
+func (s *AffiliateChangeRequest) GetDecidedAt() OptDateTime {
+	return s.DecidedAt
+}
+
+// GetDecisionNote returns the value of DecisionNote.
+func (s *AffiliateChangeRequest) GetDecisionNote() OptString {
+	return s.DecisionNote
+}
+
+// GetCanDecide returns the value of CanDecide.
+func (s *AffiliateChangeRequest) GetCanDecide() bool {
+	return s.CanDecide
+}
+
+// GetOverThreshold returns the value of OverThreshold.
+func (s *AffiliateChangeRequest) GetOverThreshold() OptBool {
+	return s.OverThreshold
+}
+
+// GetBuyerTotal returns the value of BuyerTotal.
+func (s *AffiliateChangeRequest) GetBuyerTotal() OptMoney {
+	return s.BuyerTotal
+}
+
+// GetVersion returns the value of Version.
+func (s *AffiliateChangeRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *AffiliateChangeRequest) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *AffiliateChangeRequest) SetKind(val AffiliateChangeRequestKind) {
+	s.Kind = val
+}
+
+// SetStatus sets the value of Status.
+func (s *AffiliateChangeRequest) SetStatus(val AffiliateChangeRequestStatus) {
+	s.Status = val
+}
+
+// SetAffiliateId sets the value of AffiliateId.
+func (s *AffiliateChangeRequest) SetAffiliateId(val uuid.UUID) {
+	s.AffiliateId = val
+}
+
+// SetAffiliateCode sets the value of AffiliateCode.
+func (s *AffiliateChangeRequest) SetAffiliateCode(val OptString) {
+	s.AffiliateCode = val
+}
+
+// SetAffiliateName sets the value of AffiliateName.
+func (s *AffiliateChangeRequest) SetAffiliateName(val string) {
+	s.AffiliateName = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *AffiliateChangeRequest) SetOrderId(val OptUUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *AffiliateChangeRequest) SetOrderCode(val OptString) {
+	s.OrderCode = val
+}
+
+// SetCurrentAffiliateId sets the value of CurrentAffiliateId.
+func (s *AffiliateChangeRequest) SetCurrentAffiliateId(val OptUUID) {
+	s.CurrentAffiliateId = val
+}
+
+// SetCurrentAffiliateCode sets the value of CurrentAffiliateCode.
+func (s *AffiliateChangeRequest) SetCurrentAffiliateCode(val OptString) {
+	s.CurrentAffiliateCode = val
+}
+
+// SetCurrentAffiliateName sets the value of CurrentAffiliateName.
+func (s *AffiliateChangeRequest) SetCurrentAffiliateName(val OptString) {
+	s.CurrentAffiliateName = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *AffiliateChangeRequest) SetAmount(val OptMoney) {
+	s.Amount = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AffiliateChangeRequest) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetRequestedBy sets the value of RequestedBy.
+func (s *AffiliateChangeRequest) SetRequestedBy(val uuid.UUID) {
+	s.RequestedBy = val
+}
+
+// SetRequestedByName sets the value of RequestedByName.
+func (s *AffiliateChangeRequest) SetRequestedByName(val string) {
+	s.RequestedByName = val
+}
+
+// SetRequestedAt sets the value of RequestedAt.
+func (s *AffiliateChangeRequest) SetRequestedAt(val time.Time) {
+	s.RequestedAt = val
+}
+
+// SetDecidedBy sets the value of DecidedBy.
+func (s *AffiliateChangeRequest) SetDecidedBy(val OptUUID) {
+	s.DecidedBy = val
+}
+
+// SetDecidedByName sets the value of DecidedByName.
+func (s *AffiliateChangeRequest) SetDecidedByName(val OptString) {
+	s.DecidedByName = val
+}
+
+// SetDecidedAt sets the value of DecidedAt.
+func (s *AffiliateChangeRequest) SetDecidedAt(val OptDateTime) {
+	s.DecidedAt = val
+}
+
+// SetDecisionNote sets the value of DecisionNote.
+func (s *AffiliateChangeRequest) SetDecisionNote(val OptString) {
+	s.DecisionNote = val
+}
+
+// SetCanDecide sets the value of CanDecide.
+func (s *AffiliateChangeRequest) SetCanDecide(val bool) {
+	s.CanDecide = val
+}
+
+// SetOverThreshold sets the value of OverThreshold.
+func (s *AffiliateChangeRequest) SetOverThreshold(val OptBool) {
+	s.OverThreshold = val
+}
+
+// SetBuyerTotal sets the value of BuyerTotal.
+func (s *AffiliateChangeRequest) SetBuyerTotal(val OptMoney) {
+	s.BuyerTotal = val
+}
+
+// SetVersion sets the value of Version.
+func (s *AffiliateChangeRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*AffiliateChangeRequest) cancelAffiliateChangeRequestRes() {}
+func (*AffiliateChangeRequest) createAffiliateChangeRequestRes() {}
+func (*AffiliateChangeRequest) decideAffiliateChangeRequestRes() {}
+
+// Ref: #/components/schemas/AffiliateChangeRequestKind
+type AffiliateChangeRequestKind string
+
+const (
+	AffiliateChangeRequestKindAttribution AffiliateChangeRequestKind = "attribution"
+	AffiliateChangeRequestKindAdjustment  AffiliateChangeRequestKind = "adjustment"
+)
+
+// AllValues returns all AffiliateChangeRequestKind values.
+func (AffiliateChangeRequestKind) AllValues() []AffiliateChangeRequestKind {
+	return []AffiliateChangeRequestKind{
+		AffiliateChangeRequestKindAttribution,
+		AffiliateChangeRequestKindAdjustment,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AffiliateChangeRequestKind) MarshalText() ([]byte, error) {
+	switch s {
+	case AffiliateChangeRequestKindAttribution:
+		return []byte(s), nil
+	case AffiliateChangeRequestKindAdjustment:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AffiliateChangeRequestKind) UnmarshalText(data []byte) error {
+	switch AffiliateChangeRequestKind(data) {
+	case AffiliateChangeRequestKindAttribution:
+		*s = AffiliateChangeRequestKindAttribution
+		return nil
+	case AffiliateChangeRequestKindAdjustment:
+		*s = AffiliateChangeRequestKindAdjustment
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/AffiliateChangeRequestList
+type AffiliateChangeRequestList struct {
+	Items []AffiliateChangeRequest `json:"items"`
+	Total int32                    `json:"total"`
+}
+
+// GetItems returns the value of Items.
+func (s *AffiliateChangeRequestList) GetItems() []AffiliateChangeRequest {
+	return s.Items
+}
+
+// GetTotal returns the value of Total.
+func (s *AffiliateChangeRequestList) GetTotal() int32 {
+	return s.Total
+}
+
+// SetItems sets the value of Items.
+func (s *AffiliateChangeRequestList) SetItems(val []AffiliateChangeRequest) {
+	s.Items = val
+}
+
+// SetTotal sets the value of Total.
+func (s *AffiliateChangeRequestList) SetTotal(val int32) {
+	s.Total = val
+}
+
+func (*AffiliateChangeRequestList) listAffiliateChangeRequestsRes() {}
+
+// Ref: #/components/schemas/AffiliateChangeRequestStatus
+type AffiliateChangeRequestStatus string
+
+const (
+	AffiliateChangeRequestStatusOpen      AffiliateChangeRequestStatus = "open"
+	AffiliateChangeRequestStatusApproved  AffiliateChangeRequestStatus = "approved"
+	AffiliateChangeRequestStatusRejected  AffiliateChangeRequestStatus = "rejected"
+	AffiliateChangeRequestStatusCancelled AffiliateChangeRequestStatus = "cancelled"
+)
+
+// AllValues returns all AffiliateChangeRequestStatus values.
+func (AffiliateChangeRequestStatus) AllValues() []AffiliateChangeRequestStatus {
+	return []AffiliateChangeRequestStatus{
+		AffiliateChangeRequestStatusOpen,
+		AffiliateChangeRequestStatusApproved,
+		AffiliateChangeRequestStatusRejected,
+		AffiliateChangeRequestStatusCancelled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AffiliateChangeRequestStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case AffiliateChangeRequestStatusOpen:
+		return []byte(s), nil
+	case AffiliateChangeRequestStatusApproved:
+		return []byte(s), nil
+	case AffiliateChangeRequestStatusRejected:
+		return []byte(s), nil
+	case AffiliateChangeRequestStatusCancelled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AffiliateChangeRequestStatus) UnmarshalText(data []byte) error {
+	switch AffiliateChangeRequestStatus(data) {
+	case AffiliateChangeRequestStatusOpen:
+		*s = AffiliateChangeRequestStatusOpen
+		return nil
+	case AffiliateChangeRequestStatusApproved:
+		*s = AffiliateChangeRequestStatusApproved
+		return nil
+	case AffiliateChangeRequestStatusRejected:
+		*s = AffiliateChangeRequestStatusRejected
+		return nil
+	case AffiliateChangeRequestStatusCancelled:
+		*s = AffiliateChangeRequestStatusCancelled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/AffiliateDayRow
 type AffiliateDayRow struct {
 	Day        string `json:"day"`
@@ -1349,10 +1757,18 @@ func (s *AffiliateDayRow) SetCommission(val Money) {
 
 // Ref: #/components/schemas/AffiliateDetail
 type AffiliateDetail struct {
-	Affiliate Affiliate          `json:"affiliate"`
-	Balances  AffiliateBalances  `json:"balances"`
-	Profile   StaffPayoutProfile `json:"profile"`
-	Links     []WebAffiliateLink `json:"links"`
+	// Tên miền website mặc định của shop, để dựng link giới thiệu (?ref=<mã>).
+	WebsiteDomain string             `json:"websiteDomain"`
+	Affiliate     Affiliate          `json:"affiliate"`
+	Balances      AffiliateBalances  `json:"balances"`
+	Held          AffiliateHeld      `json:"held"`
+	Profile       StaffPayoutProfile `json:"profile"`
+	Links         []WebAffiliateLink `json:"links"`
+}
+
+// GetWebsiteDomain returns the value of WebsiteDomain.
+func (s *AffiliateDetail) GetWebsiteDomain() string {
+	return s.WebsiteDomain
 }
 
 // GetAffiliate returns the value of Affiliate.
@@ -1365,6 +1781,11 @@ func (s *AffiliateDetail) GetBalances() AffiliateBalances {
 	return s.Balances
 }
 
+// GetHeld returns the value of Held.
+func (s *AffiliateDetail) GetHeld() AffiliateHeld {
+	return s.Held
+}
+
 // GetProfile returns the value of Profile.
 func (s *AffiliateDetail) GetProfile() StaffPayoutProfile {
 	return s.Profile
@@ -1375,6 +1796,11 @@ func (s *AffiliateDetail) GetLinks() []WebAffiliateLink {
 	return s.Links
 }
 
+// SetWebsiteDomain sets the value of WebsiteDomain.
+func (s *AffiliateDetail) SetWebsiteDomain(val string) {
+	s.WebsiteDomain = val
+}
+
 // SetAffiliate sets the value of Affiliate.
 func (s *AffiliateDetail) SetAffiliate(val Affiliate) {
 	s.Affiliate = val
@@ -1383,6 +1809,11 @@ func (s *AffiliateDetail) SetAffiliate(val Affiliate) {
 // SetBalances sets the value of Balances.
 func (s *AffiliateDetail) SetBalances(val AffiliateBalances) {
 	s.Balances = val
+}
+
+// SetHeld sets the value of Held.
+func (s *AffiliateDetail) SetHeld(val AffiliateHeld) {
+	s.Held = val
 }
 
 // SetProfile sets the value of Profile.
@@ -1478,6 +1909,34 @@ func (s *AffiliateFunnel) SetShopKept(val int32) {
 // SetShopDelivered sets the value of ShopDelivered.
 func (s *AffiliateFunnel) SetShopDelivered(val Money) {
 	s.ShopDelivered = val
+}
+
+// Phần của balances.estimated và balances.pending nằm ở đơn máy đang giữ, chưa ai cho
+// tính.
+// Ref: #/components/schemas/AffiliateHeld
+type AffiliateHeld struct {
+	Estimated Money `json:"estimated"`
+	Pending   Money `json:"pending"`
+}
+
+// GetEstimated returns the value of Estimated.
+func (s *AffiliateHeld) GetEstimated() Money {
+	return s.Estimated
+}
+
+// GetPending returns the value of Pending.
+func (s *AffiliateHeld) GetPending() Money {
+	return s.Pending
+}
+
+// SetEstimated sets the value of Estimated.
+func (s *AffiliateHeld) SetEstimated(val Money) {
+	s.Estimated = val
+}
+
+// SetPending sets the value of Pending.
+func (s *AffiliateHeld) SetPending(val Money) {
+	s.Pending = val
 }
 
 // Ref: #/components/schemas/AffiliateInput
@@ -2454,12 +2913,19 @@ type AffiliateSettings struct {
 	TwoPersonRules    bool                   `json:"twoPersonRules"`
 	PilotMaxActive    int32                  `json:"pilotMaxActive"`
 	OpenTiers         []AffiliateTier        `json:"openTiers"`
-	BurstThreshold    int32                  `json:"burstThreshold"`
-	Tax               AffiliateTaxPolicy     `json:"tax"`
-	TaxNote           OptString              `json:"taxNote"`
-	PayoutsLocked     OptBool                `json:"payoutsLocked"`
-	ActiveCount       OptInt32               `json:"activeCount"`
-	Version           int64                  `json:"version"`
+	// Ngừng dùng từ PR CTV-7 (thay bằng buyerHoldAmount), chỉ giữ để không phá hợp
+	// đồng.
+	BurstThreshold  int32    `json:"burstThreshold"`
+	BuyerHoldAmount OptMoney `json:"buyerHoldAmount"`
+	// Số ngày cộng tiền hàng của một người nhận qua một CTV; tổng từ
+	// buyerHoldAmount (100.000 đến 1.000.000.000) thì giữ đơn. Lúc lưu, hai trường này
+	// không gửi thì giữ giá trị đang có.
+	BuyerHoldDays OptInt32           `json:"buyerHoldDays"`
+	Tax           AffiliateTaxPolicy `json:"tax"`
+	TaxNote       OptString          `json:"taxNote"`
+	PayoutsLocked OptBool            `json:"payoutsLocked"`
+	ActiveCount   OptInt32           `json:"activeCount"`
+	Version       int64              `json:"version"`
 }
 
 // GetMode returns the value of Mode.
@@ -2525,6 +2991,16 @@ func (s *AffiliateSettings) GetOpenTiers() []AffiliateTier {
 // GetBurstThreshold returns the value of BurstThreshold.
 func (s *AffiliateSettings) GetBurstThreshold() int32 {
 	return s.BurstThreshold
+}
+
+// GetBuyerHoldAmount returns the value of BuyerHoldAmount.
+func (s *AffiliateSettings) GetBuyerHoldAmount() OptMoney {
+	return s.BuyerHoldAmount
+}
+
+// GetBuyerHoldDays returns the value of BuyerHoldDays.
+func (s *AffiliateSettings) GetBuyerHoldDays() OptInt32 {
+	return s.BuyerHoldDays
 }
 
 // GetTax returns the value of Tax.
@@ -2615,6 +3091,16 @@ func (s *AffiliateSettings) SetOpenTiers(val []AffiliateTier) {
 // SetBurstThreshold sets the value of BurstThreshold.
 func (s *AffiliateSettings) SetBurstThreshold(val int32) {
 	s.BurstThreshold = val
+}
+
+// SetBuyerHoldAmount sets the value of BuyerHoldAmount.
+func (s *AffiliateSettings) SetBuyerHoldAmount(val OptMoney) {
+	s.BuyerHoldAmount = val
+}
+
+// SetBuyerHoldDays sets the value of BuyerHoldDays.
+func (s *AffiliateSettings) SetBuyerHoldDays(val OptInt32) {
+	s.BuyerHoldDays = val
 }
 
 // SetTax sets the value of Tax.
@@ -4162,7 +4648,9 @@ type Attribution struct {
 	Model         string                  `json:"model"`
 	WindowDays    int32                   `json:"windowDays"`
 	ReviewStatus  AttributionReviewStatus `json:"reviewStatus"`
-	ReviewReason  string                  `json:"reviewReason"`
+	// Mã lý do: rỗng, self_purchase, buyer_is_affiliate, buyer_total, manual, seller_not_enrolled;
+	// dòng cũ còn same_address, burst.
+	ReviewReason string `json:"reviewReason"`
 	// Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi
 	// chưa ai nhập. Chỉ cho nhân viên.
 	ReviewNote OptString `json:"reviewNote"`
@@ -4379,6 +4867,159 @@ func (s *Attribution) SetVersion(val int64) {
 func (*Attribution) getAffiliateOrderAttributionRes() {}
 func (*Attribution) reviewAffiliateAttributionRes()   {}
 func (*Attribution) setAffiliateOrderAttributionRes() {}
+
+// Ref: #/components/schemas/AttributionBuyer
+type AttributionBuyer struct {
+	Total      Money                   `json:"total"`
+	HoldAmount Money                   `json:"holdAmount"`
+	HoldDays   int32                   `json:"holdDays"`
+	OrderCount int32                   `json:"orderCount"`
+	Orders     []AttributionBuyerOrder `json:"orders"`
+}
+
+// GetTotal returns the value of Total.
+func (s *AttributionBuyer) GetTotal() Money {
+	return s.Total
+}
+
+// GetHoldAmount returns the value of HoldAmount.
+func (s *AttributionBuyer) GetHoldAmount() Money {
+	return s.HoldAmount
+}
+
+// GetHoldDays returns the value of HoldDays.
+func (s *AttributionBuyer) GetHoldDays() int32 {
+	return s.HoldDays
+}
+
+// GetOrderCount returns the value of OrderCount.
+func (s *AttributionBuyer) GetOrderCount() int32 {
+	return s.OrderCount
+}
+
+// GetOrders returns the value of Orders.
+func (s *AttributionBuyer) GetOrders() []AttributionBuyerOrder {
+	return s.Orders
+}
+
+// SetTotal sets the value of Total.
+func (s *AttributionBuyer) SetTotal(val Money) {
+	s.Total = val
+}
+
+// SetHoldAmount sets the value of HoldAmount.
+func (s *AttributionBuyer) SetHoldAmount(val Money) {
+	s.HoldAmount = val
+}
+
+// SetHoldDays sets the value of HoldDays.
+func (s *AttributionBuyer) SetHoldDays(val int32) {
+	s.HoldDays = val
+}
+
+// SetOrderCount sets the value of OrderCount.
+func (s *AttributionBuyer) SetOrderCount(val int32) {
+	s.OrderCount = val
+}
+
+// SetOrders sets the value of Orders.
+func (s *AttributionBuyer) SetOrders(val []AttributionBuyerOrder) {
+	s.Orders = val
+}
+
+func (*AttributionBuyer) getAffiliateAttributionBuyerRes() {}
+
+// Ref: #/components/schemas/AttributionBuyerOrder
+type AttributionBuyerOrder struct {
+	OrderId      uuid.UUID               `json:"orderId"`
+	OrderCode    string                  `json:"orderCode"`
+	CreatedAt    time.Time               `json:"createdAt"`
+	Amount       Money                   `json:"amount"`
+	SamePhone    bool                    `json:"samePhone"`
+	SameAddress  bool                    `json:"sameAddress"`
+	ReviewStatus AttributionReviewStatus `json:"reviewStatus"`
+	IsCurrent    bool                    `json:"isCurrent"`
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *AttributionBuyerOrder) GetOrderId() uuid.UUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *AttributionBuyerOrder) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *AttributionBuyerOrder) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetAmount returns the value of Amount.
+func (s *AttributionBuyerOrder) GetAmount() Money {
+	return s.Amount
+}
+
+// GetSamePhone returns the value of SamePhone.
+func (s *AttributionBuyerOrder) GetSamePhone() bool {
+	return s.SamePhone
+}
+
+// GetSameAddress returns the value of SameAddress.
+func (s *AttributionBuyerOrder) GetSameAddress() bool {
+	return s.SameAddress
+}
+
+// GetReviewStatus returns the value of ReviewStatus.
+func (s *AttributionBuyerOrder) GetReviewStatus() AttributionReviewStatus {
+	return s.ReviewStatus
+}
+
+// GetIsCurrent returns the value of IsCurrent.
+func (s *AttributionBuyerOrder) GetIsCurrent() bool {
+	return s.IsCurrent
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *AttributionBuyerOrder) SetOrderId(val uuid.UUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *AttributionBuyerOrder) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *AttributionBuyerOrder) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *AttributionBuyerOrder) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetSamePhone sets the value of SamePhone.
+func (s *AttributionBuyerOrder) SetSamePhone(val bool) {
+	s.SamePhone = val
+}
+
+// SetSameAddress sets the value of SameAddress.
+func (s *AttributionBuyerOrder) SetSameAddress(val bool) {
+	s.SameAddress = val
+}
+
+// SetReviewStatus sets the value of ReviewStatus.
+func (s *AttributionBuyerOrder) SetReviewStatus(val AttributionReviewStatus) {
+	s.ReviewStatus = val
+}
+
+// SetIsCurrent sets the value of IsCurrent.
+func (s *AttributionBuyerOrder) SetIsCurrent(val bool) {
+	s.IsCurrent = val
+}
 
 // Ref: #/components/schemas/AttributionList
 type AttributionList struct {
@@ -17328,6 +17969,78 @@ func (s *CouponTemplate) SetMaxUses(val OptInt32) {
 	s.MaxUses = val
 }
 
+// Ref: #/components/schemas/CreateAffiliateChangeRequest
+type CreateAffiliateChangeRequest struct {
+	Kind        AffiliateChangeRequestKind `json:"kind"`
+	AffiliateId uuid.UUID                  `json:"affiliateId"`
+	// Bắt buộc với attribution, không gửi với adjustment.
+	OrderId OptUUID `json:"orderId"`
+	// Version của ghi nhận đang xem; bỏ trống khi đơn chưa gắn CTV.
+	AttributionVersion OptInt64 `json:"attributionVersion"`
+	Amount             OptMoney `json:"amount"`
+	Reason             string   `json:"reason"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CreateAffiliateChangeRequest) GetKind() AffiliateChangeRequestKind {
+	return s.Kind
+}
+
+// GetAffiliateId returns the value of AffiliateId.
+func (s *CreateAffiliateChangeRequest) GetAffiliateId() uuid.UUID {
+	return s.AffiliateId
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *CreateAffiliateChangeRequest) GetOrderId() OptUUID {
+	return s.OrderId
+}
+
+// GetAttributionVersion returns the value of AttributionVersion.
+func (s *CreateAffiliateChangeRequest) GetAttributionVersion() OptInt64 {
+	return s.AttributionVersion
+}
+
+// GetAmount returns the value of Amount.
+func (s *CreateAffiliateChangeRequest) GetAmount() OptMoney {
+	return s.Amount
+}
+
+// GetReason returns the value of Reason.
+func (s *CreateAffiliateChangeRequest) GetReason() string {
+	return s.Reason
+}
+
+// SetKind sets the value of Kind.
+func (s *CreateAffiliateChangeRequest) SetKind(val AffiliateChangeRequestKind) {
+	s.Kind = val
+}
+
+// SetAffiliateId sets the value of AffiliateId.
+func (s *CreateAffiliateChangeRequest) SetAffiliateId(val uuid.UUID) {
+	s.AffiliateId = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *CreateAffiliateChangeRequest) SetOrderId(val OptUUID) {
+	s.OrderId = val
+}
+
+// SetAttributionVersion sets the value of AttributionVersion.
+func (s *CreateAffiliateChangeRequest) SetAttributionVersion(val OptInt64) {
+	s.AttributionVersion = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *CreateAffiliateChangeRequest) SetAmount(val OptMoney) {
+	s.Amount = val
+}
+
+// SetReason sets the value of Reason.
+func (s *CreateAffiliateChangeRequest) SetReason(val string) {
+	s.Reason = val
+}
+
 // Ref: #/components/schemas/CreateAttributeRequest
 type CreateAttributeRequest struct {
 	Code     ClassCode   `json:"code"`
@@ -18515,10 +19228,10 @@ type CreateOrderOK Order
 
 func (*CreateOrderOK) createOrderRes() {}
 
-// Đúng một trong customerId (khách có sẵn), customer (khách mới; SĐT đã là của hồ
-// sơ khác thì khách mới không giữ số, đơn ghi cảnh báo
-// phone_belongs_to_other_customer, Task 435). shipAddress bắt buộc khi không gửi intent (luật
-// M1) và khi intent là confirmed.
+// Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT
+// đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn
+// lại tạo khách mới). shipAddress bắt buộc khi không gửi intent (luật M1) và khi
+// intent là confirmed.
 // Ref: #/components/schemas/CreateOrderRequest
 type CreateOrderRequest struct {
 	Customer   OptCreateOrderRequestCustomer `json:"customer"`
@@ -18547,6 +19260,7 @@ type CreateOrderRequest struct {
 	// Không lưu vào đơn.
 	PhoneFromOrderId OptUUID                       `json:"phoneFromOrderId"`
 	Items            []CreateOrderRequestItemsItem `json:"items"`
+	ShippingDraft    OptOrderShippingDraft         `json:"shippingDraft"`
 	ShipAddress      OptShipAddressInput           `json:"shipAddress"`
 	ShippingFee      Money                         `json:"shippingFee"`
 	OrderDiscount    OptMoney                      `json:"orderDiscount"`
@@ -18607,6 +19321,11 @@ func (s *CreateOrderRequest) GetPhoneFromOrderId() OptUUID {
 // GetItems returns the value of Items.
 func (s *CreateOrderRequest) GetItems() []CreateOrderRequestItemsItem {
 	return s.Items
+}
+
+// GetShippingDraft returns the value of ShippingDraft.
+func (s *CreateOrderRequest) GetShippingDraft() OptOrderShippingDraft {
+	return s.ShippingDraft
 }
 
 // GetShipAddress returns the value of ShipAddress.
@@ -18702,6 +19421,11 @@ func (s *CreateOrderRequest) SetPhoneFromOrderId(val OptUUID) {
 // SetItems sets the value of Items.
 func (s *CreateOrderRequest) SetItems(val []CreateOrderRequestItemsItem) {
 	s.Items = val
+}
+
+// SetShippingDraft sets the value of ShippingDraft.
+func (s *CreateOrderRequest) SetShippingDraft(val OptOrderShippingDraft) {
+	s.ShippingDraft = val
 }
 
 // SetShipAddress sets the value of ShipAddress.
@@ -19443,9 +20167,16 @@ func (s *CreateRoleRequest) SetPermissions(val []string) {
 
 // Ref: #/components/schemas/CreateServiceKeyRequest
 type CreateServiceKeyRequest struct {
+	// Website dùng khóa này; trống là website mặc định của shop.
+	WebsiteId    OptUUID  `json:"websiteId"`
 	Name         string   `json:"name"`
 	Permissions  []string `json:"permissions"`
 	AllowedCidrs []string `json:"allowedCidrs"`
+}
+
+// GetWebsiteId returns the value of WebsiteId.
+func (s *CreateServiceKeyRequest) GetWebsiteId() OptUUID {
+	return s.WebsiteId
 }
 
 // GetName returns the value of Name.
@@ -19461,6 +20192,11 @@ func (s *CreateServiceKeyRequest) GetPermissions() []string {
 // GetAllowedCidrs returns the value of AllowedCidrs.
 func (s *CreateServiceKeyRequest) GetAllowedCidrs() []string {
 	return s.AllowedCidrs
+}
+
+// SetWebsiteId sets the value of WebsiteId.
+func (s *CreateServiceKeyRequest) SetWebsiteId(val OptUUID) {
+	s.WebsiteId = val
 }
 
 // SetName sets the value of Name.
@@ -21949,6 +22685,99 @@ func (s *CustomerTagRule) SetVersion(val int64) {
 func (*CustomerTagRule) getCustomerTagRuleRes() {}
 func (*CustomerTagRule) putCustomerTagRuleRes() {}
 
+// Ref: #/components/schemas/DecideAffiliateChangeRequest
+type DecideAffiliateChangeRequest struct {
+	Decision DecideAffiliateChangeRequestDecision `json:"decision"`
+	// Từ chối thì bắt buộc, ít nhất 10 ký tự.
+	Note OptString `json:"note"`
+	// Tổng tiền của người mua mà người duyệt đã thấy (buyerTotal của đề nghị).
+	// Bắt buộc khi approve một attribution; tổng tính lại lớn hơn số này thì trả
+	// version_conflict.
+	BuyerTotal OptMoney `json:"buyerTotal"`
+	Version    int64    `json:"version"`
+}
+
+// GetDecision returns the value of Decision.
+func (s *DecideAffiliateChangeRequest) GetDecision() DecideAffiliateChangeRequestDecision {
+	return s.Decision
+}
+
+// GetNote returns the value of Note.
+func (s *DecideAffiliateChangeRequest) GetNote() OptString {
+	return s.Note
+}
+
+// GetBuyerTotal returns the value of BuyerTotal.
+func (s *DecideAffiliateChangeRequest) GetBuyerTotal() OptMoney {
+	return s.BuyerTotal
+}
+
+// GetVersion returns the value of Version.
+func (s *DecideAffiliateChangeRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetDecision sets the value of Decision.
+func (s *DecideAffiliateChangeRequest) SetDecision(val DecideAffiliateChangeRequestDecision) {
+	s.Decision = val
+}
+
+// SetNote sets the value of Note.
+func (s *DecideAffiliateChangeRequest) SetNote(val OptString) {
+	s.Note = val
+}
+
+// SetBuyerTotal sets the value of BuyerTotal.
+func (s *DecideAffiliateChangeRequest) SetBuyerTotal(val OptMoney) {
+	s.BuyerTotal = val
+}
+
+// SetVersion sets the value of Version.
+func (s *DecideAffiliateChangeRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+type DecideAffiliateChangeRequestDecision string
+
+const (
+	DecideAffiliateChangeRequestDecisionApprove DecideAffiliateChangeRequestDecision = "approve"
+	DecideAffiliateChangeRequestDecisionReject  DecideAffiliateChangeRequestDecision = "reject"
+)
+
+// AllValues returns all DecideAffiliateChangeRequestDecision values.
+func (DecideAffiliateChangeRequestDecision) AllValues() []DecideAffiliateChangeRequestDecision {
+	return []DecideAffiliateChangeRequestDecision{
+		DecideAffiliateChangeRequestDecisionApprove,
+		DecideAffiliateChangeRequestDecisionReject,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s DecideAffiliateChangeRequestDecision) MarshalText() ([]byte, error) {
+	switch s {
+	case DecideAffiliateChangeRequestDecisionApprove:
+		return []byte(s), nil
+	case DecideAffiliateChangeRequestDecisionReject:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *DecideAffiliateChangeRequestDecision) UnmarshalText(data []byte) error {
+	switch DecideAffiliateChangeRequestDecision(data) {
+	case DecideAffiliateChangeRequestDecisionApprove:
+		*s = DecideAffiliateChangeRequestDecisionApprove
+		return nil
+	case DecideAffiliateChangeRequestDecisionReject:
+		*s = DecideAffiliateChangeRequestDecisionReject
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/DecideLaunchRunRequest
 type DecideLaunchRunRequest struct {
 	Decision DecideLaunchRunRequestDecision `json:"decision"`
@@ -22992,6 +23821,135 @@ func (s *DispatchReviewReasonStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/DraftShippingQuotesRequest
+type DraftShippingQuotesRequest struct {
+	// Bỏ trống → kho chính. Cần fulfillment.quote ở kho này, thiếu → 403.
+	WarehouseId OptUUID `json:"warehouseId"`
+	// Mã tỉnh của CRM.
+	ProvinceCode string `json:"provinceCode"`
+	// Mã xã/phường của CRM.
+	WardCode string `json:"wardCode"`
+	// Tổng số món; bỏ trống weightGrams thì cân = cân mặc định mỗi món × số này.
+	ItemCount     OptInt32          `json:"itemCount"`
+	WeightGrams   OptInt32          `json:"weightGrams"`
+	LengthCm      OptInt32          `json:"lengthCm"`
+	WidthCm       OptInt32          `json:"widthCm"`
+	HeightCm      OptInt32          `json:"heightCm"`
+	CodAmount     Money             `json:"codAmount"`
+	DeclaredValue OptMoney          `json:"declaredValue"`
+	Options       OptCarrierOptions `json:"options"`
+}
+
+// GetWarehouseId returns the value of WarehouseId.
+func (s *DraftShippingQuotesRequest) GetWarehouseId() OptUUID {
+	return s.WarehouseId
+}
+
+// GetProvinceCode returns the value of ProvinceCode.
+func (s *DraftShippingQuotesRequest) GetProvinceCode() string {
+	return s.ProvinceCode
+}
+
+// GetWardCode returns the value of WardCode.
+func (s *DraftShippingQuotesRequest) GetWardCode() string {
+	return s.WardCode
+}
+
+// GetItemCount returns the value of ItemCount.
+func (s *DraftShippingQuotesRequest) GetItemCount() OptInt32 {
+	return s.ItemCount
+}
+
+// GetWeightGrams returns the value of WeightGrams.
+func (s *DraftShippingQuotesRequest) GetWeightGrams() OptInt32 {
+	return s.WeightGrams
+}
+
+// GetLengthCm returns the value of LengthCm.
+func (s *DraftShippingQuotesRequest) GetLengthCm() OptInt32 {
+	return s.LengthCm
+}
+
+// GetWidthCm returns the value of WidthCm.
+func (s *DraftShippingQuotesRequest) GetWidthCm() OptInt32 {
+	return s.WidthCm
+}
+
+// GetHeightCm returns the value of HeightCm.
+func (s *DraftShippingQuotesRequest) GetHeightCm() OptInt32 {
+	return s.HeightCm
+}
+
+// GetCodAmount returns the value of CodAmount.
+func (s *DraftShippingQuotesRequest) GetCodAmount() Money {
+	return s.CodAmount
+}
+
+// GetDeclaredValue returns the value of DeclaredValue.
+func (s *DraftShippingQuotesRequest) GetDeclaredValue() OptMoney {
+	return s.DeclaredValue
+}
+
+// GetOptions returns the value of Options.
+func (s *DraftShippingQuotesRequest) GetOptions() OptCarrierOptions {
+	return s.Options
+}
+
+// SetWarehouseId sets the value of WarehouseId.
+func (s *DraftShippingQuotesRequest) SetWarehouseId(val OptUUID) {
+	s.WarehouseId = val
+}
+
+// SetProvinceCode sets the value of ProvinceCode.
+func (s *DraftShippingQuotesRequest) SetProvinceCode(val string) {
+	s.ProvinceCode = val
+}
+
+// SetWardCode sets the value of WardCode.
+func (s *DraftShippingQuotesRequest) SetWardCode(val string) {
+	s.WardCode = val
+}
+
+// SetItemCount sets the value of ItemCount.
+func (s *DraftShippingQuotesRequest) SetItemCount(val OptInt32) {
+	s.ItemCount = val
+}
+
+// SetWeightGrams sets the value of WeightGrams.
+func (s *DraftShippingQuotesRequest) SetWeightGrams(val OptInt32) {
+	s.WeightGrams = val
+}
+
+// SetLengthCm sets the value of LengthCm.
+func (s *DraftShippingQuotesRequest) SetLengthCm(val OptInt32) {
+	s.LengthCm = val
+}
+
+// SetWidthCm sets the value of WidthCm.
+func (s *DraftShippingQuotesRequest) SetWidthCm(val OptInt32) {
+	s.WidthCm = val
+}
+
+// SetHeightCm sets the value of HeightCm.
+func (s *DraftShippingQuotesRequest) SetHeightCm(val OptInt32) {
+	s.HeightCm = val
+}
+
+// SetCodAmount sets the value of CodAmount.
+func (s *DraftShippingQuotesRequest) SetCodAmount(val Money) {
+	s.CodAmount = val
+}
+
+// SetDeclaredValue sets the value of DeclaredValue.
+func (s *DraftShippingQuotesRequest) SetDeclaredValue(val OptMoney) {
+	s.DeclaredValue = val
+}
+
+// SetOptions sets the value of Options.
+func (s *DraftShippingQuotesRequest) SetOptions(val OptCarrierOptions) {
+	s.Options = val
+}
+
 // Ref: #/components/schemas/EditOrderLine
 type EditOrderLine struct {
 	// Dòng đang có (giữ đơn giá cũ khi không gửi unitPrice); bỏ trống là dòng mới.
@@ -23250,13 +24208,22 @@ type Error struct {
 	Available OptInt32 `json:"available"`
 	// Chỉ có ở identity_taken — gốc của khách đang giữ danh tính.
 	OwnerId OptUUID `json:"ownerId"`
-	// Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT.
+	// Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT;
+	// ở duplicate_identity — hồ sơ đang dùng CCCD đó (CTV-9).
 	AffiliateId OptUUID `json:"affiliateId"`
+	// Chỉ có ở duplicate_identity — mã CTV đang dùng CCCD đó; vắng khi CTV đó chưa
+	// được cấp mã (CTV-9).
+	AffiliateCode        OptString `json:"affiliateCode"`
+	DebtAmount           OptMoney  `json:"debtAmount"`
+	PaidCommissionAmount OptMoney  `json:"paidCommissionAmount"`
 	// Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước.
 	BlockingMergeId OptUUID               `json:"blockingMergeId"`
 	Reason          OptCouponRejectReason `json:"reason"`
 	// Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15).
 	Field OptErrorField `json:"field"`
+	// Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật
+	// (WS-4).
+	WebsiteField OptErrorWebsiteField `json:"websiteField"`
 	// Chỉ có ở statement_duplicate — bảng kê COD đã nhập trước với cùng tệp (Task
 	// M3-31).
 	StatementId OptUUID     `json:"statementId"`
@@ -23334,6 +24301,21 @@ func (s *Error) GetAffiliateId() OptUUID {
 	return s.AffiliateId
 }
 
+// GetAffiliateCode returns the value of AffiliateCode.
+func (s *Error) GetAffiliateCode() OptString {
+	return s.AffiliateCode
+}
+
+// GetDebtAmount returns the value of DebtAmount.
+func (s *Error) GetDebtAmount() OptMoney {
+	return s.DebtAmount
+}
+
+// GetPaidCommissionAmount returns the value of PaidCommissionAmount.
+func (s *Error) GetPaidCommissionAmount() OptMoney {
+	return s.PaidCommissionAmount
+}
+
 // GetBlockingMergeId returns the value of BlockingMergeId.
 func (s *Error) GetBlockingMergeId() OptUUID {
 	return s.BlockingMergeId
@@ -23347,6 +24329,11 @@ func (s *Error) GetReason() OptCouponRejectReason {
 // GetField returns the value of Field.
 func (s *Error) GetField() OptErrorField {
 	return s.Field
+}
+
+// GetWebsiteField returns the value of WebsiteField.
+func (s *Error) GetWebsiteField() OptErrorWebsiteField {
+	return s.WebsiteField
 }
 
 // GetStatementId returns the value of StatementId.
@@ -23474,6 +24461,21 @@ func (s *Error) SetAffiliateId(val OptUUID) {
 	s.AffiliateId = val
 }
 
+// SetAffiliateCode sets the value of AffiliateCode.
+func (s *Error) SetAffiliateCode(val OptString) {
+	s.AffiliateCode = val
+}
+
+// SetDebtAmount sets the value of DebtAmount.
+func (s *Error) SetDebtAmount(val OptMoney) {
+	s.DebtAmount = val
+}
+
+// SetPaidCommissionAmount sets the value of PaidCommissionAmount.
+func (s *Error) SetPaidCommissionAmount(val OptMoney) {
+	s.PaidCommissionAmount = val
+}
+
 // SetBlockingMergeId sets the value of BlockingMergeId.
 func (s *Error) SetBlockingMergeId(val OptUUID) {
 	s.BlockingMergeId = val
@@ -23487,6 +24489,11 @@ func (s *Error) SetReason(val OptCouponRejectReason) {
 // SetField sets the value of Field.
 func (s *Error) SetField(val OptErrorField) {
 	s.Field = val
+}
+
+// SetWebsiteField sets the value of WebsiteField.
+func (s *Error) SetWebsiteField(val OptErrorWebsiteField) {
+	s.WebsiteField = val
 }
 
 // SetStatementId sets the value of StatementId.
@@ -23690,6 +24697,7 @@ func (*ErrorStatusCode) archiveRoleRes()                    {}
 func (*ErrorStatusCode) assignCallbackTaskRes()             {}
 func (*ErrorStatusCode) assignConversationRes()             {}
 func (*ErrorStatusCode) attachProductImageRes()             {}
+func (*ErrorStatusCode) cancelAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) cancelAffiliatePayoutRunRes()       {}
 func (*ErrorStatusCode) cancelOrderRes()                    {}
 func (*ErrorStatusCode) cancelReminderRes()                 {}
@@ -23737,6 +24745,7 @@ func (*ErrorStatusCode) countPromotionProgramsRes()         {}
 func (*ErrorStatusCode) countRefundObligationsRes()         {}
 func (*ErrorStatusCode) countWebCampaignsRes()              {}
 func (*ErrorStatusCode) createAffiliateAdjustmentRes()      {}
+func (*ErrorStatusCode) createAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) createAffiliateCommissionRuleRes()  {}
 func (*ErrorStatusCode) createAffiliatePayoutRunRes()       {}
 func (*ErrorStatusCode) createAffiliateRes()                {}
@@ -23778,6 +24787,7 @@ func (*ErrorStatusCode) createTagRes()                      {}
 func (*ErrorStatusCode) createTrafficSourceRes()            {}
 func (*ErrorStatusCode) createUploadRes()                   {}
 func (*ErrorStatusCode) createWebCampaignRes()              {}
+func (*ErrorStatusCode) decideAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) decideLaunchRunRes()                {}
 func (*ErrorStatusCode) deleteAttributeRes()                {}
 func (*ErrorStatusCode) deleteAttributeValueRes()           {}
@@ -23809,6 +24819,7 @@ func (*ErrorStatusCode) exportBirthdayCustomersRes()        {}
 func (*ErrorStatusCode) finishLaunchStepRes()               {}
 func (*ErrorStatusCode) flashSaleLiveRes()                  {}
 func (*ErrorStatusCode) getAddressFeeEstimateRes()          {}
+func (*ErrorStatusCode) getAffiliateAttributionBuyerRes()   {}
 func (*ErrorStatusCode) getAffiliateCommissionRes()         {}
 func (*ErrorStatusCode) getAffiliateLedgerRes()             {}
 func (*ErrorStatusCode) getAffiliateOrderAttributionRes()   {}
@@ -23904,6 +24915,8 @@ func (*ErrorStatusCode) getWebCampaignRes()                 {}
 func (*ErrorStatusCode) getWebCampaignSettingsRes()         {}
 func (*ErrorStatusCode) getWebCarrierSettingsRes()          {}
 func (*ErrorStatusCode) getWebIntakeRes()                   {}
+func (*ErrorStatusCode) getWebsiteRes()                     {}
+func (*ErrorStatusCode) getWebsiteSettingsRes()             {}
 func (*ErrorStatusCode) goLivePageRes()                     {}
 func (*ErrorStatusCode) healthDeepRes()                     {}
 func (*ErrorStatusCode) hideCommentRes()                    {}
@@ -23911,6 +24924,7 @@ func (*ErrorStatusCode) importCodStatementRes()             {}
 func (*ErrorStatusCode) incrementStocktakeLineRes()         {}
 func (*ErrorStatusCode) listAdminUnitsRes()                 {}
 func (*ErrorStatusCode) listAffiliateAttributionsRes()      {}
+func (*ErrorStatusCode) listAffiliateChangeRequestsRes()    {}
 func (*ErrorStatusCode) listAffiliateCommissionRulesRes()   {}
 func (*ErrorStatusCode) listAffiliateCommissionsRes()       {}
 func (*ErrorStatusCode) listAffiliatePayoutRunsRes()        {}
@@ -24012,6 +25026,7 @@ func (*ErrorStatusCode) listUnmappedLocationsRes()          {}
 func (*ErrorStatusCode) listUnmatchedCarrierEventsRes()     {}
 func (*ErrorStatusCode) listWarehousesRes()                 {}
 func (*ErrorStatusCode) listWebCampaignsRes()               {}
+func (*ErrorStatusCode) listWebsitesRes()                   {}
 func (*ErrorStatusCode) lockStaffRes()                      {}
 func (*ErrorStatusCode) loginRes()                          {}
 func (*ErrorStatusCode) logoutRes()                         {}
@@ -24063,6 +25078,7 @@ func (*ErrorStatusCode) replyOrderRequestRes()              {}
 func (*ErrorStatusCode) replyToCommentRes()                 {}
 func (*ErrorStatusCode) requestAddressChangeRes()           {}
 func (*ErrorStatusCode) requestAddressFeeEstimateRes()      {}
+func (*ErrorStatusCode) requestDraftShippingQuotesRes()     {}
 func (*ErrorStatusCode) requestShipmentReturnRes()          {}
 func (*ErrorStatusCode) requestShippingQuotesRes()          {}
 func (*ErrorStatusCode) resendMessageRes()                  {}
@@ -24093,6 +25109,7 @@ func (*ErrorStatusCode) saveLooksRes()                      {}
 func (*ErrorStatusCode) savePrintTemplateRes()              {}
 func (*ErrorStatusCode) saveWebCampaignRes()                {}
 func (*ErrorStatusCode) saveWebCarrierSettingsRes()         {}
+func (*ErrorStatusCode) saveWebsiteSettingsRes()            {}
 func (*ErrorStatusCode) scheduleFlashSaleRes()              {}
 func (*ErrorStatusCode) searchVariantsRes()                 {}
 func (*ErrorStatusCode) sendMessageRes()                    {}
@@ -24215,6 +25232,7 @@ func (*ErrorStatusCode) webRegisterBirthdayRes()            {}
 func (*ErrorStatusCode) webReplyRequestRes()                {}
 func (*ErrorStatusCode) webShippingCarriersRes()            {}
 func (*ErrorStatusCode) webShippingQuoteRes()               {}
+func (*ErrorStatusCode) webSiteRes()                        {}
 func (*ErrorStatusCode) webSold30dRes()                     {}
 func (*ErrorStatusCode) webSubmitFeedbackRes()              {}
 func (*ErrorStatusCode) webUploadRequestFileRes()           {}
@@ -24300,6 +25318,133 @@ func (s *ErrorSummary) SetFirstSeenAt(val time.Time) {
 // SetLastSeenAt sets the value of LastSeenAt.
 func (s *ErrorSummary) SetLastSeenAt(val time.Time) {
 	s.LastSeenAt = val
+}
+
+// Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật
+// (WS-4).
+type ErrorWebsiteField string
+
+const (
+	ErrorWebsiteFieldHotline        ErrorWebsiteField = "hotline"
+	ErrorWebsiteFieldEmail          ErrorWebsiteField = "email"
+	ErrorWebsiteFieldSupportHours   ErrorWebsiteField = "supportHours"
+	ErrorWebsiteFieldZaloUrl        ErrorWebsiteField = "zaloUrl"
+	ErrorWebsiteFieldFacebookUrl    ErrorWebsiteField = "facebookUrl"
+	ErrorWebsiteFieldInstagramUrl   ErrorWebsiteField = "instagramUrl"
+	ErrorWebsiteFieldTiktokUrl      ErrorWebsiteField = "tiktokUrl"
+	ErrorWebsiteFieldBusinessName   ErrorWebsiteField = "businessName"
+	ErrorWebsiteFieldTaxCode        ErrorWebsiteField = "taxCode"
+	ErrorWebsiteFieldRegisteredOn   ErrorWebsiteField = "registeredOn"
+	ErrorWebsiteFieldRegisteredAt   ErrorWebsiteField = "registeredAt"
+	ErrorWebsiteFieldAddress        ErrorWebsiteField = "address"
+	ErrorWebsiteFieldRepresentative ErrorWebsiteField = "representative"
+	ErrorWebsiteFieldMoitUrl        ErrorWebsiteField = "moitUrl"
+)
+
+// AllValues returns all ErrorWebsiteField values.
+func (ErrorWebsiteField) AllValues() []ErrorWebsiteField {
+	return []ErrorWebsiteField{
+		ErrorWebsiteFieldHotline,
+		ErrorWebsiteFieldEmail,
+		ErrorWebsiteFieldSupportHours,
+		ErrorWebsiteFieldZaloUrl,
+		ErrorWebsiteFieldFacebookUrl,
+		ErrorWebsiteFieldInstagramUrl,
+		ErrorWebsiteFieldTiktokUrl,
+		ErrorWebsiteFieldBusinessName,
+		ErrorWebsiteFieldTaxCode,
+		ErrorWebsiteFieldRegisteredOn,
+		ErrorWebsiteFieldRegisteredAt,
+		ErrorWebsiteFieldAddress,
+		ErrorWebsiteFieldRepresentative,
+		ErrorWebsiteFieldMoitUrl,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ErrorWebsiteField) MarshalText() ([]byte, error) {
+	switch s {
+	case ErrorWebsiteFieldHotline:
+		return []byte(s), nil
+	case ErrorWebsiteFieldEmail:
+		return []byte(s), nil
+	case ErrorWebsiteFieldSupportHours:
+		return []byte(s), nil
+	case ErrorWebsiteFieldZaloUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldFacebookUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldInstagramUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldTiktokUrl:
+		return []byte(s), nil
+	case ErrorWebsiteFieldBusinessName:
+		return []byte(s), nil
+	case ErrorWebsiteFieldTaxCode:
+		return []byte(s), nil
+	case ErrorWebsiteFieldRegisteredOn:
+		return []byte(s), nil
+	case ErrorWebsiteFieldRegisteredAt:
+		return []byte(s), nil
+	case ErrorWebsiteFieldAddress:
+		return []byte(s), nil
+	case ErrorWebsiteFieldRepresentative:
+		return []byte(s), nil
+	case ErrorWebsiteFieldMoitUrl:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ErrorWebsiteField) UnmarshalText(data []byte) error {
+	switch ErrorWebsiteField(data) {
+	case ErrorWebsiteFieldHotline:
+		*s = ErrorWebsiteFieldHotline
+		return nil
+	case ErrorWebsiteFieldEmail:
+		*s = ErrorWebsiteFieldEmail
+		return nil
+	case ErrorWebsiteFieldSupportHours:
+		*s = ErrorWebsiteFieldSupportHours
+		return nil
+	case ErrorWebsiteFieldZaloUrl:
+		*s = ErrorWebsiteFieldZaloUrl
+		return nil
+	case ErrorWebsiteFieldFacebookUrl:
+		*s = ErrorWebsiteFieldFacebookUrl
+		return nil
+	case ErrorWebsiteFieldInstagramUrl:
+		*s = ErrorWebsiteFieldInstagramUrl
+		return nil
+	case ErrorWebsiteFieldTiktokUrl:
+		*s = ErrorWebsiteFieldTiktokUrl
+		return nil
+	case ErrorWebsiteFieldBusinessName:
+		*s = ErrorWebsiteFieldBusinessName
+		return nil
+	case ErrorWebsiteFieldTaxCode:
+		*s = ErrorWebsiteFieldTaxCode
+		return nil
+	case ErrorWebsiteFieldRegisteredOn:
+		*s = ErrorWebsiteFieldRegisteredOn
+		return nil
+	case ErrorWebsiteFieldRegisteredAt:
+		*s = ErrorWebsiteFieldRegisteredAt
+		return nil
+	case ErrorWebsiteFieldAddress:
+		*s = ErrorWebsiteFieldAddress
+		return nil
+	case ErrorWebsiteFieldRepresentative:
+		*s = ErrorWebsiteFieldRepresentative
+		return nil
+	case ErrorWebsiteFieldMoitUrl:
+		*s = ErrorWebsiteFieldMoitUrl
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/ExchangeFacebookOAuthRequest
@@ -30796,19 +31941,22 @@ func (s *LaunchStepStatus) UnmarshalText(data []byte) error {
 
 // Ref: #/components/schemas/LedgerEntry
 type LedgerEntry struct {
-	ID           uuid.UUID       `json:"id"`
-	Kind         LedgerEntryKind `json:"kind"`
-	Reason       string          `json:"reason"`
-	ActorType    string          `json:"actorType"`
-	ActorName    OptString       `json:"actorName"`
-	CreatedAt    time.Time       `json:"createdAt"`
-	CommissionId OptUUID         `json:"commissionId"`
-	PayoutId     OptUUID         `json:"payoutId"`
-	OrderCode    string          `json:"orderCode"`
-	Pending      SignedMoney     `json:"pending"`
-	Approved     SignedMoney     `json:"approved"`
-	Paid         SignedMoney     `json:"paid"`
-	TaxWithheld  SignedMoney     `json:"taxWithheld"`
+	ID     uuid.UUID       `json:"id"`
+	Kind   LedgerEntryKind `json:"kind"`
+	Reason string          `json:"reason"`
+	// Vì sao trừ hoa hồng, chỉ có ở reversal, clawback. Không có khi hoa hồng đã được
+	// tính lại sau bút toán này nên không còn biết chắc lý do (CTV-9).
+	ReasonCode   OptLedgerEntryReasonCode `json:"reasonCode"`
+	ActorType    string                   `json:"actorType"`
+	ActorName    OptString                `json:"actorName"`
+	CreatedAt    time.Time                `json:"createdAt"`
+	CommissionId OptUUID                  `json:"commissionId"`
+	PayoutId     OptUUID                  `json:"payoutId"`
+	OrderCode    string                   `json:"orderCode"`
+	Pending      SignedMoney              `json:"pending"`
+	Approved     SignedMoney              `json:"approved"`
+	Paid         SignedMoney              `json:"paid"`
+	TaxWithheld  SignedMoney              `json:"taxWithheld"`
 }
 
 // GetID returns the value of ID.
@@ -30824,6 +31972,11 @@ func (s *LedgerEntry) GetKind() LedgerEntryKind {
 // GetReason returns the value of Reason.
 func (s *LedgerEntry) GetReason() string {
 	return s.Reason
+}
+
+// GetReasonCode returns the value of ReasonCode.
+func (s *LedgerEntry) GetReasonCode() OptLedgerEntryReasonCode {
+	return s.ReasonCode
 }
 
 // GetActorType returns the value of ActorType.
@@ -30889,6 +32042,11 @@ func (s *LedgerEntry) SetKind(val LedgerEntryKind) {
 // SetReason sets the value of Reason.
 func (s *LedgerEntry) SetReason(val string) {
 	s.Reason = val
+}
+
+// SetReasonCode sets the value of ReasonCode.
+func (s *LedgerEntry) SetReasonCode(val OptLedgerEntryReasonCode) {
+	s.ReasonCode = val
 }
 
 // SetActorType sets the value of ActorType.
@@ -31004,6 +32162,91 @@ func (s *LedgerEntryKind) UnmarshalText(data []byte) error {
 		return nil
 	case LedgerEntryKindPayout:
 		*s = LedgerEntryKindPayout
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Vì sao trừ hoa hồng, chỉ có ở reversal, clawback. Không có khi hoa hồng đã được
+// tính lại sau bút toán này nên không còn biết chắc lý do (CTV-9).
+type LedgerEntryReasonCode string
+
+const (
+	LedgerEntryReasonCodeOrderCancelled         LedgerEntryReasonCode = "order_cancelled"
+	LedgerEntryReasonCodeReturnedBeforeDelivery LedgerEntryReasonCode = "returned_before_delivery"
+	LedgerEntryReasonCodeFullyReturned          LedgerEntryReasonCode = "fully_returned"
+	LedgerEntryReasonCodePartiallyReturned      LedgerEntryReasonCode = "partially_returned"
+	LedgerEntryReasonCodeDeliveryReversed       LedgerEntryReasonCode = "delivery_reversed"
+	LedgerEntryReasonCodeAttributionRejected    LedgerEntryReasonCode = "attribution_rejected"
+	LedgerEntryReasonCodeAttributionChanged     LedgerEntryReasonCode = "attribution_changed"
+	LedgerEntryReasonCodeLineRemoved            LedgerEntryReasonCode = "line_removed"
+)
+
+// AllValues returns all LedgerEntryReasonCode values.
+func (LedgerEntryReasonCode) AllValues() []LedgerEntryReasonCode {
+	return []LedgerEntryReasonCode{
+		LedgerEntryReasonCodeOrderCancelled,
+		LedgerEntryReasonCodeReturnedBeforeDelivery,
+		LedgerEntryReasonCodeFullyReturned,
+		LedgerEntryReasonCodePartiallyReturned,
+		LedgerEntryReasonCodeDeliveryReversed,
+		LedgerEntryReasonCodeAttributionRejected,
+		LedgerEntryReasonCodeAttributionChanged,
+		LedgerEntryReasonCodeLineRemoved,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LedgerEntryReasonCode) MarshalText() ([]byte, error) {
+	switch s {
+	case LedgerEntryReasonCodeOrderCancelled:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeReturnedBeforeDelivery:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeFullyReturned:
+		return []byte(s), nil
+	case LedgerEntryReasonCodePartiallyReturned:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeDeliveryReversed:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeAttributionRejected:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeAttributionChanged:
+		return []byte(s), nil
+	case LedgerEntryReasonCodeLineRemoved:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LedgerEntryReasonCode) UnmarshalText(data []byte) error {
+	switch LedgerEntryReasonCode(data) {
+	case LedgerEntryReasonCodeOrderCancelled:
+		*s = LedgerEntryReasonCodeOrderCancelled
+		return nil
+	case LedgerEntryReasonCodeReturnedBeforeDelivery:
+		*s = LedgerEntryReasonCodeReturnedBeforeDelivery
+		return nil
+	case LedgerEntryReasonCodeFullyReturned:
+		*s = LedgerEntryReasonCodeFullyReturned
+		return nil
+	case LedgerEntryReasonCodePartiallyReturned:
+		*s = LedgerEntryReasonCodePartiallyReturned
+		return nil
+	case LedgerEntryReasonCodeDeliveryReversed:
+		*s = LedgerEntryReasonCodeDeliveryReversed
+		return nil
+	case LedgerEntryReasonCodeAttributionRejected:
+		*s = LedgerEntryReasonCodeAttributionRejected
+		return nil
+	case LedgerEntryReasonCodeAttributionChanged:
+		*s = LedgerEntryReasonCodeAttributionChanged
+		return nil
+	case LedgerEntryReasonCodeLineRemoved:
+		*s = LedgerEntryReasonCodeLineRemoved
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -36047,6 +37290,98 @@ func (o OptAddressPatch) Or(d AddressPatch) AddressPatch {
 	return d
 }
 
+// NewOptAffiliateChangeRequestKind returns new OptAffiliateChangeRequestKind with value set to v.
+func NewOptAffiliateChangeRequestKind(v AffiliateChangeRequestKind) OptAffiliateChangeRequestKind {
+	return OptAffiliateChangeRequestKind{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAffiliateChangeRequestKind is optional AffiliateChangeRequestKind.
+type OptAffiliateChangeRequestKind struct {
+	Value AffiliateChangeRequestKind
+	Set   bool
+}
+
+// IsSet returns true if OptAffiliateChangeRequestKind was set.
+func (o OptAffiliateChangeRequestKind) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAffiliateChangeRequestKind) Reset() {
+	var v AffiliateChangeRequestKind
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAffiliateChangeRequestKind) SetTo(v AffiliateChangeRequestKind) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAffiliateChangeRequestKind) Get() (v AffiliateChangeRequestKind, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAffiliateChangeRequestKind) Or(d AffiliateChangeRequestKind) AffiliateChangeRequestKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptAffiliateChangeRequestStatus returns new OptAffiliateChangeRequestStatus with value set to v.
+func NewOptAffiliateChangeRequestStatus(v AffiliateChangeRequestStatus) OptAffiliateChangeRequestStatus {
+	return OptAffiliateChangeRequestStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptAffiliateChangeRequestStatus is optional AffiliateChangeRequestStatus.
+type OptAffiliateChangeRequestStatus struct {
+	Value AffiliateChangeRequestStatus
+	Set   bool
+}
+
+// IsSet returns true if OptAffiliateChangeRequestStatus was set.
+func (o OptAffiliateChangeRequestStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptAffiliateChangeRequestStatus) Reset() {
+	var v AffiliateChangeRequestStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptAffiliateChangeRequestStatus) SetTo(v AffiliateChangeRequestStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptAffiliateChangeRequestStatus) Get() (v AffiliateChangeRequestStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptAffiliateChangeRequestStatus) Or(d AffiliateChangeRequestStatus) AffiliateChangeRequestStatus {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptAffiliateFunnel returns new OptAffiliateFunnel with value set to v.
 func NewOptAffiliateFunnel(v AffiliateFunnel) OptAffiliateFunnel {
 	return OptAffiliateFunnel{
@@ -38761,6 +40096,52 @@ func (o OptErrorField) Or(d ErrorField) ErrorField {
 	return d
 }
 
+// NewOptErrorWebsiteField returns new OptErrorWebsiteField with value set to v.
+func NewOptErrorWebsiteField(v ErrorWebsiteField) OptErrorWebsiteField {
+	return OptErrorWebsiteField{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptErrorWebsiteField is optional ErrorWebsiteField.
+type OptErrorWebsiteField struct {
+	Value ErrorWebsiteField
+	Set   bool
+}
+
+// IsSet returns true if OptErrorWebsiteField was set.
+func (o OptErrorWebsiteField) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptErrorWebsiteField) Reset() {
+	var v ErrorWebsiteField
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptErrorWebsiteField) SetTo(v ErrorWebsiteField) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptErrorWebsiteField) Get() (v ErrorWebsiteField, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptErrorWebsiteField) Or(d ErrorWebsiteField) ErrorWebsiteField {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptFeedbackState returns new OptFeedbackState with value set to v.
 func NewOptFeedbackState(v FeedbackState) OptFeedbackState {
 	return OptFeedbackState{
@@ -39491,6 +40872,52 @@ func (o OptLaunchStepResult) Get() (v LaunchStepResult, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptLaunchStepResult) Or(d LaunchStepResult) LaunchStepResult {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLedgerEntryReasonCode returns new OptLedgerEntryReasonCode with value set to v.
+func NewOptLedgerEntryReasonCode(v LedgerEntryReasonCode) OptLedgerEntryReasonCode {
+	return OptLedgerEntryReasonCode{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLedgerEntryReasonCode is optional LedgerEntryReasonCode.
+type OptLedgerEntryReasonCode struct {
+	Value LedgerEntryReasonCode
+	Set   bool
+}
+
+// IsSet returns true if OptLedgerEntryReasonCode was set.
+func (o OptLedgerEntryReasonCode) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLedgerEntryReasonCode) Reset() {
+	var v LedgerEntryReasonCode
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLedgerEntryReasonCode) SetTo(v LedgerEntryReasonCode) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLedgerEntryReasonCode) Get() (v LedgerEntryReasonCode, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLedgerEntryReasonCode) Or(d LedgerEntryReasonCode) LedgerEntryReasonCode {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -42291,6 +43718,52 @@ func (o OptOrderShipmentSummary) Get() (v OrderShipmentSummary, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptOrderShipmentSummary) Or(d OrderShipmentSummary) OrderShipmentSummary {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptOrderShippingDraft returns new OptOrderShippingDraft with value set to v.
+func NewOptOrderShippingDraft(v OrderShippingDraft) OptOrderShippingDraft {
+	return OptOrderShippingDraft{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOrderShippingDraft is optional OrderShippingDraft.
+type OptOrderShippingDraft struct {
+	Value OrderShippingDraft
+	Set   bool
+}
+
+// IsSet returns true if OptOrderShippingDraft was set.
+func (o OptOrderShippingDraft) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOrderShippingDraft) Reset() {
+	var v OrderShippingDraft
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOrderShippingDraft) SetTo(v OrderShippingDraft) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOrderShippingDraft) Get() (v OrderShippingDraft, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOrderShippingDraft) Or(d OrderShippingDraft) OrderShippingDraft {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -45550,6 +47023,9 @@ type Order struct {
 	Customer        OptOrderCustomer `json:"customer"`
 	ShipAddress     OptAddress       `json:"shipAddress"`
 	AddressComplete OptBool          `json:"addressComplete"`
+	// Lựa chọn gửi hãng đã nhập ở đơn; chỉ getOrder trả, vắng là chưa nhập (Đơn
+	// hàng PR 11).
+	ShippingDraft OptOrderShippingDraft `json:"shippingDraft"`
 	// Địa chỉ mặc định của khách khi đơn chưa có địa chỉ và còn sửa được
 	// địa chỉ; chỉ getOrder trả, cho người có quyền customer.detail và order.update;
 	// không ghi vào đơn (Đơn hàng PR 8).
@@ -45705,6 +47181,11 @@ func (s *Order) GetShipAddress() OptAddress {
 // GetAddressComplete returns the value of AddressComplete.
 func (s *Order) GetAddressComplete() OptBool {
 	return s.AddressComplete
+}
+
+// GetShippingDraft returns the value of ShippingDraft.
+func (s *Order) GetShippingDraft() OptOrderShippingDraft {
+	return s.ShippingDraft
 }
 
 // GetSuggestedAddress returns the value of SuggestedAddress.
@@ -45975,6 +47456,11 @@ func (s *Order) SetShipAddress(val OptAddress) {
 // SetAddressComplete sets the value of AddressComplete.
 func (s *Order) SetAddressComplete(val OptBool) {
 	s.AddressComplete = val
+}
+
+// SetShippingDraft sets the value of ShippingDraft.
+func (s *Order) SetShippingDraft(val OptOrderShippingDraft) {
+	s.ShippingDraft = val
 }
 
 // SetSuggestedAddress sets the value of SuggestedAddress.
@@ -49740,12 +51226,117 @@ func (s *OrderShipmentSummary) SetNeedsReview(val OptBool) {
 	s.NeedsReview = val
 }
 
+// Lựa chọn gửi hãng đã nhập ở đơn; trường vắng là chưa nhập (dùng mặc
+// định). Gửi lên là thay cả bộ.
+// Ref: #/components/schemas/OrderShippingDraft
+type OrderShippingDraft struct {
+	CarrierAccountId OptUUID   `json:"carrierAccountId"`
+	Service          OptString `json:"service"`
+	WeightGrams      OptInt32  `json:"weightGrams"`
+	LengthCm         OptInt32  `json:"lengthCm"`
+	WidthCm          OptInt32  `json:"widthCm"`
+	HeightCm         OptInt32  `json:"heightCm"`
+	DeclaredValue    OptMoney  `json:"declaredValue"`
+	FeeOnRefuse      OptMoney  `json:"feeOnRefuse"`
+	PartialDelivery  bool      `json:"partialDelivery"`
+}
+
+// GetCarrierAccountId returns the value of CarrierAccountId.
+func (s *OrderShippingDraft) GetCarrierAccountId() OptUUID {
+	return s.CarrierAccountId
+}
+
+// GetService returns the value of Service.
+func (s *OrderShippingDraft) GetService() OptString {
+	return s.Service
+}
+
+// GetWeightGrams returns the value of WeightGrams.
+func (s *OrderShippingDraft) GetWeightGrams() OptInt32 {
+	return s.WeightGrams
+}
+
+// GetLengthCm returns the value of LengthCm.
+func (s *OrderShippingDraft) GetLengthCm() OptInt32 {
+	return s.LengthCm
+}
+
+// GetWidthCm returns the value of WidthCm.
+func (s *OrderShippingDraft) GetWidthCm() OptInt32 {
+	return s.WidthCm
+}
+
+// GetHeightCm returns the value of HeightCm.
+func (s *OrderShippingDraft) GetHeightCm() OptInt32 {
+	return s.HeightCm
+}
+
+// GetDeclaredValue returns the value of DeclaredValue.
+func (s *OrderShippingDraft) GetDeclaredValue() OptMoney {
+	return s.DeclaredValue
+}
+
+// GetFeeOnRefuse returns the value of FeeOnRefuse.
+func (s *OrderShippingDraft) GetFeeOnRefuse() OptMoney {
+	return s.FeeOnRefuse
+}
+
+// GetPartialDelivery returns the value of PartialDelivery.
+func (s *OrderShippingDraft) GetPartialDelivery() bool {
+	return s.PartialDelivery
+}
+
+// SetCarrierAccountId sets the value of CarrierAccountId.
+func (s *OrderShippingDraft) SetCarrierAccountId(val OptUUID) {
+	s.CarrierAccountId = val
+}
+
+// SetService sets the value of Service.
+func (s *OrderShippingDraft) SetService(val OptString) {
+	s.Service = val
+}
+
+// SetWeightGrams sets the value of WeightGrams.
+func (s *OrderShippingDraft) SetWeightGrams(val OptInt32) {
+	s.WeightGrams = val
+}
+
+// SetLengthCm sets the value of LengthCm.
+func (s *OrderShippingDraft) SetLengthCm(val OptInt32) {
+	s.LengthCm = val
+}
+
+// SetWidthCm sets the value of WidthCm.
+func (s *OrderShippingDraft) SetWidthCm(val OptInt32) {
+	s.WidthCm = val
+}
+
+// SetHeightCm sets the value of HeightCm.
+func (s *OrderShippingDraft) SetHeightCm(val OptInt32) {
+	s.HeightCm = val
+}
+
+// SetDeclaredValue sets the value of DeclaredValue.
+func (s *OrderShippingDraft) SetDeclaredValue(val OptMoney) {
+	s.DeclaredValue = val
+}
+
+// SetFeeOnRefuse sets the value of FeeOnRefuse.
+func (s *OrderShippingDraft) SetFeeOnRefuse(val OptMoney) {
+	s.FeeOnRefuse = val
+}
+
+// SetPartialDelivery sets the value of PartialDelivery.
+func (s *OrderShippingDraft) SetPartialDelivery(val bool) {
+	s.PartialDelivery = val
+}
+
 // Ref: #/components/schemas/OrderSourceFunnel
 type OrderSourceFunnel struct {
 	From time.Time `json:"from"`
 	To   time.Time `json:"to"`
-	// Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng
-	// cuối.
+	// Mỗi kênh có đơn hay có phiếu khách trả một dòng, ngay sau là các nguồn của
+	// kênh theo tên, none đứng cuối.
 	Rows  []OrderSourceFunnelRow `json:"rows"`
 	Total OrderSourceFunnelRow   `json:"total"`
 }
@@ -49793,7 +51384,8 @@ func (s *OrderSourceFunnel) SetTotal(val OrderSourceFunnelRow) {
 func (*OrderSourceFunnel) getOrderSourceFunnelRes() {}
 
 // Created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created
-// − lost; delivered: cột Thành công.
+// − lost; delivered: cột Thành công. Các ô chưa trừ hàng khách trả; cột Doanh thu
+// như Nhanh là created, net trừ createdReturns, delivered trừ deliveredReturns.
 // Ref: #/components/schemas/OrderSourceFunnelRow
 type OrderSourceFunnelRow struct {
 	// Facebook, web, manual, unknown; rỗng ở dòng Tổng.
@@ -49805,6 +51397,12 @@ type OrderSourceFunnelRow struct {
 	Lost      OrderStatusCell `json:"lost"`
 	Net       OrderStatusCell `json:"net"`
 	Delivered OrderStatusCell `json:"delivered"`
+	// Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc:
+	// phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over
+	// luôn 0.
+	CreatedReturns Money `json:"createdReturns"`
+	// Phần của createdReturns mà kho đã nhận.
+	DeliveredReturns Money `json:"deliveredReturns"`
 }
 
 // GetChannel returns the value of Channel.
@@ -49842,6 +51440,16 @@ func (s *OrderSourceFunnelRow) GetDelivered() OrderStatusCell {
 	return s.Delivered
 }
 
+// GetCreatedReturns returns the value of CreatedReturns.
+func (s *OrderSourceFunnelRow) GetCreatedReturns() Money {
+	return s.CreatedReturns
+}
+
+// GetDeliveredReturns returns the value of DeliveredReturns.
+func (s *OrderSourceFunnelRow) GetDeliveredReturns() Money {
+	return s.DeliveredReturns
+}
+
 // SetChannel sets the value of Channel.
 func (s *OrderSourceFunnelRow) SetChannel(val string) {
 	s.Channel = val
@@ -49875,6 +51483,16 @@ func (s *OrderSourceFunnelRow) SetNet(val OrderStatusCell) {
 // SetDelivered sets the value of Delivered.
 func (s *OrderSourceFunnelRow) SetDelivered(val OrderStatusCell) {
 	s.Delivered = val
+}
+
+// SetCreatedReturns sets the value of CreatedReturns.
+func (s *OrderSourceFunnelRow) SetCreatedReturns(val Money) {
+	s.CreatedReturns = val
+}
+
+// SetDeliveredReturns sets the value of DeliveredReturns.
+func (s *OrderSourceFunnelRow) SetDeliveredReturns(val Money) {
+	s.DeliveredReturns = val
 }
 
 // Ref: #/components/schemas/OrderStatus
@@ -51167,6 +52785,15 @@ type Payout struct {
 	FailedReason   string       `json:"failedReason"`
 	Version        int64        `json:"version"`
 	BankName       OptString    `json:"bankName"`
+	// Số đơn có dòng sổ trong khoản.
+	OrderCount int32 `json:"orderCount"`
+	// Số người nhận của các đơn đó; trùng SĐT hoặc trùng địa chỉ là một
+	// người.
+	RecipientCount int32 `json:"recipientCount"`
+	// Số đơn do nhân viên gắn CTV.
+	StaffAssignedCount int32 `json:"staffAssignedCount"`
+	// Số đơn có người bấm cho tính hay duyệt gắn CTV.
+	ReleasedCount int32 `json:"releasedCount"`
 	// 4 số cuối tài khoản nhận (chỉ có ở chi tiết kỳ).
 	AccountLast4  OptString `json:"accountLast4"`
 	AccountHolder OptString `json:"accountHolder"`
@@ -51260,6 +52887,26 @@ func (s *Payout) GetVersion() int64 {
 // GetBankName returns the value of BankName.
 func (s *Payout) GetBankName() OptString {
 	return s.BankName
+}
+
+// GetOrderCount returns the value of OrderCount.
+func (s *Payout) GetOrderCount() int32 {
+	return s.OrderCount
+}
+
+// GetRecipientCount returns the value of RecipientCount.
+func (s *Payout) GetRecipientCount() int32 {
+	return s.RecipientCount
+}
+
+// GetStaffAssignedCount returns the value of StaffAssignedCount.
+func (s *Payout) GetStaffAssignedCount() int32 {
+	return s.StaffAssignedCount
+}
+
+// GetReleasedCount returns the value of ReleasedCount.
+func (s *Payout) GetReleasedCount() int32 {
+	return s.ReleasedCount
 }
 
 // GetAccountLast4 returns the value of AccountLast4.
@@ -51360,6 +53007,26 @@ func (s *Payout) SetVersion(val int64) {
 // SetBankName sets the value of BankName.
 func (s *Payout) SetBankName(val OptString) {
 	s.BankName = val
+}
+
+// SetOrderCount sets the value of OrderCount.
+func (s *Payout) SetOrderCount(val int32) {
+	s.OrderCount = val
+}
+
+// SetRecipientCount sets the value of RecipientCount.
+func (s *Payout) SetRecipientCount(val int32) {
+	s.RecipientCount = val
+}
+
+// SetStaffAssignedCount sets the value of StaffAssignedCount.
+func (s *Payout) SetStaffAssignedCount(val int32) {
+	s.StaffAssignedCount = val
+}
+
+// SetReleasedCount sets the value of ReleasedCount.
+func (s *Payout) SetReleasedCount(val int32) {
+	s.ReleasedCount = val
 }
 
 // SetAccountLast4 sets the value of AccountLast4.
@@ -56237,6 +57904,7 @@ const (
 	RefundObligationSourceCustomerReturn  RefundObligationSource = "customer_return"
 	RefundObligationSourceExchange        RefundObligationSource = "exchange"
 	RefundObligationSourcePartialDelivery RefundObligationSource = "partial_delivery"
+	RefundObligationSourceOrderExcess     RefundObligationSource = "order_excess"
 )
 
 // AllValues returns all RefundObligationSource values.
@@ -56246,6 +57914,7 @@ func (RefundObligationSource) AllValues() []RefundObligationSource {
 		RefundObligationSourceCustomerReturn,
 		RefundObligationSourceExchange,
 		RefundObligationSourcePartialDelivery,
+		RefundObligationSourceOrderExcess,
 	}
 }
 
@@ -56259,6 +57928,8 @@ func (s RefundObligationSource) MarshalText() ([]byte, error) {
 	case RefundObligationSourceExchange:
 		return []byte(s), nil
 	case RefundObligationSourcePartialDelivery:
+		return []byte(s), nil
+	case RefundObligationSourceOrderExcess:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -56279,6 +57950,9 @@ func (s *RefundObligationSource) UnmarshalText(data []byte) error {
 		return nil
 	case RefundObligationSourcePartialDelivery:
 		*s = RefundObligationSourcePartialDelivery
+		return nil
+	case RefundObligationSourceOrderExcess:
+		*s = RefundObligationSourceOrderExcess
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -62568,8 +64242,8 @@ func (s *SalesRevenueReportStatus) UnmarshalText(data []byte) error {
 type SalesRevenueRow struct {
 	// YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng.
 	Key string `json:"key"`
-	// Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn
-	// hủy, đang hoàn, đã hoàn; trừ hàng khách trả.
+	// Đơn đặt: tiền hàng sau giảm giá của đơn tạo trong kỳ, không tính đơn thất
+	// bại, hủy, đang hoàn, đã hoàn; trừ hàng trả theo ngày tạo phiếu.
 	Placed SignedMoney `json:"placed"`
 	// Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả.
 	Delivered SignedMoney `json:"delivered"`
@@ -64501,6 +66175,33 @@ func (s *SetWebIntakeRequest) SetVersion(val int32) {
 	s.Version = val
 }
 
+// Ref: #/components/schemas/SharedBankAffiliate
+type SharedBankAffiliate struct {
+	AffiliateId uuid.UUID `json:"affiliateId"`
+	// Không có khi CTV chưa được cấp mã.
+	AffiliateCode OptString `json:"affiliateCode"`
+}
+
+// GetAffiliateId returns the value of AffiliateId.
+func (s *SharedBankAffiliate) GetAffiliateId() uuid.UUID {
+	return s.AffiliateId
+}
+
+// GetAffiliateCode returns the value of AffiliateCode.
+func (s *SharedBankAffiliate) GetAffiliateCode() OptString {
+	return s.AffiliateCode
+}
+
+// SetAffiliateId sets the value of AffiliateId.
+func (s *SharedBankAffiliate) SetAffiliateId(val uuid.UUID) {
+	s.AffiliateId = val
+}
+
+// SetAffiliateCode sets the value of AffiliateCode.
+func (s *SharedBankAffiliate) SetAffiliateCode(val OptString) {
+	s.AffiliateCode = val
+}
+
 // Tài khoản hãng dùng được để gửi một đơn (chỉ phần người gửi cần chọn;
 // không khóa, không cấu hình).
 // Ref: #/components/schemas/ShipAccount
@@ -64747,14 +66448,20 @@ type Shipment struct {
 	CarrierKey       string    `json:"carrierKey"`
 	CarrierAccountId uuid.UUID `json:"carrierAccountId"`
 	// Mã của hãng; chưa có khi vận đơn còn creating.
-	TrackingCode OptString             `json:"trackingCode"`
-	Status       ShipmentStatus        `json:"status"`
-	CodAmount    Money                 `json:"codAmount"`
-	Fee          OptMoney              `json:"fee"`
-	CreatedAt    time.Time             `json:"createdAt"`
-	AccountName  OptString             `json:"accountName"`
-	Mode         OptCarrierAccountMode `json:"mode"`
-	Service      OptString             `json:"service"`
+	TrackingCode OptString `json:"trackingCode"`
+	// Mã chia in ô lớn của phiếu gửi; vắng khi hãng chưa cho.
+	SortCode OptString `json:"sortCode"`
+	// Mã khu vực, ô cạnh mã chia; vắng khi hãng chưa cho.
+	ZoneCode OptString `json:"zoneCode"`
+	// Mã chia khi hoàn hàng, ô dưới mã QR; vắng khi hãng chưa cho.
+	ReturnSortCode OptString             `json:"returnSortCode"`
+	Status         ShipmentStatus        `json:"status"`
+	CodAmount      Money                 `json:"codAmount"`
+	Fee            OptMoney              `json:"fee"`
+	CreatedAt      time.Time             `json:"createdAt"`
+	AccountName    OptString             `json:"accountName"`
+	Mode           OptCarrierAccountMode `json:"mode"`
+	Service        OptString             `json:"service"`
 	// Nhãn hiển thị của trạng thái (orderview).
 	Label OptString `json:"label"`
 	// Trạng thái phụ của hãng (mã, không dữ liệu cá nhân).
@@ -64762,7 +66469,10 @@ type Shipment struct {
 	// Kết quả lệnh tạo ở hãng (Q-5); unknown là "không rõ hãng đã tạo chưa".
 	CreateState OptShipmentCreateState `json:"createState"`
 	// Lý do hủy: order_cancel, replace, create_rejected, carrier_cancelled, manual, staff_after_unknown.
-	CancelKind         OptString         `json:"cancelKind"`
+	CancelKind OptString `json:"cancelKind"`
+	// Vì sao không tạo được vận đơn: "<mã>: <thông điệp đã che>" (hãng từ chối,
+	// hay tài khoản hãng không dùng được). Chỉ có khi cancelKind là create_rejected.
+	CreateError        OptString         `json:"createError"`
 	CodCollectedAmount OptMoney          `json:"codCollectedAmount"`
 	FeeActual          OptMoney          `json:"feeActual"`
 	WeightGrams        OptInt32          `json:"weightGrams"`
@@ -64838,6 +66548,21 @@ func (s *Shipment) GetTrackingCode() OptString {
 	return s.TrackingCode
 }
 
+// GetSortCode returns the value of SortCode.
+func (s *Shipment) GetSortCode() OptString {
+	return s.SortCode
+}
+
+// GetZoneCode returns the value of ZoneCode.
+func (s *Shipment) GetZoneCode() OptString {
+	return s.ZoneCode
+}
+
+// GetReturnSortCode returns the value of ReturnSortCode.
+func (s *Shipment) GetReturnSortCode() OptString {
+	return s.ReturnSortCode
+}
+
 // GetStatus returns the value of Status.
 func (s *Shipment) GetStatus() ShipmentStatus {
 	return s.Status
@@ -64891,6 +66616,11 @@ func (s *Shipment) GetCreateState() OptShipmentCreateState {
 // GetCancelKind returns the value of CancelKind.
 func (s *Shipment) GetCancelKind() OptString {
 	return s.CancelKind
+}
+
+// GetCreateError returns the value of CreateError.
+func (s *Shipment) GetCreateError() OptString {
+	return s.CreateError
 }
 
 // GetCodCollectedAmount returns the value of CodCollectedAmount.
@@ -65048,6 +66778,21 @@ func (s *Shipment) SetTrackingCode(val OptString) {
 	s.TrackingCode = val
 }
 
+// SetSortCode sets the value of SortCode.
+func (s *Shipment) SetSortCode(val OptString) {
+	s.SortCode = val
+}
+
+// SetZoneCode sets the value of ZoneCode.
+func (s *Shipment) SetZoneCode(val OptString) {
+	s.ZoneCode = val
+}
+
+// SetReturnSortCode sets the value of ReturnSortCode.
+func (s *Shipment) SetReturnSortCode(val OptString) {
+	s.ReturnSortCode = val
+}
+
 // SetStatus sets the value of Status.
 func (s *Shipment) SetStatus(val ShipmentStatus) {
 	s.Status = val
@@ -65101,6 +66846,11 @@ func (s *Shipment) SetCreateState(val OptShipmentCreateState) {
 // SetCancelKind sets the value of CancelKind.
 func (s *Shipment) SetCancelKind(val OptString) {
 	s.CancelKind = val
+}
+
+// SetCreateError sets the value of CreateError.
+func (s *Shipment) SetCreateError(val OptString) {
+	s.CreateError = val
 }
 
 // SetCodCollectedAmount sets the value of CodCollectedAmount.
@@ -66488,7 +68238,8 @@ func (s *ShippingQuoteList) SetItems(val []ShippingQuote) {
 	s.Items = val
 }
 
-func (*ShippingQuoteList) listShippingQuotesRes() {}
+func (*ShippingQuoteList) listShippingQuotesRes()         {}
+func (*ShippingQuoteList) requestDraftShippingQuotesRes() {}
 
 // Ref: #/components/schemas/ShippingQuoteRequestAccepted
 type ShippingQuoteRequestAccepted struct {
@@ -66632,7 +68383,10 @@ type ShopProfile struct {
 	Phone    string                 `json:"phone"`
 	Address  string                 `json:"address"`
 	Business OptShopBusinessProfile `json:"business"`
-	Version  int64                  `json:"version"`
+	// Kho đã có địa chỉ lấy hàng, kho đang dùng đứng trước. Phiếu lấy SĐT, địa
+	// chỉ ở đây khi phone, address của shop để trống.
+	Senders []ShopSender `json:"senders"`
+	Version int64        `json:"version"`
 }
 
 // GetName returns the value of Name.
@@ -66653,6 +68407,11 @@ func (s *ShopProfile) GetAddress() string {
 // GetBusiness returns the value of Business.
 func (s *ShopProfile) GetBusiness() OptShopBusinessProfile {
 	return s.Business
+}
+
+// GetSenders returns the value of Senders.
+func (s *ShopProfile) GetSenders() []ShopSender {
+	return s.Senders
 }
 
 // GetVersion returns the value of Version.
@@ -66680,6 +68439,11 @@ func (s *ShopProfile) SetBusiness(val OptShopBusinessProfile) {
 	s.Business = val
 }
 
+// SetSenders sets the value of Senders.
+func (s *ShopProfile) SetSenders(val []ShopSender) {
+	s.Senders = val
+}
+
 // SetVersion sets the value of Version.
 func (s *ShopProfile) SetVersion(val int64) {
 	s.Version = val
@@ -66687,6 +68451,44 @@ func (s *ShopProfile) SetVersion(val int64) {
 
 func (*ShopProfile) getShopProfileRes() {}
 func (*ShopProfile) putShopProfileRes() {}
+
+// SĐT, địa chỉ lấy hàng của một kho, viết đủ để in lên phiếu.
+// Ref: #/components/schemas/ShopSender
+type ShopSender struct {
+	WarehouseId uuid.UUID `json:"warehouseId"`
+	Phone       string    `json:"phone"`
+	Address     string    `json:"address"`
+}
+
+// GetWarehouseId returns the value of WarehouseId.
+func (s *ShopSender) GetWarehouseId() uuid.UUID {
+	return s.WarehouseId
+}
+
+// GetPhone returns the value of Phone.
+func (s *ShopSender) GetPhone() string {
+	return s.Phone
+}
+
+// GetAddress returns the value of Address.
+func (s *ShopSender) GetAddress() string {
+	return s.Address
+}
+
+// SetWarehouseId sets the value of WarehouseId.
+func (s *ShopSender) SetWarehouseId(val uuid.UUID) {
+	s.WarehouseId = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *ShopSender) SetPhone(val string) {
+	s.Phone = val
+}
+
+// SetAddress sets the value of Address.
+func (s *ShopSender) SetAddress(val string) {
+	s.Address = val
+}
 
 type SignedMoney int64
 
@@ -67191,6 +68993,9 @@ type StaffPayoutProfile struct {
 	// Nhân viên đã duyệt hồ sơ; không có khi chưa duyệt.
 	VerifiedBy     OptUUID   `json:"verifiedBy"`
 	VerifiedByName OptString `json:"verifiedByName"`
+	// CTV khác đang dùng cùng ngân hàng và số tài khoản, để nhân viên xem lại; không
+	// chặn duyệt. Không có khi không trùng (CTV-9).
+	SharedBank []SharedBankAffiliate `json:"sharedBank"`
 }
 
 // GetExists returns the value of Exists.
@@ -67273,6 +69078,11 @@ func (s *StaffPayoutProfile) GetVerifiedByName() OptString {
 	return s.VerifiedByName
 }
 
+// GetSharedBank returns the value of SharedBank.
+func (s *StaffPayoutProfile) GetSharedBank() []SharedBankAffiliate {
+	return s.SharedBank
+}
+
 // SetExists sets the value of Exists.
 func (s *StaffPayoutProfile) SetExists(val bool) {
 	s.Exists = val
@@ -67351,6 +69161,11 @@ func (s *StaffPayoutProfile) SetVerifiedBy(val OptUUID) {
 // SetVerifiedByName sets the value of VerifiedByName.
 func (s *StaffPayoutProfile) SetVerifiedByName(val OptString) {
 	s.VerifiedByName = val
+}
+
+// SetSharedBank sets the value of SharedBank.
+func (s *StaffPayoutProfile) SetSharedBank(val []SharedBankAffiliate) {
+	s.SharedBank = val
 }
 
 func (*StaffPayoutProfile) verifyAffiliatePayoutProfileRes() {}
@@ -73040,10 +74855,11 @@ type UpdateOrderRequest struct {
 	Lines         []EditOrderLine `json:"lines"`
 	OrderDiscount OptMoney        `json:"orderDiscount"`
 	// Chuỗi rỗng = bỏ mã.
-	CouponCode  OptString           `json:"couponCode"`
-	ShippingFee OptMoney            `json:"shippingFee"`
-	ShipAddress OptShipAddressInput `json:"shipAddress"`
-	CarrierNote OptString           `json:"carrierNote"`
+	CouponCode    OptString             `json:"couponCode"`
+	ShippingFee   OptMoney              `json:"shippingFee"`
+	ShippingDraft OptOrderShippingDraft `json:"shippingDraft"`
+	ShipAddress   OptShipAddressInput   `json:"shipAddress"`
+	CarrierNote   OptString             `json:"carrierNote"`
 	// Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên.
 	CareBy          OptNilUUID `json:"careBy"`
 	TrafficSourceId OptUUID    `json:"trafficSourceId"`
@@ -73072,6 +74888,11 @@ func (s *UpdateOrderRequest) GetCouponCode() OptString {
 // GetShippingFee returns the value of ShippingFee.
 func (s *UpdateOrderRequest) GetShippingFee() OptMoney {
 	return s.ShippingFee
+}
+
+// GetShippingDraft returns the value of ShippingDraft.
+func (s *UpdateOrderRequest) GetShippingDraft() OptOrderShippingDraft {
+	return s.ShippingDraft
 }
 
 // GetShipAddress returns the value of ShipAddress.
@@ -73117,6 +74938,11 @@ func (s *UpdateOrderRequest) SetCouponCode(val OptString) {
 // SetShippingFee sets the value of ShippingFee.
 func (s *UpdateOrderRequest) SetShippingFee(val OptMoney) {
 	s.ShippingFee = val
+}
+
+// SetShippingDraft sets the value of ShippingDraft.
+func (s *UpdateOrderRequest) SetShippingDraft(val OptOrderShippingDraft) {
+	s.ShippingDraft = val
 }
 
 // SetShipAddress sets the value of ShipAddress.
@@ -75531,10 +77357,11 @@ type WebAffiliateOrder struct {
 	OrderCodeMasked string                 `json:"orderCodeMasked"`
 	CreatedAt       time.Time              `json:"createdAt"`
 	State           WebAffiliateOrderState `json:"state"`
-	Reason          string                 `json:"reason"`
-	EligibleAmount  Money                  `json:"eligibleAmount"`
-	Commission      Money                  `json:"commission"`
-	ApproveAfter    OptDateTime            `json:"approveAfter"`
+	// Rỗng khi held; luôn là not_counted khi không tính, không nói vì sao.
+	Reason         string      `json:"reason"`
+	EligibleAmount Money       `json:"eligibleAmount"`
+	Commission     Money       `json:"commission"`
+	ApproveAfter   OptDateTime `json:"approveAfter"`
 }
 
 // GetID returns the value of ID.
@@ -82640,6 +84467,211 @@ func (s *WebShippingQuoteRequest) SetCod(val int64) {
 	s.Cod = val
 }
 
+// Cài đặt của website mang khóa (WS-4); ô chưa nhập thì không có trong câu trả lời.
+// Ref: #/components/schemas/WebSiteInfo
+type WebSiteInfo struct {
+	Hotline      OptString `json:"hotline"`
+	Email        OptString `json:"email"`
+	SupportHours OptString `json:"supportHours"`
+	ZaloUrl      OptString `json:"zaloUrl"`
+	FacebookUrl  OptString `json:"facebookUrl"`
+	InstagramUrl OptString `json:"instagramUrl"`
+	TiktokUrl    OptString `json:"tiktokUrl"`
+	BusinessName OptString `json:"businessName"`
+	TaxCode      OptString `json:"taxCode"`
+	// Ngày cấp, dạng 2017-04-19.
+	RegisteredOn   OptString `json:"registeredOn"`
+	RegisteredAt   OptString `json:"registeredAt"`
+	Address        OptString `json:"address"`
+	Representative OptString `json:"representative"`
+	MoitUrl        OptString `json:"moitUrl"`
+	// Hộ kinh doanh; false là công ty.
+	Household bool `json:"household"`
+}
+
+// GetHotline returns the value of Hotline.
+func (s *WebSiteInfo) GetHotline() OptString {
+	return s.Hotline
+}
+
+// GetEmail returns the value of Email.
+func (s *WebSiteInfo) GetEmail() OptString {
+	return s.Email
+}
+
+// GetSupportHours returns the value of SupportHours.
+func (s *WebSiteInfo) GetSupportHours() OptString {
+	return s.SupportHours
+}
+
+// GetZaloUrl returns the value of ZaloUrl.
+func (s *WebSiteInfo) GetZaloUrl() OptString {
+	return s.ZaloUrl
+}
+
+// GetFacebookUrl returns the value of FacebookUrl.
+func (s *WebSiteInfo) GetFacebookUrl() OptString {
+	return s.FacebookUrl
+}
+
+// GetInstagramUrl returns the value of InstagramUrl.
+func (s *WebSiteInfo) GetInstagramUrl() OptString {
+	return s.InstagramUrl
+}
+
+// GetTiktokUrl returns the value of TiktokUrl.
+func (s *WebSiteInfo) GetTiktokUrl() OptString {
+	return s.TiktokUrl
+}
+
+// GetBusinessName returns the value of BusinessName.
+func (s *WebSiteInfo) GetBusinessName() OptString {
+	return s.BusinessName
+}
+
+// GetTaxCode returns the value of TaxCode.
+func (s *WebSiteInfo) GetTaxCode() OptString {
+	return s.TaxCode
+}
+
+// GetRegisteredOn returns the value of RegisteredOn.
+func (s *WebSiteInfo) GetRegisteredOn() OptString {
+	return s.RegisteredOn
+}
+
+// GetRegisteredAt returns the value of RegisteredAt.
+func (s *WebSiteInfo) GetRegisteredAt() OptString {
+	return s.RegisteredAt
+}
+
+// GetAddress returns the value of Address.
+func (s *WebSiteInfo) GetAddress() OptString {
+	return s.Address
+}
+
+// GetRepresentative returns the value of Representative.
+func (s *WebSiteInfo) GetRepresentative() OptString {
+	return s.Representative
+}
+
+// GetMoitUrl returns the value of MoitUrl.
+func (s *WebSiteInfo) GetMoitUrl() OptString {
+	return s.MoitUrl
+}
+
+// GetHousehold returns the value of Household.
+func (s *WebSiteInfo) GetHousehold() bool {
+	return s.Household
+}
+
+// SetHotline sets the value of Hotline.
+func (s *WebSiteInfo) SetHotline(val OptString) {
+	s.Hotline = val
+}
+
+// SetEmail sets the value of Email.
+func (s *WebSiteInfo) SetEmail(val OptString) {
+	s.Email = val
+}
+
+// SetSupportHours sets the value of SupportHours.
+func (s *WebSiteInfo) SetSupportHours(val OptString) {
+	s.SupportHours = val
+}
+
+// SetZaloUrl sets the value of ZaloUrl.
+func (s *WebSiteInfo) SetZaloUrl(val OptString) {
+	s.ZaloUrl = val
+}
+
+// SetFacebookUrl sets the value of FacebookUrl.
+func (s *WebSiteInfo) SetFacebookUrl(val OptString) {
+	s.FacebookUrl = val
+}
+
+// SetInstagramUrl sets the value of InstagramUrl.
+func (s *WebSiteInfo) SetInstagramUrl(val OptString) {
+	s.InstagramUrl = val
+}
+
+// SetTiktokUrl sets the value of TiktokUrl.
+func (s *WebSiteInfo) SetTiktokUrl(val OptString) {
+	s.TiktokUrl = val
+}
+
+// SetBusinessName sets the value of BusinessName.
+func (s *WebSiteInfo) SetBusinessName(val OptString) {
+	s.BusinessName = val
+}
+
+// SetTaxCode sets the value of TaxCode.
+func (s *WebSiteInfo) SetTaxCode(val OptString) {
+	s.TaxCode = val
+}
+
+// SetRegisteredOn sets the value of RegisteredOn.
+func (s *WebSiteInfo) SetRegisteredOn(val OptString) {
+	s.RegisteredOn = val
+}
+
+// SetRegisteredAt sets the value of RegisteredAt.
+func (s *WebSiteInfo) SetRegisteredAt(val OptString) {
+	s.RegisteredAt = val
+}
+
+// SetAddress sets the value of Address.
+func (s *WebSiteInfo) SetAddress(val OptString) {
+	s.Address = val
+}
+
+// SetRepresentative sets the value of Representative.
+func (s *WebSiteInfo) SetRepresentative(val OptString) {
+	s.Representative = val
+}
+
+// SetMoitUrl sets the value of MoitUrl.
+func (s *WebSiteInfo) SetMoitUrl(val OptString) {
+	s.MoitUrl = val
+}
+
+// SetHousehold sets the value of Household.
+func (s *WebSiteInfo) SetHousehold(val bool) {
+	s.Household = val
+}
+
+// WebSiteInfoHeaders wraps WebSiteInfo with response headers.
+type WebSiteInfoHeaders struct {
+	ETag     OptString
+	Response WebSiteInfo
+}
+
+// GetETag returns the value of ETag.
+func (s *WebSiteInfoHeaders) GetETag() OptString {
+	return s.ETag
+}
+
+// GetResponse returns the value of Response.
+func (s *WebSiteInfoHeaders) GetResponse() WebSiteInfo {
+	return s.Response
+}
+
+// SetETag sets the value of ETag.
+func (s *WebSiteInfoHeaders) SetETag(val OptString) {
+	s.ETag = val
+}
+
+// SetResponse sets the value of Response.
+func (s *WebSiteInfoHeaders) SetResponse(val WebSiteInfo) {
+	s.Response = val
+}
+
+func (*WebSiteInfoHeaders) webSiteRes() {}
+
+// WebSiteNotModified is response for WebSite operation.
+type WebSiteNotModified struct{}
+
+func (*WebSiteNotModified) webSiteRes() {}
+
 // Ref: #/components/schemas/WebSold30
 type WebSold30 struct {
 	Items []WebSoldItem `json:"items"`
@@ -82994,6 +85026,377 @@ func (s *WebWard) SetCode(val string) {
 func (s *WebWard) SetName(val string) {
 	s.Name = val
 }
+
+// Ref: #/components/schemas/Website
+type Website struct {
+	ID     uuid.UUID `json:"id"`
+	Code   string    `json:"code"`
+	Name   string    `json:"name"`
+	Domain string    `json:"domain"`
+	// Các khối màn Website mở cho website này.
+	Blocks    []WebsiteBlocksItem `json:"blocks"`
+	IsDefault bool                `json:"isDefault"`
+	// Đang tạm dừng nhận đơn từ website.
+	Paused bool `json:"paused"`
+	// Lần cuối website gọi CRM bằng khóa còn hiệu lực; trống là chưa gọi lần nào.
+	LastSeenAt OptDateTime `json:"lastSeenAt"`
+}
+
+// GetID returns the value of ID.
+func (s *Website) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCode returns the value of Code.
+func (s *Website) GetCode() string {
+	return s.Code
+}
+
+// GetName returns the value of Name.
+func (s *Website) GetName() string {
+	return s.Name
+}
+
+// GetDomain returns the value of Domain.
+func (s *Website) GetDomain() string {
+	return s.Domain
+}
+
+// GetBlocks returns the value of Blocks.
+func (s *Website) GetBlocks() []WebsiteBlocksItem {
+	return s.Blocks
+}
+
+// GetIsDefault returns the value of IsDefault.
+func (s *Website) GetIsDefault() bool {
+	return s.IsDefault
+}
+
+// GetPaused returns the value of Paused.
+func (s *Website) GetPaused() bool {
+	return s.Paused
+}
+
+// GetLastSeenAt returns the value of LastSeenAt.
+func (s *Website) GetLastSeenAt() OptDateTime {
+	return s.LastSeenAt
+}
+
+// SetID sets the value of ID.
+func (s *Website) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCode sets the value of Code.
+func (s *Website) SetCode(val string) {
+	s.Code = val
+}
+
+// SetName sets the value of Name.
+func (s *Website) SetName(val string) {
+	s.Name = val
+}
+
+// SetDomain sets the value of Domain.
+func (s *Website) SetDomain(val string) {
+	s.Domain = val
+}
+
+// SetBlocks sets the value of Blocks.
+func (s *Website) SetBlocks(val []WebsiteBlocksItem) {
+	s.Blocks = val
+}
+
+// SetIsDefault sets the value of IsDefault.
+func (s *Website) SetIsDefault(val bool) {
+	s.IsDefault = val
+}
+
+// SetPaused sets the value of Paused.
+func (s *Website) SetPaused(val bool) {
+	s.Paused = val
+}
+
+// SetLastSeenAt sets the value of LastSeenAt.
+func (s *Website) SetLastSeenAt(val OptDateTime) {
+	s.LastSeenAt = val
+}
+
+func (*Website) getWebsiteRes() {}
+
+type WebsiteBlocksItem string
+
+const (
+	WebsiteBlocksItemBanners  WebsiteBlocksItem = "banners"
+	WebsiteBlocksItemLooks    WebsiteBlocksItem = "looks"
+	WebsiteBlocksItemCarriers WebsiteBlocksItem = "carriers"
+	WebsiteBlocksItemIntake   WebsiteBlocksItem = "intake"
+	WebsiteBlocksItemSettings WebsiteBlocksItem = "settings"
+	WebsiteBlocksItemKeys     WebsiteBlocksItem = "keys"
+)
+
+// AllValues returns all WebsiteBlocksItem values.
+func (WebsiteBlocksItem) AllValues() []WebsiteBlocksItem {
+	return []WebsiteBlocksItem{
+		WebsiteBlocksItemBanners,
+		WebsiteBlocksItemLooks,
+		WebsiteBlocksItemCarriers,
+		WebsiteBlocksItemIntake,
+		WebsiteBlocksItemSettings,
+		WebsiteBlocksItemKeys,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebsiteBlocksItem) MarshalText() ([]byte, error) {
+	switch s {
+	case WebsiteBlocksItemBanners:
+		return []byte(s), nil
+	case WebsiteBlocksItemLooks:
+		return []byte(s), nil
+	case WebsiteBlocksItemCarriers:
+		return []byte(s), nil
+	case WebsiteBlocksItemIntake:
+		return []byte(s), nil
+	case WebsiteBlocksItemSettings:
+		return []byte(s), nil
+	case WebsiteBlocksItemKeys:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebsiteBlocksItem) UnmarshalText(data []byte) error {
+	switch WebsiteBlocksItem(data) {
+	case WebsiteBlocksItemBanners:
+		*s = WebsiteBlocksItemBanners
+		return nil
+	case WebsiteBlocksItemLooks:
+		*s = WebsiteBlocksItemLooks
+		return nil
+	case WebsiteBlocksItemCarriers:
+		*s = WebsiteBlocksItemCarriers
+		return nil
+	case WebsiteBlocksItemIntake:
+		*s = WebsiteBlocksItemIntake
+		return nil
+	case WebsiteBlocksItemSettings:
+		*s = WebsiteBlocksItemSettings
+		return nil
+	case WebsiteBlocksItemKeys:
+		*s = WebsiteBlocksItemKeys
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/WebsiteList
+type WebsiteList struct {
+	Items []Website `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *WebsiteList) GetItems() []Website {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *WebsiteList) SetItems(val []Website) {
+	s.Items = val
+}
+
+func (*WebsiteList) listWebsitesRes() {}
+
+// Thông tin chân trang, trang chính sách của một website (WS-4). Ô trống là chuỗi
+// rỗng, website ẩn ô đó. Mỗi ô tối đa 300 ký tự; link bắt đầu bằng https://;
+// moitUrl thuộc online.gov.vn. version 0 là chưa lưu lần nào.
+// Ref: #/components/schemas/WebsiteSettings
+type WebsiteSettings struct {
+	Hotline      string `json:"hotline"`
+	Email        string `json:"email"`
+	SupportHours string `json:"supportHours"`
+	ZaloUrl      string `json:"zaloUrl"`
+	FacebookUrl  string `json:"facebookUrl"`
+	InstagramUrl string `json:"instagramUrl"`
+	TiktokUrl    string `json:"tiktokUrl"`
+	BusinessName string `json:"businessName"`
+	TaxCode      string `json:"taxCode"`
+	// Ngày cấp, dạng 2017-04-19.
+	RegisteredOn   string `json:"registeredOn"`
+	RegisteredAt   string `json:"registeredAt"`
+	Address        string `json:"address"`
+	Representative string `json:"representative"`
+	MoitUrl        string `json:"moitUrl"`
+	// Hộ kinh doanh; false là công ty.
+	Household bool `json:"household"`
+	Version   int  `json:"version"`
+}
+
+// GetHotline returns the value of Hotline.
+func (s *WebsiteSettings) GetHotline() string {
+	return s.Hotline
+}
+
+// GetEmail returns the value of Email.
+func (s *WebsiteSettings) GetEmail() string {
+	return s.Email
+}
+
+// GetSupportHours returns the value of SupportHours.
+func (s *WebsiteSettings) GetSupportHours() string {
+	return s.SupportHours
+}
+
+// GetZaloUrl returns the value of ZaloUrl.
+func (s *WebsiteSettings) GetZaloUrl() string {
+	return s.ZaloUrl
+}
+
+// GetFacebookUrl returns the value of FacebookUrl.
+func (s *WebsiteSettings) GetFacebookUrl() string {
+	return s.FacebookUrl
+}
+
+// GetInstagramUrl returns the value of InstagramUrl.
+func (s *WebsiteSettings) GetInstagramUrl() string {
+	return s.InstagramUrl
+}
+
+// GetTiktokUrl returns the value of TiktokUrl.
+func (s *WebsiteSettings) GetTiktokUrl() string {
+	return s.TiktokUrl
+}
+
+// GetBusinessName returns the value of BusinessName.
+func (s *WebsiteSettings) GetBusinessName() string {
+	return s.BusinessName
+}
+
+// GetTaxCode returns the value of TaxCode.
+func (s *WebsiteSettings) GetTaxCode() string {
+	return s.TaxCode
+}
+
+// GetRegisteredOn returns the value of RegisteredOn.
+func (s *WebsiteSettings) GetRegisteredOn() string {
+	return s.RegisteredOn
+}
+
+// GetRegisteredAt returns the value of RegisteredAt.
+func (s *WebsiteSettings) GetRegisteredAt() string {
+	return s.RegisteredAt
+}
+
+// GetAddress returns the value of Address.
+func (s *WebsiteSettings) GetAddress() string {
+	return s.Address
+}
+
+// GetRepresentative returns the value of Representative.
+func (s *WebsiteSettings) GetRepresentative() string {
+	return s.Representative
+}
+
+// GetMoitUrl returns the value of MoitUrl.
+func (s *WebsiteSettings) GetMoitUrl() string {
+	return s.MoitUrl
+}
+
+// GetHousehold returns the value of Household.
+func (s *WebsiteSettings) GetHousehold() bool {
+	return s.Household
+}
+
+// GetVersion returns the value of Version.
+func (s *WebsiteSettings) GetVersion() int {
+	return s.Version
+}
+
+// SetHotline sets the value of Hotline.
+func (s *WebsiteSettings) SetHotline(val string) {
+	s.Hotline = val
+}
+
+// SetEmail sets the value of Email.
+func (s *WebsiteSettings) SetEmail(val string) {
+	s.Email = val
+}
+
+// SetSupportHours sets the value of SupportHours.
+func (s *WebsiteSettings) SetSupportHours(val string) {
+	s.SupportHours = val
+}
+
+// SetZaloUrl sets the value of ZaloUrl.
+func (s *WebsiteSettings) SetZaloUrl(val string) {
+	s.ZaloUrl = val
+}
+
+// SetFacebookUrl sets the value of FacebookUrl.
+func (s *WebsiteSettings) SetFacebookUrl(val string) {
+	s.FacebookUrl = val
+}
+
+// SetInstagramUrl sets the value of InstagramUrl.
+func (s *WebsiteSettings) SetInstagramUrl(val string) {
+	s.InstagramUrl = val
+}
+
+// SetTiktokUrl sets the value of TiktokUrl.
+func (s *WebsiteSettings) SetTiktokUrl(val string) {
+	s.TiktokUrl = val
+}
+
+// SetBusinessName sets the value of BusinessName.
+func (s *WebsiteSettings) SetBusinessName(val string) {
+	s.BusinessName = val
+}
+
+// SetTaxCode sets the value of TaxCode.
+func (s *WebsiteSettings) SetTaxCode(val string) {
+	s.TaxCode = val
+}
+
+// SetRegisteredOn sets the value of RegisteredOn.
+func (s *WebsiteSettings) SetRegisteredOn(val string) {
+	s.RegisteredOn = val
+}
+
+// SetRegisteredAt sets the value of RegisteredAt.
+func (s *WebsiteSettings) SetRegisteredAt(val string) {
+	s.RegisteredAt = val
+}
+
+// SetAddress sets the value of Address.
+func (s *WebsiteSettings) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetRepresentative sets the value of Representative.
+func (s *WebsiteSettings) SetRepresentative(val string) {
+	s.Representative = val
+}
+
+// SetMoitUrl sets the value of MoitUrl.
+func (s *WebsiteSettings) SetMoitUrl(val string) {
+	s.MoitUrl = val
+}
+
+// SetHousehold sets the value of Household.
+func (s *WebsiteSettings) SetHousehold(val bool) {
+	s.Household = val
+}
+
+// SetVersion sets the value of Version.
+func (s *WebsiteSettings) SetVersion(val int) {
+	s.Version = val
+}
+
+func (*WebsiteSettings) getWebsiteSettingsRes()  {}
+func (*WebsiteSettings) saveWebsiteSettingsRes() {}
 
 // Ref: #/components/schemas/ZaloOAuthStart
 type ZaloOAuthStart struct {

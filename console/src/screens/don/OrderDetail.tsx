@@ -47,6 +47,7 @@ import {
 } from "../../shared/khung";
 import { useCurrentShipment } from "../shipping/useShipment";
 import { isMasked } from "../../shared/phone";
+import { CarrierRefused } from "./CarrierRefused";
 import { CarrierSim } from "./CarrierSim";
 import { NO_STAFF } from "../../shared/orderReport";
 import { CustomerBar } from "../../shared/CustomerBar";
@@ -62,9 +63,9 @@ import { ShipPanel } from "./ShipPanel";
 import { StatusMenu } from "./StatusMenu";
 import { historyRows } from "./timelineRules";
 import { Journey } from "./Journey";
+import { OrderDebts } from "./RefundDebt";
 import { returnLinkOf } from "./returnRules";
 import { Steps } from "./Steps";
-import type { ScopedOrder } from "./pendingApi";
 import type { DetailTab, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
 
@@ -212,7 +213,7 @@ function View({
   onDirty,
   afterSave,
   ...p
-}: OrderDetailProps & { o: ScopedOrder; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
+}: OrderDetailProps & { o: Order; onDirty: (v: boolean) => void; afterSave: (tab: DetailTab) => void }) {
   const { can } = usePerms();
   // Không có quyền xem vận đơn thì không hỏi.
   const shipment = useCurrentShipment(can(PERM.shipmentRead) ? o.currentShipmentId : undefined).data;
@@ -329,6 +330,7 @@ function View({
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
             {import.meta.env.MODE === "gia" && writable && <CarrierSim o={o} />}
+            {tab !== "in" && <CarrierRefused o={o} canRead={can(PERM.shipmentRead)} />}
             {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} onGo={p.onGo} />}
             {tab === "in" && <PackTab o={o} />}
             {tab === "gui" && (
@@ -410,7 +412,7 @@ function Info({
   fee,
   onGo,
 }: {
-  o: ScopedOrder;
+  o: Order;
   can: (p: string) => boolean;
   fee: number | undefined;
   onGo: (id: string) => void;
@@ -466,6 +468,7 @@ function Info({
         )}
       </div>
       <div className="flex min-w-0 flex-col gap-4 md:gap-6">
+        <OrderDebts orderId={o.id} />
         <Total o={o} fee={fee} />
         <Owner o={o} busy={write.pending} onSave={(req, done) => void save(req, done)}>
           {write.message !== null && (
@@ -638,13 +641,16 @@ function Products({ items }: { items: readonly OrderItem[] }) {
 
 function Total({ o, fee }: { o: Order; fee: number | undefined }) {
   const discount = o.discountTotal ?? 0;
+  // discountTotal gồm cả tiền của mã: tách ra để không ghi giảm giá sản phẩm thành của mã.
+  const coupon = o.couponDiscount ?? 0;
   const prepaid = o.prepaidTotal ?? 0;
   const rows = [
     { k: "Tiền hàng", v: o.subtotal },
-    { k: o.couponCode === undefined ? "Chiết khấu" : `Chiết khấu (mã ${o.couponCode})`, v: -discount, sale: true },
+    { k: "Chiết khấu", v: coupon - discount, sale: true, hide: discount === coupon },
+    { k: `Mã giảm giá ${o.couponCode ?? ""}`, v: -coupon, sale: true, hide: coupon === 0 },
     { k: "Phí ship báo khách", v: o.shippingFee },
     { k: "Đã trả trước", v: -prepaid, hide: prepaid === 0 },
-  ].filter((r) => r.hide !== true && !(r.sale === true && discount === 0));
+  ].filter((r) => r.hide !== true);
   return (
     <Section title="Thu người nhận" className="flex flex-col gap-3">
       <Money
@@ -689,7 +695,7 @@ function Owner({
   onSave,
   children,
 }: {
-  o: ScopedOrder;
+  o: Order;
   busy: boolean;
   onSave: (req: { careBy?: string | null; trafficSourceId?: string }, done: string) => void;
   children: ReactNode;

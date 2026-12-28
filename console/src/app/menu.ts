@@ -151,29 +151,8 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
       ],
     },
   ],
+  affiliate: [{ items: ["Báo cáo CTV"] }],
   cod: [{ items: ["Đối soát", "Lệch đối soát", "Chưa chuyển tiền", "Tiền phải hoàn khách"] }],
-  website: [
-    {
-      items: [
-        "Banner",
-        "Bộ phối",
-        "Hãng giao",
-        "Nhận đơn",
-        "Khóa kết nối",
-        "Nội dung",
-        "Cài đặt",
-        "Menu",
-        "Tin tức",
-        "Tag",
-        "Album",
-        "Liên hệ",
-        "Newsletter",
-        "Javascript",
-        "Ngôn ngữ",
-        "User đăng nhập",
-      ],
-    },
-  ],
   channels: [
     {
       title: "Cửa hàng",
@@ -192,12 +171,7 @@ export const NEW_ORDER_PATH = "/don/moi";
 
 /** Đường của một màn cài đặt (kể cả chính trang tổng hợp). */
 export function isSettingsPath(path: string): boolean {
-  return (
-    path === SETTINGS_PATH ||
-    path.startsWith("/settings/") ||
-    path.startsWith("/cai-dat/") ||
-    path === "/website/khoa-dich-vu"
-  );
+  return path === SETTINGS_PATH || path.startsWith("/settings/") || path.startsWith("/cai-dat/");
 }
 
 /** Mục menu chứa màn này; null khi màn không có chỗ trên menu (Lên đơn). */
@@ -226,11 +200,11 @@ export interface MenuSection {
 }
 
 /** Mục có màn thật, thiếu quyền xem thì ẩn cả mục dù còn dòng khóa. */
-const NEEDS_CHILD: readonly MenuKey[] = ["orders", "promo", "customers"];
+const NEEDS_CHILD: readonly MenuKey[] = ["orders", "promo", "customers", "affiliate"];
 
 /**
  * Menu theo quyền: khu và mục không còn màn nào được thấy thì bỏ. Mục có dòng khóa mà không có màn con vẫn hiện (không
- * có gì để lộ); riêng Đơn hàng và Khuyến mãi cần ít nhất một màn con được thấy.
+ * có gì để lộ); riêng Đơn hàng, Khuyến mãi, Khách hàng và CTV cần ít nhất một màn con được thấy.
  */
 export function buildMenu(screens: readonly Screen[], grants: readonly Grant[], owner?: boolean): MenuSection[] {
   const visible = allowedScreens(screens, grants).filter((s) => s.hidden !== true);

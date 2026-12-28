@@ -1,8 +1,10 @@
 package spx
 
 import (
+	"errors"
 	"testing"
 
+	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
@@ -32,5 +34,17 @@ func TestPhone9(t *testing.T) {
 		if err != nil && errorCode(err) != codePhone {
 			t.Errorf("phone9(%q) mã lỗi %q", c.in, errorCode(err))
 		}
+		if err != nil {
+			if ce := rejectedMessage(err); logging.ScrubText(ce) != ce || ce == "" {
+				t.Errorf("câu lý do hiện trên đơn bị che hay rỗng: %q", ce)
+			}
+		}
 	}
+}
+
+func rejectedMessage(err error) string {
+	if ce, ok := errors.AsType[*fulfillment.CarrierError](err); ok {
+		return ce.Message
+	}
+	return ""
 }

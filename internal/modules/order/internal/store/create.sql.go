@@ -21,7 +21,7 @@ INSERT INTO ord.orders
      discount_total, shipping_fee_charged, cod_amount, grand_total, created_by, version, warehouse_id,
      traffic_source_id, external_ref, referral_ref, draft_expires_at, carrier_note, care_by, conversation_id,
      channel_account_id, order_type, replaced_return_id, confirmed_at, confirmed_by, discount_approved_by,
-     discount_approved_at, created_at, updated_at)
+     discount_approved_at, website_id, created_at, updated_at)
 VALUES ($1, NULLIF(current_setting('app.tenant_id', true), '')::uuid, $2, $3, $4, $5,
         $6, $7, $8, $9, $10, $11, $12, $13,
         $14, $15, $16, $17, $18, $19,
@@ -30,7 +30,7 @@ VALUES ($1, NULLIF(current_setting('app.tenant_id', true), '')::uuid, $2, $3, $4
         $28, $29::uuid, $30::uuid,
         $31::uuid, $32, $33::uuid,
         $34::timestamptz, $35::uuid, $36::uuid,
-        $37::timestamptz, $38::timestamptz, $38::timestamptz)
+        $37::timestamptz, $38::uuid, $39::timestamptz, $39::timestamptz)
 `
 
 type InsertOrderParams struct {
@@ -71,13 +71,15 @@ type InsertOrderParams struct {
 	ConfirmedBy        pgtype.UUID
 	DiscountApprovedBy pgtype.UUID
 	DiscountApprovedAt pgtype.Timestamptz
+	WebsiteID          pgtype.UUID
 	Now                time.Time
 }
 
 // Tạo đơn (kế hoạch M2, Task M2-16; order.Writer.Create). Chạy trong tenancy.WithTenant. Thứ tự khóa ADR-46 nhóm 7:
 // đơn → dòng đơn → lịch sử (dòng mới, không khóa dòng có sẵn).
 // Đơn mới đủ cột M2. Đơn tạo thẳng confirmed ghi confirmed_at, confirmed_by; nháp có draft_expires_at; giảm tay vượt
-// ngưỡng: pending_reason discount_approval, hoặc người duyệt là người tạo có quyền duyệt (Task M2-17).
+// ngưỡng: pending_reason discount_approval, hoặc người duyệt là người tạo có quyền duyệt (Task M2-17). website_id chỉ có ở
+// đơn khách đặt trên website (WS-3).
 func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) error {
 	_, err := q.db.Exec(ctx, insertOrder,
 		arg.ID,
@@ -117,6 +119,7 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) error 
 		arg.ConfirmedBy,
 		arg.DiscountApprovedBy,
 		arg.DiscountApprovedAt,
+		arg.WebsiteID,
 		arg.Now,
 	)
 	return err

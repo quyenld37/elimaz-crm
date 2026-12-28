@@ -131,6 +131,10 @@ func (w Writer) reapply(ctx context.Context, tx pgx.Tx, id uuid.UUID, in Input, 
 	f.FullName, f.Phone, f.Email, f.Channels = in.FullName, string(in.Phone), in.Email, in.Channels
 	f.Status, f.StatusReason = StatusPending, ""
 	f.IdentityMethod, f.IdentityNote, f.IdentityVerifiedAt, f.IdentityVerifiedBy = text(""), "", nil, nil
+	// Lúc bị từ chối, CCCD của hồ sơ này không tính là trùng: người khác có thể đã dùng, nên phải duyệt lại.
+	if err := store.New(tx).UnverifyProfile(ctx, store.UnverifyProfileParams{Now: now, AffiliateID: f.ID}); err != nil {
+		return Affiliate{}, fmt.Errorf("bỏ duyệt hồ sơ nhận tiền: %w", err)
+	}
 	return w.accept(ctx, tx, f, termsID, ViaWeb, a, now)
 }
 
@@ -417,6 +421,15 @@ func (w Writer) SetStatus(ctx context.Context, tx pgx.Tx, id uuid.UUID, version 
 		return Affiliate{}, ErrInvalidTransition
 	}
 	f.Status, f.StatusReason = to, reason
+	switch to {
+	case StatusSuspended:
+		err = store.New(tx).StartSuspension(ctx, store.StartSuspensionParams{AffiliateID: f.ID, Now: now})
+	case StatusActive:
+		err = store.New(tx).EndSuspension(ctx, store.EndSuspensionParams{AffiliateID: f.ID, Now: now})
+	}
+	if err != nil {
+		return Affiliate{}, fmt.Errorf("ghi khoảng tạm dừng: %w", err)
+	}
 	if to == StatusClosed {
 		if err := store.New(tx).RetireCode(ctx, store.RetireCodeParams{Now: &now, AffiliateID: f.ID}); err != nil {
 			return Affiliate{}, fmt.Errorf("nghỉ mã CTV: %w", err)

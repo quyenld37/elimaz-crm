@@ -162,6 +162,7 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"affiliate.manage", ScopeNone},
 	{"affiliate.attribution.manage", ScopeNone},
 	{"affiliate.attribution.override", ScopeShop},
+	{"affiliate.attribution.release", ScopeShop},
 	{"affiliate.rules.manage", ScopeShop},
 	{"affiliate.rules.approve", ScopeShop},
 	{"affiliate.adjust", ScopeShop},
@@ -217,6 +218,8 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"inventory.move_lines.update", ScopeByTarget},
 	{"inventory.move_lines.delete", ScopeByTarget},
 	{"order.source.manage", ScopeShop},
+	// WS-1: cài đặt của từng website.
+	{"website.manage", ScopeShop},
 }
 
 // Loại phạm vi của một grant.
@@ -262,6 +265,8 @@ type AuthUser struct {
 	RoleKey string
 	// SessionID là phiên đăng nhập bằng mật khẩu của yêu cầu này (ADR-53); uuid.Nil ở chế độ Access.
 	SessionID uuid.UUID
+	// WebsiteID là website của khóa dịch vụ (Kind service); uuid.Nil ở nhân viên.
+	WebsiteID uuid.UUID
 }
 
 // SameAccess cho biết u và o có cùng quyền và cùng phạm vi kho, Page không (luồng SSE đóng khi quyền đổi).

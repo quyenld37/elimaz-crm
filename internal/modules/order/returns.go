@@ -672,7 +672,8 @@ func (w Writer) CancelReturn(ctx context.Context, tx pgx.Tx, sellerID, returnID 
 	})
 }
 
-// changeReturn là khung của ReceiveReturn, CloseReturn, CancelReturn: khóa đơn (withReplacement: cả đơn thay thế) rồi
+// changeReturn là khung của ReceiveReturn, CloseReturn, CancelReturn: khóa đơn (withReplacement: cả đơn thay thế; lần nhận
+// cần để lần hủy, sửa đơn thay thế chạy song song thấy phiếu đã nhận khi bên gọi tính khoản phải hoàn) rồi
 // phiếu ở version (lockReturn); phiếu không ở from → ErrReturnNotAllowed; chạy change; báo hiệu đơn gốc; đọc lại phiếu.
 func (w Writer) changeReturn(ctx context.Context, tx pgx.Tx, sellerID, returnID uuid.UUID, version int64, from string,
 	withReplacement bool, change func(l lockedReturn) error,

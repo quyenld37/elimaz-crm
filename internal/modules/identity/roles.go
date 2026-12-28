@@ -430,6 +430,7 @@ func permissionLabels() map[Permission][3]string {
 		"promotion.flash.manage":     {groupPromo, "Soạn đợt flash sale (tên, giờ, món, giá, số suất)", ""},
 		"content.read":               {groupPromo, "Xem nội dung trang chủ website (banner)", ""},
 		"content.manage":             {groupPromo, "Sửa nội dung trang chủ website (banner)", ""},
+		"website.manage":             {groupPromo, "Cài đặt website", ""},
 		"fulfillment.read":           {groupShipping, "Xem vận đơn", ScopeWarehouse},
 		"fulfillment.ship":           {groupShipping, "Tạo vận đơn, giao hàng", ScopeWarehouse},
 		// M3 (Task M3-04).
@@ -560,6 +561,7 @@ func affiliatePermissionLabels() map[Permission][3]string {
 		"affiliate.manage":               {groupPromo, "Tạo, xác thực, duyệt, tạm dừng CTV; nhập hồ sơ nhận tiền", ""},
 		"affiliate.attribution.manage":   {groupPromo, "Xử lý đơn tạm giữ, gắn CTV cho đơn chưa giao", ""},
 		"affiliate.attribution.override": {groupPromo, "Đổi CTV của đơn đã giao, hủy, hoàn", ""},
+		"affiliate.attribution.release":  {groupPromo, "Cho tính đơn tạm giữ, duyệt đề nghị gắn, đổi CTV", ""},
 		"affiliate.rules.manage":         {groupPromo, "Soạn quy tắc hoa hồng", ""},
 		"affiliate.rules.approve":        {groupPromo, "Duyệt, ngừng quy tắc hoa hồng", ""},
 		"affiliate.adjust":               {groupPromo, "Điều chỉnh sổ hoa hồng có lý do", ""},

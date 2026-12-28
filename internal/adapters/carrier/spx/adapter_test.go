@@ -382,11 +382,11 @@ func TestLimitsBeforeNetwork(t *testing.T) {
 		{"thể tích 90 001", func(r *fulfillment.CreateRequest) {
 			r.Parcel.LengthCm, r.Parcel.WidthCm, r.Parcel.HeightCm = 60, 50, 31
 		}, "spx_size_limit", "90.000"},
-		{"COD 20 000 001", func(r *fulfillment.CreateRequest) { r.CODAmount = 20_000_001 }, "spx_cod_limit", "20.000.000"},
-		{"bảo hiểm 20 000 000", func(r *fulfillment.CreateRequest) { r.Parcel.DeclaredValue = 20_000_000 }, "spx_insured_limit", "20.000.000"},
-		{"SĐT nhận 9 số", func(r *fulfillment.CreateRequest) { r.To.Phone, r.ReceiverPhone = "091234567", "091234567" }, "spx_phone_invalid", "điện thoại"},
-		{"SĐT nhận 84 10 số", func(r *fulfillment.CreateRequest) { r.To.Phone = "8491234567" }, "spx_phone_invalid", "điện thoại"},
-		{"SĐT gửi có chữ", func(r *fulfillment.CreateRequest) { r.From.Phone = "09x2345678" }, "spx_phone_invalid", "điện thoại"},
+		{"COD 20 000 001", func(r *fulfillment.CreateRequest) { r.CODAmount = 20_000_001 }, "spx_cod_limit", "20 triệu"},
+		{"bảo hiểm 20 000 000", func(r *fulfillment.CreateRequest) { r.Parcel.DeclaredValue = 20_000_000 }, "spx_insured_limit", "20 triệu"},
+		{"SĐT nhận 9 số", func(r *fulfillment.CreateRequest) { r.To.Phone, r.ReceiverPhone = "091234567", "091234567" }, "spx_phone_invalid", "số liên hệ"},
+		{"SĐT nhận 84 10 số", func(r *fulfillment.CreateRequest) { r.To.Phone = "8491234567" }, "spx_phone_invalid", "số liên hệ"},
+		{"SĐT gửi có chữ", func(r *fulfillment.CreateRequest) { r.From.Phone = "09x2345678" }, "spx_phone_invalid", "số liên hệ"},
 		{"mã đơn 33 ký tự", func(r *fulfillment.CreateRequest) { r.Code = strings.Repeat("E", 33) }, "spx_order_id_too_long", "32"},
 	}
 	for _, c := range cases {
@@ -422,6 +422,9 @@ func TestCreateWithRef(t *testing.T) {
 	res, err := e.ad.CreateShipment(ctx(t), e.acc, createReq(e, "E261118ABC123"))
 	if err != nil || !strings.HasPrefix(res.TrackingCode, "SPXVN") || res.Fee != 25000 || !res.FeeKnown {
 		t.Fatalf("CreateShipment = %+v %v", res, err)
+	}
+	if want := (fulfillment.SortCodes{Sort: "674", Zone: "n-33"}); res.Sort != want {
+		t.Errorf("mã chia lúc tạo = %+v, muốn %+v", res.Sort, want)
 	}
 	if !e.srv.Has("E261118ABC123") {
 		t.Error("máy chủ không có đơn E261118ABC123")
@@ -596,6 +599,28 @@ func TestLocationsDownload(t *testing.T) {
 	carrierErr(t, "tỉnh lạ", err, fulfillment.ClassRejected, "no_parent")
 	if _, err := e.ad.Locations(ctx(t), e.acc, "district", ""); !errors.Is(err, fulfillment.ErrNotSupported) {
 		t.Errorf("cấp lạ: %v", err)
+	}
+}
+
+// Tệp địa chỉ tự lập trong repo (go run ./tools/adminunits -spx-out) đọc được bằng đúng bộ đọc của adapter, đủ mọi xã.
+func TestLocationsShippedFile(t *testing.T) {
+	e := newEnv(t, func(c *spx.Config, _ *spxtest.Options) {
+		c.AddressFile = "../../../../data/admin-units/spx-2026-12-27.xlsx"
+	})
+	ps, err := e.ad.Locations(ctx(t), e.acc, "province", "")
+	if err != nil || len(ps) != 34 {
+		t.Fatalf("%d tỉnh, %v; muốn 34", len(ps), err)
+	}
+	total := 0
+	for _, p := range ps {
+		ws, err := e.ad.Locations(ctx(t), e.acc, "ward", p.CarrierCode)
+		if err != nil || len(ws) == 0 {
+			t.Fatalf("xã của %s: %d, %v", p.Name, len(ws), err)
+		}
+		total += len(ws)
+	}
+	if total != 3321 {
+		t.Fatalf("%d xã, muốn 3321", total)
 	}
 }
 

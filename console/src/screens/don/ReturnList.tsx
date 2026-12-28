@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router";
 import { ChevronDown, Plus, Search, Trash2, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cancelReturn, listOrders, listReturns, type ReturnItem, type Return } from "../../api";
-import { unwrap } from "../../app/errors";
+import { unwrap, ApiError } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
@@ -24,9 +24,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
-  EmptyBlock,
-  ErrorBlock,
-  LoadingLines,
   LockedItem,
   Money,
   PageHeader,
@@ -56,6 +53,7 @@ import {
   vnMidnight,
 } from "../../shared/khung";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ListBody } from "./ListBody";
 import { RETURN_STATUS_TEXT } from "./labels";
 import { TEXT_CONFLICT, failToast } from "./orderActions";
 import { ORDER_TOPIC } from "./orderData";
@@ -214,32 +212,23 @@ export function ReturnList() {
             )}
           </InputGroup>
         </div>
-        <div className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible">
-          {list.data === undefined && list.isError ? (
-            <ErrorBlock error={list.error} what="danh sách trả hàng" onRetry={() => void list.refetch()} />
-          ) : list.data === undefined ? (
-            <div className="p-4">
-              <LoadingLines />
-            </div>
-          ) : rows.length === 0 ? (
-            <EmptyBlock
-              title="Không có phiếu trả nào"
-              text="Phiếu trả tạo từ menu trạng thái của đơn. Thử chọn khoảng ngày dài hơn."
-            />
+        <ListBody
+          list={list}
+          empty={rows.length === 0}
+          what="danh sách trả hàng"
+          title="Không có phiếu trả nào"
+          text="Phiếu trả tạo từ menu trạng thái của đơn. Thử chọn khoảng ngày dài hơn."
+        >
+          {phone ? (
+            <ul className="divide-y">
+              {rows.map((r) => (
+                <PhoneRow key={r.id} r={r} today={today} menu={menu(r)} />
+              ))}
+            </ul>
           ) : (
-            <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-              {phone ? (
-                <ul className="divide-y">
-                  {rows.map((r) => (
-                    <PhoneRow key={r.id} r={r} today={today} menu={menu(r)} />
-                  ))}
-                </ul>
-              ) : (
-                <DesktopTable rows={rows} today={today} menu={menu} />
-              )}
-            </div>
+            <DesktopTable rows={rows} today={today} menu={menu} />
           )}
-        </div>
+        </ListBody>
         {rows.length > 0 && (
           <Pager
             {...pageRange(cursors.length, size, rows.length)}
@@ -434,13 +423,18 @@ function PhoneRow({ r, today, menu }: { r: Return; today: number; menu: ReactNod
 /** Thêm mới: tìm đơn Thành công theo ID hoặc SĐT rồi mở phiếu trả. */
 function PickOrder({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
   const [text, setText] = useState("");
-  const q = useDebounced(text.trim());
+  const typed = text.trim();
+  const q = useDebounced(typed);
+  // Kết quả còn của chữ trước thì chưa hiện, kẻo Enter chọn nhầm.
+  const current = typed.length >= 3 && q === typed;
   const found = useQuery({
     queryKey: queryKey(ORDER_TOPIC, "return-pick", q),
     enabled: q.length >= 3,
     // Nhanh cho tạo phiếu trả ở mọi trạng thái (plan 7d).
     queryFn: () => unwrap(listOrders({ query: { q, limit: 10 } })),
   });
+  // Gõ một phần SĐT: máy chủ chỉ nhận đủ số hay đúng 4 số cuối.
+  const partial = found.error instanceof ApiError && found.error.code === "query_too_short";
   return (
     <Popup
       icon={Undo2}
@@ -455,9 +449,11 @@ function PickOrder({ onPick, onClose }: { onPick: (id: string) => void; onClose:
           autoFocus
           value={text}
           onValue={setText}
-          items={q.length >= 3 ? found.data?.items : undefined}
-          loading={q.length >= 3 && found.isFetching}
-          empty={found.isError ? "Chưa tìm được, thử lại sau" : "Không có đơn nào khớp"}
+          items={current ? (partial ? [] : found.data?.items) : undefined}
+          loading={typed.length >= 3 && (!current || found.isFetching)}
+          empty={
+            partial ? "Gõ đủ số hoặc 4 số cuối" : found.isError ? "Chưa tìm được, thử lại sau" : "Không có đơn nào khớp"
+          }
           itemKey={(o) => o.id}
           render={(o) => (
             <span className="flex w-full items-center justify-between gap-3">

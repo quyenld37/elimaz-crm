@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -69,7 +70,9 @@ func (c *memCarrier) CreateShipment(_ context.Context, _ fulfillment.Account, r 
 		tr = fmt.Sprintf("MC%04d", len(c.parcels)+1)
 		c.parcels[r.Code] = tr
 	}
-	return fulfillment.CreateResult{TrackingCode: tr, Fee: 22000, FeeKnown: true}, nil
+	return fulfillment.CreateResult{
+		TrackingCode: tr, Fee: 22000, FeeKnown: true, Sort: fulfillment.SortCodes{Sort: "HN-01", Zone: strings.Repeat("x", 65)},
+	}, nil
 }
 
 func (c *memCarrier) LookupByCode(_ context.Context, _ fulfillment.Account, code string) (fulfillment.LookupResult, error) {
@@ -211,6 +214,10 @@ func TestCreateShipmentAPI_VC03(t *testing.T) {
 	if code != http.StatusOK || got["status"] != "awaiting_pickup" || got["trackingCode"] == nil || got["trackingCode"] == "" ||
 		got["label"] != "Chờ thu gom" || got["createState"] != "created" || got["fee"] != float64(22000) {
 		t.Fatalf("sau worker = %d %v", code, got)
+	}
+	// Mã chia hãng trả lúc tạo ra API; mã quá dài bị bỏ mà vận đơn vẫn tạo xong; hãng không cho thì vắng trường.
+	if got["sortCode"] != "HN-01" || got["zoneCode"] != nil || got["returnSortCode"] != nil {
+		t.Fatalf("mã chia = %v %v %v", got["sortCode"], got["zoneCode"], got["returnSortCode"])
 	}
 	if _, has := got["shipTo"]; has {
 		t.Fatal("ShipmentView không được có địa chỉ giao")

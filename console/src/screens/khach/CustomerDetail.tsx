@@ -1,11 +1,10 @@
 // Xem một khách (plan docs/plan/khach-hang.md việc 2): khung to trên danh sách, mở bằng ?khach=<id>&the=<tab>. Tab theo
 // Nhanh: Thông tin, Lịch sử mua hàng; chăm sóc, bảo hành, lịch sử sửa đang khóa.
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ChevronDown, Pencil, Phone, Plus, Trash2, X } from "lucide-react";
+import { ChevronDown, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { type Customer } from "../../api";
-import { ApiError } from "../../app/errors";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -19,8 +18,6 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { oftenReturns } from "../../shared/CustomerBar";
 import { newOrderLink } from "../../shared/newOrder";
 import {
-  EmptyBlock,
-  ErrorBlock,
   FullDialog,
   LockedItem,
   LockedTabs,
@@ -30,6 +27,8 @@ import {
   usePerms,
   PERM,
   patchParams,
+  DialogBar,
+  DialogPending,
 } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
 import { customerQuery } from "./customerQuery";
@@ -73,30 +72,21 @@ export function CustomerDetail({
         />
       ) : (
         <>
-          <TopBar onClose={onClose} />
-          <div className="mx-auto w-full max-w-7xl p-4 md:p-6">
-            {q.error instanceof ApiError && q.error.status === 404 ? (
-              <EmptyBlock
-                title="Không tìm thấy khách"
-                text="Khách không còn hoặc đường link sai."
-                action={
-                  <Button variant="outline" onClick={onClose}>
-                    Về danh sách
-                  </Button>
-                }
-              />
-            ) : q.isError ? (
-              <ErrorBlock error={q.error} what="khách này" onRetry={() => void q.refetch()} />
-            ) : (
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]" role="status" aria-label="Đang tải">
-                <div className="flex flex-col gap-6">
-                  <Skeleton className="h-40 rounded-xl" />
-                  <Skeleton className="h-64 rounded-xl" />
-                </div>
-                <Skeleton className="h-80 rounded-xl" />
+          <DialogBar className="items-start md:items-center" onClose={onClose} />
+          <DialogPending
+            q={q}
+            what="khách này"
+            missing={{ title: "Không tìm thấy khách", text: "Khách không còn hoặc đường link sai." }}
+            onClose={onClose}
+          >
+            <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]" role="status" aria-label="Đang tải">
+              <div className="flex flex-col gap-6">
+                <Skeleton className="h-40 rounded-xl" />
+                <Skeleton className="h-64 rounded-xl" />
               </div>
-            )}
-          </div>
+              <Skeleton className="h-80 rounded-xl" />
+            </div>
+          </DialogPending>
         </>
       )}
       {deleting && (
@@ -109,17 +99,6 @@ export function CustomerDetail({
         />
       )}
     </FullDialog>
-  );
-}
-
-function TopBar({ onClose, children }: { onClose: () => void; children?: ReactNode }) {
-  return (
-    <div className="flex shrink-0 items-start gap-2 bg-background px-4 py-2.5 md:items-center md:px-6">
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">{children}</div>
-      <Button variant="ghost" size="icon-lg" aria-label="Đóng" onClick={onClose}>
-        <X />
-      </Button>
-    </div>
   );
 }
 
@@ -175,7 +154,7 @@ function View({
   );
   return (
     <>
-      <TopBar onClose={onClose}>
+      <DialogBar className="items-start md:items-center" onClose={onClose}>
         <h2 className="max-w-full truncate text-2xl font-bold tracking-tight">{c.fullName}</h2>
         <span className="text-xs text-muted-foreground tabular-nums">{c.code}</span>
         {phones.map((p) =>
@@ -200,7 +179,7 @@ function View({
           {edit}
           {create}
         </span>
-      </TopBar>
+      </DialogBar>
       <Tabs value={shown} onValueChange={onTab}>
         <div className="no-scrollbar shrink-0 overflow-x-auto border-b bg-background">
           <TabsList

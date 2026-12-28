@@ -10,8 +10,9 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 **Để sau, đang khóa:**
 
-- [ ] 2. Cần gọi lại
-- [ ] 3. Cần xem, Đơn kẹt
+- [ ] 2. Cần gọi lại: chủ shop duyệt 28/12, chưa làm
+- [ ] 3. Chuyển chậm (đơn kẹt): chủ shop duyệt 28/12, chưa làm
+- [ ] 3b. Cần xem: vẫn khóa
 - [ ] 4. Chờ duyệt gửi, Tự gửi hãng
 - [ ] 5. Máy chủ ghi tiền một kiểu trong lý do giao hàng (không phải màn hình). Để sau vì `tong.md` chỉ cho làm việc 1 của tệp này, việc khóa thì không viết API; làm sớm hay không: xem mục Rà 24/12 ở cuối tệp
 
@@ -21,9 +22,9 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 |---|---|---|
 | Gửi hãng, theo dõi vận đơn | Đơn hàng, việc 5 | Đã làm |
 | Hãng hủy đơn | Đơn hàng, tab Cần xử lý → HVC hủy đơn | Đã làm |
-| Đơn kẹt | Đơn hàng, tab Cần xử lý → Chuyển chậm | Khóa, việc 3 |
-| Cần xem | Đơn hàng, tab Cần xử lý, tab con có khóa (`don-hang.md` việc 1) | Khóa, việc 3 |
-| Cần gọi lại | Đơn hàng, tab Cần xử lý, tab con có khóa (`don-hang.md` việc 1) | Khóa, việc 2 |
+| Đơn kẹt | Đơn hàng, tab Cần xử lý → Chuyển chậm | Mở khóa 28/12, việc 3 |
+| Cần xem | Đơn hàng, tab Cần xử lý, tab con có khóa (`don-hang.md` việc 1) | Khóa, việc 3b |
+| Cần gọi lại | Đơn hàng, tab Cần xử lý, tab con (`don-hang.md` việc 1) | Mở khóa 28/12, việc 2 |
 | Chờ duyệt gửi | Đơn hàng, menu phụ (`don-hang.md` việc 11) | Khóa, việc 4 |
 | Tự gửi hãng | Cài đặt → Đơn hàng và vận chuyển | Khóa, việc 4 |
 | Tài khoản hãng | Cài đặt → Đơn hàng và vận chuyển | Làm, plan Cài đặt việc 3 |
@@ -32,27 +33,72 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 **Mở từ đâu, hiện gì:** theo bảng trên. **Bấm từng bước:** không có thao tác mới. **Khóa gì:** các dòng ghi Khóa. **Khi lỗi:** đường dẫn cũ dẫn về đúng chỗ mới, không ra trang trắng.
 **API và cách kiểm:** không cần API; bấm từng đường dẫn cũ.
 
-## Việc 2 (khóa, để sau). Cần gọi lại
+## Việc 2. Cần gọi lại
 
-Nhanh không có màn này; máy chủ CRM có sẵn.
+**Chủ shop duyệt 28/12/2026.** Nhanh không có danh sách gọi riêng: đơn giao thất bại nằm chung ở Cần xử lý, nhân viên tự nhớ đã gọi ai. Lịch sử đơn trên Nhanh cho thấy shop có làm việc này: hãng báo "Thất bại", sau đó đơn có "Yêu cầu phát tiếp" và chạy lại.
 
-**Mở từ đâu:** Đơn hàng → Cần xử lý. **Hiện gì:** đơn giao thất bại cần gọi khách, đơn quá hạn gọi đứng trước: ID, khách, SĐT, lý do hãng báo, hạn gọi, người nhận việc, các lần đã gọi.
+**Ví dụ:** SPX báo giao thất bại vì khách không nghe máy. Đơn vào Cần gọi lại, hạn gọi trong 24 giờ. Nhân viên gọi, khách hẹn chiều mai nhận. Nhân viên bấm Giao lại, CRM báo SPX giao tiếp, đơn rời danh sách.
 
-**Bấm từng bước:** Gọi → ghi kết quả → đơn rời danh sách hoặc hẹn gọi lại. Ghi kết quả không tự báo hãng; muốn hoàn hàng thì làm ở đơn.
+**Mở từ đâu:** Đơn hàng → Cần xử lý → tab con **Cần gọi lại**, có số việc còn mở. Tab con Cần xử lý vẫn giữ như cũ.
 
-**Khóa gì:** không có. **Khi lỗi:** người khác vừa ghi → tải lại.
+**Hiện gì:**
+- **Bộ lọc:** Chưa gọi, Đang hẹn, Đã xong; Việc của tôi; Quá hạn.
+- **Bảng:** Đơn · Khách, tỉ lệ nhận hàng · Mã vận đơn · Lần thất bại thứ mấy, lý do hãng báo · Hạn gọi (quá hạn chữ đỏ, đứng trước) · Người nhận việc · nút Ghi kết quả.
+- **Ngăn bên phải khi bấm Ghi kết quả:** SĐT (bấm là gọi trên điện thoại), sản phẩm, tiền thu hộ, địa chỉ, các lần đã gọi.
 
-**API và cách kiểm:** `listCallbackTasks`, `recordCallbackOutcome`, `listCallbackTaskCalls`, `assignCallbackTask`. Kiểm: đơn thất bại ba lần, hai người cùng gọi.
+**Bấm từng bước:** Ghi kết quả → chọn một trong năm → ghi chú (tối đa 1.000 ký tự) → Lưu.
 
-## Việc 3 (khóa, để sau). Cần xem, Đơn kẹt
+| Kết quả | Phải nhập | CRM làm gì |
+|---|---|---|
+| Không nghe máy | giờ gọi lại (không bắt buộc) | Giữ trong danh sách |
+| Hẹn gọi lại | giờ gọi lại | Giữ trong danh sách, tới giờ nổi lên |
+| Giao lại | không | Đóng việc, **báo hãng giao lại**. Hãng không nhận lệnh từ CRM thì ghi rõ "Tự báo hãng" |
+| Giao lại, địa chỉ mới | địa chỉ mới | Đóng việc, gửi yêu cầu đổi địa chỉ sang hãng |
+| Khách không nhận | không | Đóng việc. Hàng về thì làm tiếp ở 7c |
 
-**Mở từ đâu:** Đơn hàng → Cần xử lý. **Hiện gì:** Đơn kẹt là vận đơn lâu không có cập nhật (số giờ đặt ở Cài đặt). Cần xem là chỗ hãng báo khác với CRM: lệch tiền thu hộ, lệch địa chỉ, chưa rõ đã gửi chưa.
+Giao việc cho người khác: bấm tên ở cột Người nhận việc. Đơn được giao thành công hay hoàn về thì việc tự đóng.
 
-**Bấm từng bước:** mở đơn → Kiểm tra với hãng → chọn cách xử lý, ghi chú → đóng việc.
+**Khóa gì:** không có. Hạn gọi dùng số mặc định 24 giờ sau khi thất bại; ô đổi số giờ để sau.
 
-**Khóa gì:** không có. **Khi lỗi:** chưa rõ hãng đã nhận chưa → không cho gửi lại, chỉ cho kiểm tra.
+**Khi lỗi:** người khác vừa ghi → báo, tải lại, giữ chữ đang gõ. Việc đã đóng → không ghi được nữa. Lệnh giao lại bị hãng từ chối → hiện ở lịch trình đơn.
 
-**API và cách kiểm:** `listStuckShipments`, `listShipmentsForReview`, `resolveShipmentAnomaly`. Các loại việc Cần xem đọc lại từ máy chủ khi viết màn.
+**Quyền:** hiện chỉ tài khoản chủ có `fulfillment.callbacks.work`. Đề xuất: ai sửa được đơn thì làm được.
+
+**API và cách kiểm:** `listCallbackTasks`, `recordCallbackOutcome`, `listCallbackTaskCalls`, `assignCallbackTask`: đủ; SĐT, sản phẩm lấy từ `getOrder`. Kiểm: đủ 5 kết quả; đơn thất bại ba lần; hai người cùng ghi; quá hạn; người không có quyền. Lệnh giao lại thử trên SPX bản thử trước.
+
+## Việc 3. Chuyển chậm (đơn kẹt)
+
+**Chủ shop duyệt 28/12/2026.** Nhanh có tab con này, shop đang có đơn trong đó.
+
+**Ví dụ:** đơn gửi đi 4 ngày, SPX không cập nhật gì. Đơn tự vào Chuyển chậm để nhân viên hỏi hãng, trước khi khách gọi hỏi.
+
+**Mở từ đâu:** Đơn hàng → Cần xử lý → **Chuyển chậm**, có số đơn.
+
+**Hiện gì:** Đơn · Hãng, tài khoản · Mã vận đơn · Trạng thái · Đứng yên bao lâu (lâu nhất đứng trước) · Lần hãng cập nhật gần nhất · Lỗi khi hỏi hãng, nếu có. Lọc theo trạng thái, tài khoản hãng.
+
+Đứng yên quá số giờ này thì vào danh sách; máy kiểm mỗi giờ, hãng cập nhật lại thì tự ra:
+
+| Trạng thái | Số giờ mặc định |
+|---|---|
+| Chờ thu gom | 48 |
+| Đang chuyển | 72 |
+| Thất bại | 24 |
+| Đang hoàn | 168 |
+| Chờ hủy | 24 |
+
+**Bấm từng bước:** bấm đơn → chi tiết đơn → **Kiểm tra với hãng** (đã có) → hãng trả trạng thái mới thì đơn tự ra khỏi danh sách; vẫn đứng yên thì nhân viên gọi hãng, ghi chú vào đơn.
+
+**Khóa gì:** đổi số giờ ở Cài đặt (máy chủ có, chưa có màn).
+
+**Khi lỗi:** hỏi hãng không được → ghi lỗi ở dòng đó, thử lại được, không đổi trạng thái đơn.
+
+**Quyền:** `fulfillment.read`, đi kèm Danh sách đơn; không phải thêm.
+
+**API và cách kiểm:** `listStuckShipments`: đủ. Kiểm: 0 đơn; nhiều trang; đơn lỗi khi hỏi hãng; đơn vừa có cập nhật mới.
+
+## Việc 3b (khóa, để sau). Cần xem
+
+Chỗ hãng báo khác với CRM: lệch tiền thu hộ, lệch địa chỉ, chưa rõ đã gửi chưa. Để khóa tới khi chạy SPX thật và có ca thật. API có sẵn: `listShipmentsForReview`, `resolveShipmentAnomaly`. Chưa rõ hãng đã nhận chưa thì không cho gửi lại, chỉ cho kiểm tra.
 
 ## Việc 4 (khóa, để sau). Chờ duyệt gửi, Tự gửi hãng
 

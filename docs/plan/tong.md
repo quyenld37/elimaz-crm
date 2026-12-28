@@ -8,16 +8,19 @@ Ngày 23/12/2026. Trang này chỉ đường: mỗi module một tệp, thứ t�
 
 ## Các module
 
-| Thứ tự | Module | Plan | Trạng thái | Luồng chính |
+Tiến độ từng module xem ở `trang-thai.md`, mục "Đang ở đâu". Cột "Duyệt plan" dưới đây chỉ nói plan đã duyệt chưa.
+
+| Thứ tự | Module | Plan | Duyệt plan | Luồng chính |
 |---|---|---|---|---|
-| 1 | Đơn hàng | `don-hang.md` | Đã chốt giao diện; còn việc 10, 11, 7 bổ sung (Xóa đơn, phiếu trả mọi trạng thái, lý do hủy), 9 | Lên đơn, xác nhận, gửi SPX, in, hoàn, trả |
+| 1 | Đơn hàng | `don-hang.md` | Đã duyệt 23/12 | Lên đơn, xác nhận, gửi SPX, in, hoàn, trả |
 | 2 | Sản phẩm | `san-pham.md` | Đã duyệt 24/12 | Danh sách, thêm, sửa, xem tồn từng màu, size |
 | 3 | Kho hàng | `kho-hang.md` | Đã duyệt 24/12 | Nhập kho, xuất kho, xem phiếu |
 | 4 | Khách hàng | `khach-hang.md` | Đã duyệt 24/12 | Danh sách, xem, thêm, sửa, tạo đơn cho khách |
+| 4b | Chăm sóc khách | `cham-soc-khach.md` | Chờ duyệt, viết 28/12 | Việc hôm nay, ghi kết quả, kịch bản, lịch sử, lý do |
 | 5 | Tổng quan | `tong-quan.md` | Đã duyệt 24/12 | Doanh thu theo kênh, biểu đồ, đơn đang chờ |
 | 6 | Báo cáo | `bao-cao.md` | Đã duyệt 24/12 | Doanh thu, đơn hàng, bán chạy, tồn kho |
 | 8 | Cài đặt | `cai-dat.md` | Đã duyệt 24/12 | Nhân viên, SPX, mẫu in, nguồn đơn |
-| Cùng Cài đặt | Phân quyền | `phan-quyen.md` | Chủ shop duyệt 24/12 ("nếu làm giống CRM Nhanh thì duyệt"), chưa code; code sau khi gộp nhánh vào main (chủ shop 23/12) | Đúng như Nhanh: nhóm quyền, bảng tích ô, quyền riêng, thiếu quyền thì ẩn. Thay phần vai trò của việc 2 và việc 9 trong `cai-dat.md` |
+| Cùng Cài đặt | Phân quyền | `phan-quyen.md` | Chủ shop duyệt 24/12 ("nếu làm giống CRM Nhanh thì duyệt") | Đúng như Nhanh: nhóm quyền, bảng tích ô, quyền riêng, thiếu quyền thì ẩn. Thay phần vai trò của việc 2 và việc 9 trong `cai-dat.md` |
 | 9 (chủ shop 24/12: làm luôn) | Hộp chat | `hop-chat.md` | Đã duyệt 24/12; plan đã theo Pancake, sửa chỗ còn theo luồng cũ 24/12 | Đọc, trả lời, lên đơn cạnh khung chat |
 | Khóa (chủ shop 24/12: chưa làm, khóa menu) | Live | `live.md` | Khóa (chủ shop 23/12 đêm); việc 3, 4 phải viết lại trước khi dựng | Chốt đơn từ bình luận live |
 | 7 (chủ shop 23/12: sau Báo cáo, trước Cài đặt) | Khuyến mãi | `khuyen-mai.md` | Đã duyệt 24/12 | Tạo coupon và áp được coupon vào đơn; phần phụ khóa hết |
@@ -121,14 +124,14 @@ Phần thiếu của Đơn hàng, Hộp chat, Live, CTV, Sổ kế toán: xem tr
 
 ## Đang khóa nhưng máy chủ đã làm sẵn
 
-Mở khóa chỉ tốn phần giao diện: Hàng lỗi, Nhà cung cấp; Nhãn khách, Gộp khách, Góp ý; Xuất Excel báo cáo, báo cáo hãng, xuất nhập tồn; Chiến dịch, Flash sale, Quà sinh nhật; Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn; Banner, Bộ phối, Nhận đơn. (Kiểm kho, Danh mục, Xóa và khôi phục sản phẩm, khách đã chuyển sang nhóm làm 23–24/12; quyền của nhóm làm theo `phan-quyen.md`.)
+Mở khóa chỉ tốn phần giao diện: Hàng lỗi, Nhà cung cấp; Nhãn khách, Gộp khách, Góp ý; Xuất Excel báo cáo, báo cáo hãng, xuất nhập tồn; Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn; Banner, Bộ phối, Nhận đơn. (Kiểm kho, Danh mục, Xóa và khôi phục sản phẩm, khách đã chuyển sang nhóm làm 23–24/12; quyền của nhóm làm theo `phan-quyen.md`.)
 
 ## Phải mở khóa trước một mốc
 
 | Trước khi | Phải mở |
 |---|---|
 | Website mới nhận đơn thật | Yêu cầu về đơn hàng (`don-hang.md`, việc 15): khách xin hủy, đổi địa chỉ hiện chưa có màn để thấy; Hãng giao, Nhận đơn từ website (`website.md`, việc 4, 5) |
-| Chuyển hẳn từ Nhanh sang | Tồn đầu kỳ, Hàng hoàn của đơn cũ (`kho-hang.md`, việc 12, 13) |
+| Bắt đầu bán thật trên CRM | Có tồn ban đầu: gõ ở ô Tồn đầu khi thêm sản phẩm, hoặc đếm cả kho một lần ở Tồn đầu kỳ (`kho-hang.md`, việc 12) |
 | Đối chiếu tiền SPX trong CRM | Đối soát (`tien-cod.md`); chưa mở thì đối chiếu tay |
 
 ## Câu chủ shop đã chốt (23–24/12)
@@ -189,6 +192,8 @@ Chỉ để tra. Dòng sau đè dòng trước; câu gạch ngang đã hết hi�
 Chủ shop đã trả lời 23/12: Sổ kế toán chỉ vẽ, chưa dùng (24/12 đổi lại: khóa menu, không vẽ); CTV làm giống các bên khác (hoa hồng 10%, đã chốt); Hộp chat gửi ảnh, video thẳng qua Pancake, không lưu trên máy chủ. Câu còn lại của từng module nằm ở cuối tệp của nó.
 
 Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm giống Nhanh, cái quan trọng thì làm, cái không thì hiện khóa. Báo cáo: không mang số cũ của Nhanh sang, nhưng luồng, nghiệp vụ và UI/UX báo cáo phải giống Nhanh, **quan trọng**. Các câu 1, 2, 3, 4, 6, 7, 8, 9, 10 ở bảng trên đã chốt; câu 5 (sửa, xóa phiếu kho) chốt 24/12: làm giống Nhanh. **Cho bán âm:** đơn nhân viên lên trong CRM được bán vượt tồn như Nhanh; việc máy chủ ở `don-hang.md`, việc 9.
+
+**Chủ shop 28/12:** mở khóa Yêu cầu về đơn hàng, Đặt cọc và Chuyển khoản, Cần gọi lại, Chuyển chậm, tab Website của sản phẩm, Chiến dịch, Quà sinh nhật, Flash sale. Mục nào trong số này còn ghi khóa ở dưới thì theo dòng này.
 
 **Chủ shop 23/12 (đêm):**
 - Dữ liệu Nhanh chỉ kéo về để thử, **không chuyển toàn bộ dữ liệu sang CRM**.

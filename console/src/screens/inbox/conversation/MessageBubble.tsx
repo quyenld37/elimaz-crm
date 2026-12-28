@@ -2,7 +2,7 @@
 // Bỏ, Gửi lại. OutgoingBubble là tin vừa bấm Gửi mà máy chủ chưa nhận.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { memo, useState, type ReactNode } from "react";
-import { ExternalLink, FileText, ImageOff, RotateCw, TriangleAlert } from "lucide-react";
+import { Clock, ExternalLink, FileText, ImageOff, RotateCw, TriangleAlert } from "lucide-react";
 import { discardMessage, getAttachmentUrl, resendMessage, type ChatAttachment, type ChatMessage } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
@@ -416,7 +416,8 @@ function Attachments({ m, pancake, end }: { m: ChatMessage; pancake: string; end
                 className="h-auto max-w-[min(100%,16rem)] justify-start py-2 text-primary-strong max-md:min-h-11"
               >
                 <a href={url} target="_blank" rel="noreferrer">
-                  <FileText /> <span className="truncate">{a.name ?? "Mở tệp"}</span>
+                  {a.type === "fallback" ? <ExternalLink /> : <FileText />}{" "}
+                  <span className="truncate">{a.name ?? (a.type === "fallback" ? "Mở liên kết" : "Mở tệp")}</span>
                 </a>
               </Button>
             )
@@ -477,6 +478,9 @@ function WithUrl({
     });
   }
   if (!failed && stored.isLoading) return <Skeleton className={cn("rounded-xl", box)} />;
+  const what = isImage(a) ? "Ảnh" : a.type === "video" ? "Video" : "Tệp";
+  // Tệp vừa gửi: kênh giữ, link xem lại về cùng lần đọc tin sau.
+  const waiting = a.status === "pending" && !failed;
   return (
     <div
       className={cn(
@@ -484,8 +488,8 @@ function WithUrl({
         box,
       )}
     >
-      <ImageOff aria-hidden className="size-4" />
-      {isImage(a) ? "Ảnh đã hết hạn" : a.type === "video" ? "Video đã hết hạn" : "Tệp đã hết hạn"}
+      {waiting ? <Clock aria-hidden className="size-4" /> : <ImageOff aria-hidden className="size-4" />}
+      {waiting ? `${what} chưa có bản xem lại` : `${what} đã hết hạn`}
     </div>
   );
 }

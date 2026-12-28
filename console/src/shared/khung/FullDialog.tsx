@@ -65,7 +65,7 @@ export function FullDialog({
 export function useLeaveGuard(
   what: string,
   title = `${what} có thay đổi chưa lưu`,
-  more: { text?: string; leave?: string } = {},
+  more: { text?: string; leave?: string; stay?: string } = {},
 ): {
   setDirty: (v: boolean) => void;
   isDirty: () => boolean;
@@ -94,7 +94,7 @@ export function useLeaveGuard(
         }}
       >
         <PopupFooter
-          cancel="Tiếp tục sửa"
+          cancel={more.stay ?? "Tiếp tục sửa"}
           confirm={more.leave ?? "Thoát không lưu"}
           danger
           onCancel={() => {

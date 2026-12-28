@@ -164,6 +164,8 @@ func (*CreateCommand) AutoRetryNotSent() bool { return false }
 type createResult struct {
 	TrackingCode string `json:"trackingCode"`
 	Fee          *int64 `json:"fee,omitempty"`
+	// Sort: lệnh ghi trước PR 11 không có trường này.
+	Sort SortCodes `json:"sort,omitzero"`
 }
 
 // createTarget là vận đơn của lệnh đã đọc kèm tài khoản (giải mã), adapter, yêu cầu gửi; refused khác nil: không gửi
@@ -253,6 +255,11 @@ func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 		return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonOrderCancelRequested}, nil
 	}
 	if t.refused != nil {
+		if t.refused.Status == commands.StatusRejected { // chưa gọi hãng: ghi lý do thật để đơn không báo nhầm là hãng từ chối
+			c.svc.noteCarrierError(ctx, *j.TenantID, t.row.ID, &CarrierError{
+				Code: t.refused.Reason, Message: "tài khoản hãng không dùng được, chưa gửi sang hãng",
+			})
+		}
 		return c.refuse(ctx, j, t, *t.refused, "")
 	}
 	req, err := createRequest(t)
@@ -261,7 +268,7 @@ func (c *CreateCommand) Execute(ctx context.Context, j queue.Job) (commands.Outc
 	}
 	res, err := t.ad.CreateShipment(ctx, t.acc, req)
 	if err == nil {
-		return doneOutcome(res.TrackingCode, res.Fee, res.FeeKnown)
+		return doneOutcome(res)
 	}
 	c.svc.noteCarrierError(ctx, *j.TenantID, t.row.ID, err)
 	if out, ok := retryGeneric(j, err); ok { // Task 628: hãng báo "thất bại chung" (SPX 13101): gửi lại cùng mã
@@ -289,10 +296,10 @@ func targetFailed(err error) (commands.Outcome, bool) {
 	return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonReadFailed}, true
 }
 
-func doneOutcome(tracking string, fee int64, feeKnown bool) (commands.Outcome, error) {
-	r := createResult{TrackingCode: tracking}
-	if feeKnown {
-		r.Fee = &fee
+func doneOutcome(res CreateResult) (commands.Outcome, error) {
+	r := createResult{TrackingCode: res.TrackingCode, Sort: res.Sort}
+	if res.FeeKnown {
+		r.Fee = &res.Fee
 	}
 	b, err := json.Marshal(r)
 	if err != nil {
@@ -389,7 +396,7 @@ func (c *CreateCommand) lookupOutcome(ctx context.Context, t createTarget) (comm
 	case err != nil:
 		return commands.Outcome{}, err
 	case st == commands.StatusDone && tracking != "":
-		return doneOutcome(tracking, 0, false)
+		return doneOutcome(CreateResult{TrackingCode: tracking})
 	case st == commands.StatusDone:
 		return commands.Outcome{Status: commands.StatusDone}, nil
 	case st == commands.StatusNotSent:
@@ -475,6 +482,9 @@ func (c *CreateCommand) OnDone(ctx context.Context, j queue.Job, result json.Raw
 		return nil
 	}
 	if err != nil || res.Conflict {
+		return err
+	}
+	if err := saveSortCodes(ctx, q, p.ShipmentID, r.Sort); err != nil {
 		return err
 	}
 	if err := q.ResolveCreateAnomaly(ctx, store.ResolveCreateAnomalyParams{

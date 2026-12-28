@@ -127,13 +127,14 @@ func TestMutM5_FlashBuyInputs(t *testing.T) {
 	s := f.schedule(1, 2, 10)
 	c := f.customers(1)[0]
 
-	// flashbuy.go:85 (|| đầu → &&): chỉ thiếu món hay chỉ thiếu khách đều là ErrInvalidInput.
+	// flashbuy.go:85 (|| đầu → &&): chỉ thiếu món, khách hay website đều là ErrInvalidInput.
 	for _, in := range []order.FlashBuyInput{
-		{ItemID: uuid.Nil, CustomerID: c, Qty: 1, ExternalRef: "MUT-NIL-ITEM", Now: f.start.Add(time.Minute)},
-		{ItemID: s.item, CustomerID: uuid.Nil, Qty: 1, ExternalRef: "MUT-NIL-CUST", Now: f.start.Add(time.Minute)},
+		{WebsiteID: f.site, ItemID: uuid.Nil, CustomerID: c, Qty: 1, ExternalRef: "MUT-NIL-ITEM", Now: f.start.Add(time.Minute)},
+		{WebsiteID: f.site, ItemID: s.item, CustomerID: uuid.Nil, Qty: 1, ExternalRef: "MUT-NIL-CUST", Now: f.start.Add(time.Minute)},
+		{ItemID: s.item, CustomerID: c, Qty: 1, ExternalRef: "MUT-NIL-SITE", Now: f.start.Add(time.Minute)},
 	} {
 		if _, err := f.buyOnce(t.Context(), in); !errors.Is(err, order.ErrInvalidInput) {
-			t.Errorf("thiếu món hay khách %+v: %v; muốn ErrInvalidInput", in, err)
+			t.Errorf("thiếu món, khách hay website %+v: %v; muốn ErrInvalidInput", in, err)
 		}
 	}
 
@@ -350,6 +351,7 @@ func TestMutM5_WebIntakeWiringAndCancelNote(t *testing.T) {
 	t.Parallel()
 	e := newOrderEnv(t)
 	now := time.Now().UTC().Truncate(time.Second)
+	site := e.staff.Site(t, e.tenant)
 	for name, w := range map[string]order.Writer{
 		"thiếu Queue":  {Events: events.NewRegistry()},
 		"thiếu Events": {Queue: queue.NewQueue()},
@@ -357,9 +359,9 @@ func TestMutM5_WebIntakeWiringAndCancelNote(t *testing.T) {
 		var wi order.WebIntake
 		var setErr error
 		err := e.app(func(tx pgx.Tx) error {
-			_, setErr = w.SetWebIntake(t.Context(), tx, true, "Nghỉ Tết", 1, e.actor, now)
+			_, setErr = w.SetWebIntake(t.Context(), tx, site, true, "Nghỉ Tết", 1, e.actor, now)
 			var err error
-			wi, err = order.GetWebIntake(t.Context(), tx)
+			wi, err = order.GetWebIntake(t.Context(), tx, site)
 			return err //nolint:wrapcheck // test
 		})
 		if setErr == nil || err != nil || wi.Paused || wi.Version != 1 {

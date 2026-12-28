@@ -1,12 +1,13 @@
 -- Ghi nhận đơn và hoa hồng theo dòng (Task 293–298). Đơn, phiếu trả, khách, COD chỉ đọc qua view công bố.
 
 -- name: LockOrder :exec
--- Khóa tư vấn theo đơn, lấy trước mọi khóa dòng: sự kiện đơn và nhân viên đổi ghi nhận của cùng đơn chạy lần lượt.
+-- Khóa tư vấn theo đơn gốc ngoài cùng (ExchangeRoots), lấy trước mọi khóa dòng: sự kiện đơn, nhân viên đổi ghi nhận và
+-- lượt duyệt của cùng một họ đơn đổi chạy lần lượt.
 SELECT pg_advisory_xact_lock(hashtextextended('affiliate.order:' || (@order_id::uuid)::text, 0));
 
 -- name: GetOrder :one
 SELECT id, code, seller_id, customer_id, status, channel, order_type, coalesce(ship_phone, '')::text AS ship_phone,
-       cod_amount, current_shipment_id, created_at, referral_ref
+       cod_amount, current_shipment_id, created_at, referral_ref, (deleted_at IS NOT NULL)::boolean AS deleted
 FROM ord.orders_v
 WHERE id = @id;
 
@@ -42,42 +43,106 @@ LIMIT 1;
 -- name: SellerKind :one
 SELECT kind FROM catalog.sellers_v WHERE seller_id = @seller_id;
 
--- name: CustomerMatch :one
--- Khách của đơn so với CTV: cùng SĐT hay cùng hồ sơ gốc (tự mua); cùng địa chỉ (tạm giữ). Địa chỉ so bỏ khác biệt hoa
--- thường, khoảng trắng.
-SELECT EXISTS (
-           SELECT 1 FROM customer.customer_identities_v AS i
-           JOIN customer.customers_v AS c ON c.id = i.customer_id
-           WHERE i.kind = 'phone' AND i.value = @phone
-             AND c.root_id = (SELECT o.root_id FROM customer.customers_v AS o WHERE o.id = @order_customer_id)
-       )::bool AS same_phone,
-       coalesce((SELECT o.root_id FROM customer.customers_v AS o WHERE o.id = @order_customer_id)
-                = (SELECT m.root_id FROM customer.customers_v AS m WHERE m.id = sqlc.narg(affiliate_customer_id)::uuid),
-                false)::bool AS same_customer,
-       EXISTS (
-           SELECT 1 FROM customer.customer_addresses_v AS x
-           JOIN customer.customer_addresses_v AS y
-             ON y.province_code = x.province_code AND y.ward_code = x.ward_code
-            AND lower(regexp_replace(y.street, '\s+', ' ', 'g')) = lower(regexp_replace(x.street, '\s+', ' ', 'g'))
-           WHERE x.customer_id = @order_customer_id AND y.customer_id = sqlc.narg(affiliate_customer_id)::uuid
-             AND x.street <> ''
-       )::bool AS same_address;
+-- name: ExchangeRoots :many
+-- Đơn gốc ngoài cùng của từng đơn (đơn không phải đơn đổi là gốc của chính nó), theo mã tăng dần để khóa.
+WITH RECURSIVE up AS (
+    SELECT d.id AS order_id, 0 AS depth
+    FROM unnest(@order_ids::uuid[]) AS d (id)
+    UNION ALL
+    SELECT r.order_id, up.depth + 1
+    FROM up
+    JOIN ord.returns_v AS r ON r.replacement_order_id = up.order_id
+    WHERE up.depth < 100
+)
+SELECT DISTINCT up.order_id::uuid AS order_id
+FROM up
+WHERE NOT EXISTS (SELECT 1 FROM ord.returns_v AS r WHERE r.replacement_order_id = up.order_id)
+ORDER BY 1;
 
--- name: RecentSamePhone :one
--- Số đơn đã ghi nhận cho CTV với cùng SĐT nhận từ mốc since (không tính đơn đang xét).
-SELECT count(*)::int
-FROM affiliate.affiliate_attributions AS a
-JOIN ord.orders_v AS o ON o.id = a.order_id
-WHERE a.affiliate_id = @affiliate_id AND a.attributed_at > @since::timestamptz AND o.ship_phone = @ship_phone::text
-  AND a.order_id <> @order_id;
+-- name: ExchangeFamilies :many
+-- Mọi đơn của các họ có gốc @roots, đơn gốc trước đơn đổi; parent_id là đơn bị đổi (uuid 0 ở gốc).
+WITH RECURSIVE down AS (
+    SELECT d.id AS order_id, '00000000-0000-0000-0000-000000000000'::uuid AS parent_id, 0 AS depth
+    FROM unnest(@roots::uuid[]) AS d (id)
+    UNION ALL
+    SELECT r.replacement_order_id, r.order_id, down.depth + 1
+    FROM down
+    JOIN ord.returns_v AS r ON r.order_id = down.order_id AND r.replacement_order_id IS NOT NULL
+    WHERE down.depth < 100
+)
+SELECT down.order_id::uuid AS order_id, down.parent_id::uuid AS parent_id
+FROM down
+ORDER BY down.depth, down.order_id;
+
+-- name: BuyerFacts :one
+-- Khách gốc và địa chỉ nhận của đơn. Địa chỉ chỉ để so trong bộ nhớ, không ghi đâu.
+SELECT coalesce((SELECT c.root_id FROM customer.customers_v AS c WHERE c.id = @customer_id::uuid), @customer_id::uuid)::uuid AS root_id,
+       s.province_code::text AS province_code, s.ward_code::text AS ward_code, s.street::text AS street
+FROM ord.order_ship_addresses_v AS s
+WHERE s.order_id = @order_id;
+
+-- name: BuyerAffiliates :many
+-- CTV chính là người mua: SĐT của CTV là SĐT nhận hay SĐT của khách (mọi hồ sơ cùng gốc @root_id), hoặc hồ sơ khách gắn
+-- với CTV cùng gốc. Tìm theo SĐT lúc xét vì affiliates.customer_id chỉ gắn lúc đăng ký.
+SELECT f.id, f.status, f.approved_at, (f.erased_at IS NOT NULL)::bool AS erased
+FROM affiliate.affiliates AS f
+WHERE f.phone = nullif(@ship_phone::text, '')
+   OR f.phone IN (SELECT i.value FROM customer.customer_identities_v AS i
+                  JOIN customer.customers_v AS c ON c.id = i.customer_id
+                  WHERE i.kind = 'phone' AND c.root_id = @root_id::uuid)
+   OR f.customer_id IN (SELECT c.id FROM customer.customers_v AS c WHERE c.root_id = @root_id::uuid)
+ORDER BY f.id;
+
+-- name: BuyerOrders :many
+-- Đơn đang xét (kể cả chưa ghi nhận) và các đơn đã ghi nhận cho CTV đặt từ @since tới đơn đang xét (cùng lúc thì theo mã
+-- đơn), cùng SĐT nhận hoặc cùng xã; bên gọi so tiếp khóa địa chỉ. goods: tiền hàng sau giảm giá, không phí giao, trừ
+-- hàng khách đã trả (cùng luật ReturnedQuantities). Không tính đơn hủy, hoàn hết, trả hàng, đã xóa, bị từ chối. visible:
+-- đơn trong giới hạn xem của người gọi, chỉ màn xem người mua dùng; tổng luôn cộng mọi đơn.
+WITH picked AS (
+    SELECT @order_id::uuid AS order_id
+    UNION ALL
+    SELECT a.order_id
+    FROM affiliate.affiliate_attributions AS a
+    WHERE a.affiliate_id = @affiliate_id AND a.order_id <> @order_id::uuid AND a.review_status <> 'rejected'
+      AND a.attributed_at >= @since::timestamptz
+      AND (a.attributed_at < @at::timestamptz OR (a.attributed_at = @at::timestamptz AND a.order_id < @order_id::uuid))
+)
+SELECT o.id, o.ship_phone, s.province_code::text AS province_code, s.ward_code::text AS ward_code, s.street::text AS street,
+       o.code, o.created_at, ord.order_visible(o.id)::bool AS visible,
+       coalesce((SELECT a.review_status FROM affiliate.affiliate_attributions AS a WHERE a.order_id = o.id), '')::text AS review_status,
+       (SELECT coalesce(sum(i.net_amount - i.net_amount * least(coalesce(t.qty, 0), i.quantity) / i.quantity), 0)
+        FROM ord.order_items_v AS i
+        LEFT JOIN (
+            SELECT ri.order_item_id,
+                   sum(CASE WHEN r.kind = 'partial_delivery' THEN ri.quantity ELSE ri.sellable_qty + ri.damaged_qty END) AS qty
+            FROM ord.returns_v AS r
+            JOIN ord.return_items_v AS ri ON ri.tenant_id = r.tenant_id AND ri.return_id = r.id
+            WHERE r.order_id = o.id AND r.status IN ('restocked', 'closed')
+              AND r.kind IN ('customer_return', 'exchange', 'partial_delivery')
+            GROUP BY ri.order_item_id
+        ) AS t ON t.order_item_id = i.id
+        WHERE i.order_id = o.id)::bigint AS goods
+FROM picked AS p
+JOIN ord.orders_v AS o ON o.id = p.order_id
+JOIN ord.order_ship_addresses_v AS s ON s.order_id = o.id
+WHERE o.deleted_at IS NULL AND o.status NOT IN ('cancelled', 'returned') AND o.order_type <> 'customer_return'
+  AND (o.id = @order_id::uuid
+       OR (@ship_phone::text <> '' AND o.ship_phone = @ship_phone::text)
+       OR (@ward_code::text <> '' AND s.ward_code = @ward_code::text AND s.province_code = @province_code::text));
+
+-- name: OrderSettled :one
+-- Đơn có hoa hồng đã duyệt hay đã trả: máy không đổi kết quả xét nữa.
+SELECT EXISTS (SELECT 1 FROM affiliate.commissions WHERE order_id = @order_id AND status IN ('approved', 'paid'))::bool;
 
 -- name: InsertAttribution :one
 INSERT INTO affiliate.affiliate_attributions (tenant_id, seller_id, order_id, affiliate_id, source_type, click_id, evidence,
                                               model, window_days, review_status, review_reason, attributed_at, rule_at,
-                                              updated_at, review_note, reviewed_by, reviewed_at)
+                                              updated_at, review_note, reviewed_by, reviewed_at, judged_key,
+                                              judged_amount)
 VALUES (current_setting('app.tenant_id')::uuid, @seller_id, @order_id, @affiliate_id, @source_type,
         sqlc.narg(click_id)::uuid, @evidence, @model, @window_days, @review_status, @review_reason, @attributed_at,
-        @rule_at, @now, @review_note, sqlc.narg(reviewed_by)::uuid, sqlc.narg(reviewed_at)::timestamptz)
+        @rule_at, @now, @review_note, sqlc.narg(reviewed_by)::uuid, sqlc.narg(reviewed_at)::timestamptz,
+        sqlc.narg(judged_key)::bytea, sqlc.narg(judged_amount)::bigint)
 RETURNING *;
 
 -- name: GetAttributionByOrder :one
@@ -87,6 +152,7 @@ SELECT * FROM affiliate.affiliate_attributions WHERE order_id = @order_id;
 SELECT * FROM affiliate.affiliate_attributions WHERE id = @id;
 
 -- name: UpdateAttribution :one
+-- Người đổi ghi nhận. judged_key, judged_amount chỉ có khi bấm Cho tính hay duyệt gắn CTV: dữ kiện người đó đã xem.
 UPDATE affiliate.affiliate_attributions
 SET affiliate_id  = @affiliate_id,
     source_type   = @source_type,
@@ -95,10 +161,32 @@ SET affiliate_id  = @affiliate_id,
     review_note   = @review_note,
     reviewed_by   = sqlc.narg(reviewed_by)::uuid,
     reviewed_at   = sqlc.narg(reviewed_at)::timestamptz,
+    judged_key    = sqlc.narg(judged_key)::bytea,
+    judged_amount = sqlc.narg(judged_amount)::bigint,
+    from_original = false,
     updated_at    = @now,
     version       = version + 1
 WHERE id = @id AND version = @version
 RETURNING *;
+
+-- name: RejudgeAttribution :one
+-- Máy đổi kết quả xét, bỏ người xử lý vì lần này là máy. judged_key, judged_amount: đơn đang giữ thì là lần xét gần nhất
+-- (số người duyệt đang xem); đơn người đã Cho tính thì vẫn là dữ kiện người đó đã xem; còn lại rỗng.
+UPDATE affiliate.affiliate_attributions
+SET review_status = @review_status,
+    review_reason = @review_reason,
+    from_original = @from_original,
+    judged_key    = sqlc.narg(judged_key)::bytea,
+    judged_amount = sqlc.narg(judged_amount)::bigint,
+    reviewed_by   = NULL,
+    reviewed_at   = NULL,
+    updated_at    = @now,
+    version       = version + 1
+WHERE id = @id
+RETURNING *;
+
+-- name: MarkJudged :exec
+UPDATE affiliate.affiliate_attributions SET judged_at = @now::timestamptz WHERE order_id = ANY (@order_ids::uuid[]);
 
 -- name: ListAttributions :many
 SELECT sqlc.embed(a), f.code AS affiliate_code, f.full_name AS affiliate_name, o.code AS order_code, o.status AS order_status,
@@ -118,8 +206,10 @@ ORDER BY a.id DESC
 LIMIT @lim::int;
 
 -- name: OrderAffiliateIDs :many
--- Mọi CTV có hoa hồng ở đơn (kể cả CTV cũ sau khi đổi ghi nhận).
-SELECT DISTINCT affiliate_id FROM affiliate.commissions WHERE order_id = @order_id;
+-- Mọi CTV được ghi nhận hay có hoa hồng ở các đơn (kể cả CTV cũ sau khi đổi ghi nhận).
+SELECT a.affiliate_id FROM affiliate.affiliate_attributions AS a WHERE a.order_id = ANY (@order_ids::uuid[])
+UNION
+SELECT c.affiliate_id FROM affiliate.commissions AS c WHERE c.order_id = ANY (@order_ids::uuid[]);
 
 -- name: LockOrderCommissions :many
 SELECT * FROM affiliate.commissions WHERE order_id = @order_id ORDER BY id FOR UPDATE;
@@ -150,26 +240,34 @@ SET quantity        = @quantity,
     updated_at      = @now
 WHERE id = @id AND status = @old_status AND reversed_amount = @old_reversed;
 
--- name: DueAffiliates :many
-SELECT DISTINCT affiliate_id FROM affiliate.commissions
-WHERE status = 'pending' AND approve_after <= @now::timestamptz
-ORDER BY affiliate_id;
+-- name: DueOrders :many
+-- Đơn có hoa hồng đến hạn: @counted là đơn đang được tính, không thì đơn đang giữ. Đơn lâu chưa xét đứng trước, nên phần
+-- vượt trần tới lượt ở lần sau.
+SELECT a.order_id FROM affiliate.affiliate_attributions AS a
+WHERE (a.review_status = 'ok') = @counted::bool
+  AND a.order_id IN (SELECT c.order_id FROM affiliate.commissions AS c
+                     WHERE c.status = 'pending' AND c.approve_after <= @now::timestamptz)
+ORDER BY a.judged_at NULLS FIRST, a.order_id
+LIMIT @lim::int;
 
 -- name: LockDueCommissions :many
--- Một trang hoa hồng đến hạn của CTV, sau mã @after: đơn chưa đạt vẫn pending nên phải đi tiếp qua chúng.
+-- Một trang hoa hồng đến hạn của CTV ở các đơn vừa xét, sau mã @after: đơn chưa đạt vẫn pending nên phải đi tiếp qua chúng.
 SELECT * FROM affiliate.commissions
 WHERE affiliate_id = @affiliate_id AND status = 'pending' AND approve_after <= @now::timestamptz AND id > @after::uuid
+  AND order_id = ANY (@order_ids::uuid[])
 ORDER BY id
 LIMIT @lim::int
 FOR UPDATE;
 
 -- name: OrderApprovable :one
 -- Điều kiện duyệt của đơn: ghi nhận ổn, đơn đang Thành công (hãng có thể vừa đảo "đã giao" mà sự kiện chưa chạy tới hoa
--- hồng), không phiếu trả mở, tiền COD đã về shop (chỉ xét khi cài đặt bật).
+-- hồng), không phiếu trả mở, không có đề nghị đổi CTV đang chờ, tiền COD đã về shop (chỉ xét khi cài đặt bật).
 SELECT (a.review_status = 'ok')::bool AS review_ok,
        (o.status = 'delivered' AND o.deleted_at IS NULL)::bool AS delivered,
        EXISTS (SELECT 1 FROM ord.returns_v AS r
                WHERE r.order_id = a.order_id AND r.status IN ('requested', 'received'))::bool AS return_open,
+       EXISTS (SELECT 1 FROM affiliate.change_requests AS q
+               WHERE q.order_id = a.order_id AND q.status = 'open')::bool AS request_open,
        (o.cod_amount = 0 OR coalesce(
            (SELECT s.shop_received > 0 AND s.carrier_holding = 0 AND s.to_collect = 0
             FROM cash.shipment_cod_v AS s WHERE s.shipment_id = o.current_shipment_id), false))::bool AS cod_settled
@@ -242,7 +340,9 @@ ORDER BY a.id DESC
 LIMIT @lim::int;
 
 -- name: ScopeOrders :many
--- Đơn của hoa hồng hay ghi nhận gọi theo mã (giới hạn xem đơn, PR PQ-5). Mã uuid duy nhất nên không cần nói loại.
+-- Đơn của hoa hồng, ghi nhận hay đề nghị gọi theo mã (giới hạn xem đơn, PR PQ-5). Mã uuid duy nhất nên không cần nói loại.
 SELECT c.order_id FROM affiliate.commissions AS c WHERE c.id = @id
 UNION
-SELECT a.order_id FROM affiliate.affiliate_attributions AS a WHERE a.id = @id;
+SELECT a.order_id FROM affiliate.affiliate_attributions AS a WHERE a.id = @id
+UNION
+SELECT r.order_id FROM affiliate.change_requests AS r WHERE r.id = @id AND r.order_id IS NOT NULL;

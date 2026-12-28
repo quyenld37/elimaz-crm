@@ -91,6 +91,27 @@ func (q *Queries) CommissionPayouts(ctx context.Context, commissionID uuid.UUID)
 	return items, nil
 }
 
+const heldAmounts = `-- name: HeldAmounts :one
+SELECT coalesce(sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'estimated'), 0)::bigint AS estimated,
+       coalesce(sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'pending'), 0)::bigint   AS pending
+FROM affiliate.commissions AS c
+JOIN affiliate.affiliate_attributions AS a ON a.tenant_id = c.tenant_id AND a.id = c.attribution_id
+WHERE c.affiliate_id = $1 AND a.review_status = 'held'
+`
+
+type HeldAmountsRow struct {
+	Estimated int64
+	Pending   int64
+}
+
+// Phần của số dự kiến và số chờ duyệt (Balances) nằm ở đơn máy đang giữ.
+func (q *Queries) HeldAmounts(ctx context.Context, affiliateID uuid.UUID) (HeldAmountsRow, error) {
+	row := q.db.QueryRow(ctx, heldAmounts, affiliateID)
+	var i HeldAmountsRow
+	err := row.Scan(&i.Estimated, &i.Pending)
+	return i, err
+}
+
 const insertEntry = `-- name: InsertEntry :exec
 INSERT INTO affiliate.affiliate_ledger_entries (tenant_id, transfer_id, affiliate_id, account, amount, created_at)
 VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4, $5)
@@ -157,7 +178,9 @@ func (q *Queries) InsertTransfer(ctx context.Context, arg InsertTransferParams) 
 
 const listTransfers = `-- name: ListTransfers :many
 SELECT t.id, t.kind, t.reason, t.actor_type, t.actor_id, t.created_at, t.commission_id, t.payout_id,
-       coalesce(o.code, '')::text AS order_code,
+       coalesce(o.code, '')::text AS order_code, t.idempotency_key,
+       coalesce(c.status, '')::text AS commission_status, coalesce(c.cancel_reason, '')::text AS cancel_reason,
+       coalesce(c.accrual_seq, 0)::int AS accrual_seq, coalesce(c.quantity, 0)::int AS commission_quantity,
        coalesce(sum(e.amount) FILTER (WHERE e.account = 'pending'), 0)::bigint      AS pending,
        coalesce(sum(e.amount) FILTER (WHERE e.account = 'approved'), 0)::bigint     AS approved,
        coalesce(sum(e.amount) FILTER (WHERE e.account = 'paid'), 0)::bigint         AS paid,
@@ -169,7 +192,8 @@ LEFT JOIN ord.orders_v AS o ON o.id = c.order_id AND ord.order_visible(o.id)
 WHERE ($1::uuid IS NULL OR t.affiliate_id = $1::uuid)
   AND ($2::uuid IS NULL OR t.commission_id = $2::uuid)
   AND ($3::uuid IS NULL OR t.id < $3::uuid)
-GROUP BY t.id, t.kind, t.reason, t.actor_type, t.actor_id, t.created_at, t.commission_id, t.payout_id, o.code
+GROUP BY t.id, t.kind, t.reason, t.actor_type, t.actor_id, t.created_at, t.commission_id, t.payout_id, o.code,
+         t.idempotency_key, c.status, c.cancel_reason, c.accrual_seq, c.quantity
 ORDER BY t.id DESC
 LIMIT $4::int
 `
@@ -182,19 +206,24 @@ type ListTransfersParams struct {
 }
 
 type ListTransfersRow struct {
-	ID           uuid.UUID
-	Kind         string
-	Reason       string
-	ActorType    string
-	ActorID      *uuid.UUID
-	CreatedAt    time.Time
-	CommissionID *uuid.UUID
-	PayoutID     *uuid.UUID
-	OrderCode    string
-	Pending      int64
-	Approved     int64
-	Paid         int64
-	TaxWithheld  int64
+	ID                 uuid.UUID
+	Kind               string
+	Reason             string
+	ActorType          string
+	ActorID            *uuid.UUID
+	CreatedAt          time.Time
+	CommissionID       *uuid.UUID
+	PayoutID           *uuid.UUID
+	OrderCode          string
+	IdempotencyKey     string
+	CommissionStatus   string
+	CancelReason       string
+	AccrualSeq         int32
+	CommissionQuantity int32
+	Pending            int64
+	Approved           int64
+	Paid               int64
+	TaxWithheld        int64
 }
 
 // Bút toán của CTV, mới nhất trước; mỗi bút toán một dòng với số đổi của từng ngăn. Đơn ngoài giới
@@ -223,6 +252,11 @@ func (q *Queries) ListTransfers(ctx context.Context, arg ListTransfersParams) ([
 			&i.CommissionID,
 			&i.PayoutID,
 			&i.OrderCode,
+			&i.IdempotencyKey,
+			&i.CommissionStatus,
+			&i.CancelReason,
+			&i.AccrualSeq,
+			&i.CommissionQuantity,
 			&i.Pending,
 			&i.Approved,
 			&i.Paid,

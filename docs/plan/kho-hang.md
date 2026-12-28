@@ -16,26 +16,26 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 Phần A, dữ liệu giả:
 
-- [ ] 1. Danh sách phiếu xuất nhập kho
-- [ ] 2. Nhập kho
-- [ ] 3. Xuất kho
-- [ ] 4. Xem một phiếu
-- [ ] 4b. Sửa phiếu, Xóa phiếu lập tay (chủ shop 24/12: làm giống Nhanh)
-- [ ] 8. Kiểm kho theo sản phẩm, Bù trừ (chủ shop 23/12: chức năng chính)
-- [ ] 9. Tab Sản phẩm xuất nhập kho (chủ shop 23/12 đêm: mở khóa, nhân viên kho có dùng)
-- [ ] 5. Menu Kho hàng, các mục phụ khóa
-- [ ] 6. Tự kiểm trọn luồng → chủ shop chốt giao diện
+- [x] 1. Danh sách phiếu xuất nhập kho
+- [x] 2. Nhập kho
+- [x] 3. Xuất kho
+- [x] 4. Xem một phiếu
+- [x] 4b. Sửa phiếu, Xóa phiếu lập tay (chủ shop 24/12: làm giống Nhanh)
+- [x] 8. Kiểm kho theo sản phẩm, Bù trừ (chủ shop 23/12: chức năng chính)
+- [x] 9. Tab Sản phẩm xuất nhập kho (chủ shop 23/12 đêm: mở khóa, nhân viên kho có dùng)
+- [x] 5. Menu Kho hàng, các mục phụ khóa
+- [x] 6. Tự kiểm trọn luồng → chủ shop chốt giao diện
 
 Phần B:
 
-- [ ] 7. Nối API thật
+- [x] 7. Nối API thật
 
 **Để sau, đang khóa:**
 
 - [ ] 10. In phiếu, Nhập từ Excel
 - [ ] 11. Hàng lỗi
 - [ ] 12. Tồn đầu kỳ (**mở trước ngày bắt đầu dùng CRM thật**; không chuyển dữ liệu Nhanh sang nên tồn phải đếm và nhập lại)
-- [ ] 13. Hàng hoàn của đơn cũ (**mở trước ngày bắt đầu dùng CRM thật**)
+- 13. Hàng hoàn của đơn cũ: **bỏ** (chủ shop 28/12: CRM chạy độc lập, không liên quan dữ liệu Nhanh)
 - [ ] 14. Hàng giữ quá lâu
 - [ ] 15. Các màn máy chủ chưa có gì
 
@@ -257,7 +257,9 @@ Nhanh không có màn này; máy chủ CRM làm sẵn cho ngày bắt đầu dù
 
 **API và cách kiểm:** `createOpeningStocktake`, `getOpeningStocktake`, `recordStocktakeCount`, `incrementStocktakeLine`, `postOpeningStocktake`, `checkOpeningStocktake`: đủ. Kiểm: còn 1 dòng chưa đếm, chốt hai lần.
 
-## Việc 13 (khóa, để sau). Hàng hoàn của đơn cũ
+## Việc 13 (bỏ). Hàng hoàn của đơn cũ
+
+**Chủ shop 28/12: không làm,** vì CRM chạy độc lập với Nhanh. Mục khóa trên menu gỡ khi sửa màn Kho lần tới. Phần dưới giữ để tra cứu.
 
 Nhanh không có màn này. Dùng khi hàng của đơn tạo bên Nhanh hoàn về sau ngày chuyển.
 

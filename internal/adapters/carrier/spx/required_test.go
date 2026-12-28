@@ -1,11 +1,13 @@
 package spx_test
 
 import (
+	"errors"
 	"testing"
 
 	"elimaz.com.vn/crm/internal/adapters/carrier/carriertest"
 	"elimaz.com.vn/crm/internal/adapters/carrier/spx/spxtest"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
+	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
 // allCalls là tổng số lời gọi máy chủ giả nhận (mọi thao tác adapter dùng).
@@ -56,6 +58,15 @@ func TestEstimateAddressFeeDetail(t *testing.T) {
 	}
 }
 
+// checkReadable: câu lý do hiện trên đơn còn nguyên sau bộ che dữ liệu cá nhân (nhân viên biết sai ở người gửi hay nhận).
+func checkReadable(t *testing.T, name string, err error) {
+	t.Helper()
+	ce, ok := errors.AsType[*fulfillment.CarrierError](err)
+	if !ok || ce.Message == "" || logging.ScrubText(ce.Message) != ce.Message {
+		t.Errorf("%s: lý do hiện trên đơn bị che hay rỗng: %v", name, err)
+	}
+}
+
 // 1.2: tên, địa chỉ chi tiết người gửi và người nhận là "Y": rỗng (hay chỉ khoảng trắng) → chặn trước, từ chối
 // spx_missing_field với câu tiếng Việt, không gọi 1.1 hay 1.2 (trước đây trường omitempty bị bỏ khỏi thân và SPX trả
 // 11001). Đơn đủ: thân 1.2 có đủ mọi trường bắt buộc (máy giả kiểm như SPX).
@@ -75,7 +86,13 @@ func TestCreateRequiredFields(t *testing.T) {
 		c.edit(&r)
 		_, err := e.ad.CreateShipment(ctx(t), e.acc, r)
 		carrierErr(t, c.name, err, fulfillment.ClassRejected, "spx_missing_field")
+		checkReadable(t, c.name, err)
 	}
+	r := createReq(e, "E261201REQ08")
+	r.To.Phone = "123"
+	_, err := e.ad.CreateShipment(ctx(t), e.acc, r)
+	carrierErr(t, "SĐT người nhận", err, fulfillment.ClassRejected, "spx_phone_invalid")
+	checkReadable(t, "SĐT người nhận", err)
 	if n := allCalls(e); n != 0 {
 		t.Errorf("thiếu trường mà vẫn gọi mạng %d lần", n)
 	}

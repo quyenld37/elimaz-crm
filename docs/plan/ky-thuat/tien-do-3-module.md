@@ -1,15 +1,8 @@
 # Tiến độ Sản phẩm, Kho hàng, Khách hàng
 
-Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng`. Chỉ báo điều phối đánh ✅ khi đã kiểm và có bằng chứng.
+Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng`. Chỉ đánh ✅ khi đã kiểm và có bằng chứng.
 
-## Tổng
-
-| Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
-|---|---|---|---|---|
-| Sản phẩm | 8/8 | ✅ 25/12 | 5/5 | ✅ 25/12 |
-| Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 |
-| Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 |
-| **Cả ba** | **24/24** | **3/3** | **14/14** | **3/3** |
+**Bảng tổng 12 module nằm ở một chỗ duy nhất: `docs/plan/trang-thai.md`, mục "Đang ở đâu".** Tệp này chỉ giữ từng task và bằng chứng.
 
 ## Sản phẩm
 
@@ -34,7 +27,9 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | Màn 6 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | Pull request 104: CI xanh, đã gộp; vitest 1.041 test đạt; điều phối tự bấm thêm, sửa, xóa, XNK trên dữ liệu giả ở 1512, xem danh sách 768, 375. Chưa chạy với máy chủ thật; ảnh tab Đã xóa làm ở pull request máy chủ riêng |
 | Lỗi nhỏ | Ảnh tab Đã xóa; giá dòng mới, xuống dòng tên dài, chữ tìm kiếm | Opus | ✅ Đã pass | 27/12 | Pull request 116 (reviewer ĐẠT), 147: CI xanh, đã gộp |
 | Màu, Size | Tạo sẵn thuộc tính Màu sắc, Kích thước: thiếu hai mục này thì máy chủ thật không thêm được sản phẩm | Opus | ✅ Đã pass | 27/12 | Pull request 163: reviewer ĐẠT tại `d03b4507`, CI xanh đủ 8 phần test; đã gộp; lên máy chủ 27/12, bản `df93b03e` |
-| Nghiệm thu | Thêm, sửa, xóa, khôi phục `[TEST]` trên máy chủ thật | Opus | ✅ Đã pass phần đã thử | 27/12 | `docs/plan/bang-chung/san-pham/README.md`: đạt, kể cả tải ảnh, tồn đầu, mất mạng; tìm ra hai lỗi ở form, đã sửa, thử lại trên CRM thật đạt 28/12; còn chưa thử vai trò nhân viên, điện thoại thật |
+| Nghiệm thu | Thêm, sửa, xóa, khôi phục `[TEST]` trên máy chủ thật | Opus | ✅ Đã pass phần đã thử | 27/12 | `docs/plan/bang-chung/san-pham/README.md`: đạt, kể cả tải ảnh, tồn đầu, mất mạng; tìm ra hai lỗi ở form, đã sửa, thử lại trên CRM thật đạt 28/12; đối chiếu nốt với plan 28/12: đạt; một lỗi lưu sản phẩm con cùng ảnh đã sửa (PR 224), thử lại trên CRM thật đạt; còn chưa thử đăng nhập vai trò nhân viên, điện thoại thật |
+| SP-6 | Điều kiện hiện lên website | Opus | ⬜ Chưa |  |  |
+| Màn 13 | Tab Website của sản phẩm | Sonnet | ⬜ Chưa |  |  |
 
 ## Kho hàng
 
@@ -58,6 +53,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ✅ Đã pass | 25/12 | Pull request 77: reviewer ĐẠT, CI xanh; đã gộp |
 | KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ✅ Đã pass | 25/12 | Pull request 24: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | Màn 7 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | PR 110, CI xanh, đã gộp; vitest 1.101 test đạt; bấm thử trên dữ liệu giả, chưa chạy với máy chủ thật |
+| Nghiệm thu | Mọi luồng Kho trên máy chủ thật với hàng giả, và xem trang thật | Opus | ✅ Đã pass | 28/12 | 44/44 bước trình duyệt (lượt GitHub 52146390732): phiếu, kiểm kho, bù trừ, 14 nhóm quyền, giấu giá nhập với Kiểm soát viên, iPhone và Android giả lập. Trang thật bản `401e338f`: xem đủ màn, lập rồi hủy KK-000003, tồn không đổi. Lỗi tìm thấy đã sửa ở pull request 160, 170. Chưa kiểm: máy quét và điện thoại cầm tay thật |
 
 ## Khách hàng
 

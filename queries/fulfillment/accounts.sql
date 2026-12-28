@@ -112,3 +112,14 @@ RETURNING prev.prev_status, a.tenant_id, a.carrier_key;
 -- name: WarehousePickup :one
 -- Địa chỉ lấy hàng của kho (view công bố của inventory, docs/views.md).
 SELECT pickup_address, pickup_phone FROM inventory.warehouses_v WHERE warehouse_id = @warehouse_id;
+
+-- name: ShopSenders :many
+-- SĐT, địa chỉ lấy hàng của các kho đã nhập, để in lên phiếu; kho đang dùng trước. Tên tỉnh, xã tra ở danh mục, cả mã
+-- đã ngừng dùng.
+SELECT w.warehouse_id, w.pickup_phone,
+       concat_ws(', ', nullif(w.pickup_address ->> 'line', ''), u.name, p.name)::text AS address
+FROM inventory.warehouses_v w
+LEFT JOIN customer.admin_units_v u ON u.code = w.pickup_address ->> 'ward_code' AND u.level = 'ward'
+LEFT JOIN customer.admin_units_v p ON p.code = w.pickup_address ->> 'province_code' AND p.level = 'province'
+WHERE coalesce(w.pickup_address ->> 'line', '') <> ''
+ORDER BY (w.status = 'active') DESC, w.code;

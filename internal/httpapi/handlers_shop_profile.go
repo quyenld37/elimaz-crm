@@ -26,13 +26,17 @@ import (
 func (h *handler) GetShopProfile(ctx context.Context) (gen.GetShopProfileRes, error) {
 	var p fulfillment.ShopProfile
 	var version int64
+	var senders []fulfillment.ShopSender
 	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
-		p, version, err = fulfillment.GetShopProfile(ctx, tx)
+		if p, version, err = fulfillment.GetShopProfile(ctx, tx); err != nil {
+			return err //nolint:wrapcheck // fulfillment đã bọc
+		}
+		senders, err = fulfillment.ListShopSenders(ctx, tx)
 		return err //nolint:wrapcheck // fulfillment đã bọc
 	}); err != nil {
 		return nil, fmt.Errorf("đọc thông tin shop: %w", err)
 	}
-	out := shopProfileOut(p, version)
+	out := shopProfileOut(p, version, senders)
 	if u, ok := authUser(ctx); !ok || !identity.Can(u, "shop.settings.manage", nil) {
 		out.Business = gen.OptShopBusinessProfile{}
 	}
@@ -76,7 +80,11 @@ func (h *handler) PutShopProfile(ctx context.Context, req *gen.PutShopProfileReq
 			for _, field := range before.ChangedFields(p) {
 				b[field], a[field] = "old", "new"
 			}
-			return shopProfileOut(p, req.Version+1),
+			senders, err := fulfillment.ListShopSenders(ctx, tx)
+			if err != nil {
+				return nil, err //nolint:wrapcheck // fulfillment đã bọc
+			}
+			return shopProfileOut(p, req.Version+1, senders),
 				h.audit(ctx, tx, u, "shop.profile.update", "shop.profile", u.TenantID, b, a)
 		})
 	if err != nil {
@@ -85,12 +93,17 @@ func (h *handler) PutShopProfile(ctx context.Context, req *gen.PutShopProfileReq
 	return out.(*gen.ShopProfile), nil //nolint:forcetypeassert // fn trên trả *gen.ShopProfile
 }
 
-func shopProfileOut(p fulfillment.ShopProfile, version int64) *gen.ShopProfile {
+func shopProfileOut(p fulfillment.ShopProfile, version int64, senders []fulfillment.ShopSender) *gen.ShopProfile {
+	from := make([]gen.ShopSender, 0, len(senders))
+	for _, s := range senders {
+		from = append(from, gen.ShopSender{WarehouseId: s.WarehouseID, Phone: string(s.Phone), Address: string(s.Address)})
+	}
 	return &gen.ShopProfile{
 		Name: p.Name, Phone: string(p.Phone), Address: string(p.Address),
 		Business: gen.NewOptShopBusinessProfile(gen.ShopBusinessProfile{
 			Name: p.Business.Name, Address: p.Business.Address, TaxCode: p.Business.TaxCode, Place: p.Business.Place,
 		}),
+		Senders: from,
 		Version: version,
 	}
 }

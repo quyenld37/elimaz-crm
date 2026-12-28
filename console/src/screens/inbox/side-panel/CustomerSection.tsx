@@ -70,6 +70,7 @@ export function CustomerSection({
   const conversationId = detail.conversation.id;
   const secret = customerPrivate(info, can("customer.read"));
   const canWrite = can("customer.write");
+  const canDetail = can("customer.detail");
   const [dialog, setDialog] = useState(false);
   const calls = useQuery({
     queryKey: callsKey(conversationId),
@@ -211,9 +212,11 @@ export function CustomerSection({
               </Fact>
             </dl>
           )}
-          <Button asChild variant="outline" size="sm" className="self-start max-md:h-11">
-            <Link to={`/khach/${info.rootId}`}>Mở hồ sơ</Link>
-          </Button>
+          {canDetail && (
+            <Button asChild variant="outline" size="sm" className="self-start max-md:h-11">
+              <Link to={`/khach/${info.rootId}`}>Mở hồ sơ</Link>
+            </Button>
+          )}
         </>
       )}
       {dialog && (

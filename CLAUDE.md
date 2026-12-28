@@ -53,6 +53,11 @@ Chủ shop duyệt, không đọc code.
 - Đề xuất nào cũng ghi: được · mất · tốn · cách khác.
 - Báo xong kèm kết quả thật (tên test, tên hàm khớp mã thật); chưa kiểm gì thì nói ra.
 - Sửa cùng một lỗi 2 lần không được: dừng, hỏi chủ shop.
+- Xem, nghiệm thu trang thật `crm.elimaz.com.vn`: mặc định dùng Chrome của chủ shop (Claude in Chrome), chủ shop đã
+  đăng nhập sẵn (chủ shop 28/12/2026). Không dùng trình duyệt trong app, không tự nhập mật khẩu; Chrome chưa kết nối
+  hay hết đăng nhập thì báo chủ shop.
+- CRM và web.elimaz.com.vn đang là hệ thống thử (chủ shop 28/12/2026): tự bật, thêm, sửa, xóa cài đặt và dữ liệu,
+  không hỏi từng bước. Khi chạy thật thì bỏ dòng này, việc đổi tồn, đơn, tiền lại hỏi trước.
 - Gọn nhất đạt yêu cầu (ponytail). Chọn công nghệ so bằng kiến trúc, vận hành, số đo, không vì "quen". Thư viện
   ngoài danh sách ADR-44 (`docs/adr/`): ghi một dòng vào `docs/phu-thuoc.md`.
 
@@ -70,6 +75,8 @@ Chủ shop duyệt, không đọc code.
   request và sửa tới khi CI xanh, không hỏi từng bước; báo ngắn: xong gì, chưa kiểm gì, cần chủ shop quyết gì.
 - Gộp vào `main` chỉ qua pull request, GitHub chặn khi `pr-xong` hoặc `imager-vips` chưa xanh (chủ shop 25/12/2026):
   - Mở xong thì bật tự gộp, `gh pr merge <số> --auto --merge`. CI xanh là GitHub gộp.
+  - Luôn bật Auto-fix cho pull request vừa mở, không hỏi (chủ shop 28/12/2026): `mcp__ccd_pr__set_monitor` với `url`,
+    `auto_fix: true`, `address_comments: true`. Chỉ cho pull request do phiên đó mở trong repo CRM.
   - Vùng rủi ro (bảng trên) cũng tự gộp khi CRM còn ở môi trường dev, sau khi `reviewer` ĐẠT. Trước khi CRM chạy
     thật: hỏi chủ shop có đưa vùng này về chủ shop tự gộp không.
 - Xóa hay tắt test Go: ghi `Bỏ test: <tệp> — <lý do>` vào thông điệp commit; CI kiểm dòng này.
@@ -86,6 +93,9 @@ Chủ shop duyệt, không đọc code.
 - Không để SĐT, địa chỉ, nội dung tin, token vào log, dấu vết, cảnh báo hay audit; dữ liệu cá nhân dùng kiểu có
   `LogValue()`.
 - Dữ liệu khách thật chỉ ở server, không vào testdata hay nhánh `ci/*`, vì repo công khai.
+- CRM là hệ thống mới, chạy độc lập với CRM Nhanh (chủ shop 28/12/2026): dữ liệu chạy thật là dữ liệu sạch, nhập mới
+  trong CRM. Thiết kế module nào cũng không tính tới đơn, tồn, khách, mã giảm giá đang nằm bên Nhanh. Nhanh chỉ để xem
+  cách làm và giao diện.
 - CRM không đọc, không gọi Nhanh, trừ ADR-48 (`crm nhanh-snapshot`, `crm nhanh-import-products`,
   `internal/adapters/nhanh`, chỉ đọc); `tests/arch/no_nhanh_test.go` cấm nơi khác.
 - Tích hợp dịch vụ ngoài: gọi API thật một lần trước khi thiết kế; tài liệu khác API thật thì theo API thật và báo

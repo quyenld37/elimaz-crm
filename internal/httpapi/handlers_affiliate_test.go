@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/platform/config"
 	"elimaz.com.vn/crm/internal/platform/fieldcrypt"
@@ -88,6 +90,10 @@ func TestAffiliateAPI_StaffFlow(t *testing.T) { //nolint:gocognit,funlen // mộ
 	f = e.ok("duyệt", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/approve", affMgr, "a6", `{"version":2,"tier":"koc"}`), http.StatusOK)
 	if f["code"] != "NAM001" || f["status"] != "active" || f["tier"] != "koc" {
 		t.Fatalf("sau duyệt: %v", f)
+	}
+	e.staff.ExecSQL(t, e.tenant, `UPDATE platform.websites SET domain = 'web.shop.test' WHERE is_default`)
+	if d := e.ok("chi tiết CTV", e.do(http.MethodGet, "/api/v1/affiliates/"+id, affMgr, "", ""), http.StatusOK); d["websiteDomain"] != "web.shop.test" {
+		t.Fatalf("tên miền dựng link: %v", d["websiteDomain"])
 	}
 	list := e.ok("danh sách", e.do(http.MethodGet, "/api/v1/affiliates?q=nam", affMgr, "", ""), http.StatusOK)
 	counts, _ := list["counts"].(map[string]any)
@@ -239,6 +245,33 @@ func TestAffiliateAPI_ListFilters(t *testing.T) {
 	}
 }
 
+// Mốc giữ đơn: màn cũ không gửi hai trường mới thì giữ giá trị đang lưu; gửi ngoài khoảng, kể cả 0, thì từ chối.
+func TestAffiliateSettingsAPI_BuyerHold(t *testing.T) {
+	t.Parallel()
+	e := newAffEnv(t)
+	const path = "/api/v1/affiliate-settings"
+	want := func(label string, s map[string]any, amount, days float64) {
+		t.Helper()
+		if s["buyerHoldAmount"] != amount || s["buyerHoldDays"] != days {
+			t.Fatalf("%s: %v đồng, %v ngày", label, s["buyerHoldAmount"], s["buyerHoldDays"])
+		}
+	}
+	s := e.ok("mặc định", e.do(http.MethodGet, path, affOwner, "", ""), http.StatusOK)
+	want("mặc định", s, 3_000_000, 30)
+	s["buyerHoldAmount"], s["buyerHoldDays"] = 5_000_000, 45
+	s = e.ok("đổi mốc", e.do(http.MethodPut, path, affOwner, "h1", jsonBody(t, s)), http.StatusOK)
+	want("đổi mốc", s, 5_000_000, 45)
+	delete(s, "buyerHoldAmount")
+	delete(s, "buyerHoldDays")
+	s = e.ok("không gửi", e.do(http.MethodPut, path, affOwner, "h2", jsonBody(t, s)), http.StatusOK)
+	want("không gửi", s, 5_000_000, 45)
+	s["buyerHoldAmount"] = 0
+	expect(t, "mốc 0", e.do(http.MethodPut, path, affOwner, "h3", jsonBody(t, s)), http.StatusUnprocessableEntity, "invalid_input")
+	s["buyerHoldAmount"], s["buyerHoldDays"] = 5_000_000, 91
+	expect(t, "91 ngày", e.do(http.MethodPut, path, affOwner, "h4", jsonBody(t, s)), http.StatusBadRequest, codeBadRequest)
+	want("sau từ chối", e.ok("đọc lại", e.do(http.MethodGet, path, affOwner, "", ""), http.StatusOK), 5_000_000, 45)
+}
+
 func jsonBody(t *testing.T, v any) string {
 	t.Helper()
 	b, err := json.Marshal(v)
@@ -246,4 +279,64 @@ func jsonBody(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+// Trùng CCCD: từ chối kèm hồ sơ đang dùng số đó, số CCCD không vào thân lỗi hay audit. Trùng tài khoản ngân hàng: vẫn duyệt,
+// cảnh báo có ở hồ sơ trước và sau khi duyệt.
+func TestAffiliateAPI_DuplicateIdentity(t *testing.T) {
+	t.Parallel()
+	const cccd, account = "001090012345", "0123456789012"
+	e := newAffEnv(t)
+	create := func(key, phone, idNumber string) (id, path string) {
+		t.Helper()
+		f := e.ok("tạo "+key, e.do(http.MethodPost, "/api/v1/affiliates", affMgr, key,
+			fmt.Sprintf(`{"fullName":"Nguyễn Văn Nam","phone":%q}`, phone)), http.StatusCreated)
+		id = fmt.Sprint(f["id"])
+		path = "/api/v1/affiliates/" + id
+		e.ok("hồ sơ "+key, e.do(http.MethodPut, path+"/payout-profile", affMgr, key+"-hs", fmt.Sprintf(
+			`{"idNumber":%q,"bankBin":"970436","bankName":"Vietcombank","bankAccount":%q,"accountHolder":"NGUYEN VAN NAM"}`, idNumber, account)), http.StatusOK)
+		return id, path
+	}
+	first, _ := create("a", "0912345678", cccd)
+	second, path := create("b", "0987654321", cccd)
+	verify := func(key string, version int) *httptest.ResponseRecorder {
+		return e.do(http.MethodPost, path+"/payout-profile/verify", affOwner, key, fmt.Sprintf(`{"version":%d}`, version))
+	}
+	rec := verify("v1", 1)
+	if raw := rec.Body.String(); strings.Contains(raw, cccd) || strings.Contains(raw, account) {
+		t.Fatalf("thân lỗi lộ số: %s", raw)
+	}
+	if b := decodeJSON(t, rec); rec.Code != http.StatusConflict || b["error"] != "duplicate_identity" || b["affiliateId"] != first ||
+		b["affiliateCode"] != nil || b["debtAmount"] != nil {
+		t.Fatalf("trùng CCCD: %d %v", rec.Code, b)
+	}
+
+	e.ok("sửa CCCD", e.do(http.MethodPut, path+"/payout-profile", affMgr, "b-hs2", fmt.Sprintf(
+		`{"idNumber":"079190002345","bankBin":"970436","bankName":"Vietcombank","bankAccount":%q,"accountHolder":"NGUYEN VAN NAM"}`, account)), http.StatusOK)
+	profile := func() map[string]any {
+		p, _ := e.ok("hồ sơ CTV", e.do(http.MethodGet, path, affMgr, "", ""), http.StatusOK)["profile"].(map[string]any)
+		return p
+	}
+	before := profile()
+	approved := e.ok("duyệt", verify("v2", 2), http.StatusOK)
+	for label, p := range map[string]map[string]any{"trước khi duyệt": before, "duyệt": approved, "sau khi duyệt": profile()} {
+		shared, _ := p["sharedBank"].([]any)
+		if len(shared) != 1 || shared[0].(map[string]any)["affiliateId"] != first { //nolint:forcetypeassert // test
+			t.Fatalf("%s: %v", label, p["sharedBank"])
+		}
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs AS l
+		WHERE to_jsonb(l)::text LIKE '%001090012345%' OR to_jsonb(l)::text LIKE '%079190002345%' OR to_jsonb(l)::text LIKE '%0123456789012%'`); n != 0 {
+		t.Fatalf("số giấy tờ lọt vào audit của %s: %d dòng", second, n)
+	}
+}
+
+func TestAffiliateDetail_DebtAndCode(t *testing.T) {
+	t.Parallel()
+	id := uuid.New()
+	body, status, ok := detailedError(fmt.Errorf("duyệt: %w", &affiliate.DuplicateIdentityError{AffiliateID: id, Code: "NAM001", Debt: 50000}))
+	if !ok || status != http.StatusConflict || body.Error != "duplicate_identity" || *body.AffiliateID != id.String() ||
+		*body.AffiliateCode != "NAM001" || *body.DebtAmount != 50000 {
+		t.Fatalf("%v %d %+v", ok, status, body)
+	}
 }

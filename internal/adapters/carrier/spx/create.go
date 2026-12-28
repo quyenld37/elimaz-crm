@@ -82,7 +82,7 @@ func (a *Adapter) CreateShipment(ctx context.Context, acc fulfillment.Account, r
 	for _, x := range d.Orders {
 		if x.OrderID == r.Code && x.TrackingNo != "" {
 			fee, ok := money(x.Estimated)
-			return fulfillment.CreateResult{TrackingCode: x.TrackingNo, Fee: fee, FeeKnown: ok}, nil
+			return fulfillment.CreateResult{TrackingCode: x.TrackingNo, Fee: fee, FeeKnown: ok, Sort: x.or(x.SortInfo)}, nil
 		}
 	}
 	f, ok := findFail(d.FailList, r.Code)
@@ -127,9 +127,9 @@ func (a *Adapter) createOrder(acc fulfillment.Account, r fulfillment.CreateReque
 	rLine := cmp.Or(strings.TrimSpace(r.To.Line), strings.TrimSpace(r.Address))
 	for _, f := range []struct{ v, what string }{
 		{sName, "tên người gửi (sender_name)"},
-		{sLine, "địa chỉ chi tiết người gửi (sender_detail_address)"},
+		{sLine, "số nhà, tên đường của người gửi (sender_detail_address)"},
 		{rName, "tên người nhận (deliver_name)"},
-		{rLine, "địa chỉ chi tiết người nhận (deliver_detail_address)"},
+		{rLine, "số nhà, tên đường của người nhận (deliver_detail_address)"},
 	} {
 		if f.v == "" {
 			return orderCreate{}, user{}, missing(f.what)

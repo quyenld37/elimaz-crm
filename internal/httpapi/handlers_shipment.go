@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
@@ -43,7 +44,8 @@ func shipAuthorize(u identity.AuthUser, perm identity.Permission, hidden error) 
 // tạo ở hãng chạy nền. Từ chối nghiệp vụ, thiếu phạm vi: không lưu theo khóa. Đơn đổi còn phải cấn trừ tiền món trả
 // (cash.ExchangeCreditPending, kiểm sau Ship: đơn đã khóa, phạm vi đã kiểm) → 409 exchange_credit_pending, transaction
 // lùi; skipExchangeCredit = true bỏ kiểm (khách trả đủ COD, phần món trả thành nghĩa vụ hoàn khi kho nhận), audit ghi
-// cờ (Task 524), cash ghi dấu bỏ qua gắn vận đơn để consumer cấn trừ tới sau không báo động nhầm (Task 614).
+// cờ (Task 524), cash ghi dấu bỏ qua gắn vận đơn để consumer cấn trừ tới sau không báo động nhầm (Task 614). Đơn gốc đã
+// chi hoa hồng thì chỉ Chủ shop bỏ qua được (skipExchangeCredit).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateShipment(ctx context.Context, req *gen.CreateShipmentRequest, params gen.CreateShipmentParams) (gen.CreateShipmentRes, error) {
@@ -64,8 +66,8 @@ func (h *handler) CreateShipment(ctx context.Context, req *gen.CreateShipmentReq
 			fields := v.AuditFields()
 			if skip {
 				fields["skipExchangeCredit"] = true
-				if _, err := cash.RecordExchangeCreditSkip(ctx, tx, v.OrderID, v.ID, u.UserID); err != nil {
-					return nil, fmt.Errorf("ghi dấu gửi không cấn trừ: %w", err)
+				if err := skipExchangeCredit(ctx, tx, u, v); err != nil {
+					return nil, err
 				}
 			} else if err := exchangeCreditReady(ctx, tx, v.OrderID); err != nil {
 				return nil, err
@@ -87,13 +89,27 @@ func shipInput(orderID uuid.UUID, req *gen.CreateShipmentRequest, u identity.Aut
 		Authorize: shipAuthorize(u, permShip, fulfillment.ErrOrderNotFound),
 	}
 	if o, ok := req.Options.Get(); ok {
-		in.Options = carrierOptionsIn(o)
+		in.Options, in.OptionsSet = carrierOptionsIn(o), true
 	}
 	if f, ok := req.FeeActual.Get(); ok {
 		fee := int64(f)
 		in.FeeActual = &fee
 	}
 	return in
+}
+
+// skipExchangeCredit ghi dấu gửi không cấn trừ của vận đơn v do u chọn. Dấu có nghĩa toàn bộ tiền món trả thành khoản shop
+// phải hoàn, nên đơn gốc đã chi hoa hồng thì chỉ Chủ shop làm được (ownerIfCommissionPaid; CTV-9). Đơn không còn phải cấn
+// trừ → không ghi, không chặn.
+func skipExchangeCredit(ctx context.Context, tx pgx.Tx, u identity.AuthUser, v fulfillment.ShipmentView) error {
+	skipped, err := cash.RecordExchangeCreditSkip(ctx, tx, v.OrderID, v.ID, u.UserID)
+	if err != nil {
+		return fmt.Errorf("ghi dấu gửi không cấn trừ: %w", err)
+	}
+	if !skipped {
+		return nil
+	}
+	return ownerIfCommissionPaid(ctx, tx, u, v.OrderID)
 }
 
 // exchangeCreditReady: đơn orderID không phải đơn đổi còn phải cấn trừ; còn → cash.ErrExchangeCreditPending.
@@ -110,7 +126,7 @@ func exchangeCreditReady(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) erro
 
 // isCreateShipmentRefusal: từ chối của gửi hãng (không lưu theo khóa: gửi lại sau khi có phiếu cấn trừ thì qua).
 func isCreateShipmentRefusal(err error) bool {
-	return isShipmentRefusal(err) || errors.Is(err, cash.ErrExchangeCreditPending)
+	return isShipmentRefusal(err) || errors.Is(err, cash.ErrExchangeCreditPending) || errors.Is(err, affiliate.ErrCommissionPaid)
 }
 
 func isShipmentRefusal(err error) bool {
@@ -178,9 +194,11 @@ func shipmentViewOut(v fulfillment.ShipmentView) *gen.Shipment {
 	if v.TrackingCode != "" {
 		out.TrackingCode = gen.NewOptString(v.TrackingCode)
 	}
+	out.SortCode, out.ZoneCode, out.ReturnSortCode = nonEmpty(v.Sort.Sort), nonEmpty(v.Sort.Zone), nonEmpty(v.Sort.Return)
 	if v.CancelKind != "" {
 		out.CancelKind = gen.NewOptString(v.CancelKind)
 	}
+	out.CreateError = nonEmpty(v.CreateError)
 	if v.LastSyncError != "" {
 		out.LastSyncError = gen.NewOptString(v.LastSyncError)
 	}

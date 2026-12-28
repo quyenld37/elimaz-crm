@@ -3136,6 +3136,698 @@ func (s *AffiliateBalances) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *AffiliateChangeRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AffiliateChangeRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		json.EncodeUUID(e, s.ID)
+	}
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("affiliateId")
+		json.EncodeUUID(e, s.AffiliateId)
+	}
+	{
+		if s.AffiliateCode.Set {
+			e.FieldStart("affiliateCode")
+			s.AffiliateCode.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("affiliateName")
+		e.Str(s.AffiliateName)
+	}
+	{
+		if s.OrderId.Set {
+			e.FieldStart("orderId")
+			s.OrderId.Encode(e)
+		}
+	}
+	{
+		if s.OrderCode.Set {
+			e.FieldStart("orderCode")
+			s.OrderCode.Encode(e)
+		}
+	}
+	{
+		if s.CurrentAffiliateId.Set {
+			e.FieldStart("currentAffiliateId")
+			s.CurrentAffiliateId.Encode(e)
+		}
+	}
+	{
+		if s.CurrentAffiliateCode.Set {
+			e.FieldStart("currentAffiliateCode")
+			s.CurrentAffiliateCode.Encode(e)
+		}
+	}
+	{
+		if s.CurrentAffiliateName.Set {
+			e.FieldStart("currentAffiliateName")
+			s.CurrentAffiliateName.Encode(e)
+		}
+	}
+	{
+		if s.Amount.Set {
+			e.FieldStart("amount")
+			s.Amount.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("reason")
+		e.Str(s.Reason)
+	}
+	{
+		e.FieldStart("requestedBy")
+		json.EncodeUUID(e, s.RequestedBy)
+	}
+	{
+		e.FieldStart("requestedByName")
+		e.Str(s.RequestedByName)
+	}
+	{
+		e.FieldStart("requestedAt")
+		json.EncodeDateTime(e, s.RequestedAt)
+	}
+	{
+		if s.DecidedBy.Set {
+			e.FieldStart("decidedBy")
+			s.DecidedBy.Encode(e)
+		}
+	}
+	{
+		if s.DecidedByName.Set {
+			e.FieldStart("decidedByName")
+			s.DecidedByName.Encode(e)
+		}
+	}
+	{
+		if s.DecidedAt.Set {
+			e.FieldStart("decidedAt")
+			s.DecidedAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		if s.DecisionNote.Set {
+			e.FieldStart("decisionNote")
+			s.DecisionNote.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("canDecide")
+		e.Bool(s.CanDecide)
+	}
+	{
+		if s.OverThreshold.Set {
+			e.FieldStart("overThreshold")
+			s.OverThreshold.Encode(e)
+		}
+	}
+	{
+		if s.BuyerTotal.Set {
+			e.FieldStart("buyerTotal")
+			s.BuyerTotal.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("version")
+		e.Int64(s.Version)
+	}
+}
+
+var jsonFieldsNameOfAffiliateChangeRequest = [24]string{
+	0:  "id",
+	1:  "kind",
+	2:  "status",
+	3:  "affiliateId",
+	4:  "affiliateCode",
+	5:  "affiliateName",
+	6:  "orderId",
+	7:  "orderCode",
+	8:  "currentAffiliateId",
+	9:  "currentAffiliateCode",
+	10: "currentAffiliateName",
+	11: "amount",
+	12: "reason",
+	13: "requestedBy",
+	14: "requestedByName",
+	15: "requestedAt",
+	16: "decidedBy",
+	17: "decidedByName",
+	18: "decidedAt",
+	19: "decisionNote",
+	20: "canDecide",
+	21: "overThreshold",
+	22: "buyerTotal",
+	23: "version",
+}
+
+// Decode decodes AffiliateChangeRequest from json.
+func (s *AffiliateChangeRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AffiliateChangeRequest to nil")
+	}
+	var requiredBitSet [3]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ID = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "kind":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "status":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "affiliateId":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.AffiliateId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateId\"")
+			}
+		case "affiliateCode":
+			if err := func() error {
+				s.AffiliateCode.Reset()
+				if err := s.AffiliateCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateCode\"")
+			}
+		case "affiliateName":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.AffiliateName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateName\"")
+			}
+		case "orderId":
+			if err := func() error {
+				s.OrderId.Reset()
+				if err := s.OrderId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderId\"")
+			}
+		case "orderCode":
+			if err := func() error {
+				s.OrderCode.Reset()
+				if err := s.OrderCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderCode\"")
+			}
+		case "currentAffiliateId":
+			if err := func() error {
+				s.CurrentAffiliateId.Reset()
+				if err := s.CurrentAffiliateId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"currentAffiliateId\"")
+			}
+		case "currentAffiliateCode":
+			if err := func() error {
+				s.CurrentAffiliateCode.Reset()
+				if err := s.CurrentAffiliateCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"currentAffiliateCode\"")
+			}
+		case "currentAffiliateName":
+			if err := func() error {
+				s.CurrentAffiliateName.Reset()
+				if err := s.CurrentAffiliateName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"currentAffiliateName\"")
+			}
+		case "amount":
+			if err := func() error {
+				s.Amount.Reset()
+				if err := s.Amount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"amount\"")
+			}
+		case "reason":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.Reason = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		case "requestedBy":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.RequestedBy = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"requestedBy\"")
+			}
+		case "requestedByName":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.RequestedByName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"requestedByName\"")
+			}
+		case "requestedAt":
+			requiredBitSet[1] |= 1 << 7
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.RequestedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"requestedAt\"")
+			}
+		case "decidedBy":
+			if err := func() error {
+				s.DecidedBy.Reset()
+				if err := s.DecidedBy.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decidedBy\"")
+			}
+		case "decidedByName":
+			if err := func() error {
+				s.DecidedByName.Reset()
+				if err := s.DecidedByName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decidedByName\"")
+			}
+		case "decidedAt":
+			if err := func() error {
+				s.DecidedAt.Reset()
+				if err := s.DecidedAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decidedAt\"")
+			}
+		case "decisionNote":
+			if err := func() error {
+				s.DecisionNote.Reset()
+				if err := s.DecisionNote.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decisionNote\"")
+			}
+		case "canDecide":
+			requiredBitSet[2] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.CanDecide = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"canDecide\"")
+			}
+		case "overThreshold":
+			if err := func() error {
+				s.OverThreshold.Reset()
+				if err := s.OverThreshold.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"overThreshold\"")
+			}
+		case "buyerTotal":
+			if err := func() error {
+				s.BuyerTotal.Reset()
+				if err := s.BuyerTotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerTotal\"")
+			}
+		case "version":
+			requiredBitSet[2] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int64()
+				s.Version = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AffiliateChangeRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [3]uint8{
+		0b00101111,
+		0b11110000,
+		0b10010000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAffiliateChangeRequest) {
+					name = jsonFieldsNameOfAffiliateChangeRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AffiliateChangeRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AffiliateChangeRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AffiliateChangeRequestKind as json.
+func (s AffiliateChangeRequestKind) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AffiliateChangeRequestKind from json.
+func (s *AffiliateChangeRequestKind) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AffiliateChangeRequestKind to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AffiliateChangeRequestKind(v) {
+	case AffiliateChangeRequestKindAttribution:
+		*s = AffiliateChangeRequestKindAttribution
+	case AffiliateChangeRequestKindAdjustment:
+		*s = AffiliateChangeRequestKindAdjustment
+	default:
+		*s = AffiliateChangeRequestKind(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AffiliateChangeRequestKind) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AffiliateChangeRequestKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AffiliateChangeRequestList) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AffiliateChangeRequestList) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("total")
+		e.Int32(s.Total)
+	}
+}
+
+var jsonFieldsNameOfAffiliateChangeRequestList = [2]string{
+	0: "items",
+	1: "total",
+}
+
+// Decode decodes AffiliateChangeRequestList from json.
+func (s *AffiliateChangeRequestList) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AffiliateChangeRequestList to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "items":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Items = make([]AffiliateChangeRequest, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AffiliateChangeRequest
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		case "total":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Int32()
+				s.Total = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AffiliateChangeRequestList")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAffiliateChangeRequestList) {
+					name = jsonFieldsNameOfAffiliateChangeRequestList[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AffiliateChangeRequestList) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AffiliateChangeRequestList) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes AffiliateChangeRequestStatus as json.
+func (s AffiliateChangeRequestStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes AffiliateChangeRequestStatus from json.
+func (s *AffiliateChangeRequestStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AffiliateChangeRequestStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch AffiliateChangeRequestStatus(v) {
+	case AffiliateChangeRequestStatusOpen:
+		*s = AffiliateChangeRequestStatusOpen
+	case AffiliateChangeRequestStatusApproved:
+		*s = AffiliateChangeRequestStatusApproved
+	case AffiliateChangeRequestStatusRejected:
+		*s = AffiliateChangeRequestStatusRejected
+	case AffiliateChangeRequestStatusCancelled:
+		*s = AffiliateChangeRequestStatusCancelled
+	default:
+		*s = AffiliateChangeRequestStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s AffiliateChangeRequestStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AffiliateChangeRequestStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *AffiliateDayRow) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -3290,12 +3982,20 @@ func (s *AffiliateDetail) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *AffiliateDetail) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("websiteDomain")
+		e.Str(s.WebsiteDomain)
+	}
+	{
 		e.FieldStart("affiliate")
 		s.Affiliate.Encode(e)
 	}
 	{
 		e.FieldStart("balances")
 		s.Balances.Encode(e)
+	}
+	{
+		e.FieldStart("held")
+		s.Held.Encode(e)
 	}
 	{
 		e.FieldStart("profile")
@@ -3311,11 +4011,13 @@ func (s *AffiliateDetail) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAffiliateDetail = [4]string{
-	0: "affiliate",
-	1: "balances",
-	2: "profile",
-	3: "links",
+var jsonFieldsNameOfAffiliateDetail = [6]string{
+	0: "websiteDomain",
+	1: "affiliate",
+	2: "balances",
+	3: "held",
+	4: "profile",
+	5: "links",
 }
 
 // Decode decodes AffiliateDetail from json.
@@ -3327,8 +4029,20 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "affiliate":
+		case "websiteDomain":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.WebsiteDomain = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"websiteDomain\"")
+			}
+		case "affiliate":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Affiliate.Decode(d); err != nil {
 					return err
@@ -3338,7 +4052,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"affiliate\"")
 			}
 		case "balances":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Balances.Decode(d); err != nil {
 					return err
@@ -3347,8 +4061,18 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"balances\"")
 			}
+		case "held":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Held.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"held\"")
+			}
 		case "profile":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Profile.Decode(d); err != nil {
 					return err
@@ -3358,7 +4082,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"profile\"")
 			}
 		case "links":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.Links = make([]WebAffiliateLink, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -3385,7 +4109,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -3623,6 +4347,115 @@ func (s *AffiliateFunnel) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AffiliateFunnel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AffiliateHeld) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AffiliateHeld) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("estimated")
+		s.Estimated.Encode(e)
+	}
+	{
+		e.FieldStart("pending")
+		s.Pending.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfAffiliateHeld = [2]string{
+	0: "estimated",
+	1: "pending",
+}
+
+// Decode decodes AffiliateHeld from json.
+func (s *AffiliateHeld) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AffiliateHeld to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "estimated":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Estimated.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"estimated\"")
+			}
+		case "pending":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Pending.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pending\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AffiliateHeld")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAffiliateHeld) {
+					name = jsonFieldsNameOfAffiliateHeld[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AffiliateHeld) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AffiliateHeld) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -5896,6 +6729,18 @@ func (s *AffiliateSettings) encodeFields(e *jx.Encoder) {
 		e.Int32(s.BurstThreshold)
 	}
 	{
+		if s.BuyerHoldAmount.Set {
+			e.FieldStart("buyerHoldAmount")
+			s.BuyerHoldAmount.Encode(e)
+		}
+	}
+	{
+		if s.BuyerHoldDays.Set {
+			e.FieldStart("buyerHoldDays")
+			s.BuyerHoldDays.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("tax")
 		s.Tax.Encode(e)
 	}
@@ -5923,7 +6768,7 @@ func (s *AffiliateSettings) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAffiliateSettings = [18]string{
+var jsonFieldsNameOfAffiliateSettings = [20]string{
 	0:  "mode",
 	1:  "model",
 	2:  "windowDays",
@@ -5937,11 +6782,13 @@ var jsonFieldsNameOfAffiliateSettings = [18]string{
 	10: "pilotMaxActive",
 	11: "openTiers",
 	12: "burstThreshold",
-	13: "tax",
-	14: "taxNote",
-	15: "payoutsLocked",
-	16: "activeCount",
-	17: "version",
+	13: "buyerHoldAmount",
+	14: "buyerHoldDays",
+	15: "tax",
+	16: "taxNote",
+	17: "payoutsLocked",
+	18: "activeCount",
+	19: "version",
 }
 
 // Decode decodes AffiliateSettings from json.
@@ -6109,8 +6956,28 @@ func (s *AffiliateSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"burstThreshold\"")
 			}
+		case "buyerHoldAmount":
+			if err := func() error {
+				s.BuyerHoldAmount.Reset()
+				if err := s.BuyerHoldAmount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerHoldAmount\"")
+			}
+		case "buyerHoldDays":
+			if err := func() error {
+				s.BuyerHoldDays.Reset()
+				if err := s.BuyerHoldDays.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerHoldDays\"")
+			}
 		case "tax":
-			requiredBitSet[1] |= 1 << 5
+			requiredBitSet[1] |= 1 << 7
 			if err := func() error {
 				if err := s.Tax.Decode(d); err != nil {
 					return err
@@ -6150,7 +7017,7 @@ func (s *AffiliateSettings) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"activeCount\"")
 			}
 		case "version":
-			requiredBitSet[2] |= 1 << 1
+			requiredBitSet[2] |= 1 << 3
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -6172,8 +7039,8 @@ func (s *AffiliateSettings) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
 		0b11111111,
-		0b00111111,
-		0b00000010,
+		0b10011111,
+		0b00001000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -10439,6 +11306,387 @@ func (s *Attribution) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *Attribution) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AttributionBuyer) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AttributionBuyer) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("total")
+		s.Total.Encode(e)
+	}
+	{
+		e.FieldStart("holdAmount")
+		s.HoldAmount.Encode(e)
+	}
+	{
+		e.FieldStart("holdDays")
+		e.Int32(s.HoldDays)
+	}
+	{
+		e.FieldStart("orderCount")
+		e.Int32(s.OrderCount)
+	}
+	{
+		e.FieldStart("orders")
+		e.ArrStart()
+		for _, elem := range s.Orders {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfAttributionBuyer = [5]string{
+	0: "total",
+	1: "holdAmount",
+	2: "holdDays",
+	3: "orderCount",
+	4: "orders",
+}
+
+// Decode decodes AttributionBuyer from json.
+func (s *AttributionBuyer) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AttributionBuyer to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "total":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Total.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"total\"")
+			}
+		case "holdAmount":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.HoldAmount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"holdAmount\"")
+			}
+		case "holdDays":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int32()
+				s.HoldDays = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"holdDays\"")
+			}
+		case "orderCount":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int32()
+				s.OrderCount = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderCount\"")
+			}
+		case "orders":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				s.Orders = make([]AttributionBuyerOrder, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem AttributionBuyerOrder
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Orders = append(s.Orders, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orders\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AttributionBuyer")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAttributionBuyer) {
+					name = jsonFieldsNameOfAttributionBuyer[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AttributionBuyer) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AttributionBuyer) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AttributionBuyerOrder) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AttributionBuyerOrder) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("orderId")
+		json.EncodeUUID(e, s.OrderId)
+	}
+	{
+		e.FieldStart("orderCode")
+		e.Str(s.OrderCode)
+	}
+	{
+		e.FieldStart("createdAt")
+		json.EncodeDateTime(e, s.CreatedAt)
+	}
+	{
+		e.FieldStart("amount")
+		s.Amount.Encode(e)
+	}
+	{
+		e.FieldStart("samePhone")
+		e.Bool(s.SamePhone)
+	}
+	{
+		e.FieldStart("sameAddress")
+		e.Bool(s.SameAddress)
+	}
+	{
+		e.FieldStart("reviewStatus")
+		s.ReviewStatus.Encode(e)
+	}
+	{
+		e.FieldStart("isCurrent")
+		e.Bool(s.IsCurrent)
+	}
+}
+
+var jsonFieldsNameOfAttributionBuyerOrder = [8]string{
+	0: "orderId",
+	1: "orderCode",
+	2: "createdAt",
+	3: "amount",
+	4: "samePhone",
+	5: "sameAddress",
+	6: "reviewStatus",
+	7: "isCurrent",
+}
+
+// Decode decodes AttributionBuyerOrder from json.
+func (s *AttributionBuyerOrder) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AttributionBuyerOrder to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "orderId":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.OrderId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderId\"")
+			}
+		case "orderCode":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.OrderCode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderCode\"")
+			}
+		case "createdAt":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.CreatedAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"createdAt\"")
+			}
+		case "amount":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Amount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"amount\"")
+			}
+		case "samePhone":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.SamePhone = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"samePhone\"")
+			}
+		case "sameAddress":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.SameAddress = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sameAddress\"")
+			}
+		case "reviewStatus":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				if err := s.ReviewStatus.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reviewStatus\"")
+			}
+		case "isCurrent":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsCurrent = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"isCurrent\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AttributionBuyerOrder")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b11111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAttributionBuyerOrder) {
+					name = jsonFieldsNameOfAttributionBuyerOrder[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AttributionBuyerOrder) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AttributionBuyerOrder) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -37729,6 +38977,185 @@ func (s *CouponTemplate) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *CreateAffiliateChangeRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *CreateAffiliateChangeRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("kind")
+		s.Kind.Encode(e)
+	}
+	{
+		e.FieldStart("affiliateId")
+		json.EncodeUUID(e, s.AffiliateId)
+	}
+	{
+		if s.OrderId.Set {
+			e.FieldStart("orderId")
+			s.OrderId.Encode(e)
+		}
+	}
+	{
+		if s.AttributionVersion.Set {
+			e.FieldStart("attributionVersion")
+			s.AttributionVersion.Encode(e)
+		}
+	}
+	{
+		if s.Amount.Set {
+			e.FieldStart("amount")
+			s.Amount.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("reason")
+		e.Str(s.Reason)
+	}
+}
+
+var jsonFieldsNameOfCreateAffiliateChangeRequest = [6]string{
+	0: "kind",
+	1: "affiliateId",
+	2: "orderId",
+	3: "attributionVersion",
+	4: "amount",
+	5: "reason",
+}
+
+// Decode decodes CreateAffiliateChangeRequest from json.
+func (s *CreateAffiliateChangeRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreateAffiliateChangeRequest to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "kind":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Kind.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"kind\"")
+			}
+		case "affiliateId":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.AffiliateId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateId\"")
+			}
+		case "orderId":
+			if err := func() error {
+				s.OrderId.Reset()
+				if err := s.OrderId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderId\"")
+			}
+		case "attributionVersion":
+			if err := func() error {
+				s.AttributionVersion.Reset()
+				if err := s.AttributionVersion.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"attributionVersion\"")
+			}
+		case "amount":
+			if err := func() error {
+				s.Amount.Reset()
+				if err := s.Amount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"amount\"")
+			}
+		case "reason":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.Reason = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reason\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode CreateAffiliateChangeRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00100011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfCreateAffiliateChangeRequest) {
+					name = jsonFieldsNameOfCreateAffiliateChangeRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *CreateAffiliateChangeRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreateAffiliateChangeRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *CreateAttributeRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -40925,6 +42352,12 @@ func (s *CreateOrderRequest) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
+		if s.ShippingDraft.Set {
+			e.FieldStart("shippingDraft")
+			s.ShippingDraft.Encode(e)
+		}
+	}
+	{
 		if s.ShipAddress.Set {
 			e.FieldStart("shipAddress")
 			s.ShipAddress.Encode(e)
@@ -40990,7 +42423,7 @@ func (s *CreateOrderRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateOrderRequest = [19]string{
+var jsonFieldsNameOfCreateOrderRequest = [20]string{
 	0:  "customer",
 	1:  "customerId",
 	2:  "phoneIsCustomers",
@@ -40999,17 +42432,18 @@ var jsonFieldsNameOfCreateOrderRequest = [19]string{
 	5:  "copiedFromOrderId",
 	6:  "phoneFromOrderId",
 	7:  "items",
-	8:  "shipAddress",
-	9:  "shippingFee",
-	10: "orderDiscount",
-	11: "couponCode",
-	12: "trafficSourceId",
-	13: "carrierNote",
-	14: "careBy",
-	15: "conversationId",
-	16: "channel",
-	17: "externalRef",
-	18: "referralRef",
+	8:  "shippingDraft",
+	9:  "shipAddress",
+	10: "shippingFee",
+	11: "orderDiscount",
+	12: "couponCode",
+	13: "trafficSourceId",
+	14: "carrierNote",
+	15: "careBy",
+	16: "conversationId",
+	17: "channel",
+	18: "externalRef",
+	19: "referralRef",
 }
 
 // Decode decodes CreateOrderRequest from json.
@@ -41109,6 +42543,16 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"items\"")
 			}
+		case "shippingDraft":
+			if err := func() error {
+				s.ShippingDraft.Reset()
+				if err := s.ShippingDraft.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"shippingDraft\"")
+			}
 		case "shipAddress":
 			if err := func() error {
 				s.ShipAddress.Reset()
@@ -41120,7 +42564,7 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"shipAddress\"")
 			}
 		case "shippingFee":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.ShippingFee.Decode(d); err != nil {
 					return err
@@ -41230,7 +42674,7 @@ func (s *CreateOrderRequest) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [3]uint8{
 		0b10000000,
-		0b00000010,
+		0b00000100,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
@@ -43122,6 +44566,12 @@ func (s *CreateServiceKeyRequest) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *CreateServiceKeyRequest) encodeFields(e *jx.Encoder) {
 	{
+		if s.WebsiteId.Set {
+			e.FieldStart("websiteId")
+			s.WebsiteId.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("name")
 		e.Str(s.Name)
 	}
@@ -43145,10 +44595,11 @@ func (s *CreateServiceKeyRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreateServiceKeyRequest = [3]string{
-	0: "name",
-	1: "permissions",
-	2: "allowedCidrs",
+var jsonFieldsNameOfCreateServiceKeyRequest = [4]string{
+	0: "websiteId",
+	1: "name",
+	2: "permissions",
+	3: "allowedCidrs",
 }
 
 // Decode decodes CreateServiceKeyRequest from json.
@@ -43160,8 +44611,18 @@ func (s *CreateServiceKeyRequest) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
+		case "websiteId":
+			if err := func() error {
+				s.WebsiteId.Reset()
+				if err := s.WebsiteId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"websiteId\"")
+			}
 		case "name":
-			requiredBitSet[0] |= 1 << 0
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.Name = string(v)
@@ -43173,7 +44634,7 @@ func (s *CreateServiceKeyRequest) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
 		case "permissions":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Permissions = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -43221,7 +44682,7 @@ func (s *CreateServiceKeyRequest) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -49026,6 +50487,191 @@ func (s *CustomerTagRule) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *DecideAffiliateChangeRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *DecideAffiliateChangeRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("decision")
+		s.Decision.Encode(e)
+	}
+	{
+		if s.Note.Set {
+			e.FieldStart("note")
+			s.Note.Encode(e)
+		}
+	}
+	{
+		if s.BuyerTotal.Set {
+			e.FieldStart("buyerTotal")
+			s.BuyerTotal.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("version")
+		e.Int64(s.Version)
+	}
+}
+
+var jsonFieldsNameOfDecideAffiliateChangeRequest = [4]string{
+	0: "decision",
+	1: "note",
+	2: "buyerTotal",
+	3: "version",
+}
+
+// Decode decodes DecideAffiliateChangeRequest from json.
+func (s *DecideAffiliateChangeRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DecideAffiliateChangeRequest to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "decision":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Decision.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"decision\"")
+			}
+		case "note":
+			if err := func() error {
+				s.Note.Reset()
+				if err := s.Note.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"note\"")
+			}
+		case "buyerTotal":
+			if err := func() error {
+				s.BuyerTotal.Reset()
+				if err := s.BuyerTotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerTotal\"")
+			}
+		case "version":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int64()
+				s.Version = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DecideAffiliateChangeRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfDecideAffiliateChangeRequest) {
+					name = jsonFieldsNameOfDecideAffiliateChangeRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DecideAffiliateChangeRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DecideAffiliateChangeRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes DecideAffiliateChangeRequestDecision as json.
+func (s DecideAffiliateChangeRequestDecision) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes DecideAffiliateChangeRequestDecision from json.
+func (s *DecideAffiliateChangeRequestDecision) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DecideAffiliateChangeRequestDecision to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch DecideAffiliateChangeRequestDecision(v) {
+	case DecideAffiliateChangeRequestDecisionApprove:
+		*s = DecideAffiliateChangeRequestDecisionApprove
+	case DecideAffiliateChangeRequestDecisionReject:
+		*s = DecideAffiliateChangeRequestDecisionReject
+	default:
+		*s = DecideAffiliateChangeRequestDecision(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s DecideAffiliateChangeRequestDecision) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DecideAffiliateChangeRequestDecision) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *DecideLaunchRunRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -51188,6 +52834,271 @@ func (s *DispatchReviewReasonStatus) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *DraftShippingQuotesRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *DraftShippingQuotesRequest) encodeFields(e *jx.Encoder) {
+	{
+		if s.WarehouseId.Set {
+			e.FieldStart("warehouseId")
+			s.WarehouseId.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("provinceCode")
+		e.Str(s.ProvinceCode)
+	}
+	{
+		e.FieldStart("wardCode")
+		e.Str(s.WardCode)
+	}
+	{
+		if s.ItemCount.Set {
+			e.FieldStart("itemCount")
+			s.ItemCount.Encode(e)
+		}
+	}
+	{
+		if s.WeightGrams.Set {
+			e.FieldStart("weightGrams")
+			s.WeightGrams.Encode(e)
+		}
+	}
+	{
+		if s.LengthCm.Set {
+			e.FieldStart("lengthCm")
+			s.LengthCm.Encode(e)
+		}
+	}
+	{
+		if s.WidthCm.Set {
+			e.FieldStart("widthCm")
+			s.WidthCm.Encode(e)
+		}
+	}
+	{
+		if s.HeightCm.Set {
+			e.FieldStart("heightCm")
+			s.HeightCm.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("codAmount")
+		s.CodAmount.Encode(e)
+	}
+	{
+		if s.DeclaredValue.Set {
+			e.FieldStart("declaredValue")
+			s.DeclaredValue.Encode(e)
+		}
+	}
+	{
+		if s.Options.Set {
+			e.FieldStart("options")
+			s.Options.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfDraftShippingQuotesRequest = [11]string{
+	0:  "warehouseId",
+	1:  "provinceCode",
+	2:  "wardCode",
+	3:  "itemCount",
+	4:  "weightGrams",
+	5:  "lengthCm",
+	6:  "widthCm",
+	7:  "heightCm",
+	8:  "codAmount",
+	9:  "declaredValue",
+	10: "options",
+}
+
+// Decode decodes DraftShippingQuotesRequest from json.
+func (s *DraftShippingQuotesRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode DraftShippingQuotesRequest to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "warehouseId":
+			if err := func() error {
+				s.WarehouseId.Reset()
+				if err := s.WarehouseId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warehouseId\"")
+			}
+		case "provinceCode":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.ProvinceCode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"provinceCode\"")
+			}
+		case "wardCode":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.WardCode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"wardCode\"")
+			}
+		case "itemCount":
+			if err := func() error {
+				s.ItemCount.Reset()
+				if err := s.ItemCount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"itemCount\"")
+			}
+		case "weightGrams":
+			if err := func() error {
+				s.WeightGrams.Reset()
+				if err := s.WeightGrams.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"weightGrams\"")
+			}
+		case "lengthCm":
+			if err := func() error {
+				s.LengthCm.Reset()
+				if err := s.LengthCm.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lengthCm\"")
+			}
+		case "widthCm":
+			if err := func() error {
+				s.WidthCm.Reset()
+				if err := s.WidthCm.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"widthCm\"")
+			}
+		case "heightCm":
+			if err := func() error {
+				s.HeightCm.Reset()
+				if err := s.HeightCm.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"heightCm\"")
+			}
+		case "codAmount":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.CodAmount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"codAmount\"")
+			}
+		case "declaredValue":
+			if err := func() error {
+				s.DeclaredValue.Reset()
+				if err := s.DeclaredValue.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"declaredValue\"")
+			}
+		case "options":
+			if err := func() error {
+				s.Options.Reset()
+				if err := s.Options.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"options\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode DraftShippingQuotesRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b00000110,
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfDraftShippingQuotesRequest) {
+					name = jsonFieldsNameOfDraftShippingQuotesRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *DraftShippingQuotesRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *DraftShippingQuotesRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *EditOrderLine) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -51893,6 +53804,24 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.AffiliateCode.Set {
+			e.FieldStart("affiliateCode")
+			s.AffiliateCode.Encode(e)
+		}
+	}
+	{
+		if s.DebtAmount.Set {
+			e.FieldStart("debtAmount")
+			s.DebtAmount.Encode(e)
+		}
+	}
+	{
+		if s.PaidCommissionAmount.Set {
+			e.FieldStart("paidCommissionAmount")
+			s.PaidCommissionAmount.Encode(e)
+		}
+	}
+	{
 		if s.BlockingMergeId.Set {
 			e.FieldStart("blockingMergeId")
 			s.BlockingMergeId.Encode(e)
@@ -51908,6 +53837,12 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 		if s.Field.Set {
 			e.FieldStart("field")
 			s.Field.Encode(e)
+		}
+	}
+	{
+		if s.WebsiteField.Set {
+			e.FieldStart("websiteField")
+			s.WebsiteField.Encode(e)
 		}
 	}
 	{
@@ -52046,35 +53981,39 @@ func (s *Error) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfError = [28]string{
+var jsonFieldsNameOfError = [32]string{
 	0:  "error",
 	1:  "request_id",
 	2:  "variantId",
 	3:  "available",
 	4:  "ownerId",
 	5:  "affiliateId",
-	6:  "blockingMergeId",
-	7:  "reason",
-	8:  "field",
-	9:  "statementId",
-	10: "quote",
-	11: "variantIds",
-	12: "denyReason",
-	13: "until",
-	14: "claimedBy",
-	15: "orderId",
-	16: "orderCode",
-	17: "drafts",
-	18: "name",
-	19: "assignee",
-	20: "shortages",
-	21: "codes",
-	22: "count",
-	23: "existingId",
-	24: "products",
-	25: "children",
-	26: "role",
-	27: "candidates",
+	6:  "affiliateCode",
+	7:  "debtAmount",
+	8:  "paidCommissionAmount",
+	9:  "blockingMergeId",
+	10: "reason",
+	11: "field",
+	12: "websiteField",
+	13: "statementId",
+	14: "quote",
+	15: "variantIds",
+	16: "denyReason",
+	17: "until",
+	18: "claimedBy",
+	19: "orderId",
+	20: "orderCode",
+	21: "drafts",
+	22: "name",
+	23: "assignee",
+	24: "shortages",
+	25: "codes",
+	26: "count",
+	27: "existingId",
+	28: "products",
+	29: "children",
+	30: "role",
+	31: "candidates",
 }
 
 // Decode decodes Error from json.
@@ -52150,6 +54089,36 @@ func (s *Error) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"affiliateId\"")
 			}
+		case "affiliateCode":
+			if err := func() error {
+				s.AffiliateCode.Reset()
+				if err := s.AffiliateCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateCode\"")
+			}
+		case "debtAmount":
+			if err := func() error {
+				s.DebtAmount.Reset()
+				if err := s.DebtAmount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"debtAmount\"")
+			}
+		case "paidCommissionAmount":
+			if err := func() error {
+				s.PaidCommissionAmount.Reset()
+				if err := s.PaidCommissionAmount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paidCommissionAmount\"")
+			}
 		case "blockingMergeId":
 			if err := func() error {
 				s.BlockingMergeId.Reset()
@@ -52179,6 +54148,16 @@ func (s *Error) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"field\"")
+			}
+		case "websiteField":
+			if err := func() error {
+				s.WebsiteField.Reset()
+				if err := s.WebsiteField.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"websiteField\"")
 			}
 		case "statementId":
 			if err := func() error {
@@ -52706,6 +54685,70 @@ func (s *ErrorSummary) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ErrorSummary) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes ErrorWebsiteField as json.
+func (s ErrorWebsiteField) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes ErrorWebsiteField from json.
+func (s *ErrorWebsiteField) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ErrorWebsiteField to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch ErrorWebsiteField(v) {
+	case ErrorWebsiteFieldHotline:
+		*s = ErrorWebsiteFieldHotline
+	case ErrorWebsiteFieldEmail:
+		*s = ErrorWebsiteFieldEmail
+	case ErrorWebsiteFieldSupportHours:
+		*s = ErrorWebsiteFieldSupportHours
+	case ErrorWebsiteFieldZaloUrl:
+		*s = ErrorWebsiteFieldZaloUrl
+	case ErrorWebsiteFieldFacebookUrl:
+		*s = ErrorWebsiteFieldFacebookUrl
+	case ErrorWebsiteFieldInstagramUrl:
+		*s = ErrorWebsiteFieldInstagramUrl
+	case ErrorWebsiteFieldTiktokUrl:
+		*s = ErrorWebsiteFieldTiktokUrl
+	case ErrorWebsiteFieldBusinessName:
+		*s = ErrorWebsiteFieldBusinessName
+	case ErrorWebsiteFieldTaxCode:
+		*s = ErrorWebsiteFieldTaxCode
+	case ErrorWebsiteFieldRegisteredOn:
+		*s = ErrorWebsiteFieldRegisteredOn
+	case ErrorWebsiteFieldRegisteredAt:
+		*s = ErrorWebsiteFieldRegisteredAt
+	case ErrorWebsiteFieldAddress:
+		*s = ErrorWebsiteFieldAddress
+	case ErrorWebsiteFieldRepresentative:
+		*s = ErrorWebsiteFieldRepresentative
+	case ErrorWebsiteFieldMoitUrl:
+		*s = ErrorWebsiteFieldMoitUrl
+	default:
+		*s = ErrorWebsiteField(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s ErrorWebsiteField) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ErrorWebsiteField) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -66424,6 +68467,12 @@ func (s *LedgerEntry) encodeFields(e *jx.Encoder) {
 		e.Str(s.Reason)
 	}
 	{
+		if s.ReasonCode.Set {
+			e.FieldStart("reasonCode")
+			s.ReasonCode.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("actorType")
 		e.Str(s.ActorType)
 	}
@@ -66471,20 +68520,21 @@ func (s *LedgerEntry) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfLedgerEntry = [13]string{
+var jsonFieldsNameOfLedgerEntry = [14]string{
 	0:  "id",
 	1:  "kind",
 	2:  "reason",
-	3:  "actorType",
-	4:  "actorName",
-	5:  "createdAt",
-	6:  "commissionId",
-	7:  "payoutId",
-	8:  "orderCode",
-	9:  "pending",
-	10: "approved",
-	11: "paid",
-	12: "taxWithheld",
+	3:  "reasonCode",
+	4:  "actorType",
+	5:  "actorName",
+	6:  "createdAt",
+	7:  "commissionId",
+	8:  "payoutId",
+	9:  "orderCode",
+	10: "pending",
+	11: "approved",
+	12: "paid",
+	13: "taxWithheld",
 }
 
 // Decode decodes LedgerEntry from json.
@@ -66530,8 +68580,18 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"reason\"")
 			}
+		case "reasonCode":
+			if err := func() error {
+				s.ReasonCode.Reset()
+				if err := s.ReasonCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"reasonCode\"")
+			}
 		case "actorType":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				v, err := d.Str()
 				s.ActorType = string(v)
@@ -66553,7 +68613,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"actorName\"")
 			}
 		case "createdAt":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -66585,7 +68645,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"payoutId\"")
 			}
 		case "orderCode":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Str()
 				s.OrderCode = string(v)
@@ -66597,7 +68657,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"orderCode\"")
 			}
 		case "pending":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Pending.Decode(d); err != nil {
 					return err
@@ -66607,7 +68667,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"pending\"")
 			}
 		case "approved":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Approved.Decode(d); err != nil {
 					return err
@@ -66617,7 +68677,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"approved\"")
 			}
 		case "paid":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Paid.Decode(d); err != nil {
 					return err
@@ -66627,7 +68687,7 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"paid\"")
 			}
 		case "taxWithheld":
-			requiredBitSet[1] |= 1 << 4
+			requiredBitSet[1] |= 1 << 5
 			if err := func() error {
 				if err := s.TaxWithheld.Decode(d); err != nil {
 					return err
@@ -66646,8 +68706,8 @@ func (s *LedgerEntry) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00101111,
-		0b00011111,
+		0b01010111,
+		0b00111110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -66737,6 +68797,58 @@ func (s LedgerEntryKind) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *LedgerEntryKind) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LedgerEntryReasonCode as json.
+func (s LedgerEntryReasonCode) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes LedgerEntryReasonCode from json.
+func (s *LedgerEntryReasonCode) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode LedgerEntryReasonCode to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch LedgerEntryReasonCode(v) {
+	case LedgerEntryReasonCodeOrderCancelled:
+		*s = LedgerEntryReasonCodeOrderCancelled
+	case LedgerEntryReasonCodeReturnedBeforeDelivery:
+		*s = LedgerEntryReasonCodeReturnedBeforeDelivery
+	case LedgerEntryReasonCodeFullyReturned:
+		*s = LedgerEntryReasonCodeFullyReturned
+	case LedgerEntryReasonCodePartiallyReturned:
+		*s = LedgerEntryReasonCodePartiallyReturned
+	case LedgerEntryReasonCodeDeliveryReversed:
+		*s = LedgerEntryReasonCodeDeliveryReversed
+	case LedgerEntryReasonCodeAttributionRejected:
+		*s = LedgerEntryReasonCodeAttributionRejected
+	case LedgerEntryReasonCodeAttributionChanged:
+		*s = LedgerEntryReasonCodeAttributionChanged
+	case LedgerEntryReasonCodeLineRemoved:
+		*s = LedgerEntryReasonCodeLineRemoved
+	default:
+		*s = LedgerEntryReasonCode(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s LedgerEntryReasonCode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *LedgerEntryReasonCode) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -77983,6 +80095,39 @@ func (s *OptErrorField) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes ErrorWebsiteField as json.
+func (o OptErrorWebsiteField) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes ErrorWebsiteField from json.
+func (o *OptErrorWebsiteField) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptErrorWebsiteField to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptErrorWebsiteField) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptErrorWebsiteField) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes FeedbackState as json.
 func (o OptFeedbackState) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -78319,6 +80464,39 @@ func (s OptLaunchStepResult) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptLaunchStepResult) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes LedgerEntryReasonCode as json.
+func (o OptLedgerEntryReasonCode) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes LedgerEntryReasonCode from json.
+func (o *OptLedgerEntryReasonCode) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptLedgerEntryReasonCode to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptLedgerEntryReasonCode) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptLedgerEntryReasonCode) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -79526,6 +81704,39 @@ func (s OptOrderShipmentSummary) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptOrderShipmentSummary) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes OrderShippingDraft as json.
+func (o OptOrderShippingDraft) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes OrderShippingDraft from json.
+func (o *OptOrderShippingDraft) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptOrderShippingDraft to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptOrderShippingDraft) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptOrderShippingDraft) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -81773,6 +83984,12 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ShippingDraft.Set {
+			e.FieldStart("shippingDraft")
+			s.ShippingDraft.Encode(e)
+		}
+	}
+	{
 		if s.SuggestedAddress.Set {
 			e.FieldStart("suggestedAddress")
 			s.SuggestedAddress.Encode(e)
@@ -81958,7 +84175,7 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrder = [54]string{
+var jsonFieldsNameOfOrder = [55]string{
 	0:  "readOnly",
 	1:  "kind",
 	2:  "sourceOrderId",
@@ -81983,36 +84200,37 @@ var jsonFieldsNameOfOrder = [54]string{
 	21: "customer",
 	22: "shipAddress",
 	23: "addressComplete",
-	24: "suggestedAddress",
-	25: "warehouseId",
-	26: "channel",
-	27: "trafficSourceId",
-	28: "externalRef",
-	29: "webShipping",
-	30: "carrierNote",
-	31: "careBy",
-	32: "createdBy",
-	33: "orderType",
-	34: "packingStatus",
-	35: "paymentStatus",
-	36: "lineDiscountTotal",
-	37: "orderDiscount",
-	38: "couponDiscount",
-	39: "discountTotal",
-	40: "prepaidTotal",
-	41: "couponCode",
-	42: "currentShipmentId",
-	43: "draftExpiresAt",
-	44: "confirmedAt",
-	45: "cancelledAt",
-	46: "cancelReason",
-	47: "cancelNote",
-	48: "cancelledViaCarrier",
-	49: "cancelKind",
-	50: "duplicateSuspect",
-	51: "editScope",
-	52: "replacedReturnId",
-	53: "returns",
+	24: "shippingDraft",
+	25: "suggestedAddress",
+	26: "warehouseId",
+	27: "channel",
+	28: "trafficSourceId",
+	29: "externalRef",
+	30: "webShipping",
+	31: "carrierNote",
+	32: "careBy",
+	33: "createdBy",
+	34: "orderType",
+	35: "packingStatus",
+	36: "paymentStatus",
+	37: "lineDiscountTotal",
+	38: "orderDiscount",
+	39: "couponDiscount",
+	40: "discountTotal",
+	41: "prepaidTotal",
+	42: "couponCode",
+	43: "currentShipmentId",
+	44: "draftExpiresAt",
+	45: "confirmedAt",
+	46: "cancelledAt",
+	47: "cancelReason",
+	48: "cancelNote",
+	49: "cancelledViaCarrier",
+	50: "cancelKind",
+	51: "duplicateSuspect",
+	52: "editScope",
+	53: "replacedReturnId",
+	54: "returns",
 }
 
 // Decode decodes Order from json.
@@ -82293,6 +84511,16 @@ func (s *Order) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"addressComplete\"")
+			}
+		case "shippingDraft":
+			if err := func() error {
+				s.ShippingDraft.Reset()
+				if err := s.ShippingDraft.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"shippingDraft\"")
 			}
 		case "suggestedAddress":
 			if err := func() error {
@@ -89430,6 +91658,239 @@ func (s *OrderShipmentSummary) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *OrderShippingDraft) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *OrderShippingDraft) encodeFields(e *jx.Encoder) {
+	{
+		if s.CarrierAccountId.Set {
+			e.FieldStart("carrierAccountId")
+			s.CarrierAccountId.Encode(e)
+		}
+	}
+	{
+		if s.Service.Set {
+			e.FieldStart("service")
+			s.Service.Encode(e)
+		}
+	}
+	{
+		if s.WeightGrams.Set {
+			e.FieldStart("weightGrams")
+			s.WeightGrams.Encode(e)
+		}
+	}
+	{
+		if s.LengthCm.Set {
+			e.FieldStart("lengthCm")
+			s.LengthCm.Encode(e)
+		}
+	}
+	{
+		if s.WidthCm.Set {
+			e.FieldStart("widthCm")
+			s.WidthCm.Encode(e)
+		}
+	}
+	{
+		if s.HeightCm.Set {
+			e.FieldStart("heightCm")
+			s.HeightCm.Encode(e)
+		}
+	}
+	{
+		if s.DeclaredValue.Set {
+			e.FieldStart("declaredValue")
+			s.DeclaredValue.Encode(e)
+		}
+	}
+	{
+		if s.FeeOnRefuse.Set {
+			e.FieldStart("feeOnRefuse")
+			s.FeeOnRefuse.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("partialDelivery")
+		e.Bool(s.PartialDelivery)
+	}
+}
+
+var jsonFieldsNameOfOrderShippingDraft = [9]string{
+	0: "carrierAccountId",
+	1: "service",
+	2: "weightGrams",
+	3: "lengthCm",
+	4: "widthCm",
+	5: "heightCm",
+	6: "declaredValue",
+	7: "feeOnRefuse",
+	8: "partialDelivery",
+}
+
+// Decode decodes OrderShippingDraft from json.
+func (s *OrderShippingDraft) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode OrderShippingDraft to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "carrierAccountId":
+			if err := func() error {
+				s.CarrierAccountId.Reset()
+				if err := s.CarrierAccountId.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"carrierAccountId\"")
+			}
+		case "service":
+			if err := func() error {
+				s.Service.Reset()
+				if err := s.Service.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"service\"")
+			}
+		case "weightGrams":
+			if err := func() error {
+				s.WeightGrams.Reset()
+				if err := s.WeightGrams.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"weightGrams\"")
+			}
+		case "lengthCm":
+			if err := func() error {
+				s.LengthCm.Reset()
+				if err := s.LengthCm.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lengthCm\"")
+			}
+		case "widthCm":
+			if err := func() error {
+				s.WidthCm.Reset()
+				if err := s.WidthCm.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"widthCm\"")
+			}
+		case "heightCm":
+			if err := func() error {
+				s.HeightCm.Reset()
+				if err := s.HeightCm.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"heightCm\"")
+			}
+		case "declaredValue":
+			if err := func() error {
+				s.DeclaredValue.Reset()
+				if err := s.DeclaredValue.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"declaredValue\"")
+			}
+		case "feeOnRefuse":
+			if err := func() error {
+				s.FeeOnRefuse.Reset()
+				if err := s.FeeOnRefuse.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"feeOnRefuse\"")
+			}
+		case "partialDelivery":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.PartialDelivery = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"partialDelivery\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode OrderShippingDraft")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b00000000,
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfOrderShippingDraft) {
+					name = jsonFieldsNameOfOrderShippingDraft[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *OrderShippingDraft) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OrderShippingDraft) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *OrderSourceFunnel) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -89623,9 +92084,17 @@ func (s *OrderSourceFunnelRow) encodeFields(e *jx.Encoder) {
 		e.FieldStart("delivered")
 		s.Delivered.Encode(e)
 	}
+	{
+		e.FieldStart("createdReturns")
+		s.CreatedReturns.Encode(e)
+	}
+	{
+		e.FieldStart("deliveredReturns")
+		s.DeliveredReturns.Encode(e)
+	}
 }
 
-var jsonFieldsNameOfOrderSourceFunnelRow = [7]string{
+var jsonFieldsNameOfOrderSourceFunnelRow = [9]string{
 	0: "channel",
 	1: "sourceId",
 	2: "label",
@@ -89633,6 +92102,8 @@ var jsonFieldsNameOfOrderSourceFunnelRow = [7]string{
 	4: "lost",
 	5: "net",
 	6: "delivered",
+	7: "createdReturns",
+	8: "deliveredReturns",
 }
 
 // Decode decodes OrderSourceFunnelRow from json.
@@ -89640,7 +92111,7 @@ func (s *OrderSourceFunnelRow) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode OrderSourceFunnelRow to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -89718,6 +92189,26 @@ func (s *OrderSourceFunnelRow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"delivered\"")
 			}
+		case "createdReturns":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.CreatedReturns.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"createdReturns\"")
+			}
+		case "deliveredReturns":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.DeliveredReturns.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"deliveredReturns\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -89727,8 +92218,9 @@ func (s *OrderSourceFunnelRow) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
-		0b01111101,
+	for i, mask := range [2]uint8{
+		0b11111101,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -92629,6 +95121,22 @@ func (s *Payout) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		e.FieldStart("orderCount")
+		e.Int32(s.OrderCount)
+	}
+	{
+		e.FieldStart("recipientCount")
+		e.Int32(s.RecipientCount)
+	}
+	{
+		e.FieldStart("staffAssignedCount")
+		e.Int32(s.StaffAssignedCount)
+	}
+	{
+		e.FieldStart("releasedCount")
+		e.Int32(s.ReleasedCount)
+	}
+	{
 		if s.AccountLast4.Set {
 			e.FieldStart("accountLast4")
 			s.AccountLast4.Encode(e)
@@ -92642,7 +95150,7 @@ func (s *Payout) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPayout = [20]string{
+var jsonFieldsNameOfPayout = [24]string{
 	0:  "id",
 	1:  "runId",
 	2:  "affiliateId",
@@ -92661,8 +95169,12 @@ var jsonFieldsNameOfPayout = [20]string{
 	15: "failedReason",
 	16: "version",
 	17: "bankName",
-	18: "accountLast4",
-	19: "accountHolder",
+	18: "orderCount",
+	19: "recipientCount",
+	20: "staffAssignedCount",
+	21: "releasedCount",
+	22: "accountLast4",
+	23: "accountHolder",
 }
 
 // Decode decodes Payout from json.
@@ -92892,6 +95404,54 @@ func (s *Payout) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"bankName\"")
 			}
+		case "orderCount":
+			requiredBitSet[2] |= 1 << 2
+			if err := func() error {
+				v, err := d.Int32()
+				s.OrderCount = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orderCount\"")
+			}
+		case "recipientCount":
+			requiredBitSet[2] |= 1 << 3
+			if err := func() error {
+				v, err := d.Int32()
+				s.RecipientCount = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"recipientCount\"")
+			}
+		case "staffAssignedCount":
+			requiredBitSet[2] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int32()
+				s.StaffAssignedCount = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"staffAssignedCount\"")
+			}
+		case "releasedCount":
+			requiredBitSet[2] |= 1 << 5
+			if err := func() error {
+				v, err := d.Int32()
+				s.ReleasedCount = int32(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"releasedCount\"")
+			}
 		case "accountLast4":
 			if err := func() error {
 				s.AccountLast4.Reset()
@@ -92924,7 +95484,7 @@ func (s *Payout) Decode(d *jx.Decoder) error {
 	for i, mask := range [3]uint8{
 		0b11111111,
 		0b10011111,
-		0b00000001,
+		0b00111101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -104866,6 +107426,8 @@ func (s *RefundObligationSource) Decode(d *jx.Decoder) error {
 		*s = RefundObligationSourceExchange
 	case RefundObligationSourcePartialDelivery:
 		*s = RefundObligationSourcePartialDelivery
+	case RefundObligationSourceOrderExcess:
+		*s = RefundObligationSourceOrderExcess
 	default:
 		*s = RefundObligationSource(v)
 	}
@@ -123687,6 +126249,119 @@ func (s *SetWebIntakeRequest) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *SharedBankAffiliate) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *SharedBankAffiliate) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("affiliateId")
+		json.EncodeUUID(e, s.AffiliateId)
+	}
+	{
+		if s.AffiliateCode.Set {
+			e.FieldStart("affiliateCode")
+			s.AffiliateCode.Encode(e)
+		}
+	}
+}
+
+var jsonFieldsNameOfSharedBankAffiliate = [2]string{
+	0: "affiliateId",
+	1: "affiliateCode",
+}
+
+// Decode decodes SharedBankAffiliate from json.
+func (s *SharedBankAffiliate) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode SharedBankAffiliate to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "affiliateId":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.AffiliateId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateId\"")
+			}
+		case "affiliateCode":
+			if err := func() error {
+				s.AffiliateCode.Reset()
+				if err := s.AffiliateCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"affiliateCode\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode SharedBankAffiliate")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfSharedBankAffiliate) {
+					name = jsonFieldsNameOfSharedBankAffiliate[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *SharedBankAffiliate) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *SharedBankAffiliate) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *ShipAccount) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -124350,6 +127025,24 @@ func (s *Shipment) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.SortCode.Set {
+			e.FieldStart("sortCode")
+			s.SortCode.Encode(e)
+		}
+	}
+	{
+		if s.ZoneCode.Set {
+			e.FieldStart("zoneCode")
+			s.ZoneCode.Encode(e)
+		}
+	}
+	{
+		if s.ReturnSortCode.Set {
+			e.FieldStart("returnSortCode")
+			s.ReturnSortCode.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("status")
 		s.Status.Encode(e)
 	}
@@ -124407,6 +127100,12 @@ func (s *Shipment) encodeFields(e *jx.Encoder) {
 		if s.CancelKind.Set {
 			e.FieldStart("cancelKind")
 			s.CancelKind.Encode(e)
+		}
+	}
+	{
+		if s.CreateError.Set {
+			e.FieldStart("createError")
+			s.CreateError.Encode(e)
 		}
 	}
 	{
@@ -124561,49 +127260,53 @@ func (s *Shipment) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfShipment = [42]string{
+var jsonFieldsNameOfShipment = [46]string{
 	0:  "id",
 	1:  "orderId",
 	2:  "code",
 	3:  "carrierKey",
 	4:  "carrierAccountId",
 	5:  "trackingCode",
-	6:  "status",
-	7:  "codAmount",
-	8:  "fee",
-	9:  "createdAt",
-	10: "accountName",
-	11: "mode",
-	12: "service",
-	13: "label",
-	14: "subStatus",
-	15: "createState",
-	16: "cancelKind",
-	17: "codCollectedAmount",
-	18: "feeActual",
-	19: "weightGrams",
-	20: "options",
-	21: "pickedUpAt",
-	22: "deliveredAt",
-	23: "lastStatusAt",
-	24: "lastCarrierEventAt",
-	25: "lastSyncedAt",
-	26: "lastSyncError",
-	27: "stuckSince",
-	28: "needsReview",
-	29: "labelReady",
-	30: "partial",
-	31: "version",
-	32: "returnRequest",
-	33: "returnMessage",
-	34: "returnByMessage",
-	35: "returnReason",
-	36: "returnMessagedAt",
-	37: "returnMessagedBy",
-	38: "returnMessagedByName",
-	39: "returnRequestable",
-	40: "addressFeePreview",
-	41: "returnFeeActual",
+	6:  "sortCode",
+	7:  "zoneCode",
+	8:  "returnSortCode",
+	9:  "status",
+	10: "codAmount",
+	11: "fee",
+	12: "createdAt",
+	13: "accountName",
+	14: "mode",
+	15: "service",
+	16: "label",
+	17: "subStatus",
+	18: "createState",
+	19: "cancelKind",
+	20: "createError",
+	21: "codCollectedAmount",
+	22: "feeActual",
+	23: "weightGrams",
+	24: "options",
+	25: "pickedUpAt",
+	26: "deliveredAt",
+	27: "lastStatusAt",
+	28: "lastCarrierEventAt",
+	29: "lastSyncedAt",
+	30: "lastSyncError",
+	31: "stuckSince",
+	32: "needsReview",
+	33: "labelReady",
+	34: "partial",
+	35: "version",
+	36: "returnRequest",
+	37: "returnMessage",
+	38: "returnByMessage",
+	39: "returnReason",
+	40: "returnMessagedAt",
+	41: "returnMessagedBy",
+	42: "returnMessagedByName",
+	43: "returnRequestable",
+	44: "addressFeePreview",
+	45: "returnFeeActual",
 }
 
 // Decode decodes Shipment from json.
@@ -124685,8 +127388,38 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"trackingCode\"")
 			}
+		case "sortCode":
+			if err := func() error {
+				s.SortCode.Reset()
+				if err := s.SortCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sortCode\"")
+			}
+		case "zoneCode":
+			if err := func() error {
+				s.ZoneCode.Reset()
+				if err := s.ZoneCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zoneCode\"")
+			}
+		case "returnSortCode":
+			if err := func() error {
+				s.ReturnSortCode.Reset()
+				if err := s.ReturnSortCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"returnSortCode\"")
+			}
 		case "status":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -124696,7 +127429,7 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"status\"")
 			}
 		case "codAmount":
-			requiredBitSet[0] |= 1 << 7
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.CodAmount.Decode(d); err != nil {
 					return err
@@ -124716,7 +127449,7 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"fee\"")
 			}
 		case "createdAt":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				v, err := json.DecodeDateTime(d)
 				s.CreatedAt = v
@@ -124796,6 +127529,16 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cancelKind\"")
+			}
+		case "createError":
+			if err := func() error {
+				s.CreateError.Reset()
+				if err := s.CreateError.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"createError\"")
 			}
 		case "codCollectedAmount":
 			if err := func() error {
@@ -125057,8 +127800,8 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [6]uint8{
-		0b11011111,
-		0b00000010,
+		0b00011111,
+		0b00010110,
 		0b00000000,
 		0b00000000,
 		0b00000000,
@@ -128197,17 +130940,28 @@ func (s *ShopProfile) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Senders != nil {
+			e.FieldStart("senders")
+			e.ArrStart()
+			for _, elem := range s.Senders {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
 }
 
-var jsonFieldsNameOfShopProfile = [5]string{
+var jsonFieldsNameOfShopProfile = [6]string{
 	0: "name",
 	1: "phone",
 	2: "address",
 	3: "business",
-	4: "version",
+	4: "senders",
+	5: "version",
 }
 
 // Decode decodes ShopProfile from json.
@@ -128265,8 +131019,25 @@ func (s *ShopProfile) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"business\"")
 			}
+		case "senders":
+			if err := func() error {
+				s.Senders = make([]ShopSender, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem ShopSender
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Senders = append(s.Senders, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"senders\"")
+			}
 		case "version":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -128287,7 +131058,7 @@ func (s *ShopProfile) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010111,
+		0b00100111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -128329,6 +131100,136 @@ func (s *ShopProfile) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *ShopProfile) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *ShopSender) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *ShopSender) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("warehouseId")
+		json.EncodeUUID(e, s.WarehouseId)
+	}
+	{
+		e.FieldStart("phone")
+		e.Str(s.Phone)
+	}
+	{
+		e.FieldStart("address")
+		e.Str(s.Address)
+	}
+}
+
+var jsonFieldsNameOfShopSender = [3]string{
+	0: "warehouseId",
+	1: "phone",
+	2: "address",
+}
+
+// Decode decodes ShopSender from json.
+func (s *ShopSender) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode ShopSender to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "warehouseId":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.WarehouseId = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"warehouseId\"")
+			}
+		case "phone":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Phone = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"phone\"")
+			}
+		case "address":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Address = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode ShopSender")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfShopSender) {
+					name = jsonFieldsNameOfShopSender[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *ShopSender) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *ShopSender) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -129547,9 +132448,19 @@ func (s *StaffPayoutProfile) encodeFields(e *jx.Encoder) {
 			s.VerifiedByName.Encode(e)
 		}
 	}
+	{
+		if s.SharedBank != nil {
+			e.FieldStart("sharedBank")
+			e.ArrStart()
+			for _, elem := range s.SharedBank {
+				elem.Encode(e)
+			}
+			e.ArrEnd()
+		}
+	}
 }
 
-var jsonFieldsNameOfStaffPayoutProfile = [16]string{
+var jsonFieldsNameOfStaffPayoutProfile = [17]string{
 	0:  "exists",
 	1:  "verified",
 	2:  "holderMatches",
@@ -129566,6 +132477,7 @@ var jsonFieldsNameOfStaffPayoutProfile = [16]string{
 	13: "approveNote",
 	14: "verifiedBy",
 	15: "verifiedByName",
+	16: "sharedBank",
 }
 
 // Decode decodes StaffPayoutProfile from json.
@@ -129573,7 +132485,7 @@ func (s *StaffPayoutProfile) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode StaffPayoutProfile to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -129759,6 +132671,23 @@ func (s *StaffPayoutProfile) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"verifiedByName\"")
 			}
+		case "sharedBank":
+			if err := func() error {
+				s.SharedBank = make([]SharedBankAffiliate, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem SharedBankAffiliate
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.SharedBank = append(s.SharedBank, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"sharedBank\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -129768,9 +132697,10 @@ func (s *StaffPayoutProfile) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11111111,
 		0b00010011,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -143256,6 +146186,12 @@ func (s *UpdateOrderRequest) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ShippingDraft.Set {
+			e.FieldStart("shippingDraft")
+			s.ShippingDraft.Encode(e)
+		}
+	}
+	{
 		if s.ShipAddress.Set {
 			e.FieldStart("shipAddress")
 			s.ShipAddress.Encode(e)
@@ -143281,16 +146217,17 @@ func (s *UpdateOrderRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfUpdateOrderRequest = [9]string{
+var jsonFieldsNameOfUpdateOrderRequest = [10]string{
 	0: "version",
 	1: "lines",
 	2: "orderDiscount",
 	3: "couponCode",
 	4: "shippingFee",
-	5: "shipAddress",
-	6: "carrierNote",
-	7: "careBy",
-	8: "trafficSourceId",
+	5: "shippingDraft",
+	6: "shipAddress",
+	7: "carrierNote",
+	8: "careBy",
+	9: "trafficSourceId",
 }
 
 // Decode decodes UpdateOrderRequest from json.
@@ -143360,6 +146297,16 @@ func (s *UpdateOrderRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"shippingFee\"")
+			}
+		case "shippingDraft":
+			if err := func() error {
+				s.ShippingDraft.Reset()
+				if err := s.ShippingDraft.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"shippingDraft\"")
 			}
 		case "shipAddress":
 			if err := func() error {
@@ -166995,6 +169942,341 @@ func (s *WebShippingQuoteRequest) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *WebSiteInfo) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *WebSiteInfo) encodeFields(e *jx.Encoder) {
+	{
+		if s.Hotline.Set {
+			e.FieldStart("hotline")
+			s.Hotline.Encode(e)
+		}
+	}
+	{
+		if s.Email.Set {
+			e.FieldStart("email")
+			s.Email.Encode(e)
+		}
+	}
+	{
+		if s.SupportHours.Set {
+			e.FieldStart("supportHours")
+			s.SupportHours.Encode(e)
+		}
+	}
+	{
+		if s.ZaloUrl.Set {
+			e.FieldStart("zaloUrl")
+			s.ZaloUrl.Encode(e)
+		}
+	}
+	{
+		if s.FacebookUrl.Set {
+			e.FieldStart("facebookUrl")
+			s.FacebookUrl.Encode(e)
+		}
+	}
+	{
+		if s.InstagramUrl.Set {
+			e.FieldStart("instagramUrl")
+			s.InstagramUrl.Encode(e)
+		}
+	}
+	{
+		if s.TiktokUrl.Set {
+			e.FieldStart("tiktokUrl")
+			s.TiktokUrl.Encode(e)
+		}
+	}
+	{
+		if s.BusinessName.Set {
+			e.FieldStart("businessName")
+			s.BusinessName.Encode(e)
+		}
+	}
+	{
+		if s.TaxCode.Set {
+			e.FieldStart("taxCode")
+			s.TaxCode.Encode(e)
+		}
+	}
+	{
+		if s.RegisteredOn.Set {
+			e.FieldStart("registeredOn")
+			s.RegisteredOn.Encode(e)
+		}
+	}
+	{
+		if s.RegisteredAt.Set {
+			e.FieldStart("registeredAt")
+			s.RegisteredAt.Encode(e)
+		}
+	}
+	{
+		if s.Address.Set {
+			e.FieldStart("address")
+			s.Address.Encode(e)
+		}
+	}
+	{
+		if s.Representative.Set {
+			e.FieldStart("representative")
+			s.Representative.Encode(e)
+		}
+	}
+	{
+		if s.MoitUrl.Set {
+			e.FieldStart("moitUrl")
+			s.MoitUrl.Encode(e)
+		}
+	}
+	{
+		e.FieldStart("household")
+		e.Bool(s.Household)
+	}
+}
+
+var jsonFieldsNameOfWebSiteInfo = [15]string{
+	0:  "hotline",
+	1:  "email",
+	2:  "supportHours",
+	3:  "zaloUrl",
+	4:  "facebookUrl",
+	5:  "instagramUrl",
+	6:  "tiktokUrl",
+	7:  "businessName",
+	8:  "taxCode",
+	9:  "registeredOn",
+	10: "registeredAt",
+	11: "address",
+	12: "representative",
+	13: "moitUrl",
+	14: "household",
+}
+
+// Decode decodes WebSiteInfo from json.
+func (s *WebSiteInfo) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebSiteInfo to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "hotline":
+			if err := func() error {
+				s.Hotline.Reset()
+				if err := s.Hotline.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hotline\"")
+			}
+		case "email":
+			if err := func() error {
+				s.Email.Reset()
+				if err := s.Email.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"email\"")
+			}
+		case "supportHours":
+			if err := func() error {
+				s.SupportHours.Reset()
+				if err := s.SupportHours.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"supportHours\"")
+			}
+		case "zaloUrl":
+			if err := func() error {
+				s.ZaloUrl.Reset()
+				if err := s.ZaloUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zaloUrl\"")
+			}
+		case "facebookUrl":
+			if err := func() error {
+				s.FacebookUrl.Reset()
+				if err := s.FacebookUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"facebookUrl\"")
+			}
+		case "instagramUrl":
+			if err := func() error {
+				s.InstagramUrl.Reset()
+				if err := s.InstagramUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"instagramUrl\"")
+			}
+		case "tiktokUrl":
+			if err := func() error {
+				s.TiktokUrl.Reset()
+				if err := s.TiktokUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tiktokUrl\"")
+			}
+		case "businessName":
+			if err := func() error {
+				s.BusinessName.Reset()
+				if err := s.BusinessName.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"businessName\"")
+			}
+		case "taxCode":
+			if err := func() error {
+				s.TaxCode.Reset()
+				if err := s.TaxCode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"taxCode\"")
+			}
+		case "registeredOn":
+			if err := func() error {
+				s.RegisteredOn.Reset()
+				if err := s.RegisteredOn.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"registeredOn\"")
+			}
+		case "registeredAt":
+			if err := func() error {
+				s.RegisteredAt.Reset()
+				if err := s.RegisteredAt.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"registeredAt\"")
+			}
+		case "address":
+			if err := func() error {
+				s.Address.Reset()
+				if err := s.Address.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "representative":
+			if err := func() error {
+				s.Representative.Reset()
+				if err := s.Representative.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"representative\"")
+			}
+		case "moitUrl":
+			if err := func() error {
+				s.MoitUrl.Reset()
+				if err := s.MoitUrl.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"moitUrl\"")
+			}
+		case "household":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Household = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"household\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode WebSiteInfo")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b00000000,
+		0b01000000,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebSiteInfo) {
+					name = jsonFieldsNameOfWebSiteInfo[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *WebSiteInfo) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebSiteInfo) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *WebSold30) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -167892,6 +171174,737 @@ func (s *WebWard) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *WebWard) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *Website) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *Website) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		json.EncodeUUID(e, s.ID)
+	}
+	{
+		e.FieldStart("code")
+		e.Str(s.Code)
+	}
+	{
+		e.FieldStart("name")
+		e.Str(s.Name)
+	}
+	{
+		e.FieldStart("domain")
+		e.Str(s.Domain)
+	}
+	{
+		e.FieldStart("blocks")
+		e.ArrStart()
+		for _, elem := range s.Blocks {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("isDefault")
+		e.Bool(s.IsDefault)
+	}
+	{
+		e.FieldStart("paused")
+		e.Bool(s.Paused)
+	}
+	{
+		if s.LastSeenAt.Set {
+			e.FieldStart("lastSeenAt")
+			s.LastSeenAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+}
+
+var jsonFieldsNameOfWebsite = [8]string{
+	0: "id",
+	1: "code",
+	2: "name",
+	3: "domain",
+	4: "blocks",
+	5: "isDefault",
+	6: "paused",
+	7: "lastSeenAt",
+}
+
+// Decode decodes Website from json.
+func (s *Website) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode Website to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ID = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "code":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Code = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"code\"")
+			}
+		case "name":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Name = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"name\"")
+			}
+		case "domain":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Domain = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"domain\"")
+			}
+		case "blocks":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				s.Blocks = make([]WebsiteBlocksItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem WebsiteBlocksItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Blocks = append(s.Blocks, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"blocks\"")
+			}
+		case "isDefault":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.IsDefault = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"isDefault\"")
+			}
+		case "paused":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Paused = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paused\"")
+			}
+		case "lastSeenAt":
+			if err := func() error {
+				s.LastSeenAt.Reset()
+				if err := s.LastSeenAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"lastSeenAt\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode Website")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebsite) {
+					name = jsonFieldsNameOfWebsite[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *Website) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *Website) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebsiteBlocksItem as json.
+func (s WebsiteBlocksItem) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes WebsiteBlocksItem from json.
+func (s *WebsiteBlocksItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebsiteBlocksItem to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch WebsiteBlocksItem(v) {
+	case WebsiteBlocksItemBanners:
+		*s = WebsiteBlocksItemBanners
+	case WebsiteBlocksItemLooks:
+		*s = WebsiteBlocksItemLooks
+	case WebsiteBlocksItemCarriers:
+		*s = WebsiteBlocksItemCarriers
+	case WebsiteBlocksItemIntake:
+		*s = WebsiteBlocksItemIntake
+	case WebsiteBlocksItemSettings:
+		*s = WebsiteBlocksItemSettings
+	case WebsiteBlocksItemKeys:
+		*s = WebsiteBlocksItemKeys
+	default:
+		*s = WebsiteBlocksItem(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s WebsiteBlocksItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebsiteBlocksItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *WebsiteList) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *WebsiteList) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfWebsiteList = [1]string{
+	0: "items",
+}
+
+// Decode decodes WebsiteList from json.
+func (s *WebsiteList) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebsiteList to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "items":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Items = make([]Website, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem Website
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode WebsiteList")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebsiteList) {
+					name = jsonFieldsNameOfWebsiteList[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *WebsiteList) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebsiteList) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *WebsiteSettings) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *WebsiteSettings) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("hotline")
+		e.Str(s.Hotline)
+	}
+	{
+		e.FieldStart("email")
+		e.Str(s.Email)
+	}
+	{
+		e.FieldStart("supportHours")
+		e.Str(s.SupportHours)
+	}
+	{
+		e.FieldStart("zaloUrl")
+		e.Str(s.ZaloUrl)
+	}
+	{
+		e.FieldStart("facebookUrl")
+		e.Str(s.FacebookUrl)
+	}
+	{
+		e.FieldStart("instagramUrl")
+		e.Str(s.InstagramUrl)
+	}
+	{
+		e.FieldStart("tiktokUrl")
+		e.Str(s.TiktokUrl)
+	}
+	{
+		e.FieldStart("businessName")
+		e.Str(s.BusinessName)
+	}
+	{
+		e.FieldStart("taxCode")
+		e.Str(s.TaxCode)
+	}
+	{
+		e.FieldStart("registeredOn")
+		e.Str(s.RegisteredOn)
+	}
+	{
+		e.FieldStart("registeredAt")
+		e.Str(s.RegisteredAt)
+	}
+	{
+		e.FieldStart("address")
+		e.Str(s.Address)
+	}
+	{
+		e.FieldStart("representative")
+		e.Str(s.Representative)
+	}
+	{
+		e.FieldStart("moitUrl")
+		e.Str(s.MoitUrl)
+	}
+	{
+		e.FieldStart("household")
+		e.Bool(s.Household)
+	}
+	{
+		e.FieldStart("version")
+		e.Int(s.Version)
+	}
+}
+
+var jsonFieldsNameOfWebsiteSettings = [16]string{
+	0:  "hotline",
+	1:  "email",
+	2:  "supportHours",
+	3:  "zaloUrl",
+	4:  "facebookUrl",
+	5:  "instagramUrl",
+	6:  "tiktokUrl",
+	7:  "businessName",
+	8:  "taxCode",
+	9:  "registeredOn",
+	10: "registeredAt",
+	11: "address",
+	12: "representative",
+	13: "moitUrl",
+	14: "household",
+	15: "version",
+}
+
+// Decode decodes WebsiteSettings from json.
+func (s *WebsiteSettings) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebsiteSettings to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "hotline":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Hotline = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"hotline\"")
+			}
+		case "email":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Email = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"email\"")
+			}
+		case "supportHours":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.SupportHours = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"supportHours\"")
+			}
+		case "zaloUrl":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.ZaloUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zaloUrl\"")
+			}
+		case "facebookUrl":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.FacebookUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"facebookUrl\"")
+			}
+		case "instagramUrl":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.InstagramUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"instagramUrl\"")
+			}
+		case "tiktokUrl":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.TiktokUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"tiktokUrl\"")
+			}
+		case "businessName":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.BusinessName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"businessName\"")
+			}
+		case "taxCode":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.TaxCode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"taxCode\"")
+			}
+		case "registeredOn":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.RegisteredOn = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"registeredOn\"")
+			}
+		case "registeredAt":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.RegisteredAt = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"registeredAt\"")
+			}
+		case "address":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.Address = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
+			}
+		case "representative":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.Representative = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"representative\"")
+			}
+		case "moitUrl":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.MoitUrl = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"moitUrl\"")
+			}
+		case "household":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Bool()
+				s.Household = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"household\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 7
+			if err := func() error {
+				v, err := d.Int()
+				s.Version = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode WebsiteSettings")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b11111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebsiteSettings) {
+					name = jsonFieldsNameOfWebsiteSettings[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *WebsiteSettings) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebsiteSettings) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

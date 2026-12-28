@@ -128,7 +128,7 @@ type Handler interface {
 	// ApproveAffiliatePayoutRun implements approveAffiliatePayoutRun operation.
 	//
 	// Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409
-	// payout_stale, bấm Làm mới).
+	// payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới).
 	//
 	// POST /api/v1/affiliate-payout-runs/{id}/approve
 	ApproveAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params ApproveAffiliatePayoutRunParams) (ApproveAffiliatePayoutRunRes, error)
@@ -174,6 +174,12 @@ type Handler interface {
 	//
 	// POST /api/v1/catalog/products/{id}/images
 	AttachProductImage(ctx context.Context, req *AttachProductImageRequest, params AttachProductImageParams) (AttachProductImageRes, error)
+	// CancelAffiliateChangeRequest implements cancelAffiliateChangeRequest operation.
+	//
+	// Hủy đề nghị đang mở; chỉ người đề nghị hay Chủ shop.
+	//
+	// POST /api/v1/affiliate-change-requests/{id}/cancel
+	CancelAffiliateChangeRequest(ctx context.Context, req *AffiliateVersionRequest, params CancelAffiliateChangeRequestParams) (CancelAffiliateChangeRequestRes, error)
 	// CancelAffiliatePayoutRun implements cancelAffiliatePayoutRun operation.
 	//
 	// Hủy kỳ chưa có khoản nào đã trả.
@@ -182,9 +188,9 @@ type Handler interface {
 	CancelAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params CancelAffiliatePayoutRunParams) (CancelAffiliatePayoutRunRes, error)
 	// CancelOrder implements cancelOrder operation.
 	//
-	// Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-	// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
-	// PQ-1).
+	// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+	// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+	// affiliate_commission_paid (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/cancel
 	CancelOrder(ctx context.Context, req *CancelOrderRequest, params CancelOrderParams) (CancelOrderRes, error)
@@ -504,10 +510,21 @@ type Handler interface {
 	CreateAffiliate(ctx context.Context, req *AffiliateInput, params CreateAffiliateParams) (CreateAffiliateRes, error)
 	// CreateAffiliateAdjustment implements createAffiliateAdjustment operation.
 	//
-	// Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do.
+	// Số dương chỉ Chủ shop ghi ngay được; người khác → 409 approval_required, tạo
+	// đề nghị ở createAffiliateChangeRequest. Số âm ghi ngay.
 	//
 	// POST /api/v1/affiliates/{id}/adjustments
 	CreateAffiliateAdjustment(ctx context.Context, req *AdjustmentRequest, params CreateAffiliateAdjustmentParams) (CreateAffiliateAdjustmentRes, error)
+	// CreateAffiliateChangeRequest implements createAffiliateChangeRequest operation.
+	//
+	// Đề nghị của Chủ shop có hiệu lực ngay, trả status approved. attribution cần
+	// affiliate.attribution.manage, adjustment cần affiliate.adjust, amount từ 1 tới 50 triệu.
+	// Người mua là CTV → 422 affiliate_buyer, kể cả với Chủ shop; đơn đang có đề
+	// nghị mở → 409 request_open; attributionVersion khác ghi nhận hiện tại → 409
+	// version_conflict.
+	//
+	// POST /api/v1/affiliate-change-requests
+	CreateAffiliateChangeRequest(ctx context.Context, req *CreateAffiliateChangeRequest, params CreateAffiliateChangeRequestParams) (CreateAffiliateChangeRequestRes, error)
 	// CreateAffiliateCommissionRule implements createAffiliateCommissionRule operation.
 	//
 	// Soạn quy tắc nháp (ruleKey có = phiên bản mới của quy tắc đó).
@@ -706,7 +723,9 @@ type Handler interface {
 	//
 	// Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
 	// đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
-	// không tạo phiếu.
+	// không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu
+	// khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409
+	// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/returns
 	CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (CreateReturnRes, error)
@@ -737,7 +756,9 @@ type Handler interface {
 	//
 	// Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
 	// hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-	// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+	// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
+	// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
+	// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/shipments
 	CreateShipment(ctx context.Context, req *CreateShipmentRequest, params CreateShipmentParams) (CreateShipmentRes, error)
@@ -798,6 +819,16 @@ type Handler interface {
 	//
 	// POST /api/v1/web-campaigns
 	CreateWebCampaign(ctx context.Context, req *WebCampaignInput, params CreateWebCampaignParams) (CreateWebCampaignRes, error)
+	// DecideAffiliateChangeRequest implements decideAffiliateChangeRequest operation.
+	//
+	// Attribution cần affiliate.attribution.release (đơn đã giao, hủy, hoàn thì duyệt cần
+	// thêm affiliate.attribution.override); adjustment cần affiliate.payout.approve. Duyệt thì
+	// kiểm lại từ đầu rồi ghi trong cùng transaction. Tự quyết đề nghị của mình
+	// → 403 self_approval; ghi nhận đã đổi từ lúc đề nghị → 409 version_conflict; CTV
+	// không còn hoạt động, đơn đã xóa hay đề nghị đã đóng → 422 invalid_transition.
+	//
+	// POST /api/v1/affiliate-change-requests/{id}/decide
+	DecideAffiliateChangeRequest(ctx context.Context, req *DecideAffiliateChangeRequest, params DecideAffiliateChangeRequestParams) (DecideAffiliateChangeRequestRes, error)
 	// DecideLaunchRun implements decideLaunchRun operation.
 	//
 	// Không phải người quyết của lượt → 403 not_decider (dù có quyền); lượt đã
@@ -877,7 +908,9 @@ type Handler interface {
 	// Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
 	// mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
 	// mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
-	// order_not_deletable. Sai version → 409 version_conflict.
+	// order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi
+	// đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ
+	// Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/delete
 	DeleteOrder(ctx context.Context, req *SoftDeleteRequest, params DeleteOrderParams) (DeleteOrderRes, error)
@@ -987,7 +1020,8 @@ type Handler interface {
 	// ExportAffiliatePayoutRun implements exportAffiliatePayoutRun operation.
 	//
 	// Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê
-	// thuế); ghi nhật ký.
+	// thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã
+	// đóng → 409 affiliate_suspended.
 	//
 	// GET /api/v1/affiliate-payout-runs/{id}/export
 	ExportAffiliatePayoutRun(ctx context.Context, params ExportAffiliatePayoutRunParams) (ExportAffiliatePayoutRunRes, error)
@@ -1027,6 +1061,14 @@ type Handler interface {
 	//
 	// GET /api/v1/affiliates/{id}
 	GetAffiliate(ctx context.Context, params GetAffiliateParams) (GetAffiliateRes, error)
+	// GetAffiliateAttributionBuyer implements getAffiliateAttributionBuyer operation.
+	//
+	// Total, orderCount tính mọi đơn máy đã cộng (không phí giao, trừ hàng đã trả);
+	// orders chỉ có đơn người gọi được xem, mới nhất trước, tối đa 50. Không có
+	// SĐT, địa chỉ.
+	//
+	// GET /api/v1/affiliate-attributions/buyer/{id}
+	GetAffiliateAttributionBuyer(ctx context.Context, params GetAffiliateAttributionBuyerParams) (GetAffiliateAttributionBuyerRes, error)
 	// GetAffiliateCommission implements getAffiliateCommission operation.
 	//
 	// Một hoa hồng kèm chuỗi truy vết: bút toán, khoản chi, ghi nhận, lượt bấm.
@@ -1104,7 +1146,7 @@ type Handler interface {
 	// do), ảnh, chiến dịch, danh mục, mẫu được nhắc (Task 453).
 	//
 	// GET /api/v1/content/banners
-	GetBanners(ctx context.Context) (GetBannersRes, error)
+	GetBanners(ctx context.Context, params GetBannersParams) (GetBannersRes, error)
 	// GetBirthdaySettings implements getBirthdaySettings operation.
 	//
 	// Cài đặt quà sinh nhật của shop kèm lượt phát gần nhất; chưa lưu → mặc
@@ -1338,7 +1380,7 @@ type Handler interface {
 	// ra, tiêu đề tự động, link), mẫu, ảnh của các món, danh mục (Task 454).
 	//
 	// GET /api/v1/content/looks
-	GetLooks(ctx context.Context) (GetLooksRes, error)
+	GetLooks(ctx context.Context, params GetLooksParams) (GetLooksRes, error)
 	// GetMe implements getMe operation.
 	//
 	// Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -1675,14 +1717,27 @@ type Handler interface {
 	// ngày.
 	//
 	// GET /api/v1/web-carrier-settings
-	GetWebCarrierSettings(ctx context.Context) (GetWebCarrierSettingsRes, error)
+	GetWebCarrierSettings(ctx context.Context, params GetWebCarrierSettingsParams) (GetWebCarrierSettingsRes, error)
 	// GetWebIntake implements getWebIntake operation.
 	//
 	// Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào
-	// (Task 456).
+	// (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403.
 	//
 	// GET /api/v1/web-intake
-	GetWebIntake(ctx context.Context) (GetWebIntakeRes, error)
+	GetWebIntake(ctx context.Context, params GetWebIntakeParams) (GetWebIntakeRes, error)
+	// GetWebsite implements getWebsite operation.
+	//
+	// Một website của shop (quyền như listWebsites; website của shop khác → 404).
+	//
+	// GET /api/v1/websites/{id}
+	GetWebsite(ctx context.Context, params GetWebsiteParams) (GetWebsiteRes, error)
+	// GetWebsiteSettings implements getWebsiteSettings operation.
+	//
+	// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+	// ô trống, version 0.
+	//
+	// GET /api/v1/websites/{id}/settings
+	GetWebsiteSettings(ctx context.Context, params GetWebsiteSettingsParams) (GetWebsiteSettingsRes, error)
 	// GoLivePage implements goLivePage operation.
 	//
 	// Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -1747,6 +1802,13 @@ type Handler interface {
 	//
 	// GET /api/v1/affiliate-attributions
 	ListAffiliateAttributions(ctx context.Context, params ListAffiliateAttributionsParams) (ListAffiliateAttributionsRes, error)
+	// ListAffiliateChangeRequests implements listAffiliateChangeRequests operation.
+	//
+	// Trang sau: before là id dòng cuối trang trước. Đề nghị của đơn đã xóa hay ngoài
+	// giới hạn xem đơn không hiện.
+	//
+	// GET /api/v1/affiliate-change-requests
+	ListAffiliateChangeRequests(ctx context.Context, params ListAffiliateChangeRequestsParams) (ListAffiliateChangeRequestsRes, error)
 	// ListAffiliateCommissionRules implements listAffiliateCommissionRules operation.
 	//
 	// Quy tắc hoa hồng (nháp trước, rồi mới nhất trước).
@@ -2304,7 +2366,7 @@ type Handler interface {
 	// Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm).
 	//
 	// GET /api/v1/identity/service-keys
-	ListServiceKeys(ctx context.Context) (ListServiceKeysRes, error)
+	ListServiceKeys(ctx context.Context, params ListServiceKeysParams) (ListServiceKeysRes, error)
 	// ListShipmentAddressChanges implements listShipmentAddressChanges operation.
 	//
 	// Quyền fulfillment.read theo kho của tài khoản hãng của vận đơn; thiếu phạm vi →
@@ -2444,6 +2506,13 @@ type Handler interface {
 	//
 	// GET /api/v1/web-campaigns
 	ListWebCampaigns(ctx context.Context, params ListWebCampaignsParams) (ListWebCampaignsRes, error)
+	// ListWebsites implements listWebsites operation.
+	//
+	// Cần một trong các quyền content.read, website.manage, order.web_intake.manage,
+	// fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+	//
+	// GET /api/v1/websites
+	ListWebsites(ctx context.Context) (ListWebsitesRes, error)
 	// LockStaff implements lockStaff operation.
 	//
 	// Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ,
@@ -2557,7 +2626,7 @@ type Handler interface {
 	// luật kiểm như saveBanners (Task 453).
 	//
 	// POST /api/v1/content/banners/preview
-	PreviewBanners(ctx context.Context, req *PreviewBannersRequest) (PreviewBannersRes, error)
+	PreviewBanners(ctx context.Context, req *PreviewBannersRequest, params PreviewBannersParams) (PreviewBannersRes, error)
 	// PreviewCodAdjustment implements previewCodAdjustment operation.
 	//
 	// Xem trước điều chỉnh COD (không đổi dữ liệu): số dư trước, sau, cảnh báo,
@@ -2571,7 +2640,7 @@ type Handler interface {
 	// cùng luật kiểm như saveLooks (Task 454).
 	//
 	// POST /api/v1/content/looks/preview
-	PreviewLooks(ctx context.Context, req *PreviewLooksRequest) (PreviewLooksRes, error)
+	PreviewLooks(ctx context.Context, req *PreviewLooksRequest, params PreviewLooksParams) (PreviewLooksRes, error)
 	// PreviewShipmentCorrection implements previewShipmentCorrection operation.
 	//
 	// Xem trước việc đảo Thành công của vận đơn (không đổi dữ liệu); trả token
@@ -2638,7 +2707,9 @@ type Handler interface {
 	PutViewLimits(ctx context.Context, req *ViewLimits, params PutViewLimitsParams) (PutViewLimitsRes, error)
 	// ReceiveReturn implements receiveReturn operation.
 	//
-	// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
+	// Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món
+	// trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận
+	// được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/returns/{returnId}/receive
 	ReceiveReturn(ctx context.Context, req *ReceiveReturnRequest, params ReceiveReturnParams) (ReceiveReturnRes, error)
@@ -2809,6 +2880,15 @@ type Handler interface {
 	//
 	// POST /api/v1/shipments/{id}/address-fee-estimates
 	RequestAddressFeeEstimate(ctx context.Context, req *AddressFeeEstimateRequest, params RequestAddressFeeEstimateParams) (RequestAddressFeeEstimateRes, error)
+	// RequestDraftShippingQuotes implements requestDraftShippingQuotes operation.
+	//
+	// Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như
+	// listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi
+	// được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí
+	// 0.
+	//
+	// POST /api/v1/shipping-quotes
+	RequestDraftShippingQuotes(ctx context.Context, req *DraftShippingQuotesRequest) (RequestDraftShippingQuotesRes, error)
 	// RequestShipmentReturn implements requestShipmentReturn operation.
 	//
 	// Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
@@ -2880,7 +2960,9 @@ type Handler interface {
 	// cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
 	// (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
 	// đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
-	// không đổi gì (PQ-1).
+	// không đổi gì (PQ-1). Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi
+	// hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người
+	// khác → 409 affiliate_commission_paid (CTV-9).
 	//
 	// POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 	ResolveOrderDuplicate(ctx context.Context, req *ResolveOrderDuplicateRequest, params ResolveOrderDuplicateParams) (ResolveOrderDuplicateRes, error)
@@ -2946,7 +3028,7 @@ type Handler interface {
 	RevealAffiliatePayoutProfile(ctx context.Context, params RevealAffiliatePayoutProfileParams) (RevealAffiliatePayoutProfileRes, error)
 	// ReviewAffiliateAttribution implements reviewAffiliateAttribution operation.
 	//
-	// Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do).
+	// Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.
 	//
 	// POST /api/v1/affiliate-attributions/{id}/review
 	ReviewAffiliateAttribution(ctx context.Context, req *ReviewAttributionRequest, params ReviewAffiliateAttributionParams) (ReviewAffiliateAttributionRes, error)
@@ -3043,6 +3125,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/web-carrier-settings
 	SaveWebCarrierSettings(ctx context.Context, req *SaveWebCarrierSettingsRequest, params SaveWebCarrierSettingsParams) (SaveWebCarrierSettingsRes, error)
+	// SaveWebsiteSettings implements saveWebsiteSettings operation.
+	//
+	// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+	// luật → 422 invalid_input kèm websiteField.
+	//
+	// PUT /api/v1/websites/{id}/settings
+	SaveWebsiteSettings(ctx context.Context, req *WebsiteSettings, params SaveWebsiteSettingsParams) (SaveWebsiteSettingsRes, error)
 	// ScheduleFlashSale implements scheduleFlashSale operation.
 	//
 	// Lên lịch đợt nháp khi version khớp: giữ suất mọi món (chứng từ giữ cho
@@ -3076,8 +3165,9 @@ type Handler interface {
 	SendPrivateReply(ctx context.Context, req *SendPrivateReplyRequest, params SendPrivateReplyParams) (SendPrivateReplyRes, error)
 	// SetAffiliateOrderAttribution implements setAffiliateOrderAttribution operation.
 	//
-	// Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm
-	// affiliate.attribution.override.
+	// Gắn, đổi CTV (có affiliateId) chỉ Chủ shop làm ngay được; người khác → 409
+	// approval_required, tạo đề nghị ở createAffiliateChangeRequest. Bỏ CTV thì ai có quyền
+	// cũng làm được.
 	//
 	// PUT /api/v1/affiliate-attributions/by-order/{orderId}
 	SetAffiliateOrderAttribution(ctx context.Context, req *SetAttributionRequest, params SetAffiliateOrderAttributionParams) (SetAffiliateOrderAttributionRes, error)
@@ -3104,7 +3194,7 @@ type Handler interface {
 	// SetChannelSendMode implements setChannelSendMode operation.
 	//
 	// Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage);
-	// về read_only vẫn được.
+	// về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
 	//
 	// PUT /api/v1/channels/{id}/send-mode
 	SetChannelSendMode(ctx context.Context, req *SetChannelSendModeRequest, params SetChannelSendModeParams) (SetChannelSendModeRes, error)
@@ -3455,11 +3545,9 @@ type Handler interface {
 	UpdateMyAccount(ctx context.Context, req *UpdateMyAccountRequest, params UpdateMyAccountParams) (UpdateMyAccountRes, error)
 	// UpdateOrder implements updateOrder operation.
 	//
-	// Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-	// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
-	// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
-	// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
-	// 403 forbidden.
+	// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+	// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+	// affiliate_commission_paid (CTV-9).
 	//
 	// PATCH /api/v1/orders/{id}
 	UpdateOrder(ctx context.Context, req *UpdateOrderRequest, params UpdateOrderParams) (UpdateOrderRes, error)
@@ -3537,7 +3625,9 @@ type Handler interface {
 	VerifyAffiliateIdentity(ctx context.Context, req *VerifyIdentityRequest, params VerifyAffiliateIdentityParams) (VerifyAffiliateIdentityRes, error)
 	// VerifyAffiliatePayoutProfile implements verifyAffiliatePayoutProfile operation.
 	//
-	// Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do).
+	// Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng,
+	// hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode,
+	// debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
 	//
 	// POST /api/v1/affiliates/{id}/payout-profile/verify
 	VerifyAffiliatePayoutProfile(ctx context.Context, req *VerifyProfileRequest, params VerifyAffiliatePayoutProfileParams) (VerifyAffiliatePayoutProfileRes, error)
@@ -4007,6 +4097,13 @@ type Handler interface {
 	//
 	// POST /api/v1/web/shipping/quote
 	WebShippingQuote(ctx context.Context, req *WebShippingQuoteRequest) (WebShippingQuoteRes, error)
+	// WebSite implements webSite operation.
+	//
+	// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+	// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+	//
+	// GET /api/v1/web/site
+	WebSite(ctx context.Context, params WebSiteParams) (WebSiteRes, error)
 	// WebSold30d implements webSold30d operation.
 	//
 	// Task 191 (M5-08); định nghĩa ở docs/m5/doi-chieu-gia-dinh.md mục 4: cộng số lượng

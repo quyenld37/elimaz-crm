@@ -184,7 +184,7 @@ func (UnimplementedHandler) ApproveAffiliateCommissionRule(ctx context.Context, 
 // ApproveAffiliatePayoutRun implements approveAffiliatePayoutRun operation.
 //
 // Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409
-// payout_stale, bấm Làm mới).
+// payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới).
 //
 // POST /api/v1/affiliate-payout-runs/{id}/approve
 func (UnimplementedHandler) ApproveAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params ApproveAffiliatePayoutRunParams) (r ApproveAffiliatePayoutRunRes, _ error) {
@@ -251,6 +251,15 @@ func (UnimplementedHandler) AttachProductImage(ctx context.Context, req *AttachP
 	return r, ht.ErrNotImplemented
 }
 
+// CancelAffiliateChangeRequest implements cancelAffiliateChangeRequest operation.
+//
+// Hủy đề nghị đang mở; chỉ người đề nghị hay Chủ shop.
+//
+// POST /api/v1/affiliate-change-requests/{id}/cancel
+func (UnimplementedHandler) CancelAffiliateChangeRequest(ctx context.Context, req *AffiliateVersionRequest, params CancelAffiliateChangeRequestParams) (r CancelAffiliateChangeRequestRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CancelAffiliatePayoutRun implements cancelAffiliatePayoutRun operation.
 //
 // Hủy kỳ chưa có khoản nào đã trả.
@@ -262,9 +271,9 @@ func (UnimplementedHandler) CancelAffiliatePayoutRun(ctx context.Context, req *A
 
 // CancelOrder implements cancelOrder operation.
 //
-// Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu
-// hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21,
-// PQ-1).
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/cancel
 func (UnimplementedHandler) CancelOrder(ctx context.Context, req *CancelOrderRequest, params CancelOrderParams) (r CancelOrderRes, _ error) {
@@ -722,10 +731,24 @@ func (UnimplementedHandler) CreateAffiliate(ctx context.Context, req *AffiliateI
 
 // CreateAffiliateAdjustment implements createAffiliateAdjustment operation.
 //
-// Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do.
+// Số dương chỉ Chủ shop ghi ngay được; người khác → 409 approval_required, tạo
+// đề nghị ở createAffiliateChangeRequest. Số âm ghi ngay.
 //
 // POST /api/v1/affiliates/{id}/adjustments
 func (UnimplementedHandler) CreateAffiliateAdjustment(ctx context.Context, req *AdjustmentRequest, params CreateAffiliateAdjustmentParams) (r CreateAffiliateAdjustmentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateAffiliateChangeRequest implements createAffiliateChangeRequest operation.
+//
+// Đề nghị của Chủ shop có hiệu lực ngay, trả status approved. attribution cần
+// affiliate.attribution.manage, adjustment cần affiliate.adjust, amount từ 1 tới 50 triệu.
+// Người mua là CTV → 422 affiliate_buyer, kể cả với Chủ shop; đơn đang có đề
+// nghị mở → 409 request_open; attributionVersion khác ghi nhận hiện tại → 409
+// version_conflict.
+//
+// POST /api/v1/affiliate-change-requests
+func (UnimplementedHandler) CreateAffiliateChangeRequest(ctx context.Context, req *CreateAffiliateChangeRequest, params CreateAffiliateChangeRequestParams) (r CreateAffiliateChangeRequestRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1008,7 +1031,9 @@ func (UnimplementedHandler) CreateReplyTemplate(ctx context.Context, req *Create
 //
 // Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở
 // đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden,
-// không tạo phiếu.
+// không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu
+// khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409
+// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/returns
 func (UnimplementedHandler) CreateReturn(ctx context.Context, req *CreateReturnRequest, params CreateReturnParams) (r CreateReturnRes, _ error) {
@@ -1051,7 +1076,9 @@ func (UnimplementedHandler) CreateServiceKey(ctx context.Context, req *CreateSer
 //
 // Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
 // hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
+// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
+// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/shipments
 func (UnimplementedHandler) CreateShipment(ctx context.Context, req *CreateShipmentRequest, params CreateShipmentParams) (r CreateShipmentRes, _ error) {
@@ -1136,6 +1163,19 @@ func (UnimplementedHandler) CreateUpload(ctx context.Context, req *CreateUploadR
 //
 // POST /api/v1/web-campaigns
 func (UnimplementedHandler) CreateWebCampaign(ctx context.Context, req *WebCampaignInput, params CreateWebCampaignParams) (r CreateWebCampaignRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DecideAffiliateChangeRequest implements decideAffiliateChangeRequest operation.
+//
+// Attribution cần affiliate.attribution.release (đơn đã giao, hủy, hoàn thì duyệt cần
+// thêm affiliate.attribution.override); adjustment cần affiliate.payout.approve. Duyệt thì
+// kiểm lại từ đầu rồi ghi trong cùng transaction. Tự quyết đề nghị của mình
+// → 403 self_approval; ghi nhận đã đổi từ lúc đề nghị → 409 version_conflict; CTV
+// không còn hoạt động, đơn đã xóa hay đề nghị đã đóng → 422 invalid_transition.
+//
+// POST /api/v1/affiliate-change-requests/{id}/decide
+func (UnimplementedHandler) DecideAffiliateChangeRequest(ctx context.Context, req *DecideAffiliateChangeRequest, params DecideAffiliateChangeRequestParams) (r DecideAffiliateChangeRequestRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1251,7 +1291,9 @@ func (UnimplementedHandler) DeleteFlashSale(ctx context.Context, params DeleteFl
 // Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
 // mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn
 // mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422
-// order_not_deletable. Sai version → 409 version_conflict.
+// order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi
+// đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ
+// Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/orders/{id}/delete
 func (UnimplementedHandler) DeleteOrder(ctx context.Context, req *SoftDeleteRequest, params DeleteOrderParams) (r DeleteOrderRes, _ error) {
@@ -1406,7 +1448,8 @@ func (UnimplementedHandler) ExportAffiliateCommissions(ctx context.Context, para
 // ExportAffiliatePayoutRun implements exportAffiliatePayoutRun operation.
 //
 // Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê
-// thuế); ghi nhật ký.
+// thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã
+// đóng → 409 affiliate_suspended.
 //
 // GET /api/v1/affiliate-payout-runs/{id}/export
 func (UnimplementedHandler) ExportAffiliatePayoutRun(ctx context.Context, params ExportAffiliatePayoutRunParams) (r ExportAffiliatePayoutRunRes, _ error) {
@@ -1461,6 +1504,17 @@ func (UnimplementedHandler) GetAddressFeeEstimate(ctx context.Context, params Ge
 //
 // GET /api/v1/affiliates/{id}
 func (UnimplementedHandler) GetAffiliate(ctx context.Context, params GetAffiliateParams) (r GetAffiliateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetAffiliateAttributionBuyer implements getAffiliateAttributionBuyer operation.
+//
+// Total, orderCount tính mọi đơn máy đã cộng (không phí giao, trừ hàng đã trả);
+// orders chỉ có đơn người gọi được xem, mới nhất trước, tối đa 50. Không có
+// SĐT, địa chỉ.
+//
+// GET /api/v1/affiliate-attributions/buyer/{id}
+func (UnimplementedHandler) GetAffiliateAttributionBuyer(ctx context.Context, params GetAffiliateAttributionBuyerParams) (r GetAffiliateAttributionBuyerRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1571,7 +1625,7 @@ func (UnimplementedHandler) GetAutoDispatchShadowReport(ctx context.Context, par
 // do), ảnh, chiến dịch, danh mục, mẫu được nhắc (Task 453).
 //
 // GET /api/v1/content/banners
-func (UnimplementedHandler) GetBanners(ctx context.Context) (r GetBannersRes, _ error) {
+func (UnimplementedHandler) GetBanners(ctx context.Context, params GetBannersParams) (r GetBannersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1910,7 +1964,7 @@ func (UnimplementedHandler) GetLiveCommentContext(ctx context.Context, params Ge
 // ra, tiêu đề tự động, link), mẫu, ảnh của các món, danh mục (Task 454).
 //
 // GET /api/v1/content/looks
-func (UnimplementedHandler) GetLooks(ctx context.Context) (r GetLooksRes, _ error) {
+func (UnimplementedHandler) GetLooks(ctx context.Context, params GetLooksParams) (r GetLooksRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2388,17 +2442,36 @@ func (UnimplementedHandler) GetWebCampaignSettings(ctx context.Context) (r GetWe
 // ngày.
 //
 // GET /api/v1/web-carrier-settings
-func (UnimplementedHandler) GetWebCarrierSettings(ctx context.Context) (r GetWebCarrierSettingsRes, _ error) {
+func (UnimplementedHandler) GetWebCarrierSettings(ctx context.Context, params GetWebCarrierSettingsParams) (r GetWebCarrierSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
 // GetWebIntake implements getWebIntake operation.
 //
 // Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào
-// (Task 456).
+// (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403.
 //
 // GET /api/v1/web-intake
-func (UnimplementedHandler) GetWebIntake(ctx context.Context) (r GetWebIntakeRes, _ error) {
+func (UnimplementedHandler) GetWebIntake(ctx context.Context, params GetWebIntakeParams) (r GetWebIntakeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetWebsite implements getWebsite operation.
+//
+// Một website của shop (quyền như listWebsites; website của shop khác → 404).
+//
+// GET /api/v1/websites/{id}
+func (UnimplementedHandler) GetWebsite(ctx context.Context, params GetWebsiteParams) (r GetWebsiteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetWebsiteSettings implements getWebsiteSettings operation.
+//
+// Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi
+// ô trống, version 0.
+//
+// GET /api/v1/websites/{id}/settings
+func (UnimplementedHandler) GetWebsiteSettings(ctx context.Context, params GetWebsiteSettingsParams) (r GetWebsiteSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2490,6 +2563,16 @@ func (UnimplementedHandler) ListAdminUnits(ctx context.Context, params ListAdmin
 //
 // GET /api/v1/affiliate-attributions
 func (UnimplementedHandler) ListAffiliateAttributions(ctx context.Context, params ListAffiliateAttributionsParams) (r ListAffiliateAttributionsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListAffiliateChangeRequests implements listAffiliateChangeRequests operation.
+//
+// Trang sau: before là id dòng cuối trang trước. Đề nghị của đơn đã xóa hay ngoài
+// giới hạn xem đơn không hiện.
+//
+// GET /api/v1/affiliate-change-requests
+func (UnimplementedHandler) ListAffiliateChangeRequests(ctx context.Context, params ListAffiliateChangeRequestsParams) (r ListAffiliateChangeRequestsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3293,7 +3376,7 @@ func (UnimplementedHandler) ListSalesReportRuns(ctx context.Context, params List
 // Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm).
 //
 // GET /api/v1/identity/service-keys
-func (UnimplementedHandler) ListServiceKeys(ctx context.Context) (r ListServiceKeysRes, _ error) {
+func (UnimplementedHandler) ListServiceKeys(ctx context.Context, params ListServiceKeysParams) (r ListServiceKeysRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3493,6 +3576,16 @@ func (UnimplementedHandler) ListWebCampaigns(ctx context.Context, params ListWeb
 	return r, ht.ErrNotImplemented
 }
 
+// ListWebsites implements listWebsites operation.
+//
+// Cần một trong các quyền content.read, website.manage, order.web_intake.manage,
+// fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+//
+// GET /api/v1/websites
+func (UnimplementedHandler) ListWebsites(ctx context.Context) (r ListWebsitesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // LockStaff implements lockStaff operation.
 //
 // Khóa nhân viên, đóng mọi phiên và xóa mọi máy quen (không khóa tài khoản chủ,
@@ -3651,7 +3744,7 @@ func (UnimplementedHandler) PreviewAffiliateCommissionRule(ctx context.Context, 
 // luật kiểm như saveBanners (Task 453).
 //
 // POST /api/v1/content/banners/preview
-func (UnimplementedHandler) PreviewBanners(ctx context.Context, req *PreviewBannersRequest) (r PreviewBannersRes, _ error) {
+func (UnimplementedHandler) PreviewBanners(ctx context.Context, req *PreviewBannersRequest, params PreviewBannersParams) (r PreviewBannersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3671,7 +3764,7 @@ func (UnimplementedHandler) PreviewCodAdjustment(ctx context.Context, req *CodAd
 // cùng luật kiểm như saveLooks (Task 454).
 //
 // POST /api/v1/content/looks/preview
-func (UnimplementedHandler) PreviewLooks(ctx context.Context, req *PreviewLooksRequest) (r PreviewLooksRes, _ error) {
+func (UnimplementedHandler) PreviewLooks(ctx context.Context, req *PreviewLooksRequest, params PreviewLooksParams) (r PreviewLooksRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3768,7 +3861,9 @@ func (UnimplementedHandler) PutViewLimits(ctx context.Context, req *ViewLimits, 
 
 // ReceiveReturn implements receiveReturn operation.
 //
-// Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22).
+// Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món
+// trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận
+// được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/returns/{returnId}/receive
 func (UnimplementedHandler) ReceiveReturn(ctx context.Context, req *ReceiveReturnRequest, params ReceiveReturnParams) (r ReceiveReturnRes, _ error) {
@@ -4011,6 +4106,18 @@ func (UnimplementedHandler) RequestAddressFeeEstimate(ctx context.Context, req *
 	return r, ht.ErrNotImplemented
 }
 
+// RequestDraftShippingQuotes implements requestDraftShippingQuotes operation.
+//
+// Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như
+// listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi
+// được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí
+// 0.
+//
+// POST /api/v1/shipping-quotes
+func (UnimplementedHandler) RequestDraftShippingQuotes(ctx context.Context, req *DraftShippingQuotesRequest) (r RequestDraftShippingQuotesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // RequestShipmentReturn implements requestShipmentReturn operation.
 //
 // Khách hủy khi hàng đã đi — yêu cầu hãng hoàn hàng về shop (lệnh chạy nền;
@@ -4106,7 +4213,9 @@ func (UnimplementedHandler) ResolveAddressChange(ctx context.Context, req *Resol
 // cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy
 // (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn
 // đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden,
-// không đổi gì (PQ-1).
+// không đổi gì (PQ-1). Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi
+// hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người
+// khác → 409 affiliate_commission_paid (CTV-9).
 //
 // POST /api/v1/order-duplicates/{orderId}/{otherOrderId}/resolve
 func (UnimplementedHandler) ResolveOrderDuplicate(ctx context.Context, req *ResolveOrderDuplicateRequest, params ResolveOrderDuplicateParams) (r ResolveOrderDuplicateRes, _ error) {
@@ -4202,7 +4311,7 @@ func (UnimplementedHandler) RevealAffiliatePayoutProfile(ctx context.Context, pa
 
 // ReviewAffiliateAttribution implements reviewAffiliateAttribution operation.
 //
-// Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do).
+// Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.
 //
 // POST /api/v1/affiliate-attributions/{id}/review
 func (UnimplementedHandler) ReviewAffiliateAttribution(ctx context.Context, req *ReviewAttributionRequest, params ReviewAffiliateAttributionParams) (r ReviewAffiliateAttributionRes, _ error) {
@@ -4335,6 +4444,16 @@ func (UnimplementedHandler) SaveWebCarrierSettings(ctx context.Context, req *Sav
 	return r, ht.ErrNotImplemented
 }
 
+// SaveWebsiteSettings implements saveWebsiteSettings operation.
+//
+// Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai
+// luật → 422 invalid_input kèm websiteField.
+//
+// PUT /api/v1/websites/{id}/settings
+func (UnimplementedHandler) SaveWebsiteSettings(ctx context.Context, req *WebsiteSettings, params SaveWebsiteSettingsParams) (r SaveWebsiteSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ScheduleFlashSale implements scheduleFlashSale operation.
 //
 // Lên lịch đợt nháp khi version khớp: giữ suất mọi món (chứng từ giữ cho
@@ -4380,8 +4499,9 @@ func (UnimplementedHandler) SendPrivateReply(ctx context.Context, req *SendPriva
 
 // SetAffiliateOrderAttribution implements setAffiliateOrderAttribution operation.
 //
-// Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm
-// affiliate.attribution.override.
+// Gắn, đổi CTV (có affiliateId) chỉ Chủ shop làm ngay được; người khác → 409
+// approval_required, tạo đề nghị ở createAffiliateChangeRequest. Bỏ CTV thì ai có quyền
+// cũng làm được.
 //
 // PUT /api/v1/affiliate-attributions/by-order/{orderId}
 func (UnimplementedHandler) SetAffiliateOrderAttribution(ctx context.Context, req *SetAttributionRequest, params SetAffiliateOrderAttributionParams) (r SetAffiliateOrderAttributionRes, _ error) {
@@ -4420,7 +4540,7 @@ func (UnimplementedHandler) SetChannelHumanAgent(ctx context.Context, req *SetCh
 // SetChannelSendMode implements setChannelSendMode operation.
 //
 // Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage);
-// về read_only vẫn được.
+// về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
 //
 // PUT /api/v1/channels/{id}/send-mode
 func (UnimplementedHandler) SetChannelSendMode(ctx context.Context, req *SetChannelSendModeRequest, params SetChannelSendModeParams) (r SetChannelSendModeRes, _ error) {
@@ -4924,11 +5044,9 @@ func (UnimplementedHandler) UpdateMyAccount(ctx context.Context, req *UpdateMyAc
 
 // UpdateOrder implements updateOrder operation.
 //
-// Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng,
-// người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment;
-// đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so
-// với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu →
-// 403 forbidden.
+// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
+// làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409
+// affiliate_commission_paid (CTV-9).
 //
 // PATCH /api/v1/orders/{id}
 func (UnimplementedHandler) UpdateOrder(ctx context.Context, req *UpdateOrderRequest, params UpdateOrderParams) (r UpdateOrderRes, _ error) {
@@ -5039,7 +5157,9 @@ func (UnimplementedHandler) VerifyAffiliateIdentity(ctx context.Context, req *Ve
 
 // VerifyAffiliatePayoutProfile implements verifyAffiliatePayoutProfile operation.
 //
-// Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do).
+// Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng,
+// hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode,
+// debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
 //
 // POST /api/v1/affiliates/{id}/payout-profile/verify
 func (UnimplementedHandler) VerifyAffiliatePayoutProfile(ctx context.Context, req *VerifyProfileRequest, params VerifyAffiliatePayoutProfileParams) (r VerifyAffiliatePayoutProfileRes, _ error) {
@@ -5662,6 +5782,16 @@ func (UnimplementedHandler) WebShippingCarriers(ctx context.Context) (r WebShipp
 //
 // POST /api/v1/web/shipping/quote
 func (UnimplementedHandler) WebShippingQuote(ctx context.Context, req *WebShippingQuoteRequest) (r WebShippingQuoteRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// WebSite implements webSite operation.
+//
+// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
+// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+//
+// GET /api/v1/web/site
+func (UnimplementedHandler) WebSite(ctx context.Context, params WebSiteParams) (r WebSiteRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

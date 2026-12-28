@@ -66,10 +66,11 @@ func MigrateBefore(t testing.TB, ownerURL, before string) {
 
 // SeedOnOldSchema chạy seed trên database đang ở mốc cũ (sau MigrateBefore): mã order hiện tại đọc những cột mà mốc cũ
 // chưa có. Hàm thêm tạm các cột đó, chạy seed, rồi trả schema về như cũ để db.Migrate thật chạy trên đúng mốc cũ:
-//   - ord.orders.deleted_at (0803): thêm rồi bỏ cột;
+//   - ord.orders deleted_at (0803), website_id (0866): thêm rồi bỏ cột;
 //   - catalog.variants_v.staff_sellable (0806): cất view cũ sang tên khác, dựng view tạm đọc từ nó, xong thì đổi tên lại
 //     (view cũ giữ nguyên quyền và các view, hàm phụ thuộc). Ở mốc cũ mọi mẫu bán được đều là Đang bán, nên hai cột bằng nhau.
-//   - inventory.stock_reservations.allow_negative (0819): thêm rồi bỏ cột, kèm quyền INSERT cột cho crm_app.
+//   - inventory.stock_reservations.allow_negative (0819): thêm rồi bỏ cột, kèm quyền INSERT cột cho crm_app;
+//   - fulfillment.shipments last_carrier_error (0749), sort_code, zone_code, return_sort_code (0853): thêm rồi bỏ cột.
 //
 // Khi nào không dùng: test dựng dữ liệu cũ bằng INSERT thẳng (không gọi mã order) thì không cần.
 func SeedOnOldSchema(t testing.TB, owner *db.DB, seed func()) {
@@ -83,9 +84,12 @@ func SeedOnOldSchema(t testing.TB, owner *db.DB, seed func()) {
 		}
 	}
 	exec("thêm tạm cột của bản mới",
-		"ALTER TABLE ord.orders ADD COLUMN deleted_at timestamptz NULL",
+		"ALTER TABLE ord.orders ADD COLUMN deleted_at timestamptz NULL, ADD COLUMN website_id uuid NULL",
 		"ALTER TABLE inventory.stock_reservations ADD COLUMN allow_negative boolean NOT NULL DEFAULT false",
 		"GRANT INSERT (allow_negative) ON inventory.stock_reservations TO crm_app",
+		`ALTER TABLE IF EXISTS fulfillment.shipments ADD COLUMN sort_code text NOT NULL DEFAULT '',
+			ADD COLUMN zone_code text NOT NULL DEFAULT '', ADD COLUMN return_sort_code text NOT NULL DEFAULT '',
+			ADD COLUMN last_carrier_error text`,
 		"ALTER VIEW catalog.variants_v RENAME TO variants_v_cu",
 		`CREATE VIEW catalog.variants_v WITH (security_invoker = true) AS
 			SELECT o.*, o.sellable AS staff_sellable FROM catalog.variants_v_cu AS o`,
@@ -94,8 +98,10 @@ func SeedOnOldSchema(t testing.TB, owner *db.DB, seed func()) {
 	exec("trả schema về mốc cũ",
 		"DROP VIEW catalog.variants_v",
 		"ALTER VIEW catalog.variants_v_cu RENAME TO variants_v",
+		`ALTER TABLE IF EXISTS fulfillment.shipments DROP COLUMN sort_code, DROP COLUMN zone_code,
+			DROP COLUMN return_sort_code, DROP COLUMN last_carrier_error`,
 		"ALTER TABLE inventory.stock_reservations DROP COLUMN allow_negative",
-		"ALTER TABLE ord.orders DROP COLUMN deleted_at")
+		"ALTER TABLE ord.orders DROP COLUMN deleted_at, DROP COLUMN website_id")
 }
 
 // OpenDB mở pool tới url (owner hay crm_app của database thử), đóng khi test xong; lỗi làm test dừng.

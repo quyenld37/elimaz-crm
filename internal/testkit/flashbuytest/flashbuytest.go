@@ -19,6 +19,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Buy chạy một lượt mua flash qty suất của món item cho khách customer như khóa dịch vụ website (order.Writer.BuyFlash,
@@ -30,9 +31,12 @@ func Buy(t testing.TB, app *db.DB, tenantID, item, customer uuid.UUID, qty int, 
 	a := order.Actor{TenantID: tenantID, UserID: uuid.New(), Type: order.ActorService}
 	var res order.FlashBuyResult
 	err := tenancy.WithTenant(t.Context(), app, tenantID, func(tx pgx.Tx) error {
-		var err error
+		site, err := websites.Default(t.Context(), tx)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
 		res, err = w.BuyFlash(t.Context(), tx, order.FlashBuyInput{
-			ItemID: item, CustomerID: customer, Qty: qty, ExternalRef: ref, Now: time.Now().UTC(),
+			WebsiteID: site.ID, ItemID: item, CustomerID: customer, Qty: qty, ExternalRef: ref, Now: time.Now().UTC(),
 		}, a)
 		return err //nolint:wrapcheck // test
 	}, db.TxFlashBuy)

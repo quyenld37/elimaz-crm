@@ -10,6 +10,8 @@ import { useSaveProduct, type SaveInput } from "./useSaveProduct";
 
 vi.mock("../../api", () => ({
   createProduct: vi.fn(),
+  updateVariant: vi.fn(),
+  attachProductImage: vi.fn(),
   createStockDocument: vi.fn(),
   replaceStockDocumentLines: vi.fn(),
   postStockDocument: vi.fn(),
@@ -91,5 +93,24 @@ describe("useSaveProduct", () => {
     expect(vi.mocked(api.replaceStockDocumentLines).mock.calls[0]?.[0]).toMatchObject({
       body: { version: 1, lines: [{ variantId: "v1", quantity: 3, unitCost: 50 }] },
     });
+  });
+
+  // Máy chủ tăng version của sản phẩm ở mỗi lần sửa sản phẩm con (Writer.UpdateVariant); gửi số cũ ở bước ảnh thì bị báo
+  // nhầm "Người khác vừa sửa".
+  it("sửa sản phẩm con rồi gắn ảnh trong một lần lưu: ảnh mang version mới của sản phẩm", async () => {
+    const saved = { ...PRODUCT.variants[0], weightGrams: 300, version: 2 };
+    vi.mocked(api.updateVariant).mockImplementation(() => ok(saved) as never);
+    vi.mocked(api.attachProductImage).mockImplementation(
+      () => ok({ ...PRODUCT, version: 3, images: [{ id: "i1", fileId: "f1" }], variants: [saved] }) as never,
+    );
+    const { result } = renderHook(() => useSaveProduct());
+
+    const draft = setRow(input().draft, "new:Đen|S", { weight: "300", opening: "" });
+    const images = [{ key: "a", fileId: "f1", color: "" }];
+    const res = await act(() => result.current.save({ ...input(), draft, images }));
+
+    expect(res.ok).toBe(true);
+    expect(api.updateVariant).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.attachProductImage).mock.calls[0]?.[0]).toMatchObject({ body: { productVersion: 2 } });
   });
 });

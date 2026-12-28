@@ -23,9 +23,15 @@ export type Error = {
      */
     ownerId?: string;
     /**
-     * Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT
+     * Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT; ở duplicate_identity — hồ sơ đang dùng CCCD đó (CTV-9)
      */
     affiliateId?: string;
+    /**
+     * Chỉ có ở duplicate_identity — mã CTV đang dùng CCCD đó; vắng khi CTV đó chưa được cấp mã (CTV-9)
+     */
+    affiliateCode?: string;
+    debtAmount?: Money;
+    paidCommissionAmount?: Money;
     /**
      * Chỉ có ở merge_not_latest — lần gộp phải hoàn tác trước
      */
@@ -35,6 +41,10 @@ export type Error = {
      * Chỉ có ở setting_out_of_range — tên trường cài đặt đơn ngoài khoảng (Task M2-15)
      */
     field?: 'draftTtlMinutes' | 'duplicateWindowMinutes' | 'discountApprovalThresholdBp' | 'returnWarningDays';
+    /**
+     * Chỉ có ở invalid_input của saveWebsiteSettings — tên ô cài đặt website sai luật (WS-4)
+     */
+    websiteField?: 'hotline' | 'email' | 'supportHours' | 'zaloUrl' | 'facebookUrl' | 'instagramUrl' | 'tiktokUrl' | 'businessName' | 'taxCode' | 'registeredOn' | 'registeredAt' | 'address' | 'representative' | 'moitUrl';
     /**
      * Chỉ có ở statement_duplicate — bảng kê COD đã nhập trước với cùng tệp (Task M3-31)
      */
@@ -362,9 +372,92 @@ export type CreatedServiceKey = ServiceKey & {
 };
 
 export type CreateServiceKeyRequest = {
+    /**
+     * Website dùng khóa này; trống là website mặc định của shop
+     */
+    websiteId?: string;
     name: string;
     permissions: Array<string>;
     allowedCidrs?: Array<string>;
+};
+
+export type Website = {
+    id: string;
+    code: string;
+    name: string;
+    domain: string;
+    /**
+     * Các khối màn Website mở cho website này
+     */
+    blocks: Array<'banners' | 'looks' | 'carriers' | 'intake' | 'settings' | 'keys'>;
+    isDefault: boolean;
+    /**
+     * Đang tạm dừng nhận đơn từ website
+     */
+    paused: boolean;
+    /**
+     * Lần cuối website gọi CRM bằng khóa còn hiệu lực; trống là chưa gọi lần nào
+     */
+    lastSeenAt?: string;
+};
+
+export type WebsiteList = {
+    items: Array<Website>;
+};
+
+/**
+ * Thông tin chân trang, trang chính sách của một website (WS-4). Ô trống là chuỗi rỗng, website ẩn ô đó. Mỗi ô tối đa 300 ký tự; link bắt đầu bằng https://; moitUrl thuộc online.gov.vn. version 0 là chưa lưu lần nào.
+ */
+export type WebsiteSettings = {
+    hotline: string;
+    email: string;
+    supportHours: string;
+    zaloUrl: string;
+    facebookUrl: string;
+    instagramUrl: string;
+    tiktokUrl: string;
+    businessName: string;
+    taxCode: string;
+    /**
+     * Ngày cấp, dạng 2017-04-19
+     */
+    registeredOn: string;
+    registeredAt: string;
+    address: string;
+    representative: string;
+    moitUrl: string;
+    /**
+     * Hộ kinh doanh; false là công ty
+     */
+    household: boolean;
+    version: number;
+};
+
+/**
+ * Cài đặt của website mang khóa (WS-4); ô chưa nhập thì không có trong câu trả lời
+ */
+export type WebSiteInfo = {
+    hotline?: string;
+    email?: string;
+    supportHours?: string;
+    zaloUrl?: string;
+    facebookUrl?: string;
+    instagramUrl?: string;
+    tiktokUrl?: string;
+    businessName?: string;
+    taxCode?: string;
+    /**
+     * Ngày cấp, dạng 2017-04-19
+     */
+    registeredOn?: string;
+    registeredAt?: string;
+    address?: string;
+    representative?: string;
+    moitUrl?: string;
+    /**
+     * Hộ kinh doanh; false là công ty
+     */
+    household: boolean;
 };
 
 export type RevokeServiceKeyRequest = {
@@ -773,7 +866,7 @@ export type PlatformHealth = {
 };
 
 /**
- * Đúng một trong customerId (khách có sẵn), customer (khách mới; SĐT đã là của hồ sơ khác thì khách mới không giữ số, đơn ghi cảnh báo phone_belongs_to_other_customer, Task 435). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
+ * Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn lại tạo khách mới). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
  */
 export type CreateOrderRequest = {
     customer?: {
@@ -811,6 +904,7 @@ export type CreateOrderRequest = {
         lineDiscount?: Money;
         unitPrice?: Money;
     }>;
+    shippingDraft?: OrderShippingDraft;
     shipAddress?: ShipAddressInput;
     shippingFee: Money;
     orderDiscount?: Money;
@@ -917,6 +1011,10 @@ export type Order = {
     customer?: OrderCustomer;
     shipAddress?: Address;
     addressComplete?: boolean;
+    /**
+     * Lựa chọn gửi hãng đã nhập ở đơn; chỉ getOrder trả, vắng là chưa nhập (Đơn hàng PR 11)
+     */
+    shippingDraft?: OrderShippingDraft;
     suggestedAddress?: Address;
     warehouseId?: string;
     channel?: string;
@@ -1013,6 +1111,18 @@ export type Shipment = {
      * Mã của hãng; chưa có khi vận đơn còn creating
      */
     trackingCode?: string;
+    /**
+     * Mã chia in ô lớn của phiếu gửi; vắng khi hãng chưa cho
+     */
+    sortCode?: string;
+    /**
+     * Mã khu vực, ô cạnh mã chia; vắng khi hãng chưa cho
+     */
+    zoneCode?: string;
+    /**
+     * Mã chia khi hoàn hàng, ô dưới mã QR; vắng khi hãng chưa cho
+     */
+    returnSortCode?: string;
     status: ShipmentStatus;
     codAmount: Money;
     fee?: Money;
@@ -1036,6 +1146,10 @@ export type Shipment = {
      * Lý do hủy: order_cancel, replace, create_rejected, carrier_cancelled, manual, staff_after_unknown
      */
     cancelKind?: string;
+    /**
+     * Vì sao không tạo được vận đơn: "<mã>: <thông điệp đã che>" (hãng từ chối, hay tài khoản hãng không dùng được). Chỉ có khi cancelKind là create_rejected
+     */
+    createError?: string;
     codCollectedAmount?: Money;
     feeActual?: Money;
     weightGrams?: number;
@@ -4262,6 +4376,7 @@ export type UpdateOrderRequest = {
      */
     couponCode?: string;
     shippingFee?: Money;
+    shippingDraft?: OrderShippingDraft;
     shipAddress?: ShipAddressInput;
     carrierNote?: string;
     /**
@@ -5229,7 +5344,20 @@ export type ShopProfile = {
     phone: string;
     address: string;
     business?: ShopBusinessProfile;
+    /**
+     * Kho đã có địa chỉ lấy hàng, kho đang dùng đứng trước. Phiếu lấy SĐT, địa chỉ ở đây khi phone, address của shop để trống.
+     */
+    senders?: Array<ShopSender>;
     version: number;
+};
+
+/**
+ * SĐT, địa chỉ lấy hàng của một kho, viết đủ để in lên phiếu.
+ */
+export type ShopSender = {
+    warehouseId: string;
+    phone: string;
+    address: string;
 };
 
 export type PutShopProfileRequest = {
@@ -5356,6 +5484,47 @@ export type UnmappedLocation = {
 export type UnmappedLocationPage = {
     items: Array<UnmappedLocation>;
     nextCursor?: string;
+};
+
+export type DraftShippingQuotesRequest = {
+    /**
+     * Bỏ trống → kho chính. Cần fulfillment.quote ở kho này, thiếu → 403
+     */
+    warehouseId?: string;
+    /**
+     * Mã tỉnh của CRM
+     */
+    provinceCode: string;
+    /**
+     * Mã xã/phường của CRM
+     */
+    wardCode: string;
+    /**
+     * Tổng số món; bỏ trống weightGrams thì cân = cân mặc định mỗi món × số này
+     */
+    itemCount?: number;
+    weightGrams?: number;
+    lengthCm?: number;
+    widthCm?: number;
+    heightCm?: number;
+    codAmount: Money;
+    declaredValue?: Money;
+    options?: CarrierOptions;
+};
+
+/**
+ * Lựa chọn gửi hãng đã nhập ở đơn; trường vắng là chưa nhập (dùng mặc định). Gửi lên là thay cả bộ.
+ */
+export type OrderShippingDraft = {
+    carrierAccountId?: string;
+    service?: string;
+    weightGrams?: number;
+    lengthCm?: number;
+    widthCm?: number;
+    heightCm?: number;
+    declaredValue?: Money;
+    feeOnRefuse?: Money;
+    partialDelivery: boolean;
 };
 
 /**
@@ -5940,7 +6109,7 @@ export type RefundObligation = {
     orderId: string;
     orderCode?: string;
     returnId?: string;
-    source: 'order_cancel' | 'customer_return' | 'exchange' | 'partial_delivery';
+    source: 'order_cancel' | 'customer_return' | 'exchange' | 'partial_delivery' | 'order_excess';
     amount: Money;
     paidAmount: Money;
     status: 'open' | 'paid' | 'waived';
@@ -8728,7 +8897,7 @@ export type OrderStatusMatrix = {
 };
 
 /**
- * created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công
+ * created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công. Các ô chưa trừ hàng khách trả; cột Doanh thu như Nhanh là created, net trừ createdReturns, delivered trừ deliveredReturns
  */
 export type OrderSourceFunnelRow = {
     /**
@@ -8744,13 +8913,21 @@ export type OrderSourceFunnelRow = {
     lost: OrderStatusCell;
     net: OrderStatusCell;
     delivered: OrderStatusCell;
+    /**
+     * Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0
+     */
+    createdReturns: Money;
+    /**
+     * Phần của createdReturns mà kho đã nhận
+     */
+    deliveredReturns: Money;
 };
 
 export type OrderSourceFunnel = {
     from: string;
     to: string;
     /**
-     * Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
+     * Mỗi kênh có đơn hay có phiếu khách trả một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
      */
     rows: Array<OrderSourceFunnelRow>;
     total: OrderSourceFunnelRow;
@@ -8931,7 +9108,7 @@ export type SalesRevenueRow = {
      */
     key: string;
     /**
-     * Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn hủy, đang hoàn, đã hoàn; trừ hàng khách trả
+     * Đơn đặt: tiền hàng sau giảm giá của đơn tạo trong kỳ, không tính đơn thất bại, hủy, đang hoàn, đã hoàn; trừ hàng trả theo ngày tạo phiếu
      */
     placed: SignedMoney;
     /**
@@ -9807,9 +9984,22 @@ export type AffiliateList = {
     summary?: AffiliateListSummary;
 };
 
+/**
+ * Phần của balances.estimated và balances.pending nằm ở đơn máy đang giữ, chưa ai cho tính
+ */
+export type AffiliateHeld = {
+    estimated: Money;
+    pending: Money;
+};
+
 export type AffiliateDetail = {
+    /**
+     * Tên miền website mặc định của shop, để dựng link giới thiệu (?ref=<mã>)
+     */
+    websiteDomain: string;
     affiliate: Affiliate;
     balances: AffiliateBalances;
+    held: AffiliateHeld;
     profile: StaffPayoutProfile;
     links: Array<WebAffiliateLink>;
 };
@@ -9910,6 +10100,18 @@ export type StaffPayoutProfile = {
      */
     verifiedBy?: string;
     verifiedByName?: string;
+    /**
+     * CTV khác đang dùng cùng ngân hàng và số tài khoản, để nhân viên xem lại; không chặn duyệt. Không có khi không trùng (CTV-9).
+     */
+    sharedBank?: Array<SharedBankAffiliate>;
+};
+
+export type SharedBankAffiliate = {
+    affiliateId: string;
+    /**
+     * Không có khi CTV chưa được cấp mã.
+     */
+    affiliateCode?: string;
 };
 
 export type FullPayoutProfile = MaskedPayoutProfile & {
@@ -9935,6 +10137,10 @@ export type LedgerEntry = {
     id: string;
     kind: 'accrual' | 'approve' | 'reversal' | 'clawback' | 'adjustment' | 'payout';
     reason: string;
+    /**
+     * Vì sao trừ hoa hồng, chỉ có ở reversal, clawback. Không có khi hoa hồng đã được tính lại sau bút toán này nên không còn biết chắc lý do (CTV-9).
+     */
+    reasonCode?: 'order_cancelled' | 'returned_before_delivery' | 'fully_returned' | 'partially_returned' | 'delivery_reversed' | 'attribution_rejected' | 'attribution_changed' | 'line_removed';
     actorType: string;
     actorName?: string;
     createdAt: string;
@@ -9993,7 +10199,15 @@ export type AffiliateSettings = {
     twoPersonRules: boolean;
     pilotMaxActive: number;
     openTiers: Array<AffiliateTier>;
+    /**
+     * Ngừng dùng từ PR CTV-7 (thay bằng buyerHoldAmount), chỉ giữ để không phá hợp đồng.
+     */
     burstThreshold: number;
+    buyerHoldAmount?: Money;
+    /**
+     * Số ngày cộng tiền hàng của một người nhận qua một CTV; tổng từ buyerHoldAmount (100.000 đến 1.000.000.000) thì giữ đơn. Lúc lưu, hai trường này không gửi thì giữ giá trị đang có.
+     */
+    buyerHoldDays?: number;
     tax: AffiliateTaxPolicy;
     taxNote?: string;
     payoutsLocked?: boolean;
@@ -10065,6 +10279,9 @@ export type Attribution = {
     model: string;
     windowDays: number;
     reviewStatus: AttributionReviewStatus;
+    /**
+     * Mã lý do: rỗng, self_purchase, buyer_is_affiliate, buyer_total, manual, seller_not_enrolled; dòng cũ còn same_address, burst.
+     */
     reviewReason: string;
     /**
      * Nguyên văn lý do nhân viên nhập ở lần xử lý hay đổi gần nhất; không có khi chưa ai nhập. Chỉ cho nhân viên.
@@ -10085,6 +10302,101 @@ export type Attribution = {
 export type AttributionList = {
     items: Array<Attribution>;
     nextCursor?: string;
+};
+
+export type AffiliateChangeRequestStatus = 'open' | 'approved' | 'rejected' | 'cancelled';
+
+export type AffiliateChangeRequestKind = 'attribution' | 'adjustment';
+
+export type AffiliateChangeRequest = {
+    id: string;
+    kind: AffiliateChangeRequestKind;
+    status: AffiliateChangeRequestStatus;
+    affiliateId: string;
+    affiliateCode?: string;
+    affiliateName: string;
+    /**
+     * Chỉ có ở attribution
+     */
+    orderId?: string;
+    /**
+     * Không có khi đơn đã xóa
+     */
+    orderCode?: string;
+    /**
+     * CTV của đơn lúc đề nghị; không có khi đơn chưa gắn ai
+     */
+    currentAffiliateId?: string;
+    currentAffiliateCode?: string;
+    currentAffiliateName?: string;
+    amount?: Money;
+    reason: string;
+    requestedBy: string;
+    requestedByName: string;
+    requestedAt: string;
+    decidedBy?: string;
+    decidedByName?: string;
+    decidedAt?: string;
+    decisionNote?: string;
+    /**
+     * Người đang xem có quyền quyết đề nghị này: đang mở, không phải của mình, đủ quyền theo loại. Đơn đã giao thì lúc duyệt còn cần affiliate.attribution.override.
+     */
+    canDecide: boolean;
+    /**
+     * Chỉ có ở attribution đang mở. Người mua đã tới mốc tiền cần xem lại; duyệt là đã xem
+     */
+    overThreshold?: boolean;
+    buyerTotal?: Money;
+    version: number;
+};
+
+export type AffiliateChangeRequestList = {
+    items: Array<AffiliateChangeRequest>;
+    total: number;
+};
+
+export type CreateAffiliateChangeRequest = {
+    kind: AffiliateChangeRequestKind;
+    affiliateId: string;
+    /**
+     * Bắt buộc với attribution, không gửi với adjustment
+     */
+    orderId?: string;
+    /**
+     * Version của ghi nhận đang xem; bỏ trống khi đơn chưa gắn CTV
+     */
+    attributionVersion?: number;
+    amount?: Money;
+    reason: string;
+};
+
+export type DecideAffiliateChangeRequest = {
+    decision: 'approve' | 'reject';
+    /**
+     * Từ chối thì bắt buộc, ít nhất 10 ký tự
+     */
+    note?: string;
+    buyerTotal?: Money;
+    version: number;
+};
+
+export type AttributionBuyer = {
+    total: Money;
+    holdAmount: Money;
+    holdDays: number;
+    orderCount: number;
+    orders: Array<AttributionBuyerOrder>;
+};
+
+export type AttributionBuyerOrder = {
+    orderId: string;
+    orderCode: string;
+    createdAt: string;
+    amount: Money;
+    samePhone: boolean;
+    sameAddress: boolean;
+    reviewStatus: AttributionReviewStatus;
+    isCurrent: boolean;
 };
 
 export type ReviewAttributionRequest = {
@@ -10214,6 +10526,22 @@ export type Payout = {
     failedReason: string;
     version: number;
     bankName?: string;
+    /**
+     * Số đơn có dòng sổ trong khoản
+     */
+    orderCount: number;
+    /**
+     * Số người nhận của các đơn đó; trùng SĐT hoặc trùng địa chỉ là một người
+     */
+    recipientCount: number;
+    /**
+     * Số đơn do nhân viên gắn CTV
+     */
+    staffAssignedCount: number;
+    /**
+     * Số đơn có người bấm cho tính hay duyệt gắn CTV
+     */
+    releasedCount: number;
     /**
      * 4 số cuối tài khoản nhận (chỉ có ở chi tiết kỳ).
      */
@@ -10436,6 +10764,9 @@ export type WebAffiliateOrder = {
     orderCodeMasked: string;
     createdAt: string;
     state: 'estimated' | 'pending' | 'approved' | 'paid' | 'cancelled' | 'held' | 'not_counted';
+    /**
+     * Rỗng khi held; luôn là not_counted khi không tính, không nói vì sao.
+     */
     reason: string;
     eligibleAmount: Money;
     commission: Money;
@@ -10501,6 +10832,11 @@ export type AffiliateId = string;
  * Mã tài khoản người mua do website đã xác thực (không bao giờ lấy từ trình duyệt)
  */
 export type WebAccountId = string;
+
+/**
+ * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+ */
+export type WebsiteQuery = string;
 
 /**
  * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
@@ -11657,10 +11993,127 @@ export type SetStaffPermissionsResponses = {
 
 export type SetStaffPermissionsResponse = SetStaffPermissionsResponses[keyof SetStaffPermissionsResponses];
 
-export type ListServiceKeysData = {
+export type ListWebsitesData = {
     body?: never;
     path?: never;
     query?: never;
+    url: '/api/v1/websites';
+};
+
+export type ListWebsitesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListWebsitesError = ListWebsitesErrors[keyof ListWebsitesErrors];
+
+export type ListWebsitesResponses = {
+    /**
+     * Danh sách website
+     */
+    200: WebsiteList;
+};
+
+export type ListWebsitesResponse = ListWebsitesResponses[keyof ListWebsitesResponses];
+
+export type GetWebsiteData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}';
+};
+
+export type GetWebsiteErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebsiteError = GetWebsiteErrors[keyof GetWebsiteErrors];
+
+export type GetWebsiteResponses = {
+    /**
+     * Website
+     */
+    200: Website;
+};
+
+export type GetWebsiteResponse = GetWebsiteResponses[keyof GetWebsiteResponses];
+
+export type GetWebsiteSettingsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}/settings';
+};
+
+export type GetWebsiteSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebsiteSettingsError = GetWebsiteSettingsErrors[keyof GetWebsiteSettingsErrors];
+
+export type GetWebsiteSettingsResponses = {
+    /**
+     * Cài đặt
+     */
+    200: WebsiteSettings;
+};
+
+export type GetWebsiteSettingsResponse = GetWebsiteSettingsResponses[keyof GetWebsiteSettingsResponses];
+
+export type SaveWebsiteSettingsData = {
+    body: WebsiteSettings;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/websites/{id}/settings';
+};
+
+export type SaveWebsiteSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SaveWebsiteSettingsError = SaveWebsiteSettingsErrors[keyof SaveWebsiteSettingsErrors];
+
+export type SaveWebsiteSettingsResponses = {
+    /**
+     * Cài đặt sau khi lưu
+     */
+    200: WebsiteSettings;
+};
+
+export type SaveWebsiteSettingsResponse = SaveWebsiteSettingsResponses[keyof SaveWebsiteSettingsResponses];
+
+export type ListServiceKeysData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Website cần xem khóa; trống là website mặc định của shop
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/identity/service-keys';
 };
 
@@ -17967,7 +18420,12 @@ export type GetWebCampaignSettingsResponse = GetWebCampaignSettingsResponses[key
 export type GetWebCarrierSettingsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings';
 };
 
@@ -17998,7 +18456,12 @@ export type SaveWebCarrierSettingsData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings';
 };
 
@@ -18029,7 +18492,12 @@ export type ReorderWebCarriersData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-carrier-settings/order';
 };
 
@@ -18054,7 +18522,12 @@ export type ReorderWebCarriersResponse = ReorderWebCarriersResponses[keyof Reord
 export type GetWebIntakeData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-intake';
 };
 
@@ -18085,7 +18558,12 @@ export type SetWebIntakeData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/web-intake';
 };
 
@@ -18110,7 +18588,12 @@ export type SetWebIntakeResponse = SetWebIntakeResponses[keyof SetWebIntakeRespo
 export type GetBannersData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners';
 };
 
@@ -18141,7 +18624,12 @@ export type SaveBannersData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners';
 };
 
@@ -18166,7 +18654,12 @@ export type SaveBannersResponse = SaveBannersResponses[keyof SaveBannersResponse
 export type PreviewBannersData = {
     body: PreviewBannersRequest;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/banners/preview';
 };
 
@@ -18191,7 +18684,12 @@ export type PreviewBannersResponse = PreviewBannersResponses[keyof PreviewBanner
 export type GetLooksData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks';
 };
 
@@ -18222,7 +18720,12 @@ export type SaveLooksData = {
         'Idempotency-Key': string;
     };
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks';
 };
 
@@ -18247,7 +18750,12 @@ export type SaveLooksResponse = SaveLooksResponses[keyof SaveLooksResponses];
 export type PreviewLooksData = {
     body: PreviewLooksRequest;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác → 404
+         */
+        websiteId?: string;
+    };
     url: '/api/v1/content/looks/preview';
 };
 
@@ -19055,6 +19563,31 @@ export type RequestShippingQuotesResponses = {
 };
 
 export type RequestShippingQuotesResponse = RequestShippingQuotesResponses[keyof RequestShippingQuotesResponses];
+
+export type RequestDraftShippingQuotesData = {
+    body: DraftShippingQuotesRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/shipping-quotes';
+};
+
+export type RequestDraftShippingQuotesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RequestDraftShippingQuotesError = RequestDraftShippingQuotesErrors[keyof RequestDraftShippingQuotesErrors];
+
+export type RequestDraftShippingQuotesResponses = {
+    /**
+     * requestDraftShippingQuotes
+     */
+    200: ShippingQuoteList;
+};
+
+export type RequestDraftShippingQuotesResponse = RequestDraftShippingQuotesResponses[keyof RequestDraftShippingQuotesResponses];
 
 export type ListOrderShippingAccountsData = {
     body?: never;
@@ -20136,7 +20669,7 @@ export type ListRefundObligationsData = {
     query?: {
         status?: 'open' | 'paid' | 'waived';
         /**
-         * Chỉ nghĩa vụ của đơn này (thẻ Nghĩa vụ hoàn trên chi tiết đơn, Task 524)
+         * Chỉ nghĩa vụ của đơn này (thẻ Cần hoàn khách trên chi tiết đơn); đơn thay thế thấy cả khoản của phiếu đổi đã tạo ra nó
          */
         orderId?: string;
         /**
@@ -21362,6 +21895,37 @@ export type WebCampaignResponses = {
 };
 
 export type WebCampaignResponse = WebCampaignResponses[keyof WebCampaignResponses];
+
+export type WebSiteData = {
+    body?: never;
+    headers?: {
+        /**
+         * ETag của lần đọc trước (website, Task 190)
+         */
+        'If-None-Match'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/web/site';
+};
+
+export type WebSiteErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type WebSiteError = WebSiteErrors[keyof WebSiteErrors];
+
+export type WebSiteResponses = {
+    /**
+     * Cài đặt của website
+     */
+    200: WebSiteInfo;
+};
+
+export type WebSiteResponse = WebSiteResponses[keyof WebSiteResponses];
 
 export type WebHomeBannersData = {
     body?: never;
@@ -27522,6 +28086,162 @@ export type ReviewAffiliateAttributionResponses = {
 };
 
 export type ReviewAffiliateAttributionResponse = ReviewAffiliateAttributionResponses[keyof ReviewAffiliateAttributionResponses];
+
+export type GetAffiliateAttributionBuyerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-attributions/buyer/{id}';
+};
+
+export type GetAffiliateAttributionBuyerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetAffiliateAttributionBuyerError = GetAffiliateAttributionBuyerErrors[keyof GetAffiliateAttributionBuyerErrors];
+
+export type GetAffiliateAttributionBuyerResponses = {
+    /**
+     * Đơn của người nhận
+     */
+    200: AttributionBuyer;
+};
+
+export type GetAffiliateAttributionBuyerResponse = GetAffiliateAttributionBuyerResponses[keyof GetAffiliateAttributionBuyerResponses];
+
+export type ListAffiliateChangeRequestsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: AffiliateChangeRequestStatus;
+        kind?: AffiliateChangeRequestKind;
+        affiliateId?: string;
+        orderId?: string;
+        before?: string;
+        limit?: number;
+    };
+    url: '/api/v1/affiliate-change-requests';
+};
+
+export type ListAffiliateChangeRequestsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListAffiliateChangeRequestsError = ListAffiliateChangeRequestsErrors[keyof ListAffiliateChangeRequestsErrors];
+
+export type ListAffiliateChangeRequestsResponses = {
+    /**
+     * Một trang đề nghị và tổng số dòng của bộ lọc
+     */
+    200: AffiliateChangeRequestList;
+};
+
+export type ListAffiliateChangeRequestsResponse = ListAffiliateChangeRequestsResponses[keyof ListAffiliateChangeRequestsResponses];
+
+export type CreateAffiliateChangeRequestData = {
+    body: CreateAffiliateChangeRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/affiliate-change-requests';
+};
+
+export type CreateAffiliateChangeRequestErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateAffiliateChangeRequestError = CreateAffiliateChangeRequestErrors[keyof CreateAffiliateChangeRequestErrors];
+
+export type CreateAffiliateChangeRequestResponses = {
+    /**
+     * Đề nghị vừa tạo
+     */
+    201: AffiliateChangeRequest;
+};
+
+export type CreateAffiliateChangeRequestResponse = CreateAffiliateChangeRequestResponses[keyof CreateAffiliateChangeRequestResponses];
+
+export type DecideAffiliateChangeRequestData = {
+    body: DecideAffiliateChangeRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-change-requests/{id}/decide';
+};
+
+export type DecideAffiliateChangeRequestErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DecideAffiliateChangeRequestError = DecideAffiliateChangeRequestErrors[keyof DecideAffiliateChangeRequestErrors];
+
+export type DecideAffiliateChangeRequestResponses = {
+    /**
+     * Đề nghị sau khi quyết
+     */
+    200: AffiliateChangeRequest;
+};
+
+export type DecideAffiliateChangeRequestResponse = DecideAffiliateChangeRequestResponses[keyof DecideAffiliateChangeRequestResponses];
+
+export type CancelAffiliateChangeRequestData = {
+    body: AffiliateVersionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/affiliate-change-requests/{id}/cancel';
+};
+
+export type CancelAffiliateChangeRequestErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CancelAffiliateChangeRequestError = CancelAffiliateChangeRequestErrors[keyof CancelAffiliateChangeRequestErrors];
+
+export type CancelAffiliateChangeRequestResponses = {
+    /**
+     * Đề nghị đã hủy
+     */
+    200: AffiliateChangeRequest;
+};
+
+export type CancelAffiliateChangeRequestResponse = CancelAffiliateChangeRequestResponses[keyof CancelAffiliateChangeRequestResponses];
 
 export type GetAffiliateOrderAttributionData = {
     body?: never;

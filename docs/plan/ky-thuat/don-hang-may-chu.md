@@ -416,9 +416,18 @@ func (w Writer) Reopen(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, v
 - **Mã in trên phiếu:** `Shipment` thêm `sortCode`, `returnSortCode`, `zoneCode`. Lấy từ phản hồi tạo đơn (`r_first_sort_code`, `return_first_sort_code`…) và webhook; hãng không trả thì bỏ trống, không tự đặt. Trường nào là mã khu vực: chốt bằng phản hồi thật.
 - **Câu từng chặng** ở lịch trình: theo câu SPX trả thật.
 
-- [ ] **Bước 1: gọi thật.** Hỏi giá một địa chỉ công khai không của khách; ghi hình dạng phản hồi (đã xóa mã, token) vào `docs/carriers/spx.md`. Khác tài liệu thì theo API thật và báo chủ shop. Rồi viết lại bước 2 của mục này cho đúng tên trường thật.
-- [ ] **Bước 2: test thất bại.** `TestDraftQuotes_NoPersonalData`, `TestQuote_SendsDimensions`, `TestShippingDraft_Remembered`, `TestShipment_SortCodes` (có từ phản hồi, bổ sung từ webhook, thiếu thì trống), `TestDraftQuotes_CarrierDown` (lỗi, không trả phí 0).
-- [ ] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
+**Khác bản đầu (28/12/2026, theo API thật):**
+
+- Mã chia bổ sung khi tra hành trình (1.3), không từ webhook: webhook 4.3 chỉ gửi mã chia cho đơn tạo bất đồng bộ, CRM không dùng cách đó.
+- Câu từng chặng giữ theo trạng thái của CRM: `routes[].message` của SPX có thể chứa tên, SĐT nên không chép.
+- `warehouseId` bỏ trống thì lấy kho chính; thân thêm `itemCount`, `options` để giá đúng tùy chọn đang chọn.
+- Lựa chọn gửi hãng lưu bằng trường `shippingDraft` của tạo và sửa đơn, cùng transaction, không đổi version đơn.
+- `TestQuote_SendsDimensions` và `TestDraftQuotes_CarrierDown` gộp vào `TestDraftQuotes_NoPersonalData` (kích thước tới hãng, hãng lỗi không ra phí 0).
+- Sửa kèm: gõ phí khi từ chối 0đ bị báo giá cũ (`quote_stale`) khi tài khoản hãng có tùy chọn mặc định.
+
+- [x] **Bước 1: gọi thật.** Hỏi giá một địa chỉ công khai không của khách; ghi hình dạng phản hồi (đã xóa mã, token) vào `docs/carriers/spx.md`. Khác tài liệu thì theo API thật và báo chủ shop. Rồi viết lại bước 2 của mục này cho đúng tên trường thật.
+- [x] **Bước 2: test thất bại.** `TestDraftQuotes_NoPersonalData`, `TestQuote_SendsDimensions`, `TestShippingDraft_Remembered`, `TestShipment_SortCodes` (có từ phản hồi, bổ sung từ webhook, thiếu thì trống), `TestDraftQuotes_CarrierDown` (lỗi, không trả phí 0).
+- [x] **Bước 3:** `go vet` → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR 12. Danh sách phiếu trả đủ thông tin
 
@@ -471,3 +480,65 @@ Nhớ cột đã chọn theo tài khoản: chưa làm, màn đang nhớ trên t�
 - [ ] **Bước 4:** báo kết quả từng đường, ảnh ở 1512 và 375, điều phối đánh ✅.
 
 **Trước khi lên production:** website phải hiểu trạng thái `deleted` của đơn. Việc này nằm ở mã website, không thuộc plan này.
+
+---
+
+# Đợt mở khóa 28/12/2026 (Đơn hàng và Giao hàng)
+
+Spec: `don-hang.md` việc 15, 17; `giao-hang.md` việc 2, 3. Tên hàm lấy từ `main` ngày 28/12: đọc lại trước khi code, khác thì theo mã.
+
+| PR | Việc | Màn nào chờ | Cổng |
+|---|---|---|---|
+| PR 14 | Quyền cho các màn vừa mở khóa, cả 3 module | Nghiệm thu mọi màn của đợt này | Không |
+| PR 15 | Đặt cọc, chuyển khoản lưu cùng đơn | Màn 8 | PR 14 |
+
+**Chỗ dễ sai, người soát xem kỹ:**
+1. Bấm Lưu hai lần ghi tiền đôi. `TestCreateOrder_PrepaidReplay`.
+2. Đơn lưu được mà tiền không, hoặc ngược lại. `TestCreateOrder_PrepaidRollback`.
+3. Hãng nhận đơn đúng lúc nhân viên sửa tiền cọc. `TestSetPrepaid_RaceWithShip`.
+4. Hủy đơn sau khi đã giảm tiền cọc: khoản hoàn phải theo số cuối. `TestCancel_AfterPrepaidLowered`.
+5. Nhân viên cũ tự có quyền mới hay mất quyền cũ. `TestFunctions_KeysUnique`, `TestFunctions_CountsMatchNhanh`.
+
+## PR 14. Quyền cho các màn vừa mở khóa
+
+**Model:** Opus. **Tệp:** `internal/modules/identity/functions.tsv`, `functions_test.go`, `docs/quyen.md`, `docs/plan/phan-quyen-bang-khop.md`; migration cấp khóa cho nhóm đang có, nếu cách của `0850_phone_permission.sql` cần.
+
+Khóa kèm (`With`): tích dòng chính thì có luôn, không thêm ô mới cho chủ shop phải tích.
+
+| Dòng chính | Khóa kèm thêm |
+|---|---|
+| Danh sách đơn đặt hàng (`order.read`) | `order.requests.read` |
+| Sửa đơn hàng (`order.update`) | `order.requests.manage`, `fulfillment.callbacks.work`, `cash.payments.record` |
+| Sửa sản phẩm (`catalog.update`) | `catalog.launch.publish` |
+| Cài đặt Coupon (`promotion.manage`) | `promotion.flash.read`, `promotion.flash.manage`, `promotion.birthday.manage` |
+
+- Người có `order.create` mà không có `order.update` vẫn nhập cọc được lúc tạo đơn: PR 15 kiểm ở máy chủ theo quyền tạo đơn, không đòi `cash.payments.record`.
+- `cash.payments.record` ở đây chỉ mở phần ghi tiền trên đơn. Không khóa `cash.*` nào khác đi kèm.
+
+- [ ] **Bước 1: test thất bại.** `TestFunctions_UnlockedScreens`: nhóm CSKH mặc định xử lý được yêu cầu, gọi lại; không có `promotion.flash.manage`; Trưởng nhóm CSKH có. Nhóm tự tạo đang có `order.update` → có khóa mới sau khi nâng cấp. Bỏ tích Sửa đơn → mất cả khóa kèm.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → `reviewer` ĐẠT (`model: opus`) → commit → pull request → CI xanh → đánh ✅.
+
+## PR 15. Đặt cọc, chuyển khoản lưu cùng đơn
+
+**Model:** Opus. **Tệp:** tạo migration `08xx_payment_corrections.sql`, `internal/modules/cash/prepaid.go` và test; sửa `queries/cash/payments.sql`, `internal/httpapi/handlers_order.go` cùng handler `updateOrder`, `internal/queries/order_timeline_dynsql.go`, `openapi/openapi.yaml`.
+
+- **Hợp đồng:** `CreateOrderRequest` và thân `updateOrder` thêm `prepaid: { deposit, bankTransfer }`, mỗi số từ 0đ. Đây là **tổng mong muốn**, không phải số cộng thêm. Không gửi `prepaid` → không đụng tới tiền. `Order` trả thêm `prepaid` cùng dạng.
+- **Sổ chỉ ghi thêm, giữ nguyên:** `cash.payments` cấm sửa, xóa (trigger ở `0303`). Tăng tiền → thêm phiếu dương. Giảm tiền → thêm phiếu **âm cùng phương thức**, cột mới `is_correction = true`. Ràng buộc `payments_refund_sign` đổi thành: số âm khi và chỉ khi là `refund` hoặc `is_correction`. `OrderTotals`, `PaidBeforeCancel` cộng có dấu nên không phải đổi; có test khẳng định.
+- **Cùng một transaction:** handler gọi `order.Writer` rồi `SetPrepaid` trong một `WriteTx`. Module order không nhập cash.
+
+```go
+type Prepaid struct { Deposit, BankTransfer int64 }
+// SetPrepaid đưa tổng cọc, tổng chuyển khoản của đơn về đúng want; trả phần đã đổi, rỗng khi không đổi gì (không ghi, version giữ nguyên).
+func (s *Service) SetPrepaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, want Prepaid, a Actor) (PrepaidChange, error)
+```
+
+- Luật như `RecordPayment`: có vận đơn hiện hành → `cod_locked_by_shipment`; trạng thái ngoài nháp, Mới, Đã xác nhận → từ chối; vượt tổng đơn → từ chối. Số gửi lên đúng bằng số đang có thì qua, kể cả khi đơn đã gửi hãng.
+- Sửa đơn làm tổng mới nhỏ hơn tiền đã trả → 422, lùi cả lần sửa. Kiểm **sau** khi đơn đã tính lại tổng.
+- Tạo lại bằng cùng `Idempotency-Key` → không ghi phiếu lần hai.
+- Phiếu đã có của phương thức `cash`, `exchange_credit` giữ nguyên, vẫn tính vào tổng đã trả.
+- Lịch trình đơn: một dòng "Tiền chuyển khoản: 200.000đ → 150.000đ", không hiện phiếu âm. Sự kiện `payment.received` chỉ phát cho phiếu dương.
+
+- [ ] **Bước 1: test thất bại.** Bốn test đầu ở "Chỗ dễ sai", thêm: `TestSetPrepaid` (bảng ca: 0 → 200.000; 200.000 → 150.000; → 0; chuyển từ cọc sang chuyển khoản; không đổi), `TestSetPrepaid_Exceeds`, `TestUpdateOrder_TotalBelowPrepaid`, `TestSetPrepaid_ShippedUnchangedOK`, `TestSetPrepaid_FullyPaid` (thu hộ 0đ), `TestSetPrepaid_OtherTenant`.
+- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → `reviewer` ĐẠT (`model: opus`) → commit → pull request → CI xanh → đánh ✅.
+
+**Đường lui:** màn hình không gửi `prepaid` thì máy chủ chạy như cũ.

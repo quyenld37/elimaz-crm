@@ -32,6 +32,36 @@ export function pageRange(pagesBefore: number, size: string, count: number) {
   return { from: start + 1, to: start + count, total: undefined };
 }
 
+/** Chân của danh sách đọc bằng useQuery, phân trang theo con trỏ; không có dòng nào thì không hiện. */
+export function ListPager({
+  list,
+  pages,
+  size,
+  onSize,
+}: {
+  list: {
+    data: { items: readonly unknown[]; total?: number; nextCursor?: string } | undefined;
+    isPlaceholderData: boolean;
+  };
+  pages: { cursors: readonly string[]; goTo: (cursors: string[]) => void };
+  size: string;
+  onSize: (v: string) => void;
+}) {
+  const { data } = list;
+  if (data === undefined || data.items.length === 0) return null;
+  return (
+    <Pager
+      {...pageRange(pages.cursors.length, size, data.items.length)}
+      total={data.total}
+      size={size}
+      onSize={(v) => {
+        onSize(SIZES.find((s) => s === v) ?? "50");
+      }}
+      {...pageNav(pages.cursors, list.isPlaceholderData ? undefined : data.nextCursor, pages.goTo)}
+    />
+  );
+}
+
 export function Pager({
   from,
   to,

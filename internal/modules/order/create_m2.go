@@ -152,7 +152,8 @@ type CreateResult struct {
 //     địa chỉ đủ (ErrAddressIncomplete).
 //     Ngưỡng giảm giá (decideApproval): giảm tay vượt ngưỡng → ghi người tạo vào discount_approved_by; không đơn nào
 //     phải chờ duyệt (NeedsApproval luôn false từ 23/12/2026).
-//  4. customer.Writer.FindOrCreateForOrder; SĐT thuộc nhóm khác → cảnh báo WarningPhoneBelongsToOtherCustomer.
+//  4. customer.Writer.FindOrCreateForOrder; đã chọn khách mà SĐT thuộc nhóm khác → WarningPhoneBelongsToOtherCustomer.
+//     Hồ sơ chưa có địa chỉ nào thì nhận địa chỉ giao của đơn (customerOf).
 //  5. Chèn đơn (mã từ nextCode, cod_amount = grand_total; nháp hạn now + DraftTTL), dòng theo thứ tự nhập.
 //  6. Có CouponCode: promotion.Writer.Redeem (nhóm 10; bị từ chối → *promotion.RejectError, bên gọi lùi cả lần tạo),
 //     tính lại tiền bằng pricing.Compute với CouponDiscount, ghi tổng đơn và phần chia về dòng (applyCoupon).
@@ -167,9 +168,11 @@ func (w Writer) Create(ctx context.Context, tx pgx.Tx, in CreateInput, a Actor, 
 
 // webPricing là phần riêng của đơn web (CreateFromWeb) khi tạo đơn; nil ở mọi đơn khác. Giảm dòng của đơn web là giảm
 // chiến dịch CRM tự tính (QĐ33), không phải giảm tay: không xét ngưỡng duyệt giảm tay. noCoupon là các biến thể thuộc
-// chiến dịch cấm mã (QĐ29): không vào nền mã, không nhận phần chia mã (couponBases, như QuoteWeb).
+// chiến dịch cấm mã (QĐ29): không vào nền mã, không nhận phần chia mã (couponBases, như QuoteWeb). website là website của
+// khóa kết nối, ghi lên đơn (WS-3); không nằm ở CreateInput để đơn nhân viên lập không nêu được.
 type webPricing struct {
 	noCoupon map[uuid.UUID]bool
+	website  uuid.UUID
 }
 
 // create là thân của Create; web khác nil cho đơn web (CreateInput của đơn web không có giảm tay cấp đơn).
@@ -198,10 +201,9 @@ func (w Writer) create(ctx context.Context, tx pgx.Tx, in CreateInput, web *webP
 	if err != nil {
 		return CreateResult{}, err
 	}
-	cust, err := customer.Writer{Events: w.Events, Queue: w.Queue, Realtime: w.Realtime}.FindOrCreateForOrder(
-		ctx, tx, p.customerInput(), customer.Actor{Type: a.Type, ID: a.UserID}, now)
+	cust, err := w.customerOf(ctx, tx, p, a, now)
 	if err != nil {
-		return CreateResult{}, fmt.Errorf("khách của đơn: %w", err)
+		return CreateResult{}, err
 	}
 	var warnings []Warning
 	if cust.PhoneConflictWith != nil {
@@ -230,6 +232,27 @@ func (w Writer) create(ctx context.Context, tx pgx.Tx, in CreateInput, web *webP
 		return CreateResult{}, err
 	}
 	return CreateResult{Order: o, Warnings: warnings, PriceChanges: priceChanges(d.lines)}, nil
+}
+
+// customerOf tìm hoặc tạo khách của đơn (khóa hồ sơ và gốc), rồi lưu địa chỉ giao vào hồ sơ chưa có địa chỉ nào (chủ shop
+// 28/12/2026). Địa chỉ thiếu tỉnh, xã thì không lưu. Đơn website không lưu: khách tự khai SĐT, chưa chắc là chủ hồ sơ.
+func (w Writer) customerOf(ctx context.Context, tx pgx.Tx, p prepared, a Actor, now time.Time) (customer.OrderCustomer, error) {
+	cw := customer.Writer{Events: w.Events, Queue: w.Queue, Realtime: w.Realtime}
+	actor := customer.Actor{Type: a.Type, ID: a.UserID}
+	c, err := cw.FindOrCreateForOrder(ctx, tx, p.customerInput(), actor, now)
+	if err != nil {
+		return customer.OrderCustomer{}, fmt.Errorf("khách của đơn: %w", err)
+	}
+	if !p.unitsComplete || p.channel == ChannelWeb {
+		return c, nil
+	}
+	if err := cw.SaveFirstAddress(ctx, tx, c.CustomerID, customer.AddressInput{
+		Name: p.addr.Name, Phone: string(p.addr.Phone), Line: string(p.addr.Line),
+		ProvinceCode: p.addr.ProvinceCode, WardCode: p.addr.WardCode, OldWardCode: p.addr.OldWardCode,
+	}, actor, now); err != nil {
+		return customer.OrderCustomer{}, fmt.Errorf("lưu địa chỉ vào hồ sơ khách: %w", err)
+	}
+	return c, nil
 }
 
 // prepared là đầu vào đã kiểm, chuẩn hóa (dòng đã gộp, địa chỉ đã cắt khoảng trắng, mặc định đã chọn).
@@ -372,7 +395,7 @@ func (p *prepared) resolveDefaults(ctx context.Context, tx pgx.Tx) error {
 }
 
 // customerInput là đầu vào tìm-hoặc-tạo khách: SĐT khách vắng mà nhân viên đánh dấu SĐT người nhận là của khách thì
-// dùng SĐT người nhận (DH12: không đánh dấu thì SĐT người nhận không chạm hồ sơ khách).
+// dùng SĐT người nhận (DH12: không đánh dấu thì SĐT người nhận không thành số của khách).
 func (p prepared) customerInput() customer.OrderCustomerInput {
 	c := p.in.Customer
 	if c.Phone == "" && c.PhoneIsCustomers && p.addr != nil {
@@ -604,6 +627,10 @@ func insertOrder(ctx context.Context, tx pgx.Tx, p prepared, d drafted, customer
 	if status == StatusConfirmed {
 		confirmedAt = pgtype.Timestamptz{Time: now, Valid: true}
 	}
+	var website pgtype.UUID
+	if p.web != nil {
+		website = pgtype.UUID{Bytes: p.web.website, Valid: true}
+	}
 	t := d.totals
 	err = store.New(tx).InsertOrder(ctx, store.InsertOrderParams{
 		ID: id, SellerID: p.seller, Code: code, CustomerID: customerID, Channel: p.channel,
@@ -617,7 +644,7 @@ func insertOrder(ctx context.Context, tx pgx.Tx, p prepared, d drafted, customer
 		CareBy: db.NullUUID(p.in.CareBy), ConversationID: db.NullUUID(p.in.ConversationID),
 		ChannelAccountID: db.NullUUID(p.in.ChannelAccountID), OrderType: p.oType, ReplacedReturnID: db.NullUUID(p.in.ReplacedReturnID),
 		ConfirmedAt: confirmedAt, ConfirmedBy: confirmedBy(status, a), DiscountApprovedBy: d.approval.approvedBy,
-		DiscountApprovedAt: d.approval.approvedAt, Now: now,
+		DiscountApprovedAt: d.approval.approvedAt, WebsiteID: website, Now: now,
 	})
 	if pe, ok := errors.AsType[*pgconn.PgError](err); ok && pe.Code == pgUniqueViolate {
 		switch pe.ConstraintName {

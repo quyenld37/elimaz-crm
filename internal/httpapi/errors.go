@@ -12,7 +12,6 @@ import (
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/ogen-go/ogen/validate"
 
-	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
@@ -24,6 +23,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/idempotency"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Mã lỗi chung trả cho client: mã của nền tảng (xác thực, quyền, chống trùng, giới hạn) và mã nhiều vùng cùng dùng.
@@ -85,6 +85,8 @@ type errorBody struct {
 	Reason          *string `json:"reason,omitempty"`
 	// Chỉ có ở setting_out_of_range (Task M2-15): tên trường cài đặt ngoài khoảng.
 	Field *string `json:"field,omitempty"`
+	// Chỉ có ở invalid_input của saveWebsiteSettings (WS-4): tên ô cài đặt website sai luật.
+	WebsiteField *string `json:"websiteField,omitempty"`
 	// Chỉ có ở statement_duplicate (Task M3-31): bảng kê COD đã nhập trước với cùng tệp.
 	StatementID *string `json:"statementId,omitempty"`
 	// Chỉ có ở quote_changed (Task 194): báo giá CRM hiện tại (WebQuote); item_unavailable: biến thể không bán được.
@@ -121,6 +123,11 @@ type errorBody struct {
 	Candidates []ambiguousCandidateBody `json:"candidates,omitempty"`
 	// Chỉ có ở affiliate_phone_taken (CTV-4): hồ sơ CTV đang giữ SĐT.
 	AffiliateID *string `json:"affiliateId,omitempty"`
+	// duplicate_identity (CTV-9): mã CTV đang dùng CCCD đó, số còn nợ khi CTV đó đã đóng; affiliate_commission_paid: hoa hồng
+	// đã chi của đơn.
+	AffiliateCode        *string `json:"affiliateCode,omitempty"`
+	DebtAmount           *int64  `json:"debtAmount,omitempty"`
+	PaidCommissionAmount *int64  `json:"paidCommissionAmount,omitempty"`
 }
 
 // writeError ghi lỗi theo dạng duy nhất {"error": "<mã>", "request_id": "<id>"}; không bao giờ có vết lỗi.
@@ -275,10 +282,8 @@ func detailedError(err error) (errorBody, int, bool) {
 		id := e.OwnerRootID.String()
 		return errorBody{Error: codeIdentityTaken, OwnerID: &id}, http.StatusConflict, true
 	}
-	// affiliate_phone_taken của đường nhân viên kèm hồ sơ CTV đang giữ SĐT (chỉ mã), để màn mở hồ sơ đó (CTV-4).
-	if e, ok := errors.AsType[*affiliate.PhoneTakenError](err); ok {
-		id := e.AffiliateID.String()
-		return errorBody{Error: codeAffiliatePhoneTaken, AffiliateID: &id}, http.StatusConflict, true
+	if body, status, ok := affiliateDetail(err); ok {
+		return body, status, true
 	}
 	if e, ok := errors.AsType[*customer.MergeNotLatestError](err); ok {
 		id := e.BlockingMergeID.String()
@@ -317,9 +322,17 @@ func detailedError(err error) (errorBody, int, bool) {
 	if body, status, ok := printTemplateDetail(err); ok {
 		return body, status, true
 	}
+	return fieldDetail(err)
+}
+
+// fieldDetail: lỗi của một ô cài đặt, kèm tên ô — cài đặt đơn ngoài khoảng, ô cài đặt website sai luật (WS-4). Đều 422.
+func fieldDetail(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*order.SettingOutOfRangeError](err); ok {
 		field := string(e.Field)
 		return errorBody{Error: codeSettingOutOfRange, Field: &field}, http.StatusUnprocessableEntity, true
+	}
+	if e, ok := errors.AsType[*websites.FieldError](err); ok {
+		return errorBody{Error: codeInvalidInput, WebsiteField: &e.Field}, http.StatusUnprocessableEntity, true
 	}
 	return errorBody{}, 0, false
 }

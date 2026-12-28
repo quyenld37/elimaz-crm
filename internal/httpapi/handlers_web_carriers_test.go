@@ -163,3 +163,44 @@ func TestReorderWebCarriersAPI(t *testing.T) {
 		}
 	}
 }
+
+// websiteId ở ba API hãng: trống → website mặc định; website phụ → ghi vào website phụ, audit có mã website, website mặc
+// định không đổi; website lạ → 404, không ghi gì.
+func TestWebCarrierSettingsAPI_Site(t *testing.T) {
+	t.Parallel()
+	e, a, b, _ := newWebCarrierEnv(t)
+	other := e.staff.AddSite(t, e.shop.Tenant, "phu")
+	q := "?websiteId=" + other.String()
+	order := `{"version":2,"accountIds":["` + b.String() + `","` + a.String() + `"]}`
+	send := func(what, method, path, body string, status int, wantErr string) {
+		t.Helper()
+		code, got, raw := e.send(method, path, caManager, body)
+		if msg, _ := got["error"].(string); code != status || msg != wantErr {
+			t.Errorf("%s: %d %s, muốn %d %s", what, code, raw, status, wantErr)
+		}
+	}
+	for _, lost := range []string{uuid.NewString(), e.staff.Site(t, e.staff.Tenant(t, "Shop khác")).String()} {
+		bad := "?websiteId=" + lost
+		send("đọc website lạ", http.MethodGet, webCarrierPath+bad, "", http.StatusNotFound, codeNotFound)
+		send("lưu website lạ", http.MethodPut, webCarrierPath+bad, `{"version":1}`, http.StatusNotFound, codeNotFound)
+		send("đổi thứ tự website lạ", http.MethodPut, webCarrierPath+"/order"+bad, order, http.StatusNotFound, codeNotFound)
+	}
+	version := func(site uuid.UUID) int {
+		return e.staff.CountIn(t, e.shop.Tenant, `SELECT coalesce(max(version), 0) FROM fulfillment.channel_carrier_settings
+			WHERE website_id = $1`, site)
+	}
+	def := e.staff.Site(t, e.shop.Tenant)
+	send("lưu website phụ", http.MethodPut, webCarrierPath+q, `{"fallbackFee":40000,"version":1}`, http.StatusOK, "")
+	send("đổi thứ tự website phụ", http.MethodPut, webCarrierPath+"/order"+q, order, http.StatusOK, "")
+	if d, o := version(def), version(other); d != 0 || o != 3 {
+		t.Fatalf("sau khi ghi website phụ: version mặc định %d, phụ %d; mong 0 và 3", d, o)
+	}
+	send("lưu không nêu website", http.MethodPut, webCarrierPath, `{"version":1}`, http.StatusOK, "")
+	if d, o := version(def), version(other); d != 2 || o != 3 {
+		t.Fatalf("sau khi ghi không nêu website: version mặc định %d, phụ %d; mong 2 và 3", d, o)
+	}
+	if n := e.staff.CountIn(t, e.shop.Tenant, `SELECT count(*) FROM identity.audit_logs WHERE after->>'websiteId' = $1`,
+		other.String()); n != 2 {
+		t.Fatalf("audit có mã website phụ: %d, mong 2", n)
+	}
+}

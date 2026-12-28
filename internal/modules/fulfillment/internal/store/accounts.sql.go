@@ -554,6 +554,44 @@ func (q *Queries) SetAccountStatus(ctx context.Context, arg SetAccountStatusPara
 	return version, err
 }
 
+const shopSenders = `-- name: ShopSenders :many
+SELECT w.warehouse_id, w.pickup_phone,
+       concat_ws(', ', nullif(w.pickup_address ->> 'line', ''), u.name, p.name)::text AS address
+FROM inventory.warehouses_v w
+LEFT JOIN customer.admin_units_v u ON u.code = w.pickup_address ->> 'ward_code' AND u.level = 'ward'
+LEFT JOIN customer.admin_units_v p ON p.code = w.pickup_address ->> 'province_code' AND p.level = 'province'
+WHERE coalesce(w.pickup_address ->> 'line', '') <> ''
+ORDER BY (w.status = 'active') DESC, w.code
+`
+
+type ShopSendersRow struct {
+	WarehouseID uuid.UUID
+	PickupPhone string
+	Address     string
+}
+
+// SĐT, địa chỉ lấy hàng của các kho đã nhập, để in lên phiếu; kho đang dùng trước. Tên tỉnh, xã tra ở danh mục, cả mã
+// đã ngừng dùng.
+func (q *Queries) ShopSenders(ctx context.Context) ([]ShopSendersRow, error) {
+	rows, err := q.db.Query(ctx, shopSenders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ShopSendersRow{}
+	for rows.Next() {
+		var i ShopSendersRow
+		if err := rows.Scan(&i.WarehouseID, &i.PickupPhone, &i.Address); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateAccount = `-- name: UpdateAccount :one
 UPDATE fulfillment.carrier_accounts
 SET name = $1, environment = $2, warehouse_id = $3, default_service = $4,

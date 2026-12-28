@@ -3272,6 +3272,135 @@ func decodeAttachProductImageParams(args [1]string, argsEscaped bool, r *http.Re
 	return params, nil
 }
 
+// CancelAffiliateChangeRequestParams is parameters of cancelAffiliateChangeRequest operation.
+type CancelAffiliateChangeRequestParams struct {
+	ID uuid.UUID
+	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+	IdempotencyKey string
+}
+
+func unpackCancelAffiliateChangeRequestParams(packed middleware.Parameters) (params CancelAffiliateChangeRequestParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Idempotency-Key",
+			In:   "header",
+		}
+		params.IdempotencyKey = packed[key].(string)
+	}
+	return params
+}
+
+func decodeCancelAffiliateChangeRequestParams(args [1]string, argsEscaped bool, r *http.Request) (params CancelAffiliateChangeRequestParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	// Decode header: Idempotency-Key.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.IdempotencyKey = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[A-Za-z0-9_-]{1,128}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.IdempotencyKey)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CancelAffiliatePayoutRunParams is parameters of cancelAffiliatePayoutRun operation.
 type CancelAffiliatePayoutRunParams struct {
 	ID uuid.UUID
@@ -9227,6 +9356,82 @@ func decodeCreateAffiliateAdjustmentParams(args [1]string, argsEscaped bool, r *
 	return params, nil
 }
 
+// CreateAffiliateChangeRequestParams is parameters of createAffiliateChangeRequest operation.
+type CreateAffiliateChangeRequestParams struct {
+	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+	IdempotencyKey string
+}
+
+func unpackCreateAffiliateChangeRequestParams(packed middleware.Parameters) (params CreateAffiliateChangeRequestParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "Idempotency-Key",
+			In:   "header",
+		}
+		params.IdempotencyKey = packed[key].(string)
+	}
+	return params
+}
+
+func decodeCreateAffiliateChangeRequestParams(args [0]string, argsEscaped bool, r *http.Request) (params CreateAffiliateChangeRequestParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode header: Idempotency-Key.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.IdempotencyKey = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[A-Za-z0-9_-]{1,128}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.IdempotencyKey)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // CreateAffiliateCommissionRuleParams is parameters of createAffiliateCommissionRule operation.
 type CreateAffiliateCommissionRuleParams struct {
 	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
@@ -12475,6 +12680,135 @@ func unpackCreateWebCampaignParams(packed middleware.Parameters) (params CreateW
 
 func decodeCreateWebCampaignParams(args [0]string, argsEscaped bool, r *http.Request) (params CreateWebCampaignParams, _ error) {
 	h := uri.NewHeaderDecoder(r.Header)
+	// Decode header: Idempotency-Key.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.IdempotencyKey = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[A-Za-z0-9_-]{1,128}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.IdempotencyKey)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// DecideAffiliateChangeRequestParams is parameters of decideAffiliateChangeRequest operation.
+type DecideAffiliateChangeRequestParams struct {
+	ID uuid.UUID
+	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+	IdempotencyKey string
+}
+
+func unpackDecideAffiliateChangeRequestParams(packed middleware.Parameters) (params DecideAffiliateChangeRequestParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Idempotency-Key",
+			In:   "header",
+		}
+		params.IdempotencyKey = packed[key].(string)
+	}
+	return params
+}
+
+func decodeDecideAffiliateChangeRequestParams(args [1]string, argsEscaped bool, r *http.Request) (params DecideAffiliateChangeRequestParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
 	// Decode header: Idempotency-Key.
 	if err := func() error {
 		cfg := uri.HeaderParameterDecodingConfig{
@@ -16683,6 +17017,71 @@ func decodeGetAffiliateParams(args [1]string, argsEscaped bool, r *http.Request)
 	return params, nil
 }
 
+// GetAffiliateAttributionBuyerParams is parameters of getAffiliateAttributionBuyer operation.
+type GetAffiliateAttributionBuyerParams struct {
+	ID uuid.UUID
+}
+
+func unpackGetAffiliateAttributionBuyerParams(packed middleware.Parameters) (params GetAffiliateAttributionBuyerParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeGetAffiliateAttributionBuyerParams(args [1]string, argsEscaped bool, r *http.Request) (params GetAffiliateAttributionBuyerParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetAffiliateCommissionParams is parameters of getAffiliateCommission operation.
 type GetAffiliateCommissionParams struct {
 	ID uuid.UUID
@@ -17462,6 +17861,72 @@ func decodeGetAutoDispatchShadowReportParams(args [0]string, argsEscaped bool, r
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "days",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetBannersParams is parameters of getBanners operation.
+type GetBannersParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackGetBannersParams(packed middleware.Parameters) (params GetBannersParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeGetBannersParams(args [0]string, argsEscaped bool, r *http.Request) (params GetBannersParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
 			In:   "query",
 			Err:  err,
 		}
@@ -20932,6 +21397,72 @@ func decodeGetLiveCommentContextParams(args [1]string, argsEscaped bool, r *http
 		return params, &ogenerrors.DecodeParamError{
 			Name: "id",
 			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetLooksParams is parameters of getLooks operation.
+type GetLooksParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackGetLooksParams(packed middleware.Parameters) (params GetLooksParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeGetLooksParams(args [0]string, argsEscaped bool, r *http.Request) (params GetLooksParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -25401,6 +25932,268 @@ func decodeGetWebCampaignParams(args [1]string, argsEscaped bool, r *http.Reques
 	return params, nil
 }
 
+// GetWebCarrierSettingsParams is parameters of getWebCarrierSettings operation.
+type GetWebCarrierSettingsParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackGetWebCarrierSettingsParams(packed middleware.Parameters) (params GetWebCarrierSettingsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeGetWebCarrierSettingsParams(args [0]string, argsEscaped bool, r *http.Request) (params GetWebCarrierSettingsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetWebIntakeParams is parameters of getWebIntake operation.
+type GetWebIntakeParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackGetWebIntakeParams(packed middleware.Parameters) (params GetWebIntakeParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeGetWebIntakeParams(args [0]string, argsEscaped bool, r *http.Request) (params GetWebIntakeParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetWebsiteParams is parameters of getWebsite operation.
+type GetWebsiteParams struct {
+	ID uuid.UUID
+}
+
+func unpackGetWebsiteParams(packed middleware.Parameters) (params GetWebsiteParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeGetWebsiteParams(args [1]string, argsEscaped bool, r *http.Request) (params GetWebsiteParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// GetWebsiteSettingsParams is parameters of getWebsiteSettings operation.
+type GetWebsiteSettingsParams struct {
+	ID uuid.UUID
+}
+
+func unpackGetWebsiteSettingsParams(packed middleware.Parameters) (params GetWebsiteSettingsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	return params
+}
+
+func decodeGetWebsiteSettingsParams(args [1]string, argsEscaped bool, r *http.Request) (params GetWebsiteSettingsParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GoLivePageParams is parameters of goLivePage operation.
 type GoLivePageParams struct {
 	// Mã tài khoản kênh (channel_accounts.id), không phải Page ID của Meta.
@@ -26298,6 +27091,385 @@ func decodeListAffiliateAttributionsParams(args [0]string, argsEscaped bool, r *
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "cursor",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Set default value for query: limit.
+	{
+		val := int32(50)
+		params.Limit.SetTo(val)
+	}
+	// Decode query: limit.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "limit",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotLimitVal int32
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToInt32(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotLimitVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Limit.SetTo(paramsDotLimitVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Limit.Get(); ok {
+					if err := func() error {
+						if err := (validate.Int{
+							MinSet:        true,
+							Min:           1,
+							MaxSet:        true,
+							Max:           100,
+							MinExclusive:  false,
+							MaxExclusive:  false,
+							MultipleOfSet: false,
+							MultipleOf:    0,
+							Pattern:       nil,
+						}).Validate(int64(value)); err != nil {
+							return errors.Wrap(err, "int")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ListAffiliateChangeRequestsParams is parameters of listAffiliateChangeRequests operation.
+type ListAffiliateChangeRequestsParams struct {
+	Status      OptAffiliateChangeRequestStatus `json:",omitempty,omitzero"`
+	Kind        OptAffiliateChangeRequestKind   `json:",omitempty,omitzero"`
+	AffiliateId OptUUID                         `json:",omitempty,omitzero"`
+	OrderId     OptUUID                         `json:",omitempty,omitzero"`
+	Before      OptUUID                         `json:",omitempty,omitzero"`
+	Limit       OptInt32                        `json:",omitempty,omitzero"`
+}
+
+func unpackListAffiliateChangeRequestsParams(packed middleware.Parameters) (params ListAffiliateChangeRequestsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "status",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Status = v.(OptAffiliateChangeRequestStatus)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "kind",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Kind = v.(OptAffiliateChangeRequestKind)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "affiliateId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.AffiliateId = v.(OptUUID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "orderId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.OrderId = v.(OptUUID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "before",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Before = v.(OptUUID)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "limit",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Limit = v.(OptInt32)
+		}
+	}
+	return params
+}
+
+func decodeListAffiliateChangeRequestsParams(args [0]string, argsEscaped bool, r *http.Request) (params ListAffiliateChangeRequestsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: status.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "status",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotStatusVal AffiliateChangeRequestStatus
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotStatusVal = AffiliateChangeRequestStatus(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Status.SetTo(paramsDotStatusVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Status.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "status",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: kind.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "kind",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotKindVal AffiliateChangeRequestKind
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotKindVal = AffiliateChangeRequestKind(c)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Kind.SetTo(paramsDotKindVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.Kind.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "kind",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: affiliateId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "affiliateId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotAffiliateIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotAffiliateIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.AffiliateId.SetTo(paramsDotAffiliateIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "affiliateId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: orderId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "orderId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotOrderIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotOrderIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.OrderId.SetTo(paramsDotOrderIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "orderId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: before.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "before",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotBeforeVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotBeforeVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.Before.SetTo(paramsDotBeforeVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "before",
 			In:   "query",
 			Err:  err,
 		}
@@ -44287,7 +45459,8 @@ func decodeListReconcileFindingsParams(args [0]string, argsEscaped bool, r *http
 // ListRefundObligationsParams is parameters of listRefundObligations operation.
 type ListRefundObligationsParams struct {
 	Status OptListRefundObligationsStatus `json:",omitempty,omitzero"`
-	// Chỉ nghĩa vụ của đơn này (thẻ Nghĩa vụ hoàn trên chi tiết đơn, Task 524).
+	// Chỉ nghĩa vụ của đơn này (thẻ Cần hoàn khách trên chi tiết đơn); đơn thay
+	// thế thấy cả khoản của phiếu đổi đã tạo ra nó.
 	OrderId OptUUID `json:",omitempty,omitzero"`
 	// Chuỗi mờ nextCursor của trang trước; gửi lại nguyên.
 	Cursor OptString `json:",omitempty,omitzero"`
@@ -46522,6 +47695,71 @@ func decodeListSalesReportRunsParams(args [0]string, argsEscaped bool, r *http.R
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "limit",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// ListServiceKeysParams is parameters of listServiceKeys operation.
+type ListServiceKeysParams struct {
+	// Website cần xem khóa; trống là website mặc định của shop.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackListServiceKeysParams(packed middleware.Parameters) (params ListServiceKeysParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodeListServiceKeysParams(args [0]string, argsEscaped bool, r *http.Request) (params ListServiceKeysParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
 			In:   "query",
 			Err:  err,
 		}
@@ -52527,6 +53765,72 @@ func decodePreviewAffiliateCommissionRuleParams(args [0]string, argsEscaped bool
 	return params, nil
 }
 
+// PreviewBannersParams is parameters of previewBanners operation.
+type PreviewBannersParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackPreviewBannersParams(packed middleware.Parameters) (params PreviewBannersParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodePreviewBannersParams(args [0]string, argsEscaped bool, r *http.Request) (params PreviewBannersParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // PreviewCodAdjustmentParams is parameters of previewCodAdjustment operation.
 type PreviewCodAdjustmentParams struct {
 	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
@@ -52597,6 +53901,72 @@ func decodePreviewCodAdjustmentParams(args [0]string, argsEscaped bool, r *http.
 		return params, &ogenerrors.DecodeParamError{
 			Name: "Idempotency-Key",
 			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// PreviewLooksParams is parameters of previewLooks operation.
+type PreviewLooksParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
+}
+
+func unpackPreviewLooksParams(packed middleware.Parameters) (params PreviewLooksParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
+	return params
+}
+
+func decodePreviewLooksParams(args [0]string, argsEscaped bool, r *http.Request) (params PreviewLooksParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
 			Err:  err,
 		}
 	}
@@ -56012,11 +57382,23 @@ func decodeReorderProductVariantsParams(args [1]string, argsEscaped bool, r *htt
 
 // ReorderWebCarriersParams is parameters of reorderWebCarriers operation.
 type ReorderWebCarriersParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
 	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
 	IdempotencyKey string
 }
 
 func unpackReorderWebCarriersParams(packed middleware.Parameters) (params ReorderWebCarriersParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "Idempotency-Key",
@@ -56028,7 +57410,49 @@ func unpackReorderWebCarriersParams(packed middleware.Parameters) (params Reorde
 }
 
 func decodeReorderWebCarriersParams(args [0]string, argsEscaped bool, r *http.Request) (params ReorderWebCarriersParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	h := uri.NewHeaderDecoder(r.Header)
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode header: Idempotency-Key.
 	if err := func() error {
 		cfg := uri.HeaderParameterDecodingConfig{
@@ -59926,11 +61350,23 @@ func decodeRunChannelHealthCheckParams(args [1]string, argsEscaped bool, r *http
 
 // SaveBannersParams is parameters of saveBanners operation.
 type SaveBannersParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
 	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
 	IdempotencyKey string
 }
 
 func unpackSaveBannersParams(packed middleware.Parameters) (params SaveBannersParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "Idempotency-Key",
@@ -59942,7 +61378,49 @@ func unpackSaveBannersParams(packed middleware.Parameters) (params SaveBannersPa
 }
 
 func decodeSaveBannersParams(args [0]string, argsEscaped bool, r *http.Request) (params SaveBannersParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	h := uri.NewHeaderDecoder(r.Header)
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode header: Idempotency-Key.
 	if err := func() error {
 		cfg := uri.HeaderParameterDecodingConfig{
@@ -60078,11 +61556,23 @@ func decodeSaveBirthdaySettingsParams(args [0]string, argsEscaped bool, r *http.
 
 // SaveLooksParams is parameters of saveLooks operation.
 type SaveLooksParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
 	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
 	IdempotencyKey string
 }
 
 func unpackSaveLooksParams(packed middleware.Parameters) (params SaveLooksParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "Idempotency-Key",
@@ -60094,7 +61584,49 @@ func unpackSaveLooksParams(packed middleware.Parameters) (params SaveLooksParams
 }
 
 func decodeSaveLooksParams(args [0]string, argsEscaped bool, r *http.Request) (params SaveLooksParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	h := uri.NewHeaderDecoder(r.Header)
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode header: Idempotency-Key.
 	if err := func() error {
 		cfg := uri.HeaderParameterDecodingConfig{
@@ -60420,11 +61952,23 @@ func decodeSaveWebCampaignParams(args [1]string, argsEscaped bool, r *http.Reque
 
 // SaveWebCarrierSettingsParams is parameters of saveWebCarrierSettings operation.
 type SaveWebCarrierSettingsParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
 	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
 	IdempotencyKey string
 }
 
 func unpackSaveWebCarrierSettingsParams(packed middleware.Parameters) (params SaveWebCarrierSettingsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "Idempotency-Key",
@@ -60436,7 +61980,178 @@ func unpackSaveWebCarrierSettingsParams(packed middleware.Parameters) (params Sa
 }
 
 func decodeSaveWebCarrierSettingsParams(args [0]string, argsEscaped bool, r *http.Request) (params SaveWebCarrierSettingsParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	h := uri.NewHeaderDecoder(r.Header)
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode header: Idempotency-Key.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Idempotency-Key",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.IdempotencyKey = c
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     0,
+					MaxLengthSet:  false,
+					Email:         false,
+					Hostname:      false,
+					Regex:         regexMap["^[A-Za-z0-9_-]{1,128}$"],
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.IdempotencyKey)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// SaveWebsiteSettingsParams is parameters of saveWebsiteSettings operation.
+type SaveWebsiteSettingsParams struct {
+	ID uuid.UUID
+	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+	IdempotencyKey string
+}
+
+func unpackSaveWebsiteSettingsParams(packed middleware.Parameters) (params SaveWebsiteSettingsParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(uuid.UUID)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Idempotency-Key",
+			In:   "header",
+		}
+		params.IdempotencyKey = packed[key].(string)
+	}
+	return params
+}
+
+func decodeSaveWebsiteSettingsParams(args [1]string, argsEscaped bool, r *http.Request) (params SaveWebsiteSettingsParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToUUID(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
 	// Decode header: Idempotency-Key.
 	if err := func() error {
 		cfg := uri.HeaderParameterDecodingConfig{
@@ -63700,11 +65415,23 @@ func decodeSetWebCampaignStateParams(args [1]string, argsEscaped bool, r *http.R
 
 // SetWebIntakeParams is parameters of setWebIntake operation.
 type SetWebIntakeParams struct {
+	// Website cần xem hay sửa; trống là website mặc định của shop, website của shop khác
+	// → 404.
+	WebsiteId OptUUID `json:",omitempty,omitzero"`
 	// Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
 	IdempotencyKey string
 }
 
 func unpackSetWebIntakeParams(packed middleware.Parameters) (params SetWebIntakeParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "websiteId",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.WebsiteId = v.(OptUUID)
+		}
+	}
 	{
 		key := middleware.ParameterKey{
 			Name: "Idempotency-Key",
@@ -63716,7 +65443,49 @@ func unpackSetWebIntakeParams(packed middleware.Parameters) (params SetWebIntake
 }
 
 func decodeSetWebIntakeParams(args [0]string, argsEscaped bool, r *http.Request) (params SetWebIntakeParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
 	h := uri.NewHeaderDecoder(r.Header)
+	// Decode query: websiteId.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "websiteId",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotWebsiteIdVal uuid.UUID
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToUUID(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotWebsiteIdVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.WebsiteId.SetTo(paramsDotWebsiteIdVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "websiteId",
+			In:   "query",
+			Err:  err,
+		}
+	}
 	// Decode header: Idempotency-Key.
 	if err := func() error {
 		cfg := uri.HeaderParameterDecodingConfig{
@@ -74796,6 +76565,96 @@ func decodeWebReplyRequestParams(args [2]string, argsEscaped bool, r *http.Reque
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "Idempotency-Key",
+			In:   "header",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// WebSiteParams is parameters of webSite operation.
+type WebSiteParams struct {
+	// ETag của lần đọc trước (website, Task 190).
+	IfNoneMatch OptString `json:",omitempty,omitzero"`
+}
+
+func unpackWebSiteParams(packed middleware.Parameters) (params WebSiteParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "If-None-Match",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.IfNoneMatch = v.(OptString)
+		}
+	}
+	return params
+}
+
+func decodeWebSiteParams(args [0]string, argsEscaped bool, r *http.Request) (params WebSiteParams, _ error) {
+	h := uri.NewHeaderDecoder(r.Header)
+	// Decode header: If-None-Match.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "If-None-Match",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotIfNoneMatchVal string
+				if err := func() error {
+					val, err := d.DecodeValue()
+					if err != nil {
+						return err
+					}
+
+					c, err := conv.ToString(val)
+					if err != nil {
+						return err
+					}
+
+					paramsDotIfNoneMatchVal = c
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.IfNoneMatch.SetTo(paramsDotIfNoneMatchVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.IfNoneMatch.Get(); ok {
+					if err := func() error {
+						if err := (validate.String{
+							MinLength:     0,
+							MinLengthSet:  false,
+							MaxLength:     200,
+							MaxLengthSet:  true,
+							Email:         false,
+							Hostname:      false,
+							Regex:         nil,
+							MinNumeric:    0,
+							MinNumericSet: false,
+							MaxNumeric:    0,
+							MaxNumericSet: false,
+						}).Validate(string(value)); err != nil {
+							return errors.Wrap(err, "string")
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "If-None-Match",
 			In:   "header",
 			Err:  err,
 		}

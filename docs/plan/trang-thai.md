@@ -5,13 +5,14 @@ và plan kỹ thuật (`docs/plan/ky-thuat/`). Thứ tự làm và luật chung:
 
 ## Luật ghi tệp này
 
-- Phiên code **chỉ được** làm hai việc ở đây: đổi một ô trong bảng "Đang ở đâu" theo đúng các giá trị cho phép, và thêm
-  một dòng vào cuối "Nhật ký". Không sửa, không xóa dòng cũ, không sửa plan module để cho khớp với code.
+- **Xong task nào, sửa ngay trong pull request của task đó:** dòng của task ở tệp `tien-do-*.md`, rồi số của module ở bảng
+  "Đang ở đâu". Không lập bảng tổng ở tệp khác.
+- Thêm một dòng vào cuối "Nhật ký". Không sửa, không xóa dòng cũ, không sửa plan module để cho khớp với code.
 - Chỉ ghi "xong" khi có bằng chứng ở cùng dòng nhật ký: lệnh đã chạy và kết quả, hoặc số pull request đã gộp.
   "Đã viết code" chưa phải "xong".
 - Khác plan, gặp câu chưa ai quyết, hoặc sửa một lỗi 2 lần không được: dừng, ghi một dòng nhật ký bắt đầu bằng
   **DỪNG**, rồi báo phiên điều phối.
-- Chỉ phiên điều phối đổi cột "Chủ shop chốt màn" và cột "Gộp vào main".
+- Cột "Chủ shop chốt màn" chỉ đánh ✅ sau khi chủ shop nói chốt.
 
 ## Đầu mỗi phiên đọc theo thứ tự này
 
@@ -39,34 +40,34 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 
 ## Đang ở đâu
 
-Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n)` · `khóa` · `chờ chủ shop`.
+**Bảng tổng duy nhất của cả dự án.** Từng task và bằng chứng: `ky-thuat/tien-do-3-module.md` (Sản phẩm, Kho hàng, Khách hàng),
+`ky-thuat/tien-do-cac-module-con-lai.md` (các module còn lại). Cập nhật gần nhất: 28/12/2026.
 
-| # | Module | Plan duyệt | Plan kỹ thuật | Dựng màn giả | Chủ shop chốt màn | Máy chủ bổ sung | Nối API, chạy thử | Gộp vào main |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Đơn hàng | xong 23/12 | xong 25/12 (`ky-thuat/don-hang-man-hinh.md`, `don-hang-may-chu.md`: đủ PR 1–13 và nối API) | xong 24/12: 6 việc của plan màn hình | chốt: Phần A 23/12, phần còn lại 27/12 | PR 1–10, 12, 13 xong; PR 11 (SPX) dừng, chờ gọi API SPX thật | xong 27/12; chạy trọn luồng với máy chủ thật 27/12 đạt 25/25 bước, hãng giả | màn hình: #11, #18; máy chủ PR 1–4: #13, PR 5: #40, PR 7: #82, PR 8: #84, PR 10: #103, PR 9: #154, PR 13: #156, PR 6: #157, PR 12: #175; nối API: #151, #189 |
-| 2 | Sản phẩm | xong 24/12 | xong (PR #15) | xong 25/12: 8/8 | chốt 25/12 | xong 25/12: SP-1 đến SP-5 (PR #23, #34, #47, #20, #17) | nối API xong 25/12 (dữ liệu giả); chưa chạy thử máy chủ thật | xong 25/12 (PR #104) |
-| 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
-| 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
-| 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | xong 25/12: 4/4 | chốt 25/12 | xong 26/12: TQ-1 đến TQ-4 (PR #41, #43, #45, #69), màn nối API (PR #64), Bán chạy (PR #130) | chưa | chưa |
-| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chốt 26/12 | đang: BC-1, BC-2, BC-4, BC-5 xong (PR #71, #107, #60, #63); Phí trả hàng mở 27/12; BC-3 xong (PR #130) | nối API xong 26/12; đối số trên máy chủ dev 27/12, gồm Lợi nhuận và 4 vai trò; còn so một tháng với Nhanh | xong 26/12 (PR #152) |
-| 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | xong 25/12: 4/4 (PR #68) | chốt 27/12 | xong 25/12: KM-1 đến KM-3 (PR #72, #85, #120) | xong 27/12: nối API, nghiệm thu với máy chủ thật đạt 27 bước | xong 27/12 (PR #145) |
-| 8 | Cài đặt | xong 24/12 | xong 25/12 (`ky-thuat/cai-dat-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 8 | Phân quyền | xong 24/12 | xong 25/12 (`ky-thuat/phan-quyen-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 9 | Hộp chat | xong 24/12 | xong 25/12 (`ky-thuat/hop-chat-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 10 | CTV | xong 24/12 | xong 25/12 (`ky-thuat/ctv-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 11 | Website | xong 27/12 (bản 2) | xong 27/12 (`ky-thuat/website-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| | Live, Sổ kế toán, Tiền COD, Kênh bán | | | khóa | | khóa | khóa | |
+| # | Module | Màn hình | Chủ shop chốt màn | Máy chủ | Nối API | Nghiệm thu máy chủ thật | Còn lại |
+|---|---|---|---|---|---|---|---|
+| 1 | Đơn hàng | 6/10 | ✅ 23/12, 27/12 | 13/15 | ✅ 27/12 | ✅ 28/12 | Tài khoản SPX chạy thật, in ra giấy. Mở khóa 28/12: Yêu cầu về đơn, Đặt cọc, Cần gọi lại, Chuyển chậm |
+| 2 | Sản phẩm | 8/9 | ✅ 25/12 | 5/6 | ✅ 25/12 | ✅ 28/12 | Mở khóa 28/12: tab Website |
+| 3 | Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 | ✅ 28/12 |  |
+| 4 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 | ⬜ Chưa | Nghiệm thu với máy chủ thật |
+| 5 | Tổng quan | 4/4 | ✅ 25/12 | 4/4 | ✅ 26/12 | ✅ 28/12 |  |
+| 6 | Báo cáo | 6/6 | ✅ 26/12 | 5/5 | ✅ 26/12 | ✅ 28/12 |  |
+| 7 | Khuyến mãi | 4/7 | ✅ 27/12 | 3/6 | ✅ 25/12 | ✅ 28/12 | Mở khóa 28/12: Chiến dịch, Quà sinh nhật, Flash sale. Các cột ✅ là của Coupon |
+| 8 | Cài đặt | 6/6 | ✅ 25/12 | 3/3 | ✅ 25/12 | ✅ 27/12 | SPX thật, in ra giấy |
+| 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12 | Đã bật đăng nhập mới trên máy chủ dev; còn thử điện thoại thật |
+| 9 | Hộp chat | 8/9 | ✅ 27/12 | 5/5 | ✅ 28/12 | ✅ 28/12, chỉ xem | Gỡ màn cũ (Màn 9b): chờ chủ shop OK danh sách xóa. Chưa bật gửi thật |
+| 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
+| 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
+| | **Cả 12 module** | **81/90** | | **69/76** | | | |
+| | Live, Sổ kế toán, Tiền COD, Kênh bán | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
-Module thuần màn hình thì dựng thẳng từ plan module (mỗi việc đã đủ 6 mục), cột "Plan kỹ thuật" ghi `không cần`.
+Module thuần màn hình thì dựng thẳng từ plan module (mỗi việc đã đủ 6 mục).
 Giao diện không viết test, trừ luật mà sai là đụng tiền, tồn, quyền.
 Từ 25/12 chủ shop cho viết trước theo đợt: phiên code phải rà lại plan với `main` mới nhất trước khi làm mỗi PR.
 
 ## Đang chặn
 
 `tong.md` không còn câu nào chờ chủ shop. Việc kỹ thuật chặn PR nào thì plan kỹ thuật ghi ở bảng cổng của module đó.
-
-Tiến độ từng task: `ky-thuat/tien-do-3-module.md` (Sản phẩm, Kho hàng, Khách hàng) và `ky-thuat/tien-do-cac-module-con-lai.md` (còn lại).
 
 ## Nhật ký
 
@@ -98,6 +99,17 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 25/12/2026 · Đơn hàng · máy chủ PR 7 (sửa giá bán), PR 8 (địa chỉ mặc định), PR 10 (bán âm) đã gộp (PR #82, #84, #103) · reviewer từng nhánh ĐẠT, CI xanh. Test cần database chỉ chạy trên CI. Chưa nối màn hình; chưa có nhãn `unitPrice` ở lịch trình đơn. Tự gửi hàng (đang tắt mặc định) chưa nhận ra đơn gõ giá thấp: chủ shop để sau.
 - 27/12/2026 · Khuyến mãi · **chủ shop chốt giao diện Coupon**; KM-3 và màn nối API đã gộp (PR #120, #145), CI xanh. `TestCouponFlow_ScreenToOrder` đi trọn luồng từ tạo mã tới doanh số. Còn bấm màn với máy chủ thật khi có bản dev; việc 6 đến 9 khóa.
 - 27/12/2026 · Khuyến mãi · nghiệm thu màn Coupon với máy chủ và PostgreSQL thật trên GitHub, đạt hết 27 bước ([lượt chạy 52109965838](https://github.com/quyenld37/elimaz-crm/actions/runs/52109965838)). Không phải sửa mã nào. Việc 6 đến 9 khóa.
+- 28/12/2026 · Khuyến mãi · nghiệm thu lại Coupon trên bản mới nhất, đạt hết 31 bước ([lượt chạy 52145081841](https://github.com/quyenld37/elimaz-crm/actions/runs/52145081841)), thêm doanh số sau giao, mở lại đơn, hai nhóm có quyền; xem trên trang thật · sửa một lỗi: màn đơn ghi giảm giá sản phẩm thành của mã. Việc 6 đến 9 khóa.
+- 28/12/2026 · Khuyến mãi · lưu thử trên trang thật (chủ shop đồng ý): tạo mã, lên đơn có mã, hủy đơn trả lại lượt, tắt mã đều đúng; bấm lại 31 bước trên `cfdbb4009`, đạt hết ([lượt chạy 52203862037](https://github.com/quyenld37/elimaz-crm/actions/runs/52203862037)) · còn điện thoại thật.
 - 27/12/2026 · Đơn hàng · máy chủ PR 9 (mở lại đơn), PR 6 (đơn trả), PR 12 (phiếu trả), PR 13 (bốn việc nhỏ) và nối API đợt 2 · reviewer từng nhánh ĐẠT; bỏ phần tạm của Đơn hàng ở `pendingApi.ts`, còn lại là của Phân quyền (PQ-5, PQ-6). Chạy trọn luồng với máy chủ và PostgreSQL thật trên GitHub, hãng giả: 25/25 bước đạt ([lượt chạy 52121890505](https://github.com/quyenld37/elimaz-crm/actions/runs/52121890505)); tìm ra và sửa hai lỗi, #185 (gửi hãng luôn bị chặn) và #187 (chi tiết đơn sai trạng thái sau khi gửi). Còn: PR 11 chờ gọi API SPX thật; chủ shop chốt giao diện phần còn lại. Cột Phí trả hàng của Báo cáo Doanh thu mở khóa được.
 - 27/12/2026 · điều phối · Website · chủ shop mở khóa: quản lý nhiều website, làm ELIMAZ trước; viết lại `website.md` (bản 2) và plan kỹ thuật, 13 task · mới đối mã, chưa chạy thử. **Chủ shop duyệt bản 2, dặn chưa làm; chờ chủ shop báo.**
 - 27/12/2026 · Đơn hàng · **chủ shop chốt giao diện phần còn lại** (mở lại đơn, đơn trả, Trả hàng, Lịch sử sửa xóa), xem trên bản dữ liệu giả · sửa màn Trả hàng: màn hẹp không mất cột Sản phẩm, tên và SKU hiện đủ (PR #193). Còn PR 11 chờ gọi API SPX thật. Lên máy chủ dev 27/12 lúc 22:53 (`5ee9d4384`): CI đầy đủ xanh, diễn tập migration trên bản sao đạt; kiểm chỉ đọc: 66/66 đơn có nhãn chi tiết khớp danh sách, chưa bấm thử trên trang thật.
+- 28/12/2026 · Đơn hàng · nghiệm thu trên máy chủ thật, tài khoản chủ · đạt trừ gửi hãng (chưa đơn mới nào gửi được, địa giới chưa ghép mã hãng, chờ PR #219); sửa 3 lỗi màn hình: SĐT +84 sai đầu số, Enter không chọn gợi ý, gõ nhanh rồi Enter chọn nhầm món; tsc, eslint sạch, vitest vùng bị đụng 368/368 đạt. Sửa chưa lên máy chủ. Bản ghi: `bang-chung/don-hang/README.md`.
+- 28/12/2026 · Đơn hàng · PR 11 (SPX) đã gộp (PR #221), lên máy chủ 03:10 cùng bản `cec48dc58` · thử bằng một đơn rồi xóa: giá SPX khi chưa lưu, lấy phí theo hãng, nhớ lựa chọn, sửa, hủy, mở lại đều đạt; 31/34 tỉnh có giá, SPX từ chối Quảng Ninh, Bắc Ninh, Đồng Nai. Chưa gửi đơn nào sang SPX. Bản ghi: `bang-chung/don-hang/README.md`.
+- 28/12/2026 · CTV · 5 luật chống gian lận (PR #222, #227, #232), màn hình nối API thật (PR #234), chặn chi cho CTV tạm dừng (PR #235) đã gộp · nghiệm thu với máy chủ, database thật trên CI, dữ liệu giả: 100/100 bước, https://github.com/quyenld37/elimaz-crm/actions/runs/52169286572. Chưa bật chương trình; chờ chủ shop chốt giao diện, duyệt quy tắc, điều khoản, thuế.
+- 28/12/2026 · Đơn hàng · gửi một đơn giả sang SPX bản thử, xem mã chia trên phiếu, báo hủy · đạt; đủ 34/34 tỉnh có giá. Chưa kiểm: tài khoản SPX chạy thật, hành trình giao hàng thật, in ra giấy. Bản ghi: `bang-chung/don-hang/README.md`.
+- 28/12/2026 · Tổng quan · nghiệm thu trên máy chủ dev, tài khoản chủ, chỉ xem · 6 khối khớp số; sửa một lỗi: đơn khách trả ở Đơn mới hiện như đơn bán, nay ghi "Khách trả" và số tiền trả lại. Bản sửa chưa lên máy chủ.
+- 28/12/2026 · CTV · **chủ shop chốt giao diện**
+- 28/12/2026 · Đơn hàng · sửa lỗi mất khoản hoàn tiền khách (đơn đổi hủy, đơn rẻ đi, hãng giao hỏng); thêm thẻ và danh sách Cần hoàn khách (`don-hang.md` 7h). Chưa deploy
+- 28/12/2026 · điều phối · Tiến độ · chủ shop duyệt gộp về một bảng tổng ở tệp này; sửa số lệch của Website, Đơn hàng, Kho hàng, Khách hàng, Cài đặt, Phân quyền, Hộp chat, CTV · đếm lại từ từng dòng task và pull request đã gộp.
+- 28/12/2026 · điều phối · Đơn hàng, Sản phẩm, Khuyến mãi · chủ shop duyệt mở khóa 8 mục (pull request 268); viết bước code: 8 việc màn hình, 6 PR máy chủ · mới đối mã, chưa code dòng nào.

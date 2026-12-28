@@ -509,6 +509,76 @@ function buildRow(i: number, now: number, done?: string): Row {
   };
 }
 
+/** Đơn của CTV giả (fakeCtv): không nằm trong danh sách đơn; mở được theo mã nội bộ, và tìm được lúc gắn đơn cho CTV. */
+const CTV_ORDERS: Row[] = [];
+
+export function seedCtvOrder(
+  n: number,
+  code: string,
+  at: string,
+  label: "shipping" | "delivered",
+  lines: readonly { name: string; sku: string; qty: number; price: number }[],
+  buyer?: string,
+): { orderId: string; itemIds: string[] } {
+  const row = buildRow(100 + n, Date.now(), at);
+  const orderId = id(0x1f, n);
+  const items = lines.map((l, k) => {
+    const base = pick(VARIANTS, n + k);
+    const v = { ...base, sku: l.sku, price: l.price };
+    return { ...lineOf(v, l.qty, 0, id(0x2f, n * 10 + k), k), name: l.name };
+  });
+  Object.assign(row.order, {
+    id: orderId,
+    code,
+    items,
+    shippingFee: 0,
+    orderDiscount: 0,
+    couponDiscount: 0,
+    couponCode: undefined,
+    prepaidTotal: 0,
+    channel: "web",
+  });
+  if (buyer !== undefined) {
+    row.order.customer = { ...obj(row.order.customer), fullName: buyer };
+    row.order.shipAddress = { ...obj(row.order.shipAddress), name: buyer };
+  }
+  money(row.order);
+  row.label = label;
+  Object.assign(row.order, { label, status: statusOf(label) });
+  row.shipment = undefined;
+  row.order.currentShipmentId = undefined;
+  row.timeline = [{ at, kind: "status", refId: id(0x4f, n), summary: { to: "new" }, actorType: "system" }];
+  CTV_ORDERS.push(row);
+  return { orderId, itemIds: items.map((x) => String((x as Obj).id)) };
+}
+
+/** Đơn bất kỳ của bản giả, đủ để gắn CTV: kênh, lúc đặt, từng món. */
+export function orderFacts(orderId: string) {
+  const o = [...ROWS, ...CTV_ORDERS].find((r) => r.order.id === orderId)?.order;
+  if (o === undefined) return undefined;
+  return {
+    code: str(o.code),
+    channel: str(o.channel),
+    status: str(o.status),
+    createdAt: str(o.createdAt),
+    lines: objs(o.items).map((x) => ({
+      id: str(x.id),
+      name: str(x.name),
+      sku: str(x.sku),
+      qty: num(x.qty),
+      eligible: num(x.netAmount),
+    })),
+  };
+}
+
+/** Hãng báo đã giao. */
+export function deliverCtvOrder(orderId: string) {
+  const row = CTV_ORDERS.find((r) => r.order.id === orderId);
+  if (row === undefined) return;
+  row.label = "delivered";
+  Object.assign(row.order, { label: "delivered", status: statusOf("delivered") });
+}
+
 const START = Date.now();
 const ROWS = Array.from({ length: TOTAL }, (_, i) => buildRow(i, START));
 
@@ -584,7 +654,10 @@ function relabel(r: Row, label: string, extra: Obj = {}): Obj {
   r.label = label;
   Object.assign(r.order, { label, labelBefore, status: statusOf(label), pendingReason: PENDING[label], ...extra });
   r.order.version = num(r.order.version) + 1;
-  if (label === "cancelled") releaseCode(r.order);
+  if (label === "cancelled") {
+    releaseCode(r.order);
+    addDebt(r, "order_cancel", num(r.order.prepaidTotal));
+  }
   return orderOut(r);
 }
 const orderOut = (r: Row): Obj => ({
@@ -715,7 +788,9 @@ function match(q: URLSearchParams, viewer: Viewer) {
   const type = q.get("orderType");
   const warehouse = q.get("warehouseId");
   const channels = q.getAll("channel");
-  return ROWS.filter((r) => {
+  // Ô chọn đơn khi gắn CTV (chỉ đơn website) tìm được cả đơn của CTV giả.
+  const rows = text !== "" && channels.length === 1 && channels[0] === "web" ? [...CTV_ORDERS, ...ROWS] : ROWS;
+  return rows.filter((r) => {
     const o = r.order;
     const at = Date.parse(str(o.createdAt));
     const hay = fold(`${str(o.code)} ${str(obj(o.shipAddress).phone)} ${str(obj(o.customer).fullName)}`);
@@ -808,6 +883,21 @@ interface ReturnRow {
 }
 const RETURNS: ReturnRow[] = [];
 const DEBTS: Obj[] = [];
+function addDebt(r: Row, source: string, amount: number, returnId?: unknown) {
+  if (amount <= 0) return;
+  DEBTS.unshift({
+    id: nextId(0x62),
+    orderId: r.order.id,
+    orderCode: r.order.code,
+    ...(returnId === undefined ? {} : { returnId }),
+    source,
+    amount,
+    paidAmount: 0,
+    status: "open",
+    createdAt: nowISO(),
+    version: 1,
+  });
+}
 
 /** Dữ liệu dựng sẵn không ghi vào lịch trình; chỉ thao tác lúc bấm thử mới ghi. */
 let booted = false;
@@ -941,19 +1031,9 @@ function receive(x: ReturnRow, lines: Obj[]): Obj {
     logStatus(x.row, x.row.label, "returned");
     if (x.row.shipment !== undefined) x.row.shipment.status = "returned";
     relabel(x.row, "returned");
-  } else if (num(x.ret.refundAmount) > 0) {
-    DEBTS.push({
-      id: nextId(0x62),
-      orderId: x.row.order.id,
-      orderCode: x.row.order.code,
-      returnId: x.ret.id,
-      source: "customer_return",
-      amount: x.ret.refundAmount,
-      paidAmount: 0,
-      status: "open",
-      createdAt: nowISO(),
-      version: 1,
-    });
+    addDebt(x.row, "order_excess", num(x.row.order.prepaidTotal));
+  } else {
+    addDebt(x.row, "customer_return", num(x.ret.refundAmount), x.ret.id);
   }
   const out = setReturn(x, "restocked");
   log(x.row, { kind: "return", summary: { ...returnStep(x.ret), step: "received" } });
@@ -987,6 +1067,11 @@ for (let k = 0; k < 160; k++) {
   const row = buildRow(i, START, new Date(START - (6 + k * 6 + (k % 5) * 3) * HOUR).toISOString());
   const older = ROWS.findIndex((r) => str(r.order.createdAt) < str(row.order.createdAt));
   ROWS.splice(older < 0 ? ROWS.length : older, 0, row);
+}
+
+for (const r of ROWS) {
+  if (r.label === "cancelled") addDebt(r, "order_cancel", num(r.order.prepaidTotal));
+  if (r.label === "returned") addDebt(r, "order_excess", num(r.order.prepaidTotal));
 }
 
 booted = true;
@@ -1038,6 +1123,7 @@ function setLines(o: Obj, lines: readonly Obj[]): void {
   });
 }
 function applyFields(o: Obj, body: Obj): void {
+  if (body.shippingDraft !== undefined) o.shippingDraft = body.shippingDraft;
   if (body.shipAddress !== undefined) {
     // Không gửi phone (số đang bị che): giữ số cũ.
     const a = addressOf({ phone: obj(o.shipAddress).phone, ...obj(body.shipAddress) });
@@ -1164,6 +1250,8 @@ const CARRIER_MOVES: Record<string, string> = {
   delivery_failed: "delivery_failed",
   returning: "returning",
 };
+/** Vận đơn hãng từ chối của từng đơn: đơn không còn trỏ tới, chỉ còn trong danh sách vận đơn của đơn. */
+const REFUSED = new Map<string, Obj>();
 function carrierMove(body: Obj): Reply {
   const r = ROWS.find((x) => x.order.id === body.orderId);
   const to = str(body.to);
@@ -1181,6 +1269,19 @@ function carrierMove(body: Obj): Reply {
     logStatus(r, r.label, back, { reason: "carrier_rejected_cancel" }, CARRIER);
     s.status = back;
     return ok(relabel(r, back));
+  }
+  if (to === "create_rejected") {
+    REFUSED.set(str(r.order.id), {
+      ...s,
+      status: "cancelled",
+      createState: "rejected",
+      cancelKind: "create_rejected",
+      createError: "spx_13451: Get Product Info Failed",
+      trackingCode: undefined,
+      lastStatusAt: nowISO(),
+    });
+    r.shipment = undefined;
+    return ok(relabel(r, "confirmed", { currentShipmentId: undefined }));
   }
   if (to === "back_at_shop") {
     s.status = "returned";
@@ -1245,6 +1346,13 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       return ok(page(q, viewer));
     case "POST /orders":
       return create(body, viewer);
+    // Báo phí của đơn chưa lưu: như đơn đã lưu, không có mã báo phí.
+    case "POST /shipping-quotes":
+      return ok({
+        items: objs(quotes({ order: { addressComplete: true } } as unknown as Row, num(body.itemCount)).items).map(
+          (x) => ({ ...x, quoteId: undefined }),
+        ),
+      });
     case "GET /orders/counts":
       return ok(counts(q, viewer));
     // Công tắc giả lập hãng vận chuyển: không phải lệnh của nhân viên, không theo phạm vi.
@@ -1381,11 +1489,22 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       const gone = DELETED.filter((d) => listed(DELETED_FROM.get(d) ?? {}, viewer));
       return ok({ items: gone.slice(at, end), ...(end < gone.length ? { nextCursor: String(end) } : {}) });
     }
+    case "GET /refund-obligations/counts": {
+      const of = (s: string) => DEBTS.filter((d) => d.status === s);
+      return ok({
+        total: DEBTS.length,
+        open: of("open").length,
+        paid: of("paid").length,
+        waived: of("waived").length,
+        openRemaining: of("open").reduce((n, d) => n + num(d.amount) - num(d.paidAmount), 0),
+      });
+    }
     case "GET /refund-obligations":
       return ok({
         items: DEBTS.filter(
           (d) =>
             (q.get("orderId") === null || d.orderId === q.get("orderId")) &&
+            (q.get("status") === null || d.status === q.get("status")) &&
             denied(
               ROWS.find((r) => r.order.id === d.orderId),
               viewer,
@@ -1427,7 +1546,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
     });
   }
 
-  const debt = /^\/refund-obligations\/([^/]+)\/payments$/u.exec(path);
+  const debt = /^\/refund-obligations\/([^/]+)\/(payments|waive)$/u.exec(path);
   if (debt !== null) {
     const d = DEBTS.find((x) => x.id === debt[1]);
     if (d === undefined) return err(404, "not_found");
@@ -1437,7 +1556,13 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       method,
     );
     if (no !== null) return no;
-    return ok(Object.assign(d, { paidAmount: d.amount, status: "paid", version: num(d.version) + 1 }));
+    if (debt[2] === "waive") {
+      return ok(Object.assign(d, { status: "waived", waiveReason: body.reason, version: num(d.version) + 1 }));
+    }
+    const paidAmount = num(d.paidAmount) + num(body.amount);
+    if (paidAmount > num(d.amount)) return err(422, "invalid_input");
+    const status = paidAmount === d.amount ? "paid" : "open";
+    return ok(Object.assign(d, { paidAmount, status, version: num(d.version) + 1 }));
   }
 
   const ret = /^\/returns\/([^/]+)(?:\/(.+))?$/u.exec(path);
@@ -1501,10 +1626,11 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
   const m = /^\/orders\/([^/]+)(?:\/(.+))?$/u.exec(path);
   if (m === null) return undefined;
   const i = ROWS.findIndex((x) => x.order.id === m[1]);
-  const r = ROWS[i];
+  const r = ROWS[i] ?? CTV_ORDERS.find((x) => x.order.id === m[1]);
   if (r === undefined) return err(404, "not_found");
   const no = denied(r, viewer, method);
   if (no !== null) return no;
+  if (i < 0 && method !== "GET" && m[2] !== "returns") return err(422, "order_not_editable");
   const o = r.order;
   const n = Number.parseInt(str(o.id).slice(-12), 16);
   switch (`${method} ${m[2] ?? ""}`) {
@@ -1613,6 +1739,8 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
     case "POST shipping-quotes":
       QUOTED_SIZE.set(str(o.id), sizeKey(body));
       return ok({ requestId: nextId(0x34) }, 202);
+    case "GET shipments":
+      return ok({ items: [r.shipment, REFUSED.get(str(o.id))].filter((x) => x !== undefined) });
     case "POST shipments": {
       const chosen = objs(quotes(r, n).items).find((x) => x.quoteId === body.quoteId);
       // Như máy chủ: kích thước gửi khác lúc hỏi giá thì giá đó không dùng được.

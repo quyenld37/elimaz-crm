@@ -97,6 +97,7 @@ export const ROW_KEYS: readonly RowKey[] = [
     "fulfillment.carrier_accounts.manage",
   ),
   k("Cài đặt>Phân quyền xem dữ liệu", "identity.view_limits.manage"),
+  k("Website>Quản lý banner", "content.manage", "content.read", "files.upload"),
 ];
 
 /** Máy chủ đã làm (KHO-5), PQ-2 mới đặt khóa: coi như tích được, chưa có khóa. */
@@ -112,6 +113,7 @@ export const READY_WITHOUT_KEY: readonly string[] = [
 
 /** Khóa đi kèm của các dòng CRM thêm (phan-quyen-bang-khop.md, "Dòng thêm ở cuối bảng"). */
 export const CRM_WITH: Readonly<Record<string, readonly string[]>> = {
+  "affiliate.attribution.release": ["affiliate.read"],
   "affiliate.payout.prepare": ["affiliate.read"],
   "affiliate.payout.approve": ["affiliate.read"],
 };

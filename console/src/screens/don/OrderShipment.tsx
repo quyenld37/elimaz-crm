@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { markShipmentReturnMessaged, syncShipment, type Shipment } from "../../api";
+import { markShipmentReturnMessaged, syncShipment, type Order, type Shipment } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { useNow } from "../../app/useNow";
@@ -21,11 +21,11 @@ import {
   formatDateTime,
 } from "../../shared/khung";
 import { hoursSilent, isClosed, returnMessageText, statusText, syncErrorText } from "../shipping/shipmentRules";
+import { serviceName } from "../shipping/quoteRules";
 import { failToast } from "./orderActions";
-import type { ScopedOrder } from "./pendingApi";
 import { afterShipmentWrite, shipmentKey, useCurrentShipment } from "../shipping/useShipment";
 
-export function OrderShipment({ o, can }: { o: ScopedOrder; can: (p: string) => boolean }) {
+export function OrderShipment({ o, can }: { o: Order; can: (p: string) => boolean }) {
   // Không có quyền xem vận đơn thì không có khối này và không hỏi.
   const id = can(PERM.shipmentRead) ? o.currentShipmentId : undefined;
   const q = useCurrentShipment(id);
@@ -38,7 +38,7 @@ export function OrderShipment({ o, can }: { o: ScopedOrder; can: (p: string) => 
   );
 }
 
-function Body({ s, o, can }: { s: Shipment; o: ScopedOrder; can: (p: string) => boolean }) {
+function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolean }) {
   const qc = useQueryClient();
   const now = useNow();
   const sync = useWriteAction((key, b: { id: string }) =>
@@ -63,7 +63,9 @@ function Body({ s, o, can }: { s: Shipment; o: ScopedOrder; can: (p: string) => 
           <div className="min-w-0">
             <div className="text-base font-semibold break-all tabular-nums">{code}</div>
             <div className="text-xs text-muted-foreground">
-              {[s.accountName ?? s.carrierKey, s.service].filter((x) => x !== undefined && x !== "").join(" · ")}
+              {[s.accountName ?? s.carrierKey, serviceName(s.carrierKey, s.service)]
+                .filter((x) => x !== undefined && x !== "")
+                .join(" · ")}
             </div>
           </div>
           {!closed && o.readOnly !== true && (

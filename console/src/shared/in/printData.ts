@@ -3,12 +3,10 @@ import { addressText } from "../address";
 import { renderSVG } from "uqr";
 import type { Order, Return, ReturnItem, Shipment } from "../../api";
 import { displayPhone, formatCount, formatDate, formatMoney } from "../khung";
-import { localPhone, type ShopProfile } from "../shopProfile";
+import { senderOf, type ShopProfile } from "../shopProfile";
 import { barcodeSvg } from "./code128";
 import type { Values } from "./printTemplates";
 
-/** Mã in trên phiếu gửi của SPX: API chưa có, thiếu thì để trống. */
-export type LabelShipment = Shipment & { sortCode?: string; returnSortCode?: string; zoneCode?: string };
 /** Phiếu trả đủ để in; tên khách, tên món là phần API chưa có. */
 export type PrintableReturn = Pick<Return, "code" | "createdAt" | "refundAmount" | "reason"> & {
   orderCode?: string;
@@ -21,18 +19,21 @@ export type PrintableReturn = Pick<Return, "code" | "createdAt" | "refundAmount"
 /** Tên khi shop chưa nhập: phiếu không được ra ô người gửi trống. Hộp In nhắc nhập. */
 export const DEFAULT_SHOP_NAME = "ELIMAZ";
 
-const shopOf = (s: ShopProfile): Values => ({
-  tenShop: s.name.trim() === "" ? DEFAULT_SHOP_NAME : s.name,
-  sdtShop: localPhone(s.phone),
-  diaChiShop: s.address,
-});
+const shopOf = (s: ShopProfile, warehouseId?: string): Values => {
+  const from = senderOf(s, warehouseId);
+  return {
+    tenShop: s.name.trim() === "" ? DEFAULT_SHOP_NAME : s.name,
+    sdtShop: from.phone,
+    diaChiShop: from.address,
+  };
+};
 
-export function orderValues(o: Order, s: LabelShipment | undefined, shop: ShopProfile): Values {
+export function orderValues(o: Order, s: Shipment | undefined, shop: ShopProfile): Values {
   const a = o.shipAddress;
   const code = s?.trackingCode ?? "";
   const options = s?.options;
   return {
-    ...shopOf(shop),
+    ...shopOf(shop, o.warehouseId),
     maDon: o.code,
     maVanDon: code,
     coMa: code,
