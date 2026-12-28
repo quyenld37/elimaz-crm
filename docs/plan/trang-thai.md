@@ -53,7 +53,7 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 6 | Báo cáo | 6/6 | ✅ 26/12 | 5/5 | ✅ 26/12 | ✅ 28/12 |  |
 | 7 | Khuyến mãi | 4/4 | ✅ 27/12 | 3/3 | ✅ 25/12 | ✅ 28/12 |  |
 | 8 | Cài đặt | 6/6 | ✅ 25/12 | 3/3 | ✅ 25/12 | ✅ 27/12 | SPX thật, in ra giấy |
-| 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12 | Bật đăng nhập mới: chờ chủ shop đặt mật khẩu tài khoản chủ |
+| 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12 | Đã bật đăng nhập mới trên máy chủ dev; còn thử điện thoại thật |
 | 9 | Hộp chat | 8/9 | ✅ 27/12 | 5/5 | ✅ 28/12 | ✅ 28/12, chỉ xem | Gỡ màn cũ (Màn 9b): chờ chủ shop OK danh sách xóa. Chưa bật gửi thật |
 | 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
 | 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
