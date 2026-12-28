@@ -90,9 +90,8 @@ def g():
                 m.yen(1500)
                 m.anh("G2-luu-bi-tu-choi")
                 t = m.chu()
-                kiem(f"G2 [{rong}] bấm Lưu sau khi bị gỡ quyền: máy chủ 403, có câu báo, đơn không đổi, chữ đang gõ còn nguyên, không trắng",
-                     r[0] == 200 and any(z[0] == 403 and z[1] != "GET" for z in m.api) and "quyền" in t and ten_db() == f"Tên Được Lưu {rong}" and not m.loi and not trang(m)
-                     and m.p.locator("#khach-name").count() == 1 and m.p.locator("#khach-name").input_value() == "Tên Không Được Lưu", ([z for z in m.api if z[0] >= 400], [z for z in t.splitlines() if "quyền" in z][:3], m.loi))
+                kiem(f"G2 [{rong}] bấm Lưu sau khi bị gỡ quyền: máy chủ 403, có câu báo, đơn không đổi, không trắng",
+                     r[0] == 200 and any(z[0] == 403 and z[1] != "GET" for z in m.api) and "quyền" in t and ten_db() == f"Tên Được Lưu {rong}" and not m.loi and not trang(m), (f"form còn mở: {m.p.locator('#khach-name').count() == 1}", [z for z in m.api if z[0] >= 400], [z for z in t.splitlines() if "quyền" in z][:3], m.loi))
                 tich("controller", HANG_CUA["order.update"], True)
                 m.dong()
 

@@ -213,6 +213,10 @@ def vao(ten, pw, quen=None, dia_chi="203.0.113.10"):
 def dang_nhap(nv):
     nv.setdefault("ip", f"198.51.{next(so_ip) % 250}.{secrets.randbelow(250) + 1}")
     r, nv["phien"], nv["quen"] = vao(nv["ten"], nv["pw"], dia_chi=nv["ip"])
+    if r[0] == 401:  # ADR-53: lỗi máy chủ giữa chừng (database runner nghẽn lúc khởi động) cũng trả 401; thử lại một lần, có ghi
+        noi_ra(f"   {nv['ten']}: đăng nhập đúng mà 401, thử lại (xem LỖI MÁY CHỦ ở cuối)")
+        time.sleep(3)
+        r, nv["phien"], nv["quen"] = vao(nv["ten"], nv["pw"], dia_chi=nv["ip"])
     if r[0] != 204:
         raise RuntimeError(f"{nv['ten']} không đăng nhập được: {ma(r)}")
     return nv
