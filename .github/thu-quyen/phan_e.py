@@ -107,12 +107,13 @@ def e():
         r, rc = goi("GET", "/api/v1/order-duplicates", ai=a), goi("GET", "/api/v1/order-duplicates", ai=chu)
         kiem("E3 danh sách đơn trùng: không lộ đơn ngoài phạm vi (chủ thì thấy)", r[0] == 200 and all(o not in json.dumps(r[1]) for o in (ngoai, b3["id"], b_care["id"])) and b3["id"] in json.dumps(rc[1]), f"{len(r[1].get('items', []))} cặp / chủ {len(rc[1].get('items', []))}")
         trong_shop(f"UPDATE ord.orders SET status = 'delivered' WHERE id = '{b3['id']}'")  # lịch sử mua chỉ có đơn Thành công
-        kh = b1["customerId"]
+        kh = b3["customerId"]
         r = goi("GET", f"/api/v1/customers/{kh}/purchases", ai=a)
         rc = goi("GET", f"/api/v1/customers/{kh}/purchases", ai=chu)
         kiem("E3 lịch sử mua của khách: không lộ đơn ngoài phạm vi (chủ thì thấy)", b3["code"] not in json.dumps(r[1]) and r[1]["total"] == 0 and b3["code"] in json.dumps(rc[1]), f"{ma(r)} {r[1].get('total')} dòng / chủ {rc[1].get('total')} dòng")
+        kh = b1["customerId"]
         t = goi("GET", f"/api/v1/customers/{kh}/timeline", ai=a)
-        kiem("E3 dòng thời gian của khách: không lộ đơn ngoài phạm vi", b1["code"] not in json.dumps(t[1]) and ngoai not in json.dumps(t[1]), ma(t))
+        kiem("E3 dòng thời gian của khách: không lộ đơn ngoài phạm vi", b1["code"] not in json.dumps(t[1]) and ngoai not in json.dumps(t[1]) and ngoai in json.dumps(goi("GET", f"/api/v1/customers/{kh}/timeline", ai=chu)[1]), ma(t))
         sdt = dong(f"SELECT ship_phone FROM ord.orders WHERE id = '{ngoai}'")[0][0]
         w = "/api/v1/order-duplicate-check?variantIds=%s&phone=%s" % (may["bt"], "0" + sdt[-9:])
         r, rc = goi("GET", w, ai=a), goi("GET", w, ai=chu)

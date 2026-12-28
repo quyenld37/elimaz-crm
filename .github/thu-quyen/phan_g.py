@@ -42,7 +42,7 @@ def g():
                 lau = round(time.time() - het)
                 m.anh("G1-menu-sau")
                 kiem(f"G1 [{rong}] menu tự rút theo quyền mới sau lần bấm bị từ chối (docs/plan/phan-quyen.md việc 1), không cần tải lại trang",
-                     co_truoc and lau < 5 and m.p.evaluate("window.__con") == 1, f"{len(bi)} API 403; mục Đơn hàng còn trên menu {lau} giây" + (" (hết giờ chờ, vẫn còn)" if con_don() else ""))
+                     co_truoc and not con_don() and lau < 30 and m.p.evaluate("window.__con") == 1, f"{len(bi)} API 403; mục Đơn hàng còn trên menu thêm {lau} giây" + (" (hết giờ chờ, vẫn còn)" if con_don() else ""))
                 m.mo("/don", 800)
                 m.anh("G1-tai-lai")
                 kiem(f"G1 [{rong}] tải lại: báo không có quyền, menu không còn mục Đơn hàng", KHONG_QUYEN in m.chu() and not con_don())

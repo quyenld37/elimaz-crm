@@ -330,23 +330,27 @@ class Man:
             self.ctx.add_cookies([{"name": "__Host-crm_session", "value": nv["phien"], "url": WEB + "/", "secure": True, "httpOnly": True}])
         self.p = self.ctx.new_page()
         self.p.set_default_timeout(15000)
-        self.loi, self.api, self.rong = [], [], rong
+        self.loi, self.api, self.dut, self.rong = [], [], [], rong
         Man.cuoi = self
+        self.p.on("requestfailed", lambda q: self.dut.append(q.url.split("8443")[-1]) if "NETWORK_CHANGED" in (q.failure or "") else None)
         self.p.on("pageerror", lambda e: self.loi.append(str(e)[:300]))
         self.p.on("response", lambda r: self.api.append((r.status, r.request.method, r.url.split("8443")[1].split("?")[0])) if "/api/" in r.url else None)
 
     def mo(self, duong, cho=900):
         self.loi.clear(), self.api.clear()
-        for lan in range(4):
+        Man.cuoi = self
+        for lan in range(5):  # mạng docker của runner vừa đổi thì mở lại: đứt giữa chừng, không phải lỗi màn
+            self.dut.clear(), self.api.clear(), self.loi.clear()
             try:
                 self.p.goto(WEB + duong, wait_until="load")
-                break
             except Exception as e:  # noqa: BLE001
-                if "ERR_NETWORK_CHANGED" not in str(e) or lan == 3:  # mạng docker của runner vừa đổi, không phải lỗi màn
+                if "ERR_NETWORK_CHANGED" not in str(e) or lan == 4:
                     raise
-                self.p.wait_for_timeout(2000)
-        Man.cuoi = self
-        self.yen(cho)
+            self.yen(cho)
+            if not self.dut:
+                break
+            noi_ra(f"   mạng runner đổi lúc mở {duong}, mở lại: {self.dut[:2]}")
+            self.p.wait_for_timeout(2000)
         return self
 
     def yen(self, cho=500):
