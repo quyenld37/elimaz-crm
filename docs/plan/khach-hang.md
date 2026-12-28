@@ -32,7 +32,7 @@ Phần B:
 - [ ] 9. Ngưỡng của các tab
 - [ ] 10. Gộp khách trùng
 - [ ] 12. Nhập, xuất Excel
-- [ ] 13. Chăm sóc khách hàng: plan riêng `cham-soc-khach.md`, chủ shop duyệt 28/12; đợt 1 dựng màn bằng dữ liệu giả, chờ chốt giao diện
+- [ ] 13. Chăm sóc khách hàng: plan riêng `cham-soc-khach.md`, chủ shop duyệt 28/12; đợt 1 đã nối API 29/12, chờ deploy; còn đợt 2, 3
 - [ ] 14. Góp ý từ website
 - [ ] 15. Các màn máy chủ chưa có gì
 
@@ -126,7 +126,7 @@ Không mục nào bị bỏ.
 
 **Mở từ đâu:** menu trái, mở mục Khách hàng.
 
-**Hiện gì:** Danh sách khách hàng (bấm được); rồi Thẻ khách hàng, Chăm sóc khách hàng, Cấp độ khách hàng, Nhóm khách hàng, Hình thức chăm sóc, Lý do chăm sóc, Góp ý từ website: chữ mờ, có ổ khóa.
+**Hiện gì:** Danh sách khách hàng (bấm được); Chăm sóc khách (bấm được, việc 13); rồi Thẻ khách hàng, Cấp độ khách hàng, Nhóm khách hàng, Hình thức chăm sóc, Góp ý từ website: chữ mờ, có ổ khóa.
 
 **Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm. **API và cách kiểm:** không cần API; xem trên máy tính và điện thoại.
 

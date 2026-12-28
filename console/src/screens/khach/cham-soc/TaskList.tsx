@@ -20,11 +20,13 @@ import {
   useCursors,
   useDebounced,
   useLinkParams,
+  usePerms,
 } from "../../../shared/khung";
+import { searchable } from "../tabRules";
 import { careKey, listCareStaff, listCareTasks } from "./careApi";
 import { KindBadge, Phone } from "./careParts";
 import { contactText, GROUPS, GROUP_TEXT, KINDS, KIND_TEXT, dueText, groupOf, reachOf } from "./careRules";
-import type { CareTask } from "./careTypes";
+import type { CareTask } from "../../../api";
 import { WorkPopup } from "./WorkPopup";
 
 const REACH_ICON = { message: MessageCircle, call: PhoneIcon, visit: PhoneIcon, none: PhoneOff } as const;
@@ -33,9 +35,11 @@ export function TaskList() {
   const [sp, change] = useLinkParams();
   const phone = useIsMobile();
   const now = useNow();
+  const work = usePerms().can("customer.care.work");
   // Tên, SĐT đang tìm không nằm trên đường link.
   const [text, setText] = useState("");
-  const q = useDebounced(text.trim());
+  const typed = useDebounced(text.trim());
+  const q = searchable(typed) ? typed : "";
   const [size, setSize] = useState("50");
   const kind = KINDS.find((k) => k === sp.get("loai"));
   const by = sp.get("nguoi") ?? "";
@@ -141,7 +145,7 @@ export function TaskList() {
               <GroupHead name={GROUP_TEXT[g]} n={n} late={g === "overdue"} />
               <ul className="divide-y divide-input">
                 {of.map((t) => (
-                  <PhoneRow key={t.id} t={t} now={now} onOpen={open} />
+                  <PhoneRow key={t.id} t={t} now={now} {...(work ? { onOpen: open } : {})} />
                 ))}
               </ul>
             </section>
@@ -169,7 +173,7 @@ export function TaskList() {
                     </TableCell>
                   </TableRow>
                   {of.map((t) => (
-                    <DesktopRow key={t.id} t={t} now={now} onOpen={open} />
+                    <DesktopRow key={t.id} t={t} now={now} {...(work ? { onOpen: open } : {})} />
                   ))}
                 </Fragment>
               ))}
@@ -182,7 +186,7 @@ export function TaskList() {
         <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />
       </div>
       <ListPager list={list} pages={pages} size={size} onSize={setSize} />
-      {openId !== "" && (
+      {work && openId !== "" && (
         <WorkPopup
           key={openId}
           taskId={openId}
@@ -258,10 +262,11 @@ function Reach({ t, now }: { t: CareTask; now: number }) {
 interface RowProps {
   t: CareTask;
   now: number;
-  onOpen: (id: string) => void;
+  /** Không có: chỉ được xem. */
+  onOpen?: (id: string) => void;
 }
 
-const WorkButton = ({ t, onOpen, className }: Pick<RowProps, "t" | "onOpen"> & { className?: string }) => (
+const WorkButton = ({ t, onOpen, className }: { t: CareTask; onOpen: (id: string) => void; className?: string }) => (
   <Button
     variant="secondary"
     className={className}
@@ -293,9 +298,7 @@ function DesktopRow({ t, now, onOpen }: RowProps) {
       <TableCell>
         <Reach t={t} now={now} />
       </TableCell>
-      <TableCell className="pr-4 text-right">
-        <WorkButton t={t} onOpen={onOpen} />
-      </TableCell>
+      <TableCell className="pr-4 text-right">{onOpen !== undefined && <WorkButton t={t} onOpen={onOpen} />}</TableCell>
     </TableRow>
   );
 }
@@ -314,7 +317,7 @@ function PhoneRow({ t, now, onOpen }: RowProps) {
       <Why t={t} />
       <div className="flex items-center justify-between gap-3">
         <Reach t={t} now={now} />
-        <WorkButton t={t} onOpen={onOpen} className="h-11 min-w-24" />
+        {onOpen !== undefined && <WorkButton t={t} onOpen={onOpen} className="h-11 min-w-24" />}
       </div>
     </li>
   );

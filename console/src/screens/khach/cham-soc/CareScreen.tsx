@@ -31,7 +31,7 @@ const TAB =
 export function CareScreen() {
   const [sp, change] = useLinkParams();
   const { can } = usePerms();
-  const manage = can("conversation.settings");
+  const manage = can("customer.care.manage");
   const tab = TABS.find((t) => t.key === sp.get("muc"))?.key ?? "viec";
   const counts = useCareCounts().data;
   const due = counts === undefined ? undefined : counts.overdue + counts.today;
@@ -59,15 +59,17 @@ export function CareScreen() {
                 <Settings2 /> Cài đặt
               </Button>
             )}
-            <Button
-              size="lg"
-              className="h-10"
-              onClick={() => {
-                setOpen("add");
-              }}
-            >
-              <Plus /> Thêm việc
-            </Button>
+            {can("customer.care.work") && can("customer.read") && (
+              <Button
+                size="lg"
+                className="h-10"
+                onClick={() => {
+                  setOpen("add");
+                }}
+              >
+                <Plus /> Thêm việc
+              </Button>
+            )}
           </>
         }
       />

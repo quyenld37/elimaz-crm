@@ -25,7 +25,7 @@ import {
 } from "../../../shared/khung";
 import { careKey, listCareRules, previewCareRule, setCareWeeklyMax, updateCareRule } from "./careApi";
 import { RULE_TEXT, daysError } from "./careRules";
-import type { CareRule } from "./careTypes";
+import type { CareRule } from "../../../api";
 import { useCareReload } from "./useCare";
 
 const LIMITS = ["1", "2", "3", "4", "5"];
@@ -171,7 +171,7 @@ function RulePopup({ rule, enabled: start, onClose }: { rule: CareRule; enabled:
   const submit = async () => {
     if (error !== undefined) return;
     const r = await save.run({
-      key: rule.key,
+      rule: rule.key,
       enabled,
       days: text.days === undefined ? rule.days : Number(days),
       hint: hint.trim(),

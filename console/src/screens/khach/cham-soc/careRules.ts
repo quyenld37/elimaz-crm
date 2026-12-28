@@ -5,11 +5,10 @@ import type {
   CareKind,
   CareMethod,
   CareReason,
-  CareResult,
-  CareResultInput,
+  CareResultRequest,
   CareRuleKey,
   CareTask,
-} from "./careTypes";
+} from "../../../api";
 
 const DAY = 86_400_000;
 const VN = 7 * 3_600_000;
@@ -148,7 +147,7 @@ export function draftErrors(d: Draft, now: number): DraftErrors {
 export function resultInput(
   d: Draft & { contact: CareContact },
   who: { taskId?: string | undefined; customerId: string },
-): CareResultInput {
+): CareResultRequest {
   const note = d.note.trim();
   return {
     ...(who.taskId === undefined ? {} : { taskId: who.taskId }),
@@ -161,12 +160,18 @@ export function resultInput(
   };
 }
 
-/** Lưu xong thì việc này ra sao, viết trước khi bấm Lưu. `task` undefined: ghi từ hồ sơ khách. */
+/**
+ * Lưu xong thì việc này ra sao, viết trước khi bấm Lưu. `task` undefined: ghi từ hồ sơ khách. `quiet`: khách đang bật
+ * Không liên hệ, máy không thêm việc nào.
+ */
 export function afterSave(
   contact: CareContact | undefined,
   reason: Pick<CareReason, "happy"> | undefined,
   task: Pick<CareTask, "kind" | "missed"> | undefined,
+  quiet = false,
 ): string {
+  if (quiet && ((contact === "reached" && reason?.happy === false) || contact === "callback"))
+    return "Khách đang bật Không liên hệ: chỉ ghi lịch sử, không thêm việc.";
   switch (contact) {
     case undefined:
       return "";
@@ -186,13 +191,9 @@ export function afterSave(
     case "wrong_number":
       return "Hồ sơ khách ghi SĐT sai.";
     case "declined":
-      return "Bật Không liên hệ và đóng mọi việc của khách.";
+      return "Bật Không liên hệ, Không nhận quảng cáo và đóng mọi việc của khách.";
   }
 }
-
-/** Sửa kết quả: của chính mình, trong ngày. */
-export const canEdit = (r: Pick<CareResult, "byId" | "at">, me: string, now: number) =>
-  r.byId === me && Date.parse(r.at) >= vnDay(now);
 
 export interface RuleText {
   name: string;

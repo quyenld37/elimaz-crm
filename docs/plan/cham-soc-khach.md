@@ -1,6 +1,6 @@
 # Plan module Chăm sóc khách
 
-Trạng thái: **chủ shop duyệt 28/12/2026**. Đợt 1 đã dựng màn bằng dữ liệu giả, chờ chủ shop chốt giao diện; chưa có API. Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
+Trạng thái: **chủ shop duyệt 28/12/2026**. Đợt 1: chủ shop chốt giao diện 28/12, đã nối API thật 29/12, chưa deploy. Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
 Nội dung của Nhanh: `docs/luong-nhanh/khach-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** mỗi sáng mở một màn là biết hôm nay cần gọi, nhắn ai, vì sao; làm xong bấm một chạm là ghi xong.
@@ -36,19 +36,18 @@ Omnisend công bố tỷ lệ mua từ email tự động: báo hàng về 6,72%
 
 Đợt 1, đủ để dùng hằng ngày, không gửi tin tự động:
 
-- [ ] 1. Việc hôm nay
-- [ ] 2. Làm một việc, ghi kết quả
-- [ ] 3. Kịch bản: máy tự sinh việc
-- [ ] 4. Lịch sử chăm sóc
-- [ ] 5. Lý do chăm sóc
+- [x] 1. Việc hôm nay ✅ `listCareTasks`, `countCareTasks`, `createCareTask`; test `TestCareAPI`
+- [x] 2. Làm một việc, ghi kết quả ✅ `recordCareResult`, `editCareResult`; test `TestCareRecord`, `TestCareEdit`
+- [x] 3. Kịch bản: máy tự sinh việc ✅ lịch `conversation.care` mỗi 10 phút; test `TestCareRun_Orders`, `TestCareRun_Sales`, `TestCareRules`
+- [x] 4. Lịch sử chăm sóc ✅ `listCareHistory`; test `TestCareHistoryAndDetail`
+- [x] 5. Lý do chăm sóc ✅ `listCareReasons`, `createCareReason`, `updateCareReason`, `orderCareReasons`; test `TestCareAPI`
 
-**Màn đợt 1 khác plan ở đâu** (28/12, chờ chủ shop chốt cùng giao diện):
+**Màn đợt 1 khác plan ở đâu** (chủ shop chốt cùng giao diện 28/12):
 - Quà sinh nhật chưa có màn nên dòng này còn khóa.
 - Thứ tự phản hồi đổi bằng nút lên, xuống, không kéo: bấm được cả trên điện thoại.
 - Thêm ô "Liên hệ bằng" ở phần ghi kết quả, vì Lịch sử cần Hình thức.
 - Ô lọc là "Người làm gần nhất": việc chưa giao cho ai nên không có người phụ trách.
 - Việc Xử lý không hài lòng mà khách vẫn chưa hài lòng: việc còn mở, hạn hôm sau, không thêm việc mới.
-- Chỉ mở ở `npm run dev:gia` (`CARE_OPEN` trong `console/src/app/menu.ts`); bản thật còn ổ khóa.
 
 Đợt 2:
 
@@ -265,7 +264,7 @@ Hỏi thăm rơi vào ngày 3 sau giao nên phần lớn đã quá 24 giờ. Vì
 
 ## Quyền
 
-Đề xuất: xem và làm việc chăm sóc cho Giám đốc, Cửa hàng trưởng, Trưởng nhóm CSKH, Chăm sóc khách hàng, Nhân viên bán hàng (cùng nhóm đang được trả lời Hộp chat). Sửa kịch bản, nhóm, lý do: Giám đốc, Cửa hàng trưởng, Trưởng nhóm CSKH. Khi làm thì thêm vào `phan-quyen-bang-khop.md`.
+Đề xuất: xem và làm việc chăm sóc cho Giám đốc, Cửa hàng trưởng, Trưởng nhóm CSKH, Chăm sóc khách hàng, Nhân viên bán hàng (cùng nhóm đang được trả lời Hộp chat). Sửa kịch bản, nhóm, lý do: Giám đốc, Cửa hàng trưởng, Trưởng nhóm CSKH. Đã thêm vào `phan-quyen-bang-khop.md`: `customer.care.read`, `customer.care.work`, `customer.care.manage`. Đặt hai cờ của khách cần `customer.write`. Chưa có `customer.phone.read` thì chỉ thấy 4 số cuối nên không bấm gọi được từ màn này.
 
 ## Tự kiểm trọn luồng đợt 1
 

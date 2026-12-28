@@ -129,7 +129,7 @@ func checkReminders(t *testing.T, d conversation.Deps) {
 	want := []string{
 		conversation.SendRevealSchedule, conversation.MediaCleanupSchedule, conversation.FollowUpSchedule,
 		conversation.PresenceCleanupSchedule,
-		"conversation.reminders", "channel.comment_poll", conversation.DeliveryAuditSchedule,
+		"conversation.reminders", "channel.comment_poll", conversation.DeliveryAuditSchedule, "conversation.care",
 	}
 	if len(s) != len(want) || len(j) != len(want) {
 		t.Fatalf("lịch %+v, việc %d", s, len(j))
@@ -149,6 +149,8 @@ func checkReminders(t *testing.T, d conversation.Deps) {
 			every = 15 * time.Second
 		case conversation.DeliveryAuditSchedule, conversation.MediaCleanupSchedule:
 			every = time.Hour
+		case "conversation.care":
+			every = 10 * time.Minute
 		case conversation.FollowUpSchedule:
 			every = 300 * time.Second
 		}

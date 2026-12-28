@@ -75,6 +75,10 @@ func (e *orderViewEnv) phoneSeed() (map[string]phoneRead, map[string]string) {
 	coupon := e.ok("tạo mã", viewSeller, http.MethodPost, "/api/v1/coupons",
 		`{"code":"GANSDT","name":"Gắn SĐT","discountKind":"fixed","value":10000,"boundPhone":"0901234567","validFrom":"2026-12-01T00:00:00Z","validTo":"2026-12-02T00:00:00Z"}`,
 		http.StatusCreated)
+	task := e.ok("việc chăm sóc", viewSeller, http.MethodPost, "/api/v1/care/tasks",
+		fmt.Sprintf(`{"customerId":%q,"kind":"ask","dueDay":%q}`, custs[0], time.Now().AddDate(0, 0, 2).Format(time.DateOnly)), http.StatusCreated)
+	e.ok("lần chăm sóc", viewSeller, http.MethodPost, "/api/v1/care/results",
+		fmt.Sprintf(`{"customerId":%q,"contact":"no_answer","method":"call"}`, custs[0]), http.StatusCreated)
 	order := func(id uuid.UUID) string { return "/api/v1/orders/" + id.String() }
 	const full, masked, boundFull, boundMasked = "901234567", `"******4567"`, "0901 *** 567", `"******567"`
 	return map[string]phoneRead{
@@ -94,6 +98,10 @@ func (e *orderViewEnv) phoneSeed() (map[string]phoneRead, map[string]string) {
 		"listCoupons":                 {"/api/v1/coupons", boundFull, boundMasked},
 		"getCoupon":                   {"/api/v1/coupons/" + fmt.Sprint(coupon["id"]), boundFull, boundMasked},
 		"getConversationCustomerCard": {"/api/v1/conversations/" + conv.String() + "/customer-card", chatPhone, `"******4321"`},
+		"listCareTasks":               {"/api/v1/care/tasks", full, masked},
+		"getCareTask":                 {"/api/v1/care/tasks/" + fmt.Sprint(task["id"]), full, masked},
+		"listCareHistory":             {"/api/v1/care/history", full, masked},
+		"getCareProfile":              {"/api/v1/customers/" + custs[0] + "/care", full, masked},
 		"getLiveCommentContext":       {"/api/v1/live-comments/" + comment.String() + "/context", full, masked},
 	}, map[string]string{
 		"orders": ids[refOrder].String(), "returns": ids[refReturn].String(), "shipments": ids[refShipment].String(),

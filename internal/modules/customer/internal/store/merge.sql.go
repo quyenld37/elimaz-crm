@@ -111,7 +111,7 @@ func (q *Queries) InsertMerge(ctx context.Context, arg InsertMergeParams) (Inser
 
 const lockCustomers = `-- name: LockCustomers :many
 
-SELECT c.id, c.tenant_id, c.root_id, c.do_not_contact, c.do_not_contact_at,
+SELECT c.id, c.tenant_id, c.root_id, c.do_not_contact, c.do_not_contact_at, c.no_ads,
        (to_jsonb(c) ->> 'deleted_at' IS NOT NULL)::bool AS deleted
 FROM customer.customers AS c
 WHERE c.id = ANY ($1::uuid[])
@@ -125,6 +125,7 @@ type LockCustomersRow struct {
 	RootID         uuid.UUID
 	DoNotContact   bool
 	DoNotContactAt pgtype.Timestamptz
+	NoAds          bool
 	Deleted        bool
 }
 
@@ -147,6 +148,7 @@ func (q *Queries) LockCustomers(ctx context.Context, ids []uuid.UUID) ([]LockCus
 			&i.RootID,
 			&i.DoNotContact,
 			&i.DoNotContactAt,
+			&i.NoAds,
 			&i.Deleted,
 		); err != nil {
 			return nil, err

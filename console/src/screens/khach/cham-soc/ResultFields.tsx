@@ -20,7 +20,7 @@ import {
   resultInput,
   type Draft,
 } from "./careRules";
-import type { CareResult, CareResultInput, CareResultSaved, CareTask } from "./careTypes";
+import type { CareResult, CareResultRequest, CareResultSaved, CareTask } from "../../../api";
 import { useCareReasons, useCareReload } from "./useCare";
 
 const CHOICE =
@@ -32,12 +32,15 @@ export function useResult({
   customerId,
   method,
   editing,
+  quiet = false,
   onSaved,
 }: {
   task: Pick<CareTask, "id" | "kind" | "missed"> | undefined;
   customerId: string;
   method: Draft["method"];
   editing?: CareResult;
+  /** Khách đang bật Không liên hệ. */
+  quiet?: boolean;
   onSaved: (r: CareResultSaved) => void;
 }) {
   const reload = useCareReload();
@@ -52,7 +55,7 @@ export function useResult({
   const [draft, setDraft] = useState(start);
   const [tried, setTried] = useState(false);
   const [asking, setAsking] = useState(false);
-  const write = useWriteAction((key, b: CareResultInput) =>
+  const write = useWriteAction((key, b: CareResultRequest) =>
     editing === undefined ? recordCareResult(key, b) : editCareResult(key, { ...b, id: editing.id }),
   );
   const send = async () => {
@@ -66,6 +69,7 @@ export function useResult({
   };
   return {
     task,
+    quiet,
     draft,
     errors: tried ? draftErrors(draft, now) : {},
     dirty: draft.contact !== start.contact || draft.note !== start.note || draft.reasonId !== start.reasonId,
@@ -102,6 +106,7 @@ export function ResultFields({ s }: { s: ResultState }) {
     d.contact,
     reasons.find((r) => r.id === d.reasonId),
     s.task,
+    s.quiet,
   );
   return (
     <div className="flex flex-col gap-4">
@@ -261,7 +266,7 @@ export function DeclineAsk({ s, name, others }: { s: ResultState; name: string; 
     >
       <PopupBody>
         <p>
-          CRM bật Không liên hệ cho khách
+          CRM bật Không liên hệ và Không nhận quảng cáo cho khách
           {others > 0 && `, đóng ${String(others)} việc khác đang mở`}. Đơn mới giao cũng không sinh việc gọi, nhắn.
         </p>
         <p className="text-foreground-mid">Tắt lại được ở tab Lịch sử chăm sóc trong hồ sơ khách.</p>
