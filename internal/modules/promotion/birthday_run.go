@@ -240,7 +240,7 @@ type birthdayPick struct {
 // RunBirthdayGifts chạy một lượt phát quà sinh nhật lúc now trong tx của bên gọi: khóa tư vấn theo tenant (lượt khác
 // đang chạy → ErrRunInProgress, không chờ), ghi lượt, rồi (khi cài đặt bật) phát mã cho mọi khách đến hạn — hồ sơ chưa
 // dừng nhận tin, có ≥ 1 đơn giao (của gốc) hoặc cờ đơn cũ, đăng ký đủ sớm, chưa có quà năm đó. Mỗi nhóm cùng hạn một lô
-// (EnsureWebBatch, purpose birthday, mã gắn SĐT, một lượt, kênh web) cùng dòng birthday_gifts trong một savepoint; lô bị
+// (EnsureWebBatch, purpose birthday, mã gắn SĐT, một lượt, mọi kênh) cùng dòng birthday_gifts trong một savepoint; lô bị
 // từ chối → đếm Failed, nhóm khác vẫn phát. Mỗi nhóm tối đa 5.000 khách (phần còn lại lượt sau). a.UserID rỗng = lịch.
 func (w Writer) RunBirthdayGifts(ctx context.Context, tx pgx.Tx, trigger string, a Actor, now time.Time) (BirthdayRun, error) {
 	if trigger != BirthdayTriggerSchedule && trigger != BirthdayTriggerManual {
