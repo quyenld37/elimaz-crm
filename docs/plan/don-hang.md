@@ -32,7 +32,8 @@ Phần A, dữ liệu giả:
 - [ ] 12. Đơn trùng
 - [ ] 13. Đóng gói bằng quét mã
 - [ ] 14. Đơn chờ gửi vận chuyển
-- [ ] 15. Yêu cầu về đơn hàng (từ website)
+- [ ] 15. Yêu cầu về đơn hàng (từ website): chủ shop duyệt 28/12, chưa làm
+- [ ] 17. Đặt cọc, Chuyển khoản ở form đơn: chủ shop duyệt 28/12, chưa làm
 - [ ] 16. Biên bản bàn giao, Khiếu nại, Xác nhận thanh toán
 
 Phần B:
@@ -462,22 +463,51 @@ cùng một đơn; thử bằng máy quét hoặc điện thoại thật.
 
 **API và cách kiểm:** `resendShipment`, `createShipment`, `resolveShipmentCreate` đã có. Thiếu: danh sách đơn gửi lỗi kèm lý do (việc 9). Kiểm: sai địa chỉ, hãng không trả lời, chưa rõ kết quả, gửi lại xong, hai người cùng bấm Gửi lại.
 
-## Việc 15 (khóa, để sau). Yêu cầu về đơn hàng (từ website)
+## Việc 15. Yêu cầu về đơn hàng (từ website)
 
-Nhanh không có màn này. Nguồn: khách gửi yêu cầu hủy, đổi, trả, hỏi ở trang đơn trên website; CRM đã có đủ API.
+**Chủ shop duyệt 28/12/2026.** Nhanh không có màn này. Khách mua trên website bấm "Hủy đơn", "Đổi hàng", "Trả hàng" hoặc "Hỏi về đơn" ở trang đơn của họ; yêu cầu rơi vào đây cho nhân viên xử lý.
 
-**Mở từ đâu:** menu Đơn hàng → Yêu cầu về đơn hàng, có số yêu cầu đang mở.
+**Ví dụ:** chị A đặt áo size M trên web, nhận hàng thấy chật, gửi yêu cầu đổi sang size L kèm 2 ảnh. Nhân viên mở yêu cầu, thấy size L còn hàng, bấm Đồng ý đổi, gõ địa chỉ gửi về và hạn gửi. Hàng về, nhân viên bấm Đã nhận hàng, lập phiếu trả và đơn mới (việc 7d), rồi bấm Hoàn tất.
 
-**Hiện gì:** lọc trạng thái, loại (Hủy đơn, Đổi hàng, Trả hàng, Hỏi về đơn), ô tìm (mã yêu cầu, mã đơn, SĐT, tên). Bấm một dòng → popup: lời khách, ảnh kèm, đơn liên quan, tin qua lại, ghi chú nội bộ.
+**Mở từ đâu:** menu Đơn hàng → Yêu cầu về đơn hàng, kèm số yêu cầu đang mở. Yêu cầu mới tới thì số tự tăng, không phải tải lại trang.
 
-**Bấm từng bước:** mở yêu cầu → trả lời khách hoặc ghi chú nội bộ → đổi trạng thái: Đã tiếp nhận, Đang kiểm tra, Cần bổ sung, Đã xác nhận đổi (chỉ đổi hàng), Đã nhận hàng gửi về, Hoàn tất, Từ chối (bắt buộc có lý do). Khách tự rút thì hiện Khách đã hủy. **Đổi trạng thái yêu cầu không tự hủy đơn hay hoàn tiền**; nhân viên mở đơn làm
-riêng ở việc 7.
+**Hiện gì:**
+- **Tab:** Đang mở (mặc định), Đã xong, Tất cả.
+- **Bộ lọc:** Trạng thái; Loại (Hủy đơn, Đổi hàng, Trả hàng, Hỏi về đơn); ô tìm: mã yêu cầu, mã đơn, từ 4 số cuối SĐT, tên khách.
+- **Bảng:** Mã yêu cầu, ngày gửi · Đơn (bấm mở chi tiết đơn) · Khách · Loại, lý do · số ảnh · Hạn gửi hàng về · Trạng thái.
+- **Bấm một dòng → popup, 4 khối:**
+  1. Khách muốn gì: sản phẩm, số lượng, lý do từng món, lời khách, ảnh. Đổi hàng thì có thêm món muốn đổi sang và **còn bán được mấy cái**.
+  2. Tin qua lại với khách; ghi chú nội bộ nền khác màu, có chữ "Khách không thấy".
+  3. Việc cần làm: các nút hợp với trạng thái hiện tại.
+  4. Lịch sử: ai đổi gì, lúc nào.
+
+**Trạng thái và nút:**
+
+| Đang ở | Nút hiện | Phải nhập |
+|---|---|---|
+| Đã tiếp nhận | Nhận xử lý · Cần bổ sung · Đồng ý đổi (chỉ Đổi hàng) · Hoàn tất · Từ chối | theo từng nút bên dưới |
+| Đang kiểm tra | Cần bổ sung · Đồng ý đổi (chỉ Đổi hàng) · Hoàn tất · Từ chối | |
+| Cần bổ sung | Tiếp tục kiểm tra · Từ chối | |
+| Đã xác nhận đổi | Đã nhận hàng gửi về · Từ chối | |
+| Đã nhận hàng gửi về | Hoàn tất · Từ chối | |
+| Hoàn tất, Từ chối, Khách đã hủy | không có nút | chỉ thêm được ghi chú nội bộ |
+
+**Bấm từng bước:**
+1. Mở yêu cầu → **Nhận xử lý**.
+2. Thiếu thông tin: **Cần bổ sung** → gõ câu hỏi (5 đến 1.000 ký tự), khách đọc được trên website.
+3. Đổi hàng: **Đồng ý đổi** → địa chỉ gửi về (10 đến 300 ký tự), mã ghi ngoài gói (3 đến 40 ký tự), hạn gửi (từ hôm nay trở đi).
+4. **Hoàn tất** → mã vận đơn gửi trả khách (không bắt buộc). **Từ chối** → lý do bắt buộc, khách đọc được.
+5. Trả lời khách hoặc ghi chú nội bộ lúc nào cũng được khi yêu cầu còn mở.
+
+**Đổi trạng thái yêu cầu không tự đụng vào đơn, tiền, kho.** Popup có nút mở thẳng việc phải làm ở đơn: Hủy đơn → 7a; Đổi, Trả hàng → 7d; có tiền phải trả khách → 7h. Bấm Hoàn tất một yêu cầu Hủy mà đơn chưa hủy → hỏi lại "Đơn DH… vẫn chưa hủy. Vẫn hoàn tất?".
 
 **Khóa gì:** không có.
 
-**Khi lỗi:** yêu cầu vừa bị người khác đổi → báo và tải lại. Yêu cầu đã đóng → không trả lời khách được nữa, vẫn ghi chú nội bộ được.
+**Khi lỗi:** người khác vừa đổi yêu cầu → báo, tải lại, giữ chữ đang gõ. Yêu cầu đã đóng → ô trả lời khách tắt. Món khách muốn đổi đã hết hàng → ghi "Hết hàng", vẫn cho nhân viên quyết. Ảnh không tải được → ô xám ghi "Không mở được ảnh".
 
-**API và cách kiểm:** `listOrderRequests`, `countOrderRequests`, `getOrderRequest`, `replyOrderRequest`, `setOrderRequestStatus`, đủ cả. Kiểm: đủ 4 loại, có và không có ảnh, lời dài, yêu cầu đã đóng.
+**Quyền:** hiện chỉ tài khoản chủ có `order.requests.read`, `order.requests.manage`. Đề xuất: ai xem được Danh sách đơn thì xem được; ai sửa được đơn thì xử lý được.
+
+**API và cách kiểm:** `listOrderRequests`, `countOrderRequests`, `getOrderRequest`, `replyOrderRequest`, `setOrderRequestStatus`: đủ. Kiểm: đủ 4 loại; có và không có ảnh; lời khách dài; hai người cùng xử lý; gửi yêu cầu thật từ website rồi xem khách đọc được trả lời; màn 1512 và 375.
 
 ## Việc 16 (khóa, để sau). Biên bản bàn giao, Khiếu nại, Xác nhận thanh toán
 
@@ -488,6 +518,33 @@ Cột, bộ lọc, nút của từng màn đã chép ở `docs/luong-nhanh/don-h
 | Biên bản bàn giao | Biên bản mới nhất trên Nhanh là 31/03, hãng Best. CRM chưa có API |
 | Khiếu nại | Mới nhất 08/04, hãng Best; trên Nhanh người trả lời là Nhanh. CRM nối thẳng SPX, chưa rõ SPX nhận khiếu nại qua API không |
 | Xác nhận thanh toán | Trên Nhanh đang 0 dòng; cần nối ngân hàng, CRM chưa có |
+
+## Việc 17. Đặt cọc, Chuyển khoản ở form đơn
+
+**Chủ shop duyệt 28/12/2026.** Trên Nhanh hai ô này nằm ở form Thêm đơn, khối Thanh toán, ngay dưới Chiết khấu (xem lại Nhanh 28/12).
+
+**Ví dụ:** đơn 500.000đ, khách chuyển trước 200.000đ. Nhân viên gõ 200.000 vào ô Tiền chuyển khoản. Thu khách tự còn 300.000đ; gửi SPX thì tiền thu hộ là 300.000đ.
+
+**Mở từ đâu:** Thêm đơn, Sửa đơn → khối Thanh toán, dưới ô Chiết khấu.
+
+**Hiện gì:** hai ô **Tiền đặt cọc**, **Tiền chuyển khoản**, để trống là 0đ. Dưới cùng là Thu khách = tổng đơn trừ hai ô này. Chi tiết đơn ghi từng khoản, ai ghi, lúc nào. Phiếu in và tiền thu hộ lấy theo Thu khách.
+
+**Bấm từng bước:**
+1. Gõ số tiền → Thu khách đổi ngay → Lưu. Đơn và tiền được lưu **cùng một lần**: không có chuyện đơn lưu rồi mà tiền thì không.
+2. Gõ nhầm → Sửa đơn, gõ số đúng, Lưu. Lịch trình đơn ghi "Tiền chuyển khoản: 200.000đ → 150.000đ", kèm người sửa.
+3. Đơn có tiền trả trước mà bị hủy → vào Cần hoàn khách (7h).
+
+**Khóa gì:** Tiền quẹt thẻ, Tạo link thanh toán. CRM chỉ ghi số nhân viên gõ, **không tự kiểm ngân hàng đã nhận tiền chưa**; nhân viên tự xem app ngân hàng.
+
+**Khi lỗi:**
+- Hai ô cộng lại lớn hơn tổng đơn → đỏ dưới ô, không cho lưu.
+- Sửa đơn bớt hàng làm tổng nhỏ hơn tiền đã trả → chặn, ghi rõ khách đã trả bao nhiêu.
+- Đơn đã gửi hãng, đã giao, đã hủy → hai ô tắt, ghi "Đơn đã gửi hãng, không đổi được tiền trả trước". Máy chủ chặn vì tiền thu hộ đã báo hãng.
+
+**Quyền:** ai được thêm, sửa đơn thì ghi được, như Nhanh. Hiện `cash.payments.record` chỉ tài khoản chủ có.
+
+**API và cách kiểm:** đang có `recordPayment`, `listOrderPayments`, nhưng `recordPayment` chỉ ghi thêm khi đơn đã có và không sửa lại được. **Máy chủ phải thêm:** tạo đơn và sửa đơn nhận hai số tiền này, ghi trong cùng một giao dịch; đổi số thì giữ lịch sử, không xóa dòng cũ. Vùng tiền: viết test trước, `reviewer` ĐẠT.
+Kiểm: chỉ cọc; chỉ chuyển khoản; cả hai; trả đủ 100% (thu hộ 0đ); vượt tổng; sửa số; bớt hàng; bấm Lưu hai lần không ghi đôi; hủy đơn đã cọc.
 
 ## Việc 9. Nối API thật
 
