@@ -4,7 +4,7 @@ san-pham/quan-ly-san-pham	san-pham	2	Quản lý sản phẩm
 san-pham/quan-ly-san-pham/danh-sach-san-pham	san-pham/quan-ly-san-pham	3	Danh sách sản phẩm	ready	catalog.read		controller reconciler accounting store_manager cashier cs_lead cs purchaser sales stock_keeper stock_staff director vendor
 san-pham/quan-ly-san-pham/xuat-du-lieu-danh-sach-san-pham	san-pham/quan-ly-san-pham	3	Xuất dữ liệu danh sách sản phẩm	locked			controller director
 san-pham/quan-ly-san-pham/them-san-pham	san-pham/quan-ly-san-pham	3	Thêm sản phẩm	ready	catalog.create		controller accounting stock_keeper stock_staff director
-san-pham/quan-ly-san-pham/sua-san-pham	san-pham/quan-ly-san-pham	3	Sửa sản phẩm	ready	catalog.update	catalog.manage	controller reconciler stock_keeper stock_staff director
+san-pham/quan-ly-san-pham/sua-san-pham	san-pham/quan-ly-san-pham	3	Sửa sản phẩm	ready	catalog.update	catalog.manage catalog.launch.publish	controller reconciler stock_keeper stock_staff director
 san-pham/quan-ly-san-pham/xoa-san-pham	san-pham/quan-ly-san-pham	3	Xóa sản phẩm	ready	catalog.delete		controller director
 san-pham/quan-ly-san-pham/xoa-anh-san-pham	san-pham/quan-ly-san-pham	3	Xóa ảnh sản phẩm	ready	catalog.image.delete		controller director
 san-pham/quan-ly-san-pham/upload-anh-san-pham	san-pham/quan-ly-san-pham	3	Upload ảnh sản phẩm	ready	catalog.image.upload	files.upload	controller
@@ -172,12 +172,12 @@ ban-hang/pos-permission/hien-thi-so-dien-thoai-khach-hang-hoa-don-ban-le	ban-han
 ban-hang/pos-permission/hien-thi-so-dien-thoai-khach-hang-hoa-don-ban-si	ban-hang/pos-permission	3	Hiển thị số điện thoại khách hàng hóa đơn bán sỉ	locked			
 don-hang		1	Đơn hàng				
 don-hang/quan-ly-don-hang	don-hang	2	Quản lý đơn hàng				
-don-hang/quan-ly-don-hang/danh-sach-don-dat-hang	don-hang/quan-ly-don-hang	3	Danh sách đơn đặt hàng	ready	order.read	fulfillment.read	controller reconciler accounting store_manager cashier cs_lead cs stock_keeper stock_staff director
+don-hang/quan-ly-don-hang/danh-sach-don-dat-hang	don-hang/quan-ly-don-hang	3	Danh sách đơn đặt hàng	ready	order.read	fulfillment.read order.requests.read	controller reconciler accounting store_manager cashier cs_lead cs stock_keeper stock_staff director
 don-hang/quan-ly-don-hang/them-don-hang	don-hang/quan-ly-don-hang	3	Thêm đơn hàng	ready	order.create		controller reconciler store_manager cashier cs_lead cs stock_keeper stock_staff director
 don-hang/quan-ly-don-hang/luu-don-nhap	don-hang/quan-ly-don-hang	3	Lưu đơn nháp	locked			controller cs_lead
 don-hang/quan-ly-don-hang/cho-phep-sua-gia-san-pham-khi-tao-don-hang	don-hang/quan-ly-don-hang	3	Cho phép sửa giá sản phẩm khi tạo đơn hàng	ready	order.price		
 don-hang/quan-ly-don-hang/cho-phep-sua-gia-san-pham-dich-vu-khi-tao-don-hang	don-hang/quan-ly-don-hang	3	Cho phép sửa giá sản phẩm dịch vụ khi tạo đơn hàng	locked			
-don-hang/quan-ly-don-hang/sua-don-hang	don-hang/quan-ly-don-hang	3	Sửa đơn hàng	ready	order.update		data_entry controller reconciler store_manager cashier cs_lead cs stock_keeper stock_staff director
+don-hang/quan-ly-don-hang/sua-don-hang	don-hang/quan-ly-don-hang	3	Sửa đơn hàng	ready	order.update	order.requests.manage fulfillment.callbacks.work cash.payments.record	data_entry controller reconciler store_manager cashier cs_lead cs stock_keeper stock_staff director
 don-hang/quan-ly-don-hang/sua-ghi-chu-don-hang	don-hang/quan-ly-don-hang	3	Sửa ghi chú đơn hàng	ready	order.note		controller cs_lead cs
 don-hang/quan-ly-don-hang/xac-nhan-don-hang	don-hang/quan-ly-don-hang	3	Xác nhận đơn hàng	ready	order.confirm		controller cs_lead cs
 don-hang/quan-ly-don-hang/xac-nhan-nhat-hang-va-dong-goi	don-hang/quan-ly-don-hang	3	Xác nhận nhặt hàng và Đóng gói	ready	fulfillment.pack		controller cs_lead cs director
@@ -316,7 +316,7 @@ khuyen-mai		1	Khuyến mại
 khuyen-mai/cai-dat-khuyen-mai	khuyen-mai	2	Cài đặt khuyến mại				
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-chiet-khau	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt chiết khấu	locked			controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-tich-diem	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt tích điểm	locked			controller cs_lead
-khuyen-mai/cai-dat-khuyen-mai/cai-dat-coupon-ma-giam-gia	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt Coupon (Mã giảm giá)	ready	promotion.manage	promotion.read	controller cs_lead
+khuyen-mai/cai-dat-khuyen-mai/cai-dat-coupon-ma-giam-gia	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt Coupon (Mã giảm giá)	ready	promotion.manage	promotion.read promotion.flash.read promotion.flash.manage promotion.birthday.manage	controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-qua-tang	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt quà tặng	locked			controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-hoa-hong-ban-hang	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt hoa hồng bán hàng	locked			controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-khuyen-mai-theo-bang-gia	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt khuyến mại theo bảng giá	locked			controller cs_lead

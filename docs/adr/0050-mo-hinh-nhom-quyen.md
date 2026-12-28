@@ -75,13 +75,22 @@ Không nhóm nào nhận được các khóa này cho tới khi có dòng riêng
 | Khóa | Lý do |
 |---|---|
 | `platform.*`, `audit.read`, `identity.service_keys.manage` | Vận hành hệ thống, nhật ký, khóa của website |
-| `reporting.launch.*`, `catalog.launch.publish`, `channel.golive`, `conversation.t2.read`, `inventory.stocktake.opening`, `inventory.legacy_return.create`, `fulfillment.unmatched.read` | Việc của đợt chuyển sang CRM |
+| `reporting.launch.*`, `channel.golive`, `conversation.t2.read`, `inventory.stocktake.opening`, `inventory.legacy_return.create`, `fulfillment.unmatched.read` | Việc của đợt chuyển sang CRM |
 | `fulfillment.auto_dispatch.*`, `order.web_intake.manage`, `order.fallback.import` | Công tắc ảnh hưởng cả shop |
-| `content.*`, `promotion.birthday.manage`, `promotion.flash.*` | Màn chưa mở |
 | `catalog.import`, `customer.import` | Nhập hàng loạt từ tệp (điều phối chốt cho `catalog.import`) |
 | `order.duplicates.resolve`, `fulfillment.manual_status`, `inventory.suppliers.manage`, `live.operate`, `report.export`, `report.exports.manage`, `customer.export` | Dòng tương ứng của bảng tích đang khóa |
-| `customer.merge`, `customer.tags.manage`, `customer.feedback.*`, `order.discount.approve`, `order.requests.*`, `fulfillment.correct`, `fulfillment.callbacks.work`, `inventory.aged.read` | Không dòng nào nói tới việc này |
-| `cash.statements.*`, `cash.adjust`, `cash.payments.record`, `cash.refunds.waive` | Tiền; chưa có dòng |
+| `customer.merge`, `customer.tags.manage`, `customer.feedback.*`, `order.discount.approve`, `fulfillment.correct`, `inventory.aged.read` | Không dòng nào nói tới việc này |
+| `cash.statements.*`, `cash.adjust`, `cash.refunds.waive` | Tiền; chưa có dòng |
+
+**28/12/2026, mở thêm màn (PR 14 Đơn hàng):** các khóa sau đi kèm dòng đang có, không thêm ô. Người và nhóm đang có khóa chính
+nhận thêm bằng migration 0867.
+
+| Dòng | Khóa kèm thêm |
+|---|---|
+| Danh sách đơn đặt hàng | `order.requests.read` |
+| Sửa đơn hàng | `order.requests.manage`, `fulfillment.callbacks.work`, `cash.payments.record` |
+| Sửa sản phẩm | `catalog.launch.publish` |
+| Cài đặt Coupon | `promotion.flash.read`, `promotion.flash.manage`, `promotion.birthday.manage` |
 
 ## Bảng tích và quyền riêng (PQ-4)
 
