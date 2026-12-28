@@ -93,5 +93,5 @@ func edgeAllowed(in Input, e edge) bool {
 	if len(e.sources) > 0 && !slices.Contains(e.sources, in.Source) {
 		return false
 	}
-	return !(in.Partial || in.Returned) || !slices.Contains(e.effects, EffDeliveryReversed)
+	return (!in.Partial && !in.Returned) || !slices.Contains(e.effects, EffDeliveryReversed)
 }
