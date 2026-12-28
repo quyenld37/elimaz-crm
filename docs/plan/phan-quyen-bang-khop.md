@@ -20,7 +20,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Danh sách sản phẩm | Tách quyền | `catalog.read` |  |
 | Xuất dữ liệu danh sách sản phẩm | Khóa | `report.export` | Nút Xuất dữ liệu đang khóa |
 | Thêm sản phẩm | Tách quyền | `catalog.manage` |  |
-| Sửa sản phẩm | Tách quyền | `catalog.manage` |  |
+| Sửa sản phẩm | Tách quyền | `catalog.manage` | Kèm catalog.launch.publish (hiện, ẩn trên website) |
 | Xóa sản phẩm | Tách quyền | `catalog.manage` |  |
 | Xóa ảnh sản phẩm | Tách quyền | `catalog.manage` |  |
 | Upload ảnh sản phẩm | Tách quyền | `catalog.manage`, `files.upload` |  |
@@ -196,12 +196,12 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Chức năng | Loại | Quyền CRM đang có | Ghi chú |
 |---|---|---|---|
 | **Quản lý đơn hàng** | | | |
-| Danh sách đơn đặt hàng | Tách quyền | `order.read` | Gồm mở chi tiết đơn; kèm fulfillment.read để xem vận đơn trong đơn |
+| Danh sách đơn đặt hàng | Tách quyền | `order.read` | Gồm mở chi tiết đơn; kèm fulfillment.read để xem vận đơn trong đơn, order.requests.read để xem yêu cầu của khách |
 | Thêm đơn hàng | Tách quyền | `order.create` |  |
 | Lưu đơn nháp | Khóa |  | CRM không có trạng thái Nháp (chủ shop 24/12) |
 | Cho phép sửa giá sản phẩm khi tạo đơn hàng | Chờ máy chủ |  | don-hang.md việc 9 |
 | Cho phép sửa giá sản phẩm dịch vụ khi tạo đơn hàng | Khóa |  | CRM không có sản phẩm dịch vụ |
-| Sửa đơn hàng | Tách quyền | `order.update` |  |
+| Sửa đơn hàng | Tách quyền | `order.update` | Kèm xử lý yêu cầu về đơn, gọi lại khách, ghi tiền cọc và chuyển khoản |
 | Sửa ghi chú đơn hàng | Tách quyền | `order.update` |  |
 | Xác nhận đơn hàng | Tách quyền | `order.confirm` | Đang chung với đặt lý do chờ |
 | Xác nhận nhặt hàng và Đóng gói | Có sẵn quyền | `fulfillment.pack` |  |
@@ -350,7 +350,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | **Cài đặt khuyến mại** | | | |
 | Cài đặt chiết khấu | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
 | Cài đặt tích điểm | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
-| Cài đặt Coupon (Mã giảm giá) | Có sẵn quyền | `promotion.manage` | Kèm promotion.read để xem |
+| Cài đặt Coupon (Mã giảm giá) | Có sẵn quyền | `promotion.manage` | Kèm promotion.read để xem, flash sale, quà sinh nhật |
 | Cài đặt quà tặng | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
 | Cài đặt hoa hồng bán hàng | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
 | Cài đặt khuyến mại theo bảng giá | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |

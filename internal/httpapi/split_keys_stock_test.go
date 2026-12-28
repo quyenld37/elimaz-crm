@@ -159,7 +159,7 @@ func TestCreateProductAllowed(t *testing.T) {
 }
 
 // Người chỉ có catalog.create tạo được mẫu Mới (draft hay bỏ trống trạng thái); trạng thái khác → 403, không mẫu nào được
-// tạo; thêm catalog.status thì tạo được mẫu đang bán.
+// tạo; thêm catalog.status thì tạo được mẫu hết hàng (mẫu đang bán còn đòi đủ điều kiện lên kệ, SP-6).
 func TestCreateProduct_StatusNeedsKey(t *testing.T) {
 	t.Parallel()
 	e := newCatalogAPIEnv(t)
@@ -175,7 +175,7 @@ func TestCreateProduct_StatusNeedsKey(t *testing.T) {
 		{creator, `,"status":"active"`, ""},
 		{creator, `,"status":"out_of_stock"`, ""},
 		{creator, `,"status":"discontinued"`, ""},
-		{full, `,"status":"active"`, "active"},
+		{full, `,"status":"out_of_stock"`, "out_of_stock"},
 	} {
 		rec := e.do(http.MethodPost, "/api/v1/catalog/products", c.who, fmt.Sprintf("cs-%d", i),
 			fmt.Sprintf(`{"code":"TT%d","name":"Áo","variants":[]%s}`, i, c.fields))
@@ -211,12 +211,12 @@ func TestUpdateProduct_StatusOnly(t *testing.T) {
 		want              int
 	}{
 		{"chỉ trạng thái, đổi tên", status, `"name":"Đầm mới"`, http.StatusForbidden},
-		{"chỉ trạng thái, đổi cả hai", status, `"name":"Đầm mới","status":"active"`, http.StatusForbidden},
+		{"chỉ trạng thái, đổi cả hai", status, `"name":"Đầm mới","status":"out_of_stock"`, http.StatusForbidden},
 		{"chỉ trạng thái, bỏ bài viết", status, `"article":[]`, http.StatusForbidden},
-		{"chỉ sửa, đổi trạng thái", update, `"status":"active"`, http.StatusForbidden},
+		{"chỉ sửa, đổi trạng thái", update, `"status":"out_of_stock"`, http.StatusForbidden},
 		{"chỉ khóa kèm", neither, `"status":"draft"`, http.StatusForbidden},
-		{"chỉ trạng thái, gửi lại tên cũ", status, `"name":"Đầm lụa xòe","status":"active"`, http.StatusOK},
-		{"chỉ sửa, gửi lại trạng thái cũ", update, `"name":"Đầm mới","status":"active"`, http.StatusOK},
+		{"chỉ trạng thái, gửi lại tên cũ", status, `"name":"Đầm lụa xòe","status":"out_of_stock"`, http.StatusOK},
+		{"chỉ sửa, gửi lại trạng thái cũ", update, `"name":"Đầm mới","status":"out_of_stock"`, http.StatusOK},
 	} {
 		rec := e.do(http.MethodPatch, path, c.who, fmt.Sprintf("up-%d", i), fmt.Sprintf(`{"version":%d,%s}`, version, c.fields))
 		if c.want == http.StatusForbidden {
@@ -224,7 +224,7 @@ func TestUpdateProduct_StatusOnly(t *testing.T) {
 			continue
 		}
 		got := mustOK(t, c.name, rec, c.want)
-		if version++; got["version"] != float64(version) || got["status"] != "active" {
+		if version++; got["version"] != float64(version) || got["status"] != "out_of_stock" {
 			t.Errorf("%s: %v", c.name, got)
 		}
 	}

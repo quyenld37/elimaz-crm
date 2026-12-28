@@ -4,7 +4,7 @@
 //     bước đó mất kết nối tới khi gửi {} ; thêm "sau": true thì máy chủ làm xong rồi mới mất kết nối.
 //   POST /api/v1/gia/san-pham/nguoi-khac {"code": "EA27.001"}  người khác vừa sửa (lần lưu sau báo 409).
 //   GET  /api/v1/gia/san-pham/nhat-ky  các lệnh ghi đã nhận kèm Idempotency-Key.
-import type { Product as ApiProduct, ProductStatus, Variant as ApiVariant } from "../src/api/index.ts";
+import type { ArticleBlock, Product as ApiProduct, ProductStatus, Variant as ApiVariant } from "../src/api/index.ts";
 import { CATEGORIES, writeCategory } from "./fakeDanhMuc.ts";
 import { listAttributesFake, touchAttribute, writeAttribute } from "./fakeThuocTinh.ts";
 import { PHIEU, docOut, ghiPhieu, suaXoaPhieu, thieuHang } from "./fakeKho.ts";
@@ -92,8 +92,8 @@ function productOf(p: Product): ApiProduct {
     id: p.id,
     code: p.code,
     name: p.name,
-    description: "",
-    article: [],
+    description: p.description ?? "",
+    article: p.article ?? [],
     articleHtml: "",
     status: p.status,
     version: p.version ?? 1,
@@ -156,6 +156,23 @@ function touchPhoto(p: Product) {
   p.photo = p.images?.[0]?.url ?? "";
 }
 
+const isBlocks = (v: unknown): v is ArticleBlock[] => Array.isArray(v);
+
+/** Điều kiện lên kệ như product_readiness_v; đủ → []. */
+function notReady(p: Product): string[] {
+  const active = p.variants.filter((v) => v.status === "active");
+  return [
+    ...(active.length === 0 ? ["no_variant"] : []),
+    ...(active.some((v) => v.price <= 0) ? ["no_price"] : []),
+    ...(imagesOfProduct(p).length === 0 ? ["no_image"] : view.che === "anh-cho" ? ["image_processing"] : []),
+    ...(p.categoryId === "" ? ["no_category"] : []),
+  ];
+}
+const refuseShelf = (p: Product): FormReply => ({
+  status: 422,
+  body: { error: "not_ready_for_shelf", reasons: notReady(p), request_id: "qa-7f3a2c" },
+});
+
 /** Bước để giả lỗi mạng theo đường ghi. */
 function stepOf(method: string, path: string): string {
   if (path.startsWith("/catalog/categories")) return "danh-muc";
@@ -204,8 +221,11 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       version: 1,
       ...(isObj(b.measureCm) ? { measureCm: b.measureCm } : {}),
       images: [],
+      description: str(b.description),
+      article: isBlocks(b.article) ? b.article : [],
       variants: list(b.variants).map(newVariant),
     };
+    if (p.status === "active" && notReady(p).length > 0) return refuseShelf(p);
     PRODUCTS.unshift(p);
     return ok(productOf(p), 201);
   }
@@ -245,10 +265,13 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
       return ok(deletedItem(trash(p)));
     }
     if (rest === "" && method === "PATCH") {
+      if (p.status === "draft" && b.status === "active" && notReady(p).length > 0) return refuseShelf(p);
       const bad = bump(p, b.version);
       if (bad !== undefined) return bad;
       if (typeof b.name === "string") p.name = b.name;
       p.status = statusOf(b.status) ?? p.status;
+      if (typeof b.description === "string") p.description = b.description;
+      if (isBlocks(b.article)) p.article = b.article;
       if (isObj(b.measureCm)) p.measureCm = b.measureCm;
       if (b.measureCm === null) delete p.measureCm;
       return ok(productOf(p));

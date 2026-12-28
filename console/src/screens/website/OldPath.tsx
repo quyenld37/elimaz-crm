@@ -2,7 +2,7 @@
 import { Navigate } from "react-router";
 import { LoadingLines } from "../../shared/khung";
 import type { WebsiteBlock } from "./blocks";
-import { useWebsites } from "./useWebsites";
+import { useWebsites } from "../../shared/websites";
 
 export function OldPath({ block }: { block: WebsiteBlock }) {
   const sites = useWebsites();

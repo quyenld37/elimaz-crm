@@ -138,7 +138,7 @@ export function FormInfo({
           </SelectContent>
         </Select>
       </Field>
-      <Field className="gap-1.5">
+      <Field className="gap-1.5" data-block="category">
         <FieldLabel>Danh mục</FieldLabel>
         <div className="flex gap-2">
           <Select
