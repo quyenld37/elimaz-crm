@@ -245,7 +245,7 @@ func (im *websiteImporter) banners(ctx context.Context, tx pgx.Tx, x *wxBannerLi
 		return fmt.Errorf("lưu banner: %w", err)
 	}
 	c.Added += added
-	return im.audit(ctx, tx, "content.banners.save", "content.home_banners", im.Tenant.String(),
+	return im.auditSite(ctx, tx, site.ID, "content.banners.save", "content.home_banners",
 		ch.Before.AuditFields(), ch.After.AuditFields())
 }
 
@@ -407,7 +407,7 @@ func (im *websiteImporter) looks(ctx context.Context, tx pgx.Tx, x *wxLookList, 
 		return fmt.Errorf("lưu bộ phối: %w", err)
 	}
 	c.Added += added
-	return im.audit(ctx, tx, "content.look.save", "content.looks", im.Tenant.String(), ch.Before.AuditFields(), ch.After.AuditFields())
+	return im.auditSite(ctx, tx, site.ID, "content.look.save", "content.looks", ch.Before.AuditFields(), ch.After.AuditFields())
 }
 
 // lookCandidates đổi các bộ website chưa có trong CRM (have) theo thứ tự position sang content.Look (chưa có ảnh);

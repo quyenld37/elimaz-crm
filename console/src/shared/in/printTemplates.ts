@@ -204,12 +204,21 @@ export function printHead(kind: PrintKind, extra = ""): string {
   return `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${kind.text}</title><style>${BASE}${page}${small ? "" : ".to{padding:7mm}"}${kind.css}${extra}</style>`;
 }
 
+/**
+ * Đơn shop tự giao dùng chung mẫu SPX, kể cả mẫu shop đã sửa: đổi tên hãng, và in số tiền thu vì người của shop không có
+ * ứng dụng tài xế để xem.
+ */
+const bodyOf = (kind: PrintKind, v: Values) =>
+  (v.tuGiao ?? "") === ""
+    ? kind.body
+    : kind.body.replaceAll("SPX Express", "Shop tự giao").replaceAll("XEM TRÊN ỨNG DỤNG TÀI XẾ", "{{tienThu}}");
+
 /** Tài liệu HTML đầy đủ của các phiếu, để vẽ trong khung riêng (không dính kiểu chữ của màn). */
 export function printDoc(kind: PrintKind, items: readonly Values[]): string {
   const all = items.flatMap((v) => Array.from({ length: kind.copies ?? 1 }, () => v));
   const sheets: string[] = [];
   for (let i = 0; i < all.length; i += kind.perSheet) {
-    const inner = all.slice(i, i + kind.perSheet).map((v) => fill(kind.body, v));
+    const inner = all.slice(i, i + kind.perSheet).map((v) => fill(bodyOf(kind, v), v));
     sheets.push(`<div class="to" style="width:${String(kind.width)}mm">${inner.join("")}</div>`);
   }
   return `<!doctype html><html lang="vi"><head>${printHead(kind)}</head><body>${sheets.join("")}</body></html>`;
