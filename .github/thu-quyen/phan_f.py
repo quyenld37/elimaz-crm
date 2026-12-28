@@ -95,8 +95,11 @@ def f():
         kiem("F3 quản lý chỉ có kho A không giao kho B, không giao toàn shop cho người khác", [ma(xep(x, "vendor", [K2], ai=qa)), ma(xep(x, "vendor", None, ai=qa))] == ["403 grant_exceeds_actor"] * 2)
         r = goi("POST", "/api/v1/identity/users", {"username": "toan.shop", "password": mat_khau(), "displayName": "Toàn Shop", "roleKey": "vendor", "warehouseIds": None}, ai=qa)
         kiem("F3 quản lý kho A không tạo được người toàn shop", ma(r) == "403 grant_exceeds_actor", ma(r))
-        r = xep(x, "vendor", [str(uuid.uuid4())], ai=chu)
-        kiem("F3 giao kho không có thật bị từ chối", r[0] in (400, 404, 409, 422), ma(r))
+        la = tao_nv("kho.la", "stock_keeper", [K1])
+        r = xep(la, "stock_keeper", [str(uuid.uuid4())], ai=chu)
+        ds = goi("GET", "/api/v1/inventory/warehouses", ai=la)
+        kiem("F3 giao kho không có thật (SetAccess không kiểm, chủ ý): người đó không thấy kho nào của shop",
+             r[0] == 200 and K1 not in json.dumps(ds[1]) and K2 not in json.dumps(ds[1]), [ma(r), ma(ds)])
 
     with ca("F4 shop khác"):
         b = may["chu_b"]

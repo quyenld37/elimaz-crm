@@ -147,3 +147,22 @@ def a():
         kiem("A7 nhật ký có ghi các việc tài khoản", len(n) > 3, dict(n))
         t = trong_shop("SELECT coalesce(string_agg(coalesce(before::text,'') || coalesce(after::text,''), ''), '') FROM identity.audit_logs")
         kiem("A7 nhật ký không chứa mật khẩu, cookie", not any(v in t for v in bi_mat))
+
+
+def cho15():
+    """Khóa tạm 15 phút, chờ thật bằng đồng hồ, không tua giờ."""
+    k = tao_nv("cho.that", "cs", hien="Chờ Thật")
+    with trinh_duyet() as b, ca("A8 chờ thật 15 phút"):
+        dau = time.time()
+        for _ in range(5):
+            vao(k["ten"], "Sai-mat-khau-123", dia_chi="192.0.2.80")
+        khoa = time.time()
+        kiem("A8 vừa sai 5 lần: nhập đúng từ máy lạ bị từ chối", vao(k["ten"], k["pw"], dia_chi="192.0.2.81")[0][0] == 401)
+        time.sleep(max(0, dau + 14 * 60 - time.time()))
+        kiem("A8 phút thứ 14 vẫn bị từ chối", vao(k["ten"], k["pw"], dia_chi="192.0.2.82")[0][0] == 401)
+        time.sleep(max(0, khoa + 15 * 60 + 10 - time.time()))
+        m = Man(b, 375, dia_chi="192.0.2.83")
+        m.mo("/dang-nhap").dang_nhap(k["ten"], k["pw"])
+        m.p.wait_for_url(lambda u: "/dang-nhap" not in u)
+        kiem("A8 quá 15 phút: đăng nhập trên màn vào được", "/dang-nhap" not in m.p.url, m.p.url)
+        m.dong()

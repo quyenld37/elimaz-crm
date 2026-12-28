@@ -8,6 +8,8 @@ RA = TAM / "ra"
 RA.mkdir(exist_ok=True)
 ENV = TAM / "thu.env"
 WEB = "https://localhost:8443"
+NHAN = os.environ.get("NHAN_TRINH_DUYET") or "chromium"  # webkit: nhân của Safari
+IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
 RUNBOOK = (GOC / "docs/RUNBOOK.md").read_text()
 DC = ["docker", "compose", "-f", str(GOC / "docker/compose.prod.yml"), "-f", str(GOC / ".github/thu-quyen/compose.yml"),
       "--env-file", str(ENV), "--profile", "migrate"]
@@ -148,6 +150,8 @@ def dung_len(don=40, shop_b=False):
     for v in (chu, app, fs):
         sql = sql.replace("<mới>", v, 1)
     psql(sql, "postgres")
+    # Đĩa runner có lúc ghi chậm hơn hạn 300 ms của đăng nhập (máy chủ thật 1-6 ms): không chờ đĩa ở mỗi lần ghi.
+    psql("ALTER DATABASE crm SET synchronous_commit = off", "postgres")
     chay(DC + ["run", "--rm", "-T", "crm-migrate"])
     noi_ra(chay(DC + ["run", "--rm", "-T", "crm-migrate", "seed-staging", "--tenant-name", "Shop thử", "--products", "12",
                       "--variants-per-product", "3", "--customers", str(max(don, 45)), "--orders", str(don), "--seed", "7"]).stdout)
@@ -316,7 +320,7 @@ def duong_that(rt, ids=None, day_du=False):
 def trinh_duyet():
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = getattr(p, NHAN).launch()
         try:
             yield b
         finally:
@@ -329,6 +333,7 @@ class Man:
     def __init__(self, b, rong=1512, nv=None, dia_chi=None, bang_cookie=True):
         self.ctx = b.new_context(viewport={"width": rong, "height": 900 if rong > 600 else 812}, ignore_https_errors=True, locale="vi-VN",
                                  timezone_id="Asia/Ho_Chi_Minh", has_touch=rong < 600, is_mobile=rong < 600,
+                                 **({"user_agent": IPHONE, "device_scale_factor": 3} if NHAN == "webkit" and rong < 600 else {}),
                                  extra_http_headers={"X-Thu-Ip": dia_chi or (nv or {}).get("ip", f"192.0.2.{secrets.randbelow(250) + 1}")})
         if nv and bang_cookie:
             self.ctx.add_cookies([{"name": "__Host-crm_session", "value": nv["phien"], "url": WEB + "/", "secure": True, "httpOnly": True}])

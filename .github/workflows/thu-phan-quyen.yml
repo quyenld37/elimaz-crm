@@ -38,13 +38,18 @@ jobs:
           retention-days: 1
   thu:
     needs: dung
-    name: ${{ matrix.phan }}
+    name: ${{ matrix.phan }} ${{ matrix.nhan }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        phan: [a, b, c-api, c-dong, c-man-0, c-man-1, c-man-2, c-man-3, c-man-4, c-man-chu, d, e, f, g]
+        nhan: [chromium, webkit]
+        phan: [a, b, c-man-0, c-man-1, c-man-2, c-man-3, c-man-4, c-man-chu, d, e, f, g]
+        include:
+          - {nhan: chromium, phan: c-api}
+          - {nhan: chromium, phan: c-dong}
+          - {nhan: chromium, phan: cho15}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,16 +65,17 @@ jobs:
           tar xzf ban-dung/dist.tgz -C console
           python3 -m venv --system-site-packages "$RUNNER_TEMP/v"
           "$RUNNER_TEMP/v/bin/pip" install -q playwright==1.66.1
-          "$RUNNER_TEMP/v/bin/playwright" install --with-deps --only-shell chromium > /dev/null
+          "$RUNNER_TEMP/v/bin/playwright" install --with-deps --only-shell ${{ matrix.nhan }} > /dev/null
           wait $a
       - name: Thử
         env:
           PHAN: ${{ matrix.phan }}
+          NHAN_TRINH_DUYET: ${{ matrix.nhan }}
           PYTHONUNBUFFERED: "1"
         run: '"$RUNNER_TEMP/v/bin/python" .github/thu-quyen/thu.py "$PHAN"'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: ra-${{ matrix.phan }}
+          name: ra-${{ matrix.phan }}-${{ matrix.nhan }}
           path: ${{ runner.temp }}/ra
           retention-days: 7
