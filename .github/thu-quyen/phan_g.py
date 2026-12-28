@@ -1,0 +1,94 @@
+"""G. Đổi quyền khi người kia đang mở màn."""
+from chung import *
+
+
+def g():
+    chu = may["chu"]
+    don = dong("SELECT id, code FROM ord.orders WHERE status = 'confirmed' ORDER BY id DESC LIMIT 1")[0]
+    with trinh_duyet() as b:
+        for rong in (1512, 375):
+            def trang(m):
+                return len((m.p.locator("main").inner_text() if m.p.locator("main").count() else m.chu()).strip()) < 5
+
+            with ca(f"G1 [{rong}] gỡ quyền"):
+                x = tao_nv(f"g.mot.{rong}", "controller", hien="Đang Mở Màn")
+                m = Man(b, rong, x)
+                m.mo("/don", 1000)
+                kiem(f"G1 [{rong}] đối chứng: đang xem danh sách đơn", don[1] in m.chu())
+                m.p.evaluate("window.__con = 1")
+                r = rieng(x, [HANG_CUA["catalog.read"]])
+                kiem(f"G1 [{rong}] gỡ quyền: lần gọi API kế tiếp 403 ngay", r[0] == 200 and goi("GET", "/api/v1/orders", ai=x)[0] == 403, ma(r))
+                m.api.clear()
+                if rong > 600:
+                    m.p.get_by_role("navigation", name="Menu").get_by_role("link", name="Trả hàng").first.click()
+                else:
+                    m.p.locator(f"a:has-text('{don[1]}')").first.click()
+                m.yen(2500)
+                t = m.chu()
+                m.anh("G1-sau-khi-go-quyen")
+                bi = [a for a in m.api if a[0] == 403]
+                kiem(f"G1 [{rong}] bấm tiếp trên màn đang mở: không trắng, không lỗi JavaScript, có câu báo", not trang(m) and not m.loi and ("quyền" in t), m.loi or [z for z in t.splitlines() if "quyền" in z][:4])
+                kiem(f"G1 [{rong}] menu tự rút theo quyền mới, không cần tải lại trang", m.p.evaluate("window.__con") == 1 and
+                     (m.p.locator("nav[aria-label='Mục chính']").get_by_text("Đơn hàng").count() == 0 if rong < 600 else m.p.get_by_role("navigation", name="Menu").get_by_role("link", name="Đơn hàng").count() == 0), f"{len(bi)} API 403")
+                m.mo("/don", 800)
+                m.anh("G1-tai-lai")
+                kiem(f"G1 [{rong}] tải lại: báo không có quyền", KHONG_QUYEN in m.chu())
+                rieng(x, [HANG_CUA["catalog.read"], HANG_CUA["order.read"]])
+                m.mo("/don", 1000)
+                kiem(f"G1 [{rong}] cấp lại quyền: vào được ngay, không phải đăng nhập lại", don[1] in m.chu())
+                m.dong()
+
+            with ca(f"G2 [{rong}] gỡ quyền lúc đang gõ dở form"):
+                x = tao_nv(f"g.hai.{rong}", "controller", hien="Đang Gõ Đơn")
+                m = Man(b, rong, x)
+                m.mo("/don/moi", 1200)
+                m.p.locator("#khach-sdt").fill("0999811223")
+                m.p.wait_for_timeout(600)
+                tich("controller", HANG_CUA["order.create"], False)
+                m.p.get_by_role("button", name="Lưu", exact=True).last.click()
+                m.yen(1800)
+                m.anh("G2-dang-go-don")
+                kiem(f"G2 [{rong}] đang gõ đơn thì nhóm mất quyền lên đơn: màn không trắng, không lỗi JavaScript", not trang(m) and not m.loi, m.loi or m.chu()[-250:])
+                r = goi("POST", "/api/v1/orders", {}, ai=x)
+                kiem(f"G2 [{rong}] máy chủ từ chối lên đơn ngay", ma(r) == "403 forbidden", ma(r))
+                tich("controller", HANG_CUA["order.create"], True)
+                m.dong()
+
+            with ca(f"G3 [{rong}] khóa, đặt lại mật khẩu lúc đang mở màn"):
+                x = tao_nv(f"g.ba.{rong}", "controller", hien="Bị Khóa Giữa Chừng")
+                m = Man(b, rong, x)
+                m.mo("/don", 1000)
+                moi = mat_khau()
+                goi("PUT", f"/api/v1/identity/staff/{x['id']}/password", {"password": moi}, ai=chu)
+                if rong > 600:
+                    m.p.get_by_role("navigation", name="Menu").get_by_role("link", name="Trả hàng").first.click()
+                else:
+                    m.p.locator(f"a:has-text('{don[1]}')").first.click()
+                m.yen(2000)
+                m.anh("G3-hoi-dang-nhap-lai")
+                kiem(f"G3 [{rong}] bị đặt lại mật khẩu: bấm tiếp thì hiện ô đăng nhập lại, không trắng", m.p.locator("#dn-ten").count() == 1 and not m.loi, m.p.url)
+                m.dang_nhap(x["ten"], moi)
+                m.yen(2500)
+                m.anh("G3-lam-tiep")
+                kiem(f"G3 [{rong}] đăng nhập lại tại chỗ rồi làm tiếp được", m.p.locator("#dn-ten").count() == 0 and not trang(m) and not m.loi, m.p.url)
+                m.dong()
+
+            with ca(f"G4 [{rong}] đổi nhóm, đổi kho, đổi giới hạn"):
+                x = tao_nv(f"g.bon.{rong}", "controller", hien="Đổi Nhóm Giữa Chừng")
+                m = Man(b, rong, x)
+                m.mo("/kho/phieu", 1000)
+                kiem(f"G4 [{rong}] đối chứng: đang ở màn kho", KHONG_QUYEN not in m.chu())
+                r = xep(x, "vendor")
+                m.p.reload()
+                m.yen(1000)
+                kiem(f"G4 [{rong}] đổi sang nhóm Nhà cung cấp: màn kho báo không có quyền, không trắng", r[0] == 200 and KHONG_QUYEN in m.chu() and not trang(m))
+                m.anh("G4-doi-nhom")
+                xep(x, "controller")
+                m.mo("/don", 1000)
+                co = don[1] in m.chu()
+                gioi_han(ownOrders=True)
+                m.mo("/don", 1000)
+                kiem(f"G4 [{rong}] bật 'chỉ đơn mình tạo': danh sách đang có đơn thành rỗng, có câu báo rỗng", co and don[1] not in m.chu() and not trang(m) and not m.loi, m.chu()[-150:])
+                m.anh("G4-gioi-han")
+                gioi_han()
+                m.dong()

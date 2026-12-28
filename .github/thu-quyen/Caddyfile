@@ -1,0 +1,25 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+}
+https://localhost:8443 {
+	tls internal
+	header {
+		Content-Security-Policy "default-src 'self'; connect-src 'self'; img-src 'self' data: https://files.invalid; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+	@api path /api/* /health/*
+	handle @api {
+		reverse_proxy crm-api:4190 {
+			flush_interval -1
+			header_up Cf-Connecting-Ip {http.request.header.X-Thu-Ip}
+		}
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

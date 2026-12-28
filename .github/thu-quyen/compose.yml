@@ -1,0 +1,20 @@
+# Lớp phủ lên docker/compose.prod.yml để thử Phân quyền trên runner (nhánh ci/thu-phan-quyen-2812, không gộp).
+# Khác máy chủ: Caddy chứng chỉ tự ký thay Cloudflare; kho tệp dùng khóa dev có sẵn trong repo.
+services:
+  crm-worker:
+    extra_hosts: ["api.telegram.org:127.0.0.1"]
+  seaweedfs:
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://127.0.0.1:8333/"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    volumes:
+      - ./seaweedfs/bootstrap.sh:/opt/bootstrap.sh:ro
+  cong:
+    image: caddy:2@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    networks: [edge]
+    ports: ["127.0.0.1:8443:8443"]
+    volumes:
+      - ../.github/thu-quyen/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../console/dist:/srv:ro

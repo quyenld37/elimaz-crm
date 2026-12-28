@@ -1,0 +1,75 @@
+# Thử toàn bộ kịch bản Phân quyền bằng dữ liệu giả, chỉ trên runner; không vào máy chủ, không deploy. Nhánh này không gộp
+# vào main.
+name: thu-phan-quyen
+on:
+  push:
+    branches: [ci/thu-phan-quyen-2812]
+permissions:
+  contents: read
+concurrency:
+  group: thu-phan-quyen
+  cancel-in-progress: true
+jobs:
+  dung:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "26"
+      - name: Dựng image và màn hình
+        run: |
+          set -eu
+          docker build -q -t crm:thu . & a=$!
+          docker build -q --build-context backup=scripts/backup -t crm-postgres:thu docker/postgres & b=$!
+          (cd console && npm ci --no-audit --no-fund && npm run build) & c=$!
+          wait $a; wait $b; wait $c
+          mkdir ra
+          docker save crm:thu crm-postgres:thu | gzip -1 > ra/image.tgz
+          tar czf ra/dist.tgz -C console dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ban-dung
+          path: ra
+          compression-level: 0
+          retention-days: 1
+  thu:
+    needs: dung
+    name: ${{ matrix.phan }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        phan: [a, b, c-api, c-dong, c-man-0, c-man-1, c-man-2, c-man-3, c-man-4, c-man-chu, d, e, f, g]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ban-dung
+          path: ban-dung
+      - name: Nạp image, trình duyệt
+        run: |
+          set -eu
+          docker load -i ban-dung/image.tgz & a=$!
+          tar xzf ban-dung/dist.tgz -C console
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/v"
+          "$RUNNER_TEMP/v/bin/pip" install -q playwright==1.66.1
+          "$RUNNER_TEMP/v/bin/playwright" install --with-deps --only-shell chromium > /dev/null
+          wait $a
+      - name: Thử
+        env:
+          PHAN: ${{ matrix.phan }}
+          PYTHONUNBUFFERED: "1"
+        run: '"$RUNNER_TEMP/v/bin/python" .github/thu-quyen/thu.py "$PHAN"'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ra-${{ matrix.phan }}
+          path: ${{ runner.temp }}/ra
+          retention-days: 7
