@@ -3982,6 +3982,10 @@ func (s *AffiliateDetail) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *AffiliateDetail) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("websiteDomain")
+		e.Str(s.WebsiteDomain)
+	}
+	{
 		e.FieldStart("affiliate")
 		s.Affiliate.Encode(e)
 	}
@@ -4007,12 +4011,13 @@ func (s *AffiliateDetail) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAffiliateDetail = [5]string{
-	0: "affiliate",
-	1: "balances",
-	2: "held",
-	3: "profile",
-	4: "links",
+var jsonFieldsNameOfAffiliateDetail = [6]string{
+	0: "websiteDomain",
+	1: "affiliate",
+	2: "balances",
+	3: "held",
+	4: "profile",
+	5: "links",
 }
 
 // Decode decodes AffiliateDetail from json.
@@ -4024,8 +4029,20 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "affiliate":
+		case "websiteDomain":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.WebsiteDomain = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"websiteDomain\"")
+			}
+		case "affiliate":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				if err := s.Affiliate.Decode(d); err != nil {
 					return err
@@ -4035,7 +4052,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"affiliate\"")
 			}
 		case "balances":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				if err := s.Balances.Decode(d); err != nil {
 					return err
@@ -4045,7 +4062,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"balances\"")
 			}
 		case "held":
-			requiredBitSet[0] |= 1 << 2
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Held.Decode(d); err != nil {
 					return err
@@ -4055,7 +4072,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"held\"")
 			}
 		case "profile":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Profile.Decode(d); err != nil {
 					return err
@@ -4065,7 +4082,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"profile\"")
 			}
 		case "links":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				s.Links = make([]WebAffiliateLink, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -4092,7 +4109,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00011111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

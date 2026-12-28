@@ -9976,6 +9976,10 @@ export type AffiliateHeld = {
 };
 
 export type AffiliateDetail = {
+    /**
+     * Tên miền website mặc định của shop, để dựng link giới thiệu (?ref=<mã>)
+     */
+    websiteDomain: string;
     affiliate: Affiliate;
     balances: AffiliateBalances;
     held: AffiliateHeld;

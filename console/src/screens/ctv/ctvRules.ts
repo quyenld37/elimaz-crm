@@ -266,10 +266,9 @@ export function ledgerText(e: LedgerEntry): string {
 export const ledgerAmount = (e: LedgerEntry) =>
   e.approved !== 0 ? { value: e.approved, bucket: "Được duyệt" } : { value: e.pending, bucket: "Chờ duyệt" };
 
-/** Địa chỉ website; link giới thiệu là trang web kèm ?ref=<mã> (spec 03-affiliate mục 3). */
-const WEB = "https://elimaz.com.vn";
-export function refLink(code: string, path = "/"): string {
-  const url = new URL(path, WEB);
+/** Link giới thiệu: trang của website shop (tên miền ở mục Website) kèm ?ref=<mã> (spec 03-affiliate mục 3). */
+export function refLink(domain: string, code: string, path = "/"): string {
+  const url = new URL(path, `https://${domain}`);
   url.searchParams.set("ref", code);
   return url.toString();
 }

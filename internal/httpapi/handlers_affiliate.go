@@ -14,6 +14,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/queue"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Module CTV, đường nhân viên (Task 282–301): CTV, hồ sơ nhận tiền, điều khoản, cài đặt, quy tắc. Lớp HTTP chỉ dịch
@@ -306,6 +307,11 @@ func (h *handler) GetAffiliate(ctx context.Context, params gen.GetAffiliateParam
 		for _, l := range links {
 			out.Links = append(out.Links, linkOut(l))
 		}
+		site, err := websites.Default(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // websites đã bọc
+		}
+		out.WebsiteDomain = site.Domain
 		return nil
 	}); err != nil {
 		return nil, fmt.Errorf("đọc CTV: %w", err)

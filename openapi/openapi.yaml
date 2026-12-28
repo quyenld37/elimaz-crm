@@ -30861,8 +30861,11 @@ components:
           $ref: "#/components/schemas/Money"
     AffiliateDetail:
       type: object
-      required: [affiliate, balances, held, profile, links]
+      required: [affiliate, balances, held, profile, links, websiteDomain]
       properties:
+        websiteDomain:
+          type: string
+          description: Tên miền website mặc định của shop, để dựng link giới thiệu (?ref=<mã>)
         affiliate:
           $ref: "#/components/schemas/Affiliate"
         balances:

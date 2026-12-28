@@ -162,7 +162,7 @@ function Steps({
 }
 
 function Links({ detail }: { detail: AffiliateDetail }) {
-  const { affiliate: a, links } = detail;
+  const { affiliate: a, links, websiteDomain } = detail;
   const code = a.code;
   const live = a.status === "active";
   return (
@@ -177,12 +177,12 @@ function Links({ detail }: { detail: AffiliateDetail }) {
             </p>
           )}
           <ul className="divide-y">
-            {live && <LinkLine title="Trang chủ" url={refLink(code)} copy />}
+            {live && <LinkLine title="Trang chủ" url={refLink(websiteDomain, code)} copy />}
             {links.map((l) => (
               <LinkLine
                 key={l.id}
                 title={l.label === "" ? l.landingPath : l.label}
-                url={refLink(code, l.landingPath)}
+                url={refLink(websiteDomain, code, l.landingPath)}
                 note={`${formatCount(l.clicks30d)} lượt bấm 30 ngày`}
                 copy={live}
               />
