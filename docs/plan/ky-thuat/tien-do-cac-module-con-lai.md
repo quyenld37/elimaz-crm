@@ -14,7 +14,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 28/12 |
 | Hộp chat | 8/8 | ✅ Đã pass, chủ shop chốt 27/12 | 5/5 (HC-1 đến HC-5) | ✅ Đã nối, nghiệm thu máy chủ dev 28/12 ở chế độ chỉ xem; chưa bật gửi thật |
-| CTV | 8/8 | ⬜ Chưa | 10/10 | ✅ Đã nối 28/12; nghiệm thu với máy chủ và database thật trên CI, dữ liệu giả, 100/100 bước. Chưa bật chương trình |
+| CTV | 8/8 | ⬜ Chưa | 10/10 | ✅ Đã nối 28/12; nghiệm thu với máy chủ và database thật trên CI, dữ liệu giả, 132/132 bước. Chưa bật chương trình |
 | Website | 0/8 | ⬜ Chưa | 0/4 | ⬜ Chưa |
 | **Cả chín** | **49/57** | | **50/55** | |
 
