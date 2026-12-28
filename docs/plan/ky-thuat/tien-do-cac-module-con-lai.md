@@ -33,12 +33,12 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 11 | SPX: giá, dịch vụ, mã chia | Opus | ✅ Đã pass | 28/12 | PR #221, reviewer ĐẠT, CI đầy đủ xanh ([lượt 52159109845](https://github.com/quyenld37/elimaz-crm/actions/runs/52159109845)); đã lên máy chủ. Đã gửi, xem mã chia trên phiếu, hủy với SPX bản thử |
 | Nối API đợt 2 | Phần còn lại, chạy thử trọn luồng | Opus | ✅ Đã pass | 27/12 | Pull request 189 đã gộp, CI xanh; **chủ shop chốt giao diện 27/12**. tsc, eslint sạch; vitest 1369 test đạt. **Chạy trọn luồng với máy chủ thật trên GitHub 27/12, 25/25 bước đạt** (dữ liệu và hãng giả, có iPhone, Android): gửi hãng, hãng hủy, gửi lại lần hai, giao xong, trả hàng, hoàn tiền, ngắt mạng lúc bấm Xóa. Tìm ra và sửa hai lỗi: #185, #187. Chưa chạy với SPX thật |
 | Nghiệm thu | Bấm thử trên máy chủ thật | Opus | ✅ Đã pass | 28/12 | Đạt các luồng thêm, sửa, hủy, mở lại, in, trả hàng, xóa; sửa 3 lỗi màn hình. **Chưa thử được gửi hãng** (địa giới chưa ghép mã hãng). Chi tiết: `../bang-chung/don-hang/README.md` |
-| Màn 7 | Yêu cầu về đơn hàng | Sonnet | ⬜ Chưa |  |  |
-| Màn 8 | Đặt cọc, Chuyển khoản ở form đơn | Opus | ⬜ Chưa |  |  |
-| Màn 9 | Cần gọi lại | Sonnet | ⬜ Chưa |  |  |
-| Màn 10 | Chuyển chậm | Sonnet | ⬜ Chưa |  |  |
-| PR 14 | Quyền cho các màn mở khóa 28/12, cả 3 module | Opus | ⬜ Chưa |  |  |
-| PR 15 | Đặt cọc, chuyển khoản lưu cùng đơn | Opus | ⬜ Chưa |  |  |
+| Màn 7 | Yêu cầu về đơn hàng | Sonnet | 🟡 Xong mã, chờ gộp và chủ shop chốt | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/275: 439 test màn đạt; tự xem 1512, 375 |
+| Màn 8 | Đặt cọc, Chuyển khoản ở form đơn | Opus | 🟡 Xong mã, chờ gộp và chủ shop chốt | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/287: chung PR với máy chủ; reviewer ĐẠT; tự xem form thường, Hộp chat, 375 |
+| Màn 9 | Cần gọi lại | Sonnet | 🟡 Xong mã, chờ gộp và chủ shop chốt | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/289: 451 test màn đạt; tự thử 1512, 375: người khác vừa ghi, việc bị đóng, bấm Lưu hai lần |
+| Màn 10 | Chuyển chậm | Sonnet | 🟡 Xong mã, chờ gộp và chủ shop chốt | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/289: chung PR với Màn 9; tự xem 1512, 375 |
+| PR 14 | Quyền cho các màn mở khóa 28/12, cả 3 module | Opus | 🟡 Xong mã, chờ gộp | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/272: reviewer ĐẠT |
+| PR 15 | Đặt cọc, chuyển khoản lưu cùng đơn | Opus | 🟡 Xong mã, chờ gộp | 29/12 | https://github.com/quyenld37/elimaz-crm/pull/287: reviewer ĐẠT cả nhánh; test cần database chờ CI |
 | Nghiệm thu đợt 28/12 | Bốn màn trên máy chủ thật | Opus | ⬜ Chưa |  |  |
 
 ## Tổng quan
