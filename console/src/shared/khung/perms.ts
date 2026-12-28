@@ -34,6 +34,8 @@ export const PERM = {
   shipmentCancel: "fulfillment.cancel",
   shipmentPrint: "fulfillment.print",
   shipmentPack: "fulfillment.pack",
+  callbackWork: "fulfillment.callbacks.work",
+  carrierRead: "fulfillment.carrier_accounts.read",
   customerRead: "customer.read",
   customerDetail: "customer.detail",
   customerCreate: "customer.create",
