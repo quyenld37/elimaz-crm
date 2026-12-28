@@ -21,17 +21,16 @@ func TestMigration0870_UnlockedScreens(t *testing.T) {
 		t.Fatal(err)
 	}
 	tenant := s.Tenant(t, "A")
-	reader, editor, none := s.User(t, tenant, "xem@elimaz.test", "active"), s.User(t, tenant, "sua@elimaz.test", "active"), s.User(t, tenant, "khac@elimaz.test", "active")
-	s.Exec(t, tenant, func(tx pgx.Tx) error {
-		if err := identity.EnsureDefaultRoles(t.Context(), tx, tenant); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err := tx.Exec(t.Context(), `INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions)
-			VALUES ($1, $2, '{order.read}'), ($1, $3, '{order.update,cash.payments.record}'), ($1, $4, '{catalog.read}')`,
-			tenant, reader, editor, none)
-		return err //nolint:wrapcheck // test
-	})
+	for _, email := range []string{"xem@elimaz.test", "sua@elimaz.test", "khac@elimaz.test"} {
+		s.User(t, tenant, email, "active")
+	}
+	s.Exec(t, tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(t.Context(), tx, tenant) })
 	execAll(t, s, tenant,
+		`INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions) SELECT tenant_id, id, CASE email
+			WHEN 'xem@elimaz.test' THEN '{order.read}'::text[]
+			WHEN 'sua@elimaz.test' THEN '{order.update,cash.payments.record}'
+			ELSE '{catalog.read}' END
+			FROM identity.users WHERE tenant_id = current_setting('app.tenant_id')::uuid`,
 		`INSERT INTO identity.roles (tenant_id, key, name) VALUES (current_setting('app.tenant_id')::uuid, 'custom_ab12cd34', 'Tự đặt')`,
 		`UPDATE identity.roles SET customized = true WHERE key = 'cs'`,
 		`DELETE FROM identity.role_permissions WHERE role_id IN (SELECT id FROM identity.roles WHERE key IN ('cs', 'vendor'))`,
