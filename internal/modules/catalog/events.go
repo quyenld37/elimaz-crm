@@ -16,11 +16,14 @@ import (
 const (
 	TopicProductUpdated = "product.updated"
 	TopicPriceChanged   = "price.changed"
+	// TopicCategoryTreeChanged: thêm danh mục con hay đổi cha của danh mục (đổi phạm vi của chiến dịch theo danh mục cha).
+	TopicCategoryTreeChanged = "category.tree_changed"
 
-	aggregateProduct = "product"
-	aggregateVariant = "variant"
-	signalTopic      = "catalog.product"
-	permRead         = identity.Permission("catalog.read")
+	aggregateProduct  = "product"
+	aggregateVariant  = "variant"
+	aggregateCategory = "category"
+	signalTopic       = "catalog.product"
+	permRead          = identity.Permission("catalog.read")
 )
 
 // ProductUpdated là payload của product.updated (aggregate product, Seq = version mới của mẫu).
@@ -36,6 +39,23 @@ type PriceChanged struct {
 	SellerID   uuid.UUID   `json:"sellerId"`
 	VariantIDs []uuid.UUID `json:"variantIds"`
 	Price      int64       `json:"price"`
+}
+
+// CategoryTreeChanged là payload của category.tree_changed (aggregate category, Seq = version mới của danh mục).
+type CategoryTreeChanged struct {
+	CategoryID uuid.UUID `json:"categoryId"`
+	Version    int64     `json:"version"`
+}
+
+// categoryTreeChanged ghi category.tree_changed cho danh mục c vừa thêm dưới một cha, hay vừa đổi cha.
+func (w Writer) categoryTreeChanged(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, c Category) error {
+	if _, _, err := w.Events.Emit(ctx, tx, w.Queue, events.Event{
+		TenantID: tenantID, AggregateType: aggregateCategory, AggregateID: c.ID.String(), Seq: c.Version,
+		Topic: TopicCategoryTreeChanged, Payload: CategoryTreeChanged{CategoryID: c.ID, Version: c.Version},
+	}); err != nil {
+		return fmt.Errorf("phát %s: %w", TopicCategoryTreeChanged, err)
+	}
+	return nil
 }
 
 // productChanged ghi product.updated và báo hiệu catalog.product cho mẫu vừa đổi tới version.

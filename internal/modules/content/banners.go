@@ -274,7 +274,9 @@ func poolHas(ctx context.Context, q *store.Queries, b Banner, ref RefData, sold3
 		case "products":
 			p.ProductIds = append(p.ProductIds, c.TargetIDs...)
 		case "categories":
-			p.CategoryIds = append(p.CategoryIds, c.TargetIDs...)
+			for _, id := range c.TargetIDs {
+				p.CategoryIds = append(p.CategoryIds, ref.subtree(id)...)
+			}
 		}
 	default:
 		return false, nil

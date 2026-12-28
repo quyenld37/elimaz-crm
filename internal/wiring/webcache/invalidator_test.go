@@ -149,6 +149,7 @@ func TestInvalidator_Mapping(t *testing.T) {
 		{inv(tn, "flash_item", "i1"), []call{{"bump", tn, cache.SpaceFlash, ""}}},
 		{inv(tn, "carrier_settings", "ghn"), []call{{"bump", tn, cache.SpaceCarriers, ""}, {"bump", tn, cache.SpaceShipQuote, ""}}},
 		{inv(tn, "web_campaign", "c1"), []call{{"bump", tn, cache.SpaceCampaigns, ""}, {"bump", tn, cache.SpaceBanners, ""}}},
+		{inv(tn, "category_tree", "d1"), []call{{"bump", tn, cache.SpaceCampaigns, ""}, {"bump", tn, cache.SpaceBanners, ""}}},
 		{inv(tn, "web_intake", tn.String()), []call{{"bump", tn, cache.SpaceWebIntake, ""}}},
 		{inv(tn, "home_banners", tn.String()), []call{{"bump", tn, cache.SpaceBanners, ""}}},
 		{inv(tn, "home_looks", tn.String()), []call{{"bump", tn, cache.SpaceLooks, ""}}},

@@ -109,15 +109,17 @@ func (c CampaignRef) Running(now time.Time) bool {
 	return c.State == "enabled" && !now.Before(c.StartsAt) && now.Before(c.EndsAt)
 }
 
-// covers: mẫu p thuộc phạm vi của chiến dịch (danh mục so đúng mã, như giá chiến dịch của promotion).
-func (c CampaignRef) covers(p ProductRef) bool {
+// covers: mẫu p thuộc phạm vi của chiến dịch c (danh mục cha gồm danh mục con, như giá chiến dịch của promotion).
+func (r RefData) covers(c CampaignRef, p ProductRef) bool {
 	switch c.Scope {
 	case "all":
 		return true
 	case "products":
 		return slices.Contains(c.TargetIDs, p.ID)
 	case "categories":
-		return p.CategoryID != uuid.Nil && slices.Contains(c.TargetIDs, p.CategoryID)
+		return p.CategoryID != uuid.Nil && slices.ContainsFunc(c.TargetIDs, func(id uuid.UUID) bool {
+			return slices.Contains(r.subtree(id), p.CategoryID)
+		})
 	}
 	return false
 }
@@ -285,7 +287,7 @@ func validatePins(b Banner, ref RefData) error {
 		switch {
 		case !ok:
 			return ErrPinNotInSource
-		case b.Kind == KindCampaign && hasCampaign && !c.covers(p):
+		case b.Kind == KindCampaign && hasCampaign && !ref.covers(c, p):
 			return ErrPinNotInSource
 		case scope != nil && !slices.Contains(scope, p.CategoryID):
 			return ErrPinNotInSource
