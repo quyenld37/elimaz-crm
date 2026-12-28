@@ -25,7 +25,7 @@ const MaxLaunchIDs = 500
 const MaxReadinessPage = 100
 
 // ProductReadiness là điều kiện lên kệ của một mẫu: Ready khi Reasons rỗng. Mã lý do (thứ tự cố định): no_variant,
-// no_price, no_image, image_processing, no_category, missing_attr:<mã thuộc tính>, no_tag.
+// no_price, no_image, image_processing, no_category, missing_attr:<mã thuộc tính>.
 type ProductReadiness struct {
 	ProductID  uuid.UUID
 	Code, Name string
@@ -87,6 +87,22 @@ func readinessOf(ctx context.Context, q *store.Queries, sellers []uuid.UUID, dra
 		out[i] = readinessFrom(store.ReadinessPageRow(r))
 	}
 	return out, nil
+}
+
+// requireShelfReady trả NotReadyForShelfError khi mẫu id của người bán sellerID (đã ghi trạng thái Đang bán trong tx, bên
+// gọi giữ khóa dòng mẫu) còn thiếu điều kiện lên kệ.
+func requireShelfReady(ctx context.Context, q *store.Queries, sellerID, id uuid.UUID) error {
+	rs, err := readinessOf(ctx, q, []uuid.UUID{sellerID}, false, []uuid.UUID{id})
+	if err != nil {
+		return err
+	}
+	if len(rs) != 1 {
+		return ErrNotFound
+	}
+	if !rs[0].Ready {
+		return &NotReadyForShelfError{Reasons: rs[0].Reasons}
+	}
+	return nil
 }
 
 func readinessFrom(r store.ReadinessPageRow) ProductReadiness {

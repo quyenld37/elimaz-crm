@@ -701,7 +701,8 @@ type Handler interface {
 	// CreateProduct implements createProduct operation.
 	//
 	// Status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm
-	// catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2).
+	// catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2). active luôn thiếu ảnh nên
+	// → 422 not_ready_for_shelf: tạo ở draft, thêm ảnh rồi đổi trạng thái (SP-6).
 	//
 	// POST /api/v1/catalog/products
 	CreateProduct(ctx context.Context, req *CreateProductRequest, params CreateProductParams) (CreateProductRes, error)
@@ -3569,7 +3570,8 @@ type Handler interface {
 	//
 	// Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update;
 	// thiếu → 403 forbidden, không ghi gì. Gửi lại đúng giá trị đang lưu không tính là
-	// đổi (PQ-2).
+	// đổi (PQ-2). draft sang active mà chưa đủ điều kiện lên kệ → 422
+	// not_ready_for_shelf kèm reasons, không ghi gì (SP-6).
 	//
 	// PATCH /api/v1/catalog/products/{id}
 	UpdateProduct(ctx context.Context, req *UpdateProductRequest, params UpdateProductParams) (UpdateProductRes, error)
