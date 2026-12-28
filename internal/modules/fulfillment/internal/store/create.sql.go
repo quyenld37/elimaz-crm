@@ -446,7 +446,7 @@ func (q *Queries) QuoteForShip(ctx context.Context, id uuid.UUID) (QuoteForShipR
 const resendShipmentCreate = `-- name: ResendShipmentCreate :one
 UPDATE fulfillment.shipments
 SET create_state = 'pending', create_attempts = create_attempts + 1, create_in_doubt_at = NULL, updated_at = now(),
-    version = version + 1
+    last_carrier_error = NULL, last_carrier_error_at = NULL, version = version + 1
 WHERE id = $1 AND status = 'creating' AND create_state = 'not_sent'
 RETURNING create_attempts, version
 `
@@ -457,7 +457,7 @@ type ResendShipmentCreateRow struct {
 }
 
 // "Gửi lại": vận đơn creating mà chắc chắn hãng chưa tạo → lần gửi mới (create_attempts + 1), chờ kết quả. Không đúng
-// trạng thái → pgx.ErrNoRows.
+// trạng thái → pgx.ErrNoRows. Xóa lỗi hãng của lần gửi trước để lần này không báo nhầm lý do cũ.
 func (q *Queries) ResendShipmentCreate(ctx context.Context, id uuid.UUID) (ResendShipmentCreateRow, error) {
 	row := q.db.QueryRow(ctx, resendShipmentCreate, id)
 	var i ResendShipmentCreateRow

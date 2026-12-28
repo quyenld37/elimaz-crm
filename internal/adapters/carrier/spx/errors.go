@@ -250,7 +250,7 @@ func rejected(c, msg string) *fulfillment.CarrierError {
 	if msg != "" {
 		err = fmt.Errorf("SPX: %s: %w", msg, fulfillment.ErrRejected)
 	}
-	return &fulfillment.CarrierError{Class: fulfillment.ClassRejected, Code: c, Err: err}
+	return &fulfillment.CarrierError{Class: fulfillment.ClassRejected, Code: c, Err: err, Message: msg}
 }
 
 // missing là dữ liệu CRM thiếu một trường tài liệu SPX ghi bắt buộc (what: tên tiếng Việt của trường): chặn trước khi

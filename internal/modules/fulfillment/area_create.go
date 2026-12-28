@@ -91,7 +91,8 @@ type ShipmentView struct {
 	AddressFeePreview bool
 	// Sort: mã chia in trên phiếu gửi; rỗng khi hãng chưa cho.
 	Sort SortCodes
-	// CreateError: hãng từ chối tạo vận đơn vì sao ("<mã>: <thông điệp đã che>"); chỉ có khi CancelKind create_rejected.
+	// CreateError: vì sao không tạo được vận đơn ("<mã>: <thông điệp đã che>"; hãng từ chối hay tài khoản hãng không
+	// dùng được); chỉ có khi CancelKind create_rejected.
 	CreateError string
 	// AddressFilled: chính lần Ship này đã điền địa chỉ mặc định của khách vào đơn (cho audit, không lưu).
 	AddressFilled bool

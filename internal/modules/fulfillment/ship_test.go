@@ -299,6 +299,8 @@ func TestShip_AccountUnavailable(t *testing.T) {
 	}
 	if v := e.view(s.ID); v.Status != "cancelled" || v.CancelKind != "create_rejected" || e.carrier.Calls("create") != 0 {
 		t.Fatalf("vận đơn %s %s, gọi hãng %d", v.Status, v.CancelKind, e.carrier.Calls("create"))
+	} else if !strings.HasPrefix(v.CreateError, "account_unavailable: ") {
+		t.Fatalf("CreateError = %q, muốn account_unavailable", v.CreateError)
 	}
 	e.ownerExec("UPDATE fulfillment.carrier_accounts SET status = 'active' WHERE id = $1", e.account)
 

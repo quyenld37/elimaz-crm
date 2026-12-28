@@ -66458,8 +66458,8 @@ type Shipment struct {
 	CreateState OptShipmentCreateState `json:"createState"`
 	// Lý do hủy: order_cancel, replace, create_rejected, carrier_cancelled, manual, staff_after_unknown.
 	CancelKind OptString `json:"cancelKind"`
-	// Hãng từ chối tạo vận đơn vì sao: "<mã>: <thông điệp đã che>". Chỉ có khi
-	// cancelKind là create_rejected và hãng có trả lỗi.
+	// Vì sao không tạo được vận đơn: "<mã>: <thông điệp đã che>" (hãng từ chối,
+	// hay tài khoản hãng không dùng được). Chỉ có khi cancelKind là create_rejected.
 	CreateError        OptString         `json:"createError"`
 	CodCollectedAmount OptMoney          `json:"codCollectedAmount"`
 	FeeActual          OptMoney          `json:"feeActual"`

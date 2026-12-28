@@ -11,11 +11,9 @@ export function CarrierRefused({ o, canRead }: { o: Order; canRead: boolean }) {
   if (!on || last?.cancelKind !== "create_rejected") return null;
   return (
     <div role="alert" className="rounded-lg bg-st-red-bg px-3 py-2 text-st-red-fg">
-      <p className="font-semibold">
-        {last.accountName ?? "Hãng"} từ chối nhận đơn, đơn chưa được gửi. Sửa rồi gửi lại.
-      </p>
+      <p className="font-semibold">Chưa gửi được đơn qua {last.accountName ?? "hãng"}. Xem lý do, sửa rồi gửi lại.</p>
       <p className="break-words">
-        {last.createError === undefined ? "Hãng không nói lý do." : `Lý do hãng báo: ${last.createError}`}
+        {last.createError === undefined ? "Hãng không nói lý do." : `Lý do: ${last.createError}`}
         {last.lastStatusAt !== undefined && ` · ${formatDateTime(last.lastStatusAt)}`}
       </p>
     </div>

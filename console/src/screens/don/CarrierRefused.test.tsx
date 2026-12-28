@@ -24,7 +24,7 @@ function show(o: Order, items: unknown[], canRead = true) {
 it("hãng từ chối: báo chưa gửi được và lý do hãng trả", async () => {
   show(order(), [{ ...refused, createError: "spx_13451: Get Product Info Failed" }]);
   const box = await screen.findByRole("alert");
-  expect(box.textContent).toContain("SPX từ chối nhận đơn");
+  expect(box.textContent).toContain("Chưa gửi được đơn qua SPX");
   expect(box.textContent).toContain("spx_13451: Get Product Info Failed");
 });
 

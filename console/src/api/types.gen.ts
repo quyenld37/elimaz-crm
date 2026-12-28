@@ -1147,7 +1147,7 @@ export type Shipment = {
      */
     cancelKind?: string;
     /**
-     * Hãng từ chối tạo vận đơn vì sao: "<mã>: <thông điệp đã che>". Chỉ có khi cancelKind là create_rejected và hãng có trả lỗi
+     * Vì sao không tạo được vận đơn: "<mã>: <thông điệp đã che>" (hãng từ chối, hay tài khoản hãng không dùng được). Chỉ có khi cancelKind là create_rejected
      */
     createError?: string;
     codCollectedAmount?: Money;
