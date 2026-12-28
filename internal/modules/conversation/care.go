@@ -13,9 +13,9 @@ import (
 	"elimaz.com.vn/crm/internal/platform/settings"
 )
 
-// Chăm sóc khách, đợt 1 (docs/plan/cham-soc-khach.md). Hiện thực ở internal/care.
+// Chăm sóc khách, đợt 1 (docs/plan/cham-soc-khach.md). Hiện thực ở internal/care. Tên, SĐT, ghi chú trong các kiểu dưới
+// đây là dữ liệu cá nhân.
 
-// Kiểu của Chăm sóc khách; tên, SĐT, ghi chú là dữ liệu cá nhân.
 type (
 	CareWriter        = care.Writer
 	CareTask          = care.Task

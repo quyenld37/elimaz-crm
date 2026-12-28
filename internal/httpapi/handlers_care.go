@@ -132,7 +132,7 @@ func (h *handler) GetCareTask(ctx context.Context, params gen.GetCareTaskParams)
 func (h *handler) TouchCareTask(ctx context.Context, params gen.TouchCareTaskParams) (gen.TouchCareTaskRes, error) {
 	if _, err := h.refusableWrite(ctx, http.StatusNoContent, isConversationRefusal, "ghi người đang mở việc",
 		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-			return nil, conversation.TouchCareTask(ctx, tx, u, params.ID, h.now()) //nolint:wrapcheck // sentinel
+			return nil, conversation.TouchCareTask(ctx, tx, u, params.ID, h.now())
 		}); err != nil {
 		return nil, err
 	}

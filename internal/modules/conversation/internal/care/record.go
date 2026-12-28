@@ -125,10 +125,8 @@ func apply(tasks map[uuid.UUID]*taskState, id, result uuid.UUID, contact string,
 			t.reopen(dayEnd(now, 1), true)
 			break
 		}
-		for _, o := range tasks {
-			if o.Kind == KindUnhappy && o.Status == statusOpen {
-				return effect{}
-			}
+		if hasUnhappy(tasks) {
+			break
 		}
 		return effect{Add: &newTask{Kind: KindUnhappy, DueAt: dayEnd(now, 0), AllDay: true}}
 	case Declined:
@@ -140,6 +138,15 @@ func apply(tasks map[uuid.UUID]*taskState, id, result uuid.UUID, contact string,
 		return effect{Decline: true}
 	}
 	return effect{}
+}
+
+func hasUnhappy(tasks map[uuid.UUID]*taskState) bool {
+	for _, o := range tasks {
+		if o.Kind == KindUnhappy && o.Status == statusOpen {
+			return true
+		}
+	}
+	return false
 }
 
 // undo trả tasks về như trước lần ghi b; việc lần ghi đó đã thêm thì đóng.

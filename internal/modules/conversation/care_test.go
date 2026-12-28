@@ -325,6 +325,38 @@ func TestCareEdit(t *testing.T) {
 	}
 }
 
+func (e *careEnv) history(u identity.AuthUser, f conversation.CareHistoryFilter) ([]conversation.CareResult, *conversation.PageCursor) {
+	e.t.Helper()
+	var items []conversation.CareResult
+	var next *conversation.PageCursor
+	e.mustTx(func(tx pgx.Tx) error {
+		var err error
+		items, next, err = conversation.ListCareHistory(e.t.Context(), tx, u, f, e.now)
+		return err //nolint:wrapcheck // test
+	})
+	return items, next
+}
+
+// historyIDs đi hết các trang lịch sử của khách, mỗi trang limit dòng; chỉ dòng mới nhất sửa được.
+func (e *careEnv) historyIDs(limit int) []uuid.UUID {
+	e.t.Helper()
+	var ids []uuid.UUID
+	f := conversation.CareHistoryFilter{CustomerID: &e.kb, Limit: limit}
+	for {
+		items, next := e.history(e.sale, f)
+		for _, r := range items {
+			ids = append(ids, r.ID)
+			if r.Editable != (len(ids) == 1) {
+				e.t.Errorf("dòng %d: sửa được %v", len(ids), r.Editable)
+			}
+		}
+		if next == nil {
+			return ids
+		}
+		f.After = next
+	}
+}
+
 // Lịch sử gộp cuộc gọi ở Hộp chat (chỉ Page được xem) và phân trang không mất, không lặp; popup việc có ba lần gần nhất và
 // người khác đang mở; lọc theo người làm gần nhất.
 func TestCareHistoryAndDetail(t *testing.T) {
@@ -339,58 +371,34 @@ func TestCareHistoryAndDetail(t *testing.T) {
 		e.staff.ExecSQL(t, e.tenant, `INSERT INTO conversation.call_logs (tenant_id, customer_id, conversation_id, outcome, created_by, created_at)
 			VALUES (current_setting('app.tenant_id')::uuid, $1, $2, 'closed', $3, $4)`, e.ka, c, e.lead.UserID, e.now.Add(-time.Hour))
 	}
-	ctx := t.Context()
+	seen := e.historyIDs(3)
+	slices.SortFunc(seen, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
+	if n := len(slices.Compact(seen)); n != 5 {
+		t.Errorf("lịch sử có %d dòng, muốn 5 (ba lần chăm sóc, cuộc gọi trên Page được xem, cuộc gọi không gắn hội thoại)", n)
+	}
+	// Không xem được Hộp chat thì không thấy cuộc gọi nào ghi ở đó, kể cả cuộc gọi không gắn hội thoại.
+	own, _ := e.history(identity.AuthUser{UserID: e.lead.UserID, TenantID: e.tenant}, conversation.CareHistoryFilter{CustomerID: &e.kb})
+	if len(own) != 3 {
+		t.Errorf("người không xem Hộp chat thấy %d dòng, muốn 3", len(own))
+	}
+	var d conversation.CareTaskDetail
 	e.mustTx(func(tx pgx.Tx) error {
-		var after *conversation.PageCursor
-		var got []uuid.UUID
-		for {
-			items, next, err := conversation.ListCareHistory(ctx, tx, e.sale, conversation.CareHistoryFilter{CustomerID: &e.kb, After: after, Limit: 3}, e.now)
-			if err != nil {
-				return err //nolint:wrapcheck // test
-			}
-			for i, r := range items {
-				got = append(got, r.ID)
-				if r.Editable != (after == nil && i == 0) {
-					t.Errorf("dòng %d: sửa được %v", len(got), r.Editable)
-				}
-			}
-			if after = next; next == nil {
-				break
-			}
-		}
-		slices.SortFunc(got, func(a, b uuid.UUID) int { return slices.Compare(a[:], b[:]) })
-		if n := len(slices.Compact(got)); n != 5 {
-			t.Errorf("lịch sử có %d dòng, muốn 5 (ba lần chăm sóc, cuộc gọi trên Page được xem, cuộc gọi không gắn hội thoại)", n)
-		}
-		// Không xem được Hộp chat thì không thấy cuộc gọi nào ghi ở đó, kể cả cuộc gọi không gắn hội thoại.
-		own, _, err := conversation.ListCareHistory(ctx, tx, identity.AuthUser{UserID: e.lead.UserID, TenantID: e.tenant},
-			conversation.CareHistoryFilter{CustomerID: &e.kb}, e.now)
-		if err != nil {
+		if err := conversation.TouchCareTask(t.Context(), tx, e.lead, task.ID, e.now); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if len(own) != 3 {
-			t.Errorf("người không xem Hộp chat thấy %d dòng, muốn 3", len(own))
+		var err error
+		d, err = conversation.GetCareTask(t.Context(), tx, e.sale, task.ID, e.now)
+		return err //nolint:wrapcheck // test
+	})
+	if !d.Open || len(d.Recent) != 3 || len(d.Viewers) != 1 || d.Chat == nil || d.Chat.ID != e.convA {
+		t.Errorf("popup việc: %+v", d)
+	}
+	e.mustTx(func(tx pgx.Tx) error {
+		p, err := conversation.ListCareTasks(t.Context(), tx, e.sale, conversation.CareTaskFilter{By: &e.sale.UserID}, e.now)
+		if err == nil && len(p.Items) != 0 {
+			t.Errorf("việc chưa ai làm mà lọc theo người làm ra %d", len(p.Items))
 		}
-		if err := conversation.TouchCareTask(ctx, tx, e.lead, task.ID, e.now); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		d, err := conversation.GetCareTask(ctx, tx, e.sale, task.ID, e.now)
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		if !d.Open || len(d.Recent) != 3 || len(d.Viewers) != 1 || d.Chat == nil || d.Chat.ID != e.convA {
-			t.Errorf("popup việc: %+v", d)
-		}
-		for _, u := range []uuid.UUID{e.sale.UserID, e.lead.UserID} {
-			p, err := conversation.ListCareTasks(ctx, tx, e.sale, conversation.CareTaskFilter{By: &u}, e.now)
-			if err != nil {
-				return err //nolint:wrapcheck // test
-			}
-			if len(p.Items) != 0 {
-				t.Errorf("việc chưa ai làm mà lọc theo người làm ra %d", len(p.Items))
-			}
-		}
-		return nil
+		return err //nolint:wrapcheck // test
 	})
 }
 

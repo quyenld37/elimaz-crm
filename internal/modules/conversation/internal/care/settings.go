@@ -157,7 +157,7 @@ func UpdateRule(ctx context.Context, tx pgx.Tx, bus realtime.Bus, u identity.Aut
 			return Rules{}, fmt.Errorf("đóng việc của kịch bản đã tắt: %w", err)
 		}
 	case key == KindAsk && next.Days != old.Days:
-		if err := q.ShiftAskCareTasks(ctx, int32(next.Days-old.Days)); err != nil { //nolint:gosec // đã kiểm 1–365
+		if err := q.ShiftAskCareTasks(ctx, int32(next.Days-old.Days)); err != nil {
 			return Rules{}, fmt.Errorf("dời hạn việc hỏi thăm: %w", err)
 		}
 	}
