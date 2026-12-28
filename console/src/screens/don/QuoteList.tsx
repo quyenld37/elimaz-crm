@@ -159,8 +159,11 @@ export interface ReadyQuote {
   size: ParcelSize;
 }
 
+/** Câu lỗi kèm tên hãng: nhiều hãng cùng báo giá thì nhân viên phải biết hãng nào hỏng. */
 const problemOf = (r: PickRow) =>
-  r.kind === "quote" && r.q.status !== "ok" && r.q.status !== "pending" ? quoteErrorText(r.q.errorCode) : null;
+  r.kind === "quote" && r.q.status !== "ok" && r.q.status !== "pending"
+    ? `${carrierName(r.q.carrierKey, r.q.accountName)}: ${quoteErrorText(r.q.errorCode)}`
+    : null;
 
 export function RecalcButton({ b, disabled = false }: { b: QuoteBoard; disabled?: boolean }) {
   return (
@@ -218,7 +221,8 @@ export function QuoteTable({ b, disabled = false }: { b: QuoteBoard; disabled?: 
               disabled={disabled}
             >
               {priced.map((r) => {
-                const days = r.q.expectedDays === undefined ? "" : `${formatCount(r.q.expectedDays)} ngày`;
+                // 0: hãng không cho biết số ngày (SPX), không phải giao trong ngày.
+                const days = r.q.expectedDays ? `${formatCount(r.q.expectedDays)} ngày` : "";
                 return (
                   <Label
                     key={r.key}

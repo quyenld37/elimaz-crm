@@ -14,9 +14,9 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 28/12 |
 | Hộp chat | 8/8 | ✅ Đã pass, chủ shop chốt 27/12 | 5/5 (HC-1 đến HC-5) | 🔄 Chờ nghiệm thu trên máy chủ |
-| CTV | 7/8 | ⬜ Chưa | 6/9 | ⬜ Chưa |
+| CTV | 8/8 | ⬜ Chưa | 10/10 | ✅ Đã nối 28/12; nghiệm thu với máy chủ và database thật trên CI, dữ liệu giả, 100/100 bước. Chưa bật chương trình |
 | Website | 0/8 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả chín** | **48/57** | | **46/54** | |
+| **Cả chín** | **49/57** | | **50/55** | |
 
 Live, Sổ kế toán, Tiền COD, Kênh bán: `🔒 Khóa`, không chia task.
 
@@ -45,7 +45,7 @@ Plan: `don-hang-man-hinh.md`, `don-hang-may-chu.md`. Các dòng dưới xếp th
 | PR 6 | Đơn trả là đơn riêng, phí trả hàng | Opus | ✅ Đã pass | 27/12 | Pull request 157: reviewer ĐẠT, CI xanh; đã gộp. ADR-52 |
 | PR 12 | Danh sách phiếu trả đủ thông tin | Opus | ✅ Đã pass | 27/12 | Pull request 175: reviewer ĐẠT, CI xanh; đã gộp |
 | PR 13 | Bốn việc nhỏ của form và danh sách | Opus | ✅ Đã pass | 27/12 | Pull request 156: reviewer ĐẠT, CI xanh; đã gộp |
-| PR 11 | SPX: giá, dịch vụ, mã chia | Opus | ⛔ Dừng |  | Chờ gọi API SPX thật một lần |
+| PR 11 | SPX: giá, dịch vụ, mã chia | Opus | ✅ Đã pass | 28/12 | PR #221, reviewer ĐẠT, CI đầy đủ xanh ([lượt 52159109845](https://github.com/quyenld37/elimaz-crm/actions/runs/52159109845)); đã lên máy chủ. Đã gửi, xem mã chia trên phiếu, hủy với SPX bản thử |
 | Nối API đợt 2 | Phần còn lại, chạy thử trọn luồng | Opus | ✅ Đã pass | 27/12 | Pull request 189 đã gộp, CI xanh; **chủ shop chốt giao diện 27/12**. tsc, eslint sạch; vitest 1369 test đạt. **Chạy trọn luồng với máy chủ thật trên GitHub 27/12, 25/25 bước đạt** (dữ liệu và hãng giả, có iPhone, Android): gửi hãng, hãng hủy, gửi lại lần hai, giao xong, trả hàng, hoàn tiền, ngắt mạng lúc bấm Xóa. Tìm ra và sửa hai lỗi: #185, #187. Chưa chạy với SPX thật |
 | Nghiệm thu | Bấm thử trên máy chủ thật | Opus | ✅ Đã pass | 28/12 | Đạt các luồng thêm, sửa, hủy, mở lại, in, trả hàng, xóa; sửa 3 lỗi màn hình. **Chưa thử được gửi hãng** (địa giới chưa ghép mã hãng). Chi tiết: `../bang-chung/don-hang/README.md` |
 
@@ -198,11 +198,12 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`, `ctv-chong-gian-lan.md`. Các dòng x
 | CTV-3 | Xóa bằng cờ, đăng ký lại | Opus | ✅ Đã pass | 25/12 | Pull request 105: reviewer ĐẠT, CI xanh; đã gộp |
 | CTV-4 | Lọc nhóm, lọc Đã xóa, tổng số dòng | Sonnet | ✅ Đã pass | 25/12 | Pull request 131 đã gộp: reviewer ĐẠT, CI xanh |
 | CTV-6 | Lưu lý do duyệt thông tin nhận tiền, tổng thuế kỳ chi (thêm ngoài plan, chủ shop duyệt 26/12) | Opus | ✅ Đã pass | 27/12 | Pull request 143 đã gộp: reviewer ĐẠT, CI xanh |
-| CTV-7 | Một hàm xét đơn, mốc theo người nhận, xét lại (chủ shop chốt 5 luật 27/12) | Opus | ⬜ Chưa |  | |
-| CTV-8 | Đề nghị và người thứ hai duyệt | Opus | ⬜ Chưa |  | |
-| CTV-9 | Trùng CCCD, phiếu hoàn muộn, số ở kỳ chi | Opus | ⬜ Chưa |  | |
-| Màn 10 | Sửa màn theo 5 luật (làm trước Màn 9) | Opus | ⬜ Chưa |  | |
-| Màn 9 | Nối API thật, chạy kỳ thử | Opus | ⬜ Chưa |  | |
+| CTV-7 | Một hàm xét đơn, mốc theo người nhận, xét lại (chủ shop chốt 5 luật 27/12) | Opus | ✅ Đã pass | 28/12 | Pull request 227 đã gộp: reviewer nêu một lỗi (chuỗi đổi hàng), đã sửa; CI xanh |
+| CTV-8 | Đề nghị và người thứ hai duyệt | Opus | ✅ Đã pass | 28/12 | Pull request 232 đã gộp: reviewer nêu một lỗi cổng CI, đã sửa; CI xanh |
+| CTV-9 | Trùng CCCD, phiếu hoàn muộn, số ở kỳ chi | Opus | ✅ Đã pass | 28/12 | Pull request 222 đã gộp: reviewer nêu hai lỗi test, đã sửa; CI xanh; bốn số kỳ chi làm ở CTV-8 |
+| CTV-10 | Không duyệt chi cho CTV tạm dừng, đã đóng; ô tiền Excel là số (nghiệm thu tìm ra) | Opus | ✅ Đã pass | 28/12 | Pull request 235 đã gộp: reviewer ĐẠT, CI xanh |
+| Màn 10 | Sửa màn theo 5 luật (làm trước Màn 9) | Opus | ✅ Đã pass | 28/12 | Pull request 234 đã gộp: vitest 1709 test đạt, jscpd 0; điều phối xem ảnh 1512, 375 |
+| Màn 9 | Nối API thật, chạy kỳ thử | Opus | ✅ Đã pass | 28/12 | Pull request 234 đã gộp; nghiệm thu 100/100 bước, ba kỳ chi khớp sổ: https://github.com/quyenld37/elimaz-crm/actions/runs/52169286572. Trang CTV trên website mới kiểm API |
 | Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  | |
 
 ## Website

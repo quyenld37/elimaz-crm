@@ -1675,7 +1675,7 @@ export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (
 export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập.
 export { INPUT, MoneyInput } from "./MoneyInput";
 export { DateField, dayText, toKey } from "./DateField"; // Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn).
-export { DateTimeField } from "./DateTimeField";
+export { DateTimeField, TimeSelects } from "./DateTimeField";
 export { TextField } from "./TextField"; // Ô chữ có nhãn, câu chỉ dẫn (help) và lỗi dưới ô.
 export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.create").
 export type { Need } from "./perms";

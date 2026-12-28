@@ -31,7 +31,7 @@ import {
 import { CodeTable } from "./CodeTable";
 import { NearlyUsedUp } from "./ProgramTable";
 import { RedemptionTable } from "./RedemptionTable";
-import { copyCode } from "./copyCode";
+import { copyCode } from "../../shared/copyCode";
 import { getProgram, type ProgramDetail as Detail, type ProgramRef } from "./programApi";
 import { PROGRAM_TOPIC } from "./programData";
 import { STATE_TEXT, codeText, describeTerms, lastDay, rowActions } from "./programRules";

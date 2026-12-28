@@ -1,7 +1,8 @@
 // Luật thuần của khối Ảnh.
 import { describe, expect, it } from "vitest";
 import { ApiError, NetworkError, TEXT_NETWORK } from "../../app/errors";
-import { colorChoices, moveTo, rejectText, replaceOrder, uploadErrorText } from "./imageRules";
+import { moveTo, rejectText, uploadErrorText } from "../../shared/uploadRules";
+import { colorChoices, replaceOrder } from "./imageRules";
 
 describe("rejectText — câu theo lý do máy chủ từ chối ảnh", () => {
   it.each([

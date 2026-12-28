@@ -11,7 +11,8 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
-import { findValue, foldText, sameValue } from "./saveSteps";
+import { foldText } from "../../shared/foldText";
+import { findValue, sameValue } from "./saveSteps";
 
 export interface Choice {
   id: string;
