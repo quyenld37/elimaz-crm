@@ -19,6 +19,13 @@ const SettingsKey = "fulfillment"
 // maxRateBP: tỉ lệ tính bằng phần vạn (basis point), 10.000 = 100%.
 const maxRateBP = 10000
 
+// Khoảng phí thu khi khách từ chối nhận mà SPX nhận: gọi thật môi trường thử 28/12/2026, tài liệu không ghi
+// (docs/carriers/spx.md).
+const (
+	minFeeOnRefuse = 5000
+	maxFeeOnRefuse = 100000
+)
+
 var (
 	// ErrSettingOutOfRange báo cài đặt vận chuyển sai luật; chi tiết (tên trường) là *SettingOutOfRangeError.
 	ErrSettingOutOfRange = errors.New("fulfillment: cài đặt ngoài khoảng cho phép")
@@ -69,6 +76,9 @@ type Settings struct {
 	// CODOverdueDays: vận đơn giao xong quá số ngày này chưa có tiền về thì vào "Quá hạn chưa có tiền" (Task M3-32).
 	CODOverdueDays int      `json:"codOverdueDays"`
 	AgedDays       AgedDays `json:"agedDays"`
+	// FeeOnRefuse: phí thu khi khách từ chối nhận, áp cho mọi đơn gửi hãng có tùy chọn này mà người gửi không tự chọn
+	// (Tự gửi hãng, gửi không kèm tùy chọn); màn gửi hàng điền sẵn số này. 0: không áp chung, chọn theo từng đơn.
+	FeeOnRefuse int64 `json:"feeOnRefuse"`
 }
 
 // StuckStatuses là năm trạng thái vận đơn có ngưỡng kẹt và chu kỳ tra bù, theo thứ tự hiện.
@@ -91,10 +101,11 @@ func DefaultSettings() Settings {
 		ReturnRisk:                ReturnRisk{WatchMinReturned: 1, HighMinReturned: 2, HighRateBP: 3000},
 		CODOverdueDays:            14,
 		AgedDays:                  AgedDays{Held: 20, InTransit: 180},
+		FeeOnRefuse:               30000,
 	}
 }
 
-// Validate kiểm luật: mọi số > 0; HighRateBP 1–10.000; StuckHours, PollMinutes có đúng năm khóa của StuckStatuses.
+// Validate kiểm luật: mọi số > 0; FeeOnRefuse 0 hoặc 5.000–100.000; HighRateBP 1–10.000; StuckHours, PollMinutes có đúng năm khóa của StuckStatuses.
 // Sai → *SettingOutOfRangeError của trường đầu tiên.
 func (s Settings) Validate() error {
 	for _, f := range []struct {
@@ -117,6 +128,9 @@ func (s Settings) Validate() error {
 	}
 	if s.ReturnRisk.HighRateBP > maxRateBP {
 		return &SettingOutOfRangeError{Field: "returnRisk.highRateBP"}
+	}
+	if s.FeeOnRefuse != 0 && (s.FeeOnRefuse < minFeeOnRefuse || s.FeeOnRefuse > maxFeeOnRefuse) {
+		return &SettingOutOfRangeError{Field: "feeOnRefuse"}
 	}
 	if err := validateByStatus("stuckHours", s.StuckHours); err != nil {
 		return err
@@ -145,7 +159,7 @@ func (s Settings) AuditFields() map[string]any {
 		"stuckHours": maps.Clone(s.StuckHours), "callbackDeadlineHours": s.CallbackDeadlineHours,
 		"pollMinutes": maps.Clone(s.PollMinutes), "defaultWeightGramsPerItem": s.DefaultWeightGramsPerItem,
 		"quoteValidMinutes": s.QuoteValidMinutes, "returnRisk": s.ReturnRisk, "codOverdueDays": s.CODOverdueDays,
-		"agedDays": s.AgedDays,
+		"agedDays": s.AgedDays, "feeOnRefuse": s.FeeOnRefuse,
 	}
 }
 

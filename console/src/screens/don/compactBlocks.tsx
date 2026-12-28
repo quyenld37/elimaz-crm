@@ -8,6 +8,7 @@ import { MoneyInput } from "../../shared/khung";
 import { Block, FoldButton, LaterLine } from "./compactBits";
 import { ParcelFields, ShipFeeField } from "./ParcelFields";
 import { badWeight, type ParcelDraft } from "./parcelDraft";
+import { badRefuseFee } from "../../shared/refuseFee";
 
 /** Một dòng đọc nhanh: kích thước, khối lượng, khai giá và các tùy chọn đang bật. */
 function parcelText(d: ParcelDraft): string {
@@ -48,7 +49,7 @@ export function CompactShipping({
   badDeclared: boolean;
 }) {
   const [opened, setOpened] = useState(false);
-  const open = opened || badSize || badDeclared || badWeight(parcel);
+  const open = opened || badSize || badDeclared || badWeight(parcel) || badRefuseFee(parcel.feeOnRefuse);
   const fold = (
     <FoldButton
       open={open}

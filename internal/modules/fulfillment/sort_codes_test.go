@@ -65,3 +65,35 @@ func TestShip_EmptyOptionsMatchQuote(t *testing.T) {
 		}
 	}
 }
+
+// Không gửi options: phí từ chối nhận theo cài đặt chung của shop, báo phí và gửi hãng khớp nhau; tài khoản đặt riêng thì
+// theo tài khoản; hãng không có tùy chọn này thì không áp.
+func TestShip_FeeOnRefuseFromSettings(t *testing.T) {
+	t.Parallel()
+	a, b, _ := vc02Carriers()
+	e := newQuoteEnv(t, a, &quoteCarrier{key: b.key, results: b.results, noFeeOnRefuse: true})
+	st := fulfillment.DefaultSettings()
+	version := int64(0)
+	for _, c := range []struct {
+		carrier       string
+		setting, want int64
+		account       string
+	}{
+		{"qa", 45000, 45000, `{}`}, {"qa", 0, 0, `{}`}, {"qa", 45000, 20000, `{"feeOnRefuse":20000}`}, {"qb", 45000, 0, `{}`},
+	} {
+		st.FeeOnRefuse = c.setting
+		e.staff.Exec(t, e.tenant, func(tx pgx.Tx) (err error) {
+			version, err = fulfillment.SaveSettings(t.Context(), tx, st, version, fulfillment.Actor{TenantID: e.tenant})
+			return err //nolint:wrapcheck // test
+		})
+		e.ownerExec(`UPDATE fulfillment.carrier_accounts SET default_options = $2 WHERE id = $1`, e.accounts[c.carrier], c.account)
+		o, _ := e.order(1)
+		q := e.okQuoteOf(o, fulfillment.QuoteRequest{AccountIDs: []uuid.UUID{e.accounts[c.carrier]}})
+		v, err := e.quoteShip(fulfillment.ShipInput{
+			OrderID: o.ID, CarrierAccountID: e.accounts[c.carrier], Service: q.Service, QuoteID: &q.QuoteID,
+		})
+		if err != nil || v.Options.FeeOnRefuse != c.want {
+			t.Fatalf("%+v: phí từ chối %d, lỗi %v", c, v.Options.FeeOnRefuse, err)
+		}
+	}
+}

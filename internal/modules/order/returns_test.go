@@ -772,3 +772,39 @@ func TestListReturns(t *testing.T) {
 		t.Errorf("người bán khác thấy %d phiếu", len(rs))
 	}
 }
+
+// HasCustomerReturn: phiếu khách trả, phiếu đổi chưa hủy → có; chưa có phiếu, phiếu đã hủy, phiếu Hãng hoàn → không.
+func TestHasCustomerReturn(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	is := func(name string, o uuid.UUID, want bool) {
+		t.Helper()
+		var got bool
+		if err := e.app(func(tx pgx.Tx) (err error) {
+			got, err = order.HasCustomerReturn(t.Context(), tx, o)
+			return err //nolint:wrapcheck // test
+		}); err != nil || got != want {
+			t.Errorf("%s: %v, %v; muốn %v", name, got, err, want)
+		}
+	}
+	o, va, _ := e.deliveredD1()
+	is("chưa có phiếu", o.ID, false)
+	r := e.mustReturn(o.ID, custReturn(rl(itemOf(t, o, va).ID, 1)))
+	is("khách trả", o.ID, true)
+	if err := e.app(func(tx pgx.Tx) error {
+		_, err := e.writer().CancelReturn(t.Context(), tx, e.seller, r.ID, r.Version, e.actor, e.now())
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	is("phiếu đã hủy", o.ID, false)
+	e.exchangeReturn(o.ID, rl(itemOf(t, o, va).ID, 1))
+	is("đổi hàng", o.ID, true)
+
+	e = newM2Env(t)
+	back, _, _ := e.attachedD1()
+	if applied, err := e.returning(back.ID, shipS1()); err != nil || !applied {
+		t.Fatalf("hãng hoàn: %v, %v", applied, err)
+	}
+	is("phiếu Hãng hoàn", back.ID, false)
+}

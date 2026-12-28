@@ -726,9 +726,17 @@ func (r *adRun) ship(ctx context.Context, tx pgx.Tx, snap order.Snapshot, f Disp
 				return fmt.Errorf("xác nhận đơn để tự gửi: %w", err)
 			}
 		}
+		draft, err := GetShippingDraft(ctx, sp, snap.ID)
+		if err != nil {
+			return err
+		}
+		var feeOnRefuse *int64
+		if draft != nil {
+			feeOnRefuse = draft.FeeOnRefuse
+		}
 		v, err := r.s.Ship(ctx, sp, ShipInput{
 			OrderID: snap.ID, CarrierAccountID: f.AccountID, Service: f.Service,
-			DeclaredValue: goodsValue(snap.Subtotal, snap.DiscountTotal),
+			DeclaredValue: goodsValue(snap.Subtotal, snap.DiscountTotal), FeeOnRefuse: feeOnRefuse,
 		}, r.actor())
 		if err != nil {
 			return fmt.Errorf("tự gửi hãng: %w", err)

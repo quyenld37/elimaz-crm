@@ -60749,12 +60749,16 @@ func (s *FulfillmentSettings) encodeFields(e *jx.Encoder) {
 		s.AgedDays.Encode(e)
 	}
 	{
+		e.FieldStart("feeOnRefuse")
+		s.FeeOnRefuse.Encode(e)
+	}
+	{
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
 }
 
-var jsonFieldsNameOfFulfillmentSettings = [9]string{
+var jsonFieldsNameOfFulfillmentSettings = [10]string{
 	0: "stuckHours",
 	1: "callbackDeadlineHours",
 	2: "pollMinutes",
@@ -60763,7 +60767,8 @@ var jsonFieldsNameOfFulfillmentSettings = [9]string{
 	5: "returnRisk",
 	6: "codOverdueDays",
 	7: "agedDays",
-	8: "version",
+	8: "feeOnRefuse",
+	9: "version",
 }
 
 // Decode decodes FulfillmentSettings from json.
@@ -60863,8 +60868,18 @@ func (s *FulfillmentSettings) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"agedDays\"")
 			}
-		case "version":
+		case "feeOnRefuse":
 			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.FeeOnRefuse.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"feeOnRefuse\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -60886,7 +60901,7 @@ func (s *FulfillmentSettings) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00000011,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -145750,12 +145765,18 @@ func (s *UpdateFulfillmentSettingsRequest) encodeFields(e *jx.Encoder) {
 		s.AgedDays.Encode(e)
 	}
 	{
+		if s.FeeOnRefuse.Set {
+			e.FieldStart("feeOnRefuse")
+			s.FeeOnRefuse.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("version")
 		e.Int64(s.Version)
 	}
 }
 
-var jsonFieldsNameOfUpdateFulfillmentSettingsRequest = [9]string{
+var jsonFieldsNameOfUpdateFulfillmentSettingsRequest = [10]string{
 	0: "stuckHours",
 	1: "callbackDeadlineHours",
 	2: "pollMinutes",
@@ -145764,7 +145785,8 @@ var jsonFieldsNameOfUpdateFulfillmentSettingsRequest = [9]string{
 	5: "returnRisk",
 	6: "codOverdueDays",
 	7: "agedDays",
-	8: "version",
+	8: "feeOnRefuse",
+	9: "version",
 }
 
 // Decode decodes UpdateFulfillmentSettingsRequest from json.
@@ -145864,8 +145886,18 @@ func (s *UpdateFulfillmentSettingsRequest) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"agedDays\"")
 			}
+		case "feeOnRefuse":
+			if err := func() error {
+				s.FeeOnRefuse.Reset()
+				if err := s.FeeOnRefuse.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"feeOnRefuse\"")
+			}
 		case "version":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int64()
 				s.Version = int64(v)
@@ -145887,7 +145919,7 @@ func (s *UpdateFulfillmentSettingsRequest) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000001,
+		0b00000010,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

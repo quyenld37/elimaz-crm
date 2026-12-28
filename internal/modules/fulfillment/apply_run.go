@@ -155,9 +155,16 @@ func (r *applyRun) event(ctx context.Context, e CarrierEvent) error {
 	if r.sh.LastCarrierEventAt.Valid {
 		last = &r.sh.LastCarrierEventAt.Time
 	}
+	returned := false
+	if r.sh.Status == string(StatusDelivered) { // chỉ cạnh đảo "đã giao" cần biết
+		var err error
+		if returned, err = order.HasCustomerReturn(ctx, r.tx, r.sh.OrderID); err != nil {
+			return err //nolint:wrapcheck // order đã nêu việc
+		}
+	}
 	d := shipstate.Decide(shipstate.Input{
 		Current: shipstate.Status(r.sh.Status), LastEventAt: last, PickedUp: r.sh.PickedUpAt.Valid,
-		IsCurrent: r.isCurrent, Partial: r.sh.Partial, Event: e.Canonical, EventAt: e.OccurredAt, Source: r.in.Source,
+		IsCurrent: r.isCurrent, Partial: r.sh.Partial, Returned: returned, Event: e.Canonical, EventAt: e.OccurredAt, Source: r.in.Source,
 	})
 	eventID, inserted, err := r.insertEvent(ctx, e, d)
 	if err != nil || !inserted {
