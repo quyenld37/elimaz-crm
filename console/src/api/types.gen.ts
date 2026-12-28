@@ -866,7 +866,7 @@ export type PlatformHealth = {
 };
 
 /**
- * Đúng một trong customerId (khách có sẵn), customer (tìm theo SĐT rồi mới tạo khách; SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không tạo khách trùng, không đổi tên hồ sơ). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
+ * Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn lại tạo khách mới). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
  */
 export type CreateOrderRequest = {
     customer?: {
