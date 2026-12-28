@@ -19228,10 +19228,10 @@ type CreateOrderOK Order
 
 func (*CreateOrderOK) createOrderRes() {}
 
-// Đúng một trong customerId (khách có sẵn), customer (khách mới; SĐT đã là của hồ
-// sơ khác thì khách mới không giữ số, đơn ghi cảnh báo
-// phone_belongs_to_other_customer, Task 435). shipAddress bắt buộc khi không gửi intent (luật
-// M1) và khi intent là confirmed.
+// Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT
+// đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn
+// lại tạo khách mới). shipAddress bắt buộc khi không gửi intent (luật M1) và khi
+// intent là confirmed.
 // Ref: #/components/schemas/CreateOrderRequest
 type CreateOrderRequest struct {
 	Customer   OptCreateOrderRequestCustomer `json:"customer"`

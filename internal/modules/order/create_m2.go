@@ -152,7 +152,7 @@ type CreateResult struct {
 //     địa chỉ đủ (ErrAddressIncomplete).
 //     Ngưỡng giảm giá (decideApproval): giảm tay vượt ngưỡng → ghi người tạo vào discount_approved_by; không đơn nào
 //     phải chờ duyệt (NeedsApproval luôn false từ 23/12/2026).
-//  4. customer.Writer.FindOrCreateForOrder; SĐT thuộc nhóm khác → cảnh báo WarningPhoneBelongsToOtherCustomer.
+//  4. customer.Writer.FindOrCreateForOrder; đã chọn khách mà SĐT thuộc nhóm khác → WarningPhoneBelongsToOtherCustomer.
 //     Hồ sơ chưa có địa chỉ nào thì nhận địa chỉ giao của đơn (customerOf).
 //  5. Chèn đơn (mã từ nextCode, cod_amount = grand_total; nháp hạn now + DraftTTL), dòng theo thứ tự nhập.
 //  6. Có CouponCode: promotion.Writer.Redeem (nhóm 10; bị từ chối → *promotion.RejectError, bên gọi lùi cả lần tạo),

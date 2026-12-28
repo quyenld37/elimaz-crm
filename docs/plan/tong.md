@@ -16,6 +16,7 @@ Tiến độ từng module xem ở `trang-thai.md`, mục "Đang ở đâu". C�
 | 2 | Sản phẩm | `san-pham.md` | Đã duyệt 24/12 | Danh sách, thêm, sửa, xem tồn từng màu, size |
 | 3 | Kho hàng | `kho-hang.md` | Đã duyệt 24/12 | Nhập kho, xuất kho, xem phiếu |
 | 4 | Khách hàng | `khach-hang.md` | Đã duyệt 24/12 | Danh sách, xem, thêm, sửa, tạo đơn cho khách |
+| 4b | Chăm sóc khách | `cham-soc-khach.md` | Chờ duyệt, viết 28/12 | Việc hôm nay, ghi kết quả, kịch bản, lịch sử, lý do |
 | 5 | Tổng quan | `tong-quan.md` | Đã duyệt 24/12 | Doanh thu theo kênh, biểu đồ, đơn đang chờ |
 | 6 | Báo cáo | `bao-cao.md` | Đã duyệt 24/12 | Doanh thu, đơn hàng, bán chạy, tồn kho |
 | 8 | Cài đặt | `cai-dat.md` | Đã duyệt 24/12 | Nhân viên, SPX, mẫu in, nguồn đơn |
@@ -123,7 +124,7 @@ Phần thiếu của Đơn hàng, Hộp chat, Live, CTV, Sổ kế toán: xem tr
 
 ## Đang khóa nhưng máy chủ đã làm sẵn
 
-Mở khóa chỉ tốn phần giao diện: Hàng lỗi, Nhà cung cấp; Nhãn khách, Gộp khách, Góp ý; Xuất Excel báo cáo, báo cáo hãng, xuất nhập tồn; Chiến dịch, Flash sale, Quà sinh nhật; Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn; Banner, Bộ phối, Nhận đơn. (Kiểm kho, Danh mục, Xóa và khôi phục sản phẩm, khách đã chuyển sang nhóm làm 23–24/12; quyền của nhóm làm theo `phan-quyen.md`.)
+Mở khóa chỉ tốn phần giao diện: Hàng lỗi, Nhà cung cấp; Nhãn khách, Gộp khách, Góp ý; Xuất Excel báo cáo, báo cáo hãng, xuất nhập tồn; Lệch đối soát, Chưa chuyển tiền, Tiền phải hoàn; Banner, Bộ phối, Nhận đơn. (Kiểm kho, Danh mục, Xóa và khôi phục sản phẩm, khách đã chuyển sang nhóm làm 23–24/12; quyền của nhóm làm theo `phan-quyen.md`.)
 
 ## Phải mở khóa trước một mốc
 
@@ -191,6 +192,8 @@ Chỉ để tra. Dòng sau đè dòng trước; câu gạch ngang đã hết hi�
 Chủ shop đã trả lời 23/12: Sổ kế toán chỉ vẽ, chưa dùng (24/12 đổi lại: khóa menu, không vẽ); CTV làm giống các bên khác (hoa hồng 10%, đã chốt); Hộp chat gửi ảnh, video thẳng qua Pancake, không lưu trên máy chủ. Câu còn lại của từng module nằm ở cuối tệp của nó.
 
 Chủ shop trả lời thêm 23/12 (tối): quy tắc cho mọi module là làm giống Nhanh, cái quan trọng thì làm, cái không thì hiện khóa. Báo cáo: không mang số cũ của Nhanh sang, nhưng luồng, nghiệp vụ và UI/UX báo cáo phải giống Nhanh, **quan trọng**. Các câu 1, 2, 3, 4, 6, 7, 8, 9, 10 ở bảng trên đã chốt; câu 5 (sửa, xóa phiếu kho) chốt 24/12: làm giống Nhanh. **Cho bán âm:** đơn nhân viên lên trong CRM được bán vượt tồn như Nhanh; việc máy chủ ở `don-hang.md`, việc 9.
+
+**Chủ shop 28/12:** mở khóa Yêu cầu về đơn hàng, Đặt cọc và Chuyển khoản, Cần gọi lại, Chuyển chậm, tab Website của sản phẩm, Chiến dịch, Quà sinh nhật, Flash sale. Mục nào trong số này còn ghi khóa ở dưới thì theo dòng này.
 
 **Chủ shop 23/12 (đêm):**
 - Dữ liệu Nhanh chỉ kéo về để thử, **không chuyển toàn bộ dữ liệu sang CRM**.

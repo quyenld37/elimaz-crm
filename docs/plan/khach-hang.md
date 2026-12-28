@@ -32,7 +32,7 @@ Phần B:
 - [ ] 9. Ngưỡng của các tab
 - [ ] 10. Gộp khách trùng
 - [ ] 12. Nhập, xuất Excel
-- [ ] 13. Chăm sóc khách hàng
+- [ ] 13. Chăm sóc khách hàng: plan riêng `cham-soc-khach.md`, chờ duyệt
 - [ ] 14. Góp ý từ website
 - [ ] 15. Các màn máy chủ chưa có gì
 
@@ -207,16 +207,9 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 **API và cách kiểm:** `getCustomerImportTemplate`, `startCustomerImport`, `getCustomerImport`, `createCustomerExport`, `listCustomerExports`, `getCustomerExportFile`. Kiểm: tệp 5.000 dòng, trùng SĐT.
 
-## Việc 13 (khóa, để sau). Chăm sóc khách hàng
+## Việc 13. Chăm sóc khách hàng
 
-**Mở từ đâu:** menu Khách hàng → Chăm sóc khách hàng; tab Lịch sử chăm sóc trong popup khách.
-
-**Hiện gì,** như Nhanh: lọc ID, Ngày, Hành động, Hình thức, Lý do, SĐT; cột Khách, Hành động, Chi tiết, Mô tả, Người tạo. Hướng chủ shop đã OK 16/12: nhóm khách → tặng mã theo nhóm → kịch bản và việc hằng ngày → gửi tự động qua Pancake. Chi tiết nằm ở
-bản cũ trong git: `git show b805a257:docs/yeu-cau/2026-12-16-cham-soc-khach-huong-dan.md`.
-
-**Bấm từng bước, khóa gì, khi lỗi:** viết khi mở khóa, vì phần gửi tự động (luật nhắn tin quá 24 giờ của Meta) chủ shop chưa chốt.
-
-**API và cách kiểm:** đã có ghi cuộc gọi (`createCallLog`, `listCustomerCalls`) và cờ không liên hệ (`setCustomerDoNotContact`). Chưa có hình thức, lý do, kịch bản.
+Plan riêng, viết 28/12/2026, chờ chủ shop duyệt: `docs/plan/cham-soc-khach.md`. Tới khi duyệt, mục này trên menu và tab Lịch sử chăm sóc trong popup khách vẫn khóa.
 
 ## Việc 14 (khóa, để sau). Góp ý từ website
 
