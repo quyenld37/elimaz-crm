@@ -191,6 +191,7 @@ def b():
                 if o.p.locator("#nhom-cs").get_attribute("aria-checked") != "true":
                     o.p.locator("#nhom-cs").click()
                 o.p.fill("[aria-label='Số ngày của Chăm sóc khách hàng']", "3")
+                o.p.wait_for_timeout(600)
                 o.anh("B9-nang-cao")
                 luu(o)
                 o.p.wait_for_timeout(1500)

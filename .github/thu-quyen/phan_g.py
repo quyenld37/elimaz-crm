@@ -67,6 +67,35 @@ def g():
                 tich("controller", HANG_CUA["order.create"], True)
                 m.dong()
 
+            with ca(f"G2 [{rong}] gỡ quyền sửa đơn lúc form đã điền đủ"):
+                x = tao_nv(f"g.sua.{rong}", "controller", hien="Đang Sửa Đơn")
+                m = Man(b, rong, x)
+
+                def sua(ten):
+                    m.mo(f"/don?don={don[0]}", 1200)
+                    m.p.get_by_role("button", name="Thao tác").last.click()
+                    m.p.get_by_role("menuitem", name="Sửa", exact=True).click()
+                    m.p.locator("#khach-name").wait_for()
+                    m.p.wait_for_timeout(1000)
+                    m.p.locator("#khach-name").fill(ten)
+                ten_db = lambda: dong(f"SELECT ship_address->>'name' FROM ord.orders WHERE id = '{don[0]}'")[0][0]
+                sua(f"Tên Được Lưu {rong}")
+                m.p.get_by_role("button", name="Lưu", exact=True).last.click()
+                m.yen(2500)
+                kiem(f"G2 [{rong}] đối chứng: còn quyền thì sửa đơn lưu được", ten_db() == f"Tên Được Lưu {rong}", ten_db())
+                sua("Tên Không Được Lưu")
+                r = tich("controller", HANG_CUA["order.update"], False)
+                m.api.clear()
+                m.p.get_by_role("button", name="Lưu", exact=True).last.click()
+                m.yen(1500)
+                m.anh("G2-luu-bi-tu-choi")
+                t = m.chu()
+                kiem(f"G2 [{rong}] bấm Lưu sau khi bị gỡ quyền: máy chủ 403, có câu báo, đơn không đổi, chữ đang gõ còn nguyên, không trắng",
+                     r[0] == 200 and any(z[0] == 403 and z[1] != "GET" for z in m.api) and "quyền" in t and ten_db() == f"Tên Được Lưu {rong}" and not m.loi and not trang(m)
+                     and m.p.locator("#khach-name").count() == 1 and m.p.locator("#khach-name").input_value() == "Tên Không Được Lưu", ([z for z in m.api if z[0] >= 400], [z for z in t.splitlines() if "quyền" in z][:3], m.loi))
+                tich("controller", HANG_CUA["order.update"], True)
+                m.dong()
+
             with ca(f"G3 [{rong}] khóa, đặt lại mật khẩu lúc đang mở màn"):
                 x = tao_nv(f"g.ba.{rong}", "controller", hien="Bị Khóa Giữa Chừng")
                 m = Man(b, rong, x)
