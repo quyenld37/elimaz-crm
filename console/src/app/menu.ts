@@ -122,7 +122,6 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
         "Chờ duyệt gửi",
         "Khiếu nại",
         "Xác nhận thanh toán",
-        "Yêu cầu về đơn hàng",
       ],
     },
   ],
