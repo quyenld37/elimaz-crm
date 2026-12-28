@@ -23,6 +23,7 @@ import {
   ListPending,
   ColumnMenu,
   EmptyBlock,
+  LockedField,
   LockedItem,
   PageHeader,
   Pager,
@@ -40,7 +41,6 @@ import {
   SearchBox,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
-import { LockedField } from "./LockedField";
 import { ProgramDetail } from "./ProgramDetail";
 import { ProgramForm } from "./ProgramForm";
 import { DesktopTable, PhoneRow, type RowProps } from "./ProgramTable";

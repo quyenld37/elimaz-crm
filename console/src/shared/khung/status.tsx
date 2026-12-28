@@ -67,6 +67,14 @@ export const PROGRAM_HUE: Readonly<Record<"running" | "upcoming" | "disabled" | 
   disabled: "gray",
   ended: "gray",
 };
+/** Chiến dịch giảm giá. */
+export const CAMPAIGN_HUE: Readonly<Record<"draft" | "paused" | "scheduled" | "active" | "ended", Hue>> = {
+  draft: "gray",
+  paused: "amber",
+  scheduled: "sky",
+  active: "green",
+  ended: "gray",
+};
 /** Từng mã trong một đợt coupon. */
 export const CODE_HUE: Readonly<Record<"new" | "used" | "cancelled" | "given", Hue>> = {
   new: "violet",

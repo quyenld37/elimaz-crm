@@ -26,7 +26,7 @@ export {
   parseMoney,
 } from "./format";
 /** Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ. */
-export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
+export { CAMPAIGN_HUE, CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
 export type { Hue } from "./status";
 /** Nhãn hội thoại theo màu đặt ở Cài đặt. */
 export { TAG_COLORS, TagChip } from "./TagChip";
@@ -54,6 +54,10 @@ export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock 
 /** Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport. */
 export { FormDialog, useReport } from "./FormDialog";
 export type { FormReport } from "./FormDialog";
+/** Ô có nhãn kèm lỗi, gợi ý; chân form có Hủy, Lưu. */
+export { FormFooter, Labeled } from "./FormParts";
+/** Ô nhập chưa làm: hiện đúng chỗ, có ổ khóa. */
+export { LockedField } from "./LockedField";
 /** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedTabs hàng tab, LockedMenu một nút mở ra danh sách. CreateMenu: nút Thêm mới có mục khóa. */
 export {
   CreateMenu,

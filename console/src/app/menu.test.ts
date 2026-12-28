@@ -127,7 +127,6 @@ describe("buildMenu", () => {
       "Đổi điểm",
       "Quà tặng",
       "Hoa hồng bán hàng",
-      "Chiến dịch giảm giá",
       "Flash sale",
       "Quà sinh nhật",
     ]);

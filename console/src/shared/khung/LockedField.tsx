@@ -1,8 +1,8 @@
-// Ô của Nhanh chưa làm: vẫn hiện đúng chỗ, chữ mờ, có ổ khóa.
+// Ô chưa làm: vẫn hiện đúng chỗ, chữ mờ, có ổ khóa.
 import { Lock } from "lucide-react";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { INPUT } from "../../shared/khung";
+import { INPUT } from "./MoneyInput";
 
 export function LockedField({ label, text }: { label: string; text: string }) {
   return (

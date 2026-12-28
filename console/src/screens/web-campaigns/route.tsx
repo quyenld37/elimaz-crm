@@ -1,6 +1,7 @@
-// Màn Chiến dịch giảm giá: danh sách, tạo, sửa (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M5 Task 458
-// (M5-46), menu nhóm "Khuyến mãi" có sẵn.
-import { DangLamLai } from "../../shell/DangLamLai";
+// Màn Chiến dịch giảm giá (tự đăng ký, quy ước src/app/loadScreens.ts). Thêm, sửa, xem đều là popup trên danh sách.
+import { Navigate } from "react-router";
+import { CampaignList } from "./CampaignList";
+import { CampaignRedirect } from "./CampaignRedirect";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
@@ -11,10 +12,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Khuyến mãi",
     permission: "promotion.read",
     also: ["/khuyen-mai/chien-dich/moi", "/khuyen-mai/chien-dich/:id"],
-    // Chưa làm: menu hiện dòng khóa thay cho màn này (src/app/menu.ts).
-    hidden: true,
     order: 20,
-    element: <DangLamLai />,
+    element: <CampaignList />,
   },
   // Trang ẩn, order lớn: currentScreen lấy màn khớp đầu tiên theo order ("moi" đứng trước ":id").
   {
@@ -24,7 +23,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "promotion.read",
     hidden: true,
     order: 900,
-    element: <DangLamLai />,
+    element: <Navigate to="/khuyen-mai/chien-dich?sua=moi" replace />,
   },
   {
     path: "/khuyen-mai/chien-dich/:id",
@@ -33,6 +32,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "promotion.read",
     hidden: true,
     order: 901,
-    element: <DangLamLai />,
+    element: <CampaignRedirect />,
   },
 ];

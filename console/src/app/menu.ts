@@ -132,7 +132,6 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
         "Đổi điểm",
         "Quà tặng",
         "Hoa hồng bán hàng",
-        "Chiến dịch giảm giá",
         "Flash sale",
         "Quà sinh nhật",
       ],
