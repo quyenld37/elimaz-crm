@@ -1,6 +1,6 @@
 // Chiến dịch giảm giá giả cho dev:gia: đủ năm trạng thái, thêm, sửa, xem trước, bật, tạm dừng, xóa trong bộ nhớ. Thử lỗi:
 // tên "mất mạng" → 503; tên "người khác sửa" → lần ghi nào cũng báo có người vừa sửa.
-import { CATEGORIES } from "./fakeDon.ts";
+import { CAMPAIGN, CATEGORIES, campaignPrice } from "./fakeDon.ts";
 import { PRODUCTS, id } from "./fakeSanPhamList.ts";
 import type { WebCampaign, WebCampaignInput, WebCampaignSample } from "../src/api/types.gen.ts";
 
@@ -114,6 +114,28 @@ function covered(c: Pick<Row, "scope" | "targetIds">) {
   const cats = tree(c.targetIds);
   return SELLING.filter((p) => cats.has(categoryOf(p.id)));
 }
+/** Chiến dịch "Mọi đơn" đang chạy giảm nhiều nhất cho món. Món của đơn giả không có trong danh sách sản phẩm thì theo danh
+ * mục chia đều theo mã. */
+CAMPAIGN.of = (variantId, price) => {
+  const p = SELLING.find((x) => x.variants.some((v) => v.id === variantId));
+  const guess = cat(Number.parseInt(variantId.slice(-12), 16) % CATEGORIES.length);
+  const hit = ROWS.filter((c) => statusOf(c) === "active" && c.appliesTo === "all_orders")
+    .filter((c) =>
+      p !== undefined
+        ? covered(c).includes(p)
+        : c.scope === "all" || (c.scope === "categories" && tree(c.targetIds).has(guess)),
+    )
+    .sort((a, b) => b.percent - a.percent)[0];
+  if (hit === undefined) return undefined;
+  const sale = Math.floor((price * (100 - hit.percent)) / 100_000) * 1000;
+  return {
+    id: hit.id,
+    name: hit.name,
+    percent: hit.percent,
+    unitDiscount: price - sale,
+    allowCoupon: hit.allowCoupon,
+  };
+};
 const targetsOf = (kind: "product" | "category") =>
   kind === "product"
     ? SELLING.map((p) => ({ id: p.id, code: p.code, name: p.name }))
@@ -187,6 +209,8 @@ function answer(method: string, url: URL, body: Obj): Reply | undefined {
     });
   const text = fold(q.get("q") ?? "");
   switch (`${method} ${path}`) {
+    case "POST /orders/campaign-prices":
+      return ok({ items: (body.variantIds as string[]).flatMap((v) => campaignPrice(v) ?? []) });
     case "GET /web-campaign-settings":
       return ok({ maxPercent: CAP });
     case "GET /web-campaign-targets":

@@ -4,6 +4,7 @@ import type {
   Address,
   CreateOrderRequest,
   EditScope,
+  LineCampaignRef,
   OldArea,
   Order,
   OrderWarning,
@@ -128,6 +129,8 @@ export interface FormLine {
   variantId: string;
   qty: number;
   lineDiscount: number;
+  /** Chiến dịch và số giảm mỗi cái đang hiện (campaignLines.ts). */
+  campaign?: LineCampaignRef;
 }
 
 export interface FormState {
@@ -196,6 +199,7 @@ export function buildRequest(f: FormState, intent: Intent): CreateOrderRequest {
       qty: l.qty,
       ...(l.unitPrice === undefined ? {} : { unitPrice: l.unitPrice }),
       ...(l.lineDiscount > 0 ? { lineDiscount: l.lineDiscount } : {}),
+      ...(l.campaign === undefined ? {} : { campaign: l.campaign }),
     })),
     ...(shipAddress === undefined ? {} : { shipAddress }),
     shippingFee: f.shippingFee,
@@ -245,12 +249,17 @@ export function buildUpdate(f: FormState, o: Order, scope: EditScope): UpdateOrd
     qty: l.qty,
     ...(l.unitPrice === undefined ? {} : { unitPrice: l.unitPrice }),
     ...(l.lineDiscount > 0 ? { lineDiscount: l.lineDiscount } : {}),
+    ...(l.campaign === undefined ? {} : { campaign: l.campaign }),
   }));
   const curLines = o.items.map((it) => ({
     itemId: it.id,
     variantId: it.variantId,
     qty: it.qty,
-    ...((it.lineDiscount ?? 0) > 0 ? { lineDiscount: it.lineDiscount } : {}),
+    ...(it.campaign !== undefined
+      ? { campaign: { id: it.campaign.id, unitDiscount: it.campaign.unitDiscount } }
+      : (it.lineDiscount ?? 0) > 0
+        ? { lineDiscount: it.lineDiscount }
+        : {}),
   }));
   if (scope.lines && JSON.stringify(lines) !== JSON.stringify(curLines)) put("lines", lines);
   if (scope.discounts && f.orderDiscount !== (o.orderDiscount ?? 0)) put("orderDiscount", f.orderDiscount);

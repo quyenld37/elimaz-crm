@@ -1,9 +1,13 @@
 // Ô nhập của một món trong đơn, dùng chung cho bảng của màn Đơn hàng và bản gọn trong Hộp chat.
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { Minus, Plus, Trash2, TriangleAlert } from "lucide-react";
+import type { LineCampaign } from "../../api";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { cn } from "cn";
-import { INPUT, formatCount, moneyInput } from "../../shared/khung";
+import { INPUT, Money, formatCount, moneyInput } from "../../shared/khung";
+import type { ChangedPrice } from "./campaignLines";
 import { qtyOf, type Discount } from "./formRules";
 
 /** Nhãn tồn của một món: xanh khi đủ bán. */
@@ -18,6 +22,43 @@ export function StockChip({ available, qty }: { available: number | undefined; q
     >
       Tồn {formatCount(available)}
     </span>
+  );
+}
+
+/** Chiến dịch đang áp ở dòng. Tên rỗng: chiến dịch đã xóa. */
+export function CampaignNote({ campaign: c }: { campaign: LineCampaign | undefined }) {
+  if (c === undefined) return null;
+  return (
+    <div className="mt-0.5 line-clamp-2 text-xs text-st-orange-fg">
+      Chiến dịch giảm {String(c.percent)}%{!c.allowCoupon && ", không áp mã giảm giá"}
+      {c.name !== "" && `: ${c.name}`}
+    </div>
+  );
+}
+
+/** Giá chiến dịch đổi lúc đang lên đơn: giá cũ, giá mới từng món. Hiện ra thì cuộn tới, vì nút Lưu ở xa khối sản phẩm. */
+export function ChangedPrices({ items }: { items: readonly ChangedPrice[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (items.length > 0) box.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [items]);
+  if (items.length === 0) return null;
+  return (
+    <Alert ref={box}>
+      <TriangleAlert />
+      <AlertTitle>Giá chiến dịch vừa đổi, đơn chưa lưu</AlertTitle>
+      <AlertDescription>
+        <ul className="flex flex-col gap-1">
+          {items.map((x) => (
+            <li key={x.key}>
+              {x.name}: <Money value={x.was} className="line-through" /> →{" "}
+              <Money value={x.now} className="font-semibold" />
+            </li>
+          ))}
+        </ul>
+        Báo khách giá mới rồi bấm Lưu lại.
+      </AlertDescription>
+    </Alert>
   );
 }
 

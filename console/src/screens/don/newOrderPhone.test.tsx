@@ -36,6 +36,7 @@ function api(
       seen.push(pathname);
       // Phí ship gợi ý: form hỏi trước khi cho lưu, không phải lệnh tạo đơn đang kiểm.
       if (pathname === "/api/v1/orders/shipping-fee") return reply({ fee: 30_000 });
+      if (pathname === "/api/v1/orders/campaign-prices") return reply({ items: [] });
       if (req.method === "POST") {
         posts.push(await bodyOf(req));
         return reply({ id: "o2", code: "DH2", version: 1, items: [] }, 201);
@@ -58,8 +59,9 @@ function api(
 const open = (element: React.ReactNode) => renderScreens([], "/x", [{ path: "/x", element }]);
 const phoneBox = () => screen.getByLabelText("Số điện thoại");
 const save = async () => {
-  // Đang tính phí ship thì form chưa cho lưu.
+  // Đang hỏi giá chiến dịch hay tính phí ship thì form chưa cho lưu.
   await waitFor(() => {
+    expect(screen.queryByText("Đang hỏi giá chiến dịch…")).toBeNull();
     expect(screen.queryByText("Đang tính phí ship…")).toBeNull();
   });
   fireEvent.click(screen.getByRole("button", { name: "Lưu" }));
