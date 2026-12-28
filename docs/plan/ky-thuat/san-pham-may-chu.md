@@ -226,4 +226,4 @@ type CategoryInUseError struct{ Products, Children int } // Is ErrCategoryInUse 
 **Chỗ dễ sai:** nhập sản phẩm từ Nhanh (`nhanh-import-products`) hoặc từ Excel có dòng Đang bán không được bị chặn oan: rà đường gọi trước khi sửa.
 
 - [x] **Bước 1: test thất bại.** `TestUpdateProduct_ActivateNotReady` (thiếu ảnh → 422, tên sửa cùng lúc cũng không lưu), `TestUpdateProduct_ActivateReady`, `TestUpdateProduct_ActiveStays`, `TestReadiness_NoTagOK`, `TestProductImport_ActiveUnchanged`.
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → `reviewer` ĐẠT (`model: opus`) → commit → pull request → CI xanh → đánh ✅.
+- [x] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → `reviewer` ĐẠT (`model: opus`) → commit → pull request → CI xanh → đánh ✅.
