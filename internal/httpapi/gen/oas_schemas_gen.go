@@ -9546,7 +9546,8 @@ type CampaignTarget struct {
 	// Mã mẫu, hay slug của danh mục.
 	Code string `json:"code"`
 	Name string `json:"name"`
-	// Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục (Task 487).
+	// Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục và các danh mục con còn
+	// dùng (Task 487, KM-4).
 	ModelCount OptInt32 `json:"modelCount"`
 }
 
@@ -46417,6 +46418,52 @@ func (o OptVariantStock) Or(d VariantStock) VariantStock {
 	return d
 }
 
+// NewOptWebCampaignAppliesTo returns new OptWebCampaignAppliesTo with value set to v.
+func NewOptWebCampaignAppliesTo(v WebCampaignAppliesTo) OptWebCampaignAppliesTo {
+	return OptWebCampaignAppliesTo{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebCampaignAppliesTo is optional WebCampaignAppliesTo.
+type OptWebCampaignAppliesTo struct {
+	Value WebCampaignAppliesTo
+	Set   bool
+}
+
+// IsSet returns true if OptWebCampaignAppliesTo was set.
+func (o OptWebCampaignAppliesTo) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebCampaignAppliesTo) Reset() {
+	var v WebCampaignAppliesTo
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebCampaignAppliesTo) SetTo(v WebCampaignAppliesTo) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebCampaignAppliesTo) Get() (v WebCampaignAppliesTo, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebCampaignAppliesTo) Or(d WebCampaignAppliesTo) WebCampaignAppliesTo {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptWebCampaignPreviewCounts returns new OptWebCampaignPreviewCounts with value set to v.
 func NewOptWebCampaignPreviewCounts(v WebCampaignPreviewCounts) OptWebCampaignPreviewCounts {
 	return OptWebCampaignPreviewCounts{
@@ -78680,19 +78727,20 @@ func (*WebBirthdayStopResult) webBirthdayStopRes() {}
 
 // Ref: #/components/schemas/WebCampaign
 type WebCampaign struct {
-	ID          uuid.UUID         `json:"id"`
-	Name        string            `json:"name"`
-	Percent     int32             `json:"percent"`
-	Scope       WebCampaignScope  `json:"scope"`
-	TargetIds   []uuid.UUID       `json:"targetIds"`
-	AllowCoupon bool              `json:"allowCoupon"`
-	Clearance   bool              `json:"clearance"`
-	StartsAt    time.Time         `json:"startsAt"`
-	EndsAt      time.Time         `json:"endsAt"`
-	State       WebCampaignState  `json:"state"`
-	Status      WebCampaignStatus `json:"status"`
-	Revision    int32             `json:"revision"`
-	LinkKey     string            `json:"linkKey"`
+	ID          uuid.UUID            `json:"id"`
+	Name        string               `json:"name"`
+	Percent     int32                `json:"percent"`
+	Scope       WebCampaignScope     `json:"scope"`
+	TargetIds   []uuid.UUID          `json:"targetIds"`
+	AllowCoupon bool                 `json:"allowCoupon"`
+	Clearance   bool                 `json:"clearance"`
+	AppliesTo   WebCampaignAppliesTo `json:"appliesTo"`
+	StartsAt    time.Time            `json:"startsAt"`
+	EndsAt      time.Time            `json:"endsAt"`
+	State       WebCampaignState     `json:"state"`
+	Status      WebCampaignStatus    `json:"status"`
+	Revision    int32                `json:"revision"`
+	LinkKey     string               `json:"linkKey"`
 	// Đường dẫn trang chiến dịch trên website, /uu-dai/<tên>-.
 	Path string `json:"path"`
 	// Liên kết đầy đủ = gốc website (cấu hình WEBSITE_ORIGIN) + path (Task 487).
@@ -78745,6 +78793,11 @@ func (s *WebCampaign) GetAllowCoupon() bool {
 // GetClearance returns the value of Clearance.
 func (s *WebCampaign) GetClearance() bool {
 	return s.Clearance
+}
+
+// GetAppliesTo returns the value of AppliesTo.
+func (s *WebCampaign) GetAppliesTo() WebCampaignAppliesTo {
+	return s.AppliesTo
 }
 
 // GetStartsAt returns the value of StartsAt.
@@ -78852,6 +78905,11 @@ func (s *WebCampaign) SetClearance(val bool) {
 	s.Clearance = val
 }
 
+// SetAppliesTo sets the value of AppliesTo.
+func (s *WebCampaign) SetAppliesTo(val WebCampaignAppliesTo) {
+	s.AppliesTo = val
+}
+
 // SetStartsAt sets the value of StartsAt.
 func (s *WebCampaign) SetStartsAt(val time.Time) {
 	s.StartsAt = val
@@ -78926,6 +78984,49 @@ func (*WebCampaign) createWebCampaignRes()   {}
 func (*WebCampaign) getWebCampaignRes()      {}
 func (*WebCampaign) saveWebCampaignRes()     {}
 func (*WebCampaign) setWebCampaignStateRes() {}
+
+// Nơi áp — web chỉ website; all_orders website và đơn nhân viên lên (KM-4).
+// Ref: #/components/schemas/WebCampaignAppliesTo
+type WebCampaignAppliesTo string
+
+const (
+	WebCampaignAppliesToWeb       WebCampaignAppliesTo = "web"
+	WebCampaignAppliesToAllOrders WebCampaignAppliesTo = "all_orders"
+)
+
+// AllValues returns all WebCampaignAppliesTo values.
+func (WebCampaignAppliesTo) AllValues() []WebCampaignAppliesTo {
+	return []WebCampaignAppliesTo{
+		WebCampaignAppliesToWeb,
+		WebCampaignAppliesToAllOrders,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebCampaignAppliesTo) MarshalText() ([]byte, error) {
+	switch s {
+	case WebCampaignAppliesToWeb:
+		return []byte(s), nil
+	case WebCampaignAppliesToAllOrders:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebCampaignAppliesTo) UnmarshalText(data []byte) error {
+	switch WebCampaignAppliesTo(data) {
+	case WebCampaignAppliesToWeb:
+		*s = WebCampaignAppliesToWeb
+		return nil
+	case WebCampaignAppliesToAllOrders:
+		*s = WebCampaignAppliesToAllOrders
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Số chiến dịch chưa xóa theo trạng thái hiển thị; draft + paused + scheduled + active
 // + ended = total.
@@ -79011,9 +79112,11 @@ type WebCampaignInput struct {
 	// Dòng có chiến dịch này vẫn được dùng mã giảm giá.
 	AllowCoupon OptBool `json:"allowCoupon"`
 	// Hàng cắt mã — mẫu thuộc chiến dịch đang chạy hiện ở "Siêu ưu đãi".
-	Clearance OptBool   `json:"clearance"`
-	StartsAt  time.Time `json:"startsAt"`
-	EndsAt    time.Time `json:"endsAt"`
+	Clearance OptBool `json:"clearance"`
+	// Không gửi thì là web (chỉ website).
+	AppliesTo OptWebCampaignAppliesTo `json:"appliesTo"`
+	StartsAt  time.Time               `json:"startsAt"`
+	EndsAt    time.Time               `json:"endsAt"`
 }
 
 // GetName returns the value of Name.
@@ -79044,6 +79147,11 @@ func (s *WebCampaignInput) GetAllowCoupon() OptBool {
 // GetClearance returns the value of Clearance.
 func (s *WebCampaignInput) GetClearance() OptBool {
 	return s.Clearance
+}
+
+// GetAppliesTo returns the value of AppliesTo.
+func (s *WebCampaignInput) GetAppliesTo() OptWebCampaignAppliesTo {
+	return s.AppliesTo
 }
 
 // GetStartsAt returns the value of StartsAt.
@@ -79084,6 +79192,11 @@ func (s *WebCampaignInput) SetAllowCoupon(val OptBool) {
 // SetClearance sets the value of Clearance.
 func (s *WebCampaignInput) SetClearance(val OptBool) {
 	s.Clearance = val
+}
+
+// SetAppliesTo sets the value of AppliesTo.
+func (s *WebCampaignInput) SetAppliesTo(val OptWebCampaignAppliesTo) {
+	s.AppliesTo = val
 }
 
 // SetStartsAt sets the value of StartsAt.
@@ -79169,9 +79282,12 @@ func (*WebCampaignPage) listWebCampaignsRes() {}
 
 // Ref: #/components/schemas/WebCampaignPreview
 type WebCampaignPreview struct {
-	Revision     int32               `json:"revision"`
-	ModelCount   int32               `json:"modelCount"`
-	VariantCount int32               `json:"variantCount"`
+	Revision     int32 `json:"revision"`
+	ModelCount   int32 `json:"modelCount"`
+	VariantCount int32 `json:"variantCount"`
+	// Số mẫu sẽ đổi giá đang nằm trong một chiến dịch khác đã bật và chồng
+	// giờ (khách được giá thấp hơn, không cộng dồn).
+	OverlapCount int32               `json:"overlapCount"`
 	Samples      []WebCampaignSample `json:"samples"`
 }
 
@@ -79188,6 +79304,11 @@ func (s *WebCampaignPreview) GetModelCount() int32 {
 // GetVariantCount returns the value of VariantCount.
 func (s *WebCampaignPreview) GetVariantCount() int32 {
 	return s.VariantCount
+}
+
+// GetOverlapCount returns the value of OverlapCount.
+func (s *WebCampaignPreview) GetOverlapCount() int32 {
+	return s.OverlapCount
 }
 
 // GetSamples returns the value of Samples.
@@ -79208,6 +79329,11 @@ func (s *WebCampaignPreview) SetModelCount(val int32) {
 // SetVariantCount sets the value of VariantCount.
 func (s *WebCampaignPreview) SetVariantCount(val int32) {
 	s.VariantCount = val
+}
+
+// SetOverlapCount sets the value of OverlapCount.
+func (s *WebCampaignPreview) SetOverlapCount(val int32) {
+	s.OverlapCount = val
 }
 
 // SetSamples sets the value of Samples.
@@ -79256,11 +79382,13 @@ func (s *WebCampaignPreviewCounts) SetVariantCount(val int32) {
 
 // Ref: #/components/schemas/WebCampaignPublic
 type WebCampaignPublic struct {
-	ID          uuid.UUID         `json:"id"`
-	SellerId    uuid.UUID         `json:"sellerId"`
-	Name        string            `json:"name"`
-	Percent     int32             `json:"percent"`
-	Scope       WebCampaignScope  `json:"scope"`
+	ID       uuid.UUID        `json:"id"`
+	SellerId uuid.UUID        `json:"sellerId"`
+	Name     string           `json:"name"`
+	Percent  int32            `json:"percent"`
+	Scope    WebCampaignScope `json:"scope"`
+	// Mẫu, hay danh mục đã chọn cộng mọi danh mục con còn dùng (KM-4); có thể nhiều
+	// hơn 30.
 	TargetIds   []uuid.UUID       `json:"targetIds"`
 	AllowCoupon bool              `json:"allowCoupon"`
 	Clearance   bool              `json:"clearance"`

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -93,6 +94,12 @@ func (e *quoteEnv) campaign(percent int, allowCoupon bool, products ...uuid.UUID
 	if len(products) > 0 {
 		in.Scope, in.TargetIDs = promotion.ScopeProducts, products
 	}
+	return e.enableCampaign(in)
+}
+
+// enableCampaign tạo, xem trước rồi bật chiến dịch in.
+func (e *quoteEnv) enableCampaign(in promotion.WebCampaignInput) promotion.WebCampaign {
+	e.t.Helper()
 	w := promotion.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
 	a := promotion.Actor{TenantID: e.tenant, UserID: e.actor.UserID}
 	var out promotion.WebCampaign
@@ -503,5 +510,71 @@ func (c quoteCart) check(rt *rapid.T, in order.WebQuoteInput, q order.WebQuote) 
 	if merch != q.Merchandise || camp != q.CampaignDiscount || coup != q.CouponDiscount ||
 		q.GrandTotal != net+in.ShippingFee || q.GrandTotal != q.Merchandise-q.CampaignDiscount-q.CouponDiscount+q.ShippingFee {
 		rt.Fatalf("tổng: %+v", q)
+	}
+}
+
+// categoryTree tạo cây ao > ao-so-mi > ao-so-mi-lua và danh mục vay; inTree nằm ở ao-so-mi-lua, outside ở vay.
+func (e *quoteEnv) categoryTree(inTree, outside uuid.UUID) [4]uuid.UUID {
+	e.t.Helper()
+	var cats [4]uuid.UUID
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		for i, c := range []struct {
+			slug   string
+			parent int
+		}{{"ao", -1}, {"ao-so-mi", 0}, {"ao-so-mi-lua", 1}, {"vay", -1}} {
+			var parent *uuid.UUID
+			depth := 1
+			if c.parent >= 0 {
+				parent, depth = &cats[c.parent], c.parent+2
+			}
+			if err := tx.QueryRow(e.t.Context(), `INSERT INTO catalog.categories (tenant_id, parent_id, name, slug, depth)
+				VALUES ($1, $2, $3, $3, $4) RETURNING id`, e.tenant, parent, c.slug, depth).Scan(&cats[i]); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		for p, c := range map[uuid.UUID]uuid.UUID{inTree: cats[2], outside: cats[3]} {
+			if _, err := tx.Exec(e.t.Context(), `UPDATE catalog.products SET category_id = $1 WHERE id = $2`, c, p); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+		}
+		return nil
+	})
+	return cats
+}
+
+// [KM-4] Web hiện một giá, giỏ hàng tính một giá: chiến dịch ở danh mục cha, mẫu ở danh mục cháu. Website lọc mẫu theo
+// đúng danh mục trong danh sách đích CRM công bố (CoverIDs); mẫu nào web thấy giảm thì báo giá phải giảm đúng bằng thế.
+func TestCampaign_ChildCategory_WebQuoteMatches(t *testing.T) {
+	t.Parallel()
+	e := newQuoteEnv(t)
+	inTree, v1 := e.product(5, 333333)
+	outside, v2 := e.product(5, 200000)
+	cats := e.categoryTree(inTree, outside)
+	e.enableCampaign(promotion.WebCampaignInput{
+		Name: "Áo", Percent: 30, Scope: promotion.ScopeCategories, TargetIDs: []uuid.UUID{cats[0]},
+		StartsAt: e.now.Add(-time.Hour), EndsAt: e.now.Add(time.Hour),
+	})
+	var published []promotion.WebCampaign
+	if err := e.app(func(tx pgx.Tx) (err error) {
+		published, err = promotion.WebCampaigns(t.Context(), tx, e.now)
+		return err //nolint:wrapcheck // test
+	}); err != nil || len(published) != 1 {
+		t.Fatalf("danh sách công bố: %+v %v", published, err)
+	}
+	q := e.mustQuote(order.WebQuoteInput{Lines: []order.WebLine{wl(v1[0], 2, 333333), wl(v2[0], 1, 200000)}})
+	for i, want := range []struct {
+		cat      uuid.UUID
+		list     int64
+		qty      int64
+		discount int64
+	}{{cats[2], 333333, 2, 200000}, {cats[3], 200000, 1, 0}} {
+		var onWeb int64
+		if slices.Contains(published[0].CoverIDs, want.cat) {
+			sale, _ := promotion.CampaignPrice(want.list, published[0].Percent)
+			onWeb = want.list - sale
+		}
+		if got := q.Lines[i].CampaignDiscount; got != want.discount || got != onWeb*want.qty {
+			t.Fatalf("dòng %d: báo giá giảm %d, web hiện giảm %d × %d, cần %d", i+1, got, onWeb, want.qty, want.discount)
+		}
 	}
 }

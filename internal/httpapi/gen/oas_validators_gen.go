@@ -43310,6 +43310,17 @@ func (s *WebCampaign) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.AppliesTo.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "appliesTo",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.State.Validate(); err != nil {
 			return err
 		}
@@ -43371,6 +43382,17 @@ func (s *WebCampaign) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s WebCampaignAppliesTo) Validate() error {
+	switch s {
+	case "web":
+		return nil
+	case "all_orders":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s *WebCampaignInput) Validate() error {
@@ -43450,6 +43472,24 @@ func (s *WebCampaignInput) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "targetIds",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.AppliesTo.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "appliesTo",
 			Error: err,
 		})
 	}

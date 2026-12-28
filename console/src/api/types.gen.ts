@@ -6964,6 +6964,11 @@ export type OrderCodSummary = {
 
 export type WebCampaignScope = 'all' | 'products' | 'categories';
 
+/**
+ * Nơi áp — web chỉ website; all_orders website và đơn nhân viên lên (KM-4)
+ */
+export type WebCampaignAppliesTo = 'web' | 'all_orders';
+
 export type WebCampaignState = 'draft' | 'enabled' | 'paused';
 
 /**
@@ -7136,6 +7141,7 @@ export type WebCampaignInput = {
      * Hàng cắt mã — mẫu thuộc chiến dịch đang chạy hiện ở "Siêu ưu đãi"
      */
     clearance?: boolean;
+    appliesTo?: WebCampaignAppliesTo;
     startsAt: string;
     endsAt: string;
 };
@@ -7159,6 +7165,10 @@ export type WebCampaignPreview = {
     revision: number;
     modelCount: number;
     variantCount: number;
+    /**
+     * Số mẫu sẽ đổi giá đang nằm trong một chiến dịch khác đã bật và chồng giờ (khách được giá thấp hơn, không cộng dồn)
+     */
+    overlapCount: number;
     samples: Array<WebCampaignSample>;
 };
 
@@ -7194,6 +7204,7 @@ export type WebCampaign = {
     targetIds: Array<string>;
     allowCoupon: boolean;
     clearance: boolean;
+    appliesTo: WebCampaignAppliesTo;
     startsAt: string;
     endsAt: string;
     state: WebCampaignState;
@@ -7235,7 +7246,7 @@ export type CampaignTarget = {
     code: string;
     name: string;
     /**
-     * Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục (Task 487)
+     * Chỉ danh mục — số mẫu đang bán, chưa xóa trong danh mục và các danh mục con còn dùng (Task 487, KM-4)
      */
     modelCount?: number;
 };
@@ -7258,6 +7269,9 @@ export type WebCampaignPublic = {
     name: string;
     percent: number;
     scope: WebCampaignScope;
+    /**
+     * Mẫu, hay danh mục đã chọn cộng mọi danh mục con còn dùng (KM-4); có thể nhiều hơn 30
+     */
     targetIds: Array<string>;
     allowCoupon: boolean;
     clearance: boolean;

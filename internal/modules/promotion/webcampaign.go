@@ -52,14 +52,16 @@ var (
 )
 
 // WebCampaign là một chiến dịch giảm giá web. TargetIDs: mã mẫu (products) hay mã danh mục (categories), rỗng khi
-// all. Preview là bản xem trước đã ghi (nil: chưa xem); chỉ có hiệu lực khi Preview.Revision = Revision.
+// all. CoverIDs: mã mà phạm vi thật sự phủ (TargetIDs, với danh mục thì cộng mọi danh mục con còn dùng); chỉ có khi đọc
+// chiến dịch từ database, bản trả về của lệnh tạo và lưu để trống. Preview là bản xem trước đã ghi (nil: chưa xem); chỉ có hiệu lực khi Preview.Revision = Revision.
 type WebCampaign struct {
 	ID, SellerID           uuid.UUID
 	Name                   string
 	Percent                int
 	Scope                  string
-	TargetIDs              []uuid.UUID
+	TargetIDs, CoverIDs    []uuid.UUID
 	AllowCoupon, Clearance bool
+	AppliesTo              string
 	StartsAt, EndsAt       time.Time
 	State                  string
 	LinkKey                string
@@ -82,19 +84,22 @@ type PreviewSample struct {
 	ListPrice, SalePrice int64
 }
 
-// Preview là kết quả xem trước: số đếm và tối đa 12 biến thể mẫu.
+// Preview là kết quả xem trước: số đếm và tối đa 12 biến thể mẫu. Overlap là số mẫu sẽ đổi giá đang nằm trong một chiến
+// dịch khác đã bật và chồng giờ (chỉ để báo; không tính vào phép so "xem trước khớp" lúc bật).
 type Preview struct {
 	PreviewCounts
+	Overlap int
 	Samples []PreviewSample
 }
 
-// WebCampaignInput là nội dung nhân viên nhập (tạo, lưu).
+// WebCampaignInput là nội dung nhân viên nhập (tạo, lưu). AppliesTo rỗng là AppliesWeb.
 type WebCampaignInput struct {
 	Name                   string
 	Percent                int
 	Scope                  string
 	TargetIDs              []uuid.UUID
 	AllowCoupon, Clearance bool
+	AppliesTo              string
 	StartsAt, EndsAt       time.Time
 }
 
@@ -114,7 +119,7 @@ type CampaignChange struct {
 }
 
 // CampaignTarget là một đích chọn được (mẫu: mã mẫu; danh mục: slug). ModelCount chỉ có ở danh mục: số mẫu đang bán,
-// chưa xóa của người bán trong danh mục.
+// chưa xóa của người bán trong danh mục và các danh mục con còn dùng.
 type CampaignTarget struct {
 	ID         uuid.UUID
 	Code, Name string
@@ -168,7 +173,7 @@ func (c WebCampaign) AuditFields() map[string]any {
 	}
 	return map[string]any{
 		"name": c.Name, "percent": c.Percent, "scope": c.Scope, "targetIds": ids, "allowCoupon": c.AllowCoupon,
-		"clearance": c.Clearance, "startsAt": c.StartsAt.UTC(), "endsAt": c.EndsAt.UTC(), "state": c.State,
+		"clearance": c.Clearance, "appliesTo": c.AppliesTo, "startsAt": c.StartsAt.UTC(), "endsAt": c.EndsAt.UTC(), "state": c.State,
 		"revision": c.Revision,
 	}
 }
@@ -188,8 +193,8 @@ func (w Writer) CreateCampaign(ctx context.Context, tx pgx.Tx, a Actor, seller u
 	for range insertAttempts {
 		row, err = q.InsertWebCampaign(ctx, store.InsertWebCampaignParams{
 			ID: uuid.New(), SellerID: seller, Name: in.Name, Percent: int32(in.Percent), //nolint:gosec // G115: 1–99
-			Scope: in.Scope, AllowCoupon: in.AllowCoupon, Clearance: in.Clearance, StartsAt: in.StartsAt,
-			EndsAt: in.EndsAt, CreatedBy: a.UserID,
+			Scope: in.Scope, AllowCoupon: in.AllowCoupon, Clearance: in.Clearance, AppliesTo: in.AppliesTo,
+			StartsAt: in.StartsAt, EndsAt: in.EndsAt, CreatedBy: a.UserID,
 		})
 		if err == nil {
 			inserted = true
@@ -229,7 +234,7 @@ func (w Writer) SaveCampaign(ctx context.Context, tx pgx.Tx, a Actor, seller, id
 	}
 	row, err := q.UpdateWebCampaign(ctx, store.UpdateWebCampaignParams{
 		Name: in.Name, Percent: int32(in.Percent), Scope: in.Scope, AllowCoupon: in.AllowCoupon, //nolint:gosec // G115: 1–99
-		Clearance: in.Clearance, StartsAt: in.StartsAt, EndsAt: in.EndsAt, UpdatedBy: &a.UserID, ID: id,
+		Clearance: in.Clearance, AppliesTo: in.AppliesTo, StartsAt: in.StartsAt, EndsAt: in.EndsAt, UpdatedBy: &a.UserID, ID: id,
 		Revision: int32(revision), //nolint:gosec // G115: revision đã khớp dòng (int4)
 	})
 	if err != nil {
@@ -251,8 +256,11 @@ func (w Writer) PreviewCampaign(ctx context.Context, tx pgx.Tx, seller, id uuid.
 	if err != nil {
 		return Preview{}, err
 	}
-	p, err := computePreview(ctx, q, c)
+	p, covered, err := computePreview(ctx, q, c)
 	if err != nil {
+		return Preview{}, err
+	}
+	if p.Overlap, err = overlapModels(ctx, q, c, covered); err != nil {
 		return Preview{}, err
 	}
 	if err := q.SetWebCampaignPreview(ctx, store.SetWebCampaignPreviewParams{
@@ -293,7 +301,7 @@ func (w Writer) SetCampaignState(ctx context.Context, tx pgx.Tx, a Actor, seller
 		return CampaignChange{}, fmt.Errorf("đổi trạng thái chiến dịch: %w", err)
 	}
 	after := campaignFrom(store.WebCampaignByIDRow(row))
-	after.TargetIDs = before.TargetIDs
+	after.TargetIDs, after.CoverIDs = before.TargetIDs, before.CoverIDs
 	return CampaignChange{Before: &before, After: &after}, w.campaignChanged(ctx, tx, a.TenantID, after, false)
 }
 
@@ -310,7 +318,7 @@ func checkEnable(ctx context.Context, tx pgx.Tx, q *store.Queries, c WebCampaign
 		seen.Models != c.Preview.Models || seen.Variants != c.Preview.Variants {
 		return ErrPreviewRequired
 	}
-	now, err := computePreview(ctx, q, c)
+	now, _, err := computePreview(ctx, q, c)
 	if err != nil {
 		return err
 	}
@@ -380,6 +388,11 @@ func checkCampaignInput(ctx context.Context, tx pgx.Tx, seller uuid.UUID, in Web
 		return in, fmt.Errorf("thời gian chiến dịch: %w", ErrInvalidInput)
 	case !validTargets(in.Scope, in.TargetIDs):
 		return in, fmt.Errorf("phạm vi chiến dịch: %w", ErrInvalidInput)
+	case in.AppliesTo != "" && in.AppliesTo != AppliesWeb && in.AppliesTo != AppliesAllOrders:
+		return in, fmt.Errorf("nơi áp chiến dịch: %w", ErrInvalidInput)
+	}
+	if in.AppliesTo == "" {
+		in.AppliesTo = AppliesWeb
 	}
 	if in.TargetIDs == nil {
 		in.TargetIDs = []uuid.UUID{}
@@ -451,27 +464,34 @@ func replaceTargets(ctx context.Context, q *store.Queries, id uuid.UUID, scope s
 	return nil
 }
 
-// computePreview tính bản xem trước của c trên biến thể đang bán của người bán: biến thể có giá sau giảm áp được.
-func computePreview(ctx context.Context, q *store.Queries, c WebCampaign) (Preview, error) {
+// computePreview tính bản xem trước của c trên biến thể đang bán của người bán: biến thể có giá sau giảm áp được. Trả
+// thêm các mẫu sẽ đổi giá (mỗi mẫu một dòng) để đếm trùng.
+func computePreview(ctx context.Context, q *store.Queries, c WebCampaign) (Preview, []VariantRef, error) {
 	p := store.CoveredVariantsParams{SellerID: c.SellerID, Scope: c.Scope, ProductIds: []uuid.UUID{}, CategoryIds: []uuid.UUID{}}
 	switch c.Scope {
 	case ScopeProducts:
-		p.ProductIds = c.TargetIDs
+		p.ProductIds = c.CoverIDs
 	case ScopeCategories:
-		p.CategoryIds = c.TargetIDs
+		p.CategoryIds = c.CoverIDs
 	}
 	rows, err := q.CoveredVariants(ctx, p)
 	if err != nil {
-		return Preview{}, fmt.Errorf("đếm biến thể của chiến dịch: %w", err)
+		return Preview{}, nil, fmt.Errorf("đếm biến thể của chiến dịch: %w", err)
 	}
 	out := Preview{PreviewCounts: PreviewCounts{Revision: c.Revision}, Samples: []PreviewSample{}}
-	models := map[uuid.UUID]bool{}
+	var models []VariantRef
 	for _, r := range rows {
 		sale, ok := CampaignPrice(r.Price, c.Percent)
 		if !ok {
 			continue
 		}
-		models[r.ProductID] = true
+		if n := len(models); n == 0 || models[n-1].ProductID != r.ProductID { // dòng đọc theo mẫu
+			ref := VariantRef{ProductID: r.ProductID}
+			if r.CategoryID != nil {
+				ref.CategoryID = *r.CategoryID
+			}
+			models = append(models, ref)
+		}
 		out.Variants++
 		if len(out.Samples) < previewSampleMax {
 			out.Samples = append(out.Samples, PreviewSample{
@@ -481,7 +501,32 @@ func computePreview(ctx context.Context, q *store.Queries, c WebCampaign) (Previ
 		}
 	}
 	out.Models = len(models)
-	return out, nil
+	return out, models, nil
+}
+
+// overlapModels đếm trong models các mẫu đang nằm trong một chiến dịch khác của người bán đã bật, chưa hết giờ và chồng
+// giờ với c.
+func overlapModels(ctx context.Context, q *store.Queries, c WebCampaign, models []VariantRef) (int, error) {
+	rows, err := q.OverlappingWebCampaigns(ctx, store.OverlappingWebCampaignsParams{
+		SellerID: c.SellerID, ID: c.ID, StartsAt: c.StartsAt, EndsAt: c.EndsAt,
+	})
+	if err != nil {
+		return 0, fmt.Errorf("đọc chiến dịch chồng giờ: %w", err)
+	}
+	others := make([]WebCampaign, 0, len(rows))
+	for _, r := range rows {
+		others = append(others, campaignFrom(store.WebCampaignByIDRow(r)))
+	}
+	if err := attachTargets(ctx, q, pointers(others)); err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, m := range models {
+		if slices.ContainsFunc(others, func(o WebCampaign) bool { return CampaignCovers(o, m) }) {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // campaignChanged phát TopicWebCampaignChanged (Seq = revision) và báo hiệu cho màn hình nhân viên, trong tx.
@@ -715,17 +760,23 @@ func liveCampaigns(ctx context.Context, tx pgx.Tx, seller *uuid.UUID, now time.T
 	return out, attachTargets(ctx, q, pointers(out))
 }
 
-// attachTargets đọc đích của các chiến dịch cs trong một câu.
+// attachTargets đọc đích của các chiến dịch cs trong một câu và điền CoverIDs: theo danh mục thì cộng mọi danh mục con
+// còn dùng (một câu nữa, chỉ khi có chiến dịch theo danh mục), phạm vi khác thì bằng TargetIDs. Mọi nơi hỏi "chiến dịch
+// có phủ mẫu này không" dùng CoverIDs.
 func attachTargets(ctx context.Context, q *store.Queries, cs []*WebCampaign) error {
 	if len(cs) == 0 {
 		return nil
 	}
 	ids := make([]uuid.UUID, 0, len(cs))
 	byID := make(map[uuid.UUID]*WebCampaign, len(cs))
+	var byCategory []uuid.UUID
 	for _, c := range cs {
 		ids = append(ids, c.ID)
 		byID[c.ID] = c
 		c.TargetIDs = []uuid.UUID{}
+		if c.Scope == ScopeCategories {
+			byCategory = append(byCategory, c.ID)
+		}
 	}
 	rows, err := q.WebCampaignTargets(ctx, ids)
 	if err != nil {
@@ -734,6 +785,23 @@ func attachTargets(ctx context.Context, q *store.Queries, cs []*WebCampaign) err
 	for _, r := range rows {
 		c := byID[r.CampaignID]
 		c.TargetIDs = append(c.TargetIDs, r.TargetID)
+	}
+	for _, c := range cs {
+		c.CoverIDs = c.TargetIDs
+		if c.Scope == ScopeCategories {
+			c.CoverIDs = []uuid.UUID{}
+		}
+	}
+	if len(byCategory) == 0 {
+		return nil
+	}
+	cover, err := q.WebCampaignCover(ctx, byCategory)
+	if err != nil {
+		return fmt.Errorf("đọc danh mục con của chiến dịch: %w", err)
+	}
+	for _, r := range cover {
+		c := byID[r.CampaignID]
+		c.CoverIDs = append(c.CoverIDs, r.CategoryID)
 	}
 	return nil
 }
@@ -749,7 +817,7 @@ func pointers(cs []WebCampaign) []*WebCampaign {
 func campaignFrom(r store.WebCampaignByIDRow) WebCampaign {
 	c := WebCampaign{
 		ID: r.ID, SellerID: r.SellerID, Name: r.Name, Percent: int(r.Percent), Scope: r.Scope, AllowCoupon: r.AllowCoupon,
-		Clearance: r.Clearance, StartsAt: r.StartsAt, EndsAt: r.EndsAt, State: r.State, LinkKey: r.LinkKey,
+		Clearance: r.Clearance, AppliesTo: r.AppliesTo, StartsAt: r.StartsAt, EndsAt: r.EndsAt, State: r.State, LinkKey: r.LinkKey,
 		Revision: int(r.Revision), CreatedBy: r.CreatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
 	if r.PreviewRevision != nil && r.PreviewModels != nil && r.PreviewVariants != nil {

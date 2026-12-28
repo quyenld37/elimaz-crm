@@ -215,7 +215,8 @@ func (h *handler) PreviewWebCampaign(ctx context.Context, req *gen.WebCampaignRe
 		}
 		g := &gen.WebCampaignPreview{
 			Revision: int32(p.Revision), ModelCount: int32(p.Models), VariantCount: int32(p.Variants), //nolint:gosec // G115: số đếm của shop
-			Samples: make([]gen.WebCampaignSample, 0, len(p.Samples)),
+			OverlapCount: int32(p.Overlap), //nolint:gosec // G115: số đếm của shop
+			Samples:      make([]gen.WebCampaignSample, 0, len(p.Samples)),
 		}
 		for _, s := range p.Samples {
 			g.Samples = append(g.Samples, gen.WebCampaignSample{
@@ -303,7 +304,8 @@ func (h *handler) campaignWrite(ctx context.Context, status int,
 func campaignIn(r *gen.WebCampaignInput) promotion.WebCampaignInput {
 	return promotion.WebCampaignInput{
 		Name: r.Name, Percent: int(r.Percent), Scope: string(r.Scope), TargetIDs: r.TargetIds,
-		AllowCoupon: r.AllowCoupon.Or(false), Clearance: r.Clearance.Or(false), StartsAt: r.StartsAt, EndsAt: r.EndsAt,
+		AllowCoupon: r.AllowCoupon.Or(false), Clearance: r.Clearance.Or(false),
+		AppliesTo: string(r.AppliesTo.Or(gen.WebCampaignAppliesToWeb)), StartsAt: r.StartsAt, EndsAt: r.EndsAt,
 	}
 }
 
@@ -313,7 +315,8 @@ func (h *handler) campaignOut(c promotion.WebCampaign, now time.Time) *gen.WebCa
 	path := promotion.CampaignPath(c.ID, c.Name)
 	out := &gen.WebCampaign{
 		ID: c.ID, Name: c.Name, Percent: int32(c.Percent), Scope: gen.WebCampaignScope(c.Scope), //nolint:gosec // G115: 1–99
-		TargetIds: c.TargetIDs, AllowCoupon: c.AllowCoupon, Clearance: c.Clearance, StartsAt: c.StartsAt,
+		TargetIds: c.TargetIDs, AllowCoupon: c.AllowCoupon, Clearance: c.Clearance,
+		AppliesTo: gen.WebCampaignAppliesTo(c.AppliesTo), StartsAt: c.StartsAt,
 		EndsAt: c.EndsAt, State: gen.WebCampaignState(c.State),
 		Status:   gen.WebCampaignStatus(promotion.CampaignStatus(c, now)),
 		Revision: int32(c.Revision), LinkKey: c.LinkKey, Path: path, URL: h.websiteOrigin() + path, //nolint:gosec // G115: revision int4
