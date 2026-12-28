@@ -16,9 +16,11 @@ type Input struct {
 	IsCurrent bool
 	// Partial: vận đơn đã giao một phần (Task M3-26, shipments.partial); không đảo "đã giao" được nữa.
 	Partial bool
-	Event   Canonical
-	EventAt time.Time
-	Source  Source
+	// Returned: đơn đã có phiếu khách trả hay phiếu đổi chưa hủy; không đảo "đã giao" được nữa (kho sẽ nhận hàng hai lần).
+	Returned bool
+	Event    Canonical
+	EventAt  time.Time
+	Source   Source
 }
 
 // Decision là kết quả của Decide.
@@ -37,7 +39,8 @@ type Decision struct {
 }
 
 // Decide là luật duy nhất của máy trạng thái vận đơn. Thứ tự xét: mã lạ → giao một phần, mất, hỏng → trùng trạng thái
-// → tin cũ (VC09) → không phải vận đơn hiện hành (VC11) → bảng cạnh (graph.go) → vận đơn đã giao một phần không đảo.
+// → tin cũ (VC09) → không phải vận đơn hiện hành (VC11) → bảng cạnh (graph.go) → vận đơn đã giao một phần, đơn
+// đã có phiếu khách trả không đảo.
 func Decide(in Input) Decision {
 	switch in.Event {
 	case CanonPartiallyDelivered: // Q-15: không tự động, đưa vào "Cần xem"
@@ -84,10 +87,11 @@ func Decide(in Input) Decision {
 }
 
 // edgeAllowed: cạnh e nhận nguồn của in, và không đảo "đã giao" của vận đơn đã giao một phần (đảo sẽ đưa cả đơn về
-// confirmed trong khi phiếu partial_delivery còn treo, phần chưa giao tính hai lần; bất kể nguồn).
+// confirmed trong khi phiếu partial_delivery còn treo, phần chưa giao tính hai lần; bất kể nguồn), cũng không đảo khi đơn đã có
+// phiếu khách trả hay phiếu đổi (phiếu Hãng hoàn đủ mọi dòng, món khách trả về kho hai lần).
 func edgeAllowed(in Input, e edge) bool {
 	if len(e.sources) > 0 && !slices.Contains(e.sources, in.Source) {
 		return false
 	}
-	return !in.Partial || !slices.Contains(e.effects, EffDeliveryReversed)
+	return !(in.Partial || in.Returned) || !slices.Contains(e.effects, EffDeliveryReversed)
 }

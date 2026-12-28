@@ -76,7 +76,7 @@ type ManualStatusInput struct {
 // Lỗi (bên gọi lùi transaction, không để lại lịch sử hay việc cần xem): lý do trống → ErrManualReasonRequired; giờ
 // trống hay ở tương lai, COD âm hay COD khi không phải delivered, lý do quá dài → ErrShipInvalid; không có vận đơn →
 // ErrNotFound; version lệch → ErrVersionConflict; không được ghi tay hay máy trạng thái không nhận →
-// ErrManualNotAllowed; delivered → returning khi tiền COD đã về shop → ErrCorrectionBlocked (cùng luật đảo "Thành
+// ErrManualNotAllowed; delivered → returning khi tiền COD đã về shop hay đơn đã có phiếu khách trả → ErrCorrectionBlocked (cùng luật đảo "Thành
 // công", Task M3-27); lỗi của Authorize, của ApplyTracking trả nguyên.
 func (s *Service) SetManualStatus(ctx context.Context, tx pgx.Tx, id uuid.UUID, in ManualStatusInput, a order.Actor,
 ) (ShipmentView, error) {
@@ -101,7 +101,7 @@ func (s *Service) SetManualStatus(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	}
 	to := shipstate.Status(in.To)
 	if l.Status == string(StatusDelivered) && to == shipstate.Returning {
-		if err := manualCorrectionBlocked(ctx, q, id); err != nil {
+		if err := manualCorrectionBlocked(ctx, tx, q, id, l.OrderID); err != nil {
 			return ShipmentView{}, err
 		}
 	}

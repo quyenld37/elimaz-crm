@@ -28,6 +28,8 @@ type Facts struct {
 	Collected    int64
 	ShopReceived int64
 	Remitted     bool
+	// Returned: đơn đã có phiếu khách trả hay phiếu đổi chưa hủy.
+	Returned bool
 }
 
 // Plan là bản xem trước: câu tác động, câu chặn (khác rỗng thì không áp được), token.
@@ -55,20 +57,26 @@ func Decide(f Facts) Plan {
 		h.Write([]byte(part))
 		h.Write([]byte{0})
 	}
-	return Plan{Effects: effects, Blocking: Blocking(f.ShopReceived, f.Remitted), Token: hex.EncodeToString(h.Sum(nil))}
+	return Plan{Effects: effects, Blocking: Blocking(f.ShopReceived, f.Remitted, f.Returned), Token: hex.EncodeToString(h.Sum(nil))}
 }
 
-// Blocking trả câu chặn theo luật của cash (postings/rules.go, delivery_reversed): tiền đã về shop (shop_received ≠ 0)
-// hoặc còn bút toán remitted chưa bị đảo → kế toán điều chỉnh sổ COD trước (AT40). nil: không chặn.
-func Blocking(shopReceived int64, remitted bool) []string {
+// Blocking trả các câu chặn; nil: không chặn. Tiền theo luật của cash (postings/rules.go, delivery_reversed): đã về shop
+// (shop_received ≠ 0) hoặc còn bút toán remitted chưa bị đảo → kế toán điều chỉnh sổ COD trước (AT40). Đơn đã có phiếu khách
+// trả hay phiếu đổi chưa hủy: đảo thì kho nhận hàng hai lần (shipstate.Input.Returned chặn cùng ca ở máy trạng thái).
+func Blocking(shopReceived int64, remitted, returned bool) []string {
 	const tail = " trong bảng kê đã chốt — kế toán điều chỉnh sổ COD trước"
+	var out []string
 	switch {
 	case shopReceived != 0:
-		return []string{"Vận đơn đã có tiền về shop " + VND(shopReceived) + tail}
+		out = append(out, "Vận đơn đã có tiền về shop "+VND(shopReceived)+tail)
 	case remitted:
-		return []string{"Vận đơn đã có bút toán tiền về shop" + tail}
+		out = append(out, "Vận đơn đã có bút toán tiền về shop"+tail)
 	}
-	return nil
+	if returned {
+		out = append(out, "Đơn đã có phiếu khách trả hoặc đổi hàng, sửa nữa thì kho nhận hàng hai lần — "+
+			"phiếu chưa nhận hàng thì hủy phiếu trước")
+	}
+	return out
 }
 
 // VND viết số đồng n kiểu "630.000 đ" (dấu chấm nhóm nghìn).

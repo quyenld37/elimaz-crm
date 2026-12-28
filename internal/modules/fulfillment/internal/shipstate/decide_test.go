@@ -325,6 +325,21 @@ func TestDisplay(t *testing.T) {
 	}
 }
 
+// Đơn đã có phiếu khách trả hay phiếu đổi: hàng đã hoặc sắp về kho bằng phiếu đó, nên mọi cạnh đảo "đã giao" không áp, bất
+// kể nguồn; mở invalid_edge để người xem. Cạnh không đảo "đã giao" vẫn áp.
+func TestDecide_ReturnedNoReversal(t *testing.T) {
+	returned := func(i *ss.Input) { i.Returned = true }
+	for _, src := range []ss.Source{ss.SrcCarrierAPI, ss.SrcStaff} {
+		for _, ev := range []ss.Canonical{ss.CanonReturning, ss.CanonReturnedToShop} {
+			from := func(i *ss.Input) { i.Source = src }
+			check(t, "đã có phiếu trả "+string(ev), ss.Decide(in(ss.Delivered, ev, pickedUp, returned, from)),
+				ignored(ss.ReasonInvalidEdge, ss.AnomalyInvalidEdge))
+		}
+	}
+	check(t, "đang chuyển, đã có phiếu trả", ss.Decide(in(ss.Shipping, ss.CanonDelivered, pickedUp, returned)),
+		ss.Decide(in(ss.Shipping, ss.CanonDelivered, pickedUp)))
+}
+
 // Vận đơn đã giao một phần (Task M3-26): mọi cạnh đảo "đã giao" (returning, returned_to_shop) không áp, kể cả từ API có
 // xác thực hay nhân viên ghi; mở invalid_edge để người xem. Vận đơn giao đủ vẫn đảo được.
 func TestDecide_PartialNoReversal(t *testing.T) {
