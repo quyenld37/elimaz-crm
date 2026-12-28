@@ -9,7 +9,7 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | ✅ Chốt: Phần A 23/12, còn lại 27/12 | 12/13 | 2/2 |
 | Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, nghiệm thu trên máy chủ dev 28/12 |
-| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; nghiệm thu trên máy chủ dev 28/12 (`401e338f6`), đạt; so tháng 11 với Nhanh 28/12, hai cột còn khác đã sửa theo Nhanh 28/12 |
+| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; nghiệm thu trên máy chủ dev 28/12 (`401e338f6`), đạt; so tháng 11 với Nhanh 28/12, hai cột còn khác đã sửa theo Nhanh 28/12 (PR #245), đạt trên máy chủ dev |
 | Phân quyền | 7/7 | ✅ Chốt 26/12 | 8/8 | ✅ Đã nối 28/12, chưa chạy với máy chủ thật; đăng nhập mới chưa bật |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 28/12 |
@@ -96,7 +96,7 @@ Nghiệm thu trên máy chủ dev 27/12 (bản `df93b03e0`, chủ shop giao tự
   - Hai kho: kho 1 cộng kho 2 bằng tất cả ở cả 6 màn; 144 phép so với SQL, lệch 0. Nhân viên chỉ được kho 1 hỏi tồn kho 2 bị 403; bốn báo cáo đơn giới hạn theo Page, không theo kho.
   - Điện thoại: 6 màn trên WebKit giả lập iPhone 15 và iPhone SE, không tràn ngang, không lỗi. Chưa thử máy thật.
   - Tháng 11 so với Nhanh, khớp từng đồng: Trạng thái (Tổng của tháng), Doanh thu 30/30 ngày (Đơn thành công, Chiết khấu, Doanh thu), Bán chạy 139/139 mã (số lượng, Tổng bán, Doanh thu). Chưa so Giá vốn, Lợi nhuận.
-  - Khác Nhanh, chủ shop chọn sửa theo Nhanh (28/12, chưa đưa lên máy chủ dev): cột Doanh thu ở Kênh bán (Nhanh trừ phiếu khách trả) và cột Đơn đặt ở Doanh thu (đang ẩn). Cách Nhanh tính: `../../luong-nhanh/tong-quan-bao-cao.md`.
+  - Khác Nhanh, chủ shop chọn sửa theo Nhanh (28/12, PR #245, ✅ đạt trên máy chủ dev bản `7307331d`: API và màn hình khớp số tính riêng bằng SQL, cả hai kênh và từng ngày của tháng 12): cột Doanh thu ở Kênh bán (Nhanh trừ phiếu khách trả) và cột Đơn đặt ở Doanh thu (đang ẩn). Cách Nhanh tính: `../../luong-nhanh/tong-quan-bao-cao.md`.
 
 ## Khuyến mãi
 
