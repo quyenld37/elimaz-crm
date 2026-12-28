@@ -20,12 +20,12 @@ type replacementState struct {
 	shipped, settled    bool
 }
 
-// owed là phần tiền hoàn cuối final của phiếu đổi đã nhận mà đơn thay thế không bù. Theo luật của creditDue, chặt hơn ở hai
-// chỗ consumer không tự mở nghĩa vụ nhưng shop vẫn giữ tiền của khách: cấn trừ chỉ tính tới tổng đơn hiện tại (đơn sửa rẻ
-// đi sau khi cấn trừ), và đơn đang chờ hãng hủy coi như đã hủy.
+// owed là phần tiền hoàn cuối final của phiếu đổi đã nhận mà đơn thay thế không bù (gồm phần đã chi): cấn trừ chỉ tính tới
+// tổng đơn hiện tại (đơn sửa rẻ đi sau khi cấn trừ thì dư ra), đơn đã hủy hay giao hỏng đã về kho thì không bù gì. Đơn đang
+// chờ hãng hủy coi như đã hủy; riêng lúc mở nghĩa vụ thì chờ hãng trả lời (syncExchange).
 func (s replacementState) owed(final int64) int64 {
 	switch {
-	case s.status == order.StatusCancelled || s.status == order.StatusCancelRequested:
+	case s.status == order.StatusCancelled || s.status == order.StatusCancelRequested || s.status == order.StatusReturned:
 		return surplus(final, 0)
 	case s.credit > 0:
 		return surplus(final, creditAmount(s.credit, s.grand, s.paid-s.credit))
@@ -54,17 +54,31 @@ func Owed(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID) (int64, e
 	if err != nil {
 		return 0, fmt.Errorf("đọc đơn thay thế: %w", err)
 	}
-	s := replacementState{status: o.Status, grand: o.GrandTotal, shipped: o.CurrentShipmentID != nil}
-	if s.credit, err = q.ExchangeCredit(ctx, store.ExchangeCreditParams{OrderID: orderID, Reference: creditRef(r.ID)}); err != nil {
-		return 0, fmt.Errorf("đọc phiếu cấn trừ: %w", err)
-	}
-	if s.paid, err = q.OrderPaidTotal(ctx, orderID); err != nil {
-		return 0, fmt.Errorf("đọc tổng phiếu của đơn thay thế: %w", err)
-	}
-	if s.settled, err = q.ExchangeObligationExists(ctx, store.ExchangeObligationExistsParams{OrderID: r.OrderID, ReturnID: r.ID}); err != nil {
-		return 0, fmt.Errorf("đọc nghĩa vụ hoàn của phiếu đổi: %w", err)
+	s, err := stateOf(ctx, q, r, orderID,
+		replacementState{status: o.Status, grand: o.GrandTotal, shipped: o.CurrentShipmentID != nil})
+	if err != nil {
+		return 0, err
 	}
 	return s.owed(r.RefundAmount), nil
+}
+
+// stateOf thêm phần tiền vào s (status, grand, shipped của đơn thay thế orderID của phiếu đổi r).
+func stateOf(ctx context.Context, q *store.Queries, r store.ExchangeReturnOfReplacementRow, orderID uuid.UUID,
+	s replacementState,
+) (replacementState, error) {
+	var err error
+	if s.credit, err = q.ExchangeCredit(ctx, store.ExchangeCreditParams{OrderID: orderID, Reference: creditRef(r.ID)}); err != nil {
+		return s, fmt.Errorf("đọc phiếu cấn trừ: %w", err)
+	}
+	sums, err := q.OrderTotals(ctx, orderID)
+	if err != nil {
+		return s, fmt.Errorf("đọc tổng phiếu của đơn thay thế: %w", err)
+	}
+	s.paid = sums.Cash + s.credit // gồm cả phần cấn trừ đã trả lại khách: owed là tổng phải hoàn, chưa trừ phần đã chi
+	if s.settled, err = q.ExchangeObligationExists(ctx, store.ExchangeObligationExistsParams{OrderID: r.OrderID, ReturnID: r.ID}); err != nil {
+		return s, fmt.Errorf("đọc nghĩa vụ hoàn của phiếu đổi: %w", err)
+	}
+	return s, nil
 }
 
 // Origins trả các đơn mà orderID thay thế, gần nhất trước (đổi nhiều lần: đơn gốc của đơn gốc…); đơn thường → rỗng.

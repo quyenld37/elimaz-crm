@@ -29,11 +29,11 @@ func (s *Service) ReopenOrder(ctx context.Context, tx pgx.Tx, seller, id uuid.UU
 	if err != nil {
 		return order.Order{}, err //nolint:wrapcheck // sentinel của order, promotion
 	}
-	paid, err := q.OrderPaidTotal(ctx, id)
+	paid, err := q.OrderTotals(ctx, id)
 	if err != nil {
 		return order.Order{}, fmt.Errorf("đọc tiền đã trả của đơn mở lại: %w", err)
 	}
-	if err := w.ApplyPaymentTotals(ctx, tx, seller, id, max(paid, 0), a, now); err != nil {
+	if err := w.ApplyPaymentTotals(ctx, tx, seller, id, max(paid.Paid, 0), a, now); err != nil {
 		return order.Order{}, fmt.Errorf("đẩy tổng đã thanh toán về đơn mở lại: %w", err)
 	}
 	filled := o.AddressFilled

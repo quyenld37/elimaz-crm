@@ -24,7 +24,7 @@ const vietnamOffset = 7 * 3600
 var ErrOrderCustomerMismatch = errors.New("khách của đơn không phải khách của hội thoại")
 
 // OrderContextResult là bối cảnh lên đơn từ một hội thoại (01 mục 2): Page, hội thoại, khách, người bán của Page, nguồn
-// đơn tự điền (nil: không có cài đặt, hay nguồn đã tắt).
+// đơn tự điền (nil: nền tảng không có nguồn sẵn, hay nguồn đã tắt).
 type OrderContextResult struct {
 	ChannelAccountID, ConversationID, CustomerID, SellerID uuid.UUID
 	TrafficSourceID                                        *uuid.UUID
@@ -32,8 +32,8 @@ type OrderContextResult struct {
 
 // OrderContext trả bối cảnh lên đơn của hội thoại id (cần conversation.read trên Page). Nguồn đơn theo cài đặt Page:
 // hộp thư → nguồn hộp thư; comment trên bài live có giờ bắt đầu → nguồn của khung giờ live chứa giờ bắt đầu (giờ Việt
-// Nam), không khung nào chứa → nguồn comment; comment khác → nguồn comment. Nguồn không còn bật (order.ActiveSource) →
-// nil.
+// Nam), không khung nào chứa → nguồn comment; comment khác → nguồn comment. Page chưa cài nguồn → nguồn có sẵn của shop
+// (defaultSource). Nguồn không còn bật (order.ActiveSource) → nil.
 func OrderContext(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, id uuid.UUID) (OrderContextResult, error) {
 	c, err := query.ConversationRef(ctx, tx, actor, id)
 	if err != nil {
@@ -55,10 +55,39 @@ func OrderContext(ctx context.Context, tx pgx.Tx, actor identity.AuthUser, id uu
 		ChannelAccountID: c.ChannelAccountID, ConversationID: c.ID, CustomerID: c.CustomerID, SellerID: page.SellerID,
 		TrafficSourceID: autoSource(s, c.Kind, start),
 	}
+	if out.TrafficSourceID == nil {
+		if out.TrafficSourceID, err = defaultSource(ctx, tx, page, c.Kind); err != nil {
+			return OrderContextResult{}, err
+		}
+	}
 	if out.TrafficSourceID, err = activeSource(ctx, tx, out.TrafficSourceID); err != nil {
 		return OrderContextResult{}, err
 	}
 	return out, nil
+}
+
+// defaultSource là nguồn có sẵn của shop cho Page chưa cài nguồn: comment → "comment"; tin nhắn Facebook → "messenger",
+// Zalo → "zalo"; nền tảng khác, hay shop không có nguồn đó → nil.
+func defaultSource(ctx context.Context, tx pgx.Tx, page channel.ChannelAccount, kind string) (*uuid.UUID, error) {
+	var key string
+	switch platform := channel.PlatformOf(page.Channel, page.ExternalID); {
+	case kind == "comment":
+		key = order.SourceKeyComment
+	case platform == channel.PlatformFacebook:
+		key = order.SourceKeyMessenger
+	case platform == channel.PlatformZalo:
+		key = order.SourceKeyZalo
+	default:
+		return nil, nil
+	}
+	id, err := order.SourceByKey(ctx, tx, key)
+	switch {
+	case errors.Is(err, order.ErrTrafficSourceNotFound):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("đọc nguồn đơn có sẵn: %w", err)
+	}
+	return &id, nil
 }
 
 // activeSource trả id khi nguồn đơn id còn bật (order.ActiveSource); nil hay đã tắt → nil.

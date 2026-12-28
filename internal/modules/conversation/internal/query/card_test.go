@@ -13,6 +13,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
@@ -232,8 +233,8 @@ func (e *env) orderContext(u identity.AuthUser, id uuid.UUID) (conversation.Orde
 
 // [Task 159, 01 mục 2] Bối cảnh lên đơn: Page A có nguồn hộp thư, nguồn comment, khung live 11:00–14:00 → "Live ca
 // trưa". Comment trên bài live bắt đầu 12:15 giờ Việt Nam → "Live ca trưa"; bài live 15:00 (ngoài khung) → nguồn
-// comment; comment bài thường → nguồn comment; hộp thư → nguồn hộp thư; người bán là của Page. Page B chưa có cài đặt →
-// nguồn nil; Page B có nguồn hộp thư đã tắt → nil.
+// comment; comment bài thường → nguồn comment; hộp thư → nguồn hộp thư; người bán là của Page. Page B chưa có cài đặt,
+// shop chưa có nguồn hệ thống → nguồn nil; Page B có nguồn hộp thư đã tắt → nil.
 func TestOrderContext(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -279,6 +280,43 @@ func TestOrderContext(t *testing.T) {
 	if err != nil || got.TrafficSourceID != nil {
 		t.Fatalf("nguồn đã tắt: %v (lỗi %v), muốn nil", got.TrafficSourceID, err)
 	}
+}
+
+// Page chưa cài nguồn: lấy nguồn có sẵn của shop theo loại hội thoại và nền tảng; nguồn đó đã tắt → nil, Page có cài
+// nguồn → theo cài đặt.
+func TestOrderContext_DefaultSource(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	u := e.user("len-don-nguon@elimaz.test", uuid.Nil, "conversation.read")
+	e.s.Exec(t, e.tenant, func(tx pgx.Tx) error { return order.EnsureDefaults(t.Context(), tx, e.tenant) })
+	cust := e.customer("Khách chat", "")
+	post := e.post(e.pageA, "post-1", "post", nil)
+	inbox := e.conv(conv{page: e.pageA, customer: cust})
+	comment := e.conv(conv{page: e.pageA, customer: cust, kind: "comment", post: &post})
+	check := func(name string, id uuid.UUID, key string) {
+		t.Helper()
+		var want *uuid.UUID
+		if key != "" {
+			want = new(uuid.UUID)
+			e.scan(want, `SELECT id FROM ord.traffic_sources WHERE key = $1`, key)
+		}
+		got, err := e.orderContext(u, id)
+		if err != nil || !equalPtr(got.TrafficSourceID, want) {
+			t.Errorf("%s: nguồn %v (lỗi %v), muốn %q", name, got.TrafficSourceID, err, key)
+		}
+	}
+	e.exec(`UPDATE channel.channel_accounts SET channel = 'facebook' WHERE id = $1`, e.pageA)
+	check("tin Facebook", inbox, order.SourceKeyMessenger)
+	check("bình luận", comment, order.SourceKeyComment)
+	e.exec(`UPDATE channel.channel_accounts SET channel = 'zalo' WHERE id = $1`, e.pageA)
+	check("tin Zalo OA", inbox, order.SourceKeyZalo)
+	e.exec(`UPDATE channel.channel_accounts SET channel = 'pancake', external_id = 'ttm_1' WHERE id = $1`, e.pageA)
+	check("nền tảng khác", inbox, "")
+	e.exec(`UPDATE ord.traffic_sources SET active = false WHERE key = 'comment'`)
+	check("nguồn có sẵn đã tắt", comment, "")
+	e.exec(`INSERT INTO conversation.page_settings (tenant_id, channel_account_id, inbox_traffic_source_id)
+		SELECT current_setting('app.tenant_id')::uuid, $1, id FROM ord.traffic_sources WHERE key = 'phone'`, e.pageA)
+	check("Page có cài nguồn", inbox, order.SourceKeyPhone)
 }
 
 func equalPtr(a, b *uuid.UUID) bool {

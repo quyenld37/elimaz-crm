@@ -26,8 +26,9 @@ import (
 const (
 	RefundOrderCancel     = refunds.SourceOrderCancel
 	RefundCustomerReturn  = refunds.SourceCustomerReturn
-	RefundExchange        = "exchange"
+	RefundExchange        = refunds.SourceExchange
 	RefundPartialDelivery = "partial_delivery"
+	RefundOrderExcess     = refunds.SourceOrderExcess
 
 	RefundOpen   = "open"
 	RefundPaid   = "paid"
@@ -79,6 +80,16 @@ func lockObligation(ctx context.Context, tx pgx.Tx, id uuid.UUID,
 	if err != nil {
 		return ob, "", err
 	}
+	// Đơn thay thế khóa sau đơn gốc (id tăng dần) và trước nghĩa vụ, như consumer: đơn thay thế rồi nghĩa vụ.
+	replacement, err := replacementOf(ctx, q, store.CashRefundObligation{Source: head.Source, ReturnID: head.ReturnID})
+	if err != nil {
+		return ob, "", err
+	}
+	if replacement != uuid.Nil {
+		if _, err := lockPaymentOrder(ctx, tx, replacement); err != nil {
+			return ob, "", err
+		}
+	}
 	if ob, err = q.LockRefundObligation(ctx, id); err != nil {
 		return ob, "", fmt.Errorf("khóa nghĩa vụ hoàn: %w", err)
 	}
@@ -88,9 +99,10 @@ func lockObligation(ctx context.Context, tx pgx.Tx, id uuid.UUID,
 // PayRefund ghi một lần chi amount (> 0) cho nghĩa vụ obligationID trong tx (WriteTx của tenantID), người chi a: khóa
 // đơn (nhóm 7) rồi nghĩa vụ (nhóm 9); nghĩa vụ không open → ErrObligationClosed; vượt số còn phải hoàn →
 // ErrRefundExceedsRemaining (câu UPDATE cũng có điều kiện paid_amount + amount ≤ amount, status open); chi đủ → paid;
-// chèn phiếu refund số âm gắn nghĩa vụ. Đơn đã hủy (nghĩa vụ order_cancel, phiếu khách trả): tổng phiếu của đơn đẩy về
-// đơn (ApplyPaymentTotals, max(tổng, 0)) và khi chi đủ mà tổng về 0 thì đơn refunded (MarkRefunded). Đơn chưa hủy: tiền
-// của đơn giữ nguyên (Quyết định 1 của Task M3-30). Đầu vào sai → ErrInvalidInput; không có → ErrObligationNotFound. Trả nghĩa vụ sau khi chi.
+// chèn phiếu refund số âm gắn nghĩa vụ. Đơn đã hủy hay giao hỏng đã về kho: tổng phiếu của đơn đẩy về đơn
+// (ApplyPaymentTotals, max(tổng, 0)) và khi chi đủ mà tổng về 0 thì đơn refunded (MarkRefunded). Đơn còn chạy: chi phần
+// trả thừa (order_excess) thì đẩy tiền còn lại về đơn, chi phiếu khách trả thì tiền của đơn giữ nguyên (Quyết định 1 của
+// Task M3-30). Khoản exchange: đẩy lại tiền của đơn thay thế (pushReplacement). Đầu vào sai → ErrInvalidInput; không có → ErrObligationNotFound. Trả nghĩa vụ sau khi chi.
 func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligationID uuid.UUID, amount int64, reference string,
 	a Actor,
 ) (RefundObligation, error) {
@@ -124,23 +136,69 @@ func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	}); err != nil {
 		return RefundObligation{}, fmt.Errorf("ghi phiếu chi hoàn: %w", err)
 	}
-	if ob.Source == RefundOrderCancel || status == order.StatusCancelled {
-		if err := s.settleCancelled(ctx, tx, tenantID, ob.OrderID, paid.Status == RefundPaid, a, now); err != nil {
-			return RefundObligation{}, err
-		}
+	closed := status == order.StatusCancelled || status == order.StatusReturned
+	switch {
+	case ob.Source == RefundOrderCancel || closed:
+		err = s.settleClosed(ctx, tx, tenantID, ob.OrderID, paid.Status == RefundPaid, a, now)
+	case ob.Source == RefundOrderExcess:
+		err = s.pushPaid(ctx, tx, tenantID, ob.OrderID, a, now)
+	}
+	if err == nil && ob.Source == RefundExchange {
+		err = s.pushReplacement(ctx, tx, tenantID, ob, a, now)
+	}
+	if err != nil {
+		return RefundObligation{}, err
 	}
 	return getObligation(ctx, q, obligationID)
 }
 
-// settleCancelled đẩy tổng phiếu của đơn đã hủy orderID về đơn; done (nghĩa vụ hủy vừa chi đủ) và tổng ≤ 0 → đơn
-// refunded.
-func (s *Service) settleCancelled(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, done bool, a Actor,
+// pushPaid đẩy tiền khách còn trả cho đơn orderID (đang thu tiền) về đơn sau khi chi hoàn phần trả thừa.
+func (s *Service) pushPaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, a Actor, now time.Time) error {
+	sums, err := store.New(tx).OrderTotals(ctx, orderID)
+	if err != nil {
+		return fmt.Errorf("đọc tiền đã trả của đơn: %w", err)
+	}
+	snap, err := lockPaymentOrder(ctx, tx, orderID)
+	if err != nil {
+		return err
+	}
+	return s.applyTotals(ctx, tx, tenantID, snap, max(sums.Paid, 0), a, now)
+}
+
+// pushReplacement: khoản hoàn exchange ob vừa chi có thể là tiền món trả đã cấn trừ vào đơn thay thế (đơn đó rẻ đi, hủy
+// hay giao hỏng) → tổng đã thanh toán của đơn thay thế bớt đúng phần đó, sau này đơn đắt lên lại thì COD tính đủ.
+func (s *Service) pushReplacement(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ob store.CashRefundObligation, a Actor,
 	now time.Time,
 ) error {
-	total, err := store.New(tx).PaymentsTotal(ctx, orderID)
+	id, err := replacementOf(ctx, store.New(tx), ob)
+	if err != nil || id == uuid.Nil {
+		return err
+	}
+	return s.pushPaid(ctx, tx, tenantID, id, a, now)
+}
+
+// replacementOf là đơn thay thế của khoản hoàn exchange ob; nguồn khác hay phiếu không có đơn thay thế → uuid.Nil.
+func replacementOf(ctx context.Context, q *store.Queries, ob store.CashRefundObligation) (uuid.UUID, error) {
+	if ob.Source != RefundExchange || !ob.ReturnID.Valid {
+		return uuid.Nil, nil
+	}
+	r, err := q.ExchangeReturn(ctx, ob.ReturnID.Bytes)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("đọc phiếu đổi của khoản hoàn: %w", err)
+	}
+	return r.ReplacementOrderID.Bytes, nil
+}
+
+// settleClosed đẩy tổng phiếu của đơn đã hủy hay hàng đã về kho orderID về đơn; done (nghĩa vụ vừa chi đủ) và tổng ≤ 0 →
+// đơn refunded.
+func (s *Service) settleClosed(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, done bool, a Actor,
+	now time.Time,
+) error {
+	sums, err := store.New(tx).OrderTotals(ctx, orderID)
 	if err != nil {
 		return fmt.Errorf("đọc tổng phiếu của đơn: %w", err)
 	}
+	total := sums.Net
 	snap, err := lockPaymentOrder(ctx, tx, orderID)
 	if err != nil {
 		return err

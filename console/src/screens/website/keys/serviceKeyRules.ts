@@ -42,6 +42,24 @@ export const KEY_PERMISSIONS: readonly KeyPermission[] = [
   { key: "web.feedback.write", label: "Gửi góp ý của khách", byDefault: true },
   { key: "web.shipping.quote", label: "Báo phí giao hàng", byDefault: true },
   { key: "web.flash.buy", label: "Mua flash sale", hint: "Chỉ dùng khi bật flash sale (đợt 2)", byDefault: false },
+  {
+    key: "web.catalog.preview",
+    label: "Xem sản phẩm nháp",
+    hint: "Chỉ dùng cho website thử, không cấp cho website thật",
+    byDefault: false,
+  },
+  {
+    key: "web.affiliate.track",
+    label: "Ghi lượt bấm link CTV",
+    hint: "Đọc cấu hình chương trình CTV, tra mã giới thiệu",
+    byDefault: true,
+  },
+  {
+    key: "web.affiliate.portal",
+    label: "Trang CTV của khách",
+    hint: "Khách đăng ký làm CTV và xem trang CTV trên website",
+    byDefault: true,
+  },
 ];
 
 /** Tên các quyền của khóa; quyền màn chưa biết thì ghi mã nguyên. */

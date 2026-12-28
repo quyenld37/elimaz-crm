@@ -61,6 +61,18 @@ form thêm và hộp hỏi khi thoát đều đúng.
 **Lỗi tìm thấy, đã sửa:** đơn vừa có hàng giảm sẵn vừa có mã thì màn đơn ghi cả hai khoản là của mã (DH0000009 ghi 114.500, mã chỉ
 giảm 20.000; tiền thu khách vẫn đúng). Nay tách hai dòng "Chiết khấu" và "Mã giảm giá". Bản dữ liệu giả cũng thôi cộng phí ship vào doanh số.
 
+### Lưu thử trên trang thật (28/12/2026, chủ shop đồng ý)
+
+Bản `cec48dc58`, bấm trên Chrome bằng tài khoản chủ:
+
+- Tạo mã `THU2812` (giảm 20.000, 1 lượt, chỉ ngày 28/12): lưu được, tab Đang khuyến mại tăng 1.
+- Lên đơn DH24914141 có mã: hàng 200.000 trừ 20.000 cộng ship 30.000, thu 210.000. Màn Coupon ghi đã dùng 1, còn 0.
+- Hủy đơn: lượt ghi "Đã trả lại lượt", đã dùng 0, còn 1; tồn bán được về 22 như trước. Đơn chưa gửi hãng.
+- Tắt mã: chuyển sang Chưa kích hoạt. Để lại một đơn đã hủy và một mã đã tắt; khách thử dùng lại KH000020.
+- DH0000009 đã hiện hai dòng Chiết khấu và Mã giảm giá.
+
+Bấm lại 31 bước trên `main` `cfdbb4009`, sau khi form đơn và SPX đổi: **đạt hết 31 bước**, [lượt chạy 52203862037](https://github.com/quyenld37/elimaz-crm/actions/runs/52203862037).
+
 ## Ảnh
 
 | Ảnh (`-1512`, `-768`, `-375`) | Việc |
@@ -71,5 +83,5 @@ giảm 20.000; tiền thu khách vẫn đúng). Nay tách hai dòng "Chiết kh�
 
 ## Chưa kiểm gì
 
-- Trang thật chưa có đơn dùng mã nào giao xong, nên doanh số ở đó đang là 0; chưa thêm, sửa hay lên đơn thử ở đó.
+- Trang thật chưa có đơn dùng mã nào giao xong, nên doanh số ở đó đang là 0 (số này đã kiểm với máy chủ thật trên GitHub).
 - Chưa thử trên điện thoại thật, chỉ giả lập cỡ 375.

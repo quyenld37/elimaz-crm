@@ -12,7 +12,7 @@ import { loadReportFilters, useSourceReport } from "../reportsApi";
 import { CellLink, ReportTable, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
 import { cvr } from "../status/statusRules";
 import { useReportFilter } from "../useReportFilter";
-import { SOURCE_GROUPS, sourceColumns, sourceLater, type GroupKey, type Part } from "./sourceColumns";
+import { groupRevenue, SOURCE_GROUPS, sourceColumns, sourceLater, type GroupKey, type Part } from "./sourceColumns";
 
 const PERCENT = new Intl.NumberFormat("vi-VN", { style: "percent", maximumFractionDigits: 2 });
 const percentText = (v: number | null) => (v === null ? "—" : PERCENT.format(v));
@@ -64,9 +64,9 @@ export function SourceReport() {
       case "orderShare":
         return percentText(ratio(cell.orders, total[group].orders));
       case "amount":
-        return <Money value={cell.amount} />;
+        return <Money value={groupRevenue(row, group)} />;
       case "amountShare":
-        return percentText(ratio(cell.amount, total[group].amount));
+        return percentText(ratio(groupRevenue(row, group), groupRevenue(total, group)));
     }
   };
 
@@ -162,7 +162,15 @@ export function SourceReport() {
       }
     >
       <ReportBody report={report} isEmpty={(d) => d.rows.length === 0}>
-        {table}
+        {(d) => (
+          <>
+            {table(d)}
+            <p className="text-xs text-muted-foreground">
+              Doanh thu của Đơn tạo, Đơn tạo − Hoàn hủy và Đơn thành công đã trừ hàng khách trả; tiền trừ về kênh và
+              nguồn của đơn gốc. Lọc theo Ngày gửi hãng vận chuyển thì không trừ.
+            </p>
+          </>
+        )}
       </ReportBody>
     </ReportFrame>
   );

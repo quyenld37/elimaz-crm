@@ -416,7 +416,8 @@ function Attachments({ m, pancake, end }: { m: ChatMessage; pancake: string; end
                 className="h-auto max-w-[min(100%,16rem)] justify-start py-2 text-primary-strong max-md:min-h-11"
               >
                 <a href={url} target="_blank" rel="noreferrer">
-                  <FileText /> <span className="truncate">{a.name ?? "Mở tệp"}</span>
+                  {a.type === "fallback" ? <ExternalLink /> : <FileText />}{" "}
+                  <span className="truncate">{a.name ?? (a.type === "fallback" ? "Mở liên kết" : "Mở tệp")}</span>
                 </a>
               </Button>
             )

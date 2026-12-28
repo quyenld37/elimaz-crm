@@ -19,6 +19,10 @@ const CARRIER_NAME: Readonly<Record<string, string>> = {
 export const carrierName = (key: string, fallback: string) =>
   Object.hasOwn(CARRIER_NAME, key) ? (CARRIER_NAME[key] ?? fallback) : fallback;
 
+/** Tên dịch vụ của vận đơn: SPX chỉ lưu mã số. Mã lạ, hãng khác → giữ nguyên mã. */
+export const serviceName = (carrierKey: string, service: string | undefined) =>
+  carrierKey === "spx" ? ({ "1": "Tiêu chuẩn", "2": "Hỏa tốc" }[service ?? ""] ?? service) : service;
+
 /** Câu của mã lỗi báo phí (ShippingQuote.errorCode); mã lạ → câu chung. */
 const QUOTE_ERROR_TEXT: Readonly<Record<string, string>> = {
   timeout: "Hãng không trả lời",
