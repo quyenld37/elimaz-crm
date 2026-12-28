@@ -35199,6 +35199,36 @@ func (s *Shipment) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.CreateError.Get(); ok {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     300,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(value)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "createError",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.CodCollectedAmount.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {

@@ -238,6 +238,9 @@ func TestShip_RejectedThenOtherAccount(t *testing.T) {
 	if v.Status != "cancelled" || v.CancelKind != "create_rejected" || v.CreateState != "rejected" {
 		t.Fatalf("sau từ chối: %+v", v)
 	}
+	if v.CreateError == "" {
+		t.Fatal("hãng từ chối mà vận đơn không có lý do (CreateError)")
+	}
 	if got := e.getOrder(o.ID); got.CurrentShipmentID != nil || got.Status != "confirmed" {
 		t.Fatalf("đơn: %v %s", got.CurrentShipmentID, got.Status)
 	}
@@ -267,8 +270,8 @@ func TestShip_RejectedThenOtherAccount(t *testing.T) {
 		t.Fatalf("gửi bằng tài khoản khác: %+v %v", v2, err)
 	}
 	e.drain()
-	if v := e.view(v2.ID); v.Status != "awaiting_pickup" {
-		t.Fatalf("vận đơn mới = %s", v.Status)
+	if v := e.view(v2.ID); v.Status != "awaiting_pickup" || v.CreateError != "" {
+		t.Fatalf("vận đơn mới = %s, CreateError %q", v.Status, v.CreateError)
 	}
 }
 

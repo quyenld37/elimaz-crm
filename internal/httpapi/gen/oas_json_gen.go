@@ -127086,6 +127086,12 @@ func (s *Shipment) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.CreateError.Set {
+			e.FieldStart("createError")
+			s.CreateError.Encode(e)
+		}
+	}
+	{
 		if s.CodCollectedAmount.Set {
 			e.FieldStart("codCollectedAmount")
 			s.CodCollectedAmount.Encode(e)
@@ -127237,7 +127243,7 @@ func (s *Shipment) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfShipment = [45]string{
+var jsonFieldsNameOfShipment = [46]string{
 	0:  "id",
 	1:  "orderId",
 	2:  "code",
@@ -127258,31 +127264,32 @@ var jsonFieldsNameOfShipment = [45]string{
 	17: "subStatus",
 	18: "createState",
 	19: "cancelKind",
-	20: "codCollectedAmount",
-	21: "feeActual",
-	22: "weightGrams",
-	23: "options",
-	24: "pickedUpAt",
-	25: "deliveredAt",
-	26: "lastStatusAt",
-	27: "lastCarrierEventAt",
-	28: "lastSyncedAt",
-	29: "lastSyncError",
-	30: "stuckSince",
-	31: "needsReview",
-	32: "labelReady",
-	33: "partial",
-	34: "version",
-	35: "returnRequest",
-	36: "returnMessage",
-	37: "returnByMessage",
-	38: "returnReason",
-	39: "returnMessagedAt",
-	40: "returnMessagedBy",
-	41: "returnMessagedByName",
-	42: "returnRequestable",
-	43: "addressFeePreview",
-	44: "returnFeeActual",
+	20: "createError",
+	21: "codCollectedAmount",
+	22: "feeActual",
+	23: "weightGrams",
+	24: "options",
+	25: "pickedUpAt",
+	26: "deliveredAt",
+	27: "lastStatusAt",
+	28: "lastCarrierEventAt",
+	29: "lastSyncedAt",
+	30: "lastSyncError",
+	31: "stuckSince",
+	32: "needsReview",
+	33: "labelReady",
+	34: "partial",
+	35: "version",
+	36: "returnRequest",
+	37: "returnMessage",
+	38: "returnByMessage",
+	39: "returnReason",
+	40: "returnMessagedAt",
+	41: "returnMessagedBy",
+	42: "returnMessagedByName",
+	43: "returnRequestable",
+	44: "addressFeePreview",
+	45: "returnFeeActual",
 }
 
 // Decode decodes Shipment from json.
@@ -127505,6 +127512,16 @@ func (s *Shipment) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"cancelKind\"")
+			}
+		case "createError":
+			if err := func() error {
+				s.CreateError.Reset()
+				if err := s.CreateError.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"createError\"")
 			}
 		case "codCollectedAmount":
 			if err := func() error {

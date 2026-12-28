@@ -1146,6 +1146,10 @@ export type Shipment = {
      * Lý do hủy: order_cancel, replace, create_rejected, carrier_cancelled, manual, staff_after_unknown
      */
     cancelKind?: string;
+    /**
+     * Hãng từ chối tạo vận đơn vì sao: "<mã>: <thông điệp đã che>". Chỉ có khi cancelKind là create_rejected và hãng có trả lỗi
+     */
+    createError?: string;
     codCollectedAmount?: Money;
     feeActual?: Money;
     weightGrams?: number;

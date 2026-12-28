@@ -66457,7 +66457,10 @@ type Shipment struct {
 	// Kết quả lệnh tạo ở hãng (Q-5); unknown là "không rõ hãng đã tạo chưa".
 	CreateState OptShipmentCreateState `json:"createState"`
 	// Lý do hủy: order_cancel, replace, create_rejected, carrier_cancelled, manual, staff_after_unknown.
-	CancelKind         OptString         `json:"cancelKind"`
+	CancelKind OptString `json:"cancelKind"`
+	// Hãng từ chối tạo vận đơn vì sao: "<mã>: <thông điệp đã che>". Chỉ có khi
+	// cancelKind là create_rejected và hãng có trả lỗi.
+	CreateError        OptString         `json:"createError"`
 	CodCollectedAmount OptMoney          `json:"codCollectedAmount"`
 	FeeActual          OptMoney          `json:"feeActual"`
 	WeightGrams        OptInt32          `json:"weightGrams"`
@@ -66601,6 +66604,11 @@ func (s *Shipment) GetCreateState() OptShipmentCreateState {
 // GetCancelKind returns the value of CancelKind.
 func (s *Shipment) GetCancelKind() OptString {
 	return s.CancelKind
+}
+
+// GetCreateError returns the value of CreateError.
+func (s *Shipment) GetCreateError() OptString {
+	return s.CreateError
 }
 
 // GetCodCollectedAmount returns the value of CodCollectedAmount.
@@ -66826,6 +66834,11 @@ func (s *Shipment) SetCreateState(val OptShipmentCreateState) {
 // SetCancelKind sets the value of CancelKind.
 func (s *Shipment) SetCancelKind(val OptString) {
 	s.CancelKind = val
+}
+
+// SetCreateError sets the value of CreateError.
+func (s *Shipment) SetCreateError(val OptString) {
+	s.CreateError = val
 }
 
 // SetCodCollectedAmount sets the value of CodCollectedAmount.

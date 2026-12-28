@@ -7,7 +7,10 @@ import { useWriteAction } from "../../app/idempotency";
 import { Button } from "@/components/ui/button";
 
 const MOVES: Partial<Readonly<Record<NonNullable<Order["label"]>, readonly { to: string; text: string }[]>>> = {
-  awaiting_pickup: [{ to: "shipping", text: "SPX đã lấy hàng" }],
+  awaiting_pickup: [
+    { to: "shipping", text: "SPX đã lấy hàng" },
+    { to: "create_rejected", text: "SPX từ chối nhận đơn" },
+  ],
   shipping: [
     { to: "delivered", text: "Giao thành công" },
     { to: "delivery_failed", text: "Giao thất bại" },
