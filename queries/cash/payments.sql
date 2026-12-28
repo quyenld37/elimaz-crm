@@ -9,10 +9,12 @@ FROM ord.orders_v
 WHERE id = @id;
 
 -- name: InsertPayment :one
--- Chèn một phiếu (thu: amount > 0; chi hoàn: method refund, amount < 0, refund_obligation_id có). Chỉ ghi thêm.
-INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id)
+-- Chèn một phiếu (thu: amount > 0; chi hoàn: method refund, amount < 0, refund_obligation_id có; giảm cọc hay chuyển khoản
+-- đã ghi: is_correction, amount < 0). Chỉ ghi thêm.
+INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id,
+                           is_correction)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @order_id, @method, @amount, @reference,
-        @received_at::timestamptz, sqlc.narg(refund_obligation_id)::uuid, @actor_id)
+        @received_at::timestamptz, sqlc.narg(refund_obligation_id)::uuid, @actor_id, @is_correction)
 RETURNING *;
 
 -- name: OrderTotals :one
@@ -38,6 +40,17 @@ SELECT (coalesce(sum(p.amount), 0) - (SELECT refunded FROM credit))::bigint AS n
         - (SELECT refunded FROM credit))::bigint AS paid,
        coalesce(sum(p.amount) FILTER (WHERE coalesce(r.source, '') NOT IN ('customer_return', 'exchange')
                                         AND p.method <> 'exchange_credit'), 0)::bigint AS cash
+FROM cash.payments AS p
+LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
+WHERE p.order_id = @order_id;
+
+-- name: PrepaidTotals :one
+-- Tiền đặt cọc, chuyển khoản đang còn của đơn, sau các phiếu giảm. refunded là phần đã chi hoàn của tiền khách trả cho đơn
+-- (không tính phiếu khách trả, phiếu đổi, như OrderTotals); bên gọi trừ vào chuyển khoản trước rồi tới cọc.
+SELECT coalesce(sum(p.amount) FILTER (WHERE p.method = 'deposit'), 0)::bigint AS deposit,
+       coalesce(sum(p.amount) FILTER (WHERE p.method = 'bank_transfer'), 0)::bigint AS bank_transfer,
+       coalesce(-sum(p.amount) FILTER (WHERE p.method = 'refund'
+                                         AND coalesce(r.source, '') NOT IN ('customer_return', 'exchange')), 0)::bigint AS refunded
 FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
 WHERE p.order_id = @order_id;

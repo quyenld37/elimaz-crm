@@ -57,7 +57,8 @@ func orderBusinessKey(userID uuid.UUID, requestKey string) uuid.UUID {
 // hàng, dữ liệu sai, mã giảm giá bị từ chối…) không lưu theo khóa: gửi lại cùng khóa được xử lý lại. Người có quyền
 // order.discount.approve không phải chờ duyệt giảm giá (Task M2-17; máy chủ tự tính từ grant). Kho giữ hàng (bỏ trống
 // → kho chính) phải nằm trong phạm vi order.create của người gọi, không thì 403 (orderWarehouseAt, Task 411). Giảm tay
-// cần order.discount, copiedFromOrderId cần order.copy (createOrderAllowed, PQ-1).
+// cần order.discount, copiedFromOrderId cần order.copy (createOrderAllowed, PQ-1). Có prepaid thì tiền đặt cọc, chuyển khoản
+// ghi cùng transaction: tiền bị từ chối thì đơn cũng không tạo (setOrderPrepaid).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, params gen.CreateOrderParams) (gen.CreateOrderRes, error) {
@@ -92,6 +93,9 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 			run.WarehouseID = wh
 			res, err = createOrder(ctx, tx, w, run, src, u, h.now().UTC())
 		}
+		if err == nil && !res.Replayed { // gửi lại cùng khóa: tiền đã ghi ở lần đầu
+			res.Order, err = h.setOrderPrepaid(ctx, tx, u, res.Order, req.Prepaid, "")
+		}
 		switch {
 		case isOrderRefusal(err):
 			refused = err
@@ -103,6 +107,9 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 		out.Warnings = make([]gen.OrderWarning, 0, len(res.Warnings))
 		for _, wn := range res.Warnings {
 			out.Warnings = append(out.Warnings, gen.OrderWarning{Code: wn.Code, RefId: gen.NewOptUUID(wn.RefID)})
+		}
+		if err := h.fillPrepaid(ctx, tx, out); err != nil {
+			return 0, nil, false, err
 		}
 		if replayed {
 			return http.StatusOK, out, true, nil
@@ -314,7 +321,7 @@ func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.Create
 // isOrderRefusal: lỗi nghiệp vụ của lần tạo đơn (trả cho client, không lưu theo khóa), kể cả kho giữ hàng ngoài phạm
 // vi của người gọi (errForbiddenTarget, Task 411: được cấp kho rồi gửi lại cùng khóa thì xử lý lại).
 func isOrderRefusal(err error) bool {
-	for _, e := range []error{
+	for _, e := range append(prepaidRefusals(),
 		errForbiddenTarget, conversation.ErrNotFound, conversation.ErrOrderCustomerMismatch,
 		order.ErrOutOfStock, order.ErrNotForSale, order.ErrMixedSellers, order.ErrTotalOverflow, order.ErrInvalidInput,
 		order.ErrDuplicateOrder, order.ErrVariantNotFound, order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds,
@@ -323,7 +330,7 @@ func isOrderRefusal(err error) bool {
 		customer.ErrInvalidInput, customer.ErrNotFound,
 		customer.ErrInvalidPhone, customer.ErrUnknownAdminUnit, customer.ErrWardNotInProvince,
 		promotion.ErrCouponRejected,
-	} {
+	) {
 		if errors.Is(err, e) {
 			return true
 		}
@@ -349,6 +356,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var thumbs map[uuid.UUID]catalog.Image
 	var weights map[uuid.UUID]int64
 	var draft *fulfillment.ShippingDraft
+	var money gen.Order // chỉ dùng ID, Prepaid
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		if d, err = labeledDetail(ctx, tx, seller, params.ID); err != nil {
@@ -374,6 +382,10 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		if draft, err = fulfillment.GetShippingDraft(ctx, tx, d.ID); err != nil {
 			return err //nolint:wrapcheck // fulfillment đã bọc
 		}
+		money = gen.Order{ID: d.ID}
+		if err = h.fillPrepaid(ctx, tx, &money); err != nil {
+			return err
+		}
 		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)
 		return err //nolint:wrapcheck // queries đã bọc
 	})
@@ -384,7 +396,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	if orderReadOnly(ctx) {
 		out.ReadOnly = gen.NewOptBool(true)
 	}
-	out.ShippingDraft = shippingDraftOut(draft)
+	out.ShippingDraft, out.Prepaid = shippingDraftOut(draft), money.Prepaid
 	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
 		out.SuggestedAddress = named(*suggested)

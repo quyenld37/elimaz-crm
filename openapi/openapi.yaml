@@ -2981,7 +2981,7 @@ paths:
           $ref: "#/components/responses/Error"
     patch:
       operationId: updateOrder
-      summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden'
+      summary: 'Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, đổi tiền trả trước (prepaid) cần thêm cash.payments.record, thiếu → 403 forbidden'
       description: 'Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)'
       x-permission: order.update
       parameters:
@@ -15790,6 +15790,8 @@ components:
         Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn lại tạo khách mới). shipAddress bắt buộc khi
         không gửi intent (luật M1) và khi intent là confirmed.
       properties:
+        prepaid:
+          $ref: "#/components/schemas/OrderPrepaid"
         customer:
           type: object
           additionalProperties: false
@@ -16087,6 +16089,9 @@ components:
           $ref: "#/components/schemas/Money"
         prepaidTotal:
           $ref: "#/components/schemas/Money"
+        # Chỉ createOrder, updateOrder, getOrder trả
+        prepaid:
+          $ref: "#/components/schemas/OrderPrepaid"
         couponCode:
           type: string
         currentShipmentId:
@@ -21565,12 +21570,27 @@ components:
         unitPrice:
           $ref: "#/components/schemas/Money"
           description: Giá bán nhân viên gõ; bỏ trống thì dòng đang có giữ giá cũ, dòng mới lấy giá hiện hành. Đơn web, đơn chốt live gửi → 400
+    OrderPrepaid:
+      type: object
+      additionalProperties: false
+      required: [deposit, bankTransfer]
+      description: >-
+        Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi lên là tổng mong muốn, không phải số cộng
+        thêm; không gửi thì tiền giữ nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422 payment_exceeds_total;
+        đổi tiền khi đơn đã gửi hãng → 409 cod_locked_by_shipment; đơn không còn nhận tiền → 409 invalid_transition
+      properties:
+        deposit:
+          $ref: "#/components/schemas/Money"
+        bankTransfer:
+          $ref: "#/components/schemas/Money"
     UpdateOrderRequest:
       type: object
       additionalProperties: false
       required: [version]
       description: Chỉ gửi trường muốn đổi; lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên
       properties:
+        prepaid:
+          $ref: "#/components/schemas/OrderPrepaid"
         version:
           type: integer
           format: int64

@@ -198,6 +198,10 @@ func constraintCases(e *codEnv, orderID uuid.UUID) []sqlCase {
 			VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, '` + orderID.String() + `', '` + method +
 			`', ` + amount + `, now(), gen_random_uuid())`
 	}
+	correct := func(method, amount string) string {
+		return strings.NewReplacer("actor_id)", "actor_id, is_correction)", "gen_random_uuid())", "gen_random_uuid(), true)").
+			Replace(pay(method, amount))
+	}
 	obl := func(source, amount, paid, ret string) string {
 		return `INSERT INTO cash.refund_obligations (tenant_id, order_id, source, amount, paid_amount, return_id)
 			VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, '` + orderID.String() + `', '` + source +
@@ -227,6 +231,9 @@ func constraintCases(e *codEnv, orderID uuid.UUID) []sqlCase {
 		{"phiếu hoàn số dương", pay("refund", "1"), "23514"},
 		{"phiếu hoàn số âm", pay("refund", "-200000"), "ok"},
 		{"phiếu thu 0 đồng", pay("deposit", "0"), "23514"},
+		{"giảm chuyển khoản", correct("bank_transfer", "-50000"), "ok"},
+		{"giảm mà số dương", correct("bank_transfer", "50000"), "23514"},
+		{"giảm tiền mặt", correct("cash", "-1"), "23514"},
 		{"phương thức lạ", pay("card", "1"), "23514"},
 		{"nghĩa vụ hoàn", obl("order_cancel", "200000", "0", "NULL"), "ok"},
 		{"nghĩa vụ hoàn trùng (return_id rỗng)", obl("order_cancel", "100000", "0", "NULL"), "23505"},

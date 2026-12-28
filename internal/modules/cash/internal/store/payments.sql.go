@@ -14,10 +14,11 @@ import (
 )
 
 const insertPayment = `-- name: InsertPayment :one
-INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id)
+INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id,
+                           is_correction)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4,
-        $5::timestamptz, $6::uuid, $7)
-RETURNING id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at
+        $5::timestamptz, $6::uuid, $7, $8)
+RETURNING id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction
 `
 
 type InsertPaymentParams struct {
@@ -28,9 +29,11 @@ type InsertPaymentParams struct {
 	ReceivedAt         time.Time
 	RefundObligationID pgtype.UUID
 	ActorID            uuid.UUID
+	IsCorrection       bool
 }
 
-// Chèn một phiếu (thu: amount > 0; chi hoàn: method refund, amount < 0, refund_obligation_id có). Chỉ ghi thêm.
+// Chèn một phiếu (thu: amount > 0; chi hoàn: method refund, amount < 0, refund_obligation_id có; giảm cọc hay chuyển khoản
+// đã ghi: is_correction, amount < 0). Chỉ ghi thêm.
 func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (CashPayment, error) {
 	row := q.db.QueryRow(ctx, insertPayment,
 		arg.OrderID,
@@ -40,6 +43,7 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (C
 		arg.ReceivedAt,
 		arg.RefundObligationID,
 		arg.ActorID,
+		arg.IsCorrection,
 	)
 	var i CashPayment
 	err := row.Scan(
@@ -53,12 +57,13 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (C
 		&i.RefundObligationID,
 		&i.ActorID,
 		&i.CreatedAt,
+		&i.IsCorrection,
 	)
 	return i, err
 }
 
 const listOrderPayments = `-- name: ListOrderPayments :many
-SELECT id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at
+SELECT id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction
 FROM cash.payments
 WHERE order_id = $1
   AND ($2::uuid IS NULL OR id < $2::uuid)
@@ -93,6 +98,7 @@ func (q *Queries) ListOrderPayments(ctx context.Context, arg ListOrderPaymentsPa
 			&i.RefundObligationID,
 			&i.ActorID,
 			&i.CreatedAt,
+			&i.IsCorrection,
 		); err != nil {
 			return nil, err
 		}
@@ -191,4 +197,29 @@ func (q *Queries) PaidBeforeCancel(ctx context.Context, orderID uuid.UUID) (int6
 	var total int64
 	err := row.Scan(&total)
 	return total, err
+}
+
+const prepaidTotals = `-- name: PrepaidTotals :one
+SELECT coalesce(sum(p.amount) FILTER (WHERE p.method = 'deposit'), 0)::bigint AS deposit,
+       coalesce(sum(p.amount) FILTER (WHERE p.method = 'bank_transfer'), 0)::bigint AS bank_transfer,
+       coalesce(-sum(p.amount) FILTER (WHERE p.method = 'refund'
+                                         AND coalesce(r.source, '') NOT IN ('customer_return', 'exchange')), 0)::bigint AS refunded
+FROM cash.payments AS p
+LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
+WHERE p.order_id = $1
+`
+
+type PrepaidTotalsRow struct {
+	Deposit      int64
+	BankTransfer int64
+	Refunded     int64
+}
+
+// Tiền đặt cọc, chuyển khoản đang còn của đơn, sau các phiếu giảm. refunded là phần đã chi hoàn của tiền khách trả cho đơn
+// (không tính phiếu khách trả, phiếu đổi, như OrderTotals); bên gọi trừ vào chuyển khoản trước rồi tới cọc.
+func (q *Queries) PrepaidTotals(ctx context.Context, orderID uuid.UUID) (PrepaidTotalsRow, error) {
+	row := q.db.QueryRow(ctx, prepaidTotals, orderID)
+	var i PrepaidTotalsRow
+	err := row.Scan(&i.Deposit, &i.BankTransfer, &i.Refunded)
+	return i, err
 }

@@ -44,6 +44,7 @@ type CashPayment struct {
 	RefundObligationID pgtype.UUID
 	ActorID            uuid.UUID
 	CreatedAt          time.Time
+	IsCorrection       bool
 }
 
 type CashRefundObligation struct {
