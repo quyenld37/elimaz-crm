@@ -57,7 +57,7 @@ func (c *Consumer) Name() string { return consumerName }
 // Topics là các chủ đề consumer nghe.
 func (c *Consumer) Topics() []string {
 	return []string{
-		catalog.TopicProductUpdated, catalog.TopicPriceChanged, inventory.TopicStockChanged,
+		catalog.TopicProductUpdated, catalog.TopicPriceChanged, catalog.TopicCategoryTreeChanged, inventory.TopicStockChanged,
 		topicFlashOpened, topicFlashClosed, topicFlashChanged, string(topicOrderCancelled), fulfillment.TopicWebCarrierSettingsChanged,
 		promotion.TopicWebCampaignChanged, order.TopicWebIntakeChanged, content.TopicBannersChanged,
 		content.TopicLooksChanged, websites.TopicSettingsChanged,
@@ -127,6 +127,8 @@ func entitiesOf(e events.StoredEvent) ([]realtime.Entity, error) {
 			return nil, err
 		}
 		return append([]realtime.Entity{{Type: EntityProduct, ID: p.ProductID.String()}}, vs...), nil
+	case catalog.TopicCategoryTreeChanged:
+		return []realtime.Entity{{Type: EntityCategoryTree, ID: e.AggregateID}}, nil
 	case inventory.TopicStockChanged:
 		var p inventory.StockChanged
 		if err := decode(e.Payload, &p); err != nil {

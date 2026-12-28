@@ -106,7 +106,7 @@ func TestValidateBanners(t *testing.T) {
 // validCase: 8 banner đủ loại, chữ đúng giới hạn, ghim đúng nguồn, ảnh đang xử lý, chiến dịch đã xóa → lưu được.
 func validCase(r ruleRefs) validateCase {
 	return validateCase{"8 banner đủ loại", []content.Banner{
-		r.banner(content.KindCampaign, func(b *content.Banner) { b.ProductIDs = []uuid.UUID{r.pNoPhoto} }),
+		r.banner(content.KindCampaign, func(b *content.Banner) { b.ProductIDs = []uuid.UUID{r.pNoPhoto, r.pA} }),
 		r.banner(content.KindTrending, func(b *content.Banner) { b.ProductIDs = []uuid.UUID{r.pA, r.pB, r.pNoPhoto} }),
 		r.banner(content.KindNew, nil),
 		r.banner(content.KindCategory, func(b *content.Banner) { b.ProductIDs = []uuid.UUID{r.pA, r.pNoPhoto} }),

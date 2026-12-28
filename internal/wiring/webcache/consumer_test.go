@@ -44,7 +44,7 @@ func TestConsumer_NameTopics(t *testing.T) {
 		t.Fatalf("Name = %q", c.Name())
 	}
 	want := []string{
-		"product.updated", "price.changed", "stock.changed", "flash_sale.opened", "flash_sale.closed",
+		"product.updated", "price.changed", "category.tree_changed", "stock.changed", "flash_sale.opened", "flash_sale.closed",
 		"flash_sale.changed", "order.cancelled", "carrier.web_settings_changed", "promotion.web_campaign.changed",
 		"order.web_intake.changed", "content.banners.changed", "content.looks.changed",
 		"platform.website_settings.changed",
@@ -120,6 +120,12 @@ func payloadCases(t *testing.T, tenant uuid.UUID) []payloadCase {
 			"promotion.web_campaign.changed [WB06]", stored(t, tenant, promotion.TopicWebCampaignChanged, "web_campaign", fs,
 				promotion.WebCampaignChanged{CampaignID: p, Revision: 2}),
 			[]realtime.Entity{{Type: "web_campaign", ID: fs}},
+			false,
+		},
+		{
+			"category.tree_changed [KM-4]", stored(t, tenant, catalog.TopicCategoryTreeChanged, "category", p.String(),
+				catalog.CategoryTreeChanged{CategoryID: p, Version: 2}),
+			[]realtime.Entity{ent("category_tree", p)},
 			false,
 		},
 		{

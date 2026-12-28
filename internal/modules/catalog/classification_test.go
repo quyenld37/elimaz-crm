@@ -588,3 +588,39 @@ func TestCategory_ConcurrentCrossMove(t *testing.T) {
 		t.Errorf("có %d danh mục sai độ sâu so với cha", n)
 	}
 }
+
+// [KM-4] category.tree_changed (bộ đệm chiến dịch của website nghe): thêm danh mục con, đổi cha → một sự kiện mỗi lần;
+// thêm danh mục gốc, đổi tên, đổi cha về đúng cha cũ → không.
+func TestCategoryTreeChanged_Event(t *testing.T) {
+	t.Parallel()
+	e := newCatalogEnv(t)
+	events := func(id uuid.UUID) int {
+		return e.count(`SELECT count(*) FROM platform.domain_events WHERE topic = 'category.tree_changed'
+			AND aggregate_type = 'category' AND aggregate_id = $1`, id.String())
+	}
+	root, other := e.mustCategory("Áo", nil), e.mustCategory("Váy", nil)
+	child := e.mustCategory("Áo sơ mi", &root.ID)
+	if events(root.ID) != 0 || events(child.ID) != 1 {
+		t.Fatalf("lúc thêm: gốc %d (cần 0), con %d (cần 1)", events(root.ID), events(child.ID))
+	}
+	version := child.Version
+	for _, step := range []struct {
+		name  string
+		patch catalog.CategoryPatch
+		want  int
+	}{
+		{"đổi tên", catalog.CategoryPatch{Name: ptr("Sơ mi")}, 1},
+		{"cha cũ", catalog.CategoryPatch{Move: true, ParentID: &root.ID}, 1},
+		{"cha khác", catalog.CategoryPatch{Move: true, ParentID: &other.ID}, 2},
+		{"lên gốc", catalog.CategoryPatch{Move: true}, 3},
+	} {
+		c, err := e.updateCategory(child.ID, version, step.patch)
+		if err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		version = c.Version
+		if n := events(child.ID); n != step.want {
+			t.Fatalf("%s: %d sự kiện, cần %d", step.name, n, step.want)
+		}
+	}
+}

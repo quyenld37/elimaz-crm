@@ -4,23 +4,23 @@
 
 -- name: InsertWebCampaign :one
 -- id do bên gọi sinh (uuid v4); trùng id hay link_key → 0 dòng (không hỏng tx), bên gọi sinh lại.
-INSERT INTO promotion.web_campaigns (id, tenant_id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at,
-                                     ends_at, created_by)
+INSERT INTO promotion.web_campaigns (id, tenant_id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to,
+                                     starts_at, ends_at, created_by)
 VALUES (@id, NULLIF(current_setting('app.tenant_id', true), '')::uuid, @seller_id, @name, @percent, @scope,
-        @allow_coupon, @clearance, @starts_at, @ends_at, @created_by)
+        @allow_coupon, @clearance, @applies_to, @starts_at, @ends_at, @created_by)
 ON CONFLICT DO NOTHING
-RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
           preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at;
 
 -- name: WebCampaignByID :one
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns
 WHERE id = @id AND seller_id = @seller_id AND deleted_at IS NULL;
 
 -- name: WebCampaignByIDForUpdate :one
 -- Mọi lệnh ghi: khóa dòng chiến dịch trước đích của nó (ADR-46 nhóm 10).
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns
 WHERE id = @id AND seller_id = @seller_id AND deleted_at IS NULL
@@ -31,9 +31,9 @@ FOR UPDATE;
 -- khác revision mới).
 UPDATE promotion.web_campaigns
 SET name = @name, percent = @percent, scope = @scope, allow_coupon = @allow_coupon, clearance = @clearance,
-    starts_at = @starts_at, ends_at = @ends_at, revision = revision + 1, updated_by = @updated_by, updated_at = now()
+    applies_to = @applies_to, starts_at = @starts_at, ends_at = @ends_at, revision = revision + 1, updated_by = @updated_by, updated_at = now()
 WHERE id = @id AND revision = @revision AND deleted_at IS NULL
-RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
           preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at;
 
 -- name: SetWebCampaignPreview :exec
@@ -46,7 +46,7 @@ WHERE id = @id AND revision = @revision AND deleted_at IS NULL;
 UPDATE promotion.web_campaigns
 SET state = @state, revision = revision + 1, updated_by = @updated_by, updated_at = now()
 WHERE id = @id AND revision = @revision AND deleted_at IS NULL
-RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
           preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at;
 
 -- name: SoftDeleteWebCampaign :one
@@ -70,10 +70,35 @@ FROM promotion.web_campaign_targets
 WHERE campaign_id = ANY(sqlc.arg(campaign_ids)::uuid[])
 ORDER BY campaign_id, target_id;
 
+-- name: WebCampaignCover :many
+-- Danh mục mà chiến dịch theo danh mục phủ (KM-4): các danh mục đã chọn cộng mọi danh mục con cháu còn dùng. UNION bỏ
+-- trùng (chọn cả cha lẫn con) và dừng được kể cả khi cây có vòng.
+WITH RECURSIVE cover AS (
+    SELECT t.campaign_id, t.target_id AS category_id
+    FROM promotion.web_campaign_targets AS t
+    WHERE t.campaign_id = ANY(sqlc.arg(campaign_ids)::uuid[]) AND t.target_kind = 'category'
+    UNION
+    SELECT cover.campaign_id, c.category_id
+    FROM cover
+    JOIN catalog.categories_v AS c ON c.parent_id = cover.category_id AND c.status = 'active'
+)
+SELECT cover.campaign_id::uuid AS campaign_id, cover.category_id::uuid AS category_id
+FROM cover
+ORDER BY 1, 2;
+
+-- name: OverlappingWebCampaigns :many
+-- Chiến dịch khác của người bán đã bật, chưa hết giờ và chồng giờ với [@starts_at, @ends_at) (xem trước: báo trùng).
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
+       preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
+FROM promotion.web_campaigns
+WHERE seller_id = @seller_id AND id <> @id AND state = 'enabled' AND deleted_at IS NULL AND ends_at > now()
+  AND starts_at < @ends_at AND ends_at > @starts_at
+ORDER BY id;
+
 -- name: ListWebCampaigns :many
 -- Mới nhất trước (created_at, id giảm dần), con trỏ là id của dòng cuối trang trước. status tính như
 -- promotion.CampaignStatus với mốc @now của bên gọi; q tìm trong tên (không phân biệt hoa thường).
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns AS c
 WHERE c.seller_id = @seller_id AND c.deleted_at IS NULL
@@ -90,7 +115,7 @@ LIMIT @row_limit;
 
 -- name: LiveWebCampaigns :many
 -- Chiến dịch đã bật, chưa xóa, chưa hết giờ ở @now (đang chạy hoặc đã hẹn giờ); seller_id rỗng = mọi người bán.
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns
 WHERE state = 'enabled' AND deleted_at IS NULL AND ends_at > @now::timestamptz
@@ -98,7 +123,7 @@ WHERE state = 'enabled' AND deleted_at IS NULL AND ends_at > @now::timestamptz
 ORDER BY id;
 
 -- name: WebCampaignByLinkKey :one
-SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+SELECT id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
        preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at
 FROM promotion.web_campaigns
 WHERE link_key = @link_key AND deleted_at IS NULL;
@@ -106,7 +131,7 @@ WHERE link_key = @link_key AND deleted_at IS NULL;
 -- name: CoveredVariants :many
 -- Biến thể đang bán của người bán thuộc phạm vi (all; mẫu trong product_ids; danh mục của mẫu trong category_ids),
 -- theo mẫu rồi biến thể. Xem trước, bật chiến dịch đếm trên tập này.
-SELECT v.product_id, v.product_name, v.variant_id, v.sku, v.price
+SELECT v.product_id, p.category_id, v.product_name, v.variant_id, v.sku, v.price
 FROM catalog.variants_v AS v
 JOIN catalog.products_v AS p ON p.product_id = v.product_id AND p.seller_id = v.seller_id
 WHERE v.seller_id = @seller_id AND v.sellable AND p.deleted_at IS NULL
@@ -138,11 +163,18 @@ ORDER BY product_id
 LIMIT @row_limit;
 
 -- name: TargetCategories :many
--- model_count: số mẫu đang bán, chưa xóa của người bán trong danh mục (Task 487, "64 mẫu" của mockup).
+-- model_count: số mẫu đang bán, chưa xóa của người bán trong danh mục và mọi danh mục con còn dùng (Task 487, KM-4).
+WITH RECURSIVE tree AS (
+    SELECT r.category_id AS root_id, r.category_id FROM catalog.categories_v AS r
+    UNION
+    SELECT tree.root_id, k.category_id
+    FROM tree
+    JOIN catalog.categories_v AS k ON k.parent_id = tree.category_id AND k.status = 'active'
+)
 SELECT c.category_id AS id, c.slug AS code, c.name,
        (SELECT count(*) FROM catalog.products_v AS p
-        WHERE p.seller_id = @seller_id AND p.category_id = c.category_id AND p.deleted_at IS NULL
-          AND p.status = 'active')::int AS model_count
+        WHERE p.seller_id = @seller_id AND p.deleted_at IS NULL AND p.status = 'active'
+          AND p.category_id IN (SELECT tree.category_id FROM tree WHERE tree.root_id = c.category_id))::int AS model_count
 FROM catalog.categories_v AS c
 WHERE (sqlc.narg(q)::text IS NULL OR c.name ILIKE '%' || sqlc.narg(q)::text || '%' OR c.slug ILIKE '%' || sqlc.narg(q)::text || '%')
   AND (sqlc.narg(after)::uuid IS NULL OR c.category_id > sqlc.narg(after)::uuid)
@@ -157,10 +189,17 @@ WHERE seller_id = @seller_id AND deleted_at IS NULL AND product_id = ANY(sqlc.ar
 
 -- name: TargetCategoriesByIDs :many
 -- Đích loại danh mục của một chiến dịch (Task 487) kèm số mẫu như TargetCategories.
+WITH RECURSIVE tree AS (
+    SELECT r.category_id AS root_id, r.category_id FROM catalog.categories_v AS r
+    UNION
+    SELECT tree.root_id, k.category_id
+    FROM tree
+    JOIN catalog.categories_v AS k ON k.parent_id = tree.category_id AND k.status = 'active'
+)
 SELECT c.category_id AS id, c.slug AS code, c.name,
        (SELECT count(*) FROM catalog.products_v AS p
-        WHERE p.seller_id = @seller_id AND p.category_id = c.category_id AND p.deleted_at IS NULL
-          AND p.status = 'active')::int AS model_count
+        WHERE p.seller_id = @seller_id AND p.deleted_at IS NULL AND p.status = 'active'
+          AND p.category_id IN (SELECT tree.category_id FROM tree WHERE tree.root_id = c.category_id))::int AS model_count
 FROM catalog.categories_v AS c
 WHERE c.category_id = ANY(sqlc.arg(ids)::uuid[]);
 
@@ -172,7 +211,7 @@ INSERT INTO promotion.web_campaigns (id, tenant_id, seller_id, name, percent, sc
 VALUES (@id, NULLIF(current_setting('app.tenant_id', true), '')::uuid, @seller_id, @name, @percent, @scope,
         @allow_coupon, @clearance, @starts_at, @ends_at, @state, @created_by, @created_at, @created_at)
 ON CONFLICT DO NOTHING
-RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, starts_at, ends_at, state, link_key, revision,
+RETURNING id, seller_id, name, percent, scope, allow_coupon, clearance, applies_to, starts_at, ends_at, state, link_key, revision,
           preview_revision, preview_models, preview_variants, created_by, created_at, updated_by, updated_at;
 
 -- name: WebCampaignIDExists :one

@@ -161,6 +161,11 @@ func (w Writer) CreateCategory(ctx context.Context, tx pgx.Tx, in CategoryInput,
 	if err := w.audit(ctx, tx, actor, "catalog.category.create", "catalog.category", c.ID, nil, categoryAudit(c)); err != nil {
 		return Category{}, err
 	}
+	if c.ParentID != nil {
+		if err := w.categoryTreeChanged(ctx, tx, actor.TenantID, c); err != nil {
+			return Category{}, err
+		}
+	}
 	return c, nil
 }
 
@@ -221,7 +226,16 @@ func (w Writer) UpdateCategory(ctx context.Context, tx pgx.Tx, id uuid.UUID, ver
 	if err := w.audit(ctx, tx, actor, "catalog.category.update", "catalog.category", id, categoryAudit(before), categoryAudit(after)); err != nil {
 		return Category{}, err
 	}
+	if !sameParent(before.ParentID, after.ParentID) {
+		if err := w.categoryTreeChanged(ctx, tx, actor.TenantID, after); err != nil {
+			return Category{}, err
+		}
+	}
 	return after, nil
+}
+
+func sameParent(a, b *uuid.UUID) bool {
+	return (a == nil) == (b == nil) && (a == nil || *a == *b)
 }
 
 // moveTarget kiểm việc đổi cha của c sang parentID (nil → gốc) dưới khóa cây và trả cha, depth mới của c.

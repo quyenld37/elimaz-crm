@@ -18,6 +18,7 @@ const TopicInvalidate = "cache.invalidate"
 const (
 	EntityProduct         = "product"
 	EntityVariant         = "variant"
+	EntityCategoryTree    = "category_tree"
 	EntityFlashSale       = "flash_sale"
 	EntityFlashItem       = "flash_item"
 	EntityCarrierSettings = "carrier_settings"
@@ -43,7 +44,8 @@ func actionsFor(entityType string) []action {
 		return []action{{cache.SpaceAvailability, true}}
 	case EntityFlashSale, EntityFlashItem:
 		return []action{{cache.SpaceFlash, false}}
-	case EntityWebCampaign:
+	case EntityWebCampaign, EntityCategoryTree:
+		// Cây danh mục đổi thì phạm vi của chiến dịch theo danh mục cha đổi theo (KM-4).
 		// Banner chiến dịch ẩn/hiện theo chiến dịch (Task 453).
 		return []action{{cache.SpaceCampaigns, false}, {cache.SpaceBanners, false}}
 	case EntityHomeBanners:
