@@ -29096,7 +29096,7 @@ components:
         delivered:
           $ref: "#/components/schemas/OrderStatusCell"
         createdReturns:
-          description: 'Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0'
+          description: 'Tiền hàng của phiếu khách trả chưa hủy, đơn gốc không thuộc Đơn hoàn hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0'
           allOf:
             - $ref: "#/components/schemas/Money"
         deliveredReturns:

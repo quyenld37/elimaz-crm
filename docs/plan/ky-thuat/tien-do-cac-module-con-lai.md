@@ -89,6 +89,9 @@ Nghiệm thu trên máy chủ dev 27/12 (bản `df93b03e0`, chủ shop giao tự
   - Điện thoại: 6 màn trên WebKit giả lập iPhone 15 và iPhone SE, không tràn ngang, không lỗi. Chưa thử máy thật.
   - Tháng 11 so với Nhanh, khớp từng đồng: Trạng thái (Tổng của tháng), Doanh thu 30/30 ngày (Đơn thành công, Chiết khấu, Doanh thu), Bán chạy 139/139 mã (số lượng, Tổng bán, Doanh thu). Chưa so Giá vốn, Lợi nhuận.
   - Khác Nhanh, chủ shop chọn sửa theo Nhanh (28/12, PR #245, ✅ đạt trên máy chủ dev bản `7307331d`: API và màn hình khớp số tính riêng bằng SQL, cả hai kênh và từng ngày của tháng 12): cột Doanh thu ở Kênh bán (Nhanh trừ phiếu khách trả) và cột Đơn đặt ở Doanh thu (đang ẩn). Cách Nhanh tính: `../../luong-nhanh/tong-quan-bao-cao.md`.
+- 28/12 đêm, trang thật, 11 đơn thử đủ ca (giao xong, hủy, đang chuyển, giao thất bại, mới, đang hoàn; khách trả chưa nhận, đã nhận, có phí, đã hủy phiếu; đổi hàng): Kênh bán, Doanh thu, Bán chạy khớp số tính tay từng đồng. Trạng thái, Tồn kho, Tổng quan xem trên màn hình, đúng.
+  - Lỗi tìm ra: khách trả hàng rồi đơn bị đảo sang đang hoàn thì Kênh bán và cột Đơn đặt trừ đơn đó hai lần. Đã sửa ở nhánh `fix/bao-cao-don-bi-dao-2812`, chờ lên máy chủ dev để đối lại (đơn thử DH89862259).
+  - Lỗi ngoài Báo cáo, chưa sửa: cùng ca đó, kho cộng món đã về thêm một lần (tồn 24 thành 25).
 
 ## Khuyến mãi
 
