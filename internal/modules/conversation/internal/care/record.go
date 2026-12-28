@@ -404,7 +404,7 @@ func (w Writer) settle(ctx context.Context, tx pgx.Tx, u identity.AuthUser, g gr
 	}
 	q := store.New(tx)
 	b := before{Tasks: g.diff(was)}
-	if e.Add != nil {
+	if e.Add != nil && !g.root.DoNotContact { // khách không muốn liên hệ: chỉ ghi lịch sử
 		added, err := q.InsertCareTask(ctx, store.InsertCareTaskParams{
 			CustomerID: g.root.ID, Kind: e.Add.Kind, OrderID: g.orders[task], Note: text(in.Note), DueAt: e.Add.DueAt,
 			AllDay: e.Add.AllDay, LastResultID: db.NullUUID(&id), CreatedBy: db.NullUUID(&u.UserID), Now: now,

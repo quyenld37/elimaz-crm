@@ -105,6 +105,12 @@ it("không hài lòng: thêm việc xử lý, riêng việc xử lý thì còn m
   expect(afterSave("reached", { happy: false }, { kind: "unhappy", missed: 0 })).toContain("còn mở");
 });
 
+it("khách bật Không liên hệ: không thêm việc", () => {
+  expect(afterSave("reached", { happy: false }, undefined, true)).toContain("không thêm việc");
+  expect(afterSave("callback", undefined, undefined, true)).toContain("không thêm việc");
+  expect(afterSave("reached", { happy: true }, undefined, true)).toContain("lịch sử");
+});
+
 it("số ngày của kịch bản từ 1 đến 365", () => {
   for (const s of ["1", "365"]) expect(daysError(s)).toBeUndefined();
   for (const s of ["", "0", "366", "-3", "2,5"]) expect(daysError(s)).toBeDefined();

@@ -301,6 +301,7 @@ function save(b: CareResultRequest, at = Date.now()): Reply {
     if (t !== undefined) Object.assign(t, { dueAt: iso(due), allDay });
   };
   const add = (k: CareKind, due: number, allDay: boolean, note = b.note) => {
+    if (flags.get(c.id)?.doNotContact === true) return;
     tasks.push({
       id: newId("1"),
       kind: k,

@@ -336,9 +336,20 @@ function AskReturn({ orderId, onLater, onClose }: { orderId: string; onLater: ()
 }
 
 /** Ghi chăm sóc từ hồ sơ khách, không thuộc việc nào. */
-export function LogPopup({ c, others, onClose }: { c: CareCustomer; others: number; onClose: () => void }) {
+export function LogPopup({
+  c,
+  others,
+  quiet,
+  onClose,
+}: {
+  c: CareCustomer;
+  others: number;
+  quiet: boolean;
+  onClose: () => void;
+}) {
   const s = useResult({
     task: undefined,
+    quiet,
     customerId: c.id,
     method: "call",
     onSaved: () => {

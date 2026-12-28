@@ -270,6 +270,17 @@ func TestCareRecord(t *testing.T) {
 	}); !errors.Is(err, conversation.ErrCareTaskExists) {
 		t.Errorf("thêm việc trùng loại: %v", err)
 	}
+	// Bật Không liên hệ: đóng việc đang mở, ghi tiếp cũng không sinh việc.
+	e.mustTx(func(tx pgx.Tx) error {
+		_, err := e.w.SetFlags(t.Context(), tx, e.sale, e.ka, true, false, "", e.now)
+		return err //nolint:wrapcheck // test
+	})
+	later := e.now.Add(time.Hour)
+	e.mustRecord(nil, conversation.CareResultInput{Contact: "reached", ReasonID: "hang-loi"})
+	e.mustRecord(nil, conversation.CareResultInput{Contact: "callback", CallbackAt: &later})
+	if n := e.count(`SELECT count(*) FROM conversation.care_tasks WHERE status = 'open'`); n != 0 {
+		t.Errorf("khách không liên hệ vẫn có %d việc mở", n)
+	}
 }
 
 // Sửa kết quả trong ngày: từ không muốn liên hệ về gặp được thì hai cờ và việc khác trở lại như trước; người khác, hôm sau,

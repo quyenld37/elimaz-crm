@@ -117,6 +117,7 @@ export function CustomerCare({ c }: { c: Customer }) {
         <LogPopup
           c={{ id: c.id, code: c.code, name: c.fullName, ...(phone === undefined ? {} : { phone }) }}
           others={p.openTasks.length}
+          quiet={p.doNotContact}
           onClose={close}
         />
       )}
