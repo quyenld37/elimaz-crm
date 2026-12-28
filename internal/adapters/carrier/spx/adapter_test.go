@@ -382,8 +382,8 @@ func TestLimitsBeforeNetwork(t *testing.T) {
 		{"thể tích 90 001", func(r *fulfillment.CreateRequest) {
 			r.Parcel.LengthCm, r.Parcel.WidthCm, r.Parcel.HeightCm = 60, 50, 31
 		}, "spx_size_limit", "90.000"},
-		{"COD 20 000 001", func(r *fulfillment.CreateRequest) { r.CODAmount = 20_000_001 }, "spx_cod_limit", "20.000.000"},
-		{"bảo hiểm 20 000 000", func(r *fulfillment.CreateRequest) { r.Parcel.DeclaredValue = 20_000_000 }, "spx_insured_limit", "20.000.000"},
+		{"COD 20 000 001", func(r *fulfillment.CreateRequest) { r.CODAmount = 20_000_001 }, "spx_cod_limit", "20 triệu"},
+		{"bảo hiểm 20 000 000", func(r *fulfillment.CreateRequest) { r.Parcel.DeclaredValue = 20_000_000 }, "spx_insured_limit", "20 triệu"},
 		{"SĐT nhận 9 số", func(r *fulfillment.CreateRequest) { r.To.Phone, r.ReceiverPhone = "091234567", "091234567" }, "spx_phone_invalid", "số liên hệ"},
 		{"SĐT nhận 84 10 số", func(r *fulfillment.CreateRequest) { r.To.Phone = "8491234567" }, "spx_phone_invalid", "số liên hệ"},
 		{"SĐT gửi có chữ", func(r *fulfillment.CreateRequest) { r.From.Phone = "09x2345678" }, "spx_phone_invalid", "số liên hệ"},

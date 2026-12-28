@@ -340,9 +340,9 @@ func checkParcel(p fulfillment.Parcel, cod, insured int64) error {
 	case p.LengthCm*p.WidthCm*p.HeightCm > maxVolumeCm3:
 		return rejected(codeSize, "thể tích kiện (dài × rộng × cao) tối đa 90.000 cm³")
 	case cod < 0 || cod > maxCOD:
-		return rejected(codeCOD, "tiền thu hộ tối đa 20.000.000 đ")
+		return rejected(codeCOD, "tiền thu hộ tối đa 20 triệu đ")
 	case insured >= maxInsured:
-		return rejected(codeInsured, "giá trị khai bảo hiểm (giá trị khai của kiện) phải dưới 20.000.000 đ")
+		return rejected(codeInsured, "giá trị khai bảo hiểm (giá trị khai của kiện) phải dưới 20 triệu đ")
 	}
 	return nil
 }
