@@ -1,24 +1,9 @@
 # Tiến độ các module còn lại
 
 Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luật đánh trạng thái: `luat-chung-3-module.md`.
-`⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng` · `🔒 Khóa`. Chỉ phiên điều phối sửa tệp này; chỉ đánh ✅ khi có ngày và bằng chứng.
+`⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng` · `🔒 Khóa`. Chỉ đánh ✅ khi có ngày và bằng chứng.
 
-## Tổng
-
-| Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
-|---|---|---|---|---|
-| Đơn hàng | 6/6 | ✅ Chốt: Phần A 23/12, còn lại 27/12 | 12/13 | 2/2 |
-| Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, nghiệm thu trên máy chủ dev 28/12 |
-| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; nghiệm thu trên máy chủ dev 28/12 (`401e338f6`), đạt; so tháng 11 với Nhanh 28/12, hai cột còn khác đã sửa theo Nhanh 28/12 (PR #245), đạt trên máy chủ dev |
-| Phân quyền | 7/7 | ✅ Chốt 26/12 | 8/8 | ✅ Đã nối, đã thử đủ kịch bản 28/12; đăng nhập mới chưa bật, chờ chủ shop đặt mật khẩu tài khoản chủ |
-| Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
-| Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 28/12 |
-| Hộp chat | 8/8 | ✅ Đã pass, chủ shop chốt 27/12 | 5/5 (HC-1 đến HC-5) | ✅ Đã nối, nghiệm thu máy chủ dev 28/12 ở chế độ chỉ xem; chưa bật gửi thật |
-| CTV | 8/8 | ✅ Chốt 28/12 | 10/10 | ✅ Đã nối 28/12; nghiệm thu với máy chủ và database thật trên CI, dữ liệu giả, 132/132 bước. Chưa bật chương trình |
-| Website | 0/8 | ⬜ Chưa | 0/4 | ⬜ Chưa |
-| **Cả chín** | **49/57** | | **50/55** | |
-
-Live, Sổ kế toán, Tiền COD, Kênh bán: `🔒 Khóa`, không chia task.
+**Bảng tổng 12 module nằm ở một chỗ duy nhất: `docs/plan/trang-thai.md`, mục "Đang ở đâu".** Tệp này chỉ giữ từng task và bằng chứng.
 
 ## Đơn hàng
 
@@ -132,7 +117,7 @@ Plan: `cai-dat-man-hinh.md`, `cai-dat-may-chu.md`. Số việc theo plan module;
 | CD-1 | Thông tin shop | Sonnet | ✅ Đã pass | 25/12 | Pull request 81: reviewer ĐẠT, CI xanh; đã gộp |
 | CD-2 | Phí ship báo khách | Opus | ✅ Đã pass | 25/12 | Pull request 87: reviewer ĐẠT, CI xanh; đã gộp |
 | CD-3 | Mẫu in và lịch sử | Opus | ✅ Đã pass | 25/12 | Pull request 97: reviewer ĐẠT, CI xanh; đã gộp |
-| Màn 8 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | Pull request 136: CI xanh, đã gộp; vitest 1171 test đạt; trọn luồng trên bản giả ở 1512, 768, 375. Chưa chạy với máy chủ thật, SPX thật |
+| Màn 8 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | Pull request 136: CI xanh, đã gộp; vitest 1171 test đạt; trọn luồng trên bản giả ở 1512, 768, 375. Nghiệm thu trang thật 27/12: phí ship, mẫu in, địa chỉ kho, phiếu in 5 khổ đạt; lỗi tìm ra đã sửa ở pull request 199. Chưa thử SPX thật, in ra giấy |
 | Việc 10 | Nhật ký thao tác, Việc nền lỗi |  | 🔒 Khóa |  |  |
 | Việc 11 | Các mục máy chủ chưa có gì |  | 🔒 Khóa |  |  |
 
@@ -213,24 +198,22 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`, `ctv-chong-gian-lan.md`. Các dòng x
 
 ## Website
 
-Plan: `website-man-hinh.md`, `website-may-chu.md`. Hai làn chạy song song.
-
-**Chưa làm:** chủ shop duyệt plan 27/12 và dặn chưa bắt đầu. Không phiên nào lấy task ở đây tới khi chủ shop báo.
+Plan: `website-man-hinh.md`, `website-may-chu.md`.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Menu, danh sách website, khung | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Banner trang chủ | Opus | ⬜ Chưa |  |  |
-| Màn 3 | Bộ phối | Opus | ⬜ Chưa |  |  |
-| Màn 4 | Hãng giao | Sonnet | ⬜ Chưa |  |  |
-| Màn 5 | Nhận đơn | Sonnet | ⬜ Chưa |  |  |
-| Màn 6 | Cài đặt website | Sonnet | ⬜ Chưa |  |  |
-| Màn 7 | Khóa kết nối | Opus | ⬜ Chưa |  |  |
-| Màn 8 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
-| WS-1 | Bảng website, khóa gắn website, quyền | Opus | ⬜ Chưa |  |  |
-| WS-2 | Banner, bộ phối, hãng giao, nhận đơn theo website | Opus | ⬜ Chưa |  |  |
-| WS-3 | Đơn ghi website | Opus | ⬜ Chưa |  |  |
-| WS-4 | Cài đặt website | Sonnet | ⬜ Chưa |  |  |
-| Màn 9 | Nối API thật | Sonnet | ⬜ Chưa |  | Chạy lệnh chép dữ liệu trên máy chủ: chủ shop OK riêng |
+| Màn 1 | Menu, danh sách website, khung | Sonnet | ✅ Đã pass | 28/12 | Pull request 197 đã gộp: tsc, eslint sạch; vitest 1614 test đạt; bấm 12 bước ở 1512, 768, 375 trên dữ liệu giả; `bang-chung/website/README.md` |
+| Màn 2 | Banner trang chủ | Opus | ✅ Đã pass | 28/12 | Pull request 197 đã gộp: tsc, eslint sạch; vitest 1614 test đạt; bấm 12 bước ở 1512, 768, 375 trên dữ liệu giả; `bang-chung/website/README.md`. Lưu thử trên trang thật đạt |
+| Màn 3 | Bộ phối | Opus | ✅ Đã pass | 28/12 | Pull request 197 đã gộp: tsc, eslint sạch; vitest 1614 test đạt; bấm 12 bước ở 1512, 768, 375 trên dữ liệu giả; `bang-chung/website/README.md`. Lưu thử trên trang thật đạt |
+| Màn 4 | Hãng giao | Sonnet | ✅ Đã pass | 28/12 | Pull request 197 đã gộp: tsc, eslint sạch; vitest 1614 test đạt; bấm 12 bước ở 1512, 768, 375 trên dữ liệu giả; `bang-chung/website/README.md` |
+| Màn 5 | Nhận đơn | Sonnet | ✅ Đã pass | 28/12 | Pull request 197 đã gộp: tsc, eslint sạch; vitest 1614 test đạt; bấm 12 bước ở 1512, 768, 375 trên dữ liệu giả; `bang-chung/website/README.md`. Chưa bấm tạm dừng trên trang thật ở lượt nghiệm thu này |
+| Màn 6 | Cài đặt website | Sonnet | ✅ Đã pass | 28/12 | Pull request 197 đã gộp: tsc, eslint sạch; vitest 1614 test đạt; bấm 12 bước ở 1512, 768, 375 trên dữ liệu giả; `bang-chung/website/README.md`. Lưu thử trên trang thật đạt |
+| Màn 7 | Khóa kết nối | Opus | ✅ Đã pass | 28/12 | Pull request 197 đã gộp: tsc, eslint sạch; vitest 1614 test đạt; bấm 12 bước ở 1512, 768, 375 trên dữ liệu giả; `bang-chung/website/README.md`. Chưa tạo, thu hồi khóa trên trang thật |
+| Màn 8 | Tự kiểm trọn luồng | Opus | ✅ Đã pass | 28/12 | Pull request 197 đã gộp: tsc, eslint sạch; vitest 1614 test đạt; bấm 12 bước ở 1512, 768, 375 trên dữ liệu giả; `bang-chung/website/README.md`. Chưa kiểm điện thoại thật, Safari |
+| WS-1 | Bảng website, khóa gắn website, quyền | Opus | ✅ Đã pass | 28/12 | Pull request 210 đã gộp: reviewer ĐẠT, CI xanh |
+| WS-2 | Banner, bộ phối, hãng giao, nhận đơn theo website | Opus | ✅ Đã pass | 28/12 | Pull request 228 đã gộp: reviewer ĐẠT, CI xanh |
+| WS-3 | Đơn ghi website | Opus | ⬜ Chưa |  | Đơn chưa lưu đến từ website nào. Mới có một website nên chưa gấp |
+| WS-4 | Cài đặt website | Sonnet | ✅ Đã pass | 28/12 | Pull request 233 đã gộp: reviewer ĐẠT, CI xanh |
+| Màn 9 | Nối API thật | Sonnet | ✅ Đã pass | 28/12 | Pull request 197, 247 đã gộp; lưu, tải lại, xóa banner, bộ phối, cài đặt trên trang thật đạt (pull request 249) |
 | Việc 10 | Website chuyển sang lấy dữ liệu từ CRM |  | 🔒 Khóa |  |  |
 | Việc 11 | Website thứ hai, các khối khác |  | 🔒 Khóa |  |  |

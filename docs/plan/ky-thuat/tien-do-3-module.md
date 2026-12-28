@@ -1,15 +1,8 @@
 # Tiến độ Sản phẩm, Kho hàng, Khách hàng
 
-Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng`. Chỉ báo điều phối đánh ✅ khi đã kiểm và có bằng chứng.
+Luật đánh trạng thái: `luat-chung-3-module.md`. `⬜ Chưa` · `🔄 Đang làm` · `✅ Đã pass` · `⛔ Dừng`. Chỉ đánh ✅ khi đã kiểm và có bằng chứng.
 
-## Tổng
-
-| Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
-|---|---|---|---|---|
-| Sản phẩm | 8/8 | ✅ 25/12 | 5/5 | ✅ 25/12 |
-| Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 |
-| Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 |
-| **Cả ba** | **24/24** | **3/3** | **14/14** | **3/3** |
+**Bảng tổng 12 module nằm ở một chỗ duy nhất: `docs/plan/trang-thai.md`, mục "Đang ở đâu".** Tệp này chỉ giữ từng task và bằng chứng.
 
 ## Sản phẩm
 

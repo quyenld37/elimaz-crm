@@ -5,13 +5,14 @@ và plan kỹ thuật (`docs/plan/ky-thuat/`). Thứ tự làm và luật chung:
 
 ## Luật ghi tệp này
 
-- Phiên code **chỉ được** làm hai việc ở đây: đổi một ô trong bảng "Đang ở đâu" theo đúng các giá trị cho phép, và thêm
-  một dòng vào cuối "Nhật ký". Không sửa, không xóa dòng cũ, không sửa plan module để cho khớp với code.
+- **Xong task nào, sửa ngay trong pull request của task đó:** dòng của task ở tệp `tien-do-*.md`, rồi số của module ở bảng
+  "Đang ở đâu". Không lập bảng tổng ở tệp khác.
+- Thêm một dòng vào cuối "Nhật ký". Không sửa, không xóa dòng cũ, không sửa plan module để cho khớp với code.
 - Chỉ ghi "xong" khi có bằng chứng ở cùng dòng nhật ký: lệnh đã chạy và kết quả, hoặc số pull request đã gộp.
   "Đã viết code" chưa phải "xong".
 - Khác plan, gặp câu chưa ai quyết, hoặc sửa một lỗi 2 lần không được: dừng, ghi một dòng nhật ký bắt đầu bằng
   **DỪNG**, rồi báo phiên điều phối.
-- Chỉ phiên điều phối đổi cột "Chủ shop chốt màn" và cột "Gộp vào main".
+- Cột "Chủ shop chốt màn" chỉ đánh ✅ sau khi chủ shop nói chốt.
 
 ## Đầu mỗi phiên đọc theo thứ tự này
 
@@ -39,34 +40,34 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 
 ## Đang ở đâu
 
-Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n)` · `khóa` · `chờ chủ shop`.
+**Bảng tổng duy nhất của cả dự án.** Từng task và bằng chứng: `ky-thuat/tien-do-3-module.md` (Sản phẩm, Kho hàng, Khách hàng),
+`ky-thuat/tien-do-cac-module-con-lai.md` (các module còn lại). Cập nhật gần nhất: 28/12/2026.
 
-| # | Module | Plan duyệt | Plan kỹ thuật | Dựng màn giả | Chủ shop chốt màn | Máy chủ bổ sung | Nối API, chạy thử | Gộp vào main |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Đơn hàng | xong 23/12 | xong 25/12 (`ky-thuat/don-hang-man-hinh.md`, `don-hang-may-chu.md`: đủ PR 1–13 và nối API) | xong 24/12: 6 việc của plan màn hình | chốt: Phần A 23/12, phần còn lại 27/12 | PR 1–13 xong | xong 27/12; chạy trọn luồng với máy chủ thật 27/12 đạt 25/25 bước, hãng giả | màn hình: #11, #18; máy chủ PR 1–4: #13, PR 5: #40, PR 7: #82, PR 8: #84, PR 10: #103, PR 9: #154, PR 13: #156, PR 6: #157, PR 12: #175, PR 11: #221; nối API: #151, #189 |
-| 2 | Sản phẩm | xong 24/12 | xong (PR #15) | xong 25/12: 8/8 | chốt 25/12 | xong 25/12: SP-1 đến SP-5 (PR #23, #34, #47, #20, #17) | nối API xong 25/12 (dữ liệu giả); chưa chạy thử máy chủ thật | xong 25/12 (PR #104) |
-| 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
-| 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
-| 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | xong 25/12: 4/4 | chốt 25/12 | xong 26/12: TQ-1 đến TQ-4 (PR #41, #43, #45, #69), màn nối API (PR #64), Bán chạy (PR #130) | chưa | chưa |
-| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chốt 26/12 | đang: BC-1, BC-2, BC-4, BC-5 xong (PR #71, #107, #60, #63); Phí trả hàng mở 27/12; BC-3 xong (PR #130) | nối API xong 26/12; nghiệm thu trên máy chủ dev 28/12, đạt; so tháng 11 với Nhanh 28/12, hai cột còn khác đã sửa theo Nhanh 28/12 (PR #245), đạt trên máy chủ dev | xong 26/12 (PR #152) |
-| 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | xong 25/12: 4/4 (PR #68) | chốt 27/12 | xong 25/12: KM-1 đến KM-3 (PR #72, #85, #120) | xong 27/12: nối API, nghiệm thu với máy chủ thật đạt 31 bước (28/12) | xong 27/12 (PR #145) |
-| 8 | Cài đặt | xong 24/12 | xong 25/12 (`ky-thuat/cai-dat-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 8 | Phân quyền | xong 24/12 | xong 25/12 (`ky-thuat/phan-quyen-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 9 | Hộp chat | xong 24/12 | xong 25/12 (`ky-thuat/hop-chat-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 10 | CTV | xong 24/12 | xong 25/12 (`ky-thuat/ctv-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| 11 | Website | xong 27/12 (bản 2) | xong 27/12 (`ky-thuat/website-*.md`) | chưa | chưa | chưa | chưa | chưa |
-| | Live, Sổ kế toán, Tiền COD, Kênh bán | | | khóa | | khóa | khóa | |
+| # | Module | Màn hình | Chủ shop chốt màn | Máy chủ | Nối API | Nghiệm thu máy chủ thật | Còn lại |
+|---|---|---|---|---|---|---|---|
+| 1 | Đơn hàng | 6/6 | ✅ 23/12, 27/12 | 13/13 | ✅ 27/12 | ✅ 28/12 | Tài khoản SPX chạy thật, in ra giấy |
+| 2 | Sản phẩm | 8/8 | ✅ 25/12 | 5/5 | ✅ 25/12 | ✅ 28/12 |  |
+| 3 | Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 | ✅ 28/12 |  |
+| 4 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 | ⬜ Chưa | Nghiệm thu với máy chủ thật |
+| 5 | Tổng quan | 4/4 | ✅ 25/12 | 4/4 | ✅ 26/12 | ✅ 28/12 |  |
+| 6 | Báo cáo | 6/6 | ✅ 26/12 | 5/5 | ✅ 26/12 | ✅ 28/12 |  |
+| 7 | Khuyến mãi | 4/4 | ✅ 27/12 | 3/3 | ✅ 25/12 | ✅ 28/12 |  |
+| 8 | Cài đặt | 6/6 | ✅ 25/12 | 3/3 | ✅ 25/12 | ✅ 27/12 | SPX thật, in ra giấy |
+| 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12 | Bật đăng nhập mới: chờ chủ shop đặt mật khẩu tài khoản chủ |
+| 9 | Hộp chat | 8/9 | ✅ 27/12 | 5/5 | ✅ 28/12 | ✅ 28/12, chỉ xem | Gỡ màn cũ (Màn 9b): chờ chủ shop OK danh sách xóa. Chưa bật gửi thật |
+| 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
+| 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
+| | **Cả 12 module** | **81/82** | | **69/70** | | | |
+| | Live, Sổ kế toán, Tiền COD, Kênh bán | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
-Module thuần màn hình thì dựng thẳng từ plan module (mỗi việc đã đủ 6 mục), cột "Plan kỹ thuật" ghi `không cần`.
+Module thuần màn hình thì dựng thẳng từ plan module (mỗi việc đã đủ 6 mục).
 Giao diện không viết test, trừ luật mà sai là đụng tiền, tồn, quyền.
 Từ 25/12 chủ shop cho viết trước theo đợt: phiên code phải rà lại plan với `main` mới nhất trước khi làm mỗi PR.
 
 ## Đang chặn
 
 `tong.md` không còn câu nào chờ chủ shop. Việc kỹ thuật chặn PR nào thì plan kỹ thuật ghi ở bảng cổng của module đó.
-
-Tiến độ từng task: `ky-thuat/tien-do-3-module.md` (Sản phẩm, Kho hàng, Khách hàng) và `ky-thuat/tien-do-cac-module-con-lai.md` (còn lại).
 
 ## Nhật ký
 
@@ -110,3 +111,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 28/12/2026 · Tổng quan · nghiệm thu trên máy chủ dev, tài khoản chủ, chỉ xem · 6 khối khớp số; sửa một lỗi: đơn khách trả ở Đơn mới hiện như đơn bán, nay ghi "Khách trả" và số tiền trả lại. Bản sửa chưa lên máy chủ.
 - 28/12/2026 · CTV · **chủ shop chốt giao diện**
 - 28/12/2026 · Đơn hàng · sửa lỗi mất khoản hoàn tiền khách (đơn đổi hủy, đơn rẻ đi, hãng giao hỏng); thêm thẻ và danh sách Cần hoàn khách (`don-hang.md` 7h). Chưa deploy
+- 28/12/2026 · điều phối · Tiến độ · chủ shop duyệt gộp về một bảng tổng ở tệp này; sửa số lệch của Website, Đơn hàng, Kho hàng, Khách hàng, Cài đặt, Phân quyền, Hộp chat, CTV · đếm lại từ từng dòng task và pull request đã gộp.
