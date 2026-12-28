@@ -410,26 +410,30 @@ func (e *orderEnv) inputFor(v uuid.UUID, c customer.OrderCustomerInput, shipPhon
 	return in
 }
 
-// A-01 (Task 435): nhân viên lên đơn "khách mới" với SĐT đã thuộc khách B → đơn KHÔNG gắn vào B: khách mới (tên vừa gõ)
-// không giữ số, đơn ghi cảnh báo phone_belongs_to_other_customer trỏ gốc của B, B không đổi danh tính. Chọn "Dùng hồ sơ
-// B" (gửi mã khách B) thì đơn gắn vào B, không cảnh báo.
-func TestCreate_NewCustomerWithPhoneOfOther_A01(t *testing.T) {
+// Nhân viên lên đơn không chọn khách với SĐT đã thuộc khách B → đơn gắn vào B như Nhanh (chủ shop 28/12/2026), không cảnh
+// báo, không thêm khách; người nhận trên đơn vẫn đúng như đã gõ. Gửi thẳng mã khách B cũng ra cùng kết quả.
+func TestCreate_PhoneOfExistingCustomer(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
 	v := e.variant(1000, 10)
 	b := e.newCustomer("Chị B", momPhone)
-	res := e.mustCreateM2(e.inputFor(v, customer.OrderCustomerInput{FullName: "Con của B", Phone: momPhone, PhoneIsCustomers: true}, "0912000333"))
-	if res.Order.CustomerID == b.ID || len(res.Warnings) != 1 ||
-		res.Warnings[0].Code != order.WarningPhoneBelongsToOtherCustomer || res.Warnings[0].RefID != b.RootID {
-		t.Fatalf("đơn khách mới: %+v, cảnh báo %+v", res.Order, res.Warnings)
+	before := e.count(`SELECT count(*) FROM customer.customers`)
+	in := e.inputFor(v, customer.OrderCustomerInput{FullName: "Con của B", Phone: momPhone, PhoneIsCustomers: true}, momPhone)
+	in.ShipAddress.Name = "Con của B"
+	res := e.mustCreateM2(in)
+	if res.Order.CustomerID != b.ID || len(res.Warnings) != 0 {
+		t.Fatalf("đơn: %+v, cảnh báo %+v", res.Order, res.Warnings)
 	}
-	if n := e.count(`SELECT count(*) FROM customer.customer_identities WHERE customer_id = $1`, res.Order.CustomerID); n != 0 {
-		t.Errorf("khách mới có %d danh tính, mong 0", n)
+	if n := e.count(`SELECT count(*) FROM ord.orders WHERE id = $1 AND ship_address ->> 'name' = 'Con của B'`, res.Order.ID); n != 1 {
+		t.Error("người nhận trên đơn phải đúng tên đã gõ")
 	}
-	if n := e.count(`SELECT count(*) FROM customer.customer_identities WHERE customer_id = $1`, b.ID); n != 1 {
-		t.Errorf("B có %d danh tính, mong 1", n)
+	if n := e.count(`SELECT count(*) FROM customer.customers WHERE id = $1 AND full_name = 'Chị B'`, b.ID); n != 1 {
+		t.Error("tên hồ sơ B không được đổi")
 	}
-	in := e.inputFor(v, customer.OrderCustomerInput{CustomerID: &b.ID, Phone: momPhone, PhoneIsCustomers: true}, "0912000333")
+	if n := e.count(`SELECT count(*) FROM customer.customers`); n != before {
+		t.Errorf("%d khách, mong %d", n, before)
+	}
+	in = e.inputFor(v, customer.OrderCustomerInput{CustomerID: &b.ID, Phone: momPhone, PhoneIsCustomers: true}, "0912000333")
 	if r := e.mustCreateM2(in); r.Order.CustomerID != b.ID || len(r.Warnings) != 0 {
 		t.Errorf("Dùng hồ sơ B: %+v, cảnh báo %+v", r.Order, r.Warnings)
 	}

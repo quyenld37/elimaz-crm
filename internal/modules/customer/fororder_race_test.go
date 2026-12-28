@@ -108,8 +108,8 @@ func expectOneCreated(t *testing.T, errs []error, at func(i int) (uuid.UUID, boo
 	}
 }
 
-// A-01: 10 yêu cầu của nhân viên (khách mới, cùng SĐT chưa ai giữ) song song: đúng một danh tính SĐT; ai thua không dùng
-// hồ sơ của bên thắng mà tạo khách riêng không số và nhận PhoneConflictWith trỏ gốc của bên thắng.
+// 10 yêu cầu của nhân viên (không chọn khách, cùng SĐT chưa ai giữ) song song: đúng một khách, ai thua dùng hồ sơ của bên
+// thắng (cùng luật với đơn web).
 func TestFindOrCreateForOrderRaceStaff(t *testing.T) {
 	t.Parallel()
 	e := newWriteEnv(t)
@@ -117,32 +117,8 @@ func TestFindOrCreateForOrderRaceStaff(t *testing.T) {
 	got, errs := raceForOrder(e, n, customer.OrderCustomerInput{
 		FullName: "Khách Đua Nhân Viên", Phone: "0901000002", PhoneIsCustomers: true,
 	})
-	withPhone := 0
-	var winner uuid.UUID
-	for i := range n {
-		if errs[i] != nil {
-			t.Fatalf("yêu cầu %d: %v", i, errs[i])
-		}
-		if !got[i].Created {
-			t.Errorf("yêu cầu %d không tạo khách riêng: %+v", i, got[i])
-		}
-		if got[i].PhoneConflictWith == nil {
-			withPhone++
-			winner = got[i].RootID
-		}
-	}
-	if withPhone != 1 {
-		t.Fatalf("%d yêu cầu giữ được SĐT, mong 1", withPhone)
-	}
-	for i := range n {
-		if got[i].PhoneConflictWith != nil && *got[i].PhoneConflictWith != winner {
-			t.Errorf("yêu cầu %d: PhoneConflictWith %v, mong %v", i, *got[i].PhoneConflictWith, winner)
-		}
-	}
-	if c := e.count(`SELECT count(*) FROM customer.customer_identities WHERE value = '+84901000002'`); c != 1 {
-		t.Errorf("số danh tính: %d", c)
-	}
-	if c := e.count(`SELECT count(*) FROM customer.customers WHERE full_name = 'Khách Đua Nhân Viên'`); c != n {
-		t.Errorf("số khách: %d, mong %d", c, n)
+	expectOneCreated(t, errs, func(i int) (uuid.UUID, bool) { return got[i].CustomerID, got[i].Created })
+	if c := e.count(`SELECT count(*) FROM customer.customers WHERE full_name = 'Khách Đua Nhân Viên'`); c != 1 {
+		t.Errorf("số khách: %d, mong 1", c)
 	}
 }

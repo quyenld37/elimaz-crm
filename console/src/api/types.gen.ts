@@ -866,7 +866,7 @@ export type PlatformHealth = {
 };
 
 /**
- * Đúng một trong customerId (khách có sẵn), customer (khách mới; SĐT đã là của hồ sơ khác thì khách mới không giữ số, đơn ghi cảnh báo phone_belongs_to_other_customer, Task 435). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
+ * Đúng một trong customerId (khách có sẵn), customer (tìm theo SĐT rồi mới tạo khách; SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không tạo khách trùng, không đổi tên hồ sơ). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
  */
 export type CreateOrderRequest = {
     customer?: {

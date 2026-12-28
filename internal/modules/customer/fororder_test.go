@@ -35,7 +35,7 @@ func (e *writeEnv) identities(id uuid.UUID) int {
 }
 
 // Các ca của 05 mục 1 (DH12, DH13): SĐT người nhận chỉ thành danh tính khi nhân viên đánh dấu; SĐT của nhóm khác
-// không bao giờ gắn hay gộp, chỉ báo PhoneConflictWith.
+// không gắn sang khách đã chọn, không gộp, chỉ báo PhoneConflictWith; không chọn khách thì dùng hồ sơ đang giữ số.
 func TestFindOrCreateForOrder(t *testing.T) {
 	t.Parallel()
 	e := newWriteEnv(t)
@@ -48,7 +48,7 @@ func TestFindOrCreateForOrder(t *testing.T) {
 	t.Run("có mã khách, SĐT mới của khách", f.LinkNewPhone)
 	t.Run("SĐT của hồ sơ con cùng nhóm", f.SameGroup)
 	t.Run("không mã khách, SĐT của B (đơn web)", f.PhoneOfB)
-	t.Run("A-01 nhân viên chọn khách mới, SĐT của B", f.StaffNewPhoneOfB)
+	t.Run("nhân viên không chọn khách, SĐT của B", f.StaffNewPhoneOfB)
 	t.Run("không mã khách, SĐT mới không phải của khách", f.NewNotCustomers)
 	t.Run("không mã khách, SĐT mới của khách", f.NewCustomers)
 	t.Run("lead sang customer ở đơn đầu tiên", f.Promote)
@@ -125,23 +125,19 @@ func (f *forOrderFixture) PhoneOfB(t *testing.T) {
 	}
 }
 
-// A-01 (Task 435): nhân viên chọn "khách mới" với SĐT đã thuộc B → khách mới KHÔNG gắn số đó, không dùng hồ sơ B,
-// trả PhoneConflictWith = gốc của B (đơn ghi cảnh báo phone_belongs_to_other_customer).
+// Nhân viên lên đơn không chọn khách, SĐT đã thuộc B → dùng hồ sơ B như Nhanh (chủ shop 28/12/2026): không sinh khách
+// trùng, tên của B giữ nguyên, không cảnh báo.
 func (f *forOrderFixture) StaffNewPhoneOfB(t *testing.T) {
 	before := f.customers()
 	bIdentities := f.env(t).identities(f.b.ID)
+	name := f.env(t).get(f.b.ID).FullName
 	got := f.env(t).mustForOrder(customer.OrderCustomerInput{FullName: "Con của B", Phone: "0987 654 321", PhoneIsCustomers: true})
-	if !got.Created || got.CustomerID == f.b.ID || got.RootID == f.b.RootID || f.customers() != before+1 {
+	if got.CustomerID != f.b.ID || got.RootID != f.b.RootID || got.Created || got.PhoneConflictWith != nil ||
+		f.customers() != before {
 		t.Fatalf("kết quả: %+v", got)
 	}
-	if got.PhoneConflictWith == nil || *got.PhoneConflictWith != f.b.RootID {
-		t.Fatalf("PhoneConflictWith: %v, mong gốc của B", got.PhoneConflictWith)
-	}
-	if f.env(t).identities(got.CustomerID) != 0 || f.env(t).identities(f.b.ID) != bIdentities {
-		t.Fatal("khách mới không được giữ SĐT, B không đổi danh tính")
-	}
-	if f.env(t).count(`SELECT count(*) FROM customer.customer_merges`) != 0 {
-		t.Fatal("không được gộp")
+	if f.env(t).identities(f.b.ID) != bIdentities || f.env(t).get(f.b.ID).FullName != name {
+		t.Fatal("hồ sơ B không được đổi tên hay danh tính")
 	}
 }
 
