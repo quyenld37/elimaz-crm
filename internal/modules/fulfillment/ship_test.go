@@ -216,8 +216,12 @@ func TestShip_ResolveCreateByStaff(t *testing.T) {
 		t.Fatalf("lệnh = %s, muốn expired (bỏ)", st)
 	}
 	e.carrier.SetMode(fake.ModeOK)
+	e.ownerExec("UPDATE fulfillment.shipments SET last_carrier_error = 'cu: loi lan truoc', last_carrier_error_at = now() WHERE id = $1", s2.ID)
 	if _, err := e.resend(s2.ID); err != nil {
 		t.Fatalf("gửi lại sau not_created: %v", err)
+	}
+	if e.count("SELECT count(*) FROM fulfillment.shipments WHERE id = $1 AND last_carrier_error IS NULL", s2.ID) != 1 {
+		t.Fatal("gửi lại mà còn lỗi hãng của lần trước")
 	}
 	e.drain()
 	if v := e.view(s2.ID); v.Status != "awaiting_pickup" {

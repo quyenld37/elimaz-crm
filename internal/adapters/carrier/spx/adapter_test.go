@@ -384,9 +384,9 @@ func TestLimitsBeforeNetwork(t *testing.T) {
 		}, "spx_size_limit", "90.000"},
 		{"COD 20 000 001", func(r *fulfillment.CreateRequest) { r.CODAmount = 20_000_001 }, "spx_cod_limit", "20.000.000"},
 		{"bảo hiểm 20 000 000", func(r *fulfillment.CreateRequest) { r.Parcel.DeclaredValue = 20_000_000 }, "spx_insured_limit", "20.000.000"},
-		{"SĐT nhận 9 số", func(r *fulfillment.CreateRequest) { r.To.Phone, r.ReceiverPhone = "091234567", "091234567" }, "spx_phone_invalid", "điện thoại"},
-		{"SĐT nhận 84 10 số", func(r *fulfillment.CreateRequest) { r.To.Phone = "8491234567" }, "spx_phone_invalid", "điện thoại"},
-		{"SĐT gửi có chữ", func(r *fulfillment.CreateRequest) { r.From.Phone = "09x2345678" }, "spx_phone_invalid", "điện thoại"},
+		{"SĐT nhận 9 số", func(r *fulfillment.CreateRequest) { r.To.Phone, r.ReceiverPhone = "091234567", "091234567" }, "spx_phone_invalid", "số liên hệ"},
+		{"SĐT nhận 84 10 số", func(r *fulfillment.CreateRequest) { r.To.Phone = "8491234567" }, "spx_phone_invalid", "số liên hệ"},
+		{"SĐT gửi có chữ", func(r *fulfillment.CreateRequest) { r.From.Phone = "09x2345678" }, "spx_phone_invalid", "số liên hệ"},
 		{"mã đơn 33 ký tự", func(r *fulfillment.CreateRequest) { r.Code = strings.Repeat("E", 33) }, "spx_order_id_too_long", "32"},
 	}
 	for _, c := range cases {

@@ -30,7 +30,7 @@ it("hãng từ chối: báo chưa gửi được và lý do hãng trả", async 
 
 it("hãng từ chối mà không có lý do: vẫn báo", async () => {
   show(order(), [refused]);
-  expect((await screen.findByRole("alert")).textContent).toContain("Hãng không nói lý do");
+  expect((await screen.findByRole("alert")).textContent).toContain("Không có lý do kèm theo");
 });
 
 it("vận đơn mới nhất bị hủy vì lý do khác: không báo", async () => {

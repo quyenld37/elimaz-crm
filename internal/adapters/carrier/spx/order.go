@@ -352,7 +352,7 @@ func checkParcel(p fulfillment.Parcel, cod, insured int64) error {
 func phone(p logging.Phone, who string) (string, error) {
 	s := strings.NewReplacer(" ", "", ".", "", "-", "").Replace(strings.TrimSpace(string(p)))
 	s = strings.TrimPrefix(s, "+")
-	bad := rejected(codePhone, "số điện thoại "+who+" không hợp lệ (0 + 9–10 số, 84 + 9–10 số, 1800/1900 + 4 hoặc 6 số)")
+	bad := rejected(codePhone, "số liên hệ của "+who+" không hợp lệ (0 + 9–10 số, 84 + 9–10 số, 1800/1900 + 4 hoặc 6 số)")
 	if s == "" || strings.Trim(s, "0123456789") != "" {
 		return "", bad
 	}
