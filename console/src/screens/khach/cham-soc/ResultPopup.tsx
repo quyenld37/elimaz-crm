@@ -3,11 +3,11 @@ import { useState } from "react";
 import { Headset } from "lucide-react";
 import { toast } from "sonner";
 import { useNow } from "../../../app/useNow";
-import { Popup, PopupBody, PopupError, PopupFooter, formatDateTime, usePerms } from "../../../shared/khung";
+import { Popup, PopupBody, PopupFooter, formatDateTime, usePerms } from "../../../shared/khung";
 import { ContactBadge, Reason } from "./careParts";
 import { KIND_TEXT, METHOD_TEXT, canEdit } from "./careRules";
 import type { CareResult } from "./careTypes";
-import { DeclineAsk, ResultFields, useResult } from "./ResultFields";
+import { ResultForm, useResult } from "./ResultFields";
 
 export function ResultFacts({ r }: { r: CareResult }) {
   const facts = [
@@ -71,14 +71,5 @@ function EditResult({ r, onClose }: { r: CareResult; onClose: () => void }) {
       onClose();
     },
   });
-  return (
-    <Popup icon={Headset} title="Sửa kết quả" text={r.customer.name} busy={s.busy} dirty={s.dirty} onClose={onClose}>
-      <PopupBody>
-        <ResultFields s={s} />
-        {s.message !== null && <PopupError>{s.message}</PopupError>}
-      </PopupBody>
-      <PopupFooter confirm="Lưu" busy={s.busy} onCancel={onClose} onConfirm={s.save} />
-      <DeclineAsk s={s} name={r.customer.name} others={0} />
-    </Popup>
-  );
+  return <ResultForm s={s} title="Sửa kết quả" name={r.customer.name} others={0} onClose={onClose} />;
 }

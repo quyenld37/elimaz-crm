@@ -143,6 +143,7 @@ function ReasonForm({ r, all, onClose }: { r: CareReason; all: readonly CareReas
     void reload();
     onClose();
   };
+  const send = () => void submit();
   return (
     <Popup
       icon={ListChecks}
@@ -152,7 +153,7 @@ function ReasonForm({ r, all, onClose }: { r: CareReason; all: readonly CareReas
       dirty={name !== r.name || happy !== r.happy}
       onClose={onClose}
     >
-      <PopupBody onEnter={() => void submit()}>
+      <PopupBody onEnter={send}>
         <TextField
           id="cs-ten-phan-hoi"
           label="Tên *"
@@ -176,7 +177,7 @@ function ReasonForm({ r, all, onClose }: { r: CareReason; all: readonly CareReas
         </Label>
         {save.message !== null && <PopupError>{save.message}</PopupError>}
       </PopupBody>
-      <PopupFooter confirm="Lưu" busy={save.pending} onCancel={onClose} onConfirm={() => void submit()} />
+      <PopupFooter confirm="Lưu" busy={save.pending} onCancel={onClose} onConfirm={send} />
     </Popup>
   );
 }

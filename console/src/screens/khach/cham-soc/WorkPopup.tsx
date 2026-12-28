@@ -26,7 +26,7 @@ import { careKey, getCareTask } from "./careApi";
 import { ContactBadge, KindBadge, Phone, Reason } from "./careParts";
 import { KIND_TEXT, dueText, reachOf } from "./careRules";
 import type { CareCustomer, CareResult, CareTaskDetail } from "./careTypes";
-import { DeclineAsk, ResultFields, useResult } from "./ResultFields";
+import { DeclineAsk, ResultFields, useResult, ResultForm } from "./ResultFields";
 import { ResultFacts } from "./ResultPopup";
 
 export function WorkPopup({ taskId, onNext, onClose }: { taskId: string; onNext: () => void; onClose: () => void }) {
@@ -325,14 +325,5 @@ export function LogPopup({ c, others, onClose }: { c: CareCustomer; others: numb
       onClose();
     },
   });
-  return (
-    <Popup icon={Headset} title="Ghi chăm sóc" text={c.name} busy={s.busy} dirty={s.dirty} onClose={onClose}>
-      <PopupBody>
-        <ResultFields s={s} />
-        {s.message !== null && <PopupError>{s.message}</PopupError>}
-      </PopupBody>
-      <PopupFooter confirm="Lưu" busy={s.busy} onCancel={onClose} onConfirm={s.save} />
-      <DeclineAsk s={s} name={c.name} others={others} />
-    </Popup>
-  );
+  return <ResultForm s={s} title="Ghi chăm sóc" name={c.name} others={others} onClose={onClose} />;
 }

@@ -1,14 +1,14 @@
 // Phần ghi kết quả chăm sóc: hình thức, kết quả liên hệ, phản hồi của khách, giờ hẹn, ghi chú. Dùng khi làm việc, ghi từ
 // hồ sơ khách và sửa kết quả.
 import { useState } from "react";
-import { UserX } from "lucide-react";
+import { Headset, UserX } from "lucide-react";
 import { useWriteAction } from "../../../app/idempotency";
 import { useNow } from "../../../app/useNow";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { DateTimeField, Popup, PopupBody, PopupFooter, toKey } from "../../../shared/khung";
+import { DateTimeField, Popup, PopupBody, PopupError, PopupFooter, toKey } from "../../../shared/khung";
 import { editCareResult, recordCareResult } from "./careApi";
 import {
   CONTACTS,
@@ -218,6 +218,32 @@ export function ResultFields({ s }: { s: ResultState }) {
         />
       </Field>
     </div>
+  );
+}
+
+/** Popup chỉ có phần ghi kết quả: ghi từ hồ sơ khách, sửa kết quả. */
+export function ResultForm({
+  s,
+  title,
+  name,
+  others,
+  onClose,
+}: {
+  s: ResultState;
+  title: string;
+  name: string;
+  others: number;
+  onClose: () => void;
+}) {
+  return (
+    <Popup icon={Headset} title={title} text={name} busy={s.busy} dirty={s.dirty} onClose={onClose}>
+      <PopupBody>
+        <ResultFields s={s} />
+        {s.message !== null && <PopupError>{s.message}</PopupError>}
+      </PopupBody>
+      <PopupFooter confirm="Lưu" busy={s.busy} onCancel={onClose} onConfirm={s.save} />
+      <DeclineAsk s={s} name={name} others={others} />
+    </Popup>
   );
 }
 
