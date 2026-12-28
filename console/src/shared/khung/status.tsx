@@ -75,6 +75,19 @@ export const CAMPAIGN_HUE: Readonly<Record<"draft" | "paused" | "scheduled" | "a
   active: "green",
   ended: "gray",
 };
+/** Quà sinh nhật của một khách. */
+export const GIFT_HUE: Readonly<
+  Record<"manual" | "due" | "unconfirmed" | "given" | "waiting" | "used" | "expired" | "stopped", Hue>
+> = {
+  manual: "red",
+  due: "amber",
+  unconfirmed: "gray",
+  given: "sky",
+  waiting: "gray",
+  used: "green",
+  expired: "gray",
+  stopped: "gray",
+};
 /** Từng mã trong một đợt coupon. */
 export const CODE_HUE: Readonly<Record<"new" | "used" | "cancelled" | "given", Hue>> = {
   new: "violet",

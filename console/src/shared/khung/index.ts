@@ -26,7 +26,16 @@ export {
   parseMoney,
 } from "./format";
 /** Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ. */
-export { CAMPAIGN_HUE, CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
+export {
+  CAMPAIGN_HUE,
+  CODE_HUE,
+  GIFT_HUE,
+  ORDER_HUE,
+  PROGRAM_HUE,
+  RETURN_HUE,
+  SHIPMENT_HUE,
+  StatusBadge,
+} from "./status";
 export type { Hue } from "./status";
 /** Nhãn hội thoại theo màu đặt ở Cài đặt. */
 export { TAG_COLORS, TagChip } from "./TagChip";
