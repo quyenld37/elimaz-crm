@@ -656,6 +656,7 @@ export type {
   AffiliateDayRow,
   AffiliateDetail,
   AffiliateFunnel,
+  AffiliateHeld,
   AffiliateId,
   AffiliateInput,
   AffiliateLedger,

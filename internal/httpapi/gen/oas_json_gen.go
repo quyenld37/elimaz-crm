@@ -3990,6 +3990,10 @@ func (s *AffiliateDetail) encodeFields(e *jx.Encoder) {
 		s.Balances.Encode(e)
 	}
 	{
+		e.FieldStart("held")
+		s.Held.Encode(e)
+	}
+	{
 		e.FieldStart("profile")
 		s.Profile.Encode(e)
 	}
@@ -4003,11 +4007,12 @@ func (s *AffiliateDetail) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfAffiliateDetail = [4]string{
+var jsonFieldsNameOfAffiliateDetail = [5]string{
 	0: "affiliate",
 	1: "balances",
-	2: "profile",
-	3: "links",
+	2: "held",
+	3: "profile",
+	4: "links",
 }
 
 // Decode decodes AffiliateDetail from json.
@@ -4039,8 +4044,18 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"balances\"")
 			}
-		case "profile":
+		case "held":
 			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Held.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"held\"")
+			}
+		case "profile":
+			requiredBitSet[0] |= 1 << 3
 			if err := func() error {
 				if err := s.Profile.Decode(d); err != nil {
 					return err
@@ -4050,7 +4065,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"profile\"")
 			}
 		case "links":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				s.Links = make([]WebAffiliateLink, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -4077,7 +4092,7 @@ func (s *AffiliateDetail) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -4315,6 +4330,115 @@ func (s *AffiliateFunnel) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *AffiliateFunnel) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *AffiliateHeld) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *AffiliateHeld) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("estimated")
+		s.Estimated.Encode(e)
+	}
+	{
+		e.FieldStart("pending")
+		s.Pending.Encode(e)
+	}
+}
+
+var jsonFieldsNameOfAffiliateHeld = [2]string{
+	0: "estimated",
+	1: "pending",
+}
+
+// Decode decodes AffiliateHeld from json.
+func (s *AffiliateHeld) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode AffiliateHeld to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "estimated":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Estimated.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"estimated\"")
+			}
+		case "pending":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Pending.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pending\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode AffiliateHeld")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfAffiliateHeld) {
+					name = jsonFieldsNameOfAffiliateHeld[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *AffiliateHeld) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *AffiliateHeld) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
