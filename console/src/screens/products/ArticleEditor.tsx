@@ -351,6 +351,10 @@ function BlockCard({
         error !== undefined && "border-destructive",
         over && "border-primary",
       )}
+      onDragEnter={(e) => {
+        // Thả ngay khi vừa chạm khối: chưa có dragover nào, trình duyệt cần dragenter nhận chỗ thả.
+        e.preventDefault();
+      }}
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
