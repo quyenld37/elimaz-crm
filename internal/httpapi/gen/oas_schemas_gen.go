@@ -24264,8 +24264,11 @@ type Error struct {
 	// mục hay thuộc tính.
 	Products OptInt32 `json:"products"`
 	// Chỉ có ở category_in_use — số danh mục con đang dùng.
-	Children OptInt32                `json:"children"`
-	Role     OptPermissionMatrixRole `json:"role"`
+	Children OptInt32 `json:"children"`
+	// Chỉ có ở not_ready_for_shelf — mã điều kiện còn thiếu, như reasons của
+	// ProductReadiness (SP-6).
+	Reasons []string                `json:"reasons"`
+	Role    OptPermissionMatrixRole `json:"role"`
 	// Chỉ có ở ambiguous_code — các biến thể trùng mã quét giữa người bán (M7, Task
 	// 263).
 	Candidates []AmbiguousCodeCandidate `json:"candidates"`
@@ -24419,6 +24422,11 @@ func (s *Error) GetProducts() OptInt32 {
 // GetChildren returns the value of Children.
 func (s *Error) GetChildren() OptInt32 {
 	return s.Children
+}
+
+// GetReasons returns the value of Reasons.
+func (s *Error) GetReasons() []string {
+	return s.Reasons
 }
 
 // GetRole returns the value of Role.
@@ -24579,6 +24587,11 @@ func (s *Error) SetProducts(val OptInt32) {
 // SetChildren sets the value of Children.
 func (s *Error) SetChildren(val OptInt32) {
 	s.Children = val
+}
+
+// SetReasons sets the value of Reasons.
+func (s *Error) SetReasons(val []string) {
+	s.Reasons = val
 }
 
 // SetRole sets the value of Role.
@@ -55990,7 +56003,7 @@ type ProductReadiness struct {
 	Status    ProductStatus `json:"status"`
 	Ready     bool          `json:"ready"`
 	// Mã lý do chưa đủ điều kiện lên kệ: no_variant, no_price, no_image, image_processing,
-	// no_category, missing_attr:<mã thuộc tính>, no_tag.
+	// no_category, missing_attr:<mã thuộc tính>.
 	Reasons []string `json:"reasons"`
 }
 

@@ -122,7 +122,7 @@ func TestOwnView(t *testing.T) {
 	}{
 		"đúng bảng":     {permStrings(identity.PermissionsOf([]string{rowOrders})), []string{rowOrders}, []string{}, []string{}},
 		"khóa ẩn":       {[]string{"audit.read", "catalog.manage", "khong.co"}, []string{}, []string{"audit.read", "catalog.manage"}, []string{}},
-		"thiếu kèm":     {[]string{"order.read"}, []string{rowOrders}, []string{}, []string{"fulfillment.read"}},
+		"thiếu kèm":     {[]string{"order.read"}, []string{rowOrders}, []string{}, []string{"fulfillment.read", "order.requests.read"}},
 		"rỗng":          {[]string{}, []string{}, []string{}, []string{}},
 		"chỉ quyền nền": {[]string{"realtime.subscribe"}, []string{}, []string{}, []string{}},
 	} {
@@ -513,7 +513,7 @@ func TestOwnPermissions_HiddenKeys(t *testing.T) {
 	})
 	p := e.permissionsOf(id)
 	if !slices.Equal(p.Own, []string{rowOrders}) || !slices.Equal(p.ExtraKeys, []string{"audit.read"}) ||
-		!slices.Equal(p.MissingKeys, []string{"fulfillment.read"}) || len(p.Role) != 0 {
+		!slices.Equal(p.MissingKeys, []string{"fulfillment.read", "order.requests.read"}) || len(p.Role) != 0 {
 		t.Fatalf("đọc: %+v", p)
 	}
 	if _, err := e.setOwn(e.actor(emailA), id, p.Own...); err != nil {

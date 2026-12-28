@@ -64,6 +64,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invalid_article: "Bài viết có khối không hợp lệ. Kiểm tra lại các khối được đánh dấu",
   invalid_price: "Giá không hợp lệ",
   not_for_sale: "Biến thể này không bán được (đã ngừng bán)",
+  not_ready_for_shelf: "Sản phẩm chưa đủ điều kiện hiện lên website",
   sku_taken: "Mã hàng đã có",
   // Kho
   document_not_draft: "Phiếu đã ghi sổ hoặc đã hủy, không sửa được",

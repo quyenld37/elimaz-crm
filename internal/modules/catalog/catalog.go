@@ -93,6 +93,8 @@ type ProductInput struct {
 	Status                  ProductStatus
 	Measure                 MeasureMm
 	Variants                []VariantInput
+
+	CheckShelf bool
 }
 
 // Giới hạn của mỗi số đo (mm = cm một chữ số thập phân: 0,1–1000,0 cm; CHECK ở
@@ -117,6 +119,8 @@ func MeasureCmOf(mm int) float64 { return float64(mm) / 10 }
 
 // ProductPatch là phần sửa của mẫu; trường nil giữ nguyên. Measure khác nil đặt đúng ba số trong đó (số nil là bỏ số
 // đó; MeasureMm{} bỏ cả ba). KeepStatus: người sửa không được đổi trạng thái; KeepFields: không được đổi các trường còn lại.
+// CheckShelf: Mới sang Đang bán phải đủ điều kiện lên kệ như Publish (NotReadyForShelfError); đường của nhân viên đặt true,
+// nhập Excel và lệnh nạp dữ liệu thì không (SP-6).
 // Gửi lại đúng giá trị đang lưu không phải là đổi; đổi → ErrProductChangeForbidden. Cấm cả hai thì không sửa được gì.
 type ProductPatch struct {
 	Name, Description *string
@@ -125,6 +129,7 @@ type ProductPatch struct {
 	Measure           *MeasureMm
 
 	KeepStatus, KeepFields bool
+	CheckShelf             bool
 }
 
 // forbidden: after (mẫu sau sửa, đã chuẩn hóa) khác before (mẫu đang lưu) ở phần người sửa phải giữ nguyên.

@@ -28,8 +28,8 @@ Plan: `san-pham-man-hinh.md`, `san-pham-may-chu.md`.
 | Lỗi nhỏ | Ảnh tab Đã xóa; giá dòng mới, xuống dòng tên dài, chữ tìm kiếm | Opus | ✅ Đã pass | 27/12 | Pull request 116 (reviewer ĐẠT), 147: CI xanh, đã gộp |
 | Màu, Size | Tạo sẵn thuộc tính Màu sắc, Kích thước: thiếu hai mục này thì máy chủ thật không thêm được sản phẩm | Opus | ✅ Đã pass | 27/12 | Pull request 163: reviewer ĐẠT tại `d03b4507`, CI xanh đủ 8 phần test; đã gộp; lên máy chủ 27/12, bản `df93b03e` |
 | Nghiệm thu | Thêm, sửa, xóa, khôi phục `[TEST]` trên máy chủ thật | Opus | ✅ Đã pass phần đã thử | 27/12 | `docs/plan/bang-chung/san-pham/README.md`: đạt, kể cả tải ảnh, tồn đầu, mất mạng; tìm ra hai lỗi ở form, đã sửa, thử lại trên CRM thật đạt 28/12; đối chiếu nốt với plan 28/12: đạt; một lỗi lưu sản phẩm con cùng ảnh đã sửa (PR 224), thử lại trên CRM thật đạt; còn chưa thử đăng nhập vai trò nhân viên, điện thoại thật |
-| SP-6 | Điều kiện hiện lên website | Opus | ⬜ Chưa |  |  |
-| Màn 13 | Tab Website của sản phẩm | Sonnet | ⬜ Chưa |  |  |
+| SP-6 | Điều kiện hiện lên website | Opus | ✅ Đã pass | 28/12 | Pull request 274: reviewer ĐẠT, tự gộp khi CI xanh. Chưa lên trang thật |
+| Màn 13 | Tab Website của sản phẩm | Opus | ✅ Đã pass, chủ shop chốt màn | 28/12 | Pull request 274; tsc, eslint sạch; vitest 313 test đạt; điều phối tự xem 1512, 375 bằng dữ liệu giả: bài 10 ảnh, khối trống, thiếu ảnh, hiện, ẩn, người khác vừa sửa. Chưa thử trên CRM thật |
 
 ## Kho hàng
 
@@ -53,7 +53,7 @@ Plan: `kho-hang-man-hinh.md`, `kho-hang-may-chu.md`.
 | KHO-5 | Sửa, xóa phiếu đã ghi sổ | Opus | ✅ Đã pass | 25/12 | Pull request 77: reviewer ĐẠT, CI xanh; đã gộp |
 | KHO-6 | Nhiều phiếu kiểm cùng mở | Opus | ✅ Đã pass | 25/12 | Pull request 24: reviewer ĐẠT, CI xanh đủ 8 phần test; đã gộp |
 | Màn 7 | Nối API thật | Sonnet | ✅ Đã pass | 25/12 | PR 110, CI xanh, đã gộp; vitest 1.101 test đạt; bấm thử trên dữ liệu giả, chưa chạy với máy chủ thật |
-| Nghiệm thu | Mọi luồng Kho trên máy chủ thật với hàng giả, và xem trang thật | Opus | ✅ Đã pass | 28/12 | 44/44 bước trình duyệt (lượt GitHub 52146390732): phiếu, kiểm kho, bù trừ, 14 nhóm quyền, giấu giá nhập với Kiểm soát viên, iPhone và Android giả lập. Trang thật bản `401e338f`: xem đủ màn, lập rồi hủy KK-000003, tồn không đổi. Lỗi tìm thấy đã sửa ở pull request 160, 170. Chưa kiểm: máy quét và điện thoại cầm tay thật |
+| Nghiệm thu | Mọi luồng Kho trên máy chủ thật với hàng giả, và xem trang thật | Opus | ✅ Đã pass | 28/12 | 46/46 bước trình duyệt trên `main` 28/12 (lượt GitHub 52338372186): phiếu, kiểm kho, bù trừ, 14 nhóm quyền, giấu giá nhập với Kiểm soát viên, iPhone và Android giả lập. Trang thật, mẫu TEST-NV2812: nhập, sửa, xóa NK-000043; xuất quá số bị chặn, xuất XK-000044; quét và bù trừ KK-000005; tồn về đúng 20 và 9. Lỗi tìm thấy đã sửa ở pull request 160, 170. Chưa kiểm: máy quét và điện thoại cầm tay thật |
 
 ## Khách hàng
 

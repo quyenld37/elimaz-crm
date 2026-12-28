@@ -120,7 +120,7 @@ func TestCatalogAPI_CreateGetUpdate(t *testing.T) {
 
 	expect(t, "Xem không có quyền sửa", e.do(http.MethodPatch, "/api/v1/catalog/products/"+id, catalogViewer, "u0",
 		`{"version":1,"name":"X"}`), http.StatusForbidden, "forbidden")
-	upd := e.do(http.MethodPatch, "/api/v1/catalog/products/"+id, catalogManager, "u1", `{"version":1,"status":"active","article":[]}`)
+	upd := e.do(http.MethodPatch, "/api/v1/catalog/products/"+id, catalogManager, "u1", `{"version":1,"status":"out_of_stock","article":[]}`)
 	if upd.Code != http.StatusOK || decodeJSON(t, upd)["articleHtml"] != "" || decodeJSON(t, upd)["version"] != float64(2) {
 		t.Fatalf("updateProduct: %d %s", upd.Code, upd.Body.String())
 	}
@@ -260,10 +260,10 @@ func TestCatalogAPI_Classification(t *testing.T) {
 		t.Errorf("danh mục gốc không có parentId: %v", u)
 	}
 
-	// Mẫu active trong Váy → không lưu trữ được.
+	// Mẫu chưa xóa trong Váy → không lưu trữ được.
 	p := e.createDam01()
 	pid := p["id"].(string) //nolint:forcetypeassert // test
-	expect(t, "kích hoạt", e.do(http.MethodPatch, "/api/v1/catalog/products/"+pid, catalogManager, "p1", `{"version":1,"status":"active"}`),
+	expect(t, "đổi trạng thái", e.do(http.MethodPatch, "/api/v1/catalog/products/"+pid, catalogManager, "p1", `{"version":1,"status":"out_of_stock"}`),
 		http.StatusOK, "")
 
 	// Thuộc tính, giá trị, nhãn.

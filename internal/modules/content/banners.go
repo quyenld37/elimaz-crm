@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/content/internal/store"
@@ -117,7 +118,11 @@ func (w Writer) SaveBanners(ctx context.Context, tx pgx.Tx, site uuid.UUID, list
 		return BannerChange{}, fmt.Errorf("xóa banner cũ: %w", err)
 	}
 	for i, b := range bs {
-		if err := q.InsertBanner(ctx, insertParams(a.TenantID, site, i, b)); err != nil {
+		err := q.InsertBanner(ctx, insertParams(a.TenantID, site, i, b))
+		if idTaken(err, "home_banners_pkey") {
+			return BannerChange{}, fmt.Errorf("banner %d: mã đã thuộc website khác: %w", i+1, ErrInvalidBanner)
+		}
+		if err != nil {
 			return BannerChange{}, fmt.Errorf("ghi banner %d: %w", i+1, err)
 		}
 	}
@@ -133,6 +138,13 @@ func (w Writer) SaveBanners(ctx context.Context, tx pgx.Tx, site uuid.UUID, list
 		return BannerChange{}, err
 	}
 	return BannerChange{Before: before, After: after}, nil
+}
+
+// idTaken: err là chèn trùng khóa chính pkey. Danh sách cũ của website đã xóa và mã trùng trong danh sách đã bị luật
+// chặn trước, nên mã này đang thuộc website khác của shop. Transaction đã hỏng: bên gọi trả lỗi lên.
+func idTaken(err error, pkey string) bool {
+	pe, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pe.Code == "23505" && pe.ConstraintName == pkey
 }
 
 func insertParams(tenant, site uuid.UUID, pos int, b Banner) store.InsertBannerParams {

@@ -47,6 +47,33 @@ func TestUploadMedia(t *testing.T) {
 	}
 }
 
+// Phần tệp mang đúng loại: thử thật 28/12/2026, video gửi với application/octet-stream bị Facebook từ chối.
+func TestUploadMedia_ContentType(t *testing.T) {
+	f, a := newFake(t)
+	acc, cred := target()
+	names := map[string]string{
+		"anh.jpg": "image/jpeg", "anh.JPEG": "image/jpeg", "anh.png": "image/png", "anh.webp": "image/webp",
+		"video.mp4": "video/mp4", "video.mov": "video/quicktime", "la.bin": "application/octet-stream",
+	}
+	for name, want := range names {
+		if _, err := a.UploadMedia(t.Context(), acc, cred, "", name, []byte("x")); err != nil {
+			t.Fatal(err)
+		}
+		u := f.uploads[len(f.uploads)-1]
+		_, params, err := mime.ParseMediaType(u.contentType)
+		if err != nil {
+			t.Fatal(err)
+		}
+		part, err := multipart.NewReader(bytes.NewReader(u.body), params["boundary"]).NextPart()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := part.Header.Get("Content-Type"); got != want || part.FileName() != name {
+			t.Errorf("%s: loại %q, tên %q; muốn %q", name, got, part.FileName(), want)
+		}
+	}
+}
+
 // HC-5: tệp đã tải → content_ids, không kèm message, không tải lại; Pancake báo tệp không dùng được → media_rejected.
 func TestSendContentID(t *testing.T) {
 	f, a := newFake(t)
