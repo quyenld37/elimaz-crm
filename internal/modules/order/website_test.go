@@ -183,12 +183,16 @@ func TestMigration_OrderWebsite(t *testing.T) {
 // seedOldOrder ghi một đơn cũ (chưa có website_id) có một dòng hàng 200.000.
 func seedOldOrder(t *testing.T, tx pgx.Tx, shop *invtest.Shop, cust, variant uuid.UUID, code, channel, oType string, at time.Time) error {
 	t.Helper()
+	cod := int64(200000)
+	if oType == order.OrderTypeCustomerReturn {
+		cod = 0 // orders_cod_prepaid_check: đơn trả không thu người nhận
+	}
 	id := uuid.Must(uuid.NewV7())
 	if _, err := tx.Exec(t.Context(), `INSERT INTO ord.orders
 		(id, tenant_id, seller_id, code, customer_id, channel, order_type, idempotency_key, status, ship_address, subtotal,
 		 grand_total, cod_amount, warehouse_id, created_at, updated_at)
-		VALUES ($1, current_setting('app.tenant_id')::uuid, $2, $3, $4, $5, $6, $7, 'confirmed', '{}', 200000, 200000, 0,
-		        $8, $9, $9)`, id, shop.Seller, code, cust, channel, oType, uuid.New(), shop.Warehouse, at); err != nil {
+		VALUES ($1, current_setting('app.tenant_id')::uuid, $2, $3, $4, $5, $6, $7, 'confirmed', '{}', 200000, 200000, $8,
+		        $9, $10, $10)`, id, shop.Seller, code, cust, channel, oType, uuid.New(), cod, shop.Warehouse, at); err != nil {
 		return err //nolint:wrapcheck // test
 	}
 	_, err := tx.Exec(t.Context(), `INSERT INTO ord.order_items
