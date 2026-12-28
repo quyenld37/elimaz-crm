@@ -157,19 +157,7 @@ func TestMigration_OrderWebsite(t *testing.T) {
 		t.Fatalf("migrate 0866: %v", err)
 	}
 	for _, tenant := range tenants {
-		var site uuid.UUID
-		testkit.InTenant(t, owner, tenant, func(tx pgx.Tx) error {
-			return tx.QueryRow(t.Context(), `SELECT id FROM platform.websites WHERE is_default`).Scan(&site)
-		})
-		if n := s.CountIn(t, tenant, `SELECT count(*) FROM ord.orders_v WHERE website_id = $1 AND code = 'DH0000001'`, site); n != 1 {
-			t.Errorf("đơn web cũ chưa nhận website mặc định")
-		}
-		if n := s.CountIn(t, tenant, `SELECT count(*) FROM ord.orders WHERE website_id IS NULL`); n != len(kinds)-1 {
-			t.Errorf("%d đơn để trống website, mong %d", n, len(kinds)-1)
-		}
-		if n := s.CountIn(t, tenant, `SELECT count(*) FROM ord.orders WHERE updated_at = $1 AND version = 1`, old); n != len(kinds) {
-			t.Errorf("%d đơn giữ nguyên updated_at, version, mong %d", n, len(kinds))
-		}
+		checkOrderSites(t, s, tenant, len(kinds), old)
 	}
 	var forced, enabled bool
 	if err := owner.Pool.QueryRow(t.Context(), `SELECT
@@ -177,6 +165,24 @@ func TestMigration_OrderWebsite(t *testing.T) {
 		(SELECT tgenabled = 'O' FROM pg_trigger WHERE tgrelid = 'ord.orders'::regclass AND tgname = 'orders_check_totals')`).
 		Scan(&forced, &enabled); err != nil || !forced || !enabled {
 		t.Errorf("RLS ép %v, trigger kiểm tổng bật %v (%v)", forced, enabled, err)
+	}
+}
+
+// checkOrderSites kiểm total đơn của tenant sau 0866: chỉ DH0000001 có website mặc định của đúng shop; updated_at vẫn là old.
+func checkOrderSites(t *testing.T, s *testkit.Staff, tenant uuid.UUID, total int, old time.Time) {
+	t.Helper()
+	var site uuid.UUID
+	testkit.InTenant(t, s.Owner, tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT id FROM platform.websites WHERE is_default`).Scan(&site)
+	})
+	if n := s.CountIn(t, tenant, `SELECT count(*) FROM ord.orders_v WHERE website_id = $1 AND code = 'DH0000001'`, site); n != 1 {
+		t.Errorf("đơn web cũ chưa nhận website mặc định")
+	}
+	if n := s.CountIn(t, tenant, `SELECT count(*) FROM ord.orders WHERE website_id IS NULL`); n != total-1 {
+		t.Errorf("%d đơn để trống website, mong %d", n, total-1)
+	}
+	if n := s.CountIn(t, tenant, `SELECT count(*) FROM ord.orders WHERE updated_at = $1 AND version = 1`, old); n != total {
+		t.Errorf("%d đơn giữ nguyên updated_at, version, mong %d", n, total)
 	}
 }
 

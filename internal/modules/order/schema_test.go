@@ -264,13 +264,13 @@ func checkPositionsAndTotals(t *testing.T, owner *db.DB, tenant uuid.UUID, s m1S
 	}
 }
 
-// checkOrdersViewAndSeq: orders_v giữ 11 cột của M1 ở vị trí 1–11 cùng tên, kiểu, tổng 40 cột (M3 Task 119 nối
-// ship_phone_reversed, M5 Task 196 nối updated_at, Task 593 nối cancelled_via_carrier, 0802 nối cancel_kind, 0804 nối deleted_at); order_code_seq không bị đặt lại; dòng tạo đơn M1 (from_status NULL)
+// checkOrdersViewAndSeq: orders_v giữ 11 cột của M1 ở vị trí 1–11 cùng tên, kiểu, tổng 44 cột (M3 Task 119 nối
+// ship_phone_reversed, M5 Task 196 nối updated_at, Task 593 nối cancelled_via_carrier, 0802 nối cancel_kind, 0804 nối deleted_at, 0866 nối website_id); order_code_seq không bị đặt lại; dòng tạo đơn M1 (from_status NULL)
 // đọc qua view là ”.
 func checkOrdersViewAndSeq(t *testing.T, owner *db.DB, tenant uuid.UUID, s m1Seeded, before []testkit.Column) {
 	t.Helper()
 	after := testkit.Columns(t, owner, "ord", "orders_v")
-	if len(before) != 11 || len(after) != 43 {
+	if len(before) != 11 || len(after) != 44 {
 		t.Fatalf("orders_v trước %d cột, sau %d cột", len(before), len(after))
 	}
 	for i := range before {
