@@ -47,8 +47,7 @@ func TestFindOrCreateForOrder(t *testing.T) {
 	t.Run("DH13 SĐT của nhóm khác", f.DH13)
 	t.Run("có mã khách, SĐT mới của khách", f.LinkNewPhone)
 	t.Run("SĐT của hồ sơ con cùng nhóm", f.SameGroup)
-	t.Run("không mã khách, SĐT của B (đơn web)", f.PhoneOfB)
-	t.Run("nhân viên không chọn khách, SĐT của B", f.StaffNewPhoneOfB)
+	t.Run("không mã khách, SĐT của B (đơn web, đơn nhân viên)", f.PhoneOfB)
 	t.Run("không mã khách, SĐT mới không phải của khách", f.NewNotCustomers)
 	t.Run("không mã khách, SĐT mới của khách", f.NewCustomers)
 	t.Run("lead sang customer ở đơn đầu tiên", f.Promote)
@@ -113,30 +112,20 @@ func (f *forOrderFixture) SameGroup(t *testing.T) {
 	}
 }
 
-// Đơn web: SĐT đã là danh tính của B → dùng hồ sơ B (hành vi cũ giữ nguyên cho nguồn web).
+// Không chọn khách, SĐT đã thuộc B → dùng hồ sơ B, cả đơn web lẫn đơn nhân viên (như Nhanh, chủ shop 28/12/2026): không
+// sinh khách trùng, tên và danh tính của B giữ nguyên, không cảnh báo.
 func (f *forOrderFixture) PhoneOfB(t *testing.T) {
-	before := f.customers()
-	got := f.env(t).mustForOrder(customer.OrderCustomerInput{
-		FullName: "Ai đó", Phone: "0987 654 321", PhoneIsCustomers: true, Source: customer.SourceWeb,
-	})
-	if got.CustomerID != f.b.ID || got.RootID != f.b.RootID || got.Created || got.PhoneConflictWith != nil ||
-		f.customers() != before {
-		t.Fatalf("kết quả: %+v", got)
+	before, idents, name := f.customers(), f.env(t).identities(f.b.ID), f.env(t).get(f.b.ID).FullName
+	for _, source := range []string{customer.SourceWeb, ""} {
+		got := f.env(t).mustForOrder(customer.OrderCustomerInput{
+			FullName: "Con của B", Phone: "0987 654 321", PhoneIsCustomers: true, Source: source,
+		})
+		if got.CustomerID != f.b.ID || got.RootID != f.b.RootID || got.Created || got.PhoneConflictWith != nil ||
+			f.customers() != before {
+			t.Fatalf("nguồn %q: %+v", source, got)
+		}
 	}
-}
-
-// Nhân viên lên đơn không chọn khách, SĐT đã thuộc B → dùng hồ sơ B như Nhanh (chủ shop 28/12/2026): không sinh khách
-// trùng, tên của B giữ nguyên, không cảnh báo.
-func (f *forOrderFixture) StaffNewPhoneOfB(t *testing.T) {
-	before := f.customers()
-	bIdentities := f.env(t).identities(f.b.ID)
-	name := f.env(t).get(f.b.ID).FullName
-	got := f.env(t).mustForOrder(customer.OrderCustomerInput{FullName: "Con của B", Phone: "0987 654 321", PhoneIsCustomers: true})
-	if got.CustomerID != f.b.ID || got.RootID != f.b.RootID || got.Created || got.PhoneConflictWith != nil ||
-		f.customers() != before {
-		t.Fatalf("kết quả: %+v", got)
-	}
-	if f.env(t).identities(f.b.ID) != bIdentities || f.env(t).get(f.b.ID).FullName != name {
+	if f.env(t).identities(f.b.ID) != idents || f.env(t).get(f.b.ID).FullName != name {
 		t.Fatal("hồ sơ B không được đổi tên hay danh tính")
 	}
 }
