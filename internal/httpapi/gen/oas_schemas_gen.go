@@ -1759,6 +1759,7 @@ func (s *AffiliateDayRow) SetCommission(val Money) {
 type AffiliateDetail struct {
 	Affiliate Affiliate          `json:"affiliate"`
 	Balances  AffiliateBalances  `json:"balances"`
+	Held      AffiliateHeld      `json:"held"`
 	Profile   StaffPayoutProfile `json:"profile"`
 	Links     []WebAffiliateLink `json:"links"`
 }
@@ -1771,6 +1772,11 @@ func (s *AffiliateDetail) GetAffiliate() Affiliate {
 // GetBalances returns the value of Balances.
 func (s *AffiliateDetail) GetBalances() AffiliateBalances {
 	return s.Balances
+}
+
+// GetHeld returns the value of Held.
+func (s *AffiliateDetail) GetHeld() AffiliateHeld {
+	return s.Held
 }
 
 // GetProfile returns the value of Profile.
@@ -1791,6 +1797,11 @@ func (s *AffiliateDetail) SetAffiliate(val Affiliate) {
 // SetBalances sets the value of Balances.
 func (s *AffiliateDetail) SetBalances(val AffiliateBalances) {
 	s.Balances = val
+}
+
+// SetHeld sets the value of Held.
+func (s *AffiliateDetail) SetHeld(val AffiliateHeld) {
+	s.Held = val
 }
 
 // SetProfile sets the value of Profile.
@@ -1886,6 +1897,34 @@ func (s *AffiliateFunnel) SetShopKept(val int32) {
 // SetShopDelivered sets the value of ShopDelivered.
 func (s *AffiliateFunnel) SetShopDelivered(val Money) {
 	s.ShopDelivered = val
+}
+
+// Phần của balances.estimated và balances.pending nằm ở đơn máy đang giữ, chưa ai cho
+// tính.
+// Ref: #/components/schemas/AffiliateHeld
+type AffiliateHeld struct {
+	Estimated Money `json:"estimated"`
+	Pending   Money `json:"pending"`
+}
+
+// GetEstimated returns the value of Estimated.
+func (s *AffiliateHeld) GetEstimated() Money {
+	return s.Estimated
+}
+
+// GetPending returns the value of Pending.
+func (s *AffiliateHeld) GetPending() Money {
+	return s.Pending
+}
+
+// SetEstimated sets the value of Estimated.
+func (s *AffiliateHeld) SetEstimated(val Money) {
+	s.Estimated = val
+}
+
+// SetPending sets the value of Pending.
+func (s *AffiliateHeld) SetPending(val Money) {
+	s.Pending = val
 }
 
 // Ref: #/components/schemas/AffiliateInput

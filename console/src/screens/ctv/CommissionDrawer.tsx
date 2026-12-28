@@ -1,9 +1,11 @@
-// Ngăn kéo "Vì sao ra số này" (plan docs/plan/ctv.md việc 4), đọc getAffiliateCommission. Nội dung và thứ tự: explain.
+// Ngăn kéo "Vì sao ra số này" (plan docs/plan/ctv.md việc 4), đọc getAffiliateCommission; bỏ CTV khỏi đơn (việc 12). Nội dung và thứ tự: explain.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { getAffiliateCommission, type CommissionDetail } from "../../api";
+import { getAffiliateCommission, setAffiliateOrderAttribution, type CommissionDetail } from "../../api";
 import { ApiError, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
+import { Ban } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "cn";
@@ -12,16 +14,25 @@ import {
   ErrorBlock,
   LoadingLines,
   Money,
+  Popup,
+  PopupBody,
+  PopupError,
+  PopupFooter,
   StatusBadge,
   formatDateTime,
   keepOnToast,
+  usePerms,
 } from "../../shared/khung";
+import { Note, useAct } from "./AffiliateActions";
 import { ledgerAmount, ledgerText } from "./ctvRules";
 import { COMMISSION_HUE, COMMISSION_TEXT, explain } from "./commissionRules";
 import { OrderLink } from "./ledgerLinks";
+import { longReasonError } from "./requestRules";
 
 export function CommissionDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const phone = useIsMobile();
+  const { can } = usePerms();
+  const [dropping, setDropping] = useState<CommissionDetail | null>(null);
   const q = useQuery({
     queryKey: queryKey("affiliate", "commission", id),
     queryFn: () => unwrap(getAffiliateCommission({ path: { id } })),
@@ -48,7 +59,7 @@ export function CommissionDrawer({ id, onClose }: { id: string; onClose: () => v
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {q.data !== undefined ? (
-            <Body d={q.data} />
+            <Body d={q.data} onDrop={canDrop(q.data, can("affiliate.attribution.manage")) ? setDropping : undefined} />
           ) : q.error instanceof ApiError && q.error.status === 404 ? (
             <EmptyBlock title="Không tìm thấy dòng hoa hồng" text="Dòng không còn hoặc đường link sai." />
           ) : q.isError ? (
@@ -60,11 +71,23 @@ export function CommissionDrawer({ id, onClose }: { id: string; onClose: () => v
           )}
         </div>
       </SheetContent>
+      {dropping !== null && (
+        <DropPopup
+          d={dropping}
+          onClose={() => {
+            setDropping(null);
+          }}
+        />
+      )}
     </Sheet>
   );
 }
 
-function Body({ d }: { d: CommissionDetail }) {
+/** Còn hoa hồng để bỏ: đơn chưa bị loại và dòng chưa hủy. */
+const canDrop = (d: CommissionDetail, manage: boolean) =>
+  manage && d.attribution.reviewStatus !== "rejected" && d.commission.status !== "cancelled";
+
+function Body({ d, onDrop }: { d: CommissionDetail; onDrop: ((d: CommissionDetail) => void) | undefined }) {
   const c = d.commission;
   const [now] = useState(() => Date.now());
   return (
@@ -138,6 +161,92 @@ function Body({ d }: { d: CommissionDetail }) {
           </ul>
         </div>
       )}
+      {onDrop !== undefined && (
+        <Button
+          variant="outline"
+          className="h-10 self-start text-st-red-fg max-md:h-11 max-md:w-full"
+          onClick={() => {
+            onDrop(d);
+          }}
+        >
+          <Ban /> Bỏ CTV khỏi đơn
+        </Button>
+      )}
     </div>
+  );
+}
+
+function DropPopup({ d, onClose }: { d: CommissionDetail; onClose: () => void }) {
+  const a = d.attribution;
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  const act = useAct(
+    (key, note: string) =>
+      unwrap(
+        setAffiliateOrderAttribution({
+          path: { orderId: a.orderId },
+          body: { version: a.version, reason: note },
+          headers: { "Idempotency-Key": key },
+        }),
+      ),
+    `Đã bỏ CTV khỏi đơn ${a.orderCode}`,
+    "Chưa bỏ được CTV khỏi đơn",
+    onClose,
+  );
+  const error = longReasonError(reason);
+  const late = d.commission.status === "approved" || d.commission.status === "paid";
+  return (
+    <Popup
+      icon={Ban}
+      tone="danger"
+      title="Bỏ CTV khỏi đơn"
+      text="Hoa hồng của cả đơn về 0đ. Đơn của khách không đổi."
+      busy={act.busy}
+      dirty={reason !== ""}
+      onClose={onClose}
+    >
+      <PopupBody className="gap-3">
+        <div className="flex items-center justify-between gap-4 rounded-lg border px-3 py-2.5">
+          <div className="min-w-0">
+            <div className="font-semibold tabular-nums">{a.orderCode}</div>
+            <div className="text-xs text-foreground-mid">
+              {a.affiliateName} · {a.affiliateCode}
+            </div>
+          </div>
+          <div className="shrink-0 text-right">
+            <div className="text-xs text-foreground-mid">Hoa hồng của đơn</div>
+            <Money value={a.commission} className="font-semibold" />
+          </div>
+        </div>
+        {late && <p className="text-st-amber-fg">Khoản đã duyệt hoặc đã trả sẽ trừ vào số dư của CTV.</p>}
+        <Note
+          id="ctv-ly-do-bo"
+          label="Lý do *"
+          placeholder="VD: Khách báo tự tìm tới shop, không qua CTV"
+          help="Ít nhất 10 chữ."
+          max={500}
+          disabled={act.busy}
+          value={reason}
+          error={tried ? error : undefined}
+          onChange={setReason}
+        />
+        {act.message !== null && (
+          <PopupError>
+            {act.code === "attribution_locked" ? "Đơn đã giao nên bạn chưa đủ quyền. Nhờ Chủ shop bỏ." : act.message}
+          </PopupError>
+        )}
+      </PopupBody>
+      <PopupFooter
+        confirm="Bỏ CTV"
+        icon={Ban}
+        danger
+        busy={act.busy}
+        onCancel={onClose}
+        onConfirm={() => {
+          setTried(true);
+          if (error === undefined) void act.run(reason.trim());
+        }}
+      />
+    </Popup>
   );
 }

@@ -30850,14 +30850,25 @@ components:
           type: string
         summary:
           $ref: "#/components/schemas/AffiliateListSummary"
+    AffiliateHeld:
+      type: object
+      description: Phần của balances.estimated và balances.pending nằm ở đơn máy đang giữ, chưa ai cho tính
+      required: [estimated, pending]
+      properties:
+        estimated:
+          $ref: "#/components/schemas/Money"
+        pending:
+          $ref: "#/components/schemas/Money"
     AffiliateDetail:
       type: object
-      required: [affiliate, balances, profile, links]
+      required: [affiliate, balances, held, profile, links]
       properties:
         affiliate:
           $ref: "#/components/schemas/Affiliate"
         balances:
           $ref: "#/components/schemas/AffiliateBalances"
+        held:
+          $ref: "#/components/schemas/AffiliateHeld"
         profile:
           $ref: "#/components/schemas/StaffPayoutProfile"
         links:
