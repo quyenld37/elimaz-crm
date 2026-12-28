@@ -10,17 +10,10 @@ import type {
   SetOrderRequestStatusRequest,
 } from "../src/api/index.ts";
 import { donGia } from "./fakeDon.ts";
+import { ago, errOf, ok, uuid, type Reply } from "./reply.ts";
 
 type Obj = Record<string, unknown>;
-interface Reply {
-  status: number;
-  body: unknown;
-}
-const ok = (body: unknown, status = 200): Reply => ({ status, body });
-const err = (status: number, error: string): Reply => ({ status, body: { error, request_id: "gia-yc" } });
-const uuid = (kind: number, n: number) =>
-  `0195f3b2-${kind.toString(16).padStart(4, "0")}-7000-8000-${n.toString(16).padStart(12, "0")}`;
-const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+const err = errOf("yc");
 
 interface Order {
   id: string;
