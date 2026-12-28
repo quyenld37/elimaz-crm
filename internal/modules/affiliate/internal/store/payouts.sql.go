@@ -160,6 +160,21 @@ func (q *Queries) GetRun(ctx context.Context, id uuid.UUID) (AffiliatePayoutRun,
 	return i, err
 }
 
+const inactivePayouts = `-- name: InactivePayouts :one
+SELECT count(*)::int
+FROM affiliate.payouts AS p
+JOIN affiliate.affiliates AS a ON a.tenant_id = p.tenant_id AND a.id = p.affiliate_id
+WHERE p.run_id = $1 AND NOT p.trial AND p.status IN ('draft', 'approved') AND a.status <> 'active'
+`
+
+// Khoản chi thật còn chờ chuyển (nháp, đã duyệt) của CTV không còn hoạt động: duyệt kỳ, xuất bảng chuyển khoản phải dừng.
+func (q *Queries) InactivePayouts(ctx context.Context, runID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, inactivePayouts, runID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const insertItem = `-- name: InsertItem :exec
 INSERT INTO affiliate.payout_items (tenant_id, payout_id, ledger_entry_id, amount, trial)
 VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4)
@@ -680,6 +695,65 @@ func (q *Queries) PaidSince(ctx context.Context, since time.Time) (PaidSinceRow,
 	var i PaidSinceRow
 	err := row.Scan(&i.Net, &i.Tax, &i.Runs)
 	return i, err
+}
+
+const payoutReviewOrders = `-- name: PayoutReviewOrders :many
+SELECT DISTINCT p.id AS payout_id, o.id AS order_id, coalesce(o.ship_phone, '')::text AS ship_phone,
+       s.province_code::text AS province_code, s.ward_code::text AS ward_code, s.street::text AS street,
+       coalesce(a.source_type = 'staff', false)::bool AS staff_assigned,
+       coalesce(a.review_status = 'ok' AND a.judged_key IS NOT NULL, false)::bool AS released
+FROM affiliate.payouts AS p
+JOIN affiliate.payout_items AS i ON i.tenant_id = p.tenant_id AND i.payout_id = p.id
+JOIN affiliate.affiliate_ledger_entries AS e ON e.tenant_id = i.tenant_id AND e.id = i.ledger_entry_id
+JOIN affiliate.affiliate_transfers AS t ON t.tenant_id = e.tenant_id AND t.id = e.transfer_id
+JOIN affiliate.commissions AS c ON c.tenant_id = t.tenant_id AND c.id = t.commission_id
+JOIN ord.orders_v AS o ON o.id = c.order_id
+JOIN ord.order_ship_addresses_v AS s ON s.order_id = o.id
+LEFT JOIN affiliate.affiliate_attributions AS a
+       ON a.tenant_id = c.tenant_id AND a.order_id = c.order_id AND a.affiliate_id = p.affiliate_id
+WHERE p.id = ANY ($1::uuid[])
+`
+
+type PayoutReviewOrdersRow struct {
+	PayoutID      uuid.UUID
+	OrderID       uuid.UUID
+	ShipPhone     string
+	ProvinceCode  string
+	WardCode      string
+	Street        string
+	StaffAssigned bool
+	Released      bool
+}
+
+// Đơn có dòng sổ trong các khoản @payout_ids, mỗi đơn một dòng, để người duyệt kỳ nhìn lại: SĐT, địa chỉ nhận chỉ để gộp
+// người nhận trong bộ nhớ. Khoản điều chỉnh không gắn đơn nên không có ở đây; dòng đã nhả (chuyển lỗi) vẫn tính vào khoản đó.
+func (q *Queries) PayoutReviewOrders(ctx context.Context, payoutIds []uuid.UUID) ([]PayoutReviewOrdersRow, error) {
+	rows, err := q.db.Query(ctx, payoutReviewOrders, payoutIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PayoutReviewOrdersRow{}
+	for rows.Next() {
+		var i PayoutReviewOrdersRow
+		if err := rows.Scan(
+			&i.PayoutID,
+			&i.OrderID,
+			&i.ShipPhone,
+			&i.ProvinceCode,
+			&i.WardCode,
+			&i.Street,
+			&i.StaffAssigned,
+			&i.Released,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const releaseItems = `-- name: ReleaseItems :exec

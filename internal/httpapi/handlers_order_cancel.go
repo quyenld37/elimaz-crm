@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/affiliate"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
 )
@@ -57,9 +58,9 @@ func carrierCancelAllowed(u identity.AuthUser, o order.Order) error {
 	return nil
 }
 
-// isOrderCancelRefusal: lỗi nghiệp vụ của order (đã ánh xạ ở errors.go), hay thiếu quyền ở kho của đơn, là câu trả lời
-// không đổi gì.
+// isOrderCancelRefusal: lỗi nghiệp vụ của order (đã ánh xạ ở errors.go), thiếu quyền ở kho của đơn, hay đơn đã chi hoa
+// hồng, là câu trả lời không đổi gì.
 func isOrderCancelRefusal(err error) bool {
 	_, _, ok := orderError(err)
-	return ok || errors.Is(err, errForbiddenTarget)
+	return ok || errors.Is(err, errForbiddenTarget) || errors.Is(err, affiliate.ErrCommissionPaid)
 }

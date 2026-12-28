@@ -82,6 +82,7 @@ func (h *handler) WebCreateOrder(ctx context.Context, req *gen.WebOrderRequest, 
 	if err != nil {
 		return nil, fmt.Errorf("đọc đơn web: %w", err)
 	}
+	in.WebsiteID = u.WebsiteID
 	guarded := strings.TrimSpace(in.CouponCode) != ""
 	s := CouponSubject{Phone: in.Customer.Phone, IP: req.ClientIp.Or(netip.Addr{}), ServiceKeyID: u.ServiceKeyID}
 	if guarded {
@@ -148,7 +149,7 @@ func (h *handler) shipChoice(ctx context.Context, c gen.OptWebShippingChoice, ad
 	if err != nil {
 		return nil, err
 	}
-	return sh.CheckChoice(ctx, u.TenantID, &v, addr) //nolint:wrapcheck // web đã bọc; lỗi database đổi mã ở errors.go
+	return sh.CheckChoice(ctx, u.TenantID, u.WebsiteID, &v, addr) //nolint:wrapcheck // web đã bọc; lỗi database đổi mã ở errors.go
 }
 
 // auditWebOrder ghi audit order.create của đơn web id (người làm: khóa dịch vụ) trong tx; order không nhập identity

@@ -423,6 +423,9 @@ func TestCreateWithRef(t *testing.T) {
 	if err != nil || !strings.HasPrefix(res.TrackingCode, "SPXVN") || res.Fee != 25000 || !res.FeeKnown {
 		t.Fatalf("CreateShipment = %+v %v", res, err)
 	}
+	if want := (fulfillment.SortCodes{Sort: "674", Zone: "n-33"}); res.Sort != want {
+		t.Errorf("mã chia lúc tạo = %+v, muốn %+v", res.Sort, want)
+	}
 	if !e.srv.Has("E261118ABC123") {
 		t.Error("máy chủ không có đơn E261118ABC123")
 	}
@@ -596,6 +599,28 @@ func TestLocationsDownload(t *testing.T) {
 	carrierErr(t, "tỉnh lạ", err, fulfillment.ClassRejected, "no_parent")
 	if _, err := e.ad.Locations(ctx(t), e.acc, "district", ""); !errors.Is(err, fulfillment.ErrNotSupported) {
 		t.Errorf("cấp lạ: %v", err)
+	}
+}
+
+// Tệp địa chỉ tự lập trong repo (go run ./tools/adminunits -spx-out) đọc được bằng đúng bộ đọc của adapter, đủ mọi xã.
+func TestLocationsShippedFile(t *testing.T) {
+	e := newEnv(t, func(c *spx.Config, _ *spxtest.Options) {
+		c.AddressFile = "../../../../data/admin-units/spx-2026-12-27.xlsx"
+	})
+	ps, err := e.ad.Locations(ctx(t), e.acc, "province", "")
+	if err != nil || len(ps) != 34 {
+		t.Fatalf("%d tỉnh, %v; muốn 34", len(ps), err)
+	}
+	total := 0
+	for _, p := range ps {
+		ws, err := e.ad.Locations(ctx(t), e.acc, "ward", p.CarrierCode)
+		if err != nil || len(ws) == 0 {
+			t.Fatalf("xã của %s: %d, %v", p.Name, len(ws), err)
+		}
+		total += len(ws)
+	}
+	if total != 3321 {
+		t.Fatalf("%d xã, muốn 3321", total)
 	}
 }
 

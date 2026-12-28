@@ -11,21 +11,32 @@
 // Mã đã có trong bảng thì lấy theo tệp; mã không có trong tệp thì ghi retired_on (ngừng dùng), không xóa. Việc đó dựa
 // vào cột source nên mỗi lần nạp -source phải khác các lần trước.
 //
+// Cũng tệp vào đó, sinh tệp địa chỉ SPX (SPX_ADDRESS_FILE, docs/carriers/spx.md) thay cho migration:
+//
+//	go run ./tools/adminunits -in data/admin-units/<ngày>.csv -spx-out data/admin-units/spx-<ngày>.xlsx \
+//	    -spx-names data/admin-units/spx-ten-khac.csv
+//
+// -spx-names (tùy chọn) là bảng `code,name` các đơn vị SPX viết tên khác danh mục nhà nước; mã không có trong danh mục là
+// lỗi, để bảng không cũ đi mà không ai biết.
+//
 // Danh mục đổi thì sinh migration mới với số mới (không sửa migration đã commit).
 package main
 
 import (
+	"bytes"
 	"encoding/csv"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"elimaz.com.vn/crm/internal/platform/textnorm"
+	"elimaz.com.vn/crm/internal/platform/xlsx"
 )
 
 const (
@@ -52,10 +63,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	out := fs.String("out", "", "tệp migration SQL sẽ ghi")
 	source := fs.String("source", "", "nguồn dữ liệu, ghi vào cột source")
 	effective := fs.String("effective-from", "2025-07-01", "ngày hiệu lực YYYY-MM-DD")
+	spxOut := fs.String("spx-out", "", "tệp địa chỉ SPX .xlsx sẽ ghi (thay cho migration)")
+	spxNames := fs.String("spx-names", "", "bảng code,name các tên SPX viết khác")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if err := generate(*in, *out, strings.TrimSpace(*source), *effective, stdout); err != nil {
+	var err error
+	if *spxOut != "" {
+		err = generateSPX(*in, *spxOut, *spxNames, stdout)
+	} else {
+		err = generate(*in, *out, strings.TrimSpace(*source), *effective, stdout)
+	}
+	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "adminunits: %v\n", err)
 		return 1
 	}
@@ -69,22 +88,94 @@ func generate(in, out, source, effective string, stdout io.Writer) error {
 	if _, err := time.Parse(time.DateOnly, effective); err != nil {
 		return fmt.Errorf("%w: -effective-from phải dạng YYYY-MM-DD", errUsage)
 	}
-	f, err := os.Open(in) //nolint:gosec // đường tệp do người chạy tool đưa vào
-	if err != nil {
-		return fmt.Errorf("mở tệp danh mục: %w", err)
-	}
-	defer func() { _ = f.Close() }()
-	units, err := readUnits(f)
-	if err != nil {
-		return err
-	}
-	provinces, wards, err := check(units)
+	provinces, wards, err := load(in)
 	if err != nil {
 		return err
 	}
 	sql := render(slices.Concat(provinces, wards), source, effective)
 	if err := os.WriteFile(out, []byte(sql), 0o600); err != nil {
 		return fmt.Errorf("ghi migration: %w", err)
+	}
+	_, _ = fmt.Fprintf(stdout, "%d tỉnh, %d xã\n", len(provinces), len(wards))
+	return nil
+}
+
+// load đọc và kiểm tệp danh mục in.
+func load(in string) (provinces, wards []unit, err error) {
+	f, err := os.Open(in) //nolint:gosec // đường tệp do người chạy tool đưa vào
+	if err != nil {
+		return nil, nil, fmt.Errorf("mở tệp danh mục: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	units, err := readUnits(f)
+	if err != nil {
+		return nil, nil, err
+	}
+	return check(units)
+}
+
+// rename đổi tên units theo bảng CSV `code,name` ở path (rỗng: không đổi).
+func rename(path string, units ...[]unit) error {
+	if path == "" {
+		return nil
+	}
+	f, err := os.Open(path) //nolint:gosec // đường tệp do người chạy tool đưa vào
+	if err != nil {
+		return fmt.Errorf("mở bảng tên SPX: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	rows, err := csv.NewReader(f).ReadAll()
+	if err != nil {
+		return fmt.Errorf("%w: đọc bảng tên SPX: %w", errInvalidFile, err)
+	}
+	if len(rows) == 0 || !slices.Equal(trimAll(rows[0]), []string{"code", "name"}) {
+		return fmt.Errorf("%w: dòng tiêu đề bảng tên SPX phải là code,name", errInvalidFile)
+	}
+	names := make(map[string]string, len(rows))
+	for _, r := range rows[1:] {
+		names[strings.TrimSpace(r[0])] = strings.TrimSpace(r[1])
+	}
+	for _, us := range units {
+		for i, u := range us {
+			if n, ok := names[u.code]; ok {
+				us[i].name = n
+				delete(names, u.code)
+			}
+		}
+	}
+	if len(names) > 0 {
+		return fmt.Errorf("%w: bảng tên SPX có mã không có trong danh mục: %v", errInvalidFile, slices.Sorted(maps.Keys(names)))
+	}
+	return nil
+}
+
+// generateSPX ghi tệp địa chỉ SPX: cột State (tên tỉnh đầy đủ), Ward (tên xã), theo thứ tự danh mục, tên theo bảng other
+// khi có.
+func generateSPX(in, out, other string, stdout io.Writer) error {
+	if in == "" {
+		return fmt.Errorf("%w: cần -in", errUsage)
+	}
+	provinces, wards, err := load(in)
+	if err != nil {
+		return err
+	}
+	if err := rename(other, provinces, wards); err != nil {
+		return err
+	}
+	names := make(map[string]string, len(provinces))
+	for _, p := range provinces {
+		names[p.code] = p.name
+	}
+	rows := make([][]any, len(wards))
+	for i, w := range wards {
+		rows[i] = []any{names[w.parent], w.name}
+	}
+	var b bytes.Buffer
+	if err := xlsx.Write(&b, []xlsx.Sheet{{Name: "Address", Header: []string{"State", "Ward"}, Rows: rows}}); err != nil {
+		return fmt.Errorf("ghi tệp địa chỉ SPX: %w", err)
+	}
+	if err := os.WriteFile(out, b.Bytes(), 0o600); err != nil {
+		return fmt.Errorf("ghi tệp địa chỉ SPX: %w", err)
 	}
 	_, _ = fmt.Fprintf(stdout, "%d tỉnh, %d xã\n", len(provinces), len(wards))
 	return nil

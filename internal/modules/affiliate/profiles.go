@@ -20,7 +20,11 @@ import (
 // Hồ sơ nhận tiền (Task 290): số định danh, mã số thuế, số tài khoản mã hóa từng trường bằng fieldcrypt, AAD gắn đúng
 // bảng, cột, dòng. Chỉ Reveal trả số đầy đủ; mọi đường khác trả 4 số cuối.
 
-const profileTable = "affiliate.affiliate_payout_profiles"
+const (
+	profileTable   = "affiliate.affiliate_payout_profiles"
+	colIDNumber    = "id_number_enc"
+	colBankAccount = "bank_account_enc"
+)
 
 var (
 	digits12 = regexp.MustCompile(`^[0-9]{12}$`)
@@ -53,6 +57,8 @@ type StaffProfile struct {
 	MaskedProfile
 	ApproveNote, VerifiedByName string
 	VerifiedBy                  *uuid.UUID
+	// SharedBank: CTV khác dùng cùng tài khoản ngân hàng; chỉ VerifyProfile điền, nơi khác gọi Writer.SharedBank.
+	SharedBank []ProfileTwin
 }
 
 // FullProfile là hồ sơ đầy đủ, chỉ trả qua Reveal (có audit).
@@ -78,7 +84,8 @@ func last4(s string) string {
 }
 
 // PutProfile lưu hồ sơ của CTV (CTV tự nhập hay nhân viên nhập hộ). Mọi lần sửa phải duyệt lại. Tên chủ tài khoản phải
-// trùng họ tên CTV (bỏ dấu, hoa thường); khác → HolderMatches false (duyệt cần lý do).
+// trùng họ tên CTV (bỏ dấu, hoa thường); khác → HolderMatches false (duyệt cần lý do). Giữ lại nhân viên nhập, để người đó
+// không tự duyệt; CTV tự nhập (StaffID rỗng) thì không có.
 func (w Writer) PutProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, in ProfileInput, a Actor, now time.Time) (MaskedProfile, error) {
 	if w.Keys == nil {
 		return MaskedProfile{}, ErrKeysMissing
@@ -112,7 +119,7 @@ func (w Writer) PutProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID
 	seal := func(col, plain string) ([]byte, string, error) {
 		return w.Keys.Seal([]byte(plain), fieldcrypt.AAD{TenantID: a.TenantID, Table: profileTable, Column: col, RowID: affiliateID})
 	}
-	idEnc, idKid, err := seal("id_number_enc", in.IDNumber)
+	idEnc, idKid, err := seal(colIDNumber, in.IDNumber)
 	if err != nil {
 		return MaskedProfile{}, fmt.Errorf("mã hóa số định danh: %w", err)
 	}
@@ -120,7 +127,7 @@ func (w Writer) PutProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID
 	if err != nil {
 		return MaskedProfile{}, fmt.Errorf("mã hóa mã số thuế: %w", err)
 	}
-	acctEnc, acctKid, err := seal("bank_account_enc", in.BankAccount)
+	acctEnc, acctKid, err := seal(colBankAccount, in.BankAccount)
 	if err != nil {
 		return MaskedProfile{}, fmt.Errorf("mã hóa số tài khoản: %w", err)
 	}
@@ -129,7 +136,7 @@ func (w Writer) PutProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID
 		TaxCodeEnc: taxEnc, TaxCodeKid: taxKid, TaxCodeLast4: last4(in.TaxCode), TaxCommitment: in.TaxCommitment,
 		BankBin: in.BankBIN, BankName: in.BankName, BankAccountEnc: acctEnc, BankAccountKid: acctKid,
 		BankAccountLast4: last4(in.BankAccount), AccountHolder: in.AccountHolder,
-		HolderMatches: textnorm.Fold(in.AccountHolder) == textnorm.Fold(f.FullName), Now: now,
+		HolderMatches: textnorm.Fold(in.AccountHolder) == textnorm.Fold(f.FullName), Now: now, EnteredBy: staffID(a),
 	})
 	if err != nil {
 		return MaskedProfile{}, fmt.Errorf("lưu hồ sơ nhận tiền: %w", err)
@@ -162,6 +169,21 @@ func GetStaffProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID) (Sta
 	return StaffProfile{MaskedProfile: masked(p), ApproveNote: p.ApproveNote, VerifiedBy: p.VerifiedBy, VerifiedByName: r.VerifiedByName}, nil
 }
 
+// openField giải mã trường col của hồ sơ CTV affiliateID; trống → chuỗi rỗng. Lỗi không mang giá trị.
+func (w Writer) openField(tenant, affiliateID uuid.UUID, col string, ct []byte, kid string) (string, error) {
+	if len(ct) == 0 {
+		return "", nil
+	}
+	if w.Keys == nil {
+		return "", ErrKeysMissing
+	}
+	b, err := w.Keys.Open(ct, kid, fieldcrypt.AAD{TenantID: tenant, Table: profileTable, Column: col, RowID: affiliateID})
+	if err != nil {
+		return "", fmt.Errorf("giải mã %s: %w", col, err)
+	}
+	return string(b), nil
+}
+
 // Reveal giải mã hồ sơ đầy đủ (bên gọi ghi audit). Khóa đã đổi → mã hóa lại bằng khóa hiện hành.
 func (w Writer) Reveal(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, a Actor) (FullProfile, error) {
 	if w.Keys == nil {
@@ -172,23 +194,16 @@ func (w Writer) Reveal(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, a 
 		return FullProfile{}, err
 	}
 	open := func(col string, ct []byte, kid string) (string, error) {
-		if len(ct) == 0 {
-			return "", nil
-		}
-		b, err := w.Keys.Open(ct, kid, fieldcrypt.AAD{TenantID: a.TenantID, Table: profileTable, Column: col, RowID: affiliateID})
-		if err != nil {
-			return "", fmt.Errorf("giải mã %s: %w", col, err)
-		}
-		return string(b), nil
+		return w.openField(a.TenantID, affiliateID, col, ct, kid)
 	}
 	out := FullProfile{MaskedProfile: masked(p)}
-	if out.IDNumber, err = open("id_number_enc", p.IDNumberEnc, p.IDNumberKid); err != nil {
+	if out.IDNumber, err = open(colIDNumber, p.IDNumberEnc, p.IDNumberKid); err != nil {
 		return FullProfile{}, err
 	}
 	if out.TaxCode, err = open("tax_code_enc", p.TaxCodeEnc, p.TaxCodeKid); err != nil {
 		return FullProfile{}, err
 	}
-	if out.BankAccount, err = open("bank_account_enc", p.BankAccountEnc, p.BankAccountKid); err != nil {
+	if out.BankAccount, err = open(colBankAccount, p.BankAccountEnc, p.BankAccountKid); err != nil {
 		return FullProfile{}, err
 	}
 	return out, nil
@@ -197,9 +212,11 @@ func (w Writer) Reveal(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, a 
 // approveNoteMin là độ dài tối thiểu (ký tự) của lý do khi tên chủ tài khoản khác tên CTV, khớp mô tả trong openapi.yaml.
 const approveNoteMin = 10
 
-// VerifyProfile ghi nhân viên đã đối chiếu hồ sơ và giữ nguyên văn lý do. Tên chủ tài khoản khác tên CTV cần lý do ít nhất
+// VerifyProfile ghi nhân viên đã đối chiếu hồ sơ và giữ nguyên văn lý do. Người nhập hồ sơ không tự duyệt, trừ Chủ shop →
+// ErrSelfApproval. Tên chủ tài khoản khác tên CTV cần lý do ít nhất
 // approveNoteMin ký tự; tên khớp thì lý do tùy chọn, có thì vẫn lưu. Lý do quá dài hay chứa số giấy tờ, số tài khoản → lỗi
-// ô reason.
+// ô reason. CCCD đang dùng ở CTV khác → *DuplicateIdentityError (checkTwins); trùng tài khoản ngân hàng thì vẫn duyệt, trả
+// SharedBank.
 func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, version int64, reason string, a Actor, now time.Time) (StaffProfile, error) {
 	reason, err := reviewNote(reason, 0)
 	if err != nil {
@@ -209,6 +226,9 @@ func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.U
 		return StaffProfile{}, invalid("reason")
 	}
 	q := store.New(tx)
+	if err := q.LockIdentity(ctx); err != nil { // trước mọi khóa dòng (ADR-46)
+		return StaffProfile{}, fmt.Errorf("khóa duyệt hồ sơ nhận tiền: %w", err)
+	}
 	f, err := lockAny(ctx, tx, affiliateID)
 	if err != nil {
 		return StaffProfile{}, err
@@ -223,6 +243,13 @@ func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.U
 	if p.Version != version {
 		return StaffProfile{}, ErrVersionConflict
 	}
+	if p.EnteredBy != nil && *p.EnteredBy == a.StaffID && !a.Owner {
+		return StaffProfile{}, ErrSelfApproval
+	}
+	shared, err := w.checkTwins(ctx, tx, p, a.TenantID)
+	if err != nil {
+		return StaffProfile{}, err
+	}
 	if !p.HolderMatches && utf8.RuneCountInString(reason) < approveNoteMin {
 		return StaffProfile{}, ErrHolderMismatch
 	}
@@ -234,5 +261,6 @@ func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.U
 	if err != nil {
 		return StaffProfile{}, err
 	}
+	out.SharedBank = shared
 	return out, w.signal(ctx, tx, a.TenantID)
 }

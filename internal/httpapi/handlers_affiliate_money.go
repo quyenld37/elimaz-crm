@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -107,10 +108,38 @@ func (h *handler) attributionAction(ctx context.Context, action string,
 //nolint:ireturn // chữ ký do ogen sinh
 func (h *handler) ReviewAffiliateAttribution(ctx context.Context, req *gen.ReviewAttributionRequest, params gen.ReviewAffiliateAttributionParams,
 ) (gen.ReviewAffiliateAttributionRes, error) {
-	return h.attributionAction(ctx, "affiliate.attribution.review", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error) {
+	perm := identity.Permission("affiliate.attribution.manage")
+	if req.Release {
+		perm = "affiliate.attribution.release"
+	}
+	if u, _ := authUser(ctx); !identity.Can(u, perm, nil) { // kiểm trước refreshReview: người không quyền không được ghi gì
+		return nil, errForbiddenTarget
+	}
+	out, err := h.attributionAction(ctx, "affiliate.attribution.review", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error) {
 		a, err := w.ReviewAttribution(ctx, tx, params.ID, req.Version, req.Release, req.Reason.Or(""), affActor(u), h.now())
 		return a, map[string]any{"release": req.Release, "reviewStatus": a.ReviewStatus}, err //nolint:wrapcheck // sentinel của affiliate
 	})
+	if errors.Is(err, affiliate.ErrVersionConflict) {
+		if rerr := h.refreshReview(ctx, params.ID); rerr != nil {
+			return nil, rerr
+		}
+	}
+	return out, err
+}
+
+// refreshReview lưu kết quả xét mới của ghi nhận id sau một lần bấm bị từ chối vì số đã đổi: lần bấm đó đã lùi, không lưu ở
+// đây thì tải lại vẫn thấy số cũ và bấm mãi không được.
+func (h *handler) refreshReview(ctx context.Context, id uuid.UUID) error {
+	u, ok := authUser(ctx)
+	if !ok {
+		return errNoAuthUser
+	}
+	if err := tenancy.WithTenant(ctx, h.d.DB, u.TenantID, func(tx pgx.Tx) error {
+		return h.affiliateWriter().RefreshReview(ctx, tx, u.TenantID, id, h.now())
+	}); err != nil {
+		return fmt.Errorf("lưu kết quả xét mới: %w", err)
+	}
+	return nil
 }
 
 // GetAffiliateOrderAttribution (GET /api/v1/affiliate-attributions/by-order/{orderId}).
@@ -141,7 +170,11 @@ func (h *handler) SetAffiliateOrderAttribution(ctx context.Context, req *gen.Set
 ) (gen.SetAffiliateOrderAttributionRes, error) {
 	return h.attributionAction(ctx, "affiliate.attribution.set", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Attribution, map[string]any, error) {
 		override := identity.Can(u, "affiliate.attribution.override", nil)
-		a, err := w.SetOrderAttribution(ctx, tx, params.OrderId, optUUID(req.AffiliateId), req.Version.Or(0), req.Reason, override, affActor(u), h.now())
+		actor, err := ownerActor(ctx, tx, u)
+		if err != nil {
+			return affiliate.Attribution{}, nil, err
+		}
+		a, err := w.SetOrderAttribution(ctx, tx, params.OrderId, optUUID(req.AffiliateId), req.Version.Or(0), req.Reason, override, actor, h.now())
 		return a, map[string]any{"affiliateId": a.AffiliateID, "reviewStatus": a.ReviewStatus, "override": override}, err //nolint:wrapcheck // sentinel của affiliate
 	})
 }
@@ -250,6 +283,9 @@ func ledgerOut(ctx context.Context, tx pgx.Tx, rows []affiliate.LedgerRow) ([]ge
 			CommissionId: optUUIDOut(r.CommissionID), PayoutId: optUUIDOut(r.PayoutID), OrderCode: r.OrderCode,
 			Pending: gen.SignedMoney(r.Pending), Approved: gen.SignedMoney(r.Approved), Paid: gen.SignedMoney(r.Paid), TaxWithheld: gen.SignedMoney(r.TaxWithheld),
 		}
+		if code := affiliate.ReasonCode(r); code != "" {
+			e.ReasonCode = gen.NewOptLedgerEntryReasonCode(gen.LedgerEntryReasonCode(code))
+		}
 		if r.ActorID != nil {
 			e.ActorName = nonEmpty(names[*r.ActorID])
 		}
@@ -298,7 +334,11 @@ func (h *handler) GetAffiliateLedger(ctx context.Context, params gen.GetAffiliat
 func (h *handler) CreateAffiliateAdjustment(ctx context.Context, req *gen.AdjustmentRequest, params gen.CreateAffiliateAdjustmentParams,
 ) (gen.CreateAffiliateAdjustmentRes, error) {
 	out, err := h.affiliateWrite(ctx, http.StatusCreated, "điều chỉnh hoa hồng", func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (any, error) {
-		id, err := w.Adjust(ctx, tx, params.ID, int64(req.Amount), req.Reason, params.IdempotencyKey, affActor(u), h.now())
+		a, err := ownerActor(ctx, tx, u)
+		if err != nil {
+			return nil, err
+		}
+		id, err := w.Adjust(ctx, tx, params.ID, int64(req.Amount), req.Reason, params.IdempotencyKey, a, h.now())
 		if err != nil {
 			return nil, err //nolint:wrapcheck // sentinel của affiliate
 		}
@@ -308,7 +348,7 @@ func (h *handler) CreateAffiliateAdjustment(ctx context.Context, req *gen.Adjust
 		}
 		body := balancesOut(b)
 		return &body, h.audit(ctx, tx, u, "affiliate.adjust", "affiliate", params.ID, nil,
-			map[string]any{"transferId": id, "amount": req.Amount, "reason": req.Reason})
+			map[string]any{"transferId": id, "amount": req.Amount}) // lý do là chữ tự do: chỉ ở sổ, đề nghị
 	})
 	if err != nil {
 		return nil, err
@@ -375,7 +415,7 @@ func runOut(r affiliate.Run, t affiliate.RunTotals) gen.PayoutRun {
 	}
 }
 
-func payoutOut(p affiliate.Payout, code, name string) gen.Payout {
+func payoutOut(p affiliate.Payout, code, name string, v affiliate.PayoutReview) gen.Payout {
 	labels := make([]string, 0, len(p.BlockedReasons))
 	for _, b := range p.BlockedReasons {
 		labels = append(labels, affiliate.BlockedLabel(b))
@@ -385,6 +425,8 @@ func payoutOut(p affiliate.Payout, code, name string) gen.Payout {
 		Gross: gen.SignedMoney(p.Gross), TaxWithheld: gen.Money(p.TaxWithheld), Net: gen.SignedMoney(p.Net), Status: gen.PayoutStatus(p.Status),
 		BlockedReasons: p.BlockedReasons, BlockedLabels: labels, CarryReason: p.CarryReason, BankReference: nonEmpty(p.BankReference.String),
 		PaidAt: optTime(p.PaidAt), FailedReason: p.FailedReason, Version: p.Version,
+		OrderCount: int32(v.Orders), RecipientCount: int32(v.Recipients), //nolint:gosec // G115: số đơn của một khoản
+		StaffAssignedCount: int32(v.StaffAssigned), ReleasedCount: int32(v.Released), //nolint:gosec // G115: như trên
 	}
 }
 
@@ -393,10 +435,18 @@ func runDetail(ctx context.Context, tx pgx.Tx, id uuid.UUID) (*gen.PayoutRunDeta
 	if err != nil {
 		return nil, err //nolint:wrapcheck // sentinel của affiliate
 	}
+	ids := make([]uuid.UUID, 0, len(ps))
+	for _, p := range ps {
+		ids = append(ids, p.AffiliatePayout.ID)
+	}
+	reviews, err := affiliate.PayoutReviews(ctx, tx, ids)
+	if err != nil {
+		return nil, err //nolint:wrapcheck // affiliate đã bọc
+	}
 	out := &gen.PayoutRunDetail{Payouts: make([]gen.Payout, 0, len(ps))}
 	for _, p := range ps {
 		x := p.AffiliatePayout
-		o := payoutOut(x, p.AffiliateCode.String, p.AffiliateName)
+		o := payoutOut(x, p.AffiliateCode.String, p.AffiliateName, reviews[x.ID])
 		o.BankName, o.AccountLast4, o.AccountHolder = nonEmpty(p.BankName), nonEmpty(p.AccountLast4), nonEmpty(p.AccountHolder)
 		out.Payouts = append(out.Payouts, o)
 	}
@@ -550,8 +600,12 @@ func (h *handler) payoutChange(ctx context.Context, _ uuid.UUID, action string,
 	change func(tx pgx.Tx, u identity.AuthUser, w affiliate.Writer) (affiliate.Payout, error),
 ) (*gen.Payout, error) {
 	out, err := affiliateDo(ctx, h, action, "payout", change, func(tx pgx.Tx, p affiliate.Payout) (actionResult, error) {
+		reviews, err := affiliate.PayoutReviews(ctx, tx, []uuid.UUID{p.ID})
+		if err != nil {
+			return actionResult{}, err //nolint:wrapcheck // affiliate đã bọc
+		}
 		f, err := affiliate.Get(ctx, tx, p.AffiliateID)
-		body := payoutOut(p, f.Code.String, f.FullName)
+		body := payoutOut(p, f.Code.String, f.FullName, reviews[p.ID])
 		return actionResult{body: &body, id: p.ID, audit: map[string]any{"status": p.Status, "net": p.Net, "referenceLast4": last4(p.BankReference.String)}}, err //nolint:wrapcheck // sentinel của affiliate
 	})
 	if err != nil {

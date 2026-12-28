@@ -62,7 +62,6 @@ export const SETTINGS_GROUPS: readonly { title: string; items: readonly Settings
     title: "Hệ thống",
     items: [
       { label: "Cài đặt chung", path: "/cai-dat/chung", desc: "Thông tin shop, địa chỉ lấy hàng của kho." },
-      { label: "Khóa dịch vụ", path: "/website/khoa-dich-vu", desc: "Khóa để website gọi vào CRM." },
       { label: "Sức khỏe hệ thống", path: "/suc-khoe", desc: "Tiến trình, hàng đợi, sao lưu, cảnh báo." },
       { label: "Sự kiện lỗi", path: "/he-thong/su-kien-loi", desc: "Các loại lỗi nhiều nhất trong 24 giờ." },
       { label: "Tệp bị mất", path: "/he-thong/tep-bi-mat", desc: "Tệp có trong CRM nhưng kho tệp không còn." },

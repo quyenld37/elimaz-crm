@@ -761,6 +761,8 @@ func orderOut(id string, p parcel) map[string]any {
 		"sender_info":  map[string]any{"sender_state": "Thành phố Hà Nội", "sender_name": "Kho MAIN", "sender_phone": "0912345678"},
 		"deliver_info": map[string]any{"deliver_state": "Thành phố Hồ Chí Minh", "deliver_name": "Khách Thử", "deliver_phone": "0987654321"},
 		"routes":       routes, "remote_area_fee": nil,
+		// Hình dạng thật của môi trường thử (28/12/2026).
+		"sort_code_info": map[string]any{"r_first_sort_code": "104125", "r_third_sort_code": "", "return_first_sort_code": "Test RR pickup"},
 	}
 	for k, v := range p.detail {
 		out[k] = clone(v)

@@ -122,14 +122,14 @@ export function createChannels(w: {
       let body: unknown = a;
       if (op === "go-live") {
         if (b.oldToolAutomationsOff !== true) return no(422, "old_tool_not_confirmed");
-        if (a.sendMode !== "read_only") return no(409, "mode_mismatch");
+        if (a.sendMode !== "read_only" || a.status === "disconnected") return no(409, "mode_mismatch");
         body = { liveSince: new Date().toISOString(), enabled: [], account: patch(id, { sendMode: "enabled" }) };
       } else if (op === "send-mode") {
         if (b.mode !== "read_only") return no(409, "use_go_live");
         if (b.expectedVersion !== a.version) return no(409, "version_conflict");
         body = patch(id, { sendMode: "read_only" });
       } else if (op === "disconnect") {
-        body = patch(id, { status: "disconnected", statusReason: "" });
+        body = patch(id, { status: "disconnected", statusReason: "", sendMode: "read_only" });
       } else if (check !== "cham") {
         const bad = check === "hong";
         setTimeout(() => {

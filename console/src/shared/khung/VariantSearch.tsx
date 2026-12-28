@@ -16,7 +16,10 @@ export function VariantSearch({
   onPick: (v: VariantSearchHit) => void;
 }) {
   const [text, setText] = useState("");
-  const q = useDebounced(text.trim());
+  const typed = text.trim();
+  const q = useDebounced(typed);
+  // Kết quả còn của chữ trước thì chưa hiện, kẻo Enter chọn nhầm.
+  const current = typed !== "" && q === typed;
   const hits = useQuery({
     queryKey: queryKey("catalog.changed", "variant-search", q, 10),
     enabled: q !== "",
@@ -28,8 +31,8 @@ export function VariantSearch({
       look="search"
       value={text}
       onValue={setText}
-      items={q === "" || hits.isError ? undefined : hits.data}
-      loading={q !== "" && hits.isFetching}
+      items={!current || hits.isError ? undefined : hits.data}
+      loading={typed !== "" && (!current || hits.isFetching)}
       empty={hits.isError ? "Chưa tìm được sản phẩm. Thử lại sau." : `Không có sản phẩm nào khớp "${q}".`}
       itemKey={(v) => v.variantId}
       render={(v) => (

@@ -13,7 +13,7 @@ import {
   type Return,
   type CreateReturnRequest,
 } from "../../api";
-import { errorMessage, unwrap } from "../../app/errors";
+import { errorMessage, paidCommissionText, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -203,8 +203,9 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
           ...(refundText === null ? {} : { refundAmount: refund }),
         });
         if (!r.ok) {
-          setError(errorMessage(r.error));
-          failToast("Chưa lưu được phiếu trả", r.error);
+          const paid = paidCommissionText(r.error, "Chỉ Chủ shop lập được phiếu hoàn tiền.");
+          setError(paid ?? errorMessage(r.error));
+          failToast("Chưa lưu được phiếu trả", paid ?? r.error);
           return;
         }
         now = { ret: r.data, received: false };

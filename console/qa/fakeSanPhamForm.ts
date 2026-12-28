@@ -225,6 +225,8 @@ function write(method: string, path: string, b: Obj, query: URLSearchParams): Fo
     if (typeof b.weightGrams === "number") v.weightGrams = b.weightGrams;
     if (b.weightGrams === null) delete v.weightGrams;
     const owner = PRODUCTS.find((p) => p.variants.includes(v));
+    // Như máy chủ: sửa sản phẩm con cũng tăng version của sản phẩm.
+    if (owner !== undefined) owner.version = (owner.version ?? 1) + 1;
     return ok(owner === undefined ? {} : variantOf(owner, v));
   }
   if ((m = /^\/catalog\/products\/([^/]+)\/restore$/u.exec(path)) !== null) {

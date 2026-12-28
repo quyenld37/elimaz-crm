@@ -82,9 +82,9 @@ export default tseslint.config(
   },
   {
     // Hai màn cùng cần một thứ thì dời vào src/shared/khung, không mượn của màn khác. Được miễn: bốn thư mục cùng làm
-    // nên module Đơn hàng, và web-banners (dùng luật ảnh của Sản phẩm từ trước).
+    // nên module Đơn hàng.
     files: ["src/screens/*/*.{ts,tsx}"],
-    ignores: ["src/screens/{don,len-don,shipping,payments,web-banners}/**", "src/**/*.test.{ts,tsx}"],
+    ignores: ["src/screens/{don,len-don,shipping,payments}/**", "src/**/*.test.{ts,tsx}"],
     rules: {
       "no-restricted-imports": [
         "error",

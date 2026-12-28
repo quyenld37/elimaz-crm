@@ -102,6 +102,16 @@ liệu không buộc dùng V2 (QĐ-129-4).
 - Môi trường thử (link 403): chủ shop đặt `SPX_ADDRESS_FILE` trỏ tới tệp `.xlsx` có cột `State`, `Ward` (tệp SPX gửi,
   hoặc chủ shop tự lập từ bộ 2025 khi chấp nhận rủi ro tên lệch — đơn sai tên chỉ bị SPX từ chối 13051, không đi sai
   địa chỉ) rồi bấm "Đồng bộ địa giới" (QĐ-129-2).
+- Tệp tự lập (chủ shop chọn 28/12/2026, chưa có tệp SPX gửi): `data/admin-units/spx-2026-12-27.xlsx`, 34 tỉnh, 3.321 xã,
+  tên đầy đủ theo danh mục nhà nước ("Thành phố Hà Nội"; 2.3 từ chối tên tỉnh ngắn), đổi theo `data/admin-units/spx-ten-khac.csv`
+  ở nơi SPX viết khác. Danh mục đổi thì sinh lại, chép lên máy chủ, khởi động lại worker (bảng giữ 1 giờ), đồng bộ lại:
+  `go run ./tools/adminunits -in data/admin-units/<ngày>.csv -spx-out data/admin-units/spx-<ngày>.xlsx -spx-names data/admin-units/spx-ten-khac.csv`.
+- **Đã gọi thật 2.1 cho cả 3.321 xã (môi trường thử, 28/12/2026; lô 100 đơn):** SPX so tên đúng từng chữ. Khác danh mục
+  nhà nước 27/12/2026 ở: 3 tỉnh còn ghi "Tỉnh" (Quảng Ninh, Bắc Ninh, Đồng Nai); 22 xã mới lên phường còn ghi "Xã"; cách đặt
+  dấu ("Hòa", "Thủy", không "Hoà", "Thuỷ"); nháy cong ("Xã Ea H’Leo"). Tổng 39 xã, đều ở `spx-ten-khac.csv`. Còn 3 phường chưa cách
+  viết nào được nhận (13051): Nhân Hòa (09253, Bắc Ninh), Phú Thuỷ (22924, Lâm Đồng), Bình Dương (25760, TP. Hồ Chí Minh):
+  cần hỏi SPX. Khi SPX cập nhật tên mới (tỉnh lên thành phố, xã lên phường) thì đơn tới đó ra 13051: gọi 2.1 lại và sửa bảng.
+  Chưa đối chiếu với môi trường thật.
 
 ## Giới hạn chặn trước khi gọi mạng (VN)
 
@@ -583,6 +593,10 @@ Chỉ ghi điều đã gọi thật ở môi trường thử; chỗ chưa gọi 
 | 01/12 | 2.1, 1.2 | `collect_type` 2 (drop off) dùng được với mọi `service_type`; không nói hỏa tốc | hỏa tốc (`service_type` 2) + `collect_type` 2: 2.1 → `fail_list` 13051 `[-2001004][line collect ability not support][availableLaneCodeList is empty]`; 1.2 cùng dữ liệu → 13101 cùng thông điệp. `collect_type` 1 + khung 1.1 `service_type` 2 → tạo được (`VN269016248449LU`) | hỏa tốc luôn `collect_type` 1; chọn mang ra bưu cục + hỏa tốc → chặn `spx_instant_dropoff` (Task 629) |
 | 30/11 | 1.2 | hỏa tốc "not support" COD | hỏa tốc COD 630.000 vẫn tạo được | theo tài liệu: chặn hỏa tốc có COD (QĐ-625-1) |
 | 30/11 | 1.12 | không nói trạng thái gọi được | đơn 1001, operation 1 và 2 → 13404 "this order dont have reviewing status ticket" | không chặn trước; 13404 → từ chối (Task 618, 624) |
+| 28/12 | 2.1 | cước theo cân nặng | HCM → Hà Nội: 0,5 kg không kích thước hay hộp 10×10×10 cm: 50.000đ; cùng 0,5 kg hộp 40×40×40: 90.000đ; 50×50×50 → `fail_list` 13051 "Weight=20834", tức cân quy đổi = thể tích ÷ 6000. 16 kg, cạnh 61 cm vẫn báo phí. COD, khai giá không đổi phí ở môi trường thử | luôn gửi kích thước lúc hỏi giá và lúc gửi; hãng từ chối thì hiện lỗi, không phí 0 (PR 11) |
+| 28/12 | 2.1 | — | phản hồi có thêm `remote_area_fee`, `remark`, `exchange_service_fee`; `debug_msg` chép lại địa chỉ | không đọc, không log `debug_msg` |
+| 28/12 | 1.3 | không nói mã chia | có `sort_code_info` {`r_first_sort_code` "104125", `r_third_sort_code` "", `return_first_sort_code` "Test RR pickup"}. Đối chiếu nhãn PDF thử: ô mã chia lớn, ô bên cạnh, mã dưới QR | `sortCode`, `zoneCode`, `returnSortCode` của vận đơn; đọc ở 1.2 lúc tạo, 1.3 bổ sung khi tra hành trình (PR 11) |
+| — | 1.2 | mã chia để thẳng trong đơn (`r_first_sort_code`…) | chưa kiểm thật từ khi CRM đọc mã chia | đọc cả hai chỗ: thẳng trong đơn và `sort_code_info` |
 | — | 2.3 | `deliver_post_code` "Y", "For VN: Optional" | chưa kiểm thật ca bỏ hẳn trường | gửi chuỗi rỗng |
 | — | 1.2, 2.1 | `*_district` "Y (VN)" | 2.1, 1.2 với version 2 không quận chạy được (30/11); bỏ version → chưa kiểm thật ở 1.2 | luôn gửi version 2, không gửi quận |
 | — | 1.2 | `deliver_state`/`deliver_city` chỉ bắt buộc khi tiêu chuẩn | chưa kiểm thật hỏa tốc thiếu tỉnh nhận | luôn gửi |

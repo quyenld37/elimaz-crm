@@ -23,6 +23,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/realtime"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/websites"
 	"elimaz.com.vn/crm/internal/wiring/webcache"
 )
 
@@ -46,6 +47,7 @@ func TestConsumer_NameTopics(t *testing.T) {
 		"product.updated", "price.changed", "stock.changed", "flash_sale.opened", "flash_sale.closed",
 		"flash_sale.changed", "order.cancelled", "carrier.web_settings_changed", "promotion.web_campaign.changed",
 		"order.web_intake.changed", "content.banners.changed", "content.looks.changed",
+		"platform.website_settings.changed",
 	}
 	if got := c.Topics(); !slices.Equal(got, want) {
 		t.Fatalf("Topics = %v, muốn %v", got, want)
@@ -130,6 +132,8 @@ func payloadCases(t *testing.T, tenant uuid.UUID) []payloadCase {
 			content.BannersChanged{Revision: 3}), []realtime.Entity{ent("home_banners", tenant)}, false},
 		{"content.looks.changed [KM04]", stored(t, tenant, content.TopicLooksChanged, "home_looks", tenant.String(),
 			content.LooksChanged{Revision: 2}), []realtime.Entity{ent("home_looks", tenant)}, false},
+		{"website_settings.changed", stored(t, tenant, websites.TopicSettingsChanged, "website_settings", v1.String(),
+			websites.SettingsChanged{WebsiteID: v1, Version: 2}), []realtime.Entity{ent("website_settings", v1)}, false},
 		{"order.cancelled thiếu orderId", stored(t, tenant, "order.cancelled", "order", uuid.NewString(),
 			map[string]any{"status": "cancelled"}), nil, true},
 		{"chủ đề lạ", stored(t, tenant, "x.y", "x", "1", nil), nil, false},

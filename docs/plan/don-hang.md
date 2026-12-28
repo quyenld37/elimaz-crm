@@ -37,7 +37,7 @@ Phần A, dữ liệu giả:
 
 Phần B:
 
-- [ ] 9. Nối API thật: các mục ở "Việc 9", chạy thử với máy chủ thật, commit
+- [ ] 9. (28/12: đã nối, đã chạy thử trên máy chủ thật; còn gửi một đơn sang SPX) Nối API thật: các mục ở "Việc 9", chạy thử với máy chủ thật, commit
 
 Việc chưa xong, gom đủ một chỗ: mục "Còn lại" ở cuối tệp.
 
@@ -156,7 +156,7 @@ trong hộp thoại trên danh sách. Điện thoại: ngăn kéo toàn màn.
 **Hiện gì,** đúng thứ tự khối của Nhanh:
 1. **Khách hàng:** SĐT, tên, địa chỉ, tỉnh và xã/phường, ghi chú khách hàng (để in), ghi chú CSKH (nội bộ); thanh số đơn thành công và hoàn.
 2. **Sản phẩm:** ô tìm; bảng: ảnh, tên - màu - size, giá bán, SL, tồn, tiền hàng, chiết khấu (% hoặc đ), đơn giá sau chiết khấu, thành tiền; dòng tổng.
-3. **Vận chuyển:** phí ship báo khách, mã khuyến mại, giao một phần, dễ vỡ, gộp kiện, khai giá, phí thu khi khách từ chối nhận, khối lượng, kích thước, **bảng giá để chọn hãng và dịch vụ** (đơn đã lưu, chưa gửi hãng; đơn mới chưa lưu cần thêm API ở việc 9).
+3. **Vận chuyển:** phí ship báo khách, mã khuyến mại, giao một phần, dễ vỡ, gộp kiện, khai giá, phí thu khi khách từ chối nhận, khối lượng, kích thước, **bảng giá để chọn hãng và dịch vụ** (đơn chưa gửi hãng, kể cả đơn mới chưa lưu).
 4. **Đơn hàng:** nguồn đơn hàng, nhân viên bán hàng. **Thanh toán:** chiết khấu cả đơn, mã giảm giá. **Đơn hàng gần đây** của khách.
 5. **Thanh dưới, luôn thấy:** Trạng thái đơn, Thu khách, Lưu, Lưu và in.
 
@@ -178,8 +178,8 @@ lưu. Đơn có thể trùng → cảnh báo kèm link đơn kia, vẫn cho lưu
 **Khác Nhanh, do backend:**
 - **Giá bán sửa được từng dòng như Nhanh** (chủ shop 23/12), cao hay thấp hơn giá niêm yết đều được. Màn gửi `unitPrice` chỉ ở dòng
   có giá mới. Việc 9: API tạo và sửa đơn nhận `unitPrice`, ghi ai sửa giá, test trước, reviewer ĐẠT.
-- **Khai giá là ô tiền như Nhanh;** để trống thì khai theo tiền hàng sau giảm. Số nhập giữ ở tab đang mở, việc 9 lưu ở máy chủ.
-- **Bảng giá SPX chỉ có khi đơn đã lưu.** Thêm đơn mới: lưu xong tự mở tab Gửi vận chuyển. Sửa đơn: bảng giá có ngay trong form.
+- **Khai giá là ô tiền như Nhanh;** để trống thì khai theo tiền hàng sau giảm. Số nhập lưu theo đơn ở máy chủ khi bấm Lưu đơn.
+- **Bảng giá SPX có ngay trong form** khi thêm và sửa đơn (28/12). Giá ở đơn chưa lưu để xem và chọn dịch vụ; lưu xong tự mở tab Gửi vận chuyển, giá hỏi lại trên đơn đã lưu.
 - **Đơn đã gửi hãng không sửa được** nội dung; form chỉ xem và ghi rõ lý do.
 
 **API và cách kiểm:** `createOrder`, `updateOrder`, `searchVariants`, `listCustomers`, `checkCoupon`, `checkOrderDuplicates`, `addOrderNote`, `/admin-units`. Tính tiền
@@ -225,7 +225,7 @@ bảng giá SPX (dịch vụ, số ngày, phí), nút **Gửi hãng vận chuy�
 3. Xong → hiện mã vận đơn, đơn sang Chờ thu gom, có nút **In đơn** để in ngay.
 
 **Khóa gì:** hãng ngoài SPX, mã khuyến mại, dễ vỡ, gộp kiện. Giao một phần, phí thu khi từ chối: dùng được, trừ Hỏa tốc của SPX (Hỏa tốc cũng không thu hộ).
-Chọn dịch vụ ở tab Xác nhận thì tab Gửi vận chuyển và gửi nhiều đơn dùng đúng dịch vụ đó. Lựa chọn đang giữ trong bộ nhớ trình duyệt, việc 9 lưu vào máy chủ.
+Chọn dịch vụ ở tab Xác nhận thì tab Gửi vận chuyển và gửi nhiều đơn dùng đúng dịch vụ đó. Lựa chọn lưu theo đơn ở máy chủ khi bấm Lưu đơn (28/12); đơn chưa lưu cũng hiện bảng giá SPX.
 
 **Khi lỗi:** SPX từ chối → hiện lý do, giữ nguyên ô đã nhập để sửa. Phí hết hạn → tự báo giá lại. **Chưa rõ SPX đã nhận chưa** → "Chưa rõ hãng đã nhận", nút Kiểm tra với
 hãng, không tự gửi lại để tránh trùng vận đơn. Chưa cài tài khoản SPX → nói rõ và dẫn sang Cài đặt.

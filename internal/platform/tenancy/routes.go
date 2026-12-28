@@ -10,6 +10,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/internal/store"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // Resolve tìm tenant của khóa ngoài (kind: fb_page, staff_email, carrier_account, selftest) trong
@@ -64,25 +65,28 @@ func ListTenantIDs(ctx context.Context, d *db.DB) ([]uuid.UUID, error) {
 // ErrRouteConflict báo khóa ngoài đã trỏ tới một tenant khác (AddRoute không ghi đè).
 var ErrRouteConflict = errors.New("tenancy: khóa định tuyến đã thuộc tenant khác")
 
-// SeedTenant (lệnh crm seed-dev, chủ bảng) trả tenant cũ nhất có tên name, chưa có thì tạo. Chạy lại không tạo thêm.
+// SeedTenant (lệnh crm seed-dev, chủ bảng) trả tenant cũ nhất có tên name, chưa có thì tạo;
+// shop luôn có website mặc định (websites.EnsureDefault). Chạy lại không tạo thêm.
 func SeedTenant(ctx context.Context, owner *db.DB, name string) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := owner.RetryTx(ctx, db.TxOptions{}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		found, err := q.FindTenantByName(ctx, name)
-		if err == nil {
-			id = found
-			return nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("tìm tenant: %w", err)
 		}
-		t, err := q.CreateTenant(ctx, name)
 		if err != nil {
-			return fmt.Errorf("tạo tenant: %w", err)
+			t, err := q.CreateTenant(ctx, name)
+			if err != nil {
+				return fmt.Errorf("tạo tenant: %w", err)
+			}
+			found = t.ID
 		}
-		id = t.ID
-		return nil
+		id = found
+		if err := SetTenant(ctx, tx, id); err != nil {
+			return err
+		}
+		return websites.EnsureDefault(ctx, tx, id)
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("seed tenant: %w", err)

@@ -68,7 +68,7 @@ func (a *Adapter) Track(ctx context.Context, acc fulfillment.Account, trackingCo
 	if err != nil {
 		return fulfillment.Tracking{}, fmt.Errorf("tra hành trình SPX: %w", err)
 	}
-	tr := fulfillment.Tracking{TrackingCode: o.TrackingNo}
+	tr := fulfillment.Tracking{TrackingCode: o.TrackingNo, Sort: o.SortInfo.or(sortCodes{})}
 	partial := partialDelivered(o)
 	seen := map[string]bool{}
 	for _, r := range o.Routes {

@@ -23,6 +23,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
+	"elimaz.com.vn/crm/internal/platform/websites"
 )
 
 // importSystemName là người làm của lệnh nhập: audit actor_type system, actor_id = importSystemID().
@@ -191,7 +192,11 @@ func (im *websiteImporter) pause(ctx context.Context, tx pgx.Tx, p wxPause, c *i
 		c.note("trong unmatched.json, giữ của CRM")
 		return nil
 	}
-	cur, err := order.GetWebIntake(ctx, tx)
+	site, err := websites.Default(ctx, tx) // bản xuất của website đang chạy: website mặc định
+	if err != nil {
+		return err //nolint:wrapcheck // websites đã bọc
+	}
+	cur, err := order.GetWebIntake(ctx, tx, site.ID)
 	if err != nil {
 		return err //nolint:wrapcheck // order đã bọc
 	}
@@ -209,7 +214,7 @@ func (im *websiteImporter) pause(ctx context.Context, tx pgx.Tx, p wxPause, c *i
 		reason = defaultPauseReason
 	}
 	w := order.Writer{Events: im.Events, Queue: im.Queue, Realtime: im.Bus}
-	ch, err := w.SetWebIntake(ctx, tx, p.Paused, reason, cur.Version,
+	ch, err := w.SetWebIntake(ctx, tx, site.ID, p.Paused, reason, cur.Version,
 		order.Actor{TenantID: im.Tenant, UserID: importSystemID(), Type: customer.ActorSystem}, im.Now())
 	if err != nil {
 		c.fail("tạm dừng", err)
@@ -301,7 +306,11 @@ func (im *websiteImporter) preferredCarrier(ctx context.Context, tx pgx.Tx, acco
 		c.fail("hãng ưu tiên "+code, fmt.Errorf("có %d tài khoản đang hoạt động, cần đúng 1 (chọn trong CRM)", len(accounts)))
 		return nil
 	}
-	cur, err := fulfillment.GetWebCarrierSettings(ctx, tx)
+	site, err := websites.Default(ctx, tx) // bản xuất của website đang chạy: website mặc định
+	if err != nil {
+		return err //nolint:wrapcheck // websites đã bọc
+	}
+	cur, err := fulfillment.GetWebCarrierSettings(ctx, tx, site.ID)
 	if err != nil {
 		return err //nolint:wrapcheck // fulfillment đã bọc
 	}
@@ -316,7 +325,7 @@ func (im *websiteImporter) preferredCarrier(ctx context.Context, tx pgx.Tx, acco
 		return nil
 	}
 	err = db.Savepoint(ctx, tx, func(sp pgx.Tx) error {
-		ch, err := im.Fulfillment.SaveWebCarrierSettings(ctx, sp,
+		ch, err := im.Fulfillment.SaveWebCarrierSettings(ctx, sp, site.ID,
 			fulfillment.WebCarrierSettings{PreferredAccountID: &id, FallbackFee: cur.FallbackFee, Version: cur.Version}, actor)
 		if err != nil {
 			return err //nolint:wrapcheck // sentinel của fulfillment

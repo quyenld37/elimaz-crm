@@ -16,6 +16,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/conversation"
 	"elimaz.com.vn/crm/internal/modules/customer"
+	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -105,6 +106,9 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 		}
 		if replayed {
 			return http.StatusOK, out, true, nil
+		}
+		if err := saveShippingDraft(ctx, tx, out.ID, req.ShippingDraft); err != nil {
+			return 0, nil, false, err
 		}
 		return http.StatusCreated, out, true, nil
 	})
@@ -344,16 +348,14 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var named func(order.ShipAddress) gen.OptAddress
 	var thumbs map[uuid.UUID]catalog.Image
 	var weights map[uuid.UUID]int64
-	maySuggest := identity.Can(u, "customer.detail", nil) && identity.Can(u, "order.update", nil)
+	var draft *fulfillment.ShippingDraft
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		if d, err = labeledDetail(ctx, tx, seller, params.ID); err != nil {
 			return err
 		}
-		if maySuggest {
-			if suggested, err = order.SuggestedAddress(ctx, tx, d); err != nil {
-				return fmt.Errorf("địa chỉ gợi ý: %w", err)
-			}
+		if suggested, err = suggestedAddress(ctx, tx, u, d); err != nil {
+			return err
 		}
 		addrs := []order.ShipAddress{d.ShipAddress}
 		if suggested != nil {
@@ -369,6 +371,9 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		if thumbs, err = h.orderItemThumbs(ctx, tx, seller, d.ID); err != nil {
 			return err
 		}
+		if draft, err = fulfillment.GetShippingDraft(ctx, tx, d.ID); err != nil {
+			return err //nolint:wrapcheck // fulfillment đã bọc
+		}
 		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)
 		return err //nolint:wrapcheck // queries đã bọc
 	})
@@ -379,11 +384,24 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	if orderReadOnly(ctx) {
 		out.ReadOnly = gen.NewOptBool(true)
 	}
+	out.ShippingDraft = shippingDraftOut(draft)
 	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
 		out.SuggestedAddress = named(*suggested)
 	}
 	return out, nil
+}
+
+// suggestedAddress là địa chỉ gợi ý từ hồ sơ khách của đơn d; nil khi u không được xem hồ sơ khách hay không sửa được đơn.
+func suggestedAddress(ctx context.Context, tx pgx.Tx, u identity.AuthUser, d order.OrderDetail) (*order.ShipAddress, error) {
+	if !identity.Can(u, "customer.detail", nil) || !identity.Can(u, "order.update", nil) {
+		return nil, nil //nolint:nilnil // không có gợi ý không phải lỗi
+	}
+	a, err := order.SuggestedAddress(ctx, tx, d)
+	if err != nil {
+		return nil, fmt.Errorf("địa chỉ gợi ý: %w", err)
+	}
+	return a, nil
 }
 
 // addressNamer tra tên tỉnh, xã và địa chỉ cũ của addrs, trả hàm dựng thân của từng địa chỉ đó.

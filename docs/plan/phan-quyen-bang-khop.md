@@ -323,7 +323,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Danh mục tin tức | Khóa |  | Module Website đang khóa |
 | Xóa tin tức | Khóa |  | Module Website đang khóa |
 | **Quản lý banner** | | | |
-| Quản lý banner | Khóa | `content.read`, `content.manage` | Module Website đang khóa |
+| Quản lý banner | Có sẵn quyền | `content.manage` (kèm `content.read`, `files.upload`) | Mở ở WS-1, gồm cả Bộ phối |
 | **Quản lý album ảnh** | | | |
 | Danh sách danh mục album | Khóa |  | Module Website đang khóa |
 | Crop ảnh chi tiết album | Khóa |  | Module Website đang khóa |
@@ -587,7 +587,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Đơn hàng từ Messenger Cart | Khóa |  | CRM chưa nối sàn |
 | Đồng bộ tồn kho lên FB | Khóa |  | CRM chưa nối sàn |
 | **/ecommerce/website** | | | |
-| Kênh bán website | Khóa | `order.web_intake.manage` | Module Website đang khóa |
+| Kênh bán website | Khóa |  | Dừng nhận đơn website nằm ở dòng CRM "Nhận đơn từ website" |
 
 ## Media
 
@@ -640,6 +640,7 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Cộng tác viên | Thêm, sửa, duyệt cộng tác viên | `affiliate.manage` | ready | GĐ, CHT |
 | Cộng tác viên | Gắn, đổi cộng tác viên của đơn chưa giao | `affiliate.attribution.manage` | ready | GĐ, CHT |
 | Cộng tác viên | Đổi cộng tác viên của đơn đã giao | `affiliate.attribution.override` | ready | GĐ, CHT |
+| Cộng tác viên | Duyệt gắn, đổi cộng tác viên, cho tính đơn tạm giữ | `affiliate.attribution.release` | ready |  |
 | Cộng tác viên | Soạn quy tắc hoa hồng | `affiliate.rules.manage` | ready | GĐ, CHT |
 | Cộng tác viên | Duyệt quy tắc hoa hồng | `affiliate.rules.approve` | ready | GĐ, CHT |
 | Cộng tác viên | Điều chỉnh hoa hồng | `affiliate.adjust` | ready | GĐ, CHT |
@@ -650,6 +651,8 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Live | Vận hành phiên Live | `live.operate` | locked | |
 | Tiền hoàn | Xem tiền thu hộ và khoản phải hoàn | `cash.cod.read` | ready | KT, GĐ |
 | Tiền hoàn | Ghi hoàn tiền cho khách | `cash.refunds.record` | ready | KT |
+| Website | Cài đặt website | `website.manage` | ready | GĐ |
+| Website | Nhận đơn từ website | `order.web_intake.manage` | ready | GĐ |
 
 Người có Lập kỳ chi hoặc Duyệt kỳ chi tự có khóa kèm `affiliate.read` để mở được màn. ID các dòng này có tiền tố `crm/`. Tổng ô mặc định 175 và 103 chỉ đếm 438 dòng của Nhanh.
 
@@ -713,6 +716,7 @@ Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt C
 | `affiliate.manage` | Tạo, sửa, xác thực, duyệt, tạm dừng, đóng CTV; đổi mã; nhập hồ sơ nhận tiền |
 | `affiliate.attribution.manage` | Xử lý đơn tạm giữ; gắn, đổi CTV của đơn chưa giao |
 | `affiliate.attribution.override` | Đổi CTV của đơn đã giao, hủy hay hoàn |
+| `affiliate.attribution.release` | Cho tính đơn tạm giữ; duyệt, từ chối đề nghị gắn, đổi CTV của người khác |
 | `affiliate.rules.manage` | Soạn quy tắc hoa hồng (nháp) |
 | `affiliate.rules.approve` | Duyệt, ngừng quy tắc hoa hồng |
 | `affiliate.adjust` | Ghi bút toán điều chỉnh hoa hồng có lý do |

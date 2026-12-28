@@ -1345,7 +1345,10 @@ Package textnorm chuẩn hóa chữ tiếng Việt cho cột tìm kiếm (kế h
 **Khi nào không dùng:** Không dùng để hiển thị, lưu chữ gốc hay so khớp định danh (SKU, email, SĐT có chuẩn hóa riêng): Fold chỉ cho cột tìm kiếm như catalog.products.name_search, và cả cột lẫn chuỗi tìm phải qua cùng Fold. Không thêm thư viện bỏ dấu (x/text) khi bảng ánh xạ đủ.
 
 ```go
+func AddressKey(provinceCode, wardCode, street string) string
+func AddressTokens(street string) []string
 func Fold(s string) string
+func IsAreaMarker(t string) bool
 func Slug(s string, maxLen int) string
 ```
 
@@ -1493,11 +1496,52 @@ func (s *Spool) Stats() (files int, oldestAge time.Duration, err error)
 func (s *Spool) Write(e Entry) (string, error)
 ```
 
+## `internal/platform/websites` (gói `websites`)
+
+Package websites giữ các website bán hàng của shop (bảng platform.websites, WS-1): mỗi website có tên, tên miền, các khối màn Website mở cho nó, và đúng một website mặc định mỗi shop.
+
+**Khi nào không dùng:** Không dùng cho cài đặt, nội dung hay khóa của website (bảng riêng của từng module, gắn website_id trỏ vào đây) và không gọi ngoài transaction có ngữ cảnh tenant. EnsureDefault chỉ chạy bằng chủ bảng lúc tạo shop: crm_app không có quyền ghi bảng này.
+
+```go
+func AllBlocks() []string
+func EnsureDefault(ctx context.Context, tx pgx.Tx, tenant uuid.UUID) error
+type FieldError struct{ Field string }
+func (e *FieldError) Error() string
+type Settings struct {
+	Hotline, Email, SupportHours                  string
+	ZaloURL, FacebookURL, InstagramURL, TiktokURL string
+	Household                                     bool
+	BusinessName, TaxCode                         string
+	RegisteredOn, RegisteredAt                    string
+	Address, Representative, MoitURL              string
+	Version                                       int
+}
+func GetSettings(ctx context.Context, tx pgx.Tx, site uuid.UUID) (Settings, error)
+func SaveSettings(ctx context.Context, tx pgx.Tx, site uuid.UUID, in Settings, tenant, by uuid.UUID, now time.Time,
+) (before, after Settings, err error)
+func (s Settings) ChangedFields(before Settings) []string
+type SettingsChanged struct {
+	WebsiteID uuid.UUID `json:"websiteId"`
+	Version   int       `json:"version"`
+}
+type Website struct {
+	ID                 uuid.UUID
+	Code, Name, Domain string
+	Blocks             []string
+	IsDefault          bool
+	Version            int
+}
+func Default(ctx context.Context, tx pgx.Tx) (Website, error)
+func Get(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Website, error)
+func List(ctx context.Context, tx pgx.Tx) ([]Website, error)
+func Resolve(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Website, error)
+```
+
 ## `internal/platform/xlsx` (gói `xlsx`)
 
 Package xlsx đọc và ghi tệp Excel (.xlsx) cho mọi mốc của CRM (kế hoạch M1, Task M1-38, C22): nhập sản phẩm (M1), nhập khách (M2), bảng kê vận chuyển (M3), xuất báo cáo (M6), mở sổ (M7).
 
-**Khi nào không dùng:** Không nhập excelize ở gói khác (test kiến trúc luật h) và không tự ghi ô bằng excelize bỏ qua Sanitize: mọi tệp xuất đi qua Write (tệp nhỏ, mọi ô là chữ: mẫu nhập, bảng kê) hoặc Writer (bộ ghi theo luồng của M6: báo cáo nhiều dòng, ô số, tiền, ngày; cũng gọi Sanitize). Không dùng Writer khi cần nhiều trang hay danh sách chọn (dùng Write). Không đọc tệp người dùng bằng excelize.OpenReader trần: dùng Read với Limits. Không đặt kiểm nghiệp vụ (giá, SKU, SĐT) ở đây: module dùng tự kiểm Row. Không dùng cho CSV. Không log, không đưa nội dung ô vào lỗi (tệp khách có dữ liệu cá nhân).
+**Khi nào không dùng:** Không nhập excelize ở gói khác (test kiến trúc luật h) và không tự ghi ô bằng excelize bỏ qua Sanitize: mọi tệp xuất đi qua Write (tệp nhỏ, ô là chữ, tiền dùng Number: mẫu nhập, bảng kê) hoặc Writer (bộ ghi theo luồng của M6: báo cáo nhiều dòng, ô số, tiền, ngày; cũng gọi Sanitize). Không dùng Writer khi cần nhiều trang hay danh sách chọn (dùng Write). Không đọc tệp người dùng bằng excelize.OpenReader trần: dùng Read với Limits. Không đặt kiểm nghiệp vụ (giá, SKU, SĐT) ở đây: module dùng tự kiểm Row. Không dùng cho CSV. Không log, không đưa nội dung ô vào lỗi (tệp khách có dữ liệu cá nhân).
 
 ```go
 func Read(r io.ReaderAt, size int64, lim Limits, header []string) (rows []Row, cellErrs []CellError, err error)
@@ -1531,6 +1575,7 @@ type Limits struct {
 	MaxCellChars int
 }
 func DefaultLimits() Limits
+type Number int64
 type RawRow struct {
 	Number   int
 	Cells    []string
@@ -1611,24 +1656,27 @@ export type { LaterColumn } from "./ColumnMenu";
 export type { ColumnSpec } from "./columnRules";
 export { useColumns } from "./useColumns";
 export { ColumnHead, ColumnRows, ColumnTable, PickAll, columnHeads } from "./ColumnHead";
+export { OpenItem, OpenTable } from "./OpenRow"; // Dòng bấm cả dòng là mở: OpenTable cho máy tính, OpenItem là thẻ trên điện thoại.
 export type { Columns } from "./useColumns";
 export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
 export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.
+export { DialogBar, DialogPending } from "./DialogBar"; // Hàng đầu của khung to có nút Đóng; DialogPending: thân khung khi không tìm thấy, lỗi, đang tải.
+export { useTabInView } from "./useTabInView"; // Hàng tab dài hơn màn điện thoại: cuộn tới tab đang đứng.
 export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock } from "./useLeaveBlock"; // Back, menu, tải lại khi còn chữ chưa lưu: form gọi useLeaveBlock, vỏ app gọi useRouterLeaveBlock đúng một lần.
 export { FormDialog, useReport } from "./FormDialog"; // Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport.
 export type { FormReport } from "./FormDialog";
 export { CreateMenu, LockedBlock, LockedItem, LockedItems, LockedMenu, LockedSection, LockedTabs, RowMenuTrigger, TEXT_LATER } from "./Locked"; // Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được.
-export { Pager, SIZES, pageNav, pageRange, sizeParam } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
-export { patchParams, useCursors, usePickedCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
+export { ListPager, Pager, SIZES, pageNav, pageRange, sizeParam } from "./Pager"; // Chân danh sách: Trước / Sau, 20-50-100 dòng.
+export { patchParams, useCursors, useLinkParams, usePickedCursors } from "./listState"; // Tham số trên đường link của danh sách; con trỏ trang theo bộ lọc.
 export { Suggest, useDebounced } from "./Suggest"; // Ô gõ có gợi ý (tìm khách, tìm sản phẩm); useDebounced chờ ngừng gõ 250ms.
 export { VariantSearch } from "./VariantSearch"; // Ô tìm một sản phẩm (màu, size) theo mã hoặc tên.
 export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiền; INPUT là chiều cao chung của ô nhập.
 export { INPUT, MoneyInput } from "./MoneyInput";
 export { DateField, dayText, toKey } from "./DateField"; // Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn).
-export { DateTimeField } from "./DateTimeField";
-export { TextField } from "./TextField"; // Ô chữ có nhãn, lỗi dưới ô.
+export { DateTimeField, TimeSelects } from "./DateTimeField";
+export { TextField } from "./TextField"; // Ô chữ có nhãn, câu chỉ dẫn (help) và lỗi dưới ô.
 export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.create").
 export type { Need } from "./perms";
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess"; // Trang cho đường dẫn không có quyền; DeadEnd: trang cụt có link về trang đầu.

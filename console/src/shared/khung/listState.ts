@@ -1,5 +1,6 @@
 // Trạng thái của danh sách: tham số trên đường link và con trỏ trang.
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 /** Sửa vài tham số, giữ phần còn lại (tab, ô số, số trang của danh sách); giá trị rỗng là bỏ. */
 export function patchParams(prev: URLSearchParams, patch: Readonly<Record<string, string>>): URLSearchParams {
@@ -9,6 +10,15 @@ export function patchParams(prev: URLSearchParams, patch: Readonly<Record<string
     else next.set(k, v);
   }
   return next;
+}
+
+/** Tham số trên đường link và hàm sửa vài tham số tại chỗ (không thêm bước Back). */
+export function useLinkParams() {
+  const [sp, setSp] = useSearchParams();
+  const change = (patch: Readonly<Record<string, string>>) => {
+    setSp((prev) => patchParams(prev, patch), { replace: true });
+  };
+  return [sp, change] as const;
 }
 
 /** Con trỏ các trang đã qua, thuộc về một bộ lọc: đổi bộ lọc là về trang đầu. */

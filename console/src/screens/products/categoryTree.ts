@@ -1,7 +1,7 @@
 // Luật của màn Danh mục: dựng cây từ parentId, chọn cha, gói gửi đi, câu báo khi chưa xóa được.
 import type { Category, UpdateCategoryRequest } from "../../api";
 import { formatCount } from "../../shared/khung";
-import { foldText } from "./saveSteps";
+import { foldText } from "../../shared/foldText";
 
 export const MAX_LEVEL = 3;
 

@@ -300,7 +300,8 @@ SELECT s.id, s.code, s.order_id, s.carrier_key, s.carrier_account_id, a.name AS 
        s.service, s.status, s.sub_status, s.create_state, s.cancel_kind, s.cod_amount, s.cod_collected_amount, s.fee,
        s.fee_actual, s.weight_grams, s.options, s.picked_up_at, s.delivered_at, s.last_status_at,
        s.last_carrier_event_at, s.last_synced_at, s.last_sync_error, s.stuck_since, s.needs_review,
-       (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id
+       (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id,
+       s.sort_code, s.zone_code, s.return_sort_code
 FROM fulfillment.shipments s
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
 WHERE s.order_id = $1 AND ($2::uuid IS NULL OR s.id < $2::uuid)
@@ -347,6 +348,9 @@ type OrderShipmentViewsRow struct {
 	Version            int64
 	CreatedAt          time.Time
 	WarehouseID        uuid.UUID
+	SortCode           string
+	ZoneCode           string
+	ReturnSortCode     string
 }
 
 // Mọi vận đơn của đơn (cả đã hủy), mới nhất trước (id uuidv7 giảm dần), trang sau after.
@@ -392,6 +396,9 @@ func (q *Queries) OrderShipmentViews(ctx context.Context, arg OrderShipmentViews
 			&i.Version,
 			&i.CreatedAt,
 			&i.WarehouseID,
+			&i.SortCode,
+			&i.ZoneCode,
+			&i.ReturnSortCode,
 		); err != nil {
 			return nil, err
 		}
@@ -540,7 +547,8 @@ SELECT s.id, s.code, s.order_id, s.carrier_key, s.carrier_account_id, a.name AS 
        s.service, s.status, s.sub_status, s.create_state, s.cancel_kind, s.cod_amount, s.cod_collected_amount, s.fee,
        s.fee_actual, s.weight_grams, s.options, s.picked_up_at, s.delivered_at, s.last_status_at,
        s.last_carrier_event_at, s.last_synced_at, s.last_sync_error, s.stuck_since, s.needs_review,
-       (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id
+       (s.label_file_id IS NOT NULL)::boolean AS label_ready, s.partial, s.version, s.created_at, a.warehouse_id,
+       s.sort_code, s.zone_code, s.return_sort_code
 FROM fulfillment.shipments s
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
 WHERE s.id = $1
@@ -579,6 +587,9 @@ type ShipmentViewByIDRow struct {
 	Version            int64
 	CreatedAt          time.Time
 	WarehouseID        uuid.UUID
+	SortCode           string
+	ZoneCode           string
+	ReturnSortCode     string
 }
 
 // Một vận đơn cho màn (ShipmentView, không ship_to) kèm kho của tài khoản (phạm vi quyền).
@@ -618,6 +629,9 @@ func (q *Queries) ShipmentViewByID(ctx context.Context, id uuid.UUID) (ShipmentV
 		&i.Version,
 		&i.CreatedAt,
 		&i.WarehouseID,
+		&i.SortCode,
+		&i.ZoneCode,
+		&i.ReturnSortCode,
 	)
 	return i, err
 }

@@ -1,8 +1,11 @@
 package locations_test
 
 import (
+	"cmp"
+	"encoding/csv"
 	"fmt"
-	"slices"
+	"os"
+	"strings"
 	"testing"
 
 	"pgregory.net/rapid"
@@ -20,6 +23,7 @@ func TestNormalize(t *testing.T) {
 		{"Phuong Ba Dinh", "Phường Ba Đình", "ba dinh"},
 		{"P. Ba Đình", "phường ba đình", "ba dinh"},
 		{"Xã Ea H'Leo", "xa ea h'leo", "ea h'leo"},
+		{"Xã Ea H’Leo", "Xã Ea H'Leo", "ea h'leo"},
 		{"Đặc khu Phú Quốc", "Phú Quốc", "phu quoc"},
 		{"Phường 1", "phuong 1", "1"},
 		{"Xã Tân Phú, ", "Tân Phú", "tan phu"},
@@ -40,34 +44,82 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
-// Ghép theo tên đã chuẩn hóa: tên trùng ở bên nào cũng không ghép (không đoán); tên rỗng không ghép; kết quả theo mã CRM.
+// Ghép theo tên đã chuẩn hóa: tên rỗng không ghép; tên trùng không ghép (không đoán), trừ khi hai bên cùng số đơn vị trùng
+// tên ("Xã Sơn Hà", "Xã Sơn Hạ") và tên đầy đủ (cả dấu, cả cấp) giống hệt; kết quả theo mã CRM.
 func TestMatch(t *testing.T) {
-	ours := []locations.Unit{
-		{Code: "79", Name: "Thành phố Hồ Chí Minh"},
-		{Code: "01", Name: "Thành phố Hà Nội"},
-		{Code: "64", Name: "Tỉnh Gia Lai"},
-		{Code: "50", Name: "Tỉnh Trùng Tên"},
-		{Code: "51", Name: "Trùng Tên"},
-		{Code: "60", Name: "Tỉnh Hai Bên"},
-		{Code: "70", Name: "Xã"},
+	cases := []struct{ name, ours, theirs, want string }{
+		{
+			"tên trùng lệch số lượng, tên rỗng",
+			"79:Thành phố Hồ Chí Minh;01:Thành phố Hà Nội;64:Tỉnh Gia Lai;50:Tỉnh Trùng Tên;51:Trùng Tên;60:Tỉnh Hai Bên;70:Xã",
+			"HCM:TP. Hồ Chí Minh;HN:Hà Nội;GL:Tỉnh Gia Lai;TT:Trùng Tên;HB1:Hai Bên;HB2:Tỉnh Hai Ben;X:Phường",
+			"01=HN:Hà Nội;64=GL:Tỉnh Gia Lai;79=HCM:TP. Hồ Chí Minh",
+		},
+		{
+			"tên trùng, tên đầy đủ giống hệt",
+			"1:Xã Sơn Hà;2:Xã Sơn Hạ;3:Xã Đồng Tiến;4:Phường Đông Tiến;5:Xã Ba Tơ;6:Xã Ba Tô;7:Xã Tân Phú",
+			"A:xã  Sơn Hạ;B:Xã Sơn Hà;C:Phường Đông Tiến;C2:Đồng Tiến;D:Xa Ba To;E:Xã Tân Phú;F:Xã Tân Phú",
+			"1=B:Xã Sơn Hà;2=A:xã  Sơn Hạ;4=C:Phường Đông Tiến",
+		},
 	}
-	theirs := []locations.Remote{
-		{Code: "HCM", Name: "TP. Hồ Chí Minh"},
-		{Code: "HN", Name: "Hà Nội"},
-		{Code: "GL", Name: "Tỉnh Gia Lai"},
-		{Code: "TT", Name: "Trùng Tên"},
-		{Code: "HB1", Name: "Hai Bên"},
-		{Code: "HB2", Name: "Tỉnh Hai Ben"},
-		{Code: "X", Name: "Phường"},
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var ours []locations.Unit
+			for u := range strings.SplitSeq(c.ours, ";") {
+				code, name, _ := strings.Cut(u, ":")
+				ours = append(ours, locations.Unit{Code: code, Name: name})
+			}
+			var theirs []locations.Remote
+			for r := range strings.SplitSeq(c.theirs, ";") {
+				code, name, _ := strings.Cut(r, ":")
+				theirs = append(theirs, locations.Remote{Code: code, Name: name})
+			}
+			pairs, unmatched := locations.Match(ours, theirs)
+			got := make([]string, len(pairs))
+			for i, p := range pairs {
+				got[i] = p.OurCode + "=" + p.CarrierCode + ":" + p.CarrierName
+			}
+			if strings.Join(got, ";") != c.want || unmatched != len(ours)-len(got) {
+				t.Fatalf("Match = %q, chưa khớp %d; muốn %q", got, unmatched, c.want)
+			}
+		})
 	}
-	pairs, unmatched := locations.Match(ours, theirs)
-	want := []locations.Pair{
-		{OurCode: "01", CarrierCode: "HN", CarrierName: "Hà Nội"},
-		{OurCode: "64", CarrierCode: "GL", CarrierName: "Tỉnh Gia Lai"},
-		{OurCode: "79", CarrierCode: "HCM", CarrierName: "TP. Hồ Chí Minh"},
+}
+
+// Danh mục nhà nước khớp với tên trong tệp SPX tự lập (cùng danh mục, đổi tên theo spx-ten-khac.csv): đủ mọi tỉnh, xã.
+func TestMatch_NationalList(t *testing.T) {
+	read := func(name string) [][]string {
+		f, err := os.Open("../../../../../data/admin-units/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = f.Close() }()
+		rows, err := csv.NewReader(f).ReadAll()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows[1:]
 	}
-	if !slices.Equal(pairs, want) || unmatched != 4 {
-		t.Fatalf("Match = %+v, chưa khớp %d; muốn %+v, 4", pairs, unmatched, want)
+	spx := map[string]string{}
+	for _, r := range read("spx-ten-khac.csv") {
+		spx[r[0]] = r[1]
+	}
+	ours, theirs := map[string][]locations.Unit{}, map[string][]locations.Remote{}
+	for _, r := range read("2026-12-27.csv") { // code, level, parent_code, name
+		ours[r[2]] = append(ours[r[2]], locations.Unit{Code: r[0], Name: r[3]})
+		theirs[r[2]] = append(theirs[r[2]], locations.Remote{Code: r[0], Name: cmp.Or(spx[r[0]], r[3])})
+	}
+	matched := 0
+	for parent := range ours {
+		pairs, _ := locations.Match(ours[parent], theirs[parent])
+		for _, p := range pairs {
+			if p.OurCode != p.CarrierCode {
+				t.Errorf("ghép nhầm %+v", p)
+			}
+		}
+		matched += len(pairs)
+	}
+	if want := 34 + 3321; matched != want {
+		t.Fatalf("khớp %d, muốn %d", matched, want)
 	}
 }
 

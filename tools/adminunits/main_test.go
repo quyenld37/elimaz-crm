@@ -5,8 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/xuri/excelize/v2"
 )
 
 // runTool chạy tool với tệp in và trả mã thoát, stdout, stderr, đường tệp SQL (có thể chưa được ghi).
@@ -51,6 +54,57 @@ func TestGenerateOK(t *testing.T) {
 	// Tỉnh đứng trước xã (khóa ngoại parent_code tự trỏ, kiểm từng dòng).
 	if strings.Index(s, "'T02', 'province'") > strings.Index(s, "'T01001', 'ward'") {
 		t.Fatalf("tỉnh phải đứng trước xã:\n%s", s)
+	}
+}
+
+// -spx-out: mỗi xã một dòng State, Ward; tệp vào sai thì không ghi tệp.
+func TestGenerateSPX(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "spx.xlsx")
+	var so, se bytes.Buffer
+	if code := run([]string{"-in", "testdata/ok.csv", "-spx-out", out}, &so, &se); code != 0 {
+		t.Fatalf("mã thoát %d, stderr: %s", code, se.String())
+	}
+	f, err := excelize.OpenFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	rows, err := f.GetRows(f.GetSheetName(0))
+	if err != nil || len(rows) != 6 || !slices.Equal(rows[0], []string{"State", "Ward"}) {
+		t.Fatalf("tệp SPX = %v, %v", rows, err)
+	}
+	if !slices.ContainsFunc(rows, func(r []string) bool { return len(r) == 2 && r[1] == "Xã Ô'Môn Thử" && r[0] != "" }) {
+		t.Fatalf("thiếu xã có dấu nháy: %v", rows)
+	}
+	names := filepath.Join(t.TempDir(), "ten.csv")
+	if err := os.WriteFile(names, []byte("code,name\nT01,Tỉnh Tên SPX\nT02002,Xã Ô’Môn Thử\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code := run([]string{"-in", "testdata/ok.csv", "-spx-out", out, "-spx-names", names}, &so, &se); code != 0 {
+		t.Fatalf("mã thoát %d, stderr: %s", code, se.String())
+	}
+	g, err := excelize.OpenFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = g.Close() }()
+	rows, err = g.GetRows(g.GetSheetName(0))
+	got := fmt.Sprint(rows)
+	if err != nil || !strings.Contains(got, "Tỉnh Tên SPX") || !strings.Contains(got, "Xã Ô’Môn Thử") || strings.Contains(got, "Thử Một") {
+		t.Fatalf("tên SPX khác danh mục chưa được dùng: %s, %v", got, err)
+	}
+	if err := os.WriteFile(names, []byte("code,name\nT99,Tỉnh Không Có\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code := run([]string{"-in", "testdata/ok.csv", "-spx-out", out, "-spx-names", names}, &so, &se); code == 0 {
+		t.Fatal("bảng tên có mã lạ mà vẫn thoát 0")
+	}
+	bad := filepath.Join(t.TempDir(), "bad.xlsx")
+	if code := run([]string{"-in", "testdata/orphan.csv", "-spx-out", bad}, &so, &se); code == 0 {
+		t.Fatal("tệp danh mục sai mà vẫn thoát 0")
+	}
+	if _, err := os.Stat(bad); !os.IsNotExist(err) {
+		t.Fatalf("tệp danh mục sai mà vẫn ghi tệp SPX: %v", err)
 	}
 }
 

@@ -82,6 +82,9 @@ import type {
   AttachProductImageData,
   AttachProductImageErrors,
   AttachProductImageResponses,
+  CancelAffiliateChangeRequestData,
+  CancelAffiliateChangeRequestErrors,
+  CancelAffiliateChangeRequestResponses,
   CancelAffiliatePayoutRunData,
   CancelAffiliatePayoutRunErrors,
   CancelAffiliatePayoutRunResponses,
@@ -223,6 +226,9 @@ import type {
   CreateAffiliateAdjustmentData,
   CreateAffiliateAdjustmentErrors,
   CreateAffiliateAdjustmentResponses,
+  CreateAffiliateChangeRequestData,
+  CreateAffiliateChangeRequestErrors,
+  CreateAffiliateChangeRequestResponses,
   CreateAffiliateCommissionRuleData,
   CreateAffiliateCommissionRuleErrors,
   CreateAffiliateCommissionRuleResponses,
@@ -346,6 +352,9 @@ import type {
   CreateWebCampaignData,
   CreateWebCampaignErrors,
   CreateWebCampaignResponses,
+  DecideAffiliateChangeRequestData,
+  DecideAffiliateChangeRequestErrors,
+  DecideAffiliateChangeRequestResponses,
   DecideLaunchRunData,
   DecideLaunchRunErrors,
   DecideLaunchRunResponses,
@@ -439,6 +448,9 @@ import type {
   GetAddressFeeEstimateData,
   GetAddressFeeEstimateErrors,
   GetAddressFeeEstimateResponses,
+  GetAffiliateAttributionBuyerData,
+  GetAffiliateAttributionBuyerErrors,
+  GetAffiliateAttributionBuyerResponses,
   GetAffiliateCommissionData,
   GetAffiliateCommissionErrors,
   GetAffiliateCommissionResponses,
@@ -724,6 +736,12 @@ import type {
   GetWebIntakeData,
   GetWebIntakeErrors,
   GetWebIntakeResponses,
+  GetWebsiteData,
+  GetWebsiteErrors,
+  GetWebsiteResponses,
+  GetWebsiteSettingsData,
+  GetWebsiteSettingsErrors,
+  GetWebsiteSettingsResponses,
   GoLivePageData,
   GoLivePageErrors,
   GoLivePageResponses,
@@ -750,6 +768,9 @@ import type {
   ListAffiliateAttributionsData,
   ListAffiliateAttributionsErrors,
   ListAffiliateAttributionsResponses,
+  ListAffiliateChangeRequestsData,
+  ListAffiliateChangeRequestsErrors,
+  ListAffiliateChangeRequestsResponses,
   ListAffiliateCommissionRulesData,
   ListAffiliateCommissionRulesErrors,
   ListAffiliateCommissionRulesResponses,
@@ -1053,6 +1074,9 @@ import type {
   ListWebCampaignsData,
   ListWebCampaignsErrors,
   ListWebCampaignsResponses,
+  ListWebsitesData,
+  ListWebsitesErrors,
+  ListWebsitesResponses,
   LockStaffData,
   LockStaffErrors,
   LockStaffResponses,
@@ -1206,6 +1230,9 @@ import type {
   RequestAddressFeeEstimateData,
   RequestAddressFeeEstimateErrors,
   RequestAddressFeeEstimateResponses,
+  RequestDraftShippingQuotesData,
+  RequestDraftShippingQuotesErrors,
+  RequestDraftShippingQuotesResponses,
   RequestShipmentReturnData,
   RequestShipmentReturnErrors,
   RequestShipmentReturnResponses,
@@ -1296,6 +1323,9 @@ import type {
   SaveWebCarrierSettingsData,
   SaveWebCarrierSettingsErrors,
   SaveWebCarrierSettingsResponses,
+  SaveWebsiteSettingsData,
+  SaveWebsiteSettingsErrors,
+  SaveWebsiteSettingsResponses,
   ScheduleFlashSaleData,
   ScheduleFlashSaleErrors,
   ScheduleFlashSaleResponses,
@@ -1663,6 +1693,9 @@ import type {
   WebShippingQuoteData,
   WebShippingQuoteErrors,
   WebShippingQuoteResponses,
+  WebSiteData,
+  WebSiteErrors,
+  WebSiteResponses,
   WebSold30dData,
   WebSold30dErrors,
   WebSold30dResponses,
@@ -2074,6 +2107,56 @@ export const setStaffPermissions = <ThrowOnError extends boolean = false>(
 ): RequestResult<SetStaffPermissionsResponses, SetStaffPermissionsErrors, ThrowOnError> =>
   (options.client ?? client).put<SetStaffPermissionsResponses, SetStaffPermissionsErrors, ThrowOnError>({
     url: "/api/v1/identity/staff/{id}/permissions",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Website của shop, website mặc định đứng đầu (WS-1)
+ *
+ * Cần một trong các quyền content.read, website.manage, order.web_intake.manage, fulfillment.carrier_accounts.read, identity.service_keys.manage; không có quyền nào → 403.
+ */
+export const listWebsites = <ThrowOnError extends boolean = false>(
+  options?: Options<ListWebsitesData, ThrowOnError>,
+): RequestResult<ListWebsitesResponses, ListWebsitesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListWebsitesResponses, ListWebsitesErrors, ThrowOnError>({
+    url: "/api/v1/websites",
+    ...options,
+  });
+
+/**
+ * Một website của shop (quyền như listWebsites; website của shop khác → 404)
+ */
+export const getWebsite = <ThrowOnError extends boolean = false>(
+  options: Options<GetWebsiteData, ThrowOnError>,
+): RequestResult<GetWebsiteResponses, GetWebsiteErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetWebsiteResponses, GetWebsiteErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}",
+    ...options,
+  });
+
+/**
+ * Cài đặt của một website (chân trang, trang chính sách); chưa lưu lần nào thì mọi ô trống, version 0
+ */
+export const getWebsiteSettings = <ThrowOnError extends boolean = false>(
+  options: Options<GetWebsiteSettingsData, ThrowOnError>,
+): RequestResult<GetWebsiteSettingsResponses, GetWebsiteSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetWebsiteSettingsResponses, GetWebsiteSettingsErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}/settings",
+    ...options,
+  });
+
+/**
+ * Lưu cả bộ cài đặt của một website; version lệch → 409 version_conflict; ô sai luật → 422 invalid_input kèm websiteField
+ */
+export const saveWebsiteSettings = <ThrowOnError extends boolean = false>(
+  options: Options<SaveWebsiteSettingsData, ThrowOnError>,
+): RequestResult<SaveWebsiteSettingsResponses, SaveWebsiteSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<SaveWebsiteSettingsResponses, SaveWebsiteSettingsErrors, ThrowOnError>({
+    url: "/api/v1/websites/{id}/settings",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -3213,6 +3296,8 @@ export const getOrder = <ThrowOnError extends boolean = false>(
 
 /**
  * Sửa đơn khi version còn khớp: dòng, giảm giá, mã, phí, địa chỉ, ghi chú hãng, người phụ trách, nguồn (Task M2-20); đã gửi hãng → 409 order_locked_by_shipment; đổi giảm tay (dòng, đơn) cần thêm order.discount, đổi giá bán (dòng đang có so với giá đang lưu, dòng mới so với giá niêm yết) cần thêm order.price, thiếu → 403 forbidden
+ *
+ * Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)
  */
 export const updateOrder = <ThrowOnError extends boolean = false>(
   options: Options<UpdateOrderData, ThrowOnError>,
@@ -3240,7 +3325,7 @@ export const listOrderShipments = <ThrowOnError extends boolean = false>(
 /**
  * Tạo vận đơn cho đơn bằng một tài khoản hãng (vận đơn creating, lệnh tạo ở hãng chạy nền)
  *
- * Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524).
+ * Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
  */
 export const createShipment = <ThrowOnError extends boolean = false>(
   options: Options<CreateShipmentData, ThrowOnError>,
@@ -3928,6 +4013,8 @@ export const setOrderPending = <ThrowOnError extends boolean = false>(
 
 /**
  * Hủy đơn (nhả hàng, trả lượt mã theo Q2); đơn đã gửi hãng → Đang yêu cầu hủy, cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden (Task M2-21, PQ-1)
+ *
+ * Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)
  */
 export const cancelOrder = <ThrowOnError extends boolean = false>(
   options: Options<CancelOrderData, ThrowOnError>,
@@ -3961,7 +4048,7 @@ export const reopenOrder = <ThrowOnError extends boolean = false>(
 /**
  * Xóa đơn (không khôi phục): đơn rời mọi danh sách, số đếm, báo cáo, chỉ còn ở Lịch sử sửa xóa
  *
- * Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict.
+ * Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt mã như Hủy đơn) và đơn đã hủy không còn vận đơn. Yêu cầu của khách còn mở trên đơn tự đóng (rejected) với lý do "Đơn đã xóa". Khác → 422 order_not_deletable. Sai version → 409 version_conflict. Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9)
  */
 export const deleteOrder = <ThrowOnError extends boolean = false>(
   options: Options<DeleteOrderData, ThrowOnError>,
@@ -4050,7 +4137,7 @@ export const listOrderDuplicates = <ThrowOnError extends boolean = false>(
 /**
  * Xử lý một cặp nghi trùng: không trùng, hoặc hủy một đơn (lý do duplicate); không tự hủy (Task M2-23)
  *
- * Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden, không đổi gì (PQ-1).
+ * Hủy một đơn gửi version của đơn đó. Đơn đã gửi hãng chỉ sang cancel_requested: cặp giữ mở (không có resolution) cho tới khi hãng xác nhận hủy (cặp rời danh sách) hoặc từ chối (cặp chờ xử lý lại) (Task 432). Hủy đơn đã gửi hãng cần thêm fulfillment.cancel ở kho của đơn, thiếu → 403 forbidden, không đổi gì (PQ-1). Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này làm shop phải hoàn tiền thì chỉ Chủ shop làm được, người khác → 409 affiliate_commission_paid (CTV-9).
  */
 export const resolveOrderDuplicate = <ThrowOnError extends boolean = false>(
   options: Options<ResolveOrderDuplicateData, ThrowOnError>,
@@ -4067,7 +4154,7 @@ export const resolveOrderDuplicate = <ThrowOnError extends boolean = false>(
 /**
  * Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)
  *
- * Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu.
+ * Đổi hàng cần thêm order.create ở kho của đơn gốc (Task 436); lineDiscount khác 0 ở đơn thay thế là giảm tay, cần thêm order.discount (PQ-1). Thiếu → 403 forbidden, không tạo phiếu. Đơn đã chi hoa hồng cho CTV thì chỉ Chủ shop lập được phiếu khách trả, và phiếu đổi mà shop phải trả lại tiền chênh; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
  */
 export const createReturn = <ThrowOnError extends boolean = false>(
   options: Options<CreateReturnData, ThrowOnError>,
@@ -4105,6 +4192,8 @@ export const getReturn = <ThrowOnError extends boolean = false>(
 
 /**
  * Kho nhận hàng trả: tình trạng từng dòng, nhập lại kho cùng lúc (Task M2-22)
+ *
+ * Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
  */
 export const receiveReturn = <ThrowOnError extends boolean = false>(
   options: Options<ReceiveReturnData, ThrowOnError>,
@@ -4752,7 +4841,7 @@ export const reorderWebCarriers = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456)
+ * Trạng thái nhận đơn web của shop: tạm dừng hay không, lý do, ai đổi, lúc nào (Task 456). Cần order.read hoặc order.web_intake.manage; không có quyền nào → 403
  */
 export const getWebIntake = <ThrowOnError extends boolean = false>(
   options?: Options<GetWebIntakeData, ThrowOnError>,
@@ -5232,6 +5321,23 @@ export const requestShippingQuotes = <ThrowOnError extends boolean = false>(
 ): RequestResult<RequestShippingQuotesResponses, RequestShippingQuotesErrors, ThrowOnError> =>
   (options.client ?? client).post<RequestShippingQuotesResponses, RequestShippingQuotesErrors, ThrowOnError>({
     url: "/api/v1/orders/{id}/shipping-quotes",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Báo phí các hãng cho đơn đang nhập, chưa lưu; hỏi hãng ngay trong yêu cầu, không ghi gì (Đơn hàng PR 11)
+ *
+ * Chỉ nhận mã tỉnh, xã, không nhận tên, SĐT, số nhà. Dòng kết quả như listShippingQuotes nhưng không có quoteId (đơn lưu xong phải so phí lại mới gửi được) và không có pending. Hãng lỗi → dòng error kèm errorCode, không bao giờ phí 0.
+ */
+export const requestDraftShippingQuotes = <ThrowOnError extends boolean = false>(
+  options: Options<RequestDraftShippingQuotesData, ThrowOnError>,
+): RequestResult<RequestDraftShippingQuotesResponses, RequestDraftShippingQuotesErrors, ThrowOnError> =>
+  (options.client ?? client).post<RequestDraftShippingQuotesResponses, RequestDraftShippingQuotesErrors, ThrowOnError>({
+    url: "/api/v1/shipping-quotes",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -6260,6 +6366,21 @@ export const webCampaign = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Cài đặt của website mang khóa (chân trang, trang chính sách); có ETag
+ *
+ * WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả lời. Bộ đệm 60 s, làm mới sớm
+ * hơn theo sự kiện platform.website_settings.changed.
+ *
+ */
+export const webSite = <ThrowOnError extends boolean = false>(
+  options?: Options<WebSiteData, ThrowOnError>,
+): RequestResult<WebSiteResponses, WebSiteErrors, ThrowOnError> =>
+  (options?.client ?? client).get<WebSiteResponses, WebSiteErrors, ThrowOnError>({
+    url: "/api/v1/web/site",
+    ...options,
+  });
+
+/**
  * Banner trang chủ đang hiện (bật, trong giờ, nguồn có mẫu, ảnh đã xử lý) theo thứ tự, kèm đường dẫn ảnh; có ETag
  *
  * Task 453 (M5-41). Website tự lấy mẫu, giá cho banner từ API danh mục, chiến dịch (như resolveBanners cũ).
@@ -6860,7 +6981,7 @@ export const listPagePosts = <ThrowOnError extends boolean = false>(
 /**
  * Đổi chế độ gửi của Page (read_only = chỉ xem, enabled = gửi thật); kiểm version, ghi nhật ký (Task 145)
  *
- * Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được.
+ * Từ M7 (Task 267) chuyển sang enabled → 409 use_go_live (bật gửi chỉ qua goLivePage); về read_only vẫn được, mọi quy tắc tự động đang bật của Page tắt theo.
  */
 export const setChannelSendMode = <ThrowOnError extends boolean = false>(
   options: Options<SetChannelSendModeData, ThrowOnError>,
@@ -8725,6 +8846,8 @@ export const revealAffiliatePayoutProfile = <ThrowOnError extends boolean = fals
 
 /**
  * Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do)
+ *
+ * Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng, hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode, debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
  */
 export const verifyAffiliatePayoutProfile = <ThrowOnError extends boolean = false>(
   options: Options<VerifyAffiliatePayoutProfileData, ThrowOnError>,
@@ -8744,6 +8867,8 @@ export const verifyAffiliatePayoutProfile = <ThrowOnError extends boolean = fals
 
 /**
  * Bút toán điều chỉnh (±) vào ngăn được duyệt của CTV, có lý do
+ *
+ * Số dương chỉ Chủ shop ghi ngay được; người khác → 409 approval_required, tạo đề nghị ở createAffiliateChangeRequest. Số âm ghi ngay.
  */
 export const createAffiliateAdjustment = <ThrowOnError extends boolean = false>(
   options: Options<CreateAffiliateAdjustmentData, ThrowOnError>,
@@ -8941,12 +9066,103 @@ export const listAffiliateAttributions = <ThrowOnError extends boolean = false>(
 
 /**
  * Xử lý ghi nhận tạm giữ: cho tính hay không tính (kèm lý do)
+ *
+ * Cho tính cần affiliate.attribution.release; không tính cần affiliate.attribution.manage.
  */
 export const reviewAffiliateAttribution = <ThrowOnError extends boolean = false>(
   options: Options<ReviewAffiliateAttributionData, ThrowOnError>,
 ): RequestResult<ReviewAffiliateAttributionResponses, ReviewAffiliateAttributionErrors, ThrowOnError> =>
   (options.client ?? client).post<ReviewAffiliateAttributionResponses, ReviewAffiliateAttributionErrors, ThrowOnError>({
     url: "/api/v1/affiliate-attributions/{id}/review",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Các đơn của người nhận qua CTV đang được ghi nhận, để người duyệt xem trước khi cho tính
+ *
+ * total, orderCount tính mọi đơn máy đã cộng (không phí giao, trừ hàng đã trả); orders chỉ có đơn người gọi được xem, mới nhất trước, tối đa 50. Không có SĐT, địa chỉ.
+ */
+export const getAffiliateAttributionBuyer = <ThrowOnError extends boolean = false>(
+  options: Options<GetAffiliateAttributionBuyerData, ThrowOnError>,
+): RequestResult<GetAffiliateAttributionBuyerResponses, GetAffiliateAttributionBuyerErrors, ThrowOnError> =>
+  (options.client ?? client).get<
+    GetAffiliateAttributionBuyerResponses,
+    GetAffiliateAttributionBuyerErrors,
+    ThrowOnError
+  >({ url: "/api/v1/affiliate-attributions/buyer/{id}", ...options });
+
+/**
+ * Đề nghị gắn, đổi CTV của đơn và cộng số dư, mới nhất trước
+ *
+ * Trang sau: before là id dòng cuối trang trước. Đề nghị của đơn đã xóa hay ngoài giới hạn xem đơn không hiện.
+ */
+export const listAffiliateChangeRequests = <ThrowOnError extends boolean = false>(
+  options?: Options<ListAffiliateChangeRequestsData, ThrowOnError>,
+): RequestResult<ListAffiliateChangeRequestsResponses, ListAffiliateChangeRequestsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<
+    ListAffiliateChangeRequestsResponses,
+    ListAffiliateChangeRequestsErrors,
+    ThrowOnError
+  >({ url: "/api/v1/affiliate-change-requests", ...options });
+
+/**
+ * Đề nghị gắn, đổi CTV của đơn hay cộng số dư; chưa đổi gì cho tới khi người khác duyệt
+ *
+ * Đề nghị của Chủ shop có hiệu lực ngay, trả status approved. attribution cần affiliate.attribution.manage, adjustment cần affiliate.adjust, amount từ 1 tới 50 triệu. Người mua là CTV → 422 affiliate_buyer, kể cả với Chủ shop; đơn đang có đề nghị mở → 409 request_open; attributionVersion khác ghi nhận hiện tại → 409 version_conflict.
+ */
+export const createAffiliateChangeRequest = <ThrowOnError extends boolean = false>(
+  options: Options<CreateAffiliateChangeRequestData, ThrowOnError>,
+): RequestResult<CreateAffiliateChangeRequestResponses, CreateAffiliateChangeRequestErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    CreateAffiliateChangeRequestResponses,
+    CreateAffiliateChangeRequestErrors,
+    ThrowOnError
+  >({
+    url: "/api/v1/affiliate-change-requests",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Duyệt hay từ chối đề nghị của người khác
+ *
+ * attribution cần affiliate.attribution.release (đơn đã giao, hủy, hoàn thì duyệt cần thêm affiliate.attribution.override); adjustment cần affiliate.payout.approve. Duyệt thì kiểm lại từ đầu rồi ghi trong cùng transaction. Tự quyết đề nghị của mình → 403 self_approval; ghi nhận đã đổi từ lúc đề nghị → 409 version_conflict; CTV không còn hoạt động, đơn đã xóa hay đề nghị đã đóng → 422 invalid_transition.
+ */
+export const decideAffiliateChangeRequest = <ThrowOnError extends boolean = false>(
+  options: Options<DecideAffiliateChangeRequestData, ThrowOnError>,
+): RequestResult<DecideAffiliateChangeRequestResponses, DecideAffiliateChangeRequestErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    DecideAffiliateChangeRequestResponses,
+    DecideAffiliateChangeRequestErrors,
+    ThrowOnError
+  >({
+    url: "/api/v1/affiliate-change-requests/{id}/decide",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Hủy đề nghị đang mở; chỉ người đề nghị hay Chủ shop
+ */
+export const cancelAffiliateChangeRequest = <ThrowOnError extends boolean = false>(
+  options: Options<CancelAffiliateChangeRequestData, ThrowOnError>,
+): RequestResult<CancelAffiliateChangeRequestResponses, CancelAffiliateChangeRequestErrors, ThrowOnError> =>
+  (options.client ?? client).post<
+    CancelAffiliateChangeRequestResponses,
+    CancelAffiliateChangeRequestErrors,
+    ThrowOnError
+  >({
+    url: "/api/v1/affiliate-change-requests/{id}/cancel",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -8968,6 +9184,8 @@ export const getAffiliateOrderAttribution = <ThrowOnError extends boolean = fals
 
 /**
  * Gắn, đổi hay bỏ CTV của đơn web; đơn đã giao, hủy, hoàn cần thêm affiliate.attribution.override
+ *
+ * Gắn, đổi CTV (có affiliateId) chỉ Chủ shop làm ngay được; người khác → 409 approval_required, tạo đề nghị ở createAffiliateChangeRequest. Bỏ CTV thì ai có quyền cũng làm được.
  */
 export const setAffiliateOrderAttribution = <ThrowOnError extends boolean = false>(
   options: Options<SetAffiliateOrderAttributionData, ThrowOnError>,
@@ -9086,7 +9304,7 @@ export const cancelAffiliatePayoutRun = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, bấm Làm mới)
+ * Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới)
  */
 export const approveAffiliatePayoutRun = <ThrowOnError extends boolean = false>(
   options: Options<ApproveAffiliatePayoutRunData, ThrowOnError>,
@@ -9120,7 +9338,7 @@ export const completeAffiliatePayoutTrial = <ThrowOnError extends boolean = fals
   });
 
 /**
- * Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký
+ * Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended
  */
 export const exportAffiliatePayoutRun = <ThrowOnError extends boolean = false>(
   options: Options<ExportAffiliatePayoutRunData, ThrowOnError>,

@@ -8,7 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import { Section } from "../../shared/khung";
-import { IMAGE_ACCEPT, colorChoices, moveTo } from "./imageRules";
+import { IMAGE_ACCEPT, moveTo } from "../../shared/uploadRules";
+import { colorChoices } from "./imageRules";
 import type { FormImage } from "./saveSteps";
 
 export const MAX_IMAGES = 50;

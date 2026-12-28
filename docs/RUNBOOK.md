@@ -567,7 +567,8 @@ go run ./tools/adminunits -in data/admin-units/2026-12-27.csv -out migrations/<s
 # in: 34 tỉnh, 3321 xã
 ```
 
-4. Sau deploy: đồng bộ lại địa giới của từng hãng vận chuyển rồi xem danh sách chưa khớp. Bộ đệm địa giới của web giữ
+4. Sau deploy: sinh lại tệp địa chỉ SPX tự lập nếu đang dùng (`docs/carriers/spx.md`, mục "Địa chỉ và địa giới"), rồi
+   đồng bộ lại địa giới của từng hãng vận chuyển (Cài đặt → Đơn hàng và vận chuyển) và xem danh sách chưa khớp. Bộ đệm địa giới của web giữ
    1 ngày.
 
 5. Địa chỉ cũ: `customer.old_admin_units` (địa giới trước 01/07/2025, không đổi nữa) và `customer.admin_unit_successors`
@@ -1015,11 +1016,13 @@ Dùng khi đặt mật khẩu đầu tiên cho chủ shop và nhân viên, và k
   không đổi gì. Không nhận mật khẩu qua tham số, biến môi trường hay đường ống. Phải có `-it`.
 - Tên đăng nhập gán rồi không đổi được: gõ đúng ngay lần đầu.
 - Mỗi lần chạy: xóa khóa tạm, đóng mọi phiên, xóa mọi máy quen của người đó, ghi nhật ký và gửi cảnh báo gấp `password-server`.
-- **Chưa chạy trên database thật** (27/12/2026): máy làm PQ-8 không có database. Trước khi dùng ở máy chủ: chạy cả hai lệnh trên bản dev, ghi kết quả vào đây.
+- Đã diễn tập trên runner GitHub với dữ liệu giả (28/12/2026, bảng cuối mục dưới): cả hai lệnh chạy được; gõ lại sai tên hoặc không có TTY thì thoát mã 2, không
+  đổi gì. **Chưa chạy trên máy chủ.**
 
 ## Chuyển đăng nhập từ Cloudflare Access sang tên và mật khẩu (PQ-8, ADR-53)
 
-**Trạng thái 27/12/2026: chưa chạy bước nào, kể cả đường lui, ở bất kỳ môi trường nào.** Bắt đầu và mỗi bước đụng máy chủ hay Cloudflare cần chủ shop OK
+**Trạng thái 28/12/2026: đã diễn tập bước 1, 3, 4 và đường lui 2–5 trên runner GitHub với dữ liệu giả; chưa chạy bước nào trên máy chủ.** Chưa thử ở đâu: bước 2, bước 5,
+đường lui 1 (cần Cloudflare thật), đăng nhập bằng trình duyệt và điện thoại, cảnh báo `password-server` tới Telegram. Bắt đầu và mỗi bước đụng máy chủ hay Cloudflare cần chủ shop OK
 riêng. Chạy cả hai chiều trên bản dev trước, ghi ngày và kết quả vào bảng cuối mục. Bước nào không đạt thì dừng: tới hết bước 4, Access vẫn đứng trước nên người ngoài
 chưa chạm tới trang đăng nhập.
 
@@ -1045,10 +1048,24 @@ chưa chạm tới trang đăng nhập.
    ```
 
    Rồi mở website, xem một sản phẩm: đường `/api/v1/web/*` qua `web-api.` vẫn phải chạy từ máy website.
-3. **Đo tải băm.** Đo trên máy chủ thử cùng cấu hình (`mem_limit: 512m`), đang ở `STAFF_AUTH=password`, bằng một tài khoản giả: giữ 4 lần đăng nhập sai cùng lúc
-   liên tục trong 1 phút (đổi tên đăng nhập giả mỗi lần để không dừng ở khóa tạm; giới hạn theo địa chỉ sẽ trả 429, chỉ tính các lần trả 401). Ghi bộ nhớ của
-   `crm-api` (`docker stats`), thời gian của `GET /api/v1/me` trong lúc đó, và p99 của một lần đăng nhập sai. **p99 phải dưới 500 ms**, bộ nhớ không chạm giới hạn.
-   Không đạt thì dừng, không sang bước 4.
+3. **Đo tải băm.** Đo trên máy chủ thử cùng cấu hình (`mem_limit: 512m`), đang ở `STAFF_AUTH=password`. Chạy ngay trên máy đó, gọi thẳng container: mỗi lần một tên
+   đăng nhập giả và một địa chỉ giả, vì từ một địa chỉ chỉ 20 lần trong 10 phút được xét, còn lại là 429 và không băm. `<C>` như mục trên:
+
+   ```bash
+   IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$(<C> ps -q crm-api)" | cut -d' ' -f1)
+   do_tai() { # $1 số lần cùng lúc, $2 tổng số lần; in: số lần 401, p99 và lớn nhất (giây), số trả lời khác 401
+     seq "$2" | xargs -P "$1" -I{} curl -s -o /dev/null -w '%{http_code} %{time_total}\n' "http://$IP:4190/api/v1/auth/login" \
+       -H 'Origin: https://crm.<tên miền>' -H 'Content-Type: application/json' -H "Cf-Connecting-Ip: 2001:db8:{}::1" \
+       -d '{"username":"gia.{}","password":"Sai-hoan-toan-9-lan"}' | sort -k2 -n |
+       awk '$1==401{t[++n]=$2;next}{k++}END{i=int(n*.99);print "401:",n+0,"p99:",t[i<1?1:i],"max:",t[n],"khac:",k+0}'
+   }
+   do_tai 4 480    # khoảng 1 phút
+   do_tai 64 3000  # dồn đủ 4 chỗ băm, để tham khảo
+   ```
+
+   Trong lúc chạy, ở cửa sổ khác: `docker stats` xem bộ nhớ `crm-api`, và mở vài màn xem có chậm không. **Đạt khi** `do_tai 4 480` ra đủ 480 lần 401 và p99 dưới 0,6 giây,
+   bộ nhớ không chạm giới hạn. Không đo được dưới 500 ms: lần sai nào cũng bị giữ tới bội số của 500 ms (`loginFloor`), nên băm kịp thì ra khoảng 0,50 giây, băm không kịp
+   thì nhảy sang khoảng 1 giây. Không đạt thì dừng, không sang bước 4.
 4. **Đổi chế độ, Access vẫn đứng trước.** Đặt `STAFF_AUTH=password`, `up -d --wait crm-api`. Chủ shop qua Access như thường rồi đăng nhập thật bằng tên và mật khẩu, mở vài
    màn, đăng xuất, đăng nhập lại. Một nhân viên làm như vậy trên điện thoại.
 5. **Gỡ Access, chỉ ở `crm.`.** Jaeger và công cụ vận hành vẫn sau Access. Trước khi gỡ: CSP đã bật thật, giới hạn tần suất của Cloudflare cho
@@ -1078,7 +1095,13 @@ Access). Đã tạo người không có email thì **không lùi image quá bả
 
 | Ngày | Môi trường | Chiều | Kết quả |
 |---|---|---|---|
-| — | — | — | chưa chạy |
+| 28/12/2026 | Runner GitHub, dữ liệu giả ([lượt chạy](https://github.com/quyenld37/elimaz-crm/actions/runs/52144109892)) | Đi: bước 1, 4 | Đạt |
+| 28/12/2026 | như trên | Đi: bước 3 | Đạt trên runner 4 CPU, **máy chủ thật vẫn phải đo**. `do_tai 4 480`: 480 lần 401, p99 0,503 giây. `do_tai 64 3000`: p99 0,763 giây, lớn nhất 0,975 giây. Bộ nhớ cao nhất 273/512 MiB. `/me` p99 32 ms khi có 4 lần cùng lúc, 54 ms khi có 64 |
+| 28/12/2026 | như trên | Lui: bước 2–5, rồi bật lại `password` | Đạt. Phiên cũ không sống lại; đối chứng: không chạy SQL thì phiên cũ sống lại |
+| 28/12/2026 | như trên | Lui image | Về bản PQ-7 (`081a93303`): chạy được. Về bản ngay trước (`1be738c78`): danh sách nhân viên lỗi 500 khi có người không email |
+
+Diễn tập khác máy chủ ở chỗ: thẻ Access do `tools/devaccess` phát, gọi thẳng `crm-api` không qua Cloudflare, không có kho sao lưu. Kịch bản ở nhánh
+`ci/dien-tap-dang-nhap-2812` (`.github/dien-tap/`), không gộp vào `main`.
 
 ## Tra log và dấu vết
 

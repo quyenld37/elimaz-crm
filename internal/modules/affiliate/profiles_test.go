@@ -20,7 +20,7 @@ func (e *flowEnv) putHolder(id uuid.UUID, holder string, commitment bool, at tim
 	e.t.Helper()
 	e.app(func(tx pgx.Tx) error {
 		_, err := e.w.PutProfile(e.t.Context(), tx, id, affiliate.ProfileInput{
-			IDNumber: "001090012345", BankBIN: "970436", BankName: "Vietcombank", BankAccount: "0123456789012",
+			IDNumber: e.cccd(id), BankBIN: "970436", BankName: "Vietcombank", BankAccount: "0123456789012",
 			AccountHolder: holder, TaxCommitment: commitment,
 		}, affiliate.Actor{TenantID: e.tenant}, at)
 		return err //nolint:wrapcheck // test

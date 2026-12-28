@@ -3,20 +3,22 @@
 -- platform.
 
 -- name: GetBannerSet :one
--- revision của cả danh sách, không khóa (đường đọc). Chưa có dòng → pgx.ErrNoRows (= rỗng, revision 0).
+-- revision của danh sách một website, không khóa (đường đọc). Chưa có dòng → pgx.ErrNoRows (= rỗng, revision 0).
 SELECT revision, updated_by, updated_at
-FROM content.home_banner_sets;
+FROM content.home_banner_sets
+WHERE website_id = @website_id;
 
 -- name: EnsureBannerSet :exec
--- Chèn dòng revision 0 nếu tenant chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
-INSERT INTO content.home_banner_sets (tenant_id)
-VALUES (@tenant_id)
-ON CONFLICT (tenant_id) DO NOTHING;
+-- Chèn dòng revision 0 nếu website chưa có; RLS (WITH CHECK) từ chối tenant_id khác ngữ cảnh.
+INSERT INTO content.home_banner_sets (tenant_id, website_id)
+VALUES (@tenant_id, @website_id)
+ON CONFLICT (tenant_id, website_id) DO NOTHING;
 
 -- name: LockBannerSet :one
--- Khóa dòng của tenant (ADR-46 nhóm 12d, bảng đầu nhóm) trước khi so revision và thay danh sách.
+-- Khóa dòng của website (ADR-46 nhóm 12d, bảng đầu nhóm) trước khi so revision và thay danh sách.
 SELECT revision
 FROM content.home_banner_sets
+WHERE website_id = @website_id
 FOR UPDATE;
 
 -- name: BumpBannerSet :one
@@ -24,25 +26,26 @@ UPDATE content.home_banner_sets
 SET revision   = revision + 1,
     updated_by = @updated_by::uuid,
     updated_at = @updated_at::timestamptz
-WHERE tenant_id = @tenant_id
+WHERE tenant_id = @tenant_id AND website_id = @website_id
 RETURNING revision, updated_by, updated_at;
 
 -- name: ListBanners :many
 SELECT id, position, enabled, kind, campaign_id, category_id, kicker, title, cta, theme, starts_at, ends_at,
        product_ids, image_desktop, image_mobile, alt, link_kind, link_id
 FROM content.home_banners
+WHERE website_id = @website_id
 ORDER BY position;
 
 -- name: DeleteBanners :exec
 DELETE FROM content.home_banners
-WHERE tenant_id = @tenant_id;
+WHERE tenant_id = @tenant_id AND website_id = @website_id;
 
 -- name: InsertBanner :exec
-INSERT INTO content.home_banners (id, tenant_id, position, enabled, kind, campaign_id, category_id, kicker, title, cta,
-                                  theme, starts_at, ends_at, product_ids, image_desktop, image_mobile, alt, link_kind,
+INSERT INTO content.home_banners (id, tenant_id, website_id, position, enabled, kind, campaign_id, category_id, kicker, title,
+                                  cta, theme, starts_at, ends_at, product_ids, image_desktop, image_mobile, alt, link_kind,
                                   link_id)
-VALUES (@id, @tenant_id, @position, @enabled, @kind, sqlc.narg(campaign_id), sqlc.narg(category_id), @kicker, @title,
-        @cta, @theme, sqlc.narg(starts_at), sqlc.narg(ends_at), @product_ids::uuid[], sqlc.narg(image_desktop),
+VALUES (@id, @tenant_id, @website_id, @position, @enabled, @kind, sqlc.narg(campaign_id), sqlc.narg(category_id),
+        @kicker, @title, @cta, @theme, sqlc.narg(starts_at), sqlc.narg(ends_at), @product_ids::uuid[], sqlc.narg(image_desktop),
         sqlc.narg(image_mobile), @alt, sqlc.narg(link_kind), sqlc.narg(link_id));
 
 -- name: WebCampaigns :many
