@@ -1759,6 +1759,7 @@ func (s *AffiliateDayRow) SetCommission(val Money) {
 type AffiliateDetail struct {
 	Affiliate Affiliate          `json:"affiliate"`
 	Balances  AffiliateBalances  `json:"balances"`
+	Held      AffiliateHeld      `json:"held"`
 	Profile   StaffPayoutProfile `json:"profile"`
 	Links     []WebAffiliateLink `json:"links"`
 }
@@ -1771,6 +1772,11 @@ func (s *AffiliateDetail) GetAffiliate() Affiliate {
 // GetBalances returns the value of Balances.
 func (s *AffiliateDetail) GetBalances() AffiliateBalances {
 	return s.Balances
+}
+
+// GetHeld returns the value of Held.
+func (s *AffiliateDetail) GetHeld() AffiliateHeld {
+	return s.Held
 }
 
 // GetProfile returns the value of Profile.
@@ -1791,6 +1797,11 @@ func (s *AffiliateDetail) SetAffiliate(val Affiliate) {
 // SetBalances sets the value of Balances.
 func (s *AffiliateDetail) SetBalances(val AffiliateBalances) {
 	s.Balances = val
+}
+
+// SetHeld sets the value of Held.
+func (s *AffiliateDetail) SetHeld(val AffiliateHeld) {
+	s.Held = val
 }
 
 // SetProfile sets the value of Profile.
@@ -1886,6 +1897,34 @@ func (s *AffiliateFunnel) SetShopKept(val int32) {
 // SetShopDelivered sets the value of ShopDelivered.
 func (s *AffiliateFunnel) SetShopDelivered(val Money) {
 	s.ShopDelivered = val
+}
+
+// Phần của balances.estimated và balances.pending nằm ở đơn máy đang giữ, chưa ai cho
+// tính.
+// Ref: #/components/schemas/AffiliateHeld
+type AffiliateHeld struct {
+	Estimated Money `json:"estimated"`
+	Pending   Money `json:"pending"`
+}
+
+// GetEstimated returns the value of Estimated.
+func (s *AffiliateHeld) GetEstimated() Money {
+	return s.Estimated
+}
+
+// GetPending returns the value of Pending.
+func (s *AffiliateHeld) GetPending() Money {
+	return s.Pending
+}
+
+// SetEstimated sets the value of Estimated.
+func (s *AffiliateHeld) SetEstimated(val Money) {
+	s.Estimated = val
+}
+
+// SetPending sets the value of Pending.
+func (s *AffiliateHeld) SetPending(val Money) {
+	s.Pending = val
 }
 
 // Ref: #/components/schemas/AffiliateInput
@@ -51284,8 +51323,8 @@ func (s *OrderShippingDraft) SetPartialDelivery(val bool) {
 type OrderSourceFunnel struct {
 	From time.Time `json:"from"`
 	To   time.Time `json:"to"`
-	// Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng
-	// cuối.
+	// Mỗi kênh có đơn hay có phiếu khách trả một dòng, ngay sau là các nguồn của
+	// kênh theo tên, none đứng cuối.
 	Rows  []OrderSourceFunnelRow `json:"rows"`
 	Total OrderSourceFunnelRow   `json:"total"`
 }
@@ -51333,7 +51372,8 @@ func (s *OrderSourceFunnel) SetTotal(val OrderSourceFunnelRow) {
 func (*OrderSourceFunnel) getOrderSourceFunnelRes() {}
 
 // Created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created
-// − lost; delivered: cột Thành công.
+// − lost; delivered: cột Thành công. Các ô chưa trừ hàng khách trả; cột Doanh thu
+// như Nhanh là created, net trừ createdReturns, delivered trừ deliveredReturns.
 // Ref: #/components/schemas/OrderSourceFunnelRow
 type OrderSourceFunnelRow struct {
 	// Facebook, web, manual, unknown; rỗng ở dòng Tổng.
@@ -51345,6 +51385,12 @@ type OrderSourceFunnelRow struct {
 	Lost      OrderStatusCell `json:"lost"`
 	Net       OrderStatusCell `json:"net"`
 	Delivered OrderStatusCell `json:"delivered"`
+	// Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc:
+	// phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over
+	// luôn 0.
+	CreatedReturns Money `json:"createdReturns"`
+	// Phần của createdReturns mà kho đã nhận.
+	DeliveredReturns Money `json:"deliveredReturns"`
 }
 
 // GetChannel returns the value of Channel.
@@ -51382,6 +51428,16 @@ func (s *OrderSourceFunnelRow) GetDelivered() OrderStatusCell {
 	return s.Delivered
 }
 
+// GetCreatedReturns returns the value of CreatedReturns.
+func (s *OrderSourceFunnelRow) GetCreatedReturns() Money {
+	return s.CreatedReturns
+}
+
+// GetDeliveredReturns returns the value of DeliveredReturns.
+func (s *OrderSourceFunnelRow) GetDeliveredReturns() Money {
+	return s.DeliveredReturns
+}
+
 // SetChannel sets the value of Channel.
 func (s *OrderSourceFunnelRow) SetChannel(val string) {
 	s.Channel = val
@@ -51415,6 +51471,16 @@ func (s *OrderSourceFunnelRow) SetNet(val OrderStatusCell) {
 // SetDelivered sets the value of Delivered.
 func (s *OrderSourceFunnelRow) SetDelivered(val OrderStatusCell) {
 	s.Delivered = val
+}
+
+// SetCreatedReturns sets the value of CreatedReturns.
+func (s *OrderSourceFunnelRow) SetCreatedReturns(val Money) {
+	s.CreatedReturns = val
+}
+
+// SetDeliveredReturns sets the value of DeliveredReturns.
+func (s *OrderSourceFunnelRow) SetDeliveredReturns(val Money) {
+	s.DeliveredReturns = val
 }
 
 // Ref: #/components/schemas/OrderStatus
@@ -57826,6 +57892,7 @@ const (
 	RefundObligationSourceCustomerReturn  RefundObligationSource = "customer_return"
 	RefundObligationSourceExchange        RefundObligationSource = "exchange"
 	RefundObligationSourcePartialDelivery RefundObligationSource = "partial_delivery"
+	RefundObligationSourceOrderExcess     RefundObligationSource = "order_excess"
 )
 
 // AllValues returns all RefundObligationSource values.
@@ -57835,6 +57902,7 @@ func (RefundObligationSource) AllValues() []RefundObligationSource {
 		RefundObligationSourceCustomerReturn,
 		RefundObligationSourceExchange,
 		RefundObligationSourcePartialDelivery,
+		RefundObligationSourceOrderExcess,
 	}
 }
 
@@ -57848,6 +57916,8 @@ func (s RefundObligationSource) MarshalText() ([]byte, error) {
 	case RefundObligationSourceExchange:
 		return []byte(s), nil
 	case RefundObligationSourcePartialDelivery:
+		return []byte(s), nil
+	case RefundObligationSourceOrderExcess:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -57868,6 +57938,9 @@ func (s *RefundObligationSource) UnmarshalText(data []byte) error {
 		return nil
 	case RefundObligationSourcePartialDelivery:
 		*s = RefundObligationSourcePartialDelivery
+		return nil
+	case RefundObligationSourceOrderExcess:
+		*s = RefundObligationSourceOrderExcess
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -64157,8 +64230,8 @@ func (s *SalesRevenueReportStatus) UnmarshalText(data []byte) error {
 type SalesRevenueRow struct {
 	// YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng.
 	Key string `json:"key"`
-	// Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn
-	// hủy, đang hoàn, đã hoàn; trừ hàng khách trả.
+	// Đơn đặt: tiền hàng sau giảm giá của đơn tạo trong kỳ, không tính đơn thất
+	// bại, hủy, đang hoàn, đã hoàn; trừ hàng trả theo ngày tạo phiếu.
 	Placed SignedMoney `json:"placed"`
 	// Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả.
 	Delivered SignedMoney `json:"delivered"`

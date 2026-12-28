@@ -180,10 +180,11 @@ func (s *Service) RecordPayment(ctx context.Context, tx pgx.Tx, tenantID uuid.UU
 		return PaymentView{}, fmt.Errorf("%w: đơn %s", ErrPaymentNotAllowed, snap.Status)
 	}
 	q := store.New(tx)
-	total, err := q.OrderPaidTotal(ctx, in.OrderID)
+	sums, err := q.OrderTotals(ctx, in.OrderID)
 	if err != nil {
 		return PaymentView{}, fmt.Errorf("đọc tổng phiếu của đơn: %w", err)
 	}
+	total := sums.Paid
 	if total+in.Amount > snap.GrandTotal {
 		return PaymentView{}, fmt.Errorf("%w: %d + %d > %d", ErrPaymentExceedsTotal, total, in.Amount, snap.GrandTotal)
 	}

@@ -123,6 +123,7 @@ func funnelRowOut(r reporting.FunnelRow) gen.OrderSourceFunnelRow {
 	out := gen.OrderSourceFunnelRow{
 		Channel: r.Channel, Label: r.Label, Created: statusCellOut(r.Created), Lost: statusCellOut(r.Lost),
 		Net: statusCellOut(r.Net), Delivered: statusCellOut(r.Delivered),
+		CreatedReturns: gen.Money(r.CreatedReturns), DeliveredReturns: gen.Money(r.DeliveredReturns),
 	}
 	switch {
 	case r.SourceID != nil:

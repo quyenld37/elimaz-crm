@@ -91,6 +91,27 @@ func (q *Queries) CommissionPayouts(ctx context.Context, commissionID uuid.UUID)
 	return items, nil
 }
 
+const heldAmounts = `-- name: HeldAmounts :one
+SELECT coalesce(sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'estimated'), 0)::bigint AS estimated,
+       coalesce(sum(c.amount - c.reversed_amount) FILTER (WHERE c.status = 'pending'), 0)::bigint   AS pending
+FROM affiliate.commissions AS c
+JOIN affiliate.affiliate_attributions AS a ON a.tenant_id = c.tenant_id AND a.id = c.attribution_id
+WHERE c.affiliate_id = $1 AND a.review_status = 'held'
+`
+
+type HeldAmountsRow struct {
+	Estimated int64
+	Pending   int64
+}
+
+// Phần của số dự kiến và số chờ duyệt (Balances) nằm ở đơn máy đang giữ.
+func (q *Queries) HeldAmounts(ctx context.Context, affiliateID uuid.UUID) (HeldAmountsRow, error) {
+	row := q.db.QueryRow(ctx, heldAmounts, affiliateID)
+	var i HeldAmountsRow
+	err := row.Scan(&i.Estimated, &i.Pending)
+	return i, err
+}
+
 const insertEntry = `-- name: InsertEntry :exec
 INSERT INTO affiliate.affiliate_ledger_entries (tenant_id, transfer_id, affiliate_id, account, amount, created_at)
 VALUES (current_setting('app.tenant_id')::uuid, $1, $2, $3, $4, $5)

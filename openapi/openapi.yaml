@@ -7221,7 +7221,7 @@ paths:
         - name: orderId
           in: query
           required: false
-          description: Chỉ nghĩa vụ của đơn này (thẻ Nghĩa vụ hoàn trên chi tiết đơn, Task 524)
+          description: Chỉ nghĩa vụ của đơn này (thẻ Cần hoàn khách trên chi tiết đơn); đơn thay thế thấy cả khoản của phiếu đổi đã tạo ra nó
           schema:
             type: string
             format: uuid
@@ -24562,7 +24562,7 @@ components:
           format: uuid
         source:
           type: string
-          enum: [order_cancel, customer_return, exchange, partial_delivery]
+          enum: [order_cancel, customer_return, exchange, partial_delivery, order_excess]
         amount:
           $ref: "#/components/schemas/Money"
         paidAmount:
@@ -29043,8 +29043,8 @@ components:
           $ref: "#/components/schemas/OrderStatusMatrixRow"
     OrderSourceFunnelRow:
       type: object
-      required: [channel, label, created, lost, net, delivered]
-      description: 'created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công'
+      required: [channel, label, created, lost, net, delivered, createdReturns, deliveredReturns]
+      description: 'created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công. Các ô chưa trừ hàng khách trả; cột Doanh thu như Nhanh là created, net trừ createdReturns, delivered trừ deliveredReturns'
       properties:
         channel:
           type: string
@@ -29062,6 +29062,14 @@ components:
           $ref: "#/components/schemas/OrderStatusCell"
         delivered:
           $ref: "#/components/schemas/OrderStatusCell"
+        createdReturns:
+          description: 'Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0'
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        deliveredReturns:
+          description: Phần của createdReturns mà kho đã nhận
+          allOf:
+            - $ref: "#/components/schemas/Money"
     OrderSourceFunnel:
       type: object
       required: [from, to, rows, total]
@@ -29074,7 +29082,7 @@ components:
           format: date
         rows:
           type: array
-          description: Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
+          description: Mỗi kênh có đơn hay có phiếu khách trả một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
           items:
             $ref: "#/components/schemas/OrderSourceFunnelRow"
         total:
@@ -29372,7 +29380,7 @@ components:
           type: string
           description: 'YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng'
         placed:
-          description: 'Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn hủy, đang hoàn, đã hoàn; trừ hàng khách trả'
+          description: 'Đơn đặt: tiền hàng sau giảm giá của đơn tạo trong kỳ, không tính đơn thất bại, hủy, đang hoàn, đã hoàn; trừ hàng trả theo ngày tạo phiếu'
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
         delivered:
@@ -30842,14 +30850,25 @@ components:
           type: string
         summary:
           $ref: "#/components/schemas/AffiliateListSummary"
+    AffiliateHeld:
+      type: object
+      description: Phần của balances.estimated và balances.pending nằm ở đơn máy đang giữ, chưa ai cho tính
+      required: [estimated, pending]
+      properties:
+        estimated:
+          $ref: "#/components/schemas/Money"
+        pending:
+          $ref: "#/components/schemas/Money"
     AffiliateDetail:
       type: object
-      required: [affiliate, balances, profile, links]
+      required: [affiliate, balances, held, profile, links]
       properties:
         affiliate:
           $ref: "#/components/schemas/Affiliate"
         balances:
           $ref: "#/components/schemas/AffiliateBalances"
+        held:
+          $ref: "#/components/schemas/AffiliateHeld"
         profile:
           $ref: "#/components/schemas/StaffPayoutProfile"
         links:

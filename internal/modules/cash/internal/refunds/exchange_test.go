@@ -76,12 +76,38 @@ func TestReplacementOwed(t *testing.T) {
 		{"khách bù thêm 50.000 rồi sửa về 250.000", replacementState{status: "confirmed", grand: 250000, credit: 250000, paid: 300000}, 50000},
 		{"đã hủy sau cấn trừ", replacementState{status: "cancelled", grand: 250000, credit: 250000, paid: 250000}, final},
 		{"đang chờ hãng hủy", replacementState{status: "cancel_requested", grand: 250000, credit: 250000, paid: 250000, shipped: true}, final},
+		{"giao hỏng, đã về kho", replacementState{status: "returned", grand: 250000, credit: 250000, paid: 250000, shipped: true}, final},
 		{"gửi không cấn trừ", replacementState{status: "confirmed", grand: 250000, shipped: true}, final},
 		{"giao xong, không cấn trừ", replacementState{status: "delivered", grand: 250000}, final},
 		{"đã mở nghĩa vụ, không cấn trừ", replacementState{status: "confirmed", grand: 250000, settled: true}, final},
 	} {
 		if got := c.s.owed(final); got != c.want {
 			t.Errorf("%s: %d, muốn %d", c.name, got, c.want)
+		}
+	}
+}
+
+// Nghĩa vụ sau khi tính lại: theo số phải hoàn mới, không đòi lại tiền đã trả, giữ quyết định "không hoàn" của người.
+func TestRefundRowAfter(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		row  refundRow
+		due  int64
+		want refundRow
+	}{
+		{"tăng", refundRow{amount: 100, status: "open"}, 150, refundRow{amount: 150, status: "open"}},
+		{"giảm", refundRow{amount: 100, status: "open"}, 40, refundRow{amount: 40, status: "open"}},
+		{"không còn phải hoàn", refundRow{amount: 100, status: "open"}, 0, refundRow{amount: 100, status: "waived", reason: reasonNotDue}},
+		{"máy đóng rồi lại phải hoàn", refundRow{amount: 100, status: "waived", reason: reasonNotDue}, 30, refundRow{amount: 30, status: "open"}},
+		{"đã trả đủ, tăng thêm", refundRow{amount: 100, paid: 100, status: "paid"}, 150, refundRow{amount: 150, paid: 100, status: "open"}},
+		{"đã trả đủ, giảm", refundRow{amount: 100, paid: 100, status: "paid"}, 0, refundRow{amount: 100, paid: 100, status: "paid"}},
+		{"trả dở 60, còn phải hoàn 60", refundRow{amount: 100, paid: 60, status: "open"}, 60, refundRow{amount: 60, paid: 60, status: "paid"}},
+		{"người chọn không hoàn", refundRow{amount: 100, status: "waived", reason: "khách cho"}, 100, refundRow{amount: 100, status: "waived", reason: "khách cho"}},
+		{"không hoàn rồi tăng thêm", refundRow{amount: 100, status: "waived", reason: "khách cho"}, 101, refundRow{amount: 101, status: "open"}},
+	} {
+		if got := c.row.after(c.due); got != c.want {
+			t.Errorf("%s: %+v, muốn %+v", c.name, got, c.want)
 		}
 	}
 }

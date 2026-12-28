@@ -55,11 +55,11 @@ RETURNING *;
 
 -- name: ListAffiliates :many
 -- Mới nhất trước; tìm theo mã hoặc họ tên (không theo SĐT); erased: chỉ hồ sơ đã xóa, không thì chỉ hồ sơ chưa xóa.
--- Điều kiện lọc phải khớp CountAffiliates. Kèm số dư chờ duyệt, được duyệt.
+-- Điều kiện lọc phải khớp CountAffiliates. Kèm số dư chờ duyệt (không gồm đơn máy đang giữ), được duyệt.
 SELECT sqlc.embed(a),
        (p.affiliate_id IS NOT NULL)::bool AS has_profile,
        (p.verified_at IS NOT NULL)::bool  AS profile_verified,
-       b.pending::bigint                  AS pending,
+       (b.pending - h.amount)::bigint     AS pending,
        b.approved::bigint                 AS approved,
        r.orders::int                      AS orders_recent,
        r.delivered::bigint                AS delivered_recent
@@ -71,6 +71,12 @@ CROSS JOIN LATERAL (
     FROM affiliate.affiliate_ledger_entries AS e
     WHERE e.tenant_id = a.tenant_id AND e.affiliate_id = a.id
 ) AS b
+CROSS JOIN LATERAL (
+    SELECT coalesce(sum(c.amount - c.reversed_amount), 0) AS amount
+    FROM affiliate.commissions AS c
+    JOIN affiliate.affiliate_attributions AS t ON t.tenant_id = c.tenant_id AND t.id = c.attribution_id
+    WHERE c.tenant_id = a.tenant_id AND c.affiliate_id = a.id AND c.status = 'pending' AND t.review_status = 'held'
+) AS h
 CROSS JOIN LATERAL (
     -- Đơn được ghi nhận từ @since (không tính bị từ chối) và tiền tính hoa hồng của món đã giao xong trong các đơn đó.
     SELECT count(*) AS orders,
@@ -135,9 +141,30 @@ ON CONFLICT (tenant_id, code) DO NOTHING;
 -- name: RetireCode :exec
 UPDATE affiliate.affiliate_codes SET retired_at = @now WHERE affiliate_id = @affiliate_id AND retired_at IS NULL;
 
+-- name: ByCode :one
+-- CTV giữ mã hiện hành này, kể cả đang tạm dừng (EarnsAt xét theo lúc đặt đơn).
+SELECT a.* FROM affiliate.affiliates AS a WHERE a.code = @code::text;
+
 -- name: ActiveByCode :one
 -- CTV đang hoạt động giữ mã hiện hành này.
 SELECT a.* FROM affiliate.affiliates AS a WHERE a.code = @code::text AND a.status = 'active';
+
+-- name: EarnsAt :one
+-- CTV nhận được đơn khách đặt lúc at: chưa đóng, và lúc đó không bị tạm dừng.
+SELECT EXISTS (
+    SELECT 1 FROM affiliate.affiliates AS a
+    WHERE a.id = @id AND a.status IN ('active', 'suspended')
+      AND NOT EXISTS (SELECT 1 FROM affiliate.affiliate_suspensions AS s
+                      WHERE s.affiliate_id = a.id AND s.started_at <= @at::timestamptz
+                        AND (s.ended_at IS NULL OR s.ended_at > @at::timestamptz)));
+
+-- name: StartSuspension :exec
+INSERT INTO affiliate.affiliate_suspensions (tenant_id, affiliate_id, started_at)
+VALUES (current_setting('app.tenant_id')::uuid, @affiliate_id, @now);
+
+-- name: EndSuspension :exec
+UPDATE affiliate.affiliate_suspensions SET ended_at = @now::timestamptz
+WHERE affiliate_id = @affiliate_id AND ended_at IS NULL;
 
 -- name: InsertTerms :one
 INSERT INTO affiliate.terms_versions (tenant_id, version, title, body, created_by, created_at)

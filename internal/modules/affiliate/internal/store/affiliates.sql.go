@@ -107,6 +107,44 @@ func (q *Queries) AffiliateListSummary(ctx context.Context, arg AffiliateListSum
 	return i, err
 }
 
+const byCode = `-- name: ByCode :one
+SELECT a.id, a.tenant_id, a.code, a.web_account_id, a.customer_id, a.full_name, a.phone, a.email, a.tier, a.status, a.status_reason, a.channels, a.applied_via, a.terms_version_id, a.terms_accepted_at, a.identity_method, a.identity_note, a.identity_verified_at, a.identity_verified_by, a.approved_at, a.approved_by, a.erased_at, a.created_at, a.updated_at, a.version FROM affiliate.affiliates AS a WHERE a.code = $1::text
+`
+
+// CTV giữ mã hiện hành này, kể cả đang tạm dừng (EarnsAt xét theo lúc đặt đơn).
+func (q *Queries) ByCode(ctx context.Context, code string) (AffiliateAffiliate, error) {
+	row := q.db.QueryRow(ctx, byCode, code)
+	var i AffiliateAffiliate
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Code,
+		&i.WebAccountID,
+		&i.CustomerID,
+		&i.FullName,
+		&i.Phone,
+		&i.Email,
+		&i.Tier,
+		&i.Status,
+		&i.StatusReason,
+		&i.Channels,
+		&i.AppliedVia,
+		&i.TermsVersionID,
+		&i.TermsAcceptedAt,
+		&i.IdentityMethod,
+		&i.IdentityNote,
+		&i.IdentityVerifiedAt,
+		&i.IdentityVerifiedBy,
+		&i.ApprovedAt,
+		&i.ApprovedBy,
+		&i.ErasedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
 const countActive = `-- name: CountActive :one
 SELECT count(*)::int FROM affiliate.affiliates WHERE status = 'active'
 `
@@ -177,6 +215,43 @@ func (q *Queries) CurrentTerms(ctx context.Context) (AffiliateTermsVersion, erro
 		&i.PublishedAt,
 	)
 	return i, err
+}
+
+const earnsAt = `-- name: EarnsAt :one
+SELECT EXISTS (
+    SELECT 1 FROM affiliate.affiliates AS a
+    WHERE a.id = $1 AND a.status IN ('active', 'suspended')
+      AND NOT EXISTS (SELECT 1 FROM affiliate.affiliate_suspensions AS s
+                      WHERE s.affiliate_id = a.id AND s.started_at <= $2::timestamptz
+                        AND (s.ended_at IS NULL OR s.ended_at > $2::timestamptz)))
+`
+
+type EarnsAtParams struct {
+	ID uuid.UUID
+	At time.Time
+}
+
+// CTV nhận được đơn khách đặt lúc at: chưa đóng, và lúc đó không bị tạm dừng.
+func (q *Queries) EarnsAt(ctx context.Context, arg EarnsAtParams) (bool, error) {
+	row := q.db.QueryRow(ctx, earnsAt, arg.ID, arg.At)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const endSuspension = `-- name: EndSuspension :exec
+UPDATE affiliate.affiliate_suspensions SET ended_at = $1::timestamptz
+WHERE affiliate_id = $2 AND ended_at IS NULL
+`
+
+type EndSuspensionParams struct {
+	Now         time.Time
+	AffiliateID uuid.UUID
+}
+
+func (q *Queries) EndSuspension(ctx context.Context, arg EndSuspensionParams) error {
+	_, err := q.db.Exec(ctx, endSuspension, arg.Now, arg.AffiliateID)
+	return err
 }
 
 const findCustomerByPhone = `-- name: FindCustomerByPhone :one
@@ -526,7 +601,7 @@ const listAffiliates = `-- name: ListAffiliates :many
 SELECT a.id, a.tenant_id, a.code, a.web_account_id, a.customer_id, a.full_name, a.phone, a.email, a.tier, a.status, a.status_reason, a.channels, a.applied_via, a.terms_version_id, a.terms_accepted_at, a.identity_method, a.identity_note, a.identity_verified_at, a.identity_verified_by, a.approved_at, a.approved_by, a.erased_at, a.created_at, a.updated_at, a.version,
        (p.affiliate_id IS NOT NULL)::bool AS has_profile,
        (p.verified_at IS NOT NULL)::bool  AS profile_verified,
-       b.pending::bigint                  AS pending,
+       (b.pending - h.amount)::bigint     AS pending,
        b.approved::bigint                 AS approved,
        r.orders::int                      AS orders_recent,
        r.delivered::bigint                AS delivered_recent
@@ -538,6 +613,12 @@ CROSS JOIN LATERAL (
     FROM affiliate.affiliate_ledger_entries AS e
     WHERE e.tenant_id = a.tenant_id AND e.affiliate_id = a.id
 ) AS b
+CROSS JOIN LATERAL (
+    SELECT coalesce(sum(c.amount - c.reversed_amount), 0) AS amount
+    FROM affiliate.commissions AS c
+    JOIN affiliate.affiliate_attributions AS t ON t.tenant_id = c.tenant_id AND t.id = c.attribution_id
+    WHERE c.tenant_id = a.tenant_id AND c.affiliate_id = a.id AND c.status = 'pending' AND t.review_status = 'held'
+) AS h
 CROSS JOIN LATERAL (
     -- Đơn được ghi nhận từ @since (không tính bị từ chối) và tiền tính hoa hồng của món đã giao xong trong các đơn đó.
     SELECT count(*) AS orders,
@@ -578,7 +659,7 @@ type ListAffiliatesRow struct {
 }
 
 // Mới nhất trước; tìm theo mã hoặc họ tên (không theo SĐT); erased: chỉ hồ sơ đã xóa, không thì chỉ hồ sơ chưa xóa.
-// Điều kiện lọc phải khớp CountAffiliates. Kèm số dư chờ duyệt, được duyệt.
+// Điều kiện lọc phải khớp CountAffiliates. Kèm số dư chờ duyệt (không gồm đơn máy đang giữ), được duyệt.
 func (q *Queries) ListAffiliates(ctx context.Context, arg ListAffiliatesParams) ([]ListAffiliatesRow, error) {
 	rows, err := q.db.Query(ctx, listAffiliates,
 		arg.Since,
@@ -904,6 +985,21 @@ type RetireCodeParams struct {
 
 func (q *Queries) RetireCode(ctx context.Context, arg RetireCodeParams) error {
 	_, err := q.db.Exec(ctx, retireCode, arg.Now, arg.AffiliateID)
+	return err
+}
+
+const startSuspension = `-- name: StartSuspension :exec
+INSERT INTO affiliate.affiliate_suspensions (tenant_id, affiliate_id, started_at)
+VALUES (current_setting('app.tenant_id')::uuid, $1, $2)
+`
+
+type StartSuspensionParams struct {
+	AffiliateID uuid.UUID
+	Now         time.Time
+}
+
+func (q *Queries) StartSuspension(ctx context.Context, arg StartSuspensionParams) error {
+	_, err := q.db.Exec(ctx, startSuspension, arg.AffiliateID, arg.Now)
 	return err
 }
 

@@ -284,7 +284,7 @@ cho shop tự sửa mẫu làm ở module Cài đặt (`docs/plan/cai-dat.md`), 
 - Lịch trình ghi ai mở lại, lúc nào. Lần hủy cũ vẫn còn trong lịch trình.
 
 ### 7c. Hàng hoàn: khách không nhận, hãng chở về
-Đơn Đang hoàn → Nhận hàng hoàn → mỗi món nhập số còn bán được, hỏng, thiếu → Lưu → Đã hoàn, chỉ hàng còn bán được vào kho. Không phải hoàn tiền vì chưa thu.
+Đơn Đang hoàn → Nhận hàng hoàn → mỗi món nhập số còn bán được, hỏng, thiếu → Lưu → Đã hoàn, chỉ hàng còn bán được vào kho. Khách đã chuyển khoản trước thì máy ghi khoản phải hoàn, xem 7h.
 
 ### 7d. Phiếu trả hàng: khách đã nhận, trả tiền rồi mới trả
 **Danh sách Trả hàng,** cột như Nhanh: người tạo + giờ, ID, khách (tên, SĐT), sản phẩm, giá bán, SL, chiết khấu, phí trả hàng, tổng tiền, ghi chú kèm link đơn gốc. Mỗi sản phẩm một
@@ -309,6 +309,25 @@ phiếu vẫn còn, hiện "Chưa ghi hoàn tiền" và nút ghi lại, không t
 
 **API và cách kiểm:** `cancelOrder`, `requestShipmentReturn`, `createReturn`, `receiveReturn`, `listReturns`, `cancelReturn`, `listRefundObligations`, `payRefundObligation`; dùng lại `returnRules.ts`, `receiveRules.ts`. Thiếu: mở lại đơn đã hủy, phí trả hàng
 (việc 9). Kiểm: hủy trước và sau khi gửi hãng; mở lại khi còn hàng, hết hàng, mã hết lượt; hoàn đủ, hoàn thiếu 1 món; trả 1 trong 2 món; trả hai lần; có phí trả hàng.
+
+### 7h. Cần hoàn khách (chủ shop duyệt 28/12/2026)
+**Luật:** phải hoàn = tiền khách đã trả − tiền đơn còn phải thu − tiền đã hoàn. Máy tính lại khi đơn hủy, sửa giá, hãng giao hỏng và hàng đã về kho, kho nhận món cũ của đơn đổi.
+- Hãng giao hỏng: **hoàn đủ**, không tự trừ phí ship. Muốn giữ lại một phần: ghi Đã trả khách với số thực trả, phần còn lại người có quyền bấm Không hoàn, ghi lý do.
+- Đơn đổi: tiền món cũ chỉ tính khi kho đã nhận món cũ.
+- Đơn đắt lên lại khi chưa trả thì khoản hoàn tự giảm hoặc tự đóng. Đã trả rồi thì tiền thu hộ của đơn tăng đúng phần đã trả.
+- Máy chỉ ghi, không tự chuyển tiền.
+
+**Mở từ đâu:** thẻ Cần hoàn khách trong chi tiết đơn (chỉ hiện khi còn khoản mở); menu Đơn hàng → Cần hoàn khách.
+
+**Hiện gì:** danh sách có ID đơn, ngày ghi, lý do, đã hoàn, số tiền, trạng thái; đầu trang là số khoản và tổng còn phải hoàn; lọc Cần hoàn, Đã hoàn, Không hoàn.
+
+**Bấm từng bước:** chuyển tiền cho khách ở ngoài → Đã trả khách → số tiền (điền sẵn số còn phải hoàn, sửa được) → chọn Tiền mặt hoặc Chuyển khoản → Ghi đã trả. Hoặc Không hoàn → gõ lý do → Không hoàn.
+
+**Khóa gì:** quẹt thẻ. **Khi lỗi:** báo câu lỗi trong hộp, danh sách đọc lại số mới.
+
+**API và cách kiểm:** `listRefundObligations`, `countRefundObligations`, `payRefundObligation` (quyền `cash.refunds.record`), `waiveRefundObligation` (`cash.refunds.waive`); xem cần `cash.cod.read`. Test: `internal/modules/cash/exchange_loss_test.go`, `internal/modules/cash/internal/refunds/exchange_test.go`, `console/src/screens/don/refundRules.test.ts`.
+
+**Giới hạn:** đơn giao một phần chưa có luật hoàn; đơn dính lỗi trước bản này chỉ được tính lại khi đơn có thay đổi mới.
 
 ### 7e. Xóa đơn, như Nhanh (chủ shop 24/12: "CRM mới phải có chứ")
 **Mở từ đâu:** mục Xóa (chữ đỏ) trong menu trạng thái ở danh sách và trong menu Thao tác của chi tiết đơn. Tab **Lịch sử sửa xóa** cạnh danh sách đơn (là mục trong menu phụ Đơn hàng hay một tab trên hàng tab của danh sách: xem mục Rà 24/12 ở cuối tệp).

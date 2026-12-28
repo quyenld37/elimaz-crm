@@ -290,6 +290,11 @@ func (h *handler) GetAffiliate(ctx context.Context, params gen.GetAffiliateParam
 			return err //nolint:wrapcheck // affiliate đã bọc
 		}
 		out.Balances = balancesOut(b)
+		held, err := affiliate.GetHeld(ctx, tx, f.ID)
+		if err != nil {
+			return err //nolint:wrapcheck // affiliate đã bọc
+		}
+		out.Held = gen.AffiliateHeld{Estimated: gen.Money(held.Estimated), Pending: gen.Money(held.Pending)}
 		if out.Profile, err = h.staffProfile(ctx, tx, f, u.TenantID); err != nil {
 			return err
 		}

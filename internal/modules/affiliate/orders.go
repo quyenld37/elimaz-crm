@@ -159,15 +159,20 @@ type candidate struct {
 	ok    bool
 }
 
-// candidates: mã khách tự nhập (CTV đang hoạt động giữ mã) và link (lượt bấm có thật trong CRM, không phải bot, đúng mã,
-// mã còn hiệu lực lúc bấm, trong cửa sổ, CTV còn hoạt động).
+// candidates: mã khách tự nhập (CTV đang giữ mã) và link (lượt bấm có thật trong CRM, không phải bot, đúng mã, mã còn hiệu
+// lực lúc bấm, trong cửa sổ). Cả hai đều đòi CTV không bị tạm dừng lúc khách đặt đơn (at), không phải lúc xử lý sự kiện.
 func (Writer) candidates(ctx context.Context, q *store.Queries, ref referral, at time.Time, window int) (typed, link candidate, err error) {
 	if ref.TypedCode != "" {
-		f, err := q.ActiveByCode(ctx, ref.TypedCode)
+		f, err := q.ByCode(ctx, ref.TypedCode)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return typed, link, fmt.Errorf("tra mã nhập: %w", err)
 		}
-		typed = candidate{f: f, ok: err == nil}
+		if err == nil {
+			if typed.ok, err = earnsAt(ctx, q, f.ID, at); err != nil {
+				return typed, link, err
+			}
+			typed.f = f
+		}
 	}
 	id, perr := uuid.Parse(ref.ClickID)
 	if perr != nil || ref.LinkCode == "" {
@@ -190,14 +195,23 @@ func (Writer) candidates(ctx context.Context, q *store.Queries, ref referral, at
 	if !ok {
 		return typed, link, nil
 	}
+	if ok, err = earnsAt(ctx, q, c.AffiliateID, at); err != nil || !ok {
+		return typed, link, err
+	}
 	f, err := q.GetAffiliate(ctx, c.AffiliateID)
 	if err != nil {
 		return typed, link, fmt.Errorf("đọc CTV của lượt bấm: %w", err)
 	}
-	if f.Status != StatusActive {
-		return typed, link, nil
-	}
 	return typed, candidate{f: f, click: c.ID, ok: true}, nil
+}
+
+// earnsAt báo CTV id có nhận được đơn khách đặt lúc at không.
+func earnsAt(ctx context.Context, q *store.Queries, id uuid.UUID, at time.Time) (bool, error) {
+	ok, err := q.EarnsAt(ctx, store.EarnsAtParams{ID: id, At: at})
+	if err != nil {
+		return false, fmt.Errorf("kiểm CTV lúc đặt đơn: %w", err)
+	}
+	return ok, nil
 }
 
 // insertLocked khóa CTV của p và của fam rồi ghi nhận đơn: hai đơn cùng CTV tới cùng lúc thì đơn sau thấy đơn trước khi xét.

@@ -76,7 +76,7 @@ func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder)
 - Dòng bán: đơn `ship` đã giao xong (giao một phần thì chỉ phần đã giao). Hàng trả: dòng phiếu trả kho đã nhận, theo số thực nhận, giá lúc mua. Đơn trả (`customer_return`) **không** đọc như một đơn, tránh trừ hai lần.
 - Ngày của dòng bán là **lần giao cuối** của đơn, xét toàn bộ lịch sử (chủ shop chốt 25/12): giao tháng 11, bị đảo, giao lại tháng 12 thì chỉ ở tháng 12. Cùng luật với `anchorDelivered` (`orders_dynsql.go`). Test: `TestRevenue_Redelivered`.
 - **Phí trả hàng** (mở 27/12, khi Đơn hàng PR 6 gộp): `returnFee` là phí của phiếu khách trả, tính một lần mỗi phiếu ở ngày kho nhận; kho nhận thiếu món thì tính theo tiền hàng đã về trên tiền hàng trả, như số trả khách (ADR-52). Lợi nhuận = Doanh thu − Giá vốn + Phí trả hàng. Bán chạy không có phí này. Test: `TestRevenue_Worked`, `TestRevenue_ReturnFee`.
-- `Placed` (Đơn đặt): tiền hàng chưa trừ chiết khấu của đơn `ship` tạo trong kỳ, đang ở các trạng thái plan việc 2 kể, trừ hàng trả nhận trong kỳ. Không lấy đơn hủy, đơn đang hoàn, đã hoàn.
+- `Placed` (Đơn đặt), theo số thật của Nhanh (chủ shop 28/12): tiền hàng đã trừ chiết khấu của đơn `ship`, `exchange` tạo trong kỳ, trừ hàng trả theo ngày tạo phiếu (kể cả phiếu chưa nhận). Không lấy đơn thất bại, hủy, đang hoàn, đã hoàn. Test: `TestRevenue_Placed`, `TestRevenue_PlacedReturnDay`.
 - Lợi nhuận khi có dòng thiếu giá vốn: tính trên các dòng có giá, bỏ cả doanh thu của dòng thiếu ra khỏi Lợi nhuận, đếm vào `missingCost`. Không coi giá vốn thiếu là 0đ.
 - Kỳ quá giới hạn xem tại chỗ → chạy nền qua `createSalesReportRun` như các báo cáo khác; kết quả chạy nền cũng lọc theo quyền giá.
 
@@ -126,6 +126,7 @@ func SourceFunnel(ctx context.Context, tx pgx.Tx, s DataScope, p FunnelParams) (
 type FunnelParams struct { Period Period; Basis DateBasis; WarehouseIDs, PageIDs, SourceIDs []uuid.UUID; Channels []string }
 ```
 
+- Hàng khách trả (chủ shop 28/12): `getOrderSourceFunnel` trả thêm `createdReturns`, `deliveredReturns`; màn hình trừ vào cột Doanh thu (`groupRevenue`), các ô đơn giữ nguyên để khớp ma trận trạng thái. Test: `TestSourceFunnel_Returns`.
 - API `getOrderStatusMatrix` (`GET /api/v1/reports/sales/status-matrix`), `getOrderSourceFunnel` (`GET /api/v1/reports/sales/source-funnel`); quyền `report.order_status.read` cho ma trận, `report.source.read` (phần nguồn) và `report.channel.read` (phần kênh) cho Kênh bán và nguồn, phạm vi Page theo `report.sales.read`.
 - Chỉ đơn `ship`, chưa xóa. Tiền = `subtotal − discount_total`. Ngày: `created` theo `created_at`; `handed_over` theo lần đầu gửi hãng của vận đơn hiện hành; `delivered` theo lần giao xong cuối cùng (chủ shop chốt 25/12).
 - Khóa cột trùng `StatusCol` ở `bao-cao-man-hinh.md`. Đơn đang gửi hãng tính ở nhãn trước đó; đơn đang yêu cầu hủy cũng vậy (`LabelBefore`). `transfer`, `return_confirm` luôn 0. Gộp cột rút gọn và tiền cột Tổng do màn làm.

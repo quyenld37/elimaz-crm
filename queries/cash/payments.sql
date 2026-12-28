@@ -15,20 +15,32 @@ VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @order_id, @me
         @received_at::timestamptz, sqlc.narg(refund_obligation_id)::uuid, @actor_id)
 RETURNING *;
 
--- name: PaymentsTotal :one
--- Tổng mọi phiếu của đơn (thu dương, chi hoàn âm); đơn chưa có phiếu → 0.
-SELECT coalesce(sum(amount), 0)::bigint AS total
-FROM cash.payments
-WHERE order_id = @order_id;
-
--- name: OrderPaidTotal :one
--- Tiền khách đã trả cho đơn khi đơn còn thu tiền: như PaymentsTotal nhưng không trừ phiếu chi hoàn của phiếu khách trả
--- (tiền của đơn gốc giữ nguyên khi chi hoàn phiếu trả); chưa có phiếu → 0.
-SELECT coalesce(sum(p.amount), 0)::bigint AS total
+-- name: OrderTotals :one
+-- Ba tổng tiền của đơn; chưa có phiếu → 0:
+--   net: mọi phiếu (thu dương, chi hoàn âm);
+--   paid: tiền khách đã trả khi đơn còn thu tiền, như net nhưng không trừ phiếu chi hoàn của phiếu khách trả, phiếu đổi
+--         (tiền của đơn gốc giữ nguyên khi chi hai loại đó);
+--   cash: như paid nhưng không tính tiền món trả đã cấn trừ (exchange_credit).
+-- Đơn thay thế: phần cấn trừ shop đã trả lại khách (khoản hoàn exchange đã chi, ghi ở đơn gốc) không còn là tiền của đơn,
+-- nên trừ khỏi net và paid.
+WITH credit AS (
+    SELECT coalesce(max(least(ob.paid_amount, greatest(
+               (SELECT coalesce(sum(c.amount), 0)
+                FROM cash.payments AS c
+                WHERE c.order_id = @order_id AND c.method = 'exchange_credit')
+               + ob.paid_amount - v.refund_amount, 0))), 0) AS refunded
+    FROM ord.returns_v AS v
+    JOIN cash.refund_obligations AS ob ON ob.order_id = v.order_id AND ob.return_id = v.id AND ob.source = 'exchange'
+    WHERE v.replacement_order_id = @order_id AND v.kind = 'exchange'
+)
+SELECT (coalesce(sum(p.amount), 0) - (SELECT refunded FROM credit))::bigint AS net,
+       (coalesce(sum(p.amount) FILTER (WHERE coalesce(r.source, '') NOT IN ('customer_return', 'exchange')), 0)
+        - (SELECT refunded FROM credit))::bigint AS paid,
+       coalesce(sum(p.amount) FILTER (WHERE coalesce(r.source, '') NOT IN ('customer_return', 'exchange')
+                                        AND p.method <> 'exchange_credit'), 0)::bigint AS cash
 FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
-WHERE p.order_id = @order_id
-  AND r.source IS DISTINCT FROM 'customer_return';
+WHERE p.order_id = @order_id;
 
 -- name: PaidBeforeCancel :one
 -- Tổng tiền khách đã trả cho đơn tính vào nghĩa vụ hoàn khi hủy: mọi phiếu trừ bù đổi hàng (exchange_credit là tiền

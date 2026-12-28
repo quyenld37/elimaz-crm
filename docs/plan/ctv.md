@@ -49,13 +49,14 @@ Phần A, dữ liệu giả:
 - [x] 5. Kỳ chi
 - [x] 6. Cài đặt CTV: chương trình, quy tắc, thuế, điều khoản, đối soát sổ
 - [ ] 7. Báo cáo CTV (khóa, để sau: phần phụ, chủ shop 23/12)
-- [ ] 8. Tự kiểm trọn luồng ở 1512 và 375 (xong 27/12) → chờ chủ shop chốt giao diện
+- [x] 8. Tự kiểm trọn luồng ở 1512 và 375 (xong 27/12) → chủ shop chốt giao diện 28/12
 
 Phần B:
 
 - [x] 9. Nối API thật, chạy một kỳ thử
 - [x] 10. Test máy chủ cho 6 đường tiền hoa hồng chưa có test (không phải màn hình; làm trước khi chạy kỳ thử)
 - [x] 11. Chống gian lận: 5 luật (làm trước việc 9)
+- [x] 12. Đơn lúc tạm dừng, số Đang giữ, bỏ CTV khỏi đơn (chủ shop duyệt 28/12)
 
 **Khóa, để sau:** Báo cáo CTV (việc 7); chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
 
@@ -131,7 +132,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 
 **Mở từ đâu:** bấm một dòng ở danh sách, hoặc bấm mã CTV ở bất cứ màn nào. Popup lớn; điện thoại là ngăn kéo.
 
-**Hiện gì:** đầu popup: họ tên, mã (nút sao chép), nhãn trạng thái, **một nút đặc cho việc kế tiếp**, menu Thao tác. Dòng tiền ngay dưới: Dự kiến, Chờ duyệt, **Được duyệt** (số to nhất), Đã trả, Thuế đã khấu trừ. Các tab:
+**Hiện gì:** đầu popup: họ tên, mã (nút sao chép), nhãn trạng thái, **một nút đặc cho việc kế tiếp**, menu Thao tác. Dòng tiền ngay dưới: Dự kiến, Đang giữ, Chờ duyệt, **Được duyệt** (số to nhất), Đã trả, Thuế đã khấu trừ. Các tab:
 
 | Tab | Nội dung |
 |---|---|
@@ -367,6 +368,22 @@ Việc máy chủ, không có màn. Lấy từ đợt rà code 23/12. Làm trư�
 **Được:** mọi khoản cộng cho CTV đều qua luật hoặc người thứ hai. **Mất:** có đơn thật bị giữ, phải có người xem mỗi tuần. **Tốn:** 3 pull request máy chủ, sửa 5 màn. **Cách khác:** giữ như cũ, soát tay trước kỳ chi; không chọn vì dễ sót.
 
 **Chỉnh mốc:** chạy chế độ Thử một kỳ chi, đếm số đơn bị giữ và số giữ nhầm, rồi chủ shop quyết. Mốc mới chỉ áp cho hoa hồng chưa duyệt.
+
+## Việc 12. Đơn lúc tạm dừng, số Đang giữ, bỏ CTV khỏi đơn (chủ shop duyệt 28/12/2026)
+
+**a. Đơn đặt lúc CTV bị tạm dừng:** xét theo lúc khách đặt, không theo lúc shop xác nhận.
+- Đặt trong lúc tạm dừng → 0đ, kể cả khi CTV hoạt động lại rồi shop mới xác nhận.
+- Đặt trước lúc tạm dừng → vẫn tính, dù máy xử lý đơn sau đó.
+- Dừng nhầm: kích hoạt lại CTV → menu Thao tác, Gắn vào đơn → người thứ hai duyệt.
+
+**b. Số Đang giữ:** hồ sơ CTV tách hoa hồng của đơn máy giữ thành ô riêng, bớt khỏi Dự kiến và Chờ duyệt. Cột Chờ duyệt ở Danh sách CTV cũng không gồm phần đang giữ. Chỉ đổi cách hiện, tiền trả không đổi.
+
+**c. Bỏ CTV khỏi đơn:**
+- **Mở từ đâu:** Sổ hoa hồng → Vì sao ra số này → Bỏ CTV khỏi đơn. Cần quyền `affiliate.attribution.manage`.
+- **Bấm từng bước:** ghi lý do 10 đến 500 chữ → Bỏ CTV → hoa hồng cả đơn về 0đ, có hiệu lực ngay, lưu ai bấm và lúc nào. Khoản đã duyệt hoặc đã trả thì trừ vào số dư.
+- **Khi lỗi:** đơn đã giao mà thiếu quyền → "Nhờ Chủ shop bỏ". Người khác vừa sửa → tải bản mới, giữ chữ đang gõ.
+
+**API và cách kiểm:** `getAffiliate` (`held`), `setAffiliateOrderAttribution`; bảng `affiliate.affiliate_suspensions` (migration 0865). Test: `internal/modules/affiliate/suspend_test.go`, `console/src/screens/ctv/DropAttribution.test.tsx`.
 
 ## Việc chủ shop phải tự bấm trước khi mở chương trình
 

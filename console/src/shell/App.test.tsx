@@ -2,9 +2,10 @@
 // Task 606: router của App (createBrowserRouter) phải dispose() khi unmount: mount/unmount nhiều lần không để lại
 // listener popstate, kể cả dưới StrictMode (effect chạy, dọn, chạy lại) và điều hướng vẫn chạy sau mount.
 import { QueryClient } from "@tanstack/react-query";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getMe } from "../api";
 import type { Screen } from "../app/nav";
 import { App } from "./App";
 
@@ -69,5 +70,17 @@ describe("App router dispose (Task 606)", () => {
     expect(added.length).toBeGreaterThan(0);
     expect(removed.length).toBe(added.length);
     for (const l of added) expect(removed).toContain(l);
+  });
+});
+
+describe("góc tài khoản", () => {
+  it("nhân viên không có quyền quản lý nhân viên, không có email: vẫn hiện tên và nhóm của mình", async () => {
+    vi.mocked(getMe).mockResolvedValue({
+      data: { userId: "u1", email: "", displayName: "Lan Kho", roleName: "Nhân viên kho", grants: [] },
+      response: new Response(),
+    } as never);
+    mountApp(false);
+    expect(await screen.findByText("Lan Kho")).toBeTruthy();
+    expect(screen.getByText("Nhân viên kho")).toBeTruthy();
   });
 });

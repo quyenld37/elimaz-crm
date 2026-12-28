@@ -1,5 +1,6 @@
 // Cột của báo cáo Đơn hàng → Theo kênh bán và nguồn: bốn nhóm, tên và thứ tự như Nhanh (plan docs/plan/bao-cao.md
 // việc 3). Cột shop đang tắt trên Nhanh và cột VAT chỉ có trong nút Cột, có ổ khóa.
+import type { OrderSourceFunnelRow } from "../../../api";
 import type { ColumnSpec, LaterColumn } from "../../../shared/khung";
 import { KEPT_COLS, LOST_COLS, STATUS_COLS, type StatusCol } from "../../../shared/orderReport";
 
@@ -10,6 +11,12 @@ export const SOURCE_GROUPS: readonly { key: GroupKey; text: string; cols: readon
   { key: "net", text: "Đơn tạo − Hoàn hủy", cols: KEPT_COLS },
   { key: "delivered", text: "Đơn thành công", cols: ["delivered"] },
 ];
+
+/** Cột Doanh thu của một nhóm: như Nhanh, đã trừ hàng khách trả; Đơn hoàn hủy giữ nguyên. */
+export function groupRevenue(row: OrderSourceFunnelRow, group: GroupKey): number {
+  if (group === "lost") return row.lost.amount;
+  return row[group].amount - (group === "delivered" ? row.deliveredReturns : row.createdReturns);
+}
 
 export type Part = "orders" | "orderShare" | "amount" | "amountShare";
 

@@ -8,13 +8,13 @@ Tiến độ Sản phẩm, Kho hàng, Khách hàng: `tien-do-3-module.md`. Luậ
 | Module | Màn hình đã pass | Chủ shop chốt giao diện | Máy chủ đã pass | Nối API |
 |---|---|---|---|---|
 | Đơn hàng | 6/6 | ✅ Chốt: Phần A 23/12, còn lại 27/12 | 12/13 | 2/2 |
-| Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, chưa chạy với máy chủ thật |
-| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; nghiệm thu trên máy chủ dev 28/12 (`401e338f6`), đạt; so tháng 11 với Nhanh 28/12, còn hai cột chờ chủ shop quyết |
+| Tổng quan | 4/4 | ✅ Chốt 25/12 | 4/4 | ✅ Đã nối 26/12, nghiệm thu trên máy chủ dev 28/12 |
+| Báo cáo | 6/6 | ✅ Chủ shop chốt 26/12 | 5/5 | ✅ Đã nối 26/12; nghiệm thu trên máy chủ dev 28/12 (`401e338f6`), đạt; so tháng 11 với Nhanh 28/12, hai cột còn khác đã sửa theo Nhanh 28/12 (PR #245), đạt trên máy chủ dev |
 | Phân quyền | 7/7 | ✅ Chốt 26/12 | 8/8 | ✅ Đã nối 28/12, chưa chạy với máy chủ thật; đăng nhập mới chưa bật |
 | Cài đặt | 6/6 | ✅ Chốt 25/12 | 3/3 | ✅ Đã nối 25/12, chưa chạy với máy chủ thật |
 | Khuyến mãi | 4/4 | ✅ Chốt 27/12 | 3/3 | ✅ Đã nối 25/12, nghiệm thu máy chủ thật 28/12 |
 | Hộp chat | 8/8 | ✅ Đã pass, chủ shop chốt 27/12 | 5/5 (HC-1 đến HC-5) | ✅ Đã nối, nghiệm thu máy chủ dev 28/12 ở chế độ chỉ xem; chưa bật gửi thật |
-| CTV | 8/8 | ⬜ Chưa | 10/10 | ✅ Đã nối 28/12; nghiệm thu với máy chủ và database thật trên CI, dữ liệu giả, 100/100 bước. Chưa bật chương trình |
+| CTV | 8/8 | ✅ Chốt 28/12 | 10/10 | ✅ Đã nối 28/12; nghiệm thu với máy chủ và database thật trên CI, dữ liệu giả, 132/132 bước. Chưa bật chương trình |
 | Website | 0/8 | ⬜ Chưa | 0/4 | ⬜ Chưa |
 | **Cả chín** | **49/57** | | **50/55** | |
 
@@ -62,7 +62,7 @@ Plan: `tong-quan-man-hinh.md`, `tong-quan-may-chu.md`. Khối Bán chạy dùng 
 | TQ-1 | Số theo kênh, theo ngày | Opus | ✅ Đã pass | 25/12 | Pull request 41: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-2 | Đếm và lọc đơn theo nhóm trạng thái | Sonnet | ✅ Đã pass | 25/12 | Pull request 43: reviewer ĐẠT, CI xanh; đã gộp |
 | TQ-3 | Tổng tồn, giá trị tồn | Opus | ✅ Đã pass | 25/12 | Pull request 45: reviewer ĐẠT, CI xanh; đã gộp |
-| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Đối số với đơn thật làm khi CRM deploy |
+| Màn 5 | Nối API thật | Sonnet | ✅ Xong | 26/12 | Pull request 64, 130 đã gộp: đủ 6 khối đọc API thật, tự bấm Bán chạy ở 1512, 768, 375 bằng dữ liệu giả. Máy chủ dev 28/12: Doanh thu, số đơn, Lợi nhuận, 4 nhóm trạng thái, Bán chạy, Tồn kho khớp số cộng tay từ danh sách đơn và báo cáo; mọi lựa chọn kỳ, bấm số, bấm ngày, bấm mã đạt; 375 không tràn. Sửa một lỗi: Đơn mới hiện đơn khách trả như đơn bán. Dữ liệu chủ yếu là đơn thử. Chưa kiểm: điện thoại thật, Safari trên máy thật |
 | TQ-4 | Lợi nhuận theo kênh | Opus | ✅ Xong | 25/12 | Pull request 69 đã gộp, reviewer ĐẠT, CI xanh (`TestOverview_Cost`, `TestReportsAPI_OverviewProfit`) |
 
 ## Báo cáo
@@ -96,7 +96,7 @@ Nghiệm thu trên máy chủ dev 27/12 (bản `df93b03e0`, chủ shop giao tự
   - Hai kho: kho 1 cộng kho 2 bằng tất cả ở cả 6 màn; 144 phép so với SQL, lệch 0. Nhân viên chỉ được kho 1 hỏi tồn kho 2 bị 403; bốn báo cáo đơn giới hạn theo Page, không theo kho.
   - Điện thoại: 6 màn trên WebKit giả lập iPhone 15 và iPhone SE, không tràn ngang, không lỗi. Chưa thử máy thật.
   - Tháng 11 so với Nhanh, khớp từng đồng: Trạng thái (Tổng của tháng), Doanh thu 30/30 ngày (Đơn thành công, Chiết khấu, Doanh thu), Bán chạy 139/139 mã (số lượng, Tổng bán, Doanh thu). Chưa so Giá vốn, Lợi nhuận.
-  - Khác Nhanh, chờ chủ shop quyết: cột Doanh thu ở Kênh bán (Nhanh trừ phiếu khách trả) và cột Đơn đặt ở Doanh thu (đang ẩn). Cách Nhanh tính: `../../luong-nhanh/tong-quan-bao-cao.md`.
+  - Khác Nhanh, chủ shop chọn sửa theo Nhanh (28/12, PR #245, ✅ đạt trên máy chủ dev bản `7307331d`: API và màn hình khớp số tính riêng bằng SQL, cả hai kênh và từng ngày của tháng 12): cột Doanh thu ở Kênh bán (Nhanh trừ phiếu khách trả) và cột Đơn đặt ở Doanh thu (đang ẩn). Cách Nhanh tính: `../../luong-nhanh/tong-quan-bao-cao.md`.
 
 ## Khuyến mãi
 
@@ -208,6 +208,7 @@ Plan: `ctv-man-hinh.md`, `ctv-may-chu.md`, `ctv-chong-gian-lan.md`. Các dòng x
 | CTV-10 | Không duyệt chi cho CTV tạm dừng, đã đóng; ô tiền Excel là số (nghiệm thu tìm ra) | Opus | ✅ Đã pass | 28/12 | Pull request 235 đã gộp: reviewer ĐẠT, CI xanh |
 | Màn 10 | Sửa màn theo 5 luật (làm trước Màn 9) | Opus | ✅ Đã pass | 28/12 | Pull request 234 đã gộp: vitest 1709 test đạt, jscpd 0; điều phối xem ảnh 1512, 375 |
 | Màn 9 | Nối API thật, chạy kỳ thử | Opus | ✅ Đã pass | 28/12 | Pull request 234 đã gộp; nghiệm thu 100/100 bước, ba kỳ chi khớp sổ: https://github.com/quyenld37/elimaz-crm/actions/runs/52169286572. Trang CTV trên website mới kiểm API |
+| CTV-11 | Đơn lúc tạm dừng, số Đang giữ, bỏ CTV khỏi đơn (plan việc 12, chủ shop duyệt 28/12) | Opus | ✅ Đã pass | 28/12 | Pull request mang dòng này; vitest 138 test CTV đạt; test database chạy ở CI của pull request |
 | Việc 7 | Báo cáo CTV |  | 🔒 Khóa |  | |
 
 ## Website

@@ -134,21 +134,47 @@ func (q *Queries) OrderForPayment(ctx context.Context, id uuid.UUID) (OrderForPa
 	return i, err
 }
 
-const orderPaidTotal = `-- name: OrderPaidTotal :one
-SELECT coalesce(sum(p.amount), 0)::bigint AS total
+const orderTotals = `-- name: OrderTotals :one
+WITH credit AS (
+    SELECT coalesce(max(least(ob.paid_amount, greatest(
+               (SELECT coalesce(sum(c.amount), 0)
+                FROM cash.payments AS c
+                WHERE c.order_id = $1 AND c.method = 'exchange_credit')
+               + ob.paid_amount - v.refund_amount, 0))), 0) AS refunded
+    FROM ord.returns_v AS v
+    JOIN cash.refund_obligations AS ob ON ob.order_id = v.order_id AND ob.return_id = v.id AND ob.source = 'exchange'
+    WHERE v.replacement_order_id = $1 AND v.kind = 'exchange'
+)
+SELECT (coalesce(sum(p.amount), 0) - (SELECT refunded FROM credit))::bigint AS net,
+       (coalesce(sum(p.amount) FILTER (WHERE coalesce(r.source, '') NOT IN ('customer_return', 'exchange')), 0)
+        - (SELECT refunded FROM credit))::bigint AS paid,
+       coalesce(sum(p.amount) FILTER (WHERE coalesce(r.source, '') NOT IN ('customer_return', 'exchange')
+                                        AND p.method <> 'exchange_credit'), 0)::bigint AS cash
 FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
 WHERE p.order_id = $1
-  AND r.source IS DISTINCT FROM 'customer_return'
 `
 
-// Tiền khách đã trả cho đơn khi đơn còn thu tiền: như PaymentsTotal nhưng không trừ phiếu chi hoàn của phiếu khách trả
-// (tiền của đơn gốc giữ nguyên khi chi hoàn phiếu trả); chưa có phiếu → 0.
-func (q *Queries) OrderPaidTotal(ctx context.Context, orderID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, orderPaidTotal, orderID)
-	var total int64
-	err := row.Scan(&total)
-	return total, err
+type OrderTotalsRow struct {
+	Net  int64
+	Paid int64
+	Cash int64
+}
+
+// Ba tổng tiền của đơn; chưa có phiếu → 0:
+//
+//	net: mọi phiếu (thu dương, chi hoàn âm);
+//	paid: tiền khách đã trả khi đơn còn thu tiền, như net nhưng không trừ phiếu chi hoàn của phiếu khách trả, phiếu đổi
+//	      (tiền của đơn gốc giữ nguyên khi chi hai loại đó);
+//	cash: như paid nhưng không tính tiền món trả đã cấn trừ (exchange_credit).
+//
+// Đơn thay thế: phần cấn trừ shop đã trả lại khách (khoản hoàn exchange đã chi, ghi ở đơn gốc) không còn là tiền của đơn,
+// nên trừ khỏi net và paid.
+func (q *Queries) OrderTotals(ctx context.Context, orderID uuid.UUID) (OrderTotalsRow, error) {
+	row := q.db.QueryRow(ctx, orderTotals, orderID)
+	var i OrderTotalsRow
+	err := row.Scan(&i.Net, &i.Paid, &i.Cash)
+	return i, err
 }
 
 const paidBeforeCancel = `-- name: PaidBeforeCancel :one
@@ -162,20 +188,6 @@ WHERE order_id = $1
 // của đơn gốc chuyển sang, không phải tiền khách trả cho đơn này); chưa có phiếu → 0.
 func (q *Queries) PaidBeforeCancel(ctx context.Context, orderID uuid.UUID) (int64, error) {
 	row := q.db.QueryRow(ctx, paidBeforeCancel, orderID)
-	var total int64
-	err := row.Scan(&total)
-	return total, err
-}
-
-const paymentsTotal = `-- name: PaymentsTotal :one
-SELECT coalesce(sum(amount), 0)::bigint AS total
-FROM cash.payments
-WHERE order_id = $1
-`
-
-// Tổng mọi phiếu của đơn (thu dương, chi hoàn âm); đơn chưa có phiếu → 0.
-func (q *Queries) PaymentsTotal(ctx context.Context, orderID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, paymentsTotal, orderID)
 	var total int64
 	err := row.Scan(&total)
 	return total, err

@@ -24,7 +24,7 @@ export function openCtv<F extends WriteQueue>(
   const fake = stubApi(
     queue,
     (_, p, q) => (p === "/api/v1/me" ? meReply(grants, me) : ask("GET", `${p}?${q.toString()}`, {})),
-    (f, p, body) => ask("POST", p, body, f.writes.at(-1)?.key ?? undefined),
+    (f, p, body) => ask(f.writes.at(-1)?.method ?? "POST", p, body, f.writes.at(-1)?.key ?? undefined),
   );
   return { fake, view: renderScreens(screens, path) };
 }

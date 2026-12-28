@@ -30,13 +30,34 @@ WHERE order_id = @order_id
   AND source = 'order_cancel'
   AND reopened_at IS NULL;
 
--- name: OpenReturnRefunds :one
--- Phần chưa chi của các nghĩa vụ customer_return còn mở của đơn (đơn đã khóa): lúc hủy đơn, số này không hoàn lần hai.
+-- name: OpenOtherRefunds :one
+-- Phần chưa chi của các nghĩa vụ customer_return, order_excess còn mở của đơn (đơn đã khóa), trừ nguồn skip_source: số này đã
+-- có khoản hoàn riêng nên không hoàn lần hai.
 SELECT coalesce(sum(amount - paid_amount), 0)::bigint AS total
 FROM cash.refund_obligations
 WHERE order_id = @order_id
-  AND source = 'customer_return'
+  AND source IN ('customer_return', 'order_excess')
+  AND source <> @skip_source::text
   AND status = 'open';
+
+-- name: LockRefundOf :one
+-- Khóa nghĩa vụ của (đơn, nguồn, phiếu trả) sau khi đã khóa đơn; mỗi bộ ba một dòng (refund_obligations_source_key).
+SELECT id, amount, paid_amount, status, waive_reason
+FROM cash.refund_obligations
+WHERE order_id = @order_id
+  AND source = @source
+  AND return_id IS NOT DISTINCT FROM sqlc.narg(return_id)::uuid
+FOR UPDATE;
+
+-- name: SetRefundAmount :exec
+-- Đặt lại số phải hoàn, trạng thái của nghĩa vụ (đã khóa) theo số tính lại; reason chỉ có khi status là waived.
+UPDATE cash.refund_obligations
+SET amount       = @amount,
+    status       = @status,
+    waive_reason = sqlc.narg(reason)::text,
+    updated_at   = @now::timestamptz,
+    version      = version + 1
+WHERE id = @id;
 
 -- name: ReturnRefundDue :one
 -- Phần tiền hoàn refund của phiếu khách trả return_id chưa được nghĩa vụ nào của đơn tính (đơn đã khóa): tổng tiền hoàn
@@ -55,8 +76,8 @@ SELECT least(@refund::bigint, greatest(
                      OR (o.source = 'customer_return' AND o.return_id <> @return_id::uuid))), 0))::bigint AS due;
 
 -- name: RefundObligationOrder :one
--- Đơn và nguồn của nghĩa vụ (không khóa: bên gọi khóa đơn trước rồi mới khóa nghĩa vụ).
-SELECT order_id, source
+-- Đơn, nguồn, phiếu trả của nghĩa vụ (không khóa: bên gọi khóa đơn trước rồi mới khóa nghĩa vụ).
+SELECT order_id, source, return_id
 FROM cash.refund_obligations
 WHERE id = @id;
 
@@ -99,7 +120,7 @@ WHERE r.id = @id;
 
 -- name: ListRefundObligations :many
 -- Nghĩa vụ mới nhất trước (mã uuidv7 giảm dần), lọc theo trạng thái (NULL: mọi trạng thái) và đơn (NULL: mọi đơn;
--- dùng chỉ mục refund_obligations_source_key); trang sau bắt đầu sau mã before. Chỉ nghĩa vụ của đơn của người bán
+-- đơn thay thế thấy cả khoản exchange của phiếu đổi đã tạo ra nó, dù khoản đó ghi ở đơn gốc); trang sau bắt đầu sau mã before. Chỉ nghĩa vụ của đơn của người bán
 -- @seller_id (ADR-29; câu con theo khóa chính của đơn), trong giới hạn xem đơn của người gọi (ord.order_visible, PQ-5).
 SELECT r.*, coalesce(o.code, '')::text AS order_code
 FROM cash.refund_obligations r
@@ -107,7 +128,11 @@ LEFT JOIN ord.orders_v o ON o.id = r.order_id
 WHERE (SELECT so.seller_id FROM ord.orders_v so WHERE so.id = r.order_id) = @seller_id
   AND ord.order_visible(r.order_id)
   AND (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
-  AND (sqlc.narg(order_id)::uuid IS NULL OR r.order_id = sqlc.narg(order_id)::uuid)
+  AND (sqlc.narg(order_id)::uuid IS NULL OR r.order_id = sqlc.narg(order_id)::uuid
+       OR (r.source = 'exchange' AND EXISTS (SELECT 1
+                                             FROM ord.returns_v v
+                                             WHERE v.id = r.return_id
+                                               AND v.replacement_order_id = sqlc.narg(order_id)::uuid)))
   AND (sqlc.narg(before)::uuid IS NULL OR r.id < sqlc.narg(before)::uuid)
 ORDER BY r.id DESC
 LIMIT @lim;

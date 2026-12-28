@@ -48,7 +48,7 @@ Giá trị cho phép của mỗi ô: `chưa` · `đang (nhánh)` · `xong (PR #n
 | 3 | Kho hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 4 | Khách hàng | xong 24/12 | xong (PR #15) | chưa | chưa | chưa | chưa | chưa |
 | 5 | Tổng quan | xong 24/12 | xong 25/12 (`ky-thuat/tong-quan-*.md`) | xong 25/12: 4/4 | chốt 25/12 | xong 26/12: TQ-1 đến TQ-4 (PR #41, #43, #45, #69), màn nối API (PR #64), Bán chạy (PR #130) | chưa | chưa |
-| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chốt 26/12 | đang: BC-1, BC-2, BC-4, BC-5 xong (PR #71, #107, #60, #63); Phí trả hàng mở 27/12; BC-3 xong (PR #130) | nối API xong 26/12; nghiệm thu trên máy chủ dev 28/12, đạt; so tháng 11 với Nhanh 28/12, còn hai cột chờ chủ shop quyết | xong 26/12 (PR #152) |
+| 6 | Báo cáo | xong 24/12 | xong 25/12 (`ky-thuat/bao-cao-*.md`) | xong 25/12: 6/6 | chốt 26/12 | đang: BC-1, BC-2, BC-4, BC-5 xong (PR #71, #107, #60, #63); Phí trả hàng mở 27/12; BC-3 xong (PR #130) | nối API xong 26/12; nghiệm thu trên máy chủ dev 28/12, đạt; so tháng 11 với Nhanh 28/12, hai cột còn khác đã sửa theo Nhanh 28/12 (PR #245), đạt trên máy chủ dev | xong 26/12 (PR #152) |
 | 7 | Khuyến mãi | xong 24/12 | xong 25/12 (`ky-thuat/khuyen-mai-*.md`) | xong 25/12: 4/4 (PR #68) | chốt 27/12 | xong 25/12: KM-1 đến KM-3 (PR #72, #85, #120) | xong 27/12: nối API, nghiệm thu với máy chủ thật đạt 31 bước (28/12) | xong 27/12 (PR #145) |
 | 8 | Cài đặt | xong 24/12 | xong 25/12 (`ky-thuat/cai-dat-*.md`) | chưa | chưa | chưa | chưa | chưa |
 | 8 | Phân quyền | xong 24/12 | xong 25/12 (`ky-thuat/phan-quyen-*.md`) | chưa | chưa | chưa | chưa | chưa |
@@ -107,3 +107,6 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 28/12/2026 · Đơn hàng · PR 11 (SPX) đã gộp (PR #221), lên máy chủ 03:10 cùng bản `cec48dc58` · thử bằng một đơn rồi xóa: giá SPX khi chưa lưu, lấy phí theo hãng, nhớ lựa chọn, sửa, hủy, mở lại đều đạt; 31/34 tỉnh có giá, SPX từ chối Quảng Ninh, Bắc Ninh, Đồng Nai. Chưa gửi đơn nào sang SPX. Bản ghi: `bang-chung/don-hang/README.md`.
 - 28/12/2026 · CTV · 5 luật chống gian lận (PR #222, #227, #232), màn hình nối API thật (PR #234), chặn chi cho CTV tạm dừng (PR #235) đã gộp · nghiệm thu với máy chủ, database thật trên CI, dữ liệu giả: 100/100 bước, https://github.com/quyenld37/elimaz-crm/actions/runs/52169286572. Chưa bật chương trình; chờ chủ shop chốt giao diện, duyệt quy tắc, điều khoản, thuế.
 - 28/12/2026 · Đơn hàng · gửi một đơn giả sang SPX bản thử, xem mã chia trên phiếu, báo hủy · đạt; đủ 34/34 tỉnh có giá. Chưa kiểm: tài khoản SPX chạy thật, hành trình giao hàng thật, in ra giấy. Bản ghi: `bang-chung/don-hang/README.md`.
+- 28/12/2026 · Tổng quan · nghiệm thu trên máy chủ dev, tài khoản chủ, chỉ xem · 6 khối khớp số; sửa một lỗi: đơn khách trả ở Đơn mới hiện như đơn bán, nay ghi "Khách trả" và số tiền trả lại. Bản sửa chưa lên máy chủ.
+- 28/12/2026 · CTV · **chủ shop chốt giao diện**
+- 28/12/2026 · Đơn hàng · sửa lỗi mất khoản hoàn tiền khách (đơn đổi hủy, đơn rẻ đi, hãng giao hỏng); thêm thẻ và danh sách Cần hoàn khách (`don-hang.md` 7h). Chưa deploy

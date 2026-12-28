@@ -6092,7 +6092,7 @@ export type RefundObligation = {
     orderId: string;
     orderCode?: string;
     returnId?: string;
-    source: 'order_cancel' | 'customer_return' | 'exchange' | 'partial_delivery';
+    source: 'order_cancel' | 'customer_return' | 'exchange' | 'partial_delivery' | 'order_excess';
     amount: Money;
     paidAmount: Money;
     status: 'open' | 'paid' | 'waived';
@@ -8880,7 +8880,7 @@ export type OrderStatusMatrix = {
 };
 
 /**
- * created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công
+ * created: mọi đơn; lost: cả nhóm Hủy (gồm Hết hàng) và Chuyển hoàn; net = created − lost; delivered: cột Thành công. Các ô chưa trừ hàng khách trả; cột Doanh thu như Nhanh là created, net trừ createdReturns, delivered trừ deliveredReturns
  */
 export type OrderSourceFunnelRow = {
     /**
@@ -8896,13 +8896,21 @@ export type OrderSourceFunnelRow = {
     lost: OrderStatusCell;
     net: OrderStatusCell;
     delivered: OrderStatusCell;
+    /**
+     * Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0
+     */
+    createdReturns: Money;
+    /**
+     * Phần của createdReturns mà kho đã nhận
+     */
+    deliveredReturns: Money;
 };
 
 export type OrderSourceFunnel = {
     from: string;
     to: string;
     /**
-     * Mỗi kênh có đơn một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
+     * Mỗi kênh có đơn hay có phiếu khách trả một dòng, ngay sau là các nguồn của kênh theo tên, none đứng cuối
      */
     rows: Array<OrderSourceFunnelRow>;
     total: OrderSourceFunnelRow;
@@ -9083,7 +9091,7 @@ export type SalesRevenueRow = {
      */
     key: string;
     /**
-     * Đơn đặt: tiền hàng trước giảm giá của đơn tạo trong kỳ, không tính đơn hủy, đang hoàn, đã hoàn; trừ hàng khách trả
+     * Đơn đặt: tiền hàng sau giảm giá của đơn tạo trong kỳ, không tính đơn thất bại, hủy, đang hoàn, đã hoàn; trừ hàng trả theo ngày tạo phiếu
      */
     placed: SignedMoney;
     /**
@@ -9959,9 +9967,18 @@ export type AffiliateList = {
     summary?: AffiliateListSummary;
 };
 
+/**
+ * Phần của balances.estimated và balances.pending nằm ở đơn máy đang giữ, chưa ai cho tính
+ */
+export type AffiliateHeld = {
+    estimated: Money;
+    pending: Money;
+};
+
 export type AffiliateDetail = {
     affiliate: Affiliate;
     balances: AffiliateBalances;
+    held: AffiliateHeld;
     profile: StaffPayoutProfile;
     links: Array<WebAffiliateLink>;
 };
@@ -20631,7 +20648,7 @@ export type ListRefundObligationsData = {
     query?: {
         status?: 'open' | 'paid' | 'waived';
         /**
-         * Chỉ nghĩa vụ của đơn này (thẻ Nghĩa vụ hoàn trên chi tiết đơn, Task 524)
+         * Chỉ nghĩa vụ của đơn này (thẻ Cần hoàn khách trên chi tiết đơn); đơn thay thế thấy cả khoản của phiếu đổi đã tạo ra nó
          */
         orderId?: string;
         /**

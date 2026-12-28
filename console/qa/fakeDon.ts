@@ -654,7 +654,10 @@ function relabel(r: Row, label: string, extra: Obj = {}): Obj {
   r.label = label;
   Object.assign(r.order, { label, labelBefore, status: statusOf(label), pendingReason: PENDING[label], ...extra });
   r.order.version = num(r.order.version) + 1;
-  if (label === "cancelled") releaseCode(r.order);
+  if (label === "cancelled") {
+    releaseCode(r.order);
+    addDebt(r, "order_cancel", num(r.order.prepaidTotal));
+  }
   return orderOut(r);
 }
 const orderOut = (r: Row): Obj => ({
@@ -880,6 +883,21 @@ interface ReturnRow {
 }
 const RETURNS: ReturnRow[] = [];
 const DEBTS: Obj[] = [];
+function addDebt(r: Row, source: string, amount: number, returnId?: unknown) {
+  if (amount <= 0) return;
+  DEBTS.unshift({
+    id: nextId(0x62),
+    orderId: r.order.id,
+    orderCode: r.order.code,
+    ...(returnId === undefined ? {} : { returnId }),
+    source,
+    amount,
+    paidAmount: 0,
+    status: "open",
+    createdAt: nowISO(),
+    version: 1,
+  });
+}
 
 /** Dữ liệu dựng sẵn không ghi vào lịch trình; chỉ thao tác lúc bấm thử mới ghi. */
 let booted = false;
@@ -1013,19 +1031,9 @@ function receive(x: ReturnRow, lines: Obj[]): Obj {
     logStatus(x.row, x.row.label, "returned");
     if (x.row.shipment !== undefined) x.row.shipment.status = "returned";
     relabel(x.row, "returned");
-  } else if (num(x.ret.refundAmount) > 0) {
-    DEBTS.push({
-      id: nextId(0x62),
-      orderId: x.row.order.id,
-      orderCode: x.row.order.code,
-      returnId: x.ret.id,
-      source: "customer_return",
-      amount: x.ret.refundAmount,
-      paidAmount: 0,
-      status: "open",
-      createdAt: nowISO(),
-      version: 1,
-    });
+    addDebt(x.row, "order_excess", num(x.row.order.prepaidTotal));
+  } else {
+    addDebt(x.row, "customer_return", num(x.ret.refundAmount), x.ret.id);
   }
   const out = setReturn(x, "restocked");
   log(x.row, { kind: "return", summary: { ...returnStep(x.ret), step: "received" } });
@@ -1059,6 +1067,11 @@ for (let k = 0; k < 160; k++) {
   const row = buildRow(i, START, new Date(START - (6 + k * 6 + (k % 5) * 3) * HOUR).toISOString());
   const older = ROWS.findIndex((r) => str(r.order.createdAt) < str(row.order.createdAt));
   ROWS.splice(older < 0 ? ROWS.length : older, 0, row);
+}
+
+for (const r of ROWS) {
+  if (r.label === "cancelled") addDebt(r, "order_cancel", num(r.order.prepaidTotal));
+  if (r.label === "returned") addDebt(r, "order_excess", num(r.order.prepaidTotal));
 }
 
 booted = true;
@@ -1461,11 +1474,22 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       const gone = DELETED.filter((d) => listed(DELETED_FROM.get(d) ?? {}, viewer));
       return ok({ items: gone.slice(at, end), ...(end < gone.length ? { nextCursor: String(end) } : {}) });
     }
+    case "GET /refund-obligations/counts": {
+      const of = (s: string) => DEBTS.filter((d) => d.status === s);
+      return ok({
+        total: DEBTS.length,
+        open: of("open").length,
+        paid: of("paid").length,
+        waived: of("waived").length,
+        openRemaining: of("open").reduce((n, d) => n + num(d.amount) - num(d.paidAmount), 0),
+      });
+    }
     case "GET /refund-obligations":
       return ok({
         items: DEBTS.filter(
           (d) =>
             (q.get("orderId") === null || d.orderId === q.get("orderId")) &&
+            (q.get("status") === null || d.status === q.get("status")) &&
             denied(
               ROWS.find((r) => r.order.id === d.orderId),
               viewer,
@@ -1507,7 +1531,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
     });
   }
 
-  const debt = /^\/refund-obligations\/([^/]+)\/payments$/u.exec(path);
+  const debt = /^\/refund-obligations\/([^/]+)\/(payments|waive)$/u.exec(path);
   if (debt !== null) {
     const d = DEBTS.find((x) => x.id === debt[1]);
     if (d === undefined) return err(404, "not_found");
@@ -1517,7 +1541,13 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       method,
     );
     if (no !== null) return no;
-    return ok(Object.assign(d, { paidAmount: d.amount, status: "paid", version: num(d.version) + 1 }));
+    if (debt[2] === "waive") {
+      return ok(Object.assign(d, { status: "waived", waiveReason: body.reason, version: num(d.version) + 1 }));
+    }
+    const paidAmount = num(d.paidAmount) + num(body.amount);
+    if (paidAmount > num(d.amount)) return err(422, "invalid_input");
+    const status = paidAmount === d.amount ? "paid" : "open";
+    return ok(Object.assign(d, { paidAmount, status, version: num(d.version) + 1 }));
   }
 
   const ret = /^\/returns\/([^/]+)(?:\/(.+))?$/u.exec(path);

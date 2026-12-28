@@ -17,7 +17,8 @@ import (
 // Đổi hàng (kế hoạch M3, Task M3-25; TD06, AT14, Q-26): tiền hoàn của món trả (refund_amount của phiếu exchange) cấn
 // trừ vào đơn thay thế bằng một phiếu exchange_credit (mã tham chiếu exchange:<mã phiếu>, người ghi hệ thống), COD của
 // đơn thay thế tự tính lại qua order.ApplyPaymentTotals; đơn gốc không đổi. Phần dư (tiền hoàn cuối lúc kho nhận − số
-// đã cấn trừ) thành nghĩa vụ hoàn exchange của đơn gốc khi kho nhận phiếu đổi.
+// đơn thay thế còn dùng) thành nghĩa vụ hoàn exchange của đơn gốc khi kho nhận phiếu đổi, tính lại mỗi khi đơn thay thế
+// hủy, sửa giá hay giao hỏng về kho (excess.go).
 
 // ErrCODLockedByShipment báo đơn đã gửi hãng (có vận đơn hiện hành), COD không đổi được ở CRM (Q-17). cash công bố cùng
 // giá trị (cash.ErrCODLockedByShipment).
@@ -73,8 +74,8 @@ func (c Consumer) creditReplacement(ctx context.Context, tx pgx.Tx, tenantID, or
 
 // receivedExchange là kho nhận phiếu đổi p.ReturnID (tiền hoàn cuối p.RefundAmount): chưa cấn trừ thì cấn trừ ngay bằng
 // tiền hoàn cuối (sự kiện tạo đơn thay thế là đối tượng khác, không có thứ tự với sự kiện này); đơn thay thế đã gửi hãng
-// mà chưa cấn trừ → không cấn trừ (khách trả đủ COD); phần dư > 0 → nghĩa vụ exchange của đơn gốc gắn phiếu. Tiền hoàn
-// cuối nhỏ hơn số đã cấn trừ (kho nhận thiếu): không nghĩa vụ (QĐ-116-3). Phiếu không có → queue.ErrPermanent.
+// mà chưa cấn trừ → không cấn trừ (khách trả đủ COD); phần đơn thay thế không dùng tới → nghĩa vụ exchange của đơn gốc
+// gắn phiếu (syncExchange). Tiền hoàn cuối nhỏ hơn số đã cấn trừ (kho nhận thiếu): không nghĩa vụ (QĐ-116-3). Phiếu không có → queue.ErrPermanent.
 func (c Consumer) receivedExchange(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, p order.ReturnReceived,
 	now time.Time,
 ) error {
@@ -86,19 +87,20 @@ func (c Consumer) receivedExchange(ctx context.Context, tx pgx.Tx, tenantID uuid
 	if err != nil {
 		return fmt.Errorf("đọc phiếu đổi: %w", err)
 	}
-	var credit int64
-	if r.ReplacementOrderID.Valid {
-		credit, err = c.applyCredit(ctx, tx, tenantID, exchangeRef{id: r.ID, orig: r.OrderID}, r.ReplacementOrderID.Bytes,
-			p.RefundAmount, now)
-		if err != nil && !errors.Is(err, ErrCODLockedByShipment) {
-			return err
-		}
+	if !r.ReplacementOrderID.Valid {
+		return syncRefund(ctx, q, refundKey{order: r.OrderID, ret: &r.ID, source: SourceExchange},
+			func(int64) int64 { return p.RefundAmount }, now)
 	}
-	rest := surplus(p.RefundAmount, credit)
-	if rest <= 0 {
-		return nil
+	id := uuid.UUID(r.ReplacementOrderID.Bytes)
+	if _, err := c.applyCredit(ctx, tx, tenantID, exchangeRef{id: r.ID, orig: r.OrderID}, id, p.RefundAmount,
+		now); err != nil && !errors.Is(err, ErrCODLockedByShipment) {
+		return err
 	}
-	return open(ctx, q, r.OrderID, &r.ID, SourceExchange, rest)
+	snap, err := lockOrder(ctx, tx, q, id)
+	if err != nil {
+		return err
+	}
+	return syncExchange(ctx, q, snap, now)
 }
 
 // lockedByShipment là lỗi của applyCredit khi đơn thay thế orderID còn phải cấn trừ mà đã có vận đơn hiện hành
@@ -153,11 +155,11 @@ func creditDue(ctx context.Context, q *store.Queries, ret exchangeRef, orderID u
 		snap.Status != order.StatusConfirmed) {
 		return due{}, nil
 	}
-	paid, err := q.OrderPaidTotal(ctx, orderID)
+	sums, err := q.OrderTotals(ctx, orderID)
 	if err != nil {
 		return due{}, fmt.Errorf("đọc tổng phiếu của đơn thay thế: %w", err)
 	}
-	return due{amount: creditAmount(refund, snap.GrandTotal, paid), paid: paid}, nil
+	return due{amount: creditAmount(refund, snap.GrandTotal, sums.Paid), paid: sums.Paid}, nil
 }
 
 // pendingState là kết quả pendingCredit: phiếu đổi ret của đơn, ảnh chụp đơn đã khóa snap, còn phải cấn trừ pending.
