@@ -33,7 +33,7 @@ Phần B:
 - [ ] 10. Nhà cung cấp
 - [ ] 11. Nhập từ Excel, Xuất dữ liệu
 - [ ] 12. In mã vạch
-- [ ] 13. Tab Website của sản phẩm
+- [ ] 13. Tab Website của sản phẩm: mở khóa 28/12, chờ duyệt nội dung
 - [ ] 14. Các màn máy chủ chưa có gì
 
 ## Từng mục của Nhanh: làm hay khóa
@@ -44,7 +44,8 @@ Phần B:
 | Thêm mới, Sửa: thông tin cơ bản, giá, ảnh, sản phẩm con | Làm | Việc 2 |
 | Chi tiết: Thông tin, Tồn kho, Ảnh | Làm | Việc 3 |
 | Chi tiết: XNK | Làm | Chủ shop 23/12 đêm: mở khóa; cùng dữ liệu với `kho-hang.md`, việc 9 |
-| Chi tiết: Khuyến mại, Website, Lịch sử sửa, API | Khóa | |
+| Chi tiết: Website | Làm | Việc 13, mở khóa 28/12 |
+| Chi tiết: Khuyến mại, Lịch sử sửa, API | Khóa | |
 | Menu dòng: Sửa | Làm | |
 | Menu dòng: Xóa | Làm | Việc 7. Log của Nhanh có 39 lần xóa sản phẩm |
 | Menu dòng: Khuyến mại, Xem trên website | Khóa | |
@@ -268,19 +269,44 @@ Mở khóa: không thêm được màu, size mới thì không tạo được s�
 
 **API và cách kiểm:** dùng dữ liệu sản phẩm có sẵn, vẽ mã vạch bằng `code128.ts` đã có; EAN13 và QR phải làm thêm. Nơi lưu cấu hình tem: chưa có. Kiểm: in thử lên giấy tem thật và quét lại.
 
-## Việc 13 (khóa, để sau). Tab Website của sản phẩm
+## Việc 13. Tab Website của sản phẩm
 
-**Mở từ đâu:** popup Thêm, Sửa → tab Website.
+**Mở khóa 28/12/2026, chờ chủ shop duyệt nội dung.** Website mới lấy sản phẩm từ CRM, nên mô tả và bài viết khách đọc phải gõ ở đây.
 
-**Hiện gì:** Mô tả ngắn, Bài viết chi tiết (đoạn văn, tiêu đề, danh sách, ảnh), công tắc hiện trên website.
+**Ví dụ:** áo mới về, nhân viên thêm sản phẩm, nhập tồn. Sản phẩm ở trạng thái Mới: lên đơn được, khách chưa thấy trên web. Viết xong mô tả, có ảnh thì bấm **Hiện lên website**; sản phẩm sang Đang bán và khách mua được.
 
-**Bấm từng bước:** sửa bài → Lưu → website đổi theo. Bật hiện lên website chỉ khi sản phẩm đủ ảnh, giá.
+**Mở từ đâu:** popup Thêm, Sửa → tab Website. Chi tiết sản phẩm → tab Website (chỉ xem, có nút Sửa).
 
-**Khóa gì:** Meta, Tags, UpSale, Video, Tên khác, Giá cũ, Thứ tự, SP mới, SP hot, Đặc điểm nổi bật, Khuyến mại.
+**Hiện gì:**
+- **Tình trạng trên website**, theo đúng ô Trạng thái ở tab Thông tin cơ bản, không có công tắc thứ hai:
 
-**Khi lỗi:** chưa đủ điều kiện hiện web → nói thiếu gì.
+  | Trạng thái | Trên website |
+  |---|---|
+  | Mới | Khách không thấy |
+  | Đang bán | Khách thấy và mua được |
+  | Hết hàng, Ngừng bán | Khách không mua được |
 
-**API và cách kiểm:** `updateProduct` (mô tả, bài viết), `publishProducts`, `unpublishProducts`, `getCatalogLaunchReadiness`. Kiểm: bài có 10 ảnh, sản phẩm thiếu ảnh.
+- **Mô tả ngắn:** tối đa 1.000 ký tự, có đếm chữ.
+- **Bài viết chi tiết:** ghép từ bốn loại khối: đoạn văn, tiêu đề, danh sách, ảnh có chú thích. Kéo đổi thứ tự. Tối đa 200 khối.
+- Nút **Xem trên website**, mở trang sản phẩm (chỉ khi đang hiện).
+
+**Bấm từng bước:**
+1. Gõ mô tả, thêm khối bài viết → Lưu.
+2. Bấm **Hiện lên website** → CRM kiểm: có màu và size đang bán, giá lớn hơn 0, có ảnh đã xử lý xong, có danh mục. Đủ thì sang Đang bán; thiếu thì liệt kê đúng thứ thiếu.
+3. Bấm **Ẩn khỏi website** → về Mới. Đơn cũ không đổi, nhân viên vẫn lên đơn được.
+4. Đổi ô Trạng thái sang Đang bán ở tab Thông tin cơ bản cũng đi qua bước kiểm này, để không có hai đường cho hai kết quả.
+
+**Khóa gì:** Meta title, description, keywords; Tags; UpSale; Video; Tên khác; Giá cũ; Thứ tự; Hiển thị trang chủ, SP mới, SP hot; Đặc điểm nổi bật; Khuyến mại. Sản phẩm mở xem trên Nhanh 28/12 để trống các ô này.
+
+**Khi lỗi:** khối trống hoặc quá dài → đỏ đúng khối đó. Ảnh đang xử lý → "Ảnh đang xử lý, thử lại sau ít phút". Người khác vừa sửa → báo, tải lại, giữ bài đang gõ. Đóng khi chưa lưu → hỏi "Bỏ thay đổi?".
+
+**Quyền:** sửa mô tả, bài viết theo quyền sửa sản phẩm. Hiện, ẩn đang chỉ tài khoản chủ có (`catalog.launch.publish`); đề xuất: ai sửa được sản phẩm thì làm được.
+
+**API và cách kiểm:** `updateProduct` (`description`, `article`), `publishProducts`, `unpublishProducts`; ô soạn bài dùng lại luật ở `articleRules.ts`. **Máy chủ phải sửa hai chỗ:**
+- Bỏ điều kiện "phải có nhãn" khi hiện lên website (`no_tag`): shop không dùng nhãn thì mọi sản phẩm đều bị chặn.
+- Đổi trạng thái sang Đang bán qua `updateProduct` hiện không kiểm điều kiện; phải kiểm giống `publishProducts`. Sản phẩm đang bán sẵn không bị ảnh hưởng.
+
+Kiểm: bài có 10 ảnh; bài trống; thiếu từng điều kiện; ẩn sản phẩm đang có trong giỏ khách; mở website xem đúng bài vừa lưu; màn 1512 và 375.
 
 ## Việc 14 (khóa, để sau). Các màn máy chủ chưa có gì
 
