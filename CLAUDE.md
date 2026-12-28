@@ -91,6 +91,9 @@ Chủ shop duyệt, không đọc code.
 - Không để SĐT, địa chỉ, nội dung tin, token vào log, dấu vết, cảnh báo hay audit; dữ liệu cá nhân dùng kiểu có
   `LogValue()`.
 - Dữ liệu khách thật chỉ ở server, không vào testdata hay nhánh `ci/*`, vì repo công khai.
+- CRM là hệ thống mới, chạy độc lập với CRM Nhanh (chủ shop 28/12/2026): dữ liệu chạy thật là dữ liệu sạch, nhập mới
+  trong CRM. Thiết kế module nào cũng không tính tới đơn, tồn, khách, mã giảm giá đang nằm bên Nhanh. Nhanh chỉ để xem
+  cách làm và giao diện.
 - CRM không đọc, không gọi Nhanh, trừ ADR-48 (`crm nhanh-snapshot`, `crm nhanh-import-products`,
   `internal/adapters/nhanh`, chỉ đọc); `tests/arch/no_nhanh_test.go` cấm nơi khác.
 - Tích hợp dịch vụ ngoài: gọi API thật một lần trước khi thiết kế; tài liệu khác API thật thì theo API thật và báo

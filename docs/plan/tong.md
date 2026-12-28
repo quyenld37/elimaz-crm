@@ -130,7 +130,7 @@ Mở khóa chỉ tốn phần giao diện: Hàng lỗi, Nhà cung cấp; Nhãn k
 | Trước khi | Phải mở |
 |---|---|
 | Website mới nhận đơn thật | Yêu cầu về đơn hàng (`don-hang.md`, việc 15): khách xin hủy, đổi địa chỉ hiện chưa có màn để thấy; Hãng giao, Nhận đơn từ website (`website.md`, việc 4, 5) |
-| Chuyển hẳn từ Nhanh sang | Tồn đầu kỳ, Hàng hoàn của đơn cũ (`kho-hang.md`, việc 12, 13) |
+| Bắt đầu bán thật trên CRM | Có tồn ban đầu: gõ ở ô Tồn đầu khi thêm sản phẩm, hoặc đếm cả kho một lần ở Tồn đầu kỳ (`kho-hang.md`, việc 12) |
 | Đối chiếu tiền SPX trong CRM | Đối soát (`tien-cod.md`); chưa mở thì đối chiếu tay |
 
 ## Câu chủ shop đã chốt (23–24/12)
