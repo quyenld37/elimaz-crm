@@ -108,3 +108,5 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 28/12/2026 · CTV · 5 luật chống gian lận (PR #222, #227, #232), màn hình nối API thật (PR #234), chặn chi cho CTV tạm dừng (PR #235) đã gộp · nghiệm thu với máy chủ, database thật trên CI, dữ liệu giả: 100/100 bước, https://github.com/quyenld37/elimaz-crm/actions/runs/52169286572. Chưa bật chương trình; chờ chủ shop chốt giao diện, duyệt quy tắc, điều khoản, thuế.
 - 28/12/2026 · Đơn hàng · gửi một đơn giả sang SPX bản thử, xem mã chia trên phiếu, báo hủy · đạt; đủ 34/34 tỉnh có giá. Chưa kiểm: tài khoản SPX chạy thật, hành trình giao hàng thật, in ra giấy. Bản ghi: `bang-chung/don-hang/README.md`.
 - 28/12/2026 · Tổng quan · nghiệm thu trên máy chủ dev, tài khoản chủ, chỉ xem · 6 khối khớp số; sửa một lỗi: đơn khách trả ở Đơn mới hiện như đơn bán, nay ghi "Khách trả" và số tiền trả lại. Bản sửa chưa lên máy chủ.
+- 28/12/2026 · CTV · **chủ shop chốt giao diện**
+- 28/12/2026 · Đơn hàng · sửa lỗi mất khoản hoàn tiền khách (đơn đổi hủy, đơn rẻ đi, hãng giao hỏng); thêm thẻ và danh sách Cần hoàn khách (`don-hang.md` 7h). Chưa deploy

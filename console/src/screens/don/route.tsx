@@ -5,6 +5,7 @@ import { OrderColumn } from "./OrderColumn";
 import { OrderList } from "./OrderList";
 import { OrderListBadge, OrderPeek } from "./OrderPeek";
 import { OrderRedirect } from "./OrderRedirect";
+import { RefundList } from "./RefundList";
 import { ReturnList } from "./ReturnList";
 import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
@@ -31,6 +32,14 @@ export const screens: readonly ScreenRoute[] = [
     permission: "order.return.read",
     order: 23,
     element: <ReturnList />,
+  },
+  {
+    path: "/don/hoan-tien",
+    label: "Cần hoàn khách",
+    group: "Đơn hàng",
+    permission: "cash.cod.read",
+    order: 24,
+    element: <RefundList />,
   },
   {
     path: "/don/lich-su-sua-xoa",

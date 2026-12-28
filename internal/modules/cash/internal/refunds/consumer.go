@@ -36,16 +36,18 @@ const topicCancelled = "order." + order.StatusCancelled
 // Consumer mở nghĩa vụ hoàn theo sự kiện đơn:
 //
 //   - order.cancelled: tổng phiếu của đơn trừ bù đổi hàng (exchange_credit) > 0 → nghĩa vụ order_cancel bằng số đó,
-//     bớt phần chưa chi của các nghĩa vụ customer_return còn mở (mỗi đồng chỉ hoàn một lần, chủ shop 25/12/2026);
+//     bớt phần chưa chi của các nghĩa vụ customer_return, order_excess còn mở (mỗi đồng chỉ hoàn một lần, chủ shop 25/12/2026);
 //     đơn đã chi hoàn phiếu trả thì đẩy tổng phiếu về đơn, hết tiền thì đơn refunded. Đơn đã mở lại trước khi sự kiện tới
 //     (không còn cancelled, ADR-51) → không mở gì.
 //   - order.returned, order.partially_returned của phiếu customer_return có refundAmount > 0 → nghĩa vụ customer_return
 //     gắn phiếu bằng refundAmount, không xét đơn gốc đã giao hay đã thu tiền chưa (như Nhanh, chủ shop 24/12/2026).
 //     Đơn đã có nghĩa vụ order_cancel: chỉ mở phần nghĩa vụ đó chưa tính.
 //   - order.created của đơn order_type exchange: cấn trừ tiền hoàn của phiếu đổi vào đơn thay thế (phiếu exchange_credit,
-//     COD còn thu = tổng đơn − cấn trừ, không âm); order.returned, order.partially_returned của phiếu exchange: phần dư
-//     tiền hoàn cuối − cấn trừ > 0 → nghĩa vụ exchange của đơn gốc gắn phiếu (exchange.go, Task M3-25).
-//   - phiếu carrier_return, partial_delivery: bỏ qua (chưa có luật, Task M3-30 Việc phát hiện thêm).
+//     COD còn thu = tổng đơn − cấn trừ, không âm); order.returned, order.partially_returned của phiếu exchange: phần
+//     tiền hoàn cuối mà đơn thay thế không dùng > 0 → nghĩa vụ exchange của đơn gốc gắn phiếu (exchange.go, Task M3-25).
+//   - order.updated, order.returned của phiếu carrier_return, order.cancelled của đơn thay thế: tính lại phần khách đã trả
+//     thừa (order_excess) và tiền món cũ không còn dùng (exchange) theo tình trạng đơn lúc này (excess.go).
+//   - phiếu partial_delivery: bỏ qua (chưa có luật, Task M3-30 Việc phát hiện thêm).
 //
 // Sự kiện giao lại không mở thêm (unique (đơn, nguồn, phiếu)). Payload hỏng → queue.ErrPermanent.
 //
@@ -58,9 +60,12 @@ type Consumer struct {
 // Name trả ConsumerName.
 func (Consumer) Name() string { return ConsumerName }
 
-// Topics trả bốn sự kiện đơn consumer nghe.
+// Topics trả năm sự kiện đơn consumer nghe.
 func (Consumer) Topics() []string {
-	return []string{topicCancelled, order.TopicOrderReturned, order.TopicOrderPartiallyReturned, order.TopicOrderCreated}
+	return []string{
+		topicCancelled, order.TopicOrderReturned, order.TopicOrderPartiallyReturned, order.TopicOrderCreated,
+		order.TopicOrderUpdated,
+	}
 }
 
 // Handle mở nghĩa vụ của sự kiện e trong tx của worker.
@@ -73,6 +78,8 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	switch e.Topic {
 	case topicCancelled:
 		return c.cancelled(ctx, tx, q, e.TenantID, p.OrderID)
+	case order.TopicOrderUpdated:
+		return c.resync(ctx, tx, p.OrderID)
 	case order.TopicOrderCreated:
 		o, err := orderOf(ctx, q, p.OrderID)
 		if err != nil || o.OrderType != order.OrderTypeExchange {
@@ -83,6 +90,8 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	switch p.Kind {
 	case order.ReturnExchange:
 		return c.receivedExchange(ctx, tx, e.TenantID, p, c.now())
+	case order.ReturnCarrier:
+		return c.resync(ctx, tx, p.OrderID)
 	case order.ReturnCustomer:
 	default:
 		return nil
@@ -119,16 +128,19 @@ func (c Consumer) cancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 	if err != nil {
 		return fmt.Errorf("đọc tiền đã thu của đơn hủy: %w", err)
 	}
-	returns, err := q.OpenReturnRefunds(ctx, id)
+	returns, err := q.OpenOtherRefunds(ctx, store.OpenOtherRefundsParams{OrderID: id, SkipSource: SourceOrderCancel})
 	if err != nil {
-		return fmt.Errorf("đọc nghĩa vụ phiếu trả của đơn hủy: %w", err)
+		return fmt.Errorf("đọc nghĩa vụ khác còn mở của đơn hủy: %w", err)
 	}
 	if paid > returns {
 		if err := open(ctx, q, id, nil, SourceOrderCancel, paid-returns); err != nil {
 			return err
 		}
 	}
-	return c.settleReturns(ctx, tx, q, tenantID, snap, returns == 0)
+	if err := c.settleReturns(ctx, tx, q, tenantID, snap, returns == 0); err != nil {
+		return err
+	}
+	return syncExchange(ctx, q, snap, c.now())
 }
 
 // settleReturns đẩy tổng phiếu về đơn snap vừa hủy (đã khóa) khi đơn có phiếu chi hoàn của phiếu khách trả: chi lúc đơn
@@ -137,15 +149,12 @@ func (c Consumer) cancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 func (c Consumer) settleReturns(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID uuid.UUID, snap order.Snapshot,
 	done bool,
 ) error {
-	total, err := q.PaymentsTotal(ctx, snap.ID)
+	sums, err := q.OrderTotals(ctx, snap.ID)
 	if err != nil {
 		return fmt.Errorf("đọc tổng phiếu của đơn hủy: %w", err)
 	}
-	gross, err := q.OrderPaidTotal(ctx, snap.ID)
-	if err != nil {
-		return fmt.Errorf("đọc tiền đã trả của đơn hủy: %w", err)
-	}
-	if gross == total || snap.PaymentStatus == order.PaymentRefunded {
+	total := sums.Net
+	if sums.Paid == total || snap.PaymentStatus == order.PaymentRefunded {
 		return nil
 	}
 	a := order.Actor{TenantID: tenantID, Type: systemActor}

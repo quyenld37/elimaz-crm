@@ -57892,6 +57892,7 @@ const (
 	RefundObligationSourceCustomerReturn  RefundObligationSource = "customer_return"
 	RefundObligationSourceExchange        RefundObligationSource = "exchange"
 	RefundObligationSourcePartialDelivery RefundObligationSource = "partial_delivery"
+	RefundObligationSourceOrderExcess     RefundObligationSource = "order_excess"
 )
 
 // AllValues returns all RefundObligationSource values.
@@ -57901,6 +57902,7 @@ func (RefundObligationSource) AllValues() []RefundObligationSource {
 		RefundObligationSourceCustomerReturn,
 		RefundObligationSourceExchange,
 		RefundObligationSourcePartialDelivery,
+		RefundObligationSourceOrderExcess,
 	}
 }
 
@@ -57914,6 +57916,8 @@ func (s RefundObligationSource) MarshalText() ([]byte, error) {
 	case RefundObligationSourceExchange:
 		return []byte(s), nil
 	case RefundObligationSourcePartialDelivery:
+		return []byte(s), nil
+	case RefundObligationSourceOrderExcess:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -57934,6 +57938,9 @@ func (s *RefundObligationSource) UnmarshalText(data []byte) error {
 		return nil
 	case RefundObligationSourcePartialDelivery:
 		*s = RefundObligationSourcePartialDelivery
+		return nil
+	case RefundObligationSourceOrderExcess:
+		*s = RefundObligationSourceOrderExcess
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

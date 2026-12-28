@@ -6092,7 +6092,7 @@ export type RefundObligation = {
     orderId: string;
     orderCode?: string;
     returnId?: string;
-    source: 'order_cancel' | 'customer_return' | 'exchange' | 'partial_delivery';
+    source: 'order_cancel' | 'customer_return' | 'exchange' | 'partial_delivery' | 'order_excess';
     amount: Money;
     paidAmount: Money;
     status: 'open' | 'paid' | 'waived';
@@ -20648,7 +20648,7 @@ export type ListRefundObligationsData = {
     query?: {
         status?: 'open' | 'paid' | 'waived';
         /**
-         * Chỉ nghĩa vụ của đơn này (thẻ Nghĩa vụ hoàn trên chi tiết đơn, Task 524)
+         * Chỉ nghĩa vụ của đơn này (thẻ Cần hoàn khách trên chi tiết đơn); đơn thay thế thấy cả khoản của phiếu đổi đã tạo ra nó
          */
         orderId?: string;
         /**

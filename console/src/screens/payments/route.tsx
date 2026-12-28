@@ -3,7 +3,7 @@
 import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
 
-// Chủ shop 24/12: màn này không còn trên menu (hiện thành dòng khóa); gõ thẳng đường cũ thì về Danh sách đơn.
+// Danh sách khoản hoàn nằm ở menu Đơn hàng (chủ shop 28/12/2026); đường cũ dẫn về đó.
 export const screens: readonly ScreenRoute[] = [
   {
     path: "/refund-obligations",
@@ -12,6 +12,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "cash.cod.read",
     order: 40,
     hidden: true,
-    element: <Navigate to="/don" replace />,
+    element: <Navigate to="/don/hoan-tien" replace />,
   },
 ];

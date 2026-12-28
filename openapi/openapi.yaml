@@ -7221,7 +7221,7 @@ paths:
         - name: orderId
           in: query
           required: false
-          description: Chỉ nghĩa vụ của đơn này (thẻ Nghĩa vụ hoàn trên chi tiết đơn, Task 524)
+          description: Chỉ nghĩa vụ của đơn này (thẻ Cần hoàn khách trên chi tiết đơn); đơn thay thế thấy cả khoản của phiếu đổi đã tạo ra nó
           schema:
             type: string
             format: uuid
@@ -24562,7 +24562,7 @@ components:
           format: uuid
         source:
           type: string
-          enum: [order_cancel, customer_return, exchange, partial_delivery]
+          enum: [order_cancel, customer_return, exchange, partial_delivery, order_excess]
         amount:
           $ref: "#/components/schemas/Money"
         paidAmount:
