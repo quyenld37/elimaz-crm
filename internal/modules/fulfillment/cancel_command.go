@@ -223,9 +223,9 @@ func (*CancelCommand) latest(ctx context.Context, t cancelTarget) (Canonical, er
 
 // OnDone (trong transaction đổi lệnh sang done): vận đơn còn cancel_requested → cancelled: ApplyTracking với sự kiện
 // tổng hợp Cancelled (EffCancelConfirmed: order_cancel → đơn cancelled, nhả hàng; replace → gỡ vận đơn, giữ hàng);
-// rejected: sự kiện PickedUp (EffPickedUp + EffCancelRejected: đơn về confirmed, hàng in_transit); pending hay không
-// có kết quả (done do tra lại) → ghi lệnh tra trạng thái (khóa cancel-check:<lệnh>) để áp kết quả thật. Mọi lần: đóng
-// việc in_doubt_cancel còn mở.
+// rejected, pending hay không có kết quả (done do tra lại) → ghi lệnh tra trạng thái (khóa cancel-check:<lệnh>) để áp hành
+// trình thật của hãng. Không tự ghi "đã lấy hàng" giờ hiện tại khi rejected: tin đã giao, đang hoàn xảy ra trước đó sẽ bị
+// coi là tin cũ và vận đơn kẹt shipping. Mọi lần: đóng việc in_doubt_cancel còn mở.
 func (c *CancelCommand) OnDone(ctx context.Context, j queue.Job, result json.RawMessage, tx pgx.Tx) error {
 	p, err := parsePayload(j)
 	if err != nil {
@@ -248,19 +248,15 @@ func (c *CancelCommand) OnDone(ctx context.Context, j queue.Job, result json.Raw
 	if l.Status != string(StatusCancelRequested) {
 		return nil
 	}
-	switch r.Outcome {
-	case cancel.OutcomeCancelled:
-		return c.apply(ctx, tx, q, j, p.ShipmentID, CanonCancelled)
-	case cancel.OutcomeRejected:
-		return c.apply(ctx, tx, q, j, p.ShipmentID, CanonPickedUp)
+	if r.Outcome == cancel.OutcomeCancelled {
+		return c.applyCancelled(ctx, tx, q, j, p.ShipmentID)
 	}
 	return enqueueRefresh(ctx, tx, c.s.d.Queue, *j.TenantID, p.ShipmentID, "cancel-check:"+j.ID.String())
 }
 
-// apply áp sự kiện tổng hợp canon của lệnh j (nguồn carrier_api, giờ không cũ hơn mốc sự kiện đã xét của vận đơn).
-func (c *CancelCommand) apply(ctx context.Context, tx pgx.Tx, q *store.Queries, j queue.Job, id uuid.UUID,
-	canon Canonical,
-) error {
+// applyCancelled áp sự kiện tổng hợp Cancelled của lệnh j (nguồn carrier_api, giờ không cũ hơn mốc sự kiện đã xét của vận
+// đơn).
+func (c *CancelCommand) applyCancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, j queue.Job, id uuid.UUID) error {
 	now := c.s.d.Now().UTC()
 	at := now
 	last, err := q.ShipmentLastEvent(ctx, id)
@@ -273,7 +269,7 @@ func (c *CancelCommand) apply(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	if _, err := c.s.ApplyTracking(ctx, tx, ApplyInput{
 		ShipmentID: id, Source: SrcCarrierAPI, SyncedAt: now,
 		Tracking: Tracking{Events: []CarrierEvent{{
-			Key: "cancel:" + j.ID.String(), RawStatus: "cancel_" + string(canon), Canonical: canon, OccurredAt: at,
+			Key: "cancel:" + j.ID.String(), RawStatus: "cancel_" + string(CanonCancelled), Canonical: CanonCancelled, OccurredAt: at,
 		}}},
 	}); err != nil {
 		return fmt.Errorf("áp kết quả hủy: %w", err)

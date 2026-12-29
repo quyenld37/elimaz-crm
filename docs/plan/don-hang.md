@@ -330,7 +330,9 @@ phiếu vẫn còn, hiện "Chưa ghi hoàn tiền" và nút ghi lại, không t
 
 **API và cách kiểm:** `listRefundObligations`, `countRefundObligations`, `payRefundObligation` (quyền `cash.refunds.record`), `waiveRefundObligation` (`cash.refunds.waive`); xem cần `cash.cod.read`. Test: `internal/modules/cash/exchange_loss_test.go`, `internal/modules/cash/internal/refunds/exchange_test.go`, `console/src/screens/don/refundRules.test.ts`.
 
-**Giới hạn:** đơn giao một phần chưa có luật hoàn; đơn dính lỗi trước bản này chỉ được tính lại khi đơn có thay đổi mới.
+**Giao một phần:** khách đã trả (trả trước cộng COD hãng thu) nhiều hơn tiền món nhận và phí ship thì có khoản "Giao một phần" đúng số chênh. Test: `internal/modules/cash/partial_refund_test.go`.
+
+**Giới hạn:** đơn dính lỗi trước bản này chỉ được tính lại khi đơn có thay đổi mới.
 
 ### 7e. Xóa đơn, như Nhanh (chủ shop 24/12: "CRM mới phải có chứ")
 **Mở từ đâu:** mục Xóa (chữ đỏ) trong menu trạng thái ở danh sách và trong menu Thao tác của chi tiết đơn. Tab **Lịch sử sửa xóa** cạnh danh sách đơn (là mục trong menu phụ Đơn hàng hay một tab trên hàng tab của danh sách: xem mục Rà 24/12 ở cuối tệp).

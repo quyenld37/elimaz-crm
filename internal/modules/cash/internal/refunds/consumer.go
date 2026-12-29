@@ -47,7 +47,8 @@ const topicCancelled = "order." + order.StatusCancelled
 //     tiền hoàn cuối mà đơn thay thế không dùng > 0 → nghĩa vụ exchange của đơn gốc gắn phiếu (exchange.go, Task M3-25).
 //   - order.updated, order.returned của phiếu carrier_return, order.cancelled của đơn thay thế: tính lại phần khách đã trả
 //     thừa (order_excess) và tiền món cũ không còn dùng (exchange) theo tình trạng đơn lúc này (excess.go).
-//   - phiếu partial_delivery: bỏ qua (chưa có luật, Task M3-30 Việc phát hiện thêm).
+//   - order.delivered của lần giao một phần: khách đã trả quá tiền phần nhận → nghĩa vụ partial_delivery (syncPartial); kho
+//     nhận phiếu partial_delivery thì không mở thêm.
 //
 // Sự kiện giao lại không mở thêm (unique (đơn, nguồn, phiếu)). Payload hỏng → queue.ErrPermanent.
 //
@@ -60,11 +61,11 @@ type Consumer struct {
 // Name trả ConsumerName.
 func (Consumer) Name() string { return ConsumerName }
 
-// Topics trả năm sự kiện đơn consumer nghe.
+// Topics trả sáu sự kiện đơn consumer nghe.
 func (Consumer) Topics() []string {
 	return []string{
 		topicCancelled, order.TopicOrderReturned, order.TopicOrderPartiallyReturned, order.TopicOrderCreated,
-		order.TopicOrderUpdated,
+		order.TopicOrderUpdated, order.TopicOrderDelivered,
 	}
 }
 
@@ -78,7 +79,7 @@ func (c Consumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.Tx) e
 	switch e.Topic {
 	case topicCancelled:
 		return c.cancelled(ctx, tx, q, e.TenantID, p.OrderID)
-	case order.TopicOrderUpdated:
+	case order.TopicOrderUpdated, order.TopicOrderDelivered:
 		return c.resync(ctx, tx, p.OrderID)
 	case order.TopicOrderCreated:
 		o, err := orderOf(ctx, q, p.OrderID)

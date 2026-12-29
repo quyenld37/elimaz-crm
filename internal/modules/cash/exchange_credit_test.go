@@ -28,6 +28,12 @@ type exchangeCase struct {
 // đủ tỉnh, xã → đơn thay thế confirmed ngay, chưa gửi hãng).
 func (e *payEnv) exchanged(price int64) exchangeCase {
 	e.t.Helper()
+	return e.exchangedQty(price, 1)
+}
+
+// exchangedQty như exchanged, đơn thay thế có qty cái vB'.
+func (e *payEnv) exchangedQty(price int64, qty int32) exchangeCase {
+	e.t.Helper()
 	e.staff.SeedAdminUnits(e.t)
 	var va, vb, vb2 uuid.UUID
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
@@ -45,7 +51,7 @@ func (e *payEnv) exchanged(price int64) exchangeCase {
 		c.ret, err = e.w.CreateReturn(ctx, tx, e.seller, c.orig.ID, order.CreateReturnInput{
 			Kind: order.ReturnExchange, Lines: []order.ReturnLineInput{{OrderItemID: c.itemB, Quantity: 1}},
 			Reason: "Đổi size", Replacement: &order.CreateInput{
-				IdempotencyKey: uuid.New(), Lines: []order.LineInput{{VariantID: vb2, Quantity: 1}},
+				IdempotencyKey: uuid.New(), Lines: []order.LineInput{{VariantID: vb2, Quantity: qty}},
 				ShipAddress: &order.ShipAddress{
 					Name: "Chị Lan", Phone: "0901234567", Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001",
 				},
@@ -59,7 +65,7 @@ func (e *payEnv) exchanged(price int64) exchangeCase {
 		e.t.Fatalf("phiếu đổi: %+v", c.ret)
 	}
 	c.replacement = *c.ret.ReplacementOrderID
-	if m := e.money(c.replacement); m.cod != price || m.status != order.StatusConfirmed {
+	if m := e.money(c.replacement); m.cod != price*int64(qty) || m.status != order.StatusConfirmed {
 		e.t.Fatalf("đơn thay thế trước consumer: %+v", m)
 	}
 	return c
