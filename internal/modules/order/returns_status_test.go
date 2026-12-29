@@ -30,7 +30,7 @@ func (e *orderEnv) orderInStatus(status string, v uuid.UUID) order.Order {
 	return o
 }
 
-// leaveConfirmed đưa đơn confirmed o sang cancelled, cancel_requested hoặc returned (confirmed: để nguyên).
+// leaveConfirmed đưa đơn confirmed o sang cancelled hoặc cancel_requested (confirmed: để nguyên).
 func (e *orderEnv) leaveConfirmed(o order.Order, status string) {
 	e.t.Helper()
 	if status == order.StatusConfirmed {
@@ -40,12 +40,6 @@ func (e *orderEnv) leaveConfirmed(o order.Order, status string) {
 		s := uuid.New()
 		if err := e.attachBy(o.ID, s); err != nil {
 			e.t.Fatal(err)
-		}
-		if status == order.StatusReturned {
-			e.mustOnEvent(o.ID, s, order.StepPickedUp, true)
-			r := e.openCarrierReturn(o.ID, s)
-			e.mustReceive(r, receiveAll(r, order.ConditionSellable)...)
-			return
 		}
 		o = e.get(o.ID)
 	}
