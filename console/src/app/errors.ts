@@ -226,7 +226,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   already_assigned: "Hội thoại đã có người khác nhận. Tải lại để xem ai đang phụ trách",
   assignee_not_allowed: "Nhân viên này không còn hoạt động hoặc không được xem Page này",
   attachment_not_ready: "Ảnh đang được xử lý, chờ vài giây rồi thử lại",
-  attachment_rejected: "Tệp không dùng được: không phải ảnh hợp lệ hoặc quá lớn",
+  attachment_rejected: "Tệp không gửi được: sai loại, quá lớn hoặc kênh chat không nhận. Thử tệp khác",
   channel_read_only: "Page đang ở chế độ chỉ xem, chưa gửi được. Quản lý bật gửi thật ở màn Kênh kết nối",
   comment_claimed: "Comment này đã được lên đơn. Tải lại để xem đơn",
   oauth_state_invalid: "Phiên đăng nhập Facebook đã hết hạn hoặc đã dùng. Bấm Kết nối Page lại từ đầu",
