@@ -168,9 +168,13 @@ func (c *Channel) uploadImage(ctx context.Context, pageID string, cred channel.C
 }
 
 // UploadMedia đưa ảnh, video của nhân viên lên Pancake (upload_contents), trả content_id cho cmd.ContentID. Tệp chỉ đi
-// qua bộ nhớ; log chỉ có loại lời gọi, thời gian (exchange). Lỗi xếp lớp bằng ClassifyError.
+// qua bộ nhớ; log chỉ có loại lời gọi, thời gian (exchange) và khi hỏng thì lớp lỗi, mã Pancake trả. Lỗi xếp lớp bằng ClassifyError.
 func (c *Channel) UploadMedia(ctx context.Context, acc channel.ChannelAccount, cred channel.Credentials, _, name string, data []byte) (string, error) {
-	return c.client.Upload(ctx, acc.ExternalID, cred.AccessToken, name, data, mediaTimeout)
+	id, err := c.client.Upload(ctx, acc.ExternalID, cred.AccessToken, name, data, mediaTimeout)
+	if ae, ok := asAPIError(err); ok {
+		c.client.o.Logger.WarnContext(ctx, "Pancake không nhận tệp", "class", string(Classify(err)), "http", ae.HTTPStatus, "code", ae.Code)
+	}
+	return id, err
 }
 
 // Classify xếp lỗi của adapter: dựng yêu cầu lỗi → permanent; lỗi mạng chưa gửi → not_sent_retry, có thể đã gửi →

@@ -2,11 +2,14 @@ package pancake_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"io"
+	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"elimaz.com.vn/crm/internal/adapters/pancake"
@@ -115,5 +118,50 @@ func TestSendImage_SizeLimit(t *testing.T) {
 func TestFeatures_MediaOffByDefault(t *testing.T) {
 	if pancake.New(pancake.Options{}).Features().MediaUpload || !pancake.New(pancake.Options{MediaEnabled: true}).Features().MediaUpload {
 		t.Fatal("MediaUpload phải theo MediaEnabled, mặc định tắt")
+	}
+}
+
+// Video khách nhận hay shop gửi: Pancake để ảnh bìa ở url, tệp xem được ở video_data.url (thấy thật 29/12/2026).
+func TestVideoAttachment_PlayableURL(t *testing.T) {
+	a := pancake.New(pancake.Options{})
+	for name, tc := range map[string]struct{ att, want string }{
+		"có video_data":    {`[{"type":"video","url":"https://content.pancake.vn/bia.jpg","video_data":{"url":"https://video.xx.fbcdn.net/v.mp4"}}]`, "https://video.xx.fbcdn.net/v.mp4"},
+		"không video_data": {`[{"type":"video","url":"https://content.pancake.vn/v.mp4"}]`, "https://content.pancake.vn/v.mp4"},
+		"video_data null":  {`[{"type":"video","url":"https://content.pancake.vn/v.mp4","video_data":null}]`, "https://content.pancake.vn/v.mp4"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r, err := a.Split(hook(page, "INBOX", "m_v", "", tc.att))
+			if err != nil || len(r.Events) != 1 {
+				t.Fatalf("Split = %+v, %v", r, err)
+			}
+			var m channel.MessagePayload
+			if err := json.Unmarshal(r.Events[0].Payload, &m); err != nil {
+				t.Fatal(err)
+			}
+			if len(m.Attachments) != 1 || m.Attachments[0].Type != "video" || m.Attachments[0].URL != tc.want {
+				t.Fatalf("tệp = %+v, muốn %s", m.Attachments, tc.want)
+			}
+		})
+	}
+}
+
+// Tải tệp hỏng thì log nói mã Pancake trả, để biết Pancake từ chối hay hết hạn; không có token, mã Page.
+func TestUploadMedia_LogsCode(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"success":false,"message_code":"upload_failed","message":"nội dung riêng"}`))
+	}))
+	t.Cleanup(srv.Close)
+	var logs bytes.Buffer
+	a := pancake.New(pancake.Options{BaseURL: srv.URL, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+	acc, cred := target()
+	if _, err := a.UploadMedia(t.Context(), acc, cred, "video", "video.mp4", []byte("x")); err == nil {
+		t.Fatal("bị từ chối mà không lỗi")
+	}
+	got := logs.String()
+	if !strings.Contains(got, "code=upload_failed") || !strings.Contains(got, "class=permanent") {
+		t.Errorf("log = %q; muốn có mã và lớp lỗi", got)
+	}
+	if strings.Contains(got, tok) || strings.Contains(got, page) || strings.Contains(got, "nội dung riêng") {
+		t.Error("log mang token, mã Page hay nội dung trả lời")
 	}
 }

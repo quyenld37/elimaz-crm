@@ -1,7 +1,7 @@
 # ADR-54 — Gửi ảnh, video thẳng qua Pancake, CRM không lưu tệp
 
 Trạng thái: đã duyệt cùng plan `docs/plan/ky-thuat/hop-chat-may-chu.md`, PR HC-5. Thử thật 28/12/2026: ảnh gửi được,
-video bị từ chối vì thiếu loại tệp, đã sửa, chờ thử lại sau deploy.
+video chưa dùng được, xem mục thử lại 29/12.
 Ngày: 27/12/2026
 Kiểm bằng: `TestOriginMediaUpload` (`internal/httpapi/middleware_test.go`), `internal/httpapi/handlers_media_test.go`, `internal/modules/conversation/internal/send/media_test.go`,
 `internal/adapters/pancake/media_test.go`.
@@ -47,6 +47,24 @@ thì bước đưa sang Facebook thành công. Từ nay phần tệp mang loại
 
 Tài liệu Pancake ghi video cho Facebook phải là H.264, dưới 30 hình/giây, dưới 15 MB. Chưa thử: video HEVC (iPhone mặc
 định), 60 hình/giây, video trên 9,3 MB, `content_id` sống bao lâu, 500 KB là 500.000 hay 512.000 byte (CRM lấy số nhỏ).
+
+## Thử lại sau khi gắn loại tệp (29/12/2026, bản `d0878cac5`)
+
+| Video | Tải lên Pancake | Gửi tới Facebook |
+|---|---|---|
+| MP4 24 hình/giây, 122 KB, 5 giây | nhận, 0,7 giây | **đã gửi** |
+| MP4 30 hình/giây, 189 KB, 5 giây | từ chối sau 8,5 giây | |
+| MP4 24 hình/giây, 4,3 MB | hết hạn 55 giây, lần hai từ chối sau 13 giây | |
+| MP4 30 hình/giây, 4,6 MB | hết hạn 55 giây hai lần, lần ba nhận | quá 15 giây không trả lời, khách không nhận; gửi lại bị từ chối ngay |
+| MP4 30 hình/giây, 9,3 MB (đã tải hôm trước) | nhận, 1,1 giây | từ chối |
+| MOV HEVC (kiểu iPhone), 6,1 MB | hết hạn 55 giây, bốn lần | |
+
+Gắn loại tệp là cần nhưng **chưa đủ**: chỉ một trong sáu video tới khách. Đường mạng không phải nguyên nhân: cùng máy chủ, gửi
+4,6 MB không token tới `upload_contents` luôn trả lời dưới 2 giây, cả trên kết nối mới lẫn kết nối đã nghỉ 5 tới 75 giây.
+Pancake chậm hoặc từ chối ở bước xử lý video; chưa biết mã lỗi vì log cũ không ghi, nay ghi (`TestUploadMedia_LogsCode`).
+Chưa dùng được việc gửi video cho nhân viên tới khi rõ mã lỗi hoặc Pancake trả lời.
+
+Tin video Pancake trả về để ảnh bìa ở `url`, tệp xem được ở `video_data.url` (`TestVideoAttachment_PlayableURL`).
 
 ## Hệ quả
 
