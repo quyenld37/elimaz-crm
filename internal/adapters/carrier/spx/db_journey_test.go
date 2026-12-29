@@ -196,9 +196,10 @@ func (e *dbEnv) send(t *testing.T) *parcel {
 		return err //nolint:wrapcheck // test
 	})
 	e.drain(t)
-	p.tracking = p.shipment().TrackingCode
-	if !e.srv.Has(p.tracking) {
-		t.Fatalf("SPX giả không có kiện mã %q", p.tracking)
+	s := p.shipment()
+	p.tracking = s.TrackingCode
+	if p.tracking == "" || !e.srv.Has(s.Code) {
+		t.Fatalf("SPX giả không có kiện %q, mã hãng %q", s.Code, p.tracking)
 	}
 	p.is("vừa gửi SPX", waitingWorld())
 	return p
