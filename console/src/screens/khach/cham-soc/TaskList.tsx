@@ -1,5 +1,5 @@
 // Việc hôm nay (việc 1): ba nhóm Quá hạn, Hôm nay, 7 ngày tới. Máy tính một bảng, điện thoại mỗi việc một thẻ.
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { CircleCheckBig, Gift, Lock, MessageCircle, Phone as PhoneIcon, PhoneOff, RefreshCw } from "lucide-react";
 import { useNow } from "../../../app/useNow";
@@ -17,13 +17,13 @@ import {
   TableLoading,
   formatCount,
   formatDate,
-  useCursors,
   useDebounced,
   useLinkParams,
   usePerms,
 } from "../../../shared/khung";
 import { searchable } from "../tabRules";
 import { careKey, listCareStaff, listCareTasks } from "./careApi";
+import { useCareList } from "./useCare";
 import { KindBadge, Phone } from "./careParts";
 import { contactText, GROUPS, GROUP_TEXT, KINDS, KIND_TEXT, dueText, groupOf, reachOf } from "./careRules";
 import type { CareTask } from "../../../api";
@@ -49,13 +49,7 @@ export function TaskList() {
     ...(q === "" ? {} : { q }),
     limit: Number(size),
   };
-  const pages = useCursors(filter);
-  const query = { ...filter, ...pages.page };
-  const list = useQuery({
-    queryKey: careKey("tasks", query),
-    placeholderData: keepPreviousData,
-    queryFn: () => listCareTasks(query),
-  });
+  const { pages, list } = useCareList("tasks", filter, listCareTasks);
   const staff = useQuery({ queryKey: careKey("staff"), queryFn: listCareStaff });
   const rows = list.data?.items ?? [];
   const groups = GROUPS.map((g) => ({

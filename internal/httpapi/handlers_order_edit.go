@@ -90,7 +90,7 @@ func editOrderInput(req *gen.UpdateOrderRequest) order.EditInput {
 		for _, l := range req.Lines {
 			ls = append(ls, order.EditLine{
 				ItemID: optUUID(l.ItemId), VariantID: l.VariantId, Quantity: l.Qty, LineDiscount: int64(l.LineDiscount.Or(0)),
-				UnitPrice: optMoney(l.UnitPrice),
+				UnitPrice: optMoney(l.UnitPrice), Campaign: campaignClaimIn(l.Campaign),
 			})
 		}
 		in.Lines = &ls
@@ -120,6 +120,7 @@ func isOrderEditRefusal(err error) bool {
 	for _, e := range append(prepaidRefusals(), errForbiddenTarget,
 		order.ErrNotFound, order.ErrVersionConflict, order.ErrInvalidTransition, order.ErrLockedByShipment,
 		order.ErrAddressIncomplete, order.ErrDiscountNeedsApproval, order.ErrDiscountForbidden, order.ErrPriceForbidden,
+		order.ErrCampaignChanged,
 		order.ErrInvalidInput, order.ErrOutOfStock,
 		order.ErrNotForSale, order.ErrMixedSellers, order.ErrVariantNotFound, order.ErrTotalOverflow,
 		order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds, order.ErrTrafficSourceInactive, order.ErrReturnNotAllowed,

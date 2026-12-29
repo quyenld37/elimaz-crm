@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { AlarmClock, Check, Plus, X } from "lucide-react";
+import { AlarmClock, BellRing, Check, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   completeReminder,
@@ -32,6 +32,8 @@ import {
 import { canOnPage } from "../conversation/conversationRules";
 import { detailQuery, idem } from "../conversation/messageWrites";
 import { TagMenu, useTagToggle } from "../TagMenu";
+import { NEXT_OPEN } from "../../khach/cham-soc/nextApi";
+import { WaitForm } from "../../khach/cham-soc/WaitForm";
 import { AssignPopover } from "./AssignPopover";
 import { myReminders, orderChip } from "./infoRules";
 import { cardQuery, remindersKey } from "./keys";
@@ -125,12 +127,47 @@ export function InfoTab({ conversationId }: { conversationId: string }) {
         customerName={d.conversation.customer.name}
         canReply={can("conversation.reply")}
       />
+      {NEXT_OPEN && c !== undefined && canCustomer && can("customer.care.work") && (
+        <WaitSection customer={{ id: c.customer.rootId, name: d.conversation.customer.name }} />
+      )}
       {canOrder && !failed && (
         <Block title="Đơn gần đây">
           {c === undefined ? <LoadingLines /> : <RecentOrders card={c} canCustomer={canCustomer} onOpen={openOrder} />}
         </Block>
       )}
     </div>
+  );
+}
+
+/** Khách hỏi món đang hết: ghi lại để hàng về thì có việc báo khách. */
+function WaitSection({ customer }: { customer: { id: string; name: string } }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Block
+      title="Chờ hàng về"
+      aside={
+        <Button
+          variant="outline"
+          size="sm"
+          className="max-md:h-11"
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
+          <BellRing /> Báo khi có hàng
+        </Button>
+      }
+    >
+      <p className="text-small text-foreground-mid">Khách hỏi món đang hết thì ghi lại ở đây.</p>
+      {open && (
+        <WaitForm
+          customer={customer}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      )}
+    </Block>
   );
 }
 

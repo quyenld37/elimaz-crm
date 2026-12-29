@@ -92,6 +92,8 @@ type errorBody struct {
 	// Chỉ có ở quote_changed (Task 194): báo giá CRM hiện tại (WebQuote); item_unavailable: biến thể không bán được.
 	Quote      json.RawMessage `json:"quote,omitempty"`
 	VariantIDs []string        `json:"variantIds,omitempty"`
+	// Chỉ có ở campaign_changed (KM-5): giá chiến dịch hiện tại của các dòng lệch (CampaignPrice).
+	CampaignPrices json.RawMessage `json:"campaignPrices,omitempty"`
 	// Chỉ có ở version_conflict của setRoleFunction (PQ-4): bản mới của nhóm (PermissionMatrixRole).
 	Role json.RawMessage `json:"role,omitempty"`
 	// Chỉ có ở template_variable_missing (M4 Task 161): tên biến của mẫu thiếu giá trị; print_template_keyword,
@@ -319,6 +321,9 @@ func detailedError(err error) (errorBody, int, bool) {
 		return body, status, true
 	}
 	if body, status, ok := orderFallbackDetail(err); ok {
+		return body, status, true
+	}
+	if body, status, ok := campaignChangedDetail(err); ok {
 		return body, status, true
 	}
 	if body, status, ok := printTemplateDetail(err); ok {

@@ -36282,6 +36282,93 @@ func (s *Server) handlePutViewLimitsRequest(args [0]string, argsEscaped bool, w 
 	}
 }
 
+// handleQuoteStaffCampaignsRequest handles quoteStaffCampaigns operation.
+//
+// Chỉ tính chiến dịch đang chạy áp "Mọi đơn" (appliesTo = all_orders). Biến thể
+// không bán được thì không có trong kết quả; biến thể không có chiến dịch thì
+// dòng không có campaign. Lúc tạo, sửa đơn máy chủ tính lại: lệch → 409
+// campaign_changed kèm giá mới.
+//
+// POST /api/v1/orders/campaign-prices
+func (s *Server) handleQuoteStaffCampaignsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: QuoteStaffCampaignsOperation,
+			ID:   "quoteStaffCampaigns",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeQuoteStaffCampaignsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response QuoteStaffCampaignsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    QuoteStaffCampaignsOperation,
+			OperationSummary: "Giá chiến dịch lúc này của các biến thể cho đơn nhân viên đang lên; chỉ đọc (KM-5)",
+			OperationID:      "quoteStaffCampaigns",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *QuoteStaffCampaignsRequest
+			Params   = struct{}
+			Response = QuoteStaffCampaignsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.QuoteStaffCampaigns(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.QuoteStaffCampaigns(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeQuoteStaffCampaignsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleReceiveReturnRequest handles receiveReturn operation.
 //
 // Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món

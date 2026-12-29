@@ -85,7 +85,8 @@ func mergeLines(items []LineInput) ([]LineInput, error) {
 			continue
 		}
 		discount, ok := addMoney(out[i].LineDiscount, it.LineDiscount)
-		if it.Quantity > math.MaxInt32-out[i].Quantity || !ok || !samePrice(out[i].UnitPrice, it.UnitPrice) { // số lượng đã kiểm > 0 ở prepare
+		if it.Quantity > math.MaxInt32-out[i].Quantity || !ok ||
+			!samePrice(out[i].UnitPrice, it.UnitPrice) || !sameClaim(out[i].Campaign, it.Campaign) { // số lượng đã kiểm > 0 ở prepare
 			return nil, ErrInvalidInput
 		}
 		out[i].Quantity += it.Quantity

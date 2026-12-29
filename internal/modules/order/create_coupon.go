@@ -24,8 +24,8 @@ var errCouponTotalsMoved = errors.New("order: không ghi được tổng tiền 
 // không thì SĐT người nhận (mã gắn SĐT còn khớp khi SĐT đó là danh tính của nhóm khách — promotion kiểm, cùng luật với
 // lúc sửa đơn); bị từ chối (kể cả phần giảm 0: zero_discount) → lỗi bọc *promotion.RejectError. Tính lại bằng
 // pricing.Compute với CouponDiscount, ghi tổng đơn (cod_amount = grand_total) và phần chia về dòng itemIDs (thứ tự
-// nhập). Chỉ sửa dòng của chính đơn vừa chèn. Đơn web (p.web): nền và phần chia về dòng theo couponBases như
-// QuoteWeb.
+// nhập). Chỉ sửa dòng của chính đơn vừa chèn. Đơn có dòng thuộc chiến dịch cấm mã (web hay nhân viên lên): nền và phần chia
+// về dòng theo couponNet, như QuoteWeb và lúc sửa đơn.
 func (w Writer) applyCoupon(ctx context.Context, tx pgx.Tx, p prepared, d drafted, cust customer.OrderCustomer,
 	orderID uuid.UUID, itemIDs []uuid.UUID, a Actor, now time.Time,
 ) error {
@@ -34,11 +34,11 @@ func (w Writer) applyCoupon(ctx context.Context, tx pgx.Tx, p prepared, d drafte
 	if phone == "" && p.addr != nil {
 		phone = p.addr.Phone
 	}
-	base := t.Subtotal - t.LineDiscountTotal - t.OrderDiscount
-	var webBases []int64
-	if p.web != nil { // đơn web: nền như QuoteWeb (bỏ dòng chiến dịch cấm mã); không có giảm cấp đơn
-		webBases, base = couponBases(t.Lines, func(i int) bool { return !p.web.noCoupon[d.lines[i].variant.ID] })
-	}
+	before := t // chưa có mã
+	bases, base := couponNet(t, func(i int) bool {
+		l := d.lines[i]
+		return (p.web != nil && p.web.noCoupon[l.variant.ID]) || (l.campaign != nil && l.campaign.NoCoupon)
+	})
 	r, err := promotion.Writer{Events: w.Events, Queue: w.Queue}.Redeem(ctx, tx, p.coupon,
 		promotion.OrderRef{TenantID: a.TenantID, ID: orderID, Version: d.version},
 		promotion.EvalInput{
@@ -71,9 +71,10 @@ func (w Writer) applyCoupon(ctx context.Context, tx pgx.Tx, p prepared, d drafte
 	for i, l := range t.Lines {
 		alloc.Allocated[i], alloc.Net[i] = l.Allocated, l.Net
 	}
-	if webBases != nil { // mã chỉ chia về dòng được áp (OrderDiscount = 0 nên phần chia chỉ là mã)
-		for i, x := range pricing.Allocate(webBases, r.Discount) {
-			alloc.Allocated[i], alloc.Net[i] = x, t.Lines[i].Base-x
+	if bases != nil { // mã chỉ chia về dòng được áp, cộng phần giảm cấp đơn đã chia
+		for i, x := range pricing.Allocate(bases, r.Discount) {
+			alloc.Allocated[i] = before.Lines[i].Allocated + x
+			alloc.Net[i] = t.Lines[i].Base - alloc.Allocated[i]
 		}
 	}
 	n, err = q.SetOrderItemAllocation(ctx, alloc)

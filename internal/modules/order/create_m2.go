@@ -61,12 +61,14 @@ const (
 const LiveRefPrefix = "fb_comment:"
 
 // LineInput là một dòng đơn nhập: biến thể, số lượng (> 0, int32 như inventory.ReserveLine), giảm giá dòng (đồng),
-// UnitPrice là giá bán nhân viên gõ (nil: giá hiện hành của biến thể), chỉ ở đơn được sửa giá (staffOrder).
+// UnitPrice là giá bán nhân viên gõ (nil: giá hiện hành của biến thể), chỉ ở đơn được sửa giá (staffOrder). Campaign: giá
+// theo chiến dịch nhân viên đang thấy (KM-5), không có ở đơn web, đơn đổi hàng.
 type LineInput struct {
 	VariantID    uuid.UUID
 	Quantity     int32
 	LineDiscount int64
 	UnitPrice    *int64
+	Campaign     *CampaignClaim
 }
 
 // PriceChange là một dòng có giá bán gõ tay khác giá trước đó (tạo đơn, dòng mới: giá của biến thể; dòng đang có: giá
@@ -123,6 +125,9 @@ type CreateInput struct {
 	// KeepPrices: người lên đơn không được gõ giá bán — đơn giá mọi dòng phải đúng giá hiện hành của biến thể (sai →
 	// ErrPriceForbidden).
 	KeepPrices bool
+	// AutoCampaign: dòng không nêu chiến dịch, không gõ giá, không giảm tay được tự áp chiến dịch đang chạy (chốt live: không
+	// có người xem giá).
+	AutoCampaign bool
 }
 
 // Warning là cảnh báo kèm đơn vừa tạo (đơn vẫn tạo): Code (WarningPhoneBelongsToOtherCustomer, possible_duplicate) và
@@ -290,7 +295,7 @@ func prepare(in CreateInput) (prepared, error) {
 			return prepared{}, fmt.Errorf("%w: mã giảm giá", ErrInvalidInput)
 		}
 	}
-	if err := checkLines(in.Lines, staffOrder(p.channel, in.ExternalRef)); err != nil {
+	if err := checkLines(in.Lines, staffOrder(p.channel, in.ExternalRef), p.channel != ChannelWeb && p.oType == OrderTypeShip); err != nil {
 		return prepared{}, err
 	}
 	var err error
@@ -324,14 +329,17 @@ func prepare(in CreateInput) (prepared, error) {
 	return p, nil
 }
 
-// checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán.
-func checkLines(lines []LineInput, editable bool) error {
+// checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán; campaigns: dòng được nêu chiến dịch.
+func checkLines(lines []LineInput, editable, campaigns bool) error {
 	for _, l := range lines {
 		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || !validUnitPrice(l.UnitPrice) {
 			return ErrInvalidInput
 		}
 		if l.UnitPrice != nil && !editable {
 			return fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
+		}
+		if !validClaim(l.Campaign, l.UnitPrice, l.LineDiscount) || (l.Campaign != nil && !campaigns) {
+			return fmt.Errorf("%w: chiến dịch của dòng đơn", ErrInvalidInput)
 		}
 	}
 	return nil
@@ -446,8 +454,8 @@ func (p prepared) fingerprint() []byte {
 }
 
 // storedFingerprint: mã băm của đơn đã lưu o (mã giảm giá đang dùng coupon), so được với prepared.fingerprint của đầu
-// vào withCustomer.
-func storedFingerprint(o Order, coupon string, withCustomer bool) []byte {
+// vào withCustomer (auto: CreateInput.AutoCampaign). Dòng của o đã có chiến dịch (attachCampaigns).
+func storedFingerprint(o Order, coupon string, withCustomer, auto bool) []byte {
 	f := fingerprint{
 		Coupon: strings.ToUpper(coupon),
 		Seller: o.SellerID, Warehouse: o.WarehouseID, Channel: o.Channel, CarrierNote: o.CarrierNote, Type: o.OrderType,
@@ -462,7 +470,7 @@ func storedFingerprint(o Order, coupon string, withCustomer bool) []byte {
 		f.Customer = &o.CustomerID
 	}
 	for _, it := range o.Items {
-		f.Lines = append(f.Lines, LineInput{VariantID: it.VariantID, Quantity: it.Qty, LineDiscount: it.LineDiscount})
+		f.Lines = append(f.Lines, it.asInput(auto))
 	}
 	return f.sum()
 }
@@ -499,11 +507,14 @@ func replay(ctx context.Context, tx pgx.Tx, p prepared) (CreateResult, bool, err
 	if err != nil {
 		return CreateResult{}, false, err
 	}
+	if err := attachCampaigns(ctx, store.New(tx), &o); err != nil {
+		return CreateResult{}, false, err
+	}
 	coupon, err := promotion.OrderCouponCode(ctx, tx, id)
 	if err != nil {
 		return CreateResult{}, false, fmt.Errorf("mã giảm giá của đơn đã có: %w", err)
 	}
-	if !bytes.Equal(storedFingerprint(o, coupon, p.in.Customer.CustomerID != nil), p.fingerprint()) ||
+	if !bytes.Equal(storedFingerprint(o, coupon, p.in.Customer.CustomerID != nil, p.in.AutoCampaign), p.fingerprint()) ||
 		!p.samePrices(o) {
 		return CreateResult{}, false, ErrDuplicateOrder
 	}
@@ -522,8 +533,9 @@ type drafted struct {
 	draftExpiresAt pgtype.Timestamptz
 }
 
-// pricedLines đọc biến thể bán được và đơn giá của các dòng; KeepPrices mà có dòng lệch giá hiện hành → ErrPriceForbidden.
-func (p prepared) pricedLines(ctx context.Context, tx pgx.Tx) ([]line, error) {
+// pricedLines đọc biến thể bán được, đơn giá và chiến dịch lúc now của các dòng; KeepPrices mà có dòng lệch giá hiện hành →
+// ErrPriceForbidden; chiến dịch nêu đã đổi → *CampaignChangedError.
+func (p prepared) pricedLines(ctx context.Context, tx pgx.Tx, now time.Time) ([]line, error) {
 	who := catalog.ForStaff
 	if p.web != nil {
 		who = catalog.ForWeb
@@ -535,7 +547,14 @@ func (p prepared) pricedLines(ctx context.Context, tx pgx.Tx) ([]line, error) {
 	if p.in.KeepPrices && len(priceChanges(lines)) > 0 {
 		return nil, ErrPriceForbidden
 	}
-	return lines, nil
+	if p.web != nil {
+		return lines, nil
+	}
+	changed, err := applyCampaigns(ctx, tx, p.seller, p.lines, lines, p.in.AutoCampaign, now)
+	if err != nil {
+		return nil, err
+	}
+	return lines, campaignChanged(changed)
 }
 
 // draft đọc (không khóa) nguồn đơn, biến thể, đơn vị hành chính, cài đặt; tính tiền và xét ngưỡng duyệt giảm giá
@@ -546,12 +565,16 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 			return drafted{}, err
 		}
 	}
-	lines, err := p.pricedLines(ctx, tx)
+	lines, err := p.pricedLines(ctx, tx, now)
 	if err != nil {
 		return drafted{}, err
 	}
 	in := pricing.Input{OrderDiscount: p.in.OrderDiscount, ShippingFee: p.in.ShippingFee}
+	var campaigns int64
 	for i, l := range lines {
+		if l.campaign != nil {
+			campaigns += l.discount
+		}
 		in.Lines = append(in.Lines, pricing.Line{
 			Key: i, Qty: int64(l.qty), UnitPrice: l.price, LineDiscount: l.discount,
 		})
@@ -562,16 +585,17 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 	}
 	// Cài đặt chỉ cần cho đơn nháp (hạn) và đơn có giảm tay (ngưỡng duyệt; tỷ lệ 0 không bao giờ vượt ngưỡng ≥ 0): đơn
 	// kiểu M1 không đòi tenant đã có dòng cài đặt.
-	// Đơn web: giảm dòng là giảm chiến dịch (webPricing), không xét ngưỡng.
+	// Đơn web: giảm dòng là giảm chiến dịch (webPricing), không xét ngưỡng. Đơn nhân viên: bỏ phần giảm chiến dịch.
+	manual := withoutCampaign(totals, campaigns)
 	var s Settings
-	if p.status == StatusDraft || (p.web == nil && pricing.ManualDiscountBP(totals) > 0) {
+	if p.status == StatusDraft || (p.web == nil && pricing.ManualDiscountBP(manual) > 0) {
 		if s, err = LoadSettings(ctx, tx); err != nil {
 			return drafted{}, err
 		}
 	}
 	d := drafted{lines: lines, pricing: in, totals: totals, approval: approval{status: p.status}}
 	if p.web == nil {
-		d.approval = decideApproval(p.status, totals, s, a, now)
+		d.approval = decideApproval(p.status, manual, s, a, now)
 	}
 	// version = số sự kiện của lần tạo (created seq 1, confirmed seq 2): version luôn bằng seq của sự kiện cuối.
 	d.version = 1
@@ -692,6 +716,11 @@ func insertItems(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, p prepared, 
 		}); err != nil {
 			return nil, nil, fmt.Errorf("ghi dòng đơn: %w", err)
 		}
+		if l.campaign != nil {
+			if err := writeCampaign(ctx, q, p.seller, orderID, l.variant.ID, l.campaign, l.qty); err != nil {
+				return nil, nil, err
+			}
+		}
 		reserve[i] = inventory.ReserveLine{
 			OrderItemID: id, VariantID: l.variant.ID, WarehouseID: p.wh, Qty: l.qty,
 			AllowNegative: staffOrder(p.channel, p.in.ExternalRef),
@@ -702,12 +731,13 @@ func insertItems(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, p prepared, 
 }
 
 // line là một dòng đơn đã kiểm: biến thể bán được, số lượng, giảm dòng, đơn giá bán (giá gõ tay, không gõ thì giá hiện
-// hành của biến thể, Q23).
+// hành của biến thể, Q23), chiến dịch đang áp (discount khi đó là giảm chiến dịch cả dòng).
 type line struct {
 	variant  catalog.SaleVariant
 	qty      int32
 	discount int64
 	price    int64
+	campaign *ItemCampaign
 }
 
 // priceChanges là các dòng có đơn giá bán khác giá của biến thể.

@@ -25,3 +25,11 @@ SELECT id
 FROM ord.order_items
 WHERE seller_id = @seller_id AND order_id = @order_id
 ORDER BY position;
+
+-- name: ItemCampaigns :many
+-- Dòng của đơn nhân viên, đơn chốt live được giảm theo chiến dịch (KM-5) kèm tên chiến dịch (đã xóa → rỗng).
+SELECT i.id, i.web_campaign_id, i.web_campaign_revision, i.web_campaign_percent, i.web_campaign_discount, i.no_coupon,
+       coalesce(c.name, '')::text AS name
+FROM ord.order_items AS i
+LEFT JOIN promotion.web_campaigns_v AS c ON c.id = i.web_campaign_id AND c.seller_id = i.seller_id
+WHERE i.seller_id = @seller_id AND i.order_id = @order_id AND i.web_campaign_id IS NOT NULL;
