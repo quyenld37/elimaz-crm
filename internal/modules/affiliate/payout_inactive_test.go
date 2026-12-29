@@ -84,20 +84,27 @@ func wantNumber(t *testing.T, r xlsxtest.Row, ref, want string) {
 	}
 }
 
-func TestApproveRun_InactiveAffiliate(t *testing.T) {
+func TestApproveRun_UnpayableAffiliate(t *testing.T) {
 	t.Parallel()
-	for status, reason := range map[string]string{
-		affiliate.StatusSuspended: affiliate.BlockSuspended, affiliate.StatusClosed: affiliate.BlockClosed,
+	for _, c := range []struct {
+		name   string
+		change func(e *flowEnv, id uuid.UUID)
+		want   error
+		reason string
+	}{
+		{"tạm dừng", func(e *flowEnv, id uuid.UUID) { e.setStatus(id, affiliate.StatusSuspended) }, affiliate.ErrAffiliateSuspended, affiliate.BlockSuspended},
+		{"đóng", func(e *flowEnv, id uuid.UUID) { e.setStatus(id, affiliate.StatusClosed) }, affiliate.ErrAffiliateSuspended, affiliate.BlockClosed},
+		{"đổi tên", func(e *flowEnv, id uuid.UUID) { e.rename(id, "Tên Mới") }, affiliate.ErrIdentityUnverified, affiliate.BlockIdentity},
 	} {
-		t.Run(status, func(t *testing.T) {
+		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			e := newFlowEnv(t)
 			fs := e.payable(2)
 			off, on := fs[0].ID, fs[1].ID
 			r := e.createRun("2027-01", inFeb)
-			e.setStatus(off, status)
+			c.change(e, off)
 
-			e.refused("duyệt kỳ", affiliate.ErrAffiliateSuspended, e.approve(r, inFeb))
+			e.refused("duyệt kỳ", c.want, e.approve(r, inFeb))
 			got, ps := e.run(r.ID)
 			if got.Status != affiliate.RunDraft || got.Version != r.Version || ps[off].Status != affiliate.PayoutDraft ||
 				ps[on].Status != affiliate.PayoutDraft {
@@ -110,8 +117,8 @@ func TestApproveRun_InactiveAffiliate(t *testing.T) {
 				return err //nolint:wrapcheck // test
 			})
 			_, ps = e.run(r.ID)
-			if p := ps[off]; p.Status != affiliate.PayoutBlocked || !slices.Equal(p.BlockedReasons, []string{reason}) {
-				t.Fatalf("sau Làm mới phải bị chặn vì %s: %+v", reason, p)
+			if p := ps[off]; p.Status != affiliate.PayoutBlocked || !slices.Equal(p.BlockedReasons, []string{c.reason}) {
+				t.Fatalf("sau Làm mới phải bị chặn vì %s: %+v", c.reason, p)
 			}
 			e.app(e.approve(r, inFeb))
 			_, ps = e.run(r.ID)
@@ -206,13 +213,10 @@ func TestPayoutRun_IdentityLost(t *testing.T) {
 	t.Parallel()
 	e := newFlowEnv(t)
 	fs := e.payable(2)
-	off, on := fs[0].ID, fs[1].ID
+	off := fs[0].ID
 	r := e.createRun("2027-01", inFeb)
 	e.rename(off, "Tên Mới Một")
 	e.refused("duyệt kỳ", affiliate.ErrIdentityUnverified, e.approve(r, inFeb))
-	if got, ps := e.run(r.ID); got.Status != affiliate.RunDraft || ps[on].Status != affiliate.PayoutDraft {
-		t.Fatalf("kỳ bị đổi: %+v %+v", got, ps)
-	}
 
 	e.proveIdentity(off)
 	e.app(e.approve(r, inFeb))
@@ -223,31 +227,6 @@ func TestPayoutRun_IdentityLost(t *testing.T) {
 		t.Fatalf("xác thực lại rồi xuất: %d dòng, muốn 2", len(bank))
 	}
 	e.reconcileOK("cuối")
-}
-
-// Lối gỡ khi chưa xác thực lại được: Làm mới, kỳ chạy tiếp cho người còn lại.
-func TestRefreshRun_IdentityLost(t *testing.T) {
-	t.Parallel()
-	e := newFlowEnv(t)
-	fs := e.payable(2)
-	off, on := fs[0].ID, fs[1].ID
-	r := e.createRun("2027-01", inFeb)
-	e.rename(off, "Tên Mới")
-	e.app(func(tx pgx.Tx) (err error) {
-		r, err = e.w.RefreshRun(t.Context(), tx, r.ID, r.Version, e.sa, inFeb)
-		return err //nolint:wrapcheck // test
-	})
-	e.app(e.approve(r, inFeb))
-	_, ps := e.run(r.ID)
-	if p := ps[off]; p.Status != affiliate.PayoutBlocked || !slices.Equal(p.BlockedReasons, []string{affiliate.BlockIdentity}) {
-		t.Fatalf("sau Làm mới phải bị chặn vì danh tính: %+v", p)
-	}
-	if ps[on].Status != affiliate.PayoutApproved {
-		t.Fatalf("người còn lại phải được duyệt: %+v", ps[on])
-	}
-	if bank, _ := e.exported(r); len(bank) != 1 {
-		t.Fatalf("bảng chuyển khoản có %d dòng, muốn 1", len(bank))
-	}
 }
 
 func TestExport_TrialKeepsInactive(t *testing.T) {
