@@ -51,7 +51,7 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 4 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 | ⬜ Chưa | Nghiệm thu với máy chủ thật |
 | 5 | Tổng quan | 4/4 | ✅ 25/12 | 4/4 | ✅ 26/12 | ✅ 28/12 |  |
 | 6 | Báo cáo | 6/6 | ✅ 26/12 | 5/5 | ✅ 26/12 | ✅ 28/12 |  |
-| 7 | Khuyến mãi | 7/7 | ✅ 27/12, 29/12 | 6/6 | ✅ 25/12, 29/12 | ✅ 28/12 (Coupon) | Nghiệm thu trang thật Chiến dịch, Quà sinh nhật, Flash sale sau khi deploy |
+| 7 | Khuyến mãi | 7/7 | ✅ 27/12, 29/12 | 6/6 | ✅ 25/12, 29/12 | ✅ 28/12 (Coupon), 29/12 (còn lại) | Website chưa bán giá flash |
 | 8 | Cài đặt | 6/6 | ✅ 25/12 | 3/3 | ✅ 25/12 | ✅ 27/12 | SPX thật, in ra giấy |
 | 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12 | Đã bật đăng nhập mới trên máy chủ dev; còn thử điện thoại thật |
 | 9 | Hộp chat | 8/9 | ✅ 27/12 | 5/5 | ✅ 28/12 | ✅ 28/12, chỉ xem | Gỡ màn cũ (Màn 9b): chờ chủ shop OK danh sách xóa. Chưa bật gửi thật |
@@ -118,3 +118,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 29/12/2026 · Khuyến mãi · KM-5: đơn nhân viên lên và đơn chốt live lấy giá chiến dịch có Nơi áp "Mọi đơn", không cần quyền giảm giá; lệch giá thì báo giá mới, không tạo đơn; sửa đơn giữ giá đã chốt với khách (ADR-56) · form đơn chưa nối, chưa deploy.
 - 28/12/2026 · Khuyến mãi · KM-6: mã sinh nhật phát mới dùng được cả ở đơn nhân viên lên, đúng khách mới dùng được; mã đã phát trước đó vẫn chỉ dùng trên web. Chưa deploy.
 - 29/12/2026 · Khuyến mãi · **chủ shop chốt giao diện** Chiến dịch giảm giá, Quà sinh nhật, Flash sale và giá chiến dịch ở form đơn; bốn màn gọi API theo hợp đồng thật, mã lỗi và quyền đã đối với máy chủ · vitest cả bộ 1912 test đạt; chưa deploy, chưa nghiệm thu trang thật.
+- 29/12/2026 · Khuyến mãi · nghiệm thu trang thật (bản `844eb00c0`) đạt: chiến dịch theo danh mục cha giảm đúng ở form đơn, trang sản phẩm và giỏ web, tạm dừng hay hết giờ thì giá về cũ ở form đơn; quà sinh nhật bấm hai lần chỉ tạo một mã, khách khác dùng bị chặn, hủy đơn trả lại lượt; flash sale báo thiếu hàng, giữ tồn, thêm suất, đóng sớm trả tồn. Đã dọn dữ liệu thử. Sửa hai lỗi nhỏ: lịch không đóng khi bấm lại ngày đang chọn, danh sách gợi ý kẹt mở · chưa thử: mua flash trên website, tin sinh nhật tự gửi từ website.

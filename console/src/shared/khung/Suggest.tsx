@@ -74,7 +74,9 @@ export function Suggest<T>({
               setFocused(true);
             }}
             // Vừa chọn xong con trỏ vẫn ở trong ô: bấm lại phải mở lại danh sách.
-            onClick={() => {
+            // Lịch vừa đóng có thể giật con trỏ khỏi ô: lấy lại, không thì danh sách mở mà không có lúc rời ô để đóng.
+            onClick={(e) => {
+              e.currentTarget.focus();
               setFocused(true);
             }}
             onBlur={() => {

@@ -60,3 +60,14 @@ it("dòng đầu bị khóa: Enter chọn dòng đầu bấm được", () => {
   s.press("Enter");
   expect(s.onPick).toHaveBeenCalledExactlyOnceWith("Cầu Ông Lãnh");
 });
+
+it("con trỏ bị giật khỏi ô rồi bấm lại vào ô: ô có con trỏ, rời ô thì danh sách đóng", () => {
+  setup(["Cầu Giấy"]);
+  const box = screen.getByLabelText("Tìm");
+  fireEvent.blur(box);
+  fireEvent.click(box);
+  expect(document.activeElement).toBe(box);
+  expect(screen.queryByRole("option")).not.toBeNull();
+  fireEvent.blur(box);
+  expect(screen.queryByRole("option")).toBeNull();
+});

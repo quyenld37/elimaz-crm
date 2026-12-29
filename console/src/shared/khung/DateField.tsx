@@ -77,8 +77,8 @@ export function DateField({
             defaultMonth={picked ?? from ?? new Date()}
             disabled={outside}
             onSelect={(d) => {
-              if (d === undefined) return;
-              onChange(toKey(d));
+              // Bấm lại đúng ngày đang chọn: lịch trả undefined, ngày giữ nguyên và lịch vẫn đóng.
+              if (d !== undefined) onChange(toKey(d));
               setOpen(false);
             }}
           />
