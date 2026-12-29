@@ -17,8 +17,8 @@ import (
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
-// WebCustomerName là tên của khách mới tạo từ lượt mua flash sale (website không gửi tên; customer đòi tên 1–120 ký
-// tự; không chứa SĐT). Kế hoạch M5, bảng đối chiếu dòng B1.
+// WebCustomerName là tên tạm của khách mới tạo từ lượt mua flash sale: lúc giữ suất website chỉ có SĐT, customer đòi tên
+// 1–120 ký tự, không chứa SĐT. NameCustomer thay bằng tên người đặt khi đơn hoàn tất. Kế hoạch M5, bảng đối chiếu dòng B1.
 const WebCustomerName = "Khách website"
 
 // Flash là lượt mua flash sale của website (Task 203, M5-20): tìm hay tạo khách theo SĐT, rồi lượt mua (order.BuyFlash)
@@ -61,6 +61,18 @@ func (f *Flash) Customer(ctx context.Context, tenant uuid.UUID, phone logging.Ph
 		return uuid.Nil, fmt.Errorf("khách của lượt mua flash sale: %w", err)
 	}
 	return id, nil
+}
+
+// NameCustomer đặt tên người đặt name cho khách id còn mang tên tạm WebCustomerName, trong một transaction riêng của
+// tenant sau khi đơn đã hoàn tất (khóa dòng khách nhóm 5 không nằm sau khóa đơn nhóm 7, ADR-46).
+func (f *Flash) NameCustomer(ctx context.Context, tenant, id uuid.UUID, name string, a customer.Actor) error {
+	err := tenancy.WithTenant(ctx, f.db, tenant, func(tx pgx.Tx) error {
+		return f.customers.NameTemporary(ctx, tx, id, WebCustomerName, name, a)
+	}, db.TxAPI)
+	if err != nil {
+		return fmt.Errorf("đặt tên khách của đơn flash sale: %w", err)
+	}
+	return nil
 }
 
 // Buy chạy lượt mua in trong tx của bên gọi (db.TxFlashBuy): món không thuộc đợt in.SaleID → promotion.ErrNotFound;

@@ -134,6 +134,7 @@ func completedResult(cur Order) (WebOrderResult, bool, error) {
 	}
 	return WebOrderResult{
 		OrderID: cur.ID, Code: cur.Code, Status: cur.Status, GrandTotal: cur.GrandTotal, Replayed: true,
+		CustomerID: cur.CustomerID,
 	}, true, nil
 }
 
@@ -180,5 +181,7 @@ func (w Writer) completeDraft(ctx context.Context, tx pgx.Tx, cur Order, line st
 	if err := inventory.MarkFlashSold(ctx, tx, line.ID); err != nil {
 		return WebOrderResult{}, fmt.Errorf("bán suất flash sale: %w", err)
 	}
-	return WebOrderResult{OrderID: o.ID, Code: o.Code, Status: o.Status, GrandTotal: o.GrandTotal}, nil
+	return WebOrderResult{
+		OrderID: o.ID, Code: o.Code, Status: o.Status, GrandTotal: o.GrandTotal, CustomerID: o.CustomerID,
+	}, nil
 }

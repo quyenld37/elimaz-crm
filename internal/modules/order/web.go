@@ -77,6 +77,8 @@ type WebOrderResult struct {
 	GrandTotal  int64
 	PriceReview bool
 	Replayed    bool
+	// CustomerID chỉ có ở kết quả của CompleteFlashDraft (đơn không bị xóa): khách của đơn.
+	CustomerID uuid.UUID
 	// CreatedAt, Deleted chỉ có khi kết quả đọc lại từ đơn đã có (webOrderByRef): lúc tạo, đơn đã bị xóa.
 	CreatedAt time.Time
 	Deleted   bool

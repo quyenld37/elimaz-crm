@@ -115,12 +115,41 @@ func (w Writer) SetNameFromChannel(ctx context.Context, tx pgx.Tx, customerID uu
 	if err != nil {
 		return false, fmt.Errorf("đặt tên từ kênh: %w", err)
 	}
-	if err := w.audit(ctx, tx, row.TenantID, Actor{Type: ActorSystem}, "customer.name_from_channel", customerID, nil,
-		fieldsAudit([]string{"full_name"})); err != nil {
-		return false, err
-	}
-	if err := w.signal(ctx, tx, row.TenantID, row.RootID); err != nil {
+	if err := w.renamed(ctx, tx, row.TenantID, row.RootID, customerID, Actor{Type: ActorSystem},
+		"customer.name_from_channel"); err != nil {
 		return false, err
 	}
 	return true, nil
+}
+
+// NameTemporary đặt tên thật name cho hồ sơ customerID còn mang tên tạm temp (khách mua flash sale mới cho SĐT, tên có
+// khi hoàn tất đơn). Hồ sơ đã có tên khác thì giữ nguyên, không lỗi. Tên sai → ErrInvalidInput. Đổi được thì ghi audit
+// customer.name_from_order (chỉ tên trường) của a và báo hiệu customer.changed.
+func (w Writer) NameTemporary(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, temp, name string, a Actor) error {
+	if err := w.check(); err != nil {
+		return err
+	}
+	n, err := validName(name)
+	if err != nil {
+		return err
+	}
+	row, err := store.New(tx).SetNameOfTemporary(ctx, store.SetNameOfTemporaryParams{
+		FullName: n, NameSearch: NormalizeName(n), ID: customerID, TempName: temp,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("đặt tên thật cho khách tên tạm: %w", err)
+	}
+	return w.renamed(ctx, tx, row.TenantID, row.RootID, customerID, a, "customer.name_from_order")
+}
+
+// renamed ghi audit action (chỉ tên trường full_name) và báo hiệu sau khi đổi tên khách customerID.
+func (w Writer) renamed(ctx context.Context, tx pgx.Tx, tenantID, rootID, customerID uuid.UUID, a Actor, action string,
+) error {
+	if err := w.audit(ctx, tx, tenantID, a, action, customerID, nil, fieldsAudit([]string{"full_name"})); err != nil {
+		return err
+	}
+	return w.signal(ctx, tx, tenantID, rootID)
 }

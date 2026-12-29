@@ -41,3 +41,15 @@ SET no_ads     = @enabled::boolean,
 WHERE id = @id
   AND no_ads <> @enabled::boolean
 RETURNING tenant_id;
+
+-- name: SetNameOfTemporary :one
+-- Chỉ đổi khi hồ sơ còn mang tên tạm temp_name (một câu có điều kiện, như SetNameFromChannel). 0 dòng → pgx.ErrNoRows.
+UPDATE customer.customers
+SET full_name   = @full_name,
+    name_search = @name_search,
+    updated_at  = now(),
+    version     = version + 1
+WHERE id = @id
+  AND full_name = @temp_name
+  AND full_name <> @full_name
+RETURNING tenant_id, root_id;

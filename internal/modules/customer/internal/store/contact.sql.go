@@ -95,6 +95,43 @@ func (q *Queries) SetNameFromChannel(ctx context.Context, arg SetNameFromChannel
 	return i, err
 }
 
+const setNameOfTemporary = `-- name: SetNameOfTemporary :one
+UPDATE customer.customers
+SET full_name   = $1,
+    name_search = $2,
+    updated_at  = now(),
+    version     = version + 1
+WHERE id = $3
+  AND full_name = $4
+  AND full_name <> $1
+RETURNING tenant_id, root_id
+`
+
+type SetNameOfTemporaryParams struct {
+	FullName   string
+	NameSearch string
+	ID         uuid.UUID
+	TempName   string
+}
+
+type SetNameOfTemporaryRow struct {
+	TenantID uuid.UUID
+	RootID   uuid.UUID
+}
+
+// Chỉ đổi khi hồ sơ còn mang tên tạm temp_name (một câu có điều kiện, như SetNameFromChannel). 0 dòng → pgx.ErrNoRows.
+func (q *Queries) SetNameOfTemporary(ctx context.Context, arg SetNameOfTemporaryParams) (SetNameOfTemporaryRow, error) {
+	row := q.db.QueryRow(ctx, setNameOfTemporary,
+		arg.FullName,
+		arg.NameSearch,
+		arg.ID,
+		arg.TempName,
+	)
+	var i SetNameOfTemporaryRow
+	err := row.Scan(&i.TenantID, &i.RootID)
+	return i, err
+}
+
 const setNoAds = `-- name: SetNoAds :one
 UPDATE customer.customers
 SET no_ads     = $1::boolean,
