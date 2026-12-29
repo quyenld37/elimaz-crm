@@ -370,22 +370,23 @@ func TestDB_EveryCodeFromAwaitingPickup(t *testing.T) {
 	}
 }
 
-// SPX không có mã "giao thất bại": lần giao hỏng là 3001, CRM giữ Đang chuyển và mở việc Cần xem.
+// SPX không có mã "giao thất bại": lần giao hỏng là 3001, CRM giữ Đang chuyển và mở việc Cần xem;
+// SPX báo tiếp mã CRM hiểu thì việc tự đóng.
 func TestDB_FailedAttemptThenDelivered(t *testing.T) {
 	t.Parallel()
 	p := newDBEnv(t).send(t)
 	p.step("2001", 1, shippingWorld())
 	p.step("2006", 2, shippingWorld())
 	p.step("3001", 3, shippingWorld().withReview("unmapped_status"))
-	p.step("2006", 4, shippingWorld().withReview("unmapped_status"))
-	p.step("4001", 5, deliveredWorld().withReview("unmapped_status"))
+	p.step("2006", 4, shippingWorld())
+	p.step("4001", 5, deliveredWorld())
 }
 
 func TestDB_FailedAttemptThenReturnedToWarehouse(t *testing.T) {
 	t.Parallel()
 	e := newDBEnv(t)
 	p := e.send(t)
-	back := returningWorld().withReview("unmapped_status")
+	back := returningWorld()
 	p.step("2001", 1, shippingWorld())
 	p.step("3001", 2, shippingWorld().withReview("unmapped_status"))
 	p.step("6001", 3, back)
@@ -419,7 +420,7 @@ func TestDB_RepeatedSyncChangesNothing(t *testing.T) {
 	}{
 		{"đang chuyển", []string{"2001", "2006"}, shippingWorld()},
 		{"đã giao", []string{"2001", "2006", "4001"}, deliveredWorld()},
-		{"đang hoàn, có mã lạ", []string{"2001", "3001", "6001"}, returningWorld().withReview("unmapped_status")},
+		{"đang hoàn, có mã lạ", []string{"2001", "3001", "6001"}, returningWorld()},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := e.send(t)
@@ -486,7 +487,7 @@ func TestDB_OutOfOrderAndLateEvents(t *testing.T) {
 	}
 }
 
-// Mã lạ không chặn mã rõ tới sau, kể cả mã rõ có giờ xảy ra trước mã lạ. Việc Cần xem ở lại cho người đóng.
+// Mã lạ không chặn mã rõ tới sau, kể cả mã rõ có giờ xảy ra trước mã lạ. Việc Cần xem chỉ tự đóng khi mã rõ xảy ra sau mã lạ.
 func TestDB_UnknownCodeThenKnown(t *testing.T) {
 	t.Parallel()
 	p := newDBEnv(t).send(t)
@@ -494,7 +495,7 @@ func TestDB_UnknownCodeThenKnown(t *testing.T) {
 	p.step("9999", 5, waitingWorld().withReview(review))
 	p.step("2001", 3, shippingWorld().withReview(review))
 	p.step("8888", 6, shippingWorld().withReview(review)) // đã có việc mở cùng loại: không mở thêm
-	p.step("4001", 7, deliveredWorld().withReview(review))
+	p.step("4001", 7, deliveredWorld())
 }
 
 // cancelOrder: nhân viên hủy đơn của kiện theo ý khách; worker chưa chạy nên SPX chưa được gọi.
@@ -568,7 +569,7 @@ func TestDB_CancelRejectedFollowsRealJourney(t *testing.T) {
 		want  world
 	}{
 		{"đã lấy hàng", []string{"2001"}, shippingWorld()},
-		{"giao hỏng", []string{"2001", "3001"}, shippingWorld().withReview("unmapped_status")},
+		{"SPX tạm giữ (3001)", []string{"2001", "3001"}, shippingWorld().withReview("unmapped_status")},
 		{"đã giao", []string{"2001", "4001"}, deliveredWorld()},
 		{"đang hoàn", []string{"2001", "6001"}, returningWorld()},
 	} {
