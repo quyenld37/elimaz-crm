@@ -35,6 +35,10 @@ type (
 		Emoji string `json:"emoji"`
 		// UserID là người thả cảm xúc (tệp loại reaction).
 		UserID string `json:"user_id"`
+		// VideoData là tệp xem được của video; URL của video chỉ là ảnh bìa.
+		VideoData struct {
+			URL string `json:"url"`
+		} `json:"video_data"`
 	}
 	message struct {
 		ID             string       `json:"id"`
@@ -217,6 +221,9 @@ func attachments(in []attachment) []channel.AttachmentRef {
 			typ = "image"
 		case "video", "video_inline":
 			typ = "video"
+			if a.VideoData.URL != "" {
+				u = a.VideoData.URL
+			}
 		case "audio":
 			typ = "audio"
 		case "file", "document":
