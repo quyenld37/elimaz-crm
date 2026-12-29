@@ -294,7 +294,8 @@ func TestReturnOrder_CancelReturn(t *testing.T) {
 	}
 }
 
-// Xóa đơn gốc khi phiếu còn mở: kho vẫn nhận được hàng, đơn trả Thành công, tồn +1.
+// Xóa đơn gốc khi phiếu còn mở: đơn xóa được là đơn chưa giao nên kho không nhận (chủ shop 29/12/2026); phiếu vẫn hủy được,
+// đơn trả Đã hủy, tồn không đổi.
 func TestReturnOrder_SourceDeleted(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
@@ -302,10 +303,14 @@ func TestReturnOrder_SourceDeleted(t *testing.T) {
 	o := e.newOrderOf(v, 2)
 	r := e.mustReturn(o.ID, custReturn(rl(o.Items[0].ID, 1)))
 	e.mustDelete(e.get(o.ID))
-	before := e.balance(v).OnHand
-	e.mustReceive(r, receiveAll(r, order.ConditionSellable)...)
-	if got := e.get(*r.ReturnOrderID); got.Status != order.StatusDelivered || e.balance(v).OnHand != before+1 {
-		t.Errorf("đơn trả %s, tồn %d → %d", got.Status, before, e.balance(v).OnHand)
+	e.refusedReturn("đơn gốc đã xóa", v, order.ErrReturnNotAllowed, func() (order.Return, error) {
+		return e.receive(r, receiveAll(r, order.ConditionSellable)...)
+	})
+	if _, err := e.cancelReturn(r); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.get(*r.ReturnOrderID); got.Status != order.StatusCancelled {
+		t.Errorf("đơn trả %s, mong cancelled", got.Status)
 	}
 }
 

@@ -55,13 +55,15 @@ func TestCreatePartialReturn(t *testing.T) {
 	balanceIs(t, e.balance(vb), 9, 0, 1)
 }
 
-// Khách trả vB ×2 tạo khi đơn đang giao không cản ghi giao một phần: phiếu partial_delivery vB ×1 vẫn tạo được.
+// Khách trả vB ×2 tạo khi đơn đang giao không cản ghi giao một phần: phiếu partial_delivery vB ×1 vẫn tạo được. Món chưa
+// giao về bằng phiếu đó, nên kho nhận nó trước hay sau thì phiếu khách trả ×2 vẫn → ErrReturnQtyExceeds; hủy, lập lại đúng
+// 1 vB khách đã nhận thì nhận được, tồn vB về 10.
 func TestCreatePartialReturn_AfterCustomerReturn(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
 	o, va, vb := e.pickedUpD1()
 	ia, ib := itemOf(t, o, va).ID, itemOf(t, o, vb).ID
-	e.mustReturn(o.ID, custReturn(rl(ib, 2)))
+	early := e.mustReturn(o.ID, custReturn(rl(ib, 2)))
 	if applied, err := e.deliverPartial(o.ID, shipS1(), order.DeliveredLine{OrderItemID: ia, Qty: 1},
 		order.DeliveredLine{OrderItemID: ib, Qty: 1}); err != nil || !applied {
 		t.Fatalf("giao một phần: %v, %v", applied, err)
@@ -73,6 +75,16 @@ func TestCreatePartialReturn_AfterCustomerReturn(t *testing.T) {
 	if _, err := e.createPartialReturn(o.ID, shipS1(), rl(ia, 1)); !errors.Is(err, order.ErrReturnNotAllowed) {
 		t.Errorf("phiếu thứ hai: %v; muốn ErrReturnNotAllowed", err)
 	}
+	receiveEarly := func() (order.Return, error) { return e.receive(early, receiveAll(early, order.ConditionSellable)...) }
+	e.refusedReturn("trước phiếu giao một phần", vb, order.ErrReturnQtyExceeds, receiveEarly)
+	e.mustReceive(r, receiveAll(r, order.ConditionSellable)...)
+	e.refusedReturn("sau phiếu giao một phần", vb, order.ErrReturnQtyExceeds, receiveEarly)
+	if _, err := e.cancelReturn(early); err != nil {
+		t.Fatal(err)
+	}
+	again := e.mustReturn(o.ID, custReturn(rl(ib, 1)))
+	e.mustReceive(again, receiveAll(again, order.ConditionSellable)...)
+	balanceIs(t, e.balance(vb), 10, 0, 0)
 }
 
 // Từ chối: phiếu partial_delivery thứ hai của cùng vận đơn, đơn chưa giao → ErrReturnNotAllowed; vận đơn không phải

@@ -118,7 +118,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   query_too_short: "Gõ thêm để tìm. Số điện thoại thì gõ đủ số hoặc 4 số cuối",
   return_not_allowed:
     "Đơn hoặc phiếu trả không ở trạng thái làm được việc này. Nếu hãng đã hoàn cả đơn, kho nhận ở phiếu Hãng hoàn",
-  return_qty_exceeds: "Số lượng trả vượt số còn trả được",
+  return_qty_exceeds:
+    "Số lượng trả vượt số còn trả được. Đơn chỉ giao được một phần thì xóa phiếu cũ, lập lại đúng số khách đã nhận",
   qty_mismatch: "Số tốt, hỏng, thiếu của mỗi dòng phải cộng đúng bằng số trên phiếu, và đủ mọi dòng",
   setting_out_of_range: "Giá trị cài đặt ngoài khoảng cho phép",
   shipment_already_attached: "Đơn đã có vận đơn khác",

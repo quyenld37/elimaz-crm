@@ -92,16 +92,18 @@ export function returnCancellable(r: Pick<Return, "kind">): boolean {
 }
 
 /**
- * Dòng nhắc trên phiếu trả: Nhanh cho tạo phiếu ở mọi trạng thái, đơn chưa Thành công thì chỉ nhắc, không chặn. Đơn có
- * phiếu Hãng hoàn thì máy chủ chặn (hàng về bằng phiếu đó, returnableLines ra 0 món còn trả được): nói rõ vì sao.
+ * Dòng nhắc trên phiếu trả: Nhanh cho tạo phiếu ở mọi trạng thái, kho chỉ nhận khi đơn gốc Thành công (chủ shop
+ * 29/12/2026). Đơn có phiếu Hãng hoàn thì máy chủ chặn cả lập phiếu (hàng về bằng phiếu đó, returnableLines ra 0 món còn trả được): nói rõ vì sao.
  */
 export function returnNotice(
   label: OrderLabel,
   returns: readonly Pick<Return, "kind" | "status">[] = [],
 ): string | null {
   if (returns.some((r) => r.kind === "carrier_return" && r.status !== "cancelled"))
-    return "Hãng đang hoàn hoặc đã hoàn hàng của đơn này. Kho nhận ở phiếu Hãng hoàn, không lập phiếu khách trả";
-  return label === "delivered" ? null : "Đơn gốc chưa giao xong";
+    return "Hãng đang hoàn hoặc đã hoàn hàng của đơn này. Kho nhận ở phiếu Hãng hoàn, không dùng phiếu khách trả";
+  return label === "delivered"
+    ? null
+    : "Đơn gốc chưa giao xong, kho chưa nhận được. Khi đơn gốc Thành công mới nhận hàng và trả tiền khách";
 }
 
 /** Vì sao chưa lưu được phiếu trả; rỗng là lưu được. Máy chủ kiểm lại. */

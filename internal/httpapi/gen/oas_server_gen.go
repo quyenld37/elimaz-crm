@@ -2862,9 +2862,12 @@ type Handler interface {
 	QuoteStaffCampaigns(ctx context.Context, req *QuoteStaffCampaignsRequest) (QuoteStaffCampaignsRes, error)
 	// ReceiveReturn implements receiveReturn operation.
 	//
-	// Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món
-	// trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ Chủ shop nhận
-	// được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
+	// Phiếu khách trả, phiếu đổi chỉ nhận khi đơn gốc đã Thành công, khác → 422
+	// return_not_allowed; tổng các phiếu vượt số đã mua (đơn giao một phần) → 422
+	// return_qty_exceeds. Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã
+	// hủy, rẻ hơn món trả, hay gửi không cấn trừ), đơn gốc đã chi hoa hồng: chỉ
+	// Chủ shop nhận được; người khác → 409 affiliate_commission_paid kèm
+	// paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/returns/{returnId}/receive
 	ReceiveReturn(ctx context.Context, req *ReceiveReturnRequest, params ReceiveReturnParams) (ReceiveReturnRes, error)

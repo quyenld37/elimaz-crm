@@ -30,7 +30,8 @@ Thành công thì kho mới nhập hàng. CRM mới có phiếu trả (`ord.retu
    trả, gửi hãng, gắn vận đơn, đóng gói, thu tiền. Đường duy nhất là phiếu trả.
 7. **Nơi đọc đơn phải chọn có tính đơn trả không.** Báo cáo, thống kê khách, hoa hồng, đơn trùng, đã bán 30 ngày, tự gửi
    hãng loại đơn trả; danh sách đơn thì hiện. Test arch bắt mọi câu mới phải chọn.
-8. **Xóa đơn gốc** không đụng phiếu và đơn trả: vẫn nhận hàng, hủy phiếu được.
+8. **Xóa đơn gốc** không đụng phiếu và đơn trả: hủy phiếu được. Từ 29/12/2026 kho chỉ nhận phiếu khi đơn gốc `delivered`
+   (chủ shop), nên phiếu của đơn đã xóa không nhận được nữa.
 9. **Khóa** (ADR-46 nhóm 7): đơn gốc, đơn thay thế, đơn trả theo id tăng dần, rồi phiếu.
 
 ## Hệ quả
