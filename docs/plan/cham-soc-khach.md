@@ -68,7 +68,7 @@ Chỗ chọn khi dựng màn (chủ shop chốt 29/12):
 - Báo cáo: dưới 20 việc hay 20 khách thì chỉ hiện số lượng, không hiện %. Danh sách bên dưới tối đa 50 việc.
 - Lọc theo nhóm ở Danh sách khách hàng thay mục khóa "Nhóm".
 
-Đợt 3, chủ shop bảo làm 29/12: dựng màn bằng dữ liệu giả trước; gửi thật chờ gói Zalo OA:
+Đợt 3, chủ shop chốt giao diện 29/12; nối API và gửi thật chờ gói Zalo OA:
 
 - [ ] 10. Gửi tự động
 
@@ -251,7 +251,7 @@ Chỗ chọn khi dựng màn (chủ shop chốt 29/12):
 
 ## Việc 10. Máy tự nhắn
 
-Trạng thái: **chủ shop chốt kênh gửi và bảo làm 29/12/2026.** Luật rút từ 14 còn 9, chủ shop duyệt cùng giao diện. Chưa gửi tin nào.
+Trạng thái: **chủ shop chốt kênh gửi và bảo làm 29/12/2026.** Luật rút từ 14 còn 9. **Chủ shop chốt giao diện 29/12/2026** (`AutoSend.tsx`, dữ liệu giả, chỉ hiện ở `dev:gia`). Chưa nối API, chưa gửi tin nào; bước kế chờ gói Zalo OA mở API.
 
 **Chủ shop nói rõ 29/12:** đừng làm phức tạp. Tab Việc hôm nay giữ nguyên, để nhân viên nhìn là biết nên nhắn ai, nhắn hay không tùy họ. Máy tự chăm sóc vẫn làm.
 
@@ -323,7 +323,7 @@ Nghị định 91/2020 áp cho tin quảng cáo: khách phải đồng ý trư�
 
 **API và cách kiểm:** gọi thử Zalo thật một lần trước khi thiết kế, rồi viết ADR bổ sung ADR-55. Kiểm: khách trả đơn giữa lúc xếp lịch và lúc gửi, khách bật Không liên hệ sát giờ gửi, chạy hai lần không gửi hai tin, hết giờ gửi, chạm trần, tắt khi còn tin chờ.
 
-**Thứ tự:** dựng màn bằng dữ liệu giả → chủ shop chốt giao diện → mở gói OA, đăng ký mẫu → gọi thử → nối API → gửi thử số của shop → 10 khách đầu.
+**Thứ tự:** dựng màn bằng dữ liệu giả ✅ → chủ shop chốt giao diện ✅ 29/12 → mở gói OA, đăng ký mẫu → gọi thử → nối API → gửi thử số của shop → 10 khách đầu.
 
 **Nguồn, đọc 29/12/2026:** [Pancake API](https://developer.pancake.biz/openapi/openapi.yaml) · [Meta Utility Messages](https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages/utility-messages) · [Meta Marketing Messages](https://developers.facebook.com/documentation/business-messaging/messenger-platform/marketing-messages-on-messenger/faq) · [Zalo, đơn giá ZBS](https://zalo.solutions/news/thong-bao-cap-nhat-cau-truc-va-don-gia-zbs-template-message/rb4ygyq8wdg7yvbue3qa7yli) · [Nghị định 91/2020, Điều 13](https://hethongphapluat.com/nghi-dinh-91-2020-nd-cp-ve-chong-tin-nhan-rac-thu-dien-tu-rac-cuoc-goi-rac/dieu-13) · [Dự thảo thay thế](https://luatvietnam.vn/thong-tin/du-thao-nghi-dinh-chong-tin-nhan-rac-thu-dien-tu-rac-va-cuoc-goi-rac-447610-d10.html).
 
