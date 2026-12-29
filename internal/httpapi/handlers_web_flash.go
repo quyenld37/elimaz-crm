@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -15,6 +16,7 @@ import (
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/httpapi/web"
 	"elimaz.com.vn/crm/internal/modules/customer"
+	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/platform/db"
@@ -46,9 +48,7 @@ func (h *handler) WebFlashBuy(ctx context.Context, req *gen.WebFlashBuyRequest, 
 	if err != nil {
 		return nil, errPhoneRequired
 	}
-	cust, err := h.d.webFlash.Customer(ctx, u.TenantID, phone, customer.Actor{
-		Type: customer.ActorService, ID: u.ServiceKeyID, RequestID: RequestID(ctx),
-	})
+	cust, err := h.d.webFlash.Customer(ctx, u.TenantID, phone, webCustomerActor(ctx, u))
 	if err != nil {
 		return nil, err //nolint:wrapcheck // web đã bọc
 	}
@@ -154,6 +154,7 @@ func (h *handler) WebFlashComplete(ctx context.Context, req *gen.WebFlashComplet
 	}
 	w := order.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
 	var out *gen.WebFlashCompleted
+	var cust uuid.UUID
 	var refused error
 	err = WriteTx(ctx, h.d, u.TenantID, func(tx pgx.Tx) (int, any, bool, error) {
 		out, refused = nil, nil // fn có thể chạy lại (ADR-46): gán lại mỗi lần
@@ -172,6 +173,7 @@ func (h *handler) WebFlashComplete(ctx context.Context, req *gen.WebFlashComplet
 		case err != nil:
 			return 0, nil, false, fmt.Errorf("hoàn tất đơn flash sale: %w", err)
 		}
+		cust = res.CustomerID
 		out = &gen.WebFlashCompleted{Code: res.Code, Status: gen.WebOrderStatus(res.Status), GrandTotal: gen.Money(res.GrandTotal)}
 		return http.StatusOK, out, true, nil
 	})
@@ -182,7 +184,19 @@ func (h *handler) WebFlashComplete(ctx context.Context, req *gen.WebFlashComplet
 		// Đã lưu (hold_expired): middleware chống trùng ghi đúng thân đã lưu; chưa lưu: writeHandlerError đổi mã.
 		return nil, fmt.Errorf("hoàn tất đơn flash sale: %w", refused)
 	}
+	if cust != uuid.Nil {
+		// Đơn đã chốt: không đặt được tên thì chỉ ghi cảnh báo, khách vẫn nhận mã đơn.
+		if err := h.d.webFlash.NameCustomer(ctx, u.TenantID, cust, a.Name, webCustomerActor(ctx, u)); err != nil {
+			h.d.Logger.LogAttrs(ctx, slog.LevelWarn, "không đặt được tên khách của đơn flash sale",
+				slog.String("request_id", RequestID(ctx)), logging.Err(err))
+		}
+	}
 	return out, nil
+}
+
+// webCustomerActor là khóa dịch vụ u trong vai người sửa hồ sơ khách.
+func webCustomerActor(ctx context.Context, u identity.AuthUser) customer.Actor {
+	return customer.Actor{Type: customer.ActorService, ID: u.ServiceKeyID, RequestID: RequestID(ctx)}
 }
 
 // isFlashCompleteRefusal: lỗi của hoàn tất trả lời nhưng không lưu theo khóa (sửa thân rồi gửi lại được).

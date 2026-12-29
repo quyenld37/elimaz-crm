@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/httpapi/web"
 	"elimaz.com.vn/crm/internal/modules/promotion/flashtest"
 )
 
@@ -260,6 +261,42 @@ func TestWebFlashComplete(t *testing.T) {
 	if n := f.staff.CountIn(t, f.tenant, `SELECT count(*) FROM inventory.flash_sale_units u
 		JOIN ord.order_items i ON i.id = u.order_item_id WHERE i.order_id = $1 AND u.status = 'sold'`, id); n != 1 {
 		t.Fatalf("đơn vị sold của đơn: %d", n)
+	}
+}
+
+// Khách mới của lượt mua flash mang tên tạm; hoàn tất đơn thì nhận tên người đặt. Khách đã có tên thật giữ nguyên.
+func TestWebFlashComplete_NamesNewCustomer(t *testing.T) {
+	t.Parallel()
+	f := newFlashEnv(t, flashOpts{slots: 3, limit: 1, phoneMax: 1000})
+	nameOf := func(id uuid.UUID) (name string) {
+		f.app(func(tx pgx.Tx) error {
+			return tx.QueryRow(t.Context(), `SELECT c.full_name FROM customer.customers_v c
+				JOIN ord.orders_v o ON o.customer_id = c.id WHERE o.id = $1`, id).Scan(&name)
+		})
+		return name
+	}
+	for i, c := range []struct{ rename, want string }{{"", "Chị Mai"}, {"Cô Hồng", "Cô Hồng"}} {
+		b := f.buyer(i + 1)
+		if r := f.send(b, 1); r.result != "bought" {
+			t.Fatalf("mua: %+v", r)
+		}
+		id, _, _ := f.orderOf(b.ref)
+		if got := nameOf(id); got != web.WebCustomerName {
+			t.Fatalf("tên khi giữ suất: %q", got)
+		}
+		if c.rename != "" {
+			f.app(func(tx pgx.Tx) error {
+				_, err := tx.Exec(t.Context(), `UPDATE customer.customers SET full_name = $1
+					WHERE id = (SELECT customer_id FROM ord.orders_v WHERE id = $2)`, c.rename, id)
+				return err
+			})
+		}
+		if r := f.complete(b.ref, b.phone, "C-ten-"+b.ref); r.status != http.StatusOK {
+			t.Fatalf("hoàn tất: %+v", r)
+		}
+		if got := nameOf(id); got != c.want {
+			t.Fatalf("tên sau khi hoàn tất: %q, muốn %q", got, c.want)
+		}
 	}
 }
 
