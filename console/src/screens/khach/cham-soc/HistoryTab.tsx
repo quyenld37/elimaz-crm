@@ -86,7 +86,7 @@ function Cell({
     case "note":
       return <span className="line-clamp-2">{r.note ?? <span className="text-foreground-mid">–</span>}</span>;
     case "by":
-      return r.byName;
+      return <span className="[overflow-wrap:anywhere]">{r.byName}</span>;
   }
 }
 

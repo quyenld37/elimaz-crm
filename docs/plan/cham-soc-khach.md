@@ -1,6 +1,6 @@
 # Plan module Chăm sóc khách
 
-Trạng thái: **chủ shop duyệt 28/12/2026**. Đợt 1: chủ shop chốt giao diện 28/12, đã nối API thật 29/12, chưa deploy. Đợt 2: chủ shop chốt giao diện và cho nối API 29/12, đã nối API thật, chưa deploy. Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
+Trạng thái: **chủ shop duyệt 28/12/2026**. Đợt 1: chủ shop chốt giao diện 28/12, đã nối API thật, lên trang thật 29/12 (bản `a3a93adcd`). Đợt 2: chủ shop chốt giao diện và cho nối API 29/12, đã nối API thật, lên trang thật 29/12 (bản `844eb00c0`). Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
 Nội dung của Nhanh: `docs/luong-nhanh/khach-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** mỗi sáng mở một màn là biết hôm nay cần gọi, nhắn ai, vì sao; làm xong bấm một chạm là ghi xong.
