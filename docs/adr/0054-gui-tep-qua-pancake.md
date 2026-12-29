@@ -62,7 +62,7 @@ Tài liệu Pancake ghi video cho Facebook phải là H.264, dưới 30 hình/gi
 Gắn loại tệp là cần nhưng **chưa đủ**: chỉ một trong sáu video tới khách. Đường mạng không phải nguyên nhân: cùng máy chủ, gửi
 4,6 MB không token tới `upload_contents` luôn trả lời dưới 2 giây, cả trên kết nối mới lẫn kết nối đã nghỉ 5 tới 75 giây.
 Pancake chậm hoặc từ chối ở bước xử lý video; chưa biết mã lỗi vì log cũ không ghi, nay ghi (`TestUploadMedia_LogsCode`).
-Chưa dùng được việc gửi video cho nhân viên tới khi rõ mã lỗi hoặc Pancake trả lời.
+Chủ shop chốt 29/12/2026: khóa gửi video trên màn (`fileProblem`), nhân viên dùng chữ và ảnh; máy chủ vẫn nhận video để thử.
 
 Tin video Pancake trả về để ảnh bìa ở `url`, tệp xem được ở `video_data.url` (`TestVideoAttachment_PlayableURL`).
 
