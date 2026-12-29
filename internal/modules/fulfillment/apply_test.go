@@ -591,6 +591,37 @@ func TestApply_AnomaliesOpenOnce(t *testing.T) {
 	}
 }
 
+// Mã lạ rồi hãng báo tiếp mã đã biết (đổi trạng thái, hay lặp trạng thái đang có) → việc unmapped_status tự đóng, vận đơn
+// hết cần xem; mã lạ tới sau cùng thì việc vẫn mở.
+func TestApply_UnmappedClosesOnKnownStatus(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		then []fulfillment.CarrierEvent
+		open int
+	}{
+		{"giao xong", []fulfillment.CarrierEvent{ev("d", fulfillment.CanonDelivered, 10, 0)}, 0},
+		{"giao lại, vẫn đang chuyển", []fulfillment.CarrierEvent{ev("t", fulfillment.CanonInTransit, 10, 0)}, 0},
+		{"chưa có tin mới", nil, 1},
+		{"lại mã lạ", []fulfillment.CarrierEvent{ev("t", fulfillment.CanonInTransit, 10, 0), ev("u2", fulfillment.CanonUnknown, 11, 0)}, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e, _, _, _, s := newD1Shipment(t)
+			e.apply(s.ID, ev("p", fulfillment.CanonPickedUp, 8, 0), ev("u", fulfillment.CanonUnknown, 9, 0))
+			if len(c.then) > 0 {
+				e.apply(s.ID, c.then...)
+			}
+			open := e.count(`SELECT count(*) FROM fulfillment.shipment_anomalies WHERE shipment_id = $1
+				AND kind = 'unmapped_status' AND status = 'open'`, s.ID)
+			review := e.count(`SELECT count(*) FROM fulfillment.shipments WHERE id = $1 AND needs_review`, s.ID)
+			if open != c.open || review != c.open {
+				t.Fatalf("việc mở %d, cần xem %d, muốn %d", open, review, c.open)
+			}
+		})
+	}
+}
+
 // Tenant B gọi ApplyTracking với vận đơn của tenant A → ErrNotFound, không ghi gì.
 func TestApply_OtherTenantNotFound(t *testing.T) {
 	t.Parallel()
