@@ -67,6 +67,34 @@ export const PROGRAM_HUE: Readonly<Record<"running" | "upcoming" | "disabled" | 
   disabled: "gray",
   ended: "gray",
 };
+/** Chiến dịch giảm giá. */
+export const CAMPAIGN_HUE: Readonly<Record<"draft" | "paused" | "scheduled" | "active" | "ended", Hue>> = {
+  draft: "gray",
+  paused: "amber",
+  scheduled: "sky",
+  active: "green",
+  ended: "gray",
+};
+/** Đợt flash sale. */
+export const FLASH_HUE: Readonly<Record<"draft" | "scheduled" | "open" | "closed", Hue>> = {
+  draft: "gray",
+  scheduled: "sky",
+  open: "green",
+  closed: "gray",
+};
+/** Quà sinh nhật của một khách. */
+export const GIFT_HUE: Readonly<
+  Record<"manual" | "due" | "unconfirmed" | "given" | "waiting" | "used" | "expired" | "stopped", Hue>
+> = {
+  manual: "red",
+  due: "amber",
+  unconfirmed: "gray",
+  given: "sky",
+  waiting: "gray",
+  used: "green",
+  expired: "gray",
+  stopped: "gray",
+};
 /** Từng mã trong một đợt coupon. */
 export const CODE_HUE: Readonly<Record<"new" | "used" | "cancelled" | "given", Hue>> = {
   new: "violet",

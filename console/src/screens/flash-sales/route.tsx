@@ -1,6 +1,6 @@
-// Màn Đợt flash sale: danh sách và trang một đợt (tự đăng ký, quy ước src/app/loadScreens.ts). Kế hoạch M5 Task 206
-// (M5-23), HV26–HV31. Mục menu "Flash sale" ở nhóm "Khuyến mãi".
-import { DangLamLai } from "../../shell/DangLamLai";
+// Màn Flash sale (tự đăng ký, quy ước src/app/loadScreens.ts). Thêm, sửa, xem một đợt đều mở trên danh sách.
+import { FlashList } from "./FlashList";
+import { FlashRedirect } from "./FlashRedirect";
 import type { ScreenRoute } from "../../app/loadScreens";
 
 export const screens: readonly ScreenRoute[] = [
@@ -11,10 +11,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Khuyến mãi",
     permission: "promotion.flash.read",
     also: ["/khuyen-mai/flash-sale/:id"],
-    // Chưa làm: menu hiện dòng khóa thay cho màn này (src/app/menu.ts).
-    hidden: true,
     order: 40,
-    element: <DangLamLai />,
+    element: <FlashList />,
   },
   {
     path: "/khuyen-mai/flash-sale/:id",
@@ -23,6 +21,6 @@ export const screens: readonly ScreenRoute[] = [
     permission: "promotion.flash.read",
     hidden: true,
     order: 900,
-    element: <DangLamLai />,
+    element: <FlashRedirect />,
   },
 ];

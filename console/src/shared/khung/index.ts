@@ -11,6 +11,7 @@ export {
   PageHeader,
   RowsLoading,
   Section,
+  SmallFact,
   TableLoading,
   Thumb,
 } from "./blocks";
@@ -27,7 +28,17 @@ export {
   parseMoney,
 } from "./format";
 /** Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ. */
-export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status";
+export {
+  CAMPAIGN_HUE,
+  CODE_HUE,
+  FLASH_HUE,
+  GIFT_HUE,
+  ORDER_HUE,
+  PROGRAM_HUE,
+  RETURN_HUE,
+  SHIPMENT_HUE,
+  StatusBadge,
+} from "./status";
 export type { Hue } from "./status";
 /** Nhãn hội thoại theo màu đặt ở Cài đặt. */
 export { TAG_COLORS, TagChip } from "./TagChip";
@@ -44,6 +55,10 @@ export type { Columns } from "./useColumns";
 export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup";
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
+/** Màn danh sách: hàng tab có số đếm, thân cuộn (tải, lỗi, rỗng, các dòng), bảng nhiều cột có menu trong dòng. */
+export { ListBody, ListTabs, menuTable } from "./ListParts";
+/** Bản đang sửa của form: không đổi lúc đang gõ, bấm tải bản mới mới đổi. */
+export { useEditBase } from "./useEditBase";
 /** Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu. */
 export { FullDialog, useLeaveGuard } from "./FullDialog";
 /** Hàng đầu của khung to có nút Đóng; DialogPending: thân khung khi không tìm thấy, lỗi, đang tải. */
@@ -55,6 +70,10 @@ export { forgetLeave, holdUnload, letUnload, useLeaveBlock, useRouterLeaveBlock 
 /** Khung to có form: hàng tên và nút Đóng; form báo còn chữ chưa lưu, đang ghi bằng useReport. */
 export { FormDialog, useReport } from "./FormDialog";
 export type { FormReport } from "./FormDialog";
+/** Ô có nhãn kèm lỗi, gợi ý; chân form có Hủy, Lưu. */
+export { FormFooter, Labeled, MomentField } from "./FormParts";
+/** Ô nhập chưa làm: hiện đúng chỗ, có ổ khóa. */
+export { LockedField } from "./LockedField";
 /** Mục chưa làm: vẫn hiện, có ổ khóa, không bấm được. LockedItem trong menu, LockedItems dãy nút, LockedTabs hàng tab, LockedMenu một nút mở ra danh sách. CreateMenu: nút Thêm mới có mục khóa. */
 export {
   CreateMenu,
@@ -90,7 +109,7 @@ export type { Need } from "./perms";
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess";
 /** Ô chọn ngày bằng lịch, giá trị 2026-12-25 theo giờ Việt Nam. */
 /** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
-export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight } from "./range";
+export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight, vnMoment, vnSpan } from "./range";
 export type { Range } from "./range";
 /** Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb. */
 export { thumbSrc } from "./thumb";

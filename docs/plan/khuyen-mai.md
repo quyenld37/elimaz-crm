@@ -18,9 +18,9 @@ Làm (chủ shop đồng ý 23/12):
 
 **Chủ shop duyệt 28/12/2026, chưa làm.** Làm theo thứ tự 6 → 8 → 7: Flash sale khó nhất nên làm cuối.
 
-- [ ] 6. Chiến dịch giảm giá
-- [ ] 8. Quà sinh nhật
-- [ ] 7. Flash sale
+- [x] 6. Chiến dịch giảm giá: **chủ shop chốt giao diện 29/12**, chưa nghiệm thu trên máy chủ thật
+- [x] 8. Quà sinh nhật: **chủ shop chốt giao diện 29/12**, chưa nghiệm thu trên máy chủ thật
+- [x] 7. Flash sale: **chủ shop chốt giao diện 29/12**, chưa nghiệm thu trên máy chủ thật
 
 **Đang khóa:**
 

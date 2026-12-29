@@ -3,7 +3,7 @@
 // thì không; mở lại màn thì giữ bộ lọc lần trước. Đổi hội thoại không dựng lại danh sách nên nó đứng yên chỗ đang xem.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { ArrowLeft, UserRound } from "lucide-react";
 import { accountsQuery } from "./accounts";
 import { Button } from "@/components/ui/button";
@@ -62,6 +62,21 @@ function useInboxFilters() {
 }
 export type InboxFilterState = ReturnType<typeof useInboxFilters>;
 
+/** Màn khác (Quà sinh nhật) mở hội thoại kèm lời nhắn soạn sẵn: đặt vào ô soạn, sau chữ đang gõ dở; không tự gửi. */
+function useReadyMessage(conversationId: string | undefined, userId: string) {
+  const { pathname, search, ...rest } = useLocation();
+  const state: unknown = rest.state;
+  const navigate = useNavigate();
+  const ready: unknown = typeof state === "object" && state !== null && "loiNhanSan" in state ? state.loiNhanSan : null;
+  useLayoutEffect(() => {
+    if (conversationId === undefined || userId === "" || typeof ready !== "string") return;
+    const old = drafts.text(conversationId, "reply");
+    if (!old.includes(ready)) drafts.setText(conversationId, "reply", old.trim() === "" ? ready : `${old}\n${ready}`);
+    // Bỏ khỏi lịch sử: tải lại trang sau khi đã gửi thì không điền lần nữa.
+    void navigate({ pathname, search }, { replace: true, state: null });
+  }, [conversationId, userId, ready, navigate, pathname, search]);
+}
+
 export function InboxScreen() {
   const { conversationId } = useParams();
   const state = useInboxFilters();
@@ -72,6 +87,7 @@ export function InboxScreen() {
     drafts.setOwner(userId);
     orderDrafts.setOwner(userId);
   }, [userId]);
+  useReadyMessage(conversationId, userId);
   const accounts = useQuery(accountsQuery);
   const two = useSyncExternalStore(onTwoColumns, isTwoColumns, () => false);
   const items = accounts.data?.items;

@@ -307,7 +307,6 @@ export function releaseCode(order: Obj): void {
 }
 
 // ---- Ghi
-const DONE = new Map<string, Reply>();
 function create(kind: "coupon" | "batch", b: Obj): Reply {
   if (str(b.name).toLowerCase() === "mất mạng") return err(503, "retry_later");
   const typed = kind === "coupon" ? [str(b.code)] : Array.isArray(b.codes) ? b.codes.map((x) => str(x)) : undefined;
@@ -373,15 +372,20 @@ function remove(p: Prog): Reply {
   return ok(undefined, 204);
 }
 
-/** Trả lời giả cho các đường của Khuyến mãi; undefined: đường khác. */
-export function khuyenMaiGia(method: string, url: URL, body: Obj, key: string | undefined): Reply | undefined {
-  // Gửi lại cùng khóa thì nhận lại đúng kết quả cũ, như máy chủ.
-  const old = key === undefined ? undefined : DONE.get(key);
-  if (old !== undefined) return old;
-  const r = answer(method, url, body);
-  if (key !== undefined && r !== undefined && r.status < 500) DONE.set(key, r);
-  return r;
+type Answer = (method: string, url: URL, body: Obj) => Reply | undefined;
+/** Gửi lại cùng khóa thì nhận lại đúng kết quả cũ, như máy chủ. */
+export function onceByKey(answer: Answer) {
+  const done = new Map<string, Reply>();
+  return (method: string, url: URL, body: Obj, key: string | undefined): Reply | undefined => {
+    const old = key === undefined ? undefined : done.get(key);
+    if (old !== undefined) return old;
+    const r = answer(method, url, body);
+    if (key !== undefined && r !== undefined && r.status < 500) done.set(key, r);
+    return r;
+  };
 }
+/** Trả lời giả cho các đường của Khuyến mãi; undefined: đường khác. */
+export const khuyenMaiGia = onceByKey(answer);
 function answer(method: string, url: URL, body: Obj): Reply | undefined {
   const path = url.pathname.replace("/api/v1", "");
   const q = url.searchParams;

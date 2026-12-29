@@ -4,6 +4,7 @@ import type {
   Address,
   CreateOrderRequest,
   EditScope,
+  LineCampaignRef,
   OldArea,
   Order,
   OrderWarning,
@@ -128,6 +129,8 @@ export interface FormLine {
   variantId: string;
   qty: number;
   lineDiscount: number;
+  /** Chiến dịch và số giảm mỗi cái đang hiện (campaignLines.ts). */
+  campaign?: LineCampaignRef;
 }
 
 export interface FormState {
@@ -169,6 +172,15 @@ function shipAddressOf(a: AddressInput): ShipAddress | undefined {
   };
 }
 
+/** Một dòng món trong thân tạo, sửa đơn. */
+const lineBody = (l: FormLine) => ({
+  variantId: l.variantId,
+  qty: l.qty,
+  ...(l.unitPrice === undefined ? {} : { unitPrice: l.unitPrice }),
+  ...(l.lineDiscount > 0 ? { lineDiscount: l.lineDiscount } : {}),
+  ...(l.campaign === undefined ? {} : { campaign: l.campaign }),
+});
+
 /** Thân createOrder theo ý định; chỉ gửi trường có giá trị. Kênh "manual" (đơn nhập tay, DH04). */
 export function buildRequest(f: FormState, intent: Intent): CreateOrderRequest {
   const a = f.address;
@@ -191,12 +203,7 @@ export function buildRequest(f: FormState, intent: Intent): CreateOrderRequest {
         }
       : {}),
     intent,
-    items: f.lines.map((l) => ({
-      variantId: l.variantId,
-      qty: l.qty,
-      ...(l.unitPrice === undefined ? {} : { unitPrice: l.unitPrice }),
-      ...(l.lineDiscount > 0 ? { lineDiscount: l.lineDiscount } : {}),
-    })),
+    items: f.lines.map(lineBody),
     ...(shipAddress === undefined ? {} : { shipAddress }),
     shippingFee: f.shippingFee,
     ...(f.orderDiscount > 0 ? { orderDiscount: f.orderDiscount } : {}),
@@ -241,16 +248,17 @@ export function buildUpdate(f: FormState, o: Order, scope: EditScope): UpdateOrd
   };
   const lines = f.lines.map((l) => ({
     ...(l.itemId === undefined ? {} : { itemId: l.itemId }),
-    variantId: l.variantId,
-    qty: l.qty,
-    ...(l.unitPrice === undefined ? {} : { unitPrice: l.unitPrice }),
-    ...(l.lineDiscount > 0 ? { lineDiscount: l.lineDiscount } : {}),
+    ...lineBody(l),
   }));
   const curLines = o.items.map((it) => ({
     itemId: it.id,
     variantId: it.variantId,
     qty: it.qty,
-    ...((it.lineDiscount ?? 0) > 0 ? { lineDiscount: it.lineDiscount } : {}),
+    ...(it.campaign !== undefined
+      ? { campaign: { id: it.campaign.id, unitDiscount: it.campaign.unitDiscount } }
+      : (it.lineDiscount ?? 0) > 0
+        ? { lineDiscount: it.lineDiscount }
+        : {}),
   }));
   if (scope.lines && JSON.stringify(lines) !== JSON.stringify(curLines)) put("lines", lines);
   if (scope.discounts && f.orderDiscount !== (o.orderDiscount ?? 0)) put("orderDiscount", f.orderDiscount);

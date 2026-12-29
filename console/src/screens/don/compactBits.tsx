@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 import { LockedItems, Money, MoneyInput, Thumb, formatCount, parseMoney } from "../../shared/khung";
 import type { EditLine } from "./formRules";
-import { DiscountInput, RemoveButton, Stepper, StockChip } from "./lineInputs";
+import { CampaignNote, DiscountInput, RemoveButton, Stepper, StockChip } from "./lineInputs";
 
 export function Block({
   title,
@@ -108,6 +108,7 @@ export function CompactLine({
               <span className="truncate">{l.sku}</span>
               <StockChip available={l.available} qty={qty} />
             </div>
+            <CampaignNote campaign={l.campaign} />
           </div>
           <RemoveButton name={l.name} disabled={disabled} className="-mt-1 -mr-2 max-md:size-11" onClick={onRemove} />
         </div>

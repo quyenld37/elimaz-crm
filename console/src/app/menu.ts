@@ -124,17 +124,7 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
   ],
   promo: [
     {
-      items: [
-        "Chiết khấu",
-        "Bảng giá",
-        "Tích điểm",
-        "Đổi điểm",
-        "Quà tặng",
-        "Hoa hồng bán hàng",
-        "Chiến dịch giảm giá",
-        "Flash sale",
-        "Quà sinh nhật",
-      ],
+      items: ["Chiết khấu", "Bảng giá", "Tích điểm", "Đổi điểm", "Quà tặng", "Hoa hồng bán hàng"],
     },
   ],
   customers: [

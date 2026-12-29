@@ -11,7 +11,9 @@ import { ctvGia } from "./fakeCtv.ts";
 import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
 import { kiemKhoGia } from "./fakeKiemKho.ts";
+import { chienDichGia } from "./fakeChienDich.ts";
 import { khuyenMaiGia } from "./fakeKhuyenMai.ts";
+import { flashGia } from "./fakeFlash.ts";
 import { hopChatGia, hopChatGrants, hopChatLacks, hopChatOrder, hopChatStream } from "./fakeHopChat.ts";
 import { khachGia } from "./fakeKhach.ts";
 import { phanQuyenGia } from "./fakeMatrix.ts";
@@ -19,6 +21,7 @@ import { goiLaiGia } from "./fakeGoiLai.ts";
 import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
+import { sinhNhatGia } from "./fakeSinhNhat.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { meTheoThu, tongQuanGia } from "./fakeTongQuan.ts";
 import { websiteGia, websiteGrants } from "./fakeWebsite.ts";
@@ -198,7 +201,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(affiliate|callback-tasks|care|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|fulfillment-settings|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(affiliate|callback-tasks|care|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|fulfillment-settings|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|web-campaign[a-z-]*|flash-sales|birthday-[a-z]+|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -233,6 +236,9 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
             ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            chienDichGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            sinhNhatGia(method, url, body) ??
+            flashGia(method, url, body) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
             goiLaiGia(method, url, body) ??
             yeuCauGia(method, url, body) ??

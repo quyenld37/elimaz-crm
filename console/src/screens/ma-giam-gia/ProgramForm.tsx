@@ -1,36 +1,37 @@
 // Thêm, sửa coupon (plan docs/plan/khuyen-mai.md việc 2), popup trên danh sách. Một mã thì tạo mã lẻ, nhiều mã thì tạo
 // một đợt; người dùng không phải biết khác biệt đó.
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Lock, Save } from "lucide-react";
+import { Check, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { ApiError } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Spinner } from "@/components/ui/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import {
   DateField,
-  ErrorBlock,
   FormDialog,
+  FormFooter,
   INPUT,
-  LoadingLines,
+  Labeled,
+  ListPending,
+  LockedField,
   MoneyInput,
   Section,
   failToast,
   formatCount,
   isConflict,
+  useEditBase,
   useLeaveGuard,
   useReport,
   type FormReport,
 } from "../../shared/khung";
-import { LockedField } from "./LockedField";
 import { createProgram, getProgram, updateProgram, type ProgramDetail, type ProgramRef } from "./programApi";
 import { PROGRAM_TOPIC, TEXT_CONFLICT, reloadPrograms } from "./programData";
 import {
@@ -169,7 +170,7 @@ function NewProgram(p: Inner) {
           setD((x) => ({ ...x, ...patch }));
         }}
       />
-      <Footer
+      <FormFooter
         failed={write.error !== null && clash === null ? write.message : null}
         busy={write.pending}
         onCancel={p.onClose}
@@ -218,31 +219,14 @@ function EditLoader({ of, ...p }: Inner & { of: ProgramRef }) {
     // Sửa trên bản mới nhất, không trên bản còn nhớ.
     refetchOnMount: "always",
   });
-  /** Bản đang sửa: đổi khi người dùng bấm tải bản mới, không đổi giữa chừng lúc đang gõ. */
-  const [base, setBase] = useState<ProgramDetail | null>(null);
-  if (base === null && q.data !== undefined && q.isFetchedAfterMount) setBase(q.data);
+  const { base, reload } = useEditBase(q);
   if (base !== null) {
     if (base.purpose !== "manual") {
       return <p className="p-6 text-muted-foreground">Chương trình này do website tạo và quản lý, không sửa ở đây.</p>;
     }
-    return (
-      <EditProgram
-        key={base.version}
-        old={base}
-        {...p}
-        onReload={async () => {
-          const r = await q.refetch();
-          if (r.data !== undefined) setBase(r.data);
-        }}
-      />
-    );
+    return <EditProgram key={base.version} old={base} {...p} onReload={reload} />;
   }
-  if (q.isError) return <ErrorBlock error={q.error} what="coupon" onRetry={() => void q.refetch()} />;
-  return (
-    <div className="p-6">
-      <LoadingLines n={6} />
-    </div>
-  );
+  return <ListPending list={q} what="coupon" />;
 }
 
 function EditProgram({ old, onReload, ...p }: Inner & { old: ProgramDetail; onReload: () => Promise<void> }) {
@@ -286,7 +270,7 @@ function EditProgram({ old, onReload, ...p }: Inner & { old: ProgramDetail; onRe
           setD((now) => ({ ...now, ...x }));
         }}
       />
-      <Footer
+      <FormFooter
         failed={
           isConflict(write.error) ? TEXT_CONFLICT.replace("Đã tải bản mới, xem lại rồi bấm lại.", "") : write.message
         }
@@ -303,79 +287,6 @@ function EditProgram({ old, onReload, ...p }: Inner & { old: ProgramDetail; onRe
         onSave={() => void save()}
       />
     </>
-  );
-}
-
-function Footer({
-  failed,
-  action,
-  busy,
-  disabled = false,
-  extra,
-  onCancel,
-  onSave,
-}: {
-  failed: string | null;
-  action?: ReactNode;
-  busy: boolean;
-  disabled?: boolean;
-  extra?: ReactNode;
-  onCancel: () => void;
-  onSave: () => void;
-}) {
-  return (
-    <footer className="shrink-0 border-t bg-background px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-6">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-3">
-        {failed !== null && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-st-red-bg px-3 py-2 text-st-red-fg"
-          >
-            {failed}
-            {action}
-          </div>
-        )}
-        <div className="flex items-center justify-end gap-3 max-md:flex-col max-md:items-stretch">
-          {extra}
-          <div className="flex gap-2 max-md:[&>*]:flex-1">
-            <Button variant="outline" size="lg" className="h-11 px-4" disabled={busy} onClick={onCancel}>
-              Hủy
-            </Button>
-            <Button size="lg" className="h-11 px-6 md:min-w-32" disabled={busy || disabled} onClick={onSave}>
-              {busy ? <Spinner /> : <Save />} Lưu
-            </Button>
-          </div>
-        </div>
-      </div>
-    </footer>
-  );
-}
-
-function Labeled({
-  id,
-  label,
-  error,
-  hint,
-  className,
-  children,
-}: {
-  id?: string;
-  label: string;
-  error: string | undefined;
-  hint?: ReactNode;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Field className={cn("gap-1.5", className)} data-invalid={error !== undefined}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      {children}
-      {error !== undefined ? (
-        <FieldError>{error}</FieldError>
-      ) : (
-        hint !== undefined && <FieldDescription className="text-xs">{hint}</FieldDescription>
-      )}
-    </Field>
   );
 }
 

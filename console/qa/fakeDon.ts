@@ -1114,13 +1114,56 @@ function addressOf(a: Obj): Obj {
     oldArea: oldAreaOf(a.oldWardCode) ?? a.oldArea,
   };
 }
+/** Giá chiến dịch của món cho đơn nhân viên; fakeChienDich gắn vào (tệp đó đọc tệp này nên không import ngược được). */
+export const CAMPAIGN: { of: (variantId: string, price: number) => Obj | undefined } = { of: () => undefined };
+const LOWERED = new Set<string>();
+/** Như QuoteStaffCampaigns. Món vừa bị báo đổi giá (staleCampaigns) thì chiến dịch của nó còn giảm một nửa. */
+export function campaignPrice(variantId: string): Obj | undefined {
+  const v = variantOf(variantId);
+  if (v === undefined) return undefined;
+  const c = CAMPAIGN.of(variantId, v.price);
+  const campaign =
+    c !== undefined && LOWERED.has(variantId)
+      ? { ...c, percent: Math.floor(num(c.percent) / 2), unitDiscount: Math.floor(num(c.unitDiscount) / 2) }
+      : c;
+  return { variantId, listPrice: v.price, ...(campaign === undefined ? {} : { campaign }) };
+}
+/** 409 campaign_changed như máy chủ. Thử lỗi: đặt đúng 7 cái món mới có chiến dịch thì lần lưu đầu báo giá vừa đổi. */
+function staleCampaigns(lines: readonly Obj[], old: readonly Obj[]): Reply | null {
+  const bad = lines.flatMap((l) => {
+    if (l.campaign === undefined) return [];
+    const want = obj(l.campaign);
+    const kept = obj(old.find((x) => x.id === l.itemId)?.campaign);
+    if (kept.id === want.id && kept.unitDiscount === want.unitDiscount) return [];
+    if (num(l.qty) === 7) LOWERED.add(str(l.variantId));
+    const now = campaignPrice(str(l.variantId));
+    const c = obj(now?.campaign);
+    return now === undefined || (c.id === want.id && c.unitDiscount === want.unitDiscount) ? [] : [now];
+  });
+  return bad.length === 0 ? null : err(409, "campaign_changed", { campaignPrices: bad });
+}
 function setLines(o: Obj, lines: readonly Obj[]): void {
   const old = objs(o.items);
   o.items = lines.flatMap((l, k) => {
     const v = variantOf(str(l.variantId));
     if (v === undefined) return [];
     const price = num(l.unitPrice, num(old.find((x) => x.id === l.itemId)?.unitPrice, v.price));
-    return [lineOf(v, num(l.qty, 1), num(l.lineDiscount), str(l.itemId, nextId(0x21)), k, price)];
+    const was = old.find((x) => x.id === l.itemId);
+    const same =
+      was !== undefined &&
+      was.qty === l.qty &&
+      num(was.lineDiscount) === num(l.lineDiscount) &&
+      num(was.unitPrice) === price;
+    const wasOn = obj(was?.campaign);
+    const kept = l.campaign === undefined ? same : wasOn.id === obj(l.campaign).id;
+    const campaign = kept ? was?.campaign : l.campaign === undefined ? undefined : obj(campaignPrice(v.id)).campaign;
+    const off = campaign === undefined ? num(l.lineDiscount) : num(obj(campaign).unitDiscount) * num(l.qty, 1);
+    return [
+      {
+        ...lineOf(v, num(l.qty, 1), off, str(l.itemId, nextId(0x21)), k, price),
+        ...(campaign === undefined ? {} : { campaign }),
+      },
+    ];
   });
 }
 function applyFields(o: Obj, body: Obj): void {
@@ -1207,7 +1250,7 @@ function create(input: Obj, viewer: Viewer): Reply {
   const body: Obj =
     input.shipAddress === undefined ? input : { ...input, shipAddress: { ...obj(input.shipAddress), phone } };
   const lines = objs(body.items);
-  const bad = short(lines);
+  const bad = short(lines) ?? staleCampaigns(lines, []);
   if (bad !== null) return bad;
   let p = PEOPLE_ROWS.find((x) => x.id === body.customerId);
   if (p === undefined) {
@@ -1665,7 +1708,7 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       return ok({ items: r.timeline });
     case "PATCH ": {
       const lines = body.lines === undefined ? undefined : objs(body.lines);
-      const bad = lines === undefined ? null : short(lines);
+      const bad = lines === undefined ? null : (short(lines) ?? staleCampaigns(lines, objs(o.items)));
       if (bad !== null) return bad;
       // Giữ nguyên nguồn cũ (dù đã ẩn) thì được; đổi sang nguồn đã ẩn thì không.
       if (body.trafficSourceId !== o.trafficSourceId && retiredSource(body.trafficSourceId))

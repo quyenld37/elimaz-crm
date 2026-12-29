@@ -1,7 +1,7 @@
 // Danh sách coupon (plan docs/plan/khuyen-mai.md việc 1): mã lẻ và đợt mã trong một bảng như Nhanh. Thêm, sửa, xem mở
 // popup trên danh sách bằng đường link (?sua=, ?xem=); chữ đang tìm không nằm trên đường link.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { ChevronDown, Ellipsis, Lock, Settings2 } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
@@ -15,20 +15,19 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "cn";
 import {
   DateField,
-  ListPending,
+  ListBody,
+  ListTabs,
   ColumnMenu,
   EmptyBlock,
+  LockedField,
   LockedItem,
   PageHeader,
   Pager,
   SIZES,
   TEXT_LATER,
-  formatCount,
   pageNav,
   pageRange,
   useColumns,
@@ -40,10 +39,9 @@ import {
   SearchBox,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
-import { LockedField } from "./LockedField";
 import { ProgramDetail } from "./ProgramDetail";
 import { ProgramForm } from "./ProgramForm";
-import { DesktopTable, PhoneRow, type RowProps } from "./ProgramTable";
+import { ProgramRows, type RowProps } from "./ProgramTable";
 import { countPrograms, listPrograms, type ProgramRef } from "./programApi";
 import { LATER_COLUMNS, NARROW_HIDDEN, PROGRAM_COLUMNS, PROGRAM_COLUMNS_KEY } from "./programColumns";
 import { PROGRAM_TOPIC } from "./programData";
@@ -108,11 +106,6 @@ export function ProgramList() {
   const rows = list.data?.items ?? [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
 
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [filterKey, cursor]);
-
   const row: RowProps = {
     linkTo: (p) => {
       const next = new URLSearchParams(sp);
@@ -154,35 +147,15 @@ export function ProgramList() {
       />
       <CouponSettings />
       <Card className="min-h-0 flex-1 gap-0 py-0">
-        <Tabs
+        <ListTabs
+          label="Trạng thái chương trình"
+          tabs={TABS}
           value={tab}
-          onValueChange={(v) => {
+          counts={counts.data}
+          onChange={(v) => {
             set({ tab: v === "all" ? "" : v });
           }}
-        >
-          <div className="no-scrollbar shrink-0 overflow-x-auto border-b">
-            <TabsList
-              variant="line"
-              aria-label="Trạng thái chương trình"
-              className="h-11 min-w-max justify-start px-2 group-data-horizontal/tabs:h-11"
-            >
-              {TABS.map((t) => (
-                <TabsTrigger
-                  key={t.key}
-                  value={t.key}
-                  className="flex-none gap-1.5 px-3 group-data-horizontal/tabs:after:bottom-[-2px] after:bg-primary data-active:text-primary-strong"
-                >
-                  {t.text}
-                  {counts.data !== undefined && (
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {formatCount(counts.data[t.key])}
-                    </span>
-                  )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
+        />
         <div className="grid shrink-0 grid-cols-2 items-center gap-2 border-b p-3 md:flex md:flex-wrap">
           <LockedFilter text="Kho hàng" />
           <SearchBox
@@ -214,45 +187,35 @@ export function ProgramList() {
           <LockedFilter text="Sản phẩm" />
           {!phone && <ColumnMenu c={columns} later={LATER_COLUMNS} />}
         </div>
-        <div
-          ref={scroller}
-          className="min-h-0 flex-1 md:overflow-auto [&_[data-slot=table-container]]:overflow-visible"
+        <ListBody
+          list={list}
+          what="danh sách coupon"
+          at={`${filterKey} ${cursor ?? ""}`}
+          empty={
+            rows.length > 0 ? null : (
+              <EmptyBlock
+                title={filtered ? "Không có chương trình nào khớp" : "Chưa có chương trình nào"}
+                text={filtered ? "Bỏ bớt bộ lọc hoặc xem tab Tất cả." : "Bấm Thêm mới để tạo mã giảm giá."}
+                action={
+                  filtered ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setName("");
+                        setCode("");
+                        set({ ngay: "" });
+                      }}
+                    >
+                      Xóa lọc
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )
+          }
         >
-          {list.data === undefined ? (
-            <ListPending list={list} what="danh sách coupon" />
-          ) : rows.length === 0 ? (
-            <EmptyBlock
-              title={filtered ? "Không có chương trình nào khớp" : "Chưa có chương trình nào"}
-              text={filtered ? "Bỏ bớt bộ lọc hoặc xem tab Tất cả." : "Bấm Thêm mới để tạo mã giảm giá."}
-              action={
-                filtered ? (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setName("");
-                      setCode("");
-                      set({ ngay: "" });
-                    }}
-                  >
-                    Xóa lọc
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-              {phone ? (
-                <ul className="divide-y divide-input">
-                  {rows.map((p) => (
-                    <PhoneRow key={p.id} p={p} {...row} />
-                  ))}
-                </ul>
-              ) : (
-                <DesktopTable rows={rows} columns={columns} measure={columns.measure} {...row} />
-              )}
-            </div>
-          )}
-        </div>
+          <ProgramRows rows={rows} columns={columns} measure={columns.measure} phone={phone} row={row} />
+        </ListBody>
         {rows.length > 0 && (
           <Pager
             {...pageRange(cursors.length, size, rows.length)}

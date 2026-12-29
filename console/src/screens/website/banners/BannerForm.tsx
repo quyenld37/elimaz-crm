@@ -1,5 +1,6 @@
 // Ô soạn một banner: sửa thẳng vào bản nháp của danh sách, lưu cùng cả danh sách.
 import { useRef, useState } from "react";
+import { Link } from "react-router";
 import { ImagePlus, Lock, Trash2, X } from "lucide-react";
 import type { HomeBanner, HomeBannerLinkKind, HomeBannerList, ProductListItem } from "../../../api";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { INPUT, Section, TextField, Thumb } from "../../../shared/khung";
+import { INPUT, Section, TextField, Thumb, usePerms } from "../../../shared/khung";
 import { ProductPicker } from "../ProductPicker";
 import { WindowFields } from "../WindowFields";
 import {
@@ -421,8 +422,18 @@ interface ChoiceProps {
 }
 
 function CampaignChoice({ data, value, error, onChange }: ChoiceProps) {
+  const { can } = usePerms();
   if (data.campaigns.length === 0) {
-    return <p className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground-mid">Chưa có chiến dịch</p>;
+    return (
+      <p className="rounded-lg bg-muted px-3 py-2 text-sm text-foreground-mid">
+        Chưa có chiến dịch.{" "}
+        {can("promotion.manage") && (
+          <Link to="/khuyen-mai/chien-dich?sua=moi" className="font-medium text-primary-strong hover:underline">
+            Tạo chiến dịch giảm giá
+          </Link>
+        )}
+      </p>
+    );
   }
   return (
     <Choose

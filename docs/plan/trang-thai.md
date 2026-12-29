@@ -51,7 +51,7 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 4 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 | ⬜ Chưa | Nghiệm thu với máy chủ thật |
 | 5 | Tổng quan | 4/4 | ✅ 25/12 | 4/4 | ✅ 26/12 | ✅ 28/12 |  |
 | 6 | Báo cáo | 6/6 | ✅ 26/12 | 5/5 | ✅ 26/12 | ✅ 28/12 |  |
-| 7 | Khuyến mãi | 4/7 | ✅ 27/12 | 6/6 | ✅ 25/12 | ✅ 28/12 | Mở khóa 28/12: Chiến dịch, Quà sinh nhật, Flash sale. Các cột ✅ là của Coupon |
+| 7 | Khuyến mãi | 7/7 | ✅ 27/12, 29/12 | 6/6 | ✅ 25/12, 29/12 | ✅ 28/12 (Coupon) | Nghiệm thu trang thật Chiến dịch, Quà sinh nhật, Flash sale sau khi deploy |
 | 8 | Cài đặt | 6/6 | ✅ 25/12 | 3/3 | ✅ 25/12 | ✅ 27/12 | SPX thật, in ra giấy |
 | 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12 | Đã bật đăng nhập mới trên máy chủ dev; còn thử điện thoại thật |
 | 9 | Hộp chat | 8/9 | ✅ 27/12 | 5/5 | ✅ 28/12 | ✅ 28/12, chỉ xem | Gỡ màn cũ (Màn 9b): chờ chủ shop OK danh sách xóa. Chưa bật gửi thật |
@@ -117,3 +117,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 28/12/2026 · Tổng quan · nghiệm thu lại trên máy chủ dev sau khi PR #252 lên (20:54) · đạt. Tạo một đơn và phiếu trả thử: Đơn mới ghi "Khách trả", −379.000đ; doanh thu, lợi nhuận, số đơn đổi đúng, đơn trả không bị cộng vào. 15 đơn trong ngày cộng tay khớp 8.279.000đ. Cửa hàng, Cột, cách xem biểu đồ đạt; 375, 768 không tràn. Đơn và khách thử đã xóa; ở lại đơn trả đã hủy DH29235646 (phiếu TH0000018), vì đơn trả không xóa riêng được. Chưa kiểm: điện thoại thật.
 - 29/12/2026 · Khuyến mãi · KM-5: đơn nhân viên lên và đơn chốt live lấy giá chiến dịch có Nơi áp "Mọi đơn", không cần quyền giảm giá; lệch giá thì báo giá mới, không tạo đơn; sửa đơn giữ giá đã chốt với khách (ADR-56) · form đơn chưa nối, chưa deploy.
 - 28/12/2026 · Khuyến mãi · KM-6: mã sinh nhật phát mới dùng được cả ở đơn nhân viên lên, đúng khách mới dùng được; mã đã phát trước đó vẫn chỉ dùng trên web. Chưa deploy.
+- 29/12/2026 · Khuyến mãi · **chủ shop chốt giao diện** Chiến dịch giảm giá, Quà sinh nhật, Flash sale và giá chiến dịch ở form đơn; bốn màn gọi API theo hợp đồng thật, mã lỗi và quyền đã đối với máy chủ · vitest cả bộ 1912 test đạt; chưa deploy, chưa nghiệm thu trang thật.

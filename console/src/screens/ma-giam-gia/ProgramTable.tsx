@@ -11,19 +11,16 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import {
   LockedItem,
+  menuTable,
   Money,
   PROGRAM_HUE,
   StatusBadge,
   TEXT_LATER,
   formatCount,
   formatDate,
-  type Columns,
-  ColumnTable,
-  ColumnHead,
 } from "../../shared/khung";
 import type { Program } from "./programApi";
 import type { ProgramColumnId } from "./programColumns";
@@ -164,62 +161,7 @@ function cell(id: ProgramColumnId, p: Program, row: RowProps): ReactNode {
   }
 }
 
-export function DesktopTable({
-  rows,
-  columns: c,
-  measure,
-  ...row
-}: RowProps & {
-  rows: readonly Program[];
-  columns: Columns<ProgramColumnId>;
-  measure: Columns<ProgramColumnId>["measure"];
-}) {
-  return (
-    <ColumnTable
-      measure={measure}
-      width={c.total}
-      head={c.shown.map((s, i) => (
-        <ColumnHead
-          key={s.id}
-          col={s}
-          align={cn("h-auto py-2 leading-4 whitespace-normal", i === 0 && "pl-4", align(s.id))}
-        >
-          {s.label}
-        </ColumnHead>
-      ))}
-    >
-      <TableBody>
-        {rows.map((p) => (
-          <TableRow
-            key={p.id}
-            className="cursor-pointer border-0 bg-card transition-none hover:bg-muted has-aria-expanded:bg-muted"
-            onClick={(e) => {
-              // Bấm trong menu hay hộp nổi cũng bong bóng tới đây qua cây React: chỉ nhận cú bấm nằm trong dòng.
-              if (e.target instanceof Element && e.currentTarget.contains(e.target)) row.open(p);
-            }}
-          >
-            {c.shown.map((s, i) => (
-              <TableCell
-                key={s.id}
-                style={s.style}
-                className={cn(
-                  "border-b border-input py-2.5 whitespace-normal tabular-nums",
-                  i === 0 && "pl-4",
-                  align(s.id),
-                  s.className,
-                )}
-              >
-                {cell(s.id, p, row)}
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </ColumnTable>
-  );
-}
-
-export function PhoneRow({ p, ...row }: RowProps & { p: Program }) {
+function PhoneRow({ p, ...row }: RowProps & { p: Program }) {
   return (
     <li
       className="flex flex-col gap-2 p-3"
@@ -253,3 +195,9 @@ export function PhoneRow({ p, ...row }: RowProps & { p: Program }) {
     </li>
   );
 }
+
+export const ProgramRows = menuTable<ProgramColumnId, Program, RowProps>({
+  align,
+  cell,
+  item: (p, row) => <PhoneRow p={p} {...row} />,
+});

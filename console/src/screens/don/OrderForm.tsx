@@ -3,7 +3,7 @@
 // (chờ khách, ghi chú nội bộ, mở lại): lệnh chính xong là đơn đã có, lệnh nhỏ lỗi thì báo riêng, không tạo đơn lần hai.
 // layout "column": bản gọn trong khung phải Hộp chat (OrderColumn.tsx, compactBits.tsx). Khách của hội thoại cố định, chữ đang gõ và lệnh
 // đang chạy nằm trong ngăn nhớ (formMemory.ts) nên form bị tháo ra giữa chừng vẫn không mất, không gửi hai lần.
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Lock, Plus, Printer, Save, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +19,8 @@ import {
   type CustomerStats,
   type Order,
   pickShippingFee,
+  quoteStaffCampaigns,
+  type CampaignPrice,
   type PickShippingFeeRequest,
   type ShippingFeePick,
   type OrderListItem,
@@ -132,7 +134,15 @@ import {
 import { badRefuseFee, useRefuseFee } from "../../shared/refuseFee";
 import { ParcelFields, ShipFeeField } from "./ParcelFields";
 import { DraftQuoteList, QuoteList } from "./QuoteList";
-import { DiscountInput, RemoveButton, Stepper, StockChip } from "./lineInputs";
+import { CampaignNote, ChangedPrices, DiscountInput, RemoveButton, Stepper, StockChip } from "./lineInputs";
+import {
+  campaignPricesOf,
+  changedPrices,
+  patchLine,
+  toFormLine,
+  withCampaigns,
+  type ChangedPrice,
+} from "./campaignLines";
 import { Block, CompactLine, FoldButton, countText } from "./compactBits";
 import { CompactExtras, CompactOrigin, CompactShipping } from "./compactBlocks";
 import { reopenError } from "./ReopenOrder";
@@ -186,6 +196,22 @@ const lineOf = (hit: VariantSearchHit, key: number): EditLine => ({
 
 const asDiscount = (n: number | undefined): Discount =>
   n === undefined || n === 0 ? NO_DISCOUNT : { text: moneyInput(n), unit: "đ" };
+
+const linesOf = (o: Order | undefined): EditLine[] =>
+  (o?.items ?? []).map((it, i) => ({
+    key: i,
+    itemId: it.id,
+    variantId: it.variantId,
+    sku: it.sku,
+    name: it.name,
+    thumb: thumbSrc(it.thumbnail),
+    price: it.unitPrice,
+    base: it.unitPrice,
+    priceText: moneyInput(it.unitPrice),
+    qty: String(it.qty),
+    discount: asDiscount(it.lineDiscount),
+    campaign: it.campaign,
+  }));
 
 export function OrderForm({
   order: live,
@@ -263,24 +289,7 @@ export function OrderForm({
   }));
   // Đơn đang copy; đổi khách thì thôi, vì máy chủ sẽ lấy SĐT của đơn gốc nếu khách lại trùng.
   const [copiedFrom, setCopiedFrom] = useState(draft?.fromId);
-  const [lines, setLines] = useState<readonly EditLine[]>(
-    () =>
-      was?.lines ??
-      draft?.lines ??
-      (order?.items ?? []).map((it, i) => ({
-        key: i,
-        itemId: it.id,
-        variantId: it.variantId,
-        sku: it.sku,
-        name: it.name,
-        thumb: thumbSrc(it.thumbnail),
-        price: it.unitPrice,
-        base: it.unitPrice,
-        priceText: moneyInput(it.unitPrice),
-        qty: String(it.qty),
-        discount: asDiscount(it.lineDiscount),
-      })),
-  );
+  const [lines, setLines] = useState<readonly EditLine[]>(() => was?.lines ?? draft?.lines ?? linesOf(order));
   const nextKey = useRef(was?.nextKey ?? 1_000);
   const [orderDiscount, setOrderDiscount] = useState<Discount>(
     () => was?.orderDiscount ?? draft?.orderDiscount ?? asDiscount(order?.orderDiscount),
@@ -384,7 +393,26 @@ export function OrderForm({
   // Tồn của các món đang có trong đơn: tìm theo mã; số bán được gồm cả phần đơn này đang giữ.
   const stock = useItemStock(order?.items ?? [], warehouse);
   const holds = order !== undefined && order.label !== "cancelled";
-  const known = lines.map((l) => {
+  // Giá chiến dịch của món mới thêm. Đơn web, đơn đổi hàng: máy chủ không nhận chiến dịch.
+  const [refused, setRefused] = useState<ReadonlyMap<string, CampaignPrice>>(new Map());
+  const [changed, setChanged] = useState<readonly ChangedPrice[]>([]);
+  const newIds = [...new Set(lines.filter((l) => l.itemId === undefined).map((l) => l.variantId))].sort();
+  const askCampaign =
+    newIds.length > 0 &&
+    can("order.create") &&
+    (order === undefined || (order.channel !== "web" && (order.orderType ?? "ship") === "ship"));
+  const campaigns = useQuery({
+    queryKey: queryKey("promo.staff-campaigns", newIds),
+    enabled: askCampaign,
+    staleTime: 0,
+    // Thêm món thì giá các món trước vẫn hiện trong lúc hỏi lại.
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap(quoteStaffCampaigns({ body: { variantIds: newIds } })),
+  });
+  const campaignWaiting = askCampaign && (campaigns.isPending || campaigns.isPlaceholderData);
+  const prices = new Map((askCampaign ? (campaigns.data?.items ?? []) : []).map((p) => [p.variantId, p]));
+  for (const [id, p] of refused) prices.set(id, p);
+  const known = withCampaigns(lines, prices).map((l) => {
     if (l.itemId === undefined || order === undefined) return l;
     const i = order.items.findIndex((it) => it.id === l.itemId);
     const hits: readonly VariantSearchHit[] = stock[i]?.data ?? [];
@@ -399,7 +427,7 @@ export function OrderForm({
   const sameCoupon =
     order !== undefined &&
     coupon === (order.couponCode ?? "") &&
-    preBase === order.subtotal - (order.discountTotal ?? 0) + (order.couponDiscount ?? 0);
+    preBase === formMoney(linesOf(order), asDiscount(order.orderDiscount), 0, "").couponBase;
   const couponQuery = {
     code: coupon,
     base: preBase,
@@ -586,13 +614,7 @@ export function OrderForm({
       customer.kind === "existing" && profile.data !== undefined
         ? { ...customer, hasPhone: hasPhoneIdentity(profile.data) }
         : customer,
-    lines: lines.map((l) => ({
-      ...(l.itemId === undefined ? {} : { itemId: l.itemId }),
-      variantId: l.variantId,
-      qty: qtyOf(l),
-      ...(l.price === l.base ? {} : { unitPrice: l.price }),
-      lineDiscount: money.lineDiscount.get(l.key) ?? 0,
-    })),
+    lines: known.map((l) => toFormLine(l, money.lineDiscount.get(l.key) ?? 0)),
     address,
     phoneIsCustomers: true,
     orderDiscount: money.orderDiscount,
@@ -600,6 +622,14 @@ export function OrderForm({
     shippingFee: money.shippingFee,
     trafficSourceId: chosenSource,
     carrierNote: printNote,
+  };
+
+  /** Giá chiến dịch đã đổi: form tính theo giá mới, nêu giá cũ và mới; nhân viên tự bấm Lưu lại. */
+  const noteCampaigns = (error: unknown) => {
+    const now = campaignPricesOf(error);
+    if (now.length === 0) return;
+    setChanged(changedPrices(known, now));
+    setRefused((m) => new Map([...m, ...now.map((p) => [p.variantId, p] as const)]));
   };
 
   /** Lệnh chính: đơn đã lưu, hoặc lỗi. */
@@ -618,6 +648,7 @@ export function OrderForm({
       const body = safeCreate(req, { copiedFrom, phoneFrom: kept.orderId });
       const r = await create.run(body);
       if (r.ok) return r.data;
+      noteCampaigns(r.error);
       failToast(`Chưa tạo được đơn${whose}`, r.error);
       return { error: r.error };
     }
@@ -639,6 +670,7 @@ export function OrderForm({
     );
     const r = await act.run({ kind: "update", id: order.id, req });
     if (r.ok) return { order: r.data, changed: false };
+    noteCampaigns(r.error);
     failToast(`Chưa lưu được đơn ${order.code}`, r.error);
     return { error: r.error };
   };
@@ -646,6 +678,7 @@ export function OrderForm({
   const save = async (print: boolean) => {
     setTried(true);
     setFailed(null);
+    setChanged([]);
     if (blocked) {
       toast.warning("Chưa lưu được đơn", { description: "Còn ô chưa đúng, xem chữ đỏ ở từng ô." });
       // Chờ câu lỗi vẽ xong rồi cuộn tới ô sai đầu tiên.
@@ -654,6 +687,10 @@ export function OrderForm({
         bad?.scrollIntoView({ block: "center", behavior: "smooth" });
         bad?.focus({ preventScroll: true });
       });
+      return;
+    }
+    if (campaignWaiting) {
+      toast.warning("Đang hỏi giá chiến dịch", { description: "Chờ một chút rồi bấm Lưu lại." });
       return;
     }
     if (feeWaiting) {
@@ -762,7 +799,10 @@ export function OrderForm({
 
   const setLine = (key: number, patch: Partial<EditLine>) => {
     onDirty(true);
-    setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+    const now = known.find((l) => l.key === key);
+    if (now === undefined) return;
+    const next = patchLine(now, patch);
+    setLines((ls) => ls.map((l) => (l.key === key ? next : l)));
   };
   const addVariant = (hit: VariantSearchHit) => {
     onDirty(true);
@@ -977,6 +1017,21 @@ export function OrderForm({
   );
   const productBlock = (
     <ProductSection
+      notice={
+        <>
+          <ChangedPrices items={changed} />
+          {campaignWaiting && (
+            <span role="status" className="sr-only">
+              Đang hỏi giá chiến dịch…
+            </span>
+          )}
+          {askCampaign && campaigns.isError && (
+            <p className="text-xs text-st-amber-fg">
+              Chưa hỏi được giá chiến dịch ({errorMessage(campaigns.error)}), món mới đang tính giá thường.
+            </p>
+          )}
+        </>
+      }
       lines={known}
       money={money}
       disabled={noLines}
@@ -1576,6 +1631,7 @@ function ProductSection({
   canDiscount,
   narrow,
   missing,
+  notice,
   warehouse,
   onAdd,
   onLine,
@@ -1590,6 +1646,8 @@ function ProductSection({
   /** Bản gọn: mỗi món hai hàng, giá và chiết khấu bấm mới mở. */
   narrow: boolean;
   missing: boolean;
+  /** Câu báo về giá chiến dịch, đứng trước các dòng. */
+  notice: ReactNode;
   /** Kho để hiện số tồn ở ô tìm. */
   warehouse: string | undefined;
   onAdd: (v: VariantSearchHit) => void;
@@ -1677,6 +1735,7 @@ function ProductSection({
       >
         {search}
         {missing && <FieldError className="mt-1.5">Thêm ít nhất một sản phẩm.</FieldError>}
+        <div className="mt-2 empty:hidden">{notice}</div>
         {lines.length > 0 && (
           <div className="mt-2">
             {lines.map((l) => (
@@ -1709,6 +1768,7 @@ function ProductSection({
     <Section title="Sản phẩm" className="flex flex-col gap-3" aside={later}>
       {search}
       {missing && <FieldError>Thêm ít nhất một sản phẩm.</FieldError>}
+      {notice}
       {lines.length > 0 && (
         <div className="@container overflow-hidden rounded-lg border">
           <div className={cn("hidden border-b bg-muted py-2 text-small font-semibold text-foreground-mid", cols)}>
@@ -1736,6 +1796,7 @@ function ProductSection({
                         <span className="truncate">{l.sku}</span>
                         <StockChip available={l.available} qty={qty} />
                       </div>
+                      <CampaignNote campaign={l.campaign} />
                       {bad !== undefined && (
                         <div data-bad="true" className="mt-0.5 text-xs text-destructive">
                           {bad}

@@ -1,6 +1,13 @@
 // Luật thuần của form thêm, sửa đơn (plan việc 3): đọc ô chiết khấu, tính tiền, ô nào còn thiếu. Tiền tính bằng
 // len-don/pricing.ts (khớp máy chủ); máy chủ vẫn kiểm lại hết.
-import type { CreateOrderRequest, Order, OrderPrepaid, UpdateOrderRequest, VariantSearchHit } from "../../api";
+import type {
+  CreateOrderRequest,
+  LineCampaign,
+  Order,
+  OrderPrepaid,
+  UpdateOrderRequest,
+  VariantSearchHit,
+} from "../../api";
 import { isMasked, phonePatch } from "../../shared/phone";
 import { addressOf, type AddressInput } from "../len-don/orderRules";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
@@ -47,6 +54,10 @@ export interface EditLine {
   available?: number | undefined;
   qty: string;
   discount: Discount;
+  /** Chiến dịch đang áp (campaignLines.ts); có thì `discount` là phần giảm của nó. */
+  campaign?: LineCampaign | undefined;
+  /** Nhân viên đã gõ giá hay chiết khấu: không tự áp chiến dịch nữa. */
+  manual?: boolean;
 }
 
 export const qtyOf = (l: Pick<EditLine, "qty">) => (/^\d{1,4}$/u.test(l.qty.trim()) ? Number(l.qty) : 0);
@@ -86,7 +97,7 @@ export function formMoney(
   const od = discountOf(order, Math.max(0, goods));
   const fee = shipText.trim() === "" ? 0 : parseMoney(shipText);
   const orderDiscount = od ?? 0;
-  const couponBase = Math.max(0, goods - orderDiscount);
+  let couponBase = Math.max(0, goods - orderDiscount);
   const orderError =
     od === null
       ? "Chiết khấu chưa đúng"
@@ -97,7 +108,7 @@ export function formMoney(
   const out = { lineDiscount, lineErrors, orderDiscount, couponBase, orderError, shipError, shippingFee: fee ?? 0 };
   if (lineErrors.size > 0 || orderError !== null || shipError !== null) return { ...out, totals: null };
   try {
-    const totals = compute({
+    const input = {
       lines: lines.map((l) => ({
         key: l.key,
         qty: qtyOf(l),
@@ -107,8 +118,15 @@ export function formMoney(
       orderDiscount,
       couponDiscount,
       shippingFee: fee ?? 0,
-    });
-    return { ...out, totals };
+    };
+    const totals = compute(input);
+    const free = lines.filter((l) => l.campaign?.allowCoupon !== false).map((l) => l.key);
+    if (free.length < lines.length) {
+      // Dòng của chiến dịch cấm mã nằm ngoài: nền mã là tiền còn lại của các dòng kia, chưa trừ mã.
+      const before = compute({ ...input, couponDiscount: 0 });
+      couponBase = before.lines.reduce((n, l) => n + (free.includes(l.key) ? l.net : 0), 0);
+    }
+    return { ...out, couponBase, totals };
   } catch (e) {
     if (e instanceof PricingError) return { ...out, totals: null, orderError: "Số tiền quá lớn, xem lại" };
     throw e;
@@ -292,10 +310,13 @@ export function copyDraft(
       base: keep.price ? -1 : price,
       priceText: moneyInput(price),
       qty: String(it.qty),
-      discount: off(it.lineDiscount),
+      // Giảm chiến dịch không chép: form hỏi lại giá chiến dịch lúc này.
+      discount: it.campaign === undefined ? off(it.lineDiscount) : NO_DISCOUNT,
     };
   });
-  const dropped = !keep.discount && ((o.orderDiscount ?? 0) > 0 || o.items.some((it) => (it.lineDiscount ?? 0) > 0));
+  const dropped =
+    !keep.discount &&
+    ((o.orderDiscount ?? 0) > 0 || o.items.some((it) => it.campaign === undefined && (it.lineDiscount ?? 0) > 0));
   const notice = [
     repriced > 0 ? `Bạn không có quyền sửa giá nên ${String(repriced)} sản phẩm lấy giá bán hiện tại.` : "",
     dropped ? "Bạn không có quyền sửa chiết khấu nên đơn copy đã bỏ giảm giá của đơn gốc." : "",
