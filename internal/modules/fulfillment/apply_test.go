@@ -603,6 +603,7 @@ func TestApply_UnmappedClosesOnKnownStatus(t *testing.T) {
 		{"giao xong", []fulfillment.CarrierEvent{ev("d", fulfillment.CanonDelivered, 10, 0)}, 0},
 		{"giao lại, vẫn đang chuyển", []fulfillment.CarrierEvent{ev("t", fulfillment.CanonInTransit, 10, 0)}, 0},
 		{"chưa có tin mới", nil, 1},
+		{"tin cũ hơn mã lạ tới muộn", []fulfillment.CarrierEvent{ev("t", fulfillment.CanonInTransit, 8, 30)}, 1},
 		{"lại mã lạ", []fulfillment.CarrierEvent{ev("t", fulfillment.CanonInTransit, 10, 0), ev("u2", fulfillment.CanonUnknown, 11, 0)}, 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {

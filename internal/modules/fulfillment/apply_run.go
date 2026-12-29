@@ -181,11 +181,13 @@ func (r *applyRun) event(ctx context.Context, e CarrierEvent) error {
 		}
 	}
 	if d.Apply || d.AdvanceLast { // hãng đã báo mã CRM hiểu: việc "trạng thái chưa biết" trước đó không còn cần xem
-		if err := r.q.ResolveOpenAnomalyKind(ctx, store.ResolveOpenAnomalyKindParams{
-			ShipmentID: r.sh.ID, Kind: shipstate.AnomalyUnmappedStatus, Resolution: pgtype.Text{String: resolutionKnownStatus, Valid: true},
-		}); err != nil {
+		n, err := r.q.ResolveUnmappedAnomaly(ctx, store.ResolveUnmappedAnomalyParams{
+			ShipmentID: r.sh.ID, EventAt: e.OccurredAt, Resolution: pgtype.Text{String: resolutionKnownStatus, Valid: true},
+		})
+		if err != nil {
 			return fmt.Errorf("đóng việc trạng thái chưa biết: %w", err)
 		}
+		r.changed = r.changed || n > 0
 	}
 	if !d.Apply {
 		r.rep.Ignored++
