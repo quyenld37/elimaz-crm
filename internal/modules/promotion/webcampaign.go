@@ -598,7 +598,7 @@ func ListWebCampaigns(ctx context.Context, tx pgx.Tx, seller uuid.UUID, f WebCam
 }
 
 // ListCampaignTargets trả một trang đích chọn được: kind "product" (mẫu chưa xóa của seller; q theo mã hay tên không
-// dấu) hay "category" (q theo tên, slug); theo id, con trỏ là id cuối trang trước.
+// dấu) hay "category" (đang dùng, bỏ danh mục đã cất; q theo tên, slug); theo id, con trỏ là id cuối trang trước.
 func ListCampaignTargets(ctx context.Context, tx pgx.Tx, seller uuid.UUID, kind, q string, after *uuid.UUID, limit int) (
 	[]CampaignTarget, *uuid.UUID, error,
 ) {

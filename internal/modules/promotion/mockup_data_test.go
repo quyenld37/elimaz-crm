@@ -75,6 +75,34 @@ func TestCampaignTargetsByIDs(t *testing.T) {
 	}
 }
 
+// Danh mục đã cất không còn ở ô chọn đích, kể cả khi tìm đúng tên; chiến dịch đã chọn nó từ trước vẫn đọc được tên.
+func TestListCampaignTargets_SkipsArchivedCategory(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	active, archived := e.category("dam-cong-so"), e.category("dam-cu")
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE catalog.categories SET status = 'archived' WHERE id = $1`, archived)
+		return err //nolint:wrapcheck // test
+	})
+	for q, want := range map[string]int{"": 1, "dam": 1, "dam-cu": 0} {
+		var page []promotion.CampaignTarget
+		if err := e.app(func(tx pgx.Tx) error {
+			var err error
+			page, _, err = promotion.ListCampaignTargets(t.Context(), tx, e.shop.Seller, "category", q, nil, 50)
+			return err //nolint:wrapcheck // test
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(page) != want || (want == 1 && page[0].ID != active) {
+			t.Fatalf("tìm %q: %+v, cần %d danh mục đang dùng", q, page, want)
+		}
+	}
+	old := e.targetsByIDs(promotion.ScopeCategories, []uuid.UUID{archived})
+	if len(old) != 1 || old[0].Name != "dam-cu" {
+		t.Fatalf("đích cũ đã cất: %+v", old)
+	}
+}
+
 // Bảng giá mẫu của bản xem trước có SKU của biến thể.
 func TestPreviewSamples_SKU(t *testing.T) {
 	t.Parallel()

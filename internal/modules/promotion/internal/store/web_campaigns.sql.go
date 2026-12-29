@@ -735,6 +735,7 @@ SELECT c.category_id AS id, c.slug AS code, c.name,
           AND p.category_id IN (SELECT tree.category_id FROM tree WHERE tree.root_id = c.category_id))::int AS model_count
 FROM catalog.categories_v AS c
 WHERE ($2::text IS NULL OR c.name ILIKE '%' || $2::text || '%' OR c.slug ILIKE '%' || $2::text || '%')
+  AND c.status = 'active' -- danh mục đã cất không cho chọn mới; chiến dịch cũ đọc tên qua TargetCategoriesByIDs
   AND ($3::uuid IS NULL OR c.category_id > $3::uuid)
 ORDER BY c.category_id
 LIMIT $4
