@@ -29,7 +29,7 @@ import { BalanceTab } from "./BalanceTab";
 import { OwnRequests } from "./ChangeRequests";
 import { CommissionTable } from "./CommissionTable";
 import { copyText } from "./copyText";
-import { STATUS_HUE, STATUS_TEXT, actionsOf, primaryOf, type ActionId } from "./ctvRules";
+import { STATUS_HUE, STATUS_TEXT, actionsOf, identityNext, primaryOf, type ActionId } from "./ctvRules";
 import { InfoTab } from "./InfoTab";
 import { PayoutProfileTab } from "./PayoutProfileTab";
 import { usePilotFull } from "./useCtvSettings";
@@ -131,7 +131,7 @@ function View({ detail, onClose }: { detail: AffiliateDetail; onClose: () => voi
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 pt-4 pb-2 md:px-6">
           {!erased && !a.identityVerified && (a.status === "active" || a.status === "suspended") && (
             <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
-              Chưa xác thực danh tính nên chưa chi được hoa hồng.
+              Chưa xác thực danh tính nên chưa chi được hoa hồng. {identityNext(detail.profile)}
             </p>
           )}
           {why !== undefined && (

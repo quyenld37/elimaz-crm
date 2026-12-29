@@ -59,6 +59,8 @@ type StaffProfile struct {
 	VerifiedBy                  *uuid.UUID
 	// SharedBank: CTV khác dùng cùng tài khoản ngân hàng; chỉ VerifyProfile điền, nơi khác gọi Writer.SharedBank.
 	SharedBank []ProfileTwin
+	// IdentityProven: lần duyệt này vừa ghi CTV đã xác thực danh tính; chỉ VerifyProfile điền, để ghi audit.
+	IdentityProven bool
 }
 
 // FullProfile là hồ sơ đầy đủ, chỉ trả qua Reveal (có audit).
@@ -209,6 +211,9 @@ func (w Writer) Reveal(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, a 
 	return out, nil
 }
 
+// identityByProfile là ghi chú xác thực khi danh tính được kiểm cùng lúc duyệt hồ sơ nhận tiền.
+const identityByProfile = "Kiểm cùng lúc duyệt thông tin nhận tiền"
+
 // approveNoteMin là độ dài tối thiểu (ký tự) của lý do khi tên chủ tài khoản khác tên CTV, khớp mô tả trong openapi.yaml.
 const approveNoteMin = 10
 
@@ -216,7 +221,7 @@ const approveNoteMin = 10
 // ErrSelfApproval. Tên chủ tài khoản khác tên CTV cần lý do ít nhất
 // approveNoteMin ký tự; tên khớp thì lý do tùy chọn, có thì vẫn lưu. Lý do quá dài hay chứa số giấy tờ, số tài khoản → lỗi
 // ô reason. CCCD đang dùng ở CTV khác → *DuplicateIdentityError (checkTwins); trùng tài khoản ngân hàng thì vẫn duyệt, trả
-// SharedBank.
+// SharedBank. Tên chủ tài khoản khớp tên CTV hiện tại thì ghi luôn đã xác thực danh tính; khác tên thì phải xác thực riêng.
 func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.UUID, version int64, reason string, a Actor, now time.Time) (StaffProfile, error) {
 	reason, err := reviewNote(reason, 0)
 	if err != nil {
@@ -257,10 +262,19 @@ func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.U
 	if err := found(err, ErrVersionConflict, "duyệt hồ sơ"); err != nil {
 		return StaffProfile{}, err
 	}
+	// So lại với tên hiện tại: HolderMatches là kết quả lúc lưu hồ sơ, tên CTV có thể đã đổi sau đó.
+	proven := f.IdentityVerifiedAt == nil && f.Status != StatusClosed && f.Status != StatusRejected &&
+		textnorm.Fold(p.AccountHolder) == textnorm.Fold(f.FullName)
+	if proven {
+		f.IdentityMethod, f.IdentityNote, f.IdentityVerifiedAt, f.IdentityVerifiedBy = text("other"), identityByProfile, &now, staffID(a)
+		if _, err := w.save(ctx, tx, f, a, now); err != nil {
+			return StaffProfile{}, err
+		}
+	}
 	out, err := GetStaffProfile(ctx, tx, affiliateID)
 	if err != nil {
 		return StaffProfile{}, err
 	}
-	out.SharedBank = shared
+	out.SharedBank, out.IdentityProven = shared, proven
 	return out, w.signal(ctx, tx, a.TenantID)
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/affiliate"
+	"elimaz.com.vn/crm/internal/modules/customer"
 )
 
 // Duyệt hồ sơ nhận tiền trên PostgreSQL thật (CTV-6): giữ nguyên văn lý do, ai duyệt, lúc nào.
@@ -123,4 +124,52 @@ func TestVerifyProfile_NoteRefused(t *testing.T) {
 	// Tên khớp: số giấy tờ trong lý do vẫn bị từ chối.
 	e.putHolder(f.ID, "NGUYEN VAN NAM", false, t0)
 	e.refusedField("tên khớp", "reason", e.verifyBecause(f.ID, 2, bad["dấu cách"], t0))
+}
+
+// Duyệt CTV không cần xác thực trước; kỳ chi chặn tới khi duyệt hồ sơ nhận tiền khớp tên. Khác tên thì duyệt hồ sơ không
+// thay được xác thực, kể cả khi hồ sơ khớp tên cũ rồi CTV mới đổi tên.
+func TestVerifyProfile_ProvesIdentity(t *testing.T) { //nolint:gocognit // test bảng, đọc liền một kịch bản
+	t.Parallel()
+	for _, c := range []struct {
+		name, holder, reason, rename string
+		proven                       bool
+	}{
+		{name: "khớp tên", holder: "NGUYEN VAN NAM", proven: true},
+		{name: "khác tên", holder: "TRAN THI HOA", reason: spouseNote},
+		{name: "khớp tên cũ", holder: "NGUYEN VAN NAM", reason: spouseNote, rename: "Lê Văn Tám"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := newFlowEnv(t)
+			f := e.join(e.open(), "wa_1", "Nguyễn Văn Nam", "0912345678", false)
+			if f.Status != affiliate.StatusActive || !f.Code.Valid || f.IdentityVerifiedAt != nil {
+				t.Fatalf("duyệt khi chưa xác thực: %+v", f)
+			}
+			e.putHolder(f.ID, c.holder, false, t0)
+			if c.rename != "" {
+				ph, _ := customer.NormalizePhone("0912345678")
+				e.app(func(tx pgx.Tx) (err error) {
+					f, err = e.w.Update(t.Context(), tx, f.ID, f.Version, affiliate.Input{FullName: c.rename, Phone: ph, Tier: f.Tier}, e.sa, t0)
+					return err //nolint:wrapcheck // test
+				})
+			}
+			e.app(func(tx pgx.Tx) error {
+				p, err := e.w.VerifyProfile(t.Context(), tx, f.ID, 1, c.reason, e.sb, t0.Add(time.Hour))
+				if err == nil && p.IdentityProven != c.proven {
+					t.Errorf("cờ ghi audit = %v, muốn %v", p.IdentityProven, c.proven)
+				}
+				return err //nolint:wrapcheck // test
+			})
+			e.app(func(tx pgx.Tx) (err error) {
+				f, err = affiliate.Get(t.Context(), tx, f.ID)
+				return err //nolint:wrapcheck // test
+			})
+			if got := f.IdentityVerifiedAt != nil; got != c.proven {
+				t.Fatalf("đã xác thực = %v, muốn %v", got, c.proven)
+			}
+			if c.proven && (f.IdentityVerifiedBy == nil || *f.IdentityVerifiedBy != e.sb.StaffID) {
+				t.Fatalf("người xác thực: %v", f.IdentityVerifiedBy)
+			}
+		})
+	}
 }

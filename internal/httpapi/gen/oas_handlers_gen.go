@@ -1555,8 +1555,8 @@ func (s *Server) handleApplyStocktakeRequest(args [1]string, argsEscaped bool, w
 
 // handleApproveAffiliateRequest handles approveAffiliate operation.
 //
-// Duyệt CTV đang chờ, xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử
-// có giới hạn số CTV.
+// Duyệt CTV đang chờ (chưa cần xác thực danh tính), xếp nhóm, cấp mã (rỗng = tự
+// sinh từ tên); giai đoạn thử có giới hạn số CTV.
 //
 // POST /api/v1/affiliates/{id}/approve
 func (s *Server) handleApproveAffiliateRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -1604,7 +1604,7 @@ func (s *Server) handleApproveAffiliateRequest(args [1]string, argsEscaped bool,
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ApproveAffiliateOperation,
-			OperationSummary: "Duyệt CTV đang chờ, xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử có giới hạn số CTV",
+			OperationSummary: "Duyệt CTV đang chờ (chưa cần xác thực danh tính), xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử có giới hạn số CTV",
 			OperationID:      "approveAffiliate",
 			Body:             request,
 			RawBody:          rawBody,
@@ -49665,7 +49665,8 @@ func (s *Server) handleVerifyAffiliateIdentityRequest(args [1]string, argsEscape
 //
 // Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng,
 // hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode,
-// debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
+// debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank. Tên chủ tài
+// khoản khớp tên CTV thì ghi luôn đã xác thực danh tính.
 //
 // POST /api/v1/affiliates/{id}/payout-profile/verify
 func (s *Server) handleVerifyAffiliatePayoutProfileRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

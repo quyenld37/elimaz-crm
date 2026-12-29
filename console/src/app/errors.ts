@@ -290,7 +290,6 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   program_closed: "Chương trình CTV đang đóng, chưa nhận thao tác này",
   pilot_full: "Đã đủ số CTV của giai đoạn thử",
   tier_closed: "Nhóm CTV này chưa được mở",
-  identity_unverified: "Cần xác thực danh tính trước khi duyệt",
   retroactive_rule: "Ngày hiệu lực không được trước hôm nay",
   self_approval: "Người lập không tự duyệt",
   payout_stale: "Có hoàn hàng mới, bấm Làm mới trước khi duyệt",

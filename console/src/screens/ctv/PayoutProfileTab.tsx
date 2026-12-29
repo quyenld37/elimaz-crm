@@ -262,7 +262,7 @@ function VerifyPopup({ detail, onClose }: { detail: AffiliateDetail; onClose: ()
       <Popup
         icon={BadgeCheck}
         title="Duyệt thông tin nhận tiền"
-        text="Duyệt xong, kỳ chi sau chuyển tiền vào tài khoản này"
+        text="Kiểm số CCCD đúng là của CTV rồi mới duyệt. Kỳ chi sau chuyển tiền vào tài khoản này"
         busy={act.busy}
         onClose={close}
       >

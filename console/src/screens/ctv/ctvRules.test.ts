@@ -5,8 +5,10 @@ import {
   actionsOf,
   adjustPreview,
   approveReasonError,
+  identityNext,
   identityWarning,
   longNumberError,
+  primaryOf,
   refLink,
   validateAdjust,
 } from "./ctvRules";
@@ -43,8 +45,9 @@ const of = (d: ReturnType<typeof detail>, id: string, full: number | null = null
   actionsOf(d, can(ALL), full).find((a) => a.id === id);
 
 describe("actionsOf", () => {
-  it("Chờ duyệt chưa xác thực: Duyệt khóa kèm lý do", () => {
-    expect(of(detail("pending"), "approve")?.locked).toBe("Cần xác thực danh tính trước");
+  it("Chờ duyệt chưa xác thực: vẫn Duyệt được, Duyệt là nút chính", () => {
+    expect(of(detail("pending"), "approve")).toEqual({ id: "approve" });
+    expect(primaryOf(actionsOf(detail("pending"), can(ALL)))?.id).toBe("approve");
     expect(of(detail("pending"), "verify")).toEqual({ id: "verify" });
   });
 
@@ -139,7 +142,7 @@ describe("sửa thông tin: báo mất xác thực", () => {
       "Lưu xong mất xác thực danh tính, phải xác thực lại mới chi được.",
     );
     expect(identityWarning(who("pending"), { ...same, phone: "0987654321" })).toBe(
-      "Lưu xong mất xác thực danh tính, phải xác thực lại mới duyệt được.",
+      "Lưu xong mất xác thực danh tính, phải xác thực lại mới chi được.",
     );
     for (const status of ["closed", "rejected"] as const)
       expect(identityWarning(who(status), { ...same, fullName: "Trần B" })).toBe(
@@ -192,4 +195,13 @@ describe("refLink", () => {
       "https://web.elimaz.com.vn/san-pham/vay?mau=den&ref=NAM001",
     );
   });
+});
+
+it.each([
+  [{ exists: false, verified: false, holderMatches: false }, "Duyệt thông tin"],
+  [{ exists: true, verified: false, holderMatches: true }, "Duyệt thông tin"],
+  [{ exists: true, verified: false, holderMatches: false }, "Vào Thao tác"],
+  [{ exists: true, verified: true, holderMatches: true }, "Vào Thao tác"],
+])("việc phải làm để xác thực: %o", (p, start) => {
+  expect(identityNext(p).startsWith(start)).toBe(true);
 });

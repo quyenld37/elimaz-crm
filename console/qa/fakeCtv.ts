@@ -1218,7 +1218,6 @@ function approve(r: FakeCtvRow, body: Record<string, unknown>): Answer {
   if (old !== undefined) return old;
   const a = r.affiliate;
   if (a.status !== "pending") return fail(422, "invalid_transition");
-  if (!a.identityVerified) return fail(422, "identity_unverified");
   const tier = text(body.tier) === "" ? a.tier : text(body.tier);
   if (tier !== "ctv" && tier !== "koc" && tier !== "strategic") return fail(422, "tier_closed");
   const got = assignCode(a, body.code);
@@ -1366,6 +1365,15 @@ function verifyProfile(r: FakeCtvRow, body: Record<string, unknown>, by: string)
     verifiedBy: by === "Thu Hà" ? OTHER : ME,
     verifiedByName: by,
   };
+  const a = r.affiliate;
+  if (!a.identityVerified && ["pending", "active", "suspended"].includes(a.status) && p.holderMatches)
+    save(r, {
+      ...a,
+      identityVerified: true,
+      identityMethod: "other",
+      identityNote: "Kiểm cùng lúc duyệt thông tin nhận tiền",
+      identityVerifiedAt: now,
+    });
   return { status: 200, body: staffProfileOf(r) };
 }
 

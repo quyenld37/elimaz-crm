@@ -8,6 +8,7 @@ import type {
   LedgerEntry,
   UpdateAffiliateRequest,
   VerifyIdentityRequest,
+  StaffPayoutProfile,
 } from "../../api";
 import { cleanPhone, parseMoney, type Hue } from "../../shared/khung";
 import { longReasonError } from "./requestRules";
@@ -118,8 +119,14 @@ export function identityWarning(a: Affiliate, d: Pick<AffiliateDraft, "fullName"
   if (!a.identityVerified || (spaced(d.fullName) === a.fullName && e164(d.phone) === a.phone)) return null;
   const lost = "Lưu xong mất xác thực danh tính, ";
   if (a.status === "closed" || a.status === "rejected") return `${lost}hồ sơ này không xác thực lại được.`;
-  return `${lost}phải xác thực lại mới ${a.status === "pending" ? "duyệt" : "chi"} được.`;
+  return `${lost}phải xác thực lại mới chi được.`;
 }
+
+/** Việc phải làm để CTV được xác thực: duyệt thông tin nhận tiền chỉ xác thực khi tên khớp và còn chờ duyệt. */
+export const identityNext = (p: Pick<StaffPayoutProfile, "exists" | "verified" | "holderMatches">): string =>
+  !p.verified && (!p.exists || p.holderMatches)
+    ? "Duyệt thông tin nhận tiền khớp tên là xong."
+    : "Vào Thao tác, bấm Xác thực danh tính.";
 
 // Hồ sơ CTV (plan việc 2).
 
@@ -149,7 +156,7 @@ export function actionsOf(
   const noRoom = full === null ? undefined : `Đã đủ ${String(full)} CTV đang hoạt động của giai đoạn thử`;
   if (can("affiliate.manage")) {
     add(!a.identityVerified && is("pending", "active", "suspended"), "verify");
-    add(is("pending"), "approve", a.identityVerified ? noRoom : "Cần xác thực danh tính trước");
+    add(is("pending"), "approve", noRoom);
     add(is("suspended"), "resume", noRoom);
     add(true, "edit");
     add(is("active"), "suspend");
@@ -170,7 +177,7 @@ export function actionsOf(
 
 /** Việc kế tiếp của hồ sơ: nút đặc. */
 export const primaryOf = (actions: readonly Action[]) =>
-  (["verify", "approve", "resume"] as const).map((id) => actions.find((a) => a.id === id)).find((a) => a !== undefined);
+  (["approve", "resume"] as const).map((id) => actions.find((a) => a.id === id)).find((a) => a !== undefined);
 
 export const ACTION_TEXT: Readonly<Record<ActionId, string>> = {
   verify: "Xác thực danh tính",
