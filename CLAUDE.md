@@ -51,6 +51,12 @@ Chủ shop duyệt, không đọc code.
 
 - Báo cáo bằng tiếng Việt, câu ngắn, giữ thuật ngữ tiếng Anh.
 - Làm đúng việc được giao. Chưa rõ cần gì mà làm sai thì tốn công: hỏi trước.
+- Tự làm tới hết (chủ shop 29/12/2026: "tự động làm hết, có vấn đề gì thì hỏi lại để t chốt, đừng bắt t phải hỏi"):
+  - Bước kế đã rõ thì làm luôn: sửa lỗi vừa tìm thấy, bật cờ và cài đặt trên bản thử, nghiệm thu trang thật, dọn dữ
+    liệu thử do mình tạo, giao phiên khác phần của họ. Không dừng ở "còn chưa thử" khi tự thử được.
+  - Phải chờ (CI, deploy, phiên khác) thì tự canh rồi làm tiếp, không đợi chủ shop nhắn.
+  - Xong hay vướng đều tự báo. Cần chốt thì gom một lượt, mỗi điều một câu hỏi kèm đề xuất; phần không vướng vẫn làm
+    tiếp. Chỉ hỏi: quyết định sản phẩm, chốt giao diện, deploy, và việc không lùi được hay chạm khách thật, tiền thật.
 - Đề xuất nào cũng ghi: được · mất · tốn · cách khác.
 - Báo xong kèm kết quả thật (tên test, tên hàm khớp mã thật); chưa kiểm gì thì nói ra.
 - Sửa cùng một lỗi 2 lần không được: dừng, hỏi chủ shop.
