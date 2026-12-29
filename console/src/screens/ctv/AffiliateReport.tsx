@@ -308,7 +308,7 @@ function PhoneList({
   const total = totalsOf(rows);
   return (
     <Card className="gap-0 py-0">
-      <div className="border-b p-3">
+      <div className="flex gap-2 border-b p-3">
         <Select
           value={sort.by}
           onValueChange={(v) => {
@@ -316,7 +316,7 @@ function PhoneList({
             if (by !== undefined && by !== sort.by) onSort(nextSort(sort, by));
           }}
         >
-          <SelectTrigger aria-label="Xếp theo" className="h-11! w-full">
+          <SelectTrigger aria-label="Xếp theo" className="h-11! min-w-0 flex-1">
             <span className="flex gap-1">
               <span className="text-foreground-mid">Xếp theo:</span> <SelectValue placeholder="Chọn cột" />
             </span>
@@ -329,6 +329,16 @@ function PhoneList({
             ))}
           </SelectContent>
         </Select>
+        <Button
+          variant="outline"
+          className="h-11 w-11 shrink-0"
+          aria-label={sort.dir === "asc" ? "Đang xếp tăng dần, bấm để đảo" : "Đang xếp giảm dần, bấm để đảo"}
+          onClick={() => {
+            onSort(nextSort(sort, sort.by));
+          }}
+        >
+          {sort.dir === "asc" ? <ArrowUp /> : <ArrowDown />}
+        </Button>
       </div>
       <ul className="divide-y divide-input">
         {sortRows(rows, sort).map((r) => (
@@ -357,7 +367,7 @@ function Notes() {
     <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-foreground-mid">
       <li>Tính theo ngày đơn được ghi cho CTV. Đơn bị loại (tự mua, không tính) không có trong bảng.</li>
       <li>Hủy gồm đơn đã hủy và đơn hãng hoàn về. Khách nhận rồi mới trả hàng thì không đếm ở cột này.</li>
-      <li>Doanh thu đã giao chưa trừ hàng khách trả một phần.</li>
+      <li>Doanh thu đã giao chưa trừ hàng khách trả một phần, hay trả hết sau khi đã chi hoa hồng.</li>
       <li>Tỷ lệ ra đơn = Đơn / Lượt bấm. Đơn gõ mã, đặt hộ không có lượt bấm nên tỷ lệ có thể trên 100%.</li>
       <li>
         Dự kiến, Chờ duyệt, Được duyệt, Đã trả là hoa hồng của các đơn trong khoảng này, không phải tiền đã chuyển trong
