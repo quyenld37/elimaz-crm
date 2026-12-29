@@ -1,4 +1,5 @@
-// Màn Chăm sóc khách hàng (docs/plan/cham-soc-khach.md, đợt 1): Việc hôm nay, Kịch bản, Lịch sử; Lý do ở nút Cài đặt.
+// Màn Chăm sóc khách hàng (docs/plan/cham-soc-khach.md, việc 1–9): Việc hôm nay, Kịch bản, Lịch sử, Nhóm khách, Chờ hàng, Báo
+// cáo; Lý do ở nút Cài đặt.
 import { useState } from "react";
 import { Plus, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,17 +14,28 @@ import {
   usePerms,
   useTabInView,
 } from "../../../shared/khung";
+import { GroupsTab } from "./GroupsTab";
 import { HistoryTab } from "./HistoryTab";
+import { NEXT_OPEN } from "./nextApi";
 import { ReasonsPopup } from "./ReasonsPopup";
+import { ReportTab } from "./ReportTab";
 import { RulesTab } from "./RulesTab";
 import { TaskForm } from "./TaskForm";
 import { TaskList } from "./TaskList";
 import { useCareCounts } from "./useCare";
+import { WaitTab } from "./WaitTab";
 
 const TABS = [
   { key: "viec", text: "Việc hôm nay" },
   { key: "kich-ban", text: "Kịch bản" },
   { key: "lich-su", text: "Lịch sử" },
+  ...(NEXT_OPEN
+    ? ([
+        { key: "nhom", text: "Nhóm khách" },
+        { key: "cho-hang", text: "Chờ hàng" },
+        { key: "bao-cao", text: "Báo cáo" },
+      ] as const)
+    : []),
 ] as const;
 const TAB =
   "flex-none gap-1.5 px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong";
@@ -94,11 +106,16 @@ export function CareScreen() {
                   )}
                 </TabsTrigger>
               ))}
-              <LockedTabs items={["Nhóm khách", "Chờ hàng", "Báo cáo"]} className={TAB} />
+              {!NEXT_OPEN && <LockedTabs items={["Nhóm khách", "Chờ hàng", "Báo cáo"]} className={TAB} />}
             </TabsList>
           </div>
         </Tabs>
-        {tab === "viec" ? <TaskList /> : tab === "kich-ban" ? <RulesTab manage={manage} /> : <HistoryTab />}
+        {tab === "viec" && <TaskList />}
+        {tab === "kich-ban" && <RulesTab manage={manage} />}
+        {tab === "lich-su" && <HistoryTab />}
+        {tab === "nhom" && <GroupsTab manage={manage} />}
+        {tab === "cho-hang" && <WaitTab />}
+        {tab === "bao-cao" && <ReportTab />}
       </Card>
       {open === "add" && <TaskForm onClose={close} />}
       {open === "reasons" && <ReasonsPopup onClose={close} />}

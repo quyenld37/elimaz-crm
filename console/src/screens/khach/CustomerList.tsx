@@ -19,6 +19,7 @@ import {
   ColumnMenu,
   EmptyBlock,
   ErrorBlock,
+  FilterSelect,
   LockedMenu,
   LockedItems,
   PageHeader,
@@ -34,6 +35,8 @@ import {
   useTabInView,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
+import { careKey } from "./cham-soc/careApi";
+import { NEXT_OPEN, listCareGroups } from "./cham-soc/nextApi";
 import { CustomerDetail } from "./CustomerDetail";
 import { CustomerForm } from "./CustomerForm";
 import { DeleteCustomer } from "./DeleteCustomer";
@@ -102,13 +105,20 @@ export function CustomerList() {
   const idText = useDebounced(code.trim());
   const [size, setSize] = useState<string>("50");
 
-  const filter = { ...ranges, ...(q === "" ? {} : { q }), ...(idText === "" ? {} : { code: idText }) };
+  const group = NEXT_OPEN ? (sp.get("nhom") ?? "") : "";
+  const groups = useQuery({ queryKey: careKey("groups"), enabled: NEXT_OPEN, queryFn: listCareGroups });
+  const filter = {
+    ...ranges,
+    ...(group === "" ? {} : { tagId: group }),
+    ...(q === "" ? {} : { q }),
+    ...(idText === "" ? {} : { code: idText }),
+  };
   // Con trỏ trang thuộc về một bộ lọc: đổi bộ lọc là về trang đầu.
   const filterKey = JSON.stringify([tab, filter, size]);
   const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
   const cursors = at.key === filterKey ? at.cursors : [];
-  const show = (next: { tab: TabKey; ranges: Ranges; page: number }) => {
-    setSp(urlOf(next), { replace: true });
+  const show = (next: { tab: TabKey; ranges: Ranges; page: number; group?: string }) => {
+    setSp(patchParams(urlOf(next), { nhom: next.group ?? group }), { replace: true });
   };
   const goTo = (next: string[]) => {
     setAt({ key: filterKey, cursors: next });
@@ -165,11 +175,12 @@ export function CustomerList() {
     if (scroller.current !== null) scroller.current.scrollTop = 0;
   }, [filterKey, cursor]);
 
-  const changed = q !== "" || idText !== "" || urlOf({ tab, ranges, page: 1 }).toString() !== presetUrl(tab);
+  const changed =
+    q !== "" || idText !== "" || group !== "" || urlOf({ tab, ranges, page: 1 }).toString() !== presetUrl(tab);
   const clear = () => {
     setText("");
     setCode("");
-    show({ tab, ranges: TAB_PRESET[tab], page: 1 });
+    show({ tab, ranges: TAB_PRESET[tab], page: 1, group: "" });
   };
 
   return (
@@ -235,7 +246,20 @@ export function CustomerList() {
                   }}
                 />
               </InputGroup>
-              <LockedItems items={["Mã thẻ", "Loại", "Cấp độ", "Nhóm"]} />
+              {NEXT_OPEN && (
+                <FilterSelect
+                  label="Nhóm"
+                  value={group}
+                  options={(groups.data?.items ?? [])
+                    .filter((g) => g.enabled)
+                    .map((g) => ({ id: g.id, label: g.name }))}
+                  onChange={(v) => {
+                    setAt({ key: "", cursors: [] });
+                    show({ tab, ranges, page: 1, group: v });
+                  }}
+                />
+              )}
+              <LockedItems items={["Mã thẻ", "Loại", "Cấp độ", ...(NEXT_OPEN ? [] : ["Nhóm"])]} />
               <div className="ml-auto flex items-center gap-2">
                 <LockedMenu label="Thao tác" size="lg" items={BULK} />
                 {!phone && <ColumnMenu c={columns} later={LATER_COLUMNS} />}
