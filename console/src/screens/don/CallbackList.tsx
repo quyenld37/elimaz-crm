@@ -293,8 +293,8 @@ function DesktopTable({ rows, ...p }: RowProps & { rows: readonly CallbackTask[]
         <TableRow className="hover:bg-transparent">
           <TableHead className={cn(head, "w-32 pl-4")}>ID đơn</TableHead>
           <TableHead className={head}>Khách</TableHead>
-          <TableHead className={cn(head, "w-44")}>Mã vận đơn</TableHead>
-          <TableHead className={cn(head, "w-64")}>Lần thất bại, lý do</TableHead>
+          <TableHead className={cn(head, "w-48")}>Mã vận đơn</TableHead>
+          <TableHead className={cn(head, "w-60")}>Lần thất bại, lý do</TableHead>
           <TableHead className={cn(head, "w-52")}>Hạn gọi</TableHead>
           <TableHead className={cn(head, "w-44")}>Người nhận việc</TableHead>
           <TableHead className="w-32" aria-label="Thao tác" />
