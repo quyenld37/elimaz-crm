@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/affiliate"
+	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/xlsx/xlsxtest"
 )
 
@@ -27,6 +29,25 @@ func (e *flowEnv) export(r affiliate.Run) func(tx pgx.Tx) error {
 		_, _, err := e.w.Export(e.t.Context(), tx, r.ID, e.sb)
 		return err //nolint:wrapcheck // test
 	}
+}
+
+// rename đổi họ tên CTV id, giữ nguyên SĐT: xóa dấu đã xác thực danh tính.
+func (e *flowEnv) rename(id uuid.UUID, name string) {
+	e.t.Helper()
+	f := e.get(id)
+	e.app(func(tx pgx.Tx) error {
+		_, err := e.w.Update(e.t.Context(), tx, id, f.Version, affiliate.Input{FullName: name, Phone: logging.Phone(f.Phone), Tier: f.Tier}, e.sa, inFeb)
+		return err //nolint:wrapcheck // test
+	})
+}
+
+func (e *flowEnv) proveIdentity(id uuid.UUID) {
+	e.t.Helper()
+	version := e.get(id).Version
+	e.app(func(tx pgx.Tx) error {
+		_, err := e.w.VerifyIdentity(e.t.Context(), tx, id, version, "in_person", "", e.sa, inFeb)
+		return err //nolint:wrapcheck // test
+	})
 }
 
 // exported xuất kỳ r, trả các dòng dữ liệu của trang Chuyển khoản và trang Bảng kê thuế.
@@ -178,6 +199,55 @@ func TestRecordPaid_InactiveAffiliate(t *testing.T) {
 		t.Fatalf("tệp có %d dòng, muốn 2", len(bank))
 	}
 	e.reconcileOK("cuối")
+}
+
+// Đổi họ tên hay SĐT sau khi lập kỳ xóa dấu đã xác thực: không duyệt, không xuất cho tới khi xác thực lại.
+func TestPayoutRun_IdentityLost(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	fs := e.payable(2)
+	off, on := fs[0].ID, fs[1].ID
+	r := e.createRun("2027-01", inFeb)
+	e.rename(off, "Tên Mới Một")
+	e.refused("duyệt kỳ", affiliate.ErrIdentityUnverified, e.approve(r, inFeb))
+	if got, ps := e.run(r.ID); got.Status != affiliate.RunDraft || ps[on].Status != affiliate.PayoutDraft {
+		t.Fatalf("kỳ bị đổi: %+v %+v", got, ps)
+	}
+
+	e.proveIdentity(off)
+	e.app(e.approve(r, inFeb))
+	e.rename(off, "Tên Mới Hai")
+	e.refused("xuất kỳ đã duyệt", affiliate.ErrIdentityUnverified, e.export(r))
+	e.proveIdentity(off)
+	if bank, _ := e.exported(r); len(bank) != 2 {
+		t.Fatalf("xác thực lại rồi xuất: %d dòng, muốn 2", len(bank))
+	}
+	e.reconcileOK("cuối")
+}
+
+// Lối gỡ khi chưa xác thực lại được: Làm mới, kỳ chạy tiếp cho người còn lại.
+func TestRefreshRun_IdentityLost(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	fs := e.payable(2)
+	off, on := fs[0].ID, fs[1].ID
+	r := e.createRun("2027-01", inFeb)
+	e.rename(off, "Tên Mới")
+	e.app(func(tx pgx.Tx) (err error) {
+		r, err = e.w.RefreshRun(t.Context(), tx, r.ID, r.Version, e.sa, inFeb)
+		return err //nolint:wrapcheck // test
+	})
+	e.app(e.approve(r, inFeb))
+	_, ps := e.run(r.ID)
+	if p := ps[off]; p.Status != affiliate.PayoutBlocked || !slices.Equal(p.BlockedReasons, []string{affiliate.BlockIdentity}) {
+		t.Fatalf("sau Làm mới phải bị chặn vì danh tính: %+v", p)
+	}
+	if ps[on].Status != affiliate.PayoutApproved {
+		t.Fatalf("người còn lại phải được duyệt: %+v", ps[on])
+	}
+	if bank, _ := e.exported(r); len(bank) != 1 {
+		t.Fatalf("bảng chuyển khoản có %d dòng, muốn 1", len(bank))
+	}
 }
 
 func TestExport_TrialKeepsInactive(t *testing.T) {

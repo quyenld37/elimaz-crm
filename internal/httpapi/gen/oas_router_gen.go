@@ -19348,7 +19348,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "POST":
 														r.name = ApproveAffiliatePayoutRunOperation
-														r.summary = "Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới)"
+														r.summary = "Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới; CTV chưa xác thực lại danh tính → 409 identity_unverified)"
 														r.operationID = "approveAffiliatePayoutRun"
 														r.operationGroup = ""
 														r.pathPattern = "/api/v1/affiliate-payout-runs/{id}/approve"
@@ -19437,7 +19437,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 													switch method {
 													case "GET":
 														r.name = ExportAffiliatePayoutRunOperation
-														r.summary = "Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended"
+														r.summary = "Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended, chưa xác thực lại danh tính → 409 identity_unverified"
 														r.operationID = "exportAffiliatePayoutRun"
 														r.operationGroup = ""
 														r.pathPattern = "/api/v1/affiliate-payout-runs/{id}/export"

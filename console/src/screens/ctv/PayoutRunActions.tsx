@@ -475,7 +475,9 @@ export function ExportPopup({ run, onClose }: { run: PayoutRun; onClose: () => v
           ? "Có CTV vừa đổi thông tin nhận tiền, chưa duyệt lại. Duyệt ở hồ sơ CTV, tab Nhận tiền, rồi xuất lại."
           : e instanceof ApiError && e.code === "affiliate_suspended"
             ? "Có CTV đang tạm dừng hoặc đã đóng trong kỳ. Ghi Chuyển lỗi cho khoản của CTV đó, rồi xuất lại."
-            : "Chưa xuất được. Thử lại sau ít phút.",
+            : e instanceof ApiError && e.code === "identity_unverified"
+              ? "Có CTV vừa đổi họ tên hoặc SĐT, chưa xác thực lại danh tính. Xác thực ở hồ sơ CTV, rồi xuất lại."
+              : "Chưa xuất được. Thử lại sau ít phút.",
       );
     } finally {
       running.current = false;

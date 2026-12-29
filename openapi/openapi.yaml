@@ -13432,7 +13432,7 @@ paths:
   /api/v1/affiliate-payout-runs/{id}/approve:
     post:
       operationId: approveAffiliatePayoutRun
-      summary: Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới)
+      summary: Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới; CTV chưa xác thực lại danh tính → 409 identity_unverified)
       x-permission: affiliate.payout.approve
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -13478,7 +13478,7 @@ paths:
   /api/v1/affiliate-payout-runs/{id}/export:
     get:
       operationId: exportAffiliatePayoutRun
-      summary: Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended
+      summary: Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended, chưa xác thực lại danh tính → 409 identity_unverified
       x-permission: affiliate.payout_profile.read
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -14933,6 +14933,7 @@ components:
         - default_rule_needed
         - profile_unverified
         - affiliate_suspended
+        - identity_unverified
         - duplicate_identity
         - affiliate_commission_paid
         - approval_required

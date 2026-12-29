@@ -297,7 +297,7 @@ func (w Writer) CancelRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version 
 
 // ApproveRun duyệt kỳ thật đang nháp: người duyệt khác người lập (nếu bật), thuế đã xác nhận, không khoản nào có số âm mới
 // hay lệch tổng (→ ErrPayoutStale, bấm Làm mới), CTV của khoản còn hoạt động
-// (→ ErrAffiliateSuspended). Kỳ thử không duyệt, chỉ đóng bằng CompleteTrial.
+// (→ ErrAffiliateSuspended) và đã xác thực danh tính (→ ErrIdentityUnverified). Kỳ thử không duyệt, chỉ đóng bằng CompleteTrial.
 func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, a Actor, now time.Time) (Run, error) {
 	q, r, err := lockRun(ctx, tx, id, version, nil)
 	if err != nil {
@@ -336,6 +336,9 @@ func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 	}
 	// Sau khi khóa CTV: lệnh tạm dừng, đóng chạy cùng lúc hoặc đã xong (thấy ở đây), hoặc chờ kỳ duyệt xong (Export chặn).
 	if err := requireActiveAffiliates(ctx, q, r.ID); err != nil {
+		return Run{}, err
+	}
+	if err := requireProvenIdentities(ctx, q, r.ID); err != nil {
 		return Run{}, err
 	}
 	for _, p := range ps {
@@ -545,6 +548,9 @@ func (w Writer) Export(ctx context.Context, tx pgx.Tx, runID uuid.UUID, a Actor)
 	if err := requireActiveAffiliates(ctx, q, r.ID); err != nil {
 		return nil, "", err
 	}
+	if err := requireProvenIdentities(ctx, q, r.ID); err != nil {
+		return nil, "", err
+	}
 	var rows []store.ExportRowsRow
 	for _, st := range []string{PayoutApproved, PayoutPaid, PayoutDraft} {
 		if st == PayoutDraft && r.Kind != RunTrial {
@@ -644,6 +650,19 @@ func requireActiveAffiliates(ctx context.Context, q *store.Queries, runID uuid.U
 	}
 	if n > 0 {
 		return ErrAffiliateSuspended
+	}
+	return nil
+}
+
+// requireProvenIdentities: CTV của mọi khoản thật chờ chuyển phải đang có dấu đã xác thực danh tính. Đổi họ tên hay SĐT sau
+// khi lập kỳ xóa dấu này: xác thực lại rồi làm tiếp, hoặc gỡ như requireActiveAffiliates. RecordPaid không gọi.
+func requireProvenIdentities(ctx context.Context, q *store.Queries, runID uuid.UUID) error {
+	n, err := q.UnprovenPayouts(ctx, runID)
+	if err != nil {
+		return fmt.Errorf("kiểm danh tính CTV của kỳ: %w", err)
+	}
+	if n > 0 {
+		return ErrIdentityUnverified
 	}
 	return nil
 }
