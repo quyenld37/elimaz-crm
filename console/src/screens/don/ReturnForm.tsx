@@ -116,6 +116,10 @@ export function ReturnForm({ o, onClose }: { o: Order; onClose: () => void }) {
             o.items,
             old.flatMap((q) => q.data ?? []),
           )}
+          notice={returnNotice(
+            o.label ?? "new",
+            old.flatMap((q) => q.data ?? []),
+          )}
           onClose={onClose}
         />
       )}
@@ -128,7 +132,17 @@ interface Pick {
   damaged: string;
 }
 
-function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly ReturnableLine[]; onClose: () => void }) {
+function Body({
+  o,
+  lines: fresh,
+  notice,
+  onClose,
+}: {
+  o: Order;
+  lines: readonly ReturnableLine[];
+  notice: string | null;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const { can } = usePerms();
   // Giữ số còn trả được của lúc mở: tạo phiếu xong đơn tải lại, số đó về 0 trong khi hộp còn mở.
@@ -182,7 +196,6 @@ function Body({ o, lines: fresh, onClose }: { o: Order; lines: readonly Returnab
     chosen.every((r) => r.bad === null) &&
     feeError === null &&
     refundError === null;
-  const notice = returnNotice(o.label ?? "new");
 
   // Mới xong một phần: hộp còn mở để làm nốt.
   const part = (text: string) => {

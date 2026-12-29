@@ -91,8 +91,16 @@ export function returnCancellable(r: Pick<Return, "kind">): boolean {
   return r.kind !== "carrier_return" && r.kind !== "partial_delivery";
 }
 
-/** Dòng nhắc trên phiếu trả: Nhanh cho tạo phiếu ở mọi trạng thái, đơn chưa Thành công thì chỉ nhắc, không chặn. */
-export function returnNotice(label: OrderLabel): string | null {
+/**
+ * Dòng nhắc trên phiếu trả: Nhanh cho tạo phiếu ở mọi trạng thái, đơn chưa Thành công thì chỉ nhắc, không chặn. Đơn có
+ * phiếu Hãng hoàn thì máy chủ chặn (hàng về bằng phiếu đó, returnableLines ra 0 món còn trả được): nói rõ vì sao.
+ */
+export function returnNotice(
+  label: OrderLabel,
+  returns: readonly Pick<Return, "kind" | "status">[] = [],
+): string | null {
+  if (returns.some((r) => r.kind === "carrier_return" && r.status !== "cancelled"))
+    return "Hãng đang hoàn hoặc đã hoàn hàng của đơn này. Kho nhận ở phiếu Hãng hoàn, không lập phiếu khách trả";
   return label === "delivered" ? null : "Đơn gốc chưa giao xong";
 }
 

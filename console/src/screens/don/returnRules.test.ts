@@ -136,6 +136,9 @@ describe("phiếu trả ở mọi trạng thái (plan 7d)", () => {
     expect(returnNotice("new")).toBe("Đơn gốc chưa giao xong");
     expect(returnNotice("shipping")).toBe("Đơn gốc chưa giao xong");
     expect(returnNotice("delivered")).toBeNull();
+    const back = "Hãng đang hoàn hoặc đã hoàn hàng của đơn này. Kho nhận ở phiếu Hãng hoàn, không lập phiếu khách trả";
+    expect(returnNotice("returned", [{ kind: "carrier_return", status: "restocked" }])).toBe(back);
+    expect(returnNotice("delivered", [{ kind: "customer_return", status: "requested" }])).toBeNull();
   });
   it("trả quá số còn trả được thì chặn; chưa chọn món nào cũng chặn", () => {
     expect(returnErrors([{ remaining: 1, qty: 2 }])).toHaveLength(1);
