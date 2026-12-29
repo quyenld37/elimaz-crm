@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/affiliate"
+	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/xlsx/xlsxtest"
 )
 
@@ -27,6 +29,25 @@ func (e *flowEnv) export(r affiliate.Run) func(tx pgx.Tx) error {
 		_, _, err := e.w.Export(e.t.Context(), tx, r.ID, e.sb)
 		return err //nolint:wrapcheck // test
 	}
+}
+
+// rename đổi họ tên CTV id, giữ nguyên SĐT: xóa dấu đã xác thực danh tính.
+func (e *flowEnv) rename(id uuid.UUID, name string) {
+	e.t.Helper()
+	f := e.get(id)
+	e.app(func(tx pgx.Tx) error {
+		_, err := e.w.Update(e.t.Context(), tx, id, f.Version, affiliate.Input{FullName: name, Phone: logging.Phone(f.Phone), Tier: f.Tier}, e.sa, inFeb)
+		return err //nolint:wrapcheck // test
+	})
+}
+
+func (e *flowEnv) proveIdentity(id uuid.UUID) {
+	e.t.Helper()
+	version := e.get(id).Version
+	e.app(func(tx pgx.Tx) error {
+		_, err := e.w.VerifyIdentity(e.t.Context(), tx, id, version, "in_person", "", e.sa, inFeb)
+		return err //nolint:wrapcheck // test
+	})
 }
 
 // exported xuất kỳ r, trả các dòng dữ liệu của trang Chuyển khoản và trang Bảng kê thuế.
@@ -63,20 +84,27 @@ func wantNumber(t *testing.T, r xlsxtest.Row, ref, want string) {
 	}
 }
 
-func TestApproveRun_InactiveAffiliate(t *testing.T) {
+func TestApproveRun_UnpayableAffiliate(t *testing.T) {
 	t.Parallel()
-	for status, reason := range map[string]string{
-		affiliate.StatusSuspended: affiliate.BlockSuspended, affiliate.StatusClosed: affiliate.BlockClosed,
+	for _, c := range []struct {
+		name   string
+		change func(e *flowEnv, id uuid.UUID)
+		want   error
+		reason string
+	}{
+		{"tạm dừng", func(e *flowEnv, id uuid.UUID) { e.setStatus(id, affiliate.StatusSuspended) }, affiliate.ErrAffiliateSuspended, affiliate.BlockSuspended},
+		{"đóng", func(e *flowEnv, id uuid.UUID) { e.setStatus(id, affiliate.StatusClosed) }, affiliate.ErrAffiliateSuspended, affiliate.BlockClosed},
+		{"đổi tên", func(e *flowEnv, id uuid.UUID) { e.rename(id, "Tên Mới") }, affiliate.ErrIdentityUnverified, affiliate.BlockIdentity},
 	} {
-		t.Run(status, func(t *testing.T) {
+		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			e := newFlowEnv(t)
 			fs := e.payable(2)
 			off, on := fs[0].ID, fs[1].ID
 			r := e.createRun("2027-01", inFeb)
-			e.setStatus(off, status)
+			c.change(e, off)
 
-			e.refused("duyệt kỳ", affiliate.ErrAffiliateSuspended, e.approve(r, inFeb))
+			e.refused("duyệt kỳ", c.want, e.approve(r, inFeb))
 			got, ps := e.run(r.ID)
 			if got.Status != affiliate.RunDraft || got.Version != r.Version || ps[off].Status != affiliate.PayoutDraft ||
 				ps[on].Status != affiliate.PayoutDraft {
@@ -89,8 +117,8 @@ func TestApproveRun_InactiveAffiliate(t *testing.T) {
 				return err //nolint:wrapcheck // test
 			})
 			_, ps = e.run(r.ID)
-			if p := ps[off]; p.Status != affiliate.PayoutBlocked || !slices.Equal(p.BlockedReasons, []string{reason}) {
-				t.Fatalf("sau Làm mới phải bị chặn vì %s: %+v", reason, p)
+			if p := ps[off]; p.Status != affiliate.PayoutBlocked || !slices.Equal(p.BlockedReasons, []string{c.reason}) {
+				t.Fatalf("sau Làm mới phải bị chặn vì %s: %+v", c.reason, p)
 			}
 			e.app(e.approve(r, inFeb))
 			_, ps = e.run(r.ID)
@@ -176,6 +204,27 @@ func TestRecordPaid_InactiveAffiliate(t *testing.T) {
 	e.wantMoney("đã trả", off, affiliate.Balances{Paid: orderCommission}, 10)
 	if bank, _ := e.exported(r); len(bank) != 2 {
 		t.Fatalf("tệp có %d dòng, muốn 2", len(bank))
+	}
+	e.reconcileOK("cuối")
+}
+
+// Đổi họ tên hay SĐT sau khi lập kỳ xóa dấu đã xác thực: không duyệt, không xuất cho tới khi xác thực lại.
+func TestPayoutRun_IdentityLost(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	fs := e.payable(2)
+	off := fs[0].ID
+	r := e.createRun("2027-01", inFeb)
+	e.rename(off, "Tên Mới Một")
+	e.refused("duyệt kỳ", affiliate.ErrIdentityUnverified, e.approve(r, inFeb))
+
+	e.proveIdentity(off)
+	e.app(e.approve(r, inFeb))
+	e.rename(off, "Tên Mới Hai")
+	e.refused("xuất kỳ đã duyệt", affiliate.ErrIdentityUnverified, e.export(r))
+	e.proveIdentity(off)
+	if bank, _ := e.exported(r); len(bank) != 2 {
+		t.Fatalf("xác thực lại rồi xuất: %d dòng, muốn 2", len(bank))
 	}
 	e.reconcileOK("cuối")
 }

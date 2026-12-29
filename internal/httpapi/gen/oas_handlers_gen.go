@@ -1749,7 +1749,8 @@ func (s *Server) handleApproveAffiliateCommissionRuleRequest(args [1]string, arg
 // handleApproveAffiliatePayoutRunRequest handles approveAffiliatePayoutRun operation.
 //
 // Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409
-// payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới).
+// payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới; CTV
+// chưa xác thực lại danh tính → 409 identity_unverified).
 //
 // POST /api/v1/affiliate-payout-runs/{id}/approve
 func (s *Server) handleApproveAffiliatePayoutRunRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -1797,7 +1798,7 @@ func (s *Server) handleApproveAffiliatePayoutRunRequest(args [1]string, argsEsca
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ApproveAffiliatePayoutRunOperation,
-			OperationSummary: "Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới)",
+			OperationSummary: "Duyệt kỳ thật (người duyệt khác người lập; có hoàn hàng mới → 409 payout_stale, CTV tạm dừng hay đã đóng → 409 affiliate_suspended, bấm Làm mới; CTV chưa xác thực lại danh tính → 409 identity_unverified)",
 			OperationID:      "approveAffiliatePayoutRun",
 			Body:             request,
 			RawBody:          rawBody,
@@ -14468,7 +14469,7 @@ func (s *Server) handleExportAffiliateCommissionsRequest(args [0]string, argsEsc
 //
 // Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê
 // thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã
-// đóng → 409 affiliate_suspended.
+// đóng → 409 affiliate_suspended, chưa xác thực lại danh tính → 409 identity_unverified.
 //
 // GET /api/v1/affiliate-payout-runs/{id}/export
 func (s *Server) handleExportAffiliatePayoutRunRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -14501,7 +14502,7 @@ func (s *Server) handleExportAffiliatePayoutRunRequest(args [1]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ExportAffiliatePayoutRunOperation,
-			OperationSummary: "Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended",
+			OperationSummary: "Tệp Excel của kỳ (trang Chuyển khoản có số tài khoản đầy đủ, trang Bảng kê thuế); ghi nhật ký. Kỳ thật còn khoản chờ chuyển của CTV tạm dừng hay đã đóng → 409 affiliate_suspended, chưa xác thực lại danh tính → 409 identity_unverified",
 			OperationID:      "exportAffiliatePayoutRun",
 			Body:             nil,
 			RawBody:          rawBody,
