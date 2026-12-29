@@ -168,7 +168,7 @@ function DesktopTable({ rows, today, onOpenOrder }: TableProps) {
         <TableRow className="hover:bg-transparent">
           <TableHead className={cn(head, "w-32 pl-4")}>ID đơn</TableHead>
           <TableHead className={cn(head, "w-40")}>Hãng, tài khoản</TableHead>
-          <TableHead className={cn(head, "w-44")}>Mã vận đơn</TableHead>
+          <TableHead className={cn(head, "w-48")}>Mã vận đơn</TableHead>
           <TableHead className={cn(head, "w-36")}>Trạng thái</TableHead>
           <TableHead className={cn(head, "w-36")}>Đứng yên</TableHead>
           <TableHead className={head}>Hãng cập nhật gần nhất</TableHead>
