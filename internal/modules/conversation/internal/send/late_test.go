@@ -53,29 +53,33 @@ func TestLate_Sent(t *testing.T) {
 			e.mediaEcho("fakechat-1", "https://content.test/video-1")
 			before := e.signals(e.fakeConv)
 			e.chat.FinishLate(channel.SendOutcome{Status: channel.OutcomeSent, ExternalID: "fakechat-1"})
-			e.waitStatus(m.ID, "sent")
-			if got := e.message(m.ID); got.ExternalID != "fakechat-1" || got.Origin != "staff" {
-				t.Fatalf("tin = %+v", got)
-			}
-			if a := e.mediaOf(m.ID); a.URL != "https://content.test/video-1" {
-				t.Errorf("link xem lại = %+v", a)
-			}
-			if n := e.rowsWithMID(e.fakePage, "fakechat-1"); n != 1 {
-				t.Errorf("%d dòng cùng mã tin, muốn 1", n)
-			}
+			e.checkLateSent(m.ID)
 			if e.signals(e.fakeConv) != before+1 {
 				t.Error("không báo màn hình đúng một lần")
 			}
 			if !discard {
-				if done, _, _ := e.resolve(); done != 1 {
-					t.Errorf("tra lại: %d lệnh xong, muốn 1", done)
-				}
+				e.resolveDone(1)
 			}
 			e.drain()
 			if n := len(e.chat.Sent()); n != 1 {
 				t.Errorf("kênh nhận %d lần, muốn 1", n)
 			}
 		})
+	}
+}
+
+// checkLateSent chờ tin id thành sent với mã ngoài fakechat-1, link của bản sao, đúng một dòng tin.
+func (e *env) checkLateSent(id uuid.UUID) {
+	e.t.Helper()
+	e.waitStatus(id, "sent")
+	if got := e.message(id); got.ExternalID != "fakechat-1" || got.Origin != "staff" {
+		e.t.Fatalf("tin = %+v", got)
+	}
+	if a := e.mediaOf(id); a.URL != "https://content.test/video-1" {
+		e.t.Errorf("link xem lại = %+v", a)
+	}
+	if n := e.rowsWithMID(e.fakePage, "fakechat-1"); n != 1 {
+		e.t.Errorf("%d dòng cùng mã tin, muốn 1", n)
 	}
 }
 
