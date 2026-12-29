@@ -76,12 +76,12 @@ const rules: Omit<CareRule, "openCount">[] = [
 
 let tasks: Row[] = [];
 let history: CareResult[] = [];
-const flags = new Map<string, { doNotContact: boolean; noAds: boolean }>();
+export const flags = new Map<string, { doNotContact: boolean; noAds: boolean }>();
 const wrong = new Set<string>();
 /** Trả mọi thứ về như trước khi lưu một kết quả, để sửa kết quả trong ngày. */
 const undo = new Map<string, () => void>();
 
-function customers(): CustomerListItem[] {
+export function customers(): CustomerListItem[] {
   const all: CustomerListItem[] = [];
   let cursor: string | undefined;
   do {
@@ -96,7 +96,7 @@ function customers(): CustomerListItem[] {
 
 const personOf = (id: string) => customers().find((c) => c.id === id);
 
-function card(c: CustomerListItem): CareCustomer {
+export function card(c: CustomerListItem): CareCustomer {
   const phone = c.phones[0];
   return {
     id: c.id,
@@ -233,7 +233,7 @@ function countsOf(rows: readonly Row[], now: number): CareCounts {
   return n;
 }
 
-function page<T>(rows: readonly T[], q: URLSearchParams) {
+export function page<T>(rows: readonly T[], q: URLSearchParams) {
   const limit = Number(q.get("limit") ?? "50");
   const from = Number(q.get("cursor") ?? "0");
   return {
@@ -364,6 +364,21 @@ const ruleRow = (r: (typeof rules)[number]): CareRule => ({
   ...r,
   openCount: open().filter((t) => t.kind === r.key).length,
 });
+
+/** Việc mời mua do đợt 2 sinh ra (báo mã, báo hàng về); khách đang có thì thêm vẫn được, như nhân viên tự thêm. */
+export function addSell(c: CustomerListItem, note: string) {
+  if (tasks.length === 0 && history.length === 0) seed();
+  tasks.push({
+    id: newId("1"),
+    kind: "sell",
+    customer: card(c),
+    note,
+    dueAt: iso(vnDayEnd(Date.now())),
+    allDay: true,
+    missed: 0,
+    status: "open",
+  });
+}
 
 const SEEN = new Map<string, Reply>();
 

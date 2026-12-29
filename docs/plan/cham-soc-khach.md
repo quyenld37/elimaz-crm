@@ -1,6 +1,6 @@
 # Plan module Chăm sóc khách
 
-Trạng thái: **chủ shop duyệt 28/12/2026**. Đợt 1: chủ shop chốt giao diện 28/12, đã nối API thật 29/12, chưa deploy. Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
+Trạng thái: **chủ shop duyệt 28/12/2026**. Đợt 1: chủ shop chốt giao diện 28/12, đã nối API thật 29/12, chưa deploy. Đợt 2: dựng màn xong bằng dữ liệu giả 29/12, chờ chủ shop chốt. Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
 Nội dung của Nhanh: `docs/luong-nhanh/khach-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** mỗi sáng mở một màn là biết hôm nay cần gọi, nhắn ai, vì sao; làm xong bấm một chạm là ghi xong.
@@ -55,6 +55,12 @@ Omnisend công bố tỷ lệ mua từ email tự động: báo hàng về 6,72%
 - [ ] 7. Tặng mã theo nhóm
 - [ ] 8. Khách chờ hàng về
 - [ ] 9. Báo cáo chăm sóc
+
+Đợt 2 đã dựng màn, chưa nối API (29/12); bản thật vẫn hiện ba tab có khóa. Chỗ chọn khi dựng, chờ chủ shop xem:
+- Tặng mã gộp xem trước và xác nhận vào một popup; giảm theo % bắt buộc có mức giảm tối đa để tính được tổng tiền.
+- Nhóm đang tắt thì chưa tặng mã được; popup vẫn báo bật thì có bao nhiêu khách.
+- Báo cáo: dưới 20 việc hay 20 khách thì chỉ hiện số lượng, không hiện %. Danh sách bên dưới tối đa 50 việc.
+- Lọc theo nhóm ở Danh sách khách hàng thay mục khóa "Nhóm".
 
 Đợt 3, khóa tới khi chốt luật gửi tin:
 

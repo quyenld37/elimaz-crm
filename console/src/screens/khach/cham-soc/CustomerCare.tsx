@@ -1,6 +1,6 @@
 // Tab Lịch sử chăm sóc trong hồ sơ khách: Không liên hệ, Không nhận quảng cáo, việc đang mở, các lần chăm sóc.
 import { useState } from "react";
-import { Headset } from "lucide-react";
+import { BellRing, Headset } from "lucide-react";
 import { toast } from "sonner";
 import type { Customer } from "../../../api";
 import { useWriteAction } from "../../../app/idempotency";
@@ -17,6 +17,8 @@ import { dueText } from "./careRules";
 import type { CareTask } from "../../../api";
 import { HistoryTab } from "./HistoryTab";
 import { useCareProfile, useCareReload } from "./useCare";
+import { NEXT_OPEN } from "./nextApi";
+import { WaitForm } from "./WaitForm";
 import { LogPopup, WorkPopup } from "./WorkPopup";
 
 /** Nhãn cạnh tên khách: SĐT sai, Không liên hệ. */
@@ -35,7 +37,7 @@ export function CustomerCare({ c }: { c: Customer }) {
   const reload = useCareReload();
   const now = useNow();
   const { can } = usePerms();
-  const [open, setOpen] = useState<CareTask | "log" | null>(null);
+  const [open, setOpen] = useState<CareTask | "log" | "wait" | null>(null);
   const flags = useWriteAction(setCareFlags);
   const work = can("customer.care.work") && c.deletedAt === undefined;
   const p = q.data;
@@ -75,15 +77,28 @@ export function CustomerCare({ c }: { c: Customer }) {
           Không nhận quảng cáo
         </Label>
         {work && (
-          <Button
-            variant="outline"
-            className="ml-auto h-10 max-md:h-11 max-md:w-full"
-            onClick={() => {
-              setOpen("log");
-            }}
-          >
-            <Headset /> Ghi chăm sóc
-          </Button>
+          <div className="ml-auto flex gap-2 max-md:w-full max-md:flex-col">
+            {NEXT_OPEN && (
+              <Button
+                variant="outline"
+                className="h-10 max-md:h-11"
+                onClick={() => {
+                  setOpen("wait");
+                }}
+              >
+                <BellRing /> Báo khi có hàng
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              className="h-10 max-md:h-11"
+              onClick={() => {
+                setOpen("log");
+              }}
+            >
+              <Headset /> Ghi chăm sóc
+            </Button>
+          </div>
         )}
       </Card>
       {p.openTasks.length > 0 && (
@@ -121,7 +136,8 @@ export function CustomerCare({ c }: { c: Customer }) {
           onClose={close}
         />
       )}
-      {open !== null && open !== "log" && <WorkPopup taskId={open.id} onNext={close} onClose={close} />}
+      {open === "wait" && <WaitForm customer={{ id: c.id, name: c.fullName }} onClose={close} />}
+      {open !== null && typeof open === "object" && <WorkPopup taskId={open.id} onNext={close} onClose={close} />}
     </div>
   );
 }

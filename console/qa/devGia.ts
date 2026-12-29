@@ -6,6 +6,7 @@ import { baoCaoGia } from "./fakeBaoCao.ts";
 import { dangNhapGia, phienHet, sessionCookie } from "./fakeDangNhap.ts";
 import { caiDatGia } from "./fakeCaiDat.ts";
 import { chamSocGia } from "./fakeChamSoc.ts";
+import { chamSocNhomGia } from "./fakeChamSocNhom.ts";
 import { ctvGia } from "./fakeCtv.ts";
 import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
@@ -230,6 +231,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         }
         send(
           denied ??
+            chamSocNhomGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             chamSocGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
