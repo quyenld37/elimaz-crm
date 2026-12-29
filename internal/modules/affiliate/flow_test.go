@@ -135,6 +135,12 @@ func (e *flowEnv) open() affiliate.Terms {
 // ctv đăng ký qua web, xác thực, duyệt → CTV đang hoạt động mã NAM001.
 func (e *flowEnv) ctv(terms affiliate.Terms, account, name, phone string) affiliate.Affiliate {
 	e.t.Helper()
+	return e.join(terms, account, name, phone, true)
+}
+
+// join đăng ký qua web rồi duyệt; verified: xác thực danh tính trước khi duyệt.
+func (e *flowEnv) join(terms affiliate.Terms, account, name, phone string, verified bool) affiliate.Affiliate {
+	e.t.Helper()
 	var f affiliate.Affiliate
 	e.app(func(tx pgx.Tx) error {
 		ctx := e.t.Context()
@@ -143,8 +149,10 @@ func (e *flowEnv) ctv(terms affiliate.Terms, account, name, phone string) affili
 		if f, err = e.w.Apply(ctx, tx, affiliate.Input{FullName: name, Phone: ph, WebAccountID: account}, terms.ID, affiliate.Actor{TenantID: e.tenant}, t0); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if f, err = e.w.VerifyIdentity(ctx, tx, f.ID, f.Version, "video_call", "gọi video, khớp ảnh", e.sa, t0); err != nil {
-			return err //nolint:wrapcheck // test
+		if verified {
+			if f, err = e.w.VerifyIdentity(ctx, tx, f.ID, f.Version, "video_call", "gọi video, khớp ảnh", e.sa, t0); err != nil {
+				return err //nolint:wrapcheck // test
+			}
 		}
 		f, err = e.w.Approve(ctx, tx, f.ID, f.Version, "", "", e.sa, t0)
 		return err //nolint:wrapcheck // test

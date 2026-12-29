@@ -141,22 +141,13 @@ func TestVerifyProfile_ProvesIdentity(t *testing.T) { //nolint:gocognit // test 
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			e := newFlowEnv(t)
-			terms := e.open()
-			ph, _ := customer.NormalizePhone("0912345678")
-			var f affiliate.Affiliate
-			e.app(func(tx pgx.Tx) (err error) {
-				ctx := t.Context()
-				if f, err = e.w.Apply(ctx, tx, affiliate.Input{FullName: "Nguyễn Văn Nam", Phone: ph, WebAccountID: "wa_1"}, terms.ID, affiliate.Actor{TenantID: e.tenant}, t0); err != nil {
-					return err //nolint:wrapcheck // test
-				}
-				f, err = e.w.Approve(ctx, tx, f.ID, f.Version, "", "", e.sa, t0)
-				return err //nolint:wrapcheck // test
-			})
+			f := e.join(e.open(), "wa_1", "Nguyễn Văn Nam", "0912345678", false)
 			if f.Status != affiliate.StatusActive || !f.Code.Valid || f.IdentityVerifiedAt != nil {
 				t.Fatalf("duyệt khi chưa xác thực: %+v", f)
 			}
 			e.putHolder(f.ID, c.holder, false, t0)
 			if c.rename != "" {
+				ph, _ := customer.NormalizePhone("0912345678")
 				e.app(func(tx pgx.Tx) (err error) {
 					f, err = e.w.Update(t.Context(), tx, f.ID, f.Version, affiliate.Input{FullName: c.rename, Phone: ph, Tier: f.Tier}, e.sa, t0)
 					return err //nolint:wrapcheck // test
