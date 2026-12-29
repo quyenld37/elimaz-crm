@@ -1,5 +1,5 @@
-// Package care là phần của module conversation cho Chăm sóc khách (docs/plan/cham-soc-khach.md, đợt 1): việc cần làm mỗi
-// ngày, ghi kết quả từng lần liên hệ, kịch bản để máy tự sinh việc, lịch sử, danh sách phản hồi. Không gửi tin nào. Việc
+// Package care là phần của module conversation cho Chăm sóc khách (docs/plan/cham-soc-khach.md, đợt 1, 2): việc cần làm mỗi
+// ngày, ghi kết quả từng lần liên hệ, kịch bản để máy tự sinh việc, lịch sử, danh sách phản hồi, khách chờ hàng, báo cáo. Không gửi tin nào. Việc
 // không giao cho ai: ai có quyền cũng làm được, xong thì ghi tên người làm. Ghi chú là dữ liệu cá nhân: không vào log,
 // audit (chỉ tên trường), báo hiệu.
 package care
@@ -32,6 +32,7 @@ const (
 	KindUnhappy  = "unhappy"
 	KindSecond   = "second"
 	KindWinback  = "winback"
+	KindVIP      = "vip"
 	KindSell     = "sell"
 	KindOther    = "other"
 )
@@ -83,6 +84,8 @@ var (
 	ErrResultLocked = errors.New("conversation: kết quả chăm sóc không còn sửa được")
 	// ErrReasonExists là lỗi khi tên phản hồi trùng.
 	ErrReasonExists = errors.New("conversation: phản hồi trùng tên")
+	// ErrWaitExists là lỗi khi khách đang chờ đúng món đó, hay hàng đã về mà chưa báo khách.
+	ErrWaitExists = errors.New("conversation: khách đang chờ món này")
 )
 
 func vnZone() *time.Location { return time.FixedZone("ICT", 7*3600) }

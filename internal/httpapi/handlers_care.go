@@ -14,7 +14,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
-// Chăm sóc khách, đợt 1 (docs/plan/cham-soc-khach.md). Quyền customer.care.* ở route; đơn, hội thoại của việc chỉ hiện
+// Chăm sóc khách: việc, kết quả, kịch bản, lịch sử (docs/plan/cham-soc-khach.md). Quyền customer.care.* ở route; đơn, hội thoại của việc chỉ hiện
 // theo giới hạn xem đơn và Page của người gọi.
 
 func (h *handler) careWriter() conversation.CareWriter {
@@ -391,7 +391,7 @@ func careRulesOut(r conversation.CareRules, err error) (*gen.CareRules, error) {
 	out := &gen.CareRules{WeeklyMax: r.WeeklyMax, Items: make([]gen.CareRule, 0, len(r.Items))}
 	for _, i := range r.Items {
 		out.Items = append(out.Items, gen.CareRule{
-			Key: gen.CareRuleKey(i.Key), Enabled: i.Enabled, Days: i.Days, Hint: i.Hint, OpenCount: i.OpenCount,
+			Key: gen.CareRuleKey(i.Key), Enabled: i.Enabled, Days: i.Days, Hint: i.Hint, OpenCount: i.OpenCount, GroupOff: gen.OptBool{Value: i.GroupOff, Set: i.GroupOff},
 		})
 	}
 	return out, nil

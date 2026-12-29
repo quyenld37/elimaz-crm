@@ -269,6 +269,15 @@ func (UnimplementedHandler) CancelAffiliatePayoutRun(ctx context.Context, req *A
 	return r, ht.ErrNotImplemented
 }
 
+// CancelCareWait implements cancelCareWait operation.
+//
+// Bỏ chờ, đóng luôn việc báo khách chưa làm.
+//
+// DELETE /api/v1/care/waits/{id}
+func (UnimplementedHandler) CancelCareWait(ctx context.Context, params CancelCareWaitParams) (r CancelCareWaitRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CancelOrder implements cancelOrder operation.
 //
 // Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
@@ -806,6 +815,15 @@ func (UnimplementedHandler) CreateCallLog(ctx context.Context, req *CreateCallLo
 	return r, ht.ErrNotImplemented
 }
 
+// CreateCareGroup implements createCareGroup operation.
+//
+// Thêm một nhóm khách.
+//
+// POST /api/v1/care/groups
+func (UnimplementedHandler) CreateCareGroup(ctx context.Context, req *CareGroupRequest, params CreateCareGroupParams) (r CreateCareGroupRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateCareReason implements createCareReason operation.
 //
 // Thêm một phản hồi.
@@ -821,6 +839,15 @@ func (UnimplementedHandler) CreateCareReason(ctx context.Context, req *CareReaso
 //
 // POST /api/v1/care/tasks
 func (UnimplementedHandler) CreateCareTask(ctx context.Context, req *CreateCareTaskRequest, params CreateCareTaskParams) (r CreateCareTaskRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateCareWait implements createCareWait operation.
+//
+// Ghi khách chờ một màu, size.
+//
+// POST /api/v1/care/waits
+func (UnimplementedHandler) CreateCareWait(ctx context.Context, req *CreateCareWaitRequest, params CreateCareWaitParams) (r CreateCareWaitRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1233,6 +1260,15 @@ func (UnimplementedHandler) DeleteAttribute(ctx context.Context, req *SoftDelete
 //
 // POST /api/v1/catalog/attribute-values/{id}/delete
 func (UnimplementedHandler) DeleteAttributeValue(ctx context.Context, req *SoftDeleteRequest, params DeleteAttributeValueParams) (r DeleteAttributeValueRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteCareGroup implements deleteCareGroup operation.
+//
+// Xóa nhóm; đang dùng cho kịch bản đang bật → 409 tag_in_use.
+//
+// DELETE /api/v1/care/groups/{id}
+func (UnimplementedHandler) DeleteCareGroup(ctx context.Context, params DeleteCareGroupParams) (r DeleteCareGroupRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1682,6 +1718,15 @@ func (UnimplementedHandler) GetBirthdaySettings(ctx context.Context) (r GetBirth
 //
 // GET /api/v1/customers/{id}/care
 func (UnimplementedHandler) GetCareProfile(ctx context.Context, params GetCareProfileParams) (r GetCareProfileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetCareReport implements getCareReport operation.
+//
+// Báo cáo chăm sóc của days ngày tới nay.
+//
+// GET /api/v1/care/report
+func (UnimplementedHandler) GetCareReport(ctx context.Context, params GetCareReportParams) (r GetCareReportRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2530,6 +2575,15 @@ func (UnimplementedHandler) GetWebsiteSettings(ctx context.Context, params GetWe
 	return r, ht.ErrNotImplemented
 }
 
+// GiveCareGift implements giveCareGift operation.
+//
+// Tặng mỗi khách của nhóm một mã riêng gắn SĐT, thêm việc báo mã hôm nay.
+//
+// POST /api/v1/care/groups/{id}/gift
+func (UnimplementedHandler) GiveCareGift(ctx context.Context, req *CareGiftRequest, params GiveCareGiftParams) (r GiveCareGiftRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GoLivePage implements goLivePage operation.
 //
 // Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -2822,6 +2876,15 @@ func (UnimplementedHandler) ListCampaignTargets(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
+// ListCareGroups implements listCareGroups operation.
+//
+// Nhóm khách: nhãn có quy tắc, kèm số khách và phần doanh số.
+//
+// GET /api/v1/care/groups
+func (UnimplementedHandler) ListCareGroups(ctx context.Context) (r ListCareGroupsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListCareHistory implements listCareHistory operation.
 //
 // Lịch sử chăm sóc, gồm cuộc gọi ghi ở Hộp chat.
@@ -2837,6 +2900,15 @@ func (UnimplementedHandler) ListCareHistory(ctx context.Context, params ListCare
 //
 // GET /api/v1/care/reasons
 func (UnimplementedHandler) ListCareReasons(ctx context.Context) (r ListCareReasonsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListCareReportRows implements listCareReportRows operation.
+//
+// Tối đa 50 việc gần nhất của một số trên báo cáo.
+//
+// GET /api/v1/care/report/rows
+func (UnimplementedHandler) ListCareReportRows(ctx context.Context, params ListCareReportRowsParams) (r ListCareReportRowsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2864,6 +2936,15 @@ func (UnimplementedHandler) ListCareStaff(ctx context.Context) (r ListCareStaffR
 //
 // GET /api/v1/care/tasks
 func (UnimplementedHandler) ListCareTasks(ctx context.Context, params ListCareTasksParams) (r ListCareTasksRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListCareWaits implements listCareWaits operation.
+//
+// Khách chờ hàng về: đã về đứng đầu, rồi ai hỏi trước đứng trước.
+//
+// GET /api/v1/care/waits
+func (UnimplementedHandler) ListCareWaits(ctx context.Context, params ListCareWaitsParams) (r ListCareWaitsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3854,6 +3935,24 @@ func (UnimplementedHandler) PreviewAffiliateCommissionRule(ctx context.Context, 
 //
 // POST /api/v1/content/banners/preview
 func (UnimplementedHandler) PreviewBanners(ctx context.Context, req *PreviewBannersRequest, params PreviewBannersParams) (r PreviewBannersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PreviewCareGift implements previewCareGift operation.
+//
+// Số khách được tặng mã và số khách bị bỏ qua theo lý do.
+//
+// GET /api/v1/care/groups/{id}/gift
+func (UnimplementedHandler) PreviewCareGift(ctx context.Context, params PreviewCareGiftParams) (r PreviewCareGiftRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PreviewCareGroup implements previewCareGroup operation.
+//
+// Đếm khách đủ điều kiện, trước khi lưu nhóm.
+//
+// GET /api/v1/care/group-preview
+func (UnimplementedHandler) PreviewCareGroup(ctx context.Context, params PreviewCareGroupParams) (r PreviewCareGroupRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5058,6 +5157,15 @@ func (UnimplementedHandler) UpdateAutoDispatchSettings(ctx context.Context, req 
 //
 // PUT /api/v1/channels/{id}/automation-rules/{kind}
 func (UnimplementedHandler) UpdateAutomationRule(ctx context.Context, req *UpdateAutomationRuleRequest, params UpdateAutomationRuleParams) (r UpdateAutomationRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateCareGroup implements updateCareGroup operation.
+//
+// Sửa tên, điều kiện, mức giảm, bật tắt một nhóm; version phải khớp.
+//
+// PUT /api/v1/care/groups/{id}
+func (UnimplementedHandler) UpdateCareGroup(ctx context.Context, req *UpdateCareGroupRequest, params UpdateCareGroupParams) (r UpdateCareGroupRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

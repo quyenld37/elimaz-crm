@@ -3906,9 +3906,9 @@ export type Address = {
     oldArea?: OldArea;
 };
 
-export type CareKind = 'ask' | 'returned' | 'unhappy' | 'second' | 'winback' | 'sell' | 'other';
+export type CareKind = 'ask' | 'returned' | 'unhappy' | 'second' | 'winback' | 'vip' | 'sell' | 'other';
 
-export type CareRuleKey = 'ask' | 'returned' | 'unhappy' | 'second' | 'winback';
+export type CareRuleKey = 'ask' | 'returned' | 'unhappy' | 'second' | 'winback' | 'vip';
 
 export type CareContact = 'reached' | 'no_answer' | 'callback' | 'wrong_number' | 'declined';
 
@@ -4051,6 +4051,10 @@ export type CareRule = {
     days: number;
     hint: string;
     openCount: number;
+    /**
+     * Nhóm khách của kịch bản đang tắt hay đã xóa: bật cũng chưa sinh việc
+     */
+    groupOff?: boolean;
 };
 
 export type CareRules = {
@@ -4104,6 +4108,147 @@ export type CareProfile = {
 export type CareFlagsRequest = {
     doNotContact: boolean;
     noAds: boolean;
+};
+
+/**
+ * percent: value là phần trăm, 1–50; amount: value là đồng, từ 1.000
+ */
+export type CareDiscount = {
+    kind: 'percent' | 'amount';
+    value: number;
+};
+
+export type CareGroup = {
+    id: string;
+    name: string;
+    enabled: boolean;
+    conditions: Array<TagCondition>;
+    version: number;
+    customerCount: number;
+    revenueBp: number;
+    discount: CareDiscount;
+    /**
+     * Nhóm không tặng mã
+     */
+    noGift?: boolean;
+    usedBy?: CareRuleKey;
+};
+
+export type CareGroupList = {
+    items: Array<CareGroup>;
+};
+
+export type CareGroupRequest = {
+    name: string;
+    enabled: boolean;
+    conditions: Array<TagCondition>;
+    discount: CareDiscount;
+};
+
+export type UpdateCareGroupRequest = {
+    version: number;
+    name: string;
+    enabled: boolean;
+    conditions: Array<TagCondition>;
+    discount: CareDiscount;
+};
+
+export type CareGroupPreview = {
+    customerCount: number;
+};
+
+export type CareGiftSkip = {
+    reason: 'do_not_contact' | 'no_ads' | 'no_phone' | 'has_code';
+    count: number;
+};
+
+export type CareGiftPreview = {
+    give: number;
+    skipped: Array<CareGiftSkip>;
+};
+
+/**
+ * maxDiscount bắt buộc khi giảm phần trăm; expected là số khách người bấm đã thấy, nhóm đông hơn thì 409 version_conflict
+ */
+export type CareGiftRequest = {
+    discount: CareDiscount;
+    maxDiscount?: Money;
+    minSubtotal: Money;
+    days: number;
+    expected: number;
+};
+
+export type CareWaitStatus = 'arrived' | 'waiting' | 'told' | 'bought';
+
+export type CareWait = {
+    id: string;
+    customer: CareCustomer;
+    variantId: string;
+    item: string;
+    sku: string;
+    askedAt: string;
+    available: number;
+    status: CareWaitStatus;
+};
+
+export type CareWaitPage = {
+    items: Array<CareWait>;
+    nextCursor?: string;
+};
+
+export type CreateCareWaitRequest = {
+    customerId: string;
+    variantId: string;
+};
+
+export type CareShare = {
+    count: number;
+    of: number;
+};
+
+export type CareNamedCount = {
+    name: string;
+    count: number;
+};
+
+export type CareUnhappyProduct = {
+    product: string;
+    count: number;
+    sizes: Array<CareNamedCount>;
+    reasons: Array<CareNamedCount>;
+};
+
+export type CareRebuy = {
+    kind: CareKind;
+    count: number;
+    of: number;
+};
+
+export type CareReport = {
+    total: number;
+    onTime: CareShare;
+    reached: CareShare;
+    unhappy: Array<CareUnhappyProduct>;
+    rebuy: Array<CareRebuy>;
+};
+
+/**
+ * Không có contact: việc quá hạn chưa ai làm
+ */
+export type CareReportRow = {
+    id: string;
+    customer: CareCustomer;
+    kind: CareKind;
+    at: string;
+    done: boolean;
+    contact?: CareContact;
+    reasonName?: string;
+    lateDays?: number;
+    rebuyDays?: number;
+};
+
+export type CareReportRowList = {
+    items: Array<CareReportRow>;
 };
 
 /**
@@ -25701,6 +25846,378 @@ export type OrderCareReasonsResponses = {
 };
 
 export type OrderCareReasonsResponse = OrderCareReasonsResponses[keyof OrderCareReasonsResponses];
+
+export type ListCareGroupsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/groups';
+};
+
+export type ListCareGroupsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCareGroupsError = ListCareGroupsErrors[keyof ListCareGroupsErrors];
+
+export type ListCareGroupsResponses = {
+    /**
+     * listCareGroups
+     */
+    200: CareGroupList;
+};
+
+export type ListCareGroupsResponse = ListCareGroupsResponses[keyof ListCareGroupsResponses];
+
+export type CreateCareGroupData = {
+    body: CareGroupRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/groups';
+};
+
+export type CreateCareGroupErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateCareGroupError = CreateCareGroupErrors[keyof CreateCareGroupErrors];
+
+export type CreateCareGroupResponses = {
+    /**
+     * createCareGroup
+     */
+    201: CareGroup;
+};
+
+export type CreateCareGroupResponse = CreateCareGroupResponses[keyof CreateCareGroupResponses];
+
+export type DeleteCareGroupData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/care/groups/{id}';
+};
+
+export type DeleteCareGroupErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteCareGroupError = DeleteCareGroupErrors[keyof DeleteCareGroupErrors];
+
+export type DeleteCareGroupResponses = {
+    /**
+     * deleteCareGroup
+     */
+    204: void;
+};
+
+export type DeleteCareGroupResponse = DeleteCareGroupResponses[keyof DeleteCareGroupResponses];
+
+export type UpdateCareGroupData = {
+    body: UpdateCareGroupRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/care/groups/{id}';
+};
+
+export type UpdateCareGroupErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateCareGroupError = UpdateCareGroupErrors[keyof UpdateCareGroupErrors];
+
+export type UpdateCareGroupResponses = {
+    /**
+     * updateCareGroup
+     */
+    200: CareGroup;
+};
+
+export type UpdateCareGroupResponse = UpdateCareGroupResponses[keyof UpdateCareGroupResponses];
+
+export type PreviewCareGroupData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Mỗi mục là <chỉ số>:<gte|lte>:<số>, khách phải đủ mọi điều kiện
+         */
+        conditions: Array<string>;
+        /**
+         * Nhóm đang sửa, để cộng khách nhân viên gắn tay
+         */
+        groupId?: string;
+    };
+    url: '/api/v1/care/group-preview';
+};
+
+export type PreviewCareGroupErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PreviewCareGroupError = PreviewCareGroupErrors[keyof PreviewCareGroupErrors];
+
+export type PreviewCareGroupResponses = {
+    /**
+     * previewCareGroup
+     */
+    200: CareGroupPreview;
+};
+
+export type PreviewCareGroupResponse = PreviewCareGroupResponses[keyof PreviewCareGroupResponses];
+
+export type PreviewCareGiftData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/care/groups/{id}/gift';
+};
+
+export type PreviewCareGiftErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PreviewCareGiftError = PreviewCareGiftErrors[keyof PreviewCareGiftErrors];
+
+export type PreviewCareGiftResponses = {
+    /**
+     * previewCareGift
+     */
+    200: CareGiftPreview;
+};
+
+export type PreviewCareGiftResponse = PreviewCareGiftResponses[keyof PreviewCareGiftResponses];
+
+export type GiveCareGiftData = {
+    body: CareGiftRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/care/groups/{id}/gift';
+};
+
+export type GiveCareGiftErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GiveCareGiftError = GiveCareGiftErrors[keyof GiveCareGiftErrors];
+
+export type GiveCareGiftResponses = {
+    /**
+     * giveCareGift
+     */
+    200: CareGiftPreview;
+};
+
+export type GiveCareGiftResponse = GiveCareGiftResponses[keyof GiveCareGiftResponses];
+
+export type ListCareWaitsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: CareWaitStatus;
+        q?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/care/waits';
+};
+
+export type ListCareWaitsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCareWaitsError = ListCareWaitsErrors[keyof ListCareWaitsErrors];
+
+export type ListCareWaitsResponses = {
+    /**
+     * listCareWaits
+     */
+    200: CareWaitPage;
+};
+
+export type ListCareWaitsResponse = ListCareWaitsResponses[keyof ListCareWaitsResponses];
+
+export type CreateCareWaitData = {
+    body: CreateCareWaitRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/waits';
+};
+
+export type CreateCareWaitErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateCareWaitError = CreateCareWaitErrors[keyof CreateCareWaitErrors];
+
+export type CreateCareWaitResponses = {
+    /**
+     * createCareWait
+     */
+    201: CareWait;
+};
+
+export type CreateCareWaitResponse = CreateCareWaitResponses[keyof CreateCareWaitResponses];
+
+export type CancelCareWaitData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/care/waits/{id}';
+};
+
+export type CancelCareWaitErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CancelCareWaitError = CancelCareWaitErrors[keyof CancelCareWaitErrors];
+
+export type CancelCareWaitResponses = {
+    /**
+     * cancelCareWait
+     */
+    204: void;
+};
+
+export type CancelCareWaitResponse = CancelCareWaitResponses[keyof CancelCareWaitResponses];
+
+export type GetCareReportData = {
+    body?: never;
+    path?: never;
+    query: {
+        days: number;
+    };
+    url: '/api/v1/care/report';
+};
+
+export type GetCareReportErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetCareReportError = GetCareReportErrors[keyof GetCareReportErrors];
+
+export type GetCareReportResponses = {
+    /**
+     * getCareReport
+     */
+    200: CareReport;
+};
+
+export type GetCareReportResponse = GetCareReportResponses[keyof GetCareReportResponses];
+
+export type ListCareReportRowsData = {
+    body?: never;
+    path?: never;
+    query: {
+        days: number;
+        metric: 'total' | 'late' | 'missed' | 'unhappy' | 'rebuy';
+        /**
+         * Tên mẫu của unhappy, kịch bản của rebuy
+         */
+        key?: string;
+    };
+    url: '/api/v1/care/report/rows';
+};
+
+export type ListCareReportRowsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCareReportRowsError = ListCareReportRowsErrors[keyof ListCareReportRowsErrors];
+
+export type ListCareReportRowsResponses = {
+    /**
+     * listCareReportRows
+     */
+    200: CareReportRowList;
+};
+
+export type ListCareReportRowsResponse = ListCareReportRowsResponses[keyof ListCareReportRowsResponses];
 
 export type GetCareProfileData = {
     body?: never;

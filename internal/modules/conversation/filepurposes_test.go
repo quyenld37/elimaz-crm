@@ -89,7 +89,7 @@ func TestFilePurposes_MatchTable(t *testing.T) {
 		id := uuid.Must(uuid.NewV7())
 		var err error
 		s.Exec(t, tenant, func(tx pgx.Tx) error {
-			_, err = files.Register(ctx, tx, files.NewFile{
+			_, err = files.Register(t.Context(), tx, files.NewFile{
 				ID: id, Purpose: purpose, Key: files.ServerKey(tenant, id), Size: 10, ContentType: ct, FileName: "t.bin",
 			})
 			return nil

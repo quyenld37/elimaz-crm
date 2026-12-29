@@ -264,6 +264,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   page_read_only: "Page đang chỉ xem, chưa bật được tự động",
   mode_mismatch: "Chế độ gửi của Page đã đổi. Tải lại trang rồi thử lại",
   old_tool_not_confirmed: "Xác nhận đã tắt tự động ở công cụ cũ trước khi mở gửi",
+  tag_in_use: "Nhóm này đang dùng cho kịch bản VIP lâu chưa mua. Tắt kịch bản đó trước rồi xóa.",
   care_result_locked:
     "Không sửa được kết quả này. Chỉ sửa được kết quả của chính bạn, trong ngày, khi khách chưa có lần chăm sóc mới hơn",
   care_task_exists: "Khách đang có việc cùng loại chưa làm",

@@ -545,7 +545,9 @@ func (w Writer) SetFlags(ctx context.Context, tx pgx.Tx, u identity.AuthUser, cu
 	return p, nil
 }
 
-func isSales(kind string) bool { return kind == KindSecond || kind == KindWinback || kind == KindSell }
+func isSales(kind string) bool {
+	return slices.Contains([]string{KindSecond, KindWinback, KindVIP, KindSell}, kind)
+}
 
 // TaskInput là yêu cầu thêm một việc; hạn là hết ngày DueDay (giờ Việt Nam).
 type TaskInput struct {

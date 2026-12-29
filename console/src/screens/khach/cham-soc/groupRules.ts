@@ -1,30 +1,20 @@
-// Chữ và luật của đợt 2 (docs/plan/cham-soc-khach.md, việc 6–9): Nhóm khách, Tặng mã, Chờ hàng, Báo cáo. Chỉ tính toán:
-// máy chủ giả (qa/fakeChamSocNhom.ts) dùng chung nên không nhập component ở đây.
-import type { CareCustomer, CareKind, CareRuleKey, CustomerStats, TagCondition } from "../../../api";
+// Chữ và luật của Nhóm khách, Tặng mã, Chờ hàng, Báo cáo (docs/plan/cham-soc-khach.md, việc 6–9). Chỉ tính toán: máy chủ
+// giả (qa/fakeChamSocNhom.ts) dùng chung nên không nhập component ở đây.
+import type {
+  CareDiscount,
+  CareGiftRequest,
+  CareGiftSkip,
+  CareReportRow,
+  CareShare,
+  CareWait,
+  CareWaitStatus,
+  CustomerStats,
+  TagCondition,
+} from "../../../api";
+import { CONTACT_TEXT } from "./careRules.ts";
 
 export type GroupField = TagCondition["field"];
 export type GroupOp = TagCondition["op"];
-export interface Discount {
-  kind: "percent" | "amount";
-  value: number;
-}
-
-export interface CareGroup {
-  id: string;
-  name: string;
-  enabled: boolean;
-  conditions: TagCondition[];
-  /** Nhóm đang tắt: số khách sẽ vào nếu bật. */
-  customerCount: number;
-  /** Phần của nhóm trong tổng tiền đã mua của mọi khách, phần vạn. */
-  revenueBp: number;
-  discount: Discount;
-  /** Không tặng mã cho nhóm này (Hay hoàn). */
-  noGift?: boolean;
-  /** Tên kịch bản đang dùng nhóm này: chưa xóa được. */
-  usedBy?: string;
-}
-export type GroupInput = Pick<CareGroup, "name" | "enabled" | "conditions" | "discount">;
 
 interface FieldText {
   text: string;
@@ -121,22 +111,19 @@ export function inGroup(s: CustomerStats, list: readonly TagCondition[]): boolea
   });
 }
 
-export const discountText = (d: Discount) => (d.kind === "percent" ? `${String(d.value)}%` : `${grouped(d.value)}đ`);
+export const discountText = (d: CareDiscount) =>
+  d.kind === "percent" ? `${String(d.value)}%` : `${grouped(d.value)}đ`;
 
 /** Popup Tặng mã đang gõ. */
 export interface GiftDraft {
-  kind: Discount["kind"];
+  kind: CareDiscount["kind"];
   value: string;
   max: string;
   min: string;
   days: string;
 }
-export interface GiftInput {
-  discount: Discount;
-  maxDiscount?: number;
-  minSubtotal: number;
-  days: number;
-}
+/** Nội dung gửi máy chủ, trừ số khách đã xem. */
+export type GiftInput = Omit<CareGiftRequest, "expected">;
 const amount = (s: string) => {
   const d = s.replaceAll(".", "").trim();
   return /^\d{1,9}$/u.test(d) ? Number(d) : undefined;
@@ -147,7 +134,7 @@ export interface GiftErrors {
   min?: string;
   days?: string;
 }
-export function discountError(kind: Discount["kind"], text: string): string | undefined {
+export function discountError(kind: CareDiscount["kind"], text: string): string | undefined {
   const n = amount(text) ?? 0;
   if (kind === "percent") return n >= 1 && n <= 50 ? undefined : "Nhập từ 1 đến 50%";
   return n >= 1000 ? undefined : "Nhập từ 1.000đ";
@@ -178,66 +165,36 @@ export function giftInput(d: GiftDraft): GiftInput {
 export const giftCost = (g: GiftInput, people: number) =>
   people * (g.discount.kind === "amount" ? g.discount.value : (g.maxDiscount ?? 0));
 
-export type SkipReason = "has_code" | "no_ads" | "do_not_contact" | "no_phone";
-export const SKIP_TEXT: Readonly<Record<SkipReason, string>> = {
+export const SKIP_TEXT: Readonly<Record<CareGiftSkip["reason"], string>> = {
   has_code: "còn mã đợt trước chưa dùng",
   no_ads: "không nhận quảng cáo",
   do_not_contact: "không muốn liên hệ",
   no_phone: "chưa có SĐT",
 };
-export interface GiftPreview {
-  give: number;
-  skipped: { reason: SkipReason; count: number }[];
-}
-
-export type WaitStatus = "waiting" | "arrived" | "told" | "bought";
-export const WAIT_TEXT: Readonly<Record<WaitStatus, string>> = {
+export const WAIT_TEXT: Readonly<Record<CareWaitStatus, string>> = {
   waiting: "Đang chờ",
   arrived: "Đã về",
   told: "Đã báo",
   bought: "Đã mua",
 };
-export const WAITS: readonly WaitStatus[] = ["waiting", "arrived", "told", "bought"];
-export interface Wait {
-  id: string;
-  customer: CareCustomer;
-  variantId: string;
-  item: string;
-  sku: string;
-  askedAt: string;
-  /** Tồn bán được lúc này. */
-  available: number;
-  status: WaitStatus;
-}
+export const WAITS: readonly CareWaitStatus[] = ["waiting", "arrived", "told", "bought"];
 /** Hàng về rồi lại hết trước khi kịp báo khách. */
-export const soldOutAgain = (w: Pick<Wait, "status" | "available">) => w.status === "arrived" && w.available <= 0;
+export const soldOutAgain = (w: Pick<CareWait, "status" | "available">) => w.status === "arrived" && w.available <= 0;
 
-export interface Share {
-  count: number;
-  of: number;
-}
 /** Ít hơn số này thì tỷ lệ chưa nói lên điều gì: chỉ hiện số lượng. */
 export const ENOUGH = 20;
 /** "84%"; undefined: chưa đủ dữ liệu. */
-export const percent = (s: Share) => (s.of < ENOUGH ? undefined : `${String(Math.round((s.count / s.of) * 100))}%`);
+export const percent = (s: CareShare) => (s.of < ENOUGH ? undefined : `${String(Math.round((s.count / s.of) * 100))}%`);
 
-export interface CareReport {
-  total: number;
-  onTime: Share;
-  reached: Share;
-  unhappy: {
-    product: string;
-    count: number;
-    sizes: { size: string; count: number }[];
-    reasons: { name: string; count: number }[];
-  }[];
-  /** Khách mua lại trong 30 ngày sau khi được chăm sóc; đơn hoàn không tính. */
-  rebuy: ({ kind: CareRuleKey } & Share)[];
-}
-export interface ReportRow {
-  id: string;
-  customer: CareCustomer;
-  kind: CareKind;
-  at: string;
-  text: string;
+/** Chữ của một dòng danh sách dưới báo cáo: trễ mấy ngày, mua lại sau mấy ngày, hay kết quả lần liên hệ. */
+export function rowText(r: Pick<CareReportRow, "contact" | "reasonName" | "lateDays" | "rebuyDays" | "done">): string {
+  if (r.rebuyDays !== undefined)
+    return r.rebuyDays === 0 ? "Mua lại trong ngày" : `Mua lại sau ${String(r.rebuyDays)} ngày`;
+  if (r.lateDays !== undefined) {
+    const late = r.lateDays === 0 ? "Trễ trong ngày" : `Trễ ${String(r.lateDays)} ngày`;
+    return r.done ? late : `${late}, chưa làm`;
+  }
+  if (r.contact === undefined) return r.done ? "" : "Quá hạn, chưa làm";
+  const said = r.contact === "reached" ? r.reasonName : undefined;
+  return said === undefined ? CONTACT_TEXT[r.contact] : `${CONTACT_TEXT[r.contact]}: ${said}`;
 }

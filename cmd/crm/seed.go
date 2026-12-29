@@ -10,6 +10,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/adapters/carrier/fake"
 	"elimaz.com.vn/crm/internal/modules/catalog"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
@@ -77,6 +78,10 @@ func seedDev(ctx context.Context, cfg config.Config, email string, logger *slog.
 		// Cài đặt đơn và 10 nguồn đơn có khóa cố định (kế hoạch M2, Task M2-05).
 		if err := order.EnsureDefaults(ctx, tx, tenantID); err != nil {
 			return err //nolint:wrapcheck // đã bọc trong order
+		}
+		// Năm nhóm khách gợi ý, tắt sẵn (0874).
+		if err := customer.EnsureCareGroups(ctx, tx); err != nil {
+			return err //nolint:wrapcheck // đã bọc trong customer
 		}
 		// Tài khoản hãng giả fake-1 ở kho MAIN (Task M1-31); chỉ dùng khi worker có FAKECARRIER_URL.
 		accountID, err := fulfillment.EnsureCarrierAccount(ctx, tx, fulfillment.SeedAccountInput{

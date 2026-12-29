@@ -22,9 +22,10 @@ import {
   moneyInput,
   useDebounced,
 } from "../../../shared/khung";
-import { careKey } from "./careApi";
+import type { CareDiscount, CareGroup } from "../../../api";
+import { careKey, deleteCareGroup, previewCareGroup, saveCareGroup } from "./careApi";
+import { RULE_TEXT } from "./careRules";
 import { DiscountField } from "./DiscountField";
-import { deleteCareGroup, previewCareGroup, saveCareGroup } from "./nextApi";
 import {
   FIELDS,
   FIELD_TEXT,
@@ -34,10 +35,8 @@ import {
   conditionValue,
   conflicting,
   discountError,
-  type CareGroup,
-  type Discount,
   type DraftCondition,
-} from "./nextRules";
+} from "./groupRules";
 import { useCareReload } from "./useCare";
 
 const SELECT = "w-full data-[size=default]:h-9 max-md:data-[size=default]:h-11";
@@ -53,7 +52,7 @@ export function GroupPopup({ g, onClose }: { g?: CareGroup; onClose: () => void 
         { key: 0, field: "delivered_count", op: "gte", text: "" },
       ],
   );
-  const [discount, setDiscount] = useState<{ kind: Discount["kind"]; value: string }>({
+  const [discount, setDiscount] = useState<{ kind: CareDiscount["kind"]; value: string }>({
     kind: g?.discount.kind ?? "percent",
     value:
       g === undefined ? "" : g.discount.kind === "amount" ? moneyInput(g.discount.value) : String(g.discount.value),
@@ -75,10 +74,10 @@ export function GroupPopup({ g, onClose }: { g?: CareGroup; onClose: () => void 
   const offer = discountError(discount.kind, discount.value);
   const asked = useDebounced(complete && !clash ? JSON.stringify(conditions) : "");
   const preview = useQuery({
-    queryKey: careKey("group-preview", asked),
+    queryKey: careKey("group-preview", asked, g?.id),
     enabled: asked !== "",
     placeholderData: keepPreviousData,
-    queryFn: () => previewCareGroup(conditions),
+    queryFn: () => previewCareGroup(conditions, g?.id),
   });
   const set = (key: number, patch: Partial<DraftCondition>) => {
     setDirty(true);
@@ -88,7 +87,7 @@ export function GroupPopup({ g, onClose }: { g?: CareGroup; onClose: () => void 
     setTried(true);
     if (name.trim() === "" || !complete || clash || offer !== undefined) return;
     const r = await save.run({
-      ...(g === undefined ? {} : { id: g.id }),
+      ...(g === undefined ? {} : { edit: { id: g.id, version: g.version } }),
       name: name.trim(),
       enabled,
       conditions,
@@ -155,7 +154,7 @@ export function GroupPopup({ g, onClose }: { g?: CareGroup; onClose: () => void 
           id="cs-nhom-ten"
           label="Tên nhóm *"
           placeholder="VD: VIP"
-          maxLength={40}
+          maxLength={50}
           disabled={busy}
           value={name}
           error={nameError}
@@ -316,7 +315,7 @@ export function GroupPopup({ g, onClose }: { g?: CareGroup; onClose: () => void 
             </Button>
           ) : (
             <p className="text-small text-foreground-mid">
-              Chưa xóa được: nhóm đang dùng cho kịch bản {g.usedBy}. Tắt kịch bản đó trước.
+              Chưa xóa được: nhóm đang dùng cho kịch bản {RULE_TEXT[g.usedBy].name}. Tắt kịch bản đó trước.
             </p>
           ))}
         {save.message !== null && !taken && <PopupError>{save.message}</PopupError>}

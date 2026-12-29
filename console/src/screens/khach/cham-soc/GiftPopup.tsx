@@ -18,10 +18,11 @@ import {
   formatCount,
   moneyInput,
 } from "../../../shared/khung";
-import { careKey } from "./careApi";
+import type { CareGroup } from "../../../api";
+import { ApiError } from "../../../app/errors";
+import { careKey, giveCareGift, previewCareGift } from "./careApi";
 import { DiscountField } from "./DiscountField";
-import { giveCodes, previewGift } from "./nextApi";
-import { SKIP_TEXT, giftCost, giftErrors, giftInput, type CareGroup, type GiftDraft } from "./nextRules";
+import { SKIP_TEXT, giftCost, giftErrors, giftInput, type GiftDraft } from "./groupRules";
 import { useCareReload } from "./useCare";
 
 export function GiftPopup({ g, onClose }: { g: CareGroup; onClose: () => void }) {
@@ -38,16 +39,26 @@ export function GiftPopup({ g, onClose }: { g: CareGroup; onClose: () => void })
     setDirty(true);
     setD((prev) => ({ ...prev, ...patch }));
   };
-  const q = useQuery({ queryKey: careKey("gift", g.id), queryFn: () => previewGift(g.id), staleTime: 0 });
-  const give = useWriteAction(giveCodes);
+  const q = useQuery({ queryKey: careKey("gift", g.id), queryFn: () => previewCareGift(g.id), staleTime: 0 });
+  const give = useWriteAction(giveCareGift);
   const e = giftErrors(d);
   const valid = Object.keys(e).length === 0;
   const p = q.data;
   const skipped = p?.skipped.reduce((n, s) => n + s.count, 0) ?? 0;
   const submit = async () => {
     if (!valid || p === undefined || p.give === 0) return;
-    const r = await give.run({ id: g.id, ...giftInput(d) });
-    if (!r.ok) return;
+    const r = await give.run({ id: g.id, ...giftInput(d), expected: p.give });
+    if (!r.ok) {
+      // Nhóm vừa đổi: đếm lại để người bấm xem số mới rồi mới tặng.
+      if (r.error instanceof ApiError && r.error.code === "version_conflict") void reload();
+      return;
+    }
+    if (r.data.give === 0) {
+      toast.info("Không còn khách nào cần tặng, chưa tạo mã nào");
+      void reload();
+      onClose();
+      return;
+    }
     toast.success(`Đã tạo ${formatCount(r.data.give)} mã, thêm ${formatCount(r.data.give)} việc báo mã hôm nay`);
     void reload();
     onClose();

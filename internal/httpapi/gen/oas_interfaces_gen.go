@@ -105,6 +105,10 @@ type CancelAffiliatePayoutRunRes interface {
 	cancelAffiliatePayoutRunRes()
 }
 
+type CancelCareWaitRes interface {
+	cancelCareWaitRes()
+}
+
 type CancelOrderRes interface {
 	cancelOrderRes()
 }
@@ -321,12 +325,20 @@ type CreateCallLogRes interface {
 	createCallLogRes()
 }
 
+type CreateCareGroupRes interface {
+	createCareGroupRes()
+}
+
 type CreateCareReasonRes interface {
 	createCareReasonRes()
 }
 
 type CreateCareTaskRes interface {
 	createCareTaskRes()
+}
+
+type CreateCareWaitRes interface {
+	createCareWaitRes()
 }
 
 type CreateCarrierAccountRes interface {
@@ -483,6 +495,10 @@ type DeleteAttributeRes interface {
 
 type DeleteAttributeValueRes interface {
 	deleteAttributeValueRes()
+}
+
+type DeleteCareGroupRes interface {
+	deleteCareGroupRes()
 }
 
 type DeleteConversationTagRes interface {
@@ -659,6 +675,10 @@ type GetBirthdaySettingsRes interface {
 
 type GetCareProfileRes interface {
 	getCareProfileRes()
+}
+
+type GetCareReportRes interface {
+	getCareReportRes()
 }
 
 type GetCareTaskRes interface {
@@ -1001,6 +1021,10 @@ type GetWebsiteSettingsRes interface {
 	getWebsiteSettingsRes()
 }
 
+type GiveCareGiftRes interface {
+	giveCareGiftRes()
+}
+
 type GoLivePageRes interface {
 	goLivePageRes()
 }
@@ -1113,12 +1137,20 @@ type ListCampaignTargetsRes interface {
 	listCampaignTargetsRes()
 }
 
+type ListCareGroupsRes interface {
+	listCareGroupsRes()
+}
+
 type ListCareHistoryRes interface {
 	listCareHistoryRes()
 }
 
 type ListCareReasonsRes interface {
 	listCareReasonsRes()
+}
+
+type ListCareReportRowsRes interface {
+	listCareReportRowsRes()
 }
 
 type ListCareRulesRes interface {
@@ -1131,6 +1163,10 @@ type ListCareStaffRes interface {
 
 type ListCareTasksRes interface {
 	listCareTasksRes()
+}
+
+type ListCareWaitsRes interface {
+	listCareWaitsRes()
 }
 
 type ListCarrierAccountsRes interface {
@@ -1531,6 +1567,14 @@ type PreviewAffiliateCommissionRuleRes interface {
 
 type PreviewBannersRes interface {
 	previewBannersRes()
+}
+
+type PreviewCareGiftRes interface {
+	previewCareGiftRes()
+}
+
+type PreviewCareGroupRes interface {
+	previewCareGroupRes()
 }
 
 type PreviewCareRuleRes interface {
@@ -1999,6 +2043,10 @@ type UpdateAutoDispatchSettingsRes interface {
 
 type UpdateAutomationRuleRes interface {
 	updateAutomationRuleRes()
+}
+
+type UpdateCareGroupRes interface {
+	updateCareGroupRes()
 }
 
 type UpdateCareReasonRes interface {

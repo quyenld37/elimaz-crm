@@ -1,6 +1,6 @@
 # Plan module Chăm sóc khách
 
-Trạng thái: **chủ shop duyệt 28/12/2026**. Đợt 1: chủ shop chốt giao diện 28/12, đã nối API thật 29/12, chưa deploy. Đợt 2: dựng màn xong bằng dữ liệu giả 29/12, chờ chủ shop chốt. Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
+Trạng thái: **chủ shop duyệt 28/12/2026**. Đợt 1: chủ shop chốt giao diện 28/12, đã nối API thật 29/12, chưa deploy. Đợt 2: chủ shop chốt giao diện và cho nối API 29/12, đã nối API thật, chưa deploy. Thuộc menu Khách hàng (`khach-hang.md`, việc 13).
 Nội dung của Nhanh: `docs/luong-nhanh/khach-hang.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** mỗi sáng mở một màn là biết hôm nay cần gọi, nhắn ai, vì sao; làm xong bấm một chạm là ghi xong.
@@ -51,12 +51,18 @@ Omnisend công bố tỷ lệ mua từ email tự động: báo hàng về 6,72%
 
 Đợt 2:
 
-- [ ] 6. Nhóm khách
-- [ ] 7. Tặng mã theo nhóm
-- [ ] 8. Khách chờ hàng về
-- [ ] 9. Báo cáo chăm sóc
+- [x] 6. Nhóm khách ✅ `listCareGroups`, `previewCareGroup`, `createCareGroup`, `updateCareGroup`, `deleteCareGroup`; test `TestCareGroups`, `TestCareGroupPreview_IdleDays`, `TestCareGroupsAPI`; kịch bản VIP: `TestCareRun_VIP`
+- [x] 7. Tặng mã theo nhóm ✅ `previewCareGift`, `giveCareGift`; test `TestGiveCareCodes`, `TestSplitGift`, `TestCareGroupsAPI`
+- [x] 8. Khách chờ hàng về ✅ `listCareWaits`, `createCareWait`, `cancelCareWait`; test `TestCareWaits_Restock`, `TestCareWaits_CreateCancelList`
+- [x] 9. Báo cáo chăm sóc ✅ `getCareReport`, `listCareReportRows`; test `TestCareReport`
 
-Đợt 2 đã dựng màn, chưa nối API (29/12); bản thật vẫn hiện ba tab có khóa. Chỗ chọn khi dựng, chờ chủ shop xem:
+Cách máy làm ở đợt 2:
+- Năm nhóm gợi ý có sẵn và tắt sẵn; chủ shop xem số rồi bật. Nhóm VIP không xóa được khi kịch bản VIP đang bật.
+- Tồn được xem 10 phút một lần. Về mấy cái thì báo bấy nhiêu khách, ai hỏi trước báo trước.
+- Khách vừa thuộc VIP vừa lâu chưa mua chỉ nhận một việc, của kịch bản VIP.
+- Tặng mã tính lại số khách lúc bấm; nhóm đông hơn số đã xem thì không tạo mã, đếm lại cho xem.
+
+Chỗ chọn khi dựng màn (chủ shop chốt 29/12):
 - Tặng mã gộp xem trước và xác nhận vào một popup; giảm theo % bắt buộc có mức giảm tối đa để tính được tổng tiền.
 - Nhóm đang tắt thì chưa tặng mã được; popup vẫn báo bật thì có bao nhiêu khách.
 - Báo cáo: dưới 20 việc hay 20 khách thì chỉ hiện số lượng, không hiện %. Danh sách bên dưới tối đa 50 việc.
@@ -136,7 +142,7 @@ Omnisend công bố tỷ lệ mua từ email tự động: báo hàng về 6,72%
 | Xử lý không hài lòng | Từ kết quả ở việc 2, hạn trong ngày | Bật, không tắt được | |
 | Mời mua lần 2 | 30 ngày chưa mua lại, khách có 1 đơn, đã hài lòng hoặc chưa phản hồi | Tắt | Khách mua |
 | Kéo khách quay lại | Quá 2 lần nhịp mua của chính khách, tối thiểu 45 ngày | Tắt | Khách mua hoặc nhắn |
-| VIP lâu chưa mua | Như trên, chỉ nhóm VIP | Khóa tới việc 6 | Khách mua |
+| VIP lâu chưa mua | Như trên, chỉ nhóm VIP | Tắt, 45 ngày; nhóm VIP phải bật | Khách mua |
 
 **Luật chống làm phiền,** máy tự giữ:
 - Mỗi khách chỉ một việc đang mở cho mỗi kịch bản; hai đơn giao cùng tuần thì gộp một việc.

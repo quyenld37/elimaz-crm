@@ -11,6 +11,7 @@ const KIND_HUE: Readonly<Record<CareKind, Hue>> = {
   ask: "sky",
   second: "violet",
   winback: "violet",
+  vip: "violet",
   sell: "violet",
   other: "gray",
 };

@@ -9674,6 +9674,11 @@ func (s *CampaignTargetPage) SetNextCursor(val OptString) {
 
 func (*CampaignTargetPage) listCampaignTargetsRes() {}
 
+// CancelCareWaitNoContent is response for CancelCareWait operation.
+type CancelCareWaitNoContent struct{}
+
+func (*CancelCareWaitNoContent) cancelCareWaitRes() {}
+
 // Ref: #/components/schemas/CancelOrderRequest
 type CancelOrderRequest struct {
 	Version int64 `json:"version"`
@@ -10244,6 +10249,74 @@ func (s *CareCustomerStats) SetReturnedCount(val int) {
 	s.ReturnedCount = val
 }
 
+// Percent: value là phần trăm, 1–50; amount: value là đồng, từ 1.000.
+// Ref: #/components/schemas/CareDiscount
+type CareDiscount struct {
+	Kind  CareDiscountKind `json:"kind"`
+	Value int64            `json:"value"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CareDiscount) GetKind() CareDiscountKind {
+	return s.Kind
+}
+
+// GetValue returns the value of Value.
+func (s *CareDiscount) GetValue() int64 {
+	return s.Value
+}
+
+// SetKind sets the value of Kind.
+func (s *CareDiscount) SetKind(val CareDiscountKind) {
+	s.Kind = val
+}
+
+// SetValue sets the value of Value.
+func (s *CareDiscount) SetValue(val int64) {
+	s.Value = val
+}
+
+type CareDiscountKind string
+
+const (
+	CareDiscountKindPercent CareDiscountKind = "percent"
+	CareDiscountKindAmount  CareDiscountKind = "amount"
+)
+
+// AllValues returns all CareDiscountKind values.
+func (CareDiscountKind) AllValues() []CareDiscountKind {
+	return []CareDiscountKind{
+		CareDiscountKindPercent,
+		CareDiscountKindAmount,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CareDiscountKind) MarshalText() ([]byte, error) {
+	switch s {
+	case CareDiscountKindPercent:
+		return []byte(s), nil
+	case CareDiscountKindAmount:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CareDiscountKind) UnmarshalText(data []byte) error {
+	switch CareDiscountKind(data) {
+	case CareDiscountKindPercent:
+		*s = CareDiscountKindPercent
+		return nil
+	case CareDiscountKindAmount:
+		*s = CareDiscountKindAmount
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/CareFlagsRequest
 type CareFlagsRequest struct {
 	DoNotContact bool `json:"doNotContact"`
@@ -10270,6 +10343,377 @@ func (s *CareFlagsRequest) SetNoAds(val bool) {
 	s.NoAds = val
 }
 
+// Ref: #/components/schemas/CareGiftPreview
+type CareGiftPreview struct {
+	Give    int            `json:"give"`
+	Skipped []CareGiftSkip `json:"skipped"`
+}
+
+// GetGive returns the value of Give.
+func (s *CareGiftPreview) GetGive() int {
+	return s.Give
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *CareGiftPreview) GetSkipped() []CareGiftSkip {
+	return s.Skipped
+}
+
+// SetGive sets the value of Give.
+func (s *CareGiftPreview) SetGive(val int) {
+	s.Give = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *CareGiftPreview) SetSkipped(val []CareGiftSkip) {
+	s.Skipped = val
+}
+
+func (*CareGiftPreview) giveCareGiftRes()    {}
+func (*CareGiftPreview) previewCareGiftRes() {}
+
+// MaxDiscount bắt buộc khi giảm phần trăm; expected là số khách người bấm đã
+// thấy, nhóm đông hơn thì 409 version_conflict.
+// Ref: #/components/schemas/CareGiftRequest
+type CareGiftRequest struct {
+	Discount    CareDiscount `json:"discount"`
+	MaxDiscount OptMoney     `json:"maxDiscount"`
+	MinSubtotal Money        `json:"minSubtotal"`
+	Days        int          `json:"days"`
+	Expected    int          `json:"expected"`
+}
+
+// GetDiscount returns the value of Discount.
+func (s *CareGiftRequest) GetDiscount() CareDiscount {
+	return s.Discount
+}
+
+// GetMaxDiscount returns the value of MaxDiscount.
+func (s *CareGiftRequest) GetMaxDiscount() OptMoney {
+	return s.MaxDiscount
+}
+
+// GetMinSubtotal returns the value of MinSubtotal.
+func (s *CareGiftRequest) GetMinSubtotal() Money {
+	return s.MinSubtotal
+}
+
+// GetDays returns the value of Days.
+func (s *CareGiftRequest) GetDays() int {
+	return s.Days
+}
+
+// GetExpected returns the value of Expected.
+func (s *CareGiftRequest) GetExpected() int {
+	return s.Expected
+}
+
+// SetDiscount sets the value of Discount.
+func (s *CareGiftRequest) SetDiscount(val CareDiscount) {
+	s.Discount = val
+}
+
+// SetMaxDiscount sets the value of MaxDiscount.
+func (s *CareGiftRequest) SetMaxDiscount(val OptMoney) {
+	s.MaxDiscount = val
+}
+
+// SetMinSubtotal sets the value of MinSubtotal.
+func (s *CareGiftRequest) SetMinSubtotal(val Money) {
+	s.MinSubtotal = val
+}
+
+// SetDays sets the value of Days.
+func (s *CareGiftRequest) SetDays(val int) {
+	s.Days = val
+}
+
+// SetExpected sets the value of Expected.
+func (s *CareGiftRequest) SetExpected(val int) {
+	s.Expected = val
+}
+
+// Ref: #/components/schemas/CareGiftSkip
+type CareGiftSkip struct {
+	Reason CareGiftSkipReason `json:"reason"`
+	Count  int                `json:"count"`
+}
+
+// GetReason returns the value of Reason.
+func (s *CareGiftSkip) GetReason() CareGiftSkipReason {
+	return s.Reason
+}
+
+// GetCount returns the value of Count.
+func (s *CareGiftSkip) GetCount() int {
+	return s.Count
+}
+
+// SetReason sets the value of Reason.
+func (s *CareGiftSkip) SetReason(val CareGiftSkipReason) {
+	s.Reason = val
+}
+
+// SetCount sets the value of Count.
+func (s *CareGiftSkip) SetCount(val int) {
+	s.Count = val
+}
+
+type CareGiftSkipReason string
+
+const (
+	CareGiftSkipReasonDoNotContact CareGiftSkipReason = "do_not_contact"
+	CareGiftSkipReasonNoAds        CareGiftSkipReason = "no_ads"
+	CareGiftSkipReasonNoPhone      CareGiftSkipReason = "no_phone"
+	CareGiftSkipReasonHasCode      CareGiftSkipReason = "has_code"
+)
+
+// AllValues returns all CareGiftSkipReason values.
+func (CareGiftSkipReason) AllValues() []CareGiftSkipReason {
+	return []CareGiftSkipReason{
+		CareGiftSkipReasonDoNotContact,
+		CareGiftSkipReasonNoAds,
+		CareGiftSkipReasonNoPhone,
+		CareGiftSkipReasonHasCode,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CareGiftSkipReason) MarshalText() ([]byte, error) {
+	switch s {
+	case CareGiftSkipReasonDoNotContact:
+		return []byte(s), nil
+	case CareGiftSkipReasonNoAds:
+		return []byte(s), nil
+	case CareGiftSkipReasonNoPhone:
+		return []byte(s), nil
+	case CareGiftSkipReasonHasCode:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CareGiftSkipReason) UnmarshalText(data []byte) error {
+	switch CareGiftSkipReason(data) {
+	case CareGiftSkipReasonDoNotContact:
+		*s = CareGiftSkipReasonDoNotContact
+		return nil
+	case CareGiftSkipReasonNoAds:
+		*s = CareGiftSkipReasonNoAds
+		return nil
+	case CareGiftSkipReasonNoPhone:
+		*s = CareGiftSkipReasonNoPhone
+		return nil
+	case CareGiftSkipReasonHasCode:
+		*s = CareGiftSkipReasonHasCode
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/CareGroup
+type CareGroup struct {
+	ID            uuid.UUID      `json:"id"`
+	Name          string         `json:"name"`
+	Enabled       bool           `json:"enabled"`
+	Conditions    []TagCondition `json:"conditions"`
+	Version       int64          `json:"version"`
+	CustomerCount int64          `json:"customerCount"`
+	RevenueBp     int64          `json:"revenueBp"`
+	Discount      CareDiscount   `json:"discount"`
+	// Nhóm không tặng mã.
+	NoGift OptBool        `json:"noGift"`
+	UsedBy OptCareRuleKey `json:"usedBy"`
+}
+
+// GetID returns the value of ID.
+func (s *CareGroup) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *CareGroup) GetName() string {
+	return s.Name
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CareGroup) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetConditions returns the value of Conditions.
+func (s *CareGroup) GetConditions() []TagCondition {
+	return s.Conditions
+}
+
+// GetVersion returns the value of Version.
+func (s *CareGroup) GetVersion() int64 {
+	return s.Version
+}
+
+// GetCustomerCount returns the value of CustomerCount.
+func (s *CareGroup) GetCustomerCount() int64 {
+	return s.CustomerCount
+}
+
+// GetRevenueBp returns the value of RevenueBp.
+func (s *CareGroup) GetRevenueBp() int64 {
+	return s.RevenueBp
+}
+
+// GetDiscount returns the value of Discount.
+func (s *CareGroup) GetDiscount() CareDiscount {
+	return s.Discount
+}
+
+// GetNoGift returns the value of NoGift.
+func (s *CareGroup) GetNoGift() OptBool {
+	return s.NoGift
+}
+
+// GetUsedBy returns the value of UsedBy.
+func (s *CareGroup) GetUsedBy() OptCareRuleKey {
+	return s.UsedBy
+}
+
+// SetID sets the value of ID.
+func (s *CareGroup) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *CareGroup) SetName(val string) {
+	s.Name = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CareGroup) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetConditions sets the value of Conditions.
+func (s *CareGroup) SetConditions(val []TagCondition) {
+	s.Conditions = val
+}
+
+// SetVersion sets the value of Version.
+func (s *CareGroup) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetCustomerCount sets the value of CustomerCount.
+func (s *CareGroup) SetCustomerCount(val int64) {
+	s.CustomerCount = val
+}
+
+// SetRevenueBp sets the value of RevenueBp.
+func (s *CareGroup) SetRevenueBp(val int64) {
+	s.RevenueBp = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *CareGroup) SetDiscount(val CareDiscount) {
+	s.Discount = val
+}
+
+// SetNoGift sets the value of NoGift.
+func (s *CareGroup) SetNoGift(val OptBool) {
+	s.NoGift = val
+}
+
+// SetUsedBy sets the value of UsedBy.
+func (s *CareGroup) SetUsedBy(val OptCareRuleKey) {
+	s.UsedBy = val
+}
+
+func (*CareGroup) createCareGroupRes() {}
+func (*CareGroup) updateCareGroupRes() {}
+
+// Ref: #/components/schemas/CareGroupList
+type CareGroupList struct {
+	Items []CareGroup `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *CareGroupList) GetItems() []CareGroup {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *CareGroupList) SetItems(val []CareGroup) {
+	s.Items = val
+}
+
+func (*CareGroupList) listCareGroupsRes() {}
+
+// Ref: #/components/schemas/CareGroupPreview
+type CareGroupPreview struct {
+	CustomerCount int64 `json:"customerCount"`
+}
+
+// GetCustomerCount returns the value of CustomerCount.
+func (s *CareGroupPreview) GetCustomerCount() int64 {
+	return s.CustomerCount
+}
+
+// SetCustomerCount sets the value of CustomerCount.
+func (s *CareGroupPreview) SetCustomerCount(val int64) {
+	s.CustomerCount = val
+}
+
+func (*CareGroupPreview) previewCareGroupRes() {}
+
+// Ref: #/components/schemas/CareGroupRequest
+type CareGroupRequest struct {
+	Name       string         `json:"name"`
+	Enabled    bool           `json:"enabled"`
+	Conditions []TagCondition `json:"conditions"`
+	Discount   CareDiscount   `json:"discount"`
+}
+
+// GetName returns the value of Name.
+func (s *CareGroupRequest) GetName() string {
+	return s.Name
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *CareGroupRequest) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetConditions returns the value of Conditions.
+func (s *CareGroupRequest) GetConditions() []TagCondition {
+	return s.Conditions
+}
+
+// GetDiscount returns the value of Discount.
+func (s *CareGroupRequest) GetDiscount() CareDiscount {
+	return s.Discount
+}
+
+// SetName sets the value of Name.
+func (s *CareGroupRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *CareGroupRequest) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetConditions sets the value of Conditions.
+func (s *CareGroupRequest) SetConditions(val []TagCondition) {
+	s.Conditions = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *CareGroupRequest) SetDiscount(val CareDiscount) {
+	s.Discount = val
+}
+
 // Ref: #/components/schemas/CareKind
 type CareKind string
 
@@ -10279,6 +10723,7 @@ const (
 	CareKindUnhappy  CareKind = "unhappy"
 	CareKindSecond   CareKind = "second"
 	CareKindWinback  CareKind = "winback"
+	CareKindVip      CareKind = "vip"
 	CareKindSell     CareKind = "sell"
 	CareKindOther    CareKind = "other"
 )
@@ -10291,6 +10736,7 @@ func (CareKind) AllValues() []CareKind {
 		CareKindUnhappy,
 		CareKindSecond,
 		CareKindWinback,
+		CareKindVip,
 		CareKindSell,
 		CareKindOther,
 	}
@@ -10308,6 +10754,8 @@ func (s CareKind) MarshalText() ([]byte, error) {
 	case CareKindSecond:
 		return []byte(s), nil
 	case CareKindWinback:
+		return []byte(s), nil
+	case CareKindVip:
 		return []byte(s), nil
 	case CareKindSell:
 		return []byte(s), nil
@@ -10335,6 +10783,9 @@ func (s *CareKind) UnmarshalText(data []byte) error {
 		return nil
 	case CareKindWinback:
 		*s = CareKindWinback
+		return nil
+	case CareKindVip:
+		*s = CareKindVip
 		return nil
 	case CareKindSell:
 		*s = CareKindSell
@@ -10394,6 +10845,32 @@ func (s *CareMethod) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Ref: #/components/schemas/CareNamedCount
+type CareNamedCount struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// GetName returns the value of Name.
+func (s *CareNamedCount) GetName() string {
+	return s.Name
+}
+
+// GetCount returns the value of Count.
+func (s *CareNamedCount) GetCount() int {
+	return s.Count
+}
+
+// SetName sets the value of Name.
+func (s *CareNamedCount) SetName(val string) {
+	s.Name = val
+}
+
+// SetCount sets the value of Count.
+func (s *CareNamedCount) SetCount(val int) {
+	s.Count = val
 }
 
 // Đơn đã sinh ra việc; at là lúc giao, hay lúc hoàn khi returned.
@@ -10638,6 +11115,225 @@ func (s *CareReasonRequest) SetHappy(val bool) {
 func (s *CareReasonRequest) SetActive(val bool) {
 	s.Active = val
 }
+
+// Ref: #/components/schemas/CareRebuy
+type CareRebuy struct {
+	Kind  CareKind `json:"kind"`
+	Count int      `json:"count"`
+	Of    int      `json:"of"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CareRebuy) GetKind() CareKind {
+	return s.Kind
+}
+
+// GetCount returns the value of Count.
+func (s *CareRebuy) GetCount() int {
+	return s.Count
+}
+
+// GetOf returns the value of Of.
+func (s *CareRebuy) GetOf() int {
+	return s.Of
+}
+
+// SetKind sets the value of Kind.
+func (s *CareRebuy) SetKind(val CareKind) {
+	s.Kind = val
+}
+
+// SetCount sets the value of Count.
+func (s *CareRebuy) SetCount(val int) {
+	s.Count = val
+}
+
+// SetOf sets the value of Of.
+func (s *CareRebuy) SetOf(val int) {
+	s.Of = val
+}
+
+// Ref: #/components/schemas/CareReport
+type CareReport struct {
+	Total   int                  `json:"total"`
+	OnTime  CareShare            `json:"onTime"`
+	Reached CareShare            `json:"reached"`
+	Unhappy []CareUnhappyProduct `json:"unhappy"`
+	Rebuy   []CareRebuy          `json:"rebuy"`
+}
+
+// GetTotal returns the value of Total.
+func (s *CareReport) GetTotal() int {
+	return s.Total
+}
+
+// GetOnTime returns the value of OnTime.
+func (s *CareReport) GetOnTime() CareShare {
+	return s.OnTime
+}
+
+// GetReached returns the value of Reached.
+func (s *CareReport) GetReached() CareShare {
+	return s.Reached
+}
+
+// GetUnhappy returns the value of Unhappy.
+func (s *CareReport) GetUnhappy() []CareUnhappyProduct {
+	return s.Unhappy
+}
+
+// GetRebuy returns the value of Rebuy.
+func (s *CareReport) GetRebuy() []CareRebuy {
+	return s.Rebuy
+}
+
+// SetTotal sets the value of Total.
+func (s *CareReport) SetTotal(val int) {
+	s.Total = val
+}
+
+// SetOnTime sets the value of OnTime.
+func (s *CareReport) SetOnTime(val CareShare) {
+	s.OnTime = val
+}
+
+// SetReached sets the value of Reached.
+func (s *CareReport) SetReached(val CareShare) {
+	s.Reached = val
+}
+
+// SetUnhappy sets the value of Unhappy.
+func (s *CareReport) SetUnhappy(val []CareUnhappyProduct) {
+	s.Unhappy = val
+}
+
+// SetRebuy sets the value of Rebuy.
+func (s *CareReport) SetRebuy(val []CareRebuy) {
+	s.Rebuy = val
+}
+
+func (*CareReport) getCareReportRes() {}
+
+// Không có contact: việc quá hạn chưa ai làm.
+// Ref: #/components/schemas/CareReportRow
+type CareReportRow struct {
+	ID         uuid.UUID      `json:"id"`
+	Customer   CareCustomer   `json:"customer"`
+	Kind       CareKind       `json:"kind"`
+	At         time.Time      `json:"at"`
+	Done       bool           `json:"done"`
+	Contact    OptCareContact `json:"contact"`
+	ReasonName OptString      `json:"reasonName"`
+	LateDays   OptInt         `json:"lateDays"`
+	RebuyDays  OptInt         `json:"rebuyDays"`
+}
+
+// GetID returns the value of ID.
+func (s *CareReportRow) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCustomer returns the value of Customer.
+func (s *CareReportRow) GetCustomer() CareCustomer {
+	return s.Customer
+}
+
+// GetKind returns the value of Kind.
+func (s *CareReportRow) GetKind() CareKind {
+	return s.Kind
+}
+
+// GetAt returns the value of At.
+func (s *CareReportRow) GetAt() time.Time {
+	return s.At
+}
+
+// GetDone returns the value of Done.
+func (s *CareReportRow) GetDone() bool {
+	return s.Done
+}
+
+// GetContact returns the value of Contact.
+func (s *CareReportRow) GetContact() OptCareContact {
+	return s.Contact
+}
+
+// GetReasonName returns the value of ReasonName.
+func (s *CareReportRow) GetReasonName() OptString {
+	return s.ReasonName
+}
+
+// GetLateDays returns the value of LateDays.
+func (s *CareReportRow) GetLateDays() OptInt {
+	return s.LateDays
+}
+
+// GetRebuyDays returns the value of RebuyDays.
+func (s *CareReportRow) GetRebuyDays() OptInt {
+	return s.RebuyDays
+}
+
+// SetID sets the value of ID.
+func (s *CareReportRow) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCustomer sets the value of Customer.
+func (s *CareReportRow) SetCustomer(val CareCustomer) {
+	s.Customer = val
+}
+
+// SetKind sets the value of Kind.
+func (s *CareReportRow) SetKind(val CareKind) {
+	s.Kind = val
+}
+
+// SetAt sets the value of At.
+func (s *CareReportRow) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetDone sets the value of Done.
+func (s *CareReportRow) SetDone(val bool) {
+	s.Done = val
+}
+
+// SetContact sets the value of Contact.
+func (s *CareReportRow) SetContact(val OptCareContact) {
+	s.Contact = val
+}
+
+// SetReasonName sets the value of ReasonName.
+func (s *CareReportRow) SetReasonName(val OptString) {
+	s.ReasonName = val
+}
+
+// SetLateDays sets the value of LateDays.
+func (s *CareReportRow) SetLateDays(val OptInt) {
+	s.LateDays = val
+}
+
+// SetRebuyDays sets the value of RebuyDays.
+func (s *CareReportRow) SetRebuyDays(val OptInt) {
+	s.RebuyDays = val
+}
+
+// Ref: #/components/schemas/CareReportRowList
+type CareReportRowList struct {
+	Items []CareReportRow `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *CareReportRowList) GetItems() []CareReportRow {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *CareReportRowList) SetItems(val []CareReportRow) {
+	s.Items = val
+}
+
+func (*CareReportRowList) listCareReportRowsRes() {}
 
 // Ref: #/components/schemas/CareResult
 type CareResult struct {
@@ -10977,6 +11673,8 @@ type CareRule struct {
 	Days      int         `json:"days"`
 	Hint      string      `json:"hint"`
 	OpenCount int         `json:"openCount"`
+	// Nhóm khách của kịch bản đang tắt hay đã xóa: bật cũng chưa sinh việc.
+	GroupOff OptBool `json:"groupOff"`
 }
 
 // GetKey returns the value of Key.
@@ -11004,6 +11702,11 @@ func (s *CareRule) GetOpenCount() int {
 	return s.OpenCount
 }
 
+// GetGroupOff returns the value of GroupOff.
+func (s *CareRule) GetGroupOff() OptBool {
+	return s.GroupOff
+}
+
 // SetKey sets the value of Key.
 func (s *CareRule) SetKey(val CareRuleKey) {
 	s.Key = val
@@ -11029,6 +11732,11 @@ func (s *CareRule) SetOpenCount(val int) {
 	s.OpenCount = val
 }
 
+// SetGroupOff sets the value of GroupOff.
+func (s *CareRule) SetGroupOff(val OptBool) {
+	s.GroupOff = val
+}
+
 // Ref: #/components/schemas/CareRuleKey
 type CareRuleKey string
 
@@ -11038,6 +11746,7 @@ const (
 	CareRuleKeyUnhappy  CareRuleKey = "unhappy"
 	CareRuleKeySecond   CareRuleKey = "second"
 	CareRuleKeyWinback  CareRuleKey = "winback"
+	CareRuleKeyVip      CareRuleKey = "vip"
 )
 
 // AllValues returns all CareRuleKey values.
@@ -11048,6 +11757,7 @@ func (CareRuleKey) AllValues() []CareRuleKey {
 		CareRuleKeyUnhappy,
 		CareRuleKeySecond,
 		CareRuleKeyWinback,
+		CareRuleKeyVip,
 	}
 }
 
@@ -11063,6 +11773,8 @@ func (s CareRuleKey) MarshalText() ([]byte, error) {
 	case CareRuleKeySecond:
 		return []byte(s), nil
 	case CareRuleKeyWinback:
+		return []byte(s), nil
+	case CareRuleKeyVip:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -11086,6 +11798,9 @@ func (s *CareRuleKey) UnmarshalText(data []byte) error {
 		return nil
 	case CareRuleKeyWinback:
 		*s = CareRuleKeyWinback
+		return nil
+	case CareRuleKeyVip:
+		*s = CareRuleKeyVip
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -11186,6 +11901,32 @@ func (s *CareRules) SetItems(val []CareRule) {
 func (*CareRules) listCareRulesRes()    {}
 func (*CareRules) setCareWeeklyMaxRes() {}
 func (*CareRules) updateCareRuleRes()   {}
+
+// Ref: #/components/schemas/CareShare
+type CareShare struct {
+	Count int `json:"count"`
+	Of    int `json:"of"`
+}
+
+// GetCount returns the value of Count.
+func (s *CareShare) GetCount() int {
+	return s.Count
+}
+
+// GetOf returns the value of Of.
+func (s *CareShare) GetOf() int {
+	return s.Of
+}
+
+// SetCount sets the value of Count.
+func (s *CareShare) SetCount(val int) {
+	s.Count = val
+}
+
+// SetOf sets the value of Of.
+func (s *CareShare) SetOf(val int) {
+	s.Of = val
+}
 
 // Ref: #/components/schemas/CareStaffList
 type CareStaffList struct {
@@ -11581,6 +12322,232 @@ func (s *CareTaskPage) SetNextCursor(val OptString) {
 }
 
 func (*CareTaskPage) listCareTasksRes() {}
+
+// Ref: #/components/schemas/CareUnhappyProduct
+type CareUnhappyProduct struct {
+	Product string           `json:"product"`
+	Count   int              `json:"count"`
+	Sizes   []CareNamedCount `json:"sizes"`
+	Reasons []CareNamedCount `json:"reasons"`
+}
+
+// GetProduct returns the value of Product.
+func (s *CareUnhappyProduct) GetProduct() string {
+	return s.Product
+}
+
+// GetCount returns the value of Count.
+func (s *CareUnhappyProduct) GetCount() int {
+	return s.Count
+}
+
+// GetSizes returns the value of Sizes.
+func (s *CareUnhappyProduct) GetSizes() []CareNamedCount {
+	return s.Sizes
+}
+
+// GetReasons returns the value of Reasons.
+func (s *CareUnhappyProduct) GetReasons() []CareNamedCount {
+	return s.Reasons
+}
+
+// SetProduct sets the value of Product.
+func (s *CareUnhappyProduct) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetCount sets the value of Count.
+func (s *CareUnhappyProduct) SetCount(val int) {
+	s.Count = val
+}
+
+// SetSizes sets the value of Sizes.
+func (s *CareUnhappyProduct) SetSizes(val []CareNamedCount) {
+	s.Sizes = val
+}
+
+// SetReasons sets the value of Reasons.
+func (s *CareUnhappyProduct) SetReasons(val []CareNamedCount) {
+	s.Reasons = val
+}
+
+// Ref: #/components/schemas/CareWait
+type CareWait struct {
+	ID        uuid.UUID      `json:"id"`
+	Customer  CareCustomer   `json:"customer"`
+	VariantId uuid.UUID      `json:"variantId"`
+	Item      string         `json:"item"`
+	Sku       string         `json:"sku"`
+	AskedAt   time.Time      `json:"askedAt"`
+	Available int64          `json:"available"`
+	Status    CareWaitStatus `json:"status"`
+}
+
+// GetID returns the value of ID.
+func (s *CareWait) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCustomer returns the value of Customer.
+func (s *CareWait) GetCustomer() CareCustomer {
+	return s.Customer
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *CareWait) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetItem returns the value of Item.
+func (s *CareWait) GetItem() string {
+	return s.Item
+}
+
+// GetSku returns the value of Sku.
+func (s *CareWait) GetSku() string {
+	return s.Sku
+}
+
+// GetAskedAt returns the value of AskedAt.
+func (s *CareWait) GetAskedAt() time.Time {
+	return s.AskedAt
+}
+
+// GetAvailable returns the value of Available.
+func (s *CareWait) GetAvailable() int64 {
+	return s.Available
+}
+
+// GetStatus returns the value of Status.
+func (s *CareWait) GetStatus() CareWaitStatus {
+	return s.Status
+}
+
+// SetID sets the value of ID.
+func (s *CareWait) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCustomer sets the value of Customer.
+func (s *CareWait) SetCustomer(val CareCustomer) {
+	s.Customer = val
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *CareWait) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetItem sets the value of Item.
+func (s *CareWait) SetItem(val string) {
+	s.Item = val
+}
+
+// SetSku sets the value of Sku.
+func (s *CareWait) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetAskedAt sets the value of AskedAt.
+func (s *CareWait) SetAskedAt(val time.Time) {
+	s.AskedAt = val
+}
+
+// SetAvailable sets the value of Available.
+func (s *CareWait) SetAvailable(val int64) {
+	s.Available = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CareWait) SetStatus(val CareWaitStatus) {
+	s.Status = val
+}
+
+func (*CareWait) createCareWaitRes() {}
+
+// Ref: #/components/schemas/CareWaitPage
+type CareWaitPage struct {
+	Items      []CareWait `json:"items"`
+	NextCursor OptString  `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *CareWaitPage) GetItems() []CareWait {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *CareWaitPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *CareWaitPage) SetItems(val []CareWait) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *CareWaitPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*CareWaitPage) listCareWaitsRes() {}
+
+// Ref: #/components/schemas/CareWaitStatus
+type CareWaitStatus string
+
+const (
+	CareWaitStatusArrived CareWaitStatus = "arrived"
+	CareWaitStatusWaiting CareWaitStatus = "waiting"
+	CareWaitStatusTold    CareWaitStatus = "told"
+	CareWaitStatusBought  CareWaitStatus = "bought"
+)
+
+// AllValues returns all CareWaitStatus values.
+func (CareWaitStatus) AllValues() []CareWaitStatus {
+	return []CareWaitStatus{
+		CareWaitStatusArrived,
+		CareWaitStatusWaiting,
+		CareWaitStatusTold,
+		CareWaitStatusBought,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CareWaitStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CareWaitStatusArrived:
+		return []byte(s), nil
+	case CareWaitStatusWaiting:
+		return []byte(s), nil
+	case CareWaitStatusTold:
+		return []byte(s), nil
+	case CareWaitStatusBought:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CareWaitStatus) UnmarshalText(data []byte) error {
+	switch CareWaitStatus(data) {
+	case CareWaitStatusArrived:
+		*s = CareWaitStatusArrived
+		return nil
+	case CareWaitStatusWaiting:
+		*s = CareWaitStatusWaiting
+		return nil
+	case CareWaitStatusTold:
+		*s = CareWaitStatusTold
+		return nil
+	case CareWaitStatusBought:
+		*s = CareWaitStatusBought
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/CareWeeklyMaxRequest
 type CareWeeklyMaxRequest struct {
@@ -19809,6 +20776,32 @@ func (s *CreateCareTaskRequest) SetNote(val OptString) {
 	s.Note = val
 }
 
+// Ref: #/components/schemas/CreateCareWaitRequest
+type CreateCareWaitRequest struct {
+	CustomerId uuid.UUID `json:"customerId"`
+	VariantId  uuid.UUID `json:"variantId"`
+}
+
+// GetCustomerId returns the value of CustomerId.
+func (s *CreateCareWaitRequest) GetCustomerId() uuid.UUID {
+	return s.CustomerId
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *CreateCareWaitRequest) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// SetCustomerId sets the value of CustomerId.
+func (s *CreateCareWaitRequest) SetCustomerId(val uuid.UUID) {
+	s.CustomerId = val
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *CreateCareWaitRequest) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
 // Ref: #/components/schemas/CreateCarrierAccountRequest
 type CreateCarrierAccountRequest struct {
 	CarrierKey  string                                    `json:"carrierKey"`
@@ -24665,6 +25658,11 @@ type DeleteAttributeValueNoContent struct{}
 
 func (*DeleteAttributeValueNoContent) deleteAttributeValueRes() {}
 
+// DeleteCareGroupNoContent is response for DeleteCareGroup operation.
+type DeleteCareGroupNoContent struct{}
+
+func (*DeleteCareGroupNoContent) deleteCareGroupRes() {}
+
 // DeleteConversationTagNoContent is response for DeleteConversationTag operation.
 type DeleteConversationTagNoContent struct{}
 
@@ -26429,6 +27427,7 @@ func (*ErrorStatusCode) assignConversationRes()             {}
 func (*ErrorStatusCode) attachProductImageRes()             {}
 func (*ErrorStatusCode) cancelAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) cancelAffiliatePayoutRunRes()       {}
+func (*ErrorStatusCode) cancelCareWaitRes()                 {}
 func (*ErrorStatusCode) cancelOrderRes()                    {}
 func (*ErrorStatusCode) cancelReminderRes()                 {}
 func (*ErrorStatusCode) cancelReturnRes()                   {}
@@ -26483,8 +27482,10 @@ func (*ErrorStatusCode) createAffiliateRes()                {}
 func (*ErrorStatusCode) createAffiliateTermsRes()           {}
 func (*ErrorStatusCode) createAttributeRes()                {}
 func (*ErrorStatusCode) createCallLogRes()                  {}
+func (*ErrorStatusCode) createCareGroupRes()                {}
 func (*ErrorStatusCode) createCareReasonRes()               {}
 func (*ErrorStatusCode) createCareTaskRes()                 {}
+func (*ErrorStatusCode) createCareWaitRes()                 {}
 func (*ErrorStatusCode) createCarrierAccountRes()           {}
 func (*ErrorStatusCode) createCatalogImportRes()            {}
 func (*ErrorStatusCode) createCategoryRes()                 {}
@@ -26524,6 +27525,7 @@ func (*ErrorStatusCode) decideAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) decideLaunchRunRes()                {}
 func (*ErrorStatusCode) deleteAttributeRes()                {}
 func (*ErrorStatusCode) deleteAttributeValueRes()           {}
+func (*ErrorStatusCode) deleteCareGroupRes()                {}
 func (*ErrorStatusCode) deleteConversationTagRes()          {}
 func (*ErrorStatusCode) deleteCouponBatchRes()              {}
 func (*ErrorStatusCode) deleteCouponRes()                   {}
@@ -26568,6 +27570,7 @@ func (*ErrorStatusCode) getAutoDispatchShadowReportRes()    {}
 func (*ErrorStatusCode) getBannersRes()                     {}
 func (*ErrorStatusCode) getBirthdaySettingsRes()            {}
 func (*ErrorStatusCode) getCareProfileRes()                 {}
+func (*ErrorStatusCode) getCareReportRes()                  {}
 func (*ErrorStatusCode) getCareTaskRes()                    {}
 func (*ErrorStatusCode) getCatalogImportRes()               {}
 func (*ErrorStatusCode) getCatalogImportTemplateRes()       {}
@@ -26653,6 +27656,7 @@ func (*ErrorStatusCode) getWebCarrierSettingsRes()          {}
 func (*ErrorStatusCode) getWebIntakeRes()                   {}
 func (*ErrorStatusCode) getWebsiteRes()                     {}
 func (*ErrorStatusCode) getWebsiteSettingsRes()             {}
+func (*ErrorStatusCode) giveCareGiftRes()                   {}
 func (*ErrorStatusCode) goLivePageRes()                     {}
 func (*ErrorStatusCode) healthDeepRes()                     {}
 func (*ErrorStatusCode) hideCommentRes()                    {}
@@ -26680,11 +27684,14 @@ func (*ErrorStatusCode) listBirthdayTodoRes()               {}
 func (*ErrorStatusCode) listCallbackTaskCallsRes()          {}
 func (*ErrorStatusCode) listCallbackTasksRes()              {}
 func (*ErrorStatusCode) listCampaignTargetsRes()            {}
+func (*ErrorStatusCode) listCareGroupsRes()                 {}
 func (*ErrorStatusCode) listCareHistoryRes()                {}
 func (*ErrorStatusCode) listCareReasonsRes()                {}
+func (*ErrorStatusCode) listCareReportRowsRes()             {}
 func (*ErrorStatusCode) listCareRulesRes()                  {}
 func (*ErrorStatusCode) listCareStaffRes()                  {}
 func (*ErrorStatusCode) listCareTasksRes()                  {}
+func (*ErrorStatusCode) listCareWaitsRes()                  {}
 func (*ErrorStatusCode) listCarrierAccountsRes()            {}
 func (*ErrorStatusCode) listCarrierCancelledShipmentsRes()  {}
 func (*ErrorStatusCode) listCategoriesRes()                 {}
@@ -26785,6 +27792,8 @@ func (*ErrorStatusCode) postOpeningStocktakeRes()           {}
 func (*ErrorStatusCode) postStockDocumentRes()              {}
 func (*ErrorStatusCode) previewAffiliateCommissionRuleRes() {}
 func (*ErrorStatusCode) previewBannersRes()                 {}
+func (*ErrorStatusCode) previewCareGiftRes()                {}
+func (*ErrorStatusCode) previewCareGroupRes()               {}
 func (*ErrorStatusCode) previewCareRuleRes()                {}
 func (*ErrorStatusCode) previewCodAdjustmentRes()           {}
 func (*ErrorStatusCode) previewLooksRes()                   {}
@@ -26902,6 +27911,7 @@ func (*ErrorStatusCode) updateAttributeRes()                {}
 func (*ErrorStatusCode) updateAttributeValueRes()           {}
 func (*ErrorStatusCode) updateAutoDispatchSettingsRes()     {}
 func (*ErrorStatusCode) updateAutomationRuleRes()           {}
+func (*ErrorStatusCode) updateCareGroupRes()                {}
 func (*ErrorStatusCode) updateCareReasonRes()               {}
 func (*ErrorStatusCode) updateCareRuleRes()                 {}
 func (*ErrorStatusCode) updateCarrierAccountRes()           {}
@@ -34489,6 +35499,68 @@ func (s *ListCampaignTargetsKind) UnmarshalText(data []byte) error {
 	}
 }
 
+type ListCareReportRowsMetric string
+
+const (
+	ListCareReportRowsMetricTotal   ListCareReportRowsMetric = "total"
+	ListCareReportRowsMetricLate    ListCareReportRowsMetric = "late"
+	ListCareReportRowsMetricMissed  ListCareReportRowsMetric = "missed"
+	ListCareReportRowsMetricUnhappy ListCareReportRowsMetric = "unhappy"
+	ListCareReportRowsMetricRebuy   ListCareReportRowsMetric = "rebuy"
+)
+
+// AllValues returns all ListCareReportRowsMetric values.
+func (ListCareReportRowsMetric) AllValues() []ListCareReportRowsMetric {
+	return []ListCareReportRowsMetric{
+		ListCareReportRowsMetricTotal,
+		ListCareReportRowsMetricLate,
+		ListCareReportRowsMetricMissed,
+		ListCareReportRowsMetricUnhappy,
+		ListCareReportRowsMetricRebuy,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListCareReportRowsMetric) MarshalText() ([]byte, error) {
+	switch s {
+	case ListCareReportRowsMetricTotal:
+		return []byte(s), nil
+	case ListCareReportRowsMetricLate:
+		return []byte(s), nil
+	case ListCareReportRowsMetricMissed:
+		return []byte(s), nil
+	case ListCareReportRowsMetricUnhappy:
+		return []byte(s), nil
+	case ListCareReportRowsMetricRebuy:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListCareReportRowsMetric) UnmarshalText(data []byte) error {
+	switch ListCareReportRowsMetric(data) {
+	case ListCareReportRowsMetricTotal:
+		*s = ListCareReportRowsMetricTotal
+		return nil
+	case ListCareReportRowsMetricLate:
+		*s = ListCareReportRowsMetricLate
+		return nil
+	case ListCareReportRowsMetricMissed:
+		*s = ListCareReportRowsMetricMissed
+		return nil
+	case ListCareReportRowsMetricUnhappy:
+		*s = ListCareReportRowsMetricUnhappy
+		return nil
+	case ListCareReportRowsMetricRebuy:
+		*s = ListCareReportRowsMetricRebuy
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type ListCategoriesOKApplicationJSON []Category
 
 func (*ListCategoriesOKApplicationJSON) listCategoriesRes() {}
@@ -40244,6 +41316,98 @@ func (o OptCareResult) Get() (v CareResult, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCareResult) Or(d CareResult) CareResult {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCareRuleKey returns new OptCareRuleKey with value set to v.
+func NewOptCareRuleKey(v CareRuleKey) OptCareRuleKey {
+	return OptCareRuleKey{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCareRuleKey is optional CareRuleKey.
+type OptCareRuleKey struct {
+	Value CareRuleKey
+	Set   bool
+}
+
+// IsSet returns true if OptCareRuleKey was set.
+func (o OptCareRuleKey) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCareRuleKey) Reset() {
+	var v CareRuleKey
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCareRuleKey) SetTo(v CareRuleKey) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCareRuleKey) Get() (v CareRuleKey, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCareRuleKey) Or(d CareRuleKey) CareRuleKey {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCareWaitStatus returns new OptCareWaitStatus with value set to v.
+func NewOptCareWaitStatus(v CareWaitStatus) OptCareWaitStatus {
+	return OptCareWaitStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCareWaitStatus is optional CareWaitStatus.
+type OptCareWaitStatus struct {
+	Value CareWaitStatus
+	Set   bool
+}
+
+// IsSet returns true if OptCareWaitStatus was set.
+func (o OptCareWaitStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCareWaitStatus) Reset() {
+	var v CareWaitStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCareWaitStatus) SetTo(v CareWaitStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCareWaitStatus) Get() (v CareWaitStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCareWaitStatus) Or(d CareWaitStatus) CareWaitStatus {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -76042,6 +77206,65 @@ func (s *UpdateAutomationRuleRequest) SetConfig(val AutomationRuleConfig) {
 // SetExpectedVersion sets the value of ExpectedVersion.
 func (s *UpdateAutomationRuleRequest) SetExpectedVersion(val int32) {
 	s.ExpectedVersion = val
+}
+
+// Ref: #/components/schemas/UpdateCareGroupRequest
+type UpdateCareGroupRequest struct {
+	Version    int64          `json:"version"`
+	Name       string         `json:"name"`
+	Enabled    bool           `json:"enabled"`
+	Conditions []TagCondition `json:"conditions"`
+	Discount   CareDiscount   `json:"discount"`
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateCareGroupRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetName returns the value of Name.
+func (s *UpdateCareGroupRequest) GetName() string {
+	return s.Name
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *UpdateCareGroupRequest) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetConditions returns the value of Conditions.
+func (s *UpdateCareGroupRequest) GetConditions() []TagCondition {
+	return s.Conditions
+}
+
+// GetDiscount returns the value of Discount.
+func (s *UpdateCareGroupRequest) GetDiscount() CareDiscount {
+	return s.Discount
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateCareGroupRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetName sets the value of Name.
+func (s *UpdateCareGroupRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *UpdateCareGroupRequest) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetConditions sets the value of Conditions.
+func (s *UpdateCareGroupRequest) SetConditions(val []TagCondition) {
+	s.Conditions = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *UpdateCareGroupRequest) SetDiscount(val CareDiscount) {
+	s.Discount = val
 }
 
 // Chỉ gửi trường người dùng đổi.

@@ -11,6 +11,7 @@ import (
 	"elimaz.com.vn/crm/internal/adapters/zalo"
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation"
+	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/platform/background"
 	"elimaz.com.vn/crm/internal/platform/commands"
 	"elimaz.com.vn/crm/internal/platform/config"
@@ -66,7 +67,7 @@ func wireM4(cfg config.Config, d m4Deps) (m4Parts, error) {
 	cd := channel.Deps{DB: d.DB, Queue: queue.NewQueue(), Bus: d.Bus, Registry: reg, Keys: keys, Metrics: d.Metrics, Config: cfg}
 	vd := conversation.Deps{
 		DB: d.DB, Queue: queue.NewQueue(), Bus: d.Bus, Events: d.Events, Registry: reg, Keys: keys, Files: d.Files,
-		Metrics: d.Metrics, Config: cfg,
+		Metrics: d.Metrics, Config: cfg, Stock: inventory.SellableStock,
 	}
 	p := m4Parts{
 		Channels:   reg,

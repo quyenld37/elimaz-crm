@@ -1,23 +1,23 @@
-// Máy chủ giả của Chăm sóc khách đợt 2 (/api/v1/gia/cham-soc/…): Nhóm khách, Tặng mã, Chờ hàng, Báo cáo. Luật theo
+// Máy chủ giả của Chăm sóc khách đợt 2 (/api/v1/care/groups, /care/waits, /care/report): Nhóm khách, Tặng mã, Chờ hàng, Báo cáo. Luật theo
 // docs/plan/cham-soc-khach.md việc 6–9. Thêm ?thu= trên đường link để xem ca khó: trong (chưa có gì), it (ít dữ liệu),
 // loi (không tải được).
-import type { CareKind, CustomerListItem, TagCondition, VariantSearchHit } from "../src/api/index.ts";
-import {
-  ENOUGH,
-  SKIP_TEXT,
-  WAITS,
-  discountText,
-  inGroup,
-  type CareGroup,
-  type CareReport,
-  type GiftInput,
-  type GiftPreview,
-  type GroupInput,
-  type ReportRow,
-  type SkipReason,
-  type Wait,
-} from "../src/screens/khach/cham-soc/nextRules.ts";
-import { addSell, card, customers, flags, page } from "./fakeChamSoc.ts";
+import type {
+  CareGiftPreview,
+  CareGiftRequest,
+  CareGiftSkip,
+  CareGroup,
+  CareGroupRequest,
+  CareKind,
+  CareNamedCount,
+  CareReport,
+  CareReportRow,
+  CareWait,
+  CustomerListItem,
+  TagCondition,
+  VariantSearchHit,
+} from "../src/api/index.ts";
+import { ENOUGH, SKIP_TEXT, WAITS, discountText, inGroup } from "../src/screens/khach/cham-soc/groupRules.ts";
+import { addSell, card, customers, flags, page, vipRuleOn } from "./fakeChamSoc.ts";
 import { donGia, fold } from "./fakeDon.ts";
 import { errOf, ok, uuid, type Reply } from "./reply.ts";
 
@@ -25,7 +25,11 @@ const fail = errOf("cs2");
 const DAY = 86_400_000;
 let seq = 0;
 
-type Stored = Omit<CareGroup, "customerCount" | "revenueBp">;
+type Stored = Omit<CareGroup, "customerCount" | "revenueBp" | "version" | "usedBy">;
+type SkipReason = CareGiftSkip["reason"];
+/** Số lần sửa của từng nhóm. */
+const versions = new Map<string, number>();
+const versionOf = (id: string) => versions.get(id) ?? 1;
 const cond = (field: TagCondition["field"], op: TagCondition["op"], value: number): TagCondition => ({
   field,
   op,
@@ -56,7 +60,6 @@ const groups: Stored[] = [
     name: "VIP",
     enabled: true,
     conditions: [cond("total_spent", "gte", 2_000_000)],
-    usedBy: "VIP lâu chưa mua",
     discount: { kind: "percent", value: 10 },
   },
   {
@@ -77,7 +80,7 @@ const groups: Stored[] = [
 ];
 /** Khách đang giữ mã chưa dùng, thêm vào ba khách đầu của mỗi nhóm. */
 const coded = new Set<string>();
-let waits: Wait[] = [];
+let waits: CareWait[] = [];
 
 const members = (list: readonly TagCondition[]) => customers().filter((c) => inGroup(c.stats, list));
 
@@ -85,10 +88,16 @@ function shown(g: Stored): CareGroup {
   const all = customers().reduce((n, c) => n + c.stats.totalSpent, 0);
   const own = members(g.conditions);
   const spent = own.reduce((n, c) => n + c.stats.totalSpent, 0);
-  return { ...g, customerCount: own.length, revenueBp: all === 0 ? 0 : Math.round((spent * 10_000) / all) };
+  return {
+    ...g,
+    version: versionOf(g.id),
+    customerCount: own.length,
+    revenueBp: all === 0 ? 0 : Math.round((spent * 10_000) / all),
+    ...(g.name === "VIP" && vipRuleOn() ? { usedBy: "vip" as const } : {}),
+  };
 }
 
-function split(g: Stored): { give: CustomerListItem[]; preview: GiftPreview } {
+function split(g: Stored): { give: CustomerListItem[]; preview: CareGiftPreview } {
   const skipped = new Map<SkipReason, number>();
   const give = members(g.conditions).filter((c, i) => {
     const f = flags.get(c.id);
@@ -127,7 +136,7 @@ const itemName = (v: VariantSearchHit) => [v.productName, v.color, v.size].filte
 function seedWaits() {
   const people = customers();
   const items = variants("");
-  waits = people.slice(0, 26).flatMap((c, i): Wait[] => {
+  waits = people.slice(0, 26).flatMap((c, i): CareWait[] => {
     const v = items[(i * 7) % items.length];
     if (v === undefined) return [];
     const status = i < 13 ? "waiting" : i < 18 ? "arrived" : i < 23 ? "told" : "bought";
@@ -160,7 +169,7 @@ const PRODUCTS = [
   },
   { product: "Đầm hoa nhí dáng xòe", sizes: { S: 2, M: 1 }, reasons: { "Chất không ưng": 2, "Muốn đổi, trả": 1 } },
 ] as const;
-const list = (o: Readonly<Record<string, number>>, k: number) =>
+const list = (o: Readonly<Record<string, number>>, k: number): CareNamedCount[] =>
   Object.entries(o).map(([name, n]) => ({ name, count: Math.ceil(n * k) }));
 
 function report(days: number, trial: string): CareReport {
@@ -174,7 +183,7 @@ function report(days: number, trial: string): CareReport {
     onTime: of(0.86),
     reached: of(0.62),
     unhappy: PRODUCTS.slice(0, trial === "it" ? 1 : 3).map((p) => {
-      const sizes = list(p.sizes, k).map((x) => ({ size: x.name, count: x.count }));
+      const sizes = list(p.sizes, k);
       return {
         product: p.product,
         count: sizes.reduce((n, x) => n + x.count, 0),
@@ -190,9 +199,8 @@ function report(days: number, trial: string): CareReport {
   };
 }
 
-function reportRows(days: number, metric: string, trial: string): ReportRow[] {
+function reportRows(days: number, what: string, which: string, trial: string): CareReportRow[] {
   const r = report(days, trial);
-  const [what = "", which = ""] = metric.split(":");
   const count =
     { total: r.total, late: r.onTime.of - r.onTime.count, missed: r.reached.of - r.reached.count }[what] ??
     (what === "unhappy"
@@ -200,24 +208,30 @@ function reportRows(days: number, metric: string, trial: string): ReportRow[] {
       : (r.rebuy.find((x) => x.kind === which)?.count ?? 0));
   const people = customers();
   const kinds: CareKind[] = ["ask", "ask", "returned", "ask", "unhappy"];
-  return Array.from({ length: Math.min(count, 50) }, (_, i): ReportRow[] => {
+  return Array.from({ length: Math.min(count, 50) }, (_, i): CareReportRow[] => {
     const c = people[(i * 3) % people.length];
     if (c === undefined) return [];
     const kind = what === "rebuy" ? (which as CareKind) : what === "unhappy" ? "unhappy" : (kinds[i % 5] ?? "ask");
-    const text = {
-      total: i % 3 === 0 ? "Không nghe máy" : "Gặp được, hài lòng",
-      late: `Trễ ${String(1 + (i % 3))} ngày`,
-      missed: i % 2 === 0 ? "Không nghe máy" : "Sai số",
-      unhappy: "Chật, rộng",
-      rebuy: `Mua lại sau ${String(4 + (i % 20))} ngày`,
-    }[what];
+    const more: Partial<CareReportRow> =
+      what === "late"
+        ? { contact: "reached", lateDays: i % 3 }
+        : what === "rebuy"
+          ? { contact: "reached", rebuyDays: 4 + (i % 20) }
+          : what === "unhappy"
+            ? { contact: "reached", reasonName: "Chật, rộng" }
+            : what === "missed"
+              ? { contact: i % 2 === 0 ? "no_answer" : "wrong_number" }
+              : i % 3 === 0
+                ? { contact: "no_answer" }
+                : { contact: "reached", reasonName: "Hài lòng" };
     return [
       {
         id: uuid(0xc7, i + 1),
         customer: card(c),
         kind,
         at: new Date(Date.now() - ((i * days) / Math.max(count, 1)) * DAY).toISOString(),
-        text: text ?? "",
+        done: true,
+        ...more,
       },
     ];
   }).flat();
@@ -248,13 +262,13 @@ export function chamSocNhomGia(
       ),
     );
   }
-  if (!full.startsWith("/gia/cham-soc/")) return undefined;
-  const path = full.slice("/gia/cham-soc".length);
+  if (!/^\/care\/(groups|group-preview|waits|report)(\/|$)/u.test(full)) return undefined;
+  const path = full.slice("/care".length);
   if (waits.length === 0) seedWaits();
   const trial = new URL(referer ?? "/", "http://gia").searchParams.get("thu") ?? "";
   if (method === "GET") return trial === "loi" ? fail(500, "internal") : get(path, url.searchParams, trial);
-  const key = `${path} ${idem ?? ""}`;
-  const r = SEEN.get(key) ?? write(path, body);
+  const key = `${method} ${path} ${idem ?? ""}`;
+  const r = SEEN.get(key) ?? write(method, path, body);
   SEEN.set(key, structuredClone(r));
   return r;
 }
@@ -271,7 +285,14 @@ function get(path: string, q: URLSearchParams, trial: string): Reply {
       return ok({ items: trial === "trong" ? [] : groups.map(shown) });
     }
     case "group-preview":
-      return ok({ customerCount: members(JSON.parse(q.get("conditions") ?? "[]") as TagCondition[]).length });
+      return ok({
+        customerCount: members(
+          q.getAll("conditions").map((x) => {
+            const [field, op, value] = x.split(":");
+            return { field, op, value: Number(value) } as TagCondition;
+          }),
+        ).length,
+      });
     case "waits": {
       const text = fold(q.get("q") ?? "");
       const found = (trial === "trong" ? [] : waits).filter(
@@ -285,26 +306,31 @@ function get(path: string, q: URLSearchParams, trial: string): Reply {
       return ok(page(found, q));
     }
     case "report":
-      return ok(id === "rows" ? { items: reportRows(days, q.get("metric") ?? "", trial) } : report(days, trial));
+      return ok(
+        id === "rows"
+          ? { items: reportRows(days, q.get("metric") ?? "", q.get("key") ?? "", trial) }
+          : report(days, trial),
+      );
     default:
       return fail(404, "not_found");
   }
 }
 
-function write(path: string, body: Obj): Reply {
+function write(method: string, path: string, body: Obj): Reply {
   const [, what = "", id = "", tail = ""] = path.split("/");
   if (what === "waits") return writeWait(id, body);
   const at = groups.findIndex((g) => g.id === id);
   const g = groups[at];
   if (id !== "" && g === undefined) return fail(404, "not_found");
-  if (g !== undefined && tail === "delete") {
-    if (g.usedBy !== undefined) return fail(409, "tag_in_use");
+  if (g !== undefined && method === "DELETE") {
+    if (shown(g).usedBy !== undefined) return fail(409, "tag_in_use");
     groups.splice(at, 1);
-    return ok({ id });
+    return { status: 204, body: undefined };
   }
   if (g !== undefined && tail === "gift") {
     const { give, preview } = split(g);
-    const gift = body as unknown as GiftInput;
+    const gift = body as unknown as CareGiftRequest;
+    if (give.length > gift.expected) return fail(409, "version_conflict");
     for (const c of give) {
       coded.add(`${g.id} ${c.id}`);
       const code = `${fold(g.name).replace(/\W/gu, "").toUpperCase()}${(++seq).toString(36).toUpperCase().padStart(4, "0")}`;
@@ -312,10 +338,14 @@ function write(path: string, body: Obj): Reply {
     }
     return ok(preview);
   }
-  const input = body as unknown as GroupInput;
+  const { version, ...input } = body as unknown as CareGroupRequest & { version?: number };
   const name = input.name.trim();
   if (groups.some((x) => x.id !== id && fold(x.name) === fold(name))) return fail(409, "already_exists");
-  if (g !== undefined) return ok(shown(Object.assign(g, { ...input, name })));
+  if (g !== undefined) {
+    if (version !== versionOf(g.id)) return fail(409, "version_conflict");
+    versions.set(g.id, version + 1);
+    return ok(shown(Object.assign(g, { ...input, name })));
+  }
   const made: Stored = { id: uuid(0xc5, ++seq), ...input, name };
   groups.push(made);
   return ok(shown(made));
@@ -324,7 +354,7 @@ function write(path: string, body: Obj): Reply {
 function writeWait(id: string, body: Obj): Reply {
   if (id !== "") {
     waits = waits.filter((w) => w.id !== id);
-    return ok({ id });
+    return { status: 204, body: undefined };
   }
   const people = customers();
   const c = people.find((x) => x.id === body.customerId) ?? people[0];
@@ -332,7 +362,7 @@ function writeWait(id: string, body: Obj): Reply {
   if (c === undefined || v === undefined) return fail(422, "invalid_input");
   if (waits.some((w) => w.customer.id === c.id && w.variantId === v.variantId && w.status !== "bought"))
     return fail(409, "already_exists");
-  const made: Wait = {
+  const made: CareWait = {
     id: uuid(0xc6, ++seq),
     customer: card(c),
     variantId: v.variantId,

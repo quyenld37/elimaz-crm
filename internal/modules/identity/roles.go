@@ -503,7 +503,7 @@ func carePermissionLabels() map[Permission][3]string {
 	return map[Permission][3]string{
 		"customer.care.read":   {groupCustomer, "Xem việc và lịch sử chăm sóc", ""},
 		"customer.care.work":   {groupCustomer, "Làm việc, ghi kết quả chăm sóc", ""},
-		"customer.care.manage": {groupCustomer, "Sửa kịch bản và phản hồi chăm sóc", ""},
+		"customer.care.manage": {groupCustomer, "Sửa kịch bản, nhóm khách và phản hồi chăm sóc", ""},
 	}
 }
 

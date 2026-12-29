@@ -32,7 +32,6 @@ import {
 import { canOnPage } from "../conversation/conversationRules";
 import { detailQuery, idem } from "../conversation/messageWrites";
 import { TagMenu, useTagToggle } from "../TagMenu";
-import { NEXT_OPEN } from "../../khach/cham-soc/nextApi";
 import { WaitForm } from "../../khach/cham-soc/WaitForm";
 import { AssignPopover } from "./AssignPopover";
 import { myReminders, orderChip } from "./infoRules";
@@ -127,7 +126,7 @@ export function InfoTab({ conversationId }: { conversationId: string }) {
         customerName={d.conversation.customer.name}
         canReply={can("conversation.reply")}
       />
-      {NEXT_OPEN && c !== undefined && canCustomer && can("customer.care.work") && (
+      {c !== undefined && canCustomer && can("customer.care.work") && (
         <WaitSection customer={{ id: c.customer.rootId, name: d.conversation.customer.name }} />
       )}
       {canOrder && !failed && (

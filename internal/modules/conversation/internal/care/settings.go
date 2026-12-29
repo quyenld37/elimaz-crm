@@ -10,8 +10,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/store"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/realtime"
 	"elimaz.com.vn/crm/internal/platform/settings"
@@ -52,7 +54,7 @@ type config struct {
 
 // ruleKinds là các kịch bản theo thứ tự trên màn.
 func ruleKinds() []string {
-	return []string{KindAsk, KindReturned, KindUnhappy, KindSecond, KindWinback}
+	return []string{KindAsk, KindReturned, KindUnhappy, KindSecond, KindWinback, KindVIP}
 }
 
 func defaultConfig() config {
@@ -65,6 +67,7 @@ func defaultConfig() config {
 			"hoặc trả hàng."},
 		KindSecond:  {Days: defaultSecond, Hint: "Hỏi áo đã mua mặc thế nào, rồi giới thiệu một, hai mẫu cùng kiểu, cùng size."},
 		KindWinback: {Days: defaultWinback, Hint: "Hỏi thăm, báo shop vừa có mẫu mới hợp với món khách từng mua."},
+		KindVIP:     {Days: defaultWinback, Hint: "Cảm ơn khách đã mua nhiều. Mời xem mẫu mới trước, hỏi khách có cần tặng mã không."},
 	}}
 }
 
@@ -84,13 +87,30 @@ func (c config) hint(kind string) string {
 	return c.Rules[kind].Hint
 }
 
-// Rule là một kịch bản trên màn. OpenCount: số việc đang mở.
+// vipTag là nhãn của nhóm VIP; rỗng khi nhóm đang tắt hay đã xóa.
+func vipTag(ctx context.Context, tx pgx.Tx) (pgtype.UUID, error) {
+	id, enabled, ok, err := customer.CareKeyGroup(ctx, tx, customer.CareKeyVIP)
+	if err != nil {
+		return pgtype.UUID{}, fmt.Errorf("đọc nhóm VIP: %w", err)
+	}
+	return pgtype.UUID{Bytes: id, Valid: ok && enabled}, nil
+}
+
+// VIPRuleOn cho biết kịch bản VIP lâu chưa mua có đang bật không: đang bật thì chưa xóa được nhóm VIP.
+func VIPRuleOn(ctx context.Context, tx pgx.Tx) (bool, error) {
+	c, _, err := loadConfig(ctx, tx)
+	return c.Rules[KindVIP].Enabled, err
+}
+
+// Rule là một kịch bản trên màn. OpenCount: số việc đang mở. GroupOff: nhóm khách của kịch bản đang tắt hay đã xóa, nên bật
+// cũng chưa sinh việc.
 type Rule struct {
 	Key       string
 	Enabled   bool
 	Days      int
 	Hint      string
 	OpenCount int
+	GroupOff  bool
 }
 
 // Rules là cài đặt kịch bản của shop.
@@ -113,10 +133,16 @@ func ListRules(ctx context.Context, tx pgx.Tx) (Rules, error) {
 	for _, r := range rows {
 		n[r.Kind] = int(r.N)
 	}
+	vip, err := vipTag(ctx, tx)
+	if err != nil {
+		return Rules{}, err
+	}
 	out := Rules{WeeklyMax: c.WeeklyMax}
 	for _, k := range ruleKinds() {
 		r := c.Rules[k]
-		out.Items = append(out.Items, Rule{Key: k, Enabled: r.Enabled, Days: r.Days, Hint: r.Hint, OpenCount: n[k]})
+		out.Items = append(out.Items, Rule{
+			Key: k, Enabled: r.Enabled, Days: r.Days, Hint: r.Hint, OpenCount: n[k], GroupOff: k == KindVIP && !vip.Valid,
+		})
 	}
 	return out, nil
 }
@@ -212,9 +238,13 @@ func Preview(ctx context.Context, tx pgx.Tx, key string, days int, now time.Time
 		n, err = q.PreviewOrderCare(ctx, store.PreviewOrderCareParams{Status: "returned", Since: since})
 	case KindUnhappy:
 		n, err = q.PreviewUnhappyCare(ctx, since)
-	case KindSecond, KindWinback:
+	case KindSecond, KindWinback, KindVIP:
+		var vip pgtype.UUID
+		if vip, err = vipTag(ctx, tx); err != nil {
+			return 0, err
+		}
 		n, err = q.PreviewSalesCare(ctx, store.PreviewSalesCareParams{
-			Second: key == KindSecond, Days: int32(days), Since: since, Now: now,
+			Kind: key, Days: int32(days), Since: since, Now: now, VipTag: vip,
 		})
 	default:
 		return 0, ErrNotFound

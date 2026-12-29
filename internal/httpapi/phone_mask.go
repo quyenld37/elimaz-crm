@@ -82,7 +82,7 @@ func phoneExempt() map[string]string {
 func phoneSearch() map[string]bool {
 	return map[string]bool{
 		"listOrders": true, "countOrders": true, "listReturns": true, "listOrderRequests": true, "listCustomers": true,
-		"listConversations": true, "listCareTasks": true, "listCareHistory": true,
+		"listConversations": true, "listCareTasks": true, "listCareHistory": true, "listCareWaits": true,
 	}
 }
 

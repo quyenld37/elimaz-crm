@@ -17,7 +17,6 @@ import { dueText } from "./careRules";
 import type { CareTask } from "../../../api";
 import { HistoryTab } from "./HistoryTab";
 import { useCareProfile, useCareReload } from "./useCare";
-import { NEXT_OPEN } from "./nextApi";
 import { WaitForm } from "./WaitForm";
 import { LogPopup, WorkPopup } from "./WorkPopup";
 
@@ -78,17 +77,15 @@ export function CustomerCare({ c }: { c: Customer }) {
         </Label>
         {work && (
           <div className="ml-auto flex gap-2 max-md:w-full max-md:flex-col">
-            {NEXT_OPEN && (
-              <Button
-                variant="outline"
-                className="h-10 max-md:h-11"
-                onClick={() => {
-                  setOpen("wait");
-                }}
-              >
-                <BellRing /> Báo khi có hàng
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              className="h-10 max-md:h-11"
+              onClick={() => {
+                setOpen("wait");
+              }}
+            >
+              <BellRing /> Báo khi có hàng
+            </Button>
             <Button
               variant="outline"
               className="h-10 max-md:h-11"

@@ -1,6 +1,7 @@
 package conversation_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -22,11 +23,17 @@ type careEnv struct {
 	w      conversation.CareWriter
 	now    time.Time
 	orders int
+	// stock là số còn bán được của từng món, cho Khách chờ hàng.
+	stock map[uuid.UUID]int64
+}
+
+func (e *careEnv) stockOf(context.Context, pgx.Tx, []uuid.UUID) (map[uuid.UUID]int64, error) {
+	return e.stock, nil
 }
 
 func newCareEnv(t *testing.T) *careEnv {
 	t.Helper()
-	e := &careEnv{chatEnv: newChatEnv(t), now: at(10, 0, 0)}
+	e := &careEnv{chatEnv: newChatEnv(t), now: at(10, 0, 0), stock: map[uuid.UUID]int64{}}
 	e.w.Customers = customer.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
 	// Người bán đã có sẵn: newChatEnv tạo khi nối Page.
 	e.staff.ExecSQL(t, e.tenant, `INSERT INTO inventory.warehouses (tenant_id, operated_by_seller_id, code, name)
@@ -61,7 +68,7 @@ func (e *careEnv) run() conversation.CareChanges {
 	var n conversation.CareChanges
 	e.mustTx(func(tx pgx.Tx) error {
 		var err error
-		n, err = conversation.RunCare(e.t.Context(), tx, nil, e.tenant, e.now)
+		n, err = conversation.RunCare(e.t.Context(), tx, nil, e.tenant, e.stockOf, e.now)
 		return err //nolint:wrapcheck // test
 	})
 	return n

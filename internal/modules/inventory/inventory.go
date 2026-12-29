@@ -131,6 +131,30 @@ func ListWarehouses(ctx context.Context, tx pgx.Tx) ([]Warehouse, error) {
 	return out, nil
 }
 
+// SellableStock trả số có thể bán của các biến thể ở kho bán hàng (kho MAIN, nơi giữ hàng cho đơn); biến thể chưa có số dư
+// là 0. Shop chưa có kho → mọi biến thể là 0.
+func SellableStock(ctx context.Context, tx pgx.Tx, variantIDs []uuid.UUID) (map[uuid.UUID]int64, error) {
+	out := make(map[uuid.UUID]int64, len(variantIDs))
+	if len(variantIDs) == 0 {
+		return out, nil
+	}
+	wh, err := DefaultWarehouse(ctx, tx)
+	if errors.Is(err, ErrNoWarehouse) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	list, err := Availability(ctx, tx, wh, variantIDs)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range list {
+		out[b.VariantID] = int64(b.Available)
+	}
+	return out, nil
+}
+
 // DefaultWarehouse trả kho MAIN của tenant trong ngữ cảnh của tx; chưa có → ErrNoWarehouse.
 func DefaultWarehouse(ctx context.Context, tx pgx.Tx) (uuid.UUID, error) {
 	id, err := store.New(tx).GetWarehouseByCode(ctx, DefaultWarehouseCode)

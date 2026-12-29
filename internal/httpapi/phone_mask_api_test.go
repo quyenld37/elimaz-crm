@@ -79,6 +79,10 @@ func (e *orderViewEnv) phoneSeed() (map[string]phoneRead, map[string]string) {
 		fmt.Sprintf(`{"customerId":%q,"kind":"ask","dueDay":%q}`, custs[0], time.Now().AddDate(0, 0, 2).Format(time.DateOnly)), http.StatusCreated)
 	e.ok("lần chăm sóc", viewSeller, http.MethodPost, "/api/v1/care/results",
 		fmt.Sprintf(`{"customerId":%q,"contact":"no_answer","method":"call"}`, custs[0]), http.StatusCreated)
+	e.ok("chờ hàng", viewSeller, http.MethodPost, "/api/v1/care/waits", fmt.Sprintf(`{"customerId":%q,"variantId":%q}`, custs[0], e.v), http.StatusCreated)
+	done := e.ok("việc cho báo cáo", viewSeller, http.MethodPost, "/api/v1/care/tasks",
+		fmt.Sprintf(`{"customerId":%q,"kind":"sell","dueDay":%q}`, custs[0], time.Now().AddDate(0, 0, 2).Format(time.DateOnly)), http.StatusCreated)
+	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE conversation.care_tasks SET status = 'done', closed_at = now() - interval '1 minute' WHERE id = $1`, done["id"])
 	order := func(id uuid.UUID) string { return "/api/v1/orders/" + id.String() }
 	const full, masked, boundFull, boundMasked = "901234567", `"******4567"`, "0901 *** 567", `"******567"`
 	return map[string]phoneRead{
@@ -101,6 +105,8 @@ func (e *orderViewEnv) phoneSeed() (map[string]phoneRead, map[string]string) {
 		"listCareTasks":               {"/api/v1/care/tasks", full, masked},
 		"getCareTask":                 {"/api/v1/care/tasks/" + fmt.Sprint(task["id"]), full, masked},
 		"listCareHistory":             {"/api/v1/care/history", full, masked},
+		"listCareWaits":               {"/api/v1/care/waits", full, masked},
+		"listCareReportRows":          {"/api/v1/care/report/rows?days=7&metric=total", full, masked},
 		"getCareProfile":              {"/api/v1/customers/" + custs[0] + "/care", full, masked},
 		"getLiveCommentContext":       {"/api/v1/live-comments/" + comment.String() + "/context", full, masked},
 	}, map[string]string{

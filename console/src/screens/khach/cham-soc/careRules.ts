@@ -23,10 +23,11 @@ export const KIND_TEXT: Readonly<Record<CareKind, string>> = {
   unhappy: "Xử lý không hài lòng",
   second: "Mời mua lần 2",
   winback: "Kéo khách quay lại",
+  vip: "VIP lâu chưa mua",
   sell: "Mời mua thêm",
   other: "Việc khác",
 };
-export const KINDS: readonly CareKind[] = ["unhappy", "returned", "ask", "second", "winback", "sell", "other"];
+export const KINDS: readonly CareKind[] = ["unhappy", "returned", "ask", "second", "winback", "vip", "sell", "other"];
 /** Loại việc nhân viên tự thêm được. */
 export const ADD_KINDS: readonly CareKind[] = ["ask", "unhappy", "sell", "other"];
 
@@ -231,6 +232,12 @@ export const RULE_TEXT: Readonly<Record<CareRuleKey, RuleText>> = {
       say: (n) => `Quá 2 lần nhịp mua của chính khách, ít nhất ${n} ngày`,
     },
     closes: "Khách mua hoặc nhắn",
+  },
+  vip: {
+    name: KIND_TEXT.vip,
+    when: "Khách trong nhóm VIP lâu chưa mua",
+    days: { label: "Số ngày chưa mua", say: (n) => `Khách trong nhóm VIP, ${n} ngày chưa mua` },
+    closes: "Khách mua",
   },
 };
 

@@ -186,6 +186,12 @@ type Handler interface {
 	//
 	// POST /api/v1/affiliate-payout-runs/{id}/cancel
 	CancelAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params CancelAffiliatePayoutRunParams) (CancelAffiliatePayoutRunRes, error)
+	// CancelCareWait implements cancelCareWait operation.
+	//
+	// Bỏ chờ, đóng luôn việc báo khách chưa làm.
+	//
+	// DELETE /api/v1/care/waits/{id}
+	CancelCareWait(ctx context.Context, params CancelCareWaitParams) (CancelCareWaitRes, error)
 	// CancelOrder implements cancelOrder operation.
 	//
 	// Đơn thay thế của phiếu đổi đã nhận mà đơn gốc đã chi hoa hồng: lần này
@@ -561,6 +567,12 @@ type Handler interface {
 	//
 	// POST /api/v1/customers/{id}/calls
 	CreateCallLog(ctx context.Context, req *CreateCallLogRequest, params CreateCallLogParams) (CreateCallLogRes, error)
+	// CreateCareGroup implements createCareGroup operation.
+	//
+	// Thêm một nhóm khách.
+	//
+	// POST /api/v1/care/groups
+	CreateCareGroup(ctx context.Context, req *CareGroupRequest, params CreateCareGroupParams) (CreateCareGroupRes, error)
 	// CreateCareReason implements createCareReason operation.
 	//
 	// Thêm một phản hồi.
@@ -573,6 +585,12 @@ type Handler interface {
 	//
 	// POST /api/v1/care/tasks
 	CreateCareTask(ctx context.Context, req *CreateCareTaskRequest, params CreateCareTaskParams) (CreateCareTaskRes, error)
+	// CreateCareWait implements createCareWait operation.
+	//
+	// Ghi khách chờ một màu, size.
+	//
+	// POST /api/v1/care/waits
+	CreateCareWait(ctx context.Context, req *CreateCareWaitRequest, params CreateCareWaitParams) (CreateCareWaitRes, error)
 	// CreateCarrierAccount implements createCarrierAccount operation.
 	//
 	// Tạo tài khoản hãng (api: draft, manual: active); hãng không có adapter → 422
@@ -868,6 +886,12 @@ type Handler interface {
 	//
 	// POST /api/v1/catalog/attribute-values/{id}/delete
 	DeleteAttributeValue(ctx context.Context, req *SoftDeleteRequest, params DeleteAttributeValueParams) (DeleteAttributeValueRes, error)
+	// DeleteCareGroup implements deleteCareGroup operation.
+	//
+	// Xóa nhóm; đang dùng cho kịch bản đang bật → 409 tag_in_use.
+	//
+	// DELETE /api/v1/care/groups/{id}
+	DeleteCareGroup(ctx context.Context, params DeleteCareGroupParams) (DeleteCareGroupRes, error)
 	// DeleteConversationTag implements deleteConversationTag operation.
 	//
 	// Xóa mềm nhãn hội thoại (Task 160).
@@ -1185,6 +1209,12 @@ type Handler interface {
 	//
 	// GET /api/v1/customers/{id}/care
 	GetCareProfile(ctx context.Context, params GetCareProfileParams) (GetCareProfileRes, error)
+	// GetCareReport implements getCareReport operation.
+	//
+	// Báo cáo chăm sóc của days ngày tới nay.
+	//
+	// GET /api/v1/care/report
+	GetCareReport(ctx context.Context, params GetCareReportParams) (GetCareReportRes, error)
 	// GetCareTask implements getCareTask operation.
 	//
 	// Một việc chăm sóc: khách, đơn, gợi ý, ba lần gần nhất, ai đang mở.
@@ -1775,6 +1805,12 @@ type Handler interface {
 	//
 	// GET /api/v1/websites/{id}/settings
 	GetWebsiteSettings(ctx context.Context, params GetWebsiteSettingsParams) (GetWebsiteSettingsRes, error)
+	// GiveCareGift implements giveCareGift operation.
+	//
+	// Tặng mỗi khách của nhóm một mã riêng gắn SĐT, thêm việc báo mã hôm nay.
+	//
+	// POST /api/v1/care/groups/{id}/gift
+	GiveCareGift(ctx context.Context, req *CareGiftRequest, params GiveCareGiftParams) (GiveCareGiftRes, error)
 	// GoLivePage implements goLivePage operation.
 	//
 	// Quyền theo Page. oldToolAutomationsOff khác true → 422 old_tool_not_confirmed; Page không ở
@@ -1980,6 +2016,12 @@ type Handler interface {
 	//
 	// GET /api/v1/web-campaign-targets
 	ListCampaignTargets(ctx context.Context, params ListCampaignTargetsParams) (ListCampaignTargetsRes, error)
+	// ListCareGroups implements listCareGroups operation.
+	//
+	// Nhóm khách: nhãn có quy tắc, kèm số khách và phần doanh số.
+	//
+	// GET /api/v1/care/groups
+	ListCareGroups(ctx context.Context) (ListCareGroupsRes, error)
 	// ListCareHistory implements listCareHistory operation.
 	//
 	// Lịch sử chăm sóc, gồm cuộc gọi ghi ở Hộp chat.
@@ -1992,6 +2034,12 @@ type Handler interface {
 	//
 	// GET /api/v1/care/reasons
 	ListCareReasons(ctx context.Context) (ListCareReasonsRes, error)
+	// ListCareReportRows implements listCareReportRows operation.
+	//
+	// Tối đa 50 việc gần nhất của một số trên báo cáo.
+	//
+	// GET /api/v1/care/report/rows
+	ListCareReportRows(ctx context.Context, params ListCareReportRowsParams) (ListCareReportRowsRes, error)
 	// ListCareRules implements listCareRules operation.
 	//
 	// Kịch bản tự sinh việc chăm sóc.
@@ -2010,6 +2058,12 @@ type Handler interface {
 	//
 	// GET /api/v1/care/tasks
 	ListCareTasks(ctx context.Context, params ListCareTasksParams) (ListCareTasksRes, error)
+	// ListCareWaits implements listCareWaits operation.
+	//
+	// Khách chờ hàng về: đã về đứng đầu, rồi ai hỏi trước đứng trước.
+	//
+	// GET /api/v1/care/waits
+	ListCareWaits(ctx context.Context, params ListCareWaitsParams) (ListCareWaitsRes, error)
 	// ListCarrierAccounts implements listCarrierAccounts operation.
 	//
 	// Tài khoản hãng vận chuyển của shop; không bao giờ có khóa API, webhookUrl chỉ trả
@@ -2700,6 +2754,18 @@ type Handler interface {
 	//
 	// POST /api/v1/content/banners/preview
 	PreviewBanners(ctx context.Context, req *PreviewBannersRequest, params PreviewBannersParams) (PreviewBannersRes, error)
+	// PreviewCareGift implements previewCareGift operation.
+	//
+	// Số khách được tặng mã và số khách bị bỏ qua theo lý do.
+	//
+	// GET /api/v1/care/groups/{id}/gift
+	PreviewCareGift(ctx context.Context, params PreviewCareGiftParams) (PreviewCareGiftRes, error)
+	// PreviewCareGroup implements previewCareGroup operation.
+	//
+	// Đếm khách đủ điều kiện, trước khi lưu nhóm.
+	//
+	// GET /api/v1/care/group-preview
+	PreviewCareGroup(ctx context.Context, params PreviewCareGroupParams) (PreviewCareGroupRes, error)
 	// PreviewCareRule implements previewCareRule operation.
 	//
 	// Ước số việc mỗi tuần theo 30 ngày qua.
@@ -3553,6 +3619,12 @@ type Handler interface {
 	//
 	// PUT /api/v1/channels/{id}/automation-rules/{kind}
 	UpdateAutomationRule(ctx context.Context, req *UpdateAutomationRuleRequest, params UpdateAutomationRuleParams) (UpdateAutomationRuleRes, error)
+	// UpdateCareGroup implements updateCareGroup operation.
+	//
+	// Sửa tên, điều kiện, mức giảm, bật tắt một nhóm; version phải khớp.
+	//
+	// PUT /api/v1/care/groups/{id}
+	UpdateCareGroup(ctx context.Context, req *UpdateCareGroupRequest, params UpdateCareGroupParams) (UpdateCareGroupRes, error)
 	// UpdateCareReason implements updateCareReason operation.
 	//
 	// Sửa một phản hồi.

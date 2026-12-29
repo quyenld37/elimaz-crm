@@ -369,7 +369,7 @@ func phoneUnseeded() map[string]string {
 		"lệnh ghi, trả khách như getCustomer":                 {"createCustomer", "updateCustomer", "addCustomerAddress", "deleteCustomerAddress", "updateCustomerAddress", "addCustomerIdentity", "removeCustomerIdentity", "restoreCustomer", "removeCustomerTag", "addCustomerTag"},
 		"lệnh ghi, trả phiếu hoàn như getReturn":              {"createReturn", "cancelReturn", "closeReturn", "receiveReturn"},
 		"lệnh ghi, trả mã giảm giá như getCoupon":             {"createCoupon", "updateCoupon"},
-		"lệnh ghi, trả việc, lần chăm sóc như listCareTasks":  {"createCareTask", "recordCareResult", "editCareResult", "setCareFlags"},
+		"lệnh ghi, trả việc, lần chăm sóc như listCareTasks":  {"createCareTask", "recordCareResult", "editCareResult", "setCareFlags", "createCareWait"},
 		"lệnh ghi, trả góp ý như listFeedback":                {"updateFeedback"},
 		"lệnh ghi, trả cặp đơn trùng như listOrderDuplicates": {"resolveOrderDuplicate"},
 	} {
