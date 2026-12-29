@@ -69,6 +69,11 @@ Thử tiếp 11:06, bản `a3a93adcd`, tệp mới: chữ và ảnh tới khách
 không nhận: Pancake có lẽ bỏ dở khi bị ngắt (chưa chứng minh). Từ nay tin có tệp được chờ 28 giây (`mediaSendTimeout`,
 `TestSend_MediaWaitsLonger`), sát hạn 30 giây của một lệnh gửi. Log "tải tệp lên kênh" có thêm `code` là mã Pancake trả.
 
+Thử lại 11:47, bản `2c845d08a` (chờ 28 giây): video 24 hình/giây 3,8 MB tải lên 1,8 giây, gửi thì hết 28 giây Pancake chưa trả
+lời, khách không nhận (xem bên Pancake sau hơn một phút). Nâng thời gian chờ không giải quyết được. Tệp 30 hình/giây 189 KB bị
+từ chối lúc sáng nay lại được nhận khi tải lên: nhận định "30 hình/giây bị từ chối" ở trên không chắc đúng, Pancake trả lời
+không ổn định với cùng một tệp. Dừng thử, nút gửi video giữ khóa, chờ hỏi Pancake.
+
 Tin video Pancake trả về để ảnh bìa ở `url`, tệp xem được ở `video_data.url` (`TestVideoAttachment_PlayableURL`).
 
 ## Hệ quả
