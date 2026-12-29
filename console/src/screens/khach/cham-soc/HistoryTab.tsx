@@ -1,7 +1,5 @@
 // Lịch sử chăm sóc (việc 4): cả shop, hoặc một khách khi có `customerId` (tab trong hồ sơ khách). Lọc và cột như Nhanh.
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
 import { History } from "lucide-react";
 import { useNow } from "../../../app/useNow";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -24,18 +22,17 @@ import {
   formatDateTime,
   rangeQuery,
   useColumns,
-  useCursors,
   useDebounced,
   usePerms,
   vnMidnight,
   type ColumnSpec,
 } from "../../../shared/khung";
-import { careKey, listCareHistory } from "./careApi";
-import { ContactBadge, Phone, Reason } from "./careParts";
+import { listCareHistory } from "./careApi";
+import { ContactBadge, CustomerCell, Reason } from "./careParts";
 import { CONTACTS, CONTACT_TEXT, KIND_TEXT, METHODS, METHOD_TEXT } from "./careRules";
 import type { CareResult } from "../../../api";
 import { ResultPopup } from "./ResultPopup";
-import { useCareReasons } from "./useCare";
+import { useCareReasons, useCareList } from "./useCare";
 
 type ColumnId = "customer" | "at" | "contact" | "method" | "detail" | "note" | "by";
 const COLUMNS: readonly ColumnSpec<ColumnId>[] = [
@@ -74,7 +71,7 @@ function Cell({
         </Button>
       );
     case "customer":
-      return <Customer r={r} link={seeCustomer} />;
+      return <CustomerCell c={r.customer} link={seeCustomer} />;
     case "contact":
       return <ContactBadge contact={r.contact} method={r.method} />;
     case "method":
@@ -91,21 +88,6 @@ function Cell({
     case "by":
       return r.byName;
   }
-}
-
-function Customer({ r, link }: { r: CareResult; link: boolean }) {
-  return (
-    <div className="min-w-0">
-      {link ? (
-        <Link to={`/khach?khach=${r.customer.id}&the=cham-soc`} className="line-clamp-2 font-semibold hover:underline">
-          {r.customer.name}
-        </Link>
-      ) : (
-        <span className="line-clamp-2 font-semibold">{r.customer.name}</span>
-      )}
-      <Phone c={r.customer} />
-    </div>
-  );
 }
 
 const NONE = { range: "all", contact: "", method: "", reason: "", code: "", phone: "" };
@@ -136,13 +118,7 @@ export function HistoryTab({ customerId }: { customerId?: string }) {
     ...rangeQuery(RANGES.find((r) => r === f.range) ?? "all", today),
     limit: Number(size),
   };
-  const pages = useCursors(filter);
-  const query = { ...filter, ...pages.page };
-  const list = useQuery({
-    queryKey: careKey("history", query),
-    placeholderData: keepPreviousData,
-    queryFn: () => listCareHistory(query),
-  });
+  const { pages, list } = useCareList("history", filter, listCareHistory);
   const columns = useColumns(one ? "crm.khach.cham-soc.cot" : "crm.cham-soc.lich-su.cot", one ? ONE_COLUMNS : COLUMNS);
   const [shown, setShown] = useState<CareResult | null>(null);
   const rows = list.data?.items ?? [];
@@ -250,7 +226,7 @@ export function HistoryTab({ customerId }: { customerId?: string }) {
           <ul className="divide-y divide-input">
             {rows.map((r) => (
               <OpenItem key={r.id} id={r.id} onOpen={open} className="gap-1.5">
-                {!one && <Customer r={r} link={can("customer.detail")} />}
+                {!one && <CustomerCell c={r.customer} link={can("customer.detail")} />}
                 <div className="flex flex-wrap items-center gap-2">
                   <ContactBadge contact={r.contact} method={r.method} />
                   <Reason r={r} />

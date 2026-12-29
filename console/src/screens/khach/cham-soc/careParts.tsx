@@ -1,4 +1,5 @@
 // Mảnh nhỏ dùng ở nhiều phần của Chăm sóc khách: tên và SĐT, nhãn loại việc, nhãn kết quả.
+import { Link } from "react-router";
 import { StatusBadge, displayPhone, type Hue } from "../../../shared/khung";
 import { isMasked } from "../../../shared/phone";
 import { KIND_TEXT, contactText } from "./careRules";
@@ -42,6 +43,22 @@ export function Phone({ c }: { c: CareCustomer }) {
       )}
       {c.wrongPhone === true && <span className="text-xs text-st-red-fg">SĐT sai</span>}
     </span>
+  );
+}
+
+/** Tên và SĐT một dòng danh sách; `link`: bấm tên mở hồ sơ, tab chăm sóc. */
+export function CustomerCell({ c, link }: { c: CareCustomer; link: boolean }) {
+  return (
+    <div className="min-w-0">
+      {link ? (
+        <Link to={`/khach?khach=${c.id}&the=cham-soc`} className="line-clamp-2 font-semibold hover:underline">
+          {c.name}
+        </Link>
+      ) : (
+        <span className="line-clamp-2 font-semibold">{c.name}</span>
+      )}
+      <Phone c={c} />
+    </div>
   );
 }
 
