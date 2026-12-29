@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -115,8 +114,12 @@ func (h *handler) deleteTag(ctx context.Context, tx pgx.Tx, u identity.AuthUser,
 		return err //nolint:wrapcheck // customer đã bọc
 	}
 	if ok && vip == id {
-		if on, err := conversation.CareVIPRuleOn(ctx, tx); err != nil || on {
-			return errors.Join(err, customer.ErrTagInUse)
+		on, err := conversation.CareVIPRuleOn(ctx, tx)
+		if err != nil {
+			return err //nolint:wrapcheck // conversation đã bọc
+		}
+		if on {
+			return customer.ErrTagInUse
 		}
 	}
 	_, err = h.customerWriter().DeleteTag(ctx, tx, id, careStaff(ctx, u))

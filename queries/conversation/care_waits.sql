@@ -1,5 +1,5 @@
 -- Khách chờ hàng về (docs/plan/cham-soc-khach.md, việc 8). Chạy trong tenancy.WithTenant. Trạng thái suy ra: bought_at có →
--- đã mua; chưa có việc → đang chờ; việc còn mở → đã về; việc đã xong → đã báo. Thứ tự khóa: care_waits → care_tasks.
+-- đã mua; chưa có việc, hay việc đóng mà chưa làm → đang chờ; việc còn mở → đã về; việc đã xong → đã báo. Thứ tự khóa: care_waits → care_tasks.
 
 -- name: InsertCareWait :one
 INSERT INTO conversation.care_waits (tenant_id, customer_id, variant_id, item, sku, item_search, created_by, created_at)
@@ -14,7 +14,7 @@ SELECT EXISTS (SELECT 1
                WHERE w.customer_id = ANY (@members::uuid[])
                  AND w.variant_id = @variant_id
                  AND w.bought_at IS NULL
-                 AND (w.task_id IS NULL OR t.status = 'open'))::boolean AS waiting;
+                 AND (w.task_id IS NULL OR t.status <> 'done'))::boolean AS waiting;
 
 -- name: LockCareWait :one
 SELECT w.id, w.task_id, (w.bought_at IS NOT NULL)::boolean AS bought, m.root_id
@@ -38,7 +38,7 @@ WHERE id = @id AND status = 'open';
 WITH x AS (
     SELECT w.id, m.root_id, w.variant_id, w.item, w.sku, w.created_at,
            (CASE WHEN w.bought_at IS NOT NULL THEN 3
-                 WHEN w.task_id IS NULL THEN 1
+                 WHEN w.task_id IS NULL OR t.status = 'closed' THEN 1
                  WHEN t.status = 'open' THEN 0
                  ELSE 2 END)::int AS rank
     FROM conversation.care_waits AS w
@@ -58,6 +58,23 @@ WHERE (sqlc.narg(rank)::int IS NULL OR x.rank = sqlc.narg(rank)::int)
   AND (x.rank, x.created_at, x.id) > (@after_rank::int, @after_at::timestamptz, @after_id::uuid)
 ORDER BY x.rank, x.created_at, x.id
 LIMIT @lim::int;
+
+-- name: ReleaseCareWaits :execrows
+-- Việc báo bị đóng khi chưa làm (khách bật Không liên hệ) mà nay liên hệ được lại: trả về hàng chờ, giữ thứ tự hỏi.
+WITH locked AS (
+    SELECT w.id
+    FROM conversation.care_waits AS w
+    JOIN conversation.care_tasks AS t ON t.id = w.task_id
+    JOIN customer.customers_v AS m ON m.id = w.customer_id
+    JOIN customer.customers_v AS r ON r.id = m.root_id
+    WHERE w.bought_at IS NULL AND t.status = 'closed' AND NOT r.do_not_contact AND r.deleted_at IS NULL
+    ORDER BY w.id
+    FOR UPDATE OF w SKIP LOCKED
+)
+UPDATE conversation.care_waits AS w
+SET task_id = NULL
+FROM locked
+WHERE w.id = locked.id;
 
 -- name: PendingCareWaitVariants :many
 -- Biến thể cần xem tồn: còn khách chờ, hay còn việc báo khách chưa làm.

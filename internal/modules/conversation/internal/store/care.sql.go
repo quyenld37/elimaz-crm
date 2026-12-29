@@ -594,7 +594,8 @@ func (q *Queries) GenerateOrderCareTasks(ctx context.Context, arg GenerateOrderC
 const generateSalesCareTasks = `-- name: GenerateSalesCareTasks :execrows
 WITH p AS (
     SELECT $1::text AS kind, $2::int AS days, $3::timestamptz AS since, $4::timestamptz AS due_at,
-           $5::timestamptz AS now, $6::uuid AS vip_tag
+           $5::timestamptz AS now, $6::uuid AS vip_tag,
+           $7::timestamptz AS vip_since
 )
 INSERT INTO conversation.care_tasks (tenant_id, customer_id, kind, due_at, all_day, created_at)
 SELECT r.tenant_id, r.id, p.kind, p.due_at, true, p.now
@@ -608,11 +609,12 @@ WHERE r.id = r.root_id
   AND r.last_purchase_at <= p.now - p.days * interval '1 day'
   AND r.delivered_count >= 1
   AND (p.kind = 'vip' OR (r.delivered_count = 1) = (p.kind = 'second'))
-  AND (p.kind <> 'vip'
-       OR EXISTS (SELECT 1
-                  FROM customer.customer_tag_links_v AS l
-                  JOIN customer.customers_v AS lm ON lm.id = l.customer_id
-                  WHERE lm.root_id = r.id AND l.tag_id = p.vip_tag))
+  AND (p.kind = 'second'
+       OR (p.kind = 'vip') = (coalesce(r.last_purchase_at >= p.vip_since, false)
+                              AND EXISTS (SELECT 1
+                                          FROM customer.customer_tag_links_v AS l
+                                          JOIN customer.customers_v AS lm ON lm.id = l.customer_id
+                                          WHERE lm.root_id = r.id AND l.tag_id = p.vip_tag)))
   AND r.last_purchase_at <= p.now
       - 2 * (r.last_purchase_at - r.first_purchase_at) / greatest(r.delivered_count - 1, 1)
   AND NOT EXISTS (SELECT 1
@@ -639,17 +641,18 @@ ON CONFLICT DO NOTHING
 `
 
 type GenerateSalesCareTasksParams struct {
-	Kind   string
-	Days   int32
-	Since  time.Time
-	DueAt  time.Time
-	Now    time.Time
-	VipTag pgtype.UUID
+	Kind     string
+	Days     int32
+	Since    time.Time
+	DueAt    time.Time
+	Now      time.Time
+	VipTag   pgtype.UUID
+	VipSince pgtype.Timestamptz
 }
 
 // Sinh việc mời mua. second: khách mới nhận một đơn, đã qua days ngày, lần phản hồi gần nhất không phải chưa hài lòng,
 // chưa từng có việc này. winback: khách từ hai đơn, quá hai lần nhịp mua và quá days ngày. vip: như winback, cho khách
-// mang nhãn vip_tag, kể cả mới một đơn. winback, vip: chưa có việc mời mua nào từ lần mua cuối. Mọi loại: lần mua cuối sau
+// mang nhãn vip_tag, kể cả mới một đơn; vip_since có (kịch bản VIP đang bật) thì winback chừa các khách đó. winback, vip: chưa có việc mời mua nào từ lần mua cuối. Mọi loại: lần mua cuối sau
 // lúc bật (since), không có đơn mới, không có việc không hài lòng đang mở.
 func (q *Queries) GenerateSalesCareTasks(ctx context.Context, arg GenerateSalesCareTasksParams) (int64, error) {
 	result, err := q.db.Exec(ctx, generateSalesCareTasks,
@@ -659,6 +662,7 @@ func (q *Queries) GenerateSalesCareTasks(ctx context.Context, arg GenerateSalesC
 		arg.DueAt,
 		arg.Now,
 		arg.VipTag,
+		arg.VipSince,
 	)
 	if err != nil {
 		return 0, err

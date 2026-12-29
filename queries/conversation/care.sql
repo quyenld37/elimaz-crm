@@ -300,11 +300,12 @@ ON CONFLICT DO NOTHING;
 -- name: GenerateSalesCareTasks :execrows
 -- Sinh việc mời mua. second: khách mới nhận một đơn, đã qua days ngày, lần phản hồi gần nhất không phải chưa hài lòng,
 -- chưa từng có việc này. winback: khách từ hai đơn, quá hai lần nhịp mua và quá days ngày. vip: như winback, cho khách
--- mang nhãn vip_tag, kể cả mới một đơn. winback, vip: chưa có việc mời mua nào từ lần mua cuối. Mọi loại: lần mua cuối sau
+-- mang nhãn vip_tag, kể cả mới một đơn; vip_since có (kịch bản VIP đang bật) thì winback chừa các khách đó. winback, vip: chưa có việc mời mua nào từ lần mua cuối. Mọi loại: lần mua cuối sau
 -- lúc bật (since), không có đơn mới, không có việc không hài lòng đang mở.
 WITH p AS (
     SELECT @kind::text AS kind, @days::int AS days, @since::timestamptz AS since, @due_at::timestamptz AS due_at,
-           @now::timestamptz AS now, sqlc.narg(vip_tag)::uuid AS vip_tag
+           @now::timestamptz AS now, sqlc.narg(vip_tag)::uuid AS vip_tag,
+           sqlc.narg(vip_since)::timestamptz AS vip_since
 )
 INSERT INTO conversation.care_tasks (tenant_id, customer_id, kind, due_at, all_day, created_at)
 SELECT r.tenant_id, r.id, p.kind, p.due_at, true, p.now
@@ -318,11 +319,12 @@ WHERE r.id = r.root_id
   AND r.last_purchase_at <= p.now - p.days * interval '1 day'
   AND r.delivered_count >= 1
   AND (p.kind = 'vip' OR (r.delivered_count = 1) = (p.kind = 'second'))
-  AND (p.kind <> 'vip'
-       OR EXISTS (SELECT 1
-                  FROM customer.customer_tag_links_v AS l
-                  JOIN customer.customers_v AS lm ON lm.id = l.customer_id
-                  WHERE lm.root_id = r.id AND l.tag_id = p.vip_tag))
+  AND (p.kind = 'second'
+       OR (p.kind = 'vip') = (coalesce(r.last_purchase_at >= p.vip_since, false)
+                              AND EXISTS (SELECT 1
+                                          FROM customer.customer_tag_links_v AS l
+                                          JOIN customer.customers_v AS lm ON lm.id = l.customer_id
+                                          WHERE lm.root_id = r.id AND l.tag_id = p.vip_tag)))
   AND r.last_purchase_at <= p.now
       - 2 * (r.last_purchase_at - r.first_purchase_at) / greatest(r.delivered_count - 1, 1)
   AND NOT EXISTS (SELECT 1

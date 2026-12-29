@@ -46,7 +46,7 @@ SELECT EXISTS (SELECT 1
                WHERE w.customer_id = ANY ($1::uuid[])
                  AND w.variant_id = $2
                  AND w.bought_at IS NULL
-                 AND (w.task_id IS NULL OR t.status = 'open'))::boolean AS waiting
+                 AND (w.task_id IS NULL OR t.status <> 'done'))::boolean AS waiting
 `
 
 type HasOpenCareWaitParams struct {
@@ -80,7 +80,7 @@ type InsertCareWaitParams struct {
 }
 
 // Khách chờ hàng về (docs/plan/cham-soc-khach.md, việc 8). Chạy trong tenancy.WithTenant. Trạng thái suy ra: bought_at có →
-// đã mua; chưa có việc → đang chờ; việc còn mở → đã về; việc đã xong → đã báo. Thứ tự khóa: care_waits → care_tasks.
+// đã mua; chưa có việc, hay việc đóng mà chưa làm → đang chờ; việc còn mở → đã về; việc đã xong → đã báo. Thứ tự khóa: care_waits → care_tasks.
 func (q *Queries) InsertCareWait(ctx context.Context, arg InsertCareWaitParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertCareWait,
 		arg.CustomerID,
@@ -100,7 +100,7 @@ const listCareWaits = `-- name: ListCareWaits :many
 WITH x AS (
     SELECT w.id, m.root_id, w.variant_id, w.item, w.sku, w.created_at,
            (CASE WHEN w.bought_at IS NOT NULL THEN 3
-                 WHEN w.task_id IS NULL THEN 1
+                 WHEN w.task_id IS NULL OR t.status = 'closed' THEN 1
                  WHEN t.status = 'open' THEN 0
                  ELSE 2 END)::int AS rank
     FROM conversation.care_waits AS w
@@ -327,6 +327,32 @@ func (q *Queries) PendingCareWaitVariants(ctx context.Context) ([]uuid.UUID, err
 		return nil, err
 	}
 	return items, nil
+}
+
+const releaseCareWaits = `-- name: ReleaseCareWaits :execrows
+WITH locked AS (
+    SELECT w.id
+    FROM conversation.care_waits AS w
+    JOIN conversation.care_tasks AS t ON t.id = w.task_id
+    JOIN customer.customers_v AS m ON m.id = w.customer_id
+    JOIN customer.customers_v AS r ON r.id = m.root_id
+    WHERE w.bought_at IS NULL AND t.status = 'closed' AND NOT r.do_not_contact AND r.deleted_at IS NULL
+    ORDER BY w.id
+    FOR UPDATE OF w SKIP LOCKED
+)
+UPDATE conversation.care_waits AS w
+SET task_id = NULL
+FROM locked
+WHERE w.id = locked.id
+`
+
+// Việc báo bị đóng khi chưa làm (khách bật Không liên hệ) mà nay liên hệ được lại: trả về hàng chờ, giữ thứ tự hỏi.
+func (q *Queries) ReleaseCareWaits(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, releaseCareWaits)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const syncCareWaitTasks = `-- name: SyncCareWaitTasks :execrows

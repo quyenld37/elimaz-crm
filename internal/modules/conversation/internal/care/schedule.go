@@ -75,13 +75,17 @@ func runRules(ctx context.Context, tx pgx.Tx, c config, out *Changes, now time.T
 	if err != nil {
 		return err
 	}
-	// VIP trước Kéo khách quay lại: khách VIP chỉ nhận một việc, của kịch bản VIP.
+	// Kịch bản VIP đang chạy thì khách VIP không nhận việc Kéo khách quay lại.
+	var vipSince pgtype.Timestamptz
+	if v := c.Rules[KindVIP]; v.Enabled && vip.Valid {
+		vipSince = pgtype.Timestamptz{Time: v.Since, Valid: true}
+	}
 	for _, kind := range []string{KindAsk, KindReturned, KindSecond, KindVIP, KindWinback} {
 		r := c.Rules[kind]
-		if !r.Enabled || (kind == KindVIP && !vip.Valid) {
+		if !r.Enabled || (kind == KindVIP && !vipSince.Valid) {
 			continue
 		}
-		n, err := generate(ctx, q, kind, r, vip, now)
+		n, err := generate(ctx, q, kind, r, vip, vipSince, now)
 		if err != nil {
 			return fmt.Errorf("sinh việc %s: %w", kind, err)
 		}
@@ -116,11 +120,13 @@ func start(c config, now time.Time) bool {
 	return changed
 }
 
-func generate(ctx context.Context, q *store.Queries, kind string, r ruleConfig, vip pgtype.UUID, now time.Time) (int64, error) {
+func generate(ctx context.Context, q *store.Queries, kind string, r ruleConfig, vip pgtype.UUID,
+	vipSince pgtype.Timestamptz, now time.Time,
+) (int64, error) {
 	days := int32(r.Days) //nolint:gosec // UpdateRule giữ trong 1–365
 	if isSales(kind) {
 		return q.GenerateSalesCareTasks(ctx, store.GenerateSalesCareTasksParams{ //nolint:wrapcheck // Run bọc
-			Kind: kind, Days: days, Since: r.Since, DueAt: dayEnd(now, 0), Now: now, VipTag: vip,
+			Kind: kind, Days: days, Since: r.Since, DueAt: dayEnd(now, 0), Now: now, VipTag: vip, VipSince: vipSince,
 		})
 	}
 	since := r.Since

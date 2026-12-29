@@ -117,6 +117,24 @@ func TestCareWaits_Restock(t *testing.T) {
 		t.Fatalf("việc báo hàng về: %+v", tasks)
 	}
 
+	// Khách bật Không liên hệ trước khi được báo: việc đóng, không ghi đã báo; tắt cờ thì được báo lại.
+	flag := func(on bool) {
+		e.staff.ExecSQL(t, e.tenant, `UPDATE customer.customers SET do_not_contact = $2
+			WHERE id = (SELECT customer_id FROM conversation.care_waits WHERE id = $1)`, all[0].ID, on)
+	}
+	e.stock[dress] = 1
+	flag(true)
+	e.run()
+	if s := e.statuses(); s[conversation.CareWaitTold] != 0 || s[conversation.CareWaitWaiting] != 8 {
+		t.Errorf("việc đóng khi chưa báo: %v", s)
+	}
+	flag(false)
+	e.stock[dress] = 3
+	e.run()
+	if s := e.statuses(); s[conversation.CareWaitArrived] != 3 {
+		t.Errorf("liên hệ được lại thì báo: %v", s)
+	}
+
 	e.stock[dress] = 0
 	e.run()
 	if n := e.count(`SELECT count(*) FROM conversation.care_tasks WHERE note LIKE '%(Vừa hết hàng)'`); n != 3 {
@@ -175,7 +193,7 @@ func TestCareWaits_CreateCancelList(t *testing.T) {
 	if len(first) != 2 || len(rest) != 1 || next == "" || end != "" || rest[0].VariantID != shirt {
 		t.Errorf("phân trang: %d + %d, %q %q", len(first), len(rest), next, end)
 	}
-	for q, want := range map[string]int{"khach 01": 2, "dam lua": 3, "lụa DEN": 3, "%": 0} {
+	for q, want := range map[string]int{"khach 01": 2, "dam lua": 3, "lụa DEN": 3, "%%": 0} {
 		if list, _ := e.waits(conversation.CareWaitFilter{Q: q}); len(list) != want {
 			t.Errorf("tìm %q ra %d, muốn %d", q, len(list), want)
 		}
@@ -214,14 +232,14 @@ func TestCareRun_VIP(t *testing.T) {
 	e := newCareEnv(t)
 	e.staff.ExecSQL(t, e.tenant, `SELECT customer.seed_care_groups()`)
 	e.run()
-	enable := func(key string) {
+	enable := func(key string, days int) {
 		e.mustTx(func(tx pgx.Tx) error {
-			_, err := conversation.UpdateCareRule(t.Context(), tx, nil, e.sale, key, conversation.CareRuleInput{Enabled: true, Days: 45}, e.now)
+			_, err := conversation.UpdateCareRule(t.Context(), tx, nil, e.sale, key, conversation.CareRuleInput{Enabled: true, Days: days}, e.now)
 			return err //nolint:wrapcheck // test
 		})
 	}
-	enable("vip")
-	enable("winback")
+	enable("vip", 60)
+	enable("winback", 45)
 	groupOff := func() bool {
 		var off bool
 		e.mustTx(func(tx pgx.Tx) error {
@@ -245,6 +263,10 @@ func TestCareRun_VIP(t *testing.T) {
 		t.Error("nhóm VIP bật mà kịch bản còn báo tắt")
 	}
 	e.now = e.now.AddDate(0, 0, 46)
+	if n := e.run(); n.Added != 0 {
+		t.Errorf("khách VIP nhận %d việc của Kéo khách quay lại", n.Added)
+	}
+	e.now = e.now.AddDate(0, 0, 15)
 	if n := e.run(); n.Added != 1 {
 		t.Errorf("sinh %d việc, muốn 1", n.Added)
 	}

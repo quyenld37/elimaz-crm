@@ -228,6 +228,9 @@ func notifyWaits(ctx context.Context, tx pgx.Tx, stock Stock, now time.Time) (in
 	if _, err := q.MarkBoughtCareWaits(ctx, now); err != nil {
 		return 0, out, fmt.Errorf("ghi khách chờ đã mua: %w", err)
 	}
+	if _, err := q.ReleaseCareWaits(ctx); err != nil {
+		return 0, out, fmt.Errorf("trả khách về hàng chờ: %w", err)
+	}
 	ids, err := q.PendingCareWaitVariants(ctx)
 	if err != nil {
 		return 0, out, fmt.Errorf("đọc món có khách chờ: %w", err)

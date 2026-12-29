@@ -237,7 +237,7 @@ export const RULE_TEXT: Readonly<Record<CareRuleKey, RuleText>> = {
     name: KIND_TEXT.vip,
     when: "Khách trong nhóm VIP lâu chưa mua",
     days: { label: "Số ngày chưa mua", say: (n) => `Khách trong nhóm VIP, ${n} ngày chưa mua` },
-    closes: "Khách mua hoặc nhắn",
+    closes: "Khách mua",
   },
 };
 
