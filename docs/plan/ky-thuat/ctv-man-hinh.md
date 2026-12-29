@@ -100,4 +100,4 @@ Còn lại dùng client sinh. Dữ liệu giả: tạo `console/qa/fakeCtv.ts`, 
 - [ ] Ở bản dev: tạo quy tắc mặc định 10% dạng nháp, một đơn kênh web qua API web, chạy tới kỳ thử. So với số cộng tay, sai một đồng là dừng.
 - [ ] **Chủ shop tự làm, phiên code không bấm hộ:** duyệt quy tắc 10%, phát hành điều khoản, xác nhận thuế sau khi hỏi kế toán, bật chương trình, kỳ chi thật. Kiểm, commit, báo điều phối đánh ✅.
 
-Việc 7 (Báo cáo CTV) 🔒 khóa, mục menu vẫn hiện có ổ khóa.
+Việc 7 (Báo cáo CTV): mở khóa 29/12, màn ở `screens/ctv/AffiliateReport.tsx`; Xuất dữ liệu còn khóa.

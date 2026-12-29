@@ -1,123 +1,30 @@
 // Khung chung của mọi báo cáo: tên, bộ lọc ngày và kho, nút Cột, Xuất dữ liệu và In báo cáo (khóa), và ba trạng thái
 // tải / lỗi / rỗng cộng "đang tính nền". Màn báo cáo chỉ khai cột (ReportTable) và nguồn số (usePendingReport).
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router";
-import { CalendarDays, ChevronDown, ChevronLeft, CircleAlert, Clock } from "lucide-react";
+import { CalendarDays, ChevronLeft, CircleAlert, Clock } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   ColumnMenu,
-  DateField,
   EmptyBlock,
   LoadingLines,
   LockedItems,
   PageHeader,
+  PeriodPicker,
   usePerms,
   type Columns,
   type LaterColumn,
 } from "../../shared/khung";
-import { periodText } from "./format";
 import { useReportWarehouses } from "./inventoryData";
-import { periodError, presetPeriod, type PeriodPreset } from "./period";
 import { carriedSearch, useReportFilter } from "./useReportFilter";
 import type { ReportState } from "./useReport";
 
-const QUICK: readonly { preset: PeriodPreset; label: string }[] = [
-  { preset: "today", label: "Hôm nay" },
-  { preset: "yesterday", label: "Hôm qua" },
-  { preset: "7d", label: "7 ngày" },
-  { preset: "14d", label: "14 ngày" },
-  { preset: "30d", label: "30 ngày" },
-  { preset: "month", label: "Tháng này" },
-];
-
-const DAY_TEXT = { from: "Từ ngày", to: "Đến ngày" } as const;
-
 function DateFilter() {
   const f = useReportFilter();
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState({ from: f.period.from, to: f.period.to });
-  const problem = periodError(draft, f.today);
-  const name = QUICK.find((q) => q.preset === f.period.preset)?.label;
-  const range = periodText(f.period.from, f.period.to);
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(v) => {
-        setOpen(v);
-        if (v) setDraft({ from: f.period.from, to: f.period.to });
-      }}
-    >
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="lg" className="max-w-full tabular-nums" aria-label="Khoảng ngày">
-          <CalendarDays /> <span className="truncate">{name === undefined ? range : `${name}: ${range}`}</span>
-          <ChevronDown />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-80 flex-col gap-3 p-3">
-        <div className="grid grid-cols-3 gap-2">
-          {QUICK.map((q) => (
-            <Button
-              key={q.preset}
-              variant={f.period.preset === q.preset ? "default" : "outline"}
-              onClick={() => {
-                f.setPeriod(presetPeriod(q.preset, f.today));
-                setOpen(false);
-              }}
-            >
-              {q.label}
-            </Button>
-          ))}
-        </div>
-        <form
-          className="flex flex-col gap-2 border-t pt-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (problem !== null) return;
-            f.setPeriod({ preset: "custom", ...draft });
-            setOpen(false);
-          }}
-        >
-          <div className="grid grid-cols-2 gap-2">
-            {(["from", "to"] as const).map((k) => (
-              <div key={k} className="flex flex-col gap-1">
-                <Label htmlFor={`ky-${k}`}>{DAY_TEXT[k]}</Label>
-                <DateField
-                  id={`ky-${k}`}
-                  label={DAY_TEXT[k]}
-                  max={f.today}
-                  value={draft[k]}
-                  onChange={(v) => {
-                    setDraft({ ...draft, [k]: v });
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-          {problem !== null && <p className="text-xs text-destructive">{problem}</p>}
-          <div className="flex justify-between gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                f.clearPeriod();
-                setOpen(false);
-              }}
-            >
-              Bỏ chọn
-            </Button>
-            <Button type="submit" variant="outline" disabled={problem !== null}>
-              Xem khoảng này
-            </Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
-  );
+  return <PeriodPicker period={f.period} today={f.today} onPick={f.setPeriod} onClear={f.clearPeriod} />;
 }
 
 const ALL = "all";
