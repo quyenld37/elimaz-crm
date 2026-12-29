@@ -146,4 +146,4 @@ export interface MoveLine { id: string; at: string; warehouseId: string; warehou
 
 - [x] **Bước 1:** mô tả ngắn, bốn loại khối, kéo đổi thứ tự, ảnh trong bài tải bằng đường tải ảnh đang dùng. Các ô khóa hiện đúng chỗ.
 - [x] **Bước 2:** Hiện, Ẩn khỏi website; thiếu gì thì liệt kê bằng tiếng Việt, bấm vào nhảy tới đúng ô. Thêm mới mà chọn Đang bán: lưu ở Mới, tải ảnh, rồi mới đổi trạng thái; đổi không được thì nói rõ sản phẩm đã lưu ở Mới.
-- [ ] **Bước 3:** nối SP-6, kiểm chung, 1512 và 375, chủ shop chốt: xong 28/12. Mở website xem đúng bài vừa lưu: 29/12 mới đúng mô tả ngắn, trang sản phẩm chưa vẽ bài viết (việc của mã web).
+- [x] **Bước 3:** nối SP-6, kiểm chung, 1512 và 375, chủ shop chốt: xong 28/12. Mở website xem đúng bài vừa lưu: đạt 29/12 (web bản `38918f2`).
