@@ -7,8 +7,10 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const openShipmentAnomaly = `-- name: OpenShipmentAnomaly :execrows
@@ -29,6 +31,41 @@ type OpenShipmentAnomalyParams struct {
 // thái, số tiền.
 func (q *Queries) OpenShipmentAnomaly(ctx context.Context, arg OpenShipmentAnomalyParams) (int64, error) {
 	result, err := q.db.Exec(ctx, openShipmentAnomaly, arg.ShipmentID, arg.Kind, arg.Detail)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const resolveUnmappedAnomaly = `-- name: ResolveUnmappedAnomaly :execrows
+WITH closed AS (
+    UPDATE fulfillment.shipment_anomalies a
+    SET status = 'resolved', resolution = $2, resolved_at = now(), updated_at = now()
+    WHERE a.shipment_id = $1 AND a.kind = 'unmapped_status' AND a.status = 'open'
+      AND NOT EXISTS (SELECT 1 FROM fulfillment.shipment_events e
+                      WHERE e.shipment_id = $1 AND e.canonical = 'unknown'
+                        AND e.occurred_at > $3::timestamptz)
+    RETURNING a.id
+)
+UPDATE fulfillment.shipments s
+SET needs_review = EXISTS (
+        SELECT 1 FROM fulfillment.shipment_anomalies x
+        WHERE x.shipment_id = s.id AND x.status = 'open' AND x.id NOT IN (SELECT id FROM closed)
+    ),
+    updated_at = now()
+WHERE s.id = $1 AND EXISTS (SELECT 1 FROM closed)
+`
+
+type ResolveUnmappedAnomalyParams struct {
+	ShipmentID uuid.UUID
+	Resolution pgtype.Text
+	EventAt    time.Time
+}
+
+// Đóng việc unmapped_status còn mở của vận đơn khi hãng đã báo mã CRM hiểu xảy ra lúc event_at, rồi tính lại needs_review
+// theo việc còn mở. Có mã lạ xảy ra sau event_at (tin cũ tới muộn), hay không có việc mở → 0 dòng.
+func (q *Queries) ResolveUnmappedAnomaly(ctx context.Context, arg ResolveUnmappedAnomalyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, resolveUnmappedAnomaly, arg.ShipmentID, arg.Resolution, arg.EventAt)
 	if err != nil {
 		return 0, err
 	}

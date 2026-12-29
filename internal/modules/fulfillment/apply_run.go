@@ -28,6 +28,8 @@ const (
 	actorSystem  = "system"
 	maxEventKey  = 200 // CHECK của shipment_events.event_key
 	maxRawStatus = 64  // CHECK của shipment_events.raw_status
+	// resolutionKnownStatus: việc unmapped_status tự đóng khi hãng báo tiếp mã đã biết.
+	resolutionKnownStatus = "carrier_known_status"
 )
 
 // applyRun là trạng thái của một lần ApplyTracking: vận đơn đã khóa (cập nhật theo từng bước), đơn có đang gắn vận
@@ -177,6 +179,15 @@ func (r *applyRun) event(ctx context.Context, e CarrierEvent) error {
 		}); err != nil {
 			return err
 		}
+	}
+	if d.Apply || d.AdvanceLast { // hãng đã báo mã CRM hiểu: việc "trạng thái chưa biết" trước đó không còn cần xem
+		n, err := r.q.ResolveUnmappedAnomaly(ctx, store.ResolveUnmappedAnomalyParams{
+			ShipmentID: r.sh.ID, EventAt: e.OccurredAt, Resolution: pgtype.Text{String: resolutionKnownStatus, Valid: true},
+		})
+		if err != nil {
+			return fmt.Errorf("đóng việc trạng thái chưa biết: %w", err)
+		}
+		r.changed = r.changed || n > 0
 	}
 	if !d.Apply {
 		r.rep.Ignored++
