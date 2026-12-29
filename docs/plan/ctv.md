@@ -48,7 +48,7 @@ Phần A, dữ liệu giả:
 - [x] 4. Sổ hoa hồng và mục Cần xem
 - [x] 5. Kỳ chi
 - [x] 6. Cài đặt CTV: chương trình, quy tắc, thuế, điều khoản, đối soát sổ
-- [ ] 7. Báo cáo CTV (chủ shop mở khóa 29/12; màn đã dựng và nối API, chờ chốt giao diện; Xuất dữ liệu còn khóa)
+- [ ] 7. Báo cáo CTV (chủ shop mở khóa 29/12; màn đã nối API, chủ shop chốt giao diện 29/12; chờ lên trang thật; Xuất dữ liệu còn khóa)
 - [x] 8. Tự kiểm trọn luồng ở 1512 và 375 (xong 27/12) → chủ shop chốt giao diện 28/12
 
 Phần B:
