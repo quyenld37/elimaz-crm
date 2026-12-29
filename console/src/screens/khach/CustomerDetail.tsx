@@ -32,7 +32,6 @@ import {
   useTabInView,
 } from "../../shared/khung";
 import { isMasked } from "../../shared/phone";
-import { CARE_OPEN } from "../../app/menu";
 import { CareFlags, CustomerCare } from "./cham-soc/CustomerCare";
 import { customerQuery } from "./customerQuery";
 import { DeleteCustomer } from "./DeleteCustomer";
@@ -131,7 +130,7 @@ function View({
   const deleted = c.deletedAt !== undefined;
   // Lịch sử mua cần cả quyền xem đơn.
   const seeOrders = can("order.read");
-  const seeCare = CARE_OPEN && can("conversation.read");
+  const seeCare = can("customer.care.read");
   const shown = (tab === "mua" && !seeOrders) || (tab === "cham-soc" && !seeCare) ? "tin" : tab;
   const bar = useTabInView(shown);
   const create = can("order.create") && !deleted && (
@@ -209,10 +208,7 @@ function View({
                 Lịch sử chăm sóc
               </TabsTrigger>
             )}
-            <LockedTabs
-              items={[...(CARE_OPEN ? [] : ["Lịch sử chăm sóc"]), "Bảo hành", "Lịch sử sửa"]}
-              className={TAB}
-            />
+            <LockedTabs items={["Bảo hành", "Lịch sử sửa"]} className={TAB} />
           </TabsList>
         </div>
       </Tabs>

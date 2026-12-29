@@ -31,7 +31,8 @@ import { areaText } from "./listRules";
 import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
 import { ORDER_TOPIC, reloadOrder } from "./orderData";
 import { OrderShipment } from "./OrderShipment";
-import { keepParcel, parcelForm, parcelOf, type ParcelDraft } from "./parcelDraft";
+import { editedParcel, keepParcel, parcelForm, parcelOf, withRefuseFee, type ParcelDraft } from "./parcelDraft";
+import { useRefuseFee } from "../../shared/refuseFee";
 import { ParcelFields, ShipFeeField } from "./ParcelFields";
 import { QuoteTable, useQuoteBoard } from "./QuoteList";
 import { sendOutcome, type SendResult } from "./useShipSend";
@@ -55,10 +56,15 @@ export function ShipPanel({ o, can, onPrint }: { o: Order; can: (p: string) => b
 
 function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
   const qc = useQueryClient();
-  const [parcel, setParcel] = useState(() => parcelOf(o));
+  const [rawParcel, setParcel] = useState(() => parcelOf(o));
+  const common = useRefuseFee();
+  // Phí khi từ chối chưa rõ (đơn chưa tự đặt, cài đặt chưa đọc được): chưa hỏi giá, chưa gửi.
+  const feeKnown = rawParcel.feeOnRefuse !== null || common.fee !== undefined;
+  const parcel = withRefuseFee(rawParcel, common.fee ?? 0);
   const [asking, setAsking] = useState(false);
   const [result, setResult] = useState<SendResult | null>(null);
-  const change = (d: ParcelDraft) => {
+  const change = (next: ParcelDraft) => {
+    const d = editedParcel(rawParcel, parcel, next);
     setParcel(d);
     keepParcel(o, d);
   };
@@ -69,7 +75,7 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
     (pick) => {
       change({ ...parcel, pick });
     },
-    canQuote,
+    canQuote && feeKnown,
   );
   const customer = useOrderCustomer(o.customerId);
   const ship = useWriteAction((key, b: { id: string; body: CreateShipmentRequest }) =>
@@ -256,7 +262,13 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
           <ParcelFields value={parcel} disabled={locked} onChange={change} />
           {board.invalid && (
             <p className="text-destructive">
-              Khối lượng và phí phải là số. Kích thước điền đủ dài, rộng, cao hoặc bỏ trống cả ba.
+              Khối lượng và phí chưa đúng. Kích thước điền đủ dài, rộng, cao hoặc bỏ trống cả ba.
+            </p>
+          )}
+          {!feeKnown && common.failed && (
+            <p role="alert" className="text-destructive">
+              Chưa đọc được mức phí khi khách từ chối ở Cài đặt nên chưa hỏi giá SPX. Tải lại trang, hoặc tự bật, tắt
+              mục đó ở trên.
             </p>
           )}
           <QuoteTable b={board} disabled={locked} />
@@ -275,7 +287,7 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
             <Button
               size="lg"
               className="h-11 self-end max-md:w-full md:min-w-56"
-              disabled={ready === null || feePending || board.problem !== null || locked}
+              disabled={!feeKnown || ready === null || feePending || board.problem !== null || locked}
               onClick={() => {
                 setAsking(true);
               }}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CalendarPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { listCustomers } from "../../../api";
-import { ApiError, unwrap } from "../../../app/errors";
+import { unwrap } from "../../../app/errors";
 import { useWriteAction } from "../../../app/idempotency";
 import { queryKey } from "../../../app/queryClient";
 import { useNow } from "../../../app/useNow";
@@ -27,7 +27,7 @@ import {
 import { searchable } from "../tabRules";
 import { createCareTask } from "./careApi";
 import { ADD_KINDS, KIND_TEXT } from "./careRules";
-import type { CareKind } from "./careTypes";
+import type { CareKind } from "../../../api";
 import { useCareReload } from "./useCare";
 
 const KIND_OPTIONS = ADD_KINDS.map((id) => ({ id, name: KIND_TEXT[id] }));
@@ -65,7 +65,6 @@ export function TaskForm({ onClose }: { onClose: () => void }) {
     void reload();
     onClose();
   };
-  const refused = save.error instanceof ApiError && save.error.code === "customer_do_not_contact";
   return (
     <Popup
       icon={CalendarPlus}
@@ -158,13 +157,9 @@ export function TaskForm({ onClose }: { onClose: () => void }) {
           />
           {tried && noteMissing && <FieldError>Ghi rõ việc cần làm</FieldError>}
         </Field>
-        {save.message !== null && (
-          <PopupError>
-            {refused ? "Khách này đang bật Không liên hệ. Tắt trong hồ sơ khách rồi thêm việc." : save.message}
-          </PopupError>
-        )}
+        {save.message !== null && <PopupError>{save.message}</PopupError>}
       </PopupBody>
-      <PopupFooter confirm="Lưu" busy={save.pending} onCancel={onClose} onConfirm={() => void submit()} />
+      <PopupFooter confirm="Lưu" busy={save.pending} onConfirm={() => void submit()} onCancel={onClose} />
     </Popup>
   );
 }

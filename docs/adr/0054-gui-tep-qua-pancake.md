@@ -1,7 +1,7 @@
 # ADR-54 — Gửi ảnh, video thẳng qua Pancake, CRM không lưu tệp
 
-Trạng thái: đã duyệt cùng plan `docs/plan/ky-thuat/hop-chat-may-chu.md`, PR HC-5. Đường tải **đang tắt**: chưa gọi thử
-Pancake thật.
+Trạng thái: đã duyệt cùng plan `docs/plan/ky-thuat/hop-chat-may-chu.md`, PR HC-5. Thử thật 28/12/2026: ảnh gửi được,
+video bị từ chối vì thiếu loại tệp, đã sửa, chờ thử lại sau deploy.
 Ngày: 27/12/2026
 Kiểm bằng: `TestOriginMediaUpload` (`internal/httpapi/middleware_test.go`), `internal/httpapi/handlers_media_test.go`, `internal/modules/conversation/internal/send/media_test.go`,
 `internal/adapters/pancake/media_test.go`.
@@ -33,15 +33,20 @@ Nhân viên cần gửi ảnh, video cho khách trong hộp chat. Chủ shop kh�
    `application/octet-stream`, không nhận JSON; mọi đường ghi khác vẫn chỉ JSON. `Origin` vẫn phải khớp `CONSOLE_ORIGINS`.
    Trang khác không gửi được: kiểu này buộc trình duyệt hỏi trước (preflight) mà API không mở CORS.
 
-## Chỉ dựa vào tài liệu Pancake, chưa thử thật
+## Kết quả thử thật (28/12/2026, một Page Facebook, hội thoại của chủ shop)
 
-- Giới hạn 500 KB (ảnh) và 15 MB (tệp khác); 500 KB là 500.000 hay 512.000 byte. CRM lấy số nhỏ.
-- Video MP4, MOV gửi được qua `content_ids` như ảnh.
-- `content_id` sống bao lâu.
-- Mã lỗi `invalid_upload_fb_attachments_result` là câu Pancake trả khi mã tệp hỏng hoặc hết hạn.
-- Bản sao tin trong hỏi bù có link ảnh, video.
+| Tệp | Kết quả |
+|---|---|
+| Ảnh JPEG 479 KB | Đã gửi; xem lại được khi hỏi bù đọc bản sao về, sau 6 đến 45 giây |
+| Ảnh JPEG 614 KB | Màn hình thu còn 437 KB; đã gửi |
+| Video MP4 H.264 9,3 MB, 30 và 24 hình/giây | Pancake nhận tệp, lúc gửi trả `invalid_upload_fb_attachments_result` |
 
-Trước khi bật cờ: chủ shop đồng ý, gọi thử ảnh 480 KB, ảnh 600 KB, video 12 MB trên một Page, ghi kết quả vào đây.
+Nguyên nhân: phần tệp mang `application/octet-stream`. Cũng video 30 hình/giây đó, trang web Pancake tải lên với `video/mp4`
+thì bước đưa sang Facebook thành công. Từ nay phần tệp mang loại theo đuôi tên (`contentType`,
+`internal/adapters/pancake/client.go`; `TestUploadMedia_ContentType`).
+
+Tài liệu Pancake ghi video cho Facebook phải là H.264, dưới 30 hình/giây, dưới 15 MB. Chưa thử: video HEVC (iPhone mặc
+định), 60 hình/giây, video trên 9,3 MB, `content_id` sống bao lâu, 500 KB là 500.000 hay 512.000 byte (CRM lấy số nhỏ).
 
 ## Hệ quả
 

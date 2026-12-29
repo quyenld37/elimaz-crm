@@ -2,11 +2,10 @@
 import { useState } from "react";
 import { Headset } from "lucide-react";
 import { toast } from "sonner";
-import { useNow } from "../../../app/useNow";
 import { Popup, PopupBody, PopupFooter, formatDateTime, usePerms } from "../../../shared/khung";
 import { ContactBadge, Reason } from "./careParts";
-import { KIND_TEXT, METHOD_TEXT, canEdit } from "./careRules";
-import type { CareResult } from "./careTypes";
+import { KIND_TEXT, METHOD_TEXT } from "./careRules";
+import type { CareResult } from "../../../api";
 import { ResultForm, useResult } from "./ResultFields";
 
 export function ResultFacts({ r }: { r: CareResult }) {
@@ -36,8 +35,7 @@ export function ResultFacts({ r }: { r: CareResult }) {
 }
 
 export function ResultPopup({ r, onClose }: { r: CareResult; onClose: () => void }) {
-  const { userId } = usePerms();
-  const now = useNow();
+  const { can } = usePerms();
   const [editing, setEditing] = useState(false);
   if (editing) return <EditResult r={r} onClose={onClose} />;
   return (
@@ -47,7 +45,7 @@ export function ResultPopup({ r, onClose }: { r: CareResult; onClose: () => void
       </PopupBody>
       <PopupFooter
         cancel="Đóng"
-        {...(canEdit(r, userId, now) ? { confirm: "Sửa kết quả" } : {})}
+        {...(r.editable && can("customer.care.work") ? { confirm: "Sửa kết quả" } : {})}
         onCancel={onClose}
         onConfirm={() => {
           setEditing(true);

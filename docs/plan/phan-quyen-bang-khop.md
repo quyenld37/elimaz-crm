@@ -627,7 +627,7 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Xem tiền thu hộ và khoản phải hoàn | `cash.cod.read` | Kế toán, Giám đốc |
 | Ghi hoàn tiền cho khách | `cash.refunds.record` | Kế toán |
 
-**Dòng của module chỉ CRM có** (điều phối đặt tên 25/12, chủ shop xem lại khi chốt giao diện; ô tích sẵn theo bảng "Quyền của Hộp chat và CTV" ở `phan-quyen.md`). Thứ tự module: Hộp chat, Cộng tác viên, Live, Tiền hoàn. Mỗi module có một nhóm chức năng cùng tên. Viết tắt nhóm như mục 7 của tệp nội dung.
+**Dòng của module chỉ CRM có** (điều phối đặt tên 25/12, chủ shop xem lại khi chốt giao diện; ô tích sẵn theo bảng "Quyền của Hộp chat và CTV" ở `phan-quyen.md`). Thứ tự module: Hộp chat, Chăm sóc khách, Cộng tác viên, Live, Tiền hoàn. Mỗi module có một nhóm chức năng cùng tên. Viết tắt nhóm như mục 7 của tệp nội dung.
 
 | Module | Dòng | Khóa chính | Trạng thái | Tích sẵn cho |
 |---|---|---|---|---|
@@ -636,6 +636,9 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Hộp chat | Giao hội thoại cho nhân viên khác | `conversation.assign` | ready | GĐ, TNCS |
 | Hộp chat | Cài đặt hộp chat | `conversation.settings` | ready | GĐ, TNCS |
 | Hộp chat | Kết nối Page | `channel.manage` | ready | GĐ, TNCS |
+| Chăm sóc khách | Xem việc và lịch sử chăm sóc | `customer.care.read` | ready | GĐ, CHT, TNCS, CS, BH |
+| Chăm sóc khách | Làm việc, ghi kết quả chăm sóc | `customer.care.work` | ready | GĐ, CHT, TNCS, CS, BH |
+| Chăm sóc khách | Sửa kịch bản và phản hồi | `customer.care.manage` | ready | GĐ, CHT, TNCS |
 | Cộng tác viên | Xem cộng tác viên, hoa hồng, kỳ chi | `affiliate.read` | ready | GĐ, CHT |
 | Cộng tác viên | Thêm, sửa, duyệt cộng tác viên | `affiliate.manage` | ready | GĐ, CHT |
 | Cộng tác viên | Gắn, đổi cộng tác viên của đơn chưa giao | `affiliate.attribution.manage` | ready | GĐ, CHT |

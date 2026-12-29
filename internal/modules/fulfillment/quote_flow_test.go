@@ -172,8 +172,8 @@ func feeOf(r fulfillment.QuoteRow) int64 {
 	return *r.FeeTotal
 }
 
-// checkInputHash: input_hash của dòng r = InputHash(địa chỉ đơn, kiện mặc định 300 g × số món, COD, dịch vụ, tùy
-// chọn rỗng).
+// checkInputHash: input_hash của dòng r = InputHash(địa chỉ đơn, kiện mặc định 300 g × số món, COD, dịch vụ,
+// phí từ chối nhận mặc định của shop).
 func (e *quoteEnv) checkInputHash(o order.Order, r fulfillment.QuoteRow) {
 	e.t.Helper()
 	got := readAs(e.shipEnv, func(ctx context.Context, tx pgx.Tx) ([]byte, error) {
@@ -187,7 +187,7 @@ func (e *quoteEnv) checkInputHash(o order.Order, r fulfillment.QuoteRow) {
 	if parcel.WeightGrams != 600 || parcel.ItemCount != 2 {
 		e.t.Fatalf("kiện mặc định = %+v, muốn 600 g, 2 món", parcel)
 	}
-	if !bytes.Equal(got, fulfillment.InputHash(to, parcel, o.CODAmount, r.Service, fulfillment.Options{})) {
+	if !bytes.Equal(got, fulfillment.InputHash(to, parcel, o.CODAmount, r.Service, fulfillment.Options{FeeOnRefuse: 30000})) {
 		e.t.Errorf("input_hash của dòng %s không khớp InputHash(đầu vào, dịch vụ)", r.Service)
 	}
 }

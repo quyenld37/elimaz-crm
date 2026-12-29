@@ -164,7 +164,7 @@ func (w Writer) mergeOnce(ctx context.Context, tx pgx.Tx, survivorID, mergedID u
 	}, nil
 }
 
-// carryDoNotContact giữ cờ "không liên hệ" qua lần gộp (Task 521): cờ chỉ đọc ở gốc, nên gốc bị gộp có cờ mà gốc giữ lại
+// carryDoNotContact giữ cờ "không liên hệ" (và "không nhận quảng cáo", cùng cách) qua lần gộp (Task 521): cờ chỉ đọc ở gốc, nên gốc bị gộp có cờ mà gốc giữ lại
 // chưa có thì chép sang gốc giữ lại (giữ mốc lúc khách yêu cầu), nếu không khách đã từ chối sẽ bị nhắn. Gốc bị gộp giữ
 // nguyên cờ của nó để hoàn tác trả đúng trạng thái; gốc giữ lại sau hoàn tác vẫn giữ cờ (thiên về an toàn). locked là
 // các hàng đã khóa của mergeOnce, nên cờ đọc ở đây là cờ dưới khóa. Ghi audit customer.do_not_contact kèm mã lần gộp.
@@ -182,6 +182,15 @@ func (w Writer) carryDoNotContact(ctx context.Context, tx pgx.Tx, q *store.Queri
 	}
 	if sr == nil || mr == nil {
 		return fmt.Errorf("chép cờ không liên hệ khi gộp: thiếu hồ sơ gốc đã khóa: %w", errRootChurn)
+	}
+	if mr.NoAds && !sr.NoAds {
+		if _, err := q.SetNoAds(ctx, store.SetNoAdsParams{Enabled: true, Now: now, ID: s}); err != nil {
+			return fmt.Errorf("chép cờ không nhận quảng cáo khi gộp: %w", err)
+		}
+		if err := w.audit(ctx, tx, sr.TenantID, a, "customer.no_ads", s, map[string]any{"no_ads": false},
+			map[string]any{"no_ads": true, "merge_id": mergeID.String()}); err != nil {
+			return err
+		}
 	}
 	if !mr.DoNotContact || sr.DoNotContact {
 		return nil

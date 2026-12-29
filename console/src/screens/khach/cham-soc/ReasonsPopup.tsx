@@ -18,7 +18,7 @@ import {
 } from "../../../shared/khung";
 import { orderCareReasons, saveCareReason } from "./careApi";
 import { moved, reasonError } from "./careRules";
-import type { CareReason } from "./careTypes";
+import type { CareReason } from "../../../api";
 import { useCareReasons, useCareReload } from "./useCare";
 
 const NEW: CareReason = { id: "", name: "", happy: false, active: true };

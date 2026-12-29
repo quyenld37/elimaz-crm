@@ -117,7 +117,7 @@ func checkM4Schedules(t *testing.T, env string, facebook bool, p m4Parts) {
 		want = append(want, "live.detect")
 	}
 	want = append(want, "conversation.presence_cleanup", "conversation.reminders", "channel.comment_poll",
-		conversation.DeliveryAuditSchedule) // Task 266: đối chiếu tin nhắn mỗi giờ; Task 713 bỏ conversation.retention
+		conversation.DeliveryAuditSchedule, "conversation.care") // chăm sóc khách 0872; Task 266: đối chiếu tin nhắn mỗi giờ; Task 713 bỏ conversation.retention
 	jobs := len(want)
 	if facebook {
 		jobs--

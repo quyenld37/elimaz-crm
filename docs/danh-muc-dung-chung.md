@@ -1155,6 +1155,7 @@ Package realtime phát báo hiệu "đối tượng X vừa đổi" tới màn h
 
 ```go
 func ServeSSE(w http.ResponseWriter, r *http.Request, bus Bus, u identity.AuthUser, o SSEOptions)
+func Validate(s Signal) error
 func WarehouseScope(warehouseID string) *identity.Scope
 type Bus interface {
 	Publish(ctx context.Context, tx pgx.Tx, s Signal) error
@@ -1647,7 +1648,7 @@ Export của `console/src/shared/khung/index.ts`.
 **Khi nào không dùng:** Khung giao diện theo DESIGN.md (chủ shop chốt 21/12): mọi màn ghép từ đây và component shadcn (@/components/ui). Không tự viết bảng, thanh chọn nhiều, phân trang, ngăn chi tiết, thanh lưu, hộp hỏi, hộp sửa nhiều, kết quả từng phần, ô trạng thái Đang tải/Trống/Lỗi khi khung đã có. Không dùng màu, cỡ chữ, góc bo ngoài theme src/shared/khung/theme.css. Khung thiếu một mảnh thì thêm vào khung, không vá ở màn.
 
 ```ts
-export { EmptyBlock, ErrorBlock, Fact, ListPending, LoadingLines, Money, PageHeader, RowsLoading, Section, TableLoading, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
+export { CodeLink, EmptyBlock, ErrorBlock, Fact, ListPending, LoadingLines, Money, PageHeader, RowsLoading, Section, TableLoading, Thumb } from "./blocks"; // Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải.
 export { cleanPhone, displayPhone, formatCount, formatDate, formatDateTime, formatMoney, maskPhone, moneyInput, parseMoney } from "./format"; // Số, tiền, ngày giờ thành chữ; SĐT che giữa.
 export { CODE_HUE, ORDER_HUE, PROGRAM_HUE, RETURN_HUE, SHIPMENT_HUE, StatusBadge } from "./status"; // Nhãn trạng thái và bảng sắc theo trạng thái của máy chủ.
 export type { Hue } from "./status";

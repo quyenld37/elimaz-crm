@@ -10,7 +10,9 @@ import (
 	"log/slog"
 	"mime/multipart"
 	"net/http"
+	"net/textproto"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -128,7 +130,10 @@ func (c *Client) Upload(ctx context.Context, pageID string, token logging.Secret
 	build := func(ctx context.Context) (*http.Request, error) {
 		var frame bytes.Buffer
 		mw := multipart.NewWriter(&frame)
-		if _, err := mw.CreateFormFile("file", name); err != nil {
+		part := textproto.MIMEHeader{}
+		part.Set("Content-Disposition", multipart.FileContentDisposition("file", name))
+		part.Set("Content-Type", contentType(name))
+		if _, err := mw.CreatePart(part); err != nil {
 			return nil, fmt.Errorf("dựng tệp tải lên: %w", err)
 		}
 		head := frame.Len()
@@ -157,6 +162,24 @@ func (c *Client) Upload(ctx context.Context, pageID string, token logging.Secret
 		return "", &APIError{HTTPStatus: http.StatusOK, Sent: MaybeSent, Message: "Pancake không trả content_id"}
 	}
 	return out.ID, nil
+}
+
+// contentType là loại tệp theo đuôi tên. Pancake dựa vào nó để xếp loại tệp gửi sang Facebook: video mang
+// application/octet-stream bị từ chối (thử thật 28/12/2026).
+func contentType(name string) string {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".jpg", ".jpeg":
+		return "image/jpeg"
+	case ".png":
+		return "image/png"
+	case ".webp":
+		return "image/webp"
+	case ".mp4":
+		return "video/mp4"
+	case ".mov":
+		return "video/quicktime"
+	}
+	return "application/octet-stream"
 }
 
 func (c *Client) url(path string, token logging.Secret, q url.Values) string {

@@ -10,10 +10,16 @@ import (
 	"elimaz.com.vn/crm/internal/queries"
 )
 
+// currentShipmentSQL nối vận đơn hiện hành s của đơn o; LATERAL … LIMIT 1 để planner đọc theo khóa chính (như orderCountSQL).
+const currentShipmentSQL = `LEFT JOIN LATERAL (
+	SELECT sh.status, sh.created_at FROM fulfillment.shipments_v sh
+	WHERE sh.id = o.current_shipment_id AND sh.seller_id = o.seller_id
+	LIMIT 1
+) s ON true`
+
 // reportOrdersFrom trả biểu thức cột báo cáo (queries.ReportColumnExpr) và FROM … WHERE chung của ma trận trạng thái và báo cáo kênh bán: đơn thuộc orderTypes
 // chưa xóa của người bán s.SellerID, có ngày theo basis trong kỳ (queries.ReportDateCond, cùng điều kiện với danh sách
-// đơn mở từ một ô), trong phạm vi Page của s và các kho đã lọc. Bí danh o là đơn, s là vận đơn hiện hành; LATERAL …
-// LIMIT 1 để planner đọc vận đơn theo khóa chính (như orderCountSQL).
+// đơn mở từ một ô), trong phạm vi Page của s và các kho đã lọc. Bí danh o là đơn, s là vận đơn hiện hành.
 func reportOrdersFrom(s DataScope, period Period, basis DateBasis, warehouses []uuid.UUID, b *sqlBuilder, orderTypes ...string,
 ) (column, from string, err error) {
 	if s.SellerID == uuid.Nil {
@@ -30,11 +36,7 @@ func reportOrdersFrom(s DataScope, period Period, basis DateBasis, warehouses []
 		return "", "", fmt.Errorf("cột báo cáo: %w", err)
 	}
 	return column, `FROM ord.orders_v o
-LEFT JOIN LATERAL (
-	SELECT sh.status, sh.created_at FROM fulfillment.shipments_v sh
-	WHERE sh.id = o.current_shipment_id AND sh.seller_id = o.seller_id
-	LIMIT 1
-) s ON true
+` + currentShipmentSQL + `
 WHERE o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type = ANY(` + b.Arg(orderTypes) + `::text[]) AND o.deleted_at IS NULL
 	AND ` + date + pageWarehouseConds(s, warehouses, b), nil
 }

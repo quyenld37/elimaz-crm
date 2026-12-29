@@ -2,7 +2,7 @@
 import { StatusBadge, displayPhone, type Hue } from "../../../shared/khung";
 import { isMasked } from "../../../shared/phone";
 import { KIND_TEXT, contactText } from "./careRules";
-import type { CareContact, CareCustomer, CareKind, CareMethod, CareResult } from "./careTypes";
+import type { CareContact, CareCustomer, CareKind, CareMethod, CareResult } from "../../../api";
 
 const KIND_HUE: Readonly<Record<CareKind, Hue>> = {
   unhappy: "red",

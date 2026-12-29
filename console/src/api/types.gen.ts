@@ -877,6 +877,7 @@ export type PlatformHealth = {
  * Đúng một trong customerId (khách có sẵn), customer (khi phoneIsCustomers = true và SĐT đã là của một hồ sơ thì đơn gắn vào hồ sơ đó, không đổi tên hồ sơ; còn lại tạo khách mới). shipAddress bắt buộc khi không gửi intent (luật M1) và khi intent là confirmed.
  */
 export type CreateOrderRequest = {
+    prepaid?: OrderPrepaid;
     customer?: {
         fullName: string;
         phone?: PhoneInput;
@@ -1041,6 +1042,7 @@ export type Order = {
     couponDiscount?: Money;
     discountTotal?: Money;
     prepaidTotal?: Money;
+    prepaid?: OrderPrepaid;
     couponCode?: string;
     currentShipmentId?: string;
     draftExpiresAt?: string;
@@ -3904,6 +3906,206 @@ export type Address = {
     oldArea?: OldArea;
 };
 
+export type CareKind = 'ask' | 'returned' | 'unhappy' | 'second' | 'winback' | 'sell' | 'other';
+
+export type CareRuleKey = 'ask' | 'returned' | 'unhappy' | 'second' | 'winback';
+
+export type CareContact = 'reached' | 'no_answer' | 'callback' | 'wrong_number' | 'declined';
+
+export type CareMethod = 'call' | 'message' | 'visit';
+
+export type CareCustomer = {
+    id: string;
+    code: string;
+    name: string;
+    phone?: string;
+    wrongPhone?: boolean;
+};
+
+/**
+ * Đơn đã sinh ra việc; at là lúc giao, hay lúc hoàn khi returned
+ */
+export type CareOrder = {
+    id: string;
+    code: string;
+    item: string;
+    moreItems: number;
+    at: string;
+    returned: boolean;
+};
+
+/**
+ * Hội thoại để nhắn khách; không có openUntil là đã hết khung 24 giờ
+ */
+export type CareChat = {
+    id: string;
+    openUntil?: string;
+};
+
+export type CareResult = {
+    id: string;
+    customer: CareCustomer;
+    taskId?: string;
+    missed?: number;
+    kind?: CareKind;
+    orderCode?: string;
+    contact: CareContact;
+    method: CareMethod;
+    reasonId?: string;
+    reasonName?: string;
+    happy?: boolean;
+    callbackAt?: string;
+    note?: string;
+    byId: string;
+    byName: string;
+    at: string;
+    editable: boolean;
+};
+
+export type CareTask = {
+    id: string;
+    kind: CareKind;
+    customer: CareCustomer;
+    order?: CareOrder;
+    note?: string;
+    dueAt: string;
+    allDay: boolean;
+    missed: number;
+    chat?: CareChat;
+    last?: CareResult;
+};
+
+export type CareTaskDetail = {
+    id: string;
+    kind: CareKind;
+    customer: CareCustomer;
+    order?: CareOrder;
+    note?: string;
+    dueAt: string;
+    allDay: boolean;
+    missed: number;
+    chat?: CareChat;
+    last?: CareResult;
+    status: 'open' | 'done';
+    hint: string;
+    stats: CareCustomerStats;
+    recent: Array<CareResult>;
+    viewers: Array<string>;
+    otherOpen: number;
+};
+
+export type CareCustomerStats = {
+    deliveredCount: number;
+    returnedCount: number;
+};
+
+export type CareCounts = {
+    overdue: number;
+    today: number;
+    week: number;
+};
+
+export type CareTaskPage = {
+    items: Array<CareTask>;
+    counts: CareCounts;
+    nextCursor?: string;
+};
+
+export type CareResultPage = {
+    items: Array<CareResult>;
+    nextCursor?: string;
+};
+
+export type CareStaffList = {
+    items: Array<Actor>;
+};
+
+export type CreateCareTaskRequest = {
+    customerId: string;
+    kind: CareKind;
+    dueDay: string;
+    note?: string;
+};
+
+/**
+ * reasonId chỉ có (và bắt buộc) khi reached; callbackAt chỉ có (và bắt buộc) khi callback. Sửa kết quả thì taskId, customerId không dùng
+ */
+export type CareResultRequest = {
+    taskId?: string;
+    customerId: string;
+    contact: CareContact;
+    method: CareMethod;
+    reasonId?: string;
+    callbackAt?: string;
+    note?: string;
+};
+
+export type CareResultSaved = {
+    result: CareResult;
+    askReturn: boolean;
+};
+
+export type CareRule = {
+    key: CareRuleKey;
+    enabled: boolean;
+    days: number;
+    hint: string;
+    openCount: number;
+};
+
+export type CareRules = {
+    weeklyMax: number;
+    items: Array<CareRule>;
+};
+
+export type CareRuleRequest = {
+    enabled: boolean;
+    days: number;
+    hint: string;
+    closeOpen: boolean;
+};
+
+export type CareRulePreview = {
+    perWeek: number;
+};
+
+export type CareWeeklyMaxRequest = {
+    weeklyMax: number;
+};
+
+export type CareReason = {
+    id: string;
+    name: string;
+    happy: boolean;
+    active: boolean;
+};
+
+export type CareReasonList = {
+    items: Array<CareReason>;
+};
+
+export type CareReasonRequest = {
+    name: string;
+    happy: boolean;
+    active: boolean;
+};
+
+export type CareReasonOrderRequest = {
+    ids: Array<string>;
+};
+
+export type CareProfile = {
+    doNotContact: boolean;
+    noAds: boolean;
+    wrongPhone: boolean;
+    openTasks: Array<CareTask>;
+};
+
+export type CareFlagsRequest = {
+    doNotContact: boolean;
+    noAds: boolean;
+};
+
 /**
  * Người làm (nhân viên; hệ thống có id rỗng uuid 0)
  */
@@ -4412,9 +4614,18 @@ export type EditOrderLine = {
 };
 
 /**
+ * Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi lên là tổng mong muốn, không phải số cộng thêm; không gửi thì tiền giữ nguyên. Khách trả vượt tổng đơn (kể cả khi sửa đơn rẻ đi) → 422 payment_exceeds_total; đổi tiền khi đơn đã gửi hãng → 409 cod_locked_by_shipment; đơn không còn nhận tiền → 409 invalid_transition
+ */
+export type OrderPrepaid = {
+    deposit: Money;
+    bankTransfer: Money;
+};
+
+/**
  * Chỉ gửi trường muốn đổi; lines là danh sách dòng mong muốn, đủ cả dòng giữ nguyên
  */
 export type UpdateOrderRequest = {
+    prepaid?: OrderPrepaid;
     version: number;
     lines?: Array<EditOrderLine>;
     orderDiscount?: Money;
@@ -6944,6 +7155,10 @@ export type FulfillmentSettings = {
     codOverdueDays: number;
     agedDays: AgedDaysSettings;
     /**
+     * Phí thu khi khách từ chối nhận, áp cho mọi đơn; 0 = chọn theo từng đơn
+     */
+    feeOnRefuse: Money;
+    /**
      * 0 khi shop chưa lưu cài đặt nào (đang dùng mặc định)
      */
     version: number;
@@ -6965,6 +7180,10 @@ export type UpdateFulfillmentSettingsRequest = {
     returnRisk: ReturnRiskSettings;
     codOverdueDays: number;
     agedDays: AgedDaysSettings;
+    /**
+     * 0 hoặc 5.000–100.000 (ngoài khoảng → 422); vắng = giữ số đang lưu
+     */
+    feeOnRefuse?: Money;
     /**
      * Version đang lưu (0 khi shop chưa lưu lần nào); âm → 400
      */
@@ -8975,7 +9194,7 @@ export type OrderSourceFunnelRow = {
     net: OrderStatusCell;
     delivered: OrderStatusCell;
     /**
-     * Tiền hàng của phiếu khách trả chưa hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0
+     * Tiền hàng của phiếu khách trả chưa hủy, đơn gốc không thuộc Đơn hoàn hủy, về kênh và nguồn của đơn gốc: phiếu tạo trong kỳ (basis created), kho nhận trong kỳ (basis delivered); basis handed_over luôn 0
      */
     createdReturns: Money;
     /**
@@ -24966,6 +25185,582 @@ export type SetCustomerDoNotContactResponses = {
 };
 
 export type SetCustomerDoNotContactResponse = SetCustomerDoNotContactResponses[keyof SetCustomerDoNotContactResponses];
+
+export type ListCareTasksData = {
+    body?: never;
+    path?: never;
+    query?: {
+        kind?: CareKind;
+        by?: string;
+        q?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/care/tasks';
+};
+
+export type ListCareTasksErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCareTasksError = ListCareTasksErrors[keyof ListCareTasksErrors];
+
+export type ListCareTasksResponses = {
+    /**
+     * listCareTasks
+     */
+    200: CareTaskPage;
+};
+
+export type ListCareTasksResponse = ListCareTasksResponses[keyof ListCareTasksResponses];
+
+export type CreateCareTaskData = {
+    body: CreateCareTaskRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/tasks';
+};
+
+export type CreateCareTaskErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateCareTaskError = CreateCareTaskErrors[keyof CreateCareTaskErrors];
+
+export type CreateCareTaskResponses = {
+    /**
+     * createCareTask
+     */
+    201: CareTask;
+};
+
+export type CreateCareTaskResponse = CreateCareTaskResponses[keyof CreateCareTaskResponses];
+
+export type CountCareTasksData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/tasks/count';
+};
+
+export type CountCareTasksErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountCareTasksError = CountCareTasksErrors[keyof CountCareTasksErrors];
+
+export type CountCareTasksResponses = {
+    /**
+     * countCareTasks
+     */
+    200: CareCounts;
+};
+
+export type CountCareTasksResponse = CountCareTasksResponses[keyof CountCareTasksResponses];
+
+export type GetCareTaskData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/care/tasks/{id}';
+};
+
+export type GetCareTaskErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetCareTaskError = GetCareTaskErrors[keyof GetCareTaskErrors];
+
+export type GetCareTaskResponses = {
+    /**
+     * getCareTask
+     */
+    200: CareTaskDetail;
+};
+
+export type GetCareTaskResponse = GetCareTaskResponses[keyof GetCareTaskResponses];
+
+export type TouchCareTaskData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/care/tasks/{id}/presence';
+};
+
+export type TouchCareTaskErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type TouchCareTaskError = TouchCareTaskErrors[keyof TouchCareTaskErrors];
+
+export type TouchCareTaskResponses = {
+    /**
+     * touchCareTask
+     */
+    204: void;
+};
+
+export type TouchCareTaskResponse = TouchCareTaskResponses[keyof TouchCareTaskResponses];
+
+export type ListCareStaffData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/staff';
+};
+
+export type ListCareStaffErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCareStaffError = ListCareStaffErrors[keyof ListCareStaffErrors];
+
+export type ListCareStaffResponses = {
+    /**
+     * listCareStaff
+     */
+    200: CareStaffList;
+};
+
+export type ListCareStaffResponse = ListCareStaffResponses[keyof ListCareStaffResponses];
+
+export type RecordCareResultData = {
+    body: CareResultRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/results';
+};
+
+export type RecordCareResultErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RecordCareResultError = RecordCareResultErrors[keyof RecordCareResultErrors];
+
+export type RecordCareResultResponses = {
+    /**
+     * recordCareResult
+     */
+    201: CareResultSaved;
+};
+
+export type RecordCareResultResponse = RecordCareResultResponses[keyof RecordCareResultResponses];
+
+export type EditCareResultData = {
+    body: CareResultRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/care/results/{id}';
+};
+
+export type EditCareResultErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type EditCareResultError = EditCareResultErrors[keyof EditCareResultErrors];
+
+export type EditCareResultResponses = {
+    /**
+     * editCareResult
+     */
+    200: CareResultSaved;
+};
+
+export type EditCareResultResponse = EditCareResultResponses[keyof EditCareResultResponses];
+
+export type ListCareHistoryData = {
+    body?: never;
+    path?: never;
+    query?: {
+        customerId?: string;
+        code?: string;
+        q?: string;
+        contact?: CareContact;
+        method?: CareMethod;
+        reasonId?: string;
+        createdFrom?: string;
+        createdTo?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/care/history';
+};
+
+export type ListCareHistoryErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCareHistoryError = ListCareHistoryErrors[keyof ListCareHistoryErrors];
+
+export type ListCareHistoryResponses = {
+    /**
+     * listCareHistory
+     */
+    200: CareResultPage;
+};
+
+export type ListCareHistoryResponse = ListCareHistoryResponses[keyof ListCareHistoryResponses];
+
+export type ListCareRulesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/rules';
+};
+
+export type ListCareRulesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCareRulesError = ListCareRulesErrors[keyof ListCareRulesErrors];
+
+export type ListCareRulesResponses = {
+    /**
+     * listCareRules
+     */
+    200: CareRules;
+};
+
+export type ListCareRulesResponse = ListCareRulesResponses[keyof ListCareRulesResponses];
+
+export type UpdateCareRuleData = {
+    body: CareRuleRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        key: CareRuleKey;
+    };
+    query?: never;
+    url: '/api/v1/care/rules/{key}';
+};
+
+export type UpdateCareRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateCareRuleError = UpdateCareRuleErrors[keyof UpdateCareRuleErrors];
+
+export type UpdateCareRuleResponses = {
+    /**
+     * updateCareRule
+     */
+    200: CareRules;
+};
+
+export type UpdateCareRuleResponse = UpdateCareRuleResponses[keyof UpdateCareRuleResponses];
+
+export type PreviewCareRuleData = {
+    body?: never;
+    path: {
+        key: CareRuleKey;
+    };
+    query: {
+        days: number;
+    };
+    url: '/api/v1/care/rules/{key}/preview';
+};
+
+export type PreviewCareRuleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PreviewCareRuleError = PreviewCareRuleErrors[keyof PreviewCareRuleErrors];
+
+export type PreviewCareRuleResponses = {
+    /**
+     * previewCareRule
+     */
+    200: CareRulePreview;
+};
+
+export type PreviewCareRuleResponse = PreviewCareRuleResponses[keyof PreviewCareRuleResponses];
+
+export type SetCareWeeklyMaxData = {
+    body: CareWeeklyMaxRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/weekly-max';
+};
+
+export type SetCareWeeklyMaxErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetCareWeeklyMaxError = SetCareWeeklyMaxErrors[keyof SetCareWeeklyMaxErrors];
+
+export type SetCareWeeklyMaxResponses = {
+    /**
+     * setCareWeeklyMax
+     */
+    200: CareRules;
+};
+
+export type SetCareWeeklyMaxResponse = SetCareWeeklyMaxResponses[keyof SetCareWeeklyMaxResponses];
+
+export type ListCareReasonsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/reasons';
+};
+
+export type ListCareReasonsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCareReasonsError = ListCareReasonsErrors[keyof ListCareReasonsErrors];
+
+export type ListCareReasonsResponses = {
+    /**
+     * listCareReasons
+     */
+    200: CareReasonList;
+};
+
+export type ListCareReasonsResponse = ListCareReasonsResponses[keyof ListCareReasonsResponses];
+
+export type CreateCareReasonData = {
+    body: CareReasonRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/reasons';
+};
+
+export type CreateCareReasonErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateCareReasonError = CreateCareReasonErrors[keyof CreateCareReasonErrors];
+
+export type CreateCareReasonResponses = {
+    /**
+     * createCareReason
+     */
+    201: CareReason;
+};
+
+export type CreateCareReasonResponse = CreateCareReasonResponses[keyof CreateCareReasonResponses];
+
+export type UpdateCareReasonData = {
+    body: CareReasonRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/care/reasons/{id}';
+};
+
+export type UpdateCareReasonErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateCareReasonError = UpdateCareReasonErrors[keyof UpdateCareReasonErrors];
+
+export type UpdateCareReasonResponses = {
+    /**
+     * updateCareReason
+     */
+    200: CareReason;
+};
+
+export type UpdateCareReasonResponse = UpdateCareReasonResponses[keyof UpdateCareReasonResponses];
+
+export type OrderCareReasonsData = {
+    body: CareReasonOrderRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/care/reason-order';
+};
+
+export type OrderCareReasonsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type OrderCareReasonsError = OrderCareReasonsErrors[keyof OrderCareReasonsErrors];
+
+export type OrderCareReasonsResponses = {
+    /**
+     * orderCareReasons
+     */
+    200: CareReasonList;
+};
+
+export type OrderCareReasonsResponse = OrderCareReasonsResponses[keyof OrderCareReasonsResponses];
+
+export type GetCareProfileData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/care';
+};
+
+export type GetCareProfileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetCareProfileError = GetCareProfileErrors[keyof GetCareProfileErrors];
+
+export type GetCareProfileResponses = {
+    /**
+     * getCareProfile
+     */
+    200: CareProfile;
+};
+
+export type GetCareProfileResponse = GetCareProfileResponses[keyof GetCareProfileResponses];
+
+export type SetCareFlagsData = {
+    body: CareFlagsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customers/{id}/care-flags';
+};
+
+export type SetCareFlagsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SetCareFlagsError = SetCareFlagsErrors[keyof SetCareFlagsErrors];
+
+export type SetCareFlagsResponses = {
+    /**
+     * setCareFlags
+     */
+    200: CareProfile;
+};
+
+export type SetCareFlagsResponse = SetCareFlagsResponses[keyof SetCareFlagsResponses];
 
 export type ListLiveSessionsData = {
     body?: never;

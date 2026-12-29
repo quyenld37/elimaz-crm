@@ -85,9 +85,6 @@ export interface LockedGroup {
   items: readonly string[];
 }
 
-/** Chăm sóc khách chưa có API: chỉ mở ở bản dữ liệu giả (vite --mode gia), bản thật còn dòng khóa. Nối API xong thì bỏ. */
-export const CARE_OPEN = import.meta.env.MODE === "gia";
-
 /** Mục phụ của Nhanh chưa làm: vẫn hiện dưới mục menu, có ổ khóa, không bấm được. Đúng chữ và thứ tự của plan. */
 export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> = {
   products: [
@@ -142,15 +139,7 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
   ],
   customers: [
     {
-      items: [
-        "Thẻ khách hàng",
-        ...(CARE_OPEN ? [] : ["Chăm sóc khách hàng"]),
-        "Cấp độ khách hàng",
-        "Nhóm khách hàng",
-        "Hình thức chăm sóc",
-        ...(CARE_OPEN ? [] : ["Lý do chăm sóc"]),
-        "Góp ý từ website",
-      ],
+      items: ["Thẻ khách hàng", "Cấp độ khách hàng", "Nhóm khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
     },
   ],
   affiliate: [{ items: ["Báo cáo CTV"] }],

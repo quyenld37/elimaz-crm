@@ -80,7 +80,8 @@ func fulfillmentError(err error) (status int, code string, ok bool) {
 		// Nhập mã tay, cập nhật tay trạng thái vận đơn (M3, Task M3-15).
 		{fulfillment.ErrManualReasonRequired, http.StatusUnprocessableEntity, codeInvalidInput},
 		{fulfillment.ErrManualNotAllowed, http.StatusConflict, codeInvalidTransition},
-		// Đảo "Thành công" (M3, Task M3-27): token khác → preview_stale; tiền đã về shop → correction_blocked.
+		// Đảo "Thành công" (M3, Task M3-27): token khác → preview_stale; tiền đã về shop, đơn đã có phiếu khách trả →
+		// correction_blocked.
 		{fulfillment.ErrCorrectionInvalid, http.StatusUnprocessableEntity, codeInvalidInput},
 		{fulfillment.ErrCorrectionNotAllowed, http.StatusConflict, codeInvalidTransition},
 		{fulfillment.ErrCorrectionBlocked, http.StatusConflict, codeCorrectionBlocked},

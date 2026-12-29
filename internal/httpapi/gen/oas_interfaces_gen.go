@@ -229,6 +229,10 @@ type CountBalancesRes interface {
 	countBalancesRes()
 }
 
+type CountCareTasksRes interface {
+	countCareTasksRes()
+}
+
 type CountCodStatementsRes interface {
 	countCodStatementsRes()
 }
@@ -315,6 +319,14 @@ type CreateAttributeRes interface {
 
 type CreateCallLogRes interface {
 	createCallLogRes()
+}
+
+type CreateCareReasonRes interface {
+	createCareReasonRes()
+}
+
+type CreateCareTaskRes interface {
+	createCareTaskRes()
 }
 
 type CreateCarrierAccountRes interface {
@@ -541,6 +553,10 @@ type DisconnectChannelRes interface {
 	disconnectChannelRes()
 }
 
+type EditCareResultRes interface {
+	editCareResultRes()
+}
+
 type EditPostedStockDocumentRes interface {
 	editPostedStockDocumentRes()
 }
@@ -639,6 +655,14 @@ type GetBannersRes interface {
 
 type GetBirthdaySettingsRes interface {
 	getBirthdaySettingsRes()
+}
+
+type GetCareProfileRes interface {
+	getCareProfileRes()
+}
+
+type GetCareTaskRes interface {
+	getCareTaskRes()
 }
 
 type GetCatalogImportRes interface {
@@ -1089,6 +1113,26 @@ type ListCampaignTargetsRes interface {
 	listCampaignTargetsRes()
 }
 
+type ListCareHistoryRes interface {
+	listCareHistoryRes()
+}
+
+type ListCareReasonsRes interface {
+	listCareReasonsRes()
+}
+
+type ListCareRulesRes interface {
+	listCareRulesRes()
+}
+
+type ListCareStaffRes interface {
+	listCareStaffRes()
+}
+
+type ListCareTasksRes interface {
+	listCareTasksRes()
+}
+
 type ListCarrierAccountsRes interface {
 	listCarrierAccountsRes()
 }
@@ -1457,6 +1501,10 @@ type OpenSalesRes interface {
 	openSalesRes()
 }
 
+type OrderCareReasonsRes interface {
+	orderCareReasonsRes()
+}
+
 type PageBackToReadOnlyRes interface {
 	pageBackToReadOnlyRes()
 }
@@ -1483,6 +1531,10 @@ type PreviewAffiliateCommissionRuleRes interface {
 
 type PreviewBannersRes interface {
 	previewBannersRes()
+}
+
+type PreviewCareRuleRes interface {
+	previewCareRuleRes()
 }
 
 type PreviewCodAdjustmentRes interface {
@@ -1543,6 +1595,10 @@ type RecordAffiliatePayoutPaidRes interface {
 
 type RecordCallbackOutcomeRes interface {
 	recordCallbackOutcomeRes()
+}
+
+type RecordCareResultRes interface {
+	recordCareResultRes()
 }
 
 type RecordPartialDeliveryRes interface {
@@ -1781,6 +1837,14 @@ type SetAffiliateStatusRes interface {
 	setAffiliateStatusRes()
 }
 
+type SetCareFlagsRes interface {
+	setCareFlagsRes()
+}
+
+type SetCareWeeklyMaxRes interface {
+	setCareWeeklyMaxRes()
+}
+
 type SetCarrierAccountStatusRes interface {
 	setCarrierAccountStatusRes()
 }
@@ -1889,6 +1953,10 @@ type SyncShipmentRes interface {
 	syncShipmentRes()
 }
 
+type TouchCareTaskRes interface {
+	touchCareTaskRes()
+}
+
 type UndoCustomerMergeRes interface {
 	undoCustomerMergeRes()
 }
@@ -1931,6 +1999,14 @@ type UpdateAutoDispatchSettingsRes interface {
 
 type UpdateAutomationRuleRes interface {
 	updateAutomationRuleRes()
+}
+
+type UpdateCareReasonRes interface {
+	updateCareReasonRes()
+}
+
+type UpdateCareRuleRes interface {
+	updateCareRuleRes()
 }
 
 type UpdateCarrierAccountRes interface {

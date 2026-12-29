@@ -33,7 +33,7 @@ import {
 import { careKey, listCareHistory } from "./careApi";
 import { ContactBadge, Phone, Reason } from "./careParts";
 import { CONTACTS, CONTACT_TEXT, KIND_TEXT, METHODS, METHOD_TEXT } from "./careRules";
-import type { CareResult } from "./careTypes";
+import type { CareResult } from "../../../api";
 import { ResultPopup } from "./ResultPopup";
 import { useCareReasons } from "./useCare";
 
@@ -129,7 +129,7 @@ export function HistoryTab({ customerId }: { customerId?: string }) {
   const filter = {
     ...(customerId === undefined ? {} : { customerId }),
     ...(code === "" ? {} : { code }),
-    ...(digits.length < 3 ? {} : { phone: digits }),
+    ...(digits.length < 4 ? {} : { q: digits }),
     ...(contact === undefined ? {} : { contact }),
     ...(method === undefined ? {} : { method }),
     ...(f.reason === "" ? {} : { reasonId: f.reason }),
@@ -167,8 +167,8 @@ export function HistoryTab({ customerId }: { customerId?: string }) {
               }}
             />
             <SearchBox
-              label="SĐT"
-              placeholder="SĐT"
+              label="SĐT, ít nhất 4 số"
+              placeholder="SĐT, từ 4 số"
               maxLength={20}
               className="md:w-44"
               value={f.phone}

@@ -45,13 +45,13 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 
 | # | Module | Màn hình | Chủ shop chốt màn | Máy chủ | Nối API | Nghiệm thu máy chủ thật | Còn lại |
 |---|---|---|---|---|---|---|---|
-| 1 | Đơn hàng | 6/10 | ✅ 23/12, 27/12 | 13/15 | ✅ 27/12 | ✅ 28/12 | Tài khoản SPX chạy thật, in ra giấy. Mở khóa 28/12: Yêu cầu về đơn, Đặt cọc, Cần gọi lại, Chuyển chậm |
-| 2 | Sản phẩm | 9/9 | ✅ 25/12, 28/12 | 6/6 | ✅ 28/12 | ✅ 28/12, trừ tab Website | Deploy PR 274 rồi thử tab Website trên trang thật |
+| 1 | Đơn hàng | 6/10 | ✅ 23/12, 27/12 | 13/15 | ✅ 27/12 | ✅ 28/12 | Tài khoản SPX chạy thật, in ra giấy. Mở khóa 28/12: Yêu cầu về đơn, Đặt cọc, Cần gọi lại, Chuyển chậm: xong mã 29/12, chờ gộp, chốt giao diện, nghiệm thu trang thật |
+| 2 | Sản phẩm | 9/9 | ✅ 25/12, 28/12 | 6/6 | ✅ 28/12 | ✅ 28/12, 29/12 | Website chưa hiện bài viết chi tiết: chờ mã web |
 | 3 | Kho hàng | 9/9 | ✅ 25/12 | 6/6 | ✅ 25/12 | ✅ 28/12 |  |
 | 4 | Khách hàng | 7/7 | ✅ 25/12 | 3/3 | ✅ 25/12 | ⬜ Chưa | Nghiệm thu với máy chủ thật |
 | 5 | Tổng quan | 4/4 | ✅ 25/12 | 4/4 | ✅ 26/12 | ✅ 28/12 |  |
 | 6 | Báo cáo | 6/6 | ✅ 26/12 | 5/5 | ✅ 26/12 | ✅ 28/12 |  |
-| 7 | Khuyến mãi | 4/7 | ✅ 27/12 | 5/6 | ✅ 25/12 | ✅ 28/12 | Mở khóa 28/12: Chiến dịch, Quà sinh nhật, Flash sale. Các cột ✅ là của Coupon |
+| 7 | Khuyến mãi | 4/7 | ✅ 27/12 | 6/6 | ✅ 25/12 | ✅ 28/12 | Mở khóa 28/12: Chiến dịch, Quà sinh nhật, Flash sale. Các cột ✅ là của Coupon |
 | 8 | Cài đặt | 6/6 | ✅ 25/12 | 3/3 | ✅ 25/12 | ✅ 27/12 | SPX thật, in ra giấy |
 | 8 | Phân quyền | 7/7 | ✅ 26/12 | 8/8 | ✅ 28/12 | ✅ 28/12 | Đã bật đăng nhập mới trên máy chủ dev; còn thử điện thoại thật |
 | 9 | Hộp chat | 8/9 | ✅ 27/12 | 5/5 | ✅ 28/12 | ✅ 28/12, chỉ xem | Gỡ màn cũ (Màn 9b): chờ chủ shop OK danh sách xóa. Chưa bật gửi thật |
@@ -116,3 +116,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 28/12/2026 · Khuyến mãi · KM-4: chiến dịch có Nơi áp, chọn danh mục cha thì tính cả danh mục con (web, giỏ hàng, banner cùng một luật), xem trước báo số sản phẩm trùng chiến dịch khác · chưa có màn hình, chưa deploy.
 - 28/12/2026 · Tổng quan · nghiệm thu lại trên máy chủ dev sau khi PR #252 lên (20:54) · đạt. Tạo một đơn và phiếu trả thử: Đơn mới ghi "Khách trả", −379.000đ; doanh thu, lợi nhuận, số đơn đổi đúng, đơn trả không bị cộng vào. 15 đơn trong ngày cộng tay khớp 8.279.000đ. Cửa hàng, Cột, cách xem biểu đồ đạt; 375, 768 không tràn. Đơn và khách thử đã xóa; ở lại đơn trả đã hủy DH29235646 (phiếu TH0000018), vì đơn trả không xóa riêng được. Chưa kiểm: điện thoại thật.
 - 29/12/2026 · Khuyến mãi · KM-5: đơn nhân viên lên và đơn chốt live lấy giá chiến dịch có Nơi áp "Mọi đơn", không cần quyền giảm giá; lệch giá thì báo giá mới, không tạo đơn; sửa đơn giữ giá đã chốt với khách (ADR-56) · form đơn chưa nối, chưa deploy.
+- 28/12/2026 · Khuyến mãi · KM-6: mã sinh nhật phát mới dùng được cả ở đơn nhân viên lên, đúng khách mới dùng được; mã đã phát trước đó vẫn chỉ dùng trên web. Chưa deploy.

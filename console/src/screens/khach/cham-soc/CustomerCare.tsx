@@ -14,7 +14,7 @@ import { phonesOf } from "../DetailInfo";
 import { setCareFlags } from "./careApi";
 import { KindBadge } from "./careParts";
 import { dueText } from "./careRules";
-import type { CareTask } from "./careTypes";
+import type { CareTask } from "../../../api";
 import { HistoryTab } from "./HistoryTab";
 import { useCareProfile, useCareReload } from "./useCare";
 import { LogPopup, WorkPopup } from "./WorkPopup";
@@ -37,7 +37,7 @@ export function CustomerCare({ c }: { c: Customer }) {
   const { can } = usePerms();
   const [open, setOpen] = useState<CareTask | "log" | null>(null);
   const flags = useWriteAction(setCareFlags);
-  const work = can("conversation.reply") && c.deletedAt === undefined;
+  const work = can("customer.care.work") && c.deletedAt === undefined;
   const p = q.data;
   const close = () => {
     setOpen(null);
@@ -117,6 +117,7 @@ export function CustomerCare({ c }: { c: Customer }) {
         <LogPopup
           c={{ id: c.id, code: c.code, name: c.fullName, ...(phone === undefined ? {} : { phone }) }}
           others={p.openTasks.length}
+          quiet={p.doNotContact}
           onClose={close}
         />
       )}

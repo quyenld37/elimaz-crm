@@ -76,6 +76,7 @@ import {
   type OrderReportFilter,
 } from "../../shared/orderReport";
 import { BulkBar } from "./BulkBar";
+import { CallbackList, useCallbackCount } from "./CallbackList";
 import type { FormDraft } from "./formRules";
 import { linkChips, linkDaysText, linkFilters, linkQuery } from "./linkFilters";
 import { EMPTY_HINT } from "./listRules";
@@ -86,6 +87,7 @@ import { NewOrder } from "./OrderForm";
 import { fromNewOrderLink, fromOrderLink, rememberSeed, seedOfOrder } from "../../shared/newOrder";
 import { DesktopTable, PhoneRow, type RowProps } from "./OrderTable";
 import { PrintDialog } from "./PrintDialog";
+import { StuckList, useStuckCount } from "./StuckList";
 import { STATUS_FILTERS, TABS, sliceCount, sliceQuery, type SubTab } from "./tabs";
 import { DETAIL_TABS, useOrderJobs } from "./useOrderJobs";
 import { useStaff } from "./useStaff";
@@ -98,8 +100,13 @@ const NARROW = "(width < 1440px)";
 const onNarrow = subscribeMedia(NARROW);
 const isNarrow = () => window.matchMedia(NARROW).matches;
 
+/** Tab con là danh sách riêng: khóa quyền để thấy nó. */
+const VIEW_PERM = { callbacks: PERM.callbackWork, stuck: PERM.shipmentRead } as const;
+const unlocked = (s: SubTab) => s.slice !== undefined || s.view !== undefined;
+
 /** Bộ lọc trong đường link; đổi bộ lọc không thêm một bước "quay lại". */
 function useFilters() {
+  const { can } = usePerms();
   const [sp, setSp] = useSearchParams();
   const from: unknown = useLocation().state;
   const set = (patch: Record<string, string>) => {
@@ -111,8 +118,9 @@ function useFilters() {
   const status = STATUS_FILTERS.find((s) => s.key === sp.get("tt"));
   // Cần xử lý mở thẳng tab con đầu như Nhanh; In & đóng gói thì để tất cả.
   const sub =
-    tab?.subs?.find((s) => s.key === sp.get("con") && s.slice !== undefined) ??
-    (tab?.key === "todo" ? tab.subs?.[0] : undefined);
+    tab?.subs?.find(
+      (s) => s.key === sp.get("con") && unlocked(s) && (s.view === undefined || can(VIEW_PERM[s.view])),
+    ) ?? (tab?.key === "todo" ? tab.subs?.[0] : undefined);
   // Mở từ một ô báo cáo: kỳ của ô đó thay cho "30 ngày qua" mặc định.
   const report = readOrderReport(sp);
   const defaultRange: Range = report === undefined ? DEFAULT_RANGE : "all";
@@ -271,6 +279,8 @@ export function OrderList() {
     queryFn: () => unwrap(countOrders({ query: base })),
   });
 
+  // Cần gọi lại, Chuyển chậm: danh sách riêng thay cho bảng đơn.
+  const view = f.status === undefined ? f.sub?.view : undefined;
   const slice = f.status?.slice ?? f.sub?.slice ?? f.tab?.slice ?? { labels: [] };
   const filter: NonNullable<ListOrdersData["query"]> = { ...base, ...sliceQuery(slice) };
   const { key: filterKey, cursors, cursor, picked, goTo, pick, toggle } = usePickedCursors([filter, f.size]);
@@ -278,12 +288,13 @@ export function OrderList() {
   const query = { ...filter, limit: size, ...(cursor === undefined ? {} : { cursor }) };
   const list = useQuery({
     queryKey: queryKey(ORDER_TOPIC, "list", query),
+    enabled: view === undefined,
     meta: { realtimeManual: true },
     refetchInterval: REFRESH_MS,
     placeholderData: keepPreviousData,
     queryFn: () => unwrap(listOrders({ query })),
   });
-  const rows: readonly OrderListItem[] = list.data?.items ?? [];
+  const rows: readonly OrderListItem[] = view === undefined ? (list.data?.items ?? []) : [];
   const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   const total = counts.data === undefined ? undefined : sliceCount(counts.data, slice);
 
@@ -352,15 +363,19 @@ export function OrderList() {
       <Card className="min-h-0 flex-1 gap-0 py-0">
         <OrderTabs f={f} counts={counts.data} />
         <SubTabs f={f} counts={counts.data} />
-        <Toolbar
-          f={f}
-          search={search}
-          sources={sources.items}
-          staff={staff}
-          phone={phone}
-          menu={<ColumnMenu c={columns} />}
-        />
-        {chips.length > 0 && (
+        {view === "callbacks" && <CallbackList onOpenOrder={row.open} />}
+        {view === "stuck" && <StuckList onOpenOrder={row.open} />}
+        {view === undefined && (
+          <Toolbar
+            f={f}
+            search={search}
+            sources={sources.items}
+            staff={staff}
+            phone={phone}
+            menu={<ColumnMenu c={columns} />}
+          />
+        )}
+        {view === undefined && chips.length > 0 && (
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b px-3 pb-3">
             {chips.map((c) => (
               <Button
@@ -391,9 +406,12 @@ export function OrderList() {
         )}
         <div
           ref={scroller}
-          className="min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible"
+          className={cn(
+            "min-h-0 flex-1 md:overflow-y-auto [&_[data-slot=table-container]]:overflow-visible",
+            view !== undefined && "hidden",
+          )}
         >
-          {list.data === undefined && list.isError ? (
+          {view !== undefined ? null : list.data === undefined && list.isError ? (
             <ErrorBlock error={list.error} what="danh sách đơn" onRetry={() => void list.refetch()} />
           ) : list.data === undefined ? (
             <Loading phone={phone} />
@@ -591,8 +609,7 @@ function CreateButton({ onNew }: { onNew: () => void }) {
   );
 }
 
-const lockedText = (s: SubTab) =>
-  s.slice === undefined && <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />;
+const lockedText = (s: SubTab) => !unlocked(s) && <Lock aria-label="Đang khóa, sẽ làm sau" className="size-3.5" />;
 
 function OrderTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined }) {
   return (
@@ -631,18 +648,28 @@ function OrderTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined 
 }
 
 function SubTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined }) {
+  const { can } = usePerms();
+  const shown = f.tab?.key === "todo" && f.status === undefined;
+  const callbacks = useCallbackCount(shown && can(VIEW_PERM.callbacks));
+  const stuck = useStuckCount(shown && can(VIEW_PERM.stuck));
+  const countOf = (s: SubTab) => {
+    if (s.view === "callbacks") return callbacks === undefined ? undefined : formatCount(callbacks);
+    if (s.view === "stuck") return stuck;
+    return s.slice === undefined || counts === undefined ? undefined : formatCount(sliceCount(counts, s.slice));
+  };
   if (f.tab?.subs === undefined || f.status !== undefined) return null;
   return (
     <div className="no-scrollbar flex shrink-0 gap-2 overflow-x-auto px-3 pt-3">
       {f.tab.subs.map((s) => {
         const on = s.key === f.sub?.key;
+        if (s.view !== undefined && !can(VIEW_PERM[s.view])) return null;
         return (
           <Button
             key={s.key}
             size="sm"
             variant="secondary"
             aria-pressed={on}
-            disabled={s.slice === undefined}
+            disabled={!unlocked(s)}
             className={cn(
               "rounded-full px-3 text-xs text-foreground-mid max-md:h-9",
               on && "bg-primary-soft text-primary-strong ring-1 ring-primary ring-inset hover:bg-primary-soft",
@@ -653,9 +680,7 @@ function SubTabs({ f, counts }: { f: Filters; counts: OrderCounts | undefined })
           >
             {s.text}
             {lockedText(s)}
-            {s.slice !== undefined && counts !== undefined && (
-              <span className="tabular-nums opacity-70">{formatCount(sliceCount(counts, s.slice))}</span>
-            )}
+            {countOf(s) !== undefined && <span className="tabular-nums opacity-70">{countOf(s)}</span>}
           </Button>
         );
       })}

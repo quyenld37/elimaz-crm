@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 import {
   afterSave,
-  canEdit,
   contactText,
   daysError,
   draftErrors,
@@ -15,7 +14,7 @@ import {
   vnDayEnd,
   type Draft,
 } from "./careRules";
-import type { CareKind } from "./careTypes";
+import type { CareKind } from "../../../api";
 
 // 28/12/2026 10:00 giờ Việt Nam.
 const NOW = Date.parse("2026-12-28T10:00:00+07:00");
@@ -106,11 +105,10 @@ it("không hài lòng: thêm việc xử lý, riêng việc xử lý thì còn m
   expect(afterSave("reached", { happy: false }, { kind: "unhappy", missed: 0 })).toContain("còn mở");
 });
 
-it("chỉ sửa kết quả của mình, trong ngày", () => {
-  const r = { byId: "a", at: "2026-12-28T00:10:00+07:00" };
-  expect(canEdit(r, "a", NOW)).toBe(true);
-  expect(canEdit(r, "b", NOW)).toBe(false);
-  expect(canEdit({ ...r, at: "2026-12-27T23:59:00+07:00" }, "a", NOW)).toBe(false);
+it("khách bật Không liên hệ: không thêm việc", () => {
+  expect(afterSave("reached", { happy: false }, undefined, true)).toContain("không thêm việc");
+  expect(afterSave("callback", undefined, undefined, true)).toContain("không thêm việc");
+  expect(afterSave("reached", { happy: true }, undefined, true)).toContain("lịch sử");
 });
 
 it("số ngày của kịch bản từ 1 đến 365", () => {

@@ -4,7 +4,7 @@
 -- name: LockCustomers :many
 -- Khóa cả tập hồ sơ theo id tăng dần (LockRows chạy trên kết quả đã sắp) và trả gốc đọc dưới khóa.
 -- deleted: hồ sơ đã xóa (Task 570): gộp, hoàn tác gộp từ chối.
-SELECT c.id, c.tenant_id, c.root_id, c.do_not_contact, c.do_not_contact_at,
+SELECT c.id, c.tenant_id, c.root_id, c.do_not_contact, c.do_not_contact_at, c.no_ads,
        (to_jsonb(c) ->> 'deleted_at' IS NOT NULL)::bool AS deleted
 FROM customer.customers AS c
 WHERE c.id = ANY (@ids::uuid[])

@@ -6,7 +6,6 @@ import { keepPreviousData, useInfiniteQuery, useQuery, type QueryClient } from "
 import { useEffect, useState } from "react";
 import {
   getCustomerDeliveryStats,
-  getFulfillmentSettings,
   getMe,
   getShipment,
   getShipmentCod,
@@ -156,15 +155,6 @@ export function useDeliveryStats(customerId: string | undefined) {
     queryKey: queryKey("customer.delivery_stats", customerId ?? ""),
     enabled: customerId !== undefined && customerId !== "",
     queryFn: () => unwrap(getCustomerDeliveryStats({ path: { id: customerId ?? "" } })),
-  });
-}
-
-/** Cài đặt vận chuyển (cân nặng mặc định mỗi món để gợi ý). */
-export function useFulfillmentSettings(enabled: boolean) {
-  return useQuery({
-    queryKey: queryKey("fulfillment.settings"),
-    enabled,
-    queryFn: () => unwrap(getFulfillmentSettings()),
   });
 }
 

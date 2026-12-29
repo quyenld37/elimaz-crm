@@ -59,7 +59,8 @@ Không ghi mã tài khoản, số điện thoại.
 - Lấy SĐT của nhân viên tạo đơn thay cho SĐT cửa hàng. Cho phép chọn kho lấy hàng khác địa chỉ kho xử lý đơn.
 - Gửi đơn sang hãng bị lỗi thì trạng thái đơn: đang để "Giữ nguyên trạng thái trước khi gửi".
 - Trạng thái đơn sau khi gửi hãng: "Chờ thu gom". Trạng thái đơn sau khi hãng báo Đã chuyển hoàn: "Đang hoàn".
-- Shop tự mang hàng ra bưu cục. Thu phí khi khách từ chối nhận hàng: Áp dụng cho tất cả đơn, hoặc Tùy chọn.
+- Shop tự mang hàng ra bưu cục. Thu phí khi khách từ chối nhận hàng: "Áp dụng cho tất cả đơn" hoặc "Lựa chọn theo từng đơn", kèm
+  số tiền. Shop đang bật, áp dụng cho tất cả đơn, 30.000đ (xem 28/12/2026).
 - **Không có** mục cân nặng mặc định mỗi món, không có mục số giờ coi là chuyển chậm, không có mục ai trả phí.
 
 **Cài đặt phí ship báo khách:** áp cho đơn tạo ở Nhanh, website, Vpage. Điều kiện theo giá trị đơn, số lượng sản phẩm, tỉnh thành. Nhiều cài đặt cùng thỏa thì lấy theo độ ưu tiên 1 đến 30. Cột: Tên cài đặt, Điều kiện, Phí ship báo khách, Độ ưu tiên. Shop có 1 dòng: phí cố định 30.000 cho ba hãng Viettel, Best Express, Shopee Express.

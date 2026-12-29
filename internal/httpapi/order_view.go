@@ -168,6 +168,8 @@ func orderListRoutes() []string {
 		"listStockMoves", "listStockMoveLines", "getStockMove", "listAgedReservations", "applyStocktake",
 		"listCoupons", "createCoupon", "getCoupon", "updateCoupon", "listCouponRedemptions", "listBirthdayCustomers",
 		"exportBirthdayCustomers", "listCustomerCalls", "listLiveComments", "createFallbackImport", "getFallbackImport",
+		"listCareTasks", "createCareTask", "getCareTask", "recordCareResult", "editCareResult", "listCareHistory", "getCareProfile",
+		"setCareFlags",
 	}
 }
 

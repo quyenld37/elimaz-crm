@@ -1,6 +1,6 @@
 // Làm một việc (việc 2): bên trái là khách, đơn, gợi ý, lần chăm sóc trước; bên phải liên hệ rồi ghi kết quả.
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Eye, Headset, Lightbulb, MessageCircle, Phone as PhoneIcon, Undo2 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,15 +22,34 @@ import {
   usePerms,
 } from "../../../shared/khung";
 import { isMasked } from "../../../shared/phone";
-import { careKey, getCareTask } from "./careApi";
+import { careKey, getCareTask, touchCareTask } from "./careApi";
 import { ContactBadge, KindBadge, Phone, Reason } from "./careParts";
 import { KIND_TEXT, dueText, reachOf } from "./careRules";
-import type { CareCustomer, CareResult, CareTaskDetail } from "./careTypes";
+import type { CareCustomer, CareResult, CareTaskDetail } from "../../../api";
 import { DeclineAsk, ResultFields, useResult, ResultForm } from "./ResultFields";
 import { ResultFacts } from "./ResultPopup";
 
+/** Nhịp báo "đang mở việc này" và đọc lại ai đang mở; máy chủ quên sau 75 giây. */
+const BEAT_MS = 30_000;
+
 export function WorkPopup({ taskId, onNext, onClose }: { taskId: string; onNext: () => void; onClose: () => void }) {
-  const q = useQuery({ queryKey: careKey("task", taskId), queryFn: () => getCareTask(taskId) });
+  const q = useQuery({
+    queryKey: careKey("task", taskId),
+    queryFn: () => getCareTask(taskId),
+    refetchInterval: BEAT_MS,
+  });
+  const open = q.data?.status === "open";
+  useEffect(() => {
+    if (!open) return;
+    const beat = () => {
+      touchCareTask(taskId).catch(() => undefined);
+    };
+    beat();
+    const timer = setInterval(beat, BEAT_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [taskId, open]);
   const [returning, setReturning] = useState<string | null>(null);
   // Vừa lưu xong: giữ khung cho tới khi sang việc kế, không nhảy sang "đã có người làm".
   const [saved, setSaved] = useState(false);
@@ -274,7 +293,9 @@ function DoneAlready({ t, onNext, onClose }: { t: CareTaskDetail; onNext: () => 
         <div>
           <KindBadge kind={t.kind} />
         </div>
-        {r !== undefined && (
+        {r === undefined ? (
+          <p>Máy đã đóng việc này vì không còn cần làm. Kết quả bạn chọn chưa được lưu.</p>
+        ) : (
           <>
             <p>
               <b>{r.byName}</b> đã làm lúc <span className="tabular-nums">{formatDateTime(r.at)}</span>. Kết quả bạn
@@ -315,9 +336,20 @@ function AskReturn({ orderId, onLater, onClose }: { orderId: string; onLater: ()
 }
 
 /** Ghi chăm sóc từ hồ sơ khách, không thuộc việc nào. */
-export function LogPopup({ c, others, onClose }: { c: CareCustomer; others: number; onClose: () => void }) {
+export function LogPopup({
+  c,
+  others,
+  quiet,
+  onClose,
+}: {
+  c: CareCustomer;
+  others: number;
+  quiet: boolean;
+  onClose: () => void;
+}) {
   const s = useResult({
     task: undefined,
+    quiet,
     customerId: c.id,
     method: "call",
     onSaved: () => {

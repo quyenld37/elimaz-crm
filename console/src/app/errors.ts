@@ -133,7 +133,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   carrier_account_unavailable:
     "Tài khoản hãng chưa sẵn sàng (chưa kết nối, tạm dừng hoặc lỗi khóa). Chọn tài khoản khác hoặc báo quản lý",
   cod_locked_by_shipment: "Đơn đã gửi hãng, không đổi được tiền thu hộ. Ghi tiền sau khi vận đơn kết thúc hoặc đã hủy",
-  correction_blocked: "Chưa sửa được: vận đơn đã có tiền về trong bảng kê đã chốt. Kế toán điều chỉnh tiền trước",
+  correction_blocked:
+    "Chưa sửa được: đơn đã có phiếu khách trả hoặc đổi hàng (phiếu chưa nhận thì hủy phiếu trước), hoặc tiền COD đã về trong bảng kê đã chốt (kế toán điều chỉnh tiền trước)",
   exchange_credit_pending:
     "Đơn đổi chưa có phiếu cấn trừ tiền món trả. Chờ vài giây rồi gửi lại; chờ lâu mà chưa có thì tích Gửi không cấn trừ (khách trả đủ COD, tiền món trả hoàn qua Nghĩa vụ hoàn)",
   create_in_progress: "Đang gửi hãng hoặc chưa rõ hãng đã tạo vận đơn. Chờ kết quả hoặc xử lý mục Không rõ trước",
@@ -263,6 +264,11 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   page_read_only: "Page đang chỉ xem, chưa bật được tự động",
   mode_mismatch: "Chế độ gửi của Page đã đổi. Tải lại trang rồi thử lại",
   old_tool_not_confirmed: "Xác nhận đã tắt tự động ở công cụ cũ trước khi mở gửi",
+  care_result_locked:
+    "Không sửa được kết quả này. Chỉ sửa được kết quả của chính bạn, trong ngày, khi khách chưa có lần chăm sóc mới hơn",
+  care_task_exists: "Khách đang có việc cùng loại chưa làm",
+  customer_do_not_contact: "Khách này đang bật Không liên hệ. Tắt trong hồ sơ khách rồi thêm việc",
+  customer_no_ads: "Khách này không nhận quảng cáo nên không thêm được việc mời mua",
   rule_not_configured: "Có quy tắc tự động chưa cài đặt cho Page này",
   import_exists: "Tệp này đã được nhập trước đó",
   run_in_progress: "Đang có một lượt chạy đêm mở chưa xong",

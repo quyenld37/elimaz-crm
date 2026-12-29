@@ -38,7 +38,7 @@ func TestLoadSettings_Defaults(t *testing.T) {
 		"quote": {got.QuoteValidMinutes, 30}, "watch": {got.ReturnRisk.WatchMinReturned, 1},
 		"high": {got.ReturnRisk.HighMinReturned, 2}, "rate": {got.ReturnRisk.HighRateBP, 3000},
 		"cod overdue": {got.CODOverdueDays, 14}, "aged held": {got.AgedDays.Held, 20},
-		"aged transit": {got.AgedDays.InTransit, 180},
+		"aged transit": {got.AgedDays.InTransit, 180}, "fee on refuse": {int(got.FeeOnRefuse), 30000},
 	}
 	for name, v := range want {
 		if v[0] != v[1] {
@@ -70,6 +70,9 @@ func TestSettings_Validate(t *testing.T) {
 		{"cod 0", "codOverdueDays", func(s *fulfillment.Settings) { s.CODOverdueDays = 0 }},
 		{"held 0", "agedDays.held", func(s *fulfillment.Settings) { s.AgedDays.Held = 0 }},
 		{"transit 0", "agedDays.inTransit", func(s *fulfillment.Settings) { s.AgedDays.InTransit = 0 }},
+		{"phí từ chối 4.999", "feeOnRefuse", func(s *fulfillment.Settings) { s.FeeOnRefuse = 4999 }},
+		{"phí từ chối 100.001", "feeOnRefuse", func(s *fulfillment.Settings) { s.FeeOnRefuse = 100001 }},
+		{"phí từ chối âm", "feeOnRefuse", func(s *fulfillment.Settings) { s.FeeOnRefuse = -1 }},
 		{"stuck 0", "stuckHours.shipping", func(s *fulfillment.Settings) { s.StuckHours["shipping"] = 0 }},
 		{"stuck thiếu", "stuckHours.returning", func(s *fulfillment.Settings) { delete(s.StuckHours, "returning") }},
 		{"stuck lạ", "stuckHours.lost", func(s *fulfillment.Settings) { s.StuckHours["lost"] = 5 }},
@@ -95,6 +98,12 @@ func TestSettings_Validate(t *testing.T) {
 	ok.ReturnRisk.HighRateBP = 1
 	if err := ok.Validate(); err != nil {
 		t.Errorf("HighRateBP 1 hợp lệ: %v", err)
+	}
+	for _, v := range []int64{0, 5000, 100000} {
+		ok.FeeOnRefuse = v
+		if err := ok.Validate(); err != nil {
+			t.Errorf("FeeOnRefuse %d hợp lệ: %v", v, err)
+		}
 	}
 	a, b := fulfillment.DefaultSettings(), fulfillment.DefaultSettings()
 	a.StuckHours["shipping"] = 1

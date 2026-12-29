@@ -70,7 +70,8 @@ var lockOrderFrame = map[string][]string{
 		"conversation.conversations", "conversation.conversation_tag_links", "conversation.conversation_assignments",
 		"conversation.reminders", "conversation.live_sessions", "conversation.live_comment_claims", "conversation.messages",
 		"conversation.message_revisions", "conversation.automation_rules", "conversation.automation_runs",
-		"conversation.call_logs", "conversation.presence",
+		"conversation.call_logs", "conversation.care_tasks", "conversation.care_results", "conversation.care_viewers",
+		"conversation.presence",
 	},
 	"8": {
 		"fulfillment.carrier_accounts", "fulfillment.shipments", "fulfillment.shipment_events",

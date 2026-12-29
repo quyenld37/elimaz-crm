@@ -51,7 +51,10 @@ type ShipInput struct {
 	Options                                  Options
 	// OptionsSet: bên gọi đã gửi options, kể cả khi mọi ô trống hay 0đ → không thay bằng mặc định của tài khoản (khớp
 	// QuoteRequest.Options khác nil).
-	OptionsSet   bool
+	OptionsSet bool
+	// FeeOnRefuse: phí thu khi khách từ chối nhân viên đã đặt ở đơn (0: tắt), thay mức chung khi dùng tùy chọn mặc định và
+	// hãng có tùy chọn này; nil: chưa đụng tới, theo mức chung.
+	FeeOnRefuse  *int64
 	TrackingCode string
 	FeeActual    *int64
 	Authorize    Authorize
@@ -286,12 +289,15 @@ type shipPlan struct {
 }
 
 // shipPlan dựng dữ liệu gửi: nơi nhận shipTo(o), kiện QuoteParcel (cùng nguồn với báo phí để InputHash khớp) cộng
-// kích thước của in, dịch vụ và tùy chọn mặc định của tài khoản khi in để trống. Cài đặt chỉ đọc khi cần cân mặc định.
+// kích thước của in, dịch vụ mặc định của tài khoản và defaultOptions khi in để trống. Cài đặt chỉ đọc khi cần.
 // Giao một phần (allow) với hãng nhận tùy chọn đó → danh sách món shipItems (thiếu cân nặng → ErrItemWeightMissing).
 func (s *Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc store.ShareAccountForShipRow, o order.Order,
 ) (shipPlan, error) {
 	var st Settings
-	if in.WeightGrams <= 0 {
+	useDefaults := !in.OptionsSet && in.Options == (Options{})
+	ad, ok := s.adapter(acc.CarrierKey)
+	refuseFee := useDefaults && ok && ad.Capabilities().FeeOnRefuse
+	if in.WeightGrams <= 0 || refuseFee {
 		var err error
 		if st, _, err = LoadSettings(ctx, tx); err != nil {
 			return shipPlan{}, err
@@ -303,15 +309,17 @@ func (s *Service) shipPlan(ctx context.Context, tx pgx.Tx, in ShipInput, acc sto
 	if p.service == "" {
 		p.service = acc.DefaultService
 	}
-	if !in.OptionsSet && p.options == (Options{}) {
-		var d optionsDoc
-		if err := json.Unmarshal(acc.DefaultOptions, &d); err != nil {
-			return shipPlan{}, fmt.Errorf("đọc tùy chọn mặc định của tài khoản hãng: %w", err)
+	if useDefaults {
+		var err error
+		if p.options, err = s.defaultOptions(acc.DefaultOptions, acc.CarrierKey, st); err != nil {
+			return shipPlan{}, err
 		}
-		p.options = d.options()
+		if refuseFee && in.FeeOnRefuse != nil {
+			p.options.FeeOnRefuse = *in.FeeOnRefuse
+		}
 	}
 	if p.options.PartialDelivery == PartialAllow {
-		if ad, ok := s.adapter(acc.CarrierKey); ok && ad.Capabilities().PartialDelivery {
+		if ok && ad.Capabilities().PartialDelivery {
 			items, err := shipItems(ctx, store.New(tx), o)
 			if err != nil {
 				return shipPlan{}, err
