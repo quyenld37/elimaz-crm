@@ -13,7 +13,7 @@ Nội dung của Nhanh: `docs/luong-nhanh/khach-hang.md`. Giao diện: `DESIGN.m
 - Tặng mã theo nhóm: mỗi khách một mã riêng; mỗi nhóm có mức giảm mặc định.
 - Không có bước nhận việc: ai thấy thì làm, xong ghi tên người làm.
 - Số tin chăm sóc tối đa mỗi khách mỗi tuần cài được, mặc định 2.
-- Gửi tự động qua Pancake (trang Facebook, Zalo OA), không dùng nick cá nhân.
+- Gửi tự động qua trang Facebook, Zalo OA, không dùng nick cá nhân. Đường gửi: Facebook qua Pancake, Zalo nối thẳng theo SĐT (chủ shop chốt lại 29/12, việc 10).
 - Không làm: điểm thưởng, app khách hàng, video.
 
 ## Học được gì từ bên khác
@@ -68,7 +68,7 @@ Chỗ chọn khi dựng màn (chủ shop chốt 29/12):
 - Báo cáo: dưới 20 việc hay 20 khách thì chỉ hiện số lượng, không hiện %. Danh sách bên dưới tối đa 50 việc.
 - Lọc theo nhóm ở Danh sách khách hàng thay mục khóa "Nhóm".
 
-Đợt 3, khóa tới khi chốt luật gửi tin:
+Đợt 3, đã chốt kênh gửi 29/12; còn khóa tới khi chốt 14 luật và shop có gói Zalo OA:
 
 - [ ] 10. Gửi tự động
 
@@ -251,11 +251,11 @@ Chỗ chọn khi dựng màn (chủ shop chốt 29/12):
 
 ## Việc 10 (khóa). Gửi tự động
 
-Trạng thái: **luật gửi tin soạn 29/12/2026, chờ chủ shop chốt.** Chưa viết mã, chưa gửi tin nào.
+Trạng thái: **chủ shop chốt kênh gửi 29/12/2026.** 14 luật gửi tin bên dưới còn là đề xuất. Chưa viết mã, chưa gửi tin nào.
 
-### Điều mới biết 29/12: Pancake không gửi được tin mẫu ngoài 24 giờ
+### Điều mới biết 29/12: Pancake chat không gửi được tin mẫu ngoài 24 giờ
 
-Tài liệu API của Pancake chỉ có tin thường trong hội thoại, trả lời bình luận, nhắn riêng từ bình luận, thẻ TikTok Shop và tin mẫu WhatsApp. **Không có** lệnh gửi Utility Messages, Marketing Messages của Facebook hay ZBS của Zalo. Mới đọc tài liệu, chưa hỏi Pancake.
+Tài liệu API của Pancake chat (thứ CRM đang nối) chỉ có tin thường trong hội thoại, trả lời bình luận, nhắn riêng từ bình luận, thẻ TikTok Shop và tin mẫu WhatsApp. **Không có** lệnh gửi Utility Messages, Marketing Messages của Facebook hay ZBS của Zalo. Mới đọc tài liệu, chưa hỏi Pancake. Pancake POS là phần mềm khác, gửi được Zalo theo SĐT, nhưng phải đưa đơn sang đó; CRM đã giữ đơn nên không dùng.
 
 Hỏi thăm rơi vào 3 ngày sau giao, nên phần lớn khách đã quá 24 giờ. Đi qua Pancake thì máy nhắn được rất ít khách.
 
@@ -265,15 +265,22 @@ Hỏi thăm rơi vào 3 ngày sau giao, nên phần lớn khách đã quá 24 gi
 | Facebook, Utility Messages nối thẳng Meta | Khách từng nhắn Page, có ở Việt Nam | Tài liệu không nêu phí | Phải xin Meta quyền `page_utility_messaging`; cấm nội dung bán hàng; chưa rõ câu hỏi thăm có được duyệt không |
 | **Zalo, ZBS gửi theo SĐT** | Khách có SĐT dùng Zalo, không cần từng nhắn shop | 300đ mỗi tin thành công, thêm 100đ nếu có nút mở website; chưa VAT | Cần gói OA có mở API, Zalo duyệt từng mẫu; phải nối thẳng Zalo, khác ADR-55 |
 
-### Chủ shop chọn: máy nhắn qua đâu
+### Chủ shop đã chốt 29/12/2026: chia theo kênh nhắn tới được, không theo nguồn đơn
 
-| Cách | Được | Mất | Tốn |
-|---|---|---|---|
-| **A. Zalo ZBS theo SĐT, chỉ cho Hỏi thăm sau nhận (đề xuất)** | Tới được phần lớn người mua, vì đơn nào cũng có SĐT. Nhân viên chỉ gọi khách không nhận được tin hoặc trả lời chưa ưng | Thêm một đường nối ngoài Pancake phải trông | 100 đơn giao khoảng 30.000đ chưa VAT, cộng gói OA. Giá gói các nguồn nói khác nhau: xem trong tài khoản OA của shop |
-| B. Chỉ Facebook trong 24 giờ, qua Pancake | Không tốn tiền, không xin duyệt | Gần như không đỡ việc cho nhân viên | Công làm gần bằng A |
-| C. Giữ nhân viên gọi như hiện tại | Không làm thêm gì | Nhân viên gọi từng khách | 0đ |
+| Khách | Máy làm gì |
+|---|---|
+| Vừa nhắn Page trong 24 giờ | Nhắn Facebook qua Pancake, không tốn phí gửi |
+| Còn lại, dù mua từ Facebook, web hay nguồn khác | Gửi Zalo OA theo SĐT (ZBS) |
+| Zalo không gửi được | Thành việc cho nhân viên gọi |
+| Đơn sàn (Shopee, TikTok) | Không gửi |
 
-Chưa mở được gói OA thì theo C trong lúc chờ. Không khuyên làm B trước.
+- Mỗi khách chỉ nhận một tin ở một kênh. Không rõ kênh đầu đã gửi chưa thì không gửi kênh kia, thành việc cho nhân viên.
+- Khách trả lời ở đâu thì nhân viên trả lời ở đó.
+- **Làm Zalo trước,** nhánh Facebook thêm sau vì ít khách rơi vào. Trong lúc chưa có nhánh Facebook, khách vừa nhắn Page cũng nhận tin Zalo.
+- Chưa có gói Zalo OA mở API thì nhân viên gọi như hiện tại.
+- **Tốn:** 100 đơn giao khoảng 30.000đ chưa VAT, cộng gói OA. Giá gói các nguồn nói khác nhau: xem trong tài khoản OA của shop.
+
+**Các bên khác** (đọc trang hướng dẫn 29/12): [Nhanh](https://pos.manual.nhanh.vn/pos/cai-dat/gui-zalo-zns/cai-dat-gui-zalo), [KiotViet](https://www.kiotviet.vn/gui-tin-nhan-zalo-zns-xac-nhan-mua-hang-tu-dong-ngay-tren-phan-mem-kiotviet/), [Haravan](https://help.haravan.com/docs/customers/automation-marketing/tao-cac-kich-ban-cskh-tu-dong-voi-marketing-automation/), [Sapo](https://www.sapo.vn/blog/tai-kich-hoat-mua-sam-tu-khach-hang-cu) đều gửi qua Zalo OA. [Pancake POS](https://docs.pos.pages.fm/pos/tinh-nang-nang-cao/tin-nhan-tu-dong) gửi cả Messenger, Zalo, SMS theo trạng thái đơn.
 
 ### Luật gửi tin (đề xuất, chung cho mọi kênh)
 
@@ -284,7 +291,7 @@ Chưa mở được gói OA thì theo C trong lúc chờ. Không khuyên làm B 
 | 3 | Tin có mã giảm giá | Máy không gửi, thành việc cho nhân viên (đã chốt 28/12) |
 | 4 | Giờ gửi | 9h–20h. Rơi ngoài giờ thì dời sang 9h hôm sau |
 | 5 | Số lần | Mỗi đơn 1 tin; hai đơn giao cùng tuần gộp 1 tin. Tính vào mức 2 lần liên hệ mỗi khách mỗi tuần |
-| 6 | Ai không được nhắn | Khách bật Không liên hệ; đang có việc không hài lòng; đã gửi yêu cầu đổi trả; đơn đã hoàn; đang nhắn dở với nhân viên trong 24 giờ |
+| 6 | Ai không được nhắn | Khách bật Không liên hệ; đang có việc không hài lòng; đã gửi yêu cầu đổi trả; đơn đã hoàn; khách vừa nhắn mà nhân viên chưa trả lời |
 | 7 | Kiểm lúc nào | Kiểm lại toàn bộ luật ngay trước khi gửi, không chỉ lúc xếp lịch |
 | 8 | Khách trả lời | Máy dừng, chuyển cho nhân viên. Máy không tự trả lời tiếp |
 | 9 | Khách xin dừng | Dừng ngay, bật Không liên hệ, ghi ngày giờ |
