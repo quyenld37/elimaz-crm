@@ -308,7 +308,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   affiliate_suspended:
     "Kỳ chi có CTV đang tạm dừng hoặc đã đóng. Kỳ đang lập thì bấm Làm mới; kỳ đã duyệt thì ghi Chuyển lỗi cho khoản đó.",
   identity_unverified:
-    "Kỳ chi có CTV chưa xác thực lại danh tính sau khi đổi họ tên hoặc SĐT. Xác thực ở hồ sơ CTV rồi làm tiếp.",
+    "Kỳ chi có CTV chưa xác thực lại danh tính sau khi đổi họ tên hoặc SĐT. Xác thực ở hồ sơ CTV rồi làm tiếp. Chưa xác thực được thì bấm Làm mới (kỳ đang lập) hoặc ghi Chuyển lỗi (kỳ đã duyệt).",
   duplicate_identity: "CCCD này đã dùng ở hồ sơ CTV khác",
   affiliate_commission_paid: "Đơn này đã trả hoa hồng cho CTV. Việc này làm shop phải hoàn tiền, chỉ Chủ shop làm được",
   approval_required: "Việc này cần người khác duyệt. Tải lại trang rồi gửi duyệt",

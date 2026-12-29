@@ -331,14 +331,8 @@ func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 		return Run{}, fmt.Errorf("khóa CTV: %w", err)
 	}
 	// Sau khóa CTV: nhập lại hồ sơ hay tạm dừng CTV phải chờ, không lọt giữa lúc kiểm và lúc duyệt.
-	if err := requireVerifiedProfiles(ctx, q, r.ID); err != nil {
-		return Run{}, err
-	}
-	// Sau khi khóa CTV: lệnh tạm dừng, đóng chạy cùng lúc hoặc đã xong (thấy ở đây), hoặc chờ kỳ duyệt xong (Export chặn).
-	if err := requireActiveAffiliates(ctx, q, r.ID); err != nil {
-		return Run{}, err
-	}
-	if err := requireProvenIdentities(ctx, q, r.ID); err != nil {
+	// Lệnh tạm dừng, đóng, đổi họ tên chạy cùng lúc hoặc đã xong (thấy ở đây), hoặc chờ kỳ duyệt xong (Export chặn).
+	if err := requirePayable(ctx, q, r.ID); err != nil {
 		return Run{}, err
 	}
 	for _, p := range ps {
@@ -542,13 +536,7 @@ func (w Writer) Export(ctx context.Context, tx pgx.Tx, runID uuid.UUID, a Actor)
 	if r.Status == RunCancelled {
 		return nil, "", ErrInvalidTransition
 	}
-	if err := requireVerifiedProfiles(ctx, q, r.ID); err != nil {
-		return nil, "", err
-	}
-	if err := requireActiveAffiliates(ctx, q, r.ID); err != nil {
-		return nil, "", err
-	}
-	if err := requireProvenIdentities(ctx, q, r.ID); err != nil {
+	if err := requirePayable(ctx, q, r.ID); err != nil {
 		return nil, "", err
 	}
 	var rows []store.ExportRowsRow
@@ -626,6 +614,17 @@ func PaidThisYear(ctx context.Context, tx pgx.Tx, now time.Time) (YearPaid, erro
 		return YearPaid{}, fmt.Errorf("đã chi trong năm: %w", err)
 	}
 	return out, nil
+}
+
+// requirePayable: mọi điều kiện của khoản thật chờ chuyển, kiểm lúc duyệt kỳ và lúc xuất bảng chuyển khoản.
+func requirePayable(ctx context.Context, q *store.Queries, runID uuid.UUID) error {
+	if err := requireVerifiedProfiles(ctx, q, runID); err != nil {
+		return err
+	}
+	if err := requireActiveAffiliates(ctx, q, runID); err != nil {
+		return err
+	}
+	return requireProvenIdentities(ctx, q, runID)
 }
 
 // requireVerifiedProfiles: hồ sơ nhận tiền của mọi khoản thật chờ chuyển phải đang được duyệt. CTV hay nhân viên sửa số
