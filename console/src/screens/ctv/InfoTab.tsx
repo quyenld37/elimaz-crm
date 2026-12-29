@@ -111,9 +111,9 @@ function Steps({
   const main = primaryOf(actions);
   const approve = actions.find((x) => x.id === "approve");
   const steps = [
-    { id: "verify" as const, text: "Xác thực danh tính", done: detail.affiliate.identityVerified },
     { id: "approve" as const, text: "Duyệt và cấp mã", done: false },
     { id: null, text: "Nhập thông tin nhận tiền", done: detail.profile.exists },
+    { id: null, text: "Kiểm CCCD, duyệt thông tin nhận tiền", done: detail.profile.verified },
   ];
   return (
     <Card className="gap-0 py-0">
@@ -141,10 +141,10 @@ function Steps({
                       onDo(action.id);
                     }}
                   >
-                    {action.id === "approve" ? "Duyệt" : "Xác thực"}
+                    Duyệt
                   </Button>
                 )}
-                {s.id === null && !s.done && onPayout !== undefined && (
+                {i === 1 && !s.done && onPayout !== undefined && (
                   <Button variant="outline" className="h-9 max-md:h-11" onClick={onPayout}>
                     Nhập
                   </Button>

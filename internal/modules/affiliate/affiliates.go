@@ -288,7 +288,8 @@ func (w Writer) VerifyIdentity(ctx context.Context, tx pgx.Tx, id uuid.UUID, ver
 	return w.save(ctx, tx, f, a, now)
 }
 
-// Approve duyệt CTV đang chờ, xếp nhóm tier và cấp mã code (rỗng: tự sinh từ tên).
+// Approve duyệt CTV đang chờ, xếp nhóm tier và cấp mã code (rỗng: tự sinh từ tên). Chưa xác thực danh tính vẫn duyệt được:
+// kỳ chi mới chặn (BlockIdentity).
 func (w Writer) Approve(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, tier, code string, a Actor, now time.Time,
 ) (Affiliate, error) {
 	if err := w.checkRoom(ctx, tx); err != nil {
@@ -300,9 +301,6 @@ func (w Writer) Approve(ctx context.Context, tx pgx.Tx, id uuid.UUID, version in
 	}
 	if f.Status != StatusPending {
 		return Affiliate{}, ErrInvalidTransition
-	}
-	if f.IdentityVerifiedAt == nil {
-		return Affiliate{}, ErrIdentityUnverified
 	}
 	if tier != "" {
 		f.Tier = tier

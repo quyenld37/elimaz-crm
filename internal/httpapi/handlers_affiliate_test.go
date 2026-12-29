@@ -79,8 +79,6 @@ func TestAffiliateAPI_StaffFlow(t *testing.T) { //nolint:gocognit,funlen // mộ
 	if f["phone"] != "+84912345678" || f["status"] != "pending" {
 		t.Fatalf("CTV mới: %v", f)
 	}
-	expect(t, "duyệt khi chưa xác thực", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/approve", affMgr, "a2", `{"version":1}`),
-		http.StatusUnprocessableEntity, "identity_unverified")
 	expect(t, "ghi chú có số giấy tờ", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/verify-identity", affMgr, "a3",
 		`{"version":1,"method":"vneid","note":"CCCD 001234567890"}`), http.StatusUnprocessableEntity, "invalid_input")
 	e.ok("xác thực", e.do(http.MethodPost, "/api/v1/affiliates/"+id+"/verify-identity", affMgr, "a4",

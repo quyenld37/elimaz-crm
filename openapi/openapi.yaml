@@ -12568,7 +12568,7 @@ paths:
   /api/v1/affiliates/{id}/approve:
     post:
       operationId: approveAffiliate
-      summary: Duyệt CTV đang chờ, xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử có giới hạn số CTV
+      summary: Duyệt CTV đang chờ (chưa cần xác thực danh tính), xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử có giới hạn số CTV
       x-permission: affiliate.manage
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -12709,6 +12709,7 @@ paths:
       description: >-
         Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng, hay đã đóng mà còn nợ → 409
         duplicate_identity kèm affiliateId, affiliateCode, debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
+        Tên chủ tài khoản khớp tên CTV thì ghi luôn đã xác thực danh tính.
       x-permission: affiliate.payout.approve
       parameters:
         - $ref: "#/components/parameters/AffiliateID"
@@ -14915,7 +14916,6 @@ components:
         - program_closed
         - pilot_full
         - tier_closed
-        - identity_unverified
         - retroactive_rule
         - self_approval
         - payout_stale

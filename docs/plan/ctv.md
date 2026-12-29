@@ -141,7 +141,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 | Đơn và hoa hồng | Các đơn của CTV này, như bảng ở việc 4 |
 | Lịch sử số dư | Mỗi lần cộng trừ một dòng: ngày, loại (Ghi nhận, Duyệt, Hoàn hàng, Thu hồi, Điều chỉnh, Chi trả), mã đơn, số tiền, người làm |
 
-**Người đang Chờ duyệt** thấy một dải 3 bước ở đầu tab Thông tin: Xác thực danh tính → Duyệt và cấp mã → Nhập thông tin nhận tiền. Bước nào xong thì có dấu tích, bước kế tiếp là nút đặc.
+**Người đang Chờ duyệt** thấy một dải 3 bước ở đầu tab Thông tin: Duyệt và cấp mã → Nhập thông tin nhận tiền → Kiểm CCCD, duyệt thông tin nhận tiền (chủ shop đổi 29/12/2026: duyệt trước, kiểm CCCD lúc nhận tiền). Bước nào xong thì có dấu tích, bước kế tiếp là nút đặc.
 
 **Bấm từng bước:**
 1. Xác thực danh tính → chọn cách: Gặp trực tiếp, Gọi video, Qua VNeID, Cách khác; ghi chú (nhắc: không ghi số giấy tờ, không lưu ảnh giấy tờ) → Lưu.
@@ -153,7 +153,7 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 
 **Khóa gì:** nhắn tin cho CTV từ đây; gộp hai CTV.
 
-**Khi lỗi:** chưa xác thực mà bấm Duyệt → nút khóa, ghi "Cần xác thực danh tính trước". Người khác vừa sửa → tải bản mới, phần đang gõ hỏi trước. Mã đã từng dùng → báo dưới ô, không cấp lại.
+**Khi lỗi:** chưa xác thực vẫn duyệt được, kỳ chi mới chặn. Duyệt thông tin nhận tiền khớp tên CTV thì ghi luôn đã xác thực; khác tên thì phải xác thực riêng. Người khác vừa sửa → tải bản mới, phần đang gõ hỏi trước. Mã đã từng dùng → báo dưới ô, không cấp lại.
 
 **API và cách kiểm:** `getAffiliate`, `updateAffiliate`, `verifyAffiliateIdentity`, `approveAffiliate`, `setAffiliateStatus`, `changeAffiliateCode`, `createAffiliateAdjustment`, `getAffiliateLedger`, `eraseAffiliatePersonalData` đã có; riêng `eraseAffiliatePersonalData` hiện còn ghi đè dữ liệu, đổi sang gắn cờ ở việc 9. Kiểm: từng trạng thái đúng nút; đổi SĐT thì phải xác thực lại; hồ sơ đã xóa.
 

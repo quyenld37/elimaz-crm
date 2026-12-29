@@ -9076,7 +9076,7 @@ export const verifyAffiliateIdentity = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Duyệt CTV đang chờ, xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử có giới hạn số CTV
+ * Duyệt CTV đang chờ (chưa cần xác thực danh tính), xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử có giới hạn số CTV
  */
 export const approveAffiliate = <ThrowOnError extends boolean = false>(
   options: Options<ApproveAffiliateData, ThrowOnError>,
@@ -9169,7 +9169,7 @@ export const revealAffiliatePayoutProfile = <ThrowOnError extends boolean = fals
 /**
  * Duyệt hồ sơ nhận tiền (tên chủ tài khoản khác tên CTV cần lý do)
  *
- * Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng, hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode, debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank.
+ * Mỗi CCCD một CTV: trùng CCCD với CTV đang chờ duyệt, đang hoạt động, tạm dừng, hay đã đóng mà còn nợ → 409 duplicate_identity kèm affiliateId, affiliateCode, debtAmount. Trùng tài khoản ngân hàng thì vẫn duyệt, trả sharedBank. Tên chủ tài khoản khớp tên CTV thì ghi luôn đã xác thực danh tính.
  */
 export const verifyAffiliatePayoutProfile = <ThrowOnError extends boolean = false>(
   options: Options<VerifyAffiliatePayoutProfileData, ThrowOnError>,

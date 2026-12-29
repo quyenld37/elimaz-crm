@@ -19963,7 +19963,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = ApproveAffiliateOperation
-													r.summary = "Duyệt CTV đang chờ, xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử có giới hạn số CTV"
+													r.summary = "Duyệt CTV đang chờ (chưa cần xác thực danh tính), xếp nhóm, cấp mã (rỗng = tự sinh từ tên); giai đoạn thử có giới hạn số CTV"
 													r.operationID = "approveAffiliate"
 													r.operationGroup = ""
 													r.pathPattern = "/api/v1/affiliates/{id}/approve"

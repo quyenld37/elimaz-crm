@@ -19,7 +19,6 @@ const (
 	codeProgramClosed       = "program_closed"
 	codePilotFull           = "pilot_full"
 	codeTierClosed          = "tier_closed"
-	codeIdentityUnverified  = "identity_unverified"
 	codeRetroactiveRule     = "retroactive_rule"
 	codeSelfApproval        = "self_approval"
 	codePayoutStale         = "payout_stale"
@@ -71,7 +70,6 @@ func affiliateError(err error) (status int, code string, ok bool) {
 		{affiliate.ErrProgramClosed, http.StatusUnprocessableEntity, codeProgramClosed},
 		{affiliate.ErrPilotFull, http.StatusUnprocessableEntity, codePilotFull},
 		{affiliate.ErrTierClosed, http.StatusUnprocessableEntity, codeTierClosed},
-		{affiliate.ErrIdentityUnverified, http.StatusUnprocessableEntity, codeIdentityUnverified},
 		{affiliate.ErrRetroactiveRule, http.StatusUnprocessableEntity, codeRetroactiveRule},
 		{affiliate.ErrPayoutsLocked, http.StatusUnprocessableEntity, codePayoutsLocked},
 		{affiliate.ErrTrialRequired, http.StatusUnprocessableEntity, codeTrialRequired},

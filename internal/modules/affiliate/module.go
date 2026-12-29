@@ -46,7 +46,6 @@ var (
 	ErrProgramClosed      = errors.New("affiliate: chương trình đang đóng")
 	ErrPilotFull          = errors.New("affiliate: đủ số CTV của giai đoạn thử")
 	ErrTierClosed         = errors.New("affiliate: nhóm chưa mở")
-	ErrIdentityUnverified = errors.New("affiliate: chưa xác thực danh tính")
 	ErrRetroactiveRule    = errors.New("affiliate: quy tắc không được hồi tố")
 	ErrSelfApproval       = errors.New("affiliate: người lập không tự duyệt")
 	ErrPayoutStale        = errors.New("affiliate: kỳ chi đã cũ, cần làm mới")

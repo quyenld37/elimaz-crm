@@ -7,6 +7,7 @@ import {
   approveReasonError,
   identityWarning,
   longNumberError,
+  primaryOf,
   refLink,
   validateAdjust,
 } from "./ctvRules";
@@ -43,8 +44,9 @@ const of = (d: ReturnType<typeof detail>, id: string, full: number | null = null
   actionsOf(d, can(ALL), full).find((a) => a.id === id);
 
 describe("actionsOf", () => {
-  it("Chờ duyệt chưa xác thực: Duyệt khóa kèm lý do", () => {
-    expect(of(detail("pending"), "approve")?.locked).toBe("Cần xác thực danh tính trước");
+  it("Chờ duyệt chưa xác thực: vẫn Duyệt được, Duyệt là nút chính", () => {
+    expect(of(detail("pending"), "approve")).toEqual({ id: "approve" });
+    expect(primaryOf(actionsOf(detail("pending"), can(ALL)))?.id).toBe("approve");
     expect(of(detail("pending"), "verify")).toEqual({ id: "verify" });
   });
 
@@ -139,7 +141,7 @@ describe("sửa thông tin: báo mất xác thực", () => {
       "Lưu xong mất xác thực danh tính, phải xác thực lại mới chi được.",
     );
     expect(identityWarning(who("pending"), { ...same, phone: "0987654321" })).toBe(
-      "Lưu xong mất xác thực danh tính, phải xác thực lại mới duyệt được.",
+      "Lưu xong mất xác thực danh tính, phải xác thực lại mới chi được.",
     );
     for (const status of ["closed", "rejected"] as const)
       expect(identityWarning(who(status), { ...same, fullName: "Trần B" })).toBe(
