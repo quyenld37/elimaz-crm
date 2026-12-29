@@ -132,7 +132,9 @@ export function ReportTab() {
             </section>
             <section aria-label="Khách mua lại" className="p-4">
               <h2 className="mb-1 font-semibold">Mua lại trong 30 ngày sau khi chăm sóc</h2>
-              {r.rebuy.length === 0 && <p className="py-2 text-foreground-mid">Chưa gặp được khách nào qua việc của kịch bản</p>}
+              {r.rebuy.length === 0 && (
+                <p className="py-2 text-foreground-mid">Chưa gặp được khách nào qua việc của kịch bản</p>
+              )}
               <ul className="divide-y">
                 {r.rebuy.map((b) => (
                   <li key={b.kind} className="flex items-center justify-between gap-4 py-2.5">
