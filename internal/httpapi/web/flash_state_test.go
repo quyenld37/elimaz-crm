@@ -288,7 +288,10 @@ func TestWebFlashComplete_NamesNewCustomer(t *testing.T) {
 			f.app(func(tx pgx.Tx) error {
 				_, err := tx.Exec(t.Context(), `UPDATE customer.customers SET full_name = $1
 					WHERE id = (SELECT customer_id FROM ord.orders_v WHERE id = $2)`, c.rename, id)
-				return err
+				if err != nil {
+					return fmt.Errorf("đổi tên khách: %w", err)
+				}
+				return nil
 			})
 		}
 		if r := f.complete(b.ref, b.phone, "C-ten-"+b.ref); r.status != http.StatusOK {

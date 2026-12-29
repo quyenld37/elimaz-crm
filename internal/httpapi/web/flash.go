@@ -67,7 +67,7 @@ func (f *Flash) Customer(ctx context.Context, tenant uuid.UUID, phone logging.Ph
 // tenant sau khi đơn đã hoàn tất (khóa dòng khách nhóm 5 không nằm sau khóa đơn nhóm 7, ADR-46).
 func (f *Flash) NameCustomer(ctx context.Context, tenant, id uuid.UUID, name string, a customer.Actor) error {
 	err := tenancy.WithTenant(ctx, f.db, tenant, func(tx pgx.Tx) error {
-		return f.customers.NameTemporary(ctx, tx, id, WebCustomerName, name, a) //nolint:wrapcheck // bọc bên dưới
+		return f.customers.NameTemporary(ctx, tx, id, WebCustomerName, name, a)
 	}, db.TxAPI)
 	if err != nil {
 		return fmt.Errorf("đặt tên khách của đơn flash sale: %w", err)
