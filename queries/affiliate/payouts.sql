@@ -77,12 +77,21 @@ ORDER BY a.id
 FOR UPDATE OF a;
 
 -- name: OpenEntries :many
--- Dòng sổ gom vào kỳ: khoản cộng có trước ngày cuối kỳ, mọi khoản trừ tới lúc này (QĐ40); bút toán chi không gom lại.
+-- Dòng sổ gom vào kỳ: khoản cộng có trước ngày cuối kỳ, khoản trừ tới lúc này (QĐ40); bút toán chi không gom lại. Khoản
+-- trừ của một lần duyệt chưa vào kỳ nào (duyệt sau ngày cuối kỳ) để lại, đi cùng khoản cộng đó ở kỳ sau (chủ shop
+-- 30/12/2026). Khóa của mọi bút toán hoa hồng kết thúc bằng số lần giao (calc), nên tìm được đúng lần duyệt.
 SELECT e.id, e.amount
 FROM affiliate.affiliate_ledger_entries AS e
 JOIN affiliate.affiliate_transfers AS t ON t.tenant_id = e.tenant_id AND t.id = e.transfer_id
 WHERE e.affiliate_id = @affiliate_id AND e.account = 'approved' AND t.kind <> 'payout'
-  AND (e.amount < 0 OR e.created_at < @cutoff_at)
+  AND (e.created_at < @cutoff_at OR e.amount < 0 AND NOT EXISTS (
+      SELECT 1 FROM affiliate.affiliate_transfers AS d
+      JOIN affiliate.affiliate_ledger_entries AS de ON de.tenant_id = d.tenant_id AND de.transfer_id = d.id
+                                                   AND de.account = 'approved'
+      WHERE d.tenant_id = t.tenant_id AND de.created_at >= @cutoff_at
+        AND d.idempotency_key = 'approve:' || t.commission_id::text || ':' || split_part(t.idempotency_key, ':', -1)
+        AND NOT EXISTS (SELECT 1 FROM affiliate.payout_items AS di WHERE di.tenant_id = de.tenant_id
+                          AND di.ledger_entry_id = de.id AND di.released_at IS NULL AND NOT di.trial)))
   AND NOT EXISTS (SELECT 1 FROM affiliate.payout_items AS i WHERE i.tenant_id = e.tenant_id
                     AND i.ledger_entry_id = e.id AND i.released_at IS NULL AND NOT i.trial)
 ORDER BY e.id;
@@ -157,13 +166,22 @@ RETURNING *;
 SELECT coalesce(sum(amount), 0)::bigint FROM affiliate.payout_items WHERE payout_id = @payout_id AND released_at IS NULL;
 
 -- name: NewNegativeEntries :one
--- Khoản trừ của CTV chưa thuộc khoản nào: kỳ đã lập không còn đúng (CT06).
+-- Khoản trừ của CTV đáng ra thuộc kỳ này (cùng luật để lại kỳ sau với OpenEntries) mà chưa thuộc khoản nào: kỳ đã lập
+-- không còn đúng (CT06).
 SELECT count(*)::int
 FROM affiliate.affiliate_ledger_entries AS e
 JOIN affiliate.affiliate_transfers AS t ON t.tenant_id = e.tenant_id AND t.id = e.transfer_id
 WHERE e.affiliate_id = @affiliate_id AND e.account = 'approved' AND e.amount < 0 AND t.kind <> 'payout'
   AND NOT EXISTS (SELECT 1 FROM affiliate.payout_items AS i WHERE i.tenant_id = e.tenant_id
-                    AND i.ledger_entry_id = e.id AND i.released_at IS NULL AND NOT i.trial);
+                    AND i.ledger_entry_id = e.id AND i.released_at IS NULL AND NOT i.trial)
+  AND NOT EXISTS (
+      SELECT 1 FROM affiliate.affiliate_transfers AS d
+      JOIN affiliate.affiliate_ledger_entries AS de ON de.tenant_id = d.tenant_id AND de.transfer_id = d.id
+                                                   AND de.account = 'approved'
+      WHERE d.tenant_id = t.tenant_id AND de.created_at >= @cutoff_at
+        AND d.idempotency_key = 'approve:' || t.commission_id::text || ':' || split_part(t.idempotency_key, ':', -1)
+        AND NOT EXISTS (SELECT 1 FROM affiliate.payout_items AS di WHERE di.tenant_id = de.tenant_id
+                          AND di.ledger_entry_id = de.id AND di.released_at IS NULL AND NOT di.trial));
 
 -- name: LockPayoutCommissions :many
 -- Hoa hồng còn "được duyệt" mà lần duyệt hiện tại của nó (accrual_seq) nằm trong khoản này.

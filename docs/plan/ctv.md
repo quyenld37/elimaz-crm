@@ -218,6 +218,8 @@ Màn cũ có 6 mục ngang hàng. Bản mới còn 5, theo thứ tự hay dùng:
 
 **API và cách kiểm:** `listAffiliatePayoutRuns`, `createAffiliatePayoutRun`, `refreshAffiliatePayoutRun`, `approveAffiliatePayoutRun`, `exportAffiliatePayoutRun`, `recordAffiliatePayoutPaid`, `markAffiliatePayoutFailed`, `cancelAffiliatePayoutRun`, `completeAffiliatePayoutTrial` đã có. Tệp xuất chứa số tài khoản: chỉ người có quyền, mỗi lần tải ghi nhật ký. Kiểm: một người vừa lập vừa duyệt bị chặn; bấm Ghi đã trả hai lần chỉ ghi một; 0, 1, 40 khoản.
 
+**Khoản trừ vào kỳ nào (chủ shop chốt 30/12):** hoa hồng của một món được duyệt sau ngày cuối kỳ rồi khách trả hàng → cả khoản cộng và khoản trừ để sang kỳ sau, kỳ này không trừ trước. Hoa hồng đã nằm trong kỳ này hay đã trả ở kỳ trước → trừ ngay. Khoản trừ gõ tay → trừ ngay.
+
 ## Việc 6. Cài đặt CTV
 
 **Mở từ đâu:** menu CTV → Cài đặt CTV. Bốn tab.

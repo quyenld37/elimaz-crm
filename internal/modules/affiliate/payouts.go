@@ -336,7 +336,7 @@ func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 		return Run{}, err
 	}
 	for _, p := range ps {
-		if err := approveDraftPayout(ctx, q, p); err != nil {
+		if err := approveDraftPayout(ctx, q, p, r.CutoffAt); err != nil {
 			return Run{}, err
 		}
 	}
@@ -345,11 +345,11 @@ func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 }
 
 // approveDraftPayout duyệt một khoản nháp của kỳ (khoản khác nháp bỏ qua): có số âm mới hay tổng dòng mục lệch → ErrPayoutStale.
-func approveDraftPayout(ctx context.Context, q *store.Queries, p store.AffiliatePayout) error {
+func approveDraftPayout(ctx context.Context, q *store.Queries, p store.AffiliatePayout, cutoff time.Time) error {
 	if p.Status != PayoutDraft {
 		return nil
 	}
-	n, err := q.NewNegativeEntries(ctx, p.AffiliateID)
+	n, err := q.NewNegativeEntries(ctx, store.NewNegativeEntriesParams{AffiliateID: p.AffiliateID, CutoffAt: cutoff})
 	if err != nil {
 		return fmt.Errorf("kiểm khoản trừ mới: %w", err)
 	}
