@@ -11,6 +11,7 @@ export {
   PageHeader,
   RowsLoading,
   Section,
+  SmallFact,
   TableLoading,
   Thumb,
 } from "./blocks";
@@ -54,6 +55,10 @@ export type { Columns } from "./useColumns";
 export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup";
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
+/** Màn danh sách: hàng tab có số đếm, thân cuộn (tải, lỗi, rỗng, các dòng), bảng nhiều cột có menu trong dòng. */
+export { ListBody, ListTabs, menuTable } from "./ListParts";
+/** Bản đang sửa của form: không đổi lúc đang gõ, bấm tải bản mới mới đổi. */
+export { useEditBase } from "./useEditBase";
 /** Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu. */
 export { FullDialog, useLeaveGuard } from "./FullDialog";
 /** Hàng đầu của khung to có nút Đóng; DialogPending: thân khung khi không tìm thấy, lỗi, đang tải. */
@@ -104,7 +109,7 @@ export type { Need } from "./perms";
 export { DeadEnd, NoAccess, TEXT_NO_ACCESS } from "./NoAccess";
 /** Ô chọn ngày bằng lịch, giá trị 2026-12-25 theo giờ Việt Nam. */
 /** Kỳ lọc của danh sách (hôm nay, 7 ngày…) và giờ trên dòng, theo giờ Việt Nam. */
-export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnLocal, vnMidnight, vnMoment } from "./range";
+export { DAY_MS, RANGES, RANGE_TEXT, listTime, rangeQuery, vnMidnight, vnMoment, vnSpan } from "./range";
 export type { Range } from "./range";
 /** Địa chỉ ảnh nhỏ của sản phẩm, đưa vào Thumb. */
 export { thumbSrc } from "./thumb";

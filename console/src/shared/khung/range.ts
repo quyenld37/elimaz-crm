@@ -48,5 +48,14 @@ const VN_OFFSET = 7 * 3_600_000;
 /** Ngày, giờ Việt Nam ("2026-12-25", "20:00") thành mốc gửi máy chủ; chưa chọn ngày: null. */
 export const vnMoment = (day: string, time: string): string | null =>
   day === "" ? null : new Date(Date.parse(`${day}T${time}:00+07:00`)).toISOString();
-/** Mốc của máy chủ thành chuỗi giờ Việt Nam: cắt 0-10 là ngày, 11-16 là giờ. */
-export const vnLocal = (iso: string) => new Date(Date.parse(iso) + VN_OFFSET).toISOString();
+/** Hai mốc của máy chủ thành ngày, giờ Việt Nam cho ô nhập. */
+export function vnSpan(s: { startsAt: string; endsAt: string }) {
+  const local = (iso: string) => new Date(Date.parse(iso) + VN_OFFSET).toISOString();
+  const [from, to] = [local(s.startsAt), local(s.endsAt)];
+  return {
+    fromDay: from.slice(0, 10),
+    fromTime: from.slice(11, 16),
+    toDay: to.slice(0, 10),
+    toTime: to.slice(11, 16),
+  };
+}

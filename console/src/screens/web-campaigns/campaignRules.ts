@@ -8,7 +8,7 @@ import type {
   WebCampaignScope,
   WebCampaignStatus,
 } from "../../api";
-import { formatCount, vnLocal, vnMoment } from "../../shared/khung";
+import { formatCount, vnMoment, vnSpan } from "../../shared/khung";
 
 export const NAME_MAX = 120;
 export const TARGET_MAX = 30;
@@ -89,7 +89,6 @@ export const EMPTY_CAMPAIGN: CampaignDraft = {
 };
 
 export function draftOf(c: WebCampaign, targets: readonly CampaignTarget[]): CampaignDraft {
-  const [from, to] = [vnLocal(c.startsAt), vnLocal(c.endsAt)];
   return {
     name: c.name,
     percent: String(c.percent),
@@ -98,10 +97,7 @@ export function draftOf(c: WebCampaign, targets: readonly CampaignTarget[]): Cam
     appliesTo: c.appliesTo,
     allowCoupon: c.allowCoupon,
     clearance: c.clearance,
-    fromDay: from.slice(0, 10),
-    fromTime: from.slice(11, 16),
-    toDay: to.slice(0, 10),
-    toTime: to.slice(11, 16),
+    ...vnSpan(c),
   };
 }
 

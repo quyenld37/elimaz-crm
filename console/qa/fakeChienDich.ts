@@ -1,5 +1,6 @@
 // Chiến dịch giảm giá giả cho dev:gia: đủ năm trạng thái, thêm, sửa, xem trước, bật, tạm dừng, xóa trong bộ nhớ. Thử lỗi:
 // tên "mất mạng" → 503; tên "người khác sửa" → lần ghi nào cũng báo có người vừa sửa.
+import { onceByKey } from "./fakeKhuyenMai.ts";
 import { CAMPAIGN, CATEGORIES, campaignPrice } from "./fakeDon.ts";
 import { PRODUCTS, id } from "./fakeSanPhamList.ts";
 import type { WebCampaign, WebCampaignInput, WebCampaignSample } from "../src/api/types.gen.ts";
@@ -187,14 +188,7 @@ function apply(c: Row, b: WebCampaignInput): Row {
   };
 }
 
-const DONE = new Map<string, Reply>();
-export function chienDichGia(method: string, url: URL, body: Obj, key: string | undefined): Reply | undefined {
-  const old = key === undefined ? undefined : DONE.get(key);
-  if (old !== undefined) return old;
-  const r = answer(method, url, body);
-  if (key !== undefined && r !== undefined && r.status < 500) DONE.set(key, r);
-  return r;
-}
+export const chienDichGia = onceByKey(answer);
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/giu, "d").toLowerCase();
 function answer(method: string, url: URL, body: Obj): Reply | undefined {

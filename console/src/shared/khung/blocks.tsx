@@ -196,3 +196,8 @@ export function Fact({
     </div>
   );
 }
+
+/** Thông tin nhỏ: nhãn trên, giá trị dưới. */
+export const SmallFact = (p: { label: string; children: ReactNode }) => (
+  <Fact {...p} className="min-w-0" labelClassName="text-xs text-foreground-mid" valueClassName="mt-0.5 tabular-nums" />
+);

@@ -7,12 +7,12 @@ import { Button } from "@/components/ui/button";
 import {
   EmptyBlock,
   ErrorBlock,
-  Fact,
   FLASH_HUE,
   FormDialog,
   LoadingLines,
   LockedField,
   Section,
+  SmallFact,
   StatusBadge,
   formatCount,
   formatDateTime,
@@ -71,13 +71,13 @@ function Loaded({ data, canManage, onClose }: { data: FlashSale; canManage: bool
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 md:gap-6 md:p-6">
           <Section title="Thông tin" aside={can("edit") && button("Sửa", <Pencil />, "sale")}>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-5">
-              <Info label="Trạng thái">
+              <SmallFact label="Trạng thái">
                 <StatusBadge hue={FLASH_HUE[sale.status]}>{STATUS_TEXT[sale.status]}</StatusBadge>
-              </Info>
-              <Info label="Giờ mở">{formatDateTime(sale.startsAt)}</Info>
-              <Info label="Giờ đóng">{formatDateTime(sale.endsAt)}</Info>
-              <Info label="Số món">{formatCount(items.length)}</Info>
-              <Info label="Tổng số suất">{formatCount(units)}</Info>
+              </SmallFact>
+              <SmallFact label="Giờ mở">{formatDateTime(sale.startsAt)}</SmallFact>
+              <SmallFact label="Giờ đóng">{formatDateTime(sale.endsAt)}</SmallFact>
+              <SmallFact label="Số món">{formatCount(items.length)}</SmallFact>
+              <SmallFact label="Tổng số suất">{formatCount(units)}</SmallFact>
             </dl>
           </Section>
           <Section
@@ -147,19 +147,6 @@ function Loaded({ data, canManage, onClose }: { data: FlashSale; canManage: bool
       )}
       {open !== null && <Dialogs open={open} data={data} units={units} onClose={close} onGone={onClose} />}
     </>
-  );
-}
-
-function Info({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Fact
-      label={label}
-      className="min-w-0"
-      labelClassName="text-xs text-foreground-mid"
-      valueClassName="mt-0.5 tabular-nums"
-    >
-      {children}
-    </Fact>
   );
 }
 

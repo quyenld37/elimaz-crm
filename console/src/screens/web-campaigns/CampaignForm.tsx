@@ -13,19 +13,20 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "cn";
 import {
-  ErrorBlock,
   FormDialog,
   FormFooter,
   INPUT,
   Labeled,
-  LoadingLines,
+  ListPending,
   LockedField,
   MomentField,
   Section,
+  TextField,
   failToast,
   formatDateTime,
   formatMoney,
   isConflict,
+  useEditBase,
   useLeaveGuard,
   useReport,
   vnMoment,
@@ -78,31 +79,14 @@ export function CampaignForm({ id, onClose, onSaved }: Props & { id: string | nu
 
 function EditLoader({ id, ...p }: Props & FormReport & { id: string }) {
   const q = useCampaign(id);
-  /** Bản đang sửa: chỉ đổi khi người dùng bấm tải bản mới, không đổi lúc đang gõ. */
-  const [base, setBase] = useState<WebCampaign | null>(null);
-  if (base === null && q.data !== undefined && q.isFetchedAfterMount) setBase(q.data);
+  const { base, reload } = useEditBase(q);
   if (base !== null) {
     if (base.state === "enabled") {
       return <p className="p-6 text-foreground-mid">Chiến dịch đang bật. Tạm dừng trước rồi mới sửa được.</p>;
     }
-    return (
-      <Editor
-        key={base.revision}
-        old={base}
-        {...p}
-        onReload={async () => {
-          const r = await q.refetch();
-          if (r.data !== undefined) setBase(r.data);
-        }}
-      />
-    );
+    return <Editor key={base.revision} old={base} {...p} onReload={reload} />;
   }
-  if (q.isError) return <ErrorBlock error={q.error} what="chiến dịch" onRetry={() => void q.refetch()} />;
-  return (
-    <div className="p-6">
-      <LoadingLines n={6} />
-    </div>
-  );
+  return <ListPending list={q} what="chiến dịch" />;
 }
 
 function Editor({ old, onReload, ...p }: Props & FormReport & { old?: WebCampaign; onReload?: () => Promise<void> }) {
@@ -269,21 +253,20 @@ function Body({
       <div className="mx-auto grid w-full max-w-5xl gap-4 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-6">
         <div className="flex min-w-0 flex-col gap-4 md:gap-6">
           <Section title="Thông tin" className="grid gap-4 sm:grid-cols-2">
-            <Labeled id="cd-ten" label="Tên chiến dịch *" error={e.name} className="sm:col-span-2">
-              <Input
+            <div className="sm:col-span-2">
+              <TextField
                 id="cd-ten"
-                className={INPUT}
-                autoComplete="off"
+                label="Tên chiến dịch *"
+                error={e.name}
                 maxLength={NAME_MAX}
                 placeholder="VD: Cuối tuần giảm áo sơ mi"
                 disabled={busy}
-                aria-invalid={e.name !== undefined}
                 value={d.name}
                 onChange={(x) => {
                   onChange({ name: x.target.value });
                 }}
               />
-            </Labeled>
+            </div>
             <Labeled
               id="cd-phan-tram"
               label="Giảm % *"

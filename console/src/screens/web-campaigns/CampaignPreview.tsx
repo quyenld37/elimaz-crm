@@ -1,5 +1,5 @@
 // Hộp xem một chiến dịch: điều kiện, xem trước giá, ghi lý do rồi Bật. Đang bật thì có nút Tạm dừng.
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CirclePause, CirclePlay, Copy, Eye, Percent, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -10,13 +10,13 @@ import { copyCode } from "../../shared/copyCode";
 import { Button } from "@/components/ui/button";
 import {
   ErrorBlock,
-  Fact,
   LoadingLines,
   Money,
   Popup,
   PopupBody,
   PopupError,
   PopupFooter,
+  SmallFact,
   failToast,
   formatCount,
   formatDateTime,
@@ -189,28 +189,24 @@ function Warn({ children }: { children: string }) {
   );
 }
 
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <Fact label={label} className="min-w-0" labelClassName="text-xs text-foreground-mid" valueClassName="mt-0.5">
-      {children}
-    </Fact>
-  );
-}
-
 function Facts({ c }: { c: WebCampaign }) {
   const targets = savedTargets(c);
   const banners = c.bannerPositions ?? [];
   return (
     <div className="flex flex-col gap-3">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3">
-        <Row label="Trạng thái">
+        <SmallFact label="Trạng thái">
           <CampaignBadge c={c} />
-        </Row>
-        <Row label="Nơi áp">{PLACE_TEXT[c.appliesTo]}</Row>
-        <Row label="Dùng thêm mã giảm giá">{c.allowCoupon ? "Được" : "Không"}</Row>
-        <Row label="Hiện là Siêu ưu đãi">{c.clearance ? "Có" : "Không"}</Row>
-        <Row label="Doanh thu đơn đã giao">{c.revenue === undefined ? "-" : <Money value={c.revenue} />}</Row>
-        {banners.length > 0 && <Row label="Banner trang chủ">Đang dùng ở banner số {banners.join(", ")}</Row>}
+        </SmallFact>
+        <SmallFact label="Nơi áp">{PLACE_TEXT[c.appliesTo]}</SmallFact>
+        <SmallFact label="Dùng thêm mã giảm giá">{c.allowCoupon ? "Được" : "Không"}</SmallFact>
+        <SmallFact label="Hiện là Siêu ưu đãi">{c.clearance ? "Có" : "Không"}</SmallFact>
+        <SmallFact label="Doanh thu đơn đã giao">
+          {c.revenue === undefined ? "-" : <Money value={c.revenue} />}
+        </SmallFact>
+        {banners.length > 0 && (
+          <SmallFact label="Banner trang chủ">Đang dùng ở banner số {banners.join(", ")}</SmallFact>
+        )}
       </dl>
       <div>
         <div className="text-xs text-foreground-mid">Áp cho</div>

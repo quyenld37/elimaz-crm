@@ -1,19 +1,17 @@
 // Danh sách đợt flash sale (plan docs/plan/khuyen-mai.md việc 7). ?dot= mở một đợt, ?sua=moi thêm đợt mới.
-import { useEffect, useRef } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import type { FlashSaleSummary } from "../../api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "cn";
 import {
   EmptyBlock,
   FLASH_HUE,
+  ListBody,
   ListPager,
-  ListPending,
+  ListTabs,
   OpenItem,
   PageHeader,
   SIZES,
@@ -24,7 +22,6 @@ import {
   useCursors,
   useLinkParams,
   usePerms,
-  useTabInView,
 } from "../../shared/khung";
 import { FlashEditor } from "./FlashEditor";
 import { SaleForm } from "./SaleForm";
@@ -50,11 +47,6 @@ export function FlashList() {
     placeholderData: keepPreviousData,
   });
   const rows = list.data?.items ?? [];
-  const bar = useTabInView(tab, counts.data !== undefined);
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [pages.key, pages.cursor]);
   const open = (id: string) => {
     change({ dot: id });
   };
@@ -86,110 +78,87 @@ export function FlashList() {
         }
       />
       <Card className="min-h-0 flex-1 gap-0 py-0">
-        <Tabs
+        <ListTabs
+          label="Trạng thái đợt"
+          tabs={TABS}
           value={tab}
-          onValueChange={(v) => {
+          counts={counts.data}
+          onChange={(v) => {
             change({ tab: v === "all" ? "" : v });
           }}
+        />
+        <ListBody
+          list={list}
+          what="danh sách flash sale"
+          at={`${pages.key} ${pages.cursor ?? ""}`}
+          empty={
+            rows.length > 0 ? null : (
+              <EmptyBlock
+                title="Chưa có đợt nào"
+                text="Đợt flash sale giữ riêng một số suất giá rẻ, tự mở và tự đóng đúng giờ trên website."
+                action={
+                  canManage ? (
+                    <Button variant="outline" className="max-md:h-11" onClick={add}>
+                      Thêm đợt
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )
+          }
         >
-          <div className="no-scrollbar shrink-0 overflow-x-auto border-b">
-            <TabsList
-              ref={bar}
-              variant="line"
-              aria-label="Trạng thái đợt"
-              className="h-11 min-w-max justify-start px-2 group-data-horizontal/tabs:h-11"
-            >
-              {TABS.map((t) => (
-                <TabsTrigger
-                  key={t.key}
-                  value={t.key}
-                  className="flex-none gap-1.5 px-3 group-data-horizontal/tabs:after:bottom-[-2px] after:bg-primary data-active:text-primary-strong"
-                >
-                  {t.text}
-                  {counts.data !== undefined && (
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {formatCount(counts.data[t.key])}
+          {phone ? (
+            <ul className="divide-y divide-input">
+              {rows.map((s) => (
+                <OpenItem key={s.id} id={s.id} onOpen={open}>
+                  <div className="flex items-start justify-between gap-3">
+                    {name(s)}
+                    <span className="shrink-0">
+                      <SaleBadge s={s} />
                     </span>
-                  )}
-                </TabsTrigger>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-x-3 text-small text-foreground-mid tabular-nums">
+                    <span>
+                      {formatDateTime(s.startsAt)} - {formatDateTime(s.endsAt)}
+                    </span>
+                    <span>{formatCount(s.itemCount)} món</span>
+                  </div>
+                </OpenItem>
               ))}
-            </TabsList>
-          </div>
-        </Tabs>
-        <div
-          ref={scroller}
-          className="min-h-0 flex-1 md:overflow-auto [&_[data-slot=table-container]]:overflow-visible"
-        >
-          {list.data === undefined ? (
-            <ListPending list={list} what="danh sách flash sale" />
-          ) : rows.length === 0 ? (
-            <EmptyBlock
-              title="Chưa có đợt nào"
-              text="Đợt flash sale giữ riêng một số suất giá rẻ, tự mở và tự đóng đúng giờ trên website."
-              action={
-                canManage ? (
-                  <Button variant="outline" className="max-md:h-11" onClick={add}>
-                    Thêm đợt
-                  </Button>
-                ) : undefined
-              }
-            />
+            </ul>
           ) : (
-            <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-              {phone ? (
-                <ul className="divide-y divide-input">
-                  {rows.map((s) => (
-                    <OpenItem key={s.id} id={s.id} onOpen={open}>
-                      <div className="flex items-start justify-between gap-3">
-                        {name(s)}
-                        <span className="shrink-0">
-                          <SaleBadge s={s} />
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap justify-between gap-x-3 text-small text-foreground-mid tabular-nums">
-                        <span>
-                          {formatDateTime(s.startsAt)} - {formatDateTime(s.endsAt)}
-                        </span>
-                        <span>{formatCount(s.itemCount)} món</span>
-                      </div>
-                    </OpenItem>
-                  ))}
-                </ul>
-              ) : (
-                <Table>
-                  <TableHeader className="sticky top-0 z-10 bg-muted">
-                    <TableRow>
-                      <TableHead className="pl-4">Tên</TableHead>
-                      <TableHead>Giờ mở</TableHead>
-                      <TableHead>Giờ đóng</TableHead>
-                      <TableHead>Trạng thái</TableHead>
-                      <TableHead className="pr-4 text-right">Số món</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {rows.map((s) => (
-                      <TableRow
-                        key={s.id}
-                        className="h-14 cursor-pointer border-input"
-                        onClick={(e) => {
-                          if (e.target instanceof Element && e.target.closest("button") === null) open(s.id);
-                        }}
-                      >
-                        <TableCell className="max-w-100 pl-4 whitespace-normal">{name(s)}</TableCell>
-                        <TableCell className="tabular-nums">{formatDateTime(s.startsAt)}</TableCell>
-                        <TableCell className="tabular-nums">{formatDateTime(s.endsAt)}</TableCell>
-                        <TableCell>
-                          <SaleBadge s={s} />
-                        </TableCell>
-                        <TableCell className="pr-4 text-right tabular-nums">{formatCount(s.itemCount)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </div>
+            <Table>
+              <TableHeader className="sticky top-0 z-10 bg-muted">
+                <TableRow>
+                  <TableHead className="pl-4">Tên</TableHead>
+                  <TableHead>Giờ mở</TableHead>
+                  <TableHead>Giờ đóng</TableHead>
+                  <TableHead>Trạng thái</TableHead>
+                  <TableHead className="pr-4 text-right">Số món</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((s) => (
+                  <TableRow
+                    key={s.id}
+                    className="h-14 cursor-pointer border-input"
+                    onClick={(e) => {
+                      if (e.target instanceof Element && e.target.closest("button") === null) open(s.id);
+                    }}
+                  >
+                    <TableCell className="max-w-100 pl-4 whitespace-normal">{name(s)}</TableCell>
+                    <TableCell className="tabular-nums">{formatDateTime(s.startsAt)}</TableCell>
+                    <TableCell className="tabular-nums">{formatDateTime(s.endsAt)}</TableCell>
+                    <TableCell>
+                      <SaleBadge s={s} />
+                    </TableCell>
+                    <TableCell className="pr-4 text-right tabular-nums">{formatCount(s.itemCount)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           )}
-        </div>
+        </ListBody>
         <ListPager
           list={{
             isPlaceholderData: list.isPlaceholderData,

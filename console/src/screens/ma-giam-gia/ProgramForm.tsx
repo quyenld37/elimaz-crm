@@ -16,18 +16,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 import {
   DateField,
-  ErrorBlock,
   FormDialog,
   FormFooter,
   INPUT,
   Labeled,
-  LoadingLines,
+  ListPending,
   LockedField,
   MoneyInput,
   Section,
   failToast,
   formatCount,
   isConflict,
+  useEditBase,
   useLeaveGuard,
   useReport,
   type FormReport,
@@ -219,31 +219,14 @@ function EditLoader({ of, ...p }: Inner & { of: ProgramRef }) {
     // Sửa trên bản mới nhất, không trên bản còn nhớ.
     refetchOnMount: "always",
   });
-  /** Bản đang sửa: đổi khi người dùng bấm tải bản mới, không đổi giữa chừng lúc đang gõ. */
-  const [base, setBase] = useState<ProgramDetail | null>(null);
-  if (base === null && q.data !== undefined && q.isFetchedAfterMount) setBase(q.data);
+  const { base, reload } = useEditBase(q);
   if (base !== null) {
     if (base.purpose !== "manual") {
       return <p className="p-6 text-muted-foreground">Chương trình này do website tạo và quản lý, không sửa ở đây.</p>;
     }
-    return (
-      <EditProgram
-        key={base.version}
-        old={base}
-        {...p}
-        onReload={async () => {
-          const r = await q.refetch();
-          if (r.data !== undefined) setBase(r.data);
-        }}
-      />
-    );
+    return <EditProgram key={base.version} old={base} {...p} onReload={reload} />;
   }
-  if (q.isError) return <ErrorBlock error={q.error} what="coupon" onRetry={() => void q.refetch()} />;
-  return (
-    <div className="p-6">
-      <LoadingLines n={6} />
-    </div>
-  );
+  return <ListPending list={q} what="coupon" />;
 }
 
 function EditProgram({ old, onReload, ...p }: Inner & { old: ProgramDetail; onReload: () => Promise<void> }) {

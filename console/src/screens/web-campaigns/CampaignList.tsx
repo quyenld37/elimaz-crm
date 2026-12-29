@@ -1,37 +1,33 @@
 // Danh sách chiến dịch giảm giá (plan docs/plan/khuyen-mai.md việc 6). Thêm, sửa, xem mở popup bằng đường link (?sua=,
 // ?xem=); chữ đang tìm không nằm trên đường link.
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useSearchParams } from "react-router";
+import { useState, useSyncExternalStore } from "react";
 import { Plus } from "lucide-react";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "cn";
 import {
   ColumnMenu,
   EmptyBlock,
-  ListPending,
+  ListBody,
+  ListPager,
+  ListTabs,
   PageHeader,
-  Pager,
   SIZES,
   SearchBox,
-  formatCount,
-  pageNav,
-  pageRange,
-  patchParams,
+  sizeParam,
   useColumns,
   useCursors,
   useDebounced,
+  useLinkParams,
   usePerms,
 } from "../../shared/khung";
 import { copyCode } from "../../shared/copyCode";
 import { subscribeMedia } from "../../shared/media";
 import { CampaignForm } from "./CampaignForm";
 import { CampaignPreview } from "./CampaignPreview";
-import { DesktopTable, PhoneRow, type RowProps } from "./CampaignTable";
+import { CampaignRows, type RowProps } from "./CampaignTable";
 import { CAMPAIGN_TOPIC, countCampaigns, listCampaigns, targetsQuery } from "./campaignApi";
 import { CAMPAIGN_COLUMNS, CAMPAIGN_COLUMNS_KEY, NARROW_HIDDEN } from "./campaignColumns";
 import { NAME_MAX, TABS } from "./campaignRules";
@@ -42,11 +38,7 @@ const onNarrow = subscribeMedia(NARROW);
 const isNarrow = () => window.matchMedia(NARROW).matches;
 
 export function CampaignList() {
-  const [sp, setSp] = useSearchParams();
-  /** Chuỗi rỗng: bỏ khỏi đường link. */
-  const set = (patch: Record<string, string>) => {
-    setSp((old) => patchParams(old, patch), { replace: true });
-  };
+  const [sp, set] = useLinkParams();
   const tab = TABS.find((t) => t.key === sp.get("tab"))?.key ?? "all";
   const size = SIZES.find((s) => s === sp.get("dong")) ?? "50";
   const viewing = sp.get("xem") ?? "";
@@ -66,8 +58,8 @@ export function CampaignList() {
 
   const counts = useQuery({ queryKey: queryKey(CAMPAIGN_TOPIC, "counts"), staleTime: 0, queryFn: countCampaigns });
   const filter = { tab, ...(q === "" ? {} : { q }), limit: Number(size) };
-  const { key: filterKey, cursors, cursor, page, goTo } = useCursors(filter);
-  const query = { ...filter, ...page };
+  const pages = useCursors(filter);
+  const query = { ...filter, ...pages.page };
   const list = useQuery({
     queryKey: queryKey(CAMPAIGN_TOPIC, "list", query),
     // Trạng thái đổi theo giờ, không có báo hiệu: vào màn là tải lại.
@@ -76,18 +68,12 @@ export function CampaignList() {
     queryFn: () => listCampaigns(query),
   });
   const rows = list.data?.items ?? [];
-  const nextCursor = list.isPlaceholderData ? undefined : list.data?.nextCursor;
   // Tên danh mục cho cột Áp cho; danh mục ngoài 100 mục đầu thì cột ghi số lượng.
   const categories = useQuery({
     ...targetsQuery("category", "", 100),
     enabled: rows.some((c) => c.scope === "categories"),
   });
   const names = new Map((categories.data?.items ?? []).map((t) => [t.id, t.name]));
-
-  const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    scroller.current?.scrollTo({ top: 0 });
-  }, [filterKey, cursor]);
 
   const add = () => {
     set({ sua: "moi" });
@@ -126,35 +112,15 @@ export function CampaignList() {
         }
       />
       <Card className="min-h-0 flex-1 gap-0 py-0">
-        <Tabs
+        <ListTabs
+          label="Trạng thái chiến dịch"
+          tabs={TABS}
           value={tab}
-          onValueChange={(v) => {
+          counts={counts.data}
+          onChange={(v) => {
             set({ tab: v === "all" ? "" : v });
           }}
-        >
-          <div className="no-scrollbar shrink-0 overflow-x-auto border-b">
-            <TabsList
-              variant="line"
-              aria-label="Trạng thái chiến dịch"
-              className="h-11 min-w-max justify-start px-2 group-data-horizontal/tabs:h-11"
-            >
-              {TABS.map((t) => (
-                <TabsTrigger
-                  key={t.key}
-                  value={t.key}
-                  className="flex-none gap-1.5 px-3 group-data-horizontal/tabs:after:bottom-[-2px] after:bg-primary data-active:text-primary-strong"
-                >
-                  {t.text}
-                  {counts.data !== undefined && (
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {formatCount(counts.data[t.key])}
-                    </span>
-                  )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-        </Tabs>
+        />
         <div className="flex shrink-0 items-center gap-2 border-b p-3">
           <SearchBox
             label="Tên"
@@ -166,64 +132,57 @@ export function CampaignList() {
           />
           {!phone && <ColumnMenu c={columns} later={[]} />}
         </div>
-        <div
-          ref={scroller}
-          className="min-h-0 flex-1 md:overflow-auto [&_[data-slot=table-container]]:overflow-visible"
+        <ListBody
+          list={list}
+          what="danh sách chiến dịch"
+          at={`${pages.key} ${pages.cursor ?? ""}`}
+          empty={
+            rows.length > 0 ? null : (
+              <EmptyBlock
+                title={q !== "" ? "Không có chiến dịch nào khớp" : "Chưa có chiến dịch nào"}
+                text={
+                  q !== ""
+                    ? "Thử tên khác hoặc xem tab Tất cả."
+                    : "Chiến dịch tự giảm giá sản phẩm trong một khoảng thời gian, hết giờ giá về như cũ."
+                }
+                action={
+                  q !== "" ? (
+                    <Button
+                      variant="outline"
+                      className="max-md:h-11"
+                      onClick={() => {
+                        setName("");
+                      }}
+                    >
+                      Xóa lọc
+                    </Button>
+                  ) : canManage ? (
+                    <Button variant="outline" className="max-md:h-11" onClick={add}>
+                      Thêm chiến dịch
+                    </Button>
+                  ) : undefined
+                }
+              />
+            )
+          }
         >
-          {list.data === undefined ? (
-            <ListPending list={list} what="danh sách chiến dịch" />
-          ) : rows.length === 0 ? (
-            <EmptyBlock
-              title={q !== "" ? "Không có chiến dịch nào khớp" : "Chưa có chiến dịch nào"}
-              text={
-                q !== ""
-                  ? "Thử tên khác hoặc xem tab Tất cả."
-                  : "Chiến dịch tự giảm giá sản phẩm trong một khoảng thời gian, hết giờ giá về như cũ."
-              }
-              action={
-                q !== "" ? (
-                  <Button
-                    variant="outline"
-                    className="max-md:h-11"
-                    onClick={() => {
-                      setName("");
-                    }}
-                  >
-                    Xóa lọc
-                  </Button>
-                ) : canManage ? (
-                  <Button variant="outline" className="max-md:h-11" onClick={add}>
-                    Thêm chiến dịch
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : (
-            <div className={cn("transition-opacity", list.isPlaceholderData && "pointer-events-none opacity-50")}>
-              {phone ? (
-                <ul className="divide-y divide-input">
-                  {rows.map((c) => (
-                    <PhoneRow key={c.id} c={c} {...row} />
-                  ))}
-                </ul>
-              ) : (
-                <DesktopTable rows={rows} columns={columns} measure={columns.measure} {...row} />
-              )}
-            </div>
-          )}
-        </div>
-        {rows.length > 0 && (
-          <Pager
-            {...pageRange(cursors.length, size, rows.length)}
+          <CampaignRows rows={rows} columns={columns} measure={columns.measure} phone={phone} row={row} />
+        </ListBody>
+        <ListPager
+          list={{
+            isPlaceholderData: list.isPlaceholderData,
             // Số đếm của tab không tính ô tìm, nên đang tìm thì không ghi tổng.
-            total={q !== "" ? undefined : counts.data?.[tab]}
-            size={size}
-            onSize={(v) => {
-              set({ dong: v === "50" ? "" : v });
-            }}
-            {...pageNav(cursors, nextCursor, goTo)}
-          />
-        )}
+            data: list.data && {
+              ...list.data,
+              ...(q !== "" || counts.data === undefined ? {} : { total: counts.data[tab] }),
+            },
+          }}
+          pages={pages}
+          size={size}
+          onSize={(v) => {
+            set(sizeParam(v));
+          }}
+        />
       </Card>
       {viewing !== "" && !formOpen && (
         <CampaignPreview

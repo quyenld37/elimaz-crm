@@ -11,17 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
-import { TableBody, TableCell, TableRow } from "@/components/ui/table";
-import { cn } from "cn";
-import {
-  CAMPAIGN_HUE,
-  ColumnHead,
-  ColumnTable,
-  Money,
-  StatusBadge,
-  formatDateTime,
-  type Columns,
-} from "../../shared/khung";
+import { CAMPAIGN_HUE, menuTable, Money, StatusBadge, formatDateTime } from "../../shared/khung";
 import type { CampaignColumnId } from "./campaignColumns";
 import { PLACE_TEXT, STATUS_TEXT, rowActions, scopeText, type RowAction } from "./campaignRules";
 
@@ -125,62 +115,7 @@ function cell(id: CampaignColumnId, c: WebCampaign, row: RowProps): ReactNode {
 const align = (id: CampaignColumnId) =>
   id === "percent" || id === "revenue" ? "text-right" : id === "scope" || id === "status" ? "pl-4" : "";
 
-export function DesktopTable({
-  rows,
-  columns: cols,
-  measure,
-  ...row
-}: RowProps & {
-  rows: readonly WebCampaign[];
-  columns: Columns<CampaignColumnId>;
-  measure: Columns<CampaignColumnId>["measure"];
-}) {
-  return (
-    <ColumnTable
-      measure={measure}
-      width={cols.total}
-      head={cols.shown.map((s, i) => (
-        <ColumnHead
-          key={s.id}
-          col={s}
-          align={cn("h-auto py-2 leading-4 whitespace-normal", i === 0 && "pl-4", align(s.id))}
-        >
-          {s.label}
-        </ColumnHead>
-      ))}
-    >
-      <TableBody>
-        {rows.map((c) => (
-          <TableRow
-            key={c.id}
-            className="cursor-pointer border-0 bg-card transition-none hover:bg-muted has-aria-expanded:bg-muted"
-            onClick={(e) => {
-              // Bấm trong menu cũng bong bóng tới đây qua cây React: chỉ nhận cú bấm nằm trong dòng.
-              if (e.target instanceof Element && e.currentTarget.contains(e.target)) row.open(c);
-            }}
-          >
-            {cols.shown.map((s, i) => (
-              <TableCell
-                key={s.id}
-                style={s.style}
-                className={cn(
-                  "border-b border-input py-2.5 whitespace-normal tabular-nums",
-                  i === 0 && "pl-4",
-                  align(s.id),
-                  s.className,
-                )}
-              >
-                {cell(s.id, c, row)}
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </ColumnTable>
-  );
-}
-
-export function PhoneRow({ c, ...row }: RowProps & { c: WebCampaign }) {
+function PhoneRow({ c, ...row }: RowProps & { c: WebCampaign }) {
   return (
     <li
       className="flex flex-col gap-2 p-3"
@@ -217,3 +152,9 @@ export function PhoneRow({ c, ...row }: RowProps & { c: WebCampaign }) {
     </li>
   );
 }
+
+export const CampaignRows = menuTable<CampaignColumnId, WebCampaign, RowProps>({
+  align,
+  cell,
+  item: (c, row) => <PhoneRow c={c} {...row} />,
+});

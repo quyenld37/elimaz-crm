@@ -2,7 +2,7 @@
 // kiểm lại mọi luật.
 import type { FlashItem, FlashSaleInput, FlashSaleStatus, FlashSaleSummary, FlashShortage } from "../../api";
 import { ApiError } from "../../app/errors";
-import { DAY_MS, formatMoney, moneyInput, parseMoney, vnLocal, vnMoment } from "../../shared/khung";
+import { DAY_MS, formatMoney, moneyInput, parseMoney, vnMoment, vnSpan } from "../../shared/khung";
 
 export const NAME_MAX = 120;
 export const SLOT_MAX = 20_000;
@@ -42,16 +42,7 @@ export interface SaleDraft {
   toTime: string;
 }
 export const EMPTY_SALE: SaleDraft = { name: "", fromDay: "", fromTime: "20:00", toDay: "", toTime: "21:00" };
-export function saleDraft(s: FlashSaleSummary): SaleDraft {
-  const [from, to] = [vnLocal(s.startsAt), vnLocal(s.endsAt)];
-  return {
-    name: s.name,
-    fromDay: from.slice(0, 10),
-    fromTime: from.slice(11, 16),
-    toDay: to.slice(0, 10),
-    toTime: to.slice(11, 16),
-  };
-}
+export const saleDraft = (s: FlashSaleSummary): SaleDraft => ({ name: s.name, ...vnSpan(s) });
 export function saleErrors(d: SaleDraft): Partial<Record<"name" | "from" | "to", string>> {
   const e: Partial<Record<"name" | "from" | "to", string>> = {};
   if (d.name.trim() === "") e.name = "Nhập tên đợt";
@@ -80,12 +71,10 @@ export interface ItemDraft {
 }
 export type ItemErrors = Partial<Record<keyof ItemDraft, string>>;
 export const EMPTY_ITEM: ItemDraft = { price: "", quantity: "", limit: "1", hold: "10" };
-export const itemDraft = (i: FlashItem): ItemDraft => ({
-  price: moneyInput(i.salePrice),
-  quantity: String(i.quantity),
-  limit: String(i.perCustomerLimit),
-  hold: String(i.holdMinutes),
-});
+export const itemDraft = (i: FlashItem): ItemDraft => {
+  const { quantity, perCustomerLimit: limit, holdMinutes: hold } = i;
+  return { price: moneyInput(i.salePrice), quantity: String(quantity), limit: String(limit), hold: String(hold) };
+};
 
 const whole = (s: string) => (/^\d{1,6}$/u.test(s.trim()) ? Number(s) : NaN);
 export const between = (s: string, min: number, max: number) => whole(s) >= min && whole(s) <= max;
