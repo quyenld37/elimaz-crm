@@ -39,7 +39,6 @@ const (
 	birthdayLastHour  = 21
 	vnOffset          = 7 * 3600
 	secondsPerDay     = 86400
-	birthdayChannel   = "web"
 )
 
 // civil là một ngày theo lịch Việt Nam, đếm từ 1970-01-01.
@@ -241,7 +240,7 @@ type birthdayPick struct {
 // RunBirthdayGifts chạy một lượt phát quà sinh nhật lúc now trong tx của bên gọi: khóa tư vấn theo tenant (lượt khác
 // đang chạy → ErrRunInProgress, không chờ), ghi lượt, rồi (khi cài đặt bật) phát mã cho mọi khách đến hạn — hồ sơ chưa
 // dừng nhận tin, có ≥ 1 đơn giao (của gốc) hoặc cờ đơn cũ, đăng ký đủ sớm, chưa có quà năm đó. Mỗi nhóm cùng hạn một lô
-// (EnsureWebBatch, purpose birthday, mã gắn SĐT, một lượt, kênh web) cùng dòng birthday_gifts trong một savepoint; lô bị
+// (EnsureWebBatch, purpose birthday, mã gắn SĐT, một lượt, mọi kênh) cùng dòng birthday_gifts trong một savepoint; lô bị
 // từ chối → đếm Failed, nhóm khác vẫn phát. Mỗi nhóm tối đa 5.000 khách (phần còn lại lượt sau). a.UserID rỗng = lịch.
 func (w Writer) RunBirthdayGifts(ctx context.Context, tx pgx.Tx, trigger string, a Actor, now time.Time) (BirthdayRun, error) {
 	if trigger != BirthdayTriggerSchedule && trigger != BirthdayTriggerManual {
@@ -361,7 +360,7 @@ func (w Writer) giveBirthdayGroup(ctx context.Context, tx pgx.Tx, runID uuid.UUI
 		Name: name, Purpose: PurposeBirthday, Quantity: len(list), BoundPhones: phones,
 		Template: CouponTemplate{
 			Name: "Quà sinh nhật", DiscountKind: KindFixed, Value: s.Amount, MinSubtotal: s.MinOrder,
-			Channels: []string{birthdayChannel}, ValidFrom: today.start(), ValidTo: validTo,
+			ValidFrom: today.start(), ValidTo: validTo, // không giới hạn kênh: mã gắn SĐT, dùng ở web và đơn nhân viên
 		},
 	}, a)
 	if err != nil {

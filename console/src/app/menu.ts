@@ -119,7 +119,6 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
         "Chờ duyệt gửi",
         "Khiếu nại",
         "Xác nhận thanh toán",
-        "Yêu cầu về đơn hàng",
       ],
     },
   ],
@@ -130,15 +129,7 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
   ],
   customers: [
     {
-      items: [
-        "Thẻ khách hàng",
-        "Chăm sóc khách hàng",
-        "Cấp độ khách hàng",
-        "Nhóm khách hàng",
-        "Hình thức chăm sóc",
-        "Lý do chăm sóc",
-        "Góp ý từ website",
-      ],
+      items: ["Thẻ khách hàng", "Cấp độ khách hàng", "Nhóm khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
     },
   ],
   affiliate: [{ items: ["Báo cáo CTV"] }],

@@ -460,6 +460,7 @@ function buildRow(i: number, now: number, done?: string): Row {
   };
   money(order);
   order.prepaidTotal = i % 6 === 2 ? 100_000 : i % 9 === 4 ? order.grandTotal : 0;
+  order.prepaid = { deposit: 0, bankTransfer: order.prepaidTotal };
   money(order);
   const shipped = SHIPPED.includes(label) || reason === "carrier";
   const shipStatus = back ? "returned" : label === "sending" ? "creating" : label;
@@ -1194,6 +1195,28 @@ function applyFields(o: Obj, body: Obj): void {
   money(o);
 }
 
+/** Như cash.SetPrepaid: tiền đặt cọc, chuyển khoản là số mong muốn; vượt tổng đơn thì từ chối cả lần lưu. */
+function overPaid(body: Obj, o: Obj): boolean {
+  const p = obj(body.prepaid);
+  return body.prepaid !== undefined && num(p.deposit) + num(p.bankTransfer) > num(o.grandTotal);
+}
+function setPrepaid(r: Row, body: Obj): void {
+  if (body.prepaid === undefined) return;
+  const had = obj(r.order.prepaid);
+  const next = obj(body.prepaid);
+  for (const [k, method] of [
+    ["deposit", "deposit"],
+    ["bankTransfer", "bank_transfer"],
+  ] as const) {
+    const [from, to] = [num(had[k]), num(next[k])];
+    if (from === to) continue;
+    const summary = { method, amount: String(to - from), from: String(from), to: String(to) };
+    log(r, { kind: "payment", summary });
+  }
+  Object.assign(r.order, { prepaid: next, prepaidTotal: num(next.deposit) + num(next.bankTransfer) });
+  money(r.order);
+}
+
 /** Như ActiveSource của máy chủ: không chọn được nguồn đã ẩn. */
 const retiredSource = (sourceId: unknown) => SOURCE_ROWS.some((s) => s.id === sourceId && !s.active);
 
@@ -1266,10 +1289,12 @@ function create(input: Obj, viewer: Viewer): Reply {
   };
   setLines(order, lines);
   applyFields(order, body);
+  if (overPaid(body, order)) return err(422, "payment_exceeds_total");
   const r: Row = { order, label, shipment: undefined, timeline: [] };
   ROWS.unshift(r);
   hold(r, 1);
   log(r, { kind: "status", summary: { to: "new" } });
+  setPrepaid(r, body);
   if (label !== "new") logStatus(r, "new", label);
   relabel(r, label);
   return ok(orderOut(r), 201);
@@ -1689,14 +1714,20 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       if (body.trafficSourceId !== o.trafficSourceId && retiredSource(body.trafficSourceId))
         return err(422, "traffic_source_inactive");
       const live = r.label !== "cancelled";
+      const trial = structuredClone(o);
+      if (lines !== undefined) setLines(trial, lines);
+      for (const k of ["shippingFee", "orderDiscount"]) if (body[k] !== undefined) trial[k] = body[k];
+      money(trial);
+      if (overPaid(body, trial)) return err(422, "payment_exceeds_total");
       if (lines !== undefined) {
         if (live) hold(r, -1);
         setLines(o, lines);
         if (live) hold(r, 1);
       }
       applyFields(o, body);
-      const fields = Object.keys(body).filter((k) => k !== "version");
-      log(r, { kind: "edit", summary: Object.fromEntries(fields.map((k) => [k, "x"])) });
+      setPrepaid(r, body);
+      const fields = Object.keys(body).filter((k) => k !== "version" && k !== "prepaid");
+      if (fields.length > 0) log(r, { kind: "edit", summary: Object.fromEntries(fields.map((k) => [k, "x"])) });
       o.version = num(o.version) + 1;
       return ok(orderOut(r));
     }

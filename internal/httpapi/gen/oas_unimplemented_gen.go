@@ -579,6 +579,15 @@ func (UnimplementedHandler) CountBalances(ctx context.Context, params CountBalan
 	return r, ht.ErrNotImplemented
 }
 
+// CountCareTasks implements countCareTasks operation.
+//
+// Số việc quá hạn và hôm nay, cho số trên menu.
+//
+// GET /api/v1/care/tasks/count
+func (UnimplementedHandler) CountCareTasks(ctx context.Context) (r CountCareTasksRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountCodStatements implements countCodStatements operation.
 //
 // Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
@@ -797,6 +806,24 @@ func (UnimplementedHandler) CreateCallLog(ctx context.Context, req *CreateCallLo
 	return r, ht.ErrNotImplemented
 }
 
+// CreateCareReason implements createCareReason operation.
+//
+// Thêm một phản hồi.
+//
+// POST /api/v1/care/reasons
+func (UnimplementedHandler) CreateCareReason(ctx context.Context, req *CareReasonRequest, params CreateCareReasonParams) (r CreateCareReasonRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateCareTask implements createCareTask operation.
+//
+// Thêm một việc chăm sóc cho khách.
+//
+// POST /api/v1/care/tasks
+func (UnimplementedHandler) CreateCareTask(ctx context.Context, req *CreateCareTaskRequest, params CreateCareTaskParams) (r CreateCareTaskRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CreateCarrierAccount implements createCarrierAccount operation.
 //
 // Tạo tài khoản hãng (api: draft, manual: active); hãng không có adapter → 422
@@ -1000,7 +1027,8 @@ func (UnimplementedHandler) CreateOrder(ctx context.Context, req *CreateOrderReq
 // CreateProduct implements createProduct operation.
 //
 // Status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm
-// catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2).
+// catalog.status, thiếu → 403 forbidden, không tạo gì (PQ-2). active luôn thiếu ảnh nên
+// → 422 not_ready_for_shelf: tạo ở draft, thêm ảnh rồi đổi trạng thái (SP-6).
 //
 // POST /api/v1/catalog/products
 func (UnimplementedHandler) CreateProduct(ctx context.Context, req *CreateProductRequest, params CreateProductParams) (r CreateProductRes, _ error) {
@@ -1377,6 +1405,15 @@ func (UnimplementedHandler) DisconnectChannel(ctx context.Context, params Discon
 	return r, ht.ErrNotImplemented
 }
 
+// EditCareResult implements editCareResult operation.
+//
+// Sửa kết quả của chính mình trong ngày, khi còn là lần gần nhất của khách.
+//
+// PUT /api/v1/care/results/{id}
+func (UnimplementedHandler) EditCareResult(ctx context.Context, req *CareResultRequest, params EditCareResultParams) (r EditCareResultRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // EditPostedStockDocument implements editPostedStockDocument operation.
 //
 // Thay đối tác, ghi chú và toàn bộ dòng; không đổi kho, không đổi nhập thành
@@ -1636,6 +1673,24 @@ func (UnimplementedHandler) GetBanners(ctx context.Context, params GetBannersPar
 //
 // GET /api/v1/birthday-settings
 func (UnimplementedHandler) GetBirthdaySettings(ctx context.Context) (r GetBirthdaySettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetCareProfile implements getCareProfile operation.
+//
+// Cờ liên hệ, SĐT sai và việc đang mở của một khách.
+//
+// GET /api/v1/customers/{id}/care
+func (UnimplementedHandler) GetCareProfile(ctx context.Context, params GetCareProfileParams) (r GetCareProfileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetCareTask implements getCareTask operation.
+//
+// Một việc chăm sóc: khách, đơn, gợi ý, ba lần gần nhất, ai đang mở.
+//
+// GET /api/v1/care/tasks/{id}
+func (UnimplementedHandler) GetCareTask(ctx context.Context, params GetCareTaskParams) (r GetCareTaskRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2767,6 +2822,51 @@ func (UnimplementedHandler) ListCampaignTargets(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
+// ListCareHistory implements listCareHistory operation.
+//
+// Lịch sử chăm sóc, gồm cuộc gọi ghi ở Hộp chat.
+//
+// GET /api/v1/care/history
+func (UnimplementedHandler) ListCareHistory(ctx context.Context, params ListCareHistoryParams) (r ListCareHistoryRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListCareReasons implements listCareReasons operation.
+//
+// Phản hồi của khách để chọn khi gặp được.
+//
+// GET /api/v1/care/reasons
+func (UnimplementedHandler) ListCareReasons(ctx context.Context) (r ListCareReasonsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListCareRules implements listCareRules operation.
+//
+// Kịch bản tự sinh việc chăm sóc.
+//
+// GET /api/v1/care/rules
+func (UnimplementedHandler) ListCareRules(ctx context.Context) (r ListCareRulesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListCareStaff implements listCareStaff operation.
+//
+// Người có ghi chăm sóc trong 90 ngày, cho ô lọc.
+//
+// GET /api/v1/care/staff
+func (UnimplementedHandler) ListCareStaff(ctx context.Context) (r ListCareStaffRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListCareTasks implements listCareTasks operation.
+//
+// Việc chăm sóc đang mở: quá hạn, hôm nay, 7 ngày tới.
+//
+// GET /api/v1/care/tasks
+func (UnimplementedHandler) ListCareTasks(ctx context.Context, params ListCareTasksParams) (r ListCareTasksRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListCarrierAccounts implements listCarrierAccounts operation.
 //
 // Tài khoản hãng vận chuyển của shop; không bao giờ có khóa API, webhookUrl chỉ trả
@@ -3678,6 +3778,15 @@ func (UnimplementedHandler) OpenSales(ctx context.Context, params OpenSalesParam
 	return r, ht.ErrNotImplemented
 }
 
+// OrderCareReasons implements orderCareReasons operation.
+//
+// Xếp lại thứ tự phản hồi.
+//
+// PUT /api/v1/care/reason-order
+func (UnimplementedHandler) OrderCareReasons(ctx context.Context, req *CareReasonOrderRequest, params OrderCareReasonsParams) (r OrderCareReasonsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PageBackToReadOnly implements pageBackToReadOnly operation.
 //
 // Page không ở enabled → 409 mode_mismatch.
@@ -3745,6 +3854,15 @@ func (UnimplementedHandler) PreviewAffiliateCommissionRule(ctx context.Context, 
 //
 // POST /api/v1/content/banners/preview
 func (UnimplementedHandler) PreviewBanners(ctx context.Context, req *PreviewBannersRequest, params PreviewBannersParams) (r PreviewBannersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PreviewCareRule implements previewCareRule operation.
+//
+// Ước số việc mỗi tuần theo 30 ngày qua.
+//
+// GET /api/v1/care/rules/{key}/preview
+func (UnimplementedHandler) PreviewCareRule(ctx context.Context, params PreviewCareRuleParams) (r PreviewCareRuleRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3897,6 +4015,15 @@ func (UnimplementedHandler) RecordAffiliatePayoutPaid(ctx context.Context, req *
 //
 // POST /api/v1/callback-tasks/{id}/outcomes
 func (UnimplementedHandler) RecordCallbackOutcome(ctx context.Context, req *RecordCallbackOutcomeRequest, params RecordCallbackOutcomeParams) (r RecordCallbackOutcomeRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RecordCareResult implements recordCareResult operation.
+//
+// Ghi kết quả một lần liên hệ, của một việc hay từ hồ sơ khách.
+//
+// POST /api/v1/care/results
+func (UnimplementedHandler) RecordCareResult(ctx context.Context, req *CareResultRequest, params RecordCareResultParams) (r RecordCareResultRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4529,6 +4656,24 @@ func (UnimplementedHandler) SetAffiliateStatus(ctx context.Context, req *Affilia
 	return r, ht.ErrNotImplemented
 }
 
+// SetCareFlags implements setCareFlags operation.
+//
+// Đặt Không liên hệ, Không nhận quảng cáo; đóng các việc không còn được làm.
+//
+// PUT /api/v1/customers/{id}/care-flags
+func (UnimplementedHandler) SetCareFlags(ctx context.Context, req *CareFlagsRequest, params SetCareFlagsParams) (r SetCareFlagsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetCareWeeklyMax implements setCareWeeklyMax operation.
+//
+// Số lần liên hệ tối đa mỗi khách mỗi tuần.
+//
+// PUT /api/v1/care/weekly-max
+func (UnimplementedHandler) SetCareWeeklyMax(ctx context.Context, req *CareWeeklyMaxRequest, params SetCareWeeklyMaxParams) (r SetCareWeeklyMaxRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // SetCarrierAccountStatus implements setCarrierAccountStatus operation.
 //
 // Đổi trạng thái tài khoản: active (manual hoặc đã có khóa), paused, revoked (Task
@@ -4801,6 +4946,15 @@ func (UnimplementedHandler) SyncShipment(ctx context.Context, params SyncShipmen
 	return r, ht.ErrNotImplemented
 }
 
+// TouchCareTask implements touchCareTask operation.
+//
+// Nhịp "đang mở việc này" (hạn 75 giây; khóa chống trùng mới mỗi lần).
+//
+// POST /api/v1/care/tasks/{id}/presence
+func (UnimplementedHandler) TouchCareTask(ctx context.Context, params TouchCareTaskParams) (r TouchCareTaskRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // UndoCustomerMerge implements undoCustomerMerge operation.
 //
 // Hoàn tác một lần gộp trong 30 ngày khi còn là lần gần nhất (Q14); không thì 409
@@ -4904,6 +5058,24 @@ func (UnimplementedHandler) UpdateAutoDispatchSettings(ctx context.Context, req 
 //
 // PUT /api/v1/channels/{id}/automation-rules/{kind}
 func (UnimplementedHandler) UpdateAutomationRule(ctx context.Context, req *UpdateAutomationRuleRequest, params UpdateAutomationRuleParams) (r UpdateAutomationRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateCareReason implements updateCareReason operation.
+//
+// Sửa một phản hồi.
+//
+// PUT /api/v1/care/reasons/{id}
+func (UnimplementedHandler) UpdateCareReason(ctx context.Context, req *CareReasonRequest, params UpdateCareReasonParams) (r UpdateCareReasonRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateCareRule implements updateCareRule operation.
+//
+// Bật, tắt, đổi số ngày và gợi ý của một kịch bản.
+//
+// PUT /api/v1/care/rules/{key}
+func (UnimplementedHandler) UpdateCareRule(ctx context.Context, req *CareRuleRequest, params UpdateCareRuleParams) (r UpdateCareRuleRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5089,7 +5261,8 @@ func (UnimplementedHandler) UpdatePageSettings(ctx context.Context, req *UpdateP
 //
 // Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update;
 // thiếu → 403 forbidden, không ghi gì. Gửi lại đúng giá trị đang lưu không tính là
-// đổi (PQ-2).
+// đổi (PQ-2). draft sang active mà chưa đủ điều kiện lên kệ → 422
+// not_ready_for_shelf kèm reasons, không ghi gì (SP-6).
 //
 // PATCH /api/v1/catalog/products/{id}
 func (UnimplementedHandler) UpdateProduct(ctx context.Context, req *UpdateProductRequest, params UpdateProductParams) (r UpdateProductRes, _ error) {

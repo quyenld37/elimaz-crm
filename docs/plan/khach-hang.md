@@ -32,7 +32,7 @@ Phần B:
 - [ ] 9. Ngưỡng của các tab
 - [ ] 10. Gộp khách trùng
 - [ ] 12. Nhập, xuất Excel
-- [ ] 13. Chăm sóc khách hàng: plan riêng `cham-soc-khach.md`, chờ duyệt
+- [ ] 13. Chăm sóc khách hàng: plan riêng `cham-soc-khach.md`, chủ shop duyệt 28/12; đợt 1 đã nối API 29/12, chờ deploy; còn đợt 2, 3
 - [ ] 14. Góp ý từ website
 - [ ] 15. Các màn máy chủ chưa có gì
 
@@ -126,7 +126,7 @@ Không mục nào bị bỏ.
 
 **Mở từ đâu:** menu trái, mở mục Khách hàng.
 
-**Hiện gì:** Danh sách khách hàng (bấm được); rồi Thẻ khách hàng, Chăm sóc khách hàng, Cấp độ khách hàng, Nhóm khách hàng, Hình thức chăm sóc, Lý do chăm sóc, Góp ý từ website: chữ mờ, có ổ khóa.
+**Hiện gì:** Danh sách khách hàng (bấm được); Chăm sóc khách (bấm được, việc 13); rồi Thẻ khách hàng, Cấp độ khách hàng, Nhóm khách hàng, Hình thức chăm sóc, Góp ý từ website: chữ mờ, có ổ khóa.
 
 **Bấm từng bước, khóa gì, khi lỗi:** không có gì thêm. **API và cách kiểm:** không cần API; xem trên máy tính và điện thoại.
 
@@ -209,7 +209,7 @@ Bằng dữ liệu giả, ở 1512, 768 và 375:
 
 ## Việc 13. Chăm sóc khách hàng
 
-Plan riêng, viết 28/12/2026, chờ chủ shop duyệt: `docs/plan/cham-soc-khach.md`. Tới khi duyệt, mục này trên menu và tab Lịch sử chăm sóc trong popup khách vẫn khóa.
+Plan riêng, chủ shop duyệt 28/12/2026: `docs/plan/cham-soc-khach.md`. Tới khi nối API, trên bản thật mục này trên menu và tab Lịch sử chăm sóc trong popup khách vẫn khóa.
 
 ## Việc 14 (khóa, để sau). Góp ý từ website
 

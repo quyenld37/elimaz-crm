@@ -1,6 +1,7 @@
 // Khung dùng chung của giao diện (luật: DESIGN.md ở gốc apps/crm). Màn chỉ ghép từ đây và component shadcn.
 /** Đầu màn, thẻ khối, tiền, ảnh món, khối trống / lỗi / đang tải. */
 export {
+  CodeLink,
   EmptyBlock,
   ErrorBlock,
   Fact,

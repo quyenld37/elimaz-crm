@@ -588,3 +588,24 @@ func TestApply_DrainRunsScheduledRetry(t *testing.T) {
 		t.Fatalf("%d việc áp done, mong 1", n)
 	}
 }
+
+// [SP-6] Nhập Excel dòng Đang bán không qua bước kiểm điều kiện lên kệ: tạo mới và đổi mẫu Mới sang Đang bán vẫn áp được
+// dù chưa có ảnh.
+func TestProductImport_ActiveUnchanged(t *testing.T) {
+	t.Parallel()
+	e := newImportEnv(t)
+	e.mustCreate(catalog.ProductInput{SellerID: e.seller, Code: "AO01", Name: "Áo", Variants: []catalog.VariantInput{
+		{SKU: "AO01-S", Color: "Đỏ", Size: "S", Price: 1},
+	}})
+	row := func(n int, code string) xlsx.Row {
+		return xlsx.Row{Number: n, Cells: map[string]string{
+			"Mã mẫu*": code, "Tên mẫu*": "Áo", "Trạng thái": "Đang bán", "Màu*": "Đỏ", "Size*": "S", "SKU*": code + "-S", "Giá bán*": "1",
+		}}
+	}
+	imp := e.validate(writeRows(t, basicHeader(), []xlsx.Row{row(2, "AO01"), row(3, "AO02")}))
+	e.mustReady(imp)
+	e.applyExpect(imp, catalog.ImportApplied)
+	if n := e.count(`SELECT count(*) FROM catalog.products WHERE status = 'active' AND code IN ('AO01', 'AO02')`); n != 2 {
+		t.Fatalf("%d mẫu Đang bán, mong 2", n)
+	}
+}

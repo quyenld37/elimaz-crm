@@ -16,11 +16,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/platform/db"
-	"elimaz.com.vn/crm/internal/platform/events"
-	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/queries"
 	"elimaz.com.vn/crm/internal/testkit"
@@ -46,9 +43,7 @@ func newOrderViewEnv(t *testing.T) *orderViewEnv {
 	e := &orderViewEnv{shipAPIEnv: newShipAPIEnv(t)}
 	e.m2Prepare()
 	e.v = e.variant(e.shop.Seller, 100000, 200)
-	d := shipDeps(t, e.orderAPIEnv)
-	d.Cash = cash.New(cash.Deps{DB: e.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry()}).Service
-	e.srv = NewServer(d)
+	e.serveCash(shipDeps(t, e.orderAPIEnv))
 	e.seller = e.staff.User(t, e.shop.Tenant, viewSeller, "active")
 	e.staff.Grant(t, e.shop.Tenant, e.seller, allBut(""), "all", "")
 	return e

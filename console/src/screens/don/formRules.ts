@@ -1,10 +1,17 @@
 // Luật thuần của form thêm, sửa đơn (plan việc 3): đọc ô chiết khấu, tính tiền, ô nào còn thiếu. Tiền tính bằng
 // len-don/pricing.ts (khớp máy chủ); máy chủ vẫn kiểm lại hết.
-import type { CreateOrderRequest, LineCampaign, Order, UpdateOrderRequest, VariantSearchHit } from "../../api";
+import type {
+  CreateOrderRequest,
+  LineCampaign,
+  Order,
+  OrderPrepaid,
+  UpdateOrderRequest,
+  VariantSearchHit,
+} from "../../api";
 import { isMasked, phonePatch } from "../../shared/phone";
 import { addressOf, type AddressInput } from "../len-don/orderRules";
 import { PricingError, compute, type Totals } from "../len-don/pricing";
-import { cleanPhone, formatCount, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
+import { cleanPhone, formatCount, formatMoney, moneyInput, parseMoney, thumbSrc } from "../../shared/khung";
 
 export type Unit = "đ" | "%";
 export interface Discount {
@@ -124,6 +131,77 @@ export function formMoney(
     if (e instanceof PricingError) return { ...out, totals: null, orderError: "Số tiền quá lớn, xem lại" };
     throw e;
   }
+}
+
+export const NO_PREPAID: OrderPrepaid = { deposit: 0, bankTransfer: 0 };
+
+export interface PrepaidCheck {
+  /** Hai số tiền trong ô; null: có ô sai dạng. */
+  value: OrderPrepaid | null;
+  depositError: string | null;
+  bankError: string | null;
+  /** Thu khách; null: chưa có tổng đơn, hay có ô sai dạng. */
+  collect: number | null;
+}
+
+/**
+ * Hai ô Tiền đặt cọc, Tiền chuyển khoản (plan việc 17). `had`: số đơn đang có. `other`: tiền đã thu cách khác (tiền mặt, cấn
+ * trừ đổi hàng), luôn trừ vào Thu khách nhưng chỉ chặn khi nhân viên ghi thêm tiền, như máy chủ. `locked`: hai ô đang tắt.
+ */
+export function prepaidCheck(p: {
+  deposit: string;
+  bank: string;
+  grand: number | null;
+  had: OrderPrepaid;
+  other: number;
+  locked: boolean;
+}): PrepaidCheck {
+  const read = (t: string) => (t.trim() === "" ? 0 : parseMoney(t));
+  const deposit = p.locked ? p.had.deposit : read(p.deposit);
+  const bankTransfer = p.locked ? p.had.bankTransfer : read(p.bank);
+  if (deposit === null || bankTransfer === null) {
+    const bad = "Nhập số tiền bằng số, ví dụ 200.000";
+    return {
+      value: null,
+      depositError: deposit === null ? bad : null,
+      bankError: bankTransfer === null ? bad : null,
+      collect: null,
+    };
+  }
+  const value = { deposit, bankTransfer };
+  const ok = { value, depositError: null, bankError: null };
+  if (p.grand === null) return { ...ok, collect: null };
+  const sum = deposit + bankTransfer;
+  const was = p.had.deposit + p.had.bankTransfer;
+  const collect = p.grand - sum - p.other;
+  const total = formatMoney(p.grand);
+  const error =
+    p.locked || !(sum > p.grand || (sum > was && collect < 0))
+      ? null
+      : samePrepaid(value, p.had)
+        ? `Khách đã trả trước ${formatMoney(sum)}, lớn hơn tổng đơn ${total}`
+        : p.other > 0
+          ? `Cộng cả ${formatMoney(p.other)} đã thu trước đó thì lớn hơn tổng đơn ${total}`
+          : `Tiền trả trước ${formatMoney(sum)} lớn hơn tổng đơn ${total}`;
+  // Câu lỗi nằm dưới ô có tiền, để ở form gọn (ô trống thì ẩn) luôn thấy.
+  return bankTransfer > 0 ? { ...ok, bankError: error, collect } : { ...ok, depositError: error, collect };
+}
+
+const samePrepaid = (a: OrderPrepaid, b: OrderPrepaid) => a.deposit === b.deposit && a.bankTransfer === b.bankTransfer;
+
+/**
+ * Phần `prepaid` của thân sửa đơn. Đổi tiền thì gửi; đơn đang có tiền trả trước mà sửa ô khác (`edited`) cũng gửi, để máy
+ * chủ so lại với tổng mới. Đơn đã gửi hãng, đã hủy (`locked`): không gửi.
+ */
+export function prepaidPatch(
+  value: OrderPrepaid | null,
+  had: OrderPrepaid,
+  edited: boolean,
+  locked: boolean,
+): { prepaid?: OrderPrepaid } {
+  if (locked || value === null) return {};
+  const paid = had.deposit + had.bankTransfer > 0;
+  return !samePrepaid(value, had) || (edited && paid) ? { prepaid: value } : {};
 }
 
 export type AddressField = "phone" | "name" | "line" | "province" | "ward";

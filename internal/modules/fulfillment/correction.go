@@ -44,8 +44,9 @@ var (
 	// ErrCorrectionNotAllowed: vận đơn không đảo được (chưa giao, đã giao một phần, không phải vận đơn hiện hành, máy
 	// trạng thái không nhận).
 	ErrCorrectionNotAllowed = errors.New("fulfillment: vận đơn không đảo Thành công được")
-	// ErrCorrectionBlocked: tiền COD đã về shop (bảng kê đã chốt) — kế toán điều chỉnh sổ COD trước.
-	ErrCorrectionBlocked = errors.New("fulfillment: tiền COD đã về shop, chưa đảo Thành công được")
+	// ErrCorrectionBlocked: tiền COD đã về shop (bảng kê đã chốt) — kế toán điều chỉnh sổ COD trước; hoặc đơn đã có phiếu
+	// khách trả, phiếu đổi chưa hủy.
+	ErrCorrectionBlocked = errors.New("fulfillment: tiền COD đã về shop hoặc đơn đã có phiếu trả, chưa đảo Thành công được")
 	// ErrCorrectionStale: token của bản xem trước không khớp bản tính lại dưới khóa.
 	ErrCorrectionStale = errors.New("fulfillment: bản xem trước đảo Thành công đã cũ")
 )
@@ -141,7 +142,7 @@ func validCorrection(in CorrectionInput) error {
 
 // previewCorrection tính bản xem trước trên vận đơn, đơn đã khóa: chỉ vận đơn delivered mà máy trạng thái nhận cạnh
 // returning nguồn staff có đảo phiếu xuất (cùng luật Decide với lúc áp: giao một phần, không phải vận đơn hiện hành, tin
-// cũ đều từ chối).
+// cũ đều từ chối). Đơn đã có phiếu khách trả thì không từ chối ở đây mà thành câu chặn, để nhân viên thấy lý do.
 func (r *applyRun) previewCorrection(ctx context.Context) (CorrectionPreview, error) {
 	if r.sh.Status != string(StatusDelivered) {
 		return CorrectionPreview{}, fmt.Errorf("%w: vận đơn %s", ErrCorrectionNotAllowed, r.sh.Status)
@@ -161,6 +162,10 @@ func (r *applyRun) previewCorrection(ctx context.Context) (CorrectionPreview, er
 	if err != nil {
 		return CorrectionPreview{}, fmt.Errorf("đọc tiền COD của vận đơn: %w", err)
 	}
+	returned, err := order.HasCustomerReturn(ctx, r.tx, r.sh.OrderID)
+	if err != nil {
+		return CorrectionPreview{}, err //nolint:wrapcheck // order đã nêu việc
+	}
 	o, err := order.Get(ctx, r.tx, r.sh.SellerID, r.sh.OrderID)
 	if err != nil {
 		return CorrectionPreview{}, fmt.Errorf("đọc đơn của vận đơn: %w", err)
@@ -175,7 +180,7 @@ func (r *applyRun) previewCorrection(ctx context.Context) (CorrectionPreview, er
 	}
 	p := correction.Decide(correction.Facts{
 		ShipmentID: r.sh.ID, Version: r.sh.Version, From: r.sh.Status, To: string(StatusReturning), Lines: lines,
-		Collected: collected, ShopReceived: facts.ShopReceived, Remitted: facts.Remitted,
+		Collected: collected, ShopReceived: facts.ShopReceived, Remitted: facts.Remitted, Returned: returned,
 	})
 	return CorrectionPreview{
 		ShipmentID: r.sh.ID, From: StatusDelivered, To: StatusReturning, Effects: p.Effects, Blocking: p.Blocking,
@@ -184,13 +189,17 @@ func (r *applyRun) previewCorrection(ctx context.Context) (CorrectionPreview, er
 }
 
 // manualCorrectionBlocked (QĐ-118-2): ghi tay returning lên vận đơn delivered theo cùng luật chặn tiền với
-// ApplyCorrection — tiền đã về shop → ErrCorrectionBlocked.
-func manualCorrectionBlocked(ctx context.Context, q *store.Queries, id uuid.UUID) error {
+// ApplyCorrection — tiền đã về shop, đơn orderID đã có phiếu khách trả → ErrCorrectionBlocked. Bên gọi đang giữ khóa đơn.
+func manualCorrectionBlocked(ctx context.Context, tx pgx.Tx, q *store.Queries, id, orderID uuid.UUID) error {
 	facts, err := q.CorrectionFacts(ctx, id)
 	if err != nil {
 		return fmt.Errorf("đọc tiền COD của vận đơn: %w", err)
 	}
-	if len(correction.Blocking(facts.ShopReceived, facts.Remitted)) > 0 {
+	returned, err := order.HasCustomerReturn(ctx, tx, orderID)
+	if err != nil {
+		return err //nolint:wrapcheck // order đã nêu việc
+	}
+	if len(correction.Blocking(facts.ShopReceived, facts.Remitted, returned)) > 0 {
 		return ErrCorrectionBlocked
 	}
 	return nil

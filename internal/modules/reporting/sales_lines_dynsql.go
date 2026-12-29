@@ -95,10 +95,11 @@ FROM (
 }
 
 // salesOrderSQL là phép nối đơn o của sự kiện ev (lần giao, phiếu trả): đơn giao hàng hay đơn thay thế, chưa xóa, trong phạm vi
-// Page của s và các kho đã lọc.
+// Page của s và các kho đã lọc. Đủ cột cho queries.ReportColumnExpr.
 func salesOrderSQL(s DataScope, warehouses []uuid.UUID, b *sqlBuilder) string {
 	return `CROSS JOIN LATERAL (
-		SELECT o.id, o.seller_id, o.status, o.warehouse_id, o.order_type, o.channel, o.channel_account_id, o.traffic_source_id
+		SELECT o.id, o.seller_id, o.status, o.warehouse_id, o.order_type, o.channel, o.channel_account_id, o.traffic_source_id,
+			o.pending_reason, o.packing_status, o.cancel_kind, o.cancel_reason, o.cancelled_via_carrier, o.current_shipment_id
 		FROM ord.orders_v o
 		WHERE o.id = ev.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type IN ('ship', 'exchange') AND o.deleted_at IS NULL` +
 		pageWarehouseConds(s, warehouses, b) + `
@@ -106,11 +107,13 @@ func salesOrderSQL(s DataScope, warehouses []uuid.UUID, b *sqlBuilder) string {
 }
 
 // returnGoodsSQL là FROM … WHERE của các phiếu trả ev chưa hủy có mốc at (cột của ev) trong kỳ, kể cả phiếu kho chưa nhận: o là đơn gốc
-// (salesOrderSQL), g.goods là tiền hàng trả sau giảm giá. Bên gọi thêm loại phiếu. Đơn đặt và Kênh bán trừ số này theo ngày tạo phiếu
-// như Nhanh; Doanh thu, Bán chạy đi theo dòng trả của salesLinesSQL.
+// (salesOrderSQL), s là vận đơn hiện hành của nó, g.goods là tiền hàng trả sau giảm giá. Đơn đặt và Kênh bán trừ số này theo ngày tạo
+// phiếu như Nhanh; Doanh thu, Bán chạy đi theo dòng trả của salesLinesSQL. Bên gọi thêm loại phiếu, và điều kiện cột báo cáo của đơn
+// gốc: đơn báo cáo không còn tính (hãng đảo sang hoàn, đã hủy) thì phiếu của nó cũng không trừ, kẻo một đơn bị trừ hai lần.
 func returnGoodsSQL(s DataScope, p Period, at string, warehouses []uuid.UUID, b *sqlBuilder) string {
 	return `FROM ord.returns_v ev
 	` + salesOrderSQL(s, warehouses, b) + `
+	` + currentShipmentSQL + `
 	CROSS JOIN LATERAL (
 		SELECT coalesce(sum(ri.refund_amount), 0)::bigint AS goods FROM ord.return_items_v ri WHERE ri.return_id = ev.id) g
 	WHERE ev.status <> 'cancelled' AND ` + at + ` >= ` + b.Arg(p.Start) + ` AND ` + at + ` < ` + b.Arg(p.End)

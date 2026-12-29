@@ -452,24 +452,19 @@ func permissionLabels() map[Permission][3]string {
 		"cash.refunds.record":                 {groupShipping, "Ghi phiếu chi hoàn tiền", ""},
 		"cash.refunds.waive":                  {groupShipping, "Đóng khoản hoàn không hoàn tiền", ""},
 		"inventory.aged.read":                 {groupInventory, "Xem hàng giữ quá hạn", ScopeWarehouse},
-		"conversation.read":                   {groupChat, "Xem hội thoại", ScopePage},
-		// M4 (Task 143).
-		"conversation.reply":           {groupChat, "Trả lời khách, comment, ghi chú, nhắc việc", ScopePage},
-		"conversation.assign":          {groupChat, "Giao hội thoại cho nhân viên", ScopePage},
-		"conversation.settings":        {groupChat, "Cài đặt hộp chat: nhãn, mẫu trả lời, tự động", ScopePage},
-		"live.operate":                 {groupChat, "Chốt đơn từ comment Live", ScopePage},
-		"channel.manage":               {groupChat, "Kết nối Page, bật gửi thật", ""},
-		"files.upload":                 {groupFiles, "Tải tệp lên", ""},
-		"platform.files.manage":        {groupFiles, "Kiểm tệp, tạo lại cỡ ảnh", ""},
-		"realtime.subscribe":           {groupSystem, "Nhận cập nhật tức thì", ""},
-		"platform.health.read":         {groupSystem, "Xem sức khỏe hệ thống", ""},
-		"platform.jobs.manage":         {groupSystem, "Xử lý việc nền hỏng", ""},
-		"audit.read":                   {groupSystem, "Xem nhật ký thao tác", ""},
-		"identity.users.manage":        {groupAdmin, "Quản lý nhân viên", ""},
-		"identity.roles.manage":        {groupAdmin, "Quản lý vai trò", ""},
-		"identity.service_keys.manage": {groupAdmin, "Quản lý khóa cho website", ""},
-		"identity.view_limits.manage":  {groupAdmin, "Phân quyền xem dữ liệu", ""},
+		"files.upload":                        {groupFiles, "Tải tệp lên", ""},
+		"platform.files.manage":               {groupFiles, "Kiểm tệp, tạo lại cỡ ảnh", ""},
+		"realtime.subscribe":                  {groupSystem, "Nhận cập nhật tức thì", ""},
+		"platform.health.read":                {groupSystem, "Xem sức khỏe hệ thống", ""},
+		"platform.jobs.manage":                {groupSystem, "Xử lý việc nền hỏng", ""},
+		"audit.read":                          {groupSystem, "Xem nhật ký thao tác", ""},
+		"identity.users.manage":               {groupAdmin, "Quản lý nhân viên", ""},
+		"identity.roles.manage":               {groupAdmin, "Quản lý vai trò", ""},
+		"identity.service_keys.manage":        {groupAdmin, "Quản lý khóa cho website", ""},
+		"identity.view_limits.manage":         {groupAdmin, "Phân quyền xem dữ liệu", ""},
 	}
+	maps.Copy(labels, chatPermissionLabels())
+	maps.Copy(labels, carePermissionLabels())
 	maps.Copy(labels, reportPermissionLabels())
 	maps.Copy(labels, launchPermissionLabels())
 	maps.Copy(labels, splitPermissionLabels())
@@ -490,6 +485,27 @@ var targetTypes = sync.OnceValue(func() map[Permission]string { //nolint:gocheck
 
 // targetType trả đích của quyền p: ScopeWarehouse, ScopePage; rỗng khi p không kiểm theo đích.
 func targetType(p Permission) string { return targetTypes()[p] }
+
+// chatPermissionLabels là nhãn của quyền Hộp chat, Live, kết nối Page (M4, Task 143).
+func chatPermissionLabels() map[Permission][3]string {
+	return map[Permission][3]string{
+		"conversation.read":     {groupChat, "Xem hội thoại", ScopePage},
+		"conversation.reply":    {groupChat, "Trả lời khách, comment, ghi chú, nhắc việc", ScopePage},
+		"conversation.assign":   {groupChat, "Giao hội thoại cho nhân viên", ScopePage},
+		"conversation.settings": {groupChat, "Cài đặt hộp chat: nhãn, mẫu trả lời, tự động", ScopePage},
+		"live.operate":          {groupChat, "Chốt đơn từ comment Live", ScopePage},
+		"channel.manage":        {groupChat, "Kết nối Page, bật gửi thật", ""},
+	}
+}
+
+// carePermissionLabels là nhãn của quyền chăm sóc khách.
+func carePermissionLabels() map[Permission][3]string {
+	return map[Permission][3]string{
+		"customer.care.read":   {groupCustomer, "Xem việc và lịch sử chăm sóc", ""},
+		"customer.care.work":   {groupCustomer, "Làm việc, ghi kết quả chăm sóc", ""},
+		"customer.care.manage": {groupCustomer, "Sửa kịch bản và phản hồi chăm sóc", ""},
+	}
+}
 
 // reportPermissionLabels là nhãn của quyền báo cáo, xuất tệp.
 func reportPermissionLabels() map[Permission][3]string {

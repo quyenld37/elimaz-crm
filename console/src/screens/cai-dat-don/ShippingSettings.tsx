@@ -4,6 +4,7 @@ import { LockedBlock } from "../../shared/khung";
 import { SettingsPage } from "../../shared/SettingsPage";
 import { CarrierAccounts } from "./CarrierAccounts";
 import { FeeRules } from "./FeeRuleList";
+import { RefuseFeeSetting } from "./RefuseFeeSetting";
 
 const ORDER_ITEMS = [
   "Số ngày tạm giữ",
@@ -35,7 +36,6 @@ const SHIPPING_ITEMS = [
   "Trạng thái đơn sau khi gửi hãng",
   "Trạng thái đơn sau khi hãng báo Đã chuyển hoàn",
   "Shop tự mang hàng ra bưu cục",
-  "Thu phí khi khách từ chối nhận hàng",
 ];
 const OTHER_ITEMS = ["Tự gửi hãng", "Khuyến mại vận chuyển", "Tài khoản ngân hàng nhận COD", "Hóa đơn phí vận chuyển"];
 
@@ -49,6 +49,7 @@ export function ShippingSettings() {
           <>
             {can("fulfillment.carrier_accounts.read") && <CarrierAccounts />}
             {shipping && <FeeRules />}
+            {shipping && can("fulfillment.read") && <RefuseFeeSetting />}
             {order && <LockedBlock title="Cài đặt đơn hàng" items={ORDER_ITEMS} />}
             {shipping && <LockedBlock title="Cài đặt vận chuyển" items={SHIPPING_ITEMS} />}
             {order && <LockedBlock title="Khác" items={OTHER_ITEMS} />}

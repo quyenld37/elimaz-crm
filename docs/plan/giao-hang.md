@@ -10,8 +10,8 @@ Trạng thái: **chủ shop đã duyệt plan 24/12/2026** (bản 1, 23/12/2026)
 
 **Để sau, đang khóa:**
 
-- [ ] 2. Cần gọi lại: chủ shop duyệt 28/12, chưa làm
-- [ ] 3. Chuyển chậm (đơn kẹt): chủ shop duyệt 28/12, chưa làm
+- [ ] 2. Cần gọi lại: xong mã 29/12, chờ gộp và chủ shop chốt giao diện
+- [ ] 3. Chuyển chậm (đơn kẹt): xong mã 29/12, chờ gộp và chủ shop chốt giao diện
 - [ ] 3b. Cần xem: vẫn khóa
 - [ ] 4. Chờ duyệt gửi, Tự gửi hãng
 - [ ] 5. Máy chủ ghi tiền một kiểu trong lý do giao hàng (không phải màn hình). Để sau vì `tong.md` chỉ cho làm việc 1 của tệp này, việc khóa thì không viết API; làm sớm hay không: xem mục Rà 24/12 ở cuối tệp

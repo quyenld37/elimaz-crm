@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 )
 
 // Task 521: gộp không được làm mất cờ "không liên hệ" của hồ sơ nào trong hai hồ sơ, dù ai là gốc giữ lại.
@@ -115,3 +116,22 @@ func TestMergeDoNotContactConcurrent(t *testing.T) {
 }
 
 type customerRef struct{ ID uuid.UUID }
+
+// Cờ "không nhận quảng cáo" cũng không mất khi gộp; gốc bị gộp giữ cờ của nó.
+func TestMergeKeepsNoAds(t *testing.T) {
+	t.Parallel()
+	e := newWriteEnv(t)
+	a, b := e.pair("Chị Lan Gốc", "Chị Lan Phụ", "")
+	if err := e.try(e.tenant, func(tx pgx.Tx) error {
+		return e.w.SetNoAds(t.Context(), tx, b.ID, true, e.actor, e.now)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.mustMerge(a.ID, b.ID)
+	if n := e.count(`SELECT count(*) FROM customer.customers WHERE id IN ($1, $2) AND no_ads AND NOT do_not_contact`, a.ID, b.ID); n != 2 {
+		t.Errorf("%d hồ sơ còn cờ, muốn 2", n)
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'customer.no_ads'`); n != 2 {
+		t.Errorf("%d dòng audit, muốn 2 (đặt cờ, chép cờ khi gộp)", n)
+	}
+}

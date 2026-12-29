@@ -87,7 +87,6 @@ describe("buildMenu", () => {
       "Chờ duyệt gửi",
       "Khiếu nại",
       "Xác nhận thanh toán",
-      "Yêu cầu về đơn hàng",
     ]);
     expect(items.find((i) => i.key === "channels")?.locked.map((g) => g.title)).toEqual(["Cửa hàng", "Sàn TMĐT"]);
   });
@@ -136,15 +135,7 @@ describe("buildMenu", () => {
     expect(item?.path).toBe("/khach");
     expect(item?.children.map((c) => c.label)).toEqual(["Danh sách khách hàng"]);
     expect(item?.locked.map((g) => g.items)).toEqual([
-      [
-        "Thẻ khách hàng",
-        "Chăm sóc khách hàng",
-        "Cấp độ khách hàng",
-        "Nhóm khách hàng",
-        "Hình thức chăm sóc",
-        "Lý do chăm sóc",
-        "Góp ý từ website",
-      ],
+      ["Thẻ khách hàng", "Cấp độ khách hàng", "Nhóm khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
     ]);
     expect(item?.children.some((c) => c.path.endsWith("gop-y"))).toBe(false);
   });

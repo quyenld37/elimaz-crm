@@ -2,6 +2,8 @@
 //, khach-ho-so.html, khach-gop.html.
 import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
+import { CareNavCount } from "./cham-soc/CareNavCount";
+import { CareScreen } from "./cham-soc/CareScreen";
 import { CustomerList } from "./CustomerList";
 import { CustomerRedirect } from "./CustomerRedirect";
 
@@ -15,6 +17,16 @@ export const screens: readonly ScreenRoute[] = [
     order: 10,
     also: ["/khach/:id", "/khach/:id/gop"],
     element: <CustomerList />,
+  },
+  // Chăm sóc khách, đợt 1 (docs/plan/cham-soc-khach.md).
+  {
+    path: "/cham-soc",
+    label: "Chăm sóc khách",
+    group: "Khách hàng",
+    permission: "customer.care.read",
+    order: 20,
+    badge: <CareNavCount />,
+    element: <CareScreen />,
   },
   // Trang ẩn, order lớn: currentScreen lấy màn khớp đầu tiên theo order. Gộp đã chuyển vào hồ sơ khách: đường cũ về /khach.
   {

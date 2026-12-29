@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { baoCaoGia } from "./fakeBaoCao.ts";
 import { dangNhapGia, phienHet, sessionCookie } from "./fakeDangNhap.ts";
 import { caiDatGia } from "./fakeCaiDat.ts";
+import { chamSocGia } from "./fakeChamSoc.ts";
 import { ctvGia } from "./fakeCtv.ts";
 import { chanTaoDon, donGia } from "./fakeDon.ts";
 import { khoGia } from "./fakeKho.ts";
@@ -15,6 +16,7 @@ import { flashGia } from "./fakeFlash.ts";
 import { hopChatGia, hopChatGrants, hopChatLacks, hopChatOrder, hopChatStream } from "./fakeHopChat.ts";
 import { khachGia } from "./fakeKhach.ts";
 import { phanQuyenGia } from "./fakeMatrix.ts";
+import { goiLaiGia } from "./fakeGoiLai.ts";
 import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
@@ -23,6 +25,7 @@ import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
 import { meTheoThu, tongQuanGia } from "./fakeTongQuan.ts";
 import { websiteGia, websiteGrants } from "./fakeWebsite.ts";
 import { xemDuLieuGia } from "./fakeXemDuLieu.ts";
+import { yeuCauGia } from "./fakeYeuCau.ts";
 import { PROFILES, type ProfileName } from "./hardData.ts";
 import { ACCOUNT_COOKIE, accountFromCookie, accountPerms, asAccount, forAccount } from "./taiKhoanGia.ts";
 
@@ -197,7 +200,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(affiliate|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|web-campaign[a-z-]*|flash-sales|birthday-[a-z]+|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(affiliate|callback-tasks|care|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|fulfillment-settings|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|web-campaign[a-z-]*|flash-sales|birthday-[a-z]+|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -227,6 +230,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         }
         send(
           denied ??
+            chamSocGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             caiDatGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             khuyenMaiGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
@@ -234,6 +238,8 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
             sinhNhatGia(method, url, body) ??
             flashGia(method, url, body) ??
             khachGia(method, url, body, typeof idem === "string" ? idem : undefined) ??
+            goiLaiGia(method, url, body) ??
+            yeuCauGia(method, url, body) ??
             donGia(method, url, body, viewerOf(accountFromCookie(req.headers.cookie))) ??
             fakeResponse(spec, method, pathname, profile),
         );

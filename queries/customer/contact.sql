@@ -31,3 +31,13 @@ WHERE id = @id
   AND name_source <> 'staff'
   AND full_name <> @full_name
 RETURNING tenant_id, root_id, version;
+
+-- name: SetNoAds :one
+-- Cờ "không nhận quảng cáo" (chặn việc mời mua). Như SetDoNotContact: bên gọi đã khóa dòng gốc, đúng rồi thì 0 dòng.
+UPDATE customer.customers
+SET no_ads     = @enabled::boolean,
+    updated_at = @now,
+    version    = version + 1
+WHERE id = @id
+  AND no_ads <> @enabled::boolean
+RETURNING tenant_id;

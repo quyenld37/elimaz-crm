@@ -9,12 +9,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/order"
-	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/files"
-	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 	"elimaz.com.vn/crm/internal/testkit/shiptest"
 )
@@ -62,9 +59,7 @@ func newSellerEnv(t *testing.T) *sellerEnv {
 	})
 	e.owner = e.staff.User(t, tenant, sellerOwner, "active")
 	e.staff.Grant(t, tenant, e.owner, rolePerms(t, "owner"), "all", "")
-	d := shipDeps(t, e.orderAPIEnv)
-	d.Cash = cash.New(cash.Deps{DB: e.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry()}).Service
-	e.srv = NewServer(d)
+	e.serveCash(shipDeps(t, e.orderAPIEnv))
 	return e
 }
 

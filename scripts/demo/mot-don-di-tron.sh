@@ -114,7 +114,7 @@ done_step() { echo "   ($(($(now_ms) - t0)) ms) $1"; }
 
 step "1. Tạo mẫu ${code} (1 biến thể, giá 250000)"
 product="$(api POST /api/v1/catalog/products "$(jq -nc --arg c "$code" \
-  '{code:$c,name:("Đầm thử "+$c),status:"active",variants:[{sku:($c+"-DO-S"),color:"Đỏ",size:"S",price:250000}]}')" 201)"
+  '{code:$c,name:("Đầm thử "+$c),variants:[{sku:($c+"-DO-S"),color:"Đỏ",size:"S",price:250000}]}')" 201)"
 variant="$(jq -r '.variants[0].id' <<<"$product")"
 done_step "biến thể ${variant}, available $(available)"
 

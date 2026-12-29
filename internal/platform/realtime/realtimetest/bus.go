@@ -12,15 +12,18 @@ import (
 )
 
 // RecordingBus là realtime.Bus giả cho test của module: Publish chỉ ghi lại báo hiệu (kể cả khi tx sau đó lùi), không
-// giao cho ai; Subscribe, SubscribeSystem không nhận gì. Dùng an toàn từ nhiều goroutine. Test luồng SSE thật dùng
+// giao cho ai; báo hiệu bản thật từ chối thì cũng trả lỗi; Subscribe, SubscribeSystem không nhận gì. Dùng an toàn từ nhiều goroutine. Test luồng SSE thật dùng
 // realtime.PGHub.
 type RecordingBus struct {
 	mu      sync.Mutex
 	signals []realtime.Signal
 }
 
-// Publish ghi lại s.
+// Publish kiểm s như bản thật rồi ghi lại.
 func (b *RecordingBus) Publish(_ context.Context, _ pgx.Tx, s realtime.Signal) error {
+	if err := realtime.Validate(s); err != nil {
+		return err //nolint:wrapcheck // trả đúng lỗi của bản thật
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.signals = append(b.signals, s)

@@ -48,6 +48,8 @@ func orderReadersKeepDeleted() map[string]string {
 		"queries/affiliate/report.sql#ReconcileFindings":                 "đối soát sổ: ghi nhận trỏ đơn không có; đơn đã xóa vẫn là đơn có thật",
 		"queries/fulfillment/auto_dispatch_run.sql#AutoDispatchSentRows": "theo dõi vận đơn việc nền đã gửi; đơn bị xóa sau khi vận đơn hủy thì lượt theo dõi chuyển review, danh sách cần duyệt đã lọc",
 		"queries/conversation/calls.sql#ListGroupCalls":                  "cuộc gọi của khách: chỉ lấy mã đơn đã gắn, đơn đã xóa vẫn giữ mã",
+		"queries/conversation/care.sql#ListCareHistory":                  "lịch sử chăm sóc: chỉ lấy mã đơn đã gắn, đơn đã xóa vẫn giữ mã",
+		"queries/conversation/care.sql#CareResultsByID":                  "lần chăm sóc gần nhất: chỉ lấy mã đơn đã gắn, đơn đã xóa vẫn giữ mã",
 		"queries/ord/dispatch.sql#DispatchOrderSignals":                  "tín hiệu của một đơn bên gọi vừa đọc bằng order.Get (đã lọc)",
 		"queries/ord/duplicates.sql#DuplicateSource":                     "consumer nghi trùng đọc đơn nguồn của sự kiện",
 		"queries/ord/duplicates.sql#SetDuplicateSuspect":                 "ghi cờ sau LockOrder; consumer gỡ cờ của đơn đã hủy, đã xóa",

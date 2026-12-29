@@ -26,7 +26,6 @@ func expectedReasons(l shoptest.Lack) []string {
 	add(l.ProcessingImage, "image_processing")
 	add(l.NoCategory, "no_category")
 	add(l.NoAttr, "missing_attr:"+shoptest.ShelfAttrCode)
-	add(l.NoTag, "no_tag")
 	return out
 }
 

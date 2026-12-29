@@ -79,6 +79,7 @@ func payloadCases(t *testing.T, tenant uuid.UUID) []payloadCase {
 	prod := realtime.Entity{Type: "product", ID: p.String()}
 	ent := func(typ string, id uuid.UUID) realtime.Entity { return realtime.Entity{Type: typ, ID: id.String()} }
 	fs := uuid.NewString()
+	flash := []realtime.Entity{{Type: "flash_sale", ID: fs}}
 	return []payloadCase{
 		{"product.updated", stored(t, tenant, catalog.TopicProductUpdated, "product", p.String(),
 			catalog.ProductUpdated{ProductID: p, Version: 3}), []realtime.Entity{prod}, false},
@@ -96,12 +97,9 @@ func payloadCases(t *testing.T, tenant uuid.UUID) []payloadCase {
 		},
 		{"stock.changed", stored(t, tenant, inventory.TopicStockChanged, "balance", v1.String()+":w",
 			inventory.StockChanged{VariantIDs: []uuid.UUID{v2, v1}}), []realtime.Entity{ent("variant", v2), ent("variant", v1)}, false},
-		{"flash_sale.opened", stored(t, tenant, "flash_sale.opened", "flash_sale", fs, map[string]any{}),
-			[]realtime.Entity{{Type: "flash_sale", ID: fs}}, false},
-		{"flash_sale.closed", stored(t, tenant, "flash_sale.closed", "flash_sale", fs, nil),
-			[]realtime.Entity{{Type: "flash_sale", ID: fs}}, false},
-		{"flash_sale.changed", stored(t, tenant, "flash_sale.changed", "flash_sale", fs, nil),
-			[]realtime.Entity{{Type: "flash_sale", ID: fs}}, false},
+		{"flash_sale.opened", stored(t, tenant, "flash_sale.opened", "flash_sale", fs, map[string]any{}), flash, false},
+		{"flash_sale.closed", stored(t, tenant, "flash_sale.closed", "flash_sale", fs, nil), flash, false},
+		{"flash_sale.changed", stored(t, tenant, "flash_sale.changed", "flash_sale", fs, nil), flash, false},
 		{
 			"carrier.web_settings_changed", stored(t, tenant, "carrier.web_settings_changed", "carrier_settings", "ghn", nil),
 			[]realtime.Entity{{Type: "carrier_settings", ID: "ghn"}},

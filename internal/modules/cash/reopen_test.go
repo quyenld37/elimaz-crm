@@ -122,6 +122,9 @@ func TestReopen_RefundPartlyPaid(t *testing.T) {
 	}
 	e.reopen(o.ID)
 	e.wantMoney("mở lại", o.ID, order.PaymentPartial, 50000, 580000)
+	if p := e.prepaid(o.ID); p != (cash.Prepaid{Deposit: 50000}) {
+		t.Errorf("tiền trả trước còn %+v, mong cọc 50.000", p)
+	}
 	e.wantObligation("hủy lần hai", e.recancel(o.ID), cash.RefundOpen, 200000, 150000)
 }
 

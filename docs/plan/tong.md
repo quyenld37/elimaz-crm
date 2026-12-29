@@ -16,7 +16,7 @@ Tiến độ từng module xem ở `trang-thai.md`, mục "Đang ở đâu". C�
 | 2 | Sản phẩm | `san-pham.md` | Đã duyệt 24/12 | Danh sách, thêm, sửa, xem tồn từng màu, size |
 | 3 | Kho hàng | `kho-hang.md` | Đã duyệt 24/12 | Nhập kho, xuất kho, xem phiếu |
 | 4 | Khách hàng | `khach-hang.md` | Đã duyệt 24/12 | Danh sách, xem, thêm, sửa, tạo đơn cho khách |
-| 4b | Chăm sóc khách | `cham-soc-khach.md` | Chờ duyệt, viết 28/12 | Việc hôm nay, ghi kết quả, kịch bản, lịch sử, lý do |
+| 4b | Chăm sóc khách | `cham-soc-khach.md` | Duyệt 28/12; đợt 1 đã nối API, chờ deploy | Việc hôm nay, ghi kết quả, kịch bản, lịch sử, lý do |
 | 5 | Tổng quan | `tong-quan.md` | Đã duyệt 24/12 | Doanh thu theo kênh, biểu đồ, đơn đang chờ |
 | 6 | Báo cáo | `bao-cao.md` | Đã duyệt 24/12 | Doanh thu, đơn hàng, bán chạy, tồn kho |
 | 8 | Cài đặt | `cai-dat.md` | Đã duyệt 24/12 | Nhân viên, SPX, mẫu in, nguồn đơn |

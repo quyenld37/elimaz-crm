@@ -114,6 +114,12 @@ type changedData struct {
 	Scope  *wireScope `json:"scope,omitempty"`
 }
 
+// Validate trả lỗi Publish thật sẽ trả cho s; bản giả trong test dùng để không nhận báo hiệu mà bản thật từ chối.
+func Validate(s Signal) error {
+	_, err := encodeSignal(s)
+	return err
+}
+
 // encodeSignal kiểm s rồi trả JSON của NOTIFY.
 func encodeSignal(s Signal) (string, error) {
 	if s.System {

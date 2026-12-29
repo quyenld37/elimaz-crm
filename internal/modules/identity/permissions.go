@@ -183,6 +183,10 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"customer.delete", ScopeNone},
 	// Xem đủ SĐT khách (PQ-6); thiếu thì API chỉ trả 4 số cuối.
 	{"customer.phone.read", ScopeNone},
+	// Chăm sóc khách: xem việc và lịch sử; làm việc, ghi kết quả; sửa kịch bản, phản hồi.
+	{"customer.care.read", ScopeNone},
+	{"customer.care.work", ScopeNone},
+	{"customer.care.manage", ScopeNone},
 	{"report.revenue.read", ScopeNone},
 	{"report.order_status.read", ScopeNone},
 	{"report.source.read", ScopeNone},

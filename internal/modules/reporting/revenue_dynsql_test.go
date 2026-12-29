@@ -299,24 +299,42 @@ func TestRevenue_MissingCost(t *testing.T) {
 		"total: đặt 202460, giao 202460, giảm 0, thu 202460, vốn 0, lãi 0, thiếu 0")
 }
 
-// Đơn đã giao rồi bị hãng đảo (đang hoàn, chưa giao lại; đã hoàn) không phải dòng bán, phiếu trả của nó cũng không trừ (chỉ trừ ở Đơn đặt, như Nhanh); riêng
+// shipped dựng đơn qty món 100.000 có vận đơn ở trạng thái shipment, khách đã trả một món lúc 12 giờ ngày 17.
+func (e setEnv) shipped(sku, shipment string, qty int, history []reportseed.Step) {
+	e.seed.Order(reportseed.OrderSpec{
+		Items:     []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo "+sku, sku), Qty: qty, Price: 100_000}},
+		History:   history,
+		Shipments: []reportseed.ShipmentSpec{{CarrierKey: "vtp", Status: shipment, CreatedAt: history[0].At}},
+		Returns:   []reportseed.ReturnSpec{received(novAt(17, 12, 0, 0), 1, 100_000)},
+	})
+}
+
+// Đơn đã giao rồi bị hãng đảo (đang hoàn, chưa giao lại; đã hoàn) không phải dòng bán, phiếu trả của nó cũng không trừ, kể cả ở Đơn đặt; riêng
 // phần khách đã nhận của lần giao một phần vẫn tính.
 func TestRevenue_Reversed(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
 	at := novAt(17, 9, 0, 0)
-	e.one(t, "DAO", 1, 100_000, 0, stepsAt(at, "new", "confirmed", "delivered", "confirmed"), received(novAt(17, 12, 0, 0), 1, 100_000))
+	e.shipped("DAO", "returning", 1, stepsAt(at, "new", "confirmed", "delivered", "confirmed"))
 	e.one(t, "HOAN", 1, 100_000, 0, stepsAt(at, "new", "confirmed", "delivered", "confirmed", "returned"))
 	e.st.ExecSQL(t, e.tenant, "UPDATE ord.orders SET created_at = created_at - interval '30 days'")
 	e.wantRevenue(t, "đã đảo", e.all, byDay(t, "2026-11-17", "2026-11-17"),
-		"2026-11-17: đặt -100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0",
-		"total: đặt -100000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0")
+		zeroTotal)
 
 	part := e.one(t, "PHAN", 3, 100_000, 10_000, stepsAt(at, "new", "confirmed", "delivered", "confirmed", "returned"))
 	e.issue(t, part, issue{pos: 1, partQty: 1, partCost: new(int64(40_000))})
 	e.wantRevenue(t, "đảo, còn phần đã giao", e.all, byDay(t, "2026-11-17", "2026-11-17"),
-		"2026-11-17: đặt -100000, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0",
-		"total: đặt -100000, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0")
+		"2026-11-17: đặt 0, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0",
+		"total: đặt 0, giao 100000, giảm 3333, thu 96667, vốn 40000, lãi 56667, thiếu 0")
+}
+
+// Đơn đang chuyển đã có phiếu khách trả: Đơn đặt vẫn tính đơn đó nên trừ phiếu; chưa giao nên các cột bán là 0.
+func TestRevenue_ReturnWhileShipping(t *testing.T) {
+	t.Parallel()
+	e := newSetEnv(t)
+	e.shipped("CHUYEN", "shipping", 3, stepsAt(novAt(17, 9, 0, 0), "new", "confirmed"))
+	const row = "đặt 200000, giao 0, giảm 0, thu 0, vốn 0, lãi 0, thiếu 0"
+	e.wantRevenue(t, "đang chuyển", e.all, byDay(t, "2026-11-17", "2026-11-17"), "2026-11-17: "+row, "total: "+row)
 }
 
 // Giao tháng 11, bị đảo, giao lại tháng 12: chỉ ở tháng 12, đúng một lần, kể cả khi hai mốc giao cùng một giờ.

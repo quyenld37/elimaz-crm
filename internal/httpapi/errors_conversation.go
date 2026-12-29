@@ -32,12 +32,16 @@ const (
 	codePageReadOnly            = "page_read_only"                 // bật quy tắc tự động khi Page còn chỉ xem (Task 267)
 	codeOldToolNotConfirmed     = "old_tool_not_confirmed"         // mở gửi khi chưa xác nhận tắt tự động ở công cụ cũ (Task 267)
 	codeRuleNotConfigured       = "rule_not_configured"            // loại quy tắc chưa cấu hình cho Page (Task 267)
+	codeCareTaskExists          = "care_task_exists"               // khách đang có việc chăm sóc cùng loại
+	codeCareResultLocked        = "care_result_locked"             // kết quả của người khác, hôm trước, hay không còn là lần gần nhất
+	codeCustomerDoNotContact    = "customer_do_not_contact"        // khách không muốn liên hệ
+	codeCustomerNoAds           = "customer_no_ads"                // khách không nhận quảng cáo
 )
 
 // conversationError đổi lỗi nghiệp vụ của hộp chat sang mã HTTP. ErrNotFound: không có, hay trên Page người gọi không
 // có quyền (PQ04: 404 để không lộ sự tồn tại). Nhắc đã đóng: 409 version_conflict (màn hình đang cũ, tải lại).
 func conversationError(err error) (status int, code string, ok bool) {
-	return matchError(err, slices.Concat(chatErrorMappings(), sendErrorMappings()))
+	return matchError(err, slices.Concat(chatErrorMappings(), sendErrorMappings(), careErrorMappings()))
 }
 
 // chatErrorMappings: lỗi của hội thoại, nhắc, gọi, live, người phụ trách, nhãn, ghi chú, mẫu trả lời (đúng thứ tự kiểm).
@@ -67,6 +71,21 @@ func chatErrorMappings() []errorMapping {
 		{conversation.ErrUnknownVariable, http.StatusUnprocessableEntity, codeInvalidInput},
 		{conversation.ErrOrderNotOfCustomer, http.StatusUnprocessableEntity, codeInvalidInput},
 		{conversation.ErrOrderCustomerMismatch, http.StatusUnprocessableEntity, codeConvCustomerMismatch},
+	}
+}
+
+// careErrorMappings: lỗi của Chăm sóc khách. Hai người lưu kịch bản, phản hồi cùng lúc → 409 version_conflict.
+func careErrorMappings() []errorMapping {
+	return []errorMapping{
+		{conversation.ErrCareInvalid, http.StatusUnprocessableEntity, codeInvalidInput},
+		{conversation.ErrCareNotFound, http.StatusNotFound, codeNotFound},
+		{conversation.ErrCareTaskDone, http.StatusConflict, codeAlreadyProcessed},
+		{conversation.ErrCareTaskExists, http.StatusConflict, codeCareTaskExists},
+		{conversation.ErrCareResultLocked, http.StatusConflict, codeCareResultLocked},
+		{conversation.ErrCareReasonExists, http.StatusConflict, codeAlreadyExists},
+		{conversation.ErrCareDoNotContact, http.StatusConflict, codeCustomerDoNotContact},
+		{conversation.ErrCareNoAds, http.StatusConflict, codeCustomerNoAds},
+		{conversation.ErrCareSettingsConflict, http.StatusConflict, codeVersionConflict},
 	}
 }
 

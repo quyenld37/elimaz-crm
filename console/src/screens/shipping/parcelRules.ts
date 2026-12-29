@@ -4,6 +4,7 @@
 // phải so phí lại.
 import type { CarrierOptions, Order } from "../../api";
 import { moneyInput, parseMoney } from "../../shared/khung";
+import { badRefuseFee } from "../../shared/refuseFee";
 
 export interface ParcelForm {
   weight: string;
@@ -68,7 +69,7 @@ export function toParams(f: ParcelForm): Params | null {
   if (f.inspection !== "") opts.inspection = f.inspection;
   if (f.feeOnRefuse.trim() !== "") {
     const v = parseMoney(f.feeOnRefuse);
-    if (v === null) return null;
+    if (v === null || badRefuseFee(f.feeOnRefuse)) return null;
     opts.feeOnRefuse = v;
   }
   if (f.note.trim() !== "") opts.note = f.note.trim();

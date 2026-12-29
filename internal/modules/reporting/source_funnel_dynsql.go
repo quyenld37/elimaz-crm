@@ -10,7 +10,7 @@ import (
 
 // sourceFunnelSQL dựng câu của báo cáo kênh bán: cùng tập đơn (reportOrdersFrom) và cùng cột với ma trận trạng thái, chia
 // theo kênh và nguồn đơn; thêm bộ lọc Page, nguồn, kênh. Thêm các dòng returned: tiền phiếu khách trả của đơn giao hàng, về kênh và
-// nguồn của đơn gốc; cột delivered là phiếu kho đã nhận, rỗng là chưa nhận. Ngày của phiếu: ngày tạo phiếu với cơ sở ngày tạo, ngày kho
+// nguồn của đơn gốc, bỏ đơn gốc đã nằm trong Đơn hoàn hủy; cột delivered là phiếu kho đã nhận, rỗng là chưa nhận. Ngày của phiếu: ngày tạo phiếu với cơ sở ngày tạo, ngày kho
 // nhận với cơ sở ngày giao; phiếu trả không có ngày gửi hãng (Nhanh cũng không có cơ sở này) nên không có dòng nào.
 func sourceFunnelSQL(s DataScope, p FunnelParams, b *sqlBuilder) (string, error) {
 	column, from, err := reportOrdersFrom(s, p.Period, p.Basis, p.WarehouseIDs, b, "ship")
@@ -27,13 +27,20 @@ func sourceFunnelSQL(s DataScope, p FunnelParams, b *sqlBuilder) (string, error)
 	if len(p.Channels) > 0 {
 		conds += "\n\tAND o.channel = ANY(" + b.Arg(p.Channels) + "::text[])"
 	}
+	var lost []string
+	for _, c := range orderview.ReportColumns() {
+		if orderview.ReportLost(c) {
+			lost = append(lost, string(c))
+		}
+	}
 	returns := ""
 	if at := map[DateBasis]string{orderview.DateCreated: "ev.created_at", orderview.DateDelivered: "ev.received_at"}[p.Basis]; at != "" {
 		returns = `
 UNION ALL
 SELECT coalesce(o.channel, '` + UnknownKey + `'), o.traffic_source_id, true, CASE WHEN ev.received_at IS NULL THEN '' ELSE 'delivered' END,
 	0::bigint, sum(g.goods)::bigint
-	` + returnGoodsSQL(s, p.Period, at, p.WarehouseIDs, b) + ` AND ev.kind = 'customer_return' AND o.order_type = 'ship'` + conds + `
+	` + returnGoodsSQL(s, p.Period, at, p.WarehouseIDs, b) + ` AND ev.kind = 'customer_return' AND o.order_type = 'ship'
+	AND (` + column + `) <> ALL(` + b.Arg(lost) + `::text[])` + conds + `
 GROUP BY 1, 2, 4`
 	}
 	return `SELECT g.channel, g.source_id,

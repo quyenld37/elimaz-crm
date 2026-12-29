@@ -52,6 +52,30 @@ func (w Writer) SetDoNotContact(ctx context.Context, tx pgx.Tx, customerID uuid.
 	return w.signal(ctx, tx, root.tenantID, root.rootID)
 }
 
+// SetNoAds bật hay tắt cờ "không nhận quảng cáo" (chỉ chặn việc mời mua ở Chăm sóc khách) trên hồ sơ đại diện của
+// customerID; khóa, audit (customer.no_ads) và báo hiệu như SetDoNotContact.
+func (w Writer) SetNoAds(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, on bool, a Actor, now time.Time) error {
+	if err := w.check(); err != nil {
+		return err
+	}
+	root, err := LockRoot(ctx, tx, customerID)
+	if err != nil {
+		return err
+	}
+	tenantID, err := store.New(tx).SetNoAds(ctx, store.SetNoAdsParams{Enabled: on, Now: now, ID: root})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("đặt cờ không nhận quảng cáo: %w", err)
+	}
+	if err := w.audit(ctx, tx, tenantID, a, "customer.no_ads", root, map[string]any{"no_ads": !on},
+		map[string]any{"no_ads": on}); err != nil {
+		return err
+	}
+	return w.signal(ctx, tx, tenantID, root)
+}
+
 // IsDoNotContact trả cờ "không liên hệ" của hồ sơ đại diện (gốc) của customerID: hồ sơ đã gộp theo cờ của gốc; hoàn
 // tác gộp thì về cờ của chính nó. Không có (hay của tenant khác) → ErrNotFound.
 func IsDoNotContact(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (bool, error) {
