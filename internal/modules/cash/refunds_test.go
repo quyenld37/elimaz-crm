@@ -12,10 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/cash"
-	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/events"
-	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
@@ -288,84 +286,6 @@ func TestRefundsConsumer_CustomerReturn(t *testing.T) {
 	}
 }
 
-// Đơn new chưa thu đồng nào, kho nhận 1 cái tốt của phiếu khách trả → on_hand +1, hàng đơn gốc đang giữ không đổi, đơn
-// vẫn new; một nghĩa vụ customer_return 200.000 gắn phiếu (giao lại → vẫn một): không xét đơn gốc đã thu tiền hay đã
-// giao chưa (chủ shop 24/12/2026, như Nhanh). Chi đủ → paid, tiền của đơn gốc giữ nguyên.
-func TestReceiveReturn_UndeliveredUnpaid(t *testing.T) {
-	t.Parallel()
-	e := newPayEnv(t)
-	v := e.variant(200000, 5)
-	ctx, a, now := t.Context(), e.orderActor(), time.Now().UTC()
-	onHand := func() int64 {
-		return e.count("SELECT sum(on_hand)::bigint FROM inventory.stock_balances WHERE variant_id = $1", v)
-	}
-	heldQty := func(o uuid.UUID) int64 {
-		return e.count(`SELECT coalesce(sum(r.quantity), 0)::bigint FROM inventory.stock_reservations r
-			JOIN ord.order_items i ON i.id = r.order_item_id WHERE i.order_id = $1 AND r.state = 'held'`, o)
-	}
-	var o order.Order
-	if err := e.app(func(tx pgx.Tx) error {
-		res, err := e.w.Create(ctx, tx, order.CreateInput{
-			IdempotencyKey: uuid.New(), SellerID: e.seller, Channel: order.ChannelManual, Intent: order.IntentNew,
-			Customer:    customer.OrderCustomerInput{FullName: "Chị Lan"},
-			ShipAddress: &order.ShipAddress{Name: "Chị Lan", Phone: logging.Phone("0901234567"), Line: "12 Lê Lợi"},
-			Lines:       []order.LineInput{{VariantID: v, Quantity: 2}},
-		}, a, now)
-		o = res.Order
-		return err //nolint:wrapcheck // test
-	}); err != nil {
-		t.Fatalf("tạo đơn new: %v", err)
-	}
-	stock, held, before := onHand(), heldQty(o.ID), e.money(o.ID)
-	if before.status != order.StatusNew || before.prepaid != 0 {
-		t.Fatalf("đơn gốc: %+v", before)
-	}
-	var r order.Return
-	if err := e.app(func(tx pgx.Tx) (err error) {
-		lines := []order.ReturnLineInput{{OrderItemID: o.Items[0].ID, Quantity: 1}}
-		if r, err = e.w.CreateReturn(ctx, tx, e.seller, o.ID, order.CreateReturnInput{
-			Kind: order.ReturnCustomer, Lines: lines,
-		}, a, now); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		r, err = e.w.ReceiveReturn(ctx, tx, e.seller, r.ID, r.Version,
-			[]order.ReceiveLine{{OrderItemID: o.Items[0].ID, Condition: order.ConditionSellable}}, a, now)
-		return err //nolint:wrapcheck // test
-	}); err != nil {
-		t.Fatalf("tạo rồi nhận phiếu: %v", err)
-	}
-	if onHand() != stock+1 || heldQty(o.ID) != held {
-		t.Errorf("on_hand %d → %d, giữ %d → %d; mong +1, không đổi", stock, onHand(), held, heldQty(o.ID))
-	}
-	ev := e.orderEvent(o.ID, order.TopicOrderPartiallyReturned)
-	e.mustDeliver(ev)
-	e.mustDeliver(ev)
-	obs := e.obligations(o.ID)
-	if len(obs) != 1 || obs[0].Source != cash.RefundCustomerReturn || obs[0].Amount != 200000 ||
-		obs[0].ReturnID == nil || *obs[0].ReturnID != r.ID || obs[0].Status != cash.RefundOpen {
-		t.Fatalf("nghĩa vụ: %+v", obs)
-	}
-	if got, err := e.pay(obs[0].ID, 200000); err != nil || got.Status != cash.RefundPaid {
-		t.Fatalf("chi: %+v %v", got, err)
-	}
-	if m := e.money(o.ID); m.status != order.StatusNew || m.prepaid != 0 || m.cod != before.cod ||
-		m.paymentStatus != before.paymentStatus {
-		t.Errorf("đơn gốc đổi: %+v (trước %+v)", m, before)
-	}
-	// Phiếu chi hoàn không trừ vào tiền khách trả cho đơn gốc: thu 100.000 rồi 300.000 là đủ, thêm 1 đồng là vượt.
-	e.mustRecord(o.ID, cash.MethodDeposit, 100000)
-	if m := e.money(o.ID); m.prepaid != 100000 || m.cod != 300000 {
-		t.Errorf("thu 100.000 sau khi chi hoàn: %+v", m)
-	}
-	e.mustRecord(o.ID, cash.MethodDeposit, 300000)
-	if m := e.money(o.ID); m.prepaid != 400000 || m.cod != 0 || m.paymentStatus != order.PaymentPaid {
-		t.Errorf("thu đủ sau khi chi hoàn: %+v", m)
-	}
-	if _, err := e.record(o.ID, cash.MethodDeposit, 1); !errors.Is(err, cash.ErrPaymentExceedsTotal) {
-		t.Errorf("thu vượt tổng đơn: %v; muốn ErrPaymentExceedsTotal", err)
-	}
-}
-
 // Đơn trả hàng (ADR-52): phiếu trả 1 cái 300.000 phí 20.000 → một nghĩa vụ 280.000 của đơn gốc, đơn trả không có nghĩa vụ,
 // không thu tiền được.
 func TestReturnOrder_RefundAfterFee(t *testing.T) {
@@ -375,6 +295,9 @@ func TestReturnOrder_RefundAfterFee(t *testing.T) {
 	ctx, a, now := t.Context(), e.orderActor(), time.Now().UTC()
 	var r order.Return
 	if err := e.app(func(tx pgx.Tx) (err error) {
+		if err := e.deliverOrder(ctx, tx, o.ID); err != nil {
+			return err
+		}
 		r, err = e.w.CreateReturn(ctx, tx, e.seller, o.ID, order.CreateReturnInput{
 			Kind: order.ReturnCustomer, Lines: []order.ReturnLineInput{{OrderItemID: o.Items[0].ID, Quantity: 1}}, ReturnFee: 20000,
 		}, a, now)
@@ -401,7 +324,9 @@ func TestReturnOrder_RefundAfterFee(t *testing.T) {
 	}
 }
 
-// returnOne tạo phiếu khách trả 1 cái của dòng đầu đơn o và kho nhận tốt; trả mã phiếu và sự kiện của lần nhận.
+// returnOne tạo phiếu khách trả 1 cái của dòng đầu đơn o và kho nhận tốt; trả mã phiếu và sự kiện của lần nhận. Đơn chưa
+// giao: dựng phiếu đã nhận từ trước luật 29/12/2026 (nay kho chỉ nhận khi đơn delivered) bằng cách tạm đưa đơn sang
+// delivered lúc nhận rồi trả trạng thái cũ; tiền của các đơn đó vẫn phải tính đúng.
 func (e *payEnv) returnOne(o order.Order, topic string) (uuid.UUID, events.StoredEvent) {
 	e.t.Helper()
 	ctx, a, now, item := e.t.Context(), e.orderActor(), time.Now().UTC(), o.Items[0].ID
@@ -414,9 +339,16 @@ func (e *payEnv) returnOne(o order.Order, topic string) (uuid.UUID, events.Store
 			return err //nolint:wrapcheck // test
 		}
 		id = r.ID
-		_, err = e.w.ReceiveReturn(ctx, tx, e.seller, r.ID, r.Version,
-			[]order.ReceiveLine{{OrderItemID: item, Condition: order.ConditionSellable}}, a, now)
-		return err //nolint:wrapcheck // test
+		const setStatus = `UPDATE ord.orders SET status = $2 WHERE id = $1 RETURNING old.status`
+		var was, tmp string
+		if err := tx.QueryRow(ctx, setStatus, o.ID, order.StatusDelivered).Scan(&was); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if _, err = e.w.ReceiveReturn(ctx, tx, e.seller, r.ID, r.Version,
+			[]order.ReceiveLine{{OrderItemID: item, Condition: order.ConditionSellable}}, a, now); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		return tx.QueryRow(ctx, setStatus, o.ID, was).Scan(&tmp)
 	}); err != nil {
 		e.t.Fatalf("tạo rồi nhận phiếu trả: %v", err)
 	}
@@ -597,20 +529,13 @@ func (e *payEnv) receivedReturn() (order.Order, uuid.UUID) {
 // deliveredD1 tạo trong tx đơn D1 (va ×1, vb ×2, ship 0) và giao bằng vận đơn thật (lấy hàng → đã giao); trả đơn và
 // dòng của vb.
 func (e *payEnv) deliveredD1(ctx context.Context, tx pgx.Tx, va, vb uuid.UUID) (order.Order, uuid.UUID, error) {
-	a, now := e.orderActor(), time.Now().UTC()
 	o, err := e.shop.Order(ctx, tx, e.seller, e.user, 0, order.ItemInput{VariantID: va, Qty: 1},
 		order.ItemInput{VariantID: vb, Qty: 2})
 	if err != nil {
 		return o, uuid.Nil, err //nolint:wrapcheck // test
 	}
-	s, err := e.shop.Shipment(ctx, tx, e.seller, o.ID, e.user)
-	if err != nil {
-		return o, uuid.Nil, err //nolint:wrapcheck // test
-	}
-	for _, step := range []order.ShipmentStep{order.StepPickedUp, order.StepDelivered} {
-		if _, err := e.w.OnShipmentEvent(ctx, tx, e.seller, o.ID, s.ID, step, a, now); err != nil {
-			return o, uuid.Nil, err //nolint:wrapcheck // test
-		}
+	if err := e.deliverOrder(ctx, tx, o.ID); err != nil {
+		return o, uuid.Nil, err
 	}
 	for _, it := range o.Items {
 		if it.VariantID == vb {
@@ -618,6 +543,20 @@ func (e *payEnv) deliveredD1(ctx context.Context, tx pgx.Tx, va, vb uuid.UUID) (
 		}
 	}
 	return o, uuid.Nil, nil
+}
+
+// deliverOrder giao đơn id trong tx bằng vận đơn thật (lấy hàng → đã giao).
+func (e *payEnv) deliverOrder(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	s, err := e.shop.Shipment(ctx, tx, e.seller, id, e.user)
+	if err != nil {
+		return err //nolint:wrapcheck // test
+	}
+	for _, step := range []order.ShipmentStep{order.StepPickedUp, order.StepDelivered} {
+		if _, err := e.w.OnShipmentEvent(ctx, tx, e.seller, id, s.ID, step, e.orderActor(), time.Now().UTC()); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+	}
+	return nil
 }
 
 // returnEvent dựng order.partially_returned của đơn orderID cho phiếu returnID loại kind (tiền hoàn 100.000).

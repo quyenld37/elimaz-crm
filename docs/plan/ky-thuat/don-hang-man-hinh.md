@@ -237,7 +237,7 @@ export const STAFF_REASONS: Readonly<Record<CancelKind, readonly CancelReasonKey
 
 ```ts
 // returnRules.ts
-export function returnNotice(label: OrderLabel): string | null;      // "Đơn gốc chưa giao xong"; đơn Thành công → null
+export function returnNotice(label: OrderLabel): string | null;      // "Đơn gốc chưa giao xong…" (29/12: khóa nhận hàng); đơn Thành công → null
 export function returnErrors(lines: readonly { remaining: number; qty: number }[]): string[];   // rỗng là lưu được
 ```
 

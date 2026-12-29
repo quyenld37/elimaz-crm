@@ -78,7 +78,8 @@ type buildLines func(items []store.LockReturnItemsRow) ([]ReceiveQtyLine, error)
 //   - customer_return, exchange (M3-24): tốt → on_hand +; hỏng → on_hand + rồi damaged +; thiếu → không ghi kho. Đơn
 //     gốc giữ trạng thái (version + 1); order.returned khi mọi dòng đơn đã trả đủ (theo số của dòng phiếu, kể cả món
 //     thiếu) qua các phiếu đã nhận, không thì order.partially_returned (payload ReturnReceived: kind, refundAmount).
-//     Đơn đã có phiếu carrier_return → ErrReturnNotAllowed: hàng về bằng phiếu đó, nhận thêm là cộng tồn hai lần.
+//     Chỉ khi đơn gốc delivered (chủ shop 29/12/2026; khác → ErrReturnNotAllowed): hàng chưa tới khách thì về bằng phiếu
+//     Hãng hoàn, nhận ở đây là cộng tồn hai lần. Tổng các phiếu vượt số đã mua → ErrReturnQtyExceeds (checkReturnedQty).
 //   - partial_delivery (M3-26, phần khách chưa nhận khi giao một phần): chỉ khi đơn delivered và vận đơn của phiếu là
 //     vận đơn hiện hành (khác → ErrInvalidTransition). Phần kho như carrier_return (nhả in_transit của các dòng phiếu,
 //     hỏng → MoveToDamaged, thiếu → RecordLoss); đơn giữ delivered (version + 1); luôn order.partially_returned
@@ -173,18 +174,23 @@ func (w Writer) receiveQty(ctx context.Context, tx pgx.Tx, sellerID, returnID uu
 	})
 }
 
-// refuseSecondReceipt: phiếu khách trả, phiếu đổi của đơn đã có phiếu Hãng hoàn → ErrReturnNotAllowed (hàng về bằng phiếu
-// Hãng hoàn; phiếu này lập từ lúc hàng còn đang chuyển).
-func refuseSecondReceipt(ctx context.Context, l lockedReturn) error {
-	if l.r.Kind != ReturnCustomer && l.r.Kind != ReturnExchange {
-		return nil
-	}
+// checkReturnedQty: tổng số trên các phiếu chưa hủy của đơn full không vượt số đã mua ở dòng nào của phiếu đang nhận (items),
+// vượt → ErrReturnQtyExceeds. Chỉ vượt được khi phiếu khách trả lập lúc đang chuyển rồi hãng giao một phần: món khách chưa
+// nhận về bằng phiếu giao một phần, nhận thêm ở đây là cộng tồn hai lần.
+func checkReturnedQty(ctx context.Context, l lockedReturn, items []store.LockReturnItemsRow, full Order) error {
 	prior, err := l.q.ReturnedLinesOfOrder(ctx, l.order.ID)
 	if err != nil {
 		return fmt.Errorf("đọc phiếu trả của đơn: %w", err)
 	}
-	if byCarrierReturn(prior) {
-		return fmt.Errorf("%w: hàng của đơn về bằng phiếu Hãng hoàn", ErrReturnNotAllowed)
+	total := make(map[uuid.UUID]int, len(prior))
+	for _, p := range prior {
+		total[p.OrderItemID] += int(p.Quantity)
+	}
+	for _, it := range full.Items {
+		mine := slices.ContainsFunc(items, func(r store.LockReturnItemsRow) bool { return r.OrderItemID == it.ID })
+		if mine && total[it.ID] > int(it.Qty) {
+			return fmt.Errorf("%w: dòng %s mua %d, các phiếu %d", ErrReturnQtyExceeds, it.ID, it.Qty, total[it.ID])
+		}
 	}
 	return nil
 }
@@ -201,14 +207,13 @@ func (w Writer) receive(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, l lo
 	switch {
 	case !byCarrier && l.r.Kind != ReturnCustomer && l.r.Kind != ReturnExchange:
 		return fmt.Errorf("%w: phiếu loại %s", ErrReturnNotAllowed, l.r.Kind)
+	case !byCarrier && l.order.Status != StatusDelivered:
+		return fmt.Errorf("%w: đơn gốc %s, hàng chưa tới khách", ErrReturnNotAllowed, l.order.Status)
 	case l.r.Kind == ReturnCarrier && l.order.Status != StatusConfirmed,
 		l.r.Kind == ReturnPartialDelivery && l.order.Status != StatusDelivered:
 		return fmt.Errorf("%w: nhận phiếu %s của đơn %s", ErrInvalidTransition, l.r.Kind, l.order.Status)
 	case byCarrier && (!l.r.ShipmentID.Valid || l.r.ShipmentID != l.order.CurrentShipmentID):
 		return fmt.Errorf("%w: phiếu %s của vận đơn không còn hiện hành", ErrInvalidTransition, l.r.Code)
-	}
-	if err := refuseSecondReceipt(ctx, l); err != nil {
-		return err
 	}
 	items, err := l.q.LockReturnItems(ctx, l.r.ID)
 	if err != nil {
@@ -222,9 +227,14 @@ func (w Writer) receive(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, l lo
 	if err != nil {
 		return err
 	}
-	full, err := getOrder(ctx, tx, sellerID, l.order.ID, true) // đơn gốc đã xóa vẫn nhận được hàng (ADR-52)
+	full, err := Get(ctx, tx, sellerID, l.order.ID)
 	if err != nil {
 		return err
+	}
+	if !byCarrier {
+		if err := checkReturnedQty(ctx, l, items, full); err != nil {
+			return err
+		}
 	}
 	total, err := markReceived(ctx, l, lines, a, now)
 	if err != nil {

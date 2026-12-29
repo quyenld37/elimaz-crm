@@ -376,7 +376,11 @@ function Body({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="shipping">Đang chuyển</SelectItem>
-                  {canReceive && <SelectItem value="delivered">Thành công</SelectItem>}
+                  {canReceive && (
+                    <SelectItem value="delivered" disabled={notice !== null}>
+                      Thành công
+                    </SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </Field>

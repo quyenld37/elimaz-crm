@@ -39,6 +39,7 @@ import {
   type Split,
 } from "./receiveRules";
 import { PayMethodPick, usePayRefund, type PayMethod } from "./refund";
+import { returnNotice } from "./returnRules";
 
 export function ReceiveReturn({ o, returnId, onClose }: { o: Order; returnId?: string; onClose: () => void }) {
   const open = (o.returns ?? []).find((r) =>
@@ -93,6 +94,8 @@ function Body({ o, ret, onClose }: { o: Order; ret: Return; onClose: () => void 
   const itemOf = (id: string) => o.items.find((x) => x.id === id);
   const check = checkReceive(ret, splits, (id) => itemOf(id)?.sku ?? "sản phẩm");
   const owes = !fromCarrier(ret) && ret.refundAmount > 0;
+  // Hàng khách trả chỉ nhận khi đơn gốc đã Thành công; nhận xong rồi (còn ghi hoàn tiền) thì không nhắc nữa.
+  const notice = fromCarrier(ret) || received ? null : returnNotice(o.label ?? "new", o.returns ?? []);
   const canPay = owes && can(PERM.refundRecord);
   const busy = write.pending || paying;
 
@@ -126,6 +129,7 @@ function Body({ o, ret, onClose }: { o: Order; ret: Return; onClose: () => void 
   return (
     <>
       <PopupBody className="gap-4">
+        {notice !== null && <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">{notice}</p>}
         {ret.items.map((it) => {
           const item = itemOf(it.orderItemId);
           const sp = splits.get(it.orderItemId) ?? EMPTY_SPLIT;
@@ -199,7 +203,7 @@ function Body({ o, ret, onClose }: { o: Order; ret: Return; onClose: () => void 
         cancel={received ? "Đóng" : "Hủy"}
         confirm={received ? "Ghi lại hoàn tiền" : "Lưu"}
         busy={busy}
-        disabled={!check.ok || !can(PERM.returnReceive)}
+        disabled={!check.ok || notice !== null || !can(PERM.returnReceive)}
         onCancel={onClose}
         onConfirm={() => void submit()}
       />

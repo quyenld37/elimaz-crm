@@ -48,16 +48,20 @@ func (e *orderEnv) leaveConfirmed(o order.Order, status string) {
 	}
 }
 
+// undelivered là các trạng thái orderInStatus dựng được mà hàng chưa tới khách.
+func undelivered() []string {
+	return []string{
+		order.StatusDraft, order.StatusNew, order.StatusConfirmed, order.StatusCancelRequested, order.StatusCancelled,
+	}
+}
+
 // Phiếu khách trả tạo được ở mọi trạng thái đơn trừ đơn hãng đang hoàn, đã hoàn (TestCustomerReturn_CarrierReturned), như
 // Nhanh (chủ shop 24/12/2026): đơn 2 cái giá 200.000, trả 1 → phiếu requested, tiền hoàn 200.000; đơn gốc giữ trạng
 // thái, version; tồn không đổi. Trả quá số đã mua vẫn chặn.
 func TestCreateReturn_AnyStatus(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
-	for _, status := range []string{
-		order.StatusDraft, order.StatusNew, order.StatusConfirmed, order.StatusCancelRequested, order.StatusCancelled,
-		order.StatusDelivered,
-	} {
+	for _, status := range append(undelivered(), order.StatusDelivered) {
 		v := e.variant(200000, 5)
 		o := e.orderInStatus(status, v)
 		it, stock := o.Items[0].ID, e.balance(v)
@@ -84,15 +88,44 @@ func TestCreateReturn_AnyStatus(t *testing.T) {
 	}
 }
 
-// refusedReturn: act bị từ chối bằng ErrReturnNotAllowed, tồn của v không đổi.
-func (e *orderEnv) refusedReturn(name string, v uuid.UUID, act func() (order.Return, error)) {
+// refusedReturn: act bị từ chối bằng lỗi want, tồn của v không đổi.
+func (e *orderEnv) refusedReturn(name string, v uuid.UUID, want error, act func() (order.Return, error)) {
 	e.t.Helper()
 	stock := e.balance(v)
-	if _, err := act(); !errors.Is(err, order.ErrReturnNotAllowed) {
-		e.t.Errorf("%s: %v, mong ErrReturnNotAllowed", name, err)
+	if _, err := act(); !errors.Is(err, want) {
+		e.t.Errorf("%s: %v, mong %v", name, err, want)
 	}
 	if b := e.balance(v); b != stock {
 		e.t.Errorf("%s: tồn %+v → %+v", name, stock, b)
+	}
+}
+
+// Kho chỉ nhận phiếu khách trả khi đơn gốc đã Thành công (chủ shop 29/12/2026): ở mọi trạng thái khác → ErrReturnNotAllowed,
+// phiếu vẫn requested và hủy được. Đơn giao xong thì nhận được phiếu lập từ trước đó.
+func TestReceiveReturn_OnlyDelivered(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	for _, status := range undelivered() {
+		v := e.variant(200000, 5)
+		o := e.orderInStatus(status, v)
+		r := e.mustReturn(o.ID, custReturn(rl(o.Items[0].ID, 1)))
+		e.refusedReturn(status, v, order.ErrReturnNotAllowed, func() (order.Return, error) {
+			return e.receive(r, receiveAll(r, order.ConditionSellable)...)
+		})
+		if got, err := e.cancelReturn(r); err != nil || got.Status != order.ReturnCancelled {
+			t.Errorf("%s: hủy phiếu: %s, %v", status, got.Status, err)
+		}
+	}
+	o, v, _, s := e.pickedUpDH01()
+	r := e.mustReturn(o.ID, custReturn(rl(itemOf(t, o, v).ID, 1)))
+	e.refusedReturn("đang chuyển", v, order.ErrReturnNotAllowed, func() (order.Return, error) {
+		return e.receive(r, receiveAll(r, order.ConditionSellable)...)
+	})
+	e.mustOnEvent(o.ID, s, order.StepDelivered, true)
+	before := e.balance(v).OnHand
+	e.mustReceive(r, receiveAll(r, order.ConditionSellable)...)
+	if n := e.balance(v).OnHand; n != before+1 {
+		t.Errorf("giao xong rồi nhận: tồn %d → %d, mong +1", before, n)
 	}
 }
 
@@ -107,8 +140,10 @@ func TestCustomerReturn_CarrierReturned(t *testing.T) {
 	r := e.openCarrierReturn(o.ID, s)
 	refused := func(when string) {
 		t.Helper()
-		e.refusedReturn(when+", lập phiếu", v, func() (order.Return, error) { return e.createReturn(o.ID, in) })
-		e.refusedReturn(when+", kho nhận phiếu cũ", v, func() (order.Return, error) {
+		e.refusedReturn(when+", lập phiếu", v, order.ErrReturnNotAllowed, func() (order.Return, error) {
+			return e.createReturn(o.ID, in)
+		})
+		e.refusedReturn(when+", kho nhận phiếu cũ", v, order.ErrReturnNotAllowed, func() (order.Return, error) {
 			return e.receive(early, receiveAll(early, order.ConditionSellable)...)
 		})
 	}

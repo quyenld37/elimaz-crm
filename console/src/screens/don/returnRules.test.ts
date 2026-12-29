@@ -132,11 +132,12 @@ describe("ngày giao thành công", () => {
 });
 
 describe("phiếu trả ở mọi trạng thái (plan 7d)", () => {
-  it("đơn gốc chưa Thành công: có dòng nhắc, không chặn", () => {
-    expect(returnNotice("new")).toBe("Đơn gốc chưa giao xong");
-    expect(returnNotice("shipping")).toBe("Đơn gốc chưa giao xong");
+  it("đơn gốc chưa Thành công: lập được phiếu, kho chưa nhận được", () => {
+    const early = "Đơn gốc chưa giao xong, kho chưa nhận được. Khi đơn gốc Thành công mới nhận hàng và trả tiền khách";
+    expect(returnNotice("new")).toBe(early);
+    expect(returnNotice("shipping")).toBe(early);
     expect(returnNotice("delivered")).toBeNull();
-    const back = "Hãng đang hoàn hoặc đã hoàn hàng của đơn này. Kho nhận ở phiếu Hãng hoàn, không lập phiếu khách trả";
+    const back = "Hãng đang hoàn hoặc đã hoàn hàng của đơn này. Kho nhận ở phiếu Hãng hoàn, không dùng phiếu khách trả";
     expect(returnNotice("returned", [{ kind: "carrier_return", status: "restocked" }])).toBe(back);
     expect(returnNotice("delivered", [{ kind: "customer_return", status: "requested" }])).toBeNull();
   });
