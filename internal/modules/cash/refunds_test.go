@@ -348,7 +348,7 @@ func (e *payEnv) returnOne(o order.Order, topic string) (uuid.UUID, events.Store
 			[]order.ReceiveLine{{OrderItemID: item, Condition: order.ConditionSellable}}, a, now); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		return tx.QueryRow(ctx, setStatus, o.ID, was).Scan(&tmp) //nolint:wrapcheck // test
+		return tx.QueryRow(ctx, setStatus, o.ID, was).Scan(&tmp)
 	}); err != nil {
 		e.t.Fatalf("tạo rồi nhận phiếu trả: %v", err)
 	}
