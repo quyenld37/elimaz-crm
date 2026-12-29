@@ -94,14 +94,15 @@ Bản `d0878cac5`, sản phẩm thử `TEST-WEB2912`, thử bằng Chrome.
 |---|---|
 | Thêm mới chọn Đang bán, thiếu ảnh và danh mục | Đạt: lưu ở Mới, liệt kê đúng hai thứ thiếu, bấm Chưa chọn danh mục nhảy tới đúng ô |
 | Bài viết: đoạn văn có `&`, `<b>`; tiêu đề; tải hai ảnh một lần | Đạt: chữ giữ nguyên, thành hai khối ảnh |
-| Kéo khối đổi thứ tự | Đạt; nhả chuột ngay khi vừa chạm khối thì trượt, đã sửa ở `ArticleEditor.tsx`, chưa lên máy chủ |
+| Kéo khối đổi thứ tự | Đạt; nhả chuột ngay khi vừa chạm khối thì trượt, đã sửa ở `ArticleEditor.tsx`, lên máy chủ bản `a3a93adcd`, kéo lại hai chỗ đã trượt: đạt |
 | Hiện lên website | Đạt: sang Đang bán, database đúng thứ tự khối |
 | Chi tiết, tab Website; Xem trên website | Đạt: mở đúng trang sản phẩm |
 | Website hiện mô tả ngắn | Đạt |
-| Website hiện bài viết chi tiết | **Chưa:** CRM trả `articleHtml` đúng, trang sản phẩm của web chưa vẽ. Đã chuyển phiên web |
+| Website hiện bài viết chi tiết | Đạt, web bản `38918f2`: đúng thứ tự khối, chữ `&`, `<b>` giữ nguyên, hai ảnh tải được, Xem thêm và Thu gọn chạy đúng (Chrome 1512). Cỡ điện thoại do phiên web kiểm |
+| Xóa sản phẩm đang bán, đang trong giỏ | Đạt: trang sản phẩm báo "Trang này không còn ở đây", giỏ báo "Món này đã ngừng bán" |
 | Ẩn sản phẩm đang trong giỏ khách (`EA27.020`), rồi hiện lại | Đạt: giỏ báo "Món này đã ngừng bán", không đặt được; hiện lại thì giỏ như cũ |
 
-Còn giữ `TEST-WEB2912` để phiên web thử bài viết.
+Đã dọn: xóa `TEST-WEB2912` (nằm ở mục Đã xóa 30 ngày).
 
 ## Chưa kiểm
 
