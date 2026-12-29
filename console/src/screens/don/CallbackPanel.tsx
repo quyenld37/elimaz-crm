@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   listCallbackTaskCalls,
   listCallbackTasks,
+  listShipmentAddressChanges,
   recordCallbackOutcome,
   type CallbackTask,
   type Order,
@@ -56,6 +57,7 @@ import {
   callErrors,
   hasTime,
   isOpen,
+  mustTellAddress,
   mustTellCarrier,
   outcomeText,
   telHref,
@@ -229,7 +231,16 @@ function Body({
       outcome === "redeliver"
         ? await unwrap(listCallbackTaskCalls({ path: { id: task.id }, query: { limit: 1 } })).catch(() => undefined)
         : undefined;
-    if (mustTellCarrier(last?.items[0])) {
+    const moved =
+      outcome === "redeliver_new_address"
+        ? await unwrap(listShipmentAddressChanges({ path: { id: task.shipmentId } })).catch(() => undefined)
+        : undefined;
+    if (mustTellAddress(moved?.items[0])) {
+      toast.warning(`Tự báo hãng địa chỉ mới của đơn ${task.orderCode}`, {
+        description: "Hãng này không nhận đổi địa chỉ từ CRM. Hãng trả lời xong thì mở đơn, ghi ở khối Vận chuyển.",
+        duration: 15_000,
+      });
+    } else if (mustTellCarrier(last?.items[0])) {
       toast.warning(`Tự báo hãng giao lại đơn ${task.orderCode}`, {
         description: "Đã ghi kết quả, nhưng hãng này không nhận lệnh giao lại từ CRM.",
         duration: 15_000,

@@ -2,6 +2,7 @@
 // lần 3, việc đã hẹn, tới giờ hẹn. POST /gia/goi-lai: {"nguoikhac": true} lần ghi kế tiếp trả version_conflict;
 // {"dong": true} việc kế tiếp vừa bị đóng ở chỗ khác; {"tubao": true} hãng không nhận lệnh giao lại từ CRM.
 import type {
+  AddressChange,
   CallbackCall,
   CallbackTask,
   Order,
@@ -31,6 +32,7 @@ const shipmentOf = (o: Order) =>
 
 let tasks: CallbackTask[] | undefined;
 const calls = new Map<string, CallbackCall[]>();
+const moves = new Map<string, AddressChange>();
 const next = { conflict: false, closed: false, manual: false };
 
 function all(): CallbackTask[] {
@@ -104,6 +106,14 @@ function record(t: CallbackTask, b: RecordCallbackOutcomeRequest): Reply {
   if (b.outcome === "redeliver_new_address" && b.newAddress === undefined) return err(422, "invalid_input");
   const stays = b.outcome === "no_answer" || b.outcome === "reschedule";
   const manual = b.outcome === "redeliver" && next.manual;
+  if (b.outcome === "redeliver_new_address")
+    moves.set(t.shipmentId, {
+      id: uuid(0x98, moves.size),
+      shipmentId: t.shipmentId,
+      mode: next.manual ? "manual" : "api",
+      status: "pending",
+      createdAt: ago(0),
+    });
   const note = [manual ? "Nhân viên báo hãng giao lại (hãng không nhận yêu cầu qua API)" : "", b.note ?? ""]
     .filter((x) => x !== "")
     .join(": ");
@@ -168,6 +178,18 @@ export function goiLaiGia(method: string, url: URL, body: Obj): Reply | undefine
     if (body.dong === true) next.closed = true;
     if (body.tubao === true) next.manual = true;
     return ok({});
+  }
+  const ship = /^\/shipments\/([^/]+)\/address-changes$/u.exec(path)?.[1];
+  if (ship !== undefined && method === "GET") {
+    const c = moves.get(ship);
+    return ok({ items: c === undefined ? [] : [c] });
+  }
+  const move = /^\/address-changes\/([^/]+)\/resolve$/u.exec(path)?.[1];
+  if (move !== undefined) {
+    const c = [...moves.values()].find((x) => x.id === move);
+    if (c === undefined) return err(404, "not_found");
+    moves.delete(c.shipmentId);
+    return ok({ ...c, status: body.result });
   }
   if (!path.startsWith("/callback-tasks")) return undefined;
   if (path === "/callback-tasks") {

@@ -361,6 +361,7 @@ function Body({
         {manage && picked !== null && (
           <StatusFields
             action={picked}
+            kind={r.kind}
             allowed={actions.some((a) => a.to === picked.to)}
             form={form}
             busy={busy}
@@ -605,6 +606,7 @@ const FORM_HINT: Partial<Readonly<Record<OrderRequestStatus, string>>> = {
 
 function StatusFields({
   action,
+  kind,
   allowed,
   form,
   busy,
@@ -614,6 +616,7 @@ function StatusFields({
   onConfirm,
 }: {
   action: Action;
+  kind: OrderRequest["kind"];
   allowed: boolean;
   form: StatusForm;
   busy: boolean;
@@ -688,6 +691,7 @@ function StatusFields({
         </>
       )}
       {action.to === "resolved" &&
+        (kind === "exchange" || kind === "return") &&
         line(
           "tracking",
           "Mã vận đơn gửi trả khách (không bắt buộc)",

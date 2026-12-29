@@ -20,8 +20,16 @@ import {
   formatCount,
   formatDateTime,
 } from "../../shared/khung";
-import { hoursSilent, isClosed, returnMessageText, statusText, syncErrorText } from "../shipping/shipmentRules";
+import {
+  ADDRESS_CHANGE_STATUSES,
+  hoursSilent,
+  isClosed,
+  returnMessageText,
+  statusText,
+  syncErrorText,
+} from "../shipping/shipmentRules";
 import { serviceName } from "../shipping/quoteRules";
+import { AddressWait } from "./AddressWait";
 import { failToast } from "./orderActions";
 import { afterShipmentWrite, shipmentKey, useCurrentShipment } from "../shipping/useShipment";
 
@@ -114,6 +122,9 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
           <p className="rounded-lg bg-st-orange-bg px-3 py-2 text-st-orange-fg">
             Đang chờ hãng xác nhận hủy. Hàng chưa trả về kho.
           </p>
+        )}
+        {ADDRESS_CHANGE_STATUSES.includes(s.status) && (
+          <AddressWait o={o} shipmentId={s.id} canShip={o.readOnly !== true && can(PERM.shipmentShip)} />
         )}
         {s.returnMessage === "to_message" && (
           <div className="flex flex-col gap-3 rounded-lg bg-st-orange-bg p-3">
