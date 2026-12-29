@@ -147,8 +147,9 @@ type ReturnReceived struct {
 
 // CreateReturn tạo phiếu trả cho đơn orderID của người bán sellerID, trong tx của bên gọi: khóa đơn rồi dòng đơn. Phiếu
 // khách trả tạo được ở mọi trạng thái đơn, không xét đơn đã thu tiền hay đã xuất hàng chưa (như Nhanh, chủ shop
-// 24/12/2026); phiếu đổi của đơn không delivered → ErrReturnNotAllowed. Mỗi dòng: số trả ≤ số mua − Σ số của các phiếu
-// chưa hủy (TD07, WAT28; phiếu khách trả không tính phiếu hoàn của hãng) → không thì ErrReturnQtyExceeds; tiền hoàn từng
+// 24/12/2026), trừ đơn hãng đang hoàn hay đã hoàn (có phiếu carrier_return; chủ shop 29/12/2026) → ErrReturnNotAllowed;
+// phiếu đổi của đơn không delivered → ErrReturnNotAllowed. Mỗi dòng: số trả ≤ số mua − Σ số của các phiếu
+// chưa hủy (TD07, WAT28) → không thì ErrReturnQtyExceeds; tiền hoàn từng
 // dòng bằng pricing.RefundFor (đơn vị cuối nhận phần lẻ, WAT31).
 // Phiếu requested, không đổi tồn, không đổi đơn gốc (AT14). exchange: tạo đơn thay thế bằng Create (OrderType
 // exchange, ReplacedReturnID, cùng khách, không mã) trong cùng tx, ghi replacement_order_id. Đầu vào sai, dòng không
@@ -219,8 +220,8 @@ type newReturnBase struct {
 }
 
 // lockForNewReturn khóa đơn orderID rồi dòng đơn, đọc dòng phiếu chưa hủy cho phiếu mới loại kind; đơn đã xóa →
-// ErrNotFound. Phiếu khách trả: đơn ở trạng thái nào cũng được, và phiếu hoàn của hãng không tính là khách đã trả (nó
-// luôn đủ mọi dòng, tính vào thì đơn đang hoàn, đã hoàn không tạo được phiếu nào). Loại khác: đơn không delivered →
+// ErrNotFound. Phiếu khách trả: đơn ở trạng thái nào cũng được, trừ đơn có phiếu hoàn của hãng → ErrReturnNotAllowed
+// (phiếu đó đủ mọi dòng, thêm phiếu khách trả thì kho nhận hàng hai lần). Loại khác: đơn không delivered →
 // ErrReturnNotAllowed. Phiếu giao một phần không tính phiếu khách trả tạo từ trước khi giao: số chưa giao là việc của
 // hãng, tính vào thì không ghi được lần giao.
 func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID uuid.UUID, kind string,
@@ -241,10 +242,18 @@ func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID u
 	if b.prior, err = q.ReturnedLinesOfOrder(ctx, orderID); err != nil {
 		return newReturnBase{}, fmt.Errorf("đọc phiếu trả của đơn: %w", err)
 	}
-	if other, ok := map[string]string{ReturnCustomer: ReturnCarrier, ReturnPartialDelivery: ReturnCustomer}[kind]; ok {
-		b.prior = slices.DeleteFunc(b.prior, func(p store.ReturnedLinesOfOrderRow) bool { return p.Kind == other })
+	switch {
+	case kind == ReturnCustomer && byCarrierReturn(b.prior):
+		return newReturnBase{}, fmt.Errorf("%w: hãng đang hoàn hay đã hoàn hàng của đơn", ErrReturnNotAllowed)
+	case kind == ReturnPartialDelivery:
+		b.prior = slices.DeleteFunc(b.prior, func(p store.ReturnedLinesOfOrderRow) bool { return p.Kind == ReturnCustomer })
 	}
 	return b, nil
+}
+
+// byCarrierReturn: trong dòng của các phiếu chưa hủy có phiếu Hãng hoàn, tức cả đơn về kho bằng phiếu đó.
+func byCarrierReturn(prior []store.ReturnedLinesOfOrderRow) bool {
+	return slices.ContainsFunc(prior, func(p store.ReturnedLinesOfOrderRow) bool { return p.Kind == ReturnCarrier })
 }
 
 // HasCustomerReturn cho biết đơn orderID có phiếu khách trả hay phiếu đổi chưa hủy (kho nhận rồi hay chưa). Bên gọi đang giữ khóa

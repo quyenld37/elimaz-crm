@@ -262,7 +262,7 @@ func OrderLines(ctx context.Context, tx pgx.Tx, orderIDs []uuid.UUID, perOrder i
 - Còn để ngỏ: miễn khoản của phiếu trả trước khi hủy đơn thì khoản hủy vẫn hoàn cả phần đã miễn. Báo cáo nay tính cả phiếu trả của đơn chưa giao hoặc đã hủy, xem lại ở PR 6.
 
 - [x] **Bước 1: test thất bại.**
-  - `TestCreateReturn_AnyStatus`: bảng đủ 7 trạng thái (`draft`, `new`, `confirmed`, `cancel_requested`, `cancelled`, `delivered`, `returned`), đơn 2 món 200.000đ, trả 1 → phiếu `requested`, tiền hoàn 200.000đ, đơn gốc giữ trạng thái và `version` nội dung, tồn không đổi.
+  - `TestCreateReturn_AnyStatus`: bảng 6 trạng thái (`draft`, `new`, `confirmed`, `cancel_requested`, `cancelled`, `delivered`; `returned` bị chặn từ 29/12, xem `TestCustomerReturn_CarrierReturned`), đơn 2 món 200.000đ, trả 1 → phiếu `requested`, tiền hoàn 200.000đ, đơn gốc giữ trạng thái và `version` nội dung, tồn không đổi.
   - `TestCreateReturn_DeletedOrder` → `ErrNotFound`.
   - `TestReceiveReturn_UndeliveredUnpaid`: đơn `new` chưa thu tiền, nhận 1 món tốt → `on_hand` +1, `held` của đơn gốc giữ nguyên, có một khoản phải hoàn 200.000đ. Gửi lại sự kiện → vẫn một khoản.
   - `TestCreateReturn_LastUnitRace` giữ nguyên và phải xanh.

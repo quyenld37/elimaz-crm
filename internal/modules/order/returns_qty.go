@@ -78,6 +78,7 @@ type buildLines func(items []store.LockReturnItemsRow) ([]ReceiveQtyLine, error)
 //   - customer_return, exchange (M3-24): tốt → on_hand +; hỏng → on_hand + rồi damaged +; thiếu → không ghi kho. Đơn
 //     gốc giữ trạng thái (version + 1); order.returned khi mọi dòng đơn đã trả đủ (theo số của dòng phiếu, kể cả món
 //     thiếu) qua các phiếu đã nhận, không thì order.partially_returned (payload ReturnReceived: kind, refundAmount).
+//     Đơn đã có phiếu carrier_return → ErrReturnNotAllowed: hàng về bằng phiếu đó, nhận thêm là cộng tồn hai lần.
 //   - partial_delivery (M3-26, phần khách chưa nhận khi giao một phần): chỉ khi đơn delivered và vận đơn của phiếu là
 //     vận đơn hiện hành (khác → ErrInvalidTransition). Phần kho như carrier_return (nhả in_transit của các dòng phiếu,
 //     hỏng → MoveToDamaged, thiếu → RecordLoss); đơn giữ delivered (version + 1); luôn order.partially_returned
@@ -172,6 +173,22 @@ func (w Writer) receiveQty(ctx context.Context, tx pgx.Tx, sellerID, returnID uu
 	})
 }
 
+// refuseSecondReceipt: phiếu khách trả, phiếu đổi của đơn đã có phiếu Hãng hoàn → ErrReturnNotAllowed (hàng về bằng phiếu
+// Hãng hoàn; phiếu này lập từ lúc hàng còn đang chuyển).
+func refuseSecondReceipt(ctx context.Context, l lockedReturn) error {
+	if l.r.Kind != ReturnCustomer && l.r.Kind != ReturnExchange {
+		return nil
+	}
+	prior, err := l.q.ReturnedLinesOfOrder(ctx, l.order.ID)
+	if err != nil {
+		return fmt.Errorf("đọc phiếu trả của đơn: %w", err)
+	}
+	if byCarrierReturn(prior) {
+		return fmt.Errorf("%w: hàng của đơn về bằng phiếu Hãng hoàn", ErrReturnNotAllowed)
+	}
+	return nil
+}
+
 // receive là thân nhận hàng trên phiếu đã khóa ở requested.
 func (w Writer) receive(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, l lockedReturn, build buildLines,
 	a Actor, now time.Time,
@@ -189,6 +206,9 @@ func (w Writer) receive(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, l lo
 		return fmt.Errorf("%w: nhận phiếu %s của đơn %s", ErrInvalidTransition, l.r.Kind, l.order.Status)
 	case byCarrier && (!l.r.ShipmentID.Valid || l.r.ShipmentID != l.order.CurrentShipmentID):
 		return fmt.Errorf("%w: phiếu %s của vận đơn không còn hiện hành", ErrInvalidTransition, l.r.Code)
+	}
+	if err := refuseSecondReceipt(ctx, l); err != nil {
+		return err
 	}
 	items, err := l.q.LockReturnItems(ctx, l.r.ID)
 	if err != nil {

@@ -30757,7 +30757,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = CreateReturnOperation
-													r.summary = "Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)"
+													r.summary = "Tạo phiếu trả theo dòng (khách trả, đơn ở trạng thái nào cũng được trừ đơn hãng đang hoàn hay đã hoàn → 422 return_not_allowed) hoặc đổi hàng (kèm đơn thay thế, chỉ đơn đã giao); chưa đổi tồn (Task M2-22)"
 													r.operationID = "createReturn"
 													r.operationGroup = ""
 													r.pathPattern = "/api/v1/orders/{id}/returns"
