@@ -367,7 +367,7 @@ func seedCommandExit(name string, err error, stderr io.Writer, configErrs ...err
 // seedModules mở bộ báo hiệu và dựng module đủ consumer cho lệnh seed (như tiến trình thật: bộ đệm web được làm mới).
 func seedModules(cfg config.Config, owner *db.DB, logger *slog.Logger) (modules, *realtime.PGHub, error) {
 	hub := realtime.NewPGHub(realtime.PGHubOptions{URL: cfg.DatabaseURL, Logger: logger})
-	mods, err := newModules(cfg, owner, hub, metrics.NewRegistry(), nil)
+	mods, err := newModules(cfg, owner, hub, metrics.NewRegistry(), nil, logger)
 	return mods, hub, err
 }
 

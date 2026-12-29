@@ -15,7 +15,7 @@ import (
 // fulfillment_order_cancel (Task M3-14), fulfillment_return_received (Task M3-23).
 func TestNewModulesRegistersCash(t *testing.T) {
 	t.Parallel()
-	m, err := newModules(config.Config{Role: config.RoleWorker}, nil, nil, nil, nil)
+	m, err := newModules(config.Config{Role: config.RoleWorker}, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

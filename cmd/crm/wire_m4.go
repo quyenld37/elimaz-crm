@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"elimaz.com.vn/crm/internal/adapters/facebook"
 	"elimaz.com.vn/crm/internal/adapters/fake"
@@ -34,6 +35,7 @@ type m4Deps struct {
 	Events  *events.Registry
 	Metrics *metrics.Registry
 	Files   files.FileStore
+	Logger  *slog.Logger // cho adapter Pancake; nil: không ghi
 }
 
 // m4Parts là phần của M4 mà tiến trình đăng ký: bộ adapter kênh; nguồn webhook (mỗi adapter là một nguồn) cho ingest
@@ -54,7 +56,7 @@ type m4Parts struct {
 // hiện thực là nil và bị bỏ) và gom phần chạy nền của channel, conversation (kế hoạch M4, Task 143). Task M4 sau chỉ
 // sửa tệp của adapter hay phần của mình, không sửa tệp này. Hai phần trùng tên → lỗi khởi động.
 func wireM4(cfg config.Config, d m4Deps) (m4Parts, error) {
-	reg, err := channel.NewRegistry(facebook.Adapter(cfg), fake.Adapter(cfg), zalo.Adapter(cfg), pancake.Adapter(cfg))
+	reg, err := channel.NewRegistry(facebook.Adapter(cfg), fake.Adapter(cfg), zalo.Adapter(cfg), pancake.Adapter(cfg, d.Logger))
 	if err != nil {
 		return m4Parts{}, fmt.Errorf("dựng bộ adapter kênh: %w", err)
 	}

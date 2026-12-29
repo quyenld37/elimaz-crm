@@ -26,9 +26,12 @@ const (
 	// mediaTimeout là hạn tải một ảnh, video của nhân viên lên Pancake: 15 s không đủ cho video 15 MB. Ngắn hơn 60 s giữ
 	// khóa chống trùng (idempotency.LockFor), để gửi lại cùng khóa không tải tệp lần hai khi lần đầu còn chạy.
 	mediaTimeout = 55 * time.Second
-	// mediaSendTimeout là hạn gửi một tin có tệp: Pancake đưa tệp sang Facebook xong mới trả lời, video 8,3 MB quá 15 s
-	// (thử thật 29/12/2026). Ngắn hơn hạn 30 s của lệnh gửi (conversation send).
+	// mediaSendTimeout là chừng Send chờ một tin có tệp: Pancake đưa tệp sang Facebook xong mới trả lời, video 3,8 MB quá
+	// 28 s (thử thật 29/12/2026). Ngắn hơn hạn 30 s của lệnh gửi (conversation send).
 	mediaSendTimeout = 28 * time.Second
+	// mediaSendLimit là hạn của chính lời gọi đó, chạy nốt ở nền khi Send đã thôi chờ: Pancake cho biết riêng một lượt tải
+	// video lên Facebook chờ tới 120 s; ngắt sớm thì khách không nhận được video.
+	mediaSendLimit = 150 * time.Second
 	// maxReply là cỡ tối đa thân trả lời được đọc (một trang tin kèm thông tin khách có thể vài trăm KB).
 	maxReply = 8 << 20
 	// DefaultBaseURL là gốc API của Pancake (developer.pancake.biz): /v1 (tài khoản), /public_api/v1, /public_api/v2 (Page).
@@ -135,15 +138,58 @@ func (c *Client) Do(ctx context.Context, method, path string, token logging.Secr
 	return c.exchange(ctx, c.o.HTTP, callTimeout, method, path, token, build, out)
 }
 
-// send gửi một tin tới path; tin có tệp được chờ tới mediaSendTimeout.
-func (c *Client) send(ctx context.Context, path string, token logging.Secret, body sendRequest, out any) error {
+// sendReply là phần đọc của trả lời gửi tin.
+type sendReply struct {
+	ID string `json:"id"`
+}
+
+// send gửi một tin tới path, trả mã tin. Tin có tệp: chờ tới mediaSendTimeout (hay ctx hết hạn) rồi trả lỗi MaybeSent, lời
+// gọi vẫn chạy nốt ở nền tới mediaSendLimit và ghi kết quả vào log. shortcut: tiến trình tắt giữa chừng thì lời gọi nền
+// mất; tin không tự đổi sang đã gửi, làm khi thử thật cho thấy chờ lâu thì video tới (ADR-54).
+func (c *Client) send(ctx context.Context, path string, token logging.Secret, body sendRequest) (string, error) {
 	if len(body.ContentIDs) == 0 {
-		return c.Do(ctx, http.MethodPost, path, token, nil, body, out)
+		var out sendReply
+		err := c.Do(ctx, http.MethodPost, path, token, nil, body, &out)
+		return out.ID, err
 	}
+	type result struct {
+		id  string
+		err error
+	}
+	done := make(chan result, 1)
+	start := c.o.Now()
+	bg := context.WithoutCancel(ctx)
+	wait, cancel := context.WithTimeout(ctx, mediaSendTimeout)
+	defer cancel()
+	go func() {
+		id, err := c.sendMedia(bg, path, token, body)
+		late := wait.Err() != nil // xét trước khi trả: Send nhận kết quả xong thì wait cũng bị hủy
+		done <- result{id, err}
+		if !late {
+			return
+		}
+		label := ""
+		if ae, ok := asAPIError(err); ok {
+			label = ae.Label()
+		}
+		c.o.Logger.InfoContext(bg, "Pancake trả lời muộn tin có tệp", "ms", c.o.Now().Sub(start).Milliseconds(), "ok", err == nil, "code", label)
+	}()
+	select {
+	case r := <-done:
+		return r.id, r.err
+	case <-wait.Done():
+		return "", &APIError{Sent: MaybeSent, Message: "Pancake chưa trả lời, lời gọi còn chạy", err: wait.Err()}
+	}
+}
+
+// sendMedia gửi tin có tệp với hạn mediaSendLimit.
+func (c *Client) sendMedia(ctx context.Context, path string, token logging.Secret, body sendRequest) (string, error) {
+	var out sendReply
 	build := func(ctx context.Context) (*http.Request, error) {
 		return outcall.JSONRequest(ctx, http.MethodPost, c.url(path, token, nil), body)
 	}
-	return c.exchange(ctx, c.noLimit(), mediaSendTimeout, http.MethodPost, path, token, build, out)
+	err := c.exchange(ctx, c.noLimit(), mediaSendLimit, http.MethodPost, path, token, build, &out)
+	return out.ID, err
 }
 
 // noLimit là client HTTP bỏ hạn chung, cho lời gọi tự đặt hạn dài hơn ở exchange.

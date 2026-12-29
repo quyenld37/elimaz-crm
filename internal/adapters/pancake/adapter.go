@@ -6,6 +6,7 @@ package pancake
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"time"
@@ -37,9 +38,9 @@ func New(o Options) *Channel {
 }
 
 // Adapter trả adapter Pancake để đăng ký vào channel.Registry. Kênh không cần khóa bí mật của CRM (token là của từng page,
-// lưu mã hóa trong tài khoản kênh) nên luôn bật.
-func Adapter(cfg config.Config) channel.MessagingAdapter { //nolint:ireturn // Registry nhận interface của kênh
-	return New(Options{ImageBaseURL: cfg.FilesPublicBaseURL, MediaEnabled: cfg.PancakeMediaEnabled})
+// lưu mã hóa trong tài khoản kênh) nên luôn bật. lg nil: không ghi log.
+func Adapter(cfg config.Config, lg *slog.Logger) channel.MessagingAdapter { //nolint:ireturn // Registry nhận interface của kênh
+	return New(Options{ImageBaseURL: cfg.FilesPublicBaseURL, MediaEnabled: cfg.PancakeMediaEnabled, Logger: lg})
 }
 
 // Key là khóa kênh.

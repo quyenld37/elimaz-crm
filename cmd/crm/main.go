@@ -310,7 +310,7 @@ func runWorker(ctx context.Context, d *db.DB, reg *metrics.Registry, flusher *me
 	if err != nil {
 		return fmt.Errorf("dựng kho tệp: %w", err)
 	}
-	mods, err := newModules(cfg, d, hub, reg, fs)
+	mods, err := newModules(cfg, d, hub, reg, fs, logger)
 	if err != nil {
 		return err
 	}
@@ -524,7 +524,7 @@ func serveHTTP(ctx context.Context, cfg config.Config, d *db.DB, reg *metrics.Re
 		if err != nil {
 			return fmt.Errorf("dựng kho tệp: %w", err)
 		}
-		mods, err := newModules(cfg, d, hub, reg, store)
+		mods, err := newModules(cfg, d, hub, reg, store, logger)
 		if err != nil {
 			return err
 		}

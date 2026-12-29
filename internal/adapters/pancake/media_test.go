@@ -2,13 +2,18 @@ package pancake_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"elimaz.com.vn/crm/internal/adapters/pancake"
 	"elimaz.com.vn/crm/internal/modules/channel"
@@ -171,4 +176,50 @@ func TestSend_MediaWaitsLonger(t *testing.T) {
 	if out, _ := a.Send(t.Context(), acc, cred, cmd); out.Status != channel.OutcomeUnknown {
 		t.Errorf("chữ: %+v; muốn unknown khi quá hạn chung", out)
 	}
+}
+
+// Hết hạn chờ thì Send trả "không rõ" ngay, lời gọi gửi tệp vẫn chạy nốt ở nền (CRM ngắt sớm thì khách không nhận được
+// video, thử thật 29/12/2026) và kết quả được ghi log, không kèm token.
+func TestSend_MediaFinishesInBackground(t *testing.T) {
+	f, _ := newFake(t)
+	var log syncBuffer
+	a := pancake.New(pancake.Options{BaseURL: f.srv.URL, Logger: slog.New(slog.NewTextHandler(&log, nil))})
+	acc, cred := target()
+	f.set("slow") // trả lời sau 450 ms
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	out, err := a.Send(ctx, acc, cred, channel.OutboundCommand{Purpose: channel.PurposeMessage, RecipientID: psid, ContentID: "content-1"})
+	if err != nil || out.Status != channel.OutcomeUnknown {
+		t.Errorf("%+v, %v; muốn unknown", out, err)
+	}
+	if d := time.Since(start); d > 400*time.Millisecond {
+		t.Errorf("Send chờ %v; muốn trả ngay khi hết hạn", d)
+	}
+	for end := time.Now().Add(5 * time.Second); !strings.Contains(log.String(), "ok=true"); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("không thấy kết quả chạy nền: %q", log.String())
+		}
+	}
+	if strings.Contains(log.String(), tok) {
+		t.Error("log lộ token")
+	}
+}
+
+// syncBuffer là bộ đệm log dùng được từ nhiều goroutine.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p) //nolint:wrapcheck // bytes.Buffer không lỗi
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }
