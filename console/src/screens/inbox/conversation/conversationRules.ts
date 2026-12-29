@@ -261,3 +261,11 @@ export function unseenOutgoing(outgoing: readonly Outgoing[], items: readonly Ch
       !items.some((m) => m.direction === "out" && m.body === o.text && Date.parse(m.sentAt) >= o.at - CLOCK_SLACK_MS),
   );
 }
+
+/**
+ * Link video của Facebook để phát ngay trong CRM. Pancake trả link ở máy chủ `scontent…fbcdn.net`; trình duyệt mở link đó
+ * thì Facebook chuyển hướng sang `video.xx.fbcdn.net` và thẻ video báo lỗi, gọi thẳng máy chủ sau thì phát được (thử
+ * thật 29/12/2026). Link khác giữ nguyên.
+ */
+export const playableVideoUrl = (url: string) =>
+  url.replace(/^https:\/\/scontent[a-z0-9.-]*\.fbcdn\.net\//, "https://video.xx.fbcdn.net/");

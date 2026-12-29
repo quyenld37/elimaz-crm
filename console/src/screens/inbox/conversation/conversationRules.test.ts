@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage, MessagePage } from "../../../api";
-import { mergeLatest, placeMessages, prependOlder, statusView, unseenOutgoing } from "./conversationRules";
+import {
+  mergeLatest,
+  placeMessages,
+  playableVideoUrl,
+  prependOlder,
+  statusView,
+  unseenOutgoing,
+} from "./conversationRules";
 import type { Outgoing } from "./drafts";
 
 const m = (n: number, over: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -93,4 +100,12 @@ describe("unseenOutgoing", () => {
     expect(unseenOutgoing([o()], [own({ direction: "in" })])).toHaveLength(1);
     expect(unseenOutgoing([o({ phase: "unknown" }), o({ phase: "failed" })], [own()])).toHaveLength(2);
   });
+});
+
+it("playableVideoUrl: link video Facebook gọi thẳng máy chủ phát được, giữ chữ ký; link khác giữ nguyên", () => {
+  expect(playableVideoUrl("https://scontent.fdad5-1.fna.fbcdn.net/o1/v/t2/a.mp4?oh=1&oe=2")).toBe(
+    "https://video.xx.fbcdn.net/o1/v/t2/a.mp4?oh=1&oe=2",
+  );
+  for (const url of ["https://video.xx.fbcdn.net/v.mp4", "https://content.pancake.vn/scontent.fbcdn.net/v.mp4"])
+    expect(playableVideoUrl(url)).toBe(url);
 });

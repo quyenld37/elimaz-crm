@@ -17,7 +17,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import { Popup, PopupBody, PopupFooter, failToast } from "../../../shared/khung";
 import { canResend, canRetry } from "./composerRules";
-import { isLong, statusView, thousands, type PlacedMessage } from "./conversationRules";
+import { isLong, playableVideoUrl, statusView, thousands, type PlacedMessage } from "./conversationRules";
 import { drafts, type Outgoing } from "./drafts";
 import { idem, putMessages, refreshConversation } from "./messageWrites";
 import { VN_TIME_ZONE } from "../../../app/time";
@@ -401,7 +401,7 @@ function Attachments({ m, pancake, end }: { m: ChatMessage; pancake: string; end
           {(url, fail) =>
             a.type === "video" ? (
               <video
-                src={url}
+                src={playableVideoUrl(url)}
                 controls
                 preload="metadata"
                 onError={fail}

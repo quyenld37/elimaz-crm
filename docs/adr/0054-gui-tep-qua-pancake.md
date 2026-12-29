@@ -80,6 +80,11 @@ nghị. Thực tế hai video CRM đã ngắt thì hơn hai giờ sau vẫn khô
 nốt ở nền tới 150 giây (`mediaSendLimit`, `TestSend_MediaFinishesInBackground`), kết quả ghi log "Pancake trả lời muộn tin có
 tệp". Tin vẫn hiện "không rõ đã gửi chưa"; đổi trạng thái và mở khóa nút là bước 2, chỉ làm khi thử thật video tới.
 
+Thử thật 14:40, bản `b30299caf` (có bước 1): video 24 hình/giây 3,4 MB tới khách, Pancake trả lời sau khoảng 15 giây, tin tự sang "đã
+gửi". Vì xong trong 28 giây nên phần chạy nền tới 150 giây chưa được thử thật; cùng cỡ đó lúc 11:47 quá 28 giây, tức Pancake lúc
+nhanh lúc chậm. Xem lại trong CRM báo "hết hạn" dù link còn hạn: Pancake trả link ở `scontent…fbcdn.net`, trình duyệt bị chuyển hướng
+và báo lỗi; gọi thẳng `video.xx.fbcdn.net` thì phát được (`playableVideoUrl`).
+
 Tin video Pancake trả về để ảnh bìa ở `url`, tệp xem được ở `video_data.url` (`TestVideoAttachment_PlayableURL`).
 
 ## Hệ quả
