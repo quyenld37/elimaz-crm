@@ -1,7 +1,7 @@
 # ADR-54 — Gửi ảnh, video thẳng qua Pancake, CRM không lưu tệp
 
-Trạng thái: đã duyệt cùng plan `docs/plan/ky-thuat/hop-chat-may-chu.md`, PR HC-5. Thử thật 28/12/2026: ảnh gửi được,
-video chưa dùng được, xem mục thử lại 29/12.
+Trạng thái: đã duyệt cùng plan `docs/plan/ky-thuat/hop-chat-may-chu.md`, PR HC-5. Từ 29/12/2026 gửi được cả ảnh và video;
+kết quả mới nhất ở mục cuối.
 Ngày: 27/12/2026
 Kiểm bằng: `TestOriginMediaUpload` (`internal/httpapi/middleware_test.go`), `internal/httpapi/handlers_media_test.go`, `internal/modules/conversation/internal/send/media_test.go`,
 `internal/adapters/pancake/media_test.go`.
@@ -109,3 +109,18 @@ Bước 2, chủ shop duyệt 29/12/2026: mở lại nút Ảnh/Video và cho ti
 - Tin có tệp ở trạng thái đang kiểm tra 135 giây thay vì 60 (`lateGrace`), nên nút Gửi lại chỉ hiện khi lời gọi nền đã hết hạn
   (`TestLate_NoResendWhileWaiting`).
 - Giới hạn: CRM khởi động lại trong lúc chờ thì mất kết quả, tin thành "không rõ đã gửi", nhân viên tự quyết.
+
+## Thử thật bước 2 (29/12/2026, bản `657b03781`, bấm trên màn, hội thoại của chủ shop)
+
+| Video | Tới "đã gửi" kể từ lúc bấm | Khách nhận | Xem lại trong CRM |
+|---|---|---|---|
+| MP4 30 hình/giây, 4,6 MB | khoảng 30 giây | có | phát được |
+| MP4 24 hình/giây, 8,3 MB | 40 giây | có | phát được |
+| MOV HEVC (kiểu iPhone) 30 hình/giây, 6,1 MB | 24 giây | có | phát được trên Chrome máy Mac |
+| MP4 30 hình/giây, 8,5 MB, tệp mới | 21 giây | có | phát được |
+| MP4 9,3 MB, tệp đã tải lên 28/12 khi chưa gắn loại tệp | 12 giây | có, nhưng là tệp đính kèm, không phải video | chưa có |
+
+- 30 hình/giây gửi được. Tệp 9,3 MB có lẽ do Pancake nhớ bản tải lên cũ theo nội dung (chưa chứng minh); video chưa từng tải lên thì
+  không gặp.
+- Cả năm lần Pancake đều trả lời trong 28 giây, nên đường nhận kết quả muộn (`awaitLate`) mới có test, chưa gặp thật.
+- Chưa thử: 60 hình/giây, video trên 9,3 MB, xem lại HEVC trên máy Windows, Instagram.
