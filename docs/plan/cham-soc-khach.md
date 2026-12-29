@@ -251,28 +251,77 @@ Chỗ chọn khi dựng màn (chủ shop chốt 29/12):
 
 ## Việc 10 (khóa). Gửi tự động
 
-**Mở từ đâu:** từng kịch bản ở việc 3, thêm lựa chọn "Máy tự nhắn". Tắt cho tới khi chủ shop chốt.
+Trạng thái: **luật gửi tin soạn 29/12/2026, chờ chủ shop chốt.** Chưa viết mã, chưa gửi tin nào.
 
-**Hiện gì:** mẫu tin, kênh, xem trước, số tin đã gửi, bị chặn vì sao.
+### Điều mới biết 29/12: Pancake không gửi được tin mẫu ngoài 24 giờ
 
-**Tin nào gửi được, lúc nào** (đọc tài liệu 28/12; Pancake hỗ trợ tới đâu chưa gọi thử):
+Tài liệu API của Pancake chỉ có tin thường trong hội thoại, trả lời bình luận, nhắn riêng từ bình luận, thẻ TikTok Shop và tin mẫu WhatsApp. **Không có** lệnh gửi Utility Messages, Marketing Messages của Facebook hay ZBS của Zalo. Mới đọc tài liệu, chưa hỏi Pancake.
 
-| Kênh | Trong khung | Ngoài khung, không ưu đãi | Ngoài khung, có mã giảm giá |
+Hỏi thăm rơi vào 3 ngày sau giao, nên phần lớn khách đã quá 24 giờ. Đi qua Pancake thì máy nhắn được rất ít khách.
+
+| Đường gửi | Tới được ai | Tốn | Vướng |
 |---|---|---|---|
-| Facebook | 24 giờ sau tin cuối của khách: gửi được cả ưu đãi | Utility Messages, mẫu Meta duyệt trước | Chỉ Marketing Messages, khách đã đăng ký; có phí |
-| Zalo OA | Tin tư vấn 7 ngày, miễn phí 48 giờ đầu, sau đó 55đ/tin | ZBS Template loại chăm sóc, từ 300đ/tin | ZBS Template loại khuyến mãi, khách đã đồng ý; cần gói OA từ 2,5 triệu/năm |
+| Facebook qua Pancake | Khách vừa nhắn trong 24 giờ | 0đ | Rất ít khách ở ngày 3 |
+| Facebook, Utility Messages nối thẳng Meta | Khách từng nhắn Page, có ở Việt Nam | Tài liệu không nêu phí | Phải xin Meta quyền `page_utility_messaging`; cấm nội dung bán hàng; chưa rõ câu hỏi thăm có được duyệt không |
+| **Zalo, ZBS gửi theo SĐT** | Khách có SĐT dùng Zalo, không cần từng nhắn shop | 300đ mỗi tin thành công, thêm 100đ nếu có nút mở website; chưa VAT | Cần gói OA có mở API, Zalo duyệt từng mẫu; phải nối thẳng Zalo, khác ADR-55 |
 
-Hỏi thăm rơi vào ngày 3 sau giao nên phần lớn đã quá 24 giờ. Vì vậy đợt 1 để nhân viên gọi, không chờ phần này. CRM hiện tính Zalo OA cũng 24 giờ (`hop-chat.md`), giữ tới khi thử thật.
+### Chủ shop chọn: máy nhắn qua đâu
 
-**Luật Việt Nam cần giữ:** nhắn quảng cáo phải có khách đồng ý trước và lưu bằng chứng; im lặng không phải là đồng ý; nhắn quảng cáo 7–22h, gọi quảng cáo 8–17h; khách từ chối thì dừng ngay. Nguồn: Nghị định 91/2020, Luật 91/2025/QH15, Nghị định 356/2025. Phần này agent tự đọc, nên nhờ luật sư xem trước khi bật.
+| Cách | Được | Mất | Tốn |
+|---|---|---|---|
+| **A. Zalo ZBS theo SĐT, chỉ cho Hỏi thăm sau nhận (đề xuất)** | Tới được phần lớn người mua, vì đơn nào cũng có SĐT. Nhân viên chỉ gọi khách không nhận được tin hoặc trả lời chưa ưng | Thêm một đường nối ngoài Pancake phải trông | 100 đơn giao khoảng 30.000đ chưa VAT, cộng gói OA. Giá gói các nguồn nói khác nhau: xem trong tài khoản OA của shop |
+| B. Chỉ Facebook trong 24 giờ, qua Pancake | Không tốn tiền, không xin duyệt | Gần như không đỡ việc cho nhân viên | Công làm gần bằng A |
+| C. Giữ nhân viên gọi như hiện tại | Không làm thêm gì | Nhân viên gọi từng khách | 0đ |
 
-**Đề xuất cho câu còn treo từ 16/12** (tin có mã sau 24 giờ): máy không tự gửi; tạo việc cho nhân viên và mời khách đăng ký nhận ưu đãi.
+Chưa mở được gói OA thì theo C trong lúc chờ. Không khuyên làm B trước.
 
-**Bấm từng bước:** bật ở kịch bản → chọn mẫu → gửi thử cho số của shop → bật thật. Quá số tin mỗi tuần, ngoài khung hoặc khách từ chối → thành việc cho nhân viên.
+### Luật gửi tin (đề xuất, chung cho mọi kênh)
 
-**Khóa gì:** cả việc. **Khi lỗi:** kênh từ chối → thành việc cho nhân viên, không gửi lại. Tin tự động đang đặt ở Pancake phải tắt trước, tránh khách nhận hai tin.
+| # | Luật | Đề xuất |
+|---|---|---|
+| 1 | Kịch bản nào máy được nhắn | Chỉ **Hỏi thăm sau nhận**. Sau đơn hoàn, Xử lý không hài lòng: luôn là người. Mời mua lần 2, Kéo khách quay lại, VIP: máy không nhắn |
+| 2 | Nội dung | Cảm ơn, hỏi vừa không. Không giá, không mã, không link sản phẩm, không mời mua |
+| 3 | Tin có mã giảm giá | Máy không gửi, thành việc cho nhân viên (đã chốt 28/12) |
+| 4 | Giờ gửi | 9h–20h. Rơi ngoài giờ thì dời sang 9h hôm sau |
+| 5 | Số lần | Mỗi đơn 1 tin; hai đơn giao cùng tuần gộp 1 tin. Tính vào mức 2 lần liên hệ mỗi khách mỗi tuần |
+| 6 | Ai không được nhắn | Khách bật Không liên hệ; đang có việc không hài lòng; đã gửi yêu cầu đổi trả; đơn đã hoàn; đang nhắn dở với nhân viên trong 24 giờ |
+| 7 | Kiểm lúc nào | Kiểm lại toàn bộ luật ngay trước khi gửi, không chỉ lúc xếp lịch |
+| 8 | Khách trả lời | Máy dừng, chuyển cho nhân viên. Máy không tự trả lời tiếp |
+| 9 | Khách xin dừng | Dừng ngay, bật Không liên hệ, ghi ngày giờ |
+| 10 | Gửi không được | Không gửi lại. Thành việc gọi cho nhân viên trong ngày, ghi rõ vì sao. Không rõ đã gửi chưa cũng không gửi lại |
+| 11 | Trần mỗi ngày | 50 tin, sửa được. Chạm trần thì dừng, phần còn lại thành việc |
+| 12 | Tắt khẩn cấp | Một công tắc dừng mọi tin tự động, có hiệu lực với cả tin đang chờ |
+| 13 | Bật lần đầu | Gửi thử tới số của shop, rồi chạy 10 khách đầu, xem lại mới mở hết. Chỉ tính đơn giao sau lúc bật |
+| 14 | Nơi khác cũng tự nhắn | Tắt tin tự động cùng loại ở Pancake, Nhanh trước khi bật |
 
-**API và cách kiểm:** gọi thử Pancake thật trước khi thiết kế. Kiểm: khách mua giữa hai tin, hết khung đúng lúc gửi.
+**Mẫu tin đề xuất** (Zalo duyệt, có thể bị sửa):
+
+> Chào {tên}, ELIMAZ cảm ơn bạn đã nhận đơn {mã đơn}. Bạn mặc có vừa không? Nếu chật, rộng hay có lỗi, bạn nhắn lại đây, shop hỗ trợ đổi.
+
+### Vì sao chưa cho máy nhắn mời mua
+
+Nghị định 91/2020 áp cho tin quảng cáo: khách phải đồng ý trước (Điều 11), im lặng là không được gửi (Điều 13.3), 7h–22h và tối đa 3 tin trong 24 giờ (Điều 13.5, 13.6), phải có tên định danh (Điều 13.8), gắn nhãn [QC] ở đầu tin (Điều 15), có cách từ chối ở cuối tin (Điều 16), lưu bằng chứng đồng ý ít nhất 1 năm (Điều 11.7). CRM mới có cờ Không nhận quảng cáo, **chưa có nơi lưu bằng chứng khách đồng ý**. Muốn làm thì là một việc riêng: ô đồng ý trên website và lúc lên đơn.
+
+- Tin hỏi thăm không quảng cáo thì theo cách đọc của agent không phải tin quảng cáo (Điều 3.1). Nghị định chỉ nêu rõ ngoại lệ chăm sóc khách cho doanh nghiệp viễn thông, nên **nhờ luật sư xem câu này trước khi bật thật**. Chưa đọc lại Luật 91/2025/QH15 về dữ liệu cá nhân.
+- Nghị định thay thế đang là dự thảo (lấy ý kiến 9/2026), đề xuất hiệu lực 01/01/2027; chưa thấy ban hành. Kiểm lại trước khi bật.
+
+### Màn và cách làm, sau khi chốt
+
+**Mở từ đâu:** tab Kịch bản → Sửa Hỏi thăm sau nhận → **Máy tự nhắn**, tắt sẵn. Cần quyền sửa kịch bản (`customer.care.manage`).
+
+**Hiện gì:** mẫu tin và xem trước; giờ gửi; trần mỗi ngày; số tin đã gửi, trả lời, không gửi được theo từng lý do; tiền đã tốn. Ở Lịch sử, tin máy gửi ghi "Tin tự động".
+
+**Bấm từng bước:** chọn mẫu đã duyệt → Gửi thử cho số của shop → bật → hỏi lại, ghi rõ "Khách sẽ nhận tin thật" → bật thật.
+
+**Khóa gì:** năm kịch bản còn lại; tự soạn mẫu trong CRM; gửi hàng loạt; tin quảng cáo.
+
+**Khi lỗi:** hết tiền, mẫu bị gỡ, mất kết nối → tự tắt, báo ở tab Kịch bản, tin đang chờ thành việc cho nhân viên.
+
+**API và cách kiểm:** gọi thử Zalo thật một lần trước khi thiết kế, rồi viết ADR bổ sung ADR-55. Kiểm: khách trả đơn giữa lúc xếp lịch và lúc gửi, khách bật Không liên hệ sát giờ gửi, chạy hai lần không gửi hai tin, hết giờ gửi, chạm trần, tắt khẩn cấp khi còn tin chờ.
+
+**Thứ tự:** chủ shop chốt luật → mở gói OA, đăng ký mẫu → gọi thử → dựng màn bằng dữ liệu giả → chốt giao diện → nối API → gửi thử số của shop → 10 khách đầu.
+
+**Nguồn, đọc 29/12/2026:** [Pancake API](https://developer.pancake.biz/openapi/openapi.yaml) · [Meta Utility Messages](https://developers.facebook.com/documentation/business-messaging/messenger-platform/send-messages/utility-messages) · [Meta Marketing Messages](https://developers.facebook.com/documentation/business-messaging/messenger-platform/marketing-messages-on-messenger/faq) · [Zalo, đơn giá ZBS](https://zalo.solutions/news/thong-bao-cap-nhat-cau-truc-va-don-gia-zbs-template-message/rb4ygyq8wdg7yvbue3qa7yli) · [Nghị định 91/2020, Điều 13](https://hethongphapluat.com/nghi-dinh-91-2020-nd-cp-ve-chong-tin-nhan-rac-thu-dien-tu-rac-cuoc-goi-rac/dieu-13) · [Dự thảo thay thế](https://luatvietnam.vn/thong-tin/du-thao-nghi-dinh-chong-tin-nhan-rac-thu-dien-tu-rac-va-cuoc-goi-rac-447610-d10.html).
 
 ## Quyền
 
