@@ -260,7 +260,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `affiliate.rules.approve` | toàn shop | CTV | owner, store_manager, director | Duyệt, ngừng quy tắc hoa hồng |
 | `affiliate.adjust` | toàn shop | CTV | owner, store_manager, director | Ghi bút toán trừ, đề nghị cộng số dư CTV, có lý do |
 | `affiliate.payout.prepare` | toàn shop | CTV | owner, accounting, director | Lập, làm mới, hủy kỳ chi |
-| `affiliate.payout.approve` | toàn shop | CTV | owner, director | Duyệt kỳ chi, xuất bảng chuyển khoản, ghi đã trả hay lỗi, duyệt hồ sơ nhận tiền |
+| `affiliate.payout.approve` | toàn shop | CTV | owner, director | Duyệt kỳ chi, xuất bảng chuyển khoản, ghi đã trả hay lỗi, duyệt hồ sơ nhận tiền (khớp tên thì ghi luôn đã xác thực danh tính) |
 | `affiliate.payout_profile.read` | toàn shop | CTV | owner, store_manager, director | Xem số định danh, số tài khoản đầy đủ (mỗi lần ghi nhật ký) |
 | `affiliate.settings.manage` | toàn shop | CTV | owner, store_manager, director | Cài đặt chương trình, điều khoản, xác nhận thuế, mở khóa kỳ chi, xóa CTV (gắn cờ, giữ dữ liệu) |
 | `shop.settings.manage` | toàn shop | Cài đặt CD-1 | owner | Cài đặt chung: sửa thông tin shop in lên phiếu (đọc chỉ cần đăng nhập); xem, sửa địa chỉ lấy hàng của kho (PQ-2, trước là `fulfillment.settings.manage`). Migration 0817 cấp cho mọi vai trò đang có `fulfillment.settings.manage` |

@@ -511,7 +511,7 @@ func (h *handler) VerifyAffiliatePayoutProfile(ctx context.Context, req *gen.Ver
 		}
 		body := staffProfileOut(p, false) // hồ sơ CTV đã xóa thì VerifyProfile từ chối
 		return &body, h.audit(ctx, tx, u, "affiliate.payout_profile.verify", "affiliate", params.ID, nil,
-			map[string]any{"holderMatches": p.HolderMatches, "hasReason": p.ApproveNote != "", "sharedBankCount": len(p.SharedBank)})
+			map[string]any{"holderMatches": p.HolderMatches, "hasReason": p.ApproveNote != "", "sharedBankCount": len(p.SharedBank), "identityProven": p.IdentityProven})
 	})
 	if err != nil {
 		return nil, err

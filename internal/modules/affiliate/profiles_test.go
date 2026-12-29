@@ -128,7 +128,7 @@ func TestVerifyProfile_NoteRefused(t *testing.T) {
 
 // Duyệt CTV không cần xác thực trước; kỳ chi chặn tới khi duyệt hồ sơ nhận tiền khớp tên. Khác tên thì duyệt hồ sơ không
 // thay được xác thực, kể cả khi hồ sơ khớp tên cũ rồi CTV mới đổi tên.
-func TestVerifyProfile_ProvesIdentity(t *testing.T) {
+func TestVerifyProfile_ProvesIdentity(t *testing.T) { //nolint:gocognit // test bảng, đọc liền một kịch bản
 	t.Parallel()
 	for _, c := range []struct {
 		name, holder, reason, rename string
@@ -162,7 +162,13 @@ func TestVerifyProfile_ProvesIdentity(t *testing.T) {
 					return err //nolint:wrapcheck // test
 				})
 			}
-			e.app(e.verifyBecause(f.ID, 1, c.reason, t0.Add(time.Hour)))
+			e.app(func(tx pgx.Tx) error {
+				p, err := e.w.VerifyProfile(t.Context(), tx, f.ID, 1, c.reason, e.sb, t0.Add(time.Hour))
+				if err == nil && p.IdentityProven != c.proven {
+					t.Errorf("cờ ghi audit = %v, muốn %v", p.IdentityProven, c.proven)
+				}
+				return err //nolint:wrapcheck // test
+			})
 			e.app(func(tx pgx.Tx) (err error) {
 				f, err = affiliate.Get(t.Context(), tx, f.ID)
 				return err //nolint:wrapcheck // test

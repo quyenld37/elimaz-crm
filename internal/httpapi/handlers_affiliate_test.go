@@ -42,8 +42,8 @@ func newAffEnv(t *testing.T) *couponEnv {
 }
 
 // [Task 282–301] Đường nhân viên của module CTV đi trọn: bán hàng không có quyền; mở chương trình đòi quy tắc mặc định và
-// điều khoản; soạn, phát hành điều khoản; soạn, duyệt quy tắc; đổi chế độ pilot; tạo CTV, chưa xác thực không duyệt
-// được, xác thực rồi duyệt ra mã; danh sách đếm theo trạng thái; Quản lý CTV không duyệt được quy tắc, không xem được hồ
+// điều khoản; soạn, phát hành điều khoản; soạn, duyệt quy tắc; đổi chế độ pilot; tạo CTV, xác thực, duyệt ra mã;
+// danh sách đếm theo trạng thái; Quản lý CTV không duyệt được quy tắc, không xem được hồ
 // sơ đầy đủ; hồ sơ nhập xong chỉ trả 4 số cuối; xem đầy đủ no-replay: gửi lại cùng khóa → already_processed.
 func TestAffiliateAPI_StaffFlow(t *testing.T) { //nolint:gocognit,funlen // một kịch bản đọc liền
 	t.Parallel()
@@ -317,6 +317,9 @@ func TestAffiliateAPI_DuplicateIdentity(t *testing.T) {
 	}
 	before := profile()
 	approved := e.ok("duyệt", verify("v2", 2), http.StatusOK)
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'affiliate.payout_profile.verify' AND after ->> 'identityProven' = 'true'`); n != 1 {
+		t.Fatalf("audit ghi đã xác thực danh tính: %d dòng", n)
+	}
 	for label, p := range map[string]map[string]any{"trước khi duyệt": before, "duyệt": approved, "sau khi duyệt": profile()} {
 		shared, _ := p["sharedBank"].([]any)
 		if len(shared) != 1 || shared[0].(map[string]any)["affiliateId"] != first { //nolint:forcetypeassert // test

@@ -8,6 +8,7 @@ import type {
   LedgerEntry,
   UpdateAffiliateRequest,
   VerifyIdentityRequest,
+  StaffPayoutProfile,
 } from "../../api";
 import { cleanPhone, parseMoney, type Hue } from "../../shared/khung";
 import { longReasonError } from "./requestRules";
@@ -120,6 +121,12 @@ export function identityWarning(a: Affiliate, d: Pick<AffiliateDraft, "fullName"
   if (a.status === "closed" || a.status === "rejected") return `${lost}hồ sơ này không xác thực lại được.`;
   return `${lost}phải xác thực lại mới chi được.`;
 }
+
+/** Việc phải làm để CTV được xác thực: duyệt thông tin nhận tiền chỉ xác thực khi tên khớp và còn chờ duyệt. */
+export const identityNext = (p: Pick<StaffPayoutProfile, "exists" | "verified" | "holderMatches">): string =>
+  !p.verified && (!p.exists || p.holderMatches)
+    ? "Duyệt thông tin nhận tiền khớp tên là xong."
+    : "Vào Thao tác, bấm Xác thực danh tính.";
 
 // Hồ sơ CTV (plan việc 2).
 

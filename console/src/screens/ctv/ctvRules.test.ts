@@ -5,6 +5,7 @@ import {
   actionsOf,
   adjustPreview,
   approveReasonError,
+  identityNext,
   identityWarning,
   longNumberError,
   primaryOf,
@@ -194,4 +195,13 @@ describe("refLink", () => {
       "https://web.elimaz.com.vn/san-pham/vay?mau=den&ref=NAM001",
     );
   });
+});
+
+it.each([
+  [{ exists: false, verified: false, holderMatches: false }, "Duyệt thông tin"],
+  [{ exists: true, verified: false, holderMatches: true }, "Duyệt thông tin"],
+  [{ exists: true, verified: false, holderMatches: false }, "Vào Thao tác"],
+  [{ exists: true, verified: true, holderMatches: true }, "Vào Thao tác"],
+])("việc phải làm để xác thực: %o", (p, start) => {
+  expect(identityNext(p).startsWith(start)).toBe(true);
 });

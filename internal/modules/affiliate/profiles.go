@@ -59,6 +59,8 @@ type StaffProfile struct {
 	VerifiedBy                  *uuid.UUID
 	// SharedBank: CTV khác dùng cùng tài khoản ngân hàng; chỉ VerifyProfile điền, nơi khác gọi Writer.SharedBank.
 	SharedBank []ProfileTwin
+	// IdentityProven: lần duyệt này vừa ghi CTV đã xác thực danh tính; chỉ VerifyProfile điền, để ghi audit.
+	IdentityProven bool
 }
 
 // FullProfile là hồ sơ đầy đủ, chỉ trả qua Reveal (có audit).
@@ -261,8 +263,9 @@ func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.U
 		return StaffProfile{}, err
 	}
 	// So lại với tên hiện tại: HolderMatches là kết quả lúc lưu hồ sơ, tên CTV có thể đã đổi sau đó.
-	if f.IdentityVerifiedAt == nil && f.Status != StatusClosed && f.Status != StatusRejected &&
-		textnorm.Fold(p.AccountHolder) == textnorm.Fold(f.FullName) {
+	proven := f.IdentityVerifiedAt == nil && f.Status != StatusClosed && f.Status != StatusRejected &&
+		textnorm.Fold(p.AccountHolder) == textnorm.Fold(f.FullName)
+	if proven {
 		f.IdentityMethod, f.IdentityNote, f.IdentityVerifiedAt, f.IdentityVerifiedBy = text("other"), identityByProfile, &now, staffID(a)
 		if _, err := w.save(ctx, tx, f, a, now); err != nil {
 			return StaffProfile{}, err
@@ -272,6 +275,6 @@ func (w Writer) VerifyProfile(ctx context.Context, tx pgx.Tx, affiliateID uuid.U
 	if err != nil {
 		return StaffProfile{}, err
 	}
-	out.SharedBank = shared
+	out.SharedBank, out.IdentityProven = shared, proven
 	return out, w.signal(ctx, tx, a.TenantID)
 }
