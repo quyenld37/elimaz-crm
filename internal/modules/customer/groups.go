@@ -302,3 +302,11 @@ func CareGroupMembers(ctx context.Context, tx pgx.Tx, g CareGroup, now time.Time
 	}
 	return out, nil
 }
+
+// EnsureCareGroups tạo năm nhóm khách gợi ý, tắt sẵn, cho tenant của tx; chạy lại được. Chỉ chuỗi chủ bảng gọi được.
+func EnsureCareGroups(ctx context.Context, tx pgx.Tx) error {
+	if err := store.New(tx).SeedCareGroups(ctx); err != nil {
+		return fmt.Errorf("tạo nhóm khách gợi ý: %w", err)
+	}
+	return nil
+}

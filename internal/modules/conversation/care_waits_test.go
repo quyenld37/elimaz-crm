@@ -23,7 +23,7 @@ func (e *careEnv) variant(product, size string) uuid.UUID {
 				INSERT INTO catalog.products (tenant_id, seller_id, code, name, name_search, status)
 				SELECT tenant_id, id, $1 || $2, $1, $1, 'active' FROM catalog.sellers RETURNING tenant_id, seller_id, id)
 			INSERT INTO catalog.variants (tenant_id, seller_id, product_id, sku, barcode, color, size, price)
-			SELECT tenant_id, seller_id, id, $1 || '-' || $2, $1 || $2, 'Đen', $2, 0 FROM p RETURNING id`, product, size).Scan(&id)
+			SELECT tenant_id, seller_id, id, $1 || '-' || $2, 'MV-' || $1 || $2, 'Đen', $2, 0 FROM p RETURNING id`, product, size).Scan(&id)
 	})
 	return id
 }
@@ -117,24 +117,6 @@ func TestCareWaits_Restock(t *testing.T) {
 		t.Fatalf("việc báo hàng về: %+v", tasks)
 	}
 
-	// Khách bật Không liên hệ trước khi được báo: việc đóng, không ghi đã báo; tắt cờ thì được báo lại.
-	flag := func(on bool) {
-		e.staff.ExecSQL(t, e.tenant, `UPDATE customer.customers SET do_not_contact = $2
-			WHERE id = (SELECT customer_id FROM conversation.care_waits WHERE id = $1)`, all[0].ID, on)
-	}
-	e.stock[dress] = 1
-	flag(true)
-	e.run()
-	if s := e.statuses(); s[conversation.CareWaitTold] != 0 || s[conversation.CareWaitWaiting] != 8 {
-		t.Errorf("việc đóng khi chưa báo: %v", s)
-	}
-	flag(false)
-	e.stock[dress] = 3
-	e.run()
-	if s := e.statuses(); s[conversation.CareWaitArrived] != 3 {
-		t.Errorf("liên hệ được lại thì báo: %v", s)
-	}
-
 	e.stock[dress] = 0
 	e.run()
 	if n := e.count(`SELECT count(*) FROM conversation.care_tasks WHERE note LIKE '%(Vừa hết hàng)'`); n != 3 {
@@ -166,6 +148,35 @@ func TestCareWaits_Restock(t *testing.T) {
 	}
 	if got := e.statuses(); got[conversation.CareWaitTold] != 1 || got[conversation.CareWaitArrived] != 2 {
 		t.Errorf("sau khi báo một khách: %v", got)
+	}
+}
+
+// Khách bật Không liên hệ trước khi được báo: việc đóng, không ghi đã báo; tắt cờ thì được báo lại, vẫn trước người hỏi sau.
+func TestCareWaits_ReleaseClosed(t *testing.T) {
+	t.Parallel()
+	e := newCareEnv(t)
+	dress := e.variant("DAM", "S")
+	first := e.mustWait(e.newCustomer(0), dress)
+	e.now = e.now.Add(time.Minute)
+	e.mustWait(e.newCustomer(1), dress)
+	flag := func(on bool) {
+		e.staff.ExecSQL(t, e.tenant, `UPDATE customer.customers SET do_not_contact = $2 WHERE id = $1`, first.Customer.ID, on)
+	}
+	e.run()
+	e.stock[dress] = 1
+	e.run()
+	e.stock[dress] = 0
+	flag(true)
+	e.run()
+	if s := e.statuses(); s[conversation.CareWaitTold] != 0 || s[conversation.CareWaitWaiting] != 2 {
+		t.Errorf("việc đóng khi chưa báo: %v", s)
+	}
+	flag(false)
+	e.stock[dress] = 1
+	e.run()
+	list, _ := e.waits(conversation.CareWaitFilter{Status: conversation.CareWaitArrived})
+	if len(list) != 1 || list[0].ID != first.ID {
+		t.Errorf("liên hệ được lại thì báo trước: %+v", list)
 	}
 }
 

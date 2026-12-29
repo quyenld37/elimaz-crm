@@ -68,3 +68,7 @@ UPDATE customer.customer_tag_rules AS r
 SET care_key = @care_key::text
 WHERE r.tag_id = @tag_id
   AND NOT EXISTS (SELECT 1 FROM customer.customer_tag_rules AS k WHERE k.care_key = @care_key::text);
+
+-- name: SeedCareGroups :exec
+-- Năm nhóm khách gợi ý, tắt sẵn (0874); chạy lại không thêm. Chỉ chủ bảng gọi được.
+SELECT customer.seed_care_groups();

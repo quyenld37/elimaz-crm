@@ -48,3 +48,14 @@ approved:
   - {operationId: listRefundObligations, reason: "Hoàn tiền khách: thêm loại khoản hoàn order_excess (đơn giảm tiền hoặc giao hỏng, khách đã trả trước); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-28}
   - {operationId: payRefundObligation, reason: "Hoàn tiền khách: thêm loại khoản hoàn order_excess (đơn giảm tiền hoặc giao hỏng, khách đã trả trước); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-28}
   - {operationId: waiveRefundObligation, reason: "Hoàn tiền khách: thêm loại khoản hoàn order_excess (đơn giảm tiền hoặc giao hỏng, khách đã trả trước); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-28}
+  - {operationId: createCareTask, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: editCareResult, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: getCareProfile, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: getCareTask, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: listCareHistory, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: listCareRules, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: listCareTasks, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: recordCareResult, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: setCareFlags, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: setCareWeeklyMax, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: updateCareRule, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}

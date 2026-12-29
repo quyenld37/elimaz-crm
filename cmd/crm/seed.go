@@ -10,6 +10,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/adapters/carrier/fake"
 	"elimaz.com.vn/crm/internal/modules/catalog"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
@@ -79,8 +80,8 @@ func seedDev(ctx context.Context, cfg config.Config, email string, logger *slog.
 			return err //nolint:wrapcheck // đã bọc trong order
 		}
 		// Năm nhóm khách gợi ý, tắt sẵn (0874).
-		if _, err := tx.Exec(ctx, `SELECT customer.seed_care_groups()`); err != nil {
-			return fmt.Errorf("tạo nhóm khách gợi ý: %w", err)
+		if err := customer.EnsureCareGroups(ctx, tx); err != nil {
+			return err //nolint:wrapcheck // đã bọc trong customer
 		}
 		// Tài khoản hãng giả fake-1 ở kho MAIN (Task M1-31); chỉ dùng khi worker có FAKECARRIER_URL.
 		accountID, err := fulfillment.EnsureCarrierAccount(ctx, tx, fulfillment.SeedAccountInput{

@@ -215,6 +215,16 @@ func (q *Queries) ListCareGroups(ctx context.Context, id pgtype.UUID) ([]ListCar
 	return items, nil
 }
 
+const seedCareGroups = `-- name: SeedCareGroups :exec
+SELECT customer.seed_care_groups()
+`
+
+// Năm nhóm khách gợi ý, tắt sẵn (0874); chạy lại không thêm. Chỉ chủ bảng gọi được.
+func (q *Queries) SeedCareGroups(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, seedCareGroups)
+	return err
+}
+
 const setCareGroupGift = `-- name: SetCareGroupGift :exec
 UPDATE customer.customer_tag_rules
 SET gift_kind = $1, gift_value = $2

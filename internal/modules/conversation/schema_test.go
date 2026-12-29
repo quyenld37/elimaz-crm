@@ -116,7 +116,7 @@ func TestSchema_RulesViewsTenant(t *testing.T) {
 	})
 	count := func(tenant uuid.UUID, q string) int {
 		var n int
-		e.app(tenant, func(tx pgx.Tx) error { return tx.QueryRow(ctx, q).Scan(&n) })
+		e.app(tenant, func(tx pgx.Tx) error { return tx.QueryRow(t.Context(), q).Scan(&n) })
 		return n
 	}
 	for _, c := range []struct {

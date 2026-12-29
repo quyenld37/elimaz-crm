@@ -30,7 +30,7 @@ func TestGiveCareCodes(t *testing.T) {
 			b, codes, err = w.GiveCareCodes(t.Context(), tx, promotion.Actor{TenantID: e.tenant, UserID: e.user}, g, phones, now)
 			return err //nolint:wrapcheck // test
 		})
-		return b, codes, err
+		return b, codes, err //nolint:wrapcheck // test
 	}
 	held := func(at time.Time) int {
 		n := 0
