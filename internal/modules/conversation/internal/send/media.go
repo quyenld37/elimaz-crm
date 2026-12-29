@@ -154,14 +154,42 @@ func (t MediaTarget) Upload(ctx context.Context, typ MediaType, data []byte) (st
 	if err == nil {
 		return id, nil
 	}
+	out := &uploadError{err: db.ErrRetryLater}
+	if l, ok := errors.AsType[labeled](err); ok {
+		out.label = l.Label()
+	}
 	switch t.ad.ClassifyError(err) {
 	case channel.ErrorAuth:
-		return "", &NotAllowedError{Reason: channel.DenyNoPermission}
+		out.err = &NotAllowedError{Reason: channel.DenyNoPermission}
 	case channel.ErrorPolicy, channel.ErrorPermanent:
-		return "", ErrAttachmentRejected
+		out.err = ErrAttachmentRejected
 	case channel.ErrorNotSentRetry, channel.ErrorRateLimited, channel.ErrorUnknown:
 	}
-	return "", fmt.Errorf("tải tệp lên kênh: %w", db.ErrRetryLater)
+	return "", out
+}
+
+// labeled là lỗi của adapter có nhãn ngắn, không mang nội dung trả lời của kênh (pancake.APIError).
+type labeled interface {
+	error
+	Label() string
+}
+
+// uploadError là lỗi của MediaTarget.Upload, kèm nhãn lỗi của kênh để ghi log.
+type uploadError struct {
+	err   error
+	label string
+}
+
+func (e *uploadError) Error() string { return "tải tệp lên kênh: " + e.err.Error() }
+
+func (e *uploadError) Unwrap() error { return e.err }
+
+// UploadLabel là nhãn lỗi của kênh trong lỗi của MediaTarget.Upload (mã kênh trả, "http_502", "transport"…); không có → "".
+func UploadLabel(err error) string {
+	if e, ok := errors.AsType[*uploadError](err); ok {
+		return e.label
+	}
+	return ""
 }
 
 // Media là tệp đã lên kênh, chờ gửi: ID dùng ở Input.MediaID tới ExpiresAt.

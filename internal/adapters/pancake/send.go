@@ -76,7 +76,7 @@ func (c *Channel) Send(ctx context.Context, acc channel.ChannelAccount, cred cha
 	var out struct {
 		ID string `json:"id"`
 	}
-	if err := c.client.Do(ctx, http.MethodPost, messagesPath(page, convID), cred.AccessToken, nil, body, &out); err != nil {
+	if err := c.client.send(ctx, messagesPath(page, convID), cred.AccessToken, body, &out); err != nil {
 		return outcome(err)
 	}
 	if out.ID == "" {
@@ -168,13 +168,9 @@ func (c *Channel) uploadImage(ctx context.Context, pageID string, cred channel.C
 }
 
 // UploadMedia đưa ảnh, video của nhân viên lên Pancake (upload_contents), trả content_id cho cmd.ContentID. Tệp chỉ đi
-// qua bộ nhớ; log chỉ có loại lời gọi, thời gian (exchange) và khi hỏng thì lớp lỗi, mã Pancake trả. Lỗi xếp lớp bằng ClassifyError.
+// qua bộ nhớ; log chỉ có loại lời gọi, thời gian (exchange). Lỗi xếp lớp bằng ClassifyError.
 func (c *Channel) UploadMedia(ctx context.Context, acc channel.ChannelAccount, cred channel.Credentials, _, name string, data []byte) (string, error) {
-	id, err := c.client.Upload(ctx, acc.ExternalID, cred.AccessToken, name, data, mediaTimeout)
-	if ae, ok := asAPIError(err); ok {
-		c.client.o.Logger.WarnContext(ctx, "Pancake không nhận tệp", "class", string(Classify(err)), "http", ae.HTTPStatus, "code", ae.Code)
-	}
-	return id, err
+	return c.client.Upload(ctx, acc.ExternalID, cred.AccessToken, name, data, mediaTimeout)
 }
 
 // Classify xếp lỗi của adapter: dựng yêu cầu lỗi → permanent; lỗi mạng chưa gửi → not_sent_retry, có thể đã gửi →
