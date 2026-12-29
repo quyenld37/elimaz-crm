@@ -152,9 +152,9 @@ WITH credit AS (
     WHERE v.replacement_order_id = $1 AND v.kind = 'exchange'
 )
 SELECT (coalesce(sum(p.amount), 0) - (SELECT refunded FROM credit))::bigint AS net,
-       (coalesce(sum(p.amount) FILTER (WHERE coalesce(r.source, '') NOT IN ('customer_return', 'exchange')), 0)
+       (coalesce(sum(p.amount) FILTER (WHERE coalesce(r.source, '') NOT IN ('customer_return', 'exchange', 'partial_delivery')), 0)
         - (SELECT refunded FROM credit))::bigint AS paid,
-       coalesce(sum(p.amount) FILTER (WHERE coalesce(r.source, '') NOT IN ('customer_return', 'exchange')
+       coalesce(sum(p.amount) FILTER (WHERE coalesce(r.source, '') NOT IN ('customer_return', 'exchange', 'partial_delivery')
                                         AND p.method <> 'exchange_credit'), 0)::bigint AS cash
 FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
@@ -170,8 +170,8 @@ type OrderTotalsRow struct {
 // Ba tổng tiền của đơn; chưa có phiếu → 0:
 //
 //	net: mọi phiếu (thu dương, chi hoàn âm);
-//	paid: tiền khách đã trả khi đơn còn thu tiền, như net nhưng không trừ phiếu chi hoàn của phiếu khách trả, phiếu đổi
-//	      (tiền của đơn gốc giữ nguyên khi chi hai loại đó);
+//	paid: tiền khách đã trả khi đơn còn thu tiền, như net nhưng không trừ phiếu chi hoàn của phiếu khách trả, phiếu đổi, giao một phần
+//	      (tiền của đơn gốc giữ nguyên khi chi ba loại đó);
 //	cash: như paid nhưng không tính tiền món trả đã cấn trừ (exchange_credit).
 //
 // Đơn thay thế: phần cấn trừ shop đã trả lại khách (khoản hoàn exchange đã chi, ghi ở đơn gốc) không còn là tiền của đơn,
@@ -205,7 +205,7 @@ FROM cash.payments AS p
 LEFT JOIN cash.refund_obligations AS r ON r.id = p.refund_obligation_id
 WHERE p.order_id = $1
   AND (p.method IN ('deposit', 'bank_transfer')
-       OR p.method = 'refund' AND coalesce(r.source, '') NOT IN ('customer_return', 'exchange'))
+       OR p.method = 'refund' AND coalesce(r.source, '') NOT IN ('customer_return', 'exchange', 'partial_delivery'))
 ORDER BY p.id
 `
 
@@ -215,7 +215,7 @@ type PrepaidEntriesRow struct {
 }
 
 // Phiếu quyết định tiền đặt cọc, chuyển khoản đang còn của đơn, theo thứ tự ghi (mã uuidv7): cọc, chuyển khoản (kể cả phiếu
-// giảm) và chi hoàn tiền khách trả cho đơn (không tính phiếu khách trả, phiếu đổi, như OrderTotals).
+// giảm) và chi hoàn tiền khách trả cho đơn (không tính phiếu khách trả, phiếu đổi, giao một phần, như OrderTotals).
 func (q *Queries) PrepaidEntries(ctx context.Context, orderID uuid.UUID) ([]PrepaidEntriesRow, error) {
 	rows, err := q.db.Query(ctx, prepaidEntries, orderID)
 	if err != nil {

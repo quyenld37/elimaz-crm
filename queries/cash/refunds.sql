@@ -31,14 +31,28 @@ WHERE order_id = @order_id
   AND reopened_at IS NULL;
 
 -- name: OpenOtherRefunds :one
--- Phần chưa chi của các nghĩa vụ customer_return, order_excess còn mở của đơn (đơn đã khóa), trừ nguồn skip_source: số này đã
+-- Phần chưa chi của các nghĩa vụ customer_return, order_excess, partial_delivery còn mở của đơn (đơn đã khóa), trừ nguồn skip_source: số này đã
 -- có khoản hoàn riêng nên không hoàn lần hai.
 SELECT coalesce(sum(amount - paid_amount), 0)::bigint AS total
 FROM cash.refund_obligations
 WHERE order_id = @order_id
-  AND source IN ('customer_return', 'order_excess')
+  AND source IN ('customer_return', 'order_excess', 'partial_delivery')
   AND source <> @skip_source::text
   AND status = 'open';
+
+-- name: PartialDelivery :one
+-- Lần giao một phần của đơn (đơn đã khóa): undelivered là tiền phần khách không nhận, từng dòng floor(net_amount × số không
+-- nhận / số mua) như order.priceReturnLines; collected là COD hãng đã thu (nhân viên ghi). Đơn không giao một phần → 0, 0.
+SELECT coalesce((SELECT sum(div(i.net_amount::numeric * u.qty, i.quantity))
+                 FROM (SELECT ri.order_item_id, sum(ri.quantity) AS qty
+                       FROM ord.returns_v AS r
+                       JOIN ord.return_items_v AS ri ON ri.return_id = r.id
+                       WHERE r.order_id = @order_id AND r.kind = 'partial_delivery' AND r.status <> 'cancelled'
+                       GROUP BY ri.order_item_id) AS u
+                 JOIN ord.order_items_v AS i ON i.id = u.order_item_id), 0)::bigint AS undelivered,
+       coalesce((SELECT sum(s.cod_collected_amount)
+                 FROM fulfillment.shipments_v AS s
+                 WHERE s.order_id = @order_id AND s.partial), 0)::bigint AS collected;
 
 -- name: LockRefundOf :one
 -- Khóa nghĩa vụ của (đơn, nguồn, phiếu trả) sau khi đã khóa đơn; mỗi bộ ba một dòng (refund_obligations_source_key).

@@ -27,7 +27,7 @@ const (
 	RefundOrderCancel     = refunds.SourceOrderCancel
 	RefundCustomerReturn  = refunds.SourceCustomerReturn
 	RefundExchange        = refunds.SourceExchange
-	RefundPartialDelivery = "partial_delivery"
+	RefundPartialDelivery = refunds.SourcePartialDelivery
 	RefundOrderExcess     = refunds.SourceOrderExcess
 
 	RefundOpen   = "open"

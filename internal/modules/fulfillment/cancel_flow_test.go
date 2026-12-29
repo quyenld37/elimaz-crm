@@ -207,6 +207,20 @@ func TestCancel_VC12RejectedPickedUp(t *testing.T) {
 	e.stockIs(v, [3]int32{5, 0, 1})
 }
 
+// Hãng từ chối hủy vì kiện đã giao xong mà CRM chưa biết (mất webhook) → áp đúng hành trình thật: vận đơn, đơn delivered,
+// trừ tồn; không kẹt shipping vì một tin "đã lấy hàng" tự ghi giờ hiện tại.
+func TestCancel_RejectedDelivered(t *testing.T) {
+	t.Parallel()
+	e := newCancelEnv(t)
+	o, v, s := e.shipped(1)
+	e.carrier.Advance(s.TrackingCode, fake.RawDelivered)
+	e.cancelOrder(o)
+	e.drain()
+	e.expectView(s.ID, "delivered", "")
+	e.expectOrder(o.ID, order.StatusDelivered, &s.ID)
+	e.stockIs(v, [3]int32{4, 0, 0})
+}
+
 // Hãng trả "đang xử lý" (CancelPending) → vận đơn giữ cancel_requested, không "Cần xem" giả khi lần tra thấy vẫn chờ
 // thu gom; tra bù thấy Cancelled → như TD03; thấy PickedUp → như VC12.
 func TestCancel_PendingThenTrack(t *testing.T) {
