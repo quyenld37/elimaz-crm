@@ -6,6 +6,7 @@ import {
   draftErrors,
   enableBlock,
   rowActions,
+  scopeText,
   toInput,
   type CampaignDraft,
 } from "./campaignRules";
@@ -34,6 +35,14 @@ const saved: WebCampaign = {
 const target = { id: "dm-1", code: "ao-so-mi", name: "Áo sơ mi" };
 const draft = (p: Partial<CampaignDraft> = {}): CampaignDraft => ({ ...draftOf(saved, [target]), ...p });
 const NOW = Date.parse("2026-12-28T00:00:00Z");
+
+it("scopeText: đủ tên thì ghi tên, danh mục không còn trong shop thì ghi số", () => {
+  const c = { scope: "categories" as const, targetIds: ["dm-1", "dm-2"] };
+  expect(scopeText({ ...c, targets: [target, { id: "dm-2", code: "dam-cu", name: "Đầm cũ" }] })).toBe(
+    "Áo sơ mi, Đầm cũ",
+  );
+  expect(scopeText({ ...c, targets: [target] })).toBe("2 danh mục");
+});
 
 describe("rowActions", () => {
   it("đang bật thì không sửa, không xóa; phải tạm dừng trước", () => {

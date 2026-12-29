@@ -42,12 +42,14 @@ export function rowActions(status: WebCampaignStatus): readonly RowAction[] {
   return status === "ended" ? ["pause"] : ["copy", "pause"];
 }
 
-/** "Mọi sản phẩm", "3 sản phẩm", "Áo sơ mi, Đầm"; danh mục chưa đọc được tên thì ghi số. */
-export function scopeText(c: Pick<WebCampaign, "scope" | "targetIds">, names: ReadonlyMap<string, string>): string {
+/** "Mọi sản phẩm", "3 sản phẩm", "Áo sơ mi, Đầm"; danh mục không còn trong shop thì ghi số. */
+export function scopeText(c: Pick<WebCampaign, "scope" | "targetIds" | "targets">): string {
   if (c.scope === "all") return "Mọi sản phẩm";
   if (c.scope === "products") return `${formatCount(c.targetIds.length)} sản phẩm`;
-  const known = c.targetIds.flatMap((id) => names.get(id) ?? []);
-  return known.length === c.targetIds.length ? known.join(", ") : `${formatCount(c.targetIds.length)} danh mục`;
+  const known = c.targets ?? [];
+  return known.length === c.targetIds.length
+    ? known.map((t) => t.name).join(", ")
+    : `${formatCount(c.targetIds.length)} danh mục`;
 }
 
 /** Vì sao chưa bật được; null: bật được. `seen`: số của lần xem trước vừa rồi. */

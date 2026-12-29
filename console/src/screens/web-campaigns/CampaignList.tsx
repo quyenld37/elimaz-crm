@@ -28,7 +28,7 @@ import { subscribeMedia } from "../../shared/media";
 import { CampaignForm } from "./CampaignForm";
 import { CampaignPreview } from "./CampaignPreview";
 import { CampaignRows, type RowProps } from "./CampaignTable";
-import { CAMPAIGN_TOPIC, countCampaigns, listCampaigns, targetsQuery } from "./campaignApi";
+import { CAMPAIGN_TOPIC, countCampaigns, listCampaigns } from "./campaignApi";
 import { CAMPAIGN_COLUMNS, CAMPAIGN_COLUMNS_KEY, NARROW_HIDDEN } from "./campaignColumns";
 import { NAME_MAX, TABS } from "./campaignRules";
 import { useCampaignJobs } from "./useCampaignJobs";
@@ -68,12 +68,6 @@ export function CampaignList() {
     queryFn: () => listCampaigns(query),
   });
   const rows = list.data?.items ?? [];
-  // Tên danh mục cho cột Áp cho; danh mục ngoài 100 mục đầu thì cột ghi số lượng.
-  const categories = useQuery({
-    ...targetsQuery("category", "", 100),
-    enabled: rows.some((c) => c.scope === "categories"),
-  });
-  const names = new Map((categories.data?.items ?? []).map((t) => [t.id, t.name]));
 
   const add = () => {
     set({ sua: "moi" });
@@ -90,7 +84,6 @@ export function CampaignList() {
     canManage,
     busy: jobs.pending,
     busyId: jobs.busyId,
-    names,
     onAct: (a, c) => {
       if (a === "edit") set({ sua: c.id });
       else if (a === "preview") set({ xem: c.id });

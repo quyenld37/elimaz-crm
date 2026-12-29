@@ -7619,7 +7619,7 @@ export type WebCampaign = {
      */
     url: string;
     /**
-     * Chỉ getWebCampaign (Task 487): tên, mã của đích theo thứ tự targetIds, danh mục kèm modelCount; đích không còn (mẫu đã xóa, danh mục đã bỏ) không có ở đây
+     * getWebCampaign (Task 487), và listWebCampaigns khi scope là categories: tên, mã của đích theo thứ tự targetIds, danh mục kèm modelCount, gồm cả danh mục đã cất; đích không còn (mẫu đã xóa, danh mục đã bỏ) không có ở đây
      */
     targets?: Array<CampaignTarget>;
     /**

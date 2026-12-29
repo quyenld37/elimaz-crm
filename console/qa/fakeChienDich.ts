@@ -146,6 +146,10 @@ const targetsOf = (kind: "product" | "category") =>
         name: c.name,
         modelCount: covered({ scope: "categories", targetIds: [c.id] }).length,
       }));
+const savedTargets = (c: Pick<Row, "scope" | "targetIds">) => {
+  const all = targetsOf(c.scope === "products" ? "product" : "category");
+  return c.targetIds.flatMap((t) => all.find((x) => x.id === t) ?? []);
+};
 
 function preview(c: Row) {
   const models = covered(c);
@@ -215,7 +219,7 @@ function answer(method: string, url: URL, body: Obj): Reply | undefined {
       );
     case "GET /web-campaigns":
       return page(
-        ROWS.map(view).filter(
+        ROWS.map((c) => ({ ...view(c), ...(c.scope === "categories" ? { targets: savedTargets(c) } : {}) })).filter(
           (c) => fold(c.name).includes(text) && (q.get("status") === null || c.status === q.get("status")),
         ),
       );
@@ -239,10 +243,9 @@ function answer(method: string, url: URL, body: Obj): Reply | undefined {
   const c = ROWS[i];
   if (c === undefined) return err(404, "not_found");
   if (method === "GET") {
-    const all = targetsOf(c.scope === "products" ? "product" : "category");
     return ok({
       ...view(c),
-      targets: c.targetIds.flatMap((t) => all.find((x) => x.id === t) ?? []),
+      targets: savedTargets(c),
       bannerPositions: i === 0 ? [1, 3] : [],
     });
   }

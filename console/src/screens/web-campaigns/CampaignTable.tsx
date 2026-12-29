@@ -22,8 +22,6 @@ export interface RowProps {
   /** Đang ghi: khóa mọi menu dòng. */
   busy: boolean;
   busyId: string | null;
-  /** Tên danh mục theo mã. */
-  names: ReadonlyMap<string, string>;
   onAct: (a: RowAction, c: WebCampaign) => void;
 }
 
@@ -91,7 +89,7 @@ function cell(id: CampaignColumnId, c: WebCampaign, row: RowProps): ReactNode {
     case "percent":
       return `${String(c.percent)}%`;
     case "scope":
-      return <span className="line-clamp-2">{scopeText(c, row.names)}</span>;
+      return <span className="line-clamp-2">{scopeText(c)}</span>;
     case "place":
       return PLACE_TEXT[c.appliesTo];
     case "period":
@@ -136,7 +134,7 @@ function PhoneRow({ c, ...row }: RowProps & { c: WebCampaign }) {
         </div>
       </div>
       <div className="line-clamp-2">
-        Giảm {c.percent}% · {scopeText(c, row.names)}
+        Giảm {c.percent}% · {scopeText(c)}
       </div>
       <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-foreground-mid tabular-nums">
         <span>
