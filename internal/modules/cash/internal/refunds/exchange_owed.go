@@ -62,7 +62,8 @@ func Owed(ctx context.Context, tx pgx.Tx, sellerID, orderID uuid.UUID) (int64, e
 	return s.owed(r.RefundAmount), nil
 }
 
-// stateOf thêm phần tiền vào s (status, grand, shipped của đơn thay thế orderID của phiếu đổi r).
+// stateOf thêm phần tiền vào s (status, grand, shipped của đơn thay thế orderID của phiếu đổi r). Đơn thay thế giao một phần:
+// grand chỉ còn phần khách nhận trừ COD hãng đã thu, phần cấn trừ vượt số đó là tiền món cũ khách chưa dùng.
 func stateOf(ctx context.Context, q *store.Queries, r store.ExchangeReturnOfReplacementRow, orderID uuid.UUID,
 	s replacementState,
 ) (replacementState, error) {
@@ -74,6 +75,11 @@ func stateOf(ctx context.Context, q *store.Queries, r store.ExchangeReturnOfRepl
 	if err != nil {
 		return s, fmt.Errorf("đọc tổng phiếu của đơn thay thế: %w", err)
 	}
+	d, err := q.PartialDelivery(ctx, orderID)
+	if err != nil {
+		return s, fmt.Errorf("đọc phần giao một phần của đơn thay thế: %w", err)
+	}
+	s.grand -= d.Undelivered + d.Collected
 	s.paid = sums.Cash + s.credit // gồm cả phần cấn trừ đã trả lại khách: owed là tổng phải hoàn, chưa trừ phần đã chi
 	if s.settled, err = q.ExchangeObligationExists(ctx, store.ExchangeObligationExistsParams{OrderID: r.OrderID, ReturnID: r.ID}); err != nil {
 		return s, fmt.Errorf("đọc nghĩa vụ hoàn của phiếu đổi: %w", err)

@@ -84,8 +84,9 @@ func syncExcess(ctx context.Context, q *store.Queries, snap order.Snapshot, now 
 }
 
 // syncPartial tính lại khoản partial_delivery của đơn snap (đã khóa) khi hãng giao một phần: tiền khách đã trả (trả trước,
-// không quá tổng đơn vì phần thừa là order_excess, cộng COD hãng đã thu) trừ tiền hàng khách nhận và phí ship. Chi khoản
-// này không đổi tiền của đơn (như phiếu khách trả). Đơn không giao một phần → không làm gì.
+// không quá tổng đơn vì phần thừa là order_excess, cộng COD hãng đã thu) trừ tiền hàng khách nhận và phí ship. Tiền món cũ
+// cấn trừ vào đơn thay thế không tính ở đây: kho nhận món cũ rồi mới hoàn, ở khoản exchange (stateOf). Chi khoản này không
+// đổi tiền của đơn (như phiếu khách trả). Đơn không giao một phần → không làm gì.
 func syncPartial(ctx context.Context, q *store.Queries, snap order.Snapshot, now time.Time) error {
 	d, err := q.PartialDelivery(ctx, snap.ID)
 	if err != nil {
@@ -98,7 +99,7 @@ func syncPartial(ctx context.Context, q *store.Queries, snap order.Snapshot, now
 	if err != nil {
 		return fmt.Errorf("đọc tiền đã trả của đơn: %w", err)
 	}
-	over := min(sums.Paid, snap.GrandTotal) + d.Collected - (snap.GrandTotal - d.Undelivered)
+	over := min(sums.Cash, snap.GrandTotal) + d.Collected - (snap.GrandTotal - d.Undelivered)
 	return syncRefund(ctx, q, refundKey{order: snap.ID, source: SourcePartialDelivery},
 		func(int64) int64 { return max(over, 0) }, now)
 }

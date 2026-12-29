@@ -79,6 +79,48 @@ func TestPartialDelivery_NoMoneyLost(t *testing.T) {
 	}
 }
 
+// Đơn thay thế 2 món 150.000 (cấn trừ 177.049 tiền món cũ, COD 122.951), khách chỉ nhận 1 món. Kho chưa nhận món cũ → chưa
+// hoàn gì; nhận đủ → hoàn phần tiền khách trả quá món nhận (khoản exchange), chi được dù đơn đã gửi hãng; món cũ không về
+// (nhận thiếu) → không hoàn.
+func TestPartialDelivery_ExchangeOrder(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name      string
+		collected int64
+		old       order.ReceiveQtyLine
+		want      int64
+	}{
+		{"hãng không thu, món cũ về", 0, order.ReceiveQtyLine{Sellable: 1}, 27049},
+		{"hãng thu đủ COD, món cũ về", 122951, order.ReceiveQtyLine{Sellable: 1}, 150000},
+		{"hãng thu đủ COD, món cũ không về", 122951, order.ReceiveQtyLine{Missing: 1}, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFeed(t)
+			x := f.e.exchangedQty(150000, 2)
+			f.run()
+			var o order.Order
+			f.do("đọc đơn thay thế", func(tx pgx.Tx) (err error) {
+				o, err = order.Get(t.Context(), tx, f.e.seller, x.replacement)
+				return err //nolint:wrapcheck // test
+			})
+			f.partialDelivery(o, c.collected)
+			f.wantOwed("kho chưa nhận món cũ", 0, x.orig.ID, o.ID)
+			c.old.OrderItemID = x.itemB
+			f.do("kho nhận món cũ", func(tx pgx.Tx) error {
+				_, err := f.e.w.ReceiveReturnQty(t.Context(), tx, f.e.seller, x.ret.ID, x.ret.Version,
+					[]order.ReceiveQtyLine{c.old}, f.e.orderActor(), time.Now().UTC())
+				return err //nolint:wrapcheck // test
+			})
+			f.wantOwed("kho đã nhận món cũ", c.want, x.orig.ID, o.ID)
+			if paid := f.settle(x.orig.ID, o.ID); paid != c.want {
+				t.Errorf("đã chi %d, muốn %d", paid, c.want)
+			}
+			f.wantOwed("sau khi chi", 0, x.orig.ID, o.ID)
+		})
+	}
+}
+
 // Đơn giao đủ (không phiếu partial_delivery) không mở khoản nào khi nghe order.delivered.
 func TestFullDelivery_NoRefund(t *testing.T) {
 	t.Parallel()

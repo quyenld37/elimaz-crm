@@ -152,7 +152,8 @@ func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	return getObligation(ctx, q, obligationID)
 }
 
-// pushPaid đẩy tiền khách còn trả cho đơn orderID (đang thu tiền) về đơn sau khi chi hoàn phần trả thừa.
+// pushPaid đẩy tiền khách còn trả cho đơn orderID (đang thu tiền) về đơn sau khi chi hoàn phần trả thừa. Đơn đã giao mà lần
+// đẩy làm COD đổi (đơn thay thế giao một phần, hoàn tiền món cũ chưa dùng) → giữ nguyên tiền của đơn, hãng đã thu xong.
 func (s *Service) pushPaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, a Actor, now time.Time) error {
 	sums, err := store.New(tx).OrderTotals(ctx, orderID)
 	if err != nil {
@@ -162,7 +163,11 @@ func (s *Service) pushPaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uui
 	if err != nil {
 		return err
 	}
-	return s.applyTotals(ctx, tx, tenantID, snap, max(sums.Paid, 0), a, now)
+	err = s.applyTotals(ctx, tx, tenantID, snap, max(sums.Paid, 0), a, now)
+	if errors.Is(err, ErrCODLockedByShipment) && snap.Status == order.StatusDelivered {
+		return nil
+	}
+	return err
 }
 
 // pushReplacement: khoản hoàn exchange ob vừa chi có thể là tiền món trả đã cấn trừ vào đơn thay thế (đơn đó rẻ đi, hủy
