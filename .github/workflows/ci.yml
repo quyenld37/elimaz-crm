@@ -1,7 +1,7 @@
 # CI của CRM. Pull request và main sau khi gộp chạy cùng một kiểu (chủ shop 24/12/2026: lượt `make ci` nối tiếp trên
 # main mất 30–40 phút): chỉ nhóm bị phần đổi chạm tới (các job pr-*), test Go chia 8 phần song song. Trên main, có đổi
 # backend thì thêm e2e và dựng image chính một lần gắn nhãn theo mã commit. Bấm tay: `luot=toan-bo` chạy đúng `make ci`
-# như máy dev cộng e2e (dùng trước khi deploy); `luot=mutation` chạy mutation testing vùng cao (Task 493: lượt tới 6
+# như máy dev cộng e2e (trước khi deploy, khi lượt sau gộp thiếu nhóm); `luot=mutation` chạy mutation testing vùng cao (Task 493: lượt tới 6
 # giờ theo lịch tuần tiêu hết 2.000 phút miễn phí mỗi tháng).
 # Luật của tệp này nằm ở tests/deploy/ci_test.go (chạy trong make ci và pr-test). Đẩy image lên registry cần OK riêng
 # của chủ shop.

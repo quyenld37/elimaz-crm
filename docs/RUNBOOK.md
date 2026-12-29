@@ -1228,7 +1228,9 @@ không tạo tệp. Lịch đề xuất: chủ nhật 04:00 giờ Việt Nam và
   `pr-*` như pull request, theo phần mà lần gộp đổi (so với commit đứng đầu `main` trước đó). Có đổi backend thì thêm
   `e2e` (`make dev` rồi `go test -race ./tests/e2e/...`) và `image` (dựng một lần `crm:<mã commit>` và
   `make image-check`, sau khi `pr-static`, `pr-lint`, `pr-test` xanh). `imager-vips` (`make test-imager`) chạy mọi lượt.
-- Chạy toàn bộ bằng tay, **trước mỗi lần deploy**: `gh workflow run ci.yml --ref main -f luot=toan-bo` (job `ci`:
+- **Trước mỗi lần deploy** (chủ shop 29/12/2026): commit sắp đưa lên có lượt sau khi gộp chạy đủ mọi nhóm và xanh thì
+  deploy được, không chạy lại. Lượt đó thiếu nhóm (như lần gộp chỉ đổi `console/`) thì chạy toàn bộ bằng tay, xanh mới
+  deploy: `gh workflow run ci.yml --ref main -f luot=toan-bo` (job `ci`:
   `make ci-tools`, `make db-up`, `make ci`, rồi bộ e2e). Đường lui của thay đổi này: `git revert` commit sửa
   `.github/workflows/ci.yml`.
 - `mutation` chỉ chạy bằng tay: `gh workflow run ci.yml --ref main -f luot=mutation` (Task 493 bỏ lịch tuần vì tốn

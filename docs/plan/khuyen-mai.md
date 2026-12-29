@@ -16,11 +16,11 @@ Làm (chủ shop đồng ý 23/12):
 - [x] 4. Menu Khuyến mãi, tự kiểm (xong 25/12, bằng chứng: `bang-chung/khuyen-mai/`) → **chủ shop chốt giao diện 27/12**
 - [x] 5. Nối API thật (25/12; nghiệm thu với máy chủ thật 27/12: đạt 27 bước, `bang-chung/khuyen-mai/`)
 
-**Chủ shop duyệt 28/12/2026, chưa làm.** Làm theo thứ tự 6 → 8 → 7: Flash sale khó nhất nên làm cuối.
+**Chủ shop duyệt 28/12/2026, xong 29/12.** Làm theo thứ tự 6 → 8 → 7: Flash sale khó nhất nên làm cuối.
 
-- [x] 6. Chiến dịch giảm giá: **chủ shop chốt giao diện 29/12**, chưa nghiệm thu trên máy chủ thật
-- [x] 8. Quà sinh nhật: **chủ shop chốt giao diện 29/12**, chưa nghiệm thu trên máy chủ thật
-- [x] 7. Flash sale: **chủ shop chốt giao diện 29/12**, chưa nghiệm thu trên máy chủ thật
+- [x] 6. Chiến dịch giảm giá: **chủ shop chốt giao diện 29/12**, nghiệm thu trang thật đạt 29/12
+- [x] 8. Quà sinh nhật: **chủ shop chốt giao diện 29/12**, nghiệm thu trang thật đạt 29/12
+- [x] 7. Flash sale: **chủ shop chốt giao diện 29/12**, nghiệm thu trang thật đạt 29/12 (phần trong CRM; website chưa bán giá flash)
 
 **Đang khóa:**
 
