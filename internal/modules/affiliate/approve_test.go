@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/affiliate"
+	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/settings"
@@ -227,4 +228,54 @@ func TestMigration_CodSettledOff(t *testing.T) {
 		}
 	}
 	testkit.CheckSchemaRulesClean(t, owner) // RLS phải được ép lại
+}
+
+// Giao một phần: khách nhận 1 trong 2 chiếc dòng 1 và chiếc dòng 2. Phần không nhận chưa về kho thì chưa duyệt; kho nhận
+// phiếu (tốt hay thiếu) thì hoa hồng chỉ còn của món khách nhận: 9.600 + 7.200.
+func TestApproveDue_PartialDelivery(t *testing.T) {
+	t.Parallel()
+	for name, back := range map[string]order.ReceiveQtyLine{"về đủ": {Sellable: 1}, "thất lạc": {Missing: 1}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newFlowEnv(t)
+			f := e.ctv(e.open(), "wa_1", "Nguyễn Văn Nam", "0912345678")
+			o := e.webOrder(map[string]string{"typedCode": f.Code.String}, "0901111222", t0)
+			at := t0.Add(time.Hour)
+			due := at.AddDate(0, 0, 14)
+			r := e.deliverOneShort(o, at)
+			e.wantBalances("món không nhận đang về", f.ID, affiliate.Balances{Pending: orderCommission})
+			e.wantApprove("món không nhận đang về", due, 0, 2)
+
+			back.OrderItemID = o.Items[0].ID
+			e.app(func(tx pgx.Tx) error {
+				_, err := e.ow().ReceiveReturnQty(t.Context(), tx, e.shop.Seller, r.ID, r.Version, []order.ReceiveQtyLine{back}, e.oa, due)
+				return err //nolint:wrapcheck // test
+			})
+			e.sync(o.ID, due)
+			e.wantBalances("kho đã nhận", f.ID, affiliate.Balances{Pending: 16800})
+			e.wantApprove("kho đã nhận", due, 2, 0)
+			e.wantBalances("đã duyệt", f.ID, affiliate.Balances{Approved: 16800})
+			e.reconcileOK("cuối")
+		})
+	}
+}
+
+// deliverOneShort: hãng giao đơn mẫu o thiếu 1 chiếc dòng 1 (khách không nhận); trả phiếu của chiếc đó.
+func (e *flowEnv) deliverOneShort(o order.Order, at time.Time) order.Return {
+	e.t.Helper()
+	s := e.ship(o, order.StepPickedUp, at)
+	carrier := order.Actor{TenantID: e.tenant, Type: inventory.ActorCarrier}
+	var r order.Return
+	e.app(func(tx pgx.Tx) error {
+		applied, err := e.ow().MarkDeliveredPartial(e.t.Context(), tx, e.shop.Seller, o.ID, s,
+			[]order.DeliveredLine{{OrderItemID: o.Items[0].ID, Qty: 1}, {OrderItemID: o.Items[1].ID, Qty: 1}}, carrier, at)
+		if err != nil || !applied {
+			e.t.Fatalf("giao một phần: %v %v", applied, err)
+		}
+		r, err = e.ow().CreatePartialReturn(e.t.Context(), tx, e.shop.Seller, o.ID, s,
+			[]order.ReturnLineInput{{OrderItemID: o.Items[0].ID, Quantity: 1}}, carrier, at)
+		return err //nolint:wrapcheck // test
+	})
+	e.sync(o.ID, at)
+	return r
 }

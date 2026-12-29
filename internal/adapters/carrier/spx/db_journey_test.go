@@ -35,7 +35,7 @@ import (
 
 const journeyCOD = 280000
 
-// dbEnv: tenant A có tài khoản SPX active, worker chạy lệnh và consumer thật của fulfillment, cùng consumer sổ COD.
+// dbEnv: tenant A có tài khoản SPX active, worker chạy lệnh và consumer thật của fulfillment, cùng consumer sổ COD, tiền hoàn.
 type dbEnv struct {
 	*env
 
@@ -46,6 +46,7 @@ type dbEnv struct {
 	now          time.Time // đồng hồ của Service, chỉ đổi giữa hai lần chạy worker
 	reg          *events.Registry
 	svc          *fulfillment.Service
+	cash         *cash.Service
 	worker       *queue.Worker
 }
 
@@ -63,8 +64,12 @@ func newDBEnv(t *testing.T) *dbEnv {
 		DB: e.staff.App, Queue: queue.NewQueue(), Events: e.reg, Bus: &realtimetest.RecordingBus{}, Carriers: carriers,
 		Keys: keys, Now: func() time.Time { return e.now },
 	})
-	e.svc = m.Service
-	for _, c := range append(m.Consumers(), cash.Consumer{}) {
+	money := cash.New(cash.Deps{
+		DB: e.staff.App, Queue: queue.NewQueue(), Events: e.reg, Bus: &realtimetest.RecordingBus{},
+		Now: func() time.Time { return e.now },
+	})
+	e.svc, e.cash = m.Service, money.Service
+	for _, c := range append(m.Consumers(), money.Consumers()...) {
 		if err := e.reg.Register(c); err != nil {
 			t.Fatal(err)
 		}
@@ -176,6 +181,12 @@ func (w world) withReview(kinds string) world { w.review = kinds; return w }
 // send tạo đơn, gửi SPX và kiểm vận đơn đã có mã hãng, đang chờ lấy.
 func (e *dbEnv) send(t *testing.T) *parcel {
 	t.Helper()
+	return e.sendPaid(t, 0)
+}
+
+// sendPaid như send, khách đã cọc deposit trước khi gửi (0: không cọc).
+func (e *dbEnv) sendPaid(t *testing.T, deposit int64) *parcel {
+	t.Helper()
 	p := &parcel{t: t, e: e, start: e.now}
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		p.variant = e.shop.Variant(t, tx, e.shop.Seller, 250000, 5)
@@ -187,6 +198,13 @@ func (e *dbEnv) send(t *testing.T) *parcel {
 		}, order.ItemInput{VariantID: p.variant, Qty: 1})
 		if err != nil {
 			return err //nolint:wrapcheck // test
+		}
+		if deposit > 0 {
+			if _, err := e.cash.RecordPayment(t.Context(), tx, e.tenant, cash.PaymentInput{
+				OrderID: o.ID, Method: cash.MethodDeposit, Amount: deposit, Reference: "CK-0001",
+			}, cash.Actor{Type: cash.ActorStaff, ID: e.user}); err != nil {
+				return err //nolint:wrapcheck // test
+			}
 		}
 		v, err := e.svc.Ship(t.Context(), tx, fulfillment.ShipInput{
 			OrderID: o.ID, CarrierAccountID: e.account, WeightGrams: 500, DeclaredValue: journeyCOD,
@@ -479,27 +497,97 @@ func TestDB_UnknownCodeThenKnown(t *testing.T) {
 	p.step("4001", 7, deliveredWorld().withReview(review))
 }
 
-// Khách hủy đơn đang chờ lấy: CRM gọi SPX hủy một lần, SPX trả 7001 → đơn hủy, tồn nhả, không bút toán COD.
-func TestDB_OrderCancelAcceptedBySPX(t *testing.T) {
-	t.Parallel()
-	e := newDBEnv(t)
-	p := e.send(t)
-	e.app(t, func(tx pgx.Tx) error {
-		o, err := order.Get(t.Context(), tx, e.shop.Seller, p.order)
+// cancelOrder: nhân viên hủy đơn của kiện theo ý khách; worker chưa chạy nên SPX chưa được gọi.
+func (p *parcel) cancelOrder() {
+	p.t.Helper()
+	p.e.app(p.t, func(tx pgx.Tx) error {
+		o, err := order.Get(p.t.Context(), tx, p.e.shop.Seller, p.order)
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err = e.writer().Cancel(t.Context(), tx, e.shop.Seller, o.ID, o.Version, "", order.CancelCustomerChangedMind, "",
-			e.staffActor(), e.now)
+		_, err = p.e.writer().Cancel(p.t.Context(), tx, p.e.shop.Seller, o.ID, o.Version, "", order.CancelCustomerChangedMind, "",
+			p.e.staffActor(), p.e.now)
 		return err //nolint:wrapcheck // test
 	})
 	asked := waitingWorld()
 	asked.order = order.StatusCancelRequested
 	p.is("chờ SPX trả lời", asked)
+}
+
+// refunds là các khoản phải hoàn của đơn.
+func (p *parcel) refunds() []cash.RefundObligation {
+	p.t.Helper()
+	var out []cash.RefundObligation
+	p.e.app(p.t, func(tx pgx.Tx) (err error) {
+		out, _, err = p.e.cash.ListRefundObligations(p.t.Context(), tx, p.e.shop.Seller, cash.RefundFilter{OrderID: &p.order}, nil, 10)
+		return err //nolint:wrapcheck // test
+	})
+	return out
+}
+
+// Khách hủy đơn đang chờ lấy: CRM gọi SPX hủy một lần, SPX trả 7001 → đơn hủy, tồn nhả, không bút toán COD.
+func TestDB_OrderCancelAcceptedBySPX(t *testing.T) {
+	t.Parallel()
+	e := newDBEnv(t)
+	p := e.send(t)
+	p.cancelOrder()
 	e.drain(t)
 	p.is("SPX đã nhận hủy", world{ship: "cancelled", order: order.StatusCancelled, stock: [3]int32{5, 0, 0}})
 	if n := e.srv.Calls(carriertest.OpCancel); n != 1 {
 		t.Errorf("gọi SPX hủy %d lần, muốn 1", n)
+	}
+}
+
+// Đơn đã cọc 100.000 và đã gửi SPX: khoản hoàn cọc chỉ mở khi SPX nhận hủy (đơn cancelled), đúng số cọc, một khoản.
+func TestDB_DepositRefundedWhenSPXAcceptsCancel(t *testing.T) {
+	t.Parallel()
+	const deposit = 100000
+	e := newDBEnv(t)
+	p := e.sendPaid(t, deposit)
+	p.cancelOrder()
+	if obs := p.refunds(); len(obs) != 0 {
+		t.Fatalf("SPX chưa trả lời mà đã có khoản hoàn: %+v", obs)
+	}
+	e.drain(t)
+	p.is("SPX đã nhận hủy", world{ship: "cancelled", order: order.StatusCancelled, stock: [3]int32{5, 0, 0}})
+	obs := p.refunds()
+	if len(obs) != 1 || obs[0].Source != cash.RefundOrderCancel || obs[0].Amount != deposit || obs[0].PaidAmount != 0 ||
+		obs[0].Status != cash.RefundOpen {
+		t.Errorf("khoản hoàn = %+v, muốn một khoản order_cancel %d đang mở", obs, deposit)
+	}
+}
+
+// SPX đã lấy hàng mà CRM chưa biết (chưa tra): SPX từ chối hủy (13002), CRM tự tra lại rồi theo hành trình thật. Vận đơn, đơn
+// không kẹt cancel_requested, đơn không bị hủy, không mở khoản hoàn cọc.
+func TestDB_CancelRejectedFollowsRealJourney(t *testing.T) {
+	t.Parallel()
+	e := newDBEnv(t)
+	for _, c := range []struct {
+		name  string
+		codes []string
+		want  world
+	}{
+		{"đã lấy hàng", []string{"2001"}, shippingWorld()},
+		{"giao hỏng", []string{"2001", "3001"}, shippingWorld().withReview("unmapped_status")},
+		{"đã giao", []string{"2001", "4001"}, deliveredWorld()},
+		{"đang hoàn", []string{"2001", "6001"}, returningWorld()},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := e.send(t)
+			for i, code := range c.codes {
+				p.push(code, i+1)
+			}
+			calls := e.srv.Calls(carriertest.OpCancel)
+			p.cancelOrder()
+			e.drain(t)
+			p.is("SPX từ chối hủy", c.want)
+			if n := e.srv.Calls(carriertest.OpCancel) - calls; n != 1 {
+				t.Errorf("gọi SPX hủy %d lần, muốn 1", n)
+			}
+			if obs := p.refunds(); len(obs) != 0 {
+				t.Errorf("đơn không hủy mà có khoản hoàn: %+v", obs)
+			}
+		})
 	}
 }
 
