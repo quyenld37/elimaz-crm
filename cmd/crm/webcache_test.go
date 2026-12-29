@@ -145,7 +145,7 @@ func newCrossRole(t *testing.T, rec *invalidations) *crossRole {
 	quiet := slog.New(slog.DiscardHandler)
 	c.hub = realtime.NewPGHub(realtime.PGHubOptions{URL: c.staff.App.Pool.Config().ConnString(), Logger: quiet})
 	var err error
-	if c.mods, err = newModules(config.Config{Role: config.RoleWorker}, c.staff.App, c.hub, nil, nil); err != nil {
+	if c.mods, err = newModules(config.Config{Role: config.RoleWorker}, c.staff.App, c.hub, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	c.worker = queue.NewWorker(c.staff.App, c.mods.Events.JobHandlers(), queue.WorkerOptions{WorkerID: "test/" + uuid.NewString(), Logger: quiet})

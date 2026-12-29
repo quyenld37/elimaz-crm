@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"log/slog"
 	"time"
 
 	"elimaz.com.vn/crm/internal/httpapi"
@@ -46,7 +47,9 @@ type modules struct {
 // Task M2-02) và wireM3 của hai module M3 fulfillment, cash (Task M3-04; consumer sổ COD cash của M1 ở đó); task sau
 // chỉ thêm phần tử trong module.go (M2) hay area_*.go (M3) của module mình. bus nil: không phát báo hiệu. fs là kho
 // tệp của M3 (đọc tệp bảng kê COD, Task M3-31); nil: lệnh cần kho tệp chờ trong hàng đợi.
-func newModules(cfg config.Config, d *db.DB, bus realtime.Bus, reg *metrics.Registry, fs files.FileStore) (modules, error) {
+func newModules(cfg config.Config, d *db.DB, bus realtime.Bus, reg *metrics.Registry, fs files.FileStore,
+	lg *slog.Logger,
+) (modules, error) {
 	evs := events.NewRegistry()
 	deps := background.Deps{DB: d, Queue: queue.NewQueue(), Bus: bus, Events: evs}
 	parts := []background.Parts{customer.Background(deps), order.Background(deps), promotion.Background(deps), affiliate.Background(deps)}
@@ -54,7 +57,7 @@ func newModules(cfg config.Config, d *db.DB, bus realtime.Bus, reg *metrics.Regi
 	if err != nil {
 		return modules{}, err
 	}
-	m4, err := wireM4(cfg, m4Deps{DB: d, Bus: bus, Events: evs, Metrics: reg, Files: fs})
+	m4, err := wireM4(cfg, m4Deps{DB: d, Bus: bus, Events: evs, Metrics: reg, Files: fs, Logger: lg})
 	if err != nil {
 		return modules{}, err
 	}

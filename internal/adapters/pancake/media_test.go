@@ -2,13 +2,17 @@ package pancake_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 
 	"elimaz.com.vn/crm/internal/adapters/pancake"
 	"elimaz.com.vn/crm/internal/modules/channel"
@@ -171,4 +175,40 @@ func TestSend_MediaWaitsLonger(t *testing.T) {
 	if out, _ := a.Send(t.Context(), acc, cred, cmd); out.Status != channel.OutcomeUnknown {
 		t.Errorf("chữ: %+v; muốn unknown khi quá hạn chung", out)
 	}
+}
+
+// Hết hạn chờ thì Send trả "không rõ" ngay, lời gọi gửi tệp vẫn chạy nốt ở nền (CRM ngắt sớm thì khách không nhận được
+// video, thử thật 29/12/2026) và kết quả được ghi log, không kèm token.
+func TestSend_MediaFinishesInBackground(t *testing.T) {
+	f, _ := newFake(t)
+	log := make(logLines, 1)
+	a := pancake.New(pancake.Options{BaseURL: f.srv.URL, Logger: slog.New(slog.NewTextHandler(log, nil))})
+	acc, cred := target()
+	f.set("slow") // trả lời sau 450 ms
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	out, err := a.Send(ctx, acc, cred, channel.OutboundCommand{Purpose: channel.PurposeMessage, RecipientID: psid, ContentID: "content-1"})
+	if err != nil || out.Status != channel.OutcomeUnknown {
+		t.Errorf("%+v, %v; muốn unknown", out, err)
+	}
+	if d := time.Since(start); d > 400*time.Millisecond {
+		t.Errorf("Send chờ %v; muốn trả ngay khi hết hạn", d)
+	}
+	select {
+	case line := <-log:
+		if !strings.Contains(line, "ok=true") || strings.Contains(line, tok) {
+			t.Errorf("log = %q; muốn ok=true, không token", line)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("không thấy kết quả chạy nền")
+	}
+}
+
+// logLines nhận từng dòng log.
+type logLines chan string
+
+func (l logLines) Write(p []byte) (int, error) {
+	l <- string(p)
+	return len(p), nil
 }

@@ -280,7 +280,7 @@ func requireTenant(ctx context.Context, d *db.DB, tenant uuid.UUID) error {
 // newLegacyImporter dựng bộ nhập khách với sổ sự kiện đủ consumer (như tiến trình thật).
 func newLegacyImporter(cfg config.Config, d *db.DB, logger *slog.Logger) (customer.LegacyImporter, error) {
 	hub := realtime.NewPGHub(realtime.PGHubOptions{URL: cfg.DatabaseURL, Logger: logger})
-	mods, err := newModules(cfg, d, hub, metrics.NewRegistry(), nil)
+	mods, err := newModules(cfg, d, hub, metrics.NewRegistry(), nil, logger)
 	if err != nil {
 		return customer.LegacyImporter{}, err
 	}

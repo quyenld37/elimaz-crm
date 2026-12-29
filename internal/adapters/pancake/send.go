@@ -73,16 +73,14 @@ func (c *Channel) Send(ctx context.Context, acc channel.ChannelAccount, cred cha
 			body.Message = cmd.Text
 		}
 	}
-	var out struct {
-		ID string `json:"id"`
-	}
-	if err := c.client.send(ctx, messagesPath(page, convID), cred.AccessToken, body, &out); err != nil {
+	id, err := c.client.send(ctx, messagesPath(page, convID), cred.AccessToken, body)
+	if err != nil {
 		return outcome(err)
 	}
-	if out.ID == "" {
+	if id == "" {
 		return channel.SendOutcome{Status: channel.OutcomeUnknown, Detail: "Pancake không trả mã tin"}, nil
 	}
-	return channel.SendOutcome{Status: channel.OutcomeSent, ExternalID: out.ID, RecipientID: cmd.RecipientID}, nil
+	return channel.SendOutcome{Status: channel.OutcomeSent, ExternalID: id, RecipientID: cmd.RecipientID}, nil
 }
 
 // validate trả câu tiếng Việt khi lệnh không gửi được qua Pancake, rỗng khi hợp lệ.

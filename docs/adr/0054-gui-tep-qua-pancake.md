@@ -74,6 +74,12 @@ lời, khách không nhận (xem bên Pancake sau hơn một phút). Nâng thờ
 từ chối lúc sáng nay lại được nhận khi tải lên: nhận định "30 hình/giây bị từ chối" ở trên không chắc đúng, Pancake trả lời
 không ổn định với cùng một tệp. Dừng thử, nút gửi video giữ khóa, chờ hỏi Pancake.
 
+Pancake trả lời 29/12: gửi video có thể lâu hơn 28 giây (riêng một lượt tải lên Facebook chờ tới 120 giây), không có mức tối đa
+xác nhận; ngắt kết nối không đồng nghĩa hủy, không tự gửi lại; không có mã tác vụ để hỏi kết quả; dưới 30 hình/giây là khuyến
+nghị. Thực tế hai video CRM đã ngắt thì hơn hai giờ sau vẫn không tới khách. Bước 1 (chủ shop duyệt): lời gọi gửi tệp chạy
+nốt ở nền tới 150 giây (`mediaSendLimit`, `TestSend_MediaFinishesInBackground`), kết quả ghi log "Pancake trả lời muộn tin có
+tệp". Tin vẫn hiện "không rõ đã gửi chưa"; đổi trạng thái và mở khóa nút là bước 2, chỉ làm khi thử thật video tới.
+
 Tin video Pancake trả về để ảnh bìa ở `url`, tệp xem được ở `video_data.url` (`TestVideoAttachment_PlayableURL`).
 
 ## Hệ quả

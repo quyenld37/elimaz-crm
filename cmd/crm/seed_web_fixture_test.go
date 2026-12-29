@@ -199,7 +199,7 @@ func TestRunSeedWebFixture_Refusals(t *testing.T) {
 // Sổ sự kiện có đủ consumer như tiến trình chạy thật dựng được ở vai trò migrate (lệnh seed dùng newModules).
 func TestSeedWebFixture_ModulesForMigrate(t *testing.T) {
 	t.Parallel()
-	if _, err := newModules(config.Config{Env: "dev", Role: config.RoleMigrate}, nil, nil, nil, nil); err != nil {
+	if _, err := newModules(config.Config{Env: "dev", Role: config.RoleMigrate}, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 }

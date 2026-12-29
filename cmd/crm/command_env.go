@@ -55,7 +55,7 @@ func buildCommandEnv(ctx context.Context, cfg config.Config, d *db.DB, tenant uu
 		}
 	}
 	hub := realtime.NewPGHub(realtime.PGHubOptions{URL: cfg.DatabaseURL, Logger: logger})
-	mods, err := newModules(cfg, d, hub, metrics.NewRegistry(), store)
+	mods, err := newModules(cfg, d, hub, metrics.NewRegistry(), store, logger)
 	if err != nil {
 		return nil, err
 	}
