@@ -26,6 +26,9 @@ const (
 	// mediaTimeout là hạn tải một ảnh, video của nhân viên lên Pancake: 15 s không đủ cho video 15 MB. Ngắn hơn 60 s giữ
 	// khóa chống trùng (idempotency.LockFor), để gửi lại cùng khóa không tải tệp lần hai khi lần đầu còn chạy.
 	mediaTimeout = 55 * time.Second
+	// mediaSendTimeout là hạn gửi một tin có tệp: Pancake đưa tệp sang Facebook xong mới trả lời, video 8,3 MB quá 15 s
+	// (thử thật 29/12/2026). Ngắn hơn hạn 30 s của lệnh gửi (conversation send).
+	mediaSendTimeout = 28 * time.Second
 	// maxReply là cỡ tối đa thân trả lời được đọc (một trang tin kèm thông tin khách có thể vài trăm KB).
 	maxReply = 8 << 20
 	// DefaultBaseURL là gốc API của Pancake (developer.pancake.biz): /v1 (tài khoản), /public_api/v1, /public_api/v2 (Page).
@@ -104,6 +107,15 @@ func (e *APIError) Error() string {
 
 func (e *APIError) Unwrap() error { return e.err }
 
+// Label là nhãn ngắn để ghi log (send.UploadLabel): mã Pancake trả, không có thì theo outcall.ErrorLabel. Không mang nội
+// dung trả lời.
+func (e *APIError) Label() string {
+	if e.Code != "" {
+		return e.Code
+	}
+	return outcall.ErrorLabel(e.build, 0, e.HTTPStatus, e.Sent == NotSent)
+}
+
 func asAPIError(err error) (*APIError, bool) { return errors.AsType[*APIError](err) }
 
 // reply là vỏ trả lời chung: success = false là bị từ chối.
@@ -121,6 +133,24 @@ func (c *Client) Do(ctx context.Context, method, path string, token logging.Secr
 		return outcall.JSONRequest(ctx, method, c.url(path, token, q), body)
 	}
 	return c.exchange(ctx, c.o.HTTP, callTimeout, method, path, token, build, out)
+}
+
+// send gửi một tin tới path; tin có tệp được chờ tới mediaSendTimeout.
+func (c *Client) send(ctx context.Context, path string, token logging.Secret, body sendRequest, out any) error {
+	if len(body.ContentIDs) == 0 {
+		return c.Do(ctx, http.MethodPost, path, token, nil, body, out)
+	}
+	build := func(ctx context.Context) (*http.Request, error) {
+		return outcall.JSONRequest(ctx, http.MethodPost, c.url(path, token, nil), body)
+	}
+	return c.exchange(ctx, c.noLimit(), mediaSendTimeout, http.MethodPost, path, token, build, out)
+}
+
+// noLimit là client HTTP bỏ hạn chung, cho lời gọi tự đặt hạn dài hơn ở exchange.
+func (c *Client) noLimit() *http.Client {
+	hc := *c.o.HTTP
+	hc.Timeout = 0
+	return &hc
 }
 
 // Upload gửi tệp data (tên name) lên upload_contents của Page pageID, trả content_id dùng trong content_ids khi gửi tin;
@@ -153,9 +183,7 @@ func (c *Client) Upload(ctx context.Context, pageID string, token logging.Secret
 	var out struct {
 		ID string `json:"id"`
 	}
-	hc := *c.o.HTTP
-	hc.Timeout = 0 // hạn đặt ở timeout
-	if err := c.exchange(ctx, &hc, timeout, http.MethodPost, path, token, build, &out); err != nil {
+	if err := c.exchange(ctx, c.noLimit(), timeout, http.MethodPost, path, token, build, &out); err != nil {
 		return "", err
 	}
 	if out.ID == "" {

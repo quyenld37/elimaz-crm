@@ -330,6 +330,9 @@ func (f *fakePancake) serve(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(600 * time.Millisecond)
 		case "auth":
 			w.WriteHeader(http.StatusUnauthorized)
+		case "slow": // lâu hơn hạn chung của client (300 ms)
+			time.Sleep(450 * time.Millisecond)
+			_, _ = w.Write([]byte(`{"success":true,"id":"m_sent"}`))
 		default:
 			_, _ = w.Write([]byte(`{"success":true,"id":"m_sent"}`))
 		}

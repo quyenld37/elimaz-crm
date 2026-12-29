@@ -130,6 +130,13 @@ func TestMediaSend(t *testing.T) {
 	}
 }
 
+// labeledErr là lỗi kênh có nhãn ghi log.
+type labeledErr struct{ error }
+
+func (e labeledErr) Unwrap() error { return e.error }
+
+func (labeledErr) Label() string { return "ma_kenh" }
+
 // HC-5: kênh không nhận tệp thẳng (Facebook), hội thoại không có quyền → từ chối trước khi tải; lỗi của kênh đổi đúng loại.
 func TestUploadMedia_Refused(t *testing.T) {
 	t.Parallel()
@@ -154,6 +161,10 @@ func TestUploadMedia_Refused(t *testing.T) {
 		if _, err := e.upload(e.fakeConv); !errors.Is(err, c.want) || strings.Contains(err.Error(), c.kenh.Error()) {
 			t.Errorf("kênh báo %v: %v; muốn %v, không chép lỗi của kênh", c.kenh, err, c.want)
 		}
+	}
+	e.chat.FailMedia(labeledErr{fake.ErrPermanent})
+	if _, err := e.upload(e.fakeConv); !errors.Is(err, send.ErrAttachmentRejected) || send.UploadLabel(err) != "ma_kenh" {
+		t.Errorf("nhãn lỗi của kênh = %q (%v); muốn ma_kenh", send.UploadLabel(err), err)
 	}
 	e.chat.FailMedia(fake.ErrAuth)
 	_, err := e.upload(e.fakeConv)

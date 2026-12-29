@@ -58,3 +58,6 @@ func SaveMedia(ctx context.Context, tx pgx.Tx, u identity.AuthUser, t MediaTarge
 ) (Media, error) {
 	return send.SaveMedia(ctx, tx, u, t, typ, contentID, size, now) //nolint:wrapcheck // sentinel của phần
 }
+
+// UploadLabel là nhãn lỗi của kênh khi MediaTarget.Upload hỏng, để ghi log (xem send.UploadLabel).
+func UploadLabel(err error) string { return send.UploadLabel(err) }

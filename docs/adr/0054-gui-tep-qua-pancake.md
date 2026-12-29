@@ -61,8 +61,13 @@ Tài liệu Pancake ghi video cho Facebook phải là H.264, dưới 30 hình/gi
 
 Gắn loại tệp là cần nhưng **chưa đủ**: chỉ một trong sáu video tới khách. Đường mạng không phải nguyên nhân: cùng máy chủ, gửi
 4,6 MB không token tới `upload_contents` luôn trả lời dưới 2 giây, cả trên kết nối mới lẫn kết nối đã nghỉ 5 tới 75 giây.
-Pancake chậm hoặc từ chối ở bước xử lý video; chưa biết mã lỗi vì log cũ không ghi, nay ghi (`TestUploadMedia_LogsCode`).
+Pancake chậm hoặc từ chối ở bước xử lý video; chưa biết mã lỗi vì log cũ không ghi, nay ghi (`TestAPIError_Label`).
 Chủ shop chốt 29/12/2026: khóa gửi video trên màn (`fileProblem`), nhân viên dùng chữ và ảnh; máy chủ vẫn nhận video để thử.
+
+Thử tiếp 11:06, bản `a3a93adcd`, tệp mới: chữ và ảnh tới khách (2 và 3 giây); video 24 hình/giây 265 KB tải lên 4,2 giây, 8,3 MB
+18,4 giây, đều nhận; video 30 hình/giây 223 KB bị từ chối sau 0,3 giây. Gửi video 8,3 MB thì CRM ngắt sau 15 giây và khách
+không nhận: Pancake có lẽ bỏ dở khi bị ngắt (chưa chứng minh). Từ nay tin có tệp được chờ 28 giây (`mediaSendTimeout`,
+`TestSend_MediaWaitsLonger`), sát hạn 30 giây của một lệnh gửi. Log "tải tệp lên kênh" có thêm `code` là mã Pancake trả.
 
 Tin video Pancake trả về để ảnh bìa ở `url`, tệp xem được ở `video_data.url` (`TestVideoAttachment_PlayableURL`).
 

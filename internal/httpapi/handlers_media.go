@@ -124,7 +124,8 @@ func (h *handler) UploadConversationMedia(ctx context.Context, req gen.UploadCon
 	start := time.Now()
 	contentID, err := t.Upload(ctx, typ, data)
 	h.d.Logger.LogAttrs(ctx, slog.LevelInfo, "tải tệp lên kênh", slog.String("kind", typ.Kind), slog.Int("size", len(data)),
-		slog.Int64("ms", time.Since(start).Milliseconds()), slog.Bool("ok", err == nil))
+		slog.Int64("ms", time.Since(start).Milliseconds()), slog.Bool("ok", err == nil),
+		slog.String("code", conversation.UploadLabel(err)))
 	if err != nil {
 		return nil, fmt.Errorf("gửi tệp lên kênh: %w", err)
 	}

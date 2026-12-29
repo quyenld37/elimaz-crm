@@ -4,12 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
-	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"elimaz.com.vn/crm/internal/adapters/pancake"
@@ -145,23 +143,32 @@ func TestVideoAttachment_PlayableURL(t *testing.T) {
 	}
 }
 
-// Tải tệp hỏng thì log nói mã Pancake trả, để biết Pancake từ chối hay hết hạn; không có token, mã Page.
-func TestUploadMedia_LogsCode(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"success":false,"message_code":"upload_failed","message":"nội dung riêng"}`))
-	}))
-	t.Cleanup(srv.Close)
-	var logs bytes.Buffer
-	a := pancake.New(pancake.Options{BaseURL: srv.URL, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+// Lỗi tải tệp mang nhãn ngắn để ghi log: mã Pancake trả, hay lý do khi không có mã; không kèm lời của Pancake.
+func TestAPIError_Label(t *testing.T) {
+	for want, e := range map[string]*pancake.APIError{
+		"upload_failed": {HTTPStatus: http.StatusOK, Code: "upload_failed", Message: "nội dung riêng"},
+		"http_502":      {HTTPStatus: http.StatusBadGateway, Message: "Bad Gateway"},
+		"transport":     {Sent: pancake.MaybeSent, Message: "hết hạn"},
+		"not_sent":      {Sent: pancake.NotSent, Message: "mất mạng"},
+	} {
+		if got := e.Label(); got != want {
+			t.Errorf("nhãn = %q; muốn %q", got, want)
+		}
+	}
+}
+
+// Gửi tin có tệp được chờ lâu hơn hạn chung: Pancake đưa tệp sang Facebook xong mới trả lời (thử thật 29/12/2026: video
+// 8,3 MB quá 15 giây). Tin chữ vẫn theo hạn chung.
+func TestSend_MediaWaitsLonger(t *testing.T) {
+	f, a := newFake(t)
 	acc, cred := target()
-	if _, err := a.UploadMedia(t.Context(), acc, cred, "video", "video.mp4", []byte("x")); err == nil {
-		t.Fatal("bị từ chối mà không lỗi")
+	f.set("slow")
+	cmd := channel.OutboundCommand{Purpose: channel.PurposeMessage, RecipientID: psid, ContentID: "content-1"}
+	if out, err := a.Send(t.Context(), acc, cred, cmd); err != nil || out.Status != channel.OutcomeSent {
+		t.Errorf("tệp: %+v, %v; muốn sent", out, err)
 	}
-	got := logs.String()
-	if !strings.Contains(got, "code=upload_failed") || !strings.Contains(got, "class=permanent") {
-		t.Errorf("log = %q; muốn có mã và lớp lỗi", got)
-	}
-	if strings.Contains(got, tok) || strings.Contains(got, page) || strings.Contains(got, "nội dung riêng") {
-		t.Error("log mang token, mã Page hay nội dung trả lời")
+	cmd.ContentID, cmd.Text = "", "alo"
+	if out, _ := a.Send(t.Context(), acc, cred, cmd); out.Status != channel.OutcomeUnknown {
+		t.Errorf("chữ: %+v; muốn unknown khi quá hạn chung", out)
 	}
 }
