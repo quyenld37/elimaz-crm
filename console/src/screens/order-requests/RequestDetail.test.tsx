@@ -100,6 +100,18 @@ it("Hoàn tất yêu cầu Hủy khi đơn chưa hủy thì hỏi lại rồi m�
   });
 });
 
+it.each([
+  ["question", false],
+  ["cancel", false],
+  ["exchange", true],
+  ["return", true],
+] as const)("Hoàn tất yêu cầu %s: ô mã vận đơn gửi trả khách = %s", async (kind, has) => {
+  open({ kind });
+  fireEvent.click(await screen.findByRole("button", { name: "Hoàn tất" }));
+  await screen.findByRole("button", { name: "Xác nhận: Hoàn tất" });
+  expect(screen.queryByLabelText(/Mã vận đơn gửi trả khách/u) !== null).toBe(has);
+});
+
 it("đơn đã hủy thì Hoàn tất gửi luôn", async () => {
   const fake = open({}, "cancelled");
   fireEvent.click(await screen.findByRole("button", { name: "Hoàn tất" }));

@@ -4,6 +4,7 @@ import {
   callBody,
   callErrors,
   dueFirst,
+  mustTellAddress,
   mustTellCarrier,
   outcomeText,
   overdueLabel,
@@ -99,6 +100,11 @@ describe("ghi kết quả", () => {
     expect(mustTellCarrier({ outcome: "redeliver", note })).toBe(true);
     expect(mustTellCarrier({ outcome: "redeliver", note: "khách bận" })).toBe(false);
     expect(mustTellCarrier(undefined)).toBe(false);
+  });
+  it("đổi địa chỉ: hãng không nối CRM thì nhắc tự báo, hãng nối CRM thì không", () => {
+    expect(mustTellAddress({ mode: "manual", status: "pending" })).toBe(true);
+    expect(mustTellAddress({ mode: "api", status: "pending" })).toBe(false);
+    expect(mustTellAddress(undefined)).toBe(false);
   });
 });
 

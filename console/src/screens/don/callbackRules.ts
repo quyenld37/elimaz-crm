@@ -1,5 +1,5 @@
 // Luật thuần của tab con Cần gọi lại (docs/plan/giao-hang.md việc 2): hạn gọi, kết quả cuộc gọi, thân gửi máy chủ.
-import type { AddressInput, CallbackCall, CallbackTask, RecordCallbackOutcomeRequest } from "../../api";
+import type { AddressChange, AddressInput, CallbackCall, CallbackTask, RecordCallbackOutcomeRequest } from "../../api";
 import type { Area } from "../../shared/AddressArea";
 import { isMasked } from "../../shared/phone";
 import { fromVnLocal } from "../shipping/shipmentRules";
@@ -61,6 +61,9 @@ export const outcomeText = (key: string) => Object.entries(OUTCOME_TEXT).find(([
 const MANUAL_NOTE = "Nhân viên báo hãng giao lại";
 export const mustTellCarrier = (c: Pick<CallbackCall, "outcome" | "note"> | undefined) =>
   c?.outcome === "redeliver" && c.note?.startsWith(MANUAL_NOTE) === true;
+/** Hãng không nhận đổi địa chỉ từ CRM: nhân viên tự báo hãng rồi ghi kết quả ở khối Vận chuyển của đơn. */
+export const mustTellAddress = (c: Pick<AddressChange, "mode" | "status"> | undefined) =>
+  c?.mode === "manual" && c.status === "pending";
 
 /** Không nghe máy: giờ gọi lại không bắt buộc. Hẹn gọi lại: bắt buộc. */
 export const hasTime = (o: OutcomeKey | undefined) => o === "no_answer" || o === "reschedule";
