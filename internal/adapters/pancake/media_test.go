@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -182,8 +181,8 @@ func TestSend_MediaWaitsLonger(t *testing.T) {
 // video, thử thật 29/12/2026) và kết quả được ghi log, không kèm token.
 func TestSend_MediaFinishesInBackground(t *testing.T) {
 	f, _ := newFake(t)
-	var log syncBuffer
-	a := pancake.New(pancake.Options{BaseURL: f.srv.URL, Logger: slog.New(slog.NewTextHandler(&log, nil))})
+	log := make(logLines, 1)
+	a := pancake.New(pancake.Options{BaseURL: f.srv.URL, Logger: slog.New(slog.NewTextHandler(log, nil))})
 	acc, cred := target()
 	f.set("slow") // trả lời sau 450 ms
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
@@ -196,30 +195,20 @@ func TestSend_MediaFinishesInBackground(t *testing.T) {
 	if d := time.Since(start); d > 400*time.Millisecond {
 		t.Errorf("Send chờ %v; muốn trả ngay khi hết hạn", d)
 	}
-	for end := time.Now().Add(5 * time.Second); !strings.Contains(log.String(), "ok=true"); time.Sleep(20 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatalf("không thấy kết quả chạy nền: %q", log.String())
+	select {
+	case line := <-log:
+		if !strings.Contains(line, "ok=true") || strings.Contains(line, tok) {
+			t.Errorf("log = %q; muốn ok=true, không token", line)
 		}
+	case <-time.After(5 * time.Second):
+		t.Error("không thấy kết quả chạy nền")
 	}
-	if strings.Contains(log.String(), tok) {
-		t.Error("log lộ token")
-	}
 }
 
-// syncBuffer là bộ đệm log dùng được từ nhiều goroutine.
-type syncBuffer struct {
-	mu sync.Mutex
-	b  bytes.Buffer
-}
+// logLines nhận từng dòng log.
+type logLines chan string
 
-func (s *syncBuffer) Write(p []byte) (int, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.Write(p) //nolint:wrapcheck // bytes.Buffer không lỗi
-}
-
-func (s *syncBuffer) String() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.b.String()
+func (l logLines) Write(p []byte) (int, error) {
+	l <- string(p)
+	return len(p), nil
 }
