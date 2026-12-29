@@ -218,7 +218,7 @@ Kiểm: hai khách tranh suất cuối; khách giữ suất rồi bỏ; thêm su
 2. Cần nhắn → **Nhắn khách**: khách đã có hội thoại thì mở Hộp chat, lời nhắn điền sẵn, **nhân viên tự bấm gửi**. Không có hội thoại thì có nút Sao chép lời nhắn và SĐT.
 3. Bấm **Đã nhắn**, chọn được nhiều khách một lúc.
 
-**Website tự gửi:** web đã có sẵn phần gửi mã qua Zalo, email cho khách đồng ý nhận, chạy khi web đã nối kênh gửi. Khách nhận được theo đường này thì không nằm ở Cần nhắn nữa, nên không bị nhắn hai lần. Lúc làm phải xem web đang nối kênh nào.
+**Website không tự gửi (chủ shop chốt 29/12/2026):** nhân viên xem khách, thấy hợp thì mới gửi tặng mã. Web giữ `BIRTHDAY_SCHEDULER=off`. Phần tự gửi có sẵn ở web đã thử chạy được, nhưng không bật.
 
 **Khóa gì:** CRM tự gửi tin qua Hộp chat. Facebook giới hạn việc nhắn khách lâu không trả lời; Hộp chat không cho gửi thì nhắn tay qua Zalo.
 
