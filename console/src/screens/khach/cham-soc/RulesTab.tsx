@@ -24,6 +24,8 @@ import {
   useDebounced,
 } from "../../../shared/khung";
 import { careKey, listCareRules, previewCareRule, setCareWeeklyMax, updateCareRule } from "./careApi";
+import { AutoSend } from "./AutoSend";
+import { AUTO_DEMO } from "./autoSendDemo";
 import { RULE_TEXT, daysError } from "./careRules";
 import type { CareRule } from "../../../api";
 import { useCareReload } from "./useCare";
@@ -74,6 +76,7 @@ export function RulesTab({ manage }: { manage: boolean }) {
           <span className="font-semibold tabular-nums">{q.data.weeklyMax} lần</span>
         )}
       </div>
+      {AUTO_DEMO && <AutoSend manage={manage} />}
       <ul className="divide-y">
         {q.data.items.map((r) => (
           <RuleRow
@@ -87,7 +90,7 @@ export function RulesTab({ manage }: { manage: boolean }) {
         ))}
       </ul>
       <div className="border-t p-4">
-        <LockedItems items={["Tạo kịch bản mới", "Kịch bản nhiều bước", "Máy tự nhắn"]} />
+        <LockedItems items={["Tạo kịch bản mới", "Kịch bản nhiều bước", ...(AUTO_DEMO ? [] : ["Máy tự nhắn"])]} />
       </div>
       {edit !== null && (
         <RulePopup
