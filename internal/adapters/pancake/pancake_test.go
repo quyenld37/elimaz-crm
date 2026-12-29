@@ -264,7 +264,7 @@ func TestSend_PrivateReplyBody(t *testing.T) {
 // fakePancake là máy Pancake giả: kiểm token trong query, ghi thân các lần gửi.
 type fakePancake struct {
 	mu     sync.Mutex
-	next   string // "", "reject", "limit", "drop", "auth"
+	next   string // "", "reject", "limit", "drop", "auth", "slow", "slow_reject"
 	bodies []string
 	srv    *httptest.Server
 	routes map[string]string
@@ -322,6 +322,9 @@ func (f *fakePancake) serve(w http.ResponseWriter, r *http.Request) {
 		f.mu.Unlock()
 		switch next {
 		case "reject":
+			_, _ = w.Write([]byte(`{"success":false,"message_code":"invalid_upload_fb_attachments_result"}`))
+		case "slow_reject":
+			time.Sleep(450 * time.Millisecond)
 			_, _ = w.Write([]byte(`{"success":false,"message_code":"invalid_upload_fb_attachments_result"}`))
 		case "limit":
 			w.Header().Set("Retry-After", "7")

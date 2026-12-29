@@ -138,7 +138,8 @@ func (c sendCommand) markSent(ctx context.Context, tx pgx.Tx, j queue.Job, m sto
 
 // OnTerminal (trong transaction đổi lệnh sang dead, expired, in_doubt), chỉ đổi tin còn queued: dead → failed (giữ mã
 // lý do lệnh đã ghi; blocked_by_user → hội thoại bị chặn; auth → channel.Writer.ReportTokenInvalid, nhóm 3 nên gọi trước khi
-// khóa hội thoại); expired → expired; in_doubt → checking, send_checking_since = now (lịch send_reveal của Task 157 hiện in_doubt sau 60 giây). Báo hiệu khi đổi.
+// khóa hội thoại); expired → expired; in_doubt → checking, send_checking_since = now (lịch send_reveal của Task 157 hiện in_doubt sau 60 giây; tin có tệp cộng
+// lateGrace). Báo hiệu khi đổi.
 func (c sendCommand) OnTerminal(ctx context.Context, j queue.Job, status string, tx pgx.Tx) error {
 	return c.settle(ctx, j, status, tx, false)
 }
@@ -166,6 +167,9 @@ func settleParams(m store.GetOutgoingMessageRow, status string, auto bool, now t
 		}
 	case status == queue.StatusInDoubt:
 		set.SendStatus = pgtype.Text{String: statusChecking, Valid: true}
+		if m.Kind == kindMessage && len(m.Attachments) > len("[]") {
+			now = now.Add(lateGrace) // kênh có thể còn đang chuyển tệp: chưa cho gửi lại (late.go)
+		}
 		set.SendCheckingSince = pgtype.Timestamptz{Time: now, Valid: true}
 	default:
 		return set, false

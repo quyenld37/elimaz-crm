@@ -64,6 +64,7 @@ type Chat struct {
 	sent     []SentMessage
 	media    []UploadedMedia
 	mediaErr error
+	late     chan channel.SendOutcome // lần gửi gần nhất ở hành vi late
 
 	cdn *cdn // tệp, hồ sơ trong bộ nhớ (fetch.go)
 }

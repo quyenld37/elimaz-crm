@@ -261,7 +261,7 @@ function AskTwice({
   );
 }
 
-const WAIT_TEXT = { queued: "Đang gửi…", sending: "Đang gửi…", waiting: "Chờ ảnh gửi xong…" } as const;
+const WAIT_TEXT = { queued: "Đang gửi…", sending: "Đang gửi…", waiting: "Chờ tệp gửi xong…" } as const;
 
 export function OutgoingBubble({ o, start = false }: { o: Outgoing; start?: boolean }) {
   const [ask, setAsk] = useState(false);

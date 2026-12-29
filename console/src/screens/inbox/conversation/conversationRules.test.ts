@@ -80,6 +80,26 @@ it("kênh từ chối ảnh: báo thử ảnh khác, không cho gửi lại; tin
   expect(statusView(m(1, no))).toMatchObject({ text: "Facebook từ chối tin này" });
 });
 
+it("tin có tệp chờ lâu: báo đang gửi tới 3 phút, chưa cho gửi lại; quá hạn mới hỏi gửi lại", () => {
+  const video = m(1, {
+    direction: "out",
+    origin: "staff",
+    sendStatus: "checking",
+    attachments: [{ type: "video", status: "pending" }],
+  });
+  expect(statusView(video)).toMatchObject({
+    kind: "line",
+    text: "Đang gửi…",
+    note: "Facebook đang nhận tệp, có thể tới 3 phút, chưa cần gửi lại",
+  });
+  expect(statusView({ ...video, attachments: [] })).toMatchObject({ kind: "line", text: "Đang kiểm tra" });
+  expect(statusView({ ...video, sendStatus: "in_doubt" })).toMatchObject({
+    kind: "fix",
+    text: "Chờ gần 3 phút vẫn chưa thấy Facebook xác nhận. CRM không tự gửi lại.",
+    resend: true,
+  });
+});
+
 describe("unseenOutgoing", () => {
   const o = (more: Partial<Outgoing> = {}): Outgoing => ({
     key: "k",

@@ -1,16 +1,17 @@
 // Thu nhỏ ảnh trước khi gửi: Pancake chỉ nhận ảnh tới 500 KB mà ảnh điện thoại thường 2 đến 5 MB.
 
 export const MAX_IMAGE_BYTES = 500_000;
+const MAX_VIDEO_BYTES = 15_000_000;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+export const VIDEO_TYPES = ["video/mp4", "video/quicktime"];
 export const TEXT_TOO_HEAVY = "Ảnh này quá nặng, chọn ảnh khác";
 export const TEXT_UNREADABLE = "Không đọc được ảnh này, chọn ảnh khác";
 
 /** Lý do không nhận tệp, báo ngay lúc chọn. Ảnh nặng không phải lý do: máy tự thu nhỏ. */
-export function fileProblem(f: { type: string }): string | null {
+export function fileProblem(f: { type: string; size: number }): string | null {
   if (IMAGE_TYPES.includes(f.type)) return null;
-  // Video khóa từ 29/12/2026: thử thật chỉ 1 trong 6 video tới khách (ADR-54).
-  if (f.type.startsWith("video/")) return "CRM chưa gửi được video, tạm gửi bên Pancake";
-  return "Chỉ gửi được ảnh JPG, PNG, WebP";
+  if (!VIDEO_TYPES.includes(f.type)) return "Chỉ gửi được ảnh JPG, PNG, WebP hoặc video MP4, MOV";
+  return f.size > MAX_VIDEO_BYTES ? "Video tối đa 15 MB, chọn video ngắn hơn" : null;
 }
 
 const SIDES = [2_048, 1_600, 1_280, 1_024];

@@ -50,9 +50,11 @@ describe("nextTry", () => {
   });
 });
 
-it("fileProblem: video đang khóa và tệp lạ báo ngay lúc chọn; ảnh nặng thì để máy tự thu nhỏ", () => {
-  expect(fileProblem({ type: "video/mp4" })).toBe("CRM chưa gửi được video, tạm gửi bên Pancake");
-  expect(fileProblem({ type: "video/quicktime" })).toBe("CRM chưa gửi được video, tạm gửi bên Pancake");
-  expect(fileProblem({ type: "image/jpeg" })).toBeNull();
-  expect(fileProblem({ type: "application/pdf" })).toBe("Chỉ gửi được ảnh JPG, PNG, WebP");
+it("fileProblem: video quá 15 MB và tệp lạ báo ngay lúc chọn; ảnh nặng thì để máy tự thu nhỏ", () => {
+  expect(fileProblem({ type: "video/mp4", size: 15_000_000 })).toBeNull();
+  expect(fileProblem({ type: "video/quicktime", size: 15_000_001 })).toBe("Video tối đa 15 MB, chọn video ngắn hơn");
+  expect(fileProblem({ type: "image/jpeg", size: 20_000_000 })).toBeNull();
+  expect(fileProblem({ type: "application/pdf", size: 10 })).toBe(
+    "Chỉ gửi được ảnh JPG, PNG, WebP hoặc video MP4, MOV",
+  );
 });

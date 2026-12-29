@@ -21,7 +21,7 @@ import { commentSendLock, targetProblem } from "./commentRules";
 import { keyAction, sendState, textProblem } from "./composerRules";
 import { drafts, type Box, type ReplyMode } from "./drafts";
 import { latestMessagesQuery } from "./messageWrites";
-import { IMAGE_TYPES, fileProblem, shrinkImage } from "./shrinkImage";
+import { IMAGE_TYPES, VIDEO_TYPES, fileProblem, shrinkImage } from "./shrinkImage";
 import { useTemplatePicker } from "./TemplatePicker";
 import { usePresenceHeartbeat } from "./usePresenceHeartbeat";
 
@@ -124,11 +124,12 @@ export function Composer({
       failToast("Chưa chọn được tệp", bad);
       return;
     }
+    const kind = IMAGE_TYPES.includes(f.type) ? "image" : "video";
     setShrinking(true);
     try {
-      const blob = await shrinkImage(f);
+      const blob = kind === "image" ? await shrinkImage(f) : f;
       // `id` là hội thoại lúc chọn: đổi hội thoại trong lúc thu nhỏ thì ảnh vẫn về đúng chỗ.
-      drafts.setFile(id, { kind: "image", name: f.name, blob, url: URL.createObjectURL(blob) });
+      drafts.setFile(id, { kind, name: f.name, blob, url: URL.createObjectURL(blob) });
     } catch (e) {
       failToast("Chưa chọn được ảnh", e instanceof Error ? e.message : e);
     } finally {
@@ -270,12 +271,9 @@ export function Composer({
         {box !== "note" && (
           <>
             {canMedia && !closed && !comment ? (
-              <>
-                <PickMedia busy={shrinking} onPick={(f) => void pick(f)} />
-                <LockedItems items={["Video"]} />
-              </>
+              <PickMedia busy={shrinking} onPick={(f) => void pick(f)} />
             ) : (
-              <LockedItems items={["Ảnh", "Video"]} />
+              <LockedItems items={["Ảnh/Video"]} />
             )}
             {closed ? <LockedItems items={["Mẫu"]} /> : templates.button}
           </>
@@ -402,8 +400,8 @@ function PickMedia({ busy, onPick }: { busy: boolean; onPick: (f: File) => void 
       <Input
         ref={input}
         type="file"
-        aria-label="Chọn ảnh"
-        accept={IMAGE_TYPES.join()}
+        aria-label="Chọn ảnh hoặc video"
+        accept={[...IMAGE_TYPES, ...VIDEO_TYPES].join()}
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -419,7 +417,7 @@ function PickMedia({ busy, onPick }: { busy: boolean; onPick: (f: File) => void 
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        {busy ? <Spinner /> : <ImagePlus />} Ảnh
+        {busy ? <Spinner /> : <ImagePlus />} Ảnh/Video
       </Button>
     </>
   );
