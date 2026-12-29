@@ -99,6 +99,15 @@ const FAILED: Readonly<Record<Request["act"], string>> = {
   failed: "Chưa ghi được chuyển lỗi",
 };
 
+/** Vì sao chưa xuất được bảng chuyển khoản, và cách gỡ. */
+const EXPORT_PROBLEMS: Readonly<Record<string, string | undefined>> = {
+  profile_unverified:
+    "Có CTV vừa đổi thông tin nhận tiền, chưa duyệt lại. Duyệt ở hồ sơ CTV, tab Nhận tiền, rồi xuất lại.",
+  affiliate_suspended: "Có CTV đang tạm dừng hoặc đã đóng trong kỳ. Ghi Chuyển lỗi cho khoản của CTV đó, rồi xuất lại.",
+  identity_unverified:
+    "Có CTV vừa đổi họ tên hoặc SĐT, chưa xác thực lại danh tính. Xác thực ở hồ sơ CTV, hoặc ghi Chuyển lỗi cho khoản đó, rồi xuất lại.",
+};
+
 /** Câu riêng của kỳ chi; lỗi khác dùng câu chung. */
 function textOf(e: unknown): string | undefined {
   if (isConflict(e)) return "Người khác vừa sửa kỳ này. Đã tải bản mới, xem lại rồi bấm lần nữa.";
@@ -471,11 +480,7 @@ export function ExportPopup({ run, onClose }: { run: PayoutRun; onClose: () => v
       if (signal.aborted) return;
       failToast("Chưa xuất được bảng", e);
       setProblem(
-        e instanceof ApiError && e.code === "profile_unverified"
-          ? "Có CTV vừa đổi thông tin nhận tiền, chưa duyệt lại. Duyệt ở hồ sơ CTV, tab Nhận tiền, rồi xuất lại."
-          : e instanceof ApiError && e.code === "affiliate_suspended"
-            ? "Có CTV đang tạm dừng hoặc đã đóng trong kỳ. Ghi Chuyển lỗi cho khoản của CTV đó, rồi xuất lại."
-            : "Chưa xuất được. Thử lại sau ít phút.",
+        (e instanceof ApiError ? EXPORT_PROBLEMS[e.code] : undefined) ?? "Chưa xuất được. Thử lại sau ít phút.",
       );
     } finally {
       running.current = false;

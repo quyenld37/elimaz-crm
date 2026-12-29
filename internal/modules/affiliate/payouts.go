@@ -297,7 +297,7 @@ func (w Writer) CancelRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version 
 
 // ApproveRun duyệt kỳ thật đang nháp: người duyệt khác người lập (nếu bật), thuế đã xác nhận, không khoản nào có số âm mới
 // hay lệch tổng (→ ErrPayoutStale, bấm Làm mới), CTV của khoản còn hoạt động
-// (→ ErrAffiliateSuspended). Kỳ thử không duyệt, chỉ đóng bằng CompleteTrial.
+// (→ ErrAffiliateSuspended) và đã xác thực danh tính (→ ErrIdentityUnverified). Kỳ thử không duyệt, chỉ đóng bằng CompleteTrial.
 func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, a Actor, now time.Time) (Run, error) {
 	q, r, err := lockRun(ctx, tx, id, version, nil)
 	if err != nil {
@@ -331,11 +331,8 @@ func (w Writer) ApproveRun(ctx context.Context, tx pgx.Tx, id uuid.UUID, version
 		return Run{}, fmt.Errorf("khóa CTV: %w", err)
 	}
 	// Sau khóa CTV: nhập lại hồ sơ hay tạm dừng CTV phải chờ, không lọt giữa lúc kiểm và lúc duyệt.
-	if err := requireVerifiedProfiles(ctx, q, r.ID); err != nil {
-		return Run{}, err
-	}
-	// Sau khi khóa CTV: lệnh tạm dừng, đóng chạy cùng lúc hoặc đã xong (thấy ở đây), hoặc chờ kỳ duyệt xong (Export chặn).
-	if err := requireActiveAffiliates(ctx, q, r.ID); err != nil {
+	// Lệnh tạm dừng, đóng, đổi họ tên chạy cùng lúc hoặc đã xong (thấy ở đây), hoặc chờ kỳ duyệt xong (Export chặn).
+	if err := requirePayable(ctx, q, r.ID); err != nil {
 		return Run{}, err
 	}
 	for _, p := range ps {
@@ -539,10 +536,7 @@ func (w Writer) Export(ctx context.Context, tx pgx.Tx, runID uuid.UUID, a Actor)
 	if r.Status == RunCancelled {
 		return nil, "", ErrInvalidTransition
 	}
-	if err := requireVerifiedProfiles(ctx, q, r.ID); err != nil {
-		return nil, "", err
-	}
-	if err := requireActiveAffiliates(ctx, q, r.ID); err != nil {
+	if err := requirePayable(ctx, q, r.ID); err != nil {
 		return nil, "", err
 	}
 	var rows []store.ExportRowsRow
@@ -622,6 +616,17 @@ func PaidThisYear(ctx context.Context, tx pgx.Tx, now time.Time) (YearPaid, erro
 	return out, nil
 }
 
+// requirePayable: mọi điều kiện của khoản thật chờ chuyển, kiểm lúc duyệt kỳ và lúc xuất bảng chuyển khoản.
+func requirePayable(ctx context.Context, q *store.Queries, runID uuid.UUID) error {
+	if err := requireVerifiedProfiles(ctx, q, runID); err != nil {
+		return err
+	}
+	if err := requireActiveAffiliates(ctx, q, runID); err != nil {
+		return err
+	}
+	return requireProvenIdentities(ctx, q, runID)
+}
+
 // requireVerifiedProfiles: hồ sơ nhận tiền của mọi khoản thật chờ chuyển phải đang được duyệt. CTV hay nhân viên sửa số
 // tài khoản sau khi lập kỳ thì hồ sơ về chưa duyệt; kế toán duyệt lại hồ sơ rồi mới duyệt kỳ, xuất bảng chuyển khoản.
 func requireVerifiedProfiles(ctx context.Context, q *store.Queries, runID uuid.UUID) error {
@@ -644,6 +649,19 @@ func requireActiveAffiliates(ctx context.Context, q *store.Queries, runID uuid.U
 	}
 	if n > 0 {
 		return ErrAffiliateSuspended
+	}
+	return nil
+}
+
+// requireProvenIdentities: CTV của mọi khoản thật chờ chuyển phải đang có dấu đã xác thực danh tính. Đổi họ tên hay SĐT sau
+// khi lập kỳ xóa dấu này: xác thực lại rồi làm tiếp, hoặc gỡ như requireActiveAffiliates. RecordPaid không gọi.
+func requireProvenIdentities(ctx context.Context, q *store.Queries, runID uuid.UUID) error {
+	n, err := q.UnprovenPayouts(ctx, runID)
+	if err != nil {
+		return fmt.Errorf("kiểm danh tính CTV của kỳ: %w", err)
+	}
+	if n > 0 {
+		return ErrIdentityUnverified
 	}
 	return nil
 }

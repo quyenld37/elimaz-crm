@@ -894,6 +894,22 @@ func (q *Queries) TrialClosed(ctx context.Context) (bool, error) {
 	return exists, err
 }
 
+const unprovenPayouts = `-- name: UnprovenPayouts :one
+SELECT count(*)::int
+FROM affiliate.payouts AS p
+JOIN affiliate.affiliates AS a ON a.tenant_id = p.tenant_id AND a.id = p.affiliate_id
+WHERE p.run_id = $1 AND NOT p.trial AND p.status IN ('draft', 'approved') AND a.identity_verified_at IS NULL
+`
+
+// Khoản chi thật còn chờ chuyển (nháp, đã duyệt) của CTV chưa xác thực danh tính (đổi họ tên hay SĐT sau khi lập kỳ xóa
+// dấu xác thực): duyệt kỳ, xuất bảng chuyển khoản phải dừng.
+func (q *Queries) UnprovenPayouts(ctx context.Context, runID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, unprovenPayouts, runID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const unverifiedPayouts = `-- name: UnverifiedPayouts :one
 SELECT count(*)::int
 FROM affiliate.payouts AS p

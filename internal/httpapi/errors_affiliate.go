@@ -28,6 +28,7 @@ const (
 	codeDefaultRuleNeeded   = "default_rule_needed"
 	codeProfileUnverified   = "profile_unverified"
 	codeAffiliateSuspended  = "affiliate_suspended"
+	codeIdentityUnverified  = "identity_unverified"
 	codePeriodNotEnded      = "period_not_ended"
 	codeRunExists           = "run_exists"
 	codeAttributionLocked   = "attribution_locked"
@@ -77,6 +78,7 @@ func affiliateError(err error) (status int, code string, ok bool) {
 		{affiliate.ErrDefaultRuleNeeded, http.StatusConflict, codeDefaultRuleNeeded},
 		{affiliate.ErrProfileUnverified, http.StatusConflict, codeProfileUnverified},
 		{affiliate.ErrAffiliateSuspended, http.StatusConflict, codeAffiliateSuspended},
+		{affiliate.ErrIdentityUnverified, http.StatusConflict, codeIdentityUnverified},
 		{affiliate.ErrDuplicateIdentity, http.StatusConflict, codeDuplicateIdentity},
 		{affiliate.ErrCommissionPaid, http.StatusConflict, codeCommissionPaid},
 		{affiliate.ErrApprovalRequired, http.StatusConflict, codeApprovalRequired},
