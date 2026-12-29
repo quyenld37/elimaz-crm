@@ -278,6 +278,7 @@ FROM (
            (SELECT coalesce(sum(coalesce(c.amount, 0) - c.reversed_amount), 0) FROM affiliate.commissions AS c
             WHERE c.tenant_id = t.tenant_id AND c.attribution_id = t.id AND c.status <> 'cancelled')::bigint
     FROM affiliate.affiliate_attributions AS t
+    JOIN ord.orders_v AS v ON v.id = t.order_id AND v.deleted_at IS NULL
     WHERE t.review_status <> 'rejected' AND t.attributed_at >= $1::timestamptz AND t.attributed_at < $2::timestamptz
       AND ($3::uuid IS NULL OR t.affiliate_id = $3::uuid)
 ) AS d
@@ -299,7 +300,7 @@ type ReportByDayRow struct {
 }
 
 // Theo ngày giờ Việt Nam.
-// Hoa hồng của ngày = hoa hồng còn hiệu lực của đơn ghi nhận ngày đó.
+// Hoa hồng của ngày = hoa hồng còn hiệu lực của đơn ghi nhận ngày đó. Không đếm đơn đã xóa, như ReportByAffiliate.
 func (q *Queries) ReportByDay(ctx context.Context, arg ReportByDayParams) ([]ReportByDayRow, error) {
 	rows, err := q.db.Query(ctx, reportByDay, arg.FromAt, arg.ToAt, arg.AffiliateID)
 	if err != nil {

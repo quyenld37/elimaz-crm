@@ -111,7 +111,7 @@ LIMIT 500;
 
 -- name: ReportByDay :many
 -- Theo ngày giờ Việt Nam.
--- Hoa hồng của ngày = hoa hồng còn hiệu lực của đơn ghi nhận ngày đó.
+-- Hoa hồng của ngày = hoa hồng còn hiệu lực của đơn ghi nhận ngày đó. Không đếm đơn đã xóa, như ReportByAffiliate.
 SELECT d.day::text AS day, sum(d.clicks)::int AS clicks, sum(d.orders)::int AS orders, sum(d.commission)::bigint AS commission
 FROM (
     SELECT to_char(c.clicked_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS day, 1 AS clicks, 0 AS orders, 0::bigint AS commission
@@ -123,6 +123,7 @@ FROM (
            (SELECT coalesce(sum(coalesce(c.amount, 0) - c.reversed_amount), 0) FROM affiliate.commissions AS c
             WHERE c.tenant_id = t.tenant_id AND c.attribution_id = t.id AND c.status <> 'cancelled')::bigint
     FROM affiliate.affiliate_attributions AS t
+    JOIN ord.orders_v AS v ON v.id = t.order_id AND v.deleted_at IS NULL
     WHERE t.review_status <> 'rejected' AND t.attributed_at >= @from_at::timestamptz AND t.attributed_at < @to_at::timestamptz
       AND (sqlc.narg(affiliate_id)::uuid IS NULL OR t.affiliate_id = sqlc.narg(affiliate_id)::uuid)
 ) AS d

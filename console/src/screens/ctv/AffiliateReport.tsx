@@ -356,7 +356,8 @@ function Notes() {
   return (
     <ul className="flex list-disc flex-col gap-1 pl-4 text-xs text-foreground-mid">
       <li>Tính theo ngày đơn được ghi cho CTV. Đơn bị loại (tự mua, không tính) không có trong bảng.</li>
-      <li>Hủy gồm đơn đã hủy và đơn khách trả hết hàng.</li>
+      <li>Hủy gồm đơn đã hủy và đơn hãng hoàn về. Khách nhận rồi mới trả hàng thì không đếm ở cột này.</li>
+      <li>Doanh thu đã giao chưa trừ hàng khách trả một phần.</li>
       <li>Tỷ lệ ra đơn = Đơn / Lượt bấm. Đơn gõ mã, đặt hộ không có lượt bấm nên tỷ lệ có thể trên 100%.</li>
       <li>
         Dự kiến, Chờ duyệt, Được duyệt, Đã trả là hoa hồng của các đơn trong khoảng này, không phải tiền đã chuyển trong

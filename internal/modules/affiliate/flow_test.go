@@ -943,3 +943,31 @@ func checkCommissionExport(t *testing.T, tx pgx.Tx, orderCode string, now time.T
 		t.Fatalf("lọc rỗng: chỉ dòng tiêu đề, có %d %v", len(xs), err)
 	}
 }
+
+// Biểu đồ theo ngày và bảng theo CTV đếm cùng một số đơn: đơn đã xóa không có ở cả hai, lượt bấm vẫn còn.
+func TestReport_DeletedOrderCountedNowhere(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	terms := e.open()
+	e.ctv(terms, "wa_1", "Nguyễn Văn Nam", "0912 345 678")
+	click := e.click("NAM001", t0.Add(time.Hour))
+	ref := map[string]string{"linkCode": "NAM001", "clickId": click.String()}
+	e.webOrder(ref, "0901111222", t0.Add(2*time.Hour))
+	gone := e.webOrder(ref, "0903333444", t0.Add(3*time.Hour))
+	want := func(label string, orders int32) {
+		t.Helper()
+		e.app(func(tx pgx.Tx) error {
+			rows, days, err := affiliate.Report(t.Context(), tx, t0, t0.AddDate(0, 0, 3), nil)
+			if err != nil {
+				return err //nolint:wrapcheck // test
+			}
+			if len(rows) != 1 || len(days) != 1 || rows[0].Orders != orders || days[0].Orders != orders || days[0].Clicks != 1 {
+				t.Fatalf("%s, muốn %d đơn: %+v %+v", label, orders, rows, days)
+			}
+			return nil
+		})
+	}
+	want("trước khi xóa", 2)
+	e.deleteOrder(gone.ID)
+	want("sau khi xóa", 1)
+}
