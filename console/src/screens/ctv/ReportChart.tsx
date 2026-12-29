@@ -32,16 +32,16 @@ export function ReportChart({
             label: dayText(d.day),
             fill: d.day === today ? "var(--color-primary)" : "var(--color-orders)",
           }))}
-          margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+          margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
         >
           <CartesianGrid vertical={false} />
           <XAxis
             dataKey="label"
-            // Trên trục chỉ ghi ngày/tháng.
-            tickFormatter={(v: string) => v.slice(0, 5)}
+            minTickGap={16}
             tickLine={false}
             axisLine={false}
-            minTickGap={16}
+            // Trên trục chỉ ghi ngày/tháng.
+            tickFormatter={(v: string) => v.slice(0, 5)}
           />
           <YAxis width={32} tickLine={false} axisLine={false} allowDecimals={false} />
           <ChartTooltip

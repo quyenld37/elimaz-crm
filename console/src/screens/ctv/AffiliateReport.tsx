@@ -270,28 +270,21 @@ function Delivered({ value }: { value: number }) {
 
 /** Các số của một CTV (hay dòng tổng) trên thẻ điện thoại: số đếm ở trên, tiền hoa hồng ở dưới. */
 function Numbers({ r }: { r: Totals }) {
+  const cells = (ids: readonly Exclude<SortField, "name">[], className?: string) =>
+    ids.map((id) => (
+      <div key={id} className={className}>
+        <dt className="text-xs text-foreground-mid">{TEXT[id]}</dt>
+        <dd>
+          <Value id={id} r={r} />
+        </dd>
+      </div>
+    ));
   return (
     <>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1">
-        {PHONE_FIELDS.map((id) => (
-          <div key={id} className="flex items-baseline justify-between gap-2">
-            <dt className="text-xs text-foreground-mid">{TEXT[id]}</dt>
-            <dd>
-              <Value id={id} r={r} />
-            </dd>
-          </div>
-        ))}
+        {cells(PHONE_FIELDS, "flex items-baseline justify-between gap-2")}
       </dl>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 border-t pt-2">
-        {PHONE_MONEY.map((id) => (
-          <div key={id}>
-            <dt className="text-xs text-foreground-mid">{TEXT[id]}</dt>
-            <dd>
-              <Value id={id} r={r} />
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 border-t pt-2">{cells(PHONE_MONEY)}</dl>
     </>
   );
 }

@@ -1682,6 +1682,9 @@ export { PickField } from "./PickField"; // Ô chọn có nhãn; ô nhập tiề
 export { INPUT, MoneyInput } from "./MoneyInput";
 export { DateField, dayText, toKey } from "./DateField"; // Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn).
 export { DateTimeField, TimeSelects } from "./DateTimeField";
+export { PeriodPicker } from "./PeriodPicker"; // Ô chọn khoảng ngày của báo cáo và luật chọn kỳ (tối đa 366 ngày, giờ Việt Nam).
+export { addDays, parsePeriod, periodError, presetPeriod, vnToday, writePeriod } from "./period";
+export type { Period } from "./period";
 export { TextField } from "./TextField"; // Ô chữ có nhãn, câu chỉ dẫn (help) và lỗi dưới ô.
 export { PERM, allowed, isOwner, usePerms, visibleItems } from "./perms"; // Quyền của người xem: can("order.create").
 export type { Need } from "./perms";
