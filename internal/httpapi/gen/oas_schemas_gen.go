@@ -82298,8 +82298,9 @@ type WebCampaign struct {
 	Path string `json:"path"`
 	// Liên kết đầy đủ = gốc website (cấu hình WEBSITE_ORIGIN) + path (Task 487).
 	URL string `json:"url"`
-	// Chỉ getWebCampaign (Task 487): tên, mã của đích theo thứ tự targetIds, danh mục kèm
-	// modelCount; đích không còn (mẫu đã xóa, danh mục đã bỏ) không có ở đây.
+	// GetWebCampaign (Task 487), và listWebCampaigns khi scope là categories: tên, mã của đích
+	// theo thứ tự targetIds, danh mục kèm modelCount, gồm cả danh mục đã cất; đích
+	// không còn (mẫu đã xóa, danh mục đã bỏ) không có ở đây.
 	Targets []CampaignTarget `json:"targets"`
 	// Chỉ getWebCampaign (Task 487): số thứ tự (từ 1) của banner trang chủ đang trỏ
 	// chiến dịch (banner chiến dịch hay banner ảnh liên kết tới chiến dịch); xóa

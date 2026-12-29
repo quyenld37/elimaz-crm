@@ -41,13 +41,26 @@ func (h *handler) ListWebCampaigns(ctx context.Context, params gen.ListWebCampai
 	var cs []promotion.WebCampaign
 	var next *uuid.UUID
 	var revenue map[uuid.UUID]int64
+	categories := map[uuid.UUID]promotion.CampaignTarget{}
 	if err := h.campaignRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
 		if cs, next, err = promotion.ListWebCampaigns(ctx, tx, seller, f); err != nil {
 			return err //nolint:wrapcheck // promotion đã bọc
 		}
 		ids := make([]uuid.UUID, 0, len(cs))
+		var categoryIDs []uuid.UUID
 		for _, c := range cs {
 			ids = append(ids, c.ID)
+			if c.Scope == promotion.ScopeCategories {
+				categoryIDs = append(categoryIDs, c.TargetIDs...)
+			}
+		}
+		// Tên danh mục cho cột "Áp cho", gồm cả danh mục đã cất (ô chọn đích thì không còn).
+		targets, err := promotion.CampaignTargetsByIDs(ctx, tx, seller, promotion.ScopeCategories, categoryIDs)
+		if err != nil {
+			return err //nolint:wrapcheck // promotion đã bọc
+		}
+		for _, t := range targets {
+			categories[t.ID] = t
 		}
 		revenue, err = queries.CampaignDeliveredGoods(ctx, tx, seller, ids)
 		return err //nolint:wrapcheck // queries đã bọc
@@ -58,6 +71,13 @@ func (h *handler) ListWebCampaigns(ctx context.Context, params gen.ListWebCampai
 	for _, c := range cs {
 		out := h.campaignOut(c, f.Now)
 		out.Revenue = gen.NewOptMoney(gen.Money(revenue[c.ID]))
+		if c.Scope == promotion.ScopeCategories {
+			for _, id := range c.TargetIDs {
+				if t, ok := categories[id]; ok {
+					out.Targets = append(out.Targets, campaignTargetOut(t))
+				}
+			}
+		}
 		page.Items = append(page.Items, *out)
 	}
 	if next != nil {

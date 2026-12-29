@@ -42,7 +42,8 @@ func numbers(v any) []float64 {
 
 // Chiến dịch theo danh mục: getWebCampaign có url = WEBSITE_ORIGIN + path (cấu hình rỗng → tên miền mặc định), targets
 // (tên, slug, số mẫu; danh mục đã bỏ không có), bannerPositions (banner chiến dịch số 2, banner ảnh liên kết chiến dịch
-// số 4; banner khác, chiến dịch khác không tính); danh sách có url, không có targets; xem trước có sku; trần 50 (mặc
+// số 4; banner khác, chiến dịch khác không tính); danh sách có url, có targets chỉ ở chiến
+// dịch theo danh mục, kể cả danh mục đã cất; xem trước có sku; trần 50 (mặc
 // định), cài 70 → 70; bán hàng (promotion.read) đọc được.
 func TestWebCampaignAPI_MockupData(t *testing.T) {
 	t.Parallel()
@@ -96,13 +97,27 @@ func TestWebCampaignAPI_MockupData(t *testing.T) {
 	}
 
 	e.withOrigin("https://staging.elimaz.test")
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE catalog.categories SET status = 'archived' WHERE id = $1`, cat)
+		return err //nolint:wrapcheck // test
+	})
 	page := e.ok("danh sách", e.do(http.MethodGet, "/api/v1/web-campaigns", couponSale, "", ""), http.StatusOK)
 	items, _ := page["items"].([]any)
 	for _, it := range items {
 		m, _ := it.(map[string]any)
 		p, _ := m["path"].(string)
-		if m["url"] != "https://staging.elimaz.test"+p || m["targets"] != nil || m["bannerPositions"] != nil {
+		if m["url"] != "https://staging.elimaz.test"+p || m["bannerPositions"] != nil {
 			t.Fatalf("mục danh sách: %v", m)
+		}
+		tg, _ := m["targets"].([]any)
+		if m["id"] != id {
+			if len(tg) != 0 {
+				t.Fatalf("chiến dịch cả shop có đích: %v", m)
+			}
+			continue
+		}
+		if len(tg) != 1 || tg[0].(map[string]any)["name"] != "Đầm công sở" { //nolint:forcetypeassert // test
+			t.Fatalf("danh sách thiếu tên danh mục đã cất: %v", m)
 		}
 	}
 	p := e.ok("xem trước", e.post("/api/v1/web-campaigns/"+id+"/preview", "m3", `{"revision":1}`), http.StatusOK)
