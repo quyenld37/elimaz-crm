@@ -50,8 +50,10 @@ func TestStaffCampaign_NoDiscountPermission(t *testing.T) {
 	}
 
 	rec := e.createAs(splitLimited, "k1", m2Body("confirmed", fullAddr, 0, campLine(v, 1, camp, 50000)))
-	expect(t, "lệch giá", rec, http.StatusConflict, "campaign_changed")
-	body := decodeJSON(t, rec)
+	body := decodeJSON(t, rec) // không dùng expect: lỗi này kèm campaignPrices, ngoài error và request_id
+	if rec.Code != http.StatusConflict || body["error"] != "campaign_changed" {
+		t.Fatalf("lệch giá: %d %v", rec.Code, body)
+	}
 	if got, _ := firstObj(t, body["campaignPrices"])["campaign"].(map[string]any); got["unitDiscount"] != float64(40000) {
 		t.Fatalf("thân lỗi: %v", body)
 	}
