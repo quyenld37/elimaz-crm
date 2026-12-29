@@ -43,3 +43,21 @@ it("Enter khi kết quả còn của chữ trước: không chọn; có kết qu
   fireEvent.keyDown(box, { key: "Enter" });
   expect(onPick).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ variantId: "Áo dài" }));
 });
+
+it("keep: món không thỏa điều kiện thì không hiện", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((req: Request) => {
+      if (new URL(req.url).pathname === "/api/v1/me") return Promise.resolve(meReply([]));
+      return Promise.resolve(reply([{ ...hit("Áo ngừng bán"), sellable: false }, hit("Áo đang bán")]));
+    }),
+  );
+  renderScreens([], "/x", [
+    { path: "/x", element: <VariantSearch placeholder="Tìm" onPick={vi.fn()} keep={(v) => v.sellable} /> },
+  ]);
+  const box = await screen.findByPlaceholderText("Tìm");
+  fireEvent.focus(box);
+  fireEvent.change(box, { target: { value: "ao" } });
+  await screen.findByText("Áo đang bán", {}, { timeout: 3000 });
+  expect(screen.queryByText("Áo ngừng bán")).toBeNull();
+});

@@ -13,6 +13,9 @@ import { CustomerPick, type Who } from "./CustomerPick";
 import { createCareWait } from "./careApi";
 import { useCareReload } from "./useCare";
 
+// Món ngừng bán thì không về nữa; món hết hàng vẫn chờ được.
+const canWaitFor = (v: VariantSearchHit) => v.sellable || v.saleStatus === "out_of_stock";
+
 export function WaitForm({ customer, onClose }: { customer?: Who; onClose: () => void }) {
   const reload = useCareReload();
   const [who, setWho] = useState<Who | null>(customer ?? null);
@@ -57,6 +60,7 @@ export function WaitForm({ customer, onClose }: { customer?: Who; onClose: () =>
             <VariantSearch
               id="cs-cho-mon"
               placeholder="Tìm tên hoặc mã sản phẩm"
+              keep={canWaitFor}
               onPick={(v) => {
                 save.reset();
                 setItem(v);
