@@ -40,6 +40,35 @@ func numbers(v any) []float64 {
 	return out
 }
 
+// checkCampaignItems kiểm mục danh sách: url theo gốc staging, không có bannerPositions, chỉ chiến dịch categoryID có
+// đích (danh mục "Đầm công sở").
+func checkCampaignItems(t *testing.T, page map[string]any, categoryID string) {
+	t.Helper()
+	items, _ := page["items"].([]any)
+	if len(items) != 2 {
+		t.Fatalf("danh sách: %v", page)
+	}
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		p, _ := m["path"].(string)
+		if m["url"] != "https://staging.elimaz.test"+p || m["bannerPositions"] != nil {
+			t.Fatalf("mục danh sách: %v", m)
+		}
+		var names []string
+		targets, _ := m["targets"].([]any)
+		for _, tg := range targets {
+			names = append(names, tg.(map[string]any)["name"].(string)) //nolint:forcetypeassert // test
+		}
+		var want []string
+		if m["id"] == categoryID {
+			want = []string{"Đầm công sở"}
+		}
+		if !slices.Equal(names, want) {
+			t.Fatalf("đích ở danh sách %v, cần %v: %v", names, want, m)
+		}
+	}
+}
+
 // Chiến dịch theo danh mục: getWebCampaign có url = WEBSITE_ORIGIN + path (cấu hình rỗng → tên miền mặc định), targets
 // (tên, slug, số mẫu; danh mục đã bỏ không có), bannerPositions (banner chiến dịch số 2, banner ảnh liên kết chiến dịch
 // số 4; banner khác, chiến dịch khác không tính); danh sách có url, có targets chỉ ở chiến
@@ -102,24 +131,7 @@ func TestWebCampaignAPI_MockupData(t *testing.T) {
 		return err //nolint:wrapcheck // test
 	})
 	page := e.ok("danh sách", e.do(http.MethodGet, "/api/v1/web-campaigns", couponSale, "", ""), http.StatusOK)
-	items, _ := page["items"].([]any)
-	for _, it := range items {
-		m, _ := it.(map[string]any)
-		p, _ := m["path"].(string)
-		if m["url"] != "https://staging.elimaz.test"+p || m["bannerPositions"] != nil {
-			t.Fatalf("mục danh sách: %v", m)
-		}
-		tg, _ := m["targets"].([]any)
-		if m["id"] != id {
-			if len(tg) != 0 {
-				t.Fatalf("chiến dịch cả shop có đích: %v", m)
-			}
-			continue
-		}
-		if len(tg) != 1 || tg[0].(map[string]any)["name"] != "Đầm công sở" { //nolint:forcetypeassert // test
-			t.Fatalf("danh sách thiếu tên danh mục đã cất: %v", m)
-		}
-	}
+	checkCampaignItems(t, page, id)
 	p := e.ok("xem trước", e.post("/api/v1/web-campaigns/"+id+"/preview", "m3", `{"revision":1}`), http.StatusOK)
 	samples, _ := p["samples"].([]any)
 	if s, _ := samples[0].(map[string]any); s["sku"] != "SKU-1" {
