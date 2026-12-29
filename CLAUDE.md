@@ -63,8 +63,11 @@ Chủ shop duyệt, không đọc code.
 - Xem, nghiệm thu trang thật `crm.elimaz.com.vn`: mặc định dùng Chrome của chủ shop (Claude in Chrome), chủ shop đã
   đăng nhập sẵn (chủ shop 28/12/2026). Không dùng trình duyệt trong app, không tự nhập mật khẩu; Chrome chưa kết nối
   hay hết đăng nhập thì báo chủ shop.
-- CRM và web.elimaz.com.vn đang là hệ thống thử (chủ shop 28/12/2026): tự bật, thêm, sửa, xóa cài đặt và dữ liệu,
-  không hỏi từng bước. Khi chạy thật thì bỏ dòng này, việc đổi tồn, đơn, tiền lại hỏi trước.
+- CRM mới và web mới (web.elimaz.com.vn) đang là hệ thống thử, chưa chạy thật (chủ shop 29/12/2026):
+  - Tự bật, thêm, sửa, xóa cài đặt và dữ liệu, không hỏi từng bước.
+  - Chỉ làm với CRM mới và web mới, không tính tới web cũ elimaz.com.vn.
+  - Báo cáo không kèm việc "trước khi chạy thật", trừ khi chủ shop hỏi.
+  - Chủ shop báo chạy thật thì bỏ mục này; đổi tồn, đơn, tiền lại hỏi trước.
 - Gọn nhất đạt yêu cầu (ponytail). Chọn công nghệ so bằng kiến trúc, vận hành, số đo, không vì "quen". Thư viện
   ngoài danh sách ADR-44 (`docs/adr/`): ghi một dòng vào `docs/phu-thuoc.md`.
 
