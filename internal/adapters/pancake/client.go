@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/platform/logging"
 	"elimaz.com.vn/crm/internal/platform/outcall"
 )
@@ -99,6 +100,8 @@ type APIError struct {
 	RetryAfter time.Duration
 	build      bool
 	err        error
+	// late: lời gọi gửi tệp còn chạy ở nền, kết quả tới sau (channel.SendOutcome.Late).
+	late <-chan channel.SendOutcome
 }
 
 func (e *APIError) Error() string {
@@ -144,8 +147,8 @@ type sendReply struct {
 }
 
 // send gửi một tin tới path, trả mã tin. Tin có tệp: chờ tới mediaSendTimeout (hay ctx hết hạn) rồi trả lỗi MaybeSent, lời
-// gọi vẫn chạy nốt ở nền tới mediaSendLimit và ghi kết quả vào log. shortcut: tiến trình tắt giữa chừng thì lời gọi nền
-// mất; tin không tự đổi sang đã gửi, làm khi thử thật cho thấy chờ lâu thì video tới (ADR-54).
+// gọi vẫn chạy nốt ở nền tới mediaSendLimit, kết quả ghi log và gửi vào late của lỗi. shortcut: tiến trình tắt giữa chừng
+// thì lời gọi nền mất, tin thành "không rõ đã gửi" (ADR-54).
 func (c *Client) send(ctx context.Context, path string, token logging.Secret, body sendRequest) (string, error) {
 	if len(body.ContentIDs) == 0 {
 		var out sendReply
@@ -156,7 +159,7 @@ func (c *Client) send(ctx context.Context, path string, token logging.Secret, bo
 		id  string
 		err error
 	}
-	done := make(chan result, 1)
+	done, later := make(chan result, 1), make(chan channel.SendOutcome, 1)
 	start := c.o.Now()
 	bg := context.WithoutCancel(ctx)
 	wait, cancel := context.WithTimeout(ctx, mediaSendTimeout)
@@ -165,6 +168,8 @@ func (c *Client) send(ctx context.Context, path string, token logging.Secret, bo
 		id, err := c.sendMedia(bg, path, token, body)
 		late := wait.Err() != nil // xét trước khi trả: Send nhận kết quả xong thì wait cũng bị hủy
 		done <- result{id, err}
+		o, _ := sendResult(id, err)
+		later <- o
 		if !late {
 			return
 		}
@@ -178,7 +183,7 @@ func (c *Client) send(ctx context.Context, path string, token logging.Secret, bo
 	case r := <-done:
 		return r.id, r.err
 	case <-wait.Done():
-		return "", &APIError{Sent: MaybeSent, Message: "Pancake chưa trả lời, lời gọi còn chạy", err: wait.Err()}
+		return "", &APIError{Sent: MaybeSent, Message: "Pancake chưa trả lời, lời gọi còn chạy", err: wait.Err(), late: later}
 	}
 }
 

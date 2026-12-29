@@ -100,3 +100,12 @@ Tin video Pancake trả về để ảnh bìa ở `url`, tệp xem được ở 
 - Lưu kho rồi xóa: trái yêu cầu không lưu.
 - Gói tệp base64 trong JSON: khỏi cần ngoại lệ ở mục 9, nhưng tệp nặng thêm khoảng 33% và phải làm lại giới hạn cỡ.
 - `multipart/form-data`: trình duyệt gửi chéo trang không cần hỏi trước, chỉ còn `Origin` chặn.
+
+Bước 2, chủ shop duyệt 29/12/2026: mở lại nút Ảnh/Video và cho tin tự đổi trạng thái khi Pancake trả lời muộn.
+
+- Adapter trả "không rõ" sau 28 giây kèm `SendOutcome.Late`; lời gọi nền xong thì gửi kết quả vào đó. `awaitLate` ghi vào tin: đã
+  gửi thì đi đúng đường `OnDone` (gộp bản sao đã đọc về, một dòng tin), bị từ chối hay chưa tới thì tin thành lỗi kèm lý do
+  (`TestLate_Sent`, `TestLate_Failed`). Không gọi kênh thêm lần nào.
+- Tin có tệp ở trạng thái đang kiểm tra 135 giây thay vì 60 (`lateGrace`), nên nút Gửi lại chỉ hiện khi lời gọi nền đã hết hạn
+  (`TestLate_NoResendWhileWaiting`).
+- Giới hạn: CRM khởi động lại trong lúc chờ thì mất kết quả, tin thành "không rõ đã gửi", nhân viên tự quyết.

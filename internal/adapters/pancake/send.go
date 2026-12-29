@@ -73,14 +73,22 @@ func (c *Channel) Send(ctx context.Context, acc channel.ChannelAccount, cred cha
 			body.Message = cmd.Text
 		}
 	}
-	id, err := c.client.send(ctx, messagesPath(page, convID), cred.AccessToken, body)
-	if err != nil {
-		return outcome(err)
+	out, err := sendResult(c.client.send(ctx, messagesPath(page, convID), cred.AccessToken, body))
+	if out.Status == channel.OutcomeSent {
+		out.RecipientID = cmd.RecipientID
 	}
-	if id == "" {
+	return out, err
+}
+
+// sendResult đổi câu trả lời của lời gọi gửi tin (mã tin, lỗi) sang kết quả gửi.
+func sendResult(id string, err error) (channel.SendOutcome, error) {
+	switch {
+	case err != nil:
+		return outcome(err)
+	case id == "":
 		return channel.SendOutcome{Status: channel.OutcomeUnknown, Detail: "Pancake không trả mã tin"}, nil
 	}
-	return channel.SendOutcome{Status: channel.OutcomeSent, ExternalID: id, RecipientID: cmd.RecipientID}, nil
+	return channel.SendOutcome{Status: channel.OutcomeSent, ExternalID: id}, nil
 }
 
 // validate trả câu tiếng Việt khi lệnh không gửi được qua Pancake, rỗng khi hợp lệ.
@@ -213,6 +221,9 @@ func outcome(err error) (channel.SendOutcome, error) {
 		wait = max(ae.RetryAfter, minRateLimitWait)
 	}
 	o := channel.OutcomeOf(class, "", detail(class, ae), wait)
+	if ae != nil {
+		o.Late = ae.late
+	}
 	if class == channel.ErrorPermanent && ae != nil && ae.Code == codeMediaRejected {
 		o.Reason = channel.DenyMediaRejected
 	}

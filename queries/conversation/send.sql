@@ -122,6 +122,16 @@ SET send_status         = @send_status,
 WHERE id = @id
   AND send_status = 'queued';
 
+-- name: FailLateMessage :execrows
+-- Kênh trả lời muộn là chưa gửi được: tin còn chờ, đang kiểm tra hay không rõ thành failed với mã lý do (tin đã gửi, đã bỏ
+-- giữ nguyên).
+UPDATE conversation.messages
+SET send_status         = 'failed',
+    fail_reason         = @fail_reason,
+    send_checking_since = NULL
+WHERE id = @id
+  AND send_status IN ('queued', 'checking', 'in_doubt');
+
 -- name: MarkConversationBlocked :exec
 -- Kênh báo khách đã chặn Page: lần gửi sau bị SendPolicy từ chối ngay ở API.
 UPDATE conversation.conversations

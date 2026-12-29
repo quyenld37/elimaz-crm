@@ -149,6 +149,9 @@ type SendOutcome struct {
 	Code, Subcode           int // mã và subcode lỗi Graph của kênh (0 khi không có)
 	RetryAfter              time.Duration
 	Detail                  string
+	// Late (chỉ khi unknown, có thể nil): kênh vẫn đang xử lý lời gọi; adapter gửi vào đây đúng một kết quả khi kênh trả
+	// lời hay khi thôi chờ hẳn (khi đó lại là unknown). Bên nhận được phép không đọc.
+	Late <-chan SendOutcome
 }
 
 // LookupQuery hỏi kênh một lần gửi "không rõ" đã tới chưa.

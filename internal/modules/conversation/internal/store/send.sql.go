@@ -83,6 +83,30 @@ func (q *Queries) DeleteUnmatchedEcho(ctx context.Context, arg DeleteUnmatchedEc
 	return items, nil
 }
 
+const failLateMessage = `-- name: FailLateMessage :execrows
+UPDATE conversation.messages
+SET send_status         = 'failed',
+    fail_reason         = $1,
+    send_checking_since = NULL
+WHERE id = $2
+  AND send_status IN ('queued', 'checking', 'in_doubt')
+`
+
+type FailLateMessageParams struct {
+	FailReason pgtype.Text
+	ID         uuid.UUID
+}
+
+// Kênh trả lời muộn là chưa gửi được: tin còn chờ, đang kiểm tra hay không rõ thành failed với mã lý do (tin đã gửi, đã bỏ
+// giữ nguyên).
+func (q *Queries) FailLateMessage(ctx context.Context, arg FailLateMessageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, failLateMessage, arg.FailReason, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getConversationForSend = `-- name: GetConversationForSend :one
 SELECT id, channel_account_id, kind, external_thread_ref, last_customer_message_at, blocked_by_user
 FROM conversation.conversations

@@ -22,6 +22,7 @@ const (
 	behaviorRejectPolicy  = "reject_policy"
 	behaviorFailBefore    = "fail_before_send"
 	behaviorTimeoutAfter  = "timeout_after_send"
+	behaviorLate          = "late"
 	policyRejectCode      = 10
 	privateReplyRemaining = 1
 )
@@ -64,7 +65,8 @@ func (*Chat) SendPolicy(c channel.ConversationState, now time.Time) channel.Send
 	return deny(channel.DenyWindowClosed)
 }
 
-// SetSendBehavior đặt kết quả của các lần Send sau: ok, reject_policy, fail_before_send, timeout_after_send.
+// SetSendBehavior đặt kết quả của các lần Send sau: ok, reject_policy, fail_before_send, timeout_after_send, late (như
+// timeout_after_send, kết quả tới sau bằng FinishLate).
 func (a *Chat) SetSendBehavior(b string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -76,6 +78,13 @@ func (a *Chat) Sent() []SentMessage {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	return append([]SentMessage(nil), a.sent...)
+}
+
+// FinishLate trả kết quả muộn o cho lần Send gần nhất ở hành vi late.
+func (a *Chat) FinishLate(o channel.SendOutcome) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.late <- o
 }
 
 // record ghi một lần kênh nhận cmd; trả mã tin của kênh.
@@ -102,6 +111,10 @@ func (a *Chat) Send(_ context.Context, _ channel.ChannelAccount, cred channel.Cr
 	case behaviorTimeoutAfter:
 		a.record(cmd)
 		return channel.SendOutcome{Status: channel.OutcomeUnknown, Detail: "timeout_after_send"}, nil
+	case behaviorLate:
+		a.record(cmd)
+		a.late = make(chan channel.SendOutcome, 1)
+		return channel.SendOutcome{Status: channel.OutcomeUnknown, Late: a.late}, nil
 	}
 	return channel.SendOutcome{Status: channel.OutcomeSent, ExternalID: a.record(cmd), RecipientID: cmd.RecipientID}, nil
 }

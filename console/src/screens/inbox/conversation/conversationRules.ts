@@ -73,6 +73,8 @@ export type StatusView =
 
 export function statusView(m: ChatMessage): StatusView | null {
   const wait = m.kind === "message" ? "3 phút" : "5 phút";
+  // Máy chủ chờ tin có tệp lâu hơn (lateGrace): Pancake còn đang chuyển tệp sang Facebook.
+  const file = m.kind === "message" && m.attachments.length > 0;
   switch (m.sendStatus) {
     case undefined:
       return null;
@@ -84,14 +86,18 @@ export function statusView(m: ChatMessage): StatusView | null {
       return {
         kind: "line",
         tone: "wait",
-        text: "Đang kiểm tra",
-        note: "mạng chập chờn, đang chờ Facebook xác nhận (tối đa 60 giây)",
+        text: file ? "Đang gửi…" : "Đang kiểm tra",
+        note: file
+          ? "Facebook đang nhận tệp, có thể tới 3 phút, chưa cần gửi lại"
+          : "mạng chập chờn, đang chờ Facebook xác nhận (tối đa 60 giây)",
       };
     case "in_doubt":
       return {
         kind: "fix",
         title: "Không rõ đã gửi chưa.",
-        text: "Mạng rớt đúng lúc gửi; sau 60 giây vẫn chưa thấy Facebook xác nhận. CRM không tự gửi lại.",
+        text: file
+          ? "Chờ gần 3 phút vẫn chưa thấy Facebook xác nhận. CRM không tự gửi lại."
+          : "Mạng rớt đúng lúc gửi; sau 60 giây vẫn chưa thấy Facebook xác nhận. CRM không tự gửi lại.",
         warn: "Gửi lại thì khách có thể nhận hai lần. Xem trên điện thoại Page trước nếu được.",
         resend: true,
         discard: true,

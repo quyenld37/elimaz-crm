@@ -203,6 +203,37 @@ func TestSend_MediaFinishesInBackground(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Error("không thấy kết quả chạy nền")
 	}
+	if late := lateOf(t, out); late.Status != channel.OutcomeSent || late.ExternalID == "" {
+		t.Errorf("kết quả muộn = %+v; muốn sent kèm mã tin", late)
+	}
+}
+
+// Pancake trả lời muộn là không nhận tệp: kết quả muộn mang đúng lý do, để tin đổi sang lỗi thay vì "không rõ".
+func TestSend_MediaRejectedLate(t *testing.T) {
+	f, a := newFake(t)
+	f.set("slow_reject")
+	acc, cred := target()
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	out, _ := a.Send(ctx, acc, cred, channel.OutboundCommand{Purpose: channel.PurposeMessage, RecipientID: psid, ContentID: "content-1"})
+	if late := lateOf(t, out); late.Status != channel.OutcomeRejected || late.Reason != channel.DenyMediaRejected {
+		t.Errorf("kết quả muộn = %+v; muốn rejected media_rejected", late)
+	}
+}
+
+// lateOf chờ kết quả muộn của lần gửi out (phải là unknown).
+func lateOf(t *testing.T, out channel.SendOutcome) channel.SendOutcome {
+	t.Helper()
+	if out.Status != channel.OutcomeUnknown || out.Late == nil {
+		t.Fatalf("kết quả = %+v; muốn unknown còn chờ", out)
+	}
+	select {
+	case late := <-out.Late:
+		return late
+	case <-time.After(5 * time.Second):
+		t.Fatal("không có kết quả muộn")
+	}
+	return channel.SendOutcome{}
 }
 
 // logLines nhận từng dòng log.

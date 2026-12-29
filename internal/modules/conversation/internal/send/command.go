@@ -126,6 +126,9 @@ func (c sendCommand) run(ctx context.Context, j queue.Job, prep prepareFunc) (co
 	if pr.cmd.Purpose != channel.PurposePrivateReply {
 		out.RecipientID = "" // PSID chỉ cần cho nhắn riêng (gắn danh tính, OnDone); không lưu thừa ở jobs.result
 	}
+	if out.Status == channel.OutcomeUnknown && out.Late != nil && pr.cmd.Purpose == channel.PurposeMessage {
+		go c.awaitLate(context.WithoutCancel(ctx), j, p.MessageID, out.Late)
+	}
 	return c.outcome(ctx, tenant, p.MessageID, pr, out, sendErr), nil
 }
 
@@ -154,15 +157,20 @@ func (c sendCommand) outcome(ctx context.Context, tenant, msgID uuid.UUID, pr pr
 		}
 		return c.refuse(ctx, tenant, msgID, code, metaCode(out))
 	case channel.OutcomeNotSent:
-		code := reasonNotSent
-		if out.RetryAfter > 0 {
-			code = reasonRateLimited
-		}
+		code := notSentReason(out)
 		c.note(ctx, tenant, msgID, code, "")
 		return commands.Outcome{Status: commands.StatusNotSent, Reason: code, RetryAfter: out.RetryAfter}
 	case channel.OutcomeUnknown:
 	}
 	return commands.Outcome{Status: commands.StatusUnknown, Reason: reasonInDoubt}
+}
+
+// notSentReason là mã lý do của kết quả not_sent.
+func notSentReason(out channel.SendOutcome) string {
+	if out.RetryAfter > 0 {
+		return reasonRateLimited
+	}
+	return reasonNotSent
 }
 
 // refuse ghi mã lý do code vào tin rồi trả rejected (Runner ghi dead, OnTerminal đổi tin sang failed).
