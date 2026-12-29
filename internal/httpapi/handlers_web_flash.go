@@ -157,7 +157,7 @@ func (h *handler) WebFlashComplete(ctx context.Context, req *gen.WebFlashComplet
 	var cust uuid.UUID
 	var refused error
 	err = WriteTx(ctx, h.d, u.TenantID, func(tx pgx.Tx) (int, any, bool, error) {
-		out, refused = nil, nil // fn có thể chạy lại (ADR-46): gán lại mỗi lần
+		out, refused, cust = nil, nil, uuid.Nil // fn có thể chạy lại (ADR-46): gán lại mỗi lần
 		res, err := w.CompleteFlashDraft(ctx, tx, in, webActor(u), h.now())
 		if errors.Is(err, order.ErrHoldExpired) {
 			refused = err
