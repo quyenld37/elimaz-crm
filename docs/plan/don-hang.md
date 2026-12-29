@@ -32,8 +32,8 @@ Phần A, dữ liệu giả:
 - [ ] 12. Đơn trùng
 - [ ] 13. Đóng gói bằng quét mã
 - [ ] 14. Đơn chờ gửi vận chuyển
-- [ ] 15. Yêu cầu về đơn hàng (từ website): đạt trên trang thật 29/12, chờ chủ shop chốt giao diện
-- [ ] 17. Đặt cọc, Chuyển khoản ở form đơn: đạt trên trang thật 29/12, chờ chủ shop chốt giao diện
+- [x] 15. Yêu cầu về đơn hàng (từ website): đạt trên trang thật, chủ shop chốt giao diện 29/12
+- [x] 17. Đặt cọc, Chuyển khoản ở form đơn: đạt trên trang thật, chủ shop chốt giao diện 29/12
 - [ ] 16. Biên bản bàn giao, Khiếu nại, Xác nhận thanh toán
 
 Phần B:
