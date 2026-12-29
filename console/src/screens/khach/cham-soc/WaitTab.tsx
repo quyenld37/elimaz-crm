@@ -28,12 +28,18 @@ import {
   type Hue,
 } from "../../../shared/khung";
 import { CustomerCell } from "./careParts";
-import { cancelWait, listWaits } from "./nextApi";
-import { WAITS, WAIT_TEXT, soldOutAgain, type Wait, type WaitStatus } from "./nextRules";
+import type { CareWait, CareWaitStatus } from "../../../api";
+import { cancelCareWait, listCareWaits } from "./careApi";
+import { WAITS, WAIT_TEXT, soldOutAgain } from "./groupRules";
 import { useCareList, useCareReload } from "./useCare";
 import { WaitForm } from "./WaitForm";
 
-const HUE: Readonly<Record<WaitStatus, Hue>> = { waiting: "amber", arrived: "sky", told: "violet", bought: "green" };
+const HUE: Readonly<Record<CareWaitStatus, Hue>> = {
+  waiting: "amber",
+  arrived: "sky",
+  told: "violet",
+  bought: "green",
+};
 
 type ColumnId = "customer" | "item" | "asked" | "stock" | "status" | "action";
 const COLUMNS: readonly ColumnSpec<ColumnId>[] = [
@@ -45,13 +51,13 @@ const COLUMNS: readonly ColumnSpec<ColumnId>[] = [
   { id: "action", label: "Thao tác", width: 108, locked: true },
 ];
 
-const Status = ({ w }: { w: Wait }) => (
+const Status = ({ w }: { w: CareWait }) => (
   <span className="flex flex-wrap items-center gap-1.5">
     <StatusBadge hue={HUE[w.status]}>{WAIT_TEXT[w.status]}</StatusBadge>
     {soldOutAgain(w) && <StatusBadge hue="orange">Vừa hết hàng</StatusBadge>}
   </span>
 );
-function Item({ w }: { w: Wait }) {
+function Item({ w }: { w: CareWait }) {
   return (
     <span className="flex min-w-0 flex-col">
       <span className="line-clamp-2">{w.item}</span>
@@ -77,17 +83,17 @@ export function WaitTab() {
     ...(q === "" ? {} : { q }),
     limit: Number(size),
   };
-  const { pages, list } = useCareList("waits", filter, listWaits);
+  const { pages, list } = useCareList("waits", filter, listCareWaits);
   const columns = useColumns("crm.cham-soc.cho-hang.cot", COLUMNS);
-  const cancel = useWriteAction(cancelWait);
+  const cancel = useWriteAction(cancelCareWait);
   const rows = list.data?.items ?? [];
-  const stop = async (w: Wait) => {
+  const stop = async (w: CareWait) => {
     const r = await cancel.run({ id: w.id });
     if (r.ok) toast.success(`${w.customer.name} không chờ món này nữa`);
     else failToast("Chưa bỏ chờ được", r.error);
     void reload();
   };
-  const stopButton = (w: Wait) =>
+  const stopButton = (w: CareWait) =>
     work &&
     w.status !== "bought" && (
       <Button
@@ -101,7 +107,7 @@ export function WaitTab() {
         <X /> Bỏ chờ
       </Button>
     );
-  const cell = (id: ColumnId, w: Wait) => {
+  const cell = (id: ColumnId, w: CareWait) => {
     switch (id) {
       case "customer":
         return <CustomerCell c={w.customer} link={can("customer.detail")} />;

@@ -5,18 +5,9 @@ import { Plus, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  LockedTabs,
-  PageHeader,
-  formatCount,
-  orderSlots,
-  useLinkParams,
-  usePerms,
-  useTabInView,
-} from "../../../shared/khung";
+import { PageHeader, formatCount, orderSlots, useLinkParams, usePerms, useTabInView } from "../../../shared/khung";
 import { GroupsTab } from "./GroupsTab";
 import { HistoryTab } from "./HistoryTab";
-import { NEXT_OPEN } from "./nextApi";
 import { ReasonsPopup } from "./ReasonsPopup";
 import { ReportTab } from "./ReportTab";
 import { RulesTab } from "./RulesTab";
@@ -29,13 +20,9 @@ const TABS = [
   { key: "viec", text: "Việc hôm nay" },
   { key: "kich-ban", text: "Kịch bản" },
   { key: "lich-su", text: "Lịch sử" },
-  ...(NEXT_OPEN
-    ? ([
-        { key: "nhom", text: "Nhóm khách" },
-        { key: "cho-hang", text: "Chờ hàng" },
-        { key: "bao-cao", text: "Báo cáo" },
-      ] as const)
-    : []),
+  { key: "nhom", text: "Nhóm khách" },
+  { key: "cho-hang", text: "Chờ hàng" },
+  { key: "bao-cao", text: "Báo cáo" },
 ] as const;
 const TAB =
   "flex-none gap-1.5 px-3 after:bg-primary group-data-horizontal/tabs:after:bottom-[-2px] data-active:text-primary-strong";
@@ -106,7 +93,6 @@ export function CareScreen() {
                   )}
                 </TabsTrigger>
               ))}
-              {!NEXT_OPEN && <LockedTabs items={["Nhóm khách", "Chờ hàng", "Báo cáo"]} className={TAB} />}
             </TabsList>
           </div>
         </Tabs>

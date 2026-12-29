@@ -13,7 +13,7 @@ import (
 	"elimaz.com.vn/crm/internal/platform/settings"
 )
 
-// Chăm sóc khách, đợt 1 (docs/plan/cham-soc-khach.md). Hiện thực ở internal/care. Tên, SĐT, ghi chú trong các kiểu dưới
+// Chăm sóc khách, đợt 1, 2 (docs/plan/cham-soc-khach.md). Hiện thực ở internal/care. Tên, SĐT, ghi chú trong các kiểu dưới
 // đây là dữ liệu cá nhân.
 
 type (
@@ -47,10 +47,32 @@ type (
 	CareCustomer = care.Customer
 	// CareRules là các kịch bản và số lần liên hệ mỗi tuần.
 	CareRules = care.Rules
+	// CareRule là một kịch bản.
+	CareRule = care.Rule
 	// CareRuleInput là nội dung sửa một kịch bản.
 	CareRuleInput = care.RuleInput
 	// CareReason là một phản hồi của khách.
 	CareReason = care.Reason
+	// CareWait là một khách đang chờ một món.
+	CareWait = care.Wait
+	// CareWaitFilter là bộ lọc danh sách chờ hàng.
+	CareWaitFilter = care.WaitFilter
+	// CareWaitInput là nội dung ghi khách chờ một món.
+	CareWaitInput = care.WaitInput
+	// CareStock đọc số còn bán được của các biến thể.
+	CareStock = care.Stock
+	// CareCatalog tra mẫu, size của các biến thể.
+	CareCatalog = care.Catalog
+	// CareGoods là mẫu, size của một biến thể.
+	CareGoods = care.Goods
+	// CareGift là một mã vừa tặng, cần báo khách.
+	CareGift = care.Gift
+	// CareReport là báo cáo chăm sóc của một kỳ.
+	CareReport = care.Report
+	// CareReportRow là một dòng của danh sách dưới báo cáo.
+	CareReportRow = care.ReportRow
+	// CareCount là số khách của một size hay một lý do.
+	CareCount = care.Count
 	// CareChanges là số việc đổi trong một lượt chạy nền.
 	CareChanges = care.Changes
 )
@@ -68,6 +90,7 @@ var (
 	ErrCareNoAds        = care.ErrNoAds
 	ErrCareResultLocked = care.ErrResultLocked
 	ErrCareReasonExists = care.ErrReasonExists
+	ErrCareWaitExists   = care.ErrWaitExists
 	// ErrCareSettingsConflict: hai người lưu kịch bản hay phản hồi cùng lúc.
 	ErrCareSettingsConflict = settings.ErrVersionConflict
 )
@@ -149,7 +172,36 @@ func OrderCareReasons(ctx context.Context, tx pgx.Tx, bus realtime.Bus, u identi
 	return care.OrderReasons(ctx, tx, bus, u, ids, requestID, now) //nolint:wrapcheck // sentinel của phần
 }
 
-// RunCare chạy một lượt kịch bản của tenant (lịch conversation.care).
-func RunCare(ctx context.Context, tx pgx.Tx, bus realtime.Bus, tenantID uuid.UUID, now time.Time) (CareChanges, error) {
-	return care.Run(ctx, tx, bus, tenantID, now) //nolint:wrapcheck // phần đã bọc
+// Trạng thái của một lần chờ hàng.
+const (
+	CareWaitArrived = care.WaitArrived
+	CareWaitWaiting = care.WaitWaiting
+	CareWaitTold    = care.WaitTold
+	CareWaitBought  = care.WaitBought
+)
+
+// CareVIPRuleOn cho biết kịch bản VIP lâu chưa mua có đang bật không.
+func CareVIPRuleOn(ctx context.Context, tx pgx.Tx) (bool, error) {
+	return care.VIPRuleOn(ctx, tx) //nolint:wrapcheck // phần đã bọc
+}
+
+// ListCareWaits trả một trang khách chờ hàng.
+func ListCareWaits(ctx context.Context, tx pgx.Tx, f CareWaitFilter) (items []CareWait, next string, err error) {
+	return care.ListWaits(ctx, tx, f) //nolint:wrapcheck // sentinel của phần
+}
+
+// GetCareReport trả báo cáo của days ngày tới nay.
+func GetCareReport(ctx context.Context, tx pgx.Tx, days int, goods CareCatalog, now time.Time) (CareReport, error) {
+	return care.GetReport(ctx, tx, days, goods, now) //nolint:wrapcheck // sentinel của phần
+}
+
+// ListCareReportRows trả danh sách của một số trên báo cáo.
+func ListCareReportRows(ctx context.Context, tx pgx.Tx, days int, metric, key string, goods CareCatalog, now time.Time,
+) ([]CareReportRow, error) {
+	return care.ListReportRows(ctx, tx, days, metric, key, goods, now) //nolint:wrapcheck // sentinel của phần
+}
+
+// RunCare chạy một lượt của tenant (lịch conversation.care): báo hàng về theo stock, rồi các kịch bản.
+func RunCare(ctx context.Context, tx pgx.Tx, bus realtime.Bus, tenantID uuid.UUID, stock CareStock, now time.Time) (CareChanges, error) {
+	return care.Run(ctx, tx, bus, tenantID, stock, now) //nolint:wrapcheck // phần đã bọc
 }

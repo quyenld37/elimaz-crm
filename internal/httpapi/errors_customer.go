@@ -22,6 +22,7 @@ const (
 	codeImportTooLarge     = "import_too_large"
 	codeImportFileInvalid  = "import_file_invalid"
 	codeInvalidTagRule     = "invalid_tag_rule"
+	codeTagInUse           = "tag_in_use" // nhóm khách đang dùng cho kịch bản đang bật
 	codeCustomerDeleted    = "customer_deleted"
 	codePhoneMasked        = "phone_masked"
 )
@@ -46,6 +47,7 @@ func customerError(err error) (status int, code string, ok bool) {
 		{customer.ErrImportTooLarge, http.StatusUnprocessableEntity, codeImportTooLarge},
 		{customer.ErrImportFileInvalid, http.StatusUnprocessableEntity, codeImportFileInvalid},
 		{customer.ErrSettingOutOfRange, http.StatusUnprocessableEntity, codeSettingOutOfRange},
+		{customer.ErrTagInUse, http.StatusConflict, codeTagInUse},
 		{customer.ErrInvalidTagRule, http.StatusUnprocessableEntity, codeInvalidTagRule},
 		// Task M2-12: tên nhãn trùng dùng mã chung already_exists (như Q-T72-1); gỡ nhãn do quy tắc gắn → màn hình đang
 		// cũ, tải lại (version_conflict). Không thêm mã mới vào hợp đồng (tệp task 69, QĐ1, QĐ2).

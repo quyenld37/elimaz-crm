@@ -8,9 +8,10 @@ import {
   giftInput,
   inGroup,
   percent,
+  rowText,
   soldOutAgain,
   type GiftDraft,
-} from "./nextRules";
+} from "./groupRules";
 
 const stats = { orderCount: 3, deliveredCount: 2, returnedCount: 1, totalSpent: 4_500_000, returnRateBp: 3333 };
 const gift: GiftDraft = { kind: "percent", value: "10", max: "50.000", min: "", days: "30" };
@@ -92,4 +93,13 @@ it("ít dữ liệu thì không hiện %", () => {
 it("hàng về rồi lại hết", () => {
   expect(soldOutAgain({ status: "arrived", available: 0 })).toBe(true);
   expect(soldOutAgain({ status: "waiting", available: 0 })).toBe(false);
+});
+
+it("chữ của dòng dưới báo cáo", () => {
+  expect(rowText({ done: true, contact: "reached", reasonName: "Hài lòng" })).toBe("Gặp được: Hài lòng");
+  expect(rowText({ done: true, contact: "no_answer" })).toBe("Không nghe máy");
+  expect(rowText({ done: false })).toBe("Quá hạn, chưa làm");
+  expect(rowText({ done: true, contact: "reached", lateDays: 2 })).toBe("Trễ 2 ngày");
+  expect(rowText({ done: false, lateDays: 0 })).toBe("Trễ trong ngày, chưa làm");
+  expect(rowText({ done: true, contact: "reached", rebuyDays: 5 })).toBe("Mua lại sau 5 ngày");
 });

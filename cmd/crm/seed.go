@@ -78,6 +78,10 @@ func seedDev(ctx context.Context, cfg config.Config, email string, logger *slog.
 		if err := order.EnsureDefaults(ctx, tx, tenantID); err != nil {
 			return err //nolint:wrapcheck // đã bọc trong order
 		}
+		// Năm nhóm khách gợi ý, tắt sẵn (0874).
+		if _, err := tx.Exec(ctx, `SELECT customer.seed_care_groups()`); err != nil {
+			return fmt.Errorf("tạo nhóm khách gợi ý: %w", err)
+		}
 		// Tài khoản hãng giả fake-1 ở kho MAIN (Task M1-31); chỉ dùng khi worker có FAKECARRIER_URL.
 		accountID, err := fulfillment.EnsureCarrierAccount(ctx, tx, fulfillment.SeedAccountInput{
 			SellerID: sellerID, WarehouseID: warehouseID, CarrierKey: fake.CarrierKey, Name: "Hãng giả",

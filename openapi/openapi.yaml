@@ -10781,6 +10781,266 @@ paths:
                 $ref: "#/components/schemas/CareReasonList"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/care/groups:
+    get:
+      operationId: listCareGroups
+      summary: 'Nhóm khách: nhãn có quy tắc, kèm số khách và phần doanh số'
+      x-permission: customer.care.read
+      responses:
+        "200":
+          description: listCareGroups
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareGroupList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createCareGroup
+      summary: 'Thêm một nhóm khách'
+      x-permission: customer.care.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareGroupRequest"
+      responses:
+        "201":
+          description: createCareGroup
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareGroup"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/groups/{id}:
+    put:
+      operationId: updateCareGroup
+      summary: 'Sửa tên, điều kiện, mức giảm, bật tắt một nhóm; version phải khớp'
+      x-permission: customer.care.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCareGroupRequest"
+      responses:
+        "200":
+          description: updateCareGroup
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareGroup"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      operationId: deleteCareGroup
+      summary: 'Xóa nhóm; đang dùng cho kịch bản đang bật → 409 tag_in_use'
+      x-permission: customer.care.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: deleteCareGroup
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/group-preview:
+    get:
+      operationId: previewCareGroup
+      summary: 'Đếm khách đủ điều kiện, trước khi lưu nhóm'
+      x-permission: customer.care.manage
+      parameters:
+        - name: conditions
+          in: query
+          required: true
+          description: 'Mỗi mục là <chỉ số>:<gte|lte>:<số>, khách phải đủ mọi điều kiện'
+          schema:
+            type: array
+            minItems: 1
+            maxItems: 10
+            items:
+              type: string
+              pattern: '^(order_count|delivered_count|returned_count|total_spent|days_since_last_order|return_rate_bp):(gte|lte):[0-9]{1,16}$'
+        - name: groupId
+          in: query
+          required: false
+          description: Nhóm đang sửa, để cộng khách nhân viên gắn tay
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: previewCareGroup
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareGroupPreview"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/groups/{id}/gift:
+    get:
+      operationId: previewCareGift
+      summary: 'Số khách được tặng mã và số khách bị bỏ qua theo lý do'
+      x-permission: promotion.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: previewCareGift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareGiftPreview"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: giveCareGift
+      summary: 'Tặng mỗi khách của nhóm một mã riêng gắn SĐT, thêm việc báo mã hôm nay'
+      x-permission: promotion.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CareGiftRequest"
+      responses:
+        "200":
+          description: giveCareGift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareGiftPreview"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/waits:
+    get:
+      operationId: listCareWaits
+      summary: 'Khách chờ hàng về: đã về đứng đầu, rồi ai hỏi trước đứng trước'
+      x-permission: customer.care.read
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: {$ref: "#/components/schemas/CareWaitStatus"}
+        - name: q
+          in: query
+          required: false
+          schema: {type: string, maxLength: 100}
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listCareWaits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareWaitPage"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createCareWait
+      summary: 'Ghi khách chờ một màu, size'
+      x-permission: customer.care.work
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCareWaitRequest"
+      responses:
+        "201":
+          description: createCareWait
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareWait"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/waits/{id}:
+    delete:
+      operationId: cancelCareWait
+      summary: 'Bỏ chờ, đóng luôn việc báo khách chưa làm'
+      x-permission: customer.care.work
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "204":
+          description: cancelCareWait
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/report:
+    get:
+      operationId: getCareReport
+      summary: 'Báo cáo chăm sóc của days ngày tới nay'
+      x-permission: customer.care.read
+      parameters:
+        - name: days
+          in: query
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 365}
+      responses:
+        "200":
+          description: getCareReport
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareReport"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/care/report/rows:
+    get:
+      operationId: listCareReportRows
+      summary: 'Tối đa 50 việc gần nhất của một số trên báo cáo'
+      x-permission: customer.care.read
+      parameters:
+        - name: days
+          in: query
+          required: true
+          schema: {type: integer, minimum: 1, maximum: 365}
+        - name: metric
+          in: query
+          required: true
+          schema: {type: string, enum: [total, late, missed, unhappy, rebuy]}
+        - name: key
+          in: query
+          required: false
+          description: 'Tên mẫu của unhappy, kịch bản của rebuy'
+          schema: {type: string, maxLength: 500}
+      responses:
+        "200":
+          description: listCareReportRows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CareReportRowList"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/care:
     get:
       operationId: getCareProfile
@@ -14892,6 +15152,7 @@ components:
         - rule_not_configured
         # Chăm sóc khách
         - care_result_locked
+        - tag_in_use
         - care_task_exists
         - customer_do_not_contact
         - customer_no_ads
@@ -21201,10 +21462,10 @@ components:
           $ref: "#/components/schemas/OldArea"
     CareKind:
       type: string
-      enum: [ask, returned, unhappy, second, winback, sell, other]
+      enum: [ask, returned, unhappy, second, winback, vip, sell, other]
     CareRuleKey:
       type: string
-      enum: [ask, returned, unhappy, second, winback]
+      enum: [ask, returned, unhappy, second, winback, vip]
     CareContact:
       type: string
       enum: [reached, no_answer, callback, wrong_number, declined]
@@ -21359,6 +21620,9 @@ components:
         days: {type: integer, minimum: 0}
         hint: {type: string}
         openCount: {type: integer, minimum: 0}
+        groupOff:
+          type: boolean
+          description: 'Nhóm khách của kịch bản đang tắt hay đã xóa: bật cũng chưa sinh việc'
     CareRules:
       type: object
       required: [weeklyMax, items]
@@ -21422,6 +21686,162 @@ components:
       properties:
         doNotContact: {type: boolean}
         noAds: {type: boolean}
+    CareDiscount:
+      type: object
+      description: 'percent: value là phần trăm, 1–50; amount: value là đồng, từ 1.000'
+      required: [kind, value]
+      properties:
+        kind: {type: string, enum: [percent, amount]}
+        value: {type: integer, format: int64, minimum: 1, maximum: 999999999}
+    CareGroup:
+      type: object
+      required: [id, name, enabled, conditions, version, customerCount, revenueBp, discount]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        enabled: {type: boolean}
+        conditions: {type: array, items: {$ref: "#/components/schemas/TagCondition"}}
+        version: {type: integer, format: int64}
+        customerCount: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        revenueBp: {type: integer, format: int64, minimum: 0, maximum: 10000}
+        discount: {$ref: "#/components/schemas/CareDiscount"}
+        noGift: {type: boolean, description: Nhóm không tặng mã}
+        usedBy: {$ref: "#/components/schemas/CareRuleKey"}
+    CareGroupList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CareGroup"}}
+    CareGroupRequest:
+      type: object
+      additionalProperties: false
+      required: [name, enabled, conditions, discount]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 50}
+        enabled: {type: boolean}
+        conditions: {type: array, minItems: 1, maxItems: 10, items: {$ref: "#/components/schemas/TagCondition"}}
+        discount: {$ref: "#/components/schemas/CareDiscount"}
+    UpdateCareGroupRequest:
+      type: object
+      additionalProperties: false
+      required: [version, name, enabled, conditions, discount]
+      properties:
+        version: {type: integer, format: int64}
+        name: {type: string, minLength: 1, maxLength: 50}
+        enabled: {type: boolean}
+        conditions: {type: array, minItems: 1, maxItems: 10, items: {$ref: "#/components/schemas/TagCondition"}}
+        discount: {$ref: "#/components/schemas/CareDiscount"}
+    CareGroupPreview:
+      type: object
+      required: [customerCount]
+      properties:
+        customerCount: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+    CareGiftSkip:
+      type: object
+      required: [reason, count]
+      properties:
+        reason: {type: string, enum: [do_not_contact, no_ads, no_phone, has_code]}
+        count: {type: integer, minimum: 0}
+    CareGiftPreview:
+      type: object
+      required: [give, skipped]
+      properties:
+        give: {type: integer, minimum: 0}
+        skipped: {type: array, items: {$ref: "#/components/schemas/CareGiftSkip"}}
+    CareGiftRequest:
+      type: object
+      additionalProperties: false
+      description: 'maxDiscount bắt buộc khi giảm phần trăm; expected là số khách người bấm đã thấy, nhóm đông hơn thì 409 version_conflict'
+      required: [discount, minSubtotal, days, expected]
+      properties:
+        discount: {$ref: "#/components/schemas/CareDiscount"}
+        maxDiscount: {$ref: "#/components/schemas/Money"}
+        minSubtotal: {$ref: "#/components/schemas/Money"}
+        days: {type: integer, minimum: 1, maximum: 365}
+        expected: {type: integer, minimum: 1, maximum: 20000}
+    CareWaitStatus:
+      type: string
+      enum: [arrived, waiting, told, bought]
+    CareWait:
+      type: object
+      required: [id, customer, variantId, item, sku, askedAt, available, status]
+      properties:
+        id: {type: string, format: uuid}
+        customer: {$ref: "#/components/schemas/CareCustomer"}
+        variantId: {type: string, format: uuid}
+        item: {type: string}
+        sku: {type: string}
+        askedAt: {type: string, format: date-time}
+        available: {type: integer, format: int64}
+        status: {$ref: "#/components/schemas/CareWaitStatus"}
+    CareWaitPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CareWait"}}
+        nextCursor: {type: string}
+    CreateCareWaitRequest:
+      type: object
+      additionalProperties: false
+      required: [customerId, variantId]
+      properties:
+        customerId: {type: string, format: uuid}
+        variantId: {type: string, format: uuid}
+    CareShare:
+      type: object
+      required: [count, of]
+      properties:
+        count: {type: integer, minimum: 0}
+        of: {type: integer, minimum: 0}
+    CareNamedCount:
+      type: object
+      required: [name, count]
+      properties:
+        name: {type: string}
+        count: {type: integer, minimum: 0}
+    CareUnhappyProduct:
+      type: object
+      required: [product, count, sizes, reasons]
+      properties:
+        product: {type: string}
+        count: {type: integer, minimum: 0}
+        sizes: {type: array, items: {$ref: "#/components/schemas/CareNamedCount"}}
+        reasons: {type: array, items: {$ref: "#/components/schemas/CareNamedCount"}}
+    CareRebuy:
+      type: object
+      required: [kind, count, of]
+      properties:
+        kind: {$ref: "#/components/schemas/CareKind"}
+        count: {type: integer, minimum: 0}
+        of: {type: integer, minimum: 0}
+    CareReport:
+      type: object
+      required: [total, onTime, reached, unhappy, rebuy]
+      properties:
+        total: {type: integer, minimum: 0}
+        onTime: {$ref: "#/components/schemas/CareShare"}
+        reached: {$ref: "#/components/schemas/CareShare"}
+        unhappy: {type: array, items: {$ref: "#/components/schemas/CareUnhappyProduct"}}
+        rebuy: {type: array, items: {$ref: "#/components/schemas/CareRebuy"}}
+    CareReportRow:
+      type: object
+      description: 'Không có contact: việc quá hạn chưa ai làm'
+      required: [id, customer, kind, at, done]
+      properties:
+        id: {type: string, format: uuid}
+        customer: {$ref: "#/components/schemas/CareCustomer"}
+        kind: {$ref: "#/components/schemas/CareKind"}
+        at: {type: string, format: date-time}
+        done: {type: boolean}
+        contact: {$ref: "#/components/schemas/CareContact"}
+        reasonName: {type: string}
+        lateDays: {type: integer, minimum: 0}
+        rebuyDays: {type: integer, minimum: 0}
+    CareReportRowList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CareReportRow"}}
     Actor:
       type: object
       required: [id, name]

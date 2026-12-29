@@ -34,6 +34,8 @@ var (
 	ErrImportTooLarge = errors.New("customer: tệp nhập quá lớn")
 	// ErrImportFileInvalid: tệp không ở trạng thái đã tải, sai mục đích hoặc không đọc được.
 	ErrImportFileInvalid = errors.New("customer: tệp nhập không dùng được")
+	// ErrTagInUse là lỗi xóa nhóm khách đang dùng cho một kịch bản chăm sóc đang bật.
+	ErrTagInUse = errors.New("customer: nhãn đang dùng cho kịch bản chăm sóc")
 	// ErrInvalidTagRule: quy tắc nhãn có trường hay phép so sánh không hỗ trợ.
 	ErrInvalidTagRule = errors.New("customer: quy tắc nhãn không hợp lệ")
 	// ErrSettingOutOfRange: ngưỡng nhóm khách ngoài khoảng cho phép (Task 573); lỗi cụ thể là *SettingOutOfRangeError.

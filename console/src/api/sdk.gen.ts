@@ -88,6 +88,9 @@ import type {
   CancelAffiliatePayoutRunData,
   CancelAffiliatePayoutRunErrors,
   CancelAffiliatePayoutRunResponses,
+  CancelCareWaitData,
+  CancelCareWaitErrors,
+  CancelCareWaitResponses,
   CancelOrderData,
   CancelOrderErrors,
   CancelOrderResponses,
@@ -250,12 +253,18 @@ import type {
   CreateCallLogData,
   CreateCallLogErrors,
   CreateCallLogResponses,
+  CreateCareGroupData,
+  CreateCareGroupErrors,
+  CreateCareGroupResponses,
   CreateCareReasonData,
   CreateCareReasonErrors,
   CreateCareReasonResponses,
   CreateCareTaskData,
   CreateCareTaskErrors,
   CreateCareTaskResponses,
+  CreateCareWaitData,
+  CreateCareWaitErrors,
+  CreateCareWaitResponses,
   CreateCarrierAccountData,
   CreateCarrierAccountErrors,
   CreateCarrierAccountResponses,
@@ -373,6 +382,9 @@ import type {
   DeleteAttributeValueData,
   DeleteAttributeValueErrors,
   DeleteAttributeValueResponses,
+  DeleteCareGroupData,
+  DeleteCareGroupErrors,
+  DeleteCareGroupResponses,
   DeleteConversationTagData,
   DeleteConversationTagErrors,
   DeleteConversationTagResponses,
@@ -505,6 +517,9 @@ import type {
   GetCareProfileData,
   GetCareProfileErrors,
   GetCareProfileResponses,
+  GetCareReportData,
+  GetCareReportErrors,
+  GetCareReportResponses,
   GetCareTaskData,
   GetCareTaskErrors,
   GetCareTaskResponses,
@@ -760,6 +775,9 @@ import type {
   GetWebsiteSettingsData,
   GetWebsiteSettingsErrors,
   GetWebsiteSettingsResponses,
+  GiveCareGiftData,
+  GiveCareGiftErrors,
+  GiveCareGiftResponses,
   GoLivePageData,
   GoLivePageErrors,
   GoLivePageResponses,
@@ -846,12 +864,18 @@ import type {
   ListCampaignTargetsData,
   ListCampaignTargetsErrors,
   ListCampaignTargetsResponses,
+  ListCareGroupsData,
+  ListCareGroupsErrors,
+  ListCareGroupsResponses,
   ListCareHistoryData,
   ListCareHistoryErrors,
   ListCareHistoryResponses,
   ListCareReasonsData,
   ListCareReasonsErrors,
   ListCareReasonsResponses,
+  ListCareReportRowsData,
+  ListCareReportRowsErrors,
+  ListCareReportRowsResponses,
   ListCareRulesData,
   ListCareRulesErrors,
   ListCareRulesResponses,
@@ -861,6 +885,9 @@ import type {
   ListCareTasksData,
   ListCareTasksErrors,
   ListCareTasksResponses,
+  ListCareWaitsData,
+  ListCareWaitsErrors,
+  ListCareWaitsResponses,
   ListCarrierAccountsData,
   ListCarrierAccountsErrors,
   ListCarrierAccountsResponses,
@@ -1161,6 +1188,12 @@ import type {
   PreviewBannersData,
   PreviewBannersErrors,
   PreviewBannersResponses,
+  PreviewCareGiftData,
+  PreviewCareGiftErrors,
+  PreviewCareGiftResponses,
+  PreviewCareGroupData,
+  PreviewCareGroupErrors,
+  PreviewCareGroupResponses,
   PreviewCareRuleData,
   PreviewCareRuleErrors,
   PreviewCareRuleResponses,
@@ -1513,6 +1546,9 @@ import type {
   UpdateAutomationRuleData,
   UpdateAutomationRuleErrors,
   UpdateAutomationRuleResponses,
+  UpdateCareGroupData,
+  UpdateCareGroupErrors,
+  UpdateCareGroupResponses,
   UpdateCareReasonData,
   UpdateCareReasonErrors,
   UpdateCareReasonResponses,
@@ -8040,6 +8076,154 @@ export const orderCareReasons = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Nhóm khách: nhãn có quy tắc, kèm số khách và phần doanh số
+ */
+export const listCareGroups = <ThrowOnError extends boolean = false>(
+  options?: Options<ListCareGroupsData, ThrowOnError>,
+): RequestResult<ListCareGroupsResponses, ListCareGroupsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListCareGroupsResponses, ListCareGroupsErrors, ThrowOnError>({
+    url: "/api/v1/care/groups",
+    ...options,
+  });
+
+/**
+ * Thêm một nhóm khách
+ */
+export const createCareGroup = <ThrowOnError extends boolean = false>(
+  options: Options<CreateCareGroupData, ThrowOnError>,
+): RequestResult<CreateCareGroupResponses, CreateCareGroupErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateCareGroupResponses, CreateCareGroupErrors, ThrowOnError>({
+    url: "/api/v1/care/groups",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Xóa nhóm; đang dùng cho kịch bản đang bật → 409 tag_in_use
+ */
+export const deleteCareGroup = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteCareGroupData, ThrowOnError>,
+): RequestResult<DeleteCareGroupResponses, DeleteCareGroupErrors, ThrowOnError> =>
+  (options.client ?? client).delete<DeleteCareGroupResponses, DeleteCareGroupErrors, ThrowOnError>({
+    url: "/api/v1/care/groups/{id}",
+    ...options,
+  });
+
+/**
+ * Sửa tên, điều kiện, mức giảm, bật tắt một nhóm; version phải khớp
+ */
+export const updateCareGroup = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateCareGroupData, ThrowOnError>,
+): RequestResult<UpdateCareGroupResponses, UpdateCareGroupErrors, ThrowOnError> =>
+  (options.client ?? client).put<UpdateCareGroupResponses, UpdateCareGroupErrors, ThrowOnError>({
+    url: "/api/v1/care/groups/{id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Đếm khách đủ điều kiện, trước khi lưu nhóm
+ */
+export const previewCareGroup = <ThrowOnError extends boolean = false>(
+  options: Options<PreviewCareGroupData, ThrowOnError>,
+): RequestResult<PreviewCareGroupResponses, PreviewCareGroupErrors, ThrowOnError> =>
+  (options.client ?? client).get<PreviewCareGroupResponses, PreviewCareGroupErrors, ThrowOnError>({
+    url: "/api/v1/care/group-preview",
+    ...options,
+  });
+
+/**
+ * Số khách được tặng mã và số khách bị bỏ qua theo lý do
+ */
+export const previewCareGift = <ThrowOnError extends boolean = false>(
+  options: Options<PreviewCareGiftData, ThrowOnError>,
+): RequestResult<PreviewCareGiftResponses, PreviewCareGiftErrors, ThrowOnError> =>
+  (options.client ?? client).get<PreviewCareGiftResponses, PreviewCareGiftErrors, ThrowOnError>({
+    url: "/api/v1/care/groups/{id}/gift",
+    ...options,
+  });
+
+/**
+ * Tặng mỗi khách của nhóm một mã riêng gắn SĐT, thêm việc báo mã hôm nay
+ */
+export const giveCareGift = <ThrowOnError extends boolean = false>(
+  options: Options<GiveCareGiftData, ThrowOnError>,
+): RequestResult<GiveCareGiftResponses, GiveCareGiftErrors, ThrowOnError> =>
+  (options.client ?? client).post<GiveCareGiftResponses, GiveCareGiftErrors, ThrowOnError>({
+    url: "/api/v1/care/groups/{id}/gift",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Khách chờ hàng về: đã về đứng đầu, rồi ai hỏi trước đứng trước
+ */
+export const listCareWaits = <ThrowOnError extends boolean = false>(
+  options?: Options<ListCareWaitsData, ThrowOnError>,
+): RequestResult<ListCareWaitsResponses, ListCareWaitsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListCareWaitsResponses, ListCareWaitsErrors, ThrowOnError>({
+    url: "/api/v1/care/waits",
+    ...options,
+  });
+
+/**
+ * Ghi khách chờ một màu, size
+ */
+export const createCareWait = <ThrowOnError extends boolean = false>(
+  options: Options<CreateCareWaitData, ThrowOnError>,
+): RequestResult<CreateCareWaitResponses, CreateCareWaitErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateCareWaitResponses, CreateCareWaitErrors, ThrowOnError>({
+    url: "/api/v1/care/waits",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Bỏ chờ, đóng luôn việc báo khách chưa làm
+ */
+export const cancelCareWait = <ThrowOnError extends boolean = false>(
+  options: Options<CancelCareWaitData, ThrowOnError>,
+): RequestResult<CancelCareWaitResponses, CancelCareWaitErrors, ThrowOnError> =>
+  (options.client ?? client).delete<CancelCareWaitResponses, CancelCareWaitErrors, ThrowOnError>({
+    url: "/api/v1/care/waits/{id}",
+    ...options,
+  });
+
+/**
+ * Báo cáo chăm sóc của days ngày tới nay
+ */
+export const getCareReport = <ThrowOnError extends boolean = false>(
+  options: Options<GetCareReportData, ThrowOnError>,
+): RequestResult<GetCareReportResponses, GetCareReportErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetCareReportResponses, GetCareReportErrors, ThrowOnError>({
+    url: "/api/v1/care/report",
+    ...options,
+  });
+
+/**
+ * Tối đa 50 việc gần nhất của một số trên báo cáo
+ */
+export const listCareReportRows = <ThrowOnError extends boolean = false>(
+  options: Options<ListCareReportRowsData, ThrowOnError>,
+): RequestResult<ListCareReportRowsResponses, ListCareReportRowsErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListCareReportRowsResponses, ListCareReportRowsErrors, ThrowOnError>({
+    url: "/api/v1/care/report/rows",
+    ...options,
   });
 
 /**

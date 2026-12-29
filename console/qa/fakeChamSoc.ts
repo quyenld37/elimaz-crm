@@ -51,6 +51,7 @@ const HINT: Readonly<Record<CareKind, string>> = {
   unhappy: "Xin lỗi trước, hỏi rõ chỗ chưa ưng. Đưa cách xử lý: đổi size, đổi mẫu hoặc trả hàng.",
   second: "Hỏi áo đã mua mặc thế nào, rồi giới thiệu một, hai mẫu cùng kiểu, cùng size.",
   winback: "Hỏi thăm, báo shop vừa có mẫu mới hợp với món khách từng mua.",
+  vip: "Cảm ơn khách đã mua nhiều. Mời xem mẫu mới trước, hỏi khách có cần tặng mã không.",
   sell: "Giới thiệu mẫu hợp với món khách từng mua.",
   other: "",
 };
@@ -72,6 +73,7 @@ const rules: Omit<CareRule, "openCount">[] = [
   { key: "unhappy", enabled: true, days: 1, hint: HINT.unhappy },
   { key: "second", enabled: false, days: 30, hint: HINT.second },
   { key: "winback", enabled: false, days: 45, hint: HINT.winback },
+  { key: "vip", enabled: false, days: 45, hint: HINT.vip },
 ];
 
 let tasks: Row[] = [];
@@ -365,6 +367,9 @@ const ruleRow = (r: (typeof rules)[number]): CareRule => ({
   openCount: open().filter((t) => t.kind === r.key).length,
 });
 
+/** Kịch bản VIP đang bật thì chưa xóa được nhóm VIP. */
+export const vipRuleOn = () => rules.some((r) => r.key === "vip" && r.enabled);
+
 /** Việc mời mua do đợt 2 sinh ra (báo mã, báo hàng về); khách đang có thì thêm vẫn được, như nhân viên tự thêm. */
 export function addSell(c: CustomerListItem, note: string) {
   if (tasks.length === 0 && history.length === 0) seed();
@@ -447,7 +452,7 @@ function get(path: string, q: URLSearchParams, trial: string): Reply {
   const previewed = /^\/care\/rules\/([^/]+)\/preview$/u.exec(path)?.[1];
   if (previewed !== undefined) {
     const days = Number(q.get("days") ?? "1");
-    const base = { ask: 41, returned: 6, unhappy: 5, second: 330, winback: 420 }[previewed] ?? 0;
+    const base = { ask: 41, returned: 6, unhappy: 5, second: 330, winback: 420, vip: 60 }[previewed] ?? 0;
     return ok({ perWeek: base > 100 ? Math.round(base / Math.max(days, 7)) : base });
   }
   if (path === "/care/reasons") return ok({ items: reasons });
@@ -468,7 +473,7 @@ function write(path: string, body: Obj, trial: string): Reply {
       if (c === undefined || !(due >= vnDay(now))) return fail(422, "invalid_input");
       const f = flags.get(c.id);
       if (f?.doNotContact === true) return fail(409, "customer_do_not_contact");
-      if (f?.noAds === true && ["sell", "second", "winback"].includes(str(body.kind)))
+      if (f?.noAds === true && ["sell", "second", "winback", "vip"].includes(str(body.kind)))
         return fail(409, "customer_no_ads");
       if (body.kind !== "other" && open().some((t) => t.customer.id === c.id && t.kind === body.kind))
         return fail(409, "care_task_exists");
@@ -549,7 +554,7 @@ function write(path: string, body: Obj, trial: string): Reply {
       for (const t of open())
         if (
           t.customer.id === kind &&
-          (body.doNotContact === true || (body.noAds === true && ["sell", "second", "winback"].includes(t.kind)))
+          (body.doNotContact === true || (body.noAds === true && ["sell", "second", "winback", "vip"].includes(t.kind)))
         )
           t.status = "done";
       return ok(profile(kind));

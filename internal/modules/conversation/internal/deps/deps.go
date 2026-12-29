@@ -9,6 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/platform/commands"
 	"elimaz.com.vn/crm/internal/platform/config"
@@ -37,6 +40,8 @@ type Deps struct {
 	Files   files.FileStore
 	Alerter observability.Alerter
 	Metrics *metrics.Registry
+	// Stock là số còn bán được của các biến thể ở kho bán hàng, cho Khách chờ hàng (nil: không theo dõi hàng về).
+	Stock func(ctx context.Context, tx pgx.Tx, variantIDs []uuid.UUID) (map[uuid.UUID]int64, error)
 	// Now là đồng hồ (nil → time.Now).
 	Now    func() time.Time
 	Config config.Config

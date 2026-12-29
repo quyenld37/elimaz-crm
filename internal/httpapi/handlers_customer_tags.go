@@ -115,11 +115,8 @@ func tagOut(t customer.Tag) gen.CustomerTag {
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeleteCustomerTag(ctx context.Context, params gen.DeleteCustomerTagParams) (gen.DeleteCustomerTagRes, error) {
-	w := customer.Writer{Events: h.d.Events, Queue: queue.NewQueue(), Realtime: h.d.Realtime}
 	if _, err := h.refusableWrite(ctx, http.StatusNoContent, isCustomerRefusal, "xóa nhãn khách", func(tx pgx.Tx, u identity.AuthUser) (any, error) {
-		a := customer.Actor{Type: customer.ActorStaff, ID: u.UserID, RequestID: RequestID(ctx)}
-		_, err := w.DeleteTag(ctx, tx, params.TagId, a)
-		return nil, err //nolint:wrapcheck // sentinel của customer
+		return nil, h.deleteTag(ctx, tx, u, params.TagId)
 	}); err != nil {
 		return nil, err
 	}

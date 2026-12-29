@@ -35,8 +35,7 @@ import {
   useTabInView,
 } from "../../shared/khung";
 import { subscribeMedia } from "../../shared/media";
-import { careKey } from "./cham-soc/careApi";
-import { NEXT_OPEN, listCareGroups } from "./cham-soc/nextApi";
+import { careKey, listCareGroups } from "./cham-soc/careApi";
 import { CustomerDetail } from "./CustomerDetail";
 import { CustomerForm } from "./CustomerForm";
 import { DeleteCustomer } from "./DeleteCustomer";
@@ -105,8 +104,8 @@ export function CustomerList() {
   const idText = useDebounced(code.trim());
   const [size, setSize] = useState<string>("50");
 
-  const group = NEXT_OPEN ? (sp.get("nhom") ?? "") : "";
-  const groups = useQuery({ queryKey: careKey("groups"), enabled: NEXT_OPEN, queryFn: listCareGroups });
+  const group = sp.get("nhom") ?? "";
+  const groups = useQuery({ queryKey: careKey("groups"), enabled: can("customer.care.read"), queryFn: listCareGroups });
   const filter = {
     ...ranges,
     ...(group === "" ? {} : { tagId: group }),
@@ -246,7 +245,7 @@ export function CustomerList() {
                   }}
                 />
               </InputGroup>
-              {NEXT_OPEN && (
+              {can("customer.care.read") && (
                 <FilterSelect
                   label="Nhóm"
                   value={group}
@@ -259,7 +258,7 @@ export function CustomerList() {
                   }}
                 />
               )}
-              <LockedItems items={["Mã thẻ", "Loại", "Cấp độ", ...(NEXT_OPEN ? [] : ["Nhóm"])]} />
+              <LockedItems items={["Mã thẻ", "Loại", "Cấp độ"]} />
               <div className="ml-auto flex items-center gap-2">
                 <LockedMenu label="Thao tác" size="lg" items={BULK} />
                 {!phone && <ColumnMenu c={columns} later={LATER_COLUMNS} />}

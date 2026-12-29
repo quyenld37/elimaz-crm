@@ -1,7 +1,7 @@
 // Kịch bản (việc 3): máy tự sinh việc theo đơn. Đổi công tắc hay số ngày đều xem trước số việc mỗi tuần rồi mới Lưu.
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Lock, Pencil, Workflow } from "lucide-react";
+import { Pencil, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import { useWriteAction } from "../../../app/idempotency";
 import { Button } from "@/components/ui/button";
@@ -85,13 +85,6 @@ export function RulesTab({ manage }: { manage: boolean }) {
             }}
           />
         ))}
-        <li className="flex items-center gap-4 p-4 text-muted-foreground">
-          <Lock aria-label="Đang khóa" className="mx-2 size-4 shrink-0" />
-          <div>
-            <div className="font-semibold">VIP lâu chưa mua</div>
-            <div className="text-small">Cần Nhóm khách, làm ở đợt 2</div>
-          </div>
-        </li>
       </ul>
       <div className="border-t p-4">
         <LockedItems items={["Tạo kịch bản mới", "Kịch bản nhiều bước", "Máy tự nhắn"]} />
@@ -133,6 +126,11 @@ function RuleRow({ r, manage, onEdit }: { r: CareRule; manage: boolean; onEdit: 
         </span>
         {text.closes !== "" && (
           <span className="text-small text-foreground-mid">Tự đóng khi: {text.closes.toLowerCase()}</span>
+        )}
+        {r.groupOff === true && (
+          <span className="text-small text-st-orange-fg">
+            Nhóm VIP đang tắt hoặc đã xóa: bật nhóm ở tab Nhóm khách thì kịch bản mới chạy.
+          </span>
         )}
         {r.hint !== "" && <span className="text-small text-foreground-mid">Gợi ý: {r.hint}</span>}
       </div>

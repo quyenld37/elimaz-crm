@@ -399,7 +399,7 @@ func (h nightlyHandler) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (jso
 		next := nightlyPayload{Slot: p.Slot, After: &last}
 		if _, _, err := h.q.Enqueue(ctx, tx, tagRulesKind(), queue.NewJob{
 			TenantID: j.TenantID, Payload: next,
-			DedupeKey: TagRulesNightlySchedule + ":" + p.Slot.UTC().Format(time.RFC3339) + ":" + last.String(),
+			DedupeKey: TagRulesNightlySchedule + ":" + p.Slot.UTC().Format(time.RFC3339Nano) + ":" + last.String(),
 		}); err != nil {
 			return nil, fmt.Errorf("ghi lô nối tiếp của lịch nhãn: %w", err)
 		}

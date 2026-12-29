@@ -10,7 +10,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Popup, PopupBody, PopupError, PopupFooter, VariantSearch } from "../../../shared/khung";
 import { purchaseName } from "../purchaseName";
 import { CustomerPick, type Who } from "./CustomerPick";
-import { createWait } from "./nextApi";
+import { createCareWait } from "./careApi";
 import { useCareReload } from "./useCare";
 
 export function WaitForm({ customer, onClose }: { customer?: Who; onClose: () => void }) {
@@ -18,7 +18,7 @@ export function WaitForm({ customer, onClose }: { customer?: Who; onClose: () =>
   const [who, setWho] = useState<Who | null>(customer ?? null);
   const [item, setItem] = useState<VariantSearchHit | null>(null);
   const [tried, setTried] = useState(false);
-  const save = useWriteAction(createWait);
+  const save = useWriteAction(createCareWait);
   const twice = save.error instanceof ApiError && save.error.code === "already_exists";
   const submit = async () => {
     setTried(true);

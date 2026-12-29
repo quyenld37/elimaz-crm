@@ -3,7 +3,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { INPUT, MoneyInput } from "../../../shared/khung";
-import type { Discount } from "./nextRules";
+import type { CareDiscount } from "../../../api";
 
 export function DiscountField({
   id,
@@ -16,11 +16,11 @@ export function DiscountField({
 }: {
   id: string;
   label: string;
-  kind: Discount["kind"];
+  kind: CareDiscount["kind"];
   value: string;
   error: string | undefined;
   busy: boolean;
-  onChange: (kind: Discount["kind"], value: string) => void;
+  onChange: (kind: CareDiscount["kind"], value: string) => void;
 }) {
   return (
     <Field className="gap-1.5" data-invalid={error !== undefined}>

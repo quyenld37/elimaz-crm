@@ -83,6 +83,7 @@ func careErrorMappings() []errorMapping {
 		{conversation.ErrCareTaskExists, http.StatusConflict, codeCareTaskExists},
 		{conversation.ErrCareResultLocked, http.StatusConflict, codeCareResultLocked},
 		{conversation.ErrCareReasonExists, http.StatusConflict, codeAlreadyExists},
+		{conversation.ErrCareWaitExists, http.StatusConflict, codeAlreadyExists},
 		{conversation.ErrCareDoNotContact, http.StatusConflict, codeCustomerDoNotContact},
 		{conversation.ErrCareNoAds, http.StatusConflict, codeCustomerNoAds},
 		{conversation.ErrCareSettingsConflict, http.StatusConflict, codeVersionConflict},

@@ -392,7 +392,7 @@ WITH stale AS (
     SELECT t.id,
            CASE WHEN r.deleted_at IS NOT NULL THEN 'customer_deleted'
                 WHEN r.do_not_contact THEN 'do_not_contact'
-                WHEN r.no_ads AND t.kind IN ('second', 'winback', 'sell') THEN 'no_ads'
+                WHEN r.no_ads AND t.kind IN ('second', 'winback', 'vip', 'sell') THEN 'no_ads'
                 WHEN t.kind = 'ask' AND t.order_id IS NOT NULL AND NOT EXISTS (
                     SELECT 1 FROM ord.orders_v AS o
                     WHERE o.id = t.order_id AND o.status = 'delivered' AND o.deleted_at IS NULL) THEN 'order_changed'
@@ -401,7 +401,7 @@ WITH stale AS (
                             WHERE q.order_id = t.order_id AND q.kind IN ('exchange', 'return') AND q.status <> 'cancelled')
                     OR EXISTS (SELECT 1 FROM ord.returns_v AS p
                                WHERE p.order_id = t.order_id AND p.status <> 'cancelled')) THEN 'return_requested'
-                WHEN t.kind IN ('second', 'winback', 'sell') AND EXISTS (
+                WHEN t.kind IN ('second', 'winback', 'vip', 'sell') AND EXISTS (
                     SELECT 1 FROM ord.orders_v AS o
                     JOIN customer.customers_v AS om ON om.id = o.customer_id
                     WHERE om.root_id = r.id AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
@@ -480,7 +480,7 @@ WITH locked AS (
     SELECT t.id
     FROM conversation.care_tasks AS t
     JOIN customer.customers_v AS m ON m.id = t.customer_id
-    WHERE t.status = 'open' AND t.kind IN ('second', 'winback') AND t.all_day AND t.due_at < $2
+    WHERE t.status = 'open' AND t.kind IN ('second', 'winback', 'vip') AND t.all_day AND t.due_at < $2
       AND ((SELECT count(*) FROM conversation.care_results AS c
             JOIN customer.customers_v AS cm ON cm.id = c.customer_id
             WHERE cm.root_id = m.root_id AND c.created_at >= $3)
@@ -594,7 +594,7 @@ func (q *Queries) GenerateOrderCareTasks(ctx context.Context, arg GenerateOrderC
 const generateSalesCareTasks = `-- name: GenerateSalesCareTasks :execrows
 WITH p AS (
     SELECT $1::text AS kind, $2::int AS days, $3::timestamptz AS since, $4::timestamptz AS due_at,
-           $5::timestamptz AS now
+           $5::timestamptz AS now, $6::uuid AS vip_tag
 )
 INSERT INTO conversation.care_tasks (tenant_id, customer_id, kind, due_at, all_day, created_at)
 SELECT r.tenant_id, r.id, p.kind, p.due_at, true, p.now
@@ -607,7 +607,12 @@ WHERE r.id = r.root_id
   AND r.last_purchase_at >= p.since
   AND r.last_purchase_at <= p.now - p.days * interval '1 day'
   AND r.delivered_count >= 1
-  AND (r.delivered_count = 1) = (p.kind = 'second')
+  AND (p.kind = 'vip' OR (r.delivered_count = 1) = (p.kind = 'second'))
+  AND (p.kind <> 'vip'
+       OR EXISTS (SELECT 1
+                  FROM customer.customer_tag_links_v AS l
+                  JOIN customer.customers_v AS lm ON lm.id = l.customer_id
+                  WHERE lm.root_id = r.id AND l.tag_id = p.vip_tag))
   AND r.last_purchase_at <= p.now
       - 2 * (r.last_purchase_at - r.first_purchase_at) / greatest(r.delivered_count - 1, 1)
   AND NOT EXISTS (SELECT 1
@@ -615,7 +620,8 @@ WHERE r.id = r.root_id
                   JOIN customer.customers_v AS tm ON tm.id = t.customer_id
                   WHERE tm.root_id = r.id
                     AND ((t.kind = 'unhappy' AND t.status = 'open')
-                         OR (t.kind = p.kind AND (p.kind = 'second' OR t.created_at >= r.last_purchase_at))))
+                         OR (p.kind = 'second' AND t.kind = 'second')
+                         OR (t.kind IN ('second', 'winback', 'vip') AND t.created_at >= r.last_purchase_at)))
   AND NOT EXISTS (SELECT 1
                   FROM ord.orders_v AS o
                   JOIN customer.customers_v AS om ON om.id = o.customer_id
@@ -633,16 +639,18 @@ ON CONFLICT DO NOTHING
 `
 
 type GenerateSalesCareTasksParams struct {
-	Kind  string
-	Days  int32
-	Since time.Time
-	DueAt time.Time
-	Now   time.Time
+	Kind   string
+	Days   int32
+	Since  time.Time
+	DueAt  time.Time
+	Now    time.Time
+	VipTag pgtype.UUID
 }
 
 // Sinh việc mời mua. second: khách mới nhận một đơn, đã qua days ngày, lần phản hồi gần nhất không phải chưa hài lòng,
-// chưa từng có việc này. winback: khách từ hai đơn, quá hai lần nhịp mua và quá days ngày, chưa có việc này từ lần mua
-// cuối. Cả hai: lần mua cuối sau lúc bật (since), không có đơn mới, không có việc không hài lòng đang mở.
+// chưa từng có việc này. winback: khách từ hai đơn, quá hai lần nhịp mua và quá days ngày. vip: như winback, cho khách
+// mang nhãn vip_tag, kể cả mới một đơn. winback, vip: chưa có việc mời mua nào từ lần mua cuối. Mọi loại: lần mua cuối sau
+// lúc bật (since), không có đơn mới, không có việc không hài lòng đang mở.
 func (q *Queries) GenerateSalesCareTasks(ctx context.Context, arg GenerateSalesCareTasksParams) (int64, error) {
 	result, err := q.db.Exec(ctx, generateSalesCareTasks,
 		arg.Kind,
@@ -650,6 +658,7 @@ func (q *Queries) GenerateSalesCareTasks(ctx context.Context, arg GenerateSalesC
 		arg.Since,
 		arg.DueAt,
 		arg.Now,
+		arg.VipTag,
 	)
 	if err != nil {
 		return 0, err
@@ -777,6 +786,36 @@ func (q *Queries) InsertCareTask(ctx context.Context, arg InsertCareTaskParams) 
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertGiftCareTasks = `-- name: InsertGiftCareTasks :execrows
+INSERT INTO conversation.care_tasks (tenant_id, customer_id, kind, note, due_at, all_day, created_by, created_at)
+SELECT current_setting('app.tenant_id')::uuid, g.customer_id, 'sell', g.note, $1::timestamptz, true, $2::uuid,
+       $3::timestamptz
+FROM (SELECT unnest($4::uuid[]) AS customer_id, unnest($5::text[]) AS note) AS g
+`
+
+type InsertGiftCareTasksParams struct {
+	DueAt     time.Time
+	CreatedBy uuid.UUID
+	Now       time.Time
+	Customers []uuid.UUID
+	Notes     []string
+}
+
+// Việc báo mã vừa tặng, mỗi khách một việc (customers và notes cùng thứ tự).
+func (q *Queries) InsertGiftCareTasks(ctx context.Context, arg InsertGiftCareTasksParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertGiftCareTasks,
+		arg.DueAt,
+		arg.CreatedBy,
+		arg.Now,
+		arg.Customers,
+		arg.Notes,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const latestCareResult = `-- name: LatestCareResult :one
@@ -984,7 +1023,7 @@ WHERE t.status = 'open'
        OR r.id = ANY ($5::uuid[])
        OR (cardinality($6::text[]) > 0
            AND (r.name_search LIKE ALL (SELECT unnest($6::text[])) OR m.name_search LIKE ALL (SELECT unnest($6::text[])))))
-  AND (t.kind NOT IN ('second', 'winback', 'sell')
+  AND (t.kind NOT IN ('second', 'winback', 'vip', 'sell')
        OR NOT EXISTS (SELECT 1 FROM conversation.care_tasks AS u
                       JOIN customer.customers_v AS um ON um.id = u.customer_id
                       WHERE u.status = 'open' AND u.kind = 'unhappy' AND um.root_id = r.id))
@@ -1148,7 +1187,8 @@ func (q *Queries) PreviewOrderCare(ctx context.Context, arg PreviewOrderCarePara
 
 const previewSalesCare = `-- name: PreviewSalesCare :one
 WITH p AS (
-    SELECT $1::boolean AS second, $2::int AS days, $3::timestamptz AS since, $4::timestamptz AS now
+    SELECT $1::text AS kind, $2::int AS days, $3::timestamptz AS since, $4::timestamptz AS now,
+           $5::uuid AS vip_tag
 ),
 d AS (
     SELECT r.last_purchase_at
@@ -1158,7 +1198,12 @@ d AS (
     CROSS JOIN p
     WHERE r.id = r.root_id AND r.deleted_at IS NULL AND NOT r.do_not_contact AND NOT r.no_ads
       AND r.last_purchase_at IS NOT NULL
-      AND r.delivered_count >= 1 AND (r.delivered_count = 1) = p.second
+      AND r.delivered_count >= 1 AND (p.kind = 'vip' OR (r.delivered_count = 1) = (p.kind = 'second'))
+      AND (p.kind <> 'vip'
+           OR EXISTS (SELECT 1
+                      FROM customer.customer_tag_links_v AS l
+                      JOIN customer.customers_v AS lm ON lm.id = l.customer_id
+                      WHERE lm.root_id = r.id AND l.tag_id = p.vip_tag))
 )
 SELECT count(*)::int
 FROM d
@@ -1167,19 +1212,21 @@ WHERE d.at > p.since AND d.at <= p.now
 `
 
 type PreviewSalesCareParams struct {
-	Second bool
+	Kind   string
 	Days   int32
 	Since  time.Time
 	Now    time.Time
+	VipTag pgtype.UUID
 }
 
 // Số khách tới lượt mời mua trong khoảng (since, now], nếu kịch bản bật với days ngày.
 func (q *Queries) PreviewSalesCare(ctx context.Context, arg PreviewSalesCareParams) (int32, error) {
 	row := q.db.QueryRow(ctx, previewSalesCare,
-		arg.Second,
+		arg.Kind,
 		arg.Days,
 		arg.Since,
 		arg.Now,
+		arg.VipTag,
 	)
 	var column_1 int32
 	err := row.Scan(&column_1)

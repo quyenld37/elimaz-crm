@@ -171,9 +171,9 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `customer.create` | none | Phân quyền PQ-1 | owner, controller, director | Thêm khách hàng |
 | `customer.delete` | none | Phân quyền PQ-1 | owner | Xóa, khôi phục khách; xem danh sách khách đã xóa |
 | `customer.phone.read` | none | Phân quyền PQ-6 | owner | Xem đủ SĐT khách ở mọi API, phiếu in và tệp xuất; thiếu thì chỉ thấy 4 số cuối (xem mục "Che SĐT khách") |
-| `customer.care.read` | none | Chăm sóc khách | owner, store_manager, cs_lead, cs, sales, director | Xem việc cần chăm sóc, lịch sử, kịch bản, phản hồi; cờ và SĐT sai trong hồ sơ khách. Đơn, hội thoại của việc chỉ hiện theo giới hạn xem đơn và Page được xem |
-| `customer.care.work` | none | Chăm sóc khách | owner, store_manager, cs_lead, cs, sales, director | Thêm việc, ghi kết quả liên hệ, sửa kết quả của mình trong ngày |
-| `customer.care.manage` | none | Chăm sóc khách | owner, store_manager, cs_lead, director | Bật, tắt, sửa kịch bản; số lần liên hệ mỗi tuần; danh sách phản hồi |
+| `customer.care.read` | none | Chăm sóc khách | owner, store_manager, cs_lead, cs, sales, director | Xem việc cần chăm sóc, lịch sử, kịch bản, phản hồi, nhóm khách, khách chờ hàng, báo cáo; cờ và SĐT sai trong hồ sơ khách. Đơn, hội thoại của việc chỉ hiện theo giới hạn xem đơn và Page được xem |
+| `customer.care.work` | none | Chăm sóc khách | owner, store_manager, cs_lead, cs, sales, director | Thêm việc, ghi kết quả liên hệ, sửa kết quả của mình trong ngày; ghi, bỏ khách chờ hàng |
+| `customer.care.manage` | none | Chăm sóc khách | owner, store_manager, cs_lead, director | Bật, tắt, sửa kịch bản; số lần liên hệ mỗi tuần; danh sách phản hồi; nhóm khách |
 | `customer.merge` | none | M2 | owner | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | none | M2 | owner | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | none | M2 | owner | Tạo, sửa nhãn khách và quy tắc nhãn |

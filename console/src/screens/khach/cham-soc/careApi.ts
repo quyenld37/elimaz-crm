@@ -2,6 +2,8 @@
 import * as api from "../../../api";
 import type {
   CareFlagsRequest,
+  CareGiftRequest,
+  CareGroupRequest,
   CareReasonOrderRequest,
   CareReasonRequest,
   CareResultRequest,
@@ -9,8 +11,12 @@ import type {
   CareRuleRequest,
   CareWeeklyMaxRequest,
   CreateCareTaskData,
+  CreateCareWaitRequest,
   ListCareHistoryData,
+  ListCareReportRowsData,
   ListCareTasksData,
+  ListCareWaitsData,
+  TagCondition,
 } from "../../../api";
 import { unwrap } from "../../../app/errors";
 import { queryKey } from "../../../app/queryClient";
@@ -59,3 +65,44 @@ export const orderCareReasons = (key: string, body: CareReasonOrderRequest) =>
 export const getCareProfile = (id: string) => unwrap(api.getCareProfile({ path: { id } }));
 export const setCareFlags = (key: string, { customerId, ...body }: CareFlagsRequest & { customerId: string }) =>
   unwrap(api.setCareFlags({ path: { id: customerId }, body, headers: idem(key) }));
+
+export const listCareGroups = () => unwrap(api.listCareGroups());
+/** Đếm khách đủ điều kiện; `groupId`: nhóm đang sửa, để cộng khách gắn tay. */
+export const previewCareGroup = (conditions: readonly TagCondition[], groupId: string | undefined) =>
+  unwrap(
+    api.previewCareGroup({
+      query: {
+        conditions: conditions.map((c) => `${c.field}:${c.op}:${String(c.value)}`),
+        ...(groupId === undefined ? {} : { groupId }),
+      },
+    }),
+  );
+/** `edit` có: sửa nhóm đó, người khác vừa sửa thì báo lỗi. */
+export const saveCareGroup = (
+  key: string,
+  { edit, ...body }: CareGroupRequest & { edit?: { id: string; version: number } },
+) =>
+  unwrap(
+    edit === undefined
+      ? api.createCareGroup({ body, headers: idem(key) })
+      : api.updateCareGroup({
+          path: { id: edit.id },
+          body: { ...body, version: edit.version },
+          headers: idem(key),
+        }),
+  );
+export const deleteCareGroup = (key: string, { id }: { id: string }) =>
+  unwrap(api.deleteCareGroup({ path: { id }, headers: idem(key) }));
+
+export const previewCareGift = (id: string) => unwrap(api.previewCareGift({ path: { id } }));
+export const giveCareGift = (key: string, { id, ...body }: CareGiftRequest & { id: string }) =>
+  unwrap(api.giveCareGift({ path: { id }, body, headers: idem(key) }));
+
+export const listCareWaits = (query: NonNullable<ListCareWaitsData["query"]>) => unwrap(api.listCareWaits({ query }));
+export const createCareWait = (key: string, body: CreateCareWaitRequest) =>
+  unwrap(api.createCareWait({ body, headers: idem(key) }));
+export const cancelCareWait = (key: string, { id }: { id: string }) =>
+  unwrap(api.cancelCareWait({ path: { id }, headers: idem(key) }));
+
+export const getCareReport = (days: number) => unwrap(api.getCareReport({ query: { days } }));
+export const listCareReportRows = (query: ListCareReportRowsData["query"]) => unwrap(api.listCareReportRows({ query }));

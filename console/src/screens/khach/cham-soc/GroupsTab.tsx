@@ -8,11 +8,11 @@ import { useWriteAction } from "../../../app/idempotency";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { EmptyBlock, ListPending, LockedItems, failToast, formatCount, usePerms } from "../../../shared/khung";
-import { careKey } from "./careApi";
+import type { CareGroup } from "../../../api";
+import { careKey, listCareGroups, saveCareGroup } from "./careApi";
 import { GiftPopup } from "./GiftPopup";
 import { GroupPopup } from "./GroupPopup";
-import { listCareGroups, saveCareGroup } from "./nextApi";
-import { conditionText, discountText, type CareGroup } from "./nextRules";
+import { conditionText, discountText } from "./groupRules";
 import { useCareReload } from "./useCare";
 
 const share = (bp: number) => `${(bp / 100).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`;
@@ -30,7 +30,7 @@ export function GroupsTab({ manage }: { manage: boolean }) {
   };
   const turn = async (g: CareGroup, enabled: boolean) => {
     const r = await save.run({
-      id: g.id,
+      edit: { id: g.id, version: g.version },
       name: g.name,
       conditions: g.conditions,
       discount: g.discount,
