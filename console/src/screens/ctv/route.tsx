@@ -1,10 +1,10 @@
 // Bộ màn CTV (chương trình cộng tác viên): danh sách, sổ, kỳ chi, báo cáo, cài đặt. Tự đăng ký
 // (quy ước src/app/loadScreens.ts). Mọi màn đọc cần affiliate.read; nút ghi hiện theo quyền riêng của từng việc.
-// Menu: Báo cáo CTV là dòng khóa (app/menu.ts); Quy tắc hoa hồng là một tab của Cài đặt CTV.
+// Quy tắc hoa hồng là một tab của Cài đặt CTV.
 import { Navigate, useParams } from "react-router";
-import { DangLamLai } from "../../shell/DangLamLai";
 import type { ScreenRoute } from "../../app/loadScreens";
 import { AffiliateList } from "./AffiliateList";
+import { AffiliateReport } from "./AffiliateReport";
 import { LedgerScreen } from "./LedgerScreen";
 import { PayoutRuns } from "./PayoutRuns";
 import { CtvSettings } from "./settings/CtvSettings";
@@ -51,6 +51,14 @@ export const screens: readonly ScreenRoute[] = [
     element: <PayoutRuns />,
   },
   {
+    path: "/ctv/bao-cao",
+    label: "Báo cáo CTV",
+    group: "CTV",
+    permission: "affiliate.read",
+    order: 40,
+    element: <AffiliateReport />,
+  },
+  {
     path: "/ctv/cai-dat",
     label: "Cài đặt CTV",
     group: "CTV",
@@ -66,7 +74,6 @@ export const screens: readonly ScreenRoute[] = [
     order: 880,
     element: <Navigate to="/ctv/cai-dat?tab=quy-tac" replace />,
   },
-  { ...hidden, path: "/ctv/bao-cao", label: "Báo cáo CTV", order: 890, element: <DangLamLai /> },
   { ...hidden, path: "/ctv/ky-chi/:id", label: "Kỳ chi", order: 900, element: <RunRedirect /> },
   { ...hidden, path: "/ctv/:id", label: "Hồ sơ CTV", order: 910, element: <AffiliateRedirect /> },
 ];

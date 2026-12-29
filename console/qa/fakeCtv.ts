@@ -6,6 +6,7 @@ import type {
   AffiliateBalances,
   AffiliateDetail,
   AffiliateListItem,
+  AffiliateReportRow,
   AffiliateStatus,
   AffiliateTier,
   Attribution,
@@ -1537,6 +1538,69 @@ function once(idem: string | undefined, work: () => Answer): Answer {
   return answer;
 }
 
+/** Báo cáo CTV: đơn cộng từ ghi nhận và hoa hồng; lượt bấm bịa theo số thứ tự CTV và ngày, có người 0 lượt bấm. */
+function report(q: URLSearchParams, thu: readonly string[]): Answer {
+  if (thu.includes("cham")) return { status: 200, body: null, hang: true };
+  if (thu.includes("cam")) return fail(403, "forbidden");
+  if (thu.includes("loi")) return fail(500, "internal");
+  const from = Date.parse(q.get("from") ?? "");
+  const to = Date.parse(q.get("to") ?? "");
+  if (!(to > from) || to - from > 366 * DAY) return fail(422, "invalid_input");
+  if (thu.includes("rong")) return { status: 200, body: { byAffiliate: [], byDay: [] } };
+  const vnDay = (ms: number) => new Date(ms + 7 * 3_600_000).toISOString().slice(0, 10);
+  const days = new Map<string, { day: string; clicks: number; orders: number; commission: number }>();
+  const onDay = (day: string) => {
+    const d = days.get(day) ?? { day, clicks: 0, orders: 0, commission: 0 };
+    days.set(day, d);
+    return d;
+  };
+  const now = Date.now();
+  const byAffiliate = CTV_ROWS.flatMap((r, i): AffiliateReportRow[] => {
+    const a = r.affiliate;
+    if (a.code === undefined) return [];
+    let clicks = 0;
+    for (let t = from, k = 0; t < Math.min(to, now); t += DAY, k++) {
+      const n = i % 5 === 0 ? 0 : (i * 7 + k * 3) % 11;
+      clicks += n;
+      if (n > 0) onDay(vnDay(t)).clicks += n;
+    }
+    const mine = ATTRIBUTIONS.filter((x) => {
+      const t = Date.parse(x.attributedAt);
+      return x.affiliateId === a.id && x.reviewStatus !== "rejected" && t >= from && t < to;
+    });
+    const own = COMMISSIONS.filter((c) => c.affiliateId === a.id && mine.some((x) => x.orderId === c.orderId));
+    const sum = (s: Commission["status"]) => own.filter((c) => c.status === s).reduce((n, c) => n + netOf(c), 0);
+    for (const x of mine) onDay(vnDay(Date.parse(x.attributedAt))).orders += 1;
+    if (clicks === 0 && mine.length === 0) return [];
+    const [estimated, pending, approved, paid] = [sum("estimated"), sum("pending"), sum("approved"), sum("paid")];
+    const delivered = mine.filter((x) => x.orderStatus === "delivered").length;
+    return [
+      {
+        affiliateId: a.id,
+        code: a.code,
+        fullName: a.fullName,
+        tier: a.tier,
+        clicks,
+        orders: mine.length,
+        returningOrders: Math.floor(mine.length / 3),
+        cancelledOrders: mine.filter((x) => ["cancelled", "returned"].includes(x.orderStatus)).length,
+        deliveredAmount: own
+          .filter((c) => ["pending", "approved", "paid"].includes(c.status))
+          .reduce((n, c) => n + c.eligibleAmount, 0),
+        estimated,
+        pending,
+        approved,
+        paid,
+        deliveredOrders: delivered,
+        keptOrders: delivered,
+        commission: estimated + pending + approved + paid,
+      },
+    ];
+  });
+  const byDay = [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+  return { status: 200, body: { byAffiliate, byDay } };
+}
+
 export function ctvGia(
   method: string,
   url: URL,
@@ -1560,6 +1624,7 @@ export function ctvGia(
   if (own !== undefined) return own;
   const run = KY_CHI.handle(method, path, body, off, (work) => once(idem, work));
   if (run !== undefined) return run;
+  if (path === "/affiliate-reports/summary" && method === "GET") return report(url.searchParams, off);
   if (path === "/affiliates") {
     if (method === "GET") return list(url.searchParams);
     return method === "POST" ? once(idem, () => create(body)) : undefined;

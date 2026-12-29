@@ -100,6 +100,10 @@ export { INPUT, MoneyInput } from "./MoneyInput";
 /** Ô chọn ngày; ô chọn ngày và giờ (lịch shadcn). Không dùng ô ngày của trình duyệt, lint chặn. */
 export { DateField, dayText, toKey } from "./DateField";
 export { DateTimeField, TimeSelects } from "./DateTimeField";
+/** Ô chọn khoảng ngày của báo cáo và luật chọn kỳ (tối đa 366 ngày, giờ Việt Nam). */
+export { PeriodPicker } from "./PeriodPicker";
+export { addDays, parsePeriod, periodError, presetPeriod, vnToday, writePeriod } from "./period";
+export type { Period } from "./period";
 /** Ô chữ có nhãn, câu chỉ dẫn (help) và lỗi dưới ô. */
 export { TextField } from "./TextField";
 /** Quyền của người xem: can("order.create"). */

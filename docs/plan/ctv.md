@@ -48,7 +48,7 @@ Phần A, dữ liệu giả:
 - [x] 4. Sổ hoa hồng và mục Cần xem
 - [x] 5. Kỳ chi
 - [x] 6. Cài đặt CTV: chương trình, quy tắc, thuế, điều khoản, đối soát sổ
-- [ ] 7. Báo cáo CTV (khóa, để sau: phần phụ, chủ shop 23/12)
+- [ ] 7. Báo cáo CTV (chủ shop mở khóa 29/12; màn đã nối API, chủ shop chốt giao diện 29/12; chờ lên trang thật; Xuất dữ liệu còn khóa)
 - [x] 8. Tự kiểm trọn luồng ở 1512 và 375 (xong 27/12) → chủ shop chốt giao diện 28/12
 
 Phần B:
@@ -58,7 +58,7 @@ Phần B:
 - [x] 11. Chống gian lận: 5 luật (làm trước việc 9)
 - [x] 12. Đơn lúc tạm dừng, số Đang giữ, bỏ CTV khỏi đơn (chủ shop duyệt 28/12)
 
-**Khóa, để sau:** Báo cáo CTV (việc 7); chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
+**Khóa, để sau:** chứng từ khấu trừ thuế cho từng CTV; tệp kê khai thuế 05/KK-TNCN; tính đơn chốt trong chat; báo tin cho CTV khi được duyệt, được trả.
 
 ## Duyệt hoa hồng không phụ thuộc hãng vận chuyển (chủ shop 24/12)
 
