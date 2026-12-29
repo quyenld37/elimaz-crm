@@ -40,6 +40,15 @@ const (
 	AppliesAllOrders = "all_orders"
 )
 
+// Place là nơi hỏi giá chiến dịch (ActiveForVariants).
+type Place int
+
+// Các nơi hỏi giá chiến dịch.
+const (
+	PlaceWeb   Place = iota // website: mọi chiến dịch
+	PlaceStaff              // đơn nhân viên lên, chốt live: chỉ chiến dịch AppliesAllOrders
+)
+
 // maxSafeInteger là Number.MAX_SAFE_INTEGER: ngoài vùng này phép nhân số thực của website không còn chính xác, nên
 // chiến dịch không áp (giá thật của shop nhỏ hơn rất nhiều).
 const maxSafeInteger = 1<<53 - 1
@@ -115,7 +124,7 @@ func BestCampaign(cands []WebCampaign, list int64) (Applied, bool) {
 		}
 		if !found || price < best.UnitPrice || (price == best.UnitPrice && c.ID.String() < best.CampaignID.String()) {
 			best = Applied{
-				CampaignID: c.ID, Revision: c.Revision, Percent: c.Percent, AllowCoupon: c.AllowCoupon,
+				CampaignID: c.ID, Name: c.Name, Revision: c.Revision, Percent: c.Percent, AllowCoupon: c.AllowCoupon,
 				UnitPrice: price, Discount: list - price,
 			}
 			found = true

@@ -217,3 +217,54 @@ func (e *claimEnv) signaled(topic, id string) bool {
 	}
 	return false
 }
+
+// KM-5: chốt live không có người xem giá nên máy chủ tự áp chiến dịch mọi đơn đang chạy, cả lúc tạo đơn nháp lẫn lúc thêm
+// món; món đang có được cộng số lượng thì phần giảm nhân lại. Chiến dịch dừng: món cũ giữ giá, món mới giá thường.
+func TestLiveClaim_Campaign(t *testing.T) {
+	t.Parallel()
+	e := newClaimEnv(t)
+	v1, v2, v3 := e.variant(10), e.variant(10), e.variant(10)
+	camp := e.allOrdersCampaign(20)
+	k := e.customer("Chị Hoa")
+	c1 := e.comment(e.fbPage, k, "6100000000000011", "chốt", time.Now())
+	first, err := e.claim(e.an, c1.id, newClaim(v1, 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Order.LineDiscountTotal != 30_000 {
+		t.Fatalf("đơn chốt: giảm %d, mong 30000", first.Order.LineDiscountTotal)
+	}
+	add := func(from string, version int64, items ...conversation.LiveClaimItem) order.Order {
+		t.Helper()
+		c := e.comment(e.fbPage, k, from, "thêm", time.Now())
+		res, err := e.claim(e.an, c.id, conversation.LiveClaimInput{
+			Mode: conversation.LiveClaimAddToDraft, OrderID: &first.Order.ID, ExpectedVersion: version, Items: items,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Order
+	}
+	o := add("6100000000000012", first.Order.Version, conversation.LiveClaimItem{VariantID: v1, Qty: 1}, conversation.LiveClaimItem{VariantID: v2, Qty: 1})
+	if o.LineDiscountTotal != 90_000 {
+		t.Fatalf("sau khi thêm: giảm %d, mong 90000", o.LineDiscountTotal)
+	}
+	e.exec(`UPDATE promotion.web_campaigns SET state = 'paused' WHERE id = $1`, camp)
+	o = add("6100000000000013", o.Version, conversation.LiveClaimItem{VariantID: v1, Qty: 1}, conversation.LiveClaimItem{VariantID: v3, Qty: 1})
+	if o.LineDiscountTotal != 120_000 {
+		t.Fatalf("sau khi chiến dịch dừng: giảm %d, mong 120000", o.LineDiscountTotal)
+	}
+	if n := e.count(`SELECT count(*) FROM ord.order_items WHERE order_id = $1 AND web_campaign_id = $2`, o.ID, camp); n != 2 {
+		t.Fatalf("%d dòng có chiến dịch, mong 2", n)
+	}
+}
+
+// allOrdersCampaign chèn chiến dịch đang bật percent % cả shop, áp mọi đơn.
+func (e *claimEnv) allOrdersCampaign(percent int) uuid.UUID {
+	e.t.Helper()
+	id := uuid.New()
+	e.exec(`INSERT INTO promotion.web_campaigns (id, tenant_id, seller_id, name, percent, scope, applies_to, state, starts_at, ends_at, created_by)
+		VALUES ($1, $2, $3, 'Mọi đơn', $4, 'all', 'all_orders', 'enabled', now() - interval '1 hour', now() + interval '1 day', $5)`,
+		id, e.tenant, e.shop.Seller, percent, e.an.UserID)
+	return id
+}

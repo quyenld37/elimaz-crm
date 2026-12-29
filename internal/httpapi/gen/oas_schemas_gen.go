@@ -9540,6 +9540,61 @@ func (s *CallbackTaskStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/CampaignPrice
+type CampaignPrice struct {
+	VariantId uuid.UUID `json:"variantId"`
+	ListPrice Money     `json:"listPrice"`
+	// Bỏ khi không có chiến dịch nào áp được.
+	Campaign OptLineCampaign `json:"campaign"`
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *CampaignPrice) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetListPrice returns the value of ListPrice.
+func (s *CampaignPrice) GetListPrice() Money {
+	return s.ListPrice
+}
+
+// GetCampaign returns the value of Campaign.
+func (s *CampaignPrice) GetCampaign() OptLineCampaign {
+	return s.Campaign
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *CampaignPrice) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetListPrice sets the value of ListPrice.
+func (s *CampaignPrice) SetListPrice(val Money) {
+	s.ListPrice = val
+}
+
+// SetCampaign sets the value of Campaign.
+func (s *CampaignPrice) SetCampaign(val OptLineCampaign) {
+	s.Campaign = val
+}
+
+// Ref: #/components/schemas/CampaignPriceList
+type CampaignPriceList struct {
+	Items []CampaignPrice `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *CampaignPriceList) GetItems() []CampaignPrice {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *CampaignPriceList) SetItems(val []CampaignPrice) {
+	s.Items = val
+}
+
+func (*CampaignPriceList) quoteStaffCampaignsRes() {}
+
 // Ref: #/components/schemas/CampaignTarget
 type CampaignTarget struct {
 	ID uuid.UUID `json:"id"`
@@ -21202,7 +21257,8 @@ type CreateOrderRequestItemsItem struct {
 	LineDiscount OptMoney  `json:"lineDiscount"`
 	// Giá bán nhân viên gõ; bỏ trống là giá hiện hành của biến thể. Đơn web, đơn
 	// chốt live gửi → 400.
-	UnitPrice OptMoney `json:"unitPrice"`
+	UnitPrice OptMoney           `json:"unitPrice"`
+	Campaign  OptLineCampaignRef `json:"campaign"`
 }
 
 // GetVariantId returns the value of VariantId.
@@ -21225,6 +21281,11 @@ func (s *CreateOrderRequestItemsItem) GetUnitPrice() OptMoney {
 	return s.UnitPrice
 }
 
+// GetCampaign returns the value of Campaign.
+func (s *CreateOrderRequestItemsItem) GetCampaign() OptLineCampaignRef {
+	return s.Campaign
+}
+
 // SetVariantId sets the value of VariantId.
 func (s *CreateOrderRequestItemsItem) SetVariantId(val uuid.UUID) {
 	s.VariantId = val
@@ -21243,6 +21304,11 @@ func (s *CreateOrderRequestItemsItem) SetLineDiscount(val OptMoney) {
 // SetUnitPrice sets the value of UnitPrice.
 func (s *CreateOrderRequestItemsItem) SetUnitPrice(val OptMoney) {
 	s.UnitPrice = val
+}
+
+// SetCampaign sets the value of Campaign.
+func (s *CreateOrderRequestItemsItem) SetCampaign(val OptLineCampaignRef) {
+	s.Campaign = val
 }
 
 // Dấu giới thiệu (affiliate, P2); chỉ chuỗi.
@@ -25586,7 +25652,8 @@ type EditOrderLine struct {
 	LineDiscount OptMoney  `json:"lineDiscount"`
 	// Giá bán nhân viên gõ; bỏ trống thì dòng đang có giữ giá cũ, dòng mới lấy giá
 	// hiện hành. Đơn web, đơn chốt live gửi → 400.
-	UnitPrice OptMoney `json:"unitPrice"`
+	UnitPrice OptMoney           `json:"unitPrice"`
+	Campaign  OptLineCampaignRef `json:"campaign"`
 }
 
 // GetItemId returns the value of ItemId.
@@ -25614,6 +25681,11 @@ func (s *EditOrderLine) GetUnitPrice() OptMoney {
 	return s.UnitPrice
 }
 
+// GetCampaign returns the value of Campaign.
+func (s *EditOrderLine) GetCampaign() OptLineCampaignRef {
+	return s.Campaign
+}
+
 // SetItemId sets the value of ItemId.
 func (s *EditOrderLine) SetItemId(val OptUUID) {
 	s.ItemId = val
@@ -25637,6 +25709,11 @@ func (s *EditOrderLine) SetLineDiscount(val OptMoney) {
 // SetUnitPrice sets the value of UnitPrice.
 func (s *EditOrderLine) SetUnitPrice(val OptMoney) {
 	s.UnitPrice = val
+}
+
+// SetCampaign sets the value of Campaign.
+func (s *EditOrderLine) SetCampaign(val OptLineCampaignRef) {
+	s.Campaign = val
 }
 
 // Ref: #/components/schemas/EditPostedStockDocumentRequest
@@ -25855,6 +25932,9 @@ type Error struct {
 	// M3-31).
 	StatementId OptUUID     `json:"statementId"`
 	Quote       OptWebQuote `json:"quote"`
+	// Chỉ có ở campaign_changed — giá chiến dịch hiện tại của các dòng lệch, theo
+	// thứ tự gửi (KM-5).
+	CampaignPrices []CampaignPrice `json:"campaignPrices"`
 	// Chỉ có ở item_unavailable — biến thể không bán được trên web, theo thứ tự
 	// gửi (Task 194); ở out_of_stock — đúng một phần tử, biến thể của variantId
 	// (chốt comment live đọc mảng, Task 172).
@@ -25974,6 +26054,11 @@ func (s *Error) GetStatementId() OptUUID {
 // GetQuote returns the value of Quote.
 func (s *Error) GetQuote() OptWebQuote {
 	return s.Quote
+}
+
+// GetCampaignPrices returns the value of CampaignPrices.
+func (s *Error) GetCampaignPrices() []CampaignPrice {
+	return s.CampaignPrices
 }
 
 // GetVariantIds returns the value of VariantIds.
@@ -26139,6 +26224,11 @@ func (s *Error) SetStatementId(val OptUUID) {
 // SetQuote sets the value of Quote.
 func (s *Error) SetQuote(val OptWebQuote) {
 	s.Quote = val
+}
+
+// SetCampaignPrices sets the value of CampaignPrices.
+func (s *Error) SetCampaignPrices(val []CampaignPrice) {
+	s.CampaignPrices = val
 }
 
 // SetVariantIds sets the value of VariantIds.
@@ -26707,6 +26797,7 @@ func (*ErrorStatusCode) putCarrierCredentialsRes()          {}
 func (*ErrorStatusCode) putCustomerTagRuleRes()             {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
 func (*ErrorStatusCode) putViewLimitsRes()                  {}
+func (*ErrorStatusCode) quoteStaffCampaignsRes()            {}
 func (*ErrorStatusCode) receiveReturnRes()                  {}
 func (*ErrorStatusCode) recordAffiliatePayoutPaidRes()      {}
 func (*ErrorStatusCode) recordCallbackOutcomeRes()          {}
@@ -34128,6 +34219,100 @@ func (s *LegacyReturnPage) SetNextCursor(val OptString) {
 }
 
 func (*LegacyReturnPage) listLegacyReturnsRes() {}
+
+// Ref: #/components/schemas/LineCampaign
+type LineCampaign struct {
+	ID uuid.UUID `json:"id"`
+	// Rỗng khi chiến dịch đã xóa.
+	Name         string `json:"name"`
+	Percent      int32  `json:"percent"`
+	UnitDiscount Money  `json:"unitDiscount"`
+	// False → tiền của dòng nằm ngoài phần được áp mã giảm giá.
+	AllowCoupon bool `json:"allowCoupon"`
+}
+
+// GetID returns the value of ID.
+func (s *LineCampaign) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *LineCampaign) GetName() string {
+	return s.Name
+}
+
+// GetPercent returns the value of Percent.
+func (s *LineCampaign) GetPercent() int32 {
+	return s.Percent
+}
+
+// GetUnitDiscount returns the value of UnitDiscount.
+func (s *LineCampaign) GetUnitDiscount() Money {
+	return s.UnitDiscount
+}
+
+// GetAllowCoupon returns the value of AllowCoupon.
+func (s *LineCampaign) GetAllowCoupon() bool {
+	return s.AllowCoupon
+}
+
+// SetID sets the value of ID.
+func (s *LineCampaign) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *LineCampaign) SetName(val string) {
+	s.Name = val
+}
+
+// SetPercent sets the value of Percent.
+func (s *LineCampaign) SetPercent(val int32) {
+	s.Percent = val
+}
+
+// SetUnitDiscount sets the value of UnitDiscount.
+func (s *LineCampaign) SetUnitDiscount(val Money) {
+	s.UnitDiscount = val
+}
+
+// SetAllowCoupon sets the value of AllowCoupon.
+func (s *LineCampaign) SetAllowCoupon(val bool) {
+	s.AllowCoupon = val
+}
+
+// Chiến dịch áp cho dòng và số tiền giảm mỗi cái nhân viên đang thấy (KM-5). Máy
+// chủ tính lại: khác hoặc đã hết → 409 campaign_changed kèm campaignPrices, không ghi
+// gì. Gửi cùng unitPrice hay lineDiscount khác 0, ở đơn web, đơn đổi hàng → 400.
+// Không phải giảm tay: không cần order.discount. Khi sửa đơn, gửi đúng chiến dịch
+// đang lưu của dòng thì giữ số giảm mỗi cái đó (kể cả chiến dịch đã hết),
+// nhân theo số lượng; dòng đang có chiến dịch mà không gửi, lại đổi số
+// lượng, giá hay giảm dòng → mất chiến dịch.
+// Ref: #/components/schemas/LineCampaignRef
+type LineCampaignRef struct {
+	ID           uuid.UUID `json:"id"`
+	UnitDiscount Money     `json:"unitDiscount"`
+}
+
+// GetID returns the value of ID.
+func (s *LineCampaignRef) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetUnitDiscount returns the value of UnitDiscount.
+func (s *LineCampaignRef) GetUnitDiscount() Money {
+	return s.UnitDiscount
+}
+
+// SetID sets the value of ID.
+func (s *LineCampaignRef) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetUnitDiscount sets the value of UnitDiscount.
+func (s *LineCampaignRef) SetUnitDiscount(val Money) {
+	s.UnitDiscount = val
+}
 
 type ListAgedReservationsState string
 
@@ -42871,6 +43056,98 @@ func (o OptLedgerEntryReasonCode) Or(d LedgerEntryReasonCode) LedgerEntryReasonC
 	return d
 }
 
+// NewOptLineCampaign returns new OptLineCampaign with value set to v.
+func NewOptLineCampaign(v LineCampaign) OptLineCampaign {
+	return OptLineCampaign{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLineCampaign is optional LineCampaign.
+type OptLineCampaign struct {
+	Value LineCampaign
+	Set   bool
+}
+
+// IsSet returns true if OptLineCampaign was set.
+func (o OptLineCampaign) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLineCampaign) Reset() {
+	var v LineCampaign
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLineCampaign) SetTo(v LineCampaign) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLineCampaign) Get() (v LineCampaign, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLineCampaign) Or(d LineCampaign) LineCampaign {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptLineCampaignRef returns new OptLineCampaignRef with value set to v.
+func NewOptLineCampaignRef(v LineCampaignRef) OptLineCampaignRef {
+	return OptLineCampaignRef{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptLineCampaignRef is optional LineCampaignRef.
+type OptLineCampaignRef struct {
+	Value LineCampaignRef
+	Set   bool
+}
+
+// IsSet returns true if OptLineCampaignRef was set.
+func (o OptLineCampaignRef) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptLineCampaignRef) Reset() {
+	var v LineCampaignRef
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptLineCampaignRef) SetTo(v LineCampaignRef) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptLineCampaignRef) Get() (v LineCampaignRef, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptLineCampaignRef) Or(d LineCampaignRef) LineCampaignRef {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptListAgedReservationsState returns new OptListAgedReservationsState with value set to v.
 func NewOptListAgedReservationsState(v ListAgedReservationsState) OptListAgedReservationsState {
 	return OptListAgedReservationsState{
@@ -50430,6 +50707,9 @@ type OrderItem struct {
 	// Khối lượng một cái, gram (bảng sản phẩm ở tab In và đóng gói); chỉ getOrder
 	// điền, biến thể chưa nhập khối lượng thì bỏ.
 	WeightGrams OptInt32 `json:"weightGrams"`
+	// Chiến dịch đang áp trên dòng của đơn nhân viên, đơn chốt live (KM-5); chỉ
+	// getOrder điền, đơn web và dòng không có chiến dịch thì bỏ.
+	Campaign OptLineCampaign `json:"campaign"`
 }
 
 // GetID returns the value of ID.
@@ -50492,6 +50772,11 @@ func (s *OrderItem) GetWeightGrams() OptInt32 {
 	return s.WeightGrams
 }
 
+// GetCampaign returns the value of Campaign.
+func (s *OrderItem) GetCampaign() OptLineCampaign {
+	return s.Campaign
+}
+
 // SetID sets the value of ID.
 func (s *OrderItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -50550,6 +50835,11 @@ func (s *OrderItem) SetThumbnail(val OptProductCover) {
 // SetWeightGrams sets the value of WeightGrams.
 func (s *OrderItem) SetWeightGrams(val OptInt32) {
 	s.WeightGrams = val
+}
+
+// SetCampaign sets the value of Campaign.
+func (s *OrderItem) SetCampaign(val OptLineCampaign) {
+	s.Campaign = val
 }
 
 // Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
@@ -59003,6 +59293,21 @@ func (s *QuickReply) SetTitle(val string) {
 // SetPayload sets the value of Payload.
 func (s *QuickReply) SetPayload(val string) {
 	s.Payload = val
+}
+
+// Ref: #/components/schemas/QuoteStaffCampaignsRequest
+type QuoteStaffCampaignsRequest struct {
+	VariantIds []uuid.UUID `json:"variantIds"`
+}
+
+// GetVariantIds returns the value of VariantIds.
+func (s *QuoteStaffCampaignsRequest) GetVariantIds() []uuid.UUID {
+	return s.VariantIds
+}
+
+// SetVariantIds sets the value of VariantIds.
+func (s *QuoteStaffCampaignsRequest) SetVariantIds(val []uuid.UUID) {
+	s.VariantIds = val
 }
 
 // Ref: #/components/schemas/ReadinessItem

@@ -109,7 +109,7 @@ Plan: `khuyen-mai-man-hinh.md`, `khuyen-mai-may-chu.md`.
 | KM-3 | Danh sách gộp, trạng thái từng mã | Opus | ✅ Đã pass | 25/12 | Pull request 120: `reviewer` ĐẠT, CI xanh, đã gộp |
 | Màn 5 | Nối API thật | Opus | ✅ Đã pass | 25/12 | tsc, eslint sạch; vitest 64 test đạt; trọn luồng với máy chủ thật ở `TestCouponFlow_ScreenToOrder` (CI); tự bấm trên dữ liệu giả ở 1512, xem 768, 375. Nghiệm thu với máy chủ thật 27/12: đạt 27 bước; bấm lại 28/12 trên bản mới nhất: đạt 31 bước, [lượt chạy 52145081841](https://github.com/quyenld37/elimaz-crm/actions/runs/52145081841) |
 | KM-4 | Chiến dịch: nơi áp, danh mục con, báo trùng | Opus | ✅ Xong | 28/12 | Pull request mang dòng này: thêm Nơi áp (chưa có tác dụng ở đơn nhân viên tới khi KM-5 gộp), danh mục cha tính cả danh mục con, số sản phẩm trùng chiến dịch khác. Test chạy ở CI |
-| KM-5 | Giá chiến dịch ở đơn nhân viên lên | Opus | ⬜ Chưa |  |  |
+| KM-5 | Giá chiến dịch ở đơn nhân viên lên | Opus | ✅ Xong | 29/12 | Pull request mang dòng này: đơn nhân viên và chốt live lấy giá chiến dịch "Mọi đơn", lệch giá thì báo giá mới, sửa đơn giữ giá đã chốt (ADR-56). Form đơn chưa nối (Màn 6 Bước 3). Test chạy ở CI |
 | Màn 6 | Chiến dịch giảm giá | Sonnet | ⬜ Chưa |  |  |
 | KM-6 | Mã sinh nhật dùng ở đơn nhân viên | Sonnet | ✅ Xong | 28/12 | Pull request mang dòng này; `TestBirthdayCoupon_StaffOrder`, `TestBirthdayCoupon_WebStillWorks` |
 | Màn 8 | Quà sinh nhật | Sonnet | ⬜ Chưa |  |  |

@@ -1581,6 +1581,10 @@ type PutViewLimitsRes interface {
 	putViewLimitsRes()
 }
 
+type QuoteStaffCampaignsRes interface {
+	quoteStaffCampaignsRes()
+}
+
 type ReceiveReturnRes interface {
 	receiveReturnRes()
 }

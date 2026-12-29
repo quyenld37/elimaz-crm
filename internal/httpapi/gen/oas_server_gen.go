@@ -2784,6 +2784,15 @@ type Handler interface {
 	//
 	// PUT /api/v1/identity/view-limits
 	PutViewLimits(ctx context.Context, req *ViewLimits, params PutViewLimitsParams) (PutViewLimitsRes, error)
+	// QuoteStaffCampaigns implements quoteStaffCampaigns operation.
+	//
+	// Chỉ tính chiến dịch đang chạy áp "Mọi đơn" (appliesTo = all_orders). Biến thể
+	// không bán được thì không có trong kết quả; biến thể không có chiến dịch thì
+	// dòng không có campaign. Lúc tạo, sửa đơn máy chủ tính lại: lệch → 409
+	// campaign_changed kèm giá mới.
+	//
+	// POST /api/v1/orders/campaign-prices
+	QuoteStaffCampaigns(ctx context.Context, req *QuoteStaffCampaignsRequest) (QuoteStaffCampaignsRes, error)
 	// ReceiveReturn implements receiveReturn operation.
 	//
 	// Phiếu đổi mà lúc nhận shop phải hoàn tiền (đơn thay thế đã hủy, rẻ hơn món
