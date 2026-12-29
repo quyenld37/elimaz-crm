@@ -87,7 +87,11 @@ it("tin có tệp chờ lâu: báo đang gửi tới 3 phút, chưa cho gửi l�
     sendStatus: "checking",
     attachments: [{ type: "video", status: "pending" }],
   });
-  expect(statusView(video)).toMatchObject({ kind: "line", text: "Đang gửi…", note: "Facebook đang nhận tệp, có thể tới 3 phút, chưa cần gửi lại" });
+  expect(statusView(video)).toMatchObject({
+    kind: "line",
+    text: "Đang gửi…",
+    note: "Facebook đang nhận tệp, có thể tới 3 phút, chưa cần gửi lại",
+  });
   expect(statusView({ ...video, attachments: [] })).toMatchObject({ kind: "line", text: "Đang kiểm tra" });
   expect(statusView({ ...video, sendStatus: "in_doubt" })).toMatchObject({
     kind: "fix",
