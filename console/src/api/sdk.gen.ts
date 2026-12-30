@@ -3922,7 +3922,7 @@ export const listCustomerPurchases = <ThrowOnError extends boolean = false>(
 /**
  * Sổ điểm của cả nhóm khách, mới nhất trước (TD-3)
  *
- * Sổ chỉ ghi thêm. Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
+ * Sổ chỉ ghi thêm. Không có order.read thì các dòng không có orderId, orderCode. Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
  */
 export const listCustomerPointEntries = <ThrowOnError extends boolean = false>(
   options: Options<ListCustomerPointEntriesData, ThrowOnError>,

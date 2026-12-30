@@ -2217,7 +2217,8 @@ type Handler interface {
 	ListCustomerMergeCandidates(ctx context.Context, params ListCustomerMergeCandidatesParams) (ListCustomerMergeCandidatesRes, error)
 	// ListCustomerPointEntries implements listCustomerPointEntries operation.
 	//
-	// Sổ chỉ ghi thêm. Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
+	// Sổ chỉ ghi thêm. Không có order.read thì các dòng không có orderId, orderCode. Khách
+	// không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
 	//
 	// GET /api/v1/customers/{id}/point-entries
 	ListCustomerPointEntries(ctx context.Context, params ListCustomerPointEntriesParams) (ListCustomerPointEntriesRes, error)

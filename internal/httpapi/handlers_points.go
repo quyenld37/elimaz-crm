@@ -19,12 +19,16 @@ import (
 
 // Vùng điểm của khách (plan tich-diem-may-chu, TD-3): sổ điểm, tặng và trừ tay.
 
-// ListCustomerPointEntries (GET /api/v1/customers/{id}/point-entries, customer.read): sổ điểm của cả nhóm khách, mới nhất
+// ListCustomerPointEntries (GET /api/v1/customers/{id}/point-entries, customer.detail): sổ điểm của cả nhóm khách, mới nhất
 // trước, kèm mã đơn (người bán mặc định, ADR-29) và tên người làm; con trỏ hỏng → 400 invalid_input; khách không có hay
-// của tenant khác → 404.
+// của tenant khác → 404. Không có order.read, hay đơn ngoài giới hạn xem đơn: dòng vẫn hiện, không có orderId, orderCode.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListCustomerPointEntries(ctx context.Context, params gen.ListCustomerPointEntriesParams) (gen.ListCustomerPointEntriesRes, error) {
+	u, ok := authUser(ctx)
+	if !ok {
+		return nil, errNoAuthUser
+	}
 	after, err := couponCursor(params.Cursor)
 	if err != nil {
 		return nil, err
@@ -39,9 +43,11 @@ func (h *handler) ListCustomerPointEntries(ctx context.Context, params gen.ListC
 		if err != nil {
 			return err
 		}
-		codes, err := pointOrderCodes(ctx, tx, entries)
-		if err != nil {
-			return err
+		var codes map[uuid.UUID]string // rỗng thì pointEntryOut bỏ cả orderId
+		if identity.Can(u, permOrdRead, nil) {
+			if codes, err = pointOrderCodes(ctx, tx, entries); err != nil {
+				return err
+			}
 		}
 		out.Items = make([]gen.PointEntry, 0, len(entries))
 		for _, e := range entries {

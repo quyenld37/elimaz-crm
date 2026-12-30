@@ -48,6 +48,8 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
   hồ sơ khách nên chỉ trả khi có thêm `customer.detail` (từ PQ-1, trước là `customer.read`) và `order.update`.
 - **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.detail` (route) và
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
+- **Sổ điểm của khách** (TD-3): `GET /api/v1/customers/{id}/point-entries` cần `customer.detail`. Thiếu `order.read`, hay
+  đơn ngoài giới hạn xem đơn (PQ-5): dòng vẫn hiện, không có `orderId`, `orderCode` (handler `ListCustomerPointEntries`).
 - **Thẻ khách cạnh khung chat** (HC-2): `GET /api/v1/conversations/{id}/customer-card` cần `conversation.read` (route),
   nhưng SĐT, chỉ số mua và gợi ý gộp chỉ có khi có thêm `customer.read` (thiếu: không SĐT, chỉ số bằng 0), ba khối đơn
   chỉ có khi có thêm `order.read` (thiếu: danh sách rỗng) và chỉ gồm đơn trong
@@ -168,7 +170,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `fulfillment.ship` | theo đích: warehouse | M1 | owner, controller, cs_lead, cs, director | Tạo, gửi vận đơn từ kho được giao |
 | `customer.read` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Xem, tìm danh sách khách (hồ sơ cần `customer.detail`) |
 | `customer.write` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Sửa hồ sơ khách, danh tính, địa chỉ, ghi chú, gắn nhãn |
-| `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng; lịch sử mua cần thêm `order.read` |
+| `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng, sổ điểm; lịch sử mua cần thêm `order.read` |
 | `customer.create` | none | Phân quyền PQ-1 | owner, controller, director | Thêm khách hàng |
 | `customer.delete` | none | Phân quyền PQ-1 | owner | Xóa, khôi phục khách; xem danh sách khách đã xóa |
 | `customer.phone.read` | none | Phân quyền PQ-6 | owner | Xem đủ SĐT khách ở mọi API, phiếu in và tệp xuất; thiếu thì chỉ thấy 4 số cuối (xem mục "Che SĐT khách") |

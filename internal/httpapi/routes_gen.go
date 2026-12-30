@@ -283,7 +283,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/customers/{id}/merge", OperationID: "mergeCustomer", Permission: "customer.merge", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/customers/{id}/merge-candidates", OperationID: "listCustomerMergeCandidates", Permission: "customer.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/customers/{id}/notes", OperationID: "addCustomerNote", Permission: "customer.write", Write: true, IdempotencyMode: "required", Auth: "access"},
-	{Method: "GET", Pattern: "GET /api/v1/customers/{id}/point-entries", OperationID: "listCustomerPointEntries", Permission: "customer.read", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/customers/{id}/point-entries", OperationID: "listCustomerPointEntries", Permission: "customer.detail", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/customers/{id}/points/adjust", OperationID: "adjustCustomerPoints", Permission: "customer.points.adjust", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/customers/{id}/purchases", OperationID: "listCustomerPurchases", Permission: "customer.detail", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/customers/{id}/restore", OperationID: "restoreCustomer", Permission: "customer.delete", Write: true, IdempotencyMode: "required", Auth: "access"},

@@ -4503,7 +4503,7 @@ export type PointEntry = {
      */
     balance: number;
     /**
-     * Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó
+     * Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó (thiếu order.read, ngoài giới hạn xem đơn)
      */
     orderId?: string;
     /**

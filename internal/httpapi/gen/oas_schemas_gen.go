@@ -58509,7 +58509,8 @@ type PointEntry struct {
 	Shortfall int `json:"shortfall"`
 	// Điểm của khách (cả nhóm hồ sơ) sau dòng này.
 	Balance int `json:"balance"`
-	// Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó.
+	// Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó (thiếu
+	// order.read, ngoài giới hạn xem đơn).
 	OrderId OptUUID `json:"orderId"`
 	// Đi cùng orderId.
 	OrderCode OptString `json:"orderCode"`

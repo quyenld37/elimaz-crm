@@ -199,7 +199,8 @@ func debit(ctx, tx, members []uuid.UUID, orderID, kind, points, allowShortfall b
 - **`ListPointEntries`:** đọc dòng của cả nhóm, mới nhất trước; cột số dư sau mỗi dòng tính bằng hàm cửa sổ trên
   `points + shortfall`.
 - **API:**
-  - `listCustomerPointEntries`: `GET /api/v1/customers/{id}/point-entries`, `customer.read`.
+  - `listCustomerPointEntries`: `GET /api/v1/customers/{id}/point-entries`, `customer.detail`; thiếu
+    `order.read` thì dòng không có mã đơn (sửa sau review 30/12).
   - `adjustCustomerPoints`: `POST /api/v1/customers/{id}/points/adjust`, `customer.points.adjust`, có `IdempotencyKey`.
     Lỗi `points_insufficient` (409, kèm số đang có). Audit ghi ở lớp HTTP (`h.audit`): số điểm, lý do; không ghi SĐT.
   - `getCustomer` thêm `points`; `listCustomers` thêm `points` cho từng dòng. Handler gọi `promotion.Balances` rồi ghép,

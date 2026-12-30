@@ -5,8 +5,12 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 
 	"elimaz.com.vn/crm/internal/testkit"
+	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
 
 const pointsManager = "tang-diem@elimaz.test" // customer.points.adjust
@@ -114,5 +118,43 @@ func TestAdjust_AuditNoPhone(t *testing.T) {
 	}
 	if strings.Contains(e.logs.String(), testkit.FakePhone) {
 		t.Error("log còn SĐT")
+	}
+}
+
+// Sổ điểm thuộc hồ sơ khách: chỉ có customer.read → 403. Không có order.read thì dòng theo đơn vẫn hiện nhưng không có
+// orderId, orderCode; có order.read thì có đủ.
+func TestCustomerPointEntries_Permissions(t *testing.T) {
+	t.Parallel()
+	e, id := newPointsEnv(t)
+	const listOnly, orderReader = "chi-xem-danh-sach-khach@elimaz.test", "xem-don-va-khach@elimaz.test"
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, listOnly, "active"), []string{"customer.read", "order.read"}, "all", "")
+	e.staff.Grant(t, e.tenant, e.staff.User(t, e.tenant, orderReader, "active"), []string{"customer.detail", "order.read"}, "all", "")
+	seed := reportseed.New(t, e.staff.Owner, e.tenant)
+	orderID := seed.Order(reportseed.OrderSpec{
+		Items:   []reportseed.Item{{Variant: seed.Variant(seed.Own(), "Đầm", "D-S"), Qty: 1, Price: 100000}},
+		History: []reportseed.Step{{To: "new", At: time.Date(2026, 11, 20, 3, 0, 0, 0, time.UTC)}},
+	})
+	e.staff.ExecSQL(t, e.tenant, `INSERT INTO promotion.point_entries (tenant_id, customer_id, order_id, kind, points)
+		VALUES ($1, $2, $3, 'earn', 9)`, e.tenant, uuid.MustParse(id), orderID)
+
+	path := "/api/v1/customers/" + id + "/point-entries"
+	expect(t, "chỉ có customer.read", e.send(http.MethodGet, path, listOnly, ""), http.StatusForbidden, "forbidden")
+	row := func(email string) map[string]any {
+		t.Helper()
+		items, _ := mustOK(t, email, e.send(http.MethodGet, path, email, ""), http.StatusOK)["items"].([]any)
+		if len(items) != 1 {
+			t.Fatalf("%s: %d dòng, mong 1", email, len(items))
+		}
+		m, _ := items[0].(map[string]any)
+		if m["kind"] != "earn" || m["points"] != float64(9) {
+			t.Errorf("%s: %v", email, m)
+		}
+		return m
+	}
+	if m := row(customerReader); m["orderId"] != nil || m["orderCode"] != nil {
+		t.Errorf("không có order.read mà thấy đơn: %v", m)
+	}
+	if m := row(orderReader); m["orderId"] != orderID.String() || m["orderCode"] == nil {
+		t.Errorf("có order.read mà thiếu đơn: %v", m)
 	}
 }

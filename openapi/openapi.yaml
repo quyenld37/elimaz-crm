@@ -3955,8 +3955,8 @@ paths:
     get:
       operationId: listCustomerPointEntries
       summary: 'Sổ điểm của cả nhóm khách, mới nhất trước (TD-3)'
-      description: 'Sổ chỉ ghi thêm. Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.'
-      x-permission: customer.read
+      description: 'Sổ chỉ ghi thêm. Không có order.read thì các dòng không có orderId, orderCode. Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.'
+      x-permission: customer.detail
       parameters:
         - $ref: "#/components/parameters/CustomerID"
         - $ref: "#/components/parameters/Cursor"
@@ -22515,7 +22515,7 @@ components:
         orderId:
           type: string
           format: uuid
-          description: Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó
+          description: Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó (thiếu order.read, ngoài giới hạn xem đơn)
         orderCode: {type: string, description: Đi cùng orderId}
         reason: {type: string, description: Lý do người tặng, trừ đã gõ}
         actorName: {type: string, description: Người làm; không có khi máy tự ghi}

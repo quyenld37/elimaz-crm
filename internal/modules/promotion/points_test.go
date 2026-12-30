@@ -406,7 +406,7 @@ func TestPoints_OtherTenant(t *testing.T) {
 	e.give(c, 10)
 	b := e.staff.Tenant(t, "B")
 	in := func(fn func(tx pgx.Tx) error) error {
-		return tenancy.WithTenant(t.Context(), e.staff.App, b, fn) //nolint:wrapcheck // test
+		return tenancy.WithTenant(t.Context(), e.staff.App, b, fn)
 	}
 	for name, fn := range map[string]func(tx pgx.Tx) error{
 		"Balance": func(tx pgx.Tx) error {
@@ -438,53 +438,70 @@ func TestPoints_OtherTenant(t *testing.T) {
 	e.wantPoints("tenant A không đổi", c, 10)
 }
 
-// TestPoints_Invariants (rapid): chuỗi cộng, trừ, trừ thiếu ngẫu nhiên trên nhóm hai hồ sơ → sau mỗi bước, mỗi hồ sơ có
-// số dư = tổng (points + shortfall) của sổ, không âm; điểm của nhóm khớp mô hình.
+// pointsModel chạy các bước ngẫu nhiên trên nhóm hai hồ sơ và nhớ số điểm phải có của nhóm.
+type pointsModel struct {
+	*env
+	rt      *rapid.T
+	members []uuid.UUID
+	order   uuid.UUID
+	total   int
+}
+
+// step tặng, trừ tay hay trừ theo đơn (cho thiếu) một số điểm ngẫu nhiên, bắt đầu từ một hồ sơ ngẫu nhiên.
+func (m *pointsModel) step() {
+	points := rapid.IntRange(1, 60).Draw(m.rt, "points")
+	who := rapid.IntRange(0, 1).Draw(m.rt, "member")
+	own := []uuid.UUID{m.members[who], m.members[1-who]}
+	switch rapid.SampledFrom([]string{"give", "take", "force"}).Draw(m.rt, "op") {
+	case "give":
+		if _, err := m.adjust(own[0], points); err != nil {
+			m.rt.Fatal(err)
+		}
+		m.total += points
+	case "take":
+		_, err := m.adjust(own[0], -points)
+		if (err == nil) != (points <= m.total) {
+			m.rt.Fatalf("trừ %d khi có %d: %v", points, m.total, err)
+		}
+		if err == nil {
+			m.total -= points
+		}
+	case "force":
+		got, err := m.debit(own, m.order, points, true)
+		if err != nil || got != min(points, m.total) {
+			m.rt.Fatalf("trừ thiếu %d khi có %d: %d, %v", points, m.total, got, err)
+		}
+		m.total -= got
+	}
+}
+
+// check: số dư mỗi hồ sơ bằng tổng (points + shortfall) của sổ và không âm; cả nhóm khớp mô hình.
+func (m *pointsModel) check() {
+	sum := 0
+	for _, id := range m.members {
+		have := m.own(id)
+		ledger := m.count(`SELECT coalesce(sum(points + shortfall), 0) FROM promotion.point_entries WHERE customer_id = $1`, id)
+		if have < 0 || have != ledger {
+			m.rt.Fatalf("số dư %d, sổ %d", have, ledger)
+		}
+		sum += have
+	}
+	if sum != m.total {
+		m.rt.Fatalf("nhóm có %d, mô hình %d", sum, m.total)
+	}
+}
+
+// TestPoints_Invariants (rapid): chuỗi cộng, trừ, trừ thiếu ngẫu nhiên → bất biến của check đúng sau mỗi bước.
 func TestPoints_Invariants(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	rapid.Check(t, func(rt *rapid.T) {
-		members := []uuid.UUID{e.customer(), e.customer()}
-		order := e.order(members[0])
-		e.merge(members[0], members[1])
-		total := 0
+		m := &pointsModel{env: e, rt: rt, members: []uuid.UUID{e.customer(), e.customer()}}
+		m.order = e.order(m.members[0])
+		e.merge(m.members[0], m.members[1])
 		for range rapid.IntRange(1, 8).Draw(rt, "steps") {
-			points := rapid.IntRange(1, 60).Draw(rt, "points")
-			who := rapid.IntRange(0, 1).Draw(rt, "member")
-			own := []uuid.UUID{members[who], members[1-who]}
-			switch rapid.SampledFrom([]string{"give", "take", "force"}).Draw(rt, "op") {
-			case "give":
-				if _, err := e.adjust(own[0], points); err != nil {
-					rt.Fatal(err)
-				}
-				total += points
-			case "take":
-				_, err := e.adjust(own[0], -points)
-				if (err == nil) != (points <= total) {
-					rt.Fatalf("trừ %d khi có %d: %v", points, total, err)
-				}
-				if err == nil {
-					total -= points
-				}
-			case "force":
-				got, err := e.debit(own, order, points, true)
-				if err != nil || got != min(points, total) {
-					rt.Fatalf("trừ thiếu %d khi có %d: %d, %v", points, total, got, err)
-				}
-				total -= got
-			}
-			sum := 0
-			for _, m := range members {
-				have := e.own(m)
-				ledger := e.count(`SELECT coalesce(sum(points + shortfall), 0) FROM promotion.point_entries WHERE customer_id = $1`, m)
-				if have < 0 || have != ledger {
-					rt.Fatalf("số dư %d, sổ %d", have, ledger)
-				}
-				sum += have
-			}
-			if sum != total {
-				rt.Fatalf("nhóm có %d, mô hình %d", sum, total)
-			}
+			m.step()
+			m.check()
 		}
 	})
 }
