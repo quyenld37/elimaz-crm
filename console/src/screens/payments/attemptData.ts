@@ -1,33 +1,54 @@
-// Lượt thanh toán của đơn, đọc riêng vì dòng danh sách và chi tiết đơn chưa mang theo. Khóa truy vấn theo chủ đề của đơn
-// nên đơn đổi là đọc lại.
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { listOrderPayments, type Order, type OrderListItem } from "../../api";
-import { unwrap } from "../../app/errors";
+// Lượt thanh toán của đơn: nằm sẵn trong getOrder (paymentAttempt); dòng danh sách chỉ có nhãn và hạn (paymentExpiresAt).
+import { useQuery } from "@tanstack/react-query";
+import {
+  createOrderPaymentLink,
+  getPaymentSettings,
+  listOrderPayments,
+  listOrders,
+  type ListOrdersData,
+  type Order,
+  type OrderListItem,
+  type OrderPage,
+  type PaymentAttempt,
+} from "../../api";
+import { ApiError, unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
-import { usePerms } from "../../shared/khung";
-import { ORDER_TOPIC, entityMeta } from "../don/orderData";
+import { PERM, usePerms } from "../../shared/khung";
+import { ORDER_TOPIC, entityMeta, fetchOrder, orderKey } from "../don/orderData";
 import type { MenuOrder } from "../don/orderMenu";
-import { bankFloor, linkAvailability, payMark, type PayMark } from "./attemptRules";
-import {
-  PAY_DEMO,
-  PERM_PAYMENT_SETTINGS_TEMP,
-  getOrderPaymentAttempt,
-  getPaymentSettings,
-  listOrderPaymentAttempts,
-} from "./pendingApi";
+import { attemptMark, bankFloor, linkAvailability, payMark, type PayMark } from "./attemptRules";
 
-export const attemptKey = (orderId: string) => queryKey(ORDER_TOPIC, "payment-attempt", orderId);
-
-/** `poll`: popup QR đang mở thì hỏi lại theo nhịp này tới khi lượt đóng, phòng báo hiệu bị lỡ. */
+/**
+ * Lượt mới nhất của đơn, null: chưa có lượt nào. Chung bộ nhớ với useOrder. `poll`: popup QR đang mở thì hỏi lại theo nhịp
+ * này tới khi lượt đóng, phòng báo hiệu bị lỡ.
+ */
 export function useOrderAttempt(orderId: string, poll?: number) {
   return useQuery({
-    queryKey: attemptKey(orderId),
+    queryKey: orderKey(orderId),
     meta: entityMeta(orderId),
-    enabled: PAY_DEMO,
-    refetchInterval: (q) => (poll !== undefined && q.state.data?.status === "pending" ? poll : false),
-    queryFn: () => getOrderPaymentAttempt(orderId),
+    refetchInterval: (q) => (poll !== undefined && q.state.data?.paymentAttempt?.status === "pending" ? poll : false),
+    queryFn: () => fetchOrder(orderId),
+    select: (o) => o.paymentAttempt ?? null,
   });
+}
+
+/**
+ * Tạo link, hay lấy lại link còn hạn. Máy chủ không lưu câu trả lời có link: gửi lại cùng khóa thì báo already_processed,
+ * khi đó đọc link từ đơn.
+ */
+export async function createLink(key: string, orderId: string): Promise<PaymentAttempt> {
+  try {
+    const { attempt, linkUrl } = await unwrap(
+      createOrderPaymentLink({ path: { id: orderId }, headers: { "Idempotency-Key": key } }),
+    );
+    return { ...attempt, linkUrl };
+  } catch (e) {
+    if (!(e instanceof ApiError && e.code === "already_processed")) throw e;
+    const { paymentAttempt } = await fetchOrder(orderId);
+    if (paymentAttempt === undefined) throw e;
+    return paymentAttempt;
+  }
 }
 
 /**
@@ -38,38 +59,35 @@ export function usePayLink(): (m: MenuOrder, codAmount: number) => MenuOrder {
   const { can } = usePerms();
   const { data } = useQuery({
     queryKey: queryKey("cash.payment_settings"),
-    enabled: PAY_DEMO && can(PERM_PAYMENT_SETTINGS_TEMP),
-    queryFn: getPaymentSettings,
+    enabled: can(PERM.paymentSettings),
+    queryFn: () => unwrap(getPaymentSettings()),
   });
-  return (m, codAmount) => (PAY_DEMO ? { ...m, payLink: linkAvailability({ ...m, codAmount }, data) } : m);
+  return (m, codAmount) => ({ ...m, payLink: linkAvailability({ ...m, codAmount }, data) });
 }
 
 /** Dấu thanh toán của một đơn đang mở. */
 export function useOrderPayMark(o: Pick<Order, "id" | "label">): PayMark {
   const now = useNow();
   const q = useOrderAttempt(o.id);
-  return payMark(o, { attempt: q.data, loading: q.isLoading, now, fetchedAt: q.dataUpdatedAt });
+  return attemptMark(o, q.data ?? null, now, q.dataUpdatedAt);
 }
 
-/** Dấu thanh toán của các đơn trong trang danh sách. Khóa nằm dưới "list" để tải lại cùng lúc với danh sách. */
-export function useListPayMarks(
-  rows: readonly OrderListItem[],
-  now: number,
-  refetchInterval: number,
-): (o: OrderListItem) => PayMark {
-  const ids = rows.map((o) => o.id);
-  const q = useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "list", "payment-attempts", ids),
-    enabled: PAY_DEMO && ids.length > 0,
-    meta: { realtimeManual: true },
-    refetchInterval,
-    placeholderData: keepPreviousData,
-    queryFn: async () => {
-      const found = new Map((await listOrderPaymentAttempts(ids)).map((x) => [x.orderId, x.attempt]));
-      return new Map(ids.map((id) => [id, found.get(id) ?? null]));
-    },
-  });
-  return (o) => payMark(o, { attempt: q.data?.get(o.id), loading: q.isFetching, now, fetchedAt: q.dataUpdatedAt });
+/** Một trang đơn kèm giờ máy chủ lúc trả lời: hạn trên dòng không có giờ máy chủ đi cùng như ở getOrder. */
+export type OrderPageAt = OrderPage & { serverNow: string; fetchedAt: number };
+
+export async function readOrderPage(query: NonNullable<ListOrdersData["query"]>): Promise<OrderPageAt> {
+  const call = listOrders({ query });
+  const page = await unwrap(call);
+  const fetchedAt = Date.now();
+  const date = Date.parse((await call).response?.headers.get("Date") ?? "");
+  return { ...page, fetchedAt, serverNow: new Date(Number.isNaN(date) ? fetchedAt : date).toISOString() };
+}
+
+/** Dấu thanh toán của một dòng trong trang. */
+export function rowPayMark(o: OrderListItem, page: OrderPageAt | undefined, now: number): PayMark {
+  const { paymentExpiresAt: expiresAt } = o;
+  const deadline = expiresAt === undefined || page === undefined ? undefined : { expiresAt, serverNow: page.serverNow };
+  return payMark(o, deadline, now, page?.fetchedAt ?? now);
 }
 
 /** Số tiền chuyển khoản Hệ thống đã ghi cho đơn; `note`: chưa biết nên chưa cho sửa ô. */
@@ -77,7 +95,7 @@ export function useBankFloor(orderId: string | undefined, enabled: boolean): { f
   const q = useQuery({
     queryKey: queryKey(ORDER_TOPIC, "payments", orderId ?? ""),
     ...(orderId === undefined ? {} : { meta: entityMeta(orderId) }),
-    enabled: PAY_DEMO && enabled && orderId !== undefined,
+    enabled: enabled && orderId !== undefined,
     queryFn: () => unwrap(listOrderPayments({ path: { id: orderId ?? "" }, query: { limit: 100 } })),
   });
   if (q.data !== undefined) return { floor: bankFloor(q.data.items), note: null };

@@ -3,7 +3,15 @@
 import { useState } from "react";
 import { KeyRound, Landmark } from "lucide-react";
 import { toast } from "sonner";
-import { errorMessage } from "../../app/errors";
+import {
+  createPaymentAccount,
+  putPaymentAccountCredentials,
+  updatePaymentAccount,
+  type CreatePaymentAccountRequest,
+  type PaymentAccount,
+  type PutPaymentAccountCredentialsRequest,
+} from "../../api";
+import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -19,7 +27,6 @@ import {
   isConflict,
 } from "../../shared/khung";
 import { BANKS, bankOf } from "../../shared/nganHang";
-import { putPaymentAccountCredentials, savePaymentAccount, type PayAccount } from "../../shared/paymentSettings";
 import { payError, validateAccount } from "./payRules";
 
 const PROVIDERS = [{ id: "sepay", name: "SePay" }];
@@ -30,6 +37,21 @@ const KEYS = [
 ] as const;
 type KeyName = (typeof KEYS)[number]["key"];
 const NO_KEYS: Record<KeyName, string> = { apiKey: "", webhookKey: "" };
+
+/** `at`: tài khoản đang sửa; null là tạo mới. */
+function saveAccount(
+  key: string,
+  { at, fields }: { at: { id: string; version: number } | null; fields: CreatePaymentAccountRequest },
+) {
+  const headers = { "Idempotency-Key": key };
+  return at === null
+    ? unwrap(createPaymentAccount({ body: fields, headers }))
+    : unwrap(updatePaymentAccount({ path: { id: at.id }, body: { ...fields, version: at.version }, headers }));
+}
+
+/** Khóa chỉ gửi đi, máy chủ không bao giờ trả lại. Ô không đổi thì không gửi. */
+const saveKeys = (key: string, { id, ...body }: PutPaymentAccountCredentialsRequest & { id: string }) =>
+  unwrap(putPaymentAccountCredentials({ path: { id }, body, headers: { "Idempotency-Key": key } }));
 
 /** Hai ô khóa. Người gọi lấy bằng take() rồi clear() ngay khi gửi; ô để trống là giữ khóa cũ. */
 function useKeys(has: Record<KeyName, boolean>, busy: boolean) {
@@ -90,7 +112,7 @@ export function BankAccountForm({
   onDone,
 }: {
   /** Không có là thêm mới. Bản mới nhất của danh sách, để lần bấm lại dùng version mới. */
-  account: PayAccount | undefined;
+  account: PaymentAccount | undefined;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -101,8 +123,8 @@ export function BankAccountForm({
   }));
   const [draft, setDraft] = useState(first);
   const [tried, setTried] = useState(false);
-  const save = useWriteAction(savePaymentAccount);
-  const putKeys = useWriteAction(putPaymentAccountCredentials);
+  const save = useWriteAction(saveAccount);
+  const putKeys = useWriteAction(saveKeys);
   const busy = save.pending || putKeys.pending;
   const keys = useKeys({ apiKey: account?.hasApiKey === true, webhookKey: account?.hasWebhookKey === true }, busy);
   const errors = validateAccount(draft);
@@ -124,13 +146,15 @@ export function BankAccountForm({
     let target = account;
     if (account === undefined || changed) {
       const r = await save.run({
-        ...(account === undefined ? {} : { id: account.id, version: account.version }),
-        provider: "sepay",
-        bankBin: bank.bin,
-        bankName: bank.name,
-        accountNumber: draft.accountNumber,
-        accountName: draft.accountName.trim(),
-        status: account?.status ?? "active",
+        at: account === undefined ? null : { id: account.id, version: account.version },
+        fields: {
+          provider: "sepay",
+          bankBin: bank.bin,
+          bankName: bank.name,
+          accountNumber: draft.accountNumber,
+          accountName: draft.accountName.trim(),
+          status: account?.status ?? "active",
+        },
       });
       if (!r.ok) {
         if (isConflict(r.error)) onDone();

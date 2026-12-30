@@ -50,7 +50,6 @@ export const PERM = {
   staffManage: "identity.users.manage",
   roleManage: "identity.roles.manage",
   viewLimitManage: "identity.view_limits.manage",
-  /** Màn còn dùng quyền tạm PERM_PAYMENT_SETTINGS_TEMP (shared/paymentSettings.ts) tới khi nối API. */
   paymentSettings: "payment.settings.manage",
 } as const;
 

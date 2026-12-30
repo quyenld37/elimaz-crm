@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { OrderCounts, OrderLabel } from "../../api";
 import { LABEL_ORDER } from "./labels";
 import { orderMenu, type MenuOrder } from "./orderMenu";
-import { AWAITING_PAYMENT, STATUS_FILTERS, TABS, sliceCount, sliceQuery } from "./tabs";
+import { STATUS_FILTERS, TABS, sliceCount, sliceQuery } from "./tabs";
 
 const all: (p: string) => boolean = () => true;
 const acts = (o: Partial<MenuOrder> & { label: OrderLabel }, can = all) =>
@@ -191,10 +191,10 @@ describe("tab và ô lọc trạng thái", () => {
     expect(sliceCount(counts, { labels: ["cancelled"] })).toBe(9);
   });
   it("đơn chờ chuyển khoản đếm theo nhãn riêng của máy chủ, không rơi về tổng số đơn", () => {
-    expect(sliceCount(counts, AWAITING_PAYMENT)).toBe(0);
-    expect(
-      sliceCount({ ...counts, labels: [...counts.labels, { label: "awaiting_payment", count: 3 }] }, AWAITING_PAYMENT),
-    ).toBe(3);
+    const tab = slice("cho-tien");
+    expect(sliceQuery(tab)).toEqual({ label: ["awaiting_payment"] });
+    expect(sliceCount(counts, tab)).toBe(0);
+    expect(sliceCount({ ...counts, labels: [...counts.labels, { label: "awaiting_payment", count: 3 }] }, tab)).toBe(3);
   });
   it("tab Tất cả không lọc", () => {
     expect(sliceQuery(slice("all"))).toEqual({});

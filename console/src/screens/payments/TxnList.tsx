@@ -30,7 +30,6 @@ import {
   vnToday,
 } from "../../shared/khung";
 import {
-  PERM_PAYMENT_SETTINGS_TEMP,
   countBankTransactions,
   exportBankTransactions,
   getPaymentConnectionStatus,
@@ -251,7 +250,7 @@ function LostNote() {
       <span>
         Đang mất kết nối với SePay{since === undefined ? "" : ` từ ${formatDateTime(since, now)}`}. Tiền về sẽ không tự
         ghi vào đơn.
-        {can(PERM_PAYMENT_SETTINGS_TEMP) && (
+        {can(PERM.paymentSettings) && (
           <>
             {" "}
             <Link to="/cai-dat/thanh-toan" className="font-semibold underline">

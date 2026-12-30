@@ -1,9 +1,18 @@
-// Màn Tài khoản ngân hàng: tài khoản nhận tiền qua SePay, địa chỉ webhook, kiểm tra kết nối, hạn thanh toán, hai công
-// tắc (docs/plan/thanh-toan-truc-tuyen.md, việc 1).
-import { useEffect, useState } from "react";
+// Màn Tài khoản ngân hàng: tài khoản nhận tiền qua SePay, địa chỉ webhook, hạn thanh toán, hai công tắc
+// (docs/plan/thanh-toan-truc-tuyen.md, việc 1). Kiểm tra kết nối còn khóa tới khi máy chủ gọi được SePay (TT-6).
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Landmark, Pencil, PlugZap, Plus, Save, TriangleAlert } from "lucide-react";
+import { Copy, Landmark, Lock, Pencil, Plus, Save, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import {
+  getPaymentSettings,
+  listPaymentAccounts,
+  putPaymentSettings,
+  type PaymentAccount,
+  type PaymentSettings as Settings,
+  type PutPaymentSettingsRequest,
+} from "../../api";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Button } from "@/components/ui/button";
@@ -25,20 +34,9 @@ import {
   isConflict,
 } from "../../shared/khung";
 import { SettingsPage } from "../../shared/SettingsPage";
-import {
-  checkPaymentAccount,
-  getPaymentSettings,
-  listPaymentAccounts,
-  putPaymentSettings,
-  type PayAccount,
-  type PaySettings,
-} from "../../shared/paymentSettings";
 import { BankAccountForm } from "./BankAccountForm";
 import { canEnable, checkText, connectionLine, payError, validateExpiry, webhookMissing } from "./payRules";
 
-/** Đợi kết quả kiểm: hỏi lại sau mỗi nhịp, quá số nhịp thì thôi. */
-const POLL_MS = 1_500;
-const MAX_POLLS = 20;
 const ACCOUNTS = queryKey("cash.payment_account", "list");
 const SETTINGS = queryKey("cash.payment_settings");
 const LATER = ["MoMo", "Thêm tài khoản thứ hai", "Nhà cung cấp khác"];
@@ -52,8 +50,8 @@ export function PaymentSettings() {
 }
 
 function Blocks() {
-  const accounts = useQuery({ queryKey: ACCOUNTS, queryFn: listPaymentAccounts });
-  const settings = useQuery({ queryKey: SETTINGS, queryFn: getPaymentSettings });
+  const accounts = useQuery({ queryKey: ACCOUNTS, queryFn: async () => (await unwrap(listPaymentAccounts())).items });
+  const settings = useQuery({ queryKey: SETTINGS, queryFn: () => unwrap(getPaymentSettings()) });
   return (
     <>
       <Accounts list={accounts.data} error={accounts.error} onReload={accounts.refetch} />
@@ -74,9 +72,8 @@ function Accounts({
   error,
   onReload,
 }: {
-  list: readonly PayAccount[] | undefined;
+  list: readonly PaymentAccount[] | undefined;
   error: unknown;
-  /** Phải giữ nguyên qua các lần vẽ (refetch của truy vấn): vòng hỏi kết quả kiểm dựa vào đó. */
   onReload: () => unknown;
 }) {
   /** null: đóng; "": thêm mới; còn lại là mã tài khoản đang sửa. */
@@ -112,7 +109,6 @@ function Accounts({
           <Account
             key={a.id}
             account={a}
-            onReload={onReload}
             onEdit={() => {
               setEditing(a.id);
             }}
@@ -133,60 +129,13 @@ function Accounts({
   );
 }
 
-function Account({
-  account: a,
-  onReload,
-  onEdit,
-}: {
-  account: PayAccount;
-  onReload: () => unknown;
-  onEdit: () => void;
-}) {
-  /** Đang chờ kết quả kiểm: giờ kiểm trước đó, để biết khi nào có kết quả mới. */
-  const [waiting, setWaiting] = useState<{ before: string | undefined } | null>(null);
-  const check = useWriteAction(checkPaymentAccount);
-  const answered = waiting !== null && a.lastCheckAt !== waiting.before;
-
-  useEffect(() => {
-    if (!answered) return;
-    const text = checkText(a) ?? "Đã kiểm xong";
-    if (a.lastCheckResult === "ok") toast.success(text);
-    else failToast("Kiểm tra kết nối", text);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- báo kết quả một lần rồi thôi đợi
-    setWaiting(null);
-  }, [answered, a]);
-
-  // Hỏi lại theo nhịp tới khi có kết quả; quá số nhịp thì thôi.
-  useEffect(() => {
-    if (waiting === null) return;
-    const ask = setInterval(onReload, POLL_MS);
-    const giveUp = setTimeout(() => {
-      toast.info("Chưa có kết quả kiểm", { description: "Xem lại trạng thái của tài khoản sau ít phút." });
-      setWaiting(null);
-    }, POLL_MS * MAX_POLLS);
-    return () => {
-      clearInterval(ask);
-      clearTimeout(giveUp);
-    };
-  }, [waiting, onReload]);
-
-  const onCheck = async () => {
-    const r = await check.run(a.id);
-    if (!r.ok) {
-      failToast("Chưa kiểm được kết nối", r.error);
-      return;
-    }
-    setWaiting({ before: a.lastCheckAt });
-    onReload();
-  };
-
+function Account({ account: a, onEdit }: { account: PaymentAccount; onEdit: () => void }) {
   const status = (
     <StatusBadge hue={a.status === "active" ? "green" : "gray"}>
       {a.status === "active" ? "Đang dùng" : "Tạm dừng"}
     </StatusBadge>
   );
   const result = a.lastCheckResult === "ok" ? null : checkText(a);
-  const webhook = a.webhookUrl === undefined ? undefined : new URL(a.webhookUrl, window.location.origin).href;
 
   return (
     <div className="flex flex-col gap-3">
@@ -231,20 +180,17 @@ function Account({
           Chưa thấy SePay gọi về, kiểm lại địa chỉ webhook.
         </p>
       )}
-      {webhook !== undefined && <Webhook url={webhook} />}
+      {/* Máy chủ chỉ trả đường dẫn; CRM và API cùng một tên miền. */}
+      <Webhook url={new URL(a.webhookUrl, window.location.origin).href} />
       <div className="flex flex-wrap gap-2 max-md:[&>*]:h-11 max-md:[&>*]:flex-1">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={!a.hasApiKey || check.pending || waiting !== null}
-          onClick={() => void onCheck()}
-        >
-          {waiting !== null ? <Spinner /> : <PlugZap />} Kiểm tra kết nối
+        <Button variant="outline" size="sm" disabled>
+          <Lock /> Kiểm tra kết nối
         </Button>
         <Button variant="outline" size="sm" onClick={onEdit}>
           <Pencil /> Sửa
         </Button>
       </div>
+      <p className="text-xs text-muted-foreground">Chưa kiểm được: CRM chưa gọi được SePay, sẽ làm sau.</p>
     </div>
   );
 }
@@ -279,16 +225,18 @@ const TOGGLES = [
   { key: "orderLinkEnabled", id: "tt-link", text: "Cho tạo link thanh toán trên đơn" },
 ] as const;
 
-function Switches({ saved, account }: { saved: PaySettings; account: PayAccount | undefined }) {
+function Switches({ saved, account }: { saved: Settings; account: PaymentAccount | undefined }) {
   const qc = useQueryClient();
-  const save = useWriteAction(putPaymentSettings);
+  const save = useWriteAction((key, body: PutPaymentSettingsRequest) =>
+    unwrap(putPaymentSettings({ body, headers: { "Idempotency-Key": key } })),
+  );
   const [draft, setDraft] = useState<string | null>(null);
   const minutes = draft ?? String(saved.expiresMinutes);
   const error = validateExpiry(minutes);
   const dirty = minutes !== String(saved.expiresMinutes);
   const able = canEnable(account);
 
-  const write = async (patch: Partial<PaySettings>, done: string) => {
+  const write = async (patch: Partial<Settings>, done: string) => {
     const r = await save.run({ ...saved, ...patch });
     if (r.ok) {
       qc.setQueryData(SETTINGS, r.data);

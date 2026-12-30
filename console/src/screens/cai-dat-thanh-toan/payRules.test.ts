@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { PayAccount } from "../../shared/paymentSettings";
+import type { PaymentAccount } from "../../api";
 import { canEnable, connectionLine, validateAccount, validateExpiry, webhookMissing } from "./payRules";
 
-const account = (patch: Partial<PayAccount> = {}): PayAccount => ({
+const account = (patch: Partial<PaymentAccount> = {}): PaymentAccount => ({
   id: "a1",
   provider: "sepay",
   bankBin: "970422",
@@ -11,6 +11,7 @@ const account = (patch: Partial<PayAccount> = {}): PayAccount => ({
   accountName: "HKD ELIMAZ",
   hasApiKey: true,
   hasWebhookKey: true,
+  webhookUrl: "/hooks/sepay/gia",
   status: "active",
   version: 1,
   ...patch,
@@ -52,12 +53,15 @@ describe("canEnable", () => {
     expect(canEnable(account())).toEqual({ ok: true });
   });
 
+  it("lần kiểm gần nhất sai khóa vẫn bật được: máy chủ chỉ xét tài khoản đang dùng và đủ hai khóa", () => {
+    expect(canEnable(account({ lastCheckResult: "sepay_credentials" }))).toEqual({ ok: true });
+  });
+
   it.each([
     ["chưa có tài khoản", undefined],
     ["thiếu khóa API", account({ hasApiKey: false })],
     ["thiếu khóa webhook", account({ hasWebhookKey: false })],
     ["tạm dừng", account({ status: "paused" })],
-    ["SePay không nhận khóa", account({ lastCheckResult: "sepay_credentials" })],
   ])("%s: không bật được, có lý do", (_name, a) => {
     const got = canEnable(a);
     expect(got.ok).toBe(false);

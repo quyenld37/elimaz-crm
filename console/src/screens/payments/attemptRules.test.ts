@@ -1,23 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Payment } from "../../api";
-import { ApiError, errorMessage } from "../../app/errors";
-import {
-  attemptNote,
-  bankFloor,
-  countdown,
-  holdReason,
-  isLiveLink,
-  linkAvailability,
-  linkErrorText,
-  minutesLeft,
-  payErrorText,
-  payMark,
-} from "./attemptRules";
-import type { PayAttempt } from "./pendingApi";
+import type { Payment, PaymentAttempt } from "../../api";
+import { attemptMark, bankFloor, countdown, isLiveLink, linkAvailability, minutesLeft, payMark } from "./attemptRules";
 
 const SERVER = "2026-12-30T07:00:00.000Z";
 const at = (min: number) => new Date(Date.parse(SERVER) + min * 60_000).toISOString();
-const attempt = (patch: Partial<PayAttempt> = {}): PayAttempt => ({
+const attempt = (patch: Partial<PaymentAttempt> = {}): PaymentAttempt => ({
   id: "l1",
   origin: "web_checkout",
   amount: 450_000,
@@ -46,48 +33,40 @@ describe("minutesLeft", () => {
   });
 });
 
-describe("attemptNote", () => {
-  const note = (a: PayAttempt | null) => attemptNote(a, FETCHED, FETCHED);
-  it("đang chờ, sắp hết hạn, đã trả", () => {
-    expect(note(attempt())).toBe("Chờ chuyển khoản, còn 24 phút");
-    expect(note(attempt({ expiresAt: at(0.9) }))).toBe("Chờ chuyển khoản, sắp hết hạn");
-    expect(note(attempt({ status: "paid" }))).toBe("Đã chuyển khoản 450.000đ");
-  });
-  it("không có lượt, lượt đã đóng, link của đơn nhân viên: không có dòng chờ", () => {
-    expect(note(null)).toBeNull();
-    expect(note(attempt({ status: "expired" }))).toBeNull();
-    expect(note(attempt({ status: "cancelled" }))).toBeNull();
-    expect(note(attempt({ origin: "order_link" }))).toBeNull();
-  });
-});
-
-describe("holdReason", () => {
-  it("chỉ khóa đơn web đang chờ khách chuyển khoản", () => {
-    expect(holdReason(attempt())).toBe("Chờ khách chuyển khoản");
-    expect(holdReason(attempt({ origin: "order_link" }))).toBeUndefined();
-    for (const status of ["paid", "expired", "cancelled"] as const)
-      expect(holdReason(attempt({ status }))).toBeUndefined();
-    expect(holdReason(null)).toBeUndefined();
-  });
-});
-
 describe("payMark", () => {
-  const read = { fetchedAt: FETCHED, now: FETCHED };
-  it("đơn chưa xác nhận mà chưa hỏi xong lượt thì khóa; đơn đã xác nhận thì không", () => {
-    expect(payMark({ label: "new" }, { ...read, attempt: undefined, loading: true }).hold).toBe(
-      "Đang kiểm tra thanh toán",
-    );
-    expect(payMark({ label: "confirmed" }, { ...read, attempt: undefined, loading: true }).hold).toBeUndefined();
-    expect(payMark({ label: "new" }, { ...read, attempt: null, loading: false })).toEqual({
-      note: null,
-      hold: undefined,
-    });
-  });
-  it("đơn đang chờ: khóa và có dòng nhỏ", () => {
-    expect(payMark({ label: "new" }, { ...read, attempt: attempt(), loading: false })).toEqual({
+  const mark = (label: "awaiting_payment" | "new" | "confirmed", expiresAt?: string) =>
+    payMark({ label }, expiresAt === undefined ? undefined : { expiresAt, serverNow: SERVER }, FETCHED, FETCHED);
+  it("nhãn chờ chuyển khoản: khóa, có dòng nhỏ theo giờ máy chủ", () => {
+    expect(mark("awaiting_payment", at(24.5))).toEqual({
       note: "Chờ chuyển khoản, còn 24 phút",
       hold: "Chờ khách chuyển khoản",
     });
+    expect(mark("awaiting_payment", at(0.9)).note).toBe("Chờ chuyển khoản, sắp hết hạn");
+  });
+  it("không biết hạn thì vẫn khóa, không bịa số phút", () => {
+    expect(mark("awaiting_payment")).toEqual({ note: "Chờ chuyển khoản", hold: "Chờ khách chuyển khoản" });
+  });
+  it("nhãn khác thì không khóa, không có dòng nhỏ", () => {
+    for (const label of ["new", "confirmed"] as const)
+      expect(mark(label, at(24.5))).toEqual({ note: null, hold: undefined });
+  });
+});
+
+describe("attemptMark", () => {
+  const mark = (label: "awaiting_payment" | "new", a: PaymentAttempt | null) =>
+    attemptMark({ label }, a, FETCHED, FETCHED);
+  it("đơn web đang chờ: khóa; đã trả: ghi số tiền, hết khóa", () => {
+    expect(mark("awaiting_payment", attempt())).toEqual({
+      note: "Chờ chuyển khoản, còn 24 phút",
+      hold: "Chờ khách chuyển khoản",
+    });
+    expect(mark("new", attempt({ status: "paid" }))).toEqual({ note: "Đã chuyển khoản 450.000đ", hold: undefined });
+  });
+  it("link của đơn nhân viên lên không giữ đơn; không có lượt, lượt đã đóng: không có dòng", () => {
+    const none = { note: null, hold: undefined };
+    expect(mark("new", attempt({ origin: "order_link" }))).toEqual(none);
+    expect(mark("new", null)).toEqual(none);
+    for (const status of ["expired", "cancelled"] as const) expect(mark("new", attempt({ status }))).toEqual(none);
   });
 });
 
@@ -116,16 +95,6 @@ describe("bankFloor", () => {
   });
 });
 
-describe("payErrorText", () => {
-  const err = (status: number, code: string) => new ApiError({ status, code, details: {} });
-  it("hai lỗi riêng có câu riêng, lỗi khác giữ nguyên", () => {
-    expect(payErrorText(err(503, "payment_provider_unavailable"))).toBe("Chưa hỏi được ngân hàng, thử lại sau");
-    expect(payErrorText(err(409, "payment_just_received"))).toBe("Khách vừa chuyển khoản");
-    const other = err(403, "forbidden");
-    expect(payErrorText(other)).toBe(other);
-  });
-});
-
 describe("countdown", () => {
   const left = (sec: number, passed = 0) => countdown(at(sec / 60), SERVER, FETCHED + passed * 1000, FETCHED);
   it("phút và giây theo giờ máy chủ; hết giờ thì ghi Hết hạn", () => {
@@ -141,8 +110,8 @@ describe("countdown", () => {
 describe("linkAvailability", () => {
   const order = { label: "new", codAmount: 600_000, tracking: false } as const;
   const on = { orderLinkEnabled: true };
-  it("đơn Mới, Chờ xác nhận, Đã xác nhận còn tiền phải thu thì bấm được", () => {
-    for (const label of ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "confirmed"] as const)
+  it("đơn Mới (kể cả đang chờ), Đã xác nhận còn tiền phải thu thì bấm được", () => {
+    for (const label of ["new", "awaiting_discount_approval", "awaiting_customer", "confirmed"] as const)
       expect(linkAvailability({ ...order, label }, on)).toEqual({ ok: true });
   });
   it("công tắc tắt thì khóa kèm lý do; không đọc được cài đặt thì để máy chủ trả lời", () => {
@@ -157,7 +126,7 @@ describe("linkAvailability", () => {
       expect(linkAvailability({ ...order, codAmount: 0 }, s)).toBeUndefined();
       expect(linkAvailability({ ...order, tracking: true }, s)).toBeUndefined();
       expect(linkAvailability({ ...order, isReturn: true }, s)).toBeUndefined();
-      for (const label of ["out_of_stock", "packed", "sending", "shipping", "delivered", "cancelled"] as const)
+      for (const label of ["draft", "out_of_stock", "packed", "sending", "shipping", "delivered", "cancelled"] as const)
         expect(linkAvailability({ ...order, label }, s)).toBeUndefined();
     }
   });
@@ -165,22 +134,11 @@ describe("linkAvailability", () => {
 
 describe("isLiveLink", () => {
   it("chỉ link của đơn nhân viên lên, còn chờ và chưa hết giờ", () => {
-    const live = (patch: Partial<PayAttempt>) => isLiveLink(attempt(patch), FETCHED, FETCHED);
+    const live = (patch: Partial<PaymentAttempt>) => isLiveLink(attempt(patch), FETCHED, FETCHED);
     expect(live({ origin: "order_link" })).toBe(true);
     expect(live({})).toBe(false);
     expect(live({ origin: "order_link", expiresAt: at(0) })).toBe(false);
     expect(live({ origin: "order_link", status: "cancelled" })).toBe(false);
     expect(isLiveLink(null, FETCHED, FETCHED)).toBe(false);
-  });
-});
-
-describe("linkErrorText", () => {
-  const err = (status: number, code: string) => new ApiError({ status, code, details: {} });
-  it("chưa bật, SePay lỗi, đơn vừa đổi có câu riêng; lỗi khác dùng câu chung", () => {
-    expect(linkErrorText(err(409, "payment_link_disabled"))).toBe("Chưa bật ở Cài đặt → Thanh toán");
-    expect(linkErrorText(err(503, "payment_provider_unavailable"))).toBe("Chưa tạo được link, thử lại");
-    expect(linkErrorText(err(409, "payment_link_unavailable"))).toBe("Đơn không còn tạo được link thanh toán");
-    const other = err(403, "forbidden");
-    expect(linkErrorText(other)).toBe(errorMessage(other));
   });
 });

@@ -10,8 +10,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { LockedItem, TEXT_LATER } from "../../shared/khung";
 import { useOrderInvoiceMenu, type InvoiceOrder } from "../../shared/OrderInvoice";
-import { PAY_DEMO } from "../payments/pendingApi";
-import { LATER, TEXT_PAY_LINK, orderMenu, type ActKey, type MenuOrder } from "./orderMenu";
+import { LATER, orderMenu, type ActKey, type MenuOrder } from "./orderMenu";
 
 const INVOICE_ITEMS = ["Hóa đơn điện tử nháp", "Phát hành hóa đơn điện tử"];
 
@@ -64,7 +63,7 @@ export function StatusMenu({
           {invoiceMenu.items !== null && <DropdownMenuSeparator />}
           {invoiceMenu.items}
           <DropdownMenuSeparator />
-          {LATER.filter((m) => !INVOICE_ITEMS.includes(m.text) && !(PAY_DEMO && m.text === TEXT_PAY_LINK)).map((m) => (
+          {LATER.filter((m) => !INVOICE_ITEMS.includes(m.text)).map((m) => (
             <LockedItem key={m.text} text={m.text} />
           ))}
           <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>

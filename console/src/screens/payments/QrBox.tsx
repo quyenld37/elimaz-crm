@@ -1,11 +1,11 @@
 // Mã QR chuyển khoản: nền trắng ở mọi giao diện để máy quét đọc được.
 import { cn } from "cn";
+import type { PaymentAttempt } from "../../api";
 import { formatMoney } from "../../shared/khung";
 import { qrImage } from "../../shared/qr";
-import type { PayAttempt } from "./pendingApi";
 
 /** `off`: link đã đóng, mã mờ đi để không ai đưa khách quét nữa. */
-export function QrBox({ a, off }: { a: PayAttempt; off: boolean }) {
+export function QrBox({ a, off }: { a: PaymentAttempt; off: boolean }) {
   return (
     <img
       src={qrImage(a.qrPayload)}

@@ -1,8 +1,8 @@
 // Luật của màn Tài khoản ngân hàng (docs/plan/thanh-toan-truc-tuyen.md, việc 1).
+import type { PaymentAccount } from "../../api";
 import { ApiError } from "../../app/errors";
 import { formatDateTime } from "../../shared/khung";
 import { bankOf } from "../../shared/nganHang";
-import type { PayAccount } from "../../shared/paymentSettings";
 
 export interface AccountDraft {
   bankBin: string;
@@ -24,42 +24,41 @@ export function validateExpiry(text: string): string | undefined {
 }
 
 /** SePay từ chối khóa (mã đề xuất, như spx_credentials). */
-export const keyRejected = (a: PayAccount) => a.lastCheckResult === "sepay_credentials";
+const keyRejected = (a: PaymentAccount) => a.lastCheckResult === "sepay_credentials";
 
+/** Bật công tắc được không, cùng điều kiện với máy chủ: có tài khoản đang dùng, đủ hai khóa. */
 export type CanEnable = { ok: true } | { ok: false; why: string };
 
-export function canEnable(a: PayAccount | undefined): CanEnable {
+export function canEnable(a: PaymentAccount | undefined): CanEnable {
   const no = (why: string): CanEnable => ({ ok: false, why });
   if (a === undefined) return no("Thêm tài khoản nhận tiền trước");
   if (!a.hasApiKey || !a.hasWebhookKey) return no("Nhập đủ Khóa API và Khóa webhook trước");
   if (a.status === "paused") return no("Tài khoản đang tạm dừng");
-  if (keyRejected(a)) return no("SePay không nhận khóa này");
   return { ok: true };
 }
 
 /** Đã nối: khóa không bị từ chối, và đã kiểm đạt hay SePay đã gọi về. */
-const connected = (a: PayAccount) => !keyRejected(a) && (a.lastCheckResult === "ok" || a.lastWebhookAt !== undefined);
+const connected = (a: PaymentAccount) =>
+  !keyRejected(a) && (a.lastCheckResult === "ok" || a.lastWebhookAt !== undefined);
 
-export const webhookMissing = (a: PayAccount) => connected(a) && a.lastWebhookAt === undefined;
+export const webhookMissing = (a: PaymentAccount) => connected(a) && a.lastWebhookAt === undefined;
 
-export function connectionLine(a: PayAccount | undefined, now: Date): string {
+export function connectionLine(a: PaymentAccount | undefined, now: Date): string {
   if (a === undefined || !connected(a)) return "Chưa nối";
   if (a.lastWebhookAt === undefined) return "Đã nối, chưa thấy SePay gọi về";
   return `Đã nối, giao dịch gần nhất ${formatDateTime(a.lastWebhookAt, now)}`;
 }
 
 /** Kết quả lần kiểm gần nhất, chỉ từ mã của máy chủ. */
-export function checkText(a: PayAccount): string | null {
+export function checkText(a: PaymentAccount): string | null {
   if (a.lastCheckResult === undefined) return null;
   if (a.lastCheckResult === "ok") return "Đã kết nối";
   if (keyRejected(a)) return "SePay không nhận khóa này";
   return `Chưa kiểm được với SePay (mã ${a.lastCheckResult})`;
 }
 
-/** Câu của lỗi ghi ở màn này: mã chưa có trong hợp đồng, và xung đột phiên bản đã tải lại. */
+/** Câu của lỗi ghi ở màn này: xung đột phiên bản thì màn đã tải lại. */
 export function payError(e: unknown): unknown {
-  if (!(e instanceof ApiError)) return e;
-  if (e.code === "payment_account_not_ready") return "Tài khoản chưa đủ điều kiện để bật. Kiểm lại khóa và trạng thái.";
-  if (e.code === "version_conflict") return "Vừa đổi ở chỗ khác. Đã tải bản mới, xem lại rồi bấm lại.";
-  return e;
+  const conflict = e instanceof ApiError && e.code === "version_conflict";
+  return conflict ? "Vừa đổi ở chỗ khác. Đã tải bản mới, xem lại rồi bấm lại." : e;
 }

@@ -2,8 +2,10 @@
 import { addressText } from "../../shared/address";
 import type { OrderLabel, OrderListItem } from "../../api";
 import { ApiError, errorMessage } from "../../app/errors";
+import { formatCount } from "../../shared/khung";
 
 export const EMPTY_HINT: Partial<Readonly<Record<OrderLabel, string>>> = {
+  awaiting_payment: "Chưa có đơn nào đang chờ khách chuyển khoản.",
   cancel_requested: "Đơn đã gửi hãng mà bị hủy sẽ nằm ở đây cho tới khi hãng xác nhận.",
 };
 
@@ -14,9 +16,18 @@ export function receivedText(o: Pick<OrderListItem, "customerDeliveredCount" | "
   return ended > 0 ? `Nhận ${String(done)}/${String(ended)}` : "";
 }
 
+/** Đơn đang chờ khách chuyển khoản: máy chủ từ chối xác nhận, gửi hãng; in thì màn không cho. */
+export const awaitsPayment = (o: Pick<OrderListItem, "label">) => o.label === "awaiting_payment";
+
+/** Vì sao thanh chọn nhiều đang khóa Xác nhận, Gửi sang hãng. */
+export function bulkHold(chosen: readonly OrderListItem[]): string | undefined {
+  const n = chosen.filter(awaitsPayment).length;
+  return n === 0 ? undefined : `${formatCount(n)} đơn chờ khách chuyển khoản, bỏ chọn để xác nhận hay gửi hãng`;
+}
+
 // Đơn làm được từng việc của thanh chọn nhiều (máy chủ vẫn kiểm từng đơn).
 export const confirmable = (o: OrderListItem) =>
-  (o.status === "new" || o.status === "draft") && o.pendingReason !== "discount_approval";
+  (o.status === "new" || o.status === "draft") && o.pendingReason !== "discount_approval" && !awaitsPayment(o);
 // Như Nhanh: đơn chưa xác nhận cũng gửi hãng được, lúc gửi tự xác nhận trước.
 export const sendable = (o: OrderListItem) => (o.status === "confirmed" || confirmable(o)) && o.shipment === undefined;
 
