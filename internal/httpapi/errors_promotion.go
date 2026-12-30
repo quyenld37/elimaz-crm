@@ -90,13 +90,18 @@ func redeemRefusals() []error {
 
 // pointsDetail: khách không đủ điểm kèm số đang có, tiêu quá mức của đơn kèm số tối đa.
 func pointsDetail(err error) (errorBody, int, bool) {
-	if e, ok := errors.AsType[*promotion.PointsInsufficientError](err); ok {
-		return errorBody{Error: codePointsInsufficient, Balance: &e.Balance}, http.StatusConflict, true
+	var (
+		short *promotion.PointsInsufficientError
+		over  *promotion.PointsOverLimitError
+	)
+	switch {
+	case errors.As(err, &short):
+		return errorBody{Error: codePointsInsufficient, Balance: &short.Balance}, http.StatusConflict, true
+	case errors.As(err, &over):
+		return errorBody{Error: codePointsOverLimit, MaxPoints: &over.MaxPoints}, http.StatusUnprocessableEntity, true
+	default:
+		return errorBody{}, 0, false
 	}
-	if e, ok := errors.AsType[*promotion.PointsOverLimitError](err); ok {
-		return errorBody{Error: codePointsOverLimit, MaxPoints: &e.MaxPoints}, http.StatusUnprocessableEntity, true
-	}
-	return errorBody{}, 0, false
 }
 
 // promotionDetail: lỗi promotion có thân riêng: mã bị từ chối kèm lý do, danh sách mã trùng của đợt tự nhập (KM-1), món
