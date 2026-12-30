@@ -127,6 +127,23 @@ func TestFunctions_UnlockedScreens(t *testing.T) {
 	}
 }
 
+// Chủ shop 30/12/2026: quản lý (Cửa hàng trưởng, Giám đốc) xử lý sự cố giao hàng, không kèm quyền sửa đơn Thành công, giao một
+// phần, ghi tay trạng thái hay nhận hàng hoàn; nhóm khác không có.
+func TestFunctions_ManagersWorkIncidents(t *testing.T) {
+	t.Parallel()
+	for _, r := range identity.DefaultRoles {
+		manager := r.Key == "store_manager" || r.Key == "director"
+		if slices.Contains(r.Permissions, "fulfillment.incidents.work") != (manager || r.Key == identity.RoleKeyOwner) {
+			t.Errorf("%s: quyền xử lý sự cố sai", r.Key)
+		}
+		for _, p := range []identity.Permission{"fulfillment.correct", "fulfillment.manual_status", "order.return.receive"} {
+			if manager && slices.Contains(r.Permissions, p) {
+				t.Errorf("%s không được có %s", r.Key, p)
+			}
+		}
+	}
+}
+
 // Mỗi khóa là khóa chính của nhiều nhất một dòng: tích dòng này không đổi dòng kia. Khóa kèm phải có trong hệ thống.
 func TestFunctions_KeysUnique(t *testing.T) {
 	t.Parallel()

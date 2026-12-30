@@ -44,7 +44,7 @@ type LossReport struct {
 }
 
 // RecordLoss ghi kết quả out cho vận đơn id mà hãng đã báo mất hay hỏng, trong tx của bên gọi (lớp HTTP đã kiểm
-// fulfillment.correct, order.return.receive). Khóa đơn rồi vận đơn (ADR-46 nhóm 7 → 8), đóng việc lost_or_damaged và việc
+// fulfillment.incidents.work). Khóa đơn rồi vận đơn (ADR-46 nhóm 7 → 8), đóng việc lost_or_damaged và việc
 // hủy tay còn mở; vận đơn chưa returning thì sang returning bằng một sự kiện của nhân viên (ApplyTracking: tạo phiếu
 // carrier_return, thôi thu hộ); phiếu đánh dấu lỗi hãng (không tính vào số đơn hoàn của khách). LossLost: nhận phiếu với
 // mọi món thiếu (order.ReceiveReturnQty: trừ tồn, đơn returned); vận đơn sang returned khi ReturnReceivedConsumer chạy.

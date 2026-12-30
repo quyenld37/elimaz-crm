@@ -1785,6 +1785,10 @@ type ResolveShipmentAnomalyRes interface {
 	resolveShipmentAnomalyRes()
 }
 
+type ResolveShipmentCancelRes interface {
+	resolveShipmentCancelRes()
+}
+
 type ResolveShipmentCreateRes interface {
 	resolveShipmentCreateRes()
 }

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -14,7 +15,8 @@ const (
 	lossUser = "ghi-mat-hang@elimaz.test"
 	// lossOtherWh có đủ quyền ghi nhưng chỉ xem vận đơn của kho khác.
 	lossOtherWh = "kho-khac-ghi-mat@elimaz.test"
-	lossNoRecv  = "khong-nhan-hoan@elimaz.test"
+	// lossCorrect sửa sai được vận đơn, nhưng không xử lý được sự cố.
+	lossCorrect = "sua-sai-van-don@elimaz.test"
 )
 
 // reportLoss mở việc hãng báo mất hàng của vận đơn như ApplyTracking.
@@ -31,7 +33,7 @@ func (e *shipAPIEnv) reportLoss(shipment string) {
 	})
 }
 
-// Hãng báo mất → getShipment có lossReport. Thiếu fulfillment.correct hay order.return.receive → 403; vận đơn kho khác → 403 (như đọc
+// Hãng báo mất → getShipment có lossReport. Thiếu fulfillment.incidents.work → 403; vận đơn kho khác → 403 (như đọc
 // vận đơn); kết quả lạ → 400;
 // ghi mất → 200, lossReport hết, một audit có ghi chú đã che SĐT; cùng khóa → cùng thân; khóa khác → 409
 // invalid_transition.
@@ -40,10 +42,10 @@ func TestRecordShipmentLossAPI(t *testing.T) {
 	e := newShipAPIEnv(t)
 	tenant := e.shop.Tenant
 	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossUser, "active"),
-		[]string{"fulfillment.read", "fulfillment.correct", "order.return.receive"}, "all", "")
+		[]string{"fulfillment.read", "fulfillment.incidents.work"}, "all", "")
 	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossOtherWh, "active"),
-		[]string{"fulfillment.read", "fulfillment.correct", "order.return.receive"}, "warehouse", uuid.NewString())
-	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossNoRecv, "active"), []string{"fulfillment.read", "fulfillment.correct"}, "all", "")
+		[]string{"fulfillment.read", "fulfillment.incidents.work"}, "warehouse", uuid.NewString())
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossCorrect, "active"), []string{"fulfillment.read", "fulfillment.correct"}, "all", "")
 	id := e.awaitingShipment("a")
 	path := "/api/v1/shipments/" + id + "/loss"
 	body := `{"outcome":"lost","note":"SPX hẹn trả lời, gọi 0912345678"}`
@@ -59,7 +61,7 @@ func TestRecordShipmentLossAPI(t *testing.T) {
 	if r, _ := s["lossReport"].(map[string]any); r["kind"] != "lost" || r["reportedAt"] == nil {
 		t.Fatalf("lossReport = %v", s["lossReport"])
 	}
-	for _, u := range []string{shipAll, lossNoRecv, lossOtherWh} {
+	for _, u := range []string{shipAll, lossCorrect, lossOtherWh} {
 		if c, b := do(u, "k-"+u[:4], body); c != http.StatusForbidden {
 			t.Fatalf("%s = %d %s, muốn 403", u, c, b)
 		}
@@ -126,5 +128,77 @@ func TestShipmentReviewKindsAPI(t *testing.T) {
 				t.Errorf("review%s dòng %d: %v", query, i, it)
 			}
 		}
+	}
+}
+
+// requestManualCancel đưa vận đơn về đang chờ hủy, có việc hủy tay mở.
+func (e *shipAPIEnv) requestManualCancel(shipment string) {
+	e.t.Helper()
+	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(e.t.Context(), `WITH s AS (UPDATE fulfillment.shipments SET status = 'cancel_requested', needs_review = true
+				WHERE id = $1 RETURNING tenant_id, id)
+			INSERT INTO fulfillment.shipment_anomalies (tenant_id, shipment_id, kind) SELECT tenant_id, id, 'manual_cancel' FROM s`, shipment)
+		return err //nolint:wrapcheck // test
+	})
+}
+
+// Hãng không hủy qua API: người có quyền xử lý sự cố ghi được kết quả hủy, không ghi tay được trạng thái, không giao một phần.
+// Thiếu quyền, vận đơn kho khác → 403; lý do khoảng trắng → 422; không có việc hủy tay → 409; ghi rồi → vận đơn đổi, việc
+// đóng, audit đã che SĐT; cùng khóa → cùng thân; khóa khác → 409.
+func TestResolveShipmentCancelAPI(t *testing.T) {
+	t.Parallel()
+	e := newShipAPIEnv(t)
+	tenant := e.shop.Tenant
+	perms := []string{"fulfillment.read", "fulfillment.incidents.work"}
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossUser, "active"), perms, "all", "")
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, lossOtherWh, "active"), perms, "warehouse", uuid.NewString())
+	do := func(user, path, key, b string) (int, string) {
+		rec := serveAs(e.srv, e.keys, http.MethodPost, "/api/v1/shipments/"+path, user, key, b)
+		return rec.Code, rec.Body.String()
+	}
+	const body = `{"result":"cancelled","reason":"SPX báo đã hủy, gọi 0912345678"}`
+	for i, c := range []struct{ body, status string }{
+		{body, "cancelled"}, {`{"result":"not_cancelled","reason":"Hàng ở bưu cục"}`, "shipping"},
+	} {
+		key := fmt.Sprintf("c%d-", i)
+		id := e.awaitingShipment(key)
+		path := id + "/resolve-cancel"
+		if code, b := do(lossUser, path, key+"0", c.body); code != http.StatusConflict || !strings.Contains(b, "invalid_transition") {
+			t.Fatalf("không có việc hủy tay = %d %s", code, b)
+		}
+		e.requestManualCancel(id)
+		for _, u := range []string{shipAll, lossOtherWh} {
+			if code, b := do(u, path, key+u[:4], c.body); code != http.StatusForbidden {
+				t.Fatalf("%s = %d %s, muốn 403", u, code, b)
+			}
+		}
+		manual := fmt.Sprintf(`{"to":"cancelled","at":%q,"reason":"x"}`, time.Now().UTC().Format(time.RFC3339))
+		if code, b := do(lossUser, id+"/manual-status", key+"m", manual); code != http.StatusForbidden {
+			t.Fatalf("ghi tay trạng thái = %d %s, muốn 403", code, b)
+		}
+		if code, b := do(lossUser, path, key+"1", `{"result":"cancelled","reason":"  "}`); code != http.StatusUnprocessableEntity {
+			t.Fatalf("lý do khoảng trắng = %d %s", code, b)
+		}
+		c1, b1 := do(lossUser, path, key+"2", c.body)
+		c2, b2 := do(lossUser, path, key+"2", c.body)
+		if c1 != http.StatusOK || c2 != http.StatusOK || b1 != b2 || !strings.Contains(b1, `"status":"`+c.status+`"`) {
+			t.Fatalf("ghi kết quả = %d %s\nlần hai = %d %s", c1, b1, c2, b2)
+		}
+		e.wantCancelRecorded(id)
+		if code, b := do(lossUser, path, key+"3", c.body); code != http.StatusConflict {
+			t.Fatalf("ghi lần hai = %d %s", code, b)
+		}
+	}
+}
+
+// wantCancelRecorded: việc hủy tay đã đóng, có đúng một dòng audit đã che SĐT.
+func (e *shipAPIEnv) wantCancelRecorded(shipment string) {
+	e.t.Helper()
+	if n := e.count(`SELECT count(*) FROM fulfillment.shipment_anomalies WHERE shipment_id = $1 AND status = 'resolved'`, shipment); n != 1 {
+		e.t.Fatalf("việc đã đóng = %d, muốn 1", n)
+	}
+	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'fulfillment.shipment.resolve_cancel'
+		AND entity_id = $1 AND after->>'reason' NOT LIKE '%0912345678%'`, shipment); n != 1 {
+		e.t.Fatalf("audit = %d, muốn 1", n)
 	}
 }
