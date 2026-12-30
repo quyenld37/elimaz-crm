@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -118,10 +119,6 @@ func orderRoutes() map[string]orderRule {
 		"createLabelBatch":             body(refShipment, "shipmentIds"),
 		"createCodAdjustment":          body(refShipment, "shipmentId"),
 		"previewCodAdjustment":         body(refShipment, "shipmentId"),
-		"createInvoice":                body(refOrder, "orderId"),
-		"getInvoice":                   path(refInvoice, "id"),
-		"rebuildInvoices":              body(refInvoice, "ids"),
-		"deleteInvoices":               body(refInvoice, "ids"),
 	}
 	byPath := map[orderRefKind][]string{
 		refOrder: {
@@ -159,7 +156,19 @@ func orderRoutes() map[string]orderRule {
 	for _, op := range orderListRoutes() {
 		out[op] = orderRule{}
 	}
+	maps.Copy(out, invoiceOrderRoutes())
 	return out
+}
+
+// invoiceOrderRoutes: route hóa đơn điện tử nhận mã đơn hay mã hóa đơn (HD-3); hóa đơn theo giới hạn xem của đơn nó.
+func invoiceOrderRoutes() map[string]orderRule {
+	ids := orderRule{refs: []orderRef{{kind: refInvoice, body: "ids"}}}
+	return map[string]orderRule{
+		"createInvoice":   {refs: []orderRef{{kind: refOrder, body: "orderId"}}},
+		"getInvoice":      {refs: []orderRef{{kind: refInvoice, path: "id"}}},
+		"rebuildInvoices": ids,
+		"deleteInvoices":  ids,
+	}
 }
 
 // orderListRoutes: danh sách, số đếm, tệp xuất; câu SQL lọc dòng, hay để trống mã đơn ở dòng phải giữ (sổ kho, sổ CTV, bảng
