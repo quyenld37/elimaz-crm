@@ -28,7 +28,7 @@ Tiến độ từng module xem ở `trang-thai.md`, mục "Đang ở đâu". C�
 | Khóa (chủ shop 24/12: khóa menu, chưa làm) | Sổ kế toán | `ke-toan.md` | Khóa, không dựng màn | Plan giữ để sau |
 | Khóa hết | Tiền COD | `tien-cod.md` | Đã duyệt 24/12 | Để sau |
 | 11 (chủ shop 27/12: mở khóa) | Website | `website.md` | Bản 2, đã duyệt 27/12 | Quản lý nhiều website; đợt này chỉ ELIMAZ: Banner, Bộ phối, Hãng giao, Nhận đơn, Cài đặt, Khóa kết nối |
-| Khóa hết | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Đã duyệt 24/12 | Hiện trên menu, khóa hết (chủ shop 23/12 tối) |
+| Khóa hết, tới khi duyệt bản 2 | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Bản 1 duyệt 24/12; **bản 2 (30/12) chờ duyệt** | Bản 2: bán tại quầy (bán lẻ, trả hàng, kết ca), rồi Shopee và TikTok Shop. Menu vẫn khóa hết tới khi chủ shop duyệt |
 | Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Đã duyệt 24/12 | Đưa từng màn về đúng chỗ |
 
 Thứ tự làm là số ở cột Thứ tự (bản chủ shop chốt 20/12, sửa 23/12 và 24/12). Mẫu in và SPX là thứ Đơn hàng cần khi chạy thật; nếu muốn bán thử sớm thì đưa việc 3 của Cài đặt lên trước.
