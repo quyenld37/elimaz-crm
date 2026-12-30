@@ -217,6 +217,9 @@ import type {
   CountFlashSalesData,
   CountFlashSalesErrors,
   CountFlashSalesResponses,
+  CountInvoicesData,
+  CountInvoicesErrors,
+  CountInvoicesResponses,
   CountInvoiceVariantsData,
   CountInvoiceVariantsErrors,
   CountInvoiceVariantsResponses,
@@ -322,9 +325,12 @@ import type {
   CreateInventoryReportRunData,
   CreateInventoryReportRunErrors,
   CreateInventoryReportRunResponses,
+  CreateInvoiceData,
+  CreateInvoiceErrors,
   CreateInvoiceNameData,
   CreateInvoiceNameErrors,
   CreateInvoiceNameResponses,
+  CreateInvoiceResponses,
   CreateLabelBatchData,
   CreateLabelBatchErrors,
   CreateLabelBatchResponses,
@@ -436,6 +442,9 @@ import type {
   DeleteFlashSaleData,
   DeleteFlashSaleErrors,
   DeleteFlashSaleResponses,
+  DeleteInvoicesData,
+  DeleteInvoicesErrors,
+  DeleteInvoicesResponses,
   DeleteOrderData,
   DeleteOrderErrors,
   DeleteOrderResponses,
@@ -640,9 +649,12 @@ import type {
   GetInventoryStockTotalsData,
   GetInventoryStockTotalsErrors,
   GetInventoryStockTotalsResponses,
+  GetInvoiceData,
   GetInvoiceEntityData,
   GetInvoiceEntityErrors,
   GetInvoiceEntityResponses,
+  GetInvoiceErrors,
+  GetInvoiceResponses,
   GetInvoiceSettingsData,
   GetInvoiceSettingsErrors,
   GetInvoiceSettingsResponses,
@@ -678,6 +690,9 @@ import type {
   GetOpeningStocktakeResponses,
   GetOrderData,
   GetOrderErrors,
+  GetOrderInvoiceBuyerData,
+  GetOrderInvoiceBuyerErrors,
+  GetOrderInvoiceBuyerResponses,
   GetOrderRequestData,
   GetOrderRequestErrors,
   GetOrderRequestResponses,
@@ -1047,6 +1062,9 @@ import type {
   ListInvoiceProvidersData,
   ListInvoiceProvidersErrors,
   ListInvoiceProvidersResponses,
+  ListInvoicesData,
+  ListInvoicesErrors,
+  ListInvoicesResponses,
   ListInvoiceVariantsData,
   ListInvoiceVariantsErrors,
   ListInvoiceVariantsResponses,
@@ -1089,6 +1107,9 @@ import type {
   ListOrderDuplicatesData,
   ListOrderDuplicatesErrors,
   ListOrderDuplicatesResponses,
+  ListOrderInvoicesData,
+  ListOrderInvoicesErrors,
+  ListOrderInvoicesResponses,
   ListOrderPaymentsData,
   ListOrderPaymentsErrors,
   ListOrderPaymentsResponses,
@@ -1329,6 +1350,9 @@ import type {
   PutLoyaltySettingsData,
   PutLoyaltySettingsErrors,
   PutLoyaltySettingsResponses,
+  PutOrderInvoiceBuyerData,
+  PutOrderInvoiceBuyerErrors,
+  PutOrderInvoiceBuyerResponses,
   PutPaymentAccountCredentialsData,
   PutPaymentAccountCredentialsErrors,
   PutPaymentAccountCredentialsResponses,
@@ -1344,6 +1368,9 @@ import type {
   QuoteStaffCampaignsData,
   QuoteStaffCampaignsErrors,
   QuoteStaffCampaignsResponses,
+  RebuildInvoicesData,
+  RebuildInvoicesErrors,
+  RebuildInvoicesResponses,
   RecalcCustomerLevelsData,
   RecalcCustomerLevelsErrors,
   RecalcCustomerLevelsResponses,
@@ -2792,6 +2819,138 @@ export const putInvoiceVariantName = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Hóa đơn điện tử theo tab, mới trước, kèm dòng hàng; chỉ hóa đơn của đơn người gọi được xem (HD-3)
+ *
+ * ref, number khớp theo tiền tố. Ba khoảng ngày là [From, To). nextCursor vắng mặt là hết.
+ */
+export const listInvoices = <ThrowOnError extends boolean = false>(
+  options?: Options<ListInvoicesData, ThrowOnError>,
+): RequestResult<ListInvoicesResponses, ListInvoicesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListInvoicesResponses, ListInvoicesErrors, ThrowOnError>({
+    url: "/api/v1/invoice/invoices",
+    ...options,
+  });
+
+/**
+ * Tạo hóa đơn nháp cho một đơn đã giao thành công; đơn đã có hóa đơn thì trả hóa đơn đó (HD-3)
+ *
+ * Đơn chưa Thành công → 409 invoice_order_not_delivered; đơn tạo trước ngày áp dụng (hoặc shop chưa chọn ngày) → 409
+ * invoice_order_before_start; đơn đổi, trả hoặc đơn bán lẻ tại cửa hàng → 409 invoice_order_unsupported; chưa có pháp
+ * nhân → 404 invoice_entity_missing; pháp nhân đang tắt hoặc hãng chưa nhận tài khoản → 409 invoice_entity_inactive;
+ * đơn không có → 404 not_found. Hóa đơn vi phạm luật chặn vẫn được tạo, ở trạng thái todo kèm reason.
+ *
+ */
+export const createInvoice = <ThrowOnError extends boolean = false>(
+  options: Options<CreateInvoiceData, ThrowOnError>,
+): RequestResult<CreateInvoiceResponses, CreateInvoiceErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateInvoiceResponses, CreateInvoiceErrors, ThrowOnError>({
+    url: "/api/v1/invoice/invoices",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Số hóa đơn trên từng tab, chỉ tính hóa đơn của đơn người gọi được xem (HD-3)
+ */
+export const countInvoices = <ThrowOnError extends boolean = false>(
+  options?: Options<CountInvoicesData, ThrowOnError>,
+): RequestResult<CountInvoicesResponses, CountInvoicesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<CountInvoicesResponses, CountInvoicesErrors, ThrowOnError>({
+    url: "/api/v1/invoice/invoices/counts",
+    ...options,
+  });
+
+/**
+ * Tạo lại (dựng lại từ đơn và cài đặt hiện tại) các hóa đơn chưa gửi hãng, tối đa 100 (HD-3)
+ *
+ * Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_issued_locked (đang hoặc đã phát hành), not_found (hóa đơn hay đơn không còn).
+ */
+export const rebuildInvoices = <ThrowOnError extends boolean = false>(
+  options: Options<RebuildInvoicesData, ThrowOnError>,
+): RequestResult<RebuildInvoicesResponses, RebuildInvoicesErrors, ThrowOnError> =>
+  (options.client ?? client).post<RebuildInvoicesResponses, RebuildInvoicesErrors, ThrowOnError>({
+    url: "/api/v1/invoice/invoices/rebuild",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Xóa các hóa đơn nháp, cần xử lý, tối đa 100; xóa xong đơn tạo lại hóa đơn được (HD-3)
+ *
+ * Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_draft (Không xuất hóa đơn), invoice_issued_locked (đang hoặc đã phát hành), not_found.
+ */
+export const deleteInvoices = <ThrowOnError extends boolean = false>(
+  options: Options<DeleteInvoicesData, ThrowOnError>,
+): RequestResult<DeleteInvoicesResponses, DeleteInvoicesErrors, ThrowOnError> =>
+  (options.client ?? client).post<DeleteInvoicesResponses, DeleteInvoicesErrors, ThrowOnError>({
+    url: "/api/v1/invoice/invoices/delete",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Một hóa đơn kèm dòng hàng và lịch sử; không có hoặc mã lạ → 404 not_found (HD-3)
+ */
+export const getInvoice = <ThrowOnError extends boolean = false>(
+  options: Options<GetInvoiceData, ThrowOnError>,
+): RequestResult<GetInvoiceResponses, GetInvoiceErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetInvoiceResponses, GetInvoiceErrors, ThrowOnError>({
+    url: "/api/v1/invoice/invoices/{id}",
+    ...options,
+  });
+
+/**
+ * Thông tin xuất hóa đơn nhân viên điền cho đơn; chưa điền thì trả bản trống (HD-3)
+ */
+export const getOrderInvoiceBuyer = <ThrowOnError extends boolean = false>(
+  options: Options<GetOrderInvoiceBuyerData, ThrowOnError>,
+): RequestResult<GetOrderInvoiceBuyerResponses, GetOrderInvoiceBuyerErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetOrderInvoiceBuyerResponses, GetOrderInvoiceBuyerErrors, ThrowOnError>({
+    url: "/api/v1/orders/{id}/invoice-buyer",
+    ...options,
+  });
+
+/**
+ * Lưu thông tin xuất hóa đơn của đơn; hóa đơn chưa gửi hãng của đơn được dựng lại theo thông tin mới (HD-3)
+ *
+ * Khách lấy hóa đơn (wantsInvoice) thì phải có tên; mã số thuế 10 hoặc 13 chữ số, chỉ loại person được bỏ trống → 422
+ * invoice_tax_code_invalid; ô khác sai luật → 422 setting_out_of_range kèm field. Hóa đơn của đơn đang hoặc đã phát
+ * hành → 409 invoice_issued_locked.
+ *
+ */
+export const putOrderInvoiceBuyer = <ThrowOnError extends boolean = false>(
+  options: Options<PutOrderInvoiceBuyerData, ThrowOnError>,
+): RequestResult<PutOrderInvoiceBuyerResponses, PutOrderInvoiceBuyerErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutOrderInvoiceBuyerResponses, PutOrderInvoiceBuyerErrors, ThrowOnError>({
+    url: "/api/v1/orders/{id}/invoice-buyer",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Các hóa đơn của một đơn (hóa đơn bán và hóa đơn điều chỉnh), mới trước, không kèm người mua (HD-3)
+ */
+export const listOrderInvoices = <ThrowOnError extends boolean = false>(
+  options: Options<ListOrderInvoicesData, ThrowOnError>,
+): RequestResult<ListOrderInvoicesResponses, ListOrderInvoicesErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListOrderInvoicesResponses, ListOrderInvoicesErrors, ThrowOnError>({
+    url: "/api/v1/orders/{id}/invoices",
+    ...options,
   });
 
 /**

@@ -368,14 +368,16 @@ func btoi(b bool) int {
 func phoneUnseeded() map[string]string {
 	out := map[string]string{}
 	for reason, ops := range map[string][]string{
-		"lệnh ghi, trả đơn như getOrder":                      {"createOrder", "updateOrder", "approveOrderDiscount", "cancelOrder", "confirmOrder", "setOrderPending", "reopenOrder"},
-		"lệnh ghi, trả khách như getCustomer":                 {"createCustomer", "updateCustomer", "addCustomerAddress", "deleteCustomerAddress", "updateCustomerAddress", "addCustomerIdentity", "removeCustomerIdentity", "restoreCustomer", "removeCustomerTag", "addCustomerTag"},
-		"lệnh ghi, trả phiếu hoàn như getReturn":              {"createReturn", "cancelReturn", "closeReturn", "receiveReturn"},
-		"lệnh ghi, trả phiếu trả tại quầy như listPosReturns": {"createPosReturn"},
-		"lệnh ghi, trả mã giảm giá như getCoupon":             {"createCoupon", "updateCoupon"},
-		"lệnh ghi, trả việc, lần chăm sóc như listCareTasks":  {"createCareTask", "recordCareResult", "editCareResult", "setCareFlags", "createCareWait"},
-		"lệnh ghi, trả góp ý như listFeedback":                {"updateFeedback"},
-		"lệnh ghi, trả cặp đơn trùng như listOrderDuplicates": {"resolveOrderDuplicate"},
+		"lệnh ghi, trả đơn như getOrder":                                        {"createOrder", "updateOrder", "approveOrderDiscount", "cancelOrder", "confirmOrder", "setOrderPending", "reopenOrder"},
+		"lệnh ghi, trả khách như getCustomer":                                   {"createCustomer", "updateCustomer", "addCustomerAddress", "deleteCustomerAddress", "updateCustomerAddress", "addCustomerIdentity", "removeCustomerIdentity", "restoreCustomer", "removeCustomerTag", "addCustomerTag"},
+		"lệnh ghi, trả phiếu hoàn như getReturn":                                {"createReturn", "cancelReturn", "closeReturn", "receiveReturn"},
+		"lệnh ghi, trả phiếu trả tại quầy như listPosReturns":                   {"createPosReturn"},
+		"lệnh ghi, trả mã giảm giá như getCoupon":                               {"createCoupon", "updateCoupon"},
+		"lệnh ghi, trả việc, lần chăm sóc như listCareTasks":                    {"createCareTask", "recordCareResult", "editCareResult", "setCareFlags", "createCareWait"},
+		"lệnh ghi, trả góp ý như listFeedback":                                  {"updateFeedback"},
+		"lệnh ghi, trả cặp đơn trùng như listOrderDuplicates":                   {"resolveOrderDuplicate"},
+		"lệnh ghi, trả hóa đơn như getInvoice":                                  {"createInvoice"},
+		"lệnh ghi, trả thông tin xuất hóa đơn của đơn như getOrderInvoiceBuyer": {"putOrderInvoiceBuyer"},
 		// buyerPhone là mẫu chữ của cài đặt (từ khóa CUSTOMER_MOBILE), không phải số của khách nào.
 		"cài đặt hóa đơn điện tử: buyerPhone là mẫu chữ, không phải SĐT khách": {"getInvoiceSettings", "putInvoiceSettings"},
 	} {

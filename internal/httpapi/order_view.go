@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/modules/invoice"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
@@ -56,6 +58,8 @@ const (
 	refRefund   orderRefKind = "refund_obligation"
 	// refAffiliate: hoa hồng, ghi nhận CTV.
 	refAffiliate orderRefKind = "affiliate"
+	// refInvoice: hóa đơn điện tử của đơn (HD-3).
+	refInvoice orderRefKind = "invoice"
 )
 
 // orderRef là một chỗ có mã trong yêu cầu: tham số đường dẫn, tham số query (lặp lại hay cách nhau dấu phẩy), hoặc trường
@@ -121,7 +125,7 @@ func orderRoutes() map[string]orderRule {
 			"getOrder", "updateOrder", "approveOrderDiscount", "cancelOrder", "claimOrder", "confirmOrder", "deleteOrder",
 			"addOrderNote", "listOrderPayments", "recordPayment", "setOrderPending", "reopenOrder", "createReturn",
 			"listOrderShipments", "createShipment", "listOrderShippingAccounts", "listShippingQuotes", "requestShippingQuotes",
-			"getOrderTimeline",
+			"getOrderTimeline", "getOrderInvoiceBuyer", "putOrderInvoiceBuyer", "listOrderInvoices",
 		},
 		refShipment: {
 			"getShipment", "listShipmentAddressChanges", "requestAddressChange", "requestAddressFeeEstimate",
@@ -152,7 +156,19 @@ func orderRoutes() map[string]orderRule {
 	for _, op := range orderListRoutes() {
 		out[op] = orderRule{}
 	}
+	maps.Copy(out, invoiceOrderRoutes())
 	return out
+}
+
+// invoiceOrderRoutes: route hóa đơn điện tử nhận mã đơn hay mã hóa đơn (HD-3); hóa đơn theo giới hạn xem của đơn nó.
+func invoiceOrderRoutes() map[string]orderRule {
+	ids := orderRule{refs: []orderRef{{kind: refInvoice, body: "ids"}}}
+	return map[string]orderRule{
+		"createInvoice":   {refs: []orderRef{{kind: refOrder, body: "orderId"}}},
+		"getInvoice":      {refs: []orderRef{{kind: refInvoice, path: "id"}}},
+		"rebuildInvoices": ids,
+		"deleteInvoices":  ids,
+	}
 }
 
 // orderListRoutes: danh sách, số đếm, tệp xuất; câu SQL lọc dòng, hay để trống mã đơn ở dòng phải giữ (sổ kho, sổ CTV, bảng
@@ -170,7 +186,7 @@ func orderListRoutes() []string {
 		"listCoupons", "createCoupon", "getCoupon", "updateCoupon", "listCouponRedemptions", "listBirthdayCustomers",
 		"exportBirthdayCustomers", "listCustomerCalls", "listLiveComments", "createFallbackImport", "getFallbackImport",
 		"listCareTasks", "createCareTask", "getCareTask", "recordCareResult", "editCareResult", "listCareHistory", "getCareProfile",
-		"setCareFlags",
+		"setCareFlags", "listInvoices", "countInvoices",
 	}
 }
 
@@ -287,6 +303,8 @@ func ordersOfRef(ctx context.Context, tx pgx.Tx, kind orderRefKind, ids []uuid.U
 		return cash.RefundOrders(ctx, tx, ids[0]) //nolint:wrapcheck // cash đã bọc
 	case refAffiliate:
 		return affiliate.ScopeOrders(ctx, tx, ids[0]) //nolint:wrapcheck // affiliate đã bọc
+	case refInvoice:
+		return invoice.ScopeOrders(ctx, tx, ids) //nolint:wrapcheck // invoice đã bọc
 	case refOrder:
 	}
 	return ids, nil

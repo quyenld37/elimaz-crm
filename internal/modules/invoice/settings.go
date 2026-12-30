@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -79,7 +80,8 @@ type Settings struct {
 	Ship           string      `json:"ship"`
 	Pay            string      `json:"pay"`
 
-	// Thông tin người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS.
+	// Thông tin người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_ADDRESS. CUSTOMER_MOBILE chỉ nhận ở
+	// BuyerPhone: tên và địa chỉ người mua trả nguyên văn cho cả người không có quyền xem SĐT.
 	BuyerName    string `json:"buyerName"`
 	BuyerPhone   string `json:"buyerPhone"`
 	BuyerAddress string `json:"buyerAddress"`
@@ -99,7 +101,11 @@ func DefaultSettings() Settings {
 	}
 }
 
+// keywordMobile là từ khóa thay bằng SĐT khách trong mẫu thông tin người mua.
+const keywordMobile = "CUSTOMER_MOBILE"
+
 // Validate kiểm từng ô; sai → *SettingOutOfRangeError của ô đầu tiên. Bật dòng Đơn hàng thì phải có Ngày bắt đầu áp dụng.
+// Từ khóa CUSTOMER_MOBILE chỉ được ở ô SĐT người mua.
 func (s Settings) Validate() error {
 	checks := []struct {
 		field string
@@ -112,9 +118,9 @@ func (s Settings) Validate() error {
 		{"zeroSuffix", utf8.RuneCountInString(s.ZeroSuffix) <= maxZeroSuffix},
 		{"ship", slices.Contains([]string{ShipNone, ShipSpread, ShipLine}, s.Ship)},
 		{"pay", slices.Contains([]string{PayAuto, PayTM, PayCK, PayTMCK}, s.Pay)},
-		{"buyerName", utf8.RuneCountInString(s.BuyerName) <= maxBuyerText},
+		{"buyerName", utf8.RuneCountInString(s.BuyerName) <= maxBuyerText && !strings.Contains(s.BuyerName, keywordMobile)},
 		{"buyerPhone", utf8.RuneCountInString(s.BuyerPhone) <= maxBuyerText},
-		{"buyerAddress", utf8.RuneCountInString(s.BuyerAddress) <= maxBuyerText},
+		{"buyerAddress", utf8.RuneCountInString(s.BuyerAddress) <= maxBuyerText && !strings.Contains(s.BuyerAddress, keywordMobile)},
 	}
 	for _, c := range checks {
 		if !c.ok {

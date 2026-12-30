@@ -495,6 +495,13 @@ type Handler interface {
 	//
 	// GET /api/v1/invoice/variants/counts
 	CountInvoiceVariants(ctx context.Context) (CountInvoiceVariantsRes, error)
+	// CountInvoices implements countInvoices operation.
+	//
+	// Số hóa đơn trên từng tab, chỉ tính hóa đơn của đơn người gọi được xem
+	// (HD-3).
+	//
+	// GET /api/v1/invoice/invoices/counts
+	CountInvoices(ctx context.Context) (CountInvoicesRes, error)
 	// CountJobs implements countJobs operation.
 	//
 	// Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ)
@@ -728,6 +735,17 @@ type Handler interface {
 	//
 	// POST /api/v1/reports/inventory/runs
 	CreateInventoryReportRun(ctx context.Context, req *CreateReportRunRequest, params CreateInventoryReportRunParams) (CreateInventoryReportRunRes, error)
+	// CreateInvoice implements createInvoice operation.
+	//
+	// Đơn chưa Thành công → 409 invoice_order_not_delivered; đơn tạo trước ngày áp dụng
+	// (hoặc shop chưa chọn ngày) → 409 invoice_order_before_start; đơn đổi, trả hoặc
+	// đơn bán lẻ tại cửa hàng → 409 invoice_order_unsupported; chưa có pháp nhân → 404
+	// invoice_entity_missing; pháp nhân đang tắt hoặc hãng chưa nhận tài khoản → 409
+	// invoice_entity_inactive; đơn không có → 404 not_found. Hóa đơn vi phạm luật chặn
+	// vẫn được tạo, ở trạng thái todo kèm reason.
+	//
+	// POST /api/v1/invoice/invoices
+	CreateInvoice(ctx context.Context, req *CreateInvoiceRequest, params CreateInvoiceParams) (CreateInvoiceRes, error)
 	// CreateInvoiceName implements createInvoiceName operation.
 	//
 	// Tên rỗng, quá 200 ký tự hay có ký tự điều khiển → 422 setting_out_of_range kèm
@@ -1030,6 +1048,13 @@ type Handler interface {
 	//
 	// DELETE /api/v1/flash-sales/{flashSaleId}
 	DeleteFlashSale(ctx context.Context, params DeleteFlashSaleParams) (DeleteFlashSaleRes, error)
+	// DeleteInvoices implements deleteInvoices operation.
+	//
+	// Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_draft (Không xuất hóa đơn),
+	// invoice_issued_locked (đang hoặc đã phát hành), not_found.
+	//
+	// POST /api/v1/invoice/invoices/delete
+	DeleteInvoices(ctx context.Context, req *InvoiceIdsRequest, params DeleteInvoicesParams) (DeleteInvoicesRes, error)
 	// DeleteOrder implements deleteOrder operation.
 	//
 	// Xóa được đơn nháp, mới, đã xác nhận chưa có vận đơn (trả hàng, trả lượt
@@ -1507,6 +1532,13 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/inventory/stock/totals
 	GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (GetInventoryStockTotalsRes, error)
+	// GetInvoice implements getInvoice operation.
+	//
+	// Một hóa đơn kèm dòng hàng và lịch sử; không có hoặc mã lạ → 404 not_found
+	// (HD-3).
+	//
+	// GET /api/v1/invoice/invoices/{id}
+	GetInvoice(ctx context.Context, params GetInvoiceParams) (GetInvoiceRes, error)
 	// GetInvoiceEntity implements getInvoiceEntity operation.
 	//
 	// Pháp nhân xuất hóa đơn của shop; chưa có → 404 invoice_entity_missing. Không bao giờ
@@ -1593,6 +1625,13 @@ type Handler interface {
 	//
 	// GET /api/v1/orders/{id}
 	GetOrder(ctx context.Context, params GetOrderParams) (GetOrderRes, error)
+	// GetOrderInvoiceBuyer implements getOrderInvoiceBuyer operation.
+	//
+	// Thông tin xuất hóa đơn nhân viên điền cho đơn; chưa điền thì trả bản trống
+	// (HD-3).
+	//
+	// GET /api/v1/orders/{id}/invoice-buyer
+	GetOrderInvoiceBuyer(ctx context.Context, params GetOrderInvoiceBuyerParams) (GetOrderInvoiceBuyerRes, error)
 	// GetOrderRequest implements getOrderRequest operation.
 	//
 	// Ảnh: ready → url ký có hạn 10 phút tới biến thể JPEG lớn nhất trên bucket riêng
@@ -2458,6 +2497,13 @@ type Handler interface {
 	//
 	// GET /api/v1/invoice/variants
 	ListInvoiceVariants(ctx context.Context, params ListInvoiceVariantsParams) (ListInvoiceVariantsRes, error)
+	// ListInvoices implements listInvoices operation.
+	//
+	// Ref, number khớp theo tiền tố. Ba khoảng ngày là [From, To). nextCursor vắng mặt là
+	// hết.
+	//
+	// GET /api/v1/invoice/invoices
+	ListInvoices(ctx context.Context, params ListInvoicesParams) (ListInvoicesRes, error)
 	// ListJobs implements listJobs operation.
 	//
 	// Việc nền cần người xử lý của tenant người gọi (không có payload).
@@ -2542,6 +2588,13 @@ type Handler interface {
 	//
 	// GET /api/v1/order-duplicates
 	ListOrderDuplicates(ctx context.Context, params ListOrderDuplicatesParams) (ListOrderDuplicatesRes, error)
+	// ListOrderInvoices implements listOrderInvoices operation.
+	//
+	// Các hóa đơn của một đơn (hóa đơn bán và hóa đơn điều chỉnh), mới trước,
+	// không kèm người mua (HD-3).
+	//
+	// GET /api/v1/orders/{id}/invoices
+	ListOrderInvoices(ctx context.Context, params ListOrderInvoicesParams) (ListOrderInvoicesRes, error)
 	// ListOrderPayments implements listOrderPayments operation.
 	//
 	// Phiếu thu, cọc, hoàn tiền của đơn, mới nhất trước (Task M3-30).
@@ -3109,6 +3162,15 @@ type Handler interface {
 	//
 	// PUT /api/v1/settings/loyalty
 	PutLoyaltySettings(ctx context.Context, req *PutLoyaltySettingsRequest, params PutLoyaltySettingsParams) (PutLoyaltySettingsRes, error)
+	// PutOrderInvoiceBuyer implements putOrderInvoiceBuyer operation.
+	//
+	// Khách lấy hóa đơn (wantsInvoice) thì phải có tên; mã số thuế 10 hoặc 13 chữ
+	// số, chỉ loại person được bỏ trống → 422 invoice_tax_code_invalid; ô khác sai
+	// luật → 422 setting_out_of_range kèm field. Hóa đơn của đơn đang hoặc đã phát hành
+	// → 409 invoice_issued_locked.
+	//
+	// PUT /api/v1/orders/{id}/invoice-buyer
+	PutOrderInvoiceBuyer(ctx context.Context, req *OrderInvoiceBuyer, params PutOrderInvoiceBuyerParams) (PutOrderInvoiceBuyerRes, error)
 	// PutPaymentAccountCredentials implements putPaymentAccountCredentials operation.
 	//
 	// Khóa không gửi thì giữ khóa đang lưu; không gửi khóa nào → 422 invalid_input. Máy
@@ -3148,6 +3210,13 @@ type Handler interface {
 	//
 	// POST /api/v1/orders/campaign-prices
 	QuoteStaffCampaigns(ctx context.Context, req *QuoteStaffCampaignsRequest) (QuoteStaffCampaignsRes, error)
+	// RebuildInvoices implements rebuildInvoices operation.
+	//
+	// Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_issued_locked (đang hoặc đã phát
+	// hành), not_found (hóa đơn hay đơn không còn).
+	//
+	// POST /api/v1/invoice/invoices/rebuild
+	RebuildInvoices(ctx context.Context, req *InvoiceIdsRequest, params RebuildInvoicesParams) (RebuildInvoicesRes, error)
 	// RecalcCustomerLevels implements recalcCustomerLevels operation.
 	//
 	// Tính lại hạng của mọi khách ở nền; đang có lượt chờ hay chạy thì trả lại
