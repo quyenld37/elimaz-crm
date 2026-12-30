@@ -1,0 +1,285 @@
+# Hóa đơn điện tử, phần máy chủ (việc 10 đến 13): plan kỹ thuật
+
+> **Cho phiên code:** mỗi mục "PR" là một nhánh và một pull request. Làm lần lượt, bước nào xong đánh dấu `- [x]`.
+> Đọc trước: `luat-chung-3-module.md` (mục "Mọi PR máy chủ"), `docs/plan/hoa-don-dien-tu.md`,
+> `console/src/shared/invoiceDemo.ts` (hợp đồng màn hình đang chờ). Tên hàm, số dòng lấy từ `main` ngày 30/12
+> (`04ce18b67`): trước khi code đọc lại, khác thì theo mã và ghi vào đây.
+
+Trạng thái: **bản 1, 30/12/2026.** Chủ shop đã duyệt `docs/plan/hoa-don-dien-tu.md` và chốt giao diện việc 1 đến 9.
+
+**Mục tiêu:** các màn Hóa đơn điện tử đang chạy bằng dữ liệu giả chạy được bằng máy chủ thật với một hãng giả: đơn
+Thành công ra nháp, phát hành ra số và mã cơ quan thuế, không xuất hai lần; hàng hoàn, hàng trả ra hóa đơn điều chỉnh.
+
+## Cách làm, tóm tắt
+
+- **Module mới `internal/modules/invoice`, schema `invoice`.** Được nhập `order`, `catalog`, `identity`; không module
+  nào nhập `invoice` (`tests/arch/boundaries_test.go`, `moduleCalls()`). Không nhập `cash`: hình thức thanh toán "tự
+  động" suy từ đơn (`CODAmount > 0` → TM, `PrepaidTotal > 0` → CK, cả hai → TM / CK).
+- **Hóa đơn sinh từ sự kiện của đơn**, không sửa module `order`: consumer nghe `order.delivered`,
+  `order.delivery_reversed`, `order.returned`, `order.partially_returned` (`internal/platform/events`, mẫu
+  `fulfillment/return_received.go`). `Handle` chạy trong transaction của job, không gọi mạng; cần gọi hãng thì xếp lệnh.
+- **Gọi hãng qua `internal/platform/commands`** (mẫu `fulfillment/create_shipment.go`): `Execute` chạy ngoài
+  transaction, không chắc đã gửi → `in_doubt`, `Lookup` hỏi lại theo mã tham chiếu, không tự gửi lại.
+- **Mã tham chiếu là khóa chống trùng ở cả hai phía:** `UNIQUE (tenant_id, ref)` trong CRM và mã gửi hãng. Hóa đơn bán
+  của đơn `DH1001` có ref `DH1001`; điều chỉnh là `DH1001-DC1`, `-DC2`.
+- **Nội dung hóa đơn dựng bằng hàm thuần** `build(order, items, settings, names, units) → (lines, total, reason)`:
+  cùng đầu vào cho cùng kết quả, test bảng và `rapid` không cần database. Nháp lưu dòng đã dựng; "Tạo lại" dựng lại.
+- **Hãng giả chạy trong tiến trình**, `internal/adapters/invoice/fake`, giữ chứng từ ở bảng riêng
+  `invoice.fake_documents` để api và worker thấy chung và `Lookup` trả lời được. Chỉ bật khi `Env != "production"` và
+  có `INVOICE_FAKE=1` (mẫu `carrier.FakeOn`, `internal/adapters/carrier/registry.go:67`). Ca lỗi bật bằng cài đặt
+  `invoice.fake_mode` (`platform.settings`), chỉ đọc khi hãng giả bật.
+- **Cài đặt** lưu ở `platform.settings` khóa `invoice.settings` (mẫu `fulfillment/auto_dispatch_settings.go`), có
+  version. **Pháp nhân và tài khoản hãng** là bảng riêng vì có bí mật: mật khẩu niêm bằng `fieldcrypt.Seal` (mẫu
+  `fulfillment/accounts.go:560`).
+- **Đơn vị tính** là cột mới `catalog.products.unit`, mặc định "Chiếc" (câu 4 của plan, theo đề xuất).
+
+**Công nghệ:** Go, pgx, sqlc, ogen, goose. Không thêm thư viện.
+
+## Chỗ dễ sai, người soát xem kỹ
+
+1. Sự kiện `order.delivered` tới hai lần, hoặc job chạy lại: một hóa đơn. `TestOnDelivered_Replay` (HD-3).
+2. Hai người bấm Phát hành cùng lúc, hoặc bấm hai lần: một lệnh gửi hãng (DedupeKey = id hóa đơn + lần phát hành), một
+   số hóa đơn. `TestIssue_Parallel` (HD-4).
+3. Hãng không trả lời: hóa đơn ở Đang phát hành, lệnh `in_doubt`; `Lookup` theo ref tìm thấy → Đã phát hành; không
+   thấy → về nháp. Không bao giờ gửi lại khi chưa hỏi. `TestIssue_TimeoutThenLookup` (HD-4).
+4. Hóa đơn đã phát hành không sửa, không xóa, không dựng lại; chỉ có điều chỉnh. `TestIssued_Immutable` (HD-3, HD-4).
+5. Tổng các điều chỉnh giảm không vượt hóa đơn gốc, kể cả hai phiếu trả về cùng lúc. `TestAdjust_NeverExceeds` (HD-5),
+   `rapid` trên hàm thuần.
+6. Phân bổ giảm giá và phí ship vào dòng: tổng các dòng bằng đúng tổng hóa đơn, không lệch một đồng.
+   `TestBuild_SumsToTotal` (`rapid`, HD-3).
+7. Đơn tạo trước Ngày bắt đầu áp dụng, đơn `order_type` khác `ship` (đơn trả ADR-52, đơn đổi): không sinh hóa đơn bán.
+   `TestOnDelivered_SkipsOldAndReturnOrders` (HD-3). Câu SQL chạm đơn phải nêu `order_type`
+   (`tests/arch/return_order_readers_test.go`).
+8. `carrier_return`: đơn chưa từng Thành công nên không có hóa đơn; consumer không được lập điều chỉnh cho đơn không có
+   hóa đơn gốc. `TestOnReturned_NoOriginal` (HD-5).
+9. Sự kiện phát ra trước khi consumer đăng ký không được phát lại: đơn Thành công trước bản này không có nháp tự động,
+   tạo tay bằng "Hóa đơn điện tử nháp" ở menu đơn. Ghi vào báo cáo HD-3.
+10. Mật khẩu hãng không vào log, audit, câu trả lời API. `TestEntity_NeverReturnsSecret` (HD-1). Tên, SĐT, địa chỉ
+    người mua nằm trong bảng hóa đơn nhưng không vào log, audit.
+11. Thứ tự khóa (ADR-46): thêm nhóm **12e `invoice`**: `invoice.entities` → `invoice.invoices`. Consumer chỉ đọc đơn
+    qua view, không khóa dòng đơn. `tests/arch/lockorder_frame_test.go` thêm bảng mới.
+12. Tenant khác không đọc được hóa đơn, tên, ghép. `TestInvoice_TenantIsolation` (mỗi PR có bảng mới).
+
+## Khác với màn giả, nối màn (HD-6) sửa theo máy chủ
+
+| Màn hình đang có | Máy chủ |
+|---|---|
+| Lưu pháp nhân trả kết quả ngay ("Hãng không nhận tài khoản này") | Lưu xong trạng thái `checking`, lệnh kiểm chạy nền; màn hỏi lại tới khi `active` hoặc `auth_failed` |
+| Phát hành chuyển Đã phát hành sau 1,8 giây | Trả 202, hóa đơn ở Đang phát hành; màn tải lại danh sách hoặc bấm Cập nhật thông tin |
+| Danh sách hóa đơn, sản phẩm nằm cả trong bộ nhớ | Phân trang `cursor`, `limit`; số trên tab lấy từ API đếm riêng |
+| `skipVariants` là mã sản phẩm | Lưu id sản phẩm (màu, size), tối đa 200 |
+| Lý do (`reason`) là một giá trị | Giữ một giá trị: lý do đầu tiên theo thứ tự luật chặn |
+
+## Thứ tự và cổng chặn
+
+| PR | Việc | Quyền thêm | Cổng |
+|---|---|---|---|
+| HD-1 | Schema, pháp nhân, tài khoản hãng, cổng hãng và hãng giả, kiểm kết nối, cài đặt | `invoice.settings.manage` | Không |
+| HD-2 | Tên xuất hóa đơn, ghép sản phẩm, đơn vị tính | `invoice.product.manage` | HD-1 |
+| HD-3 | Dựng nháp từ đơn, consumer `order.delivered`, danh sách, chi tiết, tạo tay, tạo lại, xóa, thông tin người mua của đơn | `invoice.read`, `invoice.draft.create`, `invoice.draft.delete` | HD-2 |
+| HD-4 | Phát hành, hỏi lại, cập nhật thông tin, tải tệp, tự phát hành | `invoice.issue` | HD-3 |
+| HD-5 | Hóa đơn điều chỉnh (việc 10) | Không | HD-4 |
+| HD-6 | Nối màn, xóa `invoiceDemo.ts`, mở khóa menu ở trang thật | Không | HD-5 |
+| HD-7 | Chạy thử trọn luồng trên trang thật (kịch bản việc 13) | Không | HD-6, chủ shop OK deploy |
+
+HD-1 đến HD-5 chạm quyền, database, OpenAPI: **đều qua `reviewer`**. Migration lấy số kế tiếp chưa dùng trên
+`origin/main` lúc mở nhánh (lúc viết plan số lớn nhất là 0887) và kiểm lại trước khi gộp.
+
+Mỗi quyền thêm trọn bộ ở PR có API đầu tiên dùng nó (`TestFunctionRows_*` đòi dòng mở phải có route): `permissions.go`,
+`roles.go`, dòng `functions.tsv` (dòng 549 đến 556) đổi sang `ready`, `docs/quyen.md`, `phan-quyen-bang-khop.md`,
+`console/qa/matrixKeys.ts`, `matrixData.ts` (`node qa/genMatrix.ts`), migration backfill cho nhóm chủ shop và các nhóm
+đã chỉnh tay (mẫu `0887_pos_permissions.sql`). Số đếm trong `TestFunctions_CountsMatchNhanh` và `matrixData.test.ts`
+đổi theo; ghi số mới vào PR.
+
+`tests/arch/boundaries_test.go`: thêm `"invoice": {"order", "catalog", "identity"}`; luật (n)
+`messagingAdapterViolation` (dòng 177) hiện chỉ cho `adapters/carrier/**` nhập module: mở thêm cho
+`adapters/invoice/**` nhập `modules/invoice` (HD-1, nêu rõ trong mô tả PR).
+
+---
+
+## PR HD-1. Pháp nhân, hãng giả, cài đặt
+
+**Tệp:** migration schema `invoice`; `internal/modules/invoice/{entity.go, provider.go, check.go, settings.go,
+errors.go, module.go, wire.go}` và test; `queries/invoice/*.sql`, `sqlc.yaml`; `internal/adapters/invoice/{registry.go,
+fake/}`; `internal/httpapi/{handlers_invoice_settings.go, errors_invoice.go}`; `openapi/openapi.yaml`;
+`cmd/crm/{modules.go, main.go}`; `internal/platform/config`; `tests/arch/{boundaries_test.go,
+lockorder_frame_test.go}`; `docs/adr/0046-thu-tu-khoa.md`; bộ quyền `invoice.settings.manage`.
+
+```sql
+invoice.entities (id, tenant_id, kind CHECK (= 'household'), name, tax_code, address, place, active,
+                  provider, username, credential_enc, credential_key_id, credential_updated_at,
+                  series, status CHECK (IN ('draft','checking','active','auth_failed')),
+                  last_check_at, version, created_at, updated_at)
+UNIQUE (tenant_id)                               -- bản 1: một pháp nhân; nhiều pháp nhân là việc 15
+invoice.fake_documents (tenant_id, ref, kind, number, tax_auth_code, issued_at, payload jsonb)
+UNIQUE (tenant_id, ref)                          -- chỉ hãng giả ghi
+```
+
+Cổng, đặt ở phía dùng (`invoice/provider.go`):
+
+```go
+type Provider interface {
+    Check(ctx, Account) error
+    Issue(ctx, Account, Document) (Issued, error)        // Document.Ref là khóa chống trùng phía hãng
+    Lookup(ctx, Account, ref string) (Issued, bool, error)
+    File(ctx, Account, ref string) (name string, body []byte, err error)
+}
+// Lỗi: ErrRejected (hãng từ chối, có mã), ErrNotSent (chắc chắn chưa gửi), còn lại là không rõ.
+```
+
+Hãng giả: `Issue` chèn `fake_documents` (`ON CONFLICT (tenant_id, ref)` trả lại bản cũ), số hóa đơn tăng dần theo
+tenant, mã cơ quan thuế giả. Ca lỗi theo `invoice.fake_mode`: `ok`, `auth_failed`, `reject`, `fail_before_send`,
+`timeout_after_send` (đã ghi chứng từ nhưng trả lỗi không rõ), `no_tax_code` (phát hành xong chưa có mã cơ quan thuế).
+
+API (đều `x-permission: invoice.settings.manage`):
+
+| Đường | Việc |
+|---|---|
+| `GET /api/v1/invoice/entity` | Pháp nhân, không bao giờ trả mật khẩu (`hasCredentials`) |
+| `PUT /api/v1/invoice/entity` | Thêm hoặc sửa (version); có mật khẩu mới thì niêm và xếp lệnh kiểm |
+| `POST /api/v1/invoice/entity/check` | Kiểm tra kết nối lại |
+| `GET /api/v1/invoice/providers` | Danh sách hãng bật ở máy chủ này (bản thử: "Hãng thử") |
+| `GET`, `PUT /api/v1/invoice/settings` | Cài đặt, version |
+
+Kiểm tra đầu vào: mã số thuế 10 hoặc 13 chữ số; ký hiệu viết liền, 6 đến 8 ký tự chữ hoa và số; `startDay` là ngày;
+`zeroSuffix` tối đa 80 ký tự; `skipVariantIds` tối đa 200. Mã lỗi mới: `invoice_entity_missing`,
+`invoice_provider_unknown`, `invoice_tax_code_invalid`, `invoice_series_invalid`; version lệch dùng mã sẵn có.
+
+- [ ] Test viết trước: `TestEntity_SaveAndCheck`, `TestEntity_NeverReturnsSecret`, `TestEntity_VersionConflict`,
+  `TestCheck_AuthFailed`, `TestCheck_StaleCredentialIgnored`, `TestSettings_Validate` (bảng), `TestSettings_Defaults`,
+  `TestFake_IssueIdempotentByRef`, `TestFake_Modes`, `TestInvoice_TenantIsolation`, `TestFakeOff_InProduction`.
+- [ ] `make gen`, `go build ./...`, `go vet ./...`.
+- [ ] `reviewer`, mở pull request, CI xanh.
+
+## PR HD-2. Tên xuất hóa đơn, ghép sản phẩm, đơn vị tính
+
+**Tệp:** migration (`invoice.names`, `invoice.variant_names`, cột `catalog.products.unit`, nối cột vào cuối
+`catalog.variants_v` và `docs/views.md`); `invoice/{names.go, match.go}`; `internal/modules/catalog` (đọc, ghi `unit`);
+`queries/invoice`; `internal/httpapi/handlers_invoice_products.go`; OpenAPI; console `screens/products/FormInfo.tsx` (mở
+khóa ô Đơn vị tính); bộ quyền `invoice.product.manage`.
+
+```sql
+invoice.names (id, tenant_id, name, name_fold, active, version, created_at)   UNIQUE (tenant_id, name_fold)
+invoice.variant_names (tenant_id, variant_id, name_id, matched_at, matched_by) PRIMARY KEY (tenant_id, variant_id)
+```
+
+API: `GET`, `POST /invoice/names`, `PATCH /invoice/names/{id}` (tắt tên thì gỡ các ghép trong cùng transaction, trả số
+đã gỡ); `GET /invoice/variants?tab=all|unmatched&q=&category=&name=&cursor=&limit=` (đọc `catalog.variants_v` nối
+`invoice.variant_names`, có `seller_id`); `PUT /invoice/variants/{variantId}/name`; `POST /invoice/variants/unmatch`
+(tối đa 200 id); `GET /invoice/variants/counts`. Mã lỗi: `invoice_name_taken`, `invoice_name_inactive`.
+
+- [ ] Test viết trước: `TestNames_DuplicateFolded` (hoa thường, dấu), `TestNames_DisableUnmatches`,
+  `TestMatch_InactiveNameRefused`, `TestVariants_PagingStable`, `TestVariants_UnmatchedTab`,
+  `TestProduct_UnitDefaultAndUpdate`.
+- [ ] `make gen`, build, vet; console `tsc`, `eslint`, `vitest` thư mục đã sửa.
+- [ ] `reviewer`, mở pull request, CI xanh.
+
+## PR HD-3. Hóa đơn nháp
+
+**Tệp:** migration (`invoice.invoices`, `invoice.invoice_lines`, `invoice.invoice_events`, `invoice.order_buyers`);
+`invoice/{build.go, build_test.go, draft.go, consumer.go, list.go, buyers.go}`; `queries/invoice`;
+`internal/httpapi/handlers_invoice.go`; OpenAPI; ba quyền.
+
+```sql
+invoice.invoices (id, tenant_id, seller_id, entity_id, ref, order_id, order_code, kind CHECK (IN ('sale','adjust')),
+                  origin_id, seq int,             -- điều chỉnh: hóa đơn gốc và số thứ tự DC
+                  status CHECK (IN ('todo','draft','issuing','issued','skipped')),
+                  action CHECK (IN ('draft','issue','adjust')), reason, error_text,
+                  buyer_name, buyer_phone, buyer_address, buyer_tax_code, pay_method,
+                  total bigint, sold_at, number, tax_auth_code, issued_at, issue_attempt int, version,
+                  created_at, updated_at)
+UNIQUE (tenant_id, ref);  UNIQUE (tenant_id, order_id) WHERE kind = 'sale'
+invoice.invoice_lines (invoice_id, line_no, variant_id, name, unit, qty, unit_price bigint, amount bigint)
+invoice.invoice_events (invoice_id, at, kind, by)            -- chỉ chèn; lịch sử trong popup
+invoice.order_buyers (tenant_id, order_id, wants_invoice, name, tax_code, address, email, updated_by, updated_at)
+```
+
+`build` (thuần), theo thứ tự:
+1. Bỏ dòng thuộc `skipVariantIds`. Hết dòng → `skipped`.
+2. Dòng 0đ theo `zero`: `show` giữ (thêm `zeroSuffix`), `hide` bỏ, `full` lấy giá niêm yết rồi thêm dòng chiết khấu
+   bằng đúng số đó để tổng không đổi.
+3. Đơn giá dòng = `NetAmount / Qty`; phần dư dồn vào dòng cuối để tổng khớp.
+4. Phí ship khách trả theo `ship`: `none` bỏ, `spread` chia theo tỷ lệ tiền hàng (dư dồn dòng cuối), `line` thêm dòng
+   "Phí vận chuyển".
+5. Tên dòng là tên xuất hóa đơn đã ghép; tên cha, mã cha theo cài đặt.
+6. Luật chặn đang bật, theo thứ tự `noName`, `noUnit`, `belowCost`, `negativeStock`, `zeroTotal`: vi phạm → `todo` kèm
+   `reason`. `negativeStock` đọc view tồn đã công bố của `inventory`; không có view phù hợp thì dừng, báo.
+7. Người mua: `order_buyers` nếu `wants_invoice`; không thì mẫu mặc định với từ khóa `ORDER_ID`, `CUSTOMER_NAME`,
+   `CUSTOMER_MOBILE`, `CUSTOMER_ADDRESS`.
+
+Consumer `order.delivered`: bỏ qua khi dòng Đơn hàng tắt, `apply = manual`, đơn tạo trước `startDay`, `order_type` khác
+`ship`, kênh `store` (Bán lẻ đang khóa), chưa có pháp nhân `active`. Chèn `ON CONFLICT (tenant_id, ref) DO NOTHING`.
+
+API: `GET /invoice/invoices` (lọc `tab`, `ref`, `reason`, `action`, `number`, ba khoảng ngày; `cursor`, `limit`),
+`GET /invoice/invoices/counts`, `GET /invoice/invoices/{id}` (`invoice.read`); `POST /invoice/invoices` `{orderId}`,
+`POST /invoice/invoices/rebuild` `{ids}` (`invoice.draft.create`); `POST /invoice/invoices/delete` `{ids}`
+(`invoice.draft.delete`); `GET`, `PUT /orders/{id}/invoice-buyer` (`invoice.draft.create`); `GET /orders/{id}/invoices`
+(`invoice.read`). Lệnh nhiều dòng trả `{done, skipped: [{ref, code}]}`, tối đa 100 id. Mã lỗi: `invoice_order_not_delivered`
+(câu của plan: "Đơn phải ở trạng thái Thành công mới tạo được hóa đơn"), `invoice_not_draft`, `invoice_issued_locked`.
+
+- [ ] Test viết trước: `TestBuild_*` (bảng: ba kiểu 0đ, ba kiểu ship, năm luật chặn, bỏ sản phẩm, người mua),
+  `TestBuild_SumsToTotal` (`rapid`), `TestOnDelivered_Replay`, `TestOnDelivered_SkipsOldAndReturnOrders`,
+  `TestCreate_NotDelivered`, `TestRebuild_AfterMatch`, `TestDelete_OnlyDraftAndTodo`, `TestIssued_Immutable`,
+  `TestList_FiltersAndCounts`, `TestInvoice_TenantIsolation`.
+- [ ] `make gen`, build, vet. `reviewer`, mở pull request, CI xanh.
+
+## PR HD-4. Phát hành
+
+**Tệp:** `invoice/{issue.go, issue_command.go, poll.go, file.go}`; consumer thêm nhánh `apply = issue`; handler; OpenAPI;
+quyền `invoice.issue`.
+
+- `POST /invoice/invoices/issue` `{ids}`: trong transaction, nháp → `issuing`, `issue_attempt + 1`, xếp lệnh
+  `invoice.issue` với DedupeKey `<id>:<attempt>`. Trả 202 `{done, skipped}`.
+- Lệnh: `AutoRetryNotSent() = false`. `Execute` đọc và giải niêm tài khoản trong transaction ngắn, gọi `Provider.Issue`.
+  `OnDone`: ghi số, ngày, mã cơ quan thuế → `issued`. `ErrRejected` → về `todo`, `error_text` là câu hãng trả.
+  `ErrNotSent` → về `draft`. Không rõ → `in_doubt`; `Lookup` theo ref.
+- `POST /invoice/invoices/refresh` `{ids}` (Cập nhật thông tin, `invoice.issue`): xếp lệnh `invoice.lookup`; cũng dùng
+  để lấy mã cơ quan thuế về sau.
+- Lịch `invoice.poll` mỗi 600 giây (mẫu `fulfillment/track_poll.go:76`): hỏi lại hóa đơn `issuing` quá 2 phút và
+  hóa đơn `issued` chưa có mã cơ quan thuế, mỗi lượt tối đa 50.
+- `GET /invoice/invoices/{id}/file` (`invoice.read`): tệp hãng trả; hãng giả trả PDF một trang.
+- Hãng trả `auth_failed`: pháp nhân sang `auth_failed`, hóa đơn về `draft`, cảnh báo cho người có
+  `invoice.settings.manage`.
+
+- [ ] Test viết trước: `TestIssue_HappyPath`, `TestIssue_Parallel`, `TestIssue_TimeoutThenLookup`,
+  `TestIssue_RejectedGoesTodo`, `TestIssue_NotSentBackToDraft`, `TestIssue_AuthFailedMarksEntity`,
+  `TestRefresh_FillsTaxCode`, `TestPoll_PicksStuckOnly`, `TestAutoIssue_OnDelivered`.
+- [ ] `make gen`, build, vet. `reviewer`, mở pull request, CI xanh.
+
+## PR HD-5. Hóa đơn điều chỉnh
+
+**Tệp:** `invoice/{adjust.go, adjust_test.go}`, consumer thêm ba topic.
+
+Theo bảng 12 ô của việc 10. Dữ liệu trả lấy từ `order.GetReturn` theo `returnId` của sự kiện (`order.ReturnReceived`,
+`returns.go:138`). Khác plan module, theo mã thật:
+
+- `carrier_return`: đơn chưa từng Thành công (trừ khi đã lùi trạng thái), nên thường rơi vào cột "Chưa có hóa đơn".
+- `partial_delivery`: đơn phát `order.delivered` với `Partial = true` trước; nháp lúc đó dựng theo phần đã giao (đọc
+  phiếu `partial_delivery` của đơn), nên khi kho nhận phần hoàn thường không còn gì để điều chỉnh. Vẫn giữ nhánh điều
+  chỉnh cho ca hóa đơn đã phát hành đủ cả đơn.
+- `customer_return`, `exchange`: đơn vẫn `delivered`; tiền giảm của mỗi dòng tính theo đơn giá trên hóa đơn gốc nhân số
+  lượng trả, không lấy `refundAmount` (đã trừ phí trả hàng).
+- Điều chỉnh: `kind = 'adjust'`, `seq` kế tiếp (khóa dòng hóa đơn gốc `FOR UPDATE`), số âm, đi qua nháp rồi phát hành
+  như hóa đơn bán. Hóa đơn gốc chưa có mã cơ quan thuế → điều chỉnh ở `todo`, lý do `noTaxCode`.
+
+- [ ] Test viết trước: `TestAdjust_Matrix` (12 ô), `TestAdjust_TwoReturnsDC1DC2`, `TestAdjust_NeverExceeds` (`rapid`),
+  `TestAdjust_NoTaxCodeGoesTodo`, `TestOnReturned_NoOriginal`, `TestOnReversed_IssuedGoesTodo`,
+  `TestPartialDelivery_DraftByDeliveredPart`.
+- [ ] build, vet. `reviewer`, mở pull request, CI xanh.
+
+## PR HD-6. Nối màn
+
+**Tệp:** `console/src/screens/hoa-don-dien-tu/*`, `console/src/shared/OrderInvoice.tsx`, `console/src/app/menu.ts`,
+`screens/don/*`; xóa `console/src/shared/invoiceDemo.ts`; dữ liệu giả cho `dev:gia` chuyển sang handler giả của `qa/`.
+
+- Bỏ cờ `INVOICE_DEMO`; route dùng quyền thật; tab, nút ẩn theo sáu quyền; bỏ dòng khóa "Hóa đơn điện tử" ở menu.
+- Mọi lệnh ghi mang `Idempotency-Key`; đang lưu thì khóa nút; 403, lỗi tải có trạng thái riêng.
+- Làm nốt phần màn giả chưa có: ba ô lọc ngày, ô tích chọn cả trang, tab Xuất hóa đơn ở form sửa đơn, thông tin Xuất
+  hóa đơn đi theo đơn.
+- [ ] `tsc`, `eslint`, `vitest` thư mục đã sửa; tự xem 1512 và 375.
+- [ ] Mở pull request, CI xanh.
+
+## PR HD-7. Chạy thử trên trang thật
+
+Sau khi chủ shop cho deploy: bật `INVOICE_FAKE=1` trên bản thử, chạy bảy bước của việc 13, ghi bằng chứng vào
+`bang-chung/hoa-don-dien-tu/`, ghi lệnh bật và đường lui vào `docs/RUNBOOK.md`, ghi `trang-thai.md`.
