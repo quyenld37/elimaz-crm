@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/customer"
@@ -241,6 +242,42 @@ func TestSell_Replay(t *testing.T) {
 	}
 	if got := e.totals(); got.SaleCount != 1 {
 		t.Errorf("%d hóa đơn trong ca, muốn 1", got.SaleCount)
+	}
+}
+
+// Hàm bán chạy lại giữa chừng (transaction đầu bị PostgreSQL hủy sau khi bán xong), rồi hai yêu cầu cùng khóa gửi song song: mỗi
+// khóa đúng một hóa đơn, một phiếu thu, trừ tồn một lần.
+func TestSell_ReplayRetryAndParallel(t *testing.T) {
+	t.Parallel()
+	e := newSellEnv(t)
+	v := e.variant(100_000, 5)
+	in := bill(v, 1, 100_000)
+	runs := 0
+	var s pos.Sale
+	if err := e.as(e.u, func(tx pgx.Tx) (err error) {
+		runs++
+		if s, err = e.till.Sell(t.Context(), tx, e.u, in, soldAt); err == nil && runs == 1 {
+			return &pgconn.PgError{Code: "40001"}
+		}
+		return err //nolint:wrapcheck // test
+	}); err != nil || runs != 2 || s.Replayed {
+		t.Fatalf("chạy lại: %d lần, %+v, %v", runs, s, err)
+	}
+	same := bill(v, 1, 100_000)
+	out, errs := make([]pos.Sale, 2), make([]error, 2)
+	var wg sync.WaitGroup
+	for i := range out {
+		wg.Go(func() { out[i], errs[i] = e.sell(same) })
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil || out[0].Order.ID != out[1].Order.ID || out[0].Replayed == out[1].Replayed {
+		t.Fatalf("hai yêu cầu cùng khóa: %+v, %+v, %v", out[0], out[1], err)
+	}
+	if n := e.count("SELECT count(*) FROM cash.payments"); n != 2 {
+		t.Errorf("%d phiếu thu, muốn 2", n)
+	}
+	if got := e.totals(); got.SaleCount != 2 || got.CashSales != 200_000 || e.stock(v).OnHand != 3 {
+		t.Errorf("số của ca %+v, tồn %+v", got, e.stock(v))
 	}
 }
 

@@ -309,6 +309,24 @@ func (a *autoEnv) shipmentCount(orderID uuid.UUID) int {
 	})
 }
 
+// Hóa đơn bán tại quầy không bao giờ vào lượt tự gửi hãng, kể cả khi còn đứng ở đã xác nhận: không chấm, không vận đơn.
+func TestAutoDispatch_SkipsStoreSale(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	web := a.webOrder("0901000001", a.now().Add(-50*time.Minute))
+	sale := a.webOrder("0901000002", a.now().Add(-50*time.Minute))
+	a.ownerExec("UPDATE ord.orders SET channel = 'store' WHERE id = $1", sale.ID)
+	a.run()
+	a.setNow(vnAt(10, 31))
+	if sum := a.run(); sum.Sent != 1 || a.shipmentCount(web.ID) != 1 {
+		t.Fatalf("đơn web phải được gửi: %+v", sum)
+	}
+	if _, err := a.record(sale.ID); !errors.Is(err, fulfillment.ErrNotFound) || a.shipmentCount(sale.ID) != 0 {
+		t.Errorf("hóa đơn quầy lọt vào tự gửi: %v, %d vận đơn", err, a.shipmentCount(sale.ID))
+	}
+}
+
 // Luồng gửi thật: đơn còn trong thời gian giữ không được chấm; hết giữ → chấm sạch, vào hàng; lô của kỳ đang chạy chỉ
 // lấy đơn vào hàng trước mốc; lô kế tiếp kiểm lại rồi gửi bằng Ship (đơn web new được xác nhận trước); hãng nhận vận
 // đơn → done. Nhật ký đủ bốn bước. Tắt tự gửi → lượt không làm gì.

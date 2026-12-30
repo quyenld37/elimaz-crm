@@ -47,8 +47,8 @@ func TestFunctions_Shape(t *testing.T) {
 }
 
 // 438 dòng của Nhanh; tổng ô tích từng cột đã đối chiếu với trang Phân quyền nhóm (docs/luong-nhanh/phan-quyen.md mục 7),
-// trừ một ô của Kế toán (TestFunctions_AccountingReadsOrders) và một ô Giám đốc CRM tích thêm cho bán tại quầy
-// (TestFunctions_Pos): "Thêm hóa đơn bán lẻ".
+// trừ một ô của Kế toán (TestFunctions_AccountingReadsOrders) và hai ô Giám đốc CRM tích thêm cho bán tại quầy
+// (TestFunctions_Pos): "Thêm hóa đơn bán lẻ", "Trả hàng từ hóa đơn bán lẻ".
 func TestFunctions_CountsMatchNhanh(t *testing.T) {
 	t.Parallel()
 	rows, ticks := 0, map[string]int{}
@@ -61,8 +61,8 @@ func TestFunctions_CountsMatchNhanh(t *testing.T) {
 			ticks[role]++
 		}
 	}
-	if rows != 438 || ticks["director"] != 176 || ticks["stock_keeper"] != 103 {
-		t.Fatalf("%d dòng, Giám đốc %d ô, Thủ kho %d ô; mong 438, 176, 103", rows, ticks["director"], ticks["stock_keeper"])
+	if rows != 438 || ticks["director"] != 177 || ticks["stock_keeper"] != 103 {
+		t.Fatalf("%d dòng, Giám đốc %d ô, Thủ kho %d ô; mong 438, 177, 103", rows, ticks["director"], ticks["stock_keeper"])
 	}
 }
 
@@ -151,7 +151,7 @@ func TestFunctions_Pos(t *testing.T) {
 	t.Parallel()
 	counter := []string{identity.RoleKeyOwner, "cashier", "store_manager", "cs_lead", "director"}
 	for _, r := range identity.DefaultRoles {
-		for _, p := range []identity.Permission{"pos.sell", "pos.shift"} {
+		for _, p := range []identity.Permission{"pos.sell", "pos.shift", "pos.return"} {
 			if slices.Contains(r.Permissions, p) != slices.Contains(counter, r.Key) {
 				t.Errorf("%s: khóa %s sai", r.Key, p)
 			}

@@ -15,8 +15,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/cash"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
+	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/commands"
+	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/testkit/codtest"
 )
@@ -117,6 +120,35 @@ func fleet(e *codtest.Env) map[string]uuid.UUID {
 	out["delivered remitted"] = v4
 	out["delivered"] = e.Shipment(codtest.Ship{Tracking: "FK1010", COD: 500000, Status: fulfillment.StatusDelivered, Steps: [][]string{deliver}})
 	return out
+}
+
+// Hóa đơn bán tại quầy không có vận đơn nên đối soát COD không thấy: không dòng sổ, không phát hiện.
+func TestReconcile_IgnoresStoreSale(t *testing.T) {
+	t.Parallel()
+	e := codtest.New(t)
+	w := order.Writer{Events: events.NewRegistry(), Queue: queue.NewQueue()}
+	a := order.Actor{TenantID: e.Tenant, UserID: e.User}
+	e.MustApp(func(tx pgx.Tx) error {
+		res, err := w.CreateStoreSale(t.Context(), tx, order.StoreSaleInput{
+			IdempotencyKey: uuid.New(), Customer: customer.OrderCustomerInput{WalkIn: true},
+			Lines: []order.LineInput{{VariantID: e.Variant, Quantity: 1}},
+		}, a, e.Now)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		o := res.Order
+		if err := w.ApplyPaymentTotals(t.Context(), tx, o.SellerID, o.ID, o.GrandTotal, a, e.Now); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		return w.CompleteStoreSale(t.Context(), tx, o.SellerID, o.ID, a, e.Now)
+	})
+	id := run(t, e, slot0)
+	if ok, n := runRow(t, e, id); !ok || n != 0 || len(page(t, e, &id).Items) != 0 {
+		t.Errorf("đối soát sau một hóa đơn quầy: ok %v, %d phát hiện", ok, n)
+	}
+	if n := e.Count("SELECT count(*) FROM cash.cod_ledger_entries"); n != 0 {
+		t.Errorf("%d dòng sổ COD từ hóa đơn quầy", n)
+	}
 }
 
 // recAlerter ghi lại mọi cảnh báo.

@@ -11,12 +11,25 @@ import (
 	"elimaz.com.vn/crm/migrations"
 )
 
-// Migration 0887: bốn nhóm quầy đã bị sửa vẫn nhận hai khóa bán tại quầy, một lần kể cả khi tệp chạy lại; nhóm khác và
-// quyền riêng không nhận gì.
-func TestMigration0887_PosPermissions(t *testing.T) {
+// Migration 0887 (hai khóa bán hàng, kết ca), 0891 (khóa trả hàng): bốn nhóm quầy đã bị sửa vẫn nhận khóa, một lần kể cả khi tệp
+// chạy lại; nhóm khác và quyền riêng không nhận gì.
+func TestMigration_PosPermissions(t *testing.T) {
 	t.Parallel()
+	for file, keys := range map[string][]string{
+		"0887_pos_permissions.sql":       {"pos.sell", "pos.shift"},
+		"0891_pos_return_permission.sql": {"pos.return"},
+	} {
+		t.Run(file, func(t *testing.T) {
+			t.Parallel()
+			checkPosBackfill(t, file, keys)
+		})
+	}
+}
+
+func checkPosBackfill(t *testing.T, file string, keys []string) {
+	t.Helper()
 	s := testkit.OpenStaff(t)
-	body, err := migrations.FS.ReadFile("0887_pos_permissions.sql")
+	body, err := migrations.FS.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,9 +44,9 @@ func TestMigration0887_PosPermissions(t *testing.T) {
 			FROM identity.users WHERE tenant_id = current_setting('app.tenant_id')::uuid`)
 	twice := string(body) + string(body) // lần hai không được thêm gì
 	if _, runErr := s.Owner.Pool.Exec(t.Context(), twice); runErr != nil {
-		t.Fatalf("chạy 0887 hai lần: %v", runErr)
+		t.Fatalf("chạy %s hai lần: %v", file, runErr)
 	}
-	for _, key := range []string{"pos.sell", "pos.shift"} {
+	for _, key := range keys {
 		got := sortedTexts(t, s, tenant, `SELECT r.key FROM identity.role_permissions AS p
 			JOIN identity.roles AS r ON r.id = p.role_id WHERE p.permission = $1`, key)
 		if want := []string{"cashier", "cs_lead", "director", "owner", "store_manager"}; !slices.Equal(got, want) {
@@ -42,5 +55,9 @@ func TestMigration0887_PosPermissions(t *testing.T) {
 	}
 	if own := sortedStrings(t, s, tenant, `SELECT p FROM identity.staff_access, unnest(own_permissions) AS p`); !slices.Equal(own, []string{"order.create"}) {
 		t.Errorf("quyền riêng đổi: %v", own)
+	}
+	if n := s.CountIn(t, tenant, `SELECT count(*) FROM identity.role_permissions AS p JOIN identity.roles AS r ON r.id = p.role_id
+		WHERE r.key <> 'owner' AND p.permission LIKE 'pos.%' AND p.permission <> ALL ($1)`, keys); n != 0 {
+		t.Errorf("%d khóa quầy ngoài %v", n, keys)
 	}
 }
