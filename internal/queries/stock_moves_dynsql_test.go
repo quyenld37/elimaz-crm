@@ -990,3 +990,62 @@ func TestStockMoveLines_Product(t *testing.T) {
 		}
 	}
 }
+
+// storeOrder là một đơn đã giao ở kho 1, khách trả một cái đã nhập kho; store: đơn của quầy (kênh store).
+func (e *moveEnv) storeOrder(store bool) moveOrder {
+	e.t.Helper()
+	o := e.order(e.w1, e.customerReturn(1, 90000), reportseed.Item{Variant: e.dress, Qty: 2, Price: 100000})
+	if store {
+		e.staff.ExecSQL(e.t, e.tenant, "UPDATE ord.orders SET channel = 'store' WHERE id = $1", o.id)
+	}
+	e.deliver(o)
+	e.app(func(tx pgx.Tx, w inventory.Writer) error {
+		return w.ReceiveCustomerReturn(e.t.Context(), tx, o.ret,
+			[]inventory.ReturnLine{{VariantID: e.dress, WarehouseID: o.wh, Qty: 1}}, e.who)
+	})
+	return o
+}
+
+// TestStockMoves_RetailKinds (PR Q-5): bán quầy là phiếu retail, trả quầy là retail_return; đơn online giữ delivery. Lọc
+// theo từng kiểu không lẫn, tổng không đếm đôi.
+func TestStockMoves_RetailKinds(t *testing.T) {
+	t.Parallel()
+	e := newMoveEnv(t)
+	shop, web := e.storeOrder(true), e.storeOrder(false)
+	sold := moveWant{e.outKey(shop), shop.code, "out", "retail", 1, 2, 200000, shop.code, false}
+	back := moveWant{"ret:" + shop.ret.String(), shop.retCode, "in", "retail_return", 1, 1, 90000, shop.code, false}
+	online := []moveWant{
+		{"ret:" + web.ret.String(), web.retCode, "in", "delivery", 1, 1, 90000, web.code, false},
+		{e.outKey(web), web.code, "out", "delivery", 1, 2, 200000, web.code, false},
+	}
+	for name, c := range map[string]struct {
+		f    queries.MoveFilter
+		want []moveWant
+	}{
+		"đơn quầy":                   {queries.MoveFilter{Code: shop.code}, []moveWant{back, sold}},
+		"đơn online":                 {queries.MoveFilter{Code: web.code}, online},
+		"mã phiếu trả của quầy":      {queries.MoveFilter{Code: shop.retCode}, []moveWant{back}},
+		"lọc Bán lẻ":                 {queries.MoveFilter{Source: queries.MoveRetail}, []moveWant{sold}},
+		"lọc Trả hàng":               {queries.MoveFilter{Source: queries.MoveRetailReturn}, []moveWant{back}},
+		"lọc Giao hàng":              {queries.MoveFilter{Source: queries.MoveDelivery}, online},
+		"Bán lẻ không có chiều nhập": {queries.MoveFilter{Source: queries.MoveRetail, Direction: queries.MoveIn}, []moveWant{}},
+	} {
+		c.f.Scope = allStock()
+		rows, _, total := e.list(c.f)
+		if got := wantOf(rows); !slices.Equal(got, c.want) || total != len(c.want) {
+			t.Errorf("%s:\n có %+v (total %d)\n muốn %+v", name, got, total, c.want)
+		}
+	}
+	for _, w := range []moveWant{sold, back} {
+		if m, _, err := e.byKey(allStock(), w.key); err != nil || m.Source != w.source {
+			t.Errorf("mở phiếu %s: kiểu %q, %v; muốn %q", w.key, m.Source, err, w.source)
+		}
+		lines, _, total := e.lineList(queries.MoveLineFilter{MoveFilter: queries.MoveFilter{Scope: allStock(), Source: w.source}})
+		if total != 1 || len(lines) != 1 || lines[0].Move.Key != w.key || lines[0].Move.Source != w.source {
+			t.Errorf("tab Sản phẩm, lọc %s: %+v (total %d)", w.source, lines, total)
+		}
+	}
+	if rows, _, total := e.listAs(e.staff.Tenant(t, "B"), queries.MoveFilter{Scope: allStock(), Source: queries.MoveRetail}); len(rows) != 0 || total != 0 {
+		t.Errorf("tenant B thấy %d phiếu, total %d", len(rows), total)
+	}
+}

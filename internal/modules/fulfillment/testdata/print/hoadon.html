@@ -1,0 +1,16 @@
+
+<section class="phieu">
+  <div class="shop">{{tenShop}}</div>
+  <div class="giua">{{diaChiShop}}{{#sdtShop}}<br>ĐT: {{sdtShop}}{{/sdtShop}}</div>
+  <h1>Hóa đơn bán lẻ</h1>
+  <div class="giua">{{maHoaDon}} · {{ngayGio}}</div>
+  <div class="ke">Người bán: {{nguoiBan}}<br>Khách hàng: {{tenKhach}}</div>
+  <table class="ke"><thead><tr><th style="white-space:nowrap">Sản phẩm</th><th>SL</th><th>Giá</th><th>Thành tiền</th></tr></thead>
+  <tbody>{{#sanPham}}<tr class="ten"><td colspan="4">{{stt}}. {{ten}}</td></tr><tr class="mon"><td>{{phanLoai}}</td><td>{{sl}}</td><td>{{gia}}</td><td>{{tien}}</td></tr>{{#giam}}<tr class="mon"><td colspan="4">Chiết khấu: -{{giam}}</td></tr>{{/giam}}{{/sanPham}}</tbody></table>
+  <table class="ke"><tbody>
+  <tr><td>Tổng tiền ({{tongSL}} món)</td><td>{{tongTien}}</td></tr>{{#chietKhau}}<tr><td>Chiết khấu hóa đơn</td><td>-{{chietKhau}}</td></tr>{{/chietKhau}}{{#giamMa}}<tr><td>Mã giảm giá {{maGiam}}</td><td>-{{giamMa}}</td></tr>{{/giamMa}}
+  <tr class="tong"><td>Tổng thanh toán</td><td>{{tong}}</td></tr>{{#thanhToan}}<tr><td>{{cach}}</td><td>{{soTien}}</td></tr>{{/thanhToan}}{{#khachDua}}<tr><td>Khách đưa</td><td>{{khachDua}}</td></tr>{{/khachDua}}{{#tienThua}}<tr><td>Tiền thừa</td><td>{{tienThua}}</td></tr>{{/tienThua}}
+  </tbody></table>
+  {{#ghiChu}}<div class="ke">Ghi chú: {{ghiChu}}</div>{{/ghiChu}}
+  <div class="ke giua">Đổi hàng trong 7 ngày, hàng còn nguyên tem, kèm hóa đơn này.<br><b>Cảm ơn quý khách, hẹn gặp lại!</b></div>
+</section>
