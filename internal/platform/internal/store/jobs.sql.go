@@ -225,6 +225,26 @@ func (q *Queries) ExpirePending(ctx context.Context, id uuid.UUID) (int64, error
 	return result.RowsAffected(), nil
 }
 
+const findActiveJob = `-- name: FindActiveJob :one
+SELECT id FROM platform.jobs
+WHERE tenant_id = $1::uuid AND kind = $2 AND status IN ('pending', 'running')
+ORDER BY created_at DESC, id DESC
+LIMIT 1
+`
+
+type FindActiveJobParams struct {
+	TenantID uuid.UUID
+	Kind     string
+}
+
+// Việc loại kind của tenant còn chờ hay đang chạy, ghi sau cùng.
+func (q *Queries) FindActiveJob(ctx context.Context, arg FindActiveJobParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, findActiveJob, arg.TenantID, arg.Kind)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const findJobID = `-- name: FindJobID :one
 SELECT id FROM platform.jobs
 WHERE tenant_id IS NOT DISTINCT FROM $1 AND kind = $2 AND dedupe_key = $3

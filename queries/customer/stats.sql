@@ -72,6 +72,8 @@ SET order_count      = @order_count,
     last_order_at    = sqlc.narg(last_order_at)::timestamptz,
     first_purchase_at = sqlc.narg(first_purchase_at)::timestamptz,
     last_purchase_at = sqlc.narg(last_purchase_at)::timestamptz,
+    spent_12m        = @spent_12m,
+    level_id         = sqlc.narg(level_id)::uuid,
     stats_updated_at = @now::timestamptz
 WHERE id = @id;
 
@@ -85,10 +87,12 @@ SET order_count      = 0,
     last_order_at    = NULL,
     first_purchase_at = NULL,
     last_purchase_at = NULL,
+    spent_12m        = 0,
+    level_id         = NULL,
     stats_updated_at = @now::timestamptz
 WHERE id = ANY (@ids::uuid[])
   AND (order_count <> 0 OR delivered_count <> 0 OR returned_count <> 0 OR total_spent <> 0 OR last_order_at IS NOT NULL
-       OR first_purchase_at IS NOT NULL OR last_purchase_at IS NOT NULL);
+       OR first_purchase_at IS NOT NULL OR last_purchase_at IS NOT NULL OR spent_12m <> 0 OR level_id IS NOT NULL);
 
 -- name: GetStats :one
 SELECT order_count, delivered_count, returned_count, total_spent, last_order_at, first_purchase_at, last_purchase_at

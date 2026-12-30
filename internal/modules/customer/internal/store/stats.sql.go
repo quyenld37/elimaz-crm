@@ -177,8 +177,10 @@ SET order_count      = $1,
     last_order_at    = $5::timestamptz,
     first_purchase_at = $6::timestamptz,
     last_purchase_at = $7::timestamptz,
-    stats_updated_at = $8::timestamptz
-WHERE id = $9
+    spent_12m        = $8,
+    level_id         = $9::uuid,
+    stats_updated_at = $10::timestamptz
+WHERE id = $11
 `
 
 type SetRootStatsParams struct {
@@ -189,6 +191,8 @@ type SetRootStatsParams struct {
 	LastOrderAt     pgtype.Timestamptz
 	FirstPurchaseAt pgtype.Timestamptz
 	LastPurchaseAt  pgtype.Timestamptz
+	Spent12m        int64
+	LevelID         pgtype.UUID
 	Now             time.Time
 	ID              uuid.UUID
 }
@@ -204,6 +208,8 @@ func (q *Queries) SetRootStats(ctx context.Context, arg SetRootStatsParams) erro
 		arg.LastOrderAt,
 		arg.FirstPurchaseAt,
 		arg.LastPurchaseAt,
+		arg.Spent12m,
+		arg.LevelID,
 		arg.Now,
 		arg.ID,
 	)
@@ -219,10 +225,12 @@ SET order_count      = 0,
     last_order_at    = NULL,
     first_purchase_at = NULL,
     last_purchase_at = NULL,
+    spent_12m        = 0,
+    level_id         = NULL,
     stats_updated_at = $1::timestamptz
 WHERE id = ANY ($2::uuid[])
   AND (order_count <> 0 OR delivered_count <> 0 OR returned_count <> 0 OR total_spent <> 0 OR last_order_at IS NOT NULL
-       OR first_purchase_at IS NOT NULL OR last_purchase_at IS NOT NULL)
+       OR first_purchase_at IS NOT NULL OR last_purchase_at IS NOT NULL OR spent_12m <> 0 OR level_id IS NOT NULL)
 `
 
 type ZeroMemberStatsParams struct {

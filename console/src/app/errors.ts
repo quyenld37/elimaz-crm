@@ -105,6 +105,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   import_too_large: "Tệp nhập quá lớn hoặc quá nhiều dòng",
   invalid_phone: "Số điện thoại không hợp lệ",
   phone_masked: "Số điện thoại đang bị che. Gõ lại đủ số, hoặc để nguyên nếu không đổi số",
+  level_order: "Mức tiền phải tăng dần theo hạng, hạng thấp nhất bắt đầu từ 0",
   invalid_tag_rule: "Quy tắc nhãn chưa đúng. Kiểm tra lại các điều kiện",
   invalid_transition: "Đơn đang ở trạng thái không làm được việc này. Tải lại để xem trạng thái mới",
   line_discount_exceeds: "Giảm giá dòng lớn hơn thành tiền của dòng",

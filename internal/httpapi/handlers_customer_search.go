@@ -45,7 +45,7 @@ func customerSegment(params gen.ListCustomersParams) (string, error) {
 	segment := string(params.Segment.Or(""))
 	lastPurchase := params.Sort.Value == gen.ListCustomersSortLastPurchase
 	filtered := params.PurchasesFrom.Set || params.PurchasesTo.Set || params.CycleFrom.Set || params.CycleTo.Set ||
-		params.IdleFrom.Set || params.IdleTo.Set || params.Code.Value != ""
+		params.IdleFrom.Set || params.IdleTo.Set || params.Code.Value != "" || params.LevelId.Set
 	if segment != "" && (params.Q.Value != "" || filtered || lastPurchase) {
 		return "", fmt.Errorf("tìm khách theo nhóm cùng chuỗi tìm hay bộ lọc mới: %w", customer.ErrInvalidInput)
 	}
@@ -89,7 +89,8 @@ func (h *handler) listFilteredCustomers(ctx context.Context, tx pgx.Tx, params g
 		PurchasesFrom: optInt32(params.PurchasesFrom), PurchasesTo: optInt32(params.PurchasesTo),
 		CycleFrom: optInt32(params.CycleFrom), CycleTo: optInt32(params.CycleTo),
 		IdleFrom: optInt32(params.IdleFrom), IdleTo: optInt32(params.IdleTo),
-		Now: h.now(), Sort: string(params.Sort.Or("")), Limit: int(params.Limit.Or(0)),
+		LevelID: optUUID(params.LevelId),
+		Now:     h.now(), Sort: string(params.Sort.Or("")), Limit: int(params.Limit.Or(0)),
 	}
 	if params.TagId.Set {
 		f.TagID = &params.TagId.Value
@@ -151,6 +152,7 @@ func customerItems(hits []customer.SearchHit, now time.Time) []gen.CustomerListI
 			ID: hit.RootID, Code: hit.Code, FullName: string(hit.FullName), Phones: make([]string, 0, len(hit.Phones)),
 			Stats: statsOut(hit.Stats, now),
 		}
+		item.Level, item.Spent12m, item.SpentToNextLevel = standingOut(hit.Standing)
 		for _, p := range hit.Phones {
 			item.Phones = append(item.Phones, string(p))
 		}

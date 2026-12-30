@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"time"
 
@@ -13,8 +12,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/customer/internal/store"
-	"elimaz.com.vn/crm/internal/platform/queue"
-	"elimaz.com.vn/crm/internal/platform/schedules"
 )
 
 // Quy tắc tự gắn nhãn theo chỉ số khách (kế hoạch M2, Task M2-25). Một nhãn có tối đa một quy tắc: danh sách 1–10 điều
@@ -46,7 +43,6 @@ const (
 
 	// TagRulesNightlySchedule là tên lịch duyệt khách gốc mỗi đêm (platform.schedules), theo tenant.
 	TagRulesNightlySchedule = "customer.tag_rules_nightly"
-	tagRulesEvery           = 86400 * time.Second
 	tagRulesBatch           = 1000
 )
 
@@ -330,14 +326,15 @@ func (w Writer) addRuleLinks(ctx context.Context, tx pgx.Tx, tenantID, root uuid
 // nào → 0. limit ngoài 1 … 2^31−1 → ErrInvalidInput.
 func (w Writer) ApplyTagRulesBatch(ctx context.Context, tx pgx.Tx, after uuid.UUID, limit int, now time.Time,
 ) (uuid.UUID, int, error) {
-	if limit <= 0 || limit > math.MaxInt32 {
-		return uuid.Nil, 0, ErrInvalidInput
+	size, err := batchSize(limit)
+	if err != nil {
+		return uuid.Nil, 0, err
 	}
 	rules, err := loadTagRules(ctx, tx)
 	if err != nil || len(rules) == 0 {
 		return uuid.Nil, 0, err
 	}
-	rows, err := store.New(tx).LockRootsAfter(ctx, store.LockRootsAfterParams{After: after, MaxRows: int32(limit)})
+	rows, err := store.New(tx).LockRootsAfter(ctx, store.LockRootsAfterParams{After: after, MaxRows: size})
 	if err != nil {
 		return uuid.Nil, 0, fmt.Errorf("khóa lô khách gốc: %w", err)
 	}
@@ -352,61 +349,4 @@ func (w Writer) ApplyTagRulesBatch(ctx context.Context, tx pgx.Tx, after uuid.UU
 		return uuid.Nil, 0, nil
 	}
 	return rows[len(rows)-1].ID, len(rows), nil
-}
-
-// tagRulesKind: việc của lịch đêm (và các lô nối tiếp); quá một kỳ chưa chạy thì expired (kỳ sau duyệt lại từ đầu).
-func tagRulesKind() queue.Kind {
-	return queue.Kind{
-		Name: "task." + TagRulesNightlySchedule, Policy: queue.Policy{MaxAttempts: 3, ExpiresAfter: tagRulesEvery},
-	}
-}
-
-func tagRulesSchedule() schedules.Schedule {
-	return schedules.Schedule{Name: TagRulesNightlySchedule, Every: tagRulesEvery, PerTenant: true, Kind: tagRulesKind()}
-}
-
-// nightlyPayload: kỳ của lịch (do schedules ghi) và gốc cuối của lô trước (nil: lô đầu).
-type nightlyPayload struct {
-	Slot  time.Time  `json:"slot"`
-	After *uuid.UUID `json:"after,omitempty"`
-}
-
-// nightlyHandler chạy một lô ApplyTagRulesBatch; lô đầy thì ghi việc nối tiếp (cùng kỳ, after = gốc cuối) trong cùng tx.
-type nightlyHandler struct {
-	w     Writer
-	q     queue.JobQueue
-	now   func() time.Time
-	batch int
-}
-
-func (nightlyHandler) Kind() queue.Kind { return tagRulesKind() }
-
-// Handle áp quy tắc cho một lô gốc; kết quả {"processed": n}.
-func (h nightlyHandler) Handle(ctx context.Context, j queue.Job, tx pgx.Tx) (json.RawMessage, error) {
-	var p nightlyPayload
-	if err := json.Unmarshal(j.Payload, &p); err != nil || j.TenantID == nil {
-		return nil, fmt.Errorf("việc %s: payload hoặc tenant không hợp lệ: %w", j.ID, queue.ErrPermanent)
-	}
-	after := uuid.Nil
-	if p.After != nil {
-		after = *p.After
-	}
-	last, n, err := h.w.ApplyTagRulesBatch(ctx, tx, after, h.batch, h.now())
-	if err != nil {
-		return nil, err
-	}
-	if n == h.batch {
-		next := nightlyPayload{Slot: p.Slot, After: &last}
-		if _, _, err := h.q.Enqueue(ctx, tx, tagRulesKind(), queue.NewJob{
-			TenantID: j.TenantID, Payload: next,
-			DedupeKey: TagRulesNightlySchedule + ":" + p.Slot.UTC().Format(time.RFC3339Nano) + ":" + last.String(),
-		}); err != nil {
-			return nil, fmt.Errorf("ghi lô nối tiếp của lịch nhãn: %w", err)
-		}
-	}
-	out, err := json.Marshal(map[string]int{"processed": n})
-	if err != nil {
-		return nil, fmt.Errorf("mã hóa kết quả lịch nhãn: %w", err)
-	}
-	return out, nil
 }

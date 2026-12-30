@@ -196,7 +196,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `order.settings.manage` | toàn shop | M2 | owner, controller | Cài đặt đơn của shop (ngưỡng duyệt giảm giá…); ngưỡng nhóm khách (Task 573) |
 | `promotion.read` | none | M2 | owner, controller, cs_lead | Xem mã giảm giá, đợt mã (M5 dùng lại) |
 | `promotion.manage` | toàn shop | M2 | owner, controller, cs_lead | Tạo, sửa, ngừng mã giảm giá và đợt mã |
-| `promotion.loyalty.manage` | toàn shop | Tích điểm TD-1 | owner, controller, cs_lead | Cài đặt tích điểm (bật, tắt, tỷ lệ tích và tiêu); đọc cài đặt chỉ cần đăng nhập |
+| `promotion.loyalty.manage` | toàn shop | Tích điểm TD-1 | owner, controller, cs_lead | Cài đặt tích điểm (bật, tắt, tỷ lệ tích và tiêu); đọc cài đặt chỉ cần đăng nhập. Từ TD-2: sửa hạng khách, tính lại hạng |
 | `fulfillment.carrier_accounts.read` | none | M3 | owner, controller | Xem kết nối hãng vận chuyển (tài khoản hãng, trạng thái kết nối; không bao giờ thấy khóa API) |
 | `fulfillment.carrier_accounts.manage` | toàn shop | M3 | owner, controller | Thêm, sửa, tắt tài khoản hãng, nhập khóa API, kiểm kết nối, địa chỉ lấy hàng của kho, đồng bộ địa giới |
 | `fulfillment.settings.manage` | toàn shop | M3 | owner, controller | Cài đặt vận chuyển của shop (ngưỡng đơn kẹt, chu kỳ tra, hạn gọi lại, mức khách hay hoàn…); xem, thêm, sửa, xóa dòng của bảng phí ship báo khách (CD-2; hỏi phí gợi ý lúc lên đơn dùng `order.create`) |

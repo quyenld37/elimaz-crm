@@ -52,7 +52,7 @@ func (e *segmentEnv) countsWith(th customer.SegmentThresholds) customer.SegmentC
 	e.t.Helper()
 	var c customer.SegmentCounts
 	e.app(func(tx pgx.Tx) (err error) {
-		c, err = customer.CountSegments(e.t.Context(), tx, e.at, th)
+		c, err = customer.CountSegments(e.t.Context(), tx, e.at, th, nil)
 		return err //nolint:wrapcheck // test
 	})
 	return c
