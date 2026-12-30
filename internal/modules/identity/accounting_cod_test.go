@@ -130,13 +130,7 @@ func TestMigration_CustomizedAccountingRole(t *testing.T) {
 	_, ownerURL, _ := testkit.CreateDatabase(t)
 	testkit.MigrateBefore(t, ownerURL, "0880")
 	owner := testkit.OpenDB(t, ownerURL)
-	var tenants [2]uuid.UUID
-	for i, name := range []string{"A", "B"} {
-		if err := owner.Pool.QueryRow(t.Context(), "INSERT INTO platform.tenants (name) VALUES ($1) RETURNING id", name).
-			Scan(&tenants[i]); err != nil {
-			t.Fatal(err)
-		}
-	}
+	tenants := twoTenants(t, owner)
 	seed := func(tenant uuid.UUID, key string, customized bool, perms ...string) {
 		testkit.InTenant(t, owner, tenant, func(tx pgx.Tx) error {
 			var role uuid.UUID

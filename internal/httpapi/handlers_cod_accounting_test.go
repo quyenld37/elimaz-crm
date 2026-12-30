@@ -65,13 +65,8 @@ func TestAccounting_CanImportEndToEnd(t *testing.T) {
 	e.staff.DrainJobs(t, queue.NewWorker(e.staff.App, e.events.JobHandlers(), queue.WorkerOptions{
 		WorkerID: "w-" + uuid.NewString(), Commands: commands.NewRunner(e.staff.App, e.cash.CommandHandlers()),
 	}))
-	_, got := e.send(http.MethodGet, "/api/v1/cod-statements/"+id, email, "")
-	head, _ := got["statement"].(map[string]any)
-	version, _ := head["version"].(float64)
-	if head["status"] != "matched" {
-		t.Fatalf("sau khi đọc tệp: %v, mong matched", head)
-	}
-	code, got = e.send(http.MethodPost, "/api/v1/cod-statements/"+id+"/confirm", email, fmt.Sprintf(`{"version":%d}`, int64(version)))
+	version := matchedVersion(t, e, email, id)
+	code, got := e.send(http.MethodPost, "/api/v1/cod-statements/"+id+"/confirm", email, fmt.Sprintf(`{"version":%d}`, version))
 	if done, _ := got["statement"].(map[string]any); code != http.StatusOK || done["status"] != "confirmed" {
 		t.Fatalf("chốt: %d %v", code, got)
 	}
@@ -80,4 +75,16 @@ func TestAccounting_CanImportEndToEnd(t *testing.T) {
 			t.Errorf("%s: %d %v, mong 403 forbidden", path, code, b)
 		}
 	}
+}
+
+// matchedVersion đọc bảng kê id như email, đòi trạng thái matched và trả version để chốt.
+func matchedVersion(t *testing.T, e *m3Env, email, id string) int64 {
+	t.Helper()
+	code, got := e.send(http.MethodGet, "/api/v1/cod-statements/"+id, email, "")
+	head, _ := got["statement"].(map[string]any)
+	if code != http.StatusOK || head["status"] != "matched" {
+		t.Fatalf("sau khi đọc tệp: %d %v, mong matched", code, head)
+	}
+	version, _ := head["version"].(float64)
+	return int64(version)
 }
