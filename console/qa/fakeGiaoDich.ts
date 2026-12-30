@@ -1,8 +1,19 @@
 // Giao dịch ngân hàng giả của màn Xác nhận thanh toán (đường đề xuất ở src/screens/payments/pendingApi.ts). Tên người
 // chuyển, số tài khoản, mã giao dịch đều bịa. Dòng Chờ thanh toán lấy từ lượt đang chờ của fakeThanhToan; tiền về ở đó
 // thì ghi thêm dòng ở đây. Tải giao dịch lần đầu thêm 3 dòng, lần sau không thêm; ?thu=sepay-loi: không kéo được.
+// Lệnh ở tab Cần xử lý đổi thật giao dịch, đơn, khoản phải hoàn (theo bảng của TT-5, TT-7). Thử lỗi: ?thu=het-hang (khôi
+// phục đơn mà hết hàng), ?thu=nguoi-khac (người khác vừa xử lý dòng đó), ?thu=xu-ly-loi (máy chủ lỗi).
 import type { BankTxn, PayAttempt } from "../src/screens/payments/pendingApi.ts";
-import { fold, payFacts } from "./fakeDon.ts";
+import {
+  applyPay,
+  firstVariant,
+  fold,
+  hasOpenDebt,
+  openPayDebt,
+  payFacts,
+  payOrderToCod,
+  restorePayOrder,
+} from "./fakeDon.ts";
 import { ago, errOf, ok, uuid, type Reply } from "./reply.ts";
 
 type Obj = Record<string, unknown>;
@@ -30,10 +41,10 @@ const bank = (n: number) => ({
   providerTxnId: `FT2636${String(4_000_000 + n * 7_919)}`,
 });
 
-/** Tiền vừa về đủ cho một lượt: Hệ thống tự khớp. */
+/** Tiền vừa về theo mã của một lượt: đủ thì Hệ thống tự khớp, lệch (có reviewReason) thì vào Cần xử lý. */
 export function recordMoney(t: Omit<BankTxn, "id" | "version" | "state">) {
   // Lượt đã trả dựng sẵn được ghi trước khi có danh sách.
-  early.push(make({ ...t, payerName: "LE HOANG YEN", state: "matched" }));
+  early.push(make({ payerName: "LE HOANG YEN", ...t, state: t.reviewReason === undefined ? "matched" : "review" }));
 }
 const early: BankTxn[] = [];
 
@@ -59,24 +70,11 @@ function boot(): BankTxn[] {
       }),
     );
   const shipped = orders.find((o) => o.label === "shipping" && o.due > 0);
+  // Máy đã mở khoản phải hoàn cho phần thừa và cho đơn đã gửi hãng.
+  const over = orders.find((o) => o.code === "DH26009010");
+  if (over !== undefined) openPayDebt(over.id, "order_excess", 100_000);
+  if (shipped !== undefined) openPayDebt(shipped.id, "order_excess", shipped.due);
   const review: Omit<BankTxn, "id" | "version" | "state">[] = [
-    {
-      ...byCode("DH26009005"),
-      ...bank(101),
-      occurredAt: ago(1),
-      content: "ELZ7K2M5 thanh toan don hang",
-      amount: 419_000,
-      reviewReason: "order_cancelled",
-    },
-    {
-      ...byCode("DH26009009"),
-      ...bank(102),
-      occurredAt: ago(3),
-      content: "ELZ7K2M29",
-      amount: 450_000,
-      expected: 500_000,
-      reviewReason: "underpaid",
-    },
     {
       ...byCode("DH26009010"),
       ...bank(103),
@@ -99,7 +97,7 @@ function boot(): BankTxn[] {
       providerTxnId: "FT26364900001",
       occurredAt: ago(30),
       content: "mua ao",
-      amount: 329_000,
+      amount: 450_000,
       reviewReason: "unmatched",
     },
     {
@@ -217,14 +215,87 @@ function pull(waiting: readonly Waiting[], body: Obj): Reply {
   return ok({ added: fresh.length, skipped });
 }
 
+/** Gắn giao dịch vào đơn rồi xét lại như lúc tiền vừa về. */
+function attach(t: BankTxn, orderId: string, onPaid: (t: BankTxn) => void): Reply {
+  const o = payFacts().find((x) => x.id === orderId);
+  if (t.reviewReason !== "unmatched") return err(409, "version_conflict");
+  if (o === undefined) return err(404, "not_found");
+  if (o.due <= 0) return err(409, "order_already_paid");
+  Object.assign(t, { orderId, orderCode: o.code, version: t.version + 1 });
+  const gone = o.label === "cancelled";
+  if (gone || o.shipped) {
+    openPayDebt(orderId, gone ? "order_cancel" : "order_excess", t.amount);
+    return ok(Object.assign(t, { reviewReason: gone ? "order_cancelled" : "order_shipped" }));
+  }
+  const due = applyPay(orderId, t.amount);
+  if (t.amount >= due) onPaid(t);
+  if (t.amount !== due)
+    return ok(Object.assign(t, { expected: due, reviewReason: t.amount < due ? "underpaid" : "overpaid" }));
+  delete t.reviewReason;
+  return ok(Object.assign(t, { state: "matched", resolution: "attached", confirmedBy: STAFF[0] }));
+}
+
+function resolve(t: BankTxn, act: string, body: Obj, thu: readonly string[], onPaid: (t: BankTxn) => void): Reply {
+  const finish = (resolution: string) =>
+    ok(Object.assign(t, { state: "resolved", resolution, confirmedBy: STAFF[0], version: t.version + 1 }));
+  if (thu.includes("xu-ly-loi")) return err(500, "internal");
+  if (thu.includes("nguoi-khac") && t.state === "review") {
+    finish("refunded_manually");
+    t.confirmedBy = STAFF[1] ?? "";
+  }
+  if (t.state !== "review" || body.version !== t.version) return err(409, "version_conflict");
+  const orderId = t.orderId ?? "";
+  const cancelled = payFacts().find((x) => x.id === orderId)?.label === "cancelled";
+  switch (act) {
+    case "attach":
+      return attach(t, String(body.orderId), onPaid);
+    case "restore-order":
+      if (t.reviewReason !== "order_cancelled") return err(422, "invalid_input");
+      if (thu.includes("het-hang")) {
+        const details = { variantId: firstVariant(orderId), available: 0 };
+        return { status: 409, body: { error: "out_of_stock", request_id: "gia-gd", ...details } };
+      }
+      return restorePayOrder(orderId, t.amount) ? finish("order_restored") : err(409, "version_conflict");
+    case "convert-to-cod":
+      if (t.reviewReason !== "underpaid" || cancelled) return err(422, "invalid_input");
+      payOrderToCod(orderId);
+      return finish("to_cod");
+    default:
+      break;
+  }
+  const note = typeof body.note === "string" ? body.note.trim() : "";
+  switch (body.resolution) {
+    case "refund_opened":
+      return hasOpenDebt(orderId) ? finish("refund_opened") : err(409, "refund_not_open");
+    case "waiting_more":
+      return t.reviewReason === "underpaid" ? finish("waiting_more") : err(422, "invalid_input");
+    case "refunded_manually":
+    case "not_order_money":
+      return t.reviewReason === "unmatched" && note.length >= 5 && note.length <= 300
+        ? finish(body.resolution)
+        : err(422, "invalid_input");
+    default:
+      return err(422, "invalid_input");
+  }
+}
+
 export function giaoDichGia(
   method: string,
   url: URL,
   body: Obj,
   waiting: readonly Waiting[],
-  down: boolean,
+  thu: readonly string[],
+  /** Đơn vừa trả đủ nhờ gắn tay: lượt đang chờ của đơn đó là đã trả. */
+  onPaid: (t: BankTxn) => void,
 ): FileReply | undefined {
   const sp = url.searchParams;
+  const one = /^\/api\/v1\/bank-transactions\/([^/]+)\/(attach|restore-order|resolve|convert-to-cod)$/u.exec(
+    url.pathname,
+  );
+  if (one !== null && method === "POST") {
+    const t = all(waiting).find((x) => x.t.id === one[1])?.t;
+    return t === undefined ? err(404, "not_found") : resolve(t, one[2] ?? "", body, thu, onPaid);
+  }
   switch (`${method} ${url.pathname.replace("/api/v1/bank-transactions", "")}`) {
     case "GET ": {
       const list = inTab(filtered(waiting, sp), sp.get("tab") ?? "all");
@@ -239,7 +310,7 @@ export function giaoDichGia(
     case "GET /export":
       return csv(inTab(filtered(waiting, sp), sp.get("tab") ?? "all"));
     case "POST /pull":
-      return down ? err(503, "payment_provider_unavailable") : pull(waiting, body);
+      return thu.includes("sepay-loi") ? err(503, "payment_provider_unavailable") : pull(waiting, body);
     default:
       return err(404, "not_found");
   }

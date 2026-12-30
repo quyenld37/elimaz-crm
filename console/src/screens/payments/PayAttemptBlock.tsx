@@ -1,8 +1,9 @@
 // Lượt chuyển khoản QR trong khối Thu người nhận của chi tiết đơn (plan việc 2): mã, số tiền, hạn, tình trạng; đơn web đang
 // chờ thì có Kiểm tra lại và Chuyển sang COD.
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Copy, HandCoins, Link2, Lock, RefreshCw } from "lucide-react";
+import { Copy, HandCoins, Link2, Lock, RefreshCw, TriangleAlert } from "lucide-react";
+import { Link } from "react-router";
 import { toast } from "sonner";
 import type { Order } from "../../api";
 import { errorMessage } from "../../app/errors";
@@ -28,6 +29,7 @@ import {
   formatMoney,
   isConflict,
   usePerms,
+  vnToday,
 } from "../../shared/khung";
 import { TEXT_CONFLICT, failToast } from "../don/orderActions";
 import { ORDER_TOPIC } from "../don/orderData";
@@ -36,11 +38,45 @@ import type { MenuItem } from "../don/orderMenu";
 import { useOrderAttempt } from "./attemptData";
 import { isJustReceived, isLiveLink, leftText, payErrorText } from "./attemptRules";
 import { Line } from "./PayLine";
-import { recheckOrderPayment, switchOrderToCOD, type PayAttempt } from "./pendingApi";
+import { PAY_DEMO, listBankTransactions, recheckOrderPayment, switchOrderToCOD, type PayAttempt } from "./pendingApi";
+import { reviewLink } from "./reviewRules";
+import { TXN_TOPIC } from "./txnRules";
 
 const BTN = "h-9 max-md:h-11 max-md:flex-1";
 
 export function PayAttemptBlock({ o }: { o: Order }) {
+  return (
+    <>
+      <ReviewNote o={o} />
+      <Attempt o={o} />
+    </>
+  );
+}
+
+/** Đơn có tiền về lệch chưa ai xử lý: dẫn tới đúng dòng đó. Chỉ người ghi được tiền mới đọc được giao dịch. */
+function ReviewNote({ o }: { o: Order }) {
+  const { can } = usePerms();
+  const today = vnToday(new Date(useNow()));
+  const q = useQuery({
+    queryKey: queryKey(TXN_TOPIC, "order", o.id),
+    enabled: PAY_DEMO && can(PERM.paymentRecord),
+    queryFn: () => listBankTransactions({ tab: "review", orderCode: o.code }),
+  });
+  const mine = q.data?.items.filter((t) => t.orderId === o.id) ?? [];
+  const oldest = mine.at(-1);
+  if (oldest === undefined) return null;
+  return (
+    <Link
+      to={reviewLink(o.code, oldest.occurredAt, today)}
+      className="flex items-center gap-2 self-start text-small font-medium text-primary-strong hover:underline max-md:min-h-11"
+    >
+      <TriangleAlert className="size-4 shrink-0 text-st-amber-fg" aria-hidden />
+      Có tiền cần xử lý
+    </Link>
+  );
+}
+
+function Attempt({ o }: { o: Order }) {
   const now = useNow();
   const q = useOrderAttempt(o.id);
   if (q.isLoading) return <LoadingLines />;

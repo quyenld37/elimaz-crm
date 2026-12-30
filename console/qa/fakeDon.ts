@@ -675,12 +675,14 @@ export const payFacts = () =>
     payer: str(obj(r.order.customer).fullName),
     banked: num(obj(r.order.prepaid).bankTransfer),
     due: num(r.order.codAmount),
+    total: num(r.order.grandTotal),
+    shipped: r.shipment !== undefined,
     at: str(r.order.createdAt),
   }));
 export const orderVersion = (orderId: string) => num(payRow(orderId)?.order.version);
 
-/** Tiền về đủ: Hệ thống ghi phiếu thu, đơn sang tab Xác nhận. */
-export function payOrder(orderId: string, amount: number, at = nowISO()) {
+/** Hệ thống ghi phiếu thu. Đơn đang chờ mà trả đủ thì sang tab Xác nhận; trả thiếu thì vẫn chờ. */
+function payOrder(orderId: string, amount: number, at = nowISO()) {
   const r = payRow(orderId);
   if (r === undefined) return;
   const had = obj(r.order.prepaid);
@@ -688,9 +690,43 @@ export function payOrder(orderId: string, amount: number, at = nowISO()) {
   Object.assign(r.order, { prepaid: { ...had, bankTransfer: to }, prepaidTotal: num(r.order.prepaidTotal) + amount });
   r.systemPaid = (r.systemPaid ?? 0) + amount;
   money(r.order);
-  relabel(r, r.label === AWAITING ? "new" : r.label);
+  relabel(r, r.label === AWAITING && num(r.order.codAmount) === 0 ? "new" : r.label);
   const summary = { method: "bank_transfer", amount: String(amount), from: String(from), to: String(to) };
   log(r, { at, kind: "payment", summary, ...SYSTEM });
+}
+
+/** Khoản phải hoàn máy tự mở khi tiền về không dùng được cho đơn. */
+export function openPayDebt(orderId: string, source: "order_cancel" | "order_excess", amount: number) {
+  const r = payRow(orderId);
+  if (r !== undefined) addDebt(r, source, amount);
+}
+export const hasOpenDebt = (orderId: string) => DEBTS.some((d) => d.orderId === orderId && d.status === "open");
+
+/** Tiền ghi vào đơn đang mở: đủ phần còn thu thì phần thừa thành khoản phải hoàn. Trả số đơn còn thu trước đó. */
+export function applyPay(orderId: string, amount: number, at = nowISO()): number {
+  const due = num(payRow(orderId)?.order.codAmount);
+  payOrder(orderId, Math.min(due, amount), at);
+  openPayDebt(orderId, "order_excess", amount - due);
+  return due;
+}
+
+/** Trả nốt phần đơn còn thu; trả về số đó. */
+export const payRest = (orderId: string, at?: string) => applyPay(orderId, num(payRow(orderId)?.order.codAmount), at);
+
+/** Món đầu của đơn, để thử ca hết hàng. */
+export const firstVariant = (orderId: string) => str(objs(payRow(orderId)?.order.items)[0]?.variantId);
+/** Khôi phục đơn đã hủy kèm tiền vừa về. */
+export function restorePayOrder(orderId: string, amount: number): boolean {
+  const r = payRow(orderId);
+  if (r?.label !== "cancelled") return false;
+  for (const d of DEBTS)
+    if (d.orderId === orderId && d.source === "order_cancel" && d.status === "open")
+      Object.assign(d, { status: "waived", waiveReason: "order_reopened", version: num(d.version) + 1 });
+  hold(r, 1);
+  logStatus(r, "cancelled", "confirmed", { reason: "reopened" });
+  relabel(r, "confirmed", { cancelReason: undefined, cancelKind: undefined });
+  applyPay(orderId, amount);
+  return true;
 }
 
 /** Quá hạn: Hệ thống hủy đơn, nhả hàng. */

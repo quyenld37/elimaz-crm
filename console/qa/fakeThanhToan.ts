@@ -6,15 +6,17 @@
 // DH26009008 để thử link thanh toán; ?thu=bat-link: coi như công tắc link ở Cài đặt đang bật; ?thu=link-ngan: link mới
 // chỉ sống 20 giây; ?thu=mat-ket-noi: tài khoản nhận tiền đang mất kết nối. Giao dịch ngân hàng: fakeGiaoDich.ts.
 import type { PayAccount, PaySettings } from "../src/shared/paymentSettings.ts";
-import type { PayAttempt } from "../src/screens/payments/pendingApi.ts";
+import type { BankTxn, PayAttempt, ReviewReason } from "../src/screens/payments/pendingApi.ts";
 import {
+  applyPay,
   awaitsPayment,
   expirePayOrder,
   linkableAmount,
   noteOrder,
+  openPayDebt,
+  payRest,
   orderCode,
   orderVersion,
-  payOrder,
   payOrderToCod,
   seedPayOrder,
 } from "./fakeDon.ts";
@@ -180,31 +182,57 @@ function newTurn(o: { id: string; code: string; amount: number }, left: number, 
 const addTurn = (n: number, left: number, who: number, goods: readonly (readonly [number, number])[]) =>
   newTurn(seedPayOrder(n, at(left - 30), who, goods), left, "web_checkout");
 
+const markPaid = (t: Turn, paidAt: string, got: Pick<PayAttempt, "providerTxnId" | "payerAccount">) =>
+  Object.assign(t.attempt, { status: "paid", paidAt, version: t.attempt.version + 1, ...got });
+
+/** Tiền về đủ phần đơn còn thu (đơn trả thiếu thì chỉ phần còn thiếu). */
 function receive(t: Turn, paidAt = new Date().toISOString()) {
-  payOrder(t.orderId, t.attempt.amount, paidAt);
+  const amount = payRest(t.orderId, paidAt);
   const got = {
     providerTxnId: `FT26364${String(700_000 + Number(t.orderCode.slice(-3)))}`,
     payerAccount: "0000100199",
   };
-  Object.assign(t.attempt, { status: "paid", paidAt, version: t.attempt.version + 1, ...got });
+  markPaid(t, paidAt, got);
   recordMoney({
     attemptId: t.attempt.id,
     orderId: t.orderId,
     orderCode: t.orderCode,
     occurredAt: paidAt,
     content: t.attempt.transferCode,
-    amount: t.attempt.amount,
+    amount,
     ...got,
   });
 }
 const close = (t: Turn, status: "expired" | "cancelled") =>
   Object.assign(t.attempt, { status, version: t.attempt.version + 1 });
 
+/** Tiền lệch về theo mã của một lượt. */
+const odd = (
+  t: Turn,
+  reviewReason: ReviewReason,
+  x: Pick<BankTxn, "amount" | "occurredAt" | "payerName" | "expected">,
+) => {
+  recordMoney({
+    ...x,
+    attemptId: t.attempt.id,
+    orderId: t.orderId,
+    orderCode: t.orderCode,
+    payerAccount: `00001007${t.orderCode.slice(-2)}`,
+    providerTxnId: `FT263648000${t.orderCode.slice(-2)}`,
+    content: `${t.attempt.transferCode} thanh toan don hang`,
+    reviewReason,
+  });
+};
+
 function boot(): Turn[] {
   const paid = addTurn(4, -10, 1, [[7, 450_000]]);
   receive(paid, at(-32));
-  // Đơn trả thiếu, đơn khách chuyển thừa: giao dịch ở fakeGiaoDich.ts.
-  seedPayOrder(9, at(-300), 8, [[10, 500_000]], { label: "new", prepaid: 450_000 });
+  // Tiền về sau khi đơn quá hạn; khách chuyển thiếu, đơn vẫn chờ. Đơn chuyển thừa: giao dịch ở fakeGiaoDich.ts.
+  const late = addTurn(5, -90, 3, [[6, 419_000]]);
+  odd(late, "order_cancelled", { payerName: "PHAM NGOC DUNG", amount: 419_000, occurredAt: at(-60) });
+  const less = addTurn(9, 26, 8, [[10, 500_000]]);
+  applyPay(less.orderId, 450_000, at(-2));
+  odd(less, "underpaid", { payerName: "DANG THU LAN", amount: 450_000, occurredAt: at(-2), expected: 500_000 });
   seedPayOrder(10, at(-1_500), 9, [[11, 400_000]], { label: "confirmed", prepaid: 400_000 });
   // Đơn nhân viên lên chưa có link, khách đã trả trước một phần.
   seedPayOrder(8, at(-15), 7, [[8, 850_000]], { label: "awaiting_customer", prepaid: 200_000 });
@@ -216,7 +244,8 @@ function boot(): Turn[] {
       [12, 399_000],
     ]),
     paid,
-    addTurn(5, -90, 3, [[6, 419_000]]),
+    late,
+    less,
     // Đơn nhân viên lên: link còn hạn; link hết hạn, đơn vẫn nguyên.
     newTurn(seedPayOrder(6, at(-60), 4, [[2, 600_000]], { label: "new" }), 27.5, "order_link"),
     newTurn(seedPayOrder(7, at(-200), 5, [[5, 459_000]], { label: "confirmed" }), -40, "order_link"),
@@ -238,7 +267,11 @@ function runJobs(thu: readonly string[]): Turn[] {
       receive(t);
     else if (Date.parse(t.attempt.expiresAt) <= Date.now()) {
       // Link hết hạn chỉ đóng link, đơn nhân viên lên giữ nguyên.
-      if (!link) expirePayOrder(t.orderId, t.attempt.expiresAt);
+      if (!link) {
+        expirePayOrder(t.orderId, t.attempt.expiresAt);
+        // Đơn mẫu có tiền về sau hạn: máy mở khoản phải hoàn đúng số đó.
+        if (t.orderCode === "DH26009005") openPayDebt(t.orderId, "order_cancel", t.attempt.amount);
+      }
       close(t, "expired");
     }
   }
@@ -332,7 +365,16 @@ export function thanhToanGia(
     const seen = key === undefined ? undefined : done.get(key);
     if (seen !== undefined) return seen;
     const waiting = runJobs(thu).filter((t) => t.attempt.status === "pending");
-    const reply = giaoDichGia(method, url, body, waiting, thu.includes("sepay-loi"));
+    const reply = giaoDichGia(method, url, body, waiting, thu, (paid) => {
+      const t = turns?.find((x) => x.orderId === paid.orderId && x.attempt.status === "pending");
+      if (t !== undefined) {
+        const { providerTxnId, payerAccount } = paid;
+        markPaid(t, new Date().toISOString(), {
+          ...(providerTxnId === undefined ? {} : { providerTxnId }),
+          ...(payerAccount === undefined ? {} : { payerAccount }),
+        });
+      }
+    });
     if (key !== undefined && reply !== undefined && reply.status < 300) done.set(key, reply);
     return reply;
   }

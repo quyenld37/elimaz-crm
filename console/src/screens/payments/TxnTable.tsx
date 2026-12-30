@@ -10,6 +10,8 @@ import {
   type LaterColumn,
 } from "../../shared/khung";
 import type { BankTxn } from "./pendingApi";
+import { ReviewActions } from "./ReviewActions";
+import type { ReviewAct } from "./reviewRules";
 import { confirmedByText, expectedText, reasonText, rowTone } from "./txnRules";
 
 export type TxnColumnId = "order" | "payer" | "code" | "account" | "at" | "content" | "amount" | "confirmed" | "reason";
@@ -27,9 +29,10 @@ const CONFIRMED = { id: "confirmed", label: "Người xác nhận", width: 176 }
 export const TXN_COLUMNS: readonly ColumnSpec<TxnColumnId>[] = [...BASE, CONFIRMED];
 /** Tab Cần xử lý: thêm Vì sao; chưa ai xác nhận dòng nào nên cột đó ẩn sẵn, vẫn bật lại được. */
 export const REVIEW_COLUMNS: readonly ColumnSpec<TxnColumnId>[] = [
-  ...BASE,
+  // Nhường chỗ cho cột có nút.
+  ...BASE.map((c) => (c.id === "content" ? { ...c, width: 136 } : c)),
   { ...CONFIRMED, optional: true },
-  { id: "reason", label: "Vì sao", width: 216, locked: true },
+  { id: "reason", label: "Vì sao", width: 256, locked: true },
 ];
 export const TXN_LATER: readonly LaterColumn<TxnColumnId>[] = [{ after: "at", label: "Cửa hàng" }];
 
@@ -37,6 +40,8 @@ export interface RowProps {
   open: (t: BankTxn) => void;
   /** Không có: người xem không được xem đơn. */
   openOrder: ((id: string) => void) | undefined;
+  /** Chỉ có ở tab Cần xử lý. */
+  onAct: ((t: BankTxn, act: ReviewAct) => void) | undefined;
 }
 
 const None = ({ text = "Không có" }: { text?: string }) => <span className="text-muted-foreground">{text}</span>;
@@ -110,11 +115,16 @@ function cell(id: TxnColumnId, t: BankTxn, row: RowProps): ReactNode {
     case "confirmed":
       return <Confirmed t={t} />;
     case "reason":
-      return <Reason t={t} />;
+      return (
+        <>
+          <Reason t={t} />
+          {row.onAct !== undefined && <ReviewActions t={t} onAct={row.onAct} />}
+        </>
+      );
   }
 }
 
-function PhoneRow({ t, open, openOrder }: RowProps & { t: BankTxn }) {
+function PhoneRow({ t, open, openOrder, onAct }: RowProps & { t: BankTxn }) {
   return (
     <li
       className="flex flex-col gap-1.5 p-3"
@@ -140,6 +150,7 @@ function PhoneRow({ t, open, openOrder }: RowProps & { t: BankTxn }) {
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {t.state === "review" ? <Reason t={t} /> : <Confirmed t={t} />}
       </div>
+      {onAct !== undefined && <ReviewActions t={t} onAct={onAct} />}
     </li>
   );
 }

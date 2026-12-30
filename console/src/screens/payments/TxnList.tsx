@@ -34,8 +34,11 @@ import {
   exportBankTransactions,
   listBankTransactions,
   listPaymentAccounts,
+  type BankTxn,
 } from "./pendingApi";
 import { PullDialog } from "./PullDialog";
+import { ReviewJob } from "./ReviewActions";
+import type { ReviewAct } from "./reviewRules";
 import { TxnFilters } from "./TxnFilters";
 import { TXN_TABS, TXN_TOPIC, accountLost, filterOf, periodOf, queryOf } from "./txnRules";
 import { REVIEW_COLUMNS, TXN_COLUMNS, TXN_LATER, TxnRows } from "./TxnTable";
@@ -56,6 +59,7 @@ export function TxnList() {
   const [text, setText] = useState("");
   const [account, setAccount] = useState("");
   const [pulling, setPulling] = useState(false);
+  const [job, setJob] = useState<{ t: BankTxn; act: ReviewAct } | null>(null);
 
   const q = useDebounced(text.trim());
   const accountQ = useDebounced(account.trim());
@@ -185,6 +189,12 @@ export function TxnList() {
             phone={phone}
             row={{
               openOrder,
+              onAct:
+                tab === "review"
+                  ? (t, act) => {
+                      setJob({ t, act });
+                    }
+                  : undefined,
               open: (t) => {
                 if (t.orderId !== undefined) openOrder?.(t.orderId);
               },
@@ -206,6 +216,16 @@ export function TxnList() {
           today={today}
           onClose={() => {
             setPulling(false);
+          }}
+        />
+      )}
+      {job !== null && (
+        <ReviewJob
+          t={job.t}
+          act={job.act}
+          openOrder={openOrder}
+          onClose={() => {
+            setJob(null);
           }}
         />
       )}

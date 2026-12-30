@@ -61,11 +61,12 @@ export const entityMeta = (id: string): RealtimeMeta => ({ realtimeEntity: id })
 
 export const fetchOrder = (id: string): Promise<Order> => unwrap(getOrder({ path: { id } }));
 
-/** Một đơn; chỉ tải lại khi báo hiệu order.changed đúng đơn này. */
-export function useOrder(id: string) {
+/** Một đơn; chỉ tải lại khi báo hiệu order.changed đúng đơn này. `enabled` = false: chưa đọc. */
+export function useOrder(id: string, enabled = true) {
   return useQuery({
     queryKey: orderKey(id),
     meta: entityMeta(id),
+    enabled,
     queryFn: () => fetchOrder(id),
   });
 }
