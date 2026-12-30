@@ -1,6 +1,7 @@
 // Chi tiết đơn (plan việc 4): khung to trên danh sách, mở bằng ?don=<id>&tab=<tab>. Tab theo Nhanh: Thông tin, Xác nhận
 // (form sửa), In & đóng gói, Gửi vận chuyển, Lịch trình. Lệnh ghi gửi version đã đọc; đơn vừa bị người khác đổi thì đọc
 // lại bản mới và báo, không ghi đè.
+import { orderPoints } from "./redeemRules";
 import { addressText } from "../../shared/address";
 import { NewAreaLine } from "../../shared/NewAreaLine";
 import { useQueryClient } from "@tanstack/react-query";
@@ -662,12 +663,20 @@ function Total({ o, fee }: { o: Order; fee: number | undefined }) {
   const discount = o.discountTotal ?? 0;
   // discountTotal gồm cả tiền của mã: tách ra để không ghi giảm giá sản phẩm thành của mã.
   const coupon = o.couponDiscount ?? 0;
+  // discountTotal cũng gồm tiền giảm do tiêu điểm.
+  const points = orderPoints(o);
   const { deposit, bankTransfer } = o.prepaid ?? NO_PREPAID;
   const other = (o.prepaidTotal ?? 0) - deposit - bankTransfer;
   const rows = [
     { k: "Tiền hàng", v: o.subtotal },
-    { k: "Chiết khấu", v: coupon - discount, sale: true, hide: discount === coupon },
+    {
+      k: "Chiết khấu",
+      v: coupon + points.discount - discount,
+      sale: true,
+      hide: discount === coupon + points.discount,
+    },
     { k: `Mã giảm giá ${o.couponCode ?? ""}`, v: -coupon, sale: true, hide: coupon === 0 },
+    { k: `Tiêu ${formatCount(points.redeemed)} điểm`, v: -points.discount, sale: true, hide: points.discount === 0 },
     { k: "Phí ship báo khách", v: o.shippingFee },
     { k: "Tiền đặt cọc", v: -deposit, hide: deposit === 0 },
     { k: "Tiền chuyển khoản", v: -bankTransfer, hide: bankTransfer === 0 },
@@ -699,6 +708,9 @@ function Total({ o, fee }: { o: Order; fee: number | undefined }) {
           </div>
         )}
       </dl>
+      {points.earned > 0 && (
+        <p className="text-small text-muted-foreground">Đã cộng {formatCount(points.earned)} điểm cho khách</p>
+      )}
       <OrderInvoiceFact code={o.code} />
       <LockedItems items={["Tạo link thanh toán", "Sửa COD"]} />
     </Section>

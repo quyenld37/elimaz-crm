@@ -36,18 +36,26 @@ export function visibleReports(can: (permission: string) => boolean): ReportGrou
   })).filter((g) => g.items.length > 0);
 }
 
-export type MoneyField = "placed" | "delivered" | "discount" | "revenue" | "returnFee" | "cost" | "profit";
+export type MoneyField = "placed" | "delivered" | "discount" | "points" | "revenue" | "returnFee" | "cost" | "profit";
+
+/** Số của một cột. `points` (Tiêu điểm) là trường chờ máy chủ (TD-6): chưa có thì undefined. */
+export function moneyOf(row: SalesRevenueRow, f: MoneyField): number | undefined {
+  if (f !== "points") return row[f];
+  const v: unknown = "points" in row ? row.points : undefined;
+  return typeof v === "number" ? v : undefined;
+}
 
 /** Dòng "Tỷ lệ / Tổng" của báo cáo Doanh thu: mọi cột chia cho Đơn thành công. */
 export function shareOfTotal(total: SalesRevenueRow): Record<MoneyField, number | null> {
   const of = (f: MoneyField) => {
-    const v = total[f];
+    const v = moneyOf(total, f);
     return v === undefined ? null : ratio(v, total.delivered);
   };
   return {
     placed: of("placed"),
     delivered: of("delivered"),
     discount: of("discount"),
+    points: of("points"),
     revenue: of("revenue"),
     returnFee: of("returnFee"),
     cost: of("cost"),

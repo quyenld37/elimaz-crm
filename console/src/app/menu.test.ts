@@ -147,14 +147,7 @@ describe("buildMenu", () => {
     ];
     const promo = flat(buildMenu(list, [grant("promotion.read")])).find((i) => i.key === "promo");
     expect(promo?.children.map((c) => c.label)).toEqual(["Coupon"]);
-    expect(promo?.locked[0]?.items).toEqual([
-      "Chiết khấu",
-      "Bảng giá",
-      "Tích điểm",
-      "Đổi điểm",
-      "Quà tặng",
-      "Hoa hồng bán hàng",
-    ]);
+    expect(promo?.locked[0]?.items).toEqual(["Chiết khấu", "Bảng giá", "Đổi điểm", "Quà tặng", "Hoa hồng bán hàng"]);
     expect(flat(buildMenu(list, [grant("inventory.read")])).some((i) => i.key === "promo")).toBe(false);
   });
 
@@ -163,7 +156,7 @@ describe("buildMenu", () => {
     expect(item?.path).toBe("/khach");
     expect(item?.children.map((c) => c.label)).toEqual(["Danh sách khách hàng"]);
     expect(item?.locked.map((g) => g.items)).toEqual([
-      ["Thẻ khách hàng", "Cấp độ khách hàng", "Nhóm khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
+      ["Thẻ khách hàng", "Nhóm khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
     ]);
     expect(item?.children.some((c) => c.path.endsWith("gop-y"))).toBe(false);
   });

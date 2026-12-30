@@ -40,6 +40,7 @@ import { CustomerDetail } from "./CustomerDetail";
 import { CustomerForm } from "./CustomerForm";
 import { DeleteCustomer } from "./DeleteCustomer";
 import { DeletedCustomers, deletedCountText, useDeletedCustomers } from "./DeletedCustomers";
+import { levelsQuery, loyaltySettingsQuery, type CustomerLevel } from "../../shared/loyalty";
 import { CUSTOMER_COLUMNS, CUSTOMER_COLUMNS_KEY, LATER_COLUMNS, NARROW_HIDDEN } from "./customerColumns";
 import { DesktopTable, PhoneRow } from "./CustomerTable";
 import { openPatch } from "./detailParams";
@@ -72,6 +73,8 @@ const BULK = [
   "Nhắn tin",
   "Nhận cuộc gọi",
 ];
+
+const byRankDesc = (levels: readonly CustomerLevel[]) => [...levels].sort((a, b) => b.position - a.position);
 
 // Chữ đang tìm lúc rời màn (sang Tạo đơn chẳng hạn): quay lại bằng đóng form hay Back thì còn. Chỉ nằm trong bộ nhớ,
 // không vào đường link hay lịch sử trình duyệt.
@@ -106,9 +109,14 @@ export function CustomerList() {
 
   const group = sp.get("nhom") ?? "";
   const groups = useQuery({ queryKey: careKey("groups"), enabled: can("customer.care.read"), queryFn: listCareGroups });
+  const level = sp.get("capDo") ?? "";
+  const levels = useQuery(levelsQuery);
+  const loyalty = useQuery(loyaltySettingsQuery);
   const filter = {
     ...ranges,
     ...(group === "" ? {} : { tagId: group }),
+    // Lọc theo hạng: listCustomers sẽ nhận levelId (TD-2).
+    ...(level === "" ? {} : { levelId: level }),
     ...(q === "" ? {} : { q }),
     ...(idText === "" ? {} : { code: idText }),
   };
@@ -116,8 +124,8 @@ export function CustomerList() {
   const filterKey = JSON.stringify([tab, filter, size]);
   const [at, setAt] = useState<{ key: string; cursors: string[] }>({ key: "", cursors: [] });
   const cursors = at.key === filterKey ? at.cursors : [];
-  const show = (next: { tab: TabKey; ranges: Ranges; page: number; group?: string }) => {
-    setSp(patchParams(urlOf(next), { nhom: next.group ?? group }), { replace: true });
+  const show = (next: { tab: TabKey; ranges: Ranges; page: number; group?: string; level?: string }) => {
+    setSp(patchParams(urlOf(next), { nhom: next.group ?? group, capDo: next.level ?? level }), { replace: true });
   };
   const goTo = (next: string[]) => {
     setAt({ key: filterKey, cursors: next });
@@ -175,11 +183,15 @@ export function CustomerList() {
   }, [filterKey, cursor]);
 
   const changed =
-    q !== "" || idText !== "" || group !== "" || urlOf({ tab, ranges, page: 1 }).toString() !== presetUrl(tab);
+    q !== "" ||
+    idText !== "" ||
+    group !== "" ||
+    level !== "" ||
+    urlOf({ tab, ranges, page: 1 }).toString() !== presetUrl(tab);
   const clear = () => {
     setText("");
     setCode("");
-    show({ tab, ranges: TAB_PRESET[tab], page: 1, group: "" });
+    show({ tab, ranges: TAB_PRESET[tab], page: 1, group: "", level: "" });
   };
 
   return (
@@ -258,7 +270,19 @@ export function CustomerList() {
                   }}
                 />
               )}
-              <LockedItems items={["Mã thẻ", "Loại", "Cấp độ"]} />
+              <FilterSelect
+                label="Cấp độ"
+                value={level}
+                options={byRankDesc(levels.data?.items ?? []).map((l) => ({ id: l.id, label: l.name }))}
+                onChange={(v) => {
+                  setAt({ key: "", cursors: [] });
+                  show({ tab, ranges, page: 1, level: v });
+                }}
+              />
+              <LockedItems items={["Mã thẻ", "Loại"]} />
+              {loyalty.data?.enabled === false && (columns.has("points") || columns.has("level")) && (
+                <span className="text-xs text-muted-foreground">Tích điểm đang tắt</span>
+              )}
               <div className="ml-auto flex items-center gap-2">
                 <LockedMenu label="Thao tác" size="lg" items={BULK} />
                 {!phone && <ColumnMenu c={columns} later={LATER_COLUMNS} />}
