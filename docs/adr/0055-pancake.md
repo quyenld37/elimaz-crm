@@ -55,6 +55,8 @@ Tài liệu: `https://developer.pancake.biz/openapi/openapi.yaml`, `webhook.yaml
 - Gói Pancake đã có Zalo OA. Đọc thật 60 hội thoại và 15 tin của một hội thoại, chỉ ghi cấu trúc: dạng mã ở bảng trên.
 - Người nhắn trong CRM là cả mã hội thoại, nên gửi tin không phải suy lại mã. Danh tính khách bỏ tiền tố
   (`channel.ZaloUser`): khách đã nhắn qua đường nối thẳng vẫn là một hồ sơ. Hội thoại cũ ở lại tài khoản cũ.
+- Gửi thử thật 30/12/2026: nhận tin (chậm 19 giây), gửi chữ, gửi ảnh đạt. Video bị từ chối: Zalo chỉ cho OA gửi ảnh và tệp
+  (docs.zaloplatforms.com/docs/OA/tin-nhan), nên ô soạn tin của trang Zalo OA chỉ cho chọn ảnh.
 - Cửa sổ trả lời vẫn 24 giờ (quyết định 6) tới khi thử thật tin quá 24 giờ qua Pancake.
 - Thứ tự: nối page qua Pancake, thử gửi nhận đạt, rồi mới ngắt đường nối thẳng.
 

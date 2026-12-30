@@ -64,7 +64,10 @@ export function Composer({
   const [shrinking, setShrinking] = useState(false);
   // Máy chủ bật, tắt việc nhận tệp theo kênh (PANCAKE_MEDIA_ENABLED); chưa biết thì để khóa.
   const accounts = useQuery(accountsQuery).data?.items;
-  const canMedia = accounts?.find((a) => a.id === detail.page.id)?.features?.mediaUpload === true;
+  const account = accounts?.find((a) => a.id === detail.page.id);
+  const canMedia = account?.features?.mediaUpload === true;
+  // Zalo không cho OA gửi video trong tin nhắn (tài liệu Zalo, gửi thử bị từ chối 30/12/2026).
+  const canVideo = account?.platform !== "zalo";
   const field = useRef<HTMLTextAreaElement>(null);
   const { scrollToEnd } = useMessageScroller();
   const typing = useTyping(id);
@@ -119,7 +122,7 @@ export function Composer({
   };
 
   const pick = async (f: File) => {
-    const bad = fileProblem(f);
+    const bad = fileProblem(f, canVideo);
     if (bad !== null) {
       failToast("Chưa chọn được tệp", bad);
       return;
@@ -271,7 +274,7 @@ export function Composer({
         {box !== "note" && (
           <>
             {canMedia && !closed && !comment ? (
-              <PickMedia busy={shrinking} onPick={(f) => void pick(f)} />
+              <PickMedia video={canVideo} busy={shrinking} onPick={(f) => void pick(f)} />
             ) : (
               <LockedItems items={["Ảnh/Video"]} />
             )}
@@ -393,15 +396,15 @@ function LockLine({ text }: { text: string }) {
   );
 }
 
-function PickMedia({ busy, onPick }: { busy: boolean; onPick: (f: File) => void }) {
+function PickMedia({ busy, video, onPick }: { busy: boolean; video: boolean; onPick: (f: File) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
       <Input
         ref={input}
         type="file"
-        aria-label="Chọn ảnh hoặc video"
-        accept={[...IMAGE_TYPES, ...VIDEO_TYPES].join()}
+        aria-label={video ? "Chọn ảnh hoặc video" : "Chọn ảnh"}
+        accept={(video ? [...IMAGE_TYPES, ...VIDEO_TYPES] : IMAGE_TYPES).join()}
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
@@ -417,7 +420,7 @@ function PickMedia({ busy, onPick }: { busy: boolean; onPick: (f: File) => void 
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        {busy ? <Spinner /> : <ImagePlus />} Ảnh/Video
+        {busy ? <Spinner /> : <ImagePlus />} {video ? "Ảnh/Video" : "Ảnh"}
       </Button>
     </>
   );
