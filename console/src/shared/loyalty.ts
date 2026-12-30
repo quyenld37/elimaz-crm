@@ -1,6 +1,5 @@
-// Tích điểm, hạng thành viên: phép tính dùng chung và các chỗ màn cần mà API chưa có (docs/plan/tich-diem.md; máy chủ
-// làm ở TD-1 đến TD-6, docs/plan/ky-thuat/tich-diem-may-chu.md). Nối API thì thay phần "API chờ" bằng client sinh.
-// Đường và thân ở phần đó là ĐỀ XUẤT theo plan kỹ thuật, chưa có trong openapi.yaml; bộ giả: console/qa/fakeTichDiem.ts.
+// Tích điểm, hạng thành viên: phép tính dùng chung và lời gọi API (docs/plan/tich-diem.md; máy chủ:
+// docs/plan/ky-thuat/tich-diem-may-chu.md). Bộ giả: console/qa/fakeTichDiem.ts.
 import type { QueryClient } from "@tanstack/react-query";
 import {
   adjustCustomerPoints,
@@ -13,7 +12,6 @@ import {
   type CustomerLevel,
   type PointEntry,
 } from "../api";
-import { client } from "../api/client.gen";
 import { unwrap } from "../app/errors";
 import { queryKey } from "../app/queryClient";
 
@@ -62,7 +60,7 @@ export function maxRedeemPoints(
 /** ×1 · ×1,5 · ×2,5 */
 export const multiplierText = (pct: number) => `×${(pct / 100).toLocaleString("vi-VN")}`;
 
-// ---------- Cài đặt (API thật, TD-1) và các API chờ (TD-2 trở đi) ----------
+// ---------- Lời gọi API ----------
 
 const key = (...parts: unknown[]) => queryKey("loyalty", ...parts);
 export const reloadLoyalty = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: key() });
@@ -161,36 +159,3 @@ export const adjustPoints = (k: string, body: { customerId: string; points: numb
       headers: { "Idempotency-Key": k },
     }),
   );
-
-/** Số để form đơn vẽ ô Tiêu điểm. */
-export interface PointsPreview {
-  enabled: boolean;
-  balance: number;
-  /** Tối đa tiêu được cho đơn này; 0 khi chưa đủ mức tối thiểu. */
-  maxPoints: number;
-  /** 1 điểm đáng bao nhiêu đồng. */
-  value: number;
-  minRedeem: number;
-  /** Ước tính điểm được cộng khi giao thành công, theo hạng hiện tại. */
-  pointsToEarn: number;
-  levelName: string | null;
-}
-
-/** POST /api/v1/orders/points-preview: chỉ tính, không ghi. `pointsRedeemed`: số điểm định tiêu, để ước tính điểm cộng. */
-export const pointsPreviewQuery = (body: {
-  customerId: string;
-  goodsAfterDiscounts: number;
-  pointsRedeemed: number;
-}) => ({
-  queryKey: key("preview", body),
-  queryFn: () =>
-    unwrap(
-      client.post<{ 200: PointsPreview }>({
-        url: "/api/v1/orders/points-preview",
-        body,
-        headers: {
-          "Content-Type": "application/json",
-        },
-      }),
-    ),
-});
