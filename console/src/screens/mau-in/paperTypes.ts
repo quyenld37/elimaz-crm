@@ -5,15 +5,10 @@ import {
   RETURN_KIND_PRINT,
   type PrintKey,
   type PrintKind,
-  type SavedPrintKey,
 } from "../../shared/in/printTemplates";
 
-/** Các loại máy chủ lưu mẫu của shop: sửa được, có lịch sử. */
-const SAVED_KEYS: readonly SavedPrintKey[] = ["a4", "a5", "a4x4", "k80", "nhan", "tra"];
-/** Khóa của loại máy chủ đang lưu; loại chỉ có mẫu gốc (Hóa đơn bán lẻ, chờ việc A9 của kenh-ban.md) thì undefined. */
-export const savedKey = (key: string | null): SavedPrintKey | undefined => SAVED_KEYS.find((k) => k === key);
-export const SAVED_KINDS: readonly PrintKind[] = [...ORDER_KINDS, RETURN_KIND_PRINT];
-export const ALL_KINDS: readonly PrintKind[] = [...SAVED_KINDS, BILL_KIND_PRINT];
+/** Mọi loại máy chủ lưu mẫu của shop: sửa được, có lịch sử. */
+export const ALL_KINDS: readonly PrintKind[] = [...ORDER_KINDS, RETURN_KIND_PRINT, BILL_KIND_PRINT];
 /** Mở màn thì vào khổ A5: khổ shop đang dùng, cũng là khổ chọn sẵn ở hộp In. */
 export const FIRST_KEY: PrintKey = "a5";
 

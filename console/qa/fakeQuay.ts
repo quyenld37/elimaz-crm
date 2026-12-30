@@ -1,5 +1,5 @@
-// Bán tại quầy giả cho dev:gia (docs/plan/kenh-ban.md, việc A2 đến A6): hóa đơn, phiếu trả, ca làm việc, đúng đường đề
-// xuất ở src/screens/quay/pendingApi.ts. Sống trong bộ nhớ: khởi động lại dev server thì về chưa mở ca, còn các hóa đơn,
+// Bán tại quầy giả cho dev:gia (docs/plan/kenh-ban.md, việc A2 đến A6): hóa đơn, phiếu trả, ca làm việc, đúng đường,
+// tên trường, mã lỗi, quyền của máy chủ (openapi.yaml, các đường /api/v1/pos). Sống trong bộ nhớ: khởi động lại dev server thì về chưa mở ca, còn các hóa đơn,
 // phiếu trả và ca mẫu (tên, SĐT bịa).
 // Thử lỗi bằng ô Ghi chú của hóa đơn:
 //   "mất mạng"       → máy chủ không trả lời (màn giữ hóa đơn, hiện nút Thử lại);
@@ -14,21 +14,18 @@ import type {
   PosShift,
   PosShiftExpense,
   PosShiftTotals,
-} from "../src/screens/quay/pendingApi.ts";
+} from "../src/api/types.gen.ts";
 import { lineRefund } from "../src/screens/quay/returnMoney.ts";
 import { shiftCash, shiftStale } from "../src/screens/quay/shiftMoney.ts";
 import { foldText } from "../src/shared/foldText.ts";
-import { quayVariant } from "./fakeDon.ts";
+import { campaignPrice, quayVariant } from "./fakeDon.ts";
 import { khachCuaQuay, recordCounter } from "./fakeKhach.ts";
 import { checkCode } from "./fakeKhuyenMai.ts";
 import { ago, errOf, ok, uuid, type Reply } from "./reply.ts";
-import type { Account } from "./taiKhoanGia.ts";
+import { accountPerms, type Account } from "./taiKhoanGia.ts";
 
 type Obj = Record<string, unknown>;
 type Answer = Reply | { drop: true };
-
-/** Khóa quyền tạm của Bán tại quầy; bản giả chỉ cấp cho tài khoản chủ. */
-export const POS_SELL = "order.create";
 
 const err = errOf("quay");
 const num = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : Number.NaN);
@@ -69,7 +66,9 @@ function totalsOf(shiftId: string): PosShiftTotals {
 const expectedCash = (s: PosShift) => shiftCash({ openingCash: s.openingCash, ...totalsOf(s.id) }).expected;
 
 /** Ghi một hóa đơn vào ca `at`; `seed`: hóa đơn mẫu, không trừ tồn, không kiểm mã giảm giá. */
-function sell(body: Obj, into: PosShift | null, at: string, seed = false): Reply {
+function sell(body: Obj, into: PosShift | null, at: string, can: (p: string) => boolean, seed = false): Reply {
+  const manual = (Array.isArray(body.lines) ? body.lines.map(obj) : []).some((l) => num(l.lineDiscount) > 0);
+  if ((manual || num(body.orderDiscount) > 0) && !can("order.discount")) return err(403, "forbidden");
   if (into === null) return err(409, "shift_not_open");
   if (!seed && shiftStale(into.openedAt, Date.now())) return err(409, "shift_stale");
   const asked = Array.isArray(body.lines) ? body.lines.map(obj) : [];
@@ -82,11 +81,19 @@ function sell(body: Obj, into: PosShift | null, at: string, seed = false): Reply
     const [qty, price, off] = [num(l.qty), num(l.unitPrice), num(l.lineDiscount)];
     if (v === undefined || !(qty >= 1) || Number.isNaN(price) || !(off <= qty * price))
       return err(422, "invalid_input");
+    if (!seed) {
+      const quote = campaignPrice(variantId);
+      const running = v.price - (num(obj(quote?.campaign).unitDiscount) || 0);
+      // Giá khác giá đang chạy: phải là giá thu ngân gõ (cần order.price). Đúng giá chiến dịch thì không giảm tay thêm.
+      if (price !== running && l.priceTyped !== true) return err(409, "campaign_changed");
+      if (price !== running && !can("order.price")) return err(403, "forbidden");
+      if (price === running && quote?.campaign !== undefined && off > 0) return err(422, "invalid_input");
+    }
     // Bán tại quầy không bán âm.
     if (!seed && qty > v.available) {
       return {
         status: 409,
-        body: { error: "insufficient_stock", request_id: "gia-quay", variantId, available: v.available },
+        body: { error: "out_of_stock", request_id: "gia-quay", variantId, available: v.available },
       };
     }
     const total = qty * price - off;
@@ -97,7 +104,7 @@ function sell(body: Obj, into: PosShift | null, at: string, seed = false): Reply
       name: v.name,
       color: v.color,
       size: v.size,
-      ...(v.thumb === undefined ? {} : { thumbnail: v.thumb }),
+      ...(v.cover === undefined ? {} : { thumbnail: v.cover }),
       unitPrice: price,
       qty,
       discount: off,
@@ -115,7 +122,7 @@ function sell(body: Obj, into: PosShift | null, at: string, seed = false): Reply
   const couponCode = text(body.couponCode);
   if (couponCode !== "") {
     const c = checkCode(couponCode, base);
-    if (!c.ok || c.discount !== body.couponDiscount) {
+    if (!c.ok) {
       return {
         status: 422,
         body: { error: "coupon_rejected", request_id: "gia-quay", reason: c.reason ?? "zero_discount" },
@@ -124,7 +131,7 @@ function sell(body: Obj, into: PosShift | null, at: string, seed = false): Reply
     coupon = c.discount;
   }
   const grandTotal = base - coupon;
-  if (grandTotal !== body.grandTotal) return err(422, "invalid_input");
+  if (grandTotal !== body.grandTotal || coupon !== num(body.couponDiscount)) return err(409, "quote_changed");
   const pay = obj(body.payment);
   const [cash, bank] = [num(pay.cash), num(pay.bankTransfer)];
   // Đổi hàng: tiền của phiếu trả trừ vào hóa đơn, ghi thu cùng hình thức với tiền đã chi hoàn.
@@ -133,10 +140,12 @@ function sell(body: Obj, into: PosShift | null, at: string, seed = false): Reply
   const creditAmount = credit === undefined ? 0 : num(credit.amount);
   if (credit !== undefined) {
     if (from === undefined || Number.isNaN(creditAmount)) return err(422, "invalid_input");
+    if (from.shiftId !== into.id) return err(409, "return_credit_other_shift");
     if (from.creditUsedBy !== undefined) return err(409, "return_credit_used");
     if (creditAmount > from.refundAmount) return err(422, "return_credit_exceeds");
   }
-  if (cash + bank + creditAmount !== grandTotal) return err(422, "payment_short");
+  const paid = cash + bank + creditAmount;
+  if (paid !== grandTotal) return err(422, paid < grandTotal ? "payment_short" : "invalid_input");
   if (foldText(text(body.note)).includes("doi gia") && !priceWarned) {
     priceWarned = true;
     return err(409, "campaign_changed");
@@ -210,10 +219,7 @@ function giveBack(body: Obj, into: PosShift | null, at: string, seed = false): R
     if (line === undefined || !(qty >= 1)) return err(422, "invalid_input");
     const returnable = line.qty - line.returnedQty;
     if (qty > returnable) {
-      return {
-        status: 422,
-        body: { error: "return_exceeds", request_id: "gia-quay", saleLineId: line.id, returnable },
-      };
+      return err(422, "return_qty_exceeds");
     }
     picked.push({ line, qty, refund: lineRefund(line, qty) });
   }
@@ -346,7 +352,7 @@ function shiftWrite(id: string, act: string, body: Obj): Reply {
   if (shift?.id !== id) return err(CLOSED.some((c) => c.id === id) ? 409 : 404, "shift_closed");
   if (act === "expenses") {
     const [amount, reason] = [num(body.amount), text(body.reason)];
-    if (!(amount > 0) || reason === "") return err(422, "invalid_input");
+    if (!(amount > 0) || reason === "") return err(400, "bad_request");
     if (foldText(reason).includes("ca hom qua")) shift = { ...shift, openedAt: ago(24) };
     const list = EXPENSES.get(id) ?? [];
     const e = { id: uuid(0x76, list.length + 1), at: new Date().toISOString(), amount, reason, byName: ME };
@@ -395,6 +401,7 @@ function seedSale(
     },
     into,
     ago(hoursAgo),
+    () => true,
     true,
   );
   return r.status === 201 ? SALES[0] : undefined;
@@ -512,6 +519,13 @@ seedShift(
   "Thừa 10.000, chưa rõ hóa đơn nào",
 );
 
+/** Quyền của từng đường, như bảng route của máy chủ. */
+function needs(method: string, path: string): readonly string[] {
+  if (method === "GET" && path === "/pos/shifts/current") return ["pos.sell", "pos.shift"];
+  if (path.startsWith("/pos/shifts")) return ["pos.shift"];
+  return path.startsWith("/pos/returns") ? ["pos.return"] : ["pos.sell"];
+}
+
 /** Trả lời giả cho /api/v1/pos/*; undefined: đường khác. */
 export function quayGia(
   method: string,
@@ -522,7 +536,9 @@ export function quayGia(
 ): Answer | undefined {
   const path = url.pathname.replace("/api/v1", "");
   if (!path.startsWith("/pos/")) return undefined;
-  if (account !== "chu") return err(403, "forbidden");
+  const perms = accountPerms(account, []);
+  const can = (p: string) => perms.includes(p);
+  if (!needs(method, path).some(can)) return err(403, "forbidden");
   const q = url.searchParams;
   switch (`${method} ${path}`) {
     case "GET /pos/shifts/current":
@@ -562,7 +578,7 @@ export function quayGia(
       if (note.includes("mat mang")) return { drop: true };
       const old = key === undefined ? undefined : done.get(key);
       if (old !== undefined) return old;
-      const r = sell(body, shift, new Date().toISOString());
+      const r = sell(body, shift, new Date().toISOString(), can);
       if (key !== undefined && r.status < 500 && r.status !== 409) done.set(key, r);
       if (note.includes("mang chap chon") && r.status === 201 && key !== undefined && !flaky.has(key)) {
         flaky.add(key);

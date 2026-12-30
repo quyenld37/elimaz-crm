@@ -90,6 +90,7 @@ export function PayPanel({
   money,
   pay,
   coupon,
+  walkIn,
   credit,
   staff,
   sellerId,
@@ -109,6 +110,8 @@ export function PayPanel({
   money: BillMoney;
   pay: Settlement;
   coupon: CouponState;
+  /** Hóa đơn Khách lẻ: nút Kiểm tra chưa biết mã có giới hạn lượt mỗi khách hay không. */
+  walkIn: boolean;
   /** Đổi hàng: tiền của phiếu trả trừ vào hóa đơn này; null là hóa đơn thường. */
   credit: (CreditUse & { code: string }) | null;
   staff: readonly { id: string; name: string }[];
@@ -182,6 +185,7 @@ export function PayPanel({
             id="quay-coupon"
             autoComplete="off"
             placeholder="Gõ mã giảm giá"
+            maxLength={32}
             className="h-9 min-w-0 uppercase tabular-nums placeholder:normal-case max-md:h-11"
             disabled={off}
             aria-invalid={coupon.kind === "rejected"}
@@ -207,6 +211,9 @@ export function PayPanel({
           <p className="text-sm font-medium text-st-green-fg tabular-nums">
             Mã {bill.coupon} giảm {formatMoney(coupon.discount)}
           </p>
+        )}
+        {coupon.kind === "ok" && walkIn && (
+          <p className="text-xs text-foreground-mid">Mã giới hạn lượt mỗi khách thì cần SĐT khách mới lưu được.</p>
         )}
         {coupon.kind === "rejected" && (
           <p role="alert" className="text-sm text-destructive">
@@ -320,6 +327,7 @@ export function PayPanel({
           id="quay-ghi-chu"
           rows={2}
           placeholder="Ghi chú của hóa đơn"
+          maxLength={500}
           disabled={off}
           value={bill.note}
           onChange={(e) => {

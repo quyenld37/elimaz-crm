@@ -57,6 +57,11 @@ describe("route.tsx của màn Báo cáo", () => {
     );
   });
 
+  it("chỉ có quyền Kết ca: vào được trang danh sách báo cáo để mở Báo cáo kết ca", () => {
+    const index = screens.find((s) => s.path === "/bao-cao");
+    expect(index !== undefined && canSee(grantsOf("pos.shift"), index)).toBe(true);
+  });
+
   it("nhóm Báo cáo nằm giữa Kho và Hệ thống", () => {
     expect(NAV_GROUPS.indexOf("Báo cáo")).toBe(NAV_GROUPS.indexOf("Kho") + 1);
     expect(NAV_GROUPS.indexOf("Hệ thống")).toBe(NAV_GROUPS.indexOf("Báo cáo") + 1);

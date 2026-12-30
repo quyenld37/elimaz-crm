@@ -1,14 +1,14 @@
 // Các màn bán tại quầy (tự đăng ký, quy ước src/app/loadScreens.ts). docs/plan/kenh-ban.md, việc A1 đến A6.
 import type { ScreenRoute } from "../../app/loadScreens";
+import { PERM } from "../../shared/khung";
 import { BillList } from "./BillList";
 import { BILLS_PATH, FIND_PATH, NEW_BILL_PATH, RETURNS_PATH, SHIFT_REPORT_PATH } from "./billParts";
 import { FindBill } from "./FindBill";
-import { PERM_POS_RETURN_READ, PERM_POS_SELL, PERM_POS_SHIFT_REPORT, PERM_POS_SHIFT_REPORT_ALSO } from "./pendingApi";
 import { PosReturnList } from "./PosReturnList";
 import { PosScreen } from "./PosScreen";
 import { ShiftReport } from "./ShiftReport";
 
-const STORE = { group: "Kênh bán", permission: PERM_POS_SELL, khung: true } as const;
+const STORE = { group: "Kênh bán", permission: PERM.posSell, khung: true } as const;
 
 export const screens: readonly ScreenRoute[] = [
   // Tên mục trùng dòng khóa của nhóm Cửa hàng (src/app/menu.ts) nên đứng đúng chỗ của Nhanh trên menu.
@@ -20,8 +20,9 @@ export const screens: readonly ScreenRoute[] = [
     ...STORE,
     path: RETURNS_PATH,
     label: "Trả hàng",
-    permission: PERM_POS_RETURN_READ,
-    alsoRequires: [PERM_POS_SELL],
+    permission: PERM.posReturn,
+    // Mở, tìm hóa đơn từ màn này là GET /pos/sales, cần pos.sell.
+    alsoRequires: [PERM.posSell],
     order: 60,
     element: <PosReturnList />,
   },
@@ -30,8 +31,7 @@ export const screens: readonly ScreenRoute[] = [
     path: SHIFT_REPORT_PATH,
     label: "Báo cáo kết ca",
     group: "Báo cáo",
-    permission: PERM_POS_SHIFT_REPORT,
-    alsoRequires: [PERM_POS_SHIFT_REPORT_ALSO],
+    permission: PERM.posShift,
     hidden: true,
     order: 56,
     element: <ShiftReport />,

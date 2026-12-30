@@ -60,7 +60,8 @@ it("món mẫu có trong bộ giả", () => {
   expect(quayVariant(VID)?.available).toBeGreaterThan(1);
 });
 
-it("tài khoản thiếu quyền thì bị từ chối", () => {
+it("tài khoản thiếu quyền thì bị từ chối, đủ quyền theo bảng tích thì được", () => {
+  expect(quayGia("GET", url("/pos/shifts"), {}, undefined, "giamdoc")).toMatchObject({ status: 200 });
   expect(quayGia("GET", url("/pos/shifts/current"), {}, undefined, "thukho")).toMatchObject({ status: 403 });
 });
 
@@ -77,8 +78,9 @@ it("chưa mở ca thì không bán; mở ca rồi bán: trừ tồn, cùng khóa
   expect(quayVariant(VID)?.available).toBe(before - 1);
   expect(post(sale(before), "k2")).toMatchObject({
     status: 409,
-    body: { error: "insufficient_stock", variantId: VID, available: before - 1 },
+    body: { error: "out_of_stock", variantId: VID, available: before - 1 },
   });
+  expect(post({ ...sale(1), grandTotal: 1 }, "k2b")).toMatchObject({ status: 409, body: { error: "quote_changed" } });
   expect(post({ ...sale(1), payment: { cash: 1, bankTransfer: 0, tendered: 1 } }, "k3")).toMatchObject({
     status: 422,
     body: { error: "payment_short" },
@@ -110,7 +112,7 @@ it("trả hàng tại quầy: quá số đã mua thì từ chối; trả đượ
       { saleId: bill.id, lines: [{ saleLineId: line.id, qty }], fee, refundAmount, method: "cash" },
       key,
     );
-  expect(ret(3, 0, 3 * price, "r1")).toMatchObject({ status: 422, body: { error: "return_exceeds", returnable: 2 } });
+  expect(ret(3, 0, 3 * price, "r1")).toMatchObject({ status: 422, body: { error: "return_qty_exceeds" } });
   expect(ret(1, 20_000, price, "r2")).toMatchObject({ status: 422, body: { error: "refund_mismatch" } });
   const stock = quayVariant(V2)?.available ?? 0;
   const first = ret(1, 20_000, price - 20_000, "r3");
@@ -136,7 +138,7 @@ it("trả hàng tại quầy: quá số đã mua thì từ chối; trả đượ
 it("ca làm việc: chi phí trừ tiền mặt; kết ca lệch bắt ghi chú; số đổi lúc đang đếm thì báo; kết xong về chưa mở ca", () => {
   const current = bodyOf(call("GET", "/pos/shifts/current")) as { shift: { id: string; openingCash: number } };
   const id = current.shift.id;
-  expect(call("POST", `/pos/shifts/${id}/expenses`, { amount: 0, reason: "x" }, "e0")).toMatchObject({ status: 422 });
+  expect(call("POST", `/pos/shifts/${id}/expenses`, { amount: 0, reason: "x" }, "e0")).toMatchObject({ status: 400 });
   expect(call("POST", `/pos/shifts/${id}/expenses`, { amount: 35_000, reason: "Mua túi" }, "e1")).toMatchObject({
     status: 201,
   });

@@ -1,6 +1,7 @@
 // Đơn hàng giả cho hồ sơ "thuong" của dev:gia: đơn đủ mọi trạng thái, khách và SĐT bịa. Thêm, sửa, xác nhận, hủy, mở lại,
 // gửi hãng, hãng đổi trạng thái (POST /gia/hang), nhận hoàn, trả hàng đều chạy được trong bộ nhớ, khởi động lại là về như đầu.
 // Hồ sơ khác vẫn dùng bộ sinh theo schema.
+import type { ProductCover } from "../src/api/types.gen.ts";
 import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
 import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
 import { caiDatDiem, congDiemDon, datTieuDiem, kiemTieuDiem } from "./fakeTichDiem.ts";
@@ -180,7 +181,7 @@ interface Variant {
   sellable?: boolean;
   /** Vắng: Đang bán. */
   saleStatus?: string;
-  thumbnail: Obj | undefined;
+  thumbnail: ProductCover | undefined;
 }
 const VARIANTS: Variant[] = GOODS.flatMap(([name, sku, price, file], g) =>
   SIZES.map((size, z) => ({
@@ -270,7 +271,7 @@ export function quayVariant(vid: string):
       name: string;
       color: string;
       size: string;
-      thumb: string | undefined;
+      cover: ProductCover | undefined;
       price: number;
       available: number;
       take: (qty: number) => void;
@@ -278,13 +279,12 @@ export function quayVariant(vid: string):
   | undefined {
   const v = variantOf(vid);
   if (v === undefined) return undefined;
-  const url = objs(v.thumbnail?.variants)[0]?.url;
   return {
     sku: v.sku,
     name: v.name,
     color: v.color,
     size: v.size,
-    thumb: typeof url === "string" ? url : undefined,
+    cover: v.thumbnail,
     price: v.price,
     available: v.available,
     take: (qty) => {

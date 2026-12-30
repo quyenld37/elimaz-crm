@@ -1,8 +1,10 @@
 // Nội dung hóa đơn in (việc A7): 1 món, 15 món, tên dài, có giảm giá, khách đưa và tiền thừa.
 import { expect, it } from "vitest";
+import type { PosBill, PosBillLine } from "../../api";
+import { BILL_KIND_PRINT } from "../../shared/in/printTemplates";
+import { withShopTemplate } from "../../shared/in/shopTemplates";
 import type { ShopProfile } from "../../shared/shopProfile";
 import { billDoc, billValues } from "./billSheet";
-import type { PosBill, PosBillLine } from "./pendingApi";
 
 const SHOP: ShopProfile = {
   name: "ELIMAZ Thử",
@@ -96,7 +98,7 @@ it("một món, khách lẻ, đưa dư tiền mặt: đủ shop, mã, ngày gi�
       tien: "300.000đ",
     },
   ]);
-  const html = billDoc(b, SHOP);
+  const html = billDoc(BILL_KIND_PRINT, b, SHOP);
   expect(html).toContain("width:80mm");
   expect(html).toContain("Khách đưa</td><td>500.000đ");
   expect(html).toContain("Tiền thừa</td><td>200.000đ");
@@ -110,7 +112,7 @@ it("15 món: đủ 15 dòng theo thứ tự, tổng số lượng và tổng ti�
   const b = bill(Array.from({ length: 15 }, (_, i) => line(i + 1, { qty: (i % 3) + 1 })));
   expect(rows(b).map((r) => r.stt)).toEqual(Array.from({ length: 15 }, (_, i) => String(i + 1)));
   expect(billValues(b, SHOP)).toMatchObject({ tongSL: "30", tongTien: "9.000.000đ", tong: "9.000.000đ" });
-  const html = billDoc(b, SHOP);
+  const html = billDoc(BILL_KIND_PRINT, b, SHOP);
   expect(html.match(/<tr class="ten">/gu)).toHaveLength(15);
   expect(html).toContain("15. Sơ mi mẫu 15");
 });
@@ -120,7 +122,7 @@ it("tên dài và ký tự HTML: in nguyên tên, không cắt, không thành th
     customerName: "Công Tằng Tôn Nữ Bảo Ngọc",
   });
   expect(rows(b)[0]).toMatchObject({ ten: `${LONG} <b>&`, phanLoai: "XXL" });
-  const html = billDoc(b, SHOP);
+  const html = billDoc(BILL_KIND_PRINT, b, SHOP);
   expect(html).toContain(`1. ${LONG} &lt;b&gt;&amp;`);
   expect(html).toContain("Khách hàng: Công Tằng Tôn Nữ Bảo Ngọc");
 });
@@ -152,7 +154,7 @@ it("có giảm giá: chiết khấu dòng, chiết khấu hóa đơn, mã giảm
     tienThua: "25.000đ",
     ghiChu: "Gói quà",
   });
-  const html = billDoc(b, SHOP);
+  const html = billDoc(BILL_KIND_PRINT, b, SHOP);
   expect(html.match(/Chiết khấu: -50\.000đ/gu)).toHaveLength(1);
   expect(html).toContain("Chiết khấu hóa đơn</td><td>-100.000đ");
   expect(html).toContain("Mã giảm giá THU10</td><td>-75.000đ");
@@ -173,7 +175,14 @@ it("chỉ chuyển khoản hoặc đổi hàng: không in khách đưa, tiền t
     khachDua: "",
     tienThua: "",
   });
-  const html = billDoc(b, SHOP);
+  const html = billDoc(BILL_KIND_PRINT, b, SHOP);
   expect(html).not.toContain("Khách đưa");
   expect(html).not.toContain("Tiền thừa");
+});
+
+it("shop đã sửa mẫu: in theo mẫu và số bản của shop; chưa sửa thì mẫu gốc", () => {
+  const saved = { kind: "hoadon" as const, body: "<p>Mẫu shop {{maHoaDon}}</p>", copies: 2, version: 1, keywords: [] };
+  const html = billDoc(withShopTemplate(BILL_KIND_PRINT, [saved]), bill([line(1)]), SHOP);
+  expect(html.match(/Mẫu shop DH260001/gu)).toHaveLength(2);
+  expect(withShopTemplate(BILL_KIND_PRINT, [{ ...saved, body: null, copies: 1 }]).body).toBe(BILL_KIND_PRINT.body);
 });

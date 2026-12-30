@@ -7,6 +7,16 @@ import { History, LockKeyhole, ReceiptText } from "lucide-react";
 import { toast } from "sonner";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  addPosShiftExpense,
+  closePosShift,
+  getPosShift,
+  listPosShifts,
+  type AddPosShiftExpenseRequest,
+  type ClosePosShiftRequest,
+  type PosShift,
+} from "../../api";
+import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import {
@@ -25,18 +35,8 @@ import {
   formatDateTime,
   formatMoney,
   parseMoney,
-  usePerms,
 } from "../../shared/khung";
 import { POS_KEYS, SHIFT_KEY, SHIFT_REPORT_PATH } from "./billParts";
-import {
-  PERM_POS_SHIFT_REPORT,
-  PERM_POS_SHIFT_REPORT_ALSO,
-  addShiftExpense,
-  closeShift,
-  getShiftSummary,
-  listClosedShifts,
-  type PosShift,
-} from "./pendingApi";
 import { posErrorText } from "./posErrors";
 import { Row } from "./PosPay";
 import { closeCheck, closeErrorText, expenseAmount, shiftCash } from "./shiftMoney";
@@ -73,7 +73,9 @@ function ExpensePopup({ shift, onClose }: { shift: PosShift; onClose: () => void
   const [text, setText] = useState("");
   const [reason, setReason] = useState("");
   const [touched, setTouched] = useState(false);
-  const write = useWriteAction(addShiftExpense);
+  const write = useWriteAction((key, { shiftId, ...body }: AddPosShiftExpenseRequest & { shiftId: string }) =>
+    unwrap(addPosShiftExpense({ path: { id: shiftId }, body, headers: { "Idempotency-Key": key } })),
+  );
   const amount = expenseAmount(parseMoney(text));
   const noReason = reason.trim() === "";
   const submit = async () => {
@@ -149,11 +151,17 @@ function ExpensePopup({ shift, onClose }: { shift: PosShift; onClose: () => void
 
 function ClosePopup({ shift, openBills, onClose }: { shift: PosShift; openBills: number; onClose: () => void }) {
   const client = useQueryClient();
-  const q = useQuery({ queryKey: summaryKey(shift.id), staleTime: 0, queryFn: () => getShiftSummary(shift.id) });
+  const q = useQuery({
+    queryKey: summaryKey(shift.id),
+    staleTime: 0,
+    queryFn: () => unwrap(getPosShift({ path: { id: shift.id } })),
+  });
   const [text, setText] = useState("");
   const [note, setNote] = useState("");
   const [touched, setTouched] = useState(false);
-  const write = useWriteAction(closeShift);
+  const write = useWriteAction((key, { shiftId, ...body }: ClosePosShiftRequest & { shiftId: string }) =>
+    unwrap(closePosShift({ path: { id: shiftId }, body, headers: { "Idempotency-Key": key } })),
+  );
   const sum = q.data;
   const cash = sum === undefined ? undefined : shiftCash({ openingCash: sum.shift.openingCash, ...sum.totals });
   const check = closeCheck(cash?.expected ?? 0, text.trim() === "" ? null : parseMoney(text), note);
@@ -263,6 +271,7 @@ function ClosePopup({ shift, openBills, onClose }: { shift: PosShift; openBills:
               <Textarea
                 id="quay-ghi-chu-ca"
                 rows={2}
+                maxLength={500}
                 placeholder="Lý do lệch tiền, việc cần bàn giao cho ca sau"
                 disabled={write.pending}
                 aria-invalid={touched && check.error === "note"}
@@ -299,11 +308,9 @@ function ClosePopup({ shift, openBills, onClose }: { shift: PosShift; openBills:
 const HISTORY = { limit: 20 };
 
 function HistoryPopup({ onClose }: { onClose: () => void }) {
-  const perms = usePerms();
-  const canReport = perms.can(PERM_POS_SHIFT_REPORT) && perms.can(PERM_POS_SHIFT_REPORT_ALSO);
   const q = useQuery({
     queryKey: queryKey(POS_KEYS.shifts, "closed", HISTORY, ""),
-    queryFn: () => listClosedShifts(HISTORY),
+    queryFn: () => unwrap(listPosShifts({ query: HISTORY })),
   });
   const rows = q.data?.items ?? [];
   return (
@@ -324,17 +331,12 @@ function HistoryPopup({ onClose }: { onClose: () => void }) {
             <div className="overflow-x-auto">
               <ShiftTable rows={rows} />
             </div>
-            {(q.data.nextCursor !== undefined || canReport) && (
-              <p className="px-5 pb-4 text-sm text-foreground-mid">
-                {q.data.nextCursor !== undefined &&
-                  `Đang hiện ${formatCount(rows.length)} ca gần nhất, còn ca cũ hơn. `}
-                {canReport && (
-                  <Link to={SHIFT_REPORT_PATH} className="font-medium text-primary-strong hover:underline">
-                    Xem đủ ở Báo cáo kết ca
-                  </Link>
-                )}
-              </p>
-            )}
+            <p className="px-5 pb-4 text-sm text-foreground-mid">
+              {q.data.nextCursor !== undefined && `Đang hiện ${formatCount(rows.length)} ca gần nhất, còn ca cũ hơn. `}
+              <Link to={SHIFT_REPORT_PATH} className="font-medium text-primary-strong hover:underline">
+                Xem đủ ở Báo cáo kết ca
+              </Link>
+            </p>
           </>
         )}
       </PopupBody>

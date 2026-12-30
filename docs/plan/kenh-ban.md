@@ -24,9 +24,9 @@ Phần A, bán tại quầy:
 - [x] A4. Tìm hóa đơn (30/12, màn giả, **chủ shop chốt 30/12**)
 - [x] A5. Trả hàng, đổi hàng tại quầy (30/12, màn giả, **chủ shop chốt 30/12**)
 - [x] A6. Ca làm việc: tiền vào ca, chi phí khác, kết ca, báo cáo kết ca (30/12, màn giả, **chủ shop chốt 30/12**)
-- [x] A7. In hóa đơn (chủ shop chốt 30/12, kể cả hai câu trên hóa đơn và không in SĐT khách). Sửa mẫu trong Cài đặt chờ máy chủ thêm loại mẫu (A9)
+- [x] A7. In hóa đơn (chủ shop chốt 30/12, kể cả hai câu trên hóa đơn và không in SĐT khách). Sửa mẫu trong Cài đặt: mở ở Q-6
 - [x] A8. Số bán tại quầy ở Tổng quan, Báo cáo, Kho hàng, Khách hàng (chủ shop chốt 30/12, phần màn; số thật do máy chủ tính ở A9)
-- [ ] A9. Nối API thật, chạy thử trọn luồng. Plan kỹ thuật: `ky-thuat/kenh-ban-quay-may-chu.md` (Q-1 đến Q-7)
+- [ ] A9. Nối API thật, chạy thử trọn luồng. Plan kỹ thuật: `ky-thuat/kenh-ban-quay-may-chu.md` (Q-1 đến Q-7). Màn đã nối ở Q-6 (30/12); còn chạy thử trang thật (Q-7)
 
 Phần B, sàn:
 
@@ -274,6 +274,18 @@ Viết plan kỹ thuật ngay trước khi làm (`docs/plan/ky-thuat/`). Vùng r
 | Kiểu phiếu kho "Bán lẻ"; kênh Cửa hàng trong báo cáo | A8 |
 
 Danh sách này là đối mã sơ bộ ngày 30/12, plan kỹ thuật sẽ rà lại từng dòng với mã thật.
+
+**Đã nối ở Q-6 (30/12), màn khác bản đã chốt ở các chỗ sau** (theo đúng điều máy chủ làm):
+
+- Dòng đang ăn giá chiến dịch: khóa ô chiết khấu dòng, chữ "Đã có giá giảm". Chiết khấu cả hóa đơn vẫn dùng được.
+- Khách cũ: khóa giới tính, ngày sinh (chỉ lưu khi tạo khách mới; API danh sách khách không trả giới tính). Đổi SĐT của
+  khách cũ thì xóa tên và ngày sinh của hồ sơ cũ.
+- Khách lẻ có gõ giới tính, ngày sinh, địa chỉ, ghi chú khách: nhắc là không được lưu. Khách lẻ dùng mã giảm giá: nhắc
+  mã giới hạn lượt mỗi khách cần SĐT.
+- Phiếu trả thuộc ca khác ca đang mở: không có nút đổi hàng, có câu giải thích.
+- Không có quyền Kết ca: ẩn các nút của ca, hiện "Nhờ người có quyền Kết ca làm giúp."
+- Tìm hóa đơn: SĐT chưa đủ số thì báo ngay, không gửi.
+- Tổng quan: bấm được tên kênh Cửa hàng để mở danh sách đơn lọc sẵn.
 
 **Chạy thử trọn luồng trên trang thật:** mở ca → bán tiền mặt → bán chuyển khoản có mã giảm giá → trả một món → đổi một
 món → kết ca; đối tồn, tiền, báo cáo.

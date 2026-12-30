@@ -41,7 +41,7 @@ export function accountPerms(account: Account, owner: readonly string[]): string
 
 const mask = (phone: string) => `******${phone.replace(/\D/gu, "").slice(-4)}`;
 const PHONE_KEYS = new Set(["phone", "shipPhone", "customerPhone"]);
-const WITH_CUSTOMER = /^\/api\/v1\/(orders|returns|customers|deleted-orders)/u;
+const WITH_CUSTOMER = /^\/api\/v1\/(orders|returns|customers|deleted-orders|pos)/u;
 
 function masked(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(masked);

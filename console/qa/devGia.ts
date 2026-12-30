@@ -274,7 +274,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
       });
       return;
     }
-    // Bán tại quầy: lệnh bán và ca làm việc (API đề xuất, chưa có trong hợp đồng).
+    // Bán tại quầy: hóa đơn, phiếu trả, ca làm việc sống trong bộ nhớ.
     if (profile === "thuong" && pathname.startsWith("/api/v1/pos/")) {
       void readJSON(req).then((body) => {
         const idem = req.headers["idempotency-key"];

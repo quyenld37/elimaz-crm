@@ -22,19 +22,22 @@ import {
   parseMoney,
   vnToday,
 } from "../../shared/khung";
+import type { PosShift } from "../../api";
 import type { BillCustomer } from "./bills";
 import { FOCUS } from "./PosItems";
-import type { PosShift } from "./pendingApi";
 
 export type BottomTab = "khach" | "ca";
 /** Kết quả tìm khách theo SĐT. */
 export type Lookup = "idle" | "searching" | "found" | "new" | "failed";
 
-const GENDERS = [
+/** Người bán không có quyền ca (pos.shift): ca do người khác mở, kết. */
+export const TEXT_ASK_SHIFT = "Nhờ người có quyền Kết ca làm giúp.";
+
+export const GENDERS = [
   { id: "female", name: "Nữ" },
   { id: "male", name: "Nam" },
   { id: "other", name: "Khác" },
-];
+] as const;
 const TAB = "h-9 px-3 max-md:h-11";
 
 export interface ShiftView {
@@ -44,6 +47,8 @@ export interface ShiftView {
   shift: PosShift | null | undefined;
   /** Ca mở từ hôm trước chưa kết: phải kết ca cũ trước khi bán. */
   stale: boolean;
+  /** Được mở ca, chi phí, kết ca, xem lịch sử (pos.shift). */
+  canManage: boolean;
   onRetry: () => void;
   onOpen: () => void;
   onClose: () => void;
@@ -57,6 +62,7 @@ export function BottomTabs({
   customer,
   lookup,
   sources,
+  walkIn,
   busy,
   shift,
   onCustomer,
@@ -67,12 +73,18 @@ export function BottomTabs({
   customer: BillCustomer;
   lookup: Lookup;
   sources: readonly { id: string; name: string }[];
+  /** Không SĐT, không tên: hóa đơn ghi Khách lẻ. */
+  walkIn: boolean;
   busy: boolean;
   shift: ShiftView;
   onCustomer: (patch: Partial<BillCustomer>) => void;
   /** Rời ô SĐT hoặc bấm Enter: tìm khách cũ. */
   onLookup: () => void;
 }) {
+  // Giới tính, ngày sinh chỉ ghi lúc tạo khách mới.
+  const known = customer.id !== "";
+  const lost =
+    walkIn && [customer.gender, customer.birthday, customer.address, customer.note].some((x) => x.trim() !== "");
   return (
     <Tabs
       value={tab}
@@ -104,7 +116,11 @@ export function BottomTabs({
               disabled={busy}
               value={customer.phone}
               onChange={(e) => {
-                onCustomer({ phone: e.target.value, id: "", code: "" });
+                // Đổi số của khách cũ là sang khách khác: tên, ngày sinh lấy từ hồ sơ cũ không được đi theo.
+                onCustomer({
+                  phone: e.target.value,
+                  ...(known ? { id: "", code: "", name: "", gender: "", birthday: "" } : {}),
+                });
               }}
               onBlur={onLookup}
               onKeyDown={(e) => {
@@ -117,6 +133,7 @@ export function BottomTabs({
             id="quay-ten-khach"
             label="Tên"
             placeholder="Để trống là Khách lẻ"
+            maxLength={120}
             disabled={busy}
             value={customer.name}
             onChange={(e) => {
@@ -128,7 +145,7 @@ export function BottomTabs({
             empty="Chọn giới tính"
             value={customer.gender}
             options={GENDERS}
-            disabled={busy}
+            disabled={busy || known}
             onChange={(gender) => {
               onCustomer({ gender });
             }}
@@ -142,7 +159,7 @@ export function BottomTabs({
               value={customer.birthday}
               max={vnToday(new Date())}
               clearable
-              disabled={busy}
+              disabled={busy || known}
               onChange={(birthday) => {
                 onCustomer({ birthday });
               }}
@@ -166,6 +183,7 @@ export function BottomTabs({
               id="quay-dia-chi"
               label="Địa chỉ"
               placeholder="Số nhà, đường, phường xã, tỉnh"
+              maxLength={500}
               disabled={busy}
               value={customer.address}
               onChange={(e) => {
@@ -178,6 +196,7 @@ export function BottomTabs({
               id="quay-ghi-chu-khach"
               label="Ghi chú"
               placeholder="Ghi chú về khách"
+              maxLength={500}
               disabled={busy}
               value={customer.note}
               onChange={(e) => {
@@ -185,6 +204,11 @@ export function BottomTabs({
               }}
             />
           </div>
+          {lost && (
+            <p role="status" className="text-sm font-medium text-st-amber-fg @2xl:col-span-full">
+              Khách lẻ: giới tính, ngày sinh, địa chỉ, ghi chú khách không được lưu. Gõ SĐT hoặc tên khách để lưu.
+            </p>
+          )}
         </div>
       </TabsContent>
       <TabsContent value="ca" className="flex flex-col gap-3 p-4">
@@ -232,7 +256,9 @@ function ShiftBlock({ view, busy }: { view: ShiftView; busy: boolean }) {
   return (
     <>
       {shift === null ? (
-        <p className="text-sm text-foreground-mid">Chưa mở ca. Bấm Tiền vào ca, nhập tiền đầu ca để bắt đầu bán.</p>
+        <p className="text-sm text-foreground-mid">
+          Chưa mở ca. {view.canManage ? "Bấm Tiền vào ca, nhập tiền đầu ca để bắt đầu bán." : TEXT_ASK_SHIFT}
+        </p>
       ) : (
         <p className="text-sm tabular-nums">
           <span className="font-semibold">Ca đang mở</span> từ {formatDateTime(shift.openedAt)}
@@ -241,41 +267,44 @@ function ShiftBlock({ view, busy }: { view: ShiftView; busy: boolean }) {
       )}
       {view.stale && (
         <p role="alert" className="text-sm font-medium text-st-amber-fg">
-          Ca này mở từ hôm trước mà chưa kết. Bấm Kết ca, rồi Tiền vào ca để mở ca hôm nay.
+          Ca này mở từ hôm trước mà chưa kết.{" "}
+          {view.canManage ? "Bấm Kết ca, rồi Tiền vào ca để mở ca hôm nay." : TEXT_ASK_SHIFT}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          variant={shift === null ? "default" : "outline"}
-          size="sm"
-          className="max-md:h-11"
-          disabled={busy || shift !== null}
-          onClick={view.onOpen}
-        >
-          <Wallet /> Tiền vào ca
-        </Button>
-        <Button
-          variant={view.stale ? "default" : "outline"}
-          size="sm"
-          className="max-md:h-11"
-          disabled={busy || shift === null}
-          onClick={view.onClose}
-        >
-          <LockKeyhole /> Kết ca
-        </Button>
-        <Button variant="outline" size="sm" className="max-md:h-11" disabled={busy} onClick={view.onHistory}>
-          <History /> Lịch sử kết ca
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="max-md:h-11"
-          disabled={busy || shift === null}
-          onClick={view.onExpense}
-        >
-          <ReceiptText /> Thêm chi phí khác
-        </Button>
-      </div>
+      {view.canManage && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant={shift === null ? "default" : "outline"}
+            size="sm"
+            className="max-md:h-11"
+            disabled={busy || shift !== null}
+            onClick={view.onOpen}
+          >
+            <Wallet /> Tiền vào ca
+          </Button>
+          <Button
+            variant={view.stale ? "default" : "outline"}
+            size="sm"
+            className="max-md:h-11"
+            disabled={busy || shift === null}
+            onClick={view.onClose}
+          >
+            <LockKeyhole /> Kết ca
+          </Button>
+          <Button variant="outline" size="sm" className="max-md:h-11" disabled={busy} onClick={view.onHistory}>
+            <History /> Lịch sử kết ca
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="max-md:h-11"
+            disabled={busy || shift === null}
+            onClick={view.onExpense}
+          >
+            <ReceiptText /> Thêm chi phí khác
+          </Button>
+        </div>
+      )}
     </>
   );
 }
