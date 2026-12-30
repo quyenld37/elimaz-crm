@@ -38,8 +38,7 @@ func (e *orderAPIEnv) redeemCustomer(have int) string {
 // Tiêu điểm qua API (TD-5): xem trước, tạo, bốn mã từ chối kèm số, sửa, đọc lại; audit có số điểm.
 func TestOrderAPI_Points(t *testing.T) {
 	t.Parallel()
-	e := newOrderAPIEnv(t)
-	e.m2Prepare()
+	e := newOrderConfirmEnv(t)
 	cust, v := e.redeemCustomer(450), e.variant(e.shop.Seller, 250000, 10)
 	preview := func(goods, points int) map[string]any {
 		t.Helper()
@@ -89,7 +88,7 @@ func TestOrderAPI_Points(t *testing.T) {
 		t.Errorf("audit thiếu số điểm: %d", n)
 	}
 	path := fmt.Sprintf("/api/v1/orders/%v", o["id"])
-	edited := mustOK(t, "sửa", serveAs(e.srv, e.keys, http.MethodPatch, path, orderClerk, "sua-diem",
+	edited := mustOK(t, "sửa", serveAs(e.srv, e.keys, http.MethodPatch, path, confirmSale, "sua-diem",
 		fmt.Sprintf(`{"version":%v,"pointsRedeemed":0}`, o["version"])), http.StatusOK)
 	want("bỏ điểm", edited, 0, 0, 250000)
 	want("đọc lại", mustOK(t, "đọc", serveAs(e.srv, e.keys, http.MethodGet, path, orderViewer, "", ""), http.StatusOK), 0, 0, 250000)
