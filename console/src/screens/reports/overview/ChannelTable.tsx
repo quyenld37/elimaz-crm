@@ -246,9 +246,7 @@ function ShareBar({ line }: { line: Line }) {
       <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden>
         <div className="h-full rounded-full" style={{ width: `${String(line.share ?? 0)}%`, background: line.color }} />
       </div>
-      <span className="w-8 text-right text-xs font-semibold tabular-nums">
-        {shareText(line.share)}
-      </span>
+      <span className="w-8 text-right text-xs font-semibold tabular-nums">{shareText(line.share)}</span>
     </div>
   );
 }
