@@ -59,7 +59,7 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
 | | **Cả 12 module** | **81/90** | | **69/76** | | | |
 | 12 | Kênh bán: bán tại quầy | 8/8 | ✅ A1 đến A8 chốt 30/12 | 0/6 | ⬜ | ⬜ | Màn giả A3 đến A8; máy chủ A9. Sàn chờ shop có gian hàng |
-| 13 | Thanh toán trực tuyến | 0/6 | ⬜ | 0/9 | ⬜ | ⬜ | Plan module và plan kỹ thuật duyệt 30/12; đang dựng màn giả. TT-0 chờ tài khoản ngân hàng và OK tạo tài khoản SePay. Web làm ở phiên web |
+| 13 | Thanh toán trực tuyến | 6/6 | 🟡 chờ chốt | 0/9 | ⬜ | ⬜ | Plan module và plan kỹ thuật duyệt 30/12; màn giả dựng xong 30/12, chờ chủ shop chốt. TT-0 chờ tài khoản ngân hàng và OK tạo tài khoản SePay. Web làm ở phiên web |
 | | Live, Sổ kế toán, Tiền COD | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.

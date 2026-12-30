@@ -76,11 +76,12 @@ function Preview({ o, amount, stale }: { o: Order; amount: number; stale: boolea
         const left = stale ? undefined : stock[i]?.data?.find((v) => v.variantId === it.variantId)?.available;
         return (
           left !== undefined && (
-            <Line key={it.id} k={it.name}>
-              <span className={cn("shrink-0", left < it.qty && "font-semibold text-st-red-fg")}>
+            <div key={it.id} className="flex flex-wrap justify-between gap-x-3">
+              <dt className="min-w-0 text-muted-foreground">{it.name}</dt>
+              <dd className={cn("shrink-0 tabular-nums", left < it.qty && "font-semibold text-st-red-fg")}>
                 Còn {formatCount(left)}, đơn cần {formatCount(it.qty)}
-              </span>
-            </Line>
+              </dd>
+            </div>
           )
         );
       })}
