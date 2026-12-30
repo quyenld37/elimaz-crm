@@ -227,6 +227,9 @@ func viewReadExceptions() map[string][]string {
 		// nhập gói promotion, order (promotion, order đã nhập inventory: nhập ngược sẽ thành vòng).
 		// Tên xã của địa chỉ lấy hàng của kho (màn Cài đặt chung) mà không nhập gói customer.
 		"inventory": {"promotion.flash_sales_v", "promotion.flash_sale_items_v", "ord.order_items_v", "customer.admin_units_v"},
+		// promotion cộng, trừ điểm theo trạng thái và hàng trả của đơn (TD-4) mà không nhập gói order (order đã nhập
+		// promotion: nhập ngược sẽ thành vòng).
+		"promotion": {"ord.orders_v", "ord.order_items_v", "ord.returns_v", "ord.return_items_v"},
 		// affiliate chỉ nghe sự kiện order.*, đọc lại số của đơn, khách, COD qua view, không nhập gói nào (Task 282).
 		"affiliate": {
 			"ord.orders_v", "ord.order_items_v", "ord.order_status_history_v", "ord.returns_v", "ord.return_items_v",
@@ -440,7 +443,7 @@ func TestSQLUsageViewRules(t *testing.T) {
 		"queries/customer/m2_view_ok.sql":    0,
 		"queries/customer/m2_table.sql":      1, // ord.orders
 		"queries/customer/m2_other_view.sql": 1, // ord.traffic_sources_v không thuộc ngoại lệ
-		"queries/promotion/m2_view.sql":      1, // promotion không có ngoại lệ
+		"queries/promotion/m2_view.sql":      1, // ord.traffic_sources_v không thuộc ngoại lệ của promotion
 		// Kế hoạch M5 (Task 190): queries/webcatalog chỉ nhắc view _v đã công bố của năm schema.
 		"queries/webcatalog/ok.sql":  0,
 		"queries/webcatalog/bad.sql": 3, // catalog.variants, platform.file_variants_v, catalog.secret_v

@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/internal/testkit/reportseed"
 )
@@ -118,6 +119,23 @@ func TestAdjust_AuditNoPhone(t *testing.T) {
 	}
 	if strings.Contains(e.logs.String(), testkit.FakePhone) {
 		t.Error("log còn SĐT")
+	}
+}
+
+// Dòng trừ lại theo đơn mang nguyên nhân nằm trong enum của hợp đồng; dòng khác không có trường cause.
+func TestPointEntryOut_Cause(t *testing.T) {
+	t.Parallel()
+	for _, cause := range []string{
+		promotion.PointsCauseReturned, promotion.PointsCauseCarrierReturn, promotion.PointsCauseCancelled,
+		promotion.PointsCauseDeliveryReversed,
+	} {
+		out := pointEntryOut(promotion.PointEntry{Kind: promotion.PointsEarnReversal, Cause: cause}, nil, nil)
+		if err := out.Validate(); err != nil || string(out.Cause.Value) != cause || !out.Cause.Set {
+			t.Errorf("%s: %+v, %v", cause, out.Cause, err)
+		}
+	}
+	if out := pointEntryOut(promotion.PointEntry{Kind: promotion.PointsEarn}, nil, nil); out.Cause.Set {
+		t.Errorf("dòng cộng có cause: %+v", out.Cause)
 	}
 }
 

@@ -32,9 +32,10 @@ func (q *Queries) AddPoints(ctx context.Context, arg AddPointsParams) error {
 
 const insertPointEntry = `-- name: InsertPointEntry :exec
 INSERT INTO promotion.point_entries (tenant_id, customer_id, order_id, kind, points, shortfall, earn_unit, multiplier_pct,
-                                     reason, actor_id)
+                                     cause, reason, actor_id)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4,
-        $5, $6, $7, $8, $9)
+        $5, $6, $7, $8, $9,
+        $10)
 `
 
 type InsertPointEntryParams struct {
@@ -45,6 +46,7 @@ type InsertPointEntryParams struct {
 	Shortfall     int32
 	EarnUnit      pgtype.Int8
 	MultiplierPct pgtype.Int4
+	Cause         pgtype.Text
 	Reason        pgtype.Text
 	ActorID       *uuid.UUID
 }
@@ -58,6 +60,7 @@ func (q *Queries) InsertPointEntry(ctx context.Context, arg InsertPointEntryPara
 		arg.Shortfall,
 		arg.EarnUnit,
 		arg.MultiplierPct,
+		arg.Cause,
 		arg.Reason,
 		arg.ActorID,
 	)
@@ -65,10 +68,10 @@ func (q *Queries) InsertPointEntry(ctx context.Context, arg InsertPointEntryPara
 }
 
 const listPointEntries = `-- name: ListPointEntries :many
-SELECT e.id, e.created_at, e.kind, e.points, e.shortfall, e.balance, e.order_id, e.reason, e.actor_id,
+SELECT e.id, e.created_at, e.kind, e.points, e.shortfall, e.balance, e.order_id, e.cause, e.reason, e.actor_id,
        coalesce(ord.order_visible(e.order_id), false)::boolean AS order_seen
 FROM (
-    SELECT p.id, p.created_at, p.kind, p.points, p.shortfall, p.order_id, p.reason, p.actor_id,
+    SELECT p.id, p.created_at, p.kind, p.points, p.shortfall, p.order_id, p.cause, p.reason, p.actor_id,
            (sum(p.points::bigint + p.shortfall) OVER (ORDER BY p.id))::bigint AS balance
     FROM promotion.point_entries AS p
     WHERE p.customer_id = ANY($1::uuid[])
@@ -92,6 +95,7 @@ type ListPointEntriesRow struct {
 	Shortfall int32
 	Balance   int64
 	OrderID   *uuid.UUID
+	Cause     pgtype.Text
 	Reason    pgtype.Text
 	ActorID   *uuid.UUID
 	OrderSeen bool
@@ -117,6 +121,7 @@ func (q *Queries) ListPointEntries(ctx context.Context, arg ListPointEntriesPara
 			&i.Shortfall,
 			&i.Balance,
 			&i.OrderID,
+			&i.Cause,
 			&i.Reason,
 			&i.ActorID,
 			&i.OrderSeen,

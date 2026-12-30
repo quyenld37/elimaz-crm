@@ -91492,6 +91492,39 @@ func (s *OptPhoneInput) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PointEntryCause as json.
+func (o OptPointEntryCause) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes PointEntryCause from json.
+func (o *OptPointEntryCause) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPointEntryCause to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPointEntryCause) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPointEntryCause) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes Position as json.
 func (o OptPosition) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -108684,6 +108717,12 @@ func (s *PointEntry) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Cause.Set {
+			e.FieldStart("cause")
+			s.Cause.Encode(e)
+		}
+	}
+	{
 		if s.Reason.Set {
 			e.FieldStart("reason")
 			s.Reason.Encode(e)
@@ -108697,17 +108736,18 @@ func (s *PointEntry) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfPointEntry = [10]string{
-	0: "id",
-	1: "createdAt",
-	2: "kind",
-	3: "points",
-	4: "shortfall",
-	5: "balance",
-	6: "orderId",
-	7: "orderCode",
-	8: "reason",
-	9: "actorName",
+var jsonFieldsNameOfPointEntry = [11]string{
+	0:  "id",
+	1:  "createdAt",
+	2:  "kind",
+	3:  "points",
+	4:  "shortfall",
+	5:  "balance",
+	6:  "orderId",
+	7:  "orderCode",
+	8:  "cause",
+	9:  "reason",
+	10: "actorName",
 }
 
 // Decode decodes PointEntry from json.
@@ -108809,6 +108849,16 @@ func (s *PointEntry) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"orderCode\"")
 			}
+		case "cause":
+			if err := func() error {
+				s.Cause.Reset()
+				if err := s.Cause.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cause\"")
+			}
 		case "reason":
 			if err := func() error {
 				s.Reason.Reset()
@@ -108882,6 +108932,50 @@ func (s *PointEntry) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PointEntry) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PointEntryCause as json.
+func (s PointEntryCause) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PointEntryCause from json.
+func (s *PointEntryCause) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PointEntryCause to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PointEntryCause(v) {
+	case PointEntryCauseReturned:
+		*s = PointEntryCauseReturned
+	case PointEntryCauseCarrierReturn:
+		*s = PointEntryCauseCarrierReturn
+	case PointEntryCauseCancelled:
+		*s = PointEntryCauseCancelled
+	case PointEntryCauseDeliveryReversed:
+		*s = PointEntryCauseDeliveryReversed
+	default:
+		*s = PointEntryCause(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PointEntryCause) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PointEntryCause) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

@@ -245,6 +245,15 @@ type EarnSnapshot struct { EarnUnit int64; MultiplierPct int }
   nguyên, làm tròn xuống một lần ở cuối: `(tiền × hệ số) / (EarnUnit × 100)`.
 - **Chương trình tắt sau khi đơn đã được cộng:** vẫn trừ lại khi trả, hoàn (đã có `snap`). Tắt chỉ chặn cộng mới.
 - **Trả lại điểm đã tiêu khi hãng hoàn hàng** nằm ở TD-5, không ở đây.
+- **Làm khác đoạn trên (30/12):**
+  - Lần cộng đầu của đơn chỉ xảy ra khi xử lý `order.delivered`. Nếu không, đơn giao lúc chương trình tắt sẽ được cộng
+    bù ở lần trả hàng hay thu tiền sau khi bật lại.
+  - Khi cộng lại, `đã ghi` tính cả `shortfall`: khách đã tiêu điểm của đơn rồi đơn bị đảo và giao lại thì không được
+    cho thêm phần đã tiêu. Khi trừ vẫn không tính `shortfall`.
+  - Đơn đã cộng rồi thì không xét lại hai công tắc "không tích": bật công tắc sau đó không làm mất điểm của đơn cũ.
+  - Chiết khấu gồm cả giảm giá trên dòng (kể cả giảm của chiến dịch web).
+  - Sổ có thêm cột `cause` (migration 0888): `returned`, `carrier_return`, `cancelled`, `delivery_reversed`; API trả
+    trường tùy chọn `cause`.
 
 - [ ] **Bước 1: test thất bại.** `TestEarnTarget` (bảng ca: 450.000đ ×2 → 90; 9.999đ → 0; 450.000đ ×1,5 → 67; đơn hủy
   → 0; hai công tắc). `TestEarn_Delivered`. `TestEarn_Replay` (cùng sự kiện hai lần → một dòng). `TestEarn_Disabled`.
