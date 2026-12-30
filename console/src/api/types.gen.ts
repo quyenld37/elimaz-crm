@@ -1059,6 +1059,7 @@ export type Order = {
     discountTotal?: Money;
     prepaidTotal?: Money;
     prepaid?: OrderPrepaid;
+    paymentAttempt?: PaymentAttempt;
     couponCode?: string;
     currentShipmentId?: string;
     draftExpiresAt?: string;
@@ -1735,6 +1736,10 @@ export type WebOrderRequest = {
      * sync — khách đang trên trang; queued — hàng đợi cục bộ gửi lại sau khi CRM từng ngừng (QĐ15)
      */
     submittedVia: 'sync' | 'queued';
+    /**
+     * cod — trả khi nhận hàng; bank_qr — chuyển khoản theo mã QR trước khi shop gửi hàng (TT-4)
+     */
+    paymentMethod?: 'cod' | 'bank_qr';
     /**
      * Ghi chú của khách (thành ghi chú nội bộ của đơn)
      */
@@ -2823,6 +2828,59 @@ export type WebOrderView = {
      */
     cancellable: boolean;
     priceReview: boolean;
+    paymentStatus?: WebPaymentStatus;
+    prepaidTotal?: Money;
+};
+
+/**
+ * Tình trạng trả tiền của đơn; vắng khi đơn deleted
+ */
+export type WebPaymentStatus = 'unpaid' | 'partial' | 'paid' | 'refunded';
+
+/**
+ * Lượt chuyển khoản của đơn web cho khách (TT-4); website vẽ QR từ qrPayload, không tự dựng chuỗi
+ */
+export type WebOrderPayment = {
+    status: PaymentAttemptStatus;
+    amount: Money;
+    /**
+     * Nội dung chuyển khoản (ELZ + 8 ký tự)
+     */
+    transferCode: string;
+    /**
+     * Chuỗi VietQR
+     */
+    qrPayload: string;
+    bankBin: string;
+    bankName: string;
+    accountNumber: string;
+    accountName: string;
+    expiresAt: string;
+    paidAt?: string;
+};
+
+export type PaymentAttemptStatus = 'pending' | 'paid' | 'expired' | 'cancelled';
+
+/**
+ * Lượt thanh toán chuyển khoản mới nhất của đơn (TT-4)
+ */
+export type PaymentAttempt = {
+    id: string;
+    origin: 'web_checkout' | 'order_link';
+    amount: Money;
+    transferCode: string;
+    qrPayload: string;
+    bankName: string;
+    accountNumber: string;
+    accountName: string;
+    status: PaymentAttemptStatus;
+    expiresAt: string;
+    paidAt?: string;
+    /**
+     * Giờ máy chủ lúc trả lời, để màn đếm ngược không lệch theo đồng hồ máy khách
+     */
+    serverNow: string;
+    version: number;
 };
 
 export type WebOrderLine = {
@@ -2862,6 +2920,8 @@ export type WebOrderChange = {
     shipmentStatus?: string;
     deliveredAt?: string;
     changedAt: string;
+    paymentStatus?: WebPaymentStatus;
+    prepaidTotal?: Money;
 };
 
 /**
@@ -2898,6 +2958,7 @@ export type WebOrderCreated = {
      * Đơn cần nhân viên kiểm giá (gửi từ hàng đợi mà giá hay mã đã lệch)
      */
     priceReview: boolean;
+    payment?: WebOrderPayment;
 };
 
 export type WebQuotedLine = {
@@ -5072,6 +5133,10 @@ export type OrderListItem = {
      */
     carrierNote?: string;
     labelBefore?: OrderLabel;
+    /**
+     * Hạn chuyển khoản của đơn đang chờ khách chuyển khoản (TT-4); chỉ listOrders điền
+     */
+    paymentExpiresAt?: string;
 };
 
 /**
@@ -25372,6 +25437,36 @@ export type WebGetOrderResponses = {
 };
 
 export type WebGetOrderResponse = WebGetOrderResponses[keyof WebGetOrderResponses];
+
+export type GetWebOrderPaymentData = {
+    body?: never;
+    path: {
+        /**
+         * Mã đơn của website (externalRef lúc tạo đơn web)
+         */
+        externalRef: string;
+    };
+    query?: never;
+    url: '/api/v1/web/orders/{externalRef}/payment';
+};
+
+export type GetWebOrderPaymentErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebOrderPaymentError = GetWebOrderPaymentErrors[keyof GetWebOrderPaymentErrors];
+
+export type GetWebOrderPaymentResponses = {
+    /**
+     * getWebOrderPayment
+     */
+    200: WebOrderPayment;
+};
+
+export type GetWebOrderPaymentResponse = GetWebOrderPaymentResponses[keyof GetWebOrderPaymentResponses];
 
 export type WebCancelOrderData = {
     body?: WebCancelOrderBody;

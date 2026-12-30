@@ -9479,6 +9479,10 @@ paths:
         phường của quote phải trùng shipAddress; sync sai → 422 shipping_carrier_unavailable / shipping_fee_mismatch
         (lưu theo khóa), chưa kiểm được → 503 retry_later (không lưu); queued vẫn tạo, priceReview = true. Đơn đã có
         của cùng externalRef trả 201 trước mọi kiểm lựa chọn. Lựa chọn lưu trên đơn (Order.webShipping).
+        paymentMethod = bank_qr (TT-4): đơn giữ hàng, chờ khách chuyển khoản (chưa xác nhận, gửi hãng được), câu trả lời kèm
+        payment; số tiền là tổng CRM tính. Quá hạn mà chưa có tiền thì CRM tự hủy đơn. Shop đang tắt chuyển khoản →
+        409 payment_method_unavailable, không tạo đơn, không lưu (đổi sang cod rồi gửi lại cùng khóa được). Đơn đã có của
+        cùng externalRef trả lại lượt thanh toán mới nhất của đơn.
       x-auth: service_key
       x-permission: web.orders.create
       parameters:
@@ -9794,6 +9798,27 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebOrderView"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/orders/{externalRef}/payment:
+    get:
+      operationId: getWebOrderPayment
+      summary: Lượt chuyển khoản mới nhất của đơn web theo externalRef (TT-4); website hỏi lại khi màn mã QR đang mở
+      description: |
+        Chỉ số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa chỉ khách. Shop sửa đơn làm đổi số tiền thì
+        lượt mới có mã và số tiền khác, giữ hạn cũ: website vẽ lại QR theo câu trả lời này. Đơn không có lượt nào, đơn của
+        shop khác → 404 not_found. Đọc thẳng database, không bộ đệm.
+      x-auth: service_key
+      x-permission: web.orders.read
+      parameters:
+        - $ref: "#/components/parameters/ExternalRef"
+      responses:
+        "200":
+          description: getWebOrderPayment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebOrderPayment"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/web/orders/{externalRef}/cancel:
@@ -16167,8 +16192,9 @@ components:
         - invoice_provider_unknown
         - invoice_series_invalid
         - invoice_tax_code_invalid
-        # Thanh toán trực tuyến (TT-3)
+        # Thanh toán trực tuyến (TT-3, TT-4)
         - payment_account_not_ready
+        - payment_method_unavailable
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
         - document_not_editable
@@ -18059,6 +18085,9 @@ components:
         # Chỉ createOrder, updateOrder, getOrder trả
         prepaid:
           $ref: "#/components/schemas/OrderPrepaid"
+        # Chỉ createOrder, updateOrder, getOrder trả; vắng khi đơn chưa có lượt nào
+        paymentAttempt:
+          $ref: "#/components/schemas/PaymentAttempt"
         couponCode:
           type: string
         currentShipmentId:
@@ -19141,6 +19170,11 @@ components:
           type: string
           enum: [sync, queued]
           description: sync — khách đang trên trang; queued — hàng đợi cục bộ gửi lại sau khi CRM từng ngừng (QĐ15)
+        paymentMethod:
+          type: string
+          enum: [cod, bank_qr]
+          default: cod
+          description: cod — trả khi nhận hàng; bank_qr — chuyển khoản theo mã QR trước khi shop gửi hàng (TT-4)
         note:
           type: string
           maxLength: 2000
@@ -20889,6 +20923,85 @@ components:
           description: Đơn new, confirmed — nút hủy của khách
         priceReview:
           type: boolean
+        paymentStatus:
+          $ref: "#/components/schemas/WebPaymentStatus"
+        prepaidTotal:
+          $ref: "#/components/schemas/Money"
+          description: Tiền khách đã trả trước; vắng khi đơn deleted
+    WebPaymentStatus:
+      type: string
+      description: Tình trạng trả tiền của đơn; vắng khi đơn deleted
+      enum: [unpaid, partial, paid, refunded]
+    WebOrderPayment:
+      type: object
+      description: Lượt chuyển khoản của đơn web cho khách (TT-4); website vẽ QR từ qrPayload, không tự dựng chuỗi
+      required: [status, amount, transferCode, qrPayload, bankBin, bankName, accountNumber, accountName, expiresAt]
+      properties:
+        status:
+          $ref: "#/components/schemas/PaymentAttemptStatus"
+        amount:
+          $ref: "#/components/schemas/Money"
+        transferCode:
+          type: string
+          description: Nội dung chuyển khoản (ELZ + 8 ký tự)
+        qrPayload:
+          type: string
+          description: Chuỗi VietQR
+        bankBin:
+          type: string
+        bankName:
+          type: string
+        accountNumber:
+          type: string
+        accountName:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+    PaymentAttemptStatus:
+      type: string
+      enum: [pending, paid, expired, cancelled]
+    PaymentAttempt:
+      type: object
+      description: Lượt thanh toán chuyển khoản mới nhất của đơn (TT-4)
+      required: [id, origin, amount, transferCode, qrPayload, bankName, accountNumber, accountName, status, expiresAt, serverNow, version]
+      properties:
+        id:
+          type: string
+          format: uuid
+        origin:
+          type: string
+          enum: [web_checkout, order_link]
+        amount:
+          $ref: "#/components/schemas/Money"
+        transferCode:
+          type: string
+        qrPayload:
+          type: string
+        bankName:
+          type: string
+        accountNumber:
+          type: string
+        accountName:
+          type: string
+        status:
+          $ref: "#/components/schemas/PaymentAttemptStatus"
+        expiresAt:
+          type: string
+          format: date-time
+        paidAt:
+          type: string
+          format: date-time
+        serverNow:
+          type: string
+          format: date-time
+          description: Giờ máy chủ lúc trả lời, để màn đếm ngược không lệch theo đồng hồ máy khách
+        version:
+          type: integer
+          format: int64
     WebOrderLine:
       type: object
       required: [variantId, sku, name, qty, unitPrice, net, exchangeableQty]
@@ -20967,6 +21080,11 @@ components:
         changedAt:
           type: string
           format: date-time
+        paymentStatus:
+          $ref: "#/components/schemas/WebPaymentStatus"
+        prepaidTotal:
+          $ref: "#/components/schemas/Money"
+          description: Tiền khách đã trả trước; vắng khi đơn deleted
     WebOrderStatus:
       type: string
       description: Trạng thái đơn gửi website — OrderStatus cộng deleted (đơn đã bị shop xóa; khác cancelled). Đơn deleted chỉ còn mã đơn và trạng thái.
@@ -21029,6 +21147,8 @@ components:
         priceReview:
           type: boolean
           description: Đơn cần nhân viên kiểm giá (gửi từ hàng đợi mà giá hay mã đã lệch)
+        payment:
+          $ref: "#/components/schemas/WebOrderPayment"
     WebQuotedLine:
       type: object
       required: [variantId, qty, unitPrice, campaignDiscount, couponDiscount, net]
@@ -24343,6 +24463,10 @@ components:
           description: Ghi chú gửi hãng của đơn
         labelBefore:
           $ref: "#/components/schemas/OrderLabel"
+        paymentExpiresAt:
+          type: string
+          format: date-time
+          description: Hạn chuyển khoản của đơn đang chờ khách chuyển khoản (TT-4); chỉ listOrders điền
     OrderListLine:
       type: object
       required: [name, sku, qty, unitPrice]

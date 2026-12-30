@@ -25,6 +25,7 @@ import (
 // Đổi giảm tay (dòng, đơn) cần thêm order.discount, thiếu → 403 (EditInput.KeepDiscounts, PQ-1);
 // đổi giá bán cần thêm order.price (EditInput.KeepPrices). Không gửi shipAddress.phone là giữ số cũ (PQ-6).
 // Đổi tiền trả trước (prepaid) cần thêm cash.payments.record; chạy cùng transaction, sau khi đơn tính lại tổng.
+// Số còn phải thu đổi thì lượt thanh toán đang chờ được cấp lại hay hủy (syncAttempt, TT-4).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, params gen.UpdateOrderParams) (gen.UpdateOrderRes, error) {
@@ -64,6 +65,9 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 		}
 		// Sau khi đơn đã tính lại tổng: đơn sửa rẻ hơn tiền khách đã trả thì lùi cả lần sửa.
 		o, err := h.setOrderPrepaid(ctx, tx, u, res.Order, req.Prepaid, permPaymentRecord)
+		if err == nil {
+			o, err = h.syncAttempt(ctx, tx, u, o, res.RemainingBefore)
+		}
 		if err != nil {
 			return nil, err
 		}

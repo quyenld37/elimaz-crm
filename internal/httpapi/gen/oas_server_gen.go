@@ -1949,6 +1949,15 @@ type Handler interface {
 	//
 	// GET /api/v1/web-intake
 	GetWebIntake(ctx context.Context, params GetWebIntakeParams) (GetWebIntakeRes, error)
+	// GetWebOrderPayment implements getWebOrderPayment operation.
+	//
+	// Chỉ số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa
+	// chỉ khách. Shop sửa đơn làm đổi số tiền thì lượt mới có mã và số tiền
+	// khác, giữ hạn cũ: website vẽ lại QR theo câu trả lời này. Đơn không có lượt
+	// nào, đơn của shop khác → 404 not_found. Đọc thẳng database, không bộ đệm.
+	//
+	// GET /api/v1/web/orders/{externalRef}/payment
+	GetWebOrderPayment(ctx context.Context, params GetWebOrderPaymentParams) (GetWebOrderPaymentRes, error)
 	// GetWebsite implements getWebsite operation.
 	//
 	// Một website của shop (quyền như listWebsites; website của shop khác → 404).
@@ -4422,7 +4431,12 @@ type Handler interface {
 	// shipping_carrier_unavailable / shipping_fee_mismatch (lưu theo khóa), chưa kiểm được →
 	// 503 retry_later (không lưu); queued vẫn tạo, priceReview = true. Đơn đã có của cùng
 	// externalRef trả 201 trước mọi kiểm lựa chọn. Lựa chọn lưu trên đơn
-	// (Order.webShipping).
+	// (Order.webShipping). paymentMethod = bank_qr (TT-4): đơn giữ hàng, chờ khách chuyển
+	// khoản (chưa xác nhận, gửi hãng được), câu trả lời kèm payment; số tiền là
+	// tổng CRM tính. Quá hạn mà chưa có tiền thì CRM tự hủy đơn. Shop đang tắt
+	// chuyển khoản → 409 payment_method_unavailable, không tạo đơn, không lưu (đổi sang
+	// cod rồi gửi lại cùng khóa được). Đơn đã có của cùng externalRef trả lại
+	// lượt thanh toán mới nhất của đơn.
 	//
 	// POST /api/v1/web/orders
 	WebCreateOrder(ctx context.Context, req *WebOrderRequest, params WebCreateOrderParams) (WebCreateOrderRes, error)

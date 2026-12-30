@@ -1,7 +1,10 @@
 package cash
 
 import (
+	"context"
 	"time"
+
+	"github.com/google/uuid"
 
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/platform/db"
@@ -32,6 +35,9 @@ type Deps struct {
 	Metrics *metrics.Registry
 	// Keys niêm, mở khóa API và khóa webhook của tài khoản nhà cung cấp (nil: ErrKeysMissing khi cần).
 	Keys *fieldcrypt.Keyring
+	// BeforeExpire hỏi nhà cung cấp trước khi đóng lượt thanh toán d quá hạn, ngoài mọi transaction: false là chưa đóng, để
+	// kỳ sau (tiền vừa về, hay hỏi lỗi). nil: đóng luôn. TT-6 nối.
+	BeforeExpire func(ctx context.Context, tenantID uuid.UUID, d DueAttempt) bool
 	// Now là đồng hồ (nil: time.Now).
 	Now func() time.Time
 }

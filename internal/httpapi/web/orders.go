@@ -39,6 +39,7 @@ func OrderInput(req *gen.WebOrderRequest) (order.WebOrderInput, error) {
 		Quoted:       order.WebQuoted{Fingerprint: req.Quoted.Fingerprint, GrandTotal: req.Quoted.GrandTotal},
 		SubmittedVia: string(req.SubmittedVia),
 		Note:         req.Note.Or(""),
+		AwaitPayment: req.PaymentMethod.Or(gen.WebOrderRequestPaymentMethodCod) == gen.WebOrderRequestPaymentMethodBankQr,
 	}
 	for i, l := range req.Lines {
 		in.Lines[i] = order.WebLine{VariantID: l.VariantId, Qty: int(l.Qty), QuotedUnitPrice: l.QuotedUnitPrice}
@@ -105,6 +106,9 @@ func OrderViewOut(v order.WebOrderView, sh *weborders.Shipment) *gen.WebOrderVie
 	out.DisplayStatus = gen.WebOrderLabel(orderview.CustomerLabel(axes))
 	if v.Deleted { // đơn đã bị shop xóa: chỉ mã và trạng thái deleted (order.GetWebOrder không trả dòng, tiền)
 		out.DisplayStatus = gen.WebOrderLabelDeleted
+	} else {
+		out.PaymentStatus = gen.NewOptWebPaymentStatus(gen.WebPaymentStatus(v.PaymentStatus))
+		out.PrepaidTotal = gen.NewOptMoney(gen.Money(v.PrepaidTotal))
 	}
 	for _, l := range v.Lines {
 		out.Lines = append(out.Lines, gen.WebOrderLine{
@@ -131,6 +135,10 @@ func ChangesOut(p weborders.Page) *gen.WebOrderChanges {
 		}
 		if c.ShipmentStatus != "" {
 			it.ShipmentStatus = gen.NewOptString(c.ShipmentStatus)
+		}
+		if c.PaymentStatus != "" {
+			it.PaymentStatus = gen.NewOptWebPaymentStatus(gen.WebPaymentStatus(c.PaymentStatus))
+			it.PrepaidTotal = gen.NewOptMoney(gen.Money(c.PrepaidTotal))
 		}
 		out.Items = append(out.Items, it)
 	}

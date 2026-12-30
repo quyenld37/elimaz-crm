@@ -46,12 +46,24 @@ func (h *handler) setOrderPrepaid(ctx context.Context, tx pgx.Tx, u identity.Aut
 	return order.Get(ctx, tx, o.SellerID, o.ID) //nolint:wrapcheck // sentinel của order
 }
 
+// syncAttempt khớp lượt thanh toán đang chờ với số còn phải thu của đơn o vừa sửa (before: số trước lần sửa), trả đơn đọc lại
+// khi số đó đổi. Gọi một lần, sau khi đã đặt cả hàng lẫn tiền trả trước, để một lần lưu chỉ cấp một mã mới.
+func (h *handler) syncAttempt(ctx context.Context, tx pgx.Tx, u identity.AuthUser, o order.Order, before int64) (order.Order, error) {
+	if h.d.Cash == nil || o.CODAmount == before {
+		return o, nil
+	}
+	if err := h.d.Cash.SyncAttempt(ctx, tx, u.TenantID, o.ID, before, cashActor(u)); err != nil {
+		return order.Order{}, err //nolint:wrapcheck // cash đã bọc
+	}
+	return order.Get(ctx, tx, o.SellerID, o.ID) //nolint:wrapcheck // sentinel của order
+}
+
 func prepaidAudit(p cash.Prepaid) map[string]any {
 	return map[string]any{"deposit": p.Deposit, "bankTransfer": p.BankTransfer}
 }
 
-// fillPaidAndPoints điền điểm được cộng, tiền đặt cọc, chuyển khoản đang có của đơn vào thân out; chưa nối module tiền thì để
-// trống phần tiền.
+// fillPaidAndPoints điền điểm được cộng, tiền đặt cọc, chuyển khoản đang có, lượt thanh toán mới nhất của đơn vào thân out;
+// chưa nối module tiền thì để trống phần tiền.
 func (h *handler) fillPaidAndPoints(ctx context.Context, tx pgx.Tx, out *gen.Order) error {
 	earned, err := promotion.OrderEarned(ctx, tx, out.ID)
 	if err != nil {
@@ -66,7 +78,11 @@ func (h *handler) fillPaidAndPoints(ctx context.Context, tx pgx.Tx, out *gen.Ord
 		return err //nolint:wrapcheck // cash đã bọc
 	}
 	out.Prepaid = gen.NewOptOrderPrepaid(gen.OrderPrepaid{Deposit: gen.Money(p.Deposit), BankTransfer: gen.Money(p.BankTransfer)})
-	return nil
+	v, err := h.d.Cash.LatestAttempt(ctx, tx, out.ID)
+	if err == nil && v != nil {
+		out.PaymentAttempt = gen.NewOptPaymentAttempt(paymentAttemptOut(*v, h.now()))
+	}
+	return err //nolint:wrapcheck // cash đã bọc
 }
 
 // prepaidRefusals là lỗi nghiệp vụ của setOrderPrepaid (trả cho client, không lưu theo khóa chống trùng).

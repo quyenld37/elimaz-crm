@@ -303,9 +303,9 @@ Plan: `../thanh-toan-truc-tuyen.md` (chủ shop duyệt 30/12), `thanh-toan-truc
 | Màn 5 | Tab Cần xử lý: tiền về lệch | Opus | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | 789ef104c |  |
 | Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | 762 test pass; xem 1512 và 375 |  |
 | TT-0 | Gọi SePay thật một lần | Opus | ⛔ Dừng |  | Chờ chủ shop: tài khoản ngân hàng, OK tạo tài khoản SePay |
-| TT-1 | Người ghi tiền là "Hệ thống" | Opus | ⬜ Chưa |  |  |
-| TT-2 | Đơn chờ thanh toán, lý do hủy quá hạn | Opus | ⬜ Chưa |  |  |
-| TT-3 | Cài đặt và tài khoản nhà cung cấp | Opus | ⬜ Chưa |  |  |
+| TT-1 | Người ghi tiền là "Hệ thống" | Opus | ✅ Đã pass | 30/12 | Pull request 396: reviewer ĐẠT, CI xanh; đã gộp `a6b8ed564` |
+| TT-2 | Đơn chờ thanh toán, lý do hủy quá hạn | Opus | ✅ Đã pass | 30/12 | Pull request 398: reviewer ĐẠT, CI xanh; đã gộp `d2b819d80` |
+| TT-3 | Cài đặt và tài khoản nhà cung cấp | Opus | ✅ Đã pass | 30/12 | Pull request 399: reviewer ĐẠT, CI xanh; đã gộp `8ad6093a2` |
 | TT-4 | Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn | Opus | ⬜ Chưa |  |  |
 | TT-5 | Giao dịch ngân hàng, webhook SePay | Opus | ⬜ Chưa |  | Chờ TT-0 |
 | TT-6 | Gọi SePay: tra giao dịch, tự hỏi lại, kiểm tra kết nối | Opus | ⬜ Chưa |  | Chờ TT-0 |

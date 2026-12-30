@@ -178,8 +178,18 @@ func (s *Service) OpenAttempt(ctx, tx, tenantID uuid.UUID, in OpenAttemptInput, 
   - TT-6 chèn bước hỏi nhà cung cấp trước khi hủy; ở PR này để một điểm gọi `beforeExpire` trả "chưa có tiền".
 - Realtime: mọi thay đổi lượt phát `order.changed` của đơn đó.
 
-- [ ] **Bước 1: test thất bại.** `TestVietQR_KnownSamples` (3 chuỗi mẫu từ TT-0, đúng CRC), `TestVietQR_RejectsBadInput`, `TestTransferCode_Alphabet`, `TestExtractTransferCode` (bảng ca: thêm chữ trước sau, mất dấu cách, viết thường, hai mã → lấy mã đầu, không có mã), `TestOpenAttempt_AmountFromOrder`, `TestOpenAttempt_ReusesPending`, `TestWebOrder_BankQR_HoldsOrder`, `TestWebOrder_BankQR_Disabled`, `TestWebOrder_QRUsesServerTotal`, `TestWebOrder_Idempotent_SameAttempt`, `TestGetWebOrderPayment_OtherKey`, `TestExpire_WebOrderCancelled_StockReleased`, `TestExpire_OrderLinkKeepsOrder`, `TestExpire_Rerun`, `TestAttempts_OtherTenant`.
-- [ ] **Bước 2:** như TT-1.
+- [x] **Bước 1: test thất bại.** `TestVietQR_KnownSamples` (3 chuỗi mẫu từ TT-0, đúng CRC), `TestVietQR_RejectsBadInput`, `TestTransferCode_Alphabet`, `TestExtractTransferCode` (bảng ca: thêm chữ trước sau, mất dấu cách, viết thường, hai mã → lấy mã đầu, không có mã), `TestOpenAttempt_AmountFromOrder`, `TestOpenAttempt_ReusesPending`, `TestWebOrder_BankQR_HoldsOrder`, `TestWebOrder_BankQR_Disabled`, `TestWebOrder_QRUsesServerTotal`, `TestWebOrder_Idempotent_SameAttempt`, `TestGetWebOrderPayment_OtherKey`, `TestExpire_WebOrderCancelled_StockReleased`, `TestExpire_OrderLinkKeepsOrder`, `TestExpire_Rerun`, `TestAttempts_OtherTenant`.
+- [x] **Bước 2:** như TT-1.
+
+Khác plan, theo mã (migration 0903):
+
+- `NewTransferCode` trả thêm `error` khi nguồn ngẫu nhiên hỏng. Mẫu của `TestVietQR_KnownSamples` lấy từ đặc tả NAPAS và thư viện công khai (nguồn ghi trong test), chưa đối chiếu với chuỗi quét thật của SePay (chờ TT-0).
+- Lịch `cash.expire_attempts` là lệnh (`commands.Handler`), không phải việc trong một transaction như `order/drafts.go`: TT-6 gọi nhà cung cấp ở `Deps.BeforeExpire`, ngoài transaction, trước khi hủy. `nil` là đóng luôn.
+- Số còn phải thu đổi vì sửa đơn (`updateOrder`) hay ghi phiếu thu (`RecordPayment`): `SyncAttempt` cấp lại lượt web. Lượt `order_link` thì chỉ hủy, nhân viên tạo lại (TT-8). Một lần lưu đổi cả hàng lẫn tiền chỉ cấp một mã mới.
+- Thêm: đơn bị hủy trước hạn (khách, nhân viên, xóa) thì lượt đang chờ thành `cancelled` (consumer `cash_refunds`).
+- Đơn không hủy được vì lỗi nghiệp vụ thì lượt giữ `pending`, kỳ sau thử lại.
+- `getOrder.paymentAttempt` có thêm `serverNow`, để màn đếm ngược theo giờ máy chủ.
+- Đơn web 0đ chọn `bank_qr`: không giữ chờ, không có lượt. Đơn flash sale chưa có `paymentMethod`, vẫn COD.
 
 ## PR TT-5. Giao dịch ngân hàng, webhook SePay
 

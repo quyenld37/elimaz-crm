@@ -1089,6 +1089,10 @@ type GetWebIntakeRes interface {
 	getWebIntakeRes()
 }
 
+type GetWebOrderPaymentRes interface {
+	getWebOrderPaymentRes()
+}
+
 type GetWebsiteRes interface {
 	getWebsiteRes()
 }
