@@ -4,10 +4,10 @@ Lập 24/12/2026, đi cùng `phan-quyen.md` (việc 3, 7). Dòng lấy từ `doc
 
 | Loại | Nghĩa là | Ô trên màn | Số dòng |
 |---|---|---|---|
-| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 16 |
+| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 17 |
 | Tách quyền | CRM làm được việc này nhưng quyền đang gộp với việc khác; thêm quyền mới, quyền cũ giữ tên | Tích được khi tách xong | 40 |
 | Chờ máy chủ | Plan đã chốt làm, máy chủ chưa có | Tích được khi máy chủ xong | 15 |
-| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 367 |
+| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 366 |
 | **Tổng** | | | **438** |
 
 Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng kia, nên dòng "Tách quyền" không được cho tích trước khi tách.
@@ -602,7 +602,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Chức năng | Loại | Quyền CRM đang có | Ghi chú |
 |---|---|---|---|
 | **Cài đặt hóa đơn điện tử** | | | |
-| Cài đặt hóa đơn điện tử | Khóa |  | CRM chưa có |
+| Cài đặt hóa đơn điện tử | Có sẵn quyền | `invoice.settings.manage` | Module Hóa đơn điện tử (`hoa-don-dien-tu.md`, việc 11) |
 | **Sản phẩm xuất hóa đơn điện tử** | | | |
 | Danh sách sản phẩm xuất hóa đơn điện tử | Khóa |  | CRM chưa có |
 | **Hóa đơn điện tử** | | | |

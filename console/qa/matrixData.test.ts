@@ -22,7 +22,7 @@ describe("dữ liệu bảng quyền giả", () => {
     expect(new Set(keys).size).toBe(keys.length);
     for (const { key } of ROW_KEYS) expect(keys.filter((x) => x === key)).toHaveLength(1);
     expect(functions.filter((r) => r.needsKey === true && r.key === undefined)).toEqual([]);
-    expect(functions.filter((r) => r.needsKey === true)).toHaveLength(54);
+    expect(functions.filter((r) => r.needsKey === true)).toHaveLength(55);
   });
   it("trạng thái: có khóa thì tích được; thiếu khóa mà tích được chỉ là 7 dòng phiếu của Kho", () => {
     expect(functions.filter((r) => r.key !== undefined && r.state !== "ready")).toEqual([]);

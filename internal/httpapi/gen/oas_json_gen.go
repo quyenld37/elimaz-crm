@@ -74445,6 +74445,677 @@ func (s *InventoryStockTotals) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *InvoiceBlockRules) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *InvoiceBlockRules) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("noName")
+		e.Bool(s.NoName)
+	}
+	{
+		e.FieldStart("noUnit")
+		e.Bool(s.NoUnit)
+	}
+	{
+		e.FieldStart("belowCost")
+		e.Bool(s.BelowCost)
+	}
+	{
+		e.FieldStart("negativeStock")
+		e.Bool(s.NegativeStock)
+	}
+	{
+		e.FieldStart("zeroTotal")
+		e.Bool(s.ZeroTotal)
+	}
+}
+
+var jsonFieldsNameOfInvoiceBlockRules = [5]string{
+	0: "noName",
+	1: "noUnit",
+	2: "belowCost",
+	3: "negativeStock",
+	4: "zeroTotal",
+}
+
+// Decode decodes InvoiceBlockRules from json.
+func (s *InvoiceBlockRules) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvoiceBlockRules to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "noName":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.NoName = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"noName\"")
+			}
+		case "noUnit":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Bool()
+				s.NoUnit = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"noUnit\"")
+			}
+		case "belowCost":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Bool()
+				s.BelowCost = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"belowCost\"")
+			}
+		case "negativeStock":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Bool()
+				s.NegativeStock = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"negativeStock\"")
+			}
+		case "zeroTotal":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.ZeroTotal = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zeroTotal\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InvoiceBlockRules")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00011111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfInvoiceBlockRules) {
+					name = jsonFieldsNameOfInvoiceBlockRules[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *InvoiceBlockRules) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvoiceBlockRules) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *InvoiceSettings) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *InvoiceSettings) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("orders")
+		e.Bool(s.Orders)
+	}
+	{
+		e.FieldStart("startDay")
+		e.Str(s.StartDay)
+	}
+	{
+		e.FieldStart("apply")
+		s.Apply.Encode(e)
+	}
+	{
+		e.FieldStart("block")
+		s.Block.Encode(e)
+	}
+	{
+		e.FieldStart("parentName")
+		e.Bool(s.ParentName)
+	}
+	{
+		e.FieldStart("parentCode")
+		e.Bool(s.ParentCode)
+	}
+	{
+		e.FieldStart("skipVariantIds")
+		e.ArrStart()
+		for _, elem := range s.SkipVariantIds {
+			json.EncodeUUID(e, elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("zero")
+		s.Zero.Encode(e)
+	}
+	{
+		e.FieldStart("zeroSuffix")
+		e.Str(s.ZeroSuffix)
+	}
+	{
+		e.FieldStart("ship")
+		s.Ship.Encode(e)
+	}
+	{
+		e.FieldStart("pay")
+		s.Pay.Encode(e)
+	}
+	{
+		e.FieldStart("buyerName")
+		e.Str(s.BuyerName)
+	}
+	{
+		e.FieldStart("buyerPhone")
+		e.Str(s.BuyerPhone)
+	}
+	{
+		e.FieldStart("buyerAddress")
+		e.Str(s.BuyerAddress)
+	}
+	{
+		e.FieldStart("version")
+		e.Int64(s.Version)
+	}
+}
+
+var jsonFieldsNameOfInvoiceSettings = [15]string{
+	0:  "orders",
+	1:  "startDay",
+	2:  "apply",
+	3:  "block",
+	4:  "parentName",
+	5:  "parentCode",
+	6:  "skipVariantIds",
+	7:  "zero",
+	8:  "zeroSuffix",
+	9:  "ship",
+	10: "pay",
+	11: "buyerName",
+	12: "buyerPhone",
+	13: "buyerAddress",
+	14: "version",
+}
+
+// Decode decodes InvoiceSettings from json.
+func (s *InvoiceSettings) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvoiceSettings to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "orders":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Orders = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orders\"")
+			}
+		case "startDay":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.StartDay = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"startDay\"")
+			}
+		case "apply":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Apply.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"apply\"")
+			}
+		case "block":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Block.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"block\"")
+			}
+		case "parentName":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.ParentName = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"parentName\"")
+			}
+		case "parentCode":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.ParentCode = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"parentCode\"")
+			}
+		case "skipVariantIds":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				s.SkipVariantIds = make([]uuid.UUID, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem uuid.UUID
+					v, err := json.DecodeUUID(d)
+					elem = v
+					if err != nil {
+						return err
+					}
+					s.SkipVariantIds = append(s.SkipVariantIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"skipVariantIds\"")
+			}
+		case "zero":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Zero.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zero\"")
+			}
+		case "zeroSuffix":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ZeroSuffix = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zeroSuffix\"")
+			}
+		case "ship":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.Ship.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ship\"")
+			}
+		case "pay":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Pay.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pay\"")
+			}
+		case "buyerName":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.BuyerName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerName\"")
+			}
+		case "buyerPhone":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.BuyerPhone = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerPhone\"")
+			}
+		case "buyerAddress":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.BuyerAddress = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerAddress\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int64()
+				s.Version = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode InvoiceSettings")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfInvoiceSettings) {
+					name = jsonFieldsNameOfInvoiceSettings[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *InvoiceSettings) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvoiceSettings) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InvoiceSettingsApply as json.
+func (s InvoiceSettingsApply) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InvoiceSettingsApply from json.
+func (s *InvoiceSettingsApply) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvoiceSettingsApply to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InvoiceSettingsApply(v) {
+	case InvoiceSettingsApplyDraft:
+		*s = InvoiceSettingsApplyDraft
+	case InvoiceSettingsApplyIssue:
+		*s = InvoiceSettingsApplyIssue
+	case InvoiceSettingsApplyManual:
+		*s = InvoiceSettingsApplyManual
+	default:
+		*s = InvoiceSettingsApply(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InvoiceSettingsApply) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvoiceSettingsApply) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InvoiceSettingsPay as json.
+func (s InvoiceSettingsPay) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InvoiceSettingsPay from json.
+func (s *InvoiceSettingsPay) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvoiceSettingsPay to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InvoiceSettingsPay(v) {
+	case InvoiceSettingsPayAuto:
+		*s = InvoiceSettingsPayAuto
+	case InvoiceSettingsPayTm:
+		*s = InvoiceSettingsPayTm
+	case InvoiceSettingsPayCk:
+		*s = InvoiceSettingsPayCk
+	case InvoiceSettingsPayTmck:
+		*s = InvoiceSettingsPayTmck
+	default:
+		*s = InvoiceSettingsPay(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InvoiceSettingsPay) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvoiceSettingsPay) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InvoiceSettingsShip as json.
+func (s InvoiceSettingsShip) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InvoiceSettingsShip from json.
+func (s *InvoiceSettingsShip) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvoiceSettingsShip to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InvoiceSettingsShip(v) {
+	case InvoiceSettingsShipNone:
+		*s = InvoiceSettingsShipNone
+	case InvoiceSettingsShipSpread:
+		*s = InvoiceSettingsShipSpread
+	case InvoiceSettingsShipLine:
+		*s = InvoiceSettingsShipLine
+	default:
+		*s = InvoiceSettingsShip(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InvoiceSettingsShip) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvoiceSettingsShip) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes InvoiceSettingsZero as json.
+func (s InvoiceSettingsZero) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes InvoiceSettingsZero from json.
+func (s *InvoiceSettingsZero) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode InvoiceSettingsZero to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch InvoiceSettingsZero(v) {
+	case InvoiceSettingsZeroShow:
+		*s = InvoiceSettingsZeroShow
+	case InvoiceSettingsZeroHide:
+		*s = InvoiceSettingsZeroHide
+	case InvoiceSettingsZeroFull:
+		*s = InvoiceSettingsZeroFull
+	default:
+		*s = InvoiceSettingsZero(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s InvoiceSettingsZero) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *InvoiceSettingsZero) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *Job) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -116091,6 +116762,513 @@ func (s *PutCustomerTagRuleRequest) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PutCustomerTagRuleRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PutInvoiceSettingsRequest) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PutInvoiceSettingsRequest) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("orders")
+		e.Bool(s.Orders)
+	}
+	{
+		e.FieldStart("startDay")
+		e.Str(s.StartDay)
+	}
+	{
+		e.FieldStart("apply")
+		s.Apply.Encode(e)
+	}
+	{
+		e.FieldStart("block")
+		s.Block.Encode(e)
+	}
+	{
+		e.FieldStart("parentName")
+		e.Bool(s.ParentName)
+	}
+	{
+		e.FieldStart("parentCode")
+		e.Bool(s.ParentCode)
+	}
+	{
+		e.FieldStart("skipVariantIds")
+		e.ArrStart()
+		for _, elem := range s.SkipVariantIds {
+			json.EncodeUUID(e, elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("zero")
+		s.Zero.Encode(e)
+	}
+	{
+		e.FieldStart("zeroSuffix")
+		e.Str(s.ZeroSuffix)
+	}
+	{
+		e.FieldStart("ship")
+		s.Ship.Encode(e)
+	}
+	{
+		e.FieldStart("pay")
+		s.Pay.Encode(e)
+	}
+	{
+		e.FieldStart("buyerName")
+		e.Str(s.BuyerName)
+	}
+	{
+		e.FieldStart("buyerPhone")
+		e.Str(s.BuyerPhone)
+	}
+	{
+		e.FieldStart("buyerAddress")
+		e.Str(s.BuyerAddress)
+	}
+	{
+		e.FieldStart("version")
+		e.Int64(s.Version)
+	}
+}
+
+var jsonFieldsNameOfPutInvoiceSettingsRequest = [15]string{
+	0:  "orders",
+	1:  "startDay",
+	2:  "apply",
+	3:  "block",
+	4:  "parentName",
+	5:  "parentCode",
+	6:  "skipVariantIds",
+	7:  "zero",
+	8:  "zeroSuffix",
+	9:  "ship",
+	10: "pay",
+	11: "buyerName",
+	12: "buyerPhone",
+	13: "buyerAddress",
+	14: "version",
+}
+
+// Decode decodes PutInvoiceSettingsRequest from json.
+func (s *PutInvoiceSettingsRequest) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PutInvoiceSettingsRequest to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "orders":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Bool()
+				s.Orders = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"orders\"")
+			}
+		case "startDay":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.StartDay = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"startDay\"")
+			}
+		case "apply":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Apply.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"apply\"")
+			}
+		case "block":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.Block.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"block\"")
+			}
+		case "parentName":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Bool()
+				s.ParentName = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"parentName\"")
+			}
+		case "parentCode":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Bool()
+				s.ParentCode = bool(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"parentCode\"")
+			}
+		case "skipVariantIds":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				s.SkipVariantIds = make([]uuid.UUID, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem uuid.UUID
+					v, err := json.DecodeUUID(d)
+					elem = v
+					if err != nil {
+						return err
+					}
+					s.SkipVariantIds = append(s.SkipVariantIds, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"skipVariantIds\"")
+			}
+		case "zero":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				if err := s.Zero.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zero\"")
+			}
+		case "zeroSuffix":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.ZeroSuffix = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"zeroSuffix\"")
+			}
+		case "ship":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				if err := s.Ship.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ship\"")
+			}
+		case "pay":
+			requiredBitSet[1] |= 1 << 2
+			if err := func() error {
+				if err := s.Pay.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"pay\"")
+			}
+		case "buyerName":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.BuyerName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerName\"")
+			}
+		case "buyerPhone":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.BuyerPhone = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerPhone\"")
+			}
+		case "buyerAddress":
+			requiredBitSet[1] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.BuyerAddress = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"buyerAddress\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 6
+			if err := func() error {
+				v, err := d.Int64()
+				s.Version = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PutInvoiceSettingsRequest")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b01111111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPutInvoiceSettingsRequest) {
+					name = jsonFieldsNameOfPutInvoiceSettingsRequest[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PutInvoiceSettingsRequest) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PutInvoiceSettingsRequest) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PutInvoiceSettingsRequestApply as json.
+func (s PutInvoiceSettingsRequestApply) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PutInvoiceSettingsRequestApply from json.
+func (s *PutInvoiceSettingsRequestApply) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PutInvoiceSettingsRequestApply to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PutInvoiceSettingsRequestApply(v) {
+	case PutInvoiceSettingsRequestApplyDraft:
+		*s = PutInvoiceSettingsRequestApplyDraft
+	case PutInvoiceSettingsRequestApplyIssue:
+		*s = PutInvoiceSettingsRequestApplyIssue
+	case PutInvoiceSettingsRequestApplyManual:
+		*s = PutInvoiceSettingsRequestApplyManual
+	default:
+		*s = PutInvoiceSettingsRequestApply(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PutInvoiceSettingsRequestApply) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PutInvoiceSettingsRequestApply) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PutInvoiceSettingsRequestPay as json.
+func (s PutInvoiceSettingsRequestPay) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PutInvoiceSettingsRequestPay from json.
+func (s *PutInvoiceSettingsRequestPay) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PutInvoiceSettingsRequestPay to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PutInvoiceSettingsRequestPay(v) {
+	case PutInvoiceSettingsRequestPayAuto:
+		*s = PutInvoiceSettingsRequestPayAuto
+	case PutInvoiceSettingsRequestPayTm:
+		*s = PutInvoiceSettingsRequestPayTm
+	case PutInvoiceSettingsRequestPayCk:
+		*s = PutInvoiceSettingsRequestPayCk
+	case PutInvoiceSettingsRequestPayTmck:
+		*s = PutInvoiceSettingsRequestPayTmck
+	default:
+		*s = PutInvoiceSettingsRequestPay(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PutInvoiceSettingsRequestPay) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PutInvoiceSettingsRequestPay) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PutInvoiceSettingsRequestShip as json.
+func (s PutInvoiceSettingsRequestShip) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PutInvoiceSettingsRequestShip from json.
+func (s *PutInvoiceSettingsRequestShip) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PutInvoiceSettingsRequestShip to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PutInvoiceSettingsRequestShip(v) {
+	case PutInvoiceSettingsRequestShipNone:
+		*s = PutInvoiceSettingsRequestShipNone
+	case PutInvoiceSettingsRequestShipSpread:
+		*s = PutInvoiceSettingsRequestShipSpread
+	case PutInvoiceSettingsRequestShipLine:
+		*s = PutInvoiceSettingsRequestShipLine
+	default:
+		*s = PutInvoiceSettingsRequestShip(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PutInvoiceSettingsRequestShip) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PutInvoiceSettingsRequestShip) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PutInvoiceSettingsRequestZero as json.
+func (s PutInvoiceSettingsRequestZero) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PutInvoiceSettingsRequestZero from json.
+func (s *PutInvoiceSettingsRequestZero) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PutInvoiceSettingsRequestZero to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PutInvoiceSettingsRequestZero(v) {
+	case PutInvoiceSettingsRequestZeroShow:
+		*s = PutInvoiceSettingsRequestZeroShow
+	case PutInvoiceSettingsRequestZeroHide:
+		*s = PutInvoiceSettingsRequestZeroHide
+	case PutInvoiceSettingsRequestZeroFull:
+		*s = PutInvoiceSettingsRequestZeroFull
+	default:
+		*s = PutInvoiceSettingsRequestZero(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PutInvoiceSettingsRequestZero) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PutInvoiceSettingsRequestZero) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

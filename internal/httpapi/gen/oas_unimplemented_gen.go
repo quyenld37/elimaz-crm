@@ -2066,6 +2066,16 @@ func (UnimplementedHandler) GetInventoryStockTotals(ctx context.Context, params 
 	return r, ht.ErrNotImplemented
 }
 
+// GetInvoiceSettings implements getInvoiceSettings operation.
+//
+// Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự
+// tạo nháp), version 0 (HD-1).
+//
+// GET /api/v1/invoice/settings
+func (UnimplementedHandler) GetInvoiceSettings(ctx context.Context) (r GetInvoiceSettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetLabelBatch implements getLabelBatch operation.
 //
 // Trạng thái lô nhãn; url ký sẵn 5 phút khi ready (Task M3-16).
@@ -4202,6 +4212,18 @@ func (UnimplementedHandler) PutCarrierCredentials(ctx context.Context, req *PutC
 //
 // PUT /api/v1/customer-tags/{tagId}/rule
 func (UnimplementedHandler) PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (r PutCustomerTagRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutInvoiceSettings implements putInvoiceSettings operation.
+//
+// Ô sai luật → 422 setting_out_of_range kèm field: bật orders mà thiếu startDay, startDay
+// không phải ngày, sản phẩm bỏ qua có mã trùng. Ô vượt maxLength, maxItems hay ngoài
+// enum bị kiểm hợp đồng chặn trước → 400 bad_request, không kèm field. Đổi cài
+// đặt không dựng lại hóa đơn đã có.
+//
+// PUT /api/v1/invoice/settings
+func (UnimplementedHandler) PutInvoiceSettings(ctx context.Context, req *PutInvoiceSettingsRequest, params PutInvoiceSettingsParams) (r PutInvoiceSettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
