@@ -22,6 +22,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/adapters/facebook"
 	"elimaz.com.vn/crm/internal/adapters/fake"
+	"elimaz.com.vn/crm/internal/adapters/pancake"
 	"elimaz.com.vn/crm/internal/adapters/zalo"
 	"elimaz.com.vn/crm/internal/modules/channel"
 	"elimaz.com.vn/crm/internal/modules/conversation/internal/deps"
@@ -82,11 +83,13 @@ type env struct {
 	page1, page2 uuid.UUID
 	fakePage     uuid.UUID
 	// zaloOA là tài khoản Zalo OA (chỉ khi dựng với withZalo; Task 671).
-	zaloOA   uuid.UUID
-	bus      *realtimetest.RecordingBus
-	reg      *metrics.Registry
-	logs     *syncBuffer
-	handlers []queue.Handler
+	zaloOA uuid.UUID
+	// zaloPancake là cùng OA đó nối qua Pancake (mã "zl_" + zaloOAExt; chỉ với withZalo).
+	zaloPancake uuid.UUID
+	bus         *realtimetest.RecordingBus
+	reg         *metrics.Registry
+	logs        *syncBuffer
+	handlers    []queue.Handler
 	// runner chạy lệnh của inbound (fetch_post) khi env dựng với máy Meta giả (newEnvWith); nil: lệnh giữ pending.
 	runner *commands.Runner
 	// deps là phụ thuộc handler vào dùng (lấy lại Parts trong test).
@@ -149,7 +152,7 @@ func withLinkPosts(posts map[string]channel.PostInfo) envOption {
 	return func(o *envOptions) { o.posts = posts }
 }
 
-// withZalo: thêm tài khoản Zalo OA zaloOAExt, adapter và handler vào của nguồn zalo, ZALO_APP_ID = zaloAppID.
+// withZalo: thêm tài khoản Zalo OA zaloOAExt (nối thẳng và qua Pancake), adapter và handler vào của nguồn zalo, ZALO_APP_ID = zaloAppID.
 func withZalo() envOption { return func(o *envOptions) { o.zalo = true } }
 
 func newEnv(t *testing.T) *env {
@@ -187,8 +190,9 @@ func newEnvWith(t *testing.T, fg *fakegraph.Server, opts ...envOption) *env {
 	}
 	if o.zalo {
 		e.zaloOA = staff.ChannelAccount(t, e.tenant, zalo.Key, zaloOAExt, "Elimaz fashion")
+		e.zaloPancake = staff.ChannelAccount(t, e.tenant, pancake.Key, "zl_"+zaloOAExt, "Elimaz fashion")
 		d.Config.Zalo = config.ZaloConfig{AppID: zaloAppID}
-		sources = append(sources, zalo.New(zalo.Options{AppID: zaloAppID}))
+		sources = append(sources, zalo.New(zalo.Options{AppID: zaloAppID}), pancake.New(pancake.Options{}))
 	}
 	var fbAdapter channel.MessagingAdapter = fb
 	if o.cdn != nil {
@@ -219,7 +223,7 @@ func newEnvWith(t *testing.T, fg *fakegraph.Server, opts ...envOption) *env {
 	e.deps = d
 	ihs := []webhooks.InboundHandler{inbound.NewHandler(d, facebook.Key), inbound.NewHandler(d, fake.Key)}
 	if o.zalo {
-		ihs = append(ihs, inbound.NewHandler(d, zalo.Key))
+		ihs = append(ihs, inbound.NewHandler(d, zalo.Key), inbound.NewHandler(d, pancake.Key))
 	}
 	hs, err := webhooks.InboundJobHandlers(sources, ihs)
 	if err != nil {

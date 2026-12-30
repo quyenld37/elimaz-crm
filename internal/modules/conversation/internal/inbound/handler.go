@@ -29,13 +29,16 @@ const (
 	sourceZalo     = "zalo"
 )
 
-// identityLabel: loại danh tính khách và tên tạm của khách mới theo nguồn source; nguồn khác Zalo dùng của Facebook
-// (kể cả kênh giả).
-func identityLabel(source string) (customer.IdentityKind, string) {
-	if source == sourceZalo {
-		return customer.IdentityZaloUID, "Khách Zalo"
+// placeholderZalo là tên tạm của khách Zalo OA mới.
+const placeholderZalo = "Khách Zalo"
+
+// channelIdentity là danh tính và tên tạm của người nhắn user trên tài khoản acc: Zalo OA (nối thẳng hay qua Pancake)
+// → zalo_uid theo mã OA, cùng một khách ở hai đường; kênh khác dùng của Facebook (kể cả kênh giả).
+func channelIdentity(acc channel.ChannelAccount, user string) (in customer.ChannelIdentity, placeholder string) {
+	if oa, uid, ok := channel.ZaloUser(acc.Channel, acc.ExternalID, user); ok {
+		return customer.ChannelIdentity{Kind: string(customer.IdentityZaloUID), Scope: oa, Value: uid}, placeholderZalo
 	}
-	return customer.IdentityFBPSID, placeholderName
+	return customer.ChannelIdentity{Kind: string(customer.IdentityFBPSID), Scope: acc.ExternalID, Value: user}, placeholderName
 }
 
 // permConversationRead là quyền báo hiệu hội thoại đòi (Q36: theo Page).
@@ -172,12 +175,12 @@ func (h *handler) thread(ctx context.Context, tx pgx.Tx, acc channel.ChannelAcco
 	return row.ID, row.Inserted, nil
 }
 
-// customerFor tìm hoặc tạo khách theo mã user của Page (OA) acc (fb_psid; zalo_uid với nguồn zalo) (nhóm 5 ADR-46, khóa tư vấn danh tính trước). name rỗng →
+// customerFor tìm hoặc tạo khách theo mã user của Page (OA) acc (channelIdentity) (nhóm 5 ADR-46, khóa tư vấn danh tính trước). name rỗng →
 // tên tạm placeholderName (tin nhắn); khác rỗng → tên thật kênh gửi kèm (comment). Chỉ dùng tên khi tạo mới.
 func (h *handler) customerFor(ctx context.Context, tx pgx.Tx, acc channel.ChannelAccount, user, name string,
 ) (customer.ChannelCustomer, error) {
-	kind, placeholder := identityLabel(h.source)
-	in := customer.ChannelIdentity{Kind: string(kind), Scope: acc.ExternalID, Value: user, DisplayName: name}
+	in, placeholder := channelIdentity(acc, user)
+	in.DisplayName = name
 	if name == "" {
 		in.DisplayName, in.NameIsPlaceholder = placeholder, true
 	}

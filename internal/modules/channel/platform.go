@@ -17,8 +17,8 @@ const (
 )
 
 // pancakePrefixes: tiền tố mã page Pancake → nền tảng, theo bảng ở tài liệu Pancake (đọc lại 27/12/2026; "ig_" không có
-// trong bảng, giữ từ bản trước). Đã thấy page thật: số thuần = Facebook, "tt_" = TikTok (15/12/2026). shortcut: tiền tố
-// khác chưa thấy page thật, kiểm lại khi nối page của nền tảng đó (Zalo OA chờ gói Pancake, ADR-55).
+// trong bảng, giữ từ bản trước). Đã thấy page thật: số thuần = Facebook, "tt_" = TikTok (15/12/2026), "zl_" = Zalo OA
+// (30/12/2026). shortcut: tiền tố khác chưa thấy page thật, kiểm lại khi nối page của nền tảng đó (ADR-55).
 var pancakePrefixes = []struct { //nolint:gochecknoglobals // bảng hằng, không đổi
 	prefix   string
 	platform Platform
@@ -54,4 +54,15 @@ func PlatformOf(channelKey, externalID string) Platform {
 		}
 	}
 	return PlatformOther
+}
+
+// ZaloUser trả mã OA và mã khách của OA cho người nhắn userID của tài khoản Zalo OA, để khách tới qua Pancake và qua
+// đường nối thẳng là một hồ sơ. Pancake thêm tiền tố: page "zl_<OA>", người nhắn là cả mã hội thoại "zl_<OA>_<khách>"
+// (đọc thật 30/12/2026). Nền tảng khác → ok = false.
+func ZaloUser(channelKey, externalID, userID string) (oa, uid string, ok bool) {
+	if PlatformOf(channelKey, externalID) != PlatformZalo {
+		return "", "", false
+	}
+	uid = strings.TrimPrefix(userID, externalID+"_")
+	return strings.TrimPrefix(externalID, "zl_"), strings.TrimPrefix(uid, "zl_"), true
 }
