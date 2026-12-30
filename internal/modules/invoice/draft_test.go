@@ -3,6 +3,7 @@ package invoice_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -56,7 +57,7 @@ func newDraftEnv(t *testing.T) *draftEnv {
 	})
 	s.ExecSQL(t, e.tenant, `INSERT INTO invoice.entities (tenant_id, name, tax_code, address, provider, username, series, status)
 		VALUES ($1, 'Hộ kinh doanh thử', '0100000001', '1 Phố Thử', 'fake', 'thu', 'C26TEL', 'active')`, e.tenant)
-	e.settings(func(st *invoice.Settings) {})
+	e.settings(func(*invoice.Settings) {})
 	return e
 }
 
@@ -181,7 +182,7 @@ func (e *draftEnv) deliveredOrder() order.Order {
 }
 
 // list trả mọi hóa đơn của tenant (crm_app), mới trước.
-func (e *draftEnv) list(f invoice.InvoiceFilter) []invoice.Invoice {
+func (e *draftEnv) list(f invoice.Filter) []invoice.Invoice {
 	e.t.Helper()
 	var out []invoice.Invoice
 	e.app(func(tx pgx.Tx) (err error) {
@@ -191,10 +192,10 @@ func (e *draftEnv) list(f invoice.InvoiceFilter) []invoice.Invoice {
 	return out
 }
 
-// only trả hóa đơn duy nhất của tenant; số khác 1 thì dừng test.
-func (e *draftEnv) only() invoice.Invoice {
+// single trả hóa đơn duy nhất của tenant; số khác 1 thì dừng test.
+func (e *draftEnv) single() invoice.Invoice {
 	e.t.Helper()
-	all := e.list(invoice.InvoiceFilter{})
+	all := e.list(invoice.Filter{})
 	if len(all) != 1 {
 		e.t.Fatalf("có %d hóa đơn, muốn đúng 1", len(all))
 	}
@@ -205,7 +206,7 @@ func (e *draftEnv) rebuild(ids ...uuid.UUID) invoice.BulkResult {
 	e.t.Helper()
 	var res invoice.BulkResult
 	e.app(func(tx pgx.Tx) (err error) {
-		res, err = invoice.Rebuild(e.t.Context(), tx, e.tenant, ids, e.actor.UserID)
+		res, err = invoice.Rebuild(e.t.Context(), tx, e.tenant, e.shop.Seller, ids, e.actor.UserID)
 		return err //nolint:wrapcheck // test
 	})
 	return res
@@ -247,7 +248,7 @@ func TestOnDelivered_Replay(t *testing.T) {
 	for range 3 {
 		e.delivered(o)
 	}
-	inv := e.only()
+	inv := e.single()
 	if inv.Status != invoice.StatusDraft || inv.Ref != o.Code || inv.OrderID != o.ID || inv.Kind != "sale" || inv.Total != 660_000 ||
 		lineTotal(inv) != inv.Total || len(inv.Lines) != 2 {
 		t.Fatalf("hóa đơn = %+v", inv.AuditFields())
@@ -270,7 +271,7 @@ func TestOnDelivered_Replay(t *testing.T) {
 	if id, created, err := e.create(o.ID); err != nil || created || id != inv.ID {
 		t.Errorf("tạo tay lần nữa: id %s, created %v, err %v", id, created, err)
 	}
-	e.only()
+	e.single()
 }
 
 // Consumer không lập hóa đơn cho: đơn tạo trước ngày bắt đầu áp dụng, đơn đổi hàng (không phải đơn giao), đơn bán lẻ tại cửa hàng, khi dòng
@@ -301,7 +302,7 @@ func TestOnDelivered_SkipsOldAndReturnOrders(t *testing.T) {
 	for _, c := range cases {
 		c.set()
 		e.delivered(o)
-		if n := len(e.list(invoice.InvoiceFilter{})); n != 0 {
+		if n := len(e.list(invoice.Filter{})); n != 0 {
 			t.Fatalf("%s: consumer vẫn lập %d hóa đơn", c.name, n)
 		}
 		c.unset()
@@ -309,7 +310,7 @@ func TestOnDelivered_SkipsOldAndReturnOrders(t *testing.T) {
 	// Ngày áp dụng đúng bằng ngày tạo đơn (giờ Việt Nam) thì lập.
 	e.settings(func(s *invoice.Settings) { s.StartDay = "2026-12-10" })
 	e.delivered(o)
-	e.only()
+	e.single()
 }
 
 // Tạo tay: đơn chưa Thành công → ErrOrderNotDelivered; đơn trước ngày áp dụng → ErrOrderBeforeStart; đơn đổi hàng →
@@ -340,7 +341,7 @@ func TestCreate_NotDelivered(t *testing.T) {
 	if _, _, err := e.create(o.ID); !errors.Is(err, invoice.ErrEntityInactive) {
 		t.Errorf("pháp nhân chưa kết nối: %v", err)
 	}
-	if n := len(e.list(invoice.InvoiceFilter{})); n != 0 {
+	if n := len(e.list(invoice.Filter{})); n != 0 {
 		t.Fatalf("lệnh bị từ chối vẫn để lại %d hóa đơn", n)
 	}
 	e.staff.ExecSQL(t, e.tenant, `UPDATE invoice.entities SET status = 'active'`)
@@ -348,7 +349,7 @@ func TestCreate_NotDelivered(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("tạo tay: created %v, err %v", created, err)
 	}
-	if inv := e.only(); inv.ID != id || inv.Status != invoice.StatusDraft {
+	if inv := e.single(); inv.ID != id || inv.Status != invoice.StatusDraft {
 		t.Errorf("hóa đơn tạo tay: %+v", inv.AuditFields())
 	}
 }
@@ -360,7 +361,7 @@ func TestRebuild_AfterMatch(t *testing.T) {
 	e := newDraftEnv(t)
 	e.settings(func(s *invoice.Settings) { s.Block.NoName = true })
 	e.deliveredOrder()
-	inv := e.only()
+	inv := e.single()
 	if inv.Status != invoice.StatusTodo || inv.Reason != invoice.ReasonNoName || inv.ErrorText == "" || inv.Total != 660_000 {
 		t.Fatalf("trước khi ghép: %+v", inv.AuditFields())
 	}
@@ -404,7 +405,7 @@ func TestDelete_OnlyDraftAndTodo(t *testing.T) {
 	e.settings(func(s *invoice.Settings) { s.SkipVariantIDs = []uuid.UUID{e.v1, e.v2} })
 	e.deliveredOrder()
 	byStatus := map[string]invoice.Invoice{}
-	for _, inv := range e.list(invoice.InvoiceFilter{}) {
+	for _, inv := range e.list(invoice.Filter{}) {
 		byStatus[inv.Status] = inv
 	}
 	if len(byStatus) != 3 || byStatus[invoice.StatusSkipped].Total != 0 || len(byStatus[invoice.StatusSkipped].Lines) != 0 {
@@ -415,7 +416,7 @@ func TestDelete_OnlyDraftAndTodo(t *testing.T) {
 	if res.Done != 2 || !slices.Equal(res.Skipped, want) {
 		t.Fatalf("xóa: %+v, muốn 2 và %+v", res, want)
 	}
-	if left := e.only(); left.Status != invoice.StatusSkipped {
+	if left := e.single(); left.Status != invoice.StatusSkipped {
 		t.Errorf("còn lại: %+v", left.AuditFields())
 	}
 	var lines, evs int
@@ -437,7 +438,7 @@ func TestIssued_Immutable(t *testing.T) {
 	t.Parallel()
 	e := newDraftEnv(t)
 	o := e.deliveredOrder()
-	before := e.only()
+	before := e.single()
 	buyer := invoice.OrderBuyer{WantsInvoice: true, Kind: invoice.BuyerPerson, Name: "Người Mua Thử"}
 	put := func() error {
 		return e.try(func(tx pgx.Tx) error {
@@ -459,7 +460,7 @@ func TestIssued_Immutable(t *testing.T) {
 			t.Errorf("%s, sửa người mua: %v", status, err)
 		}
 		e.delivered(o) // sự kiện phát lại không đụng hóa đơn đã có
-		after := e.only()
+		after := e.single()
 		if after.Status != status || after.Total != before.Total || after.Buyer != before.Buyer || after.Version != before.Version ||
 			len(after.Lines) != len(before.Lines) || after.Number != "0000001" {
 			t.Errorf("%s: hóa đơn bị đổi: %+v", status, after.AuditFields())
@@ -470,7 +471,7 @@ func TestIssued_Immutable(t *testing.T) {
 	if err := put(); err != nil {
 		t.Fatal(err)
 	}
-	if after := e.only(); after.Buyer.Name != "Người Mua Thử" || after.Total != before.Total+30_000 || len(after.Lines) != 3 {
+	if after := e.single(); after.Buyer.Name != "Người Mua Thử" || after.Total != before.Total+30_000 || len(after.Lines) != 3 {
 		t.Errorf("nháp sau khi lưu người mua: tên %q, tổng %d, %d dòng", after.Buyer.Name, after.Total, len(after.Lines))
 	}
 }
@@ -493,26 +494,26 @@ func TestList_FiltersAndCounts(t *testing.T) {
 	hourAgo := time.Now().Add(-time.Hour) // ngày tạo hóa đơn là giờ thật của database
 	cases := []struct {
 		name string
-		f    invoice.InvoiceFilter
+		f    invoice.Filter
 		want int
 	}{
-		{"tất cả", invoice.InvoiceFilter{}, 3},
-		{"tab nháp", invoice.InvoiceFilter{Status: invoice.StatusDraft}, 1},
-		{"tab cần xử lý", invoice.InvoiceFilter{Status: invoice.StatusTodo}, 1},
-		{"tab đã phát hành", invoice.InvoiceFilter{Status: invoice.StatusIssued}, 1},
-		{"tab không xuất", invoice.InvoiceFilter{Status: invoice.StatusSkipped}, 0},
-		{"mã tham chiếu", invoice.InvoiceFilter{Ref: todo.Code}, 1},
-		{"mã tham chiếu có ký tự của LIKE", invoice.InvoiceFilter{Ref: "%"}, 0},
-		{"lý do", invoice.InvoiceFilter{Reasons: []string{invoice.ReasonNoName}}, 1},
-		{"lý do khác", invoice.InvoiceFilter{Reasons: []string{invoice.ReasonNoUnit}}, 0},
-		{"việc phát hành", invoice.InvoiceFilter{Action: "issue"}, 1},
-		{"số hóa đơn", invoice.InvoiceFilter{Number: "HD00"}, 1},
-		{"ngày bán trong khoảng", invoice.InvoiceFilter{SoldFrom: day(10), SoldTo: day(11)}, 3},
-		{"ngày bán ngoài khoảng", invoice.InvoiceFilter{SoldFrom: day(11)}, 0},
-		{"ngày tạo về sau", invoice.InvoiceFilter{CreatedFrom: &hourAgo}, 3},
-		{"ngày tạo trước", invoice.InvoiceFilter{CreatedTo: &hourAgo}, 0},
-		{"ngày phát hành", invoice.InvoiceFilter{IssuedFrom: day(20), IssuedTo: day(21)}, 1},
-		{"ngày phát hành ngoài khoảng", invoice.InvoiceFilter{IssuedFrom: day(21)}, 0},
+		{"tất cả", invoice.Filter{}, 3},
+		{"tab nháp", invoice.Filter{Status: invoice.StatusDraft}, 1},
+		{"tab cần xử lý", invoice.Filter{Status: invoice.StatusTodo}, 1},
+		{"tab đã phát hành", invoice.Filter{Status: invoice.StatusIssued}, 1},
+		{"tab không xuất", invoice.Filter{Status: invoice.StatusSkipped}, 0},
+		{"mã tham chiếu", invoice.Filter{Ref: todo.Code}, 1},
+		{"mã tham chiếu có ký tự của LIKE", invoice.Filter{Ref: "%"}, 0},
+		{"lý do", invoice.Filter{Reasons: []string{invoice.ReasonNoName}}, 1},
+		{"lý do khác", invoice.Filter{Reasons: []string{invoice.ReasonNoUnit}}, 0},
+		{"việc phát hành", invoice.Filter{Action: "issue"}, 1},
+		{"số hóa đơn", invoice.Filter{Number: "HD00"}, 1},
+		{"ngày bán trong khoảng", invoice.Filter{SoldFrom: day(10), SoldTo: day(11)}, 3},
+		{"ngày bán ngoài khoảng", invoice.Filter{SoldFrom: day(11)}, 0},
+		{"ngày tạo về sau", invoice.Filter{CreatedFrom: &hourAgo}, 3},
+		{"ngày tạo trước", invoice.Filter{CreatedTo: &hourAgo}, 0},
+		{"ngày phát hành", invoice.Filter{IssuedFrom: day(20), IssuedTo: day(21)}, 1},
+		{"ngày phát hành ngoài khoảng", invoice.Filter{IssuedFrom: day(21)}, 0},
 	}
 	for _, c := range cases {
 		if got := e.list(c.f); len(got) != c.want {
@@ -526,10 +527,10 @@ func TestList_FiltersAndCounts(t *testing.T) {
 		if counts, err = invoice.CountInvoices(t.Context(), tx); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if page1, next, err = invoice.ListInvoices(t.Context(), tx, invoice.InvoiceFilter{Limit: 2}); err != nil || next == nil {
+		if page1, next, err = invoice.ListInvoices(t.Context(), tx, invoice.Filter{Limit: 2}); err != nil || next == nil {
 			return err //nolint:wrapcheck // test
 		}
-		page2, end, err = invoice.ListInvoices(t.Context(), tx, invoice.InvoiceFilter{Limit: 2, Cursor: next})
+		page2, end, err = invoice.ListInvoices(t.Context(), tx, invoice.Filter{Limit: 2, Cursor: next})
 		return err //nolint:wrapcheck // test
 	})
 	if counts != (invoice.Counts{Todo: 1, Draft: 1, Issued: 1}) {
@@ -554,14 +555,14 @@ func TestInvoiceDraft_TenantIsolation(t *testing.T) {
 	t.Parallel()
 	e := newDraftEnv(t)
 	o := e.deliveredOrder()
-	inv := e.only()
+	inv := e.single()
 	e.app(func(tx pgx.Tx) error {
 		_, err := invoice.PutOrderBuyer(t.Context(), tx, e.tenant, e.shop.Seller, o.ID,
 			invoice.OrderBuyer{WantsInvoice: true, Kind: invoice.BuyerPerson, Name: "Người Mua Thử"}, e.actor.UserID)
 		return err //nolint:wrapcheck // test
 	})
 	other := func(fn func(tx pgx.Tx) error) error {
-		return tenancy.WithTenant(t.Context(), e.staff.App, e.b, fn) //nolint:wrapcheck // test
+		return tenancy.WithTenant(t.Context(), e.staff.App, e.b, fn)
 	}
 	if err := other(func(tx pgx.Tx) error { return otherShopReads(t, tx, e, inv.ID, o.ID) }); err != nil {
 		t.Fatal(err)
@@ -569,7 +570,7 @@ func TestInvoiceDraft_TenantIsolation(t *testing.T) {
 	if err := other(func(tx pgx.Tx) error { return otherShopWrites(t, tx, e, inv.ID, o.ID) }); err != nil {
 		t.Fatal(err)
 	}
-	if after := e.only(); after.ID != inv.ID || after.Buyer.Name != "Người Mua Thử" {
+	if after := e.single(); after.ID != inv.ID || after.Buyer.Name != "Người Mua Thử" {
 		t.Errorf("hóa đơn của shop bị đổi: %+v", after.AuditFields())
 	}
 }
@@ -578,7 +579,7 @@ func TestInvoiceDraft_TenantIsolation(t *testing.T) {
 func otherShopReads(t *testing.T, tx pgx.Tx, e *draftEnv, invID, orderID uuid.UUID) error {
 	t.Helper()
 	ctx := t.Context()
-	if items, _, err := invoice.ListInvoices(ctx, tx, invoice.InvoiceFilter{}); err != nil || len(items) != 0 {
+	if items, _, err := invoice.ListInvoices(ctx, tx, invoice.Filter{}); err != nil || len(items) != 0 {
 		t.Errorf("shop khác thấy %d hóa đơn (%v)", len(items), err)
 	}
 	if counts, err := invoice.CountInvoices(ctx, tx); err != nil || counts != (invoice.Counts{}) {
@@ -602,7 +603,7 @@ func otherShopWrites(t *testing.T, tx pgx.Tx, e *draftEnv, invID, orderID uuid.U
 	t.Helper()
 	ctx := t.Context()
 	missing := []invoice.BulkSkip{{Code: invoice.SkipNotFound}}
-	if res, err := invoice.Rebuild(ctx, tx, e.b, []uuid.UUID{invID}, e.actor.UserID); err != nil || res.Done != 0 || !slices.Equal(res.Skipped, missing) {
+	if res, err := invoice.Rebuild(ctx, tx, e.b, e.shop.Seller, []uuid.UUID{invID}, e.actor.UserID); err != nil || res.Done != 0 || !slices.Equal(res.Skipped, missing) {
 		t.Errorf("shop khác tạo lại: %+v (%v)", res, err)
 	}
 	if res, err := invoice.Delete(ctx, tx, []uuid.UUID{invID}); err != nil || res.Done != 0 || !slices.Equal(res.Skipped, missing) {
@@ -612,7 +613,11 @@ func otherShopWrites(t *testing.T, tx pgx.Tx, e *draftEnv, invID, orderID uuid.U
 	if err != nil {
 		return err //nolint:wrapcheck // test
 	}
-	return e.consumer.Handle(ctx, events.StoredEvent{ID: uuid.New(), TenantID: e.b, Topic: order.TopicOrderDelivered, Payload: payload}, tx)
+	ev := events.StoredEvent{ID: uuid.New(), TenantID: e.b, Topic: order.TopicOrderDelivered, Payload: payload}
+	if err := e.consumer.Handle(ctx, ev, tx); err != nil {
+		return fmt.Errorf("consumer của shop khác: %w", err)
+	}
+	return nil
 }
 
 // Đơn giao một phần (2 chiếc v1 còn 480.000đ sau giảm, 1 chiếc v2 180.000đ; khách không nhận 1 chiếc v1): hóa đơn chỉ
@@ -635,12 +640,12 @@ func TestPartialDelivery_DraftByDeliveredPart(t *testing.T) {
 	o := e.place()
 	e.deliverPartial(o)
 	e.delivered(o)
-	auto := e.only()
+	auto := e.single()
 	check("consumer", auto)
 	if res := e.rebuild(auto.ID); res.Done != 1 {
 		t.Fatalf("tạo lại: %+v", res)
 	}
-	check("tạo lại", e.only())
+	check("tạo lại", e.single())
 	if res := e.remove(auto.ID); res.Done != 1 {
 		t.Fatalf("xóa: %+v", res)
 	}
@@ -648,5 +653,5 @@ func TestPartialDelivery_DraftByDeliveredPart(t *testing.T) {
 	if _, created, err := e.create(o.ID); err != nil || !created {
 		t.Fatalf("tạo tay: created %v, err %v", created, err)
 	}
-	check("tạo tay", e.only())
+	check("tạo tay", e.single())
 }

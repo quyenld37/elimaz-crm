@@ -6360,7 +6360,7 @@ export type InvoiceLine = {
     unit: string;
     qty: number;
     /**
-     * amount chia qty, làm tròn xuống
+     * amount chia qty, làm tròn xuống; âm ở dòng chiết khấu
      */
     unitPrice: number;
     /**

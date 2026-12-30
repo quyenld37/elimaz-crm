@@ -173,8 +173,11 @@ func TestBuild_BlockRules(t *testing.T) {
 		{"tổng 0đ", BlockRules{ZeroTotal: true}, func(o *orderFacts, _ map[uuid.UUID]variantFacts) {
 			o.Items[0].NetAmount = 0
 		}, ReasonZeroTotal},
-		{"thứ tự: chưa ghép xét trước đơn vị tính", BlockRules{NoName: true, NoUnit: true},
-			func(_ *orderFacts, vs map[uuid.UUID]variantFacts) { vs[vid(1)] = variantFacts{} }, ReasonNoName},
+		{
+			"thứ tự: chưa ghép xét trước đơn vị tính",
+			BlockRules{NoName: true, NoUnit: true},
+			func(_ *orderFacts, vs map[uuid.UUID]variantFacts) { vs[vid(1)] = variantFacts{} }, ReasonNoName,
+		},
 		{"sản phẩm đã mất khỏi danh mục", BlockRules{NoName: true}, func(_ *orderFacts, vs map[uuid.UUID]variantFacts) {
 			delete(vs, vid(1))
 		}, ReasonNoName},
@@ -278,8 +281,13 @@ func TestBuild_PayMethod(t *testing.T) {
 		cod, prepaid int64
 		want         string
 	}{
-		{PayTM, 0, 100, "TM"}, {PayCK, 100, 0, "CK"}, {PayTMCK, 100, 0, "TM / CK"},
-		{PayAuto, 100, 0, "TM"}, {PayAuto, 0, 100, "CK"}, {PayAuto, 100, 100, "TM / CK"}, {PayAuto, 0, 0, "TM / CK"},
+		{PayTM, 0, 100, "TM"},
+		{PayCK, 100, 0, "CK"},
+		{PayTMCK, 100, 0, "TM / CK"},
+		{PayAuto, 100, 0, "TM"},
+		{PayAuto, 0, 100, "CK"},
+		{PayAuto, 100, 100, "TM / CK"},
+		{PayAuto, 0, 0, "TM / CK"},
 	}
 	for _, c := range cases {
 		s := buildSettings()

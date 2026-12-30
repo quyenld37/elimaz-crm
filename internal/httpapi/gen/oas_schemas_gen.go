@@ -35705,7 +35705,7 @@ type InvoiceLine struct {
 	Name      string  `json:"name"`
 	Unit      string  `json:"unit"`
 	Qty       int32   `json:"qty"`
-	// Amount chia qty, làm tròn xuống.
+	// Amount chia qty, làm tròn xuống; âm ở dòng chiết khấu.
 	UnitPrice int64 `json:"unitPrice"`
 	// Tiền của cả dòng; tổng amount các dòng bằng total.
 	Amount int64 `json:"amount"`

@@ -113,7 +113,7 @@ func draftOrder(ctx context.Context, tx pgx.Tx, tenantID, entityID uuid.UUID, o 
 		return uuid.Nil, false, err
 	}
 	id, err = q.InsertInvoice(ctx, store.InsertInvoiceParams{
-		TenantID: tenantID, SellerID: o.SellerID, EntityID: entityID, Ref: o.Code, OrderID: o.ID, OrderCode: o.Code,
+		TenantID: tenantID, EntityID: entityID, Ref: o.Code, OrderID: o.ID, OrderCode: o.Code,
 		Channel: o.Channel, Status: b.Status, Reason: b.Reason, ErrorText: b.ErrorText, BuyerName: b.Buyer.Name,
 		BuyerPhone: string(b.Buyer.Phone), BuyerAddress: string(b.Buyer.Address), BuyerTaxCode: b.Buyer.TaxCode,
 		PayMethod: b.PayMethod, Total: b.Total, SoldAt: o.CreatedAt,
@@ -223,10 +223,10 @@ func editable(status string) bool {
 	return slices.Contains([]string{StatusTodo, StatusDraft, StatusSkipped}, status)
 }
 
-// Rebuild dựng lại các hóa đơn ids từ đơn và cài đặt hiện tại (sau khi ghép tên, thêm đơn vị tính, sửa cài đặt), trong
+// Rebuild dựng lại các hóa đơn ids (đơn của người bán sellerID) từ đơn và cài đặt hiện tại (sau khi ghép tên, thêm đơn vị tính, sửa cài đặt), trong
 // tx của bên gọi; khóa các hóa đơn theo mã tăng dần. Hóa đơn đang hoặc đã phát hành, hóa đơn không có, đơn không còn:
 // bỏ qua kèm lý do. Lỗi: ErrTooMany.
-func Rebuild(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ids []uuid.UUID, by uuid.UUID) (BulkResult, error) {
+func Rebuild(ctx context.Context, tx pgx.Tx, tenantID, sellerID uuid.UUID, ids []uuid.UUID, by uuid.UUID) (BulkResult, error) {
 	rows, res, err := lockForBulk(ctx, tx, ids)
 	if err != nil {
 		return BulkResult{}, err
@@ -236,7 +236,7 @@ func Rebuild(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ids []uuid.UUID
 			res.Skipped = append(res.Skipped, BulkSkip{Ref: r.Ref, Code: SkipIssuedLocked})
 			continue
 		}
-		o, err := order.Get(ctx, tx, r.SellerID, r.OrderID)
+		o, err := order.Get(ctx, tx, sellerID, r.OrderID)
 		if errors.Is(err, order.ErrNotFound) {
 			res.Skipped = append(res.Skipped, BulkSkip{Ref: r.Ref, Code: SkipNotFound})
 			continue

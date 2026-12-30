@@ -5,6 +5,8 @@
 --   todo, draft, skipped; issuing, issued, number, tax_auth_code, issued_at, issue_attempt để sẵn cho HD-4.
 --   buyer_* là tên, SĐT, địa chỉ, mã số thuế người mua: dữ liệu cá nhân, không vào log, audit. channel là kênh của đơn
 --   lúc lập. Không có khóa ngoại sang schema khác (module chỉ nhắc schema của mình).
+--   Không có cột seller_id: ref duy nhất theo cả shop (ADR-29 đòi mọi unique của bảng có seller_id phải mang nó); người
+--   bán đọc từ đơn.
 -- - invoice.invoice_lines: dòng đã dựng (hàm thuần build). kind: item (dòng hàng) | shipping (dòng "Phí vận chuyển") |
 --   discount (dòng chiết khấu của kiểu "Xuất nguyên giá"). Tổng amount các dòng bằng đúng invoices.total.
 -- - invoice.invoice_events: lịch sử của hóa đơn, chỉ chèn; mất theo hóa đơn khi xóa nháp.
@@ -15,7 +17,6 @@
 CREATE TABLE invoice.invoices (
     id             uuid PRIMARY KEY DEFAULT uuidv7(),
     tenant_id      uuid NOT NULL REFERENCES platform.tenants (id),
-    seller_id      uuid NOT NULL,
     entity_id      uuid NOT NULL,
     ref            text NOT NULL CHECK (char_length(ref) BETWEEN 1 AND 64),
     order_id       uuid NOT NULL,

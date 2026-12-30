@@ -26175,8 +26175,8 @@ components:
         name: {type: string}
         unit: {type: string}
         qty: {type: integer, format: int32}
-        unitPrice: {type: integer, format: int64, description: 'amount chia qty, làm tròn xuống'}
-        amount: {type: integer, format: int64, description: 'Tiền của cả dòng; tổng amount các dòng bằng total'}
+        unitPrice: {type: integer, format: int64, maximum: 9007199254740991, description: 'amount chia qty, làm tròn xuống; âm ở dòng chiết khấu'}
+        amount: {type: integer, format: int64, maximum: 9007199254740991, description: 'Tiền của cả dòng; tổng amount các dòng bằng total'}
     InvoiceEvent:
       type: object
       required: [at, kind]
