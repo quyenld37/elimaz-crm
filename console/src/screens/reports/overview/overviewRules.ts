@@ -57,12 +57,9 @@ export function oneDecimal(n: number): string {
   return ONE_DECIMAL.format(n);
 }
 
-/**
- * "store": kênh Cửa hàng, hóa đơn bán tại quầy (docs/plan/kenh-ban.md, việc A8). Hợp đồng API chưa có kênh này (việc
- * A9); máy chủ chưa trả dòng nào thì bảng và biểu đồ không hiện.
- */
-export type Channel = SalesOverviewChannelRow["channel"] | "store";
-/** Kênh chỉ hiện khi có số: chưa rõ kênh, và Cửa hàng tới khi máy chủ có. */
+/** "store": kênh Cửa hàng, hóa đơn bán tại quầy (docs/plan/kenh-ban.md). */
+export type Channel = SalesOverviewChannelRow["channel"];
+/** Kênh chỉ vẽ lên biểu đồ khi có số, và tên trong bảng chưa mở được danh sách đơn. */
 export const QUIET_CHANNELS: readonly Channel[] = ["store", "unknown"];
 
 /** Tên kênh trên màn và thứ tự bày, chung cho bảng và biểu đồ. */

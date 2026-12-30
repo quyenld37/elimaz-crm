@@ -282,7 +282,7 @@ Plan: `../kenh-ban.md` Phần A, `kenh-ban-quay-may-chu.md`. Màn A1 đến A8: 
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Q-1 | Kênh `store`, ba quyền | Sonnet | ⬜ Chưa | | |
+| Q-1 | Kênh `store`, ba quyền | Sonnet | 🔄 Đang làm | 30/12 | Nhánh `feat/kenh-ban-q1-kenh-store-quyen`; chờ `reviewer`, CI |
 | Q-2 | Sổ ca | Opus | ⬜ Chưa | | |
 | Q-3 | Lệnh bán, danh sách và chi tiết hóa đơn | Opus | ⬜ Chưa | | |
 | Q-4 | Trả hàng tại quầy, đổi hàng | Opus | ⬜ Chưa | | |

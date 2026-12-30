@@ -45,7 +45,8 @@ func TestReportsAPI_Overview(t *testing.T) {
 	const now, prev = "map[items:2 orders:1 revenue:250000]", "map[items:1 orders:1 revenue:100000]"
 	want := "map[channels:[map[channel:facebook now:" + now + " previous:" + zero + "]" +
 		" map[channel:web now:" + zero + " previous:" + zero + "]" +
-		" map[channel:manual now:" + zero + " previous:" + prev + "]]" +
+		" map[channel:manual now:" + zero + " previous:" + prev + "]" +
+		" map[channel:store now:" + zero + " previous:" + zero + "]]" +
 		" days:[map[channel:facebook date:2026-11-17 orders:1 revenue:250000]]" +
 		" from:2026-11-17 to:2026-11-17 total:map[now:" + now + " previous:" + prev + "]]"
 	if got := fmt.Sprint(body); got != want {

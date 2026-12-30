@@ -112,10 +112,18 @@ filter.go, labels.go}`; `internal/modules/identity/{permissions.go, roles.go, fu
   `in-hoa-don-ban-hang` (`pos.sell`), `tra-hang-tu-hoa-don-ban-le` (`pos.return`); thêm một dòng "Kết ca" (`pos.shift`).
   Vai trò mặc định: `cashier`, `store_manager`, `cs_lead`, `director` có cả ba.
 - Báo cáo: `store` vào danh sách kênh của Tổng quan, Doanh thu, Kênh bán. Chưa có đơn nào nên số bằng 0; test ca rỗng.
-- [ ] Test viết trước: `TestPermissionsDoc_MatchesCode` (sửa `docs/quyen.md` cùng commit), `TestCreate_StoreChannelRefused`,
+- [x] Test viết trước: `TestPermissionsDoc_MatchesCode` (sửa `docs/quyen.md` cùng commit), `TestCreate_StoreChannelRefused`,
   `TestOverview_StoreChannelRow`, test backfill quyền.
-- [ ] `make gen`, `go build ./...`, `go vet ./...`; console `tsc`, `eslint`, `vitest` các thư mục đã sửa.
+- [x] `make gen`, `go build ./...`, `go vet ./...`; console `tsc`, `eslint`, `vitest` các thư mục đã sửa.
 - [ ] `reviewer`, mở pull request, CI xanh.
+
+Khác plan khi làm Q-1 (30/12):
+
+- Mỗi khóa chỉ đứng chính ở một dòng bảng tích (`TestFunctions_KeysUnique`): `pos.sell` mở ở "Thêm hóa đơn bán lẻ";
+  ba dòng Danh sách, Chi tiết, In hóa đơn bán lẻ vẫn khóa, đi theo khóa này. `pos.return` ở "Trả hàng từ hóa đơn bán
+  lẻ"; "Kết ca" là dòng CRM thêm (`crm/ban-tai-quay`). Hai dòng của Nhanh tích thêm cho đủ bốn nhóm (Giám đốc 175 → 177).
+- `store` thêm vào enum phản hồi `SalesOverviewChannelKey`: `oasdiff` báo phá vỡ ở `getSalesOverview`, cần một dòng
+  trong `openapi/breaking-approved.yaml` với ngày chủ shop OK trước khi CI xanh.
 
 ## PR Q-2. Sổ ca
 

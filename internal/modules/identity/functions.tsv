@@ -121,7 +121,7 @@ kho-hang/log-sua-xoa-xnk/lich-su-sua-xoa-xnk	kho-hang/log-sua-xoa-xnk	3	Lịch s
 kho-hang/log-sua-xoa-xnk/lich-su-xoa-san-pham	kho-hang/log-sua-xoa-xnk	3	lịch sử xóa sản phẩm	locked			
 ban-hang		1	Bán hàng				
 ban-hang/hoa-don-ban-hang	ban-hang	2	Hóa đơn bán hàng				
-ban-hang/hoa-don-ban-hang/them-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Thêm hóa đơn bán lẻ	locked			cs_lead
+ban-hang/hoa-don-ban-hang/them-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Thêm hóa đơn bán lẻ	ready	pos.sell		store_manager cashier cs_lead director
 ban-hang/hoa-don-ban-hang/them-hoa-don-ban-si	ban-hang/hoa-don-ban-hang	3	Thêm hóa đơn bán sỉ	locked			cs_lead director
 ban-hang/hoa-don-ban-hang/danh-sach-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Danh sách hóa đơn bán lẻ	locked			store_manager cashier cs_lead stock_keeper director
 ban-hang/hoa-don-ban-hang/gan-nhan-cho-hoa-don-ban-hang	ban-hang/hoa-don-ban-hang	3	Gắn nhãn cho hóa đơn bán hàng	locked			cs_lead
@@ -162,7 +162,7 @@ ban-hang/hoa-don-nhap/xoa-hoa-don-nhap	ban-hang/hoa-don-nhap	3	Xóa hóa đơn n
 ban-hang/pos-tool	ban-hang	2	/pos/tool				
 ban-hang/tra-hang	ban-hang	2	Trả hàng				
 ban-hang/tra-hang/danh-sach-hoa-don-tra-hang	ban-hang/tra-hang	3	Danh sách hóa đơn trả hàng	ready	order.return.read		
-ban-hang/tra-hang/tra-hang-tu-hoa-don-ban-le	ban-hang/tra-hang	3	Trả hàng từ hóa đơn bán lẻ	locked			
+ban-hang/tra-hang/tra-hang-tu-hoa-don-ban-le	ban-hang/tra-hang	3	Trả hàng từ hóa đơn bán lẻ	ready	pos.return		store_manager cashier cs_lead director
 ban-hang/tra-hang/sua-hoa-don-tra-hang	ban-hang/tra-hang	3	Sửa hóa đơn trả hàng	locked			
 ban-hang/tra-hang/sua-hoa-don-tra-hang-khong-can-hoa-don	ban-hang/tra-hang	3	Sửa hóa đơn trả hàng không cần hóa đơn	locked			
 ban-hang/tra-hang/tra-hang-tu-don-hang-online	ban-hang/tra-hang	3	Trả hàng từ đơn hàng online	ready	order.return		
@@ -593,3 +593,6 @@ crm/tien-hoan		1	Tiền hoàn
 crm/tien-hoan/tien-hoan	crm/tien-hoan	2	Tiền hoàn				
 crm/tien-hoan/tien-hoan/xem-tien-thu-ho-va-khoan-phai-hoan	crm/tien-hoan/tien-hoan	3	Xem tiền thu hộ và khoản phải hoàn	ready	cash.cod.read		accounting director
 crm/tien-hoan/tien-hoan/ghi-hoan-tien-cho-khach	crm/tien-hoan/tien-hoan	3	Ghi hoàn tiền cho khách	ready	cash.refunds.record		accounting
+crm/ban-tai-quay		1	Bán tại quầy				
+crm/ban-tai-quay/ban-tai-quay	crm/ban-tai-quay	2	Bán tại quầy				
+crm/ban-tai-quay/ban-tai-quay/ket-ca	crm/ban-tai-quay/ban-tai-quay	3	Kết ca	ready	pos.shift		store_manager cashier cs_lead director
