@@ -19,7 +19,7 @@ import (
 // tính, một hạn; mỗi đơn tối đa một lượt đang chờ. Mọi lệnh ghi khóa đơn (ADR-46 nhóm 7) trước, lượt (nhóm 9) sau, và báo
 // màn hình đơn đó (order.changed).
 
-// Nguồn của lượt (CHECK origin, migration 0903).
+// Nguồn của lượt (CHECK origin, migration 0904).
 const (
 	// AttemptWebCheckout: khách chọn chuyển khoản khi đặt trên web; quá hạn thì đơn còn chờ bị hủy.
 	AttemptWebCheckout = "web_checkout"
@@ -27,7 +27,7 @@ const (
 	AttemptOrderLink = "order_link"
 )
 
-// Tình trạng của lượt (CHECK status, migration 0903).
+// Tình trạng của lượt (CHECK status, migration 0904).
 const (
 	AttemptPending   = "pending"
 	AttemptPaid      = "paid"

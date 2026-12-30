@@ -181,7 +181,7 @@ func (s *Service) OpenAttempt(ctx, tx, tenantID uuid.UUID, in OpenAttemptInput, 
 - [x] **Bước 1: test thất bại.** `TestVietQR_KnownSamples` (3 chuỗi mẫu từ TT-0, đúng CRC), `TestVietQR_RejectsBadInput`, `TestTransferCode_Alphabet`, `TestExtractTransferCode` (bảng ca: thêm chữ trước sau, mất dấu cách, viết thường, hai mã → lấy mã đầu, không có mã), `TestOpenAttempt_AmountFromOrder`, `TestOpenAttempt_ReusesPending`, `TestWebOrder_BankQR_HoldsOrder`, `TestWebOrder_BankQR_Disabled`, `TestWebOrder_QRUsesServerTotal`, `TestWebOrder_Idempotent_SameAttempt`, `TestGetWebOrderPayment_OtherKey`, `TestExpire_WebOrderCancelled_StockReleased`, `TestExpire_OrderLinkKeepsOrder`, `TestExpire_Rerun`, `TestAttempts_OtherTenant`.
 - [x] **Bước 2:** như TT-1.
 
-Khác plan, theo mã (migration 0903):
+Khác plan, theo mã (migration 0904):
 
 - `NewTransferCode` trả thêm `error` khi nguồn ngẫu nhiên hỏng. Mẫu của `TestVietQR_KnownSamples` lấy từ đặc tả NAPAS và thư viện công khai (nguồn ghi trong test), chưa đối chiếu với chuỗi quét thật của SePay (chờ TT-0).
 - Lịch `cash.expire_attempts` là lệnh (`commands.Handler`), không phải việc trong một transaction như `order/drafts.go`: TT-6 gọi nhà cung cấp ở `Deps.BeforeExpire`, ngoài transaction, trước khi hủy. `nil` là đóng luôn.
