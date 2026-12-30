@@ -72,6 +72,7 @@ const MENU_OF_GROUP: Record<Screen["group"], MenuKey> = {
   "Khuyến mãi": "promo",
   CTV: "affiliate",
   Website: "website",
+  "Kênh bán": "channels",
   "Sản phẩm": "products",
   Kho: "stock",
   "Báo cáo": "reports",
@@ -136,7 +137,15 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
   channels: [
     {
       title: "Cửa hàng",
-      items: ["Tìm hóa đơn", "Bán lẻ", "Bán sỉ", "Hóa đơn nháp", "Hóa đơn điện tử", "Nợ quà tặng"],
+      // Hóa đơn điện tử đã có màn ở `npm run dev:gia` (plan hoa-don-dien-tu.md); trang thật còn khóa tới khi nối API.
+      items: [
+        "Tìm hóa đơn",
+        "Bán lẻ",
+        "Bán sỉ",
+        "Hóa đơn nháp",
+        ...(import.meta.env.MODE === "gia" ? [] : ["Hóa đơn điện tử"]),
+        "Nợ quà tặng",
+      ],
     },
     { title: "Sàn TMĐT", items: ["Shopee", "Tiktok", "Lazada", "Tiki", "Facebook Shop"] },
   ],

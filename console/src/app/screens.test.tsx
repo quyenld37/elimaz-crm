@@ -88,6 +88,7 @@ describe("quy ước trên mọi src/screens/*/route.tsx", () => {
       "Khuyến mãi",
       "CTV",
       "Website",
+      "Kênh bán",
       "Sản phẩm",
       "Kho",
       "Báo cáo",

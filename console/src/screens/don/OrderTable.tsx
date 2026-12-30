@@ -89,6 +89,13 @@ function Status({ o, p, className }: { o: OrderListItem; p: RowProps; className?
     <StatusMenu
       o={menuOrder(o)}
       can={p.can}
+      invoice={{
+        code: o.code,
+        delivered: o.label === "delivered",
+        total: o.grandTotal,
+        buyer: o.customerName,
+        createdAt: o.createdAt,
+      }}
       onAct={(act) => {
         p.onAct(act, o);
       }}

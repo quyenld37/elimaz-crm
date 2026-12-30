@@ -21,6 +21,8 @@ export const NAV_GROUPS = [
   // vụ, Hãng trên web); Banner, Bộ phối, Nhận đơn web dùng lại nhóm này. Thứ tự mục ghim ở
   // screens.test.tsx. "Nhật ký thao tác" ở nhóm "Quản trị".
   "Website",
+  // Hóa đơn điện tử (plan hoa-don-dien-tu.md): màn thật đầu tiên của mục Kênh bán.
+  "Kênh bán",
   "Sản phẩm",
   "Kho",
   // M6: nhóm "Báo cáo" giữa "Kho" và "Hệ thống" (chủ shop chốt thay 27/11).
