@@ -247,3 +247,9 @@ chi tiết đơn; bỏ `qa/fakeQuay.ts` khỏi đường chạy thật (giữ ch
 Cần chủ shop OK deploy. Trên `crm.elimaz.com.vn` bằng Chrome của chủ shop: mở ca → bán tiền mặt → bán chuyển khoản có
 mã giảm giá → trả một món → đổi một món → kết ca. Đối tay: tồn từng mã, tiền mặt cuối ca, Tổng quan, Báo cáo Doanh
 thu, sổ kho, hồ sơ khách. Ghi kết quả vào `docs/bang-chung/kenh-ban/README.md`.
+
+## Ghi chú từ reviewer Q-1 (30/12), làm ở Q-3, Q-4
+
+- `internal/modules/order/returns.go:393` chép kênh đơn gốc sang đơn đổi: luồng đổi hàng online (`order.return`) trên
+  một hóa đơn `store` sẽ bị `Create` từ chối bằng lỗi đầu vào chung. Q-3 chặn rõ (hóa đơn quầy chỉ trả, đổi qua
+  `pos`), có test.

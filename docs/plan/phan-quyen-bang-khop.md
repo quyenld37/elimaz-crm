@@ -659,7 +659,7 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Website | Nhận đơn từ website | `order.web_intake.manage` | ready | GĐ |
 | Bán tại quầy | Kết ca | `pos.shift` | ready | GĐ, CHT, TNCS, TN |
 
-Người có Lập kỳ chi hoặc Duyệt kỳ chi tự có khóa kèm `affiliate.read` để mở được màn. ID các dòng này có tiền tố `crm/`. Tổng ô mặc định 175 và 103 chỉ đếm 438 dòng của Nhanh.
+Người có Lập kỳ chi hoặc Duyệt kỳ chi tự có khóa kèm `affiliate.read` để mở được màn. ID các dòng này có tiền tố `crm/`. Tổng ô mặc định 177 và 103 chỉ đếm 438 dòng của Nhanh.
 
 Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt Coupon (Mã giảm giá)", `fulfillment.read` đi kèm dòng "Danh sách đơn đặt hàng".
 
