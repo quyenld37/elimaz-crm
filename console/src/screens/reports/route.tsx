@@ -1,7 +1,7 @@
 // Mục Báo cáo (tự đăng ký, quy ước src/app/loadScreens.ts). Menu chỉ có "Tổng quan" và một mục "Báo cáo" (trang danh
 // sách /bao-cao); mỗi báo cáo có đường riêng, ẩn khỏi menu, sáng mục "Báo cáo" (plan docs/plan/bao-cao.md).
 import type { ScreenRoute } from "../../app/loadScreens";
-import { LEDGER_PATH, REPORT_ACCESS } from "./catalog";
+import { LEDGER_PATH, REPORT_ACCESS, SHIFT_REPORT_PATH } from "./catalog";
 import { LedgerReport } from "./ledger/LedgerReport";
 import { Overview } from "./overview/Overview";
 import { MovedTo, ReportIndex } from "./ReportIndex";
@@ -95,7 +95,8 @@ export const screens: readonly ScreenRoute[] = [
     group: "Báo cáo",
     permission: "report.sales.read",
     orPermissions: ["report.inventory.read"],
-    also: [...REPORTS, ...MOVED].map((s) => s.path),
+    // Báo cáo kết ca là màn của bán tại quầy (src/screens/quay), vẫn sáng mục "Báo cáo".
+    also: [...[...REPORTS, ...MOVED].map((s) => s.path), SHIFT_REPORT_PATH],
     order: 20,
     element: <ReportIndex />,
   },

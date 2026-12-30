@@ -4,10 +4,10 @@ Lập 24/12/2026, đi cùng `phan-quyen.md` (việc 3, 7). Dòng lấy từ `doc
 
 | Loại | Nghĩa là | Ô trên màn | Số dòng |
 |---|---|---|---|
-| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 12 |
+| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 13 |
 | Tách quyền | CRM làm được việc này nhưng quyền đang gộp với việc khác; thêm quyền mới, quyền cũ giữ tên | Tích được khi tách xong | 40 |
 | Chờ máy chủ | Plan đã chốt làm, máy chủ chưa có | Tích được khi máy chủ xong | 15 |
-| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 371 |
+| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 370 |
 | **Tổng** | | | **438** |
 
 Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng kia, nên dòng "Tách quyền" không được cho tích trước khi tách.
@@ -224,7 +224,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Import trạng thái đơn hàng | Khóa |  | Đang khóa ở `don-hang.md` |
 | In nhãn đơn hàng | Có sẵn quyền | `fulfillment.print` | Trên Nhanh, thiếu ô này thì cả 4 kiểu in đều mất |
 | Xuất excel danh sách đơn hàng | Khóa |  | Nút Xuất dữ liệu đang khóa |
-| Đối soát đơn tự vận chuyển | Khóa |  | Đang khóa ở `don-hang.md` |
+| Đối soát đơn tự vận chuyển | Có sẵn quyền | `cash.statements.import` (kèm `cash.statements.confirm`, `files.upload`) | Mở ở DS-3 (30/12/2026): Đối soát COD, nhập và chốt bảng kê. Tích sẵn cho Kế toán, không theo ô tích của Nhanh; điều chỉnh sổ (`cash.adjust`) vẫn chỉ chủ shop |
 | Cho tự sửa chiết khấu đơn hàng | Tách quyền | `order.create`, `order.update` |  |
 | Đóng gói đơn hàng | Khóa | `fulfillment.pack` | Màn Đóng gói quét mã đang khóa |
 | Sửa thanh toán đơn sau khi đã gửi HVC kết nối riêng | Khóa |  | Đang khóa ở `don-hang.md` |
@@ -669,7 +669,7 @@ Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt C
 
 ## Quyền CRM có mà Nhanh không có dòng
 
-53 quyền: của CTV, Hộp chat, Live; đi kèm một dòng khác (ghi ở cột Ghi chú phía trên); hoặc của việc chưa có màn. Mở màn nào thì xếp dòng cho màn đó; chưa xếp thì chỉ tài khoản chủ có. `realtime.subscribe` mọi nhân viên đều có, không hiện.
+51 quyền: của CTV, Hộp chat, Live; đi kèm một dòng khác (ghi ở cột Ghi chú phía trên); hoặc của việc chưa có màn. Mở màn nào thì xếp dòng cho màn đó; chưa xếp thì chỉ tài khoản chủ có. `realtime.subscribe` mọi nhân viên đều có, không hiện.
 
 | Quyền | Việc |
 |---|---|
@@ -687,8 +687,6 @@ Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt C
 | `fulfillment.quote` | So phí các hãng cho đơn giao từ kho được giao |
 | `fulfillment.callbacks.work` | Làm danh sách gọi lại khách giao thất bại: ghi kết quả, nhận việc |
 | `inventory.aged.read` | Xem hàng giữ quá hạn của kho được giao |
-| `cash.statements.import` | Nhập bảng kê COD của hãng |
-| `cash.statements.confirm` | Chốt bảng kê COD (ghi tiền về sổ) |
 | `cash.adjust` | Điều chỉnh sổ COD có xem trước và lý do |
 | `cash.payments.record` | Ghi phiếu thu, cọc, chuyển khoản trên đơn |
 | `cash.refunds.waive` | Đóng khoản hoàn "không hoàn" kèm lý do (khách đồng ý mất cọc) |

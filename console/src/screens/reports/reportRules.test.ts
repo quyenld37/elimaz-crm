@@ -53,7 +53,7 @@ describe("visibleReports", () => {
   const items = (p: string[]) => visibleReports(only(...p)).flatMap((g) => g.items);
   const paths = (p: string[]) => items(p).flatMap((i) => (i.path === undefined ? [] : [i.path]));
 
-  it("bảy nhóm đúng tên và thứ tự", () => {
+  it("tám nhóm đúng tên và thứ tự", () => {
     expect(visibleReports(only(...SALES, "report.inventory.read")).map((g) => g.title)).toEqual([
       "Doanh thu",
       "Đơn hàng",
@@ -61,6 +61,7 @@ describe("visibleReports", () => {
       "Sản phẩm",
       "Khách hàng",
       "Khuyến mại",
+      "Bán lẻ",
       "Sổ kế toán",
     ]);
   });
@@ -71,6 +72,7 @@ describe("visibleReports", () => {
       "/bao-cao/trang-thai",
       "/bao-cao/kenh-ban",
       "/bao-cao/ban-chay",
+      "/bao-cao/ket-ca",
       ...LEDGER_PATHS,
     ]);
     expect(paths(["report.inventory.read"])).toEqual(["/bao-cao/ton-kho"]);
@@ -84,10 +86,9 @@ describe("visibleReports", () => {
       ["report.source.read", "/bao-cao/kenh-ban"],
       ["report.best_sellers.read", "/bao-cao/ban-chay"],
     ] as const) {
-      // Sổ kế toán dùng chung khóa với báo cáo Doanh thu.
-      expect(paths([key, "report.sales.read"])).toEqual(
-        key === "report.revenue.read" ? [path, ...LEDGER_PATHS] : [path],
-      );
+      // Báo cáo kết ca (bán tại quầy) và Sổ kế toán dùng chung khóa với Doanh thu.
+      const also = key === "report.revenue.read" ? ["/bao-cao/ket-ca", ...LEDGER_PATHS] : [];
+      expect(paths([key, "report.sales.read"])).toEqual([path, ...also]);
       expect(paths([key])).toEqual([]);
     }
     expect(paths(["report.sales.read"])).toEqual([]);

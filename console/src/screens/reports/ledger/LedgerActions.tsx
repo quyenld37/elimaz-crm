@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { LockedMenu, Popup, PopupBody, PopupFooter, vnToday } from "../../../shared/khung";
 import { printFrame } from "../../../shared/in/PrintFrame";
 import { useShopProfile } from "../../../shared/shopProfile";
+import { useReportAccess } from "../reportAccess";
 import { holderMissing, ledgerForm, periodText, type Holder, type LedgerForm, type Made } from "./ledgerForm";
 import { ledgerPrintDoc } from "./ledgerPrint";
 import { download, ledgerXlsx } from "./ledgerXlsx";
@@ -71,6 +72,8 @@ export function LedgerActions({
 }) {
   const [sp] = useSearchParams();
   const shop = useShopProfile();
+  // Xuất tệp theo cùng quyền với nút Xuất Excel của các báo cáo khác (report.export toàn shop).
+  const { canExport } = useReportAccess();
   const [printing, setPrinting] = useState(false);
   const failed = useRef(false);
   const form = () => ledgerForm(made, shop.data?.business ?? NO_HOLDER, vnToday(new Date()));
@@ -96,9 +99,11 @@ export function LedgerActions({
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button variant="outline" disabled={disabled || shop.isLoading} onClick={exportFile} className="max-md:h-9">
-        <Download /> Xuất dữ liệu
-      </Button>
+      {canExport && (
+        <Button variant="outline" disabled={disabled || shop.isLoading} onClick={exportFile} className="max-md:h-9">
+          <Download /> Xuất dữ liệu
+        </Button>
+      )}
       <Button
         variant="outline"
         disabled={disabled || shop.isLoading}

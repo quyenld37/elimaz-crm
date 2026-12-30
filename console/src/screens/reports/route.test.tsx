@@ -21,6 +21,7 @@ const PAGES = [
   "/bao-cao/van-chuyen",
   "/bao-cao/chiet-khau",
   "/bao-cao/tep-xuat",
+  "/bao-cao/ket-ca",
 ];
 
 describe("route.tsx của màn Báo cáo", () => {

@@ -1,18 +1,14 @@
 // @vitest-environment jsdom
 // Màn Bán lẻ gửi gì lên máy chủ khi bấm Lưu, và các ca không được lưu (docs/plan/kenh-ban.md, việc A2).
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect, it } from "vitest";
 import { emptyWrites, meReply, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
 import { BILLS_STORAGE_KEY, newBill } from "./bills";
+import { cleanScreenAfterEach, grant } from "./quayTestkit";
 import { screens } from "./route";
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-  localStorage.clear();
-});
+cleanScreenAfterEach();
 
-const grant = (permission: string) => ({ permission, scope: { type: "all" as const, id: "" } });
 const SKU = "EA27.044-XANH-S";
 const hit = (available: number) => ({
   variantId: "v1",
@@ -33,7 +29,8 @@ interface Fake extends WriteQueue {
   shiftOpen: boolean;
   available: number;
 }
-const SHIFT = { id: "s1", openedAt: "2026-12-30T01:00:00Z", openingCash: 2_000_000, openedByName: "Chủ shop" };
+// Ca mở hôm nay: ca mở từ hôm trước thì màn chặn bán (việc A6).
+const SHIFT = { id: "s1", openedAt: new Date().toISOString(), openingCash: 2_000_000, openedByName: "Chủ shop" };
 
 function api(over: Partial<Fake> = {}): Fake {
   return stubApi<Fake>(
