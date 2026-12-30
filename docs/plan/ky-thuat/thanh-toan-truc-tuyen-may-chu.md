@@ -9,7 +9,7 @@
 
 **Công nghệ:** Go, pgx, sqlc, ogen, goose. Không thêm thư viện: chuỗi VietQR tự dựng bằng hàm thuần, ảnh QR do màn và web vẽ (`uqr` đã có). **Spec:** `docs/plan/thanh-toan-truc-tuyen.md`, `docs/luong-nhanh/thanh-toan-truc-tuyen.md`. **Làn:** B.
 
-## Khác plan module, chủ shop cần biết
+## Khác plan module (chủ shop duyệt cả bốn đề xuất 30/12/2026: "Duyệt, dựng màn")
 
 | # | Plan module ghi | Mã đang chạy | Đề xuất |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # Plan module Thanh toán trực tuyến
 
-Trạng thái: **chủ shop duyệt plan 30/12/2026**; chưa code. Plan kỹ thuật: `ky-thuat/thanh-toan-truc-tuyen-man-hinh.md`, `ky-thuat/thanh-toan-truc-tuyen-may-chu.md` (có bảng bốn điểm khác plan này, chờ chủ shop chốt). Nội dung đã chốt: `docs/luong-nhanh/thanh-toan-truc-tuyen.md`. Giao diện: `DESIGN.md`.
+Trạng thái: **chủ shop duyệt plan 30/12/2026**; chưa code. Plan kỹ thuật: `ky-thuat/thanh-toan-truc-tuyen-man-hinh.md`, `ky-thuat/thanh-toan-truc-tuyen-may-chu.md` . **Chủ shop duyệt plan kỹ thuật và bốn điểm đổi 30/12:** Khôi phục đơn đưa đơn về Đã xác nhận (không phải Mới); tiền không khớp đơn nào thì nút là "Đã hoàn tay" kèm ghi chú; khóa đã nhập chỉ ghi "Đã có khóa"; quyền mới `payment.settings.manage`. Mockup luồng: `thanh-toan-truc-tuyen-mockup.html`. Nội dung đã chốt: `docs/luong-nhanh/thanh-toan-truc-tuyen.md`. Giao diện: `DESIGN.md`.
 Làm lần lượt từ việc 1. Xong việc nào đánh dấu `[x]` ở mục "Tiến độ". Phát sinh khác plan thì dừng và hỏi.
 
 **Mục tiêu:** khách chọn "Chuyển khoản QR" trên web → quét mã → CRM tự biết tiền đã về → đơn thành đã thanh toán, thu hộ 0đ, đi tiếp như mọi đơn. Tiền về lệch (trễ, thiếu, thừa, trùng, sai nội dung) luôn có chỗ ghi và có người xử lý.
