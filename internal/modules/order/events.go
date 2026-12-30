@@ -71,6 +71,9 @@ func (o Order) AuditFields() map[string]any {
 		"code": o.Code, "status": o.Status, "subtotal": o.Subtotal, "shippingFee": o.ShippingFee,
 		"grandTotal": o.GrandTotal, "codAmount": o.CODAmount, "items": len(o.Items), "version": o.Version,
 	}
+	if o.PointsRedeemed > 0 {
+		m["pointsRedeemed"] = o.PointsRedeemed
+	}
 	if o.AddressFilled {
 		m["shipToFilled"] = true // khóa có chữ "address" bị logging.Redact che
 	}

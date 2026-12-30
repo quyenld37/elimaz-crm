@@ -111,6 +111,7 @@ type CreateInput struct {
 	Lines                            []LineInput
 	OrderDiscount                    int64
 	CouponCode                       string
+	PointsRedeemed                   int // số điểm khách tiêu (TD-5); 0: không tiêu
 	ShippingFee                      int64
 	Intent                           string
 	CarrierNote                      string
@@ -160,8 +161,9 @@ type CreateResult struct {
 //  4. customer.Writer.FindOrCreateForOrder; đã chọn khách mà SĐT thuộc nhóm khác → WarningPhoneBelongsToOtherCustomer.
 //     Hồ sơ chưa có địa chỉ nào thì nhận địa chỉ giao của đơn (customerOf).
 //  5. Chèn đơn (mã từ nextCode, cod_amount = grand_total; nháp hạn now + DraftTTL), dòng theo thứ tự nhập.
-//  6. Có CouponCode: promotion.Writer.Redeem (nhóm 10; bị từ chối → *promotion.RejectError, bên gọi lùi cả lần tạo),
-//     tính lại tiền bằng pricing.Compute với CouponDiscount, ghi tổng đơn và phần chia về dòng (applyCoupon).
+//  6. Có CouponCode: promotion.Writer.Redeem (nhóm 10; bị từ chối → *promotion.RejectError, bên gọi lùi cả lần tạo); có
+//     PointsRedeemed: promotion.SetOrderRedeem sau mã, vì trần tính trên tiền sau mã. Tính lại tiền, ghi tổng đơn và phần
+//     chia về dòng (applyDiscounts).
 //  7. Giữ hàng (inventory.Writer.Reserve, theo variant_id tăng dần; thiếu → *OutOfStockError, trừ đơn nhân viên lên:
 //     staffOrder, được vượt tồn).
 //  8. recordCreated: lịch sử, sự kiện order.created (+ order.confirmed), báo hiệu.
@@ -218,8 +220,8 @@ func (w Writer) create(ctx context.Context, tx pgx.Tx, in CreateInput, web *webP
 	if err != nil {
 		return CreateResult{}, err
 	}
-	if p.coupon != "" {
-		if err := w.applyCoupon(ctx, tx, p, d, cust, id, itemIDs, a, now); err != nil {
+	if p.coupon != "" || in.PointsRedeemed > 0 {
+		if err := w.applyDiscounts(ctx, tx, p, d, cust, id, itemIDs, a, now); err != nil {
 			return CreateResult{}, err
 		}
 	}
@@ -283,7 +285,7 @@ func prepare(in CreateInput) (prepared, error) {
 		p.oType = OrderTypeShip
 	}
 	if in.IdempotencyKey == uuid.Nil || len(in.Lines) == 0 || len(in.Lines) > maxItems ||
-		!money(in.ShippingFee) || !money(in.OrderDiscount) ||
+		!money(in.ShippingFee) || !money(in.OrderDiscount) || !validPoints(in.PointsRedeemed) ||
 		!slices.Contains([]string{ChannelManual, ChannelFacebook, ChannelWeb}, p.channel) ||
 		!slices.Contains([]string{OrderTypeShip, OrderTypeExchange}, p.oType) ||
 		!optText(in.CarrierNote, maxCarrierNoteRunes) || !optText(in.ExternalRef, maxExternalRefRunes) ||
@@ -366,6 +368,8 @@ func cleanAddress(in ShipAddress) (*ShipAddress, error) {
 
 func money(v int64) bool { return v >= 0 && v <= maxMoney }
 
+func validPoints(n int) bool { return n >= 0 && n <= promotion.MaxRedeemPoints }
+
 // optText: rỗng, hoặc chữ hợp lệ không quá limit ký tự.
 func optText(s string, limit int) bool { return s == "" || validText(s, limit) }
 
@@ -425,6 +429,7 @@ type fingerprint struct {
 	Conversation, ChannelAccount, Replaced  *uuid.UUID
 	Lines                                   []LineInput
 	ShippingFee, OrderDiscount              int64
+	Points                                  int
 	Address                                 ShipAddress
 }
 
@@ -441,7 +446,7 @@ func (p prepared) fingerprint() []byte {
 		CarrierNote: p.in.CarrierNote, Type: p.oType, TrafficSource: p.in.TrafficSourceID, Customer: p.in.Customer.CustomerID,
 		CareBy: p.in.CareBy, Conversation: p.in.ConversationID, ChannelAccount: p.in.ChannelAccountID,
 		Replaced: p.in.ReplacedReturnID, ShippingFee: p.in.ShippingFee, OrderDiscount: p.in.OrderDiscount,
-		Coupon: strings.ToUpper(p.coupon),
+		Coupon: strings.ToUpper(p.coupon), Points: p.in.PointsRedeemed,
 	}
 	f.Lines = slices.Clone(p.lines)
 	for i := range f.Lines {
@@ -461,7 +466,7 @@ func storedFingerprint(o Order, coupon string, withCustomer, auto bool) []byte {
 		Seller: o.SellerID, Warehouse: o.WarehouseID, Channel: o.Channel, CarrierNote: o.CarrierNote, Type: o.OrderType,
 		TrafficSource: o.TrafficSourceID, CareBy: o.CareBy, Conversation: o.ConversationID,
 		ChannelAccount: o.ChannelAccountID, Replaced: o.ReplacedReturnID, ShippingFee: o.ShippingFee,
-		OrderDiscount: o.OrderDiscount, Address: o.ShipAddress,
+		OrderDiscount: o.OrderDiscount, Points: o.PointsRedeemed, Address: o.ShipAddress,
 	}
 	if o.ExternalRef != nil {
 		f.ExternalRef = *o.ExternalRef

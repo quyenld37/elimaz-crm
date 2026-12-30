@@ -13,7 +13,7 @@ import (
 )
 
 // ReopenOrder (POST /api/v1/orders/{id}/reopen, order.confirm; ADR-51): mở lại đơn đã hủy của người bán mặc định ở
-// version → 200 đơn đã xác nhận: giữ hàng, mã giảm giá, tiền đã thu tính lại. Từ chối (hết hàng, mã không dùng lại được,
+// version → 200 đơn đã xác nhận: giữ hàng, mã giảm giá, tiền đã thu tính lại. Từ chối (hết hàng, mã, điểm không dùng lại được,
 // thiếu địa chỉ, trạng thái, version cũ) không đổi gì, không lưu theo khóa. Audit order.reopen.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
@@ -21,7 +21,7 @@ func (h *handler) ReopenOrder(ctx context.Context, req *gen.ReopenOrderRequest, 
 	if h.d.Cash == nil {
 		return nil, errNoCash
 	}
-	in := order.ReopenInput{Version: req.Version, DropCoupon: req.DropCoupon.Or(false)}
+	in := order.ReopenInput{Version: req.Version, DropCoupon: req.DropCoupon.Or(false), DropPoints: req.DropPoints.Or(false)}
 	out, err := h.orderWriteAsDefaultSeller(ctx, http.StatusOK, isOrderEditRefusal, "mở lại đơn", func(tx pgx.Tx, _ order.Writer,
 		u identity.AuthUser, seller uuid.UUID, a order.Actor,
 	) (any, error) {
@@ -35,6 +35,7 @@ func (h *handler) ReopenOrder(ctx context.Context, req *gen.ReopenOrderRequest, 
 		}
 		after := o.AuditFields()
 		after["couponDropped"], after["shipToFilled"] = in.DropCoupon, o.AddressFilled
+		after["pointsDropped"] = in.DropPoints
 		return orderOut(o), h.audit(ctx, tx, u, "order.reopen", "order", o.ID, before.AuditFields(), after)
 	})
 	if err != nil {

@@ -7,8 +7,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/order/internal/pricing"
 	"elimaz.com.vn/crm/internal/modules/order/internal/state"
 )
+
+// PriceWith cho test gói order_test tính tiền đơn có mã, điểm; bases: nền mã của đơn có dòng cấm mã (nil khi không có).
+func PriceWith(in pricing.Input, before pricing.Totals, bases []int64) (pricing.Totals, error) {
+	return priceWith(in, before, bases)
+}
 
 // NextReturnCode cho test gói order_test gọi hàm sinh mã phiếu trả (chỉ có trong test).
 func NextReturnCode(ctx context.Context, tx pgx.Tx) (string, error) { return nextReturnCode(ctx, tx) }

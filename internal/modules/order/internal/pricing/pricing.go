@@ -1,4 +1,4 @@
-// Package pricing tính tiền đơn: tiền dòng, giảm dòng, giảm cấp đơn và mã giảm giá chia về từng dòng, phí giao, tổng
+// Package pricing tính tiền đơn: tiền dòng, giảm dòng, giảm cấp đơn, mã giảm giá và tiêu điểm chia về từng dòng, phí giao, tổng
 // đơn, tỷ lệ giảm tay và tiền hoàn từng phần. Thuần Go, không database; là chỗ duy nhất tính tổng đơn (Global
 // Constraints của kế hoạch M2). Tiền là int64 đồng trong [0, MaxMoney]; mọi phép chia làm tròn xuống; phần lẻ khi chia
 // giảm cấp đơn dồn vào dòng có Base lớn nhất (Q4). Màn hình (Task M2-27) làm cùng thuật toán, kiểm bằng
@@ -20,7 +20,7 @@ const MaxMoney int64 = 1<<53 - 1
 var (
 	// ErrLineDiscountExceeds: giảm dòng lớn hơn tiền dòng (Gross).
 	ErrLineDiscountExceeds = errors.New("pricing: giảm dòng lớn hơn tiền dòng")
-	// ErrOrderDiscountExceeds: giảm cấp đơn cộng mã giảm giá lớn hơn tổng tiền dòng sau giảm dòng (Σ Base).
+	// ErrOrderDiscountExceeds: giảm cấp đơn cộng mã giảm giá và tiêu điểm lớn hơn tổng tiền dòng sau giảm dòng (Σ Base).
 	ErrOrderDiscountExceeds = errors.New("pricing: giảm cấp đơn lớn hơn tiền hàng sau giảm dòng")
 	// ErrNegative: số lượng, đơn giá, một khoản giảm hay phí giao âm.
 	ErrNegative = errors.New("pricing: số âm")
@@ -35,36 +35,40 @@ type Line struct {
 	UnitPrice, LineDiscount int64
 }
 
-// Input là đầu vào của Compute. OrderDiscount là giảm tay cấp đơn; CouponDiscount là tiền của mã giảm giá.
+// Input là đầu vào của Compute. OrderDiscount là giảm tay cấp đơn; CouponDiscount là tiền của mã giảm giá;
+// PointsDiscount là tiền giảm do tiêu điểm (TD-5).
 type Input struct {
-	Lines                                      []Line
-	OrderDiscount, CouponDiscount, ShippingFee int64
+	Lines                                                      []Line
+	OrderDiscount, CouponDiscount, PointsDiscount, ShippingFee int64
 }
 
 // LineTotals là tiền của một dòng: Gross = Qty × UnitPrice, Base = Gross − LineDiscount, Allocated là phần giảm cấp
-// đơn và mã chia về dòng, Net = Base − Allocated (doanh thu dòng, căn cứ tiền hoàn).
+// đơn, mã và điểm chia về dòng, Net = Base − Allocated (doanh thu dòng, căn cứ tiền hoàn).
 type LineTotals struct {
 	Key                         int
 	Gross, Base, Allocated, Net int64
 }
 
-// Totals là tiền của đơn. Subtotal = Σ Gross; DiscountTotal = LineDiscountTotal + OrderDiscount + CouponDiscount;
+// Totals là tiền của đơn. Subtotal = Σ Gross; DiscountTotal = LineDiscountTotal + OrderDiscount + CouponDiscount +
+// PointsDiscount;
 // GrandTotal = Subtotal − DiscountTotal + ShippingFee = Σ Net + ShippingFee. Lines cùng thứ tự với Input.Lines.
 type Totals struct {
-	Subtotal, LineDiscountTotal, OrderDiscount, CouponDiscount, DiscountTotal, ShippingFee, GrandTotal int64
-	Lines                                                                                              []LineTotals
+	Subtotal, LineDiscountTotal, OrderDiscount, CouponDiscount, PointsDiscount int64
+	DiscountTotal, ShippingFee, GrandTotal                                     int64
+	Lines                                                                      []LineTotals
 }
 
 // Compute tính tiền đơn. Thứ tự kiểm: số âm (ErrNegative), số vượt MaxMoney (ErrMoneyOverflow), rồi từng dòng theo
-// thứ tự (tích tràn, giảm dòng lớn hơn Gross, tạm tính cộng tới dòng đó tràn), rồi giảm cấp đơn cộng mã tràn, giảm cấp
+// thứ tự (tích tràn, giảm dòng lớn hơn Gross, tạm tính cộng tới dòng đó tràn), rồi giảm cấp đơn cộng mã và điểm tràn, giảm cấp
 // đơn quá Σ Base, tổng đơn tràn. Lỗi thì Totals rỗng.
 func Compute(in Input) (Totals, error) {
 	if err := validate(in); err != nil {
 		return Totals{}, err
 	}
 	t := Totals{
-		OrderDiscount: in.OrderDiscount, CouponDiscount: in.CouponDiscount, ShippingFee: in.ShippingFee,
-		Lines: make([]LineTotals, len(in.Lines)),
+		OrderDiscount: in.OrderDiscount, CouponDiscount: in.CouponDiscount, PointsDiscount: in.PointsDiscount,
+		ShippingFee: in.ShippingFee,
+		Lines:       make([]LineTotals, len(in.Lines)),
 	}
 	bases := make([]int64, len(in.Lines))
 	for i, l := range in.Lines {
@@ -83,6 +87,9 @@ func Compute(in Input) (Totals, error) {
 		t.Lines[i] = LineTotals{Key: l.Key, Gross: gross, Base: bases[i]}
 	}
 	orderLevel, ok := addMoney(in.OrderDiscount, in.CouponDiscount)
+	if ok {
+		orderLevel, ok = addMoney(orderLevel, in.PointsDiscount)
+	}
 	if !ok {
 		return Totals{}, ErrMoneyOverflow
 	}
@@ -101,11 +108,11 @@ func Compute(in Input) (Totals, error) {
 }
 
 func validate(in Input) error {
-	nums := make([]int64, 0, 3*len(in.Lines)+3)
+	nums := make([]int64, 0, 3*len(in.Lines)+4)
 	for _, l := range in.Lines {
 		nums = append(nums, l.Qty, l.UnitPrice, l.LineDiscount)
 	}
-	nums = append(nums, in.OrderDiscount, in.CouponDiscount, in.ShippingFee)
+	nums = append(nums, in.OrderDiscount, in.CouponDiscount, in.PointsDiscount, in.ShippingFee)
 	if slices.ContainsFunc(nums, func(x int64) bool { return x < 0 }) {
 		return ErrNegative
 	}
@@ -158,7 +165,7 @@ func Allocate(bases []int64, amount int64) []int64 {
 	return out
 }
 
-// ManualDiscountBP là tỷ lệ giảm tay (giảm dòng + giảm cấp đơn, không tính mã giảm giá; Q3) trên tạm tính, đơn vị
+// ManualDiscountBP là tỷ lệ giảm tay (giảm dòng + giảm cấp đơn, không tính mã giảm giá, tiêu điểm; Q3) trên tạm tính, đơn vị
 // 1/10.000, làm tròn lên: ceil((LineDiscountTotal + OrderDiscount) × 10000 / Subtotal). Không giảm tay (kể cả
 // Subtotal = 0) → 0. t lấy từ Compute nên kết quả trong [0, 10000]. Totals không thể có từ Compute (số âm, có giảm mà
 // Subtotal = 0, tỷ lệ vượt int64) trả math.MaxInt64: luôn vượt ngưỡng duyệt, không bao giờ lọt qua duyệt.

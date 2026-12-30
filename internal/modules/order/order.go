@@ -107,7 +107,7 @@ type Item struct {
 }
 
 // Order là một đơn kèm dòng đơn theo position. Trường M2 (Task M2-05; 05 mục 2): DiscountTotal = LineDiscountTotal +
-// OrderDiscount + CouponDiscount; CODAmount = max(GrandTotal − PrepaidTotal, 0); ShipPhone là SĐT giao đã chuẩn hóa
+// OrderDiscount + CouponDiscount + PointsDiscount (PointsRedeemed điểm khách tiêu, TD-5); CODAmount = max(GrandTotal − PrepaidTotal, 0); ShipPhone là SĐT giao đã chuẩn hóa
 // (rỗng khi không chuẩn hóa được); con trỏ nil là chưa có.
 type Order struct {
 	ID, SellerID, CustomerID                                    uuid.UUID
@@ -127,7 +127,8 @@ type Order struct {
 	ShipPhone                                                    logging.Phone
 	AddressComplete, DuplicateSuspect                            bool
 	LineDiscountTotal, OrderDiscount, CouponDiscount             int64
-	PrepaidTotal                                                 int64
+	PointsRedeemed                                               int
+	PointsDiscount, PrepaidTotal                                 int64
 	CarrierNote                                                  string
 	WebShipping                                                  *WebShipChoice // hãng khách chọn trên website (Task 490); nil: không có
 	CreatedBy, CareBy, ConfirmedBy, DiscountApprovedBy           *uuid.UUID
@@ -211,7 +212,7 @@ func orderFromBase(r store.GetOrderBaseRow) Order {
 		ExternalRef: textPtr(r.ExternalRef), CancelReason: textPtr(r.CancelReason), CancelNote: textPtr(r.CancelNote),
 		ShipPhone: logging.Phone(r.ShipPhone), AddressComplete: r.AddressComplete, DuplicateSuspect: r.DuplicateSuspect,
 		LineDiscountTotal: r.LineDiscountTotal, OrderDiscount: r.OrderDiscount, CouponDiscount: r.CouponDiscount,
-		PrepaidTotal: r.PrepaidTotal, CarrierNote: r.CarrierNote, CreatedBy: uuidPtr(r.CreatedBy),
+		PointsRedeemed: int(r.PointsRedeemed), PointsDiscount: r.PointsDiscount, PrepaidTotal: r.PrepaidTotal, CarrierNote: r.CarrierNote, CreatedBy: uuidPtr(r.CreatedBy),
 		CareBy: uuidPtr(r.CareBy), ConfirmedBy: uuidPtr(r.ConfirmedBy), DiscountApprovedBy: uuidPtr(r.DiscountApprovedBy),
 		DraftExpiresAt: timePtr(r.DraftExpiresAt), ConfirmedAt: timePtr(r.ConfirmedAt),
 		DiscountApprovedAt: timePtr(r.DiscountApprovedAt), CancelledAt: timePtr(r.CancelledAt), UpdatedAt: r.UpdatedAt,

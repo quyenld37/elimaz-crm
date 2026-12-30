@@ -231,7 +231,7 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 		ExternalRef: req.ExternalRef.Or(""), TrafficSourceID: optUUID(req.TrafficSourceId),
 		OrderDiscount: int64(req.OrderDiscount.Or(0)), ShippingFee: int64(req.ShippingFee),
 		Intent: string(req.Intent.Or("")), CarrierNote: req.CarrierNote.Or(""), CareBy: optUUID(req.CareBy),
-		CouponCode: req.CouponCode.Or(""),
+		CouponCode: req.CouponCode.Or(""), PointsRedeemed: int(req.PointsRedeemed.Or(0)),
 	}
 	c, hasCust := req.Customer.Get()
 	switch {
@@ -330,7 +330,7 @@ func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.Create
 // isOrderRefusal: lỗi nghiệp vụ của lần tạo đơn (trả cho client, không lưu theo khóa), kể cả kho giữ hàng ngoài phạm
 // vi của người gọi (errForbiddenTarget, Task 411: được cấp kho rồi gửi lại cùng khóa thì xử lý lại).
 func isOrderRefusal(err error) bool {
-	for _, e := range append(prepaidRefusals(),
+	for _, e := range append(append(prepaidRefusals(), redeemRefusals()...),
 		errForbiddenTarget, conversation.ErrNotFound, conversation.ErrOrderCustomerMismatch,
 		order.ErrOutOfStock, order.ErrNotForSale, order.ErrMixedSellers, order.ErrTotalOverflow, order.ErrInvalidInput,
 		order.ErrDuplicateOrder, order.ErrVariantNotFound, order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds,
@@ -477,7 +477,9 @@ func orderOut(o order.Order) *gen.Order {
 		PaymentStatus:     gen.NewOptOrderPaymentStatus(gen.OrderPaymentStatus(o.PaymentStatus)),
 		LineDiscountTotal: gen.NewOptMoney(gen.Money(o.LineDiscountTotal)), OrderDiscount: gen.NewOptMoney(gen.Money(o.OrderDiscount)),
 		CouponDiscount: gen.NewOptMoney(gen.Money(o.CouponDiscount)), DiscountTotal: gen.NewOptMoney(gen.Money(o.DiscountTotal)),
-		PrepaidTotal: gen.NewOptMoney(gen.Money(o.PrepaidTotal)), DuplicateSuspect: gen.NewOptBool(o.DuplicateSuspect),
+		PointsRedeemed: gen.NewOptPointsRedeemed(gen.PointsRedeemed(o.PointsRedeemed)),
+		PointsDiscount: gen.NewOptMoney(gen.Money(o.PointsDiscount)),
+		PrepaidTotal:   gen.NewOptMoney(gen.Money(o.PrepaidTotal)), DuplicateSuspect: gen.NewOptBool(o.DuplicateSuspect),
 		ShipAddress: gen.NewOptAddress(shipAddressOut(o.ShipAddress, "", "", customer.OldArea{})),
 	}
 	if o.PendingReason != "" {

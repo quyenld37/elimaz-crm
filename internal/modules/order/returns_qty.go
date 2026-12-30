@@ -251,15 +251,18 @@ func (w Writer) receive(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, l lo
 	return w.moveReturnOrder(ctx, tx, l, state.Delivered, a, now)
 }
 
-// releaseCarrierCoupon trả lượt mã của đơn khi kho nhận phiếu hoàn của hãng (giao không thành, khách chưa nhận hàng;
+// releaseCarrierDiscounts trả lượt mã và điểm đã tiêu của đơn khi kho nhận phiếu hoàn của hãng (giao không thành, khách chưa nhận hàng;
 // Task 433, C-04): promotion.Release lý do carrier_returned, như hủy trước khi giao (ADR-46 nhóm 10, trước tồn nhóm 11;
 // mã tắt release_on_cancel giữ lượt). Phiếu giao một phần (khách đã nhận phần còn lại): không đổi gì.
-func releaseCarrierCoupon(ctx context.Context, tx pgx.Tx, l lockedReturn) error {
+func releaseCarrierDiscounts(ctx context.Context, tx pgx.Tx, l lockedReturn) error {
 	if l.r.Kind != ReturnCarrier {
 		return nil
 	}
 	if _, err := promotion.Release(ctx, tx, l.order.ID, reasonCarrierReturned); err != nil {
 		return fmt.Errorf("trả lượt mã của đơn hãng hoàn: %w", err)
+	}
+	if err := promotion.ReleaseOrderRedeem(ctx, tx, l.order.ID); err != nil {
+		return fmt.Errorf("trả điểm đã tiêu của đơn hãng hoàn: %w", err)
 	}
 	return nil
 }
@@ -304,7 +307,7 @@ func markReceived(ctx context.Context, l lockedReturn, lines []qtyLine, a Actor,
 	return total, nil
 }
 
-// receiveCarrier: phiếu hoàn của hãng trả lượt mã của đơn trước (releaseCarrierCoupon); rồi nhả giữ hàng in_transit
+// receiveCarrier: phiếu hoàn của hãng trả lượt mã, điểm đã tiêu của đơn trước (releaseCarrierDiscounts); rồi nhả giữ hàng in_transit
 // của mọi dòng (kiện hoàn đã về kho), chuyển số hỏng sang ngăn hỏng, ghi số thiếu là thất lạc, rồi: phiếu hoàn của
 // hãng → đơn confirmed → returned (order.returned, payload ReturnReceived);
 // phiếu giao một phần → đơn giữ delivered, version + 1, order.partially_returned. Mọi dòng số dư của phiếu đã bị khóa ở
@@ -336,7 +339,7 @@ func (w Writer) receiveCarrier(ctx context.Context, tx pgx.Tx, stock inventory.W
 			lost = append(lost, inventory.LossLine{VariantID: v, WarehouseID: full.WarehouseID, Qty: ln.Missing, AllowNegative: true})
 		}
 	}
-	if err := releaseCarrierCoupon(ctx, tx, l); err != nil {
+	if err := releaseCarrierDiscounts(ctx, tx, l); err != nil {
 		return err
 	}
 	if err := stock.ReleaseInTransitByItems(ctx, tx, back, who); err != nil {

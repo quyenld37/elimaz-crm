@@ -39,6 +39,12 @@ var (
 	ErrSettingOutOfRange = errors.New("promotion: cài đặt ngoài khoảng cho phép")
 	// ErrPointsInsufficient: khách không đủ điểm để trừ; lỗi cụ thể là *PointsInsufficientError (số đang có).
 	ErrPointsInsufficient = errors.New("promotion: khách không đủ điểm")
+	// ErrPointsDisabled: chương trình tích điểm đang tắt, đơn không tiêu điểm được.
+	ErrPointsDisabled = errors.New("promotion: chương trình tích điểm đang tắt")
+	// ErrPointsBelowMin: số điểm tiêu dưới mức tối thiểu của cài đặt.
+	ErrPointsBelowMin = errors.New("promotion: số điểm tiêu dưới mức tối thiểu")
+	// ErrPointsOverLimit: tiền giảm do tiêu điểm quá phần trăm tiền hàng cho phép; lỗi cụ thể là *PointsOverLimitError.
+	ErrPointsOverLimit = errors.New("promotion: tiêu điểm quá mức của đơn")
 )
 
 // Reason là lý do mã bị từ chối (CouponRejectReason của hợp đồng API).
@@ -108,3 +114,15 @@ func (e *PointsInsufficientError) Error() string {
 
 // Is cho errors.Is(err, ErrPointsInsufficient).
 func (e *PointsInsufficientError) Is(target error) bool { return target == ErrPointsInsufficient }
+
+// PointsOverLimitError là chi tiết của ErrPointsOverLimit: số điểm nhiều nhất đơn này tiêu được.
+type PointsOverLimitError struct {
+	MaxPoints int
+}
+
+func (e *PointsOverLimitError) Error() string {
+	return fmt.Sprintf("promotion: đơn tiêu tối đa %d điểm", e.MaxPoints)
+}
+
+// Is cho errors.Is(err, ErrPointsOverLimit).
+func (e *PointsOverLimitError) Is(target error) bool { return target == ErrPointsOverLimit }

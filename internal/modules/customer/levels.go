@@ -281,6 +281,29 @@ func CurrentLevel(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, now time
 	return PickLevel(levels, s[root].spent12m, s[root].delivered), nil
 }
 
+// StoredLevel trả hạng đang lưu của khách customerID (gốc hay hồ sơ con), kèm hệ số tích; nil khi chưa có hạng. Chỉ đọc, dùng
+// để hiện hay ước tính; cộng điểm thật dùng CurrentLevel. Không có khách → ErrNotFound.
+func StoredLevel(ctx context.Context, tx pgx.Tx, customerID uuid.UUID) (*Level, error) {
+	root, err := RootOf(ctx, tx, customerID)
+	if err != nil {
+		return nil, err
+	}
+	s, err := standings(ctx, tx, []uuid.UUID{root})
+	if err != nil || s[root].Level == nil {
+		return nil, err
+	}
+	levels, err := readLevels(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range levels {
+		if levels[i].ID == s[root].Level.ID {
+			return &levels[i], nil
+		}
+	}
+	return nil, nil
+}
+
 func levelID(l *Level) pgtype.UUID {
 	if l == nil {
 		return pgtype.UUID{}

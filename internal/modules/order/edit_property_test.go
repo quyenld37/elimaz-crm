@@ -143,7 +143,7 @@ func (e *orderEnv) editInvariants(orders []order.Order, vs, coupons []uuid.UUID)
 			coalesce(sum(quantity::bigint * unit_price), 0) AS sub FROM ord.order_items WHERE order_id = o.id) i
 		WHERE o.id = ANY($1) AND (i.net <> o.grand_total - o.shipping_fee_charged OR i.sub <> o.subtotal
 			OR o.grand_total <> o.subtotal - o.discount_total + o.shipping_fee_charged
-			OR o.discount_total <> o.line_discount_total + o.order_discount + o.coupon_discount
+			OR o.discount_total <> o.line_discount_total + o.order_discount + o.coupon_discount + o.points_discount
 			OR o.cod_amount <> o.grand_total)`, ids); n != 0 {
 		return fmt.Sprintf("%d đơn lệch tổng tiền", n)
 	}
