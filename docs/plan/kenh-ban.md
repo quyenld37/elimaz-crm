@@ -1,7 +1,7 @@
 # Plan phần Kênh bán: Cửa hàng (bán tại quầy), Sàn TMĐT
 
-Trạng thái: **bản 2 (30/12/2026), chờ chủ shop duyệt.** Chủ shop 30/12: "viết plan POS, Sàn làm giống như CRM Nhanh".
-Bản 1 (23/12, duyệt 24/12) khóa hết; tới khi bản 2 được duyệt thì menu vẫn khóa như bản 1. Nội dung của Nhanh:
+Trạng thái: **bản 2 (30/12/2026), chủ shop duyệt 30/12 ("Duyệt theo đề xuất"): cả plan và 7 câu ở mục "Chủ shop đã
+chốt".** Đang dựng màn Phần A bằng dữ liệu giả. Phần B chờ cổng B0. Nội dung của Nhanh:
 `docs/luong-nhanh/kenh-ban.md` (xem lại 30/12). Quy ước chung: `docs/plan/tong.md`. Giao diện: `DESIGN.md`.
 
 Làm lần lượt từ việc 1. Xong việc nào đánh dấu `[x]`. Phát sinh khác plan thì dừng và hỏi.
@@ -18,8 +18,8 @@ Làm lần lượt từ việc 1. Xong việc nào đánh dấu `[x]`. Phát sin
 
 Phần A, bán tại quầy:
 
-- [ ] A1. Menu Cửa hàng: mở Bán lẻ, Tìm hóa đơn, Trả hàng
-- [ ] A2. Màn Bán lẻ: lập hóa đơn
+- [x] A1. Menu Cửa hàng: đã mở Bán lẻ (30/12, màn giả, **chủ shop chốt 30/12**). Tìm hóa đơn, Trả hàng mở cùng A4, A5; nút "+" trên đầu trang chưa có vì vỏ app không có nút này
+- [x] A2. Màn Bán lẻ: lập hóa đơn (30/12, màn giả, **chủ shop chốt 30/12**)
 - [ ] A3. Danh sách hóa đơn bán lẻ, chi tiết hóa đơn
 - [ ] A4. Tìm hóa đơn
 - [ ] A5. Trả hàng, đổi hàng tại quầy
@@ -52,14 +52,14 @@ Khóa, để sau: mục "Khóa" ở cuối mỗi phần.
 | Nhiều hóa đơn mở cùng lúc (tab "Hóa đơn 1", dấu +) | Làm | A2 |
 | Coupon, chiết khấu dòng, chiết khấu hóa đơn | Làm | A2 |
 | Thanh toán Tiền mặt, Chuyển khoản | Làm | A2 |
-| Thanh toán Quẹt thẻ, Khác, Trả góp | Khóa | Shop chưa có máy quẹt thẻ (cần chủ shop xác nhận, câu 4) |
+| Thanh toán Quẹt thẻ, Khác, Trả góp | Khóa | Shop chưa có máy quẹt thẻ (chốt 30/12) |
 | Bán sỉ, công nợ | Khóa | Shop không bán sỉ: 0 dòng trên Nhanh |
 | Hóa đơn nháp | Khóa | Cần khi có nhân viên tư vấn riêng và thu ngân riêng |
-| Hóa đơn điện tử, tab Xuất hóa đơn, VAT trên dòng | Khóa | Dịch vụ trả phí riêng, cần nhà cung cấp hóa đơn |
+| Hóa đơn điện tử, tab Xuất hóa đơn, VAT trên dòng | Khóa | Có plan riêng 30/12: `hoa-don-dien-tu.md` (phần cho đơn hàng; bán lẻ, bán sỉ vẫn khóa) |
 | Nợ quà tặng, tab Quà tặng, In hóa đơn quà tặng | Khóa | 0 dòng trên Nhanh |
 | Mã thẻ, Cấp độ khách hàng, tích điểm | Khóa | CRM chưa có thẻ và điểm |
 | Báo cáo Bán lẻ ngoài kết ca (7 báo cáo) | Khóa | Làm sau khi có số thật |
-| IMEI, lô, cân điện tử, nhân viên kỹ thuật | Bỏ (xin chủ shop OK, câu 5) | Không hợp shop thời trang |
+| IMEI, lô, cân điện tử, nhân viên kỹ thuật | Bỏ (chốt 30/12) | Không hợp shop thời trang |
 | Kết nối, Sản phẩm, Đơn hàng, Trả hàng của Shopee và TikTok | Làm | B1 đến B5 |
 | Lazada, Tiki, Facebook Shop | Khóa | Làm sau hai sàn đầu |
 | Đối soát sàn, Tài chính sàn, Tiền quảng cáo | Khóa | Cùng nhóm Tiền COD đang khóa |
@@ -69,7 +69,7 @@ Khóa, để sau: mục "Khóa" ở cuối mỗi phần.
 
 # Phần A. Bán tại quầy
 
-**Cách ghi sổ, đề xuất:** một hóa đơn bán lẻ là một đơn hàng kênh "Cửa hàng", lưu xong ở luôn trạng thái Thành công,
+**Cách ghi sổ (chốt 30/12):** một hóa đơn bán lẻ là một đơn hàng kênh "Cửa hàng", lưu xong ở luôn trạng thái Thành công,
 không có vận đơn. Màn hình vẫn riêng như Nhanh (Bán lẻ, Tìm hóa đơn, Trả hàng).
 - **Được:** mã giảm giá, chiến dịch giảm giá, khách hàng, hoa hồng CTV, Tổng quan, Báo cáo, phiếu trả chạy ngay cho
   hóa đơn quầy, vì đều đã chạy trên đơn hàng.
@@ -134,7 +134,7 @@ hàng mở danh sách phiếu trả tại quầy (A5).
 
 **Khi lỗi:**
 - Hết hàng hoặc không đủ số: báo đỏ ở dòng đó, không lưu. Bán tại quầy **không được bán âm** (hàng phải cầm trên tay);
-  khác đơn nhân viên lên là được vượt tồn. Cần chủ shop xác nhận, câu 3.
+  khác đơn nhân viên lên là được vượt tồn. Chủ shop chốt 30/12.
 - Khách đưa thiếu tiền: không lưu, báo số còn thiếu. Bán tại quầy không ghi nợ.
 - Chưa mở ca: không lưu, hiện nút "Tiền vào ca" (A6).
 - Mã giảm giá bị từ chối: hiện đúng lý do máy chủ trả, hóa đơn giữ nguyên.
@@ -235,7 +235,7 @@ một phiếu trả, một chi phí; số trên màn Kết ca cộng tay khớp;
 **Mở từ đâu:** tự in sau khi lưu (bật ở menu cạnh nút Lưu); nút In lại ở chi tiết hóa đơn. Mẫu sửa ở Cài đặt → Mẫu in,
 thêm một mẫu "Hóa đơn bán lẻ".
 
-**Hiện gì:** khổ giấy nhiệt 80 mm (cần chủ shop xác nhận máy in, câu 4): tên và địa chỉ shop, mã hóa đơn, ngày giờ,
+**Hiện gì:** khổ giấy nhiệt 80 mm (chốt 30/12): tên và địa chỉ shop, mã hóa đơn, ngày giờ,
 người bán, khách, các món (tên, màu, size, SL, giá, thành tiền), giảm giá, tổng, khách đưa, tiền thừa, quy định đổi
 trả, lời cảm ơn. Hóa đơn in ra của Nhanh chưa xem được, nên mẫu này dựng theo mẫu in đơn hàng đang có.
 
@@ -255,7 +255,7 @@ Không dựng màn mới, chỉ để số chạy đúng:
   Thành công.
 - **Kho hàng:** phiếu xuất của hóa đơn quầy mang kiểu "Bán lẻ", phiếu nhập trả mang kiểu "Trả hàng", lọc được như Nhanh.
 - **Khách hàng:** hóa đơn quầy tính vào số lần mua, tổng mua; "Khách lẻ" không tạo hồ sơ.
-- **CTV:** hóa đơn quầy không tính hoa hồng (khách tới cửa hàng không qua link). Cần chủ shop xác nhận, câu 6.
+- **CTV:** hóa đơn quầy không tính hoa hồng (khách tới cửa hàng không qua link). Chủ shop chốt 30/12.
 
 **Cách kiểm:** bán một hóa đơn, trả một phần; cộng tay số ở Tổng quan, Báo cáo Doanh thu, phiếu kho, hồ sơ khách.
 
@@ -287,10 +287,9 @@ Bán sỉ và công nợ · Hóa đơn nháp · Hóa đơn điện tử, VAT · 
 
 # Phần B. Sàn TMĐT
 
-**Đề xuất làm Shopee và TikTok Shop trước** (hai sàn bán thời trang nhiều nhất), Lazada, Tiki, Facebook Shop khóa. Cần
-chủ shop chốt, câu 1.
+**Đề xuất làm Shopee và TikTok Shop trước** (hai sàn bán thời trang nhiều nhất), Lazada, Tiki, Facebook Shop khóa. Chủ shop chốt 30/12.
 
-**Đơn sàn vào CRM thế nào, đề xuất:** đơn sàn là một đơn hàng của CRM, kênh là tên sàn, trạng thái đi theo sàn. Sàn lo
+**Đơn sàn vào CRM thế nào (chốt 30/12):** đơn sàn là một đơn hàng của CRM, kênh là tên sàn, trạng thái đi theo sàn. Sàn lo
 vận chuyển và thu tiền, nên CRM không gửi hãng, không tính phí ship, không thu COD cho đơn này. CRM giữ tồn, xuất kho,
 in phiếu của sàn, nhận hàng hoàn.
 - **Được:** một nơi xem mọi đơn, tồn chung không bán quá, doanh thu sàn vào Tổng quan và Báo cáo.
@@ -426,9 +425,9 @@ của sàn · hóa đơn điện tử cho đơn sàn · chia tồn riêng từng
 
 ---
 
-## Chờ chủ shop quyết
+## Chủ shop đã chốt (30/12/2026, theo đề xuất)
 
-| # | Câu hỏi | Đề xuất |
+| # | Câu hỏi | Chốt |
 |---|---|---|
 | 1 | Sàn nào làm trước, và shop có mở gian hàng không? | Shopee và TikTok Shop. Chưa mở gian hàng thì Phần B dừng ở plan này |
 | 2 | Hóa đơn quầy ghi là đơn hàng kênh "Cửa hàng" (mã DH…), hay sổ hóa đơn riêng như Nhanh? | Đơn hàng kênh Cửa hàng (được, mất, tốn ở đầu Phần A) |

@@ -50,7 +50,6 @@ func promotionError(err error) (status int, code string, ok bool) {
 		{promotion.ErrBatchManagedByWebsite, http.StatusConflict, codeBatchManagedByWeb},
 		{promotion.ErrRunInProgress, http.StatusConflict, codeRunInProgress},
 		{promotion.ErrInvalidGiftSettings, http.StatusUnprocessableEntity, codeInvalidGiftSettings},
-		{promotion.ErrSettingOutOfRange, http.StatusUnprocessableEntity, codeSettingOutOfRange},
 		{promotion.ErrNotEditable, http.StatusUnprocessableEntity, codeNotEditable},
 		{promotion.ErrNotADiscount, http.StatusUnprocessableEntity, codeNotADiscount},
 		{promotion.ErrFlashItemExists, http.StatusUnprocessableEntity, codeAlreadyExists},
@@ -76,6 +75,9 @@ func promotionDetail(err error) (errorBody, int, bool) {
 	}
 	if e, ok := errors.AsType[*promotion.SettingOutOfRangeError](err); ok {
 		return errorBody{Error: codeSettingOutOfRange, Field: &e.Field}, http.StatusUnprocessableEntity, true
+	}
+	if errors.Is(err, promotion.ErrSettingOutOfRange) {
+		return errorBody{Error: codeSettingOutOfRange}, http.StatusUnprocessableEntity, true
 	}
 	return flashShortageDetail(err)
 }

@@ -12,7 +12,7 @@ import {
 import { Link, useLocation } from "react-router";
 import { ChevronDown, ChevronsUpDown, Lock, LogOut, Menu, PanelLeft, UserRound } from "lucide-react";
 import type { Grant } from "../api";
-import { buildMenu, isSettingsPath, menuItemFor, type LockedGroup, type MenuItem, type MenuKey } from "../app/menu";
+import { buildMenu, isSettingsPath, menuItemFor, type MenuGroup, type MenuItem, type MenuKey } from "../app/menu";
 import { currentScreen, isCurrent, type Screen } from "../app/nav";
 import { ACCOUNT_PATH } from "../app/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -288,6 +288,16 @@ function MainItem({
     </>
   );
   const box = "h-9 gap-2.5 px-2.5 font-medium data-active:font-semibold";
+  const row = (c: Screen) => (
+    <SidebarMenuSubItem key={c.path}>
+      <SidebarMenuSubButton asChild isActive={isOpen(c)} className="h-auto min-h-8 py-1 data-active:font-medium">
+        <Link to={c.path} onClick={close} aria-current={isOpen(c) ? "page" : undefined}>
+          <span className="flex-1">{c.label}</span>
+          <CountChip c={counts[c.path] ?? NO_COUNT} />
+        </Link>
+      </SidebarMenuSubButton>
+    </SidebarMenuSubItem>
+  );
   return (
     <SidebarMenuItem>
       {item.path === null ? (
@@ -314,22 +324,9 @@ function MainItem({
       )}
       {expanded && (
         <SidebarMenuSub className="my-1">
-          {item.children.map((c) => (
-            <SidebarMenuSubItem key={c.path}>
-              <SidebarMenuSubButton
-                asChild
-                isActive={isOpen(c)}
-                className="h-auto min-h-8 py-1 data-active:font-medium"
-              >
-                <Link to={c.path} onClick={close} aria-current={isOpen(c) ? "page" : undefined}>
-                  <span className="flex-1">{c.label}</span>
-                  <CountChip c={counts[c.path] ?? NO_COUNT} />
-                </Link>
-              </SidebarMenuSubButton>
-            </SidebarMenuSubItem>
-          ))}
+          {item.children.filter((c) => !item.locked.some((g) => g.items.includes(c))).map(row)}
           {item.locked.map((g, i) => (
-            <LockedRows key={g.title ?? String(i)} group={g} />
+            <LockedRows key={g.title ?? String(i)} group={g} row={row} />
           ))}
         </SidebarMenuSub>
       )}
@@ -337,24 +334,28 @@ function MainItem({
   );
 }
 
-/** Dòng khóa dưới một mục menu: chữ mờ, ổ khóa, không bấm được. */
-function LockedRows({ group }: { group: LockedGroup }) {
+/** Dòng khóa dưới một mục menu: chữ mờ, ổ khóa, không bấm được. Dòng đã có màn thì vẽ như màn con (row). */
+function LockedRows({ group, row }: { group: MenuGroup; row: (c: Screen) => ReactNode }) {
   return (
     <>
       {group.title !== undefined && (
         <li className="px-2 pt-2 pb-1 text-xs font-medium text-muted-foreground">{group.title}</li>
       )}
-      {group.items.map((t) => (
-        <SidebarMenuSubItem key={t}>
-          <span
-            aria-disabled="true"
-            className="flex min-h-8 items-center gap-2 px-2 py-1 text-sm text-muted-foreground/70"
-          >
-            <span className="flex-1">{t}</span>
-            <Lock aria-label="Đang khóa" className="size-3.5 shrink-0" />
-          </span>
-        </SidebarMenuSubItem>
-      ))}
+      {group.items.map((t) =>
+        typeof t !== "string" ? (
+          row(t)
+        ) : (
+          <SidebarMenuSubItem key={t}>
+            <span
+              aria-disabled="true"
+              className="flex min-h-8 items-center gap-2 px-2 py-1 text-sm text-muted-foreground/70"
+            >
+              <span className="flex-1">{t}</span>
+              <Lock aria-label="Đang khóa" className="size-3.5 shrink-0" />
+            </span>
+          </SidebarMenuSubItem>
+        ),
+      )}
     </>
   );
 }

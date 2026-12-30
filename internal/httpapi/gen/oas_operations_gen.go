@@ -181,6 +181,7 @@ const (
 	GetCatalogImportTemplateOperation       OperationName = "GetCatalogImportTemplate"
 	GetCatalogLaunchReadinessOperation      OperationName = "GetCatalogLaunchReadiness"
 	GetCodStatementOperation                OperationName = "GetCodStatement"
+	GetCodStatementTemplateOperation        OperationName = "GetCodStatementTemplate"
 	GetConversationOperation                OperationName = "GetConversation"
 	GetConversationCustomerCardOperation    OperationName = "GetConversationCustomerCard"
 	GetConversationOrderContextOperation    OperationName = "GetConversationOrderContext"

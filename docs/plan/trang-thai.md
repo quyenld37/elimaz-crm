@@ -58,7 +58,8 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
 | 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
 | | **Cả 12 module** | **81/90** | | **69/76** | | | |
-| | Live, Sổ kế toán, Tiền COD, Kênh bán | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
+| 12 | Kênh bán: bán tại quầy | 2/8 | ⬜ A1, A2 chốt 30/12; còn A3 đến A8 | 0/6 | ⬜ | ⬜ | Màn giả A3 đến A8; máy chủ A9. Sàn chờ shop có gian hàng |
+| | Live, Sổ kế toán, Tiền COD | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
 Module thuần màn hình thì dựng thẳng từ plan module (mỗi việc đã đủ 6 mục).
@@ -125,3 +126,7 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 30/12/2026 · điều phối · Kênh bán · chủ shop bảo viết plan POS và Sàn giống Nhanh; xem lại Nhanh (chỉ xem), viết `luong-nhanh/kenh-ban.md` và `kenh-ban.md` bản 2: 9 việc bán tại quầy, 7 việc sàn, 7 câu chờ chủ shop · chưa code dòng nào; chưa xem được hóa đơn in, form trả tại quầy, màn sàn có dữ liệu. **Chờ chủ shop duyệt.**
 - 30/12/2026 · điều phối · Tích điểm, Đối soát COD · chủ shop chốt nội dung ("Chốt, viết plan"); xem Nhanh (chỉ xem), viết `tich-diem.md` bản 1 (10 việc) và `tien-cod.md` bản 2 (9 việc, mở khóa, chuyển vào menu Đơn hàng) · bản chốt: pull request #345 đã gộp; hai plan chờ chủ shop duyệt, chưa code dòng nào.
 - 30/12/2026 · điều phối · Tích điểm, Đối soát COD · chủ shop bảo viết luôn plan kỹ thuật; khảo sát mã (pricing, coupon, sự kiện đơn, stats khách, hoa hồng, báo cáo, bảng kê COD), viết `ky-thuat/tich-diem-may-chu.md` (TD-1 đến TD-6) và `ky-thuat/doi-soat-may-chu.md` (DS-1 đến DS-4); sửa plan module mấy chỗ khác mã thật; thêm bảng task vào `tien-do-cac-module-con-lai.md` · chờ chủ shop duyệt, chưa code dòng nào.
+- 30/12/2026 · điều phối · Hóa đơn điện tử · chủ shop bảo rà Nhanh rồi làm giống Nhanh; xem Nhanh (chỉ xem), viết `luong-nhanh/hoa-don-dien-tu.md` và plan `hoa-don-dien-tu.md` bản 1: 13 việc làm, 2 việc khóa, 6 câu chờ chủ shop; chủ shop chốt hộ kinh doanh, chưa chọn hãng nên chạy với hãng giả · chưa code dòng nào; chưa gọi API hãng nào. **Chờ chủ shop duyệt.**
+- 30/12/2026 · điều phối · Kênh bán · **chủ shop duyệt plan bản 2 và 7 câu theo đề xuất** ("Duyệt theo đề xuất"): hóa đơn quầy là đơn kênh Cửa hàng, không bán âm, giấy 80 mm, chung kho, không hoa hồng CTV, Shopee và TikTok Shop trước · bắt đầu dựng màn Phần A bằng dữ liệu giả.
+- 30/12/2026 · làn A · Kênh bán · A1 (menu Cửa hàng, mở Bán lẻ) và A2 (màn Bán lẻ) dựng xong bằng dữ liệu giả · `tsc`, `eslint` sạch; tự bấm ở 1512, 768, 375: mở ca, quét mã, món hết hàng, mã giảm giá, đưa thiếu, lưu. Quyền tạm dùng `order.create`; API bán và ca là đề xuất ở `screens/quay/pendingApi.ts`. Chưa kiểm: máy quét thật, phím F trên trình duyệt thật, mất mạng trên màn, hai hóa đơn mở cùng lúc trên màn. Chờ chủ shop chốt.
+- 30/12/2026 · làn A · Kênh bán · **chủ shop chốt giao diện A1, A2** ("Chốt, làm tiếp") · thêm sau khi rà bảo mật: khóa chống ghi trùng theo từng hóa đơn, khóa ô chiết khấu khi thiếu `order.discount`, hóa đơn dở gắn với người đăng nhập và xóa khi đăng xuất; `vitest run src/screens/quay src/app src/shell qa` 291/291. Làm tiếp A3 đến A6.

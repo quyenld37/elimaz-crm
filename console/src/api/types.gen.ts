@@ -21460,6 +21460,31 @@ export type ImportCodStatementResponses = {
 
 export type ImportCodStatementResponse = ImportCodStatementResponses[keyof ImportCodStatementResponses];
 
+export type GetCodStatementTemplateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/cod-statements/template';
+};
+
+export type GetCodStatementTemplateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetCodStatementTemplateError = GetCodStatementTemplateErrors[keyof GetCodStatementTemplateErrors];
+
+export type GetCodStatementTemplateResponses = {
+    /**
+     * Tệp .xlsx
+     */
+    200: Blob | File;
+};
+
+export type GetCodStatementTemplateResponse = GetCodStatementTemplateResponses[keyof GetCodStatementTemplateResponses];
+
 export type CountCodStatementsData = {
     body?: never;
     path?: never;
