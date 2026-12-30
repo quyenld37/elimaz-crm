@@ -13,6 +13,16 @@ var (
 	ErrVersionConflict = errors.New("invoice: version không khớp")
 	// ErrSettingOutOfRange: một ô cài đặt sai luật; lỗi cụ thể là *SettingOutOfRangeError (tên ô).
 	ErrSettingOutOfRange = errors.New("invoice: cài đặt ngoài khoảng cho phép")
+	// ErrEntityMissing: shop chưa có pháp nhân xuất hóa đơn.
+	ErrEntityMissing = errors.New("invoice: chưa có pháp nhân xuất hóa đơn")
+	// ErrProviderUnknown: hãng hóa đơn không bật ở máy chủ này.
+	ErrProviderUnknown = errors.New("invoice: hãng hóa đơn không có")
+	// ErrTaxCodeInvalid: mã số thuế không phải 10 hoặc 13 chữ số.
+	ErrTaxCodeInvalid = errors.New("invoice: mã số thuế sai dạng")
+	// ErrSeriesInvalid: ký hiệu hóa đơn không viết liền 6 đến 8 ký tự chữ hoa và số.
+	ErrSeriesInvalid = errors.New("invoice: ký hiệu hóa đơn sai dạng")
+	// ErrKeysMissing: tiến trình không có FIELD_ENC_KEYS mà cần niêm, mở mật khẩu hãng.
+	ErrKeysMissing = errors.New("invoice: chưa cấu hình khóa mã hóa trường")
 )
 
 // SettingOutOfRangeError là chi tiết của ErrSettingOutOfRange: tên ô (như trong hợp đồng API).
