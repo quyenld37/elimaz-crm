@@ -78,6 +78,18 @@ func (e *orderEnv) mustCreateM2(in order.CreateInput) order.CreateResult {
 	return res
 }
 
+// Kênh Cửa hàng chỉ lệnh bán của quầy tạo được (docs/plan/kenh-ban.md): form lên đơn gửi store bị từ chối, không có
+// đơn nào được ghi.
+func TestCreate_StoreChannelRefused(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	in := e.m2Input(0, ln(e.variant(100_000, 5), 1, 0))
+	in.Channel = order.ChannelStore
+	if _, err := e.createM2(in); !errors.Is(err, order.ErrInvalidInput) {
+		t.Errorf("lỗi = %v, mong ErrInvalidInput", err)
+	}
+}
+
 // now là giờ thử cố định của test (UTC, làm tròn micro giây như timestamptz).
 func (e *orderEnv) now() time.Time {
 	return time.Date(2026, 11, 19, 8, 30, 0, 0, time.UTC)

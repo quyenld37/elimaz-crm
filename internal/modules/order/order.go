@@ -48,6 +48,8 @@ const (
 	ChannelManual   = "manual"
 	ChannelFacebook = "facebook"
 	ChannelWeb      = "web"
+	// ChannelStore là hóa đơn bán tại quầy ("Cửa hàng"). Form lên đơn (Writer.Create) không nhận kênh này.
+	ChannelStore = "store"
 )
 
 // Actor là người làm một việc trên đơn: tenant, mã người (uuid.Nil → không ghi created_by, actor_id) và loại (Q-T57-2:
