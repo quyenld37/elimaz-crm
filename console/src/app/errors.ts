@@ -155,6 +155,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   shipment_return_requested: "Đã có yêu cầu hoàn đang chờ hãng hoặc hãng đã nhận. Tải lại trang",
   statement_changed: "Bảng kê vừa được người khác thay đổi. Tải lại rồi chốt lại",
   statement_duplicate: "Tệp bảng kê này đã được nhập trước đó",
+  statement_nothing_to_post:
+    "Bảng kê này không có dòng nào khớp vận đơn trong hệ thống nên không có tiền để ghi. Không chốt được",
   print_template_keyword: "Mẫu in có từ khóa sai, đặt sai chỗ hoặc phần lặp chưa đóng. Sửa từ khóa rồi lưu lại",
   print_template_unsafe: "Mẫu in có phần không được phép (mã chạy, ảnh từ ngoài, kiểu chữ lạ) hoặc thẻ chưa đóng",
   print_template_too_long: "Mẫu in dài quá 100 KB. Bỏ bớt nội dung hoặc dùng ảnh nhỏ hơn",

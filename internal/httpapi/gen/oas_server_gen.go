@@ -365,7 +365,8 @@ type Handler interface {
 	// ConfirmCodStatement implements confirmCodStatement operation.
 	//
 	// Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền
-	// về cho từng dòng (Task M3-32).
+	// về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task
+	// M3-32, DS-4).
 	//
 	// POST /api/v1/cod-statements/{id}/confirm
 	ConfirmCodStatement(ctx context.Context, req *VersionRequest, params ConfirmCodStatementParams) (ConfirmCodStatementRes, error)

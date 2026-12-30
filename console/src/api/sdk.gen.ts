@@ -6021,7 +6021,7 @@ export const getCodStatement = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng (Task M3-32)
+ * Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task M3-32, DS-4)
  */
 export const confirmCodStatement = <ThrowOnError extends boolean = false>(
   options: Options<ConfirmCodStatementData, ThrowOnError>,

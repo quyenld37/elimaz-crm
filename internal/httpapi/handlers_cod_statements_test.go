@@ -188,16 +188,26 @@ func checkStatementRead(t *testing.T, e *m3Env, id string) {
 func TestCodStatementConfirmAPI(t *testing.T) {
 	t.Parallel()
 	e := newM3Env(t)
-	account := e.shopAccount()
+	// DS-4: bảng kê phải có ít nhất một dòng khớp vận đơn mới chốt được → thêm vận đơn FK0009 đã giao, COD 100.000.
+	shop, user := e.newCodShop()
+	account := shop.Account
+	sid := e.codShipment(shop, user, 100000, []string{"picked_up", "delivered"})
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE fulfillment.shipments SET tracking_code = 'FK0009', carrier_account_id = $2,
+			carrier_key = $3, status = 'delivered', partial = false, delivered_at = now() WHERE id = $1`,
+			sid, account, shiptest.CarrierKey)
+		return err //nolint:wrapcheck // test
+	})
+	wk := queue.NewWorker(e.staff.App, e.events.JobHandlers(), queue.WorkerOptions{
+		WorkerID: "w-" + uuid.NewString(), Commands: commands.NewRunner(e.staff.App, e.cash.CommandHandlers()),
+	})
+	checkConfirmNothingToPost(t, e, wk, account)
 	code, got := e.send(http.MethodPost, "/api/v1/cod-statements", m3Accounter,
-		importBody(account, e.uploadStatement("bk.csv", []byte(statementCSV)), ""))
+		importBody(account, e.uploadStatement("bk.csv", []byte(statementCSV+"FK0009,100000,10000,0,90000\n")), ""))
 	if code != http.StatusAccepted {
 		t.Fatalf("nhập: %d %v", code, got)
 	}
 	id, _ := got["id"].(string)
-	wk := queue.NewWorker(e.staff.App, e.events.JobHandlers(), queue.WorkerOptions{
-		WorkerID: "w-" + uuid.NewString(), Commands: commands.NewRunner(e.staff.App, e.cash.CommandHandlers()),
-	})
 	e.staff.DrainJobs(t, wk)
 	_, got = e.send(http.MethodGet, "/api/v1/cod-statements/"+id, m3Accounter, "")
 	head, _ := got["statement"].(map[string]any)
@@ -234,6 +244,40 @@ func TestCodStatementConfirmAPI(t *testing.T) {
 	}
 	e.staff.DrainJobs(t, wk)
 	checkCodLists(t, e, id)
+}
+
+// checkConfirmNothingToPost (DS-4): bảng kê toàn dòng ngoài hệ thống → chốt 409 statement_nothing_to_post, bảng kê vẫn
+// matched, không audit chốt; sai version vẫn là statement_changed.
+func checkConfirmNothingToPost(t *testing.T, e *m3Env, wk *queue.Worker, account uuid.UUID) {
+	t.Helper()
+	code, got := e.send(http.MethodPost, "/api/v1/cod-statements", m3Accounter,
+		importBody(account, e.uploadStatement("ngoai.csv", []byte(statementCSV)), ""))
+	if code != http.StatusAccepted {
+		t.Fatalf("nhập bảng kê toàn dòng ngoài hệ thống: %d %v", code, got)
+	}
+	id, _ := got["id"].(string)
+	e.staff.DrainJobs(t, wk)
+	path := "/api/v1/cod-statements/" + id
+	_, got = e.send(http.MethodGet, path, m3Accounter, "")
+	head, _ := got["statement"].(map[string]any)
+	version, _ := head["version"].(float64)
+	if head["status"] != "matched" {
+		t.Fatalf("bảng kê toàn dòng ngoài hệ thống: %v, mong matched", head)
+	}
+	if code, b := e.send(http.MethodPost, path+"/confirm", m3Accounter, fmt.Sprintf(`{"version":%d}`, int64(version)-1)); code != http.StatusConflict || b["error"] != "statement_changed" {
+		t.Errorf("sai version: %d %v", code, b)
+	}
+	if code, b := e.send(http.MethodPost, path+"/confirm", m3Accounter, fmt.Sprintf(`{"version":%d}`, int64(version))); code != http.StatusConflict || b["error"] != "statement_nothing_to_post" {
+		t.Errorf("chốt bảng kê không ghi được dòng nào: %d %v", code, b)
+	}
+	_, got = e.send(http.MethodGet, path, m3Accounter, "")
+	if after, _ := got["statement"].(map[string]any); after["status"] != "matched" || after["version"] != version || after["confirmedBy"] != nil {
+		t.Errorf("bảng kê bị đổi sau khi từ chối: %v", after)
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM identity.audit_logs WHERE action = 'cash.statement.confirm'
+		AND entity_id = $1`, id); n != 0 {
+		t.Errorf("%d dòng audit chốt cho bảng kê bị từ chối", n)
+	}
 }
 
 // checkCodLists: lệch đối soát có 3 dòng ngoài hệ thống của bảng kê id (trang 2 mục, con trỏ), quá hạn rỗng, con trỏ
