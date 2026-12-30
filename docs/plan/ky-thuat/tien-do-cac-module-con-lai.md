@@ -306,7 +306,7 @@ Plan: `../thanh-toan-truc-tuyen.md` (chủ shop duyệt 30/12), `thanh-toan-truc
 | TT-1 | Người ghi tiền là "Hệ thống" | Opus | ✅ Đã pass | 30/12 | Pull request 396: reviewer ĐẠT, CI xanh; đã gộp `a6b8ed564` |
 | TT-2 | Đơn chờ thanh toán, lý do hủy quá hạn | Opus | ✅ Đã pass | 30/12 | Pull request 398: reviewer ĐẠT, CI xanh; đã gộp `d2b819d80` |
 | TT-3 | Cài đặt và tài khoản nhà cung cấp | Opus | ✅ Đã pass | 30/12 | Pull request 399: reviewer ĐẠT, CI xanh; đã gộp `8ad6093a2` |
-| TT-4 | Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn | Opus | ⬜ Chưa |  |  |
+| TT-4 | Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn | Opus | ✅ Đã pass | 31/12 | Pull request 405: reviewer ĐẠT, tự gộp khi CI xanh. Mẫu VietQR lấy từ tài liệu công khai, chưa đối chiếu chuỗi thật của SePay (chờ TT-0) |
 | TT-5 | Giao dịch ngân hàng, webhook SePay | Opus | ⬜ Chưa |  | Chờ TT-0 |
 | TT-6 | Gọi SePay: tra giao dịch, tự hỏi lại, kiểm tra kết nối | Opus | ⬜ Chưa |  | Chờ TT-0 |
 | TT-7 | Màn Xác nhận thanh toán và xử lý tiền lệch | Opus | ⬜ Chưa |  |  |
