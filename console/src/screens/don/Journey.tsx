@@ -20,6 +20,7 @@ import {
   maskPhone,
   thumbSrc,
 } from "../../shared/khung";
+import { carrierName } from "../shipping/quoteRules";
 import { SHIPMENT_TOPIC, useCurrentShipment } from "../shipping/useShipment";
 import { Steps } from "./Steps";
 import { journeySteps } from "./timelineRules";
@@ -115,7 +116,7 @@ export function Journey({ o, shipmentId, onClose }: { o: Order; shipmentId: stri
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="font-semibold">Vận chuyển</span>
-            <span>SPX</span>
+            {shipment !== undefined && <span>{carrierName(shipment.carrierKey, shipment.carrierKey)}</span>}
             <span className="break-all text-foreground-mid tabular-nums">{shipment?.trackingCode ?? "Chưa có mã"}</span>
             <Button variant="ghost" size="sm" disabled className="ml-auto">
               <Lock /> Sao chép liên kết

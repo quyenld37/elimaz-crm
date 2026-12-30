@@ -227,7 +227,10 @@ func (q *Queries) InsertReturnItem(ctx context.Context, arg InsertReturnItemPara
 const listReturnItemsOf = `-- name: ListReturnItemsOf :many
 SELECT ri.id, ri.return_id, ri.order_item_id, ri.quantity, ri.condition, ri.refund_amount, ri.sellable_qty, ri.damaged_qty,
        ri.missing_qty, i.name_snapshot, i.sku_snapshot, i.unit_price, i.variant_id, v.product_id,
-       (i.line_discount * ri.quantity / i.quantity)::bigint AS discount
+       (i.unit_price * ri.quantity - CASE
+           WHEN ri.missing_qty = 0 AND ri.refund_amount > 0 THEN ri.refund_amount
+           ELSE div(i.net_amount::numeric * ri.quantity, i.quantity)
+       END)::bigint AS discount
 FROM ord.return_items AS ri
 JOIN ord.order_items AS i ON i.id = ri.order_item_id AND i.seller_id = $1
 LEFT JOIN catalog.variants_v AS v ON v.variant_id = i.variant_id AND v.seller_id = i.seller_id
@@ -258,8 +261,10 @@ type ListReturnItemsOfRow struct {
 	Discount     int64
 }
 
-// Dòng của các phiếu ids (bên gọi đã đọc phiếu qua đơn của người bán) kèm tên, SKU, giá lúc mua; discount: phần giảm
-// của dòng đơn chia theo số trả, làm tròn xuống; product_id: mẫu của biến thể, để lấy ảnh.
+// Dòng của các phiếu ids (bên gọi đã đọc phiếu qua đơn của người bán) kèm tên, SKU, giá lúc mua; discount: mọi phần giảm
+// (giảm dòng, giảm cả đơn, mã) của số trả = đơn giá × số trả − tiền hàng của số đó, nên cộng lại đúng tiền trên đơn trả.
+// Tiền hàng là tiền hoàn của dòng; dòng về thiếu (tiền hoàn đã giảm) hay không hoàn tiền thì chia từ dòng đơn, làm tròn
+// xuống. product_id: mẫu của biến thể, để lấy ảnh.
 func (q *Queries) ListReturnItemsOf(ctx context.Context, arg ListReturnItemsOfParams) ([]ListReturnItemsOfRow, error) {
 	rows, err := q.db.Query(ctx, listReturnItemsOf, arg.SellerID, arg.ReturnIds)
 	if err != nil {
