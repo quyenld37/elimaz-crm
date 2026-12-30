@@ -1664,6 +1664,7 @@ export type { Columns } from "./useColumns";
 export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup"; // Popup: đầu có biểu tượng, thân cuộn, chân nút.
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
+export { ExportButton } from "./ExportButton"; // Nút tải tệp máy chủ xuất, dùng chung cho mọi danh sách có Xuất dữ liệu.
 export { ListBody, ListTabs, menuTable } from "./ListParts"; // Màn danh sách: hàng tab có số đếm, thân cuộn (tải, lỗi, rỗng, các dòng), bảng nhiều cột có menu trong dòng.
 export { useEditBase } from "./useEditBase"; // Bản đang sửa của form: không đổi lúc đang gõ, bấm tải bản mới mới đổi.
 export { FullDialog, useLeaveGuard } from "./FullDialog"; // Khung to xem, sửa một thứ (máy tính phủ màn, điện thoại ngăn kéo); hỏi lại khi còn chữ chưa lưu.

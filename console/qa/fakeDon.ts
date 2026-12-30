@@ -666,6 +666,17 @@ export function noteOrder(orderId: string, note: string, staff = false) {
   const r = payRow(orderId);
   if (r !== undefined) log(r, { kind: "note", note, ...(staff ? {} : SYSTEM) });
 }
+/** Đơn có sẵn của bản giả, để dựng giao dịch ngân hàng khớp với đơn thật sự mở được. */
+export const payFacts = () =>
+  ROWS.map((r) => ({
+    id: str(r.order.id),
+    code: str(r.order.code),
+    label: r.label,
+    payer: str(obj(r.order.customer).fullName),
+    banked: num(obj(r.order.prepaid).bankTransfer),
+    due: num(r.order.codAmount),
+    at: str(r.order.createdAt),
+  }));
 export const orderVersion = (orderId: string) => num(payRow(orderId)?.order.version);
 
 /** Tiền về đủ: Hệ thống ghi phiếu thu, đơn sang tab Xác nhận. */

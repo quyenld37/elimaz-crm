@@ -1,29 +1,22 @@
 // Bảng hoa hồng theo từng món (plan docs/plan/ctv.md việc 4), dùng cho Sổ hoa hồng và tab Đơn và hoa hồng của hồ sơ.
 // Bấm dòng mở ngăn kéo "Vì sao ra số này" (?hh=…). Lọc trạng thái nằm trên đường link, chữ tìm thì không.
 import { useState } from "react";
-import { Download, ReceiptText, Search } from "lucide-react";
-import { toast } from "sonner";
-import {
-  exportAffiliateCommissions,
-  listAffiliateCommissions,
-  type Commission,
-  type CommissionStatus,
-} from "../../api";
+import { ReceiptText, Search } from "lucide-react";
+import { exportAffiliateCommissions, listAffiliateCommissions, type Commission } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import { cn } from "cn";
 import {
   ColumnMenu,
   EmptyBlock,
   ErrorBlock,
+  ExportButton,
   Money,
   StatusBadge,
-  failToast,
   formatDate,
   orderSlots,
   useColumns,
@@ -139,7 +132,20 @@ export function CommissionTable({ affiliateId }: { affiliateId?: string }) {
           </SelectContent>
         </Select>
         <div className="ml-auto flex items-center gap-2 max-md:w-full">
-          <Export affiliateId={affiliateId} status={status} />
+          <ExportButton
+            name="so-hoa-hong"
+            load={() =>
+              unwrap(
+                exportAffiliateCommissions({
+                  query: {
+                    ...(affiliateId === undefined ? {} : { affiliateId }),
+                    ...(status === undefined ? {} : { status }),
+                  },
+                  parseAs: "blob",
+                }),
+              )
+            }
+          />
           {!phone && <ColumnMenu c={columns} />}
         </div>
         <p className="w-full text-xs text-foreground-mid md:text-right">
@@ -213,46 +219,6 @@ export function CommissionTable({ affiliateId }: { affiliateId?: string }) {
       )}
       {onTop && slots !== undefined && <slots.Peek ids={[...new Set(rows.map((c) => c.orderId))]} />}
     </>
-  );
-}
-
-function Export({ affiliateId, status }: { affiliateId: string | undefined; status: CommissionStatus | undefined }) {
-  const [busy, setBusy] = useState(false);
-  const run = async () => {
-    setBusy(true);
-    try {
-      const file = await unwrap(
-        exportAffiliateCommissions({
-          query: {
-            ...(affiliateId === undefined ? {} : { affiliateId }),
-            ...(status === undefined ? {} : { status }),
-          },
-          parseAs: "blob",
-        }),
-      );
-      const url = URL.createObjectURL(file);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `so-hoa-hong-${formatDate(new Date()).replaceAll("/", "-")}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast.success("Đã tải tệp Excel");
-    } catch (e) {
-      failToast("Chưa xuất được tệp", e);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Button
-      variant="outline"
-      size="lg"
-      className="h-9 max-md:h-11 max-md:flex-1"
-      disabled={busy}
-      onClick={() => void run()}
-    >
-      {busy ? <Spinner /> : <Download />} Xuất Excel
-    </Button>
   );
 }
 

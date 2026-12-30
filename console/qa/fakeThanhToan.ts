@@ -3,8 +3,8 @@
 // là khóa sai). Thử lỗi trên đường dẫn màn: ?thu=khoa-sai, ?thu=sepay-loi, ?thu=bo-payment.settings.manage.
 // Lượt thanh toán của đơn: đơn mẫu DH26009001 đến DH26009005 dựng ở yêu cầu /orders đầu tiên. ?thu=tien-ve-<mã đơn>: màn
 // mở vài giây thì tiền của đơn đó về; Kiểm tra lại, Chuyển sang COD thì về ngay. Đơn nhân viên lên DH26009006 đến
-// DH26009008 để thử link thanh toán; ?thu=bat-link: coi như công tắc link ở Cài đặt đang bật; ?thu=link-ngan: link mới chỉ sống 20 giây. Giao dịch ngân hàng: các
-// việc sau thêm.
+// DH26009008 để thử link thanh toán; ?thu=bat-link: coi như công tắc link ở Cài đặt đang bật; ?thu=link-ngan: link mới
+// chỉ sống 20 giây; ?thu=mat-ket-noi: tài khoản nhận tiền đang mất kết nối. Giao dịch ngân hàng: fakeGiaoDich.ts.
 import type { PayAccount, PaySettings } from "../src/shared/paymentSettings.ts";
 import type { PayAttempt } from "../src/screens/payments/pendingApi.ts";
 import {
@@ -18,6 +18,7 @@ import {
   payOrderToCod,
   seedPayOrder,
 } from "./fakeDon.ts";
+import { giaoDichGia, recordMoney } from "./fakeGiaoDich.ts";
 import { errOf, ok, uuid, type Reply } from "./reply.ts";
 import { accountPerms, type Account } from "./taiKhoanGia.ts";
 
@@ -33,6 +34,18 @@ let settings: PaySettings = {
   version: 1,
 };
 let account: PayAccount | null = null;
+const SAMPLE: PayAccount = {
+  id: uuid(0xf4, 2),
+  provider: "sepay",
+  bankBin: "970422",
+  bankName: "MBBank",
+  accountNumber: "0123456789",
+  accountName: "HKD ELIMAZ",
+  hasApiKey: true,
+  hasWebhookKey: true,
+  status: "active",
+  version: 1,
+};
 /** Khóa API đang lưu là khóa sai. */
 let badKey = false;
 const done = new Map<string, Reply>();
@@ -174,6 +187,15 @@ function receive(t: Turn, paidAt = new Date().toISOString()) {
     payerAccount: "0123456789",
   };
   Object.assign(t.attempt, { status: "paid", paidAt, version: t.attempt.version + 1, ...got });
+  recordMoney({
+    attemptId: t.attempt.id,
+    orderId: t.orderId,
+    orderCode: t.orderCode,
+    occurredAt: paidAt,
+    content: t.attempt.transferCode,
+    amount: t.attempt.amount,
+    ...got,
+  });
 }
 const close = (t: Turn, status: "expired" | "cancelled") =>
   Object.assign(t.attempt, { status, version: t.attempt.version + 1 });
@@ -181,6 +203,9 @@ const close = (t: Turn, status: "expired" | "cancelled") =>
 function boot(): Turn[] {
   const paid = addTurn(4, -10, 1, [[7, 450_000]]);
   receive(paid, at(-32));
+  // Đơn trả thiếu, đơn khách chuyển thừa: giao dịch ở fakeGiaoDich.ts.
+  seedPayOrder(9, at(-300), 8, [[10, 500_000]], { label: "new", prepaid: 450_000 });
+  seedPayOrder(10, at(-1_500), 9, [[11, 400_000]], { label: "confirmed", prepaid: 400_000 });
   // Đơn nhân viên lên chưa có link, khách đã trả trước một phần.
   seedPayOrder(8, at(-15), 7, [[8, 850_000]], { label: "awaiting_customer", prepaid: 200_000 });
   return [
@@ -301,6 +326,16 @@ export function thanhToanGia(
     if (key !== undefined && reply !== undefined && reply.status < 300) done.set(key, reply);
     return reply;
   }
+  if (path.startsWith("/api/v1/bank-transactions")) {
+    if (!accountPerms(who, []).includes("cash.payments.record") || thu.includes("bo-cash.payments.record"))
+      return err(403, "forbidden");
+    const seen = key === undefined ? undefined : done.get(key);
+    if (seen !== undefined) return seen;
+    const waiting = runJobs(thu).filter((t) => t.attempt.status === "pending");
+    const reply = giaoDichGia(method, url, body, waiting, thu.includes("sepay-loi"));
+    if (key !== undefined && reply !== undefined && reply.status < 300) done.set(key, reply);
+    return reply;
+  }
   if (path !== "/api/v1/settings/payment" && !path.startsWith("/api/v1/payment-accounts")) return undefined;
   // payment.settings.manage: chỉ chủ shop.
   if (who !== "chu" || thu.includes("bo-payment.settings.manage")) return err(403, "forbidden");
@@ -309,6 +344,8 @@ export function thanhToanGia(
       return ok(thu.includes("bat-link") ? { ...settings, orderLinkEnabled: true } : settings);
     if (path === "/api/v1/payment-accounts") {
       // ?thu=khoa-sai: tài khoản đang lưu coi như bị SePay từ chối khóa.
+      // ?thu=mat-ket-noi: như đã cài tài khoản nhưng lần kiểm gần nhất không gọi được SePay.
+      if (thu.includes("mat-ket-noi")) return ok({ items: [{ ...SAMPLE, lastCheckResult: "sepay_unavailable" }] });
       const shown =
         account !== null && thu.includes("khoa-sai") ? { ...account, lastCheckResult: "sepay_credentials" } : account;
       return ok({ items: shown === null ? [] : [shown] });
