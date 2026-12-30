@@ -7,9 +7,9 @@ const nhanh = functions.filter((r) => !r.id.startsWith("crm/"));
 const defaults = (role: string) => nhanh.filter((r) => r.defaultFor.includes(role)).length;
 
 describe("dữ liệu bảng quyền giả", () => {
-  it("đủ 438 dòng Nhanh; ô mặc định Giám đốc 177 (175 của Nhanh, 2 ô CRM tích thêm cho quầy), Thủ kho 103; không trùng ID", () => {
+  it("đủ 438 dòng Nhanh; ô mặc định Giám đốc 175, Thủ kho 103; không trùng ID", () => {
     expect(nhanh).toHaveLength(438);
-    expect(defaults("director")).toBe(177);
+    expect(defaults("director")).toBe(175);
     expect(defaults("stock_keeper")).toBe(103);
     expect(new Set(SEED_ROWS.map((r) => r.id)).size).toBe(SEED_ROWS.length);
     for (const r of SEED_ROWS) expect(r.id).toMatch(/^[a-z0-9-]+(\/[a-z0-9-]+)*$/u);
@@ -22,7 +22,7 @@ describe("dữ liệu bảng quyền giả", () => {
     expect(new Set(keys).size).toBe(keys.length);
     for (const { key } of ROW_KEYS) expect(keys.filter((x) => x === key)).toHaveLength(1);
     expect(functions.filter((r) => r.needsKey === true && r.key === undefined)).toEqual([]);
-    expect(functions.filter((r) => r.needsKey === true)).toHaveLength(55);
+    expect(functions.filter((r) => r.needsKey === true)).toHaveLength(53);
   });
   it("trạng thái: có khóa thì tích được; thiếu khóa mà tích được chỉ là 7 dòng phiếu của Kho", () => {
     expect(functions.filter((r) => r.key !== undefined && r.state !== "ready")).toEqual([]);
