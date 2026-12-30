@@ -275,6 +275,15 @@ func (e *moveEnv) outKey(o moveOrder) string {
 	return fmt.Sprintf("out:%s:%d", o.id, micros)
 }
 
+// receiveOne nhập lại kho một cái đầm của phiếu khách trả của đơn.
+func (e *moveEnv) receiveOne(o moveOrder) {
+	e.t.Helper()
+	e.app(func(tx pgx.Tx, w inventory.Writer) error {
+		return w.ReceiveCustomerReturn(e.t.Context(), tx, o.ret,
+			[]inventory.ReturnLine{{VariantID: e.dress, WarehouseID: o.wh, Qty: 1}}, e.who)
+	})
+}
+
 // moveCase dựng một nguồn và trả mã để tìm, các phiếu phải có (mới nhất trước).
 type moveCase struct {
 	name string
@@ -312,10 +321,7 @@ func returnMoveCases() []moveCase {
 		{"khách trả", func(e *moveEnv) (string, []moveWant) {
 			o := e.order(e.w1, e.customerReturn(1, 90000), reportseed.Item{Variant: e.dress, Qty: 2, Price: 100000})
 			e.deliver(o)
-			e.app(func(tx pgx.Tx, w inventory.Writer) error {
-				return w.ReceiveCustomerReturn(e.t.Context(), tx, o.ret,
-					[]inventory.ReturnLine{{VariantID: e.dress, WarehouseID: o.wh, Qty: 1}}, e.who)
-			})
+			e.receiveOne(o)
 			return o.code, []moveWant{
 				{"ret:" + o.ret.String(), o.retCode, "in", "delivery", 1, 1, 90000, o.code, false},
 				{e.outKey(o), o.code, "out", "delivery", 1, 2, 200000, o.code, false},
@@ -999,10 +1005,7 @@ func (e *moveEnv) storeOrder(store bool) moveOrder {
 		e.staff.ExecSQL(e.t, e.tenant, "UPDATE ord.orders SET channel = 'store' WHERE id = $1", o.id)
 	}
 	e.deliver(o)
-	e.app(func(tx pgx.Tx, w inventory.Writer) error {
-		return w.ReceiveCustomerReturn(e.t.Context(), tx, o.ret,
-			[]inventory.ReturnLine{{VariantID: e.dress, WarehouseID: o.wh, Qty: 1}}, e.who)
-	})
+	e.receiveOne(o)
 	return o
 }
 

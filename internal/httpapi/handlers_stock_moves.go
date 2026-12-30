@@ -31,8 +31,15 @@ func moveAccessOf(u identity.AuthUser) moveAccess {
 	return moveAccess{cost: costAccess(u).Allowed, customer: identity.Can(u, permCustomerRead, nil)}
 }
 
-// money: tiền của phiếu giao hàng là tiền bán, ai xem được phiếu đều thấy; tiền của phiếu khác là giá nhập.
-func (a moveAccess) money(m queries.Move) bool { return a.cost || m.Source == queries.MoveDelivery }
+// money: tiền của phiếu giao hàng, bán lẻ, trả hàng tại quầy là tiền bán, ai xem được phiếu đều thấy; tiền của phiếu khác
+// là giá nhập.
+func (a moveAccess) money(m queries.Move) bool {
+	switch m.Source {
+	case queries.MoveDelivery, queries.MoveRetail, queries.MoveRetailReturn:
+		return true
+	}
+	return a.cost
+}
 
 // moveWindow là khoảng ngày của danh sách: thiếu cả hai thì 30 ngày gần nhất; chỉ có to thì 30 ngày trước to. Khoảng
 // rỗng, ngược hay dài hơn 366 ngày → queries.ErrInvalidInput. to trống được giữ trống để phiếu vừa ghi luôn hiện.

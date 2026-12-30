@@ -62552,17 +62552,18 @@ func (s *PrintKeywordType) UnmarshalText(data []byte) error {
 }
 
 // Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm,
-// phiếu trả hàng A5.
+// phiếu trả hàng A5, hóa đơn bán lẻ 80 mm.
 // Ref: #/components/schemas/PrintKind
 type PrintKind string
 
 const (
-	PrintKindA4   PrintKind = "a4"
-	PrintKindA5   PrintKind = "a5"
-	PrintKindA4x4 PrintKind = "a4x4"
-	PrintKindK80  PrintKind = "k80"
-	PrintKindNhan PrintKind = "nhan"
-	PrintKindTra  PrintKind = "tra"
+	PrintKindA4     PrintKind = "a4"
+	PrintKindA5     PrintKind = "a5"
+	PrintKindA4x4   PrintKind = "a4x4"
+	PrintKindK80    PrintKind = "k80"
+	PrintKindNhan   PrintKind = "nhan"
+	PrintKindTra    PrintKind = "tra"
+	PrintKindHoadon PrintKind = "hoadon"
 )
 
 // AllValues returns all PrintKind values.
@@ -62574,6 +62575,7 @@ func (PrintKind) AllValues() []PrintKind {
 		PrintKindK80,
 		PrintKindNhan,
 		PrintKindTra,
+		PrintKindHoadon,
 	}
 }
 
@@ -62591,6 +62593,8 @@ func (s PrintKind) MarshalText() ([]byte, error) {
 	case PrintKindNhan:
 		return []byte(s), nil
 	case PrintKindTra:
+		return []byte(s), nil
+	case PrintKindHoadon:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -62617,6 +62621,9 @@ func (s *PrintKind) UnmarshalText(data []byte) error {
 		return nil
 	case PrintKindTra:
 		*s = PrintKindTra
+		return nil
+	case PrintKindHoadon:
+		*s = PrintKindHoadon
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -80079,15 +80086,17 @@ func (s *StockMovePage) SetTotal(val int32) {
 func (*StockMovePage) listStockMovesRes() {}
 
 // Delivery: giao hàng, khách trả; supplier: nhà cung cấp; stocktake: bù trừ kiểm kho;
-// other: khác.
+// other: khác; retail: bán lẻ tại quầy; retail_return: trả hàng tại quầy.
 // Ref: #/components/schemas/StockMoveSource
 type StockMoveSource string
 
 const (
-	StockMoveSourceDelivery  StockMoveSource = "delivery"
-	StockMoveSourceSupplier  StockMoveSource = "supplier"
-	StockMoveSourceStocktake StockMoveSource = "stocktake"
-	StockMoveSourceOther     StockMoveSource = "other"
+	StockMoveSourceDelivery     StockMoveSource = "delivery"
+	StockMoveSourceSupplier     StockMoveSource = "supplier"
+	StockMoveSourceStocktake    StockMoveSource = "stocktake"
+	StockMoveSourceOther        StockMoveSource = "other"
+	StockMoveSourceRetail       StockMoveSource = "retail"
+	StockMoveSourceRetailReturn StockMoveSource = "retail_return"
 )
 
 // AllValues returns all StockMoveSource values.
@@ -80097,6 +80106,8 @@ func (StockMoveSource) AllValues() []StockMoveSource {
 		StockMoveSourceSupplier,
 		StockMoveSourceStocktake,
 		StockMoveSourceOther,
+		StockMoveSourceRetail,
+		StockMoveSourceRetailReturn,
 	}
 }
 
@@ -80110,6 +80121,10 @@ func (s StockMoveSource) MarshalText() ([]byte, error) {
 	case StockMoveSourceStocktake:
 		return []byte(s), nil
 	case StockMoveSourceOther:
+		return []byte(s), nil
+	case StockMoveSourceRetail:
+		return []byte(s), nil
+	case StockMoveSourceRetailReturn:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -80130,6 +80145,12 @@ func (s *StockMoveSource) UnmarshalText(data []byte) error {
 		return nil
 	case StockMoveSourceOther:
 		*s = StockMoveSourceOther
+		return nil
+	case StockMoveSourceRetail:
+		*s = StockMoveSourceRetail
+		return nil
+	case StockMoveSourceRetailReturn:
+		*s = StockMoveSourceRetailReturn
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

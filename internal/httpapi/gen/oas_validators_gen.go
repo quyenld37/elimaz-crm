@@ -31561,6 +31561,8 @@ func (s PrintKind) Validate() error {
 		return nil
 	case "tra":
 		return nil
+	case "hoadon":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -43802,6 +43804,10 @@ func (s StockMoveSource) Validate() error {
 	case "stocktake":
 		return nil
 	case "other":
+		return nil
+	case "retail":
+		return nil
+	case "retail_return":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
