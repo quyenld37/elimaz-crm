@@ -83,7 +83,7 @@ func seedDev(ctx context.Context, cfg config.Config, email string, logger *slog.
 		if err := customer.EnsureCareGroups(ctx, tx); err != nil {
 			return err //nolint:wrapcheck // đã bọc trong customer
 		}
-		// Năm hạng khách (0878).
+		// Năm hạng khách (0881).
 		if err := customer.EnsureLevels(ctx, tx); err != nil {
 			return err //nolint:wrapcheck // đã bọc trong customer
 		}

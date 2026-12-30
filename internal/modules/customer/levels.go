@@ -113,7 +113,7 @@ func levelsForWrite(ctx context.Context, tx pgx.Tx) ([]Level, error) {
 	return readLevels(ctx, tx)
 }
 
-// ListLevels trả các hạng theo Position tăng dần, kèm số khách đang ở mỗi hạng. Chỉ đọc: migration 0878 và EnsureLevels tạo
+// ListLevels trả các hạng theo Position tăng dần, kèm số khách đang ở mỗi hạng. Chỉ đọc: migration 0881 và EnsureLevels tạo
 // hạng, nên chạy được trong transaction chỉ đọc của API.
 func ListLevels(ctx context.Context, tx pgx.Tx) ([]Level, error) {
 	levels, err := readLevels(ctx, tx)
