@@ -484,6 +484,7 @@ func invoicePermissionLabels() map[Permission][3]string {
 		"invoice.read":            {groupShipping, "Danh sách hóa đơn điện tử", ""},
 		"invoice.draft.create":    {groupShipping, "Tạo hóa đơn điện tử nháp", ""},
 		"invoice.draft.delete":    {groupShipping, "Xóa hóa đơn điện tử nháp", ""},
+		"invoice.issue":           {groupShipping, "Phát hành hóa đơn điện tử", ""},
 		"payment.settings.manage": {groupShipping, "Cài đặt thanh toán trực tuyến, tài khoản nhận tiền", ""},
 		"cash.payments.record":    {groupShipping, "Ghi phiếu thu, cọc", ""},
 	}

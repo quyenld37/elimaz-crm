@@ -78,16 +78,22 @@ func newEntEnv(t *testing.T) *entEnv {
 	t.Helper()
 	s := testkit.OpenStaff(t)
 	e := &entEnv{t: t, staff: s, a: s.Tenant(t, "A"), b: s.Tenant(t, "B"), hook: &hookProvider{Provider: fake.New(s.App)}}
-	keys, err := fieldcrypt.ParseKeyring(logging.Secret("k1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := invoice.New(invoice.Deps{DB: s.App, Keys: keys, Providers: mustRegistry(t, e.hook)})
+	m := invoice.New(invoice.Deps{DB: s.App, Keys: testKeys(t), Providers: mustRegistry(t, e.hook)})
 	e.svc = m.Service
 	e.worker = queue.NewWorker(s.App, nil, queue.WorkerOptions{
 		WorkerID: "test/" + uuid.NewString(), Commands: commands.NewRunner(s.App, m.CommandHandlers()),
 	})
 	return e
+}
+
+// testKeys là bộ khóa mã hóa thử k1.
+func testKeys(t *testing.T) *fieldcrypt.Keyring {
+	t.Helper()
+	keys, err := fieldcrypt.ParseKeyring(logging.Secret("k1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return keys
 }
 
 func entInput(password string) invoice.EntityInput {

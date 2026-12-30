@@ -21,7 +21,7 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
   trong hợp đồng, luôn rỗng.
 - Quyền quản trị (loại `toàn shop`) hiện có: `identity.users.manage`, `identity.roles.manage`, `identity.view_limits.manage` (PQ-5), `platform.jobs.manage`,
   `platform.health.read`, `platform.files.manage`, `audit.read`; chính sách toàn shop của M2: `order.settings.manage`,
-  `order.source.manage` (PQ-2), `promotion.manage`, `promotion.loyalty.manage` (TD-1), `invoice.settings.manage` (Hóa đơn điện tử HD-1), `invoice.product.manage` (HD-2), `invoice.read`, `invoice.draft.create`, `invoice.draft.delete` (HD-3), `payment.settings.manage` (Thanh toán trực tuyến TT-3); của M3: `fulfillment.carrier_accounts.manage`, `fulfillment.settings.manage`; của M5:
+  `order.source.manage` (PQ-2), `promotion.manage`, `promotion.loyalty.manage` (TD-1), `invoice.settings.manage` (Hóa đơn điện tử HD-1), `invoice.product.manage` (HD-2), `invoice.read`, `invoice.draft.create`, `invoice.draft.delete` (HD-3), `invoice.issue` (HD-4), `payment.settings.manage` (Thanh toán trực tuyến TT-3); của M3: `fulfillment.carrier_accounts.manage`, `fulfillment.settings.manage`; của M5:
   `identity.service_keys.manage`, `order.web_intake.manage`, `content.read`, `content.manage`, `promotion.flash.manage`;
   của M6: `report.export`, `report.exports.manage`, `customer.export` (xuất, tệp xuất của người khác, danh sách khách:
   Q13, Q14 của kế hoạch M6); của M7: `reporting.launch.run`, `reporting.launch.decide` (đêm mở, QĐ-260-2); tự gửi hãng (Task 580):
@@ -189,6 +189,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `invoice.read` | toàn shop | Hóa đơn điện tử HD-3 | owner | Danh sách, số trên tab và chi tiết hóa đơn điện tử; hóa đơn của một đơn. Chỉ thấy hóa đơn của đơn mình được xem (giới hạn xem đơn); SĐT người mua che theo quyền xem SĐT |
 | `invoice.draft.create` | toàn shop | Hóa đơn điện tử HD-3 | owner | Tạo hóa đơn nháp cho đơn đã giao, Tạo lại hóa đơn chưa gửi hãng, xem và điền thông tin xuất hóa đơn của đơn |
 | `invoice.draft.delete` | toàn shop | Hóa đơn điện tử HD-3 | owner | Xóa hóa đơn nháp, hóa đơn cần xử lý |
+| `invoice.issue` | toàn shop | Hóa đơn điện tử HD-4 | owner | Phát hành hóa đơn nháp tới hãng, Cập nhật thông tin (hỏi hãng trạng thái, mã cơ quan thuế). Chỉ làm được trên hóa đơn của đơn mình được xem |
 | `payment.settings.manage` | toàn shop | Thanh toán trực tuyến TT-3 | owner | Cài đặt thanh toán trực tuyến: hai công tắc, hạn thanh toán, tài khoản nhận tiền và khóa của nhà cung cấp |
 | `order.update` | none | M2 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount`, đổi giá bán cần thêm `order.price` |
 | `order.confirm` | none | M2 | owner, controller, cs_lead, cs | Xác nhận đơn, chốt đơn nháp, mở lại đơn đã hủy (ADR-51) |

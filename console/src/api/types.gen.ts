@@ -6596,7 +6596,7 @@ export type InvoiceLine = {
 export type InvoiceEvent = {
     at: string;
     /**
-     * created: tạo hóa đơn; rebuilt: tạo lại
+     * created: tạo hóa đơn; rebuilt: tạo lại; issue_requested: gửi hãng; issued: hãng đã cấp số; issue_rejected: hãng từ chối; issue_not_sent: chưa gửi được, về nháp; issue_unknown: chưa rõ kết quả; tax_code: nhận mã cơ quan thuế
      */
     kind: string;
     /**
@@ -6687,7 +6687,7 @@ export type InvoiceBulkSkip = {
      */
     ref: string;
     /**
-     * Mã lỗi: invoice_issued_locked, invoice_not_draft, not_found
+     * Mã lỗi: invoice_issued_locked, invoice_not_draft, invoice_blocked, invoice_not_issued, not_found
      */
     code: string;
 };
@@ -15026,6 +15026,68 @@ export type DeleteInvoicesResponses = {
 
 export type DeleteInvoicesResponse = DeleteInvoicesResponses[keyof DeleteInvoicesResponses];
 
+export type IssueInvoicesData = {
+    body: InvoiceIdsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/invoices/issue';
+};
+
+export type IssueInvoicesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type IssueInvoicesError = IssueInvoicesErrors[keyof IssueInvoicesErrors];
+
+export type IssueInvoicesResponses = {
+    /**
+     * Đã ghi việc phát hành
+     */
+    202: InvoiceBulkResult;
+};
+
+export type IssueInvoicesResponse = IssueInvoicesResponses[keyof IssueInvoicesResponses];
+
+export type RefreshInvoicesData = {
+    body: InvoiceIdsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/invoices/refresh';
+};
+
+export type RefreshInvoicesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RefreshInvoicesError = RefreshInvoicesErrors[keyof RefreshInvoicesErrors];
+
+export type RefreshInvoicesResponses = {
+    /**
+     * Đã ghi việc hỏi hãng
+     */
+    202: InvoiceBulkResult;
+};
+
+export type RefreshInvoicesResponse = RefreshInvoicesResponses[keyof RefreshInvoicesResponses];
+
 export type GetInvoiceData = {
     body?: never;
     path: {
@@ -15052,6 +15114,33 @@ export type GetInvoiceResponses = {
 };
 
 export type GetInvoiceResponse = GetInvoiceResponses[keyof GetInvoiceResponses];
+
+export type GetInvoiceFileData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/invoice/invoices/{id}/file';
+};
+
+export type GetInvoiceFileErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetInvoiceFileError = GetInvoiceFileErrors[keyof GetInvoiceFileErrors];
+
+export type GetInvoiceFileResponses = {
+    /**
+     * Tệp hóa đơn
+     */
+    200: Blob | File;
+};
+
+export type GetInvoiceFileResponse = GetInvoiceFileResponses[keyof GetInvoiceFileResponses];
 
 export type GetOrderInvoiceBuyerData = {
     body?: never;

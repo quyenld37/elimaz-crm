@@ -114,6 +114,17 @@ func (in EntityInput) validate() error {
 // GetEntity đọc pháp nhân của tenant trong tx; chưa có → ErrEntityMissing.
 func GetEntity(ctx context.Context, tx pgx.Tx) (Entity, error) {
 	r, err := store.New(tx).GetEntity(ctx)
+	return entityRead(r, err)
+}
+
+// shareEntity là GetEntity kèm khóa chia sẻ trên dòng pháp nhân tới hết tx: đường đưa hóa đơn sang Đang phát hành gọi
+// trước khi chạm dòng hóa đơn nào, nên lệnh lưu pháp nhân chạy song song phải chờ rồi mới xét ErrIssuingInProgress.
+func shareEntity(ctx context.Context, tx pgx.Tx) (Entity, error) {
+	r, err := store.New(tx).ShareEntity(ctx)
+	return entityRead(store.GetEntityRow(r), err)
+}
+
+func entityRead(r store.GetEntityRow, err error) (Entity, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Entity{}, ErrEntityMissing
 	}
@@ -127,7 +138,8 @@ func GetEntity(ctx context.Context, tx pgx.Tx) (Entity, error) {
 // nhập hay mật khẩu đổi thì niêm mật khẩu, đặt checking và xếp lệnh kiểm kết nối; chỉ đổi thông tin khác thì giữ trạng
 // thái. Lỗi: ErrTaxCodeInvalid, ErrSeriesInvalid, ErrSettingOutOfRange (ô khác, kể cả thêm mới mà thiếu mật khẩu),
 // ErrProviderUnknown, ErrVersionConflict (version lệch, hoặc thêm khi đã có), ErrEntityMissing (sửa khi chưa có),
-// ErrKeysMissing. Audit do bên gọi ghi.
+// ErrKeysMissing, ErrIssuingInProgress (đổi hãng hay mã số thuế khi còn hóa đơn Đang phát hành; tên đăng nhập, mật khẩu
+// vẫn đổi được). Audit do bên gọi ghi.
 func (s *Service) SaveEntity(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, version int64, in EntityInput) (Entity, error) {
 	in = in.normalized()
 	if err := in.validate(); err != nil {
@@ -163,6 +175,19 @@ func (s *Service) writeEntity(ctx context.Context, q *store.Queries, tenantID uu
 		return uuid.Nil, fmt.Errorf("khóa pháp nhân xuất hóa đơn: %w", err)
 	case r.Version != version:
 		return uuid.Nil, ErrVersionConflict
+	}
+	if in.Provider != r.Provider || in.TaxCode != r.TaxCode {
+		// Lệnh phát hành hỏi hãng theo mã tham chiếu trong sổ của đơn vị (hãng + mã số thuế) đang lưu: đổi đơn vị giữa
+		// chừng thì hỏi nhầm sổ, "không thấy" rồi gửi trùng. Tên đăng nhập, mật khẩu là người dùng trong cùng đơn vị nên
+		// vẫn đổi được (kẻo hãng khóa tài khoản thì không còn đường nhập tài khoản mới). Dòng pháp nhân đã khóa; hóa đơn
+		// chỉ đọc (ADR-46 nhóm 12e).
+		busy, err := q.HasIssuingInvoices(ctx)
+		if err != nil {
+			return uuid.Nil, fmt.Errorf("xét hóa đơn đang phát hành: %w", err)
+		}
+		if busy {
+			return uuid.Nil, ErrIssuingInProgress
+		}
 	}
 	if in.Password == "" && in.Provider == r.Provider && in.Username == r.Username {
 		if err := q.UpdateEntity(ctx, store.UpdateEntityParams{

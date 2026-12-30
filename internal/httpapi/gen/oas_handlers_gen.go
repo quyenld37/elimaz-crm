@@ -20170,6 +20170,93 @@ func (s *Server) handleGetInvoiceEntityRequest(args [0]string, argsEscaped bool,
 	}
 }
 
+// handleGetInvoiceFileRequest handles getInvoiceFile operation.
+//
+// Hóa đơn chưa phát hành → 409 invoice_not_issued; không có → 404 not_found; hãng không
+// trả tệp → 502 invoice_provider_unavailable. Tệp do hãng dựng nên CRM không che được
+// SĐT trong tệp: người không có quyền xem SĐT khách tải hóa đơn có SĐT người mua
+// → 403 forbidden.
+//
+// GET /api/v1/invoice/invoices/{id}/file
+func (s *Server) handleGetInvoiceFileRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetInvoiceFileOperation,
+			ID:   "getInvoiceFile",
+		}
+	)
+	params, err := decodeGetInvoiceFileParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetInvoiceFileRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetInvoiceFileOperation,
+			OperationSummary: "Tệp hóa đơn hãng giữ (PDF) của một hóa đơn đã phát hành (HD-4)",
+			OperationID:      "getInvoiceFile",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetInvoiceFileParams
+			Response = GetInvoiceFileRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetInvoiceFileParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetInvoiceFile(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetInvoiceFile(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetInvoiceFileResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetInvoiceSettingsRequest handles getInvoiceSettings operation.
 //
 // Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự
@@ -26251,6 +26338,111 @@ func (s *Server) handleIncrementStocktakeLineRequest(args [1]string, argsEscaped
 	}
 
 	if err := encodeIncrementStocktakeLineResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleIssueInvoicesRequest handles issueInvoices operation.
+//
+// Trả 202 ngay; kết quả về sau (Đã phát hành có số, hoặc về nháp, Cần xử lý
+// kèm câu lỗi): tải lại danh sách hoặc bấm Cập nhật thông tin. Bấm hai lần hay
+// hai người bấm cùng lúc chỉ gửi hãng một lần. Dòng bị bỏ qua nằm ở skipped
+// kèm mã: invoice_blocked (Cần xử lý, Không xuất hóa đơn: sửa rồi Tạo lại
+// trước), invoice_issued_locked (đang hoặc đã phát hành), not_found. Chưa có pháp nhân
+// → 404 invoice_entity_missing; pháp nhân đang tắt hoặc hãng chưa nhận tài khoản →
+// 409 invoice_entity_inactive.
+//
+// POST /api/v1/invoice/invoices/issue
+func (s *Server) handleIssueInvoicesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: IssueInvoicesOperation,
+			ID:   "issueInvoices",
+		}
+	)
+	params, err := decodeIssueInvoicesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeIssueInvoicesRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response IssueInvoicesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    IssueInvoicesOperation,
+			OperationSummary: "Phát hành các hóa đơn nháp, tối đa 100: hóa đơn sang Đang phát hành, việc nền gửi hãng (HD-4)",
+			OperationID:      "issueInvoices",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *InvoiceIdsRequest
+			Params   = IssueInvoicesParams
+			Response = IssueInvoicesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackIssueInvoicesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.IssueInvoices(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.IssueInvoices(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeIssueInvoicesResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -40601,6 +40793,8 @@ func (s *Server) handlePutCustomerTagRuleRequest(args [1]string, argsEscaped boo
 // không bật ở máy chủ này → 422 invoice_provider_unknown; ô khác rỗng hay quá dài,
 // thêm mới mà thiếu password → 422 setting_out_of_range kèm field; sửa khi chưa có pháp
 // nhân → 404 invoice_entity_missing; máy chủ chưa có khóa mã hóa → 503 keys_missing.
+// Đổi hãng hay mã số thuế khi còn hóa đơn Đang phát hành → 409
+// invoice_issuing_in_progress (tên đăng nhập, mật khẩu vẫn đổi được).
 //
 // PUT /api/v1/invoice/entity
 func (s *Server) handlePutInvoiceEntityRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -42714,6 +42908,108 @@ func (s *Server) handleRefreshAffiliatePayoutRunRequest(args [1]string, argsEsca
 	}
 
 	if err := encodeRefreshAffiliatePayoutRunResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleRefreshInvoicesRequest handles refreshInvoices operation.
+//
+// Hãng đã có hóa đơn thì nháp, Đang phát hành sang Đã phát hành; hóa đơn Đã phát
+// hành chưa có mã cơ quan thuế thì điền mã. Hãng chưa có thì không đổi gì. Dòng
+// bị bỏ qua nằm ở skipped kèm mã: invoice_not_issued (Cần xử lý, Không xuất hóa
+// đơn), not_found. Chưa có pháp nhân hay tài khoản hãng → 404 invoice_entity_missing.
+//
+// POST /api/v1/invoice/invoices/refresh
+func (s *Server) handleRefreshInvoicesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: RefreshInvoicesOperation,
+			ID:   "refreshInvoices",
+		}
+	)
+	params, err := decodeRefreshInvoicesParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeRefreshInvoicesRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response RefreshInvoicesRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    RefreshInvoicesOperation,
+			OperationSummary: "Cập nhật thông tin: hỏi hãng trạng thái của các hóa đơn theo mã tham chiếu, tối đa 100 (việc nền; HD-4)",
+			OperationID:      "refreshInvoices",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *InvoiceIdsRequest
+			Params   = RefreshInvoicesParams
+			Response = RefreshInvoicesRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackRefreshInvoicesParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.RefreshInvoices(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.RefreshInvoices(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeRefreshInvoicesResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

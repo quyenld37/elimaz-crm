@@ -63,6 +63,12 @@ func newEinvEntityEnv(t *testing.T, wired bool) *einvEntityEnv {
 // einvService là invoice.Service với hãng giả và khóa mã hóa k1 trên database thử.
 func einvService(t *testing.T, staff *testkit.Staff) *invoice.Service {
 	t.Helper()
+	return einvModule(t, staff).Service
+}
+
+// einvModule là module hóa đơn với hãng giả và khóa mã hóa k1 trên database thử (Service và lệnh nền).
+func einvModule(t *testing.T, staff *testkit.Staff) *invoice.Module {
+	t.Helper()
 	ring, err := fieldcrypt.ParseKeyring(logging.Secret("k1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))))
 	if err != nil {
 		t.Fatal(err)
@@ -71,7 +77,7 @@ func einvService(t *testing.T, staff *testkit.Staff) *invoice.Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return invoice.New(invoice.Deps{DB: staff.App, Keys: ring, Providers: reg}).Service
+	return invoice.New(invoice.Deps{DB: staff.App, Keys: ring, Providers: reg})
 }
 
 // send gửi yêu cầu bằng thẻ của email; key khác rỗng là Idempotency-Key.

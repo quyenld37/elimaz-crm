@@ -1546,6 +1546,15 @@ type Handler interface {
 	//
 	// GET /api/v1/invoice/entity
 	GetInvoiceEntity(ctx context.Context) (GetInvoiceEntityRes, error)
+	// GetInvoiceFile implements getInvoiceFile operation.
+	//
+	// Hóa đơn chưa phát hành → 409 invoice_not_issued; không có → 404 not_found; hãng không
+	// trả tệp → 502 invoice_provider_unavailable. Tệp do hãng dựng nên CRM không che được
+	// SĐT trong tệp: người không có quyền xem SĐT khách tải hóa đơn có SĐT người mua
+	// → 403 forbidden.
+	//
+	// GET /api/v1/invoice/invoices/{id}/file
+	GetInvoiceFile(ctx context.Context, params GetInvoiceFileParams) (GetInvoiceFileRes, error)
 	// GetInvoiceSettings implements getInvoiceSettings operation.
 	//
 	// Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự
@@ -2066,6 +2075,18 @@ type Handler interface {
 	//
 	// POST /api/v1/inventory/stocktakes/{id}/increments
 	IncrementStocktakeLine(ctx context.Context, req *IncrementStocktakeLineRequest, params IncrementStocktakeLineParams) (IncrementStocktakeLineRes, error)
+	// IssueInvoices implements issueInvoices operation.
+	//
+	// Trả 202 ngay; kết quả về sau (Đã phát hành có số, hoặc về nháp, Cần xử lý
+	// kèm câu lỗi): tải lại danh sách hoặc bấm Cập nhật thông tin. Bấm hai lần hay
+	// hai người bấm cùng lúc chỉ gửi hãng một lần. Dòng bị bỏ qua nằm ở skipped
+	// kèm mã: invoice_blocked (Cần xử lý, Không xuất hóa đơn: sửa rồi Tạo lại
+	// trước), invoice_issued_locked (đang hoặc đã phát hành), not_found. Chưa có pháp nhân
+	// → 404 invoice_entity_missing; pháp nhân đang tắt hoặc hãng chưa nhận tài khoản →
+	// 409 invoice_entity_inactive.
+	//
+	// POST /api/v1/invoice/invoices/issue
+	IssueInvoices(ctx context.Context, req *InvoiceIdsRequest, params IssueInvoicesParams) (IssueInvoicesRes, error)
 	// ListAdminUnits implements listAdminUnits operation.
 	//
 	// Tỉnh theo mã; xã theo tên, tối đa 50, q bỏ dấu và không phân biệt hoa thường.
@@ -3146,6 +3167,8 @@ type Handler interface {
 	// không bật ở máy chủ này → 422 invoice_provider_unknown; ô khác rỗng hay quá dài,
 	// thêm mới mà thiếu password → 422 setting_out_of_range kèm field; sửa khi chưa có pháp
 	// nhân → 404 invoice_entity_missing; máy chủ chưa có khóa mã hóa → 503 keys_missing.
+	// Đổi hãng hay mã số thuế khi còn hóa đơn Đang phát hành → 409
+	// invoice_issuing_in_progress (tên đăng nhập, mật khẩu vẫn đổi được).
 	//
 	// PUT /api/v1/invoice/entity
 	PutInvoiceEntity(ctx context.Context, req *PutInvoiceEntityRequest, params PutInvoiceEntityParams) (PutInvoiceEntityRes, error)
@@ -3296,6 +3319,15 @@ type Handler interface {
 	//
 	// POST /api/v1/affiliate-payout-runs/{id}/refresh
 	RefreshAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params RefreshAffiliatePayoutRunParams) (RefreshAffiliatePayoutRunRes, error)
+	// RefreshInvoices implements refreshInvoices operation.
+	//
+	// Hãng đã có hóa đơn thì nháp, Đang phát hành sang Đã phát hành; hóa đơn Đã phát
+	// hành chưa có mã cơ quan thuế thì điền mã. Hãng chưa có thì không đổi gì. Dòng
+	// bị bỏ qua nằm ở skipped kèm mã: invoice_not_issued (Cần xử lý, Không xuất hóa
+	// đơn), not_found. Chưa có pháp nhân hay tài khoản hãng → 404 invoice_entity_missing.
+	//
+	// POST /api/v1/invoice/invoices/refresh
+	RefreshInvoices(ctx context.Context, req *InvoiceIdsRequest, params RefreshInvoicesParams) (RefreshInvoicesRes, error)
 	// RegenerateImages implements regenerateImages operation.
 	//
 	// Tạo lại kích thước ảnh từ ảnh gốc theo một bộ kích thước (một lệnh mỗi

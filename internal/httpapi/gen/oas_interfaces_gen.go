@@ -857,6 +857,10 @@ type GetInvoiceEntityRes interface {
 	getInvoiceEntityRes()
 }
 
+type GetInvoiceFileRes interface {
+	getInvoiceFileRes()
+}
+
 type GetInvoiceRes interface {
 	getInvoiceRes()
 }
@@ -1147,6 +1151,10 @@ type ImportCodStatementRes interface {
 
 type IncrementStocktakeLineRes interface {
 	incrementStocktakeLineRes()
+}
+
+type IssueInvoicesRes interface {
+	issueInvoicesRes()
 }
 
 type ListAdminUnitsRes interface {
@@ -1855,6 +1863,10 @@ type RecordStocktakeCountRes interface {
 
 type RefreshAffiliatePayoutRunRes interface {
 	refreshAffiliatePayoutRunRes()
+}
+
+type RefreshInvoicesRes interface {
+	refreshInvoicesRes()
 }
 
 type RegenerateImagesRes interface {

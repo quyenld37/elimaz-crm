@@ -4432,7 +4432,9 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "hoa-don-dien-tu/hoa-don-dien-tu",
     level: 3,
     name: "Phát hành hóa đơn điện tử",
-    state: "locked",
+    state: "ready",
+    key: "invoice.issue",
+    needsKey: true,
     defaultFor: [],
   },
   {

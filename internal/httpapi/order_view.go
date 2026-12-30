@@ -160,14 +160,18 @@ func orderRoutes() map[string]orderRule {
 	return out
 }
 
-// invoiceOrderRoutes: route hóa đơn điện tử nhận mã đơn hay mã hóa đơn (HD-3); hóa đơn theo giới hạn xem của đơn nó.
+// invoiceOrderRoutes: route hóa đơn điện tử nhận mã đơn hay mã hóa đơn (HD-3, HD-4); hóa đơn theo giới hạn xem của đơn nó.
 func invoiceOrderRoutes() map[string]orderRule {
 	ids := orderRule{refs: []orderRef{{kind: refInvoice, body: "ids"}}}
+	one := orderRule{refs: []orderRef{{kind: refInvoice, path: "id"}}}
 	return map[string]orderRule{
 		"createInvoice":   {refs: []orderRef{{kind: refOrder, body: "orderId"}}},
-		"getInvoice":      {refs: []orderRef{{kind: refInvoice, path: "id"}}},
+		"getInvoice":      one,
+		"getInvoiceFile":  one,
 		"rebuildInvoices": ids,
 		"deleteInvoices":  ids,
+		"issueInvoices":   ids,
+		"refreshInvoices": ids,
 	}
 }
 
