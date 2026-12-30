@@ -43,6 +43,9 @@ import type {
   AddOrderNoteData,
   AddOrderNoteErrors,
   AddOrderNoteResponses,
+  AddPosShiftExpenseData,
+  AddPosShiftExpenseErrors,
+  AddPosShiftExpenseResponses,
   AddVariantData,
   AddVariantErrors,
   AddVariantResponses,
@@ -151,6 +154,9 @@ import type {
   CloseFlashSaleData,
   CloseFlashSaleErrors,
   CloseFlashSaleResponses,
+  ClosePosShiftData,
+  ClosePosShiftErrors,
+  ClosePosShiftResponses,
   CloseReturnData,
   CloseReturnErrors,
   CloseReturnResponses,
@@ -556,6 +562,9 @@ import type {
   GetCouponData,
   GetCouponErrors,
   GetCouponResponses,
+  GetCurrentPosShiftData,
+  GetCurrentPosShiftErrors,
+  GetCurrentPosShiftResponses,
   GetCustomerData,
   GetCustomerDeliveryStatsData,
   GetCustomerDeliveryStatsErrors,
@@ -676,6 +685,9 @@ import type {
   GetPlatformHealthData,
   GetPlatformHealthErrors,
   GetPlatformHealthResponses,
+  GetPosShiftData,
+  GetPosShiftErrors,
+  GetPosShiftResponses,
   GetPresenceData,
   GetPresenceErrors,
   GetPresenceResponses,
@@ -1062,6 +1074,9 @@ import type {
   ListPermissionsData,
   ListPermissionsErrors,
   ListPermissionsResponses,
+  ListPosShiftsData,
+  ListPosShiftsErrors,
+  ListPosShiftsResponses,
   ListPrintTemplateHistoryData,
   ListPrintTemplateHistoryErrors,
   ListPrintTemplateHistoryResponses,
@@ -1185,6 +1200,9 @@ import type {
   MergeCustomerData,
   MergeCustomerErrors,
   MergeCustomerResponses,
+  OpenPosShiftData,
+  OpenPosShiftErrors,
+  OpenPosShiftResponses,
   OpenSalesData,
   OpenSalesErrors,
   OpenSalesResponses,
@@ -10345,4 +10363,92 @@ export const webAffiliateStats = <ThrowOnError extends boolean = false>(
   (options.client ?? client).get<WebAffiliateStatsResponses, WebAffiliateStatsErrors, ThrowOnError>({
     url: "/api/v1/web/affiliate/me/stats",
     ...options,
+  });
+
+/**
+ * Các ca đã kết, mới nhất trước, kèm tổng của mọi ca khớp bộ lọc (Lịch sử kết ca, Báo cáo kết ca)
+ */
+export const listPosShifts = <ThrowOnError extends boolean = false>(
+  options?: Options<ListPosShiftsData, ThrowOnError>,
+): RequestResult<ListPosShiftsResponses, ListPosShiftsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListPosShiftsResponses, ListPosShiftsErrors, ThrowOnError>({
+    url: "/api/v1/pos/shifts",
+    ...options,
+  });
+
+/**
+ * Mở ca với tiền đầu ca
+ *
+ * Đang có ca mở, kể cả máy khác vừa mở → 409 shift_already_open.
+ */
+export const openPosShift = <ThrowOnError extends boolean = false>(
+  options: Options<OpenPosShiftData, ThrowOnError>,
+): RequestResult<OpenPosShiftResponses, OpenPosShiftErrors, ThrowOnError> =>
+  (options.client ?? client).post<OpenPosShiftResponses, OpenPosShiftErrors, ThrowOnError>({
+    url: "/api/v1/pos/shifts",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Ca đang mở của quầy, chưa mở ca thì shift là null. Cần pos.sell hoặc pos.shift; không có quyền nào → 403
+ */
+export const getCurrentPosShift = <ThrowOnError extends boolean = false>(
+  options?: Options<GetCurrentPosShiftData, ThrowOnError>,
+): RequestResult<GetCurrentPosShiftResponses, GetCurrentPosShiftErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetCurrentPosShiftResponses, GetCurrentPosShiftErrors, ThrowOnError>({
+    url: "/api/v1/pos/shifts/current",
+    ...options,
+  });
+
+/**
+ * Ca đang mở kèm số máy tính và các khoản chi phí, cho form Kết ca
+ *
+ * Không có ca này, hay ca đã kết → 404 not_found.
+ */
+export const getPosShift = <ThrowOnError extends boolean = false>(
+  options: Options<GetPosShiftData, ThrowOnError>,
+): RequestResult<GetPosShiftResponses, GetPosShiftErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetPosShiftResponses, GetPosShiftErrors, ThrowOnError>({
+    url: "/api/v1/pos/shifts/{id}",
+    ...options,
+  });
+
+/**
+ * Thêm chi phí khác, trừ vào tiền mặt trong ca
+ *
+ * Ca đã kết → 409 shift_closed; lý do chỉ có khoảng trắng → 422 invalid_input. Ca mở từ hôm trước vẫn thêm được.
+ */
+export const addPosShiftExpense = <ThrowOnError extends boolean = false>(
+  options: Options<AddPosShiftExpenseData, ThrowOnError>,
+): RequestResult<AddPosShiftExpenseResponses, AddPosShiftExpenseErrors, ThrowOnError> =>
+  (options.client ?? client).post<AddPosShiftExpenseResponses, AddPosShiftExpenseErrors, ThrowOnError>({
+    url: "/api/v1/pos/shifts/{id}/expenses",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Kết ca: máy chủ tính lại rồi chép số vào ca, sau đó không đổi nữa
+ *
+ * Ca đã kết → 409 shift_closed. expectedCash khác tiền mặt cuối ca máy chủ vừa tính → 409 shift_changed. countedCash
+ * khác tiền mặt cuối ca mà không có note → 422 note_required. Ca mở từ hôm trước vẫn kết được.
+ *
+ */
+export const closePosShift = <ThrowOnError extends boolean = false>(
+  options: Options<ClosePosShiftData, ThrowOnError>,
+): RequestResult<ClosePosShiftResponses, ClosePosShiftErrors, ThrowOnError> =>
+  (options.client ?? client).post<ClosePosShiftResponses, ClosePosShiftErrors, ThrowOnError>({
+    url: "/api/v1/pos/shifts/{id}/close",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });

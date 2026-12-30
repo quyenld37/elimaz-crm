@@ -149,7 +149,17 @@ lọc). Tất cả cần `pos.shift`, riêng `GET /pos/shifts/current` cần `po
   chú → 422; ca đã kết → 409 `shift_closed`. Lý do chi phí, ghi chú kết ca không vào log, audit.
 - Quyền: thêm `pos.shift` trọn bộ (và `pos.sell` nếu có API ở Q-2 nhận khóa này), kèm migration backfill; xem mục Q-1.
 - `shift_stale`: ca mở trước 00:00 hôm nay giờ Việt Nam. Ca cũ vẫn thêm chi phí và kết được; chỉ bán, trả bị chặn (Q-3).
-- [ ] Test viết trước: `TestOpen_SecondRefused`, `TestOpen_Parallel` (hai máy cùng mở, một bên 409),
+- **Khác plan khi làm (30/12):**
+  - Cột chi phí là `spent_at`, `spent_by` (plan ghi `at`, `by`); JSON vẫn là `at`, `byName`.
+  - Mở ca bằng `INSERT … ON CONFLICT DO NOTHING` trên index một ca mở: 0 dòng là 409 `shift_already_open`, không làm hỏng
+    transaction.
+  - `GET /pos/shifts/{id}` chỉ trả ca đang mở; ca đã kết → 404, như dữ liệu giả. Các lệnh ghi trả 201.
+  - `GET /pos/shifts/current` khai `x-authenticated`, handler tự đòi `pos.sell` hoặc `pos.shift`. Nhờ vậy `pos.sell` mở luôn
+    ở Q-2 (`handlerRows` ở `function_rows_test.go`); Q-3 có route đòi `pos.sell` thì bỏ dòng đó.
+  - Migration: 0886 (sổ ca), 0887 (điền quyền). Ô mặc định của Giám đốc là 176, lên 177 khi Q-4 mở `pos.return`.
+  - Bốn mã lỗi mới có câu ở `console/src/app/errors.ts`, vì `errors.test.ts` đòi mọi mã trong `openapi.yaml` có câu.
+  - Số sai kiểu (như `amount: 0`) bị chặn ở lớp hợp đồng → 400, dữ liệu giả trả 422.
+- [x] Test viết trước (test cần database chỉ chạy trên CI): `TestOpen_SecondRefused`, `TestOpen_Parallel` (hai máy cùng mở, một bên 409),
   `TestExpense_ClosedShift`, `TestClose_Changed`, `TestClose_NoteRequired`, `TestClose_Replay`,
   `TestShift_StaleAtMidnightVN`, `TestShifts_OtherTenantHidden`, `TestListClosed_SummaryEmpty` (coalesce).
 - [ ] `reviewer` (opus), mở pull request, CI xanh.

@@ -51,6 +51,11 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   unknown_permission: "Có quyền không còn trong hệ thống. Tải lại trang",
   ip_not_allowed: "Máy gọi không nằm trong dải IP được phép của khóa",
   permission_not_allowed_for_key: "Khóa cho website chỉ nhận các quyền web.*",
+  // Bán tại quầy
+  note_required: "Tiền lệch so với máy tính: ghi chú lý do rồi mới kết ca.",
+  shift_already_open: "Ca đã được mở từ trước",
+  shift_changed: "Trong lúc đếm tiền có hóa đơn, phiếu trả hoặc chi phí mới. Số đã cập nhật, xem lại rồi kết ca.",
+  shift_closed: "Ca này đã kết, không sửa được nữa.",
   // Sản phẩm, danh mục
   already_exists: "Đã có mục cùng tên hoặc cùng mã",
   attribute_in_use: "Chưa xóa được vì đang có sản phẩm dùng: còn {products}",

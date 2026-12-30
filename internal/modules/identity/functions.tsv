@@ -121,7 +121,7 @@ kho-hang/log-sua-xoa-xnk/lich-su-sua-xoa-xnk	kho-hang/log-sua-xoa-xnk	3	Lịch s
 kho-hang/log-sua-xoa-xnk/lich-su-xoa-san-pham	kho-hang/log-sua-xoa-xnk	3	lịch sử xóa sản phẩm	locked			
 ban-hang		1	Bán hàng				
 ban-hang/hoa-don-ban-hang	ban-hang	2	Hóa đơn bán hàng				
-ban-hang/hoa-don-ban-hang/them-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Thêm hóa đơn bán lẻ	locked			cs_lead
+ban-hang/hoa-don-ban-hang/them-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Thêm hóa đơn bán lẻ	ready	pos.sell		store_manager cashier cs_lead director
 ban-hang/hoa-don-ban-hang/them-hoa-don-ban-si	ban-hang/hoa-don-ban-hang	3	Thêm hóa đơn bán sỉ	locked			cs_lead director
 ban-hang/hoa-don-ban-hang/danh-sach-hoa-don-ban-le	ban-hang/hoa-don-ban-hang	3	Danh sách hóa đơn bán lẻ	locked			store_manager cashier cs_lead stock_keeper director
 ban-hang/hoa-don-ban-hang/gan-nhan-cho-hoa-don-ban-hang	ban-hang/hoa-don-ban-hang	3	Gắn nhãn cho hóa đơn bán hàng	locked			cs_lead
@@ -596,3 +596,6 @@ crm/tien-hoan/tien-hoan/ghi-hoan-tien-cho-khach	crm/tien-hoan/tien-hoan	3	Ghi ho
 crm/tich-diem		1	Tích điểm				
 crm/tich-diem/tich-diem	crm/tich-diem	2	Tích điểm				
 crm/tich-diem/tich-diem/tang-tru-diem-cua-khach	crm/tich-diem/tich-diem	3	Tặng, trừ điểm của khách	ready	customer.points.adjust		
+crm/ban-tai-quay		1	Bán tại quầy				
+crm/ban-tai-quay/ban-tai-quay	crm/ban-tai-quay	2	Bán tại quầy				
+crm/ban-tai-quay/ban-tai-quay/ket-ca	crm/ban-tai-quay/ban-tai-quay	3	Kết ca	ready	pos.shift		store_manager cashier cs_lead director

@@ -258,7 +258,7 @@ func domainErrorMappers() []func(error) (int, string, bool) {
 	return []func(error) (int, string, bool){
 		identityError, accountError, catalogError, filesError, orderError, customerError, promotionError, inventoryError,
 		queriesError, fulfillmentError, cashError, webError, contentError, channelError, conversationError, reportsError,
-		affiliateError,
+		affiliateError, posError,
 	}
 }
 
