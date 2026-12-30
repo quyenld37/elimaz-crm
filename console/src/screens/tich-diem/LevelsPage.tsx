@@ -75,7 +75,7 @@ export function LevelsPage() {
     <div className="flex max-w-5xl flex-col gap-4 p-4 md:gap-5 md:px-6 md:pt-5">
       <PageHeader
         title="Cấp độ khách hàng"
-        sub="Hạng tính theo tổng tiền khách đã mua trong 12 tháng gần nhất"
+        sub="Hạng tính theo tổng tiền khách đã mua trong 12 tháng gần nhất. Khách chưa có đơn giao thành công thì chưa có hạng."
         actions={
           canEdit && (
             <Button
