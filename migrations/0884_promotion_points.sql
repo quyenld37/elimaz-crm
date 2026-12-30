@@ -34,7 +34,7 @@ CREATE TABLE promotion.point_entries (
     actor_id       uuid,
     created_at     timestamptz NOT NULL DEFAULT clock_timestamp(),
     UNIQUE (tenant_id, id),
-    CONSTRAINT point_entries_shortfall_check CHECK (shortfall = 0 OR shortfall <= -points),
+    CONSTRAINT point_entries_shortfall_range_check CHECK (shortfall = 0 OR shortfall <= -points),
     CONSTRAINT point_entries_adjust_check CHECK (kind <> 'adjust' OR (reason IS NOT NULL AND actor_id IS NOT NULL)),
     FOREIGN KEY (tenant_id, customer_id) REFERENCES customer.customers (tenant_id, id),
     FOREIGN KEY (tenant_id, order_id) REFERENCES ord.orders (tenant_id, id),
