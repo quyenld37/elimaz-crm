@@ -33949,7 +33949,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = GetSalesRevenueOperation
-												r.summary = "Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)"
+												r.summary = "Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, tiêu điểm, giá vốn, lợi nhuận (PR BC-2, TD-6)"
 												r.operationID = "getSalesRevenue"
 												r.operationGroup = ""
 												r.pathPattern = "/api/v1/reports/sales/revenue"

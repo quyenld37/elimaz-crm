@@ -219,7 +219,7 @@ vị trí của Nhanh, sau Chiết khấu. Doanh thu = Doanh số − Chiết kh
 
 **Bấm từng bước:** không có thao tác mới. **Khóa gì:** báo cáo riêng về điểm (điểm đã phát, đang treo).
 
-**Khi lỗi:** như quy ước chung. **API và cách kiểm:** báo cáo doanh thu thêm trường `pointsDiscount`. Kiểm: tổng Tiêu
+**Khi lỗi:** như quy ước chung. **API và cách kiểm:** báo cáo doanh thu thêm trường `points`. Kiểm: tổng Tiêu
 điểm trong kỳ bằng tổng các dòng "Tiêu điểm" của Sổ điểm trừ phần đã trả lại.
 
 ## Việc 7. Menu, quyền, tự kiểm

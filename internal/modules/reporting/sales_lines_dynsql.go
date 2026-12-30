@@ -32,7 +32,7 @@ func checkSalesLines(s DataScope, p Period) error {
 //	warehouse_id   uuid    kho của đơn
 //	qty            bigint  dương: số khách đã nhận; ÂM: số khách trả kho đã nhận. Không bao giờ 0
 //	gross          bigint  tiền hàng trước mọi giảm giá (đơn giá lúc mua), cùng dấu với qty
-//	discount       bigint  phần giảm giá của gross, cùng dấu với qty; gross − discount là doanh thu
+//	discount       bigint  phần giảm giá của gross, gồm cả tiêu điểm (pointsSQL tách), cùng dấu với qty; gross − discount là doanh thu
 //	cost           bigint  Giá vốn đã lưu lúc giao, cùng dấu với qty; NULL khi thiếu, hoặc khi s.CostRead sai
 //	missing_cost   bigint  1 khi thiếu Giá vốn (không phải 0 đồng), 0 khi có; luôn 0 khi s.CostRead sai
 //	return_id      uuid    phiếu trả của dòng trả; NULL ở dòng bán
@@ -119,6 +119,30 @@ func returnGoodsSQL(s DataScope, p Period, at string, warehouses []uuid.UUID, b 
 	CROSS JOIN LATERAL (
 		SELECT coalesce(sum(ri.refund_amount), 0)::bigint AS goods FROM ord.return_items_v ri WHERE ri.return_id = ev.id) g
 	WHERE ev.status <> 'cancelled' AND ` + at + ` >= ` + b.Arg(p.Start) + ` AND ` + at + ` < ` + b.Arg(p.End)
+}
+
+// pointsSQL là biểu thức tiền giảm do tiêu điểm (points_discount của đơn) của l, một lần giao hay một phiếu trả đã gộp từ
+// sales_lines: cột order_id, return_id, gross, discount; dấu theo gross, đơn không tiêu điểm là 0. Chia theo tiền hàng sau giảm giá
+// (net) của phần giao hay trả trên của cả đơn; đơn được giảm hết tiền hàng thì không có net để chia, dùng giá bán. Phiếu trả lấy
+// hiệu hai mức cộng dồn (before là phần các phiếu nhận trước đã trả), nên trả hết thì trừ đúng số đã cộng.
+func pointsSQL(s DataScope, b *sqlBuilder) string {
+	return `coalesce((
+		SELECT (CASE WHEN l.return_id IS NULL THEN div(o.points_discount * w.part, w.whole)
+			ELSE div(o.points_discount * r.before, w.whole) - div(o.points_discount * (r.before - w.part), w.whole) END)::bigint
+		FROM ord.orders_v o
+		CROSS JOIN LATERAL (SELECT o.subtotal > o.discount_total AS paid) f
+		CROSS JOIN LATERAL (
+			SELECT (CASE WHEN f.paid THEN l.gross - l.discount ELSE l.gross END)::numeric AS part,
+				(CASE WHEN f.paid THEN o.subtotal - o.discount_total ELSE o.subtotal END)::numeric AS whole) w
+		CROSS JOIN LATERAL (
+			SELECT coalesce(sum(CASE WHEN f.paid THEN bi.refund_amount ELSE (bi.quantity - bi.missing_qty) * oi.unit_price END), 0)::numeric AS before
+			FROM ord.returns_v ev
+			JOIN ord.returns_v be ON be.order_id = ev.order_id AND be.kind IN ('customer_return', 'exchange') AND be.status <> 'cancelled'
+				AND (be.received_at, be.id) < (ev.received_at, ev.id)
+			JOIN ord.return_items_v bi ON bi.return_id = be.id AND bi.quantity > bi.missing_qty
+			JOIN ord.order_items_v oi ON oi.id = bi.order_item_id
+			WHERE ev.id = l.return_id) r
+		WHERE o.id = l.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.points_discount > 0), 0)`
 }
 
 // returnFeesSQL dựng câu (day, fee): phí trả hàng của các phiếu khách trả kho nhận trong kỳ, mỗi phiếu một dòng, cùng phạm vi đơn

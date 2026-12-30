@@ -8744,7 +8744,7 @@ export const getSalesDiscountsReport = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)
+ * Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, tiêu điểm, giá vốn, lợi nhuận (PR BC-2, TD-6)
  *
  * Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã nhận, xếp theo ngày giao cuối; hàng
  * khách trả hay đổi trừ ở ngày kho nhận, nên đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính, trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất

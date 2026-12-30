@@ -105,7 +105,16 @@ describe("visibleReports", () => {
   });
 });
 
-const money = { placed: 500, delivered: 400, discount: 40, revenue: 360, returnFee: 20, cost: 200, profit: 180 };
+const money = {
+  placed: 500,
+  delivered: 400,
+  discount: 30,
+  points: 10,
+  revenue: 360,
+  returnFee: 20,
+  cost: 200,
+  profit: 180,
+};
 
 describe("revenueColumns", () => {
   it("đủ 19 cột đúng thứ tự của Nhanh", () => {
@@ -168,8 +177,8 @@ describe("shareOfTotal", () => {
     expect(shareOfTotal({ key: "", ...money })).toEqual({
       placed: 1.25,
       delivered: 1,
-      discount: 0.1,
-      points: null,
+      discount: 0.075,
+      points: 0.025,
       revenue: 0.9,
       returnFee: 0.05,
       cost: 0.5,
@@ -177,7 +186,7 @@ describe("shareOfTotal", () => {
     });
   });
   it("Đơn thành công bằng 0 thì không có tỷ lệ; không có giá vốn thì để trống", () => {
-    const none = shareOfTotal({ key: "", placed: 5, delivered: 0, discount: 0, revenue: 0, returnFee: 0 });
+    const none = shareOfTotal({ key: "", placed: 5, delivered: 0, discount: 0, points: 0, revenue: 0, returnFee: 0 });
     expect(Object.values(none)).toEqual([null, null, null, null, null, null, null, null]);
   });
 });

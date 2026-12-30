@@ -72402,8 +72402,9 @@ func (s *SalesRevenueReportStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-// Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba
-// trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read.
+// Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả).
+// discount là chiết khấu, không gồm tiêu điểm (points). Ba trường cost, profit,
+// missingCost chỉ có khi người gọi có catalog.cost.read.
 // Ref: #/components/schemas/SalesRevenueRow
 type SalesRevenueRow struct {
 	// YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng.
@@ -72414,7 +72415,10 @@ type SalesRevenueRow struct {
 	// Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả.
 	Delivered SignedMoney `json:"delivered"`
 	Discount  SignedMoney `json:"discount"`
-	// Delivered trừ discount.
+	// Tiêu điểm: tiền giảm do khách tiêu điểm, chia theo tiền hàng khách đã nhận
+	// trên tiền hàng của đơn, trừ phần của hàng khách trả.
+	Points SignedMoney `json:"points"`
+	// Delivered trừ discount trừ points.
 	Revenue   SignedMoney `json:"revenue"`
 	ReturnFee Money       `json:"returnFee"`
 	// Giá vốn lúc giao của các dòng có Giá vốn.
@@ -72444,6 +72448,11 @@ func (s *SalesRevenueRow) GetDelivered() SignedMoney {
 // GetDiscount returns the value of Discount.
 func (s *SalesRevenueRow) GetDiscount() SignedMoney {
 	return s.Discount
+}
+
+// GetPoints returns the value of Points.
+func (s *SalesRevenueRow) GetPoints() SignedMoney {
+	return s.Points
 }
 
 // GetRevenue returns the value of Revenue.
@@ -72489,6 +72498,11 @@ func (s *SalesRevenueRow) SetDelivered(val SignedMoney) {
 // SetDiscount sets the value of Discount.
 func (s *SalesRevenueRow) SetDiscount(val SignedMoney) {
 	s.Discount = val
+}
+
+// SetPoints sets the value of Points.
+func (s *SalesRevenueRow) SetPoints(val SignedMoney) {
+	s.Points = val
 }
 
 // SetRevenue sets the value of Revenue.
@@ -81312,7 +81326,7 @@ func (s *TopSellerRow) SetSums(val TopSellerSums) {
 }
 
 // Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của
-// sold, returned trước giảm giá.
+// sold, returned trước giảm giá; discount là mọi khoản giảm, gồm cả tiêu điểm.
 // Ref: #/components/schemas/TopSellerSums
 type TopSellerSums struct {
 	// Tồn hiện tại, có thể âm; mức product đếm mọi màu, size của mẫu. Không có khi

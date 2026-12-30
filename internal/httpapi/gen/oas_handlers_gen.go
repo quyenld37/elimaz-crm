@@ -22768,7 +22768,7 @@ func (s *Server) handleGetSalesRevenueRequest(args [0]string, argsEscaped bool, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    GetSalesRevenueOperation,
-			OperationSummary: "Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)",
+			OperationSummary: "Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, tiêu điểm, giá vốn, lợi nhuận (PR BC-2, TD-6)",
 			OperationID:      "getSalesRevenue",
 			Body:             nil,
 			RawBody:          rawBody,

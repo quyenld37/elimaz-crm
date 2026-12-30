@@ -9970,7 +9970,7 @@ export type SalesDiscountsReportResponse = ({
 } & RunInBackground);
 
 /**
- * Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read
+ * Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). discount là chiết khấu, không gồm tiêu điểm (points). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read
  */
 export type SalesRevenueRow = {
     /**
@@ -9987,7 +9987,11 @@ export type SalesRevenueRow = {
     delivered: SignedMoney;
     discount: SignedMoney;
     /**
-     * delivered trừ discount
+     * Tiêu điểm: tiền giảm do khách tiêu điểm, chia theo tiền hàng khách đã nhận trên tiền hàng của đơn, trừ phần của hàng khách trả
+     */
+    points: SignedMoney;
+    /**
+     * delivered trừ discount trừ points
      */
     revenue: SignedMoney;
     returnFee: Money;
@@ -10124,7 +10128,7 @@ export type SalesRevenueReportResponse = ({
 } & RunInBackground);
 
 /**
- * Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá
+ * Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá; discount là mọi khoản giảm, gồm cả tiêu điểm
  */
 export type TopSellerSums = {
     /**
