@@ -12,11 +12,9 @@ export {
   PERM_PAYMENT_SETTINGS_TEMP,
   checkPaymentAccount,
   getPaymentSettings,
-  listPaymentAccounts,
   putPaymentAccountCredentials,
   putPaymentSettings,
   savePaymentAccount,
-  type PayAccount,
   type PaySettings,
   type PaymentAccountInput,
 } from "../../shared/paymentSettings";
@@ -120,6 +118,16 @@ export const cancelOrderPaymentLink = async (key: string, b: { orderId: string; 
 };
 
 // ---- Giao dịch ngân hàng (TT-6, TT-7). Quyền cash.payments.record.
+
+/** Kết nối với nhà cung cấp, cho băng đầu màn: ai mở được màn cũng đọc được nên không có số tài khoản hay khóa. */
+export interface PaymentConnectionStatus {
+  connected: boolean;
+  /** Mất kết nối từ lúc nào. */
+  since?: string;
+  lastTransactionAt?: string;
+}
+
+export const getPaymentConnectionStatus = () => read<PaymentConnectionStatus>("/api/v1/payments/connection-status");
 
 export const listBankTransactions = (q: TxnQuery) =>
   read<{ items: BankTxn[]; nextCursor?: string }>("/api/v1/bank-transactions", { ...q });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BankTxn } from "./pendingApi";
 import {
-  accountLost,
   amountError,
   confirmedByText,
   filterOf,
@@ -100,28 +99,5 @@ describe("Tải giao dịch", () => {
   it("mở hộp thì lấy kỳ đang lọc, dài quá thì lấy 31 ngày cuối", () => {
     expect(pullPeriod({ from: "2026-12-10", to: TODAY })).toEqual({ from: "2026-12-10", to: TODAY });
     expect(pullPeriod({ from: "2026-10-01", to: TODAY })).toEqual({ from: "2026-11-30", to: TODAY });
-  });
-});
-
-describe("accountLost", () => {
-  const account = {
-    id: "a",
-    provider: "sepay",
-    bankBin: "970422",
-    bankName: "MBBank",
-    accountNumber: "0000000000",
-    accountName: "HKD THU",
-    hasApiKey: true,
-    hasWebhookKey: true,
-    status: "active",
-    version: 1,
-  } as const;
-  it("đang dùng mà lần kiểm gần nhất hỏng thì báo mất kết nối", () => {
-    expect(accountLost([{ ...account, lastCheckResult: "sepay_credentials" }])).toBe(true);
-    expect(accountLost([{ ...account, lastCheckResult: "sepay_unavailable" }])).toBe(true);
-    expect(accountLost([{ ...account, lastCheckResult: "ok" }])).toBe(false);
-    expect(accountLost([account])).toBe(false);
-    expect(accountLost([{ ...account, status: "paused", lastCheckResult: "sepay_credentials" }])).toBe(false);
-    expect(accountLost([])).toBe(false);
   });
 });

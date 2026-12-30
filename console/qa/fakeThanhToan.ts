@@ -52,6 +52,23 @@ const SAMPLE: PayAccount = {
 let badKey = false;
 const done = new Map<string, Reply>();
 
+/** ?thu=mat-ket-noi: mất kết nối từ 25 phút trước lúc máy giả chạy. */
+const LOST_SINCE = new Date(Date.now() - 25 * 60_000).toISOString();
+
+/** Tài khoản nhận tiền như các màn đang thấy, sau khi tính cách thử lỗi. */
+function shownAccount(thu: readonly string[]): PayAccount | null {
+  // ?thu=mat-ket-noi: như đã cài tài khoản nhưng lần kiểm gần nhất không gọi được SePay.
+  if (thu.includes("mat-ket-noi")) return { ...SAMPLE, lastCheckAt: LOST_SINCE, lastCheckResult: "sepay_unavailable" };
+  // ?thu=khoa-sai: tài khoản đang lưu coi như bị SePay từ chối khóa.
+  return account !== null && thu.includes("khoa-sai") ? { ...account, lastCheckResult: "sepay_credentials" } : account;
+}
+
+function connectionStatus(thu: readonly string[]): Reply {
+  const a = shownAccount(thu);
+  const lost = a?.status === "active" && a.lastCheckResult !== undefined && a.lastCheckResult !== "ok";
+  return ok({ connected: !lost, ...(lost ? { since: a.lastCheckAt ?? LOST_SINCE } : {}) });
+}
+
 const ready = () =>
   account !== null &&
   account.status === "active" &&
@@ -359,9 +376,11 @@ export function thanhToanGia(
     if (key !== undefined && reply !== undefined && reply.status < 300) done.set(key, reply);
     return reply;
   }
-  if (path.startsWith("/api/v1/bank-transactions")) {
+  const status = method === "GET" && path === "/api/v1/payments/connection-status";
+  if (status || path.startsWith("/api/v1/bank-transactions")) {
     if (!accountPerms(who, []).includes("cash.payments.record") || thu.includes("bo-cash.payments.record"))
       return err(403, "forbidden");
+    if (status) return connectionStatus(thu);
     const seen = key === undefined ? undefined : done.get(key);
     if (seen !== undefined) return seen;
     const waiting = runJobs(thu).filter((t) => t.attempt.status === "pending");
@@ -385,11 +404,7 @@ export function thanhToanGia(
     if (path === "/api/v1/settings/payment")
       return ok(thu.includes("bat-link") ? { ...settings, orderLinkEnabled: true } : settings);
     if (path === "/api/v1/payment-accounts") {
-      // ?thu=khoa-sai: tài khoản đang lưu coi như bị SePay từ chối khóa.
-      // ?thu=mat-ket-noi: như đã cài tài khoản nhưng lần kiểm gần nhất không gọi được SePay.
-      if (thu.includes("mat-ket-noi")) return ok({ items: [{ ...SAMPLE, lastCheckResult: "sepay_unavailable" }] });
-      const shown =
-        account !== null && thu.includes("khoa-sai") ? { ...account, lastCheckResult: "sepay_credentials" } : account;
+      const shown = shownAccount(thu);
       return ok({ items: shown === null ? [] : [shown] });
     }
     return err(404, "not_found");

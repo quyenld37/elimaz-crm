@@ -10,7 +10,7 @@ import {
   type Period,
 } from "../../shared/khung";
 import { addDays, daysBetween } from "../../shared/khung/period";
-import type { BankTxn, PayAccount, ReviewReason, TxnQuery } from "./pendingApi";
+import type { BankTxn, ReviewReason, TxnQuery } from "./pendingApi";
 
 export const TXN_TOPIC = "bank_transaction.changed";
 export const TXN_PATH = "/don/xac-nhan-thanh-toan";
@@ -105,7 +105,3 @@ export const pullPeriod = ({ from, to }: { from: string; to: string }) => ({
   from: daysBetween(from, to) > PULL_DAYS ? addDays(to, 1 - PULL_DAYS) : from,
   to,
 });
-
-/** Tài khoản đang dùng mà lần kiểm gần nhất không đạt: giao dịch mới có thể không về. */
-export const accountLost = (accounts: readonly PayAccount[]): boolean =>
-  accounts.some((a) => a.status === "active" && a.lastCheckResult !== undefined && a.lastCheckResult !== "ok");
