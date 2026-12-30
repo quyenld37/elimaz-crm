@@ -365,7 +365,8 @@ type Handler interface {
 	// ConfirmCodStatement implements confirmCodStatement operation.
 	//
 	// Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền
-	// về cho từng dòng (Task M3-32).
+	// về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task
+	// M3-32, DS-4).
 	//
 	// POST /api/v1/cod-statements/{id}/confirm
 	ConfirmCodStatement(ctx context.Context, req *VersionRequest, params ConfirmCodStatementParams) (ConfirmCodStatementRes, error)
@@ -1250,6 +1251,13 @@ type Handler interface {
 	//
 	// GET /api/v1/cod-statements/{id}
 	GetCodStatement(ctx context.Context, params GetCodStatementParams) (GetCodStatementRes, error)
+	// GetCodStatementTemplate implements getCodStatementTemplate operation.
+	//
+	// Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2
+	// ví dụ) để điền rồi nhập (DS-2).
+	//
+	// GET /api/v1/cod-statements/template
+	GetCodStatementTemplate(ctx context.Context) (GetCodStatementTemplateRes, error)
 	// GetConversation implements getConversation operation.
 	//
 	// Chi tiết hội thoại: Page, người phụ trách, nhãn, chính sách gửi hiện tại, cờ

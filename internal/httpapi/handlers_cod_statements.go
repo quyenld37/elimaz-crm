@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -37,6 +38,21 @@ func isCashRefusal(err error) bool {
 	}
 	_, _, ok := cashError(err)
 	return ok
+}
+
+// GetCodStatementTemplate (GET /api/v1/cod-statements/template, cash.statements.import): tệp mẫu .xlsx của định dạng
+// elimaz_v1 (tiêu đề và một dòng ví dụ) để kế toán điền rồi nhập. Không đọc database.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (*handler) GetCodStatementTemplate(context.Context) (gen.GetCodStatementTemplateRes, error) {
+	body, err := cash.StatementTemplate()
+	if err != nil {
+		return nil, fmt.Errorf("dựng tệp mẫu bảng kê: %w", err)
+	}
+	return &gen.GetCodStatementTemplateOKHeaders{
+		ContentDisposition: gen.NewOptString(`attachment; filename="` + cash.StatementTemplateName + `"`),
+		Response:           gen.GetCodStatementTemplateOK{Data: bytes.NewReader(body)},
+	}, nil
 }
 
 // ImportCodStatement (POST /api/v1/cod-statements, cash.statements.import): đọc tệp đã tải lên (mục đích
@@ -312,7 +328,8 @@ func codStatementLineOut(l cash.StatementLine) gen.CodStatementLine {
 // ConfirmCodStatement (POST /api/v1/cod-statements/{id}/confirm, cash.statements.confirm): chốt bảng kê đã khớp khi
 // version còn khớp (WriteTx: đổi trạng thái, phát sự kiện ghi tiền theo lô chạy sau commit, audit) → 200 kèm cảnh báo
 // không chặn (tổng thực nhận lệch tổng khai). Version khác hay chưa khớp xong → 409 statement_changed (TI07); không có
-// → 404. Từ chối không lưu theo khóa chống trùng.
+// → 404; không dòng nào khớp vận đơn (toàn "Ngoài hệ thống") → 409 statement_nothing_to_post, bảng kê giữ nguyên (DS-4).
+// Từ chối không lưu theo khóa chống trùng.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ConfirmCodStatement(ctx context.Context, req *gen.VersionRequest, params gen.ConfirmCodStatementParams) (gen.ConfirmCodStatementRes, error) {

@@ -253,13 +253,23 @@ WHERE id = @id
 RETURNING version;
 
 -- name: ConfirmStatement :one
--- Chốt bảng kê khi version còn khớp và đang matched (TI07: người lưu sau → không dòng nào).
-UPDATE cash.cod_statements
-SET status = 'confirmed', confirmed_by = @confirmed_by, confirmed_at = now(), updated_at = now(), version = version + 1
-WHERE id = @id
-  AND version = @version
-  AND status = 'matched'
-RETURNING *;
+-- Chốt bảng kê khi version còn khớp, đang matched (TI07: người lưu sau → không dòng nào) và có ít nhất một dòng đã khớp
+-- vận đơn (DS-4: bảng kê không ghi được dòng nào thì không chốt → không dòng nào; bên gọi phân biệt bằng
+-- HasShipmentLine).
+UPDATE cash.cod_statements s
+SET status = 'confirmed', confirmed_by = @confirmed_by, confirmed_at = now(), updated_at = now(), version = s.version + 1
+WHERE s.id = @id
+  AND s.version = @version
+  AND s.status = 'matched'
+  AND EXISTS (SELECT 1 FROM cash.cod_statement_lines l WHERE l.statement_id = s.id AND l.shipment_id IS NOT NULL)
+RETURNING s.*;
+
+-- name: HasShipmentLine :one
+-- Bảng kê có dòng nào đã khớp vận đơn không (chỉ các dòng đó được lô ghi tiền PostBatchLines đọc).
+SELECT EXISTS (SELECT 1
+               FROM cash.cod_statement_lines
+               WHERE statement_id = @statement_id
+                 AND shipment_id IS NOT NULL);
 
 -- name: PostableNet :one
 -- Tổng thực nhận của các dòng sẽ ghi tiền (matched, amount_mismatch, fee_only) để so với tổng khai trên tệp.

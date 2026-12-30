@@ -48,6 +48,10 @@ const (
 // ErrStatementChanged báo bảng kê đã đổi (version khác, hay không còn ở trạng thái đã khớp) từ lúc người chốt đọc (TI07).
 var ErrStatementChanged = statement.ErrChanged
 
+// ErrStatementNothingToPost báo bảng kê đã khớp xong mà không dòng nào khớp vận đơn (toàn dòng "Ngoài hệ thống" hay
+// không có dòng): không cho chốt vì sẽ sang "Đã chốt" mà không ghi đồng nào (DS-4).
+var ErrStatementNothingToPost = statement.ErrNothingToPost
+
 // statementEvent là payload sự kiện bảng kê: chỉ mã và số dòng.
 type statementEvent struct {
 	StatementID uuid.UUID `json:"statementId"`
@@ -171,7 +175,8 @@ type ConfirmedStatement struct {
 }
 
 // ConfirmStatement chốt bảng kê id của tenantID khi version còn khớp và đang matched (TI07), người chốt by, trong tx
-// (WriteTx của tenant): không có → ErrStatementNotFound; version khác hay không còn matched → ErrStatementChanged.
+// (WriteTx của tenant): không có → ErrStatementNotFound; version khác hay không còn matched → ErrStatementChanged;
+// không dòng nào khớp vận đơn → ErrStatementNothingToPost (bảng kê giữ nguyên, không sự kiện nào).
 // Phát cod_statement.confirmed (lô ghi tiền chạy sau commit) và báo hiệu. Tổng thực nhận của các dòng sẽ ghi tiền khác
 // tổng khai trên tệp → cảnh báo trong kết quả (không chặn). Chạy lại được trong RetryTx.
 func (s *Service) ConfirmStatement(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID, version int64, by uuid.UUID) (ConfirmedStatement, error) {

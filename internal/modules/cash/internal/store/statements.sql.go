@@ -63,12 +63,13 @@ func (q *Queries) CarrierAccountNames(ctx context.Context, ids []uuid.UUID) ([]C
 }
 
 const confirmStatement = `-- name: ConfirmStatement :one
-UPDATE cash.cod_statements
-SET status = 'confirmed', confirmed_by = $1, confirmed_at = now(), updated_at = now(), version = version + 1
-WHERE id = $2
-  AND version = $3
-  AND status = 'matched'
-RETURNING id, tenant_id, carrier_key, carrier_account_id, file_id, file_sha256, format, period_from, period_to, declared_total, status, parse_error, line_count, imported_by, confirmed_by, confirmed_at, created_at, updated_at, version, statement_date, note
+UPDATE cash.cod_statements s
+SET status = 'confirmed', confirmed_by = $1, confirmed_at = now(), updated_at = now(), version = s.version + 1
+WHERE s.id = $2
+  AND s.version = $3
+  AND s.status = 'matched'
+  AND EXISTS (SELECT 1 FROM cash.cod_statement_lines l WHERE l.statement_id = s.id AND l.shipment_id IS NOT NULL)
+RETURNING s.id, s.tenant_id, s.carrier_key, s.carrier_account_id, s.file_id, s.file_sha256, s.format, s.period_from, s.period_to, s.declared_total, s.status, s.parse_error, s.line_count, s.imported_by, s.confirmed_by, s.confirmed_at, s.created_at, s.updated_at, s.version, s.statement_date, s.note
 `
 
 type ConfirmStatementParams struct {
@@ -77,7 +78,9 @@ type ConfirmStatementParams struct {
 	Version     int64
 }
 
-// Chốt bảng kê khi version còn khớp và đang matched (TI07: người lưu sau → không dòng nào).
+// Chốt bảng kê khi version còn khớp, đang matched (TI07: người lưu sau → không dòng nào) và có ít nhất một dòng đã khớp
+// vận đơn (DS-4: bảng kê không ghi được dòng nào thì không chốt → không dòng nào; bên gọi phân biệt bằng
+// HasShipmentLine).
 func (q *Queries) ConfirmStatement(ctx context.Context, arg ConfirmStatementParams) (CashCodStatement, error) {
 	row := q.db.QueryRow(ctx, confirmStatement, arg.ConfirmedBy, arg.ID, arg.Version)
 	var i CashCodStatement
@@ -186,6 +189,21 @@ func (q *Queries) GetStatement(ctx context.Context, id uuid.UUID) (CashCodStatem
 		&i.Note,
 	)
 	return i, err
+}
+
+const hasShipmentLine = `-- name: HasShipmentLine :one
+SELECT EXISTS (SELECT 1
+               FROM cash.cod_statement_lines
+               WHERE statement_id = $1
+                 AND shipment_id IS NOT NULL)
+`
+
+// Bảng kê có dòng nào đã khớp vận đơn không (chỉ các dòng đó được lô ghi tiền PostBatchLines đọc).
+func (q *Queries) HasShipmentLine(ctx context.Context, statementID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasShipmentLine, statementID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const insertStatement = `-- name: InsertStatement :one

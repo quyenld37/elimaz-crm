@@ -5167,7 +5167,8 @@ func (s *Server) handleConfirmAffiliateTaxPolicyRequest(args [0]string, argsEsca
 // handleConfirmCodStatementRequest handles confirmCodStatement operation.
 //
 // Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền
-// về cho từng dòng (Task M3-32).
+// về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task
+// M3-32, DS-4).
 //
 // POST /api/v1/cod-statements/{id}/confirm
 func (s *Server) handleConfirmCodStatementRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5215,7 +5216,7 @@ func (s *Server) handleConfirmCodStatementRequest(args [1]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ConfirmCodStatementOperation,
-			OperationSummary: "Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng (Task M3-32)",
+			OperationSummary: "Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task M3-32, DS-4)",
 			OperationID:      "confirmCodStatement",
 			Body:             request,
 			RawBody:          rawBody,
@@ -16683,6 +16684,72 @@ func (s *Server) handleGetCodStatementRequest(args [1]string, argsEscaped bool, 
 	}
 
 	if err := encodeGetCodStatementResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetCodStatementTemplateRequest handles getCodStatementTemplate operation.
+//
+// Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2
+// ví dụ) để điền rồi nhập (DS-2).
+//
+// GET /api/v1/cod-statements/template
+func (s *Server) handleGetCodStatementTemplateRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetCodStatementTemplateRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetCodStatementTemplateOperation,
+			OperationSummary: "Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2 ví dụ) để điền rồi nhập (DS-2)",
+			OperationID:      "getCodStatementTemplate",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetCodStatementTemplateRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetCodStatementTemplate(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetCodStatementTemplate(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetCodStatementTemplateResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

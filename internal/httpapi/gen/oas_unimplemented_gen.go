@@ -526,7 +526,8 @@ func (UnimplementedHandler) ConfirmAffiliateTaxPolicy(ctx context.Context, req *
 // ConfirmCodStatement implements confirmCodStatement operation.
 //
 // Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền
-// về cho từng dòng (Task M3-32).
+// về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task
+// M3-32, DS-4).
 //
 // POST /api/v1/cod-statements/{id}/confirm
 func (UnimplementedHandler) ConfirmCodStatement(ctx context.Context, req *VersionRequest, params ConfirmCodStatementParams) (r ConfirmCodStatementRes, _ error) {
@@ -1777,6 +1778,16 @@ func (UnimplementedHandler) GetCatalogLaunchReadiness(ctx context.Context, param
 //
 // GET /api/v1/cod-statements/{id}
 func (UnimplementedHandler) GetCodStatement(ctx context.Context, params GetCodStatementParams) (r GetCodStatementRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetCodStatementTemplate implements getCodStatementTemplate operation.
+//
+// Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2
+// ví dụ) để điền rồi nhập (DS-2).
+//
+// GET /api/v1/cod-statements/template
+func (UnimplementedHandler) GetCodStatementTemplate(ctx context.Context) (r GetCodStatementTemplateRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

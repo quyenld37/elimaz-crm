@@ -15,6 +15,10 @@ import (
 // ErrChanged báo bảng kê đã đổi (version khác, hay không còn matched) từ lúc người chốt đọc (TI07).
 var ErrChanged = errors.New("cash: bảng kê đã đổi")
 
+// ErrNothingToPost báo bảng kê đã khớp xong mà không dòng nào khớp vận đơn: chốt sẽ sang "Đã chốt" mà không ghi đồng
+// nào (DS-4).
+var ErrNothingToPost = errors.New("cash: bảng kê không có dòng nào ghi được tiền")
+
 // PostBatchSize là số dòng có vận đơn của một lô ghi tiền (một transaction): ≤ 200 khóa tư vấn mỗi transaction.
 const PostBatchSize = 200
 
@@ -25,18 +29,30 @@ type Confirmed struct {
 }
 
 // Confirm chốt bảng kê id khi version còn khớp và đang matched, người chốt by, trong tx của bên gọi: không có →
-// ErrNotFound; version khác hay không còn matched → ErrChanged. Không ghi bút toán: lô ghi tiền (PostBatch) chạy sau
-// commit.
+// ErrNotFound; version khác hay không còn matched → ErrChanged; đúng version, đang matched mà không dòng nào khớp vận
+// đơn → ErrNothingToPost (bảng kê giữ nguyên). Không ghi bút toán: lô ghi tiền (PostBatch) chạy sau commit.
 func Confirm(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, by uuid.UUID) (Confirmed, error) {
 	q := store.New(tx)
 	row, err := q.ConfirmStatement(ctx, store.ConfirmStatementParams{
 		ConfirmedBy: nullUUID(by), ID: id, Version: version,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		if _, err := Get(ctx, tx, id); err != nil {
+		cur, err := Get(ctx, tx, id)
+		if err != nil {
 			return Confirmed{}, err
 		}
-		return Confirmed{}, fmt.Errorf("chốt bảng kê %s: %w", id, ErrChanged)
+		if cur.Version != version || cur.Status != StatusMatched {
+			return Confirmed{}, fmt.Errorf("chốt bảng kê %s: %w", id, ErrChanged)
+		}
+		postable, err := q.HasShipmentLine(ctx, id)
+		if err != nil {
+			return Confirmed{}, fmt.Errorf("chốt bảng kê %s: đếm dòng có vận đơn: %w", id, err)
+		}
+		if postable {
+			// Vừa có dòng khớp vận đơn giữa hai câu: coi như bảng kê đã đổi, người chốt tải lại.
+			return Confirmed{}, fmt.Errorf("chốt bảng kê %s: %w", id, ErrChanged)
+		}
+		return Confirmed{}, fmt.Errorf("chốt bảng kê %s: %w", id, ErrNothingToPost)
 	}
 	if err != nil {
 		return Confirmed{}, fmt.Errorf("chốt bảng kê %s: %w", id, err)
