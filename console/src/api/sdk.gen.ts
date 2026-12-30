@@ -724,6 +724,9 @@ import type {
   GetSalesRevenueData,
   GetSalesRevenueErrors,
   GetSalesRevenueResponses,
+  GetSavedLedgerData,
+  GetSavedLedgerErrors,
+  GetSavedLedgerResponses,
   GetShipmentCodData,
   GetShipmentCodErrors,
   GetShipmentCodResponses,
@@ -1080,6 +1083,9 @@ import type {
   ListSalesReportRunsData,
   ListSalesReportRunsErrors,
   ListSalesReportRunsResponses,
+  ListSavedLedgersData,
+  ListSavedLedgersErrors,
+  ListSavedLedgersResponses,
   ListServiceKeysData,
   ListServiceKeysErrors,
   ListServiceKeysResponses,
@@ -1404,6 +1410,9 @@ import type {
   SavePrintTemplateData,
   SavePrintTemplateErrors,
   SavePrintTemplateResponses,
+  SaveSalesLedgerData,
+  SaveSalesLedgerErrors,
+  SaveSalesLedgerResponses,
   SaveWebCampaignData,
   SaveWebCampaignErrors,
   SaveWebCampaignResponses,
@@ -8543,6 +8552,54 @@ export const getSalesLedger = <ThrowOnError extends boolean = false>(
 ): RequestResult<GetSalesLedgerResponses, GetSalesLedgerErrors, ThrowOnError> =>
   (options.client ?? client).get<GetSalesLedgerResponses, GetSalesLedgerErrors, ThrowOnError>({
     url: "/api/v1/reports/sales/ledger",
+    ...options,
+  });
+
+/**
+ * Sổ kế toán đã lưu, mới nhất trước, tối đa 100 sổ, không kèm các dòng (Sổ kế toán việc 3)
+ *
+ * Người gọi thấy sổ do chính mình lưu. Người có report.sales.read toàn shop thấy sổ của mọi người; người chỉ có quyền
+ * trên một số Page không thấy sổ của người khác.
+ *
+ */
+export const listSavedLedgers = <ThrowOnError extends boolean = false>(
+  options?: Options<ListSavedLedgersData, ThrowOnError>,
+): RequestResult<ListSavedLedgersResponses, ListSavedLedgersErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListSavedLedgersResponses, ListSavedLedgersErrors, ThrowOnError>({
+    url: "/api/v1/reports/sales/ledgers",
+    ...options,
+  });
+
+/**
+ * Lưu một sổ doanh thu kèm số liệu lúc lưu (Sổ kế toán việc 3)
+ *
+ * Máy chủ tự tính lại sổ theo bộ lọc như getSalesLedger rồi lưu cả các dòng; số đã lưu không đổi khi đơn đổi sau đó.
+ * S1a không nhận thuế suất, S2a cần vatRate và pitRate, S2b chỉ cần vatRate; sổ có thuế cần industry. Sai → 400
+ * bad_params. Sổ quá 20.000 dòng → 400 range_too_long. Câu trả lời không kèm các dòng.
+ *
+ */
+export const saveSalesLedger = <ThrowOnError extends boolean = false>(
+  options: Options<SaveSalesLedgerData, ThrowOnError>,
+): RequestResult<SaveSalesLedgerResponses, SaveSalesLedgerErrors, ThrowOnError> =>
+  (options.client ?? client).post<SaveSalesLedgerResponses, SaveSalesLedgerErrors, ThrowOnError>({
+    url: "/api/v1/reports/sales/ledgers",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Một sổ kế toán đã lưu kèm các dòng lúc lưu (Sổ kế toán việc 3)
+ *
+ * Không có, hay của người khác mà người gọi không có report.sales.read toàn shop → 404 not_found.
+ */
+export const getSavedLedger = <ThrowOnError extends boolean = false>(
+  options: Options<GetSavedLedgerData, ThrowOnError>,
+): RequestResult<GetSavedLedgerResponses, GetSavedLedgerErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetSavedLedgerResponses, GetSavedLedgerErrors, ThrowOnError>({
+    url: "/api/v1/reports/sales/ledgers/{id}",
     ...options,
   });
 

@@ -2416,6 +2416,16 @@ func (UnimplementedHandler) GetSalesRevenue(ctx context.Context, params GetSales
 	return r, ht.ErrNotImplemented
 }
 
+// GetSavedLedger implements getSavedLedger operation.
+//
+// Không có, hay của người khác mà người gọi không có report.sales.read toàn shop →
+// 404 not_found.
+//
+// GET /api/v1/reports/sales/ledgers/{id}
+func (UnimplementedHandler) GetSavedLedger(ctx context.Context, params GetSavedLedgerParams) (r GetSavedLedgerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetShipment implements getShipment operation.
 //
 // Quyền fulfillment.read theo đích kho của tài khoản hãng của vận đơn.
@@ -3580,6 +3590,17 @@ func (UnimplementedHandler) ListSalesReportRuns(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
+// ListSavedLedgers implements listSavedLedgers operation.
+//
+// Người gọi thấy sổ do chính mình lưu. Người có report.sales.read toàn shop thấy
+// sổ của mọi người; người chỉ có quyền trên một số Page không thấy sổ của
+// người khác.
+//
+// GET /api/v1/reports/sales/ledgers
+func (UnimplementedHandler) ListSavedLedgers(ctx context.Context) (r ListSavedLedgersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListServiceKeys implements listServiceKeys operation.
 //
 // Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm).
@@ -4699,6 +4720,18 @@ func (UnimplementedHandler) SaveLooks(ctx context.Context, req *SaveLooksRequest
 //
 // PUT /api/v1/settings/print-templates/{kind}
 func (UnimplementedHandler) SavePrintTemplate(ctx context.Context, req *SavePrintTemplateRequest, params SavePrintTemplateParams) (r SavePrintTemplateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SaveSalesLedger implements saveSalesLedger operation.
+//
+// Máy chủ tự tính lại sổ theo bộ lọc như getSalesLedger rồi lưu cả các dòng;
+// số đã lưu không đổi khi đơn đổi sau đó. S1a không nhận thuế suất, S2a cần
+// vatRate và pitRate, S2b chỉ cần vatRate; sổ có thuế cần industry. Sai → 400
+// bad_params. Sổ quá 20.000 dòng → 400 range_too_long. Câu trả lời không kèm các dòng.
+//
+// POST /api/v1/reports/sales/ledgers
+func (UnimplementedHandler) SaveSalesLedger(ctx context.Context, req *SaveLedgerRequest, params SaveSalesLedgerParams) (r SaveSalesLedgerRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

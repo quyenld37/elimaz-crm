@@ -22001,6 +22001,91 @@ func (s *Server) handleGetSalesRevenueRequest(args [0]string, argsEscaped bool, 
 	}
 }
 
+// handleGetSavedLedgerRequest handles getSavedLedger operation.
+//
+// Không có, hay của người khác mà người gọi không có report.sales.read toàn shop →
+// 404 not_found.
+//
+// GET /api/v1/reports/sales/ledgers/{id}
+func (s *Server) handleGetSavedLedgerRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetSavedLedgerOperation,
+			ID:   "getSavedLedger",
+		}
+	)
+	params, err := decodeGetSavedLedgerParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetSavedLedgerRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetSavedLedgerOperation,
+			OperationSummary: "Một sổ kế toán đã lưu kèm các dòng lúc lưu (Sổ kế toán việc 3)",
+			OperationID:      "getSavedLedger",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetSavedLedgerParams
+			Response = GetSavedLedgerRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetSavedLedgerParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetSavedLedger(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetSavedLedger(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetSavedLedgerResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetShipmentRequest handles getShipment operation.
 //
 // Quyền fulfillment.read theo đích kho của tài khoản hãng của vận đơn.
@@ -32572,6 +32657,73 @@ func (s *Server) handleListSalesReportRunsRequest(args [0]string, argsEscaped bo
 	}
 }
 
+// handleListSavedLedgersRequest handles listSavedLedgers operation.
+//
+// Người gọi thấy sổ do chính mình lưu. Người có report.sales.read toàn shop thấy
+// sổ của mọi người; người chỉ có quyền trên một số Page không thấy sổ của
+// người khác.
+//
+// GET /api/v1/reports/sales/ledgers
+func (s *Server) handleListSavedLedgersRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response ListSavedLedgersRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListSavedLedgersOperation,
+			OperationSummary: "Sổ kế toán đã lưu, mới nhất trước, tối đa 100 sổ, không kèm các dòng (Sổ kế toán việc 3)",
+			OperationID:      "listSavedLedgers",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = ListSavedLedgersRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListSavedLedgers(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListSavedLedgers(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListSavedLedgersResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleListServiceKeysRequest handles listServiceKeys operation.
 //
 // Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm).
@@ -43027,6 +43179,108 @@ func (s *Server) handleSavePrintTemplateRequest(args [1]string, argsEscaped bool
 	}
 
 	if err := encodeSavePrintTemplateResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSaveSalesLedgerRequest handles saveSalesLedger operation.
+//
+// Máy chủ tự tính lại sổ theo bộ lọc như getSalesLedger rồi lưu cả các dòng;
+// số đã lưu không đổi khi đơn đổi sau đó. S1a không nhận thuế suất, S2a cần
+// vatRate và pitRate, S2b chỉ cần vatRate; sổ có thuế cần industry. Sai → 400
+// bad_params. Sổ quá 20.000 dòng → 400 range_too_long. Câu trả lời không kèm các dòng.
+//
+// POST /api/v1/reports/sales/ledgers
+func (s *Server) handleSaveSalesLedgerRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SaveSalesLedgerOperation,
+			ID:   "saveSalesLedger",
+		}
+	)
+	params, err := decodeSaveSalesLedgerParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSaveSalesLedgerRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SaveSalesLedgerRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SaveSalesLedgerOperation,
+			OperationSummary: "Lưu một sổ doanh thu kèm số liệu lúc lưu (Sổ kế toán việc 3)",
+			OperationID:      "saveSalesLedger",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *SaveLedgerRequest
+			Params   = SaveSalesLedgerParams
+			Response = SaveSalesLedgerRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSaveSalesLedgerParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SaveSalesLedger(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SaveSalesLedger(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSaveSalesLedgerResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

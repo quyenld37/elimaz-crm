@@ -9637,6 +9637,51 @@ export type SalesLedgerTotal = {
     pit?: SignedMoney;
 };
 
+/**
+ * Mẫu sổ doanh thu của Thông tư 152/2025/TT-BTC: s1a không có thuế, s2a có GTGT và TNCN, s2b chỉ có GTGT
+ */
+export type LedgerForm = 's1a' | 's2a' | 's2b';
+
+export type SaveLedgerRequest = {
+    ledger: LedgerForm;
+    from: string;
+    to: string;
+    channel?: Array<OrderChannel>;
+    vatRate?: LedgerTaxRate;
+    pitRate?: LedgerTaxRate;
+    /**
+     * Tên nhóm ngành nghề in trên sổ có thuế; sổ s1a bỏ trống
+     */
+    industry?: string;
+};
+
+/**
+ * Một sổ đã lưu, không kèm các dòng. vatRate, pitRate và vat, pit của total chỉ có khi sổ có cột thuế đó. total.shipping là 0 ở danh sách (chỉ có khi lưu và khi đọc một sổ)
+ */
+export type SavedLedger = {
+    id: string;
+    ledger: LedgerForm;
+    period: ReportPeriod;
+    channel: Array<OrderChannel>;
+    vatRate?: LedgerTaxRate;
+    pitRate?: LedgerTaxRate;
+    industry: string;
+    rowCount: number;
+    total: SalesLedgerTotal;
+    savedBy: string;
+    savedByName: string;
+    savedAt: string;
+};
+
+export type SavedLedgerList = {
+    items: Array<SavedLedger>;
+};
+
+export type SavedLedgerDetail = {
+    saved: SavedLedger;
+    report: SalesLedgerReport;
+};
+
 export type SalesLedgerReport = {
     status: 'ready';
     period: ReportPeriod;
@@ -27168,6 +27213,89 @@ export type GetSalesLedgerResponses = {
 };
 
 export type GetSalesLedgerResponse = GetSalesLedgerResponses[keyof GetSalesLedgerResponses];
+
+export type ListSavedLedgersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/reports/sales/ledgers';
+};
+
+export type ListSavedLedgersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListSavedLedgersError = ListSavedLedgersErrors[keyof ListSavedLedgersErrors];
+
+export type ListSavedLedgersResponses = {
+    /**
+     * listSavedLedgers
+     */
+    200: SavedLedgerList;
+};
+
+export type ListSavedLedgersResponse = ListSavedLedgersResponses[keyof ListSavedLedgersResponses];
+
+export type SaveSalesLedgerData = {
+    body: SaveLedgerRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/reports/sales/ledgers';
+};
+
+export type SaveSalesLedgerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SaveSalesLedgerError = SaveSalesLedgerErrors[keyof SaveSalesLedgerErrors];
+
+export type SaveSalesLedgerResponses = {
+    /**
+     * saveSalesLedger
+     */
+    201: SavedLedger;
+};
+
+export type SaveSalesLedgerResponse = SaveSalesLedgerResponses[keyof SaveSalesLedgerResponses];
+
+export type GetSavedLedgerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/reports/sales/ledgers/{id}';
+};
+
+export type GetSavedLedgerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSavedLedgerError = GetSavedLedgerErrors[keyof GetSavedLedgerErrors];
+
+export type GetSavedLedgerResponses = {
+    /**
+     * getSavedLedger
+     */
+    200: SavedLedgerDetail;
+};
+
+export type GetSavedLedgerResponse = GetSavedLedgerResponses[keyof GetSavedLedgerResponses];
 
 export type ListTopSellersData = {
     body?: never;

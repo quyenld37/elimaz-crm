@@ -57,6 +57,7 @@ func reportsError(err error) (status int, code string, ok bool) {
 		{reporting.ErrRunNotFound, http.StatusNotFound, codeRunNotFound},
 		{reporting.ErrRunNotReady, http.StatusConflict, codeRunNotReady},
 		{reporting.ErrRunExpired, http.StatusGone, codeRunExpired},
+		{reporting.ErrSavedLedgerNotFound, http.StatusNotFound, codeNotFound},
 		{reporting.ErrRunInProgress, http.StatusConflict, codeLaunchRunInProgress},
 		{reporting.ErrStepOutOfOrder, http.StatusConflict, codeStepOutOfOrder},
 		{reporting.ErrStepNotSkippable, http.StatusUnprocessableEntity, codeStepNotSkippable},

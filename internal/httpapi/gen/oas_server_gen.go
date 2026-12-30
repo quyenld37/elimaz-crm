@@ -1697,6 +1697,13 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/sales/revenue
 	GetSalesRevenue(ctx context.Context, params GetSalesRevenueParams) (GetSalesRevenueRes, error)
+	// GetSavedLedger implements getSavedLedger operation.
+	//
+	// Không có, hay của người khác mà người gọi không có report.sales.read toàn shop →
+	// 404 not_found.
+	//
+	// GET /api/v1/reports/sales/ledgers/{id}
+	GetSavedLedger(ctx context.Context, params GetSavedLedgerParams) (GetSavedLedgerRes, error)
 	// GetShipment implements getShipment operation.
 	//
 	// Quyền fulfillment.read theo đích kho của tài khoản hãng của vận đơn.
@@ -2504,6 +2511,14 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/sales/runs
 	ListSalesReportRuns(ctx context.Context, params ListSalesReportRunsParams) (ListSalesReportRunsRes, error)
+	// ListSavedLedgers implements listSavedLedgers operation.
+	//
+	// Người gọi thấy sổ do chính mình lưu. Người có report.sales.read toàn shop thấy
+	// sổ của mọi người; người chỉ có quyền trên một số Page không thấy sổ của
+	// người khác.
+	//
+	// GET /api/v1/reports/sales/ledgers
+	ListSavedLedgers(ctx context.Context) (ListSavedLedgersRes, error)
 	// ListServiceKeys implements listServiceKeys operation.
 	//
 	// Khóa dịch vụ của website (không bao giờ kèm bí mật hay băm).
@@ -3302,6 +3317,15 @@ type Handler interface {
 	//
 	// PUT /api/v1/settings/print-templates/{kind}
 	SavePrintTemplate(ctx context.Context, req *SavePrintTemplateRequest, params SavePrintTemplateParams) (SavePrintTemplateRes, error)
+	// SaveSalesLedger implements saveSalesLedger operation.
+	//
+	// Máy chủ tự tính lại sổ theo bộ lọc như getSalesLedger rồi lưu cả các dòng;
+	// số đã lưu không đổi khi đơn đổi sau đó. S1a không nhận thuế suất, S2a cần
+	// vatRate và pitRate, S2b chỉ cần vatRate; sổ có thuế cần industry. Sai → 400
+	// bad_params. Sổ quá 20.000 dòng → 400 range_too_long. Câu trả lời không kèm các dòng.
+	//
+	// POST /api/v1/reports/sales/ledgers
+	SaveSalesLedger(ctx context.Context, req *SaveLedgerRequest, params SaveSalesLedgerParams) (SaveSalesLedgerRes, error)
 	// SaveWebCampaign implements saveWebCampaign operation.
 	//
 	// Lưu nội dung khi revision khớp (409 version_conflict); đang bật → 409 campaign_running,
