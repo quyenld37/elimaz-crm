@@ -209,6 +209,61 @@ func (q *Queries) MarkEntityAuthFailed(ctx context.Context, arg MarkEntityAuthFa
 	return result.RowsAffected(), nil
 }
 
+const shareEntity = `-- name: ShareEntity :one
+SELECT id, tenant_id, kind, name, tax_code, address, place, active, provider, username, credential_enc,
+       credential_key_id, credential_updated_at, series, status, last_check_at, version
+FROM invoice.entities
+FOR SHARE
+`
+
+type ShareEntityRow struct {
+	ID                  uuid.UUID
+	TenantID            uuid.UUID
+	Kind                string
+	Name                string
+	TaxCode             string
+	Address             string
+	Place               string
+	Active              bool
+	Provider            string
+	Username            string
+	CredentialEnc       []byte
+	CredentialKeyID     pgtype.Text
+	CredentialUpdatedAt *time.Time
+	Series              string
+	Status              string
+	LastCheckAt         *time.Time
+	Version             int64
+}
+
+// Giữ dòng pháp nhân không cho sửa tới hết transaction (ADR-46 nhóm 12e, trước mọi dòng hóa đơn): đường đưa hóa đơn sang
+// Đang phát hành gọi trước, để lệnh lưu pháp nhân (LockEntity) chờ rồi mới xét còn hóa đơn Đang phát hành không. Nhiều
+// lệnh phát hành giữ cùng lúc được.
+func (q *Queries) ShareEntity(ctx context.Context) (ShareEntityRow, error) {
+	row := q.db.QueryRow(ctx, shareEntity)
+	var i ShareEntityRow
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Kind,
+		&i.Name,
+		&i.TaxCode,
+		&i.Address,
+		&i.Place,
+		&i.Active,
+		&i.Provider,
+		&i.Username,
+		&i.CredentialEnc,
+		&i.CredentialKeyID,
+		&i.CredentialUpdatedAt,
+		&i.Series,
+		&i.Status,
+		&i.LastCheckAt,
+		&i.Version,
+	)
+	return i, err
+}
+
 const updateEntity = `-- name: UpdateEntity :exec
 UPDATE invoice.entities
 SET name = $1, tax_code = $2, address = $3, place = $4, active = $5, series = $6,

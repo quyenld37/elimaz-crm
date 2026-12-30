@@ -211,13 +211,17 @@ WHERE id = @id AND status = 'issued' AND tax_auth_code IS NULL AND @tax_auth_cod
 -- Hóa đơn cần hỏi lại hãng: Đang phát hành mà không đổi gì từ trước @stuck_before, và Đã phát hành chưa có mã cơ quan
 -- thuế. Chưa từng được chọn hoặc được chọn lâu nhất đi trước; câu này ghi luôn mốc đã chọn (polled_at) nên lượt sau tới
 -- phần còn lại. Dòng đang bị khóa thì bỏ qua lượt này (không chờ, không khóa ngược thứ tự mã).
-UPDATE invoice.invoices
+WITH picked AS MATERIALIZED (
+    SELECT p.id
+    FROM invoice.invoices AS p
+    WHERE (p.status = 'issuing' AND p.updated_at < @stuck_before)
+       OR (p.status = 'issued' AND p.tax_auth_code IS NULL)
+    ORDER BY p.polled_at NULLS FIRST, p.updated_at, p.id
+    LIMIT @lim::int
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE invoice.invoices AS i
 SET polled_at = now()
-WHERE id IN (SELECT p.id
-             FROM invoice.invoices AS p
-             WHERE (p.status = 'issuing' AND p.updated_at < @stuck_before)
-                OR (p.status = 'issued' AND p.tax_auth_code IS NULL)
-             ORDER BY p.polled_at NULLS FIRST, p.updated_at, p.id
-             LIMIT @lim::int
-             FOR UPDATE SKIP LOCKED)
-RETURNING id;
+FROM picked
+WHERE i.id = picked.id
+RETURNING i.id;

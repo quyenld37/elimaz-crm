@@ -28,8 +28,9 @@ import (
 //     tham chiếu: hãng có → Đã phát hành; hãng chắc chắn chưa có → lệnh dead, hóa đơn về nháp.
 //
 // Không bao giờ gửi khi chưa hỏi: mọi lượt chạy của lệnh (kể cả lượt đầu, lượt người bấm chạy lại lệnh in_doubt) hỏi hãng
-// theo mã tham chiếu trước khi gửi; hỏi lỗi thì lệnh in_doubt, không gửi. Tài khoản hãng (hãng, tên đăng nhập, mã số
-// thuế) không đổi được khi còn hóa đơn Đang phát hành (entity.go), nên lần hỏi luôn tới đúng tài khoản đã gửi.
+// theo mã tham chiếu trước khi gửi; hỏi lỗi thì lệnh in_doubt, không gửi. Hãng và mã số thuế của pháp nhân
+// không đổi được khi còn hóa đơn Đang phát hành (entity.go; tên đăng nhập, mật khẩu vẫn đổi được), nên lần hỏi luôn tới
+// đúng sổ của đơn vị đã gửi.
 
 const (
 	// IssueKindName là tên loại lệnh phát hành hóa đơn.

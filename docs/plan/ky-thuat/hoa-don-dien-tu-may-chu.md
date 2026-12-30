@@ -369,7 +369,9 @@ Khác plan, theo mã (không thêm migration: quyền trên ba bảng hóa đơn
 - Khóa đơn vị ở hãng khi còn hóa đơn `issuing` (rà soát bảo mật): `PUT /invoice/entity` đổi hãng hay mã số thuế → 409
   `invoice_issuing_in_progress` (mã mới), để lần hỏi lại luôn tới đúng sổ của đơn vị đã gửi. Khác lời rà soát (chặn cả
   tên đăng nhập, mật khẩu): hai ô này vẫn đổi được, vì tên đăng nhập và mật khẩu là người dùng trong cùng đơn vị (hãng +
-  mã số thuế), còn chặn thì hãng khóa tài khoản lúc có hóa đơn chờ hỏi lại là hết đường nhập tài khoản mới. Test:
+  mã số thuế), còn chặn thì hãng khóa tài khoản lúc có hóa đơn chờ hỏi lại là hết đường nhập tài khoản mới. Đường
+  đưa hóa đơn sang `issuing` giữ `FOR SHARE` trên dòng pháp nhân trước khi chạm hóa đơn, nên lệnh lưu pháp nhân chạy
+  song song phải chờ rồi mới xét (không lọt khe giữa lúc xét và lúc ghi). Test:
   `TestEntity_AccountLockedWhileIssuing`.
 - Lệnh `invoice.issue` bị bỏ tay ở màn việc nền (`queue.AbandonJob` → `expired`, không qua `OnTerminal`, tra lại
   `in_doubt` không thấy nữa): Cập nhật thông tin và lịch `invoice.poll` đều ghi lệnh `invoice.lookup`; hãng có → `issued`;

@@ -529,6 +529,42 @@ func TestEntity_AccountLockedWhileIssuing(t *testing.T) {
 	}
 }
 
+// Lệnh Phát hành chưa commit (đã đưa hóa đơn sang Đang phát hành) và lệnh đổi mã số thuế chạy song song: lệnh lưu pháp
+// nhân phải chờ lệnh phát hành xong rồi bị từ chối, không lọt qua khe giữa lúc xét và lúc ghi.
+func TestEntity_SaveWaitsForIssue(t *testing.T) {
+	t.Parallel()
+	e := newIssueEnv(t)
+	e.deliveredOrder()
+	draft := e.only()
+	tax, version := entInput(""), e.entity().Version
+	tax.TaxCode = "0100000002"
+	saved := make(chan error, 1)
+	e.app(func(tx pgx.Tx) error {
+		if _, err := e.mod.Service.Issue(t.Context(), tx, e.tenant, []uuid.UUID{draft.ID}, e.actor.UserID); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		go func() {
+			saved <- e.try(func(tx pgx.Tx) error {
+				_, err := e.mod.Service.SaveEntity(context.WithoutCancel(t.Context()), tx, e.tenant, version, tax)
+				return err //nolint:wrapcheck // test
+			})
+		}()
+		select {
+		case err := <-saved:
+			t.Errorf("lưu pháp nhân không chờ lệnh phát hành đang chạy: %v", err)
+			saved <- err
+		case <-time.After(300 * time.Millisecond):
+		}
+		return nil
+	})
+	if err := <-saved; !errors.Is(err, invoice.ErrIssuingInProgress) {
+		t.Fatalf("đổi mã số thuế song song với lệnh phát hành: %v", err)
+	}
+	if got := e.entity(); got.TaxCode != entInput("").TaxCode || e.get(draft.ID).Status != invoice.StatusIssuing {
+		t.Errorf("sau hai lệnh song song: mã số thuế %q, hóa đơn %s", got.TaxCode, e.get(draft.ID).Status)
+	}
+}
+
 // Hãng không nhận tài khoản ngay ở lần hỏi trước khi gửi, hóa đơn chưa từng có lần gửi không rõ: pháp nhân sang
 // auth_failed, đúng một lệnh cảnh báo (payload chỉ có mã pháp nhân), các hóa đơn về nháp kèm câu báo, không gửi gì; phát
 // hành tiếp bị từ chối. Nhập tài khoản mới, hãng nhận: phát hành lại được.

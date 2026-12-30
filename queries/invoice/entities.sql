@@ -6,6 +6,15 @@ SELECT id, tenant_id, kind, name, tax_code, address, place, active, provider, us
        credential_key_id, credential_updated_at, series, status, last_check_at, version
 FROM invoice.entities;
 
+-- name: ShareEntity :one
+-- Giữ dòng pháp nhân không cho sửa tới hết transaction (ADR-46 nhóm 12e, trước mọi dòng hóa đơn): đường đưa hóa đơn sang
+-- Đang phát hành gọi trước, để lệnh lưu pháp nhân (LockEntity) chờ rồi mới xét còn hóa đơn Đang phát hành không. Nhiều
+-- lệnh phát hành giữ cùng lúc được.
+SELECT id, tenant_id, kind, name, tax_code, address, place, active, provider, username, credential_enc,
+       credential_key_id, credential_updated_at, series, status, last_check_at, version
+FROM invoice.entities
+FOR SHARE;
+
 -- name: LockEntity :one
 -- Khóa dòng pháp nhân (ADR-46 nhóm 12e): lệnh sửa và lệnh xếp việc kiểm gọi trước tiên.
 SELECT id, tenant_id, kind, name, tax_code, address, place, active, provider, username, credential_enc,

@@ -729,16 +729,20 @@ func (q *Queries) MarkInvoiceIssued(ctx context.Context, arg MarkInvoiceIssuedPa
 }
 
 const pollInvoices = `-- name: PollInvoices :many
-UPDATE invoice.invoices
+WITH picked AS MATERIALIZED (
+    SELECT p.id
+    FROM invoice.invoices AS p
+    WHERE (p.status = 'issuing' AND p.updated_at < $1)
+       OR (p.status = 'issued' AND p.tax_auth_code IS NULL)
+    ORDER BY p.polled_at NULLS FIRST, p.updated_at, p.id
+    LIMIT $2::int
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE invoice.invoices AS i
 SET polled_at = now()
-WHERE id IN (SELECT p.id
-             FROM invoice.invoices AS p
-             WHERE (p.status = 'issuing' AND p.updated_at < $1)
-                OR (p.status = 'issued' AND p.tax_auth_code IS NULL)
-             ORDER BY p.polled_at NULLS FIRST, p.updated_at, p.id
-             LIMIT $2::int
-             FOR UPDATE SKIP LOCKED)
-RETURNING id
+FROM picked
+WHERE i.id = picked.id
+RETURNING i.id
 `
 
 type PollInvoicesParams struct {

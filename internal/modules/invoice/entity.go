@@ -114,6 +114,17 @@ func (in EntityInput) validate() error {
 // GetEntity đọc pháp nhân của tenant trong tx; chưa có → ErrEntityMissing.
 func GetEntity(ctx context.Context, tx pgx.Tx) (Entity, error) {
 	r, err := store.New(tx).GetEntity(ctx)
+	return entityRead(r, err)
+}
+
+// shareEntity là GetEntity kèm khóa chia sẻ trên dòng pháp nhân tới hết tx: đường đưa hóa đơn sang Đang phát hành gọi
+// trước khi chạm dòng hóa đơn nào, nên lệnh lưu pháp nhân chạy song song phải chờ rồi mới xét ErrIssuingInProgress.
+func shareEntity(ctx context.Context, tx pgx.Tx) (Entity, error) {
+	r, err := store.New(tx).ShareEntity(ctx)
+	return entityRead(store.GetEntityRow(r), err)
+}
+
+func entityRead(r store.GetEntityRow, err error) (Entity, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Entity{}, ErrEntityMissing
 	}

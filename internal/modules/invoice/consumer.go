@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/invoice/internal/store"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/queue"
@@ -52,7 +54,7 @@ func (c draftConsumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.
 	if invoiceable(o, s) != nil {
 		return nil
 	}
-	ent, err := GetEntity(ctx, tx)
+	ent, err := deliveredEntity(ctx, tx, o.ID, s.Apply == ApplyIssue)
 	if errors.Is(err, ErrEntityMissing) || (err == nil && !ent.usable()) {
 		return nil
 	}
@@ -65,4 +67,17 @@ func (c draftConsumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.
 	}
 	_, err = startIssue(ctx, tx, c.queue, e.TenantID, id, nil)
 	return err
+}
+
+// deliveredEntity đọc pháp nhân cho đơn vừa giao. Shop bật tự phát hành (issue) thì giữ luôn dòng pháp nhân như
+// Service.Issue; khóa theo đơn lấy trước (draftOrder lấy lại, cùng transaction nên qua ngay) để giữ thứ tự ADR-46: khóa
+// theo đơn → pháp nhân → hóa đơn.
+func deliveredEntity(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, issue bool) (Entity, error) {
+	if !issue {
+		return GetEntity(ctx, tx)
+	}
+	if err := store.New(tx).LockOrderInvoice(ctx, orderID); err != nil {
+		return Entity{}, fmt.Errorf("khóa đơn để lập hóa đơn: %w", err)
+	}
+	return shareEntity(ctx, tx)
 }

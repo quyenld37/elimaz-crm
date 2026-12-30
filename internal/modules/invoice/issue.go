@@ -54,7 +54,7 @@ func invoiceOrderKey(id uuid.UUID) string { return "invoice:" + id.String() }
 // đang hoặc đã phát hành (SkipIssuedLocked), không có (SkipNotFound). Lỗi: ErrEntityMissing, ErrEntityInactive (pháp nhân
 // tắt hoặc hãng chưa nhận tài khoản), ErrTooMany.
 func (s *Service) Issue(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, ids []uuid.UUID, by uuid.UUID) (BulkResult, error) {
-	ent, err := GetEntity(ctx, tx)
+	ent, err := shareEntity(ctx, tx) // giữ pháp nhân trước khi khóa hóa đơn: lệnh lưu pháp nhân chờ transaction này
 	if err != nil {
 		return BulkResult{}, err
 	}
@@ -89,7 +89,7 @@ func issueSkip(status string) string {
 	return SkipIssuedLocked
 }
 
-// startIssue đưa hóa đơn nháp id sang Đang phát hành, tăng lần phát hành và xếp lệnh invoice.issue trong tx; started
+// startIssue (bên gọi đã giữ dòng pháp nhân bằng shareEntity) đưa hóa đơn nháp id sang Đang phát hành, tăng lần phát hành và xếp lệnh invoice.issue trong tx; started
 // false khi hóa đơn không còn là nháp (không đổi gì). by nil: máy tự phát hành.
 func startIssue(ctx context.Context, tx pgx.Tx, jq queue.JobQueue, tenantID, id uuid.UUID, by *uuid.UUID) (started bool, err error) {
 	q := store.New(tx)
