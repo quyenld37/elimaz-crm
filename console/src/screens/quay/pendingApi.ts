@@ -5,6 +5,8 @@ import { unwrap } from "../../app/errors";
 
 /** Quyền tạm: dùng quyền lên đơn tới khi máy chủ có quyền "Bán tại quầy" riêng (việc A9; docs/quyen.md phải khớp mã Go). */
 export const PERM_POS_SELL = "order.create";
+// Máy chủ phải tự chặn, không tin màn hình: lineDiscount hoặc orderDiscount khác 0 mà thiếu order.discount, hoặc unitPrice
+// khác giá đang chạy mà thiếu order.price → 403 forbidden. Cùng Idempotency-Key gửi lại → trả kết quả đã lưu.
 
 /** Ca đang mở của quầy. */
 export interface PosShift {

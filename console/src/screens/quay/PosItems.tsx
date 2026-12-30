@@ -206,6 +206,7 @@ const Tag = ({ children }: { children: string }) => (
 export function LinesTable({
   rows,
   canPrice,
+  canDiscount,
   disabled,
   onChange,
   onRemove,
@@ -213,6 +214,7 @@ export function LinesTable({
   rows: readonly LineView[];
   /** Được sửa tay giá bán (quyền như form đơn). */
   canPrice: boolean;
+  canDiscount: boolean;
   disabled: boolean;
   onChange: (variantId: string, patch: Partial<BillLine>) => void;
   onRemove: (variantId: string) => void;
@@ -342,9 +344,9 @@ export function LinesTable({
                   <Tag>Chiết khấu</Tag>
                   <DiscountInput
                     label={`Chiết khấu của ${name}`}
-                    value={l.discount}
+                    value={canDiscount ? l.discount : ""}
                     kind={l.discountKind}
-                    disabled={disabled}
+                    disabled={disabled || !canDiscount}
                     invalid={err === "discount" || err === "discount_exceeds"}
                     onChange={(discount, discountKind) => {
                       onChange(l.variantId, { discount, discountKind });

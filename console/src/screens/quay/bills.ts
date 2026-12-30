@@ -1,5 +1,6 @@
 // Các hóa đơn đang mở của màn Bán lẻ: lưu trên máy đang dùng (localStorage), tải lại trang không mất. Chưa bấm Lưu thì
 // chưa có gì ở máy chủ, chưa giữ hàng (docs/plan/kenh-ban.md, việc A2 bước 7).
+import type { PosSaleRequest } from "./pendingApi";
 import type { DiscountKind } from "./posMoney";
 
 export interface BillLine {
@@ -54,6 +55,11 @@ export interface Bill {
   /** NV bán hàng; trống là người đang đăng nhập. */
   sellerId: string;
   customer: BillCustomer;
+  /**
+   * Lệnh lưu đã gửi mà chưa rõ kết quả: khóa chống ghi trùng và đúng nội dung đã gửi. Còn thì hóa đơn bị khóa sửa, bấm
+   * Lưu là gửi lại y nguyên (kể cả sau khi tải lại trang), để máy chủ không ghi hai hóa đơn.
+   */
+  sending?: { key: string; body: PosSaleRequest };
 }
 
 export interface BillsState {
@@ -162,7 +168,8 @@ export function resetBill(s: BillsState, id: string): BillsState {
   };
 }
 
-const KEY = "crm.quay.hoa-don-dang-mo.v1";
+/** Có SĐT, tên, địa chỉ khách: đăng xuất là xóa (wipeUserStorage). */
+export const BILLS_STORAGE_KEY = "crm.quay.hoa-don-dang-mo.v1";
 const PRINT_KEY = "crm.quay.tu-in";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -177,7 +184,8 @@ function isBill(v: unknown): v is Bill {
     typeof v.discount === "string" &&
     typeof v.couponText === "string" &&
     typeof v.cash === "string" &&
-    isRecord(v.customer)
+    isRecord(v.customer) &&
+    (v.sending === undefined || (isRecord(v.sending) && typeof v.sending.key === "string" && isRecord(v.sending.body)))
   );
 }
 
@@ -189,7 +197,7 @@ export function initialBills(): BillsState {
 /** Đọc các hóa đơn đang mở; chưa có hoặc dữ liệu hỏng thì một hóa đơn trống. */
 export function loadBills(): BillsState {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    const raw: unknown = JSON.parse(localStorage.getItem(BILLS_STORAGE_KEY) ?? "null");
     if (!isRecord(raw) || !Array.isArray(raw.bills)) return initialBills();
     const bills = raw.bills.filter(isBill);
     const first = bills[0];
@@ -203,7 +211,7 @@ export function loadBills(): BillsState {
 
 export function saveBills(s: BillsState): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(s));
   } catch {
     // Máy chặn lưu (chế độ riêng tư, đầy bộ nhớ): vẫn bán được, chỉ không giữ qua lần tải lại.
   }

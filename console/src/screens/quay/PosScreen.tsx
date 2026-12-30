@@ -156,6 +156,9 @@ export function PosScreen() {
   const priceWaiting = variantIds.length > 0 && (campaigns.isPending || campaigns.isPlaceholderData);
   const prices = new Map((campaigns.data?.items ?? []).map((p) => [p.variantId, p]));
   const canPrice = perms.can(PERM.orderPrice);
+  // Không có quyền giảm giá: chiết khấu coi như trống, kể cả số còn nằm trong hóa đơn lưu trên máy.
+  const canDiscount = perms.can(PERM.orderDiscount);
+  const billDiscount = canDiscount ? bill.discount : "";
 
   const views = bill.lines.map((l, i) => {
     const quote = prices.get(l.variantId);
@@ -171,14 +174,14 @@ export function PosScreen() {
       input: {
         qty: l.qty,
         unitPrice: typed === undefined ? running : (typed ?? Number.NaN),
-        discount: l.discount,
+        discount: canDiscount ? l.discount : "",
         discountKind: l.discountKind,
         available,
       },
     };
   });
   const inputs = views.map((v) => v.input);
-  const pre = billMoney({ lines: inputs, discount: bill.discount, discountKind: bill.discountKind, couponDiscount: 0 });
+  const pre = billMoney({ lines: inputs, discount: billDiscount, discountKind: bill.discountKind, couponDiscount: 0 });
 
   const phone = cleanPhone(bill.customer.phone);
   const couponQuery = {
@@ -211,7 +214,7 @@ export function PosScreen() {
                 };
   const money = billMoney({
     lines: inputs,
-    discount: bill.discount,
+    discount: billDiscount,
     discountKind: bill.discountKind,
     couponDiscount: coupon.kind === "ok" ? coupon.discount : 0,
   });
@@ -244,9 +247,13 @@ export function PosScreen() {
   const sellerId = bill.sellerId === "" ? perms.userId : bill.sellerId;
   const sources = (useSourceList().data?.items ?? []).filter((s) => s.active).map((s) => ({ id: s.id, name: s.name }));
 
-  const sale = useWriteAction(createPosSale);
+  // Khóa chống ghi trùng đi theo hóa đơn (bill.sending), không theo màn: tải lại trang vẫn gửi lại đúng khóa cũ.
+  const sale = useWriteAction((_k: string, r: { key: string; body: PosSaleRequest }) => createPosSale(r.key, r.body));
   const opening = useWriteAction(openShift);
   const busy = sale.pending;
+  /** Đã gửi mà chưa rõ kết quả: không cho sửa, chỉ cho gửi lại. */
+  const locked = bill.sending !== undefined;
+  const frozen = busy || locked;
   const lookup = lookups[bill.id] ?? "idle";
 
   /** Lý do chưa lưu được; null là lưu được. */
@@ -273,7 +280,7 @@ export function PosScreen() {
   const saving = useRef(false);
   const save = async () => {
     if (busy || saving.current) return;
-    const why = blocker();
+    const why = locked ? null : blocker();
     if (why !== null) {
       setProblem({ bill, text: why, retry: false });
       failToast("Chưa lưu được hóa đơn", why);
@@ -290,7 +297,7 @@ export function PosScreen() {
       ...(c.address.trim() === "" ? {} : { address: c.address.trim() }),
       ...(c.note.trim() === "" ? {} : { note: c.note.trim() }),
     };
-    const body: PosSaleRequest = {
+    const fresh: PosSaleRequest = {
       lines: bill.lines.map((l, i) => ({
         variantId: l.variantId,
         qty: money.lines[i]?.qty ?? 0,
@@ -306,9 +313,12 @@ export function PosScreen() {
       ...(bill.note.trim() === "" ? {} : { note: bill.note.trim() }),
       ...(Object.keys(customer).length === 0 ? {} : { customer }),
     };
+    // Ghi khóa và nội dung vào hóa đơn trước khi gửi: lần gửi lại nào cũng y nguyên.
+    const sending = bill.sending ?? { key: crypto.randomUUID(), body: fresh };
+    if (!locked) patchBill(bill.id, (b) => ({ ...b, sending }));
     setProblem(null);
     saving.current = true;
-    const r = await sale.run(body);
+    const r = await sale.run(sending);
     saving.current = false;
     if (r.ok) {
       toast.success(`Đã lưu hóa đơn ${r.data.code}`, {
@@ -332,7 +342,12 @@ export function PosScreen() {
     const e = r.error;
     if (e instanceof DOMException && e.name === "AbortError") return;
     const text = saleErrorText(e);
-    setProblem({ bill, text, retry: outcomeUnknown(e) });
+    // Máy chủ từ chối dứt khoát thì mở khóa cho sửa; chưa rõ kết quả thì giữ khóa và nội dung để gửi lại.
+    const kept = outcomeUnknown(e);
+    const after: Bill = { ...bill, sending };
+    if (!kept) delete after.sending;
+    patchBill(bill.id, () => after);
+    setProblem({ bill: after, text, retry: kept });
     failToast("Chưa lưu được hóa đơn", text);
     if (!(e instanceof ApiError)) return;
     if (e.code === "shift_not_open") void client.invalidateQueries({ queryKey: SHIFT_KEY });
@@ -344,8 +359,8 @@ export function PosScreen() {
       if (typeof variantId === "string" && typeof available === "number") {
         // Dòng giữ nguyên; sửa số tồn nên bản hóa đơn đổi, phải gắn lại câu báo với bản mới.
         const next = {
-          ...bill,
-          lines: bill.lines.map((l) => (l.variantId === variantId ? { ...l, available } : l)),
+          ...after,
+          lines: after.lines.map((l) => (l.variantId === variantId ? { ...l, available } : l)),
         };
         patchBill(bill.id, () => next);
         setProblem({ bill: next, text, retry: false });
@@ -504,14 +519,22 @@ export function PosScreen() {
   }, []);
 
   const closingBill = state.bills.find((b) => b.id === closing);
-  const shown = problem !== null && problem.bill === bill ? problem : null;
+  const shown =
+    problem !== null && problem.bill === bill
+      ? problem
+      : locked && !busy
+        ? {
+            text: "Hóa đơn này đã gửi nhưng chưa rõ đã lưu chưa. Bấm Thử lại, đừng lập hóa đơn khác cho khách này.",
+            retry: true,
+          }
+        : null;
 
   return (
     <div className="@container flex min-w-0 flex-col gap-3 p-3 md:p-4">
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="mr-1 text-2xl font-bold tracking-tight">Bán lẻ</h1>
         <div className="min-w-0 flex-1 basis-72">
-          <ProductSearch warehouse={warehouse} disabled={busy} onPick={pickVariant} />
+          <ProductSearch warehouse={warehouse} disabled={frozen} onPick={pickVariant} />
         </div>
         <div className="flex min-w-0 items-center gap-1 overflow-x-auto" role="group" aria-label="Hóa đơn đang mở">
           {state.bills.map((b) => {
@@ -541,7 +564,7 @@ export function PosScreen() {
                   size="icon-sm"
                   className="rounded-l-none max-md:size-11"
                   aria-label={`Đóng Hóa đơn ${String(b.no)}`}
-                  disabled={busy}
+                  disabled={busy || b.sending !== undefined}
                   onClick={() => {
                     if (isEmptyBill(b)) setState((s) => closeBill(s, b.id));
                     else setClosing(b.id);
@@ -584,7 +607,8 @@ export function PosScreen() {
           <LinesTable
             rows={rows}
             canPrice={canPrice}
-            disabled={busy}
+            canDiscount={canDiscount}
+            disabled={frozen}
             onChange={(variantId, p) => {
               patchBill(bill.id, (b) => ({
                 ...b,
@@ -605,6 +629,8 @@ export function PosScreen() {
             staff={staff}
             sellerId={sellerId}
             busy={busy}
+            locked={locked}
+            canDiscount={canDiscount}
             autoPrint={autoPrint}
             problem={shown?.text ?? null}
             retry={shown?.retry ?? false}
@@ -643,7 +669,7 @@ export function PosScreen() {
             customer={bill.customer}
             lookup={lookup}
             sources={sources}
-            busy={busy}
+            busy={frozen}
             shift={{
               loading: shiftQ.isPending,
               error: shiftQ.isError ? shiftQ.error : null,

@@ -84,6 +84,8 @@ export function PayPanel({
   staff,
   sellerId,
   busy,
+  locked,
+  canDiscount,
   autoPrint,
   problem,
   retry,
@@ -101,6 +103,9 @@ export function PayPanel({
   sellerId: string;
   /** Đang lưu: khóa mọi thao tác. */
   busy: boolean;
+  /** Đã gửi, chưa rõ kết quả: khóa mọi ô, chỉ còn nút gửi lại. */
+  locked: boolean;
+  canDiscount: boolean;
   autoPrint: boolean;
   /** Lỗi của lần lưu vừa rồi. */
   problem: string | null;
@@ -113,6 +118,7 @@ export function PayPanel({
   onAutoPrint: (on: boolean) => void;
   onSave: () => void;
 }) {
+  const off = busy || locked;
   const discountBad = money.error === "discount" || money.error === "discount_exceeds";
   const bankShown = bill.bank ?? moneyInput(pay.bank);
   return (
@@ -122,7 +128,7 @@ export function PayPanel({
         empty="Chọn nhân viên bán hàng"
         value={sellerId}
         options={staff}
-        disabled={busy || staff.length === 0}
+        disabled={off || staff.length === 0}
         onChange={(v) => {
           onPatch({ sellerId: v });
         }}
@@ -137,9 +143,9 @@ export function PayPanel({
         <DiscountInput
           id={FOCUS.discount}
           label="Chiết khấu hóa đơn"
-          value={bill.discount}
+          value={canDiscount ? bill.discount : ""}
           kind={bill.discountKind}
-          disabled={busy}
+          disabled={off || !canDiscount}
           invalid={discountBad}
           onChange={(discount, discountKind) => {
             onPatch({ discount, discountKind });
@@ -164,7 +170,7 @@ export function PayPanel({
             autoComplete="off"
             placeholder="Gõ mã giảm giá"
             className="h-9 min-w-0 uppercase tabular-nums placeholder:normal-case max-md:h-11"
-            disabled={busy}
+            disabled={off}
             aria-invalid={coupon.kind === "rejected"}
             value={bill.couponText}
             onChange={(e) => {
@@ -177,7 +183,7 @@ export function PayPanel({
           <Button
             variant="outline"
             className="h-9 max-md:h-11"
-            disabled={busy || coupon.kind === "checking" || (bill.couponText.trim() === "" && bill.coupon === "")}
+            disabled={off || coupon.kind === "checking" || (bill.couponText.trim() === "" && bill.coupon === "")}
             onClick={onCheckCoupon}
           >
             {coupon.kind === "checking" ? <Spinner /> : <TicketPercent />} Kiểm tra
@@ -208,7 +214,7 @@ export function PayPanel({
             icon={<Banknote />}
             label="Tiền mặt"
             on={bill.cashOn}
-            disabled={busy}
+            disabled={off}
             onToggle={() => {
               onPatch({ cashOn: !bill.cashOn });
             }}
@@ -217,7 +223,7 @@ export function PayPanel({
             icon={<Landmark />}
             label="Chuyển khoản"
             on={bill.bankOn}
-            disabled={busy}
+            disabled={off}
             onToggle={() => {
               // Bật lại thì ô chuyển khoản tự bằng phần còn lại.
               onPatch({ bankOn: !bill.bankOn, bank: null });
@@ -234,7 +240,7 @@ export function PayPanel({
               label="Tiền mặt khách đưa"
               placeholder={money.total > 0 ? formatCount(money.total) : "VD: 500.000"}
               value={bill.cash}
-              disabled={busy}
+              disabled={off}
               invalid={pay.error === "cash"}
               onChange={(cash) => {
                 onPatch({ cash });
@@ -250,7 +256,7 @@ export function PayPanel({
               label="Chuyển khoản"
               placeholder="VD: 500.000"
               value={bankShown}
-              disabled={busy}
+              disabled={off}
               invalid={pay.error === "bank" || pay.error === "bank_exceeds"}
               onChange={(bank) => {
                 onPatch({ bank });
@@ -284,7 +290,7 @@ export function PayPanel({
           id="quay-ghi-chu"
           rows={2}
           placeholder="Ghi chú của hóa đơn"
-          disabled={busy}
+          disabled={off}
           value={bill.note}
           onChange={(e) => {
             onPatch({ note: e.target.value });
@@ -313,7 +319,7 @@ export function PayPanel({
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="lg" className="h-11 px-3" aria-label="Tùy chọn khi lưu" disabled={busy}>
+            <Button variant="outline" size="lg" className="h-11 px-3" aria-label="Tùy chọn khi lưu" disabled={off}>
               <ChevronDown />
             </Button>
           </DropdownMenuTrigger>

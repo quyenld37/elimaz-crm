@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { emptyWrites, meReply, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
+import { BILLS_STORAGE_KEY, newBill } from "./bills";
 import { screens } from "./route";
 
 afterEach(() => {
@@ -150,4 +151,64 @@ it("chưa mở ca: không gửi lệnh bán, có nút Tiền vào ca; mở ca xo
   fireEvent.keyDown(window, { key: "F9" });
   await screen.findByText("Chưa có món nào");
   expect(sales(fake)).toHaveLength(1);
+});
+
+const LINE = {
+  variantId: "v1",
+  sku: SKU,
+  barcode: "8930000000017",
+  name: "Sơ mi dài tay linen nữ",
+  color: "Xanh",
+  size: "S",
+  listPrice: 409_000,
+  price: "",
+  qty: "1",
+  discount: "",
+  discountKind: "money",
+};
+/** Đặt sẵn một hóa đơn đang mở trên máy, như sau khi tải lại trang. */
+function stored(over: object) {
+  const bill = { ...newBill(1, "b1"), lines: [LINE], ...over };
+  localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify({ bills: [bill], activeId: "b1" }));
+}
+
+it("đã gửi mà chưa rõ kết quả, tải lại trang: hóa đơn khóa sửa, Thử lại gửi đúng khóa và nội dung cũ", async () => {
+  const fake = api();
+  const body = {
+    lines: [{ variantId: "v1", qty: 1, unitPrice: 409_000, lineDiscount: 0 }],
+    orderDiscount: 0,
+    couponDiscount: 0,
+    grandTotal: 409_000,
+    payment: { cash: 409_000, bankTransfer: 0, tendered: 500_000 },
+  };
+  stored({ cash: "500.000", sending: { key: "khoa-cu", body } });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  expect(await screen.findByText(/đã gửi nhưng chưa rõ đã lưu chưa/u)).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>("Tiền mặt khách đưa").disabled).toBe(true);
+  expect(screen.getByLabelText<HTMLButtonElement>("Đóng Hóa đơn 1").disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Thử lại" }));
+  await screen.findByText("Chưa có món nào");
+  expect(sales(fake)).toHaveLength(1);
+  expect(sales(fake)[0]?.key).toBe("khoa-cu");
+  expect(sales(fake)[0]?.body).toEqual(body);
+});
+
+it("không có quyền giảm giá: chiết khấu còn trong hóa đơn trên máy không được tính, không gửi lên", async () => {
+  const fake = api();
+  stored({ discount: "100.000", cash: "500.000", lines: [{ ...LINE, discount: "50.000" }] });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await waitFor(() => {
+    expect(total()).toContain("409.000");
+  });
+  expect(screen.getByLabelText<HTMLInputElement>("Chiết khấu hóa đơn").disabled).toBe(true);
+  // Ca và giá còn đang tải thì Lưu bị chặn: bấm tới khi lệnh bán đi.
+  await waitFor(() => {
+    fireEvent.keyDown(window, { key: "F9" });
+    expect(sales(fake)).toHaveLength(1);
+  });
+  expect(sales(fake)[0]?.body).toMatchObject({
+    lines: [{ variantId: "v1", lineDiscount: 0 }],
+    orderDiscount: 0,
+    grandTotal: 409_000,
+  });
 });
