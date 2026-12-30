@@ -426,8 +426,6 @@ func permissionLabels() map[Permission][3]string {
 		"promotion.read":             {groupPromo, "Xem mã giảm giá", ""},
 		"promotion.manage":           {groupPromo, "Tạo, sửa mã giảm giá và đợt mã", ""},
 		"promotion.loyalty.manage":   {groupPromo, "Cài đặt tích điểm, cấp độ khách hàng", ""},
-		"invoice.settings.manage":    {groupShipping, "Cài đặt hóa đơn điện tử", ""},
-		"invoice.product.manage":     {groupShipping, "Danh sách sản phẩm xuất hóa đơn điện tử", ""},
 		"customer.points.adjust":     {groupCustomer, "Tặng, trừ điểm của khách", ""},
 		"promotion.birthday.manage":  {groupPromo, "Cài đặt quà sinh nhật, tạo mã ngay, đánh dấu đã nhắn, xuất danh sách", ""},
 		"promotion.flash.read":       {groupPromo, "Xem đợt flash sale", ""},
@@ -474,7 +472,16 @@ func permissionLabels() map[Permission][3]string {
 	maps.Copy(labels, launchPermissionLabels())
 	maps.Copy(labels, splitPermissionLabels())
 	maps.Copy(labels, splitStockPermissionLabels())
+	maps.Copy(labels, invoicePermissionLabels())
 	return labels
+}
+
+// invoicePermissionLabels là nhãn của quyền Hóa đơn điện tử (HD-1, HD-2); quyền hóa đơn mới thêm dòng ở đây.
+func invoicePermissionLabels() map[Permission][3]string {
+	return map[Permission][3]string{
+		"invoice.settings.manage": {groupShipping, "Cài đặt hóa đơn điện tử", ""},
+		"invoice.product.manage":  {groupShipping, "Danh sách sản phẩm xuất hóa đơn điện tử", ""},
+	}
 }
 
 // targetTypes là đích của từng quyền theo đích (warehouse, page), lấy từ bảng nhãn một lần.
