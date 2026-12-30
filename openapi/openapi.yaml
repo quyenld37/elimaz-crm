@@ -1357,6 +1357,245 @@ paths:
                 $ref: "#/components/schemas/InvoiceVariantMatch"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/invoice/invoices:
+    get:
+      operationId: listInvoices
+      summary: 'Hóa đơn điện tử theo tab, mới trước, kèm dòng hàng; chỉ hóa đơn của đơn người gọi được xem (HD-3)'
+      description: 'ref, number khớp theo tiền tố. Ba khoảng ngày là [From, To). nextCursor vắng mặt là hết.'
+      x-permission: invoice.read
+      parameters:
+        - name: tab
+          in: query
+          required: false
+          schema: {type: string, enum: [all, todo, draft, issuing, issued, skipped], default: all}
+        - name: ref
+          in: query
+          required: false
+          description: Mã tham chiếu (mã đơn) bắt đầu bằng chuỗi này
+          schema: {type: string, maxLength: 64}
+        - name: number
+          in: query
+          required: false
+          description: Số hóa đơn bắt đầu bằng chuỗi này
+          schema: {type: string, maxLength: 64}
+        - name: reason
+          in: query
+          required: false
+          description: Lý do của hóa đơn Cần xử lý
+          schema:
+            $ref: "#/components/schemas/InvoiceReason"
+        - name: action
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/InvoiceAction"
+        - name: soldFrom
+          in: query
+          required: false
+          description: Ngày bán (ngày tạo đơn) từ lúc này (tính cả)
+          schema: {type: string, format: date-time}
+        - name: soldTo
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: createdFrom
+          in: query
+          required: false
+          description: Ngày tạo hóa đơn từ lúc này (tính cả)
+          schema: {type: string, format: date-time}
+        - name: createdTo
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: issuedFrom
+          in: query
+          required: false
+          description: Ngày phát hành từ lúc này (tính cả)
+          schema: {type: string, format: date-time}
+        - name: issuedTo
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: cursor
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        "200":
+          description: listInvoices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoicePage"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createInvoice
+      summary: 'Tạo hóa đơn nháp cho một đơn đã giao thành công; đơn đã có hóa đơn thì trả hóa đơn đó (HD-3)'
+      description: |
+        Đơn chưa Thành công → 409 invoice_order_not_delivered; đơn tạo trước ngày áp dụng (hoặc shop chưa chọn ngày) → 409
+        invoice_order_before_start; đơn đổi, trả hoặc đơn bán lẻ tại cửa hàng → 409 invoice_order_unsupported; chưa có pháp
+        nhân → 404 invoice_entity_missing; pháp nhân đang tắt hoặc hãng chưa nhận tài khoản → 409 invoice_entity_inactive;
+        đơn không có → 404 not_found. Hóa đơn vi phạm luật chặn vẫn được tạo, ở trạng thái todo kèm reason.
+      x-permission: invoice.draft.create
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceRequest"
+      responses:
+        "200":
+          description: createInvoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/invoices/counts:
+    get:
+      operationId: countInvoices
+      summary: 'Số hóa đơn trên từng tab, chỉ tính hóa đơn của đơn người gọi được xem (HD-3)'
+      x-permission: invoice.read
+      responses:
+        "200":
+          description: countInvoices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceCounts"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/invoices/rebuild:
+    post:
+      operationId: rebuildInvoices
+      summary: 'Tạo lại (dựng lại từ đơn và cài đặt hiện tại) các hóa đơn chưa gửi hãng, tối đa 100 (HD-3)'
+      description: 'Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_issued_locked (đang hoặc đã phát hành), not_found (hóa đơn hay đơn không còn).'
+      x-permission: invoice.draft.create
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceIdsRequest"
+      responses:
+        "200":
+          description: rebuildInvoices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceBulkResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/invoices/delete:
+    post:
+      operationId: deleteInvoices
+      summary: 'Xóa các hóa đơn nháp, cần xử lý, tối đa 100; xóa xong đơn tạo lại hóa đơn được (HD-3)'
+      description: 'Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_draft (Không xuất hóa đơn), invoice_issued_locked (đang hoặc đã phát hành), not_found.'
+      x-permission: invoice.draft.delete
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceIdsRequest"
+      responses:
+        "200":
+          description: deleteInvoices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceBulkResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/invoices/{id}:
+    get:
+      operationId: getInvoice
+      summary: 'Một hóa đơn kèm dòng hàng và lịch sử; không có hoặc mã lạ → 404 not_found (HD-3)'
+      x-permission: invoice.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: getInvoice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/invoice-buyer:
+    get:
+      operationId: getOrderInvoiceBuyer
+      summary: 'Thông tin xuất hóa đơn nhân viên điền cho đơn; chưa điền thì trả bản trống (HD-3)'
+      x-permission: invoice.draft.create
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+      responses:
+        "200":
+          description: getOrderInvoiceBuyer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiceBuyer"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putOrderInvoiceBuyer
+      summary: 'Lưu thông tin xuất hóa đơn của đơn; hóa đơn chưa gửi hãng của đơn được dựng lại theo thông tin mới (HD-3)'
+      description: |
+        Khách lấy hóa đơn (wantsInvoice) thì phải có tên; mã số thuế 10 hoặc 13 chữ số, chỉ loại person được bỏ trống → 422
+        invoice_tax_code_invalid; ô khác sai luật → 422 setting_out_of_range kèm field. Hóa đơn của đơn đang hoặc đã phát
+        hành → 409 invoice_issued_locked.
+      x-permission: invoice.draft.create
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderInvoiceBuyer"
+      responses:
+        "200":
+          description: putOrderInvoiceBuyer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiceBuyer"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/invoices:
+    get:
+      operationId: listOrderInvoices
+      summary: 'Các hóa đơn của một đơn (hóa đơn bán và hóa đơn điều chỉnh), mới trước, không kèm người mua (HD-3)'
+      x-permission: invoice.read
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+      responses:
+        "200":
+          description: listOrderInvoices
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiceList"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -16025,10 +16264,16 @@ components:
         - shift_closed
         - shift_not_open
         - shift_stale
-        # Hóa đơn điện tử (HD-1, HD-2)
+        # Hóa đơn điện tử (HD-1, HD-2, HD-3)
+        - invoice_entity_inactive
         - invoice_entity_missing
+        - invoice_issued_locked
         - invoice_name_inactive
         - invoice_name_taken
+        - invoice_not_draft
+        - invoice_order_before_start
+        - invoice_order_not_delivered
+        - invoice_order_unsupported
         - invoice_provider_unknown
         - invoice_series_invalid
         - invoice_tax_code_invalid
@@ -25895,6 +26140,180 @@ components:
       properties:
         variantId: {type: string, format: uuid}
         nameId: {type: string, format: uuid}
+    InvoiceStatus:
+      type: string
+      enum: [todo, draft, issuing, issued, skipped]
+      description: 'todo: Cần xử lý (kèm reason); draft: Hóa đơn nháp; issuing: Đang phát hành; issued: Đã phát hành; skipped: Không xuất hóa đơn'
+    InvoiceAction:
+      type: string
+      enum: [draft, issue, adjust]
+      description: 'Việc của hóa đơn: tạo nháp, phát hành, điều chỉnh'
+    InvoiceReason:
+      type: string
+      enum: [noName, noUnit, belowCost, negativeStock, zeroTotal, noBuyer, noTaxCode]
+      description: 'Lý do Cần xử lý: chưa ghép tên, chưa có đơn vị tính, bán dưới giá nhập, tồn âm, tổng 0đ, thiếu tên người mua, thiếu mã số thuế'
+    InvoiceBuyer:
+      type: object
+      required: [name, phone, address, taxCode]
+      properties:
+        name: {type: string}
+        phone: {type: string}
+        address: {type: string}
+        taxCode: {type: string}
+    InvoiceLine:
+      type: object
+      required: [lineNo, kind, code, name, unit, qty, unitPrice, amount]
+      properties:
+        lineNo: {type: integer, format: int32}
+        kind: {type: string, enum: [item, shipping, discount], description: 'Dòng hàng, dòng Phí vận chuyển, dòng chiết khấu'}
+        variantId: {type: string, format: uuid, description: 'Vắng mặt ở dòng phí vận chuyển, chiết khấu'}
+        code: {type: string}
+        name: {type: string}
+        unit: {type: string}
+        qty: {type: integer, format: int32}
+        unitPrice: {type: integer, format: int64, description: 'amount chia qty, làm tròn xuống'}
+        amount: {type: integer, format: int64, description: 'Tiền của cả dòng; tổng amount các dòng bằng total'}
+    InvoiceEvent:
+      type: object
+      required: [at, kind]
+      properties:
+        at: {type: string, format: date-time}
+        kind: {type: string, description: 'created: tạo hóa đơn; rebuilt: tạo lại'}
+        byName: {type: string, description: 'Tên nhân viên làm; vắng mặt là máy tự làm'}
+    InvoiceOrigin:
+      type: object
+      required: [ref, number]
+      description: 'Hóa đơn gốc của hóa đơn điều chỉnh'
+      properties:
+        ref: {type: string}
+        number: {type: string}
+    Invoice:
+      type: object
+      required: [id, ref, orderId, orderCode, channel, kind, status, action, buyer, lines, total, pay, soldAt, createdAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        ref: {type: string, description: 'Mã tham chiếu gửi hãng: mã đơn, hoặc mã đơn kèm -DC1 ở hóa đơn điều chỉnh'}
+        orderId: {type: string, format: uuid}
+        orderCode: {type: string}
+        channel: {type: string, description: 'Kênh của đơn lúc lập hóa đơn'}
+        kind: {type: string, enum: [sale, adjust]}
+        status:
+          $ref: "#/components/schemas/InvoiceStatus"
+        action:
+          $ref: "#/components/schemas/InvoiceAction"
+        reason:
+          $ref: "#/components/schemas/InvoiceReason"
+        error: {type: string, description: 'Câu giải thích vì sao Cần xử lý hoặc Không xuất hóa đơn'}
+        buyer:
+          $ref: "#/components/schemas/InvoiceBuyer"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceLine"
+        total: {type: integer, format: int64}
+        pay: {type: string, description: 'Hình thức thanh toán ghi trên hóa đơn: TM, CK, TM / CK'}
+        soldAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+        number: {type: string, description: 'Số hóa đơn, có từ khi phát hành'}
+        issuedAt: {type: string, format: date-time}
+        taxAuthCode: {type: string, description: 'Mã của cơ quan thuế'}
+        origin:
+          $ref: "#/components/schemas/InvoiceOrigin"
+        events:
+          type: array
+          description: 'Lịch sử, cũ trước; chỉ getInvoice trả'
+          items:
+            $ref: "#/components/schemas/InvoiceEvent"
+        version: {type: integer, format: int64}
+    InvoicePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Invoice"
+        nextCursor: {type: string, format: uuid}
+    InvoiceCounts:
+      type: object
+      required: [all, todo, draft, issuing, issued, skipped]
+      properties:
+        all: {type: integer, format: int64}
+        todo: {type: integer, format: int64}
+        draft: {type: integer, format: int64}
+        issuing: {type: integer, format: int64}
+        issued: {type: integer, format: int64}
+        skipped: {type: integer, format: int64}
+    CreateInvoiceRequest:
+      type: object
+      additionalProperties: false
+      required: [orderId]
+      properties:
+        orderId: {type: string, format: uuid}
+    InvoiceIdsRequest:
+      type: object
+      additionalProperties: false
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {type: string, format: uuid}
+    InvoiceBulkSkip:
+      type: object
+      required: [ref, code]
+      properties:
+        ref: {type: string, description: 'Mã tham chiếu của hóa đơn bị bỏ qua; rỗng khi hóa đơn không có'}
+        code: {type: string, description: 'Mã lỗi: invoice_issued_locked, invoice_not_draft, not_found'}
+    InvoiceBulkResult:
+      type: object
+      required: [done, skipped]
+      properties:
+        done: {type: integer, description: 'Số hóa đơn đã làm'}
+        skipped:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceBulkSkip"
+    OrderInvoiceBuyer:
+      type: object
+      additionalProperties: false
+      required: [wantsInvoice, kind, name, taxCode, address, receiver, phone, email]
+      properties:
+        wantsInvoice: {type: boolean, description: 'Khách lấy hóa đơn; false thì hóa đơn ghi người mua theo mẫu mặc định của cài đặt'}
+        kind: {type: string, enum: [company, household, person, sole], description: 'Doanh nghiệp, hộ kinh doanh, cá nhân, cá nhân kinh doanh'}
+        name: {type: string, maxLength: 200}
+        taxCode: {type: string, maxLength: 13}
+        address: {type: string, maxLength: 500}
+        receiver: {type: string, maxLength: 200}
+        phone: {type: string, maxLength: 20}
+        email: {type: string, maxLength: 254}
+    OrderInvoiceSummary:
+      type: object
+      required: [id, ref, kind, status, action, total, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        ref: {type: string}
+        kind: {type: string, enum: [sale, adjust]}
+        status:
+          $ref: "#/components/schemas/InvoiceStatus"
+        action:
+          $ref: "#/components/schemas/InvoiceAction"
+        reason:
+          $ref: "#/components/schemas/InvoiceReason"
+        error: {type: string}
+        total: {type: integer, format: int64}
+        number: {type: string}
+        issuedAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+    OrderInvoiceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderInvoiceSummary"
     PrintKind:
       type: string
       enum: [a4, a5, a4x4, k80, nhan, tra, hoadon]

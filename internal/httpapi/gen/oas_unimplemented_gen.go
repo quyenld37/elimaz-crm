@@ -709,6 +709,16 @@ func (UnimplementedHandler) CountInvoiceVariants(ctx context.Context) (r CountIn
 	return r, ht.ErrNotImplemented
 }
 
+// CountInvoices implements countInvoices operation.
+//
+// Số hóa đơn trên từng tab, chỉ tính hóa đơn của đơn người gọi được xem
+// (HD-3).
+//
+// GET /api/v1/invoice/invoices/counts
+func (UnimplementedHandler) CountInvoices(ctx context.Context) (r CountInvoicesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CountJobs implements countJobs operation.
 //
 // Số việc nền cần người xử lý theo trạng thái (dead, in_doubt, expired = Đã bỏ)
@@ -1041,6 +1051,20 @@ func (UnimplementedHandler) CreateFlashSale(ctx context.Context, req *FlashSaleI
 //
 // POST /api/v1/reports/inventory/runs
 func (UnimplementedHandler) CreateInventoryReportRun(ctx context.Context, req *CreateReportRunRequest, params CreateInventoryReportRunParams) (r CreateInventoryReportRunRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateInvoice implements createInvoice operation.
+//
+// Đơn chưa Thành công → 409 invoice_order_not_delivered; đơn tạo trước ngày áp dụng
+// (hoặc shop chưa chọn ngày) → 409 invoice_order_before_start; đơn đổi, trả hoặc
+// đơn bán lẻ tại cửa hàng → 409 invoice_order_unsupported; chưa có pháp nhân → 404
+// invoice_entity_missing; pháp nhân đang tắt hoặc hãng chưa nhận tài khoản → 409
+// invoice_entity_inactive; đơn không có → 404 not_found. Hóa đơn vi phạm luật chặn
+// vẫn được tạo, ở trạng thái todo kèm reason.
+//
+// POST /api/v1/invoice/invoices
+func (UnimplementedHandler) CreateInvoice(ctx context.Context, req *CreateInvoiceRequest, params CreateInvoiceParams) (r CreateInvoiceRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1445,6 +1469,16 @@ func (UnimplementedHandler) DeleteFeeRule(ctx context.Context, params DeleteFeeR
 //
 // DELETE /api/v1/flash-sales/{flashSaleId}
 func (UnimplementedHandler) DeleteFlashSale(ctx context.Context, params DeleteFlashSaleParams) (r DeleteFlashSaleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// DeleteInvoices implements deleteInvoices operation.
+//
+// Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_draft (Không xuất hóa đơn),
+// invoice_issued_locked (đang hoặc đã phát hành), not_found.
+//
+// POST /api/v1/invoice/invoices/delete
+func (UnimplementedHandler) DeleteInvoices(ctx context.Context, req *InvoiceIdsRequest, params DeleteInvoicesParams) (r DeleteInvoicesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2129,6 +2163,16 @@ func (UnimplementedHandler) GetInventoryStockTotals(ctx context.Context, params 
 	return r, ht.ErrNotImplemented
 }
 
+// GetInvoice implements getInvoice operation.
+//
+// Một hóa đơn kèm dòng hàng và lịch sử; không có hoặc mã lạ → 404 not_found
+// (HD-3).
+//
+// GET /api/v1/invoice/invoices/{id}
+func (UnimplementedHandler) GetInvoice(ctx context.Context, params GetInvoiceParams) (r GetInvoiceRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetInvoiceEntity implements getInvoiceEntity operation.
 //
 // Pháp nhân xuất hóa đơn của shop; chưa có → 404 invoice_entity_missing. Không bao giờ
@@ -2251,6 +2295,16 @@ func (UnimplementedHandler) GetOpeningStocktake(ctx context.Context, params GetO
 //
 // GET /api/v1/orders/{id}
 func (UnimplementedHandler) GetOrder(ctx context.Context, params GetOrderParams) (r GetOrderRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetOrderInvoiceBuyer implements getOrderInvoiceBuyer operation.
+//
+// Thông tin xuất hóa đơn nhân viên điền cho đơn; chưa điền thì trả bản trống
+// (HD-3).
+//
+// GET /api/v1/orders/{id}/invoice-buyer
+func (UnimplementedHandler) GetOrderInvoiceBuyer(ctx context.Context, params GetOrderInvoiceBuyerParams) (r GetOrderInvoiceBuyerRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3481,6 +3535,16 @@ func (UnimplementedHandler) ListInvoiceVariants(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
+// ListInvoices implements listInvoices operation.
+//
+// Ref, number khớp theo tiền tố. Ba khoảng ngày là [From, To). nextCursor vắng mặt là
+// hết.
+//
+// GET /api/v1/invoice/invoices
+func (UnimplementedHandler) ListInvoices(ctx context.Context, params ListInvoicesParams) (r ListInvoicesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListJobs implements listJobs operation.
 //
 // Việc nền cần người xử lý của tenant người gọi (không có payload).
@@ -3601,6 +3665,16 @@ func (UnimplementedHandler) ListOpeningStocktakes(ctx context.Context, params Li
 //
 // GET /api/v1/order-duplicates
 func (UnimplementedHandler) ListOrderDuplicates(ctx context.Context, params ListOrderDuplicatesParams) (r ListOrderDuplicatesRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListOrderInvoices implements listOrderInvoices operation.
+//
+// Các hóa đơn của một đơn (hóa đơn bán và hóa đơn điều chỉnh), mới trước,
+// không kèm người mua (HD-3).
+//
+// GET /api/v1/orders/{id}/invoices
+func (UnimplementedHandler) ListOrderInvoices(ctx context.Context, params ListOrderInvoicesParams) (r ListOrderInvoicesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4401,6 +4475,18 @@ func (UnimplementedHandler) PutLoyaltySettings(ctx context.Context, req *PutLoya
 	return r, ht.ErrNotImplemented
 }
 
+// PutOrderInvoiceBuyer implements putOrderInvoiceBuyer operation.
+//
+// Khách lấy hóa đơn (wantsInvoice) thì phải có tên; mã số thuế 10 hoặc 13 chữ
+// số, chỉ loại person được bỏ trống → 422 invoice_tax_code_invalid; ô khác sai
+// luật → 422 setting_out_of_range kèm field. Hóa đơn của đơn đang hoặc đã phát hành
+// → 409 invoice_issued_locked.
+//
+// PUT /api/v1/orders/{id}/invoice-buyer
+func (UnimplementedHandler) PutOrderInvoiceBuyer(ctx context.Context, req *OrderInvoiceBuyer, params PutOrderInvoiceBuyerParams) (r PutOrderInvoiceBuyerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PutShopProfile implements putShopProfile operation.
 //
 // Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
@@ -4431,6 +4517,16 @@ func (UnimplementedHandler) PutViewLimits(ctx context.Context, req *ViewLimits, 
 //
 // POST /api/v1/orders/campaign-prices
 func (UnimplementedHandler) QuoteStaffCampaigns(ctx context.Context, req *QuoteStaffCampaignsRequest) (r QuoteStaffCampaignsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RebuildInvoices implements rebuildInvoices operation.
+//
+// Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_issued_locked (đang hoặc đã phát
+// hành), not_found (hóa đơn hay đơn không còn).
+//
+// POST /api/v1/invoice/invoices/rebuild
+func (UnimplementedHandler) RebuildInvoices(ctx context.Context, req *InvoiceIdsRequest, params RebuildInvoicesParams) (r RebuildInvoicesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

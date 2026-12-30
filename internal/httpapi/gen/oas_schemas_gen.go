@@ -21960,6 +21960,21 @@ func (s *CreateInvoiceNameRequest) SetActive(val OptBool) {
 	s.Active = val
 }
 
+// Ref: #/components/schemas/CreateInvoiceRequest
+type CreateInvoiceRequest struct {
+	OrderId uuid.UUID `json:"orderId"`
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *CreateInvoiceRequest) GetOrderId() uuid.UUID {
+	return s.OrderId
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *CreateInvoiceRequest) SetOrderId(val uuid.UUID) {
+	s.OrderId = val
+}
+
 // Ref: #/components/schemas/CreateLabelBatchRequest
 type CreateLabelBatchRequest struct {
 	ShipmentIds []uuid.UUID `json:"shipmentIds"`
@@ -28480,6 +28495,7 @@ func (*ErrorStatusCode) countCustomersRes()                 {}
 func (*ErrorStatusCode) countFeedbackRes()                  {}
 func (*ErrorStatusCode) countFlashSalesRes()                {}
 func (*ErrorStatusCode) countInvoiceVariantsRes()           {}
+func (*ErrorStatusCode) countInvoicesRes()                  {}
 func (*ErrorStatusCode) countJobsRes()                      {}
 func (*ErrorStatusCode) countLivePendingRes()               {}
 func (*ErrorStatusCode) countOrderRequestsRes()             {}
@@ -28515,6 +28531,7 @@ func (*ErrorStatusCode) createFeeRuleRes()                  {}
 func (*ErrorStatusCode) createFlashSaleRes()                {}
 func (*ErrorStatusCode) createInventoryReportRunRes()       {}
 func (*ErrorStatusCode) createInvoiceNameRes()              {}
+func (*ErrorStatusCode) createInvoiceRes()                  {}
 func (*ErrorStatusCode) createLabelBatchRes()               {}
 func (*ErrorStatusCode) createLaunchRunRes()                {}
 func (*ErrorStatusCode) createLegacyReturnRes()             {}
@@ -28551,6 +28568,7 @@ func (*ErrorStatusCode) deleteCustomerRes()                 {}
 func (*ErrorStatusCode) deleteCustomerTagRes()              {}
 func (*ErrorStatusCode) deleteFeeRuleRes()                  {}
 func (*ErrorStatusCode) deleteFlashSaleRes()                {}
+func (*ErrorStatusCode) deleteInvoicesRes()                 {}
 func (*ErrorStatusCode) deleteOrderRes()                    {}
 func (*ErrorStatusCode) deletePostedStockDocumentRes()      {}
 func (*ErrorStatusCode) deleteProductImageRes()             {}
@@ -28620,6 +28638,7 @@ func (*ErrorStatusCode) getInventoryReportRunRes()          {}
 func (*ErrorStatusCode) getInventoryStockRes()              {}
 func (*ErrorStatusCode) getInventoryStockTotalsRes()        {}
 func (*ErrorStatusCode) getInvoiceEntityRes()               {}
+func (*ErrorStatusCode) getInvoiceRes()                     {}
 func (*ErrorStatusCode) getInvoiceSettingsRes()             {}
 func (*ErrorStatusCode) getLabelBatchRes()                  {}
 func (*ErrorStatusCode) getLaunchReadinessRes()             {}
@@ -28631,6 +28650,7 @@ func (*ErrorStatusCode) getLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) getMeRes()                          {}
 func (*ErrorStatusCode) getMyAccountRes()                   {}
 func (*ErrorStatusCode) getOpeningStocktakeRes()            {}
+func (*ErrorStatusCode) getOrderInvoiceBuyerRes()           {}
 func (*ErrorStatusCode) getOrderRequestRes()                {}
 func (*ErrorStatusCode) getOrderRes()                       {}
 func (*ErrorStatusCode) getOrderSettingsRes()               {}
@@ -28753,6 +28773,7 @@ func (*ErrorStatusCode) listInventoryReportRunsRes()        {}
 func (*ErrorStatusCode) listInvoiceNamesRes()               {}
 func (*ErrorStatusCode) listInvoiceProvidersRes()           {}
 func (*ErrorStatusCode) listInvoiceVariantsRes()            {}
+func (*ErrorStatusCode) listInvoicesRes()                   {}
 func (*ErrorStatusCode) listJobsRes()                       {}
 func (*ErrorStatusCode) listLaunchRunsRes()                 {}
 func (*ErrorStatusCode) listLegacyReturnsRes()              {}
@@ -28766,6 +28787,7 @@ func (*ErrorStatusCode) listMySessionsRes()                 {}
 func (*ErrorStatusCode) listOldAdminUnitsRes()              {}
 func (*ErrorStatusCode) listOpeningStocktakesRes()          {}
 func (*ErrorStatusCode) listOrderDuplicatesRes()            {}
+func (*ErrorStatusCode) listOrderInvoicesRes()              {}
 func (*ErrorStatusCode) listOrderPaymentsRes()              {}
 func (*ErrorStatusCode) listOrderRequestsRes()              {}
 func (*ErrorStatusCode) listOrderShipmentsRes()             {}
@@ -28845,9 +28867,11 @@ func (*ErrorStatusCode) putInvoiceEntityRes()               {}
 func (*ErrorStatusCode) putInvoiceSettingsRes()             {}
 func (*ErrorStatusCode) putInvoiceVariantNameRes()          {}
 func (*ErrorStatusCode) putLoyaltySettingsRes()             {}
+func (*ErrorStatusCode) putOrderInvoiceBuyerRes()           {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
 func (*ErrorStatusCode) putViewLimitsRes()                  {}
 func (*ErrorStatusCode) quoteStaffCampaignsRes()            {}
+func (*ErrorStatusCode) rebuildInvoicesRes()                {}
 func (*ErrorStatusCode) recalcCustomerLevelsRes()           {}
 func (*ErrorStatusCode) receiveReturnRes()                  {}
 func (*ErrorStatusCode) recordAffiliatePayoutPaidRes()      {}
@@ -34751,6 +34775,312 @@ func (s *InventoryStockTotals) SetMissingCostRows(val OptReportCount) {
 
 func (*InventoryStockTotals) getInventoryStockTotalsRes() {}
 
+// Ref: #/components/schemas/Invoice
+type Invoice struct {
+	ID uuid.UUID `json:"id"`
+	// Mã tham chiếu gửi hãng: mã đơn, hoặc mã đơn kèm -DC1 ở hóa đơn điều chỉnh.
+	Ref       string    `json:"ref"`
+	OrderId   uuid.UUID `json:"orderId"`
+	OrderCode string    `json:"orderCode"`
+	// Kênh của đơn lúc lập hóa đơn.
+	Channel string           `json:"channel"`
+	Kind    InvoiceKind      `json:"kind"`
+	Status  InvoiceStatus    `json:"status"`
+	Action  InvoiceAction    `json:"action"`
+	Reason  OptInvoiceReason `json:"reason"`
+	// Câu giải thích vì sao Cần xử lý hoặc Không xuất hóa đơn.
+	Error OptString     `json:"error"`
+	Buyer InvoiceBuyer  `json:"buyer"`
+	Lines []InvoiceLine `json:"lines"`
+	Total int64         `json:"total"`
+	// Hình thức thanh toán ghi trên hóa đơn: TM, CK, TM / CK.
+	Pay       string    `json:"pay"`
+	SoldAt    time.Time `json:"soldAt"`
+	CreatedAt time.Time `json:"createdAt"`
+	// Số hóa đơn, có từ khi phát hành.
+	Number   OptString   `json:"number"`
+	IssuedAt OptDateTime `json:"issuedAt"`
+	// Mã của cơ quan thuế.
+	TaxAuthCode OptString        `json:"taxAuthCode"`
+	Origin      OptInvoiceOrigin `json:"origin"`
+	// Lịch sử, cũ trước; chỉ getInvoice trả.
+	Events  []InvoiceEvent `json:"events"`
+	Version int64          `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *Invoice) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetRef returns the value of Ref.
+func (s *Invoice) GetRef() string {
+	return s.Ref
+}
+
+// GetOrderId returns the value of OrderId.
+func (s *Invoice) GetOrderId() uuid.UUID {
+	return s.OrderId
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *Invoice) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetChannel returns the value of Channel.
+func (s *Invoice) GetChannel() string {
+	return s.Channel
+}
+
+// GetKind returns the value of Kind.
+func (s *Invoice) GetKind() InvoiceKind {
+	return s.Kind
+}
+
+// GetStatus returns the value of Status.
+func (s *Invoice) GetStatus() InvoiceStatus {
+	return s.Status
+}
+
+// GetAction returns the value of Action.
+func (s *Invoice) GetAction() InvoiceAction {
+	return s.Action
+}
+
+// GetReason returns the value of Reason.
+func (s *Invoice) GetReason() OptInvoiceReason {
+	return s.Reason
+}
+
+// GetError returns the value of Error.
+func (s *Invoice) GetError() OptString {
+	return s.Error
+}
+
+// GetBuyer returns the value of Buyer.
+func (s *Invoice) GetBuyer() InvoiceBuyer {
+	return s.Buyer
+}
+
+// GetLines returns the value of Lines.
+func (s *Invoice) GetLines() []InvoiceLine {
+	return s.Lines
+}
+
+// GetTotal returns the value of Total.
+func (s *Invoice) GetTotal() int64 {
+	return s.Total
+}
+
+// GetPay returns the value of Pay.
+func (s *Invoice) GetPay() string {
+	return s.Pay
+}
+
+// GetSoldAt returns the value of SoldAt.
+func (s *Invoice) GetSoldAt() time.Time {
+	return s.SoldAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Invoice) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetNumber returns the value of Number.
+func (s *Invoice) GetNumber() OptString {
+	return s.Number
+}
+
+// GetIssuedAt returns the value of IssuedAt.
+func (s *Invoice) GetIssuedAt() OptDateTime {
+	return s.IssuedAt
+}
+
+// GetTaxAuthCode returns the value of TaxAuthCode.
+func (s *Invoice) GetTaxAuthCode() OptString {
+	return s.TaxAuthCode
+}
+
+// GetOrigin returns the value of Origin.
+func (s *Invoice) GetOrigin() OptInvoiceOrigin {
+	return s.Origin
+}
+
+// GetEvents returns the value of Events.
+func (s *Invoice) GetEvents() []InvoiceEvent {
+	return s.Events
+}
+
+// GetVersion returns the value of Version.
+func (s *Invoice) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *Invoice) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetRef sets the value of Ref.
+func (s *Invoice) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetOrderId sets the value of OrderId.
+func (s *Invoice) SetOrderId(val uuid.UUID) {
+	s.OrderId = val
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *Invoice) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetChannel sets the value of Channel.
+func (s *Invoice) SetChannel(val string) {
+	s.Channel = val
+}
+
+// SetKind sets the value of Kind.
+func (s *Invoice) SetKind(val InvoiceKind) {
+	s.Kind = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Invoice) SetStatus(val InvoiceStatus) {
+	s.Status = val
+}
+
+// SetAction sets the value of Action.
+func (s *Invoice) SetAction(val InvoiceAction) {
+	s.Action = val
+}
+
+// SetReason sets the value of Reason.
+func (s *Invoice) SetReason(val OptInvoiceReason) {
+	s.Reason = val
+}
+
+// SetError sets the value of Error.
+func (s *Invoice) SetError(val OptString) {
+	s.Error = val
+}
+
+// SetBuyer sets the value of Buyer.
+func (s *Invoice) SetBuyer(val InvoiceBuyer) {
+	s.Buyer = val
+}
+
+// SetLines sets the value of Lines.
+func (s *Invoice) SetLines(val []InvoiceLine) {
+	s.Lines = val
+}
+
+// SetTotal sets the value of Total.
+func (s *Invoice) SetTotal(val int64) {
+	s.Total = val
+}
+
+// SetPay sets the value of Pay.
+func (s *Invoice) SetPay(val string) {
+	s.Pay = val
+}
+
+// SetSoldAt sets the value of SoldAt.
+func (s *Invoice) SetSoldAt(val time.Time) {
+	s.SoldAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Invoice) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetNumber sets the value of Number.
+func (s *Invoice) SetNumber(val OptString) {
+	s.Number = val
+}
+
+// SetIssuedAt sets the value of IssuedAt.
+func (s *Invoice) SetIssuedAt(val OptDateTime) {
+	s.IssuedAt = val
+}
+
+// SetTaxAuthCode sets the value of TaxAuthCode.
+func (s *Invoice) SetTaxAuthCode(val OptString) {
+	s.TaxAuthCode = val
+}
+
+// SetOrigin sets the value of Origin.
+func (s *Invoice) SetOrigin(val OptInvoiceOrigin) {
+	s.Origin = val
+}
+
+// SetEvents sets the value of Events.
+func (s *Invoice) SetEvents(val []InvoiceEvent) {
+	s.Events = val
+}
+
+// SetVersion sets the value of Version.
+func (s *Invoice) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*Invoice) createInvoiceRes() {}
+func (*Invoice) getInvoiceRes()    {}
+
+// Việc của hóa đơn: tạo nháp, phát hành, điều chỉnh.
+// Ref: #/components/schemas/InvoiceAction
+type InvoiceAction string
+
+const (
+	InvoiceActionDraft  InvoiceAction = "draft"
+	InvoiceActionIssue  InvoiceAction = "issue"
+	InvoiceActionAdjust InvoiceAction = "adjust"
+)
+
+// AllValues returns all InvoiceAction values.
+func (InvoiceAction) AllValues() []InvoiceAction {
+	return []InvoiceAction{
+		InvoiceActionDraft,
+		InvoiceActionIssue,
+		InvoiceActionAdjust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceAction) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceActionDraft:
+		return []byte(s), nil
+	case InvoiceActionIssue:
+		return []byte(s), nil
+	case InvoiceActionAdjust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceAction) UnmarshalText(data []byte) error {
+	switch InvoiceAction(data) {
+	case InvoiceActionDraft:
+		*s = InvoiceActionDraft
+		return nil
+	case InvoiceActionIssue:
+		*s = InvoiceActionIssue
+		return nil
+	case InvoiceActionAdjust:
+		*s = InvoiceActionAdjust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Luật chặn: bật luật nào thì đơn vi phạm nằm ở Cần xử lý, không ra hóa đơn
 // nháp.
 // Ref: #/components/schemas/InvoiceBlockRules
@@ -34816,6 +35146,184 @@ func (s *InvoiceBlockRules) SetNegativeStock(val bool) {
 func (s *InvoiceBlockRules) SetZeroTotal(val bool) {
 	s.ZeroTotal = val
 }
+
+// Ref: #/components/schemas/InvoiceBulkResult
+type InvoiceBulkResult struct {
+	// Số hóa đơn đã làm.
+	Done    int               `json:"done"`
+	Skipped []InvoiceBulkSkip `json:"skipped"`
+}
+
+// GetDone returns the value of Done.
+func (s *InvoiceBulkResult) GetDone() int {
+	return s.Done
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *InvoiceBulkResult) GetSkipped() []InvoiceBulkSkip {
+	return s.Skipped
+}
+
+// SetDone sets the value of Done.
+func (s *InvoiceBulkResult) SetDone(val int) {
+	s.Done = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *InvoiceBulkResult) SetSkipped(val []InvoiceBulkSkip) {
+	s.Skipped = val
+}
+
+func (*InvoiceBulkResult) deleteInvoicesRes()  {}
+func (*InvoiceBulkResult) rebuildInvoicesRes() {}
+
+// Ref: #/components/schemas/InvoiceBulkSkip
+type InvoiceBulkSkip struct {
+	// Mã tham chiếu của hóa đơn bị bỏ qua; rỗng khi hóa đơn không có.
+	Ref string `json:"ref"`
+	// Mã lỗi: invoice_issued_locked, invoice_not_draft, not_found.
+	Code string `json:"code"`
+}
+
+// GetRef returns the value of Ref.
+func (s *InvoiceBulkSkip) GetRef() string {
+	return s.Ref
+}
+
+// GetCode returns the value of Code.
+func (s *InvoiceBulkSkip) GetCode() string {
+	return s.Code
+}
+
+// SetRef sets the value of Ref.
+func (s *InvoiceBulkSkip) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetCode sets the value of Code.
+func (s *InvoiceBulkSkip) SetCode(val string) {
+	s.Code = val
+}
+
+// Ref: #/components/schemas/InvoiceBuyer
+type InvoiceBuyer struct {
+	Name    string `json:"name"`
+	Phone   string `json:"phone"`
+	Address string `json:"address"`
+	TaxCode string `json:"taxCode"`
+}
+
+// GetName returns the value of Name.
+func (s *InvoiceBuyer) GetName() string {
+	return s.Name
+}
+
+// GetPhone returns the value of Phone.
+func (s *InvoiceBuyer) GetPhone() string {
+	return s.Phone
+}
+
+// GetAddress returns the value of Address.
+func (s *InvoiceBuyer) GetAddress() string {
+	return s.Address
+}
+
+// GetTaxCode returns the value of TaxCode.
+func (s *InvoiceBuyer) GetTaxCode() string {
+	return s.TaxCode
+}
+
+// SetName sets the value of Name.
+func (s *InvoiceBuyer) SetName(val string) {
+	s.Name = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *InvoiceBuyer) SetPhone(val string) {
+	s.Phone = val
+}
+
+// SetAddress sets the value of Address.
+func (s *InvoiceBuyer) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetTaxCode sets the value of TaxCode.
+func (s *InvoiceBuyer) SetTaxCode(val string) {
+	s.TaxCode = val
+}
+
+// Ref: #/components/schemas/InvoiceCounts
+type InvoiceCounts struct {
+	All     int64 `json:"all"`
+	Todo    int64 `json:"todo"`
+	Draft   int64 `json:"draft"`
+	Issuing int64 `json:"issuing"`
+	Issued  int64 `json:"issued"`
+	Skipped int64 `json:"skipped"`
+}
+
+// GetAll returns the value of All.
+func (s *InvoiceCounts) GetAll() int64 {
+	return s.All
+}
+
+// GetTodo returns the value of Todo.
+func (s *InvoiceCounts) GetTodo() int64 {
+	return s.Todo
+}
+
+// GetDraft returns the value of Draft.
+func (s *InvoiceCounts) GetDraft() int64 {
+	return s.Draft
+}
+
+// GetIssuing returns the value of Issuing.
+func (s *InvoiceCounts) GetIssuing() int64 {
+	return s.Issuing
+}
+
+// GetIssued returns the value of Issued.
+func (s *InvoiceCounts) GetIssued() int64 {
+	return s.Issued
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *InvoiceCounts) GetSkipped() int64 {
+	return s.Skipped
+}
+
+// SetAll sets the value of All.
+func (s *InvoiceCounts) SetAll(val int64) {
+	s.All = val
+}
+
+// SetTodo sets the value of Todo.
+func (s *InvoiceCounts) SetTodo(val int64) {
+	s.Todo = val
+}
+
+// SetDraft sets the value of Draft.
+func (s *InvoiceCounts) SetDraft(val int64) {
+	s.Draft = val
+}
+
+// SetIssuing sets the value of Issuing.
+func (s *InvoiceCounts) SetIssuing(val int64) {
+	s.Issuing = val
+}
+
+// SetIssued sets the value of Issued.
+func (s *InvoiceCounts) SetIssued(val int64) {
+	s.Issued = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *InvoiceCounts) SetSkipped(val int64) {
+	s.Skipped = val
+}
+
+func (*InvoiceCounts) countInvoicesRes() {}
 
 // Pháp nhân xuất hóa đơn kèm tài khoản hãng. Không có mật khẩu: chỉ
 // hasCredentials.
@@ -35083,6 +35591,257 @@ func (s *InvoiceEntityStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/InvoiceEvent
+type InvoiceEvent struct {
+	At time.Time `json:"at"`
+	// Created: tạo hóa đơn; rebuilt: tạo lại.
+	Kind string `json:"kind"`
+	// Tên nhân viên làm; vắng mặt là máy tự làm.
+	ByName OptString `json:"byName"`
+}
+
+// GetAt returns the value of At.
+func (s *InvoiceEvent) GetAt() time.Time {
+	return s.At
+}
+
+// GetKind returns the value of Kind.
+func (s *InvoiceEvent) GetKind() string {
+	return s.Kind
+}
+
+// GetByName returns the value of ByName.
+func (s *InvoiceEvent) GetByName() OptString {
+	return s.ByName
+}
+
+// SetAt sets the value of At.
+func (s *InvoiceEvent) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetKind sets the value of Kind.
+func (s *InvoiceEvent) SetKind(val string) {
+	s.Kind = val
+}
+
+// SetByName sets the value of ByName.
+func (s *InvoiceEvent) SetByName(val OptString) {
+	s.ByName = val
+}
+
+// Ref: #/components/schemas/InvoiceIdsRequest
+type InvoiceIdsRequest struct {
+	Ids []uuid.UUID `json:"ids"`
+}
+
+// GetIds returns the value of Ids.
+func (s *InvoiceIdsRequest) GetIds() []uuid.UUID {
+	return s.Ids
+}
+
+// SetIds sets the value of Ids.
+func (s *InvoiceIdsRequest) SetIds(val []uuid.UUID) {
+	s.Ids = val
+}
+
+type InvoiceKind string
+
+const (
+	InvoiceKindSale   InvoiceKind = "sale"
+	InvoiceKindAdjust InvoiceKind = "adjust"
+)
+
+// AllValues returns all InvoiceKind values.
+func (InvoiceKind) AllValues() []InvoiceKind {
+	return []InvoiceKind{
+		InvoiceKindSale,
+		InvoiceKindAdjust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceKindSale:
+		return []byte(s), nil
+	case InvoiceKindAdjust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceKind) UnmarshalText(data []byte) error {
+	switch InvoiceKind(data) {
+	case InvoiceKindSale:
+		*s = InvoiceKindSale
+		return nil
+	case InvoiceKindAdjust:
+		*s = InvoiceKindAdjust
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/InvoiceLine
+type InvoiceLine struct {
+	LineNo int32 `json:"lineNo"`
+	// Dòng hàng, dòng Phí vận chuyển, dòng chiết khấu.
+	Kind InvoiceLineKind `json:"kind"`
+	// Vắng mặt ở dòng phí vận chuyển, chiết khấu.
+	VariantId OptUUID `json:"variantId"`
+	Code      string  `json:"code"`
+	Name      string  `json:"name"`
+	Unit      string  `json:"unit"`
+	Qty       int32   `json:"qty"`
+	// Amount chia qty, làm tròn xuống.
+	UnitPrice int64 `json:"unitPrice"`
+	// Tiền của cả dòng; tổng amount các dòng bằng total.
+	Amount int64 `json:"amount"`
+}
+
+// GetLineNo returns the value of LineNo.
+func (s *InvoiceLine) GetLineNo() int32 {
+	return s.LineNo
+}
+
+// GetKind returns the value of Kind.
+func (s *InvoiceLine) GetKind() InvoiceLineKind {
+	return s.Kind
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *InvoiceLine) GetVariantId() OptUUID {
+	return s.VariantId
+}
+
+// GetCode returns the value of Code.
+func (s *InvoiceLine) GetCode() string {
+	return s.Code
+}
+
+// GetName returns the value of Name.
+func (s *InvoiceLine) GetName() string {
+	return s.Name
+}
+
+// GetUnit returns the value of Unit.
+func (s *InvoiceLine) GetUnit() string {
+	return s.Unit
+}
+
+// GetQty returns the value of Qty.
+func (s *InvoiceLine) GetQty() int32 {
+	return s.Qty
+}
+
+// GetUnitPrice returns the value of UnitPrice.
+func (s *InvoiceLine) GetUnitPrice() int64 {
+	return s.UnitPrice
+}
+
+// GetAmount returns the value of Amount.
+func (s *InvoiceLine) GetAmount() int64 {
+	return s.Amount
+}
+
+// SetLineNo sets the value of LineNo.
+func (s *InvoiceLine) SetLineNo(val int32) {
+	s.LineNo = val
+}
+
+// SetKind sets the value of Kind.
+func (s *InvoiceLine) SetKind(val InvoiceLineKind) {
+	s.Kind = val
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *InvoiceLine) SetVariantId(val OptUUID) {
+	s.VariantId = val
+}
+
+// SetCode sets the value of Code.
+func (s *InvoiceLine) SetCode(val string) {
+	s.Code = val
+}
+
+// SetName sets the value of Name.
+func (s *InvoiceLine) SetName(val string) {
+	s.Name = val
+}
+
+// SetUnit sets the value of Unit.
+func (s *InvoiceLine) SetUnit(val string) {
+	s.Unit = val
+}
+
+// SetQty sets the value of Qty.
+func (s *InvoiceLine) SetQty(val int32) {
+	s.Qty = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *InvoiceLine) SetUnitPrice(val int64) {
+	s.UnitPrice = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *InvoiceLine) SetAmount(val int64) {
+	s.Amount = val
+}
+
+// Dòng hàng, dòng Phí vận chuyển, dòng chiết khấu.
+type InvoiceLineKind string
+
+const (
+	InvoiceLineKindItem     InvoiceLineKind = "item"
+	InvoiceLineKindShipping InvoiceLineKind = "shipping"
+	InvoiceLineKindDiscount InvoiceLineKind = "discount"
+)
+
+// AllValues returns all InvoiceLineKind values.
+func (InvoiceLineKind) AllValues() []InvoiceLineKind {
+	return []InvoiceLineKind{
+		InvoiceLineKindItem,
+		InvoiceLineKindShipping,
+		InvoiceLineKindDiscount,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceLineKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceLineKindItem:
+		return []byte(s), nil
+	case InvoiceLineKindShipping:
+		return []byte(s), nil
+	case InvoiceLineKindDiscount:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceLineKind) UnmarshalText(data []byte) error {
+	switch InvoiceLineKind(data) {
+	case InvoiceLineKindItem:
+		*s = InvoiceLineKindItem
+		return nil
+	case InvoiceLineKindShipping:
+		*s = InvoiceLineKindShipping
+		return nil
+	case InvoiceLineKindDiscount:
+		*s = InvoiceLineKindDiscount
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Tên sản phẩm in trên hóa đơn điện tử.
 // Ref: #/components/schemas/InvoiceName
 type InvoiceName struct {
@@ -35204,6 +35963,61 @@ func (s *InvoiceNameUpdated) SetUnmatched(val int64) {
 
 func (*InvoiceNameUpdated) updateInvoiceNameRes() {}
 
+// Hóa đơn gốc của hóa đơn điều chỉnh.
+// Ref: #/components/schemas/InvoiceOrigin
+type InvoiceOrigin struct {
+	Ref    string `json:"ref"`
+	Number string `json:"number"`
+}
+
+// GetRef returns the value of Ref.
+func (s *InvoiceOrigin) GetRef() string {
+	return s.Ref
+}
+
+// GetNumber returns the value of Number.
+func (s *InvoiceOrigin) GetNumber() string {
+	return s.Number
+}
+
+// SetRef sets the value of Ref.
+func (s *InvoiceOrigin) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetNumber sets the value of Number.
+func (s *InvoiceOrigin) SetNumber(val string) {
+	s.Number = val
+}
+
+// Ref: #/components/schemas/InvoicePage
+type InvoicePage struct {
+	Items      []Invoice `json:"items"`
+	NextCursor OptUUID   `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *InvoicePage) GetItems() []Invoice {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *InvoicePage) GetNextCursor() OptUUID {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *InvoicePage) SetItems(val []Invoice) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *InvoicePage) SetNextCursor(val OptUUID) {
+	s.NextCursor = val
+}
+
+func (*InvoicePage) listInvoicesRes() {}
+
 // Ref: #/components/schemas/InvoiceProvider
 type InvoiceProvider struct {
 	Key  string `json:"key"`
@@ -35246,6 +36060,85 @@ func (s *InvoiceProviderList) SetItems(val []InvoiceProvider) {
 }
 
 func (*InvoiceProviderList) listInvoiceProvidersRes() {}
+
+// Lý do Cần xử lý: chưa ghép tên, chưa có đơn vị tính, bán dưới giá nhập, tồn
+// âm, tổng 0đ, thiếu tên người mua, thiếu mã số thuế.
+// Ref: #/components/schemas/InvoiceReason
+type InvoiceReason string
+
+const (
+	InvoiceReasonNoName        InvoiceReason = "noName"
+	InvoiceReasonNoUnit        InvoiceReason = "noUnit"
+	InvoiceReasonBelowCost     InvoiceReason = "belowCost"
+	InvoiceReasonNegativeStock InvoiceReason = "negativeStock"
+	InvoiceReasonZeroTotal     InvoiceReason = "zeroTotal"
+	InvoiceReasonNoBuyer       InvoiceReason = "noBuyer"
+	InvoiceReasonNoTaxCode     InvoiceReason = "noTaxCode"
+)
+
+// AllValues returns all InvoiceReason values.
+func (InvoiceReason) AllValues() []InvoiceReason {
+	return []InvoiceReason{
+		InvoiceReasonNoName,
+		InvoiceReasonNoUnit,
+		InvoiceReasonBelowCost,
+		InvoiceReasonNegativeStock,
+		InvoiceReasonZeroTotal,
+		InvoiceReasonNoBuyer,
+		InvoiceReasonNoTaxCode,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceReason) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceReasonNoName:
+		return []byte(s), nil
+	case InvoiceReasonNoUnit:
+		return []byte(s), nil
+	case InvoiceReasonBelowCost:
+		return []byte(s), nil
+	case InvoiceReasonNegativeStock:
+		return []byte(s), nil
+	case InvoiceReasonZeroTotal:
+		return []byte(s), nil
+	case InvoiceReasonNoBuyer:
+		return []byte(s), nil
+	case InvoiceReasonNoTaxCode:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceReason) UnmarshalText(data []byte) error {
+	switch InvoiceReason(data) {
+	case InvoiceReasonNoName:
+		*s = InvoiceReasonNoName
+		return nil
+	case InvoiceReasonNoUnit:
+		*s = InvoiceReasonNoUnit
+		return nil
+	case InvoiceReasonBelowCost:
+		*s = InvoiceReasonBelowCost
+		return nil
+	case InvoiceReasonNegativeStock:
+		*s = InvoiceReasonNegativeStock
+		return nil
+	case InvoiceReasonZeroTotal:
+		*s = InvoiceReasonZeroTotal
+		return nil
+	case InvoiceReasonNoBuyer:
+		*s = InvoiceReasonNoBuyer
+		return nil
+	case InvoiceReasonNoTaxCode:
+		*s = InvoiceReasonNoTaxCode
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Cài đặt hóa đơn điện tử của shop.
 // Ref: #/components/schemas/InvoiceSettings
@@ -35630,6 +36523,71 @@ func (s *InvoiceSettingsZero) UnmarshalText(data []byte) error {
 		return nil
 	case InvoiceSettingsZeroFull:
 		*s = InvoiceSettingsZeroFull
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Todo: Cần xử lý (kèm reason); draft: Hóa đơn nháp; issuing: Đang phát hành; issued:
+// Đã phát hành; skipped: Không xuất hóa đơn.
+// Ref: #/components/schemas/InvoiceStatus
+type InvoiceStatus string
+
+const (
+	InvoiceStatusTodo    InvoiceStatus = "todo"
+	InvoiceStatusDraft   InvoiceStatus = "draft"
+	InvoiceStatusIssuing InvoiceStatus = "issuing"
+	InvoiceStatusIssued  InvoiceStatus = "issued"
+	InvoiceStatusSkipped InvoiceStatus = "skipped"
+)
+
+// AllValues returns all InvoiceStatus values.
+func (InvoiceStatus) AllValues() []InvoiceStatus {
+	return []InvoiceStatus{
+		InvoiceStatusTodo,
+		InvoiceStatusDraft,
+		InvoiceStatusIssuing,
+		InvoiceStatusIssued,
+		InvoiceStatusSkipped,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceStatusTodo:
+		return []byte(s), nil
+	case InvoiceStatusDraft:
+		return []byte(s), nil
+	case InvoiceStatusIssuing:
+		return []byte(s), nil
+	case InvoiceStatusIssued:
+		return []byte(s), nil
+	case InvoiceStatusSkipped:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceStatus) UnmarshalText(data []byte) error {
+	switch InvoiceStatus(data) {
+	case InvoiceStatusTodo:
+		*s = InvoiceStatusTodo
+		return nil
+	case InvoiceStatusDraft:
+		*s = InvoiceStatusDraft
+		return nil
+	case InvoiceStatusIssuing:
+		*s = InvoiceStatusIssuing
+		return nil
+	case InvoiceStatusIssued:
+		*s = InvoiceStatusIssued
+		return nil
+	case InvoiceStatusSkipped:
+		*s = InvoiceStatusSkipped
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -38200,6 +39158,75 @@ func (s *ListInvoiceVariantsTab) UnmarshalText(data []byte) error {
 		return nil
 	case ListInvoiceVariantsTabUnmatched:
 		*s = ListInvoiceVariantsTabUnmatched
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ListInvoicesTab string
+
+const (
+	ListInvoicesTabAll     ListInvoicesTab = "all"
+	ListInvoicesTabTodo    ListInvoicesTab = "todo"
+	ListInvoicesTabDraft   ListInvoicesTab = "draft"
+	ListInvoicesTabIssuing ListInvoicesTab = "issuing"
+	ListInvoicesTabIssued  ListInvoicesTab = "issued"
+	ListInvoicesTabSkipped ListInvoicesTab = "skipped"
+)
+
+// AllValues returns all ListInvoicesTab values.
+func (ListInvoicesTab) AllValues() []ListInvoicesTab {
+	return []ListInvoicesTab{
+		ListInvoicesTabAll,
+		ListInvoicesTabTodo,
+		ListInvoicesTabDraft,
+		ListInvoicesTabIssuing,
+		ListInvoicesTabIssued,
+		ListInvoicesTabSkipped,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ListInvoicesTab) MarshalText() ([]byte, error) {
+	switch s {
+	case ListInvoicesTabAll:
+		return []byte(s), nil
+	case ListInvoicesTabTodo:
+		return []byte(s), nil
+	case ListInvoicesTabDraft:
+		return []byte(s), nil
+	case ListInvoicesTabIssuing:
+		return []byte(s), nil
+	case ListInvoicesTabIssued:
+		return []byte(s), nil
+	case ListInvoicesTabSkipped:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ListInvoicesTab) UnmarshalText(data []byte) error {
+	switch ListInvoicesTab(data) {
+	case ListInvoicesTabAll:
+		*s = ListInvoicesTabAll
+		return nil
+	case ListInvoicesTabTodo:
+		*s = ListInvoicesTabTodo
+		return nil
+	case ListInvoicesTabDraft:
+		*s = ListInvoicesTabDraft
+		return nil
+	case ListInvoicesTabIssuing:
+		*s = ListInvoicesTabIssuing
+		return nil
+	case ListInvoicesTabIssued:
+		*s = ListInvoicesTabIssued
+		return nil
+	case ListInvoicesTabSkipped:
+		*s = ListInvoicesTabSkipped
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -46814,6 +47841,144 @@ func (o OptInt64) Or(d int64) int64 {
 	return d
 }
 
+// NewOptInvoiceAction returns new OptInvoiceAction with value set to v.
+func NewOptInvoiceAction(v InvoiceAction) OptInvoiceAction {
+	return OptInvoiceAction{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvoiceAction is optional InvoiceAction.
+type OptInvoiceAction struct {
+	Value InvoiceAction
+	Set   bool
+}
+
+// IsSet returns true if OptInvoiceAction was set.
+func (o OptInvoiceAction) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvoiceAction) Reset() {
+	var v InvoiceAction
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvoiceAction) SetTo(v InvoiceAction) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvoiceAction) Get() (v InvoiceAction, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvoiceAction) Or(d InvoiceAction) InvoiceAction {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInvoiceOrigin returns new OptInvoiceOrigin with value set to v.
+func NewOptInvoiceOrigin(v InvoiceOrigin) OptInvoiceOrigin {
+	return OptInvoiceOrigin{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvoiceOrigin is optional InvoiceOrigin.
+type OptInvoiceOrigin struct {
+	Value InvoiceOrigin
+	Set   bool
+}
+
+// IsSet returns true if OptInvoiceOrigin was set.
+func (o OptInvoiceOrigin) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvoiceOrigin) Reset() {
+	var v InvoiceOrigin
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvoiceOrigin) SetTo(v InvoiceOrigin) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvoiceOrigin) Get() (v InvoiceOrigin, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvoiceOrigin) Or(d InvoiceOrigin) InvoiceOrigin {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptInvoiceReason returns new OptInvoiceReason with value set to v.
+func NewOptInvoiceReason(v InvoiceReason) OptInvoiceReason {
+	return OptInvoiceReason{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptInvoiceReason is optional InvoiceReason.
+type OptInvoiceReason struct {
+	Value InvoiceReason
+	Set   bool
+}
+
+// IsSet returns true if OptInvoiceReason was set.
+func (o OptInvoiceReason) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptInvoiceReason) Reset() {
+	var v InvoiceReason
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptInvoiceReason) SetTo(v InvoiceReason) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptInvoiceReason) Get() (v InvoiceReason, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptInvoiceReason) Or(d InvoiceReason) InvoiceReason {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptLaunchStepResult returns new OptLaunchStepResult with value set to v.
 func NewOptLaunchStepResult(v LaunchStepResult) OptLaunchStepResult {
 	return OptLaunchStepResult{
@@ -47452,6 +48617,52 @@ func (o OptListInvoiceVariantsTab) Get() (v ListInvoiceVariantsTab, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptListInvoiceVariantsTab) Or(d ListInvoiceVariantsTab) ListInvoiceVariantsTab {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptListInvoicesTab returns new OptListInvoicesTab with value set to v.
+func NewOptListInvoicesTab(v ListInvoicesTab) OptListInvoicesTab {
+	return OptListInvoicesTab{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptListInvoicesTab is optional ListInvoicesTab.
+type OptListInvoicesTab struct {
+	Value ListInvoicesTab
+	Set   bool
+}
+
+// IsSet returns true if OptListInvoicesTab was set.
+func (o OptListInvoicesTab) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptListInvoicesTab) Reset() {
+	var v ListInvoicesTab
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptListInvoicesTab) SetTo(v ListInvoicesTab) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptListInvoicesTab) Get() (v ListInvoicesTab, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptListInvoicesTab) Or(d ListInvoicesTab) ListInvoicesTab {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -54889,6 +56100,343 @@ func (s *OrderGroup) UnmarshalText(data []byte) error {
 		return nil
 	case OrderGroupCancel:
 		*s = OrderGroupCancel
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/OrderInvoiceBuyer
+type OrderInvoiceBuyer struct {
+	// Khách lấy hóa đơn; false thì hóa đơn ghi người mua theo mẫu mặc định của cài
+	// đặt.
+	WantsInvoice bool `json:"wantsInvoice"`
+	// Doanh nghiệp, hộ kinh doanh, cá nhân, cá nhân kinh doanh.
+	Kind     OrderInvoiceBuyerKind `json:"kind"`
+	Name     string                `json:"name"`
+	TaxCode  string                `json:"taxCode"`
+	Address  string                `json:"address"`
+	Receiver string                `json:"receiver"`
+	Phone    string                `json:"phone"`
+	Email    string                `json:"email"`
+}
+
+// GetWantsInvoice returns the value of WantsInvoice.
+func (s *OrderInvoiceBuyer) GetWantsInvoice() bool {
+	return s.WantsInvoice
+}
+
+// GetKind returns the value of Kind.
+func (s *OrderInvoiceBuyer) GetKind() OrderInvoiceBuyerKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *OrderInvoiceBuyer) GetName() string {
+	return s.Name
+}
+
+// GetTaxCode returns the value of TaxCode.
+func (s *OrderInvoiceBuyer) GetTaxCode() string {
+	return s.TaxCode
+}
+
+// GetAddress returns the value of Address.
+func (s *OrderInvoiceBuyer) GetAddress() string {
+	return s.Address
+}
+
+// GetReceiver returns the value of Receiver.
+func (s *OrderInvoiceBuyer) GetReceiver() string {
+	return s.Receiver
+}
+
+// GetPhone returns the value of Phone.
+func (s *OrderInvoiceBuyer) GetPhone() string {
+	return s.Phone
+}
+
+// GetEmail returns the value of Email.
+func (s *OrderInvoiceBuyer) GetEmail() string {
+	return s.Email
+}
+
+// SetWantsInvoice sets the value of WantsInvoice.
+func (s *OrderInvoiceBuyer) SetWantsInvoice(val bool) {
+	s.WantsInvoice = val
+}
+
+// SetKind sets the value of Kind.
+func (s *OrderInvoiceBuyer) SetKind(val OrderInvoiceBuyerKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *OrderInvoiceBuyer) SetName(val string) {
+	s.Name = val
+}
+
+// SetTaxCode sets the value of TaxCode.
+func (s *OrderInvoiceBuyer) SetTaxCode(val string) {
+	s.TaxCode = val
+}
+
+// SetAddress sets the value of Address.
+func (s *OrderInvoiceBuyer) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetReceiver sets the value of Receiver.
+func (s *OrderInvoiceBuyer) SetReceiver(val string) {
+	s.Receiver = val
+}
+
+// SetPhone sets the value of Phone.
+func (s *OrderInvoiceBuyer) SetPhone(val string) {
+	s.Phone = val
+}
+
+// SetEmail sets the value of Email.
+func (s *OrderInvoiceBuyer) SetEmail(val string) {
+	s.Email = val
+}
+
+func (*OrderInvoiceBuyer) getOrderInvoiceBuyerRes() {}
+func (*OrderInvoiceBuyer) putOrderInvoiceBuyerRes() {}
+
+// Doanh nghiệp, hộ kinh doanh, cá nhân, cá nhân kinh doanh.
+type OrderInvoiceBuyerKind string
+
+const (
+	OrderInvoiceBuyerKindCompany   OrderInvoiceBuyerKind = "company"
+	OrderInvoiceBuyerKindHousehold OrderInvoiceBuyerKind = "household"
+	OrderInvoiceBuyerKindPerson    OrderInvoiceBuyerKind = "person"
+	OrderInvoiceBuyerKindSole      OrderInvoiceBuyerKind = "sole"
+)
+
+// AllValues returns all OrderInvoiceBuyerKind values.
+func (OrderInvoiceBuyerKind) AllValues() []OrderInvoiceBuyerKind {
+	return []OrderInvoiceBuyerKind{
+		OrderInvoiceBuyerKindCompany,
+		OrderInvoiceBuyerKindHousehold,
+		OrderInvoiceBuyerKindPerson,
+		OrderInvoiceBuyerKindSole,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderInvoiceBuyerKind) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderInvoiceBuyerKindCompany:
+		return []byte(s), nil
+	case OrderInvoiceBuyerKindHousehold:
+		return []byte(s), nil
+	case OrderInvoiceBuyerKindPerson:
+		return []byte(s), nil
+	case OrderInvoiceBuyerKindSole:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderInvoiceBuyerKind) UnmarshalText(data []byte) error {
+	switch OrderInvoiceBuyerKind(data) {
+	case OrderInvoiceBuyerKindCompany:
+		*s = OrderInvoiceBuyerKindCompany
+		return nil
+	case OrderInvoiceBuyerKindHousehold:
+		*s = OrderInvoiceBuyerKindHousehold
+		return nil
+	case OrderInvoiceBuyerKindPerson:
+		*s = OrderInvoiceBuyerKindPerson
+		return nil
+	case OrderInvoiceBuyerKindSole:
+		*s = OrderInvoiceBuyerKindSole
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/OrderInvoiceList
+type OrderInvoiceList struct {
+	Items []OrderInvoiceSummary `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *OrderInvoiceList) GetItems() []OrderInvoiceSummary {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *OrderInvoiceList) SetItems(val []OrderInvoiceSummary) {
+	s.Items = val
+}
+
+func (*OrderInvoiceList) listOrderInvoicesRes() {}
+
+// Ref: #/components/schemas/OrderInvoiceSummary
+type OrderInvoiceSummary struct {
+	ID        uuid.UUID               `json:"id"`
+	Ref       string                  `json:"ref"`
+	Kind      OrderInvoiceSummaryKind `json:"kind"`
+	Status    InvoiceStatus           `json:"status"`
+	Action    InvoiceAction           `json:"action"`
+	Reason    OptInvoiceReason        `json:"reason"`
+	Error     OptString               `json:"error"`
+	Total     int64                   `json:"total"`
+	Number    OptString               `json:"number"`
+	IssuedAt  OptDateTime             `json:"issuedAt"`
+	CreatedAt time.Time               `json:"createdAt"`
+}
+
+// GetID returns the value of ID.
+func (s *OrderInvoiceSummary) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetRef returns the value of Ref.
+func (s *OrderInvoiceSummary) GetRef() string {
+	return s.Ref
+}
+
+// GetKind returns the value of Kind.
+func (s *OrderInvoiceSummary) GetKind() OrderInvoiceSummaryKind {
+	return s.Kind
+}
+
+// GetStatus returns the value of Status.
+func (s *OrderInvoiceSummary) GetStatus() InvoiceStatus {
+	return s.Status
+}
+
+// GetAction returns the value of Action.
+func (s *OrderInvoiceSummary) GetAction() InvoiceAction {
+	return s.Action
+}
+
+// GetReason returns the value of Reason.
+func (s *OrderInvoiceSummary) GetReason() OptInvoiceReason {
+	return s.Reason
+}
+
+// GetError returns the value of Error.
+func (s *OrderInvoiceSummary) GetError() OptString {
+	return s.Error
+}
+
+// GetTotal returns the value of Total.
+func (s *OrderInvoiceSummary) GetTotal() int64 {
+	return s.Total
+}
+
+// GetNumber returns the value of Number.
+func (s *OrderInvoiceSummary) GetNumber() OptString {
+	return s.Number
+}
+
+// GetIssuedAt returns the value of IssuedAt.
+func (s *OrderInvoiceSummary) GetIssuedAt() OptDateTime {
+	return s.IssuedAt
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *OrderInvoiceSummary) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *OrderInvoiceSummary) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetRef sets the value of Ref.
+func (s *OrderInvoiceSummary) SetRef(val string) {
+	s.Ref = val
+}
+
+// SetKind sets the value of Kind.
+func (s *OrderInvoiceSummary) SetKind(val OrderInvoiceSummaryKind) {
+	s.Kind = val
+}
+
+// SetStatus sets the value of Status.
+func (s *OrderInvoiceSummary) SetStatus(val InvoiceStatus) {
+	s.Status = val
+}
+
+// SetAction sets the value of Action.
+func (s *OrderInvoiceSummary) SetAction(val InvoiceAction) {
+	s.Action = val
+}
+
+// SetReason sets the value of Reason.
+func (s *OrderInvoiceSummary) SetReason(val OptInvoiceReason) {
+	s.Reason = val
+}
+
+// SetError sets the value of Error.
+func (s *OrderInvoiceSummary) SetError(val OptString) {
+	s.Error = val
+}
+
+// SetTotal sets the value of Total.
+func (s *OrderInvoiceSummary) SetTotal(val int64) {
+	s.Total = val
+}
+
+// SetNumber sets the value of Number.
+func (s *OrderInvoiceSummary) SetNumber(val OptString) {
+	s.Number = val
+}
+
+// SetIssuedAt sets the value of IssuedAt.
+func (s *OrderInvoiceSummary) SetIssuedAt(val OptDateTime) {
+	s.IssuedAt = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *OrderInvoiceSummary) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+type OrderInvoiceSummaryKind string
+
+const (
+	OrderInvoiceSummaryKindSale   OrderInvoiceSummaryKind = "sale"
+	OrderInvoiceSummaryKindAdjust OrderInvoiceSummaryKind = "adjust"
+)
+
+// AllValues returns all OrderInvoiceSummaryKind values.
+func (OrderInvoiceSummaryKind) AllValues() []OrderInvoiceSummaryKind {
+	return []OrderInvoiceSummaryKind{
+		OrderInvoiceSummaryKindSale,
+		OrderInvoiceSummaryKindAdjust,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s OrderInvoiceSummaryKind) MarshalText() ([]byte, error) {
+	switch s {
+	case OrderInvoiceSummaryKindSale:
+		return []byte(s), nil
+	case OrderInvoiceSummaryKindAdjust:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *OrderInvoiceSummaryKind) UnmarshalText(data []byte) error {
+	switch OrderInvoiceSummaryKind(data) {
+	case OrderInvoiceSummaryKindSale:
+		*s = OrderInvoiceSummaryKindSale
+		return nil
+	case OrderInvoiceSummaryKindAdjust:
+		*s = OrderInvoiceSummaryKindAdjust
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)

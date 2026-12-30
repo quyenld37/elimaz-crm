@@ -281,6 +281,10 @@ type CountInvoiceVariantsRes interface {
 	countInvoiceVariantsRes()
 }
 
+type CountInvoicesRes interface {
+	countInvoicesRes()
+}
+
 type CountJobsRes interface {
 	countJobsRes()
 }
@@ -419,6 +423,10 @@ type CreateInventoryReportRunRes interface {
 
 type CreateInvoiceNameRes interface {
 	createInvoiceNameRes()
+}
+
+type CreateInvoiceRes interface {
+	createInvoiceRes()
 }
 
 type CreateLabelBatchRes interface {
@@ -563,6 +571,10 @@ type DeleteFeeRuleRes interface {
 
 type DeleteFlashSaleRes interface {
 	deleteFlashSaleRes()
+}
+
+type DeleteInvoicesRes interface {
+	deleteInvoicesRes()
 }
 
 type DeleteOrderRes interface {
@@ -841,6 +853,10 @@ type GetInvoiceEntityRes interface {
 	getInvoiceEntityRes()
 }
 
+type GetInvoiceRes interface {
+	getInvoiceRes()
+}
+
 type GetInvoiceSettingsRes interface {
 	getInvoiceSettingsRes()
 }
@@ -883,6 +899,10 @@ type GetMyAccountRes interface {
 
 type GetOpeningStocktakeRes interface {
 	getOpeningStocktakeRes()
+}
+
+type GetOrderInvoiceBuyerRes interface {
+	getOrderInvoiceBuyerRes()
 }
 
 type GetOrderRequestRes interface {
@@ -1377,6 +1397,10 @@ type ListInvoiceVariantsRes interface {
 	listInvoiceVariantsRes()
 }
 
+type ListInvoicesRes interface {
+	listInvoicesRes()
+}
+
 type ListJobsRes interface {
 	listJobsRes()
 }
@@ -1427,6 +1451,10 @@ type ListOpeningStocktakesRes interface {
 
 type ListOrderDuplicatesRes interface {
 	listOrderDuplicatesRes()
+}
+
+type ListOrderInvoicesRes interface {
+	listOrderInvoicesRes()
 }
 
 type ListOrderPaymentsRes interface {
@@ -1745,6 +1773,10 @@ type PutLoyaltySettingsRes interface {
 	putLoyaltySettingsRes()
 }
 
+type PutOrderInvoiceBuyerRes interface {
+	putOrderInvoiceBuyerRes()
+}
+
 type PutShopProfileRes interface {
 	putShopProfileRes()
 }
@@ -1755,6 +1787,10 @@ type PutViewLimitsRes interface {
 
 type QuoteStaffCampaignsRes interface {
 	quoteStaffCampaignsRes()
+}
+
+type RebuildInvoicesRes interface {
+	rebuildInvoicesRes()
 }
 
 type RecalcCustomerLevelsRes interface {

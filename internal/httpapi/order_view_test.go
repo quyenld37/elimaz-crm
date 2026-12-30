@@ -195,7 +195,32 @@ func (e *orderViewEnv) refSeed() map[orderRefKind]uuid.UUID {
 		FROM affiliate.affiliate_attributions WHERE id = $1`, attribution, e.seller)
 	refund = e.refund(orderID, 50000)
 	out[refShipment], out[refShipWork], out[refRequest], out[refRefund], out[refAffiliate] = shipment, task, request, refund, attribution
+	out[refInvoice] = e.invoice(orderID)
 	return out
+}
+
+// invoice chèn pháp nhân xuất hóa đơn, một hóa đơn nháp của đơn và thông tin xuất hóa đơn của đơn, đều mang SĐT thử
+// 0901234567 (HD-3).
+func (e *orderViewEnv) invoice(orderID uuid.UUID) uuid.UUID {
+	e.t.Helper()
+	var id uuid.UUID
+	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
+		ctx := e.t.Context()
+		if _, err := tx.Exec(ctx, `INSERT INTO invoice.entities (tenant_id, name, tax_code, address, provider, username, series, status)
+			VALUES ($1, 'Hộ kinh doanh thử', '0100000001', '1 Phố Thử', 'fake', 'thu', 'C26TEL', 'active')
+			ON CONFLICT (tenant_id) DO NOTHING`, e.shop.Tenant); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO invoice.order_buyers (tenant_id, order_id, wants_invoice, kind, name, phone)
+			VALUES ($1, $2, true, 'person', 'Khách Thử', '0901234567')`, e.shop.Tenant, orderID); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		return tx.QueryRow(ctx, `INSERT INTO invoice.invoices (tenant_id, seller_id, entity_id, ref, order_id, order_code, status,
+				buyer_name, buyer_phone, total, sold_at)
+			SELECT o.tenant_id, o.seller_id, en.id, o.code, o.id, o.code, 'draft', 'Khách Thử', '0901234567', o.grand_total, o.created_at
+			FROM ord.orders AS o, invoice.entities AS en WHERE o.id = $1 RETURNING id`, orderID).Scan(&id)
+	})
+	return id
 }
 
 // refund mở một nghĩa vụ hoàn amount đồng cho đơn.
@@ -250,7 +275,7 @@ func TestOrderView_ListsHideOthers(t *testing.T) {
 	seeded := map[string]bool{
 		"listOrders": true, "listReturns": true, "listOrderRequests": true, "listCallbackTasks": true, "listStockMoves": true,
 		"listStockMoveLines": true, "listAffiliateAttributions": true, "listCustomerPurchases": true,
-		"listAffiliateChangeRequests": true, "listCustomerPointEntries": true,
+		"listAffiliateChangeRequests": true, "listCustomerPointEntries": true, "listInvoices": true,
 	}
 	lists := orderLists(t, seeded)
 	leak := func(rt Route) string {
