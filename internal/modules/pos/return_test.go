@@ -509,6 +509,28 @@ func TestExchange_CreditExceeds(t *testing.T) {
 	}
 }
 
+// Phiếu trả của ca trước không trừ được vào hóa đơn ở ca mới (tiền phiếu đó đã chi ở ca trước); phiếu vẫn chưa bị đánh dấu đã dùng,
+// không hóa đơn nào được lập.
+func TestExchange_CreditOtherShiftRefused(t *testing.T) {
+	t.Parallel()
+	e := newSellEnv(t)
+	s, _ := e.pair()
+	r := e.mustReturn(back(s, 1, 409_000))
+	const inTill = 500_000 + 818_000 - 409_000
+	e.mustClose(e.shift.ID, pos.CloseInput{CountedCash: inTill, ExpectedCash: inTill}, returnedAt)
+	next := returnedAt.Add(time.Hour)
+	e.mustOpen(e.u, 500_000, next)
+	v := e.variant(500_000, 5)
+	_, err := e.sellAs(e.u, swap(v, 500_000, r, 409_000), next)
+	wantErr(t, "phiếu trả của ca trước", err, pos.ErrCreditOtherShift)
+	if n := e.count("SELECT count(*) FROM pos.returns WHERE return_id = $1 AND credit_used_by IS NULL", r.ID); n != 1 {
+		t.Error("phiếu trả bị đánh dấu đã dùng")
+	}
+	if n := e.count("SELECT count(*) FROM pos.sales"); n != 1 || e.stock(v).OnHand != 5 {
+		t.Errorf("%d hóa đơn, muốn chỉ có hóa đơn gốc", n)
+	}
+}
+
 func withCash(in pos.SaleInput, amount int64) pos.SaleInput {
 	in.Payment = pos.Payment{Cash: amount, Tendered: amount}
 	return in

@@ -588,6 +588,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"pos.ErrReturnNotFound", pos.ErrReturnNotFound, http.StatusNotFound, "not_found"},
 		{"pos.ErrCreditUsed", pos.ErrCreditUsed, http.StatusConflict, "return_credit_used"},
 		{"pos.ErrCreditExceeds", pos.ErrCreditExceeds, http.StatusUnprocessableEntity, "return_credit_exceeds"},
+		{"pos.ErrCreditOtherShift", pos.ErrCreditOtherShift, http.StatusConflict, "return_credit_other_shift"},
 		{"invoice.ErrVersionConflict", invoice.ErrVersionConflict, http.StatusConflict, "version_conflict"},
 		{"invoice.ErrSettingOutOfRange", invoice.ErrSettingOutOfRange, http.StatusUnprocessableEntity, "setting_out_of_range"},
 	}
@@ -905,6 +906,7 @@ func domainErrorMembership() []membershipCase {
 		{"posError", posError, pos.ErrReturnNotFound},
 		{"posError", posError, pos.ErrCreditUsed},
 		{"posError", posError, pos.ErrCreditExceeds},
+		{"posError", posError, pos.ErrCreditOtherShift},
 		{"invoiceError", invoiceError, invoice.ErrVersionConflict},
 		{"invoiceError", invoiceError, invoice.ErrSettingOutOfRange},
 	}
