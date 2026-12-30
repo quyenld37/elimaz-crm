@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
@@ -12,9 +13,13 @@ import (
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/platform/db"
+	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
-// Chuyển khoản QR của đơn web (TT-4): mở lượt lúc tạo đơn, website hỏi lại lượt.
+// Chuyển khoản QR của đơn web (TT-4): mở lượt lúc tạo đơn, website hỏi lại lượt; link nhân viên gửi khách (TT-8).
+
+// opWebPaymentLink: đường dẫn có token của link, không vào dấu vết (hideSpanPath).
+const opWebPaymentLink = "getWebPaymentLink"
 
 // placeWebOrder tạo đơn web in và, khi khách chọn chuyển khoản, mở lượt thanh toán của nó, tất cả trong một savepoint: shop
 // tắt chuyển khoản (cash.ErrPaymentMethodUnavailable) thì đơn cũng không còn. Đơn đã có của cùng mã ngoài → trả lại lượt mới
@@ -73,6 +78,37 @@ func (h *handler) GetWebOrderPayment(ctx context.Context, params gen.GetWebOrder
 		return nil, fmt.Errorf("đọc lượt thanh toán của đơn web: %w", err)
 	}
 	return new(webPaymentOut(*v)), nil
+}
+
+// GetWebPaymentLink (GET /api/v1/web/payment-links/{token}, web.orders.read): lượt của link nhân viên gửi khách, kèm mã đơn.
+// Token sai, của shop khác, link đã hủy → 404. Không có dữ liệu khách, món hàng; token không vào lỗi, log, dấu vết.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) GetWebPaymentLink(ctx context.Context, params gen.GetWebPaymentLinkParams) (gen.GetWebPaymentLinkRes, error) {
+	if h.d.Cash == nil {
+		return nil, errNoCash
+	}
+	var (
+		v    cash.AttemptView
+		code string
+	)
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		if v, err = h.d.Cash.AttemptByLink(ctx, tx, logging.Secret(params.Token)); err != nil {
+			return err //nolint:wrapcheck // sentinel của cash
+		}
+		seller, err := catalog.DefaultSeller(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("người bán của đơn: %w", err)
+		}
+		codes, err := order.Codes(ctx, tx, seller, []uuid.UUID{v.OrderID})
+		if code = codes[v.OrderID]; err == nil && code == "" {
+			return order.ErrNotFound
+		}
+		return err //nolint:wrapcheck // order đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("đọc link thanh toán: %w", err)
+	}
+	return &gen.WebPaymentLink{OrderCode: code, Payment: webPaymentOut(v)}, nil
 }
 
 func webPaymentOut(v cash.AttemptView) gen.WebOrderPayment {

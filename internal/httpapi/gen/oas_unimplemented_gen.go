@@ -311,6 +311,17 @@ func (UnimplementedHandler) CancelOrder(ctx context.Context, req *CancelOrderReq
 	return r, ht.ErrNotImplemented
 }
 
+// CancelOrderPaymentLink implements cancelOrderPaymentLink operation.
+//
+// Version là version của lượt (paymentAttempt), lệch → 409 version_conflict. Khách vừa
+// trả xong → 409 payment_just_received; đơn không có link đang chờ → 409
+// invalid_transition. Tiền vẫn về theo link đã hủy thì vào Cần xử lý.
+//
+// POST /api/v1/orders/{id}/payment-link/cancel
+func (UnimplementedHandler) CancelOrderPaymentLink(ctx context.Context, req *VersionRequest, params CancelOrderPaymentLinkParams) (r CancelOrderPaymentLinkRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CancelReminder implements cancelReminder operation.
 //
 // Hủy nhắc việc (cập nhật có điều kiện) (Task 169).
@@ -1137,6 +1148,20 @@ func (UnimplementedHandler) CreateOpeningStocktake(ctx context.Context, req *Cre
 //
 // POST /api/v1/orders
 func (UnimplementedHandler) CreateOrder(ctx context.Context, req *CreateOrderRequest, params CreateOrderParams) (r CreateOrderRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// CreateOrderPaymentLink implements createOrderPaymentLink operation.
+//
+// Đơn new, confirmed, chưa có vận đơn, còn tiền phải thu; số tiền là phần còn
+// phải thu, không sửa được. Không đổi trạng thái đơn, hết hạn chỉ đóng link.
+// Công tắc "Cho tạo link thanh toán trên đơn" tắt hay tài khoản nhận tiền không
+// dùng được → 409 payment_link_disabled; đơn không tạo được link (kể cả đơn web
+// đang chờ chuyển khoản) → 409 payment_link_unavailable. Gửi lại cùng Idempotency-Key
+// → 409 already_processed: đọc lại getOrder, paymentAttempt có linkUrl.
+//
+// POST /api/v1/orders/{id}/payment-link
+func (UnimplementedHandler) CreateOrderPaymentLink(ctx context.Context, params CreateOrderPaymentLinkParams) (r CreateOrderPaymentLinkRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -2833,6 +2858,17 @@ func (UnimplementedHandler) GetWebIntake(ctx context.Context, params GetWebIntak
 //
 // GET /api/v1/web/orders/{externalRef}/payment
 func (UnimplementedHandler) GetWebOrderPayment(ctx context.Context, params GetWebOrderPaymentParams) (r GetWebOrderPaymentRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetWebPaymentLink implements getWebPaymentLink operation.
+//
+// Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT,
+// địa chỉ khách, món hàng. Token sai, của shop khác, link đã hủy → 404 not_found.
+// Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+//
+// GET /api/v1/web/payment-links/{token}
+func (UnimplementedHandler) GetWebPaymentLink(ctx context.Context, params GetWebPaymentLinkParams) (r GetWebPaymentLinkRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5581,6 +5617,16 @@ func (UnimplementedHandler) StartZaloOAuth(ctx context.Context, params StartZalo
 //
 // GET /api/v1/stream
 func (UnimplementedHandler) Stream(ctx context.Context) (r StreamRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SwitchOrderToCOD implements switchOrderToCOD operation.
+//
+// Version là version của đơn. Tiền vừa về → 409 payment_just_received (tải lại
+// đơn); đơn không chờ chuyển khoản → 409 invalid_transition.
+//
+// POST /api/v1/orders/{id}/payment-to-cod
+func (UnimplementedHandler) SwitchOrderToCOD(ctx context.Context, req *VersionRequest, params SwitchOrderToCODParams) (r SwitchOrderToCODRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

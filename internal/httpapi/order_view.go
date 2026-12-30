@@ -126,6 +126,7 @@ func orderRoutes() map[string]orderRule {
 			"addOrderNote", "listOrderPayments", "recordPayment", "setOrderPending", "reopenOrder", "createReturn",
 			"listOrderShipments", "createShipment", "listOrderShippingAccounts", "listShippingQuotes", "requestShippingQuotes",
 			"getOrderTimeline", "getOrderInvoiceBuyer", "putOrderInvoiceBuyer", "listOrderInvoices",
+			"createOrderPaymentLink", "cancelOrderPaymentLink", "switchOrderToCOD",
 		},
 		refShipment: {
 			"getShipment", "listShipmentAddressChanges", "requestAddressChange", "requestAddressFeeEstimate",

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
@@ -88,6 +89,7 @@ func isOrderChangeRefusal(err error) bool {
 	for _, e := range []error{
 		order.ErrNotFound, order.ErrVersionConflict, order.ErrInvalidTransition, order.ErrAddressIncomplete,
 		order.ErrNeedsApproval, order.ErrDiscountNeedsApproval, order.ErrAwaitingPayment, order.ErrInvalidInput,
+		cash.ErrOrderNotFound, cash.ErrPaymentJustReceived,
 	} {
 		if errors.Is(err, e) {
 			return true

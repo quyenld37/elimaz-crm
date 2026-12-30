@@ -72,7 +72,7 @@ func newQREnv(t *testing.T) *qrEnv {
 	return e
 }
 
-// webQR bật hay tắt nhận chuyển khoản trên web.
+// webQR bật hay tắt nhận chuyển khoản trên web; link trên đơn luôn bật.
 func (e *qrEnv) webQR(on bool) {
 	e.t.Helper()
 	e.app(func(tx pgx.Tx) error {
@@ -80,7 +80,7 @@ func (e *qrEnv) webQR(on bool) {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err = cash.PutPaySettings(e.t.Context(), tx, v, cash.PaySettings{WebCheckoutEnabled: on, ExpiresMinutes: 45}, uuid.Nil)
+		_, err = cash.PutPaySettings(e.t.Context(), tx, v, cash.PaySettings{WebCheckoutEnabled: on, OrderLinkEnabled: true, ExpiresMinutes: 45}, uuid.Nil)
 		return err //nolint:wrapcheck // test
 	})
 }
@@ -244,4 +244,72 @@ func (e *qrEnv) foreignReadKey() (key string) {
 		e.t.Fatal(err)
 	}
 	return key
+}
+
+// link tạo link thanh toán cho đơn của ref như nhân viên bấm; trả token cuối link.
+func (e *qrEnv) link(ref string) (token string) {
+	e.t.Helper()
+	e.app(func(tx pgx.Tx) error {
+		var id uuid.UUID
+		if err := tx.QueryRow(e.t.Context(), `SELECT id FROM ord.orders WHERE external_ref = $1`, ref).Scan(&id); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		l, err := e.svc.CreateLink(e.t.Context(), tx, e.tenant, id, cash.Actor{Type: cash.ActorSystem})
+		_, token, _ = strings.Cut(string(l.URL), "/thanh-toan/")
+		return err //nolint:wrapcheck // test
+	})
+	return token
+}
+
+const linksPath = "/api/v1/web/payment-links/"
+
+// Trang của link: mã đơn, mã QR, tài khoản nhận; không tên, SĐT, địa chỉ, món hàng, mã nội bộ.
+func TestWebPaymentLink_NoPersonalData(t *testing.T) {
+	t.Parallel()
+	e := newQREnv(t)
+	w := e.order(phone(7), "", quoteLine(e.variant, 2, 350000))
+	rec := e.place(w.ref, w)
+	c := created(t, rec.Code, rec.Body.Bytes())
+	got := e.get(e.readKey, linksPath+e.link(w.ref))
+	var b map[string]json.RawMessage
+	var p paymentBody
+	if got.Code != http.StatusOK || json.Unmarshal(got.Body.Bytes(), &b) != nil || json.Unmarshal(b["payment"], &p) != nil || len(b) != 2 {
+		t.Fatalf("mở link: %d %s", got.Code, got.Body.String())
+	}
+	if string(b["orderCode"]) != fmt.Sprintf("%q", c.Code) || p.Amount != c.GrandTotal || p.Status != cash.AttemptPending ||
+		p.AccountNumber != "0123456789" || p.QRPayload == "" {
+		t.Errorf("thân: %s", got.Body.String())
+	}
+	for _, private := range []string{"Mai", w.phone[1:], "Lê Lợi", c.OrderID.String(), e.variant.String(), w.ref, "PQR"} {
+		if strings.Contains(got.Body.String(), private) {
+			t.Errorf("câu trả lời lộ %q: %s", private, got.Body.String())
+		}
+	}
+}
+
+// Token sai, của shop khác, link đã hủy → cùng một 404; khóa thiếu web.orders.read → 403. Câu trả lời không nhắc lại token.
+func TestWebPaymentLink_BadToken(t *testing.T) {
+	t.Parallel()
+	e := newQREnv(t)
+	w, dropped := e.order(phone(8), "", quoteLine(e.variant, 1, 350000)), e.order(phone(9), "", quoteLine(e.variant, 1, 350000))
+	e.place(w.ref, w)
+	e.place(dropped.ref, dropped)
+	token, gone := e.link(w.ref), e.link(dropped.ref)
+	e.staff.ExecSQL(t, e.tenant, `UPDATE cash.payment_attempts SET status = 'cancelled', closed_at = now()
+		WHERE order_id = (SELECT id FROM ord.orders WHERE external_ref = $1)`, dropped.ref)
+	for what, c := range map[string]struct {
+		key, token string
+		status     int
+	}{
+		"token sai":        {e.readKey, strings.Repeat("A", 32), http.StatusNotFound},
+		"token ngắn":       {e.readKey, "x", http.StatusNotFound},
+		"link đã hủy":      {e.readKey, gone, http.StatusNotFound},
+		"shop khác":        {e.foreignReadKey(), token, http.StatusNotFound},
+		"khóa thiếu quyền": {e.key, token, http.StatusForbidden},
+	} {
+		if rec := e.get(c.key, linksPath+c.token); rec.Code != c.status || strings.Contains(rec.Body.String(), "ELZ") ||
+			len(c.token) == 32 && strings.Contains(rec.Body.String(), c.token) {
+			t.Errorf("%s: %d %s, muốn %d", what, rec.Code, rec.Body.String(), c.status)
+		}
+	}
 }

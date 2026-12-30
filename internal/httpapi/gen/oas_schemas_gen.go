@@ -28612,6 +28612,7 @@ func (*ErrorStatusCode) attachProductImageRes()             {}
 func (*ErrorStatusCode) cancelAffiliateChangeRequestRes()   {}
 func (*ErrorStatusCode) cancelAffiliatePayoutRunRes()       {}
 func (*ErrorStatusCode) cancelCareWaitRes()                 {}
+func (*ErrorStatusCode) cancelOrderPaymentLinkRes()         {}
 func (*ErrorStatusCode) cancelOrderRes()                    {}
 func (*ErrorStatusCode) cancelReminderRes()                 {}
 func (*ErrorStatusCode) cancelReturnRes()                   {}
@@ -28694,6 +28695,7 @@ func (*ErrorStatusCode) createLabelBatchRes()               {}
 func (*ErrorStatusCode) createLaunchRunRes()                {}
 func (*ErrorStatusCode) createLegacyReturnRes()             {}
 func (*ErrorStatusCode) createOpeningStocktakeRes()         {}
+func (*ErrorStatusCode) createOrderPaymentLinkRes()         {}
 func (*ErrorStatusCode) createOrderRes()                    {}
 func (*ErrorStatusCode) createPaymentAccountRes()           {}
 func (*ErrorStatusCode) createPosReturnRes()                {}
@@ -28861,6 +28863,7 @@ func (*ErrorStatusCode) getWebCampaignSettingsRes()         {}
 func (*ErrorStatusCode) getWebCarrierSettingsRes()          {}
 func (*ErrorStatusCode) getWebIntakeRes()                   {}
 func (*ErrorStatusCode) getWebOrderPaymentRes()             {}
+func (*ErrorStatusCode) getWebPaymentLinkRes()              {}
 func (*ErrorStatusCode) getWebsiteRes()                     {}
 func (*ErrorStatusCode) getWebsiteSettingsRes()             {}
 func (*ErrorStatusCode) giveCareGiftRes()                   {}
@@ -29130,6 +29133,7 @@ func (*ErrorStatusCode) startLiveSessionManuallyRes()       {}
 func (*ErrorStatusCode) startStocktakeRes()                 {}
 func (*ErrorStatusCode) startZaloOAuthRes()                 {}
 func (*ErrorStatusCode) streamRes()                         {}
+func (*ErrorStatusCode) switchOrderToCODRes()               {}
 func (*ErrorStatusCode) syncCarrierLocationsRes()           {}
 func (*ErrorStatusCode) syncShipmentRes()                   {}
 func (*ErrorStatusCode) touchCareTaskRes()                  {}
@@ -55772,6 +55776,7 @@ func (*Order) confirmOrderRes()         {}
 func (*Order) getOrderRes()             {}
 func (*Order) reopenOrderRes()          {}
 func (*Order) setOrderPendingRes()      {}
+func (*Order) switchOrderToCODRes()     {}
 func (*Order) updateOrderRes()          {}
 
 // Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách
@@ -58016,6 +58021,34 @@ func (s *OrderPage) SetNextCursor(val OptString) {
 }
 
 func (*OrderPage) listOrdersRes() {}
+
+// Ref: #/components/schemas/OrderPaymentLink
+type OrderPaymentLink struct {
+	Attempt PaymentAttempt `json:"attempt"`
+	LinkUrl string         `json:"linkUrl"`
+}
+
+// GetAttempt returns the value of Attempt.
+func (s *OrderPaymentLink) GetAttempt() PaymentAttempt {
+	return s.Attempt
+}
+
+// GetLinkUrl returns the value of LinkUrl.
+func (s *OrderPaymentLink) GetLinkUrl() string {
+	return s.LinkUrl
+}
+
+// SetAttempt sets the value of Attempt.
+func (s *OrderPaymentLink) SetAttempt(val PaymentAttempt) {
+	s.Attempt = val
+}
+
+// SetLinkUrl sets the value of LinkUrl.
+func (s *OrderPaymentLink) SetLinkUrl(val string) {
+	s.LinkUrl = val
+}
+
+func (*OrderPaymentLink) createOrderPaymentLinkRes() {}
 
 type OrderPaymentStatus string
 
@@ -61608,6 +61641,8 @@ type PaymentAttempt struct {
 	// khách.
 	ServerNow time.Time `json:"serverNow"`
 	Version   int64     `json:"version"`
+	// Link gửi khách; chỉ có ở getOrder khi lượt là link đang chờ (TT-8).
+	LinkUrl OptString `json:"linkUrl"`
 }
 
 // GetID returns the value of ID.
@@ -61675,6 +61710,11 @@ func (s *PaymentAttempt) GetVersion() int64 {
 	return s.Version
 }
 
+// GetLinkUrl returns the value of LinkUrl.
+func (s *PaymentAttempt) GetLinkUrl() OptString {
+	return s.LinkUrl
+}
+
 // SetID sets the value of ID.
 func (s *PaymentAttempt) SetID(val uuid.UUID) {
 	s.ID = val
@@ -61739,6 +61779,13 @@ func (s *PaymentAttempt) SetServerNow(val time.Time) {
 func (s *PaymentAttempt) SetVersion(val int64) {
 	s.Version = val
 }
+
+// SetLinkUrl sets the value of LinkUrl.
+func (s *PaymentAttempt) SetLinkUrl(val OptString) {
+	s.LinkUrl = val
+}
+
+func (*PaymentAttempt) cancelOrderPaymentLinkRes() {}
 
 type PaymentAttemptOrigin string
 
@@ -96845,6 +96892,34 @@ func (s *WebOrderView) SetPrepaidTotal(val OptMoney) {
 }
 
 func (*WebOrderView) webGetOrderRes() {}
+
+// Ref: #/components/schemas/WebPaymentLink
+type WebPaymentLink struct {
+	OrderCode string          `json:"orderCode"`
+	Payment   WebOrderPayment `json:"payment"`
+}
+
+// GetOrderCode returns the value of OrderCode.
+func (s *WebPaymentLink) GetOrderCode() string {
+	return s.OrderCode
+}
+
+// GetPayment returns the value of Payment.
+func (s *WebPaymentLink) GetPayment() WebOrderPayment {
+	return s.Payment
+}
+
+// SetOrderCode sets the value of OrderCode.
+func (s *WebPaymentLink) SetOrderCode(val string) {
+	s.OrderCode = val
+}
+
+// SetPayment sets the value of Payment.
+func (s *WebPaymentLink) SetPayment(val WebOrderPayment) {
+	s.Payment = val
+}
+
+func (*WebPaymentLink) getWebPaymentLinkRes() {}
 
 // Tình trạng trả tiền của đơn; vắng khi đơn deleted.
 // Ref: #/components/schemas/WebPaymentStatus

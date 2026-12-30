@@ -28,7 +28,7 @@ ORDER BY a.id DESC
 LIMIT 1;
 
 -- name: LockPendingAttempt :one
-SELECT id, account_id, origin, amount, expires_at
+SELECT id, account_id, origin, amount, expires_at, version
 FROM cash.payment_attempts
 WHERE order_id = @order_id AND status = 'pending'
 FOR UPDATE;
@@ -62,3 +62,20 @@ FOR UPDATE;
 SELECT order_id, expires_at
 FROM cash.payment_attempts
 WHERE order_id = ANY(@ids::uuid[]) AND status = 'pending';
+
+-- name: AttemptLinkHash :one
+-- Băm token của link mà lượt id đang chờ mang (NULL: chưa có link).
+SELECT link_token_sha256 FROM cash.payment_attempts
+WHERE id = @id AND origin = 'order_link' AND status = 'pending';
+
+-- name: SetAttemptLinkHash :exec
+UPDATE cash.payment_attempts SET link_token_sha256 = @hash::bytea
+WHERE id = @id AND origin = 'order_link' AND status = 'pending';
+
+-- name: AttemptByLinkHash :one
+-- Lượt của link khách mở, cùng cột với LatestAttempt; lượt đã hủy coi như không có. Index payment_attempts_link_token.
+SELECT a.id, a.order_id, a.account_id, a.origin, a.amount, a.transfer_code, a.status, a.expires_at, a.paid_at,
+       a.created_at, a.version, p.bank_bin, p.bank_name, p.account_number, p.account_name
+FROM cash.payment_attempts AS a
+JOIN cash.payment_provider_accounts AS p ON p.id = a.account_id
+WHERE a.link_token_sha256 = @hash::bytea AND a.status <> 'cancelled';

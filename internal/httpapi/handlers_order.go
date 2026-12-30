@@ -395,6 +395,9 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		if err = h.fillPaidAndPoints(ctx, tx, &money); err != nil {
 			return err
 		}
+		if err = h.fillLinkURL(ctx, tx, u, &money); err != nil {
+			return err
+		}
 		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)
 		return err //nolint:wrapcheck // queries đã bọc
 	})

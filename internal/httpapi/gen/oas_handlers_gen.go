@@ -3083,6 +3083,111 @@ func (s *Server) handleCancelOrderRequest(args [1]string, argsEscaped bool, w ht
 	}
 }
 
+// handleCancelOrderPaymentLinkRequest handles cancelOrderPaymentLink operation.
+//
+// Version là version của lượt (paymentAttempt), lệch → 409 version_conflict. Khách vừa
+// trả xong → 409 payment_just_received; đơn không có link đang chờ → 409
+// invalid_transition. Tiền vẫn về theo link đã hủy thì vào Cần xử lý.
+//
+// POST /api/v1/orders/{id}/payment-link/cancel
+func (s *Server) handleCancelOrderPaymentLinkRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CancelOrderPaymentLinkOperation,
+			ID:   "cancelOrderPaymentLink",
+		}
+	)
+	params, err := decodeCancelOrderPaymentLinkParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCancelOrderPaymentLinkRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CancelOrderPaymentLinkRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CancelOrderPaymentLinkOperation,
+			OperationSummary: "Hủy link thanh toán đang chờ của đơn (TT-8)",
+			OperationID:      "cancelOrderPaymentLink",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *VersionRequest
+			Params   = CancelOrderPaymentLinkParams
+			Response = CancelOrderPaymentLinkRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCancelOrderPaymentLinkParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CancelOrderPaymentLink(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CancelOrderPaymentLink(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCancelOrderPaymentLinkResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCancelReminderRequest handles cancelReminder operation.
 //
 // Hủy nhắc việc (cập nhật có điều kiện) (Task 169).
@@ -10797,6 +10902,99 @@ func (s *Server) handleCreateOrderRequest(args [0]string, argsEscaped bool, w ht
 	}
 
 	if err := encodeCreateOrderResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleCreateOrderPaymentLinkRequest handles createOrderPaymentLink operation.
+//
+// Đơn new, confirmed, chưa có vận đơn, còn tiền phải thu; số tiền là phần còn
+// phải thu, không sửa được. Không đổi trạng thái đơn, hết hạn chỉ đóng link.
+// Công tắc "Cho tạo link thanh toán trên đơn" tắt hay tài khoản nhận tiền không
+// dùng được → 409 payment_link_disabled; đơn không tạo được link (kể cả đơn web
+// đang chờ chuyển khoản) → 409 payment_link_unavailable. Gửi lại cùng Idempotency-Key
+// → 409 already_processed: đọc lại getOrder, paymentAttempt có linkUrl.
+//
+// POST /api/v1/orders/{id}/payment-link
+func (s *Server) handleCreateOrderPaymentLinkRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreateOrderPaymentLinkOperation,
+			ID:   "createOrderPaymentLink",
+		}
+	)
+	params, err := decodeCreateOrderPaymentLinkParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response CreateOrderPaymentLinkRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreateOrderPaymentLinkOperation,
+			OperationSummary: "Tạo link thanh toán chuyển khoản cho đơn; link còn hạn thì trả lại đúng link đó (TT-8)",
+			OperationID:      "createOrderPaymentLink",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = CreateOrderPaymentLinkParams
+			Response = CreateOrderPaymentLinkRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreateOrderPaymentLinkParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreateOrderPaymentLink(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreateOrderPaymentLink(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreateOrderPaymentLinkResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -25383,6 +25581,92 @@ func (s *Server) handleGetWebOrderPaymentRequest(args [1]string, argsEscaped boo
 	}
 
 	if err := encodeGetWebOrderPaymentResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetWebPaymentLinkRequest handles getWebPaymentLink operation.
+//
+// Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT,
+// địa chỉ khách, món hàng. Token sai, của shop khác, link đã hủy → 404 not_found.
+// Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+//
+// GET /api/v1/web/payment-links/{token}
+func (s *Server) handleGetWebPaymentLinkRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebPaymentLinkOperation,
+			ID:   "getWebPaymentLink",
+		}
+	)
+	params, err := decodeGetWebPaymentLinkParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetWebPaymentLinkRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetWebPaymentLinkOperation,
+			OperationSummary: "Lượt chuyển khoản của link nhân viên gửi khách (TT-8); website hỏi lại khi trang trả tiền đang mở",
+			OperationID:      "getWebPaymentLink",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "token",
+					In:   "path",
+				}: params.Token,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetWebPaymentLinkParams
+			Response = GetWebPaymentLinkRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetWebPaymentLinkParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetWebPaymentLink(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetWebPaymentLink(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetWebPaymentLinkResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -51137,6 +51421,110 @@ func (s *Server) handleStreamRequest(args [0]string, argsEscaped bool, w http.Re
 	}
 
 	if err := encodeStreamResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleSwitchOrderToCODRequest handles switchOrderToCOD operation.
+//
+// Version là version của đơn. Tiền vừa về → 409 payment_just_received (tải lại
+// đơn); đơn không chờ chuyển khoản → 409 invalid_transition.
+//
+// POST /api/v1/orders/{id}/payment-to-cod
+func (s *Server) handleSwitchOrderToCODRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: SwitchOrderToCODOperation,
+			ID:   "switchOrderToCOD",
+		}
+	)
+	params, err := decodeSwitchOrderToCODParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeSwitchOrderToCODRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response SwitchOrderToCODRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    SwitchOrderToCODOperation,
+			OperationSummary: "Đổi đơn web đang chờ chuyển khoản sang COD: đóng lượt thanh toán, đơn hết chờ, thu hộ phần còn phải thu (TT-8)",
+			OperationID:      "switchOrderToCOD",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *VersionRequest
+			Params   = SwitchOrderToCODParams
+			Response = SwitchOrderToCODRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackSwitchOrderToCODParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.SwitchOrderToCOD(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.SwitchOrderToCOD(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeSwitchOrderToCODResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

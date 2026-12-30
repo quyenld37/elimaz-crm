@@ -506,6 +506,7 @@ func ParseKeyring(spec logging.Secret) (*Keyring, error)
 func (k *Keyring) CurrentKeyID() string
 func (Keyring) GoString() string
 func (Keyring) LogValue() slog.Value
+func (k *Keyring) MACs(aad AAD) ([][]byte, error)
 func (k *Keyring) NeedsRewrap(kid string) bool
 func (k *Keyring) Open(ct []byte, kid string, aad AAD) ([]byte, error)
 func (k *Keyring) Seal(plain []byte, aad AAD) (ct []byte, kid string, err error)

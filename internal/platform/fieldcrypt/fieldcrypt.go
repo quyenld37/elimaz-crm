@@ -6,7 +6,9 @@
 package fieldcrypt
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"regexp"
@@ -80,6 +82,22 @@ func (k *Keyring) Open(ct []byte, kid string, aad AAD) ([]byte, error) {
 		return nil, ErrDecrypt
 	}
 	return plain, nil
+}
+
+// MACs trả HMAC-SHA256 (32 byte) của ô aad theo từng khóa, khóa đầu đứng trước: giá trị bí mật dựng lại được mà không phải
+// lưu (token của link). Bên gọi lưu băm của giá trị rồi so với từng phần tử, nên đổi khóa vẫn nhận ra giá trị của khóa cũ.
+func (k *Keyring) MACs(aad AAD) ([][]byte, error) {
+	ad, err := aad.bytes()
+	if err != nil {
+		return nil, err
+	}
+	out := make([][]byte, 0, len(k.macKeys))
+	for _, key := range k.macKeys {
+		m := hmac.New(sha256.New, key)
+		m.Write(ad)
+		out = append(out, m.Sum(nil))
+	}
+	return out, nil
 }
 
 // NeedsRewrap báo bản mã mang kid cần ghi lại bằng khóa đầu (kid khác khóa đầu, kể cả kid không còn trong danh sách).
