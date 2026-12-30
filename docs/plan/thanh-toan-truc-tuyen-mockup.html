@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Thanh toán trực tuyến (VietQR tự xác nhận)</title>
+<style>
+:root{
+  --page:#f8fafc;--bg:#fff;--muted:#f1f5f9;--fg:#0f172a;--mid:#334155;--sub:#64748b;--line:#e2e8f0;--input:#cbd5e1;
+  --primary:#2563eb;--primary-strong:#1d4ed8;--primary-soft:#eff6ff;--red:#c01c1c;--red-bg:#fef2f2;
+  --green:#15803d;--green-bg:#f0fdf4;--amber:#a16207;--amber-bg:#fefce8;--gray-bg:#f1f5f9;--gray-fg:#475569;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:20px;color:var(--fg);background:var(--page)}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:100vh}
+.app>*{min-width:0}
+.nav{background:var(--bg);border-right:1px solid var(--line);padding:16px 12px;overflow:auto}
+.nav h1{font-size:15px;line-height:22px;margin:0 4px 2px}
+.nav p{margin:0 4px 14px;color:var(--sub);font-size:12px;line-height:16px}
+.sc{border:0;background:none;width:100%;text-align:left;padding:8px 10px;border-radius:8px;color:var(--mid);display:flex;gap:8px;align-items:flex-start}
+.sc b{display:block;font-weight:600;color:var(--fg)}
+.sc small{display:block;color:var(--sub);font-size:12px;line-height:16px}
+.sc .n{flex:none;width:22px;height:22px;border-radius:11px;background:var(--muted);color:var(--mid);font-size:12px;font-weight:600;display:grid;place-items:center}
+.sc.on{background:var(--primary-soft)}.sc.on .n{background:var(--primary);color:#fff}
+.main{padding:16px 20px 28px;min-width:0}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.bar h2{font-size:18px;line-height:26px;margin:0;flex:1;min-width:200px}
+.dots{display:flex;gap:6px}
+.dot{width:26px;height:26px;border-radius:13px;border:1px solid var(--line);background:var(--bg);font-size:12px;font-weight:600;color:var(--mid)}
+.dot.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn{height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--input);background:var(--bg);color:var(--fg);font-weight:500}
+.btn.p{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn.d{background:var(--bg);border-color:#f3b4b4;color:var(--red)}
+.btn.s{height:30px;padding:0 10px;font-size:13px}
+.btn[disabled]{opacity:.45;cursor:default}
+.story{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.story h3{margin:0 0 4px;font-size:12px;line-height:16px;text-transform:uppercase;letter-spacing:.04em;color:var(--sub);font-weight:600}
+.story p{margin:0;color:var(--mid)}
+.stage{display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}
+.cap{font-size:12px;line-height:16px;color:var(--sub);font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px}
+/* điện thoại */
+.phone{width:320px;border:9px solid #0f172a;border-radius:34px;background:#fff;overflow:hidden;min-height:600px;position:relative}
+.phone .top{height:44px;display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:.12em;border-bottom:1px solid var(--line)}
+.phone .top.bank{background:#0b3b8f;color:#fff;letter-spacing:0}
+.phone .top.chat{background:#0068ff;color:#fff;letter-spacing:0}
+.pb{padding:14px}
+.pb h4{margin:0 0 10px;font-size:16px;line-height:24px}
+.opt{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}
+.opt.on{border-color:var(--primary);background:var(--primary-soft)}
+.radio{flex:none;width:18px;height:18px;border-radius:9px;border:2px solid var(--input);margin-top:1px}
+.opt.on .radio{border-color:var(--primary);background:radial-gradient(var(--primary) 45%,#fff 50%)}
+.opt small{display:block;color:var(--sub);font-size:12px;line-height:16px}
+.sum{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.row span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.row.t{font-weight:700;font-size:16px;line-height:24px}
+.cta{display:block;width:100%;height:44px;border-radius:10px;border:0;background:#0f172a;color:#fff;font-weight:600;margin-top:12px}
+.qr{width:188px;height:188px;margin:6px auto 10px;display:block;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff}
+.kv{background:var(--muted);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.kv .row b{font-weight:600}
+.clock{text-align:center;font-size:13px;color:var(--mid);margin-bottom:8px}
+.clock b{font-variant-numeric:tabular-nums;font-size:18px;color:var(--fg)}
+.note{font-size:12px;line-height:16px;color:var(--sub);text-align:center}
+.big{width:64px;height:64px;border-radius:32px;display:grid;place-items:center;margin:26px auto 12px;font-size:30px;font-weight:700}
+.big.ok{background:var(--green-bg);color:var(--green)}.big.no{background:var(--red-bg);color:var(--red)}
+.center{text-align:center}
+.bubble{max-width:82%;padding:8px 11px;border-radius:14px;margin-bottom:8px;font-size:13px;line-height:18px}
+.bubble.me{background:#0068ff;color:#fff;margin-left:auto}.bubble.you{background:var(--muted)}
+.bubble a{color:inherit;text-decoration:underline;word-break:break-all}
+/* CRM */
+.crm{background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;min-width:0}
+.crm .head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.crm .head .logo{width:26px;height:26px;border-radius:6px;background:#0f172a;color:#fff;display:grid;place-items:center;font-weight:700;font-size:12px}
+.crm .head .path{color:var(--sub);font-size:13px}.crm .head .path b{color:var(--fg);font-weight:600}
+.crm .body{padding:14px;position:relative;min-height:470px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow:auto}
+.tab{padding:8px 10px;font-size:13px;color:var(--sub);white-space:nowrap;border-bottom:2px solid transparent}
+.tab.on{color:var(--primary-strong);border-color:var(--primary);font-weight:600}
+.tab i{font-style:normal;background:var(--muted);color:var(--mid);border-radius:9px;padding:0 6px;margin-left:4px;font-size:12px}
+.tab.on i{background:var(--primary);color:#fff}
+.tw{overflow:auto}
+table{width:100%;min-width:640px;border-collapse:collapse;font-size:13px}
+td:last-child{min-width:170px}
+th{text-align:left;font-weight:600;color:var(--mid);padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+td small{display:block;color:var(--sub);font-size:12px;line-height:16px}
+tr.hl td{background:#fffbeb}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap}
+.b-new{background:var(--primary);color:#fff}.b-ok{background:var(--green-bg);color:var(--green)}
+.b-gray{background:var(--gray-bg);color:var(--gray-fg)}.b-amber{background:var(--amber-bg);color:var(--amber)}.b-red{background:var(--red-bg);color:var(--red)}
+.sub-note{display:block;font-size:12px;line-height:16px;color:var(--amber);margin-top:2px}
+.sub-note.ok{color:var(--green)}.sub-note.red{color:var(--red)}
+.grid2{display:grid;grid-template-columns:1fr 280px;gap:14px}
+.box{border:1px solid var(--line);border-radius:10px;padding:12px}
+.box h5{margin:0 0 8px;font-size:13px;line-height:20px;color:var(--mid)}
+.tl{margin:0;padding:0;list-style:none}
+.tl li{position:relative;padding:0 0 12px 16px;font-size:13px}
+.tl li:before{content:"";position:absolute;left:0;top:6px;width:7px;height:7px;border-radius:4px;background:var(--input)}
+.tl li.new:before{background:var(--primary)}
+.tl small{display:block;color:var(--sub);font-size:12px;line-height:16px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.lock{color:var(--sub);font-size:13px;opacity:.7}.lock:before{content:"🔒 "}
+.banner{background:var(--amber-bg);color:var(--amber);border-radius:8px;padding:8px 12px;margin-bottom:12px;font-size:13px}
+.banner.ok{background:var(--green-bg);color:var(--green)}
+.pop{position:absolute;inset:0;background:rgba(15,23,42,.38);display:grid;place-items:center;padding:14px}
+.pop .in{background:#fff;border-radius:12px;width:min(440px,100%);padding:16px;box-shadow:0 12px 40px rgba(15,23,42,.25)}
+.pop h4{margin:0 0 4px;font-size:16px;line-height:24px}
+.pop p{margin:0 0 10px;color:var(--mid);font-size:13px}
+.pop .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.field{margin-bottom:10px}.field label{display:block;font-size:13px;font-weight:600;color:var(--mid);margin-bottom:4px}
+.inp{height:36px;border:1px solid var(--input);border-radius:8px;padding:0 10px;display:flex;align-items:center;color:var(--fg);background:#fff}
+.inp.ro{background:var(--muted);color:var(--mid)}
+.sw{display:flex;align-items:center;gap:10px;margin:8px 0}
+.sw i{flex:none;width:36px;height:20px;border-radius:10px;background:var(--primary);position:relative}
+.sw i:after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:8px;background:#fff}
+.foot-nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.legend{margin-top:14px;font-size:12px;line-height:16px;color:var(--sub)}
+@media (max-width:1100px){.stage{grid-template-columns:1fr}.phone{margin:0 auto}.grid2{grid-template-columns:1fr}}
+@media (max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.nav{border-right:0;border-bottom:1px solid var(--line);display:flex;gap:6px;overflow:auto;padding:10px}
+  .nav h1,.nav p{display:none}.sc{flex:none;width:auto}.sc small{display:none}.story{grid-template-columns:1fr}.main{padding:12px}
+  .phone{width:100%;max-width:340px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="nav">
+    <h1>Thanh toán trực tuyến</h1>
+    <p>Mockup luồng, dữ liệu ví dụ. Bấm từng tình huống, rồi bấm Tiếp.</p>
+    <div id="scs"></div>
+  </aside>
+  <main class="main">
+    <div class="bar">
+      <h2 id="title"></h2>
+      <div class="dots" id="dots"></div>
+      <button class="btn" id="prev">← Trước</button>
+      <button class="btn p" id="next">Tiếp →</button>
+    </div>
+    <div class="story">
+      <div><h3>Chuyện gì đang xảy ra</h3><p id="what"></p></div>
+      <div><h3>CRM tự làm gì phía sau</h3><p id="sys"></p></div>
+    </div>
+    <div class="stage">
+      <div><p class="cap" id="capL">Khách thấy</p><div id="phone"></div></div>
+      <div><p class="cap">Nhân viên thấy trên CRM</p><div id="crm"></div></div>
+    </div>
+    <p class="legend">Mã QR trong mockup là hình minh họa, không quét được. Tên, số điện thoại, số tài khoản đều là dữ liệu ví dụ. Mục có 🔒 là mục khóa ở đợt này.</p>
+  </main>
+</div>
+<script>
+const đ = n => n.toLocaleString("vi-VN") + "đ";
+// QR minh họa: lưới giả, cố định theo hạt giống
+function qr(seed){let s=seed,c="";const n=25,k=8;const rnd=()=>{s=(s*1103515245+12345)&0x7fffffff;return s/0x7fffffff};
+  const eye=(x,y)=>`<rect x="${x*k}" y="${y*k}" width="${7*k}" height="${7*k}" fill="#0f172a"/><rect x="${(x+1)*k}" y="${(y+1)*k}" width="${5*k}" height="${5*k}" fill="#fff"/><rect x="${(x+2)*k}" y="${(y+2)*k}" width="${3*k}" height="${3*k}" fill="#0f172a"/>`;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const inEye=(x<8&&y<8)||(x>16&&y<8)||(x<8&&y>16);if(!inEye&&rnd()>.52)c+=`<rect x="${x*k}" y="${y*k}" width="${k}" height="${k}" fill="#0f172a"/>`}
+  return `<svg class="qr" viewBox="0 0 ${n*k} ${n*k}" role="img" aria-label="Mã QR minh họa">${c}${eye(0,0)}${eye(18,0)}${eye(0,18)}</svg>`}
+
+/* ---------- Màn của khách ---------- */
+const P = {
+  checkout:(pick)=>`<div class="phone"><div class="top">ELIMAZ</div><div class="pb"><h4>Thanh toán</h4>
+    <div class="opt ${pick==="qr"?"on":""}"><span class="radio"></span><div><b>Chuyển khoản QR</b><small>Quét mã bằng app ngân hàng. Shop xác nhận ngay khi nhận tiền.</small></div></div>
+    <div class="opt ${pick==="cod"?"on":""}"><span class="radio"></span><div><b>Thanh toán khi nhận hàng (COD)</b><small>Trả tiền mặt cho shipper.</small></div></div>
+    <div class="sum"><div class="row"><span>Áo sơ mi lụa Mây, trắng, M × 1</span><span>${đ(420000)}</span></div>
+    <div class="row"><span>Phí giao hàng</span><span>${đ(30000)}</span></div><div class="row t"><span>Tổng</span><span>${đ(450000)}</span></div></div>
+    <button class="cta">Đặt hàng</button></div></div>`,
+  qr:(o)=>`<div class="phone"><div class="top">ELIMAZ</div><div class="pb center"><h4>Quét mã để thanh toán</h4>${qr(o.seed||7)}
+    <div class="clock">Còn lại <b>${o.left}</b></div>${o.got?`<p class="note" style="color:var(--amber);margin:0 0 8px">Đã nhận ${đ(o.got)}. Còn thiếu ${đ(o.amount)}.</p>`:""}
+    <div class="kv"><div class="row"><span>Số tiền</span><b>${đ(o.amount)}</b></div><div class="row"><span>Ngân hàng</span><b>MB Bank</b></div>
+    <div class="row"><span>Số tài khoản</span><b>0368 222 888</b></div><div class="row"><span>Chủ tài khoản</span><b>HKD ELIMAZ</b></div>
+    <div class="row"><span>Nội dung</span><b>${o.code}</b></div></div>
+    <button class="cta">Mở app ngân hàng</button><p class="note" style="margin-top:10px">Đơn ${o.order} được giữ hàng tới khi hết giờ. Trang này tự cập nhật khi shop nhận được tiền.</p></div></div>`,
+  bank:(o)=>`<div class="phone"><div class="top bank">App ngân hàng của khách</div><div class="pb"><h4>Xác nhận chuyển tiền</h4>
+    <div class="kv"><div class="row"><span>Đến</span><b>HKD ELIMAZ</b></div><div class="row"><span>Tài khoản</span><b>0368 222 888 · MB</b></div>
+    <div class="row"><span>Số tiền</span><b>${đ(o.amount)}</b></div><div class="row"><span>Nội dung</span><b>${o.content}</b></div></div>
+    <p class="note" style="text-align:left">${o.note}</p><button class="cta" style="background:#0b3b8f">Xác nhận</button></div></div>`,
+  paid:(o)=>`<div class="phone"><div class="top">ELIMAZ</div><div class="pb center"><div class="big ok">✓</div><h4>Đã nhận tiền</h4>
+    <p style="color:var(--mid)">Shop đã nhận ${đ(o.amount)} cho đơn ${o.order}.<br>Đơn đang được chuẩn bị.</p>
+    <div class="kv" style="text-align:left"><div class="row"><span>Trạng thái</span><b>Đã thanh toán</b></div><div class="row"><span>Trả khi nhận hàng</span><b>0đ</b></div></div>
+    <button class="cta">Xem đơn hàng</button></div></div>`,
+  expired:(o)=>`<div class="phone"><div class="top">ELIMAZ</div><div class="pb center"><div class="big no">!</div><h4>Đơn đã hủy vì quá hạn thanh toán</h4>
+    <p style="color:var(--mid)">Đơn ${o.order} chưa nhận được tiền trong 30 phút nên đã hủy, hàng đã nhả.</p>
+    <p class="note">Nếu bạn đã chuyển khoản, shop sẽ liên hệ và hoàn tiền trong 3 ngày làm việc.</p><button class="cta">Đặt lại</button></div></div>`,
+  chat:(msgs)=>`<div class="phone"><div class="top chat">Zalo · ELIMAZ</div><div class="pb">${msgs.map(m=>`<div class="bubble ${m[0]}">${m[1]}</div>`).join("")}</div></div>`,
+  none:(t)=>`<div class="phone"><div class="top">ELIMAZ</div><div class="pb center"><p class="note" style="margin-top:120px">${t}</p></div></div>`
+};
+
+/* ---------- Màn của CRM ---------- */
+const shell=(path,body)=>`<div class="crm"><div class="head"><span class="logo">E</span><span class="path">${path}</span></div><div class="body">${body}</div></div>`;
+const tabs=(list,on)=>`<div class="tabs">${list.map(t=>`<span class="tab ${t[0]===on?"on":""}">${t[0]}${t[1]!=null?`<i>${t[1]}</i>`:""}</span>`).join("")}</div>`;
+const OT=(on,nPay,nConf)=>tabs([["Tất cả",null],["Xác nhận thanh toán",nPay],["Xác nhận",nConf],["In & đóng gói",3],["Đang chuyển",12],["Cần xử lý",1]],on);
+const orderTable=rows=>`<div class="tw"><table><thead><tr><th>ID</th><th>Khách</th><th>Sản phẩm</th><th class="r">Tiền thu</th><th>Trạng thái</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.hl?"hl":""}"><td><b>${r.id}</b><small>${r.time} · ${r.src}</small></td><td>${r.name}<small>${r.phone}</small></td><td>${r.item}<small>${r.qty}</small></td><td class="r">${r.cod}<small>${r.codNote||""}</small></td><td>${r.status}${r.note||""}</td></tr>`).join("")}</tbody></table></div>`;
+const others=[
+  {id:"DH10479",time:"09:12",src:"Facebook",name:"Trần Thu Hà",phone:"09xx xxx 214",item:"Chân váy xếp ly Sương, be, S",qty:"SL 1",cod:đ(395000),status:`<span class="badge b-new">Mới</span>`},
+  {id:"DH10477",time:"08:47",src:"Website",name:"Lê Minh Châu",phone:"09xx xxx 902",item:"Đầm suông Nắng, xanh, L",qty:"SL 1",cod:đ(560000),status:`<span class="badge b-new">Mới</span>`}];
+const txnTabs=(on,nWait,nPaid,nRev)=>tabs([["Tất cả thanh toán",nWait+nPaid+nRev],["Chờ thanh toán",nWait],["Đã thanh toán",nPaid],["Cần xử lý",nRev]],on);
+const txnTable=(rows,why)=>`<div class="tw"><table><thead><tr><th>ID đơn hàng</th><th>Khách chuyển khoản</th><th>Mã giao dịch</th><th>Nội dung giao dịch</th><th class="r">Số tiền</th>${why?"<th>Vì sao</th>":"<th>Người xác nhận</th>"}</tr></thead><tbody>${rows.map(r=>`<tr class="${r.hl?"hl":""}"><td><b>${r.order||"—"}</b><small>${r.time}</small></td><td>${r.payer}<small>${r.acc||""}</small></td><td>${r.txn}</td><td>${r.content}</td><td class="r">${đ(r.amount)}${r.exp?`<small>Đơn cần ${đ(r.exp)}</small>`:""}</td><td>${why?`<span class="badge b-amber">${r.why}</span><div class="acts">${(r.acts||[]).map((a,i)=>`<button class="btn s ${i===0?"p":""}">${a}</button>`).join("")}</div>`:r.by}</td></tr>`).join("")}</tbody></table></div>`;
+const paidRows=[
+  {order:"DH10471",time:"Hôm nay 08:20",payer:"PHAM THI NGA",acc:"MB ·· 5521",txn:"FT26365118820",content:"ELZ3HT8WQK",amount:380000,by:"Hệ thống"},
+  {order:"DH10466",time:"Hôm qua 21:05",payer:"DO VAN KHANH",acc:"VCB ·· 0934",txn:"FT26364770215",content:"ELZP6N4RXA chuyen tien",amount:725000,by:"Hệ thống"}];
+const detail=(o)=>shell(`Đơn hàng › <b>${o.id}</b>`,`<div class="grid2"><div>
+  <div class="box" style="margin-bottom:12px"><h5>Khách hàng</h5><b>${o.name}</b> · ${o.phone}<br><span style="color:var(--sub)">${o.addr}</span></div>
+  <div class="box" style="margin-bottom:12px"><h5>Sản phẩm</h5><div class="row"><span>${o.item}</span><span>${o.price}</span></div><div class="row"><span>Phí giao hàng</span><span>${đ(30000)}</span></div></div>
+  <div class="box"><h5>Lịch trình</h5><ul class="tl">${o.tl.map((t,i)=>`<li class="${i===0?"new":""}">${t[0]}<small>${t[1]}</small></li>`).join("")}</ul></div></div>
+  <div><div class="box" style="margin-bottom:12px"><h5>Trạng thái</h5>${o.status}${o.note||""}<div class="acts">${o.statusActs||""}</div></div>
+  <div class="box"><h5>Thu người nhận</h5><div class="row"><span>Tổng đơn</span><span>${đ(o.total)}</span></div><div class="row"><span>Tiền chuyển khoản</span><span>${đ(o.paid)}</span></div><div class="row t"><span>Thu khách</span><span>${đ(o.total-o.paid)}</span></div>
+  <div style="border-top:1px solid var(--line);margin-top:8px;padding-top:8px">${o.pay}</div>
+  <div style="margin-top:8px"><span class="lock">Sửa COD</span></div></div></div></div>${o.pop||""}`);
+const payWait=(code,left)=>`<div class="row"><span>Phương thức</span><b>Chuyển khoản QR</b></div><div class="row"><span>Mã chuyển khoản</span><b>${code}</b></div><div class="row"><span>Tình trạng</span><span class="badge b-amber">Chờ · còn ${left}</span></div><div class="acts"><button class="btn s">Kiểm tra lại</button><button class="btn s">Chuyển sang COD</button></div>`;
+const payDone=(code,at,txn,payer)=>`<div class="row"><span>Phương thức</span><b>Chuyển khoản QR</b></div><div class="row"><span>Mã chuyển khoản</span><b>${code}</b></div><div class="row"><span>Tình trạng</span><span class="badge b-ok">Đã nhận ${at}</span></div><div class="row"><span>Mã giao dịch</span><span>${txn}</span></div><div class="row"><span>Người chuyển</span><span>${payer}</span></div>`;
+const pop=(h,p,body,foot)=>`<div class="pop"><div class="in"><h4>${h}</h4><p>${p}</p>${body||""}<div class="foot">${foot}</div></div></div>`;
+
+/* ---------- Tình huống ---------- */
+const LAN={id:"DH10482",name:"Nguyễn Thị Lan",phone:"09xx xxx 345",addr:"Phường Cầu Giấy, Hà Nội",item:"Áo sơ mi lụa Mây, trắng, M × 1",price:đ(420000),total:450000};
+const lanRow=(over)=>Object.assign({id:"DH10482",time:"10:02",src:"Website",name:LAN.name,phone:LAN.phone,item:"Áo sơ mi lụa Mây, trắng, M",qty:"SL 1",hl:true},over);
+const BINH={id:"DH10485",name:"Phạm Văn Bình",phone:"09xx xxx 781",addr:"Phường Hải Châu, Đà Nẵng",item:"Quần ống suông Gió, đen, L × 1",price:đ(350000),total:380000};
+
+const SC=[
+{name:"Khách chuyển đúng",sub:"Luồng chính, đơn web",steps:[
+ {t:"Chị Lan chọn Chuyển khoản QR ở checkout",what:"Chị Lan mua áo sơ mi lụa 450.000đ trên web.elimaz.com.vn. Ở bước thanh toán có hai lựa chọn, Chuyển khoản QR đứng đầu, COD thứ hai. Chị chọn QR rồi bấm Đặt hàng.",sys:"Chưa có gì. CRM chỉ cho web biết shop đang bật nhận QR hay không; tắt thì web chỉ hiện COD.",
+  phone:P.checkout("qr"),crm:shell("Đơn hàng › <b>Danh sách</b>",OT("Xác nhận",0,2)+orderTable(others))},
+ {t:"Web hiện mã QR, đơn nằm chờ ở CRM",what:"Web hiện mã QR, số tiền, nội dung chuyển khoản và đồng hồ 30 phút. Cùng lúc đó đơn DH10482 xuất hiện ở CRM, tab Xác nhận thanh toán.",sys:"Tạo đơn, giữ hàng (áo size M trừ khỏi số có thể bán). Tạo mã chuyển khoản ELZ7K2M9QP gắn với đơn, hạn 10:32. Đơn bị chặn: không xác nhận, không gửi hãng, không tự gửi được.",
+  phone:P.qr({left:"29:41",amount:450000,code:"ELZ7K2M9QP",order:"DH10482"}),
+  crm:shell("Đơn hàng › <b>Danh sách</b>",OT("Xác nhận thanh toán",1,2)+orderTable([lanRow({cod:đ(450000),codNote:"Chưa trả",status:`<span class="badge b-new">Mới</span>`,note:`<span class="sub-note">Chờ chuyển khoản, còn 29 phút</span>`})]))},
+ {t:"Chị Lan quét mã bằng app ngân hàng",what:"Chị mở app ngân hàng, quét mã. Số tiền và nội dung đã điền sẵn, chị chỉ bấm Xác nhận.",sys:"Chưa làm gì. Hiện mã QR không tính là đã nhận tiền; CRM chờ ngân hàng báo.",
+  phone:P.bank({amount:450000,content:"ELZ7K2M9QP",note:"Số tiền và nội dung do mã QR điền sẵn."}),
+  crm:detail(Object.assign({},LAN,{paid:0,status:`<span class="badge b-new">Mới</span>`,note:`<span class="sub-note">Chờ chuyển khoản, còn 27 phút</span>`,statusActs:`<span class="lock" title="Chờ khách chuyển khoản">Xác nhận · Gửi hãng · In</span>`,pay:payWait("ELZ7K2M9QP","27 phút"),tl:[["Khách đặt hàng trên website, chọn Chuyển khoản QR","10:02 · Website"]]}))},
+ {t:"Tiền về, đơn tự thành đã thanh toán",what:"Khoảng 10 giây sau, trang của chị Lan tự đổi sang Đã nhận tiền. Trên CRM đơn nhảy sang tab Xác nhận, Thu khách về 0đ. Không ai phải mở app ngân hàng để đối chiếu.",sys:"SePay báo có 450.000đ vào tài khoản, nội dung chứa ELZ7K2M9QP. CRM kiểm khóa, tìm đúng đơn, so số tiền, ghi một dòng tiền chuyển khoản do Hệ thống ghi, đặt thu hộ = 0đ và gỡ chặn cho đơn.",
+  phone:P.paid({amount:450000,order:"DH10482"}),
+  crm:detail(Object.assign({},LAN,{paid:450000,status:`<span class="badge b-new">Mới</span>`,note:`<span class="sub-note ok">Đã chuyển khoản 450.000đ</span>`,statusActs:`<button class="btn s p">Xác nhận</button>`,pay:payDone("ELZ7K2M9QP","10:05","FT26365204417","NGUYEN THI LAN · MB ·· 7730"),tl:[["Hệ thống ghi nhận chuyển khoản 450.000đ","10:05 · Hệ thống"],["Khách đặt hàng trên website, chọn Chuyển khoản QR","10:02 · Website"]]}))},
+ {t:"Giao dịch hiện ở màn Xác nhận thanh toán",what:"Kế toán mở Đơn hàng → Xác nhận thanh toán thấy giao dịch của chị Lan, cột Người xác nhận ghi Hệ thống. Từ đây đơn đi tiếp như mọi đơn: xác nhận, gửi SPX với tiền thu hộ 0đ.",sys:"Nếu SePay báo lại cùng giao dịch này lần hai, CRM nhận ra mã giao dịch đã có và bỏ qua, không ghi tiền đôi.",
+  phone:P.paid({amount:450000,order:"DH10482"}),
+  crm:shell("Đơn hàng › <b>Xác nhận thanh toán</b>",`<div class="acts" style="justify-content:flex-end;margin:0 0 10px"><button class="btn s">Tải giao dịch</button><button class="btn s">Xuất dữ liệu</button></div>`+txnTabs("Đã thanh toán",0,3,0)+txnTable([{order:"DH10482",time:"Hôm nay 10:05",payer:"NGUYEN THI LAN",acc:"MB ·· 7730",txn:"FT26365204417",content:"ELZ7K2M9QP",amount:450000,by:"Hệ thống",hl:true},...paidRows]))}
+]},
+{name:"Không chuyển, rồi chuyển muộn",sub:"Quá hạn 30 phút",steps:[
+ {t:"Anh Bình đặt đơn rồi bỏ đó",what:"Anh Bình đặt quần 380.000đ lúc 14:00, chọn Chuyển khoản QR nhưng không chuyển. Đồng hồ chạy gần hết.",sys:"Đơn vẫn giữ hàng. Mỗi phút CRM tự hỏi SePay xem có tiền chưa, phòng khi SePay báo trượt.",
+  phone:P.qr({left:"00:48",amount:380000,code:"ELZB4V9TDM",order:"DH10485",seed:21}),
+  crm:shell("Đơn hàng › <b>Danh sách</b>",OT("Xác nhận thanh toán",1,2)+orderTable([{id:"DH10485",time:"14:00",src:"Website",name:BINH.name,phone:BINH.phone,item:"Quần ống suông Gió, đen, L",qty:"SL 1",cod:đ(380000),codNote:"Chưa trả",status:`<span class="badge b-new">Mới</span>`,note:`<span class="sub-note red">Chờ chuyển khoản, sắp hết hạn</span>`,hl:true}]))},
+ {t:"Hết 30 phút: đơn tự hủy, hàng nhả",what:"14:30 đơn tự hủy. Web báo cho anh Bình. Chiếc quần size L quay lại số có thể bán cho khách khác.",sys:"Trước khi hủy, CRM hỏi SePay lần cuối. Không có tiền thì hủy đơn với lý do Quá hạn thanh toán, người hủy là Hệ thống, nhả hàng.",
+  phone:P.expired({order:"DH10485"}),
+  crm:detail(Object.assign({},BINH,{paid:0,status:`<span class="badge b-gray">Hệ thống hủy</span>`,note:`<span class="sub-note red">Quá hạn thanh toán</span>`,pay:`<div class="row"><span>Phương thức</span><b>Chuyển khoản QR</b></div><div class="row"><span>Tình trạng</span><span class="badge b-gray">Quá hạn</span></div>`,tl:[["Hệ thống hủy đơn: quá hạn thanh toán","14:30 · Hệ thống"],["Khách đặt hàng trên website, chọn Chuyển khoản QR","14:00 · Website"]]}))},
+ {t:"15:10 anh Bình mới chuyển tiền",what:"Anh Bình dùng lại ảnh chụp mã QR cũ và chuyển 380.000đ. Đơn đã hủy nên tiền không thể tự vào đơn.",sys:"CRM vẫn ghi nhận giao dịch, không từ chối tiền. Vì đơn đã hủy nên giao dịch vào tab Cần xử lý, số trên menu tăng lên 1, và khoản phải hoàn 380.000đ tự mở.",
+  phone:P.bank({amount:380000,content:"ELZB4V9TDM",note:"Anh Bình quét ảnh mã QR đã lưu từ trước."}),
+  crm:shell("Đơn hàng › <b>Xác nhận thanh toán</b>",txnTabs("Cần xử lý",0,3,1)+txnTable([{order:"DH10485",time:"Hôm nay 15:10",payer:"PHAM VAN BINH",acc:"TCB ·· 4409",txn:"FT26365311902",content:"ELZB4V9TDM",amount:380000,why:"Đơn đã hủy",acts:["Khôi phục đơn","Hoàn tiền khách"],hl:true}],true))},
+ {t:"Nhân viên chọn: khôi phục đơn hoặc hoàn tiền",what:"Nhân viên bấm Khôi phục đơn. Quần size L còn hàng nên đơn sống lại, đã trả đủ. Nếu hết hàng, CRM báo rõ món nào thiếu và nhân viên bấm Hoàn tiền khách.",sys:"Khôi phục: giữ lại hàng, gắn 380.000đ vào đơn, đóng khoản phải hoàn, đơn về Đã xác nhận. Hoàn tiền: khoản 380.000đ nằm ở Cần hoàn khách, nhân viên chuyển khoản tay rồi ghi đã hoàn.",
+  phone:P.none("Shop nhắn cho anh Bình: đơn DH10485 đã được khôi phục và sẽ giao như bình thường."),
+  crm:shell("Đơn hàng › <b>Xác nhận thanh toán</b>",txnTabs("Cần xử lý",0,3,1)+txnTable([{order:"DH10485",time:"Hôm nay 15:10",payer:"PHAM VAN BINH",acc:"TCB ·· 4409",txn:"FT26365311902",content:"ELZB4V9TDM",amount:380000,why:"Đơn đã hủy",acts:["Khôi phục đơn","Hoàn tiền khách"]}],true)+pop("Khôi phục đơn DH10485?","Phạm Văn Bình đã chuyển 380.000đ lúc 15:10, sau khi đơn bị hủy vì quá hạn.",`<div class="kv"><div class="row"><span>Quần ống suông Gió, đen, L</span><b>Còn 4</b></div><div class="row"><span>Tổng đơn</span><b>${đ(380000)}</b></div><div class="row"><span>Tiền đã nhận</span><b>${đ(380000)}</b></div></div><p>Bấm xong: đơn về <b>Đã xác nhận</b>, đã trả đủ, thu hộ 0đ. Khoản phải hoàn 380.000đ được đóng.</p>`,`<button class="btn">Đóng</button><button class="btn p">Khôi phục đơn</button>`))}
+]},
+{name:"Chuyển thiếu tiền",sub:"Khách tự sửa số tiền",steps:[
+ {t:"Chị Hoa chuyển 600.000đ cho đơn 620.000đ",what:"Chị Hoa tự gõ số tiền thay vì quét mã, chuyển thiếu 20.000đ. Web vẫn hiện mã QR, báo đã nhận 600.000đ và còn thiếu 20.000đ.",sys:"Ghi 600.000đ vào đơn, đơn thành trả một phần, vẫn giữ hàng và vẫn bị chặn tới hết hạn. Giao dịch vào Cần xử lý.",
+  phone:P.qr({left:"18:20",got:600000,amount:20000,code:"ELZQ8D2HNW",order:"DH10490",seed:33}),
+  crm:shell("Đơn hàng › <b>Xác nhận thanh toán</b>",txnTabs("Cần xử lý",1,3,1)+txnTable([{order:"DH10490",time:"Hôm nay 16:42",payer:"VU THI HOA",acc:"ACB ·· 2218",txn:"FT26365402256",content:"ELZQ8D2HNW",amount:600000,exp:620000,why:"Chuyển thiếu 20.000đ",acts:["Chờ khách chuyển thêm","Chuyển phần còn lại sang COD","Hoàn tiền và hủy đơn"],hl:true}],true))},
+ {t:"Nhân viên chuyển 20.000đ còn lại sang COD",what:"Nhân viên nhắn chị Hoa, chị đồng ý trả nốt 20.000đ khi nhận hàng. Nhân viên bấm Chuyển phần còn lại sang COD.",sys:"Gỡ chặn cho đơn, đóng mã QR. Đơn sang tab Xác nhận với Thu khách 20.000đ; gửi SPX thì tiền thu hộ là 20.000đ.",
+  phone:P.none("Chị Hoa nhận tin: đơn DH10490 đã nhận 600.000đ, còn 20.000đ trả khi nhận hàng."),
+  crm:shell("Đơn hàng › <b>Danh sách</b>",`<div class="banner ok">Đã chuyển 20.000đ còn lại của đơn DH10490 sang thu khi nhận hàng.</div>`+OT("Xác nhận",0,3)+orderTable([{id:"DH10490",time:"16:35",src:"Website",name:"Vũ Thị Hoa",phone:"09xx xxx 660",item:"Set vest Thu, kem, M",qty:"SL 1",cod:đ(20000),codNote:"Đã chuyển khoản 600.000đ",status:`<span class="badge b-new">Mới</span>`,hl:true},...others]))}
+]},
+{name:"Sai nội dung chuyển khoản",sub:"Tiền không khớp đơn nào",steps:[
+ {t:"Tiền về nhưng không có mã đơn",what:"Chị Mai chuyển 350.000đ, tự gõ nội dung \"mai mua ao\". CRM không biết tiền này của đơn nào.",sys:"Vẫn ghi nhận giao dịch. Không tìm thấy mã chuyển khoản trong nội dung nên đưa vào Cần xử lý, lý do Không khớp đơn nào. Đơn của chị Mai vẫn đang chờ.",
+  phone:P.bank({amount:350000,content:"mai mua ao",note:"Chị Mai tự gõ nội dung, không quét mã."}),
+  crm:shell("Đơn hàng › <b>Xác nhận thanh toán</b>",txnTabs("Cần xử lý",1,3,1)+txnTable([{order:"",time:"Hôm nay 11:27",payer:"DANG THI MAI",acc:"VPB ·· 8102",txn:"FT26365250093",content:"mai mua ao",amount:350000,why:"Không khớp đơn nào",acts:["Gắn vào đơn","Đã hoàn tay","Không phải tiền đơn hàng"],hl:true}],true))},
+ {t:"Nhân viên gắn giao dịch vào đúng đơn",what:"Nhân viên bấm Gắn vào đơn, gõ số điện thoại của chị Mai, thấy đơn DH10488 đang chờ đúng 350.000đ. CRM cho xem trước kết quả rồi mới ghi.",sys:"Gắn xong thì xử lý như tiền về đúng: ghi tiền vào đơn, thu hộ 0đ, gỡ chặn. Lệch số thì rơi về ca thiếu hoặc thừa. Đơn đã trả đủ thì chặn, không cho gắn.",
+  phone:P.paid({amount:350000,order:"DH10488"}),
+  crm:shell("Đơn hàng › <b>Xác nhận thanh toán</b>",txnTabs("Cần xử lý",1,3,1)+txnTable([{order:"",time:"Hôm nay 11:27",payer:"DANG THI MAI",acc:"VPB ·· 8102",txn:"FT26365250093",content:"mai mua ao",amount:350000,why:"Không khớp đơn nào",acts:["Gắn vào đơn","Đã hoàn tay","Không phải tiền đơn hàng"]}],true)+pop("Gắn giao dịch vào đơn","350.000đ từ DANG THI MAI, 11:27 hôm nay, nội dung \"mai mua ao\".",`<div class="field"><label>ID đơn hoặc SĐT</label><div class="inp">09xx xxx 118</div></div><div class="kv"><div class="row"><span>DH10488 · Đặng Thị Mai</span><b>Chờ chuyển khoản</b></div><div class="row"><span>Tổng đơn</span><b>${đ(350000)}</b></div><div class="row"><span>Đã trả</span><b>0đ</b></div><div class="row"><span>Sau khi gắn</span><b style="color:var(--green)">Trả đủ, thu hộ 0đ</b></div></div>`,`<button class="btn">Đóng</button><button class="btn p">Gắn vào đơn DH10488</button>`))}
+]},
+{name:"Đơn chat, gửi link thanh toán",sub:"Đơn nhân viên lên",steps:[
+ {t:"Khách chốt qua Zalo, muốn chuyển khoản",what:"Chị Vy chốt đầm 600.000đ qua Zalo và muốn chuyển khoản trước. Nhân viên lên đơn DH10493 như thường, rồi mở menu của đơn, bấm Tạo link thanh toán.",sys:"Đơn nhân viên lên không bị chặn và không tự hủy: nếu khách không trả, đơn vẫn là đơn COD 600.000đ.",
+  phone:P.chat([["you","Chị lấy đầm Nắng màu xanh size M nhé, 600k đúng không em?"],["me","Dạ đúng ạ, 570k + 30k ship. Chị nhận hàng trả tiền hay chuyển khoản trước ạ?"],["you","Chị chuyển khoản luôn cho tiện"]]),
+  crm:detail({id:"DH10493",name:"Hoàng Khánh Vy",phone:"09xx xxx 507",addr:"Phường Bến Thành, TP. Hồ Chí Minh",item:"Đầm suông Nắng, xanh, M × 1",price:đ(570000),total:600000,paid:0,status:`<span class="badge b-new">Mới</span>`,statusActs:`<button class="btn s p">Xác nhận</button>`,pay:`<button class="btn s p">Tạo link thanh toán</button>`,tl:[["Nhân viên Thu Trang tạo đơn","09:40 · Zalo"]]})},
+ {t:"CRM tạo mã QR và link, nhân viên gửi khách",what:"Popup hiện mã QR, link và đồng hồ. Nhân viên bấm Chép link, dán vào Zalo. Chị Vy bấm link, thấy đúng màn QR như đơn web.",sys:"Tạo mã chuyển khoản ELZM5C7YTR cho đúng số còn phải thu của đơn. Trang khách mở chỉ có số tiền, mã QR và mã đơn; không có tên, số điện thoại hay địa chỉ.",
+  phone:P.chat([["you","Chị chuyển khoản luôn cho tiện"],["me","Dạ chị bấm link này quét mã giúp em ạ, mã có hạn 30 phút:<br><a>web.elimaz.com.vn/thanh-toan/k3Vx…9Qa</a>"]]),
+  crm:detail({id:"DH10493",name:"Hoàng Khánh Vy",phone:"09xx xxx 507",addr:"Phường Bến Thành, TP. Hồ Chí Minh",item:"Đầm suông Nắng, xanh, M × 1",price:đ(570000),total:600000,paid:0,status:`<span class="badge b-new">Mới</span>`,pay:"",tl:[["Nhân viên Thu Trang tạo link thanh toán 600.000đ","09:42 · Thu Trang"],["Nhân viên Thu Trang tạo đơn","09:40 · Zalo"]],
+   pop:pop("Link thanh toán · DH10493","Hoàng Khánh Vy · Đầm suông Nắng, xanh, M",`<div style="display:flex;gap:12px;align-items:center">${qr(55).replace('class="qr"','class="qr" style="width:128px;height:128px;margin:0"')}<div style="flex:1;min-width:0"><div class="row"><span>Số tiền</span><b>${đ(600000)}</b></div><div class="row"><span>Nội dung</span><b>ELZM5C7YTR</b></div><div class="row"><span>Còn lại</span><b>29:12</b></div><div class="row"><span>Tình trạng</span><span class="badge b-amber">Chờ</span></div></div></div><div class="field" style="margin-top:10px"><label>Link gửi khách</label><div class="inp ro">web.elimaz.com.vn/thanh-toan/k3Vx…9Qa</div></div>`,`<button class="btn d">Hủy link</button><button class="btn">Tải ảnh QR</button><button class="btn p">Chép link</button>`)})},
+ {t:"Chị Vy trả xong, popup tự báo Đã nhận",what:"Chị Vy quét mã và chuyển. Popup đang mở trên máy nhân viên tự đổi sang Đã nhận 600.000đ, không phải tải lại. Nhân viên xác nhận đơn, gửi hãng với thu hộ 0đ.",sys:"Ghi tiền như đơn web. Nếu link hết hạn mà khách chưa trả: chỉ đóng link, đơn giữ nguyên, bấm tạo lại được. Sửa đơn làm đổi tổng tiền thì link cũ tự hủy.",
+  phone:P.paid({amount:600000,order:"DH10493"}),
+  crm:detail({id:"DH10493",name:"Hoàng Khánh Vy",phone:"09xx xxx 507",addr:"Phường Bến Thành, TP. Hồ Chí Minh",item:"Đầm suông Nắng, xanh, M × 1",price:đ(570000),total:600000,paid:600000,status:`<span class="badge b-new">Mới</span>`,note:`<span class="sub-note ok">Đã chuyển khoản 600.000đ</span>`,statusActs:`<button class="btn s p">Xác nhận</button>`,pay:payDone("ELZM5C7YTR","09:47","FT26365198340","HOANG KHANH VY · VCB ·· 6612"),tl:[["Hệ thống ghi nhận chuyển khoản 600.000đ","09:47 · Hệ thống"],["Nhân viên Thu Trang tạo link thanh toán 600.000đ","09:42 · Thu Trang"],["Nhân viên Thu Trang tạo đơn","09:40 · Zalo"]]})}
+]},
+{name:"Cài đặt, làm một lần",sub:"Chủ shop nối tài khoản",steps:[
+ {t:"Chủ shop nối tài khoản ngân hàng với SePay",what:"Chủ shop vào Cài đặt → Thanh toán → Tài khoản ngân hàng, dán hai khóa lấy từ SePay, chép địa chỉ nhận webhook của CRM sang trang SePay, bấm Kiểm tra kết nối rồi bật công tắc.",sys:"Khóa lưu mã hóa, lưu xong màn chỉ ghi Đã có khóa. Bật công tắc thứ nhất thì web hiện Chuyển khoản QR; tắt thì web về chỉ COD, đơn đang chờ vẫn nhận tiền tới hết hạn.",
+  capL:"Khách chưa thấy gì",phone:P.checkout("cod").replace('<div class="opt ">','<div class="opt " style="display:none">'),
+  crm:shell("Cài đặt › Thanh toán › <b>Tài khoản ngân hàng</b>",`<div class="banner ok">Đã nối. Giao dịch gần nhất 10:05 hôm nay.</div><div class="grid2"><div class="box"><h5>Tài khoản nhận tiền</h5>
+   <div class="field"><label>Nhà cung cấp</label><div class="inp ro">SePay</div></div><div class="field"><label>Ngân hàng</label><div class="inp">MB Bank (Quân đội)</div></div>
+   <div class="field"><label>Số tài khoản</label><div class="inp">0368222888</div></div><div class="field"><label>Chủ tài khoản</label><div class="inp">HKD ELIMAZ</div></div>
+   <div class="field"><label>Khóa API</label><div class="inp ro">Đã có khóa · <a style="margin-left:6px;color:var(--primary)">Đổi khóa</a></div></div><div class="field"><label>Khóa webhook</label><div class="inp ro">Đã có khóa · <a style="margin-left:6px;color:var(--primary)">Đổi khóa</a></div></div>
+   <div class="field"><label>Địa chỉ nhận webhook (dán vào SePay)</label><div class="inp ro">crm.elimaz.com.vn/hooks/sepay/9fK2…Xq</div></div><div class="acts"><button class="btn s">Kiểm tra kết nối</button><button class="btn s">Chép địa chỉ</button></div></div>
+   <div><div class="box" style="margin-bottom:12px"><h5>Bật ở đâu</h5><div class="sw"><i></i><span>Nhận chuyển khoản QR trên web</span></div><div class="sw"><i></i><span>Cho tạo link thanh toán trên đơn</span></div></div>
+   <div class="box" style="margin-bottom:12px"><h5>Hạn thanh toán</h5><div class="inp">30 phút</div></div><div class="box"><h5>Chưa làm đợt này</h5><div class="lock">MoMo</div><div class="lock">Thêm tài khoản thứ hai</div><div class="lock">Nhà cung cấp khác</div></div></div></div>`)}
+]}
+];
+
+let si=0,ti=0;const $=id=>document.getElementById(id);
+function draw(){const s=SC[si],st=s.steps[ti];
+  $("scs").innerHTML=SC.map((x,i)=>`<button class="sc ${i===si?"on":""}" data-i="${i}"><span class="n">${i+1}</span><span><b>${x.name}</b><small>${x.sub} · ${x.steps.length} bước</small></span></button>`).join("");
+  $("title").textContent=`${si+1}.${ti+1} ${st.t}`;$("what").textContent=st.what;$("sys").textContent=st.sys;
+  $("capL").textContent=st.capL||"Khách thấy";$("phone").innerHTML=st.phone;$("crm").innerHTML=st.crm;
+  $("dots").innerHTML=s.steps.map((_,i)=>`<button class="dot ${i===ti?"on":""}" data-t="${i}" aria-label="Bước ${i+1}">${i+1}</button>`).join("");
+  $("prev").disabled=si===0&&ti===0;const last=si===SC.length-1&&ti===s.steps.length-1;$("next").disabled=last;
+  $("next").textContent=ti===s.steps.length-1&&!last?"Tình huống kế →":"Tiếp →";}
+$("scs").onclick=e=>{const b=e.target.closest("[data-i]");if(b){si=+b.dataset.i;ti=0;draw()}};
+$("dots").onclick=e=>{const b=e.target.closest("[data-t]");if(b){ti=+b.dataset.t;draw()}};
+$("next").onclick=()=>{if(ti<SC[si].steps.length-1)ti++;else if(si<SC.length-1){si++;ti=0}draw();scrollTo(0,0)};
+$("prev").onclick=()=>{if(ti>0)ti--;else if(si>0){si--;ti=SC[si].steps.length-1}draw();scrollTo(0,0)};
+document.onkeydown=e=>{if(e.key==="ArrowRight")$("next").click();if(e.key==="ArrowLeft")$("prev").click()};
+draw();
+</script>
+</body>
+</html>
