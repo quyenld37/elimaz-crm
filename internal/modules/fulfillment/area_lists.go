@@ -381,8 +381,10 @@ type ReviewFilter struct {
 	SellerID      uuid.UUID
 	AllWarehouses bool
 	WarehouseIDs  []uuid.UUID
-	Cursor        string
-	Limit         int
+	// Kinds: chỉ các loại việc này; rỗng: mọi loại.
+	Kinds  []string
+	Cursor string
+	Limit  int
 }
 
 // ReviewItem là một việc Cần xem (anomaly mở): Label là câu tiếng Việt kèm hướng xử lý, nối thêm lỗi hãng gần nhất của
@@ -393,6 +395,9 @@ type ReviewItem struct {
 	OrderCode, Kind, Label         string
 	Detail                         map[string]string
 	CreatedAt                      time.Time
+	// Khách của đơn, trạng thái và mã hãng của vận đơn (màn chọn nút theo trạng thái).
+	CustomerID                           uuid.UUID
+	ShipmentStatus, CarrierKey, Tracking string
 }
 
 // ReviewCounts là số đếm của các danh sách vận hành trong phạm vi kho (tệp task 111, Quyết định 4).
@@ -404,7 +409,9 @@ type ReviewCounts struct {
 type ReviewPage struct {
 	Items  []ReviewItem
 	Counts ReviewCounts
-	Next   string
+	// KindCounts: số việc mở theo loại, cùng phạm vi kho, không theo Kinds.
+	KindCounts map[string]int
+	Next       string
 }
 
 // OpsCounts trả số đếm của các danh sách vận hành (Cần xem, đơn kẹt, gọi lại mở và quá hạn, không rõ) của người bán
@@ -437,6 +444,9 @@ func (s *Service) ListForReview(ctx context.Context, tx pgx.Tx, f ReviewFilter) 
 		SellerID: f.SellerID, AllWarehouses: f.AllWarehouses, WarehouseIds: ids,
 		Lim: int32(limit + 1), //nolint:gosec // limit ≤ listMax
 	}
+	if len(f.Kinds) > 0 {
+		p.Kinds = f.Kinds
+	}
 	p.AfterAt, p.AfterID = cursorAfter(after)
 	q := store.New(tx)
 	rows, err := q.ListOpenAnomalies(ctx, p)
@@ -447,7 +457,16 @@ func (s *Service) ListForReview(ctx context.Context, tx pgx.Tx, f ReviewFilter) 
 	if err != nil {
 		return ReviewPage{}, err
 	}
-	page := ReviewPage{Counts: c}
+	kinds, err := q.ReviewKindCounts(ctx, store.ReviewKindCountsParams{
+		SellerID: f.SellerID, AllWarehouses: f.AllWarehouses, WarehouseIds: ids,
+	})
+	if err != nil {
+		return ReviewPage{}, fmt.Errorf("đếm việc cần xem theo loại: %w", err)
+	}
+	page := ReviewPage{Counts: c, KindCounts: make(map[string]int, len(kinds))}
+	for _, k := range kinds {
+		page.KindCounts[k.Kind] = int(k.N)
+	}
 	if len(rows) > limit {
 		rows = rows[:limit]
 		last := rows[limit-1]
@@ -458,6 +477,8 @@ func (s *Service) ListForReview(ctx context.Context, tx pgx.Tx, f ReviewFilter) 
 		it := ReviewItem{
 			AnomalyID: r.ID, ShipmentID: r.ShipmentID, OrderID: r.OrderID, OrderCode: r.OrderCode, Kind: r.Kind,
 			Label: lists.Label(r.Kind), Detail: detailStrings(r.Detail), CreatedAt: r.CreatedAt.UTC(),
+			CustomerID: r.CustomerID, ShipmentStatus: r.ShipmentStatus, CarrierKey: r.CarrierKey,
+			Tracking: r.TrackingCode.String,
 		}
 		// Task 628: lỗi hãng gần nhất (mã + thông điệp đã che) cho nhân viên đọc — chỉ khi ghi không quá
 		// carrierErrorWindow trước lúc mở việc (lỗi cũ không gắn vào việc Cần xem không liên quan về sau).

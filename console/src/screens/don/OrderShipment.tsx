@@ -1,9 +1,9 @@
 // Khối Vận chuyển của chi tiết đơn: mã vận đơn, trạng thái, phí, hỏi lại hãng, tin mẫu báo SPX hoàn hàng.
 import { useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Copy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
-import { markShipmentReturnMessaged, syncShipment, type Order, type Shipment } from "../../api";
+import { markShipmentReturnMessaged, resendShipment, syncShipment, type Order, type Shipment } from "../../api";
 import { unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { useNow } from "../../app/useNow";
@@ -17,6 +17,7 @@ import {
   SHIPMENT_HUE,
   Section,
   StatusBadge,
+  allowed,
   formatCount,
   formatDateTime,
 } from "../../shared/khung";
@@ -28,9 +29,11 @@ import {
   statusText,
   syncErrorText,
 } from "../shipping/shipmentRules";
-import { serviceName } from "../shipping/quoteRules";
+import { carrierName, serviceName } from "../shipping/quoteRules";
 import { AddressWait } from "./AddressWait";
+import { LOSS_NEED } from "./incidentRules";
 import { failToast } from "./orderActions";
+import { RecordLoss, lossText } from "./RecordLoss";
 import { afterShipmentWrite, shipmentKey, useCurrentShipment } from "../shipping/useShipment";
 
 export function OrderShipment({ o, can }: { o: Order; can: (p: string) => boolean }) {
@@ -55,6 +58,11 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
   const messaged = useWriteAction((key, b: { id: string }) =>
     unwrap(markShipmentReturnMessaged({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
   );
+  const resend = useWriteAction((key, b: { id: string }) =>
+    unwrap(resendShipment({ path: { id: b.id }, headers: { "Idempotency-Key": key } })),
+  );
+  // Giữ tin đang ghi: hãng vừa đổi trạng thái thì popup vẫn còn để báo, không tự biến mất.
+  const [loss, setLoss] = useState<NonNullable<Shipment["lossReport"]> | null>(null);
   const message = returnMessageText(s, o, "SPX");
   const manual = s.mode === "manual";
   const closed = isClosed(s.status);
@@ -64,8 +72,38 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
   if (s.fee !== undefined) facts.push({ k: "Phí vận chuyển", v: <Money value={s.fee} /> });
   if (s.weightGrams !== undefined) facts.push({ k: "Cân nặng", v: `${formatCount(s.weightGrams)} g` });
   if (s.options?.inspection === "none") facts.push({ k: "Cho xem hàng", v: "Không" });
+  const report = closed ? undefined : s.lossReport;
+  const writable = o.readOnly !== true;
+  const check = !closed && writable && !manual && (
+    <Button
+      variant="outline"
+      disabled={sync.pending}
+      onClick={() =>
+        void sync.run({ id: s.id }).then((r) => {
+          if (!r.ok) {
+            failToast("Chưa hỏi được hãng", r.error);
+            return;
+          }
+          toast.info("Đang hỏi hãng, có kết quả sẽ tự hiện");
+          void qc.invalidateQueries({ queryKey: shipmentKey(s.id) });
+        })
+      }
+    >
+      {sync.pending ? <Spinner /> : <RefreshCw />}
+      Kiểm tra với hãng
+    </Button>
+  );
   return (
-    <Section title="Vận chuyển" aside={<StatusBadge hue={SHIPMENT_HUE[s.status]}>{statusText(s)}</StatusBadge>}>
+    <Section
+      title="Vận chuyển"
+      aside={
+        report === undefined ? (
+          <StatusBadge hue={SHIPMENT_HUE[s.status]}>{statusText(s)}</StatusBadge>
+        ) : (
+          <StatusBadge hue="red">{report.kind === "lost" ? "Hãng báo mất" : "Hãng báo hỏng"}</StatusBadge>
+        )
+      }
+    >
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
@@ -76,29 +114,7 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
                 .join(" · ")}
             </div>
           </div>
-          {!closed && o.readOnly !== true && (
-            <div className="flex gap-2">
-              {!manual && (
-                <Button
-                  variant="outline"
-                  disabled={sync.pending}
-                  onClick={() =>
-                    void sync.run({ id: s.id }).then((r) => {
-                      if (!r.ok) {
-                        failToast("Chưa hỏi được hãng", r.error);
-                        return;
-                      }
-                      toast.info("Đang hỏi hãng, có kết quả sẽ tự hiện");
-                      void qc.invalidateQueries({ queryKey: shipmentKey(s.id) });
-                    })
-                  }
-                >
-                  {sync.pending ? <Spinner /> : <RefreshCw />}
-                  Kiểm tra với hãng
-                </Button>
-              )}
-            </div>
-          )}
+          {report === undefined && check}
         </div>
         <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           {facts.map(({ k, v }) => (
@@ -108,6 +124,60 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
             </div>
           ))}
         </dl>
+        {report !== undefined && (
+          <div className="flex flex-col gap-3 rounded-lg bg-st-red-bg p-3">
+            <div>
+              <p className="font-semibold text-st-red-fg">{lossText(s, report)}</p>
+              <p>
+                Đơn chưa khép: tồn và tiền thu hộ còn treo. Liên hệ {carrierName(s.carrierKey, "hãng")} làm hồ sơ bồi
+                thường.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {writable && allowed(LOSS_NEED, can) && (
+                <Button
+                  variant="destructive"
+                  onClick={() => {
+                    setLoss(report);
+                  }}
+                >
+                  Ghi hàng mất/hỏng
+                </Button>
+              )}
+              {check}
+            </div>
+          </div>
+        )}
+        {loss !== null && (
+          <RecordLoss
+            o={o}
+            s={s}
+            report={loss}
+            onClose={() => {
+              setLoss(null);
+            }}
+          />
+        )}
+        {s.createState === "not_sent" && !closed && (
+          <div className="flex flex-col items-start gap-3 rounded-lg bg-st-amber-bg p-3">
+            <p className="text-st-amber-fg">Hãng chưa nhận đơn này.</p>
+            {writable && can(PERM.shipmentShip) && (
+              <Button
+                variant="outline"
+                disabled={resend.pending}
+                onClick={() =>
+                  void resend.run({ id: s.id }).then((r) => {
+                    afterShipmentWrite(qc, s.id, o.id, r.ok ? r.data : null);
+                    if (r.ok) toast.info(`Đang gửi lại đơn ${o.code}, có kết quả sẽ tự hiện`);
+                    else failToast(`Chưa gửi lại được đơn ${o.code}`, r.error);
+                  })
+                }
+              >
+                {resend.pending && <Spinner />} Gửi lại hãng
+              </Button>
+            )}
+          </div>
+        )}
         {s.createState === "unknown" && (
           <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
             Chưa rõ hãng đã nhận. Bấm Kiểm tra với hãng, đừng gửi lại.

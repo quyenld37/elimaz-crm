@@ -99,7 +99,9 @@ function Status({ o, p, className }: { o: OrderListItem; p: RowProps; className?
         disabled={p.busy === o.id}
         className={cn("h-8 max-w-full justify-start gap-1 px-1", className)}
       >
-        <OrderStatusBadge o={{ ...o, backAtShop: o.shipment?.status === "returned" }} />
+        <OrderStatusBadge
+          o={{ ...o, backAtShop: o.shipment?.status === "returned", needsReview: o.shipment?.needsReview }}
+        />
         {p.busy === o.id ? <Spinner /> : <ChevronDown className="text-muted-foreground" />}
       </Button>
     </StatusMenu>

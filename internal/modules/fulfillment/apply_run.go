@@ -277,13 +277,17 @@ func (r *applyRun) applyStep(ctx context.Context, e CarrierEvent, d shipstate.De
 	if from == d.Next {
 		return nil
 	}
-	// Task 628: hãng báo đã hủy (không phải nhân viên ghi tay — SetManualStatus tự đóng kèm người làm) → việc hủy tay /
-	// không rõ đã hủy hết cần xem.
-	if d.Next == shipstate.Cancelled && r.in.Source != SrcStaff {
+	// Task 628: hãng báo đã hủy, hay hàng đã đi khi đang chờ hủy (không phải nhân viên ghi tay — SetManualStatus tự đóng
+	// kèm người làm) → việc hủy tay / không rõ đã hủy hết cần xem; để mở thì không nút nào đóng được nữa.
+	if (d.Next == shipstate.Cancelled || from == shipstate.CancelRequested) && r.in.Source != SrcStaff {
+		resolution := resolutionCarrierCancelled
+		if d.Next != shipstate.Cancelled {
+			resolution = resolutionCarrierMoved
+		}
 		if err := r.q.ResolveStaffCancelAnomalies(ctx, store.ResolveStaffCancelAnomaliesParams{
-			ShipmentID: r.sh.ID, Resolution: pgtype.Text{String: resolutionCarrierCancelled, Valid: true},
+			ShipmentID: r.sh.ID, Resolution: pgtype.Text{String: resolution, Valid: true},
 		}); err != nil {
-			return fmt.Errorf("đóng việc hủy khi hãng đã hủy: %w", err)
+			return fmt.Errorf("đóng việc hủy khi hãng đã trả lời: %w", err)
 		}
 	}
 	return r.emitChanged(ctx, from, d, e)

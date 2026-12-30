@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 )
@@ -126,14 +128,17 @@ func (h *handler) ListShipmentsForReview(ctx context.Context, params gen.ListShi
 	if err != nil {
 		return nil, err
 	}
-	f := fulfillment.ReviewFilter{Cursor: params.Cursor.Or(""), Limit: int(params.Limit.Or(0))}
+	f := fulfillment.ReviewFilter{Kinds: params.Kinds, Cursor: params.Cursor.Or(""), Limit: int(params.Limit.Or(0))}
 	var p fulfillment.ReviewPage
+	names := map[uuid.UUID]string{}
 	if err := h.inventoryRead(ctx, func(tx pgx.Tx, u identity.AuthUser) (err error) {
 		if f.SellerID, f.AllWarehouses, f.WarehouseIDs, err = listScope(ctx, tx, u); err != nil {
 			return err
 		}
-		p, err = svc.ListForReview(ctx, tx, f)
-		return err //nolint:wrapcheck // sentinel của fulfillment
+		if p, err = svc.ListForReview(ctx, tx, f); err != nil {
+			return err //nolint:wrapcheck // sentinel của fulfillment
+		}
+		return reviewCustomerNames(ctx, tx, p.Items, names)
 	}); err != nil {
 		return nil, fmt.Errorf("đọc việc cần xem: %w", err)
 	}
@@ -146,16 +151,38 @@ func (h *handler) ListShipmentsForReview(ctx context.Context, params gen.ListShi
 			CarrierCancelled: int32n(c.CarrierCancelled),
 		},
 	}
+	kinds := make(gen.ShipmentReviewPageKindCounts, len(p.KindCounts))
+	for k, n := range p.KindCounts {
+		kinds[k] = int32n(n)
+	}
+	out.KindCounts = gen.NewOptShipmentReviewPageKindCounts(kinds)
 	for _, it := range p.Items {
 		out.Items = append(out.Items, gen.ShipmentReviewItem{
 			AnomalyId: it.AnomalyID, ShipmentId: it.ShipmentID, OrderId: gen.NewOptUUID(it.OrderID), OrderCode: it.OrderCode,
 			Kind: it.Kind, Label: it.Label, Detail: gen.NewOptShipmentReviewItemDetail(it.Detail), CreatedAt: it.CreatedAt,
+			CustomerName: nonEmpty(names[it.CustomerID]), CarrierKey: nonEmpty(it.CarrierKey),
+			TrackingCode: nonEmpty(it.Tracking), ShipmentStatus: gen.NewOptShipmentStatus(gen.ShipmentStatus(it.ShipmentStatus)),
 		})
 	}
 	if p.Next != "" {
 		out.NextCursor = gen.NewOptString(p.Next)
 	}
 	return out, nil
+}
+
+// reviewCustomerNames đọc tên khách (hồ sơ gốc) của các việc items vào names, mỗi khách một lần; khách không còn → bỏ qua.
+func reviewCustomerNames(ctx context.Context, tx pgx.Tx, items []fulfillment.ReviewItem, names map[uuid.UUID]string) error {
+	for _, it := range items {
+		if _, seen := names[it.CustomerID]; seen {
+			continue
+		}
+		b, err := customer.Brief(ctx, tx, it.CustomerID)
+		if err != nil && !errors.Is(err, customer.ErrNotFound) {
+			return fmt.Errorf("đọc khách của việc cần xem: %w", err)
+		}
+		names[it.CustomerID] = string(b.FullName)
+	}
+	return nil
 }
 
 // int32n chặn số đếm vào int32 của hợp đồng.

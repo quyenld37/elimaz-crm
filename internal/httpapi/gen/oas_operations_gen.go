@@ -420,6 +420,7 @@ const (
 	RecordCareResultOperation               OperationName = "RecordCareResult"
 	RecordPartialDeliveryOperation          OperationName = "RecordPartialDelivery"
 	RecordPaymentOperation                  OperationName = "RecordPayment"
+	RecordShipmentLossOperation             OperationName = "RecordShipmentLoss"
 	RecordStocktakeCountOperation           OperationName = "RecordStocktakeCount"
 	RefreshAffiliatePayoutRunOperation      OperationName = "RefreshAffiliatePayoutRun"
 	RegenerateImagesOperation               OperationName = "RegenerateImages"

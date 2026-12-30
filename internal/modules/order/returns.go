@@ -485,6 +485,17 @@ func CarrierReturnFor(ctx context.Context, tx pgx.Tx, sellerID, shipmentID uuid.
 	return GetReturn(ctx, tx, sellerID, id)
 }
 
+// MarkCarrierFault đánh dấu phiếu carrier_return chưa hủy của vận đơn shipmentID (đơn orderID, bên gọi đã khóa) là lỗi
+// hãng (mất, hỏng hàng): đơn không tính vào số đơn hoàn của khách. Không có phiếu → không đổi gì.
+func MarkCarrierFault(ctx context.Context, tx pgx.Tx, orderID, shipmentID uuid.UUID, now time.Time) error {
+	if err := store.New(tx).MarkCarrierFault(ctx, store.MarkCarrierFaultParams{
+		Now: now.UTC(), OrderID: orderID, ShipmentID: shipmentID,
+	}); err != nil {
+		return fmt.Errorf("đánh dấu phiếu hoàn do lỗi hãng: %w", err)
+	}
+	return nil
+}
+
 // lockedReturn là phiếu đã khóa cùng đơn gốc, đơn trả hàng nếu có (và đơn thay thế khi được yêu cầu) đã khóa.
 type lockedReturn struct {
 	q           *store.Queries
