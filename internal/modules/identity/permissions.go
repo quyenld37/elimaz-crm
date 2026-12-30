@@ -242,6 +242,8 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"invoice.read", ScopeShop},
 	{"invoice.draft.create", ScopeShop},
 	{"invoice.draft.delete", ScopeShop},
+	// Thanh toán trực tuyến (docs/plan/thanh-toan-truc-tuyen.md): công tắc, hạn, tài khoản nhận tiền và khóa (TT-3).
+	{"payment.settings.manage", ScopeShop},
 }
 
 // Loại phạm vi của một grant.

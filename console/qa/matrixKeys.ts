@@ -57,6 +57,7 @@ export const ROW_KEYS: readonly RowKey[] = [
   k("Hóa đơn điện tử>Danh sách hóa đơn điện tử", "invoice.read"),
   k("Hóa đơn điện tử>Tạo hóa đơn điện tử nháp", "invoice.draft.create"),
   k("Hóa đơn điện tử>Xóa hóa đơn điện tử nháp", "invoice.draft.delete"),
+  k("Cài đặt thanh toán>Cổng thanh toán và Bank QR Code", "payment.settings.manage"),
   k("Bán hàng>Danh sách hóa đơn trả hàng", "order.return.read"),
   k("Bán hàng>Trả hàng từ đơn hàng online", "order.return"),
   k("Bán hàng>Trả hàng từ hóa đơn bán lẻ", "pos.return"),

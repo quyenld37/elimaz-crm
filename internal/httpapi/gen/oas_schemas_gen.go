@@ -22554,6 +22554,156 @@ func (s *CreateOrderRequestReferralRef) init() CreateOrderRequestReferralRef {
 	return m
 }
 
+// Ref: #/components/schemas/CreatePaymentAccountRequest
+type CreatePaymentAccountRequest struct {
+	Provider CreatePaymentAccountRequestProvider `json:"provider"`
+	// Mã BIN của ngân hàng, 6 chữ số.
+	BankBin  string `json:"bankBin"`
+	BankName string `json:"bankName"`
+	// Số tài khoản, 6 đến 19 chữ số.
+	AccountNumber string `json:"accountNumber"`
+	// Chủ tài khoản.
+	AccountName string `json:"accountName"`
+	// Active: đang dùng; paused: tạm dừng.
+	Status CreatePaymentAccountRequestStatus `json:"status"`
+}
+
+// GetProvider returns the value of Provider.
+func (s *CreatePaymentAccountRequest) GetProvider() CreatePaymentAccountRequestProvider {
+	return s.Provider
+}
+
+// GetBankBin returns the value of BankBin.
+func (s *CreatePaymentAccountRequest) GetBankBin() string {
+	return s.BankBin
+}
+
+// GetBankName returns the value of BankName.
+func (s *CreatePaymentAccountRequest) GetBankName() string {
+	return s.BankName
+}
+
+// GetAccountNumber returns the value of AccountNumber.
+func (s *CreatePaymentAccountRequest) GetAccountNumber() string {
+	return s.AccountNumber
+}
+
+// GetAccountName returns the value of AccountName.
+func (s *CreatePaymentAccountRequest) GetAccountName() string {
+	return s.AccountName
+}
+
+// GetStatus returns the value of Status.
+func (s *CreatePaymentAccountRequest) GetStatus() CreatePaymentAccountRequestStatus {
+	return s.Status
+}
+
+// SetProvider sets the value of Provider.
+func (s *CreatePaymentAccountRequest) SetProvider(val CreatePaymentAccountRequestProvider) {
+	s.Provider = val
+}
+
+// SetBankBin sets the value of BankBin.
+func (s *CreatePaymentAccountRequest) SetBankBin(val string) {
+	s.BankBin = val
+}
+
+// SetBankName sets the value of BankName.
+func (s *CreatePaymentAccountRequest) SetBankName(val string) {
+	s.BankName = val
+}
+
+// SetAccountNumber sets the value of AccountNumber.
+func (s *CreatePaymentAccountRequest) SetAccountNumber(val string) {
+	s.AccountNumber = val
+}
+
+// SetAccountName sets the value of AccountName.
+func (s *CreatePaymentAccountRequest) SetAccountName(val string) {
+	s.AccountName = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CreatePaymentAccountRequest) SetStatus(val CreatePaymentAccountRequestStatus) {
+	s.Status = val
+}
+
+type CreatePaymentAccountRequestProvider string
+
+const (
+	CreatePaymentAccountRequestProviderSepay CreatePaymentAccountRequestProvider = "sepay"
+)
+
+// AllValues returns all CreatePaymentAccountRequestProvider values.
+func (CreatePaymentAccountRequestProvider) AllValues() []CreatePaymentAccountRequestProvider {
+	return []CreatePaymentAccountRequestProvider{
+		CreatePaymentAccountRequestProviderSepay,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreatePaymentAccountRequestProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case CreatePaymentAccountRequestProviderSepay:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreatePaymentAccountRequestProvider) UnmarshalText(data []byte) error {
+	switch CreatePaymentAccountRequestProvider(data) {
+	case CreatePaymentAccountRequestProviderSepay:
+		*s = CreatePaymentAccountRequestProviderSepay
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Active: đang dùng; paused: tạm dừng.
+type CreatePaymentAccountRequestStatus string
+
+const (
+	CreatePaymentAccountRequestStatusActive CreatePaymentAccountRequestStatus = "active"
+	CreatePaymentAccountRequestStatusPaused CreatePaymentAccountRequestStatus = "paused"
+)
+
+// AllValues returns all CreatePaymentAccountRequestStatus values.
+func (CreatePaymentAccountRequestStatus) AllValues() []CreatePaymentAccountRequestStatus {
+	return []CreatePaymentAccountRequestStatus{
+		CreatePaymentAccountRequestStatusActive,
+		CreatePaymentAccountRequestStatusPaused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreatePaymentAccountRequestStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CreatePaymentAccountRequestStatusActive:
+		return []byte(s), nil
+	case CreatePaymentAccountRequestStatusPaused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreatePaymentAccountRequestStatus) UnmarshalText(data []byte) error {
+	switch CreatePaymentAccountRequestStatus(data) {
+	case CreatePaymentAccountRequestStatusActive:
+		*s = CreatePaymentAccountRequestStatusActive
+		return nil
+	case CreatePaymentAccountRequestStatusPaused:
+		*s = CreatePaymentAccountRequestStatusPaused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/CreatePayoutRunRequest
 type CreatePayoutRunRequest struct {
 	Period string                     `json:"period"`
@@ -28545,6 +28695,7 @@ func (*ErrorStatusCode) createLaunchRunRes()                {}
 func (*ErrorStatusCode) createLegacyReturnRes()             {}
 func (*ErrorStatusCode) createOpeningStocktakeRes()         {}
 func (*ErrorStatusCode) createOrderRes()                    {}
+func (*ErrorStatusCode) createPaymentAccountRes()           {}
 func (*ErrorStatusCode) createPosReturnRes()                {}
 func (*ErrorStatusCode) createPosSaleRes()                  {}
 func (*ErrorStatusCode) createProductRes()                  {}
@@ -28667,6 +28818,7 @@ func (*ErrorStatusCode) getOrderStatusMatrixRes()           {}
 func (*ErrorStatusCode) getOrderTimelineRes()               {}
 func (*ErrorStatusCode) getOriginalImageURLRes()            {}
 func (*ErrorStatusCode) getPageSettingsRes()                {}
+func (*ErrorStatusCode) getPaymentSettingsRes()             {}
 func (*ErrorStatusCode) getPermissionMatrixRes()            {}
 func (*ErrorStatusCode) getPickingListRes()                 {}
 func (*ErrorStatusCode) getPlatformHealthRes()              {}
@@ -28802,6 +28954,7 @@ func (*ErrorStatusCode) listOrderShipmentsRes()             {}
 func (*ErrorStatusCode) listOrderShippingAccountsRes()      {}
 func (*ErrorStatusCode) listOrdersRes()                     {}
 func (*ErrorStatusCode) listPagePostsRes()                  {}
+func (*ErrorStatusCode) listPaymentAccountsRes()            {}
 func (*ErrorStatusCode) listPendingDraftsRes()              {}
 func (*ErrorStatusCode) listPermissionsRes()                {}
 func (*ErrorStatusCode) listPosReturnsRes()                 {}
@@ -28876,6 +29029,8 @@ func (*ErrorStatusCode) putInvoiceSettingsRes()             {}
 func (*ErrorStatusCode) putInvoiceVariantNameRes()          {}
 func (*ErrorStatusCode) putLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) putOrderInvoiceBuyerRes()           {}
+func (*ErrorStatusCode) putPaymentAccountCredentialsRes()   {}
+func (*ErrorStatusCode) putPaymentSettingsRes()             {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
 func (*ErrorStatusCode) putViewLimitsRes()                  {}
 func (*ErrorStatusCode) quoteStaffCampaignsRes()            {}
@@ -29012,6 +29167,7 @@ func (*ErrorStatusCode) updateMyAccountRes()                {}
 func (*ErrorStatusCode) updateOrderRes()                    {}
 func (*ErrorStatusCode) updateOrderSettingsRes()            {}
 func (*ErrorStatusCode) updatePageSettingsRes()             {}
+func (*ErrorStatusCode) updatePaymentAccountRes()           {}
 func (*ErrorStatusCode) updateProductRes()                  {}
 func (*ErrorStatusCode) updateReplyTemplateRes()            {}
 func (*ErrorStatusCode) updateRoleRes()                     {}
@@ -54698,6 +54854,52 @@ func (o OptWebShippingChoice) Or(d WebShippingChoice) WebShippingChoice {
 	return d
 }
 
+// NewOptWebSitePayment returns new OptWebSitePayment with value set to v.
+func NewOptWebSitePayment(v WebSitePayment) OptWebSitePayment {
+	return OptWebSitePayment{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebSitePayment is optional WebSitePayment.
+type OptWebSitePayment struct {
+	Value WebSitePayment
+	Set   bool
+}
+
+// IsSet returns true if OptWebSitePayment was set.
+func (o OptWebSitePayment) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebSitePayment) Reset() {
+	var v WebSitePayment
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebSitePayment) SetTo(v WebSitePayment) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebSitePayment) Get() (v WebSitePayment, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebSitePayment) Or(d WebSitePayment) WebSitePayment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 type OptionText string
 
 // Ref: #/components/schemas/Order
@@ -60911,6 +61113,274 @@ func (s *Payment) SetCreatedAt(val time.Time) {
 
 func (*Payment) recordPaymentRes() {}
 
+// Tài khoản ngân hàng nhận tiền nối qua nhà cung cấp. Không có khóa: chỉ hasApiKey,
+// hasWebhookKey.
+// Ref: #/components/schemas/PaymentAccount
+type PaymentAccount struct {
+	ID       uuid.UUID              `json:"id"`
+	Provider PaymentAccountProvider `json:"provider"`
+	// Mã BIN của ngân hàng, 6 chữ số.
+	BankBin  string `json:"bankBin"`
+	BankName string `json:"bankName"`
+	// Số tài khoản, 6 đến 19 chữ số.
+	AccountNumber string `json:"accountNumber"`
+	// Chủ tài khoản.
+	AccountName string `json:"accountName"`
+	// Active: đang dùng; paused: tạm dừng.
+	Status PaymentAccountStatus `json:"status"`
+	// Đã lưu khóa API.
+	HasApiKey bool `json:"hasApiKey"`
+	// Đã lưu khóa webhook.
+	HasWebhookKey bool `json:"hasWebhookKey"`
+	// Đường dẫn nhận webhook trên máy chủ này, ví dụ /hooks/sepay/<mã>.
+	WebhookUrl string `json:"webhookUrl"`
+	// Lần kiểm kết nối gần nhất; vắng khi chưa kiểm hoặc vừa đổi tài khoản,
+	// đổi khóa.
+	LastCheckAt OptDateTime `json:"lastCheckAt"`
+	// Ok, hoặc mã lỗi của lần kiểm gần nhất.
+	LastCheckResult OptString `json:"lastCheckResult"`
+	// Lần nhà cung cấp gọi về gần nhất.
+	LastWebhookAt OptDateTime `json:"lastWebhookAt"`
+	Version       int64       `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *PaymentAccount) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetProvider returns the value of Provider.
+func (s *PaymentAccount) GetProvider() PaymentAccountProvider {
+	return s.Provider
+}
+
+// GetBankBin returns the value of BankBin.
+func (s *PaymentAccount) GetBankBin() string {
+	return s.BankBin
+}
+
+// GetBankName returns the value of BankName.
+func (s *PaymentAccount) GetBankName() string {
+	return s.BankName
+}
+
+// GetAccountNumber returns the value of AccountNumber.
+func (s *PaymentAccount) GetAccountNumber() string {
+	return s.AccountNumber
+}
+
+// GetAccountName returns the value of AccountName.
+func (s *PaymentAccount) GetAccountName() string {
+	return s.AccountName
+}
+
+// GetStatus returns the value of Status.
+func (s *PaymentAccount) GetStatus() PaymentAccountStatus {
+	return s.Status
+}
+
+// GetHasApiKey returns the value of HasApiKey.
+func (s *PaymentAccount) GetHasApiKey() bool {
+	return s.HasApiKey
+}
+
+// GetHasWebhookKey returns the value of HasWebhookKey.
+func (s *PaymentAccount) GetHasWebhookKey() bool {
+	return s.HasWebhookKey
+}
+
+// GetWebhookUrl returns the value of WebhookUrl.
+func (s *PaymentAccount) GetWebhookUrl() string {
+	return s.WebhookUrl
+}
+
+// GetLastCheckAt returns the value of LastCheckAt.
+func (s *PaymentAccount) GetLastCheckAt() OptDateTime {
+	return s.LastCheckAt
+}
+
+// GetLastCheckResult returns the value of LastCheckResult.
+func (s *PaymentAccount) GetLastCheckResult() OptString {
+	return s.LastCheckResult
+}
+
+// GetLastWebhookAt returns the value of LastWebhookAt.
+func (s *PaymentAccount) GetLastWebhookAt() OptDateTime {
+	return s.LastWebhookAt
+}
+
+// GetVersion returns the value of Version.
+func (s *PaymentAccount) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *PaymentAccount) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetProvider sets the value of Provider.
+func (s *PaymentAccount) SetProvider(val PaymentAccountProvider) {
+	s.Provider = val
+}
+
+// SetBankBin sets the value of BankBin.
+func (s *PaymentAccount) SetBankBin(val string) {
+	s.BankBin = val
+}
+
+// SetBankName sets the value of BankName.
+func (s *PaymentAccount) SetBankName(val string) {
+	s.BankName = val
+}
+
+// SetAccountNumber sets the value of AccountNumber.
+func (s *PaymentAccount) SetAccountNumber(val string) {
+	s.AccountNumber = val
+}
+
+// SetAccountName sets the value of AccountName.
+func (s *PaymentAccount) SetAccountName(val string) {
+	s.AccountName = val
+}
+
+// SetStatus sets the value of Status.
+func (s *PaymentAccount) SetStatus(val PaymentAccountStatus) {
+	s.Status = val
+}
+
+// SetHasApiKey sets the value of HasApiKey.
+func (s *PaymentAccount) SetHasApiKey(val bool) {
+	s.HasApiKey = val
+}
+
+// SetHasWebhookKey sets the value of HasWebhookKey.
+func (s *PaymentAccount) SetHasWebhookKey(val bool) {
+	s.HasWebhookKey = val
+}
+
+// SetWebhookUrl sets the value of WebhookUrl.
+func (s *PaymentAccount) SetWebhookUrl(val string) {
+	s.WebhookUrl = val
+}
+
+// SetLastCheckAt sets the value of LastCheckAt.
+func (s *PaymentAccount) SetLastCheckAt(val OptDateTime) {
+	s.LastCheckAt = val
+}
+
+// SetLastCheckResult sets the value of LastCheckResult.
+func (s *PaymentAccount) SetLastCheckResult(val OptString) {
+	s.LastCheckResult = val
+}
+
+// SetLastWebhookAt sets the value of LastWebhookAt.
+func (s *PaymentAccount) SetLastWebhookAt(val OptDateTime) {
+	s.LastWebhookAt = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PaymentAccount) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*PaymentAccount) createPaymentAccountRes()         {}
+func (*PaymentAccount) putPaymentAccountCredentialsRes() {}
+func (*PaymentAccount) updatePaymentAccountRes()         {}
+
+// Ref: #/components/schemas/PaymentAccountList
+type PaymentAccountList struct {
+	Items []PaymentAccount `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *PaymentAccountList) GetItems() []PaymentAccount {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *PaymentAccountList) SetItems(val []PaymentAccount) {
+	s.Items = val
+}
+
+func (*PaymentAccountList) listPaymentAccountsRes() {}
+
+type PaymentAccountProvider string
+
+const (
+	PaymentAccountProviderSepay PaymentAccountProvider = "sepay"
+)
+
+// AllValues returns all PaymentAccountProvider values.
+func (PaymentAccountProvider) AllValues() []PaymentAccountProvider {
+	return []PaymentAccountProvider{
+		PaymentAccountProviderSepay,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PaymentAccountProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case PaymentAccountProviderSepay:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PaymentAccountProvider) UnmarshalText(data []byte) error {
+	switch PaymentAccountProvider(data) {
+	case PaymentAccountProviderSepay:
+		*s = PaymentAccountProviderSepay
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Active: đang dùng; paused: tạm dừng.
+type PaymentAccountStatus string
+
+const (
+	PaymentAccountStatusActive PaymentAccountStatus = "active"
+	PaymentAccountStatusPaused PaymentAccountStatus = "paused"
+)
+
+// AllValues returns all PaymentAccountStatus values.
+func (PaymentAccountStatus) AllValues() []PaymentAccountStatus {
+	return []PaymentAccountStatus{
+		PaymentAccountStatusActive,
+		PaymentAccountStatusPaused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PaymentAccountStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case PaymentAccountStatusActive:
+		return []byte(s), nil
+	case PaymentAccountStatusPaused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PaymentAccountStatus) UnmarshalText(data []byte) error {
+	switch PaymentAccountStatus(data) {
+	case PaymentAccountStatusActive:
+		*s = PaymentAccountStatusActive
+		return nil
+	case PaymentAccountStatusPaused:
+		*s = PaymentAccountStatusPaused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type PaymentMethod string
 
 const (
@@ -61000,6 +61470,61 @@ func (s *PaymentPage) SetNextCursor(val OptString) {
 }
 
 func (*PaymentPage) listOrderPaymentsRes() {}
+
+// Cài đặt thanh toán trực tuyến của shop.
+// Ref: #/components/schemas/PaymentSettings
+type PaymentSettings struct {
+	// Nhận chuyển khoản QR trên web.
+	WebCheckoutEnabled bool `json:"webCheckoutEnabled"`
+	// Cho tạo link thanh toán trên đơn.
+	OrderLinkEnabled bool `json:"orderLinkEnabled"`
+	// Hạn thanh toán, từ 10 đến 120 phút.
+	ExpiresMinutes int   `json:"expiresMinutes"`
+	Version        int64 `json:"version"`
+}
+
+// GetWebCheckoutEnabled returns the value of WebCheckoutEnabled.
+func (s *PaymentSettings) GetWebCheckoutEnabled() bool {
+	return s.WebCheckoutEnabled
+}
+
+// GetOrderLinkEnabled returns the value of OrderLinkEnabled.
+func (s *PaymentSettings) GetOrderLinkEnabled() bool {
+	return s.OrderLinkEnabled
+}
+
+// GetExpiresMinutes returns the value of ExpiresMinutes.
+func (s *PaymentSettings) GetExpiresMinutes() int {
+	return s.ExpiresMinutes
+}
+
+// GetVersion returns the value of Version.
+func (s *PaymentSettings) GetVersion() int64 {
+	return s.Version
+}
+
+// SetWebCheckoutEnabled sets the value of WebCheckoutEnabled.
+func (s *PaymentSettings) SetWebCheckoutEnabled(val bool) {
+	s.WebCheckoutEnabled = val
+}
+
+// SetOrderLinkEnabled sets the value of OrderLinkEnabled.
+func (s *PaymentSettings) SetOrderLinkEnabled(val bool) {
+	s.OrderLinkEnabled = val
+}
+
+// SetExpiresMinutes sets the value of ExpiresMinutes.
+func (s *PaymentSettings) SetExpiresMinutes(val int) {
+	s.ExpiresMinutes = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PaymentSettings) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*PaymentSettings) getPaymentSettingsRes() {}
+func (*PaymentSettings) putPaymentSettingsRes() {}
 
 // Ref: #/components/schemas/Payout
 type Payout struct {
@@ -67650,6 +68175,97 @@ func (s *PutLoyaltySettingsRequest) SetSkipRedeemed(val bool) {
 
 // SetVersion sets the value of Version.
 func (s *PutLoyaltySettingsRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// Ref: #/components/schemas/PutPaymentAccountCredentialsRequest
+type PutPaymentAccountCredentialsRequest struct {
+	// Khóa API. Chỉ ghi, không bao giờ trả lại; vắng hoặc rỗng thì giữ khóa đang lưu.
+	ApiKey OptString `json:"apiKey"`
+	// Khóa webhook. Chỉ ghi, không bao giờ trả lại; vắng hoặc rỗng thì giữ khóa đang
+	// lưu.
+	WebhookKey OptString `json:"webhookKey"`
+	Version    int64     `json:"version"`
+}
+
+// GetApiKey returns the value of ApiKey.
+func (s *PutPaymentAccountCredentialsRequest) GetApiKey() OptString {
+	return s.ApiKey
+}
+
+// GetWebhookKey returns the value of WebhookKey.
+func (s *PutPaymentAccountCredentialsRequest) GetWebhookKey() OptString {
+	return s.WebhookKey
+}
+
+// GetVersion returns the value of Version.
+func (s *PutPaymentAccountCredentialsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetApiKey sets the value of ApiKey.
+func (s *PutPaymentAccountCredentialsRequest) SetApiKey(val OptString) {
+	s.ApiKey = val
+}
+
+// SetWebhookKey sets the value of WebhookKey.
+func (s *PutPaymentAccountCredentialsRequest) SetWebhookKey(val OptString) {
+	s.WebhookKey = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PutPaymentAccountCredentialsRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// Ref: #/components/schemas/PutPaymentSettingsRequest
+type PutPaymentSettingsRequest struct {
+	// Nhận chuyển khoản QR trên web.
+	WebCheckoutEnabled bool `json:"webCheckoutEnabled"`
+	// Cho tạo link thanh toán trên đơn.
+	OrderLinkEnabled bool `json:"orderLinkEnabled"`
+	// Hạn thanh toán, từ 10 đến 120 phút.
+	ExpiresMinutes int   `json:"expiresMinutes"`
+	Version        int64 `json:"version"`
+}
+
+// GetWebCheckoutEnabled returns the value of WebCheckoutEnabled.
+func (s *PutPaymentSettingsRequest) GetWebCheckoutEnabled() bool {
+	return s.WebCheckoutEnabled
+}
+
+// GetOrderLinkEnabled returns the value of OrderLinkEnabled.
+func (s *PutPaymentSettingsRequest) GetOrderLinkEnabled() bool {
+	return s.OrderLinkEnabled
+}
+
+// GetExpiresMinutes returns the value of ExpiresMinutes.
+func (s *PutPaymentSettingsRequest) GetExpiresMinutes() int {
+	return s.ExpiresMinutes
+}
+
+// GetVersion returns the value of Version.
+func (s *PutPaymentSettingsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetWebCheckoutEnabled sets the value of WebCheckoutEnabled.
+func (s *PutPaymentSettingsRequest) SetWebCheckoutEnabled(val bool) {
+	s.WebCheckoutEnabled = val
+}
+
+// SetOrderLinkEnabled sets the value of OrderLinkEnabled.
+func (s *PutPaymentSettingsRequest) SetOrderLinkEnabled(val bool) {
+	s.OrderLinkEnabled = val
+}
+
+// SetExpiresMinutes sets the value of ExpiresMinutes.
+func (s *PutPaymentSettingsRequest) SetExpiresMinutes(val int) {
+	s.ExpiresMinutes = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PutPaymentSettingsRequest) SetVersion(val int64) {
 	s.Version = val
 }
 
@@ -87221,6 +87837,167 @@ func (s *UpdatePageSettingsRequest) SetExpectedVersion(val int32) {
 	s.ExpectedVersion = val
 }
 
+// Ref: #/components/schemas/UpdatePaymentAccountRequest
+type UpdatePaymentAccountRequest struct {
+	Provider UpdatePaymentAccountRequestProvider `json:"provider"`
+	// Mã BIN của ngân hàng, 6 chữ số.
+	BankBin  string `json:"bankBin"`
+	BankName string `json:"bankName"`
+	// Số tài khoản, 6 đến 19 chữ số.
+	AccountNumber string `json:"accountNumber"`
+	// Chủ tài khoản.
+	AccountName string `json:"accountName"`
+	// Active: đang dùng; paused: tạm dừng.
+	Status  UpdatePaymentAccountRequestStatus `json:"status"`
+	Version int64                             `json:"version"`
+}
+
+// GetProvider returns the value of Provider.
+func (s *UpdatePaymentAccountRequest) GetProvider() UpdatePaymentAccountRequestProvider {
+	return s.Provider
+}
+
+// GetBankBin returns the value of BankBin.
+func (s *UpdatePaymentAccountRequest) GetBankBin() string {
+	return s.BankBin
+}
+
+// GetBankName returns the value of BankName.
+func (s *UpdatePaymentAccountRequest) GetBankName() string {
+	return s.BankName
+}
+
+// GetAccountNumber returns the value of AccountNumber.
+func (s *UpdatePaymentAccountRequest) GetAccountNumber() string {
+	return s.AccountNumber
+}
+
+// GetAccountName returns the value of AccountName.
+func (s *UpdatePaymentAccountRequest) GetAccountName() string {
+	return s.AccountName
+}
+
+// GetStatus returns the value of Status.
+func (s *UpdatePaymentAccountRequest) GetStatus() UpdatePaymentAccountRequestStatus {
+	return s.Status
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdatePaymentAccountRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetProvider sets the value of Provider.
+func (s *UpdatePaymentAccountRequest) SetProvider(val UpdatePaymentAccountRequestProvider) {
+	s.Provider = val
+}
+
+// SetBankBin sets the value of BankBin.
+func (s *UpdatePaymentAccountRequest) SetBankBin(val string) {
+	s.BankBin = val
+}
+
+// SetBankName sets the value of BankName.
+func (s *UpdatePaymentAccountRequest) SetBankName(val string) {
+	s.BankName = val
+}
+
+// SetAccountNumber sets the value of AccountNumber.
+func (s *UpdatePaymentAccountRequest) SetAccountNumber(val string) {
+	s.AccountNumber = val
+}
+
+// SetAccountName sets the value of AccountName.
+func (s *UpdatePaymentAccountRequest) SetAccountName(val string) {
+	s.AccountName = val
+}
+
+// SetStatus sets the value of Status.
+func (s *UpdatePaymentAccountRequest) SetStatus(val UpdatePaymentAccountRequestStatus) {
+	s.Status = val
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdatePaymentAccountRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+type UpdatePaymentAccountRequestProvider string
+
+const (
+	UpdatePaymentAccountRequestProviderSepay UpdatePaymentAccountRequestProvider = "sepay"
+)
+
+// AllValues returns all UpdatePaymentAccountRequestProvider values.
+func (UpdatePaymentAccountRequestProvider) AllValues() []UpdatePaymentAccountRequestProvider {
+	return []UpdatePaymentAccountRequestProvider{
+		UpdatePaymentAccountRequestProviderSepay,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdatePaymentAccountRequestProvider) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdatePaymentAccountRequestProviderSepay:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdatePaymentAccountRequestProvider) UnmarshalText(data []byte) error {
+	switch UpdatePaymentAccountRequestProvider(data) {
+	case UpdatePaymentAccountRequestProviderSepay:
+		*s = UpdatePaymentAccountRequestProviderSepay
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Active: đang dùng; paused: tạm dừng.
+type UpdatePaymentAccountRequestStatus string
+
+const (
+	UpdatePaymentAccountRequestStatusActive UpdatePaymentAccountRequestStatus = "active"
+	UpdatePaymentAccountRequestStatusPaused UpdatePaymentAccountRequestStatus = "paused"
+)
+
+// AllValues returns all UpdatePaymentAccountRequestStatus values.
+func (UpdatePaymentAccountRequestStatus) AllValues() []UpdatePaymentAccountRequestStatus {
+	return []UpdatePaymentAccountRequestStatus{
+		UpdatePaymentAccountRequestStatusActive,
+		UpdatePaymentAccountRequestStatusPaused,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s UpdatePaymentAccountRequestStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case UpdatePaymentAccountRequestStatusActive:
+		return []byte(s), nil
+	case UpdatePaymentAccountRequestStatusPaused:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *UpdatePaymentAccountRequestStatus) UnmarshalText(data []byte) error {
+	switch UpdatePaymentAccountRequestStatus(data) {
+	case UpdatePaymentAccountRequestStatusActive:
+		*s = UpdatePaymentAccountRequestStatusActive
+		return nil
+	case UpdatePaymentAccountRequestStatusPaused:
+		*s = UpdatePaymentAccountRequestStatusPaused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/UpdateProductRequest
 type UpdateProductRequest struct {
 	Version     int64            `json:"version"`
@@ -96667,7 +97444,8 @@ type WebSiteInfo struct {
 	Representative OptString `json:"representative"`
 	MoitUrl        OptString `json:"moitUrl"`
 	// Hộ kinh doanh; false là công ty.
-	Household bool `json:"household"`
+	Household bool              `json:"household"`
+	Payment   OptWebSitePayment `json:"payment"`
 }
 
 // GetHotline returns the value of Hotline.
@@ -96745,6 +97523,11 @@ func (s *WebSiteInfo) GetHousehold() bool {
 	return s.Household
 }
 
+// GetPayment returns the value of Payment.
+func (s *WebSiteInfo) GetPayment() OptWebSitePayment {
+	return s.Payment
+}
+
 // SetHotline sets the value of Hotline.
 func (s *WebSiteInfo) SetHotline(val OptString) {
 	s.Hotline = val
@@ -96820,6 +97603,11 @@ func (s *WebSiteInfo) SetHousehold(val bool) {
 	s.Household = val
 }
 
+// SetPayment sets the value of Payment.
+func (s *WebSiteInfo) SetPayment(val OptWebSitePayment) {
+	s.Payment = val
+}
+
 // WebSiteInfoHeaders wraps WebSiteInfo with response headers.
 type WebSiteInfoHeaders struct {
 	ETag     OptString
@@ -96852,6 +97640,35 @@ func (*WebSiteInfoHeaders) webSiteRes() {}
 type WebSiteNotModified struct{}
 
 func (*WebSiteNotModified) webSiteRes() {}
+
+// Cách thanh toán trực tuyến website được hiện (TT-3).
+// Ref: #/components/schemas/WebSitePayment
+type WebSitePayment struct {
+	// Công tắc web bật và tài khoản nhận tiền đang dùng, đủ khóa.
+	BankQrEnabled bool `json:"bankQrEnabled"`
+	// Hạn thanh toán của đơn mới, phút.
+	ExpiresMinutes int `json:"expiresMinutes"`
+}
+
+// GetBankQrEnabled returns the value of BankQrEnabled.
+func (s *WebSitePayment) GetBankQrEnabled() bool {
+	return s.BankQrEnabled
+}
+
+// GetExpiresMinutes returns the value of ExpiresMinutes.
+func (s *WebSitePayment) GetExpiresMinutes() int {
+	return s.ExpiresMinutes
+}
+
+// SetBankQrEnabled sets the value of BankQrEnabled.
+func (s *WebSitePayment) SetBankQrEnabled(val bool) {
+	s.BankQrEnabled = val
+}
+
+// SetExpiresMinutes sets the value of ExpiresMinutes.
+func (s *WebSitePayment) SetExpiresMinutes(val int) {
+	s.ExpiresMinutes = val
+}
 
 // Ref: #/components/schemas/WebSold30
 type WebSold30 struct {

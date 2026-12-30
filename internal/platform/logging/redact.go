@@ -108,6 +108,10 @@ func redactValue(v any, depth int) any {
 	if lv, ok := v.(slog.LogValuer); ok {
 		return redactSlogValue(slog.AnyValue(lv).Resolve(), depth)
 	}
+	// Con trỏ rỗng vẫn thỏa json.Marshaler khi kiểu gốc có MarshalJSON (*time.Time); gọi vào là panic.
+	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Pointer && rv.IsNil() {
+		return nil
+	}
 	switch x := v.(type) {
 	case error:
 		return ErrorText(x)

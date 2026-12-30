@@ -6,6 +6,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/events"
+	"elimaz.com.vn/crm/internal/platform/fieldcrypt"
 	"elimaz.com.vn/crm/internal/platform/files"
 	"elimaz.com.vn/crm/internal/platform/metrics"
 	"elimaz.com.vn/crm/internal/platform/observability"
@@ -29,6 +30,8 @@ type Deps struct {
 	Files   files.FileStore
 	Alerter observability.Alerter
 	Metrics *metrics.Registry
+	// Keys niêm, mở khóa API và khóa webhook của tài khoản nhà cung cấp (nil: ErrKeysMissing khi cần).
+	Keys *fieldcrypt.Keyring
 	// Now là đồng hồ (nil: time.Now).
 	Now func() time.Time
 }

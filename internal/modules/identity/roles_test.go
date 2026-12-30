@@ -70,6 +70,8 @@ func TestDefaultRoles_Loyalty(t *testing.T) {
 		"invoice.read":            {"owner"},
 		"invoice.draft.create":    {"owner"},
 		"invoice.draft.delete":    {"owner"},
+		// Thanh toán trực tuyến (TT-3): mặc định chỉ Chủ.
+		"payment.settings.manage": {"owner"},
 	} {
 		if got := rolesWith(p); !slices.Equal(got, want) {
 			t.Errorf("nhóm có %s = %v, mong %v", p, got, want)

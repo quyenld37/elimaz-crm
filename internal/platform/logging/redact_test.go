@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
@@ -79,6 +80,14 @@ func TestRedactStructsPointersMarshalers(t *testing.T) {
 		if !strings.Contains(s, keep) {
 			t.Errorf("mất %q: %s", keep, s)
 		}
+	}
+}
+
+// Con trỏ rỗng có MarshalJSON (như *time.Time trong struct) ghi null, không panic.
+func TestRedactNilMarshalerPointer(t *testing.T) {
+	out, err := json.Marshal(logging.Redact(struct{ At *time.Time }{}, 8))
+	if err != nil || string(out) != `{"At":null}` {
+		t.Fatalf("con trỏ rỗng: %s, %v", out, err)
 	}
 }
 
