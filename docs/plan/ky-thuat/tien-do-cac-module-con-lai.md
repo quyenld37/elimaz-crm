@@ -275,3 +275,17 @@ Plan: `../tien-cod.md` bản 2, `doi-soat-may-chu.md`. Chủ shop bảo triển 
 | DS-3 | Quyền cho kế toán | Opus | ✅ Xong | 30/12 | PR #360 đã gộp, CI xanh |
 | DS-4 | Chặn chốt bảng kê không ghi được dòng nào | Sonnet | ✅ Xong | 30/12 | PR #359 đã gộp, CI xanh |
 | Màn 9 | Nối API thật, chạy thử trọn luồng | Opus | ⬜ Chưa |  |  |
+
+## Kênh bán: bán tại quầy
+
+Plan: `../kenh-ban.md` Phần A, `kenh-ban-quay-may-chu.md`. Màn A1 đến A8: chủ shop chốt 30/12 (pull request 352, 363, 365).
+
+| Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
+|---|---|---|---|---|---|
+| Q-1 | Kênh `store`, ba quyền | Sonnet | ⬜ Chưa | | |
+| Q-2 | Sổ ca | Opus | ⬜ Chưa | | |
+| Q-3 | Lệnh bán, danh sách và chi tiết hóa đơn | Opus | ⬜ Chưa | | |
+| Q-4 | Trả hàng tại quầy, đổi hàng | Opus | ⬜ Chưa | | |
+| Q-5 | Kiểu phiếu kho, mẫu in | Sonnet | ⬜ Chưa | | |
+| Q-6 | Nối màn | Opus | ⬜ Chưa | | |
+| Q-7 | Chạy thử trọn luồng trên trang thật | Opus | ⬜ Chưa | | |

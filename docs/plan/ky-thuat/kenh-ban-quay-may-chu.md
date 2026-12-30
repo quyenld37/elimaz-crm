@@ -1,0 +1,241 @@
+# Bán tại quầy, phần máy chủ (việc A9): plan kỹ thuật
+
+> **Cho phiên code:** mỗi mục "PR" là một nhánh và một pull request. Làm lần lượt, bước nào xong đánh dấu `- [x]`.
+> Đọc trước: `luat-chung-3-module.md` (mục "Mọi PR máy chủ"), `docs/plan/kenh-ban.md` Phần A,
+> `console/src/screens/quay/pendingApi.ts` (hợp đồng màn hình đang chờ). Tiến độ ghi ở `tien-do-cac-module-con-lai.md`.
+> Tên hàm, số dòng lấy từ `main` ngày 30/12 (`ece730072`): trước khi code đọc lại, khác thì theo mã và ghi vào đây.
+
+Trạng thái: **bản 1, 30/12/2026.** Chủ shop đã duyệt `docs/plan/kenh-ban.md` bản 2 và chốt giao diện A1 đến A8.
+
+**Mục tiêu:** các màn bán tại quầy đang chạy bằng dữ liệu giả chạy được bằng máy chủ thật: mở ca, bán, trả, đổi, kết
+ca; tồn, tiền, báo cáo, hồ sơ khách ra đúng số.
+
+## Cách làm, tóm tắt
+
+- **Hóa đơn quầy là một đơn hàng bình thường:** `channel = 'store'`, `order_type = 'ship'`, đi hết `new → confirmed →
+  delivered` trong một transaction. Không thêm trạng thái, không thêm loại đơn. Nhờ vậy doanh thu, giá vốn, thống kê
+  khách, phiếu trả dùng lại mã đang chạy.
+- **Module mới `internal/modules/pos`, schema `pos`.** Nó giữ ca, chi phí trong ca, phần riêng của hóa đơn quầy (ca,
+  khách đưa, tiền thừa) và điều phối lệnh bán, lệnh trả. `pos` được nhập `order`, `cash`, `customer`, `catalog`; không
+  module nào nhập `pos` (`tests/arch/boundaries_test.go`). Không nhét vào `cash` vì lệnh bán phải khóa ca trước khách
+  và đơn, trái vị trí nhóm 9 của `cash`.
+- **Tồn đi đúng đường của đơn:** `inventory.Writer.Reserve` với `AllowNegative = false` → `StartTransitByItems` →
+  `ConsumeByItems`, cùng transaction. Không thêm `doc_type`: giá vốn (`inventory.order_item_costs_v`) đọc theo
+  reservation và `doc_type = 'order'`. Kiểu "Bán lẻ" ở Kho suy từ `channel` của đơn.
+- **Tiền thu ghi vào `cash.payments`** bằng `cash.RecordPayment` (`cash`, `bank_transfer`, `exchange_credit`) lúc đơn
+  còn `confirmed`, rồi mới chuyển `delivered`. `cod_amount` vì thế bằng 0, đơn không vào đối soát COD.
+- **Số của ca tính lúc đọc** từ `pos.sales`, `pos.returns`, `pos.shift_expenses` theo `shift_id`; kết ca thì chép số
+  đó vào dòng ca, sau đó không đổi nữa.
+- **"Khách lẻ" là một hồ sơ hệ thống cho mỗi tenant** (`orders.customer_id` là NOT NULL; bỏ ràng buộc này phải sửa mọi
+  câu nối bảng khách). Hồ sơ có cờ `is_walk_in`, không hiện ở danh sách khách, không tính thống kê, không báo trùng.
+  Với người dùng: bán cho khách lẻ không sinh hồ sơ nào, đúng plan.
+
+**Công nghệ:** Go, pgx, sqlc, ogen, goose. Không thêm thư viện.
+
+## Chỗ dễ sai, người soát xem kỹ
+
+1. Hai máy cùng bán món cuối cùng: một bên phải nhận `out_of_stock`, tồn không âm. `TestSell_LastUnitParallel` (Q-3).
+2. Bấm Lưu hai lần, hoặc `WriteTx` chạy lại: một hóa đơn, một lần trừ tồn, một lần ghi thu. `TestSell_Replay` (Q-3).
+3. Kênh nào khác `web` hiện được bán âm (`staffOrder`, `create_m2.go:84`). `store` phải bị chặn.
+   `TestSell_NoOversell` (Q-3).
+4. Kết ca trong lúc máy khác đang lưu hóa đơn: hóa đơn hoặc vào ca trước khi kết, hoặc bị từ chối `shift_closed`;
+   không có hóa đơn nào gắn vào ca đã kết mà thiếu trong số kết ca. `TestClose_RaceWithSale` (Q-3).
+5. Thứ tự khóa mới: ca (4a) → khách (5) → đơn (7) → `cash` (9) → `promotion` (10) → tồn (11). `RecordPayment` chạy sau
+   `Reserve` trong cùng transaction: đọc xem nó có khóa dòng có sẵn nào của nhóm 9 không; có thì đổi thứ tự gọi hoặc
+   dừng, báo. `TestSell_NoDeadlockWithOrderEdit` (Q-3).
+6. Đơn `delivered` không có vận đơn: `OnShipmentEvent`, đối soát COD, tự gửi hãng, danh sách "chờ gửi" không được nhặt
+   nó. `TestStoreSale_InvisibleToFulfillment` (Q-3).
+7. Tiền trả hàng mở hai lần: consumer `cash/internal/refunds/consumer.go:65` tự mở khoản phải hoàn khi có phiếu trả;
+   lệnh trả tại quầy chi hoàn ngay. `TestPosReturn_RefundOnce` (Q-4).
+8. Một phiếu trả bị trừ tiền vào hai hóa đơn mới. `TestExchange_CreditOnceParallel` (Q-4).
+9. Đơn đổi hàng của quầy không được sinh hoa hồng CTV: `order_type = 'exchange'` lọt qua hai chốt chặn khi đơn gốc có
+   CTV (`affiliate/orders.go:638`). Hóa đơn quầy luôn là `ship`, kênh `store`. `TestAffiliate_StoreSaleNoCommission` (Q-3).
+10. Nhân viên bị giới hạn theo Page chỉ thấy đơn có `channel_account_id` khớp: hóa đơn quầy sẽ biến mất với họ.
+    Hóa đơn quầy xem theo quyền `pos.sell`, không theo Page. `TestListPosSales_PageLimitedStaff` (Q-3).
+11. Cảnh báo đơn trùng (`order/duplicates.go:142`) sẽ gắn cờ khách mua hai hóa đơn liền nhau. Bỏ qua kênh `store`.
+    `TestDuplicates_SkipStore` (Q-3).
+12. Số ca dùng giờ Việt Nam cho "ca hôm qua" (`shift_stale`); lưu UTC. `TestShift_StaleAtMidnightVN` (Q-2).
+
+## Khác với `pendingApi.ts`, nối màn (Q-6) sửa theo máy chủ
+
+| Màn hình đang gửi | Máy chủ |
+|---|---|
+| `unitPrice` đã trừ chiến dịch, không gửi mã chiến dịch | Máy chủ tự tính chiến dịch (`AutoCampaign`), so `unitPrice`; khác → 409 `campaign_changed` |
+| `insufficient_stock` | Dùng mã sẵn có của đơn: 409 `out_of_stock` |
+| `return_exceeds` | Dùng mã sẵn có: 422 `return_qty_exceeds` |
+| `sellerId` (NV bán hàng) | Ghi vào `orders.care_by`; `SellerID` của máy chủ là người bán (merchant) |
+| `note` | Một dòng `ord.order_notes` |
+| Khách mới có giới tính, ngày sinh, nguồn, địa chỉ, ghi chú | `pos` gọi module `customer` tạo hồ sơ trước, rồi lên đơn bằng `customerId` |
+| `tendered`, tiền thừa, `shiftId` | `pos.sales` |
+| Hình thức hoàn (`method`) của phiếu trả | `pos.returns` |
+
+Mã lỗi mới: `shift_not_open`, `shift_stale`, `shift_already_open`, `shift_closed`, `shift_changed`, `payment_short`,
+`refund_mismatch`, `return_credit_used`, `return_credit_exceeds`. Trước khi thêm `note_required`, `fee_exceeds`,
+`sale_fully_returned`: tìm mã cùng nghĩa đang có, có thì dùng lại.
+
+## Thứ tự và cổng chặn
+
+| PR | Việc | Cổng | Model |
+|---|---|---|---|
+| Q-1 | Kênh `store`, ba quyền | Không | Sonnet |
+| Q-2 | Sổ ca: mở, chi phí, kết, lịch sử | Q-1 | Opus |
+| Q-3 | Lệnh bán, danh sách và chi tiết hóa đơn | Q-2 | Opus |
+| Q-4 | Trả hàng tại quầy, trừ tiền trả vào hóa đơn mới | Q-3 | Opus |
+| Q-5 | Kiểu phiếu kho, mẫu in "Hóa đơn bán lẻ" | Q-3 | Sonnet |
+| Q-6 | Nối màn, xóa `pendingApi.ts` và bộ giả | Q-4, Q-5 | Opus |
+| Q-7 | Chạy thử trọn luồng trên trang thật | Q-6, chủ shop OK deploy | Opus |
+
+Cả Q-1 đến Q-5 chạm tiền, đơn, tồn, quyền hoặc database: **đều qua `reviewer`**; PR của Opus gọi `reviewer` với
+`model: opus`. Migration: lúc viết plan số lớn nhất trên `main` là 0882; 0883, 0884 đang nằm ở nhánh Tích điểm chưa
+gộp. Mỗi PR lấy số kế tiếp chưa dùng trên `origin/main` lúc mở nhánh và kiểm lại trước khi gộp.
+
+Khóa theo ADR-46: thêm nhóm **4a `pos`**: `pos.shifts` → `pos.returns`, đứng sau `catalog`, trước `customer`. Mọi lệnh
+ghi của quầy khóa dòng ca trước tiên (`FOR UPDATE`). `pos.sales`, `pos.shift_expenses` chỉ chèn. Sửa ADR-46 trong PR
+tạo bảng (Q-2).
+
+---
+
+## PR Q-1. Kênh `store` và ba quyền
+
+**Tệp:** migration mới (nới CHECK kênh của `ord.orders` ở 0117 và của lô mã giảm giá ở 0206, theo cách 0540 nới
+`doc_type`; backfill quyền cho vai trò đã chỉnh tay, chép 0878); `internal/modules/order/order.go`,
+`create_m2.go` (whitelist kênh); `internal/modules/promotion/manage.go:434`; `internal/modules/reporting/{dashboard.go,
+filter.go, labels.go}`; `internal/modules/identity/{permissions.go, roles.go, functions.tsv}`; `docs/quyen.md`,
+`docs/plan/phan-quyen-bang-khop.md`; `openapi/openapi.yaml` (bốn chỗ liệt kê kênh); console: `shared/orderReport.ts`,
+`screens/don/{OrderDetail.tsx, linkFilters.ts}`, `screens/reports/ledger/ledgerData.ts`, `screens/reports/cells.ts`.
+
+- Kênh `store`, nhãn "Cửa hàng". `POST /api/v1/orders` **không** nhận `store`: whitelist của form đơn giữ nguyên, chỉ
+  lệnh bán của `pos` (Q-3) tạo được. Test: `TestCreate_StoreChannelRefused`.
+- Ba quyền: `pos.sell` (Bán tại quầy: lập và xem hóa đơn), `pos.return` (Trả hàng tại quầy), `pos.shift` (Kết ca: mở
+  ca, chi phí, kết ca, lịch sử, Báo cáo kết ca).
+- `functions.tsv`: mở các dòng `them-hoa-don-ban-le`, `danh-sach-hoa-don-ban-le`, `chi-tiet-hoa-don`,
+  `in-hoa-don-ban-hang` (`pos.sell`), `tra-hang-tu-hoa-don-ban-le` (`pos.return`); thêm một dòng "Kết ca" (`pos.shift`).
+  Vai trò mặc định: `cashier`, `store_manager`, `cs_lead`, `director` có cả ba.
+- Báo cáo: `store` vào danh sách kênh của Tổng quan, Doanh thu, Kênh bán. Chưa có đơn nào nên số bằng 0; test ca rỗng.
+- [ ] Test viết trước: `TestPermissionsDoc_MatchesCode` (sửa `docs/quyen.md` cùng commit), `TestCreate_StoreChannelRefused`,
+  `TestOverview_StoreChannelRow`, test backfill quyền.
+- [ ] `make gen`, `go build ./...`, `go vet ./...`; console `tsc`, `eslint`, `vitest` các thư mục đã sửa.
+- [ ] `reviewer`, mở pull request, CI xanh.
+
+## PR Q-2. Sổ ca
+
+**Tệp:** migration `pos` (schema, `pos.shifts`, `pos.shift_expenses`, RLS, GRANT); `internal/modules/pos/{shift.go,
+shift_test.go}`, `queries/pos/*.sql`, `sqlc.yaml`; `internal/httpapi/{handlers_pos_shift.go, errors_pos.go}`;
+`openapi/openapi.yaml`; `tests/arch/boundaries_test.go`; `docs/adr/0046-thu-tu-khoa.md`; `docs/danh-muc-dung-chung.md`
+nếu có hàm dùng chung.
+
+```sql
+pos.shifts (id, tenant_id, opened_at, opened_by, opening_cash bigint CHECK (>= 0),
+            closed_at, closed_by, counted_cash, close_note,
+            -- chép lúc kết, NULL khi ca còn mở:
+            sale_count, revenue, cash_sales, bank_sales, cash_refunds, bank_refunds, expenses)
+UNIQUE (tenant_id) WHERE closed_at IS NULL            -- một cửa hàng, một ca mở
+pos.shift_expenses (id, tenant_id, shift_id, at, amount bigint CHECK (> 0), reason, by)   -- chỉ chèn
+```
+
+Đường API như `pendingApi.ts`: `GET /pos/shifts/current`, `POST /pos/shifts`, `GET /pos/shifts/{id}`,
+`POST /pos/shifts/{id}/expenses`, `POST /pos/shifts/{id}/close`, `GET /pos/shifts` (kèm `summary` của mọi ca khớp bộ
+lọc). Tất cả cần `pos.shift`, riêng `GET /pos/shifts/current` cần `pos.sell` hoặc `pos.shift`.
+
+- Tiền mặt cuối ca = tiền đầu ca + tiền mặt bán − trả hàng tiền mặt − chi phí. Ở Q-2 chưa có bán, trả: hàm tính tổng
+  nhận hai nguồn đó qua câu SQL trả 0 dòng, Q-3 và Q-4 nối bảng vào.
+- Kết ca: khóa dòng ca, tính lại; `expectedCash` khác số vừa tính → 409 `shift_changed`; chênh lệch khác 0 mà thiếu ghi
+  chú → 422; ca đã kết → 409 `shift_closed`. Lý do chi phí, ghi chú kết ca không vào log, audit.
+- `shift_stale`: ca mở trước 00:00 hôm nay giờ Việt Nam. Ca cũ vẫn thêm chi phí và kết được; chỉ bán, trả bị chặn (Q-3).
+- [ ] Test viết trước: `TestOpen_SecondRefused`, `TestOpen_Parallel` (hai máy cùng mở, một bên 409),
+  `TestExpense_ClosedShift`, `TestClose_Changed`, `TestClose_NoteRequired`, `TestClose_Replay`,
+  `TestShift_StaleAtMidnightVN`, `TestShifts_OtherTenantHidden`, `TestListClosed_SummaryEmpty` (coalesce).
+- [ ] `reviewer` (opus), mở pull request, CI xanh.
+
+## PR Q-3. Lệnh bán, danh sách và chi tiết hóa đơn
+
+**Tệp:** migration (`pos.sales`; cột `customer.customers.is_walk_in`); `internal/modules/pos/{sell.go, sales_read.go}`
+và test; `internal/modules/order/` (một hàm công khai cho đơn tại quầy, xem dưới); `internal/modules/customer/`
+(hồ sơ khách lẻ, loại khỏi danh sách và thống kê); `internal/modules/order/duplicates.go`;
+`internal/httpapi/handlers_pos_sale.go`; `openapi/openapi.yaml`.
+
+```sql
+pos.sales (order_id PK → ord.orders, tenant_id, shift_id → pos.shifts, cashier_id,
+           cash bigint, bank_transfer bigint, return_credit bigint, tendered bigint, change bigint)   -- chỉ chèn
+```
+
+Trình tự của `pos.Sell` trong một `WriteTx`:
+
+1. Khóa ca (`FOR UPDATE`): chưa mở → `shift_not_open`; `shift_stale`.
+2. Khách: có `customerId` thì dùng; có SĐT thì `customer` tìm hoặc tạo; không có gì thì hồ sơ khách lẻ.
+3. `order.Writer.Create` với `Channel = store`, `AutoCampaign`, không địa chỉ, không phí ship, `AllowNegative = false`.
+   So `unitPrice`, `couponDiscount`, `grandTotal` màn hình gửi với số máy chủ tính: khác → `campaign_changed`,
+   `coupon_rejected`, hoặc 409 kèm số mới.
+4. Kiểm tiền: `cash + bankTransfer (+ returnCredit ở Q-4) = grandTotal`, không thì `payment_short`;
+   `tendered >= cash`. `cash.RecordPayment` cho từng hình thức khác 0.
+5. `order`: `new → confirmed → delivered` qua `applyTransition`; tồn `StartTransitByItems` rồi `ConsumeByItems`.
+6. Chèn `pos.sales`.
+
+- **Hàm mới của `order`:** đường `confirmed` hiện đòi địa chỉ, `delivered` đòi vận đơn. Thêm một hàm công khai riêng
+  cho đơn `store` (kiểm đúng `channel = 'store'`, không vận đơn) thay vì nới điều kiện chung. Sự kiện `order.created`,
+  `order.confirmed`, `order.delivered` vẫn phát để thống kê khách và các consumer khác chạy như thường.
+- **Quyền máy chủ tự chặn:** giảm giá tay khác 0 mà thiếu `order.discount`, hoặc `unitPrice` khác giá đang chạy mà
+  thiếu `order.price` → 403 (dùng lại `createOrderAllowed`).
+- **Đọc:** `GET /pos/sales` (lọc mã, SĐT, khách, sản phẩm, ngày; con trỏ) và `GET /pos/sales/{id}` trả `PosBill` như
+  `pendingApi.ts`: từng dòng có `netTotal`, `returnedQty`, `refunded`; thanh toán; phiếu trả; lịch sử. SĐT trong bộ
+  lọc không vào log. SQL dựng lúc chạy đặt ở `*_dynsql.go` kèm test PostgreSQL thật.
+- [ ] Test viết trước: 12 ca ở mục "Chỗ dễ sai" có ghi Q-3, thêm `TestSell_ShiftNotOpen`, `TestSell_ShiftStale`,
+  `TestSell_PaymentShort`, `TestSell_SplitPayment`, `TestSell_Coupon`, `TestSell_CampaignChanged`,
+  `TestSell_DiscountForbidden`, `TestSell_WalkIn_NoProfileListed`, `TestSell_CustomerStats`, `TestSell_RevenueAndCost`
+  (doanh thu và giá vốn vào báo cáo đúng ngày), `TestGetPosSale_OtherTenant`.
+- [ ] `reviewer` (opus), mở pull request, CI xanh.
+
+## PR Q-4. Trả hàng tại quầy, đổi hàng
+
+**Tệp:** migration (`pos.returns`); `internal/modules/pos/{return.go, return_test.go}`; `internal/modules/cash/`
+(chi hoàn ngay kèm hình thức); `internal/httpapi/handlers_pos_return.go`; `openapi/openapi.yaml`; ADR-46.
+
+```sql
+pos.returns (return_id PK → ord.returns, tenant_id, shift_id, cashier_id,
+             method CHECK IN ('cash','bank_transfer'), refund_amount bigint,
+             credit_used_by → ord.orders NULL)        -- khóa dòng khi trừ tiền vào hóa đơn mới
+```
+
+Trình tự `pos.Return`: khóa ca → khóa đơn gốc (phải là hóa đơn quầy, `delivered`) → `order.CreateReturn` kiểu
+`customer_return` → `ReceiveReturnQty` nhập lại đủ số, hàng bán được → chi hoàn → chèn `pos.returns`.
+
+- Tiền trả cho dòng lấy theo `net_amount` của dòng (đã chia chiết khấu hóa đơn và mã giảm giá), nhân tỷ lệ số trả;
+  máy chủ tính lại, khác `refundAmount` màn hình gửi → `refund_mismatch`. Phí trả hàng không vượt tiền hàng trả.
+- Chi hoàn: đọc `cash/internal/refunds/consumer.go` trước. Lệnh trả mở và đóng khoản phải hoàn ngay trong transaction;
+  consumer chạy sau phải thấy khoản đã có và không mở thêm (ca 7).
+- Đơn trả (đơn gương, ADR-52) chép kênh `store` của đơn gốc nên doanh thu kênh Cửa hàng tự giảm.
+- Đổi hàng: `POST /pos/sales` có `returnCredit {returnId, amount}`. Khóa dòng `pos.returns` ngay sau khi khóa ca; đã
+  dùng → `return_credit_used`; `amount` lớn hơn tiền trả của phiếu → `return_credit_exceeds`. Ghi `amount` bằng
+  `cash.RecordPayment` hình thức `exchange_credit`. Phiếu chi hoàn đã ghi đủ lúc lưu phiếu trả, nên số ca tính
+  `exchange_credit` là tiền thu cùng hình thức với phiếu trả: tiền trong ca chỉ đổi đúng phần chênh.
+- `GET /pos/returns` trả `PosReturn` như `pendingApi.ts`.
+- [ ] Test viết trước: `TestPosReturn_Partial`, `TestPosReturn_QtyExceeds`, `TestPosReturn_FullyReturned`,
+  `TestPosReturn_RefundMismatch`, `TestPosReturn_RefundOnce`, `TestPosReturn_Restock`, `TestPosReturn_ShiftTotals`,
+  `TestPosReturn_OnlineOrderRefused`, `TestExchange_CreditOnceParallel`, `TestExchange_CreditExceeds`,
+  `TestExchange_ShiftCashOnlyDelta`, `TestPosReturn_Replay`.
+- [ ] `reviewer` (opus), mở pull request, CI xanh.
+
+## PR Q-5. Kiểu phiếu kho, mẫu in
+
+**Tệp:** `internal/queries/stock_moves_dynsql.go` và test, `openapi/openapi.yaml` (`StockMoveSource`, `PrintKind`);
+migration (CHECK của `fulfillment.print_template_versions` thêm `hoadon`); `internal/modules/fulfillment/
+{print_validate.go, print_keywords.json}`.
+
+- Kho: dòng sổ `doc_type = 'order'` của đơn kênh `store` mang kiểu `retail` ("Bán lẻ"); dòng nhập trả của phiếu trả
+  thuộc đơn `store` mang kiểu `retail_return` ("Trả hàng"). Lọc được theo hai kiểu.
+- Mẫu in: thêm loại `hoadon`, từ khóa lấy theo `console/src/screens/quay/billSheet.ts` (`billValues`).
+- [ ] Test viết trước: `TestStockMoves_RetailKinds` (kể cả lọc), `TestPrintTemplate_HoadonKind`.
+- [ ] `reviewer`, mở pull request, CI xanh.
+
+## PR Q-6. Nối màn
+
+Thay `pendingApi.ts` bằng client sinh; đổi quyền tạm sang `pos.sell`, `pos.return`, `pos.shift`; ánh xạ mã lỗi theo
+bảng "Khác với `pendingApi.ts`"; mở khóa sửa mẫu "Hóa đơn bán lẻ" và hai kiểu phiếu ở Kho; thêm nhãn kênh Cửa hàng ở
+chi tiết đơn; bỏ `qa/fakeQuay.ts` khỏi đường chạy thật (giữ cho `dev:gia`). Kiểm: `tsc`, `eslint`, `vitest`; xem ở
+1512, 768, 375.
+
+## Q-7. Chạy thử trọn luồng trên trang thật
+
+Cần chủ shop OK deploy. Trên `crm.elimaz.com.vn` bằng Chrome của chủ shop: mở ca → bán tiền mặt → bán chuyển khoản có
+mã giảm giá → trả một món → đổi một món → kết ca. Đối tay: tồn từng mã, tiền mặt cuối ca, Tổng quan, Báo cáo Doanh
+thu, sổ kho, hồ sơ khách. Ghi kết quả vào `docs/bang-chung/kenh-ban/README.md`.
