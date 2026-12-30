@@ -66,12 +66,13 @@ function focusField(id: string) {
   if (el instanceof HTMLInputElement) el.select();
 }
 
-const onFullscreen = (cb: () => void) => {
-  document.addEventListener("fullscreenchange", cb);
+function onFullscreen(cb: () => void) {
+  const off = new AbortController();
+  document.addEventListener("fullscreenchange", cb, { signal: off.signal });
   return () => {
-    document.removeEventListener("fullscreenchange", cb);
+    off.abort();
   };
-};
+}
 
 /** Câu cho lỗi của lệnh bán tại quầy (mã lỗi đề xuất ở pendingApi.ts); mã khác dùng câu chung. */
 function saleErrorText(e: unknown): string {

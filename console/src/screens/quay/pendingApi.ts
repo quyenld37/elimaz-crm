@@ -17,19 +17,19 @@ export interface PosShift {
   openedByName: string;
 }
 
+/** Lệnh ghi của quầy: POST kèm khóa chống ghi trùng, máy chủ trả 201. */
+const write = <T>(url: string, key: string, body: unknown) =>
+  unwrap(
+    client.post<{ 201: T }>({ url, body, headers: { "Content-Type": "application/json", "Idempotency-Key": key } }),
+  );
+
 /** GET /api/v1/pos/shifts/current: ca đang mở, chưa mở thì shift là null. */
 export const getCurrentShift = () =>
   unwrap(client.get<{ 200: { shift: PosShift | null } }>({ url: "/api/v1/pos/shifts/current" }));
 
 /** POST /api/v1/pos/shifts: Tiền vào ca, mở ca. Đang có ca mở → 409 shift_already_open. */
 export const openShift = (key: string, body: { openingCash: number }) =>
-  unwrap(
-    client.post<{ 201: PosShift }>({
-      url: "/api/v1/pos/shifts",
-      body,
-      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-    }),
-  );
+  write<PosShift>("/api/v1/pos/shifts", key, body);
 
 export interface PosSaleLine {
   variantId: string;
@@ -77,11 +77,4 @@ export interface PosSale {
  * 409 shift_not_open; 409 insufficient_stock {variantId, available}; 409 campaign_changed; 422 coupon_rejected
  * {reason}; 422 payment_short.
  */
-export const createPosSale = (key: string, body: PosSaleRequest) =>
-  unwrap(
-    client.post<{ 201: PosSale }>({
-      url: "/api/v1/pos/sales",
-      body,
-      headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-    }),
-  );
+export const createPosSale = (key: string, body: PosSaleRequest) => write<PosSale>("/api/v1/pos/sales", key, body);

@@ -172,6 +172,15 @@ export function resetBill(s: BillsState, id: string): BillsState {
 export const BILLS_STORAGE_KEY = "crm.quay.hoa-don-dang-mo.v1";
 const PRINT_KEY = "crm.quay.tu-in";
 
+/** Máy chặn lưu (chế độ riêng tư, đầy bộ nhớ) thì bỏ qua: vẫn bán được, chỉ không nhớ. */
+function quiet<T>(fn: () => T): T | undefined {
+  try {
+    return fn();
+  } catch {
+    return undefined;
+  }
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
 function isBill(v: unknown): v is Bill {
@@ -224,17 +233,9 @@ export function saveBills(s: BillsState, userId: string): void {
 }
 
 /** Công tắc "Tự động in sau khi lưu" nhớ trên máy. */
-export function loadAutoPrint(): boolean {
-  try {
-    return localStorage.getItem(PRINT_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-export function saveAutoPrint(on: boolean): void {
-  try {
+export const loadAutoPrint = (): boolean => quiet(() => localStorage.getItem(PRINT_KEY)) === "1";
+export const saveAutoPrint = (on: boolean): void => {
+  quiet(() => {
     localStorage.setItem(PRINT_KEY, on ? "1" : "0");
-  } catch {
-    // Như saveBills.
-  }
-}
+  });
+};
