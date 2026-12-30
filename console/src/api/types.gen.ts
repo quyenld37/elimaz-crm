@@ -6075,7 +6075,7 @@ export type InvoiceSettings = {
      */
     pay: 'auto' | 'tm' | 'ck' | 'tmck';
     /**
-     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS
+     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_ADDRESS. Từ khóa CUSTOMER_MOBILE chỉ nhận ở buyerPhone; có ở buyerName, buyerAddress thì 422 setting_out_of_range
      */
     buyerName: string;
     buyerPhone: string;
@@ -6126,7 +6126,7 @@ export type PutInvoiceSettingsRequest = {
      */
     pay: 'auto' | 'tm' | 'ck' | 'tmck';
     /**
-     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS
+     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_ADDRESS. Từ khóa CUSTOMER_MOBILE chỉ nhận ở buyerPhone; có ở buyerName, buyerAddress thì 422 setting_out_of_range
      */
     buyerName: string;
     buyerPhone: string;

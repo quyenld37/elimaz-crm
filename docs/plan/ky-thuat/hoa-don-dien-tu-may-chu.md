@@ -287,6 +287,12 @@ Khác plan, theo mã (migration 0899):
   kiểu `full` tên "Chiết khấu thương mại", số tiền âm.
 - Luật chặn `negativeStock` đọc `inventory.stock_available_v` (có dòng `on_hand < 0` ở bất kỳ kho nào); khai trong
   `viewReadExceptions` và `docs/views.md`.
+- Từ khóa `CUSTOMER_MOBILE` chỉ nhận ở ô SĐT người mua của cài đặt (rà soát bảo mật 30/12/2026): tên và địa chỉ người
+  mua trả nguyên văn cho cả người không có quyền xem SĐT. `putInvoiceSettings` có từ khóa này ở `buyerName`,
+  `buyerAddress` → 422 `setting_out_of_range` kèm `field`; `buyerOf` không thay nó ở hai ô đó (cài đặt đã lưu từ trước
+  thì hóa đơn giữ nguyên chữ). Plan màn (`docs/plan/hoa-don-dien-tu.md` việc cài đặt, `docs/luong-nhanh/hoa-don-dien-tu.md`)
+  liệt kê bốn từ khóa chung cho cả ba ô: màn hình HD-6 cần ghi rõ giới hạn này. Câu trả lời phát lại theo
+  Idempotency-Key của `createInvoice` vẫn che SĐT theo quyền lúc trả (`phoneGate` nằm ngoài `idempotent`, như `createOrder`).
 - Thêm lý do `noBuyer` (luôn xét, sau năm luật chặn): tên người mua rỗng sau khi thay từ khóa thì hóa đơn vào `todo`.
   `Buyer`, `OrderBuyer` có `LogValue()`; audit chỉ ghi mã, ref, trạng thái, số dòng.
 - Consumer tên `invoice_draft` (tên consumer trong repo dùng gạch dưới). Đơn không đạt điều kiện thì không tạo dòng nào

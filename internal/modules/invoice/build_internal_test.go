@@ -252,6 +252,25 @@ func TestBuild_Buyer(t *testing.T) {
 	}
 }
 
+// SĐT khách chỉ vào ô SĐT: cài đặt cũ còn từ khóa CUSTOMER_MOBILE ở ô tên, ô địa chỉ thì giữ nguyên chữ, không thay số,
+// vì hai ô này trả nguyên văn cho cả người không có quyền xem SĐT.
+func TestBuild_BuyerPhoneOnlyInPhoneField(t *testing.T) {
+	t.Parallel()
+	o := orderFacts{Code: "DH1", CustomerName: "Khách Thử", CustomerPhone: "0900000001", CustomerAddress: "1 Đường Thử"}
+	s := Settings{
+		BuyerName: "CUSTOMER_NAME CUSTOMER_MOBILE", BuyerPhone: "CUSTOMER_MOBILE",
+		BuyerAddress: "CUSTOMER_ADDRESS (CUSTOMER_MOBILE) ORDER_ID",
+	}
+	got := buyerOf(o, s, nil)
+	want := Buyer{Name: "Khách Thử CUSTOMER_MOBILE", Phone: "0900000001", Address: "1 Đường Thử (CUSTOMER_MOBILE) DH1"}
+	if got != want {
+		t.Errorf("tên %q, địa chỉ %q, SĐT đúng %v", got.Name, string(got.Address), got.Phone == want.Phone)
+	}
+	if strings.Contains(got.Name+string(got.Address), o.CustomerPhone) {
+		t.Error("SĐT khách lọt vào tên hoặc địa chỉ người mua")
+	}
+}
+
 func TestBuild_PayMethod(t *testing.T) {
 	t.Parallel()
 	cases := []struct {

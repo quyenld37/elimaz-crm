@@ -279,13 +279,14 @@ func buyerOf(o orderFacts, s Settings, b *OrderBuyer) Buyer {
 	if b != nil && b.WantsInvoice {
 		return Buyer{Name: b.Name, Phone: b.Phone, Address: b.Address, TaxCode: b.TaxCode}
 	}
-	fill := strings.NewReplacer(
-		"ORDER_ID", o.Code, "CUSTOMER_NAME", o.CustomerName, "CUSTOMER_MOBILE", o.CustomerPhone,
-		"CUSTOMER_ADDRESS", o.CustomerAddress,
-	)
+	// SĐT khách chỉ được thay vào ô SĐT (ô được che theo quyền xem SĐT): ở ô tên, ô địa chỉ từ khóa CUSTOMER_MOBILE giữ
+	// nguyên chữ, kể cả với cài đặt lưu từ trước khi Validate từ chối nó.
+	words := []string{"ORDER_ID", o.Code, "CUSTOMER_NAME", o.CustomerName, "CUSTOMER_ADDRESS", o.CustomerAddress}
+	fill := strings.NewReplacer(words...)
+	fillPhone := strings.NewReplacer(append(words, keywordMobile, o.CustomerPhone)...)
 	return Buyer{
 		Name:    strings.TrimSpace(fill.Replace(s.BuyerName)),
-		Phone:   logging.Phone(strings.TrimSpace(fill.Replace(s.BuyerPhone))),
+		Phone:   logging.Phone(strings.TrimSpace(fillPhone.Replace(s.BuyerPhone))),
 		Address: logging.Address(strings.TrimSpace(fill.Replace(s.BuyerAddress))),
 	}
 }

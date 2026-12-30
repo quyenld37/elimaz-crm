@@ -25962,7 +25962,7 @@ components:
         zeroSuffix: {type: string, maxLength: 80, description: 'Hậu tố sau tên sản phẩm 0đ'}
         ship: {type: string, enum: [none, spread, line], description: 'Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng'}
         pay: {type: string, enum: [auto, tm, ck, tmck], description: 'Hình thức thanh toán ghi trên hóa đơn'}
-        buyerName: {type: string, maxLength: 200, description: 'Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS'}
+        buyerName: {type: string, maxLength: 200, description: 'Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_ADDRESS. Từ khóa CUSTOMER_MOBILE chỉ nhận ở buyerPhone; có ở buyerName, buyerAddress thì 422 setting_out_of_range'}
         buyerPhone: {type: string, maxLength: 200}
         buyerAddress: {type: string, maxLength: 200}
         version: {type: integer, format: int64}
@@ -25987,7 +25987,7 @@ components:
         zeroSuffix: {type: string, maxLength: 80, description: 'Hậu tố sau tên sản phẩm 0đ'}
         ship: {type: string, enum: [none, spread, line], description: 'Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng'}
         pay: {type: string, enum: [auto, tm, ck, tmck], description: 'Hình thức thanh toán ghi trên hóa đơn'}
-        buyerName: {type: string, maxLength: 200, description: 'Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS'}
+        buyerName: {type: string, maxLength: 200, description: 'Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_ADDRESS. Từ khóa CUSTOMER_MOBILE chỉ nhận ở buyerPhone; có ở buyerName, buyerAddress thì 422 setting_out_of_range'}
         buyerPhone: {type: string, maxLength: 200}
         buyerAddress: {type: string, maxLength: 200}
         version: {type: integer, format: int64, minimum: 0}

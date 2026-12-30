@@ -36165,8 +36165,9 @@ type InvoiceSettings struct {
 	Ship InvoiceSettingsShip `json:"ship"`
 	// Hình thức thanh toán ghi trên hóa đơn.
 	Pay InvoiceSettingsPay `json:"pay"`
-	// Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE,
-	// CUSTOMER_ADDRESS.
+	// Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_ADDRESS. Từ
+	// khóa CUSTOMER_MOBILE chỉ nhận ở buyerPhone; có ở buyerName, buyerAddress thì 422
+	// setting_out_of_range.
 	BuyerName    string `json:"buyerName"`
 	BuyerPhone   string `json:"buyerPhone"`
 	BuyerAddress string `json:"buyerAddress"`
@@ -67153,8 +67154,9 @@ type PutInvoiceSettingsRequest struct {
 	Ship PutInvoiceSettingsRequestShip `json:"ship"`
 	// Hình thức thanh toán ghi trên hóa đơn.
 	Pay PutInvoiceSettingsRequestPay `json:"pay"`
-	// Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE,
-	// CUSTOMER_ADDRESS.
+	// Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_ADDRESS. Từ
+	// khóa CUSTOMER_MOBILE chỉ nhận ở buyerPhone; có ở buyerName, buyerAddress thì 422
+	// setting_out_of_range.
 	BuyerName    string `json:"buyerName"`
 	BuyerPhone   string `json:"buyerPhone"`
 	BuyerAddress string `json:"buyerAddress"`
