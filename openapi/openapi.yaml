@@ -14565,6 +14565,147 @@ paths:
                 $ref: "#/components/schemas/WebAffiliateStats"
         default:
           $ref: "#/components/responses/Error"
+  # ---- Sổ ca bán tại quầy (docs/plan/ky-thuat/kenh-ban-quay-may-chu.md, PR Q-2). Một cửa hàng một ca mở.
+  /api/v1/pos/shifts:
+    get:
+      operationId: listPosShifts
+      summary: 'Các ca đã kết, mới nhất trước, kèm tổng của mọi ca khớp bộ lọc (Lịch sử kết ca, Báo cáo kết ca)'
+      x-permission: pos.shift
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: Từ ngày kết ca (giờ Việt Nam), tính cả ngày này
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          required: false
+          description: Tới ngày kết ca (giờ Việt Nam), tính cả ngày này
+          schema: {type: string, format: date}
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listPosShifts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosClosedShiftPage"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: openPosShift
+      summary: 'Mở ca với tiền đầu ca'
+      description: Đang có ca mở, kể cả máy khác vừa mở → 409 shift_already_open.
+      x-permission: pos.shift
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenPosShiftRequest"
+      responses:
+        "201":
+          description: openPosShift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosShift"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/pos/shifts/current:
+    get:
+      operationId: getCurrentPosShift
+      summary: 'Ca đang mở của quầy, chưa mở ca thì shift là null. Cần pos.sell hoặc pos.shift; không có quyền nào → 403'
+      x-authenticated: true
+      responses:
+        "200":
+          description: getCurrentPosShift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosCurrentShift"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/pos/shifts/{id}:
+    get:
+      operationId: getPosShift
+      summary: 'Ca đang mở kèm số máy tính và các khoản chi phí, cho form Kết ca'
+      description: Không có ca này, hay ca đã kết → 404 not_found.
+      x-permission: pos.shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: getPosShift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosShiftSummary"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/pos/shifts/{id}/expenses:
+    post:
+      operationId: addPosShiftExpense
+      summary: 'Thêm chi phí khác, trừ vào tiền mặt trong ca'
+      description: Ca đã kết → 409 shift_closed; lý do chỉ có khoảng trắng → 422 invalid_input. Ca mở từ hôm trước vẫn thêm được.
+      x-permission: pos.shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddPosShiftExpenseRequest"
+      responses:
+        "201":
+          description: addPosShiftExpense
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosShiftExpense"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/pos/shifts/{id}/close:
+    post:
+      operationId: closePosShift
+      summary: 'Kết ca: máy chủ tính lại rồi chép số vào ca, sau đó không đổi nữa'
+      description: |
+        Ca đã kết → 409 shift_closed. expectedCash khác tiền mặt cuối ca máy chủ vừa tính → 409 shift_changed. countedCash
+        khác tiền mặt cuối ca mà không có note → 422 note_required. Ca mở từ hôm trước vẫn kết được.
+      x-permission: pos.shift
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClosePosShiftRequest"
+      responses:
+        "201":
+          description: closePosShift
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosClosedShift"
+        default:
+          $ref: "#/components/responses/Error"
+
 components:
   parameters:
     AffiliateID:
@@ -15368,6 +15509,11 @@ components:
         - not_for_sale
         - not_ready_for_shelf
         - sku_taken
+        # Bán tại quầy (PR Q-2)
+        - note_required
+        - shift_already_open
+        - shift_changed
+        - shift_closed
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
         - document_not_editable
@@ -34488,3 +34634,135 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AffiliateDayRow"
+    # Sổ ca bán tại quầy (PR Q-2)
+    PosShift:
+      type: object
+      description: Ca đang mở của quầy
+      required: [id, openedAt, openingCash, openedByName]
+      properties:
+        id: {type: string, format: uuid}
+        openedAt: {type: string, format: date-time}
+        openingCash:
+          $ref: "#/components/schemas/Money"
+        openedByName: {type: string}
+    PosCurrentShift:
+      type: object
+      required: [shift]
+      properties:
+        shift:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/PosShift"
+    OpenPosShiftRequest:
+      type: object
+      required: [openingCash]
+      properties:
+        openingCash:
+          $ref: "#/components/schemas/Money"
+    PosShiftTotals:
+      type: object
+      description: Các khoản máy chủ cộng cho một ca. Tiền mặt cuối ca = tiền đầu ca + cashSales − cashRefunds − expenses
+      required: [saleCount, revenue, cashSales, bankSales, cashRefunds, bankRefunds, expenses]
+      properties:
+        saleCount: {type: integer, format: int64, description: Số hóa đơn bán}
+        revenue:
+          $ref: "#/components/schemas/Money"
+        cashSales:
+          $ref: "#/components/schemas/Money"
+        bankSales:
+          $ref: "#/components/schemas/Money"
+        cashRefunds:
+          $ref: "#/components/schemas/Money"
+        bankRefunds:
+          $ref: "#/components/schemas/Money"
+        expenses:
+          $ref: "#/components/schemas/Money"
+    PosShiftExpense:
+      type: object
+      required: [id, at, amount, reason, byName]
+      properties:
+        id: {type: string, format: uuid}
+        at: {type: string, format: date-time}
+        amount:
+          $ref: "#/components/schemas/Money"
+        reason: {type: string}
+        byName: {type: string}
+    PosShiftSummary:
+      type: object
+      required: [shift, totals, expenses]
+      properties:
+        shift:
+          $ref: "#/components/schemas/PosShift"
+        totals:
+          $ref: "#/components/schemas/PosShiftTotals"
+        expenses:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosShiftExpense"
+    AddPosShiftExpenseRequest:
+      type: object
+      required: [amount, reason]
+      properties:
+        amount: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
+        reason: {type: string, minLength: 1, maxLength: 500}
+    ClosePosShiftRequest:
+      type: object
+      required: [countedCash, expectedCash]
+      properties:
+        countedCash:
+          description: Tiền bàn giao thực tế
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        expectedCash:
+          description: Tiền mặt cuối ca màn hình đang hiện (âm khi chi quá tiền trong ca)
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        note: {type: string, maxLength: 500, description: Bắt buộc khi countedCash khác tiền mặt cuối ca}
+    PosClosedShift:
+      type: object
+      description: Ca đã kết, không sửa được nữa
+      required: [id, openedAt, closedAt, cashierName, openingCash, totals, countedCash, note]
+      properties:
+        id: {type: string, format: uuid}
+        openedAt: {type: string, format: date-time}
+        closedAt: {type: string, format: date-time}
+        cashierName: {type: string, description: Thu ngân (người mở ca)}
+        openingCash:
+          $ref: "#/components/schemas/Money"
+        totals:
+          $ref: "#/components/schemas/PosShiftTotals"
+        countedCash:
+          $ref: "#/components/schemas/Money"
+        note: {type: string}
+    PosShiftReportSummary:
+      type: object
+      description: Tổng của mọi ca khớp bộ lọc, không chỉ trang đang xem
+      required: [saleCount, revenue, cashSales, bankSales, cashRefunds, bankRefunds, expenses, shiftCount, variance]
+      properties:
+        saleCount: {type: integer, format: int64}
+        revenue:
+          $ref: "#/components/schemas/Money"
+        cashSales:
+          $ref: "#/components/schemas/Money"
+        bankSales:
+          $ref: "#/components/schemas/Money"
+        cashRefunds:
+          $ref: "#/components/schemas/Money"
+        bankRefunds:
+          $ref: "#/components/schemas/Money"
+        expenses:
+          $ref: "#/components/schemas/Money"
+        shiftCount: {type: integer, format: int64}
+        variance:
+          $ref: "#/components/schemas/SignedMoney"
+    PosClosedShiftPage:
+      type: object
+      required: [items, summary]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosClosedShift"
+        nextCursor: {type: string}
+        summary:
+          $ref: "#/components/schemas/PosShiftReportSummary"

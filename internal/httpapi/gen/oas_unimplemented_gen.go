@@ -116,6 +116,16 @@ func (UnimplementedHandler) AddOrderNote(ctx context.Context, req *AddOrderNoteR
 	return r, ht.ErrNotImplemented
 }
 
+// AddPosShiftExpense implements addPosShiftExpense operation.
+//
+// Ca đã kết → 409 shift_closed; lý do chỉ có khoảng trắng → 422 invalid_input. Ca mở
+// từ hôm trước vẫn thêm được.
+//
+// POST /api/v1/pos/shifts/{id}/expenses
+func (UnimplementedHandler) AddPosShiftExpense(ctx context.Context, req *AddPosShiftExpenseRequest, params AddPosShiftExpenseParams) (r AddPosShiftExpenseRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // AddVariant implements addVariant operation.
 //
 // Thêm biến thể vào mẫu khi version của mẫu còn khớp.
@@ -476,6 +486,17 @@ func (UnimplementedHandler) ClearStaffPermissions(ctx context.Context, params Cl
 //
 // POST /api/v1/flash-sales/{flashSaleId}/close
 func (UnimplementedHandler) CloseFlashSale(ctx context.Context, params CloseFlashSaleParams) (r CloseFlashSaleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ClosePosShift implements closePosShift operation.
+//
+// Ca đã kết → 409 shift_closed. expectedCash khác tiền mặt cuối ca máy chủ vừa tính
+// → 409 shift_changed. countedCash khác tiền mặt cuối ca mà không có note → 422
+// note_required. Ca mở từ hôm trước vẫn kết được.
+//
+// POST /api/v1/pos/shifts/{id}/close
+func (UnimplementedHandler) ClosePosShift(ctx context.Context, req *ClosePosShiftRequest, params ClosePosShiftParams) (r ClosePosShiftRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -1850,6 +1871,16 @@ func (UnimplementedHandler) GetCouponBatch(ctx context.Context, params GetCoupon
 	return r, ht.ErrNotImplemented
 }
 
+// GetCurrentPosShift implements getCurrentPosShift operation.
+//
+// Ca đang mở của quầy, chưa mở ca thì shift là null. Cần pos.sell hoặc pos.shift;
+// không có quyền nào → 403.
+//
+// GET /api/v1/pos/shifts/current
+func (UnimplementedHandler) GetCurrentPosShift(ctx context.Context) (r GetCurrentPosShiftRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetCustomer implements getCustomer operation.
 //
 // Hồ sơ khách theo gốc: mọi hồ sơ con, danh tính, địa chỉ, nhãn, chỉ số của
@@ -2243,6 +2274,15 @@ func (UnimplementedHandler) GetPickingList(ctx context.Context, params GetPickin
 //
 // GET /api/v1/platform/health
 func (UnimplementedHandler) GetPlatformHealth(ctx context.Context) (r GetPlatformHealthRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// GetPosShift implements getPosShift operation.
+//
+// Không có ca này, hay ca đã kết → 404 not_found.
+//
+// GET /api/v1/pos/shifts/{id}
+func (UnimplementedHandler) GetPosShift(ctx context.Context, params GetPosShiftParams) (r GetPosShiftRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3522,6 +3562,16 @@ func (UnimplementedHandler) ListPermissions(ctx context.Context) (r ListPermissi
 	return r, ht.ErrNotImplemented
 }
 
+// ListPosShifts implements listPosShifts operation.
+//
+// Các ca đã kết, mới nhất trước, kèm tổng của mọi ca khớp bộ lọc (Lịch sử
+// kết ca, Báo cáo kết ca).
+//
+// GET /api/v1/pos/shifts
+func (UnimplementedHandler) ListPosShifts(ctx context.Context, params ListPosShiftsParams) (r ListPosShiftsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListPrintTemplateHistory implements listPrintTemplateHistory operation.
 //
 // Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).
@@ -3936,6 +3986,15 @@ func (UnimplementedHandler) MarkShipmentReturnMessaged(ctx context.Context, para
 //
 // POST /api/v1/customers/{id}/merge
 func (UnimplementedHandler) MergeCustomer(ctx context.Context, req *MergeCustomerRequest, params MergeCustomerParams) (r MergeCustomerRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// OpenPosShift implements openPosShift operation.
+//
+// Đang có ca mở, kể cả máy khác vừa mở → 409 shift_already_open.
+//
+// POST /api/v1/pos/shifts
+func (UnimplementedHandler) OpenPosShift(ctx context.Context, req *OpenPosShiftRequest, params OpenPosShiftParams) (r OpenPosShiftRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

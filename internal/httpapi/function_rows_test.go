@@ -43,6 +43,7 @@ func handlerRows() map[identity.Permission]string {
 		"report.source.read":                  "getOrderSourceFunnel",
 		"report.channel.read":                 "getOrderSourceFunnel",
 		"affiliate.attribution.release":       "decideAffiliateChangeRequest",
+		"pos.sell":                            "getCurrentPosShift", // Q-3 có createPosSale thì bỏ dòng này
 	}
 }
 

@@ -45,6 +45,10 @@ type AddOrderNoteRes interface {
 	addOrderNoteRes()
 }
 
+type AddPosShiftExpenseRes interface {
+	addPosShiftExpenseRes()
+}
+
 type AddVariantRes interface {
 	addVariantRes()
 }
@@ -187,6 +191,10 @@ type ClearStaffPermissionsRes interface {
 
 type CloseFlashSaleRes interface {
 	closeFlashSaleRes()
+}
+
+type ClosePosShiftRes interface {
+	closePosShiftRes()
 }
 
 type CloseReturnRes interface {
@@ -729,6 +737,10 @@ type GetCouponRes interface {
 	getCouponRes()
 }
 
+type GetCurrentPosShiftRes interface {
+	getCurrentPosShiftRes()
+}
+
 type GetCustomerDeliveryStatsRes interface {
 	getCustomerDeliveryStatsRes()
 }
@@ -887,6 +899,10 @@ type GetPickingListRes interface {
 
 type GetPlatformHealthRes interface {
 	getPlatformHealthRes()
+}
+
+type GetPosShiftRes interface {
+	getPosShiftRes()
 }
 
 type GetPresenceRes interface {
@@ -1401,6 +1417,10 @@ type ListPermissionsRes interface {
 	listPermissionsRes()
 }
 
+type ListPosShiftsRes interface {
+	listPosShiftsRes()
+}
+
 type ListPrintTemplateHistoryRes interface {
 	listPrintTemplateHistoryRes()
 }
@@ -1563,6 +1583,10 @@ type MarkShipmentReturnMessagedRes interface {
 
 type MergeCustomerRes interface {
 	mergeCustomerRes()
+}
+
+type OpenPosShiftRes interface {
+	openPosShiftRes()
 }
 
 type OpenSalesRes interface {

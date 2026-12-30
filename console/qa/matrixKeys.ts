@@ -51,6 +51,7 @@ export const ROW_KEYS: readonly RowKey[] = [
   k("Kho hàng>Danh sách phiếu kiểm kho", "inventory.stocktake.read", "inventory.read"),
   k("Kho hàng>Thêm phiếu kiểm kho", "inventory.stocktake"),
   k("Kho hàng>Tạo phiếu bù trừ kiểm kho", "inventory.stocktake.apply"),
+  k("Bán hàng>Thêm hóa đơn bán lẻ", "pos.sell"),
   k("Bán hàng>Danh sách hóa đơn trả hàng", "order.return.read"),
   k("Bán hàng>Trả hàng từ đơn hàng online", "order.return"),
   k("Đơn hàng>Danh sách đơn đặt hàng", "order.read", "fulfillment.read"),
