@@ -311,19 +311,7 @@ func TestPosReturn_OnlineOrderRefused(t *testing.T) {
 	e := newSellEnv(t)
 	e.staff.SeedAdminUnits(t)
 	v := e.variant(100_000, 5)
-	var online order.Order
-	if err := e.as(e.u, func(tx pgx.Tx) error {
-		res, err := e.till.Orders.Create(t.Context(), tx, order.CreateInput{
-			IdempotencyKey: uuid.New(), Channel: order.ChannelManual, Intent: order.IntentConfirmed,
-			Customer:    customer.OrderCustomerInput{FullName: "Chị Lan"},
-			ShipAddress: &order.ShipAddress{Name: "Chị Lan", Phone: "0901234567", Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001"},
-			Lines:       []order.LineInput{{VariantID: v, Quantity: 1}},
-		}, order.Actor{TenantID: e.u.TenantID, UserID: e.u.UserID}, soldAt)
-		online = res.Order
-		return err //nolint:wrapcheck // test
-	}); err != nil {
-		t.Fatalf("đơn online: %v", err)
-	}
+	online := e.onlineOrder(v)
 	for _, status := range []string{order.StatusConfirmed, order.StatusDelivered} {
 		e.staff.ExecSQL(t, e.u.TenantID, "UPDATE ord.orders SET status = $2 WHERE id = $1", online.ID, status)
 		_, err := e.giveBack(back(pos.Sale{Order: online}, 1, 100_000))

@@ -595,6 +595,28 @@ func TestClose_RaceWithSale(t *testing.T) {
 	}
 }
 
+// onlineOrder tạo đơn online đã xác nhận, mỗi biến thể một cái.
+func (e *sellEnv) onlineOrder(variants ...uuid.UUID) (o order.Order) {
+	e.t.Helper()
+	lines := make([]order.LineInput, len(variants))
+	for i, v := range variants {
+		lines[i] = order.LineInput{VariantID: v, Quantity: 1}
+	}
+	if err := e.as(e.u, func(tx pgx.Tx) error {
+		res, err := e.till.Orders.Create(e.t.Context(), tx, order.CreateInput{
+			IdempotencyKey: uuid.New(), Channel: order.ChannelManual, Intent: order.IntentConfirmed,
+			Customer:    customer.OrderCustomerInput{FullName: "Chị Lan"},
+			ShipAddress: &order.ShipAddress{Name: "Chị Lan", Phone: "0901234567", Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001"},
+			Lines:       lines,
+		}, order.Actor{TenantID: e.u.TenantID, UserID: e.u.UserID}, soldAt)
+		o = res.Order
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatalf("đơn online: %v", err)
+	}
+	return o
+}
+
 // Bán ở quầy song song với sửa đơn online có cùng hai biến thể theo thứ tự ngược: không deadlock, tồn đúng. WithTenant tự chạy
 // lại khi deadlock nên phải đếm ở pg_stat_database, không chỉ nhìn lỗi.
 func TestSell_NoDeadlockWithOrderEdit(t *testing.T) {
@@ -603,19 +625,7 @@ func TestSell_NoDeadlockWithOrderEdit(t *testing.T) {
 	e.staff.SeedAdminUnits(t)
 	a, b := e.variant(100_000, 1000), e.variant(100_000, 1000)
 	actor := order.Actor{TenantID: e.u.TenantID, UserID: e.u.UserID}
-	var o order.Order
-	if err := e.as(e.u, func(tx pgx.Tx) error {
-		res, err := e.till.Orders.Create(t.Context(), tx, order.CreateInput{
-			IdempotencyKey: uuid.New(), Channel: order.ChannelManual, Intent: order.IntentConfirmed,
-			Customer:    customer.OrderCustomerInput{FullName: "Chị Lan"},
-			ShipAddress: &order.ShipAddress{Name: "Chị Lan", Phone: "0901234567", Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001"},
-			Lines:       []order.LineInput{{VariantID: b, Quantity: 1}, {VariantID: a, Quantity: 1}},
-		}, actor, soldAt)
-		o = res.Order
-		return err //nolint:wrapcheck // test
-	}); err != nil {
-		t.Fatalf("đơn online: %v", err)
-	}
+	o := e.onlineOrder(b, a)
 	deadlocks := func() int {
 		return e.staff.Count(t, `SELECT deadlocks::int FROM pg_stat_database WHERE datname = current_database()`)
 	}

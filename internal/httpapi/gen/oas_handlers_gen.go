@@ -10384,6 +10384,111 @@ func (s *Server) handleCreateOrderRequest(args [0]string, argsEscaped bool, w ht
 	}
 }
 
+// handleCreatePosReturnRequest handles createPosReturn operation.
+//
+// Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. Không có
+// hóa đơn → 404; đơn không bán ở quầy → 422 return_not_allowed; mọi món đã trả
+// → 409 sale_fully_returned; trả quá số còn lại → 422 return_qty_exceeds. Tiền hàng
+// trả của một dòng = netTotal × số trả ÷ số mua, lùi xuống đồng, cái cuối
+// nhận phần còn lại. fee lớn hơn tiền hàng trả → 422 fee_exceeds; refundAmount khác
+// tiền hàng trả − fee → 422 refund_mismatch. Hàng trả vào kho chính, bán lại
+// được.
+//
+// POST /api/v1/pos/returns
+func (s *Server) handleCreatePosReturnRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: CreatePosReturnOperation,
+			ID:   "createPosReturn",
+		}
+	)
+	params, err := decodeCreatePosReturnParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeCreatePosReturnRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response CreatePosReturnRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    CreatePosReturnOperation,
+			OperationSummary: "Trả hàng tại quầy: lập phiếu trả của một hóa đơn, trả tiền khách và nhập lại kho trong một lần",
+			OperationID:      "createPosReturn",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *CreatePosReturnRequest
+			Params   = CreatePosReturnParams
+			Response = CreatePosReturnRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackCreatePosReturnParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.CreatePosReturn(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.CreatePosReturn(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeCreatePosReturnResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleCreatePosSaleRequest handles createPosSale operation.
 //
 // Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. unitPrice
@@ -10392,7 +10497,10 @@ func (s *Server) handleCreateOrderRequest(args [0]string, argsEscaped bool, w ht
 // cần order.discount, không → 403 forbidden. Mã giảm giá bị từ chối → 422
 // coupon_rejected. couponDiscount hay grandTotal khác số máy chủ tính → 409 quote_changed.
 // Thu thiếu, hay tendered ít hơn cash → 422 payment_short; thu thừa → 422 invalid_input.
-// Không đủ hàng → 409 out_of_stock (quầy không bán âm).
+// Không đủ hàng → 409 out_of_stock (quầy không bán âm). Đổi hàng (returnCredit): trừ
+// tiền trả khách của một phiếu trả vào hóa đơn này, mỗi phiếu một lần.
+// Không có phiếu → 404; phiếu đã trừ vào hóa đơn khác → 409 return_credit_used;
+// trừ quá tiền trả khách của phiếu → 422 return_credit_exceeds.
 //
 // POST /api/v1/pos/sales
 func (s *Server) handleCreatePosSaleRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -32572,6 +32680,118 @@ func (s *Server) handleListPermissionsRequest(args [0]string, argsEscaped bool, 
 	}
 
 	if err := encodeListPermissionsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleListPosReturnsRequest handles listPosReturns operation.
+//
+// Người có pos.return xem mọi phiếu trả của quầy, không theo giới hạn Page.
+//
+// GET /api/v1/pos/returns
+func (s *Server) handleListPosReturnsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ListPosReturnsOperation,
+			ID:   "listPosReturns",
+		}
+	)
+	params, err := decodeListPosReturnsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response ListPosReturnsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ListPosReturnsOperation,
+			OperationSummary: "Phiếu trả hàng tại quầy, mới nhất trước; mọi điều kiện lọc là \"và\"",
+			OperationID:      "listPosReturns",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
+				{
+					Name: "phone",
+					In:   "query",
+				}: params.Phone,
+				{
+					Name: "customer",
+					In:   "query",
+				}: params.Customer,
+				{
+					Name: "product",
+					In:   "query",
+				}: params.Product,
+				{
+					Name: "createdFrom",
+					In:   "query",
+				}: params.CreatedFrom,
+				{
+					Name: "createdTo",
+					In:   "query",
+				}: params.CreatedTo,
+				{
+					Name: "cursor",
+					In:   "query",
+				}: params.Cursor,
+				{
+					Name: "limit",
+					In:   "query",
+				}: params.Limit,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = ListPosReturnsParams
+			Response = ListPosReturnsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackListPosReturnsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ListPosReturns(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ListPosReturns(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeListPosReturnsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

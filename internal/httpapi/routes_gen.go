@@ -465,6 +465,8 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/platform/jobs/counts", OperationID: "countJobs", Permission: "platform.jobs.manage", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/platform/jobs/{id}/abandon", OperationID: "abandonJob", Permission: "platform.jobs.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/platform/jobs/{id}/retry", OperationID: "retryJob", Permission: "platform.jobs.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/pos/returns", OperationID: "listPosReturns", Permission: "pos.return", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/pos/returns", OperationID: "createPosReturn", Permission: "pos.return", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/pos/sales", OperationID: "listPosSales", Permission: "pos.sell", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/pos/sales", OperationID: "createPosSale", Permission: "pos.sell", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/pos/sales/{id}", OperationID: "getPosSale", Permission: "pos.sell", Auth: "access"},

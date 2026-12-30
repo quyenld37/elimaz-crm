@@ -71,8 +71,14 @@ func (c SaleCustomer) notes() (out []string) {
 // Payment là tiền của hóa đơn: tiền mặt shop giữ lại, chuyển khoản, tiền mặt khách đưa.
 type Payment struct{ Cash, BankTransfer, Tendered int64 }
 
+// ReturnCredit là tiền trừ từ phiếu trả ReturnID vào hóa đơn mới (đổi hàng).
+type ReturnCredit struct {
+	ReturnID uuid.UUID
+	Amount   int64
+}
+
 // SaleInput là một lệnh bán. CouponDiscount, GrandTotal là số màn hình đang hiện, máy chủ chỉ dùng để so. SellerID là nhân
-// viên bán hàng (nil: thu ngân).
+// viên bán hàng (nil: thu ngân). Credit nil: không đổi hàng.
 type SaleInput struct {
 	IdempotencyKey uuid.UUID
 	Lines          []SaleLine
@@ -81,6 +87,7 @@ type SaleInput struct {
 	CouponDiscount int64
 	GrandTotal     int64
 	Payment        Payment
+	Credit         *ReturnCredit
 	SellerID       *uuid.UUID
 	Note           string
 	Customer       SaleCustomer
@@ -109,6 +116,10 @@ type Sale struct {
 // tạo khách không SĐT; không có gì thì "Khách lẻ". Address, Note mỗi thứ thành một ghi chú ở hồ sơ (địa chỉ gõ tay không có mã
 // tỉnh, xã nên không vào sổ địa chỉ giao được), hóa đơn "Khách lẻ" thì bỏ qua.
 //
+// Đổi hàng (Credit): khóa phiếu trả ngay sau ca; cash + bankTransfer + Credit.Amount = tổng hóa đơn; phần trừ thành phiếu thu
+// exchange_credit và phiếu trả ghi lại hóa đơn này, mỗi phiếu một lần. Không có phiếu → ErrReturnNotFound; đã dùng →
+// ErrCreditUsed; trừ quá tiền trả khách của phiếu → ErrCreditExceeds.
+//
 // Lỗi: ErrShiftNotOpen, ErrShiftStale; giá màn hình khác giá đang chạy → *order.CampaignChangedError; gõ giá khi thiếu
 // order.price → order.ErrPriceForbidden; giảm tay khi thiếu order.discount → order.ErrDiscountForbidden; giảm tay
 // dòng đang ăn giá chiến dịch → order.ErrInvalidInput (ADR-56); ErrTotalsChanged;
@@ -126,6 +137,10 @@ func (t Till) Sell(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in SaleI
 	if err != nil {
 		return Sale{}, err
 	}
+	credit, err := lockCredit(ctx, q, in.Credit)
+	if err != nil {
+		return Sale{}, err
+	}
 	res, err := t.createOrder(ctx, tx, u, in, now)
 	if err != nil {
 		return Sale{}, err
@@ -138,10 +153,16 @@ func (t Till) Sell(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in SaleI
 	if o.CouponDiscount != in.CouponDiscount || o.GrandTotal != in.GrandTotal {
 		return Sale{}, fmt.Errorf("hóa đơn: %w", ErrTotalsChanged)
 	}
-	if err := in.Payment.check(o.GrandTotal); err != nil {
+	if err := credit.check(); err != nil {
+		return Sale{}, err
+	}
+	if err := in.Payment.check(o.GrandTotal - credit.amount); err != nil {
 		return Sale{}, err
 	}
 	if err := t.collect(ctx, tx, u, o.ID, in.Payment, now); err != nil {
+		return Sale{}, err
+	}
+	if err := t.useCredit(ctx, tx, q, u, o.ID, credit, now); err != nil {
 		return Sale{}, err
 	}
 	actor := orderActor(u)
@@ -153,7 +174,7 @@ func (t Till) Sell(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in SaleI
 	}
 	if err := q.InsertSale(ctx, store.InsertSaleParams{
 		OrderID: o.ID, TenantID: u.TenantID, ShiftID: shift.ID, CashierID: u.UserID, SoldAt: now.UTC(), Cash: in.Payment.Cash,
-		BankTransfer: in.Payment.BankTransfer, Tendered: in.Payment.Tendered, Change: out.Change,
+		BankTransfer: in.Payment.BankTransfer, ReturnCredit: credit.amount, Tendered: in.Payment.Tendered, Change: out.Change,
 	}); err != nil {
 		return Sale{}, fmt.Errorf("ghi hóa đơn vào ca: %w", err)
 	}
@@ -166,10 +187,11 @@ func (in SaleInput) check() error {
 	for _, l := range in.Lines {
 		sums = append(sums, l.UnitPrice, l.LineDiscount)
 	}
-	for _, v := range sums {
-		if v < 0 || v > maxMoney {
-			return fmt.Errorf("số tiền của hóa đơn: %w", ErrInvalidInput)
-		}
+	if in.Credit != nil {
+		sums = append(sums, in.Credit.Amount-1) // trừ 0 đồng là đầu vào sai
+	}
+	if !moneyOK(sums...) {
+		return fmt.Errorf("số tiền của hóa đơn: %w", ErrInvalidInput)
 	}
 	if len(in.Lines) == 0 || !textOK(in.Note) {
 		return fmt.Errorf("hóa đơn: %w", ErrInvalidInput)
@@ -186,8 +208,8 @@ func (in SaleInput) manualDiscount() bool {
 	return in.OrderDiscount != 0
 }
 
-// check so tiền thu với tổng hóa đơn: thu thiếu, hay khách đưa ít hơn phần tiền mặt → ErrPaymentShort; thu thừa →
-// ErrInvalidInput (tiền thừa nằm ở Tendered, không nằm ở Cash).
+// check so tiền thu với phần khách phải trả total (tổng hóa đơn trừ tiền phiếu trả): thu thiếu, hay
+// khách đưa ít hơn phần tiền mặt → ErrPaymentShort; thu thừa → ErrInvalidInput (tiền thừa nằm ở Tendered, không nằm ở Cash).
 func (p Payment) check(total int64) error {
 	switch paid := p.Cash + p.BankTransfer; {
 	case paid < total || p.Tendered < p.Cash:
@@ -198,11 +220,11 @@ func (p Payment) check(total int64) error {
 	return nil
 }
 
-// lockForSale khóa ca đang mở; chưa mở → ErrShiftNotOpen, ca hôm trước → ErrShiftStale.
+// lockForSale khóa ca đang mở cho lệnh bán, lệnh trả; chưa mở → ErrShiftNotOpen, ca hôm trước → ErrShiftStale.
 func lockForSale(ctx context.Context, q *store.Queries, now time.Time) (Shift, error) {
 	r, err := q.LockOpenShift(ctx)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Shift{}, fmt.Errorf("bán hàng: %w", ErrShiftNotOpen)
+		return Shift{}, fmt.Errorf("quầy: %w", ErrShiftNotOpen)
 	}
 	if err != nil {
 		return Shift{}, fmt.Errorf("khóa ca đang mở: %w", err)
@@ -212,6 +234,59 @@ func lockForSale(ctx context.Context, q *store.Queries, now time.Time) (Shift, e
 		return Shift{}, fmt.Errorf("ca %s: %w", s.ID, ErrShiftStale)
 	}
 	return s, nil
+}
+
+// lockedCredit là phiếu trả đã khóa kèm số tiền hóa đơn này muốn trừ; giá trị rỗng: không đổi hàng.
+type lockedCredit struct {
+	returnID       uuid.UUID
+	code           string
+	amount, refund int64
+	used           bool
+}
+
+func lockCredit(ctx context.Context, q *store.Queries, in *ReturnCredit) (lockedCredit, error) {
+	if in == nil {
+		return lockedCredit{}, nil
+	}
+	r, err := q.LockReturn(ctx, in.ReturnID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return lockedCredit{}, fmt.Errorf("phiếu trả %s: %w", in.ReturnID, ErrReturnNotFound)
+	}
+	if err != nil {
+		return lockedCredit{}, fmt.Errorf("khóa phiếu trả: %w", err)
+	}
+	return lockedCredit{returnID: in.ReturnID, code: r.Code, amount: in.Amount, refund: r.RefundAmount, used: r.CreditUsedBy != nil}, nil
+}
+
+// check chạy sau khi biết hóa đơn không phải gửi lại: gửi lại thì phiếu đã dùng cho chính hóa đơn đó.
+func (c lockedCredit) check() error {
+	switch {
+	case c.used:
+		return fmt.Errorf("phiếu trả %s: %w", c.returnID, ErrCreditUsed)
+	case c.amount > c.refund:
+		return fmt.Errorf("phiếu trả %s: %w", c.returnID, ErrCreditExceeds)
+	}
+	return nil
+}
+
+// useCredit ghi phần trừ thành phiếu thu của hóa đơn orderID và đánh dấu phiếu trả đã dùng.
+func (t Till) useCredit(ctx context.Context, tx pgx.Tx, q *store.Queries, u identity.AuthUser, orderID uuid.UUID, c lockedCredit,
+	now time.Time,
+) error {
+	if c.amount == 0 {
+		return nil
+	}
+	if err := t.Cash.RecordReturnCredit(ctx, tx, u.TenantID, orderID, c.amount, "Trừ tiền phiếu trả "+c.code, now, cashActor(u)); err != nil {
+		return fmt.Errorf("trừ tiền phiếu trả: %w", err)
+	}
+	n, err := q.UseReturnCredit(ctx, store.UseReturnCreditParams{OrderID: orderID, ReturnID: c.returnID})
+	if err != nil {
+		return fmt.Errorf("ghi phiếu trả đã dùng: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("phiếu trả %s: %w", c.returnID, ErrCreditUsed)
+	}
+	return nil
 }
 
 // createOrder so giá từng dòng rồi tạo đơn kênh store.
@@ -298,7 +373,7 @@ func (t Till) collect(ctx context.Context, tx pgx.Tx, u identity.AuthUser, order
 		}
 		if _, err := t.Cash.RecordPayment(ctx, tx, u.TenantID, cash.PaymentInput{
 			OrderID: orderID, Method: m.method, Amount: m.amount, ReceivedAt: now,
-		}, cash.Actor{Type: cash.ActorStaff, ID: u.UserID}); err != nil {
+		}, cashActor(u)); err != nil {
 			return fmt.Errorf("thu tiền hóa đơn: %w", err)
 		}
 	}
@@ -326,4 +401,18 @@ func (t Till) addNotes(ctx context.Context, tx pgx.Tx, u identity.AuthUser, o or
 // orderActor: thu ngân có order.discount được giảm tay không cần duyệt (đơn không bao giờ chờ duyệt, order.decideApproval).
 func orderActor(u identity.AuthUser) order.Actor {
 	return order.Actor{TenantID: u.TenantID, UserID: u.UserID}
+}
+
+func cashActor(u identity.AuthUser) cash.Actor {
+	return cash.Actor{Type: cash.ActorStaff, ID: u.UserID}
+}
+
+// moneyOK: mọi số tiền từ 0 tới trần maxMoney.
+func moneyOK(sums ...int64) bool {
+	for _, v := range sums {
+		if v < 0 || v > maxMoney {
+			return false
+		}
+	}
+	return true
 }

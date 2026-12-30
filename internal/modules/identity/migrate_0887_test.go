@@ -11,13 +11,13 @@ import (
 	"elimaz.com.vn/crm/migrations"
 )
 
-// Migration 0887 (hai khóa bán hàng, kết ca), 0891 (khóa trả hàng): bốn nhóm quầy đã bị sửa vẫn nhận khóa, một lần kể cả khi tệp
+// Migration 0887 (hai khóa bán hàng, kết ca), 0892 (khóa trả hàng): bốn nhóm quầy đã bị sửa vẫn nhận khóa, một lần kể cả khi tệp
 // chạy lại; nhóm khác và quyền riêng không nhận gì.
 func TestMigration_PosPermissions(t *testing.T) {
 	t.Parallel()
 	for file, keys := range map[string][]string{
 		"0887_pos_permissions.sql":       {"pos.sell", "pos.shift"},
-		"0891_pos_return_permission.sql": {"pos.return"},
+		"0892_pos_return_permission.sql": {"pos.return"},
 	} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()

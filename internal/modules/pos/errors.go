@@ -24,4 +24,12 @@ var (
 	ErrPaymentShort = errors.New("pos: khách trả chưa đủ tiền")
 	// ErrTotalsChanged: tiền giảm của mã hay tổng tiền màn hình gửi khác số máy chủ tính.
 	ErrTotalsChanged = errors.New("pos: tổng tiền vừa đổi")
+	// ErrRefundMismatch: tiền trả khách màn hình gửi khác số máy chủ tính.
+	ErrRefundMismatch = errors.New("pos: tiền trả khách vừa đổi")
+	// ErrReturnNotFound: không có phiếu trả tại quầy này (hay của cửa hàng khác).
+	ErrReturnNotFound = errors.New("pos: không có phiếu trả này")
+	// ErrCreditUsed: phiếu trả đã trừ tiền vào một hóa đơn khác.
+	ErrCreditUsed = errors.New("pos: phiếu trả đã trừ tiền vào hóa đơn khác")
+	// ErrCreditExceeds: số tiền trừ lớn hơn tiền trả khách của phiếu.
+	ErrCreditExceeds = errors.New("pos: tiền trừ lớn hơn tiền trả khách của phiếu")
 )
