@@ -651,6 +651,9 @@ import type {
   GetInvoiceEntityErrors,
   GetInvoiceEntityResponses,
   GetInvoiceErrors,
+  GetInvoiceFileData,
+  GetInvoiceFileErrors,
+  GetInvoiceFileResponses,
   GetInvoiceResponses,
   GetInvoiceSettingsData,
   GetInvoiceSettingsErrors,
@@ -864,6 +867,9 @@ import type {
   IncrementStocktakeLineData,
   IncrementStocktakeLineErrors,
   IncrementStocktakeLineResponses,
+  IssueInvoicesData,
+  IssueInvoicesErrors,
+  IssueInvoicesResponses,
   ListAdminUnitsData,
   ListAdminUnitsErrors,
   ListAdminUnitsResponses,
@@ -1386,6 +1392,9 @@ import type {
   RefreshAffiliatePayoutRunData,
   RefreshAffiliatePayoutRunErrors,
   RefreshAffiliatePayoutRunResponses,
+  RefreshInvoicesData,
+  RefreshInvoicesErrors,
+  RefreshInvoicesResponses,
   RegenerateImagesData,
   RegenerateImagesErrors,
   RegenerateImagesResponses,
@@ -2883,6 +2892,48 @@ export const deleteInvoices = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Phát hành các hóa đơn nháp, tối đa 100: hóa đơn sang Đang phát hành, việc nền gửi hãng (HD-4)
+ *
+ * Trả 202 ngay; kết quả về sau (Đã phát hành có số, hoặc về nháp, Cần xử lý kèm câu lỗi): tải lại danh sách hoặc bấm
+ * Cập nhật thông tin. Bấm hai lần hay hai người bấm cùng lúc chỉ gửi hãng một lần. Dòng bị bỏ qua nằm ở skipped kèm
+ * mã: invoice_blocked (Cần xử lý, Không xuất hóa đơn: sửa rồi Tạo lại trước), invoice_issued_locked (đang hoặc đã
+ * phát hành), not_found. Chưa có pháp nhân → 404 invoice_entity_missing; pháp nhân đang tắt hoặc hãng chưa nhận tài
+ * khoản → 409 invoice_entity_inactive.
+ *
+ */
+export const issueInvoices = <ThrowOnError extends boolean = false>(
+  options: Options<IssueInvoicesData, ThrowOnError>,
+): RequestResult<IssueInvoicesResponses, IssueInvoicesErrors, ThrowOnError> =>
+  (options.client ?? client).post<IssueInvoicesResponses, IssueInvoicesErrors, ThrowOnError>({
+    url: "/api/v1/invoice/invoices/issue",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Cập nhật thông tin: hỏi hãng trạng thái của các hóa đơn theo mã tham chiếu, tối đa 100 (việc nền; HD-4)
+ *
+ * Hãng đã có hóa đơn thì nháp, Đang phát hành sang Đã phát hành; hóa đơn Đã phát hành chưa có mã cơ quan thuế thì
+ * điền mã. Hãng chưa có thì không đổi gì. Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_issued (Cần xử lý, Không
+ * xuất hóa đơn), not_found. Chưa có pháp nhân hay tài khoản hãng → 404 invoice_entity_missing.
+ *
+ */
+export const refreshInvoices = <ThrowOnError extends boolean = false>(
+  options: Options<RefreshInvoicesData, ThrowOnError>,
+): RequestResult<RefreshInvoicesResponses, RefreshInvoicesErrors, ThrowOnError> =>
+  (options.client ?? client).post<RefreshInvoicesResponses, RefreshInvoicesErrors, ThrowOnError>({
+    url: "/api/v1/invoice/invoices/refresh",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
  * Một hóa đơn kèm dòng hàng và lịch sử; không có hoặc mã lạ → 404 not_found (HD-3)
  */
 export const getInvoice = <ThrowOnError extends boolean = false>(
@@ -2890,6 +2941,22 @@ export const getInvoice = <ThrowOnError extends boolean = false>(
 ): RequestResult<GetInvoiceResponses, GetInvoiceErrors, ThrowOnError> =>
   (options.client ?? client).get<GetInvoiceResponses, GetInvoiceErrors, ThrowOnError>({
     url: "/api/v1/invoice/invoices/{id}",
+    ...options,
+  });
+
+/**
+ * Tệp hóa đơn hãng giữ (PDF) của một hóa đơn đã phát hành (HD-4)
+ *
+ * Hóa đơn chưa phát hành → 409 invoice_not_issued; không có → 404 not_found; hãng không trả tệp → 502
+ * invoice_provider_unavailable. Tệp do hãng dựng nên CRM không che được SĐT trong tệp: người không có quyền xem SĐT
+ * khách tải hóa đơn có SĐT người mua → 403 forbidden.
+ *
+ */
+export const getInvoiceFile = <ThrowOnError extends boolean = false>(
+  options: Options<GetInvoiceFileData, ThrowOnError>,
+): RequestResult<GetInvoiceFileResponses, GetInvoiceFileErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetInvoiceFileResponses, GetInvoiceFileErrors, ThrowOnError>({
+    url: "/api/v1/invoice/invoices/{id}/file",
     ...options,
   });
 

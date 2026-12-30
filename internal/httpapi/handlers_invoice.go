@@ -194,7 +194,7 @@ func (h *handler) CreateInvoice(ctx context.Context, req *gen.CreateInvoiceReque
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) RebuildInvoices(ctx context.Context, req *gen.InvoiceIdsRequest, _ gen.RebuildInvoicesParams) (gen.RebuildInvoicesRes, error) {
-	out, err := h.invoiceBulk(ctx, "invoice.draft.rebuild", "tạo lại hóa đơn", len(req.Ids),
+	out, err := h.invoiceBulk(ctx, http.StatusOK, "invoice.draft.rebuild", "tạo lại hóa đơn", len(req.Ids),
 		func(tx pgx.Tx, u identity.AuthUser) (invoice.BulkResult, error) {
 			return invoice.Rebuild(ctx, tx, u.TenantID, req.Ids, u.UserID)
 		})
@@ -209,7 +209,7 @@ func (h *handler) RebuildInvoices(ctx context.Context, req *gen.InvoiceIdsReques
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) DeleteInvoices(ctx context.Context, req *gen.InvoiceIdsRequest, _ gen.DeleteInvoicesParams) (gen.DeleteInvoicesRes, error) {
-	out, err := h.invoiceBulk(ctx, "invoice.draft.delete", "xóa hóa đơn nháp", len(req.Ids),
+	out, err := h.invoiceBulk(ctx, http.StatusOK, "invoice.draft.delete", "xóa hóa đơn nháp", len(req.Ids),
 		func(tx pgx.Tx, _ identity.AuthUser) (invoice.BulkResult, error) {
 			return invoice.Delete(ctx, tx, req.Ids)
 		})
@@ -219,11 +219,12 @@ func (h *handler) DeleteInvoices(ctx context.Context, req *gen.InvoiceIdsRequest
 	return out, nil
 }
 
-// invoiceBulk chạy một lệnh nhiều hóa đơn trong WriteTx và ghi một dòng audit action với số đã làm, số bỏ qua.
-func (h *handler) invoiceBulk(ctx context.Context, action, what string, requested int,
+// invoiceBulk chạy một lệnh nhiều hóa đơn trong WriteTx và ghi một dòng audit action với số đã làm, số bỏ qua; status là
+// mã HTTP của câu trả lời (200, hoặc 202 khi lệnh chỉ ghi việc nền).
+func (h *handler) invoiceBulk(ctx context.Context, status int, action, what string, requested int,
 	run func(tx pgx.Tx, u identity.AuthUser) (invoice.BulkResult, error),
 ) (*gen.InvoiceBulkResult, error) {
-	out, err := h.refusableWrite(ctx, http.StatusOK, isInvoiceDraftRefusal, what,
+	out, err := h.refusableWrite(ctx, status, isInvoiceDraftRefusal, what,
 		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
 			res, err := run(tx, u)
 			if err != nil {

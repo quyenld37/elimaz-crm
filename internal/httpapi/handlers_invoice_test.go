@@ -118,6 +118,17 @@ func (e *orderViewEnv) invoiceAuditClean() {
 	}
 }
 
+// invoiceCall là một yêu cầu của email.
+type invoiceCall struct{ email, method, path, body string }
+
+// forbidden: mọi yêu cầu trong calls phải bị 403 forbidden.
+func (e *orderViewEnv) forbidden(calls []invoiceCall) {
+	e.t.Helper()
+	for _, c := range calls {
+		expect(e.t, c.email+" "+c.method+" "+c.path, e.as(c.email, c.method, c.path, c.body), http.StatusForbidden, "forbidden")
+	}
+}
+
 // Ba quyền tách nhau: thiếu invoice.read không đọc được; có invoice.read không tạo, không xóa được; có
 // invoice.draft.create không xóa được.
 func TestInvoiceAPI_Permissions(t *testing.T) {
@@ -132,7 +143,7 @@ func TestInvoiceAPI_Permissions(t *testing.T) {
 	create := fmt.Sprintf(`{"orderId":%q}`, orderID)
 	ids := fmt.Sprintf(`{"ids":[%q]}`, uuid.New())
 	buyerPath := "/api/v1/orders/" + orderID.String() + "/invoice-buyer"
-	denied := []struct{ email, method, path, body string }{
+	denied := []invoiceCall{
 		{maker, http.MethodGet, invoicesPath, ""},
 		{maker, http.MethodGet, invoicesPath + "/counts", ""},
 		{maker, http.MethodGet, invoicesPath + "/" + uuid.NewString(), ""},
@@ -144,9 +155,7 @@ func TestInvoiceAPI_Permissions(t *testing.T) {
 		{reader, http.MethodGet, buyerPath, ""},
 		{reader, http.MethodPut, buyerPath, `{"wantsInvoice":false,"kind":"person","name":"","taxCode":"","address":"","receiver":"","phone":"","email":""}`},
 	}
-	for _, d := range denied {
-		expect(t, d.email+" "+d.method+" "+d.path, e.as(d.email, d.method, d.path, d.body), http.StatusForbidden, "forbidden")
-	}
+	e.forbidden(denied)
 	e.ok("người tạo tạo được", maker, http.MethodPost, invoicesPath, create, http.StatusOK)
 	if got := e.ids(reader, invoicesPath); len(got) != 1 {
 		t.Errorf("người xem thấy %d hóa đơn, muốn 1", len(got))

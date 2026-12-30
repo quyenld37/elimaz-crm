@@ -77,6 +77,7 @@ func phoneExempt() map[string]string {
 		"getFallbackTemplate":        template,
 		"getCodStatementTemplate":    template,
 		"stream":                     "báo hiệu chỉ có chủ đề và mã đối tượng; nội dung đọc lại qua API có che",
+		"getInvoiceFile":             "tệp hóa đơn do hãng dựng, CRM không che được: handler chặn 403 khi người gọi không có quyền xem SĐT mà hóa đơn có SĐT người mua",
 	}
 }
 

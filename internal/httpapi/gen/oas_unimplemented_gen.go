@@ -2185,6 +2185,18 @@ func (UnimplementedHandler) GetInvoiceEntity(ctx context.Context) (r GetInvoiceE
 	return r, ht.ErrNotImplemented
 }
 
+// GetInvoiceFile implements getInvoiceFile operation.
+//
+// Hóa đơn chưa phát hành → 409 invoice_not_issued; không có → 404 not_found; hãng không
+// trả tệp → 502 invoice_provider_unavailable. Tệp do hãng dựng nên CRM không che được
+// SĐT trong tệp: người không có quyền xem SĐT khách tải hóa đơn có SĐT người mua
+// → 403 forbidden.
+//
+// GET /api/v1/invoice/invoices/{id}/file
+func (UnimplementedHandler) GetInvoiceFile(ctx context.Context, params GetInvoiceFileParams) (r GetInvoiceFileRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetInvoiceSettings implements getInvoiceSettings operation.
 //
 // Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự
@@ -2899,6 +2911,21 @@ func (UnimplementedHandler) ImportCodStatement(ctx context.Context, req *ImportC
 //
 // POST /api/v1/inventory/stocktakes/{id}/increments
 func (UnimplementedHandler) IncrementStocktakeLine(ctx context.Context, req *IncrementStocktakeLineRequest, params IncrementStocktakeLineParams) (r IncrementStocktakeLineRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// IssueInvoices implements issueInvoices operation.
+//
+// Trả 202 ngay; kết quả về sau (Đã phát hành có số, hoặc về nháp, Cần xử lý
+// kèm câu lỗi): tải lại danh sách hoặc bấm Cập nhật thông tin. Bấm hai lần hay
+// hai người bấm cùng lúc chỉ gửi hãng một lần. Dòng bị bỏ qua nằm ở skipped
+// kèm mã: invoice_blocked (Cần xử lý, Không xuất hóa đơn: sửa rồi Tạo lại
+// trước), invoice_issued_locked (đang hoặc đã phát hành), not_found. Chưa có pháp nhân
+// → 404 invoice_entity_missing; pháp nhân đang tắt hoặc hãng chưa nhận tài khoản →
+// 409 invoice_entity_inactive.
+//
+// POST /api/v1/invoice/invoices/issue
+func (UnimplementedHandler) IssueInvoices(ctx context.Context, req *InvoiceIdsRequest, params IssueInvoicesParams) (r IssueInvoicesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -4629,6 +4656,18 @@ func (UnimplementedHandler) RecordStocktakeCount(ctx context.Context, req *Recor
 //
 // POST /api/v1/affiliate-payout-runs/{id}/refresh
 func (UnimplementedHandler) RefreshAffiliatePayoutRun(ctx context.Context, req *AffiliateVersionRequest, params RefreshAffiliatePayoutRunParams) (r RefreshAffiliatePayoutRunRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RefreshInvoices implements refreshInvoices operation.
+//
+// Hãng đã có hóa đơn thì nháp, Đang phát hành sang Đã phát hành; hóa đơn Đã phát
+// hành chưa có mã cơ quan thuế thì điền mã. Hãng chưa có thì không đổi gì. Dòng
+// bị bỏ qua nằm ở skipped kèm mã: invoice_not_issued (Cần xử lý, Không xuất hóa
+// đơn), not_found. Chưa có pháp nhân hay tài khoản hãng → 404 invoice_entity_missing.
+//
+// POST /api/v1/invoice/invoices/refresh
+func (UnimplementedHandler) RefreshInvoices(ctx context.Context, req *InvoiceIdsRequest, params RefreshInvoicesParams) (r RefreshInvoicesRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
