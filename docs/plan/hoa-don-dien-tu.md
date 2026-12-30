@@ -10,29 +10,29 @@ Trạng thái: **bản 1, 30/12/2026. Chủ shop duyệt plan và chốt giao di
 
 Làm:
 
-- [ ] 1. Menu và khung trang · màn giả xong, chủ shop chốt giao diện 30/12
-- [ ] 2. Cài đặt: Pháp nhân xuất hóa đơn · màn giả xong, chủ shop chốt giao diện 30/12
-- [ ] 3. Cài đặt: Kênh bán, dòng Đơn hàng · màn giả xong, chủ shop chốt giao diện 30/12
-- [ ] 4. Cài đặt khi xuất hóa đơn, thông tin khách hàng · màn giả xong, chủ shop chốt giao diện 30/12
-- [ ] 5. Sản phẩm xuất hóa đơn · màn giả xong, chủ shop chốt giao diện 30/12
-- [ ] 6. Ghép sản phẩm, Sản phẩm chưa ghép · màn giả xong, chủ shop chốt giao diện 30/12
-- [ ] 7. Danh sách hóa đơn · màn giả xong, chủ shop chốt giao diện 30/12
-- [ ] 8. Thao tác trên hóa đơn: phát hành, tạo lại, cập nhật, xóa, xem trước, tải · màn giả xong, chủ shop chốt giao diện 30/12
-- [ ] 9. Trong đơn hàng: tab Xuất hóa đơn, menu, khối hóa đơn · màn giả xong, chủ shop chốt giao diện 30/12
+- [x] 1. Menu và khung trang · chủ shop chốt giao diện 30/12; nối API thật 31/12 (HD-6)
+- [x] 2. Cài đặt: Pháp nhân xuất hóa đơn · chủ shop chốt giao diện 30/12; nối API thật 31/12 (HD-6)
+- [x] 3. Cài đặt: Kênh bán, dòng Đơn hàng · chủ shop chốt giao diện 30/12; nối API thật 31/12 (HD-6)
+- [x] 4. Cài đặt khi xuất hóa đơn, thông tin khách hàng · chủ shop chốt giao diện 30/12; nối API thật 31/12 (HD-6)
+- [x] 5. Sản phẩm xuất hóa đơn · chủ shop chốt giao diện 30/12; nối API thật 31/12 (HD-6)
+- [x] 6. Ghép sản phẩm, Sản phẩm chưa ghép · chủ shop chốt giao diện 30/12; nối API thật 31/12 (HD-6)
+- [x] 7. Danh sách hóa đơn · chủ shop chốt giao diện 30/12; nối API thật 31/12 (HD-6)
+- [x] 8. Thao tác trên hóa đơn: phát hành, tạo lại, cập nhật, xóa, xem trước, tải · chủ shop chốt giao diện 30/12; nối API thật 31/12 (HD-6)
+- [x] 9. Trong đơn hàng: tab Xuất hóa đơn, menu, khối hóa đơn · chủ shop chốt giao diện 30/12; nối API thật 31/12 (HD-6)
 - [ ] 10. Hóa đơn điều chỉnh khi đơn hoàn, khách trả hàng
-- [ ] 11. Sáu quyền
+- [x] 11. Sáu quyền · máy chủ HD-1 đến HD-5; màn ẩn tab, nút, mục menu theo quyền 31/12 (HD-6)
 - [ ] 12. Máy chủ và hãng giả
-- [ ] 13. Nối API, chạy thử hết luồng với hãng giả
+- [ ] 13. Nối API, chạy thử hết luồng với hãng giả · nối API xong 31/12 (HD-6), đã tự xem bằng API giả ở 1512 và 375; còn chạy thử trên trang thật (HD-7)
 
 Đang khóa:
 
 - [ ] 14. Nối hãng thật (chờ chủ shop chọn hãng, có tài khoản)
 - [ ] 15. Các mục khóa khác
 
-**Màn giả (bước 3) dựng xong và chủ shop chốt giao diện 30/12/2026.** Xem: `cd console && npm run dev:gia`, mở
-`/kenh-ban/hoa-don-dien-tu`; thêm `?mau=trong` để xem lúc chưa có pháp nhân. Trang thật vẫn là mục khóa. Chưa làm ở màn giả:
-ô lọc Ngày bán, Ngày tạo, Ngày xuất hóa đơn (đang để khóa); ô tích chọn cả trang; ô Đơn vị tính ở form sản phẩm; tab Xuất hóa
-đơn trong form sửa đơn (mới có ở form thêm đơn, máy tính). Thông tin ở tab Xuất hóa đơn chưa đi theo đơn.
+**Màn đã nối API thật 31/12/2026 (HD-6); giao diện chủ shop chốt 30/12/2026 giữ nguyên.** Xem bằng dữ liệu giả:
+`cd console && npm run dev:gia`, mở `/kenh-ban/hoa-don-dien-tu`. Dữ liệu giả nằm ở `console/qa/fakeHoaDon.ts` (đầu tệp ghi
+các ca: `?mau=trong`, `?thu=bo-<quyền>`, mật khẩu hãng "sai", hóa đơn hãng không trả lời). Chỗ màn khác plan: bảng "Khác plan"
+của HD-6 ở `ky-thuat/hoa-don-dien-tu-may-chu.md`.
 
 Thứ tự: màn giả 1 → 9 (chủ shop chốt giao diện) → 12 → 10, 11 → 13.
 

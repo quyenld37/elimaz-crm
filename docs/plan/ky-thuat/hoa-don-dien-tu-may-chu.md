@@ -500,8 +500,34 @@ Khác plan, theo mã (migration 0904):
   chỉ đọc hoặc không gửi trường này khi người dùng không sửa, và có câu báo riêng cho mã lỗi đó.
 - Ô tên, ô địa chỉ người mua ở Cài đặt không nhận từ khóa `CUSTOMER_MOBILE` (422 `setting_out_of_range`); gợi ý từ khóa
   trên màn ghi rõ từ khóa này chỉ dùng cho ô Số điện thoại.
-- [ ] `tsc`, `eslint`, `vitest` thư mục đã sửa; tự xem 1512 và 375.
+- [x] `tsc`, `eslint`, `vitest` thư mục đã sửa; tự xem 1512 và 375. (31/12: `tsc` sạch; `eslint` các tệp đã sửa sạch;
+  `vitest run` 245 tệp, 2218 test đạt, có `src/shared/invoice.test.ts` 32 test; `make jscpd` 0 clone; xem bằng API giả
+  cổng 5186 ở 1512 và 375.)
 - [ ] Mở pull request, CI xanh.
+
+**Khác plan (HD-6).** Máy chủ không đổi; chỗ màn chốt không khớp API thì giữ giao diện, chọn cách gọn nhất:
+
+| Chỗ | Màn chốt | API thật | Đã làm |
+|---|---|---|---|
+| Pháp nhân, cài đặt, danh sách hãng | Tab nào cũng đọc | Chỉ quyền `invoice.settings.manage` đọc được | Khối "Chưa có pháp nhân" ở tab Sản phẩm, Hóa đơn và ô Người bán, Ký hiệu trong popup hóa đơn chỉ hiện với người có quyền Cài đặt; người khác thấy "–" |
+| Lưu pháp nhân | Lưu là biết hãng nhận hay không | Lưu trả `checking`, việc nền kiểm sau | Popup giữ trạng thái bận, hỏi lại mỗi 2 giây tới `active` (đóng, báo xong) hoặc `auth_failed` (chữ đỏ dưới ô Mật khẩu); quá 20 giây thì đóng, báo xem trạng thái ở tab Cài đặt |
+| Kiểm tra kết nối | Báo kết quả ngay | Chỉ xếp việc nền, trả 202 | Báo "Đang kiểm tra", hỏi lại tới khi `lastCheckAt` đổi; kết quả hiện ở nhãn Trạng thái và dòng "Kiểm tra lần cuối" |
+| Nhãn trạng thái pháp nhân | Hoạt động / Không hoạt động | Thêm `checking`, `auth_failed`, `draft` | Thêm ba nhãn: Đang kiểm tra kết nối, Hãng không nhận tài khoản, Chưa có mật khẩu hãng |
+| Sản phẩm "không tạo hóa đơn" | Ô chọn từ danh sách, hiện tên | Chỉ lưu `skipVariantIds`, không có đường đọc tên theo id | Ô tìm sản phẩm dùng chung (`VariantSearch`, cần quyền xem hàng); tên nhớ ở trình duyệt, máy khác hiện "Sản phẩm …6 ký tự cuối". Nên thêm trường tên vào `GET /invoice/settings` ở PR sau |
+| Tên xuất hóa đơn: ô tìm "Id" | Ô gõ | Không có lọc theo id | Đổi thành mục khóa; cột ID hiện 6 ký tự cuối của mã |
+| Tab Ghép: lọc "Tên sản phẩm xuất hóa đơn" | Ô gõ chữ | Lọc theo `nameId` | Ô chọn một tên đang Hoạt động; bấm "N sản phẩm" ở tab tên là sang tab Ghép đã lọc |
+| Số đếm ba tab con của Sản phẩm | Luôn hiện | Không có đếm tên | Đếm tên bằng một trang 200; quá 200 tên thì ba tab không hiện số |
+| Danh sách hóa đơn, tab Ghép | Một trang | Phân trang con trỏ | Thêm chân trang dùng chung (`ListPager`) và ô tích chọn cả trang |
+| Xóa hóa đơn | Câu "CRM xóa bên hãng trước" | Máy chủ chỉ xóa trong CRM (HD-4 chưa làm) | Bỏ câu đó khỏi popup xác nhận |
+| Lý do Cần xử lý | Sáu lý do | Có thêm `zeroTotal` | Thêm "Tổng tiền hóa đơn bằng 0đ" vào ô lọc |
+| Tab Xuất hóa đơn ở form sửa đơn | Tab trong form sửa | Thông tin người mua lưu riêng (`PUT /orders/{id}/invoice-buyer`), không theo lệnh sửa đơn | Nút "Xuất hóa đơn" nằm ở dòng Hóa đơn điện tử của chi tiết đơn, mở cùng hộp, lưu thẳng. Đơn đang soạn: điền trước, lưu đơn xong màn tự ghi; ghi hỏng thì báo, đơn vẫn lưu |
+| SĐT người mua đã che | Chỉ đọc hoặc không gửi | `PUT` bắt buộc đủ trường, kể cả `phone` | Ô SĐT còn dấu `*` thì báo câu `phone_masked` và không gửi; người không có quyền xem SĐT phải gõ lại đủ số hoặc xóa trống ô mới lưu được |
+| Menu đơn | Biết ngay đơn có hóa đơn chưa | Phải hỏi `GET /orders/{id}/invoices` | Mở menu lần đầu mới hỏi; điều kiện tạo (Thành công, ngày áp dụng) để máy chủ trả lời, màn hiện câu của `errors.ts` |
+| Tải hóa đơn | Luôn tải được | 403 khi hóa đơn có SĐT mà người tải không có quyền xem SĐT | Báo "Hóa đơn này có số điện thoại người mua. Cần quyền xem số điện thoại khách mới tải được." |
+
+Tự đọc lại: còn dòng Đang phát hành thì danh sách, số đếm và popup hỏi lại mỗi 4 giây trong 2 phút đầu, sau đó 30 giây;
+hết dòng Đang phát hành thì dừng và đọc lại pháp nhân (bắt ca `auth_failed`). Luật nằm ở `pollMs`, `entityPollMs`
+(`console/src/shared/invoice.ts`), có test.
 
 ## PR HD-7. Chạy thử trên trang thật
 
