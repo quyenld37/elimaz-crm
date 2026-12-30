@@ -363,11 +363,17 @@ func (q *Queries) OpenShift(ctx context.Context, arg OpenShiftParams) (OpenShift
 
 const shiftTotals = `-- name: ShiftTotals :one
 WITH sales AS (
-    SELECT s.cash + s.bank_transfer + s.return_credit AS total, s.cash, s.bank_transfer AS bank
+    SELECT s.cash + s.bank_transfer + s.return_credit AS total,
+           s.cash + CASE WHEN c.method = 'cash' THEN s.return_credit ELSE 0 END AS cash,
+           s.bank_transfer + CASE WHEN c.method = 'bank_transfer' THEN s.return_credit ELSE 0 END AS bank
     FROM pos.sales AS s
+    LEFT JOIN pos.returns AS c ON c.credit_used_by = s.order_id
     WHERE s.shift_id = $1
 ), refunds AS (
-    SELECT 0::bigint AS cash, 0::bigint AS bank WHERE false
+    SELECT CASE WHEN r.method = 'cash' THEN r.refund_amount ELSE 0 END AS cash,
+           CASE WHEN r.method = 'bank_transfer' THEN r.refund_amount ELSE 0 END AS bank
+    FROM pos.returns AS r
+    WHERE r.shift_id = $1
 )
 SELECT (SELECT count(*) FROM sales)::bigint AS sale_count,
        (SELECT coalesce(sum(sales.total), 0) FROM sales)::bigint AS revenue,
@@ -388,8 +394,9 @@ type ShiftTotalsRow struct {
 	Expenses    int64
 }
 
-// Các khoản của một ca, tính lúc đọc. Doanh thu của một hóa đơn là tiền mặt + chuyển khoản + tiền trừ từ phiếu trả. refunds
-// (phiếu trả) chưa có bảng nên là tập rỗng: Q-4 thay bằng pos.returns, phần còn lại giữ nguyên.
+// Các khoản của một ca, tính lúc đọc. Doanh thu của một hóa đơn là tiền mặt + chuyển khoản + tiền trừ từ phiếu trả.
+// Tiền trừ từ phiếu trả tính là thu theo hình thức của phiếu đó, còn phiếu tính đủ vào tiền trả hàng: đổi hàng chỉ làm tiền
+// trong ca đổi đúng phần chênh.
 func (q *Queries) ShiftTotals(ctx context.Context, shiftID uuid.UUID) (ShiftTotalsRow, error) {
 	row := q.db.QueryRow(ctx, shiftTotals, shiftID)
 	var i ShiftTotalsRow

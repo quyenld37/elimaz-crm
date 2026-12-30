@@ -334,6 +334,9 @@ import type {
   CreateOrderData,
   CreateOrderErrors,
   CreateOrderResponses,
+  CreatePosReturnData,
+  CreatePosReturnErrors,
+  CreatePosReturnResponses,
   CreatePosSaleData,
   CreatePosSaleErrors,
   CreatePosSaleResponses,
@@ -1092,6 +1095,9 @@ import type {
   ListPermissionsData,
   ListPermissionsErrors,
   ListPermissionsResponses,
+  ListPosReturnsData,
+  ListPosReturnsErrors,
+  ListPosReturnsResponses,
   ListPosSalesData,
   ListPosSalesErrors,
   ListPosSalesResponses,
@@ -8812,7 +8818,7 @@ export const getSalesDiscountsReport = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)
+ * Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, tiêu điểm, giá vốn, lợi nhuận (PR BC-2, TD-6)
  *
  * Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã nhận, xếp theo ngày giao cuối; hàng
  * khách trả hay đổi trừ ở ngày kho nhận, nên đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính, trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất
@@ -10610,6 +10616,9 @@ export const listPosSales = <ThrowOnError extends boolean = false>(
  * lineDiscount, orderDiscount khác 0 cần order.discount, không → 403 forbidden. Mã giảm giá bị từ chối → 422
  * coupon_rejected. couponDiscount hay grandTotal khác số máy chủ tính → 409 quote_changed. Thu thiếu, hay tendered
  * ít hơn cash → 422 payment_short; thu thừa → 422 invalid_input. Không đủ hàng → 409 out_of_stock (quầy không bán âm).
+ * Đổi hàng (returnCredit): trừ tiền trả khách của một phiếu trả vào hóa đơn này, mỗi phiếu một lần. Không có phiếu → 404;
+ * phiếu đã trừ vào hóa đơn khác → 409 return_credit_used; phiếu lập ở ca khác
+ * ca đang mở → 409 return_credit_other_shift; trừ quá tiền trả khách của phiếu → 422 return_credit_exceeds.
  *
  */
 export const createPosSale = <ThrowOnError extends boolean = false>(
@@ -10635,4 +10644,38 @@ export const getPosSale = <ThrowOnError extends boolean = false>(
   (options.client ?? client).get<GetPosSaleResponses, GetPosSaleErrors, ThrowOnError>({
     url: "/api/v1/pos/sales/{id}",
     ...options,
+  });
+
+/**
+ * Phiếu trả hàng tại quầy, mới nhất trước; mọi điều kiện lọc là "và"
+ *
+ * Người có pos.return xem mọi phiếu trả của quầy, không theo giới hạn Page.
+ */
+export const listPosReturns = <ThrowOnError extends boolean = false>(
+  options?: Options<ListPosReturnsData, ThrowOnError>,
+): RequestResult<ListPosReturnsResponses, ListPosReturnsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListPosReturnsResponses, ListPosReturnsErrors, ThrowOnError>({
+    url: "/api/v1/pos/returns",
+    ...options,
+  });
+
+/**
+ * Trả hàng tại quầy: lập phiếu trả của một hóa đơn, trả tiền khách và nhập lại kho trong một lần
+ *
+ * Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. Không có hóa đơn → 404; đơn không bán ở quầy →
+ * 422 return_not_allowed; mọi món đã trả → 409 sale_fully_returned; trả quá số còn lại → 422 return_qty_exceeds.
+ * Tiền hàng trả của một dòng = netTotal × số trả ÷ số mua, lùi xuống đồng, cái cuối nhận phần còn lại. fee lớn hơn tiền
+ * hàng trả → 422 fee_exceeds; refundAmount khác tiền hàng trả − fee → 422 refund_mismatch. Hàng trả vào kho chính, bán lại được.
+ *
+ */
+export const createPosReturn = <ThrowOnError extends boolean = false>(
+  options: Options<CreatePosReturnData, ThrowOnError>,
+): RequestResult<CreatePosReturnResponses, CreatePosReturnErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreatePosReturnResponses, CreatePosReturnErrors, ThrowOnError>({
+    url: "/api/v1/pos/returns",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });

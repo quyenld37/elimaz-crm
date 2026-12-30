@@ -433,6 +433,10 @@ type CreateOrderRes interface {
 	createOrderRes()
 }
 
+type CreatePosReturnRes interface {
+	createPosReturnRes()
+}
+
 type CreatePosSaleRes interface {
 	createPosSaleRes()
 }
@@ -1439,6 +1443,10 @@ type ListPendingDraftsRes interface {
 
 type ListPermissionsRes interface {
 	listPermissionsRes()
+}
+
+type ListPosReturnsRes interface {
+	listPosReturnsRes()
 }
 
 type ListPosSalesRes interface {

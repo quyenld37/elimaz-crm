@@ -767,6 +767,18 @@ type Handler interface {
 	//
 	// POST /api/v1/orders
 	CreateOrder(ctx context.Context, req *CreateOrderRequest, params CreateOrderParams) (CreateOrderRes, error)
+	// CreatePosReturn implements createPosReturn operation.
+	//
+	// Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. Không có
+	// hóa đơn → 404; đơn không bán ở quầy → 422 return_not_allowed; mọi món đã trả
+	// → 409 sale_fully_returned; trả quá số còn lại → 422 return_qty_exceeds. Tiền hàng
+	// trả của một dòng = netTotal × số trả ÷ số mua, lùi xuống đồng, cái cuối
+	// nhận phần còn lại. fee lớn hơn tiền hàng trả → 422 fee_exceeds; refundAmount khác
+	// tiền hàng trả − fee → 422 refund_mismatch. Hàng trả vào kho chính, bán lại
+	// được.
+	//
+	// POST /api/v1/pos/returns
+	CreatePosReturn(ctx context.Context, req *CreatePosReturnRequest, params CreatePosReturnParams) (CreatePosReturnRes, error)
 	// CreatePosSale implements createPosSale operation.
 	//
 	// Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. unitPrice
@@ -775,7 +787,11 @@ type Handler interface {
 	// cần order.discount, không → 403 forbidden. Mã giảm giá bị từ chối → 422
 	// coupon_rejected. couponDiscount hay grandTotal khác số máy chủ tính → 409 quote_changed.
 	// Thu thiếu, hay tendered ít hơn cash → 422 payment_short; thu thừa → 422 invalid_input.
-	// Không đủ hàng → 409 out_of_stock (quầy không bán âm).
+	// Không đủ hàng → 409 out_of_stock (quầy không bán âm). Đổi hàng (returnCredit): trừ
+	// tiền trả khách của một phiếu trả vào hóa đơn này, mỗi phiếu một lần.
+	// Không có phiếu → 404; phiếu đã trừ vào hóa đơn khác → 409 return_credit_used;
+	// phiếu lập ở ca khác ca đang mở → 409 return_credit_other_shift; trừ quá tiền trả
+	// khách của phiếu → 422 return_credit_exceeds.
 	//
 	// POST /api/v1/pos/sales
 	CreatePosSale(ctx context.Context, req *CreatePosSaleRequest, params CreatePosSaleParams) (CreatePosSaleRes, error)
@@ -2538,6 +2554,12 @@ type Handler interface {
 	//
 	// GET /api/v1/identity/permissions
 	ListPermissions(ctx context.Context) (ListPermissionsRes, error)
+	// ListPosReturns implements listPosReturns operation.
+	//
+	// Người có pos.return xem mọi phiếu trả của quầy, không theo giới hạn Page.
+	//
+	// GET /api/v1/pos/returns
+	ListPosReturns(ctx context.Context, params ListPosReturnsParams) (ListPosReturnsRes, error)
 	// ListPosSales implements listPosSales operation.
 	//
 	// Người có pos.sell xem mọi hóa đơn của quầy, không theo giới hạn Page.

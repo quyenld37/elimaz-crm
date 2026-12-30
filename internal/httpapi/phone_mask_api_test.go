@@ -84,10 +84,12 @@ func (e *orderViewEnv) phoneSeed() (map[string]phoneRead, map[string]string) {
 		fmt.Sprintf(`{"customerId":%q,"kind":"sell","dueDay":%q}`, custs[0], time.Now().AddDate(0, 0, 2).Format(time.DateOnly)), http.StatusCreated)
 	e.staff.ExecSQL(t, e.shop.Tenant, `UPDATE conversation.care_tasks SET status = 'done', closed_at = now() - interval '1 minute' WHERE id = $1`, done["id"])
 	order := func(id uuid.UUID) string { return "/api/v1/orders/" + id.String() }
+	e.posReturn(e.v, "0901234567")
 	const full, masked, boundFull, boundMasked = "901234567", `"******4567"`, "0901 *** 567", `"******567"`
 	return map[string]phoneRead{
 		"listOrders":                  {"/api/v1/orders", full, masked},
 		"listPosSales":                {posSalesPath, full, masked},
+		"listPosReturns":              {posReturnsPath, full, masked},
 		"getPosSale":                  {posSalesPath + "/" + e.posSale(e.v, "0901234567"), full, masked},
 		"getOrder":                    {order(ids[refOrder]), full, masked},
 		"listDeletedOrders":           {"/api/v1/deleted-orders", full, masked},

@@ -22572,6 +22572,101 @@ func (s *CreatePayoutRunRequestKind) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/CreatePosReturnRequest
+type CreatePosReturnRequest struct {
+	SaleId       uuid.UUID                         `json:"saleId"`
+	Lines        []CreatePosReturnRequestLinesItem `json:"lines"`
+	Fee          Money                             `json:"fee"`
+	RefundAmount Money                             `json:"refundAmount"`
+	Method       PosRefundMethod                   `json:"method"`
+	Note         OptString                         `json:"note"`
+}
+
+// GetSaleId returns the value of SaleId.
+func (s *CreatePosReturnRequest) GetSaleId() uuid.UUID {
+	return s.SaleId
+}
+
+// GetLines returns the value of Lines.
+func (s *CreatePosReturnRequest) GetLines() []CreatePosReturnRequestLinesItem {
+	return s.Lines
+}
+
+// GetFee returns the value of Fee.
+func (s *CreatePosReturnRequest) GetFee() Money {
+	return s.Fee
+}
+
+// GetRefundAmount returns the value of RefundAmount.
+func (s *CreatePosReturnRequest) GetRefundAmount() Money {
+	return s.RefundAmount
+}
+
+// GetMethod returns the value of Method.
+func (s *CreatePosReturnRequest) GetMethod() PosRefundMethod {
+	return s.Method
+}
+
+// GetNote returns the value of Note.
+func (s *CreatePosReturnRequest) GetNote() OptString {
+	return s.Note
+}
+
+// SetSaleId sets the value of SaleId.
+func (s *CreatePosReturnRequest) SetSaleId(val uuid.UUID) {
+	s.SaleId = val
+}
+
+// SetLines sets the value of Lines.
+func (s *CreatePosReturnRequest) SetLines(val []CreatePosReturnRequestLinesItem) {
+	s.Lines = val
+}
+
+// SetFee sets the value of Fee.
+func (s *CreatePosReturnRequest) SetFee(val Money) {
+	s.Fee = val
+}
+
+// SetRefundAmount sets the value of RefundAmount.
+func (s *CreatePosReturnRequest) SetRefundAmount(val Money) {
+	s.RefundAmount = val
+}
+
+// SetMethod sets the value of Method.
+func (s *CreatePosReturnRequest) SetMethod(val PosRefundMethod) {
+	s.Method = val
+}
+
+// SetNote sets the value of Note.
+func (s *CreatePosReturnRequest) SetNote(val OptString) {
+	s.Note = val
+}
+
+type CreatePosReturnRequestLinesItem struct {
+	SaleLineId uuid.UUID `json:"saleLineId"`
+	Qty        int32     `json:"qty"`
+}
+
+// GetSaleLineId returns the value of SaleLineId.
+func (s *CreatePosReturnRequestLinesItem) GetSaleLineId() uuid.UUID {
+	return s.SaleLineId
+}
+
+// GetQty returns the value of Qty.
+func (s *CreatePosReturnRequestLinesItem) GetQty() int32 {
+	return s.Qty
+}
+
+// SetSaleLineId sets the value of SaleLineId.
+func (s *CreatePosReturnRequestLinesItem) SetSaleLineId(val uuid.UUID) {
+	s.SaleLineId = val
+}
+
+// SetQty sets the value of Qty.
+func (s *CreatePosReturnRequestLinesItem) SetQty(val int32) {
+	s.Qty = val
+}
+
 // Ref: #/components/schemas/CreatePosSaleRequest
 type CreatePosSaleRequest struct {
 	Lines          []CreatePosSaleRequestLinesItem `json:"lines"`
@@ -22580,8 +22675,10 @@ type CreatePosSaleRequest struct {
 	CouponDiscount Money                           `json:"couponDiscount"`
 	GrandTotal     Money                           `json:"grandTotal"`
 	// Cash là tiền mặt shop giữ lại, tendered là tiền mặt khách đưa; cash + bankTransfer
-	// = grandTotal.
+	// + returnCredit.amount = grandTotal.
 	Payment CreatePosSaleRequestPayment `json:"payment"`
+	// Đổi hàng, trừ amount từ tiền trả khách của phiếu trả returnId.
+	ReturnCredit OptCreatePosSaleRequestReturnCredit `json:"returnCredit"`
 	// Nhân viên bán hàng (người phụ trách của đơn); bỏ trống là người lập.
 	SellerId OptUUID   `json:"sellerId"`
 	Note     OptString `json:"note"`
@@ -22619,6 +22716,11 @@ func (s *CreatePosSaleRequest) GetGrandTotal() Money {
 // GetPayment returns the value of Payment.
 func (s *CreatePosSaleRequest) GetPayment() CreatePosSaleRequestPayment {
 	return s.Payment
+}
+
+// GetReturnCredit returns the value of ReturnCredit.
+func (s *CreatePosSaleRequest) GetReturnCredit() OptCreatePosSaleRequestReturnCredit {
+	return s.ReturnCredit
 }
 
 // GetSellerId returns the value of SellerId.
@@ -22664,6 +22766,11 @@ func (s *CreatePosSaleRequest) SetGrandTotal(val Money) {
 // SetPayment sets the value of Payment.
 func (s *CreatePosSaleRequest) SetPayment(val CreatePosSaleRequestPayment) {
 	s.Payment = val
+}
+
+// SetReturnCredit sets the value of ReturnCredit.
+func (s *CreatePosSaleRequest) SetReturnCredit(val OptCreatePosSaleRequestReturnCredit) {
+	s.ReturnCredit = val
 }
 
 // SetSellerId sets the value of SellerId.
@@ -22888,7 +22995,7 @@ func (s *CreatePosSaleRequestLinesItem) SetLineDiscount(val Money) {
 }
 
 // Cash là tiền mặt shop giữ lại, tendered là tiền mặt khách đưa; cash + bankTransfer
-// = grandTotal.
+// + returnCredit.amount = grandTotal.
 type CreatePosSaleRequestPayment struct {
 	Cash         Money `json:"cash"`
 	BankTransfer Money `json:"bankTransfer"`
@@ -22923,6 +23030,32 @@ func (s *CreatePosSaleRequestPayment) SetBankTransfer(val Money) {
 // SetTendered sets the value of Tendered.
 func (s *CreatePosSaleRequestPayment) SetTendered(val Money) {
 	s.Tendered = val
+}
+
+// Đổi hàng, trừ amount từ tiền trả khách của phiếu trả returnId.
+type CreatePosSaleRequestReturnCredit struct {
+	ReturnId uuid.UUID `json:"returnId"`
+	Amount   int64     `json:"amount"`
+}
+
+// GetReturnId returns the value of ReturnId.
+func (s *CreatePosSaleRequestReturnCredit) GetReturnId() uuid.UUID {
+	return s.ReturnId
+}
+
+// GetAmount returns the value of Amount.
+func (s *CreatePosSaleRequestReturnCredit) GetAmount() int64 {
+	return s.Amount
+}
+
+// SetReturnId sets the value of ReturnId.
+func (s *CreatePosSaleRequestReturnCredit) SetReturnId(val uuid.UUID) {
+	s.ReturnId = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *CreatePosSaleRequestReturnCredit) SetAmount(val int64) {
+	s.Amount = val
 }
 
 // Ref: #/components/schemas/CreateProductRequest
@@ -28346,6 +28479,7 @@ func (*ErrorStatusCode) createLaunchRunRes()                {}
 func (*ErrorStatusCode) createLegacyReturnRes()             {}
 func (*ErrorStatusCode) createOpeningStocktakeRes()         {}
 func (*ErrorStatusCode) createOrderRes()                    {}
+func (*ErrorStatusCode) createPosReturnRes()                {}
 func (*ErrorStatusCode) createPosSaleRes()                  {}
 func (*ErrorStatusCode) createProductRes()                  {}
 func (*ErrorStatusCode) createReminderRes()                 {}
@@ -28597,6 +28731,7 @@ func (*ErrorStatusCode) listOrdersRes()                     {}
 func (*ErrorStatusCode) listPagePostsRes()                  {}
 func (*ErrorStatusCode) listPendingDraftsRes()              {}
 func (*ErrorStatusCode) listPermissionsRes()                {}
+func (*ErrorStatusCode) listPosReturnsRes()                 {}
 func (*ErrorStatusCode) listPosSalesRes()                   {}
 func (*ErrorStatusCode) listPosShiftsRes()                  {}
 func (*ErrorStatusCode) listPrintTemplateHistoryRes()       {}
@@ -44893,6 +45028,52 @@ func (o OptCreatePosSaleRequestCustomerGender) Or(d CreatePosSaleRequestCustomer
 	return d
 }
 
+// NewOptCreatePosSaleRequestReturnCredit returns new OptCreatePosSaleRequestReturnCredit with value set to v.
+func NewOptCreatePosSaleRequestReturnCredit(v CreatePosSaleRequestReturnCredit) OptCreatePosSaleRequestReturnCredit {
+	return OptCreatePosSaleRequestReturnCredit{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreatePosSaleRequestReturnCredit is optional CreatePosSaleRequestReturnCredit.
+type OptCreatePosSaleRequestReturnCredit struct {
+	Value CreatePosSaleRequestReturnCredit
+	Set   bool
+}
+
+// IsSet returns true if OptCreatePosSaleRequestReturnCredit was set.
+func (o OptCreatePosSaleRequestReturnCredit) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreatePosSaleRequestReturnCredit) Reset() {
+	var v CreatePosSaleRequestReturnCredit
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreatePosSaleRequestReturnCredit) SetTo(v CreatePosSaleRequestReturnCredit) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreatePosSaleRequestReturnCredit) Get() (v CreatePosSaleRequestReturnCredit, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreatePosSaleRequestReturnCredit) Or(d CreatePosSaleRequestReturnCredit) CreatePosSaleRequestReturnCredit {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptCreateReturnRequestReplacement returns new OptCreateReturnRequestReplacement with value set to v.
 func NewOptCreateReturnRequestReplacement(v CreateReturnRequestReplacement) OptCreateReturnRequestReplacement {
 	return OptCreateReturnRequestReplacement{
@@ -49757,6 +49938,52 @@ func (o OptPointsRedeemed) Get() (v PointsRedeemed, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPointsRedeemed) Or(d PointsRedeemed) PointsRedeemed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPosRef returns new OptPosRef with value set to v.
+func NewOptPosRef(v PosRef) OptPosRef {
+	return OptPosRef{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPosRef is optional PosRef.
+type OptPosRef struct {
+	Value PosRef
+	Set   bool
+}
+
+// IsSet returns true if OptPosRef was set.
+func (o OptPosRef) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPosRef) Reset() {
+	var v PosRef
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPosRef) SetTo(v PosRef) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPosRef) Get() (v PosRef, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPosRef) Or(d PosRef) PosRef {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -60730,16 +60957,18 @@ type PosBill struct {
 	CustomerPhone OptString     `json:"customerPhone"`
 	Lines         []PosBillLine `json:"lines"`
 	// Tổng total các dòng.
-	Goods          Money              `json:"goods"`
-	OrderDiscount  Money              `json:"orderDiscount"`
-	CouponCode     OptString          `json:"couponCode"`
-	CouponDiscount Money              `json:"couponDiscount"`
-	GrandTotal     Money              `json:"grandTotal"`
-	Payment        PosBillPayment     `json:"payment"`
-	Note           string             `json:"note"`
-	ShiftId        uuid.UUID          `json:"shiftId"`
-	ShiftOpenedAt  time.Time          `json:"shiftOpenedAt"`
-	ReturnState    PosBillReturnState `json:"returnState"`
+	Goods          Money          `json:"goods"`
+	OrderDiscount  Money          `json:"orderDiscount"`
+	CouponCode     OptString      `json:"couponCode"`
+	CouponDiscount Money          `json:"couponDiscount"`
+	GrandTotal     Money          `json:"grandTotal"`
+	Payment        PosBillPayment `json:"payment"`
+	// Phiếu trả đã trừ tiền vào hóa đơn này.
+	CreditFrom    OptPosRef          `json:"creditFrom"`
+	Note          string             `json:"note"`
+	ShiftId       uuid.UUID          `json:"shiftId"`
+	ShiftOpenedAt time.Time          `json:"shiftOpenedAt"`
+	ReturnState   PosBillReturnState `json:"returnState"`
 	// Phiếu trả của hóa đơn, cũ trước.
 	Returns []PosBillReturnsItem `json:"returns"`
 	// Cũ trước.
@@ -60824,6 +61053,11 @@ func (s *PosBill) GetGrandTotal() Money {
 // GetPayment returns the value of Payment.
 func (s *PosBill) GetPayment() PosBillPayment {
 	return s.Payment
+}
+
+// GetCreditFrom returns the value of CreditFrom.
+func (s *PosBill) GetCreditFrom() OptPosRef {
+	return s.CreditFrom
 }
 
 // GetNote returns the value of Note.
@@ -60936,6 +61170,11 @@ func (s *PosBill) SetPayment(val PosBillPayment) {
 	s.Payment = val
 }
 
+// SetCreditFrom sets the value of CreditFrom.
+func (s *PosBill) SetCreditFrom(val OptPosRef) {
+	s.CreditFrom = val
+}
+
 // SetNote sets the value of Note.
 func (s *PosBill) SetNote(val string) {
 	s.Note = val
@@ -61025,7 +61264,8 @@ type PosBillLine struct {
 	NetTotal Money `json:"netTotal"`
 	// Số đã trả lại.
 	ReturnedQty int64 `json:"returnedQty"`
-	Refunded    Money `json:"refunded"`
+	// Tiền hàng đã trả lại, chưa trừ phí trả hàng.
+	Refunded Money `json:"refunded"`
 }
 
 // GetID returns the value of ID.
@@ -61500,6 +61740,438 @@ func (s *PosCurrentShift) SetShift(val NilPosShift) {
 }
 
 func (*PosCurrentShift) getCurrentPosShiftRes() {}
+
+// Ref: #/components/schemas/PosRef
+type PosRef struct {
+	ID   uuid.UUID `json:"id"`
+	Code string    `json:"code"`
+}
+
+// GetID returns the value of ID.
+func (s *PosRef) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCode returns the value of Code.
+func (s *PosRef) GetCode() string {
+	return s.Code
+}
+
+// SetID sets the value of ID.
+func (s *PosRef) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCode sets the value of Code.
+func (s *PosRef) SetCode(val string) {
+	s.Code = val
+}
+
+// Ref: #/components/schemas/PosRefundMethod
+type PosRefundMethod string
+
+const (
+	PosRefundMethodCash         PosRefundMethod = "cash"
+	PosRefundMethodBankTransfer PosRefundMethod = "bank_transfer"
+)
+
+// AllValues returns all PosRefundMethod values.
+func (PosRefundMethod) AllValues() []PosRefundMethod {
+	return []PosRefundMethod{
+		PosRefundMethodCash,
+		PosRefundMethodBankTransfer,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PosRefundMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case PosRefundMethodCash:
+		return []byte(s), nil
+	case PosRefundMethodBankTransfer:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PosRefundMethod) UnmarshalText(data []byte) error {
+	switch PosRefundMethod(data) {
+	case PosRefundMethodCash:
+		*s = PosRefundMethodCash
+		return nil
+	case PosRefundMethodBankTransfer:
+		*s = PosRefundMethodBankTransfer
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PosReturn
+type PosReturn struct {
+	ID            uuid.UUID `json:"id"`
+	Code          string    `json:"code"`
+	CreatedAt     time.Time `json:"createdAt"`
+	CreatedByName string    `json:"createdByName"`
+	SaleId        uuid.UUID `json:"saleId"`
+	SaleCode      string    `json:"saleCode"`
+	// Hồ sơ gốc của khách; không có là Khách lẻ.
+	CustomerId   OptUUID   `json:"customerId"`
+	CustomerCode OptString `json:"customerCode"`
+	// Rỗng là Khách lẻ.
+	CustomerName  string          `json:"customerName"`
+	CustomerPhone OptString       `json:"customerPhone"`
+	Lines         []PosReturnLine `json:"lines"`
+	// Tổng refund các dòng.
+	Goods Money `json:"goods"`
+	Fee   Money `json:"fee"`
+	// Tiền trả khách = goods − fee.
+	RefundAmount Money           `json:"refundAmount"`
+	Method       PosRefundMethod `json:"method"`
+	Note         string          `json:"note"`
+	ShiftId      uuid.UUID       `json:"shiftId"`
+	// Hóa đơn đã trừ tiền từ phiếu này (đổi hàng).
+	CreditUsedBy OptPosRef `json:"creditUsedBy"`
+}
+
+// GetID returns the value of ID.
+func (s *PosReturn) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetCode returns the value of Code.
+func (s *PosReturn) GetCode() string {
+	return s.Code
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *PosReturn) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// GetCreatedByName returns the value of CreatedByName.
+func (s *PosReturn) GetCreatedByName() string {
+	return s.CreatedByName
+}
+
+// GetSaleId returns the value of SaleId.
+func (s *PosReturn) GetSaleId() uuid.UUID {
+	return s.SaleId
+}
+
+// GetSaleCode returns the value of SaleCode.
+func (s *PosReturn) GetSaleCode() string {
+	return s.SaleCode
+}
+
+// GetCustomerId returns the value of CustomerId.
+func (s *PosReturn) GetCustomerId() OptUUID {
+	return s.CustomerId
+}
+
+// GetCustomerCode returns the value of CustomerCode.
+func (s *PosReturn) GetCustomerCode() OptString {
+	return s.CustomerCode
+}
+
+// GetCustomerName returns the value of CustomerName.
+func (s *PosReturn) GetCustomerName() string {
+	return s.CustomerName
+}
+
+// GetCustomerPhone returns the value of CustomerPhone.
+func (s *PosReturn) GetCustomerPhone() OptString {
+	return s.CustomerPhone
+}
+
+// GetLines returns the value of Lines.
+func (s *PosReturn) GetLines() []PosReturnLine {
+	return s.Lines
+}
+
+// GetGoods returns the value of Goods.
+func (s *PosReturn) GetGoods() Money {
+	return s.Goods
+}
+
+// GetFee returns the value of Fee.
+func (s *PosReturn) GetFee() Money {
+	return s.Fee
+}
+
+// GetRefundAmount returns the value of RefundAmount.
+func (s *PosReturn) GetRefundAmount() Money {
+	return s.RefundAmount
+}
+
+// GetMethod returns the value of Method.
+func (s *PosReturn) GetMethod() PosRefundMethod {
+	return s.Method
+}
+
+// GetNote returns the value of Note.
+func (s *PosReturn) GetNote() string {
+	return s.Note
+}
+
+// GetShiftId returns the value of ShiftId.
+func (s *PosReturn) GetShiftId() uuid.UUID {
+	return s.ShiftId
+}
+
+// GetCreditUsedBy returns the value of CreditUsedBy.
+func (s *PosReturn) GetCreditUsedBy() OptPosRef {
+	return s.CreditUsedBy
+}
+
+// SetID sets the value of ID.
+func (s *PosReturn) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetCode sets the value of Code.
+func (s *PosReturn) SetCode(val string) {
+	s.Code = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *PosReturn) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// SetCreatedByName sets the value of CreatedByName.
+func (s *PosReturn) SetCreatedByName(val string) {
+	s.CreatedByName = val
+}
+
+// SetSaleId sets the value of SaleId.
+func (s *PosReturn) SetSaleId(val uuid.UUID) {
+	s.SaleId = val
+}
+
+// SetSaleCode sets the value of SaleCode.
+func (s *PosReturn) SetSaleCode(val string) {
+	s.SaleCode = val
+}
+
+// SetCustomerId sets the value of CustomerId.
+func (s *PosReturn) SetCustomerId(val OptUUID) {
+	s.CustomerId = val
+}
+
+// SetCustomerCode sets the value of CustomerCode.
+func (s *PosReturn) SetCustomerCode(val OptString) {
+	s.CustomerCode = val
+}
+
+// SetCustomerName sets the value of CustomerName.
+func (s *PosReturn) SetCustomerName(val string) {
+	s.CustomerName = val
+}
+
+// SetCustomerPhone sets the value of CustomerPhone.
+func (s *PosReturn) SetCustomerPhone(val OptString) {
+	s.CustomerPhone = val
+}
+
+// SetLines sets the value of Lines.
+func (s *PosReturn) SetLines(val []PosReturnLine) {
+	s.Lines = val
+}
+
+// SetGoods sets the value of Goods.
+func (s *PosReturn) SetGoods(val Money) {
+	s.Goods = val
+}
+
+// SetFee sets the value of Fee.
+func (s *PosReturn) SetFee(val Money) {
+	s.Fee = val
+}
+
+// SetRefundAmount sets the value of RefundAmount.
+func (s *PosReturn) SetRefundAmount(val Money) {
+	s.RefundAmount = val
+}
+
+// SetMethod sets the value of Method.
+func (s *PosReturn) SetMethod(val PosRefundMethod) {
+	s.Method = val
+}
+
+// SetNote sets the value of Note.
+func (s *PosReturn) SetNote(val string) {
+	s.Note = val
+}
+
+// SetShiftId sets the value of ShiftId.
+func (s *PosReturn) SetShiftId(val uuid.UUID) {
+	s.ShiftId = val
+}
+
+// SetCreditUsedBy sets the value of CreditUsedBy.
+func (s *PosReturn) SetCreditUsedBy(val OptPosRef) {
+	s.CreditUsedBy = val
+}
+
+func (*PosReturn) createPosReturnRes() {}
+
+// Ref: #/components/schemas/PosReturnLine
+type PosReturnLine struct {
+	ID         uuid.UUID       `json:"id"`
+	SaleLineId uuid.UUID       `json:"saleLineId"`
+	Sku        string          `json:"sku"`
+	Name       string          `json:"name"`
+	Color      string          `json:"color"`
+	Size       string          `json:"size"`
+	Thumbnail  OptProductCover `json:"thumbnail"`
+	UnitPrice  Money           `json:"unitPrice"`
+	Qty        int64           `json:"qty"`
+	// Qty × unitPrice − refund.
+	Discount Money `json:"discount"`
+	// Tiền hàng trả của dòng, chưa trừ phí.
+	Refund Money `json:"refund"`
+}
+
+// GetID returns the value of ID.
+func (s *PosReturnLine) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetSaleLineId returns the value of SaleLineId.
+func (s *PosReturnLine) GetSaleLineId() uuid.UUID {
+	return s.SaleLineId
+}
+
+// GetSku returns the value of Sku.
+func (s *PosReturnLine) GetSku() string {
+	return s.Sku
+}
+
+// GetName returns the value of Name.
+func (s *PosReturnLine) GetName() string {
+	return s.Name
+}
+
+// GetColor returns the value of Color.
+func (s *PosReturnLine) GetColor() string {
+	return s.Color
+}
+
+// GetSize returns the value of Size.
+func (s *PosReturnLine) GetSize() string {
+	return s.Size
+}
+
+// GetThumbnail returns the value of Thumbnail.
+func (s *PosReturnLine) GetThumbnail() OptProductCover {
+	return s.Thumbnail
+}
+
+// GetUnitPrice returns the value of UnitPrice.
+func (s *PosReturnLine) GetUnitPrice() Money {
+	return s.UnitPrice
+}
+
+// GetQty returns the value of Qty.
+func (s *PosReturnLine) GetQty() int64 {
+	return s.Qty
+}
+
+// GetDiscount returns the value of Discount.
+func (s *PosReturnLine) GetDiscount() Money {
+	return s.Discount
+}
+
+// GetRefund returns the value of Refund.
+func (s *PosReturnLine) GetRefund() Money {
+	return s.Refund
+}
+
+// SetID sets the value of ID.
+func (s *PosReturnLine) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetSaleLineId sets the value of SaleLineId.
+func (s *PosReturnLine) SetSaleLineId(val uuid.UUID) {
+	s.SaleLineId = val
+}
+
+// SetSku sets the value of Sku.
+func (s *PosReturnLine) SetSku(val string) {
+	s.Sku = val
+}
+
+// SetName sets the value of Name.
+func (s *PosReturnLine) SetName(val string) {
+	s.Name = val
+}
+
+// SetColor sets the value of Color.
+func (s *PosReturnLine) SetColor(val string) {
+	s.Color = val
+}
+
+// SetSize sets the value of Size.
+func (s *PosReturnLine) SetSize(val string) {
+	s.Size = val
+}
+
+// SetThumbnail sets the value of Thumbnail.
+func (s *PosReturnLine) SetThumbnail(val OptProductCover) {
+	s.Thumbnail = val
+}
+
+// SetUnitPrice sets the value of UnitPrice.
+func (s *PosReturnLine) SetUnitPrice(val Money) {
+	s.UnitPrice = val
+}
+
+// SetQty sets the value of Qty.
+func (s *PosReturnLine) SetQty(val int64) {
+	s.Qty = val
+}
+
+// SetDiscount sets the value of Discount.
+func (s *PosReturnLine) SetDiscount(val Money) {
+	s.Discount = val
+}
+
+// SetRefund sets the value of Refund.
+func (s *PosReturnLine) SetRefund(val Money) {
+	s.Refund = val
+}
+
+// Ref: #/components/schemas/PosReturnPage
+type PosReturnPage struct {
+	Items      []PosReturn `json:"items"`
+	NextCursor OptString   `json:"nextCursor"`
+}
+
+// GetItems returns the value of Items.
+func (s *PosReturnPage) GetItems() []PosReturn {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *PosReturnPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// SetItems sets the value of Items.
+func (s *PosReturnPage) SetItems(val []PosReturn) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *PosReturnPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+func (*PosReturnPage) listPosReturnsRes() {}
 
 // Ref: #/components/schemas/PosSale
 type PosSale struct {
@@ -72878,8 +73550,9 @@ func (s *SalesRevenueReportStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-// Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba
-// trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read.
+// Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả).
+// discount là chiết khấu, không gồm tiêu điểm (points). Ba trường cost, profit,
+// missingCost chỉ có khi người gọi có catalog.cost.read.
 // Ref: #/components/schemas/SalesRevenueRow
 type SalesRevenueRow struct {
 	// YYYY-MM-DD, YYYY-MM, hoặc total ở dòng Tổng.
@@ -72890,7 +73563,10 @@ type SalesRevenueRow struct {
 	// Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả.
 	Delivered SignedMoney `json:"delivered"`
 	Discount  SignedMoney `json:"discount"`
-	// Delivered trừ discount.
+	// Tiêu điểm: tiền giảm do khách tiêu điểm, chia theo tiền hàng khách đã nhận
+	// trên tiền hàng của đơn, trừ phần của hàng khách trả.
+	Points SignedMoney `json:"points"`
+	// Delivered trừ discount trừ points.
 	Revenue   SignedMoney `json:"revenue"`
 	ReturnFee Money       `json:"returnFee"`
 	// Giá vốn lúc giao của các dòng có Giá vốn.
@@ -72920,6 +73596,11 @@ func (s *SalesRevenueRow) GetDelivered() SignedMoney {
 // GetDiscount returns the value of Discount.
 func (s *SalesRevenueRow) GetDiscount() SignedMoney {
 	return s.Discount
+}
+
+// GetPoints returns the value of Points.
+func (s *SalesRevenueRow) GetPoints() SignedMoney {
+	return s.Points
 }
 
 // GetRevenue returns the value of Revenue.
@@ -72965,6 +73646,11 @@ func (s *SalesRevenueRow) SetDelivered(val SignedMoney) {
 // SetDiscount sets the value of Discount.
 func (s *SalesRevenueRow) SetDiscount(val SignedMoney) {
 	s.Discount = val
+}
+
+// SetPoints sets the value of Points.
+func (s *SalesRevenueRow) SetPoints(val SignedMoney) {
+	s.Points = val
 }
 
 // SetRevenue sets the value of Revenue.
@@ -81788,7 +82474,7 @@ func (s *TopSellerRow) SetSums(val TopSellerSums) {
 }
 
 // Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của
-// sold, returned trước giảm giá.
+// sold, returned trước giảm giá; discount là mọi khoản giảm, gồm cả tiêu điểm.
 // Ref: #/components/schemas/TopSellerSums
 type TopSellerSums struct {
 	// Tồn hiện tại, có thể âm; mức product đếm mọi màu, size của mẫu. Không có khi

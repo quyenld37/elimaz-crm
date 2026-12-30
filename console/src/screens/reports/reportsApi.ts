@@ -59,7 +59,7 @@ function isRevenueRow(v: unknown): v is SalesRevenueRow {
   return (
     isRecord(v) &&
     typeof v.key === "string" &&
-    [v.placed, v.delivered, v.discount, v.revenue, v.returnFee].every(isInt) &&
+    [v.placed, v.delivered, v.discount, v.points, v.revenue, v.returnFee].every(isInt) &&
     [v.cost, v.profit, v.missingCost].every((x) => x === undefined || isInt(x))
   );
 }

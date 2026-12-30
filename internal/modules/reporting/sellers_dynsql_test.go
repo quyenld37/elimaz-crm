@@ -280,7 +280,7 @@ func TestSellers_Scope(t *testing.T) {
 }
 
 // Đơn, chiết khấu lẻ, hàng trả, giá vốn ngẫu nhiên trên ba SKU của hai mẫu: ở cả hai mức, Tổng bằng báo cáo Doanh thu cùng kỳ
-// (BC-2) từng đồng, và bằng tổng các dòng.
+// (BC-2) từng đồng (Chiết khấu ở đây gồm cả Tiêu điểm), và bằng tổng các dòng.
 func TestSellers_SumEqualsRevenue(t *testing.T) {
 	t.Parallel()
 	checkPropWorlds(t, func(rt *rapid.T, e setEnv, w propWorld) {
@@ -302,7 +302,7 @@ func TestSellers_SumEqualsRevenue(t *testing.T) {
 				rt.Fatal(err)
 			}
 			got := r.Total
-			if got.SoldAmount-got.ReturnedAmount != want.Delivered || got.Discount != want.Discount || got.Revenue != want.Revenue ||
+			if got.SoldAmount-got.ReturnedAmount != want.Delivered || got.Discount != want.Discount+want.Points || got.Revenue != want.Revenue ||
 				got.Profit != want.Profit || got.MissingCost != want.MissingCost {
 				rt.Errorf("%s: Tổng %s, Doanh thu %s", level, got.text(), want.text())
 			}

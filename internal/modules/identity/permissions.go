@@ -229,9 +229,10 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	// một khách.
 	{"promotion.loyalty.manage", ScopeShop},
 	{"customer.points.adjust", ScopeNone},
-	// Bán tại quầy (docs/plan/kenh-ban.md, việc Q-2): lập, xem hóa đơn; ca (mở, chi phí, kết, lịch sử).
+	// Bán tại quầy (docs/plan/kenh-ban.md, việc Q-2): lập, xem hóa đơn; ca (mở, chi phí, kết, lịch sử); Q-4: trả hàng.
 	{"pos.sell", ScopeNone},
 	{"pos.shift", ScopeNone},
+	{"pos.return", ScopeNone},
 	// Hóa đơn điện tử (docs/plan/hoa-don-dien-tu.md, việc 11): cài đặt và pháp nhân xuất hóa đơn (HD-1).
 	{"invoice.settings.manage", ScopeShop},
 }

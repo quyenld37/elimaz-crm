@@ -11983,7 +11983,7 @@ paths:
   /api/v1/reports/sales/revenue:
     get:
       operationId: getSalesRevenue
-      summary: 'Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, giá vốn, lợi nhuận (PR BC-2)'
+      summary: 'Doanh thu theo ngày hay tháng: hàng đã giao trừ hàng khách trả, chiết khấu, tiêu điểm, giá vốn, lợi nhuận (PR BC-2, TD-6)'
       description: |
         Đơn giao hàng và đơn thay thế khi đổi hàng (orderType ship, exchange) khách đã nhận, xếp theo ngày giao cuối; hàng
         khách trả hay đổi trừ ở ngày kho nhận, nên đổi hàng tính cả hai vế (như Nhanh). Đơn đã giao rồi bị hãng đảo không tính, trừ phần khách đã nhận khi giao một phần. Chỉ có ngày, tháng có số, mới nhất
@@ -14898,6 +14898,9 @@ paths:
         lineDiscount, orderDiscount khác 0 cần order.discount, không → 403 forbidden. Mã giảm giá bị từ chối → 422
         coupon_rejected. couponDiscount hay grandTotal khác số máy chủ tính → 409 quote_changed. Thu thiếu, hay tendered
         ít hơn cash → 422 payment_short; thu thừa → 422 invalid_input. Không đủ hàng → 409 out_of_stock (quầy không bán âm).
+        Đổi hàng (returnCredit): trừ tiền trả khách của một phiếu trả vào hóa đơn này, mỗi phiếu một lần. Không có phiếu → 404;
+        phiếu đã trừ vào hóa đơn khác → 409 return_credit_used; phiếu lập ở ca khác
+        ca đang mở → 409 return_credit_other_shift; trừ quá tiền trả khách của phiếu → 422 return_credit_exceeds.
       x-permission: pos.sell
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -14934,6 +14937,80 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PosBill"
+        default:
+          $ref: "#/components/responses/Error"
+  # ---- Trả hàng tại quầy (PR Q-4).
+  /api/v1/pos/returns:
+    get:
+      operationId: listPosReturns
+      summary: 'Phiếu trả hàng tại quầy, mới nhất trước; mọi điều kiện lọc là "và"'
+      description: Người có pos.return xem mọi phiếu trả của quầy, không theo giới hạn Page.
+      x-permission: pos.return
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: Một phần mã phiếu trả hay mã hóa đơn
+          schema: {type: string, maxLength: 50}
+        - name: phone
+          in: query
+          required: false
+          description: SĐT khách, đủ số; sai dạng → 422 invalid_phone
+          schema: {type: string, maxLength: 30}
+        - name: customer
+          in: query
+          required: false
+          description: Tên, SĐT, 4 số cuối hay mã khách. Người không được xem SĐT chỉ tìm được bằng đủ số hay 4 số cuối
+          schema: {type: string, maxLength: 100}
+        - name: product
+          in: query
+          required: false
+          description: Tên hàng, mã hàng hay mã mẫu của hàng trả
+          schema: {type: string, maxLength: 100}
+        - name: createdFrom
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: createdTo
+          in: query
+          required: false
+          description: Không tính đúng lúc này
+          schema: {type: string, format: date-time}
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listPosReturns
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosReturnPage"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createPosReturn
+      summary: 'Trả hàng tại quầy: lập phiếu trả của một hóa đơn, trả tiền khách và nhập lại kho trong một lần'
+      description: |
+        Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. Không có hóa đơn → 404; đơn không bán ở quầy →
+        422 return_not_allowed; mọi món đã trả → 409 sale_fully_returned; trả quá số còn lại → 422 return_qty_exceeds.
+        Tiền hàng trả của một dòng = netTotal × số trả ÷ số mua, lùi xuống đồng, cái cuối nhận phần còn lại. fee lớn hơn tiền
+        hàng trả → 422 fee_exceeds; refundAmount khác tiền hàng trả − fee → 422 refund_mismatch. Hàng trả vào kho chính, bán lại được.
+      x-permission: pos.return
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePosReturnRequest"
+      responses:
+        "201":
+          description: createPosReturn
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosReturn"
         default:
           $ref: "#/components/responses/Error"
 
@@ -15740,9 +15817,15 @@ components:
         - not_for_sale
         - not_ready_for_shelf
         - sku_taken
-        # Bán tại quầy (PR Q-2)
+        # Bán tại quầy (PR Q-2, Q-3, Q-4)
+        - fee_exceeds
         - note_required
         - payment_short
+        - refund_mismatch
+        - return_credit_exceeds
+        - return_credit_other_shift
+        - return_credit_used
+        - sale_fully_returned
         - shift_already_open
         - shift_changed
         - shift_closed
@@ -31815,8 +31898,8 @@ components:
           run_in_background: "#/components/schemas/RunInBackground"
     SalesRevenueRow:
       type: object
-      description: 'Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read'
-      required: [key, placed, delivered, discount, revenue, returnFee]
+      description: 'Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). discount là chiết khấu, không gồm tiêu điểm (points). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read'
+      required: [key, placed, delivered, discount, points, revenue, returnFee]
       properties:
         key:
           type: string
@@ -31829,10 +31912,15 @@ components:
           description: 'Đơn thành công: tiền hàng khách đã nhận trước giảm giá, trừ hàng khách trả'
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
+        # Chiết khấu: giảm giá món, giảm cả đơn, mã giảm giá, chiến dịch của hàng khách đã nhận, trừ phần của hàng khách trả; không gồm tiêu điểm (points)
         discount:
           $ref: "#/components/schemas/SignedMoney"
+        points:
+          description: 'Tiêu điểm: tiền giảm do khách tiêu điểm, chia theo tiền hàng khách đã nhận trên tiền hàng của đơn, trừ phần của hàng khách trả'
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
         revenue:
-          description: delivered trừ discount
+          description: delivered trừ discount trừ points
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
         # Phí trả hàng của phiếu khách trả kho nhận trong kỳ; nhận thiếu món thì tính theo phần đã về
@@ -32036,7 +32124,7 @@ components:
           run_in_background: "#/components/schemas/RunInBackground"
     TopSellerSums:
       type: object
-      description: 'Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá'
+      description: 'Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá; discount là mọi khoản giảm, gồm cả tiêu điểm'
       required: [sold, returned, soldAmount, returnedAmount, discount, revenue]
       properties:
         onHand:
@@ -32055,6 +32143,7 @@ components:
           $ref: "#/components/schemas/Money"
         returnedAmount:
           $ref: "#/components/schemas/Money"
+        # Mọi khoản giảm giá, gồm cả tiêu điểm: bằng discount cộng points của getSalesRevenue cùng kỳ
         discount:
           $ref: "#/components/schemas/SignedMoney"
         revenue:
@@ -35090,7 +35179,7 @@ components:
           type: object
           additionalProperties: false
           required: [cash, bankTransfer, tendered]
-          description: cash là tiền mặt shop giữ lại, tendered là tiền mặt khách đưa; cash + bankTransfer = grandTotal
+          description: cash là tiền mặt shop giữ lại, tendered là tiền mặt khách đưa; cash + bankTransfer + returnCredit.amount = grandTotal
           properties:
             cash:
               $ref: "#/components/schemas/Money"
@@ -35098,6 +35187,14 @@ components:
               $ref: "#/components/schemas/Money"
             tendered:
               $ref: "#/components/schemas/Money"
+        returnCredit:
+          type: object
+          additionalProperties: false
+          required: [returnId, amount]
+          description: Đổi hàng, trừ amount từ tiền trả khách của phiếu trả returnId
+          properties:
+            returnId: {type: string, format: uuid}
+            amount: {type: integer, format: int64, minimum: 1, maximum: 9007199254740991}
         sellerId:
           type: string
           format: uuid
@@ -35165,6 +35262,7 @@ components:
         returnedQty: {type: integer, format: int64, description: Số đã trả lại}
         refunded:
           $ref: "#/components/schemas/Money"
+          description: Tiền hàng đã trả lại, chưa trừ phí trả hàng
     PosBill:
       type: object
       required: [id, code, createdAt, createdByName, sellerName, customerName, lines, goods, orderDiscount, couponDiscount,
@@ -35207,6 +35305,9 @@ components:
               $ref: "#/components/schemas/Money"
             returnCredit:
               $ref: "#/components/schemas/Money"
+        creditFrom:
+          $ref: "#/components/schemas/PosRef"
+          description: Phiếu trả đã trừ tiền vào hóa đơn này
         note: {type: string}
         shiftId: {type: string, format: uuid}
         shiftOpenedAt: {type: string, format: date-time}
@@ -35243,6 +35344,103 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosBill"
+        nextCursor: {type: string}
+    # Trả hàng tại quầy (PR Q-4)
+    PosRef:
+      type: object
+      required: [id, code]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+    PosRefundMethod:
+      type: string
+      enum: [cash, bank_transfer]
+    CreatePosReturnRequest:
+      type: object
+      additionalProperties: false
+      required: [saleId, lines, fee, refundAmount, method]
+      properties:
+        saleId: {type: string, format: uuid}
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [saleLineId, qty]
+            properties:
+              saleLineId: {type: string, format: uuid}
+              qty: {type: integer, format: int32, minimum: 1, maximum: 10000}
+        fee:
+          $ref: "#/components/schemas/Money"
+        refundAmount:
+          $ref: "#/components/schemas/Money"
+        method:
+          $ref: "#/components/schemas/PosRefundMethod"
+        note: {type: string, maxLength: 500}
+    PosReturnLine:
+      type: object
+      required: [id, saleLineId, sku, name, color, size, unitPrice, qty, discount, refund]
+      properties:
+        id: {type: string, format: uuid}
+        saleLineId: {type: string, format: uuid}
+        sku: {type: string}
+        name: {type: string}
+        color: {type: string}
+        size: {type: string}
+        thumbnail:
+          $ref: "#/components/schemas/ProductCover"
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+        qty: {type: integer, format: int64}
+        discount:
+          $ref: "#/components/schemas/Money"
+          description: qty × unitPrice − refund
+        refund:
+          $ref: "#/components/schemas/Money"
+          description: Tiền hàng trả của dòng, chưa trừ phí
+    PosReturn:
+      type: object
+      required: [id, code, createdAt, createdByName, saleId, saleCode, customerName, lines, goods, fee, refundAmount, method, note, shiftId]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        saleId: {type: string, format: uuid}
+        saleCode: {type: string}
+        customerId: {type: string, format: uuid, description: Hồ sơ gốc của khách; không có là Khách lẻ}
+        customerCode: {type: string}
+        customerName: {type: string, description: Rỗng là Khách lẻ}
+        customerPhone: {type: string}
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosReturnLine"
+        goods:
+          $ref: "#/components/schemas/Money"
+          description: Tổng refund các dòng
+        fee:
+          $ref: "#/components/schemas/Money"
+        refundAmount:
+          $ref: "#/components/schemas/Money"
+          description: Tiền trả khách = goods − fee
+        method:
+          $ref: "#/components/schemas/PosRefundMethod"
+        note: {type: string}
+        shiftId: {type: string, format: uuid}
+        creditUsedBy:
+          $ref: "#/components/schemas/PosRef"
+          description: Hóa đơn đã trừ tiền từ phiếu này (đổi hàng)
+    PosReturnPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosReturn"
         nextCursor: {type: string}
     # Sổ ca bán tại quầy (PR Q-2)
     PosShift:

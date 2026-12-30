@@ -10049,7 +10049,7 @@ export type SalesDiscountsReportResponse = ({
 } & RunInBackground);
 
 /**
- * Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read
+ * Một ngày, một tháng hay dòng Tổng. Số có thể âm (ngày chỉ có hàng trả). discount là chiết khấu, không gồm tiêu điểm (points). Ba trường cost, profit, missingCost chỉ có khi người gọi có catalog.cost.read
  */
 export type SalesRevenueRow = {
     /**
@@ -10066,7 +10066,11 @@ export type SalesRevenueRow = {
     delivered: SignedMoney;
     discount: SignedMoney;
     /**
-     * delivered trừ discount
+     * Tiêu điểm: tiền giảm do khách tiêu điểm, chia theo tiền hàng khách đã nhận trên tiền hàng của đơn, trừ phần của hàng khách trả
+     */
+    points: SignedMoney;
+    /**
+     * delivered trừ discount trừ points
      */
     revenue: SignedMoney;
     returnFee: Money;
@@ -10203,7 +10207,7 @@ export type SalesRevenueReportResponse = ({
 } & RunInBackground);
 
 /**
- * Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá
+ * Các số của một dòng hay của Tổng. soldAmount, returnedAmount là tiền hàng của sold, returned trước giảm giá; discount là mọi khoản giảm, gồm cả tiêu điểm
  */
 export type TopSellerSums = {
     /**
@@ -11868,12 +11872,19 @@ export type CreatePosSaleRequest = {
     couponDiscount: Money;
     grandTotal: Money;
     /**
-     * cash là tiền mặt shop giữ lại, tendered là tiền mặt khách đưa; cash + bankTransfer = grandTotal
+     * cash là tiền mặt shop giữ lại, tendered là tiền mặt khách đưa; cash + bankTransfer + returnCredit.amount = grandTotal
      */
     payment: {
         cash: Money;
         bankTransfer: Money;
         tendered: Money;
+    };
+    /**
+     * Đổi hàng, trừ amount từ tiền trả khách của phiếu trả returnId
+     */
+    returnCredit?: {
+        returnId: string;
+        amount: number;
     };
     /**
      * Nhân viên bán hàng (người phụ trách của đơn); bỏ trống là người lập
@@ -11962,6 +11973,7 @@ export type PosBill = {
         change: Money;
         returnCredit: Money;
     };
+    creditFrom?: PosRef;
     note: string;
     shiftId: string;
     shiftOpenedAt: string;
@@ -11987,6 +11999,71 @@ export type PosBill = {
 
 export type PosBillPage = {
     items: Array<PosBill>;
+    nextCursor?: string;
+};
+
+export type PosRef = {
+    id: string;
+    code: string;
+};
+
+export type PosRefundMethod = 'cash' | 'bank_transfer';
+
+export type CreatePosReturnRequest = {
+    saleId: string;
+    lines: Array<{
+        saleLineId: string;
+        qty: number;
+    }>;
+    fee: Money;
+    refundAmount: Money;
+    method: PosRefundMethod;
+    note?: string;
+};
+
+export type PosReturnLine = {
+    id: string;
+    saleLineId: string;
+    sku: string;
+    name: string;
+    color: string;
+    size: string;
+    thumbnail?: ProductCover;
+    unitPrice: Money;
+    qty: number;
+    discount: Money;
+    refund: Money;
+};
+
+export type PosReturn = {
+    id: string;
+    code: string;
+    createdAt: string;
+    createdByName: string;
+    saleId: string;
+    saleCode: string;
+    /**
+     * Hồ sơ gốc của khách; không có là Khách lẻ
+     */
+    customerId?: string;
+    customerCode?: string;
+    /**
+     * Rỗng là Khách lẻ
+     */
+    customerName: string;
+    customerPhone?: string;
+    lines: Array<PosReturnLine>;
+    goods: Money;
+    fee: Money;
+    refundAmount: Money;
+    method: PosRefundMethod;
+    note: string;
+    shiftId: string;
+    creditUsedBy?: PosRef;
+};
+
+export type PosReturnPage = {
+    items: Array<PosReturn>;
     nextCursor?: string;
 };
 
@@ -32486,3 +32563,86 @@ export type GetPosSaleResponses = {
 };
 
 export type GetPosSaleResponse = GetPosSaleResponses[keyof GetPosSaleResponses];
+
+export type ListPosReturnsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Một phần mã phiếu trả hay mã hóa đơn
+         */
+        code?: string;
+        /**
+         * SĐT khách, đủ số; sai dạng → 422 invalid_phone
+         */
+        phone?: string;
+        /**
+         * Tên, SĐT, 4 số cuối hay mã khách. Người không được xem SĐT chỉ tìm được bằng đủ số hay 4 số cuối
+         */
+        customer?: string;
+        /**
+         * Tên hàng, mã hàng hay mã mẫu của hàng trả
+         */
+        product?: string;
+        createdFrom?: string;
+        /**
+         * Không tính đúng lúc này
+         */
+        createdTo?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/pos/returns';
+};
+
+export type ListPosReturnsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPosReturnsError = ListPosReturnsErrors[keyof ListPosReturnsErrors];
+
+export type ListPosReturnsResponses = {
+    /**
+     * listPosReturns
+     */
+    200: PosReturnPage;
+};
+
+export type ListPosReturnsResponse = ListPosReturnsResponses[keyof ListPosReturnsResponses];
+
+export type CreatePosReturnData = {
+    body: CreatePosReturnRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/pos/returns';
+};
+
+export type CreatePosReturnErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreatePosReturnError = CreatePosReturnErrors[keyof CreatePosReturnErrors];
+
+export type CreatePosReturnResponses = {
+    /**
+     * createPosReturn
+     */
+    201: PosReturn;
+};
+
+export type CreatePosReturnResponse = CreatePosReturnResponses[keyof CreatePosReturnResponses];
