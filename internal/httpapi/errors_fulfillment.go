@@ -75,6 +75,7 @@ func fulfillmentError(err error) (status int, code string, ok bool) {
 		{fulfillment.ErrReturnRequested, http.StatusConflict, codeShipmentReturnRequested},
 		// Giao một phần (M3, Task M3-26; tệp task 117, Quyết định 3: chỉ mã có sẵn trong hợp đồng).
 		{fulfillment.ErrPartialNotAllowed, http.StatusConflict, codeInvalidTransition},
+		{fulfillment.ErrLossNotAllowed, http.StatusConflict, codeInvalidTransition}, // hãng báo mất, hỏng
 		{fulfillment.ErrPartialQty, http.StatusUnprocessableEntity, codeQtyMismatch},
 		{fulfillment.ErrPartialCOD, http.StatusUnprocessableEntity, codePaymentExceedsTotal},
 		// Nhập mã tay, cập nhật tay trạng thái vận đơn (M3, Task M3-15).

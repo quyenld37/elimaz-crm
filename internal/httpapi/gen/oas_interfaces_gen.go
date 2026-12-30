@@ -1657,6 +1657,10 @@ type RecordPaymentRes interface {
 	recordPaymentRes()
 }
 
+type RecordShipmentLossRes interface {
+	recordShipmentLossRes()
+}
+
 type RecordStocktakeCountRes interface {
 	recordStocktakeCountRes()
 }

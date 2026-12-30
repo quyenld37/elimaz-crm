@@ -8,8 +8,8 @@ import (
 
 // ledgerSQL dựng câu của sổ doanh thu: gom sales_lines theo chứng từ (đơn ở dòng bán, phiếu trả ở dòng trả), mỗi chứng từ
 // một dòng, cũ nhất trước. Tiền là gross − discount của các dòng hàng, đúng Doanh thu của báo cáo Doanh thu theo thời gian.
-// Phạm vi Page, loại đơn (order_type ship, exchange), đơn đã xóa đã lọc trong sales_lines; ở đây chỉ tra lại đơn theo id
-// để lấy số hiệu, kênh, phí ship khách trả.
+// Phạm vi Page đã lọc trong sales_lines; ở đây tra lại đơn theo id để lấy số hiệu, kênh, phí ship khách trả, và nhắc lại
+// người bán, loại đơn, đơn chưa xóa như mọi câu đọc đơn.
 func ledgerSQL(s DataScope, p LedgerParams, b *sqlBuilder) (string, error) {
 	if err := checkSalesLines(s, p.Period); err != nil {
 		return "", err
@@ -29,7 +29,8 @@ FROM (
 	GROUP BY l.order_id, l.return_id) a
 CROSS JOIN LATERAL (
 	SELECT oo.code, oo.channel, oo.shipping_fee_charged FROM ord.orders_v oo
-	WHERE oo.id = a.order_id AND oo.order_type IN ('ship', 'exchange') LIMIT 1) o
+	WHERE oo.id = a.order_id AND oo.seller_id = ` + b.Arg(s.SellerID) + ` AND oo.order_type IN ('ship', 'exchange')
+		AND oo.deleted_at IS NULL LIMIT 1) o
 LEFT JOIN ord.returns_v r ON r.id = a.return_id` + channel + `
 ORDER BY a.day, 3, 1`, nil
 }

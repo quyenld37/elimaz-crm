@@ -98,10 +98,16 @@ export function chipText(o: {
   return LABEL_TEXT[shownLabel(o)];
 }
 
-/** Dòng chữ nhỏ dưới nhãn: đơn đang chờ hãng trả lời. */
-export function chipNote(o: { label: OrderLabel; createState?: string | undefined }): string | null {
+/** Dòng chữ nhỏ dưới nhãn: đơn đang chờ hãng trả lời, hay có sự cố giao hàng cần xử lý. */
+export function chipNote(o: {
+  label: OrderLabel;
+  createState?: string | undefined;
+  /** Vận đơn có việc ở tab Sự cố giao hàng. */
+  needsReview?: boolean | undefined;
+}): string | null {
   if (o.label === "sending") return o.createState === "unknown" ? "Chưa rõ hãng đã nhận" : "Đang gửi hãng";
   if (o.label === "cancel_requested") return "Đã báo hãng hủy";
+  if (o.needsReview === true) return "Sự cố giao hàng";
   return null;
 }
 

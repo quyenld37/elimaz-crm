@@ -20,13 +20,16 @@ JOIN customer.customers_v AS r ON r.id = c.root_id
 WHERE c.id = ANY (@ids::uuid[]);
 
 -- name: DispatchRecentReturns :one
--- Số đơn của cả nhóm khách root_id đang ở trạng thái returned mà lần chuyển sang returned xảy ra từ mốc since (K4).
+-- Số đơn của cả nhóm khách root_id đang ở trạng thái returned mà lần chuyển sang returned xảy ra từ mốc since (K4); trừ
+-- đơn hoàn do hãng làm mất hay hỏng hàng (carrier_fault), như số đơn hoàn của khách.
 SELECT count(DISTINCT o.id)::int
 FROM ord.orders_v AS o
 JOIN customer.customers_v AS m ON m.id = o.customer_id
 JOIN ord.order_status_history_v AS h ON h.order_id = o.id AND h.to_status = 'returned'
 WHERE m.root_id = @root_id AND o.status = 'returned' AND o.deleted_at IS NULL
-  AND h.occurred_at >= @since::timestamptz;
+  AND h.occurred_at >= @since::timestamptz
+  AND NOT EXISTS (SELECT 1 FROM ord.returns_v AS r
+                  WHERE r.order_id = o.id AND r.carrier_fault AND r.status <> 'cancelled');
 
 -- name: DispatchOpeningOpen :one
 -- Kho đang có phiên kiểm kho mở sổ chưa đăng (H2).

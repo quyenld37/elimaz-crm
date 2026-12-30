@@ -141,9 +141,13 @@ func (e *shipEnv) seedDispatchRisk(o order.Order, now time.Time) order.Order {
 		SELECT $1, $2, id, 'staff' FROM customer.customer_tags WHERE name = 'Bom hàng'`, e.tenant, o.CustomerID)
 	recent := e.orderTo(dispatchAddr("Chị Lan", "0901234567", "khác"), 1)
 	old := e.orderTo(dispatchAddr("Chị Lan", "0901234567", "khác"), 1)
-	e.ownerExec(`UPDATE ord.orders SET customer_id = $2 WHERE id = ANY($1)`, []uuid.UUID{recent.ID, old.ID}, o.CustomerID)
+	lost := e.orderTo(dispatchAddr("Chị Lan", "0901234567", "khác"), 1) // hãng làm mất hàng: không tính cho khách
+	e.ownerExec(`UPDATE ord.orders SET customer_id = $2 WHERE id = ANY($1)`, []uuid.UUID{recent.ID, old.ID, lost.ID}, o.CustomerID)
 	e.returnedAt(recent.ID, now.Add(-180*24*time.Hour))
 	e.returnedAt(old.ID, now.Add(-181*24*time.Hour))
+	e.returnedAt(lost.ID, now.Add(-24*time.Hour))
+	e.ownerExec(`INSERT INTO ord.returns (tenant_id, code, order_id, kind, status, carrier_fault)
+		VALUES ($1, 'TH0000876', $2, 'carrier_return', 'restocked', true)`, e.tenant, lost.ID)
 
 	// Kho đang kiểm kê mở sổ.
 	e.ownerExec(`INSERT INTO inventory.stocktakes (tenant_id, warehouse_id, code, kind, status)

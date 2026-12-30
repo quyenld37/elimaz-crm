@@ -77,7 +77,7 @@ jobs:
           docs_re='^(docs/|\.claude/)|\.md$'
           # Tệp nằm trong docs/ hay console/ nhưng mã Go đọc (test, tools/catalog, mã sinh): đổi chúng thì chạy như
           # backend. Thêm tệp mới vào đây khi tests/deploy TestCI_CrossFilesDeclared đòi.
-          cross_re='^(docs/(views|quyen|ca-chay-tay|danh-muc-dung-chung)\.md|docs/danh-muc-ghi-chu\.yaml|docs/adr/0046-thu-tu-khoa\.md|docs/khoi-dong/t1-(kich-ban|ket-qua)\.md|console/src/api/|console/src/shared/(khung/)?index\.ts|console/src/screens/ops-lists/opsRules\.ts)'
+          cross_re='^(docs/(views|quyen|ca-chay-tay|danh-muc-dung-chung)\.md|docs/danh-muc-ghi-chu\.yaml|docs/adr/0046-thu-tu-khoa\.md|docs/khoi-dong/t1-(kich-ban|ket-qua)\.md|console/src/api/|console/src/shared/(khung/)?index\.ts|console/src/screens/don/incidentRules\.ts)'
           backend=false; console=false
           other=$(printf '%s\n' "$files" | grep -v -E "$docs_re" | grep -v '^console/' || true)
           cross=$(printf '%s\n' "$files" | grep -E "$cross_re" || true)

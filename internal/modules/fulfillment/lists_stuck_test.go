@@ -464,7 +464,7 @@ func TestStuck_PlanUsesIndexes(t *testing.T) {
 	e.requireNoSeqScan("lists",
 		explainCase{"listStuckShipments", []any{e.seller, nil, nil, true, []uuid.UUID{}, nil, nil, int32(51)}},
 		explainCase{"countStuckByStatus", nil},
-		explainCase{"listOpenAnomalies", []any{e.seller, true, []uuid.UUID{}, nil, nil, int32(51)}},
+		explainCase{"listOpenAnomalies", []any{e.seller, true, []uuid.UUID{}, nil, nil, nil, int32(51)}},
 		explainCase{"reviewCounts", []any{e.seller, true, []uuid.UUID{}, time.Now(), []string{"in_doubt_create", "in_doubt_cancel"}}},
 		explainCase{"syncStuckShipments", []any{time.Now(), hours, []uuid.UUID{}}}, // chạy thật: để cuối
 	)

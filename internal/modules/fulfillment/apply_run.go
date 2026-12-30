@@ -173,21 +173,8 @@ func (r *applyRun) event(ctx context.Context, e CarrierEvent) error {
 		return err
 	}
 	r.rep.Inserted++
-	if d.Anomaly != "" {
-		if err := r.openAnomaly(ctx, d.Anomaly, map[string]any{
-			"eventId": eventID.String(), "canonical": string(e.Canonical), "status": r.sh.Status,
-		}); err != nil {
-			return err
-		}
-	}
-	if d.Apply || d.AdvanceLast { // hãng đã báo mã CRM hiểu: việc "trạng thái chưa biết" trước đó không còn cần xem
-		n, err := r.q.ResolveUnmappedAnomaly(ctx, store.ResolveUnmappedAnomalyParams{
-			ShipmentID: r.sh.ID, EventAt: e.OccurredAt, Resolution: pgtype.Text{String: resolutionKnownStatus, Valid: true},
-		})
-		if err != nil {
-			return fmt.Errorf("đóng việc trạng thái chưa biết: %w", err)
-		}
-		r.changed = r.changed || n > 0
+	if err := r.eventAnomalies(ctx, e, d, eventID); err != nil {
+		return err
 	}
 	if !d.Apply {
 		r.rep.Ignored++
@@ -203,6 +190,35 @@ func (r *applyRun) event(ctx context.Context, e CarrierEvent) error {
 		return nil
 	}
 	return r.applyStep(ctx, e, d, eventID)
+}
+
+// eventAnomalies mở việc Cần xem của quyết định d và đóng việc "trạng thái chưa biết" khi hãng đã báo mã CRM hiểu.
+func (r *applyRun) eventAnomalies(ctx context.Context, e CarrierEvent, d shipstate.Decision, eventID uuid.UUID) error {
+	if d.Anomaly != "" {
+		if err := r.openAnomaly(ctx, d.Anomaly, map[string]any{
+			"eventId": eventID.String(), "canonical": string(e.Canonical), "status": r.sh.Status,
+		}); err != nil {
+			return err
+		}
+		// Đang hoàn mà hãng mới báo mất, hỏng: phiếu hoàn đã có nên đánh dấu lỗi hãng ngay; kho nhận hàng trước khi nhân
+		// viên ghi kết quả thì khách vẫn không bị tính đơn hoàn. Tin tới trước lúc hoàn: lossGoesOn.
+		if d.Anomaly == shipstate.AnomalyLostOrDamaged && r.sh.Status == string(StatusReturning) {
+			if err := order.MarkCarrierFault(ctx, r.tx, r.sh.OrderID, r.sh.ID, r.now); err != nil {
+				return err //nolint:wrapcheck // order đã nêu việc
+			}
+		}
+	}
+	if !d.Apply && !d.AdvanceLast {
+		return nil
+	}
+	n, err := r.q.ResolveUnmappedAnomaly(ctx, store.ResolveUnmappedAnomalyParams{
+		ShipmentID: r.sh.ID, EventAt: e.OccurredAt, Resolution: pgtype.Text{String: resolutionKnownStatus, Valid: true},
+	})
+	if err != nil {
+		return fmt.Errorf("đóng việc trạng thái chưa biết: %w", err)
+	}
+	r.changed = r.changed || n > 0
+	return nil
 }
 
 // insertEvent chèn dòng lịch sử kèm quyết định d; inserted = false khi đã có cùng khóa. raw chỉ mang trường đã chuẩn
@@ -277,13 +293,17 @@ func (r *applyRun) applyStep(ctx context.Context, e CarrierEvent, d shipstate.De
 	if from == d.Next {
 		return nil
 	}
-	// Task 628: hãng báo đã hủy (không phải nhân viên ghi tay — SetManualStatus tự đóng kèm người làm) → việc hủy tay /
-	// không rõ đã hủy hết cần xem.
-	if d.Next == shipstate.Cancelled && r.in.Source != SrcStaff {
+	// Task 628: hãng báo đã hủy, hay hàng đã đi khi đang chờ hủy (không phải nhân viên ghi tay — SetManualStatus tự đóng
+	// kèm người làm) → việc hủy tay / không rõ đã hủy hết cần xem; để mở thì không nút nào đóng được nữa.
+	if (d.Next == shipstate.Cancelled || from == shipstate.CancelRequested) && r.in.Source != SrcStaff {
+		resolution := resolutionCarrierCancelled
+		if d.Next != shipstate.Cancelled {
+			resolution = resolutionCarrierMoved
+		}
 		if err := r.q.ResolveStaffCancelAnomalies(ctx, store.ResolveStaffCancelAnomaliesParams{
-			ShipmentID: r.sh.ID, Resolution: pgtype.Text{String: resolutionCarrierCancelled, Valid: true},
+			ShipmentID: r.sh.ID, Resolution: pgtype.Text{String: resolution, Valid: true},
 		}); err != nil {
-			return fmt.Errorf("đóng việc hủy khi hãng đã hủy: %w", err)
+			return fmt.Errorf("đóng việc hủy khi hãng đã trả lời: %w", err)
 		}
 	}
 	return r.emitChanged(ctx, from, d, e)

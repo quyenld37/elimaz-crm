@@ -93,9 +93,9 @@ LIMIT sqlc.arg(lim)::int;
 -- name: ListOpenAnomalies :many
 -- Một trang việc "Cần xem" (anomaly mở) của người bán seller_id trong phạm vi kho, cũ nhất trước (created_at, id); con trỏ như
 -- ListStuckShipments. detail chỉ mang mã, trạng thái, số tiền; last_carrier_error: lỗi hãng gần nhất (mã + thông điệp đã che,
--- Task 628).
+-- Task 628). kinds: chỉ các loại đó (NULL: mọi loại). Tên khách do bên gọi đọc qua public API của customer.
 SELECT x.id, x.shipment_id, s.order_id, o.code AS order_code, x.kind, x.detail, x.created_at, s.last_carrier_error,
-       s.last_carrier_error_at
+       s.last_carrier_error_at, o.customer_id, s.status AS shipment_status, s.carrier_key, s.tracking_code
 FROM fulfillment.shipment_anomalies x
 JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
 JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
@@ -104,10 +104,22 @@ WHERE x.status = 'open'
   AND s.seller_id = @seller_id
   AND ord.order_visible(s.order_id)
   AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))
+  AND (sqlc.narg(kinds)::text[] IS NULL OR x.kind = ANY (sqlc.narg(kinds)::text[]))
   AND (sqlc.narg(after_at)::timestamptz IS NULL
        OR (x.created_at, x.id) > (sqlc.narg(after_at)::timestamptz, sqlc.narg(after_id)::uuid))
 ORDER BY x.created_at, x.id
 LIMIT sqlc.arg(lim)::int;
+
+-- name: ReviewKindCounts :many
+-- Số việc Cần xem đang mở theo loại, cùng phạm vi với ListOpenAnomalies (không theo kinds: màn hiện số của mọi nhóm).
+SELECT x.kind, count(*) AS n
+FROM fulfillment.shipment_anomalies x
+JOIN fulfillment.shipments s ON s.tenant_id = x.tenant_id AND s.id = x.shipment_id
+JOIN fulfillment.carrier_accounts a ON a.tenant_id = s.tenant_id AND a.id = s.carrier_account_id
+WHERE x.status = 'open' AND s.seller_id = @seller_id AND ord.order_visible(s.order_id)
+  AND (sqlc.arg(all_warehouses)::bool OR a.warehouse_id = ANY (sqlc.arg(warehouse_ids)::uuid[]))
+GROUP BY x.kind
+ORDER BY x.kind;
 
 -- name: ReviewCounts :one
 -- Số đếm của các danh sách vận hành của người bán seller_id trong phạm vi kho: anomaly mở, vận đơn mở kẹt, việc gọi lại mở (open, in_progress),

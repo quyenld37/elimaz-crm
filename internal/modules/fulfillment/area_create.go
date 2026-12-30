@@ -76,8 +76,10 @@ type ShipmentView struct {
 	LastStatusAt, CreatedAt                     time.Time
 	LastSyncError                               string
 	NeedsReview, LabelReady, Partial            bool
-	Version                                     int64
-	WarehouseID                                 uuid.UUID
+	// Loss: hãng báo mất hay hỏng mà chưa ai xử lý (việc lost_or_damaged mở); nil khi không có.
+	Loss        *LossReport
+	Version     int64
+	WarehouseID uuid.UUID
 	// Yêu cầu hoàn (Task 622): ReturnRequest rỗng | pending | accepted | failed; ReturnRequestable: nhân viên bấm
 	// "Khách hủy — yêu cầu hoàn" được (returnAllowed); ReturnFeeActual: phí chiều hoàn hãng báo.
 	ReturnRequest     string
