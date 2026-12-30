@@ -134,6 +134,8 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"inventory.move_lines.delete":         identity.ScopeByTarget,
 		"order.source.manage":                 identity.ScopeShop,
 		"website.manage":                      identity.ScopeShop,
+		// Tích điểm (TD-1).
+		"promotion.loyalty.manage": identity.ScopeShop, "customer.points.adjust": identity.ScopeNone,
 	}
 }
 

@@ -315,7 +315,7 @@ binh-luan-hoi-dap-danh-gia		1	Bình luận / Hỏi đáp / Đánh giá
 khuyen-mai		1	Khuyến mại				
 khuyen-mai/cai-dat-khuyen-mai	khuyen-mai	2	Cài đặt khuyến mại				
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-chiet-khau	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt chiết khấu	locked			controller cs_lead
-khuyen-mai/cai-dat-khuyen-mai/cai-dat-tich-diem	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt tích điểm	locked			controller cs_lead
+khuyen-mai/cai-dat-khuyen-mai/cai-dat-tich-diem	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt tích điểm	ready	promotion.loyalty.manage		controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-coupon-ma-giam-gia	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt Coupon (Mã giảm giá)	ready	promotion.manage	promotion.read promotion.flash.read promotion.flash.manage promotion.birthday.manage	controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-qua-tang	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt quà tặng	locked			controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-hoa-hong-ban-hang	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt hoa hồng bán hàng	locked			controller cs_lead
