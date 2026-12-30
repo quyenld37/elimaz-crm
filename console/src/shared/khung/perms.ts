@@ -46,7 +46,7 @@ export const PERM = {
   staffManage: "identity.users.manage",
   roleManage: "identity.roles.manage",
   viewLimitManage: "identity.view_limits.manage",
-  /** Máy chủ và docs/quyen.md chưa có (PR TT-3); tới lúc đó màn dùng quyền tạm ở screens/payments/pendingApi.ts. */
+  /** Màn còn dùng quyền tạm PERM_PAYMENT_SETTINGS_TEMP (shared/paymentSettings.ts) tới khi nối API. */
   paymentSettings: "payment.settings.manage",
 } as const;
 

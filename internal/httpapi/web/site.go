@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/platform/cache"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
@@ -18,7 +19,8 @@ import (
 // siteTTL là hạn sống của cài đặt website trong bộ đệm (WS-4); platform.website_settings.changed làm mới sớm hơn (webcache).
 const siteTTL = 60 * time.Second
 
-// Site trả cài đặt của website site (khóa SpaceSite: mã website), ô trống không có trong câu trả lời; có ETag,
+// Site trả cài đặt của website site (khóa SpaceSite: mã website), ô trống không có trong câu trả lời; kèm khối
+// payment của shop (TT-3; đổi cài đặt thanh toán không làm mới bộ đệm, website thấy sau tối đa siteTTL); có ETag,
 // If-None-Match khớp → 304.
 //
 //nolint:ireturn // kiểu trả của operation do ogen sinh (gen.Handler)
@@ -27,8 +29,13 @@ func (c *Catalog) Site(ctx context.Context, tenant, site uuid.UUID, p gen.WebSit
 		var out gen.WebSiteInfo
 		err := tenancy.WithTenant(ctx, c.db, tenant, func(tx pgx.Tx) error {
 			s, err := websites.GetSettings(ctx, tx, site)
+			if err != nil {
+				return err //nolint:wrapcheck // websites đã bọc
+			}
 			out = siteInfo(s)
-			return err //nolint:wrapcheck // websites đã bọc
+			pay, err := cash.GetWebPayment(ctx, tx)
+			out.Payment = gen.NewOptWebSitePayment(gen.WebSitePayment{BankQrEnabled: pay.BankQREnabled, ExpiresMinutes: pay.ExpiresMinutes})
+			return err //nolint:wrapcheck // cash đã bọc
 		}, db.TxAPI)
 		if err != nil {
 			return nil, fmt.Errorf("đọc cài đặt cho website: %w", err)

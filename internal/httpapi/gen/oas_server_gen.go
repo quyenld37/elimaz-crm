@@ -767,6 +767,14 @@ type Handler interface {
 	//
 	// POST /api/v1/orders
 	CreateOrder(ctx context.Context, req *CreateOrderRequest, params CreateOrderParams) (CreateOrderRes, error)
+	// CreatePaymentAccount implements createPaymentAccount operation.
+	//
+	// Đợt này mỗi shop một tài khoản mỗi nhà cung cấp: đã có → 409 already_exists. Ô
+	// sai (mã BIN không phải 6 chữ số, số tài khoản không phải 6 đến 19 chữ số,
+	// tên trống) → 422 invalid_input.
+	//
+	// POST /api/v1/payment-accounts
+	CreatePaymentAccount(ctx context.Context, req *CreatePaymentAccountRequest, params CreatePaymentAccountParams) (CreatePaymentAccountRes, error)
 	// CreatePosReturn implements createPosReturn operation.
 	//
 	// Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. Không có
@@ -1626,6 +1634,13 @@ type Handler interface {
 	//
 	// GET /api/v1/channels/{id}/page-settings
 	GetPageSettings(ctx context.Context, params GetPageSettingsParams) (GetPageSettingsRes, error)
+	// GetPaymentSettings implements getPaymentSettings operation.
+	//
+	// Cài đặt thanh toán trực tuyến; chưa lưu thì hai công tắc tắt, hạn 30 phút,
+	// version 0 (TT-3).
+	//
+	// GET /api/v1/settings/payment
+	GetPaymentSettings(ctx context.Context) (GetPaymentSettingsRes, error)
 	// GetPermissionMatrix implements getPermissionMatrix operation.
 	//
 	// Bảng Phân quyền nhóm — mọi dòng chức năng và ô đang tích của từng nhóm (trừ
@@ -2541,6 +2556,13 @@ type Handler interface {
 	//
 	// GET /api/v1/channels/{id}/posts
 	ListPagePosts(ctx context.Context, params ListPagePostsParams) (ListPagePostsRes, error)
+	// ListPaymentAccounts implements listPaymentAccounts operation.
+	//
+	// Tài khoản ngân hàng nhận tiền nối qua nhà cung cấp; không bao giờ trả khóa
+	// (TT-3).
+	//
+	// GET /api/v1/payment-accounts
+	ListPaymentAccounts(ctx context.Context) (ListPaymentAccountsRes, error)
 	// ListPendingDrafts implements listPendingDrafts operation.
 	//
 	// Đơn nháp "đã chốt, thiếu địa chỉ" của phiên live (Task 173).
@@ -3054,6 +3076,21 @@ type Handler interface {
 	//
 	// PUT /api/v1/settings/loyalty
 	PutLoyaltySettings(ctx context.Context, req *PutLoyaltySettingsRequest, params PutLoyaltySettingsParams) (PutLoyaltySettingsRes, error)
+	// PutPaymentAccountCredentials implements putPaymentAccountCredentials operation.
+	//
+	// Khóa không gửi thì giữ khóa đang lưu; không gửi khóa nào → 422 invalid_input. Máy
+	// chủ chưa có khóa mã hóa → 503 keys_missing.
+	//
+	// PUT /api/v1/payment-accounts/{id}/credentials
+	PutPaymentAccountCredentials(ctx context.Context, req *PutPaymentAccountCredentialsRequest, params PutPaymentAccountCredentialsParams) (PutPaymentAccountCredentialsRes, error)
+	// PutPaymentSettings implements putPaymentSettings operation.
+	//
+	// Bật một công tắc khi chưa có tài khoản đang dùng, đủ khóa API và khóa webhook
+	// → 409 payment_account_not_ready; đang bật thì luôn tắt được. Hạn ngoài 10 đến 120
+	// phút → 422 invalid_input. Hạn mới chỉ áp cho đơn tạo sau khi đổi.
+	//
+	// PUT /api/v1/settings/payment
+	PutPaymentSettings(ctx context.Context, req *PutPaymentSettingsRequest, params PutPaymentSettingsParams) (PutPaymentSettingsRes, error)
 	// PutShopProfile implements putShopProfile operation.
 	//
 	// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
@@ -4024,6 +4061,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/channels/{id}/page-settings
 	UpdatePageSettings(ctx context.Context, req *UpdatePageSettingsRequest, params UpdatePageSettingsParams) (UpdatePageSettingsRes, error)
+	// UpdatePaymentAccount implements updatePaymentAccount operation.
+	//
+	// Sửa tài khoản nhận tiền khi version còn khớp (sai → 409 version_conflict); giữ
+	// khóa, bỏ kết quả kiểm cũ (TT-3).
+	//
+	// PUT /api/v1/payment-accounts/{id}
+	UpdatePaymentAccount(ctx context.Context, req *UpdatePaymentAccountRequest, params UpdatePaymentAccountParams) (UpdatePaymentAccountRes, error)
 	// UpdateProduct implements updateProduct operation.
 	//
 	// Đổi trạng thái đòi thêm catalog.status, đổi trường khác đòi thêm catalog.update;
@@ -4562,6 +4606,7 @@ type Handler interface {
 	//
 	// WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả
 	// lời. Bộ đệm 60 s, làm mới sớm hơn theo sự kiện platform.website_settings.changed.
+	// Khối payment (TT-3) luôn có, đổi cài đặt thanh toán thì hiện sau tối đa 60 s.
 	//
 	// GET /api/v1/web/site
 	WebSite(ctx context.Context, params WebSiteParams) (WebSiteRes, error)

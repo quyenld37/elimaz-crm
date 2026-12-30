@@ -477,7 +477,7 @@ cai-dat/cai-dat-don-hang-va-van-chuyen/cai-dat-don-hang-va-van-chuyen	cai-dat/ca
 cai-dat/phan-quyen-xem-du-lieu	cai-dat	2	Phân quyền xem dữ liệu				
 cai-dat/phan-quyen-xem-du-lieu/phan-quyen-xem-du-lieu	cai-dat/phan-quyen-xem-du-lieu	3	Phân quyền xem dữ liệu	ready	identity.view_limits.manage		
 cai-dat/cai-dat-thanh-toan	cai-dat	2	Cài đặt thanh toán				
-cai-dat/cai-dat-thanh-toan/cong-thanh-toan-va-bank-qr-code	cai-dat/cai-dat-thanh-toan	3	Cổng thanh toán và Bank QR Code	locked			
+cai-dat/cai-dat-thanh-toan/cong-thanh-toan-va-bank-qr-code	cai-dat/cai-dat-thanh-toan	3	Cổng thanh toán và Bank QR Code	ready	payment.settings.manage		
 dong-bo-cac-san-tmdt		1	Đồng bộ các sàn TMĐT				
 dong-bo-cac-san-tmdt/dong-bo-lazada-vn	dong-bo-cac-san-tmdt	2	Đồng bộ Lazada.vn				
 dong-bo-cac-san-tmdt/dong-bo-lazada-vn/cau-hinh-tai-khoan-dong-bo-lazada	dong-bo-cac-san-tmdt/dong-bo-lazada-vn	3	Cấu hình tài khoản đồng bộ Lazada	locked			

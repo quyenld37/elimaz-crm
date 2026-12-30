@@ -1163,6 +1163,131 @@ paths:
                 $ref: "#/components/schemas/InvoiceProviderList"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/settings/payment:
+    get:
+      operationId: getPaymentSettings
+      summary: 'Cài đặt thanh toán trực tuyến; chưa lưu thì hai công tắc tắt, hạn 30 phút, version 0 (TT-3)'
+      x-permission: payment.settings.manage
+      responses:
+        "200":
+          description: getPaymentSettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentSettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putPaymentSettings
+      summary: 'Ghi cả bộ cài đặt thanh toán khi version còn khớp (sai → 409 version_conflict) (TT-3)'
+      description: |
+        Bật một công tắc khi chưa có tài khoản đang dùng, đủ khóa API và khóa webhook → 409 payment_account_not_ready; đang bật
+        thì luôn tắt được. Hạn ngoài 10 đến 120 phút → 422 invalid_input. Hạn mới chỉ áp cho đơn tạo sau khi đổi.
+      x-permission: payment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutPaymentSettingsRequest"
+      responses:
+        "200":
+          description: putPaymentSettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentSettings"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/payment-accounts:
+    get:
+      operationId: listPaymentAccounts
+      summary: 'Tài khoản ngân hàng nhận tiền nối qua nhà cung cấp; không bao giờ trả khóa (TT-3)'
+      x-permission: payment.settings.manage
+      responses:
+        "200":
+          description: listPaymentAccounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAccountList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createPaymentAccount
+      summary: 'Thêm tài khoản nhận tiền, chưa có khóa (TT-3)'
+      description: |
+        Đợt này mỗi shop một tài khoản mỗi nhà cung cấp: đã có → 409 already_exists. Ô sai (mã BIN không phải 6 chữ số, số tài
+        khoản không phải 6 đến 19 chữ số, tên trống) → 422 invalid_input.
+      x-permission: payment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePaymentAccountRequest"
+      responses:
+        "201":
+          description: createPaymentAccount
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/payment-accounts/{id}:
+    put:
+      operationId: updatePaymentAccount
+      summary: 'Sửa tài khoản nhận tiền khi version còn khớp (sai → 409 version_conflict); giữ khóa, bỏ kết quả kiểm cũ (TT-3)'
+      x-permission: payment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/PaymentAccountID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePaymentAccountRequest"
+      responses:
+        "200":
+          description: updatePaymentAccount
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAccount"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/payment-accounts/{id}/credentials:
+    put:
+      operationId: putPaymentAccountCredentials
+      summary: 'Ghi khóa API, khóa webhook (chỉ ghi, mã hóa; không bao giờ trả lại); bỏ kết quả kiểm cũ (TT-3)'
+      description: |
+        Khóa không gửi thì giữ khóa đang lưu; không gửi khóa nào → 422 invalid_input. Máy chủ chưa có khóa mã hóa → 503
+        keys_missing.
+      x-permission: payment.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/PaymentAccountID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutPaymentAccountCredentialsRequest"
+      responses:
+        "200":
+          description: putPaymentAccountCredentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAccount"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -8702,6 +8827,7 @@ paths:
       description: |
         WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả lời. Bộ đệm 60 s, làm mới sớm
         hơn theo sự kiện platform.website_settings.changed.
+        Khối payment (TT-3) luôn có, đổi cài đặt thanh toán thì hiện sau tối đa 60 s.
       x-auth: service_key
       x-permission: web.catalog.read
       parameters:
@@ -15277,6 +15403,14 @@ components:
       schema:
         type: string
         format: uuid
+    PaymentAccountID:
+      name: id
+      in: path
+      required: true
+      description: Mã tài khoản nhận tiền
+      schema:
+        type: string
+        format: uuid
     CarrierAccountID:
       name: id
       in: path
@@ -15836,6 +15970,8 @@ components:
         - invoice_provider_unknown
         - invoice_series_invalid
         - invoice_tax_code_invalid
+        # Thanh toán trực tuyến (TT-3)
+        - payment_account_not_ready
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
         - document_not_editable
@@ -16758,6 +16894,8 @@ components:
         household:
           type: boolean
           description: Hộ kinh doanh; false là công ty
+        payment:
+          $ref: "#/components/schemas/WebSitePayment"
     RevokeServiceKeyRequest:
       type: object
       required: [version]
@@ -25574,6 +25712,89 @@ components:
         username: {type: string, maxLength: 1000}
         password: {type: string, maxLength: 1000, description: 'Mật khẩu ở hãng. Chỉ ghi, không bao giờ trả lại; sửa mà vắng hoặc rỗng thì giữ mật khẩu đang lưu'}
         series: {type: string, maxLength: 100}
+    PaymentSettings:
+      type: object
+      required: [webCheckoutEnabled, orderLinkEnabled, expiresMinutes, version]
+      description: Cài đặt thanh toán trực tuyến của shop.
+      properties:
+        webCheckoutEnabled: {type: boolean, description: 'Nhận chuyển khoản QR trên web'}
+        orderLinkEnabled: {type: boolean, description: 'Cho tạo link thanh toán trên đơn'}
+        expiresMinutes: {type: integer, description: 'Hạn thanh toán, từ 10 đến 120 phút'}
+        version: {type: integer, format: int64}
+    PutPaymentSettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [webCheckoutEnabled, orderLinkEnabled, expiresMinutes, version]
+      properties:
+        webCheckoutEnabled: {type: boolean, description: 'Nhận chuyển khoản QR trên web'}
+        orderLinkEnabled: {type: boolean, description: 'Cho tạo link thanh toán trên đơn'}
+        expiresMinutes: {type: integer, description: 'Hạn thanh toán, từ 10 đến 120 phút'}
+        version: {type: integer, format: int64, minimum: 0}
+    PaymentAccount:
+      type: object
+      required: [id, provider, bankBin, bankName, accountNumber, accountName, status, hasApiKey, hasWebhookKey, webhookUrl, version]
+      description: 'Tài khoản ngân hàng nhận tiền nối qua nhà cung cấp. Không có khóa: chỉ hasApiKey, hasWebhookKey.'
+      properties:
+        id: {type: string, format: uuid}
+        provider: {type: string, enum: [sepay]}
+        bankBin: {type: string, description: 'Mã BIN của ngân hàng, 6 chữ số'}
+        bankName: {type: string}
+        accountNumber: {type: string, description: 'Số tài khoản, 6 đến 19 chữ số'}
+        accountName: {type: string, description: 'Chủ tài khoản'}
+        status: {type: string, enum: [active, paused], description: 'active: đang dùng; paused: tạm dừng'}
+        hasApiKey: {type: boolean, description: 'Đã lưu khóa API'}
+        hasWebhookKey: {type: boolean, description: 'Đã lưu khóa webhook'}
+        webhookUrl: {type: string, description: 'Đường dẫn nhận webhook trên máy chủ này, ví dụ /hooks/sepay/<mã>'}
+        lastCheckAt: {type: string, format: date-time, description: 'Lần kiểm kết nối gần nhất; vắng khi chưa kiểm hoặc vừa đổi tài khoản, đổi khóa'}
+        lastCheckResult: {type: string, description: 'ok, hoặc mã lỗi của lần kiểm gần nhất'}
+        lastWebhookAt: {type: string, format: date-time, description: 'Lần nhà cung cấp gọi về gần nhất'}
+        version: {type: integer, format: int64}
+    PaymentAccountList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentAccount"
+    CreatePaymentAccountRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, bankBin, bankName, accountNumber, accountName, status]
+      properties:
+        provider: {type: string, enum: [sepay]}
+        bankBin: {type: string, maxLength: 6, description: 'Mã BIN của ngân hàng, 6 chữ số'}
+        bankName: {type: string, maxLength: 120}
+        accountNumber: {type: string, maxLength: 19, description: 'Số tài khoản, 6 đến 19 chữ số'}
+        accountName: {type: string, maxLength: 120, description: 'Chủ tài khoản'}
+        status: {type: string, enum: [active, paused], description: 'active: đang dùng; paused: tạm dừng'}
+    UpdatePaymentAccountRequest:
+      type: object
+      additionalProperties: false
+      required: [provider, bankBin, bankName, accountNumber, accountName, status, version]
+      properties:
+        provider: {type: string, enum: [sepay]}
+        bankBin: {type: string, maxLength: 6, description: 'Mã BIN của ngân hàng, 6 chữ số'}
+        bankName: {type: string, maxLength: 120}
+        accountNumber: {type: string, maxLength: 19, description: 'Số tài khoản, 6 đến 19 chữ số'}
+        accountName: {type: string, maxLength: 120, description: 'Chủ tài khoản'}
+        status: {type: string, enum: [active, paused], description: 'active: đang dùng; paused: tạm dừng'}
+        version: {type: integer, format: int64, minimum: 1}
+    PutPaymentAccountCredentialsRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        apiKey: {type: string, maxLength: 4096, description: 'Khóa API. Chỉ ghi, không bao giờ trả lại; vắng hoặc rỗng thì giữ khóa đang lưu'}
+        webhookKey: {type: string, maxLength: 4096, description: 'Khóa webhook. Chỉ ghi, không bao giờ trả lại; vắng hoặc rỗng thì giữ khóa đang lưu'}
+        version: {type: integer, format: int64, minimum: 1}
+    WebSitePayment:
+      type: object
+      required: [bankQrEnabled, expiresMinutes]
+      description: Cách thanh toán trực tuyến website được hiện (TT-3)
+      properties:
+        bankQrEnabled: {type: boolean, description: 'Công tắc web bật và tài khoản nhận tiền đang dùng, đủ khóa'}
+        expiresMinutes: {type: integer, description: 'Hạn thanh toán của đơn mới, phút'}
     InvoiceProvider:
       type: object
       required: [key, name]

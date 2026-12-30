@@ -334,6 +334,9 @@ import type {
   CreateOrderData,
   CreateOrderErrors,
   CreateOrderResponses,
+  CreatePaymentAccountData,
+  CreatePaymentAccountErrors,
+  CreatePaymentAccountResponses,
   CreatePosReturnData,
   CreatePosReturnErrors,
   CreatePosReturnResponses,
@@ -691,6 +694,9 @@ import type {
   GetPageSettingsData,
   GetPageSettingsErrors,
   GetPageSettingsResponses,
+  GetPaymentSettingsData,
+  GetPaymentSettingsErrors,
+  GetPaymentSettingsResponses,
   GetPermissionMatrixData,
   GetPermissionMatrixErrors,
   GetPermissionMatrixResponses,
@@ -1089,6 +1095,9 @@ import type {
   ListPagePostsData,
   ListPagePostsErrors,
   ListPagePostsResponses,
+  ListPaymentAccountsData,
+  ListPaymentAccountsErrors,
+  ListPaymentAccountsResponses,
   ListPendingDraftsData,
   ListPendingDraftsErrors,
   ListPendingDraftsResponses,
@@ -1305,6 +1314,12 @@ import type {
   PutLoyaltySettingsData,
   PutLoyaltySettingsErrors,
   PutLoyaltySettingsResponses,
+  PutPaymentAccountCredentialsData,
+  PutPaymentAccountCredentialsErrors,
+  PutPaymentAccountCredentialsResponses,
+  PutPaymentSettingsData,
+  PutPaymentSettingsErrors,
+  PutPaymentSettingsResponses,
   PutShopProfileData,
   PutShopProfileErrors,
   PutShopProfileResponses,
@@ -1705,6 +1720,9 @@ import type {
   UpdatePageSettingsData,
   UpdatePageSettingsErrors,
   UpdatePageSettingsResponses,
+  UpdatePaymentAccountData,
+  UpdatePaymentAccountErrors,
+  UpdatePaymentAccountResponses,
   UpdateProductData,
   UpdateProductErrors,
   UpdateProductResponses,
@@ -2649,6 +2667,104 @@ export const listInvoiceProviders = <ThrowOnError extends boolean = false>(
   (options?.client ?? client).get<ListInvoiceProvidersResponses, ListInvoiceProvidersErrors, ThrowOnError>({
     url: "/api/v1/invoice/providers",
     ...options,
+  });
+
+/**
+ * Cài đặt thanh toán trực tuyến; chưa lưu thì hai công tắc tắt, hạn 30 phút, version 0 (TT-3)
+ */
+export const getPaymentSettings = <ThrowOnError extends boolean = false>(
+  options?: Options<GetPaymentSettingsData, ThrowOnError>,
+): RequestResult<GetPaymentSettingsResponses, GetPaymentSettingsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetPaymentSettingsResponses, GetPaymentSettingsErrors, ThrowOnError>({
+    url: "/api/v1/settings/payment",
+    ...options,
+  });
+
+/**
+ * Ghi cả bộ cài đặt thanh toán khi version còn khớp (sai → 409 version_conflict) (TT-3)
+ *
+ * Bật một công tắc khi chưa có tài khoản đang dùng, đủ khóa API và khóa webhook → 409 payment_account_not_ready; đang bật
+ * thì luôn tắt được. Hạn ngoài 10 đến 120 phút → 422 invalid_input. Hạn mới chỉ áp cho đơn tạo sau khi đổi.
+ *
+ */
+export const putPaymentSettings = <ThrowOnError extends boolean = false>(
+  options: Options<PutPaymentSettingsData, ThrowOnError>,
+): RequestResult<PutPaymentSettingsResponses, PutPaymentSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutPaymentSettingsResponses, PutPaymentSettingsErrors, ThrowOnError>({
+    url: "/api/v1/settings/payment",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Tài khoản ngân hàng nhận tiền nối qua nhà cung cấp; không bao giờ trả khóa (TT-3)
+ */
+export const listPaymentAccounts = <ThrowOnError extends boolean = false>(
+  options?: Options<ListPaymentAccountsData, ThrowOnError>,
+): RequestResult<ListPaymentAccountsResponses, ListPaymentAccountsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListPaymentAccountsResponses, ListPaymentAccountsErrors, ThrowOnError>({
+    url: "/api/v1/payment-accounts",
+    ...options,
+  });
+
+/**
+ * Thêm tài khoản nhận tiền, chưa có khóa (TT-3)
+ *
+ * Đợt này mỗi shop một tài khoản mỗi nhà cung cấp: đã có → 409 already_exists. Ô sai (mã BIN không phải 6 chữ số, số tài
+ * khoản không phải 6 đến 19 chữ số, tên trống) → 422 invalid_input.
+ *
+ */
+export const createPaymentAccount = <ThrowOnError extends boolean = false>(
+  options: Options<CreatePaymentAccountData, ThrowOnError>,
+): RequestResult<CreatePaymentAccountResponses, CreatePaymentAccountErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreatePaymentAccountResponses, CreatePaymentAccountErrors, ThrowOnError>({
+    url: "/api/v1/payment-accounts",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Sửa tài khoản nhận tiền khi version còn khớp (sai → 409 version_conflict); giữ khóa, bỏ kết quả kiểm cũ (TT-3)
+ */
+export const updatePaymentAccount = <ThrowOnError extends boolean = false>(
+  options: Options<UpdatePaymentAccountData, ThrowOnError>,
+): RequestResult<UpdatePaymentAccountResponses, UpdatePaymentAccountErrors, ThrowOnError> =>
+  (options.client ?? client).put<UpdatePaymentAccountResponses, UpdatePaymentAccountErrors, ThrowOnError>({
+    url: "/api/v1/payment-accounts/{id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Ghi khóa API, khóa webhook (chỉ ghi, mã hóa; không bao giờ trả lại); bỏ kết quả kiểm cũ (TT-3)
+ *
+ * Khóa không gửi thì giữ khóa đang lưu; không gửi khóa nào → 422 invalid_input. Máy chủ chưa có khóa mã hóa → 503
+ * keys_missing.
+ *
+ */
+export const putPaymentAccountCredentials = <ThrowOnError extends boolean = false>(
+  options: Options<PutPaymentAccountCredentialsData, ThrowOnError>,
+): RequestResult<PutPaymentAccountCredentialsResponses, PutPaymentAccountCredentialsErrors, ThrowOnError> =>
+  (options.client ?? client).put<
+    PutPaymentAccountCredentialsResponses,
+    PutPaymentAccountCredentialsErrors,
+    ThrowOnError
+  >({
+    url: "/api/v1/payment-accounts/{id}/credentials",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**
@@ -6827,6 +6943,7 @@ export const webCampaign = <ThrowOnError extends boolean = false>(
  *
  * WS-4. Website lấy theo khóa, không nhận tham số. Ô chưa nhập không có trong câu trả lời. Bộ đệm 60 s, làm mới sớm
  * hơn theo sự kiện platform.website_settings.changed.
+ * Khối payment (TT-3) luôn có, đổi cài đặt thanh toán thì hiện sau tối đa 60 s.
  *
  */
 export const webSite = <ThrowOnError extends boolean = false>(
