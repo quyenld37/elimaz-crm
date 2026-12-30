@@ -1172,7 +1172,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Lọc theo tên chứa q, không phân biệt hoa thường và dấu
+          description: Lọc theo tên chứa q, không phân biệt hoa thường, có phân biệt dấu
           schema: {type: string, maxLength: 200}
         - name: active
           in: query
@@ -1202,7 +1202,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createInvoiceName
-      summary: 'Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường và dấu) → 409 invoice_name_taken (HD-2)'
+      summary: 'Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường, khoảng trắng; có phân biệt dấu) → 409 invoice_name_taken (HD-2)'
       description: 'Tên rỗng, quá 200 ký tự hay có ký tự điều khiển → 422 setting_out_of_range kèm field name.'
       x-permission: invoice.product.manage
       parameters:

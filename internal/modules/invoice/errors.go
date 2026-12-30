@@ -23,7 +23,7 @@ var (
 	ErrSeriesInvalid = errors.New("invoice: ký hiệu hóa đơn sai dạng")
 	// ErrKeysMissing là tiến trình không có FIELD_ENC_KEYS mà cần niêm, mở mật khẩu hãng.
 	ErrKeysMissing = errors.New("invoice: chưa cấu hình khóa mã hóa trường")
-	// ErrNameTaken là tên xuất hóa đơn trùng tên đã có (không phân biệt hoa thường, dấu).
+	// ErrNameTaken là tên xuất hóa đơn trùng tên đã có (không phân biệt hoa thường, khoảng trắng; có phân biệt dấu).
 	ErrNameTaken = errors.New("invoice: tên xuất hóa đơn đã có")
 	// ErrNameInactive là ghép sản phẩm vào tên xuất hóa đơn đã tắt.
 	ErrNameInactive = errors.New("invoice: tên xuất hóa đơn đã tắt")

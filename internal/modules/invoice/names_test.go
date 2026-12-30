@@ -164,10 +164,17 @@ func TestNames_DuplicateFolded(t *testing.T) {
 	if shirt.Name != "Áo sơ mi nữ" || !shirt.Active || shirt.Version != 1 {
 		t.Fatalf("tên vừa thêm: %+v", shirt)
 	}
-	for _, dup := range []string{"áo sơ mi nữ", "ÁO SƠ MI NỮ", "Ao so mi nu", "Áo  sơ   mi nữ", "A\u0301o sơ mi nữ"} {
+	for _, dup := range []string{"áo sơ mi nữ", "ÁO SƠ MI NỮ", "Áo  sơ   mi nữ", "A\u0301o sơ mi nữ"} {
 		if _, err := e.create(e.a, dup, true); !errors.Is(err, invoice.ErrNameTaken) {
 			t.Errorf("thêm %q trùng %q: %v, mong ErrNameTaken", dup, shirt.Name, err)
 		}
+	}
+	// Khác dấu là hai tên (chủ shop 30/12/2026); khác hoa thường, khoảng trắng là trùng.
+	e.mustCreate("Ao so mi nu")
+	e.mustCreate("Váy bò")
+	e.mustCreate("Váy bó")
+	if _, err := e.create(e.a, "váy  BÒ", true); !errors.Is(err, invoice.ErrNameTaken) {
+		t.Errorf("thêm \"váy  BÒ\" trùng \"Váy bò\": %v, mong ErrNameTaken", err)
 	}
 	skirt := e.mustCreate("Chân váy")
 	dup := "ÁO SƠ MI NỮ"
@@ -188,8 +195,11 @@ func TestNames_DuplicateFolded(t *testing.T) {
 	if _, err := e.create(e.a, strings.Repeat("ă", 200), true); err != nil {
 		t.Errorf("tên 200 ký tự: %v", err)
 	}
-	if got := e.names(e.a, invoice.NameFilter{Q: "SO MI"}); len(got) != 1 || got[0].ID != shirt.ID {
-		t.Errorf("tìm \"SO MI\": %+v", got)
+	if got := e.names(e.a, invoice.NameFilter{Q: "SƠ  MI"}); len(got) != 1 || got[0].ID != shirt.ID {
+		t.Errorf("tìm \"SƠ  MI\": %+v", got)
+	}
+	if got := e.names(e.a, invoice.NameFilter{Q: "váy bó"}); len(got) != 1 || got[0].Name != "Váy bó" {
+		t.Errorf("tìm \"váy bó\" phân biệt dấu: %+v", got)
 	}
 }
 

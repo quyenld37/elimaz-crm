@@ -1,6 +1,7 @@
 -- Tên xuất hóa đơn và ghép sản phẩm (docs/plan/ky-thuat/hoa-don-dien-tu-may-chu.md, PR HD-2). Pha mở rộng: thêm hai bảng.
--- - invoice.names: tên sản phẩm in trên hóa đơn. name_fold là tên đã bỏ dấu, viết thường (textnorm.Fold): hai tên chỉ
---   khác hoa thường hay dấu là trùng. Tắt tên (active = false) thì gỡ mọi ghép của tên đó trong cùng transaction.
+-- - invoice.names: tên sản phẩm in trên hóa đơn. name_fold là tên viết thường, gộp khoảng trắng, giữ dấu
+--   (invoice.foldName): hai tên chỉ khác hoa thường hay khoảng trắng là trùng, khác dấu là hai tên. Tắt tên
+--   (active = false) thì gỡ mọi ghép của tên đó trong cùng transaction.
 -- - invoice.variant_names: mỗi sản phẩm (màu, size) ghép tối đa một tên. variant_id là mã biến thể của catalog, không
 --   có khóa ngoại sang schema khác: danh sách đọc từ catalog.variants_v nên dòng ghép của biến thể đã mất không hiện.
 -- - Thứ tự khóa: ADR-46 nhóm 12e, invoice.names trước invoice.variant_names.

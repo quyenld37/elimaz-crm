@@ -199,9 +199,10 @@ Khác plan, theo mã (migration 0895, 0896):
 - Hai migration, mỗi schema một tệp: 0895 thêm `catalog.products.unit` và nối `unit` vào cuối `catalog.variants_v`;
   0896 tạo `invoice.names`, `invoice.variant_names`. `variant_names.variant_id` không có khóa ngoại sang `catalog` (module
   chỉ nhắc schema của mình); có thêm index `(tenant_id, name_id)`.
-- `name_fold` là `textnorm.Fold` của tên (bỏ dấu, viết thường, gộp khoảng trắng), như `name_search` của sản phẩm. Hệ quả:
-  hai tên chỉ khác dấu ("Váy bò", "Váy bó") bị coi là trùng. Chủ shop muốn phân biệt dấu thì đổi một hàm `Fold` này
-  và điền lại cột.
+- `name_fold` phân biệt dấu (chủ shop chốt 30/12/2026): là `foldName` của tên trong module `invoice` (đưa về NFC, viết
+  thường, gộp khoảng trắng, giữ dấu), không phải `textnorm.Fold`. "Váy bò" và "Váy bó" là hai tên; "váy  BÒ" trùng
+  "Váy bò". Ô tìm tên xuất hóa đơn (`q` của `listInvoiceNames`) vì thế cũng phân biệt dấu; ô tìm sản phẩm
+  (`listInvoiceVariants`) vẫn không phân biệt dấu vì so với `name_search` của sản phẩm.
 - Đơn vị tính: tối đa 50 ký tự, rỗng là chưa có (để luật chặn "chưa có đơn vị tính" của HD-3 có nghĩa). Ghi qua
   `createProduct`, `updateProduct` (ô `unit`, cần `catalog.update` như tên); `Product.unit` luôn có trong câu trả lời.
   Mẫu tạo không gửi `unit`, mẫu nhập từ tệp nhận mặc định "Chiếc" của cột.

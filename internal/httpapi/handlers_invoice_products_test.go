@@ -123,12 +123,12 @@ func (e *einvProductsEnv) namesCreateAndRefuse() string {
 	if made["name"] != "Áo sơ mi nữ" || made["active"] != true || made["matchedCount"] != float64(0) || made["version"] != float64(1) {
 		e.t.Fatalf("tên vừa thêm: %v", made)
 	}
-	e.want("tên trùng", http.MethodPost, einvNamesPath, `{"name":"AO SO MI NU"}`, http.StatusConflict, "invoice_name_taken")
+	e.want("tên trùng", http.MethodPost, einvNamesPath, `{"name":"ÁO  SƠ MI NỮ"}`, http.StatusConflict, "invoice_name_taken")
 	bad := e.want("tên rỗng", http.MethodPost, einvNamesPath, `{"name":"   "}`, http.StatusUnprocessableEntity, "setting_out_of_range")
 	if bad["field"] != "name" {
 		e.t.Fatalf("tên rỗng: field %v, mong name", bad["field"])
 	}
-	list := e.want("danh sách tên", http.MethodGet, einvNamesPath+"?q=so+mi", "", http.StatusOK, "")
+	list := e.want("danh sách tên", http.MethodGet, einvNamesPath+"?q=s%C6%A1+mi", "", http.StatusOK, "")
 	if items := list["items"].([]any); len(items) != 1 || list["nextCursor"] != nil { //nolint:forcetypeassert // test
 		e.t.Fatalf("danh sách tên: %v", list)
 	}

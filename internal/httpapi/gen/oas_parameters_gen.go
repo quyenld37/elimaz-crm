@@ -42972,7 +42972,7 @@ func decodeListInventoryReportRunsParams(args [0]string, argsEscaped bool, r *ht
 
 // ListInvoiceNamesParams is parameters of listInvoiceNames operation.
 type ListInvoiceNamesParams struct {
-	// Lọc theo tên chứa q, không phân biệt hoa thường và dấu.
+	// Lọc theo tên chứa q, không phân biệt hoa thường, có phân biệt dấu.
 	Q      OptString `json:",omitempty,omitzero"`
 	Active OptBool   `json:",omitempty,omitzero"`
 	// True: chỉ tên đang có sản phẩm ghép; false: chỉ tên chưa có.

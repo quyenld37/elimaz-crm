@@ -13,13 +13,12 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/invoice/internal/store"
-	"elimaz.com.vn/crm/internal/platform/textnorm"
 )
 
 // Tên xuất hóa đơn (plan hoa-don-dien-tu-may-chu, PR HD-2): tên sản phẩm in trên hóa đơn điện tử, nhiều sản phẩm (màu,
-// size) ghép chung một tên (match.go). Hai tên chỉ khác hoa thường hay dấu là trùng (name_fold = textnorm.Fold). Tắt
-// tên thì gỡ mọi ghép của tên đó trong cùng transaction. Thứ tự khóa: ADR-46 nhóm 12e, invoice.names trước
-// invoice.variant_names.
+// size) ghép chung một tên (match.go). Hai tên chỉ khác hoa thường hay khoảng trắng là trùng, khác dấu là hai tên
+// (name_fold = foldName). Tắt tên thì gỡ mọi ghép của tên đó trong cùng transaction. Thứ tự khóa: ADR-46 nhóm 12e,
+// invoice.names trước invoice.variant_names.
 
 const (
 	maxInvoiceName = 200
@@ -42,7 +41,7 @@ func (n Name) AuditFields() map[string]any {
 	return map[string]any{"name": n.Name, "active": n.Active, "version": n.Version}
 }
 
-// NameFilter lọc danh sách tên. Q: tên chứa Q (không phân biệt hoa thường, dấu). Active, Matched nil: không lọc. Cursor:
+// NameFilter lọc danh sách tên. Q: tên chứa Q (không phân biệt hoa thường, có phân biệt dấu). Active, Matched nil: không lọc. Cursor:
 // mã tên cuối của trang trước. Limit 0 → 50, còn lại kẹp vào 1..MaxPage.
 type NameFilter struct {
 	Q               string
@@ -62,7 +61,7 @@ type NamePatch struct {
 func ListNames(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, f NameFilter) (items []Name, next *uuid.UUID, err error) {
 	limit := pageLimit(f.Limit)
 	rows, err := store.New(tx).ListNames(ctx, store.ListNamesParams{
-		SellerID: sellerID, Q: likePattern(textnorm.Fold(f.Q)), Active: optBool(f.Active), Matched: optBool(f.Matched),
+		SellerID: sellerID, Q: likePattern(foldName(f.Q)), Active: optBool(f.Active), Matched: optBool(f.Matched),
 		Cursor: f.Cursor, Lim: int32(limit + 1), //nolint:gosec // G115: limit ≤ MaxPage
 	})
 	if err != nil {
@@ -99,7 +98,7 @@ func CreateName(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, name string,
 		return Name{}, err
 	}
 	r, err := store.New(tx).InsertName(ctx, store.InsertNameParams{
-		TenantID: tenantID, Name: name, NameFold: textnorm.Fold(name), Active: active,
+		TenantID: tenantID, Name: name, NameFold: foldName(name), Active: active,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Name{}, ErrNameTaken
@@ -132,7 +131,7 @@ func UpdateName(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, pat
 		return Name{}, Name{}, 0, err
 	}
 	u, err := q.UpdateName(ctx, store.UpdateNameParams{
-		ID: id, Name: next.Name, NameFold: textnorm.Fold(next.Name), Active: next.Active,
+		ID: id, Name: next.Name, NameFold: foldName(next.Name), Active: next.Active,
 	})
 	if err != nil {
 		return Name{}, Name{}, 0, fmt.Errorf("sửa tên xuất hóa đơn: %w", err)
@@ -157,7 +156,7 @@ func patchedName(ctx context.Context, q *store.Queries, cur Name, patch NamePatc
 	if err != nil {
 		return Name{}, err
 	}
-	taken, err := q.NameFoldTaken(ctx, store.NameFoldTakenParams{NameFold: textnorm.Fold(name), ID: cur.ID})
+	taken, err := q.NameFoldTaken(ctx, store.NameFoldTakenParams{NameFold: foldName(name), ID: cur.ID})
 	if err != nil {
 		return Name{}, fmt.Errorf("kiểm tên xuất hóa đơn trùng: %w", err)
 	}
@@ -168,11 +167,11 @@ func patchedName(ctx context.Context, q *store.Queries, cur Name, patch NamePatc
 	return cur, nil
 }
 
-// cleanName cắt khoảng trắng hai đầu và kiểm tên: 1 đến 200 ký tự, không ký tự điều khiển, còn chữ sau khi bỏ dấu.
+// cleanName cắt khoảng trắng hai đầu và kiểm tên: 1 đến 200 ký tự, không ký tự điều khiển, còn chữ.
 func cleanName(s string) (string, error) {
 	s = strings.TrimSpace(s)
 	if n := utf8.RuneCountInString(s); n < 1 || n > maxInvoiceName || !utf8.ValidString(s) ||
-		strings.ContainsFunc(s, unicode.IsControl) || textnorm.Fold(s) == "" {
+		strings.ContainsFunc(s, unicode.IsControl) || foldName(s) == "" {
 		return "", &SettingOutOfRangeError{Field: "name"}
 	}
 	return s, nil

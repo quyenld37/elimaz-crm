@@ -2684,7 +2684,7 @@ export const listInvoiceNames = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường và dấu) → 409 invoice_name_taken (HD-2)
+ * Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường, khoảng trắng; có phân biệt dấu) → 409 invoice_name_taken (HD-2)
  *
  * Tên rỗng, quá 200 ký tự hay có ký tự điều khiển → 422 setting_out_of_range kèm field name.
  */

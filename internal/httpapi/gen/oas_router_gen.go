@@ -30499,7 +30499,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "POST":
 										r.name = CreateInvoiceNameOperation
-										r.summary = "Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường và dấu) → 409 invoice_name_taken (HD-2)"
+										r.summary = "Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường, khoảng trắng; có phân biệt dấu) → 409 invoice_name_taken (HD-2)"
 										r.operationID = "createInvoiceName"
 										r.operationGroup = ""
 										r.pathPattern = "/api/v1/invoice/names"

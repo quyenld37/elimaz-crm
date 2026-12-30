@@ -2,7 +2,7 @@
 -- invoice.*). Thứ tự khóa: ADR-46 nhóm 12e, invoice.names trước invoice.variant_names.
 
 -- name: InsertName :one
--- Tên trùng (name_fold: bỏ dấu, viết thường) thì không chèn và trả 0 dòng.
+-- Tên trùng (name_fold: viết thường, gộp khoảng trắng, giữ dấu) thì không chèn và trả 0 dòng.
 INSERT INTO invoice.names (tenant_id, name, name_fold, active)
 VALUES (@tenant_id, @name, @name_fold, @active)
 ON CONFLICT (tenant_id, name_fold) DO NOTHING
@@ -34,7 +34,7 @@ WHERE id = @id
 RETURNING id, name, active, version;
 
 -- name: ListNames :many
--- Tên mới trước (id là uuidv7). q đã bỏ dấu, viết thường, đã thoát % và _ (rỗng: mọi tên). matched: true chỉ tên đang
+-- Tên mới trước (id là uuidv7). q đã viết thường, giữ dấu (foldName), đã thoát % và _ (rỗng: mọi tên). matched: true chỉ tên đang
 -- có sản phẩm ghép, false chỉ tên chưa có, NULL mọi tên. matched_count đếm như danh sách ghép: sản phẩm chưa xóa của
 -- người bán. id khác NULL: chỉ tên đó (đọc lại một tên sau khi ghi).
 SELECT n.id, n.name, n.active, n.version, c.matched_count

@@ -10074,7 +10074,7 @@ func (s *Server) handleCreateInvoiceNameRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CreateInvoiceNameOperation,
-			OperationSummary: "Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường và dấu) → 409 invoice_name_taken (HD-2)",
+			OperationSummary: "Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường, khoảng trắng; có phân biệt dấu) → 409 invoice_name_taken (HD-2)",
 			OperationID:      "createInvoiceName",
 			Body:             request,
 			RawBody:          rawBody,
