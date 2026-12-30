@@ -35,6 +35,7 @@ func checkSalesLines(s DataScope, p Period) error {
 //	discount       bigint  phần giảm giá của gross, cùng dấu với qty; gross − discount là doanh thu
 //	cost           bigint  Giá vốn đã lưu lúc giao, cùng dấu với qty; NULL khi thiếu, hoặc khi s.CostRead sai
 //	missing_cost   bigint  1 khi thiếu Giá vốn (không phải 0 đồng), 0 khi có; luôn 0 khi s.CostRead sai
+//	return_id      uuid    phiếu trả của dòng trả; NULL ở dòng bán
 //
 // Dòng bán: đơn giao hàng (ship) và đơn thay thế khi đổi hàng (exchange) chưa xóa, có lần giao cuối trong kỳ (anchorDelivered, xét toàn bộ lịch sử). Đơn đang Thành công: số mua
 // trừ phần khách không nhận (phiếu partial_delivery). Đơn đã bị hãng đảo (đang hoàn, đã hoàn): chỉ phần giao một phần còn
@@ -65,10 +66,10 @@ func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder)
 
 	return salesLinesName + ` AS (
 SELECT to_char((x.at AT TIME ZONE 'UTC') + interval '7 hours', 'YYYY-MM-DD') AS day, x.order_id, x.order_item_id, x.variant_id,
-	x.warehouse_id, x.qty, x.gross, x.gross - x.amount AS discount, x.cost, ` + c.missing + `::bigint AS missing_cost
+	x.warehouse_id, x.qty, x.gross, x.gross - x.amount AS discount, x.cost, ` + c.missing + `::bigint AS missing_cost, x.return_id
 FROM (
 	SELECT ev.at, o.id AS order_id, i.id AS order_item_id, i.variant_id, o.warehouse_id, n.qty, n.qty * i.unit_price AS gross,
-		i.net_amount - div(i.net_amount::numeric * (i.quantity - n.qty), i.quantity)::bigint AS amount, ` + c.sale + ` AS cost
+		i.net_amount - div(i.net_amount::numeric * (i.quantity - n.qty), i.quantity)::bigint AS amount, ` + c.sale + ` AS cost, NULL::uuid AS return_id
 	FROM (SELECT ev.order_id, max(` + delivered.at + `) AS at FROM ` + delivered.from + `
 		WHERE ` + delivered.cond + ` AND ` + within(delivered.at) + ` GROUP BY ev.order_id) ev
 	` + order + `
@@ -79,7 +80,7 @@ FROM (
 	WHERE n.qty > 0
 	UNION ALL
 	SELECT ev.received_at, o.id, i.id, i.variant_id, o.warehouse_id, (ri.missing_qty - ri.quantity)::bigint,
-		(ri.missing_qty - ri.quantity)::bigint * i.unit_price, -ri.refund_amount, ` + c.returned + `
+		(ri.missing_qty - ri.quantity)::bigint * i.unit_price, -ri.refund_amount, ` + c.returned + `, ev.id
 	FROM ord.returns_v ev
 	` + order + `
 	CROSS JOIN LATERAL (
@@ -95,10 +96,11 @@ FROM (
 }
 
 // salesOrderSQL là phép nối đơn o của sự kiện ev (lần giao, phiếu trả): đơn giao hàng hay đơn thay thế, chưa xóa, trong phạm vi
-// Page của s và các kho đã lọc. Đủ cột cho queries.ReportColumnExpr.
+// Page của s và các kho đã lọc. Đủ cột cho queries.ReportColumnExpr, kèm số hiệu và phí ship khách trả cho sổ doanh thu.
 func salesOrderSQL(s DataScope, warehouses []uuid.UUID, b *sqlBuilder) string {
 	return `CROSS JOIN LATERAL (
-		SELECT o.id, o.seller_id, o.status, o.warehouse_id, o.order_type, o.channel, o.channel_account_id, o.traffic_source_id,
+		SELECT o.id, o.seller_id, o.code, o.status, o.warehouse_id, o.order_type, o.channel, o.channel_account_id, o.traffic_source_id,
+			o.shipping_fee_charged,
 			o.pending_reason, o.packing_status, o.cancel_kind, o.cancel_reason, o.cancelled_via_carrier, o.current_shipment_id
 		FROM ord.orders_v o
 		WHERE o.id = ev.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type IN ('ship', 'exchange') AND o.deleted_at IS NULL` +
