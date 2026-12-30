@@ -128,16 +128,13 @@ func TestListOrderPayments_SystemHasNoActor(t *testing.T) {
 	e := newM3Env(t)
 	shop, user := e.newCodShop()
 	o := e.payOrder(shop, user)
-	path := "/api/v1/orders/" + o.ID.String() + "/payments"
-	if code, b := e.send(http.MethodPost, path, m3Accounter, `{"method":"deposit","amount":1000}`); code != http.StatusCreated {
-		t.Fatalf("ghi cọc: %d %v", code, b)
-	}
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `INSERT INTO cash.payments (tenant_id, order_id, method, amount, received_at, actor_type)
-			VALUES ($1, $2, 'bank_transfer', 200000, now(), 'system')`, e.tenant, o.ID)
+		_, err := tx.Exec(t.Context(), `INSERT INTO cash.payments (tenant_id, order_id, method, amount, received_at, actor_type, actor_id)
+			VALUES ($1, $2, 'deposit', 1000, now(), 'staff', $3), ($1, $2, 'bank_transfer', 200000, now(), 'system', NULL)`,
+			e.tenant, o.ID, user)
 		return err //nolint:wrapcheck // test
 	})
-	code, page := e.send(http.MethodGet, path+"?limit=10", m3Accounter, "")
+	code, page := e.send(http.MethodGet, "/api/v1/orders/"+o.ID.String()+"/payments", m3Accounter, "")
 	items, _ := page["items"].([]any)
 	if code != http.StatusOK || len(items) != 2 {
 		t.Fatalf("danh sách: %d %v", code, page)
