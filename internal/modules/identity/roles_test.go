@@ -70,6 +70,7 @@ func TestDefaultRoles_Loyalty(t *testing.T) {
 		"invoice.read":            {"owner"},
 		"invoice.draft.create":    {"owner"},
 		"invoice.draft.delete":    {"owner"},
+		"invoice.issue":           {"owner"},
 		// Thanh toán trực tuyến (TT-3): mặc định chỉ Chủ.
 		"payment.settings.manage": {"owner"},
 	} {

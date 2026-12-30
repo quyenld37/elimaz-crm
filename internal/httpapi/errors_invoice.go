@@ -23,6 +23,10 @@ const (
 	codeInvoiceOrderUnsupported  = "invoice_order_unsupported"
 	codeInvoiceEntityInactive    = "invoice_entity_inactive"
 	codeInvoiceIssuedLocked      = "invoice_issued_locked"
+	// HD-4: phát hành, tải tệp.
+	codeInvoiceNotIssued           = "invoice_not_issued"
+	codeInvoiceIssuingInProgress   = "invoice_issuing_in_progress"
+	codeInvoiceProviderUnavailable = "invoice_provider_unavailable"
 )
 
 func invoiceError(err error) (status int, code string, ok bool) {
@@ -46,7 +50,12 @@ func invoiceError(err error) (status int, code string, ok bool) {
 		{invoice.ErrOrderUnsupported, http.StatusConflict, codeInvoiceOrderUnsupported},
 		{invoice.ErrEntityInactive, http.StatusConflict, codeInvoiceEntityInactive},
 		{invoice.ErrIssuedLocked, http.StatusConflict, codeInvoiceIssuedLocked},
+		{invoice.ErrNotIssued, http.StatusConflict, codeInvoiceNotIssued},
+		{invoice.ErrIssuingInProgress, http.StatusConflict, codeInvoiceIssuingInProgress},
+		{invoice.ErrProviderUnavailable, http.StatusBadGateway, codeInvoiceProviderUnavailable},
 		{invoice.ErrTooMany, http.StatusUnprocessableEntity, codeSettingOutOfRange},
+		// Tải tệp hóa đơn có SĐT người mua khi không có quyền xem SĐT (HD-4).
+		{errForbiddenTarget, http.StatusForbidden, codeForbidden},
 	})
 }
 

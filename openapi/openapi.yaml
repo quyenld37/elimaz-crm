@@ -1114,7 +1114,8 @@ paths:
         Mã số thuế không phải 10 hoặc 13 chữ số → 422 invoice_tax_code_invalid; ký hiệu không viết liền 6 đến 8 ký tự chữ
         hoa và số → 422 invoice_series_invalid; hãng không bật ở máy chủ này → 422 invoice_provider_unknown; ô khác rỗng
         hay quá dài, thêm mới mà thiếu password → 422 setting_out_of_range kèm field; sửa khi chưa có pháp nhân → 404
-        invoice_entity_missing; máy chủ chưa có khóa mã hóa → 503 keys_missing.
+        invoice_entity_missing; máy chủ chưa có khóa mã hóa → 503 keys_missing. Đổi hãng hay mã số thuế khi còn hóa đơn
+        Đang phát hành → 409 invoice_issuing_in_progress (tên đăng nhập, mật khẩu vẫn đổi được).
       x-permission: invoice.settings.manage
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -1519,6 +1520,60 @@ paths:
                 $ref: "#/components/schemas/InvoiceBulkResult"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/invoice/invoices/issue:
+    post:
+      operationId: issueInvoices
+      summary: 'Phát hành các hóa đơn nháp, tối đa 100: hóa đơn sang Đang phát hành, việc nền gửi hãng (HD-4)'
+      description: |
+        Trả 202 ngay; kết quả về sau (Đã phát hành có số, hoặc về nháp, Cần xử lý kèm câu lỗi): tải lại danh sách hoặc bấm
+        Cập nhật thông tin. Bấm hai lần hay hai người bấm cùng lúc chỉ gửi hãng một lần. Dòng bị bỏ qua nằm ở skipped kèm
+        mã: invoice_blocked (Cần xử lý, Không xuất hóa đơn: sửa rồi Tạo lại trước), invoice_issued_locked (đang hoặc đã
+        phát hành), not_found. Chưa có pháp nhân → 404 invoice_entity_missing; pháp nhân đang tắt hoặc hãng chưa nhận tài
+        khoản → 409 invoice_entity_inactive.
+      x-permission: invoice.issue
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceIdsRequest"
+      responses:
+        "202":
+          description: Đã ghi việc phát hành
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceBulkResult"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/invoices/refresh:
+    post:
+      operationId: refreshInvoices
+      summary: 'Cập nhật thông tin: hỏi hãng trạng thái của các hóa đơn theo mã tham chiếu, tối đa 100 (việc nền; HD-4)'
+      description: |
+        Hãng đã có hóa đơn thì nháp, Đang phát hành sang Đã phát hành; hóa đơn Đã phát hành chưa có mã cơ quan thuế thì
+        điền mã. Hãng chưa có thì không đổi gì. Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_issued (Cần xử lý, Không
+        xuất hóa đơn), not_found. Chưa có pháp nhân hay tài khoản hãng → 404 invoice_entity_missing.
+      x-permission: invoice.issue
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceIdsRequest"
+      responses:
+        "202":
+          description: Đã ghi việc hỏi hãng
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceBulkResult"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/invoice/invoices/{id}:
     get:
       operationId: getInvoice
@@ -1536,6 +1591,34 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Invoice"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/invoices/{id}/file:
+    get:
+      operationId: getInvoiceFile
+      summary: 'Tệp hóa đơn hãng giữ (PDF) của một hóa đơn đã phát hành (HD-4)'
+      description: |
+        Hóa đơn chưa phát hành → 409 invoice_not_issued; không có → 404 not_found; hãng không trả tệp → 502
+        invoice_provider_unavailable. Tệp do hãng dựng nên CRM không che được SĐT trong tệp: người không có quyền xem SĐT
+        khách tải hóa đơn có SĐT người mua → 403 forbidden.
+      x-permission: invoice.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: Tệp hóa đơn
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
         default:
           $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/invoice-buyer:
@@ -16527,16 +16610,20 @@ components:
         - shift_closed
         - shift_not_open
         - shift_stale
-        # Hóa đơn điện tử (HD-1, HD-2, HD-3)
+        # Hóa đơn điện tử (HD-1, HD-2, HD-3, HD-4)
+        - invoice_blocked
         - invoice_entity_inactive
         - invoice_entity_missing
         - invoice_issued_locked
+        - invoice_issuing_in_progress
         - invoice_name_inactive
         - invoice_name_taken
         - invoice_not_draft
+        - invoice_not_issued
         - invoice_order_before_start
         - invoice_order_not_delivered
         - invoice_order_unsupported
+        - invoice_provider_unavailable
         - invoice_provider_unknown
         - invoice_series_invalid
         - invoice_tax_code_invalid
@@ -26652,7 +26739,7 @@ components:
       required: [at, kind]
       properties:
         at: {type: string, format: date-time}
-        kind: {type: string, description: 'created: tạo hóa đơn; rebuilt: tạo lại'}
+        kind: {type: string, description: 'created: tạo hóa đơn; rebuilt: tạo lại; issue_requested: gửi hãng; issued: hãng đã cấp số; issue_rejected: hãng từ chối; issue_not_sent: chưa gửi được, về nháp; issue_unknown: chưa rõ kết quả; tax_code: nhận mã cơ quan thuế'}
         byName: {type: string, description: 'Tên nhân viên làm; vắng mặt là máy tự làm'}
     InvoiceOrigin:
       type: object
@@ -26739,7 +26826,7 @@ components:
       required: [ref, code]
       properties:
         ref: {type: string, description: 'Mã tham chiếu của hóa đơn bị bỏ qua; rỗng khi hóa đơn không có'}
-        code: {type: string, description: 'Mã lỗi: invoice_issued_locked, invoice_not_draft, not_found'}
+        code: {type: string, description: 'Mã lỗi: invoice_issued_locked, invoice_not_draft, invoice_blocked, invoice_not_issued, not_found'}
     InvoiceBulkResult:
       type: object
       required: [done, skipped]

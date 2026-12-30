@@ -28799,6 +28799,7 @@ func (*ErrorStatusCode) getInventoryReportRunRes()          {}
 func (*ErrorStatusCode) getInventoryStockRes()              {}
 func (*ErrorStatusCode) getInventoryStockTotalsRes()        {}
 func (*ErrorStatusCode) getInvoiceEntityRes()               {}
+func (*ErrorStatusCode) getInvoiceFileRes()                 {}
 func (*ErrorStatusCode) getInvoiceRes()                     {}
 func (*ErrorStatusCode) getInvoiceSettingsRes()             {}
 func (*ErrorStatusCode) getLabelBatchRes()                  {}
@@ -28872,6 +28873,7 @@ func (*ErrorStatusCode) healthDeepRes()                     {}
 func (*ErrorStatusCode) hideCommentRes()                    {}
 func (*ErrorStatusCode) importCodStatementRes()             {}
 func (*ErrorStatusCode) incrementStocktakeLineRes()         {}
+func (*ErrorStatusCode) issueInvoicesRes()                  {}
 func (*ErrorStatusCode) listAdminUnitsRes()                 {}
 func (*ErrorStatusCode) listAffiliateAttributionsRes()      {}
 func (*ErrorStatusCode) listAffiliateChangeRequestsRes()    {}
@@ -29049,6 +29051,7 @@ func (*ErrorStatusCode) recordPaymentRes()                  {}
 func (*ErrorStatusCode) recordShipmentLossRes()             {}
 func (*ErrorStatusCode) recordStocktakeCountRes()           {}
 func (*ErrorStatusCode) refreshAffiliatePayoutRunRes()      {}
+func (*ErrorStatusCode) refreshInvoicesRes()                {}
 func (*ErrorStatusCode) regenerateImagesRes()               {}
 func (*ErrorStatusCode) remindPendingDraftsRes()            {}
 func (*ErrorStatusCode) removeConversationTagRes()          {}
@@ -32553,6 +32556,48 @@ func (s *GetFallbackTemplateOKHeaders) SetResponse(val GetFallbackTemplateOK) {
 
 func (*GetFallbackTemplateOKHeaders) getFallbackTemplateRes() {}
 
+type GetInvoiceFileOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GetInvoiceFileOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// GetInvoiceFileOKHeaders wraps GetInvoiceFileOK with response headers.
+type GetInvoiceFileOKHeaders struct {
+	ContentDisposition OptString
+	Response           GetInvoiceFileOK
+}
+
+// GetContentDisposition returns the value of ContentDisposition.
+func (s *GetInvoiceFileOKHeaders) GetContentDisposition() OptString {
+	return s.ContentDisposition
+}
+
+// GetResponse returns the value of Response.
+func (s *GetInvoiceFileOKHeaders) GetResponse() GetInvoiceFileOK {
+	return s.Response
+}
+
+// SetContentDisposition sets the value of ContentDisposition.
+func (s *GetInvoiceFileOKHeaders) SetContentDisposition(val OptString) {
+	s.ContentDisposition = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetInvoiceFileOKHeaders) SetResponse(val GetInvoiceFileOK) {
+	s.Response = val
+}
+
+func (*GetInvoiceFileOKHeaders) getInvoiceFileRes() {}
+
 type GetOrderStatusMatrixRowBy string
 
 const (
@@ -35344,13 +35389,15 @@ func (s *InvoiceBulkResult) SetSkipped(val []InvoiceBulkSkip) {
 }
 
 func (*InvoiceBulkResult) deleteInvoicesRes()  {}
+func (*InvoiceBulkResult) issueInvoicesRes()   {}
 func (*InvoiceBulkResult) rebuildInvoicesRes() {}
+func (*InvoiceBulkResult) refreshInvoicesRes() {}
 
 // Ref: #/components/schemas/InvoiceBulkSkip
 type InvoiceBulkSkip struct {
 	// Mã tham chiếu của hóa đơn bị bỏ qua; rỗng khi hóa đơn không có.
 	Ref string `json:"ref"`
-	// Mã lỗi: invoice_issued_locked, invoice_not_draft, not_found.
+	// Mã lỗi: invoice_issued_locked, invoice_not_draft, invoice_blocked, invoice_not_issued, not_found.
 	Code string `json:"code"`
 }
 
@@ -35763,7 +35810,9 @@ func (s *InvoiceEntityStatus) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/InvoiceEvent
 type InvoiceEvent struct {
 	At time.Time `json:"at"`
-	// Created: tạo hóa đơn; rebuilt: tạo lại.
+	// Created: tạo hóa đơn; rebuilt: tạo lại; issue_requested: gửi hãng; issued: hãng đã
+	// cấp số; issue_rejected: hãng từ chối; issue_not_sent: chưa gửi được, về nháp;
+	// issue_unknown: chưa rõ kết quả; tax_code: nhận mã cơ quan thuế.
 	Kind string `json:"kind"`
 	// Tên nhân viên làm; vắng mặt là máy tự làm.
 	ByName OptString `json:"byName"`

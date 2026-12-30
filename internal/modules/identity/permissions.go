@@ -242,6 +242,8 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"invoice.read", ScopeShop},
 	{"invoice.draft.create", ScopeShop},
 	{"invoice.draft.delete", ScopeShop},
+	// Hóa đơn điện tử (HD-4): phát hành hóa đơn nháp tới hãng và Cập nhật thông tin (hỏi hãng trạng thái).
+	{"invoice.issue", ScopeShop},
 	// Thanh toán trực tuyến (docs/plan/thanh-toan-truc-tuyen.md): công tắc, hạn, tài khoản nhận tiền và khóa (TT-3).
 	{"payment.settings.manage", ScopeShop},
 }

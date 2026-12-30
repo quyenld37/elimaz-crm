@@ -43,6 +43,13 @@ var (
 	ErrEntityInactive = errors.New("invoice: pháp nhân chưa dùng được")
 	// ErrIssuedLocked là hóa đơn đang hoặc đã phát hành, không sửa, xóa, dựng lại được.
 	ErrIssuedLocked = errors.New("invoice: hóa đơn đã phát hành")
+	// ErrIssuingInProgress là còn hóa đơn Đang phát hành nên chưa đổi được hãng, mã số thuế của pháp nhân (lần hỏi lại
+	// hãng phải hỏi đúng sổ của đơn vị đã gửi).
+	ErrIssuingInProgress = errors.New("invoice: còn hóa đơn đang phát hành")
+	// ErrNotIssued là hóa đơn chưa phát hành nên hãng chưa có tệp.
+	ErrNotIssued = errors.New("invoice: hóa đơn chưa phát hành")
+	// ErrProviderUnavailable là không lấy được tệp từ hãng (hãng không bật, không mở được tài khoản, hãng lỗi).
+	ErrProviderUnavailable = errors.New("invoice: không lấy được tệp từ hãng")
 	// ErrTooMany là lệnh nhiều dòng không có mã nào hoặc quá MaxBulk mã.
 	ErrTooMany = errors.New("invoice: số hóa đơn của lệnh ngoài khoảng cho phép")
 )

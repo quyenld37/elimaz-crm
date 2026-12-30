@@ -1,6 +1,8 @@
 package invoice
 
 import (
+	"time"
+
 	"elimaz.com.vn/crm/internal/platform/commands"
 	"elimaz.com.vn/crm/internal/platform/db"
 	"elimaz.com.vn/crm/internal/platform/fieldcrypt"
@@ -17,9 +19,13 @@ type Deps struct {
 	Keys *fieldcrypt.Keyring
 	// Providers là bộ hãng bật ở máy chủ này (internal/adapters/invoice.Providers); nil: không hãng nào.
 	Providers *Registry
+	// Now là đồng hồ của lịch hỏi lại hãng; nil → time.Now.
+	Now func() time.Time
+	// PollBatch là số hóa đơn lịch hỏi lại chọn mỗi lượt; 0 → 50.
+	PollBatch int32
 }
 
-// Service là public API của module cho lớp HTTP: pháp nhân, tài khoản hãng, kiểm kết nối. Cài đặt (settings.go) là hàm
+// Service là public API của module cho lớp HTTP: pháp nhân, tài khoản hãng, kiểm kết nối, phát hành, hỏi lại, tải tệp. Cài đặt (settings.go) là hàm
 // cấp gói vì không cần phụ thuộc nào.
 type Service struct {
 	d Deps
@@ -35,6 +41,12 @@ type Module struct {
 func New(d Deps) *Module {
 	if d.Queue == nil {
 		d.Queue = queue.NewQueue()
+	}
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	if d.PollBatch <= 0 {
+		d.PollBatch = pollBatch
 	}
 	m := &Module{Service: &Service{d: d}}
 	if d.DB != nil {
