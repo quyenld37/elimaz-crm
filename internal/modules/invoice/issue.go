@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"elimaz.com.vn/crm/internal/modules/invoice/internal/store"
+	"elimaz.com.vn/crm/internal/platform/commands"
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
@@ -102,13 +103,55 @@ func startIssue(ctx context.Context, tx pgx.Tx, jq queue.JobQueue, tenantID, id 
 	if err := addEvent(ctx, q, tenantID, id, EventIssueRequested, by); err != nil {
 		return false, err
 	}
-	if _, _, err := jq.Enqueue(ctx, tx, IssueKind(), queue.NewJob{
-		TenantID: &tenantID, Payload: issuePayload{InvoiceID: id, Attempt: attempt},
-		OrderKey: invoiceOrderKey(id), DedupeKey: fmt.Sprintf("%s:%d", id, attempt),
-	}); err != nil {
-		return false, fmt.Errorf("ghi lệnh phát hành hóa đơn: %w", err)
+	if _, _, err := enqueueIssue(ctx, tx, jq, tenantID, id, attempt); err != nil {
+		return false, err
 	}
 	return true, nil
+}
+
+// enqueueIssue ghi lệnh phát hành lần attempt của hóa đơn id trong tx; lệnh của lần đó đã có thì trả mã lệnh cũ, created
+// false (DedupeKey là mã hóa đơn kèm lần phát hành).
+func enqueueIssue(ctx context.Context, tx pgx.Tx, jq queue.JobQueue, tenantID, id uuid.UUID, attempt int32,
+) (jobID uuid.UUID, created bool, err error) {
+	jobID, created, err = jq.Enqueue(ctx, tx, IssueKind(), queue.NewJob{
+		TenantID: &tenantID, Payload: issuePayload{InvoiceID: id, Attempt: attempt},
+		OrderKey: invoiceOrderKey(id), DedupeKey: fmt.Sprintf("%s:%d", id, attempt),
+	})
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("ghi lệnh phát hành hóa đơn: %w", err)
+	}
+	return jobID, created, nil
+}
+
+// releaseAbandoned xử lý hóa đơn id còn Đang phát hành khi hãng vừa trả lời "chưa có", trong tx: lệnh phát hành của lần
+// này đã bị bỏ tay ở màn việc nền (expired, không qua OnTerminal) → hóa đơn về nháp kèm câu báo; không còn lệnh nào →
+// ghi lại lệnh (lệnh luôn hỏi hãng trước khi gửi); lệnh còn chờ, đang chạy hay in_doubt → để lệnh tự kết thúc. Khóa
+// dòng hóa đơn rồi mới đọc, ghi platform.jobs (ADR-46: nhóm 12e trước nhóm 13).
+func releaseAbandoned(ctx context.Context, tx pgx.Tx, jq queue.JobQueue, tenantID, id uuid.UUID) error {
+	q := store.New(tx)
+	if _, err := q.LockInvoices(ctx, []uuid.UUID{id}); err != nil { // khóa dòng hóa đơn trước khi chạm platform.jobs
+		return fmt.Errorf("khóa hóa đơn đang phát hành: %w", err)
+	}
+	inv, err := q.IssueTarget(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && inv.Status != StatusIssuing) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("đọc hóa đơn đang phát hành: %w", err)
+	}
+	jobID, created, err := enqueueIssue(ctx, tx, jq, tenantID, id, inv.IssueAttempt)
+	if err != nil || created {
+		return err
+	}
+	status, err := commands.Status(ctx, tx, jobID)
+	if err != nil {
+		return fmt.Errorf("đọc lệnh phát hành của hóa đơn: %w", err)
+	}
+	if status != queue.StatusExpired && status != queue.StatusDead {
+		return nil
+	}
+	p := issuePayload{InvoiceID: id, Attempt: inv.IssueAttempt}
+	return settleIssue(ctx, tx, tenantID, p, StatusDraft, textIssueNotSent, EventIssueNotSent)
 }
 
 func addEvent(ctx context.Context, q *store.Queries, tenantID, id uuid.UUID, kind string, by *uuid.UUID) error {

@@ -611,6 +611,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"invoice.ErrEntityInactive", invoice.ErrEntityInactive, http.StatusConflict, "invoice_entity_inactive"},
 		{"invoice.ErrIssuedLocked", invoice.ErrIssuedLocked, http.StatusConflict, "invoice_issued_locked"},
 		{"invoice.ErrNotIssued", invoice.ErrNotIssued, http.StatusConflict, "invoice_not_issued"},
+		{"invoice.ErrIssuingInProgress", invoice.ErrIssuingInProgress, http.StatusConflict, "invoice_issuing_in_progress"},
 		{"invoice.ErrProviderUnavailable", invoice.ErrProviderUnavailable, http.StatusBadGateway, "invoice_provider_unavailable"},
 		{"invoice.ErrTooMany", invoice.ErrTooMany, http.StatusUnprocessableEntity, "setting_out_of_range"},
 	}
@@ -951,6 +952,7 @@ func domainErrorMembership() []membershipCase {
 		{"invoiceError", invoiceError, invoice.ErrEntityInactive},
 		{"invoiceError", invoiceError, invoice.ErrIssuedLocked},
 		{"invoiceError", invoiceError, invoice.ErrNotIssued},
+		{"invoiceError", invoiceError, invoice.ErrIssuingInProgress},
 		{"invoiceError", invoiceError, invoice.ErrProviderUnavailable},
 		{"invoiceError", invoiceError, invoice.ErrTooMany},
 		{"invoiceError", invoiceError, errForbiddenTarget},

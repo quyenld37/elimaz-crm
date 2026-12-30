@@ -170,11 +170,15 @@ SET status = 'issuing', action = CASE WHEN kind = 'adjust' THEN 'adjust' ELSE 'i
 WHERE id = @id AND status = 'draft'
 RETURNING issue_attempt;
 
+-- name: HasIssuingInvoices :one
+-- Shop còn hóa đơn Đang phát hành (kể cả lần phát hành chưa rõ kết quả): chưa được đổi tài khoản hãng.
+SELECT EXISTS (SELECT 1 FROM invoice.invoices WHERE status = 'issuing');
+
 -- name: IssueTarget :one
 -- Hóa đơn cho lệnh gửi hãng, hỏi hãng (không lọc phạm vi xem: lệnh nền). origin_ref là mã tham chiếu hóa đơn gốc của
 -- hóa đơn điều chỉnh.
 SELECT i.id, i.ref, i.kind, i.status, i.issue_attempt, i.buyer_name, i.buyer_phone, i.buyer_address, i.buyer_tax_code,
-       i.pay_method, i.total, i.sold_at, coalesce(o.ref, '') AS origin_ref
+       i.pay_method, i.total, i.sold_at, i.error_text, coalesce(o.ref, '') AS origin_ref
 FROM invoice.invoices AS i
 LEFT JOIN invoice.invoices AS o ON o.id = i.origin_id
 WHERE i.id = @id;
@@ -205,10 +209,15 @@ WHERE id = @id AND status = 'issued' AND tax_auth_code IS NULL AND @tax_auth_cod
 
 -- name: PollInvoices :many
 -- Hóa đơn cần hỏi lại hãng: Đang phát hành mà không đổi gì từ trước @stuck_before, và Đã phát hành chưa có mã cơ quan
--- thuế; cũ trước.
-SELECT id
-FROM invoice.invoices
-WHERE (status = 'issuing' AND updated_at < @stuck_before)
-   OR (status = 'issued' AND tax_auth_code IS NULL)
-ORDER BY updated_at, id
-LIMIT @lim::int;
+-- thuế. Chưa từng được chọn hoặc được chọn lâu nhất đi trước; câu này ghi luôn mốc đã chọn (polled_at) nên lượt sau tới
+-- phần còn lại. Dòng đang bị khóa thì bỏ qua lượt này (không chờ, không khóa ngược thứ tự mã).
+UPDATE invoice.invoices
+SET polled_at = now()
+WHERE id IN (SELECT p.id
+             FROM invoice.invoices AS p
+             WHERE (p.status = 'issuing' AND p.updated_at < @stuck_before)
+                OR (p.status = 'issued' AND p.tax_auth_code IS NULL)
+             ORDER BY p.polled_at NULLS FIRST, p.updated_at, p.id
+             LIMIT @lim::int
+             FOR UPDATE SKIP LOCKED)
+RETURNING id;

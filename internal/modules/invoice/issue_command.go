@@ -27,8 +27,9 @@ import (
 //   - Không rõ → lệnh in_doubt, hóa đơn giữ Đang phát hành kèm câu "chưa rõ kết quả". Lịch tra lại gọi Lookup theo mã
 //     tham chiếu: hãng có → Đã phát hành; hãng chắc chắn chưa có → lệnh dead, hóa đơn về nháp.
 //
-// Không bao giờ gửi lại khi chưa hỏi: lệnh chạy lần thứ hai (người bấm chạy lại lệnh in_doubt), hay lần phát hành thứ
-// hai của hóa đơn, đều hỏi hãng theo mã tham chiếu trước khi gửi.
+// Không bao giờ gửi khi chưa hỏi: mọi lượt chạy của lệnh (kể cả lượt đầu, lượt người bấm chạy lại lệnh in_doubt) hỏi hãng
+// theo mã tham chiếu trước khi gửi; hỏi lỗi thì lệnh in_doubt, không gửi. Tài khoản hãng (hãng, tên đăng nhập, mã số
+// thuế) không đổi được khi còn hóa đơn Đang phát hành (entity.go), nên lần hỏi luôn tới đúng tài khoản đã gửi.
 
 const (
 	// IssueKindName là tên loại lệnh phát hành hóa đơn.
@@ -40,6 +41,7 @@ const (
 	reasonStale        = "invoice_not_issuing"
 	reasonSettleFailed = "settle_failed"
 	reasonRejected     = "provider_rejected"
+	reasonLookupFailed = "lookup_failed"
 )
 
 var reasonCodeRe = regexp.MustCompile(`^[a-z0-9_]{1,40}$`)
@@ -146,8 +148,8 @@ func (issueCommand) Kind() queue.Kind { return IssueKind() }
 func (issueCommand) AutoRetryNotSent() bool { return false }
 
 // Execute (ngoài transaction) gửi hóa đơn của lệnh tới hãng. Lệnh của lần phát hành cũ, hóa đơn không còn Đang phát hành
-// → rejected, không gọi hãng. Đã từng thử (lệnh chạy lại, hoặc lần phát hành thứ hai trở đi) → hỏi hãng theo mã tham
-// chiếu trước, hãng có thì nhận luôn kết quả đó, không gửi.
+// → rejected, không gọi hãng. Lần nào cũng hỏi hãng theo mã tham chiếu trước: hãng có thì nhận luôn kết quả đó, không
+// gửi; hỏi không được (lỗi bất kỳ) thì không rõ, không gửi; chỉ khi hãng trả lời "chưa có" mới gửi.
 func (c issueCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome, error) {
 	p, ok := parseIssue(j)
 	if !ok {
@@ -160,24 +162,23 @@ func (c issueCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcom
 	if t.inv.Status != StatusIssuing || t.inv.IssueAttempt != p.Attempt {
 		return commands.Outcome{Status: commands.StatusRejected, Reason: reasonStale}, nil
 	}
-	if j.Attempts > 1 || p.Attempt > 1 {
-		iss, found, err := t.provider.Lookup(ctx, t.acc, t.inv.Ref)
-		if err != nil {
-			return c.failed(ctx, *j.TenantID, p, t, err), nil // lỗi của hãng đổi sang kết quả lệnh
-		}
-		if found {
-			return doneOutcome(iss)
-		}
+	// Luôn hỏi trước khi gửi: không suy "chưa từng gửi" từ bộ đếm nào (chạy lại tay đặt lại số lượt của lệnh).
+	iss, found, err := t.provider.Lookup(ctx, t.acc, t.inv.Ref)
+	switch {
+	case err != nil:
+		return c.lookupFailed(ctx, *j.TenantID, p, t, err), nil
+	case found:
+		return doneOutcome(iss)
 	}
-	iss, err := t.provider.Issue(ctx, t.acc, t.doc)
-	if err != nil {
+	if iss, err = t.provider.Issue(ctx, t.acc, t.doc); err != nil {
 		return c.failed(ctx, *j.TenantID, p, t, err), nil // lỗi của hãng đổi sang kết quả lệnh
 	}
 	return doneOutcome(iss)
 }
 
 // targetOutcome đổi lỗi của sendTarget sang kết quả lệnh (chưa gọi hãng): hóa đơn không còn → rejected; pháp nhân, hãng,
-// mật khẩu không dùng được → not_sent (lệnh dead, hóa đơn về nháp); lỗi đọc → not_sent và tự thử lại (chưa gửi gì).
+// mật khẩu không dùng được hay lỗi đọc → không rõ (in_doubt, hóa đơn giữ Đang phát hành): lệnh có thể đã gửi ở lượt trước
+// mà chưa hỏi lại được, nên không được coi là "chưa gửi".
 func targetOutcome(err error) (commands.Outcome, bool) {
 	skip, isSkip := errors.AsType[errCheckSkip](err)
 	switch {
@@ -186,9 +187,64 @@ func targetOutcome(err error) (commands.Outcome, bool) {
 	case isSkip && skip.reason == reasonInvoiceGone:
 		return commands.Outcome{Status: commands.StatusRejected, Reason: skip.reason}, true
 	case isSkip:
-		return commands.Outcome{Status: commands.StatusNotSent, Reason: skip.reason}, true
+		return commands.Outcome{Status: commands.StatusUnknown, Reason: skip.reason}, true
 	}
-	return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonReadFailed, Retry: true}, true
+	return commands.Outcome{Status: commands.StatusUnknown, Reason: reasonReadFailed}, true
+}
+
+// lookupFailed là kết quả khi lần hỏi trước khi gửi lỗi. Không lỗi nào của lần hỏi được hiểu là "hãng chưa có": lệnh
+// không rõ (in_doubt), hóa đơn giữ Đang phát hành, lịch tra lại hỏi tiếp. Riêng hãng không nhận tài khoản: pháp nhân sang
+// auth_failed kèm lệnh cảnh báo; hóa đơn chưa từng có lần gửi không rõ kết quả (ô Lỗi chưa mang câu "chưa rõ kết quả",
+// StartIssue đã xóa ô này) thì về nháp và lệnh rejected, để shop nhập tài khoản mới rồi phát hành lại (lần đó vẫn hỏi
+// trước khi gửi); hóa đơn đã có lần gửi không rõ thì giữ in_doubt tới khi hỏi được.
+func (c issueCommand) lookupFailed(ctx context.Context, tenantID uuid.UUID, p issuePayload, t sendTarget, err error) commands.Outcome {
+	unknown := commands.Outcome{Status: commands.StatusUnknown, Reason: reasonLookupFailed}
+	if !errors.Is(err, ErrAuthFailed) {
+		return unknown
+	}
+	var settle func(context.Context, pgx.Tx) error
+	if t.inv.ErrorText != textIssueUnknown {
+		settle = func(ctx context.Context, tx pgx.Tx) error {
+			return settleIssue(ctx, tx, tenantID, p, StatusDraft, textIssueAuth, EventIssueRejected)
+		}
+	}
+	switch err := c.s.rejectAccount(ctx, tenantID, t, settle); {
+	case err != nil:
+		unknown.Reason = reasonSettleFailed
+	case settle != nil:
+		return commands.Outcome{Status: commands.StatusRejected, Reason: CodeAuthFailed}
+	}
+	return unknown
+}
+
+// settleTx chạy fn trong một transaction ngắn của tenantID với hạn riêng (không theo hạn của lời gọi hãng vừa hết).
+func (s *Service) settleTx(ctx context.Context, tenantID uuid.UUID, fn func(context.Context, pgx.Tx) error) error {
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
+	defer cancel()
+	if err := tenancy.WithTenant(sctx, s.d.DB, tenantID, func(tx pgx.Tx) error { return fn(sctx, tx) }); err != nil {
+		return fmt.Errorf("ghi kết quả gọi hãng hóa đơn: %w", err)
+	}
+	return nil
+}
+
+// rejectAccount ghi "hãng không nhận tài khoản" trong một transaction ngắn, đúng thứ tự khóa ADR-46 nhóm 12e: pháp nhân
+// sang auth_failed, rồi settle (nil: không đổi hóa đơn), cuối cùng lệnh cảnh báo vào platform.jobs khi pháp nhân vừa chuyển.
+func (s *Service) rejectAccount(ctx context.Context, tenantID uuid.UUID, t sendTarget, settle func(context.Context, pgx.Tx) error) error {
+	return s.settleTx(ctx, tenantID, func(ctx context.Context, tx pgx.Tx) error {
+		changed, err := markAuthFailed(ctx, tx, t.acc.EntityID, t.credAt)
+		if err != nil {
+			return err
+		}
+		if settle != nil {
+			if err := settle(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if !changed {
+			return nil
+		}
+		return enqueueAuthAlert(ctx, tx, s.d.Queue, tenantID, t.acc.EntityID)
+	})
 }
 
 func doneOutcome(iss Issued) (commands.Outcome, error) {
@@ -222,21 +278,14 @@ func (c issueCommand) failed(ctx context.Context, tenantID uuid.UUID, p issuePay
 	if auth {
 		status, msg, reason = StatusDraft, textIssueAuth, CodeAuthFailed
 	}
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
-	defer cancel()
-	err = tenancy.WithTenant(sctx, c.s.d.DB, tenantID, func(tx pgx.Tx) error {
-		alert := false // RetryTx có thể chạy lại: gán lại
-		if auth {      // ADR-46 nhóm 12e: pháp nhân trước hóa đơn, platform.jobs sau cùng
-			var err error
-			if alert, err = markAuthFailed(sctx, tx, t.acc.EntityID, t.credAt); err != nil {
-				return err
-			}
-		}
-		if err := settleIssue(sctx, tx, tenantID, p, status, msg, EventIssueRejected); err != nil || !alert {
-			return err
-		}
-		return enqueueAuthAlert(sctx, tx, c.s.d.Queue, tenantID, t.acc.EntityID)
-	})
+	settle := func(ctx context.Context, tx pgx.Tx) error {
+		return settleIssue(ctx, tx, tenantID, p, status, msg, EventIssueRejected)
+	}
+	if auth {
+		err = c.s.rejectAccount(ctx, tenantID, t, settle)
+	} else {
+		err = c.s.settleTx(ctx, tenantID, settle)
+	}
 	if err != nil { // hãng chắc chắn không tạo: lệnh dead, OnTerminal đưa hóa đơn về nháp
 		return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonSettleFailed}
 	}

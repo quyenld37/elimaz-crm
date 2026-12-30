@@ -4467,6 +4467,8 @@ func (UnimplementedHandler) PutCustomerTagRule(ctx context.Context, req *PutCust
 // không bật ở máy chủ này → 422 invoice_provider_unknown; ô khác rỗng hay quá dài,
 // thêm mới mà thiếu password → 422 setting_out_of_range kèm field; sửa khi chưa có pháp
 // nhân → 404 invoice_entity_missing; máy chủ chưa có khóa mã hóa → 503 keys_missing.
+// Đổi hãng hay mã số thuế khi còn hóa đơn Đang phát hành → 409
+// invoice_issuing_in_progress (tên đăng nhập, mật khẩu vẫn đổi được).
 //
 // PUT /api/v1/invoice/entity
 func (UnimplementedHandler) PutInvoiceEntity(ctx context.Context, req *PutInvoiceEntityRequest, params PutInvoiceEntityParams) (r PutInvoiceEntityRes, _ error) {

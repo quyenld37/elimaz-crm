@@ -21,6 +21,8 @@ type Deps struct {
 	Providers *Registry
 	// Now là đồng hồ của lịch hỏi lại hãng; nil → time.Now.
 	Now func() time.Time
+	// PollBatch là số hóa đơn lịch hỏi lại chọn mỗi lượt; 0 → 50.
+	PollBatch int32
 }
 
 // Service là public API của module cho lớp HTTP: pháp nhân, tài khoản hãng, kiểm kết nối, phát hành, hỏi lại, tải tệp. Cài đặt (settings.go) là hàm
@@ -42,6 +44,9 @@ func New(d Deps) *Module {
 	}
 	if d.Now == nil {
 		d.Now = time.Now
+	}
+	if d.PollBatch <= 0 {
+		d.PollBatch = pollBatch
 	}
 	m := &Module{Service: &Service{d: d}}
 	if d.DB != nil {

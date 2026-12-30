@@ -166,6 +166,18 @@ func (q *Queries) GetOrderBuyer(ctx context.Context, orderID uuid.UUID) (GetOrde
 	return i, err
 }
 
+const hasIssuingInvoices = `-- name: HasIssuingInvoices :one
+SELECT EXISTS (SELECT 1 FROM invoice.invoices WHERE status = 'issuing')
+`
+
+// Shop còn hóa đơn Đang phát hành (kể cả lần phát hành chưa rõ kết quả): chưa được đổi tài khoản hãng.
+func (q *Queries) HasIssuingInvoices(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, hasIssuingInvoices)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const insertInvoice = `-- name: InsertInvoice :one
 INSERT INTO invoice.invoices (tenant_id, seller_id, entity_id, ref, order_id, order_code, channel, status, reason,
                               error_text, buyer_name, buyer_phone, buyer_address, buyer_tax_code, pay_method, total,
@@ -316,7 +328,7 @@ func (q *Queries) InvoiceOrders(ctx context.Context, ids []uuid.UUID) ([]uuid.UU
 
 const issueTarget = `-- name: IssueTarget :one
 SELECT i.id, i.ref, i.kind, i.status, i.issue_attempt, i.buyer_name, i.buyer_phone, i.buyer_address, i.buyer_tax_code,
-       i.pay_method, i.total, i.sold_at, coalesce(o.ref, '') AS origin_ref
+       i.pay_method, i.total, i.sold_at, i.error_text, coalesce(o.ref, '') AS origin_ref
 FROM invoice.invoices AS i
 LEFT JOIN invoice.invoices AS o ON o.id = i.origin_id
 WHERE i.id = $1
@@ -335,6 +347,7 @@ type IssueTargetRow struct {
 	PayMethod    string
 	Total        int64
 	SoldAt       time.Time
+	ErrorText    string
 	OriginRef    string
 }
 
@@ -356,6 +369,7 @@ func (q *Queries) IssueTarget(ctx context.Context, id uuid.UUID) (IssueTargetRow
 		&i.PayMethod,
 		&i.Total,
 		&i.SoldAt,
+		&i.ErrorText,
 		&i.OriginRef,
 	)
 	return i, err
@@ -715,12 +729,16 @@ func (q *Queries) MarkInvoiceIssued(ctx context.Context, arg MarkInvoiceIssuedPa
 }
 
 const pollInvoices = `-- name: PollInvoices :many
-SELECT id
-FROM invoice.invoices
-WHERE (status = 'issuing' AND updated_at < $1)
-   OR (status = 'issued' AND tax_auth_code IS NULL)
-ORDER BY updated_at, id
-LIMIT $2::int
+UPDATE invoice.invoices
+SET polled_at = now()
+WHERE id IN (SELECT p.id
+             FROM invoice.invoices AS p
+             WHERE (p.status = 'issuing' AND p.updated_at < $1)
+                OR (p.status = 'issued' AND p.tax_auth_code IS NULL)
+             ORDER BY p.polled_at NULLS FIRST, p.updated_at, p.id
+             LIMIT $2::int
+             FOR UPDATE SKIP LOCKED)
+RETURNING id
 `
 
 type PollInvoicesParams struct {
@@ -729,7 +747,8 @@ type PollInvoicesParams struct {
 }
 
 // Hóa đơn cần hỏi lại hãng: Đang phát hành mà không đổi gì từ trước @stuck_before, và Đã phát hành chưa có mã cơ quan
-// thuế; cũ trước.
+// thuế. Chưa từng được chọn hoặc được chọn lâu nhất đi trước; câu này ghi luôn mốc đã chọn (polled_at) nên lượt sau tới
+// phần còn lại. Dòng đang bị khóa thì bỏ qua lượt này (không chờ, không khóa ngược thứ tự mã).
 func (q *Queries) PollInvoices(ctx context.Context, arg PollInvoicesParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, pollInvoices, arg.StuckBefore, arg.Lim)
 	if err != nil {

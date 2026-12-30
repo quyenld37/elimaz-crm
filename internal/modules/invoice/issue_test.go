@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -33,15 +34,19 @@ type issueProvider struct {
 	sent    []invoice.Document
 	lookups int
 	lose    bool
+	notSent bool // Issue trả ErrNotSent, hãng không ghi gì
 }
 
 func (p *issueProvider) Issue(ctx context.Context, a invoice.Account, d invoice.Document) (invoice.Issued, error) {
 	p.mu.Lock()
 	p.sent = append(p.sent, d)
-	lose := p.lose
+	lose, notSent := p.lose, p.notSent
 	p.mu.Unlock()
-	if lose {
+	switch {
+	case lose:
 		return invoice.Issued{}, fake.ErrTimeout
+	case notSent:
+		return invoice.Issued{}, fmt.Errorf("hãng thử: %w", invoice.ErrNotSent)
 	}
 	return p.Provider.Issue(ctx, a, d) //nolint:wrapcheck // chuyển thẳng của hãng giả
 }
@@ -71,6 +76,12 @@ func (p *issueProvider) setLose(v bool) {
 	p.lose = v
 }
 
+func (p *issueProvider) setNotSent(v bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.notSent = v
+}
+
 // issueEnv là draftEnv kèm Service có khóa mã hóa, hãng giả có đếm, worker chạy lệnh của module và đồng hồ chỉnh được
 // (ahead là số nano giây đồng hồ của module chạy trước giờ thật).
 type issueEnv struct {
@@ -84,6 +95,12 @@ type issueEnv struct {
 // newIssueEnv: như newDraftEnv, pháp nhân có tài khoản hãng đã niêm và đã kiểm kết nối (active).
 func newIssueEnv(t *testing.T) *issueEnv {
 	t.Helper()
+	return newIssueEnvBatch(t, 0)
+}
+
+// newIssueEnvBatch là newIssueEnv với lịch hỏi lại chọn mỗi lượt batch hóa đơn (0: mặc định 50).
+func newIssueEnvBatch(t *testing.T, batch int32) *issueEnv {
+	t.Helper()
 	e := &issueEnv{draftEnv: newDraftEnv(t)}
 	e.hook = &issueProvider{Provider: fake.New(e.staff.App)}
 	named := e.hook.Named()
@@ -92,7 +109,7 @@ func newIssueEnv(t *testing.T) *issueEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.mod = invoice.New(invoice.Deps{DB: e.staff.App, Keys: testKeys(t), Providers: reg, Now: func() time.Time {
+	e.mod = invoice.New(invoice.Deps{DB: e.staff.App, Keys: testKeys(t), Providers: reg, PollBatch: batch, Now: func() time.Time {
 		return time.Now().Add(time.Duration(e.ahead.Load()))
 	}})
 	e.consumer = e.mod.Consumers()[0]
@@ -163,6 +180,43 @@ func (e *issueEnv) refresh(ids ...uuid.UUID) invoice.BulkResult {
 		return err //nolint:wrapcheck // test
 	})
 	return res
+}
+
+// issueOne: một đơn đã giao, hãng giả ở ca mode, bấm Phát hành hóa đơn duy nhất rồi chạy hết lệnh; trả hóa đơn lúc còn nháp.
+func (e *issueEnv) issueOne(mode string) invoice.Invoice {
+	e.t.Helper()
+	e.deliveredOrder()
+	draft := e.only()
+	e.mode(mode)
+	e.issue(1, draft.ID)
+	e.drain()
+	return draft
+}
+
+// issueJob trả mã lệnh phát hành duy nhất đang ở trạng thái status.
+func (e *issueEnv) issueJob(status string) uuid.UUID {
+	e.t.Helper()
+	var id uuid.UUID
+	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
+		err := tx.QueryRow(e.t.Context(), `SELECT id FROM platform.jobs WHERE kind = $1 AND status = $2`, invoice.IssueKindName, status).Scan(&id)
+		if err != nil {
+			return fmt.Errorf("tìm lệnh phát hành %s: %w", status, err)
+		}
+		return nil
+	})
+	return id
+}
+
+// retry là nút Chạy lại của màn việc nền (queue.RetryJob: về pending, số lượt về 0).
+func (e *issueEnv) retry(job uuid.UUID) {
+	e.t.Helper()
+	e.app(func(tx pgx.Tx) error {
+		_, after, err := queue.RetryJob(e.t.Context(), tx, e.tenant, job)
+		if err == nil && (after.Status != "pending" || after.Attempts != 0) {
+			e.t.Errorf("việc sau khi chạy lại tay: %+v", after)
+		}
+		return err //nolint:wrapcheck // test
+	})
 }
 
 // resolve chạy một lượt tra lại lệnh in_doubt như lịch của worker.
@@ -280,11 +334,7 @@ func TestIssue_Parallel(t *testing.T) {
 func TestIssue_TimeoutThenLookup(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
-	e.deliveredOrder()
-	draft := e.only()
-	e.mode(fake.ModeTimeoutAfterSend)
-	e.issue(1, draft.ID)
-	e.drain()
+	draft := e.issueOne(fake.ModeTimeoutAfterSend)
 	got := e.get(draft.ID)
 	if got.Status != invoice.StatusIssuing || got.ErrorText != "Chưa rõ kết quả, bấm Cập nhật thông tin." ||
 		e.jobs(invoice.IssueKindName, queue.StatusInDoubt) != 1 || !hasEvent(got, invoice.EventIssueUnknown) {
@@ -359,13 +409,14 @@ func TestIssue_RejectedGoesTodo(t *testing.T) {
 	}
 }
 
-// Chắc chắn chưa gửi được: lệnh dead (không tự gửi lại), hóa đơn về nháp kèm câu báo; bấm lại khi hãng nhận → phát hành.
+// Hãng trả lời "chưa có" rồi lần gửi chắc chắn không tới: lệnh dead (không tự gửi lại), hóa đơn về nháp kèm câu báo; bấm
+// lại khi hãng nhận → phát hành.
 func TestIssue_NotSentBackToDraft(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
 	e.deliveredOrder()
 	draft := e.only()
-	e.mode(fake.ModeFailBeforeSend)
+	e.hook.setNotSent(true)
 	e.issue(1, draft.ID)
 	e.staff.DrainJobs(t, e.worker) // kể cả việc hẹn chạy lại: không được có lượt gửi thứ hai
 	got := e.get(draft.ID)
@@ -373,7 +424,7 @@ func TestIssue_NotSentBackToDraft(t *testing.T) {
 		e.jobs(invoice.IssueKindName, queue.StatusDead) != 1 || len(e.hook.docs()) != 1 {
 		t.Fatalf("chưa gửi được: %+v, lỗi %q, gọi hãng %d lần", got.AuditFields(), got.ErrorText, len(e.hook.docs()))
 	}
-	e.mode(fake.ModeOK)
+	e.hook.setNotSent(false)
 	e.issue(1, draft.ID)
 	e.drain()
 	if got := e.get(draft.ID); got.Status != invoice.StatusIssued || got.Number != "00000001" {
@@ -381,8 +432,106 @@ func TestIssue_NotSentBackToDraft(t *testing.T) {
 	}
 }
 
-// Hãng không nhận tài khoản: pháp nhân sang auth_failed, các hóa đơn về nháp kèm câu báo, đúng một lệnh cảnh báo (payload
-// chỉ có mã pháp nhân). Phát hành tiếp bị từ chối tới khi nhập lại tài khoản.
+// Không hỏi được hãng (hãng giả fail_before_send làm mọi lời gọi lỗi): lệnh in_doubt, hóa đơn giữ Đang phát hành, không
+// gửi; tra lại khi hãng còn lỗi vẫn giữ nguyên. Chỉ khi hãng trả lời "chưa có" hóa đơn mới về nháp.
+func TestIssue_LookupErrorStaysInDoubt(t *testing.T) {
+	t.Parallel()
+	e := newIssueEnv(t)
+	e.deliveredOrder()
+	draft := e.only()
+	e.mode(fake.ModeFailBeforeSend)
+	e.issue(1, draft.ID)
+	e.staff.DrainJobs(t, e.worker)
+	if _, _, still := e.resolve(); still != 1 {
+		t.Fatalf("tra lại khi hãng còn lỗi: còn in_doubt %d, muốn 1", still)
+	}
+	got := e.get(draft.ID)
+	if got.Status != invoice.StatusIssuing || got.ErrorText != "Chưa rõ kết quả, bấm Cập nhật thông tin." ||
+		e.jobs(invoice.IssueKindName, queue.StatusInDoubt) != 1 || len(e.hook.docs()) != 0 {
+		t.Fatalf("hỏi hãng lỗi: %+v, lỗi %q, gửi hãng %d lần", got.AuditFields(), got.ErrorText, len(e.hook.docs()))
+	}
+	e.mode(fake.ModeOK)
+	if _, requeued, still := e.resolve(); requeued != 1 || still != 0 {
+		t.Fatalf("tra lại khi hãng trả lời chưa có: requeued %d, còn %d", requeued, still)
+	}
+	if got := e.get(draft.ID); got.Status != invoice.StatusDraft || len(e.hook.docs()) != 0 {
+		t.Fatalf("hãng chưa có: %+v, gửi hãng %d lần", got.AuditFields(), len(e.hook.docs()))
+	}
+	e.issue(1, draft.ID)
+	e.drain()
+	if got := e.get(draft.ID); got.Status != invoice.StatusIssued || len(e.hook.docs()) != 1 {
+		t.Errorf("phát hành lại: %+v, gửi hãng %d lần", got.AuditFields(), len(e.hook.docs()))
+	}
+}
+
+// Lệnh in_doubt (hãng đã nhận nhưng không trả lời) được người bấm chạy lại ở màn việc nền (queue.RetryJob đặt lại số
+// lượt): lệnh hỏi hãng trước, thấy hóa đơn thì nhận kết quả, không gửi lần hai; hãng chỉ có một chứng từ.
+func TestIssue_ManualRetryAsksFirst(t *testing.T) {
+	t.Parallel()
+	e := newIssueEnv(t)
+	draft := e.issueOne(fake.ModeTimeoutAfterSend)
+	e.retry(e.issueJob(queue.StatusInDoubt))
+	e.drain()
+	got := e.get(draft.ID)
+	if got.Status != invoice.StatusIssued || got.Number != "00000001" || len(e.hook.docs()) != 1 {
+		t.Fatalf("sau khi chạy lại tay: %+v, số %q, gửi hãng %d lần", got.AuditFields(), got.Number, len(e.hook.docs()))
+	}
+	if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM invoice.fake_documents`); n != 1 {
+		t.Errorf("hãng có %d chứng từ, muốn 1", n)
+	}
+}
+
+// saveEntity sửa pháp nhân bằng crm_app với version đang lưu.
+func (e *issueEnv) saveEntity(in invoice.EntityInput) error {
+	version := e.entity().Version
+	return e.try(func(tx pgx.Tx) error {
+		_, err := e.mod.Service.SaveEntity(e.t.Context(), tx, e.tenant, version, in)
+		return err //nolint:wrapcheck // test
+	})
+}
+
+// Còn hóa đơn Đang phát hành (lần gửi chưa rõ kết quả): đổi mã số thuế bị từ chối, nên lần hỏi lại vẫn tới đúng sổ của đơn
+// vị đã gửi. Hãng rồi không nhận tài khoản: người bấm chạy lại lệnh thì lệnh vẫn in_doubt, hóa đơn giữ Đang phát hành (đã
+// có lần gửi không rõ), pháp nhân auth_failed. Sửa tên pháp nhân, đổi tên đăng nhập, nhập lại mật khẩu vẫn được; hãng nhận
+// lại thì tra lại ra Đã phát hành, không gửi trùng. Phát hành xong thì đổi mã số thuế được.
+func TestEntity_AccountLockedWhileIssuing(t *testing.T) {
+	t.Parallel()
+	e := newIssueEnv(t)
+	draft := e.issueOne(fake.ModeTimeoutAfterSend)
+	tax, name, user := entInput(""), entInput(""), entInput("mat-khau-nhap-lai")
+	tax.TaxCode, name.Name, user.Username = "0100000002", "Hộ kinh doanh đổi tên", "tai-khoan-moi"
+	if err := e.saveEntity(tax); !errors.Is(err, invoice.ErrIssuingInProgress) {
+		t.Fatalf("đổi mã số thuế khi còn hóa đơn đang phát hành: %v", err)
+	}
+	e.mode(fake.ModeAuthFailed)
+	e.retry(e.issueJob(queue.StatusInDoubt))
+	e.drain()
+	if got, ent := e.get(draft.ID), e.entity(); got.Status != invoice.StatusIssuing || ent.Status != invoice.EntityAuthFailed ||
+		ent.TaxCode != entInput("").TaxCode || e.jobs(invoice.IssueKindName, queue.StatusInDoubt) != 1 || e.jobs(invoice.AuthAlertKind, "") != 1 {
+		t.Fatalf("hãng không nhận tài khoản sau lần gửi không rõ: hóa đơn %s, pháp nhân %s", got.Status, ent.Status)
+	}
+	e.mode(fake.ModeOK)
+	for what, in := range map[string]invoice.EntityInput{"tên pháp nhân": name, "tên đăng nhập và mật khẩu": user} {
+		if err := e.saveEntity(in); err != nil {
+			t.Fatalf("sửa %s khi còn hóa đơn đang phát hành: %v", what, err)
+		}
+	}
+	e.drain() // lệnh kiểm kết nối của tài khoản vừa nhập
+	if done, _, _ := e.resolve(); done != 1 {
+		t.Fatalf("tra lại: done %d, muốn 1", done)
+	}
+	if got := e.get(draft.ID); got.Status != invoice.StatusIssued || len(e.hook.docs()) != 1 {
+		t.Fatalf("sau khi tra lại: %+v, gửi hãng %d lần", got.AuditFields(), len(e.hook.docs()))
+	}
+	tax.Username = user.Username
+	if err := e.saveEntity(tax); err != nil {
+		t.Errorf("đổi mã số thuế khi không còn hóa đơn đang phát hành: %v", err)
+	}
+}
+
+// Hãng không nhận tài khoản ngay ở lần hỏi trước khi gửi, hóa đơn chưa từng có lần gửi không rõ: pháp nhân sang
+// auth_failed, đúng một lệnh cảnh báo (payload chỉ có mã pháp nhân), các hóa đơn về nháp kèm câu báo, không gửi gì; phát
+// hành tiếp bị từ chối. Nhập tài khoản mới, hãng nhận: phát hành lại được.
 func TestIssue_AuthFailedMarksEntity(t *testing.T) {
 	t.Parallel()
 	e := newIssueEnv(t)
@@ -393,8 +542,8 @@ func TestIssue_AuthFailedMarksEntity(t *testing.T) {
 	e.issue(2, all[0].ID, all[1].ID)
 	e.drain()
 	ent := e.entity()
-	if ent.Status != invoice.EntityAuthFailed || e.jobs(invoice.AuthAlertKind, "") != 1 {
-		t.Fatalf("pháp nhân %s, %d lệnh cảnh báo; muốn auth_failed và 1", ent.Status, e.jobs(invoice.AuthAlertKind, ""))
+	if ent.Status != invoice.EntityAuthFailed || e.jobs(invoice.AuthAlertKind, "") != 1 || len(e.hook.docs()) != 0 {
+		t.Fatalf("pháp nhân %s, %d lệnh cảnh báo, gửi hãng %d lần; muốn auth_failed, 1, 0", ent.Status, e.jobs(invoice.AuthAlertKind, ""), len(e.hook.docs()))
 	}
 	for _, inv := range e.list(invoice.InvoiceFilter{}) {
 		if inv.Status != invoice.StatusDraft || !strings.Contains(inv.ErrorText, "Hãng không nhận tài khoản") {
@@ -408,6 +557,94 @@ func TestIssue_AuthFailedMarksEntity(t *testing.T) {
 	e.noBuyerInJobs()
 	if _, err := e.tryIssue(all[0].ID); !errors.Is(err, invoice.ErrEntityInactive) {
 		t.Errorf("phát hành khi hãng không nhận tài khoản: %v", err)
+	}
+	e.mode(fake.ModeOK)
+	fixed := entInput("mat-khau-nhap-lai")
+	fixed.Username = "tai-khoan-moi"
+	if err := e.saveEntity(fixed); err != nil {
+		t.Fatalf("nhập tài khoản mới: %v", err)
+	}
+	e.drain()
+	e.issue(2, all[0].ID, all[1].ID)
+	e.drain()
+	if got := e.get(all[0].ID); got.Status != invoice.StatusIssued || len(e.hook.docs()) != 2 {
+		t.Errorf("phát hành lại: %+v, gửi hãng %d lần", got.AuditFields(), len(e.hook.docs()))
+	}
+}
+
+// Lệnh phát hành in_doubt bị bỏ tay ở màn việc nền (queue.AbandonJob → expired, không qua OnTerminal): hóa đơn còn Đang
+// phát hành. Bấm Cập nhật thông tin, hãng trả lời chưa có → hóa đơn về nháp, phát hành lại được. Hãng có thì ra Đã phát
+// hành (lịch hỏi lại đi cùng đường).
+func TestRefresh_AbandonedCommandBackToDraft(t *testing.T) {
+	t.Parallel()
+	e := newIssueEnv(t)
+	e.hook.setLose(true) // yêu cầu mất trên đường: hãng không có gì
+	draft := e.issueOne(fake.ModeOK)
+	abandon := func() {
+		t.Helper()
+		job := e.issueJob(queue.StatusInDoubt)
+		e.app(func(tx pgx.Tx) error {
+			_, _, err := queue.AbandonJob(t.Context(), tx, e.tenant, job)
+			return err //nolint:wrapcheck // test
+		})
+	}
+	abandon()
+	if _, _, still := e.resolve(); still != 0 || e.get(draft.ID).Status != invoice.StatusIssuing {
+		t.Fatalf("sau khi bỏ tay: còn in_doubt %d, hóa đơn %s", still, e.get(draft.ID).Status)
+	}
+	e.refresh(draft.ID)
+	e.drain()
+	if got := e.get(draft.ID); got.Status != invoice.StatusDraft || got.ErrorText == "" || !hasEvent(got, invoice.EventIssueNotSent) {
+		t.Fatalf("hãng chưa có, lệnh đã bỏ: %+v, lỗi %q", got.AuditFields(), got.ErrorText)
+	}
+	e.hook.setLose(false)
+	e.mode(fake.ModeTimeoutAfterSend) // lần này hãng nhận nhưng không trả lời
+	e.issue(1, draft.ID)
+	e.drain()
+	abandon()
+	e.ahead.Store(int64(3 * time.Minute))
+	if n := e.poll(time.Now().UTC().Truncate(10 * time.Minute)); n != 1 {
+		t.Fatalf("lịch hỏi lại ghi %d lệnh, muốn 1", n)
+	}
+	e.drain()
+	if got := e.get(draft.ID); got.Status != invoice.StatusIssued || len(e.hook.docs()) != 2 {
+		t.Fatalf("hãng có, lệnh đã bỏ: %+v, gửi hãng %d lần", got.AuditFields(), len(e.hook.docs()))
+	}
+}
+
+// Lịch hỏi lại không bỏ đói: mỗi lượt chọn một hóa đơn thì hai hóa đơn mãi chưa có mã cơ quan thuế được hỏi luân phiên,
+// không phải một hóa đơn bị chọn mãi. Pháp nhân auth_failed thì lịch nghỉ; lệnh hỏi gặp hãng không nhận tài khoản thì
+// xong (không dead), pháp nhân sang auth_failed.
+func TestPoll_RotatesAndPausesOnAuthFailed(t *testing.T) {
+	t.Parallel()
+	e := newIssueEnvBatch(t, 1)
+	e.deliveredOrder()
+	e.deliveredOrder()
+	all := e.list(invoice.InvoiceFilter{})
+	e.mode(fake.ModeNoTaxCode)
+	e.issue(2, all[0].ID, all[1].ID)
+	e.drain()
+	slot := time.Now().UTC().Truncate(10 * time.Minute)
+	for i := range 4 {
+		if n := e.poll(slot.Add(time.Duration(i) * 10 * time.Minute)); n != 1 {
+			t.Fatalf("kỳ %d ghi %d lệnh hỏi, muốn 1", i, n)
+		}
+	}
+	for _, inv := range all {
+		if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM platform.jobs WHERE kind = $1 AND payload->>'invoiceId' = $2`,
+			invoice.LookupKindName, inv.ID.String()); n != 2 {
+			t.Errorf("hóa đơn %s được hỏi %d lần trong bốn kỳ, muốn 2", inv.Ref, n)
+		}
+	}
+	e.mode(fake.ModeAuthFailed)
+	e.drain()
+	if ent := e.entity(); ent.Status != invoice.EntityAuthFailed || e.jobs(invoice.LookupKindName, "done") != 4 ||
+		e.jobs(invoice.AuthAlertKind, "") != 1 {
+		t.Fatalf("lệnh hỏi gặp hãng không nhận tài khoản: pháp nhân %s, %d lệnh hỏi xong, %d cảnh báo", ent.Status,
+			e.jobs(invoice.LookupKindName, "done"), e.jobs(invoice.AuthAlertKind, ""))
+	}
+	if n := e.poll(slot.Add(time.Hour)); n != 0 {
+		t.Errorf("pháp nhân auth_failed mà lịch vẫn ghi %d lệnh hỏi", n)
 	}
 }
 

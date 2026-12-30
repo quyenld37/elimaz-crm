@@ -332,6 +332,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invoice_entity_inactive: "Pháp nhân xuất hóa đơn đang tắt hoặc chưa kết nối được với hãng",
   invoice_entity_missing: "Chưa có pháp nhân xuất hóa đơn",
   invoice_issued_locked: "Hóa đơn đã phát hành",
+  invoice_issuing_in_progress: "Còn hóa đơn đang phát hành. Chờ phát hành xong rồi đổi hãng hoặc mã số thuế",
   invoice_name_inactive: "Tên này đã tắt, chọn tên khác",
   invoice_name_taken: "Tên này đã có",
   invoice_not_draft: "Chỉ xóa được hóa đơn nháp và hóa đơn cần xử lý",

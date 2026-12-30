@@ -49,9 +49,11 @@ type lookupPayload struct {
 	InvoiceID uuid.UUID `json:"invoiceId"`
 }
 
-// lookupResult là Outcome.Result của lệnh hỏi hãng: Found false là hãng chưa có hóa đơn này.
+// lookupResult là Outcome.Result của lệnh hỏi hãng: Found false là hãng chưa có hóa đơn này; Unasked là chưa hỏi được
+// (hãng không nhận tài khoản), không kết luận gì.
 type lookupResult struct {
-	Found bool `json:"found"`
+	Found   bool `json:"found"`
+	Unasked bool `json:"unasked,omitempty"`
 	issueResult
 }
 
@@ -94,6 +96,8 @@ func (c lookupCommand) Execute(ctx context.Context, j queue.Job) (commands.Outco
 	}
 	iss, found, err := t.provider.Lookup(ctx, t.acc, t.inv.Ref)
 	switch {
+	case errors.Is(err, ErrAuthFailed):
+		return c.authFailed(ctx, *j.TenantID, t)
 	case errors.Is(err, ErrRejected):
 		return commands.Outcome{Status: commands.StatusRejected, Reason: reasonRejected}, nil
 	case errors.Is(err, ErrNotSent):
@@ -101,17 +105,33 @@ func (c lookupCommand) Execute(ctx context.Context, j queue.Job) (commands.Outco
 	case err != nil:
 		return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonUnknownResult}, nil // chỉ đọc: thử lại
 	}
-	b, err := json.Marshal(lookupResult{Found: found, issueResult: issueResult{
+	return lookupDone(lookupResult{Found: found, issueResult: issueResult{
 		Number: iss.Number, TaxAuthCode: iss.TaxAuthCode, IssuedAt: iss.IssuedAt.UTC(),
 	}})
-	if err != nil {
-		return commands.Outcome{}, fmt.Errorf("mã hóa kết quả hỏi hãng: %w", err)
-	}
-	return commands.Outcome{Status: commands.StatusDone, Result: b}, nil
 }
 
-// OnDone ghi kết quả hỏi trong transaction đổi lệnh sang done: hãng có thì ghi Đã phát hành hoặc điền mã cơ quan thuế.
-func (lookupCommand) OnDone(ctx context.Context, j queue.Job, result json.RawMessage, tx pgx.Tx) error {
+// lookupDone là kết quả done của lệnh hỏi hãng mang r.
+func lookupDone(r lookupResult) (out commands.Outcome, err error) {
+	if out.Result, err = json.Marshal(r); err != nil {
+		return commands.Outcome{}, fmt.Errorf("mã hóa kết quả hỏi hãng: %w", err)
+	}
+	out.Status = commands.StatusDone
+	return out, nil
+}
+
+// authFailed: hãng không nhận tài khoản khi hỏi. Pháp nhân sang auth_failed kèm một lệnh cảnh báo; lệnh hỏi xong (done,
+// "chưa hỏi được") thay vì dead, để mỗi hóa đơn không thành một cảnh báo; lịch hỏi lại nghỉ tới khi pháp nhân hết
+// auth_failed. Không ghi được thì thử lại.
+func (c lookupCommand) authFailed(ctx context.Context, tenantID uuid.UUID, t sendTarget) (commands.Outcome, error) {
+	if err := c.s.rejectAccount(ctx, tenantID, t, nil); err != nil {
+		return commands.Outcome{Status: commands.StatusNotSent, Reason: reasonSettleFailed}, nil // thử lại
+	}
+	return lookupDone(lookupResult{Unasked: true})
+}
+
+// OnDone ghi kết quả hỏi trong transaction đổi lệnh sang done: hãng có thì ghi Đã phát hành hoặc điền mã cơ quan thuế;
+// hãng chưa có mà hóa đơn còn Đang phát hành thì xét lệnh phát hành bị bỏ tay (releaseAbandoned).
+func (c lookupCommand) OnDone(ctx context.Context, j queue.Job, result json.RawMessage, tx pgx.Tx) error {
 	if result == nil || j.TenantID == nil {
 		return nil
 	}
@@ -120,10 +140,13 @@ func (lookupCommand) OnDone(ctx context.Context, j queue.Job, result json.RawMes
 	if err := errors.Join(json.Unmarshal(j.Payload, &p), json.Unmarshal(result, &r)); err != nil {
 		return fmt.Errorf("đọc lệnh hỏi hãng hóa đơn: %w", err)
 	}
-	if !r.Found {
+	switch {
+	case r.Unasked:
 		return nil
+	case r.Found:
+		return applyIssued(ctx, tx, *j.TenantID, p.InvoiceID, r.issued())
 	}
-	return applyIssued(ctx, tx, *j.TenantID, p.InvoiceID, r.issued())
+	return releaseAbandoned(ctx, tx, c.s.d.Queue, *j.TenantID, p.InvoiceID)
 }
 
 // pollKind: việc của lịch hỏi lại là một lệnh; còn chờ quá một kỳ thì expired.
@@ -140,7 +163,8 @@ func (pollCommand) Lookup(context.Context, queue.Job) (string, error) {
 func (pollCommand) AutoRetryNotSent() bool { return true }
 func (pollCommand) Kind() queue.Kind       { return pollKind() }
 
-// Execute chọn hóa đơn cần hỏi lại của tenant và ghi mỗi hóa đơn một lệnh invoice.lookup, DedupeKey poll:<mã>:<kỳ>. Kết
+// Execute chọn hóa đơn cần hỏi lại của tenant (chưa được chọn lâu nhất đi trước, ghi mốc đã chọn; pháp nhân auth_failed
+// thì không chọn gì) và ghi mỗi hóa đơn một lệnh invoice.lookup, DedupeKey poll:<mã>:<kỳ>. Kết
 // quả {"enqueued": số lệnh mới}. Lỗi database → not_sent (kỳ còn hạn thì chạy lại).
 func (c pollCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome, error) {
 	var p struct { // việc của lịch: Ticker ghi kỳ vào payload
@@ -152,8 +176,16 @@ func (c pollCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcome
 	created, slot := 0, p.Slot.UTC().Format(time.RFC3339)
 	err := tenancy.WithTenant(ctx, c.s.d.DB, *j.TenantID, func(tx pgx.Tx) error {
 		created = 0 // RetryTx có thể chạy lại
-		ids, err := store.New(tx).PollInvoices(ctx, store.PollInvoicesParams{
-			StuckBefore: c.s.d.Now().UTC().Add(-pollStuckAfter), Lim: pollBatch,
+		q := store.New(tx)
+		ent, err := q.GetEntity(ctx)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && ent.Status == EntityAuthFailed) {
+			return nil // hãng chưa nhận tài khoản: nghỉ tới khi shop nhập lại và kiểm kết nối xong
+		}
+		if err != nil {
+			return fmt.Errorf("đọc pháp nhân cho lịch hỏi lại: %w", err)
+		}
+		ids, err := q.PollInvoices(ctx, store.PollInvoicesParams{
+			StuckBefore: c.s.d.Now().UTC().Add(-pollStuckAfter), Lim: c.s.d.PollBatch,
 		})
 		if err != nil {
 			return fmt.Errorf("chọn hóa đơn cần hỏi lại hãng: %w", err)

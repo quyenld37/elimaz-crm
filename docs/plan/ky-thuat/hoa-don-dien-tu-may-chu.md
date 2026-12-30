@@ -354,30 +354,46 @@ Khác plan, theo mã (không thêm migration: quyền trên ba bảng hóa đơn
 
 - Tệp thêm: `invoice/alert.go` (lệnh cảnh báo), `internal/httpapi/handlers_invoice_issue.go`. Test:
   `invoice/issue_test.go` (chín test của plan, thêm `TestIssue_TimeoutNotFoundBackToDraft`, `TestIssue_SendsSavedContent`,
+  `TestIssue_ManualRetryAsksFirst`, `TestIssue_LookupErrorStaysInDoubt`, `TestEntity_AccountLockedWhileIssuing`,
+  `TestRefresh_AbandonedCommandBackToDraft`, `TestPoll_RotatesAndPausesOnAuthFailed`,
   `TestFile_FromProvider`, `TestAuthAlertCommand`), `internal/httpapi/handlers_invoice_issue_test.go`
   (`TestInvoiceAPI_IssueFlow`, `TestInvoiceAPI_IssuePermissions`). Mỗi ca của hãng giả có một test.
-- Không bao giờ gửi lại khi chưa hỏi: lệnh `invoice.issue` chạy lần thứ hai (người bấm chạy lại lệnh `in_doubt` ở màn
-  việc nền), hay lần phát hành thứ hai trở đi của một hóa đơn, đều `Lookup` theo mã tham chiếu trước; hãng đã có thì nhận
-  kết quả đó, không gọi `Issue`. Lệnh mang `{invoiceId, attempt}`; lệnh của lần phát hành cũ, hay hóa đơn không còn
-  `issuing`, kết thúc mà không gọi hãng. Mọi câu ghi kết quả có điều kiện `status = 'issuing'` và đúng `issue_attempt`.
-- Tra lại lệnh `in_doubt` (lịch chung `commands.ResolveInDoubt`, 30 giây): hãng có → `issued`; hãng chắc chắn chưa có →
-  lệnh `dead`, hóa đơn về `draft` kèm câu "Chưa gửi được tới hãng…"; không hỏi được → giữ `in_doubt`, hóa đơn giữ
-  `issuing` kèm câu "Chưa rõ kết quả, bấm Cập nhật thông tin.".
-- Hai lệnh `invoice.issue`, `invoice.lookup` dùng thứ tự `best_effort` theo khóa `invoice:<id>`: lệnh `dead`, `in_doubt`
-  của lần trước không chặn lần sau (thứ tự `strict` mặc định sẽ khóa cứng hóa đơn sau một lần hãng từ chối).
-- Hãng từ chối: câu hãng trả (cắt 1000 ký tự) chỉ nằm ở `error_text` của hóa đơn; `platform.jobs` chỉ giữ mã lý do.
-  Hóa đơn vào `todo` với `reason` rỗng; bấm Phát hành khi còn `todo` hay `skipped` → bỏ qua với mã mới `invoice_blocked`
-  (sửa rồi Tạo lại trước). Phát hành hóa đơn `issuing`, `issued` → `invoice_issued_locked`.
-- Chưa gửi được (`ErrNotSent`, pháp nhân hay tài khoản không dùng được lúc lệnh chạy): lệnh `dead`, không tự gửi lại,
-  hóa đơn về `draft` kèm câu báo; lỗi đọc database trước khi gọi hãng thì lệnh tự thử lại (chưa gửi gì).
+- Không bao giờ gửi khi chưa hỏi (sửa theo rà soát bảo mật): mọi lượt chạy của lệnh `invoice.issue`, kể cả lượt đầu và
+  lượt người bấm chạy lại lệnh `in_doubt` ở màn việc nền (`queue.RetryJob` đặt lại số lượt, nên không suy "đã từng gửi"
+  từ bộ đếm nào), đều `Lookup` theo mã tham chiếu trước; hãng đã có thì nhận kết quả đó, không gọi `Issue`. Lần hỏi lỗi
+  bất kỳ (kể cả "chưa gửi được"; riêng hãng không nhận tài khoản xem dòng `auth_failed` dưới), pháp nhân hay tài khoản
+  không đọc, không mở được lúc lệnh chạy → lệnh `in_doubt`, hóa đơn giữ `issuing`, không gửi; chỉ khi hãng trả lời "chưa có" mới gửi mới hoặc về nháp.
+  Lệnh mang `{invoiceId, attempt}`; lệnh của lần phát hành cũ, hay hóa đơn không còn `issuing`, kết thúc mà không gọi
+  hãng. Mọi câu ghi kết quả có điều kiện `status = 'issuing'` và đúng `issue_attempt`. Test:
+  `TestIssue_ManualRetryAsksFirst`, `TestIssue_LookupErrorStaysInDoubt`.
+- Khóa đơn vị ở hãng khi còn hóa đơn `issuing` (rà soát bảo mật): `PUT /invoice/entity` đổi hãng hay mã số thuế → 409
+  `invoice_issuing_in_progress` (mã mới), để lần hỏi lại luôn tới đúng sổ của đơn vị đã gửi. Khác lời rà soát (chặn cả
+  tên đăng nhập, mật khẩu): hai ô này vẫn đổi được, vì tên đăng nhập và mật khẩu là người dùng trong cùng đơn vị (hãng +
+  mã số thuế), còn chặn thì hãng khóa tài khoản lúc có hóa đơn chờ hỏi lại là hết đường nhập tài khoản mới. Test:
+  `TestEntity_AccountLockedWhileIssuing`.
+- Lệnh `invoice.issue` bị bỏ tay ở màn việc nền (`queue.AbandonJob` → `expired`, không qua `OnTerminal`, tra lại
+  `in_doubt` không thấy nữa): Cập nhật thông tin và lịch `invoice.poll` đều ghi lệnh `invoice.lookup`; hãng có → `issued`;
+  hãng trả lời "chưa có" mà hóa đơn còn `issuing` thì xét lệnh phát hành của lần đó (tìm theo DedupeKey
+  `<mã>:<lần>`): đã `expired` hoặc `dead` → về `draft` kèm câu báo; không có lệnh → ghi lại lệnh; còn chờ, đang chạy,
+  `in_doubt` → để lệnh tự kết thúc. An toàn vì lần phát hành sau luôn hỏi trước khi gửi. Test:
+  `TestRefresh_AbandonedCommandBackToDraft`.
+- Lịch hỏi lại không bỏ đói: migration `0903` thêm cột `invoice.invoices.polled_at`; `PollInvoices` chọn hóa đơn chưa
+  từng được chọn hoặc được chọn lâu nhất trước và ghi mốc này (không đổi `version`, `updated_at`). Pháp nhân
+  `auth_failed` thì lịch không chọn gì; lệnh `invoice.lookup` gặp hãng không nhận tài khoản thì đánh dấu pháp nhân
+  `auth_failed` (một cảnh báo) và xong, không `dead` theo từng hóa đơn. Test: `TestPoll_RotatesAndPausesOnAuthFailed`.
+- Chưa gửi được (`Issue` trả `ErrNotSent` sau khi hãng đã trả lời "chưa có"): lệnh `dead`, không tự gửi lại, hóa đơn về
+  `draft` kèm câu báo.
 - `auth_failed`: một transaction ngắn sửa pháp nhân (có điều kiện `credential_updated_at`, nên tài khoản vừa nhập lại
-  không bị đánh dấu), đưa hóa đơn về `draft`, ghi lệnh `invoice.auth_alert`. Cảnh báo đi theo mẫu sẵn có của hãng vận
-  chuyển: tin Telegram vận hành qua `Alerter` chung (khóa `invoice-auth:<pháp nhân>`, chỉ có mã pháp nhân), không phải
-  thông báo trong màn cho người có `invoice.settings.manage`: repo chưa có kênh thông báo theo quyền. Trạng thái
-  `auth_failed` hiện ở tab Cài đặt và ô Lỗi của hóa đơn. Mọi lệnh `dead` còn có cảnh báo chung `dead:<loại>` của hàng đợi.
+  không bị đánh dấu), đưa hóa đơn về `draft` kèm câu báo, ghi lệnh `invoice.auth_alert`; áp cho cả lần hỏi trước khi gửi
+  lẫn lần gửi. Ngoại lệ: hóa đơn đã có lần gửi không rõ kết quả (ô Lỗi đang là câu "Chưa rõ kết quả…", `StartIssue` xóa ô
+  này mỗi lần phát hành) mà lần hỏi gặp `auth_failed` thì giữ `issuing`, lệnh `in_doubt`; shop nhập lại tên đăng nhập,
+  mật khẩu, lượt tra lại kế tiếp ra `issued` hoặc về `draft`. Cảnh báo đi theo mẫu sẵn có của hãng vận chuyển: tin
+  Telegram vận hành qua `Alerter` chung (khóa `invoice-auth:<pháp nhân>`, chỉ có mã pháp nhân), không phải thông báo
+  trong màn cho người có `invoice.settings.manage`: repo chưa có kênh thông báo theo quyền. Trạng thái `auth_failed`
+  hiện ở tab Cài đặt. Mọi lệnh `dead` còn có cảnh báo chung `dead:<loại>` của hàng đợi.
 - Cập nhật thông tin nhận hóa đơn `draft`, `issuing`, `issued`; `todo`, `skipped` → bỏ qua với mã mới
-  `invoice_not_issued`. Hãng chưa có thì lệnh hỏi không đổi gì: đưa hóa đơn `issuing` về nháp là việc của lệnh phát hành
-  (tra lại `in_doubt`), không phải của lệnh hỏi. Cần pháp nhân có tài khoản hãng (không đòi `active`, để còn hỏi được khi
+  `invoice_not_issued`. Hãng chưa có thì lệnh hỏi không đổi gì, trừ hóa đơn `issuing` có lệnh phát hành đã bị bỏ tay
+  (dòng "bỏ tay" ở trên): còn lệnh thì về nháp là việc của lệnh phát hành (tra lại `in_doubt`). Cần pháp nhân có tài khoản hãng (không đòi `active`, để còn hỏi được khi
   pháp nhân vừa tắt).
 - Lịch `invoice.poll` so `updated_at` của hóa đơn với đồng hồ của worker (`Deps.Now`); lệnh hỏi có DedupeKey
   `poll:<id>:<kỳ>`. Lịch nối ở `cmd/crm/main.go` (`mods.Invoice.Schedules()`), không qua `modules.Schedules`.
