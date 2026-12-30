@@ -8,7 +8,7 @@ VALUES (@return_id, @tenant_id, @shift_id, @cashier_id, @returned_at, @method, @
 
 -- name: LockReturn :one
 -- Khóa phiếu trả (ADR-46 nhóm 4a, sau dòng ca) để trừ tiền vào hóa đơn mới.
-SELECT r.refund_amount, r.credit_used_by, t.code
+SELECT r.shift_id, r.refund_amount, r.credit_used_by, t.code
 FROM pos.returns AS r
 JOIN ord.returns_v AS t ON t.id = r.return_id
 WHERE r.return_id = @return_id

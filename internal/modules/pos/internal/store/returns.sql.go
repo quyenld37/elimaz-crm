@@ -45,7 +45,7 @@ func (q *Queries) InsertReturn(ctx context.Context, arg InsertReturnParams) erro
 }
 
 const lockReturn = `-- name: LockReturn :one
-SELECT r.refund_amount, r.credit_used_by, t.code
+SELECT r.shift_id, r.refund_amount, r.credit_used_by, t.code
 FROM pos.returns AS r
 JOIN ord.returns_v AS t ON t.id = r.return_id
 WHERE r.return_id = $1
@@ -53,6 +53,7 @@ FOR UPDATE OF r
 `
 
 type LockReturnRow struct {
+	ShiftID      uuid.UUID
 	RefundAmount int64
 	CreditUsedBy *uuid.UUID
 	Code         string
@@ -62,7 +63,12 @@ type LockReturnRow struct {
 func (q *Queries) LockReturn(ctx context.Context, returnID uuid.UUID) (LockReturnRow, error) {
 	row := q.db.QueryRow(ctx, lockReturn, returnID)
 	var i LockReturnRow
-	err := row.Scan(&i.RefundAmount, &i.CreditUsedBy, &i.Code)
+	err := row.Scan(
+		&i.ShiftID,
+		&i.RefundAmount,
+		&i.CreditUsedBy,
+		&i.Code,
+	)
 	return i, err
 }
 

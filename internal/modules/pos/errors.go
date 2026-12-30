@@ -32,4 +32,6 @@ var (
 	ErrCreditUsed = errors.New("pos: phiếu trả đã trừ tiền vào hóa đơn khác")
 	// ErrCreditExceeds: số tiền trừ lớn hơn tiền trả khách của phiếu.
 	ErrCreditExceeds = errors.New("pos: tiền trừ lớn hơn tiền trả khách của phiếu")
+	// ErrCreditOtherShift: phiếu trả lập ở ca khác ca đang mở, tiền đã chi ở ca đó.
+	ErrCreditOtherShift = errors.New("pos: phiếu trả thuộc ca khác")
 )

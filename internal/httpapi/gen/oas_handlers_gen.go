@@ -10500,7 +10500,8 @@ func (s *Server) handleCreatePosReturnRequest(args [0]string, argsEscaped bool, 
 // Không đủ hàng → 409 out_of_stock (quầy không bán âm). Đổi hàng (returnCredit): trừ
 // tiền trả khách của một phiếu trả vào hóa đơn này, mỗi phiếu một lần.
 // Không có phiếu → 404; phiếu đã trừ vào hóa đơn khác → 409 return_credit_used;
-// trừ quá tiền trả khách của phiếu → 422 return_credit_exceeds.
+// phiếu lập ở ca khác ca đang mở → 409 return_credit_other_shift; trừ quá tiền trả
+// khách của phiếu → 422 return_credit_exceeds.
 //
 // POST /api/v1/pos/sales
 func (s *Server) handleCreatePosSaleRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

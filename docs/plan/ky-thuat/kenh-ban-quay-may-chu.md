@@ -67,6 +67,7 @@ ca; tồn, tiền, báo cáo, hồ sơ khách ra đúng số.
 | Hóa đơn Khách lẻ | `customerName` rỗng, không có `customerId`, `customerCode`, `customerPhone` |
 | `insufficient_stock` | Dùng mã sẵn có của đơn: 409 `out_of_stock` |
 | `return_exceeds` | Dùng mã sẵn có: 422 `return_qty_exceeds` |
+| Nút đổi hàng ở phiếu trả của ca khác (`PosReturn.shiftId` khác ca đang mở) | 409 `return_credit_other_shift`; Q-6 ẩn hoặc khóa nút này |
 | `sellerId` (NV bán hàng) | Ghi vào `orders.care_by`; `SellerID` của máy chủ là người bán (merchant) |
 | `note` | Một dòng `ord.order_notes` |
 | Khách mới có giới tính, ngày sinh, nguồn, địa chỉ, ghi chú | Nhận đủ. Giới tính vào cột mới `customer.customers.gender` (`female`, `male`, `other`), ngày sinh vào hồ sơ: chỉ ghi khi tạo khách mới. Địa chỉ gõ tay không có mã tỉnh, xã (sổ địa chỉ giao bắt buộc có) nên thành ghi chú khách "Địa chỉ: …". Khách lẻ (không SĐT, không tên) thì bỏ qua: Q-6 nhắc nhân viên khi có gõ các ô này mà thiếu tên |
@@ -268,11 +269,13 @@ Trình tự `pos.Return`: khóa ca → khóa đơn gốc (phải là hóa đơn 
 - `exchange_credit`: `RecordPayment` chỉ nhận ba hình thức của nhân viên, nên thêm `cash.Service.RecordReturnCredit` dùng chung phần
   thân. Không cần `replacement_order_id`; đường đổi hàng online giữ nguyên.
 - Lệnh trả không có khóa nghiệp vụ riêng: gửi lại do lớp `Idempotency-Key` chặn (`TestPosReturn_Replay` ở `internal/httpapi`).
-- Mã lỗi mới: `refund_mismatch`, `return_credit_used`, `return_credit_exceeds`, `fee_exceeds`, `sale_fully_returned`. `return_exceeds` của màn
+- Mã lỗi mới: `refund_mismatch`, `return_credit_used`, `return_credit_exceeds`, `return_credit_other_shift`, `fee_exceeds`, `sale_fully_returned`. `return_exceeds` của màn
   → `return_qty_exceeds`, không kèm `saleLineId`, `returnable`.
 - Đơn trả làm giảm báo cáo Doanh thu (`reporting.SalesRevenue`, theo ngày nhận hàng trả). Tổng quan cộng đơn theo ngày tạo và không
   trừ hàng trả, như với đơn online.
-- Chưa chặn: phiếu trả của ca cũ, ngày cũ vẫn trừ được vào hóa đơn mới, trong khi tiền phiếu đó đã ghi là chi ở ca cũ.
+- Phiếu trả chỉ trừ được vào hóa đơn mới trong cùng ca; khác ca → 409 `return_credit_other_shift`
+  (`TestExchange_CreditOtherShiftRefused`), vì tiền phiếu đó đã ghi là chi ở ca cũ. Đây là mặc định an toàn, chờ chủ shop
+  chốt; muốn bỏ thì gỡ điều kiện `otherShift` ở `pos/sell.go`.
 
 ## PR Q-5. Kiểu phiếu kho, mẫu in
 

@@ -118,7 +118,7 @@ type Sale struct {
 //
 // Đổi hàng (Credit): khóa phiếu trả ngay sau ca; cash + bankTransfer + Credit.Amount = tổng hóa đơn; phần trừ thành phiếu thu
 // exchange_credit và phiếu trả ghi lại hóa đơn này, mỗi phiếu một lần. Không có phiếu → ErrReturnNotFound; đã dùng →
-// ErrCreditUsed; trừ quá tiền trả khách của phiếu → ErrCreditExceeds.
+// ErrCreditUsed; phiếu lập ở ca khác → ErrCreditOtherShift; trừ quá tiền trả khách của phiếu → ErrCreditExceeds.
 //
 // Lỗi: ErrShiftNotOpen, ErrShiftStale; giá màn hình khác giá đang chạy → *order.CampaignChangedError; gõ giá khi thiếu
 // order.price → order.ErrPriceForbidden; giảm tay khi thiếu order.discount → order.ErrDiscountForbidden; giảm tay
@@ -137,7 +137,7 @@ func (t Till) Sell(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in SaleI
 	if err != nil {
 		return Sale{}, err
 	}
-	credit, err := lockCredit(ctx, q, in.Credit)
+	credit, err := lockCredit(ctx, q, in.Credit, shift.ID)
 	if err != nil {
 		return Sale{}, err
 	}
@@ -242,9 +242,10 @@ type lockedCredit struct {
 	code           string
 	amount, refund int64
 	used           bool
+	otherShift     bool // phiếu lập ở ca khác ca đang mở
 }
 
-func lockCredit(ctx context.Context, q *store.Queries, in *ReturnCredit) (lockedCredit, error) {
+func lockCredit(ctx context.Context, q *store.Queries, in *ReturnCredit, shiftID uuid.UUID) (lockedCredit, error) {
 	if in == nil {
 		return lockedCredit{}, nil
 	}
@@ -255,7 +256,10 @@ func lockCredit(ctx context.Context, q *store.Queries, in *ReturnCredit) (locked
 	if err != nil {
 		return lockedCredit{}, fmt.Errorf("khóa phiếu trả: %w", err)
 	}
-	return lockedCredit{returnID: in.ReturnID, code: r.Code, amount: in.Amount, refund: r.RefundAmount, used: r.CreditUsedBy != nil}, nil
+	return lockedCredit{
+		returnID: in.ReturnID, code: r.Code, amount: in.Amount, refund: r.RefundAmount, used: r.CreditUsedBy != nil,
+		otherShift: r.ShiftID != shiftID,
+	}, nil
 }
 
 // check chạy sau khi biết hóa đơn không phải gửi lại: gửi lại thì phiếu đã dùng cho chính hóa đơn đó.
@@ -263,6 +267,8 @@ func (c lockedCredit) check() error {
 	switch {
 	case c.used:
 		return fmt.Errorf("phiếu trả %s: %w", c.returnID, ErrCreditUsed)
+	case c.otherShift:
+		return fmt.Errorf("phiếu trả %s: %w", c.returnID, ErrCreditOtherShift)
 	case c.amount > c.refund:
 		return fmt.Errorf("phiếu trả %s: %w", c.returnID, ErrCreditExceeds)
 	}

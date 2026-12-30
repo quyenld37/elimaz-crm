@@ -64,6 +64,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   refund_mismatch: "Tiền trả khách vừa đổi. Đóng phiếu, mở lại hóa đơn rồi nhập lại.",
   return_credit_used: "Phiếu trả này đã trừ tiền vào một hóa đơn khác. Đóng hóa đơn này và lập hóa đơn thường.",
   return_credit_exceeds: "Khoản trừ tiền trả hàng lớn hơn tiền trả khách của phiếu.",
+  return_credit_other_shift: "Phiếu trả thuộc ca khác, không trừ vào hóa đơn này được",
   // Sản phẩm, danh mục
   already_exists: "Đã có mục cùng tên hoặc cùng mã",
   attribute_in_use: "Chưa xóa được vì đang có sản phẩm dùng: còn {products}",

@@ -10527,7 +10527,8 @@ export const listPosSales = <ThrowOnError extends boolean = false>(
  * coupon_rejected. couponDiscount hay grandTotal khác số máy chủ tính → 409 quote_changed. Thu thiếu, hay tendered
  * ít hơn cash → 422 payment_short; thu thừa → 422 invalid_input. Không đủ hàng → 409 out_of_stock (quầy không bán âm).
  * Đổi hàng (returnCredit): trừ tiền trả khách của một phiếu trả vào hóa đơn này, mỗi phiếu một lần. Không có phiếu → 404;
- * phiếu đã trừ vào hóa đơn khác → 409 return_credit_used; trừ quá tiền trả khách của phiếu → 422 return_credit_exceeds.
+ * phiếu đã trừ vào hóa đơn khác → 409 return_credit_used; phiếu lập ở ca khác
+ * ca đang mở → 409 return_credit_other_shift; trừ quá tiền trả khách của phiếu → 422 return_credit_exceeds.
  *
  */
 export const createPosSale = <ThrowOnError extends boolean = false>(
