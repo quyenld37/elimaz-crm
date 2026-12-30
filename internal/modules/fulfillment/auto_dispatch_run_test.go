@@ -327,6 +327,25 @@ func TestAutoDispatch_SkipsStoreSale(t *testing.T) {
 	}
 }
 
+// Đơn chờ khách chuyển khoản (TT-2) đã hết giữ vẫn không vào lượt tự gửi: không vận đơn, đơn còn chờ; đơn thường vẫn đi.
+func TestAutoDispatch_SkipsAwaitingPayment(t *testing.T) {
+	t.Parallel()
+	a := newAutoEnv(t, false)
+	a.staff.SeedAdminUnits(t)
+	paid := a.webOrder("0901000001", a.now().Add(-50*time.Minute))
+	waiting := a.webOrder("0901000002", a.now().Add(-50*time.Minute))
+	a.holdForPayment(waiting.ID)
+	a.run()
+	a.setNow(vnAt(10, 31))
+	if sum := a.run(); sum.Sent != 1 || a.shipmentCount(paid.ID) != 1 {
+		t.Fatalf("đơn thường phải được gửi: %+v", sum)
+	}
+	if o := a.getOrder(waiting.ID); o.Status != order.StatusNew || o.PendingReason != order.PendingAwaitingPayment ||
+		a.shipmentCount(waiting.ID) != 0 {
+		t.Errorf("đơn chờ chuyển khoản lọt vào tự gửi: %s %q, %d vận đơn", o.Status, o.PendingReason, a.shipmentCount(waiting.ID))
+	}
+}
+
 // Luồng gửi thật: đơn còn trong thời gian giữ không được chấm; hết giữ → chấm sạch, vào hàng; lô của kỳ đang chạy chỉ
 // lấy đơn vào hàng trước mốc; lô kế tiếp kiểm lại rồi gửi bằng Ship (đơn web new được xác nhận trước); hãng nhận vận
 // đơn → done. Nhật ký đủ bốn bước. Tắt tự gửi → lượt không làm gì.

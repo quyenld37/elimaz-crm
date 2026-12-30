@@ -80,8 +80,8 @@ const cancelled = (k: OrderCancelKind) => ({
 });
 /** Ô lọc Trạng thái: từng trạng thái một, theo đường đi của đơn. */
 export const STATUS_FILTERS: readonly Required<Omit<SubTab, "view">>[] = [
-  // Tên trạng thái của Nhanh: nháp và chờ duyệt giảm giá nằm trong Mới; đơn đang gửi hãng nằm trong Đã xác nhận.
-  one("new", "draft", "awaiting_discount_approval"),
+  // Tên trạng thái của Nhanh: nháp, chờ chuyển khoản và chờ duyệt giảm giá nằm trong Mới; đơn đang gửi hãng nằm trong Đã xác nhận.
+  one("new", "draft", "awaiting_payment", "awaiting_discount_approval"),
   ...(["awaiting_customer", "out_of_stock"] as const).map((l) => one(l)),
   one("confirmed", "sending"),
   ...(["packing", "packed", "awaiting_pickup", "shipping"] as const).map((l) => one(l)),

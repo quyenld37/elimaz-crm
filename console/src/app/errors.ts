@@ -131,6 +131,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   merge_not_latest: "Phải hoàn tác lần gộp sau trước",
   merge_same_customer: "Hai hồ sơ đã là một khách",
   merge_window_expired: "Đã quá 30 ngày, không hoàn tác gộp được",
+  awaiting_payment: "Đơn đang chờ khách chuyển khoản",
   needs_approval: "Đơn đang chờ duyệt giảm giá",
   order_discount_exceeds: "Giảm giá đơn lớn hơn tạm tính",
   order_locked_by_shipment: "Đơn đã gửi hãng vận chuyển, không sửa được mục này",

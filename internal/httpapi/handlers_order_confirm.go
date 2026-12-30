@@ -87,7 +87,7 @@ func (h *handler) orderChange(ctx context.Context, action string,
 func isOrderChangeRefusal(err error) bool {
 	for _, e := range []error{
 		order.ErrNotFound, order.ErrVersionConflict, order.ErrInvalidTransition, order.ErrAddressIncomplete,
-		order.ErrNeedsApproval, order.ErrDiscountNeedsApproval, order.ErrInvalidInput,
+		order.ErrNeedsApproval, order.ErrDiscountNeedsApproval, order.ErrAwaitingPayment, order.ErrInvalidInput,
 	} {
 		if errors.Is(err, e) {
 			return true

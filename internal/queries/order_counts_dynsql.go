@@ -13,7 +13,7 @@ import (
 
 // Số đếm theo nhãn và ảnh món của danh sách đơn (Task 576, rà UI 29/11: nhãn có số đơn, cột Món có ảnh).
 
-// OrderLabelCounts trả số đơn của người bán f.SellerID khớp f theo từng nhãn gộp (đủ 17 nhãn của orderview.Labels(),
+// OrderLabelCounts trả số đơn của người bán f.SellerID khớp f theo từng nhãn gộp (đủ 18 nhãn của orderview.Labels(),
 // nhãn không có đơn là 0): phần Labels của OrderCounts. Chạy trong tenancy.WithTenant.
 func OrderLabelCounts(ctx context.Context, tx pgx.Tx, f OrderFilter) (map[orderview.LabelKey]int64, error) {
 	c, err := OrderCounts(ctx, tx, f)

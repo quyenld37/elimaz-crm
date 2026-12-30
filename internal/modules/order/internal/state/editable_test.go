@@ -56,7 +56,7 @@ func TestEditable_ShipmentLocks(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		a := orderview.Axes{
 			Status:         rapid.SampledFrom([]string{"draft", "new", "confirmed", "cancel_requested", "cancelled", "delivered", "returned"}).Draw(t, "status"),
-			PendingReason:  rapid.SampledFrom([]string{"", "awaiting_customer", "out_of_stock", "discount_approval"}).Draw(t, "pending"),
+			PendingReason:  rapid.SampledFrom([]string{"", "awaiting_customer", "out_of_stock", "discount_approval", "awaiting_payment"}).Draw(t, "pending"),
 			PackingStatus:  rapid.SampledFrom([]string{"none", "picking", "packed"}).Draw(t, "packing"),
 			ShipmentStatus: rapid.SampledFrom([]string{"", "creating", "awaiting_pickup", "shipping", "delivery_failed", "returning", "returned", "delivered"}).Draw(t, "shipment"),
 		}

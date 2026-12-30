@@ -30,6 +30,7 @@ var reasonRe = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
 type Snapshot struct {
 	ID, SellerID                                    uuid.UUID
 	Status, PackingStatus, PaymentStatus, OrderType string
+	PendingReason                                   string // lý do chờ, chỉ có ở draft, new
 	CurrentShipmentID                               *uuid.UUID
 	CODAmount, GrandTotal                           int64
 	Subtotal, DiscountTotal                         int64 // tiền hàng trước giảm, tổng giảm (như Order)
@@ -45,7 +46,7 @@ func LockSnapshot(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) (Snaps
 		return Snapshot{}, err
 	}
 	return Snapshot{
-		ID: o.ID, SellerID: o.SellerID, Status: o.Status, PackingStatus: o.PackingStatus,
+		ID: o.ID, SellerID: o.SellerID, Status: o.Status, PendingReason: o.PendingReason, PackingStatus: o.PackingStatus,
 		PaymentStatus: o.PaymentStatus, OrderType: o.OrderType, CurrentShipmentID: uuidPtr(o.CurrentShipmentID),
 		CODAmount: o.CodAmount, GrandTotal: o.GrandTotal, Subtotal: o.Subtotal, DiscountTotal: o.DiscountTotal,
 		WarehouseID: o.WarehouseID, Version: o.Version,

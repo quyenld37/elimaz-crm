@@ -6,7 +6,7 @@ import (
 	"elimaz.com.vn/crm/internal/queries/orderview"
 )
 
-// CustomerLabel (Task 196): bốn nhãn chỉ nội bộ (nháp, chờ duyệt giảm, chờ khách, hết hàng) về new; nhãn khác giữ
+// CustomerLabel (Task 196): năm nhãn chỉ nội bộ (nháp, chờ chuyển khoản, chờ duyệt giảm, chờ khách, hết hàng) về new; nhãn khác giữ
 // nguyên Label.
 func TestCustomerLabel(t *testing.T) {
 	t.Parallel()
@@ -16,6 +16,7 @@ func TestCustomerLabel(t *testing.T) {
 	}{
 		{orderview.Axes{Status: "draft"}, orderview.LabelNew},
 		{orderview.Axes{Status: "new"}, orderview.LabelNew},
+		{orderview.Axes{Status: "new", PendingReason: "awaiting_payment"}, orderview.LabelNew},
 		{orderview.Axes{Status: "new", PendingReason: "discount_approval"}, orderview.LabelNew},
 		{orderview.Axes{Status: "new", PendingReason: "awaiting_customer"}, orderview.LabelNew},
 		{orderview.Axes{Status: "new", PendingReason: "out_of_stock"}, orderview.LabelNew},

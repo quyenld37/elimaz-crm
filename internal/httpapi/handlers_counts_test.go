@@ -17,7 +17,7 @@ import (
 // Số liệu cho màn rà UI 29/11 vòng 2 qua HTTP (Task 576). Đủ ca của định nghĩa nằm ở test của gói queries, customer,
 // promotion, reporting; ở đây là quyền, phạm vi, hình dạng JSON và nối tham số.
 
-// labelCounts đọc labels của OrderCounts thành map nhãn → số; đòi đủ 17 nhãn và total bằng tổng.
+// labelCounts đọc labels của OrderCounts thành map nhãn → số; đòi đủ 18 nhãn và total bằng tổng.
 func labelCounts(t *testing.T, body map[string]any) map[string]float64 {
 	t.Helper()
 	items, _ := body["labels"].([]any)
@@ -29,7 +29,7 @@ func labelCounts(t *testing.T, body map[string]any) map[string]float64 {
 		out[fmt.Sprint(m["label"])] = n
 		sum += n
 	}
-	if len(items) != 17 || body["total"] != sum {
+	if len(items) != 18 || body["total"] != sum {
 		t.Fatalf("OrderCounts sai hình dạng: %v", body)
 	}
 	return out

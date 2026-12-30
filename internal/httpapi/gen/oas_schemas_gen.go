@@ -9937,8 +9937,9 @@ func (s *CancelOrderRequestReason) UnmarshalText(data []byte) error {
 	}
 }
 
-// Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, deleted do hệ thống đặt;
-// duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy.
+// Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, payment_timeout (quá hạn chuyển
+// khoản), deleted do hệ thống đặt; duplicate do hệ thống đặt hoặc nhân viên chọn
+// ở kiểu Khách hủy.
 // Ref: #/components/schemas/CancelReason
 type CancelReason string
 
@@ -9956,6 +9957,7 @@ const (
 	CancelReasonSlowDelivery        CancelReason = "slow_delivery"
 	CancelReasonBoughtInStore       CancelReason = "bought_in_store"
 	CancelReasonDeleted             CancelReason = "deleted"
+	CancelReasonPaymentTimeout      CancelReason = "payment_timeout"
 )
 
 // AllValues returns all CancelReason values.
@@ -9974,6 +9976,7 @@ func (CancelReason) AllValues() []CancelReason {
 		CancelReasonSlowDelivery,
 		CancelReasonBoughtInStore,
 		CancelReasonDeleted,
+		CancelReasonPaymentTimeout,
 	}
 }
 
@@ -10005,6 +10008,8 @@ func (s CancelReason) MarshalText() ([]byte, error) {
 	case CancelReasonBoughtInStore:
 		return []byte(s), nil
 	case CancelReasonDeleted:
+		return []byte(s), nil
+	case CancelReasonPaymentTimeout:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -10052,6 +10057,9 @@ func (s *CancelReason) UnmarshalText(data []byte) error {
 		return nil
 	case CancelReasonDeleted:
 		*s = CancelReasonDeleted
+		return nil
+	case CancelReasonPaymentTimeout:
+		*s = CancelReasonPaymentTimeout
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -53659,10 +53667,10 @@ func (*Order) setOrderPendingRes()      {}
 func (*Order) updateOrderRes()          {}
 
 // Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách
-// hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng do hệ
-// thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có
-// kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ
-// getOrder điền (phản hồi của lệnh ghi không có).
+// hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, quá hạn chuyển
+// khoản, đơn trùng do hệ thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng,
+// dù lý do là gì). Đơn có kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy
+// từ lý do. Ở Order chỉ getOrder điền (phản hồi của lệnh ghi không có).
 // Ref: #/components/schemas/OrderCancelKind
 type OrderCancelKind string
 
@@ -53767,7 +53775,7 @@ type OrderCounts struct {
 	// Đủ 4 loại hủy của các đơn cancelled (Task 635); cộng lại bằng số của nhãn
 	// cancelled.
 	CancelKinds []OrderCountsCancelKindsItem `json:"cancelKinds"`
-	// Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0.
+	// Đủ 18 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0.
 	Labels []OrderCountsLabelsItem `json:"labels"`
 	Total  int32                   `json:"total"`
 	// Chỉ có khi gửi createdFrom. Đủ 4 nhóm trạng thái theo thứ tự cột
@@ -54595,6 +54603,7 @@ type OrderLabel string
 const (
 	OrderLabelDraft                    OrderLabel = "draft"
 	OrderLabelNew                      OrderLabel = "new"
+	OrderLabelAwaitingPayment          OrderLabel = "awaiting_payment"
 	OrderLabelAwaitingDiscountApproval OrderLabel = "awaiting_discount_approval"
 	OrderLabelAwaitingCustomer         OrderLabel = "awaiting_customer"
 	OrderLabelOutOfStock               OrderLabel = "out_of_stock"
@@ -54617,6 +54626,7 @@ func (OrderLabel) AllValues() []OrderLabel {
 	return []OrderLabel{
 		OrderLabelDraft,
 		OrderLabelNew,
+		OrderLabelAwaitingPayment,
 		OrderLabelAwaitingDiscountApproval,
 		OrderLabelAwaitingCustomer,
 		OrderLabelOutOfStock,
@@ -54641,6 +54651,8 @@ func (s OrderLabel) MarshalText() ([]byte, error) {
 	case OrderLabelDraft:
 		return []byte(s), nil
 	case OrderLabelNew:
+		return []byte(s), nil
+	case OrderLabelAwaitingPayment:
 		return []byte(s), nil
 	case OrderLabelAwaitingDiscountApproval:
 		return []byte(s), nil
@@ -54685,6 +54697,9 @@ func (s *OrderLabel) UnmarshalText(data []byte) error {
 		return nil
 	case OrderLabelNew:
 		*s = OrderLabelNew
+		return nil
+	case OrderLabelAwaitingPayment:
+		*s = OrderLabelAwaitingPayment
 		return nil
 	case OrderLabelAwaitingDiscountApproval:
 		*s = OrderLabelAwaitingDiscountApproval
@@ -55749,11 +55764,12 @@ func (s *OrderRef) SetCode(val string) {
 }
 
 // Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm
-// nháp, chờ duyệt giảm giá), awaiting Chờ xác nhận, confirmed Đã xác nhận,
-// out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang đóng gói, packed
-// Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển, delivered Thành công,
-// failed Thất bại, cancel_customer Khách hủy, cancel_system Hệ thống hủy, cancel_carrier
-// HVC hủy, returning Đang hoàn, return_confirm Xác nhận hoàn (luôn 0), returned Đã hoàn.
+// nháp, chờ chuyển khoản, chờ duyệt giảm giá), awaiting Chờ xác nhận, confirmed
+// Đã xác nhận, out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang
+// đóng gói, packed Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển,
+// delivered Thành công, failed Thất bại, cancel_customer Khách hủy, cancel_system Hệ
+// thống hủy, cancel_carrier HVC hủy, returning Đang hoàn, return_confirm Xác nhận hoàn
+// (luôn 0), returned Đã hoàn.
 // Ref: #/components/schemas/OrderReportColumn
 type OrderReportColumn string
 
@@ -59988,7 +60004,8 @@ func (s *PendingDraftList) SetConfirmedCount(val int32) {
 
 func (*PendingDraftList) listPendingDraftsRes() {}
 
-// Lý do đơn mới còn chờ; không có trường này nghĩa là không chờ.
+// Lý do đơn mới còn chờ (awaiting_payment chờ khách chuyển khoản, hệ thống đặt);
+// không có trường này nghĩa là không chờ.
 // Ref: #/components/schemas/PendingReason
 type PendingReason string
 
@@ -59996,6 +60013,7 @@ const (
 	PendingReasonAwaitingCustomer PendingReason = "awaiting_customer"
 	PendingReasonOutOfStock       PendingReason = "out_of_stock"
 	PendingReasonDiscountApproval PendingReason = "discount_approval"
+	PendingReasonAwaitingPayment  PendingReason = "awaiting_payment"
 )
 
 // AllValues returns all PendingReason values.
@@ -60004,6 +60022,7 @@ func (PendingReason) AllValues() []PendingReason {
 		PendingReasonAwaitingCustomer,
 		PendingReasonOutOfStock,
 		PendingReasonDiscountApproval,
+		PendingReasonAwaitingPayment,
 	}
 }
 
@@ -60015,6 +60034,8 @@ func (s PendingReason) MarshalText() ([]byte, error) {
 	case PendingReasonOutOfStock:
 		return []byte(s), nil
 	case PendingReasonDiscountApproval:
+		return []byte(s), nil
+	case PendingReasonAwaitingPayment:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -60032,6 +60053,9 @@ func (s *PendingReason) UnmarshalText(data []byte) error {
 		return nil
 	case PendingReasonDiscountApproval:
 		*s = PendingReasonDiscountApproval
+		return nil
+	case PendingReasonAwaitingPayment:
+		*s = PendingReasonAwaitingPayment
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -75103,7 +75127,7 @@ func (s *SetCustomerDoNotContactRequest) SetOn(val bool) {
 // Ref: #/components/schemas/SetOrderPendingRequest
 type SetOrderPendingRequest struct {
 	Version int64 `json:"version"`
-	// Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval).
+	// Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval, awaiting_payment).
 	Reason OptSetOrderPendingRequestReason `json:"reason"`
 }
 
@@ -75127,7 +75151,7 @@ func (s *SetOrderPendingRequest) SetReason(val OptSetOrderPendingRequestReason) 
 	s.Reason = val
 }
 
-// Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval).
+// Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval, awaiting_payment).
 type SetOrderPendingRequestReason string
 
 const (
@@ -92378,6 +92402,7 @@ type WebOrderLabel string
 const (
 	WebOrderLabelDraft                    WebOrderLabel = "draft"
 	WebOrderLabelNew                      WebOrderLabel = "new"
+	WebOrderLabelAwaitingPayment          WebOrderLabel = "awaiting_payment"
 	WebOrderLabelAwaitingDiscountApproval WebOrderLabel = "awaiting_discount_approval"
 	WebOrderLabelAwaitingCustomer         WebOrderLabel = "awaiting_customer"
 	WebOrderLabelOutOfStock               WebOrderLabel = "out_of_stock"
@@ -92401,6 +92426,7 @@ func (WebOrderLabel) AllValues() []WebOrderLabel {
 	return []WebOrderLabel{
 		WebOrderLabelDraft,
 		WebOrderLabelNew,
+		WebOrderLabelAwaitingPayment,
 		WebOrderLabelAwaitingDiscountApproval,
 		WebOrderLabelAwaitingCustomer,
 		WebOrderLabelOutOfStock,
@@ -92426,6 +92452,8 @@ func (s WebOrderLabel) MarshalText() ([]byte, error) {
 	case WebOrderLabelDraft:
 		return []byte(s), nil
 	case WebOrderLabelNew:
+		return []byte(s), nil
+	case WebOrderLabelAwaitingPayment:
 		return []byte(s), nil
 	case WebOrderLabelAwaitingDiscountApproval:
 		return []byte(s), nil
@@ -92472,6 +92500,9 @@ func (s *WebOrderLabel) UnmarshalText(data []byte) error {
 		return nil
 	case WebOrderLabelNew:
 		*s = WebOrderLabelNew
+		return nil
+	case WebOrderLabelAwaitingPayment:
+		*s = WebOrderLabelAwaitingPayment
 		return nil
 	case WebOrderLabelAwaitingDiscountApproval:
 		*s = WebOrderLabelAwaitingDiscountApproval

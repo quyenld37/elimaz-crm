@@ -63,6 +63,7 @@ export function couponReasonText(reason: string | undefined): string {
 
 /** Câu sau khi tạo cho lý do chờ của đơn mới (PendingReason). */
 export const PENDING_TEXT: Readonly<Record<PendingReason, string>> = {
+  awaiting_payment: "Đơn đang chờ khách chuyển khoản.",
   discount_approval: "Đơn đang chờ duyệt giảm giá.",
   awaiting_customer: "Đơn đang chờ khách xác nhận.",
   out_of_stock: "Đơn đang chờ hàng.",

@@ -22,6 +22,7 @@ const (
 	codeOrderLockedByShipment   = "order_locked_by_shipment"
 	codeAddressIncomplete       = "address_incomplete"
 	codeNeedsApproval           = "needs_approval"
+	codeAwaitingPayment         = "awaiting_payment"
 	codeDiscountNeedsApproval   = "discount_needs_approval"
 	codeVariantNotFound         = "variant_not_found"
 	codeLineDiscountExceeds     = "line_discount_exceeds"
@@ -56,6 +57,7 @@ func orderError(err error) (status int, code string, ok bool) {
 		{order.ErrInvalidTransition, http.StatusUnprocessableEntity, codeInvalidTransition},
 		{order.ErrOrderNotDeletable, http.StatusUnprocessableEntity, codeOrderNotDeletable},
 		{order.ErrAddressIncomplete, http.StatusUnprocessableEntity, codeAddressIncomplete},
+		{order.ErrAwaitingPayment, http.StatusConflict, codeAwaitingPayment},
 		{order.ErrNeedsApproval, http.StatusUnprocessableEntity, codeNeedsApproval},
 		{order.ErrDiscountNeedsApproval, http.StatusForbidden, codeDiscountNeedsApproval},
 		{order.ErrVariantNotFound, http.StatusUnprocessableEntity, codeVariantNotFound},

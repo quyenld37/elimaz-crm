@@ -14,12 +14,15 @@ func allStatuses() []state.Status {
 	}
 }
 
-// allConditions: 64 tổ hợp điều kiện (HasCurrentShipment × AddressComplete × 4 lý do chờ × WebChannel × Reopen).
+// allConditions: 80 tổ hợp điều kiện (HasCurrentShipment × AddressComplete × 5 lý do chờ × WebChannel × Reopen).
 func allConditions() []state.Conditions {
 	var out []state.Conditions
 	for _, ship := range []bool{false, true} {
 		for _, addr := range []bool{false, true} {
-			for _, p := range []string{state.PendingNone, state.PendingAwaitingCustomer, state.PendingOutOfStock, state.PendingDiscountApproval} {
+			for _, p := range []string{
+				state.PendingNone, state.PendingAwaitingCustomer, state.PendingOutOfStock, state.PendingDiscountApproval,
+				state.PendingAwaitingPayment,
+			} {
 				for _, web := range []bool{false, true} {
 					c := state.Conditions{HasCurrentShipment: ship, AddressComplete: addr, PendingReason: p, WebChannel: web}
 					out = append(out, c)
@@ -66,8 +69,12 @@ func TestCheck_AllPairs(t *testing.T) {
 	}
 	for _, from := range []state.Status{state.Draft, state.New} { // chưa đủ địa chỉ: không tổ hợp nào xác nhận được
 		for _, c := range allConditions() {
-			if err := state.Check(from, state.Confirmed, c); !c.AddressComplete && !errors.Is(err, state.ErrAddressIncomplete) {
-				t.Errorf("Check(%s → confirmed, %+v) = %v, muốn ErrAddressIncomplete", from, c, err)
+			want := state.ErrAddressIncomplete
+			if from == state.New && c.PendingReason == state.PendingAwaitingPayment { // tiền chưa về: chặn trước địa chỉ
+				want = state.ErrAwaitingPayment
+			}
+			if err := state.Check(from, state.Confirmed, c); !c.AddressComplete && !errors.Is(err, want) {
+				t.Errorf("Check(%s → confirmed, %+v) = %v, muốn %v", from, c, err, want)
 			}
 		}
 	}
@@ -134,6 +141,11 @@ func TestCheck_Conditions(t *testing.T) {
 		{state.New, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingAwaitingCustomer}, nil},
 		{state.New, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingOutOfStock}, nil},
 		{state.New, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingDiscountApproval}, state.ErrNeedsApproval},
+		{state.New, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingAwaitingPayment}, state.ErrAwaitingPayment},
+		{state.New, state.Confirmed, state.Conditions{PendingReason: state.PendingAwaitingPayment}, state.ErrAwaitingPayment},
+		{state.Draft, state.Confirmed, state.Conditions{AddressComplete: true, PendingReason: state.PendingAwaitingPayment}, state.ErrInvalidTransition},
+		{state.New, state.New, state.Conditions{PendingReason: state.PendingAwaitingPayment}, nil},
+		{state.New, state.Cancelled, state.Conditions{PendingReason: state.PendingAwaitingPayment}, nil},
 		{state.New, state.New, state.Conditions{PendingReason: state.PendingDiscountApproval}, nil},
 		{state.Draft, state.Draft, state.Conditions{PendingReason: state.PendingDiscountApproval}, nil},
 		{state.New, state.Cancelled, state.Conditions{PendingReason: state.PendingDiscountApproval}, nil},

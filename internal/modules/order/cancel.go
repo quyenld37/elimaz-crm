@@ -20,9 +20,9 @@ import (
 // 7, khóa trước) → lượt mã (nhóm 10, promotion.Release) → đợt flash sale FOR SHARE, claims (nhóm 10, đơn có dòng
 // flash, M5 Task 202) → số dư tồn (nhóm 11, ReleaseHeldByItems) → đơn vị suất (nhóm 11) → lịch sử, sự kiện.
 
-// Lý do hủy (Q18, CHECK orders_cancel_reason_q18_check, nới ở 0801). Năm lý do đầu là danh sách cũ nhân viên chọn;
+// Lý do hủy (Q18, CHECK orders_cancel_reason_q18_check, nới ở 0801, 0897). Năm lý do đầu là danh sách cũ nhân viên chọn;
 // CancelDraftExpired do hệ thống đặt; CancelDuplicate do hệ thống đặt (xử lý đơn trùng) và nhân viên cũng chọn được
-// ("Đơn trùng" của kiểu Khách hủy).
+// ("Đơn trùng" của kiểu Khách hủy); CancelPaymentTimeout (quá hạn chuyển khoản) chỉ hệ thống đặt.
 const (
 	CancelCustomerChangedMind = "customer_changed_mind"
 	CancelOutOfStock          = "out_of_stock"
@@ -31,6 +31,7 @@ const (
 	CancelOther               = "other"
 	CancelDraftExpired        = "draft_expired"
 	CancelDuplicate           = "duplicate"
+	CancelPaymentTimeout      = "payment_timeout"
 )
 
 // Lý do hủy theo danh sách của Nhanh (chủ shop 23/12/2026, migration 0801), thuộc kiểu Khách hủy. CancelDeleted do hệ
@@ -82,7 +83,7 @@ func (w Writer) Cancel(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, v
 	if err := w.wired(); err != nil {
 		return Order{}, err
 	}
-	if !validCancelReason(kind, reason) || !optText(note, maxCancelNoteRunes) {
+	if !validCancelReason(kind, reason, a.kind() == inventory.ActorSystem) || !optText(note, maxCancelNoteRunes) {
 		return Order{}, fmt.Errorf("%w: kiểu hủy, lý do, ghi chú hủy", ErrInvalidInput)
 	}
 	why := cancelWhy{kind: kind, reason: reason, note: note}
@@ -377,8 +378,12 @@ func setCancelReason(ctx context.Context, q *store.Queries, o *Order, why cancel
 //   - "" (không kèm kiểu): 7 lý do cũ (5 của nhân viên, draft_expired và duplicate của hệ thống) cộng 9 lý do của "Khách
 //     hủy", vì màn báo hãng hủy đơn đã gửi hãng chọn trong danh sách đó mà không gửi kiểu (phiên điều phối 24/12/2026).
 //
+// CancelPaymentTimeout chỉ nhận khi người hủy là hệ thống (system) và không kèm kiểu.
 // CancelDeleted không thuộc kiểu nào: chỉ đường xóa đơn đặt (không qua Cancel). Kiểu lạ → false.
-func validCancelReason(kind, reason string) bool {
+func validCancelReason(kind, reason string, system bool) bool {
+	if reason == CancelPaymentTimeout {
+		return system && kind == ""
+	}
 	customer := []string{
 		CancelWrongProduct, CancelShippingFee, CancelNoPrepay, CancelDuplicate, CancelUnreachable,
 		CancelCustomerChangedMind, CancelSlowDelivery, CancelBoughtInStore, CancelOther,

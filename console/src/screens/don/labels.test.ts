@@ -50,6 +50,7 @@ function schemaEnum(name: string): string[] {
 const GO_LABELS: OrderLabel[] = [
   "draft",
   "new",
+  "awaiting_payment",
   "awaiting_discount_approval",
   "awaiting_customer",
   "out_of_stock",
@@ -70,7 +71,7 @@ const GO_LABELS: OrderLabel[] = [
 const filled = (m: Readonly<Record<string, string>>, keys: string[]) => keys.filter((k) => (m[k] ?? "").trim() === "");
 
 describe("labels", () => {
-  it("17 nhãn, đúng thứ tự orderview.Labels() và đúng enum OrderLabel của hợp đồng; nhãn nào cũng có chữ", () => {
+  it("18 nhãn, đúng thứ tự orderview.Labels() và đúng enum OrderLabel của hợp đồng; nhãn nào cũng có chữ", () => {
     expect(LABEL_ORDER).toEqual(GO_LABELS);
     expect(schemaEnum("OrderLabel")).toEqual(GO_LABELS);
     expect(filled(LABEL_TEXT, GO_LABELS)).toEqual([]);
@@ -114,6 +115,7 @@ describe("labels", () => {
     expect(chipText({ label: "confirmed", cancelledViaCarrier: true })).toBe("Đã xác nhận");
     expect(chipText({ label: "new" })).toBe("Mới");
     expect(chipText({ label: "draft" })).toBe("Mới");
+    expect(chipText({ label: "awaiting_payment" })).toBe("Mới");
     expect(chipText({ label: "awaiting_discount_approval" })).toBe("Mới");
     expect(chipText({ label: "awaiting_customer" })).toBe("Chờ xác nhận");
     expect(chipText({ label: "out_of_stock" })).toBe("Hết hàng");

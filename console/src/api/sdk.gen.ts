@@ -3580,7 +3580,7 @@ export const createOrder = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Số đơn theo từng nhãn gộp (17 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)
+ * Số đơn theo từng nhãn gộp (18 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)
  *
  * Đếm trên các đơn của người bán mặc định khớp bộ lọc (kênh, nguồn, người phụ trách, khách, ngày lên, q, nghi trùng, kho); mỗi nhãn đếm bằng đúng điều kiện nhãn của listOrders. total là tổng mọi nhãn. q như listOrders, không ghi vào log.
  */
@@ -3634,7 +3634,7 @@ export const listOrderShipments = <ThrowOnError extends boolean = false>(
 /**
  * Tạo vận đơn cho đơn bằng một tài khoản hãng (vận đơn creating, lệnh tạo ở hãng chạy nền)
  *
- * Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
+ * Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa hủy → shipment_exists. Đơn chờ khách chuyển khoản → 409 awaiting_payment (TT-2). Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
  */
 export const createShipment = <ThrowOnError extends boolean = false>(
   options: Options<CreateShipmentData, ThrowOnError>,
@@ -4347,7 +4347,7 @@ export const getCustomerImport = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval (Task M2-19)
+ * Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval; chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)
  */
 export const confirmOrder = <ThrowOnError extends boolean = false>(
   options: Options<ConfirmOrderData, ThrowOnError>,
@@ -4377,7 +4377,7 @@ export const approveOrderDiscount = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19)
+ * Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng); đơn chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)
  */
 export const setOrderPending = <ThrowOnError extends boolean = false>(
   options: Options<SetOrderPendingData, ThrowOnError>,

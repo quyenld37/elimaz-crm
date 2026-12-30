@@ -13,10 +13,11 @@ import type {
 import { REASON_TEXT } from "./cancelReasons";
 import { cancelKindOf } from "./orderMenu";
 
-/** 17 nhãn theo thứ tự thanh nhãn (orderview.Labels()). */
+/** 18 nhãn theo thứ tự thanh nhãn (orderview.Labels()). */
 export const LABEL_ORDER: readonly OrderLabel[] = [
   "draft",
   "new",
+  "awaiting_payment",
   "awaiting_discount_approval",
   "awaiting_customer",
   "out_of_stock",
@@ -35,9 +36,10 @@ export const LABEL_ORDER: readonly OrderLabel[] = [
 ];
 
 export const LABEL_TEXT: Readonly<Record<OrderLabel, string>> = {
-  // Nháp, chờ duyệt giảm giá: Nhanh không có, hiện là Mới (chủ shop 23/12 bỏ duyệt giảm giá).
+  // Nháp, chờ chuyển khoản, chờ duyệt giảm giá: Nhanh không có, hiện là Mới (chủ shop 23/12 bỏ duyệt giảm giá).
   draft: "Mới",
   new: "Mới",
+  awaiting_payment: "Mới",
   awaiting_discount_approval: "Mới",
   awaiting_customer: "Chờ xác nhận",
   out_of_stock: "Hết hàng",
@@ -73,11 +75,11 @@ export function labelBeforeOf(o: object): OrderLabel | undefined {
 }
 
 /**
- * Nhãn để hiện: tên trạng thái chỉ dùng tên của Nhanh (plan, Bảng trạng thái, bản 24/12). Nháp và chờ duyệt giảm giá
- * hiện là Mới; đơn đang gửi hãng hoặc đã báo hãng hủy giữ nhãn trước đó, kèm một dòng chữ nhỏ (chipNote).
+ * Nhãn để hiện: tên trạng thái chỉ dùng tên của Nhanh (plan, Bảng trạng thái, bản 24/12). Nháp, chờ chuyển khoản và chờ
+ * duyệt giảm giá hiện là Mới; đơn đang gửi hãng hoặc đã báo hãng hủy giữ nhãn trước đó, kèm một dòng chữ nhỏ (chipNote).
  */
 export function shownLabel(o: { label: OrderLabel; labelBefore?: OrderLabel | undefined }): OrderLabel {
-  if (o.label === "draft" || o.label === "awaiting_discount_approval") return "new";
+  if (["draft", "awaiting_payment", "awaiting_discount_approval"].includes(o.label)) return "new";
   if (o.label === "sending") return o.labelBefore ?? labelBeforeOf(o) ?? "confirmed";
   if (o.label === "cancel_requested") return o.labelBefore ?? labelBeforeOf(o) ?? "shipping";
   return o.label;
@@ -126,6 +128,7 @@ export const STATUS_TEXT: Readonly<Record<OrderStatus, string>> = {
 export const PENDING_REASON_TEXT: Readonly<Record<PendingReason, string>> = {
   awaiting_customer: "Chờ xác nhận",
   out_of_stock: "Hết hàng",
+  awaiting_payment: "Chờ chuyển khoản",
   // Chỉ còn ở lịch trình của đơn cũ.
   discount_approval: "Chờ duyệt giảm giá",
 };

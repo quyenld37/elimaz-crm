@@ -230,7 +230,7 @@ func effectiveSettings(s AutoDispatchSettings) AutoDispatchSettings {
 }
 
 // excludeReason trả lý do LOẠI (rỗng: không loại). D9: chỉ đơn new/confirmed chưa có vận đơn, không chờ khách, không
-// hết hàng (chờ duyệt giảm giá không loại: D5 chặn để nhân viên thấy).
+// chờ chuyển khoản, không hết hàng (chờ duyệt giảm giá không loại: D5 chặn để nhân viên thấy).
 func excludeReason(s AutoDispatchSettings, f DispatchFacts) string {
 	waiting := (f.Status == order.StatusNew || f.Status == order.StatusConfirmed) && !f.HasShipment &&
 		(f.PendingReason == "" || f.PendingReason == order.PendingDiscountApproval)

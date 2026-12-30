@@ -55,6 +55,19 @@ func TestCancelKindOf_Table(t *testing.T) {
 	}
 }
 
+// Hủy vì quá hạn chuyển khoản (TT-2) do hệ thống đặt: luôn là Hệ thống hủy, trừ khi hãng hủy.
+func TestCancelKindOf_PaymentTimeout(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"", "customer", "out_of_stock"} {
+		if got := orderview.CancelKindOf(kind, "payment_timeout", false); got != orderview.CancelBySystem {
+			t.Errorf("kiểu %q: %q, muốn system", kind, got)
+		}
+	}
+	if got := orderview.CancelKindOf("", "payment_timeout", true); got != orderview.CancelByCarrier {
+		t.Errorf("qua hãng: %q, muốn carrier", got)
+	}
+}
+
 // Mọi bộ (kiểu bất kỳ, lý do bất kỳ, cờ hãng) ra đúng một loại thuộc CancelKinds() — tổng các loại luôn bằng số đơn hủy.
 func TestCancelKindOf_AlwaysKnown(t *testing.T) {
 	t.Parallel()
@@ -63,7 +76,7 @@ func TestCancelKindOf_AlwaysKnown(t *testing.T) {
 		reason := rapid.OneOf(
 			rapid.SampledFrom([]string{
 				"customer_changed_mind", "out_of_stock", "unreachable", "wrong_info", "other",
-				"draft_expired", "duplicate", "deleted", "wrong_product", "",
+				"draft_expired", "duplicate", "deleted", "wrong_product", "payment_timeout", "",
 			}),
 			rapid.String(),
 		).Draw(t, "reason")
@@ -74,13 +87,13 @@ func TestCancelKindOf_AlwaysKnown(t *testing.T) {
 	})
 }
 
-// 6 nhóm của Nhanh (HV5; Task 693: Chờ thu gom thuộc Đóng gói, đơn rời Đóng gói khi hãng lấy hàng như Shopee), doi-chieu-nhanh mục 3) phủ đủ 17 nhãn, mỗi nhãn đúng một nhóm, nhãn trong nhóm theo thứ tự
+// 6 nhóm của Nhanh (HV5; Task 693: Chờ thu gom thuộc Đóng gói, đơn rời Đóng gói khi hãng lấy hàng như Shopee), doi-chieu-nhanh mục 3) phủ đủ 18 nhãn, mỗi nhãn đúng một nhóm, nhãn trong nhóm theo thứ tự
 // thanh nhãn; nhóm của từng nhãn đúng bảng.
 func TestGroups_CoverLabels(t *testing.T) {
 	t.Parallel()
 	want := map[orderview.GroupKey][]orderview.LabelKey{
 		orderview.GroupConfirm: {
-			orderview.LabelDraft, orderview.LabelNew, orderview.LabelAwaitingDiscountApproval,
+			orderview.LabelDraft, orderview.LabelNew, orderview.LabelAwaitingPayment, orderview.LabelAwaitingDiscountApproval,
 			orderview.LabelAwaitingCustomer, orderview.LabelOutOfStock,
 		},
 		orderview.GroupPack: {
@@ -197,7 +210,7 @@ func axesRequested(packing, shipment string) orderview.Axes {
 	return orderview.Axes{Status: "cancel_requested", PackingStatus: packing, ShipmentStatus: shipment}
 }
 
-// Nhóm trạng thái của khối Đơn hàng ở Tổng quan (plan TQ-2): đủ 17 nhãn và 4 loại hủy (loại Hết hàng không thuộc nhóm
+// Nhóm trạng thái của khối Đơn hàng ở Tổng quan (plan TQ-2): đủ 18 nhãn và 4 loại hủy (loại Hết hàng không thuộc nhóm
 // nào).
 func TestStatusGroupOf_Table(t *testing.T) {
 	t.Parallel()
@@ -207,6 +220,7 @@ func TestStatusGroupOf_Table(t *testing.T) {
 	}{
 		orderview.LabelDraft:                    {orderview.Axes{Status: "draft"}, ""},
 		orderview.LabelNew:                      {orderview.Axes{Status: "new"}, orderview.StatusGroupNew},
+		orderview.LabelAwaitingPayment:          {orderview.Axes{Status: "new", PendingReason: "awaiting_payment"}, orderview.StatusGroupNew},
 		orderview.LabelAwaitingDiscountApproval: {orderview.Axes{Status: "new", PendingReason: "discount_approval"}, orderview.StatusGroupNew},
 		orderview.LabelAwaitingCustomer:         {orderview.Axes{Status: "new", PendingReason: "awaiting_customer"}, ""},
 		orderview.LabelOutOfStock:               {orderview.Axes{Status: "new", PendingReason: "out_of_stock"}, ""},
