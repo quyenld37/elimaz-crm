@@ -1625,6 +1625,18 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/sales/discounts
 	GetSalesDiscountsReport(ctx context.Context, params GetSalesDiscountsReportParams) (GetSalesDiscountsReportRes, error)
+	// GetSalesLedger implements getSalesLedger operation.
+	//
+	// Cùng dòng bán với getSalesRevenue nên tổng amount luôn bằng doanh thu của báo cáo
+	// đó: đơn giao hàng và đơn thay thế khi đổi hàng ghi ở ngày giao cuối, hàng khách
+	// trả hay đổi ghi trừ ở ngày kho nhận. amount là tiền hàng sau giảm giá, không
+	// gồm phí ship khách trả; phí ship là số riêng (shipping). Có vatRate, pitRate thì máy
+	// chủ tính thuế từng dòng (làm tròn tới đồng) và Tổng là cộng các dòng. Dòng
+	// cũ nhất trước. Người chỉ có quyền trên một số Page chỉ thấy đơn của các
+	// Page đó.
+	//
+	// GET /api/v1/reports/sales/ledger
+	GetSalesLedger(ctx context.Context, params GetSalesLedgerParams) (GetSalesLedgerRes, error)
 	// GetSalesOrdersReport implements getSalesOrdersReport operation.
 	//
 	// Báo cáo đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng, ngày (BC02, Task

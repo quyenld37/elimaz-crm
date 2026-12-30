@@ -21271,6 +21271,112 @@ func (s *Server) handleGetSalesDiscountsReportRequest(args [0]string, argsEscape
 	}
 }
 
+// handleGetSalesLedgerRequest handles getSalesLedger operation.
+//
+// Cùng dòng bán với getSalesRevenue nên tổng amount luôn bằng doanh thu của báo cáo
+// đó: đơn giao hàng và đơn thay thế khi đổi hàng ghi ở ngày giao cuối, hàng khách
+// trả hay đổi ghi trừ ở ngày kho nhận. amount là tiền hàng sau giảm giá, không
+// gồm phí ship khách trả; phí ship là số riêng (shipping). Có vatRate, pitRate thì máy
+// chủ tính thuế từng dòng (làm tròn tới đồng) và Tổng là cộng các dòng. Dòng
+// cũ nhất trước. Người chỉ có quyền trên một số Page chỉ thấy đơn của các
+// Page đó.
+//
+// GET /api/v1/reports/sales/ledger
+func (s *Server) handleGetSalesLedgerRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetSalesLedgerOperation,
+			ID:   "getSalesLedger",
+		}
+	)
+	params, err := decodeGetSalesLedgerParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetSalesLedgerRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetSalesLedgerOperation,
+			OperationSummary: "Sổ doanh thu của Sổ kế toán: mỗi đơn đã giao một dòng, mỗi phiếu khách trả một dòng trừ (Sổ kế toán việc 3)",
+			OperationID:      "getSalesLedger",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "channel",
+					In:   "query",
+				}: params.Channel,
+				{
+					Name: "vatRate",
+					In:   "query",
+				}: params.VatRate,
+				{
+					Name: "pitRate",
+					In:   "query",
+				}: params.PitRate,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetSalesLedgerParams
+			Response = GetSalesLedgerRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetSalesLedgerParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetSalesLedger(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetSalesLedger(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetSalesLedgerResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetSalesOrdersReportRequest handles getSalesOrdersReport operation.
 //
 // Báo cáo đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng, ngày (BC02, Task

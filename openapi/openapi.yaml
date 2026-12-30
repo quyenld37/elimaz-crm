@@ -11561,6 +11561,42 @@ paths:
                 $ref: "#/components/schemas/SalesRevenueReportResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/ledger:
+    get:
+      operationId: getSalesLedger
+      summary: 'Sổ doanh thu của Sổ kế toán: mỗi đơn đã giao một dòng, mỗi phiếu khách trả một dòng trừ (Sổ kế toán việc 3)'
+      description: |
+        Cùng dòng bán với getSalesRevenue nên tổng amount luôn bằng doanh thu của báo cáo đó: đơn giao hàng và đơn thay thế
+        khi đổi hàng ghi ở ngày giao cuối, hàng khách trả hay đổi ghi trừ ở ngày kho nhận. amount là tiền hàng sau giảm
+        giá, không gồm phí ship khách trả; phí ship là số riêng (shipping). Có vatRate, pitRate thì máy chủ tính thuế từng
+        dòng (làm tròn tới đồng) và Tổng là cộng các dòng. Dòng cũ nhất trước. Người chỉ có quyền trên một số Page chỉ thấy
+        đơn của các Page đó.
+      x-permission: report.revenue.read
+      parameters:
+        - $ref: "#/components/parameters/ReportFrom"
+        - $ref: "#/components/parameters/ReportTo"
+        - $ref: "#/components/parameters/ReportChannel"
+        - name: vatRate
+          in: query
+          required: false
+          description: 'Thuế suất GTGT tính bằng phần vạn (1% là 100, 0,5% là 50); bỏ trống: sổ không có cột thuế GTGT'
+          schema:
+            $ref: "#/components/schemas/LedgerTaxRate"
+        - name: pitRate
+          in: query
+          required: false
+          description: 'Thuế suất TNCN tính bằng phần vạn; bỏ trống: sổ không có cột thuế TNCN'
+          schema:
+            $ref: "#/components/schemas/LedgerTaxRate"
+      responses:
+        "200":
+          description: getSalesLedger
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesLedgerReportResponse"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/reports/sales/top-sellers:
     get:
       operationId: listTopSellers
@@ -30662,6 +30698,83 @@ components:
             $ref: "#/components/schemas/SalesRevenueRow"
         total:
           $ref: "#/components/schemas/SalesRevenueRow"
+    LedgerTaxRate:
+      type: integer
+      minimum: 0
+      maximum: 10000
+    SalesLedgerRow:
+      type: object
+      description: 'Một dòng sổ: một đơn đã giao (sale) hay một phiếu khách trả, đổi hàng (return, số âm). vat, pit chỉ có khi yêu cầu có thuế suất tương ứng'
+      required: [id, kind, code, date, channel, orderId, amount, shipping]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Mã đơn ở dòng bán, mã phiếu trả ở dòng trả
+        kind:
+          type: string
+          enum: [sale, return]
+        code:
+          type: string
+          description: Số hiệu chứng từ, mã đơn hay mã phiếu trả
+        date:
+          type: string
+          format: date
+          description: Ngày giao cuối của đơn, hay ngày kho nhận hàng trả (giờ Việt Nam)
+        channel:
+          $ref: "#/components/schemas/OrderChannel"
+        orderId:
+          type: string
+          format: uuid
+          description: 'Đơn mở ra khi bấm số hiệu: đơn bán, hoặc đơn trả hàng của phiếu (phiếu cũ chưa có đơn trả: đơn gốc)'
+        amount:
+          description: Tiền hàng sau giảm giá, không gồm phí ship; âm ở dòng trả
+          allOf:
+            - $ref: "#/components/schemas/SignedMoney"
+        # Phí ship khách trả của đơn; 0 ở dòng trả
+        shipping:
+          $ref: "#/components/schemas/Money"
+        vat:
+          $ref: "#/components/schemas/SignedMoney"
+        pit:
+          $ref: "#/components/schemas/SignedMoney"
+    SalesLedgerTotal:
+      type: object
+      description: Cộng các dòng
+      required: [amount, shipping]
+      properties:
+        amount:
+          $ref: "#/components/schemas/SignedMoney"
+        shipping:
+          $ref: "#/components/schemas/Money"
+        vat:
+          $ref: "#/components/schemas/SignedMoney"
+        pit:
+          $ref: "#/components/schemas/SignedMoney"
+    SalesLedgerReport:
+      type: object
+      required: [status, period, rows, total]
+      properties:
+        status:
+          type: string
+          enum: [ready]
+        period:
+          $ref: "#/components/schemas/ReportPeriod"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesLedgerRow"
+        total:
+          $ref: "#/components/schemas/SalesLedgerTotal"
+    SalesLedgerReportResponse:
+      oneOf:
+        - $ref: "#/components/schemas/SalesLedgerReport"
+        - $ref: "#/components/schemas/RunInBackground"
+      discriminator:
+        propertyName: status
+        mapping:
+          ready: "#/components/schemas/SalesLedgerReport"
+          run_in_background: "#/components/schemas/RunInBackground"
     SalesRevenueReportResponse:
       oneOf:
         - $ref: "#/components/schemas/SalesRevenueReport"
@@ -31051,15 +31164,15 @@ components:
           run_in_background: "#/components/schemas/RunInBackground"
     ReportKey:
       type: string
-      enum: [dashboard, orders, order_drilldown, carriers, best_sellers, stock, stock_movements, products, customers, discounts, revenue]
-      description: 'Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers'
+      enum: [dashboard, orders, order_drilldown, carriers, best_sellers, stock, stock_movements, products, customers, discounts, revenue, ledger]
+      description: 'Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json), ledger (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers'
     ReportParams:
       type: object
       additionalProperties: {}
       maxProperties: 30
       description: |
         Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
-        careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
+        careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q, vatRate, pitRate; products:
         status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders, phoneMasked).
         Chỉ mã, ngày, khóa lọc; trường lạ hay sai → 400 bad_params. phoneMasked: true là cột SĐT chỉ có 4 số cuối; máy chủ tự
         đặt khi người tạo thiếu customer.phone.read (PQ-6).
