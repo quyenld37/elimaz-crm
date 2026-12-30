@@ -3,12 +3,15 @@
 // Đường và thân ở phần đó là ĐỀ XUẤT theo plan kỹ thuật, chưa có trong openapi.yaml; bộ giả: console/qa/fakeTichDiem.ts.
 import type { QueryClient } from "@tanstack/react-query";
 import {
+  adjustCustomerPoints,
   getLoyaltySettings,
   listCustomerLevels,
+  listCustomerPointEntries,
   putLoyaltySettings as putLoyaltySettingsApi,
   recalcCustomerLevels,
   updateCustomerLevel,
   type CustomerLevel,
+  type PointEntry,
 } from "../api";
 import { client } from "../api/client.gen";
 import { unwrap } from "../app/errors";
@@ -61,7 +64,6 @@ export const multiplierText = (pct: number) => `×${(pct / 100).toLocaleString("
 
 // ---------- Cài đặt (API thật, TD-1) và các API chờ (TD-2 trở đi) ----------
 
-const json = (key: string) => ({ "Content-Type": "application/json", "Idempotency-Key": key });
 const key = (...parts: unknown[]) => queryKey("loyalty", ...parts);
 export const reloadLoyalty = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: key() });
 
@@ -95,38 +97,12 @@ export const updateLevel = (
 /** Xếp việc tính lại hạng cho cả shop, chạy nền (202); đang chạy thì trả lại lượt đang chạy. Xong hay chưa: `recalcRunning`. */
 export const recalcLevels = (k: string) => unwrap(recalcCustomerLevels({ headers: { "Idempotency-Key": k } }));
 
-export type PointKind = "earn" | "earn_reversal" | "redeem" | "redeem_release" | "adjust";
+export type { PointEntry };
 
-/** Một dòng sổ điểm. Sổ chỉ thêm dòng. */
-export interface PointEntry {
-  id: string;
-  createdAt: string;
-  kind: PointKind;
-  /** Phần định ghi: dương là cộng. */
-  points: number;
-  /** Phần trừ không thực hiện được vì khách đã hết điểm. */
-  shortfall: number;
-  /** Số dư sau dòng này. */
-  balance: number;
-  orderId?: string;
-  orderCode?: string;
-  /** earn_reversal: "returned" khách trả hàng, "carrier_return" hãng hoàn. */
-  cause?: "returned" | "carrier_return" | "cancelled";
-  reason?: string;
-  actorName?: string;
-}
-
-/** GET /api/v1/customers/{id}/point-entries: quyền customer.read; dòng của cả nhóm hồ sơ cùng SĐT, mới nhất trước. */
+/** Quyền customer.detail; dòng của cả nhóm hồ sơ cùng SĐT, mới nhất trước. Người xem không thấy đơn thì dòng không có mã đơn. */
 export const pointEntriesQuery = (customerId: string, query: { limit: number; cursor?: string }) => ({
   queryKey: key("entries", customerId, query),
-  queryFn: () =>
-    unwrap(
-      client.get<{ 200: { items: PointEntry[]; nextCursor?: string } }>({
-        url: "/api/v1/customers/{id}/point-entries",
-        path: { id: customerId },
-        query,
-      }),
-    ),
+  queryFn: () => unwrap(listCustomerPointEntries({ path: { id: customerId }, query })),
 });
 
 /** Điểm và hạng của một khách. */
@@ -150,7 +126,7 @@ const text = (o: object, k: string): string | null => {
 
 /**
  * Điểm và hạng trên một khách của listCustomers, getCustomer: `level`, `spent12m`, `spentToNextLevel` (TD-2), `points`
- * (TD-3, đọc bằng tay tới khi kiểu sinh có). Hệ số và tên hạng kế không nằm trên khách: lấy từ `levels`
+ * (TD-3). Hệ số và tên hạng kế không nằm trên khách: lấy từ `levels`
  * (listCustomerLevels); chưa có `levels` thì hệ số ×1, không có tên hạng kế.
  */
 export function loyaltyOf(customer: object, levels: readonly CustomerLevel[] = []): CustomerPoints {
@@ -176,14 +152,13 @@ export function loyaltyOf(customer: object, levels: readonly CustomerLevel[] = [
   };
 }
 
-/** POST /api/v1/customers/{id}/points/adjust: quyền customer.points.adjust. Trừ quá số dư → 409 points_insufficient {balance}. */
+/** Quyền customer.points.adjust. Trừ quá số dư → 409 points_insufficient kèm `balance`. */
 export const adjustPoints = (k: string, body: { customerId: string; points: number; reason: string }) =>
   unwrap(
-    client.post<{ 200: { balance: number } }>({
-      url: "/api/v1/customers/{id}/points/adjust",
+    adjustCustomerPoints({
       path: { id: body.customerId },
       body: { points: body.points, reason: body.reason },
-      headers: json(k),
+      headers: { "Idempotency-Key": k },
     }),
   );
 
