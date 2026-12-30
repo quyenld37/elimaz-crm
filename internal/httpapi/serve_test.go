@@ -3,12 +3,15 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	"elimaz.com.vn/crm/internal/adapters/cfaccess/cfaccesstest"
 	"elimaz.com.vn/crm/internal/platform/config"
@@ -53,4 +56,26 @@ func serveTyped(srv http.Handler, keys *cfaccesstest.AccessKeys, method, path, e
 	rec := httptest.NewRecorder()
 	srv.ServeHTTP(rec, req)
 	return rec
+}
+
+// putAs trả hàm gửi PUT tới path dưới tên email, mỗi lần một khóa chống trùng mới (prefix-1, prefix-2…); trả mã và thân JSON.
+func putAs(t *testing.T, srv http.Handler, keys *cfaccesstest.AccessKeys, path, prefix string) func(email, body string) (int, map[string]any) {
+	t.Helper()
+	n := 0
+	return func(email, body string) (int, map[string]any) {
+		t.Helper()
+		n++
+		rec := serveAs(srv, keys, http.MethodPut, path, email, fmt.Sprintf("%s-%d", prefix, n), body)
+		return rec.Code, decodeJSON(t, rec)
+	}
+}
+
+// auditCount trả hàm đếm dòng audit của action trên chính tenant (entity_id là mã tenant) khớp thêm điều kiện where.
+func auditCount(t *testing.T, staff *testkit.Staff, tenant uuid.UUID, action string) func(where string) int {
+	t.Helper()
+	return func(where string) int {
+		t.Helper()
+		return staff.CountIn(t, tenant, `SELECT count(*) FROM identity.audit_logs
+			WHERE action = $1 AND entity_id = $2 AND `+where, action, tenant.String())
+	}
 }

@@ -1449,6 +1449,13 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/inventory/stock/totals
 	GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (GetInventoryStockTotalsRes, error)
+	// GetInvoiceSettings implements getInvoiceSettings operation.
+	//
+	// Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự
+	// tạo nháp), version 0 (HD-1).
+	//
+	// GET /api/v1/invoice/settings
+	GetInvoiceSettings(ctx context.Context) (GetInvoiceSettingsRes, error)
 	// GetLabelBatch implements getLabelBatch operation.
 	//
 	// Trạng thái lô nhãn; url ký sẵn 5 phút khi ready (Task M3-16).
@@ -2943,6 +2950,15 @@ type Handler interface {
 	//
 	// PUT /api/v1/customer-tags/{tagId}/rule
 	PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (PutCustomerTagRuleRes, error)
+	// PutInvoiceSettings implements putInvoiceSettings operation.
+	//
+	// Ô sai luật → 422 setting_out_of_range kèm field: bật orders mà thiếu startDay, startDay
+	// không phải ngày, quá 200 sản phẩm bỏ qua hay có mã trùng, zeroSuffix quá 80 ký tự,
+	// thông tin người mua quá 200 ký tự. Đổi cài đặt không dựng lại hóa đơn đã
+	// có.
+	//
+	// PUT /api/v1/invoice/settings
+	PutInvoiceSettings(ctx context.Context, req *PutInvoiceSettingsRequest, params PutInvoiceSettingsParams) (PutInvoiceSettingsRes, error)
 	// PutLoyaltySettings implements putLoyaltySettings operation.
 	//
 	// Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;

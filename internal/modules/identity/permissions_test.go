@@ -139,6 +139,8 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"promotion.loyalty.manage": identity.ScopeShop, "customer.points.adjust": identity.ScopeNone,
 		// Bán tại quầy (PR Q-2): bán hàng, kết ca.
 		"pos.sell": identity.ScopeNone, "pos.shift": identity.ScopeNone,
+		// Hóa đơn điện tử (PR HD-1): cài đặt.
+		"invoice.settings.manage": identity.ScopeShop,
 	}
 }
 

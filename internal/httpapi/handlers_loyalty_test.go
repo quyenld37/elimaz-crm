@@ -25,13 +25,7 @@ func TestLoyaltySettings_PermissionRequired(t *testing.T) {
 	// promotion.manage (mã giảm giá) không đủ để sửa cài đặt tích điểm.
 	staff.Grant(t, tenant, staff.User(t, tenant, other, "active"), []string{"order.read", "promotion.manage"}, "all", "")
 	srv := testServer(t, staff, keys, 0)
-	n := 0
-	put := func(email, body string) (int, map[string]any) {
-		t.Helper()
-		n++
-		rec := serveAs(srv, keys, http.MethodPut, path, email, fmt.Sprintf("loyalty-%d", n), body)
-		return rec.Code, decodeJSON(t, rec)
-	}
+	put := putAs(t, srv, keys, path, "loyalty")
 	body := func(version, earnUnit int) string {
 		return fmt.Sprintf(`{"version":%d,"enabled":true,"earnUnit":%d,"redeemValue":100,"minRedeem":100,`+
 			`"maxRedeemPct":20,"skipDiscounted":false,"skipRedeemed":true}`, version, earnUnit)
@@ -61,10 +55,7 @@ func TestLoyaltySettings_PermissionRequired(t *testing.T) {
 	if got["earnUnit"] != float64(20000) || got["version"] != float64(1) {
 		t.Errorf("đọc lại: %v", got)
 	}
-	count := func(where string) int {
-		return staff.CountIn(t, tenant, `SELECT count(*) FROM identity.audit_logs
-			WHERE action = 'promotion.loyalty.update' AND entity_id = $1 AND `+where, tenant.String())
-	}
+	count := auditCount(t, staff, tenant, "promotion.loyalty.update")
 	total := count("true")
 	values := count(`before->>'earnUnit' = '10000' AND after->>'earnUnit' = '20000'
 		AND before->>'enabled' = 'false' AND after->>'enabled' = 'true'`)

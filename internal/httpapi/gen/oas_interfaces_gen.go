@@ -817,6 +817,10 @@ type GetInventoryStockTotalsRes interface {
 	getInventoryStockTotalsRes()
 }
 
+type GetInvoiceSettingsRes interface {
+	getInvoiceSettingsRes()
+}
+
 type GetLabelBatchRes interface {
 	getLabelBatchRes()
 }
@@ -1671,6 +1675,10 @@ type PutCarrierCredentialsRes interface {
 
 type PutCustomerTagRuleRes interface {
 	putCustomerTagRuleRes()
+}
+
+type PutInvoiceSettingsRes interface {
+	putInvoiceSettingsRes()
 }
 
 type PutLoyaltySettingsRes interface {

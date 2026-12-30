@@ -4357,13 +4357,13 @@ export const SEED_ROWS: readonly SeedRow[] = [
     state: "locked",
     defaultFor: ["director"],
   },
-  { id: "hoa-don-dien-tu", parentId: null, level: 1, name: "Hóa đơn điện tử", state: "locked", defaultFor: [] },
+  { id: "hoa-don-dien-tu", parentId: null, level: 1, name: "Hóa đơn điện tử", state: "ready", defaultFor: [] },
   {
     id: "hoa-don-dien-tu/cai-dat-hoa-don-dien-tu",
     parentId: "hoa-don-dien-tu",
     level: 2,
     name: "Cài đặt hóa đơn điện tử",
-    state: "locked",
+    state: "ready",
     defaultFor: [],
   },
   {
@@ -4371,7 +4371,9 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "hoa-don-dien-tu/cai-dat-hoa-don-dien-tu",
     level: 3,
     name: "Cài đặt hóa đơn điện tử",
-    state: "locked",
+    state: "ready",
+    key: "invoice.settings.manage",
+    needsKey: true,
     defaultFor: [],
   },
   {

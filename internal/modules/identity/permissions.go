@@ -232,6 +232,8 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	// Bán tại quầy (docs/plan/kenh-ban.md, việc Q-2): lập, xem hóa đơn; ca (mở, chi phí, kết, lịch sử).
 	{"pos.sell", ScopeNone},
 	{"pos.shift", ScopeNone},
+	// Hóa đơn điện tử (docs/plan/hoa-don-dien-tu.md, việc 11): cài đặt và pháp nhân xuất hóa đơn (HD-1).
+	{"invoice.settings.manage", ScopeShop},
 }
 
 // Loại phạm vi của một grant.

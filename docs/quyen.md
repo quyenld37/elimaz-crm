@@ -21,7 +21,7 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
   trong hợp đồng, luôn rỗng.
 - Quyền quản trị (loại `toàn shop`) hiện có: `identity.users.manage`, `identity.roles.manage`, `identity.view_limits.manage` (PQ-5), `platform.jobs.manage`,
   `platform.health.read`, `platform.files.manage`, `audit.read`; chính sách toàn shop của M2: `order.settings.manage`,
-  `order.source.manage` (PQ-2), `promotion.manage`, `promotion.loyalty.manage` (TD-1); của M3: `fulfillment.carrier_accounts.manage`, `fulfillment.settings.manage`; của M5:
+  `order.source.manage` (PQ-2), `promotion.manage`, `promotion.loyalty.manage` (TD-1), `invoice.settings.manage` (Hóa đơn điện tử HD-1); của M3: `fulfillment.carrier_accounts.manage`, `fulfillment.settings.manage`; của M5:
   `identity.service_keys.manage`, `order.web_intake.manage`, `content.read`, `content.manage`, `promotion.flash.manage`;
   của M6: `report.export`, `report.exports.manage`, `customer.export` (xuất, tệp xuất của người khác, danh sách khách:
   Q13, Q14 của kế hoạch M6); của M7: `reporting.launch.run`, `reporting.launch.decide` (đêm mở, QĐ-260-2); tự gửi hãng (Task 580):
@@ -183,6 +183,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `customer.points.adjust` | none | Tích điểm TD-1 | owner | Tặng, trừ điểm tay của khách; mặc định chỉ Chủ, cấp thêm cho ai thì tích dòng "Tặng, trừ điểm của khách" ở màn Phân quyền |
 | `pos.sell` | none | Bán tại quầy Q-2 | owner, store_manager, cashier, cs_lead, director | Bán tại quầy: lập và xem hóa đơn |
 | `pos.shift` | none | Bán tại quầy Q-2 | owner, store_manager, cashier, cs_lead, director | Kết ca: mở ca, chi phí, kết ca, lịch sử, Báo cáo kết ca |
+| `invoice.settings.manage` | toàn shop | Hóa đơn điện tử HD-1 | owner | Cài đặt hóa đơn điện tử: dòng Đơn hàng, luật khi xuất, thông tin người mua mặc định, pháp nhân và tài khoản hãng |
 | `order.update` | none | M2 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount`, đổi giá bán cần thêm `order.price` |
 | `order.confirm` | none | M2 | owner, controller, cs_lead, cs | Xác nhận đơn, chốt đơn nháp, mở lại đơn đã hủy (ADR-51) |
 | `order.cancel` | none | M2 | owner, controller, cs_lead, cs, director | Hủy đơn, xử lý yêu cầu hủy, đặt trạng thái chờ khách; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |

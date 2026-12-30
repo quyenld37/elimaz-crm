@@ -395,6 +395,8 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/inventory/warehouses", OperationID: "listWarehouses", Permission: "inventory.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/inventory/warehouses/{id}/pickup", OperationID: "getWarehousePickup", Permission: "shop.settings.manage", Auth: "access"},
 	{Method: "PUT", Pattern: "PUT /api/v1/inventory/warehouses/{id}/pickup", OperationID: "setWarehousePickup", Permission: "shop.settings.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/invoice/settings", OperationID: "getInvoiceSettings", Permission: "invoice.settings.manage", Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/invoice/settings", OperationID: "putInvoiceSettings", Permission: "invoice.settings.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/label-batches", OperationID: "createLabelBatch", Permission: "fulfillment.print", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/label-batches/{id}", OperationID: "getLabelBatch", Permission: "fulfillment.print", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/live-comments/{id}/claim", OperationID: "claimLiveComment", Permission: "live.operate", Write: true, IdempotencyMode: "required", Auth: "access"},
