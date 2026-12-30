@@ -195,11 +195,35 @@ CRM đứng độc lập với Nhanh nên phải **tự nối thẳng với hãn
 
 - **30/12/2026: shop xuất hóa đơn theo hộ kinh doanh.** CRM làm kiểu hộ kinh doanh: sản phẩm có Danh mục ngành nghề và Thuế cho hộ kinh doanh, hóa đơn không có dòng VAT. Kiểu công ty (VAT) khóa. Mục 5 (VAT từ 01/01/2027) không đụng tới shop.
 
+## Hãng hóa đơn có API mở (tìm 30/12/2026)
+
+Chủ shop bảo tìm hãng có API mở. Mới **đọc tài liệu**, chưa gọi thử hãng nào, chưa hỏi giá.
+
+| Hãng | Kiểu | Tài liệu API | Đọc được gì | Chưa rõ |
+|---|---|---|---|---|
+| **Viettel SInvoice** | Hãng phát hành, nối thẳng | Bản "Mô tả webservice hóa đơn điện tử" v2.0, khoảng 33 API | Lập nháp, xem trước nháp; phát hành, điều chỉnh, thay thế bằng chữ ký HSM (một lệnh) hoặc USB token, CloudCA (hai bước); hủy hóa đơn; trả mã cơ quan thuế; **có hóa đơn máy tính tiền**; chống trùng bằng `transactionUuid`, tra lại được theo mã này | Giá cho hộ kinh doanh; cách xin tài khoản thử; không thấy webhook (CRM phải tự hỏi lại trạng thái) |
+| **Tingee** | Lớp trung gian, phía sau là XCyber, HiLo, Viettel SInvoice, MISA, BKAV, Mắt Bão | Công khai, có sandbox, tự đăng ký lấy khóa trên trang của Tingee | Tạo và phát hành một lệnh (ký HSM); tạo nháp trên cổng của hãng để ký USB token; điều chỉnh, thay thế; tải PDF; gửi email; chống trùng bằng `invoiceCode` | Không có lệnh tra trạng thái, không tải XML, không xóa nháp; không nhắc hộ kinh doanh hay máy tính tiền; giá |
+| **SePay eInvoice** | Lớp trung gian, ví dụ trong tài liệu là Mắt Bão | Công khai, có sandbox | Ghi rõ dùng cho "hộ kinh doanh và doanh nghiệp"; mẫu **hóa đơn bán hàng** không có thuế; nháp, phát hành, điều chỉnh, thay thế, xóa nháp, tải PDF và XML; chống trùng bằng `reference_code` | Cách xin khóa; loại chữ ký số; không thấy webhook, máy tính tiền; giá |
+| **MISA meInvoice** | Hãng phát hành | Có trang `doc.meinvoice.vn` | Không đọc được: trang trả lỗi 451 cả hai lần thử | Mọi thứ |
+| **Mắt Bão** | Hãng phát hành, Nhanh đang nối | Không tìm thấy tài liệu công khai | Chỉ biết gián tiếp qua Nhanh, Tingee, SePay | Có bán API cho phần mềm ngoài không |
+
+**Đề xuất: Viettel SInvoice, nối thẳng.**
+
+- Được: tài liệu đầy đủ nhất trong các hãng đọc được, đủ cả luồng Nhanh đang làm (nháp, phát hành, điều chỉnh, thay thế) và thêm hủy, hóa đơn máy tính tiền; không qua trung gian nên ít chỗ hỏng hơn.
+- Mất: chưa gọi thử nên chưa chắc API thật khớp tài liệu; không có webhook.
+- Tốn: một gói hóa đơn và chữ ký số của Viettel (chưa hỏi giá).
+- Cách khác: Tingee nếu muốn thử ngay hôm nay (tự lấy khóa sandbox) hoặc muốn đổi hãng về sau mà không sửa CRM; đổi lại thêm một bên đứng giữa và thiếu lệnh tra trạng thái.
+
+**Cần kiểm thêm về luật:** các bài báo tìm được nói từ 01/07/2026 hộ kinh doanh doanh thu từ 1 tỷ đồng một năm phải dùng hóa đơn điện tử có mã cơ quan thuế hoặc hóa đơn khởi tạo từ máy tính tiền. Các bài dẫn số nghị định khác nhau và tôi chưa đọc văn bản gốc. Shop nên hỏi kế toán hoặc cơ quan thuế shop thuộc loại nào, vì loại hóa đơn quyết định cách CRM gửi sang hãng.
+
+Nguồn: tài liệu SInvoice (`docs.google.com/document/d/1pnLbebmPQBmIuEo0iOhbXgrISllt_i2K`, bản đăng trên Google Docs, chưa xác nhận với Viettel) · `developers.tingee.vn/docs/hoa-don-dien-tu/` · `developer.sepay.vn/vi/einvoice-api/v1/tong-quan`.
+
 ## Chờ chủ shop quyết
 
 | Câu hỏi | Vì sao phải hỏi | Đề xuất |
 |---|---|---|
-| Dùng hãng nào: **Mắt Bão** hay hãng khác? | CRM phải nối thẳng với hãng. Được: Mắt Bão là hãng Nhanh đang nối, luồng nháp, phát hành, điều chỉnh đã biết. Mất: chưa biết Mắt Bão có bán tài khoản API cho phần mềm ngoài Nhanh không. Tốn: một gói hóa đơn và chữ ký số. Cách khác: Hilo, hoặc hãng khác có API mở | Mắt Bão, sau khi chủ shop hỏi được tài khoản API và tôi gọi thử một lần |
+| Dùng hãng nào? | CRM phải nối thẳng với hãng; so sánh ở mục "Hãng hóa đơn có API mở" | Viettel SInvoice, sau khi chủ shop có tài khoản và tôi gọi thử một lần |
+| Shop phải xuất loại nào: hóa đơn bán hàng có mã cơ quan thuế, hay hóa đơn khởi tạo từ máy tính tiền? | Hai loại gửi sang hãng theo cách khác nhau | Hỏi kế toán hoặc cơ quan thuế |
 | **Chữ ký số** loại nào: USB token hay tập trung? | USB token: CRM chỉ tạo nháp, phát hành phải bấm bên trang của hãng. Tập trung: phát hành thẳng từ CRM, tự động được | Tập trung nếu shop đăng ký được; không thì làm luồng nháp trước |
 | Mặc định **Áp dụng xuất**: nháp tự động, phát hành tự động hay thủ công? | Phát hành rồi không sửa được | Tự động xuất hóa đơn nháp, người có quyền xem rồi bấm phát hành |
 | Tạo hóa đơn khi đơn ở trạng thái nào? | Nhanh đang để Thành công | Thành công, như Nhanh |
