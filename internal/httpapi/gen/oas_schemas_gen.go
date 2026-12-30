@@ -27576,6 +27576,7 @@ func (*ErrorStatusCode) getCatalogImportRes()               {}
 func (*ErrorStatusCode) getCatalogImportTemplateRes()       {}
 func (*ErrorStatusCode) getCatalogLaunchReadinessRes()      {}
 func (*ErrorStatusCode) getCodStatementRes()                {}
+func (*ErrorStatusCode) getCodStatementTemplateRes()        {}
 func (*ErrorStatusCode) getConversationCustomerCardRes()    {}
 func (*ErrorStatusCode) getConversationOrderContextRes()    {}
 func (*ErrorStatusCode) getConversationRes()                {}
@@ -31186,6 +31187,48 @@ func (s *GetCatalogLaunchReadinessStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+type GetCodStatementTemplateOK struct {
+	Data io.Reader
+}
+
+// Read reads data from the Data reader.
+//
+// Kept to satisfy the io.Reader interface.
+func (s GetCodStatementTemplateOK) Read(p []byte) (n int, err error) {
+	if s.Data == nil {
+		return 0, io.EOF
+	}
+	return s.Data.Read(p)
+}
+
+// GetCodStatementTemplateOKHeaders wraps GetCodStatementTemplateOK with response headers.
+type GetCodStatementTemplateOKHeaders struct {
+	ContentDisposition OptString
+	Response           GetCodStatementTemplateOK
+}
+
+// GetContentDisposition returns the value of ContentDisposition.
+func (s *GetCodStatementTemplateOKHeaders) GetContentDisposition() OptString {
+	return s.ContentDisposition
+}
+
+// GetResponse returns the value of Response.
+func (s *GetCodStatementTemplateOKHeaders) GetResponse() GetCodStatementTemplateOK {
+	return s.Response
+}
+
+// SetContentDisposition sets the value of ContentDisposition.
+func (s *GetCodStatementTemplateOKHeaders) SetContentDisposition(val OptString) {
+	s.ContentDisposition = val
+}
+
+// SetResponse sets the value of Response.
+func (s *GetCodStatementTemplateOKHeaders) SetResponse(val GetCodStatementTemplateOK) {
+	s.Response = val
+}
+
+func (*GetCodStatementTemplateOKHeaders) getCodStatementTemplateRes() {}
 
 type GetCustomerImportTemplateOK struct {
 	Data io.Reader

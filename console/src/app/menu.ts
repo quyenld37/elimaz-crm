@@ -86,7 +86,10 @@ export interface LockedGroup {
   items: readonly string[];
 }
 
-/** Mục phụ của Nhanh chưa làm: vẫn hiện dưới mục menu, có ổ khóa, không bấm được. Đúng chữ và thứ tự của plan. */
+/**
+ * Mục phụ của Nhanh chưa làm: vẫn hiện dưới mục menu, có ổ khóa, không bấm được. Đúng chữ và thứ tự của plan. Dòng nào
+ * đã có màn cùng tên (cùng mục menu) thì buildMenu thay bằng màn đó ngay tại chỗ, giữ thứ tự của Nhanh.
+ */
 export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> = {
   products: [
     {
@@ -137,13 +140,15 @@ export const LOCKED: Readonly<Partial<Record<MenuKey, readonly LockedGroup[]>>> 
   channels: [
     {
       title: "Cửa hàng",
+      // Thứ tự của Nhanh (docs/plan/kenh-ban.md, việc A1). "Bán lẻ" đã có màn; "Tìm hóa đơn", "Trả hàng" làm ở A4, A5.
       // Hóa đơn điện tử đã có màn ở `npm run dev:gia` (plan hoa-don-dien-tu.md); trang thật còn khóa tới khi nối API.
       items: [
         "Tìm hóa đơn",
+        "Hóa đơn nháp",
         "Bán lẻ",
         "Bán sỉ",
-        "Hóa đơn nháp",
         ...(import.meta.env.MODE === "gia" ? [] : ["Hóa đơn điện tử"]),
+        "Trả hàng",
         "Nợ quà tặng",
       ],
     },
@@ -179,8 +184,26 @@ export interface MenuItem {
   path: string | null;
   /** Màn con được thấy (không kể màn ẩn), theo thứ tự đã xếp của danh sách màn. */
   children: Screen[];
-  /** Dòng khóa hiện sau các màn con. */
-  locked: readonly LockedGroup[];
+  /** Các nhóm dòng hiện sau màn con: dòng khóa (chữ), xen màn con cùng tên đã mở (Screen). */
+  locked: readonly MenuGroup[];
+}
+
+/** Một nhóm dòng dưới mục menu: chữ là dòng khóa, Screen là màn con đứng đúng chỗ của dòng cùng tên. */
+export interface MenuGroup {
+  title?: string;
+  items: readonly (string | Screen)[];
+}
+
+/**
+ * Nhóm dòng của một mục theo người xem: dòng khóa trùng tên một màn được thấy thì thành màn đó. Nhóm đã có màn mà
+ * người xem không thấy màn nào thì ẩn cả nhóm (thiếu quyền thì ẩn hẳn, không để lại ổ khóa).
+ */
+function groupsFor(groups: readonly LockedGroup[], mine: readonly Screen[], all: readonly Screen[]): MenuGroup[] {
+  return groups.flatMap((g) => {
+    const has = (list: readonly Screen[]) => g.items.some((t) => list.some((s) => s.label === t));
+    if (has(all) && !has(mine)) return [];
+    return [{ ...g, items: g.items.map((t) => mine.find((s) => s.label === t) ?? t) }];
+  });
 }
 
 export interface MenuSection {
@@ -209,7 +232,8 @@ export function buildMenu(screens: readonly Screen[], grants: readonly Grant[], 
     for (const spec of sec.items) {
       const children = byKey.get(spec.key) ?? [];
       const first = children[0];
-      const locked = LOCKED[spec.key] ?? [];
+      const all = screens.filter((s) => s.hidden !== true && menuItemFor(s) === spec.key);
+      const locked = groupsFor(LOCKED[spec.key] ?? [], children, all);
       // Tổng quan luôn hiện như Nhanh; thiếu quyền thì bấm vào thấy NoAccess.
       const overview = spec.key === "home" && screens.some((s) => s.path === OVERVIEW_PATH);
       // Mục toàn dòng khóa chỉ để chủ shop thấy việc còn lại; chưa biết ai là chủ (owner undefined) thì vẫn hiện.

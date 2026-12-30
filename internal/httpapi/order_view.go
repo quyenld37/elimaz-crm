@@ -190,6 +190,7 @@ func orderExempt() map[string]string {
 		"getCatalogImportTemplate":   "tệp mẫu nhập sản phẩm, không có đơn",
 		"getCustomerImportTemplate":  "tệp mẫu nhập khách, không có đơn",
 		"getFallbackTemplate":        "tệp mẫu lên đơn dự phòng, không có đơn",
+		"getCodStatementTemplate":    "tệp mẫu bảng kê COD, không có đơn",
 		"exportAffiliatePayoutRun":   "tệp chi trả gộp theo CTV, không có đơn",
 	}
 }

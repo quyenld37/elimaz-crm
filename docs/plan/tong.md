@@ -30,7 +30,7 @@ Tiến độ từng module xem ở `trang-thai.md`, mục "Đang ở đâu". C�
 | Mới 30/12 (chủ shop: "cái này ok", "Chốt, viết plan") | Tích điểm, hạng thành viên | `tich-diem.md` | Bản 1, 30/12, chờ duyệt | Cài đặt tích điểm, 5 hạng, sổ điểm, tiêu điểm khi lên đơn |
 | Mới 30/12 (chủ shop: "làm giống như nhanh đang làm", "Viết plan đi") | Hóa đơn điện tử | `hoa-don-dien-tu.md` | Bản 1, 30/12, chờ duyệt | Pháp nhân, ghép tên sản phẩm, nháp và phát hành hóa đơn cho đơn Thành công, điều chỉnh khi hoàn trả; hộ kinh doanh; chạy với hãng giả, chưa chọn hãng |
 | 11 (chủ shop 27/12: mở khóa) | Website | `website.md` | Bản 2, đã duyệt 27/12 | Quản lý nhiều website; đợt này chỉ ELIMAZ: Banner, Bộ phối, Hãng giao, Nhận đơn, Cài đặt, Khóa kết nối |
-| Khóa hết, tới khi duyệt bản 2 | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Bản 1 duyệt 24/12; **bản 2 (30/12) chờ duyệt** | Bản 2: bán tại quầy (bán lẻ, trả hàng, kết ca), rồi Shopee và TikTok Shop. Menu vẫn khóa hết tới khi chủ shop duyệt |
+| 12 (chủ shop 30/12: mở khóa) | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Bản 2, đã duyệt 30/12 | Bán tại quầy (bán lẻ, trả hàng, kết ca) làm trước; Shopee và TikTok Shop chờ shop có gian hàng |
 | Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Đã duyệt 24/12 | Đưa từng màn về đúng chỗ |
 
 Thứ tự làm là số ở cột Thứ tự (bản chủ shop chốt 20/12, sửa 23/12 và 24/12). Mẫu in và SPX là thứ Đơn hàng cần khi chạy thật; nếu muốn bán thử sớm thì đưa việc 3 của Cài đặt lên trước.
@@ -61,7 +61,7 @@ Thứ tự làm là số ở cột Thứ tự (bản chủ shop chốt 20/12, s�
 
 **Khóa menu, chưa làm:** Live và Sổ kế toán (chủ shop 24/12). Tới lượt Live thì dùng `live.md`, sau khi Đơn hàng nối xong API thật.
 
-**Khóa, chưa hẹn ngày:** Kênh bán. Tiền COD mở khóa 30/12, đổi tên Đối soát COD (`tien-cod.md` bản 2).
+**Khóa, chưa hẹn ngày:** không còn mục nào. Tiền COD mở khóa 30/12, đổi tên Đối soát COD (`tien-cod.md` bản 2). Kênh bán mở khóa 30/12 (`kenh-ban.md` bản 2).
 
 Việc đang khóa thì không dựng màn, không viết API. Chỉ mở khóa khi chủ shop nói. Hai mốc bắt buộc phải mở sớm nằm ở mục "Phải mở khóa trước một mốc".
 
