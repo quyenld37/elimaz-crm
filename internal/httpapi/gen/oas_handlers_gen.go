@@ -5837,7 +5837,8 @@ func (s *Server) handleCountCareTasksRequest(args [0]string, argsEscaped bool, w
 // handleCountCodStatementsRequest handles countCodStatements operation.
 //
 // Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
-// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+// chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và
+// cùng bộ lọc với danh sách (Task 647, B7, DS-1).
 //
 // GET /api/v1/cod-statements/counts
 func (s *Server) handleCountCodStatementsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5870,15 +5871,39 @@ func (s *Server) handleCountCodStatementsRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CountCodStatementsOperation,
-			OperationSummary: "Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7)",
+			OperationSummary: "Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và cùng bộ lọc với danh sách (Task 647, B7, DS-1)",
 			OperationID:      "countCodStatements",
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "status",
+					In:   "query",
+				}: params.Status,
+				{
 					Name: "carrierAccountId",
 					In:   "query",
 				}: params.CarrierAccountId,
+				{
+					Name: "createdFrom",
+					In:   "query",
+				}: params.CreatedFrom,
+				{
+					Name: "createdTo",
+					In:   "query",
+				}: params.CreatedTo,
+				{
+					Name: "trackingCode",
+					In:   "query",
+				}: params.TrackingCode,
+				{
+					Name: "orderCode",
+					In:   "query",
+				}: params.OrderCode,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
 			},
 			Raw: r,
 		}
@@ -27357,7 +27382,8 @@ func (s *Server) handleListCodOverdueRequest(args [0]string, argsEscaped bool, w
 
 // handleListCodStatementsRequest handles listCodStatements operation.
 //
-// Bảng kê COD, mới nhất trước (Task M3-31).
+// Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo,
+// mã vận đơn, mã đơn, ID (Task M3-31, DS-1).
 //
 // GET /api/v1/cod-statements
 func (s *Server) handleListCodStatementsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -27390,7 +27416,7 @@ func (s *Server) handleListCodStatementsRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListCodStatementsOperation,
-			OperationSummary: "Bảng kê COD, mới nhất trước (Task M3-31)",
+			OperationSummary: "Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo, mã vận đơn, mã đơn, ID (Task M3-31, DS-1)",
 			OperationID:      "listCodStatements",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -27403,6 +27429,26 @@ func (s *Server) handleListCodStatementsRequest(args [0]string, argsEscaped bool
 					Name: "carrierAccountId",
 					In:   "query",
 				}: params.CarrierAccountId,
+				{
+					Name: "createdFrom",
+					In:   "query",
+				}: params.CreatedFrom,
+				{
+					Name: "createdTo",
+					In:   "query",
+				}: params.CreatedTo,
+				{
+					Name: "trackingCode",
+					In:   "query",
+				}: params.TrackingCode,
+				{
+					Name: "orderCode",
+					In:   "query",
+				}: params.OrderCode,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
 				{
 					Name: "cursor",
 					In:   "query",
