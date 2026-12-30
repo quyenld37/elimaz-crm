@@ -344,7 +344,7 @@ function BuyerFields({
                 placeholder="VD: 0987 112 233"
                 inputMode="tel"
                 maxLength={15}
-                {...(d.phone.includes("*") ? { help: TEXT_PHONE_HIDDEN } : {})}
+                {...(d.phone.includes("*") && shown("phone") === undefined ? { help: TEXT_PHONE_HIDDEN } : {})}
                 error={shown("phone")}
                 value={d.phone}
                 onChange={(e) => {
