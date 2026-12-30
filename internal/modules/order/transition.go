@@ -151,6 +151,8 @@ func stateError(err error) error {
 	switch {
 	case errors.Is(err, state.ErrAddressIncomplete):
 		return ErrAddressIncomplete
+	case errors.Is(err, state.ErrAwaitingPayment):
+		return ErrAwaitingPayment
 	case errors.Is(err, state.ErrNeedsApproval):
 		return ErrNeedsApproval
 	default:

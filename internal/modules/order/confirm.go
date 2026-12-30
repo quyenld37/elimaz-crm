@@ -16,10 +16,12 @@ import (
 // so version người gọi gửi lên, đổi trạng thái chỉ qua applyTransition, trong tx của bên gọi (WriteTx); bên gọi ghi
 // audit bằng Order.AuditFields.
 
-// Lý do chờ nhân viên đặt được bằng SetPending (CHECK của ord.orders.pending_reason).
+// Lý do chờ đặt được bằng SetPending (CHECK của ord.orders.pending_reason). Hai lý do đầu nhân viên đặt;
+// PendingAwaitingPayment (chờ khách chuyển khoản, migration 0897) do hệ thống đặt cho đơn web, gỡ bằng ClearPending.
 const (
 	PendingAwaitingCustomer = "awaiting_customer"
 	PendingOutOfStock       = "out_of_stock"
+	PendingAwaitingPayment  = "awaiting_payment"
 )
 
 // reasonDiscountApproved là lý do của dòng lịch sử bỏ chờ duyệt giảm giá (CHECK ^[a-z][a-z0-9_]*$).
@@ -28,7 +30,7 @@ const reasonDiscountApproved = "discount_approved"
 // Confirm xác nhận đơn new (lý do chờ rỗng, awaiting_customer, out_of_stock) hoặc chốt đơn draft sang confirmed. Đơn chưa
 // có địa chỉ thì lấy địa chỉ mặc định của khách (fillDefaultAddress); vẫn chưa đủ → ErrAddressIncomplete.
 // Ghi confirmed_at, confirmed_by, bỏ hạn nháp. Đơn chờ duyệt giảm giá: ErrNeedsApproval, trừ khi a có quyền duyệt (a.CanApproveDiscount) — khi đó ghi duyệt (như ApproveDiscount) rồi xác
-// nhận trong cùng lần. Trạng thái khác → ErrInvalidTransition; version khác → ErrVersionConflict; không có đơn của
+// nhận trong cùng lần. Đơn chờ khách chuyển khoản: ErrAwaitingPayment, ai cũng vậy. Trạng thái khác → ErrInvalidTransition; version khác → ErrVersionConflict; không có đơn của
 // người bán sellerID → ErrNotFound. Trả đơn đọc lại như Get.
 func (w Writer) Confirm(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, a Actor, now time.Time,
 ) (Order, error) {
@@ -73,14 +75,15 @@ func (w Writer) ApproveDiscount(ctx context.Context, tx pgx.Tx, sellerID, id uui
 	})
 }
 
-// SetPending đặt hoặc bỏ (reason rỗng) lý do chờ awaiting_customer, out_of_stock của đơn new. Lý do khác →
-// ErrInvalidInput; đơn không ở new → ErrInvalidTransition; đơn chờ duyệt giảm giá → ErrNeedsApproval (lý do này chỉ bỏ
-// được bằng duyệt); version khác → ErrVersionConflict. Lý do đang đúng là reason → trả đơn, không ghi gì.
+// SetPending đặt lý do chờ awaiting_customer, out_of_stock, awaiting_payment của đơn new, hoặc bỏ (reason rỗng) hai lý
+// do đầu. Lý do khác → ErrInvalidInput; đơn không ở new → ErrInvalidTransition; đơn chờ duyệt giảm giá →
+// ErrNeedsApproval (lý do này chỉ bỏ được bằng duyệt); đơn chờ khách chuyển khoản → ErrAwaitingPayment (chỉ gỡ được bằng
+// ClearPending); version khác → ErrVersionConflict. Lý do đang đúng là reason → trả đơn, không ghi gì.
 func (w Writer) SetPending(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, reason string,
 	a Actor, now time.Time,
 ) (Order, error) {
 	switch reason {
-	case "", PendingAwaitingCustomer, PendingOutOfStock:
+	case "", PendingAwaitingCustomer, PendingOutOfStock, PendingAwaitingPayment:
 	default:
 		return Order{}, fmt.Errorf("%w: lý do chờ %q", ErrInvalidInput, reason)
 	}
@@ -92,8 +95,24 @@ func (w Writer) SetPending(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUI
 			return ErrNeedsApproval
 		case o.PendingReason == reason:
 			return nil
+		case o.PendingReason == PendingAwaitingPayment:
+			return ErrAwaitingPayment
 		}
 		return w.applyTransition(ctx, tx, o, state.New, reason, "", a, now.UTC())
+	})
+}
+
+// ClearPending gỡ lý do chờ khách chuyển khoản (awaiting_payment) của đơn new: đơn vẫn new, hết lý do chờ, đi tiếp như
+// đơn mới. Đơn không chờ chuyển khoản → ErrInvalidTransition; version khác → ErrVersionConflict; không có đơn →
+// ErrNotFound.
+func (w Writer) ClearPending(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, version int64, a Actor,
+	now time.Time,
+) (Order, error) {
+	return changeLocked(ctx, tx, sellerID, id, version, func(o *Order) error {
+		if o.Status != StatusNew || o.PendingReason != PendingAwaitingPayment {
+			return fmt.Errorf("%w: đơn %s không chờ chuyển khoản", ErrInvalidTransition, o.Status)
+		}
+		return w.applyTransition(ctx, tx, o, state.New, "", "", a, now.UTC())
 	})
 }
 

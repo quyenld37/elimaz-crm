@@ -1,10 +1,11 @@
 // Hóa đơn bán lẻ đã lưu → giá trị các từ khóa của mẫu in "Hóa đơn bán lẻ" (docs/plan/kenh-ban.md, việc A7). Hàm thuần:
-// không gọi API, không đụng màn hình. Mẫu và từ khóa: shared/in/printTemplates.ts (BILL_KIND_PRINT), shopTemplates.ts.
-import { BILL_KIND_PRINT, printDoc, type Values } from "../../shared/in/printTemplates";
+// không gọi API, không đụng màn hình. Mẫu gốc: shared/in/printTemplates.ts
+// (BILL_KIND_PRINT); từ khóa: internal/modules/fulfillment/print_keywords.json.
+import type { PosBill } from "../../api";
+import { printDoc, type PrintKind, type Values } from "../../shared/in/printTemplates";
 import { shopValues } from "../../shared/in/printData";
 import { formatCount, formatDateTime, formatMoney } from "../../shared/khung";
 import type { ShopProfile } from "../../shared/shopProfile";
-import type { PosBill } from "./pendingApi";
 
 /** Số tiền chỉ in khi khác 0: mẫu ẩn cả dòng khi từ khóa trống. */
 /** Giấy in giữ lâu: luôn đủ ngày, tháng, năm ("30/12/2026 14:05"), không ghi "hôm nay" như trên màn. */
@@ -49,5 +50,6 @@ export function billValues(b: PosBill, shop: ShopProfile): Values {
   };
 }
 
-/** Tài liệu đem in của một hóa đơn. */
-export const billDoc = (b: PosBill, shop: ShopProfile): string => printDoc(BILL_KIND_PRINT, [billValues(b, shop)]);
+/** Tài liệu đem in của một hóa đơn; `kind` là mẫu của shop, chưa lưu thì mẫu gốc. */
+export const billDoc = (kind: PrintKind, b: PosBill, shop: ShopProfile): string =>
+  printDoc(kind, [billValues(b, shop)]);

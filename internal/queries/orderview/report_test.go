@@ -60,8 +60,8 @@ func TestReportColumnOf_AlwaysKnown(t *testing.T) {
 		t.Fatalf("ReportColumns() = %v, mong 17 cột khác nhau", columns)
 	}
 	axes := everyAxes()
-	if len(axes) != 7*4*3*10 {
-		t.Fatalf("có %d tổ hợp trục, mong %d", len(axes), 7*4*3*10)
+	if len(axes) != 7*5*3*10 {
+		t.Fatalf("có %d tổ hợp trục, mong %d", len(axes), 7*5*3*10)
 	}
 	for _, a := range axes {
 		for _, kind := range orderview.CancelKinds() {
@@ -77,7 +77,7 @@ func TestReportColumnOf_AlwaysKnown(t *testing.T) {
 func everyAxes() []orderview.Axes {
 	var out []orderview.Axes
 	for _, status := range []string{"draft", "new", "confirmed", "cancel_requested", "cancelled", "delivered", "returned"} {
-		for _, pending := range []string{"", "awaiting_customer", "out_of_stock", "discount_approval"} {
+		for _, pending := range []string{"", "awaiting_customer", "out_of_stock", "discount_approval", "awaiting_payment"} {
 			for _, packing := range []string{"none", "picking", "packed"} {
 				for _, ship := range []string{
 					"", "creating", "awaiting_pickup", "shipping", "delivery_failed", "returning", "returned", "delivered",

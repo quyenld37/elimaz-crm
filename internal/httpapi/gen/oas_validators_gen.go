@@ -5788,6 +5788,8 @@ func (s CancelReason) Validate() error {
 		return nil
 	case "deleted":
 		return nil
+	case "payment_timeout":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
@@ -27284,6 +27286,8 @@ func (s OrderLabel) Validate() error {
 		return nil
 	case "new":
 		return nil
+	case "awaiting_payment":
+		return nil
 	case "awaiting_discount_approval":
 		return nil
 	case "awaiting_customer":
@@ -30445,6 +30449,8 @@ func (s PendingReason) Validate() error {
 	case "out_of_stock":
 		return nil
 	case "discount_approval":
+		return nil
+	case "awaiting_payment":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -53925,6 +53931,8 @@ func (s WebOrderLabel) Validate() error {
 	case "draft":
 		return nil
 	case "new":
+		return nil
+	case "awaiting_payment":
 		return nil
 	case "awaiting_discount_approval":
 		return nil

@@ -94,8 +94,8 @@ export const screens: readonly ScreenRoute[] = [
     label: "Báo cáo",
     group: "Báo cáo",
     permission: "report.sales.read",
-    orPermissions: ["report.inventory.read"],
-    // Báo cáo kết ca là màn của bán tại quầy (src/screens/quay), vẫn sáng mục "Báo cáo".
+    // Báo cáo kết ca (pos.shift) là màn của bán tại quầy (src/screens/quay), vẫn sáng mục "Báo cáo".
+    orPermissions: ["report.inventory.read", "pos.shift"],
     also: [...[...REPORTS, ...MOVED].map((s) => s.path), SHIFT_REPORT_PATH],
     order: 20,
     element: <ReportIndex />,

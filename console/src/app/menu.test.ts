@@ -92,8 +92,8 @@ describe("buildMenu", () => {
   });
 
   it("Kênh bán, Cửa hàng: Bán lẻ là màn thật đứng đúng chỗ của Nhanh, các dòng còn lại khóa; Sàn TMĐT khóa hết", () => {
-    const list = [...SCREENS, scr("/kenh-ban/ban-le/moi", "Bán lẻ", "Kênh bán", "order.create")];
-    const item = flat(buildMenu(list, [...ALL_GRANTS, grant("order.create")])).find((i) => i.key === "channels");
+    const list = [...SCREENS, scr("/kenh-ban/ban-le/moi", "Bán lẻ", "Kênh bán", "pos.sell")];
+    const item = flat(buildMenu(list, [...ALL_GRANTS, grant("pos.sell")])).find((i) => i.key === "channels");
     expect(item?.path).toBe("/kenh-ban/ban-le/moi");
     expect(item?.children.map((c) => c.label)).toEqual(["Bán lẻ"]);
     expect(item?.locked.map((g) => g.title)).toEqual(["Cửa hàng", "Sàn TMĐT"]);
@@ -110,12 +110,12 @@ describe("buildMenu", () => {
   });
 
   it("Kênh bán: thiếu quyền Bán tại quầy thì không thấy nhóm Cửa hàng; nhân viên không còn gì thì ẩn cả mục", () => {
-    const list = [...SCREENS, scr("/kenh-ban/ban-le/moi", "Bán lẻ", "Kênh bán", "order.create")];
+    const list = [...SCREENS, scr("/kenh-ban/ban-le/moi", "Bán lẻ", "Kênh bán", "pos.sell")];
     const owner = flat(buildMenu(list, ALL_GRANTS, true)).find((i) => i.key === "channels");
     expect(owner?.path).toBeNull();
     expect(owner?.locked.map((g) => g.title)).toEqual(["Sàn TMĐT"]);
     expect(flat(buildMenu(list, ALL_GRANTS, false)).some((i) => i.key === "channels")).toBe(false);
-    const staff = flat(buildMenu(list, [grant("order.create")], false)).find((i) => i.key === "channels");
+    const staff = flat(buildMenu(list, [grant("pos.sell")], false)).find((i) => i.key === "channels");
     expect(staff?.children.map((c) => c.path)).toEqual(["/kenh-ban/ban-le/moi"]);
   });
 

@@ -3,10 +3,11 @@
 import { Link } from "react-router";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { listPosReturns, type PosReturn, type PosReturnLine } from "../../api";
+import { unwrap } from "../../app/errors";
 import { CodeLink, LockedItems, Money, formatCount, listTime } from "../../shared/khung";
 import { Buyer, DocCard, DocTable, FIND_PATH, Goods, POS_KEYS, priceCols, type DocCol } from "./billParts";
 import { DocScreen } from "./DocScreen";
-import { listPosReturns, type PosReturn, type PosReturnLine } from "./pendingApi";
 
 const RIGHT = "text-right";
 
@@ -99,7 +100,7 @@ export function PosReturnList() {
         title: "Không có phiếu trả nào",
         text: "Phiếu trả lập từ chi tiết hóa đơn: bấm Tìm hóa đơn, mở hóa đơn khách mang tới rồi bấm Tạo phiếu trả hàng.",
       }}
-      fetch={listPosReturns}
+      fetch={(query) => unwrap(listPosReturns({ query }))}
       actions={
         <>
           <LockedItems items={["Thêm mới", "Thao tác"]} />

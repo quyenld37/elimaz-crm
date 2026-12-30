@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Printer, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { queryKey } from "../../app/queryClient";
 import {
   DialogBar,
   DialogPending,
@@ -13,6 +12,7 @@ import {
   LoadingLines,
   LockedItems,
   Money,
+  PERM,
   Section,
   SmallFact,
   displayPhone,
@@ -21,9 +21,9 @@ import {
   useLinkParams,
   usePerms,
 } from "../../shared/khung";
-import { BILL_PARAM, Goods, POS_KEYS, ReturnBadge, payLines } from "./billParts";
+import type { PosBill } from "../../api";
+import { BILL_PARAM, Goods, ReturnBadge, billQuery, payLines } from "./billParts";
 import { BillReprint } from "./BillPrint";
-import { PERM_POS_RETURN, getPosSale, type PosBill } from "./pendingApi";
 import { Row } from "./PosPay";
 import { PosReturnForm } from "./PosReturnForm";
 import { returnableQty } from "./returnMoney";
@@ -45,10 +45,10 @@ export function BillDetailHost() {
 }
 
 function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
-  const q = useQuery({ queryKey: queryKey(POS_KEYS.sales, "one", id), queryFn: () => getPosSale(id) });
+  const q = useQuery(billQuery(id));
   const [returning, setReturning] = useState(false);
   const [printing, setPrinting] = useState(false);
-  const canReturn = usePerms().can(PERM_POS_RETURN);
+  const canReturn = usePerms().can(PERM.posReturn);
   const bill = q.data;
   return (
     <FullDialog title="Chi tiết hóa đơn" text="Món, tiền, thanh toán và lịch sử của hóa đơn bán lẻ" onClose={onClose}>

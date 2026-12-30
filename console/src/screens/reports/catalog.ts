@@ -20,6 +20,7 @@ export const REPORT_ACCESS = {
   source: sales("report.channel.read", "report.source.read"),
   sellers: sales("report.best_sellers.read"),
   stock: { permission: "report.inventory.read" },
+  shift: { permission: "pos.shift" },
 } as const satisfies Record<string, ReportAccessRule>;
 
 export interface ReportItem {
@@ -34,7 +35,7 @@ export interface ReportGroup {
 }
 
 export const LEDGER_PATH = "/bao-cao/so-ke-toan";
-/** Báo cáo kết ca của bán tại quầy: màn nằm ở src/screens/quay (tự đăng ký đường này), quyền tạm như báo cáo Doanh thu. */
+/** Báo cáo kết ca của bán tại quầy: màn nằm ở src/screens/quay (tự đăng ký đường này), quyền Kết ca. */
 export const SHIFT_REPORT_PATH = "/bao-cao/ket-ca";
 
 const later = (...titles: string[]): ReportItem[] => titles.map((title) => ({ title }));
@@ -107,7 +108,7 @@ export const CATALOG: readonly ReportGroup[] = [
   {
     title: "Bán lẻ",
     items: [
-      { title: "Báo cáo kết ca", path: SHIFT_REPORT_PATH, access: REPORT_ACCESS.revenue },
+      { title: "Báo cáo kết ca", path: SHIFT_REPORT_PATH, access: REPORT_ACCESS.shift },
       ...later(
         "Tổng quan",
         "Theo nhân viên",

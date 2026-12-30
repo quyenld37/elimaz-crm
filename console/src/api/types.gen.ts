@@ -2310,7 +2310,7 @@ export type OrderCounts = {
         count: number;
     }>;
     /**
-     * Đủ 17 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
+     * Đủ 18 nhãn theo thứ tự thanh nhãn, nhãn không có đơn là 0
      */
     labels: Array<{
         label: OrderLabel;
@@ -2871,7 +2871,7 @@ export type WebOrderStatus = 'draft' | 'new' | 'confirmed' | 'cancel_requested' 
 /**
  * Nhãn gộp gửi website — OrderLabel cộng deleted (đơn đã bị shop xóa). Giữ đủ giá trị của OrderLabel (TestWebOrderEnumsCoverOrder).
  */
-export type WebOrderLabel = 'draft' | 'new' | 'awaiting_discount_approval' | 'awaiting_customer' | 'out_of_stock' | 'confirmed' | 'packing' | 'packed' | 'sending' | 'awaiting_pickup' | 'shipping' | 'delivery_failed' | 'returning' | 'cancel_requested' | 'cancelled' | 'delivered' | 'returned' | 'deleted';
+export type WebOrderLabel = 'draft' | 'new' | 'awaiting_payment' | 'awaiting_discount_approval' | 'awaiting_customer' | 'out_of_stock' | 'confirmed' | 'packing' | 'packed' | 'sending' | 'awaiting_pickup' | 'shipping' | 'delivery_failed' | 'returning' | 'cancel_requested' | 'cancelled' | 'delivered' | 'returned' | 'deleted';
 
 export type WebCancelOrderBody = {
     /**
@@ -3839,7 +3839,7 @@ export type OrderStatus = 'draft' | 'new' | 'confirmed' | 'cancel_requested' | '
 /**
  * Nhãn gộp của đơn (internal/queries/orderview, Task M2-08; sending từ M3 Task M3-28), đúng thứ tự thanh nhãn
  */
-export type OrderLabel = 'draft' | 'new' | 'awaiting_discount_approval' | 'awaiting_customer' | 'out_of_stock' | 'confirmed' | 'packing' | 'packed' | 'sending' | 'awaiting_pickup' | 'shipping' | 'delivery_failed' | 'returning' | 'cancel_requested' | 'cancelled' | 'delivered' | 'returned';
+export type OrderLabel = 'draft' | 'new' | 'awaiting_payment' | 'awaiting_discount_approval' | 'awaiting_customer' | 'out_of_stock' | 'confirmed' | 'packing' | 'packed' | 'sending' | 'awaiting_pickup' | 'shipping' | 'delivery_failed' | 'returning' | 'cancel_requested' | 'cancelled' | 'delivered' | 'returned';
 
 /**
  * Nhóm của Nhanh trên thanh danh sách đơn (Task 635): confirm Xác nhận, pack Đóng gói, ship Đang chuyển, done Thành công, returns Chuyển hoàn, cancel Hủy (orderview.Groups)
@@ -3852,7 +3852,7 @@ export type OrderGroup = 'confirm' | 'pack' | 'ship' | 'done' | 'returns' | 'can
 export type OrderStatusGroup = 'new' | 'packing' | 'shipping' | 'cancelled_returned';
 
 /**
- * Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm nháp, chờ duyệt giảm giá), awaiting Chờ xác nhận, confirmed Đã xác nhận, out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang đóng gói, packed Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển, delivered Thành công, failed Thất bại, cancel_customer Khách hủy, cancel_system Hệ thống hủy, cancel_carrier HVC hủy, returning Đang hoàn, return_confirm Xác nhận hoàn (luôn 0), returned Đã hoàn
+ * Cột của báo cáo Đơn hàng theo trạng thái (orderview.ReportColumnOf): new Mới (gồm nháp, chờ chuyển khoản, chờ duyệt giảm giá), awaiting Chờ xác nhận, confirmed Đã xác nhận, out_of_stock Hết hàng, transfer Đổi kho hàng (luôn 0), packing Đang đóng gói, packed Đã đóng gói, awaiting_pickup Chờ thu gom, shipping Đang chuyển, delivered Thành công, failed Thất bại, cancel_customer Khách hủy, cancel_system Hệ thống hủy, cancel_carrier HVC hủy, returning Đang hoàn, return_confirm Xác nhận hoàn (luôn 0), returned Đã hoàn
  */
 export type OrderReportColumn = 'new' | 'awaiting' | 'confirmed' | 'out_of_stock' | 'transfer' | 'packing' | 'packed' | 'awaiting_pickup' | 'shipping' | 'delivered' | 'failed' | 'cancel_customer' | 'cancel_system' | 'cancel_carrier' | 'returning' | 'return_confirm' | 'returned';
 
@@ -3872,19 +3872,19 @@ export type OrderType = 'ship' | 'exchange' | 'customer_return';
 export type OrderPackStep = 'to_send' | 'to_pack' | 'to_pickup';
 
 /**
- * Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, đơn trùng do hệ thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ getOrder điền (phản hồi của lệnh ghi không có)
+ * Loại hủy theo Nhanh của đơn đã hủy (Task 635, orderview.CancelKindOf): customer Khách hủy, out_of_stock Hết hàng, system Hệ thống hủy (nháp quá hạn, quá hạn chuyển khoản, đơn trùng do hệ thống gộp, đơn bị xóa), carrier HVC hủy (hủy qua hãng, dù lý do là gì). Đơn có kiểu hủy nhân viên chọn thì theo kiểu đó; đơn cũ suy từ lý do. Ở Order chỉ getOrder điền (phản hồi của lệnh ghi không có)
  */
 export type OrderCancelKind = 'customer' | 'out_of_stock' | 'system' | 'carrier';
 
 /**
- * Lý do đơn mới còn chờ; không có trường này nghĩa là không chờ
+ * Lý do đơn mới còn chờ (awaiting_payment chờ khách chuyển khoản, hệ thống đặt); không có trường này nghĩa là không chờ
  */
-export type PendingReason = 'awaiting_customer' | 'out_of_stock' | 'discount_approval';
+export type PendingReason = 'awaiting_customer' | 'out_of_stock' | 'discount_approval' | 'awaiting_payment';
 
 /**
- * Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, deleted do hệ thống đặt; duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy
+ * Lý do hủy (Q18, thêm lý do của Nhanh); draft_expired, payment_timeout (quá hạn chuyển khoản), deleted do hệ thống đặt; duplicate do hệ thống đặt hoặc nhân viên chọn ở kiểu Khách hủy
  */
-export type CancelReason = 'customer_changed_mind' | 'out_of_stock' | 'unreachable' | 'wrong_info' | 'other' | 'draft_expired' | 'duplicate' | 'wrong_product' | 'shipping_fee_high' | 'no_prepay' | 'slow_delivery' | 'bought_in_store' | 'deleted';
+export type CancelReason = 'customer_changed_mind' | 'out_of_stock' | 'unreachable' | 'wrong_info' | 'other' | 'draft_expired' | 'duplicate' | 'wrong_product' | 'shipping_fee_high' | 'no_prepay' | 'slow_delivery' | 'bought_in_store' | 'deleted' | 'payment_timeout';
 
 export type CouponRejectReason = 'not_found' | 'disabled' | 'not_started' | 'expired' | 'exhausted' | 'min_subtotal' | 'channel' | 'bound_other' | 'customer_limit' | 'seller' | 'zero_discount';
 
@@ -4956,7 +4956,7 @@ export type UpdateOrderRequest = {
 export type SetOrderPendingRequest = {
     version: number;
     /**
-     * Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval)
+     * Bỏ trống → bỏ lý do chờ (không bỏ được discount_approval, awaiting_payment)
      */
     reason?: 'awaiting_customer' | 'out_of_stock';
 };

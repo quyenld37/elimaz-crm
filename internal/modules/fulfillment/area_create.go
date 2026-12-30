@@ -232,7 +232,8 @@ func (s *Service) sendCreate(ctx context.Context, tx pgx.Tx, q *store.Queries, t
 	return s.ShipmentView(ctx, tx, id)
 }
 
-// lockShippable khóa đơn của in (người bán đọc từ ord.orders_v), kiểm phạm vi và trạng thái giao được.
+// lockShippable khóa đơn của in (người bán đọc từ ord.orders_v), kiểm phạm vi và trạng thái giao được. Đơn chờ khách
+// chuyển khoản → order.ErrAwaitingPayment, để màn hình nói đúng lý do.
 func (*Service) lockShippable(ctx context.Context, tx pgx.Tx, q *store.Queries, in ShipInput) (order.Snapshot, error) {
 	ref, err := q.OrderShipRef(ctx, in.OrderID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -255,6 +256,9 @@ func (*Service) lockShippable(ctx context.Context, tx pgx.Tx, q *store.Queries, 
 	}
 	if o.CurrentShipmentID != nil {
 		return order.Snapshot{}, ErrShipmentExists
+	}
+	if o.PendingReason == order.PendingAwaitingPayment {
+		return order.Snapshot{}, order.ErrAwaitingPayment
 	}
 	if o.Status != order.StatusConfirmed || o.OrderType == order.OrderTypeCustomerReturn {
 		return order.Snapshot{}, fmt.Errorf("đơn %s loại %s: %w", o.Status, o.OrderType, ErrOrderNotShippable)

@@ -23,6 +23,7 @@ const HUE_CLASS: Record<Hue, string> = {
 export const ORDER_HUE: Readonly<Record<OrderLabel, Hue>> = {
   draft: "gray",
   new: "blue",
+  awaiting_payment: "blue",
   awaiting_discount_approval: "amber",
   awaiting_customer: "fuchsia",
   out_of_stock: "orange",

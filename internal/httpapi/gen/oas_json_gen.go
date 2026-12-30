@@ -22566,6 +22566,8 @@ func (s *CancelReason) Decode(d *jx.Decoder) error {
 		*s = CancelReasonBoughtInStore
 	case CancelReasonDeleted:
 		*s = CancelReasonDeleted
+	case CancelReasonPaymentTimeout:
+		*s = CancelReasonPaymentTimeout
 	default:
 		*s = CancelReason(v)
 	}
@@ -103468,6 +103470,8 @@ func (s *OrderLabel) Decode(d *jx.Decoder) error {
 		*s = OrderLabelDraft
 	case OrderLabelNew:
 		*s = OrderLabelNew
+	case OrderLabelAwaitingPayment:
+		*s = OrderLabelAwaitingPayment
 	case OrderLabelAwaitingDiscountApproval:
 		*s = OrderLabelAwaitingDiscountApproval
 	case OrderLabelAwaitingCustomer:
@@ -113893,6 +113897,8 @@ func (s *PendingReason) Decode(d *jx.Decoder) error {
 		*s = PendingReasonOutOfStock
 	case PendingReasonDiscountApproval:
 		*s = PendingReasonDiscountApproval
+	case PendingReasonAwaitingPayment:
+		*s = PendingReasonAwaitingPayment
 	default:
 		*s = PendingReason(v)
 	}
@@ -190531,6 +190537,8 @@ func (s *WebOrderLabel) Decode(d *jx.Decoder) error {
 		*s = WebOrderLabelDraft
 	case WebOrderLabelNew:
 		*s = WebOrderLabelNew
+	case WebOrderLabelAwaitingPayment:
+		*s = WebOrderLabelAwaitingPayment
 	case WebOrderLabelAwaitingDiscountApproval:
 		*s = WebOrderLabelAwaitingDiscountApproval
 	case WebOrderLabelAwaitingCustomer:

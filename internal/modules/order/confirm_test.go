@@ -308,3 +308,80 @@ func TestConfirm_Cancelled(t *testing.T) {
 		t.Errorf("xác nhận đơn hủy: %v, mong ErrInvalidTransition", err)
 	}
 }
+
+// awaitingPayment tạo đơn new đủ địa chỉ rồi đặt chờ khách chuyển khoản (TT-2).
+func (e *orderEnv) awaitingPayment() order.Order {
+	e.t.Helper()
+	o := e.createIntent(order.IntentNew, fullAddress(), 0)
+	got, err := e.setPending(o.ID, o.Version, order.PendingAwaitingPayment, e.now())
+	if err != nil || got.Status != order.StatusNew || got.PendingReason != order.PendingAwaitingPayment {
+		e.t.Fatalf("đặt chờ chuyển khoản: %v, %s %q", err, got.Status, got.PendingReason)
+	}
+	return got
+}
+
+func (e *orderEnv) clearPending(id uuid.UUID, version int64) (order.Order, error) {
+	return e.change(func(tx pgx.Tx, w order.Writer) (order.Order, error) {
+		return w.ClearPending(e.t.Context(), tx, e.seller, id, version, e.actor, e.now())
+	})
+}
+
+// Đơn chờ khách chuyển khoản không xác nhận được, kể cả người có quyền duyệt; đơn không đổi. Gỡ chờ (tiền đã về) thì xác
+// nhận như đơn mới, lịch sử giữ lý do chờ; gỡ lần hai → ErrInvalidTransition.
+func TestConfirm_AwaitingPayment(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	o := e.awaitingPayment()
+	for _, a := range []order.Actor{e.actor, e.manager()} {
+		if _, err := e.confirm(o.ID, o.Version, a, e.now()); !errors.Is(err, order.ErrAwaitingPayment) {
+			t.Fatalf("xác nhận đơn chờ chuyển khoản: %v, muốn ErrAwaitingPayment", err)
+		}
+	}
+	if got := e.get(o.ID); got.Status != order.StatusNew || got.PendingReason != order.PendingAwaitingPayment || got.Version != o.Version {
+		t.Errorf("đơn bị đổi: %s %q version %d", got.Status, got.PendingReason, got.Version)
+	}
+	cleared, err := e.clearPending(o.ID, o.Version)
+	if err != nil || cleared.Status != order.StatusNew || cleared.PendingReason != "" || cleared.Version != o.Version+1 {
+		t.Fatalf("gỡ chờ: %v, %s %q version %d", err, cleared.Status, cleared.PendingReason, cleared.Version)
+	}
+	if n := e.history(o.ID, `from_status = 'new' AND to_status = 'new' AND from_pending = 'awaiting_payment' AND to_pending = ''`); n != 1 {
+		t.Errorf("lịch sử gỡ chờ: %d dòng, muốn 1", n)
+	}
+	if _, err := e.clearPending(o.ID, cleared.Version); !errors.Is(err, order.ErrInvalidTransition) {
+		t.Errorf("gỡ lần hai: %v, muốn ErrInvalidTransition", err)
+	}
+	if got, err := e.confirm(o.ID, cleared.Version, e.actor, e.now()); err != nil || got.Status != order.StatusConfirmed {
+		t.Errorf("xác nhận sau khi gỡ: %v, %s", err, got.Status)
+	}
+}
+
+// awaiting_payment chỉ đặt được ở đơn new; đang chờ chuyển khoản thì SetPending không đổi sang lý do khác, không bỏ được
+// (chỉ ClearPending); đặt lại đúng lý do đó → không ghi gì. ClearPending không gỡ lý do chờ khác.
+func TestSetPending_AwaitingPayment_OnlyNew(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	draft := e.createIntent(order.IntentDraft, fullAddress(), 0)
+	confirmed := e.createIntent(order.IntentConfirmed, fullAddress(), 0)
+	for _, o := range []order.Order{draft, confirmed} {
+		if _, err := e.setPending(o.ID, o.Version, order.PendingAwaitingPayment, e.now()); !errors.Is(err, order.ErrInvalidTransition) {
+			t.Errorf("đặt chờ chuyển khoản cho đơn %s: %v, muốn ErrInvalidTransition", o.Status, err)
+		}
+	}
+	o := e.awaitingPayment()
+	for _, reason := range []string{"", order.PendingAwaitingCustomer, order.PendingOutOfStock} {
+		if _, err := e.setPending(o.ID, o.Version, reason, e.now()); !errors.Is(err, order.ErrAwaitingPayment) {
+			t.Errorf("đổi sang %q: %v, muốn ErrAwaitingPayment", reason, err)
+		}
+	}
+	if got, err := e.setPending(o.ID, o.Version, order.PendingAwaitingPayment, e.now()); err != nil || got.Version != o.Version {
+		t.Errorf("đặt lại cùng lý do: %v, version %d, muốn %d", err, got.Version, o.Version)
+	}
+	other := e.createIntent(order.IntentNew, fullAddress(), 0)
+	other, err := e.setPending(other.ID, other.Version, order.PendingAwaitingCustomer, e.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.clearPending(other.ID, other.Version); !errors.Is(err, order.ErrInvalidTransition) {
+		t.Errorf("gỡ đơn chờ khách bằng ClearPending: %v, muốn ErrInvalidTransition", err)
+	}
+}

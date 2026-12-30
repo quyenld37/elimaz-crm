@@ -69,10 +69,35 @@ func checkLabelCases(t *testing.T, cases []labelCase) {
 	}
 }
 
+// Đơn chờ khách chuyển khoản (TT-2): nhãn riêng ở đơn new, thuộc nhóm Xác nhận, tính là đơn mới ở Tổng quan và báo cáo;
+// khách trên website vẫn thấy Mới. Không phải việc cần người xử lý: hệ thống tự gỡ hoặc tự hủy.
+func TestOrderLabel_AwaitingPayment(t *testing.T) {
+	t.Parallel()
+	a := orderview.Axes{Status: "new", PendingReason: "awaiting_payment", PackingStatus: "none"}
+	if got := orderview.Label(a); got != orderview.LabelAwaitingPayment {
+		t.Errorf("Label = %q, muốn awaiting_payment", got)
+	}
+	if got := orderview.CustomerLabel(a); got != orderview.LabelNew {
+		t.Errorf("CustomerLabel = %q, muốn new", got)
+	}
+	if got := orderview.GroupOf(orderview.LabelAwaitingPayment); got != orderview.GroupConfirm {
+		t.Errorf("GroupOf = %q, muốn confirm", got)
+	}
+	if got := orderview.StatusGroupOf(a, ""); got != orderview.StatusGroupNew {
+		t.Errorf("StatusGroupOf = %q, muốn new", got)
+	}
+	if got := orderview.ReportColumnOf(a, ""); got != orderview.ReportNew {
+		t.Errorf("ReportColumnOf = %q, muốn new", got)
+	}
+	if orderview.NeedsAttention(orderview.LabelAwaitingPayment) {
+		t.Error("đơn chờ chuyển khoản không phải việc cần xử lý")
+	}
+}
+
 func TestLabels_OrderAndConstants(t *testing.T) {
 	t.Parallel()
 	want := []orderview.LabelKey{
-		orderview.LabelDraft, orderview.LabelNew, orderview.LabelAwaitingDiscountApproval,
+		orderview.LabelDraft, orderview.LabelNew, orderview.LabelAwaitingPayment, orderview.LabelAwaitingDiscountApproval,
 		orderview.LabelAwaitingCustomer, orderview.LabelOutOfStock, orderview.LabelConfirmed, orderview.LabelPacking,
 		orderview.LabelPacked, orderview.LabelSending, orderview.LabelAwaitingPickup, orderview.LabelShipping,
 		orderview.LabelDeliveryFailed,
@@ -88,7 +113,7 @@ func TestLabels_OrderAndConstants(t *testing.T) {
 		t.Fatal("Labels() trả slice dùng chung: bên gọi sửa được danh sách gốc")
 	}
 	wantStr := []string{
-		"draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock", "confirmed",
+		"draft", "new", "awaiting_payment", "awaiting_discount_approval", "awaiting_customer", "out_of_stock", "confirmed",
 		"packing", "packed", "sending", "awaiting_pickup", "shipping", "delivery_failed", "returning", "cancel_requested",
 		"cancelled", "delivered", "returned",
 	}
@@ -107,7 +132,7 @@ func TestLabel_AlwaysKnownForValidStatus(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
 		a := orderview.Axes{
 			Status:         rapid.SampledFrom(statuses).Draw(t, "status"),
-			PendingReason:  rapid.SampledFrom([]string{"", "awaiting_customer", "out_of_stock", "discount_approval", "x"}).Draw(t, "pending"),
+			PendingReason:  rapid.SampledFrom([]string{"", "awaiting_customer", "out_of_stock", "discount_approval", "awaiting_payment", "x"}).Draw(t, "pending"),
 			PackingStatus:  rapid.SampledFrom([]string{"", "none", "picking", "packed", "x"}).Draw(t, "packing"),
 			ShipmentStatus: rapid.SampledFrom([]string{"", "creating", "awaiting_pickup", "shipping", "delivery_failed", "returning", "returned", "delivered", "cancel_requested", "cancelled", "x"}).Draw(t, "shipment"),
 		}

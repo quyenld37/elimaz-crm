@@ -5671,7 +5671,8 @@ func (s *Server) handleConfirmCodStatementRequest(args [1]string, argsEscaped bo
 // handleConfirmOrderRequest handles confirmOrder operation.
 //
 // Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm
-// giá → 422 needs_approval (Task M2-19).
+// giá → 422 needs_approval; chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19,
+// TT-2).
 //
 // POST /api/v1/orders/{id}/confirm
 func (s *Server) handleConfirmOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5719,7 +5720,7 @@ func (s *Server) handleConfirmOrderRequest(args [1]string, argsEscaped bool, w h
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ConfirmOrderOperation,
-			OperationSummary: "Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval (Task M2-19)",
+			OperationSummary: "Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval; chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)",
 			OperationID:      "confirmOrder",
 			Body:             request,
 			RawBody:          rawBody,
@@ -7075,7 +7076,7 @@ func (s *Server) handleCountOrdersRequest(args [0]string, argsEscaped bool, w ht
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CountOrdersOperation,
-			OperationSummary: "Số đơn theo từng nhãn gộp (17 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)",
+			OperationSummary: "Số đơn theo từng nhãn gộp (18 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)",
 			OperationID:      "countOrders",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -11735,10 +11736,11 @@ func (s *Server) handleCreateServiceKeyRequest(args [0]string, argsEscaped bool,
 // handleCreateShipmentRequest handles createShipment operation.
 //
 // Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
-// hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
-// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
-// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
+// hủy → shipment_exists. Đơn chờ khách chuyển khoản → 409 awaiting_payment (TT-2).
+// Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ
+// qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì
+// chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm
+// paidCommissionAmount (CTV-9).
 //
 // POST /api/v1/orders/{id}/shipments
 func (s *Server) handleCreateShipmentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -48624,7 +48626,8 @@ func (s *Server) handleSetCustomerDoNotContactRequest(args [1]string, argsEscape
 
 // handleSetOrderPendingRequest handles setOrderPending operation.
 //
-// Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19).
+// Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng); đơn chờ khách
+// chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2).
 //
 // POST /api/v1/orders/{id}/pending
 func (s *Server) handleSetOrderPendingRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -48672,7 +48675,7 @@ func (s *Server) handleSetOrderPendingRequest(args [1]string, argsEscaped bool, 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    SetOrderPendingOperation,
-			OperationSummary: "Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19)",
+			OperationSummary: "Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng); đơn chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)",
 			OperationID:      "setOrderPending",
 			Body:             request,
 			RawBody:          rawBody,

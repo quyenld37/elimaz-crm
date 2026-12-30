@@ -15,6 +15,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/modules/order"
 )
 
 // Vận chuyển (kế hoạch M1, Task M1-31; M3 Task M3-12). fulfillment.ship, fulfillment.read là quyền theo đích kho:
@@ -124,9 +125,11 @@ func exchangeCreditReady(ctx context.Context, tx pgx.Tx, orderID uuid.UUID) erro
 	return nil
 }
 
-// isCreateShipmentRefusal: từ chối của gửi hãng (không lưu theo khóa: gửi lại sau khi có phiếu cấn trừ thì qua).
+// isCreateShipmentRefusal: từ chối của gửi hãng (không lưu theo khóa: gửi lại sau khi có phiếu cấn trừ, hay sau khi tiền
+// chuyển khoản về, thì qua).
 func isCreateShipmentRefusal(err error) bool {
-	return isShipmentRefusal(err) || errors.Is(err, cash.ErrExchangeCreditPending) || errors.Is(err, affiliate.ErrCommissionPaid)
+	return isShipmentRefusal(err) || errors.Is(err, order.ErrAwaitingPayment) ||
+		errors.Is(err, cash.ErrExchangeCreditPending) || errors.Is(err, affiliate.ErrCommissionPaid)
 }
 
 func isShipmentRefusal(err error) bool {

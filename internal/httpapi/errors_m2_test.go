@@ -44,6 +44,7 @@ func TestDomainErrors_M2(t *testing.T) {
 		{order.ErrLockedByShipment, http.StatusConflict, "order_locked_by_shipment"},
 		{order.ErrInvalidTransition, http.StatusUnprocessableEntity, "invalid_transition"},
 		{order.ErrAddressIncomplete, http.StatusUnprocessableEntity, "address_incomplete"},
+		{order.ErrAwaitingPayment, http.StatusConflict, "awaiting_payment"},
 		{order.ErrNeedsApproval, http.StatusUnprocessableEntity, "needs_approval"},
 		{order.ErrDiscountNeedsApproval, http.StatusForbidden, "discount_needs_approval"},
 		{order.ErrVariantNotFound, http.StatusUnprocessableEntity, "variant_not_found"},

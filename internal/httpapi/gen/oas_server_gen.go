@@ -403,7 +403,8 @@ type Handler interface {
 	// ConfirmOrder implements confirmOrder operation.
 	//
 	// Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm
-	// giá → 422 needs_approval (Task M2-19).
+	// giá → 422 needs_approval; chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19,
+	// TT-2).
 	//
 	// POST /api/v1/orders/{id}/confirm
 	ConfirmOrder(ctx context.Context, req *VersionRequest, params ConfirmOrderParams) (ConfirmOrderRes, error)
@@ -884,10 +885,11 @@ type Handler interface {
 	// CreateShipment implements createShipment operation.
 	//
 	// Quyền fulfillment.ship theo đích kho của tài khoản hãng. Đơn đã có vận đơn chưa
-	// hủy → shipment_exists. Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409
-	// exchange_credit_pending (bỏ qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc
-	// đã chi hoa hồng cho CTV thì chỉ Chủ shop làm được; người khác → 409
-	// affiliate_commission_paid kèm paidCommissionAmount (CTV-9).
+	// hủy → shipment_exists. Đơn chờ khách chuyển khoản → 409 awaiting_payment (TT-2).
+	// Đơn đổi chưa có phiếu cấn trừ tiền món trả → 409 exchange_credit_pending (bỏ
+	// qua bằng skipExchangeCredit, Task 524). Bỏ qua mà đơn gốc đã chi hoa hồng cho CTV thì
+	// chỉ Chủ shop làm được; người khác → 409 affiliate_commission_paid kèm
+	// paidCommissionAmount (CTV-9).
 	//
 	// POST /api/v1/orders/{id}/shipments
 	CreateShipment(ctx context.Context, req *CreateShipmentRequest, params CreateShipmentParams) (CreateShipmentRes, error)
@@ -3739,7 +3741,8 @@ type Handler interface {
 	SetCustomerDoNotContact(ctx context.Context, req *SetCustomerDoNotContactRequest, params SetCustomerDoNotContactParams) (SetCustomerDoNotContactRes, error)
 	// SetOrderPending implements setOrderPending operation.
 	//
-	// Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19).
+	// Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng); đơn chờ khách
+	// chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2).
 	//
 	// POST /api/v1/orders/{id}/pending
 	SetOrderPending(ctx context.Context, req *SetOrderPendingRequest, params SetOrderPendingParams) (SetOrderPendingRes, error)

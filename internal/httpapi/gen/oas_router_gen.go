@@ -32379,7 +32379,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "GET":
 												r.name = CountOrdersOperation
-												r.summary = "Số đơn theo từng nhãn gộp (17 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)"
+												r.summary = "Số đơn theo từng nhãn gộp (18 nhãn) cùng bộ lọc của listOrders trừ nhãn (Task 576, rà UI 29/11)"
 												r.operationID = "countOrders"
 												r.operationGroup = ""
 												r.pathPattern = "/api/v1/orders/counts"
@@ -32632,7 +32632,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = ConfirmOrderOperation
-													r.summary = "Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval (Task M2-19)"
+													r.summary = "Xác nhận đơn mới hoặc chốt đơn nháp (cần địa chỉ đủ); chờ duyệt giảm giá → 422 needs_approval; chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)"
 													r.operationID = "confirmOrder"
 													r.operationGroup = ""
 													r.pathPattern = "/api/v1/orders/{id}/confirm"
@@ -32828,7 +32828,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = SetOrderPendingOperation
-													r.summary = "Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng) (Task M2-19)"
+													r.summary = "Đặt hoặc bỏ lý do chờ của đơn mới (chờ khách, hết hàng); đơn chờ khách chuyển khoản → 409 awaiting_payment (Task M2-19, TT-2)"
 													r.operationID = "setOrderPending"
 													r.operationGroup = ""
 													r.pathPattern = "/api/v1/orders/{id}/pending"

@@ -40,7 +40,7 @@ type reportColumn struct {
 // cột CRM chưa có không nhận đơn nào.
 func reportColumns() []reportColumn {
 	return []reportColumn{
-		{key: ReportNew, labels: []LabelKey{LabelDraft, LabelNew, LabelAwaitingDiscountApproval}},
+		{key: ReportNew, labels: []LabelKey{LabelDraft, LabelNew, LabelAwaitingPayment, LabelAwaitingDiscountApproval}},
 		{key: ReportAwaiting, labels: []LabelKey{LabelAwaitingCustomer}},
 		{key: ReportConfirmed, labels: []LabelKey{LabelConfirmed}},
 		{key: ReportOutOfStock, labels: []LabelKey{LabelOutOfStock}, kind: CancelOutOfStock, lost: true},

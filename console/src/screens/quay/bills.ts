@@ -1,6 +1,6 @@
 // Các hóa đơn đang mở của màn Bán lẻ: lưu trên máy đang dùng (localStorage), tải lại trang không mất. Chưa bấm Lưu thì
 // chưa có gì ở máy chủ, chưa giữ hàng (docs/plan/kenh-ban.md, việc A2 bước 7).
-import type { PosSaleRequest } from "./pendingApi";
+import type { CreatePosSaleRequest } from "../../api";
 import type { DiscountKind } from "./posMoney";
 
 export interface BillLine {
@@ -61,7 +61,7 @@ export interface Bill {
    * Lệnh lưu đã gửi mà chưa rõ kết quả: khóa chống ghi trùng và đúng nội dung đã gửi. Còn thì hóa đơn bị khóa sửa, bấm
    * Lưu là gửi lại y nguyên (kể cả sau khi tải lại trang), để máy chủ không ghi hai hóa đơn.
    */
-  sending?: { key: string; body: PosSaleRequest };
+  sending?: { key: string; body: CreatePosSaleRequest };
 }
 
 export interface BillCredit {

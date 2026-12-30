@@ -227,6 +227,9 @@ func TestEvaluateDispatchExclusions(t *testing.T) {
 		{"hết hàng", func(f *fulfillment.DispatchFacts, _ *fulfillment.AutoDispatchSettings) {
 			f.PendingReason = order.PendingOutOfStock
 		}, fulfillment.ExcludeStatus},
+		{"chờ chuyển khoản", func(f *fulfillment.DispatchFacts, _ *fulfillment.AutoDispatchSettings) {
+			f.PendingReason = order.PendingAwaitingPayment
+		}, fulfillment.ExcludeStatus},
 		{"kênh chat", func(f *fulfillment.DispatchFacts, _ *fulfillment.AutoDispatchSettings) {
 			f.Channel = order.ChannelFacebook
 		}, fulfillment.ExcludeChannel},
