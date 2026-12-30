@@ -94,7 +94,7 @@ func DefaultSettings() Settings {
 		Zero:           ZeroShow,
 		ZeroSuffix:     "Hàng khuyến mại không thu tiền",
 		Ship:           ShipNone,
-		Pay:            PayAuto,
+		Pay:            PayTMCK, // plan việc 4: mặc định TM / CK
 		BuyerName:      "Bán cho người tiêu dùng",
 	}
 }

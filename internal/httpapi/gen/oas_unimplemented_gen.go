@@ -4218,9 +4218,9 @@ func (UnimplementedHandler) PutCustomerTagRule(ctx context.Context, req *PutCust
 // PutInvoiceSettings implements putInvoiceSettings operation.
 //
 // Ô sai luật → 422 setting_out_of_range kèm field: bật orders mà thiếu startDay, startDay
-// không phải ngày, quá 200 sản phẩm bỏ qua hay có mã trùng, zeroSuffix quá 80 ký tự,
-// thông tin người mua quá 200 ký tự. Đổi cài đặt không dựng lại hóa đơn đã
-// có.
+// không phải ngày, sản phẩm bỏ qua có mã trùng. Ô vượt maxLength, maxItems hay ngoài
+// enum bị kiểm hợp đồng chặn trước → 400 bad_request, không kèm field. Đổi cài
+// đặt không dựng lại hóa đơn đã có.
 //
 // PUT /api/v1/invoice/settings
 func (UnimplementedHandler) PutInvoiceSettings(ctx context.Context, req *PutInvoiceSettingsRequest, params PutInvoiceSettingsParams) (r PutInvoiceSettingsRes, _ error) {

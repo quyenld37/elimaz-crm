@@ -37,17 +37,17 @@ func TestInvoiceSettings_PermissionRequired(t *testing.T) {
 		t.Fatalf("đọc không quyền: %d", rec.Code)
 	}
 	get := mustOK(t, "chưa lưu", serveAs(srv, keys, http.MethodGet, path, manager, "", ""), http.StatusOK)
-	if get["orders"] != false || get["apply"] != "draft" || get["pay"] != "auto" || get["version"] != float64(0) {
+	if get["orders"] != false || get["apply"] != "draft" || get["pay"] != "tmck" || get["version"] != float64(0) {
 		t.Fatalf("mặc định: %v", get)
 	}
 	if ids, ok := get["skipVariantIds"].([]any); !ok || len(ids) != 0 {
 		t.Fatalf("skipVariantIds mặc định phải là danh sách rỗng: %v", get["skipVariantIds"])
 	}
-	if code, b := put(other, body(0, "2026-12-30", "tmck")); code != http.StatusForbidden {
+	if code, b := put(other, body(0, "2026-12-30", "ck")); code != http.StatusForbidden {
 		t.Fatalf("ghi không quyền: %d %v", code, b)
 	}
-	code, b := put(manager, body(0, "2026-12-30", "tmck"))
-	if code != http.StatusOK || b["orders"] != true || b["startDay"] != "2026-12-30" || b["ship"] != "line" || b["pay"] != "tmck" ||
+	code, b := put(manager, body(0, "2026-12-30", "ck"))
+	if code != http.StatusOK || b["orders"] != true || b["startDay"] != "2026-12-30" || b["ship"] != "line" || b["pay"] != "ck" ||
 		b["version"] != float64(1) {
 		t.Fatalf("ghi: %d %v", code, b)
 	}
@@ -62,14 +62,14 @@ func TestInvoiceSettings_PermissionRequired(t *testing.T) {
 		t.Errorf("pay ngoài danh sách: %d %v", code, b)
 	}
 	got := mustOK(t, "đọc lại", serveAs(srv, keys, http.MethodGet, path, manager, "", ""), http.StatusOK)
-	if got["pay"] != "tmck" || got["buyerName"] != "CUSTOMER_NAME" || got["version"] != float64(1) {
+	if got["pay"] != "ck" || got["buyerName"] != "CUSTOMER_NAME" || got["version"] != float64(1) {
 		t.Errorf("đọc lại: %v", got)
 	}
 	count := auditCount(t, staff, tenant, "invoice.settings.update")
 	if total := count("true"); total != 1 {
 		t.Errorf("số dòng audit = %d, mong 1 (lần bị từ chối không ghi)", total)
 	}
-	if values := count(`before->>'orders' = 'false' AND after->>'orders' = 'true' AND after->>'pay' = 'tmck'
+	if values := count(`before->>'orders' = 'false' AND after->>'orders' = 'true' AND before->>'pay' = 'tmck' AND after->>'pay' = 'ck'
 		AND after->>'startDay' = '2026-12-30'`); values != 1 {
 		t.Errorf("audit thiếu lựa chọn cũ, mới: %d", values)
 	}
