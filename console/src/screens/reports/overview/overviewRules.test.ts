@@ -1,6 +1,16 @@
 // Số của Tổng quan: % so kỳ trước, tỷ trọng, giá trị trung bình, và khối nào hiện theo quyền (plan việc 1).
 import { describe, expect, it } from "vitest";
-import { averageOrder, changePct, costState, fillDays, profitPct, share, visibleBlocks } from "./overviewRules";
+import {
+  averageOrder,
+  changePct,
+  changeText,
+  costState,
+  fillDays,
+  profitPct,
+  share,
+  shareText,
+  visibleBlocks,
+} from "./overviewRules";
 
 const only =
   (...perms: string[]) =>
@@ -14,6 +24,23 @@ describe("changePct", () => {
     expect(changePct(5, 0)).toBeNull();
     expect(changePct(0, 0)).toBeNull();
     expect(changePct(50, -100)).toBeNull();
+  });
+});
+
+describe("changeText, shareText", () => {
+  it("% từ 100 bỏ số lẻ, quá 999 thì ghi >999%", () => {
+    expect(changeText(12.34)).toBe("12,3%");
+    expect(changeText(-64.5)).toBe("64,5%");
+    expect(changeText(99.96)).toBe("100%");
+    expect(changeText(338.7)).toBe("339%");
+    expect(changeText(999.4)).toBe("999%");
+    expect(changeText(33_778.6)).toBe(">999%");
+  });
+  it("có bán mà chưa tới 1% thì không ghi 0%", () => {
+    expect(shareText(0.3)).toBe("<1%");
+    expect(shareText(0)).toBe("0%");
+    expect(shareText(99.2)).toBe("99%");
+    expect(shareText(null)).toBe("—");
   });
 });
 
