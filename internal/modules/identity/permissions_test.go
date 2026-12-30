@@ -143,6 +143,8 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"invoice.settings.manage": identity.ScopeShop,
 		// Hóa đơn điện tử (PR HD-2): tên xuất hóa đơn, ghép sản phẩm.
 		"invoice.product.manage": identity.ScopeShop,
+		// Thanh toán trực tuyến (PR TT-3): cài đặt, tài khoản nhận tiền.
+		"payment.settings.manage": identity.ScopeShop,
 	}
 }
 

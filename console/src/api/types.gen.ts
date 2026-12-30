@@ -474,6 +474,7 @@ export type WebSiteInfo = {
      * Hộ kinh doanh; false là công ty
      */
     household: boolean;
+    payment?: WebSitePayment;
 };
 
 export type RevokeServiceKeyRequest = {
@@ -6202,6 +6203,164 @@ export type PutInvoiceEntityRequest = {
      */
     password?: string;
     series: string;
+};
+
+/**
+ * Cài đặt thanh toán trực tuyến của shop.
+ */
+export type PaymentSettings = {
+    /**
+     * Nhận chuyển khoản QR trên web
+     */
+    webCheckoutEnabled: boolean;
+    /**
+     * Cho tạo link thanh toán trên đơn
+     */
+    orderLinkEnabled: boolean;
+    /**
+     * Hạn thanh toán, từ 10 đến 120 phút
+     */
+    expiresMinutes: number;
+    version: number;
+};
+
+export type PutPaymentSettingsRequest = {
+    /**
+     * Nhận chuyển khoản QR trên web
+     */
+    webCheckoutEnabled: boolean;
+    /**
+     * Cho tạo link thanh toán trên đơn
+     */
+    orderLinkEnabled: boolean;
+    /**
+     * Hạn thanh toán, từ 10 đến 120 phút
+     */
+    expiresMinutes: number;
+    version: number;
+};
+
+/**
+ * Tài khoản ngân hàng nhận tiền nối qua nhà cung cấp. Không có khóa: chỉ hasApiKey, hasWebhookKey.
+ */
+export type PaymentAccount = {
+    id: string;
+    provider: 'sepay';
+    /**
+     * Mã BIN của ngân hàng, 6 chữ số
+     */
+    bankBin: string;
+    bankName: string;
+    /**
+     * Số tài khoản, 6 đến 19 chữ số
+     */
+    accountNumber: string;
+    /**
+     * Chủ tài khoản
+     */
+    accountName: string;
+    /**
+     * active: đang dùng; paused: tạm dừng
+     */
+    status: 'active' | 'paused';
+    /**
+     * Đã lưu khóa API
+     */
+    hasApiKey: boolean;
+    /**
+     * Đã lưu khóa webhook
+     */
+    hasWebhookKey: boolean;
+    /**
+     * Đường dẫn nhận webhook trên máy chủ này, ví dụ /hooks/sepay/<mã>
+     */
+    webhookUrl: string;
+    /**
+     * Lần kiểm kết nối gần nhất; vắng khi chưa kiểm hoặc vừa đổi tài khoản, đổi khóa
+     */
+    lastCheckAt?: string;
+    /**
+     * ok, hoặc mã lỗi của lần kiểm gần nhất
+     */
+    lastCheckResult?: string;
+    /**
+     * Lần nhà cung cấp gọi về gần nhất
+     */
+    lastWebhookAt?: string;
+    version: number;
+};
+
+export type PaymentAccountList = {
+    items: Array<PaymentAccount>;
+};
+
+export type CreatePaymentAccountRequest = {
+    provider: 'sepay';
+    /**
+     * Mã BIN của ngân hàng, 6 chữ số
+     */
+    bankBin: string;
+    bankName: string;
+    /**
+     * Số tài khoản, 6 đến 19 chữ số
+     */
+    accountNumber: string;
+    /**
+     * Chủ tài khoản
+     */
+    accountName: string;
+    /**
+     * active: đang dùng; paused: tạm dừng
+     */
+    status: 'active' | 'paused';
+};
+
+export type UpdatePaymentAccountRequest = {
+    provider: 'sepay';
+    /**
+     * Mã BIN của ngân hàng, 6 chữ số
+     */
+    bankBin: string;
+    bankName: string;
+    /**
+     * Số tài khoản, 6 đến 19 chữ số
+     */
+    accountNumber: string;
+    /**
+     * Chủ tài khoản
+     */
+    accountName: string;
+    /**
+     * active: đang dùng; paused: tạm dừng
+     */
+    status: 'active' | 'paused';
+    version: number;
+};
+
+export type PutPaymentAccountCredentialsRequest = {
+    /**
+     * Khóa API. Chỉ ghi, không bao giờ trả lại; vắng hoặc rỗng thì giữ khóa đang lưu
+     */
+    apiKey?: string;
+    /**
+     * Khóa webhook. Chỉ ghi, không bao giờ trả lại; vắng hoặc rỗng thì giữ khóa đang lưu
+     */
+    webhookKey?: string;
+    version: number;
+};
+
+/**
+ * Cách thanh toán trực tuyến website được hiện (TT-3)
+ */
+export type WebSitePayment = {
+    /**
+     * Công tắc web bật và tài khoản nhận tiền đang dùng, đủ khóa
+     */
+    bankQrEnabled: boolean;
+    /**
+     * Hạn thanh toán của đơn mới, phút
+     */
+    expiresMinutes: number;
 };
 
 export type InvoiceProvider = {
@@ -12410,6 +12569,11 @@ export type CouponId = string;
 
 export type CouponBatchId = string;
 
+/**
+ * Mã tài khoản nhận tiền
+ */
+export type PaymentAccountId = string;
+
 export type CarrierAccountId = string;
 
 export type WarehouseId = string;
@@ -14433,6 +14597,190 @@ export type PutInvoiceVariantNameResponses = {
 };
 
 export type PutInvoiceVariantNameResponse = PutInvoiceVariantNameResponses[keyof PutInvoiceVariantNameResponses];
+
+export type GetPaymentSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/payment';
+};
+
+export type GetPaymentSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPaymentSettingsError = GetPaymentSettingsErrors[keyof GetPaymentSettingsErrors];
+
+export type GetPaymentSettingsResponses = {
+    /**
+     * getPaymentSettings
+     */
+    200: PaymentSettings;
+};
+
+export type GetPaymentSettingsResponse = GetPaymentSettingsResponses[keyof GetPaymentSettingsResponses];
+
+export type PutPaymentSettingsData = {
+    body: PutPaymentSettingsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/payment';
+};
+
+export type PutPaymentSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutPaymentSettingsError = PutPaymentSettingsErrors[keyof PutPaymentSettingsErrors];
+
+export type PutPaymentSettingsResponses = {
+    /**
+     * putPaymentSettings
+     */
+    200: PaymentSettings;
+};
+
+export type PutPaymentSettingsResponse = PutPaymentSettingsResponses[keyof PutPaymentSettingsResponses];
+
+export type ListPaymentAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/payment-accounts';
+};
+
+export type ListPaymentAccountsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPaymentAccountsError = ListPaymentAccountsErrors[keyof ListPaymentAccountsErrors];
+
+export type ListPaymentAccountsResponses = {
+    /**
+     * listPaymentAccounts
+     */
+    200: PaymentAccountList;
+};
+
+export type ListPaymentAccountsResponse = ListPaymentAccountsResponses[keyof ListPaymentAccountsResponses];
+
+export type CreatePaymentAccountData = {
+    body: CreatePaymentAccountRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/payment-accounts';
+};
+
+export type CreatePaymentAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreatePaymentAccountError = CreatePaymentAccountErrors[keyof CreatePaymentAccountErrors];
+
+export type CreatePaymentAccountResponses = {
+    /**
+     * createPaymentAccount
+     */
+    201: PaymentAccount;
+};
+
+export type CreatePaymentAccountResponse = CreatePaymentAccountResponses[keyof CreatePaymentAccountResponses];
+
+export type UpdatePaymentAccountData = {
+    body: UpdatePaymentAccountRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Mã tài khoản nhận tiền
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/payment-accounts/{id}';
+};
+
+export type UpdatePaymentAccountErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdatePaymentAccountError = UpdatePaymentAccountErrors[keyof UpdatePaymentAccountErrors];
+
+export type UpdatePaymentAccountResponses = {
+    /**
+     * updatePaymentAccount
+     */
+    200: PaymentAccount;
+};
+
+export type UpdatePaymentAccountResponse = UpdatePaymentAccountResponses[keyof UpdatePaymentAccountResponses];
+
+export type PutPaymentAccountCredentialsData = {
+    body: PutPaymentAccountCredentialsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        /**
+         * Mã tài khoản nhận tiền
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/payment-accounts/{id}/credentials';
+};
+
+export type PutPaymentAccountCredentialsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutPaymentAccountCredentialsError = PutPaymentAccountCredentialsErrors[keyof PutPaymentAccountCredentialsErrors];
+
+export type PutPaymentAccountCredentialsResponses = {
+    /**
+     * putPaymentAccountCredentials
+     */
+    200: PaymentAccount;
+};
+
+export type PutPaymentAccountCredentialsResponse = PutPaymentAccountCredentialsResponses[keyof PutPaymentAccountCredentialsResponses];
 
 export type StreamData = {
     body?: never;

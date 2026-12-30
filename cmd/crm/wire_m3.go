@@ -72,6 +72,7 @@ func wireM3(role config.Role, cfg config.Config, d m3Deps) (m3Parts, error) {
 	})
 	csh := cash.New(cash.Deps{
 		DB: d.DB, Queue: queue.NewQueue(), Bus: d.Bus, Events: d.Events, Carriers: reg, Metrics: d.Metrics, Files: d.Files,
+		Keys: keys,
 	})
 	p := m3Parts{
 		Fulfillment: ful, Cash: csh,
