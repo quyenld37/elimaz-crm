@@ -165,8 +165,6 @@ func ownerOnly() map[Permission]string {
 		"order.discount.approve":            ownerNoRow,
 		"fulfillment.correct":               ownerNoRow,
 		"inventory.aged.read":               ownerNoRow,
-		"cash.statements.import":            ownerMoney,
-		"cash.statements.confirm":           ownerMoney,
 		"cash.adjust":                       ownerMoney,
 		"cash.refunds.waive":                ownerMoney,
 	}

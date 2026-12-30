@@ -20,10 +20,10 @@ Phần A, bán tại quầy:
 
 - [x] A1. Menu Cửa hàng: đã mở Bán lẻ (30/12, màn giả, **chủ shop chốt 30/12**). Tìm hóa đơn, Trả hàng mở cùng A4, A5; nút "+" trên đầu trang chưa có vì vỏ app không có nút này
 - [x] A2. Màn Bán lẻ: lập hóa đơn (30/12, màn giả, **chủ shop chốt 30/12**)
-- [ ] A3. Danh sách hóa đơn bán lẻ, chi tiết hóa đơn
-- [ ] A4. Tìm hóa đơn
-- [ ] A5. Trả hàng, đổi hàng tại quầy
-- [ ] A6. Ca làm việc: tiền vào ca, chi phí khác, kết ca, báo cáo kết ca
+- [x] A3. Danh sách hóa đơn bán lẻ, chi tiết hóa đơn (30/12, màn giả, chờ chủ shop chốt). In lại khóa tới A7
+- [x] A4. Tìm hóa đơn (30/12, màn giả, chờ chủ shop chốt)
+- [x] A5. Trả hàng, đổi hàng tại quầy (30/12, màn giả, chờ chủ shop chốt)
+- [x] A6. Ca làm việc: tiền vào ca, chi phí khác, kết ca, báo cáo kết ca (30/12, màn giả, chờ chủ shop chốt)
 - [ ] A7. In hóa đơn
 - [ ] A8. Số bán tại quầy ở Tổng quan, Báo cáo, Kho hàng, Khách hàng
 - [ ] A9. Nối API thật, chạy thử trọn luồng

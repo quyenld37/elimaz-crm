@@ -35,6 +35,8 @@ export interface ReportGroup {
 }
 
 export const LEDGER_PATH = "/bao-cao/so-ke-toan";
+/** Báo cáo kết ca của bán tại quầy: màn nằm ở src/screens/quay (tự đăng ký đường này), quyền tạm như báo cáo Doanh thu. */
+export const SHIFT_REPORT_PATH = "/bao-cao/ket-ca";
 
 const later = (...titles: string[]): ReportItem[] => titles.map((title) => ({ title }));
 
@@ -104,6 +106,21 @@ export const CATALOG: readonly ReportGroup[] = [
   },
   { title: "Khuyến mại", items: later("Tỷ lệ chiết khấu", "Bảng giá") },
   {
+    title: "Bán lẻ",
+    items: [
+      { title: "Báo cáo kết ca", path: SHIFT_REPORT_PATH, access: REPORT_ACCESS.revenue },
+      ...later(
+        "Tổng quan",
+        "Theo nhân viên",
+        "Theo cửa hàng",
+        "Chi tiết quẹt thẻ",
+        "Theo giá trị hóa đơn",
+        "Theo nguồn khách hàng",
+        "Tỷ lệ hóa đơn trên khách vào cửa hàng",
+      ),
+    ],
+  },
+  {
     title: "Sổ kế toán",
     // Ba sổ doanh thu mới có màn bằng số giả (plan ke-toan.md việc 1): chỉ mở ở `npm run dev:gia`, trang thật còn khóa.
     items: [
@@ -117,5 +134,5 @@ export const CATALOG: readonly ReportGroup[] = [
   },
 ];
 
-/** Bốn mục của Nhanh nằm ngoài bảy nhóm (cả nhóm đang khóa): vẫn hiện một dòng dưới danh sách. */
-export const OTHER_LOCKED: readonly string[] = ["Bán lẻ", "Bán sỉ", "Zalo", "SMS"];
+/** Ba mục của Nhanh nằm ngoài các nhóm trên (cả nhóm đang khóa): vẫn hiện một dòng dưới danh sách. */
+export const OTHER_LOCKED: readonly string[] = ["Bán sỉ", "Zalo", "SMS"];
