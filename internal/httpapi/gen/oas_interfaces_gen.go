@@ -701,6 +701,10 @@ type GetCodStatementRes interface {
 	getCodStatementRes()
 }
 
+type GetCodStatementTemplateRes interface {
+	getCodStatementTemplateRes()
+}
+
 type GetConversationCustomerCardRes interface {
 	getConversationCustomerCardRes()
 }

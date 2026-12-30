@@ -240,8 +240,11 @@ func TestLedger_Reversed(t *testing.T) {
 			{Variant: e.seed.Variant(e.seed.Own(), "Quần", "QUAN"), Qty: 1, Price: 250_000},
 		},
 		History: []reportseed.Step{
-			{To: "new", At: sold.Add(-time.Hour)}, {To: "confirmed", At: sold.Add(-time.Minute)}, {To: "delivered", At: sold},
-			{To: "confirmed", At: back}, {To: "returned", At: novAt(35, 9, 0, 0)},
+			{To: "new", At: sold.Add(-time.Hour)},
+			{To: "confirmed", At: sold.Add(-time.Minute)},
+			{To: "delivered", At: sold},
+			{To: "confirmed", At: back},
+			{To: "returned", At: novAt(35, 9, 0, 0)},
 		},
 	})
 	taxed := ledgerOf(t, "2026-11-01", "2026-11-30")

@@ -58,8 +58,10 @@ it("chỉ coi là đăng nhập mật khẩu khi máy chủ báo authMode passwo
 it("đăng xuất: xóa bộ lọc Hộp chat (có chữ tìm khách) và sessionStorage, giữ thiết lập máy", () => {
   localStorage.setItem("crm.inbox.filters", "q=0900000000");
   localStorage.setItem("crm.inbox.sound", "1");
+  localStorage.setItem("crm.quay.hoa-don-dang-mo.v1", "{}");
   sessionStorage.setItem("x", "y");
   wipeUserStorage();
+  expect(localStorage.getItem("crm.quay.hoa-don-dang-mo.v1")).toBeNull();
   expect(localStorage.getItem("crm.inbox.filters")).toBeNull();
   expect(localStorage.getItem("crm.inbox.sound")).toBe("1");
   expect(sessionStorage.length).toBe(0);
