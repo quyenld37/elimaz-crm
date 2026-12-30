@@ -118,7 +118,7 @@ func (w Writer) Redeem(ctx context.Context, tx pgx.Tx, code string, o OrderRef, 
 		return Redemption{}, &RejectError{Reason: ReasonExhausted}
 	}
 	limit := pgtype.Int4{}
-	if c.PerCustomerLimit != nil && !in.WalkIn {
+	if c.PerCustomerLimit != nil {
 		limit = pgtype.Int4{Int32: *c.PerCustomerLimit, Valid: true}
 	}
 	n, err = q.IncrementCustomerUse(ctx, store.IncrementCustomerUseParams{

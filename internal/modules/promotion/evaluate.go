@@ -23,7 +23,8 @@ type EvalInput struct {
 	Phone          logging.Phone // SĐT của đơn (người nhận, hay SĐT nhập cho khách lúc tạo), dạng nào cũng được
 	SellerID       uuid.UUID     // người bán của đơn
 	Now            time.Time
-	// WalkIn: hóa đơn quầy không ghi khách. Mọi hóa đơn như vậy chung một hồ sơ nên giới hạn lượt mỗi khách không áp.
+	// WalkIn: hóa đơn quầy không ghi khách. Mọi hóa đơn như vậy chung một hồ sơ, không đếm được lượt từng khách nên mã có
+	// giới hạn mỗi khách bị từ chối (customer_limit).
 	WalkIn bool
 
 	// phoneOwned: SĐT gắn mã là danh tính SĐT của nhóm khách của đơn (Redeem, Check đọc bằng customer.HasPhone trước
@@ -33,7 +34,7 @@ type EvalInput struct {
 
 // Evaluate tính phần giảm của mã c cho đơn in; thuần (không đọc database). Kiểm theo thứ tự: disabled, not_started
 // (Now < ValidFrom), expired (Now ≥ ValidTo), exhausted (UsedCount ≥ MaxUses theo dòng bên gọi đã đọc; Task 679: mã
-// hết lượt báo exhausted trước khi xét SĐT, khách gắn mã), channel, seller, bound_other, min_subtotal (Base <
+// hết lượt báo exhausted trước khi xét SĐT, khách gắn mã), channel, seller, bound_other, customer_limit khi WalkIn, min_subtotal (Base <
 // MinSubtotal), rồi zero_discount (phần giảm tính ra 0: không áp, không tiêu lượt); mã bị từ chối trả (0, lý do). Phần
 // giảm: amountOf. Lượt mỗi khách và lần tăng lượt có điều kiện (chống hai đơn cùng lúc) vẫn là việc của Redeem, Check.
 // Mã đạt trả (phần giảm > 0, "").
@@ -85,6 +86,8 @@ func rejectReason(c Coupon, in EvalInput) Reason {
 		return ReasonSeller
 	case !boundMatches(c, in):
 		return ReasonBoundOther
+	case in.WalkIn && c.PerCustomerLimit != nil:
+		return ReasonCustomerLimit
 	}
 	return ""
 }

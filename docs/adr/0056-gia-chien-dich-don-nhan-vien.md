@@ -18,8 +18,6 @@ web: dễ sai, cần quyền giảm giá, và doanh số không tính về chi�
    lệch hoặc đã hết thì 409 `campaign_changed` kèm giá mới, không ghi gì. Nhân viên xem giá mới rồi lưu lại. Không gửi thì
    theo giá nhân viên gõ.
 3. **Một dòng chỉ một kiểu giảm:** chiến dịch hoặc giảm tay. Gửi cả hai là `invalid_input`.
-   Riêng hóa đơn tại quầy (kênh `store`, `docs/plan/ky-thuat/kenh-ban-quay-may-chu.md` PR Q-3) được giảm tay thêm trên giá
-   chiến dịch, vì màn hình bán cho giảm từng dòng; phần giảm tay vẫn cần quyền `order.discount`.
 4. **Giảm chiến dịch không phải giảm tay:** không cần quyền `order.discount`, không tính vào ngưỡng duyệt giảm giá.
 5. **Giá đã chốt với khách thì giữ.** Sửa đơn: dòng cũ giữ số giảm mỗi cái đã lưu kể cả khi chiến dịch đã hết, đổi số
    lượng thì nhân lại. Đổi giá hay giảm dòng thì dòng mất dấu chiến dịch. Dòng mới theo luật tạo đơn.

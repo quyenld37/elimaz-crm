@@ -63,3 +63,19 @@ func (q *Queries) IsWalkIn(ctx context.Context, id uuid.UUID) (bool, error) {
 	err := row.Scan(&exists)
 	return exists, err
 }
+
+const setCustomerGender = `-- name: SetCustomerGender :exec
+UPDATE customer.customers SET gender = $1::text WHERE id = $2
+`
+
+type SetCustomerGenderParams struct {
+	Gender string
+	ID     uuid.UUID
+}
+
+// Giới tính của khách vừa tạo ở quầy. Câu riêng, chỉ chạy khi có giới tính, vì InsertCustomerProfile phải chạy được trên lược
+// đồ trước 0889.
+func (q *Queries) SetCustomerGender(ctx context.Context, arg SetCustomerGenderParams) error {
+	_, err := q.db.Exec(ctx, setCustomerGender, arg.Gender, arg.ID)
+	return err
+}

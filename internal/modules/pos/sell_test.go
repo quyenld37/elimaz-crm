@@ -317,17 +317,17 @@ func (e *sellEnv) coupon(in promotion.CouponInput) {
 	}
 }
 
-// Mã giảm giá tính sau giảm tay, ghi một lượt dùng; giới hạn mỗi khách không chặn các khách lẻ khác nhau nhưng vẫn chặn khách
-// có hồ sơ; mã sai bị từ chối có lý do.
+// Mã giảm giá tính sau giảm tay, ghi một lượt dùng; mã không giới hạn theo khách thì khách lẻ dùng bình thường; khách có hồ sơ
+// dùng quá lượt thì bị chặn; mã sai bị từ chối có lý do.
 func TestSell_Coupon(t *testing.T) {
 	t.Parallel()
 	e := newSellEnv(t)
 	v := e.variant(100_000, 9)
-	e.coupon(promotion.CouponInput{Code: "QUAY10", PerCustomerLimit: new(int32(1))})
+	e.coupon(promotion.CouponInput{Code: "QUAY10"})
+	e.coupon(promotion.CouponInput{Code: "MOTLAN", PerCustomerLimit: new(int32(1))})
 	in := func(c pos.SaleCustomer) pos.SaleInput {
-		x := bill(v, 1, 100_000)
-		x.OrderDiscount, x.CouponCode, x.CouponDiscount, x.GrandTotal, x.Customer = 20_000, "QUAY10", 8_000, 72_000, c
-		x.Payment = pos.Payment{BankTransfer: 72_000}
+		x := couponBill(v, "QUAY10")
+		x.Customer = c
 		return x
 	}
 	if s := e.mustSell(in(pos.SaleCustomer{})); s.Order.CouponDiscount != 8_000 || s.Order.GrandTotal != 72_000 {
@@ -335,8 +335,11 @@ func TestSell_Coupon(t *testing.T) {
 	}
 	e.mustSell(in(pos.SaleCustomer{}))
 	hong := pos.SaleCustomer{Phone: "0901234567", Name: "Chị Hồng"}
-	e.mustSell(in(hong))
-	_, err := e.sell(in(hong))
+	once := couponBill(v, "MOTLAN")
+	once.Customer = hong
+	e.mustSell(once)
+	once.IdempotencyKey = uuid.New()
+	_, err := e.sell(once)
 	wantErr(t, "khách dùng quá lượt", err, promotion.ErrCouponRejected)
 	bad := in(pos.SaleCustomer{})
 	bad.CouponCode = "KHONGCO"
@@ -345,6 +348,73 @@ func TestSell_Coupon(t *testing.T) {
 	if n := e.count("SELECT count(*) FROM promotion.coupon_redemptions"); n != 3 {
 		t.Errorf("%d lượt dùng mã, muốn 3", n)
 	}
+}
+
+// couponBill là hóa đơn khách lẻ một cái 100.000đ, giảm tay 20.000đ rồi mã 10 % (8.000đ), trả chuyển khoản.
+func couponBill(v uuid.UUID, code string) pos.SaleInput {
+	x := bill(v, 1, 100_000)
+	x.OrderDiscount, x.CouponCode, x.CouponDiscount, x.GrandTotal = 20_000, code, 8_000, 72_000
+	x.Payment = pos.Payment{BankTransfer: 72_000}
+	return x
+}
+
+// Mã giới hạn lượt mỗi khách: khách lẻ chung một hồ sơ, không đếm được, nên bị từ chối ngay lần đầu (customer_limit); ghi
+// khách thì dùng được.
+func TestSell_Coupon_WalkInPerCustomerLimitRefused(t *testing.T) {
+	t.Parallel()
+	e := newSellEnv(t)
+	v := e.variant(100_000, 5)
+	e.coupon(promotion.CouponInput{Code: "MOTLAN", PerCustomerLimit: new(int32(1))})
+	in := couponBill(v, "MOTLAN")
+	_, err := e.sell(in)
+	if r, ok := errors.AsType[*promotion.RejectError](err); !ok || r.Reason != promotion.ReasonCustomerLimit {
+		t.Fatalf("khách lẻ dùng mã giới hạn mỗi khách: %v", err)
+	}
+	e.nothingSold("khách lẻ dùng mã giới hạn mỗi khách", v, 5)
+	in.Customer = pos.SaleCustomer{Phone: "0901234567", Name: "Chị Hồng"}
+	e.mustSell(in)
+}
+
+// Mọi ô khách của màn bán được lưu khi tạo khách mới: tên, giới tính, ngày sinh ở hồ sơ, địa chỉ gõ tay và ghi chú ở ghi chú
+// khách, nguồn ở đơn. Khách cũ thì địa chỉ vẫn thêm ghi chú, giới tính đã lưu không bị ghi đè; giới tính lạ bị từ chối.
+func TestSell_NewCustomerProfileFields(t *testing.T) {
+	t.Parallel()
+	e := newSellEnv(t)
+	v := e.variant(100_000, 5)
+	var source uuid.UUID
+	e.staff.Exec(t, e.u.TenantID, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), "SELECT id FROM ord.traffic_sources WHERE active ORDER BY position, id LIMIT 1").Scan(&source)
+	})
+	in := bill(v, 1, 100_000)
+	in.Customer = pos.SaleCustomer{
+		Phone: "0901234567", Name: "Chị Hồng", Gender: "female", Birthday: new(time.Date(1995, 3, 8, 0, 0, 0, 0, time.UTC)),
+		Address: " 12 Lê Lợi, Bến Nghé ", SourceID: &source, Note: "Thích màu đỏ",
+	}
+	s := e.mustSell(in)
+	id := s.Order.CustomerID
+	if n := e.count(`SELECT count(*) FROM customer.customers WHERE id = $1 AND full_name = 'Chị Hồng' AND gender = 'female'
+		AND birthday = '1995-03-08'`, id); n != 1 {
+		t.Error("hồ sơ khách mới thiếu tên, giới tính hay ngày sinh")
+	}
+	notes := func(body string) int {
+		return e.count("SELECT count(*) FROM customer.customer_notes WHERE customer_id = $1 AND body = $2", id, body)
+	}
+	if notes("Địa chỉ: 12 Lê Lợi, Bến Nghé") != 1 || notes("Thích màu đỏ") != 1 {
+		t.Error("ghi chú khách thiếu địa chỉ hay ghi chú")
+	}
+	if n := e.count("SELECT count(*) FROM ord.orders WHERE id = $1 AND traffic_source_id = $2", s.Order.ID, source); n != 1 {
+		t.Error("đơn thiếu nguồn")
+	}
+	again := bill(v, 1, 100_000)
+	again.Customer = pos.SaleCustomer{Phone: "0901234567", Gender: "male", Address: "5 Trần Phú"}
+	e.mustSell(again)
+	if notes("Địa chỉ: 5 Trần Phú") != 1 || e.count("SELECT count(*) FROM customer.customers WHERE gender = 'female'") != 1 {
+		t.Error("khách cũ: thiếu địa chỉ mới hay giới tính bị ghi đè")
+	}
+	bad := bill(v, 1, 100_000)
+	bad.Customer = pos.SaleCustomer{Name: "Anh Nam", Gender: "nam"}
+	_, err := e.sell(bad)
+	wantErr(t, "giới tính lạ", err, customer.ErrInvalidInput)
 }
 
 // campaign bật chiến dịch giảm 20 % mọi đơn cho mẫu của shop, đang chạy ở giờ thật now.
@@ -373,16 +443,24 @@ func (e *sellEnv) campaign(now time.Time) promotion.WebCampaign {
 	return c
 }
 
-// Chiến dịch bật giữa lúc màn hình còn giá cũ: báo giá mới, không ghi gì. Bán theo giá mới được, kèm giảm tay chồng lên. Gõ
-// giá riêng cần quyền order.price. Chiến dịch chỉ bật được quanh giờ thật nên test dùng giờ thật.
-func TestSell_CampaignChanged(t *testing.T) {
-	t.Parallel()
+// newCampaignSale: quầy có ca mở lúc now (giờ thật) và chiến dịch của campaign đang chạy.
+func newCampaignSale(t *testing.T) (*sellEnv, time.Time) {
+	t.Helper()
 	e := newSellEnv(t)
 	e.mustClose(e.shift.ID, pos.CloseInput{CountedCash: 500_000, ExpectedCash: 500_000}, openedAt)
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	e.shift = e.mustOpen(e.u, 0, now)
-	v := e.variant(200_000, 5)
+	e.variant(200_000, 1) // tạo mẫu cho chiến dịch nhắm tới; biến thể thêm sau thuộc cùng mẫu
 	e.campaign(now)
+	return e, now
+}
+
+// Chiến dịch bật giữa lúc màn hình còn giá cũ: báo giá mới, không ghi gì. Bán theo giá mới được, kèm giảm cả hóa đơn. Gõ
+// giá riêng cần quyền order.price. Chiến dịch chỉ bật được quanh giờ thật nên test dùng giờ thật.
+func TestSell_CampaignChanged(t *testing.T) {
+	t.Parallel()
+	e, now := newCampaignSale(t)
+	v := e.variant(200_000, 5)
 	_, err := e.sellAs(e.u, bill(v, 1, 200_000), now)
 	ce, ok := errors.AsType[*order.CampaignChangedError](err)
 	if !ok || len(ce.Lines) != 1 || ce.Lines[0].VariantID != v || ce.Lines[0].Campaign == nil || ce.Lines[0].Campaign.UnitDiscount != 40_000 {
@@ -391,12 +469,12 @@ func TestSell_CampaignChanged(t *testing.T) {
 	e.nothingSold("giá cũ", v, 5)
 
 	in := bill(v, 2, 160_000)
-	in.Lines[0].LineDiscount, in.GrandTotal, in.Payment = 10_000, 310_000, pos.Payment{Cash: 310_000, Tendered: 310_000}
+	in.OrderDiscount, in.GrandTotal, in.Payment = 10_000, 310_000, pos.Payment{Cash: 310_000, Tendered: 310_000}
 	s, err := e.sellAs(e.u, in, now)
 	if err != nil {
-		t.Fatalf("bán theo giá chiến dịch, giảm tay thêm: %v", err)
+		t.Fatalf("bán theo giá chiến dịch, giảm cả hóa đơn: %v", err)
 	}
-	if n := e.count(`SELECT count(*) FROM ord.order_items WHERE order_id = $1 AND unit_price = 200000 AND line_discount = 90000
+	if n := e.count(`SELECT count(*) FROM ord.order_items WHERE order_id = $1 AND unit_price = 200000 AND line_discount = 80000
 		AND web_campaign_discount = 80000 AND net_amount = 310000`, s.Order.ID); n != 1 {
 		t.Error("dòng bán theo chiến dịch sai tiền")
 	}
@@ -410,6 +488,18 @@ func TestSell_CampaignChanged(t *testing.T) {
 	if s, err = e.sellAs(e.u, typed, now); err != nil || len(s.PriceChanges) != 1 || s.Order.GrandTotal != 150_000 {
 		t.Errorf("gõ giá có quyền: %+v, %v", s, err)
 	}
+}
+
+// Dòng đang ăn giá chiến dịch không giảm tay thêm được, kể cả thu ngân có quyền: cùng luật và mã lỗi với đơn nhân viên lên.
+func TestSell_ManualDiscountOnCampaignLineRefused(t *testing.T) {
+	t.Parallel()
+	e, now := newCampaignSale(t)
+	v := e.variant(200_000, 5)
+	in := bill(v, 1, 160_000)
+	in.Lines[0].LineDiscount, in.GrandTotal, in.Payment = 10_000, 150_000, pos.Payment{Cash: 150_000, Tendered: 150_000}
+	_, err := e.sellAs(e.u, in, now)
+	wantErr(t, "giảm tay chồng chiến dịch", err, order.ErrInvalidInput)
+	e.nothingSold("giảm tay chồng chiến dịch", v, 5)
 }
 
 // Thiếu order.discount thì không giảm tay được, ở dòng lẫn ở hóa đơn; mã giảm giá thì được.

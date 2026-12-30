@@ -15,3 +15,8 @@ SELECT id FROM customer.customers WHERE is_walk_in;
 
 -- name: IsWalkIn :one
 SELECT EXISTS (SELECT 1 FROM customer.customers WHERE id = @id AND is_walk_in);
+
+-- name: SetCustomerGender :exec
+-- Giới tính của khách vừa tạo ở quầy. Câu riêng, chỉ chạy khi có giới tính, vì InsertCustomerProfile phải chạy được trên lược
+-- đồ trước 0889.
+UPDATE customer.customers SET gender = @gender::text WHERE id = @id;

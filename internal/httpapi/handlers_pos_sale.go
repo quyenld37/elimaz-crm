@@ -99,6 +99,7 @@ func posSaleInput(req *gen.CreatePosSaleRequest) pos.SaleInput {
 		in.Customer = pos.SaleCustomer{
 			CustomerID: optUUID(c.CustomerId), Phone: logging.Phone(strings.TrimSpace(string(c.Phone.Or("")))),
 			Name: customer.Name(strings.TrimSpace(c.Name.Or(""))), SourceID: optUUID(c.SourceId), Note: customer.NoteBody(c.Note.Or("")),
+			Gender: string(c.Gender.Or("")), Address: logging.Address(c.Address.Or("")),
 		}
 		if bd, ok := c.Birthday.Get(); ok {
 			in.Customer.Birthday = &bd

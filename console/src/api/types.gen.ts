@@ -11616,13 +11616,18 @@ export type CreatePosSaleRequest = {
     sellerId?: string;
     note?: string;
     /**
-     * Không customerId, phone, name → Khách lẻ. Có customerId thì dùng hồ sơ đó. Có phone thì tìm theo số, chưa có thì tạo khách với name, birthday; chỉ có name thì tạo khách không SĐT. birthday chỉ ghi khi tạo khách mới
+     * Không customerId, phone, name → Khách lẻ. Có customerId thì dùng hồ sơ đó. Có phone thì tìm theo số, chưa có thì tạo khách với name, gender, birthday; chỉ có name thì tạo khách không SĐT. gender, birthday chỉ ghi khi tạo khách mới
      */
     customer?: {
         customerId?: string;
         phone?: PhoneInput;
         name?: string;
+        gender?: 'female' | 'male' | 'other';
         birthday?: string;
+        /**
+         * Địa chỉ gõ tay, không có mã tỉnh, xã nên thêm thành một ghi chú "Địa chỉ: …" ở hồ sơ khách; Khách lẻ thì bỏ qua
+         */
+        address?: string;
         /**
          * Nguồn đơn (traffic source)
          */

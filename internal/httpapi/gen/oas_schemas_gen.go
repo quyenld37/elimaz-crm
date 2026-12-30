@@ -22575,8 +22575,8 @@ type CreatePosSaleRequest struct {
 	SellerId OptUUID   `json:"sellerId"`
 	Note     OptString `json:"note"`
 	// Không customerId, phone, name → Khách lẻ. Có customerId thì dùng hồ sơ đó. Có phone
-	// thì tìm theo số, chưa có thì tạo khách với name, birthday; chỉ có name thì tạo
-	// khách không SĐT. birthday chỉ ghi khi tạo khách mới.
+	// thì tìm theo số, chưa có thì tạo khách với name, gender, birthday; chỉ có name thì
+	// tạo khách không SĐT. gender, birthday chỉ ghi khi tạo khách mới.
 	Customer OptCreatePosSaleRequestCustomer `json:"customer"`
 }
 
@@ -22671,13 +22671,17 @@ func (s *CreatePosSaleRequest) SetCustomer(val OptCreatePosSaleRequestCustomer) 
 }
 
 // Không customerId, phone, name → Khách lẻ. Có customerId thì dùng hồ sơ đó. Có phone
-// thì tìm theo số, chưa có thì tạo khách với name, birthday; chỉ có name thì tạo
-// khách không SĐT. birthday chỉ ghi khi tạo khách mới.
+// thì tìm theo số, chưa có thì tạo khách với name, gender, birthday; chỉ có name thì
+// tạo khách không SĐT. gender, birthday chỉ ghi khi tạo khách mới.
 type CreatePosSaleRequestCustomer struct {
-	CustomerId OptUUID       `json:"customerId"`
-	Phone      OptPhoneInput `json:"phone"`
-	Name       OptString     `json:"name"`
-	Birthday   OptDate       `json:"birthday"`
+	CustomerId OptUUID                               `json:"customerId"`
+	Phone      OptPhoneInput                         `json:"phone"`
+	Name       OptString                             `json:"name"`
+	Gender     OptCreatePosSaleRequestCustomerGender `json:"gender"`
+	Birthday   OptDate                               `json:"birthday"`
+	// Địa chỉ gõ tay, không có mã tỉnh, xã nên thêm thành một ghi chú "Địa chỉ:
+	// …" ở hồ sơ khách; Khách lẻ thì bỏ qua.
+	Address OptString `json:"address"`
 	// Nguồn đơn (traffic source).
 	SourceId OptUUID `json:"sourceId"`
 	// Thêm thành một ghi chú ở hồ sơ khách; Khách lẻ thì bỏ qua.
@@ -22699,9 +22703,19 @@ func (s *CreatePosSaleRequestCustomer) GetName() OptString {
 	return s.Name
 }
 
+// GetGender returns the value of Gender.
+func (s *CreatePosSaleRequestCustomer) GetGender() OptCreatePosSaleRequestCustomerGender {
+	return s.Gender
+}
+
 // GetBirthday returns the value of Birthday.
 func (s *CreatePosSaleRequestCustomer) GetBirthday() OptDate {
 	return s.Birthday
+}
+
+// GetAddress returns the value of Address.
+func (s *CreatePosSaleRequestCustomer) GetAddress() OptString {
+	return s.Address
 }
 
 // GetSourceId returns the value of SourceId.
@@ -22729,9 +22743,19 @@ func (s *CreatePosSaleRequestCustomer) SetName(val OptString) {
 	s.Name = val
 }
 
+// SetGender sets the value of Gender.
+func (s *CreatePosSaleRequestCustomer) SetGender(val OptCreatePosSaleRequestCustomerGender) {
+	s.Gender = val
+}
+
 // SetBirthday sets the value of Birthday.
 func (s *CreatePosSaleRequestCustomer) SetBirthday(val OptDate) {
 	s.Birthday = val
+}
+
+// SetAddress sets the value of Address.
+func (s *CreatePosSaleRequestCustomer) SetAddress(val OptString) {
+	s.Address = val
 }
 
 // SetSourceId sets the value of SourceId.
@@ -22742,6 +22766,54 @@ func (s *CreatePosSaleRequestCustomer) SetSourceId(val OptUUID) {
 // SetNote sets the value of Note.
 func (s *CreatePosSaleRequestCustomer) SetNote(val OptString) {
 	s.Note = val
+}
+
+type CreatePosSaleRequestCustomerGender string
+
+const (
+	CreatePosSaleRequestCustomerGenderFemale CreatePosSaleRequestCustomerGender = "female"
+	CreatePosSaleRequestCustomerGenderMale   CreatePosSaleRequestCustomerGender = "male"
+	CreatePosSaleRequestCustomerGenderOther  CreatePosSaleRequestCustomerGender = "other"
+)
+
+// AllValues returns all CreatePosSaleRequestCustomerGender values.
+func (CreatePosSaleRequestCustomerGender) AllValues() []CreatePosSaleRequestCustomerGender {
+	return []CreatePosSaleRequestCustomerGender{
+		CreatePosSaleRequestCustomerGenderFemale,
+		CreatePosSaleRequestCustomerGenderMale,
+		CreatePosSaleRequestCustomerGenderOther,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CreatePosSaleRequestCustomerGender) MarshalText() ([]byte, error) {
+	switch s {
+	case CreatePosSaleRequestCustomerGenderFemale:
+		return []byte(s), nil
+	case CreatePosSaleRequestCustomerGenderMale:
+		return []byte(s), nil
+	case CreatePosSaleRequestCustomerGenderOther:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CreatePosSaleRequestCustomerGender) UnmarshalText(data []byte) error {
+	switch CreatePosSaleRequestCustomerGender(data) {
+	case CreatePosSaleRequestCustomerGenderFemale:
+		*s = CreatePosSaleRequestCustomerGenderFemale
+		return nil
+	case CreatePosSaleRequestCustomerGenderMale:
+		*s = CreatePosSaleRequestCustomerGenderMale
+		return nil
+	case CreatePosSaleRequestCustomerGenderOther:
+		*s = CreatePosSaleRequestCustomerGenderOther
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 type CreatePosSaleRequestLinesItem struct {
@@ -43973,6 +44045,52 @@ func (o OptCreatePosSaleRequestCustomer) Get() (v CreatePosSaleRequestCustomer, 
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCreatePosSaleRequestCustomer) Or(d CreatePosSaleRequestCustomer) CreatePosSaleRequestCustomer {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCreatePosSaleRequestCustomerGender returns new OptCreatePosSaleRequestCustomerGender with value set to v.
+func NewOptCreatePosSaleRequestCustomerGender(v CreatePosSaleRequestCustomerGender) OptCreatePosSaleRequestCustomerGender {
+	return OptCreatePosSaleRequestCustomerGender{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCreatePosSaleRequestCustomerGender is optional CreatePosSaleRequestCustomerGender.
+type OptCreatePosSaleRequestCustomerGender struct {
+	Value CreatePosSaleRequestCustomerGender
+	Set   bool
+}
+
+// IsSet returns true if OptCreatePosSaleRequestCustomerGender was set.
+func (o OptCreatePosSaleRequestCustomerGender) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCreatePosSaleRequestCustomerGender) Reset() {
+	var v CreatePosSaleRequestCustomerGender
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCreatePosSaleRequestCustomerGender) SetTo(v CreatePosSaleRequestCustomerGender) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCreatePosSaleRequestCustomerGender) Get() (v CreatePosSaleRequestCustomerGender, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCreatePosSaleRequestCustomerGender) Or(d CreatePosSaleRequestCustomerGender) CreatePosSaleRequestCustomerGender {
 	if v, ok := o.Get(); ok {
 		return v
 	}

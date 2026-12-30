@@ -40,7 +40,7 @@ func (e *orderViewEnv) posSale(v uuid.UUID, phone string) string {
 func TestPosSale_Flow(t *testing.T) {
 	t.Parallel()
 	e := newOrderViewEnv(t)
-	body := saleBody(e.v, 2, 100_000, `,"note":"Gói quà tặng mẹ","customer":{"phone":"0912345678","name":"Chị Hồng","note":"Thích màu đỏ"}`)
+	body := saleBody(e.v, 2, 100_000, `,"note":"Gói quà tặng mẹ","customer":{"phone":"0912345678","name":"Chị Hồng","gender":"female","address":"12 Lê Lợi","note":"Thích màu đỏ"}`)
 	expect(t, "chưa mở ca", e.as(viewSeller, http.MethodPost, posSalesPath, body), http.StatusConflict, "shift_not_open")
 	shift := e.ok("mở ca", viewSeller, http.MethodPost, posShiftsPath, `{"openingCash":0}`, http.StatusCreated)
 	key := e.key()
@@ -80,7 +80,7 @@ func TestPosSale_Flow(t *testing.T) {
 	if audits("true") != 1 || audits("(after ->> 'cash')::bigint = 200000") != 1 {
 		t.Error("audit của lần bán sai")
 	}
-	if n := audits("after::text ~ 'Hồng|912345678|Gói quà|Thích màu'"); n != 0 {
+	if n := audits("after::text ~ 'Hồng|912345678|Gói quà|Thích màu|Lê Lợi'"); n != 0 {
 		t.Error("audit có dữ liệu khách hay ghi chú")
 	}
 	expect(t, "hóa đơn lạ", e.as(viewSeller, http.MethodGet, posSalesPath+"/"+uuid.NewString(), ""), http.StatusNotFound, "not_found")

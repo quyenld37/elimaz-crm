@@ -69,7 +69,9 @@ ca; tồn, tiền, báo cáo, hồ sơ khách ra đúng số.
 | `return_exceeds` | Dùng mã sẵn có: 422 `return_qty_exceeds` |
 | `sellerId` (NV bán hàng) | Ghi vào `orders.care_by`; `SellerID` của máy chủ là người bán (merchant) |
 | `note` | Một dòng `ord.order_notes` |
-| Khách mới có giới tính, ngày sinh, nguồn, địa chỉ, ghi chú | Nhận tên, SĐT, ngày sinh, nguồn, ghi chú. Giới tính và địa chỉ chưa có chỗ lưu: chưa nhận, gửi kèm là 400 |
+| Khách mới có giới tính, ngày sinh, nguồn, địa chỉ, ghi chú | Nhận đủ. Giới tính vào cột mới `customer.customers.gender` (`female`, `male`, `other`), ngày sinh vào hồ sơ: chỉ ghi khi tạo khách mới. Địa chỉ gõ tay không có mã tỉnh, xã (sổ địa chỉ giao bắt buộc có) nên thành ghi chú khách "Địa chỉ: …". Khách lẻ (không SĐT, không tên) thì bỏ qua: Q-6 nhắc nhân viên khi có gõ các ô này mà thiếu tên |
+| Giảm tay ở dòng đang ăn giá chiến dịch | 400 `invalid_input`, như form đơn (ADR-56 điều 3). Q-6 khóa ô chiết khấu dòng ở dòng có chiến dịch |
+| Khách lẻ dùng mã có giới hạn lượt mỗi khách | 422 `coupon_rejected`, lý do sẵn có `customer_limit` (thêm lý do mới là đổi phá vỡ hợp đồng ở mọi API). Q-6: hóa đơn không có khách mà gặp lý do này thì hiện "Mã giới hạn lượt mỗi khách: nhập SĐT khách để dùng". Nút Kiểm tra (`checkCoupon`) chưa biết hóa đơn là Khách lẻ nên vẫn báo dùng được; lúc Lưu mới từ chối |
 | `tendered`, tiền thừa, `shiftId` | `pos.sales` |
 | Hình thức hoàn (`method`) của phiếu trả | `pos.returns` |
 
@@ -212,9 +214,10 @@ Trình tự của `pos.Sell` trong một `WriteTx`:
     `promotion`. Ba view mới: `pos.sales_v`, `pos.shifts_v`, `ord.order_notes_v`.
   - `order.CreateStoreSale` tạo đơn `confirmed` thẳng, không qua `new`; ba sự kiện vẫn phát đủ.
     `order.CompleteStoreSale` chuyển `confirmed → delivered`, chỉ nhận đơn kênh `store` đã thu đủ tiền.
-  - Giảm tay được chồng lên giá chiến dịch ở kênh `store` (ngoại lệ ghi ở ADR-56 điều 3).
-  - Khách chỉ có tên cũng tạo hồ sơ khách (không SĐT). Khách lẻ dùng chung một hồ sơ ẩn nên giới hạn "mỗi khách mấy lượt"
-    của mã giảm giá không áp cho khách lẻ.
+  - Giảm giá theo đúng luật đơn nhân viên lên (ADR-56): dòng ăn giá chiến dịch không giảm tay thêm; chiết khấu cả hóa đơn
+    (`orderDiscount`) vẫn được khi có dòng chiến dịch, cần `order.discount`, chia về mọi dòng theo tiền sau giảm.
+  - Khách chỉ có tên cũng tạo hồ sơ khách (không SĐT). Khách lẻ dùng chung một hồ sơ ẩn nên mã có giới hạn
+    "mỗi khách mấy lượt" bị từ chối với khách lẻ; mã không giới hạn thì dùng bình thường.
   - Phiếu trả của đơn online trên hóa đơn quầy bị chặn: 422 `return_not_allowed`.
 - **Để lại cho Q-4:** đường trả hàng riêng của quầy (đường online chặn kênh `store`); ghi `return_credit` (`InsertSale` chưa
   nhận cột này); thay phần tiền hoàn trong câu `ShiftTotals`; tính `returnState`, `returnedQty`, `refunded`, `returns`.

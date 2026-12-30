@@ -51108,9 +51108,21 @@ func (s *CreatePosSaleRequestCustomer) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.Gender.Set {
+			e.FieldStart("gender")
+			s.Gender.Encode(e)
+		}
+	}
+	{
 		if s.Birthday.Set {
 			e.FieldStart("birthday")
 			s.Birthday.Encode(e, json.EncodeDate)
+		}
+	}
+	{
+		if s.Address.Set {
+			e.FieldStart("address")
+			s.Address.Encode(e)
 		}
 	}
 	{
@@ -51127,13 +51139,15 @@ func (s *CreatePosSaleRequestCustomer) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCreatePosSaleRequestCustomer = [6]string{
+var jsonFieldsNameOfCreatePosSaleRequestCustomer = [8]string{
 	0: "customerId",
 	1: "phone",
 	2: "name",
-	3: "birthday",
-	4: "sourceId",
-	5: "note",
+	3: "gender",
+	4: "birthday",
+	5: "address",
+	6: "sourceId",
+	7: "note",
 }
 
 // Decode decodes CreatePosSaleRequestCustomer from json.
@@ -51174,6 +51188,16 @@ func (s *CreatePosSaleRequestCustomer) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"name\"")
 			}
+		case "gender":
+			if err := func() error {
+				s.Gender.Reset()
+				if err := s.Gender.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"gender\"")
+			}
 		case "birthday":
 			if err := func() error {
 				s.Birthday.Reset()
@@ -51183,6 +51207,16 @@ func (s *CreatePosSaleRequestCustomer) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"birthday\"")
+			}
+		case "address":
+			if err := func() error {
+				s.Address.Reset()
+				if err := s.Address.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"address\"")
 			}
 		case "sourceId":
 			if err := func() error {
@@ -51224,6 +51258,48 @@ func (s *CreatePosSaleRequestCustomer) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *CreatePosSaleRequestCustomer) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CreatePosSaleRequestCustomerGender as json.
+func (s CreatePosSaleRequestCustomerGender) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes CreatePosSaleRequestCustomerGender from json.
+func (s *CreatePosSaleRequestCustomerGender) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode CreatePosSaleRequestCustomerGender to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch CreatePosSaleRequestCustomerGender(v) {
+	case CreatePosSaleRequestCustomerGenderFemale:
+		*s = CreatePosSaleRequestCustomerGenderFemale
+	case CreatePosSaleRequestCustomerGenderMale:
+		*s = CreatePosSaleRequestCustomerGenderMale
+	case CreatePosSaleRequestCustomerGenderOther:
+		*s = CreatePosSaleRequestCustomerGenderOther
+	default:
+		*s = CreatePosSaleRequestCustomerGender(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s CreatePosSaleRequestCustomerGender) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *CreatePosSaleRequestCustomerGender) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -89810,6 +89886,39 @@ func (s OptCreatePosSaleRequestCustomer) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptCreatePosSaleRequestCustomer) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes CreatePosSaleRequestCustomerGender as json.
+func (o OptCreatePosSaleRequestCustomerGender) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes CreatePosSaleRequestCustomerGender from json.
+func (o *OptCreatePosSaleRequestCustomerGender) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptCreatePosSaleRequestCustomerGender to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptCreatePosSaleRequestCustomerGender) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptCreatePosSaleRequestCustomerGender) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

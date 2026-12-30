@@ -1,5 +1,5 @@
--- Hóa đơn bán tại quầy (docs/plan/ky-thuat/kenh-ban-quay-may-chu.md, PR Q-3). Pha mở rộng: một bảng, một cột có mặc định,
--- index, GRANT, bốn view.
+-- Hóa đơn bán tại quầy (docs/plan/ky-thuat/kenh-ban-quay-may-chu.md, PR Q-3). Pha mở rộng: một bảng, một cột có mặc định, một
+-- cột rỗng được, index, GRANT, bốn view.
 -- - pos.sales: phần thu tiền của một đơn kênh store: ca, thu ngân, tiền mặt, chuyển khoản, tiền khách đưa, tiền thừa. Hàng,
 --   giá, khách nằm ở ord.orders. Chỉ chèn: crm_app không có UPDATE, DELETE. return_credit (tiền trừ từ phiếu trả) để cho
 --   PR Q-4, nay luôn 0. sold_at bằng ord.orders.created_at: danh sách hóa đơn đi theo index sales_recent.
@@ -7,6 +7,7 @@
 -- - customer.customers.is_walk_in: hồ sơ "Khách lẻ" của cửa hàng, mỗi tenant một dòng, tạo ở hóa đơn đầu tiên không có khách.
 --   Hồ sơ luôn mang deleted_at nên mọi danh sách, tìm kiếm, thống kê, chăm sóc khách (đều lọc deleted_at) bỏ qua nó, và
 --   không gộp, sửa được; đơn vẫn đọc được tên.
+-- - customer.customers.gender: giới tính nhập ở màn bán tại quầy khi tạo khách mới; NULL là chưa biết.
 -- - customers_v chép nguyên 25 cột của 0883 (bản mới nhất), nối is_walk_in vào cuối. CREATE OR REPLACE giữ GRANT.
 -- - order_notes_v: có chữ tự do của nhân viên, không ghi log.
 -- - Thứ tự khóa: ADR-46 nhóm 4a. pos.sales chỉ chèn nên không khóa.
@@ -47,6 +48,8 @@ FROM ord.order_notes;
 
 GRANT SELECT ON pos.sales_v, pos.shifts_v, ord.order_notes_v TO crm_app;
 
+ALTER TABLE customer.customers ADD COLUMN gender text CHECK (gender IN ('female', 'male', 'other'));
+GRANT UPDATE (gender) ON customer.customers TO crm_app;
 ALTER TABLE customer.customers ADD COLUMN is_walk_in boolean NOT NULL DEFAULT false;
 ALTER TABLE customer.customers
     ADD CONSTRAINT customers_walk_in_hidden CHECK (NOT is_walk_in OR deleted_at IS NOT NULL) NOT VALID;

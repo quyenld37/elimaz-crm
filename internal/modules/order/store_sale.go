@@ -16,8 +16,7 @@ import (
 // Hóa đơn bán tại quầy: đơn kênh store, khách trả đủ tiền và cầm hàng về ngay, không địa chỉ, không vận đơn
 // (docs/plan/ky-thuat/kenh-ban-quay-may-chu.md, PR Q-3). Chỉ module pos gọi hai hàm dưới, trong cùng một transaction.
 
-// StoreSaleInput là một hóa đơn tại quầy. Customer.WalkIn: hóa đơn không ghi khách. Dòng nêu chiến dịch được giảm tay thêm
-// (LineDiscount chỉ là phần giảm tay). CareBy là nhân viên bán hàng.
+// StoreSaleInput là một hóa đơn tại quầy. Customer.WalkIn: hóa đơn không ghi khách. CareBy là nhân viên bán hàng.
 type StoreSaleInput struct {
 	IdempotencyKey  uuid.UUID
 	Customer        customer.OrderCustomerInput
@@ -28,9 +27,9 @@ type StoreSaleInput struct {
 	CareBy          *uuid.UUID
 }
 
-// CreateStoreSale tạo hóa đơn kênh store ở confirmed bằng cùng các bước với Create, khác ba chỗ: không cần địa chỉ, không
-// được bán vượt tồn (*OutOfStockError), dòng có chiến dịch được giảm tay thêm. Người bán, kho là mặc định của shop. Bên gọi
-// thu đủ tiền (cash.RecordPayment) rồi gọi CompleteStoreSale trong cùng transaction.
+// CreateStoreSale tạo hóa đơn kênh store ở confirmed bằng cùng các bước với Create, khác hai chỗ: không cần địa chỉ, không
+// được bán vượt tồn (*OutOfStockError). Luật giảm giá như đơn nhân viên lên (ADR-56): dòng nêu chiến dịch mà còn giảm tay →
+// ErrInvalidInput; giảm cả đơn thì được. Người bán, kho là mặc định của shop. Bên gọi thu đủ tiền (cash.RecordPayment) rồi gọi CompleteStoreSale trong cùng transaction.
 func (w Writer) CreateStoreSale(ctx context.Context, tx pgx.Tx, in StoreSaleInput, a Actor, now time.Time) (CreateResult, error) {
 	return w.create(ctx, tx, CreateInput{
 		IdempotencyKey: in.IdempotencyKey, Channel: ChannelStore, Customer: in.Customer, Lines: in.Lines,

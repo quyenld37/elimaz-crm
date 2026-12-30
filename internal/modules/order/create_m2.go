@@ -298,7 +298,7 @@ func prepare(in CreateInput) (prepared, error) {
 			return prepared{}, fmt.Errorf("%w: mã giảm giá", ErrInvalidInput)
 		}
 	}
-	if err := checkLines(in.Lines, staffOrder(p.channel, in.ExternalRef), p.channel != ChannelWeb && p.oType == OrderTypeShip, in.counter); err != nil {
+	if err := checkLines(in.Lines, staffOrder(p.channel, in.ExternalRef), p.channel != ChannelWeb && p.oType == OrderTypeShip); err != nil {
 		return prepared{}, err
 	}
 	var err error
@@ -343,9 +343,8 @@ func channelAllowed(channel string, counter bool) bool {
 	return slices.Contains([]string{ChannelManual, ChannelFacebook, ChannelWeb}, channel)
 }
 
-// checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán; campaigns: dòng được nêu chiến dịch; stacked: dòng nêu
-// chiến dịch được giảm tay thêm (hóa đơn quầy).
-func checkLines(lines []LineInput, editable, campaigns, stacked bool) error {
+// checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán; campaigns: dòng được nêu chiến dịch.
+func checkLines(lines []LineInput, editable, campaigns bool) error {
 	for _, l := range lines {
 		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || !validUnitPrice(l.UnitPrice) {
 			return ErrInvalidInput
@@ -353,11 +352,7 @@ func checkLines(lines []LineInput, editable, campaigns, stacked bool) error {
 		if l.UnitPrice != nil && !editable {
 			return fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
 		}
-		manual := l.LineDiscount
-		if stacked {
-			manual = 0
-		}
-		if !validClaim(l.Campaign, l.UnitPrice, manual) || (l.Campaign != nil && !campaigns) {
+		if !validClaim(l.Campaign, l.UnitPrice, l.LineDiscount) || (l.Campaign != nil && !campaigns) {
 			return fmt.Errorf("%w: chiến dịch của dòng đơn", ErrInvalidInput)
 		}
 	}
@@ -592,7 +587,7 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 	var campaigns int64
 	for i, l := range lines {
 		if l.campaign != nil {
-			campaigns += l.campaign.total(l.qty)
+			campaigns += l.discount
 		}
 		in.Lines = append(in.Lines, pricing.Line{
 			Key: i, Qty: int64(l.qty), UnitPrice: l.price, LineDiscount: l.discount,
@@ -750,7 +745,7 @@ func insertItems(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, p prepared, 
 }
 
 // line là một dòng đơn đã kiểm: biến thể bán được, số lượng, giảm dòng, đơn giá bán (giá gõ tay, không gõ thì giá hiện
-// hành của biến thể, Q23), chiến dịch đang áp (discount khi đó gồm giảm chiến dịch cả dòng và giảm tay thêm của hóa đơn quầy).
+// hành của biến thể, Q23), chiến dịch đang áp (discount khi đó là giảm chiến dịch cả dòng).
 type line struct {
 	variant  catalog.SaleVariant
 	qty      int32

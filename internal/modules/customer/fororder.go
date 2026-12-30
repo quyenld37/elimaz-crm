@@ -18,7 +18,7 @@ import (
 // OrderCustomerInput là khách của một đơn đang lên (05 mục 1). CustomerID có → dùng hồ sơ đó; không có → tìm theo
 // Phone (chỉ khi PhoneIsCustomers) hoặc tạo khách FullName. Phone là SĐT người nhận nhân viên nhập; nó chỉ thành danh
 // tính của khách khi PhoneIsCustomers ("Số này là của khách", DH12). Source là nguồn của danh tính (rỗng → SourceOrder).
-// Birthday chỉ ghi khi tạo khách mới. WalkIn: hóa đơn quầy không ghi khách, dùng hồ sơ "Khách lẻ" của cửa hàng; không đi cùng
+// Birthday, Gender (như CreateInput.Gender) chỉ ghi khi tạo khách mới. WalkIn: hóa đơn quầy không ghi khách, dùng hồ sơ "Khách lẻ" của cửa hàng; không đi cùng
 // CustomerID, FullName, Phone (ErrInvalidInput).
 type OrderCustomerInput struct {
 	CustomerID       *uuid.UUID
@@ -27,6 +27,7 @@ type OrderCustomerInput struct {
 	PhoneIsCustomers bool
 	Source           string
 	Birthday         *time.Time
+	Gender           string
 	WalkIn           bool
 }
 
@@ -90,7 +91,7 @@ func (w Writer) FindOrCreateForOrder(ctx context.Context, tx pgx.Tx, in OrderCus
 			return OrderCustomer{}, err
 		}
 	default:
-		if err := w.findOrCreate(ctx, tx, CreateInput{FullName: in.FullName, Source: source, Birthday: in.Birthday}, linkPhone, a, now, &out); err != nil {
+		if err := w.findOrCreate(ctx, tx, CreateInput{FullName: in.FullName, Source: source, Birthday: in.Birthday, Gender: in.Gender}, linkPhone, a, now, &out); err != nil {
 			return OrderCustomer{}, err
 		}
 	}

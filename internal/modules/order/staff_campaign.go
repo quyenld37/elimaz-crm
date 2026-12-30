@@ -23,7 +23,7 @@ import (
 var errCampaignRowMoved = errors.New("order: không ghi được chiến dịch lên dòng đơn")
 
 // CampaignClaim là chiến dịch bên gọi nêu cho một dòng: mã và số tiền giảm mỗi cái nhân viên đang thấy. Máy chủ tính lại,
-// lệch → *CampaignChangedError. Không đi cùng giá bán gõ tay, cũng không đi cùng giảm dòng trừ hóa đơn quầy (ErrInvalidInput).
+// lệch → *CampaignChangedError. Không đi cùng giá bán gõ tay hay giảm dòng (ErrInvalidInput).
 type CampaignClaim struct {
 	ID           uuid.UUID
 	UnitDiscount int64
@@ -183,7 +183,7 @@ func applyCampaigns(ctx context.Context, tx pgx.Tx, seller uuid.UUID, in []LineI
 		case l.Campaign != nil && !p.Campaign.is(l.Campaign):
 			changed = append(changed, p)
 		case p.Campaign != nil && (l.Campaign != nil || self(l)):
-			lines[i].campaign, lines[i].discount = p.Campaign, l.LineDiscount+p.Campaign.total(l.Quantity)
+			lines[i].campaign, lines[i].discount = p.Campaign, p.Campaign.total(l.Quantity)
 		}
 	}
 	return changed, nil
@@ -241,7 +241,7 @@ func attachCampaigns(ctx context.Context, q *store.Queries, o *Order) error {
 // manualDiscount là giảm tay của dòng: giảm chiến dịch không tính.
 func (it Item) manualDiscount() int64 {
 	if it.Campaign != nil {
-		return it.LineDiscount - it.Campaign.total(it.Qty)
+		return 0
 	}
 	return it.LineDiscount
 }

@@ -34789,13 +34789,19 @@ components:
           additionalProperties: false
           description: >-
             Không customerId, phone, name → Khách lẻ. Có customerId thì dùng hồ sơ đó. Có phone thì tìm theo số, chưa có thì tạo
-            khách với name, birthday; chỉ có name thì tạo khách không SĐT. birthday chỉ ghi khi tạo khách mới
+            khách với name, gender, birthday; chỉ có name thì tạo khách không SĐT. gender, birthday chỉ ghi khi tạo khách mới
           properties:
             customerId: {type: string, format: uuid}
             phone:
               $ref: "#/components/schemas/PhoneInput"
             name: {type: string, minLength: 1, maxLength: 120}
+            gender: {type: string, enum: [female, male, other]}
             birthday: {type: string, format: date}
+            address:
+              type: string
+              maxLength: 500
+              description: >-
+                Địa chỉ gõ tay, không có mã tỉnh, xã nên thêm thành một ghi chú "Địa chỉ: …" ở hồ sơ khách; Khách lẻ thì bỏ qua
             sourceId:
               type: string
               format: uuid

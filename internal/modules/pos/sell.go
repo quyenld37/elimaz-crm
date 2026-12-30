@@ -43,17 +43,30 @@ type SaleLine struct {
 	LineDiscount int64
 }
 
-// SaleCustomer là khách của hóa đơn. Không CustomerID, Phone, Name → "Khách lẻ". Birthday, Note: xem Sell.
+// SaleCustomer là khách của hóa đơn. Không CustomerID, Phone, Name → "Khách lẻ". Các trường còn lại: xem Sell.
 type SaleCustomer struct {
 	CustomerID *uuid.UUID
 	Phone      logging.Phone
 	Name       customer.Name
+	Gender     string
 	Birthday   *time.Time
+	Address    logging.Address
 	SourceID   *uuid.UUID
 	Note       customer.NoteBody
 }
 
 func (c SaleCustomer) walkIn() bool { return c.CustomerID == nil && c.Phone == "" && c.Name == "" }
+
+// notes là các ghi chú phải thêm vào hồ sơ khách: địa chỉ gõ tay rồi ghi chú, bỏ cái rỗng.
+func (c SaleCustomer) notes() (out []string) {
+	if a := strings.TrimSpace(string(c.Address)); a != "" {
+		out = append(out, "Địa chỉ: "+a)
+	}
+	if n := strings.TrimSpace(string(c.Note)); n != "" {
+		out = append(out, n)
+	}
+	return out
+}
 
 // Payment là tiền của hóa đơn: tiền mặt shop giữ lại, chuyển khoản, tiền mặt khách đưa.
 type Payment struct{ Cash, BankTransfer, Tendered int64 }
@@ -92,11 +105,13 @@ type Sale struct {
 // tính, ghi phiếu thu, trừ tồn và giao xong, rồi ghi pos.sales. Lỗi nào cũng để bên gọi lùi cả transaction. Khóa ca trước mọi
 // dòng khác (ADR-46 nhóm 4a) nên hai hóa đơn của một cửa hàng nối tiếp nhau, và ca đang kết thì chờ.
 //
-// Khách: có CustomerID thì dùng; có Phone thì tìm theo số, chưa có thì tạo với Name, Birthday; chỉ có Name thì tạo khách
-// không SĐT; không có gì thì "Khách lẻ". Note của khách thành một ghi chú ở hồ sơ, hóa đơn "Khách lẻ" thì bỏ qua.
+// Khách: có CustomerID thì dùng; có Phone thì tìm theo số, chưa có thì tạo với Name, Gender, Birthday; chỉ có Name thì
+// tạo khách không SĐT; không có gì thì "Khách lẻ". Address, Note mỗi thứ thành một ghi chú ở hồ sơ (địa chỉ gõ tay không có mã
+// tỉnh, xã nên không vào sổ địa chỉ giao được), hóa đơn "Khách lẻ" thì bỏ qua.
 //
 // Lỗi: ErrShiftNotOpen, ErrShiftStale; giá màn hình khác giá đang chạy → *order.CampaignChangedError; gõ giá khi thiếu
-// order.price → order.ErrPriceForbidden; giảm tay khi thiếu order.discount → order.ErrDiscountForbidden; ErrTotalsChanged;
+// order.price → order.ErrPriceForbidden; giảm tay khi thiếu order.discount → order.ErrDiscountForbidden; giảm tay
+// dòng đang ăn giá chiến dịch → order.ErrInvalidInput (ADR-56); ErrTotalsChanged;
 // ErrPaymentShort; và mọi lỗi của order.Writer.CreateStoreSale.
 func (t Till) Sell(ctx context.Context, tx pgx.Tx, u identity.AuthUser, in SaleInput, now time.Time) (Sale, error) {
 	in.Note = strings.TrimSpace(in.Note)
@@ -227,7 +242,7 @@ func (t Till) createOrder(ctx context.Context, tx pgx.Tx, u identity.AuthUser, i
 		TrafficSourceID: c.SourceID, CareBy: care,
 		Customer: customer.OrderCustomerInput{
 			CustomerID: c.CustomerID, FullName: string(c.Name), Phone: string(c.Phone), PhoneIsCustomers: c.Phone != "",
-			Birthday: c.Birthday, WalkIn: c.walkIn(),
+			Birthday: c.Birthday, Gender: c.Gender, WalkIn: c.walkIn(),
 		},
 	}, orderActor(u), now)
 	if err != nil {
@@ -297,9 +312,11 @@ func (t Till) addNotes(ctx context.Context, tx pgx.Tx, u identity.AuthUser, o or
 			return fmt.Errorf("ghi chú hóa đơn: %w", err)
 		}
 	}
-	if strings.TrimSpace(string(in.Customer.Note)) != "" && !in.Customer.walkIn() {
-		if _, err := t.Customers.AddNote(ctx, tx, o.CustomerID, string(in.Customer.Note),
-			customer.Actor{Type: customer.ActorStaff, ID: u.UserID}, now); err != nil {
+	if in.Customer.walkIn() {
+		return nil
+	}
+	for _, body := range in.Customer.notes() {
+		if _, err := t.Customers.AddNote(ctx, tx, o.CustomerID, body, customer.Actor{Type: customer.ActorStaff, ID: u.UserID}, now); err != nil {
 			return fmt.Errorf("ghi chú khách: %w", err)
 		}
 	}
