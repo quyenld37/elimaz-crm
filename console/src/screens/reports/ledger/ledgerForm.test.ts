@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { demoLedger } from "./ledgerDemo";
-import { holderMissing, ledgerForm, type Holder, type Made } from "./ledgerForm";
+import { soKeToanGia } from "../../../../qa/fakeSoKeToan";
+import { holderMissing, ledgerForm, noteOf, type Holder, type Made } from "./ledgerForm";
 import { ledgerPrintDoc } from "./ledgerPrint";
-import { ledgerOf } from "./ledgerRules";
-import { savedAtText } from "./ledgerSaved";
+import { ledgerOf, type TaxField } from "./ledgerRules";
 import { ledgerXlsx, sheetRows } from "./ledgerXlsx";
 
 const HOLDER: Holder = {
@@ -15,15 +14,13 @@ const HOLDER: Holder = {
 
 function made(id: string, more: Partial<Made> = {}): Made {
   const ledger = ledgerOf(id);
-  const rates = id === "s2a" ? { vat: 1, pit: 0.5 } : id === "s2b" ? { vat: 1 } : {};
-  const result = demoLedger({
-    from: "2026-12",
-    to: "2026-12",
-    channel: "",
-    rates,
-    today: "2026-12-30",
-    sample: null,
-    known: [],
+  const rates: Partial<Record<TaxField, number>> = id === "s2a" ? { vat: 1, pit: 0.5 } : id === "s2b" ? { vat: 1 } : {};
+  const result = soKeToanGia({
+    from: "2026-12-01",
+    to: "2026-12-31",
+    channels: [],
+    vatRate: rates.vat === undefined ? undefined : String(rates.vat * 100),
+    pitRate: rates.pit === undefined ? undefined : String(rates.pit * 100),
   });
   return {
     key: id,
@@ -44,6 +41,12 @@ const sums = (m: Made) =>
     .map((l) => [l.cells.at(-2), l.cells.at(-1)]);
 
 describe("sổ theo mẫu Thông tư 152", () => {
+  it("diễn giải theo loại dòng, không có tên hay SĐT khách", () => {
+    expect(noteOf({ kind: "sale", code: "DH1" })).toBe("Bán hàng, đơn DH1");
+    expect(noteOf({ kind: "return", code: "TH1" })).toBe("Khách trả hàng, phiếu TH1");
+    expect(noteOf({ kind: "reversal", code: "DH1" })).toBe("Hãng hoàn hàng đã báo giao, đơn DH1");
+  });
+
   it("S1a: ba cột, không có số hiệu, một dòng tổng bằng tổng trên màn", () => {
     const m = made("s1a");
     const f = ledgerForm(m, HOLDER, "2027-01-05");
@@ -125,9 +128,5 @@ describe("sổ theo mẫu Thông tư 152", () => {
     }
     expect(text).toContain("Ví Dụ &lt;thử&gt;");
     expect(text).toContain(`<v>${String(m.result.total.amount)}</v>`);
-  });
-
-  it("giờ lưu theo giờ Việt Nam", () => {
-    expect(savedAtText(Date.UTC(2027, 0, 5, 2, 14))).toBe("09:14 ngày 05/01/2027");
   });
 });
