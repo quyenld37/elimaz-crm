@@ -4,7 +4,19 @@ import type { ColumnSpec, LaterColumn } from "../../shared/khung";
 export const CUSTOMER_COLUMNS_KEY = "crm.khach.cot";
 
 export type CustomerColumnId =
-  "code" | "name" | "address" | "phone" | "birthday" | "total" | "buys" | "last" | "cycle" | "idle" | "menu";
+  | "code"
+  | "name"
+  | "address"
+  | "phone"
+  | "birthday"
+  | "level"
+  | "total"
+  | "points"
+  | "buys"
+  | "last"
+  | "cycle"
+  | "idle"
+  | "menu";
 
 export const CUSTOMER_COLUMNS: readonly ColumnSpec<CustomerColumnId>[] = [
   { id: "code", label: "ID", width: 96, locked: true, pin: "start" },
@@ -12,7 +24,9 @@ export const CUSTOMER_COLUMNS: readonly ColumnSpec<CustomerColumnId>[] = [
   { id: "address", label: "Địa chỉ", width: 204 },
   { id: "phone", label: "SĐT", width: 140 },
   { id: "birthday", label: "Ngày sinh", width: 112, optional: true },
+  { id: "level", label: "Cấp độ", width: 112, optional: true },
   { id: "total", label: "Tổng tiền", width: 120 },
+  { id: "points", label: "Điểm", width: 88, optional: true },
   { id: "buys", label: "Lần mua", width: 84 },
   { id: "last", label: "Ngày mua gần nhất", width: 144 },
   { id: "cycle", label: "Chu kỳ mua", width: 104, optional: true },
@@ -25,9 +39,7 @@ export const LATER_COLUMNS: readonly LaterColumn<CustomerColumnId>[] = [
   { after: "address", label: "Loại" },
   { after: "phone", label: "Email" },
   { after: "birthday", label: "Mã" },
-  { after: "birthday", label: "Cấp độ" },
   { after: "birthday", label: "Nhóm" },
-  { after: "total", label: "Điểm" },
   { after: "buys", label: "Số ngày mua hàng" },
   { after: "buys", label: "SL" },
   { after: "idle", label: "Mô tả" },

@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { ChevronDown, Pencil, Phone, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Coins, Pencil, Phone, Plus, Trash2 } from "lucide-react";
 import { type Customer } from "../../api";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,11 +31,14 @@ import {
   DialogPending,
   useTabInView,
 } from "../../shared/khung";
+import { PERM_POINTS_ADJUST, loyaltyOf } from "../../shared/loyalty";
 import { isMasked } from "../../shared/phone";
+import { AdjustPoints } from "./AdjustPoints";
 import { CareFlags, CustomerCare } from "./cham-soc/CustomerCare";
 import { customerQuery } from "./customerQuery";
 import { DeleteCustomer } from "./DeleteCustomer";
 import { DetailInfo, phonesOf } from "./DetailInfo";
+import { DetailPoints } from "./DetailPoints";
 import { DetailPurchases } from "./DetailPurchases";
 
 export function CustomerDetail({
@@ -104,7 +107,7 @@ export function CustomerDetail({
   );
 }
 
-const TAB_KEYS = ["tin", "mua", "cham-soc"] as const;
+const TAB_KEYS = ["tin", "mua", "diem", "cham-soc"] as const;
 type TabKey = (typeof TAB_KEYS)[number];
 
 const TAB =
@@ -133,6 +136,7 @@ function View({
   const seeCare = can("customer.care.read");
   const shown = (tab === "mua" && !seeOrders) || (tab === "cham-soc" && !seeCare) ? "tin" : tab;
   const bar = useTabInView(shown);
+  const [adjusting, setAdjusting] = useState(false);
   const create = can("order.create") && !deleted && (
     <Button asChild size="lg" className="h-10 max-md:h-11 max-md:flex-1">
       <Link {...newOrderLink(c.id)}>
@@ -157,6 +161,13 @@ function View({
       phones={phones.filter((p) => !isMasked(p))}
       can={can}
       onDelete={can(PERM.customerDelete) && !deleted ? onDelete : undefined}
+      onAdjust={
+        can(PERM_POINTS_ADJUST) && !deleted
+          ? () => {
+              setAdjusting(true);
+            }
+          : undefined
+      }
     />
   );
   return (
@@ -203,6 +214,9 @@ function View({
                 Lịch sử mua hàng
               </TabsTrigger>
             )}
+            <TabsTrigger value="diem" className={TAB}>
+              Sổ điểm
+            </TabsTrigger>
             {seeCare && (
               <TabsTrigger value="cham-soc" className={TAB}>
                 Lịch sử chăm sóc
@@ -218,6 +232,8 @@ function View({
             <DetailInfo c={c} />
           ) : shown === "mua" ? (
             <DetailPurchases c={c} />
+          ) : shown === "diem" ? (
+            <DetailPoints c={c} />
           ) : (
             <CustomerCare c={c} />
           )}
@@ -228,6 +244,15 @@ function View({
         {edit}
         {create}
       </div>
+      {adjusting && (
+        <AdjustPoints
+          customer={c}
+          balance={loyaltyOf(c).points}
+          onClose={() => {
+            setAdjusting(false);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -237,9 +262,12 @@ function Actions({
   phones,
   can,
   onDelete,
+  onAdjust,
 }: {
   phones: readonly string[];
   can: (perm: string) => boolean;
+  /** Không có: thiếu quyền tặng, trừ điểm hay khách đã xóa. */
+  onAdjust: (() => void) | undefined;
   /** Không có: thiếu quyền hay khách đã xóa. */
   onDelete: (() => void) | undefined;
 }) {
@@ -248,7 +276,6 @@ function Actions({
       ? [
           "Tạo tài khoản",
           "Tính lại điểm",
-          "Tặng/trừ điểm",
           "Tặng/trừ tiền tích lũy",
           "Nhắn tin",
           "Gửi email",
@@ -257,7 +284,7 @@ function Actions({
       : []),
     ...(can(PERM.customerMerge) ? ["Gộp khách"] : []),
   ];
-  if (phones.length === 0 && locked.length === 0 && onDelete === undefined) return null;
+  if (phones.length === 0 && locked.length === 0 && onDelete === undefined && onAdjust === undefined) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -273,6 +300,11 @@ function Actions({
             </a>
           </DropdownMenuItem>
         ))}
+        {onAdjust !== undefined && (
+          <DropdownMenuItem className="py-1.5" onSelect={onAdjust}>
+            <Coins /> Tặng/trừ điểm
+          </DropdownMenuItem>
+        )}
         {onDelete !== undefined && (
           <DropdownMenuItem variant="destructive" className="py-1.5" onSelect={onDelete}>
             <Trash2 /> Xóa

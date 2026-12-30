@@ -24,6 +24,7 @@ import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
 import { sanPhamGia, sanPhamGrants } from "./fakeSanPhamList.ts";
 import { sinhNhatGia } from "./fakeSinhNhat.ts";
 import { fakeResponse, type FakeResult, type Spec } from "./fakeApi.ts";
+import { quyenTichDiem, tichDiemGia, tichDiemGrants } from "./fakeTichDiem.ts";
 import { meTheoThu, tongQuanGia } from "./fakeTongQuan.ts";
 import { websiteGia, websiteGrants } from "./fakeWebsite.ts";
 import { xemDuLieuGia } from "./fakeXemDuLieu.ts";
@@ -202,7 +203,7 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
     }
     if (
       profile === "thuong" &&
-      /^\/api\/v1\/(address-changes|affiliate|callback-tasks|care|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|fulfillment-settings|settings\/(shipping-fee-rules|shop|print-templates)|coupon-check|coupons|coupon-batches|promotion|web-campaign[a-z-]*|flash-sales|birthday-[a-z]+|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
+      /^\/api\/v1\/(address-changes|affiliate|callback-tasks|care|order-requests|orders|deleted-orders|order-duplicate-check|shipments|shipping-quotes|returns|refund-obligations|customers|deleted-customers|admin-units|old-admin-units|carrier-accounts|carrier-locations|fulfillment-settings|customer-levels|settings\/(shipping-fee-rules|shop|print-templates|loyalty)|coupon-check|coupons|coupon-batches|promotion|web-campaign[a-z-]*|flash-sales|birthday-[a-z]+|catalog\/variants\/search|catalog\/categories|gia|traffic-sources|identity\/users|inventory\/warehouses(\/[^/]+\/pickup|$))/u.test(
         pathname,
       )
     ) {
@@ -230,8 +231,21 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
           }, r.wait ?? 0);
           return;
         }
+        const account = accountFromCookie(req.headers.cookie);
+        const diem = tichDiemGia(
+          method,
+          url,
+          body,
+          typeof idem === "string" ? idem : undefined,
+          quyenTichDiem(account, accountPerms(account, spec.permissions)),
+        );
+        if (diem !== undefined && "drop" in diem) {
+          req.socket.destroy();
+          return;
+        }
         send(
           denied ??
+            diem ??
             chamSocNhomGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             chamSocGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
             ctvGia(method, url, body, typeof idem === "string" ? idem : undefined, req.headers.referer) ??
@@ -276,7 +290,13 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
         // Quyền đang tắt ở trang điều khiển Hộp chat: bỏ sau cùng, vì tài khoản giả thay cả danh sách quyền.
         res.end(
           JSON.stringify(
-            meTheoThu(hopChatGrants({ ...Object(websiteGrants(body)), authMode: "password" }), req.headers.referer),
+            meTheoThu(
+              hopChatGrants({
+                ...Object(tichDiemGrants(websiteGrants(body), accountFromCookie(req.headers.cookie))),
+                authMode: "password",
+              }),
+              req.headers.referer,
+            ),
           ),
         );
         return;

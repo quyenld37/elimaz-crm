@@ -13,6 +13,7 @@ import type {
   TimelineItem,
 } from "../src/api/index.ts";
 import { donGia, PEOPLE_ROWS } from "./fakeDon.ts";
+import { dangKyKhach, diemCuaKhach, hangCuaKhach } from "./fakeTichDiem.ts";
 import { normPhone } from "./normPhone.ts";
 import { oldAreaOf } from "./oldAreas.ts";
 
@@ -146,6 +147,10 @@ function build(i: number): CustomerRow {
 }
 
 const CUSTOMERS = Array.from({ length: 120 }, (_, i) => build(i));
+// Điểm và hạng của từng khách: fakeTichDiem.ts giữ, danh sách và chi tiết ghép vào lúc trả.
+CUSTOMERS.forEach((c, i) => {
+  dangKyKhach(c.id, i, c.stats.deliveredCount);
+});
 
 // ---- Một khách: địa chỉ, gộp, lịch sử mua, ghi chú.
 /** Đường /khach/<mã này> là hồ sơ đã gộp vào khách thứ 14 (KH1013). */
@@ -664,7 +669,11 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
     if (one[2] === undefined) {
       const d = detailOf(i, c);
       const { deliveredCount, returnedCount } = d.stats;
-      return ok({ ...d, stats: { ...d.stats, orderCount: deliveredCount + returnedCount + openOrders(d.id) } });
+      return ok({
+        ...d,
+        ...diemCuaKhach(d.id),
+        stats: { ...d.stats, orderCount: deliveredCount + returnedCount + openOrders(d.id) },
+      });
     }
     if (one[2] === "/timeline") {
       const all = timelineOf(i);
@@ -705,11 +714,18 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
     const text = (q.get("q") ?? "").trim();
     if (text !== "" && !searchable(text)) return fail(422, "query_too_short");
     const code = (q.get("code") ?? "").toUpperCase();
-    const hits = live().filter((c) => matches(c, ranges) && (code === "" || c.code === code) && found(c, text));
+    const levelId = q.get("levelId");
+    const hits = live().filter(
+      (c) =>
+        matches(c, ranges) &&
+        (code === "" || c.code === code) &&
+        found(c, text) &&
+        (levelId === null || hangCuaKhach(c.id) === levelId),
+    );
     const at = Number(q.get("cursor") ?? "0");
     const end = at + Number(q.get("limit") ?? "50");
     return ok({
-      items: hits.slice(at, end),
+      items: hits.slice(at, end).map((c) => ({ ...c, ...diemCuaKhach(c.id) })),
       total: hits.length,
       ...(end < hits.length ? { nextCursor: String(end) } : {}),
     });

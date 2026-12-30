@@ -122,7 +122,6 @@ describe("buildMenu", () => {
     expect(promo?.locked[0]?.items).toEqual([
       "Chiết khấu",
       "Bảng giá",
-      "Tích điểm",
       "Đổi điểm",
       "Quà tặng",
       "Hoa hồng bán hàng",
@@ -135,7 +134,7 @@ describe("buildMenu", () => {
     expect(item?.path).toBe("/khach");
     expect(item?.children.map((c) => c.label)).toEqual(["Danh sách khách hàng"]);
     expect(item?.locked.map((g) => g.items)).toEqual([
-      ["Thẻ khách hàng", "Cấp độ khách hàng", "Nhóm khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
+      ["Thẻ khách hàng", "Nhóm khách hàng", "Hình thức chăm sóc", "Góp ý từ website"],
     ]);
     expect(item?.children.some((c) => c.path.endsWith("gop-y"))).toBe(false);
   });
