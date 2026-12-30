@@ -443,7 +443,7 @@ func TestSQLUsageViewRules(t *testing.T) {
 		"queries/customer/m2_view_ok.sql":    0,
 		"queries/customer/m2_table.sql":      1, // ord.orders
 		"queries/customer/m2_other_view.sql": 1, // ord.traffic_sources_v không thuộc ngoại lệ
-		"queries/promotion/m2_view.sql":      1, // promotion không có ngoại lệ
+		"queries/promotion/m2_view.sql":      1, // ord.traffic_sources_v không thuộc ngoại lệ của promotion
 		// Kế hoạch M5 (Task 190): queries/webcatalog chỉ nhắc view _v đã công bố của năm schema.
 		"queries/webcatalog/ok.sql":  0,
 		"queries/webcatalog/bad.sql": 3, // catalog.variants, platform.file_variants_v, catalog.secret_v

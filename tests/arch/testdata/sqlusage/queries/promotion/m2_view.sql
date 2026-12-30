@@ -1,2 +1,2 @@
--- promotion không có ngoại lệ đọc view ord: sai luật (1 dòng).
-SELECT id FROM ord.orders_v;
+-- promotion chỉ có ngoại lệ đọc bốn view đơn, hàng trả của ord (TD-4); view ord khác vẫn sai luật (1 dòng).
+SELECT id FROM ord.traffic_sources_v;
