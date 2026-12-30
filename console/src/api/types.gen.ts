@@ -6622,7 +6622,7 @@ export type InvoiceBulkSkip = {
      */
     ref: string;
     /**
-     * Mã lỗi: invoice_issued_locked, invoice_not_draft, invoice_blocked, invoice_not_issued, not_found
+     * Mã lỗi: invoice_issued_locked, invoice_not_draft, invoice_blocked, invoice_not_issued, invoice_order_not_delivered, not_found
      */
     code: string;
 };

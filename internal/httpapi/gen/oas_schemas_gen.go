@@ -35392,7 +35392,8 @@ func (*InvoiceBulkResult) refreshInvoicesRes() {}
 type InvoiceBulkSkip struct {
 	// Mã tham chiếu của hóa đơn bị bỏ qua; rỗng khi hóa đơn không có.
 	Ref string `json:"ref"`
-	// Mã lỗi: invoice_issued_locked, invoice_not_draft, invoice_blocked, invoice_not_issued, not_found.
+	// Mã lỗi: invoice_issued_locked, invoice_not_draft, invoice_blocked, invoice_not_issued,
+	// invoice_order_not_delivered, not_found.
 	Code string `json:"code"`
 }
 

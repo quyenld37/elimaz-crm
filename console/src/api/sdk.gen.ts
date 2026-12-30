@@ -2879,7 +2879,11 @@ export const countInvoices = <ThrowOnError extends boolean = false>(
 /**
  * Tạo lại (dựng lại từ đơn và cài đặt hiện tại) các hóa đơn chưa gửi hãng, tối đa 100 (HD-3)
  *
- * Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_issued_locked (đang hoặc đã phát hành), not_found (hóa đơn hay đơn không còn).
+ * Hóa đơn bán dựng theo phần khách còn giữ (trừ phần không giao, hàng khách trả kho đã nhận) và xóa các hóa đơn điều
+ * chỉnh chưa gửi hãng của nó; hóa đơn điều chỉnh dựng lại theo phiếu trả và hóa đơn gốc (HD-5). Dòng bị bỏ qua nằm ở
+ * skipped kèm mã: invoice_issued_locked (đang hoặc đã phát hành), invoice_order_not_delivered (đơn không còn Thành
+ * công), invoice_blocked (hóa đơn điều chỉnh mà hóa đơn gốc chưa phát hành), not_found (hóa đơn hay đơn không còn).
+ *
  */
 export const rebuildInvoices = <ThrowOnError extends boolean = false>(
   options: Options<RebuildInvoicesData, ThrowOnError>,

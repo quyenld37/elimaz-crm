@@ -188,8 +188,10 @@ func TestAdjustStatus(t *testing.T) {
 // drawInvoice sinh một hóa đơn gốc từ đơn và cài đặt ngẫu nhiên (qua build, nên có cả dòng phí vận chuyển, chiết khấu).
 func drawInvoice(rt *rapid.T) Built {
 	o, s, _ := drawOrder(rt)
+	id := uuid.UUID{14: 1}
 	for i := range o.Items {
-		o.Items[i].ID = uuid.UUID{14: 1, 15: byte(i)}
+		id[15]++
+		o.Items[i].ID = id
 	}
 	return build(o, s, nil, nil)
 }
