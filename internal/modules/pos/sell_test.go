@@ -551,8 +551,9 @@ func TestClose_RaceWithSale(t *testing.T) {
 		}
 		s = e.mustOpen(e.u, 500_000, openedAt)
 	}
-	if n := e.count(`SELECT count(*) FROM pos.shifts s WHERE s.closed_at IS NOT NULL AND (s.sale_count, s.cash_sales) IS DISTINCT FROM
-		(SELECT count(*), coalesce(sum(x.cash), 0) FROM pos.sales x WHERE x.shift_id = s.id)`); n != 0 {
+	if n := e.count(`SELECT count(*) FROM pos.shifts s WHERE s.closed_at IS NOT NULL AND (
+		s.sale_count IS DISTINCT FROM (SELECT count(*) FROM pos.sales x WHERE x.shift_id = s.id)
+		OR s.cash_sales IS DISTINCT FROM (SELECT coalesce(sum(x.cash), 0) FROM pos.sales x WHERE x.shift_id = s.id))`); n != 0 {
 		t.Errorf("%d ca có số lúc kết khác các hóa đơn", n)
 	}
 }
