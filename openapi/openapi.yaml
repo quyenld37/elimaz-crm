@@ -7384,6 +7384,25 @@ paths:
                 $ref: "#/components/schemas/CodStatementPage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/cod-statements/template:
+    get:
+      operationId: getCodStatementTemplate
+      summary: 'Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2 ví dụ) để điền rồi nhập (DS-2)'
+      x-permission: cash.statements.import
+      responses:
+        "200":
+          description: Tệp .xlsx
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/cod-statements/counts:
     get:
       operationId: countCodStatements

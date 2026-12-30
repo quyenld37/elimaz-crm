@@ -535,6 +535,9 @@ import type {
   GetCodStatementData,
   GetCodStatementErrors,
   GetCodStatementResponses,
+  GetCodStatementTemplateData,
+  GetCodStatementTemplateErrors,
+  GetCodStatementTemplateResponses,
   GetConversationCustomerCardData,
   GetConversationCustomerCardErrors,
   GetConversationCustomerCardResponses,
@@ -5982,6 +5985,17 @@ export const importCodStatement = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2 ví dụ) để điền rồi nhập (DS-2)
+ */
+export const getCodStatementTemplate = <ThrowOnError extends boolean = false>(
+  options?: Options<GetCodStatementTemplateData, ThrowOnError>,
+): RequestResult<GetCodStatementTemplateResponses, GetCodStatementTemplateErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetCodStatementTemplateResponses, GetCodStatementTemplateErrors, ThrowOnError>({
+    url: "/api/v1/cod-statements/template",
+    ...options,
   });
 
 /**
