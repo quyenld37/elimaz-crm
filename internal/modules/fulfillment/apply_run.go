@@ -179,6 +179,13 @@ func (r *applyRun) event(ctx context.Context, e CarrierEvent) error {
 		}); err != nil {
 			return err
 		}
+		// Đang hoàn mà hãng mới báo mất, hỏng: phiếu hoàn đã có nên đánh dấu lỗi hãng ngay; kho nhận hàng trước khi nhân
+		// viên ghi kết quả thì khách vẫn không bị tính đơn hoàn. Tin tới trước lúc hoàn: lossGoesOn.
+		if d.Anomaly == shipstate.AnomalyLostOrDamaged && r.sh.Status == string(StatusReturning) {
+			if err := order.MarkCarrierFault(ctx, r.tx, r.sh.OrderID, r.sh.ID, r.now); err != nil {
+				return err //nolint:wrapcheck // order đã nêu việc
+			}
+		}
 	}
 	if d.Apply || d.AdvanceLast { // hãng đã báo mã CRM hiểu: việc "trạng thái chưa biết" trước đó không còn cần xem
 		n, err := r.q.ResolveUnmappedAnomaly(ctx, store.ResolveUnmappedAnomalyParams{

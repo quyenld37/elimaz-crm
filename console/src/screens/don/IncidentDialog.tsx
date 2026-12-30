@@ -67,7 +67,9 @@ export function IncidentDialog(p: Props) {
 function Loss({ orderId, ...p }: Props & { orderId: string }) {
   const o = useOrder(orderId);
   const s = useCurrentShipment(p.it.shipmentId);
-  if (o.data !== undefined && s.data !== undefined) {
+  // Bản vận đơn đang giữ có thể cũ hơn tin của hãng: chưa thấy tin mất/hỏng thì chờ đọc lại xong rồi mới kết luận.
+  const stale = s.data?.lossReport === undefined && s.isFetching;
+  if (o.data !== undefined && s.data !== undefined && !stale) {
     // Đơn đã chuyển sang vận đơn khác: vận đơn này không còn gì để ghi, chỉ đóng việc.
     if (o.data.currentShipmentId !== p.it.shipmentId || s.data.lossReport === undefined) return <Handled {...p} />;
     return <RecordLoss o={o.data} s={s.data} report={s.data.lossReport} onClose={p.onClose} />;

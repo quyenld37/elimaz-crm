@@ -50,6 +50,26 @@ func (e *applyEnv) returnedCount(o order.Order) int {
 	return st.ReturnedCount
 }
 
+// carrierReturn đọc phiếu hoàn của hãng của vận đơn id.
+func (e *applyEnv) carrierReturn(id uuid.UUID) order.Return {
+	e.t.Helper()
+	var r order.Return
+	if err := e.app(func(tx pgx.Tx) (err error) {
+		r, err = order.CarrierReturnFor(e.t.Context(), tx, e.seller, id)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	return r
+}
+
+// receiveDamaged: kho nhận phiếu hoàn của vận đơn id, mọi món của đơn D1 đều hỏng.
+func (e *applyEnv) receiveDamaged(o order.Order, id, vA, vB uuid.UUID) {
+	e.t.Helper()
+	e.receiveQty(e.carrierReturn(id), order.ReceiveQtyLine{OrderItemID: itemOf(o, vA), Damaged: 1},
+		order.ReceiveQtyLine{OrderItemID: itemOf(o, vB), Damaged: 2})
+}
+
 // lossResolved: việc lost_or_damaged đã đóng với resolution, người đóng là nhân viên (byStaff) hay hệ thống.
 func (e *applyEnv) lossResolved(id uuid.UUID, resolution string, byStaff bool) {
 	e.t.Helper()
@@ -146,14 +166,7 @@ func TestRecordLoss_ComesBack(t *testing.T) {
 			e.orderIs(o.ID, order.StatusConfirmed)
 			e.stockAll(map[uuid.UUID][3]int32{vA: {5, 0, 1}, vB: {10, 0, 2}})
 
-			var r order.Return
-			if err := e.app(func(tx pgx.Tx) (err error) {
-				r, err = order.CarrierReturnFor(t.Context(), tx, e.seller, s.ID)
-				return err //nolint:wrapcheck // test
-			}); err != nil {
-				t.Fatal(err)
-			}
-			e.receiveQty(r, order.ReceiveQtyLine{OrderItemID: itemOf(o, vA), Sellable: 1},
+			e.receiveQty(e.carrierReturn(s.ID), order.ReceiveQtyLine{OrderItemID: itemOf(o, vA), Sellable: 1},
 				order.ReceiveQtyLine{OrderItemID: itemOf(o, vB), Damaged: 1, Missing: 1})
 			e.mustHandle(e.returnConsumer(), e.lastOrderEvent(o.ID, order.TopicOrderReturned))
 			e.stockAll(map[uuid.UUID][3]int32{vA: {5, 0, 0}, vB: {9, 0, 0}})
@@ -203,17 +216,18 @@ func TestLossReport_CarrierGoesOn(t *testing.T) {
 	e.apply(s.ID, ev("p", fulfillment.CanonPickedUp, 8, 0), ev("l", fulfillment.CanonDamaged, 9, 0),
 		ev("r", fulfillment.CanonReturning, 10, 0))
 	e.lossResolved(s.ID, "carrier_returning", false)
-	var r order.Return
-	if err := e.app(func(tx pgx.Tx) (err error) {
-		r, err = order.CarrierReturnFor(t.Context(), tx, e.seller, s.ID)
-		return err //nolint:wrapcheck // test
-	}); err != nil {
-		t.Fatal(err)
-	}
-	e.receiveQty(r, order.ReceiveQtyLine{OrderItemID: itemOf(o, vA), Damaged: 1},
-		order.ReceiveQtyLine{OrderItemID: itemOf(o, vB), Damaged: 2})
+	e.receiveDamaged(o, s.ID, vA, vB)
 	if n := e.returnedCount(o); n != 0 {
 		t.Errorf("số đơn hoàn của khách %d, muốn 0", n)
+	}
+
+	// Đang hoàn rồi mới báo hỏng, kho nhận hàng khi chưa ai ghi kết quả: vẫn là lỗi hãng.
+	e1, o1, vA1, vB1, s1 := newD1Shipment(t)
+	e1.apply(s1.ID, ev("p", fulfillment.CanonPickedUp, 8, 0), ev("r", fulfillment.CanonReturning, 9, 0),
+		ev("l", fulfillment.CanonDamaged, 10, 0))
+	e1.receiveDamaged(o1, s1.ID, vA1, vB1)
+	if n := e1.returnedCount(o1); n != 0 {
+		t.Errorf("báo hỏng khi đang hoàn: số đơn hoàn của khách %d, muốn 0", n)
 	}
 
 	e2, _, _, _, s2 := newD1Shipment(t)
@@ -243,6 +257,15 @@ func TestRecordLoss_CancelRequested(t *testing.T) {
 	e2.shipmentIs(s2.ID, fulfillment.StatusShipping)
 	if e2.openAnomalies(s2.ID, "manual_cancel") != 0 {
 		t.Fatal("hãng đã lấy hàng mà việc hủy tay còn mở")
+	}
+
+	e3, o3, _, _, s3 := newD1Shipment(t)
+	e3.cancelRequested(o3, s3.ID)
+	e3.addAnomaly(s3.ID, "manual_cancel")
+	e3.apply(s3.ID, ev("d", fulfillment.CanonDelivered, 9, 0))
+	e3.shipmentIs(s3.ID, fulfillment.StatusDelivered)
+	if e3.openAnomalies(s3.ID, "manual_cancel") != 0 {
+		t.Fatal("hãng đã giao mà việc hủy tay còn mở")
 	}
 }
 
