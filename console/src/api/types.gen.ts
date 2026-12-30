@@ -6697,6 +6697,10 @@ export type InvoiceBulkResult = {
      * Số hóa đơn đã làm
      */
     done: number;
+    /**
+     * Số hóa đơn bị xóa khi Tạo lại đơn không còn Thành công; nằm trong done. Vắng khi không xóa hóa đơn nào
+     */
+    deleted?: number;
     skipped: Array<InvoiceBulkSkip>;
 };
 

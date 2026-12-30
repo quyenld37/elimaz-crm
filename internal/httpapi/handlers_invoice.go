@@ -246,6 +246,9 @@ func (h *handler) invoiceBulk(ctx context.Context, status int, action, what stri
 				return nil, err
 			}
 			body := &gen.InvoiceBulkResult{Done: res.Done, Skipped: []gen.InvoiceBulkSkip{}}
+			if res.Deleted > 0 { // chỉ lệnh Tạo lại có: hóa đơn của đơn không còn Thành công bị xóa
+				body.Deleted = gen.NewOptInt(res.Deleted)
+			}
 			for _, s := range res.Skipped {
 				body.Skipped = append(body.Skipped, gen.InvoiceBulkSkip{Ref: s.Ref, Code: s.Code})
 			}
