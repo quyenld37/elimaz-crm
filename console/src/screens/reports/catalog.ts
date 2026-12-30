@@ -2,7 +2,6 @@
 // Mục có `path` là làm được (cần `access`); không có `path` là chưa làm, hiện mờ có ổ khóa.
 
 import type { Screen } from "../../app/nav";
-import { LEDGER_DEMO } from "./ledger/ledgerDemo";
 import { LEDGERS } from "./ledger/ledgerRules";
 
 /** Quyền mở một báo cáo, cùng nghĩa với Screen của menu. */
@@ -105,13 +104,13 @@ export const CATALOG: readonly ReportGroup[] = [
   { title: "Khuyến mại", items: later("Tỷ lệ chiết khấu", "Bảng giá") },
   {
     title: "Sổ kế toán",
-    // Ba sổ doanh thu mới có màn bằng số giả (plan ke-toan.md việc 1): chỉ mở ở `npm run dev:gia`, trang thật còn khóa.
+    // Ba sổ doanh thu lấy số từ máy chủ (plan ke-toan.md việc 3), cùng quyền với báo cáo Doanh thu.
     items: [
-      ...LEDGERS.filter((l) => l.missing === undefined).map((l): ReportItem =>
-        LEDGER_DEMO
-          ? { title: `${l.code}: Doanh thu`, path: `${LEDGER_PATH}?so=${l.id}`, access: REPORT_ACCESS.revenue }
-          : { title: `${l.code}: Doanh thu` },
-      ),
+      ...LEDGERS.filter((l) => l.missing === undefined).map((l): ReportItem => ({
+        title: `${l.code}: Doanh thu`,
+        path: `${LEDGER_PATH}?so=${l.id}`,
+        access: REPORT_ACCESS.revenue,
+      })),
       ...later("S2c: Doanh thu, chi phí", "S2d: Hàng nhập, xuất, tồn", "S2e: Tiền mặt, tiền gửi"),
     ],
   },

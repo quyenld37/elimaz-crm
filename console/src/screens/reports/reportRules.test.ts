@@ -47,6 +47,8 @@ const SALES = [
   "report.best_sellers.read",
 ];
 
+const LEDGER_PATHS = ["s1a", "s2a", "s2b"].map((id) => `/bao-cao/so-ke-toan?so=${id}`);
+
 describe("visibleReports", () => {
   const items = (p: string[]) => visibleReports(only(...p)).flatMap((g) => g.items);
   const paths = (p: string[]) => items(p).flatMap((i) => (i.path === undefined ? [] : [i.path]));
@@ -69,6 +71,7 @@ describe("visibleReports", () => {
       "/bao-cao/trang-thai",
       "/bao-cao/kenh-ban",
       "/bao-cao/ban-chay",
+      ...LEDGER_PATHS,
     ]);
     expect(paths(["report.inventory.read"])).toEqual(["/bao-cao/ton-kho"]);
   });
@@ -81,7 +84,10 @@ describe("visibleReports", () => {
       ["report.source.read", "/bao-cao/kenh-ban"],
       ["report.best_sellers.read", "/bao-cao/ban-chay"],
     ] as const) {
-      expect(paths([key, "report.sales.read"])).toEqual([path]);
+      // Sổ kế toán dùng chung khóa với báo cáo Doanh thu.
+      expect(paths([key, "report.sales.read"])).toEqual(
+        key === "report.revenue.read" ? [path, ...LEDGER_PATHS] : [path],
+      );
       expect(paths([key])).toEqual([]);
     }
     expect(paths(["report.sales.read"])).toEqual([]);

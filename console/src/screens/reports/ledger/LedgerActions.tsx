@@ -1,7 +1,8 @@
-// Việc làm với một sổ đã tạo (plan docs/plan/ke-toan.md việc 2): lưu, xuất Excel, in theo mẫu Thông tư 152.
+// Việc làm với một sổ đã tạo (plan docs/plan/ke-toan.md việc 2): xuất Excel, in theo mẫu Thông tư 152. Lưu sổ còn khóa
+// tới khi máy chủ lưu được.
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Download, Printer, Save, TriangleAlert } from "lucide-react";
+import { Download, Printer, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { LockedMenu, Popup, PopupBody, PopupFooter, vnToday } from "../../../shared/khung";
@@ -12,7 +13,7 @@ import { ledgerPrintDoc } from "./ledgerPrint";
 import { download, ledgerXlsx } from "./ledgerXlsx";
 
 const NO_HOLDER: Holder = { name: "", address: "", taxCode: "", place: "" };
-const LATER = ["Gửi cơ quan thuế", "Nối phần mềm kế toán", "Ký số"];
+const LATER = ["Lưu sổ", "Gửi cơ quan thuế", "Nối phần mềm kế toán", "Ký số"];
 
 function HolderNote() {
   return (
@@ -63,13 +64,10 @@ function PrintDialog({ form, onClose }: { form: LedgerForm; onClose: () => void 
 export function LedgerActions({
   made,
   disabled,
-  onSave,
 }: {
   made: Made;
   /** Bộ lọc đã đổi so với sổ đang hiện: phải tạo lại trước. */
   disabled: boolean;
-  /** Không có: đang xem sổ đã lưu. */
-  onSave?: (() => void) | undefined;
 }) {
   const [sp] = useSearchParams();
   const shop = useShopProfile();
@@ -98,11 +96,6 @@ export function LedgerActions({
   };
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {onSave !== undefined && (
-        <Button variant="outline" disabled={disabled} onClick={onSave} className="max-md:h-9">
-          <Save /> Lưu sổ
-        </Button>
-      )}
       <Button variant="outline" disabled={disabled || shop.isLoading} onClick={exportFile} className="max-md:h-9">
         <Download /> Xuất dữ liệu
       </Button>
