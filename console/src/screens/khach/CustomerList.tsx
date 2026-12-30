@@ -115,7 +115,6 @@ export function CustomerList() {
   const filter = {
     ...ranges,
     ...(group === "" ? {} : { tagId: group }),
-    // Lọc theo hạng: listCustomers sẽ nhận levelId (TD-2).
     ...(level === "" ? {} : { levelId: level }),
     ...(q === "" ? {} : { q }),
     ...(idText === "" ? {} : { code: idText }),

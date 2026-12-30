@@ -68,8 +68,7 @@ export function LevelsPage() {
     setAsking(false);
     setStale(false);
     reloadLoyalty(qc);
-    if (r.data.changed === null) toast.info("Đang tính lại cấp độ, lượt trước chưa xong");
-    else toast.success(`Đã cập nhật cấp độ: ${formatCount(r.data.changed)} khách đổi hạng`);
+    toast.info("Đang tính lại cấp độ cho cả shop. Cột Số khách tự cập nhật khi xong");
   };
 
   return (

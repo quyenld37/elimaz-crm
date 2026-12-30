@@ -60,14 +60,29 @@ describe("đọc điểm, hạng trên khách", () => {
     });
   });
 
-  it("đủ trường", () => {
+  it("hệ số và tên hạng kế lấy từ danh sách hạng", () => {
+    const level = (position: number, name: string, multiplierPct: number) => ({
+      id: `l${String(position)}`,
+      position,
+      name,
+      minSpent: position * 1_000_000,
+      multiplierPct,
+      customers: 0,
+      version: 1,
+    });
+    const levels = [level(3, "Vàng", 200), level(4, "Kim cương", 250)];
     const c = {
       points: 320,
-      level: { id: "l3", name: "Vàng", position: 3, multiplierPct: 200 },
+      level: { id: "l3", name: "Vàng", position: 3 },
       spent12m: 8_750_000,
       spentToNextLevel: 1_250_000,
-      nextLevelName: "Kim cương",
     };
-    expect(loyaltyOf(c)).toEqual(c);
+    expect(loyaltyOf(c, levels)).toEqual({
+      ...c,
+      level: { ...c.level, multiplierPct: 200 },
+      nextLevelName: "Kim cương",
+    });
+    // Chưa tải được danh sách hạng: hệ số ×1, không có tên hạng kế.
+    expect(loyaltyOf(c)).toEqual({ ...c, level: { ...c.level, multiplierPct: 100 }, nextLevelName: null });
   });
 });
