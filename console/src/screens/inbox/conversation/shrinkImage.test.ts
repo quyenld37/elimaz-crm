@@ -58,3 +58,10 @@ it("fileProblem: video quá 15 MB và tệp lạ báo ngay lúc chọn; ảnh n�
     "Chỉ gửi được ảnh JPG, PNG, WebP hoặc video MP4, MOV",
   );
 });
+
+it("Zalo OA: nhận ảnh, chặn mọi video ngay lúc chọn", () => {
+  expect(fileProblem({ type: "image/png", size: 9_000_000 }, false)).toBeNull();
+  expect(fileProblem({ type: "video/mp4", size: 1 }, false)).toBe(
+    "Zalo OA không gửi được video, chọn ảnh JPG, PNG hoặc WebP",
+  );
+});

@@ -7,9 +7,10 @@ export const VIDEO_TYPES = ["video/mp4", "video/quicktime"];
 export const TEXT_TOO_HEAVY = "Ảnh này quá nặng, chọn ảnh khác";
 export const TEXT_UNREADABLE = "Không đọc được ảnh này, chọn ảnh khác";
 
-/** Lý do không nhận tệp, báo ngay lúc chọn. Ảnh nặng không phải lý do: máy tự thu nhỏ. */
-export function fileProblem(f: { type: string; size: number }): string | null {
+/** Lý do không nhận tệp, báo ngay lúc chọn. Ảnh nặng không phải lý do: máy tự thu nhỏ. `video` = kênh gửi được video. */
+export function fileProblem(f: { type: string; size: number }, video = true): string | null {
   if (IMAGE_TYPES.includes(f.type)) return null;
+  if (!video) return "Zalo OA không gửi được video, chọn ảnh JPG, PNG hoặc WebP";
   if (!VIDEO_TYPES.includes(f.type)) return "Chỉ gửi được ảnh JPG, PNG, WebP hoặc video MP4, MOV";
   return f.size > MAX_VIDEO_BYTES ? "Video tối đa 15 MB, chọn video ngắn hơn" : null;
 }
