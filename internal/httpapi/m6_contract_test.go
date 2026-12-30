@@ -48,6 +48,8 @@ func m6Body(operationID string) string {
 		return `{"report":"products","format":"xlsx","params":{}}`
 	case "createCustomerExport":
 		return `{"params":{}}`
+	case "saveSalesLedger":
+		return `{"ledger":"s1a","from":"2026-11-01","to":"2026-11-02"}`
 	}
 	return ""
 }
@@ -94,7 +96,7 @@ func TestM6Contract_StatusCodes(t *testing.T) {
 			t.Errorf("%s trả 501 mà không còn trong m6_pending.txt", r.OperationID)
 		}
 	}
-	if n != 28 {
-		t.Errorf("thấy %d route M6 trong Routes, mong 28 (20 của kế hoạch + báo cáo chiết khấu Task 578 + tổng quan TQ-1 + tổng tồn TQ-3 + hai báo cáo BC-4 + doanh thu BC-2 + bán chạy BC-3 + sổ doanh thu)", n)
+	if n != 31 {
+		t.Errorf("thấy %d route M6 trong Routes, mong 31 (20 của kế hoạch + báo cáo chiết khấu Task 578 + tổng quan TQ-1 + tổng tồn TQ-3 + hai báo cáo BC-4 + doanh thu BC-2 + bán chạy BC-3 + sổ doanh thu + ba operation sổ đã lưu)", n)
 	}
 }

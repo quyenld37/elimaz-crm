@@ -23,6 +23,7 @@ export interface FormKept {
   bank: string;
   couponText: string;
   coupon: string;
+  pointsText: string;
   typedFee: string;
   feeTouched: boolean;
   appliedPick: ShippingFeePick | undefined;

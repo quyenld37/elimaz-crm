@@ -3,6 +3,7 @@ package reporting
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -94,3 +95,42 @@ func TestLedger_BadParams(t *testing.T) {
 }
 
 func errOfLedger(_ Ledger, err error) error { return err }
+
+// Loại sổ phải khớp thuế suất và ngành nghề: S1a không thuế, không ngành nghề; S2a đủ GTGT và TNCN; S2b chỉ GTGT; sổ có thuế
+// phải có ngành nghề (tối đa 200 ký tự). Sai → ErrBadParams, kỳ sai giữ lỗi của kỳ.
+func TestSavedLedger_Check(t *testing.T) {
+	t.Parallel()
+	in := func(kind string, vat, pit *int, industry string) SaveLedgerInput {
+		return SaveLedgerInput{
+			Kind:     kind,
+			Params:   LedgerReportParams{PeriodParams: PeriodParams{From: "2026-11-01", To: "2026-11-30"}, VatRate: vat, PitRate: pit},
+			Industry: industry,
+		}
+	}
+	one := new(100)
+	for name, c := range map[string]struct {
+		in   SaveLedgerInput
+		want error
+	}{
+		"S1a":                  {in(LedgerS1a, nil, nil, ""), nil},
+		"S2a":                  {in(LedgerS2a, one, new(50), "Hàng hóa"), nil},
+		"S2b":                  {in(LedgerS2b, one, nil, "Hàng hóa"), nil},
+		"S2b thuế 0%":          {in(LedgerS2b, new(0), nil, "Hàng hóa"), nil},
+		"sổ lạ":                {in("s2c", nil, nil, ""), ErrBadParams},
+		"S1a có thuế":          {in(LedgerS1a, one, nil, ""), ErrBadParams},
+		"S1a có ngành nghề":    {in(LedgerS1a, nil, nil, "Hàng hóa"), ErrBadParams},
+		"S2a thiếu TNCN":       {in(LedgerS2a, one, nil, "Hàng hóa"), ErrBadParams},
+		"S2a thiếu GTGT":       {in(LedgerS2a, nil, one, "Hàng hóa"), ErrBadParams},
+		"S2b thừa TNCN":        {in(LedgerS2b, one, one, "Hàng hóa"), ErrBadParams},
+		"S2b thiếu ngành nghề": {in(LedgerS2b, one, nil, ""), ErrBadParams},
+		"ngành nghề 201 ký tự": {in(LedgerS2b, one, nil, strings.Repeat("ế", 201)), ErrBadParams},
+		"ngành nghề 200 ký tự": {in(LedgerS2b, one, nil, strings.Repeat("ế", 200)), nil},
+		"thuế suất quá 100%":   {in(LedgerS2b, new(10_001), nil, "Hàng hóa"), ErrBadParams},
+		"kỳ ngược":             {SaveLedgerInput{Kind: LedgerS1a, Params: LedgerReportParams{PeriodParams: PeriodParams{From: "2026-11-30", To: "2026-11-01"}}}, ErrFromAfterTo},
+	} {
+		period, err := checkSavedLedger(c.in)
+		if !errors.Is(err, c.want) || (c.want == nil && (err != nil || period.FromDay != "2026-11-01")) {
+			t.Errorf("%s: kỳ %+v, lỗi %v; mong %v", name, period, err, c.want)
+		}
+	}
+}

@@ -10,6 +10,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { loyaltyOf } from "../../shared/loyalty";
 import { oftenReturns } from "../../shared/CustomerBar";
 import { newOrderLink, seedOfCustomer } from "../../shared/newOrder";
 import {
@@ -165,6 +166,7 @@ function Name({ c, can, onOpen }: RowProps & Pick<Openable, "onOpen"> & { c: Cus
 const ALIGN: Partial<Record<CustomerColumnId, string>> = {
   code: "pl-4",
   total: "text-right",
+  points: "text-right",
   buys: "text-right",
   cycle: "text-right",
   idle: "text-right",
@@ -199,8 +201,14 @@ function CustomerCell({
       return <Phones c={c} can={can} />;
     case "birthday":
       return c.birthday === undefined ? <None /> : <span className="tabular-nums">{formatDate(c.birthday)}</span>;
+    case "level": {
+      const level = loyaltyOf(c).level;
+      return level === null ? <None /> : <span>{level.name}</span>;
+    }
     case "total":
       return <Money value={s.totalSpent} className="font-semibold" />;
+    case "points":
+      return <span className="tabular-nums">{formatCount(loyaltyOf(c).points)}</span>;
     case "buys":
       // Lịch sử mua cần quyền xem đơn: thiếu thì chỉ hiện số.
       return s.deliveredCount === 0 || !can(PERM.orderRead) || !can(PERM.customerDetail) ? (
@@ -284,6 +292,7 @@ export function PhoneRow({
   onDelete,
 }: RowProps & Omit<Openable, "onPurchases"> & { c: CustomerListItem }) {
   const s = c.stats;
+  const loyalty = loyaltyOf(c);
   return (
     <OpenItem id={c.id} className="gap-1.5" onOpen={can(PERM.customerDetail) ? onOpen : undefined}>
       <div className="flex items-center gap-2">
@@ -294,6 +303,11 @@ export function PhoneRow({
         <RowMenu c={c} can={can} onEdit={onEdit} onDelete={onDelete} />
       </div>
       <Phones c={c} can={can} />
+      {loyalty.level !== null && (
+        <div className="text-xs text-foreground-mid tabular-nums">
+          {loyalty.level.name} · {formatCount(loyalty.points)} điểm
+        </div>
+      )}
       <div className="line-clamp-2 text-xs text-foreground-mid">{defaultAddress(c)}</div>
       <div className="flex items-end justify-between gap-3 border-t pt-2">
         <div className="text-xs text-foreground-mid tabular-nums">

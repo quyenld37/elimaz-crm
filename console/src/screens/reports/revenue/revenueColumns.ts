@@ -33,7 +33,7 @@ export const revenueColumns: readonly RevenueColumn[] = [
   // Doanh số = bán trừ trả, chưa trừ chiết khấu: cùng số với Đơn thành công.
   money("sales", "Doanh số", "delivered", { optional: true }),
   money("discount", "Chiết khấu", "discount"),
-  later("points", "Tiêu điểm"),
+  money("points", "Tiêu điểm", "points"),
   money("revenue", "Doanh thu", "revenue", { locked: true }),
   later("vat", "VAT"),
   later("revenueWithVat", "Doanh thu + VAT"),

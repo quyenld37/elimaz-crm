@@ -11868,6 +11868,68 @@ paths:
                 $ref: "#/components/schemas/SalesLedgerReportResponse"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/ledgers:
+    get:
+      operationId: listSavedLedgers
+      summary: 'Sổ kế toán đã lưu, mới nhất trước, tối đa 100 sổ, không kèm các dòng (Sổ kế toán việc 3)'
+      description: |
+        Xét theo quyền lúc gọi: người có report.sales.read toàn shop thấy sổ của mọi người; người chỉ có quyền trên một số
+        Page chỉ thấy sổ do chính mình lưu mà các Page lúc lưu còn nằm trong quyền hiện tại.
+      x-permission: report.revenue.read
+      responses:
+        "200":
+          description: listSavedLedgers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedLedgerList"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: saveSalesLedger
+      summary: 'Lưu một sổ doanh thu kèm số liệu lúc lưu (Sổ kế toán việc 3)'
+      description: |
+        Máy chủ tự tính lại sổ theo bộ lọc như getSalesLedger rồi lưu cả các dòng; số đã lưu không đổi khi đơn đổi sau đó.
+        S1a không nhận thuế suất, S2a cần vatRate và pitRate, S2b chỉ cần vatRate; sổ có thuế cần industry. Sai → 400
+        bad_params. Sổ quá 20.000 dòng → 400 range_too_long. Câu trả lời không kèm các dòng.
+      x-permission: report.revenue.read
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveLedgerRequest"
+      responses:
+        "201":
+          description: saveSalesLedger
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedLedger"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/reports/sales/ledgers/{id}:
+    get:
+      operationId: getSavedLedger
+      summary: 'Một sổ kế toán đã lưu kèm các dòng lúc lưu (Sổ kế toán việc 3)'
+      description: Không có, hay người gọi không thấy được sổ này theo luật của listSavedLedgers → 404 not_found.
+      x-permission: report.revenue.read
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: getSavedLedger
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedLedgerDetail"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/reports/sales/top-sellers:
     get:
       operationId: listTopSellers
@@ -31191,6 +31253,89 @@ components:
           $ref: "#/components/schemas/SignedMoney"
         pit:
           $ref: "#/components/schemas/SignedMoney"
+    LedgerForm:
+      type: string
+      description: 'Mẫu sổ doanh thu của Thông tư 152/2025/TT-BTC: s1a không có thuế, s2a có GTGT và TNCN, s2b chỉ có GTGT'
+      enum: [s1a, s2a, s2b]
+    SaveLedgerRequest:
+      type: object
+      required: [ledger, from, to]
+      properties:
+        ledger:
+          $ref: "#/components/schemas/LedgerForm"
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        channel:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/OrderChannel"
+        vatRate:
+          $ref: "#/components/schemas/LedgerTaxRate"
+        pitRate:
+          $ref: "#/components/schemas/LedgerTaxRate"
+        industry:
+          type: string
+          maxLength: 200
+          description: Tên nhóm ngành nghề in trên sổ có thuế; sổ s1a bỏ trống
+    SavedLedger:
+      type: object
+      description: 'Một sổ đã lưu, không kèm các dòng. vatRate, pitRate và vat, pit của total chỉ có khi sổ có cột thuế đó. total.shipping là 0 ở danh sách (chỉ có khi lưu và khi đọc một sổ)'
+      required: [id, ledger, period, channel, industry, rowCount, total, fullScope, savedBy, savedByName, savedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ledger:
+          $ref: "#/components/schemas/LedgerForm"
+        period:
+          $ref: "#/components/schemas/ReportPeriod"
+        channel:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderChannel"
+        vatRate:
+          $ref: "#/components/schemas/LedgerTaxRate"
+        pitRate:
+          $ref: "#/components/schemas/LedgerTaxRate"
+        industry:
+          type: string
+        rowCount:
+          type: integer
+          minimum: 0
+        total:
+          $ref: "#/components/schemas/SalesLedgerTotal"
+        fullScope:
+          type: boolean
+          description: 'true: sổ gồm đơn của cả shop; false: người lưu chỉ có quyền trên một số Page nên sổ chỉ gồm đơn của các Page đó'
+        savedBy:
+          type: string
+          format: uuid
+        savedByName:
+          type: string
+        savedAt:
+          type: string
+          format: date-time
+    SavedLedgerList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SavedLedger"
+    SavedLedgerDetail:
+      type: object
+      required: [saved, report]
+      properties:
+        saved:
+          $ref: "#/components/schemas/SavedLedger"
+        report:
+          $ref: "#/components/schemas/SalesLedgerReport"
     SalesLedgerReport:
       type: object
       required: [status, period, rows, total]
