@@ -59,6 +59,12 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   payment_short: "Khách đưa chưa đủ tiền. Bán tại quầy không ghi nợ.",
   shift_changed: "Trong lúc đếm tiền có hóa đơn, phiếu trả hoặc chi phí mới. Số đã cập nhật, xem lại rồi kết ca.",
   shift_closed: "Ca này đã kết, không sửa được nữa.",
+  sale_fully_returned: "Hóa đơn này đã trả hết, không lập thêm phiếu trả được.",
+  fee_exceeds: "Phí trả hàng lớn hơn tiền trả lại.",
+  refund_mismatch: "Tiền trả khách vừa đổi. Đóng phiếu, mở lại hóa đơn rồi nhập lại.",
+  return_credit_used: "Phiếu trả này đã trừ tiền vào một hóa đơn khác. Đóng hóa đơn này và lập hóa đơn thường.",
+  return_credit_exceeds: "Khoản trừ tiền trả hàng lớn hơn tiền trả khách của phiếu.",
+  return_credit_other_shift: "Phiếu trả thuộc ca khác, không trừ vào hóa đơn này được",
   // Sản phẩm, danh mục
   already_exists: "Đã có mục cùng tên hoặc cùng mã",
   attribute_in_use: "Chưa xóa được vì đang có sản phẩm dùng: còn {products}",

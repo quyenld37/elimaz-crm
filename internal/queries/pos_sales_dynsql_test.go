@@ -36,10 +36,7 @@ func TestPosSales_BadFilter(t *testing.T) {
 // nửa mở, ký tự đại diện của LIKE trong ô mã là chữ thường, người bán khác không thấy.
 func TestPosSales_List(t *testing.T) {
 	t.Parallel()
-	s := testkit.OpenStaff(t)
-	tenant := s.Tenant(t, "A")
-	seed := reportseed.New(t, s.Owner, tenant)
-	at := time.Date(2026, 12, 30, 2, 0, 0, 0, time.UTC)
+	s, tenant, seed, at := posSeed(t)
 	item := []reportseed.Item{{Variant: seed.Variant(seed.Own(), "Đầm", "D-S"), Qty: 2, Price: 100_000}}
 	order := func(at time.Time) uuid.UUID {
 		return seed.Order(reportseed.OrderSpec{Items: item, History: []reportseed.Step{{To: "new", At: at}, {To: "confirmed", At: at}}})
@@ -91,6 +88,13 @@ func TestPosSales_List(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+func posSeed(t *testing.T) (*testkit.Staff, uuid.UUID, *reportseed.Seed, time.Time) {
+	t.Helper()
+	s := testkit.OpenStaff(t)
+	tenant := s.Tenant(t, "A")
+	return s, tenant, reportseed.New(t, s.Owner, tenant), time.Date(2026, 12, 30, 2, 0, 0, 0, time.UTC)
 }
 
 // seedPosSales mở một ca và gắn các đơn ids vào ca đó thành hóa đơn quầy trả đủ 200.000 tiền mặt.

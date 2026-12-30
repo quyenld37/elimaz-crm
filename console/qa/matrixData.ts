@@ -1337,8 +1337,10 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "ban-hang/tra-hang",
     level: 3,
     name: "Trả hàng từ hóa đơn bán lẻ",
-    state: "locked",
-    defaultFor: [],
+    state: "ready",
+    key: "pos.return",
+    needsKey: true,
+    defaultFor: ["store_manager", "cashier", "cs_lead", "director"],
   },
   {
     id: "ban-hang/tra-hang/sua-hoa-don-tra-hang",
