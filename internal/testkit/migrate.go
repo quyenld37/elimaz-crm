@@ -66,7 +66,7 @@ func MigrateBefore(t testing.TB, ownerURL, before string) {
 
 // SeedOnOldSchema chạy seed trên database đang ở mốc cũ (sau MigrateBefore): mã order hiện tại đọc những cột mà mốc cũ
 // chưa có. Hàm thêm tạm các cột đó, chạy seed, rồi trả schema về như cũ để db.Migrate thật chạy trên đúng mốc cũ:
-//   - ord.orders deleted_at (0803), website_id (0866), points_redeemed, points_discount (0889): thêm rồi bỏ cột;
+//   - ord.orders deleted_at (0803), website_id (0866), points_redeemed, points_discount (0890): thêm rồi bỏ cột;
 //   - catalog.variants_v.staff_sellable (0806): cất view cũ sang tên khác, dựng view tạm đọc từ nó, xong thì đổi tên lại
 //     (view cũ giữ nguyên quyền và các view, hàm phụ thuộc). Ở mốc cũ mọi mẫu bán được đều là Đang bán, nên hai cột bằng nhau.
 //   - inventory.stock_reservations.allow_negative (0819): thêm rồi bỏ cột, kèm quyền INSERT cột cho crm_app;

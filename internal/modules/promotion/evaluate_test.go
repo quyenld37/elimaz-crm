@@ -82,6 +82,9 @@ func priceCases() []evalCase {
 			name: "đúng min_subtotal", coupon: func(c *promotion.Coupon) { c.MinSubtotal = 300000 },
 			input: func(in *promotion.EvalInput) { in.Base = 300000 }, discount: 30000,
 		},
+		{name: "khách lẻ, mã giới hạn mỗi khách", coupon: func(c *promotion.Coupon) {
+			c.PerCustomerLimit = new(int32(1))
+		}, input: func(in *promotion.EvalInput) { in.WalkIn = true }, reason: promotion.ReasonCustomerLimit},
 		// C-05 (Task 433): phần giảm tính ra 0 → zero_discount, không áp mã (không tiêu lượt).
 		{name: "Base 0, mã cố định → zero_discount", coupon: func(c *promotion.Coupon) {
 			c.DiscountKind, c.Value, c.MaxDiscount = promotion.KindFixed, 30000, nil

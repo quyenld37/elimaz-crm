@@ -27,7 +27,7 @@ func (q *Queries) CustomerRoot(ctx context.Context, id uuid.UUID) (uuid.UUID, er
 
 const duplicateSource = `-- name: DuplicateSource :one
 
-SELECT o.id, o.status, o.created_at, o.ship_phone, c.root_id
+SELECT o.id, o.status, o.created_at, o.ship_phone, o.channel, c.root_id
 FROM ord.orders o
 JOIN customer.customers_v c ON c.id = o.customer_id
 WHERE o.seller_id = $1 AND o.id = $2
@@ -43,13 +43,14 @@ type DuplicateSourceRow struct {
 	Status    string
 	CreatedAt time.Time
 	ShipPhone string
+	Channel   string
 	RootID    uuid.UUID
 }
 
 // Đơn trùng (kế hoạch M2, Task M2-23; Q7). Chạy trong tenancy.WithTenant (consumer order_duplicates, handler). Gốc
 // khách đọc qua view customer.customers_v (module customer công bố). Thứ tự khóa ADR-46 nhóm 7: đơn (LockOrder, theo
 // id tăng dần) → order_duplicate_links. Không gán status, không tăng version của đơn.
-// Đơn X của sự kiện: trạng thái, giờ tạo, SĐT giao chuẩn hóa, gốc khách.
+// Đơn X của sự kiện: trạng thái, giờ tạo, SĐT giao chuẩn hóa, kênh, gốc khách.
 func (q *Queries) DuplicateSource(ctx context.Context, arg DuplicateSourceParams) (DuplicateSourceRow, error) {
 	row := q.db.QueryRow(ctx, duplicateSource, arg.SellerID, arg.ID)
 	var i DuplicateSourceRow
@@ -58,6 +59,7 @@ func (q *Queries) DuplicateSource(ctx context.Context, arg DuplicateSourceParams
 		&i.Status,
 		&i.CreatedAt,
 		&i.ShipPhone,
+		&i.Channel,
 		&i.RootID,
 	)
 	return i, err
@@ -69,7 +71,7 @@ FROM ord.orders o
 JOIN customer.customers_v c ON c.id = o.customer_id
 WHERE o.seller_id = $2
   AND o.id <> $3::uuid
-  AND o.status <> 'cancelled' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return'
+  AND o.status <> 'cancelled' AND o.deleted_at IS NULL AND o.order_type <> 'customer_return' AND o.channel <> 'store'
   AND o.created_at BETWEEN $4::timestamptz AND $5::timestamptz
   AND (c.root_id = $1::uuid OR ($6::text <> '' AND o.ship_phone = $6::text))
   AND EXISTS (SELECT 1 FROM ord.order_items i
@@ -96,7 +98,7 @@ type FindDuplicateCandidatesRow struct {
 
 // Đơn khác cancelled của người bán, tạo trong [from, to], cùng gốc khách root_id hoặc cùng SĐT giao (khác rỗng), có ít
 // nhất một biến thể trong variant_ids. matched_by: customer khi cùng gốc, còn lại phone. exclude_id: đơn X (uuid rỗng
-// khi kiểm ở form trước khi tạo). Mới nhất trước. order_visible sai: ngoài giới hạn xem của người gọi (PQ-5).
+// khi kiểm ở form trước khi tạo). Hóa đơn tại quầy (kênh store) không tính: khách đã cầm hàng về. Mới nhất trước. order_visible sai: ngoài giới hạn xem của người gọi (PQ-5).
 func (q *Queries) FindDuplicateCandidates(ctx context.Context, arg FindDuplicateCandidatesParams) ([]FindDuplicateCandidatesRow, error) {
 	rows, err := q.db.Query(ctx, findDuplicateCandidates,
 		arg.RootID,

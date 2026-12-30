@@ -100,10 +100,11 @@ FROM customer.customers
 WHERE id = @id;
 
 -- name: ListRootIDsAfter :many
--- Lô gốc (cả khách đã xóa) có id > @after, theo id tăng dần; lệnh recompute-all-customer-stats duyệt bằng câu này.
+-- Lô gốc (cả khách đã xóa, trừ hồ sơ "Khách lẻ") có id > @after, theo id tăng dần; lệnh recompute-all-customer-stats duyệt bằng câu này.
 SELECT id
 FROM customer.customers
 WHERE id = root_id
+  AND NOT is_walk_in
   AND id > @after
 ORDER BY id
 LIMIT @max_rows;

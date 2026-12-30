@@ -760,6 +760,18 @@ type Handler interface {
 	//
 	// POST /api/v1/orders
 	CreateOrder(ctx context.Context, req *CreateOrderRequest, params CreateOrderParams) (CreateOrderRes, error)
+	// CreatePosSale implements createPosSale operation.
+	//
+	// Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. unitPrice
+	// khác giá đang chạy mà không có priceTyped → 409 campaign_changed kèm campaignPrices; có
+	// priceTyped thì cần order.price, không → 403 forbidden. lineDiscount, orderDiscount khác 0
+	// cần order.discount, không → 403 forbidden. Mã giảm giá bị từ chối → 422
+	// coupon_rejected. couponDiscount hay grandTotal khác số máy chủ tính → 409 quote_changed.
+	// Thu thiếu, hay tendered ít hơn cash → 422 payment_short; thu thừa → 422 invalid_input.
+	// Không đủ hàng → 409 out_of_stock (quầy không bán âm).
+	//
+	// POST /api/v1/pos/sales
+	CreatePosSale(ctx context.Context, req *CreatePosSaleRequest, params CreatePosSaleParams) (CreatePosSaleRes, error)
 	// CreateProduct implements createProduct operation.
 	//
 	// Status bỏ trống hay draft chỉ cần catalog.create; trạng thái khác đòi thêm
@@ -1604,6 +1616,12 @@ type Handler interface {
 	//
 	// GET /api/v1/platform/health
 	GetPlatformHealth(ctx context.Context) (GetPlatformHealthRes, error)
+	// GetPosSale implements getPosSale operation.
+	//
+	// Không có, của cửa hàng khác, hay đơn không bán ở quầy → 404.
+	//
+	// GET /api/v1/pos/sales/{id}
+	GetPosSale(ctx context.Context, params GetPosSaleParams) (GetPosSaleRes, error)
 	// GetPosShift implements getPosShift operation.
 	//
 	// Không có ca này, hay ca đã kết → 404 not_found.
@@ -2499,6 +2517,12 @@ type Handler interface {
 	//
 	// GET /api/v1/identity/permissions
 	ListPermissions(ctx context.Context) (ListPermissionsRes, error)
+	// ListPosSales implements listPosSales operation.
+	//
+	// Người có pos.sell xem mọi hóa đơn của quầy, không theo giới hạn Page.
+	//
+	// GET /api/v1/pos/sales
+	ListPosSales(ctx context.Context, params ListPosSalesParams) (ListPosSalesRes, error)
 	// ListPosShifts implements listPosShifts operation.
 	//
 	// Các ca đã kết, mới nhất trước, kèm tổng của mọi ca khớp bộ lọc (Lịch sử

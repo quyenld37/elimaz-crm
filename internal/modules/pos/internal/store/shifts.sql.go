@@ -257,6 +257,34 @@ func (q *Queries) ListExpenses(ctx context.Context, shiftID uuid.UUID) ([]ListEx
 	return items, nil
 }
 
+const lockOpenShift = `-- name: LockOpenShift :one
+SELECT s.id, s.opened_at, s.opening_cash, coalesce(u.display_name, '')::text AS opened_by_name
+FROM pos.shifts AS s
+LEFT JOIN identity.users_v AS u ON u.id = s.opened_by
+WHERE s.closed_at IS NULL
+FOR UPDATE OF s
+`
+
+type LockOpenShiftRow struct {
+	ID           uuid.UUID
+	OpenedAt     time.Time
+	OpeningCash  int64
+	OpenedByName string
+}
+
+// Khóa ca đang mở của cửa hàng (lệnh bán không nêu ca). Ca vừa kết song song thì trả 0 dòng.
+func (q *Queries) LockOpenShift(ctx context.Context) (LockOpenShiftRow, error) {
+	row := q.db.QueryRow(ctx, lockOpenShift)
+	var i LockOpenShiftRow
+	err := row.Scan(
+		&i.ID,
+		&i.OpenedAt,
+		&i.OpeningCash,
+		&i.OpenedByName,
+	)
+	return i, err
+}
+
 const lockShift = `-- name: LockShift :one
 SELECT s.id, s.opened_at, s.opening_cash, s.closed_at, coalesce(u.display_name, '')::text AS opened_by_name
 FROM pos.shifts AS s
@@ -335,7 +363,9 @@ func (q *Queries) OpenShift(ctx context.Context, arg OpenShiftParams) (OpenShift
 
 const shiftTotals = `-- name: ShiftTotals :one
 WITH sales AS (
-    SELECT 0::bigint AS total, 0::bigint AS cash, 0::bigint AS bank WHERE false
+    SELECT s.cash + s.bank_transfer + s.return_credit AS total, s.cash, s.bank_transfer AS bank
+    FROM pos.sales AS s
+    WHERE s.shift_id = $1
 ), refunds AS (
     SELECT 0::bigint AS cash, 0::bigint AS bank WHERE false
 )
@@ -358,8 +388,8 @@ type ShiftTotalsRow struct {
 	Expenses    int64
 }
 
-// Các khoản của một ca, tính lúc đọc. sales (hóa đơn) và refunds (phiếu trả) chưa có bảng nên là tập rỗng: Q-3 thay sales
-// bằng pos.sales, Q-4 thay refunds bằng pos.returns, phần còn lại giữ nguyên.
+// Các khoản của một ca, tính lúc đọc. Doanh thu của một hóa đơn là tiền mặt + chuyển khoản + tiền trừ từ phiếu trả. refunds
+// (phiếu trả) chưa có bảng nên là tập rỗng: Q-4 thay bằng pos.returns, phần còn lại giữ nguyên.
 func (q *Queries) ShiftTotals(ctx context.Context, shiftID uuid.UUID) (ShiftTotalsRow, error) {
 	row := q.db.QueryRow(ctx, shiftTotals, shiftID)
 	var i ShiftTotalsRow

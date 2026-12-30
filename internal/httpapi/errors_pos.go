@@ -3,8 +3,11 @@ package httpapi
 // Bảng đổi lỗi của quầy bán hàng (pos) sang mã HTTP (luật Task 441).
 
 import (
+	"errors"
 	"net/http"
 
+	"elimaz.com.vn/crm/internal/modules/customer"
+	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/pos"
 )
 
@@ -14,6 +17,9 @@ const (
 	codeShiftClosed      = "shift_closed"
 	codeShiftChanged     = "shift_changed"
 	codeNoteRequired     = "note_required"
+	codeShiftNotOpen     = "shift_not_open"
+	codeShiftStale       = "shift_stale"
+	codePaymentShort     = "payment_short"
 )
 
 func posError(err error) (status int, code string, ok bool) {
@@ -24,10 +30,15 @@ func posError(err error) (status int, code string, ok bool) {
 		{pos.ErrShiftClosed, http.StatusConflict, codeShiftClosed},
 		{pos.ErrShiftChanged, http.StatusConflict, codeShiftChanged},
 		{pos.ErrNoteRequired, http.StatusUnprocessableEntity, codeNoteRequired},
+		{pos.ErrShiftNotOpen, http.StatusConflict, codeShiftNotOpen},
+		{pos.ErrShiftStale, http.StatusConflict, codeShiftStale},
+		{pos.ErrPaymentShort, http.StatusUnprocessableEntity, codePaymentShort},
+		{pos.ErrTotalsChanged, http.StatusConflict, codeQuoteChanged},
 	})
 }
 
+// isPosRefusal: lỗi nghiệp vụ của lệnh ghi ở quầy. Lệnh bán đi qua module đơn, khách, khuyến mãi nên có cả lỗi của tạo đơn.
 func isPosRefusal(err error) bool {
 	_, _, ok := posError(err)
-	return ok
+	return ok || isOrderRefusal(err) || errors.Is(err, order.ErrDiscountForbidden) || errors.Is(err, customer.ErrCustomerDeleted)
 }

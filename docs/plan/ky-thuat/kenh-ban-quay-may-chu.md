@@ -60,12 +60,18 @@ ca; tồn, tiền, báo cáo, hồ sơ khách ra đúng số.
 
 | Màn hình đang gửi | Máy chủ |
 |---|---|
-| `unitPrice` đã trừ chiến dịch, không gửi mã chiến dịch | Máy chủ tự tính chiến dịch (`AutoCampaign`), so `unitPrice`; khác → 409 `campaign_changed` |
+| `unitPrice` đã trừ chiến dịch, không gửi mã chiến dịch | Máy chủ tự tính chiến dịch (`AutoCampaign`), so `unitPrice`; khác → 409 `campaign_changed`. Giá thu ngân gõ tay phải kèm `priceTyped: true` ở dòng (cần `order.price`) |
+| Tổng tiền hay giảm mã khác số máy chủ | 409 `quote_changed` (mã sẵn có), chưa kèm số mới: màn hình tải lại giá |
+| Thu thừa hơn tổng (không phải tiền thừa ở `tendered`) | 422 `invalid_input` |
+| `returnCredit` trong `payment` của lệnh bán | Q-3 chưa nhận (400); Q-4 mở |
+| Hóa đơn Khách lẻ | `customerName` rỗng, không có `customerId`, `customerCode`, `customerPhone` |
 | `insufficient_stock` | Dùng mã sẵn có của đơn: 409 `out_of_stock` |
 | `return_exceeds` | Dùng mã sẵn có: 422 `return_qty_exceeds` |
 | `sellerId` (NV bán hàng) | Ghi vào `orders.care_by`; `SellerID` của máy chủ là người bán (merchant) |
 | `note` | Một dòng `ord.order_notes` |
-| Khách mới có giới tính, ngày sinh, nguồn, địa chỉ, ghi chú | `pos` gọi module `customer` tạo hồ sơ trước, rồi lên đơn bằng `customerId` |
+| Khách mới có giới tính, ngày sinh, nguồn, địa chỉ, ghi chú | Nhận đủ. Giới tính vào cột mới `customer.customers.gender` (`female`, `male`, `other`), ngày sinh vào hồ sơ: chỉ ghi khi tạo khách mới. Địa chỉ gõ tay không có mã tỉnh, xã (sổ địa chỉ giao bắt buộc có) nên thành ghi chú khách "Địa chỉ: …". Khách lẻ (không SĐT, không tên) thì bỏ qua: Q-6 nhắc nhân viên khi có gõ các ô này mà thiếu tên |
+| Giảm tay ở dòng đang ăn giá chiến dịch | 400 `invalid_input`, như form đơn (ADR-56 điều 3). Q-6 khóa ô chiết khấu dòng ở dòng có chiến dịch |
+| Khách lẻ dùng mã có giới hạn lượt mỗi khách | 422 `coupon_rejected`, lý do sẵn có `customer_limit` (thêm lý do mới là đổi phá vỡ hợp đồng ở mọi API). Q-6: hóa đơn không có khách mà gặp lý do này thì hiện "Mã giới hạn lượt mỗi khách: nhập SĐT khách để dùng". Nút Kiểm tra (`checkCoupon`) chưa biết hóa đơn là Khách lẻ nên vẫn báo dùng được; lúc Lưu mới từ chối |
 | `tendered`, tiền thừa, `shiftId` | `pos.sales` |
 | Hình thức hoàn (`method`) của phiếu trả | `pos.returns` |
 
@@ -162,7 +168,7 @@ lọc). Tất cả cần `pos.shift`, riêng `GET /pos/shifts/current` cần `po
 - [x] Test viết trước (test cần database chỉ chạy trên CI): `TestOpen_SecondRefused`, `TestOpen_Parallel` (hai máy cùng mở, một bên 409),
   `TestExpense_ClosedShift`, `TestClose_Changed`, `TestClose_NoteRequired`, `TestClose_Replay`,
   `TestShift_StaleAtMidnightVN`, `TestShifts_OtherTenantHidden`, `TestListClosed_SummaryEmpty` (coalesce).
-- [ ] `reviewer` (opus), mở pull request, CI xanh.
+- [x] `reviewer` (opus), mở pull request, CI xanh.
 
 ## PR Q-3. Lệnh bán, danh sách và chi tiết hóa đơn
 
@@ -197,10 +203,26 @@ Trình tự của `pos.Sell` trong một `WriteTx`:
 - **Đọc:** `GET /pos/sales` (lọc mã, SĐT, khách, sản phẩm, ngày; con trỏ) và `GET /pos/sales/{id}` trả `PosBill` như
   `pendingApi.ts`: từng dòng có `netTotal`, `returnedQty`, `refunded`; thanh toán; phiếu trả; lịch sử. SĐT trong bộ
   lọc không vào log. SQL dựng lúc chạy đặt ở `*_dynsql.go` kèm test PostgreSQL thật.
-- [ ] Test viết trước: 12 ca ở mục "Chỗ dễ sai" có ghi Q-3, thêm `TestSell_ShiftNotOpen`, `TestSell_ShiftStale`,
+- [x] Test: các ca ở mục "Chỗ dễ sai" có ghi Q-3, thêm `TestSell_ShiftNotOpen`, `TestSell_ShiftStale`,
   `TestSell_PaymentShort`, `TestSell_SplitPayment`, `TestSell_Coupon`, `TestSell_CampaignChanged`,
   `TestSell_DiscountForbidden`, `TestSell_WalkIn_NoProfileListed`, `TestSell_CustomerStats`, `TestSell_RevenueAndCost`
   (doanh thu và giá vốn vào báo cáo đúng ngày), `TestGetPosSale_OtherTenant`.
+  Mã viết trước test, không đúng thứ tự plan; test cần database chỉ chạy trên CI.
+- **Khác plan khi làm (30/12):**
+  - Migration 0889. `pos.sales` thêm cột `sold_at` (giờ bán, dùng cho lọc và lật trang).
+  - Đọc hóa đơn ở `internal/queries/pos_sales_dynsql.go`, không phải `pos/sales_read.go`: `pos` không được đọc bảng của
+    `promotion`. Ba view mới: `pos.sales_v`, `pos.shifts_v`, `ord.order_notes_v`.
+  - `order.CreateStoreSale` tạo đơn `confirmed` thẳng, không qua `new`; ba sự kiện vẫn phát đủ.
+    `order.CompleteStoreSale` chuyển `confirmed → delivered`, chỉ nhận đơn kênh `store` đã thu đủ tiền.
+  - Giảm giá theo đúng luật đơn nhân viên lên (ADR-56): dòng ăn giá chiến dịch không giảm tay thêm; chiết khấu cả hóa đơn
+    (`orderDiscount`) vẫn được khi có dòng chiến dịch, cần `order.discount`, chia về mọi dòng theo tiền sau giảm.
+  - Khách chỉ có tên cũng tạo hồ sơ khách (không SĐT). Khách lẻ dùng chung một hồ sơ ẩn nên mã có giới hạn
+    "mỗi khách mấy lượt" bị từ chối với khách lẻ; mã không giới hạn thì dùng bình thường.
+  - Phiếu trả của đơn online trên hóa đơn quầy bị chặn: 422 `return_not_allowed`.
+- **Để lại cho Q-4:** đường trả hàng riêng của quầy (đường online chặn kênh `store`); ghi `return_credit` (`InsertSale` chưa
+  nhận cột này); thay phần tiền hoàn trong câu `ShiftTotals`; tính `returnState`, `returnedQty`, `refunded`, `returns`.
+- **Tích điểm (TD-4 gộp trước):** hóa đơn quầy của khách có hồ sơ được cộng điểm như đơn thường; Khách lẻ thì không
+  (`customer.IsWalkIn` ở `promotion/points_earn.go`, `TestEarn_StoreSale`).
 - [ ] `reviewer` (opus), mở pull request, CI xanh.
 
 ## PR Q-4. Trả hàng tại quầy, đổi hàng
@@ -264,3 +286,10 @@ thu, sổ kho, hồ sơ khách. Ghi kết quả vào `docs/bang-chung/kenh-ban/R
 - `internal/modules/order/returns.go:393` chép kênh đơn gốc sang đơn đổi: luồng đổi hàng online (`order.return`) trên
   một hóa đơn `store` sẽ bị `Create` từ chối bằng lỗi đầu vào chung. Q-3 chặn rõ (hóa đơn quầy chỉ trả, đổi qua
   `pos`), có test.
+
+## Ghi chú từ reviewer Q-3 (30/12)
+
+- Q-4 thêm vào test: `TestStoreSale_InvisibleToFulfillment` gọi cả `OnShipmentEvent`, đối soát COD, tự gửi hãng;
+  `TestSell_Replay` thêm ca hàm chạy lại giữa chừng và hai yêu cầu cùng khóa chạy song song.
+- Q-6: SĐT chưa có hồ sơ thì màn bắt nhập tên trước khi Lưu (máy chủ từ chối bằng lỗi đầu vào chung); gửi cả
+  `customerId` lẫn SĐT của khách khác thì hóa đơn lập cho khách đã chọn, không có cảnh báo.

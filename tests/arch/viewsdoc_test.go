@@ -207,10 +207,11 @@ func TestViewsDocParses(t *testing.T) {
 	// legacy_returns_v, delivery_audits_v), 2 view mới của M6 Task 578 (coupon_redemptions_v, order_campaign_lines_v),
 	// 1 view mới của SP-2 (variant_costs_v), 1 view mới của BC-1 (order_item_costs_v), 4 view mới của KHO-3
 	// (stock_documents_v, stock_document_lines_v, stock_reservations_v, stocktakes_v), 1 view mới của PQ-3 (staff_permissions_v),
-	// 1 view mới của CTV-7 (order_ship_addresses_v), 1 view mới của Chăm sóc khách (order_requests_v).
-	if len(doc.views) != 71 {
-		t.Fatalf("docs/views.md phải có 71 view (20 của M1, 10 mới của M2, 9 mới của M3, 9 mới của M5, 6 mới của M4, "+
-			"6 mới của M7, 2 mới của M6, 1 mới của SP-2, 1 mới của BC-1, 4 mới của KHO-3, 1 mới của PQ-3, 1 mới của CTV-7, 1 mới của Chăm sóc khách), có %d",
+	// 1 view mới của CTV-7 (order_ship_addresses_v), 1 view mới của Chăm sóc khách (order_requests_v), 3 view mới của
+	// Bán tại quầy Q-3 (sales_v, shifts_v, order_notes_v).
+	if len(doc.views) != 74 {
+		t.Fatalf("docs/views.md phải có 74 view (20 của M1, 10 mới của M2, 9 mới của M3, 9 mới của M5, 6 mới của M4, "+
+			"6 mới của M7, 2 mới của M6, 1 mới của SP-2, 1 mới của BC-1, 4 mới của KHO-3, 1 mới của PQ-3, 1 mới của CTV-7, 1 mới của Chăm sóc khách, 3 mới của Bán tại quầy), có %d",
 			len(doc.views))
 	}
 	for _, bad := range []string{"| `catalog.variants` | `a` | 27 | M2 |", "| `catalog.x_v` | a, b | 27 | M2 |"} {

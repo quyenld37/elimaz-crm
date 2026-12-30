@@ -137,6 +137,7 @@ const listRootIDsAfter = `-- name: ListRootIDsAfter :many
 SELECT id
 FROM customer.customers
 WHERE id = root_id
+  AND NOT is_walk_in
   AND id > $1
 ORDER BY id
 LIMIT $2
@@ -147,7 +148,7 @@ type ListRootIDsAfterParams struct {
 	MaxRows int32
 }
 
-// Lô gốc (cả khách đã xóa) có id > @after, theo id tăng dần; lệnh recompute-all-customer-stats duyệt bằng câu này.
+// Lô gốc (cả khách đã xóa, trừ hồ sơ "Khách lẻ") có id > @after, theo id tăng dần; lệnh recompute-all-customer-stats duyệt bằng câu này.
 func (q *Queries) ListRootIDsAfter(ctx context.Context, arg ListRootIDsAfterParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listRootIDsAfter, arg.After, arg.MaxRows)
 	if err != nil {

@@ -429,6 +429,10 @@ type CreateOrderRes interface {
 	createOrderRes()
 }
 
+type CreatePosSaleRes interface {
+	createPosSaleRes()
+}
+
 type CreateProductRes interface {
 	createProductRes()
 }
@@ -903,6 +907,10 @@ type GetPickingListRes interface {
 
 type GetPlatformHealthRes interface {
 	getPlatformHealthRes()
+}
+
+type GetPosSaleRes interface {
+	getPosSaleRes()
 }
 
 type GetPosShiftRes interface {
@@ -1419,6 +1427,10 @@ type ListPendingDraftsRes interface {
 
 type ListPermissionsRes interface {
 	listPermissionsRes()
+}
+
+type ListPosSalesRes interface {
+	listPosSalesRes()
 }
 
 type ListPosShiftsRes interface {

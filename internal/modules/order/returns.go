@@ -220,7 +220,7 @@ type newReturnBase struct {
 }
 
 // lockForNewReturn khóa đơn orderID rồi dòng đơn, đọc dòng phiếu chưa hủy cho phiếu mới loại kind; đơn đã xóa →
-// ErrNotFound. Phiếu khách trả: đơn ở trạng thái nào cũng được, trừ đơn có phiếu hoàn của hãng → ErrReturnNotAllowed
+// ErrNotFound, hóa đơn tại quầy (kênh store) → ErrReturnNotAllowed. Phiếu khách trả: đơn ở trạng thái nào cũng được, trừ đơn có phiếu hoàn của hãng → ErrReturnNotAllowed
 // (phiếu đó đủ mọi dòng, thêm phiếu khách trả thì kho nhận hàng hai lần). Loại khác: đơn không delivered →
 // ErrReturnNotAllowed. Phiếu giao một phần không tính phiếu khách trả tạo từ trước khi giao: số chưa giao là việc của
 // hãng, tính vào thì không ghi được lần giao.
@@ -229,6 +229,9 @@ func lockForNewReturn(ctx context.Context, q *store.Queries, sellerID, orderID u
 	o, err := lockLiveOrder(ctx, q, sellerID, orderID)
 	if err != nil {
 		return newReturnBase{}, err
+	}
+	if o.Channel == ChannelStore { // tiền trả khách ở quầy phải vào ca: chỉ quầy nhận trả
+		return newReturnBase{}, fmt.Errorf("%w: hóa đơn tại quầy chỉ đổi, trả ở quầy", ErrReturnNotAllowed)
 	}
 	if kind != ReturnCustomer && o.Status != StatusDelivered {
 		return newReturnBase{}, fmt.Errorf("%w: đơn %s chưa giao", ErrReturnNotAllowed, o.Status)

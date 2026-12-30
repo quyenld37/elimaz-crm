@@ -145,6 +145,7 @@ type CreateInput struct {
 	Birthday *time.Time
 	Address  *AddressInput
 	Source   string
+	Gender   string // female, male, other; rỗng: chưa biết
 }
 
 // UpdateInput là phần sửa hồ sơ: trường nil giữ nguyên; ClearBirthday xóa ngày sinh.
@@ -187,7 +188,7 @@ func (w Writer) create(ctx context.Context, tx pgx.Tx, in CreateInput, lifecycle
 	if source == "" {
 		source = SourceStaff
 	}
-	if !validSource(source) {
+	if !validSource(source) || !slices.Contains([]string{"", "female", "male", "other"}, in.Gender) {
 		return Customer{}, nil, ErrInvalidInput
 	}
 	var phone logging.Phone
@@ -208,7 +209,7 @@ func (w Writer) create(ctx context.Context, tx pgx.Tx, in CreateInput, lifecycle
 	// tạo này; tx của bên gọi dùng tiếp được.
 	err = db.Savepoint(ctx, tx, func(sp pgx.Tx) error {
 		var spErr error
-		c, taken, spErr = w.createIn(ctx, sp, name, phone, source, addr, in.Birthday, lifecycle, a, now)
+		c, taken, spErr = w.createIn(ctx, sp, name, phone, source, addr, in.Birthday, in.Gender, lifecycle, a, now)
 		if spErr == nil && taken != nil {
 			return errPhoneTaken
 		}
@@ -224,7 +225,7 @@ func (w Writer) create(ctx context.Context, tx pgx.Tx, in CreateInput, lifecycle
 }
 
 func (w Writer) createIn(ctx context.Context, tx pgx.Tx, name string, phone logging.Phone, source string,
-	addr *AddressInput, birthday *time.Time, lifecycle string, a Actor, now time.Time,
+	addr *AddressInput, birthday *time.Time, gender, lifecycle string, a Actor, now time.Time,
 ) (Customer, *owner, error) {
 	id, err := uuid.NewV7()
 	if err != nil {
@@ -248,6 +249,12 @@ func (w Writer) createIn(ctx context.Context, tx pgx.Tx, name string, phone logg
 	}
 	if birthday != nil {
 		fields = append(fields, "birthday")
+	}
+	if gender != "" {
+		if err := q.SetCustomerGender(ctx, store.SetCustomerGenderParams{Gender: gender, ID: id}); err != nil {
+			return Customer{}, nil, fmt.Errorf("ghi giới tính của khách mới: %w", err)
+		}
+		fields = append(fields, "gender")
 	}
 	if addr != nil {
 		if _, err := q.InsertAddress(ctx, insertAddressParams(id, *addr, true, now)); err != nil {

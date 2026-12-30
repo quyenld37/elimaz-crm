@@ -129,6 +129,9 @@ type CreateInput struct {
 	// AutoCampaign: dòng không nêu chiến dịch, không gõ giá, không giảm tay được tự áp chiến dịch đang chạy (chốt live: không
 	// có người xem giá).
 	AutoCampaign bool
+
+	// counter: hóa đơn tại quầy, chỉ CreateStoreSale đặt (không xuất nên form lên đơn không tạo được đơn kênh store).
+	counter bool
 }
 
 // Warning là cảnh báo kèm đơn vừa tạo (đơn vẫn tạo): Code (WarningPhoneBelongsToOtherCustomer, possible_duplicate) và
@@ -165,7 +168,7 @@ type CreateResult struct {
 //     PointsRedeemed: promotion.SetOrderRedeem sau mã, vì trần tính trên tiền sau mã. Tính lại tiền, ghi tổng đơn và phần
 //     chia về dòng (applyDiscounts).
 //  7. Giữ hàng (inventory.Writer.Reserve, theo variant_id tăng dần; thiếu → *OutOfStockError, trừ đơn nhân viên lên:
-//     staffOrder, được vượt tồn).
+//     staffOrder, được vượt tồn; hóa đơn quầy không được vượt).
 //  8. recordCreated: lịch sử, sự kiện order.created (+ order.confirmed), báo hiệu.
 //
 // Audit do bên gọi ghi bằng Order.AuditFields (order không nhập identity). Không giữ trạng thái giữa các lần chạy lại.
@@ -286,7 +289,7 @@ func prepare(in CreateInput) (prepared, error) {
 	}
 	if in.IdempotencyKey == uuid.Nil || len(in.Lines) == 0 || len(in.Lines) > maxItems ||
 		!money(in.ShippingFee) || !money(in.OrderDiscount) || !validPoints(in.PointsRedeemed) ||
-		!slices.Contains([]string{ChannelManual, ChannelFacebook, ChannelWeb}, p.channel) ||
+		!channelAllowed(p.channel, in.counter) ||
 		!slices.Contains([]string{OrderTypeShip, OrderTypeExchange}, p.oType) ||
 		!optText(in.CarrierNote, maxCarrierNoteRunes) || !optText(in.ExternalRef, maxExternalRefRunes) ||
 		!validReferral(in.ReferralRef) {
@@ -312,6 +315,9 @@ func prepare(in CreateInput) (prepared, error) {
 	default:
 		return prepared{}, ErrInvalidInput
 	}
+	if in.counter { // khách cầm hàng về: không có địa chỉ giao
+		return p, nil
+	}
 	if in.ShipAddress == nil {
 		switch in.Intent {
 		case "":
@@ -329,6 +335,14 @@ func prepare(in CreateInput) (prepared, error) {
 		return prepared{}, ErrAddressIncomplete
 	}
 	return p, nil
+}
+
+// channelAllowed: kênh nhân viên và website tạo được; kênh store chỉ khi counter (CreateStoreSale).
+func channelAllowed(channel string, counter bool) bool {
+	if counter {
+		return channel == ChannelStore
+	}
+	return slices.Contains([]string{ChannelManual, ChannelFacebook, ChannelWeb}, channel)
 }
 
 // checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán; campaigns: dòng được nêu chiến dịch.
@@ -728,7 +742,7 @@ func insertItems(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, p prepared, 
 		}
 		reserve[i] = inventory.ReserveLine{
 			OrderItemID: id, VariantID: l.variant.ID, WarehouseID: p.wh, Qty: l.qty,
-			AllowNegative: staffOrder(p.channel, p.in.ExternalRef),
+			AllowNegative: p.channel != ChannelStore && staffOrder(p.channel, p.in.ExternalRef),
 		}
 	}
 	slices.SortFunc(reserve, func(x, y inventory.ReserveLine) int { return bytes.Compare(x.VariantID[:], y.VariantID[:]) })

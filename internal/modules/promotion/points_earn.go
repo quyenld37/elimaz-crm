@@ -162,11 +162,15 @@ func readOrderForPoints(ctx context.Context, q *store.Queries, orderID uuid.UUID
 	return row, nil
 }
 
-// firstEarn trả cài đặt và tỷ lệ, hệ số hiện tại để cộng điểm lần đầu cho một đơn. Hạng tính tươi, gồm cả đơn này.
+// firstEarn trả cài đặt và tỷ lệ, hệ số hiện tại để cộng điểm lần đầu cho một đơn. Hạng tính tươi, gồm cả đơn này. Đơn của
+// hồ sơ "Khách lẻ" (hóa đơn quầy không ghi khách) không được cộng.
 func firstEarn(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, now time.Time) (LoyaltySettings, EarnSnapshot, error) {
 	s, _, err := GetLoyaltySettings(ctx, tx)
 	if err != nil || !s.Enabled {
 		return s, EarnSnapshot{}, err
+	}
+	if walkIn, err := customer.IsWalkIn(ctx, tx, customerID); err != nil || walkIn {
+		return LoyaltySettings{}, EarnSnapshot{}, err //nolint:wrapcheck // customer đã bọc
 	}
 	level, err := customer.CurrentLevel(ctx, tx, customerID, now)
 	if err != nil {
