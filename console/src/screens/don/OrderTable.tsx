@@ -38,6 +38,7 @@ import type { OrderColumnId } from "./orderColumns";
 import { cancelKindOf, type ActKey, type MenuOrder } from "./orderMenu";
 import { returnLinkOf } from "./returnRules";
 import { StatusMenu } from "./StatusMenu";
+import type { PayMark } from "../payments/attemptRules";
 import { carrierName } from "../shipping/quoteRules";
 
 export interface RowProps {
@@ -50,6 +51,8 @@ export interface RowProps {
   open: (id: string) => void;
   /** Đơn đang chạy một thao tác. */
   busy: string | null;
+  /** Dấu thanh toán: dòng nhỏ dưới trạng thái, lý do đang khóa. */
+  payOf: (o: OrderListItem) => PayMark;
   /** Đơn vừa thêm: nền sáng một lát. */
   fresh: string | null;
   onAct: (act: ActKey, o: OrderListItem) => void;
@@ -57,12 +60,13 @@ export interface RowProps {
   newFor: (o: OrderListItem) => void;
 }
 
-export const menuOrder = (o: OrderListItem): MenuOrder => ({
+const menuOrder = (o: OrderListItem, hold: string | undefined): MenuOrder => ({
   label: o.label,
   cancelKind: cancelKindOf(o),
   tracking: (o.shipment?.trackingCode ?? "") !== "",
   backAtShop: o.shipment?.status === "returned",
   isReturn: returnLinkOf(o).isReturn,
+  hold,
 });
 
 /** Dòng dưới mã đơn của đơn khách trả lại hàng: tên loại đơn và đường về đơn gốc. */
@@ -85,9 +89,10 @@ const linesOf = (o: OrderListItem): readonly (OrderListLine | undefined)[] =>
   o.lines === undefined || o.lines.length === 0 ? [undefined] : o.lines;
 
 function Status({ o, p, className }: { o: OrderListItem; p: RowProps; className?: string }) {
+  const pay = p.payOf(o);
   return (
     <StatusMenu
-      o={menuOrder(o)}
+      o={menuOrder(o, pay.hold)}
       can={p.can}
       invoice={{
         code: o.code,
@@ -104,10 +109,15 @@ function Status({ o, p, className }: { o: OrderListItem; p: RowProps; className?
         variant="ghost"
         aria-label={`Trạng thái đơn ${o.code}`}
         disabled={p.busy === o.id}
-        className={cn("h-8 max-w-full justify-start gap-1 px-1", className)}
+        className={cn("h-auto min-h-8 max-w-full justify-start gap-1 px-1 py-0.5", className)}
       >
         <OrderStatusBadge
-          o={{ ...o, backAtShop: o.shipment?.status === "returned", needsReview: o.shipment?.needsReview }}
+          o={{
+            ...o,
+            backAtShop: o.shipment?.status === "returned",
+            needsReview: o.shipment?.needsReview,
+            payNote: pay.note,
+          }}
         />
         {p.busy === o.id ? <Spinner /> : <ChevronDown className="text-muted-foreground" />}
       </Button>
@@ -512,12 +522,12 @@ export function PhoneRow({ o, ...p }: RowProps & { o: OrderListItem }) {
             p.toggle(o.id, v === true);
           }}
         />
-        <span className="min-w-0 flex-1 truncate">
+        <span className="shrink-0">
           <Link to={p.linkTo(o.id)} className="font-semibold text-primary-strong tabular-nums">
             {o.code}
           </Link>
         </span>
-        <Status o={o} p={p} className="-mr-1 shrink-0" />
+        <Status o={o} p={p} className="-mr-1 ml-auto min-w-0 shrink" />
       </div>
       <FromOrder o={o} p={p} />
       <div>

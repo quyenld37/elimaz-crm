@@ -9,6 +9,7 @@ type ChipInput = Omit<Parameters<typeof chipText>[0], "label"> & {
   /** Vận đơn đang tạo: "unknown" là chưa rõ hãng đã nhận. */
   createState?: string | undefined;
   needsReview?: boolean | undefined;
+  payNote?: string | null | undefined;
 };
 
 export const orderHue = (o: ChipInput): Hue => ORDER_HUE[shownLabel({ ...o, label: o.label ?? "new" })];
@@ -19,9 +20,16 @@ export function OrderStatusBadge({ o }: { o: ChipInput }) {
   const badge = <StatusBadge hue={orderHue(o)}>{chipText(full)}</StatusBadge>;
   if (note === null) return badge;
   return (
-    <span className="inline-flex flex-col items-start gap-0.5">
+    <span className="inline-flex min-w-0 flex-col items-start gap-0.5">
       {badge}
-      <span className={cn("text-xs", o.needsReview === true ? "text-st-red-fg" : "text-foreground-mid")}>{note}</span>
+      <span
+        className={cn(
+          "text-left text-xs whitespace-normal",
+          o.needsReview === true ? "text-st-red-fg" : "text-foreground-mid",
+        )}
+      >
+        {note}
+      </span>
     </span>
   );
 }

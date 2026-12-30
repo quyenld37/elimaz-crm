@@ -151,6 +151,7 @@ import { Block, CompactLine, FoldButton, countText } from "./compactBits";
 import { CompactExtras, CompactOrigin, CompactShipping } from "./compactBlocks";
 import { reopenError } from "./ReopenOrder";
 import { useStaff } from "./useStaff";
+import { useBankFloor } from "../payments/attemptData";
 
 /** Trạng thái chọn được khi lưu; "keep": giữ trạng thái đang có của đơn. */
 type Target = "keep" | "confirmed" | "new" | "awaiting_customer" | "out_of_stock";
@@ -219,6 +220,7 @@ const linesOf = (o: Order | undefined): EditLine[] =>
 
 export function OrderForm({
   order: live,
+  hold,
   customerId,
   draft,
   onDirty,
@@ -231,6 +233,8 @@ export function OrderForm({
 }: {
   /** Đơn đang sửa; không có: đơn mới. */
   order?: Order;
+  /** Đang chờ khách chuyển khoản: không đổi trạng thái, không in. */
+  hold?: string | undefined;
   /** Đơn mới cho khách có sẵn. */
   customerId?: string | undefined;
   /** Đơn mới copy từ một đơn có sẵn. */
@@ -312,6 +316,8 @@ export function OrderForm({
         : can(PERM.paymentRecord)
           ? null
           : "Bạn không có quyền đổi tiền trả trước";
+  // Tiền chuyển khoản Hệ thống đã ghi: chưa biết số thì chưa cho sửa ô.
+  const system = useBankFloor(order?.id, had.bankTransfer > 0 && prepaidLock === null);
   const [couponText, setCouponText] = useState(was?.couponText ?? order?.couponCode ?? "");
   const [coupon, setCoupon] = useState(was?.coupon ?? order?.couponCode ?? "");
   // Tiêu điểm: đơn đang sửa mở ra với số điểm đã tiêu.
@@ -353,8 +359,9 @@ export function OrderForm({
   const targets = targetsOf(order).filter(
     (t) =>
       t.key === "keep" ||
-      (order === undefined && t.key === "new") ||
-      can(t.key === "confirmed" ? PERM.orderConfirm : PERM.orderCancel),
+      (hold === undefined &&
+        ((order === undefined && t.key === "new") ||
+          can(t.key === "confirmed" ? PERM.orderConfirm : PERM.orderCancel))),
   );
   const [chosen, setTarget] = useState<Target | null>(() => targets.find((t) => t.key === was?.target)?.key ?? null);
   const target: Target = chosen ?? targets[0]?.key ?? "keep";
@@ -524,6 +531,7 @@ export function OrderForm({
     had,
     other: Math.max(0, (order?.prepaidTotal ?? 0) - had.deposit - had.bankTransfer),
     locked: scope !== undefined && !scope.discounts,
+    floor: system.floor,
   });
   const prepaidSum = money.totals === null || paid.collect === null ? 0 : money.totals.grandTotal - paid.collect;
   // Phí ship gợi ý theo bảng phí: chỉ đơn mới (sửa đơn cũ không tự đổi phí), tính lại khi đổi món, số lượng, tỉnh, xã.
@@ -990,6 +998,7 @@ export function OrderForm({
     error: string | null,
     onChange: (v: string) => void,
     note: string | null,
+    off = prepaidLock !== null,
   ) => (
     <Field className="gap-1.5" data-invalid={error !== null}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
@@ -999,7 +1008,7 @@ export function OrderForm({
         placeholder="0"
         value={value}
         invalid={error !== null}
-        disabled={prepaidLock !== null}
+        disabled={off}
         onChange={(v) => {
           // Rời ô gọi lại với đúng số đang có: không tính là đã sửa.
           if (v !== value) edit(onChange)(v);
@@ -1010,7 +1019,15 @@ export function OrderForm({
     </Field>
   );
   const depositField = prepaidField("don-coc", "Tiền đặt cọc", deposit, paid.depositError, setDeposit, null);
-  const bankField = prepaidField("don-ck", "Tiền chuyển khoản", bank, paid.bankError, setBank, prepaidLock);
+  const bankField = prepaidField(
+    "don-ck",
+    "Tiền chuyển khoản",
+    bank,
+    paid.bankError,
+    setBank,
+    prepaidLock ?? system.note,
+    prepaidLock !== null || system.note !== null,
+  );
   const couponField = (
     <Field className="gap-1.5" data-invalid={couponError !== null}>
       <FieldLabel htmlFor="don-ma">Mã giảm giá</FieldLabel>
@@ -1432,7 +1449,8 @@ export function OrderForm({
                 size="lg"
                 variant="outline"
                 className="h-11 px-4"
-                disabled={saving}
+                disabled={saving || hold !== undefined}
+                title={hold}
                 onClick={() => void save(true)}
               >
                 <Printer /> Lưu và in

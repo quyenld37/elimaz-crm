@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import type { Payment } from "../../api";
+import { ApiError } from "../../app/errors";
+import { attemptNote, bankFloor, holdReason, minutesLeft, payErrorText, payMark } from "./attemptRules";
+import type { PayAttempt } from "./pendingApi";
+
+const SERVER = "2026-12-30T07:00:00.000Z";
+const at = (min: number) => new Date(Date.parse(SERVER) + min * 60_000).toISOString();
+const attempt = (patch: Partial<PayAttempt> = {}): PayAttempt => ({
+  id: "l1",
+  origin: "web_checkout",
+  amount: 450_000,
+  transferCode: "ELZ7K2M9",
+  qrPayload: "qr",
+  bankName: "MBBank",
+  accountNumber: "0368222888",
+  accountName: "HKD ELIMAZ",
+  status: "pending",
+  expiresAt: at(24.5),
+  serverNow: SERVER,
+  version: 1,
+  ...patch,
+});
+/** Máy nhân viên chạy nhanh 10 phút so với máy chủ. */
+const FETCHED = Date.parse(at(10));
+
+describe("minutesLeft", () => {
+  it("tính theo giờ máy chủ, máy nhân viên lệch 10 phút vẫn đúng", () => {
+    expect(minutesLeft(at(24.5), SERVER, FETCHED, FETCHED)).toBe(24);
+    expect(minutesLeft(at(24.5), SERVER, FETCHED + 60_000, FETCHED)).toBe(23);
+  });
+  it("quá hạn thì 0; giờ của màn cũ hơn lúc tải thì không cộng thêm phút", () => {
+    expect(minutesLeft(at(-5), SERVER, FETCHED, FETCHED)).toBe(0);
+    expect(minutesLeft(at(24.5), SERVER, FETCHED - 30_000, FETCHED)).toBe(24);
+  });
+});
+
+describe("attemptNote", () => {
+  const note = (a: PayAttempt | null) => attemptNote(a, FETCHED, FETCHED);
+  it("đang chờ, sắp hết hạn, đã trả", () => {
+    expect(note(attempt())).toBe("Chờ chuyển khoản, còn 24 phút");
+    expect(note(attempt({ expiresAt: at(0.9) }))).toBe("Chờ chuyển khoản, sắp hết hạn");
+    expect(note(attempt({ status: "paid" }))).toBe("Đã chuyển khoản 450.000đ");
+  });
+  it("không có lượt, lượt đã đóng, link của đơn nhân viên: không có dòng chờ", () => {
+    expect(note(null)).toBeNull();
+    expect(note(attempt({ status: "expired" }))).toBeNull();
+    expect(note(attempt({ status: "cancelled" }))).toBeNull();
+    expect(note(attempt({ origin: "order_link" }))).toBeNull();
+  });
+});
+
+describe("holdReason", () => {
+  it("chỉ khóa đơn web đang chờ khách chuyển khoản", () => {
+    expect(holdReason(attempt())).toBe("Chờ khách chuyển khoản");
+    expect(holdReason(attempt({ origin: "order_link" }))).toBeUndefined();
+    for (const status of ["paid", "expired", "cancelled"] as const)
+      expect(holdReason(attempt({ status }))).toBeUndefined();
+    expect(holdReason(null)).toBeUndefined();
+  });
+});
+
+describe("payMark", () => {
+  const read = { fetchedAt: FETCHED, now: FETCHED };
+  it("đơn chưa xác nhận mà chưa hỏi xong lượt thì khóa; đơn đã xác nhận thì không", () => {
+    expect(payMark({ label: "new" }, { ...read, attempt: undefined, loading: true }).hold).toBe(
+      "Đang kiểm tra thanh toán",
+    );
+    expect(payMark({ label: "confirmed" }, { ...read, attempt: undefined, loading: true }).hold).toBeUndefined();
+    expect(payMark({ label: "new" }, { ...read, attempt: null, loading: false })).toEqual({
+      note: null,
+      hold: undefined,
+    });
+  });
+  it("đơn đang chờ: khóa và có dòng nhỏ", () => {
+    expect(payMark({ label: "new" }, { ...read, attempt: attempt(), loading: false })).toEqual({
+      note: "Chờ chuyển khoản, còn 24 phút",
+      hold: "Chờ khách chuyển khoản",
+    });
+  });
+});
+
+describe("bankFloor", () => {
+  const pay = (patch: Partial<Payment>): Payment => ({
+    id: "p",
+    orderId: "o",
+    method: "bank_transfer",
+    amount: 100_000,
+    receivedAt: SERVER,
+    createdAt: SERVER,
+    ...patch,
+  });
+  const staff = { id: "u", name: "Quyên" };
+  it("chỉ cộng tiền chuyển khoản do Hệ thống ghi", () => {
+    expect(
+      bankFloor([
+        pay({ amount: 300_000 }),
+        pay({ amount: 150_000 }),
+        pay({ amount: 70_000, actor: staff }),
+        pay({ amount: 50_000, method: "deposit" }),
+        pay({ amount: -20_000, method: "refund" }),
+      ]),
+    ).toBe(450_000);
+    expect(bankFloor([])).toBe(0);
+  });
+});
+
+describe("payErrorText", () => {
+  const err = (status: number, code: string) => new ApiError({ status, code, details: {} });
+  it("hai lỗi riêng có câu riêng, lỗi khác giữ nguyên", () => {
+    expect(payErrorText(err(503, "payment_provider_unavailable"))).toBe("Chưa hỏi được ngân hàng, thử lại sau");
+    expect(payErrorText(err(409, "payment_just_received"))).toBe("Khách vừa chuyển khoản");
+    const other = err(403, "forbidden");
+    expect(payErrorText(other)).toBe(other);
+  });
+});

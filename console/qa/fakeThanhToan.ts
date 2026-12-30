@@ -1,10 +1,13 @@
 // Máy chủ giả của thanh toán trực tuyến (đường đề xuất ở src/screens/payments/pendingApi.ts). Chạy trong bộ nhớ, khởi
 // động lại là về "chưa cài". Khóa gửi lên không được giữ lại: chỉ nhớ đã có và đúng hay sai (chữ "sai" trong khóa API
 // là khóa sai). Thử lỗi trên đường dẫn màn: ?thu=khoa-sai, ?thu=sepay-loi, ?thu=bo-payment.settings.manage.
-// Lượt thanh toán và giao dịch ngân hàng: các việc sau thêm dữ liệu và đường vào đây.
+// Lượt thanh toán của đơn: đơn mẫu DH26009001 đến DH26009005 dựng ở yêu cầu /orders đầu tiên. ?thu=tien-ve-<mã đơn>: màn
+// mở vài giây thì tiền của đơn đó về; Kiểm tra lại, Chuyển sang COD thì về ngay. Giao dịch ngân hàng: các việc sau thêm.
 import type { PayAccount, PaySettings } from "../src/shared/paymentSettings.ts";
+import type { PayAttempt } from "../src/screens/payments/pendingApi.ts";
+import { awaitsPayment, expirePayOrder, orderVersion, payOrder, payOrderToCod, seedPayOrder } from "./fakeDon.ts";
 import { errOf, ok, uuid, type Reply } from "./reply.ts";
-import type { Account } from "./taiKhoanGia.ts";
+import { accountPerms, type Account } from "./taiKhoanGia.ts";
 
 type Obj = Record<string, unknown>;
 const err = errOf("tt");
@@ -115,6 +118,116 @@ function write(method: string, path: string, body: Obj, thu: readonly string[]):
   return ok(account);
 }
 
+// ---- Lượt thanh toán của đơn.
+interface Turn {
+  orderId: string;
+  orderCode: string;
+  attempt: Omit<PayAttempt, "serverNow">;
+}
+const MINUTE = 60_000;
+/** Màn đã thấy đơn chờ bao lâu thì ?thu=tien-ve cho tiền về, để kịp nhìn màn tự đổi. */
+const MONEY_AFTER_MS = 5_000;
+const at = (minutes: number) => new Date(Date.now() + minutes * MINUTE).toISOString();
+let turns: Turn[] | undefined;
+const seenAt = new Map<string, number>();
+
+/** `left`: còn bao nhiêu phút, số âm là đã qua hạn. */
+function addTurn(n: number, left: number, who: number, goods: readonly (readonly [number, number])[]): Turn {
+  const { id: orderId, code, amount } = seedPayOrder(n, at(left - 30), who, goods);
+  const attempt = {
+    id: uuid(0xf6, n),
+    origin: "web_checkout" as const,
+    amount,
+    transferCode: `ELZ7K2M${String(n)}`,
+    qrPayload: `gia-qr-${code}`,
+    bankName: "MBBank",
+    accountNumber: "0368222888",
+    accountName: "HKD ELIMAZ",
+    status: "pending" as const,
+    expiresAt: at(left),
+    version: 1,
+  };
+  return { orderId, orderCode: code, attempt };
+}
+
+function receive(t: Turn, paidAt = new Date().toISOString()) {
+  payOrder(t.orderId, t.attempt.amount, paidAt);
+  const got = {
+    providerTxnId: `FT26364${String(700_000 + Number(t.orderCode.slice(-3)))}`,
+    payerAccount: "0123456789",
+  };
+  Object.assign(t.attempt, { status: "paid", paidAt, version: t.attempt.version + 1, ...got });
+}
+const close = (t: Turn, status: "expired" | "cancelled") =>
+  Object.assign(t.attempt, { status, version: t.attempt.version + 1 });
+
+function boot(): Turn[] {
+  const paid = addTurn(4, -10, 1, [[7, 450_000]]);
+  receive(paid, at(-32));
+  return [
+    addTurn(1, 28.9, 0, [[0, 450_000]]),
+    addTurn(2, 0.9, 2, [[3, 379_000]]),
+    addTurn(3, 24.5, 6, [
+      [9, 329_000],
+      [12, 399_000],
+    ]),
+    paid,
+    addTurn(5, -90, 3, [[6, 419_000]]),
+  ];
+}
+
+/** Việc máy chủ tự làm: đơn đã hủy thì đóng lượt, quá hạn thì hủy đơn, ?thu=tien-ve thì tiền về. */
+function runJobs(thu: readonly string[]): Turn[] {
+  turns ??= boot();
+  for (const t of turns) {
+    if (t.attempt.status !== "pending") continue;
+    if (!awaitsPayment(t.orderId)) close(t, "cancelled");
+    else if (
+      thu.includes(`tien-ve-${t.orderCode}`) &&
+      Date.now() - (seenAt.get(t.orderId) ?? Infinity) > MONEY_AFTER_MS
+    )
+      receive(t);
+    else if (Date.parse(t.attempt.expiresAt) <= Date.now()) {
+      expirePayOrder(t.orderId, t.attempt.expiresAt);
+      close(t, "expired");
+    }
+  }
+  return turns;
+}
+
+function attemptOut(t: Turn, thu: readonly string[]): PayAttempt {
+  if (thu.includes(`tien-ve-${t.orderCode}`) && !seenAt.has(t.orderId)) seenAt.set(t.orderId, Date.now());
+  return { ...t.attempt, serverNow: new Date().toISOString() };
+}
+
+function orderPay(method: string, url: URL, body: Obj, thu: readonly string[], who: Account): Reply | undefined {
+  const all = runJobs(thu);
+  if (method === "GET" && url.pathname === "/api/v1/orders/payment-attempts") {
+    const ids = url.searchParams.get("ids")?.split(",") ?? [];
+    const items = all.filter((t) => ids.includes(t.orderId));
+    return ok({ items: items.map((t) => ({ orderId: t.orderId, attempt: attemptOut(t, thu) })) });
+  }
+  const m = /^\/api\/v1\/orders\/([^/]+)\/payment-(attempt|recheck|to-cod)$/u.exec(url.pathname);
+  if (m === null) return undefined;
+  const t = all.find((x) => x.orderId === m[1]);
+  const reply = () => ok({ attempt: t === undefined ? null : attemptOut(t, thu) });
+  if (m[2] === "attempt") return method === "GET" ? reply() : undefined;
+  if (method !== "POST") return undefined;
+  if (!accountPerms(who, []).includes("order.update")) return err(403, "forbidden");
+  const money = t?.attempt.status === "pending" && thu.includes(`tien-ve-${t.orderCode}`);
+  if (m[2] === "recheck") {
+    if (thu.includes("sepay-loi")) return err(503, "payment_provider_unavailable");
+    if (money) receive(t);
+    return reply();
+  }
+  if (money) receive(t);
+  if (t?.attempt.status === "paid") return err(409, "payment_just_received");
+  if (t?.attempt.status !== "pending" || body.version !== orderVersion(t.orderId)) return err(409, "version_conflict");
+  payOrderToCod(t.orderId);
+  close(t, "cancelled");
+  return { status: 204, body: null };
+}
+
 export function thanhToanGia(
   method: string,
   url: URL,
@@ -124,8 +237,15 @@ export function thanhToanGia(
   referer: string | undefined,
 ): Reply | undefined {
   const path = url.pathname;
-  if (path !== "/api/v1/settings/payment" && !path.startsWith("/api/v1/payment-accounts")) return undefined;
   const thu = new URL(referer ?? "/", "http://gia").searchParams.get("thu")?.split(",") ?? [];
+  if (/^\/api\/v1\/orders(\/|$)/u.test(path)) {
+    const seen = key === undefined ? undefined : done.get(key);
+    if (seen !== undefined) return seen;
+    const reply = orderPay(method, url, body, thu, who);
+    if (key !== undefined && reply !== undefined && reply.status < 300) done.set(key, reply);
+    return reply;
+  }
+  if (path !== "/api/v1/settings/payment" && !path.startsWith("/api/v1/payment-accounts")) return undefined;
   // payment.settings.manage: chỉ chủ shop.
   if (who !== "chu" || thu.includes("bo-payment.settings.manage")) return err(403, "forbidden");
   if (method === "GET") {

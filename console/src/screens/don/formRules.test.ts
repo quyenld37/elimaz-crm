@@ -127,6 +127,15 @@ describe("prepaidCheck", () => {
     expect(at("100.000", "400.000", 500_000)).toMatchObject({ collect: 0, bankError: null });
     expect(at("", "200.000", null).collect).toBeNull();
   });
+  it("không cho gõ Tiền chuyển khoản dưới số Hệ thống đã ghi", () => {
+    const paid = { had: { deposit: 0, bankTransfer: 450_000 }, floor: 450_000 };
+    const text = "Hệ thống đã ghi nhận 450.000đ chuyển khoản";
+    expect(at("", "449.999", 500_000, paid).bankError).toBe(text);
+    expect(at("", "", 500_000, paid).bankError).toBe(text);
+    expect(at("", "450.000", 500_000, paid).bankError).toBeNull();
+    expect(at("", "500.000", 500_000, paid).bankError).toBeNull();
+    expect(at("", "", 500_000, { ...paid, locked: true }).bankError).toBeNull();
+  });
   it("vượt tổng một đồng, ô sai dạng: đỏ đúng ô", () => {
     expect(at("", "500.001", 500_000).bankError).toContain("lớn hơn tổng đơn 500.000đ");
     expect(at("500.001", "", 500_000).depositError).toContain("lớn hơn tổng đơn");

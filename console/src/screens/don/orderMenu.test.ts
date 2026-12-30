@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { OrderCounts, OrderLabel } from "../../api";
 import { LABEL_ORDER } from "./labels";
 import { orderMenu, type MenuOrder } from "./orderMenu";
-import { STATUS_FILTERS, TABS, sliceCount, sliceQuery } from "./tabs";
+import { AWAITING_PAYMENT, STATUS_FILTERS, TABS, sliceCount, sliceQuery } from "./tabs";
 
 const all: (p: string) => boolean = () => true;
 const acts = (o: Partial<MenuOrder> & { label: OrderLabel }, can = all) =>
@@ -112,6 +112,19 @@ describe("orderMenu", () => {
     expect(has("new", "fulfillment.cancel")("cancel")).toBe(true);
   });
 
+  it("đơn chờ khách chuyển khoản: trạng thái, gửi hãng mờ kèm lý do; Hủy đơn vẫn bấm được", () => {
+    const why = "Chờ khách chuyển khoản";
+    const menu = (can = all) => orderMenu({ label: "new", cancelKind: "customer", tracking: false, hold: why }, can);
+    expect(menu().flatMap((m) => (m.why === why ? m.text : []))).toEqual([
+      "Xác nhận đơn hàng",
+      "Gửi sang hãng vận chuyển",
+      "Chờ xác nhận",
+    ]);
+    expect(menu().flatMap((m) => m.act ?? [])).toEqual(["edit", "cancel", "delete", "makeReturn", "copy"]);
+    // Mục mờ vẫn theo quyền của việc đó.
+    expect(menu(without("order.confirm")).flatMap((m) => (m.why === why ? m.text : []))).toEqual(["Chờ xác nhận"]);
+  });
+
   it("Xóa chỉ có ở đơn chưa gửi hãng hoặc đã hủy không còn mã vận đơn", () => {
     const open = LABEL_ORDER.filter((label) => acts({ label }).includes("delete"));
     expect(open).toEqual([
@@ -159,6 +172,12 @@ describe("tab và ô lọc trạng thái", () => {
     expect(sliceCount(counts, slice("all"))).toBe(20);
     expect(sliceCount(counts, slice("todo"))).toBe(2 + 1 + 3 + 2);
     expect(sliceCount(counts, { labels: ["cancelled"] })).toBe(9);
+  });
+  it("đơn chờ chuyển khoản đếm theo nhãn riêng của máy chủ, không rơi về tổng số đơn", () => {
+    expect(sliceCount(counts, AWAITING_PAYMENT)).toBe(0);
+    expect(
+      sliceCount({ ...counts, labels: [...counts.labels, { label: "awaiting_payment", count: 3 }] }, AWAITING_PAYMENT),
+    ).toBe(3);
   });
   it("tab Tất cả không lọc", () => {
     expect(sliceQuery(slice("all"))).toEqual({});

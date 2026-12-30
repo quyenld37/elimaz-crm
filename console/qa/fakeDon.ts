@@ -123,7 +123,7 @@ const LABELS =
   );
 const TOTAL = 128;
 const GROUPS: Record<string, string[]> = {
-  confirm: ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"],
+  confirm: ["draft", "new", "awaiting_payment", "awaiting_discount_approval", "awaiting_customer", "out_of_stock"],
   pack: ["confirmed", "packing", "packed"],
   ship: ["sending", "awaiting_pickup", "shipping", "delivery_failed"],
   done: ["delivered"],
@@ -153,10 +153,13 @@ const num = (v: unknown, d = 0) => (typeof v === "number" ? v : d);
 const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Obj) : {});
 const objs = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(obj) : []);
 const sum = (l: readonly number[]) => l.reduce((a, b) => a + b, 0);
+/** Đơn web chờ khách chuyển khoản: nhãn riêng để lọc và đếm; hợp đồng chưa có nhãn này nên trả ra ngoài là "new". */
+const AWAITING = "awaiting_payment";
+const outLabel = (label: string) => (label === AWAITING ? "new" : label);
 const statusOf = (label: string) =>
   ["draft", "new", "delivered", "returned", "cancelled", "cancel_requested"].includes(label)
     ? label
-    : label in PENDING
+    : label in PENDING || label === AWAITING
       ? "new"
       : "confirmed";
 
@@ -351,6 +354,8 @@ interface Row {
   shipment: Obj | undefined;
   /** Trạng thái trước khi báo hãng hủy, để quay về khi hãng từ chối. */
   before?: string;
+  /** Tiền chuyển khoản do Hệ thống ghi. */
+  systemPaid?: number;
 }
 
 function money(o: Obj): void {
@@ -541,6 +546,17 @@ function buildRow(i: number, now: number, done?: string): Row {
   };
 }
 
+/** Đơn website dựng riêng: không phí, không giảm giá, chưa thu tiền, chưa gửi hãng. */
+const WEB_ORDER = {
+  shippingFee: 0,
+  orderDiscount: 0,
+  couponDiscount: 0,
+  couponCode: undefined,
+  prepaidTotal: 0,
+  channel: "web",
+  currentShipmentId: undefined,
+};
+
 /** Đơn của CTV giả (fakeCtv): không nằm trong danh sách đơn; mở được theo mã nội bộ, và tìm được lúc gắn đơn cho CTV. */
 const CTV_ORDERS: Row[] = [];
 
@@ -563,12 +579,7 @@ export function seedCtvOrder(
     id: orderId,
     code,
     items,
-    shippingFee: 0,
-    orderDiscount: 0,
-    couponDiscount: 0,
-    couponCode: undefined,
-    prepaidTotal: 0,
-    channel: "web",
+    ...WEB_ORDER,
   });
   if (buyer !== undefined) {
     row.order.customer = { ...obj(row.order.customer), fullName: buyer };
@@ -578,10 +589,101 @@ export function seedCtvOrder(
   row.label = label;
   Object.assign(row.order, { label, status: statusOf(label) });
   row.shipment = undefined;
-  row.order.currentShipmentId = undefined;
   row.timeline = [{ at, kind: "status", refId: id(0x4f, n), summary: { to: "new" }, actorType: "system" }];
   CTV_ORDERS.push(row);
   return { orderId, itemIds: items.map((x) => String((x as Obj).id)) };
+}
+
+// ---- Đơn web trả bằng chuyển khoản (fakeThanhToan giữ lượt thanh toán, ở đây chỉ đổi đơn).
+const SYSTEM = { actor: undefined, actorType: "system" };
+const payRow = (orderId: string) => ROWS.find((r) => r.order.id === orderId);
+
+/** Thêm một đơn web đang chờ chuyển khoản; `who`: thứ tự khách trong PEOPLE; `goods`: [thứ tự biến thể, giá]. */
+export function seedPayOrder(n: number, at: string, who: number, goods: readonly (readonly [number, number])[]) {
+  const row = buildRow(300 + n, Date.now(), at);
+  const p = pick(PEOPLE_ROWS, who);
+  Object.assign(row.order, {
+    id: id(0x10, 5_000 + n),
+    code: `DH${String(26_009_000 + n)}`,
+    items: goods.map(([v, price], k) => lineOf(pick(VARIANTS, v), 1, 0, id(0x21, 50_000 + n * 10 + k), k, price)),
+    ...WEB_ORDER,
+    prepaid: { deposit: 0, bankTransfer: 0 },
+    trafficSourceId: id(0x31, 1),
+    careBy: undefined,
+    createdBy: undefined,
+    pageId: undefined,
+    carrierNote: undefined,
+    customerId: p.id,
+    shipAddress: p.address,
+    customer: { id: p.id, rootId: p.id, code: p.code, fullName: p.name, stats: statsOf(p) },
+    label: AWAITING,
+    status: "new",
+  });
+  money(row.order);
+  row.label = AWAITING;
+  row.shipment = undefined;
+  row.timeline = [{ at, kind: "status", refId: id(0x40, 5_000 + n), summary: { to: "new" }, actorType: "system" }];
+  ROWS.push(row);
+  ROWS.sort((a, b) => str(b.order.createdAt).localeCompare(str(a.order.createdAt)));
+  return { id: str(row.order.id), code: str(row.order.code), amount: num(row.order.codAmount) };
+}
+
+/** Đơn còn chờ khách chuyển khoản không; đã hủy, đã xóa thì không. */
+export const awaitsPayment = (orderId: string) => payRow(orderId)?.label === AWAITING;
+export const orderVersion = (orderId: string) => num(payRow(orderId)?.order.version);
+
+/** Tiền về đủ: Hệ thống ghi phiếu thu, đơn sang tab Xác nhận. */
+export function payOrder(orderId: string, amount: number, at = nowISO()) {
+  const r = payRow(orderId);
+  if (r === undefined) return;
+  const had = obj(r.order.prepaid);
+  const [from, to] = [num(had.bankTransfer), num(had.bankTransfer) + amount];
+  Object.assign(r.order, { prepaid: { ...had, bankTransfer: to }, prepaidTotal: num(r.order.prepaidTotal) + amount });
+  r.systemPaid = (r.systemPaid ?? 0) + amount;
+  money(r.order);
+  relabel(r, "new");
+  const summary = { method: "bank_transfer", amount: String(amount), from: String(from), to: String(to) };
+  log(r, { at, kind: "payment", summary, ...SYSTEM });
+}
+
+/** Quá hạn: Hệ thống hủy đơn, nhả hàng. */
+export function expirePayOrder(orderId: string, at = nowISO()) {
+  const r = payRow(orderId);
+  if (r === undefined) return;
+  hold(r, -1);
+  relabel(r, "cancelled", { cancelReason: "payment_timeout", cancelKind: "system" });
+  logStatus(r, "new", "cancelled", { reason: "payment_timeout" }, { at, ...SYSTEM });
+}
+
+/** Khách đổi sang trả khi nhận hàng: đơn hết chờ, thu hộ đủ. */
+export function payOrderToCod(orderId: string) {
+  const r = payRow(orderId);
+  if (r === undefined) return;
+  relabel(r, "new");
+  log(r, { kind: "note", note: "Chuyển sang COD" });
+}
+
+/** Phiếu thu của đơn, mới nhất trước; phiếu của Hệ thống không có người ghi. */
+function paymentsOf(r: Row): Obj[] {
+  const p = obj(r.order.prepaid);
+  const system = r.systemPaid ?? 0;
+  return [
+    { method: "bank_transfer", amount: system },
+    { method: "bank_transfer", amount: num(p.bankTransfer) - system, actor: HOANG },
+    { method: "deposit", amount: num(p.deposit), actor: HOANG },
+  ].flatMap((x, k) =>
+    x.amount === 0
+      ? []
+      : [
+          {
+            id: id(0x63, Number.parseInt(str(r.order.id).slice(-12), 16) * 10 + k),
+            orderId: r.order.id,
+            receivedAt: r.order.createdAt,
+            createdAt: r.order.createdAt,
+            ...x,
+          },
+        ],
+  );
 }
 
 /** Đơn bất kỳ của bản giả, đủ để gắn CTV: kênh, lúc đặt, từng món. */
@@ -621,7 +723,7 @@ const cancelKind = (o: Obj) =>
       ? "carrier"
       : o.cancelReason === "out_of_stock"
         ? "out_of_stock"
-        : o.cancelReason === "duplicate"
+        : o.cancelReason === "duplicate" || o.cancelReason === "payment_timeout"
           ? "system"
           : "customer";
 
@@ -634,7 +736,7 @@ function itemOf(r: Row): Obj {
   return {
     id: o.id,
     code: o.code,
-    label: r.label,
+    label: outLabel(r.label),
     labelBefore: o.labelBefore,
     kind: o.kind,
     sourceOrderId: o.sourceOrderId,
@@ -703,6 +805,7 @@ function relabel(r: Row, label: string, extra: Obj = {}): Obj {
 }
 const orderOut = (r: Row): Obj => ({
   ...r.order,
+  label: outLabel(r.label),
   editScope: scope(!SHIPPED.includes(r.label) && !(r.label === "cancelled" && r.shipment !== undefined)),
 });
 const log = (r: Row, entry: Obj) => {
@@ -722,7 +825,7 @@ const inStep = (r: Row, step: string) =>
 
 /** Nhóm trạng thái của khối Đơn hàng ở Tổng quan, khớp orderview.StatusGroupOf của PR TQ-2. */
 const STATUS_GROUPS: Readonly<Record<string, readonly string[]>> = {
-  new: ["new", "awaiting_discount_approval"],
+  new: ["new", "awaiting_payment", "awaiting_discount_approval"],
   packing: ["confirmed", "packing", "packed", "sending"],
   shipping: ["awaiting_pickup", "shipping"],
   cancelled_returned: ["returning", "cancelled", "returned"],
@@ -1755,11 +1858,16 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
   if (i < 0 && method !== "GET" && m[2] !== "returns") return err(422, "order_not_editable");
   const o = r.order;
   const n = Number.parseInt(str(o.id).slice(-12), 16);
+  // Như máy chủ: đơn đang chờ khách chuyển khoản không xác nhận, không đổi trạng thái chờ, không gửi hãng.
+  if (r.label === AWAITING && method === "POST" && ["confirm", "pending", "shipments"].includes(m[2] ?? ""))
+    return err(409, AWAITING);
   switch (`${method} ${m[2] ?? ""}`) {
     case "GET ":
       return ok({ ...orderOut(r), ...(listed(o, viewer) ? {} : { readOnly: true }) });
     case "GET timeline":
       return ok({ items: r.timeline });
+    case "GET payments":
+      return ok({ items: paymentsOf(r) });
     case "PATCH ": {
       const lines = body.lines === undefined ? undefined : objs(body.lines);
       const bad = lines === undefined ? null : (short(lines) ?? staleCampaigns(lines, objs(o.items)));
@@ -1840,7 +1948,15 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       );
     }
     case "POST delete": {
-      const free = ["new", "draft", "awaiting_customer", "awaiting_discount_approval", "out_of_stock", "confirmed"];
+      const free = [
+        "new",
+        AWAITING,
+        "draft",
+        "awaiting_customer",
+        "awaiting_discount_approval",
+        "out_of_stock",
+        "confirmed",
+      ];
       const packed = ["packing", "packed"].includes(r.label) && r.shipment === undefined;
       const dead = r.label === "cancelled" && (r.shipment?.trackingCode ?? "") === "";
       if (!free.includes(r.label) && !packed && !dead) return err(422, "order_not_deletable");

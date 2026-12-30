@@ -2,6 +2,7 @@
 // làm ở TT-3 đến TT-8). Nối API thì dùng client sinh rồi xóa tệp này. Đường và thân dưới đây là ĐỀ XUẤT, chưa có trong
 // openapi.yaml; bộ giả: console/qa/fakeThanhToan.ts. Tên hàm trùng operationId của plan máy chủ. Lệnh ghi nhận khóa
 // chống ghi trùng ở tham số đầu; mã đối tượng và version nằm trong body (useWriteAction nhớ khóa theo body).
+import type { ListOrdersData, OrderPage } from "../../api";
 import { client } from "../../api/client.gen";
 import { unwrap } from "../../app/errors";
 import { read, send } from "../../shared/paymentSettings";
@@ -20,6 +21,12 @@ export {
   type PaymentAccountInput,
 } from "../../shared/paymentSettings";
 
+/**
+ * Màn đơn đang chạy thật chỉ hỏi lượt thanh toán ở `npm run dev:gia`: máy chủ thật chưa có các đường này, hỏi là lỗi. Nối
+ * API thì bỏ.
+ */
+export const PAY_DEMO = import.meta.env.MODE === "gia";
+
 export interface PayAttempt {
   id: string;
   origin: "web_checkout" | "order_link";
@@ -32,6 +39,9 @@ export interface PayAttempt {
   status: "pending" | "paid" | "expired" | "cancelled";
   expiresAt: string;
   paidAt?: string;
+  /** Mã giao dịch ngân hàng, tài khoản người chuyển: có khi đã nhận tiền và nhà cung cấp trả về. */
+  providerTxnId?: string;
+  payerAccount?: string;
   linkUrl?: string;
   serverNow: string;
   version: number;
@@ -82,9 +92,22 @@ const txnUrl = (txnId: string) => `/api/v1/bank-transactions/${id(txnId)}`;
 export const getOrderPaymentAttempt = async (orderId: string) =>
   (await read<{ attempt: PayAttempt | null }>(`${orderUrl(orderId)}/payment-attempt`)).attempt;
 
+/** Lượt mới nhất của nhiều đơn, cho dòng danh sách; đơn không có lượt thì vắng. */
+export const listOrderPaymentAttempts = async (orderIds: readonly string[]) =>
+  (
+    await read<{ items: { orderId: string; attempt: PayAttempt }[] }>("/api/v1/orders/payment-attempts", {
+      ids: orderIds.join(","),
+    })
+  ).items;
+
+/** Đơn đang chờ khách chuyển khoản: listOrders với nhãn awaiting_payment, nhãn này chưa có trong hợp đồng. */
+export const listAwaitingOrders = (query: NonNullable<ListOrdersData["query"]>) =>
+  unwrap(client.get<{ 200: OrderPage }>({ url: "/api/v1/orders", query: { ...query, label: ["awaiting_payment"] } }));
+
 export const recheckOrderPayment = async (key: string, orderId: string) =>
   (await send<{ attempt: PayAttempt | null }>("post", `${orderUrl(orderId)}/payment-recheck`, key, {})).attempt;
 
+/** version: của đơn, như mọi lệnh trên đơn. */
 export const switchOrderToCOD = async (key: string, b: { orderId: string; version: number }): Promise<void> => {
   await send("post", `${orderUrl(b.orderId)}/payment-to-cod`, key, { version: b.version });
 };
