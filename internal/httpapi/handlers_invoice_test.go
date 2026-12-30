@@ -182,7 +182,8 @@ func TestInvoiceAPI_RebuildDeletesOnlyWithDeletePermission(t *testing.T) {
 
 	r := e.ok("tạo lại, không có quyền xóa", maker, http.MethodPost, invoicesPath+"/rebuild", ids, http.StatusOK)
 	skipped, _ := r["skipped"].([]any)
-	if r["done"] != float64(0) || len(skipped) != 1 || !strings.Contains(fmt.Sprint(skipped[0]), "invoice_order_not_delivered") {
+	_, hasDeleted := r["deleted"]
+	if r["done"] != float64(0) || hasDeleted || len(skipped) != 1 || !strings.Contains(fmt.Sprint(skipped[0]), "invoice_order_not_delivered") {
 		t.Fatalf("tạo lại không có quyền xóa: %v", r)
 	}
 	if left := e.ids(viewSeller, invoicesPath); len(left) != 1 || e.count(deletes) != 0 {
@@ -190,7 +191,7 @@ func TestInvoiceAPI_RebuildDeletesOnlyWithDeletePermission(t *testing.T) {
 	}
 
 	r = e.ok("tạo lại, có quyền xóa", remover, http.MethodPost, invoicesPath+"/rebuild", ids, http.StatusOK)
-	if skipped, _ := r["skipped"].([]any); r["done"] != float64(1) || len(skipped) != 0 {
+	if skipped, _ := r["skipped"].([]any); r["done"] != float64(1) || r["deleted"] != float64(1) || len(skipped) != 0 {
 		t.Fatalf("tạo lại có quyền xóa: %v", r)
 	}
 	if left := e.ids(viewSeller, invoicesPath); len(left) != 0 {

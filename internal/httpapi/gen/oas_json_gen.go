@@ -76821,6 +76821,12 @@ func (s *InvoiceBulkResult) encodeFields(e *jx.Encoder) {
 		e.Int(s.Done)
 	}
 	{
+		if s.Deleted.Set {
+			e.FieldStart("deleted")
+			s.Deleted.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("skipped")
 		e.ArrStart()
 		for _, elem := range s.Skipped {
@@ -76830,9 +76836,10 @@ func (s *InvoiceBulkResult) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInvoiceBulkResult = [2]string{
+var jsonFieldsNameOfInvoiceBulkResult = [3]string{
 	0: "done",
-	1: "skipped",
+	1: "deleted",
+	2: "skipped",
 }
 
 // Decode decodes InvoiceBulkResult from json.
@@ -76856,8 +76863,18 @@ func (s *InvoiceBulkResult) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"done\"")
 			}
+		case "deleted":
+			if err := func() error {
+				s.Deleted.Reset()
+				if err := s.Deleted.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"deleted\"")
+			}
 		case "skipped":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				s.Skipped = make([]InvoiceBulkSkip, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -76884,7 +76901,7 @@ func (s *InvoiceBulkResult) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

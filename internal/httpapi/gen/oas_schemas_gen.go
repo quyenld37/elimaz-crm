@@ -35360,13 +35360,21 @@ func (s *InvoiceBlockRules) SetZeroTotal(val bool) {
 // Ref: #/components/schemas/InvoiceBulkResult
 type InvoiceBulkResult struct {
 	// Số hóa đơn đã làm.
-	Done    int               `json:"done"`
+	Done int `json:"done"`
+	// Số hóa đơn bị xóa khi Tạo lại đơn không còn Thành công; nằm trong done. Vắng
+	// khi không xóa hóa đơn nào.
+	Deleted OptInt            `json:"deleted"`
 	Skipped []InvoiceBulkSkip `json:"skipped"`
 }
 
 // GetDone returns the value of Done.
 func (s *InvoiceBulkResult) GetDone() int {
 	return s.Done
+}
+
+// GetDeleted returns the value of Deleted.
+func (s *InvoiceBulkResult) GetDeleted() OptInt {
+	return s.Deleted
 }
 
 // GetSkipped returns the value of Skipped.
@@ -35377,6 +35385,11 @@ func (s *InvoiceBulkResult) GetSkipped() []InvoiceBulkSkip {
 // SetDone sets the value of Done.
 func (s *InvoiceBulkResult) SetDone(val int) {
 	s.Done = val
+}
+
+// SetDeleted sets the value of Deleted.
+func (s *InvoiceBulkResult) SetDeleted(val OptInt) {
+	s.Deleted = val
 }
 
 // SetSkipped sets the value of Skipped.

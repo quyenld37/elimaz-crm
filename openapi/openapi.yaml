@@ -26715,6 +26715,7 @@ components:
       required: [done, skipped]
       properties:
         done: {type: integer, description: 'Số hóa đơn đã làm'}
+        deleted: {type: integer, minimum: 0, description: 'Số hóa đơn bị xóa khi Tạo lại đơn không còn Thành công; nằm trong done. Vắng khi không xóa hóa đơn nào'}
         skipped:
           type: array
           items:
