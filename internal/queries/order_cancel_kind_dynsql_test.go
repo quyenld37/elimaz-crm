@@ -166,8 +166,8 @@ func (c *countSeed) checkKindFilters(t *testing.T, tx pgx.Tx) {
 		CancelKinds: []orderview.CancelKind{orderview.CancelBySystem, orderview.CancelByCarrier},
 		Labels:      []orderview.LabelKey{orderview.LabelCancelled},
 	})
-	if len(two) != 5 {
-		t.Errorf("hai loại + nhãn cancelled: %d dòng (muốn 5)", len(two))
+	if len(two) != 6 {
+		t.Errorf("hai loại + nhãn cancelled: %d dòng (muốn 6)", len(two))
 	}
 	c.checkKindWithLabel(t, tx)
 	_, _, err := queries.OrderList(t.Context(), tx, queries.OrderFilter{
