@@ -2,7 +2,7 @@
 
 Soạn 30/12/2026. Chủ shop chốt 30/12: làm **chuyển khoản VietQR tự xác nhận** trước; cổng ví/thẻ (VNPAY, MoMo) để đợt sau; BNPL chưa làm.
 
-Bước 1 của module: chốt nội dung. Chủ shop duyệt tệp này rồi mới viết `docs/plan/thanh-toan-truc-tuyen.md`.
+Bước 1 của module: chốt nội dung. **Chủ shop đã duyệt 30/12/2026**, xem mục cuối.
 
 Nguồn:
 
@@ -41,7 +41,7 @@ Ba nguyên tắc:
 
 ## So từng mục với nguồn
 
-| Mục | Nguồn | Đề xuất |
+| Mục | Nguồn | Chốt |
 |---|---|---|
 | Web: chọn phương thức ở checkout (COD, Chuyển khoản QR) | Yêu cầu chủ shop | Làm (phiên web) |
 | Web: màn QR sau khi đặt, đồng hồ hạn, tự chuyển sang "Đã nhận tiền" | Yêu cầu chủ shop; SePay, payOS | Làm (phiên web) |
@@ -50,17 +50,17 @@ Ba nguyên tắc:
 | CRM: lượt thanh toán có mã chuyển khoản, số tiền, hạn | SePay, payOS | Làm |
 | CRM: nhận webhook, kiểm chữ ký, chặn trùng, ghi tiền bằng tên "Hệ thống" | SePay, payOS | Làm |
 | CRM: tự hỏi lại nhà cung cấp cho đơn đang chờ (khi webhook rớt), hỏi lần cuối trước khi nhả hàng | SePay chỉ gửi lại trong khoảng 33 phút | Làm |
-| CRM: quá hạn chưa trả thì xử lý đơn theo cài đặt | Yêu cầu chủ shop | Làm, xem câu 3 |
+| CRM: quá hạn chưa trả thì xử lý đơn theo cài đặt | Yêu cầu chủ shop | Làm: hủy đơn, nhả hàng |
 | Màn **Xác nhận thanh toán**: tab Tất cả, Chờ thanh toán, Đã thanh toán; lọc và cột như Nhanh | Nhanh (đang khóa ở CRM) | Mở khóa, làm |
-| Tab **Cần xử lý** trong màn đó: tiền về sau khi đơn hủy, thiếu, thừa, trùng, sai nội dung; nhân viên gắn vào đơn, khôi phục đơn hoặc mở khoản hoàn | Đề xuất mới; Nhanh không có | Làm, xem câu 4 |
+| Tab **Cần xử lý** trong màn đó: tiền về sau khi đơn hủy, thiếu, thừa, trùng, sai nội dung; nhân viên gắn vào đơn, khôi phục đơn hoặc mở khoản hoàn | Đề xuất mới; Nhanh không có | Làm |
 | Nút "Tải giao dịch" (kéo giao dịch từ nhà cung cấp về) | Nhanh | Làm |
 | Nút "Xuất dữ liệu" | Nhanh | Làm |
 | Trên đơn: dòng lịch sử "Hệ thống ghi nhận chuyển khoản", mã giao dịch, giờ nhận | Soát mã | Làm |
-| Trên đơn: **Tạo link thanh toán** (nhân viên tạo QR cho đơn Admin, chat, live rồi gửi khách) | Nhanh (đang khóa ở CRM) | Làm ở đợt này, dùng chung lượt thanh toán; xem câu 6 |
+| Trên đơn: **Tạo link thanh toán** (nhân viên tạo QR cho đơn Admin, chat, live rồi gửi khách) | Nhanh (đang khóa ở CRM) | Làm ở đợt này, dùng chung lượt thanh toán |
 | **Cài đặt → Thanh toán → Tài khoản ngân hàng**: nhà cung cấp, khóa API, tài khoản nhận, hạn thanh toán, bật/tắt | Nhanh (đang khóa ở CRM) | Mở khóa, làm |
 | Quyền "Cổng thanh toán và Bank QR Code" | Nhanh (đang khóa ở CRM) | Mở khóa |
 | Hoàn tiền | CRM đã có khoản phải hoàn | Giữ như cũ: nhân viên chuyển khoản tay rồi ghi "đã hoàn". Hiện thêm tài khoản người chuyển nếu nhà cung cấp trả về |
-| Đặt cọc một phần, COD phần còn lại | CRM tính được COD | **Khóa**, xem câu 7 |
+| Đặt cọc một phần, COD phần còn lại | CRM tính được COD | **Khóa** |
 | Giảm giá hoặc freeship cho đơn chuyển khoản | Thị trường 3–5% | Không thuộc module này; dùng Khuyến mãi nếu chủ shop muốn |
 | Cài đặt → Thanh toán → MoMo | Nhanh | **Khóa** (đợt cổng ví/thẻ) |
 | Quẹt thẻ, trả góp, BNPL | Nhanh, thị trường | **Khóa** |
@@ -80,7 +80,7 @@ Ba nguyên tắc:
 | Chuyển thừa, chuyển hai lần | Ghi đủ tổng đơn, phần thừa mở khoản hoàn |
 | Sai hoặc thiếu mã trong nội dung chuyển khoản | Giao dịch không gắn được đơn nào, vào Cần xử lý cho nhân viên gắn tay |
 
-Dùng **tài khoản ảo theo đơn** thì ngân hàng tự chặn ca thiếu, thừa, sai nội dung. Có dùng được không tùy ngân hàng của shop (câu 1, 2).
+Dùng **tài khoản ảo theo đơn** thì ngân hàng tự chặn ca thiếu, thừa, sai nội dung. Có dùng được không tùy ngân hàng của shop.
 
 ## Chưa kiểm được
 
@@ -89,13 +89,17 @@ Dùng **tài khoản ảo theo đơn** thì ngân hàng tự chặn ca thiếu, 
 - **Ngân hàng nào** cho hộ kinh doanh dùng tài khoản ảo theo đơn: các nguồn chưa khớp nhau, phải hỏi nhà cung cấp.
 - **Luồng thật của màn Xác nhận thanh toán trên Nhanh:** shop chưa dùng nên chỉ có khung màn.
 
-## Cần chủ shop chốt
+## Chủ shop đã chốt (30/12/2026, "duyệt theo đề xuất")
 
-1. **Tài khoản nhận tiền.** Shop nhận bằng hộ kinh doanh hay công ty, ở ngân hàng nào? Đề xuất: mở một tài khoản riêng chỉ nhận tiền web, đứng đúng tên đăng ký kinh doanh. Được: đối soát sạch, đúng quy định từ 01/3/2026. Mất: thêm một tài khoản phải theo dõi. Tốn: công mở tài khoản. Cách khác: dùng tài khoản đang có.
-2. **Nhà cung cấp.** Đề xuất: SePay, chốt hẳn sau một giao dịch thử thật. Được: giá công khai, có sandbox, công bố lịch gửi lại webhook, sau này thêm thẻ trên cùng tích hợp. Mất: không có trạng thái "trả thiếu" sẵn như payOS. Tốn: 0đ tới 50 giao dịch/tháng, sau đó từ 120.000đ/tháng. Cách khác: payOS. CRM dựng sao cho đổi nhà cung cấp chỉ đổi lớp nối.
-3. **Hạn thanh toán và đơn quá hạn.** Đề xuất: 30 phút, giữ hàng trong lúc chờ, quá hạn thì hủy đơn và nhả hàng. Được: không kẹt tồn. Mất: khách chậm tay phải đặt lại. Cách khác: quá hạn thì chuyển đơn về COD.
-4. **Ai xử lý tab Cần xử lý.** Đề xuất: người có quyền ghi tiền (chủ shop, kế toán, quản lý). Cách khác: chỉ chủ shop và kế toán.
-5. **Thứ tự ở checkout.** Đề xuất: giữ COD, đặt Chuyển khoản QR lên đầu. Cách khác: COD lên đầu.
-6. **Tạo link thanh toán cho đơn nhân viên lên** (Admin, chat, live). Đề xuất: làm luôn đợt này vì dùng chung phần lõi. Được: đơn chat và live cũng thu trước được. Tốn: thêm một việc màn hình trên đơn. Cách khác: để đợt sau, đợt này chỉ đơn web.
-7. **Đặt cọc một phần.** Đề xuất: khóa ở đợt này. Được: luồng gọn, ít ca lệch. Mất: chưa ép cọc được với đơn lớn. Cách khác: làm luôn, CRM đã tính được COD còn lại.
-8. **Cam kết hoàn tiền.** Hoàn bằng chuyển khoản tay; ghi trên web hoàn trong mấy ngày? Đề xuất: 3 ngày làm việc.
+Chủ shop duyệt nội dung tệp này và cả 8 đề xuất:
+
+1. **Tài khoản nhận tiền:** mở một tài khoản riêng chỉ nhận tiền web, đứng đúng tên đăng ký kinh doanh. **Chưa có:** ngân hàng nào, hộ kinh doanh hay công ty; cần trước khi gọi API thật.
+2. **Nhà cung cấp:** SePay, chốt hẳn sau một giao dịch thử thật. CRM dựng sao cho đổi nhà cung cấp chỉ đổi lớp nối.
+3. **Hạn thanh toán:** 30 phút, giữ hàng trong lúc chờ, quá hạn thì hủy đơn và nhả hàng.
+4. **Tab Cần xử lý:** người có quyền ghi tiền xử lý.
+5. **Checkout:** giữ COD, Chuyển khoản QR đứng đầu.
+6. **Tạo link thanh toán** cho đơn nhân viên lên: làm luôn đợt này.
+7. **Đặt cọc một phần:** khóa ở đợt này.
+8. **Hoàn tiền:** chuyển khoản tay, ghi trên web hoàn trong 3 ngày làm việc.
+
+Plan: `docs/plan/thanh-toan-truc-tuyen.md`.
