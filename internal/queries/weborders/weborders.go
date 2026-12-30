@@ -58,11 +58,13 @@ const StatusDeleted = "deleted"
 
 // Change là một đơn web vừa đổi (đơn hay trạng thái vận đơn hiện hành); ChangedAt là lúc muộn hơn của hai.
 // DisplayStatus là orderview.CustomerLabel; ShipmentStatus "" khi chưa có vận đơn hiện hành; DeliveredAt là lúc vận
-// đơn hiện hành giao xong.
+// đơn hiện hành giao xong. PaymentStatus, PrepaidTotal: tình trạng trả tiền, tiền khách đã trả trước (đơn đã xóa: rỗng, 0).
 type Change struct {
 	ID                                                 uuid.UUID
 	ExternalRef, Status, DisplayStatus, ShipmentStatus string
 	DeliveredAt                                        *time.Time
+	PaymentStatus                                      string
+	PrepaidTotal                                       int64
 	ChangedAt                                          time.Time
 }
 
@@ -110,7 +112,8 @@ func Changes(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, c Cursor, limit
 				Status: r.Status, PendingReason: r.PendingReason, PackingStatus: r.PackingStatus,
 				ShipmentStatus: r.ShipmentStatus,
 			})),
-			DeliveredAt: utcPtr(r.DeliveredAt), ChangedAt: r.ChangedAt.UTC(),
+			DeliveredAt: utcPtr(r.DeliveredAt), PaymentStatus: r.PaymentStatus, PrepaidTotal: r.PrepaidTotal,
+			ChangedAt: r.ChangedAt.UTC(),
 		})
 	}
 	return p, nil

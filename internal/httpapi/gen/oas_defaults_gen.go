@@ -61,3 +61,11 @@ func (s *WebCampaignInput) setDefaults() {
 		s.Clearance.SetTo(val)
 	}
 }
+
+// setDefaults set default value of fields.
+func (s *WebOrderRequest) setDefaults() {
+	{
+		val := WebOrderRequestPaymentMethod("cod")
+		s.PaymentMethod.SetTo(val)
+	}
+}

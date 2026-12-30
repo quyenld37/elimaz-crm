@@ -222,6 +222,9 @@ func (s *Service) record(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, in 
 	if err := s.applyTotals(ctx, tx, tenantID, snap, total+in.Amount, a, now); err != nil {
 		return PaymentView{}, err
 	}
+	if err := s.SyncAttempt(ctx, tx, tenantID, in.OrderID, remainingOf(snap), a); err != nil {
+		return PaymentView{}, err
+	}
 	if err := s.emitReceived(ctx, tx, tenantID, p); err != nil {
 		return PaymentView{}, err
 	}

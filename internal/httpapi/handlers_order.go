@@ -365,7 +365,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var thumbs map[uuid.UUID]catalog.Image
 	var weights map[uuid.UUID]int64
 	var draft *fulfillment.ShippingDraft
-	var money gen.Order // chỉ dùng ID, Prepaid, PointsEarned
+	var money gen.Order // chỉ dùng ID, Prepaid, PointsEarned, PaymentAttempt
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		if d, err = labeledDetail(ctx, tx, seller, params.ID); err != nil {
@@ -406,6 +406,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 		out.ReadOnly = gen.NewOptBool(true)
 	}
 	out.ShippingDraft, out.Prepaid, out.PointsEarned = shippingDraftOut(draft), money.Prepaid, money.PointsEarned
+	out.PaymentAttempt = money.PaymentAttempt
 	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
 		out.SuggestedAddress = named(*suggested)

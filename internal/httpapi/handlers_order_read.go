@@ -157,6 +157,7 @@ func orderPageItemOut(r queries.OrderListRow, names map[uuid.UUID]string, ln ord
 	if r.LabelBefore != "" {
 		item.LabelBefore = gen.NewOptOrderLabel(gen.OrderLabel(r.LabelBefore))
 	}
+	item.PaymentExpiresAt = optTime(ln.payBy)
 	item.LineCount = gen.NewOptInt32(int32n(ln.count))
 	item.Thumbnails = []gen.ProductCover{}
 	item.Lines = make([]gen.OrderListLine, 0, len(ln.lines))
@@ -225,24 +226,41 @@ func thumbnailsOut(imgs []catalog.Image) []gen.ProductCover {
 }
 
 // orderListLines là các dòng đầu của một đơn trong danh sách (tối đa queries.MaxListLines), tổng số dòng, và ảnh đã
-// có đường dẫn của từng dòng (images cùng độ dài với lines; nil khi mẫu chưa có ảnh).
+// có đường dẫn của từng dòng (images cùng độ dài với lines; nil khi mẫu chưa có ảnh). payBy: hạn chuyển khoản, nil khi đơn
+// không chờ chuyển khoản.
 type orderListLines struct {
 	count  int
 	lines  []queries.OrderLineRow
 	images []*catalog.Image
+	payBy  *time.Time
 }
 
 // orderPageParts đọc phần của trang danh sách nằm ngoài câu chính, mỗi phần một câu cho cả trang: dòng sản phẩm kèm
-// ảnh (orderListLines) và địa chỉ giao, ghi chú gửi hãng (order.ListExtras).
+// ảnh (orderListLines), hạn của đơn chờ chuyển khoản, và địa chỉ giao, ghi chú gửi hãng (order.ListExtras).
 func (h *handler) orderPageParts(ctx context.Context, tx pgx.Tx, seller uuid.UUID, rows []queries.OrderListRow,
 ) (map[uuid.UUID]orderListLines, map[uuid.UUID]order.ListExtra, error) {
 	ids := make([]uuid.UUID, 0, len(rows))
+	var waiting []uuid.UUID
 	for _, r := range rows {
 		ids = append(ids, r.ID)
+		if r.PendingReason == order.PendingAwaitingPayment {
+			waiting = append(waiting, r.ID)
+		}
 	}
 	lines, err := h.orderListLines(ctx, tx, seller, ids)
 	if err != nil {
 		return nil, nil, err
+	}
+	if len(waiting) > 0 && h.d.Cash != nil {
+		by, err := h.d.Cash.PaymentDeadlines(ctx, tx, waiting)
+		if err != nil {
+			return nil, nil, err //nolint:wrapcheck // cash đã bọc
+		}
+		for id, at := range by {
+			ln := lines[id]
+			ln.payBy = &at
+			lines[id] = ln
+		}
 	}
 	extras, err := order.ListExtras(ctx, tx, seller, ids)
 	if err != nil {

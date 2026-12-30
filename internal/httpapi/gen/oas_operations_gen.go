@@ -284,6 +284,7 @@ const (
 	GetWebCampaignSettingsOperation         OperationName = "GetWebCampaignSettings"
 	GetWebCarrierSettingsOperation          OperationName = "GetWebCarrierSettings"
 	GetWebIntakeOperation                   OperationName = "GetWebIntake"
+	GetWebOrderPaymentOperation             OperationName = "GetWebOrderPayment"
 	GetWebsiteOperation                     OperationName = "GetWebsite"
 	GetWebsiteSettingsOperation             OperationName = "GetWebsiteSettings"
 	GiveCareGiftOperation                   OperationName = "GiveCareGift"

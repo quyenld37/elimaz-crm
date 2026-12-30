@@ -34,7 +34,7 @@ const (
 // 0 → ErrInvalidInput. Đơn không hủy được ở bước kiểm (ErrInvalidTransition: hàng đã rời kho, nhiều dòng flash) bị bỏ
 // qua, vẫn draft, không chặn các đơn khác của lô (M5 Task 202). Cả lô hủy chung một lần (savepoint) để giữ thứ tự khóa
 // ADR-46 trên mọi đơn (hủy từng đơn sẽ khóa số dư của đơn trước rồi mới khóa đợt flash của đơn sau); lô lỗi nghiệp vụ →
-// lùi savepoint, hủy từng đơn (expireOneByOne), bỏ qua đơn lỗi. Lỗi tạm, ctx hủy → trả lỗi (kỳ sau chạy lại).
+// lùi savepoint, hủy từng đơn (cancelOneByOne), bỏ qua đơn lỗi. Lỗi tạm, ctx hủy → trả lỗi (kỳ sau chạy lại).
 func (w Writer) ExpireDrafts(ctx context.Context, tx pgx.Tx, now time.Time, limit int) (int, error) {
 	if err := w.wired(); err != nil {
 		return 0, err
@@ -48,65 +48,87 @@ func (w Writer) ExpireDrafts(ctx context.Context, tx pgx.Tx, now time.Time, limi
 	if err != nil {
 		return 0, fmt.Errorf("tìm đơn nháp quá hạn: %w", err)
 	}
-	// ADR-46 cho cả lần: mọi đơn đã khóa (câu trên, theo mã đơn) → mọi dòng mã khóa trước theo id tăng dần
-	// (promotion.LockCoupons, cùng thứ tự với sửa đơn đổi mã) → trả lượt → số dư tồn một lần (cancelAll).
-	plans := make([]cancelPlan, 0, len(rows))
-	codes := make([]string, 0, len(rows))
-	var tenantID uuid.UUID
+	refs := make([]LockedOrder, 0, len(rows))
 	for _, r := range rows {
+		refs = append(refs, LockedOrder{ID: r.ID, SellerID: r.SellerID})
+	}
+	left, err := w.cancelBatch(ctx, tx, refs, CancelDraftExpired, now)
+	if err != nil {
+		return 0, err
+	}
+	return len(refs) - len(left), nil
+}
+
+// LockedOrder là một đơn đã khóa trong transaction của lịch hệ thống.
+type LockedOrder struct{ ID, SellerID uuid.UUID }
+
+// cancelBatch hủy (người làm system, lý do reason, không kiểu hủy) các đơn orders đã khóa theo id tăng dần; trả mã các đơn
+// không hủy được vì lỗi nghiệp vụ (giữ nguyên, không chặn đơn khác). Lỗi tạm, ctx hủy → trả lỗi.
+func (w Writer) cancelBatch(ctx context.Context, tx pgx.Tx, orders []LockedOrder, reason string, now time.Time,
+) (left []uuid.UUID, err error) {
+	// ADR-46 cho cả lần: mọi đơn đã khóa (bên gọi, theo mã đơn) → mọi dòng mã khóa trước theo id tăng dần
+	// (promotion.LockCoupons, cùng thứ tự với sửa đơn đổi mã) → trả lượt → số dư tồn một lần (cancelAll).
+	q := store.New(tx)
+	plans := make([]cancelPlan, 0, len(orders))
+	codes := make([]string, 0, len(orders))
+	var tenantID uuid.UUID
+	for _, r := range orders {
 		o, err := lockOrder(ctx, q, r.SellerID, r.ID)
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		cur := lockedOrder(o)
 		tenantID = o.TenantID
 		p, err := prepareCancel(ctx, tx, &cur)
 		if errors.Is(err, ErrInvalidTransition) {
+			left = append(left, r.ID)
 			continue
 		}
 		if err != nil {
-			return 0, fmt.Errorf("hủy đơn nháp quá hạn %s: %w", r.ID, err)
+			return nil, fmt.Errorf("hủy đơn quá hạn %s: %w", r.ID, err)
 		}
 		code, err := promotion.OrderCouponCode(ctx, tx, r.ID)
 		if err != nil {
-			return 0, fmt.Errorf("mã giảm giá của đơn nháp %s: %w", r.ID, err)
+			return nil, fmt.Errorf("mã giảm giá của đơn quá hạn %s: %w", r.ID, err)
 		}
 		plans, codes = append(plans, p), append(codes, code)
 	}
 	if err := promotion.LockCoupons(ctx, tx, codes); err != nil {
-		return 0, fmt.Errorf("khóa mã giảm giá của đơn nháp: %w", err)
+		return nil, fmt.Errorf("khóa mã giảm giá của đơn quá hạn: %w", err)
 	}
-	a := Actor{TenantID: tenantID, Type: inventory.ActorSystem}
+	a, why := Actor{TenantID: tenantID, Type: inventory.ActorSystem}, cancelWhy{reason: reason}
 	err = trySavepoint(ctx, tx, func(sp pgx.Tx) error {
-		return w.cancelAll(ctx, sp, plans, cancelWhy{reason: CancelDraftExpired}, a, now)
+		return w.cancelAll(ctx, sp, plans, why, a, now)
 	})
 	if err == nil {
-		return len(plans), nil
+		return left, nil
 	}
 	if !skippable(ctx, err) {
-		return 0, fmt.Errorf("hủy đơn nháp quá hạn: %w", err)
+		return nil, fmt.Errorf("hủy đơn quá hạn: %w", err)
 	}
-	return w.expireOneByOne(ctx, tx, plans, a, now)
+	failed, err := w.cancelOneByOne(ctx, tx, plans, why, a, now)
+	return append(left, failed...), err
 }
 
-// expireOneByOne là đường dự phòng khi cả lô lỗi nghiệp vụ (vd. suất flash của một đơn lệch claims hay đơn vị do sửa tay
-// dữ liệu; đối chiếu đêm báo): hủy từng đơn trong savepoint riêng, đơn lỗi nghiệp vụ bị bỏ qua (vẫn draft, không chặn
-// đơn khác, kế hoạch M5 Task 202). Mã giảm của mọi đơn đã khóa trước (ExpireDrafts); thứ tự khóa giữa các đơn không còn
-// giữ được như cả lô, deadlock hiếm gặp → lỗi tạm, trả lỗi, kỳ sau chạy lại. Trả số đơn đã hủy.
-func (w Writer) expireOneByOne(ctx context.Context, tx pgx.Tx, plans []cancelPlan, a Actor, now time.Time) (int, error) {
-	n := 0
+// cancelOneByOne là đường dự phòng khi cả lô lỗi nghiệp vụ (vd. suất flash của một đơn lệch claims hay đơn vị do sửa tay
+// dữ liệu; đối chiếu đêm báo): hủy từng đơn trong savepoint riêng, đơn lỗi nghiệp vụ bị bỏ qua (giữ nguyên, không chặn
+// đơn khác, kế hoạch M5 Task 202). Mã giảm của mọi đơn đã khóa trước (cancelBatch); thứ tự khóa giữa các đơn không còn
+// giữ được như cả lô, deadlock hiếm gặp → lỗi tạm, trả lỗi, kỳ sau chạy lại. Trả mã các đơn bị bỏ qua.
+func (w Writer) cancelOneByOne(ctx context.Context, tx pgx.Tx, plans []cancelPlan, why cancelWhy, a Actor, now time.Time,
+) (failed []uuid.UUID, err error) {
 	for _, p := range plans {
 		err := trySavepoint(ctx, tx, func(sp pgx.Tx) error {
-			return w.cancelAll(ctx, sp, []cancelPlan{p}, cancelWhy{reason: CancelDraftExpired}, a, now)
+			return w.cancelAll(ctx, sp, []cancelPlan{p}, why, a, now)
 		})
 		switch {
 		case err == nil:
-			n++
 		case !skippable(ctx, err):
-			return 0, fmt.Errorf("hủy đơn nháp quá hạn %s: %w", p.o.ID, err)
+			return nil, fmt.Errorf("hủy đơn quá hạn %s: %w", p.o.ID, err)
+		default:
+			failed = append(failed, p.o.ID)
 		}
 	}
-	return n, nil
+	return failed, nil
 }
 
 // errSavepoint đánh dấu lỗi của chính savepoint (mở, lùi): transaction hỏng, không bỏ qua được.

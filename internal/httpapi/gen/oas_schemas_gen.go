@@ -28861,6 +28861,7 @@ func (*ErrorStatusCode) getWebCampaignRes()                 {}
 func (*ErrorStatusCode) getWebCampaignSettingsRes()         {}
 func (*ErrorStatusCode) getWebCarrierSettingsRes()          {}
 func (*ErrorStatusCode) getWebIntakeRes()                   {}
+func (*ErrorStatusCode) getWebOrderPaymentRes()             {}
 func (*ErrorStatusCode) getWebsiteRes()                     {}
 func (*ErrorStatusCode) getWebsiteSettingsRes()             {}
 func (*ErrorStatusCode) giveCareGiftRes()                   {}
@@ -51591,6 +51592,52 @@ func (o OptOrderWebShippingProblem) Or(d OrderWebShippingProblem) OrderWebShippi
 	return d
 }
 
+// NewOptPaymentAttempt returns new OptPaymentAttempt with value set to v.
+func NewOptPaymentAttempt(v PaymentAttempt) OptPaymentAttempt {
+	return OptPaymentAttempt{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPaymentAttempt is optional PaymentAttempt.
+type OptPaymentAttempt struct {
+	Value PaymentAttempt
+	Set   bool
+}
+
+// IsSet returns true if OptPaymentAttempt was set.
+func (o OptPaymentAttempt) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPaymentAttempt) Reset() {
+	var v PaymentAttempt
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPaymentAttempt) SetTo(v PaymentAttempt) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPaymentAttempt) Get() (v PaymentAttempt, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPaymentAttempt) Or(d PaymentAttempt) PaymentAttempt {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPayoutYear returns new OptPayoutYear with value set to v.
 func NewOptPayoutYear(v PayoutYear) OptPayoutYear {
 	return OptPayoutYear{
@@ -54535,6 +54582,98 @@ func (o OptWebHomeBannerPicture) Or(d WebHomeBannerPicture) WebHomeBannerPicture
 	return d
 }
 
+// NewOptWebOrderPayment returns new OptWebOrderPayment with value set to v.
+func NewOptWebOrderPayment(v WebOrderPayment) OptWebOrderPayment {
+	return OptWebOrderPayment{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebOrderPayment is optional WebOrderPayment.
+type OptWebOrderPayment struct {
+	Value WebOrderPayment
+	Set   bool
+}
+
+// IsSet returns true if OptWebOrderPayment was set.
+func (o OptWebOrderPayment) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebOrderPayment) Reset() {
+	var v WebOrderPayment
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebOrderPayment) SetTo(v WebOrderPayment) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebOrderPayment) Get() (v WebOrderPayment, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebOrderPayment) Or(d WebOrderPayment) WebOrderPayment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptWebOrderRequestPaymentMethod returns new OptWebOrderRequestPaymentMethod with value set to v.
+func NewOptWebOrderRequestPaymentMethod(v WebOrderRequestPaymentMethod) OptWebOrderRequestPaymentMethod {
+	return OptWebOrderRequestPaymentMethod{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebOrderRequestPaymentMethod is optional WebOrderRequestPaymentMethod.
+type OptWebOrderRequestPaymentMethod struct {
+	Value WebOrderRequestPaymentMethod
+	Set   bool
+}
+
+// IsSet returns true if OptWebOrderRequestPaymentMethod was set.
+func (o OptWebOrderRequestPaymentMethod) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebOrderRequestPaymentMethod) Reset() {
+	var v WebOrderRequestPaymentMethod
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebOrderRequestPaymentMethod) SetTo(v WebOrderRequestPaymentMethod) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebOrderRequestPaymentMethod) Get() (v WebOrderRequestPaymentMethod, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebOrderRequestPaymentMethod) Or(d WebOrderRequestPaymentMethod) WebOrderRequestPaymentMethod {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptWebOrderRequestReferralRef returns new OptWebOrderRequestReferralRef with value set to v.
 func NewOptWebOrderRequestReferralRef(v WebOrderRequestReferralRef) OptWebOrderRequestReferralRef {
 	return OptWebOrderRequestReferralRef{
@@ -54621,6 +54760,52 @@ func (o OptWebOrderShipment) Get() (v WebOrderShipment, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptWebOrderShipment) Or(d WebOrderShipment) WebOrderShipment {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptWebPaymentStatus returns new OptWebPaymentStatus with value set to v.
+func NewOptWebPaymentStatus(v WebPaymentStatus) OptWebPaymentStatus {
+	return OptWebPaymentStatus{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptWebPaymentStatus is optional WebPaymentStatus.
+type OptWebPaymentStatus struct {
+	Value WebPaymentStatus
+	Set   bool
+}
+
+// IsSet returns true if OptWebPaymentStatus was set.
+func (o OptWebPaymentStatus) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptWebPaymentStatus) Reset() {
+	var v WebPaymentStatus
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptWebPaymentStatus) SetTo(v WebPaymentStatus) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptWebPaymentStatus) Get() (v WebPaymentStatus, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptWebPaymentStatus) Or(d WebPaymentStatus) WebPaymentStatus {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -55008,17 +55193,18 @@ type Order struct {
 	PointsDiscount OptMoney `json:"pointsDiscount"`
 	// Điểm khách được cộng nhờ đơn này, đã trừ phần trừ lại khi trả hàng,
 	// hoàn; 0 khi chưa giao.
-	PointsEarned      OptInt          `json:"pointsEarned"`
-	DiscountTotal     OptMoney        `json:"discountTotal"`
-	PrepaidTotal      OptMoney        `json:"prepaidTotal"`
-	Prepaid           OptOrderPrepaid `json:"prepaid"`
-	CouponCode        OptString       `json:"couponCode"`
-	CurrentShipmentId OptUUID         `json:"currentShipmentId"`
-	DraftExpiresAt    OptDateTime     `json:"draftExpiresAt"`
-	ConfirmedAt       OptDateTime     `json:"confirmedAt"`
-	CancelledAt       OptDateTime     `json:"cancelledAt"`
-	CancelReason      OptCancelReason `json:"cancelReason"`
-	CancelNote        OptString       `json:"cancelNote"`
+	PointsEarned      OptInt            `json:"pointsEarned"`
+	DiscountTotal     OptMoney          `json:"discountTotal"`
+	PrepaidTotal      OptMoney          `json:"prepaidTotal"`
+	Prepaid           OptOrderPrepaid   `json:"prepaid"`
+	PaymentAttempt    OptPaymentAttempt `json:"paymentAttempt"`
+	CouponCode        OptString         `json:"couponCode"`
+	CurrentShipmentId OptUUID           `json:"currentShipmentId"`
+	DraftExpiresAt    OptDateTime       `json:"draftExpiresAt"`
+	ConfirmedAt       OptDateTime       `json:"confirmedAt"`
+	CancelledAt       OptDateTime       `json:"cancelledAt"`
+	CancelReason      OptCancelReason   `json:"cancelReason"`
+	CancelNote        OptString         `json:"cancelNote"`
 	// Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy;
 	// cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593).
 	CancelledViaCarrier OptBool            `json:"cancelledViaCarrier"`
@@ -55257,6 +55443,11 @@ func (s *Order) GetPrepaidTotal() OptMoney {
 // GetPrepaid returns the value of Prepaid.
 func (s *Order) GetPrepaid() OptOrderPrepaid {
 	return s.Prepaid
+}
+
+// GetPaymentAttempt returns the value of PaymentAttempt.
+func (s *Order) GetPaymentAttempt() OptPaymentAttempt {
+	return s.PaymentAttempt
 }
 
 // GetCouponCode returns the value of CouponCode.
@@ -55552,6 +55743,11 @@ func (s *Order) SetPrepaidTotal(val OptMoney) {
 // SetPrepaid sets the value of Prepaid.
 func (s *Order) SetPrepaid(val OptOrderPrepaid) {
 	s.Prepaid = val
+}
+
+// SetPaymentAttempt sets the value of PaymentAttempt.
+func (s *Order) SetPaymentAttempt(val OptPaymentAttempt) {
+	s.PaymentAttempt = val
 }
 
 // SetCouponCode sets the value of CouponCode.
@@ -57144,6 +57340,9 @@ type OrderListItem struct {
 	// Ghi chú gửi hãng của đơn.
 	CarrierNote OptString     `json:"carrierNote"`
 	LabelBefore OptOrderLabel `json:"labelBefore"`
+	// Hạn chuyển khoản của đơn đang chờ khách chuyển khoản (TT-4); chỉ listOrders
+	// điền.
+	PaymentExpiresAt OptDateTime `json:"paymentExpiresAt"`
 }
 
 // GetKind returns the value of Kind.
@@ -57336,6 +57535,11 @@ func (s *OrderListItem) GetLabelBefore() OptOrderLabel {
 	return s.LabelBefore
 }
 
+// GetPaymentExpiresAt returns the value of PaymentExpiresAt.
+func (s *OrderListItem) GetPaymentExpiresAt() OptDateTime {
+	return s.PaymentExpiresAt
+}
+
 // SetKind sets the value of Kind.
 func (s *OrderListItem) SetKind(val OptOrderListItemKind) {
 	s.Kind = val
@@ -57524,6 +57728,11 @@ func (s *OrderListItem) SetCarrierNote(val OptString) {
 // SetLabelBefore sets the value of LabelBefore.
 func (s *OrderListItem) SetLabelBefore(val OptOrderLabel) {
 	s.LabelBefore = val
+}
+
+// SetPaymentExpiresAt sets the value of PaymentExpiresAt.
+func (s *OrderListItem) SetPaymentExpiresAt(val OptDateTime) {
+	s.PaymentExpiresAt = val
 }
 
 // Đơn khách trả lại hàng, sinh từ phiếu trả (ADR-52); vắng ở đơn thường.
@@ -61424,6 +61633,253 @@ func (s *PaymentAccountStatus) UnmarshalText(data []byte) error {
 		return nil
 	case PaymentAccountStatusPaused:
 		*s = PaymentAccountStatusPaused
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Lượt thanh toán chuyển khoản mới nhất của đơn (TT-4).
+// Ref: #/components/schemas/PaymentAttempt
+type PaymentAttempt struct {
+	ID            uuid.UUID            `json:"id"`
+	Origin        PaymentAttemptOrigin `json:"origin"`
+	Amount        Money                `json:"amount"`
+	TransferCode  string               `json:"transferCode"`
+	QrPayload     string               `json:"qrPayload"`
+	BankName      string               `json:"bankName"`
+	AccountNumber string               `json:"accountNumber"`
+	AccountName   string               `json:"accountName"`
+	Status        PaymentAttemptStatus `json:"status"`
+	ExpiresAt     time.Time            `json:"expiresAt"`
+	PaidAt        OptDateTime          `json:"paidAt"`
+	// Giờ máy chủ lúc trả lời, để màn đếm ngược không lệch theo đồng hồ máy
+	// khách.
+	ServerNow time.Time `json:"serverNow"`
+	Version   int64     `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *PaymentAttempt) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOrigin returns the value of Origin.
+func (s *PaymentAttempt) GetOrigin() PaymentAttemptOrigin {
+	return s.Origin
+}
+
+// GetAmount returns the value of Amount.
+func (s *PaymentAttempt) GetAmount() Money {
+	return s.Amount
+}
+
+// GetTransferCode returns the value of TransferCode.
+func (s *PaymentAttempt) GetTransferCode() string {
+	return s.TransferCode
+}
+
+// GetQrPayload returns the value of QrPayload.
+func (s *PaymentAttempt) GetQrPayload() string {
+	return s.QrPayload
+}
+
+// GetBankName returns the value of BankName.
+func (s *PaymentAttempt) GetBankName() string {
+	return s.BankName
+}
+
+// GetAccountNumber returns the value of AccountNumber.
+func (s *PaymentAttempt) GetAccountNumber() string {
+	return s.AccountNumber
+}
+
+// GetAccountName returns the value of AccountName.
+func (s *PaymentAttempt) GetAccountName() string {
+	return s.AccountName
+}
+
+// GetStatus returns the value of Status.
+func (s *PaymentAttempt) GetStatus() PaymentAttemptStatus {
+	return s.Status
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *PaymentAttempt) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetPaidAt returns the value of PaidAt.
+func (s *PaymentAttempt) GetPaidAt() OptDateTime {
+	return s.PaidAt
+}
+
+// GetServerNow returns the value of ServerNow.
+func (s *PaymentAttempt) GetServerNow() time.Time {
+	return s.ServerNow
+}
+
+// GetVersion returns the value of Version.
+func (s *PaymentAttempt) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *PaymentAttempt) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOrigin sets the value of Origin.
+func (s *PaymentAttempt) SetOrigin(val PaymentAttemptOrigin) {
+	s.Origin = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *PaymentAttempt) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetTransferCode sets the value of TransferCode.
+func (s *PaymentAttempt) SetTransferCode(val string) {
+	s.TransferCode = val
+}
+
+// SetQrPayload sets the value of QrPayload.
+func (s *PaymentAttempt) SetQrPayload(val string) {
+	s.QrPayload = val
+}
+
+// SetBankName sets the value of BankName.
+func (s *PaymentAttempt) SetBankName(val string) {
+	s.BankName = val
+}
+
+// SetAccountNumber sets the value of AccountNumber.
+func (s *PaymentAttempt) SetAccountNumber(val string) {
+	s.AccountNumber = val
+}
+
+// SetAccountName sets the value of AccountName.
+func (s *PaymentAttempt) SetAccountName(val string) {
+	s.AccountName = val
+}
+
+// SetStatus sets the value of Status.
+func (s *PaymentAttempt) SetStatus(val PaymentAttemptStatus) {
+	s.Status = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *PaymentAttempt) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetPaidAt sets the value of PaidAt.
+func (s *PaymentAttempt) SetPaidAt(val OptDateTime) {
+	s.PaidAt = val
+}
+
+// SetServerNow sets the value of ServerNow.
+func (s *PaymentAttempt) SetServerNow(val time.Time) {
+	s.ServerNow = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PaymentAttempt) SetVersion(val int64) {
+	s.Version = val
+}
+
+type PaymentAttemptOrigin string
+
+const (
+	PaymentAttemptOriginWebCheckout PaymentAttemptOrigin = "web_checkout"
+	PaymentAttemptOriginOrderLink   PaymentAttemptOrigin = "order_link"
+)
+
+// AllValues returns all PaymentAttemptOrigin values.
+func (PaymentAttemptOrigin) AllValues() []PaymentAttemptOrigin {
+	return []PaymentAttemptOrigin{
+		PaymentAttemptOriginWebCheckout,
+		PaymentAttemptOriginOrderLink,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PaymentAttemptOrigin) MarshalText() ([]byte, error) {
+	switch s {
+	case PaymentAttemptOriginWebCheckout:
+		return []byte(s), nil
+	case PaymentAttemptOriginOrderLink:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PaymentAttemptOrigin) UnmarshalText(data []byte) error {
+	switch PaymentAttemptOrigin(data) {
+	case PaymentAttemptOriginWebCheckout:
+		*s = PaymentAttemptOriginWebCheckout
+		return nil
+	case PaymentAttemptOriginOrderLink:
+		*s = PaymentAttemptOriginOrderLink
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/PaymentAttemptStatus
+type PaymentAttemptStatus string
+
+const (
+	PaymentAttemptStatusPending   PaymentAttemptStatus = "pending"
+	PaymentAttemptStatusPaid      PaymentAttemptStatus = "paid"
+	PaymentAttemptStatusExpired   PaymentAttemptStatus = "expired"
+	PaymentAttemptStatusCancelled PaymentAttemptStatus = "cancelled"
+)
+
+// AllValues returns all PaymentAttemptStatus values.
+func (PaymentAttemptStatus) AllValues() []PaymentAttemptStatus {
+	return []PaymentAttemptStatus{
+		PaymentAttemptStatusPending,
+		PaymentAttemptStatusPaid,
+		PaymentAttemptStatusExpired,
+		PaymentAttemptStatusCancelled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PaymentAttemptStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case PaymentAttemptStatusPending:
+		return []byte(s), nil
+	case PaymentAttemptStatusPaid:
+		return []byte(s), nil
+	case PaymentAttemptStatusExpired:
+		return []byte(s), nil
+	case PaymentAttemptStatusCancelled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PaymentAttemptStatus) UnmarshalText(data []byte) error {
+	switch PaymentAttemptStatus(data) {
+	case PaymentAttemptStatusPending:
+		*s = PaymentAttemptStatusPending
+		return nil
+	case PaymentAttemptStatusPaid:
+		*s = PaymentAttemptStatusPaid
+		return nil
+	case PaymentAttemptStatusExpired:
+		*s = PaymentAttemptStatusExpired
+		return nil
+	case PaymentAttemptStatusCancelled:
+		*s = PaymentAttemptStatusCancelled
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -95172,13 +95628,16 @@ func (s *WebLookPhoto) SetVariants(val []WebImageVariant) {
 
 // Ref: #/components/schemas/WebOrderChange
 type WebOrderChange struct {
-	ID             uuid.UUID      `json:"id"`
-	ExternalRef    string         `json:"externalRef"`
-	Status         WebOrderStatus `json:"status"`
-	DisplayStatus  WebOrderLabel  `json:"displayStatus"`
-	ShipmentStatus OptString      `json:"shipmentStatus"`
-	DeliveredAt    OptDateTime    `json:"deliveredAt"`
-	ChangedAt      time.Time      `json:"changedAt"`
+	ID             uuid.UUID           `json:"id"`
+	ExternalRef    string              `json:"externalRef"`
+	Status         WebOrderStatus      `json:"status"`
+	DisplayStatus  WebOrderLabel       `json:"displayStatus"`
+	ShipmentStatus OptString           `json:"shipmentStatus"`
+	DeliveredAt    OptDateTime         `json:"deliveredAt"`
+	ChangedAt      time.Time           `json:"changedAt"`
+	PaymentStatus  OptWebPaymentStatus `json:"paymentStatus"`
+	// Tiền khách đã trả trước; vắng khi đơn deleted.
+	PrepaidTotal OptMoney `json:"prepaidTotal"`
 }
 
 // GetID returns the value of ID.
@@ -95216,6 +95675,16 @@ func (s *WebOrderChange) GetChangedAt() time.Time {
 	return s.ChangedAt
 }
 
+// GetPaymentStatus returns the value of PaymentStatus.
+func (s *WebOrderChange) GetPaymentStatus() OptWebPaymentStatus {
+	return s.PaymentStatus
+}
+
+// GetPrepaidTotal returns the value of PrepaidTotal.
+func (s *WebOrderChange) GetPrepaidTotal() OptMoney {
+	return s.PrepaidTotal
+}
+
 // SetID sets the value of ID.
 func (s *WebOrderChange) SetID(val uuid.UUID) {
 	s.ID = val
@@ -95249,6 +95718,16 @@ func (s *WebOrderChange) SetDeliveredAt(val OptDateTime) {
 // SetChangedAt sets the value of ChangedAt.
 func (s *WebOrderChange) SetChangedAt(val time.Time) {
 	s.ChangedAt = val
+}
+
+// SetPaymentStatus sets the value of PaymentStatus.
+func (s *WebOrderChange) SetPaymentStatus(val OptWebPaymentStatus) {
+	s.PaymentStatus = val
+}
+
+// SetPrepaidTotal sets the value of PrepaidTotal.
+func (s *WebOrderChange) SetPrepaidTotal(val OptMoney) {
+	s.PrepaidTotal = val
 }
 
 // Ref: #/components/schemas/WebOrderChanges
@@ -95308,7 +95787,8 @@ type WebOrderCreated struct {
 	Status     OrderStatus `json:"status"`
 	GrandTotal int64       `json:"grandTotal"`
 	// Đơn cần nhân viên kiểm giá (gửi từ hàng đợi mà giá hay mã đã lệch).
-	PriceReview bool `json:"priceReview"`
+	PriceReview bool               `json:"priceReview"`
+	Payment     OptWebOrderPayment `json:"payment"`
 }
 
 // GetOrderId returns the value of OrderId.
@@ -95336,6 +95816,11 @@ func (s *WebOrderCreated) GetPriceReview() bool {
 	return s.PriceReview
 }
 
+// GetPayment returns the value of Payment.
+func (s *WebOrderCreated) GetPayment() OptWebOrderPayment {
+	return s.Payment
+}
+
 // SetOrderId sets the value of OrderId.
 func (s *WebOrderCreated) SetOrderId(val uuid.UUID) {
 	s.OrderId = val
@@ -95359,6 +95844,11 @@ func (s *WebOrderCreated) SetGrandTotal(val int64) {
 // SetPriceReview sets the value of PriceReview.
 func (s *WebOrderCreated) SetPriceReview(val bool) {
 	s.PriceReview = val
+}
+
+// SetPayment sets the value of Payment.
+func (s *WebOrderCreated) SetPayment(val OptWebOrderPayment) {
+	s.Payment = val
 }
 
 func (*WebOrderCreated) webCreateOrderRes() {}
@@ -95607,6 +96097,126 @@ func (s *WebOrderLine) SetExchangeableQty(val int32) {
 	s.ExchangeableQty = val
 }
 
+// Lượt chuyển khoản của đơn web cho khách (TT-4); website vẽ QR từ qrPayload, không
+// tự dựng chuỗi.
+// Ref: #/components/schemas/WebOrderPayment
+type WebOrderPayment struct {
+	Status PaymentAttemptStatus `json:"status"`
+	Amount Money                `json:"amount"`
+	// Nội dung chuyển khoản (ELZ + 8 ký tự).
+	TransferCode string `json:"transferCode"`
+	// Chuỗi VietQR.
+	QrPayload     string      `json:"qrPayload"`
+	BankBin       string      `json:"bankBin"`
+	BankName      string      `json:"bankName"`
+	AccountNumber string      `json:"accountNumber"`
+	AccountName   string      `json:"accountName"`
+	ExpiresAt     time.Time   `json:"expiresAt"`
+	PaidAt        OptDateTime `json:"paidAt"`
+}
+
+// GetStatus returns the value of Status.
+func (s *WebOrderPayment) GetStatus() PaymentAttemptStatus {
+	return s.Status
+}
+
+// GetAmount returns the value of Amount.
+func (s *WebOrderPayment) GetAmount() Money {
+	return s.Amount
+}
+
+// GetTransferCode returns the value of TransferCode.
+func (s *WebOrderPayment) GetTransferCode() string {
+	return s.TransferCode
+}
+
+// GetQrPayload returns the value of QrPayload.
+func (s *WebOrderPayment) GetQrPayload() string {
+	return s.QrPayload
+}
+
+// GetBankBin returns the value of BankBin.
+func (s *WebOrderPayment) GetBankBin() string {
+	return s.BankBin
+}
+
+// GetBankName returns the value of BankName.
+func (s *WebOrderPayment) GetBankName() string {
+	return s.BankName
+}
+
+// GetAccountNumber returns the value of AccountNumber.
+func (s *WebOrderPayment) GetAccountNumber() string {
+	return s.AccountNumber
+}
+
+// GetAccountName returns the value of AccountName.
+func (s *WebOrderPayment) GetAccountName() string {
+	return s.AccountName
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *WebOrderPayment) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetPaidAt returns the value of PaidAt.
+func (s *WebOrderPayment) GetPaidAt() OptDateTime {
+	return s.PaidAt
+}
+
+// SetStatus sets the value of Status.
+func (s *WebOrderPayment) SetStatus(val PaymentAttemptStatus) {
+	s.Status = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *WebOrderPayment) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetTransferCode sets the value of TransferCode.
+func (s *WebOrderPayment) SetTransferCode(val string) {
+	s.TransferCode = val
+}
+
+// SetQrPayload sets the value of QrPayload.
+func (s *WebOrderPayment) SetQrPayload(val string) {
+	s.QrPayload = val
+}
+
+// SetBankBin sets the value of BankBin.
+func (s *WebOrderPayment) SetBankBin(val string) {
+	s.BankBin = val
+}
+
+// SetBankName sets the value of BankName.
+func (s *WebOrderPayment) SetBankName(val string) {
+	s.BankName = val
+}
+
+// SetAccountNumber sets the value of AccountNumber.
+func (s *WebOrderPayment) SetAccountNumber(val string) {
+	s.AccountNumber = val
+}
+
+// SetAccountName sets the value of AccountName.
+func (s *WebOrderPayment) SetAccountName(val string) {
+	s.AccountName = val
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *WebOrderPayment) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetPaidAt sets the value of PaidAt.
+func (s *WebOrderPayment) SetPaidAt(val OptDateTime) {
+	s.PaidAt = val
+}
+
+func (*WebOrderPayment) getWebOrderPaymentRes() {}
+
 // Ref: #/components/schemas/WebOrderRequest
 type WebOrderRequest struct {
 	// Mã đơn của website (khóa nghiệp vụ, một đơn cho mỗi mã).
@@ -95628,6 +96238,9 @@ type WebOrderRequest struct {
 	// Sync — khách đang trên trang; queued — hàng đợi cục bộ gửi lại sau khi CRM từng
 	// ngừng (QĐ15).
 	SubmittedVia WebOrderRequestSubmittedVia `json:"submittedVia"`
+	// Cod — trả khi nhận hàng; bank_qr — chuyển khoản theo mã QR trước khi shop gửi
+	// hàng (TT-4).
+	PaymentMethod OptWebOrderRequestPaymentMethod `json:"paymentMethod"`
 	// Ghi chú của khách (thành ghi chú nội bộ của đơn).
 	Note OptString `json:"note"`
 	// Dấu giới thiệu (affiliate, P2); chỉ chuỗi.
@@ -95682,6 +96295,11 @@ func (s *WebOrderRequest) GetQuoted() WebOrderRequestQuoted {
 // GetSubmittedVia returns the value of SubmittedVia.
 func (s *WebOrderRequest) GetSubmittedVia() WebOrderRequestSubmittedVia {
 	return s.SubmittedVia
+}
+
+// GetPaymentMethod returns the value of PaymentMethod.
+func (s *WebOrderRequest) GetPaymentMethod() OptWebOrderRequestPaymentMethod {
+	return s.PaymentMethod
 }
 
 // GetNote returns the value of Note.
@@ -95744,6 +96362,11 @@ func (s *WebOrderRequest) SetSubmittedVia(val WebOrderRequestSubmittedVia) {
 	s.SubmittedVia = val
 }
 
+// SetPaymentMethod sets the value of PaymentMethod.
+func (s *WebOrderRequest) SetPaymentMethod(val OptWebOrderRequestPaymentMethod) {
+	s.PaymentMethod = val
+}
+
 // SetNote sets the value of Note.
 func (s *WebOrderRequest) SetNote(val OptString) {
 	s.Note = val
@@ -95789,6 +96412,49 @@ func (s *WebOrderRequestCustomer) SetName(val string) {
 // SetWebAccountId sets the value of WebAccountId.
 func (s *WebOrderRequestCustomer) SetWebAccountId(val OptString) {
 	s.WebAccountId = val
+}
+
+// Cod — trả khi nhận hàng; bank_qr — chuyển khoản theo mã QR trước khi shop gửi
+// hàng (TT-4).
+type WebOrderRequestPaymentMethod string
+
+const (
+	WebOrderRequestPaymentMethodCod    WebOrderRequestPaymentMethod = "cod"
+	WebOrderRequestPaymentMethodBankQr WebOrderRequestPaymentMethod = "bank_qr"
+)
+
+// AllValues returns all WebOrderRequestPaymentMethod values.
+func (WebOrderRequestPaymentMethod) AllValues() []WebOrderRequestPaymentMethod {
+	return []WebOrderRequestPaymentMethod{
+		WebOrderRequestPaymentMethodCod,
+		WebOrderRequestPaymentMethodBankQr,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebOrderRequestPaymentMethod) MarshalText() ([]byte, error) {
+	switch s {
+	case WebOrderRequestPaymentMethodCod:
+		return []byte(s), nil
+	case WebOrderRequestPaymentMethodBankQr:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebOrderRequestPaymentMethod) UnmarshalText(data []byte) error {
+	switch WebOrderRequestPaymentMethod(data) {
+	case WebOrderRequestPaymentMethodCod:
+		*s = WebOrderRequestPaymentMethodCod
+		return nil
+	case WebOrderRequestPaymentMethodBankQr:
+		*s = WebOrderRequestPaymentMethodBankQr
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Báo giá website đã hiện cho khách (webQuote); chỉ để so và lưu.
@@ -96050,8 +96716,11 @@ type WebOrderView struct {
 	// Hạn gửi yêu cầu đổi, trả (deliveredAt + exchangeWindowDays ngày).
 	ExchangeUntil OptDateTime `json:"exchangeUntil"`
 	// Đơn new, confirmed — nút hủy của khách.
-	Cancellable bool `json:"cancellable"`
-	PriceReview bool `json:"priceReview"`
+	Cancellable   bool                `json:"cancellable"`
+	PriceReview   bool                `json:"priceReview"`
+	PaymentStatus OptWebPaymentStatus `json:"paymentStatus"`
+	// Tiền khách đã trả trước; vắng khi đơn deleted.
+	PrepaidTotal OptMoney `json:"prepaidTotal"`
 }
 
 // GetExternalRef returns the value of ExternalRef.
@@ -96129,6 +96798,16 @@ func (s *WebOrderView) GetPriceReview() bool {
 	return s.PriceReview
 }
 
+// GetPaymentStatus returns the value of PaymentStatus.
+func (s *WebOrderView) GetPaymentStatus() OptWebPaymentStatus {
+	return s.PaymentStatus
+}
+
+// GetPrepaidTotal returns the value of PrepaidTotal.
+func (s *WebOrderView) GetPrepaidTotal() OptMoney {
+	return s.PrepaidTotal
+}
+
 // SetExternalRef sets the value of ExternalRef.
 func (s *WebOrderView) SetExternalRef(val string) {
 	s.ExternalRef = val
@@ -96204,7 +96883,74 @@ func (s *WebOrderView) SetPriceReview(val bool) {
 	s.PriceReview = val
 }
 
+// SetPaymentStatus sets the value of PaymentStatus.
+func (s *WebOrderView) SetPaymentStatus(val OptWebPaymentStatus) {
+	s.PaymentStatus = val
+}
+
+// SetPrepaidTotal sets the value of PrepaidTotal.
+func (s *WebOrderView) SetPrepaidTotal(val OptMoney) {
+	s.PrepaidTotal = val
+}
+
 func (*WebOrderView) webGetOrderRes() {}
+
+// Tình trạng trả tiền của đơn; vắng khi đơn deleted.
+// Ref: #/components/schemas/WebPaymentStatus
+type WebPaymentStatus string
+
+const (
+	WebPaymentStatusUnpaid   WebPaymentStatus = "unpaid"
+	WebPaymentStatusPartial  WebPaymentStatus = "partial"
+	WebPaymentStatusPaid     WebPaymentStatus = "paid"
+	WebPaymentStatusRefunded WebPaymentStatus = "refunded"
+)
+
+// AllValues returns all WebPaymentStatus values.
+func (WebPaymentStatus) AllValues() []WebPaymentStatus {
+	return []WebPaymentStatus{
+		WebPaymentStatusUnpaid,
+		WebPaymentStatusPartial,
+		WebPaymentStatusPaid,
+		WebPaymentStatusRefunded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s WebPaymentStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case WebPaymentStatusUnpaid:
+		return []byte(s), nil
+	case WebPaymentStatusPartial:
+		return []byte(s), nil
+	case WebPaymentStatusPaid:
+		return []byte(s), nil
+	case WebPaymentStatusRefunded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *WebPaymentStatus) UnmarshalText(data []byte) error {
+	switch WebPaymentStatus(data) {
+	case WebPaymentStatusUnpaid:
+		*s = WebPaymentStatusUnpaid
+		return nil
+	case WebPaymentStatusPartial:
+		*s = WebPaymentStatusPartial
+		return nil
+	case WebPaymentStatusPaid:
+		*s = WebPaymentStatusPaid
+		return nil
+	case WebPaymentStatusRefunded:
+		*s = WebPaymentStatusRefunded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/WebProduct
 type WebProduct struct {

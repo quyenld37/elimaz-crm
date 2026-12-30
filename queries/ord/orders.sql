@@ -17,3 +17,12 @@ FOR UPDATE;
 -- Giữ dòng đơn FOR KEY SHARE trước khi ghi dòng ở nhóm sau trỏ tới đơn qua khóa ngoại (sổ điểm, ADR-46 nhóm 7 trước nhóm
 -- 10): chờ lệnh đang khóa đơn FOR UPDATE xong, không chặn lệnh cập nhật cột thường. Việc hệ thống, tra theo khóa chính.
 SELECT id FROM ord.orders WHERE id = @id FOR KEY SHARE;
+
+-- name: LockOrdersSkipBusy :many
+-- Lịch cash.expire_attempts (TT-4): khóa các đơn ids theo id tăng dần (ADR-46 nhóm 7); đơn đang bị khóa (nhân viên đang sửa, tiền đang về) bỏ qua tới kỳ
+-- sau. Việc hệ thống, mọi người bán; không lọc đơn đã xóa (lượt của đơn đã xóa vẫn phải đóng).
+SELECT id, seller_id
+FROM ord.orders
+WHERE id = ANY(@ids::uuid[])
+ORDER BY id
+FOR UPDATE SKIP LOCKED;

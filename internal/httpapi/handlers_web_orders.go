@@ -13,6 +13,7 @@ import (
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/httpapi/web"
+	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/catalog"
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/identity"
@@ -70,7 +71,8 @@ func (h *handler) couponAllowed(ctx context.Context, s CouponSubject) error {
 // tạm dừng nhận đơn web, Task 456: mở lại rồi gửi lại cùng khóa thì xử lý lại) trả lời nhưng không lưu; 503
 // retry_later không lưu (WriteTx). Có shippingChoice (Task 490): đối chiếu trước WriteTx (shipChoice, ngoài
 // transaction); CreateFromWeb xét kết quả sau khi tìm đơn theo externalRef — sync sai → 422 lưu theo khóa, chưa kiểm
-// được → 503 retry_later không lưu; queued → priceReview.
+// được → 503 retry_later không lưu; queued → priceReview. paymentMethod bank_qr (TT-4, placeWebOrder): câu trả lời kèm
+// payment; shop tắt chuyển khoản → 409 payment_method_unavailable, không lưu.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) WebCreateOrder(ctx context.Context, req *gen.WebOrderRequest, _ gen.WebCreateOrderParams) (gen.WebCreateOrderRes, error) {
@@ -101,7 +103,7 @@ func (h *handler) WebCreateOrder(ctx context.Context, req *gen.WebOrderRequest, 
 	var refused error
 	err = WriteTx(ctx, h.d, u.TenantID, func(tx pgx.Tx) (int, any, bool, error) {
 		out, refused = nil, nil // fn có thể chạy lại (ADR-46): gán lại mỗi lần
-		res, err := h.d.webOrders.Create(ctx, tx, in, a)
+		res, pay, err := h.placeWebOrder(ctx, tx, in, a)
 		if body, status, final := webOrderRefusal(err); final {
 			refused = err
 			body.RequestID = RequestID(ctx)
@@ -111,7 +113,8 @@ func (h *handler) WebCreateOrder(ctx context.Context, req *gen.WebOrderRequest, 
 			err = auditWebOrder(ctx, tx, u, res.OrderID)
 		}
 		switch {
-		case isOrderRefusal(err), errors.Is(err, order.ErrWebIntakePaused), errors.Is(err, order.ErrShipUnverified):
+		case isOrderRefusal(err), errors.Is(err, order.ErrWebIntakePaused), errors.Is(err, order.ErrShipUnverified),
+			errors.Is(err, cash.ErrPaymentMethodUnavailable):
 			refused = err
 			return 0, nil, false, nil
 		case err != nil:
@@ -120,6 +123,9 @@ func (h *handler) WebCreateOrder(ctx context.Context, req *gen.WebOrderRequest, 
 		out = &gen.WebOrderCreated{
 			OrderId: res.OrderID, Code: res.Code, Status: gen.OrderStatus(res.Status), GrandTotal: res.GrandTotal,
 			PriceReview: res.PriceReview,
+		}
+		if pay != nil {
+			out.Payment = gen.NewOptWebOrderPayment(webPaymentOut(*pay))
 		}
 		return http.StatusCreated, out, true, nil
 	})
