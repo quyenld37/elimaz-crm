@@ -14,16 +14,11 @@ const (
 // đợi, âm là không được có khóa vat. Không có thuế suất TNCN nên không bao giờ có khóa pit.
 func checkLedgerBody(t *testing.T, name string, body map[string]any, vat float64) {
 	t.Helper()
-	rows, _ := body["rows"].([]any)
-	if body["status"] != "ready" || len(rows) != 1 {
-		t.Fatalf("%s: %v", name, body)
-	}
-	row, _ := rows[0].(map[string]any)
+	row := oneReadyRow(t, name, body)
 	if row["kind"] != "sale" || row["date"] != "2026-11-17" || row["channel"] != "manual" || row["id"] != row["orderId"] || row["code"] == "" {
 		t.Errorf("%s: dòng %v", name, row)
 	}
-	for _, v := range []any{rows[0], body["total"]} {
-		m, _ := v.(map[string]any)
+	for _, m := range []map[string]any{row, mapOf(body["total"])} {
 		if m["amount"] != 200_000.0 || m["shipping"] != 0.0 {
 			t.Errorf("%s: tiền %v, ship %v, mong 200000 và 0", name, m["amount"], m["shipping"])
 		}
@@ -34,6 +29,11 @@ func checkLedgerBody(t *testing.T, name string, body map[string]any, vat float64
 			t.Errorf("%s: có khóa pit khi không có thuế suất TNCN", name)
 		}
 	}
+}
+
+func mapOf(v any) map[string]any {
+	m, _ := v.(map[string]any)
+	return m
 }
 
 // Đọc thẳng không thuế, có thuế, lọc kênh; chạy nền cho cùng thân kết quả.

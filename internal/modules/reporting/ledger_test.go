@@ -68,17 +68,14 @@ func TestLedger_BadParams(t *testing.T) {
 	t.Parallel()
 	s := DataScope{TenantID: uuid.New(), SellerID: uuid.New(), AllPages: true}
 	period := mustPeriod(t, "2026-11-01", "2026-11-30")
-	for name, c := range map[string]struct {
-		s DataScope
-		p LedgerParams
-	}{
-		"thiếu người bán":   {DataScope{AllPages: true}, LedgerParams{Period: period}},
-		"thiếu kỳ":          {s, LedgerParams{}},
-		"kênh lạ":           {s, LedgerParams{Period: period, Channels: []string{"zalo"}}},
-		"thuế suất âm":      {s, LedgerParams{Period: period, VatRate: rate(-1)}},
-		"thuế suất quá 100": {s, LedgerParams{Period: period, PitRate: rate(10_001)}},
+	for name, err := range map[string]error{
+		"thiếu người bán":   errOfLedger(SalesLedger(t.Context(), nil, DataScope{AllPages: true}, LedgerParams{Period: period})),
+		"thiếu kỳ":          errOfLedger(SalesLedger(t.Context(), nil, s, LedgerParams{})),
+		"kênh lạ":           checkLedger(LedgerParams{Period: period, Channels: []string{"zalo"}}),
+		"thuế suất âm":      checkLedger(LedgerParams{Period: period, VatRate: rate(-1)}),
+		"thuế suất quá 100": checkLedger(LedgerParams{Period: period, PitRate: rate(10_001)}),
 	} {
-		if _, err := SalesLedger(t.Context(), nil, c.s, c.p); !errors.Is(err, ErrBadParams) {
+		if !errors.Is(err, ErrBadParams) {
 			t.Errorf("%s: lỗi %v, mong ErrBadParams", name, err)
 		}
 	}
@@ -95,3 +92,5 @@ func TestLedger_BadParams(t *testing.T) {
 		}
 	}
 }
+
+func errOfLedger(_ Ledger, err error) error { return err }

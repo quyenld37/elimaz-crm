@@ -96,10 +96,11 @@ FROM (
 }
 
 // salesOrderSQL là phép nối đơn o của sự kiện ev (lần giao, phiếu trả): đơn giao hàng hay đơn thay thế, chưa xóa, trong phạm vi
-// Page của s và các kho đã lọc. Đủ cột cho queries.ReportColumnExpr.
+// Page của s và các kho đã lọc. Đủ cột cho queries.ReportColumnExpr, kèm số hiệu và phí ship khách trả cho sổ doanh thu.
 func salesOrderSQL(s DataScope, warehouses []uuid.UUID, b *sqlBuilder) string {
 	return `CROSS JOIN LATERAL (
-		SELECT o.id, o.seller_id, o.status, o.warehouse_id, o.order_type, o.channel, o.channel_account_id, o.traffic_source_id,
+		SELECT o.id, o.seller_id, o.code, o.status, o.warehouse_id, o.order_type, o.channel, o.channel_account_id, o.traffic_source_id,
+			o.shipping_fee_charged,
 			o.pending_reason, o.packing_status, o.cancel_kind, o.cancel_reason, o.cancelled_via_carrier, o.current_shipment_id
 		FROM ord.orders_v o
 		WHERE o.id = ev.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.order_type IN ('ship', 'exchange') AND o.deleted_at IS NULL` +

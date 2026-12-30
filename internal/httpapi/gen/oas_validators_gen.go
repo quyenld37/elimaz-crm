@@ -34896,6 +34896,8 @@ func (s SalesLedgerRowKind) Validate() error {
 		return nil
 	case "return":
 		return nil
+	case "reversal":
+		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}

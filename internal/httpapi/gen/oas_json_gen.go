@@ -127575,6 +127575,8 @@ func (s *SalesLedgerRowKind) Decode(d *jx.Decoder) error {
 		*s = SalesLedgerRowKindSale
 	case SalesLedgerRowKindReturn:
 		*s = SalesLedgerRowKindReturn
+	case SalesLedgerRowKindReversal:
+		*s = SalesLedgerRowKindReversal
 	default:
 		*s = SalesLedgerRowKind(v)
 	}

@@ -11601,8 +11601,10 @@ paths:
       operationId: getSalesLedger
       summary: 'Sổ doanh thu của Sổ kế toán: mỗi đơn đã giao một dòng, mỗi phiếu khách trả một dòng trừ (Sổ kế toán việc 3)'
       description: |
-        Cùng dòng bán với getSalesRevenue nên tổng amount luôn bằng doanh thu của báo cáo đó: đơn giao hàng và đơn thay thế
-        khi đổi hàng ghi ở ngày giao cuối, hàng khách trả hay đổi ghi trừ ở ngày kho nhận. amount là tiền hàng sau giảm
+        Cùng dòng bán với getSalesRevenue: đơn giao hàng và đơn thay thế
+        khi đổi hàng ghi ở ngày giao cuối, hàng khách trả hay đổi ghi trừ ở ngày kho nhận. Khác báo cáo đó ở lần giao bị đảo
+        (đơn rời Thành công): sổ giữ dòng bán ở ngày giao và ghi một dòng trừ (reversal) ở ngày đảo, nên tháng đã qua không
+        đổi số; cộng mọi kỳ thì hai bên bằng nhau. amount là tiền hàng sau giảm
         giá, không gồm phí ship khách trả; phí ship là số riêng (shipping). Có vatRate, pitRate thì máy chủ tính thuế từng
         dòng (làm tròn tới đồng) và Tổng là cộng các dòng. Dòng cũ nhất trước. Người chỉ có quyền trên một số Page chỉ thấy
         đơn của các Page đó.
@@ -30778,16 +30780,16 @@ components:
       maximum: 10000
     SalesLedgerRow:
       type: object
-      description: 'Một dòng sổ: một đơn đã giao (sale) hay một phiếu khách trả, đổi hàng (return, số âm). vat, pit chỉ có khi yêu cầu có thuế suất tương ứng'
+      description: 'Một dòng sổ: một đơn đã giao (sale), một phiếu khách trả hay đổi hàng (return, số âm), hay một lần giao bị đảo (reversal, số âm). vat, pit chỉ có khi yêu cầu có thuế suất tương ứng'
       required: [id, kind, code, date, channel, orderId, amount, shipping]
       properties:
         id:
           type: string
           format: uuid
-          description: Mã đơn ở dòng bán, mã phiếu trả ở dòng trả
+          description: 'Mã của dòng, không trùng trong sổ: mã đơn ở dòng bán, mã phiếu trả ở dòng trả, mã sự kiện trạng thái ở lần giao bị đảo và dòng đảo'
         kind:
           type: string
-          enum: [sale, return]
+          enum: [sale, return, reversal]
         code:
           type: string
           description: Số hiệu chứng từ, mã đơn hay mã phiếu trả
@@ -30802,12 +30804,12 @@ components:
           format: uuid
           description: 'Đơn mở ra khi bấm số hiệu: đơn bán, hoặc đơn trả hàng của phiếu (phiếu cũ chưa có đơn trả: đơn gốc)'
         amount:
-          description: Tiền hàng sau giảm giá, không gồm phí ship; âm ở dòng trả
+          description: Tiền hàng sau giảm giá, không gồm phí ship; âm ở dòng trả và dòng đảo
           allOf:
             - $ref: "#/components/schemas/SignedMoney"
-        # Phí ship khách trả của đơn; 0 ở dòng trả
+        # Phí ship khách trả của đơn; 0 ở dòng trả, âm ở dòng đảo
         shipping:
-          $ref: "#/components/schemas/Money"
+          $ref: "#/components/schemas/SignedMoney"
         vat:
           $ref: "#/components/schemas/SignedMoney"
         pit:
@@ -30820,7 +30822,7 @@ components:
         amount:
           $ref: "#/components/schemas/SignedMoney"
         shipping:
-          $ref: "#/components/schemas/Money"
+          $ref: "#/components/schemas/SignedMoney"
         vat:
           $ref: "#/components/schemas/SignedMoney"
         pit:

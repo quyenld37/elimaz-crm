@@ -58,7 +58,7 @@ func salesLedgerOut(res any) (gen.SalesLedgerReport, error) {
 		Status: gen.SalesLedgerReportStatusReady, Period: reportPeriod(rep.Period),
 		Rows: make([]gen.SalesLedgerRow, 0, len(rep.Rows)),
 		Total: gen.SalesLedgerTotal{
-			Amount: gen.SignedMoney(rep.Total.Amount), Shipping: gen.Money(rep.Total.Shipping),
+			Amount: gen.SignedMoney(rep.Total.Amount), Shipping: gen.SignedMoney(rep.Total.Shipping),
 			Vat: tax(rep.VatRate, rep.Total.Vat), Pit: tax(rep.PitRate, rep.Total.Pit),
 		},
 	}
@@ -69,7 +69,7 @@ func salesLedgerOut(res any) (gen.SalesLedgerReport, error) {
 		}
 		out.Rows = append(out.Rows, gen.SalesLedgerRow{
 			ID: r.ID, Kind: gen.SalesLedgerRowKind(r.Kind), Code: r.Code, Date: day, Channel: gen.OrderChannel(r.Channel),
-			OrderId: r.OrderID, Amount: gen.SignedMoney(r.Amount), Shipping: gen.Money(r.Shipping),
+			OrderId: r.OrderID, Amount: gen.SignedMoney(r.Amount), Shipping: gen.SignedMoney(r.Shipping),
 			Vat: tax(rep.VatRate, r.Vat), Pit: tax(rep.PitRate, r.Pit),
 		})
 	}

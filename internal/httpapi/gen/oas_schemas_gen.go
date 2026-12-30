@@ -67001,11 +67001,13 @@ func (s *SalesLedgerReportStatus) UnmarshalText(data []byte) error {
 	}
 }
 
-// Một dòng sổ: một đơn đã giao (sale) hay một phiếu khách trả, đổi hàng (return,
-// số âm). vat, pit chỉ có khi yêu cầu có thuế suất tương ứng.
+// Một dòng sổ: một đơn đã giao (sale), một phiếu khách trả hay đổi hàng (return,
+// số âm), hay một lần giao bị đảo (reversal, số âm). vat, pit chỉ có khi yêu cầu
+// có thuế suất tương ứng.
 // Ref: #/components/schemas/SalesLedgerRow
 type SalesLedgerRow struct {
-	// Mã đơn ở dòng bán, mã phiếu trả ở dòng trả.
+	// Mã của dòng, không trùng trong sổ: mã đơn ở dòng bán, mã phiếu trả ở dòng
+	// trả, mã sự kiện trạng thái ở lần giao bị đảo và dòng đảo.
 	ID   uuid.UUID          `json:"id"`
 	Kind SalesLedgerRowKind `json:"kind"`
 	// Số hiệu chứng từ, mã đơn hay mã phiếu trả.
@@ -67016,9 +67018,9 @@ type SalesLedgerRow struct {
 	// Đơn mở ra khi bấm số hiệu: đơn bán, hoặc đơn trả hàng của phiếu (phiếu cũ
 	// chưa có đơn trả: đơn gốc).
 	OrderId uuid.UUID `json:"orderId"`
-	// Tiền hàng sau giảm giá, không gồm phí ship; âm ở dòng trả.
+	// Tiền hàng sau giảm giá, không gồm phí ship; âm ở dòng trả và dòng đảo.
 	Amount   SignedMoney    `json:"amount"`
-	Shipping Money          `json:"shipping"`
+	Shipping SignedMoney    `json:"shipping"`
 	Vat      OptSignedMoney `json:"vat"`
 	Pit      OptSignedMoney `json:"pit"`
 }
@@ -67059,7 +67061,7 @@ func (s *SalesLedgerRow) GetAmount() SignedMoney {
 }
 
 // GetShipping returns the value of Shipping.
-func (s *SalesLedgerRow) GetShipping() Money {
+func (s *SalesLedgerRow) GetShipping() SignedMoney {
 	return s.Shipping
 }
 
@@ -67109,7 +67111,7 @@ func (s *SalesLedgerRow) SetAmount(val SignedMoney) {
 }
 
 // SetShipping sets the value of Shipping.
-func (s *SalesLedgerRow) SetShipping(val Money) {
+func (s *SalesLedgerRow) SetShipping(val SignedMoney) {
 	s.Shipping = val
 }
 
@@ -67126,8 +67128,9 @@ func (s *SalesLedgerRow) SetPit(val OptSignedMoney) {
 type SalesLedgerRowKind string
 
 const (
-	SalesLedgerRowKindSale   SalesLedgerRowKind = "sale"
-	SalesLedgerRowKindReturn SalesLedgerRowKind = "return"
+	SalesLedgerRowKindSale     SalesLedgerRowKind = "sale"
+	SalesLedgerRowKindReturn   SalesLedgerRowKind = "return"
+	SalesLedgerRowKindReversal SalesLedgerRowKind = "reversal"
 )
 
 // AllValues returns all SalesLedgerRowKind values.
@@ -67135,6 +67138,7 @@ func (SalesLedgerRowKind) AllValues() []SalesLedgerRowKind {
 	return []SalesLedgerRowKind{
 		SalesLedgerRowKindSale,
 		SalesLedgerRowKindReturn,
+		SalesLedgerRowKindReversal,
 	}
 }
 
@@ -67144,6 +67148,8 @@ func (s SalesLedgerRowKind) MarshalText() ([]byte, error) {
 	case SalesLedgerRowKindSale:
 		return []byte(s), nil
 	case SalesLedgerRowKindReturn:
+		return []byte(s), nil
+	case SalesLedgerRowKindReversal:
 		return []byte(s), nil
 	default:
 		return nil, errors.Errorf("invalid value: %q", s)
@@ -67159,6 +67165,9 @@ func (s *SalesLedgerRowKind) UnmarshalText(data []byte) error {
 	case SalesLedgerRowKindReturn:
 		*s = SalesLedgerRowKindReturn
 		return nil
+	case SalesLedgerRowKindReversal:
+		*s = SalesLedgerRowKindReversal
+		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
@@ -67168,7 +67177,7 @@ func (s *SalesLedgerRowKind) UnmarshalText(data []byte) error {
 // Ref: #/components/schemas/SalesLedgerTotal
 type SalesLedgerTotal struct {
 	Amount   SignedMoney    `json:"amount"`
-	Shipping Money          `json:"shipping"`
+	Shipping SignedMoney    `json:"shipping"`
 	Vat      OptSignedMoney `json:"vat"`
 	Pit      OptSignedMoney `json:"pit"`
 }
@@ -67179,7 +67188,7 @@ func (s *SalesLedgerTotal) GetAmount() SignedMoney {
 }
 
 // GetShipping returns the value of Shipping.
-func (s *SalesLedgerTotal) GetShipping() Money {
+func (s *SalesLedgerTotal) GetShipping() SignedMoney {
 	return s.Shipping
 }
 
@@ -67199,7 +67208,7 @@ func (s *SalesLedgerTotal) SetAmount(val SignedMoney) {
 }
 
 // SetShipping sets the value of Shipping.
-func (s *SalesLedgerTotal) SetShipping(val Money) {
+func (s *SalesLedgerTotal) SetShipping(val SignedMoney) {
 	s.Shipping = val
 }
 

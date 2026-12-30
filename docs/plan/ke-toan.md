@@ -112,11 +112,13 @@ Tổng trong kỳ                                         …          …      
 | Doanh thu ghi vào ngày nào | Ngày giao thành công, như báo cáo Doanh thu của CRM |
 | Phí ship khách trả | Không cộng vào doanh thu, tách thành số riêng |
 | Hàng trả lại | Ghi trừ ở tháng khách trả, không sửa tháng bán |
+| Đơn đã giao rồi bị hãng đảo thành hoàn (chủ shop giao tự quyết 30/12/2026: "đúng luồng và chính xác cho sau này") | Tháng đã giao giữ nguyên dòng bán; ghi một dòng trừ ở ngày bị đảo, cả tiền hàng lẫn phí ship. Báo cáo Doanh thu giữ cách tính cũ (bỏ đơn khỏi tháng đã giao), nên hai số lệch nhau ở tháng có đơn bị đảo, cộng mọi tháng thì bằng nhau |
 
 ### Việc 3, phần đã làm trên máy chủ
 
 - `GET /api/v1/reports/sales/ledger` (`getSalesLedger`, quyền `report.revenue.read`): mỗi đơn đã giao một dòng, mỗi phiếu
-  khách trả hay đổi hàng một dòng trừ. Cùng dòng bán với báo cáo Doanh thu theo thời gian nên tổng luôn khớp báo cáo đó.
+  khách trả hay đổi hàng một dòng trừ, mỗi lần giao bị đảo một dòng trừ. Không có đơn bị đảo thì tổng khớp báo cáo Doanh thu
+  theo thời gian.
 - Lọc: kỳ (tối đa 366 ngày), kênh của đơn. Thuế suất gửi bằng phần vạn (1% là 100); máy chủ tính thuế từng dòng, Tổng là
   cộng các dòng.
 - Phí ship khách trả là cột riêng `shipping`, không nằm trong `amount`.

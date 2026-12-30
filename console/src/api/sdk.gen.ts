@@ -8515,8 +8515,10 @@ export const getSalesRevenue = <ThrowOnError extends boolean = false>(
 /**
  * Sổ doanh thu của Sổ kế toán: mỗi đơn đã giao một dòng, mỗi phiếu khách trả một dòng trừ (Sổ kế toán việc 3)
  *
- * Cùng dòng bán với getSalesRevenue nên tổng amount luôn bằng doanh thu của báo cáo đó: đơn giao hàng và đơn thay thế
- * khi đổi hàng ghi ở ngày giao cuối, hàng khách trả hay đổi ghi trừ ở ngày kho nhận. amount là tiền hàng sau giảm
+ * Cùng dòng bán với getSalesRevenue: đơn giao hàng và đơn thay thế
+ * khi đổi hàng ghi ở ngày giao cuối, hàng khách trả hay đổi ghi trừ ở ngày kho nhận. Khác báo cáo đó ở lần giao bị đảo
+ * (đơn rời Thành công): sổ giữ dòng bán ở ngày giao và ghi một dòng trừ (reversal) ở ngày đảo, nên tháng đã qua không
+ * đổi số; cộng mọi kỳ thì hai bên bằng nhau. amount là tiền hàng sau giảm
  * giá, không gồm phí ship khách trả; phí ship là số riêng (shipping). Có vatRate, pitRate thì máy chủ tính thuế từng
  * dòng (làm tròn tới đồng) và Tổng là cộng các dòng. Dòng cũ nhất trước. Người chỉ có quyền trên một số Page chỉ thấy
  * đơn của các Page đó.

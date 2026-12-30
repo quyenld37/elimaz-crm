@@ -9597,14 +9597,14 @@ export type SalesRevenueReport = {
 export type LedgerTaxRate = number;
 
 /**
- * Một dòng sổ: một đơn đã giao (sale) hay một phiếu khách trả, đổi hàng (return, số âm). vat, pit chỉ có khi yêu cầu có thuế suất tương ứng
+ * Một dòng sổ: một đơn đã giao (sale), một phiếu khách trả hay đổi hàng (return, số âm), hay một lần giao bị đảo (reversal, số âm). vat, pit chỉ có khi yêu cầu có thuế suất tương ứng
  */
 export type SalesLedgerRow = {
     /**
-     * Mã đơn ở dòng bán, mã phiếu trả ở dòng trả
+     * Mã của dòng, không trùng trong sổ: mã đơn ở dòng bán, mã phiếu trả ở dòng trả, mã sự kiện trạng thái ở lần giao bị đảo và dòng đảo
      */
     id: string;
-    kind: 'sale' | 'return';
+    kind: 'sale' | 'return' | 'reversal';
     /**
      * Số hiệu chứng từ, mã đơn hay mã phiếu trả
      */
@@ -9619,10 +9619,10 @@ export type SalesLedgerRow = {
      */
     orderId: string;
     /**
-     * Tiền hàng sau giảm giá, không gồm phí ship; âm ở dòng trả
+     * Tiền hàng sau giảm giá, không gồm phí ship; âm ở dòng trả và dòng đảo
      */
     amount: SignedMoney;
-    shipping: Money;
+    shipping: SignedMoney;
     vat?: SignedMoney;
     pit?: SignedMoney;
 };
@@ -9632,7 +9632,7 @@ export type SalesLedgerRow = {
  */
 export type SalesLedgerTotal = {
     amount: SignedMoney;
-    shipping: Money;
+    shipping: SignedMoney;
     vat?: SignedMoney;
     pit?: SignedMoney;
 };

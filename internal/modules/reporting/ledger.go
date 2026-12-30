@@ -10,13 +10,16 @@ import (
 
 // Sổ doanh thu của Sổ kế toán (docs/plan/ke-toan.md việc 3; chủ shop chốt 30/12/2026): mỗi đơn khách đã nhận một dòng ở
 // ngày giao cuối, mỗi phiếu khách trả hay đổi hàng một dòng trừ ở ngày kho nhận lại. Tiền hàng sau giảm giá, không gồm phí
-// ship khách trả (phí ship là số riêng). Cùng dòng bán với Doanh thu theo thời gian (sales_lines) nên tổng luôn khớp báo
-// cáo đó. Ba sổ S1a, S2a, S2b dùng chung các dòng này, chỉ khác có cột thuế nào.
+// ship khách trả (phí ship là số riêng). Cùng dòng bán với Doanh thu theo thời gian (sales_lines), chỉ khác ở lần giao bị đảo
+// (chủ shop giao tự quyết 30/12/2026): báo cáo Doanh thu bỏ lần giao đó khỏi tháng đã giao, còn sổ giữ dòng bán và ghi một dòng
+// trừ ở ngày đảo, để tháng đã qua không đổi số. Cộng hết mọi kỳ thì hai bên bằng nhau. Ba sổ S1a, S2a, S2b dùng chung các
+// dòng này, chỉ khác có cột thuế nào.
 
 // Loại dòng sổ.
 const (
-	LedgerSale   = "sale"
-	LedgerReturn = "return"
+	LedgerSale     = "sale"
+	LedgerReturn   = "return"
+	LedgerReversal = "reversal"
 )
 
 // maxLedgerRate là thuế suất lớn nhất, tính bằng phần vạn (100%).
@@ -30,10 +33,10 @@ type LedgerParams struct {
 	VatRate, PitRate *int
 }
 
-// LedgerRow là một dòng sổ. ID là mã đơn (dòng bán) hay mã phiếu trả (dòng trả), Code là số hiệu chứng từ tương ứng. Day là
-// ngày giờ Việt Nam YYYY-MM-DD. OrderID là đơn mở ra khi bấm số hiệu: đơn bán, hoặc đơn trả hàng của phiếu (phiếu cũ chưa có
-// đơn trả thì là đơn gốc). Amount âm ở dòng trả. Shipping là phí ship khách trả của đơn, 0 ở dòng trả. Vat, Pit là thuế của
-// dòng, 0 khi sổ không có cột đó.
+// LedgerRow là một dòng sổ. ID là mã đơn (dòng bán), mã phiếu trả (dòng trả) hay mã sự kiện trạng thái (lần giao bị đảo và
+// dòng đảo của nó); Code là số hiệu đơn hay phiếu trả. Day là ngày giờ Việt Nam YYYY-MM-DD. OrderID là đơn mở ra khi bấm số
+// hiệu: đơn bán, hoặc đơn trả hàng của phiếu (phiếu cũ chưa có đơn trả thì là đơn gốc). Amount âm ở dòng trả và dòng đảo.
+// Shipping là phí ship khách trả của đơn: 0 ở dòng trả, âm ở dòng đảo. Vat, Pit là thuế của dòng, 0 khi sổ không có cột đó.
 type LedgerRow struct {
 	ID               uuid.UUID
 	Kind, Code, Day  string
