@@ -284,7 +284,7 @@ func TestStats_LevelUpOnDelivery(t *testing.T) {
 }
 
 // Đơn trôi khỏi 365 ngày: lịch đêm hạ hạng; chạy lại không đổi gì; lô đầy thì xếp lô kế. Khách đã mua mà chưa có hạng (có
-// trước migration 0881) cũng được điền.
+// trước migration 0883) cũng được điền.
 func TestLevelsNightly_Downgrade(t *testing.T) {
 	t.Parallel()
 	e := newStatsEnv(t)

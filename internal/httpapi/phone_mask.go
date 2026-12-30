@@ -74,6 +74,7 @@ func phoneExempt() map[string]string {
 		"getCatalogImportTemplate":   template,
 		"getCustomerImportTemplate":  template,
 		"getFallbackTemplate":        template,
+		"getCodStatementTemplate":    template,
 		"stream":                     "báo hiệu chỉ có chủ đề và mã đối tượng; nội dung đọc lại qua API có che",
 	}
 }

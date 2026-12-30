@@ -72,6 +72,7 @@ func splitRoutes() []splitRoute {
 		{"report.revenue.read", "getSalesCarriersReport"},
 		{"report.revenue.read", "getSalesDiscountsReport"},
 		{"report.revenue.read", "getSalesRevenue"},
+		{"report.revenue.read", "getSalesLedger"},
 		{"report.order_status.read", "getOrderStatusMatrix"},
 		{"report.best_sellers.read", "getSalesBestSellers"},
 		{"report.best_sellers.read", "listTopSellers"},

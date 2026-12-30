@@ -26,7 +26,7 @@ lại vẫn ghi "Đang giao", nên nhân viên không thấy và không khép đ
 6. **API và cách kiểm:** một API mới, dùng lại luật hoàn và ghi thất lạc sẵn có. Test: mất và hỏng; COD và trả trước; từ
    Chờ lấy hàng, Đang giao, Giao lỗi, Đang chờ hủy; bấm hai lần; hai người cùng bấm; không có quyền; đơn có mã giảm giá, CTV.
 
-**Quyền:** người vừa được sửa kết quả vận đơn, vừa được nhận hàng hoàn. **Vùng rủi ro:** tiền, tồn, đơn; qua `reviewer`.
+**Quyền:** ô "Sự cố giao hàng" ở Phân quyền; tích sẵn cho Cửa hàng trưởng, Giám đốc (chủ shop 30/12/2026). **Vùng rủi ro:** tiền, tồn, đơn; qua `reviewer`.
 
 - **Được:** khép được đơn, tồn và tiền đúng, nhân viên thấy việc.
 - **Mất:** nhân viên có thêm một tab phải xem hằng ngày.

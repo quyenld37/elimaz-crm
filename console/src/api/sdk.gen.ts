@@ -535,6 +535,9 @@ import type {
   GetCodStatementData,
   GetCodStatementErrors,
   GetCodStatementResponses,
+  GetCodStatementTemplateData,
+  GetCodStatementTemplateErrors,
+  GetCodStatementTemplateResponses,
   GetConversationCustomerCardData,
   GetConversationCustomerCardErrors,
   GetConversationCustomerCardResponses,
@@ -625,6 +628,9 @@ import type {
   GetLooksData,
   GetLooksErrors,
   GetLooksResponses,
+  GetLoyaltySettingsData,
+  GetLoyaltySettingsErrors,
+  GetLoyaltySettingsResponses,
   GetMeData,
   GetMeErrors,
   GetMeResponses,
@@ -700,6 +706,9 @@ import type {
   GetSalesDiscountsReportData,
   GetSalesDiscountsReportErrors,
   GetSalesDiscountsReportResponses,
+  GetSalesLedgerData,
+  GetSalesLedgerErrors,
+  GetSalesLedgerResponses,
   GetSalesOrdersReportData,
   GetSalesOrdersReportErrors,
   GetSalesOrdersReportResponses,
@@ -1227,6 +1236,9 @@ import type {
   PutCustomerTagRuleData,
   PutCustomerTagRuleErrors,
   PutCustomerTagRuleResponses,
+  PutLoyaltySettingsData,
+  PutLoyaltySettingsErrors,
+  PutLoyaltySettingsResponses,
   PutShopProfileData,
   PutShopProfileErrors,
   PutShopProfileResponses,
@@ -1350,6 +1362,9 @@ import type {
   ResolveShipmentAnomalyData,
   ResolveShipmentAnomalyErrors,
   ResolveShipmentAnomalyResponses,
+  ResolveShipmentCancelData,
+  ResolveShipmentCancelErrors,
+  ResolveShipmentCancelResponses,
   ResolveShipmentCreateData,
   ResolveShipmentCreateErrors,
   ResolveShipmentCreateResponses,
@@ -2443,6 +2458,36 @@ export const putShopProfile = <ThrowOnError extends boolean = false>(
 ): RequestResult<PutShopProfileResponses, PutShopProfileErrors, ThrowOnError> =>
   (options.client ?? client).put<PutShopProfileResponses, PutShopProfileErrors, ThrowOnError>({
     url: "/api/v1/settings/shop",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Cài đặt tích điểm; chưa lưu thì số mặc định, chương trình tắt, version 0 (TD-1)
+ *
+ * Chỉ cần đăng nhập: form lên đơn cần đọc.
+ */
+export const getLoyaltySettings = <ThrowOnError extends boolean = false>(
+  options?: Options<GetLoyaltySettingsData, ThrowOnError>,
+): RequestResult<GetLoyaltySettingsResponses, GetLoyaltySettingsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetLoyaltySettingsResponses, GetLoyaltySettingsErrors, ThrowOnError>({
+    url: "/api/v1/settings/loyalty",
+    ...options,
+  });
+
+/**
+ * Ghi cài đặt tích điểm khi version còn khớp (sai → 409 version_conflict) (TD-1)
+ *
+ * Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000; redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.
+ */
+export const putLoyaltySettings = <ThrowOnError extends boolean = false>(
+  options: Options<PutLoyaltySettingsData, ThrowOnError>,
+): RequestResult<PutLoyaltySettingsResponses, PutLoyaltySettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutLoyaltySettingsResponses, PutLoyaltySettingsErrors, ThrowOnError>({
+    url: "/api/v1/settings/loyalty",
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -5543,6 +5588,21 @@ export const resolveShipmentCreate = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay đang mở → 409 invalid_transition
+ */
+export const resolveShipmentCancel = <ThrowOnError extends boolean = false>(
+  options: Options<ResolveShipmentCancelData, ThrowOnError>,
+): RequestResult<ResolveShipmentCancelResponses, ResolveShipmentCancelErrors, ThrowOnError> =>
+  (options.client ?? client).post<ResolveShipmentCancelResponses, ResolveShipmentCancelErrors, ThrowOnError>({
+    url: "/api/v1/shipments/{id}/resolve-cancel",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
  * Hủy vận đơn để đổi hãng (hủy đơn đi qua cancelOrder); đã lấy hàng → 409 shipment_not_cancellable (Task M3-14)
  */
 export const cancelShipment = <ThrowOnError extends boolean = false>(
@@ -5873,7 +5933,7 @@ export const recordPartialDelivery = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition
+ * Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition
  */
 export const recordShipmentLoss = <ThrowOnError extends boolean = false>(
   options: Options<RecordShipmentLossData, ThrowOnError>,
@@ -6007,7 +6067,7 @@ export const waiveRefundObligation = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Bảng kê COD, mới nhất trước (Task M3-31)
+ * Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo, mã vận đơn, mã đơn, ID (Task M3-31, DS-1)
  */
 export const listCodStatements = <ThrowOnError extends boolean = false>(
   options?: Options<ListCodStatementsData, ThrowOnError>,
@@ -6033,7 +6093,18 @@ export const importCodStatement = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7)
+ * Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2 ví dụ) để điền rồi nhập (DS-2)
+ */
+export const getCodStatementTemplate = <ThrowOnError extends boolean = false>(
+  options?: Options<GetCodStatementTemplateData, ThrowOnError>,
+): RequestResult<GetCodStatementTemplateResponses, GetCodStatementTemplateErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetCodStatementTemplateResponses, GetCodStatementTemplateErrors, ThrowOnError>({
+    url: "/api/v1/cod-statements/template",
+    ...options,
+  });
+
+/**
+ * Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và cùng bộ lọc với danh sách (Task 647, B7, DS-1)
  */
 export const countCodStatements = <ThrowOnError extends boolean = false>(
   options?: Options<CountCodStatementsData, ThrowOnError>,
@@ -6055,7 +6126,7 @@ export const getCodStatement = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng (Task M3-32)
+ * Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task M3-32, DS-4)
  */
 export const confirmCodStatement = <ThrowOnError extends boolean = false>(
   options: Options<ConfirmCodStatementData, ThrowOnError>,
@@ -8554,6 +8625,26 @@ export const getSalesRevenue = <ThrowOnError extends boolean = false>(
 ): RequestResult<GetSalesRevenueResponses, GetSalesRevenueErrors, ThrowOnError> =>
   (options.client ?? client).get<GetSalesRevenueResponses, GetSalesRevenueErrors, ThrowOnError>({
     url: "/api/v1/reports/sales/revenue",
+    ...options,
+  });
+
+/**
+ * Sổ doanh thu của Sổ kế toán: mỗi đơn đã giao một dòng, mỗi phiếu khách trả một dòng trừ (Sổ kế toán việc 3)
+ *
+ * Cùng dòng bán với getSalesRevenue: đơn giao hàng và đơn thay thế
+ * khi đổi hàng ghi ở ngày giao cuối, hàng khách trả hay đổi ghi trừ ở ngày kho nhận. Khác báo cáo đó ở lần giao bị đảo
+ * (đơn rời Thành công): sổ giữ dòng bán ở ngày giao và ghi một dòng trừ (reversal) ở ngày đảo, nên tháng đã qua không
+ * đổi số; cộng mọi kỳ thì hai bên bằng nhau. amount là tiền hàng sau giảm
+ * giá, không gồm phí ship khách trả; phí ship là số riêng (shipping). Có vatRate, pitRate thì máy chủ tính thuế từng
+ * dòng (làm tròn tới đồng) và Tổng là cộng các dòng. Dòng cũ nhất trước. Người chỉ có quyền trên một số Page chỉ thấy
+ * đơn của các Page đó.
+ *
+ */
+export const getSalesLedger = <ThrowOnError extends boolean = false>(
+  options: Options<GetSalesLedgerData, ThrowOnError>,
+): RequestResult<GetSalesLedgerResponses, GetSalesLedgerErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetSalesLedgerResponses, GetSalesLedgerErrors, ThrowOnError>({
+    url: "/api/v1/reports/sales/ledger",
     ...options,
   });
 

@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
-
 	"elimaz.com.vn/crm/internal/testkit"
 	"elimaz.com.vn/crm/migrations"
 )
@@ -54,16 +52,7 @@ func TestMigration0872_CarePermissions(t *testing.T) {
 		{own, "khac@elimaz.test", []string{"conversation.read"}},
 		{role, "custom_ab12cd34", work},
 	} {
-		var got []string
-		s.Exec(t, tenant, func(tx pgx.Tx) error {
-			rows, err := tx.Query(t.Context(), c.sql, c.key)
-			if err != nil {
-				return err //nolint:wrapcheck // test
-			}
-			got, err = pgx.CollectRows(rows, pgx.RowTo[string])
-			return err //nolint:wrapcheck // test
-		})
-		slices.Sort(got)
+		got := sortedTexts(t, s, tenant, c.sql, c.key)
 		if !slices.Equal(got, c.want) {
 			t.Errorf("%s có %v, muốn %v", c.key, got, c.want)
 		}

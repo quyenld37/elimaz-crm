@@ -5167,7 +5167,8 @@ func (s *Server) handleConfirmAffiliateTaxPolicyRequest(args [0]string, argsEsca
 // handleConfirmCodStatementRequest handles confirmCodStatement operation.
 //
 // Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền
-// về cho từng dòng (Task M3-32).
+// về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task
+// M3-32, DS-4).
 //
 // POST /api/v1/cod-statements/{id}/confirm
 func (s *Server) handleConfirmCodStatementRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5215,7 +5216,7 @@ func (s *Server) handleConfirmCodStatementRequest(args [1]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ConfirmCodStatementOperation,
-			OperationSummary: "Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng (Task M3-32)",
+			OperationSummary: "Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task M3-32, DS-4)",
 			OperationID:      "confirmCodStatement",
 			Body:             request,
 			RawBody:          rawBody,
@@ -5836,7 +5837,8 @@ func (s *Server) handleCountCareTasksRequest(args [0]string, argsEscaped bool, w
 // handleCountCodStatementsRequest handles countCodStatements operation.
 //
 // Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
-// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+// chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và
+// cùng bộ lọc với danh sách (Task 647, B7, DS-1).
 //
 // GET /api/v1/cod-statements/counts
 func (s *Server) handleCountCodStatementsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5869,15 +5871,39 @@ func (s *Server) handleCountCodStatementsRequest(args [0]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CountCodStatementsOperation,
-			OperationSummary: "Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7)",
+			OperationSummary: "Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và cùng bộ lọc với danh sách (Task 647, B7, DS-1)",
 			OperationID:      "countCodStatements",
 			Body:             nil,
 			RawBody:          rawBody,
 			Params: middleware.Parameters{
 				{
+					Name: "status",
+					In:   "query",
+				}: params.Status,
+				{
 					Name: "carrierAccountId",
 					In:   "query",
 				}: params.CarrierAccountId,
+				{
+					Name: "createdFrom",
+					In:   "query",
+				}: params.CreatedFrom,
+				{
+					Name: "createdTo",
+					In:   "query",
+				}: params.CreatedTo,
+				{
+					Name: "trackingCode",
+					In:   "query",
+				}: params.TrackingCode,
+				{
+					Name: "orderCode",
+					In:   "query",
+				}: params.OrderCode,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
 			},
 			Raw: r,
 		}
@@ -16685,6 +16711,72 @@ func (s *Server) handleGetCodStatementRequest(args [1]string, argsEscaped bool, 
 	}
 }
 
+// handleGetCodStatementTemplateRequest handles getCodStatementTemplate operation.
+//
+// Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2
+// ví dụ) để điền rồi nhập (DS-2).
+//
+// GET /api/v1/cod-statements/template
+func (s *Server) handleGetCodStatementTemplateRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetCodStatementTemplateRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetCodStatementTemplateOperation,
+			OperationSummary: "Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2 ví dụ) để điền rồi nhập (DS-2)",
+			OperationID:      "getCodStatementTemplate",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetCodStatementTemplateRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetCodStatementTemplate(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetCodStatementTemplate(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetCodStatementTemplateResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetConversationRequest handles getConversation operation.
 //
 // Chi tiết hội thoại: Page, người phụ trách, nhãn, chính sách gửi hiện tại, cờ
@@ -19198,6 +19290,71 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 	}
 }
 
+// handleGetLoyaltySettingsRequest handles getLoyaltySettings operation.
+//
+// Chỉ cần đăng nhập: form lên đơn cần đọc.
+//
+// GET /api/v1/settings/loyalty
+func (s *Server) handleGetLoyaltySettingsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetLoyaltySettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetLoyaltySettingsOperation,
+			OperationSummary: "Cài đặt tích điểm; chưa lưu thì số mặc định, chương trình tắt, version 0 (TD-1)",
+			OperationID:      "getLoyaltySettings",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetLoyaltySettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetLoyaltySettings(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetLoyaltySettings(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetLoyaltySettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetMeRequest handles getMe operation.
 //
 // Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -21282,6 +21439,113 @@ func (s *Server) handleGetSalesDiscountsReportRequest(args [0]string, argsEscape
 	}
 
 	if err := encodeGetSalesDiscountsReportResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetSalesLedgerRequest handles getSalesLedger operation.
+//
+// Cùng dòng bán với getSalesRevenue: đơn giao hàng và đơn thay thế khi đổi hàng ghi
+// ở ngày giao cuối, hàng khách trả hay đổi ghi trừ ở ngày kho nhận. Khác báo cáo
+// đó ở lần giao bị đảo (đơn rời Thành công): sổ giữ dòng bán ở ngày giao và
+// ghi một dòng trừ (reversal) ở ngày đảo, nên tháng đã qua không đổi số; cộng
+// mọi kỳ thì hai bên bằng nhau. amount là tiền hàng sau giảm giá, không gồm phí
+// ship khách trả; phí ship là số riêng (shipping). Có vatRate, pitRate thì máy chủ tính
+// thuế từng dòng (làm tròn tới đồng) và Tổng là cộng các dòng. Dòng cũ nhất
+// trước. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+//
+// GET /api/v1/reports/sales/ledger
+func (s *Server) handleGetSalesLedgerRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetSalesLedgerOperation,
+			ID:   "getSalesLedger",
+		}
+	)
+	params, err := decodeGetSalesLedgerParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetSalesLedgerRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetSalesLedgerOperation,
+			OperationSummary: "Sổ doanh thu của Sổ kế toán: mỗi đơn đã giao một dòng, mỗi phiếu khách trả một dòng trừ (Sổ kế toán việc 3)",
+			OperationID:      "getSalesLedger",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "from",
+					In:   "query",
+				}: params.From,
+				{
+					Name: "to",
+					In:   "query",
+				}: params.To,
+				{
+					Name: "channel",
+					In:   "query",
+				}: params.Channel,
+				{
+					Name: "vatRate",
+					In:   "query",
+				}: params.VatRate,
+				{
+					Name: "pitRate",
+					In:   "query",
+				}: params.PitRate,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetSalesLedgerParams
+			Response = GetSalesLedgerRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetSalesLedgerParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetSalesLedger(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetSalesLedger(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetSalesLedgerResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -27202,7 +27466,8 @@ func (s *Server) handleListCodOverdueRequest(args [0]string, argsEscaped bool, w
 
 // handleListCodStatementsRequest handles listCodStatements operation.
 //
-// Bảng kê COD, mới nhất trước (Task M3-31).
+// Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo,
+// mã vận đơn, mã đơn, ID (Task M3-31, DS-1).
 //
 // GET /api/v1/cod-statements
 func (s *Server) handleListCodStatementsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -27235,7 +27500,7 @@ func (s *Server) handleListCodStatementsRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ListCodStatementsOperation,
-			OperationSummary: "Bảng kê COD, mới nhất trước (Task M3-31)",
+			OperationSummary: "Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo, mã vận đơn, mã đơn, ID (Task M3-31, DS-1)",
 			OperationID:      "listCodStatements",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -27248,6 +27513,26 @@ func (s *Server) handleListCodStatementsRequest(args [0]string, argsEscaped bool
 					Name: "carrierAccountId",
 					In:   "query",
 				}: params.CarrierAccountId,
+				{
+					Name: "createdFrom",
+					In:   "query",
+				}: params.CreatedFrom,
+				{
+					Name: "createdTo",
+					In:   "query",
+				}: params.CreatedTo,
+				{
+					Name: "trackingCode",
+					In:   "query",
+				}: params.TrackingCode,
+				{
+					Name: "orderCode",
+					In:   "query",
+				}: params.OrderCode,
+				{
+					Name: "code",
+					In:   "query",
+				}: params.Code,
 				{
 					Name: "cursor",
 					In:   "query",
@@ -37161,6 +37446,106 @@ func (s *Server) handlePutCustomerTagRuleRequest(args [1]string, argsEscaped boo
 	}
 }
 
+// handlePutLoyaltySettingsRequest handles putLoyaltySettings operation.
+//
+// Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;
+// redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.
+//
+// PUT /api/v1/settings/loyalty
+func (s *Server) handlePutLoyaltySettingsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PutLoyaltySettingsOperation,
+			ID:   "putLoyaltySettings",
+		}
+	)
+	params, err := decodePutLoyaltySettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePutLoyaltySettingsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PutLoyaltySettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PutLoyaltySettingsOperation,
+			OperationSummary: "Ghi cài đặt tích điểm khi version còn khớp (sai → 409 version_conflict) (TD-1)",
+			OperationID:      "putLoyaltySettings",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *PutLoyaltySettingsRequest
+			Params   = PutLoyaltySettingsParams
+			Response = PutLoyaltySettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPutLoyaltySettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PutLoyaltySettings(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PutLoyaltySettings(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePutLoyaltySettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handlePutShopProfileRequest handles putShopProfile operation.
 //
 // Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
@@ -38157,9 +38542,8 @@ func (s *Server) handleRecordPaymentRequest(args [1]string, argsEscaped bool, w 
 // handleRecordShipmentLossRequest handles recordShipmentLoss operation.
 //
 // Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc,
-// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm
-// order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409
-// invalid_transition.
+// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo
+// mất, hỏng hay vận đơn đã khép → 409 invalid_transition.
 //
 // POST /api/v1/shipments/{id}/loss
 func (s *Server) handleRecordShipmentLossRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -38207,7 +38591,7 @@ func (s *Server) handleRecordShipmentLossRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RecordShipmentLossOperation,
-			OperationSummary: "Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition",
+			OperationSummary: "Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition",
 			OperationID:      "recordShipmentLoss",
 			Body:             request,
 			RawBody:          rawBody,
@@ -41274,6 +41658,110 @@ func (s *Server) handleResolveShipmentAnomalyRequest(args [1]string, argsEscaped
 	}
 
 	if err := encodeResolveShipmentAnomalyResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleResolveShipmentCancelRequest handles resolveShipmentCancel operation.
+//
+// Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay
+// đang mở → 409 invalid_transition.
+//
+// POST /api/v1/shipments/{id}/resolve-cancel
+func (s *Server) handleResolveShipmentCancelRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ResolveShipmentCancelOperation,
+			ID:   "resolveShipmentCancel",
+		}
+	)
+	params, err := decodeResolveShipmentCancelParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeResolveShipmentCancelRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ResolveShipmentCancelRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ResolveShipmentCancelOperation,
+			OperationSummary: "Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay đang mở → 409 invalid_transition",
+			OperationID:      "resolveShipmentCancel",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ResolveShipmentCancelRequest
+			Params   = ResolveShipmentCancelParams
+			Response = ResolveShipmentCancelRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackResolveShipmentCancelParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ResolveShipmentCancel(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ResolveShipmentCancel(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeResolveShipmentCancelResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

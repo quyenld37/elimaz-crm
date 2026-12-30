@@ -16,10 +16,12 @@ const PAGES = [
   "/bao-cao/kenh-ban",
   "/bao-cao/ban-chay",
   "/bao-cao/ton-kho",
+  "/bao-cao/so-ke-toan",
   "/bao-cao/don",
   "/bao-cao/van-chuyen",
   "/bao-cao/chiet-khau",
   "/bao-cao/tep-xuat",
+  "/bao-cao/ket-ca",
 ];
 
 describe("route.tsx của màn Báo cáo", () => {
@@ -33,6 +35,7 @@ describe("route.tsx của màn Báo cáo", () => {
       ["/bao-cao/kenh-ban", "Đơn hàng theo kênh bán và nguồn", "Báo cáo", "report.channel.read", true, [], 23],
       ["/bao-cao/ban-chay", "Sản phẩm bán chạy", "Báo cáo", "report.best_sellers.read", true, [], 40],
       ["/bao-cao/ton-kho", "Tồn kho theo sản phẩm", "Báo cáo", "report.inventory.read", true, [], 50],
+      ["/bao-cao/so-ke-toan", "Sổ kế toán", "Báo cáo", "report.revenue.read", true, [], 55],
       ["/bao-cao/don", "Báo cáo", "Báo cáo", sales, true, [], 60],
       ["/bao-cao/van-chuyen", "Báo cáo", "Báo cáo", sales, true, [], 61],
       ["/bao-cao/chiet-khau", "Báo cáo", "Báo cáo", sales, true, [], 62],

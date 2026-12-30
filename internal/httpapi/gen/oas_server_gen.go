@@ -365,7 +365,8 @@ type Handler interface {
 	// ConfirmCodStatement implements confirmCodStatement operation.
 	//
 	// Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền
-	// về cho từng dòng (Task M3-32).
+	// về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task
+	// M3-32, DS-4).
 	//
 	// POST /api/v1/cod-statements/{id}/confirm
 	ConfirmCodStatement(ctx context.Context, req *VersionRequest, params ConfirmCodStatementParams) (ConfirmCodStatementRes, error)
@@ -419,7 +420,8 @@ type Handler interface {
 	// CountCodStatements implements countCodStatements operation.
 	//
 	// Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
-	// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+	// chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và
+	// cùng bộ lọc với danh sách (Task 647, B7, DS-1).
 	//
 	// GET /api/v1/cod-statements/counts
 	CountCodStatements(ctx context.Context, params CountCodStatementsParams) (CountCodStatementsRes, error)
@@ -1249,6 +1251,13 @@ type Handler interface {
 	//
 	// GET /api/v1/cod-statements/{id}
 	GetCodStatement(ctx context.Context, params GetCodStatementParams) (GetCodStatementRes, error)
+	// GetCodStatementTemplate implements getCodStatementTemplate operation.
+	//
+	// Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2
+	// ví dụ) để điền rồi nhập (DS-2).
+	//
+	// GET /api/v1/cod-statements/template
+	GetCodStatementTemplate(ctx context.Context) (GetCodStatementTemplateRes, error)
 	// GetConversation implements getConversation operation.
 	//
 	// Chi tiết hội thoại: Page, người phụ trách, nhãn, chính sách gửi hiện tại, cờ
@@ -1449,6 +1458,12 @@ type Handler interface {
 	//
 	// GET /api/v1/content/looks
 	GetLooks(ctx context.Context, params GetLooksParams) (GetLooksRes, error)
+	// GetLoyaltySettings implements getLoyaltySettings operation.
+	//
+	// Chỉ cần đăng nhập: form lên đơn cần đọc.
+	//
+	// GET /api/v1/settings/loyalty
+	GetLoyaltySettings(ctx context.Context) (GetLoyaltySettingsRes, error)
 	// GetMe implements getMe operation.
 	//
 	// Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -1625,6 +1640,19 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/sales/discounts
 	GetSalesDiscountsReport(ctx context.Context, params GetSalesDiscountsReportParams) (GetSalesDiscountsReportRes, error)
+	// GetSalesLedger implements getSalesLedger operation.
+	//
+	// Cùng dòng bán với getSalesRevenue: đơn giao hàng và đơn thay thế khi đổi hàng ghi
+	// ở ngày giao cuối, hàng khách trả hay đổi ghi trừ ở ngày kho nhận. Khác báo cáo
+	// đó ở lần giao bị đảo (đơn rời Thành công): sổ giữ dòng bán ở ngày giao và
+	// ghi một dòng trừ (reversal) ở ngày đảo, nên tháng đã qua không đổi số; cộng
+	// mọi kỳ thì hai bên bằng nhau. amount là tiền hàng sau giảm giá, không gồm phí
+	// ship khách trả; phí ship là số riêng (shipping). Có vatRate, pitRate thì máy chủ tính
+	// thuế từng dòng (làm tròn tới đồng) và Tổng là cộng các dòng. Dòng cũ nhất
+	// trước. Người chỉ có quyền trên một số Page chỉ thấy đơn của các Page đó.
+	//
+	// GET /api/v1/reports/sales/ledger
+	GetSalesLedger(ctx context.Context, params GetSalesLedgerParams) (GetSalesLedgerRes, error)
 	// GetSalesOrdersReport implements getSalesOrdersReport operation.
 	//
 	// Báo cáo đơn theo trạng thái, nguồn, nhân viên, kênh, Page, hãng, ngày (BC02, Task
@@ -2110,7 +2138,8 @@ type Handler interface {
 	ListCodOverdue(ctx context.Context, params ListCodOverdueParams) (ListCodOverdueRes, error)
 	// ListCodStatements implements listCodStatements operation.
 	//
-	// Bảng kê COD, mới nhất trước (Task M3-31).
+	// Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo,
+	// mã vận đơn, mã đơn, ID (Task M3-31, DS-1).
 	//
 	// GET /api/v1/cod-statements
 	ListCodStatements(ctx context.Context, params ListCodStatementsParams) (ListCodStatementsRes, error)
@@ -2843,6 +2872,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/customer-tags/{tagId}/rule
 	PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (PutCustomerTagRuleRes, error)
+	// PutLoyaltySettings implements putLoyaltySettings operation.
+	//
+	// Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;
+	// redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.
+	//
+	// PUT /api/v1/settings/loyalty
+	PutLoyaltySettings(ctx context.Context, req *PutLoyaltySettingsRequest, params PutLoyaltySettingsParams) (PutLoyaltySettingsRes, error)
 	// PutShopProfile implements putShopProfile operation.
 	//
 	// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
@@ -2919,9 +2955,8 @@ type Handler interface {
 	// RecordShipmentLoss implements recordShipmentLoss operation.
 	//
 	// Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc,
-	// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm
-	// order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409
-	// invalid_transition.
+	// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo
+	// mất, hỏng hay vận đơn đã khép → 409 invalid_transition.
 	//
 	// POST /api/v1/shipments/{id}/loss
 	RecordShipmentLoss(ctx context.Context, req *RecordShipmentLossRequest, params RecordShipmentLossParams) (RecordShipmentLossRes, error)
@@ -3160,6 +3195,13 @@ type Handler interface {
 	//
 	// POST /api/v1/shipment-anomalies/{id}/resolve
 	ResolveShipmentAnomaly(ctx context.Context, req *ResolveShipmentAnomalyRequest, params ResolveShipmentAnomalyParams) (ResolveShipmentAnomalyRes, error)
+	// ResolveShipmentCancel implements resolveShipmentCancel operation.
+	//
+	// Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay
+	// đang mở → 409 invalid_transition.
+	//
+	// POST /api/v1/shipments/{id}/resolve-cancel
+	ResolveShipmentCancel(ctx context.Context, req *ResolveShipmentCancelRequest, params ResolveShipmentCancelParams) (ResolveShipmentCancelRes, error)
 	// ResolveShipmentCreate implements resolveShipmentCreate operation.
 	//
 	// Xử lý "không rõ hãng đã tạo vận đơn chưa" sau khi nhân viên tra trang hãng (Task

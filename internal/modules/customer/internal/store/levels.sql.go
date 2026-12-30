@@ -115,7 +115,7 @@ type LockLevelRootsAfterRow struct {
 }
 
 // Lô gốc của việc tính lại hạng: khách còn tiền trong 12 tháng (hạng đổi theo ngày và theo mức của hạng), và khách đã mua
-// mà chưa có hạng (có từ trước migration 0881). Khách đã về 0 đồng và ở hạng 1 thì không đổi nữa cho tới sự kiện sau.
+// mà chưa có hạng (có từ trước migration 0883). Khách đã về 0 đồng và ở hạng 1 thì không đổi nữa cho tới sự kiện sau.
 func (q *Queries) LockLevelRootsAfter(ctx context.Context, arg LockLevelRootsAfterParams) ([]LockLevelRootsAfterRow, error) {
 	rows, err := q.db.Query(ctx, lockLevelRootsAfter, arg.After, arg.MaxRows)
 	if err != nil {
@@ -240,7 +240,7 @@ SELECT customer.seed_levels()
 
 // Hạng khách (plan docs/plan/ky-thuat/tich-diem-may-chu.md, TD-2). Chạy trong tenancy.WithTenant. Thứ tự khóa ADR-46
 // nhóm 5: customers → … → levels.
-// Năm hạng mặc định của tenant (migration 0881); hạng đã có giữ nguyên.
+// Năm hạng mặc định của tenant (migration 0883); hạng đã có giữ nguyên.
 func (q *Queries) SeedLevels(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, seedLevels)
 	return err

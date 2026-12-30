@@ -269,6 +269,22 @@ func execAll(t *testing.T, s *testkit.Staff, a uuid.UUID, qs ...string) {
 	})
 }
 
+// sortedStrings chạy một câu đọc một cột chữ trong tenant a, trả về đã xếp.
+func sortedStrings(t *testing.T, s *testkit.Staff, a uuid.UUID, sql string) []string {
+	t.Helper()
+	var out []string
+	s.Exec(t, a, func(tx pgx.Tx) error {
+		rows, err := tx.Query(t.Context(), sql)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		out, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err //nolint:wrapcheck // test
+	})
+	slices.Sort(out)
+	return out
+}
+
 // Chỉ thêm, không bớt: quyền mẫu bị xóa tay khỏi nhóm chưa sửa được thêm lại; quyền ngoài mẫu thêm tay vẫn còn.
 func TestEnsureDefaultRoles_M2AddOnly(t *testing.T) {
 	t.Parallel()

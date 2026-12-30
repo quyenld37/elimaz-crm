@@ -160,6 +160,18 @@ type line struct {
 	cod, fee, othr int64
 }
 
+// insertLines ghi các dòng ls (chưa khớp) của bảng kê id trong tx của chủ bảng.
+func (e *flowEnv) insertLines(tx pgx.Tx, id uuid.UUID, ls []line) error {
+	for i, l := range ls {
+		if _, err := tx.Exec(e.t.Context(), `INSERT INTO cash.cod_statement_lines (tenant_id, statement_id, line_no,
+			tracking_code, cod_amount, fee_amount, other_fee, net_amount) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			e.tenant, id, i+1, l.tracking, l.cod, l.fee, l.othr, l.cod-l.fee-l.othr); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+	}
+	return nil
+}
+
 // statement ghi (chủ bảng) bảng kê parsed của tài khoản account (uuid.Nil: A) với các dòng ls, tổng khai declared
 // (nil: không có), phát cod_statement.parsed như lệnh đọc tệp rồi chạy hết việc; trả mã bảng kê.
 func (e *flowEnv) statement(account uuid.UUID, declared *int64, ls ...line) uuid.UUID {
@@ -178,14 +190,7 @@ func (e *flowEnv) statement(account uuid.UUID, declared *int64, ls ...line) uuid
 			RETURNING version`, id, e.tenant, account, e.user, len(ls), declared).Scan(&version); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		for i, l := range ls {
-			if _, err := tx.Exec(e.t.Context(), `INSERT INTO cash.cod_statement_lines (tenant_id, statement_id, line_no,
-				tracking_code, cod_amount, fee_amount, other_fee, net_amount) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-				e.tenant, id, i+1, l.tracking, l.cod, l.fee, l.othr, l.cod-l.fee-l.othr); err != nil {
-				return err //nolint:wrapcheck // test
-			}
-		}
-		return nil
+		return e.insertLines(tx, id, ls)
 	})
 	e.mustApp(func(tx pgx.Tx) error {
 		_, _, err := e.reg.Emit(e.t.Context(), tx, queue.NewQueue(), events.Event{

@@ -126,7 +126,8 @@ func orderRoutes() map[string]orderRule {
 		refShipment: {
 			"getShipment", "listShipmentAddressChanges", "requestAddressChange", "requestAddressFeeEstimate",
 			"getAddressFeeEstimate", "cancelShipment", "getShipmentCod", "applyShipmentCorrection", "previewShipmentCorrection",
-			"listShipmentEvents", "setShipmentManualStatus", "recordPartialDelivery", "recordShipmentLoss", "resendShipment", "resolveShipmentCreate",
+			"listShipmentEvents", "setShipmentManualStatus", "recordPartialDelivery", "recordShipmentLoss", "resendShipment",
+			"resolveShipmentCreate", "resolveShipmentCancel",
 			"requestShipmentReturn", "markShipmentReturnMessaged", "syncShipment",
 		},
 		refShipWork: {
@@ -162,7 +163,7 @@ func orderListRoutes() []string {
 		"listCustomerPurchases", "getCustomerTimeline", "getConversationCustomerCard", "listStuckShipments",
 		"listCarrierCancelledShipments", "listShipmentsForReview", "listCallbackTasks", "listDispatchReviews",
 		"listOrderRequests", "countOrderRequests", "listPendingDrafts", "countLivePending", "getLiveCommentContext",
-		"countRefundObligations", "getCodStatement", "listCodDiscrepancies", "listCodOverdue", "listReconcileFindings",
+		"countRefundObligations", "listCodStatements", "countCodStatements", "getCodStatement", "listCodDiscrepancies", "listCodOverdue", "listReconcileFindings",
 		"listAffiliateAttributions", "listAffiliateCommissions", "exportAffiliateCommissions", "getAffiliateLedger",
 		"listAffiliateChangeRequests",
 		"listStockMoves", "listStockMoveLines", "getStockMove", "listAgedReservations", "applyStocktake",
@@ -180,6 +181,7 @@ func orderExempt() map[string]string {
 	const jobWhy = "màn vận hành (platform.jobs.manage): không trả payload; chữ lỗi của việc hỏng có thể kèm mã đơn, mở đơn vẫn qua cổng kiểm"
 	return map[string]string{
 		"listSalesOrdersDrilldown":   "báo cáo tính trên cả shop, khóa bằng quyền báo cáo (plan PQ-5, mục Không áp)",
+		"getSalesLedger":             "sổ doanh thu tính trên cả shop như báo cáo Doanh thu, khóa bằng quyền báo cáo; mở đơn vẫn qua cổng kiểm",
 		"pickShippingFee":            "tính phí ship từ giỏ hàng gửi lên, không đọc đơn nào",
 		"quoteStaffCampaigns":        "đọc giá chiến dịch của biến thể gửi lên, không đọc đơn nào",
 		"listUnmatchedCarrierEvents": "sự kiện hãng chưa khớp vận đơn nào nên chưa thuộc đơn nào",
@@ -190,6 +192,7 @@ func orderExempt() map[string]string {
 		"getCatalogImportTemplate":   "tệp mẫu nhập sản phẩm, không có đơn",
 		"getCustomerImportTemplate":  "tệp mẫu nhập khách, không có đơn",
 		"getFallbackTemplate":        "tệp mẫu lên đơn dự phòng, không có đơn",
+		"getCodStatementTemplate":    "tệp mẫu bảng kê COD, không có đơn",
 		"exportAffiliatePayoutRun":   "tệp chi trả gộp theo CTV, không có đơn",
 	}
 }

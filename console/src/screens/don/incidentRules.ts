@@ -13,7 +13,8 @@ interface Kind {
   group: IncidentGroup;
   /** Chuyện gì xảy ra; `c` là tên hãng. */
   title: (c: string, detail: Readonly<Record<string, string>>) => string;
-  todo: (c: string) => string;
+  /** `self`: shop tự giao, không có hãng nào để hỏi. */
+  todo: (c: string, self: boolean) => string;
   act: IncidentAct;
 }
 
@@ -27,7 +28,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
   missing_items: {
     group: "mat",
     title: () => "Hàng hoàn về thiếu món",
-    todo: (c) => `Báo ${c} phần thiếu, xong thì đóng việc`,
+    todo: (c, self) => (self ? "Tìm lại phần thiếu, xong thì đóng việc" : `Báo ${c} phần thiếu, xong thì đóng việc`),
     act: "done",
   },
   in_doubt_create: {
@@ -140,14 +141,12 @@ export const groupKinds = (group: IncidentGroup, counts: Counts): string[] =>
   [...new Set([...Object.keys(KINDS), ...Object.keys(counts)])].filter((k) => kindOf(k).group === group);
 
 const NEED: Readonly<Record<IncidentAct, Need | undefined>> = {
-  // Ghi thất lạc là nhận hàng hoàn với mọi món thiếu, nên cần cả quyền nhận hàng hoàn.
-  loss: [PERM.shipmentCorrect, PERM.returnReceive],
+  loss: PERM.shipmentIncident,
   create: PERM.shipmentShip,
-  cancel: PERM.shipmentManual,
-  done: PERM.shipmentCorrect,
+  cancel: PERM.shipmentIncident,
+  done: PERM.shipmentIncident,
   open: undefined,
 };
-export const LOSS_NEED = NEED.loss;
 
 export function incidentOf(it: Pick<ShipmentReviewItem, "kind" | "detail" | "carrierKey" | "shipmentStatus">) {
   const k = kindOf(it.kind);
@@ -158,7 +157,7 @@ export function incidentOf(it: Pick<ShipmentReviewItem, "kind" | "detail" | "car
   return {
     carrier,
     title: title.charAt(0).toUpperCase() + title.slice(1),
-    todo: k.todo(carrier),
+    todo: k.todo(carrier, it.carrierKey === "self"),
     act,
     need: NEED[act],
   };

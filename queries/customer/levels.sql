@@ -2,7 +2,7 @@
 -- nhóm 5: customers → … → levels.
 
 -- name: SeedLevels :exec
--- Năm hạng mặc định của tenant (migration 0881); hạng đã có giữ nguyên.
+-- Năm hạng mặc định của tenant (migration 0883); hạng đã có giữ nguyên.
 SELECT customer.seed_levels();
 
 -- name: ListLevels :many
@@ -73,7 +73,7 @@ FROM unnest(@root_ids::uuid[]) AS r (root_id);
 
 -- name: LockLevelRootsAfter :many
 -- Lô gốc của việc tính lại hạng: khách còn tiền trong 12 tháng (hạng đổi theo ngày và theo mức của hạng), và khách đã mua
--- mà chưa có hạng (có từ trước migration 0881). Khách đã về 0 đồng và ở hạng 1 thì không đổi nữa cho tới sự kiện sau.
+-- mà chưa có hạng (có từ trước migration 0883). Khách đã về 0 đồng và ở hạng 1 thì không đổi nữa cho tới sự kiện sau.
 SELECT id, tenant_id, level_id, spent_12m
 FROM customer.customers
 WHERE id = root_id

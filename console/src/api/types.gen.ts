@@ -5840,6 +5840,67 @@ export type PutShopProfileRequest = {
 };
 
 /**
+ * Cài đặt tích và tiêu điểm của shop.
+ */
+export type LoyaltySettings = {
+    enabled: boolean;
+    /**
+     * Số đồng cho 1 điểm
+     */
+    earnUnit: number;
+    /**
+     * 1 điểm đáng bao nhiêu đồng
+     */
+    redeemValue: number;
+    /**
+     * Số điểm tiêu ít nhất mỗi lần
+     */
+    minRedeem: number;
+    /**
+     * Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn
+     */
+    maxRedeemPct: number;
+    /**
+     * Không tích cho đơn có chiết khấu hoặc mã giảm giá
+     */
+    skipDiscounted: boolean;
+    /**
+     * Không tích cho đơn có tiêu điểm
+     */
+    skipRedeemed: boolean;
+    version: number;
+};
+
+export type PutLoyaltySettingsRequest = {
+    enabled: boolean;
+    /**
+     * Số đồng cho 1 điểm
+     */
+    earnUnit: number;
+    /**
+     * 1 điểm đáng bao nhiêu đồng
+     */
+    redeemValue: number;
+    /**
+     * Số điểm tiêu ít nhất mỗi lần
+     */
+    minRedeem: number;
+    /**
+     * Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn
+     */
+    maxRedeemPct: number;
+    /**
+     * Không tích cho đơn có chiết khấu hoặc mã giảm giá
+     */
+    skipDiscounted: boolean;
+    /**
+     * Không tích cho đơn có tiêu điểm
+     */
+    skipRedeemed: boolean;
+    version: number;
+};
+
+/**
  * Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5
  */
 export type PrintKind = 'a4' | 'a5' | 'a4x4' | 'k80' | 'nhan' | 'tra';
@@ -6071,6 +6132,14 @@ export type ShipmentEvent = {
 export type ShipmentEventPage = {
     items: Array<ShipmentEvent>;
     nextCursor?: string;
+};
+
+export type ResolveShipmentCancelRequest = {
+    /**
+     * cancelled là hãng đã hủy; not_cancelled là hãng không cho hủy, vận đơn đi tiếp
+     */
+    result: 'cancelled' | 'not_cancelled';
+    reason: string;
 };
 
 export type ResolveShipmentCreateRequest = {
@@ -6636,6 +6705,14 @@ export type ImportCodStatementRequest = {
      * Định dạng bảng kê; rỗng là định dạng mặc định của hãng
      */
     format?: string;
+    /**
+     * Ngày đối soát (ngày hãng chuyển tiền) do kế toán điền; ngày sau hôm nay → 422 invalid_input (DS-1)
+     */
+    statementDate?: string;
+    /**
+     * Ghi chú của kế toán (chữ tự do, tối đa 500 ký tự). Không ghi vào log, audit (DS-1)
+     */
+    note?: string;
 };
 
 export type CodStatementStatus = 'imported' | 'parsing' | 'parse_failed' | 'parsed' | 'matched' | 'confirmed';
@@ -6652,6 +6729,20 @@ export type CodStatementParseError = {
 };
 
 export type CodStatement = {
+    /**
+     * Ngày đối soát kế toán điền lúc nhập; không có thì màn hiện periodTo ở cột "Ngày thanh toán" (DS-1)
+     */
+    statementDate?: string;
+    /**
+     * Ghi chú của kế toán lúc nhập (DS-1)
+     */
+    note?: string;
+    /**
+     * Số dòng đã khớp một vận đơn. Cùng feeTotal (tổng phí hãng: phí + phí khác) và netTotal (tổng thực nhận) tính trên mọi dòng; bảng kê chưa đọc xong tệp và bảng kê vừa nhập thì cả ba là 0 (DS-1)
+     */
+    orderCount: number;
+    feeTotal: SignedMoney;
+    netTotal: SignedMoney;
     id: string;
     carrierKey: string;
     carrierAccountId: string;
@@ -6722,9 +6813,11 @@ export type CodStatementDetail = {
 };
 
 /**
- * Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647)
+ * Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647). feeTotal, netTotal là tổng phí hãng, tổng thực nhận của mọi bảng kê khớp bộ lọc (dòng Tổng ở đáy danh sách, DS-1)
  */
 export type CodStatementCounts = {
+    feeTotal: SignedMoney;
+    netTotal: SignedMoney;
     total: number;
     imported: number;
     parsing: number;
@@ -9658,6 +9751,62 @@ export type SalesRevenueReport = {
     total: SalesRevenueRow;
 };
 
+export type LedgerTaxRate = number;
+
+/**
+ * Một dòng sổ: một đơn đã giao (sale), một phiếu khách trả hay đổi hàng (return, số âm), hay một lần giao bị đảo (reversal, số âm). vat, pit chỉ có khi yêu cầu có thuế suất tương ứng
+ */
+export type SalesLedgerRow = {
+    /**
+     * Mã của dòng, không trùng trong sổ: mã đơn ở dòng bán, mã phiếu trả ở dòng trả, mã sự kiện trạng thái ở lần giao bị đảo và dòng đảo
+     */
+    id: string;
+    kind: 'sale' | 'return' | 'reversal';
+    /**
+     * Số hiệu chứng từ, mã đơn hay mã phiếu trả
+     */
+    code: string;
+    /**
+     * Ngày giao cuối của đơn, hay ngày kho nhận hàng trả (giờ Việt Nam)
+     */
+    date: string;
+    channel: OrderChannel;
+    /**
+     * Đơn mở ra khi bấm số hiệu: đơn bán, hoặc đơn trả hàng của phiếu (phiếu cũ chưa có đơn trả: đơn gốc)
+     */
+    orderId: string;
+    /**
+     * Tiền hàng sau giảm giá, không gồm phí ship; âm ở dòng trả và dòng đảo
+     */
+    amount: SignedMoney;
+    shipping: SignedMoney;
+    vat?: SignedMoney;
+    pit?: SignedMoney;
+};
+
+/**
+ * Cộng các dòng
+ */
+export type SalesLedgerTotal = {
+    amount: SignedMoney;
+    shipping: SignedMoney;
+    vat?: SignedMoney;
+    pit?: SignedMoney;
+};
+
+export type SalesLedgerReport = {
+    status: 'ready';
+    period: ReportPeriod;
+    rows: Array<SalesLedgerRow>;
+    total: SalesLedgerTotal;
+};
+
+export type SalesLedgerReportResponse = ({
+    status: 'ready';
+} & SalesLedgerReport) | ({
+    status: 'run_in_background';
+} & RunInBackground);
+
 export type SalesRevenueReportResponse = ({
     status: 'ready';
 } & SalesRevenueReport) | ({
@@ -9895,13 +10044,13 @@ export type InventoryMovementsResponse = ({
 } & RunInBackground);
 
 /**
- * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers
+ * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json), ledger (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers
  */
-export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts' | 'revenue';
+export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts' | 'revenue' | 'ledger';
 
 /**
  * Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
- * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
+ * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q, vatRate, pitRate; products:
  * status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders, phoneMasked).
  * Chỉ mã, ngày, khóa lọc; trường lạ hay sai → 400 bad_params. phoneMasked: true là cột SĐT chỉ có 4 số cuối; máy chủ tự
  * đặt khi người tạo thiếu customer.phone.read (PQ-6).
@@ -12996,6 +13145,62 @@ export type PutShopProfileResponses = {
 };
 
 export type PutShopProfileResponse = PutShopProfileResponses[keyof PutShopProfileResponses];
+
+export type GetLoyaltySettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/loyalty';
+};
+
+export type GetLoyaltySettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetLoyaltySettingsError = GetLoyaltySettingsErrors[keyof GetLoyaltySettingsErrors];
+
+export type GetLoyaltySettingsResponses = {
+    /**
+     * getLoyaltySettings
+     */
+    200: LoyaltySettings;
+};
+
+export type GetLoyaltySettingsResponse = GetLoyaltySettingsResponses[keyof GetLoyaltySettingsResponses];
+
+export type PutLoyaltySettingsData = {
+    body: PutLoyaltySettingsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/loyalty';
+};
+
+export type PutLoyaltySettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutLoyaltySettingsError = PutLoyaltySettingsErrors[keyof PutLoyaltySettingsErrors];
+
+export type PutLoyaltySettingsResponses = {
+    /**
+     * putLoyaltySettings
+     */
+    200: LoyaltySettings;
+};
+
+export type PutLoyaltySettingsResponse = PutLoyaltySettingsResponses[keyof PutLoyaltySettingsResponses];
 
 export type StreamData = {
     body?: never;
@@ -20329,6 +20534,39 @@ export type ResolveShipmentCreateResponses = {
 
 export type ResolveShipmentCreateResponse = ResolveShipmentCreateResponses[keyof ResolveShipmentCreateResponses];
 
+export type ResolveShipmentCancelData = {
+    body: ResolveShipmentCancelRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shipments/{id}/resolve-cancel';
+};
+
+export type ResolveShipmentCancelErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ResolveShipmentCancelError = ResolveShipmentCancelErrors[keyof ResolveShipmentCancelErrors];
+
+export type ResolveShipmentCancelResponses = {
+    /**
+     * resolveShipmentCancel
+     */
+    200: Shipment;
+};
+
+export type ResolveShipmentCancelResponse = ResolveShipmentCancelResponses[keyof ResolveShipmentCancelResponses];
+
 export type CancelShipmentData = {
     body: CancelShipmentRequest;
     headers: {
@@ -21448,6 +21686,26 @@ export type ListCodStatementsData = {
         status?: CodStatementStatus;
         carrierAccountId?: string;
         /**
+         * Chỉ bảng kê tạo từ ngày này (ngày theo giờ Việt Nam, tính cả ngày đó)
+         */
+        createdFrom?: string;
+        /**
+         * Chỉ bảng kê tạo đến hết ngày này (ngày theo giờ Việt Nam)
+         */
+        createdTo?: string;
+        /**
+         * Chỉ bảng kê có dòng mang đúng mã vận đơn này (không phân biệt hoa thường). Không ghi vào log
+         */
+        trackingCode?: string;
+        /**
+         * Chỉ bảng kê có dòng đã khớp vận đơn của đúng mã đơn này
+         */
+        orderCode?: string;
+        /**
+         * Ô "ID" của màn: khớp đuôi của id bảng kê (màn hiện 8 ký tự cuối), tối thiểu 6 ký tự
+         */
+        code?: string;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -21505,11 +21763,57 @@ export type ImportCodStatementResponses = {
 
 export type ImportCodStatementResponse = ImportCodStatementResponses[keyof ImportCodStatementResponses];
 
+export type GetCodStatementTemplateData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/cod-statements/template';
+};
+
+export type GetCodStatementTemplateErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetCodStatementTemplateError = GetCodStatementTemplateErrors[keyof GetCodStatementTemplateErrors];
+
+export type GetCodStatementTemplateResponses = {
+    /**
+     * Tệp .xlsx
+     */
+    200: Blob | File;
+};
+
+export type GetCodStatementTemplateResponse = GetCodStatementTemplateResponses[keyof GetCodStatementTemplateResponses];
+
 export type CountCodStatementsData = {
     body?: never;
     path?: never;
     query?: {
+        status?: CodStatementStatus;
         carrierAccountId?: string;
+        /**
+         * Chỉ bảng kê tạo từ ngày này (ngày theo giờ Việt Nam, tính cả ngày đó)
+         */
+        createdFrom?: string;
+        /**
+         * Chỉ bảng kê tạo đến hết ngày này (ngày theo giờ Việt Nam)
+         */
+        createdTo?: string;
+        /**
+         * Chỉ bảng kê có dòng mang đúng mã vận đơn này (không phân biệt hoa thường). Không ghi vào log
+         */
+        trackingCode?: string;
+        /**
+         * Chỉ bảng kê có dòng đã khớp vận đơn của đúng mã đơn này
+         */
+        orderCode?: string;
+        /**
+         * Ô "ID" của màn: khớp đuôi của id bảng kê (màn hiện 8 ký tự cuối), tối thiểu 6 ký tự
+         */
+        code?: string;
     };
     url: '/api/v1/cod-statements/counts';
 };
@@ -27203,6 +27507,52 @@ export type GetSalesRevenueResponses = {
 };
 
 export type GetSalesRevenueResponse = GetSalesRevenueResponses[keyof GetSalesRevenueResponses];
+
+export type GetSalesLedgerData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Kênh của đơn (lặp tham số cho nhiều kênh)
+         */
+        channel?: Array<OrderChannel>;
+        /**
+         * Thuế suất GTGT tính bằng phần vạn (1% là 100, 0,5% là 50); bỏ trống: sổ không có cột thuế GTGT
+         */
+        vatRate?: LedgerTaxRate;
+        /**
+         * Thuế suất TNCN tính bằng phần vạn; bỏ trống: sổ không có cột thuế TNCN
+         */
+        pitRate?: LedgerTaxRate;
+    };
+    url: '/api/v1/reports/sales/ledger';
+};
+
+export type GetSalesLedgerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSalesLedgerError = GetSalesLedgerErrors[keyof GetSalesLedgerErrors];
+
+export type GetSalesLedgerResponses = {
+    /**
+     * getSalesLedger
+     */
+    200: SalesLedgerReportResponse;
+};
+
+export type GetSalesLedgerResponse = GetSalesLedgerResponses[keyof GetSalesLedgerResponses];
 
 export type ListTopSellersData = {
     body?: never;

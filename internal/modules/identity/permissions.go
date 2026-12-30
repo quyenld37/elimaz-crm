@@ -97,6 +97,7 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"fulfillment.manual_status", ScopeByTarget},
 	{"fulfillment.correct", ScopeNone},
 	{"fulfillment.callbacks.work", ScopeNone},
+	{"fulfillment.incidents.work", ScopeNone},
 	{"inventory.aged.read", ScopeByTarget},
 	{"cash.cod.read", ScopeNone},
 	{"cash.statements.import", ScopeNone},

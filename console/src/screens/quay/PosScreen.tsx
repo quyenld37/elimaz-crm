@@ -2,7 +2,7 @@
 // máy tới khi bấm Lưu. Lệnh bán và ca làm việc gọi qua pendingApi.ts (máy chủ làm ở A9).
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Maximize, Minimize, Plus, Trash2, Wallet, X } from "lucide-react";
+import { LockKeyhole, Maximize, Minimize, Plus, Trash2, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,6 +18,7 @@ import {
 import { ApiError, COUPON_REASON_MESSAGES, ERROR_MESSAGES, NetworkError, errorMessage, unwrap } from "../../app/errors";
 import { outcomeUnknown, useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
+import { useNow } from "../../app/useNow";
 import { useSourceList } from "../../shared/sources";
 import {
   LockedItems,
@@ -47,13 +48,18 @@ import {
   type Bill,
   type BillCustomer,
 } from "./bills";
+import { SHIFT_KEY } from "./billParts";
+import { useAutoPrint } from "./BillPrint";
 import { BottomTabs, OpenShiftPopup, type BottomTab, type Lookup } from "./PosBottom";
 import { FOCUS, LinesTable, ProductSearch, type LineView } from "./PosItems";
 import { PayPanel, type CouponState } from "./PosPay";
 import { createPosSale, getCurrentShift, openShift, type PosSaleRequest } from "./pendingApi";
+import { posErrorText } from "./posErrors";
 import { billMoney, payErrorText, settle } from "./posMoney";
+import { applyCredit } from "./returnMoney";
+import { ShiftJobs, type ShiftJob } from "./ShiftJobs";
+import { shiftStale } from "./shiftMoney";
 
-const SHIFT_KEY = queryKey("pos.shift");
 const FALLBACK = newBill(1, "trong");
 const PHONE = /^\+?\d{8,15}$/u;
 /** So hai SĐT: chỉ lấy số, +84 và 84 đầu thành 0. */
@@ -92,7 +98,7 @@ function saleErrorText(e: unknown): string {
     case "payment_short":
       return "Khách đưa chưa đủ tiền. Bán tại quầy không ghi nợ.";
     default:
-      return e.status >= 500 ? "Máy chủ đang lỗi. Hóa đơn còn nguyên, bấm Thử lại." : errorMessage(e);
+      return e.status >= 500 ? "Máy chủ đang lỗi. Hóa đơn còn nguyên, bấm Thử lại." : posErrorText(e);
   }
 }
 
@@ -124,8 +130,11 @@ function PosDesk() {
   const [tab, setTab] = useState<BottomTab>("khach");
   const [lookups, setLookups] = useState<Readonly<Record<string, Lookup>>>({});
   const [autoPrint, setAutoPrint] = useState(loadAutoPrint);
+  const printer = useAutoPrint();
   const [closing, setClosing] = useState<string | null>(null);
   const [openingShift, setOpeningShift] = useState(false);
+  const [shiftJob, setShiftJob] = useState<ShiftJob | null>(null);
+  const now = useNow();
   // Lỗi của lần lưu: gắn với đúng bản hóa đơn lúc bấm, sửa gì là hết báo.
   const [problem, setProblem] = useState<{ bill: Bill; text: string; retry: boolean } | null>(null);
   const fullscreen = useSyncExternalStore(
@@ -233,10 +242,13 @@ function PosDesk() {
     available: v.available,
     money: money.lines[i] ?? { qty: 0, gross: 0, discount: 0, total: 0 },
   }));
-  const pay = settle(money.total, bill);
+  // Đổi hàng: tiền của phiếu trả trừ vào Tổng thanh toán, khách chỉ trả phần chênh.
+  const credit = bill.credit === undefined ? null : applyCredit(money.total, bill.credit.amount);
+  const pay = settle(credit?.due ?? money.total, bill);
 
   const shiftQ = useQuery({ queryKey: SHIFT_KEY, queryFn: getCurrentShift });
   const shift = shiftQ.data?.shift;
+  const stale = shift !== undefined && shift !== null && shiftStale(shift.openedAt, now);
 
   const me = useQuery({ queryKey: queryKey("identity.me"), queryFn: () => unwrap(getMe()) });
   const staffQ = useQuery({
@@ -279,6 +291,7 @@ function PosDesk() {
       return "Khách mới chưa có tên. Gõ tên, hoặc xóa SĐT để ghi Khách lẻ.";
     }
     if (shift === null) return "Chưa mở ca. Bấm Tiền vào ca rồi lưu lại.";
+    if (stale) return "Ca hôm trước chưa kết. Bấm Kết ca, mở ca mới rồi lưu lại.";
     if (pay.error !== undefined) return payErrorText(pay.error);
     if (pay.short > 0) return `Khách đưa thiếu ${formatMoney(pay.short)}. Bán tại quầy không ghi nợ.`;
     return null;
@@ -317,6 +330,9 @@ function PosDesk() {
       couponDiscount: money.coupon,
       grandTotal: money.total,
       payment: { cash: pay.cash, bankTransfer: pay.bank, tendered: pay.tendered },
+      ...(bill.credit === undefined || credit === null || credit.used === 0
+        ? {}
+        : { returnCredit: { returnId: bill.credit.returnId, amount: credit.used } }),
       ...(sellerId === "" ? {} : { sellerId }),
       ...(bill.note.trim() === "" ? {} : { note: bill.note.trim() }),
       ...(Object.keys(customer).length === 0 ? {} : { customer }),
@@ -333,12 +349,15 @@ function PosDesk() {
         description: [
           `Tổng thanh toán ${formatMoney(r.data.grandTotal)}.`,
           pay.change > 0 ? `Tiền thừa trả khách ${formatMoney(pay.change)}.` : "",
-          autoPrint ? "Chưa in: phần in hóa đơn làm sau." : "",
+          credit !== null && credit.back > 0 ? `Trả lại khách phần thừa ${formatMoney(credit.back)}.` : "",
+          autoPrint ? "Đang mở hộp in." : "",
         ]
           .filter((x) => x !== "")
           .join(" "),
         duration: 10_000,
       });
+      // Lưu xong mới in: in hỏng không ảnh hưởng hóa đơn, in lại ở chi tiết hóa đơn.
+      if (autoPrint) void printer.print(r.data);
       setState((s) => resetBill(s, bill.id));
       setLookups((m) => ({ ...m, [bill.id]: "idle" }));
       void client.invalidateQueries({ queryKey: queryKey("catalog.changed", "variant-search") });
@@ -358,7 +377,7 @@ function PosDesk() {
     setProblem({ bill: after, text, retry: kept });
     failToast("Chưa lưu được hóa đơn", text);
     if (!(e instanceof ApiError)) return;
-    if (e.code === "shift_not_open") void client.invalidateQueries({ queryKey: SHIFT_KEY });
+    if (e.code === "shift_not_open" || e.code === "shift_stale") void client.invalidateQueries({ queryKey: SHIFT_KEY });
     if (e.code === "campaign_changed") void client.invalidateQueries({ queryKey: queryKey("promo.staff-campaigns") });
     if (e.code === "coupon_rejected") void client.invalidateQueries({ queryKey: queryKey("promo.coupon-check") });
     if (e.code === "insufficient_stock") {
@@ -444,9 +463,7 @@ function PosDesk() {
   const toggleAutoPrint = (on: boolean) => {
     setAutoPrint(on);
     saveAutoPrint(on);
-    toast.info(on ? "Đã bật tự động in sau khi lưu" : "Đã tắt tự động in sau khi lưu", {
-      description: on ? "Phần in hóa đơn làm sau: bật rồi vẫn chưa in gì." : undefined,
-    });
+    toast.info(on ? "Đã bật tự động in sau khi lưu" : "Đã tắt tự động in sau khi lưu");
   };
 
   const toggleFullscreen = () => {
@@ -475,7 +492,7 @@ function PosDesk() {
   // Phím tắt như Nhanh. Đang lưu hay đang mở popup thì phím vẫn bị chặn (khỏi bật tìm kiếm, làm mới của trình duyệt).
   const keys = useRef<Readonly<Record<string, () => void>>>({});
   useEffect(() => {
-    const idle = !busy && closing === null && !openingShift;
+    const idle = !busy && closing === null && !openingShift && shiftJob === null;
     keys.current = !idle
       ? {
           F3: () => undefined,
@@ -499,7 +516,12 @@ function PosDesk() {
             focusField(FOCUS.discount);
           },
           F8: () => {
-            if (!bill.cashOn) patch({ cashOn: true });
+            // Ô đang hiện thì vào ngay: thu ngân gõ tiền liền sau F8, không chờ khung hình kế.
+            if (bill.cashOn) {
+              focusField(FOCUS.cash);
+              return;
+            }
+            patch({ cashOn: true });
             requestAnimationFrame(() => {
               focusField(FOCUS.cash);
             });
@@ -634,6 +656,7 @@ function PosDesk() {
             money={money}
             pay={pay}
             coupon={coupon}
+            credit={bill.credit === undefined || credit === null ? null : { ...credit, code: bill.credit.code }}
             staff={staff}
             sellerId={sellerId}
             busy={busy}
@@ -643,18 +666,23 @@ function PosDesk() {
             problem={shown?.text ?? null}
             retry={shown?.retry ?? false}
             notice={
-              shift === null && (
+              (shift === null || stale) && (
                 <div className="flex flex-col gap-2 rounded-lg border border-st-amber-line bg-st-amber-bg p-3">
-                  <p className="text-sm font-medium text-st-amber-fg">Chưa mở ca nên chưa lưu được hóa đơn.</p>
+                  <p className="text-sm font-medium text-st-amber-fg">
+                    {stale
+                      ? "Ca hôm trước chưa kết nên chưa lưu được hóa đơn. Kết ca cũ rồi mở ca mới."
+                      : "Chưa mở ca nên chưa lưu được hóa đơn."}
+                  </p>
                   <Button
                     variant="outline"
                     className="h-10 self-start max-md:h-11"
                     disabled={busy}
                     onClick={() => {
-                      setOpeningShift(true);
+                      if (stale) setShiftJob("close");
+                      else setOpeningShift(true);
                     }}
                   >
-                    <Wallet /> Tiền vào ca
+                    {stale ? <LockKeyhole /> : <Wallet />} {stale ? "Kết ca" : "Tiền vào ca"}
                   </Button>
                 </div>
               )
@@ -682,11 +710,21 @@ function PosDesk() {
               loading: shiftQ.isPending,
               error: shiftQ.isError ? shiftQ.error : null,
               shift,
+              stale,
               onRetry: () => {
                 void shiftQ.refetch();
               },
               onOpen: () => {
                 setOpeningShift(true);
+              },
+              onClose: () => {
+                setShiftJob("close");
+              },
+              onHistory: () => {
+                setShiftJob("history");
+              },
+              onExpense: () => {
+                setShiftJob("expense");
               },
             }}
             onCustomer={patchCustomer}
@@ -725,6 +763,17 @@ function PosDesk() {
           />
         </Popup>
       )}
+      {shiftJob !== null && (
+        <ShiftJobs
+          job={shiftJob}
+          shift={shift ?? null}
+          openBills={state.bills.filter((b) => b.lines.length > 0).length}
+          onClose={() => {
+            setShiftJob(null);
+          }}
+        />
+      )}
+      {printer.frame}
       {openingShift && (
         <OpenShiftPopup
           busy={opening.pending}

@@ -446,6 +446,7 @@ func permissionLabels() map[Permission][3]string {
 		"fulfillment.manual_status":           {groupShipping, "Cập nhật tay trạng thái vận đơn", ScopeWarehouse},
 		"fulfillment.correct":                 {groupShipping, "Sửa sai vận đơn, giao một phần", ""},
 		"fulfillment.callbacks.work":          {groupShipping, "Gọi lại khách giao thất bại", ""},
+		"fulfillment.incidents.work":          {groupShipping, "Xử lý sự cố giao hàng", ""},
 		"cash.cod.read":                       {groupShipping, "Xem tiền COD, bảng kê, khoản hoàn", ""},
 		"cash.statements.import":              {groupShipping, "Nhập bảng kê COD", ""},
 		"cash.statements.confirm":             {groupShipping, "Chốt bảng kê COD", ""},

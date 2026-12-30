@@ -113,14 +113,26 @@ func (e *flowEnv) confirmByMany(rt *rapid.T, id uuid.UUID, people int) {
 		})
 	}
 	wg.Wait()
-	ok := 0
+	ok, nothing := 0, 0
 	for _, err := range errs {
 		switch {
 		case err == nil:
 			ok++
+		case errors.Is(err, cash.ErrStatementNothingToPost):
+			nothing++
 		case !errors.Is(err, cash.ErrStatementChanged):
 			rt.Fatalf("chốt: %v", err)
 		}
+	}
+	// DS-4: bảng kê không dòng nào khớp vận đơn thì mọi người đều bị từ chối như nhau, không ai chốt được.
+	if nothing > 0 {
+		if ok != 0 || nothing != people {
+			rt.Fatalf("bảng kê %s: %d lần chốt thành công, %d lần báo không có gì để ghi trong %d người", id, ok, nothing, people)
+		}
+		if n := e.count("SELECT count(*) FROM cash.cod_statement_lines WHERE statement_id = $1 AND shipment_id IS NOT NULL", id); n != 0 {
+			rt.Fatalf("bảng kê %s có %d dòng khớp vận đơn mà bị báo không có gì để ghi", id, n)
+		}
+		return
 	}
 	if ok != 1 {
 		rt.Fatalf("bảng kê %s: %d lần chốt thành công, mong 1", id, ok)

@@ -32,6 +32,8 @@ export const ACTION_TEXT: Readonly<Record<string, string>> = {
   "fulfillment.shipment.create": "Tạo vận đơn",
   "fulfillment.shipment.cancel": "Hủy vận đơn",
   "fulfillment.shipment.manual_status": "Cập nhật trạng thái vận đơn tay",
+  "fulfillment.shipment.loss": "Ghi hàng mất/hỏng",
+  "fulfillment.shipment.resolve_cancel": "Ghi kết quả hủy vận đơn",
   "fulfillment.shipment.partial_delivery": "Giao một phần",
   "fulfillment.shipment.resend": "Gửi lại vận đơn",
   "fulfillment.shipment.resolve_create": "Xử lý vận đơn chưa rõ",
