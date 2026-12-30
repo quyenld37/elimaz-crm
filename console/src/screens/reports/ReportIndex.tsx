@@ -33,7 +33,7 @@ export function ReportIndex() {
                       </span>
                     ) : (
                       <Link
-                        to={`${i.path}${search}`}
+                        to={i.path.includes("?") ? `${i.path}${search.replace("?", "&")}` : `${i.path}${search}`}
                         className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-2 text-sm font-semibold hover:bg-muted md:min-h-9"
                       >
                         {i.title}

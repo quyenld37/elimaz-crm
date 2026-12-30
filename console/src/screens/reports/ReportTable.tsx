@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useColumns, type ColumnSpec, type Columns } from "../../shared/khung";
 
 export interface TableColumn<R, Id extends string = string> extends ColumnSpec<Id> {
@@ -68,6 +68,7 @@ export function ReportTable<R, Id extends string>({
   rows,
   rowKey,
   summary = [],
+  bottom = [],
   subRows,
   sort,
   footer,
@@ -78,6 +79,8 @@ export function ReportTable<R, Id extends string>({
   rows: readonly R[];
   rowKey: (row: R) => string;
   summary?: readonly SummaryRow<Id>[];
+  /** Dòng tổng đứng yên ở đáy bảng (sổ kế toán). */
+  bottom?: readonly SummaryRow<Id>[];
   /** Dòng con của một dòng; rỗng thì dòng đó không mở được. */
   subRows?: (row: R) => readonly R[];
   sort?: TableSort<Id>;
@@ -243,6 +246,28 @@ export function ReportTable<R, Id extends string>({
             ))}
           </TableHeader>
           <TableBody>{rows.map((row) => line(row, 0))}</TableBody>
+          {bottom.length > 0 && (
+            <TableFooter className="sticky bottom-0 z-10 border-0 bg-card">
+              {bottom.map((row) => (
+                <TableRow key={row.key} className="border-0 bg-card hover:bg-card">
+                  {cols.map((col) => (
+                    <TableCell
+                      key={col.id}
+                      className={cn(
+                        CELL,
+                        "border-t border-t-input border-b-0 font-semibold whitespace-normal",
+                        align(col),
+                        col.className,
+                      )}
+                      style={col.style}
+                    >
+                      {row.cells[col.id]}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableFooter>
+          )}
         </Table>
       </div>
       {footer}

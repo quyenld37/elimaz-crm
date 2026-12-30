@@ -1,7 +1,9 @@
 // Mục Báo cáo (tự đăng ký, quy ước src/app/loadScreens.ts). Menu chỉ có "Tổng quan" và một mục "Báo cáo" (trang danh
 // sách /bao-cao); mỗi báo cáo có đường riêng, ẩn khỏi menu, sáng mục "Báo cáo" (plan docs/plan/bao-cao.md).
 import type { ScreenRoute } from "../../app/loadScreens";
-import { REPORT_ACCESS } from "./catalog";
+import { LEDGER_PATH, REPORT_ACCESS } from "./catalog";
+import { LEDGER_DEMO } from "./ledger/ledgerDemo";
+import { LedgerReport } from "./ledger/LedgerReport";
 import { Overview } from "./overview/Overview";
 import { MovedTo, ReportIndex } from "./ReportIndex";
 import { RevenueReport } from "./revenue/RevenueReport";
@@ -59,6 +61,20 @@ const REPORTS: readonly ScreenRoute[] = [
     order: 50,
     element: <StockReport />,
   },
+  // Sổ kế toán mới có số giả (plan ke-toan.md việc 1): chỉ có đường ở `npm run dev:gia`. Quyền tạm theo báo cáo Doanh
+  // thu; vai Kế toán là việc 3.
+  ...(LEDGER_DEMO
+    ? [
+        {
+          ...REPORT,
+          ...REPORT_ACCESS.revenue,
+          path: LEDGER_PATH,
+          label: "Sổ kế toán",
+          order: 55,
+          element: <LedgerReport />,
+        },
+      ]
+    : []),
 ];
 
 const MOVED: readonly ScreenRoute[] = [
