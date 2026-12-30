@@ -23884,7 +23884,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 											switch method {
 											case "POST":
 												r.name = ConfirmCodStatementOperation
-												r.summary = "Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng (Task M3-32)"
+												r.summary = "Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task M3-32, DS-4)"
 												r.operationID = "confirmCodStatement"
 												r.operationGroup = ""
 												r.pathPattern = "/api/v1/cod-statements/{id}/confirm"

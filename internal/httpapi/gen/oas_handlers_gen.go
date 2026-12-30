@@ -5167,7 +5167,8 @@ func (s *Server) handleConfirmAffiliateTaxPolicyRequest(args [0]string, argsEsca
 // handleConfirmCodStatementRequest handles confirmCodStatement operation.
 //
 // Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền
-// về cho từng dòng (Task M3-32).
+// về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task
+// M3-32, DS-4).
 //
 // POST /api/v1/cod-statements/{id}/confirm
 func (s *Server) handleConfirmCodStatementRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5215,7 +5216,7 @@ func (s *Server) handleConfirmCodStatementRequest(args [1]string, argsEscaped bo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    ConfirmCodStatementOperation,
-			OperationSummary: "Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng (Task M3-32)",
+			OperationSummary: "Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task M3-32, DS-4)",
 			OperationID:      "confirmCodStatement",
 			Body:             request,
 			RawBody:          rawBody,

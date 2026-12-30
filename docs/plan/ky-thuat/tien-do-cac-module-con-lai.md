@@ -273,5 +273,5 @@ Plan: `../tien-cod.md` bản 2, `doi-soat-may-chu.md`. Plan module và plan kỹ
 | DS-1 | Ngày đối soát, Ghi chú, lọc và tổng | Sonnet | ⬜ Chưa |  |  |
 | DS-2 | Tải tệp mẫu | Sonnet | ⬜ Chưa |  |  |
 | DS-3 | Quyền cho kế toán | Opus | ⬜ Chưa |  |  |
-| DS-4 | Chặn chốt bảng kê không ghi được dòng nào | Sonnet | ⬜ Chưa |  |  |
+| DS-4 | Chặn chốt bảng kê không ghi được dòng nào | Sonnet | 🔄 Đang làm | 30/12 | nhánh `feat/ds-4-chan-chot-rong-3012` |
 | Màn 9 | Nối API thật, chạy thử trọn luồng | Opus | ⬜ Chưa |  |  |
