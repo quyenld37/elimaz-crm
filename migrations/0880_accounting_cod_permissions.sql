@@ -1,7 +1,8 @@
 -- DS-3 (chủ shop 30/12/2026): nhóm Kế toán được nhập và chốt bảng kê COD, kèm tải tệp lên; điều chỉnh sổ (cash.adjust) vẫn
 -- chỉ chủ shop. SyncDefaultRoles chỉ thêm cho nhóm chưa bị sửa, nên nhóm Kế toán đã sửa tay phải điền ở đây. Quyền riêng
--- từng người (staff_access.own_permissions) không đổi: không có khóa chính nào để suy ra. RLS ép cả chủ bảng nên điền
--- từng tenant như 0870. Chạy lại không đổi gì.
+-- từng người (staff_access.own_permissions) không đổi: trước PR này không ai ngoài chủ shop có khóa nào trong ba khóa,
+-- nên không suy ra được ai cần; chủ shop tích tay cho người đó. RLS ép cả chủ bảng nên điền từng tenant như 0870. Chạy
+-- lại không đổi gì.
 
 -- +goose Up
 -- +goose StatementBegin

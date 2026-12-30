@@ -61,14 +61,9 @@ func TestAccounting_NoAdjust(t *testing.T) {
 	if !slices.Contains(left, "cash.cod.read") {
 		t.Error("bỏ tích dòng đối soát vẫn phải xem được tiền COD")
 	}
-	for _, r := range identity.DefaultRoles {
-		if r.Key == "owner" || r.Key == "accounting" {
-			continue
-		}
-		for _, p := range accountingCod()[:2] {
-			if slices.Contains(r.Permissions, p) {
-				t.Errorf("nhóm %s không được có %s", r.Key, p)
-			}
+	for _, p := range accountingCod()[:2] {
+		if got := rolesWith(p); !slices.Equal(got, []string{"accounting", "owner"}) {
+			t.Errorf("%s: nhóm có quyền %v, mong chỉ accounting, owner", p, got)
 		}
 	}
 }
