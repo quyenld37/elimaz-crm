@@ -2,10 +2,22 @@
 // động lại là về "chưa cài". Khóa gửi lên không được giữ lại: chỉ nhớ đã có và đúng hay sai (chữ "sai" trong khóa API
 // là khóa sai). Thử lỗi trên đường dẫn màn: ?thu=khoa-sai, ?thu=sepay-loi, ?thu=bo-payment.settings.manage.
 // Lượt thanh toán của đơn: đơn mẫu DH26009001 đến DH26009005 dựng ở yêu cầu /orders đầu tiên. ?thu=tien-ve-<mã đơn>: màn
-// mở vài giây thì tiền của đơn đó về; Kiểm tra lại, Chuyển sang COD thì về ngay. Giao dịch ngân hàng: các việc sau thêm.
+// mở vài giây thì tiền của đơn đó về; Kiểm tra lại, Chuyển sang COD thì về ngay. Đơn nhân viên lên DH26009006 đến
+// DH26009008 để thử link thanh toán; ?thu=bat-link: coi như công tắc link ở Cài đặt đang bật; ?thu=link-ngan: link mới chỉ sống 20 giây. Giao dịch ngân hàng: các
+// việc sau thêm.
 import type { PayAccount, PaySettings } from "../src/shared/paymentSettings.ts";
 import type { PayAttempt } from "../src/screens/payments/pendingApi.ts";
-import { awaitsPayment, expirePayOrder, orderVersion, payOrder, payOrderToCod, seedPayOrder } from "./fakeDon.ts";
+import {
+  awaitsPayment,
+  expirePayOrder,
+  linkableAmount,
+  noteOrder,
+  orderCode,
+  orderVersion,
+  payOrder,
+  payOrderToCod,
+  seedPayOrder,
+} from "./fakeDon.ts";
 import { errOf, ok, uuid, type Reply } from "./reply.ts";
 import { accountPerms, type Account } from "./taiKhoanGia.ts";
 
@@ -131,24 +143,29 @@ const at = (minutes: number) => new Date(Date.now() + minutes * MINUTE).toISOStr
 let turns: Turn[] | undefined;
 const seenAt = new Map<string, number>();
 
-/** `left`: còn bao nhiêu phút, số âm là đã qua hạn. */
-function addTurn(n: number, left: number, who: number, goods: readonly (readonly [number, number])[]): Turn {
-  const { id: orderId, code, amount } = seedPayOrder(n, at(left - 30), who, goods);
+let turnSeq = 0;
+function newTurn(o: { id: string; code: string; amount: number }, left: number, origin: PayAttempt["origin"]): Turn {
+  const n = ++turnSeq;
   const attempt = {
     id: uuid(0xf6, n),
-    origin: "web_checkout" as const,
-    amount,
+    origin,
+    amount: o.amount,
     transferCode: `ELZ7K2M${String(n)}`,
-    qrPayload: `gia-qr-${code}`,
+    qrPayload: `gia-qr-${o.code}-${String(n)}`,
     bankName: "MBBank",
     accountNumber: "0368222888",
     accountName: "HKD ELIMAZ",
     status: "pending" as const,
     expiresAt: at(left),
     version: 1,
+    ...(origin === "order_link" ? { linkUrl: `https://web.elimaz.com.vn/thanh-toan/gia-${String(n)}` } : {}),
   };
-  return { orderId, orderCode: code, attempt };
+  return { orderId: o.id, orderCode: o.code, attempt };
 }
+
+/** `left`: còn bao nhiêu phút, số âm là đã qua hạn. */
+const addTurn = (n: number, left: number, who: number, goods: readonly (readonly [number, number])[]) =>
+  newTurn(seedPayOrder(n, at(left - 30), who, goods), left, "web_checkout");
 
 function receive(t: Turn, paidAt = new Date().toISOString()) {
   payOrder(t.orderId, t.attempt.amount, paidAt);
@@ -164,6 +181,8 @@ const close = (t: Turn, status: "expired" | "cancelled") =>
 function boot(): Turn[] {
   const paid = addTurn(4, -10, 1, [[7, 450_000]]);
   receive(paid, at(-32));
+  // Đơn nhân viên lên chưa có link, khách đã trả trước một phần.
+  seedPayOrder(8, at(-15), 7, [[8, 850_000]], { label: "awaiting_customer", prepaid: 200_000 });
   return [
     addTurn(1, 28.9, 0, [[0, 450_000]]),
     addTurn(2, 0.9, 2, [[3, 379_000]]),
@@ -173,6 +192,9 @@ function boot(): Turn[] {
     ]),
     paid,
     addTurn(5, -90, 3, [[6, 419_000]]),
+    // Đơn nhân viên lên: link còn hạn; link hết hạn, đơn vẫn nguyên.
+    newTurn(seedPayOrder(6, at(-60), 4, [[2, 600_000]], { label: "new" }), 27.5, "order_link"),
+    newTurn(seedPayOrder(7, at(-200), 5, [[5, 459_000]], { label: "confirmed" }), -40, "order_link"),
   ];
 }
 
@@ -181,14 +203,17 @@ function runJobs(thu: readonly string[]): Turn[] {
   turns ??= boot();
   for (const t of turns) {
     if (t.attempt.status !== "pending") continue;
-    if (!awaitsPayment(t.orderId)) close(t, "cancelled");
+    const link = t.attempt.origin === "order_link";
+    // Link: đơn đổi số tiền phải thu, đã gửi hãng hay đã đóng thì link tự hủy.
+    if (link ? linkableAmount(t.orderId) !== t.attempt.amount : !awaitsPayment(t.orderId)) close(t, "cancelled");
     else if (
       thu.includes(`tien-ve-${t.orderCode}`) &&
       Date.now() - (seenAt.get(t.orderId) ?? Infinity) > MONEY_AFTER_MS
     )
       receive(t);
     else if (Date.parse(t.attempt.expiresAt) <= Date.now()) {
-      expirePayOrder(t.orderId, t.attempt.expiresAt);
+      // Link hết hạn chỉ đóng link, đơn nhân viên lên giữ nguyên.
+      if (!link) expirePayOrder(t.orderId, t.attempt.expiresAt);
       close(t, "expired");
     }
   }
@@ -200,6 +225,36 @@ function attemptOut(t: Turn, thu: readonly string[]): PayAttempt {
   return { ...t.attempt, serverNow: new Date().toISOString() };
 }
 
+const vnd = (n: number) => `${n.toLocaleString("vi-VN")}đ`;
+
+/** Tạo link, hủy link. Còn link đang nhận tiền thì trả lại đúng link đó. */
+function payLink(all: Turn[], orderId: string, drop: boolean, body: Obj, thu: readonly string[]): Reply {
+  const t = all.find((x) => x.orderId === orderId);
+  const live = t?.attempt.status === "pending" ? t : undefined;
+  if (drop) {
+    if (live !== undefined && thu.includes(`tien-ve-${live.orderCode}`)) receive(live);
+    if (t?.attempt.status === "paid") return err(409, "payment_just_received");
+    if (live?.attempt.origin !== "order_link" || body.version !== live.attempt.version)
+      return err(409, "version_conflict");
+    close(live, "cancelled");
+    noteOrder(orderId, `Hủy link thanh toán ${vnd(live.attempt.amount)}`, true);
+    return { status: 204, body: null };
+  }
+  if (!settings.orderLinkEnabled && !thu.includes("bat-link")) return err(409, "payment_link_disabled");
+  if (live?.attempt.origin === "order_link") return ok(attemptOut(live, thu));
+  const amount = linkableAmount(orderId);
+  if (amount === null || live !== undefined) return err(409, "payment_link_unavailable");
+  if (thu.includes("sepay-loi")) return err(503, "payment_provider_unavailable");
+  const left = thu.includes("link-ngan") ? 1 / 3 : settings.expiresMinutes;
+  const made = newTurn({ id: orderId, code: orderCode(orderId), amount }, left, "order_link");
+  // Lượt mới thay lượt cũ của đơn.
+  if (t !== undefined) all.splice(all.indexOf(t), 1);
+  all.push(made);
+  seenAt.delete(orderId);
+  noteOrder(orderId, `Tạo link thanh toán ${vnd(amount)}`, true);
+  return ok(attemptOut(made, thu));
+}
+
 function orderPay(method: string, url: URL, body: Obj, thu: readonly string[], who: Account): Reply | undefined {
   const all = runJobs(thu);
   if (method === "GET" && url.pathname === "/api/v1/orders/payment-attempts") {
@@ -207,13 +262,14 @@ function orderPay(method: string, url: URL, body: Obj, thu: readonly string[], w
     const items = all.filter((t) => ids.includes(t.orderId));
     return ok({ items: items.map((t) => ({ orderId: t.orderId, attempt: attemptOut(t, thu) })) });
   }
-  const m = /^\/api\/v1\/orders\/([^/]+)\/payment-(attempt|recheck|to-cod)$/u.exec(url.pathname);
+  const m = /^\/api\/v1\/orders\/([^/]+)\/payment-(attempt|recheck|to-cod|link|link\/cancel)$/u.exec(url.pathname);
   if (m === null) return undefined;
   const t = all.find((x) => x.orderId === m[1]);
   const reply = () => ok({ attempt: t === undefined ? null : attemptOut(t, thu) });
   if (m[2] === "attempt") return method === "GET" ? reply() : undefined;
   if (method !== "POST") return undefined;
   if (!accountPerms(who, []).includes("order.update")) return err(403, "forbidden");
+  if (m[2] === "link" || m[2] === "link/cancel") return payLink(all, m[1] ?? "", m[2] !== "link", body, thu);
   const money = t?.attempt.status === "pending" && thu.includes(`tien-ve-${t.orderCode}`);
   if (m[2] === "recheck") {
     if (thu.includes("sepay-loi")) return err(503, "payment_provider_unavailable");
@@ -249,7 +305,8 @@ export function thanhToanGia(
   // payment.settings.manage: chỉ chủ shop.
   if (who !== "chu" || thu.includes("bo-payment.settings.manage")) return err(403, "forbidden");
   if (method === "GET") {
-    if (path === "/api/v1/settings/payment") return ok(settings);
+    if (path === "/api/v1/settings/payment")
+      return ok(thu.includes("bat-link") ? { ...settings, orderLinkEnabled: true } : settings);
     if (path === "/api/v1/payment-accounts") {
       // ?thu=khoa-sai: tài khoản đang lưu coi như bị SePay từ chối khóa.
       const shown =

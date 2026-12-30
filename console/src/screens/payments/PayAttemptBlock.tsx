@@ -1,8 +1,8 @@
 // Lượt chuyển khoản QR trong khối Thu người nhận của chi tiết đơn (plan việc 2): mã, số tiền, hạn, tình trạng; đơn web đang
 // chờ thì có Kiểm tra lại và Chuyển sang COD.
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
-import { Copy, HandCoins, RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { Copy, HandCoins, Link2, Lock, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import type { Order } from "../../api";
 import { errorMessage } from "../../app/errors";
@@ -15,7 +15,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { copyCode } from "../../shared/copyCode";
 import {
   ErrorBlock,
-  Fact,
   LoadingLines,
   LockedItems,
   Money,
@@ -33,8 +32,10 @@ import {
 import { TEXT_CONFLICT, failToast } from "../don/orderActions";
 import { ORDER_TOPIC } from "../don/orderData";
 import { OrderBrief } from "../don/OrderBrief";
+import type { MenuItem } from "../don/orderMenu";
 import { useOrderAttempt } from "./attemptData";
-import { isJustReceived, leftText, payErrorText } from "./attemptRules";
+import { isJustReceived, isLiveLink, leftText, payErrorText } from "./attemptRules";
+import { Line } from "./PayLine";
 import { recheckOrderPayment, switchOrderToCOD, type PayAttempt } from "./pendingApi";
 
 const BTN = "h-9 max-md:h-11 max-md:flex-1";
@@ -47,7 +48,16 @@ export function PayAttemptBlock({ o }: { o: Order }) {
     return q.isError ? <ErrorBlock error={q.error} what="lượt chuyển khoản" onRetry={() => void q.refetch()} /> : null;
   }
   const a = q.data;
-  // Đã bỏ lượt (chuyển sang COD, hủy đơn): khách trả theo Thu người nhận ở trên.
+  // Đơn đổi số tiền phải thu thì link cũ tự hủy: nhắc để nhân viên gửi khách link mới.
+  if (a?.status === "cancelled" && a.origin === "order_link" && o.codAmount > 0 && a.amount !== o.codAmount) {
+    return (
+      <p className="rounded-lg bg-st-amber-bg px-3 py-2 text-st-amber-fg">
+        Link thanh toán {formatMoney(a.amount)} đã hủy, đơn nay thu {formatMoney(o.codAmount)}. Cần thì tạo link mới gửi
+        khách.
+      </p>
+    );
+  }
+  // Đã bỏ lượt (chuyển sang COD, hủy đơn, hủy link): khách trả theo Thu người nhận ở trên.
   if (a === null || a.status === "cancelled") return null;
   return (
     <div className="flex flex-col gap-3">
@@ -90,16 +100,21 @@ export function PayAttemptBlock({ o }: { o: Order }) {
   );
 }
 
-const Line = ({ k, children }: { k: string; children: ReactNode }) => (
-  <Fact
-    label={k}
-    className="flex justify-between gap-3"
-    labelClassName="shrink-0 text-muted-foreground"
-    valueClassName="flex min-w-0 items-center gap-1 text-right break-all tabular-nums"
-  >
-    {children}
-  </Fact>
-);
+/** Nút Tạo link thanh toán của chi tiết đơn, cùng điều kiện với mục trong menu. */
+export function PayLinkButton({ o, item, onOpen }: { o: Order; item: MenuItem; onOpen: () => void }) {
+  const now = useNow();
+  const q = useOrderAttempt(o.id);
+  const live = q.data !== undefined && isLiveLink(q.data, now, q.dataUpdatedAt);
+  const off = item.act === undefined;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Button variant="outline" className="h-9 max-md:h-11 max-md:w-full" disabled={off} onClick={onOpen}>
+        {off ? <Lock /> : <Link2 />} {live ? "Xem link thanh toán" : item.text}
+      </Button>
+      {item.why !== undefined && <span className="text-xs text-muted-foreground">{item.why}</span>}
+    </div>
+  );
+}
 
 function Waiting({ o, a }: { o: Order; a: PayAttempt }) {
   const qc = useQueryClient();

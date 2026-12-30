@@ -10,6 +10,7 @@ import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ErrorBlock, PERM, usePerms } from "../../shared/khung";
+import { PayLinkDialog } from "../payments/PayLinkDialog";
 import { SHIPMENT_TOPIC } from "../shipping/useShipment";
 import { CancelOrder } from "./CancelOrder";
 import { DeleteOrder } from "./DeleteOrder";
@@ -26,7 +27,7 @@ import { ReturnForm } from "./ReturnForm";
 export type DetailTab = "tin" | "sua" | "in" | "gui" | "lich";
 export const DETAIL_TABS: readonly DetailTab[] = ["tin", "sua", "in", "gui", "lich"];
 
-type DialogKey = "cancel" | "delete" | "askReturn" | "receive" | "makeReturn" | "reopen" | "reopenShip";
+type DialogKey = "cancel" | "delete" | "askReturn" | "receive" | "makeReturn" | "reopen" | "reopenShip" | "payLink";
 type QuickKey = "confirm" | "wait" | "unwait";
 
 const QUICK: Readonly<Record<QuickKey, { done: string; fail: string; act: (id: string, version: number) => Act }>> = {
@@ -161,6 +162,8 @@ export function useOrderJobs(
               return <ReceiveReturn o={o} onClose={close} />;
             case "makeReturn":
               return <ReturnForm o={o} onClose={close} />;
+            case "payLink":
+              return <PayLinkDialog o={o} onClose={close} />;
             case "reopen":
             case "reopenShip":
               return (

@@ -1,5 +1,5 @@
 // Đơn mẫu cho bản xem trước ở màn Mẫu in: khách, mã vận đơn đều là giả.
-import { renderSVG } from "uqr";
+import { qrSvg } from "../qr";
 import { senderOf, type ShopProfile } from "../shopProfile";
 import { barcodeSvg } from "./code128";
 import { DEFAULT_SHOP_NAME } from "./printData";
@@ -84,7 +84,7 @@ export function sampleValues(kind: PrintKey, shop: ShopProfile | undefined): Val
     coMa: CODE,
     chuaGui: "",
     maVach: barcodeSvg(CODE),
-    maQR: renderSVG(CODE, { border: 0 }),
+    maQR: qrSvg(CODE),
     maChia: "HN-01",
     maKhuVuc: "A12",
     maChiaTra: "HN-SOC",

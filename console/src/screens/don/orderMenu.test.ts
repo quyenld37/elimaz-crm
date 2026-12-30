@@ -31,6 +31,22 @@ describe("orderMenu", () => {
     expect(acts({ label })).toEqual(want);
   });
 
+  it("link thanh toán: có thì ở cuối, chưa bật hay đang chờ tiền thì khóa kèm lý do, thiếu quyền sửa thì mất", () => {
+    const link = (o: Partial<MenuOrder>, can = all) =>
+      orderMenu({ label: "new", cancelKind: "customer", tracking: false, ...o }, can).find(
+        (m) => m.text === "Tạo link thanh toán",
+      );
+    expect(link({})).toBeUndefined();
+    expect(link({ payLink: { ok: true } })?.act).toBe("payLink");
+    const why = "Chưa bật ở Cài đặt → Thanh toán";
+    expect(link({ payLink: { ok: false, why } })).toMatchObject({ why });
+    expect(link({ payLink: { ok: false, why } })?.act).toBeUndefined();
+    expect(link({ payLink: { ok: true }, hold: "Chờ khách chuyển khoản" })).toMatchObject({
+      why: "Chờ khách chuyển khoản",
+    });
+    expect(link({ payLink: { ok: true } }, (p) => p !== "order.update")).toBeUndefined();
+  });
+
   it("đơn đã hủy theo loại hủy và mã vận đơn", () => {
     expect(acts({ label: "cancelled" })).toEqual(["reopen", "reopenShip", "edit", "delete", "makeReturn", "copy"]);
     expect(acts({ label: "cancelled", cancelKind: "out_of_stock" })).toEqual([

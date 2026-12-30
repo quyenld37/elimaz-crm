@@ -58,13 +58,14 @@ import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge, PayBadge } from "./orderBits";
 import { ORDER_TOPIC, reloadOrder, timelineKey, useOrder, useSources, useTimeline } from "./orderData";
 import { OrderForm } from "./OrderForm";
-import { cancelKindOf, orderMenu, type ActKey, type MenuOrder } from "./orderMenu";
+import { TEXT_PAY_LINK, cancelKindOf, orderMenu, type ActKey, type MenuItem, type MenuOrder } from "./orderMenu";
 import { OrderShipment } from "./OrderShipment";
 import { PackTab } from "./PackTab";
 import { ShipPanel } from "./ShipPanel";
 import { StatusMenu } from "./StatusMenu";
-import { useOrderPayMark } from "../payments/attemptData";
-import { PayAttemptBlock } from "../payments/PayAttemptBlock";
+import { useOrderPayMark, usePayLink } from "../payments/attemptData";
+import { PAY_DEMO } from "../payments/pendingApi";
+import { PayAttemptBlock, PayLinkButton } from "../payments/PayAttemptBlock";
 import { OrderInvoiceFact } from "../../shared/OrderInvoice";
 import { historyRows } from "./timelineRules";
 import { Journey } from "./Journey";
@@ -228,7 +229,7 @@ function View({
   // Không có quyền xem vận đơn thì không hỏi.
   const shipment = useCurrentShipment(can(PERM.shipmentRead) ? o.currentShipmentId : undefined).data;
   const pay = useOrderPayMark(o);
-  const menu = menuOf(o, shipment, pay.hold);
+  const menu = usePayLink()(menuOf(o, shipment, pay.hold), o.codAmount);
   // Đơn chỉ đọc: không có việc ghi nào.
   const writable = o.readOnly !== true;
   const items = writable ? orderMenu(menu, can) : [];
@@ -364,7 +365,18 @@ function View({
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
             {import.meta.env.MODE === "gia" && writable && <CarrierSim o={o} />}
             {tab !== "in" && <CarrierRefused o={o} canRead={can(PERM.shipmentRead)} />}
-            {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} onGo={p.onGo} />}
+            {tab === "tin" && (
+              <Info
+                o={o}
+                can={can}
+                fee={shipment?.fee}
+                payLink={items.find((m) => m.text === TEXT_PAY_LINK)}
+                onPayLink={() => {
+                  act("payLink");
+                }}
+                onGo={p.onGo}
+              />
+            )}
             {tab === "in" && <PackTab o={o} hold={pay.hold} />}
             {tab === "gui" && (
               <ShipPanel
@@ -446,11 +458,16 @@ function Info({
   o,
   can,
   fee,
+  payLink,
+  onPayLink,
   onGo,
 }: {
   o: Order;
   can: (p: string) => boolean;
   fee: number | undefined;
+  /** Mục Tạo link thanh toán của menu đơn; không có: đơn không tạo được link. */
+  payLink: MenuItem | undefined;
+  onPayLink: () => void;
   onGo: (id: string) => void;
 }) {
   const link = returnLinkOf(o);
@@ -505,7 +522,7 @@ function Info({
       </div>
       <div className="flex min-w-0 flex-col gap-4 md:gap-6">
         <OrderDebts orderId={o.id} />
-        <Total o={o} fee={fee} />
+        <Total o={o} fee={fee} payLink={payLink} onPayLink={onPayLink} />
         <Owner o={o} busy={write.pending} onSave={(req, done) => void save(req, done)}>
           {write.message !== null && (
             <p role="alert" className="text-destructive">
@@ -675,7 +692,17 @@ function Products({ items }: { items: readonly OrderItem[] }) {
   );
 }
 
-function Total({ o, fee }: { o: Order; fee: number | undefined }) {
+function Total({
+  o,
+  fee,
+  payLink,
+  onPayLink,
+}: {
+  o: Order;
+  fee: number | undefined;
+  payLink: MenuItem | undefined;
+  onPayLink: () => void;
+}) {
   const discount = o.discountTotal ?? 0;
   // discountTotal gồm cả tiền của mã: tách ra để không ghi giảm giá sản phẩm thành của mã.
   const coupon = o.couponDiscount ?? 0;
@@ -729,7 +756,8 @@ function Total({ o, fee }: { o: Order; fee: number | undefined }) {
       )}
       <OrderInvoiceFact code={o.code} />
       <PayAttemptBlock o={o} />
-      <LockedItems items={["Tạo link thanh toán", "Sửa COD"]} />
+      {payLink !== undefined && <PayLinkButton o={o} item={payLink} onOpen={onPayLink} />}
+      <LockedItems items={PAY_DEMO ? ["Sửa COD"] : [TEXT_PAY_LINK, "Sửa COD"]} />
     </Section>
   );
 }

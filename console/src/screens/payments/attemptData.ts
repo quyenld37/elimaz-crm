@@ -5,17 +5,43 @@ import { listOrderPayments, type Order, type OrderListItem } from "../../api";
 import { unwrap } from "../../app/errors";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
+import { usePerms } from "../../shared/khung";
 import { ORDER_TOPIC, entityMeta } from "../don/orderData";
-import { bankFloor, payMark, type PayMark } from "./attemptRules";
-import { PAY_DEMO, getOrderPaymentAttempt, listOrderPaymentAttempts } from "./pendingApi";
+import type { MenuOrder } from "../don/orderMenu";
+import { bankFloor, linkAvailability, payMark, type PayMark } from "./attemptRules";
+import {
+  PAY_DEMO,
+  PERM_PAYMENT_SETTINGS_TEMP,
+  getOrderPaymentAttempt,
+  getPaymentSettings,
+  listOrderPaymentAttempts,
+} from "./pendingApi";
 
-export function useOrderAttempt(orderId: string) {
+export const attemptKey = (orderId: string) => queryKey(ORDER_TOPIC, "payment-attempt", orderId);
+
+/** `poll`: popup QR đang mở thì hỏi lại theo nhịp này tới khi lượt đóng, phòng báo hiệu bị lỡ. */
+export function useOrderAttempt(orderId: string, poll?: number) {
   return useQuery({
-    queryKey: queryKey(ORDER_TOPIC, "payment-attempt", orderId),
+    queryKey: attemptKey(orderId),
     meta: entityMeta(orderId),
     enabled: PAY_DEMO,
+    refetchInterval: (q) => (poll !== undefined && q.state.data?.status === "pending" ? poll : false),
     queryFn: () => getOrderPaymentAttempt(orderId),
   });
+}
+
+/**
+ * Gắn mục Tạo link thanh toán vào menu của một đơn. Công tắc ở Cài đặt chỉ người quản lý thanh toán đọc được (plan máy
+ * chủ TT-3); người khác vẫn bấm được, chưa bật thì máy chủ trả lời và popup ghi đúng câu đó.
+ */
+export function usePayLink(): (m: MenuOrder, codAmount: number) => MenuOrder {
+  const { can } = usePerms();
+  const { data } = useQuery({
+    queryKey: queryKey("cash.payment_settings"),
+    enabled: PAY_DEMO && can(PERM_PAYMENT_SETTINGS_TEMP),
+    queryFn: getPaymentSettings,
+  });
+  return (m, codAmount) => (PAY_DEMO ? { ...m, payLink: linkAvailability({ ...m, codAmount }, data) } : m);
 }
 
 /** Dấu thanh toán của một đơn đang mở. */

@@ -19,7 +19,11 @@ export type ActKey =
   | "reopen"
   | "reopenShip"
   | "delete"
-  | "copy";
+  | "copy"
+  | "payLink";
+
+/** Tạo link thanh toán: bấm được, hay hiện mà khóa kèm lý do. */
+export type PayLinkAccess = { ok: true } | { ok: false; why: string };
 
 /** Đơn nhìn từ menu: cả dòng danh sách lẫn đơn đầy đủ đều đọc ra được. */
 export interface MenuOrder {
@@ -33,6 +37,8 @@ export interface MenuOrder {
   isReturn?: boolean;
   /** Vì sao chưa đổi trạng thái, gửi hãng được (đang chờ khách chuyển khoản). */
   hold?: string | undefined;
+  /** Không có: đơn không tạo được link thanh toán, menu không có mục này. */
+  payLink?: PayLinkAccess | undefined;
 }
 
 export interface MenuItem {
@@ -64,6 +70,7 @@ const NEED: Readonly<Record<ActKey, Need | undefined>> = {
   reopenShip: [PERM.shipmentShip, PERM.orderConfirm],
   delete: PERM.orderDelete,
   copy: [PERM.orderCopy, PERM.orderCreate],
+  payLink: PERM.orderUpdate,
 };
 
 /** Đơn chưa xác nhận: gửi hãng thì xác nhận trước, nên cần cả quyền xác nhận. */
@@ -75,6 +82,7 @@ export const UNCONFIRMED: readonly OrderLabel[] = [
   "out_of_stock",
 ];
 
+export const TEXT_PAY_LINK = "Tạo link thanh toán";
 const TEXT: Readonly<Record<ActKey, string>> = {
   view: "Xem chi tiết",
   confirm: "Xác nhận đơn hàng",
@@ -92,14 +100,15 @@ const TEXT: Readonly<Record<ActKey, string>> = {
   reopenShip: "Gửi sang hãng vận chuyển",
   delete: "Xóa",
   copy: "Copy đơn hàng",
+  payLink: TEXT_PAY_LINK,
 };
 
 const DANGER: readonly ActKey[] = ["cancel", "carrierCancel", "delete"];
 const COMPLAINT: MenuItem = { text: "Khiếu nại" };
 
-/** Mục khóa ở mọi trạng thái, cuối menu. */
+/** Mục khóa ở mọi trạng thái, cuối menu. Mục đầu chỉ còn khóa ở bản chưa nối API thanh toán (StatusMenu bỏ nó). */
 export const LATER: readonly MenuItem[] = [
-  "Tạo link thanh toán",
+  TEXT_PAY_LINK,
   "Hóa đơn bán lẻ",
   "Hóa đơn bán sỉ",
   "Hóa đơn điện tử nháp",
@@ -107,7 +116,7 @@ export const LATER: readonly MenuItem[] = [
 ].map((text) => ({ text }));
 
 /** Việc khóa lại khi đơn đang chờ khách chuyển khoản. */
-const HELD: readonly ActKey[] = ["confirm", "ship", "wait", "unwait"];
+const HELD: readonly ActKey[] = ["confirm", "ship", "wait", "unwait", "payLink"];
 
 type Entry = ActKey | MenuItem;
 
@@ -173,7 +182,14 @@ function entries(o: MenuOrder): readonly Entry[] {
 }
 
 export function orderMenu(o: MenuOrder, can: (perm: string) => boolean): MenuItem[] {
-  const all = entries(o).map((e): MenuItem => {
+  const { payLink } = o;
+  const link: readonly Entry[] =
+    payLink === undefined
+      ? []
+      : payLink.ok || o.hold !== undefined
+        ? ["payLink"]
+        : [{ text: TEXT.payLink, why: payLink.why, need: PERM.orderUpdate }];
+  const all = [...entries(o), ...link].map((e): MenuItem => {
     if (typeof e !== "string") return e;
     const need = e === "ship" && UNCONFIRMED.includes(o.label) ? [PERM.shipmentShip, PERM.orderConfirm] : NEED[e];
     const byNeed = need === undefined ? {} : { need };

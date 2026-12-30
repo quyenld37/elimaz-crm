@@ -599,7 +599,14 @@ const SYSTEM = { actor: undefined, actorType: "system" };
 const payRow = (orderId: string) => ROWS.find((r) => r.order.id === orderId);
 
 /** Thêm một đơn web đang chờ chuyển khoản; `who`: thứ tự khách trong PEOPLE; `goods`: [thứ tự biến thể, giá]. */
-export function seedPayOrder(n: number, at: string, who: number, goods: readonly (readonly [number, number])[]) {
+export function seedPayOrder(
+  n: number,
+  at: string,
+  who: number,
+  goods: readonly (readonly [number, number])[],
+  /** Đơn nhân viên lên: nhãn của đơn, tiền khách đã trả trước. */
+  staff?: { label: string; prepaid?: number },
+) {
   const row = buildRow(300 + n, Date.now(), at);
   const p = pick(PEOPLE_ROWS, who);
   Object.assign(row.order, {
@@ -619,10 +626,26 @@ export function seedPayOrder(n: number, at: string, who: number, goods: readonly
     label: AWAITING,
     status: "new",
   });
-  money(row.order);
   row.label = AWAITING;
   row.shipment = undefined;
   row.timeline = [{ at, kind: "status", refId: id(0x40, 5_000 + n), summary: { to: "new" }, actorType: "system" }];
+  if (staff !== undefined) {
+    const by = pick(STAFF_ROWS, n);
+    const bankTransfer = staff.prepaid ?? 0;
+    row.label = staff.label;
+    row.timeline = row.timeline.map((t) => ({ ...t, actor: by, actorType: "staff" }));
+    Object.assign(row.order, {
+      channel: "facebook",
+      trafficSourceId: id(0x31, 0),
+      careBy: by,
+      createdBy: by,
+      prepaid: { deposit: 0, bankTransfer },
+      prepaidTotal: bankTransfer,
+      label: staff.label,
+      status: statusOf(staff.label),
+    });
+  }
+  money(row.order);
   ROWS.push(row);
   ROWS.sort((a, b) => str(b.order.createdAt).localeCompare(str(a.order.createdAt)));
   return { id: str(row.order.id), code: str(row.order.code), amount: num(row.order.codAmount) };
@@ -630,6 +653,19 @@ export function seedPayOrder(n: number, at: string, who: number, goods: readonly
 
 /** Đơn còn chờ khách chuyển khoản không; đã hủy, đã xóa thì không. */
 export const awaitsPayment = (orderId: string) => payRow(orderId)?.label === AWAITING;
+/** Đơn nhân viên lên còn thu bao nhiêu; null: không tạo link được (đã gửi hãng, đã đóng, đã trả đủ, đã xóa). */
+export function linkableAmount(orderId: string): number | null {
+  const r = payRow(orderId);
+  const ok = ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "confirmed"].includes(r?.label ?? "");
+  const due = num(r?.order.codAmount);
+  return ok && r?.shipment === undefined && due > 0 ? due : null;
+}
+export const orderCode = (orderId: string) => str(payRow(orderId)?.order.code);
+/** Ghi lịch trình đơn; không có `who` là Hệ thống. */
+export function noteOrder(orderId: string, note: string, staff = false) {
+  const r = payRow(orderId);
+  if (r !== undefined) log(r, { kind: "note", note, ...(staff ? {} : SYSTEM) });
+}
 export const orderVersion = (orderId: string) => num(payRow(orderId)?.order.version);
 
 /** Tiền về đủ: Hệ thống ghi phiếu thu, đơn sang tab Xác nhận. */
@@ -641,7 +677,7 @@ export function payOrder(orderId: string, amount: number, at = nowISO()) {
   Object.assign(r.order, { prepaid: { ...had, bankTransfer: to }, prepaidTotal: num(r.order.prepaidTotal) + amount });
   r.systemPaid = (r.systemPaid ?? 0) + amount;
   money(r.order);
-  relabel(r, "new");
+  relabel(r, r.label === AWAITING ? "new" : r.label);
   const summary = { method: "bank_transfer", amount: String(amount), from: String(from), to: String(to) };
   log(r, { at, kind: "payment", summary, ...SYSTEM });
 }

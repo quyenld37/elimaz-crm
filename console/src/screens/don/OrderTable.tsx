@@ -38,6 +38,7 @@ import type { OrderColumnId } from "./orderColumns";
 import { cancelKindOf, type ActKey, type MenuOrder } from "./orderMenu";
 import { returnLinkOf } from "./returnRules";
 import { StatusMenu } from "./StatusMenu";
+import { usePayLink } from "../payments/attemptData";
 import type { PayMark } from "../payments/attemptRules";
 import { carrierName } from "../shipping/quoteRules";
 
@@ -90,9 +91,10 @@ const linesOf = (o: OrderListItem): readonly (OrderListLine | undefined)[] =>
 
 function Status({ o, p, className }: { o: OrderListItem; p: RowProps; className?: string }) {
   const pay = p.payOf(o);
+  const withLink = usePayLink();
   return (
     <StatusMenu
-      o={menuOrder(o, pay.hold)}
+      o={withLink(menuOrder(o, pay.hold), o.codAmount)}
       can={p.can}
       invoice={{
         code: o.code,
