@@ -192,7 +192,7 @@ export function BankAccountForm({
             id="tt-account-number"
             label="Số tài khoản"
             inputMode="numeric"
-            placeholder="VD: 0368222888"
+            placeholder="VD: 0123456789"
             maxLength={19}
             className={`${INPUT} tabular-nums`}
             disabled={busy}

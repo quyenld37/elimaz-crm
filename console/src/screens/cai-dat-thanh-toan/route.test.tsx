@@ -21,7 +21,7 @@ const ACCOUNT = {
   provider: "sepay",
   bankBin: "970422",
   bankName: "MBBank",
-  accountNumber: "0368222888",
+  accountNumber: "0123456789",
   accountName: "HKD ELIMAZ",
   hasApiKey: false,
   hasWebhookKey: false,

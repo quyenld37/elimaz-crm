@@ -7,7 +7,7 @@ const account = (patch: Partial<PayAccount> = {}): PayAccount => ({
   provider: "sepay",
   bankBin: "970422",
   bankName: "MBBank",
-  accountNumber: "0368222888",
+  accountNumber: "0123456789",
   accountName: "HKD ELIMAZ",
   hasApiKey: true,
   hasWebhookKey: true,
@@ -17,7 +17,7 @@ const account = (patch: Partial<PayAccount> = {}): PayAccount => ({
 });
 
 describe("validateAccount", () => {
-  const good = { bankBin: "970422", accountNumber: "0368222888", accountName: "HKD ELIMAZ" };
+  const good = { bankBin: "970422", accountNumber: "0123456789", accountName: "HKD ELIMAZ" };
 
   it("đủ thì không lỗi", () => {
     expect(validateAccount(good)).toEqual({});
@@ -28,7 +28,7 @@ describe("validateAccount", () => {
     expect(Object.keys(validateAccount({ ...good, accountName: "  " }))).toEqual(["accountName"]);
   });
 
-  it.each(["", "12345", "1".repeat(20), "0368 222 888", "03682228a8"])("số tài khoản %j không nhận", (n) => {
+  it.each(["", "12345", "1".repeat(20), "0123 456 789", "01234567a9"])("số tài khoản %j không nhận", (n) => {
     expect(Object.keys(validateAccount({ ...good, accountNumber: n }))).toEqual(["accountNumber"]);
   });
 

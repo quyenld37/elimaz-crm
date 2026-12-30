@@ -24,7 +24,7 @@ const attempt = (patch: Partial<PayAttempt> = {}): PayAttempt => ({
   transferCode: "ELZ7K2M9",
   qrPayload: "qr",
   bankName: "MBBank",
-  accountNumber: "0368222888",
+  accountNumber: "0123456789",
   accountName: "HKD ELIMAZ",
   status: "pending",
   expiresAt: at(24.5),

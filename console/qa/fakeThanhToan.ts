@@ -166,7 +166,7 @@ function newTurn(o: { id: string; code: string; amount: number }, left: number, 
     transferCode: `ELZ7K2M${String(n)}`,
     qrPayload: `gia-qr-${o.code}-${String(n)}`,
     bankName: "MBBank",
-    accountNumber: "0368222888",
+    accountNumber: "0123456789",
     accountName: "HKD ELIMAZ",
     status: "pending" as const,
     expiresAt: at(left),
@@ -184,7 +184,7 @@ function receive(t: Turn, paidAt = new Date().toISOString()) {
   payOrder(t.orderId, t.attempt.amount, paidAt);
   const got = {
     providerTxnId: `FT26364${String(700_000 + Number(t.orderCode.slice(-3)))}`,
-    payerAccount: "0123456789",
+    payerAccount: "0000100199",
   };
   Object.assign(t.attempt, { status: "paid", paidAt, version: t.attempt.version + 1, ...got });
   recordMoney({
