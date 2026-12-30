@@ -153,7 +153,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `catalog.cost.read` | none | Sản phẩm SP-2 | owner, purchaser, stock_keeper, director | Xem giá nhập, giá vốn của sản phẩm; gõ, sửa, bỏ giá nhập (cùng `catalog.create` hay `catalog.update`). Thiếu quyền: API sản phẩm không trả `costPrice`, `avgCost`; tổng tồn (`getInventoryStockTotals`) không trả `costValue`, `missingCost`, `missingCostRows`; báo cáo tồn (`getInventoryStock`, cả kết quả chạy nền người khác mở) không trả `costValue`; gửi `costPrice` → 403, không ghi gì; ghi sổ phiếu nhập kèm `updateImportPrice` → 403; Tổng quan không trả `profit`, `missingCost` (doanh số trừ lợi nhuận ra giá vốn) (KHO-2) |
 | `order.create` | none | M1 | owner, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Tạo đơn; kèm lưu địa chỉ giao vào hồ sơ khách chưa có địa chỉ nào (không cần `customer.write`, chủ shop 28/12/2026) |
 | `order.read` | none | M1 | owner, controller, reconciler, accounting, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Xem đơn (Kho nhận từ M2) |
-| `files.upload` | none | M1 | owner, controller, store_manager, cs_lead, cs, sales, director | Tải ảnh, tệp lên kho tệp (Kế toán nhận từ M3: tải bảng kê COD; Bán hàng nhận từ M4: gửi ảnh cho khách) |
+| `files.upload` | none | M1 | owner, controller, accounting, store_manager, cs_lead, cs, sales, director | Tải ảnh, tệp lên kho tệp (Kế toán nhận từ DS-3, 30/12/2026: tải bảng kê COD; Bán hàng nhận từ M4: gửi ảnh cho khách) |
 | `platform.files.manage` | toàn shop | M1 | owner | Quản trị kho tệp (khôi phục, tình trạng bản sao) |
 | `inventory.suppliers.manage` | none | M1 | owner | Quản lý danh bạ nhà cung cấp |
 | `identity.roles.manage` | toàn shop | M1 | owner | Phân quyền: bảng tích của nhóm, quyền riêng từng người (PQ-4) |
@@ -208,8 +208,8 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `fulfillment.callbacks.work` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Làm danh sách gọi lại khách giao thất bại: ghi kết quả, nhận việc |
 | `inventory.aged.read` | theo đích: warehouse | M3 | owner | Xem hàng giữ quá hạn của kho được giao |
 | `cash.cod.read` | none | M3 | owner, accounting, director | Xem tiền COD theo vận đơn, bảng kê, lệch đối soát, quá hạn, khoản phải hoàn |
-| `cash.statements.import` | none | M3 | owner | Nhập bảng kê COD của hãng |
-| `cash.statements.confirm` | none | M3 | owner | Chốt bảng kê COD (ghi tiền về sổ) |
+| `cash.statements.import` | none | M3 | owner, accounting | Nhập bảng kê COD của hãng (Kế toán nhận từ DS-3, chủ shop 30/12/2026) |
+| `cash.statements.confirm` | none | M3 | owner, accounting | Chốt bảng kê COD (ghi tiền về sổ; Kế toán nhận từ DS-3, chủ shop 30/12/2026) |
 | `cash.adjust` | none | M3 | owner | Điều chỉnh sổ COD có xem trước và lý do |
 | `cash.payments.record` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Ghi phiếu thu, cọc, chuyển khoản trên đơn |
 | `cash.refunds.record` | none | M3 | owner, accounting | Ghi phiếu chi trả khoản hoàn tiền cho khách |

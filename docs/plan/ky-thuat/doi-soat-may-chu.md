@@ -173,6 +173,7 @@ Ghi lại để phiên dựng màn không đoán. Không cần sửa máy chủ.
 |---|---|
 | Nhóm "Đối soát viên" có được nhập tệp, chốt không | Tạm không cấp; chủ shop mới chốt cho kế toán |
 | Ô "ID" của Nhanh là số tăng dần, CRM dùng uuid | Hiện 8 ký tự cuối của `id`, lọc theo đuôi |
+| Hai dòng "Chênh lệch đối soát COD", "Báo cáo đơn đối soát chưa chuyển tiền" của bảng tích | DS-3 để nguyên khóa: mỗi khóa chỉ là khóa chính của một dòng, `cash.cod.read` đã thuộc dòng "Xem tiền thu hộ và khoản phải hoàn" (Kế toán, Giám đốc đã có). Quyền xem không đổi |
 
 ## Đã đổi so với plan module, cần chủ shop biết
 

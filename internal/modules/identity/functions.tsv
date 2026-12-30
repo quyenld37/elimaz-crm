@@ -200,7 +200,7 @@ don-hang/quan-ly-don-hang/them-khieu-nai-don-hang	don-hang/quan-ly-don-hang	3	Th
 don-hang/quan-ly-don-hang/import-trang-thai-don-hang	don-hang/quan-ly-don-hang	3	Import trạng thái đơn hàng	locked			controller cs_lead cs director
 don-hang/quan-ly-don-hang/in-nhan-don-hang	don-hang/quan-ly-don-hang	3	In nhãn đơn hàng	ready	fulfillment.print		controller cs_lead cs director
 don-hang/quan-ly-don-hang/xuat-excel-danh-sach-don-hang	don-hang/quan-ly-don-hang	3	Xuất excel danh sách đơn hàng	locked			controller cs_lead cs director
-don-hang/quan-ly-don-hang/doi-soat-don-tu-van-chuyen	don-hang/quan-ly-don-hang	3	Đối soát đơn tự vận chuyển	locked			controller cs_lead cs
+don-hang/quan-ly-don-hang/doi-soat-don-tu-van-chuyen	don-hang/quan-ly-don-hang	3	Đối soát đơn tự vận chuyển	ready	cash.statements.import	cash.statements.confirm files.upload	accounting
 don-hang/quan-ly-don-hang/cho-tu-sua-chiet-khau-don-hang	don-hang/quan-ly-don-hang	3	Cho tự sửa chiết khấu đơn hàng	ready	order.discount		controller cs_lead cs
 don-hang/quan-ly-don-hang/dong-goi-don-hang	don-hang/quan-ly-don-hang	3	Đóng gói đơn hàng	locked			controller cs_lead cs
 don-hang/quan-ly-don-hang/sua-thanh-toan-don-sau-khi-da-gui-hvc-ket-noi-rieng	don-hang/quan-ly-don-hang	3	Sửa thanh toán đơn sau khi đã gửi HVC kết nối riêng	locked			controller cs_lead cs
