@@ -366,6 +366,7 @@ export function PayPanel({
               Tự động in sau khi lưu (F10)
             </DropdownMenuCheckboxItem>
             <LockedItem text="In hóa đơn quà tặng sau khi lưu" />
+            <LockedItem text="In thẳng ra máy in, không qua hộp in" />
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

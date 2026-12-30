@@ -38309,9 +38309,8 @@ func (s *Server) handleRecordPaymentRequest(args [1]string, argsEscaped bool, w 
 // handleRecordShipmentLossRequest handles recordShipmentLoss operation.
 //
 // Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc,
-// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm
-// order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409
-// invalid_transition.
+// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo
+// mất, hỏng hay vận đơn đã khép → 409 invalid_transition.
 //
 // POST /api/v1/shipments/{id}/loss
 func (s *Server) handleRecordShipmentLossRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -38359,7 +38358,7 @@ func (s *Server) handleRecordShipmentLossRequest(args [1]string, argsEscaped boo
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    RecordShipmentLossOperation,
-			OperationSummary: "Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition",
+			OperationSummary: "Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition",
 			OperationID:      "recordShipmentLoss",
 			Body:             request,
 			RawBody:          rawBody,
@@ -41426,6 +41425,110 @@ func (s *Server) handleResolveShipmentAnomalyRequest(args [1]string, argsEscaped
 	}
 
 	if err := encodeResolveShipmentAnomalyResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleResolveShipmentCancelRequest handles resolveShipmentCancel operation.
+//
+// Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay
+// đang mở → 409 invalid_transition.
+//
+// POST /api/v1/shipments/{id}/resolve-cancel
+func (s *Server) handleResolveShipmentCancelRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: ResolveShipmentCancelOperation,
+			ID:   "resolveShipmentCancel",
+		}
+	)
+	params, err := decodeResolveShipmentCancelParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodeResolveShipmentCancelRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response ResolveShipmentCancelRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    ResolveShipmentCancelOperation,
+			OperationSummary: "Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay đang mở → 409 invalid_transition",
+			OperationID:      "resolveShipmentCancel",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "id",
+					In:   "path",
+				}: params.ID,
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *ResolveShipmentCancelRequest
+			Params   = ResolveShipmentCancelParams
+			Response = ResolveShipmentCancelRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackResolveShipmentCancelParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.ResolveShipmentCancel(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.ResolveShipmentCancel(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeResolveShipmentCancelResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

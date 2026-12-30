@@ -20,7 +20,7 @@ const shipFixer = "sua-van-don@elimaz.test"
 // Đơn kẹt, Cần xem, đóng việc qua HTTP: fulfillment.read toàn shop thấy vận đơn kẹt và việc Cần xem (câu hướng dẫn,
 // counts); fulfillment.read kho w2 → rỗng, counts 0; getShipment có lastCarrierEventAt, lastSyncedAt, stuckSince.
 // Đóng in_doubt_create → 409 invalid_transition; đóng missing_items → 200, needsReview về false, có audit (không chép
-// lý do); không có fulfillment.correct → 403; có correct nhưng không thấy kho → 403; thiếu resolution → 400.
+// lý do); không có fulfillment.incidents.work → 403; có correct nhưng không thấy kho → 403; thiếu resolution → 400.
 func TestShipmentListsAPI(t *testing.T) {
 	t.Parallel()
 	e, srv, stuck, review, inDoubt, missing := newListsAPI(t)
@@ -39,9 +39,9 @@ func newListsAPI(t *testing.T) (e *orderAPIEnv, srv http.Handler, stuck, review,
 	account := seedCarrierAccount(t, e)
 	w2 := uuid.New()
 	e.staff.Grant(t, tenant, e.staff.User(t, tenant, shipAll, "active"), []string{"fulfillment.read"}, "all", "")
-	e.staff.Grant(t, tenant, e.staff.User(t, tenant, shipW2, "active"), []string{"fulfillment.read", "fulfillment.correct"}, "warehouse", w2.String())
+	e.staff.Grant(t, tenant, e.staff.User(t, tenant, shipW2, "active"), []string{"fulfillment.read", "fulfillment.incidents.work"}, "warehouse", w2.String())
 	fixer := e.staff.User(t, tenant, shipFixer, "active")
-	e.staff.Grant(t, tenant, fixer, []string{"fulfillment.read", "fulfillment.correct"}, "all", "")
+	e.staff.Grant(t, tenant, fixer, []string{"fulfillment.read", "fulfillment.incidents.work"}, "all", "")
 	now := time.Now().UTC().Truncate(time.Second)
 	ids := make([]uuid.UUID, 2)
 	for i := range ids {
@@ -142,7 +142,7 @@ func checkResolveAPI(t *testing.T, e *orderAPIEnv, srv http.Handler, review, inD
 		t.Fatalf("đóng in_doubt_create = %d, muốn 409", c)
 	}
 	if c := resolve(missing, shipAll, "r2", ok); c != http.StatusForbidden {
-		t.Fatalf("không có fulfillment.correct = %d, muốn 403", c)
+		t.Fatalf("không có fulfillment.incidents.work = %d, muốn 403", c)
 	}
 	if c := resolve(missing, shipW2, "r3", ok); c != http.StatusForbidden {
 		t.Fatalf("không thấy kho = %d, muốn 403", c)

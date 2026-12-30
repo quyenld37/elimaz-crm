@@ -455,6 +455,7 @@ const (
 	ResolveAddressChangeOperation           OperationName = "ResolveAddressChange"
 	ResolveOrderDuplicateOperation          OperationName = "ResolveOrderDuplicate"
 	ResolveShipmentAnomalyOperation         OperationName = "ResolveShipmentAnomaly"
+	ResolveShipmentCancelOperation          OperationName = "ResolveShipmentCancel"
 	ResolveShipmentCreateOperation          OperationName = "ResolveShipmentCreate"
 	RestoreCustomerOperation                OperationName = "RestoreCustomer"
 	RestoreProductOperation                 OperationName = "RestoreProduct"

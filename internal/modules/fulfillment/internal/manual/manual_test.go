@@ -17,6 +17,8 @@ func TestCheck(t *testing.T) {
 	self := manual.Shipment{Mode: manual.ModeManual, CarrierKey: manual.SelfKey}
 	api := manual.Shipment{Mode: "api", CarrierKey: "best"}
 	apiTask := manual.Shipment{Mode: "api", CarrierKey: "best", StaffCancelOpen: true}
+	tayHuy := manual.Shipment{Mode: manual.ModeManual, CarrierKey: "best", CancelOnly: true}
+	tayViec := manual.Shipment{Mode: manual.ModeManual, CarrierKey: "best", CancelOnly: true, StaffCancelOpen: true}
 	cases := []struct {
 		name   string
 		s      manual.Shipment
@@ -45,6 +47,9 @@ func TestCheck(t *testing.T) {
 		{"api việc hủy delivered", apiTask, shipstate.Delivered, "x", manual.TargetNotAllowed},
 		{"api việc hủy returning", apiTask, shipstate.Returning, "x", manual.TargetNotAllowed},
 		{"api việc hủy returned", apiTask, shipstate.Returned, "x", manual.TargetNotAllowed},
+		{"chỉ kết quả hủy, tay không việc", tayHuy, shipstate.Cancelled, "x", manual.NotManual},
+		{"chỉ kết quả hủy, tay có việc", tayViec, shipstate.Shipping, "x", manual.OK},
+		{"chỉ kết quả hủy, tay delivered", tayViec, shipstate.Delivered, "x", manual.TargetNotAllowed},
 	}
 	for _, c := range cases {
 		if got := manual.Check(c.s, c.to, c.reason); got != c.want {

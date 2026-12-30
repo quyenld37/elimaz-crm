@@ -56,3 +56,33 @@ func (h *handler) SetShipmentManualStatus(ctx context.Context, req *gen.SetShipm
 	}
 	return out.(*gen.Shipment), nil //nolint:forcetypeassert // fn trên trả *gen.Shipment
 }
+
+// ResolveShipmentCancel (POST /api/v1/shipments/{id}/resolve-cancel, fulfillment.incidents.work) → 200: vận đơn sau khi ghi kết quả
+// hủy. Chỉ khi việc hủy tay đang mở (không thì 409 invalid_transition), nên quyền này không ghi tay được trạng thái khác.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) ResolveShipmentCancel(ctx context.Context, req *gen.ResolveShipmentCancelRequest, params gen.ResolveShipmentCancelParams) (gen.ResolveShipmentCancelRes, error) {
+	svc, err := h.fulfillmentService()
+	if err != nil {
+		return nil, err
+	}
+	in := fulfillment.ManualStatusInput{To: fulfillment.StatusCancelled, Reason: logging.ScrubText(req.Reason), CancelOnly: true}
+	if req.Result == gen.ResolveShipmentCancelRequestResultNotCancelled {
+		in.To = fulfillment.StatusShipping
+	}
+	out, err := h.sellerShipmentWrite(ctx, http.StatusOK, isShipmentRefusal, "ghi kết quả hủy vận đơn", params.ID,
+		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
+			in.Authorize = shipAuthorize(u, permShipRead, nil)
+			v, err := svc.SetManualStatus(ctx, tx, params.ID, in, orderActor(u))
+			if err != nil {
+				return nil, err //nolint:wrapcheck // sentinel của fulfillment
+			}
+			after := v.AuditFields()
+			after["result"], after["reason"] = string(req.Result), in.Reason
+			return shipmentViewOut(v), h.audit(ctx, tx, u, "fulfillment.shipment.resolve_cancel", "shipment", v.ID, nil, after)
+		})
+	if err != nil {
+		return nil, err
+	}
+	return out.(*gen.Shipment), nil //nolint:forcetypeassert // fn trên trả *gen.Shipment
+}
