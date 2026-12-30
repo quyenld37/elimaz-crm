@@ -5,8 +5,8 @@ import { CircleAlert, ExternalLink, PackageX, SearchCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
   resolveShipmentAnomaly,
+  resolveShipmentCancel,
   resolveShipmentCreate,
-  setShipmentManualStatus,
   type ShipmentReviewItem,
 } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -94,19 +94,28 @@ function Loss({ orderId, ...p }: Props & { orderId: string }) {
   );
 }
 
+/** Phần đầu của popup Ghi kết quả khi chưa rõ hãng đã tạo hay đã hủy. */
+function resultHead(it: ShipmentReviewItem) {
+  const { carrier, title, todo } = incidentOf(it);
+  const head = {
+    icon: SearchCheck,
+    tone: "warning",
+    title: `Ghi kết quả, đơn ${it.orderCode}`,
+    text: `${title}. ${todo}.`,
+  } as const;
+  return { carrier, head };
+}
+
 function Created({ it, onClose }: Props) {
   const done = useDone(it, onClose);
   const [code, setCode] = useState("");
-  const { carrier, title, todo } = incidentOf(it);
+  const { carrier, head } = resultHead(it);
   const write = useWriteAction((key, b: { result: "created" | "not_created"; trackingCode?: string; reason: string }) =>
     unwrap(resolveShipmentCreate({ path: { id: it.shipmentId }, body: b, headers: { "Idempotency-Key": key } })),
   );
   return (
     <ResultDialog
-      icon={SearchCheck}
-      tone="warning"
-      title={`Ghi kết quả, đơn ${it.orderCode}`}
-      text={`${title}. ${todo}.`}
+      {...head}
       question={`Trên trang ${carrier} có đơn này không?`}
       options={[
         {
@@ -162,18 +171,13 @@ function Created({ it, onClose }: Props) {
 
 function Cancelled({ it, onClose }: Props) {
   const done = useDone(it, onClose);
-  const { carrier, title, todo } = incidentOf(it);
-  const write = useWriteAction((key, b: { to: "cancelled" | "shipping"; at: string; reason: string }) =>
-    unwrap(setShipmentManualStatus({ path: { id: it.shipmentId }, body: b, headers: { "Idempotency-Key": key } })),
+  const { carrier, head } = resultHead(it);
+  const write = useWriteAction((key, b: { result: "cancelled" | "not_cancelled"; reason: string }) =>
+    unwrap(resolveShipmentCancel({ path: { id: it.shipmentId }, body: b, headers: { "Idempotency-Key": key } })),
   );
-  // Giờ ghi giữ nguyên cho mọi lần bấm lại, để lần sau dùng đúng khóa chống trùng của lần trước.
-  const [at] = useState(() => new Date().toISOString());
   return (
     <ResultDialog
-      icon={SearchCheck}
-      tone="warning"
-      title={`Ghi kết quả, đơn ${it.orderCode}`}
-      text={`${title}. ${todo}.`}
+      {...head}
       question={`${carrier === "hãng" ? "Hãng" : carrier} đã hủy vận đơn chưa?`}
       options={[
         {
@@ -185,7 +189,7 @@ function Cancelled({ it, onClose }: Props) {
           danger: true,
         },
         {
-          key: "shipping",
+          key: "not_cancelled",
           text: "Hãng không cho hủy",
           help: "Hàng đã lấy hoặc đang trên đường giao",
           after: ["Vận đơn sang Đang chuyển", "Đơn thôi chờ hủy, tiếp tục giao cho khách"],
@@ -196,9 +200,9 @@ function Cancelled({ it, onClose }: Props) {
       busy={write.pending}
       error={write.message}
       onClose={onClose}
-      onConfirm={(to, note) => {
-        void write.run({ to, at, reason: note === "" ? `Nhân viên đã tra trên trang ${carrier}` : note }).then((r) => {
-          done(r, to === "cancelled" ? `Đã ghi hãng hủy đơn ${it.orderCode}` : `Đơn ${it.orderCode} tiếp tục giao`);
+      onConfirm={(result, note) => {
+        void write.run({ result, reason: note === "" ? `Nhân viên đã tra trên trang ${carrier}` : note }).then((r) => {
+          done(r, result === "cancelled" ? `Đã ghi hãng hủy đơn ${it.orderCode}` : `Đơn ${it.orderCode} tiếp tục giao`);
         });
       }}
     />
@@ -251,7 +255,7 @@ function Handled({ it, onOpenOrder, onClose }: Props) {
         <NoteField
           id="da-xu-ly"
           label="Đã xử lý thế nào"
-          placeholder={`VD: ${carrier === "hãng" ? "Hãng" : carrier} nhận đền, hẹn ngày 05/01`}
+          placeholder={`VD: ${it.carrierKey === "self" ? "Đã tìm thấy, nhập lại kho" : `${carrier === "hãng" ? "Hãng" : carrier} nhận đền, hẹn`} ngày 05/01`}
           value={text}
           disabled={write.pending}
           onChange={setText}

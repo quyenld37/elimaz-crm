@@ -1356,6 +1356,9 @@ import type {
   ResolveShipmentAnomalyData,
   ResolveShipmentAnomalyErrors,
   ResolveShipmentAnomalyResponses,
+  ResolveShipmentCancelData,
+  ResolveShipmentCancelErrors,
+  ResolveShipmentCancelResponses,
   ResolveShipmentCreateData,
   ResolveShipmentCreateErrors,
   ResolveShipmentCreateResponses,
@@ -5537,6 +5540,21 @@ export const resolveShipmentCreate = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay đang mở → 409 invalid_transition
+ */
+export const resolveShipmentCancel = <ThrowOnError extends boolean = false>(
+  options: Options<ResolveShipmentCancelData, ThrowOnError>,
+): RequestResult<ResolveShipmentCancelResponses, ResolveShipmentCancelErrors, ThrowOnError> =>
+  (options.client ?? client).post<ResolveShipmentCancelResponses, ResolveShipmentCancelErrors, ThrowOnError>({
+    url: "/api/v1/shipments/{id}/resolve-cancel",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
  * Hủy vận đơn để đổi hãng (hủy đơn đi qua cancelOrder); đã lấy hàng → 409 shipment_not_cancellable (Task M3-14)
  */
 export const cancelShipment = <ThrowOnError extends boolean = false>(
@@ -5867,7 +5885,7 @@ export const recordPartialDelivery = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition
+ * Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition
  */
 export const recordShipmentLoss = <ThrowOnError extends boolean = false>(
   options: Options<RecordShipmentLossData, ThrowOnError>,

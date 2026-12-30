@@ -23,10 +23,11 @@ const (
 )
 
 // Shipment là phần của vận đơn mà quyết định cần: mode của vận đơn, khóa hãng, có việc hủy tay mở không
-// (manual_cancel hay in_doubt_cancel của Task M3-14).
+// (manual_cancel hay in_doubt_cancel của Task M3-14). CancelOnly: chỉ ghi kết quả của việc hủy tay đó, kể cả ở vận đơn tay.
 type Shipment struct {
 	Mode, CarrierKey string
 	StaffCancelOpen  bool
+	CancelOnly       bool
 }
 
 // Verdict là kết quả của Check.
@@ -54,7 +55,7 @@ func Check(s Shipment, to shipstate.Status, reason string) Verdict {
 	if _, ok := Canonical(to); !ok {
 		return TargetNotAllowed
 	}
-	if s.Mode == ModeManual {
+	if s.Mode == ModeManual && !s.CancelOnly {
 		return OK
 	}
 	if !s.StaffCancelOpen {

@@ -85,6 +85,8 @@ export const ORDER_CHANNEL_TEXT: Readonly<Record<string, string>> = {
   web: "Website",
   zalo: "Zalo",
   manual: "Nhập tay",
+  // Hóa đơn bán tại quầy là đơn kênh Cửa hàng (docs/plan/kenh-ban.md, việc A8).
+  store: "Cửa hàng",
 };
 
 /** Đơn chưa có nhân viên phụ trách. */

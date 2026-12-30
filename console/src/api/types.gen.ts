@@ -6070,6 +6070,14 @@ export type ShipmentEventPage = {
     nextCursor?: string;
 };
 
+export type ResolveShipmentCancelRequest = {
+    /**
+     * cancelled là hãng đã hủy; not_cancelled là hãng không cho hủy, vận đơn đi tiếp
+     */
+    result: 'cancelled' | 'not_cancelled';
+    reason: string;
+};
+
 export type ResolveShipmentCreateRequest = {
     result: 'created' | 'not_created';
     /**
@@ -20339,6 +20347,39 @@ export type ResolveShipmentCreateResponses = {
 };
 
 export type ResolveShipmentCreateResponse = ResolveShipmentCreateResponses[keyof ResolveShipmentCreateResponses];
+
+export type ResolveShipmentCancelData = {
+    body: ResolveShipmentCancelRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shipments/{id}/resolve-cancel';
+};
+
+export type ResolveShipmentCancelErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ResolveShipmentCancelError = ResolveShipmentCancelErrors[keyof ResolveShipmentCancelErrors];
+
+export type ResolveShipmentCancelResponses = {
+    /**
+     * resolveShipmentCancel
+     */
+    200: Shipment;
+};
+
+export type ResolveShipmentCancelResponse = ResolveShipmentCancelResponses[keyof ResolveShipmentCancelResponses];
 
 export type CancelShipmentData = {
     body: CancelShipmentRequest;

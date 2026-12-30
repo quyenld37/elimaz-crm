@@ -1,7 +1,7 @@
 // Sổ theo mẫu của Thông tư 152/2025/TT-BTC (plan docs/plan/ke-toan.md việc 2): một bản dựng chung cho bản in và tệp
 // Excel, để hai thứ và bảng trên màn cùng một số. Khác cách bày trên màn: S1a không có số hiệu, thuế là dòng cuối
 // của nhóm ngành nghề chứ không phải cột. Diễn giải không có tên, SĐT, địa chỉ khách.
-import type { LedgerResult, LedgerRow } from "./ledgerDemo";
+import type { LedgerResult, LedgerRow } from "./ledgerData";
 import { monthText, type Ledger, type TaxField } from "./ledgerRules";
 
 /** Một sổ đã tạo: số liệu kèm đúng bộ lọc lúc tạo. */
@@ -44,8 +44,11 @@ export interface LedgerForm {
   signer: string;
 }
 
-export const noteOf = (r: Pick<LedgerRow, "kind" | "code">) =>
-  r.kind === "return" ? `Khách trả hàng, phiếu ${r.code}` : `Bán hàng, đơn ${r.code}`;
+export function noteOf(r: Pick<LedgerRow, "kind" | "code">): string {
+  if (r.kind === "return") return `Khách trả hàng, phiếu ${r.code}`;
+  if (r.kind === "reversal") return `Hãng hoàn hàng đã báo giao, đơn ${r.code}`;
+  return `Bán hàng, đơn ${r.code}`;
+}
 
 const TITLE: Readonly<Record<string, string>> = {
   s1a: "Sổ chi tiết doanh thu bán hàng hóa, dịch vụ",

@@ -207,7 +207,8 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `fulfillment.print` | theo đích: warehouse | M3 | owner, controller, cs_lead, cs, director | In tem theo lô, phiếu nhặt hàng của kho được giao |
 | `fulfillment.pack` | theo đích: warehouse | M3 | owner, controller, cs_lead, cs, director | Đánh dấu đơn đã đóng gói |
 | `fulfillment.manual_status` | theo đích: warehouse | M3 | owner | Cập nhật tay trạng thái vận đơn (hãng tự giao, nhập mã tay) |
-| `fulfillment.correct` | none | M3 | owner | Sửa sai vận đơn (đảo "Thành công"), giao một phần, xử lý vận đơn "Cần xem" |
+| `fulfillment.correct` | none | M3 | owner | Sửa sai vận đơn (đảo "Thành công"), giao một phần |
+| `fulfillment.incidents.work` | none | Sự cố giao hàng | owner, store_manager, director | Xử lý sự cố giao hàng: ghi hàng mất/hỏng, kết quả hủy, đóng việc. Chỉ vận đơn của kho xem được |
 | `fulfillment.callbacks.work` | none | M3 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Làm danh sách gọi lại khách giao thất bại: ghi kết quả, nhận việc |
 | `inventory.aged.read` | theo đích: warehouse | M3 | owner | Xem hàng giữ quá hạn của kho được giao |
 | `cash.cod.read` | none | M3 | owner, accounting, director | Xem tiền COD theo vận đơn, bảng kê, lệch đối soát, quá hạn, khoản phải hoàn |

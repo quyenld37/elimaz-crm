@@ -38,7 +38,7 @@ func TestLabel_EveryKind(t *testing.T) {
 }
 
 // Loại lạ (task sau thêm vào CHECK) vẫn có câu chung, không rỗng. in_doubt_create (Đã tạo / Chưa tạo), manual_cancel,
-// in_doubt_cancel (Ghi tay trạng thái, tự đóng việc), return_message (Đã nhắn, Task 630) không đóng được ở đây; câu
+// in_doubt_cancel (Ghi kết quả, tự đóng việc), return_message (Đã nhắn, Task 630) không đóng được ở đây; câu
 // hướng dẫn chỉ tới đúng đường đó.
 func TestLabel_UnknownAndResolvable(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
@@ -56,8 +56,8 @@ func TestLabel_UnknownAndResolvable(t *testing.T) {
 		}
 	}
 	for _, k := range []string{"manual_cancel", "in_doubt_cancel"} {
-		if !strings.Contains(lists.Label(k), "Ghi tay trạng thái") || strings.Contains(lists.Label(k), "đóng việc") {
-			t.Errorf("%s: câu %q phải chỉ tới Ghi tay trạng thái, không bảo đóng việc", k, lists.Label(k))
+		if !strings.Contains(lists.Label(k), "Ghi kết quả") || strings.Contains(lists.Label(k), "đóng việc") {
+			t.Errorf("%s: câu %q phải chỉ tới Ghi kết quả, không bảo đóng việc", k, lists.Label(k))
 		}
 	}
 	if !slices.Equal(lists.InDoubtKinds(), []string{"in_doubt_create", "in_doubt_cancel"}) {
