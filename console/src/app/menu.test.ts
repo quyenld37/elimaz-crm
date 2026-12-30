@@ -77,7 +77,7 @@ describe("buildMenu", () => {
       const item = items.find((i) => i.key === k);
       expect(item?.path).toBeNull();
       expect(item?.children).toEqual([]);
-      expect(item?.locked).toBe(LOCKED[k]);
+      expect(item?.locked).toEqual(LOCKED[k]);
     }
     expect(items.find((i) => i.key === "orders")?.locked[0]?.items).toEqual([
       "Đơn trùng",
@@ -89,6 +89,34 @@ describe("buildMenu", () => {
       "Xác nhận thanh toán",
     ]);
     expect(items.find((i) => i.key === "channels")?.locked.map((g) => g.title)).toEqual(["Cửa hàng", "Sàn TMĐT"]);
+  });
+
+  it("Kênh bán, Cửa hàng: Bán lẻ là màn thật đứng đúng chỗ của Nhanh, các dòng còn lại khóa; Sàn TMĐT khóa hết", () => {
+    const list = [...SCREENS, scr("/kenh-ban/ban-le/moi", "Bán lẻ", "Kênh bán", "order.create")];
+    const item = flat(buildMenu(list, [...ALL_GRANTS, grant("order.create")])).find((i) => i.key === "channels");
+    expect(item?.path).toBe("/kenh-ban/ban-le/moi");
+    expect(item?.children.map((c) => c.label)).toEqual(["Bán lẻ"]);
+    expect(item?.locked.map((g) => g.title)).toEqual(["Cửa hàng", "Sàn TMĐT"]);
+    expect(item?.locked[0]?.items.map((x) => (typeof x === "string" ? x : `mở:${x.path}`))).toEqual([
+      "Tìm hóa đơn",
+      "Hóa đơn nháp",
+      "mở:/kenh-ban/ban-le/moi",
+      "Bán sỉ",
+      "Hóa đơn điện tử",
+      "Trả hàng",
+      "Nợ quà tặng",
+    ]);
+    expect(item?.locked[1]?.items).toEqual(["Shopee", "Tiktok", "Lazada", "Tiki", "Facebook Shop"]);
+  });
+
+  it("Kênh bán: thiếu quyền Bán tại quầy thì không thấy nhóm Cửa hàng; nhân viên không còn gì thì ẩn cả mục", () => {
+    const list = [...SCREENS, scr("/kenh-ban/ban-le/moi", "Bán lẻ", "Kênh bán", "order.create")];
+    const owner = flat(buildMenu(list, ALL_GRANTS, true)).find((i) => i.key === "channels");
+    expect(owner?.path).toBeNull();
+    expect(owner?.locked.map((g) => g.title)).toEqual(["Sàn TMĐT"]);
+    expect(flat(buildMenu(list, ALL_GRANTS, false)).some((i) => i.key === "channels")).toBe(false);
+    const staff = flat(buildMenu(list, [grant("order.create")], false)).find((i) => i.key === "channels");
+    expect(staff?.children.map((c) => c.path)).toEqual(["/kenh-ban/ban-le/moi"]);
   });
 
   it("Sản phẩm: ba mục bấm được đúng thứ tự, Nhập Excel không hiện; sáu dòng khóa không tiêu đề, đúng thứ tự", () => {
@@ -171,7 +199,7 @@ describe("buildMenu", () => {
     const list = [scr("/khach", "Danh sách khách hàng", "Khách hàng", "customer.read")];
     expect(flat(buildMenu(list, [])).some((i) => i.key === "customers")).toBe(false);
     const own = flat(buildMenu(list, [grant("customer.read")])).find((i) => i.key === "customers");
-    expect(own?.locked).toBe(LOCKED.customers);
+    expect(own?.locked).toEqual(LOCKED.customers);
   });
 
   it("Website: một mục, không dòng khóa; không vào được màn nào thì ẩn", () => {

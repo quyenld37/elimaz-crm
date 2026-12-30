@@ -18,8 +18,8 @@ Làm lần lượt từ việc 1. Xong việc nào đánh dấu `[x]`. Phát sin
 
 Phần A, bán tại quầy:
 
-- [ ] A1. Menu Cửa hàng: mở Bán lẻ, Tìm hóa đơn, Trả hàng
-- [ ] A2. Màn Bán lẻ: lập hóa đơn
+- [x] A1. Menu Cửa hàng: đã mở Bán lẻ (30/12, màn giả, chờ chủ shop chốt). Tìm hóa đơn, Trả hàng mở cùng A4, A5; nút "+" trên đầu trang chưa có vì vỏ app không có nút này
+- [x] A2. Màn Bán lẻ: lập hóa đơn (30/12, màn giả, chờ chủ shop chốt)
 - [ ] A3. Danh sách hóa đơn bán lẻ, chi tiết hóa đơn
 - [ ] A4. Tìm hóa đơn
 - [ ] A5. Trả hàng, đổi hàng tại quầy
