@@ -96,13 +96,7 @@ function Status({ o, p, className }: { o: OrderListItem; p: RowProps; className?
     <StatusMenu
       o={withLink(menuOrder(o, pay.hold), o.codAmount)}
       can={p.can}
-      invoice={{
-        code: o.code,
-        delivered: o.label === "delivered",
-        total: o.grandTotal,
-        buyer: o.customerName,
-        createdAt: o.createdAt,
-      }}
+      invoice={{ id: o.id, code: o.code }}
       onAct={(act) => {
         p.onAct(act, o);
       }}

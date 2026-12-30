@@ -274,13 +274,7 @@ function View({
       o={menu}
       can={can}
       hide={["view", ...(mainAct === undefined ? [] : [mainAct])]}
-      invoice={{
-        code: o.code,
-        delivered: o.label === "delivered",
-        total: o.grandTotal,
-        buyer: o.customer?.fullName ?? "",
-        createdAt: o.createdAt,
-      }}
+      invoice={{ id: o.id, code: o.code }}
       onAct={act}
     >
       <Button variant="outline" size="lg" className="h-10 max-md:h-11" disabled={busy}>
@@ -754,7 +748,7 @@ function Total({
       {points.earned > 0 && (
         <p className="text-small text-muted-foreground">Đã cộng {formatCount(points.earned)} điểm cho khách</p>
       )}
-      <OrderInvoiceFact code={o.code} />
+      <OrderInvoiceFact orderId={o.id} />
       <PayAttemptBlock o={o} />
       {payLink !== undefined && <PayLinkButton o={o} item={payLink} onOpen={onPayLink} />}
       <LockedItems items={PAY_DEMO ? ["Sửa COD"] : [TEXT_PAY_LINK, "Sửa COD"]} />

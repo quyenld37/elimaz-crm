@@ -3,7 +3,7 @@
 // (chờ khách, ghi chú nội bộ, mở lại): lệnh chính xong là đơn đã có, lệnh nhỏ lỗi thì báo riêng, không tạo đơn lần hai.
 // layout "column": bản gọn trong khung phải Hộp chat (OrderColumn.tsx, compactBits.tsx). Khách của hội thoại cố định, chữ đang gõ và lệnh
 // đang chạy nằm trong ngăn nhớ (formMemory.ts) nên form bị tháo ra giữa chừng vẫn không mất, không gửi hai lần.
-import { InvoiceBuyerTab } from "../../shared/OrderInvoice";
+import { InvoiceBuyerTab, NO_BUYER, saveNewOrderBuyer } from "../../shared/OrderInvoice";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Lock, Plus, Printer, Save, TriangleAlert, X } from "lucide-react";
@@ -2158,12 +2158,20 @@ export function NewOrder({
   const close = () => {
     leave.guard(onClose);
   };
+  // Thông tin xuất hóa đơn điền lúc soạn: đơn có id rồi mới ghi được.
+  const [buyer, setBuyer] = useState(NO_BUYER);
   return (
     <FullDialog title="Thêm đơn hàng" text="Nhập khách, sản phẩm rồi lưu" onClose={close}>
       <div className="flex shrink-0 items-center gap-4 border-b bg-background px-4 py-2.5 md:px-6">
         <h2 className="text-2xl font-bold tracking-tight max-md:text-base">Thêm đơn hàng</h2>
         <div className="flex gap-2 max-md:hidden">
-          <InvoiceBuyerTab />
+          <InvoiceBuyerTab
+            value={buyer}
+            onChange={(v) => {
+              setBuyer(v);
+              leave.setDirty(true);
+            }}
+          />
           {LOCKED_TABS.map((t) => (
             <Button key={t} variant="ghost" size="sm" disabled>
               <Lock /> {t}
@@ -2178,7 +2186,10 @@ export function NewOrder({
         customerId={customerId}
         draft={draft}
         onDirty={leave.setDirty}
-        onSaved={onSaved}
+        onSaved={(o, print) => {
+          void saveNewOrderBuyer(o, buyer);
+          onSaved(o, print);
+        }}
         onOpenOrder={onOpenOrder}
       />
       {leave.ask}
