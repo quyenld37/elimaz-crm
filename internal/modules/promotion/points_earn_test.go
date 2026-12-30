@@ -151,18 +151,32 @@ func (e *earnEnv) send(discount int64, prices ...int64) sent {
 			Name: "Chị Lan", Phone: logging.Phone(testkit.FakePhone), Line: "12 Lê Lợi", ProvinceCode: "T01", WardCode: "T01001",
 		},
 	}
+	in.Lines = e.goods(prices...)
+	var o order.Order
+	e.must(func(tx pgx.Tx) error {
+		res, err := e.orders().Create(e.t.Context(), tx, in, e.by(""), e.now)
+		o = res.Order
+		return err //nolint:wrapcheck // test
+	})
+	return e.ship(o)
+}
+
+// goods tạo mỗi giá một món còn hàng, trả các dòng đơn mua mỗi món một chiếc.
+func (e *earnEnv) goods(prices ...int64) (lines []order.LineInput) {
+	e.t.Helper()
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
 		for _, p := range prices {
-			in.Lines = append(in.Lines, order.LineInput{VariantID: e.shop.Variant(e.t, tx, e.shop.Seller, p, 5), Quantity: 1})
+			lines = append(lines, order.LineInput{VariantID: e.shop.Variant(e.t, tx, e.shop.Seller, p, 5), Quantity: 1})
 		}
 		return nil
 	})
-	o := sent{shipment: uuid.New()}
-	e.must(func(tx pgx.Tx) error {
-		res, err := e.orders().Create(e.t.Context(), tx, in, e.by(""), e.now)
-		o.Order = res.Order
-		return err //nolint:wrapcheck // test
-	})
+	return lines
+}
+
+// ship gắn vận đơn giả cho đơn đã xác nhận.
+func (e *earnEnv) ship(confirmed order.Order) sent {
+	e.t.Helper()
+	o := sent{Order: confirmed, shipment: uuid.New()}
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
 		testkit.StubShipment(e.t, tx, o.ID, o.shipment)
 		return nil
@@ -467,12 +481,101 @@ func TestEarn_DeliveryReversed(t *testing.T) {
 // redeliver: đường ghi thật chưa giao lại được đơn đã đảo (sổ tồn chặn), nên đặt thẳng trạng thái rồi giao sự kiện.
 func (e *earnEnv) redeliver(o sent) {
 	e.t.Helper()
-	e.staff.ExecSQL(e.t, e.tenant, `UPDATE ord.orders SET status = 'delivered' WHERE id = $1`, o.ID)
+	e.jump(o, order.StatusDelivered, "order.delivered")
+}
+
+// jump đặt thẳng trạng thái đơn rồi giao sự kiện topic, cho bước mà đường ghi thật không đi được.
+func (e *earnEnv) jump(o sent, status, topic string) {
+	e.t.Helper()
+	e.staff.ExecSQL(e.t, e.tenant, `UPDATE ord.orders SET status = $2 WHERE id = $1`, o.ID, status)
 	if err := e.handle(events.StoredEvent{
-		ID: uuid.New(), TenantID: e.tenant, AggregateType: "order", AggregateID: o.ID.String(), Topic: "order.delivered",
+		ID: uuid.New(), TenantID: e.tenant, AggregateType: "order", AggregateID: o.ID.String(), Topic: topic,
 	}); err != nil {
 		e.t.Fatal(err)
 	}
+}
+
+// Đơn đã cộng điểm rồi thành đơn hủy: trừ hết, sổ ghi nguyên nhân cancelled; sự kiện đảo giao đến sau không trừ lần nữa.
+// Hàng của đơn đã đảo giao đang trên đường về nên module order không cho hủy: đặt thẳng trạng thái.
+func TestEarn_Cancelled(t *testing.T) {
+	t.Parallel()
+	e := newEarnEnv(t)
+	o := e.delivered(450_000)
+	e.reverse(o)
+	e.jump(o, order.StatusCancelled, "order.cancelled")
+	want := []string{"earn 45/0=45", "earn_reversal cancelled -45/0=0"}
+	e.wantBook("đơn hủy", want...)
+	e.feed()
+	e.wantBook("đảo giao đến sau", want...)
+}
+
+// Đổi món 150.000đ lấy món 200.000đ: đơn thay thế giao xong thì tích theo tiền hàng của nó, đơn gốc chỉ mất điểm của món
+// đổi khi kho nhận lại món đó.
+func TestEarn_Exchange(t *testing.T) {
+	t.Parallel()
+	e := newEarnEnv(t)
+	o := e.delivered(300_000, 150_000)
+	repl := order.CreateInput{IdempotencyKey: uuid.New(), Lines: e.goods(200_000)}
+	var r order.Return
+	var replacement order.Order
+	e.must(func(tx pgx.Tx) (err error) {
+		if r, err = e.orders().CreateReturn(t.Context(), tx, e.shop.Seller, o.ID, order.CreateReturnInput{
+			Kind: order.ReturnExchange, Reason: "đổi cỡ", Replacement: &repl,
+			Lines: []order.ReturnLineInput{{OrderItemID: o.Items[1].ID, Quantity: 1}},
+		}, e.by(""), e.now); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		replacement, err = order.Get(t.Context(), tx, e.shop.Seller, *r.ReplacementOrderID)
+		return err //nolint:wrapcheck // test
+	})
+	e.feed()
+	e.wantBook("mới tạo phiếu đổi", "earn 45/0=45")
+	e.deliver(e.ship(replacement))
+	e.feed()
+	e.wantBook("đơn thay thế giao xong", "earn 45/0=45", "earn 20/0=65")
+	e.must(func(tx pgx.Tx) error { return e.receive(tx, r) })
+	e.feed()
+	e.wantBook("kho nhận món đổi", "earn 45/0=45", "earn 20/0=65", "earn_reversal returned -15/0=50")
+	list, _ := e.entries(e.cust, nil, 2)
+	if back, earned := list[0].OrderID, list[1].OrderID; back == nil || *back != o.ID || earned == nil || *earned != replacement.ID {
+		t.Errorf("dòng trừ của đơn %v, dòng cộng của đơn %v; mong %s, %s", back, earned, o.ID, replacement.ID)
+	}
+}
+
+// Khách gộp vào hồ sơ khác khi đơn đang giao: điểm ghi ở hồ sơ của đơn, cả nhóm cùng thấy; hạng tính theo tiền mua của cả
+// nhóm; trả hàng thì trừ hồ sơ của đơn trước, thiếu mới lấy ở hồ sơ kia, không ghi trừ thiếu khi nhóm còn đủ.
+func TestEarn_MergedProfile(t *testing.T) {
+	t.Parallel()
+	e := newEarnEnv(t)
+	merged, root, stranger := e.cust, e.customer(), e.customer()
+	o := e.send(0, 1_990_000)
+	e.merge(root, merged)
+	e.deliver(o)
+	e.feed()
+	own := func(what string, wantMerged, wantRoot int) {
+		t.Helper()
+		if m, r := e.own(merged), e.own(root); m != wantMerged || r != wantRoot {
+			t.Fatalf("%s: hồ sơ bị gộp %d, gốc %d; mong %d, %d", what, m, r, wantMerged, wantRoot)
+		}
+		e.wantPoints(what+", xem từ gốc", root, wantMerged+wantRoot)
+		e.wantPoints(what+", xem từ hồ sơ bị gộp", merged, wantMerged+wantRoot)
+	}
+	own("đơn của hồ sơ bị gộp", 199, 0)
+	e.cust = root
+	e.delivered(20_000) // cả nhóm đủ 2.000.000đ: Bạc ×1,5
+	own("đơn của gốc", 199, 3)
+	e.give(root, 100)
+	if _, err := e.adjust(merged, -50); err != nil {
+		t.Fatal(err)
+	}
+	own("khách tiêu bớt", 149, 103)
+	e.giveBack(o, 0)
+	e.feed()
+	own("trả đơn của hồ sơ bị gộp", 0, 53)
+	if n := e.count(`SELECT count(*) FROM promotion.point_entries WHERE shortfall <> 0`); n != 0 {
+		t.Errorf("%d dòng trừ thiếu, mong 0", n)
+	}
+	e.wantPoints("khách ngoài nhóm", stranger, 0)
 }
 
 // Khách đã tiêu 40 trong 45 điểm rồi đơn bị đảo: về 0, ghi phần thiếu 40; sự kiện sau không trừ tiếp. Giao lại thì chỉ
