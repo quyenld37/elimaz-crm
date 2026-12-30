@@ -35,8 +35,8 @@ func (h *handler) RecordShipmentLoss(ctx context.Context, req *gen.RecordShipmen
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của fulfillment
 			}
-			after := v.AuditFields()
-			after["outcome"], after["note"] = string(req.Outcome), logging.ScrubText(req.Note.Or(""))
+			after := v.AuditFields() // ghi chú nằm ở "reason": audit che trắng khóa "note"
+			after["outcome"], after["reason"] = string(req.Outcome), logging.ScrubText(req.Note.Or(""))
 			return shipmentViewOut(v), h.audit(ctx, tx, u, "fulfillment.shipment.loss", "shipment", v.ID, nil, after)
 		})
 	if err != nil {

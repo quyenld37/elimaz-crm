@@ -73,7 +73,7 @@ func TestRecordShipmentLossAPI(t *testing.T) {
 		t.Fatalf("ghi mất = %d %s\nlần hai = %d %s", c1, b1, c2, b2)
 	}
 	if n := e.count(`SELECT count(*) FROM identity.audit_logs WHERE action = 'fulfillment.shipment.loss'
-		AND after->>'outcome' = 'lost' AND after->>'note' LIKE 'SPX%' AND after->>'note' NOT LIKE '%0912345678%'`); n != 1 {
+		AND after->>'outcome' = 'lost' AND after->>'reason' LIKE 'SPX%' AND after->>'reason' NOT LIKE '%0912345678%'`); n != 1 {
 		t.Fatalf("audit = %d, muốn 1", n)
 	}
 	if n := e.count(`SELECT count(*) FROM ord.returns WHERE shipment_id = $1 AND kind = 'carrier_return' AND carrier_fault
