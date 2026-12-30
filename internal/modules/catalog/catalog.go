@@ -99,10 +99,10 @@ type ProductInput struct {
 	CheckShelf bool
 }
 
-// DefaultUnit là đơn vị tính của mẫu khi người tạo không nhập (mặc định của cột catalog.products.unit, migration 0897).
+// DefaultUnit là đơn vị tính của mẫu khi người tạo không nhập (mặc định của cột catalog.products.unit, migration 0901).
 const DefaultUnit = "Chiếc"
 
-// MaxUnit là số ký tự tối đa của đơn vị tính (CHECK ở migration 0897).
+// MaxUnit là số ký tự tối đa của đơn vị tính (CHECK ở migration 0901).
 const MaxUnit = 50
 
 // Giới hạn của mỗi số đo (mm = cm một chữ số thập phân: 0,1–1000,0 cm; CHECK ở
