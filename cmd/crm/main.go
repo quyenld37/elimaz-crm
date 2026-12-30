@@ -42,6 +42,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
+	"elimaz.com.vn/crm/internal/modules/invoice"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/platform/commands"
@@ -252,7 +253,7 @@ func newInbound(reg *metrics.Registry, bus selftest.Publisher, m3 m3Parts, m4 m4
 // chỉ khi có IMAGER_URL, thiếu thì lệnh chờ trong hàng đợi), lệnh thử command.selftest (bên ngoài tại chỗ, không
 // gửi gì thật, chỉ khi CRM_ENV khác production) và lệnh của M3 (m3.Commands, gồm hai lệnh vận chuyển của M1
 // fulfillment.create_shipment, fulfillment.refresh_status khi carrier.Adapters có adapter; Task M1-31, M3-04, 129).
-// inv là lệnh gọi hãng hóa đơn điện tử của module invoice (HD-1: kiểm kết nối).
+// inv là lệnh gọi hãng hóa đơn điện tử của module invoice (HD-1: kiểm kết nối; HD-4: phát hành, hỏi lại, lịch hỏi lại).
 func newCommands(cfg config.Config, d *db.DB, reg *metrics.Registry, bus realtime.Bus, evs *events.Registry,
 	m3 m3Parts, m4 m4Parts, m6 m6Parts, m7 m7Parts, inv []commands.Handler, logger *slog.Logger,
 ) ([]commands.Handler, error) {
@@ -320,7 +321,7 @@ func runWorker(ctx context.Context, d *db.DB, reg *metrics.Registry, flusher *me
 	}
 	// Lịch platform.data_deletion (Task 179): xóa dữ liệu đăng nhập Facebook theo yêu cầu của Meta, không tenant, 60 s.
 	for _, s := range slices.Concat(mods.Schedules, mods.M3.Schedules, mods.M4.Schedules, mods.M6.Schedules,
-		[]schedules.Schedule{dataDeletionProcessor().Schedule()}) {
+		mods.Invoice.Schedules(), []schedules.Schedule{dataDeletionProcessor().Schedule()}) {
 		if err := plan.Define(s); err != nil {
 			return fmt.Errorf("định nghĩa lịch %s: %w", s.Name, err)
 		}
@@ -423,6 +424,8 @@ func alertSchedules(plan *schedules.Registry, d *db.DB, cfg config.Config, logge
 		alerts, digest, inventory.NewShortageAlertCommand(alerter, logger), inventory.NewStockMismatchCommand(alerter, logger),
 		inventory.NewFlashMismatchCommand(alerter, logger),
 		fulfillment.NewAuthAlertCommand(alerter, logger), fulfillment.NewTrackAlertCommand(d, alerter, logger),
+		// Hãng hóa đơn điện tử không nhận tài khoản lúc phát hành (HD-4): lệnh do lệnh invoice.issue ghi.
+		invoice.NewAuthAlertCommand(alerter, logger),
 		// Cảnh báo hãng sửa Thành công sang Đang chuyển hoàn (Task M3-27): lệnh do tác động delivery_reversed ghi.
 		fulfillment.NewCorrectedAlertCommand(alerter, logger),
 		cash.NewRemittedReturnedAlertCommand(alerter),

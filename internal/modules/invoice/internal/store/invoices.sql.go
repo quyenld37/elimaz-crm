@@ -314,6 +314,53 @@ func (q *Queries) InvoiceOrders(ctx context.Context, ids []uuid.UUID) ([]uuid.UU
 	return items, nil
 }
 
+const issueTarget = `-- name: IssueTarget :one
+SELECT i.id, i.ref, i.kind, i.status, i.issue_attempt, i.buyer_name, i.buyer_phone, i.buyer_address, i.buyer_tax_code,
+       i.pay_method, i.total, i.sold_at, coalesce(o.ref, '') AS origin_ref
+FROM invoice.invoices AS i
+LEFT JOIN invoice.invoices AS o ON o.id = i.origin_id
+WHERE i.id = $1
+`
+
+type IssueTargetRow struct {
+	ID           uuid.UUID
+	Ref          string
+	Kind         string
+	Status       string
+	IssueAttempt int32
+	BuyerName    string
+	BuyerPhone   string
+	BuyerAddress string
+	BuyerTaxCode string
+	PayMethod    string
+	Total        int64
+	SoldAt       time.Time
+	OriginRef    string
+}
+
+// Hóa đơn cho lệnh gửi hãng, hỏi hãng (không lọc phạm vi xem: lệnh nền). origin_ref là mã tham chiếu hóa đơn gốc của
+// hóa đơn điều chỉnh.
+func (q *Queries) IssueTarget(ctx context.Context, id uuid.UUID) (IssueTargetRow, error) {
+	row := q.db.QueryRow(ctx, issueTarget, id)
+	var i IssueTargetRow
+	err := row.Scan(
+		&i.ID,
+		&i.Ref,
+		&i.Kind,
+		&i.Status,
+		&i.IssueAttempt,
+		&i.BuyerName,
+		&i.BuyerPhone,
+		&i.BuyerAddress,
+		&i.BuyerTaxCode,
+		&i.PayMethod,
+		&i.Total,
+		&i.SoldAt,
+		&i.OriginRef,
+	)
+	return i, err
+}
+
 const listInvoiceEvents = `-- name: ListInvoiceEvents :many
 SELECT e.at, e.kind, e.by, coalesce(u.display_name, '') AS by_name
 FROM invoice.invoice_events AS e
@@ -637,6 +684,72 @@ func (q *Queries) LockSaleInvoiceOfOrder(ctx context.Context, orderID uuid.UUID)
 	return i, err
 }
 
+const markInvoiceIssued = `-- name: MarkInvoiceIssued :execrows
+UPDATE invoice.invoices
+SET status = 'issued', action = CASE WHEN kind = 'adjust' THEN 'adjust' ELSE 'issue' END, number = $1,
+    tax_auth_code = NULLIF($2::text, ''), issued_at = $3, error_text = '',
+    version = version + 1, updated_at = now()
+WHERE id = $4 AND status IN ('draft', 'issuing')
+`
+
+type MarkInvoiceIssuedParams struct {
+	Number      pgtype.Text
+	TaxAuthCode string
+	IssuedAt    *time.Time
+	ID          uuid.UUID
+}
+
+// Hãng đã cấp số: Nháp hoặc Đang phát hành → Đã phát hành. tax_auth_code rỗng: chưa có mã cơ quan thuế (hỏi lại sau).
+// 0 dòng: hóa đơn đã phát hành từ trước hoặc không còn.
+func (q *Queries) MarkInvoiceIssued(ctx context.Context, arg MarkInvoiceIssuedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markInvoiceIssued,
+		arg.Number,
+		arg.TaxAuthCode,
+		arg.IssuedAt,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const pollInvoices = `-- name: PollInvoices :many
+SELECT id
+FROM invoice.invoices
+WHERE (status = 'issuing' AND updated_at < $1)
+   OR (status = 'issued' AND tax_auth_code IS NULL)
+ORDER BY updated_at, id
+LIMIT $2::int
+`
+
+type PollInvoicesParams struct {
+	StuckBefore time.Time
+	Lim         int32
+}
+
+// Hóa đơn cần hỏi lại hãng: Đang phát hành mà không đổi gì từ trước @stuck_before, và Đã phát hành chưa có mã cơ quan
+// thuế; cũ trước.
+func (q *Queries) PollInvoices(ctx context.Context, arg PollInvoicesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, pollInvoices, arg.StuckBefore, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const saleInvoiceOfOrder = `-- name: SaleInvoiceOfOrder :one
 SELECT id, status
 FROM invoice.invoices
@@ -654,6 +767,75 @@ func (q *Queries) SaleInvoiceOfOrder(ctx context.Context, orderID uuid.UUID) (Sa
 	var i SaleInvoiceOfOrderRow
 	err := row.Scan(&i.ID, &i.Status)
 	return i, err
+}
+
+const setInvoiceTaxAuthCode = `-- name: SetInvoiceTaxAuthCode :execrows
+UPDATE invoice.invoices
+SET tax_auth_code = $1, version = version + 1, updated_at = now()
+WHERE id = $2 AND status = 'issued' AND tax_auth_code IS NULL AND $1::text <> ''
+`
+
+type SetInvoiceTaxAuthCodeParams struct {
+	TaxAuthCode pgtype.Text
+	ID          uuid.UUID
+}
+
+// Điền mã cơ quan thuế cho hóa đơn đã phát hành chưa có mã.
+func (q *Queries) SetInvoiceTaxAuthCode(ctx context.Context, arg SetInvoiceTaxAuthCodeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setInvoiceTaxAuthCode, arg.TaxAuthCode, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const settleIssue = `-- name: SettleIssue :execrows
+UPDATE invoice.invoices
+SET status = $1,
+    action = CASE WHEN kind = 'adjust' THEN 'adjust' WHEN $1::text = 'issuing' THEN 'issue' ELSE 'draft' END,
+    error_text = $2, version = version + 1, updated_at = now()
+WHERE id = $3 AND status = 'issuing' AND issue_attempt = $4
+`
+
+type SettleIssueParams struct {
+	Status    string
+	ErrorText string
+	ID        uuid.UUID
+	Attempt   int32
+}
+
+// Kết thúc (hoặc ghi chú) lần phát hành @attempt của hóa đơn còn Đang phát hành: về draft (chưa gửi được), về todo (hãng
+// từ chối), hoặc giữ issuing kèm câu "chưa rõ kết quả". 0 dòng: hóa đơn đã sang bước khác, không đổi gì.
+func (q *Queries) SettleIssue(ctx context.Context, arg SettleIssueParams) (int64, error) {
+	result, err := q.db.Exec(ctx, settleIssue,
+		arg.Status,
+		arg.ErrorText,
+		arg.ID,
+		arg.Attempt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const startIssue = `-- name: StartIssue :one
+
+UPDATE invoice.invoices
+SET status = 'issuing', action = CASE WHEN kind = 'adjust' THEN 'adjust' ELSE 'issue' END, error_text = '',
+    issue_attempt = issue_attempt + 1, version = version + 1, updated_at = now()
+WHERE id = $1 AND status = 'draft'
+RETURNING issue_attempt
+`
+
+// Phát hành (PR HD-4). Mọi câu đổi trạng thái có điều kiện trạng thái (và lần phát hành): lệnh cũ, lệnh chạy lại không
+// đổi được hóa đơn đã sang bước khác.
+// Nháp → Đang phát hành, lần phát hành + 1 (bên gọi đã khóa dòng). 0 dòng: hóa đơn không còn là nháp.
+func (q *Queries) StartIssue(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, startIssue, id)
+	var issue_attempt int32
+	err := row.Scan(&issue_attempt)
+	return issue_attempt, err
 }
 
 const updateRebuiltInvoice = `-- name: UpdateRebuiltInvoice :exec

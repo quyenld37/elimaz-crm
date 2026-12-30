@@ -112,18 +112,28 @@ func (s *Service) checkTarget(ctx context.Context, tenantID, id uuid.UUID) (Acco
 	case row.ID != id || len(row.CredentialEnc) == 0 || row.CredentialUpdatedAt == nil:
 		return Account{}, nil, time.Time{}, errCheckSkip{reasonEntityGone}
 	}
+	acc, provider, err := s.accountOf(tenantID, row)
+	if err != nil {
+		return Account{}, nil, time.Time{}, err
+	}
+	return acc, provider, *row.CredentialUpdatedAt, nil
+}
+
+// accountOf mở tài khoản hãng của dòng pháp nhân row (đã có mật khẩu) và tra hãng. errCheckSkip khi hãng không bật ở máy
+// chủ này hoặc không mở được mật khẩu.
+func (s *Service) accountOf(tenantID uuid.UUID, row store.GetEntityRow) (Account, Provider, error) { //nolint:ireturn // hãng theo khóa
 	provider, ok := s.d.Providers.Get(row.Provider)
 	if !ok {
-		return Account{}, nil, time.Time{}, errCheckSkip{reasonNoProvider}
+		return Account{}, nil, errCheckSkip{reasonNoProvider}
 	}
 	password, err := s.open(row)
 	if err != nil {
-		return Account{}, nil, time.Time{}, errCheckSkip{reasonDecrypt}
+		return Account{}, nil, errCheckSkip{reasonDecrypt}
 	}
 	return Account{
 		TenantID: tenantID, EntityID: row.ID, TaxCode: row.TaxCode, Username: row.Username, Password: password,
 		Series: row.Series,
-	}, provider, *row.CredentialUpdatedAt, nil
+	}, provider, nil
 }
 
 // OnDone ghi kết quả kiểm trong transaction đổi lệnh sang done: chỉ khi tài khoản chưa đổi từ lúc lệnh đọc (lệnh kiểm

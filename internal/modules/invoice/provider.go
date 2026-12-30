@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -59,8 +60,11 @@ type Account struct {
 	Series   string
 }
 
-// DocumentLine là một dòng của chứng từ. Tiền là đồng.
+// DocumentLine là một dòng của chứng từ. Tiền là đồng. Kind là loại dòng (LineItem, LineShipping, LineDiscount); Code là
+// mã hàng, rỗng ở dòng phí vận chuyển, chiết khấu.
 type DocumentLine struct {
+	Kind      string `json:"kind,omitempty"`
+	Code      string `json:"code,omitempty"`
 	Name      string `json:"name"`
 	Unit      string `json:"unit"`
 	Qty       int64  `json:"qty"`
@@ -68,14 +72,31 @@ type DocumentLine struct {
 	Amount    int64  `json:"amount"`
 }
 
+// DocumentBuyer là người mua ghi trên chứng từ gửi hãng: dữ liệu cá nhân, chỉ đi tới hãng, không ghi log, audit.
+type DocumentBuyer struct {
+	Name    string `json:"name"`
+	TaxCode string `json:"taxCode,omitempty"`
+	Address string `json:"address,omitempty"`
+	Phone   string `json:"phone,omitempty"`
+}
+
 // Document là chứng từ gửi hãng. Ref là khóa chống trùng phía hãng: gửi lại cùng Ref không ra hóa đơn thứ hai.
-// OriginRef là Ref của hóa đơn gốc khi Kind = KindAdjust.
+// OriginRef là Ref của hóa đơn gốc khi Kind = KindAdjust. PayMethod là chữ hình thức thanh toán ("TM", "CK", "TM / CK");
+// SoldAt là giờ bán (giờ tạo đơn).
 type Document struct {
 	Ref       string         `json:"ref"`
 	Kind      string         `json:"kind"`
 	OriginRef string         `json:"originRef,omitempty"`
+	Buyer     DocumentBuyer  `json:"buyer"`
+	PayMethod string         `json:"payMethod,omitempty"`
+	SoldAt    time.Time      `json:"soldAt"`
 	Total     int64          `json:"total"`
 	Lines     []DocumentLine `json:"lines"`
+}
+
+// LogValue chỉ để lộ mã tham chiếu, loại và số dòng khi chứng từ bị ghi log: người mua và dòng hàng không vào log.
+func (d Document) LogValue() slog.Value {
+	return slog.GroupValue(slog.String("ref", d.Ref), slog.String("kind", d.Kind), slog.Int("lines", len(d.Lines)))
 }
 
 // Issued là kết quả phát hành ở hãng. TaxAuthCode rỗng: hãng đã cấp số nhưng chưa có mã cơ quan thuế (Lookup lại sau).

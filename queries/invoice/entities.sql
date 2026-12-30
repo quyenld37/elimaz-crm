@@ -45,3 +45,10 @@ WHERE id = @id;
 UPDATE invoice.entities
 SET status = @status, last_check_at = now(), version = version + 1, updated_at = now()
 WHERE id = @id AND credential_updated_at = @credential_updated_at;
+
+-- name: MarkEntityAuthFailed :execrows
+-- Hãng không nhận tài khoản lúc phát hành (PR HD-4): chỉ ghi khi tài khoản chưa đổi từ lúc lệnh đọc và pháp nhân chưa ở
+-- auth_failed. 1 dòng: vừa chuyển, bên gọi ghi lệnh cảnh báo.
+UPDATE invoice.entities
+SET status = 'auth_failed', last_check_at = now(), version = version + 1, updated_at = now()
+WHERE id = @id AND credential_updated_at = @credential_updated_at AND status <> 'auth_failed';

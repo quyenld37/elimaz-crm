@@ -188,6 +188,27 @@ func (q *Queries) LockEntity(ctx context.Context) (LockEntityRow, error) {
 	return i, err
 }
 
+const markEntityAuthFailed = `-- name: MarkEntityAuthFailed :execrows
+UPDATE invoice.entities
+SET status = 'auth_failed', last_check_at = now(), version = version + 1, updated_at = now()
+WHERE id = $1 AND credential_updated_at = $2 AND status <> 'auth_failed'
+`
+
+type MarkEntityAuthFailedParams struct {
+	ID                  uuid.UUID
+	CredentialUpdatedAt *time.Time
+}
+
+// Hãng không nhận tài khoản lúc phát hành (PR HD-4): chỉ ghi khi tài khoản chưa đổi từ lúc lệnh đọc và pháp nhân chưa ở
+// auth_failed. 1 dòng: vừa chuyển, bên gọi ghi lệnh cảnh báo.
+func (q *Queries) MarkEntityAuthFailed(ctx context.Context, arg MarkEntityAuthFailedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markEntityAuthFailed, arg.ID, arg.CredentialUpdatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateEntity = `-- name: UpdateEntity :exec
 UPDATE invoice.entities
 SET name = $1, tax_code = $2, address = $3, place = $4, active = $5, series = $6,

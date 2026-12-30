@@ -158,3 +158,57 @@ ON CONFLICT (tenant_id, order_id)
 DO UPDATE SET wants_invoice = excluded.wants_invoice, kind = excluded.kind, name = excluded.name,
               tax_code = excluded.tax_code, address = excluded.address, receiver = excluded.receiver,
               phone = excluded.phone, email = excluded.email, updated_by = excluded.updated_by, updated_at = now();
+
+-- Phát hành (PR HD-4). Mọi câu đổi trạng thái có điều kiện trạng thái (và lần phát hành): lệnh cũ, lệnh chạy lại không
+-- đổi được hóa đơn đã sang bước khác.
+
+-- name: StartIssue :one
+-- Nháp → Đang phát hành, lần phát hành + 1 (bên gọi đã khóa dòng). 0 dòng: hóa đơn không còn là nháp.
+UPDATE invoice.invoices
+SET status = 'issuing', action = CASE WHEN kind = 'adjust' THEN 'adjust' ELSE 'issue' END, error_text = '',
+    issue_attempt = issue_attempt + 1, version = version + 1, updated_at = now()
+WHERE id = @id AND status = 'draft'
+RETURNING issue_attempt;
+
+-- name: IssueTarget :one
+-- Hóa đơn cho lệnh gửi hãng, hỏi hãng (không lọc phạm vi xem: lệnh nền). origin_ref là mã tham chiếu hóa đơn gốc của
+-- hóa đơn điều chỉnh.
+SELECT i.id, i.ref, i.kind, i.status, i.issue_attempt, i.buyer_name, i.buyer_phone, i.buyer_address, i.buyer_tax_code,
+       i.pay_method, i.total, i.sold_at, coalesce(o.ref, '') AS origin_ref
+FROM invoice.invoices AS i
+LEFT JOIN invoice.invoices AS o ON o.id = i.origin_id
+WHERE i.id = @id;
+
+-- name: SettleIssue :execrows
+-- Kết thúc (hoặc ghi chú) lần phát hành @attempt của hóa đơn còn Đang phát hành: về draft (chưa gửi được), về todo (hãng
+-- từ chối), hoặc giữ issuing kèm câu "chưa rõ kết quả". 0 dòng: hóa đơn đã sang bước khác, không đổi gì.
+UPDATE invoice.invoices
+SET status = @status,
+    action = CASE WHEN kind = 'adjust' THEN 'adjust' WHEN @status::text = 'issuing' THEN 'issue' ELSE 'draft' END,
+    error_text = @error_text, version = version + 1, updated_at = now()
+WHERE id = @id AND status = 'issuing' AND issue_attempt = @attempt;
+
+-- name: MarkInvoiceIssued :execrows
+-- Hãng đã cấp số: Nháp hoặc Đang phát hành → Đã phát hành. tax_auth_code rỗng: chưa có mã cơ quan thuế (hỏi lại sau).
+-- 0 dòng: hóa đơn đã phát hành từ trước hoặc không còn.
+UPDATE invoice.invoices
+SET status = 'issued', action = CASE WHEN kind = 'adjust' THEN 'adjust' ELSE 'issue' END, number = @number,
+    tax_auth_code = NULLIF(@tax_auth_code::text, ''), issued_at = @issued_at, error_text = '',
+    version = version + 1, updated_at = now()
+WHERE id = @id AND status IN ('draft', 'issuing');
+
+-- name: SetInvoiceTaxAuthCode :execrows
+-- Điền mã cơ quan thuế cho hóa đơn đã phát hành chưa có mã.
+UPDATE invoice.invoices
+SET tax_auth_code = @tax_auth_code, version = version + 1, updated_at = now()
+WHERE id = @id AND status = 'issued' AND tax_auth_code IS NULL AND @tax_auth_code::text <> '';
+
+-- name: PollInvoices :many
+-- Hóa đơn cần hỏi lại hãng: Đang phát hành mà không đổi gì từ trước @stuck_before, và Đã phát hành chưa có mã cơ quan
+-- thuế; cũ trước.
+SELECT id
+FROM invoice.invoices
+WHERE (status = 'issuing' AND updated_at < @stuck_before)
+   OR (status = 'issued' AND tax_auth_code IS NULL)
+ORDER BY updated_at, id
+LIMIT @lim::int;
