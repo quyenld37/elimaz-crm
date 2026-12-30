@@ -178,7 +178,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `customer.merge` | none | M2 | owner | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | none | M2 | owner | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | none | M2 | owner | Tạo, sửa nhãn khách và quy tắc nhãn |
-| `customer.points.adjust` | none | Tích điểm TD-1 | owner | Tặng, trừ điểm tay của khách; cấp thêm cho ai thì cấp ở màn Phân quyền |
+| `customer.points.adjust` | none | Tích điểm TD-1 | owner | Tặng, trừ điểm tay của khách; mặc định chỉ Chủ, cấp thêm cho ai thì tích dòng "Tặng, trừ điểm của khách" ở màn Phân quyền |
 | `order.update` | none | M2 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount`, đổi giá bán cần thêm `order.price` |
 | `order.confirm` | none | M2 | owner, controller, cs_lead, cs | Xác nhận đơn, chốt đơn nháp, mở lại đơn đã hủy (ADR-51) |
 | `order.cancel` | none | M2 | owner, controller, cs_lead, cs, director | Hủy đơn, xử lý yêu cầu hủy, đặt trạng thái chờ khách; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |

@@ -627,7 +627,7 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Xem tiền thu hộ và khoản phải hoàn | `cash.cod.read` | Kế toán, Giám đốc |
 | Ghi hoàn tiền cho khách | `cash.refunds.record` | Kế toán |
 
-**Dòng của module chỉ CRM có** (điều phối đặt tên 25/12, chủ shop xem lại khi chốt giao diện; ô tích sẵn theo bảng "Quyền của Hộp chat và CTV" ở `phan-quyen.md`). Thứ tự module: Hộp chat, Chăm sóc khách, Cộng tác viên, Live, Tiền hoàn. Mỗi module có một nhóm chức năng cùng tên. Viết tắt nhóm như mục 7 của tệp nội dung.
+**Dòng của module chỉ CRM có** (điều phối đặt tên 25/12, chủ shop xem lại khi chốt giao diện; ô tích sẵn theo bảng "Quyền của Hộp chat và CTV" ở `phan-quyen.md`). Thứ tự module: Hộp chat, Chăm sóc khách, Cộng tác viên, Live, Tiền hoàn, Tích điểm. Mỗi module có một nhóm chức năng cùng tên. Viết tắt nhóm như mục 7 của tệp nội dung.
 
 | Module | Dòng | Khóa chính | Trạng thái | Tích sẵn cho |
 |---|---|---|---|---|
@@ -654,6 +654,7 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Live | Vận hành phiên Live | `live.operate` | locked | |
 | Tiền hoàn | Xem tiền thu hộ và khoản phải hoàn | `cash.cod.read` | ready | KT, GĐ |
 | Tiền hoàn | Ghi hoàn tiền cho khách | `cash.refunds.record` | ready | KT |
+| Tích điểm | Tặng, trừ điểm của khách | `customer.points.adjust` | ready |  |
 | Website | Cài đặt website | `website.manage` | ready | GĐ |
 | Website | Nhận đơn từ website | `order.web_intake.manage` | ready | GĐ |
 
@@ -669,7 +670,7 @@ Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt C
 
 ## Quyền CRM có mà Nhanh không có dòng
 
-55 quyền: của CTV, Hộp chat, Live; đi kèm một dòng khác (ghi ở cột Ghi chú phía trên); hoặc của việc chưa có màn. Mở màn nào thì xếp dòng cho màn đó; chưa xếp thì chỉ tài khoản chủ có. `realtime.subscribe` mọi nhân viên đều có, không hiện.
+54 quyền: của CTV, Hộp chat, Live; đi kèm một dòng khác (ghi ở cột Ghi chú phía trên); hoặc của việc chưa có màn. Mở màn nào thì xếp dòng cho màn đó; chưa xếp thì chỉ tài khoản chủ có. `realtime.subscribe` mọi nhân viên đều có, không hiện.
 
 | Quyền | Việc |
 |---|---|
@@ -681,7 +682,6 @@ Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt C
 | `customer.merge` | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | Tạo, sửa nhãn khách và quy tắc nhãn |
-| `customer.points.adjust` | Tặng, trừ điểm tay của khách |
 | `order.discount.approve` | Duyệt đơn giảm tay vượt ngưỡng; tự lên đơn giảm vượt ngưỡng không phải chờ |
 | `fulfillment.auto_dispatch.manage` | Cài đặt tự gửi hãng (bật/tắt toàn shop, theo hãng, theo kênh; giữ đơn, khung giờ, ngưỡng luật, thẻ chặn/ưu tiên) và xem nhật ký đổi cài đặt |
 | `fulfillment.auto_dispatch.go_live` | Chuyển tự gửi từ chạy thử bóng sang gửi thật (chỉ Chủ; Quản lý vẫn tắt, bật chạy bóng, sửa ngưỡng) |

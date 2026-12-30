@@ -51,6 +51,9 @@ func TestLoyaltySettings_PermissionRequired(t *testing.T) {
 	if code, b := put(manager, body(0, 30000)); code != http.StatusConflict || b["error"] != "version_conflict" {
 		t.Errorf("version cũ: %d %v", code, b)
 	}
+	if code, b := put(manager, body(-1, 20000)); code != http.StatusBadRequest || b["error"] != "bad_request" {
+		t.Errorf("version âm: %d %v", code, b)
+	}
 	if code, b := put(manager, body(1, 0)); code != http.StatusUnprocessableEntity || b["error"] != "setting_out_of_range" || b["field"] != "earnUnit" {
 		t.Errorf("ô sai: %d %v", code, b)
 	}

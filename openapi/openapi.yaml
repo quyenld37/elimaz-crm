@@ -24524,7 +24524,7 @@ components:
         maxRedeemPct: {type: integer, description: 'Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn'}
         skipDiscounted: {type: boolean, description: 'Không tích cho đơn có chiết khấu hoặc mã giảm giá'}
         skipRedeemed: {type: boolean, description: 'Không tích cho đơn có tiêu điểm'}
-        version: {type: integer, format: int64}
+        version: {type: integer, format: int64, minimum: 0}
     PrintKind:
       type: string
       enum: [a4, a5, a4x4, k80, nhan, tra]

@@ -58,7 +58,7 @@ func tickedFor(key string) []string {
 	return ids
 }
 
-// TD-1: cài đặt tích điểm giữ mặc định của Nhanh; tặng, trừ điểm tay chỉ Chủ, cấp thêm ở màn Phân quyền.
+// TD-1: cài đặt tích điểm giữ mặc định của Nhanh; tặng, trừ điểm tay mặc định chỉ Chủ, cấp thêm ở màn Phân quyền.
 func TestDefaultRoles_Loyalty(t *testing.T) {
 	t.Parallel()
 	for p, want := range map[identity.Permission][]string{
