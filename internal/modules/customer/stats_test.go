@@ -376,6 +376,38 @@ func TestStatsFromSource(t *testing.T) {
 	e.expect("A sau order.delivery_reversed", a, wantStats{2, 1, 1, 440000, 5000})
 }
 
+// Hãng giao một phần: tổng tiền của khách bỏ món khách không nhận (như Lịch sử mua và báo cáo doanh thu), trước và sau
+// khi kho nhận phần còn lại; khách trả nốt món đã nhận thì chỉ còn phí giao.
+func TestStats_PartialDelivery(t *testing.T) {
+	t.Parallel()
+	e := newStatsEnv(t)
+	a := e.newCustomer("Khách A")
+	o := e.confirmed(a, 250000, 410000)
+	s := e.attach(o)
+	carrier := order.Actor{TenantID: e.tenant, Type: inventory.ActorCarrier}
+	var rest order.Return
+	e.app(func(tx pgx.Tx) error {
+		if _, err := e.ow().MarkDeliveredPartial(t.Context(), tx, e.shop.Seller, o.ID, s,
+			[]order.DeliveredLine{{OrderItemID: o.Items[0].ID, Qty: 1}}, carrier, e.now); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		var err error
+		rest, err = e.ow().CreatePartialReturn(t.Context(), tx, e.shop.Seller, o.ID, s,
+			[]order.ReturnLineInput{{OrderItemID: o.Items[1].ID, Quantity: 1}}, e.oa, e.now)
+		return err //nolint:wrapcheck // test
+	})
+	e.feed(false)
+	e.expect("sau khi giao 1 trong 2 món", a, wantStats{orders: 1, delivered: 1, spent: 280000})
+
+	e.app(func(tx pgx.Tx) error { return e.receiveAll(tx, rest, nil) })
+	e.feed(false)
+	e.expect("sau khi kho nhận món không giao", a, wantStats{orders: 1, delivered: 1, spent: 280000})
+
+	e.customerReturn(o, 0)
+	e.feed(false)
+	e.expect("sau khi khách trả món đã nhận", a, wantStats{orders: 1, delivered: 1, spent: 30000})
+}
+
 func sameTime(a, b *time.Time) bool {
 	if a == nil || b == nil {
 		return a == b

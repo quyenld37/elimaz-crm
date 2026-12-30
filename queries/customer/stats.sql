@@ -6,7 +6,9 @@
 -- order_count: đơn không draft, không cancelled; delivered_count: delivered; returned_count: returned (hoàn qua hãng —
 -- khách trả đủ đơn đã giao vẫn để đơn delivered). Đơn trả hàng (ADR-52) không tính.
 -- total_spent: Σ grand_total đơn delivered − Σ tiền hàng các dòng của phiếu customer_return/exchange đã restocked hoặc
--- closed của các đơn đó, không âm. Tính theo tiền hàng như báo cáo doanh thu: phí trả hàng không làm tăng total_spent.
+-- closed của các đơn đó − tiền hàng khách không nhận khi hãng giao một phần, không âm. Tính theo tiền hàng như báo cáo
+-- doanh thu: phí trả hàng không làm tăng total_spent. Phiếu partial_delivery có tiền hoàn 0 nên phần không nhận tính từ
+-- dòng đơn, floor(net_amount × số không nhận / quantity), cùng cách với Lịch sử mua (purchaseLinesSQL).
 -- last_order_at: created_at lớn nhất của các đơn được đếm. first_purchase_at, last_purchase_at: ngày mua đầu, cuối của
 -- đơn delivered chưa xóa; ngày mua của một đơn = lần sang 'delivered' cuối trong lịch sử trạng thái, không có dòng nào
 -- thì created_at của đơn.
@@ -23,6 +25,18 @@ refunds AS (
     WHERE r.kind IN ('customer_return', 'exchange')
       AND r.status IN ('restocked', 'closed')
 ),
+undelivered AS (
+    SELECT coalesce(sum(div(i.net_amount::numeric * u.qty, i.quantity)), 0)::bigint AS total
+    FROM (
+        SELECT ri.order_item_id, sum(ri.quantity) AS qty
+        FROM ord.returns_v AS r
+        JOIN ord.return_items_v AS ri ON ri.return_id = r.id
+        JOIN o ON o.id = r.order_id AND o.status = 'delivered'
+        WHERE r.kind = 'partial_delivery' AND r.status <> 'cancelled'
+        GROUP BY ri.order_item_id
+    ) AS u
+    JOIN ord.order_items_v AS i ON i.id = u.order_item_id
+),
 bought AS (
     SELECT coalesce((SELECT max(h.occurred_at)
                      FROM ord.order_status_history_v AS h
@@ -35,7 +49,7 @@ SELECT
     (count(*) FILTER (WHERE o.status = 'delivered'))::int                 AS delivered_count,
     (count(*) FILTER (WHERE o.status = 'returned'))::int                  AS returned_count,
     greatest(coalesce(sum(o.grand_total) FILTER (WHERE o.status = 'delivered'), 0)::bigint
-        - (SELECT total FROM refunds), 0)::bigint                         AS total_spent,
+        - (SELECT total FROM refunds) - (SELECT total FROM undelivered), 0)::bigint AS total_spent,
     -- Không đơn được đếm → 'epoch' (bên gọi dùng order_count = 0 để ghi NULL; sqlc không sinh kiểu rỗng cho max()).
     coalesce(max(o.created_at) FILTER (WHERE o.status NOT IN ('draft', 'cancelled')), 'epoch')::timestamptz
                                                                           AS last_order_at,
