@@ -27606,6 +27606,7 @@ func (*ErrorStatusCode) getLaunchRunRes()                   {}
 func (*ErrorStatusCode) getLegacyReturnRes()                {}
 func (*ErrorStatusCode) getLiveCommentContextRes()          {}
 func (*ErrorStatusCode) getLooksRes()                       {}
+func (*ErrorStatusCode) getLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) getMeRes()                          {}
 func (*ErrorStatusCode) getMyAccountRes()                   {}
 func (*ErrorStatusCode) getOpeningStocktakeRes()            {}
@@ -27804,6 +27805,7 @@ func (*ErrorStatusCode) publishProductsRes()                {}
 func (*ErrorStatusCode) putAffiliatePayoutProfileRes()      {}
 func (*ErrorStatusCode) putCarrierCredentialsRes()          {}
 func (*ErrorStatusCode) putCustomerTagRuleRes()             {}
+func (*ErrorStatusCode) putLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
 func (*ErrorStatusCode) putViewLimitsRes()                  {}
 func (*ErrorStatusCode) quoteStaffCampaignsRes()            {}
@@ -38217,6 +38219,108 @@ func (s *LostFilePage) SetNextCursor(val OptString) {
 }
 
 func (*LostFilePage) listLostFilesRes() {}
+
+// Cài đặt tích và tiêu điểm của shop.
+// Ref: #/components/schemas/LoyaltySettings
+type LoyaltySettings struct {
+	Enabled bool `json:"enabled"`
+	// Số đồng cho 1 điểm.
+	EarnUnit int64 `json:"earnUnit"`
+	// 1 điểm đáng bao nhiêu đồng.
+	RedeemValue int64 `json:"redeemValue"`
+	// Số điểm tiêu ít nhất mỗi lần.
+	MinRedeem int `json:"minRedeem"`
+	// Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn.
+	MaxRedeemPct int `json:"maxRedeemPct"`
+	// Không tích cho đơn có chiết khấu hoặc mã giảm giá.
+	SkipDiscounted bool `json:"skipDiscounted"`
+	// Không tích cho đơn có tiêu điểm.
+	SkipRedeemed bool  `json:"skipRedeemed"`
+	Version      int64 `json:"version"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *LoyaltySettings) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetEarnUnit returns the value of EarnUnit.
+func (s *LoyaltySettings) GetEarnUnit() int64 {
+	return s.EarnUnit
+}
+
+// GetRedeemValue returns the value of RedeemValue.
+func (s *LoyaltySettings) GetRedeemValue() int64 {
+	return s.RedeemValue
+}
+
+// GetMinRedeem returns the value of MinRedeem.
+func (s *LoyaltySettings) GetMinRedeem() int {
+	return s.MinRedeem
+}
+
+// GetMaxRedeemPct returns the value of MaxRedeemPct.
+func (s *LoyaltySettings) GetMaxRedeemPct() int {
+	return s.MaxRedeemPct
+}
+
+// GetSkipDiscounted returns the value of SkipDiscounted.
+func (s *LoyaltySettings) GetSkipDiscounted() bool {
+	return s.SkipDiscounted
+}
+
+// GetSkipRedeemed returns the value of SkipRedeemed.
+func (s *LoyaltySettings) GetSkipRedeemed() bool {
+	return s.SkipRedeemed
+}
+
+// GetVersion returns the value of Version.
+func (s *LoyaltySettings) GetVersion() int64 {
+	return s.Version
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *LoyaltySettings) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetEarnUnit sets the value of EarnUnit.
+func (s *LoyaltySettings) SetEarnUnit(val int64) {
+	s.EarnUnit = val
+}
+
+// SetRedeemValue sets the value of RedeemValue.
+func (s *LoyaltySettings) SetRedeemValue(val int64) {
+	s.RedeemValue = val
+}
+
+// SetMinRedeem sets the value of MinRedeem.
+func (s *LoyaltySettings) SetMinRedeem(val int) {
+	s.MinRedeem = val
+}
+
+// SetMaxRedeemPct sets the value of MaxRedeemPct.
+func (s *LoyaltySettings) SetMaxRedeemPct(val int) {
+	s.MaxRedeemPct = val
+}
+
+// SetSkipDiscounted sets the value of SkipDiscounted.
+func (s *LoyaltySettings) SetSkipDiscounted(val bool) {
+	s.SkipDiscounted = val
+}
+
+// SetSkipRedeemed sets the value of SkipRedeemed.
+func (s *LoyaltySettings) SetSkipRedeemed(val bool) {
+	s.SkipRedeemed = val
+}
+
+// SetVersion sets the value of Version.
+func (s *LoyaltySettings) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*LoyaltySettings) getLoyaltySettingsRes() {}
+func (*LoyaltySettings) putLoyaltySettingsRes() {}
 
 // MarkConversationReadNoContent is response for MarkConversationRead operation.
 type MarkConversationReadNoContent struct{}
@@ -60416,6 +60520,104 @@ func (s *PutCustomerTagRuleRequest) SetEnabled(val bool) {
 // SetConditions sets the value of Conditions.
 func (s *PutCustomerTagRuleRequest) SetConditions(val []TagConditionInput) {
 	s.Conditions = val
+}
+
+// Ref: #/components/schemas/PutLoyaltySettingsRequest
+type PutLoyaltySettingsRequest struct {
+	Enabled bool `json:"enabled"`
+	// Số đồng cho 1 điểm.
+	EarnUnit int64 `json:"earnUnit"`
+	// 1 điểm đáng bao nhiêu đồng.
+	RedeemValue int64 `json:"redeemValue"`
+	// Số điểm tiêu ít nhất mỗi lần.
+	MinRedeem int `json:"minRedeem"`
+	// Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn.
+	MaxRedeemPct int `json:"maxRedeemPct"`
+	// Không tích cho đơn có chiết khấu hoặc mã giảm giá.
+	SkipDiscounted bool `json:"skipDiscounted"`
+	// Không tích cho đơn có tiêu điểm.
+	SkipRedeemed bool  `json:"skipRedeemed"`
+	Version      int64 `json:"version"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *PutLoyaltySettingsRequest) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetEarnUnit returns the value of EarnUnit.
+func (s *PutLoyaltySettingsRequest) GetEarnUnit() int64 {
+	return s.EarnUnit
+}
+
+// GetRedeemValue returns the value of RedeemValue.
+func (s *PutLoyaltySettingsRequest) GetRedeemValue() int64 {
+	return s.RedeemValue
+}
+
+// GetMinRedeem returns the value of MinRedeem.
+func (s *PutLoyaltySettingsRequest) GetMinRedeem() int {
+	return s.MinRedeem
+}
+
+// GetMaxRedeemPct returns the value of MaxRedeemPct.
+func (s *PutLoyaltySettingsRequest) GetMaxRedeemPct() int {
+	return s.MaxRedeemPct
+}
+
+// GetSkipDiscounted returns the value of SkipDiscounted.
+func (s *PutLoyaltySettingsRequest) GetSkipDiscounted() bool {
+	return s.SkipDiscounted
+}
+
+// GetSkipRedeemed returns the value of SkipRedeemed.
+func (s *PutLoyaltySettingsRequest) GetSkipRedeemed() bool {
+	return s.SkipRedeemed
+}
+
+// GetVersion returns the value of Version.
+func (s *PutLoyaltySettingsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *PutLoyaltySettingsRequest) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetEarnUnit sets the value of EarnUnit.
+func (s *PutLoyaltySettingsRequest) SetEarnUnit(val int64) {
+	s.EarnUnit = val
+}
+
+// SetRedeemValue sets the value of RedeemValue.
+func (s *PutLoyaltySettingsRequest) SetRedeemValue(val int64) {
+	s.RedeemValue = val
+}
+
+// SetMinRedeem sets the value of MinRedeem.
+func (s *PutLoyaltySettingsRequest) SetMinRedeem(val int) {
+	s.MinRedeem = val
+}
+
+// SetMaxRedeemPct sets the value of MaxRedeemPct.
+func (s *PutLoyaltySettingsRequest) SetMaxRedeemPct(val int) {
+	s.MaxRedeemPct = val
+}
+
+// SetSkipDiscounted sets the value of SkipDiscounted.
+func (s *PutLoyaltySettingsRequest) SetSkipDiscounted(val bool) {
+	s.SkipDiscounted = val
+}
+
+// SetSkipRedeemed sets the value of SkipRedeemed.
+func (s *PutLoyaltySettingsRequest) SetSkipRedeemed(val bool) {
+	s.SkipRedeemed = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PutLoyaltySettingsRequest) SetVersion(val int64) {
+	s.Version = val
 }
 
 // Ref: #/components/schemas/PutShopProfileRequest

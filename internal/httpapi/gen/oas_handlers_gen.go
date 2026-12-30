@@ -19179,6 +19179,71 @@ func (s *Server) handleGetLooksRequest(args [0]string, argsEscaped bool, w http.
 	}
 }
 
+// handleGetLoyaltySettingsRequest handles getLoyaltySettings operation.
+//
+// Chỉ cần đăng nhập: form lên đơn cần đọc.
+//
+// GET /api/v1/settings/loyalty
+func (s *Server) handleGetLoyaltySettingsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err error
+	)
+
+	var rawBody []byte
+
+	var response GetLoyaltySettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetLoyaltySettingsOperation,
+			OperationSummary: "Cài đặt tích điểm; chưa lưu thì số mặc định, chương trình tắt, version 0 (TD-1)",
+			OperationID:      "getLoyaltySettings",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = struct{}
+			Response = GetLoyaltySettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetLoyaltySettings(ctx)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetLoyaltySettings(ctx)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetLoyaltySettingsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handleGetMeRequest handles getMe operation.
 //
 // Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -37064,6 +37129,106 @@ func (s *Server) handlePutCustomerTagRuleRequest(args [1]string, argsEscaped boo
 	}
 
 	if err := encodePutCustomerTagRuleResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handlePutLoyaltySettingsRequest handles putLoyaltySettings operation.
+//
+// Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;
+// redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.
+//
+// PUT /api/v1/settings/loyalty
+func (s *Server) handlePutLoyaltySettingsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PutLoyaltySettingsOperation,
+			ID:   "putLoyaltySettings",
+		}
+	)
+	params, err := decodePutLoyaltySettingsParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePutLoyaltySettingsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PutLoyaltySettingsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PutLoyaltySettingsOperation,
+			OperationSummary: "Ghi cài đặt tích điểm khi version còn khớp (sai → 409 version_conflict) (TD-1)",
+			OperationID:      "putLoyaltySettings",
+			Body:             request,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "Idempotency-Key",
+					In:   "header",
+				}: params.IdempotencyKey,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = *PutLoyaltySettingsRequest
+			Params   = PutLoyaltySettingsParams
+			Response = PutLoyaltySettingsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackPutLoyaltySettingsParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PutLoyaltySettings(ctx, request, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PutLoyaltySettings(ctx, request, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePutLoyaltySettingsResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)

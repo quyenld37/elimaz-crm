@@ -821,6 +821,10 @@ type GetLooksRes interface {
 	getLooksRes()
 }
 
+type GetLoyaltySettingsRes interface {
+	getLoyaltySettingsRes()
+}
+
 type GetMeRes interface {
 	getMeRes()
 }
@@ -1615,6 +1619,10 @@ type PutCarrierCredentialsRes interface {
 
 type PutCustomerTagRuleRes interface {
 	putCustomerTagRuleRes()
+}
+
+type PutLoyaltySettingsRes interface {
+	putLoyaltySettingsRes()
 }
 
 type PutShopProfileRes interface {

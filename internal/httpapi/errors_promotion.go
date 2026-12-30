@@ -50,6 +50,7 @@ func promotionError(err error) (status int, code string, ok bool) {
 		{promotion.ErrBatchManagedByWebsite, http.StatusConflict, codeBatchManagedByWeb},
 		{promotion.ErrRunInProgress, http.StatusConflict, codeRunInProgress},
 		{promotion.ErrInvalidGiftSettings, http.StatusUnprocessableEntity, codeInvalidGiftSettings},
+		{promotion.ErrSettingOutOfRange, http.StatusUnprocessableEntity, codeSettingOutOfRange},
 		{promotion.ErrNotEditable, http.StatusUnprocessableEntity, codeNotEditable},
 		{promotion.ErrNotADiscount, http.StatusUnprocessableEntity, codeNotADiscount},
 		{promotion.ErrFlashItemExists, http.StatusUnprocessableEntity, codeAlreadyExists},
@@ -64,7 +65,7 @@ func promotionError(err error) (status int, code string, ok bool) {
 }
 
 // promotionDetail: lỗi promotion có thân riêng: mã bị từ chối kèm lý do, danh sách mã trùng của đợt tự nhập (KM-1), món
-// flash sale thiếu hàng.
+// flash sale thiếu hàng, ô cài đặt tích điểm ngoài khoảng.
 func promotionDetail(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*promotion.RejectError](err); ok {
 		reason := string(e.Reason)
@@ -72,6 +73,9 @@ func promotionDetail(err error) (errorBody, int, bool) {
 	}
 	if e, ok := errors.AsType[*promotion.CodesTakenError](err); ok {
 		return errorBody{Error: codeCodeTaken, Codes: e.Codes}, http.StatusConflict, true
+	}
+	if e, ok := errors.AsType[*promotion.SettingOutOfRangeError](err); ok {
+		return errorBody{Error: codeSettingOutOfRange, Field: &e.Field}, http.StatusUnprocessableEntity, true
 	}
 	return flashShortageDetail(err)
 }

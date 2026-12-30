@@ -2069,6 +2069,15 @@ func (UnimplementedHandler) GetLooks(ctx context.Context, params GetLooksParams)
 	return r, ht.ErrNotImplemented
 }
 
+// GetLoyaltySettings implements getLoyaltySettings operation.
+//
+// Chỉ cần đăng nhập: form lên đơn cần đọc.
+//
+// GET /api/v1/settings/loyalty
+func (UnimplementedHandler) GetLoyaltySettings(ctx context.Context) (r GetLoyaltySettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetMe implements getMe operation.
 //
 // Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -4053,6 +4062,16 @@ func (UnimplementedHandler) PutCarrierCredentials(ctx context.Context, req *PutC
 //
 // PUT /api/v1/customer-tags/{tagId}/rule
 func (UnimplementedHandler) PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (r PutCustomerTagRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutLoyaltySettings implements putLoyaltySettings operation.
+//
+// Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;
+// redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.
+//
+// PUT /api/v1/settings/loyalty
+func (UnimplementedHandler) PutLoyaltySettings(ctx context.Context, req *PutLoyaltySettingsRequest, params PutLoyaltySettingsParams) (r PutLoyaltySettingsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -625,6 +625,9 @@ import type {
   GetLooksData,
   GetLooksErrors,
   GetLooksResponses,
+  GetLoyaltySettingsData,
+  GetLoyaltySettingsErrors,
+  GetLoyaltySettingsResponses,
   GetMeData,
   GetMeErrors,
   GetMeResponses,
@@ -1224,6 +1227,9 @@ import type {
   PutCustomerTagRuleData,
   PutCustomerTagRuleErrors,
   PutCustomerTagRuleResponses,
+  PutLoyaltySettingsData,
+  PutLoyaltySettingsErrors,
+  PutLoyaltySettingsResponses,
   PutShopProfileData,
   PutShopProfileErrors,
   PutShopProfileResponses,
@@ -2434,6 +2440,36 @@ export const putShopProfile = <ThrowOnError extends boolean = false>(
 ): RequestResult<PutShopProfileResponses, PutShopProfileErrors, ThrowOnError> =>
   (options.client ?? client).put<PutShopProfileResponses, PutShopProfileErrors, ThrowOnError>({
     url: "/api/v1/settings/shop",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Cài đặt tích điểm; chưa lưu thì số mặc định, chương trình tắt, version 0 (TD-1)
+ *
+ * Chỉ cần đăng nhập: form lên đơn cần đọc.
+ */
+export const getLoyaltySettings = <ThrowOnError extends boolean = false>(
+  options?: Options<GetLoyaltySettingsData, ThrowOnError>,
+): RequestResult<GetLoyaltySettingsResponses, GetLoyaltySettingsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetLoyaltySettingsResponses, GetLoyaltySettingsErrors, ThrowOnError>({
+    url: "/api/v1/settings/loyalty",
+    ...options,
+  });
+
+/**
+ * Ghi cài đặt tích điểm khi version còn khớp (sai → 409 version_conflict) (TD-1)
+ *
+ * Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000; redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.
+ */
+export const putLoyaltySettings = <ThrowOnError extends boolean = false>(
+  options: Options<PutLoyaltySettingsData, ThrowOnError>,
+): RequestResult<PutLoyaltySettingsResponses, PutLoyaltySettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutLoyaltySettingsResponses, PutLoyaltySettingsErrors, ThrowOnError>({
+    url: "/api/v1/settings/loyalty",
     ...options,
     headers: {
       "Content-Type": "application/json",

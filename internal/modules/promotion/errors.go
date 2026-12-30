@@ -35,6 +35,8 @@ var (
 	ErrRunInProgress = errors.New("promotion: lượt phát quà sinh nhật khác đang chạy")
 	// ErrInvalidGiftSettings: cài đặt quà sinh nhật ngoài giới hạn (mệnh giá, đơn tối thiểu, số ngày; Task 468).
 	ErrInvalidGiftSettings = errors.New("promotion: cài đặt quà sinh nhật không hợp lệ")
+	// ErrSettingOutOfRange: cài đặt tích điểm ngoài khoảng; lỗi cụ thể là *SettingOutOfRangeError (tên ô).
+	ErrSettingOutOfRange = errors.New("promotion: cài đặt ngoài khoảng cho phép")
 )
 
 // Reason là lý do mã bị từ chối (CouponRejectReason của hợp đồng API).
@@ -80,3 +82,15 @@ func (e *CodesTakenError) Error() string {
 
 // Is cho errors.Is(err, ErrCodeTaken).
 func (e *CodesTakenError) Is(target error) bool { return target == ErrCodeTaken }
+
+// SettingOutOfRangeError là chi tiết của ErrSettingOutOfRange: tên ô (như trong hợp đồng API).
+type SettingOutOfRangeError struct {
+	Field string
+}
+
+func (e *SettingOutOfRangeError) Error() string {
+	return fmt.Sprintf("promotion: cài đặt %s ngoài khoảng cho phép", e.Field)
+}
+
+// Is cho errors.Is(err, ErrSettingOutOfRange).
+func (e *SettingOutOfRangeError) Is(target error) bool { return target == ErrSettingOutOfRange }

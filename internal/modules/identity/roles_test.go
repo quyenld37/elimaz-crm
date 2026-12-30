@@ -58,6 +58,19 @@ func tickedFor(key string) []string {
 	return ids
 }
 
+// TD-1: cài đặt tích điểm giữ mặc định của Nhanh; tặng, trừ điểm tay chỉ Chủ, cấp thêm ở màn Phân quyền.
+func TestDefaultRoles_Loyalty(t *testing.T) {
+	t.Parallel()
+	for p, want := range map[identity.Permission][]string{
+		"promotion.loyalty.manage": {"controller", "cs_lead", "owner"},
+		"customer.points.adjust":   {"owner"},
+	} {
+		if got := rolesWith(p); !slices.Equal(got, want) {
+			t.Errorf("nhóm có %s = %v, mong %v", p, got, want)
+		}
+	}
+}
+
 // SP-2: đúng ba nhóm và Chủ xem được giá nhập, giá vốn; nhóm nào xem được nhật ký thao tác thì cũng xem được giá, vì nhật
 // ký sửa sản phẩm lưu cả giá nhập cũ và mới.
 func TestDefaultRoles_CostRead(t *testing.T) {
