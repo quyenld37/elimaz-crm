@@ -1,6 +1,7 @@
 package order_test
 
 import (
+	"bytes"
 	"errors"
 	"sync"
 	"testing"
@@ -611,26 +612,62 @@ func together(t *testing.T, what string, do ...func() error) {
 	}
 }
 
-// Không deadlock: tạo đơn tiêu điểm, sửa điểm của đơn khác và tặng, trừ tay của cùng khách chạy song song.
+// Không deadlock: tạo đơn tiêu điểm, sửa điểm của đơn khác, hủy đơn khác và tặng, trừ tay của cùng khách chạy song song.
+// Sửa, hủy giữ số dư điểm rồi mới chạm dòng khách (khóa ngoại của sổ điểm), tạo đơn thì ngược lại: khóa khách của đường tạo
+// mà là FOR UPDATE thì hai bên chờ nhau.
 func TestRedeem_LockOrder(t *testing.T) {
 	t.Parallel()
 	e := newRedeemEnv(t, 100000)
-	edited := e.order(1, 100)
+	edited, last := e.order(1, 100), e.order(1, 100)
 	check := e.wantNoDeadlock()
 	for i := range 100 {
 		in, points := e.input(1, 100), 100+100*(1+i%2)
 		var created order.CreateResult
 		var res order.EditResult
-		together(t, "tạo, sửa, tặng, trừ",
+		together(t, "tạo, sửa, hủy, tặng, trừ",
 			func() (err error) { created, err = e.createM2(in); return err },
 			func() (err error) { res, err = e.setPoints(edited, points); return err },
+			func() error { _, err := e.cancel(last); return err },
 			func() error { return e.adjust(e.cust, 50) },
 			func() error { return e.adjust(e.cust, -50) })
-		edited = res.Order
-		e.mustCancel(created.Order)
+		edited, last = res.Order, created.Order
 	}
 	check()
-	e.wantPoints("chỉ đơn sửa còn giữ điểm", 100000-edited.PointsRedeemed)
+	e.wantPoints("đơn sửa và đơn cuối còn giữ điểm", 100000-edited.PointsRedeemed-last.PointsRedeemed)
+}
+
+// Không deadlock với khách đã gộp: sửa đơn trừ điểm hồ sơ của đơn (mã lớn) rồi hồ sơ kia (mã nhỏ), song song với việc tính
+// lại chỉ số khóa cả nhóm theo mã tăng dần.
+func TestRedeem_LockOrderGroup(t *testing.T) {
+	t.Parallel()
+	e := newRedeemEnv(t, 0)
+	low, high := e.twoCustomers()
+	if bytes.Compare(low[:], high[:]) > 0 {
+		low, high = high, low
+	}
+	e.cust = high
+	e.give(low, 100)
+	e.give(high, 100)
+	if err := e.mergeInto(low, high); err != nil {
+		t.Fatal(err)
+	}
+	stats := func() error {
+		return e.app(func(tx pgx.Tx) error { return customerWriter().RecomputeStats(t.Context(), tx, high, e.now()) })
+	}
+	o := e.order(1, 0)
+	check := e.wantNoDeadlock()
+	for i := range 100 {
+		points := 200 * (1 - i%2)
+		together(t, "sửa điểm, tính chỉ số", stats, stats, func() error {
+			res, err := e.setPoints(o, points)
+			o = res.Order
+			return err
+		})
+	}
+	check()
+	if a, b := e.ownPoints(low), e.ownPoints(high); a != 100 || b != 100 {
+		t.Errorf("trả hết điểm: %d và %d, mong 100 và 100", a, b)
+	}
 }
 
 // earned ghi sẵn 1 điểm đã cộng nhờ đơn id, để lần consumer điểm chạy sau đó phải trừ lại (đơn chưa giao thành công).

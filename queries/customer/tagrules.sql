@@ -50,4 +50,4 @@ WHERE id = root_id
   AND id > @after
 ORDER BY id
 LIMIT @max_rows
-FOR UPDATE;
+FOR NO KEY UPDATE;

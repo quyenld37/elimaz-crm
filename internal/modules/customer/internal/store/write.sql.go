@@ -68,7 +68,7 @@ const lockCustomer = `-- name: LockCustomer :one
 SELECT c.tenant_id, c.root_id, c.full_name, c.birthday, c.version, (to_jsonb(c) ->> 'deleted_at' IS NULL)::bool AS live
 FROM customer.customers AS c
 WHERE c.id = $1
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type LockCustomerRow struct {
@@ -82,6 +82,8 @@ type LockCustomerRow struct {
 
 // live: hồ sơ chưa xóa mềm (Task 570, ADR-49); bên gọi coi hồ sơ đã xóa là không có. Đọc deleted_at qua to_jsonb để câu
 // chạy được cả trên lược đồ trước 0545 (test di trú dữ liệu cũ dựng đơn bằng mã hiện tại, như Task 516).
+// FOR NO KEY UPDATE (TD-5): đường tạo đơn giữ khóa này rồi mới khóa số dư điểm, mã giảm giá; đường sửa, hủy đơn giữ số dư
+// rồi chèn sổ điểm, lấy FOR KEY SHARE dòng khách qua khóa ngoại. FOR UPDATE ở đây làm hai đường chờ nhau (ADR-46).
 func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (LockCustomerRow, error) {
 	row := q.db.QueryRow(ctx, lockCustomer, id)
 	var i LockCustomerRow

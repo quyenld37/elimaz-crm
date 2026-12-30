@@ -53,6 +53,12 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
 
 - **Trong cùng một bảng:** theo khóa chính tăng dần (`… ORDER BY id FOR UPDATE`). Bảng có khóa chính ghép thì theo
   thứ tự các cột của khóa; với `stock_balances` trong một kho, đây chính là luật `variant_id` tăng dần của 04 mục 5.5.
+- **Dòng khách khóa bằng `FOR NO KEY UPDATE`** (Task 172, TD-5): chèn dòng có `customer_id` (sổ điểm, lượt mã, đơn) lấy
+  `FOR KEY SHARE` dòng khách qua khóa ngoại. Đường sửa, hủy, mở lại đơn, hãng hoàn, nháp hết hạn không khóa khách trước,
+  nên lấy khóa này sau khi đã giữ đơn, mã, `point_accounts` (nhóm 7, 10): ngược thứ tự với đường tạo đơn (khách →
+  `point_accounts`). Hai khóa này không chặn nhau thì không có vòng chờ; `FOR UPDATE` thì có. Chỉ gộp, hoàn tác gộp, xóa và
+  khôi phục khách (`LockCustomers`) còn dùng `FOR UPDATE`, và các đường đó không được chờ khóa nào ở nhóm sau. Kiểm bằng
+  `TestRedeem_LockOrder`, `TestRedeem_LockOrderGroup`.
 - **Sửa nhiều dòng một lần:** `UPDATE … WHERE id = ANY($1)` không bảo đảm thứ tự lấy khóa. Phải khóa trước bằng
   `SELECT … WHERE id = ANY($1) ORDER BY id FOR UPDATE` rồi mới sửa, hoặc chạy từng câu theo khóa tăng dần (như câu trừ
   có điều kiện cho từng biến thể khi tạo đơn).
