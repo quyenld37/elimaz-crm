@@ -104,7 +104,10 @@ func (e *entEnv) save(tenant uuid.UUID, version int64, in invoice.EntityInput) (
 		out, err = e.svc.SaveEntity(e.t.Context(), tx, tenant, version, in)
 		return err //nolint:wrapcheck // test
 	})
-	return out, err
+	if err != nil {
+		return out, fmt.Errorf("lưu pháp nhân: %w", err)
+	}
+	return out, nil
 }
 
 func (e *entEnv) mustSave(tenant uuid.UUID, version int64, in invoice.EntityInput) invoice.Entity {
@@ -122,7 +125,10 @@ func (e *entEnv) get(tenant uuid.UUID) (invoice.Entity, error) {
 		out, err = invoice.GetEntity(e.t.Context(), tx)
 		return err //nolint:wrapcheck // test
 	})
-	return out, err
+	if err != nil {
+		return out, fmt.Errorf("đọc pháp nhân: %w", err)
+	}
+	return out, nil
 }
 
 func (e *entEnv) mustGet(tenant uuid.UUID) invoice.Entity {
@@ -159,64 +165,85 @@ func (e *entEnv) jobs(tenant uuid.UUID, status string) int {
 }
 
 // Thêm pháp nhân: checking, có mật khẩu, một lệnh kiểm; lệnh chạy xong → active, có giờ kiểm; lệnh mang đúng tài khoản đã
-// mở tới hãng. Sửa thông tin không chạm tài khoản: giữ active, không thêm lệnh. Bấm kiểm lại: thêm một lệnh, vẫn active.
+// mở tới hãng. Sửa thông tin không chạm tài khoản: giữ active, không thêm lệnh. Đổi tên đăng nhập: kiểm lại, giữ mật khẩu
+// cũ. Bấm kiểm lại: thêm một lệnh, vẫn active. Đầu vào sai: đúng loại lỗi, không đổi gì.
 func TestEntity_SaveAndCheck(t *testing.T) {
 	t.Parallel()
 	e := newEntEnv(t)
+	e.stepCreateAndCheck()
+	renamed := e.stepEditAndRename()
+	e.stepCheckAgain()
+	e.stepBadInput(renamed)
+}
+
+// stepCreateAndCheck: thêm pháp nhân của A (version 1, checking), lệnh kiểm chạy xong → active (version 2).
+func (e *entEnv) stepCreateAndCheck() {
+	e.t.Helper()
 	created := e.mustSave(e.a, 0, entInput(entPassword))
 	if created.Status != invoice.EntityChecking || !created.HasCredentials || created.Version != 1 || created.LastCheckAt != nil ||
 		created.Kind != invoice.KindHousehold || created.Username != entUser || created.Series != "2C26MAA" || !created.Active {
-		t.Fatalf("vừa thêm: %+v", created)
+		e.t.Fatalf("vừa thêm: %+v", created)
 	}
 	if n := e.jobs(e.a, ""); n != 1 {
-		t.Fatalf("lệnh kiểm sau khi thêm = %d, muốn 1", n)
+		e.t.Fatalf("lệnh kiểm sau khi thêm = %d, muốn 1", n)
 	}
 	e.drain()
 	active := e.mustGet(e.a)
 	if active.Status != invoice.EntityActive || active.LastCheckAt == nil || active.Version != 2 || active.ID != created.ID {
-		t.Fatalf("sau kiểm: %+v", active)
+		e.t.Fatalf("sau kiểm: %+v", active)
 	}
 	if acc := e.hook.last(); acc.TenantID != e.a || acc.EntityID != created.ID || acc.Username != entUser ||
 		acc.Password != entPassword || acc.TaxCode != "8123456789" || acc.Series != "2C26MAA" {
-		t.Fatalf("tài khoản lệnh kiểm mang tới hãng sai (tenant %s, pháp nhân %s)", acc.TenantID, acc.EntityID)
+		e.t.Fatalf("tài khoản lệnh kiểm mang tới hãng sai (tenant %s, pháp nhân %s)", acc.TenantID, acc.EntityID)
 	}
+}
 
+// stepEditAndRename: từ version 2, sửa thông tin (version 3, không kiểm lại) rồi đổi tên đăng nhập (version 4, kiểm lại
+// xong là 5); trả đầu vào của lần lưu cuối.
+func (e *entEnv) stepEditAndRename() invoice.EntityInput {
+	e.t.Helper()
 	// Sửa tên, địa điểm, tắt Hoạt động, không gõ mật khẩu: giữ trạng thái, giữ mật khẩu, không kiểm lại.
 	edit := entInput("")
 	edit.Name, edit.Place, edit.Active = "Hộ kinh doanh ELIMAZ 2", "", false
 	edited := e.mustSave(e.a, 2, edit)
 	if edited.Status != invoice.EntityActive || edited.Name != edit.Name || edited.Place != "" || edited.Active ||
 		!edited.HasCredentials || edited.Version != 3 {
-		t.Fatalf("sau sửa thông tin: %+v", edited)
+		e.t.Fatalf("sau sửa thông tin: %+v", edited)
 	}
 	if n := e.jobs(e.a, ""); n != 1 {
-		t.Fatalf("sửa thông tin không được xếp lệnh kiểm: %d lệnh", n)
+		e.t.Fatalf("sửa thông tin không được xếp lệnh kiểm: %d lệnh", n)
 	}
-
 	// Đổi tên đăng nhập, không gõ mật khẩu: giữ mật khẩu cũ, kiểm lại với tên mới.
 	rename := edit
 	rename.Username = "elimaz-moi"
 	if got := e.mustSave(e.a, 3, rename); got.Status != invoice.EntityChecking || got.Version != 4 {
-		t.Fatalf("sau đổi tên đăng nhập: %+v", got)
+		e.t.Fatalf("sau đổi tên đăng nhập: %+v", got)
 	}
 	e.drain()
 	if acc := e.hook.last(); acc.Username != "elimaz-moi" || acc.Password != entPassword {
-		t.Fatalf("lệnh kiểm sau đổi tên đăng nhập mang tài khoản sai")
+		e.t.Fatalf("lệnh kiểm sau đổi tên đăng nhập mang tài khoản sai")
 	}
+	return rename
+}
 
-	// Kiểm tra kết nối lại: không đổi trạng thái lúc xếp lệnh, lệnh xong vẫn active.
+// stepCheckAgain: kiểm tra kết nối lại không đổi trạng thái lúc xếp lệnh, lệnh xong vẫn active (version 6, ba lệnh done).
+func (e *entEnv) stepCheckAgain() {
+	e.t.Helper()
 	if err := e.check(e.a); err != nil {
-		t.Fatal(err)
+		e.t.Fatal(err)
 	}
 	if got := e.mustGet(e.a); got.Status != invoice.EntityActive {
-		t.Fatalf("xếp lệnh kiểm lại đã đổi trạng thái: %+v", got)
+		e.t.Fatalf("xếp lệnh kiểm lại đã đổi trạng thái: %+v", got)
 	}
 	e.drain()
 	if got := e.mustGet(e.a); got.Status != invoice.EntityActive || e.jobs(e.a, "done") != 3 {
-		t.Fatalf("sau kiểm lại: %+v, lệnh done %d", got, e.jobs(e.a, "done"))
+		e.t.Fatalf("sau kiểm lại: %+v, lệnh done %d", got, e.jobs(e.a, "done"))
 	}
+}
 
-	// Đầu vào sai: đúng loại lỗi, không đổi gì.
+// stepBadInput: đầu vào sai (sửa từ base ở version 6, thêm mới ở tenant B) trả đúng loại lỗi, không đổi gì.
+func (e *entEnv) stepBadInput(base invoice.EntityInput) {
+	e.t.Helper()
 	for name, c := range map[string]struct {
 		edit func(*invoice.EntityInput)
 		want error
@@ -227,28 +254,28 @@ func TestEntity_SaveAndCheck(t *testing.T) {
 		"tên rỗng":         {func(in *invoice.EntityInput) { in.Name = "  " }, invoice.ErrSettingOutOfRange},
 		"tên đăng nhập bỏ": {func(in *invoice.EntityInput) { in.Username = "" }, invoice.ErrSettingOutOfRange},
 	} {
-		in := rename
+		in := base
 		c.edit(&in)
 		if _, err := e.save(e.a, 6, in); !errors.Is(err, c.want) {
-			t.Errorf("%s: %v, muốn %v", name, err, c.want)
+			e.t.Errorf("%s: %v, muốn %v", name, err, c.want)
 		}
 	}
-	if got := e.mustGet(e.a); got.Version != 6 || got.Username != "elimaz-moi" {
-		t.Errorf("đầu vào sai đã đổi pháp nhân: %+v", got)
+	if got := e.mustGet(e.a); got.Version != 6 || got.Username != base.Username {
+		e.t.Errorf("đầu vào sai đã đổi pháp nhân: %+v", got)
 	}
 	// Thêm mới mà thiếu mật khẩu: báo đúng ô.
 	var field *invoice.SettingOutOfRangeError
 	if _, err := e.save(e.b, 0, entInput("")); !errors.As(err, &field) || field.Field != "password" {
-		t.Errorf("thêm mới thiếu mật khẩu: %v", err)
+		e.t.Errorf("thêm mới thiếu mật khẩu: %v", err)
 	}
 	// Không có khóa mã hóa: không lưu được tài khoản hãng.
-	noKeys := invoice.New(invoice.Deps{DB: e.staff.App, Providers: mustRegistry(t, e.hook)}).Service
-	err := tenancy.WithTenant(t.Context(), e.staff.App, e.b, func(tx pgx.Tx) error {
-		_, err := noKeys.SaveEntity(t.Context(), tx, e.b, 0, entInput(entPassword))
+	noKeys := invoice.New(invoice.Deps{DB: e.staff.App, Providers: mustRegistry(e.t, e.hook)}).Service
+	err := tenancy.WithTenant(e.t.Context(), e.staff.App, e.b, func(tx pgx.Tx) error {
+		_, err := noKeys.SaveEntity(e.t.Context(), tx, e.b, 0, entInput(entPassword))
 		return err //nolint:wrapcheck // test
 	})
 	if !errors.Is(err, invoice.ErrKeysMissing) {
-		t.Errorf("không có FIELD_ENC_KEYS: %v", err)
+		e.t.Errorf("không có FIELD_ENC_KEYS: %v", err)
 	}
 }
 
@@ -305,10 +332,7 @@ func TestEntity_NeverReturnsSecret(t *testing.T) {
 	e.staff.Exec(t, e.a, func(tx pgx.Tx) error {
 		return tx.QueryRow(t.Context(), `SELECT credential_enc FROM invoice.entities`).Scan(&enc)
 	})
-	e.staff.Exec(t, e.b, func(tx pgx.Tx) error {
-		_, err := tx.Exec(t.Context(), `UPDATE invoice.entities SET credential_enc = $1 WHERE id = $2`, enc, other.ID)
-		return err
-	})
+	e.staff.ExecSQL(t, e.b, `UPDATE invoice.entities SET credential_enc = $1 WHERE id = $2`, enc, other.ID)
 	before := e.hook.calls()
 	if err := e.check(e.b); err != nil {
 		t.Fatal(err)

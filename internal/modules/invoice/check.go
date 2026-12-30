@@ -60,7 +60,7 @@ type checkCommand struct{ s *Service }
 func (checkCommand) Kind() queue.Kind       { return CheckKind() }
 func (checkCommand) AutoRetryNotSent() bool { return true }
 
-// Lookup: kiểm không để lại gì ở hãng; lệnh in_doubt luôn chạy lại được.
+// Lookup luôn trả not_sent: kiểm không để lại gì ở hãng; lệnh in_doubt luôn chạy lại được.
 func (checkCommand) Lookup(context.Context, queue.Job) (string, error) {
 	return commands.StatusNotSent, nil
 }
@@ -99,8 +99,10 @@ func (c checkCommand) Execute(ctx context.Context, j queue.Job) (commands.Outcom
 func (s *Service) checkTarget(ctx context.Context, tenantID, id uuid.UUID) (Account, Provider, time.Time, error) { //nolint:ireturn // hãng theo khóa
 	var row store.GetEntityRow
 	err := tenancy.WithTenant(ctx, s.d.DB, tenantID, func(tx pgx.Tx) (err error) {
-		row, err = store.New(tx).GetEntity(ctx) // RetryTx có thể chạy lại: gán lại cả dòng
-		return err
+		if row, err = store.New(tx).GetEntity(ctx); err != nil { // RetryTx có thể chạy lại: gán lại cả dòng
+			return fmt.Errorf("đọc pháp nhân: %w", err)
+		}
+		return nil
 	})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):

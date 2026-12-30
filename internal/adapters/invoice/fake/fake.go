@@ -79,7 +79,7 @@ func (p *Provider) Named() invoice.Named {
 	return invoice.Named{ProviderInfo: invoice.ProviderInfo{Key: Key, Name: Name}, Provider: p}
 }
 
-// Check: ModeAuthFailed → invoice.ErrAuthFailed; ModeFailBeforeSend → invoice.ErrNotSent; ca khác nhận tài khoản.
+// Check thử tài khoản theo ca đang bật: ModeAuthFailed → invoice.ErrAuthFailed; ModeFailBeforeSend → invoice.ErrNotSent; ca khác nhận tài khoản.
 func (p *Provider) Check(ctx context.Context, a invoice.Account) error {
 	return p.in(ctx, a.TenantID, func(pgx.Tx, string) error { return nil })
 }

@@ -27,11 +27,11 @@ const CodeAuthFailed = "auth_failed"
 // Lỗi của Provider. Lỗi không thuộc ba loại này nghĩa là không rõ hãng đã nhận hay chưa: lệnh gửi không tự gửi lại,
 // phải Lookup theo mã tham chiếu.
 var (
-	// ErrRejected: hãng từ chối; lỗi cụ thể là *RejectedError (mã, câu hãng trả).
+	// ErrRejected là hãng từ chối; lỗi cụ thể là *RejectedError (mã, câu hãng trả).
 	ErrRejected = errors.New("invoice: hãng từ chối")
-	// ErrAuthFailed: hãng không nhận tài khoản (một dạng ErrRejected, mã CodeAuthFailed).
+	// ErrAuthFailed là hãng không nhận tài khoản (một dạng ErrRejected, mã CodeAuthFailed).
 	ErrAuthFailed = errors.New("invoice: hãng không nhận tài khoản")
-	// ErrNotSent: chắc chắn hãng chưa nhận yêu cầu.
+	// ErrNotSent là chắc chắn hãng chưa nhận yêu cầu.
 	ErrNotSent = errors.New("invoice: chưa gửi tới hãng")
 )
 
@@ -109,7 +109,7 @@ type Named struct {
 	Provider Provider
 }
 
-// ErrDuplicateProvider: hai hãng cùng khóa, hoặc một hãng thiếu khóa hay bản hiện thực (lỗi nối ở cmd/crm).
+// ErrDuplicateProvider là lỗi nối ở cmd/crm: hai hãng cùng khóa, hoặc một hãng thiếu khóa hay bản hiện thực.
 var ErrDuplicateProvider = errors.New("invoice: hãng hóa đơn trùng khóa hoặc thiếu")
 
 // Registry là bộ hãng của tiến trình, tra theo khóa. Registry nil là bộ rỗng.

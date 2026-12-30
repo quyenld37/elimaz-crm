@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -68,7 +69,7 @@ func TestFake_IssueIdempotentByRef(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range parallel {
 		wg.Go(func() {
-			got, err := p.Issue(t.Context(), accA, doc("DH20"+string(rune('0'+i)), 100_000))
+			got, err := p.Issue(t.Context(), accA, doc("DH20"+strconv.Itoa(i), 100_000))
 			numbers[i], errs[i] = got.Number, err
 		})
 	}
@@ -101,89 +102,132 @@ func TestFake_IssueIdempotentByRef(t *testing.T) {
 	}
 }
 
+// modeEnv: một tenant và hãng giả trên database thử, để thử lần lượt từng ca của invoice.fake_mode.
+type modeEnv struct {
+	t      *testing.T
+	s      *testkit.Staff
+	tenant uuid.UUID
+	p      *fake.Provider
+	acc    invoice.Account
+}
+
+func (e *modeEnv) set(mode string) { e.t.Helper(); setMode(e.t, e.s, e.tenant, mode) }
+
+func (e *modeEnv) issue(ref string, total int64) (invoice.Issued, error) {
+	return e.p.Issue(e.t.Context(), e.acc, doc(ref, total)) //nolint:wrapcheck // test
+}
+
+func (e *modeEnv) lookup(ref string) (invoice.Issued, bool, error) {
+	return e.p.Lookup(e.t.Context(), e.acc, ref) //nolint:wrapcheck // test
+}
+
+// knownErr: lỗi thuộc loại hãng từ chối hoặc chắc chắn chưa gửi (không phải "không rõ").
+func knownErr(err error) bool {
+	return errors.Is(err, invoice.ErrRejected) || errors.Is(err, invoice.ErrNotSent)
+}
+
 // Từng ca của invoice.fake_mode: loại lỗi trả về và có ghi chứng từ hay không.
 func TestFake_Modes(t *testing.T) {
 	t.Parallel()
 	s := testkit.OpenStaff(t)
 	tenant := s.Tenant(t, "A")
-	p := fake.New(s.App)
-	acc := invoice.Account{TenantID: tenant}
-	known := func(err error) bool { return errors.Is(err, invoice.ErrRejected) || errors.Is(err, invoice.ErrNotSent) }
-
+	e := &modeEnv{t: t, s: s, tenant: tenant, p: fake.New(s.App), acc: invoice.Account{TenantID: tenant}}
 	// Chưa đặt cài đặt: như ok.
-	if err := p.Check(t.Context(), acc); err != nil {
+	if err := e.p.Check(t.Context(), e.acc); err != nil {
 		t.Fatalf("chưa đặt ca: %v", err)
 	}
+	e.authFailedAndReject()
+	e.failBeforeSend()
+	e.timeoutAfterSend()
+	e.noTaxCode()
+	e.unknownMode()
+}
 
-	setMode(t, s, tenant, fake.ModeAuthFailed)
-	if err := p.Check(t.Context(), acc); !errors.Is(err, invoice.ErrAuthFailed) || !errors.Is(err, invoice.ErrRejected) {
-		t.Errorf("auth_failed, Check: %v", err)
+// authFailedAndReject: hãng không nhận tài khoản (Check, Issue đều ErrAuthFailed); hãng từ chối hóa đơn (Check qua, Issue
+// trả *RejectedError không phải auth_failed).
+func (e *modeEnv) authFailedAndReject() {
+	e.t.Helper()
+	e.set(fake.ModeAuthFailed)
+	if err := e.p.Check(e.t.Context(), e.acc); !errors.Is(err, invoice.ErrAuthFailed) || !errors.Is(err, invoice.ErrRejected) {
+		e.t.Errorf("auth_failed, Check: %v", err)
 	}
-	if _, err := p.Issue(t.Context(), acc, doc("DH1", 1000)); !errors.Is(err, invoice.ErrAuthFailed) {
-		t.Errorf("auth_failed, Issue: %v", err)
+	if _, err := e.issue("DH1", 1000); !errors.Is(err, invoice.ErrAuthFailed) {
+		e.t.Errorf("auth_failed, Issue: %v", err)
 	}
-
-	setMode(t, s, tenant, fake.ModeReject)
-	if err := p.Check(t.Context(), acc); err != nil {
-		t.Errorf("reject, Check phải qua: %v", err)
+	e.set(fake.ModeReject)
+	if err := e.p.Check(e.t.Context(), e.acc); err != nil {
+		e.t.Errorf("reject, Check phải qua: %v", err)
 	}
-	_, err := p.Issue(t.Context(), acc, doc("DH1", 1000))
+	_, err := e.issue("DH1", 1000)
 	var rejected *invoice.RejectedError
 	if !errors.As(err, &rejected) || rejected.Code == "" || rejected.Text == "" || errors.Is(err, invoice.ErrAuthFailed) {
-		t.Errorf("reject, Issue: %v", err)
+		e.t.Errorf("reject, Issue: %v", err)
 	}
+}
 
-	setMode(t, s, tenant, fake.ModeFailBeforeSend)
-	if err := p.Check(t.Context(), acc); !errors.Is(err, invoice.ErrNotSent) {
-		t.Errorf("fail_before_send, Check: %v", err)
+// failBeforeSend: chắc chắn chưa gửi ở mọi lời gọi; tới đây chưa ca nào ghi chứng từ.
+func (e *modeEnv) failBeforeSend() {
+	e.t.Helper()
+	e.set(fake.ModeFailBeforeSend)
+	if err := e.p.Check(e.t.Context(), e.acc); !errors.Is(err, invoice.ErrNotSent) {
+		e.t.Errorf("fail_before_send, Check: %v", err)
 	}
-	if _, err := p.Issue(t.Context(), acc, doc("DH1", 1000)); !errors.Is(err, invoice.ErrNotSent) {
-		t.Errorf("fail_before_send, Issue: %v", err)
+	if _, err := e.issue("DH1", 1000); !errors.Is(err, invoice.ErrNotSent) {
+		e.t.Errorf("fail_before_send, Issue: %v", err)
 	}
-	if n := rows(t, s, tenant); n != 0 {
-		t.Fatalf("ba ca lỗi trước khi gửi đã ghi %d chứng từ", n)
+	if n := rows(e.t, e.s, e.tenant); n != 0 {
+		e.t.Fatalf("ba ca lỗi trước khi gửi đã ghi %d chứng từ", n)
 	}
-	if _, found, err := p.Lookup(t.Context(), acc, "DH1"); found || !errors.Is(err, invoice.ErrNotSent) {
-		t.Errorf("fail_before_send, Lookup: %v %v", found, err)
+	if _, found, err := e.lookup("DH1"); found || !errors.Is(err, invoice.ErrNotSent) {
+		e.t.Errorf("fail_before_send, Lookup: %v %v", found, err)
 	}
+}
 
-	// Quá giờ sau khi gửi: lỗi không rõ, nhưng chứng từ đã có; hỏi lại thấy, gửi lại ra đúng số đó.
-	setMode(t, s, tenant, fake.ModeTimeoutAfterSend)
-	if _, err := p.Issue(t.Context(), acc, doc("DH1", 1000)); !errors.Is(err, fake.ErrTimeout) || known(err) {
-		t.Fatalf("timeout_after_send, Issue: %v", err)
+// timeoutAfterSend: quá giờ sau khi gửi là lỗi không rõ, nhưng chứng từ đã có; hỏi lại thấy, gửi lại ra đúng số đó.
+func (e *modeEnv) timeoutAfterSend() {
+	e.t.Helper()
+	e.set(fake.ModeTimeoutAfterSend)
+	if _, err := e.issue("DH1", 1000); !errors.Is(err, fake.ErrTimeout) || knownErr(err) {
+		e.t.Fatalf("timeout_after_send, Issue: %v", err)
 	}
-	sent, found, err := p.Lookup(t.Context(), acc, "DH1")
+	sent, found, err := e.lookup("DH1")
 	if err != nil || !found || sent.Number != "00000001" || sent.TaxAuthCode == "" {
-		t.Fatalf("timeout_after_send, Lookup: %+v %v %v", sent, found, err)
+		e.t.Fatalf("timeout_after_send, Lookup: %+v %v %v", sent, found, err)
 	}
-	setMode(t, s, tenant, fake.ModeOK)
-	if got, err := p.Issue(t.Context(), acc, doc("DH1", 1000)); err != nil || got != sent {
-		t.Errorf("gửi lại sau quá giờ: %+v %v, muốn %+v", got, err, sent)
+	e.set(fake.ModeOK)
+	if got, err := e.issue("DH1", 1000); err != nil || got != sent {
+		e.t.Errorf("gửi lại sau quá giờ: %+v %v, muốn %+v", got, err, sent)
 	}
+}
 
-	// Chưa có mã cơ quan thuế: phát hành xong, mã rỗng; hỏi lại khi còn ca này vẫn rỗng; đổi ca rồi hỏi lại thì có mã.
-	setMode(t, s, tenant, fake.ModeNoTaxCode)
-	pending, err := p.Issue(t.Context(), acc, doc("DH2", 2000))
+// noTaxCode: phát hành xong, mã cơ quan thuế rỗng; hỏi lại khi còn ca này vẫn rỗng; đổi ca rồi hỏi lại thì có mã.
+func (e *modeEnv) noTaxCode() {
+	e.t.Helper()
+	e.set(fake.ModeNoTaxCode)
+	pending, err := e.issue("DH2", 2000)
 	if err != nil || pending.Number != "00000002" || pending.TaxAuthCode != "" {
-		t.Fatalf("no_tax_code, Issue: %+v %v", pending, err)
+		e.t.Fatalf("no_tax_code, Issue: %+v %v", pending, err)
 	}
-	if got, found, err := p.Lookup(t.Context(), acc, "DH2"); err != nil || !found || got.TaxAuthCode != "" {
-		t.Errorf("no_tax_code, Lookup: %+v %v %v", got, found, err)
+	if got, found, err := e.lookup("DH2"); err != nil || !found || got.TaxAuthCode != "" {
+		e.t.Errorf("no_tax_code, Lookup: %+v %v %v", got, found, err)
 	}
-	setMode(t, s, tenant, fake.ModeOK)
-	if got, found, err := p.Lookup(t.Context(), acc, "DH2"); err != nil || !found || got.TaxAuthCode == "" || got.Number != pending.Number {
-		t.Errorf("hỏi lại sau khi có mã: %+v %v %v", got, found, err)
+	e.set(fake.ModeOK)
+	if got, found, err := e.lookup("DH2"); err != nil || !found || got.TaxAuthCode == "" || got.Number != pending.Number {
+		e.t.Errorf("hỏi lại sau khi có mã: %+v %v %v", got, found, err)
 	}
+}
 
-	// Ca lạ: lỗi không rõ, không ghi gì.
-	setMode(t, s, tenant, "het-giay")
-	if err := p.Check(t.Context(), acc); err == nil || known(err) {
-		t.Errorf("ca lạ, Check: %v", err)
+// unknownMode: ca lạ là lỗi không rõ, không ghi gì; sổ cuối cùng có đúng hai chứng từ (DH1, DH2).
+func (e *modeEnv) unknownMode() {
+	e.t.Helper()
+	e.set("het-giay")
+	if err := e.p.Check(e.t.Context(), e.acc); err == nil || knownErr(err) {
+		e.t.Errorf("ca lạ, Check: %v", err)
 	}
-	if _, err := p.Issue(t.Context(), acc, doc("DH3", 3000)); err == nil || known(err) {
-		t.Errorf("ca lạ, Issue: %v", err)
+	if _, err := e.issue("DH3", 3000); err == nil || knownErr(err) {
+		e.t.Errorf("ca lạ, Issue: %v", err)
 	}
-	if n := rows(t, s, tenant); n != 2 {
-		t.Errorf("số chứng từ cuối = %d, muốn 2", n)
+	if n := rows(e.t, e.s, e.tenant); n != 2 {
+		e.t.Errorf("số chứng từ cuối = %d, muốn 2", n)
 	}
 }
