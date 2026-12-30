@@ -231,9 +231,9 @@ func editable(status string) bool {
 // Rebuild dựng lại các hóa đơn ids (đơn của người bán sellerID) từ đơn và cài đặt hiện tại (sau khi ghép tên, thêm đơn vị tính, sửa cài đặt), trong
 // tx của bên gọi; khóa các hóa đơn (và hóa đơn gốc của các hóa đơn điều chỉnh trong ids) theo mã tăng dần. Hóa đơn bán
 // dựng theo phần khách còn giữ, các hóa đơn điều chỉnh chờ của nó bị xóa; hóa đơn điều chỉnh dựng lại theo hóa đơn gốc và
-// phiếu trả (rebuildAdjust). Bỏ qua kèm lý do: hóa đơn đang hoặc đã phát hành, hóa đơn không có, đơn không còn, đơn
-// không còn ở Thành công (SkipOrderNotDelivered), hóa đơn điều chỉnh mà hóa đơn gốc chưa phát hành (SkipBlocked). Lỗi:
-// ErrTooMany.
+// phiếu trả (rebuildAdjust). Đơn không còn ở Thành công: hóa đơn bán nháp, cần xử lý bị xóa (rebuildSale). Bỏ qua kèm lý
+// do: hóa đơn đang hoặc đã phát hành, hóa đơn không có, đơn không còn, dòng Không xuất hóa đơn của đơn không còn ở Thành
+// công (SkipOrderNotDelivered), hóa đơn điều chỉnh mà hóa đơn gốc chưa phát hành (SkipBlocked). Lỗi: ErrTooMany.
 func Rebuild(ctx context.Context, tx pgx.Tx, tenantID, sellerID uuid.UUID, ids []uuid.UUID, by uuid.UUID) (BulkResult, error) {
 	rows, res, err := lockForRebuild(ctx, tx, ids)
 	if err != nil {
@@ -260,7 +260,10 @@ func Rebuild(ctx context.Context, tx pgx.Tx, tenantID, sellerID uuid.UUID, ids [
 	return res, nil
 }
 
-// rebuildSale dựng lại hóa đơn bán r (đã khóa, chưa gửi hãng) từ đơn của nó; trả mã bỏ qua, rỗng là đã làm.
+// rebuildSale dựng lại hóa đơn bán r (đã khóa, chưa gửi hãng) từ đơn của nó; trả mã bỏ qua, rỗng là đã làm. Đơn không
+// còn ở Thành công (đã lùi trạng thái, hãng hoàn cả đơn): không còn gì để xuất, hóa đơn nháp, cần xử lý bị xóa cùng các
+// hóa đơn điều chỉnh chờ của nó (như consumer làm khi sự kiện tới lúc hóa đơn còn là nháp), tính là đã làm; dòng Không
+// xuất hóa đơn để nguyên, bỏ qua với SkipOrderNotDelivered.
 func rebuildSale(ctx context.Context, tx pgx.Tx, tenantID, sellerID uuid.UUID, r store.LockInvoicesRow, by *uuid.UUID,
 ) (skip string, err error) {
 	o, err := order.Get(ctx, tx, sellerID, r.OrderID)
@@ -271,10 +274,13 @@ func rebuildSale(ctx context.Context, tx pgx.Tx, tenantID, sellerID uuid.UUID, r
 		return "", fmt.Errorf("đọc đơn của hóa đơn cần dựng lại: %w", err)
 	}
 	rebuilt, err := rebuildLocked(ctx, tx, tenantID, r.ID, o, by)
-	if err != nil || rebuilt {
+	switch {
+	case err != nil || rebuilt:
 		return "", err
+	case r.Status == StatusSkipped:
+		return SkipOrderNotDelivered, nil
 	}
-	return SkipOrderNotDelivered, nil
+	return "", dropSale(ctx, store.New(tx), r.ID)
 }
 
 // rebuildLocked dựng lại hóa đơn bán id (bên gọi đã khóa dòng và thấy còn sửa được) từ đơn o: xóa các hóa đơn điều chỉnh
@@ -310,8 +316,10 @@ func rebuildLocked(ctx context.Context, tx pgx.Tx, tenantID, id uuid.UUID, o ord
 	return true, writeLines(ctx, q, tenantID, id, b.Lines, EventRebuilt, by)
 }
 
-// Delete xóa các hóa đơn ids đang là nháp hoặc cần xử lý, trong tx của bên gọi (xóa xong, đơn tạo lại hóa đơn được).
-// Hóa đơn "Không xuất hóa đơn" bỏ qua với SkipNotDraft; đang hoặc đã phát hành với SkipIssuedLocked. Lỗi: ErrTooMany.
+// Delete xóa các hóa đơn bán ids đang là nháp hoặc cần xử lý, trong tx của bên gọi (xóa xong, đơn tạo lại hóa đơn được),
+// kèm các hóa đơn điều chỉnh chưa gửi hãng của chúng. Hóa đơn điều chỉnh không xóa riêng được, bỏ qua với SkipNotDraft:
+// phiếu trả không phát lại sự kiện và không đường nào lập lại nó, xóa là mất phần phải điều chỉnh của hóa đơn đã phát
+// hành. Hóa đơn "Không xuất hóa đơn" bỏ qua với SkipNotDraft; đang hoặc đã phát hành với SkipIssuedLocked. Lỗi: ErrTooMany.
 func Delete(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (BulkResult, error) {
 	rows, res, err := lockForBulk(ctx, tx, ids)
 	if err != nil {
@@ -319,13 +327,13 @@ func Delete(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (BulkResult, error)
 	}
 	gone := make([]uuid.UUID, 0, len(rows))
 	for _, r := range rows {
-		switch r.Status {
-		case StatusTodo, StatusDraft:
-			gone = append(gone, r.ID)
-		case StatusSkipped:
+		switch {
+		case !editable(r.Status):
+			res.Skipped = append(res.Skipped, BulkSkip{Ref: r.Ref, Code: SkipIssuedLocked})
+		case r.Kind == KindAdjust || r.Status == StatusSkipped:
 			res.Skipped = append(res.Skipped, BulkSkip{Ref: r.Ref, Code: SkipNotDraft})
 		default:
-			res.Skipped = append(res.Skipped, BulkSkip{Ref: r.Ref, Code: SkipIssuedLocked})
+			gone = append(gone, r.ID)
 		}
 	}
 	if len(gone) == 0 {

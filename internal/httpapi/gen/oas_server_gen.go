@@ -1050,8 +1050,10 @@ type Handler interface {
 	DeleteFlashSale(ctx context.Context, params DeleteFlashSaleParams) (DeleteFlashSaleRes, error)
 	// DeleteInvoices implements deleteInvoices operation.
 	//
-	// Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_draft (Không xuất hóa đơn),
-	// invoice_issued_locked (đang hoặc đã phát hành), not_found.
+	// Xóa hóa đơn bán thì xóa luôn các hóa đơn điều chỉnh chưa gửi hãng của nó.
+	// Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_draft (Không xuất hóa đơn; hóa
+	// đơn điều chỉnh, không xóa riêng được), invoice_issued_locked (đang hoặc đã phát
+	// hành), not_found.
 	//
 	// POST /api/v1/invoice/invoices/delete
 	DeleteInvoices(ctx context.Context, req *InvoiceIdsRequest, params DeleteInvoicesParams) (DeleteInvoicesRes, error)
@@ -3239,8 +3241,10 @@ type Handler interface {
 	// kho đã nhận) và xóa các hóa đơn điều chỉnh chưa gửi hãng của nó; hóa đơn
 	// điều chỉnh dựng lại theo phiếu trả và hóa đơn gốc (HD-5). Dòng bị bỏ qua
 	// nằm ở skipped kèm mã: invoice_issued_locked (đang hoặc đã phát hành),
-	// invoice_order_not_delivered (đơn không còn Thành công), invoice_blocked (hóa đơn điều
-	// chỉnh mà hóa đơn gốc chưa phát hành), not_found (hóa đơn hay đơn không còn).
+	// invoice_order_not_delivered (dòng Không xuất hóa đơn của đơn không còn Thành công;
+	// hóa đơn nháp, cần xử lý của đơn đó thì bị xóa), invoice_blocked (hóa đơn
+	// điều chỉnh mà hóa đơn gốc chưa phát hành), not_found (hóa đơn hay đơn không
+	// còn).
 	//
 	// POST /api/v1/invoice/invoices/rebuild
 	RebuildInvoices(ctx context.Context, req *InvoiceIdsRequest, params RebuildInvoicesParams) (RebuildInvoicesRes, error)

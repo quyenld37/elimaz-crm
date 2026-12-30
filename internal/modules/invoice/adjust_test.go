@@ -722,31 +722,56 @@ func TestCreate_AfterReturnExcludesReturned(t *testing.T) {
 	}
 }
 
-// Xóa hóa đơn điều chỉnh nháp rồi sự kiện tới lại: lập lại đúng mã -DC1. Tạo lại, xóa hóa đơn đã gửi hãng thì bỏ qua.
+// Hóa đơn điều chỉnh không xóa riêng được (không đường nào lập lại nó): Xóa bỏ qua, hóa đơn còn nguyên. Tạo lại dựng
+// lại đúng nội dung; hóa đơn gốc đã gửi hãng trong cùng lô thì bỏ qua.
 func TestAdjust_DeleteAndRebuild(t *testing.T) {
 	t.Parallel()
 	e := newAdjEnv(t)
 	o, _, origin := e.issuedOrder()
-	r := e.giveBack(o, 0, 1)
+	e.giveBack(o, 0, 1)
 	first := e.adjusts(o)[0]
 	if res := e.rebuild(first.ID, origin.ID); res.Done != 1 || len(res.Skipped) != 1 || res.Skipped[0].Code != invoice.SkipIssuedLocked {
 		t.Fatalf("tạo lại điều chỉnh cùng hóa đơn gốc: %+v", res)
 	}
-	if got := e.get(first.ID); got.Status != invoice.StatusDraft || got.Total != -240_000 || lineTotal(got) != -240_000 {
-		t.Errorf("hóa đơn điều chỉnh sau Tạo lại: %+v", got.AuditFields())
+	kept := []invoice.BulkSkip{{Ref: first.Ref, Code: invoice.SkipNotDraft}}
+	if res := e.remove(first.ID); res.Done != 0 || !slices.Equal(res.Skipped, kept) {
+		t.Fatalf("xóa riêng hóa đơn điều chỉnh nháp: %+v", res)
 	}
-	if res := e.remove(first.ID); res.Done != 1 {
-		t.Fatalf("xóa hóa đơn điều chỉnh nháp: %+v", res)
+	after := e.adjusts(o)
+	if len(after) != 1 || after[0].ID != first.ID {
+		t.Fatalf("sau khi bấm Xóa: %d hóa đơn điều chỉnh, muốn còn nguyên", len(after))
 	}
-	if err := e.returned(o, r); err != nil {
-		t.Fatal(err)
+	wantAdjust(t, "sau Tạo lại và Xóa", after[0], origin, o.Code+"-DC1", invoice.StatusDraft, -240_000)
+	same(t, "sau Tạo lại và Xóa", origin, e.sale(o))
+}
+
+// Hóa đơn gốc còn Đang phát hành thì đơn bị lùi Thành công, kiện hoàn về kho, rồi hãng báo chưa nhận hóa đơn: hóa đơn bán
+// về Cần xử lý kèm câu "Bấm Tạo lại". Tạo lại thấy đơn đã hoàn, không còn gì để xuất: xóa hóa đơn bán cùng hóa đơn điều
+// chỉnh chờ, đơn không còn hóa đơn nào.
+func TestRebuild_ReturnedOrderDropsBlockedSale(t *testing.T) {
+	t.Parallel()
+	e := newAdjEnv(t)
+	o := e.place()
+	shipment := e.ship(o)
+	e.hook.setLose(true)
+	e.issue(1, e.sale(o).ID)
+	e.drain()
+	e.reverse(o, shipment)
+	e.carrierBack(o, shipment)
+	if adj := e.adjusts(o); len(adj) != 1 || adj[0].Status != invoice.StatusTodo || adj[0].Total != -660_000 {
+		t.Fatalf("kiện hoàn về lúc gốc đang phát hành: %d hóa đơn điều chỉnh", len(adj))
 	}
-	again := e.adjusts(o)
-	if len(again) != 1 || again[0].ID == first.ID {
-		t.Fatalf("sự kiện tới lại sau khi xóa: %d hóa đơn điều chỉnh", len(again))
+	e.resolve() // hãng trả lời chưa có
+	sale := e.sale(o)
+	if sale.Status != invoice.StatusTodo || !strings.Contains(sale.ErrorText, "Tạo lại") {
+		t.Fatalf("hóa đơn bán sau khi hãng báo chưa có: %+v, lỗi %q", sale.AuditFields(), sale.ErrorText)
 	}
-	wantAdjust(t, "lập lại", again[0], origin, o.Code+"-DC1", invoice.StatusDraft, -240_000)
-	same(t, "sau xóa và lập lại", origin, e.sale(o))
+	if res := e.rebuild(sale.ID); res.Done != 1 || len(res.Skipped) != 0 {
+		t.Fatalf("tạo lại hóa đơn của đơn đã hoàn: %+v", res)
+	}
+	if all := e.of(o); len(all) != 0 {
+		t.Errorf("đơn đã hoàn còn %d hóa đơn sau Tạo lại", len(all))
+	}
 }
 
 // Shop khác không đọc, không dựng lại, không xóa được hóa đơn điều chỉnh; sự kiện phiếu trả của shop A giao nhầm sang

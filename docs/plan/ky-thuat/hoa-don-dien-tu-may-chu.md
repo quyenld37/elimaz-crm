@@ -444,6 +444,7 @@ Ghi chú của reviewer HD-3, HD-5 phải tính:
   (`TestPartialDelivery_DraftByDeliveredPart` đã làm ở HD-3.) Thêm: `TestAdjust_ParallelReturns`,
   `TestAdjust_OriginIssuingThenIssued`, `TestAdjust_OriginIssuingThenBack`, `TestAdjust_AutoIssue`,
   `TestAdjust_PartialThenReturn`, `TestCreate_AfterReturnExcludesReturned`, `TestAdjust_DeleteAndRebuild`,
+  `TestRebuild_ReturnedOrderDropsBlockedSale`,
   `TestAdjust_TenantIsolation`; hàm thuần `TestAdjustLines`, `TestFullAdjustLines`, `TestAfterReturns`,
   `TestAdjustStatus`, `TestAdjust_MatchesRefund` (`rapid`). Test hàm thuần đã chạy trên máy; test cần database chạy trên CI.
 - [x] build, vet.
@@ -478,13 +479,20 @@ Khác plan, theo mã (migration 0904):
   hành. Tự phát hành điều chỉnh chỉ khi `orders` bật, `apply = issue`, pháp nhân dùng được, và hóa đơn vừa lập là nháp;
   điều chỉnh tự sang nháp sau (`PromoteAdjusts`) không tự phát hành.
 - Phiếu không còn gì để giảm thì không lập hóa đơn 0đ.
-- Tạo lại: đơn không còn Thành công → bỏ qua với `invoice_order_not_delivered`; hóa đơn điều chỉnh mà hóa đơn gốc chưa
-  phát hành → `invoice_blocked`. Tạo lại, Xóa hóa đơn bán xóa luôn các hóa đơn điều chỉnh chưa gửi hãng của nó.
+- Tạo lại: đơn không còn Thành công → hóa đơn bán nháp, cần xử lý bị xóa cùng điều chỉnh chờ (không còn gì để xuất;
+  `TestRebuild_ReturnedOrderDropsBlockedSale`), dòng Không xuất hóa đơn bỏ qua với `invoice_order_not_delivered`; hóa
+  đơn điều chỉnh mà hóa đơn gốc chưa phát hành → `invoice_blocked`. Tạo lại, Xóa hóa đơn bán xóa luôn các hóa đơn điều
+  chỉnh chưa gửi hãng của nó.
+- Hóa đơn điều chỉnh không xóa riêng được: Xóa bỏ qua với `invoice_not_draft`. Phiếu trả không phát lại sự kiện, Tạo lại
+  hóa đơn gốc đã phát hành bị bỏ qua, tạo tay chỉ trả hóa đơn bán, nên xóa là mất hẳn phần phải điều chỉnh. Điều chỉnh
+  chỉ bị xóa cùng hóa đơn bán của nó (`dropAdjusts`).
 - Không thêm API, không thêm quyền: danh sách và `GET /orders/{id}/invoices` đã trả `origin {ref, number}` từ HD-3.
   openapi chỉ đổi mô tả của Tạo lại. Hãng giả nhận chứng từ `adjust` như chứng từ bán (không đổi).
 - Thứ tự khóa: ADR-46, mục riêng của HD-5 dưới nhóm 12e.
-- Chưa làm: điều chỉnh khi đơn đã Thành công bị hủy thẳng (`order.cancelled`) mà hóa đơn đã phát hành; consumer không
-  nghe topic này.
+- `order.cancelled` sau Thành công không xảy ra được: `state.Check` của `order` không có cạnh `delivered → cancelled`,
+  nên consumer không nghe topic này.
+- Deploy: không đưa lên bản có HD-3 mà thiếu HD-5. Dòng hóa đơn lập trước migration 0904 không có `order_item_id`, phiếu
+  trả của các hóa đơn đó sẽ bị bỏ sót điều chỉnh.
 
 ## PR HD-6. Nối màn
 

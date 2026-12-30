@@ -32,7 +32,8 @@ import (
 //
 // Thứ tự khóa: ADR-46 nhóm 12e (khóa theo đơn → pháp nhân FOR SHARE khi tự phát hành → hóa đơn gốc → hóa đơn điều chỉnh).
 
-// SkipOrderNotDelivered là mã bỏ qua của lệnh Tạo lại khi đơn không còn ở Thành công (đã lùi trạng thái, hãng hoàn).
+// SkipOrderNotDelivered là mã bỏ qua của lệnh Tạo lại cho dòng Không xuất hóa đơn của đơn không còn ở Thành công (đã lùi
+// trạng thái, hãng hoàn); hóa đơn nháp, cần xử lý của đơn như vậy thì bị xóa (rebuildSale).
 const SkipOrderNotDelivered = "invoice_order_not_delivered"
 
 // Câu ghi vào ô Lỗi của hóa đơn điều chỉnh và của hóa đơn bán bị giữ lại.
