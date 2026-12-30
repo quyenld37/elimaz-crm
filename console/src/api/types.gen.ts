@@ -5976,6 +5976,137 @@ export type PutLoyaltySettingsRequest = {
 };
 
 /**
+ * Luật chặn: bật luật nào thì đơn vi phạm nằm ở Cần xử lý, không ra hóa đơn nháp.
+ */
+export type InvoiceBlockRules = {
+    /**
+     * Sản phẩm chưa ghép tên xuất hóa đơn
+     */
+    noName: boolean;
+    /**
+     * Sản phẩm chưa có đơn vị tính
+     */
+    noUnit: boolean;
+    /**
+     * Giá bán nhỏ hơn giá nhập
+     */
+    belowCost: boolean;
+    /**
+     * Sản phẩm đang tồn âm
+     */
+    negativeStock: boolean;
+    /**
+     * Tổng tiền hóa đơn bằng 0đ
+     */
+    zeroTotal: boolean;
+};
+
+/**
+ * Cài đặt hóa đơn điện tử của shop.
+ */
+export type InvoiceSettings = {
+    /**
+     * Dòng Đơn hàng: có xuất hóa đơn cho đơn hàng không
+     */
+    orders: boolean;
+    /**
+     * Ngày bắt đầu áp dụng, dạng 2026-12-30 (giờ Việt Nam); rỗng: chưa chọn. Đơn tạo trước ngày này không xuất hóa đơn
+     */
+    startDay: string;
+    /**
+     * Đơn Thành công thì tự tạo nháp, tự phát hành, hay nhân viên tạo tay
+     */
+    apply: 'draft' | 'issue' | 'manual';
+    block: InvoiceBlockRules;
+    /**
+     * Dùng tên sản phẩm cha
+     */
+    parentName: boolean;
+    /**
+     * Dùng mã sản phẩm cha
+     */
+    parentCode: boolean;
+    /**
+     * Sản phẩm (màu, size) không tạo hóa đơn
+     */
+    skipVariantIds: Array<string>;
+    /**
+     * Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá
+     */
+    zero: 'show' | 'hide' | 'full';
+    /**
+     * Hậu tố sau tên sản phẩm 0đ
+     */
+    zeroSuffix: string;
+    /**
+     * Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng
+     */
+    ship: 'none' | 'spread' | 'line';
+    /**
+     * Hình thức thanh toán ghi trên hóa đơn
+     */
+    pay: 'auto' | 'tm' | 'ck' | 'tmck';
+    /**
+     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS
+     */
+    buyerName: string;
+    buyerPhone: string;
+    buyerAddress: string;
+    version: number;
+};
+
+export type PutInvoiceSettingsRequest = {
+    /**
+     * Dòng Đơn hàng: có xuất hóa đơn cho đơn hàng không
+     */
+    orders: boolean;
+    /**
+     * Ngày bắt đầu áp dụng, dạng 2026-12-30 (giờ Việt Nam); rỗng: chưa chọn. Đơn tạo trước ngày này không xuất hóa đơn
+     */
+    startDay: string;
+    /**
+     * Đơn Thành công thì tự tạo nháp, tự phát hành, hay nhân viên tạo tay
+     */
+    apply: 'draft' | 'issue' | 'manual';
+    block: InvoiceBlockRules;
+    /**
+     * Dùng tên sản phẩm cha
+     */
+    parentName: boolean;
+    /**
+     * Dùng mã sản phẩm cha
+     */
+    parentCode: boolean;
+    /**
+     * Sản phẩm (màu, size) không tạo hóa đơn
+     */
+    skipVariantIds: Array<string>;
+    /**
+     * Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá
+     */
+    zero: 'show' | 'hide' | 'full';
+    /**
+     * Hậu tố sau tên sản phẩm 0đ
+     */
+    zeroSuffix: string;
+    /**
+     * Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng
+     */
+    ship: 'none' | 'spread' | 'line';
+    /**
+     * Hình thức thanh toán ghi trên hóa đơn
+     */
+    pay: 'auto' | 'tm' | 'ck' | 'tmck';
+    /**
+     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS
+     */
+    buyerName: string;
+    buyerPhone: string;
+    buyerAddress: string;
+    version: number;
+};
+
+/**
  * Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5
  */
 export type PrintKind = 'a4' | 'a5' | 'a4x4' | 'k80' | 'nhan' | 'tra';
@@ -13569,6 +13700,62 @@ export type PutLoyaltySettingsResponses = {
 };
 
 export type PutLoyaltySettingsResponse = PutLoyaltySettingsResponses[keyof PutLoyaltySettingsResponses];
+
+export type GetInvoiceSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/settings';
+};
+
+export type GetInvoiceSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetInvoiceSettingsError = GetInvoiceSettingsErrors[keyof GetInvoiceSettingsErrors];
+
+export type GetInvoiceSettingsResponses = {
+    /**
+     * getInvoiceSettings
+     */
+    200: InvoiceSettings;
+};
+
+export type GetInvoiceSettingsResponse = GetInvoiceSettingsResponses[keyof GetInvoiceSettingsResponses];
+
+export type PutInvoiceSettingsData = {
+    body: PutInvoiceSettingsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/settings';
+};
+
+export type PutInvoiceSettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutInvoiceSettingsError = PutInvoiceSettingsErrors[keyof PutInvoiceSettingsErrors];
+
+export type PutInvoiceSettingsResponses = {
+    /**
+     * putInvoiceSettings
+     */
+    200: InvoiceSettings;
+};
+
+export type PutInvoiceSettingsResponse = PutInvoiceSettingsResponses[keyof PutInvoiceSettingsResponses];
 
 export type StreamData = {
     body?: never;

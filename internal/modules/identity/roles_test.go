@@ -64,6 +64,8 @@ func TestDefaultRoles_Loyalty(t *testing.T) {
 	for p, want := range map[identity.Permission][]string{
 		"promotion.loyalty.manage": {"controller", "cs_lead", "owner"},
 		"customer.points.adjust":   {"owner"},
+		// Hóa đơn điện tử (HD-1): mặc định chỉ Chủ, như bảng tích của Nhanh.
+		"invoice.settings.manage": {"owner"},
 	} {
 		if got := rolesWith(p); !slices.Equal(got, want) {
 			t.Errorf("nhóm có %s = %v, mong %v", p, got, want)

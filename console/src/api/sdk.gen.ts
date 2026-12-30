@@ -625,6 +625,9 @@ import type {
   GetInventoryStockTotalsData,
   GetInventoryStockTotalsErrors,
   GetInventoryStockTotalsResponses,
+  GetInvoiceSettingsData,
+  GetInvoiceSettingsErrors,
+  GetInvoiceSettingsResponses,
   GetLabelBatchData,
   GetLabelBatchErrors,
   GetLabelBatchResponses,
@@ -1275,6 +1278,9 @@ import type {
   PutCustomerTagRuleData,
   PutCustomerTagRuleErrors,
   PutCustomerTagRuleResponses,
+  PutInvoiceSettingsData,
+  PutInvoiceSettingsErrors,
+  PutInvoiceSettingsResponses,
   PutLoyaltySettingsData,
   PutLoyaltySettingsErrors,
   PutLoyaltySettingsResponses,
@@ -2530,6 +2536,37 @@ export const putLoyaltySettings = <ThrowOnError extends boolean = false>(
 ): RequestResult<PutLoyaltySettingsResponses, PutLoyaltySettingsErrors, ThrowOnError> =>
   (options.client ?? client).put<PutLoyaltySettingsResponses, PutLoyaltySettingsErrors, ThrowOnError>({
     url: "/api/v1/settings/loyalty",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự tạo nháp), version 0 (HD-1)
+ */
+export const getInvoiceSettings = <ThrowOnError extends boolean = false>(
+  options?: Options<GetInvoiceSettingsData, ThrowOnError>,
+): RequestResult<GetInvoiceSettingsResponses, GetInvoiceSettingsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetInvoiceSettingsResponses, GetInvoiceSettingsErrors, ThrowOnError>({
+    url: "/api/v1/invoice/settings",
+    ...options,
+  });
+
+/**
+ * Ghi cả bộ cài đặt hóa đơn điện tử khi version còn khớp (sai → 409 version_conflict) (HD-1)
+ *
+ * Ô sai luật → 422 setting_out_of_range kèm field: bật orders mà thiếu startDay, startDay không phải ngày, sản phẩm
+ * bỏ qua có mã trùng. Ô vượt maxLength, maxItems hay ngoài enum bị kiểm hợp đồng chặn trước → 400 bad_request,
+ * không kèm field. Đổi cài đặt không dựng lại hóa đơn đã có.
+ *
+ */
+export const putInvoiceSettings = <ThrowOnError extends boolean = false>(
+  options: Options<PutInvoiceSettingsData, ThrowOnError>,
+): RequestResult<PutInvoiceSettingsResponses, PutInvoiceSettingsErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutInvoiceSettingsResponses, PutInvoiceSettingsErrors, ThrowOnError>({
+    url: "/api/v1/invoice/settings",
     ...options,
     headers: {
       "Content-Type": "application/json",
