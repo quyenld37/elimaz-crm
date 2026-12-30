@@ -745,32 +745,68 @@ func TestAdjust_DeleteAndRebuild(t *testing.T) {
 	same(t, "sau Tạo lại và Xóa", origin, e.sale(o))
 }
 
-// Hóa đơn gốc còn Đang phát hành thì đơn bị lùi Thành công, kiện hoàn về kho, rồi hãng báo chưa nhận hóa đơn: hóa đơn bán
-// về Cần xử lý kèm câu "Bấm Tạo lại". Tạo lại thấy đơn đã hoàn, không còn gì để xuất: xóa hóa đơn bán cùng hóa đơn điều
-// chỉnh chờ, đơn không còn hóa đơn nào.
-func TestRebuild_ReturnedOrderDropsBlockedSale(t *testing.T) {
-	t.Parallel()
-	e := newAdjEnv(t)
-	o := e.place()
+// blockedSale: hóa đơn gốc còn Đang phát hành thì đơn bị lùi Thành công, kiện hoàn về kho, rồi hãng báo chưa nhận hóa
+// đơn. Hóa đơn bán về Cần xử lý kèm câu "Bấm Tạo lại", còn một hóa đơn điều chỉnh chờ; trả đơn và hai hóa đơn đó.
+func (e *adjEnv) blockedSale() (o order.Order, sale, adj invoice.Invoice) {
+	t := e.t
+	t.Helper()
+	o = e.place()
 	shipment := e.ship(o)
 	e.hook.setLose(true)
 	e.issue(1, e.sale(o).ID)
 	e.drain()
 	e.reverse(o, shipment)
 	e.carrierBack(o, shipment)
-	if adj := e.adjusts(o); len(adj) != 1 || adj[0].Status != invoice.StatusTodo || adj[0].Total != -660_000 {
-		t.Fatalf("kiện hoàn về lúc gốc đang phát hành: %d hóa đơn điều chỉnh", len(adj))
+	pending := e.adjusts(o)
+	if len(pending) != 1 || pending[0].Status != invoice.StatusTodo || pending[0].Total != -660_000 {
+		t.Fatalf("kiện hoàn về lúc gốc đang phát hành: %d hóa đơn điều chỉnh", len(pending))
 	}
 	e.resolve() // hãng trả lời chưa có
-	sale := e.sale(o)
+	sale = e.sale(o)
 	if sale.Status != invoice.StatusTodo || !strings.Contains(sale.ErrorText, "Tạo lại") {
 		t.Fatalf("hóa đơn bán sau khi hãng báo chưa có: %+v, lỗi %q", sale.AuditFields(), sale.ErrorText)
 	}
-	if res := e.rebuild(sale.ID); res.Done != 1 || len(res.Skipped) != 0 {
-		t.Fatalf("tạo lại hóa đơn của đơn đã hoàn: %+v", res)
+	return o, sale, pending[0]
+}
+
+// Tạo lại hóa đơn bán Cần xử lý của đơn đã hoàn (không còn gì để xuất). Người không có quyền xóa hóa đơn nháp: giữ
+// nguyên cả hóa đơn bán và điều chỉnh chờ, bỏ qua với invoice_order_not_delivered. Người có quyền xóa: xóa hóa đơn bán
+// cùng điều chỉnh chờ, kết quả ghi Deleted để lớp HTTP ghi audit xóa.
+func TestRebuild_ReturnedOrderDropsBlockedSale(t *testing.T) {
+	t.Parallel()
+	e := newAdjEnv(t)
+	o, sale, _ := e.blockedSale()
+	kept := []invoice.BulkSkip{{Ref: sale.Ref, Code: invoice.SkipOrderNotDelivered}}
+	if res := e.rebuild(sale.ID); res.Done != 0 || res.Deleted != 0 || !slices.Equal(res.Skipped, kept) {
+		t.Fatalf("tạo lại không có quyền xóa: %+v", res)
+	}
+	if all := e.of(o); len(all) != 2 || all[0].Version != sale.Version || all[0].Status != invoice.StatusTodo {
+		t.Fatalf("không có quyền xóa mà hóa đơn bị đổi: còn %d hóa đơn", len(all))
+	}
+	var res invoice.BulkResult
+	e.app(func(tx pgx.Tx) (err error) {
+		res, err = invoice.Rebuild(t.Context(), tx, e.tenant, e.shop.Seller, []uuid.UUID{sale.ID}, e.actor.UserID, true)
+		return err //nolint:wrapcheck // test
+	})
+	if res.Done != 1 || res.Deleted != 1 || len(res.Skipped) != 0 {
+		t.Fatalf("tạo lại có quyền xóa: %+v", res)
 	}
 	if all := e.of(o); len(all) != 0 {
 		t.Errorf("đơn đã hoàn còn %d hóa đơn sau Tạo lại", len(all))
+	}
+}
+
+// Xóa hóa đơn bán Cần xử lý cùng hóa đơn điều chỉnh chờ của nó trong một lô: cả hai bị xóa, tính là đã làm, hóa đơn điều
+// chỉnh không nằm ở danh sách bỏ qua.
+func TestDelete_SaleWithAdjustInLot(t *testing.T) {
+	t.Parallel()
+	e := newAdjEnv(t)
+	o, sale, adj := e.blockedSale()
+	if res := e.remove(adj.ID, sale.ID); res.Done != 2 || len(res.Skipped) != 0 {
+		t.Fatalf("xóa hóa đơn bán cùng điều chỉnh chờ: %+v", res)
+	}
+	if all := e.of(o); len(all) != 0 {
+		t.Errorf("sau khi xóa còn %d hóa đơn", len(all))
 	}
 }
 
@@ -787,7 +823,7 @@ func TestAdjust_TenantIsolation(t *testing.T) {
 			return err
 		}
 		missing := []invoice.BulkSkip{{Code: invoice.SkipNotFound}}
-		if res, err := invoice.Rebuild(t.Context(), tx, e.b, e.shop.Seller, []uuid.UUID{adj.ID}, e.actor.UserID); err != nil || !slices.Equal(res.Skipped, missing) {
+		if res, err := invoice.Rebuild(t.Context(), tx, e.b, e.shop.Seller, []uuid.UUID{adj.ID}, e.actor.UserID, true); err != nil || !slices.Equal(res.Skipped, missing) {
 			t.Errorf("shop khác tạo lại hóa đơn điều chỉnh: %+v (%v)", res, err)
 		}
 		if res, err := invoice.Delete(t.Context(), tx, []uuid.UUID{adj.ID}); err != nil || !slices.Equal(res.Skipped, missing) {

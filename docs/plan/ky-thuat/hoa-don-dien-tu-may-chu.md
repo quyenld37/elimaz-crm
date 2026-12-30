@@ -479,13 +479,17 @@ Khác plan, theo mã (migration 0904):
   hành. Tự phát hành điều chỉnh chỉ khi `orders` bật, `apply = issue`, pháp nhân dùng được, và hóa đơn vừa lập là nháp;
   điều chỉnh tự sang nháp sau (`PromoteAdjusts`) không tự phát hành.
 - Phiếu không còn gì để giảm thì không lập hóa đơn 0đ.
-- Tạo lại: đơn không còn Thành công → hóa đơn bán nháp, cần xử lý bị xóa cùng điều chỉnh chờ (không còn gì để xuất;
-  `TestRebuild_ReturnedOrderDropsBlockedSale`), dòng Không xuất hóa đơn bỏ qua với `invoice_order_not_delivered`; hóa
+- Tạo lại: đơn không còn Thành công (không còn gì để xuất) → người gọi có thêm quyền `invoice.draft.delete` thì hóa đơn
+  bán nháp, cần xử lý bị xóa cùng điều chỉnh chờ và ghi thêm một dòng audit `invoice.draft.delete` cùng dạng với lệnh
+  Xóa (`Rebuild` nhận cờ `canDelete` từ handler, module không tự đọc quyền); người chỉ có `invoice.draft.create`, và
+  dòng Không xuất hóa đơn: giữ nguyên, bỏ qua với `invoice_order_not_delivered`
+  (`TestRebuild_ReturnedOrderDropsBlockedSale`, `TestInvoiceAPI_RebuildDeletesOnlyWithDeletePermission`). Hóa
   đơn điều chỉnh mà hóa đơn gốc chưa phát hành → `invoice_blocked`. Tạo lại, Xóa hóa đơn bán xóa luôn các hóa đơn điều
   chỉnh chưa gửi hãng của nó.
 - Hóa đơn điều chỉnh không xóa riêng được: Xóa bỏ qua với `invoice_not_draft`. Phiếu trả không phát lại sự kiện, Tạo lại
   hóa đơn gốc đã phát hành bị bỏ qua, tạo tay chỉ trả hóa đơn bán, nên xóa là mất hẳn phần phải điều chỉnh. Điều chỉnh
-  chỉ bị xóa cùng hóa đơn bán của nó (`dropAdjusts`).
+  chỉ bị xóa cùng hóa đơn bán của nó (`dropSales`); nằm cùng lô với hóa đơn bán đó thì tính là đã làm, không liệt kê
+  ở danh sách bỏ qua (`TestDelete_SaleWithAdjustInLot`).
 - Không thêm API, không thêm quyền: danh sách và `GET /orders/{id}/invoices` đã trả `origin {ref, number}` từ HD-3.
   openapi chỉ đổi mô tả của Tạo lại. Hãng giả nhận chứng từ `adjust` như chứng từ bán (không đổi).
 - Thứ tự khóa: ADR-46, mục riêng của HD-5 dưới nhóm 12e.
