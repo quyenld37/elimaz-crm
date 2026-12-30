@@ -116,11 +116,8 @@ func TestWebAffiliate_Portal(t *testing.T) {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if f, err = w.VerifyIdentity(t.Context(), tx, f.ID, f.Version, "in_person", "gặp trực tiếp", a, now); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err = w.Approve(t.Context(), tx, f.ID, f.Version, "", "", a, now)
-		return err //nolint:wrapcheck // test
+		_, err = verifyAndApprove(t, tx, w, f, a, now)
+		return err
 	})
 	code := body(t, e.webJSON(http.MethodGet, "/api/v1/web/affiliate/codes/nam001", track, "", "", ""), http.StatusOK)
 	if code["valid"] != true || code["code"] != "NAM001" {
@@ -197,6 +194,16 @@ func TestWebCreateOrder_TypedReferralCode(t *testing.T) {
 	}
 }
 
+// verifyAndApprove xác thực trực tiếp rồi duyệt CTV f, như nhân viên làm trên màn CTV.
+func verifyAndApprove(t *testing.T, tx pgx.Tx, w affiliate.Writer, f affiliate.Affiliate, a affiliate.Actor, now time.Time) (affiliate.Affiliate, error) {
+	t.Helper()
+	f, err := w.VerifyIdentity(t.Context(), tx, f.ID, f.Version, "in_person", "gặp trực tiếp", a, now)
+	if err != nil {
+		return f, err //nolint:wrapcheck // test
+	}
+	return w.Approve(t.Context(), tx, f.ID, f.Version, "", "", a, now) //nolint:wrapcheck // test
+}
+
 // activeAffiliate mở chương trình rồi duyệt một CTV đang hoạt động.
 func (e *env) activeAffiliate(t *testing.T, w affiliate.Writer) affiliate.Affiliate {
 	t.Helper()
@@ -210,11 +217,8 @@ func (e *env) activeAffiliate(t *testing.T, w affiliate.Writer) affiliate.Affili
 		if f, err = w.Apply(t.Context(), tx, in, terms, affiliate.Actor{TenantID: e.tenant}, now); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if f, err = w.VerifyIdentity(t.Context(), tx, f.ID, f.Version, "in_person", "gặp trực tiếp", a, now); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		f, err = w.Approve(t.Context(), tx, f.ID, f.Version, "", "", a, now)
-		return err //nolint:wrapcheck // test
+		f, err = verifyAndApprove(t, tx, w, f, a, now)
+		return err
 	})
 	return f
 }

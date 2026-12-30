@@ -161,16 +161,15 @@ func (e *payEnv) cancelTwice(id uuid.UUID) int {
 	}
 	close(start)
 	wg.Wait()
-	ok := 0
+	refused := 0
 	for _, err := range errs {
-		switch {
-		case err == nil:
-			ok++
-		case !errors.Is(err, order.ErrVersionConflict) && !errors.Is(err, order.ErrInvalidTransition):
-			e.t.Errorf("lỗi lạ khi hủy song song: %v", err)
+		if errors.Is(err, order.ErrVersionConflict) || errors.Is(err, order.ErrInvalidTransition) {
+			refused++
+		} else if err != nil {
+			e.t.Fatalf("lỗi lạ khi hủy song song: %v", err)
 		}
 	}
-	return ok
+	return len(errs) - refused
 }
 
 // checkCancelOpened: nghĩa vụ order_cancel 200.000 open, hàng đã nhả, giao lại vẫn một, danh sách mở có, chưa refunded.

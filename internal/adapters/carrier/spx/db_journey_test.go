@@ -244,6 +244,14 @@ func (p *parcel) push(code string, hour int) {
 	})
 }
 
+// pushAll để SPX báo lần lượt các mã, cách nhau một giờ như push.
+func (p *parcel) pushAll(codes []string) {
+	p.t.Helper()
+	for i, code := range codes {
+		p.push(code, i+1)
+	}
+}
+
 // sync tra vận đơn một lần (nút "Tra lại"), phải tra được. Đồng hồ nhích một phút vì tra lại trong cùng phút là một việc.
 func (p *parcel) sync() {
 	p.t.Helper()
@@ -424,9 +432,7 @@ func TestDB_RepeatedSyncChangesNothing(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := e.send(t)
-			for i, code := range c.codes {
-				p.push(code, i+1)
-			}
+			p.pushAll(c.codes)
 			p.sync()
 			p.is("lần tra đầu", c.want)
 			rows := func() [4]int {
@@ -575,9 +581,7 @@ func TestDB_CancelRejectedFollowsRealJourney(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := e.send(t)
-			for i, code := range c.codes {
-				p.push(code, i+1)
-			}
+			p.pushAll(c.codes)
 			calls := e.srv.Calls(carriertest.OpCancel)
 			p.cancelOrder()
 			e.drain(t)

@@ -230,6 +230,14 @@ func TestMigration_CodSettledOff(t *testing.T) {
 	testkit.CheckSchemaRulesClean(t, owner) // RLS phải được ép lại
 }
 
+// newCodeOrder: một CTV đang hoạt động và một đơn web gõ mã của CTV đó.
+func newCodeOrder(t *testing.T) (*flowEnv, affiliate.Affiliate, order.Order) {
+	t.Helper()
+	e := newFlowEnv(t)
+	f := e.ctv(e.open(), "wa_1", "Nguyễn Văn Nam", "0912345678")
+	return e, f, e.webOrder(map[string]string{"typedCode": f.Code.String}, "0901111222", t0)
+}
+
 // Giao một phần: khách nhận 1 trong 2 chiếc dòng 1 và chiếc dòng 2. Phần không nhận chưa về kho thì chưa duyệt; kho nhận
 // phiếu (tốt hay thiếu) thì hoa hồng chỉ còn của món khách nhận: 9.600 + 7.200.
 func TestApproveDue_PartialDelivery(t *testing.T) {
@@ -237,9 +245,7 @@ func TestApproveDue_PartialDelivery(t *testing.T) {
 	for name, back := range map[string]order.ReceiveQtyLine{"về đủ": {Sellable: 1}, "thất lạc": {Missing: 1}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			e := newFlowEnv(t)
-			f := e.ctv(e.open(), "wa_1", "Nguyễn Văn Nam", "0912345678")
-			o := e.webOrder(map[string]string{"typedCode": f.Code.String}, "0901111222", t0)
+			e, f, o := newCodeOrder(t)
 			at := t0.Add(time.Hour)
 			due := at.AddDate(0, 0, 14)
 			r := e.deliverOneShort(o, at)
