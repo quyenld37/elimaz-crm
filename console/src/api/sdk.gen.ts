@@ -217,6 +217,9 @@ import type {
   CountFlashSalesData,
   CountFlashSalesErrors,
   CountFlashSalesResponses,
+  CountInvoiceVariantsData,
+  CountInvoiceVariantsErrors,
+  CountInvoiceVariantsResponses,
   CountJobsData,
   CountJobsErrors,
   CountJobsResponses,
@@ -319,6 +322,9 @@ import type {
   CreateInventoryReportRunData,
   CreateInventoryReportRunErrors,
   CreateInventoryReportRunResponses,
+  CreateInvoiceNameData,
+  CreateInvoiceNameErrors,
+  CreateInvoiceNameResponses,
   CreateLabelBatchData,
   CreateLabelBatchErrors,
   CreateLabelBatchResponses,
@@ -1029,9 +1035,15 @@ import type {
   ListInventoryReportRunsData,
   ListInventoryReportRunsErrors,
   ListInventoryReportRunsResponses,
+  ListInvoiceNamesData,
+  ListInvoiceNamesErrors,
+  ListInvoiceNamesResponses,
   ListInvoiceProvidersData,
   ListInvoiceProvidersErrors,
   ListInvoiceProvidersResponses,
+  ListInvoiceVariantsData,
+  ListInvoiceVariantsErrors,
+  ListInvoiceVariantsResponses,
   ListJobsData,
   ListJobsErrors,
   ListJobsResponses,
@@ -1302,6 +1314,9 @@ import type {
   PutInvoiceSettingsData,
   PutInvoiceSettingsErrors,
   PutInvoiceSettingsResponses,
+  PutInvoiceVariantNameData,
+  PutInvoiceVariantNameErrors,
+  PutInvoiceVariantNameResponses,
   PutLoyaltySettingsData,
   PutLoyaltySettingsErrors,
   PutLoyaltySettingsResponses,
@@ -1618,6 +1633,9 @@ import type {
   UnlockStaffData,
   UnlockStaffErrors,
   UnlockStaffResponses,
+  UnmatchInvoiceVariantsData,
+  UnmatchInvoiceVariantsErrors,
+  UnmatchInvoiceVariantsResponses,
   UnpublishProductsData,
   UnpublishProductsErrors,
   UnpublishProductsResponses,
@@ -1693,6 +1711,9 @@ import type {
   UpdateFulfillmentSettingsData,
   UpdateFulfillmentSettingsErrors,
   UpdateFulfillmentSettingsResponses,
+  UpdateInvoiceNameData,
+  UpdateInvoiceNameErrors,
+  UpdateInvoiceNameResponses,
   UpdateMyAccountData,
   UpdateMyAccountErrors,
   UpdateMyAccountResponses,
@@ -2649,6 +2670,110 @@ export const listInvoiceProviders = <ThrowOnError extends boolean = false>(
   (options?.client ?? client).get<ListInvoiceProvidersResponses, ListInvoiceProvidersErrors, ThrowOnError>({
     url: "/api/v1/invoice/providers",
     ...options,
+  });
+
+/**
+ * Tên xuất hóa đơn, tên mới trước, kèm số sản phẩm đang ghép (HD-2)
+ */
+export const listInvoiceNames = <ThrowOnError extends boolean = false>(
+  options?: Options<ListInvoiceNamesData, ThrowOnError>,
+): RequestResult<ListInvoiceNamesResponses, ListInvoiceNamesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListInvoiceNamesResponses, ListInvoiceNamesErrors, ThrowOnError>({
+    url: "/api/v1/invoice/names",
+    ...options,
+  });
+
+/**
+ * Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường, khoảng trắng; có phân biệt dấu) → 409 invoice_name_taken (HD-2)
+ *
+ * Tên rỗng, quá 200 ký tự hay có ký tự điều khiển → 422 setting_out_of_range kèm field name.
+ */
+export const createInvoiceName = <ThrowOnError extends boolean = false>(
+  options: Options<CreateInvoiceNameData, ThrowOnError>,
+): RequestResult<CreateInvoiceNameResponses, CreateInvoiceNameErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateInvoiceNameResponses, CreateInvoiceNameErrors, ThrowOnError>({
+    url: "/api/v1/invoice/names",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Sửa tên, bật tắt tên xuất hóa đơn khi version còn khớp (sai → 409 version_conflict) (HD-2)
+ *
+ * Tắt tên (active false) thì gỡ mọi sản phẩm đang ghép tên đó trong cùng transaction; unmatched là số đã gỡ. Tên
+ * mới trùng tên khác → 409 invoice_name_taken; tên sai luật → 422 setting_out_of_range kèm field name; mã lạ → 404
+ * not_found.
+ *
+ */
+export const updateInvoiceName = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateInvoiceNameData, ThrowOnError>,
+): RequestResult<UpdateInvoiceNameResponses, UpdateInvoiceNameErrors, ThrowOnError> =>
+  (options.client ?? client).patch<UpdateInvoiceNameResponses, UpdateInvoiceNameErrors, ThrowOnError>({
+    url: "/api/v1/invoice/names/{id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Sản phẩm (màu, size) kèm tên xuất hóa đơn đang ghép; tab unmatched chỉ dòng chưa ghép (HD-2)
+ *
+ * Sản phẩm của mẫu chưa xóa, mẫu mới trước. nextCursor vắng mặt là hết.
+ */
+export const listInvoiceVariants = <ThrowOnError extends boolean = false>(
+  options?: Options<ListInvoiceVariantsData, ThrowOnError>,
+): RequestResult<ListInvoiceVariantsResponses, ListInvoiceVariantsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListInvoiceVariantsResponses, ListInvoiceVariantsErrors, ThrowOnError>({
+    url: "/api/v1/invoice/variants",
+    ...options,
+  });
+
+/**
+ * Số trên hai tab Ghép sản phẩm và Sản phẩm chưa ghép (HD-2)
+ */
+export const countInvoiceVariants = <ThrowOnError extends boolean = false>(
+  options?: Options<CountInvoiceVariantsData, ThrowOnError>,
+): RequestResult<CountInvoiceVariantsResponses, CountInvoiceVariantsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<CountInvoiceVariantsResponses, CountInvoiceVariantsErrors, ThrowOnError>({
+    url: "/api/v1/invoice/variants/counts",
+    ...options,
+  });
+
+/**
+ * Hủy ghép các sản phẩm được chọn (tối đa 200); dòng chưa ghép thì bỏ qua (HD-2)
+ */
+export const unmatchInvoiceVariants = <ThrowOnError extends boolean = false>(
+  options: Options<UnmatchInvoiceVariantsData, ThrowOnError>,
+): RequestResult<UnmatchInvoiceVariantsResponses, UnmatchInvoiceVariantsErrors, ThrowOnError> =>
+  (options.client ?? client).post<UnmatchInvoiceVariantsResponses, UnmatchInvoiceVariantsErrors, ThrowOnError>({
+    url: "/api/v1/invoice/variants/unmatch",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Ghép một sản phẩm (màu, size) với một tên xuất hóa đơn, hoặc đổi sang tên khác (HD-2)
+ *
+ * Tên đã tắt → 409 invoice_name_inactive; sản phẩm hay tên không có → 404 not_found.
+ */
+export const putInvoiceVariantName = <ThrowOnError extends boolean = false>(
+  options: Options<PutInvoiceVariantNameData, ThrowOnError>,
+): RequestResult<PutInvoiceVariantNameResponses, PutInvoiceVariantNameErrors, ThrowOnError> =>
+  (options.client ?? client).put<PutInvoiceVariantNameResponses, PutInvoiceVariantNameErrors, ThrowOnError>({
+    url: "/api/v1/invoice/variants/{variantId}/name",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**

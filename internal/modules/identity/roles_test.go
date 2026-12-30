@@ -66,6 +66,7 @@ func TestDefaultRoles_Loyalty(t *testing.T) {
 		"customer.points.adjust":   {"owner"},
 		// Hóa đơn điện tử (HD-1): mặc định chỉ Chủ, như bảng tích của Nhanh.
 		"invoice.settings.manage": {"owner"},
+		"invoice.product.manage":  {"owner"},
 	} {
 		if got := rolesWith(p); !slices.Equal(got, want) {
 			t.Errorf("nhóm có %s = %v, mong %v", p, got, want)

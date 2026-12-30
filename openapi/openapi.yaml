@@ -1163,6 +1163,200 @@ paths:
                 $ref: "#/components/schemas/InvoiceProviderList"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/invoice/names:
+    get:
+      operationId: listInvoiceNames
+      summary: 'Tên xuất hóa đơn, tên mới trước, kèm số sản phẩm đang ghép (HD-2)'
+      x-permission: invoice.product.manage
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Lọc theo tên chứa q, không phân biệt hoa thường, có phân biệt dấu
+          schema: {type: string, maxLength: 200}
+        - name: active
+          in: query
+          required: false
+          schema: {type: boolean}
+        - name: matched
+          in: query
+          required: false
+          description: 'true: chỉ tên đang có sản phẩm ghép; false: chỉ tên chưa có'
+          schema: {type: boolean}
+        - name: cursor
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        "200":
+          description: listInvoiceNames
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceNamePage"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createInvoiceName
+      summary: 'Thêm tên xuất hóa đơn; trùng tên đã có (không phân biệt hoa thường, khoảng trắng; có phân biệt dấu) → 409 invoice_name_taken (HD-2)'
+      description: 'Tên rỗng, quá 200 ký tự hay có ký tự điều khiển → 422 setting_out_of_range kèm field name.'
+      x-permission: invoice.product.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceNameRequest"
+      responses:
+        "201":
+          description: createInvoiceName
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceName"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/names/{id}:
+    patch:
+      operationId: updateInvoiceName
+      summary: 'Sửa tên, bật tắt tên xuất hóa đơn khi version còn khớp (sai → 409 version_conflict) (HD-2)'
+      description: |
+        Tắt tên (active false) thì gỡ mọi sản phẩm đang ghép tên đó trong cùng transaction; unmatched là số đã gỡ. Tên
+        mới trùng tên khác → 409 invoice_name_taken; tên sai luật → 422 setting_out_of_range kèm field name; mã lạ → 404
+        not_found.
+      x-permission: invoice.product.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInvoiceNameRequest"
+      responses:
+        "200":
+          description: updateInvoiceName
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceNameUpdated"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/variants:
+    get:
+      operationId: listInvoiceVariants
+      summary: 'Sản phẩm (màu, size) kèm tên xuất hóa đơn đang ghép; tab unmatched chỉ dòng chưa ghép (HD-2)'
+      description: 'Sản phẩm của mẫu chưa xóa, mẫu mới trước. nextCursor vắng mặt là hết.'
+      x-permission: invoice.product.manage
+      parameters:
+        - name: tab
+          in: query
+          required: false
+          schema: {type: string, enum: [all, unmatched], default: all}
+        - name: q
+          in: query
+          required: false
+          description: Tên sản phẩm chứa q (không phân biệt hoa thường và dấu), hoặc SKU, mã sản phẩm bắt đầu bằng q
+          schema: {type: string, maxLength: 100}
+        - name: categoryId
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+        - name: nameId
+          in: query
+          required: false
+          description: Chỉ sản phẩm đang ghép tên xuất hóa đơn này
+          schema: {type: string, format: uuid}
+        - name: cursor
+          in: query
+          required: false
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        "200":
+          description: listInvoiceVariants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceVariantPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/variants/counts:
+    get:
+      operationId: countInvoiceVariants
+      summary: 'Số trên hai tab Ghép sản phẩm và Sản phẩm chưa ghép (HD-2)'
+      x-permission: invoice.product.manage
+      responses:
+        "200":
+          description: countInvoiceVariants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceVariantCounts"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/variants/unmatch:
+    post:
+      operationId: unmatchInvoiceVariants
+      summary: 'Hủy ghép các sản phẩm được chọn (tối đa 200); dòng chưa ghép thì bỏ qua (HD-2)'
+      x-permission: invoice.product.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UnmatchInvoiceVariantsRequest"
+      responses:
+        "200":
+          description: unmatchInvoiceVariants
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceUnmatched"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/variants/{variantId}/name:
+    put:
+      operationId: putInvoiceVariantName
+      summary: 'Ghép một sản phẩm (màu, size) với một tên xuất hóa đơn, hoặc đổi sang tên khác (HD-2)'
+      description: 'Tên đã tắt → 409 invoice_name_inactive; sản phẩm hay tên không có → 404 not_found.'
+      x-permission: invoice.product.manage
+      parameters:
+        - name: variantId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutInvoiceVariantNameRequest"
+      responses:
+        "200":
+          description: putInvoiceVariantName
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceVariantMatch"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -15832,8 +16026,10 @@ components:
         - shift_closed
         - shift_not_open
         - shift_stale
-        # Hóa đơn điện tử (HD-1)
+        # Hóa đơn điện tử (HD-1, HD-2)
         - invoice_entity_missing
+        - invoice_name_inactive
+        - invoice_name_taken
         - invoice_provider_unknown
         - invoice_series_invalid
         - invoice_tax_code_invalid
@@ -18094,6 +18290,10 @@ components:
           $ref: "#/components/schemas/ProductStatus"
         measureCm:
           $ref: "#/components/schemas/MeasureCm"
+        unit:
+          type: string
+          maxLength: 50
+          description: 'Đơn vị tính (HD-2); vắng mặt → "Chiếc", rỗng là chưa có. Có ký tự điều khiển → 422 invalid_input'
         variants:
           type: array
           maxItems: 200
@@ -18136,6 +18336,10 @@ components:
           $ref: "#/components/schemas/ArticleInput"
         status:
           $ref: "#/components/schemas/ProductStatus"
+        unit:
+          type: string
+          maxLength: 50
+          description: 'Đơn vị tính mới (HD-2): vắng mặt giữ nguyên; rỗng bỏ đơn vị tính. Cần catalog.update như tên, mô tả'
         measureCm:
           type: object
           nullable: true
@@ -20840,7 +21044,7 @@ components:
           type: string
     Product:
       type: object
-      required: [id, code, name, description, article, articleHtml, status, version, variants, images]
+      required: [id, code, name, description, article, articleHtml, status, version, unit, variants, images]
       properties:
         id:
           type: string
@@ -20872,6 +21076,9 @@ components:
           format: int64
         measureCm:
           $ref: "#/components/schemas/MeasureCm"
+        unit:
+          type: string
+          description: 'Đơn vị tính in trên hóa đơn điện tử (HD-2); mặc định "Chiếc", rỗng là chưa có'
         variants:
           type: array
           description: Theo thứ tự nhân viên đặt (reorderProductVariants), rồi mã; biến thể mới ở cuối (Task 513)
@@ -25592,6 +25799,106 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/InvoiceProvider"
+    InvoiceName:
+      type: object
+      required: [id, name, active, matchedCount, version]
+      description: 'Tên sản phẩm in trên hóa đơn điện tử.'
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        active: {type: boolean, description: 'Trạng thái Hoạt động; tên đã tắt không ghép được'}
+        matchedCount: {type: integer, format: int64, description: 'Số sản phẩm (màu, size) đang ghép tên này'}
+        version: {type: integer, format: int64}
+    InvoiceNamePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceName"
+        nextCursor: {type: string, format: uuid}
+    CreateInvoiceNameRequest:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 1000}
+        active: {type: boolean, default: true}
+    UpdateInvoiceNameRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, format: int64, minimum: 1}
+        name: {type: string, maxLength: 1000, description: 'Vắng mặt: giữ tên'}
+        active: {type: boolean, description: 'Vắng mặt: giữ trạng thái. false: gỡ mọi sản phẩm đang ghép'}
+    InvoiceNameUpdated:
+      type: object
+      required: [name, unmatched]
+      properties:
+        name:
+          $ref: "#/components/schemas/InvoiceName"
+        unmatched: {type: integer, format: int64, description: 'Số sản phẩm vừa bị gỡ ghép vì tắt tên; 0 khi không tắt'}
+    InvoiceVariant:
+      type: object
+      required: [variantId, productId, productCode, productName, color, size, sku, price, unit, categoryName]
+      description: 'Một sản phẩm (màu, size) ở tab Ghép sản phẩm xuất hóa đơn.'
+      properties:
+        variantId: {type: string, format: uuid}
+        productId: {type: string, format: uuid}
+        productCode: {type: string}
+        productName: {type: string}
+        color: {type: string}
+        size: {type: string}
+        sku: {type: string}
+        price: {type: integer, format: int64, maximum: 9007199254740991, description: 'Giá bán (đồng)'}
+        unit: {type: string, description: 'Đơn vị tính của sản phẩm; rỗng là chưa có'}
+        categoryName: {type: string, description: 'Tên danh mục của sản phẩm; rỗng khi chưa xếp danh mục'}
+        invoiceNameId: {type: string, format: uuid, description: 'Tên xuất hóa đơn đang ghép; vắng mặt là chưa ghép'}
+        invoiceName: {type: string, description: 'Chữ của tên đang ghép; vắng mặt là chưa ghép'}
+    InvoiceVariantPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceVariant"
+        nextCursor: {type: string, format: uuid}
+    InvoiceVariantCounts:
+      type: object
+      required: [all, unmatched]
+      properties:
+        all: {type: integer, format: int64}
+        unmatched: {type: integer, format: int64}
+    UnmatchInvoiceVariantsRequest:
+      type: object
+      additionalProperties: false
+      required: [variantIds]
+      properties:
+        variantIds:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items: {type: string, format: uuid}
+    InvoiceUnmatched:
+      type: object
+      required: [unmatched]
+      properties:
+        unmatched: {type: integer, format: int64, description: 'Số sản phẩm vừa bị gỡ ghép'}
+    PutInvoiceVariantNameRequest:
+      type: object
+      additionalProperties: false
+      required: [nameId]
+      properties:
+        nameId: {type: string, format: uuid}
+    InvoiceVariantMatch:
+      type: object
+      required: [variantId, nameId]
+      properties:
+        variantId: {type: string, format: uuid}
+        nameId: {type: string, format: uuid}
     PrintKind:
       type: string
       enum: [a4, a5, a4x4, k80, nhan, tra, hoadon]

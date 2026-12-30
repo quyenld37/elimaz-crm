@@ -4384,7 +4384,7 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "hoa-don-dien-tu",
     level: 2,
     name: "Sản phẩm xuất hóa đơn điện tử",
-    state: "locked",
+    state: "ready",
     defaultFor: [],
   },
   {
@@ -4392,7 +4392,9 @@ export const SEED_ROWS: readonly SeedRow[] = [
     parentId: "hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu",
     level: 3,
     name: "Danh sách sản phẩm xuất hóa đơn điện tử",
-    state: "locked",
+    state: "ready",
+    key: "invoice.product.manage",
+    needsKey: true,
     defaultFor: [],
   },
   {

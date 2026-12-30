@@ -187,11 +187,40 @@ API: `GET`, `POST /invoice/names`, `PATCH /invoice/names/{id}` (tắt tên thì 
 `invoice.variant_names`, có `seller_id`); `PUT /invoice/variants/{variantId}/name`; `POST /invoice/variants/unmatch`
 (tối đa 200 id); `GET /invoice/variants/counts`. Mã lỗi: `invoice_name_taken`, `invoice_name_inactive`.
 
-- [ ] Test viết trước: `TestNames_DuplicateFolded` (hoa thường, dấu), `TestNames_DisableUnmatches`,
+- [x] Test viết trước: `TestNames_DuplicateFolded` (hoa thường, dấu), `TestNames_DisableUnmatches`,
   `TestMatch_InactiveNameRefused`, `TestVariants_PagingStable`, `TestVariants_UnmatchedTab`,
-  `TestProduct_UnitDefaultAndUpdate`.
-- [ ] `make gen`, build, vet; console `tsc`, `eslint`, `vitest` thư mục đã sửa.
+  `TestProduct_UnitDefaultAndUpdate`. Thêm: `TestNames_TenantIsolation`, `TestMatch_RaceWithDisable`,
+  `TestInvoiceProducts_HTTP`. Test cần database chạy trên CI.
+- [x] `make gen`, build, vet; console `tsc`, `eslint`, `vitest` thư mục đã sửa.
 - [ ] `reviewer`, mở pull request, CI xanh.
+
+Khác plan, theo mã (migration 0897, 0898):
+
+- Hai migration, mỗi schema một tệp: 0897 thêm `catalog.products.unit` và nối `unit` vào cuối `catalog.variants_v`;
+  0898 tạo `invoice.names`, `invoice.variant_names`. `variant_names.variant_id` không có khóa ngoại sang `catalog` (module
+  chỉ nhắc schema của mình); có thêm index `(tenant_id, name_id)`.
+- `name_fold` phân biệt dấu (chủ shop chốt 30/12/2026): là `foldName` của tên trong module `invoice` (đưa về NFC, viết
+  thường, gộp khoảng trắng, giữ dấu), không phải `textnorm.Fold`. "Váy bò" và "Váy bó" là hai tên; "váy  BÒ" trùng
+  "Váy bò". Ô tìm tên xuất hóa đơn (`q` của `listInvoiceNames`) vì thế cũng phân biệt dấu; ô tìm sản phẩm
+  (`listInvoiceVariants`) vẫn không phân biệt dấu vì so với `name_search` của sản phẩm.
+- Đơn vị tính: tối đa 50 ký tự, rỗng là chưa có (để luật chặn "chưa có đơn vị tính" của HD-3 có nghĩa). Ghi qua
+  `createProduct`, `updateProduct` (ô `unit`, cần `catalog.update` như tên); `Product.unit` luôn có trong câu trả lời.
+  Mẫu tạo không gửi `unit`, mẫu nhập từ tệp nhận mặc định "Chiếc" của cột.
+- Tham số lọc là `categoryId`, `nameId` (mã), không phải `category`, `name`; `cursor` là mã sản phẩm (màu, size) cuối
+  trang trước. Thứ tự: mẫu mới trước. Lọc danh mục khớp đúng danh mục đó, chưa gồm danh mục con. Chưa có lọc Cha con,
+  Đặc điểm và chưa trả ảnh (HD-6 cần thì thêm).
+- Danh sách và số đếm gồm mọi sản phẩm (màu, size) của mẫu chưa xóa, mọi trạng thái bán, của người bán mặc định.
+- `GET /invoice/names` có `q`, `active`, `matched`, `cursor`, `limit`; mỗi tên kèm `matchedCount` (đếm như danh sách ghép).
+  `PATCH` trả `{name, unmatched}`; `POST /invoice/variants/unmatch` trả `{unmatched}`; `PUT …/name` trả `{variantId, nameId}`.
+- Mã lỗi: `invoice_name_taken`, `invoice_name_inactive` đều 409; tên, sản phẩm không có là 404 `not_found`; tên rỗng,
+  quá 200 ký tự hay có ký tự điều khiển là 422 `setting_out_of_range` kèm `field: name`.
+- Thứ tự khóa (ADR-46 nhóm 12e): `invoice.entities` → `invoice.names` → `invoice.variant_names` → `invoice.invoices`.
+  Tắt tên khóa dòng tên `FOR UPDATE` rồi gỡ ghép; ghép giữ dòng tên `FOR SHARE` nên không ghép lọt vào tên đang tắt.
+- Quyền `invoice.product.manage`: loại toàn shop, mặc định chỉ Chủ như bảng tích của Nhanh nên không có migration điền
+  quyền. `console/qa/matrixData.ts` sửa tay đúng hai dòng (không chạy `genMatrix`). Số đếm: dòng cần khóa 56 → 57;
+  "Có sẵn quyền" 18 → 19, "Khóa" 365 → 364.
+- Màn hình: chỉ mở ô Đơn vị tính ở form sản phẩm (`FormInfo.tsx`). Dòng "Đơn vị tính" ở trang chi tiết sản phẩm
+  (`DetailInfo.tsx`) và tab Sản phẩm của Hóa đơn điện tử vẫn chạy dữ liệu giả tới HD-6.
 
 ## PR HD-3. Hóa đơn nháp
 

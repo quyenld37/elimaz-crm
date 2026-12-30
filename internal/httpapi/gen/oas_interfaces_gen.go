@@ -277,6 +277,10 @@ type CountFlashSalesRes interface {
 	countFlashSalesRes()
 }
 
+type CountInvoiceVariantsRes interface {
+	countInvoiceVariantsRes()
+}
+
 type CountJobsRes interface {
 	countJobsRes()
 }
@@ -411,6 +415,10 @@ type CreateFlashSaleRes interface {
 
 type CreateInventoryReportRunRes interface {
 	createInventoryReportRunRes()
+}
+
+type CreateInvoiceNameRes interface {
+	createInvoiceNameRes()
 }
 
 type CreateLabelBatchRes interface {
@@ -1357,8 +1365,16 @@ type ListInventoryReportRunsRes interface {
 	listInventoryReportRunsRes()
 }
 
+type ListInvoiceNamesRes interface {
+	listInvoiceNamesRes()
+}
+
 type ListInvoiceProvidersRes interface {
 	listInvoiceProvidersRes()
+}
+
+type ListInvoiceVariantsRes interface {
+	listInvoiceVariantsRes()
 }
 
 type ListJobsRes interface {
@@ -1719,6 +1735,10 @@ type PutInvoiceEntityRes interface {
 
 type PutInvoiceSettingsRes interface {
 	putInvoiceSettingsRes()
+}
+
+type PutInvoiceVariantNameRes interface {
+	putInvoiceVariantNameRes()
 }
 
 type PutLoyaltySettingsRes interface {
@@ -2141,6 +2161,10 @@ type UnlockStaffRes interface {
 	unlockStaffRes()
 }
 
+type UnmatchInvoiceVariantsRes interface {
+	unmatchInvoiceVariantsRes()
+}
+
 type UnpublishProductsRes interface {
 	unpublishProductsRes()
 }
@@ -2239,6 +2263,10 @@ type UpdateFlashSaleRes interface {
 
 type UpdateFulfillmentSettingsRes interface {
 	updateFulfillmentSettingsRes()
+}
+
+type UpdateInvoiceNameRes interface {
+	updateInvoiceNameRes()
 }
 
 type UpdateMyAccountRes interface {

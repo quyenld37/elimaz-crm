@@ -1303,6 +1303,10 @@ export type CreateProductRequest = {
     article?: ArticleInput;
     status?: ProductStatus;
     measureCm?: MeasureCm;
+    /**
+     * Đơn vị tính (HD-2); vắng mặt → "Chiếc", rỗng là chưa có. Có ký tự điều khiển → 422 invalid_input
+     */
+    unit?: string;
     variants: Array<VariantInput>;
 };
 
@@ -1330,6 +1334,10 @@ export type UpdateProductRequest = {
     description?: string;
     article?: ArticleInput;
     status?: ProductStatus;
+    /**
+     * Đơn vị tính mới (HD-2): vắng mặt giữ nguyên; rỗng bỏ đơn vị tính. Cần catalog.update như tên, mô tả
+     */
+    unit?: string;
     /**
      * Số đo mới của mẫu (cm, mỗi số 0,1–1000, tối đa một chữ số thập phân; sai → 422 invalid_input): vắng mặt giữ nguyên; null bỏ cả ba số; một đối tượng đặt đúng các số trong đó (số vắng mặt là bỏ số đó) (Task 516, 517)
      */
@@ -2993,6 +3001,10 @@ export type Product = {
     status: ProductStatus;
     version: number;
     measureCm?: MeasureCm;
+    /**
+     * Đơn vị tính in trên hóa đơn điện tử (HD-2); mặc định "Chiếc", rỗng là chưa có
+     */
+    unit: string;
     /**
      * Theo thứ tự nhân viên đặt (reorderProductVariants), rồi mã; biến thể mới ở cuối (Task 513)
      */
@@ -6199,6 +6211,116 @@ export type InvoiceProvider = {
 
 export type InvoiceProviderList = {
     items: Array<InvoiceProvider>;
+};
+
+/**
+ * Tên sản phẩm in trên hóa đơn điện tử.
+ */
+export type InvoiceName = {
+    id: string;
+    name: string;
+    /**
+     * Trạng thái Hoạt động; tên đã tắt không ghép được
+     */
+    active: boolean;
+    /**
+     * Số sản phẩm (màu, size) đang ghép tên này
+     */
+    matchedCount: number;
+    version: number;
+};
+
+export type InvoiceNamePage = {
+    items: Array<InvoiceName>;
+    nextCursor?: string;
+};
+
+export type CreateInvoiceNameRequest = {
+    name: string;
+    active?: boolean;
+};
+
+export type UpdateInvoiceNameRequest = {
+    version: number;
+    /**
+     * Vắng mặt: giữ tên
+     */
+    name?: string;
+    /**
+     * Vắng mặt: giữ trạng thái. false: gỡ mọi sản phẩm đang ghép
+     */
+    active?: boolean;
+};
+
+export type InvoiceNameUpdated = {
+    name: InvoiceName;
+    /**
+     * Số sản phẩm vừa bị gỡ ghép vì tắt tên; 0 khi không tắt
+     */
+    unmatched: number;
+};
+
+/**
+ * Một sản phẩm (màu, size) ở tab Ghép sản phẩm xuất hóa đơn.
+ */
+export type InvoiceVariant = {
+    variantId: string;
+    productId: string;
+    productCode: string;
+    productName: string;
+    color: string;
+    size: string;
+    sku: string;
+    /**
+     * Giá bán (đồng)
+     */
+    price: number;
+    /**
+     * Đơn vị tính của sản phẩm; rỗng là chưa có
+     */
+    unit: string;
+    /**
+     * Tên danh mục của sản phẩm; rỗng khi chưa xếp danh mục
+     */
+    categoryName: string;
+    /**
+     * Tên xuất hóa đơn đang ghép; vắng mặt là chưa ghép
+     */
+    invoiceNameId?: string;
+    /**
+     * Chữ của tên đang ghép; vắng mặt là chưa ghép
+     */
+    invoiceName?: string;
+};
+
+export type InvoiceVariantPage = {
+    items: Array<InvoiceVariant>;
+    nextCursor?: string;
+};
+
+export type InvoiceVariantCounts = {
+    all: number;
+    unmatched: number;
+};
+
+export type UnmatchInvoiceVariantsRequest = {
+    variantIds: Array<string>;
+};
+
+export type InvoiceUnmatched = {
+    /**
+     * Số sản phẩm vừa bị gỡ ghép
+     */
+    unmatched: number;
+};
+
+export type PutInvoiceVariantNameRequest = {
+    nameId: string;
+};
+
+export type InvoiceVariantMatch = {
+    variantId: string;
+    nameId: string;
 };
 
 /**
@@ -12183,6 +12305,10 @@ export type ProductWritable = {
     version: number;
     measureCm?: MeasureCm;
     /**
+     * Đơn vị tính in trên hóa đơn điện tử (HD-2); mặc định "Chiếc", rỗng là chưa có
+     */
+    unit: string;
+    /**
      * Theo thứ tự nhân viên đặt (reorderProductVariants), rồi mã; biến thể mới ở cuối (Task 513)
      */
     variants: Array<Variant>;
@@ -14079,6 +14205,234 @@ export type ListInvoiceProvidersResponses = {
 };
 
 export type ListInvoiceProvidersResponse = ListInvoiceProvidersResponses[keyof ListInvoiceProvidersResponses];
+
+export type ListInvoiceNamesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Lọc theo tên chứa q, không phân biệt hoa thường, có phân biệt dấu
+         */
+        q?: string;
+        active?: boolean;
+        /**
+         * true: chỉ tên đang có sản phẩm ghép; false: chỉ tên chưa có
+         */
+        matched?: boolean;
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/invoice/names';
+};
+
+export type ListInvoiceNamesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListInvoiceNamesError = ListInvoiceNamesErrors[keyof ListInvoiceNamesErrors];
+
+export type ListInvoiceNamesResponses = {
+    /**
+     * listInvoiceNames
+     */
+    200: InvoiceNamePage;
+};
+
+export type ListInvoiceNamesResponse = ListInvoiceNamesResponses[keyof ListInvoiceNamesResponses];
+
+export type CreateInvoiceNameData = {
+    body: CreateInvoiceNameRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/names';
+};
+
+export type CreateInvoiceNameErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateInvoiceNameError = CreateInvoiceNameErrors[keyof CreateInvoiceNameErrors];
+
+export type CreateInvoiceNameResponses = {
+    /**
+     * createInvoiceName
+     */
+    201: InvoiceName;
+};
+
+export type CreateInvoiceNameResponse = CreateInvoiceNameResponses[keyof CreateInvoiceNameResponses];
+
+export type UpdateInvoiceNameData = {
+    body: UpdateInvoiceNameRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/invoice/names/{id}';
+};
+
+export type UpdateInvoiceNameErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateInvoiceNameError = UpdateInvoiceNameErrors[keyof UpdateInvoiceNameErrors];
+
+export type UpdateInvoiceNameResponses = {
+    /**
+     * updateInvoiceName
+     */
+    200: InvoiceNameUpdated;
+};
+
+export type UpdateInvoiceNameResponse = UpdateInvoiceNameResponses[keyof UpdateInvoiceNameResponses];
+
+export type ListInvoiceVariantsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        tab?: 'all' | 'unmatched';
+        /**
+         * Tên sản phẩm chứa q (không phân biệt hoa thường và dấu), hoặc SKU, mã sản phẩm bắt đầu bằng q
+         */
+        q?: string;
+        categoryId?: string;
+        /**
+         * Chỉ sản phẩm đang ghép tên xuất hóa đơn này
+         */
+        nameId?: string;
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/invoice/variants';
+};
+
+export type ListInvoiceVariantsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListInvoiceVariantsError = ListInvoiceVariantsErrors[keyof ListInvoiceVariantsErrors];
+
+export type ListInvoiceVariantsResponses = {
+    /**
+     * listInvoiceVariants
+     */
+    200: InvoiceVariantPage;
+};
+
+export type ListInvoiceVariantsResponse = ListInvoiceVariantsResponses[keyof ListInvoiceVariantsResponses];
+
+export type CountInvoiceVariantsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/variants/counts';
+};
+
+export type CountInvoiceVariantsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountInvoiceVariantsError = CountInvoiceVariantsErrors[keyof CountInvoiceVariantsErrors];
+
+export type CountInvoiceVariantsResponses = {
+    /**
+     * countInvoiceVariants
+     */
+    200: InvoiceVariantCounts;
+};
+
+export type CountInvoiceVariantsResponse = CountInvoiceVariantsResponses[keyof CountInvoiceVariantsResponses];
+
+export type UnmatchInvoiceVariantsData = {
+    body: UnmatchInvoiceVariantsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/variants/unmatch';
+};
+
+export type UnmatchInvoiceVariantsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UnmatchInvoiceVariantsError = UnmatchInvoiceVariantsErrors[keyof UnmatchInvoiceVariantsErrors];
+
+export type UnmatchInvoiceVariantsResponses = {
+    /**
+     * unmatchInvoiceVariants
+     */
+    200: InvoiceUnmatched;
+};
+
+export type UnmatchInvoiceVariantsResponse = UnmatchInvoiceVariantsResponses[keyof UnmatchInvoiceVariantsResponses];
+
+export type PutInvoiceVariantNameData = {
+    body: PutInvoiceVariantNameRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        variantId: string;
+    };
+    query?: never;
+    url: '/api/v1/invoice/variants/{variantId}/name';
+};
+
+export type PutInvoiceVariantNameErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutInvoiceVariantNameError = PutInvoiceVariantNameErrors[keyof PutInvoiceVariantNameErrors];
+
+export type PutInvoiceVariantNameResponses = {
+    /**
+     * putInvoiceVariantName
+     */
+    200: InvoiceVariantMatch;
+};
+
+export type PutInvoiceVariantNameResponse = PutInvoiceVariantNameResponses[keyof PutInvoiceVariantNameResponses];
 
 export type StreamData = {
     body?: never;
