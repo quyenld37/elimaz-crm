@@ -11,7 +11,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/catalog/catalogtest"
 )
 
-// Đơn vị tính của mẫu (HD-2, migration 0897): tạo không nhập → "Chiếc"; tạo kèm đơn vị → đọc lại đúng (cắt khoảng trắng);
+// Đơn vị tính của mẫu (HD-2, migration 0901): tạo không nhập → "Chiếc"; tạo kèm đơn vị → đọc lại đúng (cắt khoảng trắng);
 // sửa tên giữ đơn vị; sửa sang đơn vị khác, bỏ đơn vị (rỗng) được, version tăng 1 mỗi lần; quá 50 ký tự hay có ký tự
 // điều khiển → ErrInvalidInput, không đổi gì; mẫu chèn thẳng (catalogtest, nhập tệp) nhận mặc định của cột; view
 // variants_v trả đơn vị của mẫu ở cột cuối.
