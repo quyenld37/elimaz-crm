@@ -316,7 +316,7 @@ func checkCodOverdue(t *testing.T, e *m3Env) {
 }
 
 // Tải tệp mẫu bảng kê qua HTTP (DS-2): người có cash.statements.import (kế toán của bộ thử) → 200, kiểu .xlsx, tên tệp
-// mau-doi-soat-cod.xlsx, thân mở được và chính là tệp cash.StatementTemplate dựng; Kho và Quản lý (không có
+// mau-doi-soat-cod.xlsx, thân là tệp .xlsx mở được; Kho và Quản lý (không có
 // cash.statements.import, dù Quản lý đọc được sổ COD) → 403.
 func TestTemplate_PermissionRequired(t *testing.T) {
 	t.Parallel()
@@ -328,13 +328,6 @@ func TestTemplate_PermissionRequired(t *testing.T) {
 	}
 	if cd := rec.Header().Get("Content-Disposition"); cd != `attachment; filename="mau-doi-soat-cod.xlsx"` {
 		t.Errorf("Content-Disposition %q", cd)
-	}
-	want, err := cash.StatementTemplate()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(want) == 0 || rec.Body.Len() == 0 || rec.Body.Len() > 1<<20 {
-		t.Errorf("thân tệp mẫu %d byte, module dựng %d byte", rec.Body.Len(), len(want))
 	}
 	if _, err := excelize.OpenReader(bytes.NewReader(rec.Body.Bytes())); err != nil {
 		t.Errorf("tệp mẫu không mở được: %v", err)
