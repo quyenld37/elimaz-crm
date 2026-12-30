@@ -11587,6 +11587,112 @@ export type WebAffiliateStats = {
     byDay: Array<AffiliateDayRow>;
 };
 
+/**
+ * Ca đang mở của quầy
+ */
+export type PosShift = {
+    id: string;
+    openedAt: string;
+    openingCash: Money;
+    openedByName: string;
+};
+
+export type PosCurrentShift = {
+    shift: PosShift | null;
+};
+
+export type OpenPosShiftRequest = {
+    openingCash: Money;
+};
+
+/**
+ * Các khoản máy chủ cộng cho một ca. Tiền mặt cuối ca = tiền đầu ca + cashSales − cashRefunds − expenses
+ */
+export type PosShiftTotals = {
+    /**
+     * Số hóa đơn bán
+     */
+    saleCount: number;
+    revenue: Money;
+    cashSales: Money;
+    bankSales: Money;
+    cashRefunds: Money;
+    bankRefunds: Money;
+    expenses: Money;
+};
+
+export type PosShiftExpense = {
+    id: string;
+    at: string;
+    amount: Money;
+    reason: string;
+    byName: string;
+};
+
+export type PosShiftSummary = {
+    shift: PosShift;
+    totals: PosShiftTotals;
+    expenses: Array<PosShiftExpense>;
+};
+
+export type AddPosShiftExpenseRequest = {
+    amount: number;
+    reason: string;
+};
+
+export type ClosePosShiftRequest = {
+    /**
+     * Tiền bàn giao thực tế
+     */
+    countedCash: Money;
+    /**
+     * Tiền mặt cuối ca màn hình đang hiện (âm khi chi quá tiền trong ca)
+     */
+    expectedCash: SignedMoney;
+    /**
+     * Bắt buộc khi countedCash khác tiền mặt cuối ca
+     */
+    note?: string;
+};
+
+/**
+ * Ca đã kết, không sửa được nữa
+ */
+export type PosClosedShift = {
+    id: string;
+    openedAt: string;
+    closedAt: string;
+    /**
+     * Thu ngân (người mở ca)
+     */
+    cashierName: string;
+    openingCash: Money;
+    totals: PosShiftTotals;
+    countedCash: Money;
+    note: string;
+};
+
+/**
+ * Tổng của mọi ca khớp bộ lọc, không chỉ trang đang xem
+ */
+export type PosShiftReportSummary = {
+    saleCount: number;
+    revenue: Money;
+    cashSales: Money;
+    bankSales: Money;
+    cashRefunds: Money;
+    bankRefunds: Money;
+    expenses: Money;
+    shiftCount: number;
+    variance: SignedMoney;
+};
+
+export type PosClosedShiftPage = {
+    items: Array<PosClosedShift>;
+    nextCursor?: string;
+    summary: PosShiftReportSummary;
+};
+
 export type ProductWritable = {
     id: string;
     code: string;
@@ -31486,3 +31592,191 @@ export type WebAffiliateStatsResponses = {
 };
 
 export type WebAffiliateStatsResponse = WebAffiliateStatsResponses[keyof WebAffiliateStatsResponses];
+
+export type ListPosShiftsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Từ ngày kết ca (giờ Việt Nam), tính cả ngày này
+         */
+        from?: string;
+        /**
+         * Tới ngày kết ca (giờ Việt Nam), tính cả ngày này
+         */
+        to?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/pos/shifts';
+};
+
+export type ListPosShiftsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPosShiftsError = ListPosShiftsErrors[keyof ListPosShiftsErrors];
+
+export type ListPosShiftsResponses = {
+    /**
+     * listPosShifts
+     */
+    200: PosClosedShiftPage;
+};
+
+export type ListPosShiftsResponse = ListPosShiftsResponses[keyof ListPosShiftsResponses];
+
+export type OpenPosShiftData = {
+    body: OpenPosShiftRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/pos/shifts';
+};
+
+export type OpenPosShiftErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type OpenPosShiftError = OpenPosShiftErrors[keyof OpenPosShiftErrors];
+
+export type OpenPosShiftResponses = {
+    /**
+     * openPosShift
+     */
+    201: PosShift;
+};
+
+export type OpenPosShiftResponse = OpenPosShiftResponses[keyof OpenPosShiftResponses];
+
+export type GetCurrentPosShiftData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/pos/shifts/current';
+};
+
+export type GetCurrentPosShiftErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetCurrentPosShiftError = GetCurrentPosShiftErrors[keyof GetCurrentPosShiftErrors];
+
+export type GetCurrentPosShiftResponses = {
+    /**
+     * getCurrentPosShift
+     */
+    200: PosCurrentShift;
+};
+
+export type GetCurrentPosShiftResponse = GetCurrentPosShiftResponses[keyof GetCurrentPosShiftResponses];
+
+export type GetPosShiftData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/pos/shifts/{id}';
+};
+
+export type GetPosShiftErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPosShiftError = GetPosShiftErrors[keyof GetPosShiftErrors];
+
+export type GetPosShiftResponses = {
+    /**
+     * getPosShift
+     */
+    200: PosShiftSummary;
+};
+
+export type GetPosShiftResponse = GetPosShiftResponses[keyof GetPosShiftResponses];
+
+export type AddPosShiftExpenseData = {
+    body: AddPosShiftExpenseRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/pos/shifts/{id}/expenses';
+};
+
+export type AddPosShiftExpenseErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type AddPosShiftExpenseError = AddPosShiftExpenseErrors[keyof AddPosShiftExpenseErrors];
+
+export type AddPosShiftExpenseResponses = {
+    /**
+     * addPosShiftExpense
+     */
+    201: PosShiftExpense;
+};
+
+export type AddPosShiftExpenseResponse = AddPosShiftExpenseResponses[keyof AddPosShiftExpenseResponses];
+
+export type ClosePosShiftData = {
+    body: ClosePosShiftRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/pos/shifts/{id}/close';
+};
+
+export type ClosePosShiftErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ClosePosShiftError = ClosePosShiftErrors[keyof ClosePosShiftErrors];
+
+export type ClosePosShiftResponses = {
+    /**
+     * closePosShift
+     */
+    201: PosClosedShift;
+};
+
+export type ClosePosShiftResponse = ClosePosShiftResponses[keyof ClosePosShiftResponses];

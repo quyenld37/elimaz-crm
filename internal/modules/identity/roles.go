@@ -529,6 +529,8 @@ func splitPermissionLabels() map[Permission][3]string {
 		"order.note":               {groupOrder, "Thêm ghi chú đơn", ""},
 		"order.discount":           {groupOrder, "Tự sửa chiết khấu", ""},
 		"order.price":              {groupOrder, "Sửa giá sản phẩm khi lên, sửa đơn", ""},
+		"pos.sell":                 {groupOrder, "Bán tại quầy: lập và xem hóa đơn", ""},
+		"pos.shift":                {groupOrder, "Kết ca: mở ca, chi phí, kết ca, lịch sử", ""},
 		"order.deleted.read":       {groupOrder, "Xem đơn đã xóa", ""},
 		"order.return.read":        {groupOrder, "Xem phiếu trả hàng", ""},
 		"customer.detail":          {groupCustomer, "Xem chi tiết khách hàng", ""},

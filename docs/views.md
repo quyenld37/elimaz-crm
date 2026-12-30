@@ -21,7 +21,7 @@ Viết trước ở Task M1-25 (kế hoạch M1, Q37; A16, A17, B11). Một modu
 
 | View | Cột (theo thứ tự) | Task | Mốc đọc |
 |---|---|---|---|
-| `identity.users_v` (B2-11: bảng của M0, M1 công bố vì Task 26 đã `ALTER` `identity`; không có `email`) | `id, display_name, status` | 26 | M4 (`conversation`: tên người đang xem hội thoại, Task 163), M6, M7; P2 (`affiliate`: tên người lập, người duyệt kỳ chi và quy tắc, Task 711) |
+| `identity.users_v` (B2-11: bảng của M0, M1 công bố vì Task 26 đã `ALTER` `identity`; không có `email`) | `id, display_name, status` | 26 | M4 (`conversation`: tên người đang xem hội thoại, Task 163), M6, M7; P2 (`affiliate`: tên người lập, người duyệt kỳ chi và quy tắc, Task 711); `pos`: tên người mở, kết ca, ghi chi phí (Bán tại quầy, PR Q-2) |
 | `identity.staff_permissions_v` (PQ-3, ADR-50: quyền hiệu lực của từng nhân viên, chỗ duy nhất tính; `warehouse_ids`, `page_ids` NULL là không giới hạn; không xét trạng thái nhân viên) | `user_id, permission, warehouse_ids, page_ids` | PQ-3 | `identity` |
 | `catalog.sellers_v` | `seller_id, code, name, kind, status` | 27 | M2–M7 |
 | `catalog.products_v` (M5 Task 190 nối `version`, Task 489 nối `created_at`, Task 516 nối ba cột số đo vào cuối, Task 517 đổi tên `length_mm, width_mm, height_mm` — số đo mm 1–10000 = 0,1–1000 cm, NULL là chưa nhập) | `product_id, seller_id, code, name, name_search, description, article, status, category_id, deleted_at, updated_at, version, created_at, length_mm, width_mm, height_mm` | 27, 190, 489, 516, 517 | M2, M5–M7 (`internal/queries/webcatalog`: danh mục cho website; `order` `ProductCategories`: danh mục của mẫu cho báo giá web, Task 192) |

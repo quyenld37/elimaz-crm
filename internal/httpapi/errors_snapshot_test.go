@@ -19,6 +19,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
 	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/modules/pos"
 	"elimaz.com.vn/crm/internal/modules/promotion"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/platform/files"
@@ -569,6 +570,12 @@ func domainErrorSnapshot() []snapshotCase {
 		{"cash.ErrExchangeCreditPending", cash.ErrExchangeCreditPending, http.StatusConflict, "exchange_credit_pending"},
 		{"queries.ErrInvalidInput", queries.ErrInvalidInput, http.StatusBadRequest, "invalid_input"},
 		{"queries.ErrMoveNotFound", queries.ErrMoveNotFound, http.StatusNotFound, "not_found"},
+		{"pos.ErrInvalidInput", pos.ErrInvalidInput, http.StatusUnprocessableEntity, "invalid_input"},
+		{"pos.ErrShiftNotFound", pos.ErrShiftNotFound, http.StatusNotFound, "not_found"},
+		{"pos.ErrShiftAlreadyOpen", pos.ErrShiftAlreadyOpen, http.StatusConflict, "shift_already_open"},
+		{"pos.ErrShiftClosed", pos.ErrShiftClosed, http.StatusConflict, "shift_closed"},
+		{"pos.ErrShiftChanged", pos.ErrShiftChanged, http.StatusConflict, "shift_changed"},
+		{"pos.ErrNoteRequired", pos.ErrNoteRequired, http.StatusUnprocessableEntity, "note_required"},
 	}
 }
 
@@ -867,5 +874,11 @@ func domainErrorMembership() []membershipCase {
 		{"promotionError", promotionError, promotion.ErrPointsInsufficient},
 		{"queriesError", queriesError, queries.ErrInvalidInput},
 		{"queriesError", queriesError, queries.ErrMoveNotFound},
+		{"posError", posError, pos.ErrInvalidInput},
+		{"posError", posError, pos.ErrShiftNotFound},
+		{"posError", posError, pos.ErrShiftAlreadyOpen},
+		{"posError", posError, pos.ErrShiftClosed},
+		{"posError", posError, pos.ErrShiftChanged},
+		{"posError", posError, pos.ErrNoteRequired},
 	}
 }

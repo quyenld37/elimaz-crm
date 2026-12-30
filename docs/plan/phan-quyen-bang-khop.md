@@ -4,10 +4,10 @@ Lập 24/12/2026, đi cùng `phan-quyen.md` (việc 3, 7). Dòng lấy từ `doc
 
 | Loại | Nghĩa là | Ô trên màn | Số dòng |
 |---|---|---|---|
-| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 15 |
+| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 16 |
 | Tách quyền | CRM làm được việc này nhưng quyền đang gộp với việc khác; thêm quyền mới, quyền cũ giữ tên | Tích được khi tách xong | 40 |
 | Chờ máy chủ | Plan đã chốt làm, máy chủ chưa có | Tích được khi máy chủ xong | 15 |
-| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 368 |
+| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 367 |
 | **Tổng** | | | **438** |
 
 Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng kia, nên dòng "Tách quyền" không được cho tích trước khi tách.
@@ -142,16 +142,16 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Chức năng | Loại | Quyền CRM đang có | Ghi chú |
 |---|---|---|---|
 | **Hóa đơn bán hàng** | | | |
-| Thêm hóa đơn bán lẻ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
+| Thêm hóa đơn bán lẻ | Có sẵn quyền | `pos.sell` | Bán tại quầy (`kenh-ban.md`): một khóa cho lập và xem hóa đơn |
 | Thêm hóa đơn bán sỉ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
-| Danh sách hóa đơn bán lẻ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
+| Danh sách hóa đơn bán lẻ | Khóa |  | Đi theo dòng Thêm hóa đơn bán lẻ (`pos.sell`) |
 | Gắn nhãn cho hóa đơn bán hàng | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Danh sách hóa đơn bán sỉ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Cho tự sửa chiết khấu bán lẻ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Cho tự sửa chiết khấu bán sỉ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Sửa hóa đơn bán lẻ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Sửa hóa đơn bán sỉ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
-| Chi tiết hóa đơn | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
+| Chi tiết hóa đơn | Khóa |  | Đi theo dòng Thêm hóa đơn bán lẻ (`pos.sell`) |
 | Hóa đơn trả hàng | Khóa |  | Trang cũ của Nhanh, mở ra báo 404. Trang đang dùng là "Danh sách hóa đơn trả hàng" |
 | Xuất excel danh sách hóa đơn bán lẻ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Xuất excel danh sách hóa đơn bán sỉ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
@@ -162,7 +162,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Bung gói sản phẩm | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Cho phép tặng quà khi lập hóa đơn bán hàng | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Cho phép bỏ chiết khấu tự động khi lập hóa đơn bán hàng | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
-| In hóa đơn bán hàng | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
+| In hóa đơn bán hàng | Khóa |  | Đi theo dòng Thêm hóa đơn bán lẻ (`pos.sell`) |
 | Tạo đơn hàng chuyển hàng giữa hai kho | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Cho phép sửa số lượng quà tặng | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Cho phép bỏ tích điểm tự động khi lập hóa đơn bán hàng | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
@@ -182,7 +182,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 | Xóa hóa đơn nháp | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | **Trả hàng** | | | |
 | Danh sách hóa đơn trả hàng | Tách quyền | `order.read` | Danh sách Trả hàng |
-| Trả hàng từ hóa đơn bán lẻ | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
+| Trả hàng từ hóa đơn bán lẻ | Khóa |  | Mở ở PR Q-4 cùng quyền `pos.return` |
 | Sửa hóa đơn trả hàng | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Sửa hóa đơn trả hàng không cần hóa đơn | Khóa |  | CRM chưa có bán tại quầy, bán sỉ |
 | Trả hàng từ đơn hàng online | Có sẵn quyền | `order.return` | Tạo phiếu trả hàng |
@@ -658,8 +658,9 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Tích điểm | Tặng, trừ điểm của khách | `customer.points.adjust` | ready |  |
 | Website | Cài đặt website | `website.manage` | ready | GĐ |
 | Website | Nhận đơn từ website | `order.web_intake.manage` | ready | GĐ |
+| Bán tại quầy | Kết ca | `pos.shift` | ready | GĐ, CHT, TNCS, TN |
 
-Người có Lập kỳ chi hoặc Duyệt kỳ chi tự có khóa kèm `affiliate.read` để mở được màn. ID các dòng này có tiền tố `crm/`. Tổng ô mặc định 175 và 103 chỉ đếm 438 dòng của Nhanh.
+Người có Lập kỳ chi hoặc Duyệt kỳ chi tự có khóa kèm `affiliate.read` để mở được màn. ID các dòng này có tiền tố `crm/`. Tổng ô mặc định 176 và 103 chỉ đếm 438 dòng của Nhanh.
 
 Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt Coupon (Mã giảm giá)", `fulfillment.read` đi kèm dòng "Danh sách đơn đặt hàng".
 
@@ -668,6 +669,7 @@ Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt C
 | Module | Dòng | Thêm cho | Ai chốt |
 |---|---|---|---|
 | Đơn hàng | Danh sách đơn đặt hàng | KT | chủ shop 26/12 |
+| Bán hàng | Thêm hóa đơn bán lẻ | CHT, TN, GĐ | plan `ky-thuat/kenh-ban-quay-may-chu.md`, PR Q-2 |
 
 ## Quyền CRM có mà Nhanh không có dòng
 

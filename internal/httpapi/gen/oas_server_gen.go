@@ -78,6 +78,13 @@ type Handler interface {
 	//
 	// POST /api/v1/orders/{id}/notes
 	AddOrderNote(ctx context.Context, req *AddOrderNoteRequest, params AddOrderNoteParams) (AddOrderNoteRes, error)
+	// AddPosShiftExpense implements addPosShiftExpense operation.
+	//
+	// Ca đã kết → 409 shift_closed; lý do chỉ có khoảng trắng → 422 invalid_input. Ca mở
+	// từ hôm trước vẫn thêm được.
+	//
+	// POST /api/v1/pos/shifts/{id}/expenses
+	AddPosShiftExpense(ctx context.Context, req *AddPosShiftExpenseRequest, params AddPosShiftExpenseParams) (AddPosShiftExpenseRes, error)
 	// AddVariant implements addVariant operation.
 	//
 	// Thêm biến thể vào mẫu khi version của mẫu còn khớp.
@@ -333,6 +340,14 @@ type Handler interface {
 	//
 	// POST /api/v1/flash-sales/{flashSaleId}/close
 	CloseFlashSale(ctx context.Context, params CloseFlashSaleParams) (CloseFlashSaleRes, error)
+	// ClosePosShift implements closePosShift operation.
+	//
+	// Ca đã kết → 409 shift_closed. expectedCash khác tiền mặt cuối ca máy chủ vừa tính
+	// → 409 shift_changed. countedCash khác tiền mặt cuối ca mà không có note → 422
+	// note_required. Ca mở từ hôm trước vẫn kết được.
+	//
+	// POST /api/v1/pos/shifts/{id}/close
+	ClosePosShift(ctx context.Context, req *ClosePosShiftRequest, params ClosePosShiftParams) (ClosePosShiftRes, error)
 	// CloseReturn implements closeReturn operation.
 	//
 	// Đóng phiếu trả đã nhập kho (Task M2-22).
@@ -1299,6 +1314,13 @@ type Handler interface {
 	//
 	// GET /api/v1/coupon-batches/{batchId}
 	GetCouponBatch(ctx context.Context, params GetCouponBatchParams) (GetCouponBatchRes, error)
+	// GetCurrentPosShift implements getCurrentPosShift operation.
+	//
+	// Ca đang mở của quầy, chưa mở ca thì shift là null. Cần pos.sell hoặc pos.shift;
+	// không có quyền nào → 403.
+	//
+	// GET /api/v1/pos/shifts/current
+	GetCurrentPosShift(ctx context.Context) (GetCurrentPosShiftRes, error)
 	// GetCustomer implements getCustomer operation.
 	//
 	// Hồ sơ khách theo gốc: mọi hồ sơ con, danh tính, địa chỉ, nhãn, chỉ số của
@@ -1575,6 +1597,12 @@ type Handler interface {
 	//
 	// GET /api/v1/platform/health
 	GetPlatformHealth(ctx context.Context) (GetPlatformHealthRes, error)
+	// GetPosShift implements getPosShift operation.
+	//
+	// Không có ca này, hay ca đã kết → 404 not_found.
+	//
+	// GET /api/v1/pos/shifts/{id}
+	GetPosShift(ctx context.Context, params GetPosShiftParams) (GetPosShiftRes, error)
 	// GetPresence implements getPresence operation.
 	//
 	// Ai khác đang xem, đang gõ, đang lên đơn trong hội thoại (Task 163).
@@ -2464,6 +2492,13 @@ type Handler interface {
 	//
 	// GET /api/v1/identity/permissions
 	ListPermissions(ctx context.Context) (ListPermissionsRes, error)
+	// ListPosShifts implements listPosShifts operation.
+	//
+	// Các ca đã kết, mới nhất trước, kèm tổng của mọi ca khớp bộ lọc (Lịch sử
+	// kết ca, Báo cáo kết ca).
+	//
+	// GET /api/v1/pos/shifts
+	ListPosShifts(ctx context.Context, params ListPosShiftsParams) (ListPosShiftsRes, error)
 	// ListPrintTemplateHistory implements listPrintTemplateHistory operation.
 	//
 	// Lọc theo loại phiếu, người tạo, ngày tạo (ngày Việt Nam, tính cả hai đầu).
@@ -2758,6 +2793,12 @@ type Handler interface {
 	//
 	// POST /api/v1/customers/{id}/merge
 	MergeCustomer(ctx context.Context, req *MergeCustomerRequest, params MergeCustomerParams) (MergeCustomerRes, error)
+	// OpenPosShift implements openPosShift operation.
+	//
+	// Đang có ca mở, kể cả máy khác vừa mở → 409 shift_already_open.
+	//
+	// POST /api/v1/pos/shifts
+	OpenPosShift(ctx context.Context, req *OpenPosShiftRequest, params OpenPosShiftParams) (OpenPosShiftRes, error)
 	// OpenSales implements openSales operation.
 	//
 	// Không phải người quyết → 403 not_decider; mốc chưa đạt → 409

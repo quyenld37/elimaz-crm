@@ -192,6 +192,32 @@ func (s *AddOrderNoteRequest) SetBody(val string) {
 	s.Body = val
 }
 
+// Ref: #/components/schemas/AddPosShiftExpenseRequest
+type AddPosShiftExpenseRequest struct {
+	Amount int64  `json:"amount"`
+	Reason string `json:"reason"`
+}
+
+// GetAmount returns the value of Amount.
+func (s *AddPosShiftExpenseRequest) GetAmount() int64 {
+	return s.Amount
+}
+
+// GetReason returns the value of Reason.
+func (s *AddPosShiftExpenseRequest) GetReason() string {
+	return s.Reason
+}
+
+// SetAmount sets the value of Amount.
+func (s *AddPosShiftExpenseRequest) SetAmount(val int64) {
+	s.Amount = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AddPosShiftExpenseRequest) SetReason(val string) {
+	s.Reason = val
+}
+
 // Ref: #/components/schemas/AddVariantRequest
 type AddVariantRequest struct {
 	ProductVersion int64       `json:"productVersion"`
@@ -15408,6 +15434,46 @@ type ClassCode string
 
 type ClassName string
 
+// Ref: #/components/schemas/ClosePosShiftRequest
+type ClosePosShiftRequest struct {
+	// Tiền bàn giao thực tế.
+	CountedCash Money `json:"countedCash"`
+	// Tiền mặt cuối ca màn hình đang hiện (âm khi chi quá tiền trong ca).
+	ExpectedCash SignedMoney `json:"expectedCash"`
+	// Bắt buộc khi countedCash khác tiền mặt cuối ca.
+	Note OptString `json:"note"`
+}
+
+// GetCountedCash returns the value of CountedCash.
+func (s *ClosePosShiftRequest) GetCountedCash() Money {
+	return s.CountedCash
+}
+
+// GetExpectedCash returns the value of ExpectedCash.
+func (s *ClosePosShiftRequest) GetExpectedCash() SignedMoney {
+	return s.ExpectedCash
+}
+
+// GetNote returns the value of Note.
+func (s *ClosePosShiftRequest) GetNote() OptString {
+	return s.Note
+}
+
+// SetCountedCash sets the value of CountedCash.
+func (s *ClosePosShiftRequest) SetCountedCash(val Money) {
+	s.CountedCash = val
+}
+
+// SetExpectedCash sets the value of ExpectedCash.
+func (s *ClosePosShiftRequest) SetExpectedCash(val SignedMoney) {
+	s.ExpectedCash = val
+}
+
+// SetNote sets the value of Note.
+func (s *ClosePosShiftRequest) SetNote(val OptString) {
+	s.Note = val
+}
+
 // Ref: #/components/schemas/CloseWatchRequest
 type CloseWatchRequest struct {
 	Note OptString `json:"note"`
@@ -27806,6 +27872,7 @@ func (*ErrorStatusCode) addCustomerTagRes()                 {}
 func (*ErrorStatusCode) addFlashItemRes()                   {}
 func (*ErrorStatusCode) addFlashSlotsRes()                  {}
 func (*ErrorStatusCode) addOrderNoteRes()                   {}
+func (*ErrorStatusCode) addPosShiftExpenseRes()             {}
 func (*ErrorStatusCode) addVariantRes()                     {}
 func (*ErrorStatusCode) adjustCustomerPointsRes()           {}
 func (*ErrorStatusCode) applyCatalogImportRes()             {}
@@ -27842,6 +27909,7 @@ func (*ErrorStatusCode) claimLiveCommentRes()               {}
 func (*ErrorStatusCode) claimOrderRes()                     {}
 func (*ErrorStatusCode) clearStaffPermissionsRes()          {}
 func (*ErrorStatusCode) closeFlashSaleRes()                 {}
+func (*ErrorStatusCode) closePosShiftRes()                  {}
 func (*ErrorStatusCode) closeReturnRes()                    {}
 func (*ErrorStatusCode) closeWatchRes()                     {}
 func (*ErrorStatusCode) completeAffiliatePayoutTrialRes()   {}
@@ -27977,6 +28045,7 @@ func (*ErrorStatusCode) getConversationOrderContextRes()    {}
 func (*ErrorStatusCode) getConversationRes()                {}
 func (*ErrorStatusCode) getCouponBatchRes()                 {}
 func (*ErrorStatusCode) getCouponRes()                      {}
+func (*ErrorStatusCode) getCurrentPosShiftRes()             {}
 func (*ErrorStatusCode) getCustomerDeliveryStatsRes()       {}
 func (*ErrorStatusCode) getCustomerExportFileRes()          {}
 func (*ErrorStatusCode) getCustomerExportRes()              {}
@@ -28017,6 +28086,7 @@ func (*ErrorStatusCode) getPageSettingsRes()                {}
 func (*ErrorStatusCode) getPermissionMatrixRes()            {}
 func (*ErrorStatusCode) getPickingListRes()                 {}
 func (*ErrorStatusCode) getPlatformHealthRes()              {}
+func (*ErrorStatusCode) getPosShiftRes()                    {}
 func (*ErrorStatusCode) getPresenceRes()                    {}
 func (*ErrorStatusCode) getPrintTemplateVersionRes()        {}
 func (*ErrorStatusCode) getPrintTemplatesRes()              {}
@@ -28144,6 +28214,7 @@ func (*ErrorStatusCode) listOrdersRes()                     {}
 func (*ErrorStatusCode) listPagePostsRes()                  {}
 func (*ErrorStatusCode) listPendingDraftsRes()              {}
 func (*ErrorStatusCode) listPermissionsRes()                {}
+func (*ErrorStatusCode) listPosShiftsRes()                  {}
 func (*ErrorStatusCode) listPrintTemplateHistoryRes()       {}
 func (*ErrorStatusCode) listProductsRes()                   {}
 func (*ErrorStatusCode) listPromotionProgramsRes()          {}
@@ -28185,6 +28256,7 @@ func (*ErrorStatusCode) markBirthdayMessagedRes()           {}
 func (*ErrorStatusCode) markConversationReadRes()           {}
 func (*ErrorStatusCode) markShipmentReturnMessagedRes()     {}
 func (*ErrorStatusCode) mergeCustomerRes()                  {}
+func (*ErrorStatusCode) openPosShiftRes()                   {}
 func (*ErrorStatusCode) openSalesRes()                      {}
 func (*ErrorStatusCode) orderCareReasonsRes()               {}
 func (*ErrorStatusCode) pageBackToReadOnlyRes()             {}
@@ -40055,6 +40127,51 @@ func (o NilInt64) Or(d int64) int64 {
 	return d
 }
 
+// NewNilPosShift returns new NilPosShift with value set to v.
+func NewNilPosShift(v PosShift) NilPosShift {
+	return NilPosShift{
+		Value: v,
+	}
+}
+
+// NilPosShift is nullable PosShift.
+type NilPosShift struct {
+	Value PosShift
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilPosShift) SetTo(v PosShift) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilPosShift) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilPosShift) SetToNull() {
+	o.Null = true
+	var v PosShift
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilPosShift) Get() (v PosShift, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilPosShift) Or(d PosShift) PosShift {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilReportMoneyOrNull returns new NilReportMoneyOrNull with value set to v.
 func NewNilReportMoneyOrNull(v ReportMoneyOrNull) NilReportMoneyOrNull {
 	return NilReportMoneyOrNull{
@@ -40411,6 +40528,21 @@ func (s *OldArea) SetProvinceCode(val string) {
 // SetProvinceName sets the value of ProvinceName.
 func (s *OldArea) SetProvinceName(val string) {
 	s.ProvinceName = val
+}
+
+// Ref: #/components/schemas/OpenPosShiftRequest
+type OpenPosShiftRequest struct {
+	OpeningCash Money `json:"openingCash"`
+}
+
+// GetOpeningCash returns the value of OpeningCash.
+func (s *OpenPosShiftRequest) GetOpeningCash() Money {
+	return s.OpeningCash
+}
+
+// SetOpeningCash sets the value of OpeningCash.
+func (s *OpenPosShiftRequest) SetOpeningCash(val Money) {
+	s.OpeningCash = val
 }
 
 // Ref: #/components/schemas/OpeningCheckResult
@@ -59162,6 +59294,497 @@ func (s *PointEntryPage) SetNextCursor(val OptString) {
 }
 
 func (*PointEntryPage) listCustomerPointEntriesRes() {}
+
+// Ca đã kết, không sửa được nữa.
+// Ref: #/components/schemas/PosClosedShift
+type PosClosedShift struct {
+	ID       uuid.UUID `json:"id"`
+	OpenedAt time.Time `json:"openedAt"`
+	ClosedAt time.Time `json:"closedAt"`
+	// Thu ngân (người mở ca).
+	CashierName string         `json:"cashierName"`
+	OpeningCash Money          `json:"openingCash"`
+	Totals      PosShiftTotals `json:"totals"`
+	CountedCash Money          `json:"countedCash"`
+	Note        string         `json:"note"`
+}
+
+// GetID returns the value of ID.
+func (s *PosClosedShift) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOpenedAt returns the value of OpenedAt.
+func (s *PosClosedShift) GetOpenedAt() time.Time {
+	return s.OpenedAt
+}
+
+// GetClosedAt returns the value of ClosedAt.
+func (s *PosClosedShift) GetClosedAt() time.Time {
+	return s.ClosedAt
+}
+
+// GetCashierName returns the value of CashierName.
+func (s *PosClosedShift) GetCashierName() string {
+	return s.CashierName
+}
+
+// GetOpeningCash returns the value of OpeningCash.
+func (s *PosClosedShift) GetOpeningCash() Money {
+	return s.OpeningCash
+}
+
+// GetTotals returns the value of Totals.
+func (s *PosClosedShift) GetTotals() PosShiftTotals {
+	return s.Totals
+}
+
+// GetCountedCash returns the value of CountedCash.
+func (s *PosClosedShift) GetCountedCash() Money {
+	return s.CountedCash
+}
+
+// GetNote returns the value of Note.
+func (s *PosClosedShift) GetNote() string {
+	return s.Note
+}
+
+// SetID sets the value of ID.
+func (s *PosClosedShift) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOpenedAt sets the value of OpenedAt.
+func (s *PosClosedShift) SetOpenedAt(val time.Time) {
+	s.OpenedAt = val
+}
+
+// SetClosedAt sets the value of ClosedAt.
+func (s *PosClosedShift) SetClosedAt(val time.Time) {
+	s.ClosedAt = val
+}
+
+// SetCashierName sets the value of CashierName.
+func (s *PosClosedShift) SetCashierName(val string) {
+	s.CashierName = val
+}
+
+// SetOpeningCash sets the value of OpeningCash.
+func (s *PosClosedShift) SetOpeningCash(val Money) {
+	s.OpeningCash = val
+}
+
+// SetTotals sets the value of Totals.
+func (s *PosClosedShift) SetTotals(val PosShiftTotals) {
+	s.Totals = val
+}
+
+// SetCountedCash sets the value of CountedCash.
+func (s *PosClosedShift) SetCountedCash(val Money) {
+	s.CountedCash = val
+}
+
+// SetNote sets the value of Note.
+func (s *PosClosedShift) SetNote(val string) {
+	s.Note = val
+}
+
+func (*PosClosedShift) closePosShiftRes() {}
+
+// Ref: #/components/schemas/PosClosedShiftPage
+type PosClosedShiftPage struct {
+	Items      []PosClosedShift      `json:"items"`
+	NextCursor OptString             `json:"nextCursor"`
+	Summary    PosShiftReportSummary `json:"summary"`
+}
+
+// GetItems returns the value of Items.
+func (s *PosClosedShiftPage) GetItems() []PosClosedShift {
+	return s.Items
+}
+
+// GetNextCursor returns the value of NextCursor.
+func (s *PosClosedShiftPage) GetNextCursor() OptString {
+	return s.NextCursor
+}
+
+// GetSummary returns the value of Summary.
+func (s *PosClosedShiftPage) GetSummary() PosShiftReportSummary {
+	return s.Summary
+}
+
+// SetItems sets the value of Items.
+func (s *PosClosedShiftPage) SetItems(val []PosClosedShift) {
+	s.Items = val
+}
+
+// SetNextCursor sets the value of NextCursor.
+func (s *PosClosedShiftPage) SetNextCursor(val OptString) {
+	s.NextCursor = val
+}
+
+// SetSummary sets the value of Summary.
+func (s *PosClosedShiftPage) SetSummary(val PosShiftReportSummary) {
+	s.Summary = val
+}
+
+func (*PosClosedShiftPage) listPosShiftsRes() {}
+
+// Ref: #/components/schemas/PosCurrentShift
+type PosCurrentShift struct {
+	Shift NilPosShift `json:"shift"`
+}
+
+// GetShift returns the value of Shift.
+func (s *PosCurrentShift) GetShift() NilPosShift {
+	return s.Shift
+}
+
+// SetShift sets the value of Shift.
+func (s *PosCurrentShift) SetShift(val NilPosShift) {
+	s.Shift = val
+}
+
+func (*PosCurrentShift) getCurrentPosShiftRes() {}
+
+// Ca đang mở của quầy.
+// Ref: #/components/schemas/PosShift
+type PosShift struct {
+	ID           uuid.UUID `json:"id"`
+	OpenedAt     time.Time `json:"openedAt"`
+	OpeningCash  Money     `json:"openingCash"`
+	OpenedByName string    `json:"openedByName"`
+}
+
+// GetID returns the value of ID.
+func (s *PosShift) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetOpenedAt returns the value of OpenedAt.
+func (s *PosShift) GetOpenedAt() time.Time {
+	return s.OpenedAt
+}
+
+// GetOpeningCash returns the value of OpeningCash.
+func (s *PosShift) GetOpeningCash() Money {
+	return s.OpeningCash
+}
+
+// GetOpenedByName returns the value of OpenedByName.
+func (s *PosShift) GetOpenedByName() string {
+	return s.OpenedByName
+}
+
+// SetID sets the value of ID.
+func (s *PosShift) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetOpenedAt sets the value of OpenedAt.
+func (s *PosShift) SetOpenedAt(val time.Time) {
+	s.OpenedAt = val
+}
+
+// SetOpeningCash sets the value of OpeningCash.
+func (s *PosShift) SetOpeningCash(val Money) {
+	s.OpeningCash = val
+}
+
+// SetOpenedByName sets the value of OpenedByName.
+func (s *PosShift) SetOpenedByName(val string) {
+	s.OpenedByName = val
+}
+
+func (*PosShift) openPosShiftRes() {}
+
+// Ref: #/components/schemas/PosShiftExpense
+type PosShiftExpense struct {
+	ID     uuid.UUID `json:"id"`
+	At     time.Time `json:"at"`
+	Amount Money     `json:"amount"`
+	Reason string    `json:"reason"`
+	ByName string    `json:"byName"`
+}
+
+// GetID returns the value of ID.
+func (s *PosShiftExpense) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetAt returns the value of At.
+func (s *PosShiftExpense) GetAt() time.Time {
+	return s.At
+}
+
+// GetAmount returns the value of Amount.
+func (s *PosShiftExpense) GetAmount() Money {
+	return s.Amount
+}
+
+// GetReason returns the value of Reason.
+func (s *PosShiftExpense) GetReason() string {
+	return s.Reason
+}
+
+// GetByName returns the value of ByName.
+func (s *PosShiftExpense) GetByName() string {
+	return s.ByName
+}
+
+// SetID sets the value of ID.
+func (s *PosShiftExpense) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetAt sets the value of At.
+func (s *PosShiftExpense) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *PosShiftExpense) SetAmount(val Money) {
+	s.Amount = val
+}
+
+// SetReason sets the value of Reason.
+func (s *PosShiftExpense) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetByName sets the value of ByName.
+func (s *PosShiftExpense) SetByName(val string) {
+	s.ByName = val
+}
+
+func (*PosShiftExpense) addPosShiftExpenseRes() {}
+
+// Tổng của mọi ca khớp bộ lọc, không chỉ trang đang xem.
+// Ref: #/components/schemas/PosShiftReportSummary
+type PosShiftReportSummary struct {
+	SaleCount   int64       `json:"saleCount"`
+	Revenue     Money       `json:"revenue"`
+	CashSales   Money       `json:"cashSales"`
+	BankSales   Money       `json:"bankSales"`
+	CashRefunds Money       `json:"cashRefunds"`
+	BankRefunds Money       `json:"bankRefunds"`
+	Expenses    Money       `json:"expenses"`
+	ShiftCount  int64       `json:"shiftCount"`
+	Variance    SignedMoney `json:"variance"`
+}
+
+// GetSaleCount returns the value of SaleCount.
+func (s *PosShiftReportSummary) GetSaleCount() int64 {
+	return s.SaleCount
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *PosShiftReportSummary) GetRevenue() Money {
+	return s.Revenue
+}
+
+// GetCashSales returns the value of CashSales.
+func (s *PosShiftReportSummary) GetCashSales() Money {
+	return s.CashSales
+}
+
+// GetBankSales returns the value of BankSales.
+func (s *PosShiftReportSummary) GetBankSales() Money {
+	return s.BankSales
+}
+
+// GetCashRefunds returns the value of CashRefunds.
+func (s *PosShiftReportSummary) GetCashRefunds() Money {
+	return s.CashRefunds
+}
+
+// GetBankRefunds returns the value of BankRefunds.
+func (s *PosShiftReportSummary) GetBankRefunds() Money {
+	return s.BankRefunds
+}
+
+// GetExpenses returns the value of Expenses.
+func (s *PosShiftReportSummary) GetExpenses() Money {
+	return s.Expenses
+}
+
+// GetShiftCount returns the value of ShiftCount.
+func (s *PosShiftReportSummary) GetShiftCount() int64 {
+	return s.ShiftCount
+}
+
+// GetVariance returns the value of Variance.
+func (s *PosShiftReportSummary) GetVariance() SignedMoney {
+	return s.Variance
+}
+
+// SetSaleCount sets the value of SaleCount.
+func (s *PosShiftReportSummary) SetSaleCount(val int64) {
+	s.SaleCount = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *PosShiftReportSummary) SetRevenue(val Money) {
+	s.Revenue = val
+}
+
+// SetCashSales sets the value of CashSales.
+func (s *PosShiftReportSummary) SetCashSales(val Money) {
+	s.CashSales = val
+}
+
+// SetBankSales sets the value of BankSales.
+func (s *PosShiftReportSummary) SetBankSales(val Money) {
+	s.BankSales = val
+}
+
+// SetCashRefunds sets the value of CashRefunds.
+func (s *PosShiftReportSummary) SetCashRefunds(val Money) {
+	s.CashRefunds = val
+}
+
+// SetBankRefunds sets the value of BankRefunds.
+func (s *PosShiftReportSummary) SetBankRefunds(val Money) {
+	s.BankRefunds = val
+}
+
+// SetExpenses sets the value of Expenses.
+func (s *PosShiftReportSummary) SetExpenses(val Money) {
+	s.Expenses = val
+}
+
+// SetShiftCount sets the value of ShiftCount.
+func (s *PosShiftReportSummary) SetShiftCount(val int64) {
+	s.ShiftCount = val
+}
+
+// SetVariance sets the value of Variance.
+func (s *PosShiftReportSummary) SetVariance(val SignedMoney) {
+	s.Variance = val
+}
+
+// Ref: #/components/schemas/PosShiftSummary
+type PosShiftSummary struct {
+	Shift    PosShift          `json:"shift"`
+	Totals   PosShiftTotals    `json:"totals"`
+	Expenses []PosShiftExpense `json:"expenses"`
+}
+
+// GetShift returns the value of Shift.
+func (s *PosShiftSummary) GetShift() PosShift {
+	return s.Shift
+}
+
+// GetTotals returns the value of Totals.
+func (s *PosShiftSummary) GetTotals() PosShiftTotals {
+	return s.Totals
+}
+
+// GetExpenses returns the value of Expenses.
+func (s *PosShiftSummary) GetExpenses() []PosShiftExpense {
+	return s.Expenses
+}
+
+// SetShift sets the value of Shift.
+func (s *PosShiftSummary) SetShift(val PosShift) {
+	s.Shift = val
+}
+
+// SetTotals sets the value of Totals.
+func (s *PosShiftSummary) SetTotals(val PosShiftTotals) {
+	s.Totals = val
+}
+
+// SetExpenses sets the value of Expenses.
+func (s *PosShiftSummary) SetExpenses(val []PosShiftExpense) {
+	s.Expenses = val
+}
+
+func (*PosShiftSummary) getPosShiftRes() {}
+
+// Các khoản máy chủ cộng cho một ca. Tiền mặt cuối ca = tiền đầu ca + cashSales
+// − cashRefunds − expenses.
+// Ref: #/components/schemas/PosShiftTotals
+type PosShiftTotals struct {
+	// Số hóa đơn bán.
+	SaleCount   int64 `json:"saleCount"`
+	Revenue     Money `json:"revenue"`
+	CashSales   Money `json:"cashSales"`
+	BankSales   Money `json:"bankSales"`
+	CashRefunds Money `json:"cashRefunds"`
+	BankRefunds Money `json:"bankRefunds"`
+	Expenses    Money `json:"expenses"`
+}
+
+// GetSaleCount returns the value of SaleCount.
+func (s *PosShiftTotals) GetSaleCount() int64 {
+	return s.SaleCount
+}
+
+// GetRevenue returns the value of Revenue.
+func (s *PosShiftTotals) GetRevenue() Money {
+	return s.Revenue
+}
+
+// GetCashSales returns the value of CashSales.
+func (s *PosShiftTotals) GetCashSales() Money {
+	return s.CashSales
+}
+
+// GetBankSales returns the value of BankSales.
+func (s *PosShiftTotals) GetBankSales() Money {
+	return s.BankSales
+}
+
+// GetCashRefunds returns the value of CashRefunds.
+func (s *PosShiftTotals) GetCashRefunds() Money {
+	return s.CashRefunds
+}
+
+// GetBankRefunds returns the value of BankRefunds.
+func (s *PosShiftTotals) GetBankRefunds() Money {
+	return s.BankRefunds
+}
+
+// GetExpenses returns the value of Expenses.
+func (s *PosShiftTotals) GetExpenses() Money {
+	return s.Expenses
+}
+
+// SetSaleCount sets the value of SaleCount.
+func (s *PosShiftTotals) SetSaleCount(val int64) {
+	s.SaleCount = val
+}
+
+// SetRevenue sets the value of Revenue.
+func (s *PosShiftTotals) SetRevenue(val Money) {
+	s.Revenue = val
+}
+
+// SetCashSales sets the value of CashSales.
+func (s *PosShiftTotals) SetCashSales(val Money) {
+	s.CashSales = val
+}
+
+// SetBankSales sets the value of BankSales.
+func (s *PosShiftTotals) SetBankSales(val Money) {
+	s.BankSales = val
+}
+
+// SetCashRefunds sets the value of CashRefunds.
+func (s *PosShiftTotals) SetCashRefunds(val Money) {
+	s.CashRefunds = val
+}
+
+// SetBankRefunds sets the value of BankRefunds.
+func (s *PosShiftTotals) SetBankRefunds(val Money) {
+	s.BankRefunds = val
+}
+
+// SetExpenses sets the value of Expenses.
+func (s *PosShiftTotals) SetExpenses(val Money) {
+	s.Expenses = val
+}
 
 type Position int32
 

@@ -28,7 +28,8 @@ func moduleCalls() map[string][]string {
 		"fulfillment":  {"order"},
 		"cash":         {"order", "fulfillment"},
 		"promotion":    {"catalog", "customer", "inventory"},
-		"content":      {"catalog", "promotion"}, // M5 Task 453: chỉ đọc view, không nhập order
+		"content":      {"catalog", "promotion"},                             // M5 Task 453: chỉ đọc view, không nhập order
+		"pos":          {"order", "cash", "customer", "catalog", "identity"}, // Bán tại quầy (Q-2): không module nào nhập pos
 		"channel":      {"identity"},
 		"conversation": {"channel", "customer", "order", "identity"}, // M4 Q1: conversation điều phối chốt live
 		"affiliate":    nil,                                          // chỉ nghe sự kiện order.*
