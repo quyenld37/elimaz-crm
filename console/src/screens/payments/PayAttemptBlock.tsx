@@ -1,22 +1,19 @@
 // Lượt chuyển khoản QR trong khối Thu người nhận của chi tiết đơn (plan việc 2): mã, số tiền, hạn, tình trạng; đơn web đang
-// chờ thì có Kiểm tra lại và Chuyển sang COD.
+// chờ thì có Chuyển sang COD. Kiểm tra lại còn khóa tới khi máy chủ gọi được SePay (TT-6).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Copy, HandCoins, Link2, Lock, RefreshCw, TriangleAlert } from "lucide-react";
+import { Copy, HandCoins, Link2, Lock, TriangleAlert } from "lucide-react";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import type { Order } from "../../api";
-import { errorMessage } from "../../app/errors";
+import { switchOrderToCod, type Order, type PaymentAttempt } from "../../api";
+import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { Spinner } from "@/components/ui/spinner";
 import { copyCode } from "../../shared/copyCode";
 import {
-  ErrorBlock,
-  LoadingLines,
   LockedItems,
   Money,
   PERM,
@@ -36,9 +33,9 @@ import { ORDER_TOPIC } from "../don/orderData";
 import { OrderBrief } from "../don/OrderBrief";
 import type { MenuItem } from "../don/orderMenu";
 import { useOrderAttempt } from "./attemptData";
-import { isJustReceived, isLiveLink, leftText, payErrorText } from "./attemptRules";
+import { isJustReceived, isLiveLink, leftText } from "./attemptRules";
 import { Line } from "./PayLine";
-import { PAY_DEMO, listBankTransactions, recheckOrderPayment, switchOrderToCOD, type PayAttempt } from "./pendingApi";
+import { PAY_DEMO, listBankTransactions } from "./pendingApi";
 import { reviewLink } from "./reviewRules";
 import { TXN_TOPIC } from "./txnRules";
 
@@ -79,11 +76,7 @@ function ReviewNote({ o }: { o: Order }) {
 function Attempt({ o }: { o: Order }) {
   const now = useNow();
   const q = useOrderAttempt(o.id);
-  if (q.isLoading) return <LoadingLines />;
-  if (q.data === undefined) {
-    return q.isError ? <ErrorBlock error={q.error} what="lượt chuyển khoản" onRetry={() => void q.refetch()} /> : null;
-  }
-  const a = q.data;
+  const a = q.data ?? null;
   // Đơn đổi số tiền phải thu thì link cũ tự hủy: nhắc để nhân viên gửi khách link mới.
   if (a?.status === "cancelled" && a.origin === "order_link" && o.codAmount > 0 && a.amount !== o.codAmount) {
     return (
@@ -123,13 +116,8 @@ function Attempt({ o }: { o: Order }) {
           {a.status === "paid" && <StatusBadge hue="green">Đã nhận</StatusBadge>}
           {a.status === "expired" && <StatusBadge hue="gray">Quá hạn</StatusBadge>}
         </Line>
-        {a.status === "paid" && (
-          <>
-            {a.paidAt !== undefined && <Line k="Giờ nhận">{formatDateTime(a.paidAt)}</Line>}
-            {a.providerTxnId !== undefined && <Line k="Mã giao dịch">{a.providerTxnId}</Line>}
-            {a.payerAccount !== undefined && <Line k="Tài khoản người chuyển">{a.payerAccount}</Line>}
-          </>
-        )}
+        {/* Mã giao dịch, tài khoản người chuyển: hợp đồng chưa có (TT-5), có thì thêm hai dòng ở đây. */}
+        {a.status === "paid" && a.paidAt !== undefined && <Line k="Giờ nhận">{formatDateTime(a.paidAt)}</Line>}
       </dl>
       {a.status === "pending" && <Waiting o={o} a={a} />}
     </div>
@@ -152,37 +140,23 @@ export function PayLinkButton({ o, item, onOpen }: { o: Order; item: MenuItem; o
   );
 }
 
-function Waiting({ o, a }: { o: Order; a: PayAttempt }) {
+function Waiting({ o, a }: { o: Order; a: PaymentAttempt }) {
   const qc = useQueryClient();
   const { can } = usePerms();
   const [asking, setAsking] = useState(false);
-  const recheck = useWriteAction((key, b: { orderId: string }) => recheckOrderPayment(key, b.orderId));
   const reload = () => void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
-  const check = async () => {
-    const r = await recheck.run({ orderId: o.id });
-    if (!r.ok) {
-      failToast("Chưa kiểm tra được", payErrorText(r.error));
-      return;
-    }
-    reload();
-    if (r.data?.status === "paid") toast.success(`Đã nhận ${formatMoney(r.data.amount)} chuyển khoản`);
-    else if (r.data?.status === "pending")
-      toast.info("Chưa thấy tiền về", { description: "Khách vừa chuyển thì chờ một phút rồi kiểm tra lại." });
-    else toast.warning("Lượt chuyển khoản này đã đóng");
-  };
   const edit = o.readOnly !== true && can(PERM.orderUpdate);
   return (
     <>
       {edit && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" className={BTN} disabled={recheck.pending} onClick={() => void check()}>
-            {recheck.pending ? <Spinner /> : <RefreshCw />} Kiểm tra lại
+          <Button variant="outline" className={BTN} disabled>
+            <Lock /> Kiểm tra lại
           </Button>
           {a.origin === "web_checkout" && (
             <Button
               variant="outline"
               className={BTN}
-              disabled={recheck.pending}
               onClick={() => {
                 setAsking(true);
               }}
@@ -190,6 +164,9 @@ function Waiting({ o, a }: { o: Order; a: PayAttempt }) {
               <HandCoins /> Chuyển sang COD
             </Button>
           )}
+          <span className="basis-full text-xs text-muted-foreground">
+            Kiểm tra lại: CRM chưa gọi được SePay, sẽ làm sau.
+          </span>
         </div>
       )}
       <LockedItems items={["Gia hạn thanh toán"]} />
@@ -207,7 +184,11 @@ function Waiting({ o, a }: { o: Order; a: PayAttempt }) {
 }
 
 function ToCod({ o, onReload, onClose }: { o: Order; onReload: () => void; onClose: () => void }) {
-  const write = useWriteAction(switchOrderToCOD);
+  const write = useWriteAction((key, b: { orderId: string; version: number }) =>
+    unwrap(
+      switchOrderToCod({ path: { id: b.orderId }, body: { version: b.version }, headers: { "Idempotency-Key": key } }),
+    ),
+  );
   const submit = async () => {
     const r = await write.run({ orderId: o.id, version: o.version ?? 0 });
     if (r.ok) {
@@ -215,8 +196,8 @@ function ToCod({ o, onReload, onClose }: { o: Order; onReload: () => void; onClo
     } else if (isJustReceived(r.error)) {
       toast.info("Khách vừa chuyển khoản", { description: `Đơn ${o.code} không chuyển sang COD.` });
     } else {
-      failToast(`Chưa chuyển được đơn ${o.code} sang COD`, payErrorText(r.error));
-      if (isConflict(r.error)) onReload();
+      failToast(`Chưa chuyển được đơn ${o.code} sang COD`, r.error);
+      onReload();
       return;
     }
     onReload();

@@ -1,7 +1,7 @@
 // Đơn hàng giả cho hồ sơ "thuong" của dev:gia: đơn đủ mọi trạng thái, khách và SĐT bịa. Thêm, sửa, xác nhận, hủy, mở lại,
 // gửi hãng, hãng đổi trạng thái (POST /gia/hang), nhận hoàn, trả hàng đều chạy được trong bộ nhớ, khởi động lại là về như đầu.
 // Hồ sơ khác vẫn dùng bộ sinh theo schema.
-import type { ProductCover } from "../src/api/types.gen.ts";
+import type { PaymentAttempt, ProductCover } from "../src/api/types.gen.ts";
 import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
 import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
 import { caiDatDiem, congDiemDon, datTieuDiem, kiemTieuDiem } from "./fakeTichDiem.ts";
@@ -135,6 +135,7 @@ const PENDING: Record<string, string> = {
   awaiting_customer: "awaiting_customer",
   out_of_stock: "out_of_stock",
   awaiting_discount_approval: "discount_approval",
+  awaiting_payment: "awaiting_payment",
 };
 const SHIPPED = "sending awaiting_pickup shipping delivery_failed cancel_requested returning returned delivered".split(
   " ",
@@ -154,13 +155,12 @@ const num = (v: unknown, d = 0) => (typeof v === "number" ? v : d);
 const obj = (v: unknown): Obj => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Obj) : {});
 const objs = (v: unknown): Obj[] => (Array.isArray(v) ? v.map(obj) : []);
 const sum = (l: readonly number[]) => l.reduce((a, b) => a + b, 0);
-/** Đơn web chờ khách chuyển khoản: nhãn riêng để lọc và đếm; hợp đồng chưa có nhãn này nên trả ra ngoài là "new". */
+/** Đơn web chờ khách chuyển khoản. */
 const AWAITING = "awaiting_payment";
-const outLabel = (label: string) => (label === AWAITING ? "new" : label);
 const statusOf = (label: string) =>
   ["draft", "new", "delivered", "returned", "cancelled", "cancel_requested"].includes(label)
     ? label
-    : label in PENDING || label === AWAITING
+    : label in PENDING
       ? "new"
       : "confirmed";
 
@@ -596,6 +596,11 @@ export function seedCtvOrder(
 
 // ---- Đơn web trả bằng chuyển khoản (fakeThanhToan giữ lượt thanh toán, ở đây chỉ đổi đơn).
 const SYSTEM = { actor: undefined, actorType: "system" };
+/** Lượt thanh toán của đơn, do fakeThanhToan giữ. */
+let attemptOf: (orderId: string) => PaymentAttempt | undefined = () => undefined;
+export const setPayAttempts = (read: typeof attemptOf) => {
+  attemptOf = read;
+};
 const payRow = (orderId: string) => ROWS.find((r) => r.order.id === orderId);
 
 /** Thêm một đơn web đang chờ chuyển khoản; `who`: thứ tự khách trong PEOPLE; `goods`: [thứ tự biến thể, giá]. */
@@ -610,7 +615,7 @@ export function seedPayOrder(
   const row = buildRow(300 + n, Date.now(), at);
   const p = pick(PEOPLE_ROWS, who);
   Object.assign(row.order, {
-    id: id(0x10, 5_000 + n),
+    id: id(0x10, 90_000 + n),
     code: `DH${String(26_009_000 + n)}`,
     items: goods.map(([v, price], k) => lineOf(pick(VARIANTS, v), 1, 0, id(0x21, 50_000 + n * 10 + k), k, price)),
     ...WEB_ORDER,
@@ -625,10 +630,11 @@ export function seedPayOrder(
     customer: { id: p.id, rootId: p.id, code: p.code, fullName: p.name, stats: statsOf(p) },
     label: AWAITING,
     status: "new",
+    pendingReason: AWAITING,
   });
   row.label = AWAITING;
   row.shipment = undefined;
-  row.timeline = [{ at, kind: "status", refId: id(0x40, 5_000 + n), summary: { to: "new" }, actorType: "system" }];
+  row.timeline = [{ at, kind: "status", refId: id(0x40, 90_000 + n), summary: { to: "new" }, actorType: "system" }];
   if (staff !== undefined) {
     const by = pick(STAFF_ROWS, n);
     const bankTransfer = staff.prepaid ?? 0;
@@ -643,6 +649,7 @@ export function seedPayOrder(
       prepaidTotal: bankTransfer,
       label: staff.label,
       status: statusOf(staff.label),
+      pendingReason: PENDING[staff.label],
     });
   }
   money(row.order);
@@ -656,7 +663,15 @@ export const awaitsPayment = (orderId: string) => payRow(orderId)?.label === AWA
 /** Đơn nhân viên lên còn thu bao nhiêu; null: không tạo link được (đã gửi hãng, đã đóng, đã trả đủ, đã xóa). */
 export function linkableAmount(orderId: string): number | null {
   const r = payRow(orderId);
-  const ok = ["draft", "new", "awaiting_discount_approval", "awaiting_customer", "confirmed"].includes(r?.label ?? "");
+  const ok = [
+    "new",
+    "awaiting_discount_approval",
+    "awaiting_customer",
+    "out_of_stock",
+    "confirmed",
+    "packing",
+    "packed",
+  ].includes(r?.label ?? "");
   const due = num(r?.order.codAmount);
   return ok && r?.shipment === undefined && due > 0 ? due : null;
 }
@@ -742,9 +757,9 @@ export function expirePayOrder(orderId: string, at = nowISO()) {
 /** Khách đổi sang trả khi nhận hàng: đơn hết chờ, thu hộ đủ. */
 export function payOrderToCod(orderId: string) {
   const r = payRow(orderId);
-  if (r === undefined) return;
-  relabel(r, "new");
+  if (r === undefined) return undefined;
   log(r, { kind: "note", note: "Chuyển sang COD" });
+  return relabel(r, "new");
 }
 
 /** Phiếu thu của đơn, mới nhất trước; phiếu của Hệ thống không có người ghi. */
@@ -820,7 +835,7 @@ function itemOf(r: Row): Obj {
   return {
     id: o.id,
     code: o.code,
-    label: outLabel(r.label),
+    label: r.label,
     labelBefore: o.labelBefore,
     kind: o.kind,
     sourceOrderId: o.sourceOrderId,
@@ -862,6 +877,7 @@ function itemOf(r: Row): Obj {
     discountTotal: o.discountTotal,
     shipAddress: o.shipAddress,
     carrierNote: o.carrierNote,
+    ...(r.label === AWAITING ? { paymentExpiresAt: attemptOf(str(o.id))?.expiresAt } : {}),
   };
 }
 
@@ -889,7 +905,7 @@ function relabel(r: Row, label: string, extra: Obj = {}): Obj {
 }
 const orderOut = (r: Row): Obj => ({
   ...r.order,
-  label: outLabel(r.label),
+  label: r.label,
   editScope: scope(!SHIPPED.includes(r.label) && !(r.label === "cancelled" && r.shipment !== undefined)),
 });
 const log = (r: Row, entry: Obj) => {
@@ -1947,7 +1963,11 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
     return err(409, AWAITING);
   switch (`${method} ${m[2] ?? ""}`) {
     case "GET ":
-      return ok({ ...orderOut(r), ...(listed(o, viewer) ? {} : { readOnly: true }) });
+      return ok({
+        ...orderOut(r),
+        paymentAttempt: attemptOf(str(o.id)),
+        ...(listed(o, viewer) ? {} : { readOnly: true }),
+      });
     case "GET timeline":
       return ok({ items: r.timeline });
     case "GET payments":

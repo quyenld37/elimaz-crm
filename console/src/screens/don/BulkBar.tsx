@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
 import { LockedItem, PERM, TEXT_LATER, formatCount } from "../../shared/khung";
-import { bulkReason, confirmable, sendable } from "./listRules";
+import { awaitsPayment, bulkHold, bulkReason, confirmable, sendable } from "./listRules";
 import { sendAct } from "./orderActions";
 import { ORDER_TOPIC } from "./orderData";
 import { ShipDialog } from "./ShipDialog";
@@ -36,15 +36,12 @@ const LOCKED = [
 export function BulkBar({
   chosen,
   can,
-  held,
   onPicked,
   onPrint,
   onFix,
 }: {
   chosen: readonly OrderListItem[];
   can: (p: string) => boolean;
-  /** Đơn đang chờ khách chuyển khoản: không xác nhận, không gửi hãng, không in. */
-  held: (o: OrderListItem) => boolean;
   onPicked: (ids: ReadonlySet<string>) => void;
   onPrint: (ids: readonly string[]) => void;
   /** Mở đơn ở form sửa. */
@@ -54,9 +51,11 @@ export function BulkBar({
   const write = useWriteAction(sendAct);
   const [busy, setBusy] = useState(false);
   const [shipping, setShipping] = useState<readonly OrderListItem[] | null>(null);
-  const free = chosen.filter((o) => !held(o));
-  const toConfirm = free.filter(confirmable);
-  const toShip = free.filter((o) => sendable(o) && (o.status === "confirmed" || can(PERM.orderConfirm)));
+  const hold = bulkHold(chosen);
+  // Đơn đang chờ khách chuyển khoản thì không in.
+  const free = chosen.filter((o) => !awaitsPayment(o));
+  const toConfirm = chosen.filter(confirmable);
+  const toShip = chosen.filter((o) => sendable(o) && (o.status === "confirmed" || can(PERM.orderConfirm)));
 
   // Lần lượt từng đơn: đọc lại version rồi xác nhận; đơn không thành thì còn tích và nói lý do.
   const confirmAll = async () => {
@@ -134,7 +133,7 @@ export function BulkBar({
           <Button
             variant="outline"
             className={btn}
-            disabled={busy || toConfirm.length === 0}
+            disabled={busy || hold !== undefined || toConfirm.length === 0}
             onClick={() => void confirmAll()}
           >
             {busy ? <Spinner /> : <CircleCheck />} Xác nhận {count(toConfirm.length)}
@@ -143,7 +142,7 @@ export function BulkBar({
         {can(PERM.shipmentShip) && (
           <Button
             className={btn}
-            disabled={busy || toShip.length === 0}
+            disabled={busy || hold !== undefined || toShip.length === 0}
             onClick={() => {
               setShipping(toShip);
             }}
@@ -176,6 +175,7 @@ export function BulkBar({
             <DropdownMenuLabel className="font-normal">{TEXT_LATER}</DropdownMenuLabel>
           </DropdownMenuContent>
         </DropdownMenu>
+        {hold !== undefined && <p className="basis-full px-1 text-xs text-st-amber-fg md:order-last">{hold}</p>}
       </div>
       {shipping !== null && (
         <ShipDialog

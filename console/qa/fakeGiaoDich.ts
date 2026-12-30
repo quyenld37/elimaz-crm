@@ -4,7 +4,8 @@
 // Lệnh ở tab Cần xử lý đổi thật giao dịch, đơn, khoản phải hoàn (theo bảng của TT-5, TT-7). Thử lỗi: ?thu=het-hang (khôi
 // phục đơn mà hết hàng), ?thu=het-hai-mon (hết hai món), ?thu=da-hoan
 // (khoản hoàn đã ghi trả trước đó), ?thu=nguoi-khac (người khác vừa xử lý dòng đó), ?thu=xu-ly-loi (máy chủ lỗi).
-import type { BankTxn, PayAttempt } from "../src/screens/payments/pendingApi.ts";
+import type { PaymentAttempt } from "../src/api/index.ts";
+import type { BankTxn } from "../src/screens/payments/pendingApi.ts";
 import {
   applyPay,
   fold,
@@ -21,7 +22,7 @@ type Obj = Record<string, unknown>;
 interface Waiting {
   orderId: string;
   orderCode: string;
-  attempt: Omit<PayAttempt, "serverNow">;
+  attempt: Omit<PaymentAttempt, "serverNow">;
 }
 /** Tệp xuất: thân là chữ, kèm loại tệp. */
 type FileReply = Reply & { raw?: string; headers?: Record<string, string> };

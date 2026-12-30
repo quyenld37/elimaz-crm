@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { OrderListItem } from "../../api";
 import { ApiError } from "../../app/errors";
-import { bulkReason, confirmable, receivedText } from "./listRules";
+import { bulkHold, bulkReason, confirmable, receivedText, sendable } from "./listRules";
 import { DAY_MS, listTime, rangeQuery, thumbSrc, vnMidnight } from "../../shared/khung";
 
 // 19/12/2026 14:30 giờ Việt Nam = 07:30 UTC.
@@ -67,6 +67,13 @@ describe("thanh chọn nhiều", () => {
     expect(confirmable(row({}))).toBe(true);
     expect(confirmable(row({ pendingReason: "discount_approval" }))).toBe(false);
     expect(confirmable(row({ status: "confirmed" }))).toBe(false);
+  });
+  it("đơn chờ khách chuyển khoản: không xác nhận, không gửi hãng; có một đơn như vậy là khóa cả hai nút", () => {
+    const waiting = row({ label: "awaiting_payment", pendingReason: "awaiting_payment" });
+    expect(confirmable(waiting)).toBe(false);
+    expect(sendable(waiting)).toBe(false);
+    expect(bulkHold([row({}), waiting])).toBe("1 đơn chờ khách chuyển khoản, bỏ chọn để xác nhận hay gửi hãng");
+    expect(bulkHold([row({})])).toBeUndefined();
   });
   it("đơn vừa đổi ở chỗ khác có câu riêng", () => {
     expect(bulkReason(new ApiError({ status: 409, code: "version_conflict", details: {} }))).toBe(

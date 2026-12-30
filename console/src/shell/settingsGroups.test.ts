@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { Grant } from "../api";
 import { menuItemFor } from "../app/menu";
 import { SCREENS } from "../app/screens";
-import { PERM_PAYMENT_SETTINGS_TEMP } from "../shared/paymentSettings";
 import { groupSettings, SETTINGS_GROUPS } from "./settingsGroups";
 
 const perms = (...names: string[]): Grant[] =>
@@ -37,7 +36,7 @@ describe("trang Cài đặt", () => {
   });
 
   it("người có quyền của Tài khoản ngân hàng mở được mục đó trong nhóm Kết nối", () => {
-    expect(open(perms(PERM_PAYMENT_SETTINGS_TEMP))).toEqual([["Kết nối", ["Tài khoản ngân hàng"]]]);
+    expect(open(perms("payment.settings.manage"))).toEqual([["Kết nối", ["Tài khoản ngân hàng"]]]);
   });
 
   it("người đổi cài đặt đơn, không có quyền tài khoản ngân hàng, vẫn thấy nhóm Kết nối với các mục khóa", () => {

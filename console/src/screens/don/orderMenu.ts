@@ -1,6 +1,6 @@
 // Menu trạng thái của một đơn, như menu ở nút trạng thái của Nhanh (plan việc 2): mỗi trạng thái làm được gì, mục nào
 // hiện mà khóa. Dùng chung cho danh sách và menu Thao tác của chi tiết. Máy chủ vẫn kiểm lại từng thao tác.
-import type { OrderCancelKind, OrderLabel } from "../../api";
+import type { CancelReason, OrderCancelKind, OrderLabel } from "../../api";
 import { PERM, visibleItems, type Need } from "../../shared/khung/perms";
 
 export type ActKey =
@@ -107,9 +107,8 @@ const TEXT: Readonly<Record<ActKey, string>> = {
 const DANGER: readonly ActKey[] = ["cancel", "carrierCancel", "delete"];
 const COMPLAINT: MenuItem = { text: "Khiếu nại" };
 
-/** Mục khóa ở mọi trạng thái, cuối menu. Mục đầu chỉ còn khóa ở bản chưa nối API thanh toán (StatusMenu bỏ nó). */
+/** Mục khóa ở mọi trạng thái, cuối menu. */
 export const LATER: readonly MenuItem[] = [
-  TEXT_PAY_LINK,
   "Hóa đơn bán lẻ",
   "Hóa đơn bán sỉ",
   "Hóa đơn điện tử nháp",
@@ -209,8 +208,7 @@ export function orderMenu(o: MenuOrder, can: (perm: string) => boolean): MenuIte
 /** Loại hủy: danh sách có sẵn của máy chủ, đơn đầy đủ thì suy như máy chủ (orderview.CancelKindOf). */
 export function cancelKindOf(o: {
   cancelKind?: OrderCancelKind | undefined;
-  /** Rộng hơn CancelReason: payment_timeout chưa có trong hợp đồng. */
-  cancelReason?: string | undefined;
+  cancelReason?: CancelReason | undefined;
   cancelledViaCarrier?: boolean | undefined;
 }): OrderCancelKind {
   if (o.cancelKind !== undefined) return o.cancelKind;

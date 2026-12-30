@@ -4,7 +4,6 @@ import { cleanup, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { meReply, renderScreens, reply } from "../../app/screenTestkit";
 import { formatDateTime } from "../../shared/khung";
-import { PERM_PAYMENT_SETTINGS_TEMP } from "../../shared/paymentSettings";
 import { TxnList } from "./TxnList";
 
 const PATH = "/don/xac-nhan-thanh-toan";
@@ -60,7 +59,7 @@ it("người không phải chủ shop: thấy băng, không có đường sang C
 });
 
 it("người cài được thanh toán: băng kèm đường sang Cài đặt", async () => {
-  open([...STAFF, PERM_PAYMENT_SETTINGS_TEMP], () => reply(LOST));
+  open([...STAFF, "payment.settings.manage"], () => reply(LOST));
   const link = await screen.findByRole("link", { name: "Kiểm lại ở Cài đặt" });
   expect(link.getAttribute("href")).toBe("/cai-dat/thanh-toan");
 });

@@ -4,7 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CircleCheck, Copy, Download, Link2, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import type { Order } from "../../api";
+import { cancelOrderPaymentLink, type Order, type PaymentAttempt } from "../../api";
+import { errorMessage, unwrap } from "../../app/errors";
 import { useWriteAction } from "../../app/idempotency";
 import { queryKey } from "../../app/queryClient";
 import { useNow } from "../../app/useNow";
@@ -28,11 +29,10 @@ import {
 } from "../../shared/khung";
 import { qrPng } from "../../shared/qr";
 import { saveFile } from "../../shared/saveFile";
-import { ORDER_TOPIC } from "../don/orderData";
+import { ORDER_TOPIC, orderKey } from "../don/orderData";
 import { OrderBrief } from "../don/OrderBrief";
-import { attemptKey, useOrderAttempt } from "./attemptData";
-import { countdown, isJustReceived, isLiveLink, linkErrorText } from "./attemptRules";
-import { cancelOrderPaymentLink, createOrderPaymentLink, type PayAttempt } from "./pendingApi";
+import { createLink, useOrderAttempt } from "./attemptData";
+import { countdown, isJustReceived, isLiveLink } from "./attemptRules";
 import { Line } from "./PayLine";
 import { QrBox } from "./QrBox";
 
@@ -42,12 +42,14 @@ function useLink(o: Order) {
   const qc = useQueryClient();
   const q = useOrderAttempt(o.id, POLL_MS);
   const now = useNow(1_000);
-  const write = useWriteAction((key, b: { orderId: string }) => createOrderPaymentLink(key, b.orderId));
+  const write = useWriteAction((key, b: { orderId: string }) => createLink(key, b.orderId));
   const { run } = write;
   const attempt = q.data;
   const make = async () => {
     const r = await run({ orderId: o.id });
-    if (r.ok) qc.setQueryData(attemptKey(o.id), r.data);
+    // Chỉ thay lượt trong đơn đang nhớ, để hiện link ngay; đọc lại cả đơn ở dòng dưới.
+    if (r.ok)
+      qc.setQueryData<Order>(orderKey(o.id), (old) => (old === undefined ? old : { ...old, paymentAttempt: r.data }));
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
   };
 
@@ -83,7 +85,15 @@ export function PayLinkDialog({ o, onClose }: { o: Order; onClose: () => void })
   const { a, live, making } = link;
   const [asking, setAsking] = useState(false);
   const qc = useQueryClient();
-  const cancel = useWriteAction(cancelOrderPaymentLink);
+  const cancel = useWriteAction((key, b: { orderId: string; version: number }) =>
+    unwrap(
+      cancelOrderPaymentLink({
+        path: { id: b.orderId },
+        body: { version: b.version },
+        headers: { "Idempotency-Key": key },
+      }),
+    ),
+  );
   const paid = a?.status === "paid" && !making;
 
   const drop = async () => {
@@ -180,7 +190,7 @@ function Body({ link: { q, a, live, left, making, error } }: { link: ReturnType<
     return <ErrorBlock error={q.error} what="link thanh toán" onRetry={() => void q.refetch()} />;
   }
   if (making) return <LoadingLines />;
-  if (error !== null) return <PopupError>{linkErrorText(error)}</PopupError>;
+  if (error !== null) return <PopupError>{errorMessage(error)}</PopupError>;
   if (a === null) return null;
   if (a.status === "paid") {
     return (
@@ -196,7 +206,7 @@ function Body({ link: { q, a, live, left, making, error } }: { link: ReturnType<
   return <Pay a={a} live={live} left={left} />;
 }
 
-function Pay({ a, live, left }: { a: PayAttempt; live: boolean; left: string }) {
+function Pay({ a, live, left }: { a: PaymentAttempt; live: boolean; left: string }) {
   const download = () => {
     void qrPng(a.qrPayload).then(
       (png) => {

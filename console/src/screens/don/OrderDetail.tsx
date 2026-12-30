@@ -64,7 +64,6 @@ import { PackTab } from "./PackTab";
 import { ShipPanel } from "./ShipPanel";
 import { StatusMenu } from "./StatusMenu";
 import { useOrderPayMark, usePayLink } from "../payments/attemptData";
-import { PAY_DEMO } from "../payments/pendingApi";
 import { PayAttemptBlock, PayLinkButton } from "../payments/PayAttemptBlock";
 import { OrderInvoiceFact } from "../../shared/OrderInvoice";
 import { historyRows } from "./timelineRules";
@@ -757,7 +756,7 @@ function Total({
       <OrderInvoiceFact code={o.code} />
       <PayAttemptBlock o={o} />
       {payLink !== undefined && <PayLinkButton o={o} item={payLink} onOpen={onPayLink} />}
-      <LockedItems items={PAY_DEMO ? ["Sửa COD"] : [TEXT_PAY_LINK, "Sửa COD"]} />
+      <LockedItems items={["Sửa COD"]} />
     </Section>
   );
 }
