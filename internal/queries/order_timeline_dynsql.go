@@ -43,8 +43,8 @@ JOIN fulfillment.shipment_events_v AS e ON e.shipment_id = s.id
 WHERE s.order_id = $1 AND s.seller_id = $2 AND e.ignored_reason IS DISTINCT FROM 'duplicate_state'
 ORDER BY e.occurred_at, e.id`
 
-// orderPaymentsSQL: phiếu thu/chi ngoài COD của đơn (cash.payments_v; người ghi là nhân viên, hay hệ thống thì actor_id NULL). total là tổng cộng dồn
-// của phương thức tới phiếu đó theo thứ tự ghi; NULL khi phương thức không phải cọc, chuyển khoản, hay trước đó đã chi hoàn
+// orderPaymentsSQL: phiếu thu/chi ngoài COD của đơn (cash.payments_v; người ghi là nhân viên, hay hệ thống thì
+// actor_id NULL). total là tổng cộng dồn của phương thức tới phiếu đó theo thứ tự ghi; NULL khi phương thức không phải cọc, chuyển khoản, hay trước đó đã chi hoàn
 // (tổng cộng dồn không còn là tiền của đơn).
 const orderPaymentsSQL = `SELECT p.id, p.received_at, p.method, p.amount, p.actor_type, p.actor_id,
        CASE WHEN p.method IN ('deposit', 'bank_transfer')
