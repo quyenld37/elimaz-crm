@@ -70,12 +70,14 @@ export function LatestOrders() {
                     <Icon className="size-4" aria-hidden />
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-1">
-                    {/* Tên dài cùng tiền lớn không đủ một dòng thì tiền xuống dòng dưới, tên giữ trọn bề rộng. */}
-                    <span className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="max-w-full truncate text-sm font-semibold">{o.customerName}</span>
+                    {/* Tên và tiền luôn chung một dòng để mọi đơn cao bằng nhau; tên dài thì cắt, rê chuột xem đủ. */}
+                    <span className="flex items-baseline gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold" title={o.customerName}>
+                        {o.customerName}
+                      </span>
                       <Money
                         value={isReturn ? (o.collectAmount ?? 0) : o.grandTotal}
-                        className="ml-auto text-sm font-semibold"
+                        className="shrink-0 text-sm font-semibold"
                       />
                     </span>
                     <span className="flex items-center gap-2">

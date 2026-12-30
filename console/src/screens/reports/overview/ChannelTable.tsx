@@ -1,4 +1,4 @@
-// Khối Kênh bán (plan việc 1): trên là bốn số tổng của kỳ, dưới là từng kênh; mỗi số kèm % so kỳ trước. Thiếu quyền giá
+// Khối Kênh bán (plan việc 1): trên là bốn số tổng của kỳ kèm % so kỳ trước, dưới là từng kênh (% chỉ ở Doanh thu). Thiếu quyền giá
 // vốn thì ẩn Lợi nhuận, %DT. Ads khóa, tắt sẵn trong nút Cột. Cửa hàng và kỳ nằm trên địa chỉ (?kho=…&ky=…). Khối hẹp hơn bảng: mỗi kênh một dòng gọn, bấm mở thêm.
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -36,9 +36,11 @@ import {
   QUIET_CHANNELS,
   averageOrder,
   changePct,
+  changeText,
   oneDecimal,
   profitPct,
   share,
+  shareText,
 } from "./overviewRules";
 import { loadSalesOverview } from "./overviewApi";
 import type { SalesOverview, SalesOverviewTrio as Trio } from "../../../api";
@@ -123,7 +125,7 @@ function Change({ now, previous }: { now: number | null; previous: number | null
       {pct !== 0 && (
         <Arrow className="size-3.5 self-center" strokeWidth={2.75} aria-label={pct > 0 ? "Tăng" : "Giảm"} />
       )}
-      {oneDecimal(Math.abs(pct))}%
+      {changeText(pct)}
     </span>
   );
 }
@@ -192,7 +194,6 @@ function Totals({ data, canCost }: { data: SalesOverview; canCost: boolean }) {
     return <Stat label={label} value={m.value} note={m.change} half={id !== "revenue"} />;
   };
   const profit = metric("profit", total);
-  const missing = total.now.missingCost ?? 0;
   return (
     // Kẻ ngăn là nền lộ qua khe 1px: số quá dài thì ô xuống dòng mà kẻ vẫn đúng.
     <dl className="flex flex-wrap gap-px border-b bg-border">
@@ -212,7 +213,6 @@ function Totals({ data, canCost }: { data: SalesOverview; canCost: boolean }) {
               <>
                 {profit.change}
                 <span>{marginText(total.now)} doanh thu</span>
-                {missing > 0 && <span>{formatCount(missing)} dòng chưa có giá vốn</span>}
               </>
             )
           }
@@ -247,7 +247,7 @@ function ShareBar({ line }: { line: Line }) {
         <div className="h-full rounded-full" style={{ width: `${String(line.share ?? 0)}%`, background: line.color }} />
       </div>
       <span className="w-8 text-right text-xs font-semibold tabular-nums">
-        {line.share === null ? "—" : `${String(Math.round(line.share))}%`}
+        {shareText(line.share)}
       </span>
     </div>
   );
@@ -268,7 +268,7 @@ function cell(id: ColumnId, l: Line): ReactNode {
       return (
         <div className="whitespace-nowrap tabular-nums">
           <div className="text-sm font-semibold">{m.value}</div>
-          <div className="text-xs">{m.change}</div>
+          {id === "revenue" && <div className="text-xs">{m.change}</div>}
         </div>
       );
     }
@@ -460,6 +460,7 @@ export function ChannelTable({
   });
   // Máy chủ chưa trả lợi nhuận (TQ-4) thì ẩn như người thiếu quyền, không bày cột trống.
   const showProfit = canCost && (data.data === undefined || data.data.total.now.profit !== undefined);
+  const missing = showProfit ? (data.data?.total.now.missingCost ?? 0) : 0;
   const columns = useColumns("crm.tong-quan.kenh", showProfit ? COLUMNS : COLUMNS_NO_COST);
   return (
     <Section title="Kênh bán" className="px-0 py-0">
@@ -500,8 +501,13 @@ export function ChannelTable({
         </div>
       )}
       <p className="border-t px-4 py-3 text-xs text-muted-foreground">
-        Tính mọi đơn giao hàng tạo trong kỳ, kể cả đơn đã hủy hoặc hoàn. Mũi tên: so với kỳ liền trước.
-        {showProfit && " Lợi nhuận = Doanh thu trừ giá vốn; %DT = Lợi nhuận chia Doanh thu."}
+        {missing > 0 && (
+          <span className="block text-foreground-mid">
+            {formatCount(missing)} dòng hàng chưa có giá vốn nên Lợi nhuận đang cao hơn thật.
+          </span>
+        )}
+        Tính cả đơn đã hủy, hoàn. Mũi tên: so với kỳ liền trước.
+        {showProfit && " %DT: Lợi nhuận chia Doanh thu."}
       </p>
     </Section>
   );
