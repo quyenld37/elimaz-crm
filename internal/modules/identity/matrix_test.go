@@ -21,7 +21,6 @@ const (
 	rowOrders        = "don-hang/quan-ly-don-hang/danh-sach-don-dat-hang"  // order.read, kèm fulfillment.read
 	rowPrintLabel    = "don-hang/quan-ly-don-hang/in-nhan-don-hang"        // fulfillment.print
 	rowRoles         = "doanh-nghiep/nhan-vien/phan-quyen-nhan-vien"       // identity.roles.manage
-	rowPointsAdjust  = "crm/tich-diem/tich-diem/tang-tru-diem-cua-khach"   // customer.points.adjust
 )
 
 func rowInState(t *testing.T, state identity.FunctionState) string {
@@ -211,42 +210,6 @@ func TestSetRoleFunction_KeepsSharedKey(t *testing.T) {
 	step(rowProductStatus, true, true)
 	step(rowProductUpdate, false, true)
 	step(rowProductStatus, false, false)
-}
-
-// TD-1: tặng, trừ điểm mặc định không nhóm nào có; chủ shop cấp được cho một nhóm và cho một người qua bảng tích, bỏ tích
-// thì mất.
-func TestSetRoleFunction_PointsAdjust(t *testing.T) {
-	t.Parallel()
-	const key = identity.Permission("customer.points.adjust")
-	e := newStaffEnv(t)
-	a := e.actor(emailA)
-	for _, r := range identity.DefaultRoles {
-		if r.Key != identity.RoleKeyOwner && slices.Contains(r.Permissions, key) {
-			t.Fatalf("mặc định %s đã có %s", r.Key, key)
-		}
-	}
-	v := e.roleByKey("cs_lead").Version
-	c, err := e.setFunction(a, "cs_lead", v, rowPointsAdjust, true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(c.After.Permissions, key) || !slices.Contains(identity.TickedRows(c.After.Permissions), rowPointsAdjust) {
-		t.Fatalf("tích xong: %v", c.After.Permissions)
-	}
-	c, err = e.setFunction(a, "cs_lead", v+1, rowPointsAdjust, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if slices.Contains(c.After.Permissions, key) {
-		t.Fatalf("bỏ tích mà còn: %v", c.After.Permissions)
-	}
-	own, err := e.setOwn(a, e.ids[emailK], rowPointsAdjust)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.Contains(own.RowsAfter, rowPointsAdjust) {
-		t.Fatalf("quyền riêng: %v", own.RowsAfter)
-	}
 }
 
 // Lệch version: từ chối, kèm bản mới của nhóm.

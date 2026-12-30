@@ -21,35 +21,23 @@ func TestMigration0877_Loyalty(t *testing.T) {
 		t.Fatal(err)
 	}
 	tenant := s.Tenant(t, "A")
-	for _, email := range []string{"co@elimaz.test", "khong@elimaz.test"} {
-		s.User(t, tenant, email, "active")
-	}
+	s.User(t, tenant, "co@elimaz.test", "active")
+	s.User(t, tenant, "khong@elimaz.test", "active")
 	s.Exec(t, tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(t.Context(), tx, tenant) })
 	execAll(t, s, tenant,
-		`INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions) SELECT tenant_id, id, CASE email
-			WHEN 'co@elimaz.test' THEN '{promotion.manage}'::text[] ELSE '{promotion.read}' END
-			FROM identity.users WHERE tenant_id = current_setting('app.tenant_id')::uuid`,
 		`UPDATE identity.roles SET customized = true WHERE key IN ('cs_lead', 'controller')`,
 		`DELETE FROM identity.role_permissions WHERE permission = 'promotion.loyalty.manage'`,
 		`DELETE FROM identity.role_permissions WHERE permission = 'promotion.manage'
-			AND role_id IN (SELECT id FROM identity.roles WHERE key = 'controller')`)
-	for range 2 {
-		if _, err := s.Owner.Pool.Exec(t.Context(), string(body)); err != nil {
-			t.Fatal(err)
-		}
+			AND role_id IN (SELECT id FROM identity.roles WHERE key = 'controller')`,
+		`INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions) SELECT tenant_id, id, CASE email
+			WHEN 'co@elimaz.test' THEN '{promotion.manage}'::text[] ELSE '{promotion.read}' END
+			FROM identity.users WHERE tenant_id = current_setting('app.tenant_id')::uuid`)
+	// Chạy hai lần: lần hai không được thêm gì.
+	if _, err := s.Owner.Pool.Exec(t.Context(), string(body)+string(body)); err != nil {
+		t.Fatal(err)
 	}
 	list := func(sql string) []string {
-		var out []string
-		s.Exec(t, tenant, func(tx pgx.Tx) error {
-			rows, err := tx.Query(t.Context(), sql)
-			if err != nil {
-				return err //nolint:wrapcheck // test
-			}
-			out, err = pgx.CollectRows(rows, pgx.RowTo[string])
-			return err //nolint:wrapcheck // test
-		})
-		slices.Sort(out)
-		return out
+		return sortedStrings(t, s, tenant, sql)
 	}
 	roles := list(`SELECT r.key FROM identity.role_permissions AS p JOIN identity.roles AS r ON r.id = p.role_id
 		WHERE p.permission = 'promotion.loyalty.manage'`)

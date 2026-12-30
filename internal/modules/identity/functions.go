@@ -159,6 +159,7 @@ func ownerOnly() map[Permission]string {
 		"customer.export":                   ownerRowLocked,
 		"customer.merge":                    ownerNoRow,
 		"customer.tags.manage":              ownerNoRow,
+		"customer.points.adjust":            ownerNoRow,
 		"customer.feedback.read":            ownerNoRow,
 		"customer.feedback.manage":          ownerNoRow,
 		"order.discount.approve":            ownerNoRow,
