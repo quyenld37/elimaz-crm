@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { earnEstimate, orderPoints, readRedeem } from "./redeemRules";
+import { ApiError } from "../../app/errors";
+import { earnEstimate, orderPoints, readRedeem, redeemErrorText } from "./redeemRules";
 
 const S = {
   enabled: true,
@@ -51,11 +52,23 @@ describe("điểm được cộng (ước tính)", () => {
 describe("điểm của đơn", () => {
   it("đơn chưa có trường điểm thì là 0", () => {
     expect(orderPoints(undefined)).toEqual({ redeemed: 0, discount: 0, earned: 0 });
-    expect(orderPoints({ id: "x" })).toEqual({ redeemed: 0, discount: 0, earned: 0 });
+    expect(orderPoints({})).toEqual({ redeemed: 0, discount: 0, earned: 0 });
     expect(orderPoints({ pointsRedeemed: 320, pointsDiscount: 32_000, pointsEarned: 83 })).toEqual({
       redeemed: 320,
       discount: 32_000,
       earned: 83,
     });
+  });
+});
+
+describe("câu của lỗi máy chủ về điểm", () => {
+  const over = (maxPoints: number) =>
+    redeemErrorText(new ApiError({ status: 422, code: "points_over_limit", details: { maxPoints } }));
+  it("tối đa 0 thì báo không tiêu được, không ghi 'tối đa 0 điểm'", () => {
+    expect(over(0)).toBe("Đơn này không tiêu điểm được. Xóa số điểm tiêu rồi lưu lại");
+    expect(over(1200)).toBe("Đơn này tiêu tối đa 1.200 điểm. Sửa số điểm tiêu rồi lưu lại");
+  });
+  it("lỗi khác thì null", () => {
+    expect(redeemErrorText(new ApiError({ status: 409, code: "version_conflict", details: {} }))).toBeNull();
   });
 });
