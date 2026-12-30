@@ -1,4 +1,5 @@
 // Mảnh hiện của một đơn, dùng ở cả danh sách và chi tiết: nhãn trạng thái, nhãn thanh toán.
+import { cn } from "cn";
 import type { OrderLabel } from "../../api";
 import { ORDER_HUE, StatusBadge, type Hue } from "../../shared/khung";
 import { chipNote, chipText, shownLabel } from "./labels";
@@ -7,6 +8,7 @@ type ChipInput = Omit<Parameters<typeof chipText>[0], "label"> & {
   label?: OrderLabel | undefined;
   /** Vận đơn đang tạo: "unknown" là chưa rõ hãng đã nhận. */
   createState?: string | undefined;
+  needsReview?: boolean | undefined;
 };
 
 export const orderHue = (o: ChipInput): Hue => ORDER_HUE[shownLabel({ ...o, label: o.label ?? "new" })];
@@ -19,7 +21,7 @@ export function OrderStatusBadge({ o }: { o: ChipInput }) {
   return (
     <span className="inline-flex flex-col items-start gap-0.5">
       {badge}
-      <span className="text-xs text-foreground-mid">{note}</span>
+      <span className={cn("text-xs", o.needsReview === true ? "text-st-red-fg" : "text-foreground-mid")}>{note}</span>
     </span>
   );
 }

@@ -32,7 +32,8 @@ const (
 // xử lý phiếu carrier_return, partial_delivery có shipmentId: khóa đơn (order.LockSnapshot, ADR-46 nhóm 7) → vận đơn
 // (nhóm 8). Vận đơn returning → returned, returned_at, shipment.status_changed (Seq = version mới), báo hiệu; đã
 // returned → sự kiện lặp, không đổi gì; delivered có partial → giữ delivered; trạng thái khác → "Cần xem" invalid_edge
-// (reason return_without_returning). missingQty > 0 → "Cần xem" missing_items (detail {missingQty}). Payload hỏng,
+// (reason return_without_returning). missingQty > 0 → "Cần xem" missing_items (detail {missingQty}), trừ khi
+// nhân viên đã ghi mất hàng (RecordLoss). Payload hỏng,
 // không có đơn hay vận đơn, vận đơn của đơn khác → queue.ErrPermanent.
 type ReturnReceivedConsumer struct {
 	s *Service
@@ -70,7 +71,13 @@ func (c ReturnReceivedConsumer) Handle(ctx context.Context, e events.StoredEvent
 	if err != nil {
 		return err
 	}
-	if p.MissingQty > 0 {
+	lost := false
+	if p.MissingQty > 0 { // nhân viên vừa ghi hàng mất hẳn: đã biết thiếu, không cần việc nhắc
+		if lost, err = q.LossRecorded(ctx, store.LossRecordedParams{ShipmentID: sh.ID, Resolution: resolutionLost}); err != nil {
+			return fmt.Errorf("đọc lần ghi mất hàng: %w", err)
+		}
+	}
+	if p.MissingQty > 0 && !lost {
 		opened, err := openAnomaly(ctx, q, sh.ID, anomalyMissingItems, map[string]any{"missingQty": p.MissingQty})
 		if err != nil {
 			return err

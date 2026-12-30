@@ -7006,6 +7006,18 @@ paths:
       summary: 'Việc "Cần xem" của vận đơn (anomaly mở) kèm số đếm các danh sách vận hành (Task M3-20)'
       x-permission: fulfillment.read
       parameters:
+        - name: kinds
+          in: query
+          required: false
+          description: Chỉ các loại việc này (lặp tham số); vắng là mọi loại
+          explode: true
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              minLength: 1
+              maxLength: 64
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -7102,6 +7114,29 @@ paths:
       responses:
         "200":
           description: recordPartialDelivery
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shipment"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/shipments/{id}/loss:
+    post:
+      operationId: recordShipmentLoss
+      summary: 'Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition'
+      x-permission: fulfillment.correct
+      parameters:
+        - $ref: "#/components/parameters/ShipmentID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordShipmentLossRequest"
+      responses:
+        "200":
+          description: recordShipmentLoss
           content:
             application/json:
               schema:
@@ -17042,6 +17077,8 @@ components:
           format: date-time
         needsReview:
           type: boolean
+        lossReport:
+          $ref: "#/components/schemas/ShipmentLossReport"
         labelReady:
           type: boolean
         partial:
@@ -25359,6 +25396,14 @@ components:
           description: Mã, trạng thái, số tiền (dạng chuỗi); không dữ liệu cá nhân
           additionalProperties:
             type: string
+        customerName:
+          type: string
+        carrierKey:
+          type: string
+        trackingCode:
+          type: string
+        shipmentStatus:
+          $ref: "#/components/schemas/ShipmentStatus"
         createdAt:
           type: string
           format: date-time
@@ -25395,6 +25440,12 @@ components:
             $ref: "#/components/schemas/ShipmentReviewItem"
         counts:
           $ref: "#/components/schemas/ShipmentReviewCounts"
+        kindCounts:
+          type: object
+          description: Số việc đang mở theo loại, không theo tham số kinds
+          additionalProperties:
+            type: integer
+            format: int32
         nextCursor:
           type: string
     DispatchReviewReason:
@@ -25589,6 +25640,29 @@ components:
           type: string
           minLength: 1
           maxLength: 1000
+    RecordShipmentLossRequest:
+      type: object
+      additionalProperties: false
+      required: [outcome]
+      properties:
+        outcome:
+          type: string
+          enum: [lost, returning]
+          description: lost là hàng không về kho; returning là hàng có về, chờ kho nhận
+        note:
+          type: string
+          maxLength: 1000
+          description: Ghi chú của nhân viên (chỉ vào nhật ký, đã che SĐT)
+    ShipmentLossReport:
+      type: object
+      required: [kind, reportedAt]
+      properties:
+        kind:
+          type: string
+          enum: [lost, damaged]
+        reportedAt:
+          type: string
+          format: date-time
     ShipmentCorrectionRequest:
       type: object
       additionalProperties: false

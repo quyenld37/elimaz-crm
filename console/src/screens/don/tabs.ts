@@ -14,7 +14,7 @@ export interface SubTab {
   /** Không có cả slice lẫn view: mục còn khóa. */
   slice?: Slice;
   /** Danh sách riêng, không phải lát cắt của danh sách đơn. */
-  view?: "callbacks" | "stuck";
+  view?: "callbacks" | "stuck" | "incidents";
 }
 export interface Tab extends SubTab {
   subs?: readonly SubTab[];
@@ -55,7 +55,7 @@ export const TABS: readonly Tab[] = [
       { key: "cham", text: "Chuyển chậm", view: "stuck" },
       { key: "het", text: "Hết hàng", slice: { labels: ["out_of_stock", "cancelled"], kinds: ["out_of_stock"] } },
       { key: "dat-truoc", text: "Đơn đặt trước" },
-      { key: "can-xem", text: "Cần xem" },
+      { key: "su-co", text: "Sự cố giao hàng", view: "incidents" },
     ],
   },
   { key: "tien", text: "Thanh toán" },

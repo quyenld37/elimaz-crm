@@ -92,7 +92,10 @@ func (f *feed) discount(id uuid.UUID, amount int64) {
 }
 
 // carrierReturn gửi hãng đơn id, hãng lấy hàng, giao hỏng, chở về và kho nhận lại đủ.
-func (f *feed) carrierReturn(id uuid.UUID) {
+func (f *feed) carrierReturn(id uuid.UUID) { f.e.t.Helper(); f.carrierReturnAs(id, false) }
+
+// carrierReturnAs như carrierReturn; lost: hãng làm mất hàng, mọi món thiếu (fulfillment.RecordLoss).
+func (f *feed) carrierReturnAs(id uuid.UUID, lost bool) {
 	f.e.t.Helper()
 	f.do("hãng giao hỏng rồi hoàn", func(tx pgx.Tx) error {
 		ctx, a, now := f.e.t.Context(), f.e.orderActor(), time.Now().UTC()
@@ -112,7 +115,13 @@ func (f *feed) carrierReturn(id uuid.UUID) {
 		}
 		var lines []order.ReceiveQtyLine
 		for _, it := range r.Items {
-			lines = append(lines, order.ReceiveQtyLine{OrderItemID: it.OrderItemID, Sellable: int32(it.Quantity)}) //nolint:gosec // số nhỏ
+			line, qty := order.ReceiveQtyLine{OrderItemID: it.OrderItemID}, int32(it.Quantity) //nolint:gosec // số nhỏ
+			if lost {
+				line.Missing = qty
+			} else {
+				line.Sellable = qty
+			}
+			lines = append(lines, line)
 		}
 		_, err = f.e.w.ReceiveReturnQty(ctx, tx, f.e.seller, r.ID, r.Version, lines, a, now)
 		return err //nolint:wrapcheck // test
@@ -219,6 +228,7 @@ func TestPrepaid_NoMoneyLost(t *testing.T) {
 		want  int64
 	}{
 		{"đối chứng: hủy trước khi gửi", 200000, func(f *feed, id uuid.UUID) { f.e.cancel(id); f.run() }, 200000},
+		{"hãng làm mất hàng, ghi thất lạc hết", 200000, func(f *feed, id uuid.UUID) { f.carrierReturnAs(id, true) }, 200000},
 		{"hãng giao hỏng, hàng về kho", 200000, func(f *feed, id uuid.UUID) { f.carrierReturn(id) }, 200000},
 		{"trả đủ rồi sửa đơn rẻ đi 100.000", 630000, func(f *feed, id uuid.UUID) { f.discount(id, 100000) }, 100000},
 	} {

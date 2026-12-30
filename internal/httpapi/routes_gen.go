@@ -538,6 +538,7 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/corrections", OperationID: "applyShipmentCorrection", Permission: "fulfillment.correct", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/corrections/preview", OperationID: "previewShipmentCorrection", Permission: "fulfillment.correct", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/shipments/{id}/events", OperationID: "listShipmentEvents", Permission: "fulfillment.read", Auth: "access"},
+	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/loss", OperationID: "recordShipmentLoss", Permission: "fulfillment.correct", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/manual-status", OperationID: "setShipmentManualStatus", Permission: "fulfillment.manual_status", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/partial-delivery", OperationID: "recordPartialDelivery", Permission: "fulfillment.correct", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/shipments/{id}/resend", OperationID: "resendShipment", Permission: "fulfillment.ship", Write: true, IdempotencyMode: "required", Auth: "access"},

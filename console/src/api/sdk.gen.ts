@@ -1251,6 +1251,9 @@ import type {
   RecordPaymentData,
   RecordPaymentErrors,
   RecordPaymentResponses,
+  RecordShipmentLossData,
+  RecordShipmentLossErrors,
+  RecordShipmentLossResponses,
   RecordStocktakeCountData,
   RecordStocktakeCountErrors,
   RecordStocktakeCountResponses,
@@ -5814,6 +5817,21 @@ export const recordPartialDelivery = <ThrowOnError extends boolean = false>(
 ): RequestResult<RecordPartialDeliveryResponses, RecordPartialDeliveryErrors, ThrowOnError> =>
   (options.client ?? client).post<RecordPartialDeliveryResponses, RecordPartialDeliveryErrors, ThrowOnError>({
     url: "/api/v1/shipments/{id}/partial-delivery",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition
+ */
+export const recordShipmentLoss = <ThrowOnError extends boolean = false>(
+  options: Options<RecordShipmentLossData, ThrowOnError>,
+): RequestResult<RecordShipmentLossResponses, RecordShipmentLossErrors, ThrowOnError> =>
+  (options.client ?? client).post<RecordShipmentLossResponses, RecordShipmentLossErrors, ThrowOnError>({
+    url: "/api/v1/shipments/{id}/loss",
     ...options,
     headers: {
       "Content-Type": "application/json",

@@ -3,7 +3,7 @@
 import { Navigate } from "react-router";
 import type { ScreenRoute } from "../../app/loadScreens";
 
-// Các danh sách này không còn trên menu. Cần gọi lại, Chuyển chậm là tab con của Danh sách đơn (28/12); còn lại về Danh sách đơn.
+// Các danh sách này không còn trên menu. Cần gọi lại, Chuyển chậm, Sự cố giao hàng (tên cũ Cần xem) là tab con của Danh sách đơn; còn lại về Danh sách đơn.
 export const screens: readonly ScreenRoute[] = [
   {
     path: "/ops/callbacks",
@@ -30,7 +30,7 @@ export const screens: readonly ScreenRoute[] = [
     permission: "fulfillment.read",
     order: 42,
     hidden: true,
-    element: <Navigate to="/don" replace />,
+    element: <Navigate to="/don?nhom=todo&con=su-co" replace />,
   },
   {
     path: "/ops/carrier-cancelled",

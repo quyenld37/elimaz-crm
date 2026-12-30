@@ -30,9 +30,11 @@ const (
 	// resolutionCarrierCancelled: cách xử lý của việc hủy (manual_cancel, in_doubt_cancel) tự đóng khi hãng báo đã hủy
 	// (Task 628).
 	resolutionCarrierCancelled = "carrier_cancelled"
-	anomalyCancelConflict      = "cancel_conflict"
-	anomalyTrackingConflict    = "tracking_conflict"
-	cancelIntentReplace        = "replace"
+	// resolutionCarrierMoved: việc hủy tự đóng khi hãng báo hàng đã đi (hủy không thành).
+	resolutionCarrierMoved  = "carrier_moved"
+	anomalyCancelConflict   = "cancel_conflict"
+	anomalyTrackingConflict = "tracking_conflict"
+	cancelIntentReplace     = "replace"
 )
 
 // effect chạy một tác động ef của bước tới trạng thái next (sự kiện e, dòng lịch sử eventID).
@@ -47,6 +49,9 @@ func (r *applyRun) effect(ctx context.Context, ef shipstate.Effect, next shipsta
 		_, err = r.w.OnShipmentEvent(ctx, r.tx, r.sh.SellerID, r.sh.OrderID, r.sh.ID, order.StepDelivered, r.actor, r.now)
 		if err == nil {
 			err = r.deliveredAfterReturn(ctx)
+		}
+		if err == nil { // tin mất, hỏng trước đó không còn đúng
+			err = r.resolveLoss(ctx, outcomeDelivered)
 		}
 	case shipstate.EffDeliveryFailed:
 		err = r.openCallback(ctx, eventID, e)
@@ -99,6 +104,9 @@ func (r *applyRun) returning(ctx context.Context) error {
 		Resolution: pgtype.Text{String: outcomeCarrierReturning, Valid: true},
 	}); err != nil {
 		return fmt.Errorf("đóng việc nhắc nhắn hãng: %w", err)
+	}
+	if err := r.lossGoesOn(ctx); err != nil {
+		return err
 	}
 	return r.closeCallbacks(ctx, outcomeCarrierReturning)
 }

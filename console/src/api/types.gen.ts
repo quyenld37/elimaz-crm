@@ -1177,6 +1177,7 @@ export type Shipment = {
     lastSyncError?: string;
     stuckSince?: string;
     needsReview?: boolean;
+    lossReport?: ShipmentLossReport;
     labelReady?: boolean;
     /**
      * Giao một phần (Task M3-26)
@@ -6305,6 +6306,10 @@ export type ShipmentReviewItem = {
     detail?: {
         [key: string]: string;
     };
+    customerName?: string;
+    carrierKey?: string;
+    trackingCode?: string;
+    shipmentStatus?: ShipmentStatus;
     createdAt: string;
 };
 
@@ -6323,6 +6328,12 @@ export type ShipmentReviewCounts = {
 export type ShipmentReviewPage = {
     items: Array<ShipmentReviewItem>;
     counts: ShipmentReviewCounts;
+    /**
+     * Số việc đang mở theo loại, không theo tham số kinds
+     */
+    kindCounts?: {
+        [key: string]: number;
+    };
     nextCursor?: string;
 };
 
@@ -6420,6 +6431,22 @@ export type RecordPartialDeliveryRequest = {
     }>;
     codCollected: Money;
     reason: string;
+};
+
+export type RecordShipmentLossRequest = {
+    /**
+     * lost là hàng không về kho; returning là hàng có về, chờ kho nhận
+     */
+    outcome: 'lost' | 'returning';
+    /**
+     * Ghi chú của nhân viên (chỉ vào nhật ký, đã che SĐT)
+     */
+    note?: string;
+};
+
+export type ShipmentLossReport = {
+    kind: 'lost' | 'damaged';
+    reportedAt: string;
 };
 
 export type ShipmentCorrectionRequest = {
@@ -20777,6 +20804,10 @@ export type ListShipmentsForReviewData = {
     path?: never;
     query?: {
         /**
+         * Chỉ các loại việc này (lặp tham số); vắng là mọi loại
+         */
+        kinds?: Array<string>;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -20928,6 +20959,39 @@ export type RecordPartialDeliveryResponses = {
 };
 
 export type RecordPartialDeliveryResponse = RecordPartialDeliveryResponses[keyof RecordPartialDeliveryResponses];
+
+export type RecordShipmentLossData = {
+    body: RecordShipmentLossRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/shipments/{id}/loss';
+};
+
+export type RecordShipmentLossErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RecordShipmentLossError = RecordShipmentLossErrors[keyof RecordShipmentLossErrors];
+
+export type RecordShipmentLossResponses = {
+    /**
+     * recordShipmentLoss
+     */
+    200: Shipment;
+};
+
+export type RecordShipmentLossResponse = RecordShipmentLossResponses[keyof RecordShipmentLossResponses];
 
 export type PreviewShipmentCorrectionData = {
     body: ShipmentCorrectionRequest;

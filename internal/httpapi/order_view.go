@@ -126,7 +126,7 @@ func orderRoutes() map[string]orderRule {
 		refShipment: {
 			"getShipment", "listShipmentAddressChanges", "requestAddressChange", "requestAddressFeeEstimate",
 			"getAddressFeeEstimate", "cancelShipment", "getShipmentCod", "applyShipmentCorrection", "previewShipmentCorrection",
-			"listShipmentEvents", "setShipmentManualStatus", "recordPartialDelivery", "resendShipment", "resolveShipmentCreate",
+			"listShipmentEvents", "setShipmentManualStatus", "recordPartialDelivery", "recordShipmentLoss", "resendShipment", "resolveShipmentCreate",
 			"requestShipmentReturn", "markShipmentReturnMessaged", "syncShipment",
 		},
 		refShipWork: {

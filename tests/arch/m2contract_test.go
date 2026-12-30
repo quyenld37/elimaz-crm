@@ -147,7 +147,7 @@ func TestM2Contract_ViewsDoc(t *testing.T) {
 		"ord.order_status_history_v": "id, tenant_id, order_id, from_status, to_status, from_pending, to_pending, actor_type, " +
 			"actor_id, reason, occurred_at, recorded_at",
 		"ord.returns_v": "id, tenant_id, code, order_id, shipment_id, kind, status, refund_amount, replacement_order_id, " +
-			"received_at, created_at, return_fee, return_order_id", // hai cột cuối: 0836, ADR-52
+			"received_at, created_at, return_fee, return_order_id, carrier_fault", // cuối: 0836 (ADR-52), 0876
 		// M3 Task 92 nối ba cột số lượng vào cuối (Q-X2: chỉ thêm cuối).
 		"ord.return_items_v": "id, tenant_id, return_id, order_item_id, quantity, condition, refund_amount, " +
 			"sellable_qty, damaged_qty, missing_qty",
