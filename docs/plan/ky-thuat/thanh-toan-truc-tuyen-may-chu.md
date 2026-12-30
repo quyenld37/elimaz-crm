@@ -132,6 +132,8 @@ SELECT platform.enable_tenant_rls('cash.payment_provider_accounts');
 
 ## PR TT-4. Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn
 
+**Chủ shop chốt 30/12/2026 ("Tự tạo mã mới"):** sửa đơn web đang chờ chuyển khoản làm đổi số còn phải thu thì trong cùng giao dịch: hủy lượt cũ, tạo lượt mới cho số tiền mới (mã chuyển khoản mới), **giữ nguyên `expires_at` của lượt cũ**; đơn vẫn `awaiting_payment`. Tiền về theo mã cũ → Cần xử lý. Số còn phải thu về 0 → không tạo lượt, gỡ `awaiting_payment`. Test: `TestAttempt_ReissueOnTotalChange_KeepsExpiry`, `TestAttempt_OldCodeAfterReissue_GoesToReview`.
+
 **Model:** Opus. **Tệp:** tạo `migrations/08xx_cash_payment_attempts.sql`, `internal/modules/cash/{attempts.go,attempt_expire.go,vietqr.go,transfer_code.go}` và test, `queries/cash/attempts.sql`, `internal/httpapi/handlers_web_payments.go` và test; sửa `internal/modules/order/web.go` (`CreateFromWeb`), `internal/httpapi/handlers_web_orders.go`, `internal/modules/cash/wire.go` (lịch), `openapi/openapi.yaml`, ADR-46.
 
 ```sql

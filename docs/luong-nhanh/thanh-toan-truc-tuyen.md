@@ -101,5 +101,6 @@ Chủ shop duyệt nội dung tệp này và cả 8 đề xuất:
 6. **Tạo link thanh toán** cho đơn nhân viên lên: làm luôn đợt này.
 7. **Đặt cọc một phần:** khóa ở đợt này.
 8. **Hoàn tiền:** chuyển khoản tay, ghi trên web hoàn trong 3 ngày làm việc.
+9. **Sửa tiền đơn đang chờ chuyển khoản** (chốt thêm 30/12): CRM tự tạo mã QR mới cho số tiền mới, giữ hạn 30 phút cũ; khách chuyển theo mã cũ thì giao dịch vào Cần xử lý.
 
 Plan: `docs/plan/thanh-toan-truc-tuyen.md`.
