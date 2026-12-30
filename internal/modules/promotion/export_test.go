@@ -66,3 +66,11 @@ func RedeemTake(rows []store.OrderRedeemEntriesRow, n int) (customers []uuid.UUI
 	}
 	return customers, points
 }
+
+// PointsConsumer trả consumer cộng, trừ điểm theo đơn với đồng hồ now.
+//
+//nolint:ireturn // test: consumer chưa xuất, gói ngoài dùng qua events.Consumer
+func PointsConsumer(now func() time.Time) events.Consumer { return pointsConsumer{now: now} }
+
+// PointsDelta cho test quy luật của phần chênh.
+func PointsDelta(target, points, shortfall int) int { return pointsDelta(target, points, shortfall) }

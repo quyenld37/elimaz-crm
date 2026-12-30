@@ -387,7 +387,7 @@ export function tichDiemGia(
   const id = point?.[1] ?? "";
   if (point?.[2] === "point-entries") {
     if (method !== "GET") return err(404, "not_found");
-    return can("customer.read") ? entries(id, url) : err(403, "forbidden");
+    return can("customer.detail") ? entries(id, url) : err(403, "forbidden");
   }
   if (method !== "POST") return err(404, "not_found");
   return can(POINTS_ADJUST) ? once(() => adjust(id, obj(body))) : err(403, "forbidden");

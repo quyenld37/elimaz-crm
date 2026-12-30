@@ -90,6 +90,9 @@ func pointEntryOut(e promotion.PointEntry, names, codes map[uuid.UUID]string) ge
 	if e.OrderID != nil && codes[*e.OrderID] != "" {
 		out.OrderId, out.OrderCode = gen.NewOptUUID(*e.OrderID), gen.NewOptString(codes[*e.OrderID])
 	}
+	if e.Cause != "" {
+		out.Cause = gen.NewOptPointEntryCause(gen.PointEntryCause(e.Cause))
+	}
 	if e.Reason != "" {
 		out.Reason = gen.NewOptString(e.Reason)
 	}

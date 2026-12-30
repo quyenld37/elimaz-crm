@@ -1,6 +1,6 @@
 # Plan module Hóa đơn điện tử
 
-Trạng thái: **bản 1, 30/12/2026, chờ chủ shop duyệt.** Nội dung của Nhanh: `docs/luong-nhanh/hoa-don-dien-tu.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
+Trạng thái: **bản 1, 30/12/2026. Chủ shop duyệt plan và chốt giao diện việc 1 đến 9 ngày 30/12** ("t chốt giao diện rồi nhé"). Phần máy chủ: `docs/plan/ky-thuat/hoa-don-dien-tu-may-chu.md`. Nội dung của Nhanh: `docs/luong-nhanh/hoa-don-dien-tu.md`. Giao diện: `DESIGN.md`. Quy ước chung: `docs/plan/tong.md`.
 
 **Mục tiêu:** một đơn CRM giao thành công thì ra được hóa đơn điện tử đúng, không xuất hai lần; khách trả hàng thì có hóa đơn điều chỉnh.
 
@@ -10,15 +10,15 @@ Trạng thái: **bản 1, 30/12/2026, chờ chủ shop duyệt.** Nội dung c�
 
 Làm:
 
-- [ ] 1. Menu và khung trang · màn giả xong 30/12
-- [ ] 2. Cài đặt: Pháp nhân xuất hóa đơn · màn giả xong 30/12
-- [ ] 3. Cài đặt: Kênh bán, dòng Đơn hàng · màn giả xong 30/12
-- [ ] 4. Cài đặt khi xuất hóa đơn, thông tin khách hàng · màn giả xong 30/12
-- [ ] 5. Sản phẩm xuất hóa đơn · màn giả xong 30/12
-- [ ] 6. Ghép sản phẩm, Sản phẩm chưa ghép · màn giả xong 30/12
-- [ ] 7. Danh sách hóa đơn · màn giả xong 30/12
-- [ ] 8. Thao tác trên hóa đơn: phát hành, tạo lại, cập nhật, xóa, xem trước, tải · màn giả xong 30/12
-- [ ] 9. Trong đơn hàng: tab Xuất hóa đơn, menu, khối hóa đơn · màn giả xong 30/12
+- [ ] 1. Menu và khung trang · màn giả xong, chủ shop chốt giao diện 30/12
+- [ ] 2. Cài đặt: Pháp nhân xuất hóa đơn · màn giả xong, chủ shop chốt giao diện 30/12
+- [ ] 3. Cài đặt: Kênh bán, dòng Đơn hàng · màn giả xong, chủ shop chốt giao diện 30/12
+- [ ] 4. Cài đặt khi xuất hóa đơn, thông tin khách hàng · màn giả xong, chủ shop chốt giao diện 30/12
+- [ ] 5. Sản phẩm xuất hóa đơn · màn giả xong, chủ shop chốt giao diện 30/12
+- [ ] 6. Ghép sản phẩm, Sản phẩm chưa ghép · màn giả xong, chủ shop chốt giao diện 30/12
+- [ ] 7. Danh sách hóa đơn · màn giả xong, chủ shop chốt giao diện 30/12
+- [ ] 8. Thao tác trên hóa đơn: phát hành, tạo lại, cập nhật, xóa, xem trước, tải · màn giả xong, chủ shop chốt giao diện 30/12
+- [ ] 9. Trong đơn hàng: tab Xuất hóa đơn, menu, khối hóa đơn · màn giả xong, chủ shop chốt giao diện 30/12
 - [ ] 10. Hóa đơn điều chỉnh khi đơn hoàn, khách trả hàng
 - [ ] 11. Sáu quyền
 - [ ] 12. Máy chủ và hãng giả
@@ -29,7 +29,7 @@ Làm:
 - [ ] 14. Nối hãng thật (chờ chủ shop chọn hãng, có tài khoản)
 - [ ] 15. Các mục khóa khác
 
-**Màn giả (bước 3) dựng xong 30/12/2026, chờ chủ shop chốt giao diện.** Xem: `cd console && npm run dev:gia`, mở
+**Màn giả (bước 3) dựng xong và chủ shop chốt giao diện 30/12/2026.** Xem: `cd console && npm run dev:gia`, mở
 `/kenh-ban/hoa-don-dien-tu`; thêm `?mau=trong` để xem lúc chưa có pháp nhân. Trang thật vẫn là mục khóa. Chưa làm ở màn giả:
 ô lọc Ngày bán, Ngày tạo, Ngày xuất hóa đơn (đang để khóa); ô tích chọn cả trang; ô Đơn vị tính ở form sản phẩm; tab Xuất hóa
 đơn trong form sửa đơn (mới có ở form thêm đơn, máy tính). Thông tin ở tab Xuất hóa đơn chưa đi theo đơn.

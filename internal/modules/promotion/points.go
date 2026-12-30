@@ -26,6 +26,14 @@ const (
 	PointsAdjust        = "adjust"         // tặng, trừ tay
 )
 
+// Nguyên nhân của dòng trừ, trả điểm theo đơn (CHECK của promotion.point_entries.cause): trạng thái đơn lúc ghi dòng.
+const (
+	PointsCauseReturned         = "returned"          // khách trả hàng
+	PointsCauseCarrierReturn    = "carrier_return"    // hãng hoàn hàng về kho
+	PointsCauseCancelled        = "cancelled"         // đơn hủy
+	PointsCauseDeliveryReversed = "delivery_reversed" // hãng sửa lại là chưa giao
+)
+
 // Giới hạn của một lần tặng, trừ tay.
 const (
 	maxAdjustPoints = 100_000
@@ -40,7 +48,7 @@ type EarnSnapshot struct {
 
 // PointEntry là một dòng sổ điểm. Points là phần định ghi (dương là cộng), Shortfall là phần trừ không thực hiện được vì
 // khách hết điểm, Balance là điểm của khách (cả nhóm hồ sơ) sau dòng này. OrderID nil khi dòng không gắn đơn hay người
-// xem không được thấy đơn đó (PQ-5).
+// xem không được thấy đơn đó (PQ-5). Cause (PointsCause…) rỗng khi dòng không cần nguyên nhân.
 type PointEntry struct {
 	ID        uuid.UUID
 	CreatedAt time.Time
@@ -49,6 +57,7 @@ type PointEntry struct {
 	Shortfall int
 	Balance   int
 	OrderID   *uuid.UUID
+	Cause     string
 	Reason    string
 	ActorID   *uuid.UUID
 }
@@ -168,7 +177,7 @@ func ListPointEntries(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, afte
 	for i, r := range rows {
 		out[i] = PointEntry{
 			ID: r.ID, CreatedAt: r.CreatedAt, Kind: r.Kind, Points: int(r.Points), Shortfall: int(r.Shortfall),
-			Balance: int(r.Balance), Reason: r.Reason.String, ActorID: r.ActorID,
+			Balance: int(r.Balance), Cause: r.Cause.String, Reason: r.Reason.String, ActorID: r.ActorID,
 		}
 		if r.OrderSeen {
 			out[i].OrderID = r.OrderID
@@ -177,13 +186,14 @@ func ListPointEntries(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, afte
 	return out, next, nil
 }
 
-// pointMove là một lần cộng hay trừ Points điểm (luôn dương; credit cộng, debit trừ). OrderID, ActorID Nil, Reason rỗng,
-// Snap nil: không có.
+// pointMove là một lần cộng hay trừ Points điểm (luôn dương; credit cộng, debit trừ). OrderID, ActorID Nil, Cause, Reason
+// rỗng, Snap nil: không có.
 type pointMove struct {
 	Kind    string
 	Points  int
 	OrderID uuid.UUID
 	Snap    *EarnSnapshot
+	Cause   string
 	Reason  string
 	ActorID uuid.UUID
 }
@@ -246,6 +256,7 @@ func insertEntry(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, m pointMo
 	p := store.InsertPointEntryParams{
 		CustomerID: customerID, Kind: m.Kind,
 		Points: int32(points), Shortfall: int32(shortfall), //nolint:gosec // G115: không quá số điểm một lần ghi
+		Cause:  pgtype.Text{String: m.Cause, Valid: m.Cause != ""},
 		Reason: pgtype.Text{String: m.Reason, Valid: m.Reason != ""},
 	}
 	if m.OrderID != uuid.Nil {

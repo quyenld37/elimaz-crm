@@ -229,6 +229,9 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	// một khách.
 	{"promotion.loyalty.manage", ScopeShop},
 	{"customer.points.adjust", ScopeNone},
+	// Bán tại quầy (docs/plan/kenh-ban.md, việc Q-2): lập, xem hóa đơn; ca (mở, chi phí, kết, lịch sử).
+	{"pos.sell", ScopeNone},
+	{"pos.shift", ScopeNone},
 }
 
 // Loại phạm vi của một grant.
