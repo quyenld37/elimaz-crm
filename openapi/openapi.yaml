@@ -22957,6 +22957,10 @@ components:
           format: uuid
           description: Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó (thiếu order.read, ngoài giới hạn xem đơn)
         orderCode: {type: string, description: Đi cùng orderId}
+        cause:
+          type: string
+          enum: [returned, carrier_return, cancelled, delivery_reversed]
+          description: 'Vì sao trừ lại hay trả lại điểm của đơn: returned khách trả hàng; carrier_return hãng hoàn hàng; cancelled đơn hủy; delivery_reversed hãng sửa lại là chưa giao. Không có ở dòng khác'
         reason: {type: string, description: Lý do người tặng, trừ đã gõ}
         actorName: {type: string, description: Người làm; không có khi máy tự ghi}
     PointEntryPage:

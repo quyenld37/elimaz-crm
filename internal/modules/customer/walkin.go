@@ -32,3 +32,13 @@ func walkIn(ctx context.Context, tx pgx.Tx, now time.Time) (uuid.UUID, error) {
 	}
 	return id, nil
 }
+
+// IsWalkIn cho biết id có phải hồ sơ "Khách lẻ" không: hồ sơ gom mọi hóa đơn quầy không ghi khách nên chỉ số, điểm của nó
+// không có nghĩa.
+func IsWalkIn(ctx context.Context, tx pgx.Tx, id uuid.UUID) (bool, error) {
+	is, err := store.New(tx).IsWalkIn(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("kiểm hồ sơ khách lẻ: %w", err)
+	}
+	return is, nil
+}

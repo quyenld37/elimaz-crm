@@ -32,18 +32,19 @@ WHERE customer_id = @customer_id;
 
 -- name: InsertPointEntry :exec
 INSERT INTO promotion.point_entries (tenant_id, customer_id, order_id, kind, points, shortfall, earn_unit, multiplier_pct,
-                                     reason, actor_id)
+                                     cause, reason, actor_id)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @customer_id, sqlc.narg(order_id), @kind, @points,
-        @shortfall, sqlc.narg(earn_unit), sqlc.narg(multiplier_pct), sqlc.narg(reason), sqlc.narg(actor_id));
+        @shortfall, sqlc.narg(earn_unit), sqlc.narg(multiplier_pct), sqlc.narg(cause), sqlc.narg(reason),
+        sqlc.narg(actor_id));
 
 -- name: ListPointEntries :many
 -- Sổ điểm của các hồ sơ members, mới nhất trước (id uuidv7 giảm dần), sau con trỏ after. balance: điểm của cả nhóm sau
 -- dòng đó, tính trên mọi dòng của nhóm trước khi cắt trang. order_seen: người xem được thấy đơn của dòng (giới hạn xem
 -- đơn, PQ-5).
-SELECT e.id, e.created_at, e.kind, e.points, e.shortfall, e.balance, e.order_id, e.reason, e.actor_id,
+SELECT e.id, e.created_at, e.kind, e.points, e.shortfall, e.balance, e.order_id, e.cause, e.reason, e.actor_id,
        coalesce(ord.order_visible(e.order_id), false)::boolean AS order_seen
 FROM (
-    SELECT p.id, p.created_at, p.kind, p.points, p.shortfall, p.order_id, p.reason, p.actor_id,
+    SELECT p.id, p.created_at, p.kind, p.points, p.shortfall, p.order_id, p.cause, p.reason, p.actor_id,
            (sum(p.points::bigint + p.shortfall) OVER (ORDER BY p.id))::bigint AS balance
     FROM promotion.point_entries AS p
     WHERE p.customer_id = ANY(sqlc.arg(members)::uuid[])

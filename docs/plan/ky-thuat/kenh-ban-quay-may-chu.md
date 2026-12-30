@@ -218,7 +218,8 @@ Trình tự của `pos.Sell` trong một `WriteTx`:
   - Phiếu trả của đơn online trên hóa đơn quầy bị chặn: 422 `return_not_allowed`.
 - **Để lại cho Q-4:** đường trả hàng riêng của quầy (đường online chặn kênh `store`); ghi `return_credit` (`InsertSale` chưa
   nhận cột này); thay phần tiền hoàn trong câu `ShiftTotals`; tính `returnState`, `returnedQty`, `refunded`, `returns`.
-- **Để lại cho TD-4 (tích điểm theo đơn):** bỏ qua hồ sơ `is_walk_in`, nếu không mọi khách lẻ dồn điểm vào một hồ sơ.
+- **Tích điểm (TD-4 gộp trước):** hóa đơn quầy của khách có hồ sơ được cộng điểm như đơn thường; Khách lẻ thì không
+  (`customer.IsWalkIn` ở `promotion/points_earn.go`, `TestEarn_StoreSale`).
 - [ ] `reviewer` (opus), mở pull request, CI xanh.
 
 ## PR Q-4. Trả hàng tại quầy, đổi hàng

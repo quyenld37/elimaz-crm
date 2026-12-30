@@ -262,12 +262,8 @@ func (c StatsConsumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.
 		return fmt.Errorf("sự kiện %s: thiếu mã khách: %w", e.ID, queue.ErrPermanent)
 	}
 	// Hồ sơ "Khách lẻ" gom mọi hóa đơn không ghi khách: chỉ số của nó không có nghĩa, tính lại thì ngày càng chậm.
-	skip, err := store.New(tx).IsWalkIn(ctx, ids[0])
-	if err != nil {
-		return fmt.Errorf("kiểm hồ sơ khách lẻ: %w", err)
-	}
-	if skip {
-		return nil
+	if skip, err := IsWalkIn(ctx, tx, ids[0]); err != nil || skip {
+		return err
 	}
 	now := time.Now()
 	if c.Now != nil {
