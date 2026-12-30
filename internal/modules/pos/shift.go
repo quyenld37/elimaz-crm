@@ -22,6 +22,20 @@ import (
 // maxText là số ký tự tối đa của lý do chi phí, ghi chú kết ca.
 const maxText = 500
 
+// maxMoney là trần của một khoản tiền nhập tay (tiền đầu ca, tiền đếm, một khoản chi) và của tổng chi phí một ca: 100 tỷ
+// đồng. Không có trần thì chi phí cộng dồn tới tràn int64 và ca không kết được nữa.
+const maxMoney int64 = 100_000_000_000
+
+// textOK: chữ nhập tay không rỗng quá dài và không có ký tự NUL (PostgreSQL từ chối NUL trong text).
+func textOK(s string) bool {
+	return utf8.RuneCountInString(s) <= maxText && !strings.ContainsRune(s, 0)
+}
+
+// expenseFits cho biết thêm amount vào tổng chi phí sum của ca thì còn trong trần maxMoney.
+func expenseFits(sum, amount int64) bool {
+	return amount > 0 && amount <= maxMoney && sum >= 0 && sum <= maxMoney-amount
+}
+
 var vnZone = time.FixedZone("ICT", 7*3600) //nolint:gochecknoglobals // hằng múi giờ
 
 // Shift là ca đang mở.
@@ -106,7 +120,7 @@ type ClosedPage struct {
 
 // OpenShift mở ca với tiền đầu ca. Đang có ca mở, kể cả máy khác vừa mở song song → ErrShiftAlreadyOpen.
 func OpenShift(ctx context.Context, tx pgx.Tx, u identity.AuthUser, openingCash int64, now time.Time) (Shift, error) {
-	if openingCash < 0 {
+	if openingCash < 0 || openingCash > maxMoney {
 		return Shift{}, fmt.Errorf("tiền đầu ca: %w", ErrInvalidInput)
 	}
 	r, err := store.New(tx).OpenShift(ctx, store.OpenShiftParams{
@@ -161,12 +175,20 @@ func GetSummary(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Summary, error) {
 // AddExpense ghi một khoản chi phí vào ca đang mở id, kể cả ca cũ. Ca đã kết → ErrShiftClosed.
 func AddExpense(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.UUID, amount int64, reason string, now time.Time) (Expense, error) {
 	reason = strings.TrimSpace(reason)
-	if amount <= 0 || reason == "" || utf8.RuneCountInString(reason) > maxText {
+	if !expenseFits(0, amount) || reason == "" || !textOK(reason) {
 		return Expense{}, fmt.Errorf("chi phí của ca: %w", ErrInvalidInput)
 	}
 	q := store.New(tx)
 	if _, err := lockOpen(ctx, q, id); err != nil {
 		return Expense{}, err
+	}
+	// Đã khóa ca nên tổng này không đổi tới khi commit.
+	t, err := shiftTotals(ctx, q, id)
+	if err != nil {
+		return Expense{}, err
+	}
+	if !expenseFits(t.Expenses, amount) {
+		return Expense{}, fmt.Errorf("chi phí của ca vượt trần: %w", ErrInvalidInput)
 	}
 	r, err := q.InsertExpense(ctx, store.InsertExpenseParams{
 		TenantID: u.TenantID, ShiftID: id, SpentAt: now.UTC(), SpentBy: u.UserID, Amount: amount, Reason: reason,
@@ -181,7 +203,7 @@ func AddExpense(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.UUI
 // số vừa tính → ErrShiftChanged; tiền lệch mà không ghi chú → ErrNoteRequired.
 func CloseShift(ctx context.Context, tx pgx.Tx, u identity.AuthUser, id uuid.UUID, in CloseInput, now time.Time) (ClosedShift, error) {
 	note := strings.TrimSpace(in.Note)
-	if in.CountedCash < 0 || utf8.RuneCountInString(note) > maxText {
+	if in.CountedCash < 0 || in.CountedCash > maxMoney || !textOK(note) {
 		return ClosedShift{}, fmt.Errorf("kết ca: %w", ErrInvalidInput)
 	}
 	q := store.New(tx)
