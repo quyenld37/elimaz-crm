@@ -60,12 +60,16 @@ ca; tồn, tiền, báo cáo, hồ sơ khách ra đúng số.
 
 | Màn hình đang gửi | Máy chủ |
 |---|---|
-| `unitPrice` đã trừ chiến dịch, không gửi mã chiến dịch | Máy chủ tự tính chiến dịch (`AutoCampaign`), so `unitPrice`; khác → 409 `campaign_changed` |
+| `unitPrice` đã trừ chiến dịch, không gửi mã chiến dịch | Máy chủ tự tính chiến dịch (`AutoCampaign`), so `unitPrice`; khác → 409 `campaign_changed`. Giá thu ngân gõ tay phải kèm `priceTyped: true` ở dòng (cần `order.price`) |
+| Tổng tiền hay giảm mã khác số máy chủ | 409 `quote_changed` (mã sẵn có), chưa kèm số mới: màn hình tải lại giá |
+| Thu thừa hơn tổng (không phải tiền thừa ở `tendered`) | 422 `invalid_input` |
+| `returnCredit` trong `payment` của lệnh bán | Q-3 chưa nhận (400); Q-4 mở |
+| Hóa đơn Khách lẻ | `customerName` rỗng, không có `customerId`, `customerCode`, `customerPhone` |
 | `insufficient_stock` | Dùng mã sẵn có của đơn: 409 `out_of_stock` |
 | `return_exceeds` | Dùng mã sẵn có: 422 `return_qty_exceeds` |
 | `sellerId` (NV bán hàng) | Ghi vào `orders.care_by`; `SellerID` của máy chủ là người bán (merchant) |
 | `note` | Một dòng `ord.order_notes` |
-| Khách mới có giới tính, ngày sinh, nguồn, địa chỉ, ghi chú | `pos` gọi module `customer` tạo hồ sơ trước, rồi lên đơn bằng `customerId` |
+| Khách mới có giới tính, ngày sinh, nguồn, địa chỉ, ghi chú | Nhận tên, SĐT, ngày sinh, nguồn, ghi chú. Giới tính và địa chỉ chưa có chỗ lưu: chưa nhận, gửi kèm là 400 |
 | `tendered`, tiền thừa, `shiftId` | `pos.sales` |
 | Hình thức hoàn (`method`) của phiếu trả | `pos.returns` |
 
@@ -162,7 +166,7 @@ lọc). Tất cả cần `pos.shift`, riêng `GET /pos/shifts/current` cần `po
 - [x] Test viết trước (test cần database chỉ chạy trên CI): `TestOpen_SecondRefused`, `TestOpen_Parallel` (hai máy cùng mở, một bên 409),
   `TestExpense_ClosedShift`, `TestClose_Changed`, `TestClose_NoteRequired`, `TestClose_Replay`,
   `TestShift_StaleAtMidnightVN`, `TestShifts_OtherTenantHidden`, `TestListClosed_SummaryEmpty` (coalesce).
-- [ ] `reviewer` (opus), mở pull request, CI xanh.
+- [x] `reviewer` (opus), mở pull request, CI xanh.
 
 ## PR Q-3. Lệnh bán, danh sách và chi tiết hóa đơn
 
@@ -197,10 +201,24 @@ Trình tự của `pos.Sell` trong một `WriteTx`:
 - **Đọc:** `GET /pos/sales` (lọc mã, SĐT, khách, sản phẩm, ngày; con trỏ) và `GET /pos/sales/{id}` trả `PosBill` như
   `pendingApi.ts`: từng dòng có `netTotal`, `returnedQty`, `refunded`; thanh toán; phiếu trả; lịch sử. SĐT trong bộ
   lọc không vào log. SQL dựng lúc chạy đặt ở `*_dynsql.go` kèm test PostgreSQL thật.
-- [ ] Test viết trước: 12 ca ở mục "Chỗ dễ sai" có ghi Q-3, thêm `TestSell_ShiftNotOpen`, `TestSell_ShiftStale`,
+- [x] Test: các ca ở mục "Chỗ dễ sai" có ghi Q-3, thêm `TestSell_ShiftNotOpen`, `TestSell_ShiftStale`,
   `TestSell_PaymentShort`, `TestSell_SplitPayment`, `TestSell_Coupon`, `TestSell_CampaignChanged`,
   `TestSell_DiscountForbidden`, `TestSell_WalkIn_NoProfileListed`, `TestSell_CustomerStats`, `TestSell_RevenueAndCost`
   (doanh thu và giá vốn vào báo cáo đúng ngày), `TestGetPosSale_OtherTenant`.
+  Mã viết trước test, không đúng thứ tự plan; test cần database chỉ chạy trên CI.
+- **Khác plan khi làm (30/12):**
+  - Migration 0889. `pos.sales` thêm cột `sold_at` (giờ bán, dùng cho lọc và lật trang).
+  - Đọc hóa đơn ở `internal/queries/pos_sales_dynsql.go`, không phải `pos/sales_read.go`: `pos` không được đọc bảng của
+    `promotion`. Ba view mới: `pos.sales_v`, `pos.shifts_v`, `ord.order_notes_v`.
+  - `order.CreateStoreSale` tạo đơn `confirmed` thẳng, không qua `new`; ba sự kiện vẫn phát đủ.
+    `order.CompleteStoreSale` chuyển `confirmed → delivered`, chỉ nhận đơn kênh `store` đã thu đủ tiền.
+  - Giảm tay được chồng lên giá chiến dịch ở kênh `store` (ngoại lệ ghi ở ADR-56 điều 3).
+  - Khách chỉ có tên cũng tạo hồ sơ khách (không SĐT). Khách lẻ dùng chung một hồ sơ ẩn nên giới hạn "mỗi khách mấy lượt"
+    của mã giảm giá không áp cho khách lẻ.
+  - Phiếu trả của đơn online trên hóa đơn quầy bị chặn: 422 `return_not_allowed`.
+- **Để lại cho Q-4:** đường trả hàng riêng của quầy (đường online chặn kênh `store`); ghi `return_credit` (`InsertSale` chưa
+  nhận cột này); thay phần tiền hoàn trong câu `ShiftTotals`; tính `returnState`, `returnedQty`, `refunded`, `returns`.
+- **Để lại cho TD-4 (tích điểm theo đơn):** bỏ qua hồ sơ `is_walk_in`, nếu không mọi khách lẻ dồn điểm vào một hồ sơ.
 - [ ] `reviewer` (opus), mở pull request, CI xanh.
 
 ## PR Q-4. Trả hàng tại quầy, đổi hàng

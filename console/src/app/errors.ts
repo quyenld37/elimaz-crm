@@ -54,6 +54,9 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   // Bán tại quầy
   note_required: "Tiền lệch so với máy tính: ghi chú lý do rồi mới kết ca.",
   shift_already_open: "Ca đã được mở từ trước",
+  shift_not_open: "Chưa mở ca. Vào màn Bán lẻ bấm Tiền vào ca rồi làm lại.",
+  shift_stale: "Ca hôm trước chưa kết. Kết ca cũ ở màn Bán lẻ, mở ca mới rồi làm lại.",
+  payment_short: "Khách đưa chưa đủ tiền. Bán tại quầy không ghi nợ.",
   shift_changed: "Trong lúc đếm tiền có hóa đơn, phiếu trả hoặc chi phí mới. Số đã cập nhật, xem lại rồi kết ca.",
   shift_closed: "Ca này đã kết, không sửa được nữa.",
   // Sản phẩm, danh mục

@@ -325,14 +325,15 @@ func (c orderContract) checkPhoneFields(t *testing.T, rt Route, why string) {
 	}
 }
 
-// hasSearch: rt có tham số q.
+// hasSearch: rt có ô tìm q, hay ô customer của hóa đơn tại quầy.
 func (c orderContract) hasSearch(t *testing.T, rt Route) bool {
 	t.Helper()
 	params, _ := c.operation(t, rt)["parameters"].([]any)
 	return slices.ContainsFunc(params, func(p any) bool {
 		m, _ := p.(map[string]any)
 		m, _ = c.deref(m)
-		return m["name"] == "q"
+		name, _ := m["name"].(string)
+		return name == "q" || name == "customer"
 	})
 }
 

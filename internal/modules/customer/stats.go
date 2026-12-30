@@ -188,7 +188,7 @@ func (w Writer) recompute(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, now t
 	return g, out, nil
 }
 
-// RootIDsAfter trả tối đa limit mã hồ sơ gốc (cả khách đã xóa) lớn hơn after, theo mã tăng dần; after = uuid.Nil là từ
+// RootIDsAfter trả tối đa limit mã hồ sơ gốc (cả khách đã xóa, trừ hồ sơ "Khách lẻ") lớn hơn after, theo mã tăng dần; after = uuid.Nil là từ
 // đầu. Dùng cho lệnh tính lại mọi khách (crm recompute-all-customer-stats).
 func RootIDsAfter(ctx context.Context, tx pgx.Tx, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	ids, err := store.New(tx).ListRootIDsAfter(ctx, store.ListRootIDsAfterParams{
@@ -260,6 +260,14 @@ func (c StatsConsumer) Handle(ctx context.Context, e events.StoredEvent, tx pgx.
 	}
 	if slices.Contains(ids, uuid.Nil) {
 		return fmt.Errorf("sự kiện %s: thiếu mã khách: %w", e.ID, queue.ErrPermanent)
+	}
+	// Hồ sơ "Khách lẻ" gom mọi hóa đơn không ghi khách: chỉ số của nó không có nghĩa, tính lại thì ngày càng chậm.
+	skip, err := store.New(tx).IsWalkIn(ctx, ids[0])
+	if err != nil {
+		return fmt.Errorf("kiểm hồ sơ khách lẻ: %w", err)
+	}
+	if skip {
+		return nil
 	}
 	now := time.Now()
 	if c.Now != nil {

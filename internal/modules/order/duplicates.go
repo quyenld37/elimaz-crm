@@ -163,6 +163,9 @@ func (c DuplicatesConsumer) Handle(ctx context.Context, e events.StoredEvent, tx
 	if x.Status == StatusCancelled {
 		return clearCancelledPairs(ctx, q, p.SellerID, x.ID)
 	}
+	if x.Channel == ChannelStore { // khách mua hai hóa đơn liền nhau ở quầy không phải lên đơn trùng
+		return nil
+	}
 	window, err := duplicateWindow(ctx, tx)
 	if err != nil || window == 0 {
 		return err

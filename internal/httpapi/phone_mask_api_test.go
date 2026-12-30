@@ -87,6 +87,8 @@ func (e *orderViewEnv) phoneSeed() (map[string]phoneRead, map[string]string) {
 	const full, masked, boundFull, boundMasked = "901234567", `"******4567"`, "0901 *** 567", `"******567"`
 	return map[string]phoneRead{
 		"listOrders":                  {"/api/v1/orders", full, masked},
+		"listPosSales":                {posSalesPath, full, masked},
+		"getPosSale":                  {posSalesPath + "/" + e.posSale(e.v, "0901234567"), full, masked},
 		"getOrder":                    {order(ids[refOrder]), full, masked},
 		"listDeletedOrders":           {"/api/v1/deleted-orders", full, masked},
 		"checkOrderDuplicates":        {"/api/v1/order-duplicate-check?phone=0901234567&variantIds=" + e.v.String(), full, masked},

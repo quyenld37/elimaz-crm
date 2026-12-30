@@ -23,6 +23,8 @@ type EvalInput struct {
 	Phone          logging.Phone // SĐT của đơn (người nhận, hay SĐT nhập cho khách lúc tạo), dạng nào cũng được
 	SellerID       uuid.UUID     // người bán của đơn
 	Now            time.Time
+	// WalkIn: hóa đơn quầy không ghi khách. Mọi hóa đơn như vậy chung một hồ sơ nên giới hạn lượt mỗi khách không áp.
+	WalkIn bool
 
 	// phoneOwned: SĐT gắn mã là danh tính SĐT của nhóm khách của đơn (Redeem, Check đọc bằng customer.HasPhone trước
 	// Evaluate; Task 433, C-03).

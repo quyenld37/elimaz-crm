@@ -331,6 +331,9 @@ import type {
   CreateOrderData,
   CreateOrderErrors,
   CreateOrderResponses,
+  CreatePosSaleData,
+  CreatePosSaleErrors,
+  CreatePosSaleResponses,
   CreateProductData,
   CreateProductErrors,
   CreateProductResponses,
@@ -685,6 +688,9 @@ import type {
   GetPlatformHealthData,
   GetPlatformHealthErrors,
   GetPlatformHealthResponses,
+  GetPosSaleData,
+  GetPosSaleErrors,
+  GetPosSaleResponses,
   GetPosShiftData,
   GetPosShiftErrors,
   GetPosShiftResponses,
@@ -1074,6 +1080,9 @@ import type {
   ListPermissionsData,
   ListPermissionsErrors,
   ListPermissionsResponses,
+  ListPosSalesData,
+  ListPosSalesErrors,
+  ListPosSalesResponses,
   ListPosShiftsData,
   ListPosShiftsErrors,
   ListPosShiftsResponses,
@@ -10451,4 +10460,52 @@ export const closePosShift = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Hóa đơn bán tại quầy, mới nhất trước; mọi điều kiện lọc là "và"
+ *
+ * Người có pos.sell xem mọi hóa đơn của quầy, không theo giới hạn Page.
+ */
+export const listPosSales = <ThrowOnError extends boolean = false>(
+  options?: Options<ListPosSalesData, ThrowOnError>,
+): RequestResult<ListPosSalesResponses, ListPosSalesErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListPosSalesResponses, ListPosSalesErrors, ThrowOnError>({
+    url: "/api/v1/pos/sales",
+    ...options,
+  });
+
+/**
+ * Bán tại quầy: lập hóa đơn kênh store, thu đủ tiền, trừ tồn và giao xong trong một lần
+ *
+ * Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. unitPrice khác giá đang chạy mà không có
+ * priceTyped → 409 campaign_changed kèm campaignPrices; có priceTyped thì cần order.price, không → 403 forbidden.
+ * lineDiscount, orderDiscount khác 0 cần order.discount, không → 403 forbidden. Mã giảm giá bị từ chối → 422
+ * coupon_rejected. couponDiscount hay grandTotal khác số máy chủ tính → 409 quote_changed. Thu thiếu, hay tendered
+ * ít hơn cash → 422 payment_short; thu thừa → 422 invalid_input. Không đủ hàng → 409 out_of_stock (quầy không bán âm).
+ *
+ */
+export const createPosSale = <ThrowOnError extends boolean = false>(
+  options: Options<CreatePosSaleData, ThrowOnError>,
+): RequestResult<CreatePosSaleResponses, CreatePosSaleErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreatePosSaleResponses, CreatePosSaleErrors, ThrowOnError>({
+    url: "/api/v1/pos/sales",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Chi tiết một hóa đơn bán tại quầy
+ *
+ * Không có, của cửa hàng khác, hay đơn không bán ở quầy → 404.
+ */
+export const getPosSale = <ThrowOnError extends boolean = false>(
+  options: Options<GetPosSaleData, ThrowOnError>,
+): RequestResult<GetPosSaleResponses, GetPosSaleErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetPosSaleResponses, GetPosSaleErrors, ThrowOnError>({
+    url: "/api/v1/pos/sales/{id}",
+    ...options,
   });

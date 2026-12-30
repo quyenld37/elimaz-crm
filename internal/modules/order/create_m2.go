@@ -128,6 +128,9 @@ type CreateInput struct {
 	// AutoCampaign: dòng không nêu chiến dịch, không gõ giá, không giảm tay được tự áp chiến dịch đang chạy (chốt live: không
 	// có người xem giá).
 	AutoCampaign bool
+
+	// counter: hóa đơn tại quầy, chỉ CreateStoreSale đặt (không xuất nên form lên đơn không tạo được đơn kênh store).
+	counter bool
 }
 
 // Warning là cảnh báo kèm đơn vừa tạo (đơn vẫn tạo): Code (WarningPhoneBelongsToOtherCustomer, possible_duplicate) và
@@ -163,7 +166,7 @@ type CreateResult struct {
 //  6. Có CouponCode: promotion.Writer.Redeem (nhóm 10; bị từ chối → *promotion.RejectError, bên gọi lùi cả lần tạo),
 //     tính lại tiền bằng pricing.Compute với CouponDiscount, ghi tổng đơn và phần chia về dòng (applyCoupon).
 //  7. Giữ hàng (inventory.Writer.Reserve, theo variant_id tăng dần; thiếu → *OutOfStockError, trừ đơn nhân viên lên:
-//     staffOrder, được vượt tồn).
+//     staffOrder, được vượt tồn; hóa đơn quầy không được vượt).
 //  8. recordCreated: lịch sử, sự kiện order.created (+ order.confirmed), báo hiệu.
 //
 // Audit do bên gọi ghi bằng Order.AuditFields (order không nhập identity). Không giữ trạng thái giữa các lần chạy lại.
@@ -284,7 +287,7 @@ func prepare(in CreateInput) (prepared, error) {
 	}
 	if in.IdempotencyKey == uuid.Nil || len(in.Lines) == 0 || len(in.Lines) > maxItems ||
 		!money(in.ShippingFee) || !money(in.OrderDiscount) ||
-		!slices.Contains([]string{ChannelManual, ChannelFacebook, ChannelWeb}, p.channel) ||
+		!channelAllowed(p.channel, in.counter) ||
 		!slices.Contains([]string{OrderTypeShip, OrderTypeExchange}, p.oType) ||
 		!optText(in.CarrierNote, maxCarrierNoteRunes) || !optText(in.ExternalRef, maxExternalRefRunes) ||
 		!validReferral(in.ReferralRef) {
@@ -295,7 +298,7 @@ func prepare(in CreateInput) (prepared, error) {
 			return prepared{}, fmt.Errorf("%w: mã giảm giá", ErrInvalidInput)
 		}
 	}
-	if err := checkLines(in.Lines, staffOrder(p.channel, in.ExternalRef), p.channel != ChannelWeb && p.oType == OrderTypeShip); err != nil {
+	if err := checkLines(in.Lines, staffOrder(p.channel, in.ExternalRef), p.channel != ChannelWeb && p.oType == OrderTypeShip, in.counter); err != nil {
 		return prepared{}, err
 	}
 	var err error
@@ -309,6 +312,9 @@ func prepare(in CreateInput) (prepared, error) {
 		p.status = StatusConfirmed
 	default:
 		return prepared{}, ErrInvalidInput
+	}
+	if in.counter { // khách cầm hàng về: không có địa chỉ giao
+		return p, nil
 	}
 	if in.ShipAddress == nil {
 		switch in.Intent {
@@ -329,8 +335,17 @@ func prepare(in CreateInput) (prepared, error) {
 	return p, nil
 }
 
-// checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán; campaigns: dòng được nêu chiến dịch.
-func checkLines(lines []LineInput, editable, campaigns bool) error {
+// channelAllowed: kênh nhân viên và website tạo được; kênh store chỉ khi counter (CreateStoreSale).
+func channelAllowed(channel string, counter bool) bool {
+	if counter {
+		return channel == ChannelStore
+	}
+	return slices.Contains([]string{ChannelManual, ChannelFacebook, ChannelWeb}, channel)
+}
+
+// checkLines kiểm từng dòng đơn nhập; editable: đơn được gõ giá bán; campaigns: dòng được nêu chiến dịch; stacked: dòng nêu
+// chiến dịch được giảm tay thêm (hóa đơn quầy).
+func checkLines(lines []LineInput, editable, campaigns, stacked bool) error {
 	for _, l := range lines {
 		if l.VariantID == uuid.Nil || l.Quantity <= 0 || !money(l.LineDiscount) || !validUnitPrice(l.UnitPrice) {
 			return ErrInvalidInput
@@ -338,7 +353,11 @@ func checkLines(lines []LineInput, editable, campaigns bool) error {
 		if l.UnitPrice != nil && !editable {
 			return fmt.Errorf("%w: đơn không được sửa giá bán", ErrInvalidInput)
 		}
-		if !validClaim(l.Campaign, l.UnitPrice, l.LineDiscount) || (l.Campaign != nil && !campaigns) {
+		manual := l.LineDiscount
+		if stacked {
+			manual = 0
+		}
+		if !validClaim(l.Campaign, l.UnitPrice, manual) || (l.Campaign != nil && !campaigns) {
 			return fmt.Errorf("%w: chiến dịch của dòng đơn", ErrInvalidInput)
 		}
 	}
@@ -573,7 +592,7 @@ func (p prepared) draft(ctx context.Context, tx pgx.Tx, a Actor, now time.Time) 
 	var campaigns int64
 	for i, l := range lines {
 		if l.campaign != nil {
-			campaigns += l.discount
+			campaigns += l.campaign.total(l.qty)
 		}
 		in.Lines = append(in.Lines, pricing.Line{
 			Key: i, Qty: int64(l.qty), UnitPrice: l.price, LineDiscount: l.discount,
@@ -723,7 +742,7 @@ func insertItems(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, p prepared, 
 		}
 		reserve[i] = inventory.ReserveLine{
 			OrderItemID: id, VariantID: l.variant.ID, WarehouseID: p.wh, Qty: l.qty,
-			AllowNegative: staffOrder(p.channel, p.in.ExternalRef),
+			AllowNegative: p.channel != ChannelStore && staffOrder(p.channel, p.in.ExternalRef),
 		}
 	}
 	slices.SortFunc(reserve, func(x, y inventory.ReserveLine) int { return bytes.Compare(x.VariantID[:], y.VariantID[:]) })
@@ -731,7 +750,7 @@ func insertItems(ctx context.Context, tx pgx.Tx, orderID uuid.UUID, p prepared, 
 }
 
 // line là một dòng đơn đã kiểm: biến thể bán được, số lượng, giảm dòng, đơn giá bán (giá gõ tay, không gõ thì giá hiện
-// hành của biến thể, Q23), chiến dịch đang áp (discount khi đó là giảm chiến dịch cả dòng).
+// hành của biến thể, Q23), chiến dịch đang áp (discount khi đó gồm giảm chiến dịch cả dòng và giảm tay thêm của hóa đơn quầy).
 type line struct {
 	variant  catalog.SaleVariant
 	qty      int32

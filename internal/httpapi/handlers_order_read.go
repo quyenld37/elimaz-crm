@@ -259,16 +259,15 @@ func (h *handler) orderListLines(ctx context.Context, tx pgx.Tx, seller uuid.UUI
 	if err != nil {
 		return nil, err //nolint:wrapcheck // queries đã bọc
 	}
-	var imgs []catalog.Image
+	var thumbs []*queries.OrderThumb
 	for _, id := range ids {
 		for _, l := range byOrder[id].Lines {
-			if l.Thumb != nil {
-				imgs = append(imgs, catalog.Image{ID: l.Thumb.ImageID, FileID: l.Thumb.FileID})
-			}
+			thumbs = append(thumbs, l.Thumb)
 		}
 	}
-	if err := catalog.ResolveImages(ctx, tx, imgs, h.imageView()); err != nil {
-		return nil, err //nolint:wrapcheck // catalog đã bọc
+	imgs, err := h.thumbImages(ctx, tx, thumbs)
+	if err != nil {
+		return nil, err
 	}
 	out := make(map[uuid.UUID]orderListLines, len(byOrder))
 	next := 0 // imgs xếp đúng thứ tự duyệt ở trên
@@ -569,4 +568,18 @@ func orderDetailOut(d order.OrderDetail, names map[uuid.UUID]string, thumbs map[
 		out.CreatedBy = gen.NewOptActor(gen.Actor{ID: *d.CreatedBy, Name: names[*d.CreatedBy]})
 	}
 	return out
+}
+
+// thumbImages lấy đường dẫn của các ảnh khác nil trong thumbs bằng một lời gọi catalog.ResolveImages, giữ thứ tự.
+func (h *handler) thumbImages(ctx context.Context, tx pgx.Tx, thumbs []*queries.OrderThumb) ([]catalog.Image, error) {
+	var imgs []catalog.Image
+	for _, t := range thumbs {
+		if t != nil {
+			imgs = append(imgs, catalog.Image{ID: t.ImageID, FileID: t.FileID})
+		}
+	}
+	if err := catalog.ResolveImages(ctx, tx, imgs, h.imageView()); err != nil {
+		return nil, err //nolint:wrapcheck // catalog đã bọc
+	}
+	return imgs, nil
 }

@@ -11583,6 +11583,139 @@ export type WebAffiliateStats = {
     byDay: Array<AffiliateDayRow>;
 };
 
+export type CreatePosSaleRequest = {
+    lines: Array<{
+        variantId: string;
+        qty: number;
+        unitPrice: Money;
+        /**
+         * true khi unitPrice do nhân viên gõ (cần order.price); bỏ trống là giá màn hình lấy từ máy chủ, đã trừ chiến dịch
+         */
+        priceTyped?: boolean;
+        lineDiscount: Money;
+    }>;
+    orderDiscount: Money;
+    couponCode?: string;
+    couponDiscount: Money;
+    grandTotal: Money;
+    /**
+     * cash là tiền mặt shop giữ lại, tendered là tiền mặt khách đưa; cash + bankTransfer = grandTotal
+     */
+    payment: {
+        cash: Money;
+        bankTransfer: Money;
+        tendered: Money;
+    };
+    /**
+     * Nhân viên bán hàng (người phụ trách của đơn); bỏ trống là người lập
+     */
+    sellerId?: string;
+    note?: string;
+    /**
+     * Không customerId, phone, name → Khách lẻ. Có customerId thì dùng hồ sơ đó. Có phone thì tìm theo số, chưa có thì tạo khách với name, birthday; chỉ có name thì tạo khách không SĐT. birthday chỉ ghi khi tạo khách mới
+     */
+    customer?: {
+        customerId?: string;
+        phone?: PhoneInput;
+        name?: string;
+        birthday?: string;
+        /**
+         * Nguồn đơn (traffic source)
+         */
+        sourceId?: string;
+        /**
+         * Thêm thành một ghi chú ở hồ sơ khách; Khách lẻ thì bỏ qua
+         */
+        note?: string;
+    };
+};
+
+export type PosSale = {
+    orderId: string;
+    code: string;
+    grandTotal: Money;
+};
+
+export type PosBillLine = {
+    /**
+     * Mã dòng của hóa đơn (dùng khi trả hàng)
+     */
+    id: string;
+    variantId: string;
+    sku: string;
+    name: string;
+    color: string;
+    size: string;
+    thumbnail?: ProductCover;
+    unitPrice: Money;
+    qty: number;
+    discount: Money;
+    total: Money;
+    netTotal: Money;
+    /**
+     * Số đã trả lại
+     */
+    returnedQty: number;
+    refunded: Money;
+};
+
+export type PosBill = {
+    id: string;
+    code: string;
+    createdAt: string;
+    createdByName: string;
+    sellerName: string;
+    /**
+     * Hồ sơ gốc của khách; không có là Khách lẻ
+     */
+    customerId?: string;
+    customerCode?: string;
+    /**
+     * Rỗng là Khách lẻ
+     */
+    customerName: string;
+    customerPhone?: string;
+    lines: Array<PosBillLine>;
+    goods: Money;
+    orderDiscount: Money;
+    couponCode?: string;
+    couponDiscount: Money;
+    grandTotal: Money;
+    payment: {
+        cash: Money;
+        bankTransfer: Money;
+        tendered: Money;
+        change: Money;
+        returnCredit: Money;
+    };
+    note: string;
+    shiftId: string;
+    shiftOpenedAt: string;
+    returnState: 'none' | 'partial' | 'full';
+    /**
+     * Phiếu trả của hóa đơn, cũ trước
+     */
+    returns: Array<{
+        id: string;
+        code: string;
+        refundAmount: Money;
+        createdAt: string;
+    }>;
+    /**
+     * Cũ trước
+     */
+    history: Array<{
+        at: string;
+        byName: string;
+        text: string;
+    }>;
+};
+
+export type PosBillPage = {
+    items: Array<PosBill>;
+    nextCursor?: string;
+};
+
 /**
  * Ca đang mở của quầy
  */
@@ -31776,3 +31909,113 @@ export type ClosePosShiftResponses = {
 };
 
 export type ClosePosShiftResponse = ClosePosShiftResponses[keyof ClosePosShiftResponses];
+
+export type ListPosSalesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Một phần mã hóa đơn
+         */
+        code?: string;
+        /**
+         * SĐT khách, đủ số; sai dạng → 422 invalid_phone
+         */
+        phone?: string;
+        /**
+         * Tên, SĐT, 4 số cuối hay mã khách. Người không được xem SĐT chỉ tìm được bằng đủ số hay 4 số cuối
+         */
+        customer?: string;
+        /**
+         * Tên hàng, mã hàng hay mã mẫu
+         */
+        product?: string;
+        createdFrom?: string;
+        /**
+         * Không tính đúng lúc này
+         */
+        createdTo?: string;
+        /**
+         * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
+         */
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/pos/sales';
+};
+
+export type ListPosSalesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListPosSalesError = ListPosSalesErrors[keyof ListPosSalesErrors];
+
+export type ListPosSalesResponses = {
+    /**
+     * listPosSales
+     */
+    200: PosBillPage;
+};
+
+export type ListPosSalesResponse = ListPosSalesResponses[keyof ListPosSalesResponses];
+
+export type CreatePosSaleData = {
+    body: CreatePosSaleRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/pos/sales';
+};
+
+export type CreatePosSaleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreatePosSaleError = CreatePosSaleErrors[keyof CreatePosSaleErrors];
+
+export type CreatePosSaleResponses = {
+    /**
+     * createPosSale
+     */
+    201: PosSale;
+};
+
+export type CreatePosSaleResponse = CreatePosSaleResponses[keyof CreatePosSaleResponses];
+
+export type GetPosSaleData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/pos/sales/{id}';
+};
+
+export type GetPosSaleErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetPosSaleError = GetPosSaleErrors[keyof GetPosSaleErrors];
+
+export type GetPosSaleResponses = {
+    /**
+     * getPosSale
+     */
+    200: PosBill;
+};
+
+export type GetPosSaleResponse = GetPosSaleResponses[keyof GetPosSaleResponses];
