@@ -161,6 +161,42 @@ func (q *Queries) LockCustomers(ctx context.Context, ids []uuid.UUID) ([]LockCus
 	return items, nil
 }
 
+const lockGroupsForStats = `-- name: LockGroupsForStats :many
+SELECT id, tenant_id, root_id
+FROM customer.customers
+WHERE id = ANY ($1::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE
+`
+
+type LockGroupsForStatsRow struct {
+	ID       uuid.UUID
+	TenantID uuid.UUID
+	RootID   uuid.UUID
+}
+
+// Như LockCustomers nhưng FOR NO KEY UPDATE, cho việc tính lại chỉ số, nhãn (chỉ ghi cột thường): không chặn khóa ngoại
+// customer_id của dòng sổ điểm, lượt mã đang ghi theo thứ tự hồ sơ khác (ADR-46).
+func (q *Queries) LockGroupsForStats(ctx context.Context, ids []uuid.UUID) ([]LockGroupsForStatsRow, error) {
+	rows, err := q.db.Query(ctx, lockGroupsForStats, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LockGroupsForStatsRow{}
+	for rows.Next() {
+		var i LockGroupsForStatsRow
+		if err := rows.Scan(&i.ID, &i.TenantID, &i.RootID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockMerge = `-- name: LockMerge :one
 SELECT undone_at
 FROM customer.customer_merges

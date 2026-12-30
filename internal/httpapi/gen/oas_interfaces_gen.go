@@ -1669,6 +1669,10 @@ type PreviewLooksRes interface {
 	previewLooksRes()
 }
 
+type PreviewOrderPointsRes interface {
+	previewOrderPointsRes()
+}
+
 type PreviewShipmentCorrectionRes interface {
 	previewShipmentCorrectionRes()
 }

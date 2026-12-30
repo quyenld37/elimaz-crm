@@ -110,7 +110,7 @@ func TestSeed_SmallCounts(t *testing.T) {
 			LEFT JOIN LATERAL (SELECT coalesce(sum(quantity::bigint * unit_price), 0) AS sub, coalesce(sum(line_discount), 0) AS ld,
 			       coalesce(sum(allocated_order_discount), 0) AS alloc
 			       FROM ord.order_items i WHERE i.tenant_id = o.tenant_id AND i.order_id = o.id) s ON true
-			WHERE s.sub <> o.subtotal OR s.ld <> o.line_discount_total OR s.alloc <> o.order_discount + o.coupon_discount`, 0},
+			WHERE s.sub <> o.subtotal OR s.ld <> o.line_discount_total OR s.alloc <> o.order_discount + o.coupon_discount + o.points_discount`, 0},
 		{"đơn ngoài 24 tháng", s.tenant, `SELECT count(*) FROM ord.orders
 			WHERE created_at < $1::timestamptz - interval '24 months' OR created_at >= $1::timestamptz`, 0},
 		{"chỉ số khách khác đơn", s.tenant, `SELECT count(*) FROM customer.customers c

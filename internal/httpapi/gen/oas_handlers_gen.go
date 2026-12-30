@@ -38230,6 +38230,92 @@ func (s *Server) handlePreviewLooksRequest(args [0]string, argsEscaped bool, w h
 	}
 }
 
+// handlePreviewOrderPointsRequest handles previewOrderPoints operation.
+//
+// Khách không có → 404 not_found. balance là điểm khách đang có (cả nhóm hồ sơ),
+// không gồm điểm mà đơn đang sửa đã tiêu. Lúc tạo, sửa đơn máy chủ kiểm
+// lại.
+//
+// POST /api/v1/orders/points-preview
+func (s *Server) handlePreviewOrderPointsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: PreviewOrderPointsOperation,
+			ID:   "previewOrderPoints",
+		}
+	)
+
+	var rawBody []byte
+	request, rawBody, close, err := s.decodePreviewOrderPointsRequest(r)
+	if err != nil {
+		err = &ogenerrors.DecodeRequestError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeRequest", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+	defer func() {
+		if err := close(); err != nil {
+			recordError("CloseRequest", err)
+		}
+	}()
+
+	var response PreviewOrderPointsRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    PreviewOrderPointsOperation,
+			OperationSummary: "Điểm khách tiêu được và ước tính điểm được cộng của đơn đang lên; chỉ tính, không ghi (TD-5)",
+			OperationID:      "previewOrderPoints",
+			Body:             request,
+			RawBody:          rawBody,
+			Params:           middleware.Parameters{},
+			Raw:              r,
+		}
+
+		type (
+			Request  = *PreviewOrderPointsRequest
+			Params   = struct{}
+			Response = PreviewOrderPointsRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			nil,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.PreviewOrderPoints(ctx, request)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.PreviewOrderPoints(ctx, request)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodePreviewOrderPointsResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
 // handlePreviewShipmentCorrectionRequest handles previewShipmentCorrection operation.
 //
 // Xem trước việc đảo Thành công của vận đơn (không đổi dữ liệu); trả token
@@ -41130,9 +41216,11 @@ func (s *Server) handleRenderReplyTemplateRequest(args [1]string, argsEscaped bo
 //
 // Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock;
 // mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã;
-// chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete;
-// đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai
-// version → version_conflict.
+// điểm đã tiêu không tiêu lại được → points_insufficient, points_disabled,
+// points_below_min, points_over_limit, gửi lại với dropPoints để bỏ tiêu điểm; chưa
+// có địa chỉ và khách không có địa chỉ mặc định → address_incomplete; đơn
+// không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai version →
+// version_conflict.
 //
 // POST /api/v1/orders/{id}/reopen
 func (s *Server) handleReopenOrderRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

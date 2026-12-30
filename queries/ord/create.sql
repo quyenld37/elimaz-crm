@@ -23,10 +23,12 @@ VALUES (@id, NULLIF(current_setting('app.tenant_id', true), '')::uuid, @seller_i
         sqlc.narg(discount_approved_at)::timestamptz, sqlc.narg(website_id)::uuid, @now::timestamptz, @now::timestamptz);
 
 -- name: SetOrderCouponTotals :execrows
--- Tổng tiền của đơn vừa chèn sau khi dùng mã giảm giá (Task M2-17; cùng transaction tạo đơn, trước khi giữ hàng):
+-- Tổng tiền của đơn vừa chèn sau khi dùng mã giảm giá, tiêu điểm (Task M2-17, TD-5; cùng transaction tạo đơn, trước khi giữ hàng):
 -- cod_amount = grand_total vì đơn mới chưa trả trước. Không đổi trạng thái.
 UPDATE ord.orders
 SET coupon_discount = @coupon_discount,
+    points_redeemed = @points_redeemed,
+    points_discount = @points_discount,
     discount_total  = @discount_total,
     grand_total     = @grand_total,
     cod_amount      = @grand_total

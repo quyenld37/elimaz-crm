@@ -21,10 +21,11 @@ import (
 const reasonReopened = "reopened"
 
 // ReopenInput là một lần mở lại đơn: Version người bấm đã đọc; DropCoupon: bỏ mã giảm giá của đơn (mã không dùng lại
-// được nữa) và tính lại tổng tiền.
+// được nữa); DropPoints: bỏ tiêu điểm (khách không còn đủ điểm, luật đã đổi). Bỏ thì tính lại tổng tiền.
 type ReopenInput struct {
 	Version    int64
 	DropCoupon bool
+	DropPoints bool
 }
 
 // Reopen đưa đơn id đã hủy của người bán sellerID về confirmed (ADR-51) trong tx của bên gọi; lỗi nào bên gọi cũng lùi
@@ -34,7 +35,8 @@ type ReopenInput struct {
 //     hàng hay có dòng flash sale → ErrInvalidTransition. Khóa dòng đơn.
 //  2. Đơn chưa có địa chỉ lấy địa chỉ mặc định của khách; vẫn thiếu → ErrAddressIncomplete.
 //  3. Mã giảm giá (nhóm 10): lượt đã trả thì dùng lại theo luật hiện hành (từ chối → *promotion.RejectError); mã giữ lượt
-//     khi hủy thì để nguyên; DropCoupon thì bỏ. Ghi tiền, phát order.updated.
+//     khi hủy thì để nguyên; DropCoupon thì bỏ. Điểm đã trả khách lúc hủy: tiêu lại
+//     đúng số cũ theo luật hiện hành (lỗi của promotion.SetOrderRedeem); DropPoints thì bỏ. Ghi tiền, phát order.updated.
 //  4. Giữ hàng lại (nhóm 11) theo giá, số lượng đang lưu; đơn nhân viên lên được bán âm, đơn khác thiếu hàng →
 //     *OutOfStockError.
 //  5. Đổi trạng thái (order.confirmed, lịch sử lý do reopened), bỏ lý do hủy, đóng gói về none.
@@ -65,7 +67,7 @@ func (w Writer) Reopen(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID, i
 			return err
 		}
 		e := editRun{w: w, stock: stock, tx: tx, q: q, cur: cur, tenant: a.TenantID, a: a, now: now}
-		if err := e.reopenMoney(ctx, in.DropCoupon); err != nil {
+		if err := e.reopenMoney(ctx, in); err != nil {
 			return err
 		}
 		o.Version = e.version
@@ -103,9 +105,9 @@ func checkReopen(ctx context.Context, tx pgx.Tx, q *store.Queries, o *Order) err
 	return nil
 }
 
-// reopenMoney dùng lại hay bỏ mã giảm giá của đơn đã hủy e.cur, tính lại và ghi tiền của đơn (version + 1), phát
-// order.updated. Đường của Edit với dòng, giá, phí giữ nguyên; chỉ trường mã có thể đổi.
-func (e *editRun) reopenMoney(ctx context.Context, drop bool) error {
+// reopenMoney dùng lại hay bỏ mã giảm giá, điểm đã tiêu của đơn đã hủy e.cur, tính lại và ghi tiền của đơn (version + 1), phát
+// order.updated. Đường của Edit với dòng, giá, phí giữ nguyên; chỉ mã và điểm có thể đổi.
+func (e *editRun) reopenMoney(ctx context.Context, in ReopenInput) error {
 	if err := attachCampaigns(ctx, e.q, &e.cur); err != nil {
 		return err
 	}
@@ -116,12 +118,16 @@ func (e *editRun) reopenMoney(ctx context.Context, drop bool) error {
 	var req editRequest
 	switch {
 	case code == "":
-	case drop:
+	case in.DropCoupon:
 		none := ""
 		req.coupon = &none
 	case !held:
 		req.coupon, e.sameCoupon = &code, true
 	}
+	if in.DropPoints {
+		req.in.PointsRedeemed = new(int)
+	}
+	e.redeemAgain = e.cur.PointsRedeemed > 0 && !in.DropPoints
 	if held {
 		e.p, err = planEdit(e.cur, code, req)
 	} else {
@@ -130,7 +136,7 @@ func (e *editRun) reopenMoney(ctx context.Context, drop bool) error {
 	if err != nil {
 		return err
 	}
-	if drop && code != "" && !held { // tiền giảm cũ còn trên đơn dù lượt đã trả
+	if in.DropCoupon && code != "" && !held { // tiền giảm cũ còn trên đơn dù lượt đã trả
 		e.p.fields = append(e.p.fields, EditFieldCouponCode)
 	}
 	if e.noCoupon, err = noCouponItems(ctx, e.q, e.cur); err != nil {

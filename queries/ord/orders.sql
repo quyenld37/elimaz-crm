@@ -12,3 +12,8 @@ SELECT id, tenant_id, seller_id, customer_id, status, pending_reason, current_sh
 FROM ord.orders
 WHERE seller_id = @seller_id AND id = @id
 FOR UPDATE;
+
+-- name: HoldOrder :exec
+-- Giữ dòng đơn FOR KEY SHARE trước khi ghi dòng ở nhóm sau trỏ tới đơn qua khóa ngoại (sổ điểm, ADR-46 nhóm 7 trước nhóm
+-- 10): chờ lệnh đang khóa đơn FOR UPDATE xong, không chặn lệnh cập nhật cột thường. Việc hệ thống, tra theo khóa chính.
+SELECT id FROM ord.orders WHERE id = @id FOR KEY SHARE;

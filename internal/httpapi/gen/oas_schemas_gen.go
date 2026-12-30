@@ -22108,6 +22108,7 @@ type CreateOrderRequest struct {
 	ShippingFee      Money                         `json:"shippingFee"`
 	OrderDiscount    OptMoney                      `json:"orderDiscount"`
 	CouponCode       OptString                     `json:"couponCode"`
+	PointsRedeemed   OptPointsRedeemed             `json:"pointsRedeemed"`
 	TrafficSourceId  OptUUID                       `json:"trafficSourceId"`
 	// Ghi chú cho hãng vận chuyển (ghi chú nội bộ là addOrderNote).
 	CarrierNote OptString `json:"carrierNote"`
@@ -22194,6 +22195,11 @@ func (s *CreateOrderRequest) GetOrderDiscount() OptMoney {
 // GetCouponCode returns the value of CouponCode.
 func (s *CreateOrderRequest) GetCouponCode() OptString {
 	return s.CouponCode
+}
+
+// GetPointsRedeemed returns the value of PointsRedeemed.
+func (s *CreateOrderRequest) GetPointsRedeemed() OptPointsRedeemed {
+	return s.PointsRedeemed
 }
 
 // GetTrafficSourceId returns the value of TrafficSourceId.
@@ -22299,6 +22305,11 @@ func (s *CreateOrderRequest) SetOrderDiscount(val OptMoney) {
 // SetCouponCode sets the value of CouponCode.
 func (s *CreateOrderRequest) SetCouponCode(val OptString) {
 	s.CouponCode = val
+}
+
+// SetPointsRedeemed sets the value of PointsRedeemed.
+func (s *CreateOrderRequest) SetPointsRedeemed(val OptPointsRedeemed) {
+	s.PointsRedeemed = val
 }
 
 // SetTrafficSourceId sets the value of TrafficSourceId.
@@ -27844,6 +27855,9 @@ type Error struct {
 	Available OptInt32 `json:"available"`
 	// Chỉ có ở points_insufficient — số điểm khách đang có (TD-3).
 	Balance OptInt `json:"balance"`
+	// Chỉ có ở points_over_limit — số điểm tối đa tiêu được cho đơn này theo cài
+	// đặt hiện hành; 0 khi chưa đủ mức tối thiểu hay chương trình tắt (TD-5).
+	MaxPoints OptInt `json:"maxPoints"`
 	// Chỉ có ở identity_taken — gốc của khách đang giữ danh tính.
 	OwnerId OptUUID `json:"ownerId"`
 	// Chỉ có ở affiliate_phone_taken khi nhân viên thêm, sửa CTV — hồ sơ đang giữ SĐT;
@@ -27938,6 +27952,11 @@ func (s *Error) GetAvailable() OptInt32 {
 // GetBalance returns the value of Balance.
 func (s *Error) GetBalance() OptInt {
 	return s.Balance
+}
+
+// GetMaxPoints returns the value of MaxPoints.
+func (s *Error) GetMaxPoints() OptInt {
+	return s.MaxPoints
 }
 
 // GetOwnerId returns the value of OwnerId.
@@ -28113,6 +28132,11 @@ func (s *Error) SetAvailable(val OptInt32) {
 // SetBalance sets the value of Balance.
 func (s *Error) SetBalance(val OptInt) {
 	s.Balance = val
+}
+
+// SetMaxPoints sets the value of MaxPoints.
+func (s *Error) SetMaxPoints(val OptInt) {
+	s.MaxPoints = val
 }
 
 // SetOwnerId sets the value of OwnerId.
@@ -28763,6 +28787,7 @@ func (*ErrorStatusCode) previewCareGroupRes()               {}
 func (*ErrorStatusCode) previewCareRuleRes()                {}
 func (*ErrorStatusCode) previewCodAdjustmentRes()           {}
 func (*ErrorStatusCode) previewLooksRes()                   {}
+func (*ErrorStatusCode) previewOrderPointsRes()             {}
 func (*ErrorStatusCode) previewShipmentCorrectionRes()      {}
 func (*ErrorStatusCode) previewWebCampaignRes()             {}
 func (*ErrorStatusCode) publishAffiliateTermsRes()          {}
@@ -49559,6 +49584,52 @@ func (o OptPointEntryCause) Or(d PointEntryCause) PointEntryCause {
 	return d
 }
 
+// NewOptPointsRedeemed returns new OptPointsRedeemed with value set to v.
+func NewOptPointsRedeemed(v PointsRedeemed) OptPointsRedeemed {
+	return OptPointsRedeemed{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPointsRedeemed is optional PointsRedeemed.
+type OptPointsRedeemed struct {
+	Value PointsRedeemed
+	Set   bool
+}
+
+// IsSet returns true if OptPointsRedeemed was set.
+func (o OptPointsRedeemed) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPointsRedeemed) Reset() {
+	var v PointsRedeemed
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPointsRedeemed) SetTo(v PointsRedeemed) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPointsRedeemed) Get() (v PointsRedeemed, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPointsRedeemed) Or(d PointsRedeemed) PointsRedeemed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPosRef returns new OptPosRef with value set to v.
 func NewOptPosRef(v PosRef) OptPosRef {
 	return OptPosRef{
@@ -52649,16 +52720,22 @@ type Order struct {
 	LineDiscountTotal OptMoney              `json:"lineDiscountTotal"`
 	OrderDiscount     OptMoney              `json:"orderDiscount"`
 	CouponDiscount    OptMoney              `json:"couponDiscount"`
-	DiscountTotal     OptMoney              `json:"discountTotal"`
-	PrepaidTotal      OptMoney              `json:"prepaidTotal"`
-	Prepaid           OptOrderPrepaid       `json:"prepaid"`
-	CouponCode        OptString             `json:"couponCode"`
-	CurrentShipmentId OptUUID               `json:"currentShipmentId"`
-	DraftExpiresAt    OptDateTime           `json:"draftExpiresAt"`
-	ConfirmedAt       OptDateTime           `json:"confirmedAt"`
-	CancelledAt       OptDateTime           `json:"cancelledAt"`
-	CancelReason      OptCancelReason       `json:"cancelReason"`
-	CancelNote        OptString             `json:"cancelNote"`
+	PointsRedeemed    OptPointsRedeemed     `json:"pointsRedeemed"`
+	// Tiền giảm do tiêu điểm, nằm trong discountTotal.
+	PointsDiscount OptMoney `json:"pointsDiscount"`
+	// Điểm khách được cộng nhờ đơn này, đã trừ phần trừ lại khi trả hàng,
+	// hoàn; 0 khi chưa giao.
+	PointsEarned      OptInt          `json:"pointsEarned"`
+	DiscountTotal     OptMoney        `json:"discountTotal"`
+	PrepaidTotal      OptMoney        `json:"prepaidTotal"`
+	Prepaid           OptOrderPrepaid `json:"prepaid"`
+	CouponCode        OptString       `json:"couponCode"`
+	CurrentShipmentId OptUUID         `json:"currentShipmentId"`
+	DraftExpiresAt    OptDateTime     `json:"draftExpiresAt"`
+	ConfirmedAt       OptDateTime     `json:"confirmedAt"`
+	CancelledAt       OptDateTime     `json:"cancelledAt"`
+	CancelReason      OptCancelReason `json:"cancelReason"`
+	CancelNote        OptString       `json:"cancelNote"`
 	// Đơn hủy qua hãng (đang yêu cầu hủy, hãng xác nhận) — màn hiện HVC hủy;
 	// cancelReason vẫn là lý do nhân viên chọn. Chỉ getOrder điền (Task 593).
 	CancelledViaCarrier OptBool            `json:"cancelledViaCarrier"`
@@ -52867,6 +52944,21 @@ func (s *Order) GetOrderDiscount() OptMoney {
 // GetCouponDiscount returns the value of CouponDiscount.
 func (s *Order) GetCouponDiscount() OptMoney {
 	return s.CouponDiscount
+}
+
+// GetPointsRedeemed returns the value of PointsRedeemed.
+func (s *Order) GetPointsRedeemed() OptPointsRedeemed {
+	return s.PointsRedeemed
+}
+
+// GetPointsDiscount returns the value of PointsDiscount.
+func (s *Order) GetPointsDiscount() OptMoney {
+	return s.PointsDiscount
+}
+
+// GetPointsEarned returns the value of PointsEarned.
+func (s *Order) GetPointsEarned() OptInt {
+	return s.PointsEarned
 }
 
 // GetDiscountTotal returns the value of DiscountTotal.
@@ -53147,6 +53239,21 @@ func (s *Order) SetOrderDiscount(val OptMoney) {
 // SetCouponDiscount sets the value of CouponDiscount.
 func (s *Order) SetCouponDiscount(val OptMoney) {
 	s.CouponDiscount = val
+}
+
+// SetPointsRedeemed sets the value of PointsRedeemed.
+func (s *Order) SetPointsRedeemed(val OptPointsRedeemed) {
+	s.PointsRedeemed = val
+}
+
+// SetPointsDiscount sets the value of PointsDiscount.
+func (s *Order) SetPointsDiscount(val OptMoney) {
+	s.PointsDiscount = val
+}
+
+// SetPointsEarned sets the value of PointsEarned.
+func (s *Order) SetPointsEarned(val OptInt) {
+	s.PointsEarned = val
 }
 
 // SetDiscountTotal sets the value of DiscountTotal.
@@ -55177,6 +55284,98 @@ func (s *OrderPaymentStatus) UnmarshalText(data []byte) error {
 		return errors.Errorf("invalid value: %q", data)
 	}
 }
+
+// Ref: #/components/schemas/OrderPointsPreview
+type OrderPointsPreview struct {
+	// Chương trình tích điểm đang bật.
+	Enabled bool `json:"enabled"`
+	// Điểm khách đang có.
+	Balance int `json:"balance"`
+	// Số điểm tối đa tiêu được cho đơn này; 0 khi chương trình tắt hay chưa đủ
+	// mức tối thiểu.
+	MaxPoints int `json:"maxPoints"`
+	// 1 điểm đáng bao nhiêu đồng.
+	Value Money `json:"value"`
+	// Số điểm tiêu ít nhất mỗi lần.
+	MinRedeem int `json:"minRedeem"`
+	// Ước tính điểm được cộng khi giao thành công, theo hạng đang lưu của khách;
+	// chưa xét công tắc "không tích cho đơn có chiết khấu".
+	PointsToEarn int `json:"pointsToEarn"`
+	// Tên hạng của khách; null khi chưa có đơn giao thành công.
+	LevelName NilString `json:"levelName"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *OrderPointsPreview) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetBalance returns the value of Balance.
+func (s *OrderPointsPreview) GetBalance() int {
+	return s.Balance
+}
+
+// GetMaxPoints returns the value of MaxPoints.
+func (s *OrderPointsPreview) GetMaxPoints() int {
+	return s.MaxPoints
+}
+
+// GetValue returns the value of Value.
+func (s *OrderPointsPreview) GetValue() Money {
+	return s.Value
+}
+
+// GetMinRedeem returns the value of MinRedeem.
+func (s *OrderPointsPreview) GetMinRedeem() int {
+	return s.MinRedeem
+}
+
+// GetPointsToEarn returns the value of PointsToEarn.
+func (s *OrderPointsPreview) GetPointsToEarn() int {
+	return s.PointsToEarn
+}
+
+// GetLevelName returns the value of LevelName.
+func (s *OrderPointsPreview) GetLevelName() NilString {
+	return s.LevelName
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *OrderPointsPreview) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetBalance sets the value of Balance.
+func (s *OrderPointsPreview) SetBalance(val int) {
+	s.Balance = val
+}
+
+// SetMaxPoints sets the value of MaxPoints.
+func (s *OrderPointsPreview) SetMaxPoints(val int) {
+	s.MaxPoints = val
+}
+
+// SetValue sets the value of Value.
+func (s *OrderPointsPreview) SetValue(val Money) {
+	s.Value = val
+}
+
+// SetMinRedeem sets the value of MinRedeem.
+func (s *OrderPointsPreview) SetMinRedeem(val int) {
+	s.MinRedeem = val
+}
+
+// SetPointsToEarn sets the value of PointsToEarn.
+func (s *OrderPointsPreview) SetPointsToEarn(val int) {
+	s.PointsToEarn = val
+}
+
+// SetLevelName sets the value of LevelName.
+func (s *OrderPointsPreview) SetLevelName(val NilString) {
+	s.LevelName = val
+}
+
+func (*OrderPointsPreview) previewOrderPointsRes() {}
 
 // Tổng tiền đặt cọc, tổng tiền chuyển khoản khách đã trả của đơn. Khi gửi
 // lên là tổng mong muốn, không phải số cộng thêm; không gửi thì tiền giữ
@@ -60427,6 +60626,8 @@ func (s *PointEntryPage) SetNextCursor(val OptString) {
 
 func (*PointEntryPage) listCustomerPointEntriesRes() {}
 
+type PointsRedeemed int
+
 // Ref: #/components/schemas/PosBill
 type PosBill struct {
 	ID            uuid.UUID `json:"id"`
@@ -62198,6 +62399,45 @@ func (s *PreviewLooksRequest) GetLooks() []Look {
 // SetLooks sets the value of Looks.
 func (s *PreviewLooksRequest) SetLooks(val []Look) {
 	s.Looks = val
+}
+
+// Ref: #/components/schemas/PreviewOrderPointsRequest
+type PreviewOrderPointsRequest struct {
+	CustomerId uuid.UUID `json:"customerId"`
+	// Tiền hàng sau giảm dòng, chiết khấu và mã giảm giá; không gồm phí ship.
+	GoodsAfterDiscounts Money `json:"goodsAfterDiscounts"`
+	// Số điểm định tiêu, để ước tính điểm được cộng.
+	PointsRedeemed OptPointsRedeemed `json:"pointsRedeemed"`
+}
+
+// GetCustomerId returns the value of CustomerId.
+func (s *PreviewOrderPointsRequest) GetCustomerId() uuid.UUID {
+	return s.CustomerId
+}
+
+// GetGoodsAfterDiscounts returns the value of GoodsAfterDiscounts.
+func (s *PreviewOrderPointsRequest) GetGoodsAfterDiscounts() Money {
+	return s.GoodsAfterDiscounts
+}
+
+// GetPointsRedeemed returns the value of PointsRedeemed.
+func (s *PreviewOrderPointsRequest) GetPointsRedeemed() OptPointsRedeemed {
+	return s.PointsRedeemed
+}
+
+// SetCustomerId sets the value of CustomerId.
+func (s *PreviewOrderPointsRequest) SetCustomerId(val uuid.UUID) {
+	s.CustomerId = val
+}
+
+// SetGoodsAfterDiscounts sets the value of GoodsAfterDiscounts.
+func (s *PreviewOrderPointsRequest) SetGoodsAfterDiscounts(val Money) {
+	s.GoodsAfterDiscounts = val
+}
+
+// SetPointsRedeemed sets the value of PointsRedeemed.
+func (s *PreviewOrderPointsRequest) SetPointsRedeemed(val OptPointsRedeemed) {
+	s.PointsRedeemed = val
 }
 
 // Một từ khóa của mẫu in. text: {{key}}; image: {{{key}}}; list: {{#key}}…{{/key}} lặp
@@ -66622,6 +66862,8 @@ type ReopenOrderRequest struct {
 	Version int64 `json:"version"`
 	// Bỏ mã giảm giá của đơn và tính lại tổng tiền.
 	DropCoupon OptBool `json:"dropCoupon"`
+	// Bỏ tiêu điểm của đơn và tính lại tổng tiền.
+	DropPoints OptBool `json:"dropPoints"`
 }
 
 // GetVersion returns the value of Version.
@@ -66634,6 +66876,11 @@ func (s *ReopenOrderRequest) GetDropCoupon() OptBool {
 	return s.DropCoupon
 }
 
+// GetDropPoints returns the value of DropPoints.
+func (s *ReopenOrderRequest) GetDropPoints() OptBool {
+	return s.DropPoints
+}
+
 // SetVersion sets the value of Version.
 func (s *ReopenOrderRequest) SetVersion(val int64) {
 	s.Version = val
@@ -66642,6 +66889,11 @@ func (s *ReopenOrderRequest) SetVersion(val int64) {
 // SetDropCoupon sets the value of DropCoupon.
 func (s *ReopenOrderRequest) SetDropCoupon(val OptBool) {
 	s.DropCoupon = val
+}
+
+// SetDropPoints sets the value of DropPoints.
+func (s *ReopenOrderRequest) SetDropPoints(val OptBool) {
+	s.DropPoints = val
 }
 
 // Ref: #/components/schemas/ReorderProductImagesRequest
@@ -83995,11 +84247,13 @@ type UpdateOrderRequest struct {
 	Lines         []EditOrderLine `json:"lines"`
 	OrderDiscount OptMoney        `json:"orderDiscount"`
 	// Chuỗi rỗng = bỏ mã.
-	CouponCode    OptString             `json:"couponCode"`
-	ShippingFee   OptMoney              `json:"shippingFee"`
-	ShippingDraft OptOrderShippingDraft `json:"shippingDraft"`
-	ShipAddress   OptShipAddressInput   `json:"shipAddress"`
-	CarrierNote   OptString             `json:"carrierNote"`
+	CouponCode OptString `json:"couponCode"`
+	// Số điểm tiêu sau khi sửa; 0 = bỏ tiêu điểm, không gửi = giữ nguyên.
+	PointsRedeemed OptPointsRedeemed     `json:"pointsRedeemed"`
+	ShippingFee    OptMoney              `json:"shippingFee"`
+	ShippingDraft  OptOrderShippingDraft `json:"shippingDraft"`
+	ShipAddress    OptShipAddressInput   `json:"shipAddress"`
+	CarrierNote    OptString             `json:"carrierNote"`
 	// Người phụ trách; null là bỏ người phụ trách, không gửi là giữ nguyên.
 	CareBy          OptNilUUID `json:"careBy"`
 	TrafficSourceId OptUUID    `json:"trafficSourceId"`
@@ -84028,6 +84282,11 @@ func (s *UpdateOrderRequest) GetOrderDiscount() OptMoney {
 // GetCouponCode returns the value of CouponCode.
 func (s *UpdateOrderRequest) GetCouponCode() OptString {
 	return s.CouponCode
+}
+
+// GetPointsRedeemed returns the value of PointsRedeemed.
+func (s *UpdateOrderRequest) GetPointsRedeemed() OptPointsRedeemed {
+	return s.PointsRedeemed
 }
 
 // GetShippingFee returns the value of ShippingFee.
@@ -84083,6 +84342,11 @@ func (s *UpdateOrderRequest) SetOrderDiscount(val OptMoney) {
 // SetCouponCode sets the value of CouponCode.
 func (s *UpdateOrderRequest) SetCouponCode(val OptString) {
 	s.CouponCode = val
+}
+
+// SetPointsRedeemed sets the value of PointsRedeemed.
+func (s *UpdateOrderRequest) SetPointsRedeemed(val OptPointsRedeemed) {
+	s.PointsRedeemed = val
 }
 
 // SetShippingFee sets the value of ShippingFee.

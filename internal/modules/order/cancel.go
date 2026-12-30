@@ -65,7 +65,7 @@ const (
 // (validCancelReason; ghép sai → ErrInvalidInput, không đổi gì), ghi chú note (tối đa 500 ký tự, có thể rỗng), trong
 // tx của bên gọi. Kiểu hủy được lưu cùng lý do (cancel_kind; "" → NULL):
 //
-//   - draft, new, confirmed chưa có vận đơn hiện hành → cancelled: nhả mọi giữ hàng held của đơn, trả lượt mã (Q2:
+//   - draft, new, confirmed chưa có vận đơn hiện hành → cancelled: nhả mọi giữ hàng held của đơn, trả điểm đã tiêu, trả lượt mã (Q2:
 //     promotion.Release, mã tắt release_on_cancel thì giữ lượt), ghi cancel_reason, cancel_note, cancelled_at; sự kiện
 //     order.cancelled (TD01, KM03). Dòng flash sale (một dòng, QĐ6; nhiều hơn → ErrInvalidTransition, không đổi gì):
 //     đợt còn mở → suất về đợt (claims −, giữ hàng released, số dư không đổi); đợt đã đóng → held −, đơn vị held
@@ -245,8 +245,8 @@ func prepareCancel(ctx context.Context, tx pgx.Tx, o *Order) (cancelPlan, error)
 
 // cancelAll hủy các đơn đã khóa (nhóm 7, bên gọi khóa hết trước) theo đúng thứ tự khóa ADR-46 cho cả lần: trả lượt mã
 // của từng đơn theo thứ tự plans (nhóm 10; bên gọi nhiều đơn khóa trước mọi mã bằng promotion.LockCoupons), khóa chia
-// sẻ đợt flash sale và trừ lại claims của dòng flash đợt còn mở (nhóm 10, lockFlashSales), nhả giữ hàng held của mọi
-// dòng còn lại một lần (nhóm 11, inventory khóa số dư theo biến thể tăng dần), trả đơn vị suất (nhóm 11), rồi mới đổi
+// sẻ đợt flash sale và trừ lại claims của dòng flash đợt còn mở (nhóm 10, lockFlashSales), trả điểm đã tiêu
+// của mọi đơn (nhóm 10, promotion.ReleaseOrderRedeem), nhả giữ hàng held của mọi dòng còn lại một lần (nhóm 11, inventory khóa số dư theo biến thể tăng dần), trả đơn vị suất (nhóm 11), rồi mới đổi
 // trạng thái từng đơn (lịch sử, order.cancelled, báo hiệu), ghi kiểu hủy, lý do, ghi chú (why, chung cho mọi đơn), gỡ
 // vận đơn hiện hành.
 func (w Writer) cancelAll(ctx context.Context, tx pgx.Tx, plans []cancelPlan, why cancelWhy, a Actor, now time.Time,
@@ -267,6 +267,13 @@ func (w Writer) cancelAll(ctx context.Context, tx pgx.Tx, plans []cancelPlan, wh
 	fr, err := lockFlashSales(ctx, tx, plans)
 	if err != nil {
 		return err
+	}
+	ids := make([]uuid.UUID, len(plans))
+	for i, p := range plans {
+		ids[i] = p.o.ID
+	}
+	if err := promotion.ReleaseOrderRedeem(ctx, tx, promotion.PointsCauseCancelled, ids...); err != nil {
+		return fmt.Errorf("trả điểm đã tiêu của đơn hủy: %w", err)
 	}
 	if held := heldItemsToRelease(plans, fr); len(held) > 0 {
 		if err := stock.ReleaseHeldByItems(ctx, tx, held, release, inventory.Actor{Type: a.stockKind(), ID: a.UserID}); err != nil {

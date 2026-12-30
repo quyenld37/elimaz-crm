@@ -347,7 +347,7 @@ func checkReturnInput(in CreateReturnInput) error {
 	switch {
 	case in.Kind != ReturnCustomer && in.Kind != ReturnExchange,
 		(in.Kind == ReturnExchange) != (in.Replacement != nil),
-		in.Replacement != nil && in.Replacement.CouponCode != "",
+		in.Replacement != nil && (in.Replacement.CouponCode != "" || in.Replacement.PointsRedeemed != 0),
 		!optText(in.Reason, maxReturnReasonRunes):
 		return fmt.Errorf("%w: phiếu trả", ErrInvalidInput)
 	}

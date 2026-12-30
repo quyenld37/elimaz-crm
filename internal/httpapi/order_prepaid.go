@@ -10,6 +10,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/order"
+	"elimaz.com.vn/crm/internal/modules/promotion"
 )
 
 // permPaymentRecord: ghi tiền trên đơn đã có; lúc tạo đơn thì order.create là đủ (PR 15 Đơn hàng).
@@ -49,8 +50,14 @@ func prepaidAudit(p cash.Prepaid) map[string]any {
 	return map[string]any{"deposit": p.Deposit, "bankTransfer": p.BankTransfer}
 }
 
-// fillPrepaid điền tiền đặt cọc, chuyển khoản đang có của đơn vào thân out; chưa nối module tiền thì để trống.
-func (h *handler) fillPrepaid(ctx context.Context, tx pgx.Tx, out *gen.Order) error {
+// fillPaidAndPoints điền điểm được cộng, tiền đặt cọc, chuyển khoản đang có của đơn vào thân out; chưa nối module tiền thì để
+// trống phần tiền.
+func (h *handler) fillPaidAndPoints(ctx context.Context, tx pgx.Tx, out *gen.Order) error {
+	earned, err := promotion.OrderEarned(ctx, tx, out.ID)
+	if err != nil {
+		return err //nolint:wrapcheck // promotion đã bọc
+	}
+	out.PointsEarned = gen.NewOptInt(earned)
 	if h.d.Cash == nil {
 		return nil
 	}

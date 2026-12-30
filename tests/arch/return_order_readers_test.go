@@ -57,6 +57,7 @@ func orderReadersOfAnyType() map[string]string {
 		"queries/ord/code.sql":                                               "mã đơn chung một dãy cho mọi loại đơn",
 		"queries/ord/create.sql#SetOrderCouponTotals":                        "ghi lượt mã lúc tạo đơn bán; đơn trả không có mã giảm giá",
 		"queries/ord/create.sql#OrderByIdempotencyKey":                       "khóa gửi lại của đơn bán; đơn trả có khóa riêng tự sinh",
+		"queries/ord/orders.sql#HoldOrder":                                   "chỉ giữ khóa dòng đơn, không trả cột nào; bên gọi đi từ sự kiện đơn, đơn trả không phát sự kiện",
 		"queries/ord/delete.sql":                                             "đơn trả không xóa được nên không vào lịch sử xóa",
 		"queries/ord/dispatch.sql#DispatchOrderSignals":                      "tín hiệu của một đơn mà AutoDispatchCandidates đã chọn",
 		"queries/ord/drafts.sql":                                             draftOnly,

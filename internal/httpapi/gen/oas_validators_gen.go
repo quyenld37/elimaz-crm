@@ -14191,6 +14191,24 @@ func (s *CreateOrderRequest) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.PointsRedeemed.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "pointsRedeemed",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.CarrierNote.Get(); ok {
 			if err := func() error {
 				if err := (validate.String{
@@ -25548,6 +25566,42 @@ func (s *Order) Validate() error {
 		})
 	}
 	if err := func() error {
+		if value, ok := s.PointsRedeemed.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "pointsRedeemed",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.PointsDiscount.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "pointsDiscount",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if value, ok := s.DiscountTotal.Get(); ok {
 			if err := func() error {
 				if err := value.Validate(); err != nil {
@@ -26952,6 +27006,29 @@ func (s OrderPaymentStatus) Validate() error {
 	default:
 		return errors.Errorf("invalid value: %v", s)
 	}
+}
+
+func (s *OrderPointsPreview) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Value.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "value",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
 }
 
 func (s *OrderPrepaid) Validate() error {
@@ -30208,6 +30285,24 @@ func (s *PointEntryPage) Validate() error {
 	return nil
 }
 
+func (s PointsRedeemed) Validate() error {
+	alias := (int)(s)
+	if err := (validate.Int{
+		MinSet:        true,
+		Min:           0,
+		MaxSet:        true,
+		Max:           10000000,
+		MinExclusive:  false,
+		MaxExclusive:  false,
+		MultipleOfSet: false,
+		MultipleOf:    0,
+		Pattern:       nil,
+	}).Validate(int64(alias)); err != nil {
+		return errors.Wrap(err, "int")
+	}
+	return nil
+}
+
 func (s *PosBill) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -31366,6 +31461,47 @@ func (s *PreviewLooksRequest) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "looks",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *PreviewOrderPointsRequest) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.GoodsAfterDiscounts.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "goodsAfterDiscounts",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.PointsRedeemed.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "pointsRedeemed",
 			Error: err,
 		})
 	}
@@ -47099,6 +47235,24 @@ func (s *UpdateOrderRequest) Validate() error {
 	}(); err != nil {
 		failures = append(failures, validate.FieldError{
 			Name:  "couponCode",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.PointsRedeemed.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "pointsRedeemed",
 			Error: err,
 		})
 	}

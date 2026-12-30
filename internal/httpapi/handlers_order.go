@@ -95,7 +95,7 @@ func (h *handler) CreateOrder(ctx context.Context, req *gen.CreateOrderRequest, 
 		for _, wn := range res.Warnings {
 			out.Warnings = append(out.Warnings, gen.OrderWarning{Code: wn.Code, RefId: gen.NewOptUUID(wn.RefID)})
 		}
-		if err := h.fillPrepaid(ctx, tx, out); err != nil {
+		if err := h.fillPaidAndPoints(ctx, tx, out); err != nil {
 			return 0, nil, false, err
 		}
 		if replayed {
@@ -231,7 +231,7 @@ func createOrderInput(req *gen.CreateOrderRequest, key uuid.UUID) (order.CreateI
 		ExternalRef: req.ExternalRef.Or(""), TrafficSourceID: optUUID(req.TrafficSourceId),
 		OrderDiscount: int64(req.OrderDiscount.Or(0)), ShippingFee: int64(req.ShippingFee),
 		Intent: string(req.Intent.Or("")), CarrierNote: req.CarrierNote.Or(""), CareBy: optUUID(req.CareBy),
-		CouponCode: req.CouponCode.Or(""),
+		CouponCode: req.CouponCode.Or(""), PointsRedeemed: int(req.PointsRedeemed.Or(0)),
 	}
 	c, hasCust := req.Customer.Get()
 	switch {
@@ -330,7 +330,7 @@ func createOrder(ctx context.Context, tx pgx.Tx, w order.Writer, in order.Create
 // isOrderRefusal: lỗi nghiệp vụ của lần tạo đơn (trả cho client, không lưu theo khóa), kể cả kho giữ hàng ngoài phạm
 // vi của người gọi (errForbiddenTarget, Task 411: được cấp kho rồi gửi lại cùng khóa thì xử lý lại).
 func isOrderRefusal(err error) bool {
-	for _, e := range append(prepaidRefusals(),
+	for _, e := range append(append(prepaidRefusals(), redeemRefusals()...),
 		errForbiddenTarget, conversation.ErrNotFound, conversation.ErrOrderCustomerMismatch,
 		order.ErrOutOfStock, order.ErrNotForSale, order.ErrMixedSellers, order.ErrTotalOverflow, order.ErrInvalidInput,
 		order.ErrDuplicateOrder, order.ErrVariantNotFound, order.ErrLineDiscountExceeds, order.ErrOrderDiscountExceeds,
@@ -365,7 +365,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	var thumbs map[uuid.UUID]catalog.Image
 	var weights map[uuid.UUID]int64
 	var draft *fulfillment.ShippingDraft
-	var money gen.Order // chỉ dùng ID, Prepaid
+	var money gen.Order // chỉ dùng ID, Prepaid, PointsEarned
 	err := h.readAsDefaultSeller(ctx, u, func(tx pgx.Tx, seller uuid.UUID) error {
 		var err error
 		if d, err = labeledDetail(ctx, tx, seller, params.ID); err != nil {
@@ -392,7 +392,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 			return err //nolint:wrapcheck // fulfillment đã bọc
 		}
 		money = gen.Order{ID: d.ID}
-		if err = h.fillPrepaid(ctx, tx, &money); err != nil {
+		if err = h.fillPaidAndPoints(ctx, tx, &money); err != nil {
 			return err
 		}
 		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)
@@ -405,7 +405,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 	if orderReadOnly(ctx) {
 		out.ReadOnly = gen.NewOptBool(true)
 	}
-	out.ShippingDraft, out.Prepaid = shippingDraftOut(draft), money.Prepaid
+	out.ShippingDraft, out.Prepaid, out.PointsEarned = shippingDraftOut(draft), money.Prepaid, money.PointsEarned
 	out.ShipAddress = named(d.ShipAddress)
 	if suggested != nil {
 		out.SuggestedAddress = named(*suggested)
@@ -477,7 +477,9 @@ func orderOut(o order.Order) *gen.Order {
 		PaymentStatus:     gen.NewOptOrderPaymentStatus(gen.OrderPaymentStatus(o.PaymentStatus)),
 		LineDiscountTotal: gen.NewOptMoney(gen.Money(o.LineDiscountTotal)), OrderDiscount: gen.NewOptMoney(gen.Money(o.OrderDiscount)),
 		CouponDiscount: gen.NewOptMoney(gen.Money(o.CouponDiscount)), DiscountTotal: gen.NewOptMoney(gen.Money(o.DiscountTotal)),
-		PrepaidTotal: gen.NewOptMoney(gen.Money(o.PrepaidTotal)), DuplicateSuspect: gen.NewOptBool(o.DuplicateSuspect),
+		PointsRedeemed: gen.NewOptPointsRedeemed(gen.PointsRedeemed(o.PointsRedeemed)),
+		PointsDiscount: gen.NewOptMoney(gen.Money(o.PointsDiscount)),
+		PrepaidTotal:   gen.NewOptMoney(gen.Money(o.PrepaidTotal)), DuplicateSuspect: gen.NewOptBool(o.DuplicateSuspect),
 		ShipAddress: gen.NewOptAddress(shipAddressOut(o.ShipAddress, "", "", customer.OldArea{})),
 	}
 	if o.PendingReason != "" {

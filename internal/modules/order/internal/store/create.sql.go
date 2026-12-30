@@ -148,25 +148,31 @@ func (q *Queries) OrderByIdempotencyKey(ctx context.Context, arg OrderByIdempote
 const setOrderCouponTotals = `-- name: SetOrderCouponTotals :execrows
 UPDATE ord.orders
 SET coupon_discount = $1,
-    discount_total  = $2,
-    grand_total     = $3,
-    cod_amount      = $3
-WHERE seller_id = $4 AND id = $5
+    points_redeemed = $2,
+    points_discount = $3,
+    discount_total  = $4,
+    grand_total     = $5,
+    cod_amount      = $5
+WHERE seller_id = $6 AND id = $7
 `
 
 type SetOrderCouponTotalsParams struct {
 	CouponDiscount int64
+	PointsRedeemed int32
+	PointsDiscount int64
 	DiscountTotal  int64
 	GrandTotal     int64
 	SellerID       uuid.UUID
 	ID             uuid.UUID
 }
 
-// Tổng tiền của đơn vừa chèn sau khi dùng mã giảm giá (Task M2-17; cùng transaction tạo đơn, trước khi giữ hàng):
+// Tổng tiền của đơn vừa chèn sau khi dùng mã giảm giá, tiêu điểm (Task M2-17, TD-5; cùng transaction tạo đơn, trước khi giữ hàng):
 // cod_amount = grand_total vì đơn mới chưa trả trước. Không đổi trạng thái.
 func (q *Queries) SetOrderCouponTotals(ctx context.Context, arg SetOrderCouponTotalsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setOrderCouponTotals,
 		arg.CouponDiscount,
+		arg.PointsRedeemed,
+		arg.PointsDiscount,
 		arg.DiscountTotal,
 		arg.GrandTotal,
 		arg.SellerID,

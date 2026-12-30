@@ -23,6 +23,10 @@ export type Error = {
      */
     balance?: number;
     /**
+     * Chỉ có ở points_over_limit — số điểm tối đa tiêu được cho đơn này theo cài đặt hiện hành; 0 khi chưa đủ mức tối thiểu hay chương trình tắt (TD-5)
+     */
+    maxPoints?: number;
+    /**
      * Chỉ có ở identity_taken — gốc của khách đang giữ danh tính
      */
     ownerId?: string;
@@ -923,6 +927,7 @@ export type CreateOrderRequest = {
     shippingFee: Money;
     orderDiscount?: Money;
     couponCode?: string;
+    pointsRedeemed?: PointsRedeemed;
     trafficSourceId?: string;
     /**
      * Ghi chú cho hãng vận chuyển (ghi chú nội bộ là addOrderNote)
@@ -1044,6 +1049,12 @@ export type Order = {
     lineDiscountTotal?: Money;
     orderDiscount?: Money;
     couponDiscount?: Money;
+    pointsRedeemed?: PointsRedeemed;
+    pointsDiscount?: Money;
+    /**
+     * Điểm khách được cộng nhờ đơn này, đã trừ phần trừ lại khi trả hàng, hoàn; 0 khi chưa giao
+     */
+    pointsEarned?: number;
     discountTotal?: Money;
     prepaidTotal?: Money;
     prepaid?: OrderPrepaid;
@@ -4918,6 +4929,7 @@ export type UpdateOrderRequest = {
      * Chuỗi rỗng = bỏ mã
      */
     couponCode?: string;
+    pointsRedeemed?: PointsRedeemed;
     shippingFee?: Money;
     shippingDraft?: OrderShippingDraft;
     shipAddress?: ShipAddressInput;
@@ -4956,6 +4968,10 @@ export type ReopenOrderRequest = {
      * Bỏ mã giảm giá của đơn và tính lại tổng tiền
      */
     dropCoupon?: boolean;
+    /**
+     * Bỏ tiêu điểm của đơn và tính lại tổng tiền
+     */
+    dropPoints?: boolean;
 };
 
 export type AddOrderNoteRequest = {
@@ -7636,6 +7652,45 @@ export type UpdateFeeRuleRequest = {
      */
     fee: number;
     version: number;
+};
+
+/**
+ * Số điểm khách tiêu trong đơn
+ */
+export type PointsRedeemed = number;
+
+export type PreviewOrderPointsRequest = {
+    customerId: string;
+    goodsAfterDiscounts: Money;
+    pointsRedeemed?: PointsRedeemed;
+};
+
+export type OrderPointsPreview = {
+    /**
+     * Chương trình tích điểm đang bật
+     */
+    enabled: boolean;
+    /**
+     * Điểm khách đang có
+     */
+    balance: number;
+    /**
+     * Số điểm tối đa tiêu được cho đơn này; 0 khi chương trình tắt hay chưa đủ mức tối thiểu
+     */
+    maxPoints: number;
+    value: Money;
+    /**
+     * Số điểm tiêu ít nhất mỗi lần
+     */
+    minRedeem: number;
+    /**
+     * Ước tính điểm được cộng khi giao thành công, theo hạng đang lưu của khách; chưa xét công tắc "không tích cho đơn có chiết khấu"
+     */
+    pointsToEarn: number;
+    /**
+     * Tên hạng của khách; null khi chưa có đơn giao thành công
+     */
+    levelName: string | null;
 };
 
 export type PickShippingFeeRequest = {
@@ -23082,6 +23137,31 @@ export type PickShippingFeeResponses = {
 };
 
 export type PickShippingFeeResponse = PickShippingFeeResponses[keyof PickShippingFeeResponses];
+
+export type PreviewOrderPointsData = {
+    body: PreviewOrderPointsRequest;
+    path?: never;
+    query?: never;
+    url: '/api/v1/orders/points-preview';
+};
+
+export type PreviewOrderPointsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PreviewOrderPointsError = PreviewOrderPointsErrors[keyof PreviewOrderPointsErrors];
+
+export type PreviewOrderPointsResponses = {
+    /**
+     * previewOrderPoints
+     */
+    200: OrderPointsPreview;
+};
+
+export type PreviewOrderPointsResponse = PreviewOrderPointsResponses[keyof PreviewOrderPointsResponses];
 
 export type QuoteStaffCampaignsData = {
     body: QuoteStaffCampaignsRequest;

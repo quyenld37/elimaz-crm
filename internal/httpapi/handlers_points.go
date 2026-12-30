@@ -17,7 +17,8 @@ import (
 	"elimaz.com.vn/crm/internal/platform/logging"
 )
 
-// Vùng điểm của khách (plan tich-diem-may-chu, TD-3): sổ điểm, tặng và trừ tay.
+// Vùng điểm của khách (plan tich-diem-may-chu, TD-3): sổ điểm, tặng và trừ tay; số điểm tiêu được
+// cho đơn đang lên (TD-5).
 
 // ListCustomerPointEntries (GET /api/v1/customers/{id}/point-entries, customer.detail): sổ điểm của cả nhóm khách, mới nhất
 // trước, kèm mã đơn (người bán mặc định, ADR-29) và tên người làm; con trỏ hỏng → 400 invalid_input; khách không có hay
@@ -128,6 +129,24 @@ func (h *handler) AdjustCustomerPoints(ctx context.Context, req *gen.AdjustCusto
 		return nil, err
 	}
 	return out.(*gen.CustomerPointsBalance), nil //nolint:forcetypeassert // fn trên trả *gen.CustomerPointsBalance
+}
+
+// PreviewOrderPoints (POST /api/v1/orders/points-preview, order.create): điểm khách tiêu được cho đơn đang lên và ước tính điểm
+// được cộng; chỉ đọc. Khách không có → 404.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (h *handler) PreviewOrderPoints(ctx context.Context, req *gen.PreviewOrderPointsRequest) (gen.PreviewOrderPointsRes, error) {
+	var p promotion.PointsPreview
+	if err := h.catalogRead(ctx, func(tx pgx.Tx) (err error) {
+		p, err = promotion.PreviewPoints(ctx, tx, req.CustomerId, int64(req.GoodsAfterDiscounts), int(req.PointsRedeemed.Or(0)))
+		return err //nolint:wrapcheck // promotion đã bọc
+	}); err != nil {
+		return nil, fmt.Errorf("tính điểm tiêu được của đơn: %w", err)
+	}
+	return &gen.OrderPointsPreview{
+		Enabled: p.Enabled, Balance: p.Balance, MaxPoints: p.MaxPoints, Value: gen.Money(p.Value), MinRedeem: p.MinRedeem,
+		PointsToEarn: p.Earn, LevelName: gen.NilString{Value: p.LevelName, Null: p.LevelName == ""},
+	}, nil
 }
 
 // addListPoints ghép điểm vào từng dòng danh sách khách (customer không nhập promotion).

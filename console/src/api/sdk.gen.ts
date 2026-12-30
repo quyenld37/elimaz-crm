@@ -1263,6 +1263,9 @@ import type {
   PreviewLooksData,
   PreviewLooksErrors,
   PreviewLooksResponses,
+  PreviewOrderPointsData,
+  PreviewOrderPointsErrors,
+  PreviewOrderPointsResponses,
   PreviewShipmentCorrectionData,
   PreviewShipmentCorrectionErrors,
   PreviewShipmentCorrectionResponses,
@@ -4340,7 +4343,7 @@ export const cancelOrder = <ThrowOnError extends boolean = false>(
 /**
  * Mở lại đơn đã hủy → Đã xác nhận: giữ hàng lại, dùng lại mã giảm giá, tính lại tiền đã thu và COD (ADR-51)
  *
- * Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock; mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã; chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete; đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai version → version_conflict.
+ * Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock; mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã; điểm đã tiêu không tiêu lại được → points_insufficient, points_disabled, points_below_min, points_over_limit, gửi lại với dropPoints để bỏ tiêu điểm; chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete; đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai version → version_conflict.
  */
 export const reopenOrder = <ThrowOnError extends boolean = false>(
   options: Options<ReopenOrderData, ThrowOnError>,
@@ -6472,6 +6475,25 @@ export const pickShippingFee = <ThrowOnError extends boolean = false>(
 ): RequestResult<PickShippingFeeResponses, PickShippingFeeErrors, ThrowOnError> =>
   (options.client ?? client).post<PickShippingFeeResponses, PickShippingFeeErrors, ThrowOnError>({
     url: "/api/v1/orders/shipping-fee",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Điểm khách tiêu được và ước tính điểm được cộng của đơn đang lên; chỉ tính, không ghi (TD-5)
+ *
+ * Khách không có → 404 not_found. balance là điểm khách đang có (cả nhóm hồ sơ), không gồm điểm mà đơn đang sửa đã
+ * tiêu. Lúc tạo, sửa đơn máy chủ kiểm lại.
+ *
+ */
+export const previewOrderPoints = <ThrowOnError extends boolean = false>(
+  options: Options<PreviewOrderPointsData, ThrowOnError>,
+): RequestResult<PreviewOrderPointsResponses, PreviewOrderPointsErrors, ThrowOnError> =>
+  (options.client ?? client).post<PreviewOrderPointsResponses, PreviewOrderPointsErrors, ThrowOnError>({
+    url: "/api/v1/orders/points-preview",
     ...options,
     headers: {
       "Content-Type": "application/json",

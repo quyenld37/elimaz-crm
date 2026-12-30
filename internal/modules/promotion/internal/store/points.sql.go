@@ -170,6 +170,61 @@ func (q *Queries) LockPointAccounts(ctx context.Context, members []uuid.UUID) ([
 	return items, nil
 }
 
+const orderEarnedPoints = `-- name: OrderEarnedPoints :one
+SELECT coalesce(sum(points), 0)::bigint AS points
+FROM promotion.point_entries
+WHERE order_id = $1::uuid AND kind IN ('earn', 'earn_reversal')
+`
+
+// Điểm khách được cộng nhờ đơn, đã trừ phần trừ lại (trả hàng, hoàn, giao lại); 0 khi chưa cộng.
+func (q *Queries) OrderEarnedPoints(ctx context.Context, orderID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, orderEarnedPoints, orderID)
+	var points int64
+	err := row.Scan(&points)
+	return points, err
+}
+
+const orderRedeemEntries = `-- name: OrderRedeemEntries :many
+SELECT customer_id, order_id::uuid AS order_id, kind, points
+FROM promotion.point_entries
+WHERE order_id = ANY($1::uuid[]) AND kind IN ('redeem', 'redeem_release')
+ORDER BY id
+`
+
+type OrderRedeemEntriesRow struct {
+	CustomerID uuid.UUID
+	OrderID    uuid.UUID
+	Kind       string
+	Points     int32
+}
+
+// Các dòng tiêu điểm và trả lại điểm đã tiêu của các đơn order_ids, cũ trước. Bên gọi đã khóa đơn nên dòng không đổi tới
+// cuối transaction.
+func (q *Queries) OrderRedeemEntries(ctx context.Context, orderIds []uuid.UUID) ([]OrderRedeemEntriesRow, error) {
+	rows, err := q.db.Query(ctx, orderRedeemEntries, orderIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OrderRedeemEntriesRow{}
+	for rows.Next() {
+		var i OrderRedeemEntriesRow
+		if err := rows.Scan(
+			&i.CustomerID,
+			&i.OrderID,
+			&i.Kind,
+			&i.Points,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pointBalances = `-- name: PointBalances :many
 
 SELECT c.id, coalesce(sum(a.balance), 0)::bigint AS balance
