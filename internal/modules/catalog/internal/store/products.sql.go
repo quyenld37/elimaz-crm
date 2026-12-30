@@ -52,7 +52,7 @@ func (q *Queries) DeletedProductCode(ctx context.Context, arg DeletedProductCode
 }
 
 const getProduct = `-- name: GetProduct :one
-SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm
+SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit
 FROM catalog.products
 WHERE seller_id = $1 AND id = $2 AND deleted_at IS NULL
 `
@@ -74,6 +74,7 @@ type GetProductRow struct {
 	LengthMm    pgtype.Int4
 	WidthMm     pgtype.Int4
 	HeightMm    pgtype.Int4
+	Unit        string
 }
 
 func (q *Queries) GetProduct(ctx context.Context, arg GetProductParams) (GetProductRow, error) {
@@ -91,6 +92,7 @@ func (q *Queries) GetProduct(ctx context.Context, arg GetProductParams) (GetProd
 		&i.LengthMm,
 		&i.WidthMm,
 		&i.HeightMm,
+		&i.Unit,
 	)
 	return i, err
 }
@@ -266,7 +268,7 @@ func (q *Queries) LockDeletedProduct(ctx context.Context, arg LockDeletedProduct
 }
 
 const lockProduct = `-- name: LockProduct :one
-SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm
+SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit
 FROM catalog.products
 WHERE seller_id = $1 AND id = $2 AND deleted_at IS NULL
 FOR UPDATE
@@ -289,6 +291,7 @@ type LockProductRow struct {
 	LengthMm    pgtype.Int4
 	WidthMm     pgtype.Int4
 	HeightMm    pgtype.Int4
+	Unit        string
 }
 
 func (q *Queries) LockProduct(ctx context.Context, arg LockProductParams) (LockProductRow, error) {
@@ -306,6 +309,7 @@ func (q *Queries) LockProduct(ctx context.Context, arg LockProductParams) (LockP
 		&i.LengthMm,
 		&i.WidthMm,
 		&i.HeightMm,
+		&i.Unit,
 	)
 	return i, err
 }
@@ -384,6 +388,25 @@ func (q *Queries) SetProductMeasure(ctx context.Context, arg SetProductMeasurePa
 	return err
 }
 
+const setProductUnit = `-- name: SetProductUnit :exec
+UPDATE catalog.products
+SET unit = $1
+WHERE seller_id = $2 AND id = $3
+`
+
+type SetProductUnitParams struct {
+	Unit     string
+	SellerID uuid.UUID
+	ID       uuid.UUID
+}
+
+// Đơn vị tính của mẫu vừa tạo trong cùng transaction (HD-2, migration 0895), chỉ gọi khi khác mặc định của cột
+// ("Chiếc"). Không tăng version, như SetProductMeasure; sửa sau đó đi qua UpdateProduct.
+func (q *Queries) SetProductUnit(ctx context.Context, arg SetProductUnitParams) error {
+	_, err := q.db.Exec(ctx, setProductUnit, arg.Unit, arg.SellerID, arg.ID)
+	return err
+}
+
 const softDeleteProduct = `-- name: SoftDeleteProduct :one
 
 UPDATE catalog.products
@@ -422,11 +445,12 @@ const updateProduct = `-- name: UpdateProduct :one
 UPDATE catalog.products
 SET name = $1, name_search = $2, description = $3, article = $4, status = $5::text,
     length_mm = $6::int, width_mm = $7::int, height_mm = $8::int,
+    unit = $9,
     published_at = CASE WHEN $5::text = 'draft' THEN NULL
                         WHEN status = 'draft' AND $5::text = 'active' THEN now()
                         ELSE published_at END,
     version = version + 1, updated_at = now()
-WHERE seller_id = $9 AND id = $10 AND version = $11
+WHERE seller_id = $10 AND id = $11 AND version = $12
 RETURNING version
 `
 
@@ -439,6 +463,7 @@ type UpdateProductParams struct {
 	LengthMm    pgtype.Int4
 	WidthMm     pgtype.Int4
 	HeightMm    pgtype.Int4
+	Unit        string
 	SellerID    uuid.UUID
 	ID          uuid.UUID
 	Version     int64
@@ -455,6 +480,7 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) (i
 		arg.LengthMm,
 		arg.WidthMm,
 		arg.HeightMm,
+		arg.Unit,
 		arg.SellerID,
 		arg.ID,
 		arg.Version,

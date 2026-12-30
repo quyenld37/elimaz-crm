@@ -17,13 +17,20 @@ UPDATE catalog.products
 SET length_mm = sqlc.narg(length_mm)::int, width_mm = sqlc.narg(width_mm)::int, height_mm = sqlc.narg(height_mm)::int
 WHERE seller_id = @seller_id AND id = @id;
 
+-- name: SetProductUnit :exec
+-- Đơn vị tính của mẫu vừa tạo trong cùng transaction (HD-2, migration 0895), chỉ gọi khi khác mặc định của cột
+-- ("Chiếc"). Không tăng version, như SetProductMeasure; sửa sau đó đi qua UpdateProduct.
+UPDATE catalog.products
+SET unit = @unit
+WHERE seller_id = @seller_id AND id = @id;
+
 -- name: GetProduct :one
-SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm
+SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit
 FROM catalog.products
 WHERE seller_id = @seller_id AND id = @id AND deleted_at IS NULL;
 
 -- name: LockProduct :one
-SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm
+SELECT id, seller_id, code, name, description, article, status, version, length_mm, width_mm, height_mm, unit
 FROM catalog.products
 WHERE seller_id = @seller_id AND id = @id AND deleted_at IS NULL
 FOR UPDATE;
@@ -33,6 +40,7 @@ FOR UPDATE;
 UPDATE catalog.products
 SET name = @name, name_search = @name_search, description = @description, article = @article, status = @status::text,
     length_mm = sqlc.narg(length_mm)::int, width_mm = sqlc.narg(width_mm)::int, height_mm = sqlc.narg(height_mm)::int,
+    unit = @unit,
     published_at = CASE WHEN @status::text = 'draft' THEN NULL
                         WHEN status = 'draft' AND @status::text = 'active' THEN now()
                         ELSE published_at END,

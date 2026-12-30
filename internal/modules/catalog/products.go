@@ -76,6 +76,11 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 			return Product{}, fmt.Errorf("ghi số đo của mẫu: %w", err)
 		}
 	}
+	if p.Unit != DefaultUnit {
+		if err := q.SetProductUnit(ctx, store.SetProductUnitParams{SellerID: p.SellerID, ID: p.ID, Unit: p.Unit}); err != nil {
+			return Product{}, fmt.Errorf("ghi đơn vị tính của mẫu: %w", err)
+		}
+	}
 	p.Variants = make([]Variant, 0, len(vs))
 	for _, v := range vs {
 		created, err := w.insertVariant(ctx, tx, actor.TenantID, p.SellerID, p.ID, v)
@@ -98,7 +103,7 @@ func (w Writer) CreateProduct(ctx context.Context, tx pgx.Tx, in ProductInput, a
 	return p, nil
 }
 
-// UpdateProduct sửa tên, mô tả, bài viết, trạng thái, số đo của mẫu id của người bán sellerID khi version còn khớp; version tăng 1. Khóa dòng mẫu
+// UpdateProduct sửa tên, mô tả, bài viết, trạng thái, số đo, đơn vị tính của mẫu id của người bán sellerID khi version còn khớp; version tăng 1. Khóa dòng mẫu
 // trước khi so version (hai người cùng version: đúng một người thành công). Lỗi: ErrNotFound, ErrVersionConflict,
 // ErrInvalidInput, ErrInvalidMeasure, ErrInvalidArticle (gồm khối image mới trỏ tệp không phải ảnh sản phẩm ready của
 // tenant), ErrProductChangeForbidden (patch.KeepStatus, KeepFields), NotReadyForShelfError (patch.CheckShelf). published_at
@@ -115,7 +120,7 @@ func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 	}
 	in := ProductInput{
 		SellerID: before.SellerID, Code: before.Code, Name: before.Name, Description: before.Description,
-		Status: before.Status, Measure: before.Measure,
+		Status: before.Status, Measure: before.Measure, Unit: &before.Unit,
 	}
 	in.Article, err = json.Marshal(before.Article)
 	if err != nil {
@@ -136,6 +141,9 @@ func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 	if patch.Measure != nil {
 		in.Measure = *patch.Measure
 	}
+	if patch.Unit != nil {
+		in.Unit = patch.Unit
+	}
 	after, stored, err := newProduct(in)
 	if err != nil {
 		return Product{}, err
@@ -154,6 +162,7 @@ func (w Writer) UpdateProduct(ctx context.Context, tx pgx.Tx, sellerID, id uuid.
 		SellerID: sellerID, ID: id, Version: version, Name: after.Name, NameSearch: textnorm.Fold(after.Name), Description: after.Description,
 		Article: stored, Status: string(after.Status),
 		LengthMm: optInt4(after.Measure.Length), WidthMm: optInt4(after.Measure.Width), HeightMm: optInt4(after.Measure.Height),
+		Unit: after.Unit,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Product{}, ErrVersionConflict // không xảy ra khi đã giữ khóa dòng; giữ để an toàn
@@ -230,6 +239,7 @@ func productFromRow(row store.LockProductRow) (Product, error) {
 		ID: row.ID, SellerID: row.SellerID, Code: row.Code, Name: row.Name, Description: row.Description,
 		Article: blocks, Status: ProductStatus(row.Status), Version: row.Version,
 		Measure: MeasureMm{Length: optIntOf(row.LengthMm), Width: optIntOf(row.WidthMm), Height: optIntOf(row.HeightMm)},
+		Unit:    row.Unit,
 	}, nil
 }
 
@@ -244,8 +254,12 @@ func newProduct(in ProductInput) (Product, []byte, error) {
 	if status == "" {
 		status = StatusDraft
 	}
+	unit := DefaultUnit
+	if in.Unit != nil {
+		unit = strings.TrimSpace(*in.Unit)
+	}
 	switch {
-	case !ok, !validLine(name, maxName), !validDescription(in.Description),
+	case !ok, !validLine(name, maxName), !validDescription(in.Description), unit != "" && !validLine(unit, MaxUnit),
 		status != StatusDraft && status != StatusActive && status != StatusOutOfStock && status != StatusDiscontinued:
 		return Product{}, nil, ErrInvalidInput
 	case !in.Measure.valid():
@@ -261,7 +275,7 @@ func newProduct(in ProductInput) (Product, []byte, error) {
 	}
 	return Product{
 		SellerID: in.SellerID, Code: code, Name: name, Description: in.Description, Article: blocks,
-		Status: status, Measure: in.Measure.clone(),
+		Status: status, Measure: in.Measure.clone(), Unit: unit,
 	}, stored, nil
 }
 
