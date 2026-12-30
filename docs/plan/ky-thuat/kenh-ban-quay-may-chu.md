@@ -286,3 +286,10 @@ thu, sổ kho, hồ sơ khách. Ghi kết quả vào `docs/bang-chung/kenh-ban/R
 - `internal/modules/order/returns.go:393` chép kênh đơn gốc sang đơn đổi: luồng đổi hàng online (`order.return`) trên
   một hóa đơn `store` sẽ bị `Create` từ chối bằng lỗi đầu vào chung. Q-3 chặn rõ (hóa đơn quầy chỉ trả, đổi qua
   `pos`), có test.
+
+## Ghi chú từ reviewer Q-3 (30/12)
+
+- Q-4 thêm vào test: `TestStoreSale_InvisibleToFulfillment` gọi cả `OnShipmentEvent`, đối soát COD, tự gửi hãng;
+  `TestSell_Replay` thêm ca hàm chạy lại giữa chừng và hai yêu cầu cùng khóa chạy song song.
+- Q-6: SĐT chưa có hồ sơ thì màn bắt nhập tên trước khi Lưu (máy chủ từ chối bằng lỗi đầu vào chung); gửi cả
+  `customerId` lẫn SĐT của khách khác thì hóa đơn lập cho khách đã chọn, không có cảnh báo.
