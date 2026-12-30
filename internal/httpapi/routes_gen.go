@@ -516,6 +516,8 @@ var Routes = []Route{
 	{Method: "POST", Pattern: "POST /api/v1/returns/{returnId}/cancel", OperationID: "cancelReturn", Permission: "order.return", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/returns/{returnId}/close", OperationID: "closeReturn", Permission: "order.return", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/returns/{returnId}/receive", OperationID: "receiveReturn", Permission: "order.return.receive", Write: true, IdempotencyMode: "required", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/settings/loyalty", OperationID: "getLoyaltySettings", Authenticated: true, Auth: "access"},
+	{Method: "PUT", Pattern: "PUT /api/v1/settings/loyalty", OperationID: "putLoyaltySettings", Permission: "promotion.loyalty.manage", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/settings/print-templates", OperationID: "getPrintTemplates", Authenticated: true, Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/settings/print-templates/history", OperationID: "listPrintTemplateHistory", Permission: "print.templates.read", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/settings/print-templates/history/{id}", OperationID: "getPrintTemplateVersion", Permission: "print.templates.read", Auth: "access"},

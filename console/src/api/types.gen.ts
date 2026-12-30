@@ -5776,6 +5776,67 @@ export type PutShopProfileRequest = {
 };
 
 /**
+ * Cài đặt tích và tiêu điểm của shop.
+ */
+export type LoyaltySettings = {
+    enabled: boolean;
+    /**
+     * Số đồng cho 1 điểm
+     */
+    earnUnit: number;
+    /**
+     * 1 điểm đáng bao nhiêu đồng
+     */
+    redeemValue: number;
+    /**
+     * Số điểm tiêu ít nhất mỗi lần
+     */
+    minRedeem: number;
+    /**
+     * Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn
+     */
+    maxRedeemPct: number;
+    /**
+     * Không tích cho đơn có chiết khấu hoặc mã giảm giá
+     */
+    skipDiscounted: boolean;
+    /**
+     * Không tích cho đơn có tiêu điểm
+     */
+    skipRedeemed: boolean;
+    version: number;
+};
+
+export type PutLoyaltySettingsRequest = {
+    enabled: boolean;
+    /**
+     * Số đồng cho 1 điểm
+     */
+    earnUnit: number;
+    /**
+     * 1 điểm đáng bao nhiêu đồng
+     */
+    redeemValue: number;
+    /**
+     * Số điểm tiêu ít nhất mỗi lần
+     */
+    minRedeem: number;
+    /**
+     * Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn
+     */
+    maxRedeemPct: number;
+    /**
+     * Không tích cho đơn có chiết khấu hoặc mã giảm giá
+     */
+    skipDiscounted: boolean;
+    /**
+     * Không tích cho đơn có tiêu điểm
+     */
+    skipRedeemed: boolean;
+    version: number;
+};
+
+/**
  * Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5
  */
 export type PrintKind = 'a4' | 'a5' | 'a4x4' | 'k80' | 'nhan' | 'tra';
@@ -13020,6 +13081,62 @@ export type PutShopProfileResponses = {
 };
 
 export type PutShopProfileResponse = PutShopProfileResponses[keyof PutShopProfileResponses];
+
+export type GetLoyaltySettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/loyalty';
+};
+
+export type GetLoyaltySettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetLoyaltySettingsError = GetLoyaltySettingsErrors[keyof GetLoyaltySettingsErrors];
+
+export type GetLoyaltySettingsResponses = {
+    /**
+     * getLoyaltySettings
+     */
+    200: LoyaltySettings;
+};
+
+export type GetLoyaltySettingsResponse = GetLoyaltySettingsResponses[keyof GetLoyaltySettingsResponses];
+
+export type PutLoyaltySettingsData = {
+    body: PutLoyaltySettingsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/settings/loyalty';
+};
+
+export type PutLoyaltySettingsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutLoyaltySettingsError = PutLoyaltySettingsErrors[keyof PutLoyaltySettingsErrors];
+
+export type PutLoyaltySettingsResponses = {
+    /**
+     * putLoyaltySettings
+     */
+    200: LoyaltySettings;
+};
+
+export type PutLoyaltySettingsResponse = PutLoyaltySettingsResponses[keyof PutLoyaltySettingsResponses];
 
 export type StreamData = {
     body?: never;

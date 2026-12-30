@@ -1458,6 +1458,12 @@ type Handler interface {
 	//
 	// GET /api/v1/content/looks
 	GetLooks(ctx context.Context, params GetLooksParams) (GetLooksRes, error)
+	// GetLoyaltySettings implements getLoyaltySettings operation.
+	//
+	// Chỉ cần đăng nhập: form lên đơn cần đọc.
+	//
+	// GET /api/v1/settings/loyalty
+	GetLoyaltySettings(ctx context.Context) (GetLoyaltySettingsRes, error)
 	// GetMe implements getMe operation.
 	//
 	// Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -2859,6 +2865,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/customer-tags/{tagId}/rule
 	PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (PutCustomerTagRuleRes, error)
+	// PutLoyaltySettings implements putLoyaltySettings operation.
+	//
+	// Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;
+	// redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.
+	//
+	// PUT /api/v1/settings/loyalty
+	PutLoyaltySettings(ctx context.Context, req *PutLoyaltySettingsRequest, params PutLoyaltySettingsParams) (PutLoyaltySettingsRes, error)
 	// PutShopProfile implements putShopProfile operation.
 	//
 	// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;

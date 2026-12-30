@@ -1015,6 +1015,43 @@ paths:
                 $ref: "#/components/schemas/ShopProfile"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/settings/loyalty:
+    get:
+      operationId: getLoyaltySettings
+      summary: 'Cài đặt tích điểm; chưa lưu thì số mặc định, chương trình tắt, version 0 (TD-1)'
+      description: 'Chỉ cần đăng nhập: form lên đơn cần đọc.'
+      x-authenticated: true
+      responses:
+        "200":
+          description: getLoyaltySettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltySettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putLoyaltySettings
+      summary: 'Ghi cài đặt tích điểm khi version còn khớp (sai → 409 version_conflict) (TD-1)'
+      description: 'Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000; redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.'
+      x-permission: promotion.loyalty.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutLoyaltySettingsRequest"
+      responses:
+        "200":
+          description: putLoyaltySettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltySettings"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -24626,6 +24663,32 @@ components:
         address: {type: string, maxLength: 300}
         business:
           $ref: "#/components/schemas/ShopBusinessProfile"
+    LoyaltySettings:
+      type: object
+      required: [enabled, earnUnit, redeemValue, minRedeem, maxRedeemPct, skipDiscounted, skipRedeemed, version]
+      description: Cài đặt tích và tiêu điểm của shop.
+      properties:
+        enabled: {type: boolean}
+        earnUnit: {type: integer, format: int64, maximum: 9007199254740991, description: 'Số đồng cho 1 điểm'}
+        redeemValue: {type: integer, format: int64, maximum: 9007199254740991, description: '1 điểm đáng bao nhiêu đồng'}
+        minRedeem: {type: integer, description: 'Số điểm tiêu ít nhất mỗi lần'}
+        maxRedeemPct: {type: integer, description: 'Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn'}
+        skipDiscounted: {type: boolean, description: 'Không tích cho đơn có chiết khấu hoặc mã giảm giá'}
+        skipRedeemed: {type: boolean, description: 'Không tích cho đơn có tiêu điểm'}
+        version: {type: integer, format: int64}
+    PutLoyaltySettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [enabled, earnUnit, redeemValue, minRedeem, maxRedeemPct, skipDiscounted, skipRedeemed, version]
+      properties:
+        enabled: {type: boolean}
+        earnUnit: {type: integer, format: int64, maximum: 9007199254740991, description: 'Số đồng cho 1 điểm'}
+        redeemValue: {type: integer, format: int64, maximum: 9007199254740991, description: '1 điểm đáng bao nhiêu đồng'}
+        minRedeem: {type: integer, description: 'Số điểm tiêu ít nhất mỗi lần'}
+        maxRedeemPct: {type: integer, description: 'Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn'}
+        skipDiscounted: {type: boolean, description: 'Không tích cho đơn có chiết khấu hoặc mã giảm giá'}
+        skipRedeemed: {type: boolean, description: 'Không tích cho đơn có tiêu điểm'}
+        version: {type: integer, format: int64, minimum: 0}
     PrintKind:
       type: string
       enum: [a4, a5, a4x4, k80, nhan, tra]
