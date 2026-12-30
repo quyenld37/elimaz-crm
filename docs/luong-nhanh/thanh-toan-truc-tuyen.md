@@ -102,5 +102,6 @@ Chủ shop duyệt nội dung tệp này và cả 8 đề xuất:
 7. **Đặt cọc một phần:** khóa ở đợt này.
 8. **Hoàn tiền:** chuyển khoản tay, ghi trên web hoàn trong 3 ngày làm việc.
 9. **Sửa tiền đơn đang chờ chuyển khoản** (chốt thêm 30/12): CRM tự tạo mã QR mới cho số tiền mới, giữ hạn 30 phút cũ; khách chuyển theo mã cũ thì giao dịch vào Cần xử lý.
+10. **Băng mất kết nối SePay** (chốt thêm 30/12): ai mở được màn Xác nhận thanh toán cũng thấy, không chỉ chủ shop; băng chỉ ghi trạng thái, không lộ khóa hay số tài khoản.
 
 Plan: `docs/plan/thanh-toan-truc-tuyen.md`.

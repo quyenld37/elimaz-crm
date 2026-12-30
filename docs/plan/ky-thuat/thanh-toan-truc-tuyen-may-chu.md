@@ -257,6 +257,8 @@ type Provider interface { // module không nhập net/http; lớp nối nằm �
 
 ## PR TT-7. Màn Xác nhận thanh toán và xử lý tiền lệch
 
+**Chủ shop chốt 30/12/2026 ("Có, cho thấy"):** băng "Đang mất kết nối với SePay" hiện cho mọi người mở được màn Xác nhận thanh toán, không chỉ chủ shop. Thêm `GET /api/v1/payments/connection-status` (`getPaymentConnectionStatus`), quyền như đọc danh sách giao dịch, chỉ trả `{connected, since, lastTransactionAt}`; không trả số tài khoản, khóa hay tên nhà cung cấp chi tiết. Test: `TestConnectionStatus_NoSecretsNoAccountNumber`, `TestConnectionStatus_NeedsTxnReadPermission`.
+
 **Model:** Opus. **Tệp:** tạo `internal/modules/cash/bank_resolve.go` và test, `internal/queries/bank_transactions_dynsql.go` và test, `internal/httpapi/handlers_bank_transactions.go` và test; sửa `queries/cash/bank_transactions.sql`, `openapi/openapi.yaml`, `internal/httpapi/errors_cash.go`, `errors_snapshot_test.go`.
 
 - Đọc (quyền `cash.payments.record`): `listBankTransactions` (lọc `tab` = `all | waiting | paid | review`, ngày, khoảng tiền, mã hoặc nội dung, ID đơn, số tài khoản; phân trang con trỏ), `countBankTransactions` (bốn số). Tab `waiting` là các **lượt** `pending` (chưa có giao dịch): cùng hình dòng, các ô giao dịch rỗng. `exportBankTransactions` → tệp CSV theo bộ lọc, `x-idempotency: exempt`.
