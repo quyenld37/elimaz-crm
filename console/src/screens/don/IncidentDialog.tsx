@@ -94,19 +94,28 @@ function Loss({ orderId, ...p }: Props & { orderId: string }) {
   );
 }
 
+/** Phần đầu của popup Ghi kết quả khi chưa rõ hãng đã tạo hay đã hủy. */
+function resultHead(it: ShipmentReviewItem) {
+  const { carrier, title, todo } = incidentOf(it);
+  const head = {
+    icon: SearchCheck,
+    tone: "warning",
+    title: `Ghi kết quả, đơn ${it.orderCode}`,
+    text: `${title}. ${todo}.`,
+  } as const;
+  return { carrier, head };
+}
+
 function Created({ it, onClose }: Props) {
   const done = useDone(it, onClose);
   const [code, setCode] = useState("");
-  const { carrier, title, todo } = incidentOf(it);
+  const { carrier, head } = resultHead(it);
   const write = useWriteAction((key, b: { result: "created" | "not_created"; trackingCode?: string; reason: string }) =>
     unwrap(resolveShipmentCreate({ path: { id: it.shipmentId }, body: b, headers: { "Idempotency-Key": key } })),
   );
   return (
     <ResultDialog
-      icon={SearchCheck}
-      tone="warning"
-      title={`Ghi kết quả, đơn ${it.orderCode}`}
-      text={`${title}. ${todo}.`}
+      {...head}
       question={`Trên trang ${carrier} có đơn này không?`}
       options={[
         {
@@ -162,16 +171,13 @@ function Created({ it, onClose }: Props) {
 
 function Cancelled({ it, onClose }: Props) {
   const done = useDone(it, onClose);
-  const { carrier, title, todo } = incidentOf(it);
+  const { carrier, head } = resultHead(it);
   const write = useWriteAction((key, b: { result: "cancelled" | "not_cancelled"; reason: string }) =>
     unwrap(resolveShipmentCancel({ path: { id: it.shipmentId }, body: b, headers: { "Idempotency-Key": key } })),
   );
   return (
     <ResultDialog
-      icon={SearchCheck}
-      tone="warning"
-      title={`Ghi kết quả, đơn ${it.orderCode}`}
-      text={`${title}. ${todo}.`}
+      {...head}
       question={`${carrier === "hãng" ? "Hãng" : carrier} đã hủy vận đơn chưa?`}
       options={[
         {
