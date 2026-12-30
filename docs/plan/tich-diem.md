@@ -26,7 +26,8 @@ khách có bao nhiêu điểm, hạng gì, và điểm đó từ đâu ra.
 
 - **Tiền tính điểm của một đơn** = tiền hàng khách thực trả: sau chiết khấu, sau mã giảm giá, sau điểm đã tiêu; không
   tính phí ship.
-- **Điểm cộng** = tiền tính điểm ÷ 10.000 × hệ số của hạng lúc đơn giao thành công, **làm tròn xuống**.
+- **Điểm cộng** = tiền tính điểm ÷ 10.000 × hệ số của hạng lúc đơn giao thành công, **làm tròn xuống**. Hạng lúc đó
+  tính gồm cả đơn này: đơn làm khách lên hạng thì tích theo hạng mới.
   Ví dụ: đơn 450.000đ, khách hạng Vàng (×2) → 90 điểm, đáng 9.000đ.
 - **Cộng khi nào:** lúc đơn chuyển Thành công. Mỗi đơn chỉ cộng một lần.
 - **Trừ lại:** trả hàng một phần → trừ theo phần tiền trả. Đơn hoàn, hủy sau khi đã cộng → trừ hết điểm đã cộng, trả
@@ -233,7 +234,7 @@ khách 99 điểm, khách hạng cao nhất, tên dài, chương trình tắt. G
 
 ## Việc 8. Máy chủ (vùng tiền)
 
-Không có màn. Viết `ky-thuat/tich-diem-may-chu.md` trước khi làm; mỗi phần một pull request, có test, qua `reviewer`.
+Không có màn. Plan kỹ thuật: `ky-thuat/tich-diem-may-chu.md` (6 pull request, TD-1 đến TD-6); mỗi phần một pull request, có test, qua `reviewer`.
 
 - Bảng cài đặt, bảng hạng, sổ điểm chỉ thêm dòng; số dư mỗi khách không bao giờ âm.
 - Cộng điểm khi đơn Thành công, mỗi đơn một lần dù trạng thái nhảy lại; trừ khi trả hàng, hoàn, hủy.
@@ -270,5 +271,6 @@ Trên máy chủ thật, bằng dữ liệu thử:
 | Điều chưa rõ | Tạm làm |
 |---|---|
 | Mức tiền của 5 hạng theo 12 tháng | Tạm: 0 · 2 triệu · 5 triệu · 10 triệu · 20 triệu. Sửa được trên màn, chủ shop cho số khi chốt giao diện |
-| Ai được sửa cài đặt, ai được tặng/trừ điểm | Tạm: cài đặt và hạng cho Giám đốc, Cửa hàng trưởng; tặng/trừ điểm thêm Trưởng nhóm CSKH |
+| Ai được sửa cài đặt, ai được tặng/trừ điểm | Tạm: cài đặt và hạng theo mặc định của Nhanh ở dòng "Cài đặt tích điểm" (Kiểm soát viên, Trưởng nhóm CSKH); tặng/trừ điểm chỉ chủ shop, cấp thêm cho ai thì cấp ở màn Phân quyền |
+| Khách trả hàng có được trả lại điểm đã tiêu không | Tạm: không, giống coupon. Chỉ trả lại khi hủy đơn hoặc hãng hoàn hàng về |
 | Đơn đã gửi hãng có cho đổi số điểm tiêu không | Tạm: không, vì tiền thu hộ đã chốt với hãng |

@@ -235,3 +235,43 @@ Plan: `website-man-hinh.md`, `website-may-chu.md`.
 | Màn 9 | Nối API thật | Sonnet | ✅ Đã pass | 28/12 | Pull request 197, 247 đã gộp; lưu, tải lại, xóa banner, bộ phối, cài đặt trên trang thật đạt (pull request 249) |
 | Việc 10 | Website chuyển sang lấy dữ liệu từ CRM |  | 🔒 Khóa |  |  |
 | Việc 11 | Website thứ hai, các khối khác |  | 🔒 Khóa |  |  |
+
+## Tích điểm, hạng thành viên
+
+Plan: `../tich-diem.md`, `tich-diem-may-chu.md`. Plan module và plan kỹ thuật chờ chủ shop duyệt (30/12).
+
+| Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
+|---|---|---|---|---|---|
+| Màn 1 | Cài đặt tích điểm | Sonnet | ⬜ Chưa |  |  |
+| Màn 2 | Cấp độ khách hàng | Sonnet | ⬜ Chưa |  |  |
+| Màn 3 | Điểm và hạng ở Khách hàng, Sổ điểm | Sonnet | ⬜ Chưa |  |  |
+| Màn 4 | Tặng, trừ điểm tay | Sonnet | ⬜ Chưa |  |  |
+| Màn 5 | Tiêu điểm khi lên đơn, sửa đơn | Opus | ⬜ Chưa |  |  |
+| Màn 6 | Cột Tiêu điểm ở Báo cáo doanh thu | Haiku | ⬜ Chưa |  |  |
+| Màn 7 | Menu, quyền, tự kiểm | Opus | ⬜ Chưa |  |  |
+| TD-1 | Cài đặt và hai quyền | Sonnet | ⬜ Chưa |  |  |
+| TD-2 | Hạng khách | Opus | ⬜ Chưa |  |  |
+| TD-3 | Sổ điểm, số dư, tặng/trừ tay | Opus | ⬜ Chưa |  |  |
+| TD-4 | Cộng, trừ điểm theo đơn | Opus | ⬜ Chưa |  |  |
+| TD-5 | Tiêu điểm trong đơn | Opus | ⬜ Chưa |  |  |
+| TD-6 | Báo cáo doanh thu, kiểm hoa hồng CTV | Sonnet | ⬜ Chưa |  |  |
+| Màn 9 | Nối API thật, chạy thử trọn luồng | Opus | ⬜ Chưa |  |  |
+
+## Đối soát COD
+
+Plan: `../tien-cod.md` bản 2, `doi-soat-may-chu.md`. Plan module và plan kỹ thuật chờ chủ shop duyệt (30/12).
+
+| Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
+|---|---|---|---|---|---|
+| Màn 1 | Menu và khung màn bốn tab | Haiku | ⬜ Chưa |  |  |
+| Màn 2 | Danh sách đối soát, nhập tệp | Sonnet | ⬜ Chưa |  |  |
+| Màn 3 | Xem, khớp và chốt | Opus | ⬜ Chưa |  |  |
+| Màn 4 | Lệch đối soát | Opus | ⬜ Chưa |  |  |
+| Màn 5 | Chưa chuyển tiền | Sonnet | ⬜ Chưa |  |  |
+| Màn 6 | Tiền phải hoàn khách | Sonnet | ⬜ Chưa |  |  |
+| Màn 7 | Tự kiểm | Opus | ⬜ Chưa |  |  |
+| DS-1 | Ngày đối soát, Ghi chú, lọc và tổng | Sonnet | ⬜ Chưa |  |  |
+| DS-2 | Tải tệp mẫu | Sonnet | ⬜ Chưa |  |  |
+| DS-3 | Quyền cho kế toán | Opus | ⬜ Chưa |  |  |
+| DS-4 | Chặn chốt bảng kê không ghi được dòng nào | Sonnet | ⬜ Chưa |  |  |
+| Màn 9 | Nối API thật, chạy thử trọn luồng | Opus | ⬜ Chưa |  |  |
