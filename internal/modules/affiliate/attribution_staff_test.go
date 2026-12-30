@@ -256,9 +256,7 @@ func TestSetAttribution_New(t *testing.T) {
 // Bỏ CTV: giữ CTV cũ trên ghi nhận nhưng không tính; giao xong cũng không vào sổ.
 func TestSetAttribution_Remove(t *testing.T) {
 	t.Parallel()
-	e := newFlowEnv(t)
-	f := e.ctv(e.open(), "wa_1", "Nguyễn Văn Nam", "0912345678")
-	o := e.webOrder(map[string]string{"typedCode": f.Code.String}, "0901111222", t0)
+	e, f, o := newCodeOrder(t)
 	e.wantMoney("trước khi bỏ", f.ID, affiliate.Balances{Estimated: orderCommission}, 0)
 
 	e.app(e.assign(o.ID, nil, e.attribution(o.ID).Version, false))

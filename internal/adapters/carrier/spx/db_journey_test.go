@@ -35,7 +35,7 @@ import (
 
 const journeyCOD = 280000
 
-// dbEnv: tenant A có tài khoản SPX active, worker chạy lệnh và consumer thật của fulfillment, cùng consumer sổ COD.
+// dbEnv: tenant A có tài khoản SPX active, worker chạy lệnh và consumer thật của fulfillment, cùng consumer sổ COD, tiền hoàn.
 type dbEnv struct {
 	*env
 
@@ -46,6 +46,7 @@ type dbEnv struct {
 	now          time.Time // đồng hồ của Service, chỉ đổi giữa hai lần chạy worker
 	reg          *events.Registry
 	svc          *fulfillment.Service
+	cash         *cash.Service
 	worker       *queue.Worker
 }
 
@@ -63,8 +64,12 @@ func newDBEnv(t *testing.T) *dbEnv {
 		DB: e.staff.App, Queue: queue.NewQueue(), Events: e.reg, Bus: &realtimetest.RecordingBus{}, Carriers: carriers,
 		Keys: keys, Now: func() time.Time { return e.now },
 	})
-	e.svc = m.Service
-	for _, c := range append(m.Consumers(), cash.Consumer{}) {
+	money := cash.New(cash.Deps{
+		DB: e.staff.App, Queue: queue.NewQueue(), Events: e.reg, Bus: &realtimetest.RecordingBus{},
+		Now: func() time.Time { return e.now },
+	})
+	e.svc, e.cash = m.Service, money.Service
+	for _, c := range append(m.Consumers(), money.Consumers()...) {
 		if err := e.reg.Register(c); err != nil {
 			t.Fatal(err)
 		}
@@ -176,6 +181,12 @@ func (w world) withReview(kinds string) world { w.review = kinds; return w }
 // send tạo đơn, gửi SPX và kiểm vận đơn đã có mã hãng, đang chờ lấy.
 func (e *dbEnv) send(t *testing.T) *parcel {
 	t.Helper()
+	return e.sendPaid(t, 0)
+}
+
+// sendPaid như send, khách đã cọc deposit trước khi gửi (0: không cọc).
+func (e *dbEnv) sendPaid(t *testing.T, deposit int64) *parcel {
+	t.Helper()
 	p := &parcel{t: t, e: e, start: e.now}
 	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
 		p.variant = e.shop.Variant(t, tx, e.shop.Seller, 250000, 5)
@@ -187,6 +198,13 @@ func (e *dbEnv) send(t *testing.T) *parcel {
 		}, order.ItemInput{VariantID: p.variant, Qty: 1})
 		if err != nil {
 			return err //nolint:wrapcheck // test
+		}
+		if deposit > 0 {
+			if _, err := e.cash.RecordPayment(t.Context(), tx, e.tenant, cash.PaymentInput{
+				OrderID: o.ID, Method: cash.MethodDeposit, Amount: deposit, Reference: "CK-0001",
+			}, cash.Actor{Type: cash.ActorStaff, ID: e.user}); err != nil {
+				return err //nolint:wrapcheck // test
+			}
 		}
 		v, err := e.svc.Ship(t.Context(), tx, fulfillment.ShipInput{
 			OrderID: o.ID, CarrierAccountID: e.account, WeightGrams: 500, DeclaredValue: journeyCOD,
@@ -224,6 +242,14 @@ func (p *parcel) push(code string, hour int) {
 	p.e.srv.Push(p.tracking, fulfillment.CarrierEvent{
 		RawStatus: code, OccurredAt: p.start.Add(time.Duration(hour) * time.Hour),
 	})
+}
+
+// pushAll để SPX báo lần lượt các mã, cách nhau một giờ như push.
+func (p *parcel) pushAll(codes []string) {
+	p.t.Helper()
+	for i, code := range codes {
+		p.push(code, i+1)
+	}
 }
 
 // sync tra vận đơn một lần (nút "Tra lại"), phải tra được. Đồng hồ nhích một phút vì tra lại trong cùng phút là một việc.
@@ -352,22 +378,23 @@ func TestDB_EveryCodeFromAwaitingPickup(t *testing.T) {
 	}
 }
 
-// SPX không có mã "giao thất bại": lần giao hỏng là 3001, CRM giữ Đang chuyển và mở việc Cần xem.
+// SPX không có mã "giao thất bại": lần giao hỏng là 3001, CRM giữ Đang chuyển và mở việc Cần xem;
+// SPX báo tiếp mã CRM hiểu thì việc tự đóng.
 func TestDB_FailedAttemptThenDelivered(t *testing.T) {
 	t.Parallel()
 	p := newDBEnv(t).send(t)
 	p.step("2001", 1, shippingWorld())
 	p.step("2006", 2, shippingWorld())
 	p.step("3001", 3, shippingWorld().withReview("unmapped_status"))
-	p.step("2006", 4, shippingWorld().withReview("unmapped_status"))
-	p.step("4001", 5, deliveredWorld().withReview("unmapped_status"))
+	p.step("2006", 4, shippingWorld())
+	p.step("4001", 5, deliveredWorld())
 }
 
 func TestDB_FailedAttemptThenReturnedToWarehouse(t *testing.T) {
 	t.Parallel()
 	e := newDBEnv(t)
 	p := e.send(t)
-	back := returningWorld().withReview("unmapped_status")
+	back := returningWorld()
 	p.step("2001", 1, shippingWorld())
 	p.step("3001", 2, shippingWorld().withReview("unmapped_status"))
 	p.step("6001", 3, back)
@@ -401,13 +428,11 @@ func TestDB_RepeatedSyncChangesNothing(t *testing.T) {
 	}{
 		{"đang chuyển", []string{"2001", "2006"}, shippingWorld()},
 		{"đã giao", []string{"2001", "2006", "4001"}, deliveredWorld()},
-		{"đang hoàn, có mã lạ", []string{"2001", "3001", "6001"}, returningWorld().withReview("unmapped_status")},
+		{"đang hoàn, có mã lạ", []string{"2001", "3001", "6001"}, returningWorld()},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := e.send(t)
-			for i, code := range c.codes {
-				p.push(code, i+1)
-			}
+			p.pushAll(c.codes)
 			p.sync()
 			p.is("lần tra đầu", c.want)
 			rows := func() [4]int {
@@ -468,7 +493,7 @@ func TestDB_OutOfOrderAndLateEvents(t *testing.T) {
 	}
 }
 
-// Mã lạ không chặn mã rõ tới sau, kể cả mã rõ có giờ xảy ra trước mã lạ. Việc Cần xem ở lại cho người đóng.
+// Mã lạ không chặn mã rõ tới sau, kể cả mã rõ có giờ xảy ra trước mã lạ. Việc Cần xem chỉ tự đóng khi mã rõ xảy ra sau mã lạ.
 func TestDB_UnknownCodeThenKnown(t *testing.T) {
 	t.Parallel()
 	p := newDBEnv(t).send(t)
@@ -476,7 +501,35 @@ func TestDB_UnknownCodeThenKnown(t *testing.T) {
 	p.step("9999", 5, waitingWorld().withReview(review))
 	p.step("2001", 3, shippingWorld().withReview(review))
 	p.step("8888", 6, shippingWorld().withReview(review)) // đã có việc mở cùng loại: không mở thêm
-	p.step("4001", 7, deliveredWorld().withReview(review))
+	p.step("4001", 7, deliveredWorld())
+}
+
+// cancelOrder: nhân viên hủy đơn của kiện theo ý khách; worker chưa chạy nên SPX chưa được gọi.
+func (p *parcel) cancelOrder() {
+	p.t.Helper()
+	p.e.app(p.t, func(tx pgx.Tx) error {
+		o, err := order.Get(p.t.Context(), tx, p.e.shop.Seller, p.order)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = p.e.writer().Cancel(p.t.Context(), tx, p.e.shop.Seller, o.ID, o.Version, "", order.CancelCustomerChangedMind, "",
+			p.e.staffActor(), p.e.now)
+		return err //nolint:wrapcheck // test
+	})
+	asked := waitingWorld()
+	asked.order = order.StatusCancelRequested
+	p.is("chờ SPX trả lời", asked)
+}
+
+// refunds là các khoản phải hoàn của đơn.
+func (p *parcel) refunds() []cash.RefundObligation {
+	p.t.Helper()
+	var out []cash.RefundObligation
+	p.e.app(p.t, func(tx pgx.Tx) (err error) {
+		out, _, err = p.e.cash.ListRefundObligations(p.t.Context(), tx, p.e.shop.Seller, cash.RefundFilter{OrderID: &p.order}, nil, 10)
+		return err //nolint:wrapcheck // test
+	})
+	return out
 }
 
 // Khách hủy đơn đang chờ lấy: CRM gọi SPX hủy một lần, SPX trả 7001 → đơn hủy, tồn nhả, không bút toán COD.
@@ -484,22 +537,62 @@ func TestDB_OrderCancelAcceptedBySPX(t *testing.T) {
 	t.Parallel()
 	e := newDBEnv(t)
 	p := e.send(t)
-	e.app(t, func(tx pgx.Tx) error {
-		o, err := order.Get(t.Context(), tx, e.shop.Seller, p.order)
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err = e.writer().Cancel(t.Context(), tx, e.shop.Seller, o.ID, o.Version, "", order.CancelCustomerChangedMind, "",
-			e.staffActor(), e.now)
-		return err //nolint:wrapcheck // test
-	})
-	asked := waitingWorld()
-	asked.order = order.StatusCancelRequested
-	p.is("chờ SPX trả lời", asked)
+	p.cancelOrder()
 	e.drain(t)
 	p.is("SPX đã nhận hủy", world{ship: "cancelled", order: order.StatusCancelled, stock: [3]int32{5, 0, 0}})
 	if n := e.srv.Calls(carriertest.OpCancel); n != 1 {
 		t.Errorf("gọi SPX hủy %d lần, muốn 1", n)
+	}
+}
+
+// Đơn đã cọc 100.000 và đã gửi SPX: khoản hoàn cọc chỉ mở khi SPX nhận hủy (đơn cancelled), đúng số cọc, một khoản.
+func TestDB_DepositRefundedWhenSPXAcceptsCancel(t *testing.T) {
+	t.Parallel()
+	const deposit = 100000
+	e := newDBEnv(t)
+	p := e.sendPaid(t, deposit)
+	p.cancelOrder()
+	if obs := p.refunds(); len(obs) != 0 {
+		t.Fatalf("SPX chưa trả lời mà đã có khoản hoàn: %+v", obs)
+	}
+	e.drain(t)
+	p.is("SPX đã nhận hủy", world{ship: "cancelled", order: order.StatusCancelled, stock: [3]int32{5, 0, 0}})
+	obs := p.refunds()
+	if len(obs) != 1 || obs[0].Source != cash.RefundOrderCancel || obs[0].Amount != deposit || obs[0].PaidAmount != 0 ||
+		obs[0].Status != cash.RefundOpen {
+		t.Errorf("khoản hoàn = %+v, muốn một khoản order_cancel %d đang mở", obs, deposit)
+	}
+}
+
+// SPX đã lấy hàng mà CRM chưa biết (chưa tra): SPX từ chối hủy (13002), CRM tự tra lại rồi theo hành trình thật. Vận đơn, đơn
+// không kẹt cancel_requested, đơn không bị hủy, không mở khoản hoàn cọc.
+func TestDB_CancelRejectedFollowsRealJourney(t *testing.T) {
+	t.Parallel()
+	e := newDBEnv(t)
+	for _, c := range []struct {
+		name  string
+		codes []string
+		want  world
+	}{
+		{"đã lấy hàng", []string{"2001"}, shippingWorld()},
+		{"SPX tạm giữ (3001)", []string{"2001", "3001"}, shippingWorld().withReview("unmapped_status")},
+		{"đã giao", []string{"2001", "4001"}, deliveredWorld()},
+		{"đang hoàn", []string{"2001", "6001"}, returningWorld()},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p := e.send(t)
+			p.pushAll(c.codes)
+			calls := e.srv.Calls(carriertest.OpCancel)
+			p.cancelOrder()
+			e.drain(t)
+			p.is("SPX từ chối hủy", c.want)
+			if n := e.srv.Calls(carriertest.OpCancel) - calls; n != 1 {
+				t.Errorf("gọi SPX hủy %d lần, muốn 1", n)
+			}
+			if obs := p.refunds(); len(obs) != 0 {
+				t.Errorf("đơn không hủy mà có khoản hoàn: %+v", obs)
+			}
+		})
 	}
 }
 

@@ -117,6 +117,61 @@ func TestRefund_CancelledDepositTI09(t *testing.T) {
 	checkPaySequence(t, e, o, ob)
 }
 
+// Hai người cùng hủy một đơn đã cọc, chạy song song: một người được, người kia ErrVersionConflict hay ErrInvalidTransition;
+// một sự kiện order.cancelled, hàng nhả đúng một lần (tồn 10, không còn giữ), một khoản hoàn đúng tiền cọc.
+func TestRefund_TwoCancelsAtOnce(t *testing.T) {
+	t.Parallel()
+	e := newPayEnv(t)
+	for i := range 10 {
+		o := e.orderD2()
+		e.mustRecord(o.ID, cash.MethodDeposit, 200000)
+		if ok := e.cancelTwice(o.ID); ok != 1 {
+			t.Fatalf("lần %d: %d lần hủy được, muốn 1", i, ok)
+		}
+		if n := e.count(`SELECT count(*) FROM platform.domain_events WHERE aggregate_type = 'order' AND aggregate_id = $1
+			AND topic = 'order.cancelled'`, o.ID.String()); n != 1 {
+			t.Fatalf("lần %d: %d sự kiện order.cancelled, muốn 1", i, n)
+		}
+		if n := e.staff.CountIn(t, e.tenant, `SELECT count(*) FROM inventory.stock_balances b
+			JOIN ord.order_items i ON i.variant_id = b.variant_id
+			WHERE i.order_id = $1 AND b.on_hand = 10 AND b.held = 0`, o.ID); n != 1 || e.heldReservations(o.ID) != 0 {
+			t.Fatalf("lần %d: tồn sau hủy sai (phải còn 10, không giữ)", i)
+		}
+		e.deliverConcurrently(e.orderEvent(o.ID, "order.cancelled"), 2)
+		e.wantObligation("sau hai lần hủy", e.oneObligation(o.ID), cash.RefundOpen, 200000, 0)
+	}
+}
+
+// cancelTwice hủy đơn id hai lần cùng lúc, cùng version như hai người đang mở một màn hình; trả số lần được.
+func (e *payEnv) cancelTwice(id uuid.UUID) int {
+	e.t.Helper()
+	version := e.money(id).version
+	var errs [2]error
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for i := range errs {
+		wg.Go(func() {
+			<-start
+			errs[i] = e.app(func(tx pgx.Tx) error {
+				_, err := e.w.Cancel(e.t.Context(), tx, e.seller, id, version, "", order.CancelCustomerChangedMind, "",
+					e.orderActor(), time.Now().UTC())
+				return err //nolint:wrapcheck // test
+			})
+		})
+	}
+	close(start)
+	wg.Wait()
+	refused := 0
+	for _, err := range errs {
+		if errors.Is(err, order.ErrVersionConflict) || errors.Is(err, order.ErrInvalidTransition) {
+			refused++
+		} else if err != nil {
+			e.t.Fatalf("lỗi lạ khi hủy song song: %v", err)
+		}
+	}
+	return len(errs) - refused
+}
+
 // checkCancelOpened: nghĩa vụ order_cancel 200.000 open, hàng đã nhả, giao lại vẫn một, danh sách mở có, chưa refunded.
 func checkCancelOpened(t *testing.T, e *payEnv, o order.Order, ob cash.RefundObligation) {
 	t.Helper()

@@ -14,7 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/httpapi"
 	"elimaz.com.vn/crm/internal/modules/affiliate"
+	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/realtime/realtimetest"
 )
@@ -114,11 +116,8 @@ func TestWebAffiliate_Portal(t *testing.T) {
 		if err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if f, err = w.VerifyIdentity(t.Context(), tx, f.ID, f.Version, "in_person", "gặp trực tiếp", a, now); err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err = w.Approve(t.Context(), tx, f.ID, f.Version, "", "", a, now)
-		return err //nolint:wrapcheck // test
+		_, err = verifyAndApprove(t, tx, w, f, a, now)
+		return err
 	})
 	code := body(t, e.webJSON(http.MethodGet, "/api/v1/web/affiliate/codes/nam001", track, "", "", ""), http.StatusOK)
 	if code["valid"] != true || code["code"] != "NAM001" {
@@ -157,4 +156,69 @@ func TestWebAffiliate_Portal(t *testing.T) {
 	}
 	body(t, e.webJSON(http.MethodGet, "/api/v1/web/affiliate/me/payouts", portal, "", "wa_1", ""), http.StatusOK)
 	body(t, e.webJSON(http.MethodGet, "/api/v1/web/affiliate/me/orders", portal, "", "wa_2", ""), http.StatusNotFound)
+}
+
+// Khách gõ tay mã CTV ở trang thanh toán (referralRef.typedCode): mã đúng → đơn gắn CTV, hoa hồng dự kiến 3% tiền hàng
+// (350.000 → 10.500); mã không có → đơn vẫn tạo, không gắn ai.
+func TestWebCreateOrder_TypedReferralCode(t *testing.T) {
+	t.Parallel()
+	o := newOrderEnv(t, nil)
+	now := time.Date(2027, 1, 10, 3, 0, 0, 0, time.UTC) // sau khi chương trình và CTV đã duyệt
+	o.serve(func(d *httpapi.Deps) { d.Now = func() time.Time { return now } })
+	w := affiliate.Writer{Queue: queue.NewQueue(), Realtime: &realtimetest.RecordingBus{}}
+	ctv := o.activeAffiliate(t, w)
+	v := o.product("PCTV", "[]").Variants[0].ID
+	o.stock(v, 5)
+	for i, c := range []struct {
+		name, code           string
+		attributed, expected int
+	}{
+		{"mã đúng, gõ chữ thường có dấu cách", " " + strings.ToLower(ctv.Code.String) + " ", 1, 10500},
+		{"mã không có", "KHONGCO999", 0, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ord := o.order(phone(700+i), "", quoteLine(v, 1, 350000))
+			raw := strings.Replace(ord.body(), `"note":`, fmt.Sprintf(`"referralRef":{"typedCode":%q},"note":`, c.code), 1)
+			rec := o.placeRaw(o.key, ord.ref, raw)
+			id := created(t, rec.Code, rec.Body.Bytes()).OrderID
+			o.app(func(tx pgx.Tx) error { return w.OnOrderEvent(t.Context(), tx, o.tenant, id, now) }) // như consumer CTV
+			if n := o.staff.CountIn(t, o.tenant, `SELECT count(*) FROM affiliate.affiliate_attributions
+				WHERE order_id = $1 AND affiliate_id = $2 AND source_type = 'code' AND review_status = 'ok'`, id, ctv.ID); n != c.attributed {
+				t.Errorf("ghi nhận cho CTV = %d, muốn %d", n, c.attributed)
+			}
+			if n := o.staff.CountIn(t, o.tenant, `SELECT coalesce(sum(amount), 0)::int FROM affiliate.commissions
+				WHERE order_id = $1 AND status = 'estimated'`, id); n != c.expected {
+				t.Errorf("hoa hồng dự kiến = %d, muốn %d", n, c.expected)
+			}
+		})
+	}
+}
+
+// verifyAndApprove xác thực trực tiếp rồi duyệt CTV f, như nhân viên làm trên màn CTV.
+func verifyAndApprove(t *testing.T, tx pgx.Tx, w affiliate.Writer, f affiliate.Affiliate, a affiliate.Actor, now time.Time) (affiliate.Affiliate, error) {
+	t.Helper()
+	f, err := w.VerifyIdentity(t.Context(), tx, f.ID, f.Version, "in_person", "gặp trực tiếp", a, now)
+	if err != nil {
+		return f, err //nolint:wrapcheck // test
+	}
+	return w.Approve(t.Context(), tx, f.ID, f.Version, "", "", a, now) //nolint:wrapcheck // test
+}
+
+// activeAffiliate mở chương trình rồi duyệt một CTV đang hoạt động.
+func (e *env) activeAffiliate(t *testing.T, w affiliate.Writer) affiliate.Affiliate {
+	t.Helper()
+	terms := e.openProgram(t)
+	a := affiliate.Actor{TenantID: e.tenant, StaffID: e.owner.UserID}
+	now := time.Date(2027, 1, 6, 3, 0, 0, 0, time.UTC)
+	ph, _ := customer.NormalizePhone("0912345678")
+	var f affiliate.Affiliate
+	e.app(func(tx pgx.Tx) (err error) {
+		in := affiliate.Input{FullName: "Nguyễn Văn Nam", Phone: ph, WebAccountID: "wa_1"}
+		if f, err = w.Apply(t.Context(), tx, in, terms, affiliate.Actor{TenantID: e.tenant}, now); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		f, err = verifyAndApprove(t, tx, w, f, a, now)
+		return err
+	})
+	return f
 }
