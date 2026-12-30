@@ -301,14 +301,15 @@ func TestSwitchToCOD_RaceWithIngest(t *testing.T) {
 	e := newAttemptEnv(t)
 	o, v := e.waiting()
 	done := make(chan error, 1)
+	toCOD := func() {
+		_, err := e.toCOD(o.ID, o.Version)
+		done <- err
+	}
 	e.must(func(ctx context.Context, tx pgx.Tx) error {
 		if err := e.received(ctx, tx, o, 630000); err != nil {
 			return err
 		}
-		go func() {
-			_, err := e.toCOD(o.ID, o.Version)
-			done <- err
-		}()
+		go toCOD()
 		select {
 		case err := <-done:
 			t.Errorf("đổi sang COD không chờ khóa đơn: %v", err)

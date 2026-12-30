@@ -392,10 +392,7 @@ func (h *handler) GetOrder(ctx context.Context, params gen.GetOrderParams) (gen.
 			return err //nolint:wrapcheck // fulfillment đã bọc
 		}
 		money = gen.Order{ID: d.ID}
-		if err = h.fillPaidAndPoints(ctx, tx, &money); err != nil {
-			return err
-		}
-		if err = h.fillLinkURL(ctx, tx, u, &money); err != nil {
+		if err = h.fillDetailMoney(ctx, tx, u, &money); err != nil {
 			return err
 		}
 		weights, err = queries.OrderItemWeights(ctx, tx, seller, d.ID)

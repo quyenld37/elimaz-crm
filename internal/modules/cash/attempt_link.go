@@ -24,7 +24,7 @@ import (
 
 const (
 	attemptsTable   = "cash.payment_attempts"
-	columnLinkToken = "link_token_sha256"
+	columnLinkToken = "link_token_sha256" //nolint:gosec // G101: tên cột, không phải bí mật
 	// linkTokenBytes: 24 byte đầu của HMAC-SHA256, thành 32 ký tự base64 an toàn trong URL.
 	linkTokenBytes = 24
 	// linkPath là trang trả tiền trên website.

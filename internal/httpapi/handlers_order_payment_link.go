@@ -76,7 +76,7 @@ func (h *handler) SwitchOrderToCOD(ctx context.Context, req *gen.VersionRequest,
 		return nil, errNoCash
 	}
 	return h.orderChange(ctx, "order.payment_to_cod", func(tx pgx.Tx, _ order.Writer, _ uuid.UUID, a order.Actor, _ time.Time) (order.Order, error) {
-		return h.d.Cash.SwitchToCOD(ctx, tx, a.TenantID, params.ID, req.Version, cash.Actor{Type: cash.ActorStaff, ID: a.UserID}) //nolint:wrapcheck // sentinel của cash, order
+		return h.d.Cash.SwitchToCOD(ctx, tx, a.TenantID, params.ID, req.Version, cash.Actor{Type: cash.ActorStaff, ID: a.UserID})
 	})
 }
 
@@ -85,8 +85,16 @@ func linkAudit(v cash.AttemptView) map[string]any {
 	return map[string]any{"attemptId": v.ID.String(), "amount": v.Amount, "transferCode": v.TransferCode, "status": v.Status}
 }
 
-// fillLinkURL điền link gửi khách vào lượt của thân out khi lượt là link đang chờ. Chỉ getOrder gọi: thân của lệnh ghi được
+// fillDetailMoney điền phần tiền của getOrder: fillPaidAndPoints, rồi link gửi khách. Chỉ getOrder gọi: thân của lệnh ghi được
 // lưu theo khóa chống trùng, không để token vào đó.
+func (h *handler) fillDetailMoney(ctx context.Context, tx pgx.Tx, u identity.AuthUser, out *gen.Order) error {
+	if err := h.fillPaidAndPoints(ctx, tx, out); err != nil {
+		return err
+	}
+	return h.fillLinkURL(ctx, tx, u, out)
+}
+
+// fillLinkURL điền link gửi khách vào lượt của thân out khi lượt là link đang chờ.
 func (h *handler) fillLinkURL(ctx context.Context, tx pgx.Tx, u identity.AuthUser, out *gen.Order) error {
 	a := &out.PaymentAttempt
 	if !a.Set || a.Value.Origin != gen.PaymentAttemptOriginOrderLink || a.Value.Status != gen.PaymentAttemptStatusPending {

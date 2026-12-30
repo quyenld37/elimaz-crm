@@ -317,7 +317,7 @@ type Provider interface { // module không nhập net/http; lớp nối nằm �
 - [x] **Bước 1: test thất bại.** `TestPaymentLink_Create`, `TestPaymentLink_ReusesPending`, `TestPaymentLink_OnlyRemainder` (đơn đã cọc), `TestPaymentLink_Disabled`, `TestPaymentLink_ShippedOrder`, `TestPaymentLink_Expire_KeepsOrder`, `TestPaymentLink_TotalChanged_Cancels`, `TestPaymentLink_PaidAfterCancel_GoesReview`, `TestSwitchToCOD`, `TestSwitchToCOD_RaceWithIngest`, `TestWebPaymentLink_NoPersonalData`, `TestWebPaymentLink_BadToken`.
 - [x] **Bước 2:** như TT-1.
 
-Khác plan, theo mã (migration 0905: index tra lượt theo băm token):
+Khác plan, theo mã (migration 0906: index tra lượt theo băm token):
 
 - `linkUrl` lấy tên miền ở `platform.websites` (website mặc định): `platform.website_settings` không có cột địa chỉ. Tên miền đó phải là nơi web mới đang chạy thì link mới mở được.
 - Token là 24 byte đầu của HMAC-SHA256 (khóa con dẫn từ `FIELD_ENC_KEYS`, `Keyring.MACs`) trên id lượt, không lấy từ nguồn ngẫu nhiên, vì phải dựng lại được. Đổi khóa mà còn giữ khóa cũ thì link cũ vẫn dùng được.
