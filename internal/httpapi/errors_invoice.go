@@ -9,11 +9,26 @@ import (
 	"elimaz.com.vn/crm/internal/modules/invoice"
 )
 
+// Mã lỗi chỉ hóa đơn điện tử trả.
+const (
+	codeInvoiceEntityMissing   = "invoice_entity_missing"
+	codeInvoiceProviderUnknown = "invoice_provider_unknown"
+	codeInvoiceTaxCodeInvalid  = "invoice_tax_code_invalid"
+	codeInvoiceSeriesInvalid   = "invoice_series_invalid"
+)
+
 func invoiceError(err error) (status int, code string, ok bool) {
 	if errors.Is(err, invoice.ErrSettingOutOfRange) {
 		return http.StatusUnprocessableEntity, codeSettingOutOfRange, true
 	}
-	return matchError(err, []errorMapping{{invoice.ErrVersionConflict, http.StatusConflict, codeVersionConflict}})
+	return matchError(err, []errorMapping{
+		{invoice.ErrVersionConflict, http.StatusConflict, codeVersionConflict},
+		{invoice.ErrEntityMissing, http.StatusNotFound, codeInvoiceEntityMissing},
+		{invoice.ErrProviderUnknown, http.StatusUnprocessableEntity, codeInvoiceProviderUnknown},
+		{invoice.ErrTaxCodeInvalid, http.StatusUnprocessableEntity, codeInvoiceTaxCodeInvalid},
+		{invoice.ErrSeriesInvalid, http.StatusUnprocessableEntity, codeInvoiceSeriesInvalid},
+		{invoice.ErrKeysMissing, http.StatusServiceUnavailable, codeKeysMissing},
+	})
 }
 
 func isInvoiceRefusal(err error) bool {

@@ -398,6 +398,16 @@ func (UnimplementedHandler) CheckCoupon(ctx context.Context, params CheckCouponP
 	return r, ht.ErrNotImplemented
 }
 
+// CheckInvoiceEntity implements checkInvoiceEntity operation.
+//
+// Kiểm tra kết nối lại với hãng (việc nền; kết quả active hoặc auth_failed);
+// chưa có pháp nhân → 404 invoice_entity_missing (HD-1).
+//
+// POST /api/v1/invoice/entity/check
+func (UnimplementedHandler) CheckInvoiceEntity(ctx context.Context, params CheckInvoiceEntityParams) (r CheckInvoiceEntityRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // CheckOpeningStocktake implements checkOpeningStocktake operation.
 //
 // Kiểm lại phiên mở sổ đã đăng: số đếm khớp sổ và số dư (mốc A của đêm
@@ -2081,6 +2091,16 @@ func (UnimplementedHandler) GetInventoryStockTotals(ctx context.Context, params 
 	return r, ht.ErrNotImplemented
 }
 
+// GetInvoiceEntity implements getInvoiceEntity operation.
+//
+// Pháp nhân xuất hóa đơn của shop; chưa có → 404 invoice_entity_missing. Không bao giờ
+// trả mật khẩu hãng (HD-1).
+//
+// GET /api/v1/invoice/entity
+func (UnimplementedHandler) GetInvoiceEntity(ctx context.Context) (r GetInvoiceEntityRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetInvoiceSettings implements getInvoiceSettings operation.
 //
 // Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự
@@ -3395,6 +3415,16 @@ func (UnimplementedHandler) ListInventoryReportRuns(ctx context.Context, params 
 	return r, ht.ErrNotImplemented
 }
 
+// ListInvoiceProviders implements listInvoiceProviders operation.
+//
+// Các hãng hóa đơn điện tử bật ở máy chủ này (bản thử: "Hãng thử"; rỗng khi
+// chưa bật hãng nào) (HD-1).
+//
+// GET /api/v1/invoice/providers
+func (UnimplementedHandler) ListInvoiceProviders(ctx context.Context) (r ListInvoiceProvidersRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListJobs implements listJobs operation.
 //
 // Việc nền cần người xử lý của tenant người gọi (không có payload).
@@ -4256,6 +4286,22 @@ func (UnimplementedHandler) PutCarrierCredentials(ctx context.Context, req *PutC
 //
 // PUT /api/v1/customer-tags/{tagId}/rule
 func (UnimplementedHandler) PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (r PutCustomerTagRuleRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// PutInvoiceEntity implements putInvoiceEntity operation.
+//
+// Hãng, tên đăng nhập hay mật khẩu đổi thì mật khẩu được niêm, pháp nhân sang
+// checking và một lệnh kiểm kết nối chạy nền: đọc lại pháp nhân tới khi status
+// là active hoặc auth_failed. Sửa mà để trống password: giữ mật khẩu đang lưu. Mã
+// số thuế không phải 10 hoặc 13 chữ số → 422 invoice_tax_code_invalid; ký hiệu
+// không viết liền 6 đến 8 ký tự chữ hoa và số → 422 invoice_series_invalid; hãng
+// không bật ở máy chủ này → 422 invoice_provider_unknown; ô khác rỗng hay quá dài,
+// thêm mới mà thiếu password → 422 setting_out_of_range kèm field; sửa khi chưa có pháp
+// nhân → 404 invoice_entity_missing; máy chủ chưa có khóa mã hóa → 503 keys_missing.
+//
+// PUT /api/v1/invoice/entity
+func (UnimplementedHandler) PutInvoiceEntity(ctx context.Context, req *PutInvoiceEntityRequest, params PutInvoiceEntityParams) (r PutInvoiceEntityRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

@@ -587,6 +587,11 @@ func domainErrorSnapshot() []snapshotCase {
 		{"pos.ErrTotalsChanged", pos.ErrTotalsChanged, http.StatusConflict, "quote_changed"},
 		{"invoice.ErrVersionConflict", invoice.ErrVersionConflict, http.StatusConflict, "version_conflict"},
 		{"invoice.ErrSettingOutOfRange", invoice.ErrSettingOutOfRange, http.StatusUnprocessableEntity, "setting_out_of_range"},
+		{"invoice.ErrEntityMissing", invoice.ErrEntityMissing, http.StatusNotFound, "invoice_entity_missing"},
+		{"invoice.ErrProviderUnknown", invoice.ErrProviderUnknown, http.StatusUnprocessableEntity, "invoice_provider_unknown"},
+		{"invoice.ErrTaxCodeInvalid", invoice.ErrTaxCodeInvalid, http.StatusUnprocessableEntity, "invoice_tax_code_invalid"},
+		{"invoice.ErrSeriesInvalid", invoice.ErrSeriesInvalid, http.StatusUnprocessableEntity, "invoice_series_invalid"},
+		{"invoice.ErrKeysMissing", invoice.ErrKeysMissing, http.StatusServiceUnavailable, "keys_missing"},
 	}
 }
 
@@ -901,5 +906,10 @@ func domainErrorMembership() []membershipCase {
 		{"posError", posError, pos.ErrTotalsChanged},
 		{"invoiceError", invoiceError, invoice.ErrVersionConflict},
 		{"invoiceError", invoiceError, invoice.ErrSettingOutOfRange},
+		{"invoiceError", invoiceError, invoice.ErrEntityMissing},
+		{"invoiceError", invoiceError, invoice.ErrProviderUnknown},
+		{"invoiceError", invoiceError, invoice.ErrTaxCodeInvalid},
+		{"invoiceError", invoiceError, invoice.ErrSeriesInvalid},
+		{"invoiceError", invoiceError, invoice.ErrKeysMissing},
 	}
 }

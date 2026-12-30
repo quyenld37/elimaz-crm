@@ -6123,6 +6123,85 @@ export type PutInvoiceSettingsRequest = {
 };
 
 /**
+ * Pháp nhân xuất hóa đơn kèm tài khoản hãng. Không có mật khẩu: chỉ hasCredentials.
+ */
+export type InvoiceEntity = {
+    id: string;
+    /**
+     * Loại pháp nhân; bản 1 chỉ có Hộ kinh doanh
+     */
+    kind: 'household';
+    /**
+     * Công tắc Hoạt động
+     */
+    active: boolean;
+    name: string;
+    /**
+     * Mã số thuế, 10 hoặc 13 chữ số
+     */
+    taxCode: string;
+    address: string;
+    /**
+     * Địa điểm kinh doanh; rỗng khi không có
+     */
+    place: string;
+    /**
+     * Khóa hãng, lấy từ GET /api/v1/invoice/providers
+     */
+    provider: string;
+    /**
+     * Tên đăng nhập ở hãng
+     */
+    username: string;
+    /**
+     * Ký hiệu hóa đơn, ví dụ 2C26MAA
+     */
+    series: string;
+    /**
+     * draft: chưa có mật khẩu; checking: đang kiểm kết nối; active: hãng nhận tài khoản; auth_failed: hãng không nhận tài khoản
+     */
+    status: 'draft' | 'checking' | 'active' | 'auth_failed';
+    /**
+     * Đã lưu mật khẩu hãng
+     */
+    hasCredentials: boolean;
+    /**
+     * Lần kiểm kết nối gần nhất có kết quả
+     */
+    lastCheckAt?: string;
+    version: number;
+};
+
+export type PutInvoiceEntityRequest = {
+    /**
+     * 0: thêm mới; khác 0: version đang lưu
+     */
+    version: number;
+    kind: 'household';
+    active: boolean;
+    name: string;
+    taxCode: string;
+    address: string;
+    place: string;
+    provider: string;
+    username: string;
+    /**
+     * Mật khẩu ở hãng. Chỉ ghi, không bao giờ trả lại; sửa mà vắng hoặc rỗng thì giữ mật khẩu đang lưu
+     */
+    password?: string;
+    series: string;
+};
+
+export type InvoiceProvider = {
+    key: string;
+    name: string;
+};
+
+export type InvoiceProviderList = {
+    items: Array<InvoiceProvider>;
+};
+
+/**
  * Loại phiếu in: phiếu gửi A4, A5, 4 phiếu 1 trang A4, khổ 80 mm, nhãn 105 x 60 mm, phiếu trả hàng A5
  */
 export type PrintKind = 'a4' | 'a5' | 'a4x4' | 'k80' | 'nhan' | 'tra';
@@ -13811,6 +13890,118 @@ export type PutInvoiceSettingsResponses = {
 };
 
 export type PutInvoiceSettingsResponse = PutInvoiceSettingsResponses[keyof PutInvoiceSettingsResponses];
+
+export type GetInvoiceEntityData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/entity';
+};
+
+export type GetInvoiceEntityErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetInvoiceEntityError = GetInvoiceEntityErrors[keyof GetInvoiceEntityErrors];
+
+export type GetInvoiceEntityResponses = {
+    /**
+     * getInvoiceEntity
+     */
+    200: InvoiceEntity;
+};
+
+export type GetInvoiceEntityResponse = GetInvoiceEntityResponses[keyof GetInvoiceEntityResponses];
+
+export type PutInvoiceEntityData = {
+    body: PutInvoiceEntityRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/entity';
+};
+
+export type PutInvoiceEntityErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutInvoiceEntityError = PutInvoiceEntityErrors[keyof PutInvoiceEntityErrors];
+
+export type PutInvoiceEntityResponses = {
+    /**
+     * putInvoiceEntity
+     */
+    200: InvoiceEntity;
+};
+
+export type PutInvoiceEntityResponse = PutInvoiceEntityResponses[keyof PutInvoiceEntityResponses];
+
+export type CheckInvoiceEntityData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/entity/check';
+};
+
+export type CheckInvoiceEntityErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CheckInvoiceEntityError = CheckInvoiceEntityErrors[keyof CheckInvoiceEntityErrors];
+
+export type CheckInvoiceEntityResponses = {
+    /**
+     * Đã ghi việc kiểm
+     */
+    202: JobAccepted;
+};
+
+export type CheckInvoiceEntityResponse = CheckInvoiceEntityResponses[keyof CheckInvoiceEntityResponses];
+
+export type ListInvoiceProvidersData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/providers';
+};
+
+export type ListInvoiceProvidersErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListInvoiceProvidersError = ListInvoiceProvidersErrors[keyof ListInvoiceProvidersErrors];
+
+export type ListInvoiceProvidersResponses = {
+    /**
+     * listInvoiceProviders
+     */
+    200: InvoiceProviderList;
+};
+
+export type ListInvoiceProvidersResponse = ListInvoiceProvidersResponses[keyof ListInvoiceProvidersResponses];
 
 export type StreamData = {
     body?: never;

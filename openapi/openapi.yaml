@@ -1091,6 +1091,78 @@ paths:
                 $ref: "#/components/schemas/InvoiceSettings"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/invoice/entity:
+    get:
+      operationId: getInvoiceEntity
+      summary: 'Pháp nhân xuất hóa đơn của shop; chưa có → 404 invoice_entity_missing. Không bao giờ trả mật khẩu hãng (HD-1)'
+      x-permission: invoice.settings.manage
+      responses:
+        "200":
+          description: getInvoiceEntity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceEntity"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putInvoiceEntity
+      summary: 'Thêm (version 0) hoặc sửa pháp nhân khi version còn khớp (sai → 409 version_conflict) (HD-1)'
+      description: |
+        Hãng, tên đăng nhập hay mật khẩu đổi thì mật khẩu được niêm, pháp nhân sang checking và một lệnh kiểm kết nối chạy
+        nền: đọc lại pháp nhân tới khi status là active hoặc auth_failed. Sửa mà để trống password: giữ mật khẩu đang lưu.
+        Mã số thuế không phải 10 hoặc 13 chữ số → 422 invoice_tax_code_invalid; ký hiệu không viết liền 6 đến 8 ký tự chữ
+        hoa và số → 422 invoice_series_invalid; hãng không bật ở máy chủ này → 422 invoice_provider_unknown; ô khác rỗng
+        hay quá dài, thêm mới mà thiếu password → 422 setting_out_of_range kèm field; sửa khi chưa có pháp nhân → 404
+        invoice_entity_missing; máy chủ chưa có khóa mã hóa → 503 keys_missing.
+      x-permission: invoice.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutInvoiceEntityRequest"
+      responses:
+        "200":
+          description: putInvoiceEntity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceEntity"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/entity/check:
+    post:
+      operationId: checkInvoiceEntity
+      summary: 'Kiểm tra kết nối lại với hãng (việc nền; kết quả active hoặc auth_failed); chưa có pháp nhân → 404 invoice_entity_missing (HD-1)'
+      x-permission: invoice.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: Đã ghi việc kiểm
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobAccepted"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/invoice/providers:
+    get:
+      operationId: listInvoiceProviders
+      summary: 'Các hãng hóa đơn điện tử bật ở máy chủ này (bản thử: "Hãng thử"; rỗng khi chưa bật hãng nào) (HD-1)'
+      x-permission: invoice.settings.manage
+      responses:
+        "200":
+          description: listInvoiceProviders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceProviderList"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -15676,6 +15748,11 @@ components:
         - shift_closed
         - shift_not_open
         - shift_stale
+        # Hóa đơn điện tử (HD-1)
+        - invoice_entity_missing
+        - invoice_provider_unknown
+        - invoice_series_invalid
+        - invoice_tax_code_invalid
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
         - document_not_editable
@@ -25379,6 +25456,55 @@ components:
         buyerPhone: {type: string, maxLength: 200}
         buyerAddress: {type: string, maxLength: 200}
         version: {type: integer, format: int64, minimum: 0}
+    InvoiceEntity:
+      type: object
+      required: [id, kind, active, name, taxCode, address, place, provider, username, series, status, hasCredentials, version]
+      description: 'Pháp nhân xuất hóa đơn kèm tài khoản hãng. Không có mật khẩu: chỉ hasCredentials.'
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [household], description: 'Loại pháp nhân; bản 1 chỉ có Hộ kinh doanh'}
+        active: {type: boolean, description: 'Công tắc Hoạt động'}
+        name: {type: string}
+        taxCode: {type: string, description: 'Mã số thuế, 10 hoặc 13 chữ số'}
+        address: {type: string}
+        place: {type: string, description: 'Địa điểm kinh doanh; rỗng khi không có'}
+        provider: {type: string, description: 'Khóa hãng, lấy từ GET /api/v1/invoice/providers'}
+        username: {type: string, description: 'Tên đăng nhập ở hãng'}
+        series: {type: string, description: 'Ký hiệu hóa đơn, ví dụ 2C26MAA'}
+        status: {type: string, enum: [draft, checking, active, auth_failed], description: 'draft: chưa có mật khẩu; checking: đang kiểm kết nối; active: hãng nhận tài khoản; auth_failed: hãng không nhận tài khoản'}
+        hasCredentials: {type: boolean, description: 'Đã lưu mật khẩu hãng'}
+        lastCheckAt: {type: string, format: date-time, description: 'Lần kiểm kết nối gần nhất có kết quả'}
+        version: {type: integer, format: int64}
+    PutInvoiceEntityRequest:
+      type: object
+      additionalProperties: false
+      required: [version, kind, active, name, taxCode, address, place, provider, username, series]
+      properties:
+        version: {type: integer, format: int64, minimum: 0, description: '0: thêm mới; khác 0: version đang lưu'}
+        kind: {type: string, enum: [household]}
+        active: {type: boolean}
+        name: {type: string, maxLength: 1000}
+        taxCode: {type: string, maxLength: 100}
+        address: {type: string, maxLength: 2000}
+        place: {type: string, maxLength: 1000}
+        provider: {type: string, maxLength: 100}
+        username: {type: string, maxLength: 1000}
+        password: {type: string, maxLength: 1000, description: 'Mật khẩu ở hãng. Chỉ ghi, không bao giờ trả lại; sửa mà vắng hoặc rỗng thì giữ mật khẩu đang lưu'}
+        series: {type: string, maxLength: 100}
+    InvoiceProvider:
+      type: object
+      required: [key, name]
+      properties:
+        key: {type: string}
+        name: {type: string}
+    InvoiceProviderList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceProvider"
     PrintKind:
       type: string
       enum: [a4, a5, a4x4, k80, nhan, tra]

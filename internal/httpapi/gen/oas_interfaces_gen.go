@@ -157,6 +157,10 @@ type CheckCouponRes interface {
 	checkCouponRes()
 }
 
+type CheckInvoiceEntityRes interface {
+	checkInvoiceEntityRes()
+}
+
 type CheckOpeningStocktakeRes interface {
 	checkOpeningStocktakeRes()
 }
@@ -821,6 +825,10 @@ type GetInventoryStockTotalsRes interface {
 	getInventoryStockTotalsRes()
 }
 
+type GetInvoiceEntityRes interface {
+	getInvoiceEntityRes()
+}
+
 type GetInvoiceSettingsRes interface {
 	getInvoiceSettingsRes()
 }
@@ -1345,6 +1353,10 @@ type ListInventoryReportRunsRes interface {
 	listInventoryReportRunsRes()
 }
 
+type ListInvoiceProvidersRes interface {
+	listInvoiceProvidersRes()
+}
+
 type ListJobsRes interface {
 	listJobsRes()
 }
@@ -1691,6 +1703,10 @@ type PutCarrierCredentialsRes interface {
 
 type PutCustomerTagRuleRes interface {
 	putCustomerTagRuleRes()
+}
+
+type PutInvoiceEntityRes interface {
+	putInvoiceEntityRes()
 }
 
 type PutInvoiceSettingsRes interface {

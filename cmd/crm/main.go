@@ -328,6 +328,7 @@ func runWorker(ctx context.Context, d *db.DB, reg *metrics.Registry, flusher *me
 	if err != nil {
 		return err
 	}
+	cmds = append(cmds, mods.Invoice.CommandHandlers()...) // lệnh gọi hãng hóa đơn điện tử (HD-1: kiểm kết nối)
 	resolver := commands.NewInDoubtResolver(d, cmds)
 	if err := plan.Define(schedules.Schedule{
 		Name: commands.ResolveInDoubtSchedule, Every: commands.ResolveInDoubtEvery, Kind: resolver.Kind(),
@@ -547,6 +548,7 @@ func serveHTTP(ctx context.Context, cfg config.Config, d *db.DB, reg *metrics.Re
 			Realtime: hub, SSE: realtime.SSEOptions{Stop: streamStop}, Events: mods.Events, Metrics: reg,
 			Cash:        mods.M3.Cash.Service,
 			Fulfillment: mods.M3.Fulfillment.Service,
+			Invoice:     mods.Invoice.Service,
 			ServiceKeys: web.keys, RateLimiter: web.limiter, ReadCache: wc.rc, WebOrderLimiter: web.orderLimiter,
 			CouponGuard: web.couponGuard,
 			Admission:   map[string]func(http.Handler) http.Handler{"flash": web.flashAdmission}, FlashGate: web.flashGate,
