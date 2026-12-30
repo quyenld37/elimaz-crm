@@ -611,6 +611,13 @@ func domainErrorSnapshot() []snapshotCase {
 		{"invoice.ErrNameInactive", invoice.ErrNameInactive, http.StatusConflict, "invoice_name_inactive"},
 		{"invoice.ErrNameNotFound", invoice.ErrNameNotFound, http.StatusNotFound, "not_found"},
 		{"invoice.ErrVariantNotFound", invoice.ErrVariantNotFound, http.StatusNotFound, "not_found"},
+		{"invoice.ErrInvoiceNotFound", invoice.ErrInvoiceNotFound, http.StatusNotFound, "not_found"},
+		{"invoice.ErrOrderNotDelivered", invoice.ErrOrderNotDelivered, http.StatusConflict, "invoice_order_not_delivered"},
+		{"invoice.ErrOrderBeforeStart", invoice.ErrOrderBeforeStart, http.StatusConflict, "invoice_order_before_start"},
+		{"invoice.ErrOrderUnsupported", invoice.ErrOrderUnsupported, http.StatusConflict, "invoice_order_unsupported"},
+		{"invoice.ErrEntityInactive", invoice.ErrEntityInactive, http.StatusConflict, "invoice_entity_inactive"},
+		{"invoice.ErrIssuedLocked", invoice.ErrIssuedLocked, http.StatusConflict, "invoice_issued_locked"},
+		{"invoice.ErrTooMany", invoice.ErrTooMany, http.StatusUnprocessableEntity, "setting_out_of_range"},
 	}
 }
 
@@ -949,5 +956,12 @@ func domainErrorMembership() []membershipCase {
 		{"invoiceError", invoiceError, invoice.ErrNameInactive},
 		{"invoiceError", invoiceError, invoice.ErrNameNotFound},
 		{"invoiceError", invoiceError, invoice.ErrVariantNotFound},
+		{"invoiceError", invoiceError, invoice.ErrInvoiceNotFound},
+		{"invoiceError", invoiceError, invoice.ErrOrderNotDelivered},
+		{"invoiceError", invoiceError, invoice.ErrOrderBeforeStart},
+		{"invoiceError", invoiceError, invoice.ErrOrderUnsupported},
+		{"invoiceError", invoiceError, invoice.ErrEntityInactive},
+		{"invoiceError", invoiceError, invoice.ErrIssuedLocked},
+		{"invoiceError", invoiceError, invoice.ErrTooMany},
 	}
 }

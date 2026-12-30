@@ -6141,7 +6141,7 @@ export type InvoiceSettings = {
      */
     pay: 'auto' | 'tm' | 'ck' | 'tmck';
     /**
-     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS
+     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_ADDRESS. Từ khóa CUSTOMER_MOBILE chỉ nhận ở buyerPhone; có ở buyerName, buyerAddress thì 422 setting_out_of_range
      */
     buyerName: string;
     buyerPhone: string;
@@ -6192,7 +6192,7 @@ export type PutInvoiceSettingsRequest = {
      */
     pay: 'auto' | 'tm' | 'ck' | 'tmck';
     /**
-     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS
+     * Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_ADDRESS. Từ khóa CUSTOMER_MOBILE chỉ nhận ở buyerPhone; có ở buyerName, buyerAddress thì 422 setting_out_of_range
      */
     buyerName: string;
     buyerPhone: string;
@@ -6545,6 +6545,194 @@ export type PutInvoiceVariantNameRequest = {
 export type InvoiceVariantMatch = {
     variantId: string;
     nameId: string;
+};
+
+/**
+ * todo: Cần xử lý (kèm reason); draft: Hóa đơn nháp; issuing: Đang phát hành; issued: Đã phát hành; skipped: Không xuất hóa đơn
+ */
+export type InvoiceStatus = 'todo' | 'draft' | 'issuing' | 'issued' | 'skipped';
+
+/**
+ * Việc của hóa đơn: tạo nháp, phát hành, điều chỉnh
+ */
+export type InvoiceAction = 'draft' | 'issue' | 'adjust';
+
+/**
+ * Lý do Cần xử lý: chưa ghép tên, chưa có đơn vị tính, bán dưới giá nhập, tồn âm, tổng 0đ, thiếu tên người mua, thiếu mã số thuế
+ */
+export type InvoiceReason = 'noName' | 'noUnit' | 'belowCost' | 'negativeStock' | 'zeroTotal' | 'noBuyer' | 'noTaxCode';
+
+export type InvoiceBuyer = {
+    name: string;
+    phone: string;
+    address: string;
+    taxCode: string;
+};
+
+export type InvoiceLine = {
+    lineNo: number;
+    /**
+     * Dòng hàng, dòng Phí vận chuyển, dòng chiết khấu
+     */
+    kind: 'item' | 'shipping' | 'discount';
+    /**
+     * Vắng mặt ở dòng phí vận chuyển, chiết khấu
+     */
+    variantId?: string;
+    code: string;
+    name: string;
+    unit: string;
+    qty: number;
+    /**
+     * amount chia qty, làm tròn xuống; âm ở dòng chiết khấu
+     */
+    unitPrice: number;
+    /**
+     * Tiền của cả dòng; tổng amount các dòng bằng total
+     */
+    amount: number;
+};
+
+export type InvoiceEvent = {
+    at: string;
+    /**
+     * created: tạo hóa đơn; rebuilt: tạo lại
+     */
+    kind: string;
+    /**
+     * Tên nhân viên làm; vắng mặt là máy tự làm
+     */
+    byName?: string;
+};
+
+/**
+ * Hóa đơn gốc của hóa đơn điều chỉnh
+ */
+export type InvoiceOrigin = {
+    ref: string;
+    number: string;
+};
+
+export type Invoice = {
+    id: string;
+    /**
+     * Mã tham chiếu gửi hãng: mã đơn, hoặc mã đơn kèm -DC1 ở hóa đơn điều chỉnh
+     */
+    ref: string;
+    orderId: string;
+    orderCode: string;
+    /**
+     * Kênh của đơn lúc lập hóa đơn
+     */
+    channel: string;
+    kind: 'sale' | 'adjust';
+    status: InvoiceStatus;
+    action: InvoiceAction;
+    reason?: InvoiceReason;
+    /**
+     * Câu giải thích vì sao Cần xử lý hoặc Không xuất hóa đơn
+     */
+    error?: string;
+    buyer: InvoiceBuyer;
+    lines: Array<InvoiceLine>;
+    total: number;
+    /**
+     * Hình thức thanh toán ghi trên hóa đơn: TM, CK, TM / CK
+     */
+    pay: string;
+    soldAt: string;
+    createdAt: string;
+    /**
+     * Số hóa đơn, có từ khi phát hành
+     */
+    number?: string;
+    issuedAt?: string;
+    /**
+     * Mã của cơ quan thuế
+     */
+    taxAuthCode?: string;
+    origin?: InvoiceOrigin;
+    /**
+     * Lịch sử, cũ trước; chỉ getInvoice trả
+     */
+    events?: Array<InvoiceEvent>;
+    version: number;
+};
+
+export type InvoicePage = {
+    items: Array<Invoice>;
+    nextCursor?: string;
+};
+
+export type InvoiceCounts = {
+    all: number;
+    todo: number;
+    draft: number;
+    issuing: number;
+    issued: number;
+    skipped: number;
+};
+
+export type CreateInvoiceRequest = {
+    orderId: string;
+};
+
+export type InvoiceIdsRequest = {
+    ids: Array<string>;
+};
+
+export type InvoiceBulkSkip = {
+    /**
+     * Mã tham chiếu của hóa đơn bị bỏ qua; rỗng khi hóa đơn không có
+     */
+    ref: string;
+    /**
+     * Mã lỗi: invoice_issued_locked, invoice_not_draft, not_found
+     */
+    code: string;
+};
+
+export type InvoiceBulkResult = {
+    /**
+     * Số hóa đơn đã làm
+     */
+    done: number;
+    skipped: Array<InvoiceBulkSkip>;
+};
+
+export type OrderInvoiceBuyer = {
+    /**
+     * Khách lấy hóa đơn; false thì hóa đơn ghi người mua theo mẫu mặc định của cài đặt
+     */
+    wantsInvoice: boolean;
+    /**
+     * Doanh nghiệp, hộ kinh doanh, cá nhân, cá nhân kinh doanh
+     */
+    kind: 'company' | 'household' | 'person' | 'sole';
+    name: string;
+    taxCode: string;
+    address: string;
+    receiver: string;
+    phone: string;
+    email: string;
+};
+
+export type OrderInvoiceSummary = {
+    id: string;
+    ref: string;
+    kind: 'sale' | 'adjust';
+    status: InvoiceStatus;
+    action: InvoiceAction;
+    reason?: InvoiceReason;
+    error?: string;
+    total: number;
+    number?: string;
+    issuedAt?: string;
+    createdAt: string;
+};
+
+export type OrderInvoiceList = {
+    items: Array<OrderInvoiceSummary>;
 };
 
 /**
@@ -14662,6 +14850,295 @@ export type PutInvoiceVariantNameResponses = {
 };
 
 export type PutInvoiceVariantNameResponse = PutInvoiceVariantNameResponses[keyof PutInvoiceVariantNameResponses];
+
+export type ListInvoicesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        tab?: 'all' | 'todo' | 'draft' | 'issuing' | 'issued' | 'skipped';
+        /**
+         * Mã tham chiếu (mã đơn) bắt đầu bằng chuỗi này
+         */
+        ref?: string;
+        /**
+         * Số hóa đơn bắt đầu bằng chuỗi này
+         */
+        number?: string;
+        /**
+         * Lý do của hóa đơn Cần xử lý
+         */
+        reason?: InvoiceReason;
+        action?: InvoiceAction;
+        /**
+         * Ngày bán (ngày tạo đơn) từ lúc này (tính cả)
+         */
+        soldFrom?: string;
+        soldTo?: string;
+        /**
+         * Ngày tạo hóa đơn từ lúc này (tính cả)
+         */
+        createdFrom?: string;
+        createdTo?: string;
+        /**
+         * Ngày phát hành từ lúc này (tính cả)
+         */
+        issuedFrom?: string;
+        issuedTo?: string;
+        cursor?: string;
+        limit?: number;
+    };
+    url: '/api/v1/invoice/invoices';
+};
+
+export type ListInvoicesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListInvoicesError = ListInvoicesErrors[keyof ListInvoicesErrors];
+
+export type ListInvoicesResponses = {
+    /**
+     * listInvoices
+     */
+    200: InvoicePage;
+};
+
+export type ListInvoicesResponse = ListInvoicesResponses[keyof ListInvoicesResponses];
+
+export type CreateInvoiceData = {
+    body: CreateInvoiceRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/invoices';
+};
+
+export type CreateInvoiceErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateInvoiceError = CreateInvoiceErrors[keyof CreateInvoiceErrors];
+
+export type CreateInvoiceResponses = {
+    /**
+     * createInvoice
+     */
+    200: Invoice;
+};
+
+export type CreateInvoiceResponse = CreateInvoiceResponses[keyof CreateInvoiceResponses];
+
+export type CountInvoicesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/invoices/counts';
+};
+
+export type CountInvoicesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CountInvoicesError = CountInvoicesErrors[keyof CountInvoicesErrors];
+
+export type CountInvoicesResponses = {
+    /**
+     * countInvoices
+     */
+    200: InvoiceCounts;
+};
+
+export type CountInvoicesResponse = CountInvoicesResponses[keyof CountInvoicesResponses];
+
+export type RebuildInvoicesData = {
+    body: InvoiceIdsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/invoices/rebuild';
+};
+
+export type RebuildInvoicesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RebuildInvoicesError = RebuildInvoicesErrors[keyof RebuildInvoicesErrors];
+
+export type RebuildInvoicesResponses = {
+    /**
+     * rebuildInvoices
+     */
+    200: InvoiceBulkResult;
+};
+
+export type RebuildInvoicesResponse = RebuildInvoicesResponses[keyof RebuildInvoicesResponses];
+
+export type DeleteInvoicesData = {
+    body: InvoiceIdsRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/invoice/invoices/delete';
+};
+
+export type DeleteInvoicesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type DeleteInvoicesError = DeleteInvoicesErrors[keyof DeleteInvoicesErrors];
+
+export type DeleteInvoicesResponses = {
+    /**
+     * deleteInvoices
+     */
+    200: InvoiceBulkResult;
+};
+
+export type DeleteInvoicesResponse = DeleteInvoicesResponses[keyof DeleteInvoicesResponses];
+
+export type GetInvoiceData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/invoice/invoices/{id}';
+};
+
+export type GetInvoiceErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetInvoiceError = GetInvoiceErrors[keyof GetInvoiceErrors];
+
+export type GetInvoiceResponses = {
+    /**
+     * getInvoice
+     */
+    200: Invoice;
+};
+
+export type GetInvoiceResponse = GetInvoiceResponses[keyof GetInvoiceResponses];
+
+export type GetOrderInvoiceBuyerData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/invoice-buyer';
+};
+
+export type GetOrderInvoiceBuyerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetOrderInvoiceBuyerError = GetOrderInvoiceBuyerErrors[keyof GetOrderInvoiceBuyerErrors];
+
+export type GetOrderInvoiceBuyerResponses = {
+    /**
+     * getOrderInvoiceBuyer
+     */
+    200: OrderInvoiceBuyer;
+};
+
+export type GetOrderInvoiceBuyerResponse = GetOrderInvoiceBuyerResponses[keyof GetOrderInvoiceBuyerResponses];
+
+export type PutOrderInvoiceBuyerData = {
+    body: OrderInvoiceBuyer;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/invoice-buyer';
+};
+
+export type PutOrderInvoiceBuyerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type PutOrderInvoiceBuyerError = PutOrderInvoiceBuyerErrors[keyof PutOrderInvoiceBuyerErrors];
+
+export type PutOrderInvoiceBuyerResponses = {
+    /**
+     * putOrderInvoiceBuyer
+     */
+    200: OrderInvoiceBuyer;
+};
+
+export type PutOrderInvoiceBuyerResponse = PutOrderInvoiceBuyerResponses[keyof PutOrderInvoiceBuyerResponses];
+
+export type ListOrderInvoicesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/invoices';
+};
+
+export type ListOrderInvoicesErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListOrderInvoicesError = ListOrderInvoicesErrors[keyof ListOrderInvoicesErrors];
+
+export type ListOrderInvoicesResponses = {
+    /**
+     * listOrderInvoices
+     */
+    200: OrderInvoiceList;
+};
+
+export type ListOrderInvoicesResponse = ListOrderInvoicesResponses[keyof ListOrderInvoicesResponses];
 
 export type GetPaymentSettingsData = {
     body?: never;

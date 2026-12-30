@@ -113,6 +113,9 @@ func (e *orderViewEnv) phoneSeed() (map[string]phoneRead, map[string]string) {
 		"listCareReportRows":          {"/api/v1/care/report/rows?days=7&metric=total", full, masked},
 		"getCareProfile":              {"/api/v1/customers/" + custs[0] + "/care", full, masked},
 		"getLiveCommentContext":       {"/api/v1/live-comments/" + comment.String() + "/context", full, masked},
+		"listInvoices":                {"/api/v1/invoice/invoices", full, masked},
+		"getInvoice":                  {"/api/v1/invoice/invoices/" + ids[refInvoice].String(), full, masked},
+		"getOrderInvoiceBuyer":        {order(ids[refOrder]) + "/invoice-buyer", full, masked},
 	}, map[string]string{
 		"orders": ids[refOrder].String(), "returns": ids[refReturn].String(), "shipments": ids[refShipment].String(),
 		"callback-tasks": ids[refShipWork].String(), "order-requests": ids[refRequest].String(), "customers": custs[0],

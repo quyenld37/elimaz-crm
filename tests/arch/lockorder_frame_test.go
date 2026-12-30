@@ -85,8 +85,11 @@ var lockOrderFrame = map[string][]string{
 	"12a": {"reporting.report_runs", "reporting.stock_snapshot_days", "reporting.stock_daily_snapshots"},
 	"12c": {"platform.settings"},
 	// Hóa đơn điện tử (HD-1 viết trước; invoice.invoices tạo ở HD-3; tên và ghép sản phẩm ở HD-2).
-	"12e": {"invoice.entities", "invoice.names", "invoice.variant_names", "invoice.invoices"},
-	"13":  {"platform.data_deletion_requests", "platform.idempotency_keys", "platform.jobs"},
+	"12e": {
+		"invoice.entities", "invoice.names", "invoice.variant_names", "invoice.invoices", "invoice.invoice_lines",
+		"invoice.invoice_events", "invoice.order_buyers",
+	},
+	"13": {"platform.data_deletion_requests", "platform.idempotency_keys", "platform.jobs"},
 }
 
 // lockGroups đọc bảng thứ tự khóa của ADR-46: mã nhóm theo thứ tự dòng, và nhóm → bảng theo thứ tự trong ô.

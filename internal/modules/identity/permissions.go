@@ -237,6 +237,11 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"invoice.settings.manage", ScopeShop},
 	// Tên xuất hóa đơn, ghép sản phẩm (HD-2).
 	{"invoice.product.manage", ScopeShop},
+	// Hóa đơn điện tử (HD-3): xem danh sách hóa đơn; tạo, tạo lại hóa đơn nháp và điền thông tin xuất hóa đơn của đơn; xóa
+	// hóa đơn nháp.
+	{"invoice.read", ScopeShop},
+	{"invoice.draft.create", ScopeShop},
+	{"invoice.draft.delete", ScopeShop},
 	// Thanh toán trực tuyến (docs/plan/thanh-toan-truc-tuyen.md): công tắc, hạn, tài khoản nhận tiền và khóa (TT-3).
 	{"payment.settings.manage", ScopeShop},
 }

@@ -265,11 +265,69 @@ API: `GET /invoice/invoices` (lọc `tab`, `ref`, `reason`, `action`, `number`, 
 (`invoice.read`). Lệnh nhiều dòng trả `{done, skipped: [{ref, code}]}`, tối đa 100 id. Mã lỗi: `invoice_order_not_delivered`
 (câu của plan: "Đơn phải ở trạng thái Thành công mới tạo được hóa đơn"), `invoice_not_draft`, `invoice_issued_locked`.
 
-- [ ] Test viết trước: `TestBuild_*` (bảng: ba kiểu 0đ, ba kiểu ship, năm luật chặn, bỏ sản phẩm, người mua),
+- [x] Test viết trước: `TestBuild_*` (bảng: ba kiểu 0đ, ba kiểu ship, năm luật chặn, bỏ sản phẩm, người mua),
   `TestBuild_SumsToTotal` (`rapid`), `TestOnDelivered_Replay`, `TestOnDelivered_SkipsOldAndReturnOrders`,
   `TestCreate_NotDelivered`, `TestRebuild_AfterMatch`, `TestDelete_OnlyDraftAndTodo`, `TestIssued_Immutable`,
-  `TestList_FiltersAndCounts`, `TestInvoice_TenantIsolation`.
-- [ ] `make gen`, build, vet. `reviewer`, mở pull request, CI xanh.
+  `TestList_FiltersAndCounts`, `TestInvoiceDraft_TenantIsolation`, `TestPartialDelivery_DraftByDeliveredPart`.
+- [x] `make gen`, build, vet (máy Mac; test cần database chờ CI).
+- [ ] `reviewer`, mở pull request, CI xanh.
+
+Khác plan, theo mã (migration 0902):
+
+- Tệp test: `build_internal_test.go` (test trong gói, theo cách đặt tên của repo), `draft_test.go`,
+  `internal/httpapi/handlers_invoice_test.go` (`TestInvoiceAPI_DraftFlow`, `TestInvoiceAPI_Permissions`). Test cô lập
+  tenant tên `TestInvoiceDraft_TenantIsolation` vì HD-1 đã có `TestInvoice_TenantIsolation`.
+- Cột thêm so với khung: `invoices.channel` (kênh của đơn, cho lọc và HD-4); `invoice_lines.kind`
+  (`item`, `shipping`, `discount`) và `code`; `invoice_events.id`, `tenant_id`; `order_buyers.kind`
+  (`company`, `household`, `person`, `sole`), `receiver`, `phone` theo form của màn. `variant_id` của dòng phí ship, dòng
+  chiết khấu là NULL. CHECK: hóa đơn chỉ có `reason` khi ở `todo`; `adjust` phải có `origin_id`, `sale` thì không.
+- `invoice.invoices` không có cột `seller_id` (khung của plan có): ADR-29 đòi mọi unique của bảng có `seller_id` phải mang
+  nó ngay sau `tenant_id`, trong khi `ref` và "một đơn một hóa đơn bán" phải duy nhất theo cả shop. Người bán lấy từ bên
+  gọi (người bán mặc định) khi đọc đơn; `Rebuild` nhận thêm `sellerID`. Bộ lọc danh sách tên `invoice.Filter`.
+- Tiền dòng = `NetAmount` của dòng đơn, nguyên đồng; đơn giá = tiền dòng chia số lượng, làm tròn xuống. Vì tiền dòng
+  không tính lại từ đơn giá nên không có phần dư phải dồn vào dòng cuối. Phí ship `spread` chia theo tiền dòng, dư dồn
+  dòng cuối; mọi dòng 0đ thì dồn cả vào dòng cuối. Dòng phí ship tên "Phí vận chuyển", đơn vị "Lần"; dòng chiết khấu của
+  kiểu `full` tên "Chiết khấu thương mại", số tiền âm.
+- Luật chặn `negativeStock` đọc `inventory.stock_available_v` (có dòng `on_hand < 0` ở bất kỳ kho nào); khai trong
+  `viewReadExceptions` và `docs/views.md`.
+- Từ khóa `CUSTOMER_MOBILE` chỉ nhận ở ô SĐT người mua của cài đặt (rà soát bảo mật 30/12/2026): tên và địa chỉ người
+  mua trả nguyên văn cho cả người không có quyền xem SĐT. `putInvoiceSettings` có từ khóa này ở `buyerName`,
+  `buyerAddress` → 422 `setting_out_of_range` kèm `field`; `buyerOf` không thay nó ở hai ô đó (cài đặt đã lưu từ trước
+  thì hóa đơn giữ nguyên chữ). Plan màn (`docs/plan/hoa-don-dien-tu.md` việc cài đặt, `docs/luong-nhanh/hoa-don-dien-tu.md`)
+  liệt kê bốn từ khóa chung cho cả ba ô: màn hình HD-6 cần ghi rõ giới hạn này. Câu trả lời phát lại theo
+  Idempotency-Key của `createInvoice` vẫn che SĐT theo quyền lúc trả (`phoneGate` nằm ngoài `idempotent`, như `createOrder`).
+- Thêm lý do `noBuyer` (luôn xét, sau năm luật chặn): tên người mua rỗng sau khi thay từ khóa thì hóa đơn vào `todo`.
+  `Buyer`, `OrderBuyer` có `LogValue()`; audit chỉ ghi mã, ref, trạng thái, số dòng.
+- Consumer tên `invoice_draft` (tên consumer trong repo dùng gạch dưới). Đơn không đạt điều kiện thì không tạo dòng nào
+  (không có dòng `skipped` cho đơn cũ); `skipped` chỉ dành cho đơn mà mọi dòng đều thuộc "bỏ sản phẩm" hoặc bị ẩn hết.
+- Đơn giao một phần (sửa theo reviewer): `MarkDeliveredPartial` đưa đơn sang Thành công ngay và phát `order.delivered`
+  (`partial: true`), phiếu `partial_delivery` tạo trong cùng transaction. Hóa đơn dựng theo phần khách đã nhận, cho cả
+  consumer, tạo tay và Tạo lại: `undeliveredOf` đọc phiếu `partial_delivery` chưa hủy của đơn qua `order.ListReturns`
+  (lọc `Kind`, `OrderID`), `deliveredItems` (thuần) trừ số lượng theo dòng đơn, tiền dòng còn lại = tiền dòng trừ phần
+  của số không nhận (chia theo tỷ lệ số lượng, làm tròn xuống), dòng hết thì bỏ. Test: `TestDeliveredItems` (bảng),
+  `TestDeliveredItems_KeepsTotals` (`rapid`), `TestPartialDelivery_DraftByDeliveredPart` (chuyển từ HD-5 sang).
+  **Giả định chờ chủ shop chốt:** phí ship của đơn giao một phần giữ nguyên, xử lý theo cài đặt `ship` như đơn giao đủ.
+- Khóa tư vấn theo đơn (`LockOrderInvoice`, ADR-46 mục Khóa tư vấn): lập hóa đơn của đơn và `PUT …/invoice-buyer` chạy
+  lần lượt, nên nháp không mang người mua mặc định khi nhân viên lưu thông tin đúng lúc consumer đang lập.
+- Tạo tay (`POST /invoice/invoices`) không xét công tắc dòng Đơn hàng và `apply`, vẫn xét: đơn Thành công, loại `ship`,
+  kênh khác `store`, ngày tạo đơn (giờ Việt Nam) từ `startDay`, có pháp nhân `active`. Đơn đã có hóa đơn thì trả hóa đơn
+  đó (200), không báo lỗi. Thêm ba mã 409: `invoice_order_before_start`, `invoice_order_unsupported`,
+  `invoice_entity_inactive`. `startDay` rỗng coi như chưa tới ngày áp dụng.
+- Tạo lại (`rebuild`) nhận hóa đơn ở `todo`, `draft`, `skipped`; `issuing`, `issued` vào `skipped` với mã
+  `invoice_issued_locked`. Xóa chỉ nhận `todo`, `draft`; `skipped` → `invoice_not_draft`. Mã không có → `not_found`.
+  Quá 100 mã → 400 (OpenAPI chặn), gọi thẳng module → `setting_out_of_range`.
+- `PUT /orders/{id}/invoice-buyer` dựng lại luôn hóa đơn `todo`, `draft`, `skipped` của đơn; hóa đơn đã `issuing`,
+  `issued` → 409 `invoice_issued_locked`. Mã số thuế sai dạng → 422 `invoice_tax_code_invalid`.
+- Ba khoảng ngày là tham số `date-time`: `soldFrom/To`, `createdFrom/To`, `issuedFrom/To`. `counts` trả
+  `{all, todo, draft, issuing, issued, skipped}`. Danh sách, số đếm, chi tiết theo giới hạn xem đơn (PQ-5,
+  `ord.order_visible`); SĐT người mua che theo quyền xem SĐT như các route khác.
+- Không câu SQL nào của `invoice` chạm bảng đơn: đơn đọc qua `order.Get` (không khóa dòng đơn), nên không có dòng nào
+  trong `return_order_readers_test.go`. Module `order` không đổi.
+- Thứ tự khóa (ADR-46 nhóm 12e) nối thêm: `invoice.invoices` → `invoice_lines` → `invoice_events` → `order_buyers`.
+  Lệnh nhiều dòng khóa hóa đơn theo thứ tự mã.
+- Ba quyền loại toàn shop, mặc định chỉ Chủ nên không có migration điền quyền. `matrixData.ts` sửa tay. Số đếm: dòng
+  cần khóa 57 → 60; "Có sẵn quyền" 19 → 22, "Khóa" 364 → 361.
+- Đơn Thành công trước bản này không có nháp tự động (sự kiện không phát lại): tạo tay ở menu đơn.
 
 ## PR HD-4. Phát hành
 
@@ -310,9 +368,16 @@ Theo bảng 12 ô của việc 10. Dữ liệu trả lấy từ `order.GetReturn
 - Điều chỉnh: `kind = 'adjust'`, `seq` kế tiếp (khóa dòng hóa đơn gốc `FOR UPDATE`), số âm, đi qua nháp rồi phát hành
   như hóa đơn bán. Hóa đơn gốc chưa có mã cơ quan thuế → điều chỉnh ở `todo`, lý do `noTaxCode`.
 
+Ghi chú của reviewer HD-3, HD-5 phải tính:
+
+- Tạo tay cho đơn đã nhận hàng khách trả (`customer_return`, `exchange` đã `received`): HD-3 dựng nháp theo cả đơn (chỉ
+  trừ phần giao một phần). HD-5 quyết định nháp tạo sau khi trả phải trừ phần đã trả, hay lập đủ rồi sinh điều chỉnh.
+- `order.delivery_reversed` (lùi Thành công): HD-3 chưa xử lý, nháp `todo`/`draft` của đơn vẫn nằm đó. HD-5 xử lý cả
+  nháp chưa phát hành (xóa hoặc đưa về `skipped`) chứ không chỉ hóa đơn đã phát hành (`TestOnReversed_IssuedGoesTodo`).
+
 - [ ] Test viết trước: `TestAdjust_Matrix` (12 ô), `TestAdjust_TwoReturnsDC1DC2`, `TestAdjust_NeverExceeds` (`rapid`),
-  `TestAdjust_NoTaxCodeGoesTodo`, `TestOnReturned_NoOriginal`, `TestOnReversed_IssuedGoesTodo`,
-  `TestPartialDelivery_DraftByDeliveredPart`.
+  `TestAdjust_NoTaxCodeGoesTodo`, `TestOnReturned_NoOriginal`, `TestOnReversed_IssuedGoesTodo`.
+  (`TestPartialDelivery_DraftByDeliveredPart` đã làm ở HD-3.)
 - [ ] build, vet. `reviewer`, mở pull request, CI xanh.
 
 ## PR HD-6. Nối màn
@@ -324,6 +389,11 @@ Theo bảng 12 ô của việc 10. Dữ liệu trả lấy từ `order.GetReturn
 - Mọi lệnh ghi mang `Idempotency-Key`; đang lưu thì khóa nút; 403, lỗi tải có trạng thái riêng.
 - Làm nốt phần màn giả chưa có: ba ô lọc ngày, ô tích chọn cả trang, tab Xuất hóa đơn ở form sửa đơn, thông tin Xuất
   hóa đơn đi theo đơn.
+- Ghi chú của reviewer HD-3: người không có quyền xem SĐT mở tab Xuất hóa đơn nhận SĐT đã che (`******4567`); gửi lại
+  nguyên số đã che ở `PUT /orders/{id}/invoice-buyer` thì máy chủ trả 422 `phone_masked`. Màn phải giữ ô SĐT ở trạng thái
+  chỉ đọc hoặc không gửi trường này khi người dùng không sửa, và có câu báo riêng cho mã lỗi đó.
+- Ô tên, ô địa chỉ người mua ở Cài đặt không nhận từ khóa `CUSTOMER_MOBILE` (422 `setting_out_of_range`); gợi ý từ khóa
+  trên màn ghi rõ từ khóa này chỉ dùng cho ô Số điện thoại.
 - [ ] `tsc`, `eslint`, `vitest` thư mục đã sửa; tự xem 1512 và 375.
 - [ ] Mở pull request, CI xanh.
 

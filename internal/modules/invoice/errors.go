@@ -31,6 +31,20 @@ var (
 	ErrNameNotFound = errors.New("invoice: không có tên xuất hóa đơn")
 	// ErrVariantNotFound là sản phẩm (màu, size) cần ghép không có, đã xóa hoặc của người bán khác.
 	ErrVariantNotFound = errors.New("invoice: không có sản phẩm cần ghép")
+	// ErrInvoiceNotFound là hóa đơn không có trong shop (hoặc thuộc đơn người gọi không được xem).
+	ErrInvoiceNotFound = errors.New("invoice: không có hóa đơn")
+	// ErrOrderNotDelivered là đơn chưa ở trạng thái Thành công nên chưa tạo được hóa đơn.
+	ErrOrderNotDelivered = errors.New("invoice: đơn chưa giao thành công")
+	// ErrOrderBeforeStart là đơn tạo trước ngày bắt đầu áp dụng xuất hóa đơn (hoặc shop chưa chọn ngày).
+	ErrOrderBeforeStart = errors.New("invoice: đơn tạo trước ngày áp dụng")
+	// ErrOrderUnsupported là loại đơn không lập hóa đơn: đơn đổi, trả hoặc đơn bán lẻ tại cửa hàng.
+	ErrOrderUnsupported = errors.New("invoice: loại đơn không lập hóa đơn")
+	// ErrEntityInactive là pháp nhân đang tắt hoặc hãng chưa nhận tài khoản.
+	ErrEntityInactive = errors.New("invoice: pháp nhân chưa dùng được")
+	// ErrIssuedLocked là hóa đơn đang hoặc đã phát hành, không sửa, xóa, dựng lại được.
+	ErrIssuedLocked = errors.New("invoice: hóa đơn đã phát hành")
+	// ErrTooMany là lệnh nhiều dòng không có mã nào hoặc quá MaxBulk mã.
+	ErrTooMany = errors.New("invoice: số hóa đơn của lệnh ngoài khoảng cho phép")
 )
 
 // SettingOutOfRangeError là chi tiết của ErrSettingOutOfRange: tên ô (như trong hợp đồng API).

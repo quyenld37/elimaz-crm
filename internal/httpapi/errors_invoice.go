@@ -17,6 +17,12 @@ const (
 	codeInvoiceSeriesInvalid   = "invoice_series_invalid"
 	codeInvoiceNameTaken       = "invoice_name_taken"
 	codeInvoiceNameInactive    = "invoice_name_inactive"
+	// HD-3: hóa đơn nháp.
+	codeInvoiceOrderNotDelivered = "invoice_order_not_delivered"
+	codeInvoiceOrderBeforeStart  = "invoice_order_before_start"
+	codeInvoiceOrderUnsupported  = "invoice_order_unsupported"
+	codeInvoiceEntityInactive    = "invoice_entity_inactive"
+	codeInvoiceIssuedLocked      = "invoice_issued_locked"
 )
 
 func invoiceError(err error) (status int, code string, ok bool) {
@@ -34,6 +40,13 @@ func invoiceError(err error) (status int, code string, ok bool) {
 		{invoice.ErrNameInactive, http.StatusConflict, codeInvoiceNameInactive},
 		{invoice.ErrNameNotFound, http.StatusNotFound, codeNotFound},
 		{invoice.ErrVariantNotFound, http.StatusNotFound, codeNotFound},
+		{invoice.ErrInvoiceNotFound, http.StatusNotFound, codeNotFound},
+		{invoice.ErrOrderNotDelivered, http.StatusConflict, codeInvoiceOrderNotDelivered},
+		{invoice.ErrOrderBeforeStart, http.StatusConflict, codeInvoiceOrderBeforeStart},
+		{invoice.ErrOrderUnsupported, http.StatusConflict, codeInvoiceOrderUnsupported},
+		{invoice.ErrEntityInactive, http.StatusConflict, codeInvoiceEntityInactive},
+		{invoice.ErrIssuedLocked, http.StatusConflict, codeInvoiceIssuedLocked},
+		{invoice.ErrTooMany, http.StatusUnprocessableEntity, codeSettingOutOfRange},
 	})
 }
 

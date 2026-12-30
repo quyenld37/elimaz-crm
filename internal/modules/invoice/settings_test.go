@@ -59,6 +59,9 @@ func TestSettings_Validate(t *testing.T) {
 		{"tên người mua 201 chữ", func(s *invoice.Settings) { s.BuyerName = long(201) }, "buyerName"},
 		{"SĐT người mua 201 chữ", func(s *invoice.Settings) { s.BuyerPhone = long(201) }, "buyerPhone"},
 		{"địa chỉ người mua 201 chữ", func(s *invoice.Settings) { s.BuyerAddress = long(201) }, "buyerAddress"},
+		{"từ khóa SĐT ở ô SĐT", func(s *invoice.Settings) { s.BuyerPhone = "CUSTOMER_MOBILE" }, ""},
+		{"từ khóa SĐT ở ô tên", func(s *invoice.Settings) { s.BuyerName = "CUSTOMER_NAME CUSTOMER_MOBILE" }, "buyerName"},
+		{"từ khóa SĐT ở ô địa chỉ", func(s *invoice.Settings) { s.BuyerAddress = "CUSTOMER_MOBILE, CUSTOMER_ADDRESS" }, "buyerAddress"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

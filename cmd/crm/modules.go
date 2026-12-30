@@ -83,6 +83,7 @@ func newModules(cfg config.Config, d *db.DB, bus realtime.Bus, reg *metrics.Regi
 		out.Handlers = append(out.Handlers, p.JobHandlers...)
 		out.Schedules = append(out.Schedules, p.Schedules...)
 	}
+	consumers = append(consumers, inv.Consumers()...) // hóa đơn nháp khi đơn giao thành công (HD-3)
 	// Bộ đệm đọc của website (Task 190): consumer đổi sự kiện sản phẩm, giá, tồn thành báo hiệu hệ thống cho
 	// Invalidator ở api. Đăng ký ở mọi vai trò vì Emit (api, worker) tạo việc theo sổ; bus nil (test): không có.
 	if bus != nil {
