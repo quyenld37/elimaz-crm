@@ -32,3 +32,24 @@ func TestPlatformOf(t *testing.T) {
 		}
 	}
 }
+
+// Khách Zalo OA qua Pancake và qua đường nối thẳng cho cùng mã OA, mã khách.
+func TestZaloUser(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name, key, page, user, oa, uid string
+		ok                             bool
+	}{
+		{"nối thẳng", "zalo", "111", "222", "111", "222", true},
+		{"Pancake, cả mã hội thoại", "pancake", "zl_111", "zl_111_222", "111", "222", true},
+		{"Pancake, mã khách", "pancake", "zl_111", "zl_222", "111", "222", true},
+		{"Facebook qua Pancake", "pancake", "111", "222", "", "", false},
+		{"Zalo cá nhân", "pancake", "pzl_111", "pzl_111_222", "", "", false},
+		{"Facebook nối thẳng", "facebook", "111", "222", "", "", false},
+	} {
+		oa, uid, ok := channel.ZaloUser(c.key, c.page, c.user)
+		if oa != c.oa || uid != c.uid || ok != c.ok {
+			t.Errorf("%s: %q %q %v, muốn %q %q %v", c.name, oa, uid, ok, c.oa, c.uid, c.ok)
+		}
+	}
+}

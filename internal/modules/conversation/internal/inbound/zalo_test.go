@@ -6,8 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/adapters/pancake"
 	"elimaz.com.vn/crm/internal/adapters/zalo"
 	"elimaz.com.vn/crm/internal/platform/queue"
 	"elimaz.com.vn/crm/internal/platform/tenancy"
@@ -75,5 +77,59 @@ func TestZaloInbound(t *testing.T) {
 	}
 	if names := e.texts(`SELECT full_name FROM customer.customers WHERE id = $1`, c.CustomerID); len(names) != 1 || names[0] != "Khách Zalo" {
 		t.Errorf("tên khách: %v", names)
+	}
+}
+
+// deliverZaloPancake giao tin mid của khách uid nhắn OA zaloOAExt, tách bằng adapter Pancake thật (dạng mã đọc thật
+// 30/12/2026: page "zl_<OA>", hội thoại "zl_<OA>_<khách>", người gửi "zl_<khách>").
+func (e *env) deliverZaloPancake(uid, mid string) {
+	e.t.Helper()
+	page := "zl_" + zaloOAExt
+	conv := page + "_" + uid
+	raw := `{"page_id":"` + page + `","event_type":"messaging","data":{"conversation":{"id":"` + conv + `","page_id":"` + page +
+		`","type":"INBOX","post_id":null,"from":{"id":"zl_` + uid + `","name":"x"}},"message":{"id":"` + mid +
+		`","conversation_id":"` + conv + `","type":"INBOX","message":"alo","original_message":"alo","from":{"id":"zl_` + uid +
+		`","name":"x"},"inserted_at":"2026-12-30T05:00:00.000000","attachments":[],"parent_id":null}}}`
+	res, err := pancake.New(pancake.Options{}).Split([]byte(raw))
+	if err != nil || len(res.Events) != 1 {
+		e.t.Fatalf("tách gói Pancake: %v %+v", err, res)
+	}
+	if err := tenancy.WithTenant(e.t.Context(), e.staff.App, e.tenant, func(tx pgx.Tx) error {
+		_, err := webhooks.EnqueueInbound(e.t.Context(), tx, queue.NewQueue(), e.tenant, pancake.Key, res.Events[0], time.Now().UTC(), webhooks.ViaBackfill)
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		e.t.Fatal(err)
+	}
+	e.drain()
+}
+
+// Chuyển Zalo OA sang Pancake: khách đã nhắn qua đường nối thẳng nhắn tiếp qua Pancake → hội thoại mới ở tài khoản
+// Pancake nhưng vẫn hồ sơ khách cũ, không thêm danh tính. Khách mới → "Khách Zalo", danh tính zalo_uid mã trần.
+func TestZaloViaPancake_SameCustomer(t *testing.T) {
+	t.Parallel()
+	e := newEnvWith(t, nil, withZalo())
+	e.deliverZalo("user_send_text.json")
+	e.deliverZaloPancake(zaloUser, "zl_m1")
+	const newUser = "7012345678901234567"
+	e.deliverZaloPancake(newUser, "zl_m2")
+	e.noDeadJobs()
+
+	old := e.conversation(e.zaloOA, zaloUser)
+	moved := e.conversation(e.zaloPancake, "zl_"+zaloOAExt+"_"+zaloUser)
+	if moved.CustomerID != old.CustomerID {
+		t.Errorf("khách qua Pancake %s, mong hồ sơ cũ %s", moved.CustomerID, old.CustomerID)
+	}
+	fresh := e.conversation(e.zaloPancake, "zl_"+zaloOAExt+"_"+newUser)
+	for _, c := range []struct {
+		id   uuid.UUID
+		user string
+	}{{old.CustomerID, zaloUser}, {fresh.CustomerID, newUser}} {
+		ids := e.texts(`SELECT kind || '|' || scope || '|' || value FROM customer.customer_identities WHERE customer_id = $1`, c.id)
+		if len(ids) != 1 || ids[0] != "zalo_uid|"+zaloOAExt+"|"+c.user {
+			t.Errorf("danh tính khách %s: %v", c.user, ids)
+		}
+	}
+	if names := e.texts(`SELECT full_name FROM customer.customers WHERE id = $1`, fresh.CustomerID); len(names) != 1 || names[0] != "Khách Zalo" {
+		t.Errorf("tên khách mới: %v", names)
 	}
 }

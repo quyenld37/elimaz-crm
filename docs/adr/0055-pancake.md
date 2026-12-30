@@ -30,7 +30,8 @@ hiện tại chưa kích hoạt được Zalo OA, nên chưa có token để đ�
 |---|---|
 | Page Facebook: mã là số thuần; đọc hội thoại, đọc tin, gửi chữ | Thật, 15/12/2026 |
 | Page TikTok: `tt_` | Thật, 15/12/2026 |
-| `zl_` Zalo OA, `pzl_` Zalo cá nhân, `ttm_`, `tts_` TikTok, `igo_` Instagram, `spo_` Shopee | Tài liệu, 27/12/2026 |
+| Page Zalo OA: mã `zl_<OA>`; hội thoại `zl_<OA>_<khách>`; người gửi `zl_<khách>`; tin `zl_<20 ký tự>`; loại `INBOX`; tệp `photo`, `sticker`, `reaction` | Thật, chỉ đọc, 30/12/2026 |
+| `pzl_` Zalo cá nhân, `ttm_`, `tts_` TikTok, `igo_` Instagram, `spo_` Shopee | Tài liệu, 27/12/2026 |
 | Nhắn riêng: `private_replies` cần `post_id`, `message_id`, `from_id`; trả `{success, id}`, `id` là mã tin trong hộp thư `<page>_<người bình luận>` | Thật, gửi một tin 27/12/2026 |
 | Gửi xong, bình luận có `private_reply_conversation` nhưng `can_reply_privately` vẫn là `true`: chặn nhắn lần hai phải do CRM | Thật, 27/12/2026 |
 | Bài viết: `GET /pages/{page}/posts?post_ids=`, nhận cả mã đủ `<page>_<bài>` và mã ngắn; ảnh ở `attachments.data[].url`, máy chủ `content.pancake.vn` (tài liệu không ghi trường này) | Thật, 27/12/2026 |
@@ -49,10 +50,13 @@ Tài liệu: `https://developer.pancake.biz/openapi/openapi.yaml`, `webhook.yaml
   viên trước khi bật `PANCAKE_MEDIA_ENABLED`.
 - Page Zalo OA nối thẳng trên máy chủ dev còn chạy: không gỡ tới khi có đường thay (việc 9b của `docs/plan/hop-chat.md`).
 
-## Trước khi mở Zalo OA
+## Mở Zalo OA (chủ shop chốt 30/12/2026)
 
-Chủ shop tự dán token page. Đọc danh sách hội thoại, một hội thoại, các tin của nó; chỉ ghi dạng mã và loại tin vào bảng trên,
-không chép tên, SĐT, nội dung. Thử cửa sổ trả lời bằng tin thật khi chủ shop OK riêng.
+- Gói Pancake đã có Zalo OA. Đọc thật 60 hội thoại và 15 tin của một hội thoại, chỉ ghi cấu trúc: dạng mã ở bảng trên.
+- Người nhắn trong CRM là cả mã hội thoại, nên gửi tin không phải suy lại mã. Danh tính khách bỏ tiền tố
+  (`channel.ZaloUser`): khách đã nhắn qua đường nối thẳng vẫn là một hồ sơ. Hội thoại cũ ở lại tài khoản cũ.
+- Cửa sổ trả lời vẫn 24 giờ (quyết định 6) tới khi thử thật tin quá 24 giờ qua Pancake.
+- Thứ tự: nối page qua Pancake, thử gửi nhận đạt, rồi mới ngắt đường nối thẳng.
 
 ## Phương án đã loại
 
