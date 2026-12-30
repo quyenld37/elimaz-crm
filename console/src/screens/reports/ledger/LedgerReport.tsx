@@ -2,7 +2,12 @@
 // máy chủ tính (ledgerData.ts); Báo cáo đã lưu còn khóa tới khi máy chủ lưu được sổ.
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { FilePlus2, Info, Lock, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { readErrorMessage } from "../../../app/errors";
+import { useWriteAction } from "../../../app/idempotency";
+import { queryKey } from "../../../app/queryClient";
 import { useNow } from "../../../app/useNow";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -29,7 +34,9 @@ import { ReportPager, rowsBefore, useReportPage } from "../ReportPager";
 import { ReportTable, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
 import { LedgerActions } from "./LedgerActions";
 import { LEDGER_CHANNELS, channelText, useLedger, type LedgerQuery, type LedgerRow } from "./ledgerData";
-import { noteOf, type Made } from "./ledgerForm";
+import { noteOf, periodText, type Made } from "./ledgerForm";
+import { SAVED_LEDGERS_KEY, saveBody, saveLedger, savedAtText } from "./ledgerSaved";
+import { SavedList, SavedView } from "./SavedLedgers";
 import {
   INDUSTRIES,
   LEDGERS,
@@ -260,6 +267,8 @@ function readFilters(sp: URLSearchParams, today: string) {
   };
 }
 
+type Filters = ReturnType<typeof readFilters>;
+
 /** Sổ đã bấm Tạo: bộ lọc lúc bấm, để số trên màn không đổi theo ô lọc đang sửa. */
 interface Asked extends Omit<Made, "result"> {
   query: LedgerQuery;
@@ -315,6 +324,30 @@ export function LedgerReport() {
   const taxes = ledger.taxes;
   const stale = asked !== null && asked.key !== f.viewKey;
 
+  const tab = sp.get("tab") === "da-luu" ? "saved" : "filter";
+  const viewing = tab === "saved" ? sp.get("xem") : null;
+  const saved = useQueryClient();
+  const saving = useWriteAction(saveLedger);
+
+  /** Tính sổ theo bộ lọc `from`. */
+  const ask = (from: Filters) => {
+    const rates: Partial<Record<TaxField, number>> = {};
+    for (const t of from.ledger.taxes) rates[t] = parseRate(from.rateText(t)) ?? 0;
+    const next: Asked = {
+      key: from.viewKey,
+      ledger: from.ledger,
+      from: from.period.from,
+      to: from.period.to,
+      industry: from.ledger.taxes.length > 0 ? (from.industry?.name ?? "") : "",
+      rates,
+      params: from.params,
+      query: { from: from.period.from, to: from.period.to, channel: from.channel?.id, rates },
+    };
+    keepAsked(next);
+    setAsked(next);
+    setPressed(false);
+  };
+
   /** Tạo sổ theo bộ lọc đang hiện; bấm lại cùng bộ lọc thì tính lại. */
   const create = () => {
     setPressed(true);
@@ -323,22 +356,41 @@ export function LedgerReport() {
       report.reload();
       return;
     }
-    const rates: Partial<Record<TaxField, number>> = {};
-    for (const t of taxes) rates[t] = parseRate(rateText(t)) ?? 0;
     remember(sp);
-    const next: Asked = {
-      key: f.viewKey,
-      ledger,
-      from: period.from,
-      to: period.to,
-      industry: taxes.length > 0 ? (industry?.name ?? "") : "",
-      rates,
-      params: f.params,
-      query: { from: period.from, to: period.to, channel: channel?.id, rates },
-    };
-    keepAsked(next);
-    setAsked(next);
-    setPressed(false);
+    ask(f);
+  };
+
+  /** Lưu sổ đang hiện: máy chủ tự tính lại theo đúng bộ lọc lúc tạo và giữ số lúc lưu. */
+  const save = (m: Made, q: LedgerQuery) => {
+    void saving.run(saveBody(m, q)).then((r) => {
+      if (!r.ok) {
+        toast.error("Chưa lưu được sổ", { description: readErrorMessage(r.error), duration: 10_000 });
+        return;
+      }
+      void saved.invalidateQueries({ queryKey: queryKey(SAVED_LEDGERS_KEY) });
+      const id = r.data.id;
+      toast.success("Đã lưu sổ", {
+        description: `${m.ledger.code} · ${periodText(m.from, m.to)}, số liệu lúc ${savedAtText(r.data.savedAt)}`,
+        action: {
+          label: "Xem",
+          onClick: () => {
+            set({ tab: "da-luu", xem: id });
+          },
+        },
+      });
+    });
+  };
+
+  /** Tính lại sổ đã lưu bằng đúng bộ lọc cũ, để so với số lúc lưu. */
+  const recreate = (params: string) => {
+    const next = new URLSearchParams(params);
+    setSp(next, { replace: true });
+    const old = readFilters(next, today);
+    if (old.invalid) {
+      setPressed(true);
+      return;
+    }
+    ask(old);
   };
 
   const monthOptions = monthsBack(today, 24).map((m) => ({ id: m, name: `Tháng ${monthText(m)}` }));
@@ -350,27 +402,55 @@ export function LedgerReport() {
         title="Sổ kế toán"
         sub="Theo Thông tư 152/2025/TT-BTC, sổ của hộ kinh doanh"
         actions={
-          <Button size="lg" disabled={busy} onClick={create} className="max-md:h-11 max-md:w-full">
-            {busy ? <Spinner /> : asked === null ? <FilePlus2 /> : <RefreshCw />}
-            Tạo sổ
-          </Button>
+          tab === "filter" && (
+            <Button size="lg" disabled={busy} onClick={create} className="max-md:h-11 max-md:w-full">
+              {busy ? <Spinner /> : asked === null ? <FilePlus2 /> : <RefreshCw />}
+              Tạo sổ
+            </Button>
+          )
         }
       />
 
-      <Tabs value="filter">
+      <Tabs
+        value={tab}
+        onValueChange={(v) => {
+          set({ tab: v === "saved" ? "da-luu" : "", xem: "" });
+        }}
+      >
         <div className="no-scrollbar overflow-x-auto border-b">
           <TabsList variant="line" aria-label="Sổ đang tạo hay sổ đã lưu" className="h-11 min-w-max justify-start">
             <TabsTrigger value="filter" className="flex-none px-3 after:bg-primary data-active:text-primary-strong">
               Bộ lọc
             </TabsTrigger>
-            <TabsTrigger value="saved" disabled className="flex-none gap-1.5 px-3">
-              Báo cáo đã lưu <Lock aria-label="Đang khóa" className="size-3.5" />
+            <TabsTrigger value="saved" className="flex-none px-3 after:bg-primary data-active:text-primary-strong">
+              Báo cáo đã lưu
             </TabsTrigger>
           </TabsList>
         </div>
       </Tabs>
 
-      {
+      {tab === "saved" ? (
+        viewing === null ? (
+          <SavedList
+            onOpen={(id) => {
+              set({ xem: id });
+            }}
+          />
+        ) : (
+          <SavedView
+            key={viewing}
+            id={viewing}
+            onBack={() => {
+              set({ xem: "" });
+            }}
+            onRecreate={recreate}
+          >
+            {(old) => (
+              <LedgerTable made={old} canOpen={canOpen} actions={<LedgerActions made={old} disabled={false} />} />
+            )}
+          </SavedView>
+        )
+      ) : (
         <>
           <Card className="grid grid-cols-2 gap-x-3 gap-y-4 p-4 lg:grid-cols-4">
             <LedgerPicker
@@ -497,12 +577,21 @@ export function LedgerReport() {
                 key={made.key}
                 made={made}
                 canOpen={canOpen}
-                actions={<LedgerActions made={made} disabled={stale} />}
+                actions={
+                  <LedgerActions
+                    made={made}
+                    disabled={stale}
+                    saving={saving.pending}
+                    onSave={() => {
+                      if (asked !== null) save(made, asked.query);
+                    }}
+                  />
+                }
               />
             </div>
           )}
         </>
-      }
+      )}
     </div>
   );
 }

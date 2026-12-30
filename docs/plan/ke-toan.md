@@ -21,7 +21,7 @@ Trạng thái: **MỞ KHÓA, VIỆC 1, 2 ĐÃ CHỐT (màn bằng số giả), C
 
 - [x] 1. Màn Sổ kế toán, ba sổ doanh thu (dữ liệu giả) ✅ 30/12/2026, chủ shop chốt 30/12. Mở: `/bao-cao/so-ke-toan` ở `npm run dev:gia`. Đã tự xem ở 1512 và 375: tạo sổ S1a, S2a, S2b; báo lỗi khi thiếu thuế suất; dòng tổng ghim đáy; bấm số hiệu mở popup đơn; đổi bộ lọc thì bảng cũ mờ và có dòng nhắc; kỳ không có chứng từ. Test: `console/src/screens/reports/ledger/ledger.test.ts` (8 ca). Ca khó xem bằng `?mau=0`, `3`, `5000`, `tra`. Chưa làm ở việc này: "rời màn rồi quay lại vẫn còn đang tính" (cần máy chủ, việc 3); Báo cáo đã lưu, Xuất dữ liệu, In báo cáo hiện có khóa (việc 2). Quyền tạm theo báo cáo Doanh thu, vai Kế toán là việc 3.
 - [x] 2. Xuất Excel, in sổ, sổ đã lưu (dữ liệu giả) ✅ 30/12/2026, chủ shop chốt 30/12. Đã tự xem ở 1512 và 375: hộp xem trước bản in A4 theo mẫu (đầu sổ, bảng, dòng thuế cuối nhóm ngành nghề, chỗ ký), dòng nhắc khi thiếu tên hộ hoặc mã số thuế kèm link Cài đặt chung, Lưu sổ, tab Báo cáo đã lưu, mở sổ đã lưu có dòng "Số liệu lúc…", Tạo lại. Tệp Excel đã ghi thử ra máy và mở được bằng Quick Look của macOS. Test: `console/src/screens/reports/ledger/ledgerForm.test.ts` (6 ca: tổng trên màn, bản in, tệp Excel bằng nhau tới từng đồng). Xem ca tệp hỏng bằng `?tep=hong`. Bản số giả: sổ đã lưu chỉ giữ trong tab đang mở, tệp Excel dựng trên trình duyệt; việc 3 chuyển cả hai về máy chủ. Tên hộ, địa chỉ, mã số thuế, địa điểm lấy từ Cài đặt chung (đã có sẵn). Tên mẫu ("Mẫu số S2a-HKD") và tên sổ trên bản in cần kế toán soát với Thông tư.
-- [ ] 3. Máy chủ. Đã xong: máy chủ tính sổ (30/12/2026); màn lấy số từ máy chủ, mở trên trang thật cho người có quyền xem báo cáo Doanh thu (30/12/2026). Còn: lưu sổ trên máy chủ (tab Báo cáo đã lưu và nút Lưu sổ đang khóa tới lúc đó).
+- [x] 3. Máy chủ ✅ 30/12/2026. Máy chủ tính sổ; màn lấy số từ máy chủ, mở trên trang thật cho người có quyền xem báo cáo Doanh thu; lưu sổ trên máy chủ, nút Lưu sổ và tab Báo cáo đã lưu đã nối API. Đã tự xem bằng số giả ở 1512 và 375: Lưu sổ, danh sách sổ đã lưu, mở sổ có dòng "Số liệu lúc…", Tạo lại. Test màn: `ledgerForm.test.ts` (mục "sổ đã lưu", 3 ca). Chưa xem trên trang thật (chờ deploy). Khác plan: Xuất Excel và In giữ ở trình duyệt.
 - [ ] 4. (khóa, để sau) Sổ S2d
 - [ ] 5. (khóa, để sau) Sổ S2c, S2e: cần phần Thu chi trước
 
@@ -124,7 +124,8 @@ Tổng trong kỳ                                         …          …      
 - Phí ship khách trả là cột riêng `shipping`, không nằm trong `amount`.
 - Chạy nền được (khóa báo cáo `ledger`), nên rời màn quay lại vẫn còn kết quả.
 - Quyền: dùng lại khóa của báo cáo Doanh thu. Kế toán có sẵn; Bán hàng, Kho không có. Chưa tách khóa riêng cho sổ.
-- Còn lại của việc 3: lưu sổ trên máy chủ.
+- Lưu sổ (30/12/2026): bảng `reporting.saved_ledgers` chỉ ghi thêm; lúc lưu máy chủ tự tính lại sổ rồi giữ nguyên các dòng. Ai mở được, xét theo quyền lúc mở: người xem được mọi Page mở được mọi sổ; người chỉ có vài Page chỉ mở được sổ mình lưu khi quyền hiện tại còn phủ hết các Page lúc lưu. Sổ chỉ gồm một số Page thì màn ghi "Chỉ gồm đơn của các Page người lưu được xem". Tối đa 20.000 dòng một sổ.
+- Chưa đo: lưu sổ chạy trong giao dịch ghi (hạn 5 giây mỗi câu), xem sổ được 30 giây; sổ 12 tháng rất nặng có thể xem được mà lưu lỗi.
 
 ### Việc 3, phần nối màn (30/12/2026)
 
