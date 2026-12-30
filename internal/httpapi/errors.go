@@ -260,7 +260,7 @@ func domainErrorMappers() []func(error) (int, string, bool) {
 	return []func(error) (int, string, bool){
 		identityError, accountError, catalogError, filesError, orderError, customerError, promotionError, inventoryError,
 		queriesError, fulfillmentError, cashError, webError, contentError, channelError, conversationError, reportsError,
-		affiliateError, posError,
+		affiliateError, posError, invoiceError,
 	}
 }
 
@@ -298,6 +298,9 @@ func detailedError(err error) (errorBody, int, bool) {
 		return errorBody{Error: codeMergeNotLatest, BlockingMergeID: &id}, http.StatusConflict, true
 	}
 	if body, status, ok := promotionDetail(err); ok {
+		return body, status, true
+	}
+	if body, status, ok := invoiceDetail(err); ok {
 		return body, status, true
 	}
 	if e, ok := errors.AsType[*cash.DuplicateStatementError](err); ok {

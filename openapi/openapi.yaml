@@ -1052,6 +1052,45 @@ paths:
                 $ref: "#/components/schemas/LoyaltySettings"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/invoice/settings:
+    get:
+      operationId: getInvoiceSettings
+      summary: 'Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự tạo nháp), version 0 (HD-1)'
+      x-permission: invoice.settings.manage
+      responses:
+        "200":
+          description: getInvoiceSettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceSettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putInvoiceSettings
+      summary: 'Ghi cả bộ cài đặt hóa đơn điện tử khi version còn khớp (sai → 409 version_conflict) (HD-1)'
+      description: |
+        Ô sai luật → 422 setting_out_of_range kèm field: bật orders mà thiếu startDay, startDay không phải ngày, sản phẩm
+        bỏ qua có mã trùng. Ô vượt maxLength, maxItems hay ngoài enum bị kiểm hợp đồng chặn trước → 400 bad_request,
+        không kèm field. Đổi cài đặt không dựng lại hóa đơn đã có.
+      x-permission: invoice.settings.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutInvoiceSettingsRequest"
+      responses:
+        "200":
+          description: putInvoiceSettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceSettings"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -25180,6 +25219,67 @@ components:
         maxRedeemPct: {type: integer, description: 'Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn'}
         skipDiscounted: {type: boolean, description: 'Không tích cho đơn có chiết khấu hoặc mã giảm giá'}
         skipRedeemed: {type: boolean, description: 'Không tích cho đơn có tiêu điểm'}
+        version: {type: integer, format: int64, minimum: 0}
+    InvoiceBlockRules:
+      type: object
+      additionalProperties: false
+      required: [noName, noUnit, belowCost, negativeStock, zeroTotal]
+      description: 'Luật chặn: bật luật nào thì đơn vi phạm nằm ở Cần xử lý, không ra hóa đơn nháp.'
+      properties:
+        noName: {type: boolean, description: 'Sản phẩm chưa ghép tên xuất hóa đơn'}
+        noUnit: {type: boolean, description: 'Sản phẩm chưa có đơn vị tính'}
+        belowCost: {type: boolean, description: 'Giá bán nhỏ hơn giá nhập'}
+        negativeStock: {type: boolean, description: 'Sản phẩm đang tồn âm'}
+        zeroTotal: {type: boolean, description: 'Tổng tiền hóa đơn bằng 0đ'}
+    InvoiceSettings:
+      type: object
+      required: [orders, startDay, apply, block, parentName, parentCode, skipVariantIds, zero, zeroSuffix, ship, pay, buyerName, buyerPhone, buyerAddress, version]
+      description: Cài đặt hóa đơn điện tử của shop.
+      properties:
+        orders: {type: boolean, description: 'Dòng Đơn hàng: có xuất hóa đơn cho đơn hàng không'}
+        startDay: {type: string, maxLength: 10, description: 'Ngày bắt đầu áp dụng, dạng 2026-12-30 (giờ Việt Nam); rỗng: chưa chọn. Đơn tạo trước ngày này không xuất hóa đơn'}
+        apply: {type: string, enum: [draft, issue, manual], description: 'Đơn Thành công thì tự tạo nháp, tự phát hành, hay nhân viên tạo tay'}
+        block:
+          $ref: "#/components/schemas/InvoiceBlockRules"
+        parentName: {type: boolean, description: 'Dùng tên sản phẩm cha'}
+        parentCode: {type: boolean, description: 'Dùng mã sản phẩm cha'}
+        skipVariantIds:
+          type: array
+          maxItems: 200
+          description: 'Sản phẩm (màu, size) không tạo hóa đơn'
+          items: {type: string, format: uuid}
+        zero: {type: string, enum: [show, hide, full], description: 'Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá'}
+        zeroSuffix: {type: string, maxLength: 80, description: 'Hậu tố sau tên sản phẩm 0đ'}
+        ship: {type: string, enum: [none, spread, line], description: 'Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng'}
+        pay: {type: string, enum: [auto, tm, ck, tmck], description: 'Hình thức thanh toán ghi trên hóa đơn'}
+        buyerName: {type: string, maxLength: 200, description: 'Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS'}
+        buyerPhone: {type: string, maxLength: 200}
+        buyerAddress: {type: string, maxLength: 200}
+        version: {type: integer, format: int64}
+    PutInvoiceSettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [orders, startDay, apply, block, parentName, parentCode, skipVariantIds, zero, zeroSuffix, ship, pay, buyerName, buyerPhone, buyerAddress, version]
+      properties:
+        orders: {type: boolean, description: 'Dòng Đơn hàng: có xuất hóa đơn cho đơn hàng không'}
+        startDay: {type: string, maxLength: 10, description: 'Ngày bắt đầu áp dụng, dạng 2026-12-30 (giờ Việt Nam); rỗng: chưa chọn. Đơn tạo trước ngày này không xuất hóa đơn'}
+        apply: {type: string, enum: [draft, issue, manual], description: 'Đơn Thành công thì tự tạo nháp, tự phát hành, hay nhân viên tạo tay'}
+        block:
+          $ref: "#/components/schemas/InvoiceBlockRules"
+        parentName: {type: boolean, description: 'Dùng tên sản phẩm cha'}
+        parentCode: {type: boolean, description: 'Dùng mã sản phẩm cha'}
+        skipVariantIds:
+          type: array
+          maxItems: 200
+          description: 'Sản phẩm (màu, size) không tạo hóa đơn'
+          items: {type: string, format: uuid}
+        zero: {type: string, enum: [show, hide, full], description: 'Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá'}
+        zeroSuffix: {type: string, maxLength: 80, description: 'Hậu tố sau tên sản phẩm 0đ'}
+        ship: {type: string, enum: [none, spread, line], description: 'Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng'}
+        pay: {type: string, enum: [auto, tm, ck, tmck], description: 'Hình thức thanh toán ghi trên hóa đơn'}
+        buyerName: {type: string, maxLength: 200, description: 'Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE, CUSTOMER_ADDRESS'}
+        buyerPhone: {type: string, maxLength: 200}
+        buyerAddress: {type: string, maxLength: 200}
         version: {type: integer, format: int64, minimum: 0}
     PrintKind:
       type: string

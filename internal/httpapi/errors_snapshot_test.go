@@ -18,6 +18,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
 	"elimaz.com.vn/crm/internal/modules/inventory"
+	"elimaz.com.vn/crm/internal/modules/invoice"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/pos"
 	"elimaz.com.vn/crm/internal/modules/promotion"
@@ -579,6 +580,8 @@ func domainErrorSnapshot() []snapshotCase {
 		{"pos.ErrShiftClosed", pos.ErrShiftClosed, http.StatusConflict, "shift_closed"},
 		{"pos.ErrShiftChanged", pos.ErrShiftChanged, http.StatusConflict, "shift_changed"},
 		{"pos.ErrNoteRequired", pos.ErrNoteRequired, http.StatusUnprocessableEntity, "note_required"},
+		{"invoice.ErrVersionConflict", invoice.ErrVersionConflict, http.StatusConflict, "version_conflict"},
+		{"invoice.ErrSettingOutOfRange", invoice.ErrSettingOutOfRange, http.StatusUnprocessableEntity, "setting_out_of_range"},
 	}
 }
 
@@ -886,5 +889,7 @@ func domainErrorMembership() []membershipCase {
 		{"posError", posError, pos.ErrShiftClosed},
 		{"posError", posError, pos.ErrShiftChanged},
 		{"posError", posError, pos.ErrNoteRequired},
+		{"invoiceError", invoiceError, invoice.ErrVersionConflict},
+		{"invoiceError", invoiceError, invoice.ErrSettingOutOfRange},
 	}
 }

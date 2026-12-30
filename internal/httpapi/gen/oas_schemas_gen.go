@@ -28089,6 +28089,7 @@ func (*ErrorStatusCode) getInventoryReportRunFileRes()      {}
 func (*ErrorStatusCode) getInventoryReportRunRes()          {}
 func (*ErrorStatusCode) getInventoryStockRes()              {}
 func (*ErrorStatusCode) getInventoryStockTotalsRes()        {}
+func (*ErrorStatusCode) getInvoiceSettingsRes()             {}
 func (*ErrorStatusCode) getLabelBatchRes()                  {}
 func (*ErrorStatusCode) getLaunchReadinessRes()             {}
 func (*ErrorStatusCode) getLaunchRunRes()                   {}
@@ -28303,6 +28304,7 @@ func (*ErrorStatusCode) publishProductsRes()                {}
 func (*ErrorStatusCode) putAffiliatePayoutProfileRes()      {}
 func (*ErrorStatusCode) putCarrierCredentialsRes()          {}
 func (*ErrorStatusCode) putCustomerTagRuleRes()             {}
+func (*ErrorStatusCode) putInvoiceSettingsRes()             {}
 func (*ErrorStatusCode) putLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
 func (*ErrorStatusCode) putViewLimitsRes()                  {}
@@ -34207,6 +34209,461 @@ func (s *InventoryStockTotals) SetMissingCostRows(val OptReportCount) {
 }
 
 func (*InventoryStockTotals) getInventoryStockTotalsRes() {}
+
+// Luật chặn: bật luật nào thì đơn vi phạm nằm ở Cần xử lý, không ra hóa đơn
+// nháp.
+// Ref: #/components/schemas/InvoiceBlockRules
+type InvoiceBlockRules struct {
+	// Sản phẩm chưa ghép tên xuất hóa đơn.
+	NoName bool `json:"noName"`
+	// Sản phẩm chưa có đơn vị tính.
+	NoUnit bool `json:"noUnit"`
+	// Giá bán nhỏ hơn giá nhập.
+	BelowCost bool `json:"belowCost"`
+	// Sản phẩm đang tồn âm.
+	NegativeStock bool `json:"negativeStock"`
+	// Tổng tiền hóa đơn bằng 0đ.
+	ZeroTotal bool `json:"zeroTotal"`
+}
+
+// GetNoName returns the value of NoName.
+func (s *InvoiceBlockRules) GetNoName() bool {
+	return s.NoName
+}
+
+// GetNoUnit returns the value of NoUnit.
+func (s *InvoiceBlockRules) GetNoUnit() bool {
+	return s.NoUnit
+}
+
+// GetBelowCost returns the value of BelowCost.
+func (s *InvoiceBlockRules) GetBelowCost() bool {
+	return s.BelowCost
+}
+
+// GetNegativeStock returns the value of NegativeStock.
+func (s *InvoiceBlockRules) GetNegativeStock() bool {
+	return s.NegativeStock
+}
+
+// GetZeroTotal returns the value of ZeroTotal.
+func (s *InvoiceBlockRules) GetZeroTotal() bool {
+	return s.ZeroTotal
+}
+
+// SetNoName sets the value of NoName.
+func (s *InvoiceBlockRules) SetNoName(val bool) {
+	s.NoName = val
+}
+
+// SetNoUnit sets the value of NoUnit.
+func (s *InvoiceBlockRules) SetNoUnit(val bool) {
+	s.NoUnit = val
+}
+
+// SetBelowCost sets the value of BelowCost.
+func (s *InvoiceBlockRules) SetBelowCost(val bool) {
+	s.BelowCost = val
+}
+
+// SetNegativeStock sets the value of NegativeStock.
+func (s *InvoiceBlockRules) SetNegativeStock(val bool) {
+	s.NegativeStock = val
+}
+
+// SetZeroTotal sets the value of ZeroTotal.
+func (s *InvoiceBlockRules) SetZeroTotal(val bool) {
+	s.ZeroTotal = val
+}
+
+// Cài đặt hóa đơn điện tử của shop.
+// Ref: #/components/schemas/InvoiceSettings
+type InvoiceSettings struct {
+	// Dòng Đơn hàng: có xuất hóa đơn cho đơn hàng không.
+	Orders bool `json:"orders"`
+	// Ngày bắt đầu áp dụng, dạng 2026-12-30 (giờ Việt Nam); rỗng: chưa chọn. Đơn
+	// tạo trước ngày này không xuất hóa đơn.
+	StartDay string `json:"startDay"`
+	// Đơn Thành công thì tự tạo nháp, tự phát hành, hay nhân viên tạo tay.
+	Apply InvoiceSettingsApply `json:"apply"`
+	Block InvoiceBlockRules    `json:"block"`
+	// Dùng tên sản phẩm cha.
+	ParentName bool `json:"parentName"`
+	// Dùng mã sản phẩm cha.
+	ParentCode bool `json:"parentCode"`
+	// Sản phẩm (màu, size) không tạo hóa đơn.
+	SkipVariantIds []uuid.UUID `json:"skipVariantIds"`
+	// Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá.
+	Zero InvoiceSettingsZero `json:"zero"`
+	// Hậu tố sau tên sản phẩm 0đ.
+	ZeroSuffix string `json:"zeroSuffix"`
+	// Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng.
+	Ship InvoiceSettingsShip `json:"ship"`
+	// Hình thức thanh toán ghi trên hóa đơn.
+	Pay InvoiceSettingsPay `json:"pay"`
+	// Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE,
+	// CUSTOMER_ADDRESS.
+	BuyerName    string `json:"buyerName"`
+	BuyerPhone   string `json:"buyerPhone"`
+	BuyerAddress string `json:"buyerAddress"`
+	Version      int64  `json:"version"`
+}
+
+// GetOrders returns the value of Orders.
+func (s *InvoiceSettings) GetOrders() bool {
+	return s.Orders
+}
+
+// GetStartDay returns the value of StartDay.
+func (s *InvoiceSettings) GetStartDay() string {
+	return s.StartDay
+}
+
+// GetApply returns the value of Apply.
+func (s *InvoiceSettings) GetApply() InvoiceSettingsApply {
+	return s.Apply
+}
+
+// GetBlock returns the value of Block.
+func (s *InvoiceSettings) GetBlock() InvoiceBlockRules {
+	return s.Block
+}
+
+// GetParentName returns the value of ParentName.
+func (s *InvoiceSettings) GetParentName() bool {
+	return s.ParentName
+}
+
+// GetParentCode returns the value of ParentCode.
+func (s *InvoiceSettings) GetParentCode() bool {
+	return s.ParentCode
+}
+
+// GetSkipVariantIds returns the value of SkipVariantIds.
+func (s *InvoiceSettings) GetSkipVariantIds() []uuid.UUID {
+	return s.SkipVariantIds
+}
+
+// GetZero returns the value of Zero.
+func (s *InvoiceSettings) GetZero() InvoiceSettingsZero {
+	return s.Zero
+}
+
+// GetZeroSuffix returns the value of ZeroSuffix.
+func (s *InvoiceSettings) GetZeroSuffix() string {
+	return s.ZeroSuffix
+}
+
+// GetShip returns the value of Ship.
+func (s *InvoiceSettings) GetShip() InvoiceSettingsShip {
+	return s.Ship
+}
+
+// GetPay returns the value of Pay.
+func (s *InvoiceSettings) GetPay() InvoiceSettingsPay {
+	return s.Pay
+}
+
+// GetBuyerName returns the value of BuyerName.
+func (s *InvoiceSettings) GetBuyerName() string {
+	return s.BuyerName
+}
+
+// GetBuyerPhone returns the value of BuyerPhone.
+func (s *InvoiceSettings) GetBuyerPhone() string {
+	return s.BuyerPhone
+}
+
+// GetBuyerAddress returns the value of BuyerAddress.
+func (s *InvoiceSettings) GetBuyerAddress() string {
+	return s.BuyerAddress
+}
+
+// GetVersion returns the value of Version.
+func (s *InvoiceSettings) GetVersion() int64 {
+	return s.Version
+}
+
+// SetOrders sets the value of Orders.
+func (s *InvoiceSettings) SetOrders(val bool) {
+	s.Orders = val
+}
+
+// SetStartDay sets the value of StartDay.
+func (s *InvoiceSettings) SetStartDay(val string) {
+	s.StartDay = val
+}
+
+// SetApply sets the value of Apply.
+func (s *InvoiceSettings) SetApply(val InvoiceSettingsApply) {
+	s.Apply = val
+}
+
+// SetBlock sets the value of Block.
+func (s *InvoiceSettings) SetBlock(val InvoiceBlockRules) {
+	s.Block = val
+}
+
+// SetParentName sets the value of ParentName.
+func (s *InvoiceSettings) SetParentName(val bool) {
+	s.ParentName = val
+}
+
+// SetParentCode sets the value of ParentCode.
+func (s *InvoiceSettings) SetParentCode(val bool) {
+	s.ParentCode = val
+}
+
+// SetSkipVariantIds sets the value of SkipVariantIds.
+func (s *InvoiceSettings) SetSkipVariantIds(val []uuid.UUID) {
+	s.SkipVariantIds = val
+}
+
+// SetZero sets the value of Zero.
+func (s *InvoiceSettings) SetZero(val InvoiceSettingsZero) {
+	s.Zero = val
+}
+
+// SetZeroSuffix sets the value of ZeroSuffix.
+func (s *InvoiceSettings) SetZeroSuffix(val string) {
+	s.ZeroSuffix = val
+}
+
+// SetShip sets the value of Ship.
+func (s *InvoiceSettings) SetShip(val InvoiceSettingsShip) {
+	s.Ship = val
+}
+
+// SetPay sets the value of Pay.
+func (s *InvoiceSettings) SetPay(val InvoiceSettingsPay) {
+	s.Pay = val
+}
+
+// SetBuyerName sets the value of BuyerName.
+func (s *InvoiceSettings) SetBuyerName(val string) {
+	s.BuyerName = val
+}
+
+// SetBuyerPhone sets the value of BuyerPhone.
+func (s *InvoiceSettings) SetBuyerPhone(val string) {
+	s.BuyerPhone = val
+}
+
+// SetBuyerAddress sets the value of BuyerAddress.
+func (s *InvoiceSettings) SetBuyerAddress(val string) {
+	s.BuyerAddress = val
+}
+
+// SetVersion sets the value of Version.
+func (s *InvoiceSettings) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*InvoiceSettings) getInvoiceSettingsRes() {}
+func (*InvoiceSettings) putInvoiceSettingsRes() {}
+
+// Đơn Thành công thì tự tạo nháp, tự phát hành, hay nhân viên tạo tay.
+type InvoiceSettingsApply string
+
+const (
+	InvoiceSettingsApplyDraft  InvoiceSettingsApply = "draft"
+	InvoiceSettingsApplyIssue  InvoiceSettingsApply = "issue"
+	InvoiceSettingsApplyManual InvoiceSettingsApply = "manual"
+)
+
+// AllValues returns all InvoiceSettingsApply values.
+func (InvoiceSettingsApply) AllValues() []InvoiceSettingsApply {
+	return []InvoiceSettingsApply{
+		InvoiceSettingsApplyDraft,
+		InvoiceSettingsApplyIssue,
+		InvoiceSettingsApplyManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceSettingsApply) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceSettingsApplyDraft:
+		return []byte(s), nil
+	case InvoiceSettingsApplyIssue:
+		return []byte(s), nil
+	case InvoiceSettingsApplyManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceSettingsApply) UnmarshalText(data []byte) error {
+	switch InvoiceSettingsApply(data) {
+	case InvoiceSettingsApplyDraft:
+		*s = InvoiceSettingsApplyDraft
+		return nil
+	case InvoiceSettingsApplyIssue:
+		*s = InvoiceSettingsApplyIssue
+		return nil
+	case InvoiceSettingsApplyManual:
+		*s = InvoiceSettingsApplyManual
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Hình thức thanh toán ghi trên hóa đơn.
+type InvoiceSettingsPay string
+
+const (
+	InvoiceSettingsPayAuto InvoiceSettingsPay = "auto"
+	InvoiceSettingsPayTm   InvoiceSettingsPay = "tm"
+	InvoiceSettingsPayCk   InvoiceSettingsPay = "ck"
+	InvoiceSettingsPayTmck InvoiceSettingsPay = "tmck"
+)
+
+// AllValues returns all InvoiceSettingsPay values.
+func (InvoiceSettingsPay) AllValues() []InvoiceSettingsPay {
+	return []InvoiceSettingsPay{
+		InvoiceSettingsPayAuto,
+		InvoiceSettingsPayTm,
+		InvoiceSettingsPayCk,
+		InvoiceSettingsPayTmck,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceSettingsPay) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceSettingsPayAuto:
+		return []byte(s), nil
+	case InvoiceSettingsPayTm:
+		return []byte(s), nil
+	case InvoiceSettingsPayCk:
+		return []byte(s), nil
+	case InvoiceSettingsPayTmck:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceSettingsPay) UnmarshalText(data []byte) error {
+	switch InvoiceSettingsPay(data) {
+	case InvoiceSettingsPayAuto:
+		*s = InvoiceSettingsPayAuto
+		return nil
+	case InvoiceSettingsPayTm:
+		*s = InvoiceSettingsPayTm
+		return nil
+	case InvoiceSettingsPayCk:
+		*s = InvoiceSettingsPayCk
+		return nil
+	case InvoiceSettingsPayTmck:
+		*s = InvoiceSettingsPayTmck
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng.
+type InvoiceSettingsShip string
+
+const (
+	InvoiceSettingsShipNone   InvoiceSettingsShip = "none"
+	InvoiceSettingsShipSpread InvoiceSettingsShip = "spread"
+	InvoiceSettingsShipLine   InvoiceSettingsShip = "line"
+)
+
+// AllValues returns all InvoiceSettingsShip values.
+func (InvoiceSettingsShip) AllValues() []InvoiceSettingsShip {
+	return []InvoiceSettingsShip{
+		InvoiceSettingsShipNone,
+		InvoiceSettingsShipSpread,
+		InvoiceSettingsShipLine,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceSettingsShip) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceSettingsShipNone:
+		return []byte(s), nil
+	case InvoiceSettingsShipSpread:
+		return []byte(s), nil
+	case InvoiceSettingsShipLine:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceSettingsShip) UnmarshalText(data []byte) error {
+	switch InvoiceSettingsShip(data) {
+	case InvoiceSettingsShipNone:
+		*s = InvoiceSettingsShipNone
+		return nil
+	case InvoiceSettingsShipSpread:
+		*s = InvoiceSettingsShipSpread
+		return nil
+	case InvoiceSettingsShipLine:
+		*s = InvoiceSettingsShipLine
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá.
+type InvoiceSettingsZero string
+
+const (
+	InvoiceSettingsZeroShow InvoiceSettingsZero = "show"
+	InvoiceSettingsZeroHide InvoiceSettingsZero = "hide"
+	InvoiceSettingsZeroFull InvoiceSettingsZero = "full"
+)
+
+// AllValues returns all InvoiceSettingsZero values.
+func (InvoiceSettingsZero) AllValues() []InvoiceSettingsZero {
+	return []InvoiceSettingsZero{
+		InvoiceSettingsZeroShow,
+		InvoiceSettingsZeroHide,
+		InvoiceSettingsZeroFull,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceSettingsZero) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceSettingsZeroShow:
+		return []byte(s), nil
+	case InvoiceSettingsZeroHide:
+		return []byte(s), nil
+	case InvoiceSettingsZeroFull:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceSettingsZero) UnmarshalText(data []byte) error {
+	switch InvoiceSettingsZero(data) {
+	case InvoiceSettingsZeroShow:
+		*s = InvoiceSettingsZeroShow
+		return nil
+	case InvoiceSettingsZeroHide:
+		*s = InvoiceSettingsZeroHide
+		return nil
+	case InvoiceSettingsZeroFull:
+		*s = InvoiceSettingsZeroFull
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
 
 // Ref: #/components/schemas/Job
 type Job struct {
@@ -62335,6 +62792,391 @@ func (s *PutCustomerTagRuleRequest) SetEnabled(val bool) {
 // SetConditions sets the value of Conditions.
 func (s *PutCustomerTagRuleRequest) SetConditions(val []TagConditionInput) {
 	s.Conditions = val
+}
+
+// Ref: #/components/schemas/PutInvoiceSettingsRequest
+type PutInvoiceSettingsRequest struct {
+	// Dòng Đơn hàng: có xuất hóa đơn cho đơn hàng không.
+	Orders bool `json:"orders"`
+	// Ngày bắt đầu áp dụng, dạng 2026-12-30 (giờ Việt Nam); rỗng: chưa chọn. Đơn
+	// tạo trước ngày này không xuất hóa đơn.
+	StartDay string `json:"startDay"`
+	// Đơn Thành công thì tự tạo nháp, tự phát hành, hay nhân viên tạo tay.
+	Apply PutInvoiceSettingsRequestApply `json:"apply"`
+	Block InvoiceBlockRules              `json:"block"`
+	// Dùng tên sản phẩm cha.
+	ParentName bool `json:"parentName"`
+	// Dùng mã sản phẩm cha.
+	ParentCode bool `json:"parentCode"`
+	// Sản phẩm (màu, size) không tạo hóa đơn.
+	SkipVariantIds []uuid.UUID `json:"skipVariantIds"`
+	// Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá.
+	Zero PutInvoiceSettingsRequestZero `json:"zero"`
+	// Hậu tố sau tên sản phẩm 0đ.
+	ZeroSuffix string `json:"zeroSuffix"`
+	// Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng.
+	Ship PutInvoiceSettingsRequestShip `json:"ship"`
+	// Hình thức thanh toán ghi trên hóa đơn.
+	Pay PutInvoiceSettingsRequestPay `json:"pay"`
+	// Tên người mua mặc định; nhận từ khóa ORDER_ID, CUSTOMER_NAME, CUSTOMER_MOBILE,
+	// CUSTOMER_ADDRESS.
+	BuyerName    string `json:"buyerName"`
+	BuyerPhone   string `json:"buyerPhone"`
+	BuyerAddress string `json:"buyerAddress"`
+	Version      int64  `json:"version"`
+}
+
+// GetOrders returns the value of Orders.
+func (s *PutInvoiceSettingsRequest) GetOrders() bool {
+	return s.Orders
+}
+
+// GetStartDay returns the value of StartDay.
+func (s *PutInvoiceSettingsRequest) GetStartDay() string {
+	return s.StartDay
+}
+
+// GetApply returns the value of Apply.
+func (s *PutInvoiceSettingsRequest) GetApply() PutInvoiceSettingsRequestApply {
+	return s.Apply
+}
+
+// GetBlock returns the value of Block.
+func (s *PutInvoiceSettingsRequest) GetBlock() InvoiceBlockRules {
+	return s.Block
+}
+
+// GetParentName returns the value of ParentName.
+func (s *PutInvoiceSettingsRequest) GetParentName() bool {
+	return s.ParentName
+}
+
+// GetParentCode returns the value of ParentCode.
+func (s *PutInvoiceSettingsRequest) GetParentCode() bool {
+	return s.ParentCode
+}
+
+// GetSkipVariantIds returns the value of SkipVariantIds.
+func (s *PutInvoiceSettingsRequest) GetSkipVariantIds() []uuid.UUID {
+	return s.SkipVariantIds
+}
+
+// GetZero returns the value of Zero.
+func (s *PutInvoiceSettingsRequest) GetZero() PutInvoiceSettingsRequestZero {
+	return s.Zero
+}
+
+// GetZeroSuffix returns the value of ZeroSuffix.
+func (s *PutInvoiceSettingsRequest) GetZeroSuffix() string {
+	return s.ZeroSuffix
+}
+
+// GetShip returns the value of Ship.
+func (s *PutInvoiceSettingsRequest) GetShip() PutInvoiceSettingsRequestShip {
+	return s.Ship
+}
+
+// GetPay returns the value of Pay.
+func (s *PutInvoiceSettingsRequest) GetPay() PutInvoiceSettingsRequestPay {
+	return s.Pay
+}
+
+// GetBuyerName returns the value of BuyerName.
+func (s *PutInvoiceSettingsRequest) GetBuyerName() string {
+	return s.BuyerName
+}
+
+// GetBuyerPhone returns the value of BuyerPhone.
+func (s *PutInvoiceSettingsRequest) GetBuyerPhone() string {
+	return s.BuyerPhone
+}
+
+// GetBuyerAddress returns the value of BuyerAddress.
+func (s *PutInvoiceSettingsRequest) GetBuyerAddress() string {
+	return s.BuyerAddress
+}
+
+// GetVersion returns the value of Version.
+func (s *PutInvoiceSettingsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetOrders sets the value of Orders.
+func (s *PutInvoiceSettingsRequest) SetOrders(val bool) {
+	s.Orders = val
+}
+
+// SetStartDay sets the value of StartDay.
+func (s *PutInvoiceSettingsRequest) SetStartDay(val string) {
+	s.StartDay = val
+}
+
+// SetApply sets the value of Apply.
+func (s *PutInvoiceSettingsRequest) SetApply(val PutInvoiceSettingsRequestApply) {
+	s.Apply = val
+}
+
+// SetBlock sets the value of Block.
+func (s *PutInvoiceSettingsRequest) SetBlock(val InvoiceBlockRules) {
+	s.Block = val
+}
+
+// SetParentName sets the value of ParentName.
+func (s *PutInvoiceSettingsRequest) SetParentName(val bool) {
+	s.ParentName = val
+}
+
+// SetParentCode sets the value of ParentCode.
+func (s *PutInvoiceSettingsRequest) SetParentCode(val bool) {
+	s.ParentCode = val
+}
+
+// SetSkipVariantIds sets the value of SkipVariantIds.
+func (s *PutInvoiceSettingsRequest) SetSkipVariantIds(val []uuid.UUID) {
+	s.SkipVariantIds = val
+}
+
+// SetZero sets the value of Zero.
+func (s *PutInvoiceSettingsRequest) SetZero(val PutInvoiceSettingsRequestZero) {
+	s.Zero = val
+}
+
+// SetZeroSuffix sets the value of ZeroSuffix.
+func (s *PutInvoiceSettingsRequest) SetZeroSuffix(val string) {
+	s.ZeroSuffix = val
+}
+
+// SetShip sets the value of Ship.
+func (s *PutInvoiceSettingsRequest) SetShip(val PutInvoiceSettingsRequestShip) {
+	s.Ship = val
+}
+
+// SetPay sets the value of Pay.
+func (s *PutInvoiceSettingsRequest) SetPay(val PutInvoiceSettingsRequestPay) {
+	s.Pay = val
+}
+
+// SetBuyerName sets the value of BuyerName.
+func (s *PutInvoiceSettingsRequest) SetBuyerName(val string) {
+	s.BuyerName = val
+}
+
+// SetBuyerPhone sets the value of BuyerPhone.
+func (s *PutInvoiceSettingsRequest) SetBuyerPhone(val string) {
+	s.BuyerPhone = val
+}
+
+// SetBuyerAddress sets the value of BuyerAddress.
+func (s *PutInvoiceSettingsRequest) SetBuyerAddress(val string) {
+	s.BuyerAddress = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PutInvoiceSettingsRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// Đơn Thành công thì tự tạo nháp, tự phát hành, hay nhân viên tạo tay.
+type PutInvoiceSettingsRequestApply string
+
+const (
+	PutInvoiceSettingsRequestApplyDraft  PutInvoiceSettingsRequestApply = "draft"
+	PutInvoiceSettingsRequestApplyIssue  PutInvoiceSettingsRequestApply = "issue"
+	PutInvoiceSettingsRequestApplyManual PutInvoiceSettingsRequestApply = "manual"
+)
+
+// AllValues returns all PutInvoiceSettingsRequestApply values.
+func (PutInvoiceSettingsRequestApply) AllValues() []PutInvoiceSettingsRequestApply {
+	return []PutInvoiceSettingsRequestApply{
+		PutInvoiceSettingsRequestApplyDraft,
+		PutInvoiceSettingsRequestApplyIssue,
+		PutInvoiceSettingsRequestApplyManual,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PutInvoiceSettingsRequestApply) MarshalText() ([]byte, error) {
+	switch s {
+	case PutInvoiceSettingsRequestApplyDraft:
+		return []byte(s), nil
+	case PutInvoiceSettingsRequestApplyIssue:
+		return []byte(s), nil
+	case PutInvoiceSettingsRequestApplyManual:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PutInvoiceSettingsRequestApply) UnmarshalText(data []byte) error {
+	switch PutInvoiceSettingsRequestApply(data) {
+	case PutInvoiceSettingsRequestApplyDraft:
+		*s = PutInvoiceSettingsRequestApplyDraft
+		return nil
+	case PutInvoiceSettingsRequestApplyIssue:
+		*s = PutInvoiceSettingsRequestApplyIssue
+		return nil
+	case PutInvoiceSettingsRequestApplyManual:
+		*s = PutInvoiceSettingsRequestApplyManual
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Hình thức thanh toán ghi trên hóa đơn.
+type PutInvoiceSettingsRequestPay string
+
+const (
+	PutInvoiceSettingsRequestPayAuto PutInvoiceSettingsRequestPay = "auto"
+	PutInvoiceSettingsRequestPayTm   PutInvoiceSettingsRequestPay = "tm"
+	PutInvoiceSettingsRequestPayCk   PutInvoiceSettingsRequestPay = "ck"
+	PutInvoiceSettingsRequestPayTmck PutInvoiceSettingsRequestPay = "tmck"
+)
+
+// AllValues returns all PutInvoiceSettingsRequestPay values.
+func (PutInvoiceSettingsRequestPay) AllValues() []PutInvoiceSettingsRequestPay {
+	return []PutInvoiceSettingsRequestPay{
+		PutInvoiceSettingsRequestPayAuto,
+		PutInvoiceSettingsRequestPayTm,
+		PutInvoiceSettingsRequestPayCk,
+		PutInvoiceSettingsRequestPayTmck,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PutInvoiceSettingsRequestPay) MarshalText() ([]byte, error) {
+	switch s {
+	case PutInvoiceSettingsRequestPayAuto:
+		return []byte(s), nil
+	case PutInvoiceSettingsRequestPayTm:
+		return []byte(s), nil
+	case PutInvoiceSettingsRequestPayCk:
+		return []byte(s), nil
+	case PutInvoiceSettingsRequestPayTmck:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PutInvoiceSettingsRequestPay) UnmarshalText(data []byte) error {
+	switch PutInvoiceSettingsRequestPay(data) {
+	case PutInvoiceSettingsRequestPayAuto:
+		*s = PutInvoiceSettingsRequestPayAuto
+		return nil
+	case PutInvoiceSettingsRequestPayTm:
+		*s = PutInvoiceSettingsRequestPayTm
+		return nil
+	case PutInvoiceSettingsRequestPayCk:
+		*s = PutInvoiceSettingsRequestPayCk
+		return nil
+	case PutInvoiceSettingsRequestPayTmck:
+		*s = PutInvoiceSettingsRequestPayTmck
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng.
+type PutInvoiceSettingsRequestShip string
+
+const (
+	PutInvoiceSettingsRequestShipNone   PutInvoiceSettingsRequestShip = "none"
+	PutInvoiceSettingsRequestShipSpread PutInvoiceSettingsRequestShip = "spread"
+	PutInvoiceSettingsRequestShipLine   PutInvoiceSettingsRequestShip = "line"
+)
+
+// AllValues returns all PutInvoiceSettingsRequestShip values.
+func (PutInvoiceSettingsRequestShip) AllValues() []PutInvoiceSettingsRequestShip {
+	return []PutInvoiceSettingsRequestShip{
+		PutInvoiceSettingsRequestShipNone,
+		PutInvoiceSettingsRequestShipSpread,
+		PutInvoiceSettingsRequestShipLine,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PutInvoiceSettingsRequestShip) MarshalText() ([]byte, error) {
+	switch s {
+	case PutInvoiceSettingsRequestShipNone:
+		return []byte(s), nil
+	case PutInvoiceSettingsRequestShipSpread:
+		return []byte(s), nil
+	case PutInvoiceSettingsRequestShipLine:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PutInvoiceSettingsRequestShip) UnmarshalText(data []byte) error {
+	switch PutInvoiceSettingsRequestShip(data) {
+	case PutInvoiceSettingsRequestShipNone:
+		*s = PutInvoiceSettingsRequestShipNone
+		return nil
+	case PutInvoiceSettingsRequestShipSpread:
+		*s = PutInvoiceSettingsRequestShipSpread
+		return nil
+	case PutInvoiceSettingsRequestShipLine:
+		*s = PutInvoiceSettingsRequestShipLine
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá.
+type PutInvoiceSettingsRequestZero string
+
+const (
+	PutInvoiceSettingsRequestZeroShow PutInvoiceSettingsRequestZero = "show"
+	PutInvoiceSettingsRequestZeroHide PutInvoiceSettingsRequestZero = "hide"
+	PutInvoiceSettingsRequestZeroFull PutInvoiceSettingsRequestZero = "full"
+)
+
+// AllValues returns all PutInvoiceSettingsRequestZero values.
+func (PutInvoiceSettingsRequestZero) AllValues() []PutInvoiceSettingsRequestZero {
+	return []PutInvoiceSettingsRequestZero{
+		PutInvoiceSettingsRequestZeroShow,
+		PutInvoiceSettingsRequestZeroHide,
+		PutInvoiceSettingsRequestZeroFull,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PutInvoiceSettingsRequestZero) MarshalText() ([]byte, error) {
+	switch s {
+	case PutInvoiceSettingsRequestZeroShow:
+		return []byte(s), nil
+	case PutInvoiceSettingsRequestZeroHide:
+		return []byte(s), nil
+	case PutInvoiceSettingsRequestZeroFull:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PutInvoiceSettingsRequestZero) UnmarshalText(data []byte) error {
+	switch PutInvoiceSettingsRequestZero(data) {
+	case PutInvoiceSettingsRequestZeroShow:
+		*s = PutInvoiceSettingsRequestZeroShow
+		return nil
+	case PutInvoiceSettingsRequestZeroHide:
+		*s = PutInvoiceSettingsRequestZeroHide
+		return nil
+	case PutInvoiceSettingsRequestZeroFull:
+		*s = PutInvoiceSettingsRequestZeroFull
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/PutLoyaltySettingsRequest

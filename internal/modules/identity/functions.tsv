@@ -546,7 +546,7 @@ media/manage/download	media/manage	3	Download	locked			director
 media/manage/upload	media/manage	3	Upload	locked			director
 hoa-don-dien-tu		1	Hóa đơn điện tử				
 hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	hoa-don-dien-tu	2	Cài đặt hóa đơn điện tử				
-hoa-don-dien-tu/cai-dat-hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	3	Cài đặt hóa đơn điện tử	locked			
+hoa-don-dien-tu/cai-dat-hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	hoa-don-dien-tu/cai-dat-hoa-don-dien-tu	3	Cài đặt hóa đơn điện tử	ready	invoice.settings.manage		
 hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu	hoa-don-dien-tu	2	Sản phẩm xuất hóa đơn điện tử				
 hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu/danh-sach-san-pham-xuat-hoa-don-dien-tu	hoa-don-dien-tu/san-pham-xuat-hoa-don-dien-tu	3	Danh sách sản phẩm xuất hóa đơn điện tử	locked			
 hoa-don-dien-tu/hoa-don-dien-tu	hoa-don-dien-tu	2	Hóa đơn điện tử				
