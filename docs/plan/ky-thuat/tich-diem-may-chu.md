@@ -252,7 +252,7 @@ type EarnSnapshot struct { EarnUnit int64; MultiplierPct int }
     cho thêm phần đã tiêu. Khi trừ vẫn không tính `shortfall`.
   - Đơn đã cộng rồi thì không xét lại hai công tắc "không tích": bật công tắc sau đó không làm mất điểm của đơn cũ.
   - Chiết khấu gồm cả giảm giá trên dòng (kể cả giảm của chiến dịch web).
-  - Sổ có thêm cột `cause` (migration 0886): `returned`, `carrier_return`, `cancelled`, `delivery_reversed`; API trả
+  - Sổ có thêm cột `cause` (migration 0888): `returned`, `carrier_return`, `cancelled`, `delivery_reversed`; API trả
     trường tùy chọn `cause`.
 
 - [ ] **Bước 1: test thất bại.** `TestEarnTarget` (bảng ca: 450.000đ ×2 → 90; 9.999đ → 0; 450.000đ ×1,5 → 67; đơn hủy
