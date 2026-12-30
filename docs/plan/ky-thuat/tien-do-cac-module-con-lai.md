@@ -311,6 +311,6 @@ Plan: `../thanh-toan-truc-tuyen.md` (chủ shop duyệt 30/12), `thanh-toan-truc
 | TT-6 | Gọi SePay: tra giao dịch, tự hỏi lại, kiểm tra kết nối | Opus | ⬜ Chưa |  | Chờ TT-0 |
 | TT-7 | Màn Xác nhận thanh toán và xử lý tiền lệch | Opus | ⬜ Chưa |  |  |
 | TT-8 | Link thanh toán, Chuyển sang COD | Opus | ✅ Đã pass | 31/12 | Pull request 406: reviewer ĐẠT, tự gộp khi CI xanh |
-| Màn 9 | Nối API thật | Opus | 🟡 Đợt một (màn 1–3) nối xong, chờ deploy để thử; màn 4–5 chờ TT-5, TT-7 | 31/12 | Chưa thử với API thật |
+| Màn 9 | Nối API thật | Opus | 🟡 Đợt một (màn 1–3) nối xong, chờ deploy để thử; màn 4–5 chờ TT-5, TT-7 | 31/12 | Pull request 409; chưa thử với API thật |
 | Web 10 | Checkout, màn QR, chữ chính sách (phiên web) | | ⬜ Chưa |  |  |
 | 11 | Chạy thử trọn luồng trên trang thật | Opus | ⬜ Chưa |  |  |
