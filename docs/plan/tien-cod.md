@@ -123,7 +123,9 @@ chỉ toàn dòng khớp; tệp chỉ toàn dòng ngoài hệ thống (không ch
 đơn, Hãng, Phải thu, Đã trả, Lệch, Từ lần đối soát. Trên bảng có một dòng kết quả máy tự đối chiếu đêm qua: "Đêm 29/12:
 khớp" hoặc "phát hiện 2 chỗ lệch", bấm để xem.
 
-**Bấm từng bước:** mở dòng → chọn cách điều chỉnh → **Xem trước** số sẽ đổi → gõ lý do → **Ghi điều chỉnh**. Dòng cũ còn
+Dòng Lệch tiền chỉ có sau khi lần đối soát đã chốt.
+
+**Bấm từng bước:** mở dòng → chọn cách điều chỉnh (máy chủ có hai cách: đảo lại, chuyển) → **Xem trước** số sẽ đổi → gõ lý do → **Ghi điều chỉnh**. Dòng cũ còn
 nguyên, thêm dòng điều chỉnh. Nút Ghi điều chỉnh cần `cash.adjust`; kế toán chỉ xem.
 
 **Khóa gì:** điều chỉnh nhiều dòng một lượt.
@@ -153,11 +155,11 @@ giao, Tiền, Quá mấy ngày. Xếp quá hạn lâu nhất lên trên.
 
 **Mở từ đâu:** tab Tiền phải hoàn khách. Hoàn ở từng phiếu trả đã có trong Đơn hàng; đây là danh sách gom chung.
 
-**Hiện gì:** lọc Trạng thái (Chưa hoàn, Đã hoàn, Đã bỏ). Cột Đơn, Khách, Lý do (hủy đơn đã cọc, khách trả hàng, giao
-một phần), Phải hoàn, Đã hoàn, Trạng thái.
+**Hiện gì:** lọc Trạng thái (Chưa hoàn, Đã hoàn, Đã bỏ). Cột Đơn, Khách, Lý do (hủy đơn, khách trả hàng, đổi hàng,
+giao một phần, thu thừa), Phải hoàn, Đã hoàn, Trạng thái.
 
-**Bấm từng bước:** mở dòng → **Ghi đã hoàn** (chọn tiền mặt hoặc chuyển khoản, gõ số tiền) hoặc **Bỏ** kèm lý do. CRM
-chỉ ghi sổ, **không tự chuyển tiền.**
+**Bấm từng bước:** mở dòng → **Ghi đã hoàn** (gõ số tiền và mã tham chiếu, ví dụ mã chuyển khoản) hoặc **Bỏ** kèm lý do.
+Ghi đã hoàn: chủ shop, kế toán. Bỏ: chỉ chủ shop. CRM chỉ ghi sổ, **không tự chuyển tiền.**
 
 **Khóa gì:** không có.
 
@@ -173,7 +175,7 @@ tài khoản chủ shop. Gói ảnh vào `bang-chung/doi-soat/`.
 
 ## Việc 8. Máy chủ bổ sung (vùng tiền)
 
-Viết `ky-thuat/doi-soat-may-chu.md` trước khi làm; có test, qua `reviewer`.
+Plan kỹ thuật: `ky-thuat/doi-soat-may-chu.md` (4 pull request, DS-1 đến DS-4); có test, qua `reviewer`.
 
 - Thêm Ngày đối soát và Ghi chú vào một lần nhập (`importCodStatement`, `listCodStatements`, `getCodStatement`).
 - Tải tệp mẫu `elimaz_v1` (`.xlsx`, có sẵn dòng tiêu đề và một dòng ví dụ).
