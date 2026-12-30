@@ -61,6 +61,11 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   khôi phục khách (`LockCustomers`) còn dùng `FOR UPDATE`, và các đường đó không được chờ khóa nào ở nhóm sau. Xóa hoặc
   gộp nhóm nhiều hồ sơ (giữ `FOR UPDATE` theo `ORDER BY id`) vẫn có thể khóa chéo với lệnh trừ điểm qua hai hồ sơ của nhóm
   đó; chấp nhận vì `RetryTx` chạy lại, dữ liệu không sai. Kiểm bằng `TestRedeem_LockOrder`, `TestRedeem_LockOrderGroup`.
+- **Tạo phiếu đổi hàng khóa khách trước đơn gốc** (30/12/2026): đơn thay thế khóa khách (`FindOrCreateForOrder`) trong lúc
+  đơn gốc đã khóa `FOR UPDATE`, nên `order.Writer.CreateReturn` loại `exchange` gọi `customer.LockRoot` cho khách của đơn gốc
+  trước khi khóa đơn đó; không thì chờ ngược với consumer `promotion_points` (khách → `order.Hold`). Phiếu khách trả, nhận
+  hàng, đóng, hủy phiếu không khóa khách, chỉ lấy `FOR KEY SHARE` qua khóa ngoại. Đường mới nào vừa khóa một đơn có sẵn vừa
+  tạo đơn cho khách cũng phải khóa khách trước. Kiểm bằng `TestCreateReturn_ExchangeLockOrderWithPoints`.
 - **Sửa nhiều dòng một lần:** `UPDATE … WHERE id = ANY($1)` không bảo đảm thứ tự lấy khóa. Phải khóa trước bằng
   `SELECT … WHERE id = ANY($1) ORDER BY id FOR UPDATE` rồi mới sửa, hoặc chạy từng câu theo khóa tăng dần (như câu trừ
   có điều kiện cho từng biến thể khi tạo đơn).
