@@ -31,9 +31,12 @@ it("giới hạn độ dài giống máy chủ", () => {
   expect(kb("maxImageBytes")).toBe(MAX_IMAGE_BYTES);
 });
 
-it.each([...KINDS, BILL_KIND_PRINT].map((k) => [k.key, k] as const))("%s: mẫu gốc đúng bản máy chủ đang kiểm", (key, kind) => {
-  expect(server(`testdata/print/${key}.html`)).toBe(kind.body);
-});
+it.each([...KINDS, BILL_KIND_PRINT].map((k) => [k.key, k] as const))(
+  "%s: mẫu gốc đúng bản máy chủ đang kiểm",
+  (key, kind) => {
+    expect(server(`testdata/print/${key}.html`)).toBe(kind.body);
+  },
+);
 
 it.each(KINDS.map((k) => k.key))("%s: từ khóa máy chủ cho dùng đúng bằng dữ liệu màn điền được", (key) => {
   const values = sampleValues(key, undefined);
