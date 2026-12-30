@@ -29,9 +29,9 @@ func TestMigration0886_PosPermissions(t *testing.T) {
 			AND role_id IN (SELECT id FROM identity.roles WHERE key <> 'owner')`,
 		`INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions) SELECT tenant_id, id, '{order.create}'
 			FROM identity.users WHERE tenant_id = current_setting('app.tenant_id')::uuid`)
-	// Chạy hai lần: lần hai không được thêm gì.
-	if _, err := s.Owner.Pool.Exec(t.Context(), string(body)+string(body)); err != nil {
-		t.Fatal(err)
+	twice := string(body) + string(body) // lần hai không được thêm gì
+	if _, runErr := s.Owner.Pool.Exec(t.Context(), twice); runErr != nil {
+		t.Fatalf("chạy 0886 hai lần: %v", runErr)
 	}
 	for _, key := range []string{"pos.sell", "pos.return", "pos.shift"} {
 		got := sortedTexts(t, s, tenant, `SELECT r.key FROM identity.role_permissions AS p

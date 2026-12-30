@@ -105,10 +105,9 @@ func TestOverview_CountsCancelled(t *testing.T) {
 func TestOverview_StoreChannelOrder(t *testing.T) {
 	t.Parallel()
 	e := newSetEnv(t)
-	v := e.seed.Variant(e.seed.Own(), "Áo A", "AOA-S")
-	e.seed.Order(reportseed.OrderSpec{
-		Channel: "store", Items: []reportseed.Item{{Variant: v, Qty: 1, Price: 100_000}}, History: stepsAt(novAt(17, 9, 0, 0), "new"),
-	})
+	sale := reportseed.OrderSpec{Channel: "store", History: stepsAt(novAt(17, 9, 0, 0), "new")}
+	sale.Items = []reportseed.Item{{Variant: e.seed.Variant(e.seed.Own(), "Áo quầy", "AOQ-S"), Qty: 1, Price: 100_000}}
+	e.seed.Order(sale)
 	r := e.overview(t, e.all, "2026-11-17", "2026-11-17")
 	want := OverviewChannel{Channel: "store", Now: OverviewTrio{100_000, 1, 1}}
 	if !slices.Contains(r.Channels, want) {
