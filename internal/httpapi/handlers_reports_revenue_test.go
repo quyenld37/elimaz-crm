@@ -35,14 +35,21 @@ func newRevenueEnv(t *testing.T) runsHTTPEnv {
 	return e
 }
 
-// checkRevenueBody kiểm số chung của một thân kết quả, và ba khóa về giá có hay không ở dòng tháng 11 và dòng Tổng.
-func checkRevenueBody(t *testing.T, name string, body map[string]any, seeCost bool) {
+// oneReadyRow trả dòng duy nhất của một thân báo cáo đã xong.
+func oneReadyRow(t *testing.T, name string, body map[string]any) map[string]any {
 	t.Helper()
 	rows, _ := body["rows"].([]any)
 	if body["status"] != "ready" || len(rows) != 1 {
 		t.Fatalf("%s: %v", name, body)
 	}
-	for _, v := range []any{rows[0], body["total"]} {
+	row, _ := rows[0].(map[string]any)
+	return row
+}
+
+// checkRevenueBody kiểm số chung của một thân kết quả, và ba khóa về giá có hay không ở dòng tháng 11 và dòng Tổng.
+func checkRevenueBody(t *testing.T, name string, body map[string]any, seeCost bool) {
+	t.Helper()
+	for _, v := range []any{oneReadyRow(t, name, body), body["total"]} {
 		row, _ := v.(map[string]any)
 		for _, k := range []string{"placed", "delivered", "revenue"} {
 			if row[k] != 200_000.0 {

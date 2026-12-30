@@ -11,16 +11,16 @@ import (
 	"elimaz.com.vn/crm/migrations"
 )
 
-// Migration 0877: nhóm quản lý đã bị sửa vẫn nhận quyền xử lý sự cố; quyền riêng có fulfillment.correct thì giữ được việc đóng
+// Migration 0878: nhóm quản lý đã bị sửa vẫn nhận quyền xử lý sự cố; quyền riêng có fulfillment.correct thì giữ được việc đóng
 // sự cố; nhóm và người khác không nhận gì; chạy lại không đổi.
-func TestMigration0877_IncidentPermission(t *testing.T) {
+func TestMigration0878_IncidentPermission(t *testing.T) {
 	t.Parallel()
 	const key = "fulfillment.incidents.work"
 	s := testkit.OpenStaff(t)
 	tenant := s.Tenant(t, "A")
 	s.User(t, tenant, "sua-sai@elimaz.test", "active")
 	s.User(t, tenant, "khac@elimaz.test", "active")
-	body, err := migrations.FS.ReadFile("0877_incident_permission.sql")
+	body, err := migrations.FS.ReadFile("0878_incident_permission.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestMigration0877_IncidentPermission(t *testing.T) {
 		`DELETE FROM identity.role_permissions WHERE permission = '`+key+`'`)
 	for range 2 {
 		if _, err = s.Owner.Pool.Exec(t.Context(), string(body)); err != nil {
-			t.Fatalf("chạy 0877: %v", err)
+			t.Fatalf("chạy 0878: %v", err)
 		}
 	}
 	for _, c := range []struct {

@@ -94,7 +94,7 @@ nhận thêm bằng migration 0870.
 
 **30/12/2026, sự cố giao hàng:** thêm khóa `fulfillment.incidents.work` và ô "Ghi hàng mất/hỏng, kết quả hủy, đóng việc sự cố", tích
 sẵn cho Cửa hàng trưởng, Giám đốc. Tách khỏi `fulfillment.correct`, `fulfillment.manual_status` vì hai khóa đó còn đảo đơn Thành công,
-ghi giao một phần, ghi tay trạng thái. Migration 0877 thêm cho hai nhóm này kể cả khi đã sửa, và cho ai đang có `fulfillment.correct`.
+ghi giao một phần, ghi tay trạng thái. Migration 0878 thêm cho hai nhóm này kể cả khi đã sửa, và cho ai đang có `fulfillment.correct`.
 
 ## Bảng tích và quyền riêng (PQ-4)
 
