@@ -435,6 +435,9 @@ Không gửi báo hiệu màn. Lệnh này chưa chạy tay (máy dev không ch�
 trên CI. Mã thoát 0 xong; 1 khi database lỗi: khách đã xong giữ nguyên, chạy lại cả lệnh. Đường lui: lệnh chỉ ghi lại số suy ra từ đơn, phiếu nên không có gì phải
 hoàn; hai cột mới không ảnh hưởng bản cũ, lùi bản ứng dụng được mà không cần lùi migration.
 
+Chạy lại lệnh này một lần sau bản sửa tổng tiền của đơn giao một phần (30/12/2026): khách có đơn giao một phần từ trước
+giữ số cũ, tính cả món không nhận, tới khi có sự kiện đơn mới.
+
 **Giá vốn của hàng đã nhập từ trước (KHO-2).** Từ bản có KHO-2, mỗi phiếu nhập ghi sổ tự tính Giá vốn. Phiếu nhập ghi sổ
 trước đó chưa được tính: ngay sau khi triển khai, chạy một lần:
 
