@@ -31,6 +31,7 @@ var (
 // sellerExempt: câu được miễn, khóa "<tệp>#<tên câu hoặc hàm>", giá trị là lý do. Mỗi dòng phải còn được dùng.
 func sellerExempt() map[string]string {
 	return map[string]string{
+		"internal/queries/stock_moves_dynsql.go#moveSources":            "phiếu kho (Quầy Q-5): kho của mọi người bán; chỉ đọc channel của đơn, tra theo khóa chính từ chứng từ trong sổ",
 		"queries/catalog/attributes.sql#CountAttributeUsage":            "thuộc tính dùng chung cả shop (spec 05): đếm mẫu dùng trên mẫu của mọi người bán",
 		"queries/catalog/attributes.sql#LockProductsByOptionName":       "thuộc tính dùng chung cả shop (spec 05): đổi tên màu, size trên mẫu của mọi người bán",
 		"queries/catalog/attributes.sql#LockVariantsByOptionName":       "thuộc tính dùng chung cả shop (spec 05): đổi tên màu, size trên mẫu của mọi người bán",
