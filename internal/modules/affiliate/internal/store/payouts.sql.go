@@ -624,11 +624,25 @@ JOIN affiliate.affiliate_transfers AS t ON t.tenant_id = e.tenant_id AND t.id = 
 WHERE e.affiliate_id = $1 AND e.account = 'approved' AND e.amount < 0 AND t.kind <> 'payout'
   AND NOT EXISTS (SELECT 1 FROM affiliate.payout_items AS i WHERE i.tenant_id = e.tenant_id
                     AND i.ledger_entry_id = e.id AND i.released_at IS NULL AND NOT i.trial)
+  AND NOT EXISTS (
+      SELECT 1 FROM affiliate.affiliate_transfers AS d
+      JOIN affiliate.affiliate_ledger_entries AS de ON de.tenant_id = d.tenant_id AND de.transfer_id = d.id
+                                                   AND de.account = 'approved'
+      WHERE d.tenant_id = t.tenant_id AND de.created_at >= $2
+        AND d.idempotency_key = 'approve:' || t.commission_id::text || ':' || split_part(t.idempotency_key, ':', -1)
+        AND NOT EXISTS (SELECT 1 FROM affiliate.payout_items AS di WHERE di.tenant_id = de.tenant_id
+                          AND di.ledger_entry_id = de.id AND di.released_at IS NULL AND NOT di.trial))
 `
 
-// Khoản trừ của CTV chưa thuộc khoản nào: kỳ đã lập không còn đúng (CT06).
-func (q *Queries) NewNegativeEntries(ctx context.Context, affiliateID uuid.UUID) (int32, error) {
-	row := q.db.QueryRow(ctx, newNegativeEntries, affiliateID)
+type NewNegativeEntriesParams struct {
+	AffiliateID uuid.UUID
+	CutoffAt    time.Time
+}
+
+// Khoản trừ của CTV đáng ra thuộc kỳ này (cùng luật để lại kỳ sau với OpenEntries) mà chưa thuộc khoản nào: kỳ đã lập
+// không còn đúng (CT06).
+func (q *Queries) NewNegativeEntries(ctx context.Context, arg NewNegativeEntriesParams) (int32, error) {
+	row := q.db.QueryRow(ctx, newNegativeEntries, arg.AffiliateID, arg.CutoffAt)
 	var column_1 int32
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -639,7 +653,14 @@ SELECT e.id, e.amount
 FROM affiliate.affiliate_ledger_entries AS e
 JOIN affiliate.affiliate_transfers AS t ON t.tenant_id = e.tenant_id AND t.id = e.transfer_id
 WHERE e.affiliate_id = $1 AND e.account = 'approved' AND t.kind <> 'payout'
-  AND (e.amount < 0 OR e.created_at < $2)
+  AND (e.created_at < $2 OR e.amount < 0 AND NOT EXISTS (
+      SELECT 1 FROM affiliate.affiliate_transfers AS d
+      JOIN affiliate.affiliate_ledger_entries AS de ON de.tenant_id = d.tenant_id AND de.transfer_id = d.id
+                                                   AND de.account = 'approved'
+      WHERE d.tenant_id = t.tenant_id AND de.created_at >= $2
+        AND d.idempotency_key = 'approve:' || t.commission_id::text || ':' || split_part(t.idempotency_key, ':', -1)
+        AND NOT EXISTS (SELECT 1 FROM affiliate.payout_items AS di WHERE di.tenant_id = de.tenant_id
+                          AND di.ledger_entry_id = de.id AND di.released_at IS NULL AND NOT di.trial)))
   AND NOT EXISTS (SELECT 1 FROM affiliate.payout_items AS i WHERE i.tenant_id = e.tenant_id
                     AND i.ledger_entry_id = e.id AND i.released_at IS NULL AND NOT i.trial)
 ORDER BY e.id
@@ -655,7 +676,9 @@ type OpenEntriesRow struct {
 	Amount int64
 }
 
-// Dòng sổ gom vào kỳ: khoản cộng có trước ngày cuối kỳ, mọi khoản trừ tới lúc này (QĐ40); bút toán chi không gom lại.
+// Dòng sổ gom vào kỳ: khoản cộng có trước ngày cuối kỳ, khoản trừ tới lúc này (QĐ40); bút toán chi không gom lại. Khoản
+// trừ của một lần duyệt chưa vào kỳ nào (duyệt sau ngày cuối kỳ) để lại, đi cùng khoản cộng đó ở kỳ sau (chủ shop
+// 30/12/2026). Khóa của mọi bút toán hoa hồng kết thúc bằng số lần giao (calc), nên tìm được đúng lần duyệt.
 func (q *Queries) OpenEntries(ctx context.Context, arg OpenEntriesParams) ([]OpenEntriesRow, error) {
 	rows, err := q.db.Query(ctx, openEntries, arg.AffiliateID, arg.CutoffAt)
 	if err != nil {
