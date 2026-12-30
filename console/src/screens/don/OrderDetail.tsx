@@ -669,7 +669,12 @@ function Total({ o, fee }: { o: Order; fee: number | undefined }) {
   const other = (o.prepaidTotal ?? 0) - deposit - bankTransfer;
   const rows = [
     { k: "Tiền hàng", v: o.subtotal },
-    { k: "Chiết khấu", v: coupon + points.discount - discount, sale: true, hide: discount === coupon + points.discount },
+    {
+      k: "Chiết khấu",
+      v: coupon + points.discount - discount,
+      sale: true,
+      hide: discount === coupon + points.discount,
+    },
     { k: `Mã giảm giá ${o.couponCode ?? ""}`, v: -coupon, sale: true, hide: coupon === 0 },
     { k: `Tiêu ${formatCount(points.redeemed)} điểm`, v: -points.discount, sale: true, hide: points.discount === 0 },
     { k: "Phí ship báo khách", v: o.shippingFee },

@@ -224,7 +224,13 @@ export const pointsPreviewQuery = (body: {
 }) => ({
   queryKey: key("preview", body),
   queryFn: () =>
-    unwrap(client.post<{ 200: PointsPreview }>({ url: "/api/v1/orders/points-preview", body, headers: {
-      "Content-Type": "application/json",
-    } })),
+    unwrap(
+      client.post<{ 200: PointsPreview }>({
+        url: "/api/v1/orders/points-preview",
+        body,
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }),
+    ),
 });

@@ -73,15 +73,16 @@ export function LoyaltySettingsPage() {
 
 function Form({ saved }: { saved: LoyaltySettings }) {
   const qc = useQueryClient();
-  const [draft, setDraft] = useState<SettingsDraft | null>(null);
-  const [asking, setAsking] = useState(false);
+  // Lưu các ô và Bật/Tắt là hai lần ghi riêng: công tắc lưu ngay, không chờ nút Lưu.
   const save = useWriteAction(putLoyaltySettings);
   const flip = useWriteAction(putLoyaltySettings);
+  const busy = save.pending || flip.pending;
+  const [asking, setAsking] = useState(false);
+  const [draft, setDraft] = useState<SettingsDraft | null>(null);
   const base = settingsDraft(saved);
   const d = draft ?? base;
-  const { fields, errors } = readSettings(d);
   const dirty = JSON.stringify(d) !== JSON.stringify(base);
-  const busy = save.pending || flip.pending;
+  const { fields, errors } = readSettings(d);
   const set = (patch: Partial<SettingsDraft>) => {
     setDraft({ ...d, ...patch });
   };
@@ -192,12 +193,13 @@ function Form({ saved }: { saved: LoyaltySettings }) {
             </Button>
           )}
           <Button
-            size="lg"
-            className="h-10 max-md:h-11"
-            disabled={busy || !dirty || fields === null}
+            disabled={fields === null || !dirty || busy}
             onClick={() => void submit()}
+            className="h-10 max-md:h-11"
+            size="lg"
           >
-            {save.pending ? <Spinner /> : <Save />} Lưu
+            {save.pending ? <Spinner /> : <Save />}
+            Lưu
           </Button>
         </div>
       </div>

@@ -1209,8 +1209,14 @@ export function OrderForm({
             >
               {(money.totals === null
                 ? lines.length > 0
-                : money.totals.lineDiscountTotal + money.totals.orderDiscount + couponDiscount + pointsDiscount + prepaidSum >
-                  0) && <Sums money={money} couponDiscount={couponDiscount} points={pointsDiscount} prepaid={prepaidSum} />}
+                : money.totals.lineDiscountTotal +
+                    money.totals.orderDiscount +
+                    couponDiscount +
+                    pointsDiscount +
+                    prepaidSum >
+                  0) && (
+                <Sums money={money} couponDiscount={couponDiscount} points={pointsDiscount} prepaid={prepaidSum} />
+              )}
               {earnLine}
             </CompactExtras>
             <CompactOrigin

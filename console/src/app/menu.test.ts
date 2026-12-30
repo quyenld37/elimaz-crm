@@ -147,13 +147,7 @@ describe("buildMenu", () => {
     ];
     const promo = flat(buildMenu(list, [grant("promotion.read")])).find((i) => i.key === "promo");
     expect(promo?.children.map((c) => c.label)).toEqual(["Coupon"]);
-    expect(promo?.locked[0]?.items).toEqual([
-      "Chiết khấu",
-      "Bảng giá",
-      "Đổi điểm",
-      "Quà tặng",
-      "Hoa hồng bán hàng",
-    ]);
+    expect(promo?.locked[0]?.items).toEqual(["Chiết khấu", "Bảng giá", "Đổi điểm", "Quà tặng", "Hoa hồng bán hàng"]);
     expect(flat(buildMenu(list, [grant("inventory.read")])).some((i) => i.key === "promo")).toBe(false);
   });
 

@@ -12,6 +12,7 @@ import type {
   Order,
   TimelineItem,
 } from "../src/api/index.ts";
+import { page } from "./fakeChamSoc.ts";
 import { donGia, PEOPLE_ROWS } from "./fakeDon.ts";
 import { dangKyKhach, diemCuaKhach, hangCuaKhach } from "./fakeTichDiem.ts";
 import { normPhone } from "./normPhone.ts";
@@ -782,12 +783,11 @@ function answer(method: string, url: URL, body: Record<string, unknown>): Answer
         found(c, text) &&
         (levelId === null || hangCuaKhach(c.id) === levelId),
     );
-    const at = Number(q.get("cursor") ?? "0");
-    const end = at + Number(q.get("limit") ?? "50");
+    const paged = page(hits, q);
     return ok({
-      items: hits.slice(at, end).map((c) => ({ ...c, ...diemCuaKhach(c.id) })),
+      ...paged,
+      items: paged.items.map((c) => ({ ...c, ...diemCuaKhach(c.id) })),
       total: hits.length,
-      ...(end < hits.length ? { nextCursor: String(end) } : {}),
     });
   }
   return undefined;

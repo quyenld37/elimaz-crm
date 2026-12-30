@@ -21,15 +21,15 @@ const BOUNDS: Readonly<Record<NumberField, readonly [number, number]>> = {
   maxRedeemPct: [1, 100],
 };
 
-export const settingsDraft = (s: LoyaltySettings): SettingsDraft => ({
-  enabled: s.enabled,
-  earnUnit: moneyInput(s.earnUnit),
-  redeemValue: moneyInput(s.redeemValue),
-  minRedeem: moneyInput(s.minRedeem),
-  maxRedeemPct: String(s.maxRedeemPct),
-  skipDiscounted: s.skipDiscounted,
-  skipRedeemed: s.skipRedeemed,
-});
+export function settingsDraft(s: LoyaltySettings): SettingsDraft {
+  const { enabled, skipDiscounted, skipRedeemed } = s;
+  const money = {
+    earnUnit: moneyInput(s.earnUnit),
+    redeemValue: moneyInput(s.redeemValue),
+    minRedeem: moneyInput(s.minRedeem),
+  };
+  return { enabled, skipDiscounted, skipRedeemed, ...money, maxRedeemPct: String(s.maxRedeemPct) };
+}
 
 function fieldError(key: NumberField, n: number | null): string | undefined {
   const [min, max] = BOUNDS[key];

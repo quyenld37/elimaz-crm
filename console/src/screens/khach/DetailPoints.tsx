@@ -30,16 +30,21 @@ export function DetailPoints({ c }: { c: Customer }) {
   const [size, setSize] = useState<string>("20");
   const filter = { limit: Number(size) };
   const pages = useCursors(filter);
-  const list = useQuery({ ...pointEntriesQuery(c.id, { ...filter, ...pages.page }), placeholderData: keepPreviousData });
+  const list = useQuery({
+    ...pointEntriesQuery(c.id, { ...filter, ...pages.page }),
+    placeholderData: keepPreviousData,
+  });
   const rows = list.data?.items ?? [];
   return (
     <Card className="gap-0 py-0">
-      {list.data === undefined && list.isError ? (
-        <ErrorBlock error={list.error} what="sổ điểm" onRetry={() => void list.refetch()} />
-      ) : list.data === undefined ? (
-        <div className="p-4">
-          <LoadingLines n={6} />
-        </div>
+      {list.data === undefined ? (
+        list.isError ? (
+          <ErrorBlock what="sổ điểm" error={list.error} onRetry={() => void list.refetch()} />
+        ) : (
+          <div className="p-4">
+            <LoadingLines n={6} />
+          </div>
+        )
       ) : rows.length === 0 && pages.cursors.length === 0 ? (
         <EmptyBlock icon={Coins} title="Chưa có điểm" text="Đơn giao thành công hoặc tặng điểm tay sẽ hiện ở đây." />
       ) : (

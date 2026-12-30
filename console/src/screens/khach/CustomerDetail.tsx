@@ -273,14 +273,7 @@ function Actions({
 }) {
   const locked = [
     ...(can(PERM.customerUpdate)
-      ? [
-          "Tạo tài khoản",
-          "Tính lại điểm",
-          "Tặng/trừ tiền tích lũy",
-          "Nhắn tin",
-          "Gửi email",
-          "Nhận cuộc gọi",
-        ]
+      ? ["Tạo tài khoản", "Tính lại điểm", "Tặng/trừ tiền tích lũy", "Nhắn tin", "Gửi email", "Nhận cuộc gọi"]
       : []),
     ...(can(PERM.customerMerge) ? ["Gộp khách"] : []),
   ];

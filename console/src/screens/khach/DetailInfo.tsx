@@ -46,9 +46,7 @@ export function DetailInfo({ c }: { c: Customer }) {
             <div>
               <dt className="text-small font-semibold text-foreground-mid">Điểm tích lũy</dt>
               <dd className="font-semibold tabular-nums">{formatCount(loyalty.points)} điểm</dd>
-              {program.data?.enabled === false && (
-                <dd className="text-xs text-muted-foreground">Tích điểm đang tắt</dd>
-              )}
+              {program.data?.enabled === false && <dd className="text-xs text-muted-foreground">Tích điểm đang tắt</dd>}
             </div>
             <div className="sm:col-span-2">
               <dt className="text-small font-semibold text-foreground-mid">Cấp độ</dt>

@@ -183,7 +183,11 @@ export function CustomerList() {
   }, [filterKey, cursor]);
 
   const changed =
-    q !== "" || idText !== "" || group !== "" || level !== "" || urlOf({ tab, ranges, page: 1 }).toString() !== presetUrl(tab);
+    q !== "" ||
+    idText !== "" ||
+    group !== "" ||
+    level !== "" ||
+    urlOf({ tab, ranges, page: 1 }).toString() !== presetUrl(tab);
   const clear = () => {
     setText("");
     setCode("");

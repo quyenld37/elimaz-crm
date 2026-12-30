@@ -101,7 +101,13 @@ export function dangKyKhach(id: string, i: number, delivered: number) {
   if (ACCOUNTS.has(id)) return;
   // Tiền 12 tháng bịa riêng (không theo totalSpent của khách giả) để đủ cả 5 hạng.
   const spent12m = i === 10 ? 48_600_000 : delivered === 0 ? 0 : 900_000 + ((i * 1_370_000) % 14_000_000);
-  const a: Account = { spent12m, delivered, balance: 0, levelId: pickLevel(spent12m, delivered)?.id ?? null, entries: [] };
+  const a: Account = {
+    spent12m,
+    delivered,
+    balance: 0,
+    levelId: pickLevel(spent12m, delivered)?.id ?? null,
+    entries: [],
+  };
   ACCOUNTS.set(id, a);
   if (delivered === 0) return;
   const order = (n: number) => ({ orderId: uuid(0x13, i * 10 + n), orderCode: `DH${String(880_000 + i * 10 + n)}` });
@@ -120,16 +126,37 @@ export function dangKyKhach(id: string, i: number, delivered: number) {
       push(a, { kind: "earn_reversal", points: -30, shortfall: 0, cause: "returned", ...order(n), hoursAgo: h - 40 });
     }
     if (n % 9 === 5) {
-      push(a, { kind: "redeem_release", points: 100, shortfall: 0, cause: "cancelled", ...order(n + 1), hoursAgo: h - 60 });
+      push(a, {
+        kind: "redeem_release",
+        points: 100,
+        shortfall: 0,
+        cause: "cancelled",
+        ...order(n + 1),
+        hoursAgo: h - 60,
+      });
     }
   }
   if (i % 5 === 2) {
-    push(a, { kind: "adjust", points: 200, shortfall: 0, reason: "Tặng khách quen dịp sinh nhật shop", actorName: "Chủ shop", hoursAgo: 30 });
+    push(a, {
+      kind: "adjust",
+      points: 200,
+      shortfall: 0,
+      reason: "Tặng khách quen dịp sinh nhật shop",
+      actorName: "Chủ shop",
+      hoursAgo: 30,
+    });
   }
   if (i === 4) {
     // Khách đã tiêu hết điểm rồi đơn bị hoàn: trừ không đủ, số dư về 0, phần thiếu ghi lại.
     const take = a.balance + 50;
-    push(a, { kind: "earn_reversal", points: -take, shortfall: 50, cause: "carrier_return", ...order(0), hoursAgo: 10 });
+    push(a, {
+      kind: "earn_reversal",
+      points: -take,
+      shortfall: 50,
+      cause: "carrier_return",
+      ...order(0),
+      hoursAgo: 10,
+    });
   }
 }
 
@@ -138,7 +165,8 @@ function nextOf(a: Account) {
   const next = LEVELS.find((l) => l.position === (now?.position ?? 0) + 1) ?? null;
   return {
     points: a.balance,
-    level: now === null ? null : { id: now.id, name: now.name, position: now.position, multiplierPct: now.multiplierPct },
+    level:
+      now === null ? null : { id: now.id, name: now.name, position: now.position, multiplierPct: now.multiplierPct },
     spent12m: a.spent12m,
     spentToNextLevel: now === null || next === null ? null : Math.max(next.minSpent - a.spent12m, 0),
     nextLevelName: now === null || next === null ? null : next.name,
@@ -148,7 +176,9 @@ function nextOf(a: Account) {
 /** Các trường điểm, hạng ghép vào khách (danh sách và chi tiết), như máy chủ sẽ trả ở listCustomers, getCustomer. */
 export function diemCuaKhach(id: string) {
   const a = ACCOUNTS.get(id);
-  return a === undefined ? { points: 0, level: null, spent12m: 0, spentToNextLevel: null, nextLevelName: null } : nextOf(a);
+  return a === undefined
+    ? { points: 0, level: null, spent12m: 0, spentToNextLevel: null, nextLevelName: null }
+    : nextOf(a);
 }
 export const hangCuaKhach = (id: string) => ACCOUNTS.get(id)?.levelId ?? null;
 
@@ -165,7 +195,8 @@ export function kiemTieuDiem(
   if (!settings.enabled) return err(409, "points_disabled");
   if (points < settings.minRedeem) return err(422, "points_below_min");
   const max = Math.floor((goodsAfterDiscounts * settings.maxRedeemPct) / 100 / settings.redeemValue);
-  if (points > max) return { status: 422, body: { error: "points_over_limit", request_id: "gia-tich-diem", maxPoints: max } };
+  if (points > max)
+    return { status: 422, body: { error: "points_over_limit", request_id: "gia-tich-diem", maxPoints: max } };
   if (points - before > a.balance) {
     const balance = a.balance + before;
     return { status: 409, body: { error: "points_insufficient", request_id: "gia-tich-diem", balance } };
@@ -270,7 +301,8 @@ function saveLevel(id: string, body: Obj): Reply {
   const name = body.name === undefined ? l.name : typeof body.name === "string" ? body.name.trim() : "";
   const minSpent = body.minSpent === undefined ? l.minSpent : int(body.minSpent);
   const pct = body.multiplierPct === undefined ? l.multiplierPct : int(body.multiplierPct);
-  if (name === "" || name.length > 40 || !(pct >= 100 && pct <= 1000) || !(minSpent >= 0)) return err(422, "invalid_input");
+  if (name === "" || name.length > 40 || !(pct >= 100 && pct <= 1000) || !(minSpent >= 0))
+    return err(422, "invalid_input");
   if (l.position === 1 && minSpent !== 0) return err(422, "invalid_input");
   const below = LEVELS.find((x) => x.position === l.position - 1);
   const above = LEVELS.find((x) => x.position === l.position + 1);
@@ -331,8 +363,7 @@ export function tichDiemGia(
   const path = url.pathname.replace("/api/v1", "");
   const point = /^\/customers\/([^/]+)\/(point-entries|points\/adjust)$/u.exec(path);
   const level = /^\/customer-levels(?:\/([^/]+))?$/u.exec(path);
-  const mine =
-    path === "/settings/loyalty" || path === "/orders/points-preview" || point !== null || level !== null;
+  const mine = path === "/settings/loyalty" || path === "/orders/points-preview" || point !== null || level !== null;
   if (!mine) return undefined;
   const can = (p: string) => perms.includes(p);
   const once = (run: () => Answer): Answer => {
