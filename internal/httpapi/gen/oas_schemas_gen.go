@@ -28410,6 +28410,7 @@ func (*ErrorStatusCode) changeAffiliateCodeRes()            {}
 func (*ErrorStatusCode) changeMyPasswordRes()               {}
 func (*ErrorStatusCode) checkCarrierAccountRes()            {}
 func (*ErrorStatusCode) checkCouponRes()                    {}
+func (*ErrorStatusCode) checkInvoiceEntityRes()             {}
 func (*ErrorStatusCode) checkOpeningStocktakeRes()          {}
 func (*ErrorStatusCode) checkOrderDuplicatesRes()           {}
 func (*ErrorStatusCode) checkStaffEmailRes()                {}
@@ -28577,6 +28578,7 @@ func (*ErrorStatusCode) getInventoryReportRunFileRes()      {}
 func (*ErrorStatusCode) getInventoryReportRunRes()          {}
 func (*ErrorStatusCode) getInventoryStockRes()              {}
 func (*ErrorStatusCode) getInventoryStockTotalsRes()        {}
+func (*ErrorStatusCode) getInvoiceEntityRes()               {}
 func (*ErrorStatusCode) getInvoiceSettingsRes()             {}
 func (*ErrorStatusCode) getLabelBatchRes()                  {}
 func (*ErrorStatusCode) getLaunchReadinessRes()             {}
@@ -28707,6 +28709,7 @@ func (*ErrorStatusCode) listFeedbackRes()                   {}
 func (*ErrorStatusCode) listFlashSalesRes()                 {}
 func (*ErrorStatusCode) listFollowUpsRes()                  {}
 func (*ErrorStatusCode) listInventoryReportRunsRes()        {}
+func (*ErrorStatusCode) listInvoiceProvidersRes()           {}
 func (*ErrorStatusCode) listJobsRes()                       {}
 func (*ErrorStatusCode) listLaunchRunsRes()                 {}
 func (*ErrorStatusCode) listLegacyReturnsRes()              {}
@@ -28795,6 +28798,7 @@ func (*ErrorStatusCode) publishProductsRes()                {}
 func (*ErrorStatusCode) putAffiliatePayoutProfileRes()      {}
 func (*ErrorStatusCode) putCarrierCredentialsRes()          {}
 func (*ErrorStatusCode) putCustomerTagRuleRes()             {}
+func (*ErrorStatusCode) putInvoiceEntityRes()               {}
 func (*ErrorStatusCode) putInvoiceSettingsRes()             {}
 func (*ErrorStatusCode) putLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
@@ -34767,6 +34771,315 @@ func (s *InvoiceBlockRules) SetZeroTotal(val bool) {
 	s.ZeroTotal = val
 }
 
+// Pháp nhân xuất hóa đơn kèm tài khoản hãng. Không có mật khẩu: chỉ
+// hasCredentials.
+// Ref: #/components/schemas/InvoiceEntity
+type InvoiceEntity struct {
+	ID uuid.UUID `json:"id"`
+	// Loại pháp nhân; bản 1 chỉ có Hộ kinh doanh.
+	Kind InvoiceEntityKind `json:"kind"`
+	// Công tắc Hoạt động.
+	Active bool   `json:"active"`
+	Name   string `json:"name"`
+	// Mã số thuế, 10 hoặc 13 chữ số.
+	TaxCode string `json:"taxCode"`
+	Address string `json:"address"`
+	// Địa điểm kinh doanh; rỗng khi không có.
+	Place string `json:"place"`
+	// Khóa hãng, lấy từ GET /api/v1/invoice/providers.
+	Provider string `json:"provider"`
+	// Tên đăng nhập ở hãng.
+	Username string `json:"username"`
+	// Ký hiệu hóa đơn, ví dụ 2C26MAA.
+	Series string `json:"series"`
+	// Draft: chưa có mật khẩu; checking: đang kiểm kết nối; active: hãng nhận tài
+	// khoản; auth_failed: hãng không nhận tài khoản.
+	Status InvoiceEntityStatus `json:"status"`
+	// Đã lưu mật khẩu hãng.
+	HasCredentials bool `json:"hasCredentials"`
+	// Lần kiểm kết nối gần nhất có kết quả.
+	LastCheckAt OptDateTime `json:"lastCheckAt"`
+	Version     int64       `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *InvoiceEntity) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetKind returns the value of Kind.
+func (s *InvoiceEntity) GetKind() InvoiceEntityKind {
+	return s.Kind
+}
+
+// GetActive returns the value of Active.
+func (s *InvoiceEntity) GetActive() bool {
+	return s.Active
+}
+
+// GetName returns the value of Name.
+func (s *InvoiceEntity) GetName() string {
+	return s.Name
+}
+
+// GetTaxCode returns the value of TaxCode.
+func (s *InvoiceEntity) GetTaxCode() string {
+	return s.TaxCode
+}
+
+// GetAddress returns the value of Address.
+func (s *InvoiceEntity) GetAddress() string {
+	return s.Address
+}
+
+// GetPlace returns the value of Place.
+func (s *InvoiceEntity) GetPlace() string {
+	return s.Place
+}
+
+// GetProvider returns the value of Provider.
+func (s *InvoiceEntity) GetProvider() string {
+	return s.Provider
+}
+
+// GetUsername returns the value of Username.
+func (s *InvoiceEntity) GetUsername() string {
+	return s.Username
+}
+
+// GetSeries returns the value of Series.
+func (s *InvoiceEntity) GetSeries() string {
+	return s.Series
+}
+
+// GetStatus returns the value of Status.
+func (s *InvoiceEntity) GetStatus() InvoiceEntityStatus {
+	return s.Status
+}
+
+// GetHasCredentials returns the value of HasCredentials.
+func (s *InvoiceEntity) GetHasCredentials() bool {
+	return s.HasCredentials
+}
+
+// GetLastCheckAt returns the value of LastCheckAt.
+func (s *InvoiceEntity) GetLastCheckAt() OptDateTime {
+	return s.LastCheckAt
+}
+
+// GetVersion returns the value of Version.
+func (s *InvoiceEntity) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *InvoiceEntity) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetKind sets the value of Kind.
+func (s *InvoiceEntity) SetKind(val InvoiceEntityKind) {
+	s.Kind = val
+}
+
+// SetActive sets the value of Active.
+func (s *InvoiceEntity) SetActive(val bool) {
+	s.Active = val
+}
+
+// SetName sets the value of Name.
+func (s *InvoiceEntity) SetName(val string) {
+	s.Name = val
+}
+
+// SetTaxCode sets the value of TaxCode.
+func (s *InvoiceEntity) SetTaxCode(val string) {
+	s.TaxCode = val
+}
+
+// SetAddress sets the value of Address.
+func (s *InvoiceEntity) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetPlace sets the value of Place.
+func (s *InvoiceEntity) SetPlace(val string) {
+	s.Place = val
+}
+
+// SetProvider sets the value of Provider.
+func (s *InvoiceEntity) SetProvider(val string) {
+	s.Provider = val
+}
+
+// SetUsername sets the value of Username.
+func (s *InvoiceEntity) SetUsername(val string) {
+	s.Username = val
+}
+
+// SetSeries sets the value of Series.
+func (s *InvoiceEntity) SetSeries(val string) {
+	s.Series = val
+}
+
+// SetStatus sets the value of Status.
+func (s *InvoiceEntity) SetStatus(val InvoiceEntityStatus) {
+	s.Status = val
+}
+
+// SetHasCredentials sets the value of HasCredentials.
+func (s *InvoiceEntity) SetHasCredentials(val bool) {
+	s.HasCredentials = val
+}
+
+// SetLastCheckAt sets the value of LastCheckAt.
+func (s *InvoiceEntity) SetLastCheckAt(val OptDateTime) {
+	s.LastCheckAt = val
+}
+
+// SetVersion sets the value of Version.
+func (s *InvoiceEntity) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*InvoiceEntity) getInvoiceEntityRes() {}
+func (*InvoiceEntity) putInvoiceEntityRes() {}
+
+// Loại pháp nhân; bản 1 chỉ có Hộ kinh doanh.
+type InvoiceEntityKind string
+
+const (
+	InvoiceEntityKindHousehold InvoiceEntityKind = "household"
+)
+
+// AllValues returns all InvoiceEntityKind values.
+func (InvoiceEntityKind) AllValues() []InvoiceEntityKind {
+	return []InvoiceEntityKind{
+		InvoiceEntityKindHousehold,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceEntityKind) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceEntityKindHousehold:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceEntityKind) UnmarshalText(data []byte) error {
+	switch InvoiceEntityKind(data) {
+	case InvoiceEntityKindHousehold:
+		*s = InvoiceEntityKindHousehold
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Draft: chưa có mật khẩu; checking: đang kiểm kết nối; active: hãng nhận tài
+// khoản; auth_failed: hãng không nhận tài khoản.
+type InvoiceEntityStatus string
+
+const (
+	InvoiceEntityStatusDraft      InvoiceEntityStatus = "draft"
+	InvoiceEntityStatusChecking   InvoiceEntityStatus = "checking"
+	InvoiceEntityStatusActive     InvoiceEntityStatus = "active"
+	InvoiceEntityStatusAuthFailed InvoiceEntityStatus = "auth_failed"
+)
+
+// AllValues returns all InvoiceEntityStatus values.
+func (InvoiceEntityStatus) AllValues() []InvoiceEntityStatus {
+	return []InvoiceEntityStatus{
+		InvoiceEntityStatusDraft,
+		InvoiceEntityStatusChecking,
+		InvoiceEntityStatusActive,
+		InvoiceEntityStatusAuthFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s InvoiceEntityStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case InvoiceEntityStatusDraft:
+		return []byte(s), nil
+	case InvoiceEntityStatusChecking:
+		return []byte(s), nil
+	case InvoiceEntityStatusActive:
+		return []byte(s), nil
+	case InvoiceEntityStatusAuthFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *InvoiceEntityStatus) UnmarshalText(data []byte) error {
+	switch InvoiceEntityStatus(data) {
+	case InvoiceEntityStatusDraft:
+		*s = InvoiceEntityStatusDraft
+		return nil
+	case InvoiceEntityStatusChecking:
+		*s = InvoiceEntityStatusChecking
+		return nil
+	case InvoiceEntityStatusActive:
+		*s = InvoiceEntityStatusActive
+		return nil
+	case InvoiceEntityStatusAuthFailed:
+		*s = InvoiceEntityStatusAuthFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/InvoiceProvider
+type InvoiceProvider struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+}
+
+// GetKey returns the value of Key.
+func (s *InvoiceProvider) GetKey() string {
+	return s.Key
+}
+
+// GetName returns the value of Name.
+func (s *InvoiceProvider) GetName() string {
+	return s.Name
+}
+
+// SetKey sets the value of Key.
+func (s *InvoiceProvider) SetKey(val string) {
+	s.Key = val
+}
+
+// SetName sets the value of Name.
+func (s *InvoiceProvider) SetName(val string) {
+	s.Name = val
+}
+
+// Ref: #/components/schemas/InvoiceProviderList
+type InvoiceProviderList struct {
+	Items []InvoiceProvider `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *InvoiceProviderList) GetItems() []InvoiceProvider {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *InvoiceProviderList) SetItems(val []InvoiceProvider) {
+	s.Items = val
+}
+
+func (*InvoiceProviderList) listInvoiceProvidersRes() {}
+
 // Cài đặt hóa đơn điện tử của shop.
 // Ref: #/components/schemas/InvoiceSettings
 type InvoiceSettings struct {
@@ -35260,6 +35573,7 @@ func (s *JobAccepted) SetJobId(val uuid.UUID) {
 }
 
 func (*JobAccepted) checkCarrierAccountRes()  {}
+func (*JobAccepted) checkInvoiceEntityRes()   {}
 func (*JobAccepted) recalcCustomerLevelsRes() {}
 func (*JobAccepted) syncCarrierLocationsRes() {}
 func (*JobAccepted) syncShipmentRes()         {}
@@ -64592,6 +64906,168 @@ func (s *PutCustomerTagRuleRequest) SetEnabled(val bool) {
 // SetConditions sets the value of Conditions.
 func (s *PutCustomerTagRuleRequest) SetConditions(val []TagConditionInput) {
 	s.Conditions = val
+}
+
+// Ref: #/components/schemas/PutInvoiceEntityRequest
+type PutInvoiceEntityRequest struct {
+	// 0: thêm mới; khác 0: version đang lưu.
+	Version  int64                       `json:"version"`
+	Kind     PutInvoiceEntityRequestKind `json:"kind"`
+	Active   bool                        `json:"active"`
+	Name     string                      `json:"name"`
+	TaxCode  string                      `json:"taxCode"`
+	Address  string                      `json:"address"`
+	Place    string                      `json:"place"`
+	Provider string                      `json:"provider"`
+	Username string                      `json:"username"`
+	// Mật khẩu ở hãng. Chỉ ghi, không bao giờ trả lại; sửa mà vắng hoặc rỗng thì
+	// giữ mật khẩu đang lưu.
+	Password OptString `json:"password"`
+	Series   string    `json:"series"`
+}
+
+// GetVersion returns the value of Version.
+func (s *PutInvoiceEntityRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetKind returns the value of Kind.
+func (s *PutInvoiceEntityRequest) GetKind() PutInvoiceEntityRequestKind {
+	return s.Kind
+}
+
+// GetActive returns the value of Active.
+func (s *PutInvoiceEntityRequest) GetActive() bool {
+	return s.Active
+}
+
+// GetName returns the value of Name.
+func (s *PutInvoiceEntityRequest) GetName() string {
+	return s.Name
+}
+
+// GetTaxCode returns the value of TaxCode.
+func (s *PutInvoiceEntityRequest) GetTaxCode() string {
+	return s.TaxCode
+}
+
+// GetAddress returns the value of Address.
+func (s *PutInvoiceEntityRequest) GetAddress() string {
+	return s.Address
+}
+
+// GetPlace returns the value of Place.
+func (s *PutInvoiceEntityRequest) GetPlace() string {
+	return s.Place
+}
+
+// GetProvider returns the value of Provider.
+func (s *PutInvoiceEntityRequest) GetProvider() string {
+	return s.Provider
+}
+
+// GetUsername returns the value of Username.
+func (s *PutInvoiceEntityRequest) GetUsername() string {
+	return s.Username
+}
+
+// GetPassword returns the value of Password.
+func (s *PutInvoiceEntityRequest) GetPassword() OptString {
+	return s.Password
+}
+
+// GetSeries returns the value of Series.
+func (s *PutInvoiceEntityRequest) GetSeries() string {
+	return s.Series
+}
+
+// SetVersion sets the value of Version.
+func (s *PutInvoiceEntityRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetKind sets the value of Kind.
+func (s *PutInvoiceEntityRequest) SetKind(val PutInvoiceEntityRequestKind) {
+	s.Kind = val
+}
+
+// SetActive sets the value of Active.
+func (s *PutInvoiceEntityRequest) SetActive(val bool) {
+	s.Active = val
+}
+
+// SetName sets the value of Name.
+func (s *PutInvoiceEntityRequest) SetName(val string) {
+	s.Name = val
+}
+
+// SetTaxCode sets the value of TaxCode.
+func (s *PutInvoiceEntityRequest) SetTaxCode(val string) {
+	s.TaxCode = val
+}
+
+// SetAddress sets the value of Address.
+func (s *PutInvoiceEntityRequest) SetAddress(val string) {
+	s.Address = val
+}
+
+// SetPlace sets the value of Place.
+func (s *PutInvoiceEntityRequest) SetPlace(val string) {
+	s.Place = val
+}
+
+// SetProvider sets the value of Provider.
+func (s *PutInvoiceEntityRequest) SetProvider(val string) {
+	s.Provider = val
+}
+
+// SetUsername sets the value of Username.
+func (s *PutInvoiceEntityRequest) SetUsername(val string) {
+	s.Username = val
+}
+
+// SetPassword sets the value of Password.
+func (s *PutInvoiceEntityRequest) SetPassword(val OptString) {
+	s.Password = val
+}
+
+// SetSeries sets the value of Series.
+func (s *PutInvoiceEntityRequest) SetSeries(val string) {
+	s.Series = val
+}
+
+type PutInvoiceEntityRequestKind string
+
+const (
+	PutInvoiceEntityRequestKindHousehold PutInvoiceEntityRequestKind = "household"
+)
+
+// AllValues returns all PutInvoiceEntityRequestKind values.
+func (PutInvoiceEntityRequestKind) AllValues() []PutInvoiceEntityRequestKind {
+	return []PutInvoiceEntityRequestKind{
+		PutInvoiceEntityRequestKindHousehold,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PutInvoiceEntityRequestKind) MarshalText() ([]byte, error) {
+	switch s {
+	case PutInvoiceEntityRequestKindHousehold:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PutInvoiceEntityRequestKind) UnmarshalText(data []byte) error {
+	switch PutInvoiceEntityRequestKind(data) {
+	case PutInvoiceEntityRequestKindHousehold:
+		*s = PutInvoiceEntityRequestKindHousehold
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/PutInvoiceSettingsRequest

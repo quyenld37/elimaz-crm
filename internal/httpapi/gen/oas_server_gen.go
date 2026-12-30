@@ -276,6 +276,13 @@ type Handler interface {
 	//
 	// GET /api/v1/coupon-check
 	CheckCoupon(ctx context.Context, params CheckCouponParams) (CheckCouponRes, error)
+	// CheckInvoiceEntity implements checkInvoiceEntity operation.
+	//
+	// Kiểm tra kết nối lại với hãng (việc nền; kết quả active hoặc auth_failed);
+	// chưa có pháp nhân → 404 invoice_entity_missing (HD-1).
+	//
+	// POST /api/v1/invoice/entity/check
+	CheckInvoiceEntity(ctx context.Context, params CheckInvoiceEntityParams) (CheckInvoiceEntityRes, error)
 	// CheckOpeningStocktake implements checkOpeningStocktake operation.
 	//
 	// Kiểm lại phiên mở sổ đã đăng: số đếm khớp sổ và số dư (mốc A của đêm
@@ -1477,6 +1484,13 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/inventory/stock/totals
 	GetInventoryStockTotals(ctx context.Context, params GetInventoryStockTotalsParams) (GetInventoryStockTotalsRes, error)
+	// GetInvoiceEntity implements getInvoiceEntity operation.
+	//
+	// Pháp nhân xuất hóa đơn của shop; chưa có → 404 invoice_entity_missing. Không bao giờ
+	// trả mật khẩu hãng (HD-1).
+	//
+	// GET /api/v1/invoice/entity
+	GetInvoiceEntity(ctx context.Context) (GetInvoiceEntityRes, error)
 	// GetInvoiceSettings implements getInvoiceSettings operation.
 	//
 	// Cài đặt hóa đơn điện tử; chưa lưu thì mặc định (dòng Đơn hàng tắt, tự
@@ -2395,6 +2409,13 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/inventory/runs
 	ListInventoryReportRuns(ctx context.Context, params ListInventoryReportRunsParams) (ListInventoryReportRunsRes, error)
+	// ListInvoiceProviders implements listInvoiceProviders operation.
+	//
+	// Các hãng hóa đơn điện tử bật ở máy chủ này (bản thử: "Hãng thử"; rỗng khi
+	// chưa bật hãng nào) (HD-1).
+	//
+	// GET /api/v1/invoice/providers
+	ListInvoiceProviders(ctx context.Context) (ListInvoiceProvidersRes, error)
 	// ListJobs implements listJobs operation.
 	//
 	// Việc nền cần người xử lý của tenant người gọi (không có payload).
@@ -3004,6 +3025,19 @@ type Handler interface {
 	//
 	// PUT /api/v1/customer-tags/{tagId}/rule
 	PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (PutCustomerTagRuleRes, error)
+	// PutInvoiceEntity implements putInvoiceEntity operation.
+	//
+	// Hãng, tên đăng nhập hay mật khẩu đổi thì mật khẩu được niêm, pháp nhân sang
+	// checking và một lệnh kiểm kết nối chạy nền: đọc lại pháp nhân tới khi status
+	// là active hoặc auth_failed. Sửa mà để trống password: giữ mật khẩu đang lưu. Mã
+	// số thuế không phải 10 hoặc 13 chữ số → 422 invoice_tax_code_invalid; ký hiệu
+	// không viết liền 6 đến 8 ký tự chữ hoa và số → 422 invoice_series_invalid; hãng
+	// không bật ở máy chủ này → 422 invoice_provider_unknown; ô khác rỗng hay quá dài,
+	// thêm mới mà thiếu password → 422 setting_out_of_range kèm field; sửa khi chưa có pháp
+	// nhân → 404 invoice_entity_missing; máy chủ chưa có khóa mã hóa → 503 keys_missing.
+	//
+	// PUT /api/v1/invoice/entity
+	PutInvoiceEntity(ctx context.Context, req *PutInvoiceEntityRequest, params PutInvoiceEntityParams) (PutInvoiceEntityRes, error)
 	// PutInvoiceSettings implements putInvoiceSettings operation.
 	//
 	// Ô sai luật → 422 setting_out_of_range kèm field: bật orders mà thiếu startDay, startDay

@@ -34,6 +34,7 @@ func moduleCalls() map[string][]string {
 		"conversation": {"channel", "customer", "order", "identity"}, // M4 Q1: conversation điều phối chốt live
 		"affiliate":    nil,                                          // chỉ nghe sự kiện order.*
 		"reporting":    {"identity"},                                 // M6 (Task 226): identity công khai; module khác chỉ đọc view
+		"invoice":      {"order", "catalog", "identity"},             // Hóa đơn điện tử (HD-1): không module nào nhập invoice
 	}
 }
 
@@ -174,6 +175,8 @@ func carrierViolation(pkg, imp string) string {
 // adapter kênh nhắn tin (mọi gói internal/adapters/** trừ adapter hãng carrier/** của luật (j) và cfaccess của
 // identity) chỉ nhập thư viện chuẩn, thư viện ngoài, internal/platform/**, phần công khai internal/modules/channel và
 // gói trong chính adapter đó. Mọi kiểu dữ liệu của Meta ở lại trong adapter; adapter không biết module nào khác.
+// Adapter hãng hóa đơn điện tử internal/adapters/invoice/** (HD-1) theo cùng luật, với module của nó là
+// internal/modules/invoice (interface Provider) thay cho channel.
 func messagingAdapterViolation(pkg, imp string) string {
 	rest, ok := strings.CutPrefix(pkg, "internal/adapters/")
 	if !ok || hasPathPrefix(pkg, "internal/adapters/carrier") || hasPathPrefix(pkg, "internal/adapters/cfaccess") {
@@ -184,11 +187,14 @@ func messagingAdapterViolation(pkg, imp string) string {
 		return ""
 	}
 	name, _, _ := strings.Cut(rest, "/")
-	if rel == "internal/modules/channel" || hasPathPrefix(rel, "internal/platform") ||
-		hasPathPrefix(rel, "internal/adapters/"+name) {
+	own := "internal/modules/channel"
+	if name == "invoice" {
+		own = "internal/modules/invoice"
+	}
+	if rel == own || hasPathPrefix(rel, "internal/platform") || hasPathPrefix(rel, "internal/adapters/"+name) {
 		return ""
 	}
-	return "(n) adapter nhắn tin chỉ nhập internal/platform/**, phần công khai internal/modules/channel và gói của chính nó"
+	return "(n) adapter nhắn tin, adapter hãng hóa đơn chỉ nhập internal/platform/**, phần công khai module của nó (channel, invoice) và gói của chính nó"
 }
 
 // wiringViolation: luật (m) của M5 (Task 185; kế hoạch ghi "(g)", chữ đó đã là luật của imager): gói nối
@@ -471,6 +477,17 @@ func TestBoundariesM4Rules(t *testing.T) {
 		{"internal/adapters/facebook", modPrefix + "internal/adapters/fake", "(n)"},
 		{"internal/adapters/facebook", modPrefix + "internal/httpapi", "(n)"},
 		{"internal/adapters/fake", modPrefix + "internal/testkit", "(n)"},
+		// Adapter hãng hóa đơn điện tử (HD-1): module của nó là invoice, không phải channel.
+		{"internal/adapters/invoice", modPrefix + "internal/modules/invoice", ""},
+		{"internal/adapters/invoice", modPrefix + "internal/adapters/invoice/fake", ""},
+		{"internal/adapters/invoice", modPrefix + "internal/platform/config", ""},
+		{"internal/adapters/invoice/fake", modPrefix + "internal/modules/invoice", ""},
+		{"internal/adapters/invoice/fake", modPrefix + "internal/platform/settings", ""},
+		{"internal/adapters/invoice/fake", modPrefix + "internal/modules/invoice/internal/store", "(n)"},
+		{"internal/adapters/invoice/fake", modPrefix + "internal/modules/channel", "(n)"},
+		{"internal/adapters/invoice/fake", modPrefix + "internal/modules/order", "(n)"},
+		{"internal/adapters/facebook", modPrefix + "internal/modules/invoice", "(n)"},
+		{"internal/modules/invoice", modPrefix + "internal/adapters/invoice/fake", "(k)"},
 		// Adapter có trước giữ luật của mình: hãng (j), cfaccess nhập identity.
 		{"internal/adapters/cfaccess", modPrefix + "internal/modules/identity", ""},
 		{"internal/adapters/carrier/vtp", modPrefix + "internal/modules/fulfillment", ""},

@@ -326,7 +326,11 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   balance_open: "CTV còn số dư hay kỳ chi mở",
   click_too_old: "Lượt bấm đã quá hạn nhớ link",
   holder_mismatch: "Tên chủ tài khoản khác tên CTV, cần lý do",
-  keys_missing: "Chưa cấu hình khóa mã hóa hồ sơ nhận tiền",
+  keys_missing: "Máy chủ chưa cấu hình khóa mã hóa. Báo người quản trị",
+  invoice_entity_missing: "Chưa có pháp nhân xuất hóa đơn",
+  invoice_provider_unknown: "Hãng hóa đơn này chưa được bật trên máy chủ",
+  invoice_series_invalid: "Ký hiệu hóa đơn phải viết liền 6 đến 8 ký tự chữ hoa và số",
+  invoice_tax_code_invalid: "Mã số thuế phải có 10 hoặc 13 chữ số",
   policy_incomplete: "Thiếu điều kiện để mở chương trình (quy tắc mặc định, điều khoản, kỳ thử, thuế)",
   profile_unverified: "Hồ sơ nhận tiền của CTV vừa đổi, chưa duyệt lại: duyệt hồ sơ rồi làm tiếp",
   affiliate_suspended:

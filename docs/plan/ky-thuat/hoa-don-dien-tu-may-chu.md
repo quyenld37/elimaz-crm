@@ -145,10 +145,29 @@ Kiểm tra đầu vào: mã số thuế 10 hoặc 13 chữ số; ký hiệu vi�
 `zeroSuffix` tối đa 80 ký tự; `skipVariantIds` tối đa 200. Mã lỗi mới: `invoice_entity_missing`,
 `invoice_provider_unknown`, `invoice_tax_code_invalid`, `invoice_series_invalid`; version lệch dùng mã sẵn có.
 
-- [ ] Test viết trước: `TestEntity_SaveAndCheck`, `TestEntity_NeverReturnsSecret`, `TestEntity_VersionConflict`,
+- [x] Test viết trước: `TestEntity_SaveAndCheck`, `TestEntity_NeverReturnsSecret`, `TestEntity_VersionConflict`,
   `TestCheck_AuthFailed`, `TestCheck_StaleCredentialIgnored`, `TestSettings_Validate` (bảng), `TestSettings_Defaults`,
   `TestFake_IssueIdempotentByRef`, `TestFake_Modes`, `TestInvoice_TenantIsolation`, `TestFakeOff_InProduction`.
-- [ ] `make gen`, `go build ./...`, `go vet ./...`.
+- [x] `make gen`, `go build ./...`, `go vet ./...`.
+
+Khác plan, theo mã (phần pháp nhân và hãng giả, migration 0894):
+
+- Tên, mã số thuế, địa chỉ lưu ở `invoice.entities` như bảng trên, không lấy từ `shop.profile.business`.
+- `GET /api/v1/invoice/entity` khi shop chưa có pháp nhân trả 404 `invoice_entity_missing`. Ô bắt buộc để trống hay
+  quá dài (tên, địa chỉ, địa điểm, tên đăng nhập, mật khẩu) trả 422 `setting_out_of_range` kèm `field`.
+- Câu trả lời có `username` (màn cần hiện lại), không bao giờ có mật khẩu; audit và việc nền không có cả hai.
+- Lưu mà đổi hãng, tên đăng nhập hay mật khẩu thì pháp nhân về `checking` và xếp lệnh `invoice.check`; bấm "Kiểm tra kết
+  nối" không đổi trạng thái lúc xếp lệnh. Lệnh chưa gửi được tới hãng thì tự thử lại; hết hạn 10 phút mà chưa xong thì
+  pháp nhân ở `checking` tới lần kiểm sau.
+- `invoice.fake_documents` có thêm `id` và `UNIQUE (tenant_id, number)`; số cấp sau `pg_advisory_xact_lock` theo shop.
+  SQL của bảng nằm trong module (`invoice.PutFakeDocument`, `FindFakeDocument`, `SetFakeTaxAuthCode`), hãng giả ở
+  `internal/adapters/invoice/fake` chỉ giữ hành vi và các ca lỗi.
+- `Provider` có thêm `*RejectedError{Code, Text}` (khớp `ErrRejected`; mã `auth_failed` khớp thêm `ErrAuthFailed`).
+  `Document` chưa có thông tin người mua (HD-3, HD-4 thêm).
+- Máy chủ thiếu `FIELD_ENC_KEYS` mà lưu tài khoản hãng: 503 `keys_missing`.
+- Thân `PUT /api/v1/invoice/entity` có mật khẩu thì mã băm thân của khóa chống trùng bọc HMAC, như tạo nhân viên.
+- `INVOICE_FAKE=1` bật hãng giả ngoài production; production đặt biến này thì máy chủ không khởi động. Chưa thêm vào
+  compose, RUNBOOK (HD-7).
 - [ ] `reviewer`, mở pull request, CI xanh.
 
 ## PR HD-2. Tên xuất hóa đơn, ghép sản phẩm, đơn vị tính

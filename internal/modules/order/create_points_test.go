@@ -734,6 +734,32 @@ func TestRedeem_LockOrderSameOrder(t *testing.T) {
 	}
 }
 
+// Không deadlock trên cùng một đơn: tạo phiếu đổi hàng (đơn thay thế khóa khách) song song với consumer điểm của đơn gốc
+// (khách → đơn). Đơn 50 áo đã giao, mỗi vòng đổi một áo.
+func TestCreateReturn_ExchangeLockOrderWithPoints(t *testing.T) {
+	t.Parallel()
+	e := newRedeemEnv(t, 1000)
+	const rounds = 50
+	o := e.markDelivered(e.order(rounds, 0).ID)
+	e.earned(o.ID)
+	check := e.wantNoDeadlock()
+	for range rounds {
+		repl := e.input(1, 0)
+		in := order.CreateReturnInput{
+			Kind: order.ReturnExchange, Lines: []order.ReturnLineInput{rl(o.Items[0].ID, 1)}, Replacement: &repl,
+		}
+		together(t, "tạo phiếu đổi",
+			func() error { return e.settle(o.ID) },
+			func() error { _, err := e.createReturn(o.ID, in); return err })
+	}
+	check()
+	e.wantPoints("1000 điểm sẵn có, 1250 điểm của đơn 12.500.000", 2250)
+	if n := e.count(`SELECT count(*) FROM ord.returns r JOIN ord.orders n ON n.id = r.replacement_order_id
+		WHERE r.order_id = $1 AND n.order_type = 'exchange' AND n.customer_id = $2`, o.ID, e.cust); n != rounds {
+		t.Errorf("%d phiếu đổi có đơn thay thế, mong %d", n, rounds)
+	}
+}
+
 // Dòng chiến dịch cấm mã vẫn nhận phần điểm: áo 160.000 sau chiến dịch, quần 100.000 trừ mã 10.000; 100 điểm (10.000 đồng)
 // chia 6.400 và 3.600.
 func TestRedeem_BlockedCouponLine(t *testing.T) {

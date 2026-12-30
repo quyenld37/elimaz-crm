@@ -291,7 +291,7 @@ migration (CHECK của `fulfillment.print_template_versions` thêm `hoadon`); `i
 
 **Mã khác plan, thêm so với plan (30/12):**
 
-- Migration 0894 (số lớn nhất trên `main` là 0893).
+- Migration 0895 (0894 đã thuộc Hóa đơn điện tử, gộp trước).
 - Kiểu phiếu suy từ `channel = 'store'` của đơn gốc, không đọc `pos`. Không đổi sổ, không đổi khóa phiếu.
 - Tiền của phiếu `retail`, `retail_return` là tiền bán: ai xem được phiếu đều thấy, như phiếu giao hàng
   (`TestMoveAccess_SalePrice`).

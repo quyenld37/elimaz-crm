@@ -119,6 +119,8 @@ type Config struct {
 	// Hãng vận chuyển giả (ingest, api, worker), chỉ ngoài production (Q2). Có FakeCarrierURL thì bí mật bắt buộc, ≥ 32 ký tự.
 	FakeCarrierURL           string
 	FakeCarrierWebhookSecret string
+	// InvoiceFake bật hãng hóa đơn điện tử giả (INVOICE_FAKE=1; api, worker), chỉ ngoài production.
+	InvoiceFake bool
 	// FakeChatWebhookSecret là bí mật chữ ký webhook của kênh nhắn tin giả fakechat (FAKECHAT_WEBHOOK_SECRET, ≥ 32 ký tự
 	// khi đặt; ingest, api, worker), chỉ ngoài production (kế hoạch M4, Task 145). Rỗng: webhook kênh giả luôn bị từ chối.
 	FakeChatWebhookSecret logging.Secret
@@ -276,6 +278,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("imager_configured", c.ImagerURL != ""),
 		slog.Int("image_preset_version", c.ImagePresetVersion),
 		slog.Bool("fakecarrier_configured", c.FakeCarrierURL != ""),
+		slog.Bool("invoice_fake", c.InvoiceFake),
 		slog.Int("carrier_webhook_secrets", len(c.CarrierWebhookSecrets)),
 		slog.Bool("spx_configured", c.SPX.BaseURL != ""),
 		slog.Int("carrier_app_route_keys", len(c.CarrierAppRouteKeys)),
@@ -372,6 +375,7 @@ func Load(role Role, getenv func(string) string) (Config, error) {
 		// Hãng giả ở ingest (nguồn webhook), worker (lệnh) và api ("Gửi hãng", báo phí kiểm khả năng của adapter ngay ở
 		// api; Task M3-48: thiếu thì tài khoản hãng giả luôn carrier_account_unavailable).
 		r.fakeCarrier(&cfg)
+		r.invoiceFake(&cfg)
 		r.spxApp(&cfg, role)
 		r.m4(&cfg)
 		r.zalo(&cfg)
@@ -549,6 +553,21 @@ func (r *reader) fakeCarrier(cfg *Config) {
 	cfg.FakeCarrierURL = r.httpURL("FAKECARRIER_URL")
 	if cfg.FakeCarrierURL != "" || r.optional("FAKECARRIER_WEBHOOK_SECRET") != "" {
 		cfg.FakeCarrierWebhookSecret = r.secret("FAKECARRIER_WEBHOOK_SECRET")
+	}
+}
+
+// invoiceFake đọc INVOICE_FAKE (hãng hóa đơn điện tử giả, plan hoa-don-dien-tu-may-chu HD-1): cấm ở production; ngoài
+// production chỉ nhận 1 (bật) hoặc để trống.
+func (r *reader) invoiceFake(cfg *Config) {
+	const key = "INVOICE_FAKE"
+	switch v := r.optional(key); {
+	case v == "":
+	case cfg.Env == "production":
+		r.problems = append(r.problems, key+" không được đặt ở production")
+	case v == "1":
+		cfg.InvoiceFake = true
+	default:
+		r.problems = append(r.problems, key+" chỉ nhận 1 hoặc để trống")
 	}
 }
 
