@@ -14,11 +14,12 @@ import (
 )
 
 const insertPayment = `-- name: InsertPayment :one
-INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id,
-                           is_correction)
+INSERT INTO cash.payments (tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_type,
+                           actor_id, is_correction)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3, $4,
-        $5::timestamptz, $6::uuid, $7, $8)
-RETURNING id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction
+        $5::timestamptz, $6::uuid, $7,
+        $8::uuid, $9)
+RETURNING id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction, actor_type
 `
 
 type InsertPaymentParams struct {
@@ -28,12 +29,13 @@ type InsertPaymentParams struct {
 	Reference          string
 	ReceivedAt         time.Time
 	RefundObligationID pgtype.UUID
-	ActorID            uuid.UUID
+	ActorType          string
+	ActorID            pgtype.UUID
 	IsCorrection       bool
 }
 
 // Chèn một phiếu (thu: amount > 0; chi hoàn: method refund, amount < 0, refund_obligation_id có; giảm cọc hay chuyển khoản
-// đã ghi: is_correction, amount < 0). Chỉ ghi thêm.
+// đã ghi: is_correction, amount < 0). Người ghi: staff có actor_id, system thì actor_id NULL. Chỉ ghi thêm.
 func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (CashPayment, error) {
 	row := q.db.QueryRow(ctx, insertPayment,
 		arg.OrderID,
@@ -42,6 +44,7 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (C
 		arg.Reference,
 		arg.ReceivedAt,
 		arg.RefundObligationID,
+		arg.ActorType,
 		arg.ActorID,
 		arg.IsCorrection,
 	)
@@ -58,12 +61,13 @@ func (q *Queries) InsertPayment(ctx context.Context, arg InsertPaymentParams) (C
 		&i.ActorID,
 		&i.CreatedAt,
 		&i.IsCorrection,
+		&i.ActorType,
 	)
 	return i, err
 }
 
 const listOrderPayments = `-- name: ListOrderPayments :many
-SELECT id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction
+SELECT id, tenant_id, order_id, method, amount, reference, received_at, refund_obligation_id, actor_id, created_at, is_correction, actor_type
 FROM cash.payments
 WHERE order_id = $1
   AND ($2::uuid IS NULL OR id < $2::uuid)
@@ -99,6 +103,7 @@ func (q *Queries) ListOrderPayments(ctx context.Context, arg ListOrderPaymentsPa
 			&i.ActorID,
 			&i.CreatedAt,
 			&i.IsCorrection,
+			&i.ActorType,
 		); err != nil {
 			return nil, err
 		}

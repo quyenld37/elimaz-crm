@@ -214,7 +214,9 @@ func (h *handler) WaiveRefundObligation(ctx context.Context, req *gen.WaiveRefun
 func paymentsOut(ctx context.Context, tx pgx.Tx, ps []cash.PaymentView) ([]gen.Payment, error) {
 	ids := make([]uuid.UUID, 0, len(ps))
 	for _, p := range ps {
-		ids = append(ids, p.ActorID)
+		if p.ActorID != nil {
+			ids = append(ids, *p.ActorID)
+		}
 	}
 	names, err := staffNames(ctx, tx, ids)
 	if err != nil {
@@ -227,12 +229,14 @@ func paymentsOut(ctx context.Context, tx pgx.Tx, ps []cash.PaymentView) ([]gen.P
 	return out, nil
 }
 
-// paymentOut dựng thân Payment của p, tên người ghi lấy từ names.
+// paymentOut dựng thân Payment của p, tên người ghi lấy từ names; hệ thống ghi thì không có actor.
 func paymentOut(p cash.PaymentView, names map[uuid.UUID]string) gen.Payment {
 	out := gen.Payment{
 		ID: p.ID, OrderId: p.OrderID, Method: gen.PaymentMethod(p.Method), Amount: gen.SignedMoney(p.Amount),
 		Reference: gen.NewOptString(p.Reference), ReceivedAt: p.ReceivedAt, CreatedAt: p.CreatedAt,
-		Actor: gen.NewOptActor(gen.Actor{ID: p.ActorID, Name: names[p.ActorID]}),
+	}
+	if p.ActorID != nil {
+		out.Actor = gen.NewOptActor(gen.Actor{ID: *p.ActorID, Name: names[*p.ActorID]})
 	}
 	if p.RefundObligationID != nil {
 		out.RefundObligationId = gen.NewOptUUID(*p.RefundObligationID)
