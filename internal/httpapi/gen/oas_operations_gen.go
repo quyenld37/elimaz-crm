@@ -422,6 +422,7 @@ const (
 	PreviewCareRuleOperation                OperationName = "PreviewCareRule"
 	PreviewCodAdjustmentOperation           OperationName = "PreviewCodAdjustment"
 	PreviewLooksOperation                   OperationName = "PreviewLooks"
+	PreviewOrderPointsOperation             OperationName = "PreviewOrderPoints"
 	PreviewShipmentCorrectionOperation      OperationName = "PreviewShipmentCorrection"
 	PreviewWebCampaignOperation             OperationName = "PreviewWebCampaign"
 	PublishAffiliateTermsOperation          OperationName = "PublishAffiliateTerms"

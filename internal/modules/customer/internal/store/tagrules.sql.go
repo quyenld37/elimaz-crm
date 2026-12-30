@@ -175,7 +175,7 @@ WHERE id = root_id
   AND id > $1
 ORDER BY id
 LIMIT $2
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type LockRootsAfterParams struct {

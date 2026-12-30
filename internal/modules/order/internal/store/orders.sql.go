@@ -12,6 +12,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const holdOrder = `-- name: HoldOrder :exec
+SELECT id FROM ord.orders WHERE id = $1 FOR KEY SHARE
+`
+
+// Giữ dòng đơn FOR KEY SHARE trước khi ghi dòng ở nhóm sau trỏ tới đơn qua khóa ngoại (sổ điểm, ADR-46 nhóm 7 trước nhóm
+// 10): chờ lệnh đang khóa đơn FOR UPDATE xong, không chặn lệnh cập nhật cột thường. Việc hệ thống, tra theo khóa chính.
+func (q *Queries) HoldOrder(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, holdOrder, id)
+	return err
+}
+
 const lockOrder = `-- name: LockOrder :one
 
 SELECT id, tenant_id, seller_id, customer_id, status, pending_reason, current_shipment_id, address_complete, version,

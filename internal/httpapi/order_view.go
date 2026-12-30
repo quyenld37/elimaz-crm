@@ -185,6 +185,7 @@ func orderExempt() map[string]string {
 		"getSavedLedger":             "sổ đã lưu là bản chụp của sổ doanh thu, cùng khóa quyền báo cáo; mở đơn vẫn qua cổng kiểm",
 		"createPosSale":              "lập hóa đơn quầy mới (pos.sell), không đọc hay sửa đơn có sẵn; hóa đơn quầy xem theo pos.sell, không theo Page (plan Quầy Q-3)",
 		"pickShippingFee":            "tính phí ship từ giỏ hàng gửi lên, không đọc đơn nào",
+		"previewOrderPoints":         "tính điểm tiêu được từ tiền hàng gửi lên, không đọc đơn nào",
 		"quoteStaffCampaigns":        "đọc giá chiến dịch của biến thể gửi lên, không đọc đơn nào",
 		"listUnmatchedCarrierEvents": "sự kiện hãng chưa khớp vận đơn nào nên chưa thuộc đơn nào",
 		"listJobs":                   jobWhy,

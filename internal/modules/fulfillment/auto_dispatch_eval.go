@@ -58,6 +58,7 @@ func dispatchEditFields() map[string]string {
 	return map[string]string{
 		order.EditFieldLines: "món", order.EditFieldOrderDiscount: "giảm giá", order.EditFieldCouponCode: "mã giảm",
 		order.EditFieldShippingFee: "phí ship", order.EditFieldShipAddress: "địa chỉ",
+		order.EditFieldPoints: "điểm tiêu",
 	}
 }
 

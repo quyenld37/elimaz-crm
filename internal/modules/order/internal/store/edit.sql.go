@@ -131,20 +131,22 @@ SET edited_fields        = ARRAY(SELECT DISTINCT f
     line_discount_total  = $8,
     order_discount       = $9,
     coupon_discount      = $10,
-    discount_total       = $11,
-    shipping_fee_charged = $12,
-    grand_total          = $13,
-    cod_amount           = GREATEST($13::bigint - prepaid_total, 0),
-    payment_status       = $14::text,
-    carrier_note         = $15,
-    care_by              = $16::uuid,
-    traffic_source_id    = $17::uuid,
-    discount_approved_by = CASE WHEN $18::boolean THEN $19::uuid
+    points_redeemed      = $11,
+    points_discount      = $12,
+    discount_total       = $13,
+    shipping_fee_charged = $14,
+    grand_total          = $15,
+    cod_amount           = GREATEST($15::bigint - prepaid_total, 0),
+    payment_status       = $16::text,
+    carrier_note         = $17,
+    care_by              = $18::uuid,
+    traffic_source_id    = $19::uuid,
+    discount_approved_by = CASE WHEN $20::boolean THEN $21::uuid
                                 ELSE discount_approved_by END,
-    discount_approved_at = CASE WHEN $18::boolean THEN $20::timestamptz ELSE discount_approved_at END,
+    discount_approved_at = CASE WHEN $20::boolean THEN $22::timestamptz ELSE discount_approved_at END,
     version              = version + 1,
-    updated_at           = $20::timestamptz
-WHERE seller_id = $21 AND id = $22 AND version = $23
+    updated_at           = $22::timestamptz
+WHERE seller_id = $23 AND id = $24 AND version = $25
 RETURNING version
 `
 
@@ -159,6 +161,8 @@ type UpdateOrderEditParams struct {
 	LineDiscountTotal  int64
 	OrderDiscount      int64
 	CouponDiscount     int64
+	PointsRedeemed     int32
+	PointsDiscount     int64
 	DiscountTotal      int64
 	ShippingFeeCharged int64
 	GrandTotal         int64
@@ -190,6 +194,8 @@ func (q *Queries) UpdateOrderEdit(ctx context.Context, arg UpdateOrderEditParams
 		arg.LineDiscountTotal,
 		arg.OrderDiscount,
 		arg.CouponDiscount,
+		arg.PointsRedeemed,
+		arg.PointsDiscount,
 		arg.DiscountTotal,
 		arg.ShippingFeeCharged,
 		arg.GrandTotal,

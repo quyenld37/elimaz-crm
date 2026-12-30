@@ -68,7 +68,7 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 			return nil, err
 		}
 		body := orderOut(o)
-		if err := h.fillPrepaid(ctx, tx, body); err != nil {
+		if err := h.fillPaidAndPoints(ctx, tx, body); err != nil {
 			return nil, err
 		}
 		return body, saveShippingDraft(ctx, tx, o.ID, req.ShippingDraft)
@@ -106,6 +106,10 @@ func editOrderInput(req *gen.UpdateOrderRequest) order.EditInput {
 	if v, ok := req.CouponCode.Get(); ok {
 		in.CouponCode = &v
 	}
+	if v, ok := req.PointsRedeemed.Get(); ok {
+		n := int(v)
+		in.PointsRedeemed = &n
+	}
 	if v, ok := req.CarrierNote.Get(); ok {
 		in.CarrierNote = &v
 	}
@@ -117,7 +121,7 @@ func editOrderInput(req *gen.UpdateOrderRequest) order.EditInput {
 
 // isOrderEditRefusal: lỗi nghiệp vụ của lần sửa đơn (trả cho client, không lưu theo khóa).
 func isOrderEditRefusal(err error) bool {
-	for _, e := range append(prepaidRefusals(), errForbiddenTarget,
+	for _, e := range append(append(prepaidRefusals(), redeemRefusals()...), errForbiddenTarget,
 		order.ErrNotFound, order.ErrVersionConflict, order.ErrInvalidTransition, order.ErrLockedByShipment,
 		order.ErrAddressIncomplete, order.ErrDiscountNeedsApproval, order.ErrDiscountForbidden, order.ErrPriceForbidden,
 		order.ErrCampaignChanged,

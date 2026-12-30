@@ -21,7 +21,7 @@ SELECT id, seller_id, code, checkout_group_id, customer_id, channel, channel_acc
        order_discount, coupon_discount, discount_total, shipping_fee_charged, grand_total, prepaid_total, cod_amount,
        draft_expires_at, carrier_note, created_by, care_by, confirmed_at, confirmed_by, discount_approved_by,
        discount_approved_at, cancel_reason, cancel_note, cancelled_at, duplicate_suspect, replaced_return_id,
-       created_at, updated_at, version
+       created_at, updated_at, version, points_redeemed, points_discount
 FROM ord.orders
 WHERE seller_id = $1 AND id = $2 AND deleted_at IS NULL
 `
@@ -77,6 +77,8 @@ type GetOrderBaseRow struct {
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	Version            int64
+	PointsRedeemed     int32
+	PointsDiscount     int64
 }
 
 // Đọc đơn đủ cột M2 (kế hoạch M2, Task M2-05). Chạy trong tenancy.WithTenant; điều kiện seller_id ở tầng dưới cùng
@@ -130,6 +132,8 @@ func (q *Queries) GetOrderBase(ctx context.Context, arg GetOrderBaseParams) (Get
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.PointsRedeemed,
+		&i.PointsDiscount,
 	)
 	return i, err
 }

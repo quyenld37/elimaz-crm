@@ -11,6 +11,15 @@ WHERE c.id = ANY (@ids::uuid[])
 ORDER BY id
 FOR UPDATE;
 
+-- name: LockGroupsForStats :many
+-- Như LockCustomers nhưng FOR NO KEY UPDATE, cho việc tính lại chỉ số, nhãn (chỉ ghi cột thường): không chặn khóa ngoại
+-- customer_id của dòng sổ điểm, lượt mã đang ghi theo thứ tự hồ sơ khác (ADR-46).
+SELECT id, tenant_id, root_id
+FROM customer.customers
+WHERE id = ANY (@ids::uuid[])
+ORDER BY id
+FOR NO KEY UPDATE;
+
 -- name: SetRootID :exec
 UPDATE customer.customers
 SET root_id    = @root_id,

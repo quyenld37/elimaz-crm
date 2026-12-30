@@ -57,6 +57,16 @@ func Lock(ctx context.Context, tx pgx.Tx, sellerID, id uuid.UUID) error {
 	return err
 }
 
+// Hold giữ đơn id (FOR KEY SHARE) tới hết transaction của bên gọi: lệnh đang khóa đơn để sửa, hủy, nhận hàng hoàn phải xong
+// trước, lệnh sau phải chờ. Cho consumer điểm của promotion (promotion.Background), giữ đơn trước số dư điểm (ADR-46 nhóm 7
+// trước nhóm 10). Đơn không có: không lỗi, bên gọi tự đọc đơn.
+func Hold(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	if err := store.New(tx).HoldOrder(ctx, id); err != nil {
+		return fmt.Errorf("giữ đơn: %w", err)
+	}
+	return nil
+}
+
 // lockLiveOrder là lockOrder cho lệnh ghi của nhân viên (xác nhận, chờ khách, hủy, sửa, xóa): đơn đã xóa (deleted_at,
 // migration 0803) → ErrNotFound như đơn không có; đơn trả hàng → ErrInvalidTransition (ADR-52: chỉ đi theo phiếu trả).
 func lockLiveOrder(ctx context.Context, q *store.Queries, sellerID, id uuid.UUID) (store.LockOrderRow, error) {

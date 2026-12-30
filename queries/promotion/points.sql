@@ -52,3 +52,17 @@ FROM (
 WHERE sqlc.narg(after)::uuid IS NULL OR e.id < sqlc.narg(after)::uuid
 ORDER BY e.id DESC
 LIMIT sqlc.arg(row_limit);
+
+-- name: OrderRedeemEntries :many
+-- Các dòng tiêu điểm và trả lại điểm đã tiêu của các đơn order_ids, cũ trước. Bên gọi đã khóa đơn nên dòng không đổi tới
+-- cuối transaction.
+SELECT customer_id, order_id::uuid AS order_id, kind, points
+FROM promotion.point_entries
+WHERE order_id = ANY(sqlc.arg(order_ids)::uuid[]) AND kind IN ('redeem', 'redeem_release')
+ORDER BY id;
+
+-- name: OrderEarnedPoints :one
+-- Điểm khách được cộng nhờ đơn, đã trừ phần trừ lại (trả hàng, hoàn, giao lại); 0 khi chưa cộng.
+SELECT coalesce(sum(points), 0)::bigint AS points
+FROM promotion.point_entries
+WHERE order_id = @order_id::uuid AND kind IN ('earn', 'earn_reversal');

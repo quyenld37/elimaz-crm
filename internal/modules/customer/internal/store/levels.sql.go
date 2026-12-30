@@ -99,7 +99,7 @@ WHERE id = root_id
   AND (spent_12m > 0 OR (delivered_count > 0 AND level_id IS NULL))
 ORDER BY id
 LIMIT $2
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type LockLevelRootsAfterParams struct {

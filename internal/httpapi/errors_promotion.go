@@ -14,6 +14,9 @@ import (
 const (
 	codeCouponRejected       = "coupon_rejected"
 	codePointsInsufficient   = "points_insufficient"
+	codePointsDisabled       = "points_disabled"
+	codePointsBelowMin       = "points_below_min"
+	codePointsOverLimit      = "points_over_limit"
 	codeCouponLockedAfterUse = "coupon_locked_after_use"
 	codeMaxUsesBelowUsed     = "max_uses_below_used"
 	codePreviewRequired      = "preview_required"
@@ -67,16 +70,42 @@ func promotionError(err error) (status int, code string, ok bool) {
 	})
 }
 
-// pointsError đổi lỗi tích điểm: cài đặt ngoài khoảng (TD-1), khách không đủ điểm (TD-3).
+// pointsError đổi lỗi tích điểm: cài đặt ngoài khoảng (TD-1), khách không đủ điểm (TD-3), luật tiêu điểm trong đơn (TD-5).
 func pointsError(err error) (status int, code string, ok bool) {
 	return matchError(err, []errorMapping{
 		{promotion.ErrSettingOutOfRange, http.StatusUnprocessableEntity, codeSettingOutOfRange},
 		{promotion.ErrPointsInsufficient, http.StatusConflict, codePointsInsufficient},
+		{promotion.ErrPointsDisabled, http.StatusUnprocessableEntity, codePointsDisabled},
+		{promotion.ErrPointsBelowMin, http.StatusUnprocessableEntity, codePointsBelowMin},
+		{promotion.ErrPointsOverLimit, http.StatusUnprocessableEntity, codePointsOverLimit},
 	})
 }
 
+// redeemRefusals: lỗi tiêu điểm của lần tạo, sửa, mở lại đơn (trả cho client, không lưu theo khóa).
+func redeemRefusals() []error {
+	return []error{
+		promotion.ErrPointsInsufficient, promotion.ErrPointsDisabled, promotion.ErrPointsBelowMin, promotion.ErrPointsOverLimit,
+	}
+}
+
+// pointsDetail: khách không đủ điểm kèm số đang có, tiêu quá mức của đơn kèm số tối đa.
+func pointsDetail(err error) (errorBody, int, bool) {
+	var (
+		short *promotion.PointsInsufficientError
+		over  *promotion.PointsOverLimitError
+	)
+	switch {
+	case errors.As(err, &short):
+		return errorBody{Error: codePointsInsufficient, Balance: &short.Balance}, http.StatusConflict, true
+	case errors.As(err, &over):
+		return errorBody{Error: codePointsOverLimit, MaxPoints: &over.MaxPoints}, http.StatusUnprocessableEntity, true
+	default:
+		return errorBody{}, 0, false
+	}
+}
+
 // promotionDetail: lỗi promotion có thân riêng: mã bị từ chối kèm lý do, danh sách mã trùng của đợt tự nhập (KM-1), món
-// flash sale thiếu hàng, ô cài đặt tích điểm ngoài khoảng, khách không đủ điểm kèm số đang có.
+// flash sale thiếu hàng, ô cài đặt tích điểm ngoài khoảng, lỗi điểm (pointsDetail).
 func promotionDetail(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*promotion.RejectError](err); ok {
 		reason := string(e.Reason)
@@ -88,8 +117,8 @@ func promotionDetail(err error) (errorBody, int, bool) {
 	if e, ok := errors.AsType[*promotion.SettingOutOfRangeError](err); ok {
 		return errorBody{Error: codeSettingOutOfRange, Field: &e.Field}, http.StatusUnprocessableEntity, true
 	}
-	if e, ok := errors.AsType[*promotion.PointsInsufficientError](err); ok {
-		return errorBody{Error: codePointsInsufficient, Balance: &e.Balance}, http.StatusConflict, true
+	if body, status, ok := pointsDetail(err); ok {
+		return body, status, true
 	}
 	return flashShortageDetail(err)
 }

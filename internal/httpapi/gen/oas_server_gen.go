@@ -2925,6 +2925,14 @@ type Handler interface {
 	//
 	// POST /api/v1/content/looks/preview
 	PreviewLooks(ctx context.Context, req *PreviewLooksRequest, params PreviewLooksParams) (PreviewLooksRes, error)
+	// PreviewOrderPoints implements previewOrderPoints operation.
+	//
+	// Khách không có → 404 not_found. balance là điểm khách đang có (cả nhóm hồ sơ),
+	// không gồm điểm mà đơn đang sửa đã tiêu. Lúc tạo, sửa đơn máy chủ kiểm
+	// lại.
+	//
+	// POST /api/v1/orders/points-preview
+	PreviewOrderPoints(ctx context.Context, req *PreviewOrderPointsRequest) (PreviewOrderPointsRes, error)
 	// PreviewShipmentCorrection implements previewShipmentCorrection operation.
 	//
 	// Xem trước việc đảo Thành công của vận đơn (không đổi dữ liệu); trả token
@@ -3133,9 +3141,11 @@ type Handler interface {
 	//
 	// Từ chối thì đơn giữ nguyên. Hết hàng (đơn web, đơn chốt live) → out_of_stock;
 	// mã không dùng lại được → coupon_rejected, gửi lại với dropCoupon để bỏ mã;
-	// chưa có địa chỉ và khách không có địa chỉ mặc định → address_incomplete;
-	// đơn không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai
-	// version → version_conflict.
+	// điểm đã tiêu không tiêu lại được → points_insufficient, points_disabled,
+	// points_below_min, points_over_limit, gửi lại với dropPoints để bỏ tiêu điểm; chưa
+	// có địa chỉ và khách không có địa chỉ mặc định → address_incomplete; đơn
+	// không ở Đã hủy, đơn đổi hàng, đơn flash sale → invalid_transition; sai version →
+	// version_conflict.
 	//
 	// POST /api/v1/orders/{id}/reopen
 	ReopenOrder(ctx context.Context, req *ReopenOrderRequest, params ReopenOrderParams) (ReopenOrderRes, error)

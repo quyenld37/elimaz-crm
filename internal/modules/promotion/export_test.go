@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"elimaz.com.vn/crm/internal/modules/promotion/internal/store"
 	"elimaz.com.vn/crm/internal/platform/events"
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
@@ -55,10 +56,16 @@ func DebitPoints(ctx context.Context, tx pgx.Tx, members []uuid.UUID, m PointMov
 	return debit(ctx, tx, members, m, allowShortfall)
 }
 
-// PointsConsumer trả consumer cộng, trừ điểm theo đơn với đồng hồ now.
-//
-//nolint:ireturn // test: consumer chưa xuất, gói ngoài dùng qua events.Consumer
-func PointsConsumer(now func() time.Time) events.Consumer { return pointsConsumer{now: now} }
+// RedeemDiscount cho test luật tiêu điểm không cần database.
+func RedeemDiscount(s LoyaltySettings, in RedeemInput) (int64, error) { return s.redeemDiscount(in) }
+
+// RedeemTake là điểm trả về từng hồ sơ khi trả n điểm từ sổ rows (cũ trước) của một đơn.
+func RedeemTake(rows []store.OrderRedeemEntriesRow, n int) (customers []uuid.UUID, points []int) {
+	for _, h := range takeHolds(redeemHolds(rows), n) {
+		customers, points = append(customers, h.customerID), append(points, h.points)
+	}
+	return customers, points
+}
 
 // PointsDelta cho test quy luật của phần chênh.
 func PointsDelta(target, points, shortfall int) int { return pointsDelta(target, points, shortfall) }

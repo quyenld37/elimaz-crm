@@ -424,7 +424,7 @@ func TestFlashLive_Buyers(t *testing.T) {
 // Lịch promotion.flash_tick: 15 s, theo tenant; handler chạy nhịp trong tx việc và trả số đợt mở, đóng.
 func TestFlashTickSchedule(t *testing.T) {
 	t.Parallel()
-	parts := promotion.Background(background.Deps{})
+	parts := promotion.Background(background.Deps{}, nil)
 	found := false
 	for _, s := range parts.Schedules {
 		if s.Name == promotion.FlashTickSchedule {

@@ -252,8 +252,8 @@ Plan: `../tich-diem.md`, `tich-diem-may-chu.md`. Chủ shop giao triển khai 30
 | TD-1 | Cài đặt và hai quyền | Sonnet | ✅ Đã pass | 30/12 | Pull request 356: reviewer ĐẠT, CI xanh (15 check), đã gộp. Migration `0879_loyalty_permissions.sql` |
 | TD-2 | Hạng khách | Opus | 🔄 Đang làm | 30/12 | Pull request 367: reviewer ĐẠT, chờ CI |
 | TD-3 | Sổ điểm, số dư, tặng/trừ tay | Opus | 🔄 Đang làm | 30/12 | Pull request 369: reviewer ĐẠT, chờ CI |
-| TD-4 | Cộng, trừ điểm theo đơn | Opus | 🔄 Đang làm | 30/12 | Nhánh `feat/td-4-diem-theo-don-3012`, chưa mở pull request |
-| TD-5 | Tiêu điểm trong đơn | Opus | ⬜ Chưa |  |  |
+| TD-4 | Cộng, trừ điểm theo đơn | Opus | ✅ Đã pass | 30/12 | Pull request 377: CI xanh, đã gộp. Migration `0888_promotion_point_cause.sql` |
+| TD-5 | Tiêu điểm trong đơn | Opus | 🔄 Đang làm | 30/12 | Nhánh `feat/td-5-tieu-diem-3012`, migration `0890_order_points.sql`; chờ reviewer và CI |
 | TD-6 | Báo cáo doanh thu, kiểm hoa hồng CTV | Sonnet | ⬜ Chưa |  |  |
 | Màn 9 | Nối API thật, chạy thử trọn luồng | Opus | ⬜ Chưa |  |  |
 

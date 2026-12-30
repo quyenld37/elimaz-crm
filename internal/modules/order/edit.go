@@ -32,6 +32,7 @@ const (
 	EditFieldUnitPrice     = "unitPrice" // luôn đi cùng EditFieldLines
 	EditFieldOrderDiscount = "orderDiscount"
 	EditFieldCouponCode    = "couponCode"
+	EditFieldPoints        = "pointsRedeemed"
 	EditFieldShippingFee   = "shippingFee"
 	EditFieldShipAddress   = "shipAddress"
 	EditFieldCarrierNote   = "carrierNote"
@@ -74,6 +75,7 @@ type EditInput struct {
 	Lines           *[]EditLine
 	OrderDiscount   *int64
 	CouponCode      *string
+	PointsRedeemed  *int // số điểm khách tiêu sau khi sửa (TD-5); 0: bỏ tiêu điểm
 	ShippingFee     *int64
 	ShipAddress     *ShipAddress
 	CarrierNote     *string
@@ -110,6 +112,8 @@ type EditResult struct {
 //  5. Mã (nhóm 10): đổi mã → promotion.LockCoupons(cũ, mới) (id tăng dần, cùng thứ tự với ExpireDrafts), rồi Detach,
 //     Redeem (đủ luật hiện hành); "" → Detach; giữ mã mà tạm tính sau giảm đổi → promotion.Reprice (chỉ luật theo tiền:
 //     min_subtotal, phần giảm > 0). Bị từ chối → *promotion.RejectError.
+//     Rồi tới điểm khách tiêu (applyPoints): thiếu trừ thêm, thừa trả lại, quá trần hay không đủ điểm → lỗi của
+//     promotion.SetOrderRedeem.
 //  6. Ghi dòng (sửa dòng giữ nguyên, chèn dòng mới nối sau position lớn nhất) và đơn (version + 1).
 //  7. Giữ hàng (nhóm 11) theo variant_id tăng dần trên mọi biến thể bị chạm: dòng bị bỏ → ReleaseHeldByItems
 //     (order_edited), dòng giữ nguyên đổi số lượng → ResizeHeld (bước edit_v<version mới>), dòng mới → Reserve; thiếu →
@@ -220,6 +224,7 @@ func prepareEdit(in EditInput) (editRequest, error) {
 // validEditFields: giảm đơn, phí ship, ghi chú, người phụ trách, nguồn đơn của in hợp lệ.
 func validEditFields(in EditInput) bool {
 	return (in.OrderDiscount == nil || money(*in.OrderDiscount)) && (in.ShippingFee == nil || money(*in.ShippingFee)) &&
+		(in.PointsRedeemed == nil || validPoints(*in.PointsRedeemed)) &&
 		(in.CarrierNote == nil || optText(*in.CarrierNote, maxCarrierNoteRunes)) &&
 		(in.CareBy == nil || (*in.CareBy != uuid.Nil && !in.ClearCareBy)) &&
 		(in.TrafficSourceID == nil || *in.TrafficSourceID != uuid.Nil)
@@ -267,6 +272,7 @@ type editPlan struct {
 	coupon  string // mã đang dùng của đơn ("" khi không)
 
 	orderDiscount, shippingFee int64
+	points                     int
 	addr                       ShipAddress
 	carrierNote                string
 	careBy, trafficSource      *uuid.UUID
@@ -279,6 +285,7 @@ func (p editPlan) has(field string) bool { return slices.Contains(p.fields, fiel
 func planEdit(cur Order, coupon string, req editRequest) (editPlan, error) {
 	p := editPlan{
 		req: req, coupon: coupon, orderDiscount: cur.OrderDiscount, shippingFee: cur.ShippingFee, addr: cur.ShipAddress,
+		points:      cur.PointsRedeemed,
 		carrierNote: cur.CarrierNote, careBy: cur.CareBy, trafficSource: cur.TrafficSourceID,
 	}
 	in := req.in
@@ -317,6 +324,10 @@ func (p *editPlan) planFields(cur Order) {
 	}
 	if req.coupon != nil && !strings.EqualFold(*req.coupon, coupon) {
 		p.fields = append(p.fields, EditFieldCouponCode)
+	}
+	if in.PointsRedeemed != nil && *in.PointsRedeemed != cur.PointsRedeemed {
+		p.points = *in.PointsRedeemed
+		p.fields = append(p.fields, EditFieldPoints)
 	}
 	if in.ShippingFee != nil && *in.ShippingFee != cur.ShippingFee {
 		p.shippingFee = *in.ShippingFee
@@ -435,7 +446,7 @@ func checkEditable(cur Order, fields []string) error {
 	allowed := map[string]bool{
 		EditFieldLines: s.Lines, EditFieldOrderDiscount: s.Discounts, EditFieldCouponCode: s.Coupon,
 		EditFieldShippingFee: s.ShippingFee, EditFieldShipAddress: s.Address, EditFieldCarrierNote: s.CarrierNote,
-		EditFieldCareBy: s.CareBy, EditFieldTrafficSource: s.TrafficSource,
+		EditFieldPoints: s.Discounts, EditFieldCareBy: s.CareBy, EditFieldTrafficSource: s.TrafficSource,
 	}
 	for _, f := range fields {
 		switch {
@@ -464,6 +475,8 @@ type editRun struct {
 	noCoupon map[uuid.UUID]bool
 	// sameCoupon: mã trong p là mã cũ của đơn dùng lại (mở lại đơn), không ghi là trường nhân viên đã sửa.
 	sameCoupon bool
+	// redeemAgain: tiêu lại số điểm đã trả khách lúc hủy (mở lại đơn), theo cài đặt hiện hành.
+	redeemAgain bool
 
 	// Kết quả tính (gán lại mỗi lần run).
 	sale            map[uuid.UUID]line // dòng mới theo biến thể
@@ -498,15 +511,11 @@ func (e *editRun) run(ctx context.Context) error {
 	if in.CouponDiscount, err = e.applyCoupon(ctx, base, bases != nil); err != nil {
 		return err
 	}
-	if e.totals, err = pricing.Compute(in); err != nil {
-		return pricingError(err)
+	if in.PointsDiscount, err = e.applyPoints(ctx, goodsAfter(t, in.CouponDiscount)); err != nil {
+		return err
 	}
-	if bases != nil { // mã chỉ chia về dòng được áp, cộng phần giảm cấp đơn đã chia (t chưa có mã)
-		for i, x := range pricing.Allocate(bases, in.CouponDiscount) {
-			lt := &e.totals.Lines[i]
-			lt.Allocated = t.Lines[i].Allocated + x
-			lt.Net = lt.Base - lt.Allocated
-		}
+	if e.totals, err = priceWith(in, t, bases); err != nil {
+		return err
 	}
 	if err := e.keepReturnedLines(ctx); err != nil {
 		return err
@@ -540,7 +549,8 @@ func (e *editRun) run(ctx context.Context) error {
 // sẽ vỡ khóa ngoại của phiếu, giảm số thì lách được luật chặn trả quá số đã mua, đổi giá thì tiền hoàn trên phiếu sai
 // (chủ shop 25/12/2026: muốn sửa thì hủy phiếu trước).
 func (e *editRun) keepReturnedLines(ctx context.Context) error {
-	if !e.p.has(EditFieldLines) && !e.p.has(EditFieldOrderDiscount) && !e.p.has(EditFieldCouponCode) {
+	if !e.p.has(EditFieldLines) && !e.p.has(EditFieldOrderDiscount) && !e.p.has(EditFieldCouponCode) &&
+		!e.p.has(EditFieldPoints) {
 		return nil
 	}
 	rows, err := e.q.ReturnUseOfItems(ctx, e.cur.ID)
@@ -852,7 +862,7 @@ func (e *editRun) evalInput(ctx context.Context, base int64) (promotion.EvalInpu
 // dòng có thể đổi.
 func (e *editRun) writeLines(ctx context.Context) error {
 	if !e.p.has(EditFieldLines) && !e.p.has(EditFieldOrderDiscount) && !e.p.has(EditFieldCouponCode) &&
-		e.totals.CouponDiscount == e.cur.CouponDiscount {
+		e.totals.CouponDiscount == e.cur.CouponDiscount && e.totals.PointsDiscount == e.cur.PointsDiscount {
 		return nil
 	}
 	upd := store.UpdateEditedItemsParams{Now: e.now, SellerID: e.cur.SellerID, OrderID: e.cur.ID}
@@ -927,7 +937,9 @@ func (e *editRun) writeOrder(ctx context.Context) error {
 	prm := store.UpdateOrderEditParams{
 		SetAddress: e.p.has(EditFieldShipAddress), AddressComplete: e.addrComplete, Subtotal: t.Subtotal,
 		LineDiscountTotal: t.LineDiscountTotal, OrderDiscount: t.OrderDiscount, CouponDiscount: t.CouponDiscount,
-		DiscountTotal: t.DiscountTotal, ShippingFeeCharged: t.ShippingFee, GrandTotal: t.GrandTotal,
+		PointsRedeemed: int32(e.p.points), //nolint:gosec // validPoints: ≤ promotion.MaxRedeemPoints
+		PointsDiscount: t.PointsDiscount,
+		DiscountTotal:  t.DiscountTotal, ShippingFeeCharged: t.ShippingFee, GrandTotal: t.GrandTotal,
 		CarrierNote: e.p.carrierNote, CareBy: db.NullUUID(e.p.careBy), TrafficSourceID: db.NullUUID(e.p.trafficSource),
 		RecordApproval: e.record, ApprovedBy: e.a.id(), Now: e.now, SellerID: e.cur.SellerID, ID: e.cur.ID,
 		Version: e.cur.Version, PaymentStatus: editedPaymentStatus(e.cur, t.GrandTotal), FieldsEdited: edited,

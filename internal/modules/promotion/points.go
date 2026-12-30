@@ -198,7 +198,8 @@ type pointMove struct {
 	ActorID uuid.UUID
 }
 
-// credit cộng m vào hồ sơ customerID và ghi một dòng sổ. Bên gọi đã khóa khách (customer.LockRoot).
+// credit cộng m vào hồ sơ customerID và ghi một dòng sổ. Bên gọi đã khóa khách (customer.LockRoot), hoặc đã khóa số
+// dư các hồ sơ sẽ cộng (giveBack).
 func credit(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, m pointMove) error {
 	if err := store.New(tx).AddPoints(ctx, store.AddPointsParams{
 		CustomerID: customerID, Points: int32(m.Points), //nolint:gosec // G115: số điểm một lần ghi, cột int chặn tràn
@@ -211,7 +212,7 @@ func credit(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, m pointMove) e
 // debit trừ m khỏi nhóm hồ sơ members (phải có ít nhất một): khóa số dư của cả nhóm, trừ members[0] (hồ sơ của chính
 // đơn) trước rồi tới các hồ sơ sau, mỗi hồ sơ bị trừ một dòng sổ. Cả nhóm không đủ: allowShortfall thì trừ hết số đang có
 // và ghi phần thiếu vào dòng của members[0], không thì *PointsInsufficientError và không ghi gì. Trả số điểm trừ được.
-// Bên gọi đã khóa khách (customer.LockRoot) nên nhóm không đổi.
+// Bên gọi đã khóa khách (customer.LockRoot) nên nhóm không đổi; đường tiêu điểm trong đơn: xem SetOrderRedeem.
 func debit(ctx context.Context, tx pgx.Tx, members []uuid.UUID, m pointMove, allowShortfall bool) (int, error) {
 	q := store.New(tx)
 	rows, err := q.LockPointAccounts(ctx, members)

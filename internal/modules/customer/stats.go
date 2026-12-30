@@ -90,11 +90,11 @@ func lockGroupsOnce(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (lockedGrou
 		}
 		all = append(all, members...)
 	}
-	locked, err := store.New(tx).LockCustomers(ctx, all)
+	locked, err := store.New(tx).LockGroupsForStats(ctx, all)
 	if err != nil {
 		return lockedGroups{}, fmt.Errorf("khóa nhóm khách: %w", err)
 	}
-	if len(locked) != len(all) || slices.ContainsFunc(locked, func(r store.LockCustomersRow) bool {
+	if len(locked) != len(all) || slices.ContainsFunc(locked, func(r store.LockGroupsForStatsRow) bool {
 		return r.RootID != owner[r.ID]
 	}) {
 		return lockedGroups{}, errGroupRetry

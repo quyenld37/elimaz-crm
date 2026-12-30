@@ -52,7 +52,9 @@ func newModules(cfg config.Config, d *db.DB, bus realtime.Bus, reg *metrics.Regi
 ) (modules, error) {
 	evs := events.NewRegistry()
 	deps := background.Deps{DB: d, Queue: queue.NewQueue(), Bus: bus, Events: evs}
-	parts := []background.Parts{customer.Background(deps), order.Background(deps), promotion.Background(deps), affiliate.Background(deps)}
+	parts := []background.Parts{
+		customer.Background(deps), order.Background(deps), promotion.Background(deps, order.Hold), affiliate.Background(deps),
+	}
 	m3, err := wireM3(cfg.Role, cfg, m3Deps{DB: d, Bus: bus, Events: evs, Metrics: reg, Files: fs})
 	if err != nil {
 		return modules{}, err

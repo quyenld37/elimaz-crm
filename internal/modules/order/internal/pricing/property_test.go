@@ -14,6 +14,20 @@ func moneyGen(hi int64) *rapid.Generator[int64] {
 	return rapid.OneOf(rapid.Int64Range(0, min(hi, 20)), rapid.Int64Range(0, hi))
 }
 
+// withPointsGen là validInputGen thêm tiền giảm do tiêu điểm (giảm đơn + mã + điểm ≤ ΣBase). Tách riêng để validInputGen sinh
+// đúng dãy cũ của testdata/vectors.json.
+func withPointsGen() *rapid.Generator[pricing.Input] {
+	return rapid.Custom(func(t *rapid.T) pricing.Input {
+		in := validInputGen().Draw(t, "input")
+		left := -in.OrderDiscount - in.CouponDiscount
+		for _, l := range in.Lines {
+			left += l.Qty*l.UnitPrice - l.LineDiscount
+		}
+		in.PointsDiscount = rapid.Int64Range(0, left).Draw(t, "pointsDiscount")
+		return in
+	})
+}
+
 // validInputGen sinh đầu vào hợp lệ: 1–6 dòng, số lượng 1–5, giảm dòng ≤ Gross, giảm đơn + mã ≤ ΣBase.
 func validInputGen() *rapid.Generator[pricing.Input] {
 	return rapid.Custom(func(t *rapid.T) pricing.Input {
@@ -55,23 +69,23 @@ func checkInvariants(t *rapid.T, in pricing.Input, got pricing.Totals) {
 		sumGross += l.Gross
 		sumLineDisc += in.Lines[i].LineDiscount
 	}
-	if sumAlloc != in.OrderDiscount+in.CouponDiscount {
-		t.Fatalf("ΣAllocated %d != giảm đơn %d + mã %d", sumAlloc, in.OrderDiscount, in.CouponDiscount)
+	if sumAlloc != in.OrderDiscount+in.CouponDiscount+in.PointsDiscount {
+		t.Fatalf("ΣAllocated %d != giảm đơn %d + mã %d + điểm %d", sumAlloc, in.OrderDiscount, in.CouponDiscount, in.PointsDiscount)
 	}
 	if sumNet+got.ShippingFee != got.GrandTotal || got.GrandTotal < 0 || got.GrandTotal > pricing.MaxMoney {
 		t.Fatalf("ΣNet %d + ship %d != GrandTotal %d", sumNet, got.ShippingFee, got.GrandTotal)
 	}
 	if got.Subtotal != sumGross || got.LineDiscountTotal != sumLineDisc ||
-		got.DiscountTotal != sumLineDisc+in.OrderDiscount+in.CouponDiscount {
+		got.DiscountTotal != sumLineDisc+in.OrderDiscount+in.CouponDiscount+in.PointsDiscount {
 		t.Fatalf("tổng sai: %+v", got)
 	}
 }
 
-// TestCompute_Invariants (rapid, 1.000 lượt): Σ Allocated = giảm đơn + mã; 0 ≤ Allocated_i ≤ Base_i;
+// TestCompute_Invariants (rapid, 1.000 lượt): Σ Allocated = giảm đơn + mã + điểm; 0 ≤ Allocated_i ≤ Base_i;
 // Σ Net + ship = GrandTotal ≥ 0.
 func TestCompute_Invariants(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		in := validInputGen().Draw(t, "input")
+		in := withPointsGen().Draw(t, "input")
 		got, err := pricing.Compute(in)
 		if err != nil {
 			t.Fatalf("Compute: %v", err)
@@ -98,6 +112,7 @@ func TestCompute_AnyInput(t *testing.T) {
 		}
 		in.OrderDiscount = anyMoney.Draw(t, "orderDiscount")
 		in.CouponDiscount = anyMoney.Draw(t, "couponDiscount")
+		in.PointsDiscount = anyMoney.Draw(t, "pointsDiscount")
 		in.ShippingFee = anyMoney.Draw(t, "shippingFee")
 		got, err := pricing.Compute(in)
 		switch {
