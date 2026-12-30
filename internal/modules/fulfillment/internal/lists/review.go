@@ -17,9 +17,9 @@ const (
 func kindLabels() [][2]string {
 	return [][2]string{
 		{kindInDoubtCreate, "Không rõ hãng đã tạo vận đơn chưa — kiểm trên trang hãng rồi bấm Đã tạo / Chưa tạo"},
-		{kindInDoubtCancel, "Không rõ hãng đã hủy vận đơn chưa — kiểm trên trang hãng rồi bấm Ghi tay trạng thái: " +
+		{kindInDoubtCancel, "Không rõ hãng đã hủy vận đơn chưa — kiểm trên trang hãng rồi bấm Ghi kết quả: " +
 			"Hãng đã hủy / Hãng không cho hủy"},
-		{kindManualCancel, "Hãng chưa hủy được qua API — hủy trên trang hãng rồi bấm Ghi tay trạng thái: Hãng đã hủy " +
+		{kindManualCancel, "Hãng chưa hủy được qua API — hủy trên trang hãng rồi bấm Ghi kết quả: Hãng đã hủy " +
 			"(hãng không cho hủy: Hãng không cho hủy)"},
 		{"invalid_edge", "Hãng báo trạng thái không đi tiếp được từ trạng thái hiện tại — đối chiếu lịch sử trên trang " +
 			"hãng, sửa tay trạng thái nếu cần"},
