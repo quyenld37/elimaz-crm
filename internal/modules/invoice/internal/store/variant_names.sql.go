@@ -152,6 +152,51 @@ func (q *Queries) ListVariants(ctx context.Context, arg ListVariantsParams) ([]L
 	return items, nil
 }
 
+const skipVariants = `-- name: SkipVariants :many
+SELECT v.variant_id, v.product_name, v.color, v.size
+FROM catalog.variants_v AS v
+WHERE v.seller_id = $1 AND v.variant_id = ANY ($2::uuid[])
+`
+
+type SkipVariantsParams struct {
+	SellerID   uuid.UUID
+	VariantIds []uuid.UUID
+}
+
+type SkipVariantsRow struct {
+	VariantID   uuid.UUID
+	ProductName string
+	Color       string
+	Size        string
+}
+
+// Tên các sản phẩm (màu, size) trong danh sách "không tạo hóa đơn" của cài đặt; mã không còn trong danh mục thì
+// không có dòng.
+func (q *Queries) SkipVariants(ctx context.Context, arg SkipVariantsParams) ([]SkipVariantsRow, error) {
+	rows, err := q.db.Query(ctx, skipVariants, arg.SellerID, arg.VariantIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SkipVariantsRow{}
+	for rows.Next() {
+		var i SkipVariantsRow
+		if err := rows.Scan(
+			&i.VariantID,
+			&i.ProductName,
+			&i.Color,
+			&i.Size,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const upsertVariantName = `-- name: UpsertVariantName :exec
 INSERT INTO invoice.variant_names (tenant_id, variant_id, name_id, matched_by)
 VALUES ($1, $2, $3, $4)

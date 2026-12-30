@@ -525,7 +525,7 @@ Khác plan, theo mã (migration 0905):
 | Lưu pháp nhân | Lưu là biết hãng nhận hay không | Lưu trả `checking`, việc nền kiểm sau | Popup giữ trạng thái bận, hỏi lại mỗi 2 giây tới `active` (đóng, báo xong) hoặc `auth_failed` (chữ đỏ dưới ô Mật khẩu); quá 20 giây thì đóng, báo xem trạng thái ở tab Cài đặt |
 | Kiểm tra kết nối | Báo kết quả ngay | Chỉ xếp việc nền, trả 202 | Báo "Đang kiểm tra", hỏi lại tới khi `lastCheckAt` đổi; kết quả hiện ở nhãn Trạng thái và dòng "Kiểm tra lần cuối" |
 | Nhãn trạng thái pháp nhân | Hoạt động / Không hoạt động | Thêm `checking`, `auth_failed`, `draft` | Thêm ba nhãn: Đang kiểm tra kết nối, Hãng không nhận tài khoản, Chưa có mật khẩu hãng |
-| Sản phẩm "không tạo hóa đơn" | Ô chọn từ danh sách, hiện tên | Chỉ lưu `skipVariantIds`, không có đường đọc tên theo id | Ô tìm sản phẩm dùng chung (`VariantSearch`, cần quyền xem hàng); tên nhớ ở trình duyệt, máy khác hiện "Sản phẩm …6 ký tự cuối". Nên thêm trường tên vào `GET /invoice/settings` ở PR sau |
+| Sản phẩm "không tạo hóa đơn" | Ô chọn từ danh sách, hiện tên | Lưu `skipVariantIds`; `GET`, `PUT /invoice/settings` trả kèm tên ở `skipVariants` (chỉ đọc) | Ô tìm sản phẩm dùng chung (`VariantSearch`, cần quyền xem hàng); tên lấy từ máy chủ nên máy nào cũng hiện. Mã không còn trong danh mục: máy chủ không trả tên, màn hiện "Sản phẩm …6 ký tự cuối", vẫn bỏ được |
 | Tên xuất hóa đơn: ô tìm "Id" | Ô gõ | Không có lọc theo id | Đổi thành mục khóa; cột ID hiện 6 ký tự cuối của mã |
 | Tab Ghép: lọc "Tên sản phẩm xuất hóa đơn" | Ô gõ chữ | Lọc theo `nameId` | Ô chọn một tên đang Hoạt động; bấm "N sản phẩm" ở tab tên là sang tab Ghép đã lọc |
 | Số đếm ba tab con của Sản phẩm | Luôn hiện | Không có đếm tên | Đếm tên bằng một trang 200; quá 200 tên thì ba tab không hiện số |

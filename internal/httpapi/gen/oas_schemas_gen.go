@@ -36389,6 +36389,9 @@ type InvoiceSettings struct {
 	ParentCode bool `json:"parentCode"`
 	// Sản phẩm (màu, size) không tạo hóa đơn.
 	SkipVariantIds []uuid.UUID `json:"skipVariantIds"`
+	// Chỉ đọc: tên các sản phẩm trong skipVariantIds, cùng thứ tự. Mã không còn trong
+	// danh mục thì không có dòng ở đây.
+	SkipVariants []InvoiceSkipVariant `json:"skipVariants"`
 	// Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá.
 	Zero InvoiceSettingsZero `json:"zero"`
 	// Hậu tố sau tên sản phẩm 0đ.
@@ -36439,6 +36442,11 @@ func (s *InvoiceSettings) GetParentCode() bool {
 // GetSkipVariantIds returns the value of SkipVariantIds.
 func (s *InvoiceSettings) GetSkipVariantIds() []uuid.UUID {
 	return s.SkipVariantIds
+}
+
+// GetSkipVariants returns the value of SkipVariants.
+func (s *InvoiceSettings) GetSkipVariants() []InvoiceSkipVariant {
+	return s.SkipVariants
 }
 
 // GetZero returns the value of Zero.
@@ -36514,6 +36522,11 @@ func (s *InvoiceSettings) SetParentCode(val bool) {
 // SetSkipVariantIds sets the value of SkipVariantIds.
 func (s *InvoiceSettings) SetSkipVariantIds(val []uuid.UUID) {
 	s.SkipVariantIds = val
+}
+
+// SetSkipVariants sets the value of SkipVariants.
+func (s *InvoiceSettings) SetSkipVariants(val []InvoiceSkipVariant) {
+	s.SkipVariants = val
 }
 
 // SetZero sets the value of Zero.
@@ -36760,6 +36773,55 @@ func (s *InvoiceSettingsZero) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// Tên một sản phẩm (màu, size) trong danh sách không tạo hóa đơn.
+// Ref: #/components/schemas/InvoiceSkipVariant
+type InvoiceSkipVariant struct {
+	VariantId   uuid.UUID `json:"variantId"`
+	ProductName string    `json:"productName"`
+	Color       string    `json:"color"`
+	Size        string    `json:"size"`
+}
+
+// GetVariantId returns the value of VariantId.
+func (s *InvoiceSkipVariant) GetVariantId() uuid.UUID {
+	return s.VariantId
+}
+
+// GetProductName returns the value of ProductName.
+func (s *InvoiceSkipVariant) GetProductName() string {
+	return s.ProductName
+}
+
+// GetColor returns the value of Color.
+func (s *InvoiceSkipVariant) GetColor() string {
+	return s.Color
+}
+
+// GetSize returns the value of Size.
+func (s *InvoiceSkipVariant) GetSize() string {
+	return s.Size
+}
+
+// SetVariantId sets the value of VariantId.
+func (s *InvoiceSkipVariant) SetVariantId(val uuid.UUID) {
+	s.VariantId = val
+}
+
+// SetProductName sets the value of ProductName.
+func (s *InvoiceSkipVariant) SetProductName(val string) {
+	s.ProductName = val
+}
+
+// SetColor sets the value of Color.
+func (s *InvoiceSkipVariant) SetColor(val string) {
+	s.Color = val
+}
+
+// SetSize sets the value of Size.
+func (s *InvoiceSkipVariant) SetSize(val string) {
+	s.Size = val
 }
 
 // Todo: Cần xử lý (kèm reason); draft: Hóa đơn nháp; issuing: Đang phát hành; issued:

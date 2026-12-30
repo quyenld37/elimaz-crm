@@ -2614,6 +2614,7 @@ export type {
   InvoiceProviderList,
   InvoiceReason,
   InvoiceSettings,
+  InvoiceSkipVariant,
   InvoiceStatus,
   InvoiceUnmatched,
   InvoiceVariant,

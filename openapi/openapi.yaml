@@ -26427,9 +26427,18 @@ components:
         belowCost: {type: boolean, description: 'Giá bán nhỏ hơn giá nhập'}
         negativeStock: {type: boolean, description: 'Sản phẩm đang tồn âm'}
         zeroTotal: {type: boolean, description: 'Tổng tiền hóa đơn bằng 0đ'}
+    InvoiceSkipVariant:
+      type: object
+      required: [variantId, productName, color, size]
+      description: 'Tên một sản phẩm (màu, size) trong danh sách không tạo hóa đơn.'
+      properties:
+        variantId: {type: string, format: uuid}
+        productName: {type: string}
+        color: {type: string}
+        size: {type: string}
     InvoiceSettings:
       type: object
-      required: [orders, startDay, apply, block, parentName, parentCode, skipVariantIds, zero, zeroSuffix, ship, pay, buyerName, buyerPhone, buyerAddress, version]
+      required: [orders, startDay, apply, block, parentName, parentCode, skipVariantIds, skipVariants, zero, zeroSuffix, ship, pay, buyerName, buyerPhone, buyerAddress, version]
       description: Cài đặt hóa đơn điện tử của shop.
       properties:
         orders: {type: boolean, description: 'Dòng Đơn hàng: có xuất hóa đơn cho đơn hàng không'}
@@ -26444,6 +26453,12 @@ components:
           maxItems: 200
           description: 'Sản phẩm (màu, size) không tạo hóa đơn'
           items: {type: string, format: uuid}
+        skipVariants:
+          type: array
+          maxItems: 200
+          description: 'Chỉ đọc: tên các sản phẩm trong skipVariantIds, cùng thứ tự. Mã không còn trong danh mục thì không có dòng ở đây'
+          items:
+            $ref: "#/components/schemas/InvoiceSkipVariant"
         zero: {type: string, enum: [show, hide, full], description: 'Dòng tổng tiền 0đ: giữ, bỏ, hay xuất nguyên giá'}
         zeroSuffix: {type: string, maxLength: 80, description: 'Hậu tố sau tên sản phẩm 0đ'}
         ship: {type: string, enum: [none, spread, line], description: 'Phí vận chuyển khách trả: không xuất, cộng vào giá sản phẩm, hay thêm dòng'}

@@ -39,6 +39,7 @@ import {
   type ListInvoiceVariantsData,
   type OrderInvoiceBuyer,
   type PutInvoiceEntityRequest,
+  type PutInvoiceSettingsRequest,
   type UpdateInvoiceNameRequest,
 } from "../api";
 import { ApiError, ERROR_MESSAGES, TEXT_UNKNOWN_ERROR, unwrap } from "../app/errors";
@@ -46,7 +47,7 @@ import { queryKey } from "../app/queryClient";
 import { rangeQuery, type Range } from "./khung/range";
 import type { Hue } from "./khung/status";
 
-export type { InvoiceEntity, InvoiceSettings, InvoiceStatus, OrderInvoiceBuyer };
+export type { InvoiceEntity, InvoiceSettings, InvoiceStatus, OrderInvoiceBuyer, PutInvoiceSettingsRequest };
 
 /** Sáu quyền của module (plan việc 11). */
 export const INVOICE_PERM = {
@@ -367,7 +368,8 @@ export const settingsQuery = {
   queryKey: key("settings"),
   queryFn: () => unwrap(getInvoiceSettings()),
 };
-export const saveSettings = (k: string, body: InvoiceSettings) =>
+/** Thân lưu không có skipVariants: tên sản phẩm "không tạo hóa đơn" máy chủ chỉ trả, không nhận. */
+export const saveSettings = (k: string, body: PutInvoiceSettingsRequest) =>
   unwrap(putInvoiceSettings({ body, headers: { "Idempotency-Key": k } }));
 
 type NameQuery = NonNullable<ListInvoiceNamesData["query"]>;

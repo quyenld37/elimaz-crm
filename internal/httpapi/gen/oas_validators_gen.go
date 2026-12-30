@@ -22650,6 +22650,25 @@ func (s *InvoiceSettings) Validate() error {
 		})
 	}
 	if err := func() error {
+		if s.SkipVariants == nil {
+			return errors.New("nil is invalid value")
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    200,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.SkipVariants)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "skipVariants",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := s.Zero.Validate(); err != nil {
 			return err
 		}
