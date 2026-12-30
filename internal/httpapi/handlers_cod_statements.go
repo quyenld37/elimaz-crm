@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -36,6 +37,21 @@ func isCashRefusal(err error) bool {
 	}
 	_, _, ok := cashError(err)
 	return ok
+}
+
+// GetCodStatementTemplate (GET /api/v1/cod-statements/template, cash.statements.import): tệp mẫu .xlsx của định dạng
+// elimaz_v1 (tiêu đề và một dòng ví dụ) để kế toán điền rồi nhập. Không đọc database.
+//
+//nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
+func (*handler) GetCodStatementTemplate(context.Context) (gen.GetCodStatementTemplateRes, error) {
+	body, err := cash.StatementTemplate()
+	if err != nil {
+		return nil, fmt.Errorf("dựng tệp mẫu bảng kê: %w", err)
+	}
+	return &gen.GetCodStatementTemplateOKHeaders{
+		ContentDisposition: gen.NewOptString(`attachment; filename="` + cash.StatementTemplateName + `"`),
+		Response:           gen.GetCodStatementTemplateOK{Data: bytes.NewReader(body)},
+	}, nil
 }
 
 // ImportCodStatement (POST /api/v1/cod-statements, cash.statements.import): đọc tệp đã tải lên (mục đích

@@ -1249,6 +1249,13 @@ type Handler interface {
 	//
 	// GET /api/v1/cod-statements/{id}
 	GetCodStatement(ctx context.Context, params GetCodStatementParams) (GetCodStatementRes, error)
+	// GetCodStatementTemplate implements getCodStatementTemplate operation.
+	//
+	// Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2
+	// ví dụ) để điền rồi nhập (DS-2).
+	//
+	// GET /api/v1/cod-statements/template
+	GetCodStatementTemplate(ctx context.Context) (GetCodStatementTemplateRes, error)
 	// GetConversation implements getConversation operation.
 	//
 	// Chi tiết hội thoại: Page, người phụ trách, nhãn, chính sách gửi hiện tại, cờ

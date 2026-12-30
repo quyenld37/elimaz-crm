@@ -1779,6 +1779,16 @@ func (UnimplementedHandler) GetCodStatement(ctx context.Context, params GetCodSt
 	return r, ht.ErrNotImplemented
 }
 
+// GetCodStatementTemplate implements getCodStatementTemplate operation.
+//
+// Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2
+// ví dụ) để điền rồi nhập (DS-2).
+//
+// GET /api/v1/cod-statements/template
+func (UnimplementedHandler) GetCodStatementTemplate(ctx context.Context) (r GetCodStatementTemplateRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetConversation implements getConversation operation.
 //
 // Chi tiết hội thoại: Page, người phụ trách, nhãn, chính sách gửi hiện tại, cờ

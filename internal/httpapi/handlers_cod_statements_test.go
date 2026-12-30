@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/xuri/excelize/v2"
 
 	"elimaz.com.vn/crm/internal/modules/cash"
 	"elimaz.com.vn/crm/internal/platform/commands"
@@ -311,5 +312,29 @@ func checkCodOverdue(t *testing.T, e *m3Env) {
 		t.Errorf("quá hạn: %v", got)
 	} else if sm, ok := got["summary"].([]any); !ok || len(sm) != 0 {
 		t.Errorf("tổng quá hạn rỗng phải là mảng rỗng ở trang đầu: %v", got["summary"])
+	}
+}
+
+// Tải tệp mẫu bảng kê qua HTTP (DS-2): người có cash.statements.import (kế toán của bộ thử) → 200, kiểu .xlsx, tên tệp
+// mau-doi-soat-cod.xlsx, thân là tệp .xlsx mở được; Kho và Quản lý (không có
+// cash.statements.import, dù Quản lý đọc được sổ COD) → 403.
+func TestTemplate_PermissionRequired(t *testing.T) {
+	t.Parallel()
+	e := newM3Env(t)
+	const path = "/api/v1/cod-statements/template"
+	rec := serveAs(e.srv, e.keys, http.MethodGet, path, m3Accounter, "", "")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != countXlsx {
+		t.Fatalf("kế toán tải mẫu: %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if cd := rec.Header().Get("Content-Disposition"); cd != `attachment; filename="mau-doi-soat-cod.xlsx"` {
+		t.Errorf("Content-Disposition %q", cd)
+	}
+	if _, err := excelize.OpenReader(bytes.NewReader(rec.Body.Bytes())); err != nil {
+		t.Errorf("tệp mẫu không mở được: %v", err)
+	}
+	for _, email := range []string{m3Warehouse, m3Manager} {
+		if code, b := e.send(http.MethodGet, path, email, ""); code != http.StatusForbidden || b["error"] != "forbidden" {
+			t.Errorf("%s tải mẫu: %d %v, mong 403", email, code, b)
+		}
 	}
 }
