@@ -66,7 +66,7 @@ func (h *handler) GetWebOrderPayment(ctx context.Context, params gen.GetWebOrder
 			return err //nolint:wrapcheck // sentinel của order
 		}
 		if v, err = h.d.Cash.LatestAttempt(ctx, tx, id); err == nil && v == nil {
-			return order.ErrNotFound //nolint:wrapcheck // sentinel của order
+			return order.ErrNotFound
 		}
 		return err //nolint:wrapcheck // cash đã bọc
 	}); err != nil {

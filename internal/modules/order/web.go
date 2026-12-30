@@ -369,14 +369,23 @@ func (o *webOrder) insert(ctx context.Context, sp pgx.Tx, q WebQuote) (WebOrderR
 			return WebOrderResult{}, fmt.Errorf("danh tính web của khách: %w", err)
 		}
 	}
-	if o.in.AwaitPayment && ord.GrandTotal > 0 {
-		if _, err := o.w.SetPending(ctx, sp, o.seller, ord.ID, ord.Version, PendingAwaitingPayment, o.a, o.now); err != nil {
-			return WebOrderResult{}, fmt.Errorf("đặt đơn web chờ chuyển khoản: %w", err)
-		}
+	if err := o.awaitPayment(ctx, sp, ord); err != nil {
+		return WebOrderResult{}, err
 	}
 	return WebOrderResult{
 		OrderID: ord.ID, Code: ord.Code, Status: ord.Status, GrandTotal: ord.GrandTotal, PriceReview: o.review,
 	}, nil
+}
+
+// awaitPayment đặt đơn chờ chuyển khoản khi khách chọn chuyển khoản và đơn có tiền phải thu.
+func (o *webOrder) awaitPayment(ctx context.Context, tx pgx.Tx, ord Order) error {
+	if !o.in.AwaitPayment || ord.GrandTotal <= 0 {
+		return nil
+	}
+	if _, err := o.w.SetPending(ctx, tx, o.seller, ord.ID, ord.Version, PendingAwaitingPayment, o.a, o.now); err != nil {
+		return fmt.Errorf("đặt đơn web chờ chuyển khoản: %w", err)
+	}
+	return nil
 }
 
 // webQuoteRecord là báo giá website lưu ở ord.orders.web_quote khi price_review: chỉ số tiền, mã biến thể, mã giảm.

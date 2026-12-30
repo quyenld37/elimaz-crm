@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -47,21 +48,8 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 		if err := exchangeRefundAllowed(ctx, tx, u, seller, params.ID, owed); err != nil {
 			return nil, err
 		}
-		if len(res.Fields) > 0 {
-			after := res.Order.AuditFields()
-			after["fields"] = res.Fields
-			if len(res.PriceChanges) > 0 {
-				after["priceChanges"] = res.PriceChanges
-			}
-			after["pendingReason"] = res.Order.PendingReason
-			// Mục sửa của lịch sử đơn: cùng đồng hồ với dòng lịch sử trạng thái (now của module), không now() của
-			// database (Task 436).
-			if err := identity.RecordAudit(ctx, tx, identity.AuditEntry{
-				TenantID: u.TenantID, ActorType: "staff", ActorID: u.UserID.String(), Action: "order.update",
-				EntityType: "order", EntityID: res.Order.ID.String(), After: after, RequestID: RequestID(ctx), At: now,
-			}); err != nil {
-				return nil, fmt.Errorf("ghi audit order.update: %w", err)
-			}
+		if err := auditOrderUpdate(ctx, tx, u, res, now); err != nil {
+			return nil, err
 		}
 		// Sau khi đơn đã tính lại tổng: đơn sửa rẻ hơn tiền khách đã trả thì lùi cả lần sửa.
 		o, err := h.setOrderPrepaid(ctx, tx, u, res.Order, req.Prepaid, permPaymentRecord)
@@ -81,6 +69,28 @@ func (h *handler) UpdateOrder(ctx context.Context, req *gen.UpdateOrderRequest, 
 		return nil, err
 	}
 	return out.(*gen.Order), nil //nolint:forcetypeassert // change trên trả *gen.Order
+}
+
+// auditOrderUpdate ghi audit order.update khi lần sửa có đổi trường.
+func auditOrderUpdate(ctx context.Context, tx pgx.Tx, u identity.AuthUser, res order.EditResult, now time.Time) error {
+	if len(res.Fields) == 0 {
+		return nil
+	}
+	after := res.Order.AuditFields()
+	after["fields"] = res.Fields
+	if len(res.PriceChanges) > 0 {
+		after["priceChanges"] = res.PriceChanges
+	}
+	after["pendingReason"] = res.Order.PendingReason
+	// Mục sửa của lịch sử đơn: cùng đồng hồ với dòng lịch sử trạng thái (now của module), không now() của
+	// database (Task 436).
+	if err := identity.RecordAudit(ctx, tx, identity.AuditEntry{
+		TenantID: u.TenantID, ActorType: "staff", ActorID: u.UserID.String(), Action: "order.update",
+		EntityType: "order", EntityID: res.Order.ID.String(), After: after, RequestID: RequestID(ctx), At: now,
+	}); err != nil {
+		return fmt.Errorf("ghi audit order.update: %w", err)
+	}
+	return nil
 }
 
 // editOrderInput dịch thân updateOrder sang order.EditInput: trường không gửi là không sửa; lines có mặt là danh sách

@@ -38,7 +38,7 @@ const (
 // transferCodeTries: số lần sinh mã khác khi trùng mã đã có của shop (32^8 mã, trùng là rất hiếm).
 const transferCodeTries = 5
 
-// ErrPaymentMethodUnavailable: shop đang tắt cách thanh toán này hay chưa có tài khoản nhận tiền dùng được.
+// ErrPaymentMethodUnavailable là lỗi khi shop đang tắt cách thanh toán này hay chưa có tài khoản nhận tiền dùng được.
 var ErrPaymentMethodUnavailable = errors.New("cash: cách thanh toán đang tắt")
 
 // OpenAttemptInput là đơn cần mở lượt và nguồn của lượt. Không có số tiền: luôn tính từ đơn.

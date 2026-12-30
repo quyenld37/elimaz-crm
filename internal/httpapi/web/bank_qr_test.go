@@ -234,9 +234,10 @@ func TestGetWebOrderPayment_OtherKey(t *testing.T) {
 func (e *qrEnv) foreignReadKey() (key string) {
 	e.t.Helper()
 	b := e.staff.Tenant(e.t, "B")
+	by := e.staff.User(e.t, b, "chu-b@example.com", "active")
 	if err := tenancy.WithTenant(e.t.Context(), e.staff.App, b, func(tx pgx.Tx) (err error) {
 		_, key, err = identity.CreateServiceKey(e.t.Context(), tx, identity.CreateServiceKeyInput{
-			Name: "Website B", Permissions: []identity.Permission{"web.orders.read"}, Actor: identity.AuthUser{TenantID: b, UserID: uuid.New()},
+			Name: "Website B", Permissions: []identity.Permission{"web.orders.read"}, Actor: identity.AuthUser{TenantID: b, UserID: by},
 		})
 		return err //nolint:wrapcheck // test
 	}); err != nil {
