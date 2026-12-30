@@ -61,7 +61,7 @@ func (s *Service) CreateLink(ctx context.Context, tx pgx.Tx, tenantID, orderID u
 		return PaymentLink{}, err
 	}
 	q := store.New(tx)
-	// Xét công tắc cả khi đang có link: tắt rồi thì không đưa link ra nữa.
+	// Xét công tắc cả khi đang có link: tắt rồi thì lệnh này không trả link nữa (link đã gửi khách vẫn dùng tới khi hết hạn).
 	if _, _, err := usableAccount(ctx, tx, q, AttemptOrderLink); err != nil {
 		return PaymentLink{}, linkRefusal(err)
 	}
