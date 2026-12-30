@@ -31,6 +31,8 @@ type CashCodStatement struct {
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 	Version          int64
+	StatementDate    pgtype.Date
+	Note             pgtype.Text
 }
 
 type CashPayment struct {

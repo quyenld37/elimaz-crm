@@ -419,7 +419,8 @@ type Handler interface {
 	// CountCodStatements implements countCodStatements operation.
 	//
 	// Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
-	// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+	// chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và
+	// cùng bộ lọc với danh sách (Task 647, B7, DS-1).
 	//
 	// GET /api/v1/cod-statements/counts
 	CountCodStatements(ctx context.Context, params CountCodStatementsParams) (CountCodStatementsRes, error)
@@ -2110,7 +2111,8 @@ type Handler interface {
 	ListCodOverdue(ctx context.Context, params ListCodOverdueParams) (ListCodOverdueRes, error)
 	// ListCodStatements implements listCodStatements operation.
 	//
-	// Bảng kê COD, mới nhất trước (Task M3-31).
+	// Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo,
+	// mã vận đơn, mã đơn, ID (Task M3-31, DS-1).
 	//
 	// GET /api/v1/cod-statements
 	ListCodStatements(ctx context.Context, params ListCodStatementsParams) (ListCodStatementsRes, error)

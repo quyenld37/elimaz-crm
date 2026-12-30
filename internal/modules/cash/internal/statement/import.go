@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -35,6 +37,10 @@ var (
 	ErrUnknownFormat = errors.New("cash: không có định dạng bảng kê này")
 	// ErrNotFound: bảng kê không có (hay của tenant khác).
 	ErrNotFound = errors.New("cash: không có bảng kê")
+	// ErrDateInFuture: ngày đối soát ở tương lai (theo ngày Việt Nam).
+	ErrDateInFuture = errors.New("cash: ngày đối soát ở tương lai")
+	// ErrNoteTooLong: ghi chú quá MaxNoteLen ký tự.
+	ErrNoteTooLong = errors.New("cash: ghi chú bảng kê quá dài")
 )
 
 // DuplicateError là chi tiết của ErrDuplicate: bảng kê đã nhập trước với cùng tệp (chỉ mã). StatementID là uuid.Nil
@@ -48,8 +54,21 @@ func (e *DuplicateError) Error() string {
 // Unwrap cho errors.Is(err, ErrDuplicate).
 func (*DuplicateError) Unwrap() error { return ErrDuplicate }
 
-// Statement là đầu một bảng kê. ParseError có khi status = parse_failed.
+// MaxNoteLen là số ký tự tối đa của ghi chú bảng kê (CHECK của cột note).
+const MaxNoteLen = 500
+
+// vietnam là múi giờ của "ngày" trong nghiệp vụ (UTC+7, không có giờ mùa hè).
+var vietnam = time.FixedZone("ICT", 7*3600) //nolint:gochecknoglobals // múi giờ cố định, chỉ đọc
+
+// Statement là đầu một bảng kê. ParseError có khi status = parse_failed. StatementDate (ngày đối soát), Note (ghi chú
+// của kế toán, chữ tự do: không ghi vào log, audit) có khi người nhập điền. OrderCount (số dòng có vận đơn), FeeTotal
+// (tổng phí hãng: phí + phí khác), NetTotal (tổng thực nhận) tính trên mọi dòng; bảng kê chưa đọc xong tệp và bảng kê
+// vừa nhập là 0.
 type Statement struct {
+	StatementDate                *time.Time
+	Note                         string
+	OrderCount                   int32
+	FeeTotal, NetTotal           int64
 	ID, CarrierAccountID, FileID uuid.UUID
 	CarrierKey, Format, Status   string
 	PeriodFrom, PeriodTo         *time.Time
@@ -90,12 +109,35 @@ type MatchTotal struct {
 }
 
 // ImportInput là một lần nhập: tệp (đã đọc, băm SHA-256 hex của nội dung ngoài transaction), tài khoản hãng, định
-// dạng (rỗng: mặc định của hãng), người nhập.
+// dạng (rỗng: mặc định của hãng), người nhập; ngày đối soát (nil: không có; chỉ lấy năm, tháng, ngày), ghi chú (bỏ
+// khoảng trắng đầu cuối; rỗng: không có) và Now là lúc nhập (để chặn ngày ở tương lai).
 type ImportInput struct {
 	CarrierAccountID, FileID uuid.UUID
 	FileSHA256               string
 	Format                   string
 	ImportedBy               uuid.UUID
+	StatementDate            *time.Time
+	Note                     string
+	Now                      time.Time
+}
+
+// dateNote kiểm ngày đối soát và ghi chú của in: ngày sau hôm nay (ngày Việt Nam của in.Now) → ErrDateInFuture; ghi
+// chú quá MaxNoteLen ký tự → ErrNoteTooLong. Trả hai tham số cột (NULL khi không có).
+func dateNote(in ImportInput) (pgtype.Date, pgtype.Text, error) {
+	note := strings.TrimSpace(in.Note)
+	if utf8.RuneCountInString(note) > MaxNoteLen {
+		return pgtype.Date{}, pgtype.Text{}, ErrNoteTooLong
+	}
+	if in.StatementDate == nil {
+		return pgtype.Date{}, optText(note), nil
+	}
+	y, m, d := in.StatementDate.Date()
+	day := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	ty, tm, td := in.Now.In(vietnam).Date()
+	if day.After(time.Date(ty, tm, td, 0, 0, 0, 0, time.UTC)) {
+		return pgtype.Date{}, pgtype.Text{}, ErrDateInFuture
+	}
+	return pgtype.Date{Time: day, Valid: true}, optText(note), nil
 }
 
 type parsePayload struct {
@@ -121,8 +163,13 @@ func visibleDuplicate(ctx context.Context, s *store.Queries, old, account uuid.U
 
 // Import ghi bảng kê imported trong tx (tenancy.WithTenant / WriteTx của tenant) và xếp lệnh đọc tệp ParseKind cùng
 // tx. Tài khoản không có → ErrAccountNotFound; định dạng không dùng được cho hãng → ErrUnknownFormat; cùng tệp của cùng
-// hãng đã nhập → *DuplicateError (ErrDuplicate) kèm mã bảng kê cũ. Chạy lại được trong RetryTx.
+// hãng đã nhập → *DuplicateError (ErrDuplicate) kèm mã bảng kê cũ; ngày đối soát ở tương lai → ErrDateInFuture; ghi
+// chú quá dài → ErrNoteTooLong. Chạy lại được trong RetryTx.
 func Import(ctx context.Context, tx pgx.Tx, q queue.JobQueue, reg *formats.Registry, in ImportInput) (Statement, error) {
+	date, note, err := dateNote(in)
+	if err != nil {
+		return Statement{}, fmt.Errorf("nhập bảng kê: %w", err)
+	}
 	s := store.New(tx)
 	carrierKey, err := s.CarrierAccountKey(ctx, in.CarrierAccountID)
 	switch {
@@ -137,7 +184,7 @@ func Import(ctx context.Context, tx pgx.Tx, q queue.JobQueue, reg *formats.Regis
 	}
 	row, err := s.InsertStatement(ctx, store.InsertStatementParams{
 		CarrierKey: carrierKey, CarrierAccountID: in.CarrierAccountID, FileID: in.FileID, FileSha256: in.FileSHA256,
-		Format: f.Key, ImportedBy: in.ImportedBy,
+		Format: f.Key, ImportedBy: in.ImportedBy, StatementDate: date, Note: note,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		old, err := s.StatementIDByFile(ctx, store.StatementIDByFileParams{CarrierKey: carrierKey, FileSha256: in.FileSHA256})
@@ -170,24 +217,51 @@ func Get(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Statement, error) {
 	case err != nil:
 		return Statement{}, fmt.Errorf("đọc bảng kê %s: %w", id, err)
 	}
-	return statementOf(row), nil
+	return withSums(ctx, tx, statementOf(row))
 }
 
-// ListFilter lọc danh sách bảng kê: trạng thái, tài khoản hãng (rỗng: không lọc); Before là id của dòng cuối trang
-// trước (nil: trang đầu).
+// withSums điền ba tổng (OrderCount, FeeTotal, NetTotal) của bảng kê st, đọc trong tx.
+func withSums(ctx context.Context, tx pgx.Tx, st Statement) (Statement, error) {
+	sums, err := store.New(tx).StatementSums(ctx, st.ID)
+	if err != nil {
+		return Statement{}, fmt.Errorf("đọc tổng của bảng kê %s: %w", st.ID, err)
+	}
+	st.OrderCount, st.FeeTotal, st.NetTotal = sums.OrderCount, sums.FeeTotal, sums.NetTotal
+	return st, nil
+}
+
+// ListFilter lọc danh sách bảng kê và số đếm, tổng của danh sách (List, Counts dùng cùng một bộ; rỗng, nil: không
+// lọc): trạng thái, tài khoản hãng; CreatedFrom, CreatedTo là ngày tạo theo giờ Việt Nam, tính cả hai đầu (chỉ lấy năm,
+// tháng, ngày); TrackingCode khớp đúng mã vận đơn của một dòng (không phân biệt hoa thường); OrderCode khớp đúng mã đơn
+// của vận đơn đã khớp; IDSuffix khớp đuôi của id (ô "ID" của màn). Before là id của dòng cuối trang trước (nil: trang
+// đầu), Limit là cỡ trang: chỉ List dùng.
 type ListFilter struct {
 	// SellerID: chỉ bảng kê của tài khoản hãng của người bán này (ADR-29; bắt buộc, uuid.Nil không khớp bảng kê nào).
-	SellerID         uuid.UUID
-	Status           string
-	CarrierAccountID *uuid.UUID
-	Before           *uuid.UUID
-	Limit            int
+	SellerID               uuid.UUID
+	Status                 string
+	CarrierAccountID       *uuid.UUID
+	CreatedFrom, CreatedTo *time.Time
+	TrackingCode           string
+	OrderCode              string
+	IDSuffix               string
+	Before                 *uuid.UUID
+	Limit                  int
+}
+
+func optDate(t *time.Time) pgtype.Date {
+	if t == nil {
+		return pgtype.Date{}
+	}
+	y, m, d := t.Date()
+	return pgtype.Date{Time: time.Date(y, m, d, 0, 0, 0, 0, time.UTC), Valid: true}
 }
 
 // List đọc bảng kê mới nhất trước theo f.
 func List(ctx context.Context, tx pgx.Tx, f ListFilter) ([]Statement, error) {
 	rows, err := store.New(tx).ListStatements(ctx, store.ListStatementsParams{
-		SellerID: f.SellerID, Status: optText(f.Status), CarrierAccountID: db.NullUUID(f.CarrierAccountID), BeforeID: db.NullUUID(f.Before),
+		SellerID: f.SellerID, Status: optText(f.Status), CarrierAccountID: db.NullUUID(f.CarrierAccountID),
+		CreatedFrom: optDate(f.CreatedFrom), CreatedTo: optDate(f.CreatedTo), TrackingCode: optText(f.TrackingCode),
+		OrderCode: optText(f.OrderCode), IDSuffix: optText(f.IDSuffix), BeforeID: db.NullUUID(f.Before),
 		Lim: int32(min(max(f.Limit, 1), 1000)),
 	})
 	if err != nil {
@@ -195,7 +269,9 @@ func List(ctx context.Context, tx pgx.Tx, f ListFilter) ([]Statement, error) {
 	}
 	out := make([]Statement, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, statementOf(r))
+		st := statementOf(r.CashCodStatement)
+		st.OrderCount, st.FeeTotal, st.NetTotal = r.OrderCount, r.FeeTotal, r.NetTotal
+		out = append(out, st)
 	}
 	return out, nil
 }
@@ -221,18 +297,29 @@ func Lines(ctx context.Context, tx pgx.Tx, id uuid.UUID, matchStatus, tracking s
 	return out, nil
 }
 
-// Counts đếm bảng kê theo trạng thái (mọi trạng thái đều có trong kết quả, 0 khi chưa có) của người bán seller, lọc
-// tùy chọn theo tài khoản hãng account (cùng phạm vi với List; Task 647).
-func Counts(ctx context.Context, tx pgx.Tx, seller uuid.UUID, account *uuid.UUID) (map[string]int32, error) {
+// StatusCounts là số bảng kê theo trạng thái (trạng thái chưa có bảng kê nào vắng trong By) và tổng phí hãng, tổng thực
+// nhận của mọi bảng kê được đếm.
+type StatusCounts struct {
+	By                 map[string]int32
+	FeeTotal, NetTotal int64
+}
+
+// Counts đếm bảng kê theo trạng thái và cộng tổng phí hãng, tổng thực nhận, cùng phạm vi người bán và cùng bộ lọc với
+// List (Task 647; f.Before, f.Limit không dùng).
+func Counts(ctx context.Context, tx pgx.Tx, f ListFilter) (StatusCounts, error) {
 	rows, err := store.New(tx).StatementStatusCounts(ctx, store.StatementStatusCountsParams{
-		SellerID: seller, CarrierAccountID: db.NullUUID(account),
+		SellerID: f.SellerID, Status: optText(f.Status), CarrierAccountID: db.NullUUID(f.CarrierAccountID),
+		CreatedFrom: optDate(f.CreatedFrom), CreatedTo: optDate(f.CreatedTo), TrackingCode: optText(f.TrackingCode),
+		OrderCode: optText(f.OrderCode), IDSuffix: optText(f.IDSuffix),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("đếm bảng kê: %w", err)
+		return StatusCounts{}, fmt.Errorf("đếm bảng kê: %w", err)
 	}
-	out := map[string]int32{}
+	out := StatusCounts{By: map[string]int32{}}
 	for _, r := range rows {
-		out[r.Status] = r.N
+		out.By[r.Status] = r.N
+		out.FeeTotal += r.FeeTotal
+		out.NetTotal += r.NetTotal
 	}
 	return out, nil
 }
@@ -271,6 +358,7 @@ func statementOf(r store.CashCodStatement) Statement {
 		Status: r.Status, PeriodFrom: datePtr(r.PeriodFrom), PeriodTo: datePtr(r.PeriodTo),
 		DeclaredTotal: int8Ptr(r.DeclaredTotal), LineCount: r.LineCount, ImportedBy: r.ImportedBy,
 		ConfirmedBy: uuidPtr(r.ConfirmedBy), CreatedAt: r.CreatedAt, Version: r.Version,
+		StatementDate: datePtr(r.StatementDate), Note: r.Note.String,
 	}
 	if r.ConfirmedAt.Valid {
 		t := r.ConfirmedAt.Time

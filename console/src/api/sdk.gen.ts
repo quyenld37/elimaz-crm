@@ -5959,7 +5959,7 @@ export const waiveRefundObligation = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Bảng kê COD, mới nhất trước (Task M3-31)
+ * Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo, mã vận đơn, mã đơn, ID (Task M3-31, DS-1)
  */
 export const listCodStatements = <ThrowOnError extends boolean = false>(
   options?: Options<ListCodStatementsData, ThrowOnError>,
@@ -5985,7 +5985,7 @@ export const importCodStatement = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7)
+ * Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và cùng bộ lọc với danh sách (Task 647, B7, DS-1)
  */
 export const countCodStatements = <ThrowOnError extends boolean = false>(
   options?: Options<CountCodStatementsData, ThrowOnError>,

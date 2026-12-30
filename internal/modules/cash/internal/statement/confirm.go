@@ -45,7 +45,11 @@ func Confirm(ctx context.Context, tx pgx.Tx, id uuid.UUID, version int64, by uui
 	if err != nil {
 		return Confirmed{}, fmt.Errorf("đọc tổng thực nhận bảng kê %s: %w", id, err)
 	}
-	return Confirmed{Statement: statementOf(row), PostableNet: net}, nil
+	st, err := withSums(ctx, tx, statementOf(row))
+	if err != nil {
+		return Confirmed{}, err
+	}
+	return Confirmed{Statement: st, PostableNet: net}, nil
 }
 
 // Posting là một bút toán cần ghi cho một dòng bảng kê (khóa chống trùng remit:<dòng>, tác nhân người chốt).

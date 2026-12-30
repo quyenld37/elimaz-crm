@@ -16438,9 +16438,20 @@ func (s *CodOverdueSummaryRow) SetCarrierHolding(val Money) {
 
 // Ref: #/components/schemas/CodStatement
 type CodStatement struct {
-	ID               uuid.UUID `json:"id"`
-	CarrierKey       string    `json:"carrierKey"`
-	CarrierAccountId uuid.UUID `json:"carrierAccountId"`
+	// Ngày đối soát kế toán điền lúc nhập; không có thì màn hiện periodTo ở cột
+	// "Ngày thanh toán" (DS-1).
+	StatementDate OptDate `json:"statementDate"`
+	// Ghi chú của kế toán lúc nhập (DS-1).
+	Note OptString `json:"note"`
+	// Số dòng đã khớp một vận đơn. Cùng feeTotal (tổng phí hãng: phí + phí khác) và
+	// netTotal (tổng thực nhận) tính trên mọi dòng; bảng kê chưa đọc xong tệp và
+	// bảng kê vừa nhập thì cả ba là 0 (DS-1).
+	OrderCount       int32       `json:"orderCount"`
+	FeeTotal         SignedMoney `json:"feeTotal"`
+	NetTotal         SignedMoney `json:"netTotal"`
+	ID               uuid.UUID   `json:"id"`
+	CarrierKey       string      `json:"carrierKey"`
+	CarrierAccountId uuid.UUID   `json:"carrierAccountId"`
 	// Tên tài khoản hãng (đọc từ kết nối vận chuyển); để màn hiện mà người xem
 	// không cần quyền xem kết nối (Task M3-46).
 	CarrierAccountName OptString                 `json:"carrierAccountName"`
@@ -16457,6 +16468,31 @@ type CodStatement struct {
 	ConfirmedAt        OptDateTime               `json:"confirmedAt"`
 	CreatedAt          time.Time                 `json:"createdAt"`
 	Version            int64                     `json:"version"`
+}
+
+// GetStatementDate returns the value of StatementDate.
+func (s *CodStatement) GetStatementDate() OptDate {
+	return s.StatementDate
+}
+
+// GetNote returns the value of Note.
+func (s *CodStatement) GetNote() OptString {
+	return s.Note
+}
+
+// GetOrderCount returns the value of OrderCount.
+func (s *CodStatement) GetOrderCount() int32 {
+	return s.OrderCount
+}
+
+// GetFeeTotal returns the value of FeeTotal.
+func (s *CodStatement) GetFeeTotal() SignedMoney {
+	return s.FeeTotal
+}
+
+// GetNetTotal returns the value of NetTotal.
+func (s *CodStatement) GetNetTotal() SignedMoney {
+	return s.NetTotal
 }
 
 // GetID returns the value of ID.
@@ -16542,6 +16578,31 @@ func (s *CodStatement) GetCreatedAt() time.Time {
 // GetVersion returns the value of Version.
 func (s *CodStatement) GetVersion() int64 {
 	return s.Version
+}
+
+// SetStatementDate sets the value of StatementDate.
+func (s *CodStatement) SetStatementDate(val OptDate) {
+	s.StatementDate = val
+}
+
+// SetNote sets the value of Note.
+func (s *CodStatement) SetNote(val OptString) {
+	s.Note = val
+}
+
+// SetOrderCount sets the value of OrderCount.
+func (s *CodStatement) SetOrderCount(val int32) {
+	s.OrderCount = val
+}
+
+// SetFeeTotal sets the value of FeeTotal.
+func (s *CodStatement) SetFeeTotal(val SignedMoney) {
+	s.FeeTotal = val
+}
+
+// SetNetTotal sets the value of NetTotal.
+func (s *CodStatement) SetNetTotal(val SignedMoney) {
+	s.NetTotal = val
 }
 
 // SetID sets the value of ID.
@@ -16660,16 +16721,30 @@ func (s *CodStatementConfirmed) SetWarnings(val []string) {
 
 func (*CodStatementConfirmed) confirmCodStatementRes() {}
 
-// Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647).
+// Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647). feeTotal,
+// netTotal là tổng phí hãng, tổng thực nhận của mọi bảng kê khớp bộ lọc (dòng
+// Tổng ở đáy danh sách, DS-1).
 // Ref: #/components/schemas/CodStatementCounts
 type CodStatementCounts struct {
-	Total       int32 `json:"total"`
-	Imported    int32 `json:"imported"`
-	Parsing     int32 `json:"parsing"`
-	ParseFailed int32 `json:"parseFailed"`
-	Parsed      int32 `json:"parsed"`
-	Matched     int32 `json:"matched"`
-	Confirmed   int32 `json:"confirmed"`
+	FeeTotal    SignedMoney `json:"feeTotal"`
+	NetTotal    SignedMoney `json:"netTotal"`
+	Total       int32       `json:"total"`
+	Imported    int32       `json:"imported"`
+	Parsing     int32       `json:"parsing"`
+	ParseFailed int32       `json:"parseFailed"`
+	Parsed      int32       `json:"parsed"`
+	Matched     int32       `json:"matched"`
+	Confirmed   int32       `json:"confirmed"`
+}
+
+// GetFeeTotal returns the value of FeeTotal.
+func (s *CodStatementCounts) GetFeeTotal() SignedMoney {
+	return s.FeeTotal
+}
+
+// GetNetTotal returns the value of NetTotal.
+func (s *CodStatementCounts) GetNetTotal() SignedMoney {
+	return s.NetTotal
 }
 
 // GetTotal returns the value of Total.
@@ -16705,6 +16780,16 @@ func (s *CodStatementCounts) GetMatched() int32 {
 // GetConfirmed returns the value of Confirmed.
 func (s *CodStatementCounts) GetConfirmed() int32 {
 	return s.Confirmed
+}
+
+// SetFeeTotal sets the value of FeeTotal.
+func (s *CodStatementCounts) SetFeeTotal(val SignedMoney) {
+	s.FeeTotal = val
+}
+
+// SetNetTotal sets the value of NetTotal.
+func (s *CodStatementCounts) SetNetTotal(val SignedMoney) {
+	s.NetTotal = val
 }
 
 // SetTotal sets the value of Total.
@@ -32738,6 +32823,11 @@ type ImportCodStatementRequest struct {
 	FileId uuid.UUID `json:"fileId"`
 	// Định dạng bảng kê; rỗng là định dạng mặc định của hãng.
 	Format OptString `json:"format"`
+	// Ngày đối soát (ngày hãng chuyển tiền) do kế toán điền; ngày sau hôm nay → 422
+	// invalid_input (DS-1).
+	StatementDate OptDate `json:"statementDate"`
+	// Ghi chú của kế toán (chữ tự do, tối đa 500 ký tự). Không ghi vào log, audit (DS-1).
+	Note OptString `json:"note"`
 }
 
 // GetCarrierAccountId returns the value of CarrierAccountId.
@@ -32755,6 +32845,16 @@ func (s *ImportCodStatementRequest) GetFormat() OptString {
 	return s.Format
 }
 
+// GetStatementDate returns the value of StatementDate.
+func (s *ImportCodStatementRequest) GetStatementDate() OptDate {
+	return s.StatementDate
+}
+
+// GetNote returns the value of Note.
+func (s *ImportCodStatementRequest) GetNote() OptString {
+	return s.Note
+}
+
 // SetCarrierAccountId sets the value of CarrierAccountId.
 func (s *ImportCodStatementRequest) SetCarrierAccountId(val uuid.UUID) {
 	s.CarrierAccountId = val
@@ -32768,6 +32868,16 @@ func (s *ImportCodStatementRequest) SetFileId(val uuid.UUID) {
 // SetFormat sets the value of Format.
 func (s *ImportCodStatementRequest) SetFormat(val OptString) {
 	s.Format = val
+}
+
+// SetStatementDate sets the value of StatementDate.
+func (s *ImportCodStatementRequest) SetStatementDate(val OptDate) {
+	s.StatementDate = val
+}
+
+// SetNote sets the value of Note.
+func (s *ImportCodStatementRequest) SetNote(val OptString) {
+	s.Note = val
 }
 
 // Ref: #/components/schemas/IncrementStocktakeLineRequest

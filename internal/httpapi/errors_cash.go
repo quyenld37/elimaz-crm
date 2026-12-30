@@ -28,6 +28,8 @@ func cashError(err error) (status int, code string, ok bool) {
 		{cash.ErrStatementChanged, http.StatusConflict, codeStatementChanged},
 		{cash.ErrShipmentNotFound, http.StatusNotFound, codeNotFound},
 		{cash.ErrUnknownStatementFormat, http.StatusUnprocessableEntity, codeInvalidInput},
+		{cash.ErrStatementDateInFuture, http.StatusUnprocessableEntity, codeInvalidInput},
+		{cash.ErrStatementNoteTooLong, http.StatusUnprocessableEntity, codeInvalidInput},
 		{cash.ErrStatementFileNotReady, http.StatusConflict, codeFileNotReady},
 		{cash.ErrInvalidInput, http.StatusBadRequest, codeInvalidInput},
 		// Điều chỉnh COD (Task M3-33): ErrPreviewStale đứng trước ErrAdjustmentBlocked, ErrAdjustTargetNotFound (lúc ghi

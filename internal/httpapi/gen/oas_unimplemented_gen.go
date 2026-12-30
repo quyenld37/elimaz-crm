@@ -601,7 +601,8 @@ func (UnimplementedHandler) CountCareTasks(ctx context.Context) (r CountCareTask
 // CountCodStatements implements countCodStatements operation.
 //
 // Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
-// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+// chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và
+// cùng bộ lọc với danh sách (Task 647, B7, DS-1).
 //
 // GET /api/v1/cod-statements/counts
 func (UnimplementedHandler) CountCodStatements(ctx context.Context, params CountCodStatementsParams) (r CountCodStatementsRes, _ error) {
@@ -3012,7 +3013,8 @@ func (UnimplementedHandler) ListCodOverdue(ctx context.Context, params ListCodOv
 
 // ListCodStatements implements listCodStatements operation.
 //
-// Bảng kê COD, mới nhất trước (Task M3-31).
+// Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo,
+// mã vận đơn, mã đơn, ID (Task M3-31, DS-1).
 //
 // GET /api/v1/cod-statements
 func (UnimplementedHandler) ListCodStatements(ctx context.Context, params ListCodStatementsParams) (r ListCodStatementsRes, _ error) {

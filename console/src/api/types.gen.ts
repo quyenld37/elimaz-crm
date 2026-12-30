@@ -6572,6 +6572,14 @@ export type ImportCodStatementRequest = {
      * Định dạng bảng kê; rỗng là định dạng mặc định của hãng
      */
     format?: string;
+    /**
+     * Ngày đối soát (ngày hãng chuyển tiền) do kế toán điền; ngày sau hôm nay → 422 invalid_input (DS-1)
+     */
+    statementDate?: string;
+    /**
+     * Ghi chú của kế toán (chữ tự do, tối đa 500 ký tự). Không ghi vào log, audit (DS-1)
+     */
+    note?: string;
 };
 
 export type CodStatementStatus = 'imported' | 'parsing' | 'parse_failed' | 'parsed' | 'matched' | 'confirmed';
@@ -6588,6 +6596,20 @@ export type CodStatementParseError = {
 };
 
 export type CodStatement = {
+    /**
+     * Ngày đối soát kế toán điền lúc nhập; không có thì màn hiện periodTo ở cột "Ngày thanh toán" (DS-1)
+     */
+    statementDate?: string;
+    /**
+     * Ghi chú của kế toán lúc nhập (DS-1)
+     */
+    note?: string;
+    /**
+     * Số dòng đã khớp một vận đơn. Cùng feeTotal (tổng phí hãng: phí + phí khác) và netTotal (tổng thực nhận) tính trên mọi dòng; bảng kê chưa đọc xong tệp và bảng kê vừa nhập thì cả ba là 0 (DS-1)
+     */
+    orderCount: number;
+    feeTotal: SignedMoney;
+    netTotal: SignedMoney;
     id: string;
     carrierKey: string;
     carrierAccountId: string;
@@ -6658,9 +6680,11 @@ export type CodStatementDetail = {
 };
 
 /**
- * Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647)
+ * Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647). feeTotal, netTotal là tổng phí hãng, tổng thực nhận của mọi bảng kê khớp bộ lọc (dòng Tổng ở đáy danh sách, DS-1)
  */
 export type CodStatementCounts = {
+    feeTotal: SignedMoney;
+    netTotal: SignedMoney;
     total: number;
     imported: number;
     parsing: number;
@@ -21286,6 +21310,26 @@ export type ListCodStatementsData = {
         status?: CodStatementStatus;
         carrierAccountId?: string;
         /**
+         * Chỉ bảng kê tạo từ ngày này (ngày theo giờ Việt Nam, tính cả ngày đó)
+         */
+        createdFrom?: string;
+        /**
+         * Chỉ bảng kê tạo đến hết ngày này (ngày theo giờ Việt Nam)
+         */
+        createdTo?: string;
+        /**
+         * Chỉ bảng kê có dòng mang đúng mã vận đơn này (không phân biệt hoa thường). Không ghi vào log
+         */
+        trackingCode?: string;
+        /**
+         * Chỉ bảng kê có dòng đã khớp vận đơn của đúng mã đơn này
+         */
+        orderCode?: string;
+        /**
+         * Ô "ID" của màn: khớp đuôi của id bảng kê (màn hiện 8 ký tự cuối), tối thiểu 6 ký tự
+         */
+        code?: string;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -21347,7 +21391,28 @@ export type CountCodStatementsData = {
     body?: never;
     path?: never;
     query?: {
+        status?: CodStatementStatus;
         carrierAccountId?: string;
+        /**
+         * Chỉ bảng kê tạo từ ngày này (ngày theo giờ Việt Nam, tính cả ngày đó)
+         */
+        createdFrom?: string;
+        /**
+         * Chỉ bảng kê tạo đến hết ngày này (ngày theo giờ Việt Nam)
+         */
+        createdTo?: string;
+        /**
+         * Chỉ bảng kê có dòng mang đúng mã vận đơn này (không phân biệt hoa thường). Không ghi vào log
+         */
+        trackingCode?: string;
+        /**
+         * Chỉ bảng kê có dòng đã khớp vận đơn của đúng mã đơn này
+         */
+        orderCode?: string;
+        /**
+         * Ô "ID" của màn: khớp đuôi của id bảng kê (màn hiện 8 ký tự cuối), tối thiểu 6 ký tự
+         */
+        code?: string;
     };
     url: '/api/v1/cod-statements/counts';
 };

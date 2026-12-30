@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -43,7 +44,8 @@ func isCashRefusal(err error) bool {
 // → 202. Cùng tệp (băm nội dung) của cùng hãng đã nhập → 409 statement_duplicate kèm statementId (không kèm khi bảng
 // kê đó của người bán khác); tài khoản hãng
 // không có → 404; định dạng lạ → 422 invalid_input; tệp chưa tải xong → 409 file_not_ready; quá 10 MiB → 422
-// file_too_large. Từ chối không lưu theo khóa chống trùng.
+// file_too_large; ngày đối soát (statementDate) sau hôm nay → 422 invalid_input. Ghi chú (note) không vào log, audit.
+// Từ chối không lưu theo khóa chống trùng.
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ImportCodStatement(ctx context.Context, req *gen.ImportCodStatementRequest, _ gen.ImportCodStatementParams) (gen.ImportCodStatementRes, error) {
@@ -62,6 +64,7 @@ func (h *handler) ImportCodStatement(ctx context.Context, req *gen.ImportCodStat
 		func(tx pgx.Tx, u identity.AuthUser) (any, error) {
 			st, err := h.d.Cash.ImportStatement(ctx, tx, u.TenantID, file, cash.ImportStatementInput{
 				CarrierAccountID: req.CarrierAccountId, Format: req.Format.Or(""), ImportedBy: u.UserID,
+				StatementDate: optPtr[time.Time](req.StatementDate), Note: req.Note.Or(""),
 			})
 			if err != nil {
 				return nil, err //nolint:wrapcheck // sentinel của cash
@@ -70,8 +73,10 @@ func (h *handler) ImportCodStatement(ctx context.Context, req *gen.ImportCodStat
 			if err != nil {
 				return nil, err
 			}
+			// Ghi chú là chữ tự do của kế toán: audit chỉ ghi có hay không, không ghi nội dung.
 			return body, h.audit(ctx, tx, u, "cash.statement.import", "cash.cod_statement", st.ID, nil, map[string]any{
 				"carrier_account_id": st.CarrierAccountID.String(), "file_id": st.FileID.String(), "format": st.Format,
+				"has_statement_date": st.StatementDate != nil, "has_note": st.Note != "",
 			})
 		})
 	if err != nil {
@@ -80,18 +85,28 @@ func (h *handler) ImportCodStatement(ctx context.Context, req *gen.ImportCodStat
 	return out.(*gen.CodStatement), nil //nolint:forcetypeassert // fn trên trả *gen.CodStatement
 }
 
+// statementFilter dựng bộ lọc chung của danh sách và số đếm bảng kê từ tham số truy vấn (chữ bỏ khoảng trắng đầu cuối).
+func statementFilter(status gen.OptCodStatementStatus, account gen.OptUUID, from, to gen.OptDate, tracking, order, code gen.OptString) cash.StatementListFilter {
+	return cash.StatementListFilter{
+		Status: string(status.Or("")), CarrierAccountID: optPtr[uuid.UUID](account),
+		CreatedFrom: optPtr[time.Time](from), CreatedTo: optPtr[time.Time](to),
+		TrackingCode: strings.TrimSpace(tracking.Or("")), OrderCode: strings.TrimSpace(order.Or("")),
+		IDSuffix: strings.TrimSpace(code.Or("")),
+	}
+}
+
 // ListCodStatements (GET /api/v1/cod-statements, cash.cod.read): bảng kê mới nhất trước, lọc theo trạng thái, tài
-// khoản hãng; con trỏ là mã bảng kê cuối trang trước (sai dạng → 400 invalid_input).
+// khoản hãng, ngày tạo, mã vận đơn, mã đơn, đuôi ID (statementFilter); con trỏ là mã bảng kê cuối trang trước (sai dạng
+// → 400 invalid_input).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) ListCodStatements(ctx context.Context, params gen.ListCodStatementsParams) (gen.ListCodStatementsRes, error) {
 	if h.d.Cash == nil {
 		return nil, errNoCash
 	}
-	f := cash.StatementListFilter{
-		Status: string(params.Status.Or("")), CarrierAccountID: optPtr[uuid.UUID](params.CarrierAccountId),
-		Limit: int(params.Limit.Or(defaultStatementLimit)),
-	}
+	f := statementFilter(params.Status, params.CarrierAccountId, params.CreatedFrom, params.CreatedTo,
+		params.TrackingCode, params.OrderCode, params.Code)
+	f.Limit = int(params.Limit.Or(defaultStatementLimit))
 	if c, ok := params.Cursor.Get(); ok {
 		id, err := uuid.Parse(c)
 		if err != nil {
@@ -125,17 +140,20 @@ func (h *handler) ListCodStatements(ctx context.Context, params gen.ListCodState
 	return page, nil
 }
 
-// CountCodStatements (GET /api/v1/cod-statements/counts, cash.cod.read): số bảng kê theo trạng thái cho thẻ lọc, cùng
-// phạm vi người bán và tài khoản hãng như ListCodStatements (Task 647).
+// CountCodStatements (GET /api/v1/cod-statements/counts, cash.cod.read): số bảng kê theo trạng thái cho thẻ lọc và
+// tổng phí hãng, tổng thực nhận cho dòng Tổng, cùng phạm vi người bán và cùng bộ lọc với ListCodStatements (Task 647).
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CountCodStatements(ctx context.Context, params gen.CountCodStatementsParams) (gen.CountCodStatementsRes, error) {
 	if h.d.Cash == nil {
 		return nil, errNoCash
 	}
+	f := statementFilter(params.Status, params.CarrierAccountId, params.CreatedFrom, params.CreatedTo,
+		params.TrackingCode, params.OrderCode, params.Code)
 	var c cash.StatementCounts
 	err := h.sellerRead(ctx, func(tx pgx.Tx, seller uuid.UUID) (err error) {
-		c, err = h.d.Cash.CountStatements(ctx, tx, seller, optPtr[uuid.UUID](params.CarrierAccountId))
+		f.SellerID = seller
+		c, err = h.d.Cash.CountStatements(ctx, tx, f)
 		return err //nolint:wrapcheck // cash đã bọc
 	})
 	if err != nil {
@@ -144,6 +162,7 @@ func (h *handler) CountCodStatements(ctx context.Context, params gen.CountCodSta
 	return &gen.CodStatementCounts{
 		Total: c.Total, Imported: c.Imported, Parsing: c.Parsing, ParseFailed: c.ParseFailed, Parsed: c.Parsed,
 		Matched: c.Matched, Confirmed: c.Confirmed,
+		FeeTotal: gen.SignedMoney(c.FeeTotal), NetTotal: gen.SignedMoney(c.NetTotal),
 	}, nil
 }
 
@@ -220,6 +239,13 @@ func (h *handler) codStatementOut(ctx context.Context, tx pgx.Tx, st cash.Statem
 		ID: st.ID, CarrierKey: st.CarrierKey, CarrierAccountId: st.CarrierAccountID, FileId: st.FileID, Format: st.Format,
 		Status: gen.CodStatementStatus(st.Status), LineCount: st.LineCount, CreatedAt: st.CreatedAt, Version: st.Version,
 		ImportedBy: gen.NewOptActor(gen.Actor{ID: st.ImportedBy, Name: names[st.ImportedBy]}),
+		OrderCount: st.OrderCount, FeeTotal: gen.SignedMoney(st.FeeTotal), NetTotal: gen.SignedMoney(st.NetTotal),
+	}
+	if st.StatementDate != nil {
+		out.StatementDate = gen.NewOptDate(*st.StatementDate)
+	}
+	if st.Note != "" {
+		out.Note = gen.NewOptString(st.Note)
 	}
 	if name, ok := accounts[st.CarrierAccountID]; ok {
 		out.CarrierAccountName = gen.NewOptString(name)
