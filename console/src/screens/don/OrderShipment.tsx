@@ -17,7 +17,6 @@ import {
   SHIPMENT_HUE,
   Section,
   StatusBadge,
-  allowed,
   formatCount,
   formatDateTime,
 } from "../../shared/khung";
@@ -31,7 +30,6 @@ import {
 } from "../shipping/shipmentRules";
 import { carrierName, serviceName } from "../shipping/quoteRules";
 import { AddressWait } from "./AddressWait";
-import { LOSS_NEED } from "./incidentRules";
 import { failToast } from "./orderActions";
 import { RecordLoss, lossText } from "./RecordLoss";
 import { afterShipmentWrite, shipmentKey, useCurrentShipment } from "../shipping/useShipment";
@@ -134,7 +132,7 @@ function Body({ s, o, can }: { s: Shipment; o: Order; can: (p: string) => boolea
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              {writable && allowed(LOSS_NEED, can) && (
+              {writable && can(PERM.shipmentIncident) && (
                 <Button
                   variant="destructive"
                   onClick={() => {

@@ -701,6 +701,10 @@ type GetCodStatementRes interface {
 	getCodStatementRes()
 }
 
+type GetCodStatementTemplateRes interface {
+	getCodStatementTemplateRes()
+}
+
 type GetConversationCustomerCardRes interface {
 	getConversationCustomerCardRes()
 }
@@ -821,6 +825,10 @@ type GetLooksRes interface {
 	getLooksRes()
 }
 
+type GetLoyaltySettingsRes interface {
+	getLoyaltySettingsRes()
+}
+
 type GetMeRes interface {
 	getMeRes()
 }
@@ -919,6 +927,10 @@ type GetSalesDashboardRes interface {
 
 type GetSalesDiscountsReportRes interface {
 	getSalesDiscountsReportRes()
+}
+
+type GetSalesLedgerRes interface {
+	getSalesLedgerRes()
 }
 
 type GetSalesOrdersReportRes interface {
@@ -1617,6 +1629,10 @@ type PutCustomerTagRuleRes interface {
 	putCustomerTagRuleRes()
 }
 
+type PutLoyaltySettingsRes interface {
+	putLoyaltySettingsRes()
+}
+
 type PutShopProfileRes interface {
 	putShopProfileRes()
 }
@@ -1775,6 +1791,10 @@ type ResolveOrderDuplicateRes interface {
 
 type ResolveShipmentAnomalyRes interface {
 	resolveShipmentAnomalyRes()
+}
+
+type ResolveShipmentCancelRes interface {
+	resolveShipmentCancelRes()
 }
 
 type ResolveShipmentCreateRes interface {

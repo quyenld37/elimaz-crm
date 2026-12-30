@@ -260,6 +260,35 @@ export const CATEGORIES = [
 ];
 /** Mẫu thứ g (theo GOODS) thuộc danh mục nào. */
 const GOODS_CATEGORY = [0, 0, 1, 0, 1, 0];
+/** Bán tại quầy (qa/fakeQuay.ts): tên, giá và số bán được của một món; `take` trừ thẳng tồn khi hóa đơn lưu xong, số âm là nhập lại khi khách trả. */
+export function quayVariant(vid: string):
+  | {
+      sku: string;
+      name: string;
+      color: string;
+      size: string;
+      thumb: string | undefined;
+      price: number;
+      available: number;
+      take: (qty: number) => void;
+    }
+  | undefined {
+  const v = variantOf(vid);
+  if (v === undefined) return undefined;
+  const url = objs(v.thumbnail?.variants)[0]?.url;
+  return {
+    sku: v.sku,
+    name: v.name,
+    color: v.color,
+    size: v.size,
+    thumb: typeof url === "string" ? url : undefined,
+    price: v.price,
+    available: v.available,
+    take: (qty) => {
+      v.available -= qty;
+    },
+  };
+}
 /** Máy chủ từ chối món không có trong shop (phí ship gợi ý). */
 export const hasVariant = (vid: string) => variantOf(vid) !== undefined;
 const productIdOf = (vid: string) => id(0x23, Math.floor(VARIANTS.findIndex((v) => v.id === vid) / SIZES.length));

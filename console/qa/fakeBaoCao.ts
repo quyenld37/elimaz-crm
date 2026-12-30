@@ -33,6 +33,7 @@ import {
   type StatusCol,
 } from "../src/shared/orderReport.ts";
 import type { FakeResult } from "./fakeApi.ts";
+import { soKeToanGia } from "./fakeSoKeToan.ts";
 import {
   CATEGORIES,
   fold,
@@ -552,6 +553,19 @@ export function baoCaoGia(
   }
   const run = /^sales\/runs\/([^/]+)$/u.exec(path)?.[1];
   if (run !== undefined && runs.has(run)) return runBody(run, true);
+  if (method === "GET" && path === "sales/ledger") {
+    const q = url.searchParams;
+    return {
+      status: 200,
+      body: soKeToanGia({
+        from: q.get("from") ?? "",
+        to: q.get("to") ?? "",
+        channels: q.getAll("channel"),
+        vatRate: q.get("vatRate") ?? undefined,
+        pitRate: q.get("pitRate") ?? undefined,
+      }),
+    };
+  }
   if (method !== "GET" || !isReport(path)) return undefined;
   const query = Object.fromEntries(url.searchParams);
   if (query.from === "2020-01-01") return { status: 500, body: { error: "internal", request_id: "qa-bc-500" } };

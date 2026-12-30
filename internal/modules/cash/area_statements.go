@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -53,6 +54,10 @@ var (
 	ErrUnknownStatementFormat = statement.ErrUnknownFormat
 	// ErrStatementNotFound: bảng kê không có hay của tenant khác.
 	ErrStatementNotFound = statement.ErrNotFound
+	// ErrStatementDateInFuture: ngày đối soát ở tương lai (theo ngày Việt Nam).
+	ErrStatementDateInFuture = statement.ErrDateInFuture
+	// ErrStatementNoteTooLong: ghi chú bảng kê quá MaxStatementNoteLen ký tự.
+	ErrStatementNoteTooLong = statement.ErrNoteTooLong
 	// ErrStatementFileNotReady: tệp chưa tải xong, sai mục đích hay mất trên kho.
 	ErrStatementFileNotReady = errors.New("cash: tệp bảng kê chưa dùng được")
 	// ErrInvalidInput: tham số đọc sai dạng (con trỏ trang).
@@ -124,12 +129,17 @@ func (s *Service) PrepareStatementImport(ctx context.Context, tenantID, fileID u
 	return StatementFile{tenantID: tenantID, fileID: fileID, sha256: hex.EncodeToString(sum[:])}, nil
 }
 
+// MaxStatementNoteLen là số ký tự tối đa của ghi chú bảng kê.
+const MaxStatementNoteLen = statement.MaxNoteLen
+
 // ImportStatementInput là phần còn lại của một lần nhập: tài khoản hãng, định dạng (rỗng: mặc định của hãng), người
-// nhập.
+// nhập; ngày đối soát (nil: không có) và ghi chú của kế toán (rỗng: không có; chữ tự do, không ghi vào log, audit).
 type ImportStatementInput struct {
 	CarrierAccountID uuid.UUID
 	Format           string
 	ImportedBy       uuid.UUID
+	StatementDate    *time.Time
+	Note             string
 }
 
 // errFileOtherTenant: tệp đã đọc của tenant khác tenant của transaction (lỗi lập trình của bên gọi).
@@ -137,7 +147,8 @@ var errFileOtherTenant = errors.New("cash: tệp bảng kê của tenant khác")
 
 // ImportStatement ghi bảng kê imported từ f và xếp lệnh đọc tệp, trong tx (WriteTx của tenantID của f): tài khoản
 // không có → ErrCarrierAccountNotFound; định dạng không dùng được cho hãng → ErrUnknownStatementFormat; cùng tệp của
-// cùng hãng đã nhập → *DuplicateStatementError (ErrStatementDuplicate). Chạy lại được trong RetryTx.
+// cùng hãng đã nhập → *DuplicateStatementError (ErrStatementDuplicate); ngày đối soát sau hôm nay (ngày Việt Nam) →
+// ErrStatementDateInFuture; ghi chú quá MaxStatementNoteLen ký tự → ErrStatementNoteTooLong. Chạy lại được trong RetryTx.
 func (s *Service) ImportStatement(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, f StatementFile, in ImportStatementInput) (Statement, error) {
 	if f.tenantID != tenantID || f.sha256 == "" {
 		return Statement{}, errFileOtherTenant
@@ -148,7 +159,7 @@ func (s *Service) ImportStatement(ctx context.Context, tx pgx.Tx, tenantID uuid.
 	}
 	st, err := statement.Import(ctx, tx, s.d.Queue, reg, statement.ImportInput{
 		CarrierAccountID: in.CarrierAccountID, FileID: f.fileID, FileSHA256: f.sha256, Format: in.Format,
-		ImportedBy: in.ImportedBy,
+		ImportedBy: in.ImportedBy, StatementDate: in.StatementDate, Note: in.Note, Now: s.d.Now(),
 	})
 	if err != nil {
 		return Statement{}, err //nolint:wrapcheck // statement đã bọc; sentinel là bí danh của gói này
@@ -206,21 +217,25 @@ func (*Service) ListStatements(ctx context.Context, tx pgx.Tx, f StatementListFi
 	return items, next, nil
 }
 
-// StatementCounts là số bảng kê theo trạng thái; Total là tổng sáu trạng thái.
+// StatementCounts là số bảng kê theo trạng thái (Total là tổng sáu trạng thái) và tổng phí hãng, tổng thực nhận của
+// mọi bảng kê được đếm (dòng Tổng ở đáy danh sách).
 type StatementCounts struct {
 	Total, Imported, Parsing, ParseFailed, Parsed, Matched, Confirmed int32
+	FeeTotal, NetTotal                                                int64
 }
 
-// CountStatements đếm bảng kê của người bán seller theo trạng thái (lọc tùy chọn theo tài khoản hãng account), cho
-// thẻ lọc của màn Bảng kê (Task 647). Trạng thái ngoài sáu giá trị của CHECK không có.
-func (*Service) CountStatements(ctx context.Context, tx pgx.Tx, seller uuid.UUID, account *uuid.UUID) (StatementCounts, error) {
-	by, err := statement.Counts(ctx, tx, seller, account)
+// CountStatements đếm bảng kê theo trạng thái và cộng tổng phí hãng, tổng thực nhận, cùng phạm vi người bán và cùng
+// bộ lọc f với ListStatements (f.Before, f.Limit không dùng), cho thẻ lọc và dòng Tổng của màn Bảng kê (Task 647).
+// Trạng thái ngoài sáu giá trị của CHECK không có.
+func (*Service) CountStatements(ctx context.Context, tx pgx.Tx, f StatementListFilter) (StatementCounts, error) {
+	sc, err := statement.Counts(ctx, tx, f)
 	if err != nil {
 		return StatementCounts{}, err //nolint:wrapcheck // statement đã bọc
 	}
+	by := sc.By
 	c := StatementCounts{
 		Imported: by["imported"], Parsing: by["parsing"], ParseFailed: by["parse_failed"], Parsed: by["parsed"],
-		Matched: by["matched"], Confirmed: by["confirmed"],
+		Matched: by["matched"], Confirmed: by["confirmed"], FeeTotal: sc.FeeTotal, NetTotal: sc.NetTotal,
 	}
 	c.Total = c.Imported + c.Parsing + c.ParseFailed + c.Parsed + c.Matched + c.Confirmed
 	return c, nil

@@ -16,7 +16,7 @@ import (
 )
 
 // Vùng shipment_lists (kế hoạch M3, Task M3-20): đơn kẹt, "Cần xem". Danh sách và số đếm chỉ gồm vận đơn ở kho người
-// gọi có fulfillment.read (toàn shop hay đúng kho đó; kho của tài khoản hãng). Đóng việc Cần xem: fulfillment.correct
+// gọi có fulfillment.read (toàn shop hay đúng kho đó; kho của tài khoản hãng). Đóng việc Cần xem: fulfillment.incidents.work
 // (quyền toàn shop, guard kiểm) và phải thấy kho của vận đơn (fulfillment.read ở đó), không thì 404 như việc không có.
 
 // ListStuckShipments (GET /api/v1/shipments/stuck, fulfillment.read theo kho): vận đơn kẹt, kẹt lâu nhất trước.
@@ -191,7 +191,7 @@ func reviewCustomerNames(ctx context.Context, tx pgx.Tx, items []fulfillment.Rev
 // int32n chặn số đếm vào int32 của hợp đồng.
 func int32n(n int) int32 { return int32(min(max(n, 0), 1<<31-1)) }
 
-// ResolveShipmentAnomaly (POST /api/v1/shipment-anomalies/{id}/resolve, fulfillment.correct) → 200: việc đã đóng.
+// ResolveShipmentAnomaly (POST /api/v1/shipment-anomalies/{id}/resolve, fulfillment.incidents.work) → 200: việc đã đóng.
 // in_doubt_create, manual_cancel, in_doubt_cancel (có đường riêng) hay việc đã đóng → 409 invalid_transition; không có, hay kho ngoài phạm vi fulfillment.read → 404.
 // Audit chỉ có loại, trạng thái (không chép cách xử lý: chữ tự do có thể có SĐT).
 //

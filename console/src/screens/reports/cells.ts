@@ -56,6 +56,7 @@ const CHANNEL_NAME: Readonly<Record<string, string>> = {
   facebook: "Facebook",
   web: "Website",
   manual: "Nhập tay",
+  store: "Cửa hàng",
   unknown: "Không xác định",
 };
 

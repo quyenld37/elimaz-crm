@@ -33,6 +33,7 @@ import {
   CHANNEL_COLOR,
   CHANNEL_ORDER,
   CHANNEL_TEXT,
+  QUIET_CHANNELS,
   averageOrder,
   changePct,
   oneDecimal,
@@ -88,8 +89,9 @@ function channelLines(data: SalesOverview, canOrders: boolean): Line[] {
     const row = data.channels.find((c) => c.channel === channel);
     // Kênh chưa rõ chỉ hiện khi có số.
     if (row === undefined || (channel === "unknown" && row.now.orders === 0 && row.previous.orders === 0)) return [];
+    // Kênh Cửa hàng chưa có đường mở danh sách đơn lọc sẵn (việc A9): tên không bấm được.
     const to =
-      canOrders && channel !== "unknown"
+      canOrders && !QUIET_CHANNELS.includes(channel)
         ? `/don?${new URLSearchParams({ channel, createdFrom: data.from, createdTo: data.to, orderType: "ship" }).toString()}`
         : undefined;
     return [

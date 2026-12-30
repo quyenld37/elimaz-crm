@@ -48,7 +48,8 @@ func TestRoutesPublicSetAndPermissions(t *testing.T) {
 	if want := []string{
 		"DELETE /api/v1/auth/sessions/{sessionId}",
 		"GET /api/v1/admin-units", "GET /api/v1/auth/sessions", "GET /api/v1/me", "GET /api/v1/me/account",
-		"GET /api/v1/old-admin-units", "GET /api/v1/settings/print-templates", "GET /api/v1/settings/shop",
+		"GET /api/v1/old-admin-units", "GET /api/v1/settings/loyalty", "GET /api/v1/settings/print-templates",
+		"GET /api/v1/settings/shop",
 		"GET /api/v1/traffic-sources", "GET /api/v1/web-intake", "GET /api/v1/websites", "GET /api/v1/websites/{id}", "POST /api/v1/auth/logout",
 		"PUT /api/v1/me/account", "PUT /api/v1/me/password",
 	}; !slices.Equal(authOnly, want) {

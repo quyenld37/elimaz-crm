@@ -6,6 +6,7 @@
 // đó đăng nhập xong thì mỗi yêu cầu gửi lại một lần, nguyên thân và khóa chống trùng (401 nghĩa là máy chủ chưa làm
 // gì). Người khác đăng nhập thì không gửi gì nữa và nạp lại trang. Không chỗ nào ở đây ghi mật khẩu hay mã phiên.
 import { FILTERS_STORAGE_KEY } from "../screens/inbox/inboxRules";
+import { BILLS_STORAGE_KEY } from "../screens/quay/bills";
 import { forgetLeave, letUnload } from "../shared/khung";
 import { ApiError, errorMessage } from "./errors";
 
@@ -42,10 +43,12 @@ export const usesPassword = (me: object): boolean => "authMode" in me && me.auth
 export const isLoginRequired = (e: unknown): boolean =>
   e instanceof ApiError && e.status === 401 && e.code === LOGIN_REQUIRED;
 
-/** Thứ người vừa dùng máy để lại có dữ liệu khách: bộ lọc Hộp chat giữ cả chữ tìm (tên, SĐT). */
+/** Thứ người vừa dùng máy để lại có dữ liệu khách: bộ lọc Hộp chat giữ cả chữ tìm (tên, SĐT); hóa đơn
+ * đang mở ở quầy giữ SĐT, tên, địa chỉ khách. */
 export function wipeUserStorage(): void {
   try {
     localStorage.removeItem(FILTERS_STORAGE_KEY);
+    localStorage.removeItem(BILLS_STORAGE_KEY);
     sessionStorage.clear();
   } catch {
     // Máy chặn lưu thì cũng không có gì để xóa.

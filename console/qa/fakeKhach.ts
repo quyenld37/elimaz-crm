@@ -521,52 +521,112 @@ function shareWithOrders(customerId: unknown) {
   else Object.assign(known, person);
 }
 
-/** Đơn vừa Giao thành công: thêm vào lịch sử mua và các số tổng của khách. */
-function recordDelivery(o: Order) {
-  const i = CUSTOMERS.findIndex((c) => c.id === o.customerId);
+/** Thêm các dòng mua hay trả vào đầu lịch sử mua của khách và cộng lại các số tổng. Chứng từ đã ghi thì bỏ qua. */
+function addPurchases(customerId: unknown, bought: readonly CustomerPurchase[]) {
+  const i = CUSTOMERS.findIndex((c) => c.id === customerId);
   const c = CUSTOMERS[i];
-  if (c === undefined) return;
+  const head = bought[0];
+  if (c === undefined || head === undefined) return;
   const lines = linesOf(i, c);
-  if (lines.some((x) => x.orderId === o.id)) return;
-  const at = new Date().toISOString();
-  const bought = o.items.map((x): CustomerPurchase => {
-    // Tên món của đơn giả: "Tên - Màu - Size".
-    const [product = x.name, color = "", size = ""] = x.name.split(" - ");
-    return {
-      type: "sale",
-      at,
-      code: o.code,
-      orderId: o.id,
-      orderCode: o.code,
-      variantId: x.variantId,
-      sku: x.sku,
-      productName: `${product} - ${color} / ${size}`,
-      color,
-      size,
-      quantity: x.qty,
-      unitPrice: x.unitPrice,
-      discount: x.unitPrice * x.qty - x.netAmount,
-      total: x.netAmount,
-    };
-  });
+  if (lines.some((x) => x.type === head.type && x.code === head.code)) return;
   lines.unshift(...bought);
   const s = c.stats;
+  const spent = s.totalSpent + bought.reduce((n, x) => n + x.total, 0);
+  // Hàng trả chỉ trừ tổng mua; số lần mua, ngày mua gần nhất không đổi.
+  if (head.type === "return") {
+    setStats(i, c, { ...s, totalSpent: spent });
+    return;
+  }
   const delivered = s.deliveredCount + 1;
-  const first = s.firstPurchaseAt ?? at;
-  const stats: CustomerRow["stats"] = {
+  const first = s.firstPurchaseAt ?? head.at;
+  setStats(i, c, {
     ...s,
     orderCount: s.orderCount + 1,
     deliveredCount: delivered,
-    totalSpent: s.totalSpent + bought.reduce((n, x) => n + x.total, 0),
+    totalSpent: spent,
     returnRateBp: Math.round((s.returnedCount * 10_000) / (delivered + s.returnedCount)),
     firstPurchaseAt: first,
-    lastPurchaseAt: at,
+    lastPurchaseAt: head.at,
     idleDays: 0,
-    ...(delivered < 2 ? {} : { cycleDays: Math.round((Date.parse(at) - Date.parse(first)) / DAY / (delivered - 1)) }),
-  };
+    ...(delivered < 2
+      ? {}
+      : { cycleDays: Math.round((Date.parse(head.at) - Date.parse(first)) / DAY / (delivered - 1)) }),
+  });
+}
+
+function setStats(i: number, c: CustomerRow, stats: CustomerRow["stats"]) {
   CUSTOMERS[i] = { ...c, stats };
   const detail = DETAILS.get(i);
   if (detail !== undefined) detail.stats = stats;
+}
+
+/** Đơn vừa Giao thành công: thêm vào lịch sử mua và các số tổng của khách. */
+function recordDelivery(o: Order) {
+  const at = new Date().toISOString();
+  addPurchases(
+    o.customerId,
+    o.items.map((x): CustomerPurchase => {
+      // Tên món của đơn giả: "Tên - Màu - Size".
+      const [product = x.name, color = "", size = ""] = x.name.split(" - ");
+      return {
+        type: "sale",
+        at,
+        code: o.code,
+        orderId: o.id,
+        orderCode: o.code,
+        variantId: x.variantId,
+        sku: x.sku,
+        productName: `${product} - ${color} / ${size}`,
+        color,
+        size,
+        quantity: x.qty,
+        unitPrice: x.unitPrice,
+        discount: x.unitPrice * x.qty - x.netAmount,
+        total: x.netAmount,
+      };
+    }),
+  );
+}
+
+/** Một khách có hồ sơ, cho hóa đơn mẫu của quầy (qa/fakeQuay.ts). */
+export function khachCuaQuay(i: number): { customerId: string; name: string; phone: string } | undefined {
+  const c = CUSTOMERS[i];
+  return c === undefined ? undefined : { customerId: c.id, name: c.fullName, phone: c.phones[0] ?? "" };
+}
+
+/**
+ * Hóa đơn bán tại quầy hay phiếu trả tại quầy của khách có hồ sơ (docs/plan/kenh-ban.md, việc A8): tính vào số lần mua,
+ * tổng mua và Lịch sử mua hàng như đơn Thành công. Khách lẻ không có hồ sơ nên không ghi gì. `total` của dòng trả là số âm.
+ */
+export function recordCounter(
+  customerId: string,
+  doc: { type: CustomerPurchase["type"]; at: string; code: string; orderId: string; orderCode: string },
+  lines: readonly {
+    variantId: string;
+    sku: string;
+    name: string;
+    color: string;
+    size: string;
+    qty: number;
+    unitPrice: number;
+    total: number;
+  }[],
+) {
+  addPurchases(
+    customerId,
+    lines.map((l): CustomerPurchase => ({
+      ...doc,
+      variantId: l.variantId,
+      sku: l.sku,
+      productName: `${l.name} - ${l.color} / ${l.size}`,
+      color: l.color,
+      size: l.size,
+      quantity: l.qty,
+      unitPrice: l.unitPrice,
+      ...(doc.type === "sale" ? { discount: l.qty * l.unitPrice - l.total } : {}),
+      total: l.total,
+    })),
+  );
 }
 
 const fold = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").replace(/[đĐ]/gu, "d").toLowerCase();

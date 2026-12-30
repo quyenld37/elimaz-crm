@@ -31,7 +31,7 @@ import {
   vnMidnight,
 } from "../../shared/khung";
 import { CompareDialog } from "./CompareDialog";
-import { ALL_KINDS, kindName } from "./paperTypes";
+import { SAVED_KINDS, kindName, savedKey } from "./paperTypes";
 
 export const historyKey = queryKey("settings.print-history");
 const ALL = "all";
@@ -45,7 +45,7 @@ export function TemplateHistory() {
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState<PrintTemplateVersion | null>(null);
   const today = vnMidnight(useNow(), 0);
-  const kind = ALL_KINDS.find((k) => k.key === params.get("mau"))?.key;
+  const kind = savedKey(params.get("mau"));
   const by = params.get("nguoi") ?? "";
   const range = RANGES.find((r) => r === params.get("ky")) ?? "all";
   const { createdFrom, createdTo } = rangeQuery(range, today);
@@ -72,7 +72,7 @@ export function TemplateHistory() {
           label="Mẫu in"
           empty="Chọn mẫu in"
           value={kind ?? ALL}
-          options={[{ id: ALL, name: "Mọi mẫu" }, ...ALL_KINDS.map((k) => ({ id: k.key, name: kindName(k.key) }))]}
+          options={[{ id: ALL, name: "Mọi mẫu" }, ...SAVED_KINDS.map((k) => ({ id: k.key, name: kindName(k.key) }))]}
           disabled={false}
           className="max-md:data-[size=default]:h-11"
           onChange={set("mau")}
@@ -176,7 +176,7 @@ function Compare({ v, onClose }: { v: PrintTemplateVersion; onClose: () => void 
     queryKey: [...historyKey, "one", v.id],
     queryFn: () => unwrap(getPrintTemplateVersion({ path: { id: v.id } })),
   });
-  const kind = ALL_KINDS.find((k) => k.key === v.kind);
+  const kind = SAVED_KINDS.find((k) => k.key === v.kind);
   if (q.data !== undefined && kind !== undefined) {
     return (
       <CompareDialog

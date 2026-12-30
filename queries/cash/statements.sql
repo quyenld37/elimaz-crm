@@ -8,11 +8,12 @@ FROM fulfillment.carrier_accounts_v
 WHERE id = @id;
 
 -- name: InsertStatement :one
--- Chèn bảng kê imported; cùng tệp (băm nội dung) của cùng hãng đã nhập → không dòng nào (pgx.ErrNoRows).
+-- Chèn bảng kê imported kèm ngày đối soát, ghi chú (đều tùy chọn); cùng tệp (băm nội dung) của cùng hãng đã nhập →
+-- không dòng nào (pgx.ErrNoRows).
 INSERT INTO cash.cod_statements (tenant_id, carrier_key, carrier_account_id, file_id, file_sha256, format, status,
-                                 imported_by)
+                                 imported_by, statement_date, note)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, @carrier_key, @carrier_account_id, @file_id,
-        @file_sha256, @format, 'imported', @imported_by)
+        @file_sha256, @format, 'imported', @imported_by, sqlc.narg(statement_date)::date, sqlc.narg(note)::text)
 ON CONFLICT ON CONSTRAINT cod_statements_file_key DO NOTHING
 RETURNING *;
 
@@ -29,25 +30,94 @@ FROM cash.cod_statements
 WHERE id = @id;
 
 -- name: ListStatements :many
--- Bảng kê mới nhất trước (id uuidv7 tăng theo thời gian), lọc tùy chọn theo trạng thái, tài khoản hãng; trang sau
--- bắt đầu sau id của dòng cuối trang trước. Chỉ bảng kê của tài khoản hãng của người bán @seller_id (ADR-29; câu con
--- theo khóa chính của tài khoản).
-SELECT *
-FROM cash.cod_statements
-WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = carrier_account_id) = @seller_id
-  AND (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
-  AND (sqlc.narg(carrier_account_id)::uuid IS NULL OR carrier_account_id = sqlc.narg(carrier_account_id)::uuid)
-  AND (sqlc.narg(before_id)::uuid IS NULL OR id < sqlc.narg(before_id)::uuid)
-ORDER BY id DESC
+-- Bảng kê mới nhất trước (id uuidv7 tăng theo thời gian); trang sau bắt đầu sau id của dòng cuối trang trước. Chỉ bảng
+-- kê của tài khoản hãng của người bán @seller_id (ADR-29; câu con theo khóa chính của tài khoản).
+-- Bộ lọc (đều tùy chọn, StatementStatusCounts dùng y hệt): trạng thái; tài khoản hãng; ngày tạo từ, đến (ngày theo giờ
+-- Việt Nam, tính cả hai đầu); mã vận đơn (khớp đúng mã của một dòng, không phân biệt hoa thường); mã đơn (khớp đúng mã
+-- đơn của vận đơn đã khớp, chỉ đơn người gọi xem được); đuôi của id (ô "ID" của màn).
+-- Ba tổng của từng bảng kê: số dòng có vận đơn, tổng phí hãng (phí + phí khác), tổng thực nhận của mọi dòng; bảng kê
+-- chưa đọc xong tệp (imported, parsing, parse_failed) là 0.
+SELECT sqlc.embed(s), t.order_count, t.fee_total, t.net_total
+FROM cash.cod_statements s
+LEFT JOIN LATERAL (SELECT count(l.shipment_id)::int                            AS order_count,
+                          coalesce(sum(l.fee_amount + l.other_fee), 0)::bigint AS fee_total,
+                          coalesce(sum(l.net_amount), 0)::bigint               AS net_total
+                   FROM cash.cod_statement_lines l
+                   WHERE l.statement_id = s.id
+                     AND s.status IN ('parsed', 'matched', 'confirmed')) t ON true
+WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = s.carrier_account_id) = @seller_id
+  AND (sqlc.narg(status)::text IS NULL OR s.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(carrier_account_id)::uuid IS NULL OR s.carrier_account_id = sqlc.narg(carrier_account_id)::uuid)
+  AND (sqlc.narg(created_from)::date IS NULL
+       OR s.created_at >= (sqlc.narg(created_from)::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))
+  AND (sqlc.narg(created_to)::date IS NULL
+       OR s.created_at < ((sqlc.narg(created_to)::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))
+  AND (sqlc.narg(tracking_code)::text IS NULL
+       OR EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines fl
+                  WHERE fl.statement_id = s.id
+                    AND upper(fl.tracking_code) = upper(sqlc.narg(tracking_code)::text)))
+  AND (sqlc.narg(order_code)::text IS NULL
+       OR EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines fl
+                  JOIN fulfillment.shipments_v fs ON fs.id = fl.shipment_id
+                  JOIN ord.orders_v fo ON fo.id = fs.order_id
+                  WHERE fl.statement_id = s.id
+                    AND fo.code = sqlc.narg(order_code)::text
+                    AND ord.order_visible(fo.id)))
+  AND (sqlc.narg(id_suffix)::text IS NULL
+       OR right(s.id::text, length(sqlc.narg(id_suffix)::text)) = lower(sqlc.narg(id_suffix)::text))
+  AND (sqlc.narg(before_id)::uuid IS NULL OR s.id < sqlc.narg(before_id)::uuid)
+ORDER BY s.id DESC
 LIMIT @lim;
 
+-- name: StatementSums :one
+-- Ba tổng của một bảng kê, cùng cách tính với ListStatements (chưa đọc xong tệp: 0).
+SELECT t.order_count, t.fee_total, t.net_total
+FROM cash.cod_statements s
+LEFT JOIN LATERAL (SELECT count(l.shipment_id)::int                            AS order_count,
+                          coalesce(sum(l.fee_amount + l.other_fee), 0)::bigint AS fee_total,
+                          coalesce(sum(l.net_amount), 0)::bigint               AS net_total
+                   FROM cash.cod_statement_lines l
+                   WHERE l.statement_id = s.id
+                     AND s.status IN ('parsed', 'matched', 'confirmed')) t ON true
+WHERE s.id = @id;
+
 -- name: StatementStatusCounts :many
--- Số bảng kê theo trạng thái cho thẻ lọc (Task 647), cùng phạm vi người bán và tài khoản hãng như ListStatements.
-SELECT status, count(*)::int AS n
-FROM cash.cod_statements
-WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = carrier_account_id) = @seller_id
-  AND (sqlc.narg(carrier_account_id)::uuid IS NULL OR carrier_account_id = sqlc.narg(carrier_account_id)::uuid)
-GROUP BY status;
+-- Số bảng kê theo trạng thái cho thẻ lọc (Task 647) và tổng phí hãng, tổng thực nhận của các bảng kê đó cho dòng Tổng
+-- ở đáy bảng; cùng phạm vi người bán và cùng bộ lọc với ListStatements (không có con trỏ trang).
+SELECT s.status, count(*)::int AS n, coalesce(sum(t.fee_total), 0)::bigint AS fee_total,
+       coalesce(sum(t.net_total), 0)::bigint AS net_total
+FROM cash.cod_statements s
+LEFT JOIN LATERAL (SELECT count(l.shipment_id)::int                            AS order_count,
+                          coalesce(sum(l.fee_amount + l.other_fee), 0)::bigint AS fee_total,
+                          coalesce(sum(l.net_amount), 0)::bigint               AS net_total
+                   FROM cash.cod_statement_lines l
+                   WHERE l.statement_id = s.id
+                     AND s.status IN ('parsed', 'matched', 'confirmed')) t ON true
+WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = s.carrier_account_id) = @seller_id
+  AND (sqlc.narg(status)::text IS NULL OR s.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(carrier_account_id)::uuid IS NULL OR s.carrier_account_id = sqlc.narg(carrier_account_id)::uuid)
+  AND (sqlc.narg(created_from)::date IS NULL
+       OR s.created_at >= (sqlc.narg(created_from)::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))
+  AND (sqlc.narg(created_to)::date IS NULL
+       OR s.created_at < ((sqlc.narg(created_to)::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))
+  AND (sqlc.narg(tracking_code)::text IS NULL
+       OR EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines fl
+                  WHERE fl.statement_id = s.id
+                    AND upper(fl.tracking_code) = upper(sqlc.narg(tracking_code)::text)))
+  AND (sqlc.narg(order_code)::text IS NULL
+       OR EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines fl
+                  JOIN fulfillment.shipments_v fs ON fs.id = fl.shipment_id
+                  JOIN ord.orders_v fo ON fo.id = fs.order_id
+                  WHERE fl.statement_id = s.id
+                    AND fo.code = sqlc.narg(order_code)::text
+                    AND ord.order_visible(fo.id)))
+  AND (sqlc.narg(id_suffix)::text IS NULL
+       OR right(s.id::text, length(sqlc.narg(id_suffix)::text)) = lower(sqlc.narg(id_suffix)::text))
+GROUP BY s.status;
 
 -- name: StartParsing :exec
 -- Lệnh đọc tệp bắt đầu: imported → parsing (đã parsing: không đổi).
@@ -183,13 +253,23 @@ WHERE id = @id
 RETURNING version;
 
 -- name: ConfirmStatement :one
--- Chốt bảng kê khi version còn khớp và đang matched (TI07: người lưu sau → không dòng nào).
-UPDATE cash.cod_statements
-SET status = 'confirmed', confirmed_by = @confirmed_by, confirmed_at = now(), updated_at = now(), version = version + 1
-WHERE id = @id
-  AND version = @version
-  AND status = 'matched'
-RETURNING *;
+-- Chốt bảng kê khi version còn khớp, đang matched (TI07: người lưu sau → không dòng nào) và có ít nhất một dòng đã khớp
+-- vận đơn (DS-4: bảng kê không ghi được dòng nào thì không chốt → không dòng nào; bên gọi phân biệt bằng
+-- HasShipmentLine).
+UPDATE cash.cod_statements s
+SET status = 'confirmed', confirmed_by = @confirmed_by, confirmed_at = now(), updated_at = now(), version = s.version + 1
+WHERE s.id = @id
+  AND s.version = @version
+  AND s.status = 'matched'
+  AND EXISTS (SELECT 1 FROM cash.cod_statement_lines l WHERE l.statement_id = s.id AND l.shipment_id IS NOT NULL)
+RETURNING s.*;
+
+-- name: HasShipmentLine :one
+-- Bảng kê có dòng nào đã khớp vận đơn không (chỉ các dòng đó được lô ghi tiền PostBatchLines đọc).
+SELECT EXISTS (SELECT 1
+               FROM cash.cod_statement_lines
+               WHERE statement_id = @statement_id
+                 AND shipment_id IS NOT NULL);
 
 -- name: PostableNet :one
 -- Tổng thực nhận của các dòng sẽ ghi tiền (matched, amount_mismatch, fee_only) để so với tổng khai trên tệp.

@@ -2,6 +2,7 @@
 // làm ở TD-1 đến TD-6, docs/plan/ky-thuat/tich-diem-may-chu.md). Nối API thì thay phần "API chờ" bằng client sinh.
 // Đường và thân ở phần đó là ĐỀ XUẤT theo plan kỹ thuật, chưa có trong openapi.yaml; bộ giả: console/qa/fakeTichDiem.ts.
 import type { QueryClient } from "@tanstack/react-query";
+import { getLoyaltySettings, putLoyaltySettings as putLoyaltySettingsApi } from "../api";
 import { client } from "../api/client.gen";
 import { unwrap } from "../app/errors";
 import { queryKey } from "../app/queryClient";
@@ -51,21 +52,21 @@ export function maxRedeemPoints(
 /** ×1 · ×1,5 · ×2,5 */
 export const multiplierText = (pct: number) => `×${(pct / 100).toLocaleString("vi-VN")}`;
 
-// ---------- API chờ ----------
+// ---------- Cài đặt (API thật, TD-1) và các API chờ (TD-2 trở đi) ----------
 
 const json = (key: string) => ({ "Content-Type": "application/json", "Idempotency-Key": key });
 const key = (...parts: unknown[]) => queryKey("loyalty", ...parts);
 export const reloadLoyalty = (qc: QueryClient) => void qc.invalidateQueries({ queryKey: key() });
 
-/** GET /api/v1/settings/loyalty: ai đăng nhập cũng đọc được (form lên đơn cần). Chưa lưu lần nào: số mặc định, tắt, version 0. */
+/** Ai đăng nhập cũng đọc được (form lên đơn cần). Chưa lưu lần nào: số mặc định, tắt, version 0. */
 export const loyaltySettingsQuery = {
   queryKey: key("settings"),
-  queryFn: () => unwrap(client.get<{ 200: LoyaltySettings }>({ url: "/api/v1/settings/loyalty" })),
+  queryFn: () => unwrap(getLoyaltySettings()),
 };
 
-/** PUT /api/v1/settings/loyalty: quyền promotion.loyalty.manage; lệch version → 409 version_conflict. */
+/** Quyền promotion.loyalty.manage; lệch version → 409 version_conflict; ô ngoài khoảng → 422 setting_out_of_range. */
 export const putLoyaltySettings = (k: string, body: LoyaltySettings) =>
-  unwrap(client.put<{ 200: LoyaltySettings }>({ url: "/api/v1/settings/loyalty", body, headers: json(k) }));
+  unwrap(putLoyaltySettingsApi({ body, headers: { "Idempotency-Key": k } }));
 
 export interface CustomerLevel {
   id: string;

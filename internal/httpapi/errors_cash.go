@@ -13,6 +13,7 @@ import (
 const (
 	codeStatementDuplicate  = "statement_duplicate"
 	codeStatementChanged    = "statement_changed"
+	codeStatementNoPosting  = "statement_nothing_to_post"
 	codeCODLockedByShipment = "cod_locked_by_shipment"
 	codeRefundExceeds       = "refund_exceeds_remaining"
 	codeExchangeCreditWait  = "exchange_credit_pending"
@@ -26,8 +27,11 @@ func cashError(err error) (status int, code string, ok bool) {
 		{cash.ErrCarrierAccountNotFound, http.StatusNotFound, codeNotFound},
 		{cash.ErrStatementNotFound, http.StatusNotFound, codeNotFound},
 		{cash.ErrStatementChanged, http.StatusConflict, codeStatementChanged},
+		{cash.ErrStatementNothingToPost, http.StatusConflict, codeStatementNoPosting},
 		{cash.ErrShipmentNotFound, http.StatusNotFound, codeNotFound},
 		{cash.ErrUnknownStatementFormat, http.StatusUnprocessableEntity, codeInvalidInput},
+		{cash.ErrStatementDateInFuture, http.StatusUnprocessableEntity, codeInvalidInput},
+		{cash.ErrStatementNoteTooLong, http.StatusUnprocessableEntity, codeInvalidInput},
 		{cash.ErrStatementFileNotReady, http.StatusConflict, codeFileNotReady},
 		{cash.ErrInvalidInput, http.StatusBadRequest, codeInvalidInput},
 		// Điều chỉnh COD (Task M3-33): ErrPreviewStale đứng trước ErrAdjustmentBlocked, ErrAdjustTargetNotFound (lúc ghi

@@ -63,12 +63,13 @@ func (q *Queries) CarrierAccountNames(ctx context.Context, ids []uuid.UUID) ([]C
 }
 
 const confirmStatement = `-- name: ConfirmStatement :one
-UPDATE cash.cod_statements
-SET status = 'confirmed', confirmed_by = $1, confirmed_at = now(), updated_at = now(), version = version + 1
-WHERE id = $2
-  AND version = $3
-  AND status = 'matched'
-RETURNING id, tenant_id, carrier_key, carrier_account_id, file_id, file_sha256, format, period_from, period_to, declared_total, status, parse_error, line_count, imported_by, confirmed_by, confirmed_at, created_at, updated_at, version
+UPDATE cash.cod_statements s
+SET status = 'confirmed', confirmed_by = $1, confirmed_at = now(), updated_at = now(), version = s.version + 1
+WHERE s.id = $2
+  AND s.version = $3
+  AND s.status = 'matched'
+  AND EXISTS (SELECT 1 FROM cash.cod_statement_lines l WHERE l.statement_id = s.id AND l.shipment_id IS NOT NULL)
+RETURNING s.id, s.tenant_id, s.carrier_key, s.carrier_account_id, s.file_id, s.file_sha256, s.format, s.period_from, s.period_to, s.declared_total, s.status, s.parse_error, s.line_count, s.imported_by, s.confirmed_by, s.confirmed_at, s.created_at, s.updated_at, s.version, s.statement_date, s.note
 `
 
 type ConfirmStatementParams struct {
@@ -77,7 +78,9 @@ type ConfirmStatementParams struct {
 	Version     int64
 }
 
-// Chốt bảng kê khi version còn khớp và đang matched (TI07: người lưu sau → không dòng nào).
+// Chốt bảng kê khi version còn khớp, đang matched (TI07: người lưu sau → không dòng nào) và có ít nhất một dòng đã khớp
+// vận đơn (DS-4: bảng kê không ghi được dòng nào thì không chốt → không dòng nào; bên gọi phân biệt bằng
+// HasShipmentLine).
 func (q *Queries) ConfirmStatement(ctx context.Context, arg ConfirmStatementParams) (CashCodStatement, error) {
 	row := q.db.QueryRow(ctx, confirmStatement, arg.ConfirmedBy, arg.ID, arg.Version)
 	var i CashCodStatement
@@ -101,6 +104,8 @@ func (q *Queries) ConfirmStatement(ctx context.Context, arg ConfirmStatementPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.StatementDate,
+		&i.Note,
 	)
 	return i, err
 }
@@ -152,7 +157,7 @@ func (q *Queries) FinishParse(ctx context.Context, id uuid.UUID) (int64, error) 
 }
 
 const getStatement = `-- name: GetStatement :one
-SELECT id, tenant_id, carrier_key, carrier_account_id, file_id, file_sha256, format, period_from, period_to, declared_total, status, parse_error, line_count, imported_by, confirmed_by, confirmed_at, created_at, updated_at, version
+SELECT id, tenant_id, carrier_key, carrier_account_id, file_id, file_sha256, format, period_from, period_to, declared_total, status, parse_error, line_count, imported_by, confirmed_by, confirmed_at, created_at, updated_at, version, statement_date, note
 FROM cash.cod_statements
 WHERE id = $1
 `
@@ -180,17 +185,34 @@ func (q *Queries) GetStatement(ctx context.Context, id uuid.UUID) (CashCodStatem
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.StatementDate,
+		&i.Note,
 	)
 	return i, err
 }
 
+const hasShipmentLine = `-- name: HasShipmentLine :one
+SELECT EXISTS (SELECT 1
+               FROM cash.cod_statement_lines
+               WHERE statement_id = $1
+                 AND shipment_id IS NOT NULL)
+`
+
+// Bảng kê có dòng nào đã khớp vận đơn không (chỉ các dòng đó được lô ghi tiền PostBatchLines đọc).
+func (q *Queries) HasShipmentLine(ctx context.Context, statementID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasShipmentLine, statementID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const insertStatement = `-- name: InsertStatement :one
 INSERT INTO cash.cod_statements (tenant_id, carrier_key, carrier_account_id, file_id, file_sha256, format, status,
-                                 imported_by)
+                                 imported_by, statement_date, note)
 VALUES (NULLIF(current_setting('app.tenant_id', true), '')::uuid, $1, $2, $3,
-        $4, $5, 'imported', $6)
+        $4, $5, 'imported', $6, $7::date, $8::text)
 ON CONFLICT ON CONSTRAINT cod_statements_file_key DO NOTHING
-RETURNING id, tenant_id, carrier_key, carrier_account_id, file_id, file_sha256, format, period_from, period_to, declared_total, status, parse_error, line_count, imported_by, confirmed_by, confirmed_at, created_at, updated_at, version
+RETURNING id, tenant_id, carrier_key, carrier_account_id, file_id, file_sha256, format, period_from, period_to, declared_total, status, parse_error, line_count, imported_by, confirmed_by, confirmed_at, created_at, updated_at, version, statement_date, note
 `
 
 type InsertStatementParams struct {
@@ -200,9 +222,12 @@ type InsertStatementParams struct {
 	FileSha256       string
 	Format           string
 	ImportedBy       uuid.UUID
+	StatementDate    pgtype.Date
+	Note             pgtype.Text
 }
 
-// Chèn bảng kê imported; cùng tệp (băm nội dung) của cùng hãng đã nhập → không dòng nào (pgx.ErrNoRows).
+// Chèn bảng kê imported kèm ngày đối soát, ghi chú (đều tùy chọn); cùng tệp (băm nội dung) của cùng hãng đã nhập →
+// không dòng nào (pgx.ErrNoRows).
 func (q *Queries) InsertStatement(ctx context.Context, arg InsertStatementParams) (CashCodStatement, error) {
 	row := q.db.QueryRow(ctx, insertStatement,
 		arg.CarrierKey,
@@ -211,6 +236,8 @@ func (q *Queries) InsertStatement(ctx context.Context, arg InsertStatementParams
 		arg.FileSha256,
 		arg.Format,
 		arg.ImportedBy,
+		arg.StatementDate,
+		arg.Note,
 	)
 	var i CashCodStatement
 	err := row.Scan(
@@ -233,6 +260,8 @@ func (q *Queries) InsertStatement(ctx context.Context, arg InsertStatementParams
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.Version,
+		&i.StatementDate,
+		&i.Note,
 	)
 	return i, err
 }
@@ -370,32 +399,78 @@ func (q *Queries) ListStatementLines(ctx context.Context, arg ListStatementLines
 }
 
 const listStatements = `-- name: ListStatements :many
-SELECT id, tenant_id, carrier_key, carrier_account_id, file_id, file_sha256, format, period_from, period_to, declared_total, status, parse_error, line_count, imported_by, confirmed_by, confirmed_at, created_at, updated_at, version
-FROM cash.cod_statements
-WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = carrier_account_id) = $1
-  AND ($2::text IS NULL OR status = $2::text)
-  AND ($3::uuid IS NULL OR carrier_account_id = $3::uuid)
-  AND ($4::uuid IS NULL OR id < $4::uuid)
-ORDER BY id DESC
-LIMIT $5
+SELECT s.id, s.tenant_id, s.carrier_key, s.carrier_account_id, s.file_id, s.file_sha256, s.format, s.period_from, s.period_to, s.declared_total, s.status, s.parse_error, s.line_count, s.imported_by, s.confirmed_by, s.confirmed_at, s.created_at, s.updated_at, s.version, s.statement_date, s.note, t.order_count, t.fee_total, t.net_total
+FROM cash.cod_statements s
+LEFT JOIN LATERAL (SELECT count(l.shipment_id)::int                            AS order_count,
+                          coalesce(sum(l.fee_amount + l.other_fee), 0)::bigint AS fee_total,
+                          coalesce(sum(l.net_amount), 0)::bigint               AS net_total
+                   FROM cash.cod_statement_lines l
+                   WHERE l.statement_id = s.id
+                     AND s.status IN ('parsed', 'matched', 'confirmed')) t ON true
+WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = s.carrier_account_id) = $1
+  AND ($2::text IS NULL OR s.status = $2::text)
+  AND ($3::uuid IS NULL OR s.carrier_account_id = $3::uuid)
+  AND ($4::date IS NULL
+       OR s.created_at >= ($4::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))
+  AND ($5::date IS NULL
+       OR s.created_at < (($5::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))
+  AND ($6::text IS NULL
+       OR EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines fl
+                  WHERE fl.statement_id = s.id
+                    AND upper(fl.tracking_code) = upper($6::text)))
+  AND ($7::text IS NULL
+       OR EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines fl
+                  JOIN fulfillment.shipments_v fs ON fs.id = fl.shipment_id
+                  JOIN ord.orders_v fo ON fo.id = fs.order_id
+                  WHERE fl.statement_id = s.id
+                    AND fo.code = $7::text
+                    AND ord.order_visible(fo.id)))
+  AND ($8::text IS NULL
+       OR right(s.id::text, length($8::text)) = lower($8::text))
+  AND ($9::uuid IS NULL OR s.id < $9::uuid)
+ORDER BY s.id DESC
+LIMIT $10
 `
 
 type ListStatementsParams struct {
 	SellerID         uuid.UUID
 	Status           pgtype.Text
 	CarrierAccountID pgtype.UUID
+	CreatedFrom      pgtype.Date
+	CreatedTo        pgtype.Date
+	TrackingCode     pgtype.Text
+	OrderCode        pgtype.Text
+	IDSuffix         pgtype.Text
 	BeforeID         pgtype.UUID
 	Lim              int32
 }
 
-// Bảng kê mới nhất trước (id uuidv7 tăng theo thời gian), lọc tùy chọn theo trạng thái, tài khoản hãng; trang sau
-// bắt đầu sau id của dòng cuối trang trước. Chỉ bảng kê của tài khoản hãng của người bán @seller_id (ADR-29; câu con
-// theo khóa chính của tài khoản).
-func (q *Queries) ListStatements(ctx context.Context, arg ListStatementsParams) ([]CashCodStatement, error) {
+type ListStatementsRow struct {
+	CashCodStatement CashCodStatement
+	OrderCount       int32
+	FeeTotal         int64
+	NetTotal         int64
+}
+
+// Bảng kê mới nhất trước (id uuidv7 tăng theo thời gian); trang sau bắt đầu sau id của dòng cuối trang trước. Chỉ bảng
+// kê của tài khoản hãng của người bán @seller_id (ADR-29; câu con theo khóa chính của tài khoản).
+// Bộ lọc (đều tùy chọn, StatementStatusCounts dùng y hệt): trạng thái; tài khoản hãng; ngày tạo từ, đến (ngày theo giờ
+// Việt Nam, tính cả hai đầu); mã vận đơn (khớp đúng mã của một dòng, không phân biệt hoa thường); mã đơn (khớp đúng mã
+// đơn của vận đơn đã khớp, chỉ đơn người gọi xem được); đuôi của id (ô "ID" của màn).
+// Ba tổng của từng bảng kê: số dòng có vận đơn, tổng phí hãng (phí + phí khác), tổng thực nhận của mọi dòng; bảng kê
+// chưa đọc xong tệp (imported, parsing, parse_failed) là 0.
+func (q *Queries) ListStatements(ctx context.Context, arg ListStatementsParams) ([]ListStatementsRow, error) {
 	rows, err := q.db.Query(ctx, listStatements,
 		arg.SellerID,
 		arg.Status,
 		arg.CarrierAccountID,
+		arg.CreatedFrom,
+		arg.CreatedTo,
+		arg.TrackingCode,
+		arg.OrderCode,
+		arg.IDSuffix,
 		arg.BeforeID,
 		arg.Lim,
 	)
@@ -403,29 +478,34 @@ func (q *Queries) ListStatements(ctx context.Context, arg ListStatementsParams) 
 		return nil, err
 	}
 	defer rows.Close()
-	items := []CashCodStatement{}
+	items := []ListStatementsRow{}
 	for rows.Next() {
-		var i CashCodStatement
+		var i ListStatementsRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.CarrierKey,
-			&i.CarrierAccountID,
-			&i.FileID,
-			&i.FileSha256,
-			&i.Format,
-			&i.PeriodFrom,
-			&i.PeriodTo,
-			&i.DeclaredTotal,
-			&i.Status,
-			&i.ParseError,
-			&i.LineCount,
-			&i.ImportedBy,
-			&i.ConfirmedBy,
-			&i.ConfirmedAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.Version,
+			&i.CashCodStatement.ID,
+			&i.CashCodStatement.TenantID,
+			&i.CashCodStatement.CarrierKey,
+			&i.CashCodStatement.CarrierAccountID,
+			&i.CashCodStatement.FileID,
+			&i.CashCodStatement.FileSha256,
+			&i.CashCodStatement.Format,
+			&i.CashCodStatement.PeriodFrom,
+			&i.CashCodStatement.PeriodTo,
+			&i.CashCodStatement.DeclaredTotal,
+			&i.CashCodStatement.Status,
+			&i.CashCodStatement.ParseError,
+			&i.CashCodStatement.LineCount,
+			&i.CashCodStatement.ImportedBy,
+			&i.CashCodStatement.ConfirmedBy,
+			&i.CashCodStatement.ConfirmedAt,
+			&i.CashCodStatement.CreatedAt,
+			&i.CashCodStatement.UpdatedAt,
+			&i.CashCodStatement.Version,
+			&i.CashCodStatement.StatementDate,
+			&i.CashCodStatement.Note,
+			&i.OrderCount,
+			&i.FeeTotal,
+			&i.NetTotal,
 		); err != nil {
 			return nil, err
 		}
@@ -789,26 +869,71 @@ func (q *Queries) StatementIDByFile(ctx context.Context, arg StatementIDByFilePa
 }
 
 const statementStatusCounts = `-- name: StatementStatusCounts :many
-SELECT status, count(*)::int AS n
-FROM cash.cod_statements
-WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = carrier_account_id) = $1
-  AND ($2::uuid IS NULL OR carrier_account_id = $2::uuid)
-GROUP BY status
+SELECT s.status, count(*)::int AS n, coalesce(sum(t.fee_total), 0)::bigint AS fee_total,
+       coalesce(sum(t.net_total), 0)::bigint AS net_total
+FROM cash.cod_statements s
+LEFT JOIN LATERAL (SELECT count(l.shipment_id)::int                            AS order_count,
+                          coalesce(sum(l.fee_amount + l.other_fee), 0)::bigint AS fee_total,
+                          coalesce(sum(l.net_amount), 0)::bigint               AS net_total
+                   FROM cash.cod_statement_lines l
+                   WHERE l.statement_id = s.id
+                     AND s.status IN ('parsed', 'matched', 'confirmed')) t ON true
+WHERE (SELECT a.seller_id FROM fulfillment.carrier_accounts_v a WHERE a.id = s.carrier_account_id) = $1
+  AND ($2::text IS NULL OR s.status = $2::text)
+  AND ($3::uuid IS NULL OR s.carrier_account_id = $3::uuid)
+  AND ($4::date IS NULL
+       OR s.created_at >= ($4::date::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))
+  AND ($5::date IS NULL
+       OR s.created_at < (($5::date + 1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh'))
+  AND ($6::text IS NULL
+       OR EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines fl
+                  WHERE fl.statement_id = s.id
+                    AND upper(fl.tracking_code) = upper($6::text)))
+  AND ($7::text IS NULL
+       OR EXISTS (SELECT 1
+                  FROM cash.cod_statement_lines fl
+                  JOIN fulfillment.shipments_v fs ON fs.id = fl.shipment_id
+                  JOIN ord.orders_v fo ON fo.id = fs.order_id
+                  WHERE fl.statement_id = s.id
+                    AND fo.code = $7::text
+                    AND ord.order_visible(fo.id)))
+  AND ($8::text IS NULL
+       OR right(s.id::text, length($8::text)) = lower($8::text))
+GROUP BY s.status
 `
 
 type StatementStatusCountsParams struct {
 	SellerID         uuid.UUID
+	Status           pgtype.Text
 	CarrierAccountID pgtype.UUID
+	CreatedFrom      pgtype.Date
+	CreatedTo        pgtype.Date
+	TrackingCode     pgtype.Text
+	OrderCode        pgtype.Text
+	IDSuffix         pgtype.Text
 }
 
 type StatementStatusCountsRow struct {
-	Status string
-	N      int32
+	Status   string
+	N        int32
+	FeeTotal int64
+	NetTotal int64
 }
 
-// Số bảng kê theo trạng thái cho thẻ lọc (Task 647), cùng phạm vi người bán và tài khoản hãng như ListStatements.
+// Số bảng kê theo trạng thái cho thẻ lọc (Task 647) và tổng phí hãng, tổng thực nhận của các bảng kê đó cho dòng Tổng
+// ở đáy bảng; cùng phạm vi người bán và cùng bộ lọc với ListStatements (không có con trỏ trang).
 func (q *Queries) StatementStatusCounts(ctx context.Context, arg StatementStatusCountsParams) ([]StatementStatusCountsRow, error) {
-	rows, err := q.db.Query(ctx, statementStatusCounts, arg.SellerID, arg.CarrierAccountID)
+	rows, err := q.db.Query(ctx, statementStatusCounts,
+		arg.SellerID,
+		arg.Status,
+		arg.CarrierAccountID,
+		arg.CreatedFrom,
+		arg.CreatedTo,
+		arg.TrackingCode,
+		arg.OrderCode,
+		arg.IDSuffix,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -816,7 +941,12 @@ func (q *Queries) StatementStatusCounts(ctx context.Context, arg StatementStatus
 	items := []StatementStatusCountsRow{}
 	for rows.Next() {
 		var i StatementStatusCountsRow
-		if err := rows.Scan(&i.Status, &i.N); err != nil {
+		if err := rows.Scan(
+			&i.Status,
+			&i.N,
+			&i.FeeTotal,
+			&i.NetTotal,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -825,6 +955,32 @@ func (q *Queries) StatementStatusCounts(ctx context.Context, arg StatementStatus
 		return nil, err
 	}
 	return items, nil
+}
+
+const statementSums = `-- name: StatementSums :one
+SELECT t.order_count, t.fee_total, t.net_total
+FROM cash.cod_statements s
+LEFT JOIN LATERAL (SELECT count(l.shipment_id)::int                            AS order_count,
+                          coalesce(sum(l.fee_amount + l.other_fee), 0)::bigint AS fee_total,
+                          coalesce(sum(l.net_amount), 0)::bigint               AS net_total
+                   FROM cash.cod_statement_lines l
+                   WHERE l.statement_id = s.id
+                     AND s.status IN ('parsed', 'matched', 'confirmed')) t ON true
+WHERE s.id = $1
+`
+
+type StatementSumsRow struct {
+	OrderCount int32
+	FeeTotal   int64
+	NetTotal   int64
+}
+
+// Ba tổng của một bảng kê, cùng cách tính với ListStatements (chưa đọc xong tệp: 0).
+func (q *Queries) StatementSums(ctx context.Context, id uuid.UUID) (StatementSumsRow, error) {
+	row := q.db.QueryRow(ctx, statementSums, id)
+	var i StatementSumsRow
+	err := row.Scan(&i.OrderCount, &i.FeeTotal, &i.NetTotal)
+	return i, err
 }
 
 const statementTotals = `-- name: StatementTotals :many

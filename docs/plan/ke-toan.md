@@ -21,7 +21,7 @@ Trạng thái: **MỞ KHÓA, VIỆC 1, 2 ĐÃ CHỐT (màn bằng số giả), C
 
 - [x] 1. Màn Sổ kế toán, ba sổ doanh thu (dữ liệu giả) ✅ 30/12/2026, chủ shop chốt 30/12. Mở: `/bao-cao/so-ke-toan` ở `npm run dev:gia`. Đã tự xem ở 1512 và 375: tạo sổ S1a, S2a, S2b; báo lỗi khi thiếu thuế suất; dòng tổng ghim đáy; bấm số hiệu mở popup đơn; đổi bộ lọc thì bảng cũ mờ và có dòng nhắc; kỳ không có chứng từ. Test: `console/src/screens/reports/ledger/ledger.test.ts` (8 ca). Ca khó xem bằng `?mau=0`, `3`, `5000`, `tra`. Chưa làm ở việc này: "rời màn rồi quay lại vẫn còn đang tính" (cần máy chủ, việc 3); Báo cáo đã lưu, Xuất dữ liệu, In báo cáo hiện có khóa (việc 2). Quyền tạm theo báo cáo Doanh thu, vai Kế toán là việc 3.
 - [x] 2. Xuất Excel, in sổ, sổ đã lưu (dữ liệu giả) ✅ 30/12/2026, chủ shop chốt 30/12. Đã tự xem ở 1512 và 375: hộp xem trước bản in A4 theo mẫu (đầu sổ, bảng, dòng thuế cuối nhóm ngành nghề, chỗ ký), dòng nhắc khi thiếu tên hộ hoặc mã số thuế kèm link Cài đặt chung, Lưu sổ, tab Báo cáo đã lưu, mở sổ đã lưu có dòng "Số liệu lúc…", Tạo lại. Tệp Excel đã ghi thử ra máy và mở được bằng Quick Look của macOS. Test: `console/src/screens/reports/ledger/ledgerForm.test.ts` (6 ca: tổng trên màn, bản in, tệp Excel bằng nhau tới từng đồng). Xem ca tệp hỏng bằng `?tep=hong`. Bản số giả: sổ đã lưu chỉ giữ trong tab đang mở, tệp Excel dựng trên trình duyệt; việc 3 chuyển cả hai về máy chủ. Tên hộ, địa chỉ, mã số thuế, địa điểm lấy từ Cài đặt chung (đã có sẵn). Tên mẫu ("Mẫu số S2a-HKD") và tên sổ trên bản in cần kế toán soát với Thông tư.
-- [ ] 3. (khóa, để sau) Máy chủ: tính sổ, thông tin hộ kinh doanh
+- [ ] 3. Máy chủ. Đã xong: máy chủ tính sổ (30/12/2026); màn lấy số từ máy chủ, mở trên trang thật cho người có quyền xem báo cáo Doanh thu (30/12/2026). Còn: lưu sổ trên máy chủ (tab Báo cáo đã lưu và nút Lưu sổ đang khóa tới lúc đó).
 - [ ] 4. (khóa, để sau) Sổ S2d
 - [ ] 5. (khóa, để sau) Sổ S2c, S2e: cần phần Thu chi trước
 
@@ -104,6 +104,40 @@ Tổng trong kỳ                                         …          …      
 **Hiện gì:** S2c: doanh thu, 6 nhóm chi phí, chênh lệch, thuế. S2e: tiền mặt và từng tài khoản ngân hàng: đầu kỳ, thu vào, chi ra, cuối kỳ.
 
 **Muốn mở khóa cần một phần Thu chi:** nơi ghi mọi khoản thu, khoản chi của shop, chia theo quỹ và nhóm chi phí. Đây là việc lớn, chưa viết plan. Được: đủ bốn sổ, thấy được lãi. Mất: nhân viên phải nhập mọi khoản chi hằng ngày; dễ thành **nhập hai lần** nếu kế toán đã có phần mềm riêng. Đề xuất: chưa làm.
+
+## Đã chốt cho việc 3 (chủ shop 30/12/2026: "Làm theo đề xuất")
+
+| Điều | Chốt |
+|---|---|
+| Doanh thu ghi vào ngày nào | Ngày giao thành công, như báo cáo Doanh thu của CRM |
+| Phí ship khách trả | Không cộng vào doanh thu, tách thành số riêng |
+| Hàng trả lại | Ghi trừ ở tháng khách trả, không sửa tháng bán |
+| Đơn đã giao rồi bị hãng đảo thành hoàn (chủ shop giao tự quyết 30/12/2026: "đúng luồng và chính xác cho sau này") | Tháng đã giao giữ nguyên dòng bán; ghi một dòng trừ ở ngày bị đảo, cả tiền hàng lẫn phí ship. Báo cáo Doanh thu giữ cách tính cũ (bỏ đơn khỏi tháng đã giao), nên hai số lệch nhau ở tháng có đơn bị đảo, cộng mọi tháng thì bằng nhau |
+
+### Việc 3, phần đã làm trên máy chủ
+
+- `GET /api/v1/reports/sales/ledger` (`getSalesLedger`, quyền `report.revenue.read`): mỗi đơn đã giao một dòng, mỗi phiếu
+  khách trả hay đổi hàng một dòng trừ, mỗi lần giao bị đảo một dòng trừ. Không có đơn bị đảo thì tổng khớp báo cáo Doanh thu
+  theo thời gian.
+- Lọc: kỳ (tối đa 366 ngày), kênh của đơn. Thuế suất gửi bằng phần vạn (1% là 100); máy chủ tính thuế từng dòng, Tổng là
+  cộng các dòng.
+- Phí ship khách trả là cột riêng `shipping`, không nằm trong `amount`.
+- Chạy nền được (khóa báo cáo `ledger`), nên rời màn quay lại vẫn còn kết quả.
+- Quyền: dùng lại khóa của báo cáo Doanh thu. Kế toán có sẵn; Bán hàng, Kho không có. Chưa tách khóa riêng cho sổ.
+- Còn lại của việc 3: lưu sổ trên máy chủ.
+
+### Việc 3, phần nối màn (30/12/2026)
+
+- Màn gọi `getSalesLedger` qua `useReport` như các báo cáo khác: sổ nặng thì máy chủ chạy nền, màn chờ và báo khi xong; lỗi
+  thì hiện "Chưa tính được sổ" kèm nút Thử lại. Màn không tự tính tiền hay thuế.
+- Kênh bán là ba kênh của đơn: Facebook, Website, Nhập tay.
+- Thêm loại dòng "Hãng hoàn hàng đã báo giao" (số âm) cho lần giao bị đảo; dưới bảng có dòng phí ship khách trả trong kỳ.
+- Rời màn rồi quay lại trong cùng tab: sổ vừa tạo được tính lại và hiện lại.
+- Xuất Excel và In giữ ở trình duyệt (khác dòng "chuyển về máy chủ" ở việc 2): tệp chỉ xếp lại đúng số máy chủ trả, nên
+  không cần thêm đường xuất trên máy chủ.
+- Số giả của `npm run dev:gia` chuyển sang API giả `console/qa/fakeSoKeToan.ts`, cùng dạng với máy chủ. Kỳ 01/2025 rỗng,
+  02/2025 trả nhiều hơn bán.
+- Test: `ledger.test.ts` (`ledgerParams`, `parseLedger`, số giả), `ledgerForm.test.ts` (`noteOf` ba loại dòng).
 
 ## Chưa rõ, cần hỏi kế toán
 

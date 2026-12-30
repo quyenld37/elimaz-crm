@@ -110,7 +110,7 @@ func TestSalesLines_Contract(t *testing.T) {
 		return rows.Err()
 	})
 	const wantCols = "day text, order_id uuid, order_item_id uuid, variant_id uuid, warehouse_id uuid, qty int8, gross int8, " +
-		"discount int8, cost int8, missing_cost int8"
+		"discount int8, cost int8, missing_cost int8, return_id uuid"
 	if s := strings.Join(cols, ", "); s != wantCols {
 		t.Errorf("cột %q, mong %q", s, wantCols)
 	}

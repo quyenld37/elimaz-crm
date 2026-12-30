@@ -63,6 +63,7 @@ import { OrderShipment } from "./OrderShipment";
 import { PackTab } from "./PackTab";
 import { ShipPanel } from "./ShipPanel";
 import { StatusMenu } from "./StatusMenu";
+import { OrderInvoiceFact } from "../../shared/OrderInvoice";
 import { historyRows } from "./timelineRules";
 import { Journey } from "./Journey";
 import { OrderDebts } from "./RefundDebt";
@@ -260,7 +261,19 @@ function View({
     </Button>
   );
   const more = full && writable && (
-    <StatusMenu o={menu} can={can} hide={["view", ...(mainAct === undefined ? [] : [mainAct])]} onAct={act}>
+    <StatusMenu
+      o={menu}
+      can={can}
+      hide={["view", ...(mainAct === undefined ? [] : [mainAct])]}
+      invoice={{
+        code: o.code,
+        delivered: o.label === "delivered",
+        total: o.grandTotal,
+        buyer: o.customer?.fullName ?? "",
+        createdAt: o.createdAt,
+      }}
+      onAct={act}
+    >
       <Button variant="outline" size="lg" className="h-10 max-md:h-11" disabled={busy}>
         Thao tác <ChevronDown />
       </Button>
@@ -693,6 +706,7 @@ function Total({ o, fee }: { o: Order; fee: number | undefined }) {
       {points.earned > 0 && (
         <p className="text-small text-muted-foreground">Đã cộng {formatCount(points.earned)} điểm cho khách</p>
       )}
+      <OrderInvoiceFact code={o.code} />
       <LockedItems items={["Tạo link thanh toán", "Sửa COD"]} />
     </Section>
   );
