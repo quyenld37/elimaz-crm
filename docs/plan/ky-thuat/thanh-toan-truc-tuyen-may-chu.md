@@ -130,12 +130,13 @@ SELECT platform.enable_tenant_rls('cash.payment_provider_accounts');
 - [ ] **Bước 1: test thất bại.** `TestProviderAccount_NeverReturnsSecret`, `TestProviderAccount_SealRoundTrip`, `TestProviderAccount_OneProviderPerTenant`, `TestProviderAccount_OtherTenant`, `TestPaySettings_Defaults`, `TestPaySettings_EnableNeedsAccount`, `TestPaySettings_ExpiryRange`, `TestPaySettings_Conflict`, `TestWebSite_PaymentBlock`, `TestPermissionsDoc_MatchesCode` (đang có, phải xanh), `TestPaymentSettings_Forbidden`.
 - [ ] **Bước 2:** như TT-1.
 
-Khác plan, theo mã (migration 0899):
+Khác plan, theo mã (migration 0899, 0900):
 
 - Không có migration bù vai trò: quyền mặc định chỉ Chủ, `SyncDefaultRoles` tự thêm cho Chủ lúc migrate, như `invoice.settings.manage`.
 - Chỉ lúc **bật** một công tắc mới đòi tài khoản đủ điều kiện; đang bật mà tài khoản tạm dừng thì vẫn tắt, đổi hạn được. `payment.bankQrEnabled` của `GET /api/v1/web/site` chỉ `true` khi công tắc web bật **và** tài khoản còn dùng được; website thấy thay đổi sau tối đa 60 giây (bộ đệm).
 - Ô sai (kể cả hạn ngoài 10 đến 120) là 422 `invalid_input`; đã có tài khoản là 409 `already_exists`; tạo xong trả 201.
 - Sửa tài khoản hay đổi khóa thì bỏ `last_check_at`, `last_check_result` cũ. Khóa không gửi thì giữ khóa đang lưu.
+- `UNIQUE (tenant_id, route_key)` thay `UNIQUE (route_key)` (0900, luật schema); duy nhất giữa các shop nhờ khóa chính của `platform.tenant_routes`.
 - Loại tuyến webhook là `payment_account`; `ResolveProviderKeys` mở khóa cho TT-5, TT-6.
 
 ## PR TT-4. Lượt thanh toán, chuỗi VietQR, API cho web, hết hạn

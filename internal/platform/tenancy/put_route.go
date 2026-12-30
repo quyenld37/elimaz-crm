@@ -15,7 +15,7 @@ import (
 var ErrRouteTaken = errors.New("tenancy: khóa định tuyến đã thuộc tenant khác")
 
 // PutRoute ghi tuyến kind/key → tenant đang trong ngữ cảnh của tx (tx là transaction WithTenant của crm_app) qua hàm
-// platform.put_tenant_route (migration 0290). kind chỉ nhận carrier_account (M3), fb_page (M4), service_key (M5).
+// platform.put_tenant_route (migration 0290). kind chỉ nhận các loại hàm đó liệt kê (bản mới nhất: migration 0899).
 // Đã có dòng của chính tenant này → không làm gì; của tenant khác → ErrRouteTaken. Thiếu ngữ cảnh tenant, kind khác,
 // khóa rỗng → lỗi. Mọi lỗi (kể cả ErrRouteTaken) làm transaction của PostgreSQL hỏng: bên gọi trả lỗi lên, không chạy
 // tiếp câu nào trong tx.
