@@ -315,7 +315,7 @@ binh-luan-hoi-dap-danh-gia		1	Bình luận / Hỏi đáp / Đánh giá
 khuyen-mai		1	Khuyến mại				
 khuyen-mai/cai-dat-khuyen-mai	khuyen-mai	2	Cài đặt khuyến mại				
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-chiet-khau	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt chiết khấu	locked			controller cs_lead
-khuyen-mai/cai-dat-khuyen-mai/cai-dat-tich-diem	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt tích điểm	locked			controller cs_lead
+khuyen-mai/cai-dat-khuyen-mai/cai-dat-tich-diem	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt tích điểm	ready	promotion.loyalty.manage		controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-coupon-ma-giam-gia	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt Coupon (Mã giảm giá)	ready	promotion.manage	promotion.read promotion.flash.read promotion.flash.manage promotion.birthday.manage	controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-qua-tang	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt quà tặng	locked			controller cs_lead
 khuyen-mai/cai-dat-khuyen-mai/cai-dat-hoa-hong-ban-hang	khuyen-mai/cai-dat-khuyen-mai	3	Cài đặt hoa hồng bán hàng	locked			controller cs_lead
@@ -586,6 +586,9 @@ crm/cong-tac-vien/cong-tac-vien/cai-dat-cong-tac-vien	crm/cong-tac-vien/cong-tac
 crm/live		1	Live				
 crm/live/live	crm/live	2	Live				
 crm/live/live/van-hanh-phien-live	crm/live/live	3	Vận hành phiên Live	locked			
+crm/su-co-giao-hang		1	Sự cố giao hàng				
+crm/su-co-giao-hang/su-co-giao-hang	crm/su-co-giao-hang	2	Sự cố giao hàng				
+crm/su-co-giao-hang/su-co-giao-hang/xu-ly-su-co-giao-hang	crm/su-co-giao-hang/su-co-giao-hang	3	Ghi hàng mất/hỏng, kết quả hủy, đóng việc sự cố	ready	fulfillment.incidents.work		store_manager director
 crm/tien-hoan		1	Tiền hoàn				
 crm/tien-hoan/tien-hoan	crm/tien-hoan	2	Tiền hoàn				
 crm/tien-hoan/tien-hoan/xem-tien-thu-ho-va-khoan-phai-hoan	crm/tien-hoan/tien-hoan	3	Xem tiền thu hộ và khoản phải hoàn	ready	cash.cod.read		accounting director

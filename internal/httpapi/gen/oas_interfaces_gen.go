@@ -825,6 +825,10 @@ type GetLooksRes interface {
 	getLooksRes()
 }
 
+type GetLoyaltySettingsRes interface {
+	getLoyaltySettingsRes()
+}
+
 type GetMeRes interface {
 	getMeRes()
 }
@@ -1633,6 +1637,10 @@ type PutCustomerTagRuleRes interface {
 	putCustomerTagRuleRes()
 }
 
+type PutLoyaltySettingsRes interface {
+	putLoyaltySettingsRes()
+}
+
 type PutShopProfileRes interface {
 	putShopProfileRes()
 }
@@ -1791,6 +1799,10 @@ type ResolveOrderDuplicateRes interface {
 
 type ResolveShipmentAnomalyRes interface {
 	resolveShipmentAnomalyRes()
+}
+
+type ResolveShipmentCancelRes interface {
+	resolveShipmentCancelRes()
 }
 
 type ResolveShipmentCreateRes interface {

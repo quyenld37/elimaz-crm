@@ -30,7 +30,10 @@ export function fill(template: string, values: Values): string {
     );
 }
 
-export type PrintKey = "a4" | "a5" | "a4x4" | "k80" | "nhan" | "tra";
+/** Loại phiếu máy chủ đang lưu mẫu của shop (PrintKind của API). */
+export type SavedPrintKey = "a4" | "a5" | "a4x4" | "k80" | "nhan" | "tra";
+/** "hoadon": Hóa đơn bán lẻ của quầy. Hợp đồng API chưa có loại này, nên mới in bằng mẫu gốc (kenh-ban.md, việc A9). */
+export type PrintKey = SavedPrintKey | "hoadon";
 
 export interface PrintKind {
   key: PrintKey;
@@ -188,6 +191,38 @@ table{width:100%;border-collapse:collapse;margin:3mm 0}th,td{border:.3mm solid b
 </section>`,
 };
 
+/** Hóa đơn bán lẻ in sau khi lưu ở quầy và ở nút In lại (docs/plan/kenh-ban.md, việc A7): giấy nhiệt 80 mm. */
+export const BILL_KIND_PRINT: PrintKind = {
+  key: "hoadon",
+  text: "Khổ 80mm",
+  width: 80,
+  page: "cuon",
+  perSheet: 1,
+  css: `
+.to{padding:3mm 4mm}.phieu{width:72mm;font-size:3.4mm;line-height:1.4;overflow-wrap:anywhere}
+.shop{text-align:center;font-size:5mm;font-weight:800}.giua{text-align:center}h1{font-size:4.4mm;text-align:center;margin:2mm 0 0}
+.ke{border-top:.3mm dashed black;margin-top:2mm;padding-top:2mm}table{width:100%;border-collapse:collapse}
+th,td{text-align:right;vertical-align:top;padding:.6mm 0 .6mm 2mm;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:0;white-space:normal}
+.ten td{font-weight:600;padding-bottom:0}.mon td{padding-top:0}.tong td{font-size:4.4mm;font-weight:800}`,
+  body: `
+<section class="phieu">
+  <div class="shop">{{tenShop}}</div>
+  <div class="giua">{{diaChiShop}}{{#sdtShop}}<br>ĐT: {{sdtShop}}{{/sdtShop}}</div>
+  <h1>Hóa đơn bán lẻ</h1>
+  <div class="giua">{{maHoaDon}} · {{ngayGio}}</div>
+  <div class="ke">Người bán: {{nguoiBan}}<br>Khách hàng: {{tenKhach}}</div>
+  <table class="ke"><thead><tr><th style="white-space:nowrap">Sản phẩm</th><th>SL</th><th>Giá</th><th>Thành tiền</th></tr></thead>
+  <tbody>{{#sanPham}}<tr class="ten"><td colspan="4">{{stt}}. {{ten}}</td></tr><tr class="mon"><td>{{phanLoai}}</td><td>{{sl}}</td><td>{{gia}}</td><td>{{tien}}</td></tr>{{#giam}}<tr class="mon"><td colspan="4">Chiết khấu: -{{giam}}</td></tr>{{/giam}}{{/sanPham}}</tbody></table>
+  <table class="ke"><tbody>
+  <tr><td>Tổng tiền ({{tongSL}} món)</td><td>{{tongTien}}</td></tr>{{#chietKhau}}<tr><td>Chiết khấu hóa đơn</td><td>-{{chietKhau}}</td></tr>{{/chietKhau}}{{#giamMa}}<tr><td>Mã giảm giá {{maGiam}}</td><td>-{{giamMa}}</td></tr>{{/giamMa}}
+  <tr class="tong"><td>Tổng thanh toán</td><td>{{tong}}</td></tr>{{#thanhToan}}<tr><td>{{cach}}</td><td>{{soTien}}</td></tr>{{/thanhToan}}{{#khachDua}}<tr><td>Khách đưa</td><td>{{khachDua}}</td></tr>{{/khachDua}}{{#tienThua}}<tr><td>Tiền thừa</td><td>{{tienThua}}</td></tr>{{/tienThua}}
+  </tbody></table>
+  {{#ghiChu}}<div class="ke">Ghi chú: {{ghiChu}}</div>{{/ghiChu}}
+  <div class="ke giua">Đổi hàng trong 7 ngày, hàng còn nguyên tem, kèm hóa đơn này.<br><b>Cảm ơn quý khách, hẹn gặp lại!</b></div>
+</section>`,
+};
+
 const BASE = `
 *{box-sizing:border-box}body{margin:0;font-family:"Be Vietnam Pro",Arial,sans-serif;color:black}
 svg{display:block;width:100%;height:100%}.trong{text-align:center;font-weight:700;padding:3mm 0}
@@ -199,7 +234,7 @@ svg{display:block;width:100%;height:100%}.trong{text-align:center;font-weight:70
  * ngoài thì trình duyệt cũng không chạy, không tải (ảnh kèm SĐT khách trong đường dẫn là lộ ra ngoài).
  */
 export function printHead(kind: PrintKind, extra = ""): string {
-  const small = kind.key === "k80" || kind.key === "nhan";
+  const small = kind.page === "cuon" || kind.key === "nhan";
   const page = kind.page === "cuon" ? "" : `@page{size:${kind.page};margin:0}`;
   return `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'"><title>${kind.text}</title><style>${BASE}${page}${small ? "" : ".to{padding:7mm}"}${kind.css}${extra}</style>`;
 }

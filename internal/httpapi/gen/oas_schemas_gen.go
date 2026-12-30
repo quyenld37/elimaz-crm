@@ -16438,9 +16438,20 @@ func (s *CodOverdueSummaryRow) SetCarrierHolding(val Money) {
 
 // Ref: #/components/schemas/CodStatement
 type CodStatement struct {
-	ID               uuid.UUID `json:"id"`
-	CarrierKey       string    `json:"carrierKey"`
-	CarrierAccountId uuid.UUID `json:"carrierAccountId"`
+	// Ngày đối soát kế toán điền lúc nhập; không có thì màn hiện periodTo ở cột
+	// "Ngày thanh toán" (DS-1).
+	StatementDate OptDate `json:"statementDate"`
+	// Ghi chú của kế toán lúc nhập (DS-1).
+	Note OptString `json:"note"`
+	// Số dòng đã khớp một vận đơn. Cùng feeTotal (tổng phí hãng: phí + phí khác) và
+	// netTotal (tổng thực nhận) tính trên mọi dòng; bảng kê chưa đọc xong tệp và
+	// bảng kê vừa nhập thì cả ba là 0 (DS-1).
+	OrderCount       int32       `json:"orderCount"`
+	FeeTotal         SignedMoney `json:"feeTotal"`
+	NetTotal         SignedMoney `json:"netTotal"`
+	ID               uuid.UUID   `json:"id"`
+	CarrierKey       string      `json:"carrierKey"`
+	CarrierAccountId uuid.UUID   `json:"carrierAccountId"`
 	// Tên tài khoản hãng (đọc từ kết nối vận chuyển); để màn hiện mà người xem
 	// không cần quyền xem kết nối (Task M3-46).
 	CarrierAccountName OptString                 `json:"carrierAccountName"`
@@ -16457,6 +16468,31 @@ type CodStatement struct {
 	ConfirmedAt        OptDateTime               `json:"confirmedAt"`
 	CreatedAt          time.Time                 `json:"createdAt"`
 	Version            int64                     `json:"version"`
+}
+
+// GetStatementDate returns the value of StatementDate.
+func (s *CodStatement) GetStatementDate() OptDate {
+	return s.StatementDate
+}
+
+// GetNote returns the value of Note.
+func (s *CodStatement) GetNote() OptString {
+	return s.Note
+}
+
+// GetOrderCount returns the value of OrderCount.
+func (s *CodStatement) GetOrderCount() int32 {
+	return s.OrderCount
+}
+
+// GetFeeTotal returns the value of FeeTotal.
+func (s *CodStatement) GetFeeTotal() SignedMoney {
+	return s.FeeTotal
+}
+
+// GetNetTotal returns the value of NetTotal.
+func (s *CodStatement) GetNetTotal() SignedMoney {
+	return s.NetTotal
 }
 
 // GetID returns the value of ID.
@@ -16542,6 +16578,31 @@ func (s *CodStatement) GetCreatedAt() time.Time {
 // GetVersion returns the value of Version.
 func (s *CodStatement) GetVersion() int64 {
 	return s.Version
+}
+
+// SetStatementDate sets the value of StatementDate.
+func (s *CodStatement) SetStatementDate(val OptDate) {
+	s.StatementDate = val
+}
+
+// SetNote sets the value of Note.
+func (s *CodStatement) SetNote(val OptString) {
+	s.Note = val
+}
+
+// SetOrderCount sets the value of OrderCount.
+func (s *CodStatement) SetOrderCount(val int32) {
+	s.OrderCount = val
+}
+
+// SetFeeTotal sets the value of FeeTotal.
+func (s *CodStatement) SetFeeTotal(val SignedMoney) {
+	s.FeeTotal = val
+}
+
+// SetNetTotal sets the value of NetTotal.
+func (s *CodStatement) SetNetTotal(val SignedMoney) {
+	s.NetTotal = val
 }
 
 // SetID sets the value of ID.
@@ -16660,16 +16721,30 @@ func (s *CodStatementConfirmed) SetWarnings(val []string) {
 
 func (*CodStatementConfirmed) confirmCodStatementRes() {}
 
-// Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647).
+// Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647). feeTotal,
+// netTotal là tổng phí hãng, tổng thực nhận của mọi bảng kê khớp bộ lọc (dòng
+// Tổng ở đáy danh sách, DS-1).
 // Ref: #/components/schemas/CodStatementCounts
 type CodStatementCounts struct {
-	Total       int32 `json:"total"`
-	Imported    int32 `json:"imported"`
-	Parsing     int32 `json:"parsing"`
-	ParseFailed int32 `json:"parseFailed"`
-	Parsed      int32 `json:"parsed"`
-	Matched     int32 `json:"matched"`
-	Confirmed   int32 `json:"confirmed"`
+	FeeTotal    SignedMoney `json:"feeTotal"`
+	NetTotal    SignedMoney `json:"netTotal"`
+	Total       int32       `json:"total"`
+	Imported    int32       `json:"imported"`
+	Parsing     int32       `json:"parsing"`
+	ParseFailed int32       `json:"parseFailed"`
+	Parsed      int32       `json:"parsed"`
+	Matched     int32       `json:"matched"`
+	Confirmed   int32       `json:"confirmed"`
+}
+
+// GetFeeTotal returns the value of FeeTotal.
+func (s *CodStatementCounts) GetFeeTotal() SignedMoney {
+	return s.FeeTotal
+}
+
+// GetNetTotal returns the value of NetTotal.
+func (s *CodStatementCounts) GetNetTotal() SignedMoney {
+	return s.NetTotal
 }
 
 // GetTotal returns the value of Total.
@@ -16705,6 +16780,16 @@ func (s *CodStatementCounts) GetMatched() int32 {
 // GetConfirmed returns the value of Confirmed.
 func (s *CodStatementCounts) GetConfirmed() int32 {
 	return s.Confirmed
+}
+
+// SetFeeTotal sets the value of FeeTotal.
+func (s *CodStatementCounts) SetFeeTotal(val SignedMoney) {
+	s.FeeTotal = val
+}
+
+// SetNetTotal sets the value of NetTotal.
+func (s *CodStatementCounts) SetNetTotal(val SignedMoney) {
+	s.NetTotal = val
 }
 
 // SetTotal sets the value of Total.
@@ -27607,6 +27692,7 @@ func (*ErrorStatusCode) getLaunchRunRes()                   {}
 func (*ErrorStatusCode) getLegacyReturnRes()                {}
 func (*ErrorStatusCode) getLiveCommentContextRes()          {}
 func (*ErrorStatusCode) getLooksRes()                       {}
+func (*ErrorStatusCode) getLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) getMeRes()                          {}
 func (*ErrorStatusCode) getMyAccountRes()                   {}
 func (*ErrorStatusCode) getOpeningStocktakeRes()            {}
@@ -27808,6 +27894,7 @@ func (*ErrorStatusCode) publishProductsRes()                {}
 func (*ErrorStatusCode) putAffiliatePayoutProfileRes()      {}
 func (*ErrorStatusCode) putCarrierCredentialsRes()          {}
 func (*ErrorStatusCode) putCustomerTagRuleRes()             {}
+func (*ErrorStatusCode) putLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
 func (*ErrorStatusCode) putViewLimitsRes()                  {}
 func (*ErrorStatusCode) quoteStaffCampaignsRes()            {}
@@ -27848,6 +27935,7 @@ func (*ErrorStatusCode) resetStaffPasswordRes()             {}
 func (*ErrorStatusCode) resolveAddressChangeRes()           {}
 func (*ErrorStatusCode) resolveOrderDuplicateRes()          {}
 func (*ErrorStatusCode) resolveShipmentAnomalyRes()         {}
+func (*ErrorStatusCode) resolveShipmentCancelRes()          {}
 func (*ErrorStatusCode) resolveShipmentCreateRes()          {}
 func (*ErrorStatusCode) restoreCustomerRes()                {}
 func (*ErrorStatusCode) restoreProductImageRes()            {}
@@ -32785,6 +32873,11 @@ type ImportCodStatementRequest struct {
 	FileId uuid.UUID `json:"fileId"`
 	// Định dạng bảng kê; rỗng là định dạng mặc định của hãng.
 	Format OptString `json:"format"`
+	// Ngày đối soát (ngày hãng chuyển tiền) do kế toán điền; ngày sau hôm nay → 422
+	// invalid_input (DS-1).
+	StatementDate OptDate `json:"statementDate"`
+	// Ghi chú của kế toán (chữ tự do, tối đa 500 ký tự). Không ghi vào log, audit (DS-1).
+	Note OptString `json:"note"`
 }
 
 // GetCarrierAccountId returns the value of CarrierAccountId.
@@ -32802,6 +32895,16 @@ func (s *ImportCodStatementRequest) GetFormat() OptString {
 	return s.Format
 }
 
+// GetStatementDate returns the value of StatementDate.
+func (s *ImportCodStatementRequest) GetStatementDate() OptDate {
+	return s.StatementDate
+}
+
+// GetNote returns the value of Note.
+func (s *ImportCodStatementRequest) GetNote() OptString {
+	return s.Note
+}
+
 // SetCarrierAccountId sets the value of CarrierAccountId.
 func (s *ImportCodStatementRequest) SetCarrierAccountId(val uuid.UUID) {
 	s.CarrierAccountId = val
@@ -32815,6 +32918,16 @@ func (s *ImportCodStatementRequest) SetFileId(val uuid.UUID) {
 // SetFormat sets the value of Format.
 func (s *ImportCodStatementRequest) SetFormat(val OptString) {
 	s.Format = val
+}
+
+// SetStatementDate sets the value of StatementDate.
+func (s *ImportCodStatementRequest) SetStatementDate(val OptDate) {
+	s.StatementDate = val
+}
+
+// SetNote sets the value of Note.
+func (s *ImportCodStatementRequest) SetNote(val OptString) {
+	s.Note = val
 }
 
 // Ref: #/components/schemas/IncrementStocktakeLineRequest
@@ -38317,6 +38430,108 @@ func (s *LostFilePage) SetNextCursor(val OptString) {
 }
 
 func (*LostFilePage) listLostFilesRes() {}
+
+// Cài đặt tích và tiêu điểm của shop.
+// Ref: #/components/schemas/LoyaltySettings
+type LoyaltySettings struct {
+	Enabled bool `json:"enabled"`
+	// Số đồng cho 1 điểm.
+	EarnUnit int64 `json:"earnUnit"`
+	// 1 điểm đáng bao nhiêu đồng.
+	RedeemValue int64 `json:"redeemValue"`
+	// Số điểm tiêu ít nhất mỗi lần.
+	MinRedeem int `json:"minRedeem"`
+	// Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn.
+	MaxRedeemPct int `json:"maxRedeemPct"`
+	// Không tích cho đơn có chiết khấu hoặc mã giảm giá.
+	SkipDiscounted bool `json:"skipDiscounted"`
+	// Không tích cho đơn có tiêu điểm.
+	SkipRedeemed bool  `json:"skipRedeemed"`
+	Version      int64 `json:"version"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *LoyaltySettings) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetEarnUnit returns the value of EarnUnit.
+func (s *LoyaltySettings) GetEarnUnit() int64 {
+	return s.EarnUnit
+}
+
+// GetRedeemValue returns the value of RedeemValue.
+func (s *LoyaltySettings) GetRedeemValue() int64 {
+	return s.RedeemValue
+}
+
+// GetMinRedeem returns the value of MinRedeem.
+func (s *LoyaltySettings) GetMinRedeem() int {
+	return s.MinRedeem
+}
+
+// GetMaxRedeemPct returns the value of MaxRedeemPct.
+func (s *LoyaltySettings) GetMaxRedeemPct() int {
+	return s.MaxRedeemPct
+}
+
+// GetSkipDiscounted returns the value of SkipDiscounted.
+func (s *LoyaltySettings) GetSkipDiscounted() bool {
+	return s.SkipDiscounted
+}
+
+// GetSkipRedeemed returns the value of SkipRedeemed.
+func (s *LoyaltySettings) GetSkipRedeemed() bool {
+	return s.SkipRedeemed
+}
+
+// GetVersion returns the value of Version.
+func (s *LoyaltySettings) GetVersion() int64 {
+	return s.Version
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *LoyaltySettings) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetEarnUnit sets the value of EarnUnit.
+func (s *LoyaltySettings) SetEarnUnit(val int64) {
+	s.EarnUnit = val
+}
+
+// SetRedeemValue sets the value of RedeemValue.
+func (s *LoyaltySettings) SetRedeemValue(val int64) {
+	s.RedeemValue = val
+}
+
+// SetMinRedeem sets the value of MinRedeem.
+func (s *LoyaltySettings) SetMinRedeem(val int) {
+	s.MinRedeem = val
+}
+
+// SetMaxRedeemPct sets the value of MaxRedeemPct.
+func (s *LoyaltySettings) SetMaxRedeemPct(val int) {
+	s.MaxRedeemPct = val
+}
+
+// SetSkipDiscounted sets the value of SkipDiscounted.
+func (s *LoyaltySettings) SetSkipDiscounted(val bool) {
+	s.SkipDiscounted = val
+}
+
+// SetSkipRedeemed sets the value of SkipRedeemed.
+func (s *LoyaltySettings) SetSkipRedeemed(val bool) {
+	s.SkipRedeemed = val
+}
+
+// SetVersion sets the value of Version.
+func (s *LoyaltySettings) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*LoyaltySettings) getLoyaltySettingsRes() {}
+func (*LoyaltySettings) putLoyaltySettingsRes() {}
 
 // MarkConversationReadNoContent is response for MarkConversationRead operation.
 type MarkConversationReadNoContent struct{}
@@ -60564,6 +60779,104 @@ func (s *PutCustomerTagRuleRequest) SetConditions(val []TagConditionInput) {
 	s.Conditions = val
 }
 
+// Ref: #/components/schemas/PutLoyaltySettingsRequest
+type PutLoyaltySettingsRequest struct {
+	Enabled bool `json:"enabled"`
+	// Số đồng cho 1 điểm.
+	EarnUnit int64 `json:"earnUnit"`
+	// 1 điểm đáng bao nhiêu đồng.
+	RedeemValue int64 `json:"redeemValue"`
+	// Số điểm tiêu ít nhất mỗi lần.
+	MinRedeem int `json:"minRedeem"`
+	// Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn.
+	MaxRedeemPct int `json:"maxRedeemPct"`
+	// Không tích cho đơn có chiết khấu hoặc mã giảm giá.
+	SkipDiscounted bool `json:"skipDiscounted"`
+	// Không tích cho đơn có tiêu điểm.
+	SkipRedeemed bool  `json:"skipRedeemed"`
+	Version      int64 `json:"version"`
+}
+
+// GetEnabled returns the value of Enabled.
+func (s *PutLoyaltySettingsRequest) GetEnabled() bool {
+	return s.Enabled
+}
+
+// GetEarnUnit returns the value of EarnUnit.
+func (s *PutLoyaltySettingsRequest) GetEarnUnit() int64 {
+	return s.EarnUnit
+}
+
+// GetRedeemValue returns the value of RedeemValue.
+func (s *PutLoyaltySettingsRequest) GetRedeemValue() int64 {
+	return s.RedeemValue
+}
+
+// GetMinRedeem returns the value of MinRedeem.
+func (s *PutLoyaltySettingsRequest) GetMinRedeem() int {
+	return s.MinRedeem
+}
+
+// GetMaxRedeemPct returns the value of MaxRedeemPct.
+func (s *PutLoyaltySettingsRequest) GetMaxRedeemPct() int {
+	return s.MaxRedeemPct
+}
+
+// GetSkipDiscounted returns the value of SkipDiscounted.
+func (s *PutLoyaltySettingsRequest) GetSkipDiscounted() bool {
+	return s.SkipDiscounted
+}
+
+// GetSkipRedeemed returns the value of SkipRedeemed.
+func (s *PutLoyaltySettingsRequest) GetSkipRedeemed() bool {
+	return s.SkipRedeemed
+}
+
+// GetVersion returns the value of Version.
+func (s *PutLoyaltySettingsRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// SetEnabled sets the value of Enabled.
+func (s *PutLoyaltySettingsRequest) SetEnabled(val bool) {
+	s.Enabled = val
+}
+
+// SetEarnUnit sets the value of EarnUnit.
+func (s *PutLoyaltySettingsRequest) SetEarnUnit(val int64) {
+	s.EarnUnit = val
+}
+
+// SetRedeemValue sets the value of RedeemValue.
+func (s *PutLoyaltySettingsRequest) SetRedeemValue(val int64) {
+	s.RedeemValue = val
+}
+
+// SetMinRedeem sets the value of MinRedeem.
+func (s *PutLoyaltySettingsRequest) SetMinRedeem(val int) {
+	s.MinRedeem = val
+}
+
+// SetMaxRedeemPct sets the value of MaxRedeemPct.
+func (s *PutLoyaltySettingsRequest) SetMaxRedeemPct(val int) {
+	s.MaxRedeemPct = val
+}
+
+// SetSkipDiscounted sets the value of SkipDiscounted.
+func (s *PutLoyaltySettingsRequest) SetSkipDiscounted(val bool) {
+	s.SkipDiscounted = val
+}
+
+// SetSkipRedeemed sets the value of SkipRedeemed.
+func (s *PutLoyaltySettingsRequest) SetSkipRedeemed(val bool) {
+	s.SkipRedeemed = val
+}
+
+// SetVersion sets the value of Version.
+func (s *PutLoyaltySettingsRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
 // Ref: #/components/schemas/PutShopProfileRequest
 type PutShopProfileRequest struct {
 	Version int64  `json:"version"`
@@ -63947,6 +64260,75 @@ func (s *ResolveShipmentAnomalyRequest) GetResolution() string {
 // SetResolution sets the value of Resolution.
 func (s *ResolveShipmentAnomalyRequest) SetResolution(val string) {
 	s.Resolution = val
+}
+
+// Ref: #/components/schemas/ResolveShipmentCancelRequest
+type ResolveShipmentCancelRequest struct {
+	// Cancelled là hãng đã hủy; not_cancelled là hãng không cho hủy, vận đơn đi tiếp.
+	Result ResolveShipmentCancelRequestResult `json:"result"`
+	Reason string                             `json:"reason"`
+}
+
+// GetResult returns the value of Result.
+func (s *ResolveShipmentCancelRequest) GetResult() ResolveShipmentCancelRequestResult {
+	return s.Result
+}
+
+// GetReason returns the value of Reason.
+func (s *ResolveShipmentCancelRequest) GetReason() string {
+	return s.Reason
+}
+
+// SetResult sets the value of Result.
+func (s *ResolveShipmentCancelRequest) SetResult(val ResolveShipmentCancelRequestResult) {
+	s.Result = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ResolveShipmentCancelRequest) SetReason(val string) {
+	s.Reason = val
+}
+
+// Cancelled là hãng đã hủy; not_cancelled là hãng không cho hủy, vận đơn đi tiếp.
+type ResolveShipmentCancelRequestResult string
+
+const (
+	ResolveShipmentCancelRequestResultCancelled    ResolveShipmentCancelRequestResult = "cancelled"
+	ResolveShipmentCancelRequestResultNotCancelled ResolveShipmentCancelRequestResult = "not_cancelled"
+)
+
+// AllValues returns all ResolveShipmentCancelRequestResult values.
+func (ResolveShipmentCancelRequestResult) AllValues() []ResolveShipmentCancelRequestResult {
+	return []ResolveShipmentCancelRequestResult{
+		ResolveShipmentCancelRequestResultCancelled,
+		ResolveShipmentCancelRequestResultNotCancelled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ResolveShipmentCancelRequestResult) MarshalText() ([]byte, error) {
+	switch s {
+	case ResolveShipmentCancelRequestResultCancelled:
+		return []byte(s), nil
+	case ResolveShipmentCancelRequestResultNotCancelled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ResolveShipmentCancelRequestResult) UnmarshalText(data []byte) error {
+	switch ResolveShipmentCancelRequestResult(data) {
+	case ResolveShipmentCancelRequestResultCancelled:
+		*s = ResolveShipmentCancelRequestResultCancelled
+		return nil
+	case ResolveShipmentCancelRequestResultNotCancelled:
+		*s = ResolveShipmentCancelRequestResultNotCancelled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/ResolveShipmentCreateRequest
@@ -71522,6 +71904,7 @@ func (*Shipment) recordPartialDeliveryRes()      {}
 func (*Shipment) recordShipmentLossRes()         {}
 func (*Shipment) requestShipmentReturnRes()      {}
 func (*Shipment) resendShipmentRes()             {}
+func (*Shipment) resolveShipmentCancelRes()      {}
 func (*Shipment) resolveShipmentCreateRes()      {}
 func (*Shipment) setShipmentManualStatusRes()    {}
 

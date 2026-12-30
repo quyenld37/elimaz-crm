@@ -602,7 +602,8 @@ func (UnimplementedHandler) CountCareTasks(ctx context.Context) (r CountCareTask
 // CountCodStatements implements countCodStatements operation.
 //
 // Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
-// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+// chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và
+// cùng bộ lọc với danh sách (Task 647, B7, DS-1).
 //
 // GET /api/v1/cod-statements/counts
 func (UnimplementedHandler) CountCodStatements(ctx context.Context, params CountCodStatementsParams) (r CountCodStatementsRes, _ error) {
@@ -2080,6 +2081,15 @@ func (UnimplementedHandler) GetLooks(ctx context.Context, params GetLooksParams)
 	return r, ht.ErrNotImplemented
 }
 
+// GetLoyaltySettings implements getLoyaltySettings operation.
+//
+// Chỉ cần đăng nhập: form lên đơn cần đọc.
+//
+// GET /api/v1/settings/loyalty
+func (UnimplementedHandler) GetLoyaltySettings(ctx context.Context) (r GetLoyaltySettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // GetMe implements getMe operation.
 //
 // Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -3049,7 +3059,8 @@ func (UnimplementedHandler) ListCodOverdue(ctx context.Context, params ListCodOv
 
 // ListCodStatements implements listCodStatements operation.
 //
-// Bảng kê COD, mới nhất trước (Task M3-31).
+// Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo,
+// mã vận đơn, mã đơn, ID (Task M3-31, DS-1).
 //
 // GET /api/v1/cod-statements
 func (UnimplementedHandler) ListCodStatements(ctx context.Context, params ListCodStatementsParams) (r ListCodStatementsRes, _ error) {
@@ -4104,6 +4115,16 @@ func (UnimplementedHandler) PutCustomerTagRule(ctx context.Context, req *PutCust
 	return r, ht.ErrNotImplemented
 }
 
+// PutLoyaltySettings implements putLoyaltySettings operation.
+//
+// Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;
+// redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.
+//
+// PUT /api/v1/settings/loyalty
+func (UnimplementedHandler) PutLoyaltySettings(ctx context.Context, req *PutLoyaltySettingsRequest, params PutLoyaltySettingsParams) (r PutLoyaltySettingsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // PutShopProfile implements putShopProfile operation.
 //
 // Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;
@@ -4200,9 +4221,8 @@ func (UnimplementedHandler) RecordPayment(ctx context.Context, req *RecordPaymen
 // RecordShipmentLoss implements recordShipmentLoss operation.
 //
 // Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc,
-// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm
-// order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409
-// invalid_transition.
+// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo
+// mất, hỏng hay vận đơn đã khép → 409 invalid_transition.
 //
 // POST /api/v1/shipments/{id}/loss
 func (UnimplementedHandler) RecordShipmentLoss(ctx context.Context, req *RecordShipmentLossRequest, params RecordShipmentLossParams) (r RecordShipmentLossRes, _ error) {
@@ -4531,6 +4551,16 @@ func (UnimplementedHandler) ResolveOrderDuplicate(ctx context.Context, req *Reso
 //
 // POST /api/v1/shipment-anomalies/{id}/resolve
 func (UnimplementedHandler) ResolveShipmentAnomaly(ctx context.Context, req *ResolveShipmentAnomalyRequest, params ResolveShipmentAnomalyParams) (r ResolveShipmentAnomalyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ResolveShipmentCancel implements resolveShipmentCancel operation.
+//
+// Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay
+// đang mở → 409 invalid_transition.
+//
+// POST /api/v1/shipments/{id}/resolve-cancel
+func (UnimplementedHandler) ResolveShipmentCancel(ctx context.Context, req *ResolveShipmentCancelRequest, params ResolveShipmentCancelParams) (r ResolveShipmentCancelRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

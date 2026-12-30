@@ -4,10 +4,10 @@ Lập 24/12/2026, đi cùng `phan-quyen.md` (việc 3, 7). Dòng lấy từ `doc
 
 | Loại | Nghĩa là | Ô trên màn | Số dòng |
 |---|---|---|---|
-| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 13 |
+| Có sẵn quyền | CRM đã có một quyền riêng cho dòng này | Tích được | 15 |
 | Tách quyền | CRM làm được việc này nhưng quyền đang gộp với việc khác; thêm quyền mới, quyền cũ giữ tên | Tích được khi tách xong | 40 |
 | Chờ máy chủ | Plan đã chốt làm, máy chủ chưa có | Tích được khi máy chủ xong | 15 |
-| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 370 |
+| Khóa | CRM chưa có, hoặc plan đang khóa màn đó | Ổ khóa. Cột Quyền có ghi tên thì khi mở màn là dùng được | 368 |
 | **Tổng** | | | **438** |
 
 Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng kia, nên dòng "Tách quyền" không được cho tích trước khi tách.
@@ -349,7 +349,7 @@ Nhiều dòng chung một quyền thì tích dòng này sẽ đổi luôn dòng 
 |---|---|---|---|
 | **Cài đặt khuyến mại** | | | |
 | Cài đặt chiết khấu | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
-| Cài đặt tích điểm | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
+| Cài đặt tích điểm | Có sẵn quyền | `promotion.loyalty.manage` | Module Tích điểm (`tich-diem.md`); đọc cài đặt chỉ cần đăng nhập |
 | Cài đặt Coupon (Mã giảm giá) | Có sẵn quyền | `promotion.manage` | Kèm promotion.read để xem, flash sale, quà sinh nhật |
 | Cài đặt quà tặng | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
 | Cài đặt hoa hồng bán hàng | Khóa |  | Chỉ làm coupon (`khuyen-mai.md`) |
@@ -639,6 +639,7 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Chăm sóc khách | Xem việc và lịch sử chăm sóc | `customer.care.read` | ready | GĐ, CHT, TNCS, CS, BH |
 | Chăm sóc khách | Làm việc, ghi kết quả chăm sóc | `customer.care.work` | ready | GĐ, CHT, TNCS, CS, BH |
 | Chăm sóc khách | Sửa kịch bản và phản hồi | `customer.care.manage` | ready | GĐ, CHT, TNCS |
+| Sự cố giao hàng | Ghi hàng mất/hỏng, kết quả hủy, đóng việc sự cố | `fulfillment.incidents.work` | ready | GĐ, CHT |
 | Cộng tác viên | Xem cộng tác viên, hoa hồng, kỳ chi | `affiliate.read` | ready | GĐ, CHT |
 | Cộng tác viên | Thêm, sửa, duyệt cộng tác viên | `affiliate.manage` | ready | GĐ, CHT |
 | Cộng tác viên | Gắn, đổi cộng tác viên của đơn chưa giao | `affiliate.attribution.manage` | ready | GĐ, CHT |
@@ -669,7 +670,7 @@ Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt C
 
 ## Quyền CRM có mà Nhanh không có dòng
 
-51 quyền: của CTV, Hộp chat, Live; đi kèm một dòng khác (ghi ở cột Ghi chú phía trên); hoặc của việc chưa có màn. Mở màn nào thì xếp dòng cho màn đó; chưa xếp thì chỉ tài khoản chủ có. `realtime.subscribe` mọi nhân viên đều có, không hiện.
+53 quyền: của CTV, Hộp chat, Live; đi kèm một dòng khác (ghi ở cột Ghi chú phía trên); hoặc của việc chưa có màn. Mở màn nào thì xếp dòng cho màn đó; chưa xếp thì chỉ tài khoản chủ có. `realtime.subscribe` mọi nhân viên đều có, không hiện.
 
 | Quyền | Việc |
 |---|---|
@@ -681,6 +682,7 @@ Hai quyền không có ô riêng: `promotion.read` đi kèm dòng "Cài đặt C
 | `customer.merge` | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | Tạo, sửa nhãn khách và quy tắc nhãn |
+| `customer.points.adjust` | Tặng, trừ điểm tay của khách |
 | `order.discount.approve` | Duyệt đơn giảm tay vượt ngưỡng; tự lên đơn giảm vượt ngưỡng không phải chờ |
 | `fulfillment.auto_dispatch.manage` | Cài đặt tự gửi hãng (bật/tắt toàn shop, theo hãng, theo kênh; giữ đơn, khung giờ, ngưỡng luật, thẻ chặn/ưu tiên) và xem nhật ký đổi cài đặt |
 | `fulfillment.auto_dispatch.go_live` | Chuyển tự gửi từ chạy thử bóng sang gửi thật (chỉ Chủ; Quản lý vẫn tắt, bật chạy bóng, sửa ngưỡng) |

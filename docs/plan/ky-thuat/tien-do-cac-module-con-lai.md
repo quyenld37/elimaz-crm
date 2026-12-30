@@ -238,19 +238,19 @@ Plan: `website-man-hinh.md`, `website-may-chu.md`.
 
 ## Tích điểm, hạng thành viên
 
-Plan: `../tich-diem.md`, `tich-diem-may-chu.md`. Plan module và plan kỹ thuật chờ chủ shop duyệt (30/12).
+Plan: `../tich-diem.md`, `tich-diem-may-chu.md`. Chủ shop giao triển khai 30/12 ("triển khai plan module Tích điểm"), coi là duyệt hai plan.
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Cài đặt tích điểm | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Cấp độ khách hàng | Sonnet | ⬜ Chưa |  |  |
-| Màn 3 | Điểm và hạng ở Khách hàng, Sổ điểm | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Tặng, trừ điểm tay | Sonnet | ⬜ Chưa |  |  |
-| Màn 5 | Tiêu điểm khi lên đơn, sửa đơn | Opus | ⬜ Chưa |  |  |
-| Màn 6 | Cột Tiêu điểm ở Báo cáo doanh thu | Haiku | ⬜ Chưa |  |  |
-| Màn 7 | Menu, quyền, tự kiểm | Opus | ⬜ Chưa |  |  |
-| TD-1 | Cài đặt và hai quyền | Sonnet | ⬜ Chưa |  |  |
-| TD-2 | Hạng khách | Opus | ⬜ Chưa |  |  |
+| Màn 1 | Cài đặt tích điểm | Sonnet | 🔄 Đang làm: dựng xong bằng dữ liệu giả, chờ chốt | 30/12 | `tichDiemRules.test.ts`; ảnh `01-cai-dat-*` |
+| Màn 2 | Cấp độ khách hàng | Sonnet | 🔄 Đang làm: dựng xong bằng dữ liệu giả, chờ chốt | 30/12 | `tichDiemRules.test.ts`; ảnh `02-cap-do-*` |
+| Màn 3 | Điểm và hạng ở Khách hàng, Sổ điểm | Sonnet | 🔄 Đang làm: dựng xong bằng dữ liệu giả, chờ chốt | 30/12 | `pointRules.test.ts`; ảnh `03-*` |
+| Màn 4 | Tặng, trừ điểm tay | Sonnet | 🔄 Đang làm: dựng xong bằng dữ liệu giả, chờ chốt | 30/12 | `pointRules.test.ts`; ảnh `04-*` |
+| Màn 5 | Tiêu điểm khi lên đơn, sửa đơn | Opus | 🔄 Đang làm: dựng xong bằng dữ liệu giả, chờ chốt | 30/12 | `redeemRules.test.ts`; ảnh `05-*`. Chưa xem: sửa đơn đã có điểm, khung cạnh Hộp chat |
+| Màn 6 | Cột Tiêu điểm ở Báo cáo doanh thu | Haiku | 🔄 Đang làm: dựng xong bằng dữ liệu giả, chờ chốt | 30/12 | `reportRules.test.ts`, `fakeBaoCao.test.ts`; ảnh `06-*` |
+| Màn 7 | Menu, quyền, tự kiểm | Opus | 🔄 Đang làm: đã tự kiểm, chờ chủ shop chốt | 30/12 | 24 ảnh ở `../bang-chung/tich-diem/` (1512 và 375) |
+| TD-1 | Cài đặt và hai quyền | Sonnet | ✅ Đã pass | 30/12 | Pull request 356: reviewer ĐẠT, CI xanh (15 check), đã gộp. Migration `0879_loyalty_permissions.sql` |
+| TD-2 | Hạng khách | Opus | 🔄 Đang làm | 30/12 | Pull request 367: reviewer ĐẠT, chờ CI |
 | TD-3 | Sổ điểm, số dư, tặng/trừ tay | Opus | ⬜ Chưa |  |  |
 | TD-4 | Cộng, trừ điểm theo đơn | Opus | ⬜ Chưa |  |  |
 | TD-5 | Tiêu điểm trong đơn | Opus | ⬜ Chưa |  |  |
@@ -259,7 +259,7 @@ Plan: `../tich-diem.md`, `tich-diem-may-chu.md`. Plan module và plan kỹ thu�
 
 ## Đối soát COD
 
-Plan: `../tien-cod.md` bản 2, `doi-soat-may-chu.md`. Plan module và plan kỹ thuật chờ chủ shop duyệt (30/12).
+Plan: `../tien-cod.md` bản 2, `doi-soat-may-chu.md`. Chủ shop bảo triển khai plan kỹ thuật máy chủ 30/12 ("triển khai plan Đối soát COD: doi-soat-may-chu.md").
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
@@ -270,8 +270,8 @@ Plan: `../tien-cod.md` bản 2, `doi-soat-may-chu.md`. Plan module và plan kỹ
 | Màn 5 | Chưa chuyển tiền | Sonnet | ⬜ Chưa |  |  |
 | Màn 6 | Tiền phải hoàn khách | Sonnet | ⬜ Chưa |  |  |
 | Màn 7 | Tự kiểm | Opus | ⬜ Chưa |  |  |
-| DS-1 | Ngày đối soát, Ghi chú, lọc và tổng | Sonnet | ⬜ Chưa |  |  |
+| DS-1 | Ngày đối soát, Ghi chú, lọc và tổng | Sonnet | ✅ Xong | 30/12 | PR #355 (dòng này vào `main` cùng lúc PR gộp, CI xanh) |
 | DS-2 | Tải tệp mẫu | Sonnet | ✅ Xong | 30/12 | PR #357 đã gộp, CI xanh |
-| DS-3 | Quyền cho kế toán | Opus | 🔄 Đang làm | 30/12 | nhánh `feat/ds-3-quyen-ke-toan-3012`, PR #360 |
+| DS-3 | Quyền cho kế toán | Opus | ✅ Xong | 30/12 | PR #360 đã gộp, CI xanh |
 | DS-4 | Chặn chốt bảng kê không ghi được dòng nào | Sonnet | ✅ Xong | 30/12 | PR #359 đã gộp, CI xanh |
 | Màn 9 | Nối API thật, chạy thử trọn luồng | Opus | ⬜ Chưa |  |  |

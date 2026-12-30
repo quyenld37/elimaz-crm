@@ -126,7 +126,8 @@ func orderRoutes() map[string]orderRule {
 		refShipment: {
 			"getShipment", "listShipmentAddressChanges", "requestAddressChange", "requestAddressFeeEstimate",
 			"getAddressFeeEstimate", "cancelShipment", "getShipmentCod", "applyShipmentCorrection", "previewShipmentCorrection",
-			"listShipmentEvents", "setShipmentManualStatus", "recordPartialDelivery", "recordShipmentLoss", "resendShipment", "resolveShipmentCreate",
+			"listShipmentEvents", "setShipmentManualStatus", "recordPartialDelivery", "recordShipmentLoss", "resendShipment",
+			"resolveShipmentCreate", "resolveShipmentCancel",
 			"requestShipmentReturn", "markShipmentReturnMessaged", "syncShipment",
 		},
 		refShipWork: {
@@ -162,7 +163,7 @@ func orderListRoutes() []string {
 		"listCustomerPurchases", "getCustomerTimeline", "getConversationCustomerCard", "listStuckShipments",
 		"listCarrierCancelledShipments", "listShipmentsForReview", "listCallbackTasks", "listDispatchReviews",
 		"listOrderRequests", "countOrderRequests", "listPendingDrafts", "countLivePending", "getLiveCommentContext",
-		"countRefundObligations", "getCodStatement", "listCodDiscrepancies", "listCodOverdue", "listReconcileFindings",
+		"countRefundObligations", "listCodStatements", "countCodStatements", "getCodStatement", "listCodDiscrepancies", "listCodOverdue", "listReconcileFindings",
 		"listAffiliateAttributions", "listAffiliateCommissions", "exportAffiliateCommissions", "getAffiliateLedger",
 		"listAffiliateChangeRequests",
 		"listStockMoves", "listStockMoveLines", "getStockMove", "listAgedReservations", "applyStocktake",

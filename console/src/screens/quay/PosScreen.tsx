@@ -49,6 +49,7 @@ import {
   type BillCustomer,
 } from "./bills";
 import { SHIFT_KEY } from "./billParts";
+import { useAutoPrint } from "./BillPrint";
 import { BottomTabs, OpenShiftPopup, type BottomTab, type Lookup } from "./PosBottom";
 import { FOCUS, LinesTable, ProductSearch, type LineView } from "./PosItems";
 import { PayPanel, type CouponState } from "./PosPay";
@@ -129,6 +130,7 @@ function PosDesk() {
   const [tab, setTab] = useState<BottomTab>("khach");
   const [lookups, setLookups] = useState<Readonly<Record<string, Lookup>>>({});
   const [autoPrint, setAutoPrint] = useState(loadAutoPrint);
+  const printer = useAutoPrint();
   const [closing, setClosing] = useState<string | null>(null);
   const [openingShift, setOpeningShift] = useState(false);
   const [shiftJob, setShiftJob] = useState<ShiftJob | null>(null);
@@ -348,12 +350,14 @@ function PosDesk() {
           `Tổng thanh toán ${formatMoney(r.data.grandTotal)}.`,
           pay.change > 0 ? `Tiền thừa trả khách ${formatMoney(pay.change)}.` : "",
           credit !== null && credit.back > 0 ? `Trả lại khách phần thừa ${formatMoney(credit.back)}.` : "",
-          autoPrint ? "Chưa in: phần in hóa đơn làm sau." : "",
+          autoPrint ? "Đang mở hộp in." : "",
         ]
           .filter((x) => x !== "")
           .join(" "),
         duration: 10_000,
       });
+      // Lưu xong mới in: in hỏng không ảnh hưởng hóa đơn, in lại ở chi tiết hóa đơn.
+      if (autoPrint) void printer.print(r.data);
       setState((s) => resetBill(s, bill.id));
       setLookups((m) => ({ ...m, [bill.id]: "idle" }));
       void client.invalidateQueries({ queryKey: queryKey("catalog.changed", "variant-search") });
@@ -459,9 +463,7 @@ function PosDesk() {
   const toggleAutoPrint = (on: boolean) => {
     setAutoPrint(on);
     saveAutoPrint(on);
-    toast.info(on ? "Đã bật tự động in sau khi lưu" : "Đã tắt tự động in sau khi lưu", {
-      description: on ? "Phần in hóa đơn làm sau: bật rồi vẫn chưa in gì." : undefined,
-    });
+    toast.info(on ? "Đã bật tự động in sau khi lưu" : "Đã tắt tự động in sau khi lưu");
   };
 
   const toggleFullscreen = () => {
@@ -771,6 +773,7 @@ function PosDesk() {
           }}
         />
       )}
+      {printer.frame}
       {openingShift && (
         <OpenShiftPopup
           busy={opening.pending}

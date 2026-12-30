@@ -19,6 +19,16 @@ describe("incidentRules", () => {
     expect(incidentOf({ kind: "constructor" }).title).toBe("Việc khác");
     expect(incidentOf({ kind: "carrier_ticket" }).title).toBe("Hãng đang giữ hàng");
   });
+  it("shop tự giao thì không bảo báo hãng", () => {
+    const missing = { kind: "missing_items" };
+    expect(incidentOf({ ...missing, carrierKey: "self" }).todo).toBe("Tìm lại phần thiếu, xong thì đóng việc");
+    expect(incidentOf({ ...missing, ...spx }).todo).toBe("Báo SPX phần thiếu, xong thì đóng việc");
+  });
+  it("mất hỏng, kết quả hủy, đóng việc chung một quyền xử lý sự cố", () => {
+    for (const kind of ["lost_or_damaged", "manual_cancel", "in_doubt_cancel", "missing_items"])
+      expect(incidentOf({ ...spx, kind }).need).toBe("fulfillment.incidents.work");
+    expect(incidentOf({ ...spx, kind: "in_doubt_create" }).need).toBe("fulfillment.ship");
+  });
   it("đếm và lọc theo nhóm: loại lạ vào nhóm Khác, tổng các nhóm bằng tất cả", () => {
     const counts = { lost_or_damaged: 2, missing_items: 1, in_doubt_create: 3, loai_moi: 4, stock_short: 1 };
     expect(groupCount(counts)).toBe(11);

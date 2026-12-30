@@ -3,6 +3,7 @@
 // (chờ khách, ghi chú nội bộ, mở lại): lệnh chính xong là đơn đã có, lệnh nhỏ lỗi thì báo riêng, không tạo đơn lần hai.
 // layout "column": bản gọn trong khung phải Hộp chat (OrderColumn.tsx, compactBits.tsx). Khách của hội thoại cố định, chữ đang gõ và lệnh
 // đang chạy nằm trong ngăn nhớ (formMemory.ts) nên form bị tháo ra giữa chừng vẫn không mất, không gửi hai lần.
+import { InvoiceBuyerTab } from "../../shared/OrderInvoice";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Lock, Plus, Printer, Save, TriangleAlert, X } from "lucide-react";
@@ -143,6 +144,9 @@ import {
   withCampaigns,
   type ChangedPrice,
 } from "./campaignLines";
+import { loyaltyOf, loyaltySettingsQuery, reloadLoyalty } from "../../shared/loyalty";
+import { RedeemField } from "./RedeemField";
+import { earnEstimate, orderPoints, readRedeem, redeemErrorText } from "./redeemRules";
 import { Block, CompactLine, FoldButton, countText } from "./compactBits";
 import { CompactExtras, CompactOrigin, CompactShipping } from "./compactBlocks";
 import { reopenError } from "./ReopenOrder";
@@ -310,6 +314,12 @@ export function OrderForm({
           : "Bạn không có quyền đổi tiền trả trước";
   const [couponText, setCouponText] = useState(was?.couponText ?? order?.couponCode ?? "");
   const [coupon, setCoupon] = useState(was?.coupon ?? order?.couponCode ?? "");
+  // Tiêu điểm: đơn đang sửa mở ra với số điểm đã tiêu.
+  const hadPoints = orderPoints(order);
+  const [pointsText, setPointsText] = useState(
+    was?.pointsText ?? (hadPoints.redeemed > 0 ? String(hadPoints.redeemed) : ""),
+  );
+  const [lowered, setLowered] = useState<number | null>(null);
   const [typedFee, setTypedFee] = useState(was?.typedFee ?? moneyInput(order?.shippingFee ?? DEFAULT_FEE));
   // Nhân viên đã gõ phí thì phí gợi ý không bao giờ đè lên nữa.
   const [feeTouched, setFeeTouched] = useState(was?.feeTouched ?? false);
@@ -455,7 +465,57 @@ export function OrderForm({
         : couponCheck.data?.ok === false
           ? couponReasonText(couponCheck.data.reason)
           : null;
-  const money = formMoney(known, orderDiscount, couponDiscount, shipFee);
+  // Tiêu điểm tính trên tiền hàng sau chiết khấu và mã. Chương trình tắt hay chưa có số của khách: giữ số đơn đang có.
+  const loyalty = useQuery(loyaltySettingsQuery).data;
+  const member = profile.data?.id !== pickedId ? null : loyaltyOf(profile.data);
+  const pointsLock =
+    scope === undefined || scope.discounts
+      ? null
+      : order?.label === "cancelled"
+        ? "Đơn đã hủy, không sửa được số điểm tiêu"
+        : "Đơn đã gửi hãng, không sửa được số điểm tiêu";
+  // Không dùng preBase: nền của mã bỏ các dòng chiến dịch cấm mã, còn điểm tính trên mọi dòng.
+  const beforePoints = formMoney(known, orderDiscount, couponDiscount, shipFee).totals;
+  const pointsBase = beforePoints === null ? 0 : goodsValue(beforePoints);
+  const redeem =
+    loyalty?.enabled !== true || member === null || pointsLock !== null
+      ? null
+      : readRedeem(pointsText, pointsBase, member.points, hadPoints.redeemed, loyalty);
+  // Đổi món, đổi mã làm số đang gõ vượt mức tối đa: tự hạ về mức tối đa, có dòng nhắc.
+  const maxNow = redeem?.max ?? null;
+  const [maxWas, setMaxWas] = useState(maxNow);
+  if (maxNow !== maxWas) {
+    setMaxWas(maxNow);
+    const typed = parseMoney(pointsText);
+    if (maxNow !== null && maxWas !== null && typed !== null && typed > maxNow && typed <= maxWas) {
+      setPointsText(maxNow === 0 ? "" : String(maxNow));
+      setLowered(maxNow);
+    }
+  }
+  // Đổi khách: điểm của khách cũ không theo sang.
+  const [pointsFor, setPointsFor] = useState(pickedId);
+  if (pointsFor !== pickedId) {
+    setPointsFor(pickedId);
+    setPointsText("");
+    setLowered(null);
+  }
+  const pointsDiscount = redeem === null ? hadPoints.discount : redeem.discount;
+  const money = formMoney(known, orderDiscount, couponDiscount + pointsDiscount, shipFee);
+  const toEarn =
+    loyalty === undefined || member === null || money.totals === null
+      ? 0
+      : earnEstimate(
+          goodsValue(money.totals),
+          {
+            redeemed: redeem?.points ?? hadPoints.redeemed,
+            discounted: money.totals.discountTotal - pointsDiscount > 0,
+            multiplierPct: member.level?.multiplierPct ?? 100,
+          },
+          loyalty,
+        );
+  /** Chỉ gửi khi số điểm tiêu đổi. Trường chờ máy chủ (TD-5). */
+  const pointsPatch: { pointsRedeemed?: number } =
+    redeem === null || redeem.points === hadPoints.redeemed ? {} : { pointsRedeemed: redeem.points };
   const paid = prepaidCheck({
     deposit,
     bank,
@@ -543,6 +603,7 @@ export function OrderForm({
     money.totals === null ||
     couponError !== null ||
     couponCheck.isFetching ||
+    (redeem !== null && redeem.error !== null) ||
     waitFee ||
     badSize ||
     badDeclared ||
@@ -594,6 +655,7 @@ export function OrderForm({
       bank,
       couponText,
       coupon,
+      pointsText,
       typedFee,
       feeTouched,
       appliedPick,
@@ -632,6 +694,15 @@ export function OrderForm({
     setRefused((m) => new Map([...m, ...now.map((p) => [p.variantId, p] as const)]));
   };
 
+  /** Lỗi về điểm: tải lại số điểm của khách để ô Tiêu điểm tính theo số mới, đơn đang gõ giữ nguyên. */
+  const pointsFailed = (error: unknown) => {
+    const text = redeemErrorText(error);
+    if (text === null) return null;
+    void qc.invalidateQueries({ queryKey: queryKey("customer.changed") });
+    reloadLoyalty(qc);
+    return text;
+  };
+
   /** Lệnh chính: đơn đã lưu, hoặc lỗi. */
   const saveMain = async (): Promise<Created | { error: unknown }> => {
     // Đã có vận đơn thì lựa chọn gửi hãng nằm ở vận đơn, không lưu nữa.
@@ -644,19 +715,20 @@ export function OrderForm({
         ...(initial?.customerId === undefined ? {} : { conversationId: initial.conversationId }),
         ...(shipping === null ? {} : { shippingDraft: shipping }),
         ...prepaidPatch(paid.value, NO_PREPAID, false, false),
+        ...pointsPatch,
       };
       const body = safeCreate(req, { copiedFrom, phoneFrom: kept.orderId });
       const r = await create.run(body);
       if (r.ok) return r.data;
       noteCampaigns(r.error);
-      failToast(`Chưa tạo được đơn${whose}`, r.error);
+      failToast(`Chưa tạo được đơn${whose}`, pointsFailed(r.error) ?? r.error);
       return { error: r.error };
     }
     const patch = scope === undefined ? null : buildUpdate(state, order, scope);
     const care =
       scope?.careBy === true && careBy !== (order.careBy?.id ?? "") ? { careBy: careBy === "" ? null : careBy } : {};
     const prepaid = prepaidPatch(paid.value, had, patch !== null, scope?.discounts !== true);
-    if (patch === null && Object.keys({ ...care, ...prepaid }).length === 0 && shipping === null)
+    if (patch === null && Object.keys({ ...care, ...prepaid, ...pointsPatch }).length === 0 && shipping === null)
       return { order, changed: false };
     const req = safeUpdate(
       {
@@ -664,6 +736,7 @@ export function OrderForm({
         ...patch,
         ...care,
         ...prepaid,
+        ...pointsPatch,
         ...(shipping === null ? {} : { shippingDraft: shipping }),
       },
       order.shipAddress?.phone ?? "",
@@ -671,7 +744,7 @@ export function OrderForm({
     const r = await act.run({ kind: "update", id: order.id, req });
     if (r.ok) return { order: r.data, changed: false };
     noteCampaigns(r.error);
-    failToast(`Chưa lưu được đơn ${order.code}`, r.error);
+    failToast(`Chưa lưu được đơn ${order.code}`, pointsFailed(r.error) ?? r.error);
     return { error: r.error };
   };
 
@@ -716,6 +789,11 @@ export function OrderForm({
   const submit = async (print: boolean): Promise<unknown> => {
     const main = await saveMain();
     if ("error" in main) return main.error;
+    // Số điểm tiêu đổi thì số dư của khách đổi: tải lại hồ sơ khách và sổ điểm.
+    if (pointsPatch.pointsRedeemed !== undefined) {
+      void qc.invalidateQueries({ queryKey: queryKey("customer.changed") });
+      reloadLoyalty(qc);
+    }
     let saved = main.order;
     keepParcel({ ...saved, shippingDraft: order?.shippingDraft }, rawParcel);
     const problems: string[] = main.changed
@@ -973,6 +1051,27 @@ export function OrderForm({
       {couponError !== null && <FieldError>{couponError}</FieldError>}
     </Field>
   );
+  const pointsField =
+    loyalty?.enabled === true && member !== null ? (
+      <RedeemField
+        member={member}
+        had={hadPoints.redeemed}
+        settings={loyalty}
+        text={pointsText}
+        redeem={redeem ?? { points: hadPoints.redeemed, discount: hadPoints.discount, max: 0, error: null }}
+        lowered={lowered}
+        locked={pointsLock}
+        onText={edit((v: string) => {
+          setPointsText(v);
+          setLowered(null);
+        })}
+      />
+    ) : null;
+  const earnLine = toEarn > 0 && (
+    <p className="text-small text-muted-foreground">
+      Đơn này được cộng khoảng {formatCount(toEarn)} điểm khi giao thành công
+    </p>
+  );
   const customerBlock = (
     <CustomerSection
       address={address}
@@ -1089,6 +1188,16 @@ export function OrderForm({
                 { id: "don-coc", name: "Đặt cọc", field: depositField, filled: deposit !== "" },
                 { id: "don-ck", name: "Chuyển khoản", field: bankField, filled: bank !== "" },
                 { id: "don-ma", name: "Mã giảm giá", field: couponField, filled: couponText !== "" },
+                // Khung gọn: khách chưa đủ điểm để tiêu thì không hiện nút mở ô.
+                {
+                  id: "don-diem",
+                  name: "Tiêu điểm",
+                  field:
+                    member !== null && loyalty !== undefined && member.points + hadPoints.redeemed >= loyalty.minRedeem
+                      ? pointsField
+                      : null,
+                  filled: pointsText !== "",
+                },
                 { id: "don-ghi-chu-in", name: "Ghi chú in phiếu", field: printNoteField, filled: printNote !== "" },
                 {
                   id: "don-ghi-chu-nv",
@@ -1100,9 +1209,15 @@ export function OrderForm({
             >
               {(money.totals === null
                 ? lines.length > 0
-                : money.totals.lineDiscountTotal + money.totals.orderDiscount + couponDiscount + prepaidSum > 0) && (
-                <Sums money={money} couponDiscount={couponDiscount} prepaid={prepaidSum} />
+                : money.totals.lineDiscountTotal +
+                    money.totals.orderDiscount +
+                    couponDiscount +
+                    pointsDiscount +
+                    prepaidSum >
+                  0) && (
+                <Sums money={money} couponDiscount={couponDiscount} points={pointsDiscount} prepaid={prepaidSum} />
               )}
+              {earnLine}
             </CompactExtras>
             <CompactOrigin
               source={sources.items.find((x) => x.id === chosenSource)?.name}
@@ -1211,8 +1326,10 @@ export function OrderForm({
                 {depositField}
                 {bankField}
                 {couponField}
+                {pointsField}
                 <Separator />
-                <Sums money={money} couponDiscount={couponDiscount} prepaid={prepaidSum} />
+                <Sums money={money} couponDiscount={couponDiscount} points={pointsDiscount} prepaid={prepaidSum} />
+                {earnLine}
                 <LockedItems items={["Quẹt thẻ"]} />
               </Section>
               {pickedId !== "" && <RecentOrders customerId={pickedId} except={order?.id} />}
@@ -1929,10 +2046,13 @@ function DiscountField({
 function Sums({
   money,
   couponDiscount,
+  points,
   prepaid,
 }: {
   money: ReturnType<typeof formMoney>;
   couponDiscount: number;
+  /** Tiền giảm do tiêu điểm. */
+  points: number;
   prepaid: number;
 }) {
   const t = money.totals;
@@ -1941,6 +2061,7 @@ function Sums({
   if (t.lineDiscountTotal > 0) rows.push({ k: "Chiết khấu sản phẩm", v: -t.lineDiscountTotal, sale: true });
   if (t.orderDiscount > 0) rows.push({ k: "Chiết khấu cả đơn", v: -t.orderDiscount, sale: true });
   if (couponDiscount > 0) rows.push({ k: "Mã giảm giá", v: -couponDiscount, sale: true });
+  if (points > 0) rows.push({ k: "Tiêu điểm", v: -points, sale: true });
   rows.push({ k: "Phí ship báo khách", v: t.shippingFee });
   if (prepaid > 0) rows.push({ k: "Đã trả trước", v: -prepaid });
   return (
@@ -1996,7 +2117,7 @@ function RecentOrders({ customerId, except }: { customerId: string; except: stri
   );
 }
 
-const LOCKED_TABS = ["Xuất hóa đơn", "Quà tặng"];
+const LOCKED_TABS = ["Quà tặng"];
 
 /** Hộp Thêm mới. */
 export function NewOrder({
@@ -2023,6 +2144,7 @@ export function NewOrder({
       <div className="flex shrink-0 items-center gap-4 border-b bg-background px-4 py-2.5 md:px-6">
         <h2 className="text-2xl font-bold tracking-tight max-md:text-base">Thêm đơn hàng</h2>
         <div className="flex gap-2 max-md:hidden">
+          <InvoiceBuyerTab />
           {LOCKED_TABS.map((t) => (
             <Button key={t} variant="ghost" size="sm" disabled>
               <Lock /> {t}

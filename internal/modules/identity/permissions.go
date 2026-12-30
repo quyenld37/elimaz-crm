@@ -97,6 +97,7 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"fulfillment.manual_status", ScopeByTarget},
 	{"fulfillment.correct", ScopeNone},
 	{"fulfillment.callbacks.work", ScopeNone},
+	{"fulfillment.incidents.work", ScopeNone},
 	{"inventory.aged.read", ScopeByTarget},
 	{"cash.cod.read", ScopeNone},
 	{"cash.statements.import", ScopeNone},
@@ -224,6 +225,10 @@ var Permissions = []PermissionDef{ //nolint:gochecknoglobals // danh sách hằn
 	{"order.source.manage", ScopeShop},
 	// WS-1: cài đặt của từng website.
 	{"website.manage", ScopeShop},
+	// Tích điểm (TD-1): cài đặt tích điểm, cấp độ khách là chính sách toàn shop: ScopeShop; tặng, trừ điểm tay là việc trên
+	// một khách.
+	{"promotion.loyalty.manage", ScopeShop},
+	{"customer.points.adjust", ScopeNone},
 }
 
 // Loại phạm vi của một grant.

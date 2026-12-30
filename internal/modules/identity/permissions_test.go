@@ -91,15 +91,16 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"order.fallback.import": identity.ScopeNone, "reporting.launch.read": identity.ScopeNone,
 		"reporting.launch.run": identity.ScopeShop, "reporting.launch.decide": identity.ScopeShop,
 		// PQ-1: khóa tách theo dòng của bảng tích.
-		"order.copy":         identity.ScopeNone,
-		"order.note":         identity.ScopeNone,
-		"order.discount":     identity.ScopeNone,
-		"order.price":        identity.ScopeNone,
-		"order.deleted.read": identity.ScopeNone,
-		"order.return.read":  identity.ScopeNone,
-		"customer.detail":    identity.ScopeNone,
-		"customer.create":    identity.ScopeNone,
-		"customer.delete":    identity.ScopeNone,
+		"order.copy":                 identity.ScopeNone,
+		"order.note":                 identity.ScopeNone,
+		"order.discount":             identity.ScopeNone,
+		"order.price":                identity.ScopeNone,
+		"order.deleted.read":         identity.ScopeNone,
+		"order.return.read":          identity.ScopeNone,
+		"customer.detail":            identity.ScopeNone,
+		"customer.create":            identity.ScopeNone,
+		"customer.delete":            identity.ScopeNone,
+		"fulfillment.incidents.work": identity.ScopeNone, // Sự cố giao hàng
 		// Chăm sóc khách.
 		"customer.care.read": identity.ScopeNone, "customer.care.work": identity.ScopeNone, "customer.care.manage": identity.ScopeNone,
 		"customer.phone.read":      identity.ScopeNone, // PQ-6
@@ -134,6 +135,8 @@ func laterPermissionScopes() map[identity.Permission]identity.ScopeKind {
 		"inventory.move_lines.delete":         identity.ScopeByTarget,
 		"order.source.manage":                 identity.ScopeShop,
 		"website.manage":                      identity.ScopeShop,
+		// Tích điểm (TD-1).
+		"promotion.loyalty.manage": identity.ScopeShop, "customer.points.adjust": identity.ScopeNone,
 	}
 }
 

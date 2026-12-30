@@ -19,7 +19,8 @@ export type PrintableReturn = Pick<Return, "code" | "createdAt" | "refundAmount"
 /** Tên khi shop chưa nhập: phiếu không được ra ô người gửi trống. Hộp In nhắc nhập. */
 export const DEFAULT_SHOP_NAME = "ELIMAZ";
 
-const shopOf = (s: ShopProfile, warehouseId?: string): Values => {
+/** Tên, SĐT, địa chỉ shop trên mọi phiếu. */
+export const shopValues = (s: ShopProfile, warehouseId?: string): Values => {
   const from = senderOf(s, warehouseId);
   return {
     tenShop: s.name.trim() === "" ? DEFAULT_SHOP_NAME : s.name,
@@ -33,7 +34,7 @@ export function orderValues(o: Order, s: Shipment | undefined, shop: ShopProfile
   const code = s?.trackingCode ?? "";
   const options = s?.options;
   return {
-    ...shopOf(shop, o.warehouseId),
+    ...shopValues(shop, o.warehouseId),
     maDon: o.code,
     // "self": hãng tự giao (fulfillment.SelfCarrierKey).
     tuGiao: s?.carrierKey === "self" ? "1" : "",
@@ -67,7 +68,7 @@ export function orderValues(o: Order, s: Shipment | undefined, shop: ShopProfile
 
 export function returnValues(r: PrintableReturn, shop: ShopProfile): Values {
   return {
-    ...shopOf(shop),
+    ...shopValues(shop),
     maPhieu: r.code,
     maDon: r.orderCode ?? "",
     ngay: formatDate(r.createdAt),

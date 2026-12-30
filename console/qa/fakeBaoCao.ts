@@ -121,8 +121,11 @@ function revenue(q: Query): SalesRevenueReport {
   const byDay = daysOf(q).map((key): SalesRevenueRow => {
     const own = done.filter((x) => x.days.delivered === key);
     const delivered = gross(own);
-    const discount = own.reduce((n, x) => n + x.discount, 0);
-    const net = delivered - discount;
+    const cut = own.reduce((n, x) => n + x.discount, 0);
+    // Tiêu điểm (plan tích điểm, việc 6): vài ngày một phần tiền giảm là do tiêu điểm, tách khỏi Chiết khấu.
+    const points = seeded(`diem${key}`, 3) === 0 ? Math.floor(cut / 2 / 100) * 100 : 0;
+    const discount = cut - points;
+    const net = delivered - discount - points;
     const cost = Math.round(delivered * 0.52);
     const returnFee = own.length > 0 && seeded(`phi${key}`, 5) === 0 ? 20_000 : 0;
     return {
@@ -130,6 +133,7 @@ function revenue(q: Query): SalesRevenueReport {
       placed: placed.filter((x) => x.days.created === key).reduce((n, x) => n + x.amount, 0),
       delivered,
       discount,
+      ...{ points },
       revenue: net,
       returnFee,
       cost,
@@ -142,6 +146,7 @@ function revenue(q: Query): SalesRevenueReport {
     placed: 0,
     delivered: 0,
     discount: 0,
+    ...{ points: 0 },
     revenue: 0,
     returnFee: 0,
     cost: 0,

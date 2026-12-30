@@ -57,13 +57,20 @@ export function oneDecimal(n: number): string {
   return ONE_DECIMAL.format(n);
 }
 
-export type Channel = SalesOverviewChannelRow["channel"];
+/**
+ * "store": kênh Cửa hàng, hóa đơn bán tại quầy (docs/plan/kenh-ban.md, việc A8). Hợp đồng API chưa có kênh này (việc
+ * A9); máy chủ chưa trả dòng nào thì bảng và biểu đồ không hiện.
+ */
+export type Channel = SalesOverviewChannelRow["channel"] | "store";
+/** Kênh chỉ hiện khi có số: chưa rõ kênh, và Cửa hàng tới khi máy chủ có. */
+export const QUIET_CHANNELS: readonly Channel[] = ["store", "unknown"];
 
 /** Tên kênh trên màn và thứ tự bày, chung cho bảng và biểu đồ. */
 export const CHANNEL_TEXT: Readonly<Record<Channel, string>> = {
   manual: "Admin",
   facebook: "Facebook",
   web: "Website",
+  store: "Cửa hàng",
   unknown: "Chưa rõ kênh",
 };
 /** Màu theo kênh, không theo thứ hạng; chung cho bảng và biểu đồ. Màu chính (chart-1) để dành cho cột hôm nay. */
@@ -71,9 +78,10 @@ export const CHANNEL_COLOR: Readonly<Record<Channel, string>> = {
   manual: "var(--chart-2)",
   facebook: "var(--chart-3)",
   web: "var(--chart-4)",
+  store: "var(--chart-5)",
   unknown: "var(--chart-6)",
 };
-export const CHANNEL_ORDER: readonly Channel[] = ["manual", "facebook", "web", "unknown"];
+export const CHANNEL_ORDER: readonly Channel[] = ["manual", "facebook", "web", "store", "unknown"];
 
 export interface DayValue {
   revenue: number;
@@ -89,7 +97,7 @@ export function fillDays(rows: SalesOverview["days"], from: string, to: string):
   const zero = (): DayValue => ({ revenue: 0, orders: 0 });
   const days: Day[] = Array.from({ length: daysBetween(from, to) }, (_, i) => ({
     date: addDays(from, i),
-    channels: { manual: zero(), facebook: zero(), web: zero(), unknown: zero() },
+    channels: { manual: zero(), facebook: zero(), web: zero(), store: zero(), unknown: zero() },
   }));
   const byDate = new Map(days.map((d) => [d.date, d]));
   for (const r of rows) {

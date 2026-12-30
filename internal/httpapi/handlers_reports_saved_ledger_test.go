@@ -78,7 +78,7 @@ func TestReportsSavedLedger_Errors(t *testing.T) {
 		"S2b thiếu ngành nghề": {"chu@elimaz.test", `{"ledger":"s2b","from":"2026-11-01","to":"2026-11-30","vatRate":100}`, http.StatusBadRequest, "bad_params"},
 		"ngày ngược":           {"chu@elimaz.test", `{"ledger":"s1a","from":"2026-11-30","to":"2026-11-01"}`, http.StatusBadRequest, "bad_date"},
 	} {
-		if status, code := post(c.email, "loi-"+name, c.body); status != c.status || code != c.code {
+		if status, code := post(c.email, "loi-"+uuid.NewString(), c.body); status != c.status || code != c.code {
 			t.Errorf("%s: %d %s, mong %d %s", name, status, code, c.status, c.code)
 		}
 	}

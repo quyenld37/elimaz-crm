@@ -160,12 +160,13 @@ func pgDay(t time.Time) pgtype.Date {
 	return pgtype.Date{Time: time.Date(d.Year(), d.Month(), d.Day(), 0, 0, 0, 0, time.UTC), Valid: true}
 }
 
+// pgRate: thuế suất đã qua checkLedger (0 tới 10.000) nên vừa int32.
 func pgRate(r *int) pgtype.Int4 {
 	var v int
 	if r != nil {
 		v = *r
 	}
-	return pgtype.Int4{Int32: int32(v), Valid: r != nil} //nolint:gosec // checkLedger đã chặn 0–10000
+	return pgtype.Int4{Int32: int32(v), Valid: r != nil}
 }
 
 func pgTax(rate *int, v int64) pgtype.Int8 {
