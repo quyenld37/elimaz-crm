@@ -3,6 +3,7 @@ import { soKeToanGia } from "../../../../qa/fakeSoKeToan";
 import { holderMissing, ledgerForm, noteOf, type Holder, type Made } from "./ledgerForm";
 import { ledgerPrintDoc } from "./ledgerPrint";
 import { ledgerOf, type TaxField } from "./ledgerRules";
+import { madeOfSaved, saveBody, savedAtText, savedParams } from "./ledgerSaved";
 import { ledgerXlsx, sheetRows } from "./ledgerXlsx";
 
 const HOLDER: Holder = {
@@ -39,6 +40,63 @@ const sums = (m: Made) =>
   ledgerForm(m, HOLDER, "2027-01-05")
     .lines.filter((l) => l.kind === "sum")
     .map((l) => [l.cells.at(-2), l.cells.at(-1)]);
+
+describe("sổ đã lưu", () => {
+  const saved = {
+    id: "a",
+    ledger: "s2a" as const,
+    period: { from: "2026-11-01", to: "2026-12-31" },
+    channel: ["web" as const],
+    vatRate: 100,
+    pitRate: 50,
+    industry: "Phân phối, cung cấp hàng hóa",
+    rowCount: 0,
+    total: { amount: 0, shipping: 0, vat: 0, pit: 0 },
+    fullScope: true,
+    savedBy: "u",
+    savedByName: "Lan",
+    savedAt: "2027-01-05T02:14:00Z",
+  };
+
+  it("thân yêu cầu lưu: đúng bộ lọc lúc tạo, thuế suất phần vạn, S1a không gửi ngành nghề", () => {
+    const q = { from: "2026-11", to: "2026-12", channel: "web" as const, rates: { vat: 1, pit: 0.5 } };
+    expect(saveBody({ ledger: ledgerOf("s2a"), industry: "Hàng hóa" }, q)).toEqual({
+      ledger: "s2a",
+      from: "2026-11-01",
+      to: "2026-12-31",
+      channel: ["web"],
+      vatRate: 100,
+      pitRate: 50,
+      industry: "Hàng hóa",
+    });
+    expect(
+      saveBody(
+        { ledger: ledgerOf("s1a"), industry: "" },
+        { from: "2026-12", to: "2026-12", channel: undefined, rates: {} },
+      ),
+    ).toEqual({ ledger: "s1a", from: "2026-12-01", to: "2026-12-31" });
+  });
+
+  it("mở sổ đã lưu: thuế suất về %, bộ lọc để tạo lại; nhiều kênh thì bỏ lọc kênh", () => {
+    const report = soKeToanGia({
+      from: "2026-11-01",
+      to: "2026-12-31",
+      channels: ["web"],
+      vatRate: "100",
+      pitRate: "50",
+    });
+    const m = madeOfSaved({ saved, report });
+    expect(m.rates).toEqual({ vat: 1, pit: 0.5 });
+    expect([m.ledger.code, m.from, m.to, m.industry]).toEqual(["S2a", "2026-11", "2026-12", saved.industry]);
+    expect(m.result.total).toEqual(report.total);
+    expect(m.params).toBe("so=s2a&tu=2026-11&den=2026-12&kenh=web&nganh=hang-hoa&gtgt=1&tncn=0%2C5");
+    expect(savedParams({ ...saved, channel: ["web", "facebook"] })).not.toContain("kenh=");
+  });
+
+  it("giờ lưu theo giờ Việt Nam", () => {
+    expect(savedAtText("2027-01-05T02:14:00Z")).toBe("09:14 ngày 05/01/2027");
+  });
+});
 
 describe("sổ theo mẫu Thông tư 152", () => {
   it("diễn giải theo loại dòng, không có tên hay SĐT khách", () => {
