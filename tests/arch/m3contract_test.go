@@ -40,7 +40,7 @@ func m3Operations() [][3]string {
 		{"assignCallbackTask", "POST /api/v1/callback-tasks/{id}/assign", "fulfillment.callbacks.work"},
 		{"listStuckShipments", "GET /api/v1/shipments/stuck", "fulfillment.read"},
 		{"listShipmentsForReview", "GET /api/v1/shipments/review", "fulfillment.read"},
-		{"resolveShipmentAnomaly", "POST /api/v1/shipment-anomalies/{id}/resolve", "fulfillment.correct"},
+		{"resolveShipmentAnomaly", "POST /api/v1/shipment-anomalies/{id}/resolve", "fulfillment.incidents.work"},
 		{"listAgedReservations", "GET /api/v1/inventory/aged-reservations", "inventory.aged.read"},
 		{"getCustomerDeliveryStats", "GET /api/v1/customers/{id}/delivery-stats", "customer.detail"},
 		{"recordPartialDelivery", "POST /api/v1/shipments/{id}/partial-delivery", "fulfillment.correct"},

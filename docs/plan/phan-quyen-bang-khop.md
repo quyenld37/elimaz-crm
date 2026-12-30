@@ -639,6 +639,7 @@ CTV, Hộp chat, Live theo plan từng module. Ngoài ra thêm hai dòng tiền 
 | Chăm sóc khách | Xem việc và lịch sử chăm sóc | `customer.care.read` | ready | GĐ, CHT, TNCS, CS, BH |
 | Chăm sóc khách | Làm việc, ghi kết quả chăm sóc | `customer.care.work` | ready | GĐ, CHT, TNCS, CS, BH |
 | Chăm sóc khách | Sửa kịch bản và phản hồi | `customer.care.manage` | ready | GĐ, CHT, TNCS |
+| Sự cố giao hàng | Ghi hàng mất/hỏng, kết quả hủy, đóng việc sự cố | `fulfillment.incidents.work` | ready | GĐ, CHT |
 | Cộng tác viên | Xem cộng tác viên, hoa hồng, kỳ chi | `affiliate.read` | ready | GĐ, CHT |
 | Cộng tác viên | Thêm, sửa, duyệt cộng tác viên | `affiliate.manage` | ready | GĐ, CHT |
 | Cộng tác viên | Gắn, đổi cộng tác viên của đơn chưa giao | `affiliate.attribution.manage` | ready | GĐ, CHT |

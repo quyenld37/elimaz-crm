@@ -2905,9 +2905,8 @@ type Handler interface {
 	// RecordShipmentLoss implements recordShipmentLoss operation.
 	//
 	// Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc,
-	// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm
-	// order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409
-	// invalid_transition.
+	// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo
+	// mất, hỏng hay vận đơn đã khép → 409 invalid_transition.
 	//
 	// POST /api/v1/shipments/{id}/loss
 	RecordShipmentLoss(ctx context.Context, req *RecordShipmentLossRequest, params RecordShipmentLossParams) (RecordShipmentLossRes, error)
@@ -3146,6 +3145,13 @@ type Handler interface {
 	//
 	// POST /api/v1/shipment-anomalies/{id}/resolve
 	ResolveShipmentAnomaly(ctx context.Context, req *ResolveShipmentAnomalyRequest, params ResolveShipmentAnomalyParams) (ResolveShipmentAnomalyRes, error)
+	// ResolveShipmentCancel implements resolveShipmentCancel operation.
+	//
+	// Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay
+	// đang mở → 409 invalid_transition.
+	//
+	// POST /api/v1/shipments/{id}/resolve-cancel
+	ResolveShipmentCancel(ctx context.Context, req *ResolveShipmentCancelRequest, params ResolveShipmentCancelParams) (ResolveShipmentCancelRes, error)
 	// ResolveShipmentCreate implements resolveShipmentCreate operation.
 	//
 	// Xử lý "không rõ hãng đã tạo vận đơn chưa" sau khi nhân viên tra trang hãng (Task

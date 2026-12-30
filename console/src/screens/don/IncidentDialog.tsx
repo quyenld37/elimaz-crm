@@ -5,8 +5,8 @@ import { CircleAlert, ExternalLink, PackageX, SearchCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
   resolveShipmentAnomaly,
+  resolveShipmentCancel,
   resolveShipmentCreate,
-  setShipmentManualStatus,
   type ShipmentReviewItem,
 } from "../../api";
 import { unwrap } from "../../app/errors";
@@ -163,11 +163,9 @@ function Created({ it, onClose }: Props) {
 function Cancelled({ it, onClose }: Props) {
   const done = useDone(it, onClose);
   const { carrier, title, todo } = incidentOf(it);
-  const write = useWriteAction((key, b: { to: "cancelled" | "shipping"; at: string; reason: string }) =>
-    unwrap(setShipmentManualStatus({ path: { id: it.shipmentId }, body: b, headers: { "Idempotency-Key": key } })),
+  const write = useWriteAction((key, b: { result: "cancelled" | "not_cancelled"; reason: string }) =>
+    unwrap(resolveShipmentCancel({ path: { id: it.shipmentId }, body: b, headers: { "Idempotency-Key": key } })),
   );
-  // Giờ ghi giữ nguyên cho mọi lần bấm lại, để lần sau dùng đúng khóa chống trùng của lần trước.
-  const [at] = useState(() => new Date().toISOString());
   return (
     <ResultDialog
       icon={SearchCheck}
@@ -185,7 +183,7 @@ function Cancelled({ it, onClose }: Props) {
           danger: true,
         },
         {
-          key: "shipping",
+          key: "not_cancelled",
           text: "Hãng không cho hủy",
           help: "Hàng đã lấy hoặc đang trên đường giao",
           after: ["Vận đơn sang Đang chuyển", "Đơn thôi chờ hủy, tiếp tục giao cho khách"],
@@ -196,9 +194,9 @@ function Cancelled({ it, onClose }: Props) {
       busy={write.pending}
       error={write.message}
       onClose={onClose}
-      onConfirm={(to, note) => {
-        void write.run({ to, at, reason: note === "" ? `Nhân viên đã tra trên trang ${carrier}` : note }).then((r) => {
-          done(r, to === "cancelled" ? `Đã ghi hãng hủy đơn ${it.orderCode}` : `Đơn ${it.orderCode} tiếp tục giao`);
+      onConfirm={(result, note) => {
+        void write.run({ result, reason: note === "" ? `Nhân viên đã tra trên trang ${carrier}` : note }).then((r) => {
+          done(r, result === "cancelled" ? `Đã ghi hãng hủy đơn ${it.orderCode}` : `Đơn ${it.orderCode} tiếp tục giao`);
         });
       }}
     />
@@ -251,7 +249,7 @@ function Handled({ it, onOpenOrder, onClose }: Props) {
         <NoteField
           id="da-xu-ly"
           label="Đã xử lý thế nào"
-          placeholder={`VD: ${carrier === "hãng" ? "Hãng" : carrier} nhận đền, hẹn ngày 05/01`}
+          placeholder={`VD: ${it.carrierKey === "self" ? "Đã tìm thấy, nhập lại kho" : `${carrier === "hãng" ? "Hãng" : carrier} nhận đền, hẹn`} ngày 05/01`}
           value={text}
           disabled={write.pending}
           onChange={setText}

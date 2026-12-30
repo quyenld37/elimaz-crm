@@ -27844,6 +27844,7 @@ func (*ErrorStatusCode) resetStaffPasswordRes()             {}
 func (*ErrorStatusCode) resolveAddressChangeRes()           {}
 func (*ErrorStatusCode) resolveOrderDuplicateRes()          {}
 func (*ErrorStatusCode) resolveShipmentAnomalyRes()         {}
+func (*ErrorStatusCode) resolveShipmentCancelRes()          {}
 func (*ErrorStatusCode) resolveShipmentCreateRes()          {}
 func (*ErrorStatusCode) restoreCustomerRes()                {}
 func (*ErrorStatusCode) restoreProductImageRes()            {}
@@ -63794,6 +63795,75 @@ func (s *ResolveShipmentAnomalyRequest) SetResolution(val string) {
 	s.Resolution = val
 }
 
+// Ref: #/components/schemas/ResolveShipmentCancelRequest
+type ResolveShipmentCancelRequest struct {
+	// Cancelled là hãng đã hủy; not_cancelled là hãng không cho hủy, vận đơn đi tiếp.
+	Result ResolveShipmentCancelRequestResult `json:"result"`
+	Reason string                             `json:"reason"`
+}
+
+// GetResult returns the value of Result.
+func (s *ResolveShipmentCancelRequest) GetResult() ResolveShipmentCancelRequestResult {
+	return s.Result
+}
+
+// GetReason returns the value of Reason.
+func (s *ResolveShipmentCancelRequest) GetReason() string {
+	return s.Reason
+}
+
+// SetResult sets the value of Result.
+func (s *ResolveShipmentCancelRequest) SetResult(val ResolveShipmentCancelRequestResult) {
+	s.Result = val
+}
+
+// SetReason sets the value of Reason.
+func (s *ResolveShipmentCancelRequest) SetReason(val string) {
+	s.Reason = val
+}
+
+// Cancelled là hãng đã hủy; not_cancelled là hãng không cho hủy, vận đơn đi tiếp.
+type ResolveShipmentCancelRequestResult string
+
+const (
+	ResolveShipmentCancelRequestResultCancelled    ResolveShipmentCancelRequestResult = "cancelled"
+	ResolveShipmentCancelRequestResultNotCancelled ResolveShipmentCancelRequestResult = "not_cancelled"
+)
+
+// AllValues returns all ResolveShipmentCancelRequestResult values.
+func (ResolveShipmentCancelRequestResult) AllValues() []ResolveShipmentCancelRequestResult {
+	return []ResolveShipmentCancelRequestResult{
+		ResolveShipmentCancelRequestResultCancelled,
+		ResolveShipmentCancelRequestResultNotCancelled,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ResolveShipmentCancelRequestResult) MarshalText() ([]byte, error) {
+	switch s {
+	case ResolveShipmentCancelRequestResultCancelled:
+		return []byte(s), nil
+	case ResolveShipmentCancelRequestResultNotCancelled:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ResolveShipmentCancelRequestResult) UnmarshalText(data []byte) error {
+	switch ResolveShipmentCancelRequestResult(data) {
+	case ResolveShipmentCancelRequestResultCancelled:
+		*s = ResolveShipmentCancelRequestResultCancelled
+		return nil
+	case ResolveShipmentCancelRequestResultNotCancelled:
+		*s = ResolveShipmentCancelRequestResultNotCancelled
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 // Ref: #/components/schemas/ResolveShipmentCreateRequest
 type ResolveShipmentCreateRequest struct {
 	Result ResolveShipmentCreateRequestResult `json:"result"`
@@ -70711,6 +70781,7 @@ func (*Shipment) recordPartialDeliveryRes()      {}
 func (*Shipment) recordShipmentLossRes()         {}
 func (*Shipment) requestShipmentReturnRes()      {}
 func (*Shipment) resendShipmentRes()             {}
+func (*Shipment) resolveShipmentCancelRes()      {}
 func (*Shipment) resolveShipmentCreateRes()      {}
 func (*Shipment) setShipmentManualStatusRes()    {}
 

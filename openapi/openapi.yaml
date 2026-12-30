@@ -6556,6 +6556,29 @@ paths:
                 $ref: "#/components/schemas/Shipment"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/shipments/{id}/resolve-cancel:
+    post:
+      operationId: resolveShipmentCancel
+      summary: 'Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay đang mở → 409 invalid_transition'
+      x-permission: fulfillment.incidents.work
+      parameters:
+        - $ref: "#/components/parameters/ShipmentID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResolveShipmentCancelRequest"
+      responses:
+        "200":
+          description: resolveShipmentCancel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Shipment"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/shipments/{id}/cancel:
     post:
       operationId: cancelShipment
@@ -7033,7 +7056,7 @@ paths:
     post:
       operationId: resolveShipmentAnomaly
       summary: 'Đóng một việc Cần xem kèm cách xử lý; in_doubt_create phải qua resolveShipmentCreate → 409 (Task M3-20)'
-      x-permission: fulfillment.correct
+      x-permission: fulfillment.incidents.work
       parameters:
         - $ref: "#/components/parameters/ShipmentAnomalyID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -7123,8 +7146,8 @@ paths:
   /api/v1/shipments/{id}/loss:
     post:
       operationId: recordShipmentLoss
-      summary: 'Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition'
-      x-permission: fulfillment.correct
+      summary: 'Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc, đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo mất, hỏng hay vận đơn đã khép → 409 invalid_transition'
+      x-permission: fulfillment.incidents.work
       parameters:
         - $ref: "#/components/parameters/ShipmentID"
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -24846,6 +24869,19 @@ components:
             $ref: "#/components/schemas/ShipmentEvent"
         nextCursor:
           type: string
+    ResolveShipmentCancelRequest:
+      type: object
+      additionalProperties: false
+      required: [result, reason]
+      properties:
+        result:
+          type: string
+          enum: [cancelled, not_cancelled]
+          description: cancelled là hãng đã hủy; not_cancelled là hãng không cho hủy, vận đơn đi tiếp
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
     ResolveShipmentCreateRequest:
       type: object
       additionalProperties: false

@@ -56,13 +56,15 @@ const (
 
 // ManualStatusInput là một lần nhân viên ghi tay trạng thái vận đơn: To (shipping, delivery_failed, delivered,
 // returning, cancelled), giờ hãng hay shop báo At, lý do Reason (bắt buộc), tiền COD đã thu CODCollected (chỉ khi
-// delivered), Version (có thì phải khớp). Authorize nil: không kiểm phạm vi (test).
+// delivered), Version (có thì phải khớp). CancelOnly: chỉ ghi kết quả của việc hủy tay đang mở, At là giờ của Service.
+// Authorize nil: không kiểm phạm vi (test).
 type ManualStatusInput struct {
 	To           Status
 	At           time.Time
 	Reason       string
 	CODCollected *int64
 	Version      *int64
+	CancelOnly   bool
 	Authorize    Authorize
 }
 
@@ -84,6 +86,9 @@ func (s *Service) SetManualStatus(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 		return ShipmentView{}, errNotWired
 	}
 	now := s.d.Now().UTC()
+	if in.CancelOnly {
+		in.At = now
+	}
 	if err := validManualInput(in, now); err != nil {
 		return ShipmentView{}, err
 	}
@@ -98,6 +103,9 @@ func (s *Service) SetManualStatus(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	open, err := q.StaffCancelTaskOpen(ctx, id)
 	if err != nil {
 		return ShipmentView{}, fmt.Errorf("đọc việc hủy tay của vận đơn: %w", err)
+	}
+	if in.CancelOnly && !open {
+		return ShipmentView{}, fmt.Errorf("vận đơn %s không có việc hủy tay: %w", id, ErrManualNotAllowed)
 	}
 	to := shipstate.Status(in.To)
 	if l.Status == string(StatusDelivered) && to == shipstate.Returning {

@@ -4152,9 +4152,8 @@ func (UnimplementedHandler) RecordPayment(ctx context.Context, req *RecordPaymen
 // RecordShipmentLoss implements recordShipmentLoss operation.
 //
 // Ghi kết quả khi hãng báo mất hay hỏng hàng: không về kho (mọi món thất lạc,
-// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận). Cần thêm
-// order.return.receive; hãng chưa báo mất, hỏng hay vận đơn đã khép → 409
-// invalid_transition.
+// đơn sang Đã hoàn) hay có về kho (đơn sang Đang hoàn, chờ kho nhận); hãng chưa báo
+// mất, hỏng hay vận đơn đã khép → 409 invalid_transition.
 //
 // POST /api/v1/shipments/{id}/loss
 func (UnimplementedHandler) RecordShipmentLoss(ctx context.Context, req *RecordShipmentLossRequest, params RecordShipmentLossParams) (r RecordShipmentLossRes, _ error) {
@@ -4483,6 +4482,16 @@ func (UnimplementedHandler) ResolveOrderDuplicate(ctx context.Context, req *Reso
 //
 // POST /api/v1/shipment-anomalies/{id}/resolve
 func (UnimplementedHandler) ResolveShipmentAnomaly(ctx context.Context, req *ResolveShipmentAnomalyRequest, params ResolveShipmentAnomalyParams) (r ResolveShipmentAnomalyRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ResolveShipmentCancel implements resolveShipmentCancel operation.
+//
+// Ghi kết quả hủy sau khi nhân viên tra trang hãng; vận đơn không có việc hủy tay
+// đang mở → 409 invalid_transition.
+//
+// POST /api/v1/shipments/{id}/resolve-cancel
+func (UnimplementedHandler) ResolveShipmentCancel(ctx context.Context, req *ResolveShipmentCancelRequest, params ResolveShipmentCancelParams) (r ResolveShipmentCancelRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
