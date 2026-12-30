@@ -47,4 +47,7 @@ var (
 	ErrRunNotReady = errors.New("reporting: lần chạy chưa có tệp")
 	// ErrRunExpired: tải tệp của lần chạy đã hết hạn (expired, quá expires_at, tệp đã xóa) (410 run_expired).
 	ErrRunExpired = errors.New("reporting: tệp của lần chạy đã hết hạn")
+	// ErrSavedLedgerNotFound: không có sổ đã lưu, của tenant khác, hay của người khác mà người xem không thấy được mọi
+	// Page (404 not_found, không lộ sự tồn tại).
+	ErrSavedLedgerNotFound = errors.New("reporting: không có sổ đã lưu")
 )

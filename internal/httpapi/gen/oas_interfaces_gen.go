@@ -961,6 +961,10 @@ type GetSalesRevenueRes interface {
 	getSalesRevenueRes()
 }
 
+type GetSavedLedgerRes interface {
+	getSavedLedgerRes()
+}
+
 type GetShipmentCodRes interface {
 	getShipmentCodRes()
 }
@@ -1437,6 +1441,10 @@ type ListSalesReportRunsRes interface {
 	listSalesReportRunsRes()
 }
 
+type ListSavedLedgersRes interface {
+	listSavedLedgersRes()
+}
+
 type ListServiceKeysRes interface {
 	listServiceKeysRes()
 }
@@ -1875,6 +1883,10 @@ type SaveLooksRes interface {
 
 type SavePrintTemplateRes interface {
 	savePrintTemplateRes()
+}
+
+type SaveSalesLedgerRes interface {
+	saveSalesLedgerRes()
 }
 
 type SaveWebCampaignRes interface {

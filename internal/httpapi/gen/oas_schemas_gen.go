@@ -27807,6 +27807,7 @@ func (*ErrorStatusCode) getSalesReportFiltersRes()          {}
 func (*ErrorStatusCode) getSalesReportRunFileRes()          {}
 func (*ErrorStatusCode) getSalesReportRunRes()              {}
 func (*ErrorStatusCode) getSalesRevenueRes()                {}
+func (*ErrorStatusCode) getSavedLedgerRes()                 {}
 func (*ErrorStatusCode) getShipmentCodRes()                 {}
 func (*ErrorStatusCode) getShipmentRes()                    {}
 func (*ErrorStatusCode) getShopProfileRes()                 {}
@@ -27925,6 +27926,7 @@ func (*ErrorStatusCode) listRolesRes()                      {}
 func (*ErrorStatusCode) listRolesToManageRes()              {}
 func (*ErrorStatusCode) listSalesOrdersDrilldownRes()       {}
 func (*ErrorStatusCode) listSalesReportRunsRes()            {}
+func (*ErrorStatusCode) listSavedLedgersRes()               {}
 func (*ErrorStatusCode) listServiceKeysRes()                {}
 func (*ErrorStatusCode) listShipmentAddressChangesRes()     {}
 func (*ErrorStatusCode) listShipmentEventsRes()             {}
@@ -28035,6 +28037,7 @@ func (*ErrorStatusCode) saveBannersRes()                    {}
 func (*ErrorStatusCode) saveBirthdaySettingsRes()           {}
 func (*ErrorStatusCode) saveLooksRes()                      {}
 func (*ErrorStatusCode) savePrintTemplateRes()              {}
+func (*ErrorStatusCode) saveSalesLedgerRes()                {}
 func (*ErrorStatusCode) saveWebCampaignRes()                {}
 func (*ErrorStatusCode) saveWebCarrierSettingsRes()         {}
 func (*ErrorStatusCode) saveWebsiteSettingsRes()            {}
@@ -35260,6 +35263,57 @@ func (s *LedgerEntryReasonCode) UnmarshalText(data []byte) error {
 		return nil
 	case LedgerEntryReasonCodeLineRemoved:
 		*s = LedgerEntryReasonCodeLineRemoved
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Mẫu sổ doanh thu của Thông tư 152/2025/TT-BTC: s1a không có thuế, s2a có GTGT và TNCN,
+// s2b chỉ có GTGT.
+// Ref: #/components/schemas/LedgerForm
+type LedgerForm string
+
+const (
+	LedgerFormS1a LedgerForm = "s1a"
+	LedgerFormS2a LedgerForm = "s2a"
+	LedgerFormS2b LedgerForm = "s2b"
+)
+
+// AllValues returns all LedgerForm values.
+func (LedgerForm) AllValues() []LedgerForm {
+	return []LedgerForm{
+		LedgerFormS1a,
+		LedgerFormS2a,
+		LedgerFormS2b,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LedgerForm) MarshalText() ([]byte, error) {
+	switch s {
+	case LedgerFormS1a:
+		return []byte(s), nil
+	case LedgerFormS2a:
+		return []byte(s), nil
+	case LedgerFormS2b:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LedgerForm) UnmarshalText(data []byte) error {
+	switch LedgerForm(data) {
+	case LedgerFormS1a:
+		*s = LedgerFormS1a
+		return nil
+	case LedgerFormS2a:
+		*s = LedgerFormS2a
+		return nil
+	case LedgerFormS2b:
+		*s = LedgerFormS2b
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -69333,6 +69387,88 @@ func (s *SaveBirthdaySettingsRequest) SetVersion(val int32) {
 	s.Version = val
 }
 
+// Ref: #/components/schemas/SaveLedgerRequest
+type SaveLedgerRequest struct {
+	Ledger  LedgerForm       `json:"ledger"`
+	From    time.Time        `json:"from"`
+	To      time.Time        `json:"to"`
+	Channel []OrderChannel   `json:"channel"`
+	VatRate OptLedgerTaxRate `json:"vatRate"`
+	PitRate OptLedgerTaxRate `json:"pitRate"`
+	// Tên nhóm ngành nghề in trên sổ có thuế; sổ s1a bỏ trống.
+	Industry OptString `json:"industry"`
+}
+
+// GetLedger returns the value of Ledger.
+func (s *SaveLedgerRequest) GetLedger() LedgerForm {
+	return s.Ledger
+}
+
+// GetFrom returns the value of From.
+func (s *SaveLedgerRequest) GetFrom() time.Time {
+	return s.From
+}
+
+// GetTo returns the value of To.
+func (s *SaveLedgerRequest) GetTo() time.Time {
+	return s.To
+}
+
+// GetChannel returns the value of Channel.
+func (s *SaveLedgerRequest) GetChannel() []OrderChannel {
+	return s.Channel
+}
+
+// GetVatRate returns the value of VatRate.
+func (s *SaveLedgerRequest) GetVatRate() OptLedgerTaxRate {
+	return s.VatRate
+}
+
+// GetPitRate returns the value of PitRate.
+func (s *SaveLedgerRequest) GetPitRate() OptLedgerTaxRate {
+	return s.PitRate
+}
+
+// GetIndustry returns the value of Industry.
+func (s *SaveLedgerRequest) GetIndustry() OptString {
+	return s.Industry
+}
+
+// SetLedger sets the value of Ledger.
+func (s *SaveLedgerRequest) SetLedger(val LedgerForm) {
+	s.Ledger = val
+}
+
+// SetFrom sets the value of From.
+func (s *SaveLedgerRequest) SetFrom(val time.Time) {
+	s.From = val
+}
+
+// SetTo sets the value of To.
+func (s *SaveLedgerRequest) SetTo(val time.Time) {
+	s.To = val
+}
+
+// SetChannel sets the value of Channel.
+func (s *SaveLedgerRequest) SetChannel(val []OrderChannel) {
+	s.Channel = val
+}
+
+// SetVatRate sets the value of VatRate.
+func (s *SaveLedgerRequest) SetVatRate(val OptLedgerTaxRate) {
+	s.VatRate = val
+}
+
+// SetPitRate sets the value of PitRate.
+func (s *SaveLedgerRequest) SetPitRate(val OptLedgerTaxRate) {
+	s.PitRate = val
+}
+
+// SetIndustry sets the value of Industry.
+func (s *SaveLedgerRequest) SetIndustry(val OptString) {
+	s.Industry = val
+}
+
 // Ref: #/components/schemas/SaveLooksRequest
 type SaveLooksRequest struct {
 	Revision int32  `json:"revision"`
@@ -69459,6 +69595,205 @@ func (s *SaveWebCarrierSettingsRequest) SetFallbackFee(val OptMoney) {
 func (s *SaveWebCarrierSettingsRequest) SetVersion(val int32) {
 	s.Version = val
 }
+
+// Một sổ đã lưu, không kèm các dòng. vatRate, pitRate và vat, pit của total chỉ có
+// khi sổ có cột thuế đó. total.shipping là 0 ở danh sách (chỉ có khi lưu và khi
+// đọc một sổ).
+// Ref: #/components/schemas/SavedLedger
+type SavedLedger struct {
+	ID       uuid.UUID        `json:"id"`
+	Ledger   LedgerForm       `json:"ledger"`
+	Period   ReportPeriod     `json:"period"`
+	Channel  []OrderChannel   `json:"channel"`
+	VatRate  OptLedgerTaxRate `json:"vatRate"`
+	PitRate  OptLedgerTaxRate `json:"pitRate"`
+	Industry string           `json:"industry"`
+	RowCount int              `json:"rowCount"`
+	Total    SalesLedgerTotal `json:"total"`
+	// True: sổ gồm đơn của cả shop; false: người lưu chỉ có quyền trên một số Page
+	// nên sổ chỉ gồm đơn của các Page đó.
+	FullScope   bool      `json:"fullScope"`
+	SavedBy     uuid.UUID `json:"savedBy"`
+	SavedByName string    `json:"savedByName"`
+	SavedAt     time.Time `json:"savedAt"`
+}
+
+// GetID returns the value of ID.
+func (s *SavedLedger) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetLedger returns the value of Ledger.
+func (s *SavedLedger) GetLedger() LedgerForm {
+	return s.Ledger
+}
+
+// GetPeriod returns the value of Period.
+func (s *SavedLedger) GetPeriod() ReportPeriod {
+	return s.Period
+}
+
+// GetChannel returns the value of Channel.
+func (s *SavedLedger) GetChannel() []OrderChannel {
+	return s.Channel
+}
+
+// GetVatRate returns the value of VatRate.
+func (s *SavedLedger) GetVatRate() OptLedgerTaxRate {
+	return s.VatRate
+}
+
+// GetPitRate returns the value of PitRate.
+func (s *SavedLedger) GetPitRate() OptLedgerTaxRate {
+	return s.PitRate
+}
+
+// GetIndustry returns the value of Industry.
+func (s *SavedLedger) GetIndustry() string {
+	return s.Industry
+}
+
+// GetRowCount returns the value of RowCount.
+func (s *SavedLedger) GetRowCount() int {
+	return s.RowCount
+}
+
+// GetTotal returns the value of Total.
+func (s *SavedLedger) GetTotal() SalesLedgerTotal {
+	return s.Total
+}
+
+// GetFullScope returns the value of FullScope.
+func (s *SavedLedger) GetFullScope() bool {
+	return s.FullScope
+}
+
+// GetSavedBy returns the value of SavedBy.
+func (s *SavedLedger) GetSavedBy() uuid.UUID {
+	return s.SavedBy
+}
+
+// GetSavedByName returns the value of SavedByName.
+func (s *SavedLedger) GetSavedByName() string {
+	return s.SavedByName
+}
+
+// GetSavedAt returns the value of SavedAt.
+func (s *SavedLedger) GetSavedAt() time.Time {
+	return s.SavedAt
+}
+
+// SetID sets the value of ID.
+func (s *SavedLedger) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetLedger sets the value of Ledger.
+func (s *SavedLedger) SetLedger(val LedgerForm) {
+	s.Ledger = val
+}
+
+// SetPeriod sets the value of Period.
+func (s *SavedLedger) SetPeriod(val ReportPeriod) {
+	s.Period = val
+}
+
+// SetChannel sets the value of Channel.
+func (s *SavedLedger) SetChannel(val []OrderChannel) {
+	s.Channel = val
+}
+
+// SetVatRate sets the value of VatRate.
+func (s *SavedLedger) SetVatRate(val OptLedgerTaxRate) {
+	s.VatRate = val
+}
+
+// SetPitRate sets the value of PitRate.
+func (s *SavedLedger) SetPitRate(val OptLedgerTaxRate) {
+	s.PitRate = val
+}
+
+// SetIndustry sets the value of Industry.
+func (s *SavedLedger) SetIndustry(val string) {
+	s.Industry = val
+}
+
+// SetRowCount sets the value of RowCount.
+func (s *SavedLedger) SetRowCount(val int) {
+	s.RowCount = val
+}
+
+// SetTotal sets the value of Total.
+func (s *SavedLedger) SetTotal(val SalesLedgerTotal) {
+	s.Total = val
+}
+
+// SetFullScope sets the value of FullScope.
+func (s *SavedLedger) SetFullScope(val bool) {
+	s.FullScope = val
+}
+
+// SetSavedBy sets the value of SavedBy.
+func (s *SavedLedger) SetSavedBy(val uuid.UUID) {
+	s.SavedBy = val
+}
+
+// SetSavedByName sets the value of SavedByName.
+func (s *SavedLedger) SetSavedByName(val string) {
+	s.SavedByName = val
+}
+
+// SetSavedAt sets the value of SavedAt.
+func (s *SavedLedger) SetSavedAt(val time.Time) {
+	s.SavedAt = val
+}
+
+func (*SavedLedger) saveSalesLedgerRes() {}
+
+// Ref: #/components/schemas/SavedLedgerDetail
+type SavedLedgerDetail struct {
+	Saved  SavedLedger       `json:"saved"`
+	Report SalesLedgerReport `json:"report"`
+}
+
+// GetSaved returns the value of Saved.
+func (s *SavedLedgerDetail) GetSaved() SavedLedger {
+	return s.Saved
+}
+
+// GetReport returns the value of Report.
+func (s *SavedLedgerDetail) GetReport() SalesLedgerReport {
+	return s.Report
+}
+
+// SetSaved sets the value of Saved.
+func (s *SavedLedgerDetail) SetSaved(val SavedLedger) {
+	s.Saved = val
+}
+
+// SetReport sets the value of Report.
+func (s *SavedLedgerDetail) SetReport(val SalesLedgerReport) {
+	s.Report = val
+}
+
+func (*SavedLedgerDetail) getSavedLedgerRes() {}
+
+// Ref: #/components/schemas/SavedLedgerList
+type SavedLedgerList struct {
+	Items []SavedLedger `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *SavedLedgerList) GetItems() []SavedLedger {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *SavedLedgerList) SetItems(val []SavedLedger) {
+	s.Items = val
+}
+
+func (*SavedLedgerList) listSavedLedgersRes() {}
 
 // Ref: #/components/schemas/Scope
 type Scope struct {

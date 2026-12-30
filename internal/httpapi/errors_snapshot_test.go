@@ -303,6 +303,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"reporting.ErrForbidden", reporting.ErrForbidden, http.StatusForbidden, "forbidden"},
 		{"reporting.ErrTooManyRuns", reporting.ErrTooManyRuns, http.StatusTooManyRequests, "too_many_runs"},
 		{"reporting.ErrRunNotFound", reporting.ErrRunNotFound, http.StatusNotFound, "run_not_found"},
+		{"reporting.ErrSavedLedgerNotFound", reporting.ErrSavedLedgerNotFound, http.StatusNotFound, "not_found"},
 		{"reporting.ErrRunNotReady", reporting.ErrRunNotReady, http.StatusConflict, "run_not_ready"},
 		{"reporting.ErrRunExpired", reporting.ErrRunExpired, http.StatusGone, "run_expired"},
 		{"reporting.ErrRunInProgress", reporting.ErrRunInProgress, http.StatusConflict, "run_in_progress"},
