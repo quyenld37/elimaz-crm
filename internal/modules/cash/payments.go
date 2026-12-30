@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"elimaz.com.vn/crm/internal/modules/cash/internal/refunds"
 	"elimaz.com.vn/crm/internal/modules/cash/internal/store"
@@ -100,7 +101,7 @@ type PaymentInput struct {
 }
 
 // PaymentView là một phiếu đã ghi (thu: Amount > 0; chi hoàn: Method refund, Amount < 0, RefundObligationID có; giảm cọc,
-// chuyển khoản đã ghi: cùng phương thức, Amount < 0).
+// chuyển khoản đã ghi: cùng phương thức, Amount < 0). ActorID nil: hệ thống ghi.
 type PaymentView struct {
 	ID, OrderID        uuid.UUID
 	Method             string
@@ -108,7 +109,7 @@ type PaymentView struct {
 	Reference          string
 	RefundObligationID *uuid.UUID
 	ReceivedAt         time.Time
-	ActorID            uuid.UUID
+	ActorID            *uuid.UUID
 	CreatedAt          time.Time
 }
 
@@ -213,7 +214,7 @@ func (s *Service) record(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, in 
 	}
 	p, err := q.InsertPayment(ctx, store.InsertPaymentParams{
 		OrderID: in.OrderID, Method: in.Method, Amount: in.Amount, Reference: in.Reference, ReceivedAt: received,
-		ActorID: a.ID,
+		ActorType: a.Type, ActorID: paymentActorID(a),
 	})
 	if err != nil {
 		return PaymentView{}, fmt.Errorf("ghi phiếu thu: %w", err)
@@ -240,6 +241,12 @@ func (s *Service) applyTotals(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID
 		return fmt.Errorf("đẩy tổng đã thanh toán về đơn: %w", err)
 	}
 	return nil
+}
+
+// paymentActorID là actor_id của phiếu do a ghi: hệ thống (ID uuid.Nil) → NULL. Staff thiếu ID hay system có ID bị ràng buộc
+// payments_actor_check chặn.
+func paymentActorID(a Actor) pgtype.UUID {
+	return pgtype.UUID{Bytes: a.ID, Valid: a.ID != uuid.Nil}
 }
 
 // orderActor là tác nhân của order cho người ghi a của tenantID.
@@ -282,7 +289,11 @@ const maxListLimit = 100
 func paymentView(p store.CashPayment) PaymentView {
 	v := PaymentView{
 		ID: p.ID, OrderID: p.OrderID, Method: p.Method, Amount: p.Amount, Reference: p.Reference, ReceivedAt: p.ReceivedAt,
-		ActorID: p.ActorID, CreatedAt: p.CreatedAt,
+		CreatedAt: p.CreatedAt,
+	}
+	if p.ActorID.Valid {
+		id := uuid.UUID(p.ActorID.Bytes)
+		v.ActorID = &id
 	}
 	if p.RefundObligationID.Valid {
 		id := uuid.UUID(p.RefundObligationID.Bytes)

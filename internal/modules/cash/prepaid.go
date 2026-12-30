@@ -123,7 +123,8 @@ func (s *Service) writePrepaid(
 			continue
 		}
 		p, err := q.InsertPayment(ctx, store.InsertPaymentParams{
-			OrderID: orderID, Method: m.method, Amount: m.amount, ReceivedAt: now, ActorID: a.ID, IsCorrection: m.amount < 0,
+			OrderID: orderID, Method: m.method, Amount: m.amount, ReceivedAt: now, ActorType: a.Type, ActorID: paymentActorID(a),
+			IsCorrection: m.amount < 0,
 		})
 		if err != nil {
 			return fmt.Errorf("ghi phiếu trả trước: %w", err)
