@@ -199,7 +199,7 @@ export function bulkSummary(
   what: InvoiceAct,
   // `deleted`: Tạo lại gặp đơn không còn Thành công thì máy chủ xóa hóa đơn (người có quyền xóa nháp), số này nằm trong
   // `done`. Trường tùy chọn tới khi hợp đồng sinh lại có nó.
-  r: InvoiceBulkResult & { deleted?: number },
+  r: InvoiceBulkResult,
 ): { tone: "success" | "warning" | "error"; title: string; description?: string } {
   const deleted = r.deleted ?? 0;
   const rebuilt = r.done - deleted;
