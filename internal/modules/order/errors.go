@@ -59,6 +59,10 @@ var (
 	ErrQtyMismatch = errors.New("order: số lượng nhận không khớp phiếu trả")
 	// ErrReturnNotAllowed: đơn không ở trạng thái cho tạo phiếu trả, hoặc phiếu không ở trạng thái cho việc này.
 	ErrReturnNotAllowed = errors.New("order: không trả hàng được")
+	// ErrStoreSaleReturned: mọi món của hóa đơn tại quầy đã trả hết.
+	ErrStoreSaleReturned = errors.New("order: hóa đơn đã trả hết")
+	// ErrReturnFeeExceeds: phí trả hàng ở quầy lớn hơn tiền hàng trả.
+	ErrReturnFeeExceeds = errors.New("order: phí trả hàng lớn hơn tiền hàng trả")
 	// ErrSettingOutOfRange: cài đặt đơn ngoài khoảng cho phép; chi tiết (tên trường) là *SettingOutOfRangeError.
 	ErrSettingOutOfRange = errors.New("order: cài đặt ngoài khoảng cho phép")
 	// ErrTrafficSourceNameTaken: đã có nguồn đơn cùng tên trong shop (Task M2-15).

@@ -152,6 +152,33 @@ func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	return getObligation(ctx, q, obligationID)
 }
 
+// PayReturnNow trả tiền amount (> 0) của phiếu khách trả returnID (đơn orderID) ngay trong tx tạo phiếu (trả hàng tại quầy): khóa đơn,
+// mở nghĩa vụ customer_return rồi chi đủ bằng PayRefund. Nghĩa vụ có khóa (đơn, nguồn, phiếu), nên consumer nghe
+// order.returned sau đó thấy đã có và không mở thêm. Phiếu đã có nghĩa vụ → ErrObligationClosed.
+func (s *Service) PayReturnNow(ctx context.Context, tx pgx.Tx, tenantID, orderID, returnID uuid.UUID, amount int64, reference string,
+	a Actor,
+) error {
+	if _, err := lockPaymentOrder(ctx, tx, orderID); err != nil {
+		return err
+	}
+	q, ret := store.New(tx), pgtype.UUID{Bytes: returnID, Valid: true}
+	n, err := q.InsertRefundObligation(ctx, store.InsertRefundObligationParams{
+		OrderID: orderID, ReturnID: ret, Source: RefundCustomerReturn, Amount: amount,
+	})
+	if err != nil {
+		return fmt.Errorf("mở nghĩa vụ hoàn của phiếu trả: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: phiếu trả %s", ErrObligationClosed, returnID)
+	}
+	ob, err := q.LockRefundOf(ctx, store.LockRefundOfParams{OrderID: orderID, Source: RefundCustomerReturn, ReturnID: ret})
+	if err != nil {
+		return fmt.Errorf("khóa nghĩa vụ hoàn của phiếu trả: %w", err)
+	}
+	_, err = s.PayRefund(ctx, tx, tenantID, ob.ID, amount, reference, a)
+	return err
+}
+
 // pushPaid đẩy tiền khách còn trả cho đơn orderID (đang thu tiền) về đơn sau khi chi hoàn phần trả thừa. Đơn đã giao mà lần
 // đẩy làm COD đổi (đơn thay thế giao một phần, hoàn tiền món cũ chưa dùng) → giữ nguyên tiền của đơn, hãng đã thu xong.
 func (s *Service) pushPaid(ctx context.Context, tx pgx.Tx, tenantID, orderID uuid.UUID, a Actor, now time.Time) error {

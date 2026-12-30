@@ -28,18 +28,14 @@ const posSaleKeyPrefix = "elimaz-crm/pos.sale:"
 //
 //nolint:ireturn // chữ ký do ogen sinh (gen.Handler)
 func (h *handler) CreatePosSale(ctx context.Context, req *gen.CreatePosSaleRequest, params gen.CreatePosSaleParams) (gen.CreatePosSaleRes, error) {
-	if h.d.Cash == nil {
-		return nil, errNoCash
+	till, err := h.posTill()
+	if err != nil {
+		return nil, err
 	}
-	till := pos.Till{Orders: h.orderWriter(), Customers: h.customerWriter(), Cash: h.d.Cash}
 	in := posSaleInput(req)
 	return posWrite(ctx, h, "bán tại quầy", func(tx pgx.Tx, u identity.AuthUser) (*gen.PosSale, error) {
-		wh, err := inventory.DefaultWarehouse(ctx, tx)
-		if err != nil {
-			return nil, fmt.Errorf("đọc kho chính: %w", err)
-		}
-		if !u.InWarehouse(wh) {
-			return nil, errForbiddenTarget
+		if err := requirePosWarehouse(ctx, tx, u); err != nil {
+			return nil, err
 		}
 		if in.SellerID != nil {
 			names, err := staffNames(ctx, tx, []uuid.UUID{*in.SellerID})
@@ -64,11 +60,33 @@ func (h *handler) CreatePosSale(ctx context.Context, req *gen.CreatePosSaleReque
 	})
 }
 
+func (h *handler) posTill() (pos.Till, error) {
+	if h.d.Cash == nil {
+		return pos.Till{}, errNoCash
+	}
+	return pos.Till{Orders: h.orderWriter(), Customers: h.customerWriter(), Cash: h.d.Cash}, nil
+}
+
+// requirePosWarehouse: quầy bán, nhận trả ở kho chính; người bị giới hạn kho mà không có kho chính → errForbiddenTarget.
+func requirePosWarehouse(ctx context.Context, tx pgx.Tx, u identity.AuthUser) error {
+	wh, err := inventory.DefaultWarehouse(ctx, tx)
+	if err != nil {
+		return fmt.Errorf("đọc kho chính: %w", err)
+	}
+	if !u.InWarehouse(wh) {
+		return errForbiddenTarget
+	}
+	return nil
+}
+
 // posSaleAudit là phần "sau" của audit: đơn, tiền thu, giảm tay, dòng bán khác giá.
 func posSaleAudit(s pos.Sale, in pos.SaleInput) map[string]any {
 	after := s.Order.AuditFields()
 	after["shiftId"], after["change"] = s.ShiftID.String(), s.Change
 	after["cash"], after["bankTransfer"], after["tendered"] = in.Payment.Cash, in.Payment.BankTransfer, in.Payment.Tendered
+	if in.Credit != nil {
+		after["returnCredit"], after["creditReturnId"] = in.Credit.Amount, in.Credit.ReturnID.String()
+	}
 	after["orderDiscount"], after["couponDiscount"] = in.OrderDiscount, in.CouponDiscount
 	var lines int64
 	for _, l := range in.Lines {
@@ -94,6 +112,9 @@ func posSaleInput(req *gen.CreatePosSaleRequest) pos.SaleInput {
 			VariantID: l.VariantId, Qty: l.Qty, UnitPrice: int64(l.UnitPrice), PriceTyped: l.PriceTyped.Or(false),
 			LineDiscount: int64(l.LineDiscount),
 		})
+	}
+	if c, ok := req.ReturnCredit.Get(); ok {
+		in.Credit = &pos.ReturnCredit{ReturnID: c.ReturnId, Amount: c.Amount}
 	}
 	if c, ok := req.Customer.Get(); ok {
 		in.Customer = pos.SaleCustomer{
@@ -125,15 +146,16 @@ func (h *handler) ListPosSales(ctx context.Context, params gen.ListPosSalesParam
 		if err != nil {
 			return nil, err //nolint:wrapcheck // careRead bọc
 		}
-		out := &gen.PosBillPage{}
-		if out.Items, err = h.posBills(ctx, tx, rows); err != nil {
-			return nil, err
-		}
-		if next != nil {
-			out.NextCursor = gen.NewOptString(customer.ListCursor{CreatedAt: next.At, ID: next.ID}.String())
-		}
-		return out, nil
+		items, err := h.posBills(ctx, tx, rows)
+		return &gen.PosBillPage{Items: items, NextCursor: posNextCursor(next)}, err
 	})
+}
+
+func posNextCursor(c *queries.PosSaleCursor) (out gen.OptString) {
+	if c != nil {
+		out.SetTo(customer.ListCursor{CreatedAt: c.At, ID: c.ID}.String())
+	}
+	return out
 }
 
 // GetPosSale (GET /api/v1/pos/sales/{id}).
@@ -192,29 +214,42 @@ func posSaleFilter(ctx context.Context, tx pgx.Tx, params gen.ListPosSalesParams
 	return f, nil
 }
 
-// posBills đổi hóa đơn sang JSON, đường dẫn ảnh lấy một lần cho cả trang. Chưa có phiếu trả tại quầy (PR Q-4): returnState luôn
-// là none.
+// posBills đổi hóa đơn sang JSON, đường dẫn ảnh lấy một lần cho cả trang.
 func (h *handler) posBills(ctx context.Context, tx pgx.Tx, rows []queries.PosSale) ([]gen.PosBill, error) {
-	var thumbs []*queries.OrderThumb
-	for _, s := range rows {
-		for _, l := range s.Lines {
-			thumbs = append(thumbs, l.Thumb)
-		}
-	}
-	imgs, err := h.thumbImages(ctx, tx, thumbs)
-	if err != nil {
-		return nil, err
-	}
 	out := make([]gen.PosBill, len(rows))
+	var thumbs lineThumbs
 	for i, s := range rows {
 		out[i] = posBillOut(s)
 		for j, l := range s.Lines {
-			if l.Thumb != nil { // imgs xếp đúng thứ tự duyệt ở trên
-				out[i].Lines[j].Thumbnail, imgs = gen.NewOptProductCover(coverOut(imgs[0])), imgs[1:]
-			}
+			thumbs.add(l.Thumb, &out[i].Lines[j].Thumbnail)
 		}
 	}
-	return out, nil
+	return out, h.fillThumbs(ctx, tx, thumbs)
+}
+
+// lineThumbs là ảnh của các dòng hàng trong một câu trả lời, mỗi ảnh kèm chỗ ghi đường dẫn.
+type lineThumbs struct {
+	thumbs []*queries.OrderThumb
+	into   []*gen.OptProductCover
+}
+
+// add bỏ qua dòng chưa có ảnh.
+func (t *lineThumbs) add(thumb *queries.OrderThumb, into *gen.OptProductCover) {
+	if thumb != nil {
+		t.thumbs, t.into = append(t.thumbs, thumb), append(t.into, into)
+	}
+}
+
+// fillThumbs lấy đường dẫn của mọi ảnh trong một lần rồi ghi vào chỗ của từng ảnh.
+func (h *handler) fillThumbs(ctx context.Context, tx pgx.Tx, t lineThumbs) error {
+	imgs, err := h.thumbImages(ctx, tx, t.thumbs)
+	if err != nil {
+		return err
+	}
+	for i, img := range imgs {
+		t.into[i].SetTo(coverOut(img))
+	}
+	return nil
 }
 
 func posBillOut(s queries.PosSale) gen.PosBill {
@@ -227,7 +262,7 @@ func posBillOut(s queries.PosSale) gen.PosBill {
 			Change: gen.Money(s.Change), ReturnCredit: gen.Money(s.ReturnCredit),
 		},
 		Note: s.Note, ShiftId: s.ShiftID, ShiftOpenedAt: s.ShiftOpenedAt, Lines: make([]gen.PosBillLine, len(s.Lines)),
-		ReturnState: gen.PosBillReturnStateNone, Returns: []gen.PosBillReturnsItem{},
+		ReturnState: gen.PosBillReturnState(s.ReturnState()), Returns: make([]gen.PosBillReturnsItem, len(s.Returns)),
 		History: []gen.PosBillHistoryItem{{At: s.At, ByName: s.CreatedByName, Text: "Lập hóa đơn"}},
 	}
 	if s.CustomerID != nil {
@@ -236,6 +271,13 @@ func posBillOut(s queries.PosSale) gen.PosBill {
 	if s.CustomerPhone != "" {
 		b.CustomerPhone = gen.NewOptString(s.CustomerPhone)
 	}
+	if s.CreditFrom != nil {
+		b.CreditFrom = gen.NewOptPosRef(gen.PosRef{ID: s.CreditFrom.ID, Code: s.CreditFrom.Code})
+	}
+	for i, r := range s.Returns {
+		b.Returns[i] = gen.PosBillReturnsItem{ID: r.ID, Code: r.Code, RefundAmount: gen.Money(r.RefundAmount), CreatedAt: r.At}
+		b.History = append(b.History, gen.PosBillHistoryItem{At: r.At, ByName: r.ByName, Text: "Trả hàng, phiếu " + r.Code})
+	}
 	if s.CouponCode != "" {
 		b.CouponCode = gen.NewOptString(s.CouponCode)
 	}
@@ -243,6 +285,7 @@ func posBillOut(s queries.PosSale) gen.PosBill {
 		b.Lines[i] = gen.PosBillLine{
 			ID: l.ID, VariantId: l.VariantID, Sku: l.SKU, Name: l.Name, Color: l.Color, Size: l.Size, Qty: l.Qty,
 			UnitPrice: gen.Money(l.UnitPrice), Discount: gen.Money(l.Discount), Total: gen.Money(l.Total), NetTotal: gen.Money(l.NetTotal),
+			ReturnedQty: l.ReturnedQty, Refunded: gen.Money(l.Refunded),
 		}
 	}
 	return b

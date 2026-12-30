@@ -253,8 +253,8 @@ Plan: `../tich-diem.md`, `tich-diem-may-chu.md`. Chủ shop giao triển khai 30
 | TD-2 | Hạng khách | Opus | 🔄 Đang làm | 30/12 | Pull request 367: reviewer ĐẠT, chờ CI |
 | TD-3 | Sổ điểm, số dư, tặng/trừ tay | Opus | 🔄 Đang làm | 30/12 | Pull request 369: reviewer ĐẠT, chờ CI |
 | TD-4 | Cộng, trừ điểm theo đơn | Opus | ✅ Đã pass | 30/12 | Pull request 377: CI xanh, đã gộp. Migration `0888_promotion_point_cause.sql` |
-| TD-5 | Tiêu điểm trong đơn | Opus | 🔄 Đang làm | 30/12 | Nhánh `feat/td-5-tieu-diem-3012`, migration `0890_order_points.sql`; chờ reviewer và CI |
-| TD-6 | Báo cáo doanh thu, kiểm hoa hồng CTV | Sonnet | ⬜ Chưa |  |  |
+| TD-5 | Tiêu điểm trong đơn | Opus | ✅ Đã pass | 30/12 | Pull request 381: đã gộp. Migration `0890_order_points.sql` |
+| TD-6 | Báo cáo doanh thu, kiểm hoa hồng CTV | Opus | ✅ Đã pass | 30/12 | Pull request 389: đã gộp. Migration `0893_orders_v_points.sql`. Cả module lên trang thật bản `0e2691348`, chạy thử trọn luồng đạt |
 | Màn 9 | Nối API thật, chạy thử trọn luồng | Opus | ⬜ Chưa |  |  |
 
 ## Đối soát COD
@@ -284,8 +284,8 @@ Plan: `../kenh-ban.md` Phần A, `kenh-ban-quay-may-chu.md`. Màn A1 đến A8: 
 |---|---|---|---|---|---|
 | Q-1 | Kênh `store` | Sonnet | ✅ Đã pass | 30/12 | Pull request 373: reviewer ĐẠT, CI xanh; đã gộp. Ba quyền chuyển sang Q-2, Q-3, Q-4 |
 | Q-2 | Sổ ca | Opus | ✅ Đã pass | 30/12 | Pull request 375: reviewer ĐẠT, CI xanh; đã gộp |
-| Q-3 | Lệnh bán, danh sách và chi tiết hóa đơn | Opus | 🔄 Đang làm | 30/12 | Nhánh `feat/kenh-ban-q3-lenh-ban`; chờ `reviewer`, CI |
-| Q-4 | Trả hàng tại quầy, đổi hàng | Opus | ⬜ Chưa | | |
+| Q-3 | Lệnh bán, danh sách và chi tiết hóa đơn | Opus | ✅ Đã pass | 30/12 | Pull request 382: reviewer ĐẠT, CI xanh; đã gộp |
+| Q-4 | Trả hàng tại quầy, đổi hàng | Opus | 🔄 Đang làm | 30/12 | Nhánh `feat/kenh-ban-q4-tra-doi`; chờ `reviewer`, CI |
 | Q-5 | Kiểu phiếu kho, mẫu in | Sonnet | ⬜ Chưa | | |
 | Q-6 | Nối màn | Opus | ⬜ Chưa | | |
 | Q-7 | Chạy thử trọn luồng trên trang thật | Opus | ⬜ Chưa | | |

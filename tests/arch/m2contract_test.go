@@ -137,7 +137,7 @@ func TestM2Contract_ViewsDoc(t *testing.T) {
 			"traffic_source_id, conversation_id, external_ref, order_type, warehouse_id, ship_phone, address_complete, " +
 			"subtotal, line_discount_total, order_discount, coupon_discount, discount_total, shipping_fee_charged, " +
 			"prepaid_total, created_by, care_by, confirmed_at, cancelled_at, cancel_reason, draft_expires_at, " +
-			"duplicate_suspect, version, ship_phone_reversed, updated_at, cancelled_via_carrier, referral_ref, cancel_kind, deleted_at, website_id", // M3 119, M5 196, 593, CTV 284, kiểu hủy 0802, xóa đơn 0804, website 0866 nối cuối (Q-X2)
+			"duplicate_suspect, version, ship_phone_reversed, updated_at, cancelled_via_carrier, referral_ref, cancel_kind, deleted_at, website_id, points_discount", // M3 119, M5 196, 593, CTV 284, kiểu hủy 0802, xóa đơn 0804, website 0866, điểm 0893 nối cuối (Q-X2)
 		"customer.customer_identities_v": "tenant_id, id, customer_id, kind, scope, value, verified_at, source, created_at",
 		"customer.customer_addresses_v":  "tenant_id, id, customer_id, recipient_name, phone, province_code, ward_code, street, is_default",
 		"customer.customer_tags_v":       "tenant_id, id, name, color",
@@ -147,7 +147,7 @@ func TestM2Contract_ViewsDoc(t *testing.T) {
 		"ord.order_status_history_v": "id, tenant_id, order_id, from_status, to_status, from_pending, to_pending, actor_type, " +
 			"actor_id, reason, occurred_at, recorded_at",
 		"ord.returns_v": "id, tenant_id, code, order_id, shipment_id, kind, status, refund_amount, replacement_order_id, " +
-			"received_at, created_at, return_fee, return_order_id, carrier_fault", // cuối: 0836 (ADR-52), 0876
+			"received_at, created_at, return_fee, return_order_id, carrier_fault, reason", // cuối: 0836 (ADR-52), 0876, 0891
 		// M3 Task 92 nối ba cột số lượng vào cuối (Q-X2: chỉ thêm cuối).
 		"ord.return_items_v": "id, tenant_id, return_id, order_item_id, quantity, condition, refund_amount, " +
 			"sellable_qty, damaged_qty, missing_qty",

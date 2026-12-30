@@ -54,8 +54,14 @@ Làn màn hình (dữ liệu giả):
 
 Làn máy chủ (vùng tiền, viết plan kỹ thuật trước khi làm):
 
-- [ ] 8. Sổ điểm, cài đặt, hạng; cộng trừ theo đơn; tiêu điểm trong đơn; hoa hồng CTV và báo cáo
-- [ ] 9. Nối API, chạy thử trọn luồng trên máy chủ thật
+- [x] 8. Sổ điểm, cài đặt, hạng; cộng trừ theo đơn; tiêu điểm trong đơn; hoa hồng CTV và báo cáo (30/12, pull request 356,
+  367, 369, 377, 381, 389 đã gộp)
+- [x] 9. Nối API, chạy thử trọn luồng trên máy chủ thật (30/12, bản `0e2691348` trên `crm.elimaz.com.vn`). Khách thử
+  "TEST Tích điểm 3012" (KH000601): bật chương trình; tặng tay 1.000 điểm; đơn DH77120202 tiêu 798 điểm (tối đa 20% của
+  399.000đ) giảm 79.800đ; giao thành công cộng 31 điểm; sửa đơn DH67727230 tiêu 200 điểm rồi hủy, điểm trả lại 200; trả
+  hàng đơn DH77120202 hoàn 319.200đ và trừ lại 31 điểm; đơn DH93462376 tiêu 200 điểm giao thành công cộng 37 điểm, cột
+  Tiêu điểm của Báo cáo doanh thu ngày 30/12 hiện 20.000đ. Chưa thử: hạng lên Bạc trở lên, đổi hàng, giao một phần, tiêu
+  điểm cùng mã giảm giá, hoa hồng CTV trên đơn tiêu điểm, màn ở 375.
 
 **Đang khóa:**
 
@@ -219,7 +225,7 @@ vị trí của Nhanh, sau Chiết khấu. Doanh thu = Doanh số − Chiết kh
 
 **Bấm từng bước:** không có thao tác mới. **Khóa gì:** báo cáo riêng về điểm (điểm đã phát, đang treo).
 
-**Khi lỗi:** như quy ước chung. **API và cách kiểm:** báo cáo doanh thu thêm trường `pointsDiscount`. Kiểm: tổng Tiêu
+**Khi lỗi:** như quy ước chung. **API và cách kiểm:** báo cáo doanh thu thêm trường `points`. Kiểm: tổng Tiêu
 điểm trong kỳ bằng tổng các dòng "Tiêu điểm" của Sổ điểm trừ phần đã trả lại.
 
 ## Việc 7. Menu, quyền, tự kiểm

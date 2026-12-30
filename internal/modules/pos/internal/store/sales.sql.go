@@ -14,8 +14,8 @@ import (
 
 const insertSale = `-- name: InsertSale :exec
 
-INSERT INTO pos.sales (order_id, tenant_id, shift_id, cashier_id, sold_at, cash, bank_transfer, tendered, change)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO pos.sales (order_id, tenant_id, shift_id, cashier_id, sold_at, cash, bank_transfer, return_credit, tendered, change)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertSaleParams struct {
@@ -26,13 +26,14 @@ type InsertSaleParams struct {
 	SoldAt       time.Time
 	Cash         int64
 	BankTransfer int64
+	ReturnCredit int64
 	Tendered     int64
 	Change       int64
 }
 
 // Hóa đơn bán tại quầy (docs/plan/ky-thuat/kenh-ban-quay-may-chu.md, PR Q-3). Chạy trong tenancy.WithTenant (RLS của pos.*).
 // Danh sách, chi tiết hóa đơn đọc ở internal/queries (cần đơn, khách, ảnh, mã giảm giá).
-// Phần thu tiền của hóa đơn, chèn cuối cùng trong transaction của lệnh bán. return_credit để PR Q-4 ghi.
+// Phần thu tiền của hóa đơn, chèn cuối cùng trong transaction của lệnh bán. return_credit là tiền trừ từ phiếu trả (đổi hàng), 0 khi không đổi.
 func (q *Queries) InsertSale(ctx context.Context, arg InsertSaleParams) error {
 	_, err := q.db.Exec(ctx, insertSale,
 		arg.OrderID,
@@ -42,6 +43,7 @@ func (q *Queries) InsertSale(ctx context.Context, arg InsertSaleParams) error {
 		arg.SoldAt,
 		arg.Cash,
 		arg.BankTransfer,
+		arg.ReturnCredit,
 		arg.Tendered,
 		arg.Change,
 	)

@@ -9,7 +9,7 @@ import { addDays } from "../period";
 import { useRevenueReport } from "../reportsApi";
 import { useReportAccess } from "../reportAccess";
 import { ReportBody, ReportFrame } from "../ReportFrame";
-import { averagePerDay, fillRevenue, moneyOf, shareOfTotal, visibleColumns, type MoneyField } from "../reportRules";
+import { averagePerDay, fillRevenue, shareOfTotal, visibleColumns, type MoneyField } from "../reportRules";
 import { CellLink, ReportTable, TwoLine, useReportColumns, type SummaryRow, type TableColumn } from "../ReportTable";
 import { useReportFilter } from "../useReportFilter";
 import { RevenueChart, type RevenuePoint } from "./RevenueChart";
@@ -39,7 +39,7 @@ function amount(value: number) {
 
 /** Ô số; ô Lợi nhuận kèm số dòng hàng chưa có giá vốn. */
 function moneyCell(row: SalesRevenueRow, field: MoneyField) {
-  const value = moneyOf(row, field) ?? 0;
+  const value = row[field] ?? 0;
   const missing = row.missingCost ?? 0;
   if (field !== "profit" || missing === 0) return amount(value);
   return <TwoLine main={amount(value)} sub={`${String(missing)} dòng chưa có giá vốn`} />;
@@ -79,7 +79,7 @@ function summaryRows(total: SalesRevenueRow, periods: number): SummaryRow[] {
     const [sum, average, of] = rows;
     if (sum === undefined || average === undefined || of === undefined) continue;
     sum.cells[c.id] = moneyCell(total, field);
-    average.cells[c.id] = amount(averagePerDay(moneyOf(total, field) ?? 0, periods));
+    average.cells[c.id] = amount(averagePerDay(total[field] ?? 0, periods));
     of.cells[c.id] = percentText(share[field]);
   }
   return rows;

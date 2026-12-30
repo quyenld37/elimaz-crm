@@ -1,5 +1,6 @@
 // Package pos là module bán tại quầy (docs/plan/ky-thuat/kenh-ban-quay-may-chu.md): sổ ca làm việc, chi phí trong ca, kết ca
-// (shift.go), lệnh bán (sell.go). Lệnh trả thêm ở Q-4. Mọi lệnh ghi khóa dòng ca trước tiên (ADR-46 nhóm 4a). Các hàm chạy trong tx của bên
+// (shift.go), lệnh bán và trừ tiền phiếu trả khi đổi hàng (sell.go), lệnh trả (return.go). Mọi lệnh ghi khóa dòng ca trước tiên (ADR-46
+// nhóm 4a). Các hàm chạy trong tx của bên
 // gọi (ngữ cảnh tenant), chạy lại được, và nhận giờ từ bên gọi. Lý do chi phí, ghi chú kết ca không vào lỗi, log, audit.
 package pos
 
@@ -19,10 +20,10 @@ import (
 	"elimaz.com.vn/crm/internal/modules/pos/internal/store"
 )
 
-// maxText là số ký tự tối đa của lý do chi phí, ghi chú kết ca, ghi chú hóa đơn.
+// maxText là số ký tự tối đa của lý do chi phí, ghi chú kết ca, ghi chú hóa đơn, ghi chú phiếu trả.
 const maxText = 500
 
-// maxMoney là trần của một khoản tiền nhập tay (tiền đầu ca, tiền đếm, một khoản chi, các số tiền của lệnh bán) và của tổng chi phí một ca: 100 tỷ
+// maxMoney là trần của một khoản tiền nhập tay (tiền đầu ca, tiền đếm, một khoản chi, các số tiền của lệnh bán, lệnh trả) và của tổng chi phí một ca: 100 tỷ
 // đồng. Không có trần thì chi phí cộng dồn tới tràn int64 và ca không kết được nữa.
 const maxMoney int64 = 100_000_000_000
 

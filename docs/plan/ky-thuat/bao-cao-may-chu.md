@@ -16,8 +16,9 @@
 | Số | Cách tính | Ngày tính |
 |---|---|---|
 | Đơn thành công, Doanh số | Giá bán × số lượng của hàng giao xong, trừ hàng khách trả, chưa trừ chiết khấu | Ngày giao xong; hàng trả: ngày kho nhận |
-| Chiết khấu | Giảm giá dòng + phần giảm cả đơn chia cho dòng, trừ phần của hàng trả | Như trên |
-| Doanh thu | Đơn thành công − Chiết khấu | |
+| Chiết khấu | Giảm giá dòng + phần giảm cả đơn chia cho dòng, trừ phần của hàng trả; không gồm tiêu điểm (TD-6) | Như trên |
+| Tiêu điểm | Tiền giảm do khách tiêu điểm, chia theo tiền hàng khách nhận trên tiền hàng của đơn, trừ phần của hàng trả (TD-6) | Như trên |
+| Doanh thu | Đơn thành công − Chiết khấu − Tiêu điểm | |
 | Giá vốn | Giá vốn đã lưu lúc giao × số lượng, trừ hàng trả theo giá đã lưu của chính dòng đó | |
 | Lợi nhuận | Doanh thu − Giá vốn + Phí trả hàng | |
 
@@ -83,7 +84,7 @@ func salesLinesSQL(s DataScope, p Period, warehouses []uuid.UUID, b *sqlBuilder)
 - [ ] **Bước 1: test thất bại.**
   - `TestRevenue_Worked`, số viết tay: đơn A giao 2 × 300.000đ, giảm 60.000đ, giá vốn 150.000đ; đơn B giao 1 × 200.000đ, giá vốn 80.000đ; trả 1 món của A, phí 20.000đ. Đơn thành công 500.000; Chiết khấu 30.000; Doanh thu 470.000; Giá vốn 230.000; Lợi nhuận 260.000.
   - `TestRevenue_ReturnInNextMonth`, `TestRevenue_PartialDelivery`, `TestRevenue_MissingCost`, `TestRevenue_MonthEqualsDays`, `TestRevenue_Empty`, `TestRevenue_Scope`, `TestRevenue_VietnamDay`.
-  - `TestRevenue_Identity` (`rapid`): Doanh thu = Đơn thành công − Chiết khấu ở mọi dòng và dòng Tổng.
+  - `TestRevenue_Identity` (`rapid`): Doanh thu = Đơn thành công − Chiết khấu − Tiêu điểm ở mọi dòng và dòng Tổng.
   - `TestReportsAPI_CostHidden`: thân JSON không có `cost`, `profit`; cả ở kết quả chạy nền.
 - **Mã thật khác plan (25/12):**
   - Đơn giao xong rồi bị hãng đảo không phải dòng bán; chỉ phần khách đã nhận khi giao một phần còn tính (`TestRevenue_Reversed`).
@@ -108,7 +109,7 @@ func TopSellers(ctx context.Context, tx pgx.Tx, s DataScope, p SellersParams) (r
 - `Sort`: `quantity` (mặc định), `discount`, `revenue`, `profit`; bằng nhau thì theo SKU. `sort=profit` khi thiếu `catalog.cost.read` → 403.
 - `OnHand` chỉ trả khi có `report.inventory.read` ở kho đang lọc. Tổng quan gọi `Limit` 10, 30, 50.
 
-- [ ] **Bước 1: test thất bại.** `TestSellers_SumEqualsRevenue` (`rapid`: tổng Doanh thu, Chiết khấu, Lợi nhuận bằng BC-2 cùng kỳ). `TestSellers_ProductLevel` (3 size gộp một dòng). `TestSellers_ReturnOnly` (kỳ chỉ có trả → số âm). `TestSellers_Filters`, `TestSellers_SortStable` (đi hết trang không lặp), `TestSellersAPI_CostHidden`, `TestSellersAPI_StockHidden`.
+- [ ] **Bước 1: test thất bại.** `TestSellers_SumEqualsRevenue` (`rapid`: tổng Doanh thu, Lợi nhuận bằng BC-2 cùng kỳ; Chiết khấu bằng Chiết khấu + Tiêu điểm của BC-2). `TestSellers_ProductLevel` (3 size gộp một dòng). `TestSellers_ReturnOnly` (kỳ chỉ có trả → số âm). `TestSellers_Filters`, `TestSellers_SortStable` (đi hết trang không lặp), `TestSellersAPI_CostHidden`, `TestSellersAPI_StockHidden`.
 - [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT (`model: opus`) → commit → pull request → CI xanh → báo điều phối đánh ✅.
 
 ## PR BC-4. Trạng thái; Kênh bán và nguồn

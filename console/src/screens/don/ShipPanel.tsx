@@ -35,6 +35,8 @@ import { editedParcel, keepParcel, parcelForm, parcelOf, withRefuseFee, type Par
 import { useRefuseFee } from "../../shared/refuseFee";
 import { ParcelFields, ShipFeeField } from "./ParcelFields";
 import { QuoteTable, useQuoteBoard } from "./QuoteList";
+import { orderPoints } from "./redeemRules";
+import { carrierName } from "../shipping/quoteRules";
 import { sendOutcome, type SendResult } from "./useShipSend";
 import { useOrderCustomer } from "./useOrderCustomer";
 
@@ -82,6 +84,8 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
     unwrap(createShipment({ path: { id: b.id }, body: b.body, headers: { "Idempotency-Key": key } })),
   );
   const { ready } = board;
+  // Tên hãng của dòng giá đang chọn; chưa có giá thì gọi chung là hãng.
+  const carrier = ready === null ? "hãng vận chuyển" : carrierName(ready.quote.carrierKey, ready.quote.accountName);
   const fee = ready?.quote.feeTotal;
 
   // Phí ship báo khách: rời ô là lưu vào đơn, vì số tiền shipper thu tính từ đơn. null: đang đúng như đơn.
@@ -145,19 +149,23 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
     const out = sendOutcome(r);
     if (!r.ok && r.error instanceof ApiError && r.error.code === "quote_stale") {
       setResult({ state: "failed", reason: "Giá vừa đổi. Đã hỏi phí mới, xem lại rồi gửi." });
-      toast.warning("Giá SPX vừa đổi, chưa gửi", { description: "Đã hỏi phí mới. Xem lại rồi gửi." });
+      toast.warning("Giá vừa đổi, chưa gửi", { description: "Đã hỏi phí mới. Xem lại rồi gửi." });
       void board.recalc();
     } else {
       setResult(out);
       if (out.state === "sent") {
-        toast.success(`Đã chuyển đơn ${o.code} sang SPX`, { description: "SPX không nhận thì đơn báo đỏ kèm lý do." });
+        toast.success(`Đã chuyển đơn ${o.code} sang ${carrier}`, {
+          description: "Hãng không nhận thì đơn báo đỏ kèm lý do.",
+        });
       } else if (out.state === "failed") failToast(`Chưa gửi được đơn ${o.code}`, out.reason);
-      else toast.warning(`Chưa rõ SPX đã nhận đơn ${o.code}`, { description: out.reason, duration: 15_000 });
+      else toast.warning(`Chưa rõ ${carrier} đã nhận đơn ${o.code}`, { description: out.reason, duration: 15_000 });
     }
     void qc.invalidateQueries({ queryKey: queryKey(ORDER_TOPIC) });
   };
 
-  const discount = o.discountTotal ?? 0;
+  // discountTotal gồm cả tiền giảm do tiêu điểm: tách ra, ghi như tab Thông tin.
+  const points = orderPoints(o);
+  const discount = (o.discountTotal ?? 0) - points.discount;
   const prepaid = o.prepaidTotal ?? 0;
   const tile = (Icon: LucideIcon, k: string, v: ReactNode) => (
     <div className="rounded-lg bg-muted px-3 py-2">
@@ -193,6 +201,11 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
               {row("Tiền hàng", <Money value={o.subtotal} />)}
               {discount > 0 &&
                 row("Chiết khấu", <Money value={-discount} className="text-st-orange-fg [&>span]:text-st-orange-fg" />)}
+              {points.discount > 0 &&
+                row(
+                  `Tiêu ${formatCount(points.redeemed)} điểm`,
+                  <Money value={-points.discount} className="text-st-orange-fg [&>span]:text-st-orange-fg" />,
+                )}
               {prepaid > 0 && row("Đã trả trước", <Money value={-prepaid} />)}
             </dl>
             {!can(PERM.orderUpdate) ? (
@@ -300,8 +313,8 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
       {asking && (
         <Popup
           icon={Truck}
-          title={`Gửi đơn ${o.code} sang SPX`}
-          text="Xem lại lần cuối. Có thể hủy vận đơn khi SPX chưa lấy hàng."
+          title={`Gửi đơn ${o.code} sang ${carrier}`}
+          text={`Xem lại lần cuối. Có thể hủy vận đơn khi ${carrier} chưa lấy hàng.`}
           onClose={() => {
             setAsking(false);
           }}
@@ -316,7 +329,7 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
             </div>
             <dl className="flex flex-col gap-2">
               {waiting && row("Xác nhận đơn", "Tự xác nhận trước khi gửi")}
-              {row("Dịch vụ", <span className="font-semibold">{ready?.quote.serviceName ?? "SPX"}</span>)}
+              {row("Dịch vụ", <span className="font-semibold">{ready?.quote.serviceName ?? carrier}</span>)}
               {row("Tổng cước", <Money value={fee ?? 0} />)}
               {parcel.partial && row("Giao hàng một phần", "Có")}
               {parcel.feeOnRefuse !== "" &&
@@ -332,7 +345,7 @@ function Send({ o, can }: { o: Order; can: (p: string) => boolean }) {
             </div>
           </PopupBody>
           <PopupFooter
-            confirm="Gửi SPX"
+            confirm={ready === null ? "Gửi hãng" : `Gửi ${carrier}`}
             icon={Truck}
             onCancel={() => {
               setAsking(false);

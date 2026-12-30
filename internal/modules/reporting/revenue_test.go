@@ -8,20 +8,20 @@ import (
 	"github.com/google/uuid"
 )
 
-// Gom dòng, không cần database: Doanh thu = Đơn thành công − Chiết khấu, Lợi nhuận = doanh thu của các dòng có giá vốn −
+// Gom dòng, không cần database: Doanh thu = Đơn thành công − Chiết khấu − Tiêu điểm, Lợi nhuận = doanh thu của các dòng có giá vốn −
 // Giá vốn + Phí trả hàng, Tổng cộng mọi dòng; không có dòng nào thì Rows là mảng rỗng, không nil.
 func TestRevenue_Fold(t *testing.T) {
 	t.Parallel()
 	r := foldRevenue([]revenueSums{
 		{Key: "2026-11-18", Placed: -300, Delivered: -300, Discount: -30, Cost: -150, Priced: -270, ReturnFee: 20},
-		{Key: "2026-11-17", Placed: 900, Delivered: 900, Discount: 60, Cost: 380, Priced: 740, Missing: 1},
+		{Key: "2026-11-17", Placed: 900, Delivered: 900, Discount: 60, Points: 40, Cost: 380, Priced: 700, Missing: 1},
 	})
 	want := RevenueReport{
 		Rows: []RevenueRow{
 			{Key: "2026-11-18", Placed: -300, Delivered: -300, Discount: -30, Revenue: -270, Cost: -150, Profit: -100, ReturnFee: 20},
-			{Key: "2026-11-17", Placed: 900, Delivered: 900, Discount: 60, Revenue: 840, Cost: 380, Profit: 360, MissingCost: 1},
+			{Key: "2026-11-17", Placed: 900, Delivered: 900, Discount: 60, Points: 40, Revenue: 800, Cost: 380, Profit: 320, MissingCost: 1},
 		},
-		Total: RevenueRow{Key: TotalKey, Placed: 600, Delivered: 600, Discount: 30, Revenue: 570, Cost: 230, Profit: 260, MissingCost: 1, ReturnFee: 20},
+		Total: RevenueRow{Key: TotalKey, Placed: 600, Delivered: 600, Discount: 30, Points: 40, Revenue: 530, Cost: 230, Profit: 220, MissingCost: 1, ReturnFee: 20},
 	}
 	if len(r.Rows) != 2 || r.Rows[0] != want.Rows[0] || r.Rows[1] != want.Rows[1] || r.Total != want.Total {
 		t.Errorf("gom dòng: %+v, mong %+v", r, want)

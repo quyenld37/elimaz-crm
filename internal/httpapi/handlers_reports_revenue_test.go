@@ -15,7 +15,7 @@ const (
 	revenueRun  = `{"report":"revenue","format":"%s","params":{"from":"2026-11-01","to":"2026-11-30","groupBy":"month"%s}}`
 )
 
-// newRevenueEnv: một đơn 200.000đ giao xong ngày 17/11/2026, chưa có Giá vốn lúc giao. chu@ xem được giá, khonggia@ không, ql@ mở
+// newRevenueEnv: một đơn 200.000đ (tiền hàng 210.000đ, tiêu điểm 10.000đ) giao xong ngày 17/11/2026, chưa có Giá vốn lúc giao. chu@ xem được giá, khonggia@ không, ql@ mở
 // được lần chạy của người khác và xuất được tệp nhưng không xem được giá, kho@ chỉ xem báo cáo tồn,
 // khoacu@ thiếu report.revenue.read.
 func newRevenueEnv(t *testing.T) runsHTTPEnv {
@@ -29,7 +29,8 @@ func newRevenueEnv(t *testing.T) runsHTTPEnv {
 	})
 	at := time.Date(2026, 11, 17, 9, 0, 0, 0, reporting.VN)
 	seed.Order(reportseed.OrderSpec{
-		Items:   []reportseed.Item{{Variant: seed.Variant(seed.Own(), "Áo", "AO-DT"), Qty: 2, Price: 100_000}},
+		Items:   []reportseed.Item{{Variant: seed.Variant(seed.Own(), "Áo", "AO-DT"), Qty: 2, Price: 105_000}},
+		Points:  10_000,
 		History: []reportseed.Step{{To: "new", At: at}, {To: "confirmed", At: at}, {To: "delivered", At: at.Add(time.Hour)}},
 	})
 	return e
@@ -51,18 +52,17 @@ func checkRevenueBody(t *testing.T, name string, body map[string]any, seeCost bo
 	t.Helper()
 	for _, v := range []any{oneReadyRow(t, name, body), body["total"]} {
 		row, _ := v.(map[string]any)
-		for _, k := range []string{"placed", "delivered", "revenue"} {
-			if row[k] != 200_000.0 {
-				t.Errorf("%s: %s = %v, mong 200000", name, k, row[k])
+		for k, want := range map[string]float64{
+			"placed": 200_000, "delivered": 210_000, "discount": 0, "points": 10_000, "revenue": 200_000, "returnFee": 0,
+		} {
+			if row[k] != want {
+				t.Errorf("%s: %s = %v, mong %v", name, k, row[k], want)
 			}
 		}
 		for _, k := range []string{"cost", "profit", "missingCost"} {
 			if _, ok := row[k]; ok != seeCost {
 				t.Errorf("%s: có khóa %s là %v, mong %v", name, k, ok, seeCost)
 			}
-		}
-		if row["returnFee"] != 0.0 {
-			t.Errorf("%s: returnFee = %v, mong 0", name, row["returnFee"])
 		}
 	}
 }
