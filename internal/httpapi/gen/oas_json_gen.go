@@ -131813,6 +131813,8 @@ func (s *SalesOverviewChannelKey) Decode(d *jx.Decoder) error {
 		*s = SalesOverviewChannelKeyWeb
 	case SalesOverviewChannelKeyManual:
 		*s = SalesOverviewChannelKeyManual
+	case SalesOverviewChannelKeyStore:
+		*s = SalesOverviewChannelKeyStore
 	case SalesOverviewChannelKeyUnknown:
 		*s = SalesOverviewChannelKeyUnknown
 	default:

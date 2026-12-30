@@ -36282,6 +36282,8 @@ func (s SalesOverviewChannelKey) Validate() error {
 		return nil
 	case "manual":
 		return nil
+	case "store":
+		return nil
 	case "unknown":
 		return nil
 	default:

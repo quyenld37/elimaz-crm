@@ -2,16 +2,17 @@ package reporting
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 )
 
 // Gom dòng (ngày, kênh) thành báo cáo, không cần database: dòng trước ngày đầu kỳ vào Previous, từ ngày đầu kỳ vào Now
-// và Days; ba kênh luôn có dòng theo channelOrder; unknown chỉ có khi có đơn ở một trong hai kỳ; Days không nil.
+// và Days; bốn kênh luôn có dòng theo channelOrder; unknown chỉ có khi có đơn ở một trong hai kỳ; Days không nil.
 func TestOverview_Fold(t *testing.T) {
 	t.Parallel()
 	p := mustPeriod(t, "2026-11-16", "2026-11-17")
 	empty := foldOverview(p, nil)
-	if want := (Overview{Channels: []OverviewChannel{{Channel: "facebook"}, {Channel: "web"}, {Channel: "manual"}}, Days: []OverviewDay{}}); fmt.Sprintf("%#v", empty) != fmt.Sprintf("%#v", want) {
+	if want := (Overview{Channels: []OverviewChannel{{Channel: "facebook"}, {Channel: "web"}, {Channel: "manual"}, {Channel: "store"}}, Days: []OverviewDay{}}); fmt.Sprintf("%#v", empty) != fmt.Sprintf("%#v", want) {
 		t.Errorf("rỗng: %+v", empty)
 	}
 	got := foldOverview(p, []overviewRow{
@@ -33,12 +34,22 @@ func TestOverview_Fold(t *testing.T) {
 				Channel: "manual", Now: OverviewTrio{30, 1, 1}, Previous: OverviewTrio{50, 1, 2},
 				NowCost: OverviewCost{0, 0, 1}, PreviousCost: OverviewCost{20, 1, 0},
 			},
+			{Channel: "store"},
 			{Channel: UnknownKey, Previous: OverviewTrio{70, 1, 1}},
 		},
 		Days: []OverviewDay{{"2026-11-16", "facebook", 100, 1}, {"2026-11-17", "facebook", 200, 2}, {"2026-11-17", "manual", 30, 1}},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("got  %+v\nmong %+v", got, want)
+	}
+}
+
+// Kênh Cửa hàng luôn có dòng, số 0 khi chưa có đơn.
+func TestOverview_StoreChannelRow(t *testing.T) {
+	t.Parallel()
+	got := foldOverview(mustPeriod(t, "2026-11-16", "2026-11-17"), nil).Channels
+	if !slices.Contains(got, OverviewChannel{Channel: "store"}) {
+		t.Errorf("Channels = %+v, thiếu dòng store bằng 0", got)
 	}
 }
 

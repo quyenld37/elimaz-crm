@@ -25,7 +25,7 @@ Tiến độ từng module xem ở `trang-thai.md`, mục "Đang ở đâu". C�
 | Khóa (chủ shop 24/12: chưa làm, khóa menu) | Live | `live.md` | Khóa (chủ shop 23/12 đêm); việc 3, 4 phải viết lại trước khi dựng | Chốt đơn từ bình luận live |
 | 7 (chủ shop 23/12: sau Báo cáo, trước Cài đặt) | Khuyến mãi | `khuyen-mai.md` | Đã duyệt 24/12 | Tạo coupon và áp được coupon vào đơn; phần phụ khóa hết |
 | 10 (chủ shop 24/12: làm luôn) | CTV | `ctv.md` | Đã duyệt 24/12; luồng chính trước, chương trình vẫn Tắt | Duyệt CTV, hoa hồng, kỳ chi |
-| Mở khóa 30/12 (chủ shop: "Mở khóa, làm việc 1") | Sổ kế toán | `ke-toan.md` | Việc 1, 2, 3 xong: máy chủ tính sổ, lưu sổ, màn đã nối API | Xem trên trang thật sau deploy |
+| Mở khóa 30/12 (chủ shop: "Mở khóa, làm việc 1") | Sổ kế toán | `ke-toan.md` | Việc 1, 2, 3 xong: máy chủ tính sổ, lưu sổ, màn đã nối API | Đã lên trang thật và nghiệm thu 30/12; còn thử tải Excel, lưu sổ 12 tháng |
 | Mở khóa 30/12 (chủ shop: "Chốt, viết plan") | Đối soát COD | `tien-cod.md` | Bản 2, 30/12, chờ duyệt | Nhập tệp đối soát, khớp và chốt, lệch, chưa chuyển tiền, tiền phải hoàn. Chuyển vào menu Đơn hàng |
 | Mới 30/12 (chủ shop: "cái này ok", "Chốt, viết plan") | Tích điểm, hạng thành viên | `tich-diem.md` | Bản 1, 30/12, chờ duyệt | Cài đặt tích điểm, 5 hạng, sổ điểm, tiêu điểm khi lên đơn |
 | Mới 30/12 (chủ shop: "làm giống như nhanh đang làm", "Viết plan đi") | Hóa đơn điện tử | `hoa-don-dien-tu.md` | Bản 1, 30/12, chờ duyệt | Pháp nhân, ghép tên sản phẩm, nháp và phát hành hóa đơn cho đơn Thành công, điều chỉnh khi hoàn trả; hộ kinh doanh; chạy với hãng giả, chưa chọn hãng |

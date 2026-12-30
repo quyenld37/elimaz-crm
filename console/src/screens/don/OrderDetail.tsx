@@ -722,6 +722,7 @@ const CHANNEL_TEXT: Readonly<Record<string, string>> = {
   web: "Website",
   facebook: "Facebook",
   zalo: "Zalo",
+  store: "Cửa hàng",
 };
 
 function Owner({
