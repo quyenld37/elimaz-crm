@@ -59,3 +59,4 @@ approved:
   - {operationId: setCareFlags, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
   - {operationId: setCareWeeklyMax, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
   - {operationId: updateCareRule, reason: "Chăm sóc khách đợt 2: thêm kịch bản và loại việc vip (VIP lâu chưa mua); chỉ mở rộng, màn hình có chữ cho giá trị này", approvedOn: 2026-12-29}
+  - {operationId: getSalesOverview, reason: "Quầy Q-1: thêm kênh Cửa hàng (store) vào Tổng quan; chỉ mở rộng, màn hình đã có nhãn; chủ shop duyệt plan Kênh bán bản 2 và chốt màn A8 (dòng Cửa hàng ở Tổng quan)", approvedOn: 2026-12-30}

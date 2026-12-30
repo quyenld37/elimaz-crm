@@ -21805,7 +21805,7 @@ components:
       enum: [not_found, disabled, not_started, expired, exhausted, min_subtotal, channel, bound_other, customer_limit, seller, zero_discount]
     OrderChannel:
       type: string
-      description: Kênh của đơn (manual, facebook, web; mốc sau có thể thêm giá trị)
+      description: Kênh của đơn (manual, facebook, web, store; mốc sau có thể thêm giá trị)
       pattern: "^[a-z][a-z0-9_]{0,31}$"
     AddressInput:
       type: object
@@ -30756,7 +30756,7 @@ components:
       properties:
         channel:
           type: string
-          description: facebook, web, manual, unknown
+          description: facebook, web, manual, store, unknown
         placed:
           $ref: "#/components/schemas/ReportAmounts"
         active:
@@ -30794,7 +30794,7 @@ components:
           $ref: "#/components/schemas/SalesOverviewTrio"
     SalesOverviewChannelKey:
       type: string
-      enum: [facebook, web, manual, unknown]
+      enum: [facebook, web, manual, store, unknown]
     SalesOverviewChannelRow:
       type: object
       required: [channel, now, previous]
@@ -30832,7 +30832,7 @@ components:
           $ref: "#/components/schemas/SalesOverviewTotal"
         channels:
           type: array
-          description: facebook, web, manual luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
+          description: facebook, web, manual, store luôn có dòng (không có đơn thì 0); unknown chỉ có khi có đơn
           items:
             $ref: "#/components/schemas/SalesOverviewChannelRow"
         days:
@@ -30923,7 +30923,7 @@ components:
       properties:
         channel:
           type: string
-          description: facebook, web, manual, unknown; rỗng ở dòng Tổng
+          description: facebook, web, manual, store, unknown; rỗng ở dòng Tổng
         sourceId:
           type: string
           description: Mã nguồn đơn, hay none (không rõ nguồn); không có ở dòng cả kênh và dòng Tổng

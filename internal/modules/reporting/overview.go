@@ -58,7 +58,7 @@ type OverviewDay struct {
 	Revenue, Orders int64
 }
 
-// Overview là số của Tổng quan. Channels theo channelOrder: ba kênh luôn có dòng, unknown chỉ khi có đơn. Days chỉ của
+// Overview là số của Tổng quan. Channels theo channelOrder: bốn kênh luôn có dòng, unknown chỉ khi có đơn. Days chỉ của
 // kỳ đang xem, theo ngày tăng dần; ngày, kênh không có đơn thì không có dòng.
 type Overview struct {
 	Total    OverviewChannel
