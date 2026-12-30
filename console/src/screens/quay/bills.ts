@@ -194,11 +194,16 @@ export function initialBills(): BillsState {
   return { bills: [b], activeId: b.id };
 }
 
-/** Đọc các hóa đơn đang mở; chưa có hoặc dữ liệu hỏng thì một hóa đơn trống. */
-export function loadBills(): BillsState {
+/** Đọc các hóa đơn đang mở của đúng người đang đăng nhập; chưa có, dữ liệu hỏng hoặc của người khác thì một hóa đơn trống. */
+export function loadBills(userId: string): BillsState {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(BILLS_STORAGE_KEY) ?? "null");
     if (!isRecord(raw) || !Array.isArray(raw.bills)) return initialBills();
+    // Hóa đơn của người khác để lại trên máy (hết phiên mà không đăng xuất): bỏ hẳn, không hiện, không gửi lại.
+    if (userId === "" || raw.owner !== userId) {
+      localStorage.removeItem(BILLS_STORAGE_KEY);
+      return initialBills();
+    }
     const bills = raw.bills.filter(isBill);
     const first = bills[0];
     if (first === undefined) return initialBills();
@@ -209,9 +214,10 @@ export function loadBills(): BillsState {
   }
 }
 
-export function saveBills(s: BillsState): void {
+export function saveBills(s: BillsState, userId: string): void {
+  if (userId === "") return;
   try {
-    localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(s));
+    localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify({ ...s, owner: userId }));
   } catch {
     // Máy chặn lưu (chế độ riêng tư, đầy bộ nhớ): vẫn bán được, chỉ không giữ qua lần tải lại.
   }

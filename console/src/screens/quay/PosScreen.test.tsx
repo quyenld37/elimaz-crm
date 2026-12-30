@@ -167,9 +167,9 @@ const LINE = {
   discountKind: "money",
 };
 /** Đặt sẵn một hóa đơn đang mở trên máy, như sau khi tải lại trang. */
-function stored(over: object) {
+function stored(over: object, owner = "me") {
   const bill = { ...newBill(1, "b1"), lines: [LINE], ...over };
-  localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify({ bills: [bill], activeId: "b1" }));
+  localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify({ bills: [bill], activeId: "b1", owner }));
 }
 
 it("đã gửi mà chưa rõ kết quả, tải lại trang: hóa đơn khóa sửa, Thử lại gửi đúng khóa và nội dung cũ", async () => {
@@ -211,4 +211,14 @@ it("không có quyền giảm giá: chiết khấu còn trong hóa đơn trên m
     orderDiscount: 0,
     grandTotal: 409_000,
   });
+});
+
+it("hóa đơn người khác để lại trên máy: không hiện, không gửi lại, bị xóa khỏi máy", async () => {
+  const fake = api();
+  stored({ sending: { key: "khoa-cu", body: { grandTotal: 409_000 } } }, "nguoi-khac");
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await screen.findByText("Chưa có món nào");
+  expect(screen.queryByText(/đã gửi nhưng chưa rõ/u)).toBeNull();
+  expect(localStorage.getItem(BILLS_STORAGE_KEY) ?? "").not.toContain("khoa-cu");
+  expect(sales(fake)).toHaveLength(0);
 });

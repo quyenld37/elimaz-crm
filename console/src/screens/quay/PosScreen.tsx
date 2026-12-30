@@ -95,13 +95,20 @@ function saleErrorText(e: unknown): string {
   }
 }
 
+/** Chờ biết ai đang đăng nhập rồi mới nạp hóa đơn lưu trên máy: hóa đơn của người khác không được hiện. */
 export function PosScreen() {
   const perms = usePerms();
+  if (!perms.loaded) return <p className="p-4 text-sm text-muted-foreground">Đang tải…</p>;
+  return <PosDesk key={perms.userId} />;
+}
+
+function PosDesk() {
+  const perms = usePerms();
   const client = useQueryClient();
-  const [state, setState] = useState(loadBills);
+  const [state, setState] = useState(() => loadBills(perms.userId));
   useEffect(() => {
-    saveBills(state);
-  }, [state]);
+    saveBills(state, perms.userId);
+  }, [state, perms.userId]);
   const bill = state.bills.find((b) => b.id === state.activeId) ?? state.bills[0] ?? FALLBACK;
   const patchBill = (id: string, fn: (b: Bill) => Bill) => {
     setState((s) => ({ ...s, bills: s.bills.map((b) => (b.id === id ? fn(b) : b)) }));
