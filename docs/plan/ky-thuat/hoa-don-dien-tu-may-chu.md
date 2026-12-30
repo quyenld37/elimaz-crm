@@ -450,7 +450,7 @@ Ghi chú của reviewer HD-3, HD-5 phải tính:
 - [x] build, vet.
 - [ ] `reviewer`, mở pull request, CI xanh.
 
-Khác plan, theo mã (migration 0904):
+Khác plan, theo mã (migration 0905):
 
 - Tiền giảm của từng dòng lấy tiền hàng của dòng phiếu trả (`ReturnItem.RefundAmount`: `order` tính bằng
   `pricing.RefundFor`, là số `cash` hoàn; chưa trừ phí trả hàng, món thiếu không tính), không lấy "đơn giá × số lượng":
@@ -460,7 +460,7 @@ Khác plan, theo mã (migration 0904):
 - Hai cột mới: `invoice.invoices.return_id` (unique theo shop: mỗi phiếu trả tối đa một hóa đơn điều chỉnh, sự kiện tới
   lại không lập thêm, chèn bằng `ON CONFLICT DO NOTHING`) và `invoice.invoice_lines.order_item_id` (khớp dòng phiếu trả
   với dòng hóa đơn gốc). Dòng điều chỉnh giữ `line_no` của dòng gốc, số lượng dương, tiền âm. Dòng hóa đơn lập trước
-  0904 không có `order_item_id`: phiếu trả của các hóa đơn đó không khớp được dòng, không sinh điều chỉnh (hệ thống đang
+  0905 không có `order_item_id`: phiếu trả của các hóa đơn đó không khớp được dòng, không sinh điều chỉnh (hệ thống đang
   thử, chưa có hóa đơn thật).
 - Hàng trả đã nằm trong nội dung hóa đơn thì không điều chỉnh lần nữa: số giảm của một dòng không quá số hóa đơn còn ghi
   thừa so với số khách còn giữ (`heldOf`).
@@ -495,7 +495,7 @@ Khác plan, theo mã (migration 0904):
 - Thứ tự khóa: ADR-46, mục riêng của HD-5 dưới nhóm 12e.
 - `order.cancelled` sau Thành công không xảy ra được: `state.Check` của `order` không có cạnh `delivered → cancelled`,
   nên consumer không nghe topic này.
-- Deploy: không đưa lên bản có HD-3 mà thiếu HD-5. Dòng hóa đơn lập trước migration 0904 không có `order_item_id`, phiếu
+- Deploy: không đưa lên bản có HD-3 mà thiếu HD-5. Dòng hóa đơn lập trước migration 0905 không có `order_item_id`, phiếu
   trả của các hóa đơn đó sẽ bị bỏ sót điều chỉnh.
 
 ## PR HD-6. Nối màn
