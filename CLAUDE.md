@@ -15,6 +15,8 @@ sửa tệp vùng đó. Màn hình trông thế nào: `DESIGN.md`.
   như pull request (chỉ nhóm bị đổi; có đổi backend thì thêm e2e). Trước khi deploy
   (chủ shop 29/12/2026): commit có lượt sau khi gộp chạy đủ mọi nhóm và xanh thì deploy được; thiếu nhóm nào thì chạy
   `gh workflow run ci.yml --ref main -f luot=toan-bo`, xanh mới deploy.
+  Bản chỉ đổi màn hình (chủ shop 30/12/2026): `git diff --name-only <bản đang chạy> <bản sắp lên>` chỉ có `console/`,
+  `docs/`, `*.md` thì chỉ cần `pr-console` sau khi gộp xanh, không chạy `toan-bo`. Vẫn hỏi chủ shop trước khi deploy.
 - Máy Mac chỉ build, typecheck, unit test thuần. Docker, test cần database và e2e chạy trên GitHub. CRM không có
   test trình duyệt.
 - Không chạy `golangci-lint` (kể cả một package) hay `go test ./tests/arch/` trên máy Mac; để CI chạy.

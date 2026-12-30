@@ -1236,6 +1236,9 @@ không tạo tệp. Lịch đề xuất: chủ nhật 04:00 giờ Việt Nam và
   deploy: `gh workflow run ci.yml --ref main -f luot=toan-bo` (job `ci`:
   `make ci-tools`, `make db-up`, `make ci`, rồi bộ e2e). Đường lui của thay đổi này: `git revert` commit sửa
   `.github/workflows/ci.yml`.
+- **Bản chỉ đổi màn hình** (chủ shop 30/12/2026, lượt toàn bộ mất 46–71 phút): `git diff --name-only <bản đang chạy>
+  <bản sắp lên>` chỉ có `console/`, `docs/`, `*.md` thì chỉ cần lượt sau khi gộp có `pr-console` xanh. So với bản đang
+  chạy trên máy chủ, không so với pull request: `main` có thể đã nhận thêm phần backend. Có tệp khác thì theo dòng trên.
 - `mutation` chỉ chạy bằng tay: `gh workflow run ci.yml --ref main -f luot=mutation` (Task 493 bỏ lịch tuần vì tốn
   phút).
 - Luật của tệp nằm ở `tests/deploy/ci_test.go`. GitHub không có job chạy tải (`loadtest/`).
