@@ -322,7 +322,7 @@ func TestPosReturn_OnlineOrderRefused(t *testing.T) {
 	e.mustReturn(back(s, 1, 409_000))
 	mirror := back(s, 1, 409_000)
 	e.staff.Exec(t, e.u.TenantID, func(tx pgx.Tx) error {
-		return tx.QueryRow(t.Context(), "SELECT id FROM ord.orders WHERE order_type = 'customer_return'").Scan(&mirror.SaleID) //nolint:wrapcheck // test
+		return tx.QueryRow(t.Context(), "SELECT id FROM ord.orders WHERE order_type = 'customer_return'").Scan(&mirror.SaleID)
 	})
 	if _, err := e.giveBack(mirror); !errors.Is(err, order.ErrInvalidTransition) {
 		t.Errorf("trả trên đơn trả hàng: %v", err)
