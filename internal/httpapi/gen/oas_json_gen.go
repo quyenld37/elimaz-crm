@@ -97584,6 +97584,39 @@ func (s *OptOrderWebShippingProblem) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes PaymentAttempt as json.
+func (o OptPaymentAttempt) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes PaymentAttempt from json.
+func (o *OptPaymentAttempt) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptPaymentAttempt to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptPaymentAttempt) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptPaymentAttempt) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes PayoutYear as json.
 func (o OptPayoutYear) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -99509,6 +99542,72 @@ func (s *OptWebHomeBannerPicture) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes WebOrderPayment as json.
+func (o OptWebOrderPayment) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes WebOrderPayment from json.
+func (o *OptWebOrderPayment) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptWebOrderPayment to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptWebOrderPayment) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptWebOrderPayment) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebOrderRequestPaymentMethod as json.
+func (o OptWebOrderRequestPaymentMethod) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes WebOrderRequestPaymentMethod from json.
+func (o *OptWebOrderRequestPaymentMethod) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptWebOrderRequestPaymentMethod to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptWebOrderRequestPaymentMethod) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptWebOrderRequestPaymentMethod) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes WebOrderRequestReferralRef as json.
 func (o OptWebOrderRequestReferralRef) Encode(e *jx.Encoder) {
 	if !o.Set {
@@ -99572,6 +99671,39 @@ func (s OptWebOrderShipment) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *OptWebOrderShipment) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebPaymentStatus as json.
+func (o OptWebPaymentStatus) Encode(e *jx.Encoder) {
+	if !o.Set {
+		return
+	}
+	e.Str(string(o.Value))
+}
+
+// Decode decodes WebPaymentStatus from json.
+func (o *OptWebPaymentStatus) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode OptWebPaymentStatus to nil")
+	}
+	o.Set = true
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s OptWebPaymentStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *OptWebPaymentStatus) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -100125,6 +100257,12 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.PaymentAttempt.Set {
+			e.FieldStart("paymentAttempt")
+			s.PaymentAttempt.Encode(e)
+		}
+	}
+	{
 		if s.CouponCode.Set {
 			e.FieldStart("couponCode")
 			s.CouponCode.Encode(e)
@@ -100208,7 +100346,7 @@ func (s *Order) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfOrder = [59]string{
+var jsonFieldsNameOfOrder = [60]string{
 	0:  "readOnly",
 	1:  "kind",
 	2:  "sourceOrderId",
@@ -100255,19 +100393,20 @@ var jsonFieldsNameOfOrder = [59]string{
 	43: "discountTotal",
 	44: "prepaidTotal",
 	45: "prepaid",
-	46: "couponCode",
-	47: "currentShipmentId",
-	48: "draftExpiresAt",
-	49: "confirmedAt",
-	50: "cancelledAt",
-	51: "cancelReason",
-	52: "cancelNote",
-	53: "cancelledViaCarrier",
-	54: "cancelKind",
-	55: "duplicateSuspect",
-	56: "editScope",
-	57: "replacedReturnId",
-	58: "returns",
+	46: "paymentAttempt",
+	47: "couponCode",
+	48: "currentShipmentId",
+	49: "draftExpiresAt",
+	50: "confirmedAt",
+	51: "cancelledAt",
+	52: "cancelReason",
+	53: "cancelNote",
+	54: "cancelledViaCarrier",
+	55: "cancelKind",
+	56: "duplicateSuspect",
+	57: "editScope",
+	58: "replacedReturnId",
+	59: "returns",
 }
 
 // Decode decodes Order from json.
@@ -100768,6 +100907,16 @@ func (s *Order) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"prepaid\"")
+			}
+		case "paymentAttempt":
+			if err := func() error {
+				s.PaymentAttempt.Reset()
+				if err := s.PaymentAttempt.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paymentAttempt\"")
 			}
 		case "couponCode":
 			if err := func() error {
@@ -104167,9 +104316,15 @@ func (s *OrderListItem) encodeFields(e *jx.Encoder) {
 			s.LabelBefore.Encode(e)
 		}
 	}
+	{
+		if s.PaymentExpiresAt.Set {
+			e.FieldStart("paymentExpiresAt")
+			s.PaymentExpiresAt.Encode(e, json.EncodeDateTime)
+		}
+	}
 }
 
-var jsonFieldsNameOfOrderListItem = [38]string{
+var jsonFieldsNameOfOrderListItem = [39]string{
 	0:  "kind",
 	1:  "sourceOrderId",
 	2:  "sourceOrderCode",
@@ -104208,6 +104363,7 @@ var jsonFieldsNameOfOrderListItem = [38]string{
 	35: "shipAddress",
 	36: "carrierNote",
 	37: "labelBefore",
+	38: "paymentExpiresAt",
 }
 
 // Decode decodes OrderListItem from json.
@@ -104633,6 +104789,16 @@ func (s *OrderListItem) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"labelBefore\"")
+			}
+		case "paymentExpiresAt":
+			if err := func() error {
+				s.PaymentExpiresAt.Reset()
+				if err := s.PaymentExpiresAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paymentExpiresAt\"")
 			}
 		default:
 			return d.Skip()
@@ -112414,6 +112580,385 @@ func (s PaymentAccountStatus) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *PaymentAccountStatus) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *PaymentAttempt) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *PaymentAttempt) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("id")
+		json.EncodeUUID(e, s.ID)
+	}
+	{
+		e.FieldStart("origin")
+		s.Origin.Encode(e)
+	}
+	{
+		e.FieldStart("amount")
+		s.Amount.Encode(e)
+	}
+	{
+		e.FieldStart("transferCode")
+		e.Str(s.TransferCode)
+	}
+	{
+		e.FieldStart("qrPayload")
+		e.Str(s.QrPayload)
+	}
+	{
+		e.FieldStart("bankName")
+		e.Str(s.BankName)
+	}
+	{
+		e.FieldStart("accountNumber")
+		e.Str(s.AccountNumber)
+	}
+	{
+		e.FieldStart("accountName")
+		e.Str(s.AccountName)
+	}
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("expiresAt")
+		json.EncodeDateTime(e, s.ExpiresAt)
+	}
+	{
+		if s.PaidAt.Set {
+			e.FieldStart("paidAt")
+			s.PaidAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+	{
+		e.FieldStart("serverNow")
+		json.EncodeDateTime(e, s.ServerNow)
+	}
+	{
+		e.FieldStart("version")
+		e.Int64(s.Version)
+	}
+}
+
+var jsonFieldsNameOfPaymentAttempt = [13]string{
+	0:  "id",
+	1:  "origin",
+	2:  "amount",
+	3:  "transferCode",
+	4:  "qrPayload",
+	5:  "bankName",
+	6:  "accountNumber",
+	7:  "accountName",
+	8:  "status",
+	9:  "expiresAt",
+	10: "paidAt",
+	11: "serverNow",
+	12: "version",
+}
+
+// Decode decodes PaymentAttempt from json.
+func (s *PaymentAttempt) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PaymentAttempt to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "id":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeUUID(d)
+				s.ID = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"id\"")
+			}
+		case "origin":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Origin.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"origin\"")
+			}
+		case "amount":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Amount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"amount\"")
+			}
+		case "transferCode":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.TransferCode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"transferCode\"")
+			}
+		case "qrPayload":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.QrPayload = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"qrPayload\"")
+			}
+		case "bankName":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.BankName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bankName\"")
+			}
+		case "accountNumber":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.AccountNumber = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"accountNumber\"")
+			}
+		case "accountName":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.AccountName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"accountName\"")
+			}
+		case "status":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "expiresAt":
+			requiredBitSet[1] |= 1 << 1
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.ExpiresAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"expiresAt\"")
+			}
+		case "paidAt":
+			if err := func() error {
+				s.PaidAt.Reset()
+				if err := s.PaidAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paidAt\"")
+			}
+		case "serverNow":
+			requiredBitSet[1] |= 1 << 3
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.ServerNow = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"serverNow\"")
+			}
+		case "version":
+			requiredBitSet[1] |= 1 << 4
+			if err := func() error {
+				v, err := d.Int64()
+				s.Version = int64(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"version\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode PaymentAttempt")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00011011,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfPaymentAttempt) {
+					name = jsonFieldsNameOfPaymentAttempt[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *PaymentAttempt) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PaymentAttempt) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PaymentAttemptOrigin as json.
+func (s PaymentAttemptOrigin) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PaymentAttemptOrigin from json.
+func (s *PaymentAttemptOrigin) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PaymentAttemptOrigin to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PaymentAttemptOrigin(v) {
+	case PaymentAttemptOriginWebCheckout:
+		*s = PaymentAttemptOriginWebCheckout
+	case PaymentAttemptOriginOrderLink:
+		*s = PaymentAttemptOriginOrderLink
+	default:
+		*s = PaymentAttemptOrigin(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PaymentAttemptOrigin) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PaymentAttemptOrigin) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes PaymentAttemptStatus as json.
+func (s PaymentAttemptStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes PaymentAttemptStatus from json.
+func (s *PaymentAttemptStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode PaymentAttemptStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch PaymentAttemptStatus(v) {
+	case PaymentAttemptStatusPending:
+		*s = PaymentAttemptStatusPending
+	case PaymentAttemptStatusPaid:
+		*s = PaymentAttemptStatusPaid
+	case PaymentAttemptStatusExpired:
+		*s = PaymentAttemptStatusExpired
+	case PaymentAttemptStatusCancelled:
+		*s = PaymentAttemptStatusCancelled
+	default:
+		*s = PaymentAttemptStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s PaymentAttemptStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *PaymentAttemptStatus) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -191527,9 +192072,21 @@ func (s *WebOrderChange) encodeFields(e *jx.Encoder) {
 		e.FieldStart("changedAt")
 		json.EncodeDateTime(e, s.ChangedAt)
 	}
+	{
+		if s.PaymentStatus.Set {
+			e.FieldStart("paymentStatus")
+			s.PaymentStatus.Encode(e)
+		}
+	}
+	{
+		if s.PrepaidTotal.Set {
+			e.FieldStart("prepaidTotal")
+			s.PrepaidTotal.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfWebOrderChange = [7]string{
+var jsonFieldsNameOfWebOrderChange = [9]string{
 	0: "id",
 	1: "externalRef",
 	2: "status",
@@ -191537,6 +192094,8 @@ var jsonFieldsNameOfWebOrderChange = [7]string{
 	4: "shipmentStatus",
 	5: "deliveredAt",
 	6: "changedAt",
+	7: "paymentStatus",
+	8: "prepaidTotal",
 }
 
 // Decode decodes WebOrderChange from json.
@@ -191544,7 +192103,7 @@ func (s *WebOrderChange) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode WebOrderChange to nil")
 	}
-	var requiredBitSet [1]uint8
+	var requiredBitSet [2]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -191624,6 +192183,26 @@ func (s *WebOrderChange) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"changedAt\"")
 			}
+		case "paymentStatus":
+			if err := func() error {
+				s.PaymentStatus.Reset()
+				if err := s.PaymentStatus.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paymentStatus\"")
+			}
+		case "prepaidTotal":
+			if err := func() error {
+				s.PrepaidTotal.Reset()
+				if err := s.PrepaidTotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"prepaidTotal\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -191633,8 +192212,9 @@ func (s *WebOrderChange) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [1]uint8{
+	for i, mask := range [2]uint8{
 		0b01001111,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -191866,14 +192446,21 @@ func (s *WebOrderCreated) encodeFields(e *jx.Encoder) {
 		e.FieldStart("priceReview")
 		e.Bool(s.PriceReview)
 	}
+	{
+		if s.Payment.Set {
+			e.FieldStart("payment")
+			s.Payment.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfWebOrderCreated = [5]string{
+var jsonFieldsNameOfWebOrderCreated = [6]string{
 	0: "orderId",
 	1: "code",
 	2: "status",
 	3: "grandTotal",
 	4: "priceReview",
+	5: "payment",
 }
 
 // Decode decodes WebOrderCreated from json.
@@ -191942,6 +192529,16 @@ func (s *WebOrderCreated) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"priceReview\"")
+			}
+		case "payment":
+			if err := func() error {
+				s.Payment.Reset()
+				if err := s.Payment.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"payment\"")
 			}
 		default:
 			return d.Skip()
@@ -192268,6 +192865,252 @@ func (s *WebOrderLine) UnmarshalJSON(data []byte) error {
 }
 
 // Encode implements json.Marshaler.
+func (s *WebOrderPayment) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *WebOrderPayment) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("status")
+		s.Status.Encode(e)
+	}
+	{
+		e.FieldStart("amount")
+		s.Amount.Encode(e)
+	}
+	{
+		e.FieldStart("transferCode")
+		e.Str(s.TransferCode)
+	}
+	{
+		e.FieldStart("qrPayload")
+		e.Str(s.QrPayload)
+	}
+	{
+		e.FieldStart("bankBin")
+		e.Str(s.BankBin)
+	}
+	{
+		e.FieldStart("bankName")
+		e.Str(s.BankName)
+	}
+	{
+		e.FieldStart("accountNumber")
+		e.Str(s.AccountNumber)
+	}
+	{
+		e.FieldStart("accountName")
+		e.Str(s.AccountName)
+	}
+	{
+		e.FieldStart("expiresAt")
+		json.EncodeDateTime(e, s.ExpiresAt)
+	}
+	{
+		if s.PaidAt.Set {
+			e.FieldStart("paidAt")
+			s.PaidAt.Encode(e, json.EncodeDateTime)
+		}
+	}
+}
+
+var jsonFieldsNameOfWebOrderPayment = [10]string{
+	0: "status",
+	1: "amount",
+	2: "transferCode",
+	3: "qrPayload",
+	4: "bankBin",
+	5: "bankName",
+	6: "accountNumber",
+	7: "accountName",
+	8: "expiresAt",
+	9: "paidAt",
+}
+
+// Decode decodes WebOrderPayment from json.
+func (s *WebOrderPayment) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebOrderPayment to nil")
+	}
+	var requiredBitSet [2]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "status":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.Status.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"status\"")
+			}
+		case "amount":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				if err := s.Amount.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"amount\"")
+			}
+		case "transferCode":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.TransferCode = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"transferCode\"")
+			}
+		case "qrPayload":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				v, err := d.Str()
+				s.QrPayload = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"qrPayload\"")
+			}
+		case "bankBin":
+			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				v, err := d.Str()
+				s.BankBin = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bankBin\"")
+			}
+		case "bankName":
+			requiredBitSet[0] |= 1 << 5
+			if err := func() error {
+				v, err := d.Str()
+				s.BankName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"bankName\"")
+			}
+		case "accountNumber":
+			requiredBitSet[0] |= 1 << 6
+			if err := func() error {
+				v, err := d.Str()
+				s.AccountNumber = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"accountNumber\"")
+			}
+		case "accountName":
+			requiredBitSet[0] |= 1 << 7
+			if err := func() error {
+				v, err := d.Str()
+				s.AccountName = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"accountName\"")
+			}
+		case "expiresAt":
+			requiredBitSet[1] |= 1 << 0
+			if err := func() error {
+				v, err := json.DecodeDateTime(d)
+				s.ExpiresAt = v
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"expiresAt\"")
+			}
+		case "paidAt":
+			if err := func() error {
+				s.PaidAt.Reset()
+				if err := s.PaidAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paidAt\"")
+			}
+		default:
+			return d.Skip()
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode WebOrderPayment")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [2]uint8{
+		0b11111111,
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfWebOrderPayment) {
+					name = jsonFieldsNameOfWebOrderPayment[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *WebOrderPayment) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebOrderPayment) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *WebOrderRequest) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -192327,6 +193170,12 @@ func (s *WebOrderRequest) encodeFields(e *jx.Encoder) {
 		s.SubmittedVia.Encode(e)
 	}
 	{
+		if s.PaymentMethod.Set {
+			e.FieldStart("paymentMethod")
+			s.PaymentMethod.Encode(e)
+		}
+	}
+	{
 		if s.Note.Set {
 			e.FieldStart("note")
 			s.Note.Encode(e)
@@ -192340,7 +193189,7 @@ func (s *WebOrderRequest) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfWebOrderRequest = [12]string{
+var jsonFieldsNameOfWebOrderRequest = [13]string{
 	0:  "externalRef",
 	1:  "customer",
 	2:  "shipAddress",
@@ -192351,8 +193200,9 @@ var jsonFieldsNameOfWebOrderRequest = [12]string{
 	7:  "shippingChoice",
 	8:  "quoted",
 	9:  "submittedVia",
-	10: "note",
-	11: "referralRef",
+	10: "paymentMethod",
+	11: "note",
+	12: "referralRef",
 }
 
 // Decode decodes WebOrderRequest from json.
@@ -192361,6 +193211,7 @@ func (s *WebOrderRequest) Decode(d *jx.Decoder) error {
 		return errors.New("invalid: unable to decode WebOrderRequest to nil")
 	}
 	var requiredBitSet [2]uint8
+	s.setDefaults()
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -192475,6 +193326,16 @@ func (s *WebOrderRequest) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"submittedVia\"")
+			}
+		case "paymentMethod":
+			if err := func() error {
+				s.PaymentMethod.Reset()
+				if err := s.PaymentMethod.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paymentMethod\"")
 			}
 		case "note":
 			if err := func() error {
@@ -192677,6 +193538,46 @@ func (s *WebOrderRequestCustomer) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *WebOrderRequestCustomer) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebOrderRequestPaymentMethod as json.
+func (s WebOrderRequestPaymentMethod) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes WebOrderRequestPaymentMethod from json.
+func (s *WebOrderRequestPaymentMethod) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebOrderRequestPaymentMethod to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch WebOrderRequestPaymentMethod(v) {
+	case WebOrderRequestPaymentMethodCod:
+		*s = WebOrderRequestPaymentMethodCod
+	case WebOrderRequestPaymentMethodBankQr:
+		*s = WebOrderRequestPaymentMethodBankQr
+	default:
+		*s = WebOrderRequestPaymentMethod(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s WebOrderRequestPaymentMethod) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebOrderRequestPaymentMethod) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -193213,9 +194114,21 @@ func (s *WebOrderView) encodeFields(e *jx.Encoder) {
 		e.FieldStart("priceReview")
 		e.Bool(s.PriceReview)
 	}
+	{
+		if s.PaymentStatus.Set {
+			e.FieldStart("paymentStatus")
+			s.PaymentStatus.Encode(e)
+		}
+	}
+	{
+		if s.PrepaidTotal.Set {
+			e.FieldStart("prepaidTotal")
+			s.PrepaidTotal.Encode(e)
+		}
+	}
 }
 
-var jsonFieldsNameOfWebOrderView = [15]string{
+var jsonFieldsNameOfWebOrderView = [17]string{
 	0:  "externalRef",
 	1:  "code",
 	2:  "status",
@@ -193231,6 +194144,8 @@ var jsonFieldsNameOfWebOrderView = [15]string{
 	12: "exchangeUntil",
 	13: "cancellable",
 	14: "priceReview",
+	15: "paymentStatus",
+	16: "prepaidTotal",
 }
 
 // Decode decodes WebOrderView from json.
@@ -193238,7 +194153,7 @@ func (s *WebOrderView) Decode(d *jx.Decoder) error {
 	if s == nil {
 		return errors.New("invalid: unable to decode WebOrderView to nil")
 	}
-	var requiredBitSet [2]uint8
+	var requiredBitSet [3]uint8
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
@@ -193410,6 +194325,26 @@ func (s *WebOrderView) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"priceReview\"")
 			}
+		case "paymentStatus":
+			if err := func() error {
+				s.PaymentStatus.Reset()
+				if err := s.PaymentStatus.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"paymentStatus\"")
+			}
+		case "prepaidTotal":
+			if err := func() error {
+				s.PrepaidTotal.Reset()
+				if err := s.PrepaidTotal.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"prepaidTotal\"")
+			}
 		default:
 			return d.Skip()
 		}
@@ -193419,9 +194354,10 @@ func (s *WebOrderView) Decode(d *jx.Decoder) error {
 	}
 	// Validate required fields.
 	var failures []validate.FieldError
-	for i, mask := range [2]uint8{
+	for i, mask := range [3]uint8{
 		0b11101111,
 		0b01100111,
+		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -193463,6 +194399,50 @@ func (s *WebOrderView) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *WebOrderView) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode encodes WebPaymentStatus as json.
+func (s WebPaymentStatus) Encode(e *jx.Encoder) {
+	e.Str(string(s))
+}
+
+// Decode decodes WebPaymentStatus from json.
+func (s *WebPaymentStatus) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode WebPaymentStatus to nil")
+	}
+	v, err := d.StrBytes()
+	if err != nil {
+		return err
+	}
+	// Try to use constant string.
+	switch WebPaymentStatus(v) {
+	case WebPaymentStatusUnpaid:
+		*s = WebPaymentStatusUnpaid
+	case WebPaymentStatusPartial:
+		*s = WebPaymentStatusPartial
+	case WebPaymentStatusPaid:
+		*s = WebPaymentStatusPaid
+	case WebPaymentStatusRefunded:
+		*s = WebPaymentStatusRefunded
+	default:
+		*s = WebPaymentStatus(v)
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s WebPaymentStatus) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *WebPaymentStatus) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }

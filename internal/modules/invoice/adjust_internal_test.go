@@ -238,30 +238,36 @@ func TestAdjust_NeverExceeds(t *testing.T) {
 		b := drawInvoice(rt)
 		var prior []Line
 		for range rapid.IntRange(1, 6).Draw(rt, "số phiếu") {
-			var lines []Line
-			var total int64
-			full := rapid.IntRange(0, 4).Draw(rt, "hoàn cả đơn") == 0
-			if full {
-				lines, total = fullAdjustLines(b.Lines, prior)
-			} else {
-				back, held := drawReturn(rt, b.Lines)
-				lines, total = adjustLines(b.Lines, prior, back, held)
-			}
-			if total > 0 || total != sumLines(lines) {
-				rt.Fatalf("tổng điều chỉnh %d, tổng dòng %d", total, sumLines(lines))
-			}
-			for _, l := range lines {
-				if !full && (l.Kind != LineItem || l.Amount >= 0 || l.Qty < 1) {
-					rt.Fatalf("dòng điều chỉnh sai: %+v", l)
-				}
-			}
-			prior = append(prior, lines...)
-			checkWithin(rt, b, prior)
-			if full && sumLines(prior) != -b.Total {
-				rt.Fatalf("giảm toàn bộ xong còn lệch: đã giảm %d, hóa đơn gốc %d", sumLines(prior), b.Total)
-			}
+			prior = adjustStep(rt, b, prior)
 		}
 	})
+}
+
+// adjustStep lập thêm một hóa đơn điều chỉnh ngẫu nhiên (giảm toàn bộ hoặc theo một phiếu trả) cho hóa đơn gốc b đã có
+// các dòng điều chỉnh prior, kiểm hóa đơn vừa lập và trả prior kèm các dòng mới.
+func adjustStep(rt *rapid.T, b Built, prior []Line) []Line {
+	var lines []Line
+	var total int64
+	full := rapid.IntRange(0, 4).Draw(rt, "hoàn cả đơn") == 0
+	if full {
+		lines, total = fullAdjustLines(b.Lines, prior)
+	} else {
+		back, held := drawReturn(rt, b.Lines)
+		lines, total = adjustLines(b.Lines, prior, back, held)
+	}
+	if total > 0 || total != sumLines(lines) {
+		rt.Fatalf("tổng điều chỉnh %d, tổng dòng %d", total, sumLines(lines))
+	}
+	bad := func(l Line) bool { return l.Kind != LineItem || l.Amount >= 0 || l.Qty < 1 }
+	if !full && slices.ContainsFunc(lines, bad) {
+		rt.Fatalf("dòng điều chỉnh sai: %+v", lines)
+	}
+	prior = append(prior, lines...)
+	checkWithin(rt, b, prior)
+	if full && sumLines(prior) != -b.Total {
+		rt.Fatalf("giảm toàn bộ xong còn lệch: đã giảm %d, hóa đơn gốc %d", sumLines(prior), b.Total)
+	}
+	return prior
 }
 
 // refundFor chép cách order tính tiền hoàn của một dòng (pricing.RefundFor, cash hoàn theo số này): lần trả hết dòng nhận

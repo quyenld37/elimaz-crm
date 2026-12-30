@@ -32,7 +32,8 @@ import (
 //
 // Thứ tự khóa: ADR-46 nhóm 12e (khóa theo đơn → pháp nhân FOR SHARE khi tự phát hành → hóa đơn gốc → hóa đơn điều chỉnh).
 
-// SkipOrderNotDelivered là mã bỏ qua của lệnh Tạo lại khi đơn không còn ở Thành công (đã lùi trạng thái, hãng hoàn).
+// SkipOrderNotDelivered là mã bỏ qua của lệnh Tạo lại khi đơn không còn ở Thành công (đã lùi trạng thái, hãng hoàn) mà
+// hóa đơn không bị xóa: dòng Không xuất hóa đơn, hoặc người gọi không có quyền xóa hóa đơn nháp (rebuildSale).
 const SkipOrderNotDelivered = "invoice_order_not_delivered"
 
 // Câu ghi vào ô Lỗi của hóa đơn điều chỉnh và của hóa đơn bán bị giữ lại.
@@ -255,22 +256,25 @@ func dropAdjusts(ctx context.Context, q *store.Queries, originIDs []uuid.UUID, r
 	return ids, nil
 }
 
-// dropSale xóa hóa đơn bán id đang là nháp hoặc cần xử lý (bên gọi đã khóa dòng) cùng các hóa đơn điều chỉnh chờ của nó.
-func dropSale(ctx context.Context, q *store.Queries, id uuid.UUID) error {
-	ids := []uuid.UUID{id}
-	if _, err := dropAdjusts(ctx, q, ids, false); err != nil {
-		return err
+// dropSales xóa các hóa đơn bán ids đang là nháp hoặc cần xử lý (bên gọi đã khóa các dòng) cùng các hóa đơn điều chỉnh
+// chưa gửi hãng của chúng; trả mã các hóa đơn điều chỉnh đã xóa theo.
+func dropSales(ctx context.Context, q *store.Queries, ids []uuid.UUID) (adjusts []uuid.UUID, err error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	if adjusts, err = dropAdjusts(ctx, q, ids, false); err != nil {
+		return nil, err
 	}
 	if err := q.DeleteInvoiceLines(ctx, ids); err != nil {
-		return fmt.Errorf("xóa dòng của hóa đơn nháp: %w", err)
+		return nil, fmt.Errorf("xóa dòng của hóa đơn nháp: %w", err)
 	}
 	if err := q.DeleteInvoiceEvents(ctx, ids); err != nil {
-		return fmt.Errorf("xóa lịch sử của hóa đơn nháp: %w", err)
+		return nil, fmt.Errorf("xóa lịch sử của hóa đơn nháp: %w", err)
 	}
 	if _, err := q.DeleteInvoices(ctx, ids); err != nil {
-		return fmt.Errorf("xóa hóa đơn nháp: %w", err)
+		return nil, fmt.Errorf("xóa hóa đơn nháp: %w", err)
 	}
-	return nil
+	return adjusts, nil
 }
 
 // promoteAdjusts chạy khi hóa đơn gốc originID vừa phát hành hoặc vừa có mã cơ quan thuế (cùng transaction): các hóa đơn
@@ -504,7 +508,8 @@ func redraft(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID, origin store.Lo
 	case origin.Status == StatusSkipped:
 		return nil
 	}
-	return dropSale(ctx, store.New(tx), origin.ID)
+	_, err := dropSales(ctx, store.New(tx), []uuid.UUID{origin.ID})
+	return err
 }
 
 // onReversed xử lý order.delivery_reversed (đơn Thành công bị lùi về Đã xác nhận): hóa đơn bán còn là nháp, cần xử lý →
@@ -531,7 +536,8 @@ func (draftConsumer) onReversed(ctx context.Context, tx pgx.Tx, tenantID uuid.UU
 	}
 	switch origin.Status {
 	case StatusTodo, StatusDraft:
-		return dropSale(ctx, q, origin.ID)
+		_, err := dropSales(ctx, q, []uuid.UUID{origin.ID})
+		return err
 	case StatusSkipped:
 		return nil
 	}

@@ -1050,8 +1050,10 @@ type Handler interface {
 	DeleteFlashSale(ctx context.Context, params DeleteFlashSaleParams) (DeleteFlashSaleRes, error)
 	// DeleteInvoices implements deleteInvoices operation.
 	//
-	// Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_draft (Không xuất hóa đơn),
-	// invoice_issued_locked (đang hoặc đã phát hành), not_found.
+	// Xóa hóa đơn bán thì xóa luôn các hóa đơn điều chỉnh chưa gửi hãng của nó
+	// (có trong lô thì tính vào done). Dòng bị bỏ qua nằm ở skipped kèm mã:
+	// invoice_not_draft (Không xuất hóa đơn; hóa đơn điều chỉnh, không xóa riêng
+	// được), invoice_issued_locked (đang hoặc đã phát hành), not_found.
 	//
 	// POST /api/v1/invoice/invoices/delete
 	DeleteInvoices(ctx context.Context, req *InvoiceIdsRequest, params DeleteInvoicesParams) (DeleteInvoicesRes, error)
@@ -1997,6 +1999,15 @@ type Handler interface {
 	//
 	// GET /api/v1/web-intake
 	GetWebIntake(ctx context.Context, params GetWebIntakeParams) (GetWebIntakeRes, error)
+	// GetWebOrderPayment implements getWebOrderPayment operation.
+	//
+	// Chỉ số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa
+	// chỉ khách. Shop sửa đơn làm đổi số tiền thì lượt mới có mã và số tiền
+	// khác, giữ hạn cũ: website vẽ lại QR theo câu trả lời này. Đơn không có lượt
+	// nào, đơn của shop khác → 404 not_found. Đọc thẳng database, không bộ đệm.
+	//
+	// GET /api/v1/web/orders/{externalRef}/payment
+	GetWebOrderPayment(ctx context.Context, params GetWebOrderPaymentParams) (GetWebOrderPaymentRes, error)
 	// GetWebsite implements getWebsite operation.
 	//
 	// Một website của shop (quyền như listWebsites; website của shop khác → 404).
@@ -3239,8 +3250,11 @@ type Handler interface {
 	// kho đã nhận) và xóa các hóa đơn điều chỉnh chưa gửi hãng của nó; hóa đơn
 	// điều chỉnh dựng lại theo phiếu trả và hóa đơn gốc (HD-5). Dòng bị bỏ qua
 	// nằm ở skipped kèm mã: invoice_issued_locked (đang hoặc đã phát hành),
-	// invoice_order_not_delivered (đơn không còn Thành công), invoice_blocked (hóa đơn điều
-	// chỉnh mà hóa đơn gốc chưa phát hành), not_found (hóa đơn hay đơn không còn).
+	// invoice_order_not_delivered (đơn không còn Thành công; người gọi có thêm quyền
+	// invoice.draft.delete thì hóa đơn nháp, cần xử lý của đơn đó bị xóa cùng hóa
+	// đơn điều chỉnh chờ, tính vào done và ghi audit invoice.draft.delete), invoice_blocked
+	// (hóa đơn điều chỉnh mà hóa đơn gốc chưa phát hành), not_found (hóa đơn hay đơn
+	// không còn).
 	//
 	// POST /api/v1/invoice/invoices/rebuild
 	RebuildInvoices(ctx context.Context, req *InvoiceIdsRequest, params RebuildInvoicesParams) (RebuildInvoicesRes, error)
@@ -4527,7 +4541,12 @@ type Handler interface {
 	// shipping_carrier_unavailable / shipping_fee_mismatch (lưu theo khóa), chưa kiểm được →
 	// 503 retry_later (không lưu); queued vẫn tạo, priceReview = true. Đơn đã có của cùng
 	// externalRef trả 201 trước mọi kiểm lựa chọn. Lựa chọn lưu trên đơn
-	// (Order.webShipping).
+	// (Order.webShipping). paymentMethod = bank_qr (TT-4): đơn giữ hàng, chờ khách chuyển
+	// khoản (chưa xác nhận, gửi hãng được), câu trả lời kèm payment; số tiền là
+	// tổng CRM tính. Quá hạn mà chưa có tiền thì CRM tự hủy đơn. Shop đang tắt
+	// chuyển khoản → 409 payment_method_unavailable, không tạo đơn, không lưu (đổi sang
+	// cod rồi gửi lại cùng khóa được). Đơn đã có của cùng externalRef trả lại
+	// lượt thanh toán mới nhất của đơn.
 	//
 	// POST /api/v1/web/orders
 	WebCreateOrder(ctx context.Context, req *WebOrderRequest, params WebCreateOrderParams) (WebCreateOrderRes, error)

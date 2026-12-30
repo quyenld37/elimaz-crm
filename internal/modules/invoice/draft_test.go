@@ -206,7 +206,7 @@ func (e *draftEnv) rebuild(ids ...uuid.UUID) invoice.BulkResult {
 	e.t.Helper()
 	var res invoice.BulkResult
 	e.app(func(tx pgx.Tx) (err error) {
-		res, err = invoice.Rebuild(e.t.Context(), tx, e.tenant, e.shop.Seller, ids, e.actor.UserID)
+		res, err = invoice.Rebuild(e.t.Context(), tx, e.tenant, e.shop.Seller, ids, e.actor.UserID, false)
 		return err //nolint:wrapcheck // test
 	})
 	return res
@@ -603,7 +603,7 @@ func otherShopWrites(t *testing.T, tx pgx.Tx, e *draftEnv, invID, orderID uuid.U
 	t.Helper()
 	ctx := t.Context()
 	missing := []invoice.BulkSkip{{Code: invoice.SkipNotFound}}
-	if res, err := invoice.Rebuild(ctx, tx, e.b, e.shop.Seller, []uuid.UUID{invID}, e.actor.UserID); err != nil || res.Done != 0 || !slices.Equal(res.Skipped, missing) {
+	if res, err := invoice.Rebuild(ctx, tx, e.b, e.shop.Seller, []uuid.UUID{invID}, e.actor.UserID, true); err != nil || res.Done != 0 || !slices.Equal(res.Skipped, missing) {
 		t.Errorf("shop khác tạo lại: %+v (%v)", res, err)
 	}
 	if res, err := invoice.Delete(ctx, tx, []uuid.UUID{invID}); err != nil || res.Done != 0 || !slices.Equal(res.Skipped, missing) {

@@ -13992,8 +13992,10 @@ func (s *Server) handleDeleteFlashSaleRequest(args [1]string, argsEscaped bool, 
 
 // handleDeleteInvoicesRequest handles deleteInvoices operation.
 //
-// Dòng bị bỏ qua nằm ở skipped kèm mã: invoice_not_draft (Không xuất hóa đơn),
-// invoice_issued_locked (đang hoặc đã phát hành), not_found.
+// Xóa hóa đơn bán thì xóa luôn các hóa đơn điều chỉnh chưa gửi hãng của nó
+// (có trong lô thì tính vào done). Dòng bị bỏ qua nằm ở skipped kèm mã:
+// invoice_not_draft (Không xuất hóa đơn; hóa đơn điều chỉnh, không xóa riêng
+// được), invoice_issued_locked (đang hoặc đã phát hành), not_found.
 //
 // POST /api/v1/invoice/invoices/delete
 func (s *Server) handleDeleteInvoicesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -25383,6 +25385,93 @@ func (s *Server) handleGetWebIntakeRequest(args [0]string, argsEscaped bool, w h
 	}
 
 	if err := encodeGetWebIntakeResponse(response, w); err != nil {
+		defer recordError("EncodeResponse", err)
+		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
+			s.cfg.ErrorHandler(ctx, w, r, err)
+		}
+		return
+	}
+}
+
+// handleGetWebOrderPaymentRequest handles getWebOrderPayment operation.
+//
+// Chỉ số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa
+// chỉ khách. Shop sửa đơn làm đổi số tiền thì lượt mới có mã và số tiền
+// khác, giữ hạn cũ: website vẽ lại QR theo câu trả lời này. Đơn không có lượt
+// nào, đơn của shop khác → 404 not_found. Đọc thẳng database, không bộ đệm.
+//
+// GET /api/v1/web/orders/{externalRef}/payment
+func (s *Server) handleGetWebOrderPaymentRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	statusWriter := &codeRecorder{ResponseWriter: w}
+	w = statusWriter
+	ctx := r.Context()
+
+	var (
+		err          error
+		opErrContext = ogenerrors.OperationContext{
+			Name: GetWebOrderPaymentOperation,
+			ID:   "getWebOrderPayment",
+		}
+	)
+	params, err := decodeGetWebOrderPaymentParams(args, argsEscaped, r)
+	if err != nil {
+		err = &ogenerrors.DecodeParamsError{
+			OperationContext: opErrContext,
+			Err:              err,
+		}
+		defer recordError("DecodeParams", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	var rawBody []byte
+
+	var response GetWebOrderPaymentRes
+	if m := s.cfg.Middleware; m != nil {
+		mreq := middleware.Request{
+			Context:          ctx,
+			OperationName:    GetWebOrderPaymentOperation,
+			OperationSummary: "Lượt chuyển khoản mới nhất của đơn web theo externalRef (TT-4); website hỏi lại khi màn mã QR đang mở",
+			OperationID:      "getWebOrderPayment",
+			Body:             nil,
+			RawBody:          rawBody,
+			Params: middleware.Parameters{
+				{
+					Name: "externalRef",
+					In:   "path",
+				}: params.ExternalRef,
+			},
+			Raw: r,
+		}
+
+		type (
+			Request  = struct{}
+			Params   = GetWebOrderPaymentParams
+			Response = GetWebOrderPaymentRes
+		)
+		response, err = middleware.HookMiddleware[
+			Request,
+			Params,
+			Response,
+		](
+			m,
+			mreq,
+			unpackGetWebOrderPaymentParams,
+			func(ctx context.Context, request Request, params Params) (response Response, err error) {
+				response, err = s.h.GetWebOrderPayment(ctx, params)
+				return response, err
+			},
+		)
+	} else {
+		response, err = s.h.GetWebOrderPayment(ctx, params)
+	}
+	if err != nil {
+		defer recordError("Internal", err)
+		s.cfg.ErrorHandler(ctx, w, r, err)
+		return
+	}
+
+	if err := encodeGetWebOrderPaymentResponse(response, w); err != nil {
 		defer recordError("EncodeResponse", err)
 		if !errors.Is(err, ht.ErrInternalServerErrorResponse) {
 			s.cfg.ErrorHandler(ctx, w, r, err)
@@ -41714,8 +41803,11 @@ func (s *Server) handleQuoteStaffCampaignsRequest(args [0]string, argsEscaped bo
 // kho đã nhận) và xóa các hóa đơn điều chỉnh chưa gửi hãng của nó; hóa đơn
 // điều chỉnh dựng lại theo phiếu trả và hóa đơn gốc (HD-5). Dòng bị bỏ qua
 // nằm ở skipped kèm mã: invoice_issued_locked (đang hoặc đã phát hành),
-// invoice_order_not_delivered (đơn không còn Thành công), invoice_blocked (hóa đơn điều
-// chỉnh mà hóa đơn gốc chưa phát hành), not_found (hóa đơn hay đơn không còn).
+// invoice_order_not_delivered (đơn không còn Thành công; người gọi có thêm quyền
+// invoice.draft.delete thì hóa đơn nháp, cần xử lý của đơn đó bị xóa cùng hóa
+// đơn điều chỉnh chờ, tính vào done và ghi audit invoice.draft.delete), invoice_blocked
+// (hóa đơn điều chỉnh mà hóa đơn gốc chưa phát hành), not_found (hóa đơn hay đơn
+// không còn).
 //
 // POST /api/v1/invoice/invoices/rebuild
 func (s *Server) handleRebuildInvoicesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -58907,7 +58999,12 @@ func (s *Server) handleWebCreateBirthdayBatchRequest(args [0]string, argsEscaped
 // shipping_carrier_unavailable / shipping_fee_mismatch (lưu theo khóa), chưa kiểm được →
 // 503 retry_later (không lưu); queued vẫn tạo, priceReview = true. Đơn đã có của cùng
 // externalRef trả 201 trước mọi kiểm lựa chọn. Lựa chọn lưu trên đơn
-// (Order.webShipping).
+// (Order.webShipping). paymentMethod = bank_qr (TT-4): đơn giữ hàng, chờ khách chuyển
+// khoản (chưa xác nhận, gửi hãng được), câu trả lời kèm payment; số tiền là
+// tổng CRM tính. Quá hạn mà chưa có tiền thì CRM tự hủy đơn. Shop đang tắt
+// chuyển khoản → 409 payment_method_unavailable, không tạo đơn, không lưu (đổi sang
+// cod rồi gửi lại cùng khóa được). Đơn đã có của cùng externalRef trả lại
+// lượt thanh toán mới nhất của đơn.
 //
 // POST /api/v1/web/orders
 func (s *Server) handleWebCreateOrderRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {

@@ -49,7 +49,9 @@ type WebQuoted struct {
 // Lines, CouponCode, ShippingFee như WebQuoteInput; Note là ghi chú của khách (thành ghi chú nội bộ của đơn);
 // ReferralRef như CreateInput. Giá, giảm chiến dịch, giảm mã luôn do CRM tính lại; số của website chỉ để so. Shipping
 // (nil: website không gửi) là hãng/dịch vụ khách chọn, đã được lớp HTTP đối chiếu (Task 490), lưu lên đơn.
-// WebsiteID là website của khóa dịch vụ (bắt buộc): tạm dừng nhận đơn xét theo website này.
+// WebsiteID là website của khóa dịch vụ (bắt buộc): tạm dừng nhận đơn xét theo website này. AwaitPayment: khách chọn chuyển
+// khoản, đơn có tiền phải thu được đặt chờ chuyển khoản (awaiting_payment) ngay khi tạo; bên gọi mở lượt thanh toán trong
+// cùng transaction.
 type WebOrderInput struct {
 	WebsiteID    uuid.UUID
 	ExternalRef  string
@@ -63,6 +65,7 @@ type WebOrderInput struct {
 	Note         string
 	ReferralRef  json.RawMessage
 	Shipping     *WebShipChoice
+	AwaitPayment bool
 }
 
 // WebStatusDeleted là trạng thái gửi website của đơn đã bị xóa (chủ shop chốt 24/12/2026): khác cancelled, chỉ kèm mã
@@ -366,9 +369,23 @@ func (o *webOrder) insert(ctx context.Context, sp pgx.Tx, q WebQuote) (WebOrderR
 			return WebOrderResult{}, fmt.Errorf("danh tính web của khách: %w", err)
 		}
 	}
+	if err := o.awaitPayment(ctx, sp, ord); err != nil {
+		return WebOrderResult{}, err
+	}
 	return WebOrderResult{
 		OrderID: ord.ID, Code: ord.Code, Status: ord.Status, GrandTotal: ord.GrandTotal, PriceReview: o.review,
 	}, nil
+}
+
+// awaitPayment đặt đơn chờ chuyển khoản khi khách chọn chuyển khoản và đơn có tiền phải thu.
+func (o *webOrder) awaitPayment(ctx context.Context, tx pgx.Tx, ord Order) error {
+	if !o.in.AwaitPayment || ord.GrandTotal <= 0 {
+		return nil
+	}
+	if _, err := o.w.SetPending(ctx, tx, o.seller, ord.ID, ord.Version, PendingAwaitingPayment, o.a, o.now); err != nil {
+		return fmt.Errorf("đặt đơn web chờ chuyển khoản: %w", err)
+	}
+	return nil
 }
 
 // webQuoteRecord là báo giá website lưu ở ord.orders.web_quote khi price_review: chỉ số tiền, mã biến thể, mã giảm.

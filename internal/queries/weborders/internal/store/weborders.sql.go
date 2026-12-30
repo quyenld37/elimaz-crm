@@ -26,13 +26,14 @@ WITH cand AS (
 ), changed AS (
     SELECT o.id, o.external_ref::text AS external_ref, o.status, o.pending_reason, o.packing_status,
            coalesce(s.status, '')::text AS shipment_status, s.delivered_at,
-           (o.deleted_at IS NOT NULL)::boolean AS deleted,
+           (o.deleted_at IS NOT NULL)::boolean AS deleted, o.payment_status, o.prepaid_total,
            greatest(o.updated_at, coalesce(s.last_status_at, o.updated_at))::timestamptz AS changed_at
     FROM cand
     JOIN ord.orders_v AS o ON o.id = cand.id AND o.seller_id = $4
     LEFT JOIN fulfillment.shipments_v AS s ON s.id = o.current_shipment_id AND s.seller_id = o.seller_id
 )
-SELECT id, external_ref, status, pending_reason, packing_status, shipment_status, delivered_at, deleted, changed_at
+SELECT id, external_ref, status, pending_reason, packing_status, shipment_status, delivered_at, deleted, payment_status,
+       prepaid_total, changed_at
 FROM changed
 WHERE (changed_at, id) > ($1::timestamptz, $2::uuid)
 ORDER BY changed_at, id
@@ -55,6 +56,8 @@ type WebOrderChangesRow struct {
 	ShipmentStatus string
 	DeliveredAt    *time.Time
 	Deleted        bool
+	PaymentStatus  string
+	PrepaidTotal   int64
 	ChangedAt      time.Time
 }
 
@@ -83,6 +86,8 @@ func (q *Queries) WebOrderChanges(ctx context.Context, arg WebOrderChangesParams
 			&i.ShipmentStatus,
 			&i.DeliveredAt,
 			&i.Deleted,
+			&i.PaymentStatus,
+			&i.PrepaidTotal,
 			&i.ChangedAt,
 		); err != nil {
 			return nil, err

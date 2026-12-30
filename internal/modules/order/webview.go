@@ -40,6 +40,8 @@ type WebOrderView struct {
 	CurrentShipmentID                                       *uuid.UUID
 	Lines                                                   []WebViewLine
 	Merchandise, Discount, ShippingFee, GrandTotal          int64
+	PaymentStatus                                           string
+	PrepaidTotal                                            int64
 	CreatedAt                                               time.Time
 	DeliveredAt, ExchangeUntil                              *time.Time
 	Cancellable, PriceReview                                bool
@@ -80,6 +82,7 @@ func GetWebOrder(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, externalRef
 		Discount: o.DiscountTotal, ShippingFee: o.ShippingFee, GrandTotal: o.GrandTotal, CreatedAt: o.CreatedAt,
 		Cancellable: o.Status == StatusNew || o.Status == StatusConfirmed, PriceReview: ref.PriceReview,
 		PendingReason: o.PendingReason, PackingStatus: o.PackingStatus, CurrentShipmentID: o.CurrentShipmentID,
+		PaymentStatus: o.PaymentStatus, PrepaidTotal: o.PrepaidTotal,
 	}
 	remaining, err := webExchangeable(ctx, tx, q, &v, o, now)
 	if err != nil {
@@ -95,6 +98,21 @@ func GetWebOrder(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, externalRef
 		})
 	}
 	return v, nil
+}
+
+// WebOrderID là mã đơn kênh web (kể cả đơn đã xóa) của mã ngoài externalRef, người bán sellerID; không có, của tenant khác →
+// ErrNotFound.
+func WebOrderID(ctx context.Context, tx pgx.Tx, sellerID uuid.UUID, externalRef string) (uuid.UUID, error) {
+	id, err := store.New(tx).WebOrderIDByRef(ctx, store.WebOrderIDByRefParams{
+		SellerID: sellerID, ExternalRef: strings.TrimSpace(externalRef),
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, ErrNotFound
+	}
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("tìm đơn web: %w", err)
+	}
+	return id, nil
 }
 
 // webExchangeable đặt DeliveredAt, ExchangeUntil của v (đơn o đã giao) và trả số còn đổi được theo biến thể; đơn chưa
