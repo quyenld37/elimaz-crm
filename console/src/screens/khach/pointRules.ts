@@ -2,8 +2,11 @@
 import type { PointEntry } from "../../shared/loyalty";
 import { formatCount, parseMoney } from "../../shared/khung";
 
-/** Tên lý do của một dòng sổ điểm, đúng 7 tên của plan ("Còn thiếu điểm" là dòng phụ, xem shortText). */
-export function reasonText(e: Pick<PointEntry, "kind" | "points" | "cause">): string {
+/**
+ * Tên lý do của một dòng sổ điểm, đúng 7 tên của plan ("Còn thiếu điểm" là dòng phụ, xem shortText).
+ * `cause` có từ TD-4 ("returned" là khách trả hàng); chưa có thì dòng trừ điểm của đơn hiện "Đơn hoàn".
+ */
+export function reasonText(e: Pick<PointEntry, "kind" | "points"> & { cause?: string }): string {
   switch (e.kind) {
     case "earn":
       return "Đơn giao thành công";
