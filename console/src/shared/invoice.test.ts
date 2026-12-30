@@ -72,6 +72,24 @@ describe("bulkSummary: câu báo sau lệnh nhiều dòng", () => {
     expect(s.description).toContain("DH1012");
     expect(s.description).toContain(ERROR_MESSAGES.invoice_blocked);
   });
+  it("Tạo lại gặp đơn không còn Thành công: nói rõ mấy hóa đơn bị xóa (deleted nằm trong done)", () => {
+    const all = bulkSummary("rebuild", { done: 1, deleted: 1, skipped: [] });
+    expect(all.tone).toBe("success");
+    expect(all.title).toBe("Đã xóa 1 hóa đơn");
+    expect(all.description).toContain("không còn ở trạng thái Thành công");
+    const mixed = bulkSummary("rebuild", { done: 3, deleted: 1, skipped: [] });
+    expect(mixed.title).toBe("Đã tạo lại 2, xóa 1 hóa đơn");
+  });
+  it("Tạo lại đơn không còn Thành công mà thiếu quyền xóa: bỏ qua kèm câu của errors.ts", () => {
+    const s = bulkSummary("rebuild", { done: 0, skipped: [{ ref: "DH1013", code: "invoice_order_not_delivered" }] });
+    expect(s.tone).toBe("error");
+    expect(s.description).toContain(ERROR_MESSAGES.invoice_order_not_delivered);
+  });
+  it("Xóa riêng hóa đơn điều chỉnh: bỏ qua với invoice_not_draft", () => {
+    const s = bulkSummary("remove", { done: 2, skipped: [{ ref: "DH1006-DC1", code: "invoice_not_draft" }] });
+    expect(s.tone).toBe("warning");
+    expect(s.description).toContain(ERROR_MESSAGES.invoice_not_draft);
+  });
   it("không dòng nào làm được: báo lỗi", () => {
     const s = bulkSummary("remove", { done: 0, skipped: [{ ref: "DH1005", code: "invoice_issued_locked" }] });
     expect(s.tone).toBe("error");

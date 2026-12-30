@@ -218,6 +218,9 @@ export function OrderInvoiceFact({ orderId }: { orderId: string }) {
   );
 }
 
+/** Gợi ý dưới ô SĐT khi số đang che (người xem không có quyền xem số): máy chủ không nhận số còn dấu *. */
+const TEXT_PHONE_HIDDEN = "Số đang che. Gõ lại đủ số, hoặc xóa trống ô này rồi lưu.";
+
 const BUYER_KINDS = [
   { id: "company", name: "Công ty" },
   { id: "household", name: "Hộ kinh doanh" },
@@ -341,6 +344,7 @@ function BuyerFields({
                 placeholder="VD: 0987 112 233"
                 inputMode="tel"
                 maxLength={15}
+                {...(d.phone.includes("*") ? { help: TEXT_PHONE_HIDDEN } : {})}
                 error={shown("phone")}
                 value={d.phone}
                 onChange={(e) => {

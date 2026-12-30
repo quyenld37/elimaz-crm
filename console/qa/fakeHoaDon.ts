@@ -8,6 +8,9 @@
 //     "người khác" → 409 version_conflict.
 //   Phát hành: vài giây sau sang Đã phát hành. Hóa đơn DH…-KTL (hãng không trả lời) nằm ở Đang phát hành tới khi bấm
 //     Cập nhật thông tin. Còn hóa đơn Đang phát hành thì đổi hãng, mã số thuế của pháp nhân → 409.
+//   Tạo lại DH1013 (đơn đã hoàn, không còn Thành công): có quyền invoice.draft.delete thì hóa đơn bị xóa, kết quả có
+//     `deleted`; không có (?thu=bo-invoice.draft.delete) thì bỏ qua với invoice_order_not_delivered.
+//   Xóa: chọn hóa đơn bán thì xóa luôn các hóa đơn điều chỉnh còn chờ của nó; chọn riêng điều chỉnh → invoice_not_draft.
 //   Tải hóa đơn: người thiếu quyền xem SĐT (?thu=bo-customer.phone.read) tải hóa đơn có SĐT người mua → 403.
 //   Tab Xuất hóa đơn của đơn: gửi SĐT còn dấu * → 422 phone_masked.
 import { orderFacts } from "./fakeDon.ts";
@@ -196,6 +199,8 @@ interface Invoice {
   silent?: boolean;
   /** Lúc hãng giả sẽ trả kết quả phát hành. */
   due?: number;
+  /** Đơn của hóa đơn không còn ở Thành công (đã hoàn). */
+  orderGone?: boolean;
 }
 
 const variantAt = (n: number) => {
@@ -263,6 +268,11 @@ function seed(
 
 const UNMATCHED = variantAt(3).p.name;
 let INVOICES: Invoice[] = [
+  seed(13, "todo", { ...RETAIL, name: "" }, [line(1, 2, 1)], {
+    orderGone: true,
+    reason: "noBuyer",
+    error: "Chưa có tên người mua. Điền ở tab Xuất hóa đơn của đơn hoặc ở Cài đặt rồi bấm Tạo lại hóa đơn điện tử.",
+  }),
   seed(
     12,
     "todo",
@@ -313,6 +323,16 @@ let INVOICES: Invoice[] = [
     kind: "adjust",
     action: "adjust",
     origin: { ref: "DH1006", number: "00000126" },
+  },
+  // Điều chỉnh còn chờ của hóa đơn bán nháp DH1008: xóa DH1008 thì đi theo, cả hai tính vào done.
+  {
+    ...seed(2, "draft", RETAIL, [line(1, 2, 1, -1)]),
+    id: uuid(0x91, 80),
+    ref: "DH1008-DC1",
+    orderId: uuid(0x94, 8),
+    orderCode: "DH1008",
+    kind: "adjust",
+    action: "adjust",
   },
   seed(3, "skipped", RETAIL, [line(1, 1, 1)], { error: "Mọi sản phẩm của đơn nằm trong danh sách không tạo hóa đơn." }),
 ];
@@ -395,10 +415,69 @@ function bulk(body: Obj, check: (i: Invoice) => string | undefined, apply: (i: I
   return ok({ done, skipped });
 }
 
+/** Hóa đơn điều chỉnh còn chờ (nháp, cần xử lý) của một hóa đơn bán. */
+const pendingAdjusts = (sale: Invoice) =>
+  INVOICES.filter((a) => a.kind === "adjust" && a.orderId === sale.orderId && locked(a) === undefined);
+const orderDelivered = (i: Invoice) =>
+  i.orderGone !== true && (orderFacts(i.orderId)?.status ?? "delivered") === "delivered";
+
+/** Xóa: hóa đơn bán nháp, cần xử lý đi cùng các điều chỉnh còn chờ của nó, tất cả tính vào done; điều chỉnh chọn riêng bị bỏ qua. */
+function deleteMany(picked: string[]): Reply {
+  const skipped: { ref: string; code: string }[] = [];
+  const gone = new Set<string>();
+  for (const id of picked) {
+    const i = INVOICES.find((x) => x.id === id);
+    if (i === undefined) skipped.push({ ref: "", code: "not_found" });
+    else if (i.kind === "adjust") {
+      const sale = INVOICES.find((x) => x.kind === "sale" && x.orderId === i.orderId);
+      const withSale = sale !== undefined && picked.includes(sale.id) && locked(sale) === undefined;
+      if (!withSale || locked(i) !== undefined) skipped.push({ ref: i.ref, code: locked(i) ?? "invoice_not_draft" });
+    } else if (locked(i) !== undefined || i.status === "skipped") {
+      skipped.push({ ref: i.ref, code: locked(i) ?? "invoice_not_draft" });
+    } else {
+      gone.add(i.id);
+      for (const a of pendingAdjusts(i)) gone.add(a.id);
+    }
+  }
+  INVOICES = INVOICES.filter((i) => !gone.has(i.id));
+  return ok({ done: gone.size, skipped });
+}
+
+/** Tạo lại: đơn không còn Thành công thì xóa hóa đơn (tính vào done và deleted) khi người gọi có quyền xóa nháp. */
+function rebuildMany(picked: string[], canDelete: boolean): Reply {
+  const skipped: { ref: string; code: string }[] = [];
+  let done = 0;
+  let deleted = 0;
+  for (const id of picked) {
+    const i = INVOICES.find((x) => x.id === id);
+    const code =
+      i === undefined
+        ? "not_found"
+        : (locked(i) ??
+          (i.kind === "adjust" && INVOICES.find((o) => o.ref === i.origin?.ref)?.status !== "issued"
+            ? "invoice_blocked"
+            : i.kind === "sale" && !orderDelivered(i) && !canDelete
+              ? "invoice_order_not_delivered"
+              : undefined));
+    if (i === undefined || code !== undefined) {
+      skipped.push({ ref: i?.ref ?? "", code: code ?? "not_found" });
+    } else if (i.kind === "sale" && !orderDelivered(i)) {
+      const gone = new Set([i.id, ...pendingAdjusts(i).map((a) => a.id)]);
+      INVOICES = INVOICES.filter((x) => !gone.has(x.id));
+      done += 1;
+      deleted += 1;
+    } else {
+      INVOICES = INVOICES.map((x) => (x.id === id ? rebuilt(i) : x));
+      done += 1;
+    }
+  }
+  return ok({ done, skipped, ...(deleted > 0 ? { deleted } : {}) });
+}
+
 const locked = (i: Invoice) => (i.status === "issuing" || i.status === "issued" ? "invoice_issued_locked" : undefined);
 
 const invoiceOut = (i: Invoice, seesPhone: boolean, withEvents: boolean) => {
-  const { events, buyer, ...rest } = omit(i, "silent", "due");
+  const { events, buyer, ...rest } = omit(i, "silent", "due", "orderGone");
   const phone = seesPhone || buyer.phone === "" ? buyer.phone : `******${buyer.phone.slice(-4)}`;
   return { ...rest, buyer: { ...buyer, phone }, ...(withEvents ? { events } : {}) };
 };
@@ -669,26 +748,10 @@ function invoicesApi(method: string, path: string, url: URL, body: Obj, can: (p:
     });
   }
   if (path === "/invoices/rebuild") {
-    return need("invoice.draft.create", () =>
-      bulk(
-        body,
-        (i) =>
-          locked(i) ??
-          (i.kind === "adjust" && INVOICES.find((o) => o.ref === i.origin?.ref)?.status !== "issued"
-            ? "invoice_blocked"
-            : undefined),
-        rebuilt,
-      ),
-    );
+    return need("invoice.draft.create", () => rebuildMany(ids(body.ids), can("invoice.draft.delete")));
   }
   if (path === "/invoices/delete") {
-    return need("invoice.draft.delete", () =>
-      bulk(
-        body,
-        (i) => locked(i) ?? (i.status === "skipped" ? "invoice_not_draft" : undefined),
-        () => null,
-      ),
-    );
+    return need("invoice.draft.delete", () => deleteMany(ids(body.ids)));
   }
   if (path === "/invoices/issue") {
     return need("invoice.issue", () => {

@@ -197,19 +197,30 @@ const BULK_DONE: Readonly<Record<InvoiceAct, string>> = {
 /** Câu báo sau một lệnh nhiều dòng: làm được mấy, bỏ qua dòng nào và vì sao. */
 export function bulkSummary(
   what: InvoiceAct,
-  r: InvoiceBulkResult,
+  // `deleted`: Tạo lại gặp đơn không còn Thành công thì máy chủ xóa hóa đơn (người có quyền xóa nháp), số này nằm trong
+  // `done`. Trường tùy chọn tới khi hợp đồng sinh lại có nó.
+  r: InvoiceBulkResult & { deleted?: number },
 ): { tone: "success" | "warning" | "error"; title: string; description?: string } {
-  const done = `${BULK_DONE[what]} ${String(r.done)} hóa đơn`;
+  const deleted = r.deleted ?? 0;
+  const rebuilt = r.done - deleted;
+  const done =
+    deleted === 0
+      ? `${BULK_DONE[what]} ${String(r.done)} hóa đơn`
+      : rebuilt > 0
+        ? `Đã tạo lại ${String(rebuilt)}, xóa ${String(deleted)} hóa đơn`
+        : `Đã xóa ${String(deleted)} hóa đơn`;
+  const gone = deleted === 0 ? [] : ["Hóa đơn bị xóa vì đơn không còn ở trạng thái Thành công"];
   if (r.skipped.length === 0) {
-    return what === "refresh"
-      ? { tone: "success", title: done, description: "Kết quả hiện sau ít giây." }
-      : { tone: "success", title: done };
+    if (what === "refresh") return { tone: "success", title: done, description: "Kết quả hiện sau ít giây." };
+    return gone.length === 0
+      ? { tone: "success", title: done }
+      : { tone: "success", title: done, description: gone[0] };
   }
   const why = r.skipped
     .slice(0, 5)
     .map((s) => `${s.ref === "" ? "Hóa đơn không còn" : s.ref}: ${ERROR_MESSAGES[s.code] ?? TEXT_UNKNOWN_ERROR}`);
   if (r.skipped.length > 5) why.push(`và ${String(r.skipped.length - 5)} hóa đơn nữa`);
-  const description = why.join(" · ");
+  const description = [...gone, ...why].join(" · ");
   return r.done === 0
     ? { tone: "error", title: `Không làm được với ${String(r.skipped.length)} hóa đơn`, description }
     : { tone: "warning", title: `${done}, bỏ qua ${String(r.skipped.length)}`, description };

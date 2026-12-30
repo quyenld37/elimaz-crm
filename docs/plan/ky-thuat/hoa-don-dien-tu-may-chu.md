@@ -524,6 +524,8 @@ Khác plan, theo mã (migration 0904):
 | SĐT người mua đã che | Chỉ đọc hoặc không gửi | `PUT` bắt buộc đủ trường, kể cả `phone` | Ô SĐT còn dấu `*` thì báo câu `phone_masked` và không gửi; người không có quyền xem SĐT phải gõ lại đủ số hoặc xóa trống ô mới lưu được |
 | Menu đơn | Biết ngay đơn có hóa đơn chưa | Phải hỏi `GET /orders/{id}/invoices` | Mở menu lần đầu mới hỏi; điều kiện tạo (Thành công, ngày áp dụng) để máy chủ trả lời, màn hiện câu của `errors.ts` |
 | Tải hóa đơn | Luôn tải được | 403 khi hóa đơn có SĐT mà người tải không có quyền xem SĐT | Báo "Hóa đơn này có số điện thoại người mua. Cần quyền xem số điện thoại khách mới tải được." |
+| Tạo lại, đơn không còn Thành công | Chỉ có "Đã tạo lại N" | Có quyền xóa nháp thì máy chủ xóa hóa đơn, trả `deleted` (nằm trong `done`); không có thì bỏ qua `invoice_order_not_delivered` | Câu tổng kết tách "Đã tạo lại N, xóa M hóa đơn" kèm lý do; `deleted` đọc tùy chọn tới khi sinh lại client |
+| Ô SĐT người mua đang che | Không có gợi ý | `phone_masked` khi gửi số còn dấu `*` | Hiện gợi ý dưới ô: "Số đang che. Gõ lại đủ số, hoặc xóa trống ô này rồi lưu." |
 
 Tự đọc lại: còn dòng Đang phát hành thì danh sách, số đếm và popup hỏi lại mỗi 4 giây trong 2 phút đầu, sau đó 30 giây;
 hết dòng Đang phát hành thì dừng và đọc lại pháp nhân (bắt ca `auth_failed`). Luật nằm ở `pollMs`, `entityPollMs`
