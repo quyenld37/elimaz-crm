@@ -40,15 +40,15 @@ func priceWith(in pricing.Input, before pricing.Totals, bases []int64) (pricing.
 }
 
 // applyPoints đổi điểm đơn đang tiêu theo lần sửa (nhóm 10, sau mã) và trả tiền giảm sau sửa; goods là tiền hàng sau mã.
-// Đổi số điểm, hay tiêu lại khi mở lại đơn (redeemAgain): theo cài đặt hiện hành. Số điểm giữ nguyên mà tiền hàng đổi: giữ
-// tiền giảm đã chốt, chỉ kiểm lại trần.
+// Đổi số điểm, hay tiêu lại khi mở lại đơn (redeemAgain): theo cài đặt hiện hành. Số điểm giữ nguyên thì giữ tiền giảm đã
+// chốt; chỉ khi tiền hàng giảm mới kiểm lại trần.
 func (e *editRun) applyPoints(ctx context.Context, goods int64) (int64, error) {
 	in := promotion.RedeemInput{
 		OrderID: e.cur.ID, CustomerID: e.cur.CustomerID, Points: e.p.points, GoodsAfterDiscounts: goods,
 	}
 	if !e.p.has(EditFieldPoints) && !e.redeemAgain {
 		was := e.cur.Subtotal - e.cur.LineDiscountTotal - e.cur.OrderDiscount - e.cur.CouponDiscount
-		if e.p.points == 0 || goods == was {
+		if e.p.points == 0 || goods >= was {
 			return e.cur.PointsDiscount, nil
 		}
 		in.KeepDiscount = e.cur.PointsDiscount

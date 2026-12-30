@@ -22,7 +22,7 @@ const MaxRedeemPoints = 10_000_000
 
 // RedeemInput đặt số điểm tiêu của đơn OrderID về đúng Points (0: bỏ tiêu điểm). GoodsAfterDiscounts là tiền hàng sau giảm
 // dòng, chiết khấu và mã giảm giá. KeepDiscount khác 0: số điểm không đổi so với lần lưu trước, đơn giữ đúng tiền giảm đó
-// dù cài đặt đã đổi, chỉ kiểm lại trần.
+// dù cài đặt đã đổi, chỉ kiểm lại trần; bên gọi chỉ gọi khi tiền hàng giảm (thêm món thì không kiểm).
 type RedeemInput struct {
 	OrderID, CustomerID uuid.UUID
 	Points              int
@@ -107,8 +107,8 @@ func (s LoyaltySettings) redeemDiscount(in RedeemInput) (int64, error) {
 	case in.Points < s.MinRedeem:
 		return 0, ErrPointsBelowMin
 	}
-	if limit := s.pointsLimit(in.GoodsAfterDiscounts, value); in.Points > limit {
-		return 0, &PointsOverLimitError{MaxPoints: limit}
+	if in.Points > s.pointsLimit(in.GoodsAfterDiscounts, value) {
+		return 0, &PointsOverLimitError{MaxPoints: s.offerPoints(in.GoodsAfterDiscounts, in.Points-1)}
 	}
 	return int64(in.Points) * value, nil
 }
@@ -119,6 +119,16 @@ func (s LoyaltySettings) pointsLimit(goods, value int64) int {
 		return 0
 	}
 	return int(min(goods*int64(s.MaxRedeemPct)/100/value, MaxRedeemPoints)) // goods < 2^53, tỷ lệ ≤ 100: không tràn
+}
+
+// offerPoints là số điểm nhiều nhất, không quá most, mà đơn có goods đồng tiền hàng tiêu mới được theo cài đặt hiện hành; 0
+// khi chương trình tắt hay số đó chưa tới MinRedeem.
+func (s LoyaltySettings) offerPoints(goods int64, most int) int {
+	n := min(most, s.pointsLimit(goods, s.RedeemValue))
+	if !s.Enabled || n < s.MinRedeem {
+		return 0
+	}
+	return n
 }
 
 // redeemHold là số điểm đơn orderID còn giữ của hồ sơ customerID.
@@ -230,9 +240,7 @@ func PreviewPoints(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, goods i
 	if !s.Enabled {
 		return out, nil
 	}
-	if m := min(out.Balance, s.pointsLimit(goods, s.RedeemValue)); m >= s.MinRedeem {
-		out.MaxPoints = m
-	}
+	out.MaxPoints = s.offerPoints(goods, out.Balance)
 	if paid := goods - int64(points)*s.RedeemValue; paid > 0 && (points == 0 || !s.SkipRedeemed) {
 		out.Earn = int(paid * int64(multiplier) / (s.EarnUnit * 100)) // paid < 2^53, hệ số ≤ 1000: không tràn
 	}

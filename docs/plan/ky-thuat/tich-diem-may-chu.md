@@ -318,7 +318,8 @@ func ReleaseOrderRedeem(ctx, tx, orderID uuid.UUID) error               // = Set
 
 - Chỉ sửa được số điểm khi đơn còn sửa được tiền (`order/internal/state/editable.go`: nháp, mới, đã xác nhận, chưa có
   vận đơn). Đúng điều "đơn đã gửi hãng không đổi điểm tiêu" của plan module.
-- Đơn không có khách (`customer_id` rỗng) mà gửi `pointsRedeemed > 0` → 422.
+- Đơn của khách mới tạo cùng lúc mà gửi `pointsRedeemed > 0` → 409 `points_insufficient` kèm `balance` 0 (đơn nào cũng có
+  khách nên không có ca `customer_id` rỗng).
 - `cod_amount` tự đúng nhờ `orders_cod_prepaid_check` (`grand_total − prepaid_total`).
 
 **API:**

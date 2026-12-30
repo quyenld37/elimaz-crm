@@ -384,6 +384,27 @@ func TestRedeem_EditItemsBreaksLimit(t *testing.T) {
 	e.wantPoints("số điểm không đổi", 0)
 }
 
+// Shop hạ trần 20% xuống 10%: đơn đang tiêu đúng 20% vẫn thêm món được, tiền giảm giữ nguyên; bớt món thì kiểm theo trần mới
+// và báo số điểm gửi lại được nhận (400.000 × 10% ÷ 200 đồng = 200 điểm).
+func TestRedeem_EditAfterLimitLowered(t *testing.T) {
+	t.Parallel()
+	e := newRedeemEnv(t, 1000)
+	small := e.variant(150000, 10)
+	o := e.order(2, 1000)
+	e.loyalty(func(s *promotion.LoyaltySettings) { s.MaxRedeemPct, s.RedeemValue = 10, 200 })
+	shirt := editKeep(o.Items[0], 2, 0)
+	o = e.mustEdit(o.ID, order.EditInput{Version: o.Version, Lines: editLines(shirt, editAdd(small, 1, 0))}, e.actor)
+	wantMoney(t, "thêm món", o, 1000, 100000, 550000)
+	e.wantPoints("thêm món", 0)
+	fewer := editLines(editKeep(o.Items[0], 1, 0), editKeep(itemOf(t, o, small), 1, 0))
+	_, err := e.editOrder(o.ID, order.EditInput{Version: o.Version, Lines: fewer}, e.actor)
+	wantOverLimit(t, "bớt món", err, 200)
+	e.wantUntouched(o, 0)
+	in := order.EditInput{Version: o.Version, Lines: fewer, PointsRedeemed: editPtr(200)}
+	wantMoney(t, "gửi lại số được báo", e.mustEdit(o.ID, in, e.actor), 200, 40000, 360000)
+	e.wantPoints("trả phần chênh", 800)
+}
+
 // Thêm mã làm trần thấp xuống: từ chối, mã không mất lượt; bớt điểm cùng lần sửa thì được.
 func TestRedeem_EditCouponBreaksLimit(t *testing.T) {
 	t.Parallel()

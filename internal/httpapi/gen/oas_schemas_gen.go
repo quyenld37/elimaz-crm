@@ -27303,7 +27303,8 @@ type Error struct {
 	Available OptInt32 `json:"available"`
 	// Chỉ có ở points_insufficient — số điểm khách đang có (TD-3).
 	Balance OptInt `json:"balance"`
-	// Chỉ có ở points_over_limit — số điểm tối đa tiêu được cho đơn này (TD-5).
+	// Chỉ có ở points_over_limit — số điểm tối đa tiêu được cho đơn này theo cài
+	// đặt hiện hành; 0 khi chưa đủ mức tối thiểu hay chương trình tắt (TD-5).
 	MaxPoints OptInt `json:"maxPoints"`
 	// Chỉ có ở identity_taken — gốc của khách đang giữ danh tính.
 	OwnerId OptUUID `json:"ownerId"`

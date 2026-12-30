@@ -23,7 +23,7 @@ export type Error = {
      */
     balance?: number;
     /**
-     * Chỉ có ở points_over_limit — số điểm tối đa tiêu được cho đơn này (TD-5)
+     * Chỉ có ở points_over_limit — số điểm tối đa tiêu được cho đơn này theo cài đặt hiện hành; 0 khi chưa đủ mức tối thiểu hay chương trình tắt (TD-5)
      */
     maxPoints?: number;
     /**

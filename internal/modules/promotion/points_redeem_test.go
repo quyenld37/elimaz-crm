@@ -15,8 +15,8 @@ import (
 func TestRedeemDiscount_Rules(t *testing.T) {
 	t.Parallel()
 	on := promotion.LoyaltySettings{Enabled: true, EarnUnit: 10000, RedeemValue: 100, MinRedeem: 100, MaxRedeemPct: 20}
-	off, dearer := on, on
-	off.Enabled, dearer.RedeemValue = false, 1000
+	off, dearer, cheaper := on, on, on
+	off.Enabled, dearer.RedeemValue, cheaper.RedeemValue = false, 1000, 50
 	for name, c := range map[string]struct {
 		s     promotion.LoyaltySettings
 		in    promotion.RedeemInput
@@ -32,6 +32,11 @@ func TestRedeemDiscount_Rules(t *testing.T) {
 		"giữ tiền đã chốt dù tắt":       {off, promotion.RedeemInput{Points: 100, GoodsAfterDiscounts: 250000, KeepDiscount: 10000}, 10000, nil, 0},
 		"giữ tiền đã chốt dù đổi giá":   {dearer, promotion.RedeemInput{Points: 100, GoodsAfterDiscounts: 250000, KeepDiscount: 10000}, 10000, nil, 0},
 		"giữ tiền đã chốt mà quá trần":  {on, promotion.RedeemInput{Points: 500, GoodsAfterDiscounts: 100000, KeepDiscount: 50000}, 0, promotion.ErrPointsOverLimit, 200},
+		"giữ tiền, tối đa theo giá mới": {dearer, promotion.RedeemInput{Points: 1000, GoodsAfterDiscounts: 499000, KeepDiscount: 100000}, 0, promotion.ErrPointsOverLimit, 0},
+		"giữ tiền, giá mới rẻ hơn":      {cheaper, promotion.RedeemInput{Points: 500, GoodsAfterDiscounts: 200000, KeepDiscount: 50000}, 0, promotion.ErrPointsOverLimit, 499},
+		"giữ tiền, quá trần khi đã tắt": {off, promotion.RedeemInput{Points: 500, GoodsAfterDiscounts: 100000, KeepDiscount: 50000}, 0, promotion.ErrPointsOverLimit, 0},
+		"trần dưới mức tối thiểu":       {on, promotion.RedeemInput{Points: 100, GoodsAfterDiscounts: 20000}, 0, promotion.ErrPointsOverLimit, 0},
+		"trần đúng mức tối thiểu":       {on, promotion.RedeemInput{Points: 101, GoodsAfterDiscounts: 50000}, 0, promotion.ErrPointsOverLimit, 100},
 		"tiền hàng lớn nhất không tràn": {on, promotion.RedeemInput{Points: 100, GoodsAfterDiscounts: 9007199254740991}, 10000, nil, 0},
 	} {
 		got, err := promotion.RedeemDiscount(c.s, c.in)

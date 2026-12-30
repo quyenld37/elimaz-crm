@@ -115,7 +115,8 @@ func (e *PointsInsufficientError) Error() string {
 // Is cho errors.Is(err, ErrPointsInsufficient).
 func (e *PointsInsufficientError) Is(target error) bool { return target == ErrPointsInsufficient }
 
-// PointsOverLimitError là chi tiết của ErrPointsOverLimit: số điểm nhiều nhất đơn này tiêu được.
+// PointsOverLimitError là chi tiết của ErrPointsOverLimit: số điểm nhiều nhất đơn này tiêu được theo cài đặt hiện hành; 0:
+// không tiêu được điểm nào (tiền hàng quá ít so với mức tối thiểu, chương trình tắt).
 type PointsOverLimitError struct {
 	MaxPoints int
 }
