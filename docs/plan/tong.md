@@ -26,7 +26,8 @@ Tiến độ từng module xem ở `trang-thai.md`, mục "Đang ở đâu". C�
 | 7 (chủ shop 23/12: sau Báo cáo, trước Cài đặt) | Khuyến mãi | `khuyen-mai.md` | Đã duyệt 24/12 | Tạo coupon và áp được coupon vào đơn; phần phụ khóa hết |
 | 10 (chủ shop 24/12: làm luôn) | CTV | `ctv.md` | Đã duyệt 24/12; luồng chính trước, chương trình vẫn Tắt | Duyệt CTV, hoa hồng, kỳ chi |
 | Mở khóa 30/12 (chủ shop: "Mở khóa, làm việc 1") | Sổ kế toán | `ke-toan.md` | Việc 1 xong bằng số giả, chờ chốt | Trang thật còn khóa tới việc 3 |
-| Khóa hết | Tiền COD | `tien-cod.md` | Đã duyệt 24/12 | Để sau |
+| Mở khóa 30/12 (chủ shop: "Chốt, viết plan") | Đối soát COD | `tien-cod.md` | Bản 2, 30/12, chờ duyệt | Nhập tệp đối soát, khớp và chốt, lệch, chưa chuyển tiền, tiền phải hoàn. Chuyển vào menu Đơn hàng |
+| Mới 30/12 (chủ shop: "cái này ok", "Chốt, viết plan") | Tích điểm, hạng thành viên | `tich-diem.md` | Bản 1, 30/12, chờ duyệt | Cài đặt tích điểm, 5 hạng, sổ điểm, tiêu điểm khi lên đơn |
 | 11 (chủ shop 27/12: mở khóa) | Website | `website.md` | Bản 2, đã duyệt 27/12 | Quản lý nhiều website; đợt này chỉ ELIMAZ: Banner, Bộ phối, Hãng giao, Nhận đơn, Cài đặt, Khóa kết nối |
 | Khóa hết, tới khi duyệt bản 2 | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Bản 1 duyệt 24/12; **bản 2 (30/12) chờ duyệt** | Bản 2: bán tại quầy (bán lẻ, trả hàng, kết ca), rồi Shopee và TikTok Shop. Menu vẫn khóa hết tới khi chủ shop duyệt |
 | Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Đã duyệt 24/12 | Đưa từng màn về đúng chỗ |
@@ -59,7 +60,7 @@ Thứ tự làm là số ở cột Thứ tự (bản chủ shop chốt 20/12, s�
 
 **Khóa menu, chưa làm:** Live và Sổ kế toán (chủ shop 24/12). Tới lượt Live thì dùng `live.md`, sau khi Đơn hàng nối xong API thật.
 
-**Khóa, chưa hẹn ngày:** Tiền COD, Kênh bán.
+**Khóa, chưa hẹn ngày:** Kênh bán. Tiền COD mở khóa 30/12, đổi tên Đối soát COD (`tien-cod.md` bản 2).
 
 Việc đang khóa thì không dựng màn, không viết API. Chỉ mở khóa khi chủ shop nói. Hai mốc bắt buộc phải mở sớm nằm ở mục "Phải mở khóa trước một mốc".
 

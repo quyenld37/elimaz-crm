@@ -1,6 +1,6 @@
 # Tích điểm, hạng thành viên: nội dung module (bước 1)
 
-Soạn 30/12/2026. Trạng thái: **chờ chủ shop duyệt.** Chủ shop 30/12: đồng ý làm module này ("cái này ok").
+Soạn 30/12/2026. Trạng thái: **chủ shop đã chốt 30/12/2026** ("Chốt, viết plan"): cả 9 câu theo đề xuất. Plan: `docs/plan/tich-diem.md`.
 
 Nguồn: màn của Nhanh xem ngày 30/12/2026 (chỉ xem, không lưu gì); backend CRM đang có; phần Nhanh không có thì là đề xuất,
 ghi rõ "Đề xuất". Chưa mở xem phần mềm cùng loại nào khác.
@@ -127,9 +127,9 @@ dòng cũ; sai thì thêm dòng điều chỉnh.
 - Hai hồ sơ cùng một khách (cùng nhóm SĐT) dùng chung một số điểm.
 - Tắt chương trình: ngừng cộng, ngừng tiêu, điểm đang có giữ nguyên.
 
-## Chờ chủ shop chốt
+## Câu đã chốt
 
-Mỗi câu kèm đề xuất. Chốt xong mới viết plan.
+**Chủ shop chốt 30/12: cả 9 câu theo đề xuất.** Riêng câu 2, mức tiền của 5 hạng chủ shop chưa cho số; plan để số tạm.
 
 1. **Tỷ lệ tích và tiêu.** Đề xuất: 10.000đ = 1 điểm, 1 điểm = 100đ, tức hoàn 1% cho hạng thấp nhất.
    Được: dễ nói với khách, chi phí thấp. Mất: 1% ít hấp dẫn. Cách khác: 1 điểm = 200đ (hoàn 2%).
