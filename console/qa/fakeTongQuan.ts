@@ -21,7 +21,7 @@ const CHANNELS = [
   { channel: "manual", perDay: 34 },
   { channel: "facebook", perDay: 21 },
   { channel: "web", perDay: 8 },
-  // Kênh Cửa hàng (kenh-ban.md, việc A8): số cộng từ hóa đơn bán tại quầy giả (qa/fakeQuay.ts). Máy chủ thật có ở việc A9.
+  // Kênh Cửa hàng (kenh-ban.md, việc A8): số cộng từ hóa đơn bán tại quầy giả (qa/fakeQuay.ts).
   { channel: "store", perDay: 12 },
 ] as const;
 

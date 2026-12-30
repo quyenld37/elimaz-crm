@@ -290,10 +290,27 @@ function busy(): Phieu[] {
   });
 }
 
-export const PHIEU: Phieu[] = [...history(), ...busy()];
+/** Phiếu của hóa đơn quầy: xuất khi bán, nhập lại khi khách trả. */
+const quay = (): Phieu[] =>
+  (["retail", "retail_return"] as const).map((source, i) => ({
+    key: `doc:quay-${String(i)}`,
+    code: i === 0 ? "PX9900" : "PN9901",
+    at: new Date(Date.now() - (40 + i) * HOUR).toISOString(),
+    warehouseId: WAREHOUSES[0]?.id ?? "",
+    direction: i === 0 ? "out" : "in",
+    source,
+    lines: [{ variantId: POOL[0]?.id ?? "", quantity: 1, unitPrice: POOL[0]?.price ?? 0 }],
+    note: "",
+    customerName: "Khách lẻ",
+    version: 1,
+  }));
 
+export const PHIEU: Phieu[] = [...history(), ...busy(), ...quay()];
+
+/** Phiếu mang giá bán: ai xem được phiếu cũng thấy. */
+const SOLD: ReadonlySet<MoveSource> = new Set(["delivery", "retail", "retail_return"]);
 /** Giá của phiếu tay là giá nhập: thiếu quyền xem giá thì không trả. */
-const priceOf = (p: Phieu, l: Dong) => (view.gia === false && p.source !== "delivery" ? undefined : l.unitPrice);
+const priceOf = (p: Phieu, l: Dong) => (view.gia === false && !SOLD.has(p.source) ? undefined : l.unitPrice);
 const warehouseName = (wid: string) => WAREHOUSES.find((w) => w.id === wid)?.name ?? "";
 
 /** Một dòng của phiếu kèm tên, mã, ảnh, tiền; mẫu đã mất thì bỏ. */

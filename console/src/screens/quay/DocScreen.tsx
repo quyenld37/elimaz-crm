@@ -22,8 +22,7 @@ import {
   vnMidnight,
 } from "../../shared/khung";
 import { BillDetailHost } from "./BillDetail";
-import { useDocFilter, useDocList } from "./billParts";
-import type { Page, PosBillQuery } from "./pendingApi";
+import { useDocFilter, useDocList, type DocPage, type DocQuery } from "./billParts";
 
 /** Ô Cửa hàng: đợt đầu chỉ một kho, chọn sẵn, không đổi được. */
 function StoreSelect() {
@@ -64,7 +63,7 @@ export function DocScreen<T>({
   /** Tên danh sách trong câu báo lỗi: "danh sách hóa đơn". */
   what: string;
   empty: { title: string; text: string };
-  fetch: (q: PosBillQuery) => Promise<Page<T>>;
+  fetch: (q: DocQuery) => Promise<DocPage<T>>;
   /** Vẽ các dòng; `today` là 0 giờ hôm nay, `open` mở chi tiết hóa đơn tại chỗ. */
   children: (rows: readonly T[], today: number, open: (billId: string) => void) => ReactNode;
 }) {
@@ -80,7 +79,7 @@ export function DocScreen<T>({
     <SearchBox
       label={label}
       placeholder={placeholder}
-      maxLength={60}
+      maxLength={50}
       className="min-w-40 flex-1"
       value={texts[key]}
       onChange={(v) => {

@@ -24,6 +24,10 @@ export const PERM = {
   returnRead: "order.return.read",
   returnCreate: "order.return",
   returnReceive: "order.return.receive",
+  /** Bán tại quầy: bán, xem hóa đơn · trả hàng · mở ca, chi phí, kết ca, lịch sử, Báo cáo kết ca. */
+  posSell: "pos.sell",
+  posReturn: "pos.return",
+  posShift: "pos.shift",
   refundRead: "cash.cod.read",
   refundRecord: "cash.refunds.record",
   paymentRecord: "cash.payments.record",

@@ -1,7 +1,7 @@
 // Mẫu in giả cho dev:gia: mẫu đang dùng, lưu, lịch sử. Từ chối mẫu theo đúng luật máy chủ (templateCheck.ts, đối chiếu
 // với ValidateBody của PR CD-3). Chạy trong bộ nhớ, khởi động lại là về như đầu.
 import { MAX_BYTES, scanTemplate } from "../src/screens/mau-in/templateCheck.ts";
-import { ORDER_KINDS, RETURN_KIND_PRINT } from "../src/shared/in/printTemplates.ts";
+import { BILL_KIND_PRINT, ORDER_KINDS, RETURN_KIND_PRINT } from "../src/shared/in/printTemplates.ts";
 import { printKeywords } from "./mauInKeywords.ts";
 
 type Obj = Record<string, unknown>;
@@ -24,7 +24,7 @@ const err = (status: number, error: string, more: Obj = {}): Reply => ({
   body: { error, request_id: "gia-mau-in", ...more },
 });
 const id = (n: number) => `0195f3b2-00f4-7000-8000-${String(n).padStart(12, "0")}`;
-const KINDS = [...ORDER_KINDS, RETURN_KIND_PRINT];
+const KINDS = [...ORDER_KINDS, RETURN_KIND_PRINT, BILL_KIND_PRINT];
 const OWNER = { id: id(901), name: "Chủ shop" };
 const STAFF = { id: id(902), name: "Nguyễn Thị Quản Lý Cửa Hàng" };
 const a5 = KINDS.find((k) => k.key === "a5")?.body ?? "";

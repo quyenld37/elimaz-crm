@@ -28,23 +28,43 @@ const hit = (available: number) => ({
 interface Fake extends WriteQueue {
   shiftOpen: boolean;
   available: number;
+  perms: string[];
+  campaign?: { id: string; name: string; percent: number; unitDiscount: number };
+  customers: object[];
 }
 // Ca mở hôm nay: ca mở từ hôm trước thì màn chặn bán (việc A6).
 const SHIFT = { id: "s1", openedAt: new Date().toISOString(), openingCash: 2_000_000, openedByName: "Chủ shop" };
 
 function api(over: Partial<Fake> = {}): Fake {
   return stubApi<Fake>(
-    { ...emptyWrites(), shiftOpen: true, available: 3, ...over },
+    {
+      ...emptyWrites(),
+      shiftOpen: true,
+      available: 3,
+      perms: ["pos.sell", "pos.shift", "inventory.read"],
+      customers: [],
+      ...over,
+    },
     (fake, path) => {
-      if (path === "/api/v1/me")
-        return meReply([grant("order.create"), grant("inventory.read")], { displayName: "Thu ngân" });
+      if (path === "/api/v1/me") return meReply(fake.perms.map(grant), { displayName: "Thu ngân" });
       if (path === "/api/v1/inventory/warehouses") return reply([{ id: "w1", name: "Kho", status: "active" }]);
       if (path === "/api/v1/catalog/variants/search") return reply([hit(fake.available)]);
       if (path === "/api/v1/pos/shifts/current") return reply({ shift: fake.shiftOpen ? SHIFT : null });
+      if (path === "/api/v1/coupon-check") return reply({ ok: true, discount: 50_000 });
+      if (path === "/api/v1/customers") return reply({ items: fake.customers });
       return reply({ items: [] });
     },
     (fake, path, body) => {
-      if (path === "/api/v1/orders/campaign-prices") return reply({ items: [{ variantId: "v1", listPrice: 409_000 }] });
+      if (path === "/api/v1/orders/campaign-prices")
+        return reply({
+          items: [
+            {
+              variantId: "v1",
+              listPrice: 409_000,
+              ...(fake.campaign === undefined ? {} : { campaign: fake.campaign }),
+            },
+          ],
+        });
       if (path === "/api/v1/pos/shifts") {
         fake.shiftOpen = true;
         return reply(SHIFT, 201);
@@ -218,4 +238,166 @@ it("hóa đơn người khác để lại trên máy: không hiện, không gử
   expect(screen.queryByText(/đã gửi nhưng chưa rõ/u)).toBeNull();
   expect(localStorage.getItem(BILLS_STORAGE_KEY) ?? "").not.toContain("khoa-cu");
   expect(sales(fake)).toHaveLength(0);
+});
+
+const pressSaveUntilSent = (fake: Fake, times = 1) =>
+  waitFor(() => {
+    // Kiểm trước khi bấm: bấm thêm lúc câu lỗi vừa hiện là một lần gửi lại thật.
+    if (sales(fake).length < times) fireEvent.keyDown(window, { key: "F9" });
+    expect(sales(fake)).toHaveLength(times);
+  });
+
+it("mạng rớt lúc lưu, tải lại trang rồi Thử lại: vẫn đúng khóa và nội dung của lần đầu", async () => {
+  const fake = api({});
+  stored({ cash: "409.000" });
+  const first = renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await waitFor(() => {
+    expect(total()).toContain("409.000");
+  });
+  // Xếp câu lỗi sau khi giá đã tải: hỏi giá chiến dịch cũng là POST, sẽ lấy mất câu này.
+  fake.replies.push({ status: 500, body: { error: "internal", request_id: "t" } });
+  await pressSaveUntilSent(fake);
+  await screen.findByRole("button", { name: "Thử lại" });
+  first.unmount();
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  fireEvent.click(await screen.findByRole("button", { name: "Thử lại" }));
+  await screen.findByText("Chưa có món nào");
+  expect(sales(fake)).toHaveLength(2);
+  expect(sales(fake)[1]?.key).toBe(sales(fake)[0]?.key);
+  expect(sales(fake)[1]?.body).toEqual(sales(fake)[0]?.body);
+});
+
+const CAMPAIGN = { id: "c1", name: "Xả hè", percent: 10, unitDiscount: 40_900 };
+
+it("dòng ăn giá chiến dịch: khóa chiết khấu dòng, số giảm cũ không gửi; chiết khấu cả hóa đơn vẫn dùng được", async () => {
+  const fake = api({ campaign: CAMPAIGN, perms: ["pos.sell", "order.discount"] });
+  stored({ discount: "10.000", cash: "500.000", lines: [{ ...LINE, discount: "50.000" }] });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await waitFor(() => {
+    expect(total()).toContain("358.100");
+  });
+  const line = screen.getByLabelText<HTMLInputElement>("Chiết khấu của Sơ mi dài tay linen nữ Xanh S");
+  expect([line.disabled, line.value]).toEqual([true, ""]);
+  expect(screen.getByLabelText<HTMLInputElement>("Chiết khấu hóa đơn").disabled).toBe(false);
+  await pressSaveUntilSent(fake);
+  expect(sales(fake)[0]?.body).toMatchObject({
+    lines: [{ unitPrice: 368_100, lineDiscount: 0 }],
+    orderDiscount: 10_000,
+    grandTotal: 358_100,
+  });
+});
+
+it("thu ngân gõ giá khác: dòng gửi kèm priceTyped và giảm tay lại được", async () => {
+  const fake = api({ campaign: CAMPAIGN, perms: ["pos.sell", "order.discount", "order.price"] });
+  stored({ cash: "500.000", lines: [{ ...LINE, price: "400.000", discount: "50.000" }] });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await waitFor(() => {
+    expect(total()).toContain("350.000");
+  });
+  await pressSaveUntilSent(fake);
+  expect(sales(fake)[0]?.body.lines).toEqual([
+    { variantId: "v1", qty: 1, unitPrice: 400_000, priceTyped: true, lineDiscount: 50_000 },
+  ]);
+});
+
+it("quote_changed: tải lại giá, hiện tổng mới và không tự lưu; bấm Lưu lại thì dùng khóa mới", async () => {
+  const fake = api({});
+  stored({ cash: "500.000" });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await waitFor(() => {
+    expect(total()).toContain("409.000");
+  });
+  fake.replies.push({ status: 409, body: { error: "quote_changed", request_id: "t" } });
+  fake.campaign = CAMPAIGN;
+  await pressSaveUntilSent(fake);
+  await screen.findByText("Giá hoặc mã giảm giá vừa đổi. Xem lại Tổng thanh toán mới rồi bấm Lưu.");
+  await waitFor(() => {
+    expect(total()).toContain("368.100");
+  });
+  expect(sales(fake)).toHaveLength(1);
+  expect(sales(fake)[0]?.body.grandTotal).toBe(409_000);
+  await pressSaveUntilSent(fake, 2);
+  expect(sales(fake)[1]?.key).not.toBe(sales(fake)[0]?.key);
+  expect(sales(fake)[1]?.body.grandTotal).toBe(368_100);
+});
+
+it("kho vừa hết (out_of_stock): dòng báo đỏ theo số máy chủ trả, hóa đơn còn nguyên", async () => {
+  const fake = api({
+    perms: ["pos.sell"],
+  });
+  stored({ cash: "409.000" });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await waitFor(() => {
+    expect(total()).toContain("409.000");
+  });
+  fake.replies.push({ status: 409, body: { error: "out_of_stock", request_id: "t", variantId: "v1", available: 0 } });
+  await pressSaveUntilSent(fake);
+  expect(await screen.findByText("Hết hàng. Bán tại quầy không bán khi kho báo hết.")).toBeTruthy();
+});
+
+it("Khách lẻ dùng mã giới hạn lượt mỗi khách: nhắc trước, máy chủ từ chối thì bảo nhập SĐT", async () => {
+  const fake = api({});
+  stored({ cash: "409.000", coupon: "THU10", couponText: "THU10" });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await screen.findByText("Mã giới hạn lượt mỗi khách thì cần SĐT khách mới lưu được.");
+  await waitFor(() => {
+    expect(total()).toContain("359.000");
+  });
+  fake.replies.push({ status: 422, body: { error: "coupon_rejected", request_id: "t", reason: "customer_limit" } });
+  await pressSaveUntilSent(fake);
+  await screen.findByText("Mã giới hạn lượt mỗi khách: nhập SĐT khách để dùng.");
+});
+
+it("SĐT chưa có hồ sơ mà chưa gõ tên: không gửi lệnh bán", async () => {
+  const fake = api({ perms: ["pos.sell", "customer.read"] });
+  stored({ cash: "409.000", customer: { ...newBill(1).customer, phone: "0900000199" } });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await waitFor(() => {
+    fireEvent.keyDown(window, { key: "F9" });
+    expect(screen.queryByText("Khách mới chưa có tên. Gõ tên, hoặc xóa SĐT để ghi Khách lẻ.")).toBeTruthy();
+  });
+  expect(sales(fake)).toHaveLength(0);
+});
+
+it("Khách lẻ có gõ địa chỉ: nhắc các ô đó không được lưu; gõ tên thì hết nhắc", async () => {
+  api();
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  fireEvent.change(await screen.findByLabelText("Địa chỉ"), { target: { value: "Số 1 đường Thử" } });
+  const warn = /Khách lẻ: giới tính, ngày sinh, địa chỉ, ghi chú khách không được lưu/u;
+  expect(screen.getByText(warn)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Tên"), { target: { value: "Khách Thử" } });
+  expect(screen.queryByText(warn)).toBeNull();
+});
+
+it("khách cũ: giới tính, ngày sinh khóa, không gửi lên", async () => {
+  const old = { id: "c1", code: "KH0001", fullName: "Trần Thị Mẫu", phones: ["0900000102"], matchedBy: "phone" };
+  const fake = api({ perms: ["pos.sell", "customer.read"], customers: [{ ...old, birthday: "1995-05-01" }] });
+  stored({ cash: "409.000", customer: { ...newBill(1).customer, gender: "male" } });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  const phone = await screen.findByLabelText<HTMLInputElement>("Số điện thoại (F4)");
+  fireEvent.change(phone, { target: { value: "0900000102" } });
+  fireEvent.blur(phone);
+  await screen.findByText("Khách cũ KH0001");
+  expect(screen.getByLabelText<HTMLButtonElement>("Giới tính").disabled).toBe(true);
+  await pressSaveUntilSent(fake);
+  expect(sales(fake)[0]?.body.customer).toEqual({ customerId: "c1", phone: "0900000102", name: "Trần Thị Mẫu" });
+});
+
+it("đổi SĐT của khách cũ: bỏ hồ sơ và tên cũ, không lưu nhầm tên cho số mới", async () => {
+  api({ perms: ["pos.sell"] });
+  const customer = { ...newBill(1).customer, id: "c1", code: "KH0001", phone: "0900000102", name: "Trần Thị Mẫu" };
+  stored({ customer });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  fireEvent.change(await screen.findByLabelText("Số điện thoại (F4)"), { target: { value: "0900000103" } });
+  expect(screen.getByLabelText<HTMLInputElement>("Tên").value).toBe("");
+});
+
+it("thiếu quyền Kết ca: chưa mở ca thì chỉ báo nhờ người khác, không có nút của ca", async () => {
+  api({ perms: ["pos.sell"], shiftOpen: false });
+  renderScreens(screens, "/kenh-ban/ban-le/moi");
+  await screen.findByText(/Chưa mở ca nên chưa lưu được hóa đơn\. Nhờ người có quyền Kết ca/u);
+  fireEvent.click(screen.getByRole("tab", { name: "Ca làm việc" }));
+  for (const name of ["Tiền vào ca", "Kết ca", "Lịch sử kết ca", "Thêm chi phí khác"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
 });

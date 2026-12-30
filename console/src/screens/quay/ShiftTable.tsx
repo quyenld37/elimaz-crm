@@ -3,8 +3,8 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "cn";
+import type { PosClosedShift } from "../../api";
 import { Money, SmallFact, formatDateTime } from "../../shared/khung";
-import type { PosClosedShift } from "./pendingApi";
 import { shiftCash, shiftVariance } from "./shiftMoney";
 
 /** Chênh lệch: thiếu tiền thì đỏ, thừa có dấu cộng. */

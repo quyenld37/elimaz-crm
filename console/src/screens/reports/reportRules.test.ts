@@ -72,9 +72,9 @@ describe("visibleReports", () => {
       "/bao-cao/trang-thai",
       "/bao-cao/kenh-ban",
       "/bao-cao/ban-chay",
-      "/bao-cao/ket-ca",
       ...LEDGER_PATHS,
     ]);
+    expect(paths(["pos.shift"])).toEqual(["/bao-cao/ket-ca"]);
     expect(paths(["report.inventory.read"])).toEqual(["/bao-cao/ton-kho"]);
   });
 
@@ -86,8 +86,8 @@ describe("visibleReports", () => {
       ["report.source.read", "/bao-cao/kenh-ban"],
       ["report.best_sellers.read", "/bao-cao/ban-chay"],
     ] as const) {
-      // Báo cáo kết ca (bán tại quầy) và Sổ kế toán dùng chung khóa với Doanh thu.
-      const also = key === "report.revenue.read" ? ["/bao-cao/ket-ca", ...LEDGER_PATHS] : [];
+      // Sổ kế toán dùng chung khóa với Doanh thu.
+      const also = key === "report.revenue.read" ? LEDGER_PATHS : [];
       expect(paths([key, "report.sales.read"])).toEqual([path, ...also]);
       expect(paths([key])).toEqual([]);
     }

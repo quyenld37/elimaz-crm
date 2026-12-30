@@ -14,8 +14,8 @@ import {
   usePerms,
 } from "../../shared/khung";
 import type { PrintKey } from "../../shared/in/printTemplates";
-import { BILL_KEYWORDS, usePrintTemplates } from "../../shared/in/shopTemplates";
-import { ALL_KINDS, FIRST_KEY, savedKey } from "./paperTypes";
+import { usePrintTemplates } from "../../shared/in/shopTemplates";
+import { ALL_KINDS, FIRST_KEY } from "./paperTypes";
 import { TemplateEditor } from "./TemplateEditor";
 import { TemplateHistory } from "./TemplateHistory";
 
@@ -32,11 +32,7 @@ export function PrintTemplates() {
   const canEdit = can("print.templates.manage");
   const history = params.get("tab") === HISTORY;
   const kind = ALL_KINDS.find((k) => k.key === params.get("loai")) ?? ALL_KINDS.find((k) => k.key === FIRST_KEY);
-  // Hóa đơn bán lẻ: hợp đồng API chưa có loại này, nên chỉ xem mẫu gốc và bản xem trước (kenh-ban.md, việc A9).
-  const baseOnly = kind !== undefined && savedKey(kind.key) === undefined;
-  const template = baseOnly
-    ? { body: null, copies: 1, version: 0, keywords: [...BILL_KEYWORDS] }
-    : templates.data?.find((t) => t.kind === kind?.key);
+  const template = templates.data?.find((t) => t.kind === kind?.key);
 
   const go = (patch: Readonly<Record<string, string>>) => {
     leave.guard(() => {
@@ -78,7 +74,7 @@ export function PrintTemplates() {
         <TemplateHistory />
       </>
     );
-  } else if (templates.isPending && !baseOnly) {
+  } else if (templates.isPending) {
     content = (
       <>
         {header(null)}
@@ -98,10 +94,7 @@ export function PrintTemplates() {
         key={kind.key}
         kind={kind}
         template={template}
-        canEdit={canEdit && !baseOnly}
-        {...(baseOnly
-          ? { locked: "Hóa đơn bán lẻ đang in theo mẫu gốc này. Sửa mẫu và số bản in mở khi nối máy chủ." }
-          : {})}
+        canEdit={canEdit}
         header={header}
         onKind={(k: PrintKey) => {
           go({ loai: k });

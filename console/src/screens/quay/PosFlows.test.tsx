@@ -2,9 +2,9 @@
 // Luật chạm tiền, tồn, quyền của trả hàng tại quầy, đổi hàng và kết ca (docs/plan/kenh-ban.md, việc A5, A6).
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
+import type { PosBill, PosReturn } from "../../api";
 import { emptyWrites, meReply, renderScreens, reply, stubApi, type WriteQueue } from "../../app/screenTestkit";
 import { BILLS_STORAGE_KEY, newBill } from "./bills";
-import type { PosBill, PosReturn } from "./pendingApi";
 import { cleanScreenAfterEach, grant } from "./quayTestkit";
 import { screens } from "./route";
 
@@ -89,23 +89,34 @@ const TOTALS = {
 interface Fake extends WriteQueue {
   perms: string[];
   openedAt: string;
+  /** Ca đang mở lúc này. */
+  shiftId: string;
+  returned: number;
 }
 
 function api(over: Partial<Fake> = {}): Fake {
   return stubApi<Fake>(
-    { ...emptyWrites(), perms: ["order.create", "order.return.read", "order.return"], openedAt: NOW, ...over },
+    {
+      ...emptyWrites(),
+      perms: ["pos.sell", "pos.return", "pos.shift"],
+      openedAt: NOW,
+      shiftId: "s1",
+      returned: 1,
+      ...over,
+    },
     (fake, path) => {
-      const shift = { id: "s1", openedAt: fake.openedAt, openingCash: 2_000_000, openedByName: "Thu ngân" };
+      const shift = { id: fake.shiftId, openedAt: fake.openedAt, openingCash: 2_000_000, openedByName: "Thu ngân" };
       if (path === "/api/v1/me") return meReply(fake.perms.map(grant), { displayName: "Thu ngân" });
       if (path === "/api/v1/pos/shifts/current") return reply({ shift });
       if (path === "/api/v1/pos/shifts/s1") return reply({ shift, totals: TOTALS, expenses: [] });
-      if (path === "/api/v1/pos/sales/b1") return reply(BILL);
+      if (path === "/api/v1/pos/sales/b1")
+        return reply({ ...BILL, lines: BILL.lines.map((l) => ({ ...l, returnedQty: fake.returned })) });
       if (path === "/api/v1/pos/sales") return reply({ items: [BILL] });
       return reply({ items: [] });
     },
     (_fake, path, body) => {
       if (path === "/api/v1/pos/returns") return reply(RETURN, 201);
-      if (path === "/api/v1/pos/shifts/s1/close") return reply({ id: "s1" });
+      if (path === "/api/v1/pos/shifts/s1/close") return reply({ id: "s1" }, 201);
       if (path === "/api/v1/orders/campaign-prices") return reply({ items: [{ variantId: "v1", listPrice: 400_000 }] });
       if (path === "/api/v1/pos/sales")
         return reply({ orderId: "o9", code: "DH260009", grandTotal: body.grandTotal }, 201);
@@ -194,7 +205,7 @@ it("hóa đơn đổi hàng: lệnh bán mang khoản trừ tiền trả hàng, 
 });
 
 it("thiếu quyền trả hàng: xem được hóa đơn nhưng không có nút Tạo phiếu trả hàng", async () => {
-  api({ perms: ["order.create"] });
+  api({ perms: ["pos.sell"] });
   renderScreens(screens, "/kenh-ban/ban-le?hd=b1");
   await screen.findByText("Hóa đơn DH260002");
   expect(screen.queryByRole("button", { name: /Tạo phiếu trả hàng/u })).toBeNull();
@@ -237,4 +248,27 @@ it("ca hôm trước chưa kết: màn Bán lẻ chặn lưu hóa đơn và ch�
   api({ openedAt: YESTERDAY });
   renderScreens(screens, "/kenh-ban/ban-le/moi");
   await screen.findByText("Ca hôm trước chưa kết nên chưa lưu được hóa đơn. Kết ca cũ rồi mở ca mới.");
+});
+
+it("người khác vừa trả hàng (return_qty_exceeds): phiếu nạp lại số còn trả được, chữ đang gõ còn nguyên", async () => {
+  const fake = api({ replies: [{ status: 422, body: { error: "return_qty_exceeds", request_id: "t" } }] });
+  const qty = await openReturnForm();
+  fireEvent.change(qty, { target: { value: "2" } });
+  fake.returned = 2;
+  fireEvent.click(screen.getByRole("button", { name: /Lưu phiếu trả/u }));
+  expect(await screen.findByText("Chỉ còn trả được 1.")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLInputElement>(QTY).value).toBe("2");
+  fireEvent.click(screen.getByRole("button", { name: /Lưu phiếu trả/u }));
+  expect(writesTo(fake, "/api/v1/pos/returns")).toHaveLength(1);
+});
+
+it("phiếu trả thuộc ca khác ca đang mở: không có nút đổi hàng, có câu giải thích", async () => {
+  const fake = api();
+  const qty = await openReturnForm();
+  fireEvent.change(qty, { target: { value: "2" } });
+  // Ca s1 vừa kết ở máy khác, ca mới là s2; phiếu trả ghi vào s1.
+  fake.shiftId = "s2";
+  fireEvent.click(screen.getByRole("button", { name: /Lưu phiếu trả/u }));
+  await screen.findByText("Phiếu trả này thuộc ca khác ca đang mở nên không trừ tiền vào hóa đơn mới được.");
+  expect(screen.queryByRole("button", { name: /Bán món mới cho khách này/u })).toBeNull();
 });

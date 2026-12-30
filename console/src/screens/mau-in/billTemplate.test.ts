@@ -1,10 +1,12 @@
 // Mẫu gốc Hóa đơn bán lẻ phải qua đúng bộ kiểm mẫu của màn (cùng luật với máy chủ), và hóa đơn mẫu điền đủ mọi từ khóa.
 import { expect, it } from "vitest";
+import { printKeywords } from "../../../qa/mauInKeywords.ts";
 import { BILL_KIND_PRINT, printDoc } from "../../shared/in/printTemplates";
 import { sampleValues } from "../../shared/in/sample";
-import { BILL_KEYWORDS } from "../../shared/in/shopTemplates";
-import { kindName, savedKey } from "./paperTypes";
+import { kindName } from "./paperTypes";
 import { scanTemplate } from "./templateCheck";
+
+const BILL_KEYWORDS = printKeywords("hoadon");
 
 it("mẫu gốc không có từ khóa lạ, thẻ hay kiểu chữ bị cấm", () => {
   expect(scanTemplate(BILL_KIND_PRINT.body, BILL_KEYWORDS)).toEqual({ words: [], problem: null, broken: false });
@@ -22,8 +24,6 @@ it("hóa đơn mẫu có giá trị cho mọi từ khóa, bản xem trước kh�
   expect(html).toContain("Tiền thừa</td><td>300.000đ");
 });
 
-it("là loại riêng trong ô Loại phiếu, máy chủ chưa lưu mẫu", () => {
+it("là loại riêng trong ô Loại phiếu", () => {
   expect(kindName("hoadon")).toBe("Hóa đơn bán lẻ");
-  expect(savedKey("hoadon")).toBeUndefined();
-  expect(savedKey("k80")).toBe("k80");
 });

@@ -81,13 +81,14 @@ describe("phiếu nhập, xuất giả", () => {
     for (const p of PHIEU.slice(0, 12)) call("GET", `/inventory/moves/${encodeURIComponent(p.key)}`);
   });
 
-  it("thiếu quyền giá: chỉ phiếu giao hàng còn tiền", () => {
+  it("thiếu quyền giá: chỉ phiếu mang giá bán (giao hàng, bán lẻ, trả hàng) còn tiền", () => {
+    const sold = ["delivery", "retail", "retail_return"];
     view.gia = false;
     const all = items("/inventory/moves?limit=100");
-    expect(all.filter((m) => m.total !== undefined && m.source !== "delivery")).toEqual([]);
+    expect(all.filter((m) => m.total !== undefined && !sold.includes(String(m.source)))).toEqual([]);
     expect(all.some((m) => m.total !== undefined)).toBe(true);
     const lines = items("/inventory/move-lines?limit=100");
-    expect(lines.filter((l) => l.unitPrice !== undefined && l.source !== "delivery")).toEqual([]);
+    expect(lines.filter((l) => l.unitPrice !== undefined && !sold.includes(String(l.source)))).toEqual([]);
   });
 
   it("kiểm kho và phiếu có dòng thiếu giá không có tổng; version chỉ ở phiếu sửa được", () => {
