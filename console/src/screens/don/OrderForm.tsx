@@ -1187,7 +1187,16 @@ export function OrderForm({
                 { id: "don-coc", name: "Đặt cọc", field: depositField, filled: deposit !== "" },
                 { id: "don-ck", name: "Chuyển khoản", field: bankField, filled: bank !== "" },
                 { id: "don-ma", name: "Mã giảm giá", field: couponField, filled: couponText !== "" },
-                { id: "don-diem", name: "Tiêu điểm", field: pointsField, filled: pointsText !== "" },
+                // Khung gọn: khách chưa đủ điểm để tiêu thì không hiện nút mở ô.
+                {
+                  id: "don-diem",
+                  name: "Tiêu điểm",
+                  field:
+                    member !== null && loyalty !== undefined && member.points + hadPoints.redeemed >= loyalty.minRedeem
+                      ? pointsField
+                      : null,
+                  filled: pointsText !== "",
+                },
                 { id: "don-ghi-chu-in", name: "Ghi chú in phiếu", field: printNoteField, filled: printNote !== "" },
                 {
                   id: "don-ghi-chu-nv",
