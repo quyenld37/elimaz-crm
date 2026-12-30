@@ -257,6 +257,12 @@ type Provider interface { // module không nhập net/http; lớp nối nằm �
 
 ## PR TT-7. Màn Xác nhận thanh toán và xử lý tiền lệch
 
+**Chủ shop chốt thêm 30/12/2026 (ba ca phát hiện khi dựng màn 5):**
+1. **Khoản hoàn đã ghi trả tay trước khi bấm "Hoàn tiền khách":** lệnh không từ chối; thấy khoản hoàn của đơn đã trả thì chỉ đóng giao dịch (`resolution = refunded`, ghi chú hệ thống "đã hoàn trước đó"). Test: `TestResolveRefund_AlreadyPaid_ClosesTxn`.
+2. **Khôi phục đơn khi mã giảm giá hết hạn hoặc hết lượt:** giữ nguyên giá và giảm giá đã ghi trên đơn, không kiểm lại mã, không trừ thêm lượt. Test: `TestRestore_KeepsDiscountWhenVoucherExpired`.
+3. **Đơn chuyển thiếu rồi quá hạn (đã hủy, đã nhận một phần):** thêm lệnh Khôi phục đơn; đơn về Đã xác nhận, tiền đã nhận gắn vào đơn, phần thiếu thành thu hộ (COD). Hết hàng thì từ chối như Khôi phục thường. Test: `TestRestore_Underpaid_RemainderBecomesCOD`.
+4. (Không cần chốt) Khôi phục đơn hết nhiều món: lỗi trả **đủ danh sách** món thiếu, không chỉ món đầu. Test: `TestRestore_OutOfStock_ListsAllItems`.
+
 **Chủ shop chốt 30/12/2026 ("Có, cho thấy"):** băng "Đang mất kết nối với SePay" hiện cho mọi người mở được màn Xác nhận thanh toán, không chỉ chủ shop. Thêm `GET /api/v1/payments/connection-status` (`getPaymentConnectionStatus`), quyền như đọc danh sách giao dịch, chỉ trả `{connected, since, lastTransactionAt}`; không trả số tài khoản, khóa hay tên nhà cung cấp chi tiết. Test: `TestConnectionStatus_NoSecretsNoAccountNumber`, `TestConnectionStatus_NeedsTxnReadPermission`.
 
 **Model:** Opus. **Tệp:** tạo `internal/modules/cash/bank_resolve.go` và test, `internal/queries/bank_transactions_dynsql.go` và test, `internal/httpapi/handlers_bank_transactions.go` và test; sửa `queries/cash/bank_transactions.sql`, `openapi/openapi.yaml`, `internal/httpapi/errors_cash.go`, `errors_snapshot_test.go`.

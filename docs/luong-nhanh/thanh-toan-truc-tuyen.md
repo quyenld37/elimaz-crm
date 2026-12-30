@@ -103,5 +103,8 @@ Chủ shop duyệt nội dung tệp này và cả 8 đề xuất:
 8. **Hoàn tiền:** chuyển khoản tay, ghi trên web hoàn trong 3 ngày làm việc.
 9. **Sửa tiền đơn đang chờ chuyển khoản** (chốt thêm 30/12): CRM tự tạo mã QR mới cho số tiền mới, giữ hạn 30 phút cũ; khách chuyển theo mã cũ thì giao dịch vào Cần xử lý.
 10. **Băng mất kết nối SePay** (chốt thêm 30/12): ai mở được màn Xác nhận thanh toán cũng thấy, không chỉ chủ shop; băng chỉ ghi trạng thái, không lộ khóa hay số tài khoản.
+11. **Đã hoàn tay trước rồi mới bấm Hoàn tiền khách** (chốt thêm 30/12): CRM tự đóng giao dịch, không báo lỗi.
+12. **Khôi phục đơn khi mã giảm giá đã hết** (chốt thêm 30/12): giữ giá cũ, khách không bị đòi thêm.
+13. **Chuyển thiếu rồi quá hạn** (chốt thêm 30/12): cho Khôi phục đơn, phần thiếu thu khi giao (COD); vẫn có Hoàn tiền khách.
 
 Plan: `docs/plan/thanh-toan-truc-tuyen.md`.
