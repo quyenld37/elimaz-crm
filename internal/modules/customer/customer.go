@@ -68,13 +68,14 @@ func Create(ctx context.Context, tx pgx.Tx, fullName string) (uuid.UUID, error) 
 }
 
 // Profile là hồ sơ khách theo gốc: Customer là hồ sơ gốc (kèm chỉ số), MemberIDs mọi hồ sơ cùng gốc (gồm gốc), danh
-// tính và địa chỉ (chưa xóa) của cả nhóm, nhãn của cả nhóm (mỗi nhãn một dòng, theo tên).
+// tính và địa chỉ (chưa xóa) của cả nhóm, nhãn của cả nhóm (mỗi nhãn một dòng, theo tên), hạng của gốc.
 type Profile struct {
 	Customer
 	MemberIDs  []uuid.UUID
 	Identities []Identity
 	Addresses  []Address
 	Tags       []TagLink
+	Standing   Standing
 }
 
 // RootOf trả gốc của hồ sơ id; không có (hay của tenant khác) → ErrNotFound.
@@ -136,9 +137,13 @@ func Get(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Profile, error) {
 	if err != nil {
 		return Profile{}, err
 	}
+	levels, err := standings(ctx, tx, []uuid.UUID{root})
+	if err != nil {
+		return Profile{}, err
+	}
 	p := Profile{
 		Customer: c, MemberIDs: members, Identities: make([]Identity, 0, len(idRows)),
-		Addresses: make([]Address, 0, len(addrRows)), Tags: tags,
+		Addresses: make([]Address, 0, len(addrRows)), Tags: tags, Standing: levels[root],
 	}
 	for _, r := range idRows {
 		p.Identities = append(p.Identities, identityOf(r.ID, r.CustomerID, r.Kind, r.Scope, r.Value, r.VerifiedAt,

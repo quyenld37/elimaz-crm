@@ -452,7 +452,7 @@ type Handler interface {
 	// ở màn mới).
 	//
 	// GET /api/v1/customers/counts
-	CountCustomers(ctx context.Context) (CountCustomersRes, error)
+	CountCustomers(ctx context.Context, params CountCustomersParams) (CountCustomersRes, error)
 	// CountFeedback implements countFeedback operation.
 	//
 	// Số góp ý theo trạng thái (đủ 3 trạng thái) và tổng, cho thanh lọc của màn Góp
@@ -2215,6 +2215,13 @@ type Handler interface {
 	//
 	// GET /api/v1/reports/customers/exports
 	ListCustomerExports(ctx context.Context, params ListCustomerExportsParams) (ListCustomerExportsRes, error)
+	// ListCustomerLevels implements listCustomerLevels operation.
+	//
+	// Năm hạng khách theo thứ tự từ thấp tới cao, kèm số khách đang ở mỗi hạng
+	// (TD-2).
+	//
+	// GET /api/v1/customer-levels
+	ListCustomerLevels(ctx context.Context) (ListCustomerLevelsRes, error)
 	// ListCustomerMergeCandidates implements listCustomerMergeCandidates operation.
 	//
 	// Gợi ý "có thể là cùng một khách" theo SĐT trùng; không bao giờ tự gộp (Task
@@ -2926,6 +2933,13 @@ type Handler interface {
 	//
 	// POST /api/v1/orders/campaign-prices
 	QuoteStaffCampaigns(ctx context.Context, req *QuoteStaffCampaignsRequest) (QuoteStaffCampaignsRes, error)
+	// RecalcCustomerLevels implements recalcCustomerLevels operation.
+	//
+	// Tính lại hạng của mọi khách ở nền; đang có lượt chờ hay chạy thì trả lại
+	// lượt đó (TD-2).
+	//
+	// POST /api/v1/customer-levels/recalc
+	RecalcCustomerLevels(ctx context.Context, params RecalcCustomerLevelsParams) (RecalcCustomerLevelsRes, error)
 	// ReceiveReturn implements receiveReturn operation.
 	//
 	// Phiếu khách trả, phiếu đổi chỉ nhận khi đơn gốc đã Thành công, khác → 422
@@ -3779,6 +3793,14 @@ type Handler interface {
 	//
 	// PATCH /api/v1/customers/{id}/addresses/{addressId}
 	UpdateCustomerAddress(ctx context.Context, req *UpdateCustomerAddressRequest, params UpdateCustomerAddressParams) (UpdateCustomerAddressRes, error)
+	// UpdateCustomerLevel implements updateCustomerLevel operation.
+	//
+	// Mức tiền phải tăng dần theo hạng và hạng thấp nhất luôn bắt đầu từ 0, sai
+	// → 422 level_order. Đổi mức tiền thì hạng của mọi khách được tính lại ngay
+	// ở nền.
+	//
+	// PATCH /api/v1/customer-levels/{id}
+	UpdateCustomerLevel(ctx context.Context, req *UpdateCustomerLevelRequest, params UpdateCustomerLevelParams) (UpdateCustomerLevelRes, error)
 	// UpdateCustomerSegmentSettings implements updateCustomerSegmentSettings operation.
 	//
 	// Ghi ngưỡng nhóm khách khi version còn khớp (sai → 409 version_conflict); ngoài khoảng

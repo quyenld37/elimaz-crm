@@ -33,7 +33,7 @@ import {
   type StatusCol,
 } from "../src/shared/orderReport.ts";
 import type { FakeResult } from "./fakeApi.ts";
-import { soKeToanGia } from "./fakeSoKeToan.ts";
+import { soDaLuuGia, soKeToanGia } from "./fakeSoKeToan.ts";
 import {
   CATEGORIES,
   fold,
@@ -553,6 +553,8 @@ export function baoCaoGia(
   }
   const run = /^sales\/runs\/([^/]+)$/u.exec(path)?.[1];
   if (run !== undefined && runs.has(run)) return runBody(run, true);
+  const saved = soDaLuuGia(method, path, body);
+  if (saved !== undefined) return saved;
   if (method === "GET" && path === "sales/ledger") {
     const q = url.searchParams;
     return {

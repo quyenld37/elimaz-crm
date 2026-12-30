@@ -26,5 +26,12 @@ func ImportJob(tenant, importID uuid.UUID) queue.Job {
 //
 //nolint:ireturn // test cần đúng kiểu queue.Handler của worker
 func NightlyHandlerForTest(w Writer, now func() time.Time, batch int) queue.Handler {
-	return nightlyHandler{w: w, q: queue.NewQueue(), now: now, batch: batch}
+	return nightlyHandler{name: TagRulesNightlySchedule, run: w.ApplyTagRulesBatch, q: queue.NewQueue(), now: now, batch: batch}
+}
+
+// LevelsHandlerForTest như NightlyHandlerForTest cho lịch customer.levels_nightly.
+//
+//nolint:ireturn // test cần đúng kiểu queue.Handler của worker
+func LevelsHandlerForTest(w Writer, now func() time.Time, batch int) queue.Handler {
+	return nightlyHandler{name: LevelsNightlySchedule, run: w.RecalcLevelsBatch, q: queue.NewQueue(), now: now, batch: batch}
 }

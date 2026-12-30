@@ -117,9 +117,9 @@ func lockGroupsOnce(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (lockedGrou
 // bên gọi, từ ord.orders_v và ord.returns_v của mọi hồ sơ trong nhóm: order_count = đơn không draft, không cancelled;
 // delivered_count = delivered; returned_count = returned (hoàn qua hãng); total_spent = Σ grand_total đơn delivered −
 // Σ tiền hàng các dòng của phiếu customer_return/exchange đã restocked hoặc closed − tiền hàng khách không nhận khi giao
-// một phần (không âm); đơn trả hàng (ADR-52)
-// không tính; last_order_at = created_at lớn nhất của đơn được đếm; first_purchase_at, last_purchase_at = ngày mua đầu, cuối của đơn delivered. Ghi vào gốc, đặt
-// hồ sơ con về 0; báo hiệu customer.changed. Khóa cả nhóm (ADR-46 nhóm 5).
+// một phần (không âm); đơn trả hàng (ADR-52) không tính; last_order_at = created_at lớn nhất của đơn được đếm;
+// first_purchase_at, last_purchase_at = ngày mua đầu, cuối của đơn delivered; spent_12m và hạng theo câu SpentSince và
+// PickLevel (levels.go). Ghi vào gốc, đặt hồ sơ con về 0; báo hiệu customer.changed. Khóa cả nhóm (ADR-46 nhóm 5).
 // Không áp quy tắc nhãn (consumer customer_stats áp ngay sau). Không có → ErrNotFound.
 func (w Writer) RecomputeStats(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, now time.Time) error {
 	_, _, err := w.recompute(ctx, tx, []uuid.UUID{customerID}, now)
@@ -142,6 +142,15 @@ func (w Writer) recompute(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, now t
 		return lockedGroups{}, nil, err
 	}
 	now = now.UTC()
+	// Đọc hạng sau khi khóa nhóm: việc tính lại sau khi sửa mức tiền mà chạy trước lần này thì mức mới đã commit.
+	levels, err := levelsForWrite(ctx, tx)
+	if err != nil {
+		return lockedGroups{}, nil, err
+	}
+	spent, err := spendingOf(ctx, tx, g.roots, now)
+	if err != nil {
+		return lockedGroups{}, nil, err
+	}
 	q := store.New(tx)
 	out := make(map[uuid.UUID]Stats, len(g.roots))
 	for _, root := range g.roots {
@@ -155,6 +164,7 @@ func (w Writer) recompute(ctx context.Context, tx pgx.Tx, ids []uuid.UUID, now t
 		if err := q.SetRootStats(ctx, store.SetRootStatsParams{
 			OrderCount: s.OrderCount, DeliveredCount: s.DeliveredCount, ReturnedCount: s.ReturnedCount,
 			TotalSpent: s.TotalSpent, LastOrderAt: last, FirstPurchaseAt: first, LastPurchaseAt: lastBuy, Now: now, ID: root,
+			Spent12m: spent[root].spent12m, LevelID: levelID(PickLevel(levels, spent[root].spent12m, spent[root].delivered)),
 		}); err != nil {
 			return lockedGroups{}, nil, fmt.Errorf("ghi chỉ số khách: %w", err)
 		}

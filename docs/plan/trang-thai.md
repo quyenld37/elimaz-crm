@@ -58,7 +58,7 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
 | 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
 | | **Cả 12 module** | **81/90** | | **69/76** | | | |
-| 12 | Kênh bán: bán tại quầy | 8/8 | ⬜ A1 đến A6 chốt 30/12; A7, A8 chờ chốt | 0/6 | ⬜ | ⬜ | Màn giả A3 đến A8; máy chủ A9. Sàn chờ shop có gian hàng |
+| 12 | Kênh bán: bán tại quầy | 8/8 | ✅ A1 đến A8 chốt 30/12 | 0/6 | ⬜ | ⬜ | Màn giả A3 đến A8; máy chủ A9. Sàn chờ shop có gian hàng |
 | | Live, Sổ kế toán, Tiền COD | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
@@ -134,3 +134,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 30/12/2026 · làn A · Kênh bán · **chủ shop chốt giao diện A3 đến A6** ("Chốt, làm tiếp") · làm tiếp A7 (in hóa đơn), A8.
 - 30/12/2026 · làn A · Kênh bán · A7 (mẫu Hóa đơn bán lẻ 80 mm, In lại, tự in sau khi lưu) và A8 (kênh Cửa hàng ở Tổng quan và bộ lọc Báo cáo, kiểu phiếu kho Trả hàng hiện kèm khóa, hóa đơn quầy trong lịch sử mua của khách giả) dựng xong · `tsc`, `eslint` sạch, `vitest` 856/856 trên các thư mục đã sửa, `make jscpd` 0 đoạn trùng; tự xem bản in hóa đơn 15 món ở 1512, tổng trên giấy cộng tay khớp. Chưa kiểm: in ra giấy thật, hộp in khi tự in sau lưu. Chờ máy chủ (A9): loại mẫu in `hoadon` để sửa và lưu mẫu, kênh `store` trong báo cáo, kiểu phiếu kho Bán lẻ và Trả hàng, số mua của khách. Chờ chủ shop chốt, kể cả câu quy định đổi trả và lời cảm ơn trên hóa đơn.
 - 30/12/2026 · màn hình · Hóa đơn điện tử, việc 1 đến 9 · chủ shop duyệt plan ("Duyệt, dựng màn"); dựng màn bằng dữ liệu giả: trang ba tab Cài đặt, Sản phẩm, Hóa đơn; hai mục menu đơn, dòng hóa đơn ở chi tiết đơn, hộp Xuất hóa đơn ở form thêm đơn; chỉ có ở `dev:gia`, trang thật giữ ổ khóa · tsc, eslint sạch; vitest `src/screens/don src/app src/shared` 403 đạt; tự xem 1512 và 375, phát hành 4 nháp trên dữ liệu giả đạt. **Chờ chủ shop chốt giao diện.**
+- 30/12/2026 · làn A · Kênh bán · **chủ shop chốt giao diện A7, A8** ("Chốt, làm tiếp"), giữ hai câu trên hóa đơn và không in SĐT khách · viết plan kỹ thuật A9 `ky-thuat/kenh-ban-quay-may-chu.md`: module `pos` mới, hóa đơn quầy là đơn kênh `store` đi thẳng tới `delivered` trong một transaction, 5 pull request máy chủ (Q-1 đến Q-5), nối màn (Q-6), chạy thử trang thật (Q-7) · chưa code dòng máy chủ nào.

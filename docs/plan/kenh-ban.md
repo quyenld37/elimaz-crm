@@ -24,9 +24,9 @@ Phần A, bán tại quầy:
 - [x] A4. Tìm hóa đơn (30/12, màn giả, **chủ shop chốt 30/12**)
 - [x] A5. Trả hàng, đổi hàng tại quầy (30/12, màn giả, **chủ shop chốt 30/12**)
 - [x] A6. Ca làm việc: tiền vào ca, chi phí khác, kết ca, báo cáo kết ca (30/12, màn giả, **chủ shop chốt 30/12**)
-- [x] A7. In hóa đơn (30/12, màn giả, chờ chủ shop chốt). Sửa mẫu trong Cài đặt chờ máy chủ thêm loại mẫu (A9)
-- [x] A8. Số bán tại quầy ở Tổng quan, Báo cáo, Kho hàng, Khách hàng (30/12, phần màn; số thật do máy chủ tính ở A9)
-- [ ] A9. Nối API thật, chạy thử trọn luồng
+- [x] A7. In hóa đơn (chủ shop chốt 30/12, kể cả hai câu trên hóa đơn và không in SĐT khách). Sửa mẫu trong Cài đặt chờ máy chủ thêm loại mẫu (A9)
+- [x] A8. Số bán tại quầy ở Tổng quan, Báo cáo, Kho hàng, Khách hàng (chủ shop chốt 30/12, phần màn; số thật do máy chủ tính ở A9)
+- [ ] A9. Nối API thật, chạy thử trọn luồng. Plan kỹ thuật: `ky-thuat/kenh-ban-quay-may-chu.md` (Q-1 đến Q-7)
 
 Phần B, sàn:
 

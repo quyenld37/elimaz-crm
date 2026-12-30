@@ -19,7 +19,8 @@ FROM (SELECT CASE WHEN c.order_count = 0 THEN 'prospect'
                   WHEN c.delivered_count >= @frequent_min::int THEN 'frequent'
                   ELSE 'common' END AS seg
       FROM customer.customers AS c
-      WHERE c.id = c.root_id AND c.deleted_at IS NULL) AS s;
+      WHERE c.id = c.root_id AND c.deleted_at IS NULL
+        AND (sqlc.narg(level_id)::uuid IS NULL OR c.level_id = sqlc.narg(level_id)::uuid)) AS s;
 
 -- name: CountTaggedRoots :many
 -- Số khách gốc mang mỗi nhãn ở bất kỳ hồ sơ nào trong nhóm (như điều kiện tag_id của ListRoots); nhãn chưa ai mang
@@ -29,6 +30,7 @@ SELECT t.id AS tag_id,
         FROM customer.customer_tag_links AS l
         JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
         JOIN customer.customers AS r ON r.tenant_id = m.tenant_id AND r.id = m.root_id AND r.deleted_at IS NULL
-        WHERE l.tenant_id = t.tenant_id AND l.tag_id = t.id)::int AS n
+        WHERE l.tenant_id = t.tenant_id AND l.tag_id = t.id
+          AND (sqlc.narg(level_id)::uuid IS NULL OR r.level_id = sqlc.narg(level_id)::uuid))::int AS n
 FROM customer.customer_tags AS t
 ORDER BY t.name, t.id;

@@ -951,6 +951,9 @@ import type {
   ListCustomerExportsData,
   ListCustomerExportsErrors,
   ListCustomerExportsResponses,
+  ListCustomerLevelsData,
+  ListCustomerLevelsErrors,
+  ListCustomerLevelsResponses,
   ListCustomerMergeCandidatesData,
   ListCustomerMergeCandidatesErrors,
   ListCustomerMergeCandidatesResponses,
@@ -1257,6 +1260,9 @@ import type {
   QuoteStaffCampaignsData,
   QuoteStaffCampaignsErrors,
   QuoteStaffCampaignsResponses,
+  RecalcCustomerLevelsData,
+  RecalcCustomerLevelsErrors,
+  RecalcCustomerLevelsResponses,
   ReceiveReturnData,
   ReceiveReturnErrors,
   ReceiveReturnResponses,
@@ -1608,6 +1614,9 @@ import type {
   UpdateCustomerAddressResponses,
   UpdateCustomerData,
   UpdateCustomerErrors,
+  UpdateCustomerLevelData,
+  UpdateCustomerLevelErrors,
+  UpdateCustomerLevelResponses,
   UpdateCustomerResponses,
   UpdateCustomerSegmentSettingsData,
   UpdateCustomerSegmentSettingsErrors,
@@ -3662,6 +3671,45 @@ export const createCustomer = <ThrowOnError extends boolean = false>(
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * Năm hạng khách theo thứ tự từ thấp tới cao, kèm số khách đang ở mỗi hạng (TD-2)
+ */
+export const listCustomerLevels = <ThrowOnError extends boolean = false>(
+  options?: Options<ListCustomerLevelsData, ThrowOnError>,
+): RequestResult<ListCustomerLevelsResponses, ListCustomerLevelsErrors, ThrowOnError> =>
+  (options?.client ?? client).get<ListCustomerLevelsResponses, ListCustomerLevelsErrors, ThrowOnError>({
+    url: "/api/v1/customer-levels",
+    ...options,
+  });
+
+/**
+ * Sửa một hạng khi version còn khớp (sai → 409 version_conflict); trường không gửi giữ nguyên (TD-2)
+ *
+ * Mức tiền phải tăng dần theo hạng và hạng thấp nhất luôn bắt đầu từ 0, sai → 422 level_order. Đổi mức tiền thì hạng của mọi khách được tính lại ngay ở nền.
+ */
+export const updateCustomerLevel = <ThrowOnError extends boolean = false>(
+  options: Options<UpdateCustomerLevelData, ThrowOnError>,
+): RequestResult<UpdateCustomerLevelResponses, UpdateCustomerLevelErrors, ThrowOnError> =>
+  (options.client ?? client).patch<UpdateCustomerLevelResponses, UpdateCustomerLevelErrors, ThrowOnError>({
+    url: "/api/v1/customer-levels/{id}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Tính lại hạng của mọi khách ở nền; đang có lượt chờ hay chạy thì trả lại lượt đó (TD-2)
+ */
+export const recalcCustomerLevels = <ThrowOnError extends boolean = false>(
+  options: Options<RecalcCustomerLevelsData, ThrowOnError>,
+): RequestResult<RecalcCustomerLevelsResponses, RecalcCustomerLevelsErrors, ThrowOnError> =>
+  (options.client ?? client).post<RecalcCustomerLevelsResponses, RecalcCustomerLevelsErrors, ThrowOnError>({
+    url: "/api/v1/customer-levels/recalc",
+    ...options,
   });
 
 /**

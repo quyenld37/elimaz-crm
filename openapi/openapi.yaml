@@ -3498,6 +3498,13 @@ paths:
           schema:
             type: string
             maxLength: 20
+        - name: levelId
+          in: query
+          required: false
+          description: 'Chỉ khách đang ở hạng này (listCustomerLevels); không đi cùng segment (TD-2)'
+          schema:
+            type: string
+            format: uuid
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -3528,6 +3535,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Customer"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customer-levels:
+    get:
+      operationId: listCustomerLevels
+      summary: 'Năm hạng khách theo thứ tự từ thấp tới cao, kèm số khách đang ở mỗi hạng (TD-2)'
+      x-permission: customer.read
+      responses:
+        "200":
+          description: listCustomerLevels
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerLevelList"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customer-levels/{id}:
+    patch:
+      operationId: updateCustomerLevel
+      summary: 'Sửa một hạng khi version còn khớp (sai → 409 version_conflict); trường không gửi giữ nguyên (TD-2)'
+      description: 'Mức tiền phải tăng dần theo hạng và hạng thấp nhất luôn bắt đầu từ 0, sai → 422 level_order. Đổi mức tiền thì hạng của mọi khách được tính lại ngay ở nền.'
+      x-permission: promotion.loyalty.manage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomerLevelRequest"
+      responses:
+        "200":
+          description: updateCustomerLevel
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerLevel"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customer-levels/recalc:
+    post:
+      operationId: recalcCustomerLevels
+      summary: 'Tính lại hạng của mọi khách ở nền; đang có lượt chờ hay chạy thì trả lại lượt đó (TD-2)'
+      x-permission: promotion.loyalty.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: recalcCustomerLevels
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JobAccepted"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/customer-segment-settings:
@@ -3570,6 +3634,14 @@ paths:
       operationId: countCustomers
       summary: 'Số khách gốc theo tab (tabs), theo nhãn, và theo nhóm dựng sẵn cũ (không còn dùng ở màn mới)'
       x-permission: customer.read
+      parameters:
+        - name: levelId
+          in: query
+          required: false
+          description: 'Mọi số đếm chỉ tính khách đang ở hạng này (TD-2)'
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: countCustomers
@@ -15500,6 +15572,7 @@ components:
         # Chăm sóc khách
         - care_result_locked
         - tag_in_use
+        - level_order
         - care_task_exists
         - customer_do_not_contact
         - customer_no_ads
@@ -22353,6 +22426,43 @@ components:
           type: integer
           format: int32
           description: Số ngày trọn từ ngày mua cuối tới hiện tại; trống khi chưa mua
+    CustomerLevel:
+      type: object
+      required: [id, position, name, minSpent, multiplierPct, customers, version]
+      properties:
+        id: {type: string, format: uuid}
+        position: {type: integer, description: '1 thấp nhất, 5 cao nhất'}
+        name: {type: string}
+        minSpent:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+          description: Tiền hàng 12 tháng ít nhất để vào hạng (đồng)
+        multiplierPct: {type: integer, description: 'Hệ số tích điểm theo phần trăm: 150 = ×1,5'}
+        customers: {type: integer, format: int64, description: Số khách đang ở hạng}
+        version: {type: integer, format: int64}
+    CustomerLevelList:
+      type: object
+      required: [items, recalcRunning]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/CustomerLevel"}}
+        recalcRunning: {type: boolean, description: Đang có lượt tính lại hạng chờ hay chạy}
+    UpdateCustomerLevelRequest:
+      type: object
+      additionalProperties: false
+      required: [version]
+      properties:
+        version: {type: integer, format: int64, minimum: 1}
+        name: {type: string, minLength: 1, maxLength: 50}
+        minSpent: {type: integer, format: int64, minimum: 0, maximum: 9007199254740991}
+        multiplierPct: {type: integer, minimum: 100, maximum: 1000}
+    CustomerLevelRef:
+      type: object
+      required: [id, name, position]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        position: {type: integer, description: '1 thấp nhất, 5 cao nhất'}
     CustomerIdentityKind:
       type: string
       enum: [phone, fb_psid, zalo_uid, email, web_account]
@@ -22526,6 +22636,18 @@ components:
         createdAt:
           type: string
           format: date-time
+        level:
+          $ref: "#/components/schemas/CustomerLevelRef"
+        spent12m:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+          description: Tiền hàng thực trả trong 365 ngày gần nhất của cả nhóm hồ sơ, không gồm ship, đã trừ hàng trả; luôn có
+        spentToNextLevel:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+          description: Còn bao nhiêu tiền nữa lên hạng kế; không có khi chưa có hạng hay đã ở hạng cao nhất
     CustomerListItem:
       type: object
       required: [id, code, fullName, phones, stats]
@@ -22556,6 +22678,18 @@ components:
         # Mặc định của hồ sơ gốc, không có thì của hồ sơ con; không có mặc định thì địa chỉ thêm gần nhất.
         defaultAddress:
           $ref: "#/components/schemas/CustomerAddress"
+        level:
+          $ref: "#/components/schemas/CustomerLevelRef"
+        spent12m:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+          description: Tiền hàng thực trả trong 365 ngày gần nhất của cả nhóm hồ sơ, không gồm ship, đã trừ hàng trả; luôn có
+        spentToNextLevel:
+          type: integer
+          format: int64
+          maximum: 9007199254740991
+          description: Còn bao nhiêu tiền nữa lên hạng kế; không có khi chưa có hạng hay đã ở hạng cao nhất
     PointEntryKind:
       type: string
       description: 'earn: đơn giao thành công; earn_reversal: trừ lại điểm đã cộng; redeem: tiêu điểm; redeem_release: trả lại điểm đã tiêu; adjust: tặng, trừ tay'

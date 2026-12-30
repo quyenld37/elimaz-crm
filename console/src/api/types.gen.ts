@@ -4362,6 +4362,52 @@ export type CustomerStats = {
     idleDays?: number;
 };
 
+export type CustomerLevel = {
+    id: string;
+    /**
+     * 1 thấp nhất, 5 cao nhất
+     */
+    position: number;
+    name: string;
+    /**
+     * Tiền hàng 12 tháng ít nhất để vào hạng (đồng)
+     */
+    minSpent: number;
+    /**
+     * Hệ số tích điểm theo phần trăm: 150 = ×1,5
+     */
+    multiplierPct: number;
+    /**
+     * Số khách đang ở hạng
+     */
+    customers: number;
+    version: number;
+};
+
+export type CustomerLevelList = {
+    items: Array<CustomerLevel>;
+    /**
+     * Đang có lượt tính lại hạng chờ hay chạy
+     */
+    recalcRunning: boolean;
+};
+
+export type UpdateCustomerLevelRequest = {
+    version: number;
+    name?: string;
+    minSpent?: number;
+    multiplierPct?: number;
+};
+
+export type CustomerLevelRef = {
+    id: string;
+    name: string;
+    /**
+     * 1 thấp nhất, 5 cao nhất
+     */
+    position: number;
+};
+
 export type CustomerIdentityKind = 'phone' | 'fb_psid' | 'zalo_uid' | 'email' | 'web_account';
 
 export type CustomerIdentity = {
@@ -4461,6 +4507,15 @@ export type Customer = {
     points?: number;
     version: number;
     createdAt: string;
+    level?: CustomerLevelRef;
+    /**
+     * Tiền hàng thực trả trong 365 ngày gần nhất của cả nhóm hồ sơ, không gồm ship, đã trừ hàng trả; luôn có
+     */
+    spent12m?: number;
+    /**
+     * Còn bao nhiêu tiền nữa lên hạng kế; không có khi chưa có hạng hay đã ở hạng cao nhất
+     */
+    spentToNextLevel?: number;
 };
 
 export type CustomerListItem = {
@@ -4479,6 +4534,15 @@ export type CustomerListItem = {
     points?: number;
     birthday?: string;
     defaultAddress?: CustomerAddress;
+    level?: CustomerLevelRef;
+    /**
+     * Tiền hàng thực trả trong 365 ngày gần nhất của cả nhóm hồ sơ, không gồm ship, đã trừ hàng trả; luôn có
+     */
+    spent12m?: number;
+    /**
+     * Còn bao nhiêu tiền nữa lên hạng kế; không có khi chưa có hạng hay đã ở hạng cao nhất
+     */
+    spentToNextLevel?: number;
 };
 
 /**
@@ -16077,6 +16141,10 @@ export type ListCustomersData = {
          */
         code?: string;
         /**
+         * Chỉ khách đang ở hạng này (listCustomerLevels); không đi cùng segment (TD-2)
+         */
+        levelId?: string;
+        /**
          * Chuỗi mờ nextCursor của trang trước; gửi lại nguyên
          */
         cursor?: string;
@@ -16133,6 +16201,95 @@ export type CreateCustomerResponses = {
 };
 
 export type CreateCustomerResponse = CreateCustomerResponses[keyof CreateCustomerResponses];
+
+export type ListCustomerLevelsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/customer-levels';
+};
+
+export type ListCustomerLevelsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type ListCustomerLevelsError = ListCustomerLevelsErrors[keyof ListCustomerLevelsErrors];
+
+export type ListCustomerLevelsResponses = {
+    /**
+     * listCustomerLevels
+     */
+    200: CustomerLevelList;
+};
+
+export type ListCustomerLevelsResponse = ListCustomerLevelsResponses[keyof ListCustomerLevelsResponses];
+
+export type UpdateCustomerLevelData = {
+    body: UpdateCustomerLevelRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/customer-levels/{id}';
+};
+
+export type UpdateCustomerLevelErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type UpdateCustomerLevelError = UpdateCustomerLevelErrors[keyof UpdateCustomerLevelErrors];
+
+export type UpdateCustomerLevelResponses = {
+    /**
+     * updateCustomerLevel
+     */
+    200: CustomerLevel;
+};
+
+export type UpdateCustomerLevelResponse = UpdateCustomerLevelResponses[keyof UpdateCustomerLevelResponses];
+
+export type RecalcCustomerLevelsData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/customer-levels/recalc';
+};
+
+export type RecalcCustomerLevelsErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type RecalcCustomerLevelsError = RecalcCustomerLevelsErrors[keyof RecalcCustomerLevelsErrors];
+
+export type RecalcCustomerLevelsResponses = {
+    /**
+     * recalcCustomerLevels
+     */
+    202: JobAccepted;
+};
+
+export type RecalcCustomerLevelsResponse = RecalcCustomerLevelsResponses[keyof RecalcCustomerLevelsResponses];
 
 export type GetCustomerSegmentSettingsData = {
     body?: never;
@@ -16193,7 +16350,12 @@ export type UpdateCustomerSegmentSettingsResponse = UpdateCustomerSegmentSetting
 export type CountCustomersData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Mọi số đếm chỉ tính khách đang ở hạng này (TD-2)
+         */
+        levelId?: string;
+    };
     url: '/api/v1/customers/counts';
 };
 

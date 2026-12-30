@@ -1,7 +1,8 @@
 // Sổ doanh thu giả cho `npm run dev:gia` (GET /api/v1/reports/sales/ledger): số lặp lại được, cùng dạng với máy chủ.
 // Mỗi tháng 64 chứng từ; kỳ bắt đầu từ tháng 01/2025 thì không có chứng từ nào (xem màn rỗng); tháng 02/2025 thì hàng
 // trả nhiều hơn hàng bán (tổng âm).
-import type { OrderChannel, SalesLedgerReport, SalesLedgerRow } from "../src/api/index.ts";
+import type { OrderChannel, SalesLedgerReport, SalesLedgerRow, SavedLedgerDetail } from "../src/api/index.ts";
+import type { FakeResult } from "./fakeApi.ts";
 
 const CHANNELS: readonly OrderChannel[] = ["web", "facebook", "manual"];
 const EMPTY_MONTH = "2025-01";
@@ -106,4 +107,52 @@ export function soKeToanGia(q: LedgerFakeQuery): SalesLedgerReport {
       ...(pit === undefined ? {} : { pit: sum("pit") }),
     },
   };
+}
+
+/** Sổ đã lưu của dev:gia: giữ trong bộ nhớ của dev server. */
+const savedLedgers: SavedLedgerDetail[] = [];
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+const rate = (v: unknown) => (typeof v === "number" ? v : undefined);
+
+/** Ba đường sổ đã lưu (lưu, liệt kê, mở); undefined: không phải đường của sổ đã lưu. */
+export function soDaLuuGia(method: string, path: string, body: Record<string, unknown>): FakeResult | undefined {
+  if (path === "sales/ledgers" && method === "GET") {
+    return { status: 200, body: { items: savedLedgers.map((d) => d.saved) } };
+  }
+  if (path === "sales/ledgers" && method === "POST") {
+    const ledger = body.ledger === "s2a" || body.ledger === "s2b" ? body.ledger : "s1a";
+    const [vatRate, pitRate] = [rate(body.vatRate), rate(body.pitRate)];
+    const asked: readonly unknown[] = Array.isArray(body.channel) ? body.channel : [];
+    const channel = CHANNELS.filter((c) => asked.includes(c));
+    const report = soKeToanGia({
+      from: text(body.from),
+      to: text(body.to),
+      channels: channel,
+      vatRate: vatRate?.toString(),
+      pitRate: pitRate?.toString(),
+    });
+    const saved = {
+      id: `0195f3b2-50d0-7000-8000-${String(savedLedgers.length + 1).padStart(12, "0")}`,
+      ledger,
+      period: report.period,
+      channel,
+      ...(vatRate === undefined ? {} : { vatRate }),
+      ...(pitRate === undefined ? {} : { pitRate }),
+      industry: text(body.industry),
+      rowCount: report.rows.length,
+      total: report.total,
+      fullScope: true,
+      savedBy: "0195f3b2-0001-7000-8000-000000000001",
+      savedByName: "Chủ shop",
+      savedAt: new Date().toISOString(),
+    } satisfies SavedLedgerDetail["saved"];
+    savedLedgers.unshift({ saved, report });
+    return { status: 201, body: saved };
+  }
+  const id = /^sales\/ledgers\/([^/]+)$/u.exec(path)?.[1];
+  if (id === undefined || method !== "GET") return undefined;
+  const found = savedLedgers.find((d) => d.saved.id === id);
+  return found === undefined
+    ? { status: 404, body: { error: "not_found", request_id: "qa-so-404" } }
+    : { status: 200, body: found };
 }

@@ -43,13 +43,14 @@ const (
 // Phần tìm đã giải sẵn (customer.ResolveSearch; gói này không nhập module), cả hai nil là không tìm. NamePatterns: mẫu
 // LIKE trên name_search, một hồ sơ trong nhóm phải khớp đủ mọi mẫu. Roots: khác nil (kể cả rỗng) thì chỉ các gốc đó.
 // Code: mã khách của bất kỳ hồ sơ nào trong nhóm. TagID: nhãn ở bất kỳ hồ sơ nào trong nhóm.
+// LevelID: hạng đang lưu của khách gốc.
 // Purchases…: số lần mua = delivered_count. Cycle…: chu kỳ mua (ngày, số thực) như customer.Stats.CycleDays.
 // Idle…: số ngày trọn chưa mua tính tới Now, như customer.Stats.IdleDays. After: trang sau, phải do đúng Sort sinh ra.
 type CustomerFilter struct {
 	Roots                                                            []uuid.UUID
 	NamePatterns                                                     []string
 	Code                                                             string
-	TagID                                                            *uuid.UUID
+	TagID, LevelID                                                   *uuid.UUID
 	PurchasesFrom, PurchasesTo, CycleFrom, CycleTo, IdleFrom, IdleTo *int
 	Now                                                              time.Time
 	Sort                                                             string
@@ -150,8 +151,9 @@ func searchCustomerPage(ctx context.Context, tx pgx.Tx, sql string, args []any) 
 	return page, total, nil
 }
 
-// CountCustomerTabs đếm ba tab bằng cùng hàm dựng điều kiện với Customers, trong một câu.
-func CountCustomerTabs(ctx context.Context, tx pgx.Tx, now time.Time) (CustomerTabCounts, error) {
+// CountCustomerTabs đếm ba tab bằng cùng hàm dựng điều kiện với Customers, trong một câu; level khác nil thì chỉ khách đang ở
+// hạng đó.
+func CountCustomerTabs(ctx context.Context, tx pgx.Tx, now time.Time, level *uuid.UUID) (CustomerTabCounts, error) {
 	minBuy, maxCycle, minIdle := tabMinPurchases, tabMaxCycleDays, tabMinIdleDays
 	a := &sqlArgs{}
 	var cols []string
@@ -160,7 +162,7 @@ func CountCustomerTabs(ctx context.Context, tx pgx.Tx, now time.Time) (CustomerT
 		{PurchasesFrom: &minBuy, CycleTo: &maxCycle},
 		{PurchasesFrom: &minBuy, CycleTo: &maxCycle, IdleFrom: &minIdle},
 	} {
-		f.Now = now
+		f.Now, f.LevelID = now, level
 		conds, err := customerConds(f, a)
 		if err != nil {
 			return CustomerTabCounts{}, err
@@ -331,6 +333,9 @@ func customerConds(f CustomerFilter, a *sqlArgs) (string, error) {
 	if f.TagID != nil {
 		and("EXISTS (SELECT 1 FROM customer.customer_tag_links_v AS l JOIN customer.customers_v AS m ON m.tenant_id = "+
 			"l.tenant_id AND m.id = l.customer_id WHERE l.tag_id = ", a.add(*f.TagID), "::uuid AND m.root_id = c.id)")
+	}
+	if f.LevelID != nil {
+		and("c.level_id = ", a.add(*f.LevelID), "::uuid")
 	}
 	return b.String(), nil
 }

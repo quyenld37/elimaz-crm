@@ -196,6 +196,7 @@ func customerOut(p customer.Profile, now time.Time) *gen.Customer {
 		Addresses:  make([]gen.CustomerAddress, 0, len(p.Addresses)),
 		Tags:       make([]gen.CustomerTagLink, 0, len(p.Tags)), Version: p.Version, CreatedAt: p.CreatedAt,
 	}
+	out.Level, out.Spent12m, out.SpentToNextLevel = standingOut(p.Standing)
 	for _, l := range p.Tags {
 		out.Tags = append(out.Tags, gen.CustomerTagLink{Tag: tagOut(l.Tag), Source: gen.CustomerTagLinkSource(l.Source)})
 	}
