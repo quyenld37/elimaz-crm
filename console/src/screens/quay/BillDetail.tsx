@@ -1,8 +1,8 @@
 // Chi tiết một hóa đơn bán lẻ, mở tại chỗ trên danh sách (docs/plan/kenh-ban.md, việc A3): món, tiền, hình thức thanh
-// toán, người bán, ca, lịch sử; từ đây lập phiếu trả hàng (A5). In lại chờ việc A7; sửa, xóa hóa đơn: khóa.
+// toán, người bán, ca, lịch sử; từ đây lập phiếu trả hàng (A5). In lại (A7); sửa, xóa hóa đơn: khóa.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Undo2 } from "lucide-react";
+import { Printer, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { queryKey } from "../../app/queryClient";
@@ -22,6 +22,7 @@ import {
   usePerms,
 } from "../../shared/khung";
 import { BILL_PARAM, Goods, POS_KEYS, ReturnBadge, payLines } from "./billParts";
+import { BillReprint } from "./BillPrint";
 import { PERM_POS_RETURN, getPosSale, type PosBill } from "./pendingApi";
 import { Row } from "./PosPay";
 import { PosReturnForm } from "./PosReturnForm";
@@ -46,6 +47,7 @@ export function BillDetailHost() {
 function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const q = useQuery({ queryKey: queryKey(POS_KEYS.sales, "one", id), queryFn: () => getPosSale(id) });
   const [returning, setReturning] = useState(false);
+  const [printing, setPrinting] = useState(false);
   const canReturn = usePerms().can(PERM_POS_RETURN);
   const bill = q.data;
   return (
@@ -56,7 +58,16 @@ function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
           <>
             <ReturnBadge bill={bill} />
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              <LockedItems items={["In lại", "Sửa hóa đơn", "Xóa hóa đơn"]} />
+              <Button
+                variant="outline"
+                className="h-10"
+                onClick={() => {
+                  setPrinting(true);
+                }}
+              >
+                <Printer /> In lại
+              </Button>
+              <LockedItems items={["Sửa hóa đơn", "Xóa hóa đơn"]} />
               {canReturn && (
                 <Button
                   className="h-10"
@@ -86,6 +97,14 @@ function BillDetail({ id, onClose }: { id: string; onClose: () => void }) {
           <BillBody bill={bill} />
         )}
       </div>
+      {printing && bill !== undefined && (
+        <BillReprint
+          bill={bill}
+          onClose={() => {
+            setPrinting(false);
+          }}
+        />
+      )}
       {returning && bill !== undefined && (
         <PosReturnForm
           bill={bill}

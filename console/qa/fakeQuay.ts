@@ -19,6 +19,7 @@ import { lineRefund } from "../src/screens/quay/returnMoney.ts";
 import { shiftCash, shiftStale } from "../src/screens/quay/shiftMoney.ts";
 import { foldText } from "../src/shared/foldText.ts";
 import { quayVariant } from "./fakeDon.ts";
+import { khachCuaQuay, recordCounter } from "./fakeKhach.ts";
 import { checkCode } from "./fakeKhuyenMai.ts";
 import { ago, errOf, ok, uuid, type Reply } from "./reply.ts";
 import type { Account } from "./taiKhoanGia.ts";
@@ -179,6 +180,14 @@ function sell(body: Obj, into: PosShift | null, at: string, seed = false): Reply
   const creditCash = from?.method === "cash" ? creditAmount : 0;
   TILL.push({ shiftId: into.id, kind: "sale", cash: cash + creditCash, bank: bank + creditAmount - creditCash });
   SALES.unshift(sale);
+  // Khách có hồ sơ: hóa đơn tính vào lần mua, tổng mua của khách (việc A8). Khách lẻ thì không.
+  if (sale.customerId !== undefined) {
+    recordCounter(
+      sale.customerId,
+      { type: "sale", at, code: sale.code, orderId: sale.id, orderCode: sale.code },
+      lines.map((l) => ({ ...l, total: l.netTotal })),
+    );
+  }
   return ok({ orderId: sale.id, code: sale.code, grandTotal }, 201);
 }
 
@@ -257,6 +266,13 @@ function giveBack(body: Obj, into: PosShift | null, at: string, seed = false): R
     bank: method === "cash" ? 0 : ret.refundAmount,
   });
   RETURNS.unshift(ret);
+  if (sale.customerId !== undefined) {
+    recordCounter(
+      sale.customerId,
+      { type: "return", at, code: ret.code, orderId: sale.id, orderCode: sale.code },
+      picked.map(({ line, qty, refund }) => ({ ...line, qty, total: -refund })),
+    );
+  }
   return ok(ret, 201);
 }
 
@@ -347,13 +363,14 @@ function shiftWrite(id: string, act: string, body: Obj): Reply {
   return ok(closed, 201);
 }
 
-// ---- Dữ liệu mẫu: ba ca đã kết (khớp, thiếu, thừa tiền), sáu hóa đơn, hai phiếu trả. Tên và SĐT bịa.
+// ---- Dữ liệu mẫu: ba ca đã kết (khớp, thiếu, thừa tiền), bảy hóa đơn, hai phiếu trả. Tên và SĐT bịa.
+// Hóa đơn 15 món là của một khách có hồ sơ ở màn Khách hàng (qa/fakeKhach.ts): để xem bản in dài và lịch sử mua (A7, A8).
 const LONG_NAME = "Công Tằng Tôn Nữ Hoàng Thị Bảo Ngọc Quỳnh Anh";
 type SeedLine = [variant: number, qty: number, lineDiscount?: number];
 function seedSale(
   into: PosShift,
   hoursAgo: number,
-  customer: { name: string; phone: string } | null,
+  customer: { name: string; phone: string; customerId?: string } | null,
   items: readonly SeedLine[],
   more: { orderDiscount?: number; bank?: number; tendered?: number; note?: string } = {},
 ): PosBill | undefined {
@@ -413,6 +430,13 @@ const spend = (s: PosShift, hoursAgo: number, amount: number, reason: string) =>
   EXPENSES.set(s.id, [...list, { id: uuid(0x76, 900 + list.length), at: ago(hoursAgo), amount, reason, byName: ME }]);
 };
 const MAU = { name: "Trần Thị Mẫu", phone: "0900000102" };
+/** Khách có hồ sơ mua hóa đơn 15 món. */
+export const QUAY_CUSTOMER = 5;
+/** 15 mã khác nhau (mẫu g, size z → g * 10 + z), vài dòng có chiết khấu. */
+const FIFTEEN: readonly SeedLine[] = Array.from({ length: 15 }, (_, i): SeedLine => {
+  const variant = Math.floor(i / 3) * 10 + (i % 3);
+  return i % 4 === 1 ? [variant, 1 + (i % 2), 15_000] : [variant, 1 + (i % 2)];
+});
 
 seedShift(
   1,
@@ -420,6 +444,7 @@ seedShift(
   2_000_000,
   (s) => {
     seedSale(s, 79, null, [[0, 1]], { tendered: 500_000 });
+    seedSale(s, 78, khachCuaQuay(QUAY_CUSTOMER) ?? null, FIFTEEN, { orderDiscount: 150_000, tendered: 8_500_000 });
     seedSale(
       s,
       77,
