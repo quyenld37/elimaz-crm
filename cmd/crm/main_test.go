@@ -30,6 +30,7 @@ func TestNewModulesRegistersCash(t *testing.T) {
 		"event.order_duplicates",
 		"event.promotion_points",
 		"event.affiliate",
+		"event.invoice_draft", // hóa đơn nháp khi đơn giao thành công (HD-3)
 	}
 	if !slices.Equal(kinds, want) {
 		t.Fatalf("handler của sổ sự kiện = %v, mong %v", kinds, want)
