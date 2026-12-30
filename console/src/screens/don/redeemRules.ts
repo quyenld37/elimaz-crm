@@ -3,18 +3,14 @@ import { ApiError } from "../../app/errors";
 import { earnPoints, maxRedeemPoints, type LoyaltySettings } from "../../shared/loyalty";
 import { formatCount, parseMoney } from "../../shared/khung";
 
-const count = (o: object, k: string): number => {
-  const v: unknown = k in o ? Reflect.get(o, k) : 0;
-  return typeof v === "number" ? v : 0;
-};
-
-/** Điểm của một đơn. Trường chờ máy chủ (TD-4, TD-5): thiếu thì coi như 0. */
-export function orderPoints(order: object | undefined) {
-  if (order === undefined) return { redeemed: 0, discount: 0, earned: 0 };
+/** Điểm của một đơn; máy chủ không gửi trường nào thì coi như 0. */
+export function orderPoints(
+  order: { pointsRedeemed?: number; pointsDiscount?: number; pointsEarned?: number } | undefined,
+) {
   return {
-    redeemed: count(order, "pointsRedeemed"),
-    discount: count(order, "pointsDiscount"),
-    earned: count(order, "pointsEarned"),
+    redeemed: order?.pointsRedeemed ?? 0,
+    discount: order?.pointsDiscount ?? 0,
+    earned: order?.pointsEarned ?? 0,
   };
 }
 
@@ -66,7 +62,7 @@ export function earnEstimate(
   return earnPoints(goodsNet, s.earnUnit, o.multiplierPct);
 }
 
-/** Câu của lỗi máy chủ về điểm lúc lưu đơn; null: lỗi khác. Mã lỗi chờ máy chủ (TD-5). */
+/** Câu của lỗi máy chủ về điểm lúc lưu đơn; null: lỗi khác. */
 export function redeemErrorText(err: unknown): string | null {
   if (!(err instanceof ApiError)) return null;
   const n = (k: string) => {
@@ -77,7 +73,10 @@ export function redeemErrorText(err: unknown): string | null {
     case "points_insufficient":
       return `Điểm của khách vừa đổi, còn ${n("balance")} điểm. Sửa số điểm tiêu rồi lưu lại`;
     case "points_over_limit":
-      return `Đơn này tiêu tối đa ${n("maxPoints")} điểm. Sửa số điểm tiêu rồi lưu lại`;
+      // maxPoints 0: chương trình vừa tắt, hoặc trần của đơn thấp hơn mức tiêu tối thiểu.
+      return err.details.maxPoints === 0
+        ? "Đơn này không tiêu điểm được. Xóa số điểm tiêu rồi lưu lại"
+        : `Đơn này tiêu tối đa ${n("maxPoints")} điểm. Sửa số điểm tiêu rồi lưu lại`;
     case "points_below_min":
       return "Số điểm tiêu thấp hơn mức tối thiểu. Sửa số điểm tiêu rồi lưu lại";
     case "points_disabled":
