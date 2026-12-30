@@ -263,6 +263,8 @@ type Provider interface { // module không nhập net/http; lớp nối nằm �
 3. **Đơn chuyển thiếu rồi quá hạn (đã hủy, đã nhận một phần):** thêm lệnh Khôi phục đơn; đơn về Đã xác nhận, tiền đã nhận gắn vào đơn, phần thiếu thành thu hộ (COD). Hết hàng thì từ chối như Khôi phục thường. Test: `TestRestore_Underpaid_RemainderBecomesCOD`.
 4. (Không cần chốt) Khôi phục đơn hết nhiều món: lỗi trả **đủ danh sách** món thiếu, không chỉ món đầu. Test: `TestRestore_OutOfStock_ListsAllItems`.
 
+**Hình dạng API màn 5 đang dùng (commit `7ec48bd62`), TT-7 phải khớp:** giao dịch chuyển thiếu mà đơn đã hủy trả thêm `orderCancelled: true`; `restoreOrderFromTransaction` nhận cả ca này, không chỉ `order_cancelled`; lỗi hết hàng trả `items: [{variantId, available}]`; ca đã hoàn trước trả giao dịch có `resolution: "refunded"`.
+
 **Chủ shop chốt 30/12/2026 ("Có, cho thấy"):** băng "Đang mất kết nối với SePay" hiện cho mọi người mở được màn Xác nhận thanh toán, không chỉ chủ shop. Thêm `GET /api/v1/payments/connection-status` (`getPaymentConnectionStatus`), quyền như đọc danh sách giao dịch, chỉ trả `{connected, since, lastTransactionAt}`; không trả số tài khoản, khóa hay tên nhà cung cấp chi tiết. Test: `TestConnectionStatus_NoSecretsNoAccountNumber`, `TestConnectionStatus_NeedsTxnReadPermission`.
 
 **Model:** Opus. **Tệp:** tạo `internal/modules/cash/bank_resolve.go` và test, `internal/queries/bank_transactions_dynsql.go` và test, `internal/httpapi/handlers_bank_transactions.go` và test; sửa `queries/cash/bank_transactions.sql`, `openapi/openapi.yaml`, `internal/httpapi/errors_cash.go`, `errors_snapshot_test.go`.
