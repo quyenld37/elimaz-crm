@@ -9618,6 +9618,62 @@ export type SalesRevenueReport = {
     total: SalesRevenueRow;
 };
 
+export type LedgerTaxRate = number;
+
+/**
+ * Một dòng sổ: một đơn đã giao (sale), một phiếu khách trả hay đổi hàng (return, số âm), hay một lần giao bị đảo (reversal, số âm). vat, pit chỉ có khi yêu cầu có thuế suất tương ứng
+ */
+export type SalesLedgerRow = {
+    /**
+     * Mã của dòng, không trùng trong sổ: mã đơn ở dòng bán, mã phiếu trả ở dòng trả, mã sự kiện trạng thái ở lần giao bị đảo và dòng đảo
+     */
+    id: string;
+    kind: 'sale' | 'return' | 'reversal';
+    /**
+     * Số hiệu chứng từ, mã đơn hay mã phiếu trả
+     */
+    code: string;
+    /**
+     * Ngày giao cuối của đơn, hay ngày kho nhận hàng trả (giờ Việt Nam)
+     */
+    date: string;
+    channel: OrderChannel;
+    /**
+     * Đơn mở ra khi bấm số hiệu: đơn bán, hoặc đơn trả hàng của phiếu (phiếu cũ chưa có đơn trả: đơn gốc)
+     */
+    orderId: string;
+    /**
+     * Tiền hàng sau giảm giá, không gồm phí ship; âm ở dòng trả và dòng đảo
+     */
+    amount: SignedMoney;
+    shipping: SignedMoney;
+    vat?: SignedMoney;
+    pit?: SignedMoney;
+};
+
+/**
+ * Cộng các dòng
+ */
+export type SalesLedgerTotal = {
+    amount: SignedMoney;
+    shipping: SignedMoney;
+    vat?: SignedMoney;
+    pit?: SignedMoney;
+};
+
+export type SalesLedgerReport = {
+    status: 'ready';
+    period: ReportPeriod;
+    rows: Array<SalesLedgerRow>;
+    total: SalesLedgerTotal;
+};
+
+export type SalesLedgerReportResponse = ({
+    status: 'ready';
+} & SalesLedgerReport) | ({
+    status: 'run_in_background';
+} & RunInBackground);
+
 export type SalesRevenueReportResponse = ({
     status: 'ready';
 } & SalesRevenueReport) | ({
@@ -9855,13 +9911,13 @@ export type InventoryMovementsResponse = ({
 } & RunInBackground);
 
 /**
- * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers
+ * Khóa báo cáo; họ sales: dashboard, orders, order_drilldown, carriers, best_sellers, discounts, revenue (chỉ json), ledger (chỉ json); họ inventory: stock, stock_movements, products; họ customers: customers
  */
-export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts' | 'revenue';
+export type ReportKey = 'dashboard' | 'orders' | 'order_drilldown' | 'carriers' | 'best_sellers' | 'stock' | 'stock_movements' | 'products' | 'customers' | 'discounts' | 'revenue' | 'ledger';
 
 /**
  * Tham số của báo cáo, cùng tên với tham số query của GET tương ứng (from, to, basis, groupBy, channel, sourceId,
- * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q; products:
+ * careBy, createdBy, pageId, carrierKey, cellDimension, cellKey, metric, level, date, warehouseId, warehouseIds, q, vatRate, pitRate; products:
  * status, q; customers: createdFrom, createdTo, lastOrderFrom, lastOrderTo, lifecycle, tagIds, minOrders, phoneMasked).
  * Chỉ mã, ngày, khóa lọc; trường lạ hay sai → 400 bad_params. phoneMasked: true là cột SĐT chỉ có 4 số cuối; máy chủ tự
  * đặt khi người tạo thiếu customer.phone.read (PQ-6).
@@ -27131,6 +27187,52 @@ export type GetSalesRevenueResponses = {
 };
 
 export type GetSalesRevenueResponse = GetSalesRevenueResponses[keyof GetSalesRevenueResponses];
+
+export type GetSalesLedgerData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày)
+         */
+        from: string;
+        /**
+         * Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu
+         */
+        to: string;
+        /**
+         * Kênh của đơn (lặp tham số cho nhiều kênh)
+         */
+        channel?: Array<OrderChannel>;
+        /**
+         * Thuế suất GTGT tính bằng phần vạn (1% là 100, 0,5% là 50); bỏ trống: sổ không có cột thuế GTGT
+         */
+        vatRate?: LedgerTaxRate;
+        /**
+         * Thuế suất TNCN tính bằng phần vạn; bỏ trống: sổ không có cột thuế TNCN
+         */
+        pitRate?: LedgerTaxRate;
+    };
+    url: '/api/v1/reports/sales/ledger';
+};
+
+export type GetSalesLedgerErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetSalesLedgerError = GetSalesLedgerErrors[keyof GetSalesLedgerErrors];
+
+export type GetSalesLedgerResponses = {
+    /**
+     * getSalesLedger
+     */
+    200: SalesLedgerReportResponse;
+};
+
+export type GetSalesLedgerResponse = GetSalesLedgerResponses[keyof GetSalesLedgerResponses];
 
 export type ListTopSellersData = {
     body?: never;

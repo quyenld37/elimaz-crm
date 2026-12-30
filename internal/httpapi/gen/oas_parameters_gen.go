@@ -25215,6 +25215,353 @@ func decodeGetSalesDiscountsReportParams(args [0]string, argsEscaped bool, r *ht
 	return params, nil
 }
 
+// GetSalesLedgerParams is parameters of getSalesLedger operation.
+type GetSalesLedgerParams struct {
+	// Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày).
+	From time.Time
+	// Ngày cuối kỳ (giờ Việt Nam, tính trọn ngày); tối đa 366 ngày tính cả hai đầu.
+	To time.Time
+	// Kênh của đơn (lặp tham số cho nhiều kênh).
+	Channel []OrderChannel `json:",omitempty"`
+	// Thuế suất GTGT tính bằng phần vạn (1% là 100, 0,5% là 50); bỏ trống: sổ không
+	// có cột thuế GTGT.
+	VatRate OptLedgerTaxRate `json:",omitempty,omitzero"`
+	// Thuế suất TNCN tính bằng phần vạn; bỏ trống: sổ không có cột thuế TNCN.
+	PitRate OptLedgerTaxRate `json:",omitempty,omitzero"`
+}
+
+func unpackGetSalesLedgerParams(packed middleware.Parameters) (params GetSalesLedgerParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "from",
+			In:   "query",
+		}
+		params.From = packed[key].(time.Time)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "to",
+			In:   "query",
+		}
+		params.To = packed[key].(time.Time)
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "channel",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.Channel = v.([]OrderChannel)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "vatRate",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.VatRate = v.(OptLedgerTaxRate)
+		}
+	}
+	{
+		key := middleware.ParameterKey{
+			Name: "pitRate",
+			In:   "query",
+		}
+		if v, ok := packed[key]; ok {
+			params.PitRate = v.(OptLedgerTaxRate)
+		}
+	}
+	return params
+}
+
+func decodeGetSalesLedgerParams(args [0]string, argsEscaped bool, r *http.Request) (params GetSalesLedgerParams, _ error) {
+	q := uri.NewQueryDecoder(r.URL.Query())
+	// Decode query: from.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "from",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToDate(val)
+				if err != nil {
+					return err
+				}
+
+				params.From = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "from",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: to.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "to",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToDate(val)
+				if err != nil {
+					return err
+				}
+
+				params.To = c
+				return nil
+			}); err != nil {
+				return err
+			}
+		} else {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "to",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: channel.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "channel",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				params.Channel = nil
+				return d.DecodeArray(func(d uri.Decoder) error {
+					var paramsDotChannelVal OrderChannel
+					if err := func() error {
+						var paramsDotChannelValVal string
+						if err := func() error {
+							val, err := d.DecodeValue()
+							if err != nil {
+								return err
+							}
+
+							c, err := conv.ToString(val)
+							if err != nil {
+								return err
+							}
+
+							paramsDotChannelValVal = c
+							return nil
+						}(); err != nil {
+							return err
+						}
+						paramsDotChannelVal = OrderChannel(paramsDotChannelValVal)
+						return nil
+					}(); err != nil {
+						return err
+					}
+					params.Channel = append(params.Channel, paramsDotChannelVal)
+					return nil
+				})
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if params.Channel == nil {
+					return nil // optional
+				}
+				if err := (validate.Array{
+					MinLength:    0,
+					MinLengthSet: false,
+					MaxLength:    10,
+					MaxLengthSet: true,
+				}).ValidateLength(len(params.Channel)); err != nil {
+					return errors.Wrap(err, "array")
+				}
+				var failures []validate.FieldError
+				for i, elem := range params.Channel {
+					if err := func() error {
+						if err := elem.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						failures = append(failures, validate.FieldError{
+							Name:  fmt.Sprintf("[%d]", i),
+							Error: err,
+						})
+					}
+				}
+				if len(failures) > 0 {
+					return &validate.Error{Fields: failures}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "channel",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: vatRate.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "vatRate",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotVatRateVal LedgerTaxRate
+				if err := func() error {
+					var paramsDotVatRateValVal int
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToInt(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotVatRateValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotVatRateVal = LedgerTaxRate(paramsDotVatRateValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.VatRate.SetTo(paramsDotVatRateVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.VatRate.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "vatRate",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode query: pitRate.
+	if err := func() error {
+		cfg := uri.QueryParameterDecodingConfig{
+			Name:    "pitRate",
+			Style:   uri.QueryStyleForm,
+			Explode: true,
+		}
+
+		if err := q.HasParam(cfg); err == nil {
+			if err := q.DecodeParam(cfg, func(d uri.Decoder) error {
+				var paramsDotPitRateVal LedgerTaxRate
+				if err := func() error {
+					var paramsDotPitRateValVal int
+					if err := func() error {
+						val, err := d.DecodeValue()
+						if err != nil {
+							return err
+						}
+
+						c, err := conv.ToInt(val)
+						if err != nil {
+							return err
+						}
+
+						paramsDotPitRateValVal = c
+						return nil
+					}(); err != nil {
+						return err
+					}
+					paramsDotPitRateVal = LedgerTaxRate(paramsDotPitRateValVal)
+					return nil
+				}(); err != nil {
+					return err
+				}
+				params.PitRate.SetTo(paramsDotPitRateVal)
+				return nil
+			}); err != nil {
+				return err
+			}
+			if err := func() error {
+				if value, ok := params.PitRate.Get(); ok {
+					if err := func() error {
+						if err := value.Validate(); err != nil {
+							return err
+						}
+						return nil
+					}(); err != nil {
+						return err
+					}
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "pitRate",
+			In:   "query",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // GetSalesOrdersReportParams is parameters of getSalesOrdersReport operation.
 type GetSalesOrdersReportParams struct {
 	// Ngày đầu kỳ (giờ Việt Nam, YYYY-MM-DD, tính trọn ngày).
