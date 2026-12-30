@@ -138154,6 +138154,10 @@ func (s *SalesRevenueRow) encodeFields(e *jx.Encoder) {
 		s.Discount.Encode(e)
 	}
 	{
+		e.FieldStart("points")
+		s.Points.Encode(e)
+	}
+	{
 		e.FieldStart("revenue")
 		s.Revenue.Encode(e)
 	}
@@ -138181,16 +138185,17 @@ func (s *SalesRevenueRow) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfSalesRevenueRow = [9]string{
+var jsonFieldsNameOfSalesRevenueRow = [10]string{
 	0: "key",
 	1: "placed",
 	2: "delivered",
 	3: "discount",
-	4: "revenue",
-	5: "returnFee",
-	6: "cost",
-	7: "profit",
-	8: "missingCost",
+	4: "points",
+	5: "revenue",
+	6: "returnFee",
+	7: "cost",
+	8: "profit",
+	9: "missingCost",
 }
 
 // Decode decodes SalesRevenueRow from json.
@@ -138244,8 +138249,18 @@ func (s *SalesRevenueRow) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"discount\"")
 			}
-		case "revenue":
+		case "points":
 			requiredBitSet[0] |= 1 << 4
+			if err := func() error {
+				if err := s.Points.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"points\"")
+			}
+		case "revenue":
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Revenue.Decode(d); err != nil {
 					return err
@@ -138255,7 +138270,7 @@ func (s *SalesRevenueRow) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"revenue\"")
 			}
 		case "returnFee":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 6
 			if err := func() error {
 				if err := s.ReturnFee.Decode(d); err != nil {
 					return err
@@ -138304,7 +138319,7 @@ func (s *SalesRevenueRow) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
-		0b00111111,
+		0b01111111,
 		0b00000000,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {

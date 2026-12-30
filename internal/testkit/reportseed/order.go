@@ -55,12 +55,13 @@ type ReturnSpec struct {
 
 // OrderSpec mô tả một đơn. Seller rỗng → người bán own. Page, Source, CareBy, CreatedBy rỗng → NULL. Channel rỗng →
 // manual. Trạng thái của đơn là To của bước cuối; created_at là At của bước đầu. Discount là giảm cả đơn
-// (order_discount), phân bổ vào allocated_order_discount của các dòng theo tỷ lệ tiền hàng (dòng cuối nhận phần dư).
+// (order_discount), Points là tiền giảm do khách tiêu điểm (points_discount, 1 điểm 1 đồng); hai số cộng lại phân bổ vào
+// allocated_order_discount của các dòng theo tỷ lệ tiền hàng (dòng cuối nhận phần dư).
 type OrderSpec struct {
 	Seller, Page, Source, CareBy, CreatedBy uuid.UUID
 	Channel                                 string
 	Items                                   []Item
-	ShippingFee, Discount                   int64
+	ShippingFee, Discount, Points           int64
 	History                                 []Step
 	Shipments                               []ShipmentSpec
 	Returns                                 []ReturnSpec
@@ -80,22 +81,23 @@ func moneyOf(o OrderSpec) (orderMoney, error) {
 		}
 		m.subtotal += int64(it.Qty) * it.Price
 	}
-	if o.Discount < 0 || o.Discount > m.subtotal {
-		return m, fmt.Errorf("giảm %d ngoài 0..%d", o.Discount, m.subtotal)
+	cut := o.Discount + o.Points
+	if o.Discount < 0 || o.Points < 0 || cut > m.subtotal {
+		return m, fmt.Errorf("giảm %d, điểm %d ngoài 0..%d", o.Discount, o.Points, m.subtotal)
 	}
 	m.alloc = make([]int64, len(o.Items))
-	left := o.Discount
+	left := cut
 	for i, it := range o.Items {
 		if i == len(o.Items)-1 {
 			m.alloc[i] = left
 			break
 		}
 		if m.subtotal > 0 {
-			m.alloc[i] = o.Discount * int64(it.Qty) * it.Price / m.subtotal
+			m.alloc[i] = cut * int64(it.Qty) * it.Price / m.subtotal
 		}
 		left -= m.alloc[i]
 	}
-	m.grand = m.subtotal - o.Discount + o.ShippingFee
+	m.grand = m.subtotal - cut + o.ShippingFee
 	return m, nil
 }
 
@@ -175,13 +177,13 @@ func (s *Seed) insertOrder(ctx context.Context, tx pgx.Tx, o OrderSpec, m orderM
 	err := tx.QueryRow(ctx, `INSERT INTO ord.orders (tenant_id, seller_id, code, customer_id, channel, idempotency_key, status,
 			ship_address, subtotal, discount_total, order_discount, shipping_fee_charged, cod_amount, grand_total, created_by,
 			care_by, channel_account_id, traffic_source_id, warehouse_id, created_at, updated_at, confirmed_at, cancelled_at,
-			cancel_reason, draft_expires_at)
-		VALUES ($1, $2, $21, $3, $4, $5, $6, '{}', $7, $8, $8, $9, $10, $10,
-			$11, $12, $13, $14, $15, $16, $16, $17, $18, $19, $20)
+			cancel_reason, draft_expires_at, points_redeemed, points_discount)
+		VALUES ($1, $2, $21, $3, $4, $5, $6, '{}', $7, $8::bigint + $22::bigint, $8, $9, $10, $10,
+			$11, $12, $13, $14, $15, $16, $16, $17, $18, $19, $20, $22::bigint, $22)
 		RETURNING id`,
 		s.tenant, o.Seller, cust, o.Channel, uuid.New(), status, m.subtotal, o.Discount, o.ShippingFee, m.grand,
 		nullID(o.CreatedBy), nullID(o.CareBy), nullID(o.Page), nullID(o.Source), wh, created, confirmed, cancelled,
-		cancelReason, draftExpires, s.docCode("DH")).Scan(&id)
+		cancelReason, draftExpires, s.docCode("DH"), o.Points).Scan(&id)
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("đơn: %w", err)
 	}

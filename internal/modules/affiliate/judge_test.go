@@ -30,6 +30,19 @@ func oneCTV(t *testing.T) (*flowEnv, affiliate.Affiliate) {
 	return e, e.ctv(e.open(), "wa_1", "Nguyễn Văn Nam", ctvPhone)
 }
 
+// tenPercent đặt cho riêng f mức hoa hồng 10%.
+func (e *flowEnv) tenPercent(f affiliate.Affiliate) {
+	e.t.Helper()
+	e.app(func(tx pgx.Tx) error {
+		r, err := e.w.CreateRule(e.t.Context(), tx, affiliate.RuleInput{Name: "Riêng Nam", Scope: "affiliate", AffiliateID: &f.ID, RateBP: 1000}, e.sa, t0)
+		if err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		_, err = e.w.ApproveRule(e.t.Context(), tx, r.ID, e.sb, t0)
+		return err //nolint:wrapcheck // test
+	})
+}
+
 // variant tạo biến thể giá price, tồn 60.
 func (e *flowEnv) variant(price int64) uuid.UUID {
 	e.t.Helper()
@@ -202,14 +215,7 @@ func TestJudge_FiftyOrders(t *testing.T) {
 	t.Parallel()
 	const orders, counted, commission = 50, 3, 87_900
 	e, f := oneCTV(t)
-	e.app(func(tx pgx.Tx) error {
-		r, err := e.w.CreateRule(t.Context(), tx, affiliate.RuleInput{Name: "Riêng Nam", Scope: "affiliate", AffiliateID: &f.ID, RateBP: 1000}, e.sa, t0)
-		if err != nil {
-			return err //nolint:wrapcheck // test
-		}
-		_, err = e.w.ApproveRule(t.Context(), tx, r.ID, e.sb, t0)
-		return err //nolint:wrapcheck // test
-	})
+	e.tenPercent(f)
 	v := e.variant(879_000)
 	deliveredAt := t0.Add(2 * time.Hour)
 	for i := range orders {
