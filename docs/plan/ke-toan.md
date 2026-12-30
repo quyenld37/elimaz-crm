@@ -1,6 +1,6 @@
 # Plan Sổ kế toán
 
-Trạng thái: **KHÓA MENU, CHƯA LÀM (chủ shop 24/12/2026: "khóa menu lại đã, chưa làm đâu").** Không dựng màn, kể cả bằng dữ liệu giả; mục Sổ kế toán trên menu hiện có ổ khóa. Phần dưới giữ để tới lượt thì dùng. Lời cũ, **chủ shop 23/12/2026: "chỉ vẽ đã chứ chưa dùng".** Nghĩa là chỉ dựng màn bằng dữ liệu giả (việc 1, 2) để xem; không nối số thật, không làm phần máy chủ. Trong CRM chạy thật, mục này trên menu có ổ khóa, để không ai lấy số giả đi kê khai. Chưa code. Nội dung của Nhanh và mẫu gốc: `docs/luong-nhanh/ke-toan.md`. Giao diện: `DESIGN.md`.
+Trạng thái: **MỞ KHÓA, ĐANG LÀM VIỆC 1 (chủ shop 30/12/2026: "Mở khóa, làm việc 1").** Màn chạy bằng số giả, chỉ có ở `npm run dev:gia`; trên trang thật mục Sổ kế toán vẫn có ổ khóa tới khi xong việc 3. Trước đó, chủ shop 24/12/2026: "khóa menu lại đã, chưa làm đâu". Lời cũ, **chủ shop 23/12/2026: "chỉ vẽ đã chứ chưa dùng".** Nghĩa là chỉ dựng màn bằng dữ liệu giả (việc 1, 2) để xem; không nối số thật, không làm phần máy chủ. Trong CRM chạy thật, mục này trên menu có ổ khóa, để không ai lấy số giả đi kê khai. Chưa code. Nội dung của Nhanh và mẫu gốc: `docs/luong-nhanh/ke-toan.md`. Giao diện: `DESIGN.md`.
 
 **Phạm vi, đang tạm chọn:** làm như Nhanh, là phần **Báo cáo → Sổ kế toán**, không thành module riêng trên menu. CRM **không thay phần mềm kế toán**: chỉ lấy số có sẵn trong đơn và kho, dựng thành sổ để in, xuất Excel, đưa kế toán.
 
@@ -19,7 +19,7 @@ Trạng thái: **KHÓA MENU, CHƯA LÀM (chủ shop 24/12/2026: "khóa menu lạ
 
 ## Tiến độ
 
-- [ ] 1. Màn Sổ kế toán, ba sổ doanh thu (dữ liệu giả)
+- [x] 1. Màn Sổ kế toán, ba sổ doanh thu (dữ liệu giả) ✅ 30/12/2026, chờ chủ shop chốt. Mở: `/bao-cao/so-ke-toan` ở `npm run dev:gia`. Đã tự xem ở 1512 và 375: tạo sổ S1a, S2a, S2b; báo lỗi khi thiếu thuế suất; dòng tổng ghim đáy; bấm số hiệu mở popup đơn; đổi bộ lọc thì bảng cũ mờ và có dòng nhắc; kỳ không có chứng từ. Test: `console/src/screens/reports/ledger/ledger.test.ts` (8 ca). Ca khó xem bằng `?mau=0`, `3`, `5000`, `tra`. Chưa làm ở việc này: "rời màn rồi quay lại vẫn còn đang tính" (cần máy chủ, việc 3); Báo cáo đã lưu, Xuất dữ liệu, In báo cáo hiện có khóa (việc 2). Quyền tạm theo báo cáo Doanh thu, vai Kế toán là việc 3.
 - [ ] 2. Xuất Excel, in sổ, sổ đã lưu (dữ liệu giả) → gửi chủ shop chốt
 - [ ] 3. (khóa, để sau) Máy chủ: tính sổ, thông tin hộ kinh doanh
 - [ ] 4. (khóa, để sau) Sổ S2d

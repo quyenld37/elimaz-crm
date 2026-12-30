@@ -60,6 +60,22 @@ function WarehouseFilter({ pick }: { pick: WarehousePick }) {
   );
 }
 
+/** Đầu màn của một báo cáo: link về trang danh sách (giữ bộ lọc), tên và nút. */
+export function ReportHead({ title, sub, actions }: { title: string; sub?: string; actions: ReactNode }) {
+  const [sp] = useSearchParams();
+  return (
+    <div className="flex flex-col gap-1">
+      <Link
+        to={`/bao-cao${carriedSearch(sp)}`}
+        className="inline-flex items-center gap-1 self-start text-sm font-medium text-primary-strong max-md:min-h-9"
+      >
+        <ChevronLeft className="size-4" aria-hidden /> Báo cáo
+      </Link>
+      <PageHeader title={title} {...(sub === undefined ? {} : { sub })} actions={actions} />
+    </div>
+  );
+}
+
 export function ReportFrame<Id extends string>({
   title,
   noDate = false,
@@ -85,18 +101,9 @@ export function ReportFrame<Id extends string>({
   top?: ReactNode;
   children: ReactNode;
 }) {
-  const [sp] = useSearchParams();
   return (
     <div className="flex min-w-0 flex-col gap-4 p-4 md:px-6 md:pt-5">
-      <div className="flex flex-col gap-1">
-        <Link
-          to={`/bao-cao${carriedSearch(sp)}`}
-          className="inline-flex items-center gap-1 self-start text-sm font-medium text-primary-strong max-md:min-h-9"
-        >
-          <ChevronLeft className="size-4" aria-hidden /> Báo cáo
-        </Link>
-        <PageHeader title={title} actions={<LockedItems items={["Xuất dữ liệu", "In báo cáo"]} />} />
-      </div>
+      <ReportHead title={title} actions={<LockedItems items={["Xuất dữ liệu", "In báo cáo"]} />} />
       {top}
       <div className="flex flex-wrap items-center gap-2">
         {!noDate && <DateFilter />}
