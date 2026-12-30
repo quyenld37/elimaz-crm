@@ -841,6 +841,9 @@ import type {
   GetWebIntakeData,
   GetWebIntakeErrors,
   GetWebIntakeResponses,
+  GetWebOrderPaymentData,
+  GetWebOrderPaymentErrors,
+  GetWebOrderPaymentResponses,
   GetWebsiteData,
   GetWebsiteErrors,
   GetWebsiteResponses,
@@ -7518,6 +7521,10 @@ export const webImportCoupons = <ThrowOnError extends boolean = false>(
  * phường của quote phải trùng shipAddress; sync sai → 422 shipping_carrier_unavailable / shipping_fee_mismatch
  * (lưu theo khóa), chưa kiểm được → 503 retry_later (không lưu); queued vẫn tạo, priceReview = true. Đơn đã có
  * của cùng externalRef trả 201 trước mọi kiểm lựa chọn. Lựa chọn lưu trên đơn (Order.webShipping).
+ * paymentMethod = bank_qr (TT-4): đơn giữ hàng, chờ khách chuyển khoản (chưa xác nhận, gửi hãng được), câu trả lời kèm
+ * payment; số tiền là tổng CRM tính. Quá hạn mà chưa có tiền thì CRM tự hủy đơn. Shop đang tắt chuyển khoản →
+ * 409 payment_method_unavailable, không tạo đơn, không lưu (đổi sang cod rồi gửi lại cùng khóa được). Đơn đã có của
+ * cùng externalRef trả lại lượt thanh toán mới nhất của đơn.
  *
  */
 export const webCreateOrder = <ThrowOnError extends boolean = false>(
@@ -7724,6 +7731,22 @@ export const webGetOrder = <ThrowOnError extends boolean = false>(
 ): RequestResult<WebGetOrderResponses, WebGetOrderErrors, ThrowOnError> =>
   (options.client ?? client).get<WebGetOrderResponses, WebGetOrderErrors, ThrowOnError>({
     url: "/api/v1/web/orders/{externalRef}",
+    ...options,
+  });
+
+/**
+ * Lượt chuyển khoản mới nhất của đơn web theo externalRef (TT-4); website hỏi lại khi màn mã QR đang mở
+ *
+ * Chỉ số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa chỉ khách. Shop sửa đơn làm đổi số tiền thì
+ * lượt mới có mã và số tiền khác, giữ hạn cũ: website vẽ lại QR theo câu trả lời này. Đơn không có lượt nào, đơn của
+ * shop khác → 404 not_found. Đọc thẳng database, không bộ đệm.
+ *
+ */
+export const getWebOrderPayment = <ThrowOnError extends boolean = false>(
+  options: Options<GetWebOrderPaymentData, ThrowOnError>,
+): RequestResult<GetWebOrderPaymentResponses, GetWebOrderPaymentErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetWebOrderPaymentResponses, GetWebOrderPaymentErrors, ThrowOnError>({
+    url: "/api/v1/web/orders/{externalRef}/payment",
     ...options,
   });
 

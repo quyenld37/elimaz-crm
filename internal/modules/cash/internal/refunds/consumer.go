@@ -38,7 +38,7 @@ const topicCancelled = "order." + order.StatusCancelled
 //   - order.cancelled: tổng phiếu của đơn trừ bù đổi hàng (exchange_credit) > 0 → nghĩa vụ order_cancel bằng số đó,
 //     bớt phần chưa chi của các nghĩa vụ customer_return, order_excess còn mở (mỗi đồng chỉ hoàn một lần, chủ shop 25/12/2026);
 //     đơn đã chi hoàn phiếu trả thì đẩy tổng phiếu về đơn, hết tiền thì đơn refunded. Đơn đã mở lại trước khi sự kiện tới
-//     (không còn cancelled, ADR-51) → không mở gì.
+//     (không còn cancelled, ADR-51) → không mở gì. Lượt thanh toán đang chờ của đơn đóng theo (TT-4).
 //   - order.returned, order.partially_returned của phiếu customer_return có refundAmount > 0 → nghĩa vụ customer_return
 //     gắn phiếu bằng refundAmount, không xét đơn gốc đã giao hay đã thu tiền chưa (như Nhanh, chủ shop 24/12/2026).
 //     Đơn đã có nghĩa vụ order_cancel: chỉ mở phần nghĩa vụ đó chưa tính.
@@ -141,7 +141,27 @@ func (c Consumer) cancelled(ctx context.Context, tx pgx.Tx, q *store.Queries, te
 	if err := c.settleReturns(ctx, tx, q, tenantID, snap, returns == 0); err != nil {
 		return err
 	}
-	return syncExchange(ctx, q, snap, c.now())
+	if err := syncExchange(ctx, q, snap, c.now()); err != nil {
+		return err
+	}
+	return c.closeAttempt(ctx, tx, q, tenantID, id)
+}
+
+// closeAttempt đóng lượt thanh toán đang chờ của đơn id vừa hủy (đã khóa) và báo màn hình; không có thì không làm gì.
+func (c Consumer) closeAttempt(ctx context.Context, tx pgx.Tx, q *store.Queries, tenantID, id uuid.UUID) error {
+	r, err := q.LockPendingAttempt(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("khóa lượt thanh toán của đơn hủy: %w", err)
+	}
+	if _, err := q.ClosePendingAttempts(ctx, store.ClosePendingAttemptsParams{
+		Status: "cancelled", Now: c.now(), Ids: []uuid.UUID{r.ID},
+	}); err != nil {
+		return fmt.Errorf("đóng lượt thanh toán của đơn hủy: %w", err)
+	}
+	return c.Orders.SignalChanged(ctx, tx, tenantID, id) //nolint:wrapcheck // order đã bọc
 }
 
 // settleReturns đẩy tổng phiếu về đơn snap vừa hủy (đã khóa) khi đơn có phiếu chi hoàn của phiếu khách trả: chi lúc đơn
