@@ -354,7 +354,7 @@ func TestSchemaViewsAndRules(t *testing.T) {
 		"customers_v": "id, root_id, full_name, created_at, tenant_id, code, lifecycle, birthday, order_count, " +
 			"delivered_count, returned_count, total_spent, last_order_at, updated_at, version, do_not_contact, name_source, " +
 			"return_rate_bp, deleted_at, purged_at, first_purchase_at, last_purchase_at, " +
-			"name_search, no_ads", // 0872 nối no_ads; M6 Task 238 (0605), Task 570 (0743), Task 607 (0745), KH-1 (0809), KH-2 (0812) nối cuối
+			"name_search, no_ads, level_id", // TD-2 (0883) nối level_id; 0872 nối no_ads; M6 Task 238 (0605), Task 570 (0743), Task 607 (0745), KH-1 (0809), KH-2 (0812) nối cuối
 		"customer_identities_v": "tenant_id, id, customer_id, kind, scope, value, verified_at, source, created_at",
 		"customer_addresses_v": "tenant_id, id, customer_id, recipient_name, phone, province_code, ward_code, street, " +
 			"is_default",

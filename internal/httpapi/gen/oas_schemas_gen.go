@@ -23595,12 +23595,19 @@ type Customer struct {
 	DeletedAt OptDateTime   `json:"deletedAt"`
 	Stats     CustomerStats `json:"stats"`
 	// Mọi hồ sơ trong nhóm (gồm gốc).
-	MemberIds  []uuid.UUID        `json:"memberIds"`
-	Identities []CustomerIdentity `json:"identities"`
-	Addresses  []CustomerAddress  `json:"addresses"`
-	Tags       []CustomerTagLink  `json:"tags"`
-	Version    int64              `json:"version"`
-	CreatedAt  time.Time          `json:"createdAt"`
+	MemberIds  []uuid.UUID         `json:"memberIds"`
+	Identities []CustomerIdentity  `json:"identities"`
+	Addresses  []CustomerAddress   `json:"addresses"`
+	Tags       []CustomerTagLink   `json:"tags"`
+	Version    int64               `json:"version"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	Level      OptCustomerLevelRef `json:"level"`
+	// Tiền hàng thực trả trong 365 ngày gần nhất của cả nhóm hồ sơ, không gồm ship,
+	// đã trừ hàng trả; luôn có.
+	Spent12m OptInt64 `json:"spent12m"`
+	// Còn bao nhiêu tiền nữa lên hạng kế; không có khi chưa có hạng hay đã ở hạng
+	// cao nhất.
+	SpentToNextLevel OptInt64 `json:"spentToNextLevel"`
 }
 
 // GetID returns the value of ID.
@@ -23673,6 +23680,21 @@ func (s *Customer) GetCreatedAt() time.Time {
 	return s.CreatedAt
 }
 
+// GetLevel returns the value of Level.
+func (s *Customer) GetLevel() OptCustomerLevelRef {
+	return s.Level
+}
+
+// GetSpent12m returns the value of Spent12m.
+func (s *Customer) GetSpent12m() OptInt64 {
+	return s.Spent12m
+}
+
+// GetSpentToNextLevel returns the value of SpentToNextLevel.
+func (s *Customer) GetSpentToNextLevel() OptInt64 {
+	return s.SpentToNextLevel
+}
+
 // SetID sets the value of ID.
 func (s *Customer) SetID(val uuid.UUID) {
 	s.ID = val
@@ -23741,6 +23763,21 @@ func (s *Customer) SetVersion(val int64) {
 // SetCreatedAt sets the value of CreatedAt.
 func (s *Customer) SetCreatedAt(val time.Time) {
 	s.CreatedAt = val
+}
+
+// SetLevel sets the value of Level.
+func (s *Customer) SetLevel(val OptCustomerLevelRef) {
+	s.Level = val
+}
+
+// SetSpent12m sets the value of Spent12m.
+func (s *Customer) SetSpent12m(val OptInt64) {
+	s.Spent12m = val
+}
+
+// SetSpentToNextLevel sets the value of SpentToNextLevel.
+func (s *Customer) SetSpentToNextLevel(val OptInt64) {
+	s.SpentToNextLevel = val
 }
 
 func (*Customer) addCustomerAddressRes()     {}
@@ -24437,6 +24474,160 @@ func (s *CustomerImportStatus) UnmarshalText(data []byte) error {
 	}
 }
 
+// Ref: #/components/schemas/CustomerLevel
+type CustomerLevel struct {
+	ID uuid.UUID `json:"id"`
+	// 1 thấp nhất, 5 cao nhất.
+	Position int    `json:"position"`
+	Name     string `json:"name"`
+	// Tiền hàng 12 tháng ít nhất để vào hạng (đồng).
+	MinSpent int64 `json:"minSpent"`
+	// Hệ số tích điểm theo phần trăm: 150 = ×1,5.
+	MultiplierPct int `json:"multiplierPct"`
+	// Số khách đang ở hạng.
+	Customers int64 `json:"customers"`
+	Version   int64 `json:"version"`
+}
+
+// GetID returns the value of ID.
+func (s *CustomerLevel) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetPosition returns the value of Position.
+func (s *CustomerLevel) GetPosition() int {
+	return s.Position
+}
+
+// GetName returns the value of Name.
+func (s *CustomerLevel) GetName() string {
+	return s.Name
+}
+
+// GetMinSpent returns the value of MinSpent.
+func (s *CustomerLevel) GetMinSpent() int64 {
+	return s.MinSpent
+}
+
+// GetMultiplierPct returns the value of MultiplierPct.
+func (s *CustomerLevel) GetMultiplierPct() int {
+	return s.MultiplierPct
+}
+
+// GetCustomers returns the value of Customers.
+func (s *CustomerLevel) GetCustomers() int64 {
+	return s.Customers
+}
+
+// GetVersion returns the value of Version.
+func (s *CustomerLevel) GetVersion() int64 {
+	return s.Version
+}
+
+// SetID sets the value of ID.
+func (s *CustomerLevel) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetPosition sets the value of Position.
+func (s *CustomerLevel) SetPosition(val int) {
+	s.Position = val
+}
+
+// SetName sets the value of Name.
+func (s *CustomerLevel) SetName(val string) {
+	s.Name = val
+}
+
+// SetMinSpent sets the value of MinSpent.
+func (s *CustomerLevel) SetMinSpent(val int64) {
+	s.MinSpent = val
+}
+
+// SetMultiplierPct sets the value of MultiplierPct.
+func (s *CustomerLevel) SetMultiplierPct(val int) {
+	s.MultiplierPct = val
+}
+
+// SetCustomers sets the value of Customers.
+func (s *CustomerLevel) SetCustomers(val int64) {
+	s.Customers = val
+}
+
+// SetVersion sets the value of Version.
+func (s *CustomerLevel) SetVersion(val int64) {
+	s.Version = val
+}
+
+func (*CustomerLevel) updateCustomerLevelRes() {}
+
+// Ref: #/components/schemas/CustomerLevelList
+type CustomerLevelList struct {
+	Items []CustomerLevel `json:"items"`
+	// Đang có lượt tính lại hạng chờ hay chạy.
+	RecalcRunning bool `json:"recalcRunning"`
+}
+
+// GetItems returns the value of Items.
+func (s *CustomerLevelList) GetItems() []CustomerLevel {
+	return s.Items
+}
+
+// GetRecalcRunning returns the value of RecalcRunning.
+func (s *CustomerLevelList) GetRecalcRunning() bool {
+	return s.RecalcRunning
+}
+
+// SetItems sets the value of Items.
+func (s *CustomerLevelList) SetItems(val []CustomerLevel) {
+	s.Items = val
+}
+
+// SetRecalcRunning sets the value of RecalcRunning.
+func (s *CustomerLevelList) SetRecalcRunning(val bool) {
+	s.RecalcRunning = val
+}
+
+func (*CustomerLevelList) listCustomerLevelsRes() {}
+
+// Ref: #/components/schemas/CustomerLevelRef
+type CustomerLevelRef struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+	// 1 thấp nhất, 5 cao nhất.
+	Position int `json:"position"`
+}
+
+// GetID returns the value of ID.
+func (s *CustomerLevelRef) GetID() uuid.UUID {
+	return s.ID
+}
+
+// GetName returns the value of Name.
+func (s *CustomerLevelRef) GetName() string {
+	return s.Name
+}
+
+// GetPosition returns the value of Position.
+func (s *CustomerLevelRef) GetPosition() int {
+	return s.Position
+}
+
+// SetID sets the value of ID.
+func (s *CustomerLevelRef) SetID(val uuid.UUID) {
+	s.ID = val
+}
+
+// SetName sets the value of Name.
+func (s *CustomerLevelRef) SetName(val string) {
+	s.Name = val
+}
+
+// SetPosition sets the value of Position.
+func (s *CustomerLevelRef) SetPosition(val int) {
+	s.Position = val
+}
+
 type CustomerLifecycle string
 
 const (
@@ -24489,6 +24680,13 @@ type CustomerListItem struct {
 	Stats          CustomerStats                `json:"stats"`
 	Birthday       OptDate                      `json:"birthday"`
 	DefaultAddress OptCustomerAddress           `json:"defaultAddress"`
+	Level          OptCustomerLevelRef          `json:"level"`
+	// Tiền hàng thực trả trong 365 ngày gần nhất của cả nhóm hồ sơ, không gồm ship,
+	// đã trừ hàng trả; luôn có.
+	Spent12m OptInt64 `json:"spent12m"`
+	// Còn bao nhiêu tiền nữa lên hạng kế; không có khi chưa có hạng hay đã ở hạng
+	// cao nhất.
+	SpentToNextLevel OptInt64 `json:"spentToNextLevel"`
 }
 
 // GetID returns the value of ID.
@@ -24531,6 +24729,21 @@ func (s *CustomerListItem) GetDefaultAddress() OptCustomerAddress {
 	return s.DefaultAddress
 }
 
+// GetLevel returns the value of Level.
+func (s *CustomerListItem) GetLevel() OptCustomerLevelRef {
+	return s.Level
+}
+
+// GetSpent12m returns the value of Spent12m.
+func (s *CustomerListItem) GetSpent12m() OptInt64 {
+	return s.Spent12m
+}
+
+// GetSpentToNextLevel returns the value of SpentToNextLevel.
+func (s *CustomerListItem) GetSpentToNextLevel() OptInt64 {
+	return s.SpentToNextLevel
+}
+
 // SetID sets the value of ID.
 func (s *CustomerListItem) SetID(val uuid.UUID) {
 	s.ID = val
@@ -24569,6 +24782,21 @@ func (s *CustomerListItem) SetBirthday(val OptDate) {
 // SetDefaultAddress sets the value of DefaultAddress.
 func (s *CustomerListItem) SetDefaultAddress(val OptCustomerAddress) {
 	s.DefaultAddress = val
+}
+
+// SetLevel sets the value of Level.
+func (s *CustomerListItem) SetLevel(val OptCustomerLevelRef) {
+	s.Level = val
+}
+
+// SetSpent12m sets the value of Spent12m.
+func (s *CustomerListItem) SetSpent12m(val OptInt64) {
+	s.Spent12m = val
+}
+
+// SetSpentToNextLevel sets the value of SpentToNextLevel.
+func (s *CustomerListItem) SetSpentToNextLevel(val OptInt64) {
+	s.SpentToNextLevel = val
 }
 
 type CustomerListItemMatchedBy string
@@ -27797,6 +28025,7 @@ func (*ErrorStatusCode) listCouponsRes()                    {}
 func (*ErrorStatusCode) listCustomerCallsRes()              {}
 func (*ErrorStatusCode) listCustomerConversationsRes()      {}
 func (*ErrorStatusCode) listCustomerExportsRes()            {}
+func (*ErrorStatusCode) listCustomerLevelsRes()             {}
 func (*ErrorStatusCode) listCustomerMergeCandidatesRes()    {}
 func (*ErrorStatusCode) listCustomerPurchasesRes()          {}
 func (*ErrorStatusCode) listCustomerTagsRes()               {}
@@ -27898,6 +28127,7 @@ func (*ErrorStatusCode) putLoyaltySettingsRes()             {}
 func (*ErrorStatusCode) putShopProfileRes()                 {}
 func (*ErrorStatusCode) putViewLimitsRes()                  {}
 func (*ErrorStatusCode) quoteStaffCampaignsRes()            {}
+func (*ErrorStatusCode) recalcCustomerLevelsRes()           {}
 func (*ErrorStatusCode) receiveReturnRes()                  {}
 func (*ErrorStatusCode) recordAffiliatePayoutPaidRes()      {}
 func (*ErrorStatusCode) recordCallbackOutcomeRes()          {}
@@ -28014,6 +28244,7 @@ func (*ErrorStatusCode) updateConversationTagRes()          {}
 func (*ErrorStatusCode) updateCouponBatchRes()              {}
 func (*ErrorStatusCode) updateCouponRes()                   {}
 func (*ErrorStatusCode) updateCustomerAddressRes()          {}
+func (*ErrorStatusCode) updateCustomerLevelRes()            {}
 func (*ErrorStatusCode) updateCustomerRes()                 {}
 func (*ErrorStatusCode) updateCustomerSegmentSettingsRes()  {}
 func (*ErrorStatusCode) updateCustomerTagRes()              {}
@@ -33901,6 +34132,7 @@ func (s *JobAccepted) SetJobId(val uuid.UUID) {
 }
 
 func (*JobAccepted) checkCarrierAccountRes()  {}
+func (*JobAccepted) recalcCustomerLevelsRes() {}
 func (*JobAccepted) syncCarrierLocationsRes() {}
 func (*JobAccepted) syncShipmentRes()         {}
 
@@ -43288,6 +43520,52 @@ func (o OptCustomerAddress) Get() (v CustomerAddress, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptCustomerAddress) Or(d CustomerAddress) CustomerAddress {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCustomerLevelRef returns new OptCustomerLevelRef with value set to v.
+func NewOptCustomerLevelRef(v CustomerLevelRef) OptCustomerLevelRef {
+	return OptCustomerLevelRef{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCustomerLevelRef is optional CustomerLevelRef.
+type OptCustomerLevelRef struct {
+	Value CustomerLevelRef
+	Set   bool
+}
+
+// IsSet returns true if OptCustomerLevelRef was set.
+func (o OptCustomerLevelRef) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCustomerLevelRef) Reset() {
+	var v CustomerLevelRef
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCustomerLevelRef) SetTo(v CustomerLevelRef) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCustomerLevelRef) Get() (v CustomerLevelRef, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCustomerLevelRef) Or(d CustomerLevelRef) CustomerLevelRef {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -79345,6 +79623,54 @@ func (s *UpdateCustomerAddressRequest) SetAddress(val OptAddressPatch) {
 // SetIsDefault sets the value of IsDefault.
 func (s *UpdateCustomerAddressRequest) SetIsDefault(val OptBool) {
 	s.IsDefault = val
+}
+
+// Ref: #/components/schemas/UpdateCustomerLevelRequest
+type UpdateCustomerLevelRequest struct {
+	Version       int64     `json:"version"`
+	Name          OptString `json:"name"`
+	MinSpent      OptInt64  `json:"minSpent"`
+	MultiplierPct OptInt    `json:"multiplierPct"`
+}
+
+// GetVersion returns the value of Version.
+func (s *UpdateCustomerLevelRequest) GetVersion() int64 {
+	return s.Version
+}
+
+// GetName returns the value of Name.
+func (s *UpdateCustomerLevelRequest) GetName() OptString {
+	return s.Name
+}
+
+// GetMinSpent returns the value of MinSpent.
+func (s *UpdateCustomerLevelRequest) GetMinSpent() OptInt64 {
+	return s.MinSpent
+}
+
+// GetMultiplierPct returns the value of MultiplierPct.
+func (s *UpdateCustomerLevelRequest) GetMultiplierPct() OptInt {
+	return s.MultiplierPct
+}
+
+// SetVersion sets the value of Version.
+func (s *UpdateCustomerLevelRequest) SetVersion(val int64) {
+	s.Version = val
+}
+
+// SetName sets the value of Name.
+func (s *UpdateCustomerLevelRequest) SetName(val OptString) {
+	s.Name = val
+}
+
+// SetMinSpent sets the value of MinSpent.
+func (s *UpdateCustomerLevelRequest) SetMinSpent(val OptInt64) {
+	s.MinSpent = val
+}
+
+// SetMultiplierPct sets the value of MultiplierPct.
+func (s *UpdateCustomerLevelRequest) SetMultiplierPct(val OptInt) {
+	s.MultiplierPct = val
 }
 
 // Ref: #/components/schemas/UpdateCustomerRequest

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const countSegments = `-- name: CountSegments :one
@@ -27,13 +28,15 @@ FROM (SELECT CASE WHEN c.order_count = 0 THEN 'prospect'
                   WHEN c.delivered_count >= $3::int THEN 'frequent'
                   ELSE 'common' END AS seg
       FROM customer.customers AS c
-      WHERE c.id = c.root_id AND c.deleted_at IS NULL) AS s
+      WHERE c.id = c.root_id AND c.deleted_at IS NULL
+        AND ($4::uuid IS NULL OR c.level_id = $4::uuid)) AS s
 `
 
 type CountSegmentsParams struct {
 	LapsedBefore time.Time
 	BigSpendMin  int64
 	FrequentMin  int32
+	LevelID      pgtype.UUID
 }
 
 type CountSegmentsRow struct {
@@ -52,7 +55,12 @@ type CountSegmentsRow struct {
 // big_spend_min → big_spender; giao thành công ≥ frequent_min → frequent; còn lại → common. Cùng biểu thức CASE với
 // ListRoots (search.sql): đổi một bên phải đổi bên kia (test TestCustomerSegments so số đếm với số dòng của List).
 func (q *Queries) CountSegments(ctx context.Context, arg CountSegmentsParams) (CountSegmentsRow, error) {
-	row := q.db.QueryRow(ctx, countSegments, arg.LapsedBefore, arg.BigSpendMin, arg.FrequentMin)
+	row := q.db.QueryRow(ctx, countSegments,
+		arg.LapsedBefore,
+		arg.BigSpendMin,
+		arg.FrequentMin,
+		arg.LevelID,
+	)
 	var i CountSegmentsRow
 	err := row.Scan(
 		&i.Total,
@@ -71,7 +79,8 @@ SELECT t.id AS tag_id,
         FROM customer.customer_tag_links AS l
         JOIN customer.customers AS m ON m.tenant_id = l.tenant_id AND m.id = l.customer_id
         JOIN customer.customers AS r ON r.tenant_id = m.tenant_id AND r.id = m.root_id AND r.deleted_at IS NULL
-        WHERE l.tenant_id = t.tenant_id AND l.tag_id = t.id)::int AS n
+        WHERE l.tenant_id = t.tenant_id AND l.tag_id = t.id
+          AND ($1::uuid IS NULL OR r.level_id = $1::uuid))::int AS n
 FROM customer.customer_tags AS t
 ORDER BY t.name, t.id
 `
@@ -83,8 +92,8 @@ type CountTaggedRootsRow struct {
 
 // Số khách gốc mang mỗi nhãn ở bất kỳ hồ sơ nào trong nhóm (như điều kiện tag_id của ListRoots); nhãn chưa ai mang
 // vẫn có dòng (0), theo tên nhãn.
-func (q *Queries) CountTaggedRoots(ctx context.Context) ([]CountTaggedRootsRow, error) {
-	rows, err := q.db.Query(ctx, countTaggedRoots)
+func (q *Queries) CountTaggedRoots(ctx context.Context, levelID pgtype.UUID) ([]CountTaggedRootsRow, error) {
+	rows, err := q.db.Query(ctx, countTaggedRoots, levelID)
 	if err != nil {
 		return nil, err
 	}

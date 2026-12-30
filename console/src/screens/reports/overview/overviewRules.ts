@@ -57,6 +57,20 @@ export function oneDecimal(n: number): string {
   return ONE_DECIMAL.format(n);
 }
 
+/** % so kỳ trước, không dấu (mũi tên đã nói tăng hay giảm); quá 999% thì con số không còn ý nghĩa để so. */
+export function changeText(pct: number): string {
+  const n = Math.abs(pct);
+  const whole = Math.round(n);
+  if (whole > 999) return ">999%";
+  return whole >= 100 ? `${String(whole)}%` : `${oneDecimal(n)}%`;
+}
+
+/** Tỷ trọng tròn số; có phần nhưng chưa tới 1% thì "<1%". */
+export function shareText(pct: number | null): string {
+  if (pct === null) return "—";
+  return pct > 0 && pct < 1 ? "<1%" : `${String(Math.round(pct))}%`;
+}
+
 /** "store": kênh Cửa hàng, hóa đơn bán tại quầy (docs/plan/kenh-ban.md). */
 export type Channel = SalesOverviewChannelRow["channel"];
 /** Kênh chỉ vẽ lên biểu đồ khi có số, và tên trong bảng chưa mở được danh sách đơn. */

@@ -59,6 +59,19 @@ func ListAttention(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, statuses []
 	return out, nil
 }
 
+// ActiveJob trả việc loại k của tenant còn chờ hay đang chạy (nhiều thì việc ghi sau cùng); ok false khi không có. Việc xong,
+// quá hạn hay hỏng hẳn không tính.
+func ActiveJob(ctx context.Context, tx pgx.Tx, tenant uuid.UUID, k Kind) (id uuid.UUID, ok bool, err error) {
+	id, err = store.New(tx).FindActiveJob(ctx, store.FindActiveJobParams{TenantID: tenant, Kind: k.Name})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, false, nil
+	}
+	if err != nil {
+		return uuid.Nil, false, fmt.Errorf("tìm việc đang chạy %s: %w", k.Name, err)
+	}
+	return id, true, nil
+}
+
 // JobCounts là số việc của tenant theo từng trạng thái cần người xử lý; Total là tổng ba trạng thái.
 type JobCounts struct {
 	Total, Dead, InDoubt, Expired int

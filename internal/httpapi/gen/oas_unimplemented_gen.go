@@ -635,7 +635,7 @@ func (UnimplementedHandler) CountCoupons(ctx context.Context) (r CountCouponsRes
 // ở màn mới).
 //
 // GET /api/v1/customers/counts
-func (UnimplementedHandler) CountCustomers(ctx context.Context) (r CountCustomersRes, _ error) {
+func (UnimplementedHandler) CountCustomers(ctx context.Context, params CountCustomersParams) (r CountCustomersRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -3151,6 +3151,16 @@ func (UnimplementedHandler) ListCustomerExports(ctx context.Context, params List
 	return r, ht.ErrNotImplemented
 }
 
+// ListCustomerLevels implements listCustomerLevels operation.
+//
+// Năm hạng khách theo thứ tự từ thấp tới cao, kèm số khách đang ở mỗi hạng
+// (TD-2).
+//
+// GET /api/v1/customer-levels
+func (UnimplementedHandler) ListCustomerLevels(ctx context.Context) (r ListCustomerLevelsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListCustomerMergeCandidates implements listCustomerMergeCandidates operation.
 //
 // Gợi ý "có thể là cùng một khách" theo SĐT trùng; không bao giờ tự gộp (Task
@@ -4155,6 +4165,16 @@ func (UnimplementedHandler) PutViewLimits(ctx context.Context, req *ViewLimits, 
 //
 // POST /api/v1/orders/campaign-prices
 func (UnimplementedHandler) QuoteStaffCampaigns(ctx context.Context, req *QuoteStaffCampaignsRequest) (r QuoteStaffCampaignsRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// RecalcCustomerLevels implements recalcCustomerLevels operation.
+//
+// Tính lại hạng của mọi khách ở nền; đang có lượt chờ hay chạy thì trả lại
+// lượt đó (TD-2).
+//
+// POST /api/v1/customer-levels/recalc
+func (UnimplementedHandler) RecalcCustomerLevels(ctx context.Context, params RecalcCustomerLevelsParams) (r RecalcCustomerLevelsRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 
@@ -5359,6 +5379,17 @@ func (UnimplementedHandler) UpdateCustomer(ctx context.Context, req *UpdateCusto
 //
 // PATCH /api/v1/customers/{id}/addresses/{addressId}
 func (UnimplementedHandler) UpdateCustomerAddress(ctx context.Context, req *UpdateCustomerAddressRequest, params UpdateCustomerAddressParams) (r UpdateCustomerAddressRes, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// UpdateCustomerLevel implements updateCustomerLevel operation.
+//
+// Mức tiền phải tăng dần theo hạng và hạng thấp nhất luôn bắt đầu từ 0, sai
+// → 422 level_order. Đổi mức tiền thì hạng của mọi khách được tính lại ngay
+// ở nền.
+//
+// PATCH /api/v1/customer-levels/{id}
+func (UnimplementedHandler) UpdateCustomerLevel(ctx context.Context, req *UpdateCustomerLevelRequest, params UpdateCustomerLevelParams) (r UpdateCustomerLevelRes, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

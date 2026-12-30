@@ -18,6 +18,13 @@ RETURNING id;
 SELECT id FROM platform.jobs
 WHERE tenant_id IS NOT DISTINCT FROM sqlc.narg(tenant_id) AND kind = @kind AND dedupe_key = @dedupe_key;
 
+-- Việc loại kind của tenant còn chờ hay đang chạy, ghi sau cùng.
+-- name: FindActiveJob :one
+SELECT id FROM platform.jobs
+WHERE tenant_id = sqlc.arg(tenant_id)::uuid AND kind = @kind AND status IN ('pending', 'running')
+ORDER BY created_at DESC, id DESC
+LIMIT 1;
+
 -- (1) Giữ chỗ hết hạn, chính sách retry, còn lượt: về hàng chờ, chạy ngay.
 -- name: RequeueLeaseExpired :execrows
 UPDATE platform.jobs
