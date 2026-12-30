@@ -55,11 +55,21 @@ export interface Bill {
   /** NV bán hàng; trống là người đang đăng nhập. */
   sellerId: string;
   customer: BillCustomer;
+  /** Đổi hàng: tiền của một phiếu trả tại quầy trừ vào hóa đơn này (việc A5). */
+  credit?: BillCredit;
   /**
    * Lệnh lưu đã gửi mà chưa rõ kết quả: khóa chống ghi trùng và đúng nội dung đã gửi. Còn thì hóa đơn bị khóa sửa, bấm
    * Lưu là gửi lại y nguyên (kể cả sau khi tải lại trang), để máy chủ không ghi hai hóa đơn.
    */
   sending?: { key: string; body: PosSaleRequest };
+}
+
+export interface BillCredit {
+  returnId: string;
+  /** Mã phiếu trả. */
+  code: string;
+  /** Tiền trả khách của phiếu. */
+  amount: number;
 }
 
 export interface BillsState {
@@ -101,7 +111,7 @@ export function newBill(no: number, id: string = crypto.randomUUID()): Bill {
 /** Hóa đơn còn trống: đóng không cần hỏi lại. */
 export function isEmptyBill(b: Bill): boolean {
   const c = b.customer;
-  return b.lines.length === 0 && b.note === "" && c.phone === "" && c.name === "";
+  return b.lines.length === 0 && b.note === "" && c.phone === "" && c.name === "" && b.credit === undefined;
 }
 
 export interface PickedVariant {
@@ -157,6 +167,23 @@ export function closeBill(s: BillsState, id: string): BillsState {
   return { bills, activeId: s.activeId === id && next !== undefined ? next.id : s.activeId };
 }
 
+/**
+ * Đổi hàng: mở một hóa đơn có sẵn khách và khoản trừ tiền trả hàng. Hóa đơn đang đứng còn trống thì dùng luôn; phiếu trả
+ * này đã có hóa đơn đang mở thì quay lại đúng hóa đơn đó, không mở cái thứ hai.
+ */
+export function exchangeBill(s: BillsState, credit: BillCredit, customer: Partial<BillCustomer>): BillsState {
+  const had = s.bills.find((b) => b.credit?.returnId === credit.returnId);
+  if (had !== undefined) return { ...s, activeId: had.id };
+  const active = s.bills.find((b) => b.id === s.activeId);
+  const base = active !== undefined && isEmptyBill(active) ? s : openBill(s);
+  return {
+    ...base,
+    bills: base.bills.map((b) =>
+      b.id === base.activeId ? { ...b, credit, customer: { ...EMPTY_CUSTOMER, ...customer } } : b,
+    ),
+  };
+}
+
 /** Lưu xong: hóa đơn về trống, giữ số tab và người bán, để bán tiếp. */
 export function resetBill(s: BillsState, id: string): BillsState {
   const old = s.bills.find((b) => b.id === id);
@@ -194,6 +221,8 @@ function isBill(v: unknown): v is Bill {
     typeof v.couponText === "string" &&
     typeof v.cash === "string" &&
     isRecord(v.customer) &&
+    (v.credit === undefined ||
+      (isRecord(v.credit) && typeof v.credit.returnId === "string" && typeof v.credit.amount === "number")) &&
     (v.sending === undefined || (isRecord(v.sending) && typeof v.sending.key === "string" && isRecord(v.sending.body)))
   );
 }
