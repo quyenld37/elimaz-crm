@@ -58,7 +58,7 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 10 | CTV | 8/8 | ✅ 28/12 | 11/11 | ✅ 28/12 | ✅ 28/12, trên CI | Chưa bật chương trình: chờ chủ shop |
 | 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
 | | **Cả 12 module** | **81/90** | | **69/76** | | | |
-| 12 | Kênh bán: bán tại quầy | 6/8 | ⬜ A1, A2 chốt 30/12; A3 đến A6 chờ chốt; còn A7, A8 | 0/6 | ⬜ | ⬜ | Màn giả A3 đến A8; máy chủ A9. Sàn chờ shop có gian hàng |
+| 12 | Kênh bán: bán tại quầy | 6/8 | ⬜ A1 đến A6 chốt 30/12; còn A7, A8 | 0/6 | ⬜ | ⬜ | Màn giả A3 đến A8; máy chủ A9. Sàn chờ shop có gian hàng |
 | | Live, Sổ kế toán, Tiền COD | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
@@ -131,3 +131,4 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 30/12/2026 · làn A · Kênh bán · A1 (menu Cửa hàng, mở Bán lẻ) và A2 (màn Bán lẻ) dựng xong bằng dữ liệu giả · `tsc`, `eslint` sạch; tự bấm ở 1512, 768, 375: mở ca, quét mã, món hết hàng, mã giảm giá, đưa thiếu, lưu. Quyền tạm dùng `order.create`; API bán và ca là đề xuất ở `screens/quay/pendingApi.ts`. Chưa kiểm: máy quét thật, phím F trên trình duyệt thật, mất mạng trên màn, hai hóa đơn mở cùng lúc trên màn. Chờ chủ shop chốt.
 - 30/12/2026 · làn A · Kênh bán · **chủ shop chốt giao diện A1, A2** ("Chốt, làm tiếp") · thêm sau khi rà bảo mật: khóa chống ghi trùng theo từng hóa đơn, khóa ô chiết khấu khi thiếu `order.discount`, hóa đơn dở gắn với người đăng nhập và xóa khi đăng xuất; `vitest run src/screens/quay src/app src/shell qa` 291/291. Làm tiếp A3 đến A6.
 - 30/12/2026 · làn A · Kênh bán · A3 (danh sách, chi tiết hóa đơn), A4 (Tìm hóa đơn), A5 (trả, đổi hàng tại quầy), A6 (chi phí khác, kết ca, lịch sử, Báo cáo kết ca) dựng xong bằng dữ liệu giả · `tsc`, `eslint` sạch, `vitest run src/screens/quay src/app src/shell qa src/screens/reports` 428/428, `make jscpd` 0 đoạn trùng; tự bấm ở 1512, 375: lưu hóa đơn, thêm chi phí, số Kết ca cộng tay khớp, trả quá số bị chặn, lưu phiếu trả, đổi hàng có dòng Trừ tiền trả hàng. Danh sách hóa đơn đọc API đề xuất `GET /pos/sales` (danh sách đơn sẵn có thiếu dòng món, hình thức thanh toán). Chưa kiểm trên màn: lưu Kết ca, ca hôm trước chưa kết, trả hết, tài khoản thiếu quyền. Chờ chủ shop chốt.
+- 30/12/2026 · làn A · Kênh bán · **chủ shop chốt giao diện A3 đến A6** ("Chốt, làm tiếp") · làm tiếp A7 (in hóa đơn), A8.
