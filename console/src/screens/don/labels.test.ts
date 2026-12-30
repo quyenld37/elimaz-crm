@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { OrderLabel } from "../../api";
 import { COUPON_REASON_MESSAGES } from "../../app/errors";
+import { cancelKindOf } from "./orderMenu";
 import { QTY_TEXT } from "./receiveRules";
 import {
   CANCEL_REASON_TEXT,
@@ -103,6 +104,8 @@ describe("labels", () => {
     expect(chipText({ label: "cancelled", cancelReason: "out_of_stock" })).toBe("Hết hàng");
     expect(chipText({ label: "cancelled", cancelReason: "duplicate" })).toBe("Hệ thống hủy");
     expect(chipText({ label: "cancelled", cancelReason: "other" })).toBe("Khách hủy");
+    expect(cancelKindOf({ cancelReason: "payment_timeout" })).toBe("system");
+    expect(historyReasonText("payment_timeout")).toBe("Quá hạn thanh toán");
     expect(chipText({ label: "cancelled" })).toBe("Khách hủy");
     expect(Object.keys(CANCEL_KIND_TEXT).sort()).toEqual(schemaEnum("OrderCancelKind").sort());
   });
@@ -124,6 +127,8 @@ describe("labels", () => {
     expect(chipNote({ label: "sending", createState: "unknown" })).toBe("Chưa rõ hãng đã nhận");
     expect(chipNote({ label: "cancel_requested" })).toBe("Đã báo hãng hủy");
     expect(chipNote({ label: "shipping" })).toBeNull();
+    expect(chipNote({ label: "new", payNote: "Chờ chuyển khoản, còn 24 phút" })).toBe("Chờ chuyển khoản, còn 24 phút");
+    expect(chipNote({ label: "sending", payNote: "Đã chuyển khoản 450.000đ" })).toBe("Đang gửi hãng");
   });
 
   it("mọi giá trị của OrderStatus, PendingReason, CancelReason, ReturnKind, ReturnStatus, tình trạng nhận có chữ", () => {

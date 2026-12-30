@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BANKS, bankOf, searchBanks } from "./banks";
+import { BANKS, bankOf, searchBanks } from "./nganHang";
 
 const first = (q: string) => searchBanks(q)[0]?.name;
 

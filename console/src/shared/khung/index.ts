@@ -55,6 +55,8 @@ export type { Columns } from "./useColumns";
 export { Popup, PopupBody, PopupError, PopupFooter, PopupReload } from "./Popup";
 export type { PopupTone } from "./Popup";
 export { keepOnToast } from "./keepOnToast";
+/** Nút tải tệp máy chủ xuất, dùng chung cho mọi danh sách có Xuất dữ liệu. */
+export { ExportButton } from "./ExportButton";
 /** Màn danh sách: hàng tab có số đếm, thân cuộn (tải, lỗi, rỗng, các dòng), bảng nhiều cột có menu trong dòng. */
 export { ListBody, ListTabs, menuTable } from "./ListParts";
 /** Bản đang sửa của form: không đổi lúc đang gõ, bấm tải bản mới mới đổi. */

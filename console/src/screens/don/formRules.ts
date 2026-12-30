@@ -147,6 +147,7 @@ export interface PrepaidCheck {
 /**
  * Hai ô Tiền đặt cọc, Tiền chuyển khoản (plan việc 17). `had`: số đơn đang có. `other`: tiền đã thu cách khác (tiền mặt, cấn
  * trừ đổi hàng), luôn trừ vào Thu khách nhưng chỉ chặn khi nhân viên ghi thêm tiền, như máy chủ. `locked`: hai ô đang tắt.
+ * `floor`: tiền chuyển khoản Hệ thống đã ghi, không gõ thấp hơn được.
  */
 export function prepaidCheck(p: {
   deposit: string;
@@ -155,6 +156,7 @@ export function prepaidCheck(p: {
   had: OrderPrepaid;
   other: number;
   locked: boolean;
+  floor?: number;
 }): PrepaidCheck {
   const read = (t: string) => (t.trim() === "" ? 0 : parseMoney(t));
   const deposit = p.locked ? p.had.deposit : read(p.deposit);
@@ -169,11 +171,14 @@ export function prepaidCheck(p: {
     };
   }
   const value = { deposit, bankTransfer };
-  const ok = { value, depositError: null, bankError: null };
+  const floor = p.floor ?? 0;
+  const tooLow = !p.locked && bankTransfer < floor ? `Hệ thống đã ghi nhận ${formatMoney(floor)} chuyển khoản` : null;
+  const ok = { value, depositError: null, bankError: tooLow };
   if (p.grand === null) return { ...ok, collect: null };
   const sum = deposit + bankTransfer;
   const was = p.had.deposit + p.had.bankTransfer;
   const collect = p.grand - sum - p.other;
+  if (tooLow !== null) return { ...ok, collect };
   const total = formatMoney(p.grand);
   const error =
     p.locked || !(sum > p.grand || (sum > was && collect < 0))

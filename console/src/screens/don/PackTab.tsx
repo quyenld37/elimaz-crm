@@ -17,12 +17,21 @@ import { useOrderCustomer } from "./useOrderCustomer";
 import { cutKindsText } from "./cutText";
 import { CutWarning, EditTemplateLink, NextStatus, PrintWarnings, useOrderFits, usePrint } from "./PrintDialog";
 
-export function PackTab({ o }: { o: Order }) {
+export function PackTab({ o, hold }: { o: Order; /** Vì sao chưa in được. */ hold: string | undefined }) {
   const { can } = usePerms();
   return (
     <>
       <div className="flex flex-col gap-4 md:gap-6 xl:flex-row">
-        {can(PERM.shipmentPrint) && <Labels o={o} />}
+        {can(PERM.shipmentPrint) &&
+          (hold === undefined ? (
+            <Labels o={o} />
+          ) : (
+            <Section title="In phiếu gửi" outer="min-w-0 flex-1">
+              <p className="flex items-center gap-2 text-muted-foreground">
+                <Lock className="size-4 shrink-0" aria-hidden /> {hold}
+              </p>
+            </Section>
+          ))}
         <Notes id={o.id} />
       </div>
       <Products o={o} />

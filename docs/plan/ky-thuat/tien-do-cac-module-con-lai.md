@@ -296,12 +296,12 @@ Plan: `../thanh-toan-truc-tuyen.md` (chủ shop duyệt 30/12), `thanh-toan-truc
 
 | Task | Việc | Model | Trạng thái | Ngày | Bằng chứng |
 |---|---|---|---|---|---|
-| Màn 1 | Cài đặt → Thanh toán → Tài khoản ngân hàng | Sonnet | ⬜ Chưa |  |  |
-| Màn 2 | Đơn chờ chuyển khoản: danh sách, chi tiết đơn | Opus | ⬜ Chưa |  |  |
-| Màn 3 | Tạo link thanh toán trên đơn | Sonnet | ⬜ Chưa |  |  |
-| Màn 4 | Màn Xác nhận thanh toán | Sonnet | ⬜ Chưa |  |  |
-| Màn 5 | Tab Cần xử lý: tiền về lệch | Opus | ⬜ Chưa |  |  |
-| Màn 6 | Tự kiểm trọn luồng | Opus | ⬜ Chưa |  |  |
+| Màn 1 | Cài đặt → Thanh toán → Tài khoản ngân hàng | Sonnet | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | c50d223ab |  |
+| Màn 2 | Đơn chờ chuyển khoản: danh sách, chi tiết đơn | Opus | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | b79baf38f |  |
+| Màn 3 | Tạo link thanh toán trên đơn | Sonnet | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | dad7d745b |  |
+| Màn 4 | Màn Xác nhận thanh toán | Sonnet | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | 9fa6574d7, 3af7031ba |  |
+| Màn 5 | Tab Cần xử lý: tiền về lệch | Opus | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | 789ef104c |  |
+| Màn 6 | Tự kiểm trọn luồng | Opus | ✅ Dựng xong bằng dữ liệu giả, chủ shop chốt giao diện 30/12 | 762 test pass; xem 1512 và 375 |  |
 | TT-0 | Gọi SePay thật một lần | Opus | ⛔ Dừng |  | Chờ chủ shop: tài khoản ngân hàng, OK tạo tài khoản SePay |
 | TT-1 | Người ghi tiền là "Hệ thống" | Opus | ⬜ Chưa |  |  |
 | TT-2 | Đơn chờ thanh toán, lý do hủy quá hạn | Opus | ⬜ Chưa |  |  |

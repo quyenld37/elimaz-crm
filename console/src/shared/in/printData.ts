@@ -1,8 +1,8 @@
 // Đơn, vận đơn, thông tin shop → giá trị của các từ khóa trên mẫu in.
 import { addressText } from "../address";
-import { renderSVG } from "uqr";
 import type { Order, Return, ReturnItem, Shipment } from "../../api";
 import { displayPhone, formatCount, formatDate, formatMoney } from "../khung";
+import { qrSvg } from "../qr";
 import { senderOf, type ShopProfile } from "../shopProfile";
 import { barcodeSvg } from "./code128";
 import type { Values } from "./printTemplates";
@@ -42,7 +42,7 @@ export function orderValues(o: Order, s: Shipment | undefined, shop: ShopProfile
     coMa: code,
     chuaGui: code === "" ? "1" : "",
     maVach: barcodeSvg(code),
-    maQR: code === "" ? "" : renderSVG(code, { border: 0 }),
+    maQR: code === "" ? "" : qrSvg(code),
     // Hãng chưa cho mã nào thì ô đó để trống, không tự đặt.
     maChia: s?.sortCode ?? "",
     maKhuVuc: s?.zoneCode ?? "",

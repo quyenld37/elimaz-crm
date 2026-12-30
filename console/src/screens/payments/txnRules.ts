@@ -1,0 +1,108 @@
+// Luật của màn Xác nhận thanh toán (docs/plan/thanh-toan-truc-tuyen.md, việc 4). Bộ lọc nằm trên đường link, trừ chữ tìm
+// và số tài khoản người chuyển: đó là dữ liệu cá nhân, không để lại trong lịch sử trình duyệt.
+import {
+  formatMoney,
+  parseMoney,
+  parsePeriod,
+  periodError,
+  presetPeriod,
+  type Hue,
+  type Period,
+} from "../../shared/khung";
+import { addDays, daysBetween } from "../../shared/khung/period";
+import type { BankTxn, ReviewReason, TxnQuery } from "./pendingApi";
+
+export const TXN_TOPIC = "bank_transaction.changed";
+export const TXN_PATH = "/don/xac-nhan-thanh-toan";
+
+/** `param`: giá trị của `?nhom=`; trống là tab mặc định. */
+export const TXN_TABS = [
+  { key: "all", param: "", text: "Tất cả thanh toán" },
+  { key: "waiting", param: "cho", text: "Chờ thanh toán" },
+  { key: "paid", param: "da", text: "Đã thanh toán" },
+  { key: "review", param: "can-xu-ly", text: "Cần xử lý" },
+] as const satisfies readonly { key: TxnQuery["tab"]; param: string; text: string }[];
+
+export const tabOf = (sp: URLSearchParams): TxnQuery["tab"] =>
+  TXN_TABS.find((t) => t.param === (sp.get("nhom") ?? ""))?.key ?? "all";
+
+/** Mặc định 30 ngày như danh sách đơn, để tiền lệch của hôm trước không bị khuất. */
+export const periodOf = (sp: URLSearchParams, today: string): Period =>
+  sp.has("ky") ? parsePeriod(sp, today) : presetPeriod("30d", today);
+
+const amountOf = (v: string | null) => (v !== null && /^\d{1,12}$/u.test(v) ? Number(v) : undefined);
+
+export function queryOf(sp: URLSearchParams, today: string): TxnQuery {
+  const { from, to } = periodOf(sp, today);
+  const amountFrom = amountOf(sp.get("tien_tu"));
+  const amountTo = amountOf(sp.get("tien_den"));
+  const orderCode = (sp.get("ma") ?? "").trim();
+  return {
+    tab: tabOf(sp),
+    from,
+    to,
+    ...(amountFrom === undefined ? {} : { amountFrom }),
+    ...(amountTo === undefined ? {} : { amountTo }),
+    ...(orderCode === "" ? {} : { orderCode }),
+  };
+}
+
+/** Phần lọc dùng để đếm: mọi tab đếm theo cùng bộ lọc. */
+export function filterOf(q: TxnQuery): Partial<TxnQuery> {
+  const out: Partial<TxnQuery> = { ...q };
+  delete out.tab;
+  delete out.cursor;
+  delete out.size;
+  return out;
+}
+
+export function amountError(from: string, to: string): string | null {
+  const [a, b] = [from, to].map((v) => (v.trim() === "" ? undefined : parseMoney(v)));
+  if (a === null || b === null) return "Số tiền chỉ gồm chữ số";
+  return a !== undefined && b !== undefined && a > b ? "Số tiền từ phải nhỏ hơn hoặc bằng số tiền đến" : null;
+}
+
+/** null: chưa ai xác nhận. Máy tự khớp thì không có tên. */
+export const confirmedByText = (t: BankTxn): string | null =>
+  t.confirmedBy ?? (t.state === "matched" || t.state === "resolved" ? "Hệ thống" : null);
+
+/** Nhãn tình trạng của dòng; dòng đã khớp thì không cần nhãn. */
+export function rowTone(t: BankTxn): { hue: Hue; text: string } | null {
+  switch (t.state) {
+    case "waiting":
+      return { hue: "amber", text: "Chờ khách chuyển" };
+    case "review":
+      return { hue: "red", text: "Cần xử lý" };
+    case "resolved":
+      return { hue: "gray", text: "Đã xử lý" };
+    case "matched":
+      return null;
+  }
+}
+
+const REASON_TEXT: Readonly<Record<ReviewReason, string>> = {
+  order_cancelled: "Đơn đã hủy hoặc quá hạn",
+  underpaid: "Chuyển thiếu",
+  overpaid: "Chuyển thừa",
+  unmatched: "Không khớp đơn nào",
+  order_shipped: "Đơn đã gửi hãng",
+};
+export const reasonText = (r: ReviewReason, orderCancelled = false): string =>
+  r === "underpaid" && orderCancelled ? "Chuyển thiếu, đơn đã hủy" : REASON_TEXT[r];
+
+/** Tiền về khác số đơn cần thu. */
+export const expectedText = (t: BankTxn): string | null =>
+  t.expected === undefined || t.expected === t.amount ? null : `Đơn cần ${formatMoney(t.expected)}`;
+
+// ---- Tải giao dịch từ SePay.
+const PULL_DAYS = 31;
+
+export const pullError = (p: { from: string; to: string }, today: string): string | null =>
+  periodError(p, today) ??
+  (daysBetween(p.from, p.to) > PULL_DAYS ? `Mỗi lần tải tối đa ${String(PULL_DAYS)} ngày` : null);
+
+/** Kỳ mở sẵn trong hộp Tải giao dịch: kỳ đang lọc, dài quá thì lấy phần cuối. */
+export const pullPeriod = ({ from, to }: { from: string; to: string }) => ({
+  from: daysBetween(from, to) > PULL_DAYS ? addDays(to, 1 - PULL_DAYS) : from,
+  to,
+});

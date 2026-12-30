@@ -100,8 +100,14 @@ export function onRealtimeResync(qc: QueryClient): void {
   void qc.invalidateQueries({ refetchType: "active" });
 }
 
-/** Số cũ là bán nhầm hay trả lời sót: đơn, vận đơn, tồn kho, hội thoại. Chỉ nhóm này có nhịp dự phòng. */
-const LIVE_TOPICS: readonly unknown[] = ["order.changed", "shipment.changed", TOPICS.balance, "conversation.changed"];
+/** Số cũ là bán nhầm hay trả lời sót: đơn, vận đơn, tồn kho, hội thoại, giao dịch ngân hàng. Chỉ nhóm này có nhịp dự phòng. */
+const LIVE_TOPICS: readonly unknown[] = [
+  "order.changed",
+  "shipment.changed",
+  TOPICS.balance,
+  "conversation.changed",
+  "bank_transaction.changed",
+];
 const FRESH_MS = 20_000;
 
 /** Nối onTick của createRealtimeClient. Tab ẩn thì bỏ nhịp; truy vấn có refetchInterval đã tự gọi thì không gọi thêm. */

@@ -59,7 +59,7 @@ sửa ở module N thì sửa trước, rồi mới làm tiếp N+1.
 | 11 | Website | 8/8 | ⬜ Chưa ghi nhận | 3/4 | ✅ 28/12 | ✅ 28/12, một phần | Đơn ghi website (WS-3). Trang thật chưa thử tạo, thu hồi khóa |
 | | **Cả 12 module** | **81/90** | | **69/76** | | | |
 | 12 | Kênh bán: bán tại quầy | 8/8 | ✅ A1 đến A8 chốt 30/12 | 0/6 | ⬜ | ⬜ | Màn giả A3 đến A8; máy chủ A9. Sàn chờ shop có gian hàng |
-| 13 | Thanh toán trực tuyến | 0/6 | ⬜ | 0/9 | ⬜ | ⬜ | Plan module duyệt 30/12; plan kỹ thuật chờ duyệt. TT-0 chờ tài khoản ngân hàng và OK tạo tài khoản SePay. Web làm ở phiên web |
+| 13 | Thanh toán trực tuyến | 6/6 | ✅ | 0/9 | ⬜ | ⬜ | Plan module và plan kỹ thuật duyệt 30/12; màn giả dựng xong, chủ shop chốt giao diện 30/12; đang làm máy chủ từ TT-1. TT-0 chờ tài khoản ngân hàng và OK tạo tài khoản SePay. Web làm ở phiên web |
 | | Live, Sổ kế toán, Tiền COD | 🔒 Khóa | | 🔒 Khóa | | | Chưa có plan kỹ thuật |
 
 Plan kỹ thuật (bản gọt 24/12, chủ shop duyệt): chỉ viết cho phần máy chủ và vùng rủi ro, ngay trước khi làm module đó.
@@ -139,3 +139,5 @@ Mỗi dòng: ngày · làn · module, việc · làm gì · bằng chứng. Dòn
 - 30/12/2026 · màn hình · Hóa đơn điện tử · **chủ shop chốt giao diện việc 1 đến 9** ("t chốt giao diện rồi nhé"); pull request #361 đã gộp · làm tiếp phần máy chủ: việc 12, rồi 10, 11, 13.
 - 30/12/2026 · điều phối · Hóa đơn điện tử · khảo sát mã (sự kiện đơn, `commands`, hãng giả vận chuyển, quyền, phiếu trả), viết `ky-thuat/hoa-don-dien-tu-may-chu.md` bản 1: HD-1 đến HD-7 · chưa code dòng máy chủ nào; bắt đầu HD-1.
 - 30/12/2026 · điều phối · Thanh toán trực tuyến · chủ shop chốt VietQR tự xác nhận, duyệt nội dung và plan module (pull request 383, 384) · soát mã, viết `ky-thuat/thanh-toan-truc-tuyen-may-chu.md` (TT-0 đến TT-8) và `thanh-toan-truc-tuyen-man-hinh.md` · chưa code dòng nào; chờ chủ shop duyệt plan kỹ thuật và bốn điểm khác plan module.
+- 30/12/2026 · điều phối · Thanh toán trực tuyến · **chủ shop duyệt plan kỹ thuật và bốn điểm khác plan module** ("Duyệt, dựng màn"), sau khi xem mockup luồng (pull request 386) · bắt đầu Màn 1, nhánh `feat/thanh-toan-truc-tuyen-man`.
+- 30/12/2026 · điều phối · Thanh toán trực tuyến · **chủ shop chốt giao diện sáu màn Phần A** ("Chốt giao diện"), pull request 395 · bắt đầu máy chủ TT-1.

@@ -167,7 +167,7 @@ Dòng đơn và chi tiết đơn (kiểu sinh `OrderListItem`, đơn chi tiết)
 - [ ] **Bước 3:** `AttachDialog`: gõ ID đơn hoặc SĐT (chữ gõ không lên URL), chọn đơn, thấy tổng đơn, đã trả, còn phải thu và kết quả sẽ ra (đủ, thiếu, thừa) trước khi bấm Gắn. Đơn đã trả đủ → chặn, ghi rõ đã trả bao nhiêu.
 - [ ] **Bước 4:** Khôi phục đơn: câu báo đơn sẽ về **Đã xác nhận**; hết hàng → lỗi ngay trong popup, gợi ý Hoàn tiền khách. "Hoàn tiền khách" với giao dịch có đơn: mở khoản phải hoàn của đơn (`RefundDebt`), nhân viên ghi đã hoàn như hiện nay; hiện sẵn tài khoản người chuyển nếu có.
 - [ ] **Bước 5:** 409 (người khác vừa xử lý) → `PopupReload`. Đang ghi → khóa mọi nút của hộp. Xử lý xong dòng rời tab, số trên tab và trên menu giảm.
-- [ ] **Bước 6:** chi tiết đơn có giao dịch `review`: dòng nhỏ "Có tiền cần xử lý" trong `PayAttemptBlock`, bấm tới `/don/xac-nhan-thanh-toan?nhom=can-xu-ly&don=<mã>`. Mã lỗi mới của plan máy chủ thêm câu tiếng Việt vào `ERROR_MESSAGES`. Kiểm, commit, đánh ✅.
+- [ ] **Bước 6:** chi tiết đơn có giao dịch `review`: dòng nhỏ "Có tiền cần xử lý" trong `PayAttemptBlock`, bấm tới `/don/xac-nhan-thanh-toan?nhom=can-xu-ly&ma=<mã>`. Mã lỗi mới của plan máy chủ thêm câu tiếng Việt vào `ERROR_MESSAGES`. Kiểm, commit, đánh ✅.
 
 ### Việc 6. Tự kiểm trọn luồng (Opus)
 

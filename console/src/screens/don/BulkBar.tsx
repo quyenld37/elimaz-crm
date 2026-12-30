@@ -36,12 +36,15 @@ const LOCKED = [
 export function BulkBar({
   chosen,
   can,
+  held,
   onPicked,
   onPrint,
   onFix,
 }: {
   chosen: readonly OrderListItem[];
   can: (p: string) => boolean;
+  /** Đơn đang chờ khách chuyển khoản: không xác nhận, không gửi hãng, không in. */
+  held: (o: OrderListItem) => boolean;
   onPicked: (ids: ReadonlySet<string>) => void;
   onPrint: (ids: readonly string[]) => void;
   /** Mở đơn ở form sửa. */
@@ -51,8 +54,9 @@ export function BulkBar({
   const write = useWriteAction(sendAct);
   const [busy, setBusy] = useState(false);
   const [shipping, setShipping] = useState<readonly OrderListItem[] | null>(null);
-  const toConfirm = chosen.filter(confirmable);
-  const toShip = chosen.filter((o) => sendable(o) && (o.status === "confirmed" || can(PERM.orderConfirm)));
+  const free = chosen.filter((o) => !held(o));
+  const toConfirm = free.filter(confirmable);
+  const toShip = free.filter((o) => sendable(o) && (o.status === "confirmed" || can(PERM.orderConfirm)));
 
   // Lần lượt từng đơn: đọc lại version rồi xác nhận; đơn không thành thì còn tích và nói lý do.
   const confirmAll = async () => {
@@ -151,12 +155,12 @@ export function BulkBar({
           <Button
             variant="outline"
             className={btn}
-            disabled={busy}
+            disabled={busy || free.length === 0}
             onClick={() => {
-              onPrint(chosen.map((o) => o.id));
+              onPrint(free.map((o) => o.id));
             }}
           >
-            <Printer /> In đơn
+            <Printer /> In đơn {free.length < chosen.length && count(free.length)}
           </Button>
         )}
         <DropdownMenu>

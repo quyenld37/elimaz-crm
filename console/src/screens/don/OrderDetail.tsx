@@ -58,11 +58,14 @@ import { TEXT_CONFLICT, failToast, sendAct } from "./orderActions";
 import { OrderStatusBadge, PayBadge } from "./orderBits";
 import { ORDER_TOPIC, reloadOrder, timelineKey, useOrder, useSources, useTimeline } from "./orderData";
 import { OrderForm } from "./OrderForm";
-import { cancelKindOf, orderMenu, type ActKey, type MenuOrder } from "./orderMenu";
+import { TEXT_PAY_LINK, cancelKindOf, orderMenu, type ActKey, type MenuItem, type MenuOrder } from "./orderMenu";
 import { OrderShipment } from "./OrderShipment";
 import { PackTab } from "./PackTab";
 import { ShipPanel } from "./ShipPanel";
 import { StatusMenu } from "./StatusMenu";
+import { useOrderPayMark, usePayLink } from "../payments/attemptData";
+import { PAY_DEMO } from "../payments/pendingApi";
+import { PayAttemptBlock, PayLinkButton } from "../payments/PayAttemptBlock";
 import { OrderInvoiceFact } from "../../shared/OrderInvoice";
 import { historyRows } from "./timelineRules";
 import { Journey } from "./Journey";
@@ -199,13 +202,18 @@ function GoOrder({ id, code, onGo }: { id: string; code: string; onGo: (id: stri
 }
 
 /** Đơn đầy đủ nhìn từ menu trạng thái. */
-const menuOf = (o: Order, shipment: { trackingCode?: string; status?: string } | undefined): MenuOrder => ({
+const menuOf = (
+  o: Order,
+  shipment: { trackingCode?: string; status?: string } | undefined,
+  hold: string | undefined,
+): MenuOrder => ({
   label: o.label ?? "new",
   cancelKind: cancelKindOf(o),
   // Vận đơn chưa tải xong thì coi như còn mã: không để lộ Xóa, Sửa ở đơn đã gửi hãng.
   tracking: shipment === undefined ? o.currentShipmentId !== undefined : (shipment.trackingCode ?? "") !== "",
   backAtShop: shipment?.status === "returned",
   isReturn: returnLinkOf(o).isReturn,
+  hold,
 });
 
 const PRIMARY: readonly ActKey[] = ["confirm", "ship", "receive"];
@@ -220,7 +228,8 @@ function View({
   const { can } = usePerms();
   // Không có quyền xem vận đơn thì không hỏi.
   const shipment = useCurrentShipment(can(PERM.shipmentRead) ? o.currentShipmentId : undefined).data;
-  const menu = menuOf(o, shipment);
+  const pay = useOrderPayMark(o);
+  const menu = usePayLink()(menuOf(o, shipment, pay.hold), o.codAmount);
   // Đơn chỉ đọc: không có việc ghi nào.
   const writable = o.readOnly !== true;
   const items = writable ? orderMenu(menu, can) : [];
@@ -284,6 +293,8 @@ function View({
       variant="outline"
       size="lg"
       className="h-10 max-md:size-11"
+      disabled={pay.hold !== undefined}
+      title={pay.hold}
       onClick={() => {
         p.onPrint([o.id]);
       }}
@@ -301,9 +312,11 @@ function View({
             backAtShop: shipment?.status === "returned",
             createState: shipment?.createState,
             needsReview: shipment?.needsReview,
+            payNote: pay.note,
           }}
         />
-        {!link.isReturn && <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />}
+        {/* Đang chờ khách chuyển khoản thì chưa phải đơn COD. */}
+        {!link.isReturn && pay.hold === undefined && <PayBadge grandTotal={o.grandTotal} codAmount={o.codAmount} />}
         {o.duplicateSuspect === true && <StatusBadge hue="orange">Nghi trùng</StatusBadge>}
         {link.isReturn && <StatusBadge hue="gray">Khách trả lại hàng</StatusBadge>}
         <span className="ml-auto flex gap-2 max-md:hidden">
@@ -339,6 +352,7 @@ function View({
       {tab === "sua" ? (
         <EditTab
           o={o}
+          hold={pay.hold}
           onDirty={onDirty}
           onSaved={(saved, print_) => {
             // Đơn hủy vừa mở lại thì việc kế là gửi hãng, như đơn mới.
@@ -351,8 +365,19 @@ function View({
           <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 p-4 md:gap-6 md:p-6">
             {import.meta.env.MODE === "gia" && writable && <CarrierSim o={o} />}
             {tab !== "in" && <CarrierRefused o={o} canRead={can(PERM.shipmentRead)} />}
-            {tab === "tin" && <Info o={o} can={can} fee={shipment?.fee} onGo={p.onGo} />}
-            {tab === "in" && <PackTab o={o} />}
+            {tab === "tin" && (
+              <Info
+                o={o}
+                can={can}
+                fee={shipment?.fee}
+                payLink={items.find((m) => m.text === TEXT_PAY_LINK)}
+                onPayLink={() => {
+                  act("payLink");
+                }}
+                onGo={p.onGo}
+              />
+            )}
+            {tab === "in" && <PackTab o={o} hold={pay.hold} />}
             {tab === "gui" && (
               <ShipPanel
                 o={o}
@@ -392,10 +417,12 @@ const TAB =
 /** Form sửa: đơn đổi ở chỗ khác thì tự lấy bản mới, trừ khi đang gõ dở (khi đó form báo và chờ bấm). */
 function EditTab({
   o,
+  hold,
   onDirty,
   onSaved,
 }: {
   o: Order;
+  hold: string | undefined;
   onDirty: (v: boolean) => void;
   onSaved: (o: Order, print: boolean) => void;
 }) {
@@ -417,6 +444,7 @@ function EditTab({
     <OrderForm
       key={shown}
       order={o}
+      hold={hold}
       onDirty={note}
       onSaved={onSaved}
       onReload={() => {
@@ -430,11 +458,16 @@ function Info({
   o,
   can,
   fee,
+  payLink,
+  onPayLink,
   onGo,
 }: {
   o: Order;
   can: (p: string) => boolean;
   fee: number | undefined;
+  /** Mục Tạo link thanh toán của menu đơn; không có: đơn không tạo được link. */
+  payLink: MenuItem | undefined;
+  onPayLink: () => void;
   onGo: (id: string) => void;
 }) {
   const link = returnLinkOf(o);
@@ -489,7 +522,7 @@ function Info({
       </div>
       <div className="flex min-w-0 flex-col gap-4 md:gap-6">
         <OrderDebts orderId={o.id} />
-        <Total o={o} fee={fee} />
+        <Total o={o} fee={fee} payLink={payLink} onPayLink={onPayLink} />
         <Owner o={o} busy={write.pending} onSave={(req, done) => void save(req, done)}>
           {write.message !== null && (
             <p role="alert" className="text-destructive">
@@ -659,7 +692,17 @@ function Products({ items }: { items: readonly OrderItem[] }) {
   );
 }
 
-function Total({ o, fee }: { o: Order; fee: number | undefined }) {
+function Total({
+  o,
+  fee,
+  payLink,
+  onPayLink,
+}: {
+  o: Order;
+  fee: number | undefined;
+  payLink: MenuItem | undefined;
+  onPayLink: () => void;
+}) {
   const discount = o.discountTotal ?? 0;
   // discountTotal gồm cả tiền của mã: tách ra để không ghi giảm giá sản phẩm thành của mã.
   const coupon = o.couponDiscount ?? 0;
@@ -712,7 +755,9 @@ function Total({ o, fee }: { o: Order; fee: number | undefined }) {
         <p className="text-small text-muted-foreground">Đã cộng {formatCount(points.earned)} điểm cho khách</p>
       )}
       <OrderInvoiceFact code={o.code} />
-      <LockedItems items={["Tạo link thanh toán", "Sửa COD"]} />
+      <PayAttemptBlock o={o} />
+      {payLink !== undefined && <PayLinkButton o={o} item={payLink} onOpen={onPayLink} />}
+      <LockedItems items={PAY_DEMO ? ["Sửa COD"] : [TEXT_PAY_LINK, "Sửa COD"]} />
     </Section>
   );
 }
