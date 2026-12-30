@@ -372,6 +372,8 @@ func phoneUnseeded() map[string]string {
 		"lệnh ghi, trả việc, lần chăm sóc như listCareTasks":  {"createCareTask", "recordCareResult", "editCareResult", "setCareFlags", "createCareWait"},
 		"lệnh ghi, trả góp ý như listFeedback":                {"updateFeedback"},
 		"lệnh ghi, trả cặp đơn trùng như listOrderDuplicates": {"resolveOrderDuplicate"},
+		// buyerPhone là mẫu chữ của cài đặt (từ khóa CUSTOMER_MOBILE), không phải số của khách nào.
+		"cài đặt hóa đơn điện tử: buyerPhone là mẫu chữ, không phải SĐT khách": {"getInvoiceSettings", "putInvoiceSettings"},
 	} {
 		for _, op := range ops {
 			out[op] = reason
