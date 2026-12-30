@@ -40,6 +40,7 @@ func TestAffiliate_BaseAfterPoints(t *testing.T) {
 
 	in := e.webInput(map[string]string{"typedCode": f.Code.String}, otherPhone)
 	in.Lines = []order.LineInput{{VariantID: v, Quantity: 2}}
+	in.Customer.CustomerID = &buyer.CustomerID // đơn web không tự nhận khách theo SĐT: chọn đúng hồ sơ có điểm
 	in.CouponCode, in.PointsRedeemed = "GIAM50", 300
 	o := e.place(in, t0.Add(time.Hour))
 	if o.CouponDiscount != 50_000 || o.PointsDiscount != 30_000 {

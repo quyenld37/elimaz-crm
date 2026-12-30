@@ -140,7 +140,7 @@ func pointsSQL(s DataScope, b *sqlBuilder) string {
 			JOIN ord.returns_v be ON be.order_id = ev.order_id AND be.kind IN ('customer_return', 'exchange') AND be.status <> 'cancelled'
 				AND (be.received_at, be.id) < (ev.received_at, ev.id)
 			JOIN ord.return_items_v bi ON bi.return_id = be.id AND bi.quantity > bi.missing_qty
-			JOIN ord.order_items_v oi ON oi.id = bi.order_item_id
+			JOIN ord.order_items_v oi ON oi.id = bi.order_item_id AND oi.seller_id = o.seller_id
 			WHERE ev.id = l.return_id) r
 		WHERE o.id = l.order_id AND o.seller_id = ` + b.Arg(s.SellerID) + ` AND o.points_discount > 0), 0)`
 }
