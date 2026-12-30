@@ -27,7 +27,8 @@ var ErrCODLockedByShipment = errors.New("cash: đơn đã gửi hãng, không gh
 // methodExchangeCredit là phương thức của phiếu cấn trừ (cash.MethodExchangeCredit).
 const methodExchangeCredit = "exchange_credit"
 
-// systemActor là loại tác nhân hệ thống của order cho lần đẩy tổng đã thanh toán (consumer không có người dùng).
+// systemActor là loại tác nhân hệ thống của phiếu cấn trừ và của order cho lần đẩy tổng đã thanh toán (consumer không có
+// người dùng).
 const systemActor = "system"
 
 // creditAmount là số cấn trừ vào đơn có tổng grand đã thu paid khi tiền hoàn của món trả là refund: min(refund, grand −
@@ -265,7 +266,7 @@ func (c Consumer) applyCredit(ctx context.Context, tx pgx.Tx, tenantID uuid.UUID
 	}
 	amount, ref, total := d.amount, creditRef(ret.id), d.paid
 	if _, err := q.InsertPayment(ctx, store.InsertPaymentParams{
-		OrderID: orderID, Method: methodExchangeCredit, Amount: amount, Reference: ref, ReceivedAt: now, ActorID: uuid.Nil,
+		OrderID: orderID, Method: methodExchangeCredit, Amount: amount, Reference: ref, ReceivedAt: now, ActorType: systemActor,
 	}); err != nil {
 		return 0, fmt.Errorf("ghi phiếu cấn trừ: %w", err)
 	}

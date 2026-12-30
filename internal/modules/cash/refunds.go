@@ -132,7 +132,7 @@ func (s *Service) PayRefund(ctx context.Context, tx pgx.Tx, tenantID, obligation
 	}
 	if _, err := q.InsertPayment(ctx, store.InsertPaymentParams{
 		OrderID: ob.OrderID, Method: MethodRefund, Amount: -amount, Reference: reference, ReceivedAt: now,
-		RefundObligationID: pgtype.UUID{Bytes: obligationID, Valid: true}, ActorID: a.ID,
+		RefundObligationID: pgtype.UUID{Bytes: obligationID, Valid: true}, ActorType: a.Type, ActorID: paymentActorID(a),
 	}); err != nil {
 		return RefundObligation{}, fmt.Errorf("ghi phiếu chi hoàn: %w", err)
 	}

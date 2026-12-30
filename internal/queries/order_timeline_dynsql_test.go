@@ -131,6 +131,37 @@ func TestOrderShippingTimeline(t *testing.T) {
 	}
 }
 
+// Phiếu do hệ thống ghi (Thanh toán trực tuyến TT-1): đọc được actor_id NULL, actorType system, không người làm; phiếu nhân viên
+// cùng đơn vẫn là staff có người làm.
+func TestOrderTimeline_SystemPayment(t *testing.T) {
+	f := newOneShop(t)
+	o := f.order(t)
+	sys, staff := uuid.New(), uuid.New()
+	f.s.Exec(t, f.a, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO cash.payments (id, tenant_id, order_id, method, amount, received_at, actor_type,
+			actor_id) VALUES ($1, $3, $4, 'bank_transfer', 200000, now(), 'system', NULL),
+			($2, $3, $4, 'cash', 5000, now(), 'staff', $5)`, sys, staff, f.a, o.ID, f.user)
+		return err //nolint:wrapcheck // test
+	})
+	byRef := map[uuid.UUID]queries.OrderTimelineEntry{}
+	if err := tenancy.WithTenant(t.Context(), f.s.App, f.a, func(tx pgx.Tx) error {
+		es, err := queries.OrderShippingTimeline(t.Context(), tx, f.shop.Seller, o.ID)
+		for _, e := range es {
+			byRef[e.RefID] = e
+		}
+		return err //nolint:wrapcheck // test
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if e := byRef[sys]; e.Kind != queries.TimelinePayment || e.ActorType != "system" || e.ActorID != nil ||
+		e.Summary["amount"] != "200000" || e.Summary["to"] != "200000" {
+		t.Errorf("phiếu hệ thống: %+v", e)
+	}
+	if e := byRef[staff]; e.ActorType != "staff" || e.ActorID == nil || *e.ActorID != f.user {
+		t.Errorf("phiếu nhân viên: %+v", e)
+	}
+}
+
 // Sửa tiền chuyển khoản: mục của phiếu mang số trước, số sau (from, to) theo thứ tự ghi; tiền mặt không có; sau một lần chi hoàn
 // thì không còn ghi hai số đó.
 func TestOrderShippingTimeline_PrepaidFromTo(t *testing.T) {

@@ -122,6 +122,31 @@ func TestPaymentsAPI_Record(t *testing.T) {
 	}
 }
 
+// Phiếu do hệ thống ghi (Thanh toán trực tuyến TT-1): danh sách phiếu bỏ hẳn trường actor; phiếu nhân viên ghi cùng đơn vẫn có actor.
+func TestListOrderPayments_SystemHasNoActor(t *testing.T) {
+	t.Parallel()
+	e := newM3Env(t)
+	shop, user := e.newCodShop()
+	o := e.payOrder(shop, user)
+	e.staff.Exec(t, e.tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `INSERT INTO cash.payments (tenant_id, order_id, method, amount, received_at, actor_type, actor_id)
+			VALUES ($1, $2, 'deposit', 1000, now(), 'staff', $3), ($1, $2, 'bank_transfer', 200000, now(), 'system', NULL)`,
+			e.tenant, o.ID, user)
+		return err //nolint:wrapcheck // test
+	})
+	code, page := e.send(http.MethodGet, "/api/v1/orders/"+o.ID.String()+"/payments", m3Accounter, "")
+	items, _ := page["items"].([]any)
+	if code != http.StatusOK || len(items) != 2 {
+		t.Fatalf("danh sách: %d %v", code, page)
+	}
+	for _, it := range items {
+		p, _ := it.(map[string]any)
+		if _, has := p["actor"]; has != (p["method"] == "deposit") {
+			t.Errorf("phiếu %v: có actor = %v", p["method"], has)
+		}
+	}
+}
+
 // cancelledDepositOrder dựng đơn có cọc 200.000 rồi hủy: consumer mở một nghĩa vụ hoàn 200.000 (nguồn order_cancel).
 func (e *m3Env) cancelledDepositOrder(t *testing.T) order.Order {
 	t.Helper()
