@@ -227,6 +227,8 @@ func viewReadExceptions() map[string][]string {
 		// nhập gói promotion, order (promotion, order đã nhập inventory: nhập ngược sẽ thành vòng).
 		// Tên xã của địa chỉ lấy hàng của kho (màn Cài đặt chung) mà không nhập gói customer.
 		"inventory": {"promotion.flash_sales_v", "promotion.flash_sale_items_v", "ord.order_items_v", "customer.admin_units_v"},
+		// invoice xét luật chặn "tồn âm" lúc dựng hóa đơn nháp (HD-3) mà không nhập gói inventory.
+		"invoice": {"inventory.stock_available_v"},
 		// promotion cộng, trừ điểm theo trạng thái và hàng trả của đơn (TD-4) mà không nhập gói order (order đã nhập
 		// promotion: nhập ngược sẽ thành vòng).
 		"promotion": {"ord.orders_v", "ord.order_items_v", "ord.returns_v", "ord.return_items_v"},
