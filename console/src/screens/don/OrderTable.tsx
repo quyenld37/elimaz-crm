@@ -38,6 +38,7 @@ import type { OrderColumnId } from "./orderColumns";
 import { cancelKindOf, type ActKey, type MenuOrder } from "./orderMenu";
 import { returnLinkOf } from "./returnRules";
 import { StatusMenu } from "./StatusMenu";
+import { carrierName } from "../shipping/quoteRules";
 
 export interface RowProps {
   today: number;
@@ -261,7 +262,8 @@ function Parcel({ o }: { o: OrderListItem }) {
   return (
     <div className="min-w-0">
       <div className="flex items-center gap-1.5 font-medium">
-        <Truck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden /> SPX
+        <Truck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />{" "}
+        {carrierName(o.shipment.carrierKey, o.shipment.carrierKey)}
       </div>
       <div className="text-xs break-all text-foreground-mid tabular-nums">
         {o.shipment.trackingCode ?? "Chưa có mã"}

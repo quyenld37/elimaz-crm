@@ -698,9 +698,9 @@ func TestListReturns_Search(t *testing.T) {
 		t.Errorf("phiếu: %+v", r)
 	}
 	src := itemOf(t, o1, a)
-	if it.Name != src.Name || it.SKU != src.SKU || it.UnitPrice != 300000 || it.Discount != 66 || it.VariantID != a ||
+	if it.Name != src.Name || it.SKU != src.SKU || it.UnitPrice != 300000 || it.Discount != 67 || it.VariantID != a ||
 		it.ProductID == nil {
-		t.Errorf("dòng phiếu (giảm 100 của 3 món, trả 2 → 66): %+v", it)
+		t.Errorf("dòng phiếu (giảm 100 của 3 món, trả 2 → hoàn 599.933, giảm 67): %+v", it)
 	}
 }
 

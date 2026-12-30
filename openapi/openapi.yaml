@@ -23146,7 +23146,7 @@ components:
         # Đơn giá lúc mua
         unitPrice:
           $ref: "#/components/schemas/Money"
-        # Phần giảm của dòng đơn chia theo số trả
+        # Mọi phần giảm (dòng, cả đơn, mã) của số trả
         discount:
           $ref: "#/components/schemas/Money"
         thumbnail:

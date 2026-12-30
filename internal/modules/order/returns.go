@@ -106,7 +106,7 @@ type ReturnItem struct {
 	RefundAmount    int64
 	// Sellable, Damaged, Missing: số lượng theo tình trạng khi kho nhận (M3-23); cả ba 0 khi chưa nhận.
 	Sellable, Damaged, Missing int
-	// Name, SKU, UnitPrice lúc mua; Discount: phần giảm của dòng đơn chia theo số trả; ProductID nil khi biến thể không còn.
+	// Name, SKU, UnitPrice lúc mua; Discount: mọi phần giảm (dòng, cả đơn, mã) của số trả; ProductID nil khi biến thể không còn.
 	Name, SKU           string
 	UnitPrice, Discount int64
 	VariantID           uuid.UUID

@@ -38,6 +38,16 @@ func (e *orderEnv) returnA(o order.Order, a uuid.UUID, fee int64) (order.Return,
 	return r, e.get(*r.ReturnOrderID)
 }
 
+// listedReturn đọc phiếu của đơn trả id như danh sách Trả hàng.
+func (e *orderEnv) listedReturn(id uuid.UUID) order.Return {
+	e.t.Helper()
+	rs, _ := e.listReturns(e.seller, order.ReturnFilter{OrderID: &id})
+	if len(rs) != 1 {
+		e.t.Fatalf("đơn trả %s có %d phiếu", id, len(rs))
+	}
+	return rs[0]
+}
+
 func (e *orderEnv) mustDetail(id uuid.UUID) order.OrderDetail {
 	e.t.Helper()
 	d, err := e.detail(e.seller, id)
@@ -85,7 +95,8 @@ func TestReturnOrder_Created(t *testing.T) {
 	}
 }
 
-// Đơn gốc có giảm cả đơn: phần chênh của dòng trả tách thành giảm dòng và phần giảm cả đơn, tiền hàng đúng bằng phiếu.
+// Đơn gốc có giảm cả đơn: phần chênh của dòng trả tách thành giảm dòng và phần giảm cả đơn, tiền hàng đúng bằng phiếu;
+// chiết khấu của dòng ở danh sách Trả hàng gồm cả hai phần, bằng tổng giảm của đơn trả.
 func TestReturnOrder_OrderDiscount(t *testing.T) {
 	t.Parallel()
 	e := newM2Env(t)
@@ -100,6 +111,25 @@ func TestReturnOrder_OrderDiscount(t *testing.T) {
 		if ro.GrandTotal != r.RefundAmount || ro.DiscountTotal != 300000-r.RefundAmount || ro.OrderDiscount <= 0 ||
 			ro.LineDiscountTotal != 3333 {
 			t.Errorf("lần %d: phiếu %d, đơn trả %+v", i, r.RefundAmount, ro)
+		}
+		if got := e.listedReturn(ro.ID).Items[0].Discount; got != ro.DiscountTotal {
+			t.Errorf("lần %d: chiết khấu trên danh sách %d, đơn trả %d", i, got, ro.DiscountTotal)
+		}
+	}
+}
+
+// Giảm 1đ của 3 món 100.000, trả từng món: món cuối gánh phần lẻ (hoàn 100.001) nhưng chiết khấu không âm.
+func TestReturnOrder_DiscountNotNegative(t *testing.T) {
+	t.Parallel()
+	e := newM2Env(t)
+	a := e.variant(100000, 10)
+	o := e.deliveredOrder(ln(a, 3, 1))
+	it := itemOf(t, o, a)
+	for i, want := range []int64{1, 1, 0} {
+		r := e.mustReturn(o.ID, custReturn(rl(it.ID, 1)))
+		ro := e.get(*r.ReturnOrderID)
+		if got := e.listedReturn(ro.ID).Items[0].Discount; got != want || ro.DiscountTotal != want {
+			t.Errorf("lần %d: chiết khấu trên danh sách %d, đơn trả %d, muốn %d", i, got, ro.DiscountTotal, want)
 		}
 	}
 }
@@ -189,6 +219,10 @@ func TestReturnOrder_MissingItem(t *testing.T) {
 		got := e.mustReceiveQty(r, order.ReceiveQtyLine{OrderItemID: r.Items[0].OrderItemID, Sellable: c.back, Missing: 2 - c.back})
 		if got.RefundAmount != c.refund || got.Items[0].RefundAmount != c.line {
 			t.Errorf("về %d: phải trả %d, tiền hàng %d", c.back, got.RefundAmount, got.Items[0].RefundAmount)
+		}
+		// Món thiếu làm giảm tiền hoàn, không phải chiết khấu.
+		if off := e.listedReturn(*r.ReturnOrderID).Items[0].Discount; off != 50000 {
+			t.Errorf("về %d: chiết khấu %d, muốn 50.000", c.back, off)
 		}
 		if d := e.mustDetail(*r.ReturnOrderID); d.Status != order.StatusDelivered || d.Links.CollectAmount != -c.refund {
 			t.Errorf("về %d: đơn trả %s, thu %d", c.back, d.Status, d.Links.CollectAmount)
