@@ -55,7 +55,7 @@ Khóa, để sau: mục "Khóa" ở cuối mỗi phần.
 | Thanh toán Quẹt thẻ, Khác, Trả góp | Khóa | Shop chưa có máy quẹt thẻ (chốt 30/12) |
 | Bán sỉ, công nợ | Khóa | Shop không bán sỉ: 0 dòng trên Nhanh |
 | Hóa đơn nháp | Khóa | Cần khi có nhân viên tư vấn riêng và thu ngân riêng |
-| Hóa đơn điện tử, tab Xuất hóa đơn, VAT trên dòng | Khóa | Dịch vụ trả phí riêng, cần nhà cung cấp hóa đơn |
+| Hóa đơn điện tử, tab Xuất hóa đơn, VAT trên dòng | Khóa | Có plan riêng 30/12: `hoa-don-dien-tu.md` (phần cho đơn hàng; bán lẻ, bán sỉ vẫn khóa) |
 | Nợ quà tặng, tab Quà tặng, In hóa đơn quà tặng | Khóa | 0 dòng trên Nhanh |
 | Mã thẻ, Cấp độ khách hàng, tích điểm | Khóa | CRM chưa có thẻ và điểm |
 | Báo cáo Bán lẻ ngoài kết ca (7 báo cáo) | Khóa | Làm sau khi có số thật |
