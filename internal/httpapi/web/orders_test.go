@@ -307,6 +307,30 @@ func TestWebCreateOrder_LastUnitRace(t *testing.T) {
 	}
 }
 
+// Mã xã không có trong danh mục → 422 unknown_admin_unit: không đơn, không giữ hàng, không lưu theo khóa; sửa địa chỉ rồi
+// gửi lại cùng khóa → 201.
+func TestWebCreateOrder_UnknownWard(t *testing.T) {
+	t.Parallel()
+	o := newOrderEnv(t, nil)
+	v := o.product("PXA", "[]").Variants[0].ID
+	o.stock(v, 5)
+	w := o.order(phone(6), "", quoteLine(v, 1, 350000))
+	held := func(n int) int {
+		return o.staff.CountIn(t, o.tenant, `SELECT count(*) FROM inventory.stock_balances
+			WHERE variant_id = $1 AND on_hand = 5 AND held = $2`, v, n)
+	}
+	bad := strings.Replace(w.body(), `"wardCode":"T01001"`, `"wardCode":"T01999"`, 1)
+	refused(t, o.placeRaw(o.key, w.ref, bad), http.StatusUnprocessableEntity, "unknown_admin_unit")
+	if o.ordersOf(w.ref) != 0 || held(0) != 1 || o.storedKeys(w.ref) != 0 {
+		t.Fatalf("xã lạ: %d đơn, tồn không giữ %d, khóa đã lưu %d", o.ordersOf(w.ref), held(0), o.storedKeys(w.ref))
+	}
+	rec := o.place(w.ref, w)
+	created(t, rec.Code, rec.Body.Bytes())
+	if o.ordersOf(w.ref) != 1 || held(1) != 1 {
+		t.Fatalf("sửa xã rồi gửi lại: %d đơn, tồn giữ 1 %d", o.ordersOf(w.ref), held(1))
+	}
+}
+
 // [WB11] Mã còn 1 lượt, hai đơn gửi thẳng cùng lúc → một 201 có mã, một 422 coupon_invalid lý do exhausted; used_count 1.
 func TestWebCreateOrder_LastCouponUse(t *testing.T) {
 	t.Parallel()

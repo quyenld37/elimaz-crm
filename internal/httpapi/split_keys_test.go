@@ -33,7 +33,7 @@ type splitRoute struct {
 }
 
 func splitRoutes() []splitRoute {
-	return append(splitStockRoutes(), []splitRoute{
+	return append(append(splitStockRoutes(), splitCareRoutes()...), []splitRoute{
 		{"order.read", "listOrders"},
 		{"order.create", "createOrder"},
 		{"order.update", "updateOrder"},
@@ -83,6 +83,42 @@ func splitRoutes() []splitRoute {
 		{"report.sales.read", "getSalesReportRun"},
 		{"report.sales.read", "getSalesReportRunFile"},
 	}...)
+}
+
+// splitCareRoutes là phần Yêu cầu của khách, Gọi lại, Chăm sóc khách, Góp ý của bảng (khóa, operationId).
+func splitCareRoutes() []splitRoute {
+	var out []splitRoute
+	for _, g := range []struct {
+		key identity.Permission
+		ops []string
+	}{
+		{"order.requests.read", []string{"listOrderRequests", "countOrderRequests", "getOrderRequest"}},
+		{"order.requests.manage", []string{"setOrderRequestStatus", "replyOrderRequest"}},
+		{"fulfillment.callbacks.work", []string{
+			"listCallbackTasks", "assignCallbackTask", "listCallbackTaskCalls", "recordCallbackOutcome",
+		}},
+		{"fulfillment.cancel", []string{"markShipmentReturnMessaged"}},
+		{"customer.care.read", []string{
+			"listCareGroups", "listCareHistory", "listCareReasons", "getCareReport", "listCareReportRows", "listCareRules",
+			"listCareStaff", "listCareTasks", "countCareTasks", "getCareTask", "listCareWaits", "getCareProfile",
+		}},
+		{"customer.care.work", []string{
+			"recordCareResult", "editCareResult", "createCareTask", "touchCareTask", "createCareWait", "cancelCareWait",
+		}},
+		{"customer.care.manage", []string{
+			"previewCareGroup", "createCareGroup", "deleteCareGroup", "updateCareGroup", "orderCareReasons",
+			"createCareReason", "updateCareReason", "updateCareRule", "previewCareRule", "setCareWeeklyMax",
+		}},
+		{"promotion.manage", []string{"previewCareGift", "giveCareGift"}},
+		{"customer.write", []string{"setCareFlags"}},
+		{"customer.feedback.read", []string{"listFeedback", "countFeedback"}},
+		{"customer.feedback.manage", []string{"updateFeedback"}},
+	} {
+		for _, op := range g.ops {
+			out = append(out, splitRoute{g.key, op})
+		}
+	}
+	return out
 }
 
 func routeOf(t *testing.T, op string) Route {

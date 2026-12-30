@@ -20,16 +20,19 @@ import (
 	"elimaz.com.vn/crm/internal/platform/tenancy"
 )
 
-// cancelEnv là orderEnv có thêm khóa web.orders.read (đọc) và web.orders.cancel (hủy).
+// cancelEnv là orderEnv có thêm khóa web.orders.read (đọc), web.orders.cancel (hủy) và web.requests.write (gửi yêu cầu).
 type cancelEnv struct {
 	*orderEnv
-	readKey, cancelKey string
+	readKey, cancelKey, requestKey string
 }
 
 func newCancelEnv(t *testing.T) *cancelEnv {
 	t.Helper()
 	o := newOrderEnv(t, nil)
-	return &cancelEnv{orderEnv: o, readKey: o.serviceKey("web.orders.read"), cancelKey: o.serviceKey("web.orders.cancel")}
+	return &cancelEnv{
+		orderEnv: o, readKey: o.serviceKey("web.orders.read"), cancelKey: o.serviceKey("web.orders.cancel"),
+		requestKey: o.serviceKey("web.requests.write"),
+	}
 }
 
 // placeOne tạo một đơn web new (1 × biến thể v) qua HTTP; trả mã ngoài và mã đơn.

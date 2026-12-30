@@ -2,7 +2,9 @@ package web_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
@@ -201,5 +203,93 @@ func TestWebOrderChanges_HTTP(t *testing.T) {
 	}
 	if rec := c.get(c.readKey, ordersPath+"/changes?since="+url.QueryEscape(t0.Format(time.RFC3339))+"&limit=501"); rec.Code != http.StatusBadRequest {
 		t.Fatalf("limit 501: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+// Khách bấm hủy hay gửi yêu cầu khi hàng đã rời shop (đang giao, giao hỏng, đang hoàn): /cancel → 200 cancelled false kèm mã
+// yêu cầu, bấm lại → cùng mã; /requests hủy → 201, gửi thêm → 422 duplicate_open; đổi hàng khi chưa giao → 422
+// request_not_allowed. Chỉ có yêu cầu cho nhân viên: đơn, vận đơn, tồn giữ nguyên.
+func TestWebRequests_AfterPickup(t *testing.T) {
+	t.Parallel()
+	c := newCancelEnv(t)
+	v := c.product("PYC", "[]").Variants[0].ID
+	c.stock(v, 10)
+	svc, account := c.shipper()
+	for i, status := range []string{"shipping", "delivery_failed", "returning"} {
+		t.Run(status, func(t *testing.T) {
+			place := func(n int) (string, uuid.UUID) {
+				ref, id := c.placeOne(v, n)
+				c.confirm(id)
+				if err := c.shipVia(svc, account, id); err != nil {
+					t.Fatal(err)
+				}
+				c.setShip(id, status, time.Now())
+				return ref, id
+			}
+			ref, id := place(800 + 2*i)
+			before := c.world(id)
+			first := cancelAsked(t, c.cancel(c.cancelKey, ref, uuid.NewString(), `{}`))
+			if again := cancelAsked(t, c.cancel(c.cancelKey, ref, uuid.NewString(), `{}`)); again != first {
+				t.Errorf("bấm hủy lại: mã %s, muốn %s", again, first)
+			}
+			c.unchanged(t, "bấm hủy", id, before)
+
+			ref, id = place(801 + 2*i)
+			before = c.world(id)
+			exchange := fmt.Sprintf(`{"kind":"exchange","reason":"SIZE","message":"Em muốn đổi size L","conditionConfirmed":true,
+				"lines":[{"variantId":%q,"qty":1,"reason":"FIT"}]}`, v)
+			refused(t, c.request(ref, exchange), http.StatusUnprocessableEntity, "request_not_allowed")
+			ask := `{"kind":"cancel","reason":"OTHER","message":"Em không cần nữa"}`
+			if rec := c.request(ref, ask); rec.Code != http.StatusCreated {
+				t.Fatalf("yêu cầu hủy: %d %s", rec.Code, rec.Body.String())
+			}
+			refused(t, c.request(ref, ask), http.StatusUnprocessableEntity, "duplicate_open")
+			c.unchanged(t, "gửi yêu cầu", id, before)
+		})
+	}
+}
+
+// request gửi yêu cầu body của khách cho đơn ref, mỗi lần một khóa chống trùng.
+func (c *cancelEnv) request(ref, body string) *httptest.ResponseRecorder {
+	c.t.Helper()
+	return c.webJSON(http.MethodPost, ordersPath+"/"+ref+"/requests", c.requestKey, uuid.NewString(), "", body)
+}
+
+// cancelAsked đòi câu trả lời "chưa hủy, đã ghi yêu cầu"; trả mã yêu cầu.
+func cancelAsked(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	b := body(t, rec, http.StatusOK)
+	ref, _ := b["requestRef"].(string)
+	if b["cancelled"] != false || ref == "" {
+		t.Fatalf("bấm hủy khi hàng đã đi: %v", b)
+	}
+	return ref
+}
+
+// world là trạng thái đơn id, vận đơn hiện hành và số giữ hàng theo từng trạng thái giữ.
+func (c *cancelEnv) world(id uuid.UUID) string {
+	c.t.Helper()
+	var s string
+	c.staff.Exec(c.t, c.tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(c.t.Context(), `SELECT concat_ws(' ', o.status, s.id, s.status,
+			(SELECT string_agg(r.state || r.quantity, ',' ORDER BY r.id) FROM inventory.stock_reservations r
+				JOIN ord.order_items i ON i.id = r.order_item_id WHERE i.order_id = o.id))
+			FROM ord.orders o JOIN fulfillment.shipments s ON s.id = o.current_shipment_id WHERE o.id = $1`, id).Scan(&s)
+	})
+	return s
+}
+
+// unchanged đòi đơn id giữ nguyên như before và có đúng một yêu cầu, là yêu cầu hủy đang chờ nhân viên.
+func (c *cancelEnv) unchanged(t *testing.T, when string, id uuid.UUID, before string) {
+	t.Helper()
+	if after := c.world(id); after != before {
+		t.Errorf("%s: đơn thành %q, trước đó %q", when, after, before)
+	}
+	if n := c.staff.CountIn(t, c.tenant, `SELECT count(*) FROM ord.order_requests WHERE order_id = $1`, id); n != 1 {
+		t.Errorf("%s: %d yêu cầu, muốn 1", when, n)
+	}
+	if n := c.staff.CountIn(t, c.tenant, `SELECT count(*) FROM ord.order_requests WHERE order_id = $1
+		AND kind = 'cancel' AND status = 'received'`, id); n != 1 {
+		t.Errorf("%s: %d yêu cầu hủy đang chờ, muốn 1", when, n)
 	}
 }
