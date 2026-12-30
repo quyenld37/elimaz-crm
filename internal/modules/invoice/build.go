@@ -63,7 +63,7 @@ type orderFacts struct {
 // orderItem là một dòng đơn: Name, SKU là bản chụp lúc đặt; UnitPrice là giá niêm yết lúc đặt; NetAmount là tiền khách
 // trả cho cả dòng sau mọi giảm giá.
 type orderItem struct {
-	VariantID            uuid.UUID
+	ID, VariantID        uuid.UUID // ID: mã dòng đơn
 	Name, SKU            string
 	Qty                  int32
 	UnitPrice, NetAmount int64

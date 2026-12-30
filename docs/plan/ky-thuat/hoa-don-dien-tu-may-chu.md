@@ -268,7 +268,7 @@ API: `GET /invoice/invoices` (lọc `tab`, `ref`, `reason`, `action`, `number`, 
 - [x] Test viết trước: `TestBuild_*` (bảng: ba kiểu 0đ, ba kiểu ship, năm luật chặn, bỏ sản phẩm, người mua),
   `TestBuild_SumsToTotal` (`rapid`), `TestOnDelivered_Replay`, `TestOnDelivered_SkipsOldAndReturnOrders`,
   `TestCreate_NotDelivered`, `TestRebuild_AfterMatch`, `TestDelete_OnlyDraftAndTodo`, `TestIssued_Immutable`,
-  `TestList_FiltersAndCounts`, `TestInvoiceDraft_TenantIsolation`.
+  `TestList_FiltersAndCounts`, `TestInvoiceDraft_TenantIsolation`, `TestPartialDelivery_DraftByDeliveredPart`.
 - [x] `make gen`, build, vet (máy Mac; test cần database chờ CI).
 - [ ] `reviewer`, mở pull request, CI xanh.
 
@@ -297,7 +297,15 @@ Khác plan, theo mã (migration 0899):
   `Buyer`, `OrderBuyer` có `LogValue()`; audit chỉ ghi mã, ref, trạng thái, số dòng.
 - Consumer tên `invoice_draft` (tên consumer trong repo dùng gạch dưới). Đơn không đạt điều kiện thì không tạo dòng nào
   (không có dòng `skipped` cho đơn cũ); `skipped` chỉ dành cho đơn mà mọi dòng đều thuộc "bỏ sản phẩm" hoặc bị ẩn hết.
-  Sự kiện của đơn giao một phần mà đơn chưa ở Thành công thì bỏ qua; lần giao cuối mới lập.
+- Đơn giao một phần (sửa theo reviewer): `MarkDeliveredPartial` đưa đơn sang Thành công ngay và phát `order.delivered`
+  (`partial: true`), phiếu `partial_delivery` tạo trong cùng transaction. Hóa đơn dựng theo phần khách đã nhận, cho cả
+  consumer, tạo tay và Tạo lại: `undeliveredOf` đọc phiếu `partial_delivery` chưa hủy của đơn qua `order.ListReturns`
+  (lọc `Kind`, `OrderID`), `deliveredItems` (thuần) trừ số lượng theo dòng đơn, tiền dòng còn lại = tiền dòng trừ phần
+  của số không nhận (chia theo tỷ lệ số lượng, làm tròn xuống), dòng hết thì bỏ. Test: `TestDeliveredItems` (bảng),
+  `TestDeliveredItems_KeepsTotals` (`rapid`), `TestPartialDelivery_DraftByDeliveredPart` (chuyển từ HD-5 sang).
+  **Giả định chờ chủ shop chốt:** phí ship của đơn giao một phần giữ nguyên, xử lý theo cài đặt `ship` như đơn giao đủ.
+- Khóa tư vấn theo đơn (`LockOrderInvoice`, ADR-46 mục Khóa tư vấn): lập hóa đơn của đơn và `PUT …/invoice-buyer` chạy
+  lần lượt, nên nháp không mang người mua mặc định khi nhân viên lưu thông tin đúng lúc consumer đang lập.
 - Tạo tay (`POST /invoice/invoices`) không xét công tắc dòng Đơn hàng và `apply`, vẫn xét: đơn Thành công, loại `ship`,
   kênh khác `store`, ngày tạo đơn (giờ Việt Nam) từ `startDay`, có pháp nhân `active`. Đơn đã có hóa đơn thì trả hóa đơn
   đó (200), không báo lỗi. Thêm ba mã 409: `invoice_order_before_start`, `invoice_order_unsupported`,
@@ -357,9 +365,16 @@ Theo bảng 12 ô của việc 10. Dữ liệu trả lấy từ `order.GetReturn
 - Điều chỉnh: `kind = 'adjust'`, `seq` kế tiếp (khóa dòng hóa đơn gốc `FOR UPDATE`), số âm, đi qua nháp rồi phát hành
   như hóa đơn bán. Hóa đơn gốc chưa có mã cơ quan thuế → điều chỉnh ở `todo`, lý do `noTaxCode`.
 
+Ghi chú của reviewer HD-3, HD-5 phải tính:
+
+- Tạo tay cho đơn đã nhận hàng khách trả (`customer_return`, `exchange` đã `received`): HD-3 dựng nháp theo cả đơn (chỉ
+  trừ phần giao một phần). HD-5 quyết định nháp tạo sau khi trả phải trừ phần đã trả, hay lập đủ rồi sinh điều chỉnh.
+- `order.delivery_reversed` (lùi Thành công): HD-3 chưa xử lý, nháp `todo`/`draft` của đơn vẫn nằm đó. HD-5 xử lý cả
+  nháp chưa phát hành (xóa hoặc đưa về `skipped`) chứ không chỉ hóa đơn đã phát hành (`TestOnReversed_IssuedGoesTodo`).
+
 - [ ] Test viết trước: `TestAdjust_Matrix` (12 ô), `TestAdjust_TwoReturnsDC1DC2`, `TestAdjust_NeverExceeds` (`rapid`),
-  `TestAdjust_NoTaxCodeGoesTodo`, `TestOnReturned_NoOriginal`, `TestOnReversed_IssuedGoesTodo`,
-  `TestPartialDelivery_DraftByDeliveredPart`.
+  `TestAdjust_NoTaxCodeGoesTodo`, `TestOnReturned_NoOriginal`, `TestOnReversed_IssuedGoesTodo`.
+  (`TestPartialDelivery_DraftByDeliveredPart` đã làm ở HD-3.)
 - [ ] build, vet. `reviewer`, mở pull request, CI xanh.
 
 ## PR HD-6. Nối màn
@@ -371,6 +386,11 @@ Theo bảng 12 ô của việc 10. Dữ liệu trả lấy từ `order.GetReturn
 - Mọi lệnh ghi mang `Idempotency-Key`; đang lưu thì khóa nút; 403, lỗi tải có trạng thái riêng.
 - Làm nốt phần màn giả chưa có: ba ô lọc ngày, ô tích chọn cả trang, tab Xuất hóa đơn ở form sửa đơn, thông tin Xuất
   hóa đơn đi theo đơn.
+- Ghi chú của reviewer HD-3: người không có quyền xem SĐT mở tab Xuất hóa đơn nhận SĐT đã che (`******4567`); gửi lại
+  nguyên số đã che ở `PUT /orders/{id}/invoice-buyer` thì máy chủ trả 422 `phone_masked`. Màn phải giữ ô SĐT ở trạng thái
+  chỉ đọc hoặc không gửi trường này khi người dùng không sửa, và có câu báo riêng cho mã lỗi đó.
+- Ô tên, ô địa chỉ người mua ở Cài đặt không nhận từ khóa `CUSTOMER_MOBILE` (422 `setting_out_of_range`); gợi ý từ khóa
+  trên màn ghi rõ từ khóa này chỉ dùng cho ô Số điện thoại.
 - [ ] `tsc`, `eslint`, `vitest` thư mục đã sửa; tự xem 1512 và 375.
 - [ ] Mở pull request, CI xanh.
 

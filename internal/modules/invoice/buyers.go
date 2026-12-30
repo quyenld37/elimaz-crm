@@ -83,6 +83,11 @@ func PutOrderBuyer(ctx context.Context, tx pgx.Tx, tenantID, sellerID, orderID u
 		return OrderBuyer{}, fmt.Errorf("đọc đơn của thông tin xuất hóa đơn: %w", err)
 	}
 	q := store.New(tx)
+	// Khóa theo đơn trước: consumer đang lập hóa đơn cho đơn này (đã đọc thông tin cũ, chưa commit) thì chờ nó xong,
+	// rồi câu khóa hóa đơn dưới đây thấy hóa đơn đó và dựng lại theo thông tin mới.
+	if err := q.LockOrderInvoice(ctx, orderID); err != nil {
+		return OrderBuyer{}, fmt.Errorf("khóa đơn để lưu thông tin xuất hóa đơn: %w", err)
+	}
 	inv, err := q.LockSaleInvoiceOfOrder(ctx, orderID)
 	found := err == nil
 	switch {

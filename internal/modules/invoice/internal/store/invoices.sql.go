@@ -167,7 +167,6 @@ func (q *Queries) GetOrderBuyer(ctx context.Context, orderID uuid.UUID) (GetOrde
 }
 
 const insertInvoice = `-- name: InsertInvoice :one
-
 INSERT INTO invoice.invoices (tenant_id, seller_id, entity_id, ref, order_id, order_code, channel, status, reason,
                               error_text, buyer_name, buyer_phone, buyer_address, buyer_tax_code, pay_method, total,
                               sold_at)
@@ -198,9 +197,6 @@ type InsertInvoiceParams struct {
 	SoldAt       time.Time
 }
 
-// Hóa đơn nháp (docs/plan/ky-thuat/hoa-don-dien-tu-may-chu.md, PR HD-3). Chạy trong tenancy.WithTenant (RLS của
-// invoice.*). Thứ tự khóa: ADR-46 nhóm 12e, invoice.invoices → invoice_lines → invoice_events → order_buyers. Đơn đọc
-// qua order.Get, không câu nào ở đây chạm bảng đơn; danh sách, số đếm lọc phạm vi xem đơn bằng ord.order_visible (PQ-5).
 // Chèn hóa đơn bán của một đơn. Đơn đã có hóa đơn (trùng ref hoặc trùng đơn, kể cả máy khác vừa chèn song song) thì
 // không chèn và trả 0 dòng.
 func (q *Queries) InsertInvoice(ctx context.Context, arg InsertInvoiceParams) (uuid.UUID, error) {
@@ -592,6 +588,22 @@ func (q *Queries) LockInvoices(ctx context.Context, ids []uuid.UUID) ([]LockInvo
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockOrderInvoice = `-- name: LockOrderInvoice :exec
+
+SELECT pg_advisory_xact_lock(hashtextextended('invoice.order:' || current_setting('app.tenant_id') || ':'
+                                              || ($1::uuid)::text, 0))
+`
+
+// Hóa đơn nháp (docs/plan/ky-thuat/hoa-don-dien-tu-may-chu.md, PR HD-3). Chạy trong tenancy.WithTenant (RLS của
+// invoice.*). Thứ tự khóa: ADR-46 nhóm 12e, invoice.invoices → invoice_lines → invoice_events → order_buyers. Đơn đọc
+// qua order.Get, không câu nào ở đây chạm bảng đơn; danh sách, số đếm lọc phạm vi xem đơn bằng ord.order_visible (PQ-5).
+// Khóa tư vấn theo đơn, lấy trước mọi khóa dòng của nhóm 12e: lập hóa đơn của đơn (consumer, tạo tay) và lưu thông tin
+// xuất hóa đơn của đơn chạy lần lượt, nên nháp không mang người mua cũ.
+func (q *Queries) LockOrderInvoice(ctx context.Context, orderID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockOrderInvoice, orderID)
+	return err
 }
 
 const lockSaleInvoiceOfOrder = `-- name: LockSaleInvoiceOfOrder :one

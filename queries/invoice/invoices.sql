@@ -2,6 +2,12 @@
 -- invoice.*). Thứ tự khóa: ADR-46 nhóm 12e, invoice.invoices → invoice_lines → invoice_events → order_buyers. Đơn đọc
 -- qua order.Get, không câu nào ở đây chạm bảng đơn; danh sách, số đếm lọc phạm vi xem đơn bằng ord.order_visible (PQ-5).
 
+-- name: LockOrderInvoice :exec
+-- Khóa tư vấn theo đơn, lấy trước mọi khóa dòng của nhóm 12e: lập hóa đơn của đơn (consumer, tạo tay) và lưu thông tin
+-- xuất hóa đơn của đơn chạy lần lượt, nên nháp không mang người mua cũ.
+SELECT pg_advisory_xact_lock(hashtextextended('invoice.order:' || current_setting('app.tenant_id') || ':'
+                                              || (@order_id::uuid)::text, 0));
+
 -- name: InsertInvoice :one
 -- Chèn hóa đơn bán của một đơn. Đơn đã có hóa đơn (trùng ref hoặc trùng đơn, kể cả máy khác vừa chèn song song) thì
 -- không chèn và trả 0 dòng.

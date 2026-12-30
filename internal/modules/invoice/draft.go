@@ -104,6 +104,10 @@ func vietnam() *time.Location { return time.FixedZone("ICT", 7*3600) }
 func draftOrder(ctx context.Context, tx pgx.Tx, tenantID, entityID uuid.UUID, o order.Order, s Settings, by *uuid.UUID,
 ) (id uuid.UUID, created bool, err error) {
 	q := store.New(tx)
+	// Khóa theo đơn trước khi đọc thông tin xuất hóa đơn: PutOrderBuyer chạy cùng lúc phải chờ rồi thấy hóa đơn này.
+	if err := q.LockOrderInvoice(ctx, o.ID); err != nil {
+		return uuid.Nil, false, fmt.Errorf("khóa đơn để lập hóa đơn: %w", err)
+	}
 	b, err := buildFor(ctx, tx, o, s)
 	if err != nil {
 		return uuid.Nil, false, err
@@ -130,30 +134,28 @@ func draftOrder(ctx context.Context, tx pgx.Tx, tenantID, entityID uuid.UUID, o 
 	return id, true, nil
 }
 
-// buildFor đọc điều build cần (sản phẩm của các dòng đơn, thông tin xuất hóa đơn của đơn, tên tỉnh xã) rồi dựng.
+// buildFor đọc điều build cần (phần khách đã nhận của đơn, sản phẩm của các dòng, thông tin xuất hóa đơn của đơn, tên
+// tỉnh xã) rồi dựng. Đơn giao một phần: hóa đơn chỉ gồm phần khách đã nhận; phí ship giữ nguyên của đơn.
 func buildFor(ctx context.Context, tx pgx.Tx, o order.Order, s Settings) (Built, error) {
 	q := store.New(tx)
-	ids := make([]uuid.UUID, 0, len(o.Items))
 	facts := orderFacts{
 		Code: o.Code, ShippingFee: o.ShippingFee, CODAmount: o.CODAmount, PrepaidTotal: o.PrepaidTotal,
 		CustomerName: o.ShipAddress.Name, CustomerPhone: string(o.ShipAddress.Phone),
 	}
 	for _, it := range o.Items {
-		ids = append(ids, it.VariantID)
 		facts.Items = append(facts.Items, orderItem{
-			VariantID: it.VariantID, Name: it.Name, SKU: it.SKU, Qty: it.Qty, UnitPrice: it.UnitPrice, NetAmount: it.NetAmount,
+			ID: it.ID, VariantID: it.VariantID, Name: it.Name, SKU: it.SKU, Qty: it.Qty, UnitPrice: it.UnitPrice,
+			NetAmount: it.NetAmount,
 		})
 	}
-	rows, err := q.DraftVariants(ctx, store.DraftVariantsParams{SellerID: o.SellerID, VariantIds: ids})
+	undelivered, err := undeliveredOf(ctx, tx, o)
 	if err != nil {
-		return Built{}, fmt.Errorf("đọc sản phẩm của đơn cần lập hóa đơn: %w", err)
+		return Built{}, err
 	}
-	vs := make(map[uuid.UUID]variantFacts, len(rows))
-	for _, r := range rows {
-		vs[r.VariantID] = variantFacts{
-			InvoiceName: r.InvoiceName, ProductName: r.ProductName, ProductCode: r.ProductCode, Unit: r.Unit,
-			CostPrice: r.CostPrice, NegativeStock: r.NegativeStock,
-		}
+	facts.Items = deliveredItems(facts.Items, undelivered)
+	vs, err := variantsOf(ctx, q, o.SellerID, facts.Items)
+	if err != nil {
+		return Built{}, err
 	}
 	units, err := order.AdminUnitNames(ctx, tx, o.ShipAddress)
 	if err != nil {
@@ -165,6 +167,26 @@ func buildFor(ctx context.Context, tx pgx.Tx, o order.Order, s Settings) (Built,
 		return Built{}, err
 	}
 	return build(facts, s, vs, buyer), nil
+}
+
+// variantsOf đọc điều build cần biết về sản phẩm của các dòng items.
+func variantsOf(ctx context.Context, q *store.Queries, sellerID uuid.UUID, items []orderItem) (map[uuid.UUID]variantFacts, error) {
+	ids := make([]uuid.UUID, 0, len(items))
+	for _, it := range items {
+		ids = append(ids, it.VariantID)
+	}
+	rows, err := q.DraftVariants(ctx, store.DraftVariantsParams{SellerID: sellerID, VariantIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("đọc sản phẩm của đơn cần lập hóa đơn: %w", err)
+	}
+	vs := make(map[uuid.UUID]variantFacts, len(rows))
+	for _, r := range rows {
+		vs[r.VariantID] = variantFacts{
+			InvoiceName: r.InvoiceName, ProductName: r.ProductName, ProductCode: r.ProductCode, Unit: r.Unit,
+			CostPrice: r.CostPrice, NegativeStock: r.NegativeStock,
+		}
+	}
+	return vs, nil
 }
 
 // joinAddress ghép số nhà, xã, tỉnh bằng dấu phẩy, bỏ phần rỗng.

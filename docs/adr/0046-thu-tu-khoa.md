@@ -163,6 +163,11 @@ trước (sự kiện vận đơn đổi đơn và tồn) khóa dòng nhóm trư
   cùng qua. Không đường nào giữ hai trong ba khóa này. Duyệt đề nghị (`Writer.DecideRequest`, CTV-8) khóa theo đơn
   (`lockOrders`) → CTV → dòng `change_requests` → ghi nhận; đề nghị cộng số dư không có khóa đơn; tạo đề nghị chỉ chèn dòng
   mới sau khi đã khóa đơn, CTV.
+- `invoice` lập hóa đơn của đơn (HD-3): consumer `order.delivered`, tạo tay (`draftOrder`) và lưu thông tin xuất hóa đơn
+  của đơn (`PutOrderBuyer`) lấy `pg_advisory_xact_lock` theo (tenant, đơn) (`queries/invoice/invoices.sql`
+  `LockOrderInvoice`, khóa `invoice.order:<tenant>:<đơn>`) **trước mọi khóa dòng** của nhóm 12e, nên nháp không mang
+  người mua vừa bị sửa. Chỉ hai đường này lấy khóa đó và không đường nào giữ khóa dòng `invoice.*` trước khi lấy nó;
+  dòng đơn (`ord.orders`) không bị khóa.
 
 ## Luật cho mốc sau (Q-X4, C14)
 

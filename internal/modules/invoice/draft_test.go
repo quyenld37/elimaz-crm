@@ -115,20 +115,44 @@ func (e *draftEnv) place() order.Order {
 	return o
 }
 
-// deliver gắn vận đơn cho đơn o và báo hãng giao xong (không chạy consumer).
-func (e *draftEnv) deliver(o order.Order) {
+// attach tạo vận đơn giả cho đơn o và gắn vào đơn, trả mã vận đơn.
+func (e *draftEnv) attach(o order.Order) uuid.UUID {
 	e.t.Helper()
-	shipment, w := uuid.New(), e.ow()
+	shipment := uuid.New()
 	e.staff.Exec(e.t, e.tenant, func(tx pgx.Tx) error {
 		testkit.StubShipment(e.t, tx, o.ID, shipment)
 		return nil
 	})
 	e.app(func(tx pgx.Tx) error {
-		return w.AttachShipmentBy(e.t.Context(), tx, e.shop.Seller, o.ID, shipment, e.actor, draftAt())
+		return e.ow().AttachShipmentBy(e.t.Context(), tx, e.shop.Seller, o.ID, shipment, e.actor, draftAt())
 	})
+	return shipment
+}
+
+// deliver gắn vận đơn cho đơn o và báo hãng giao xong (không chạy consumer).
+func (e *draftEnv) deliver(o order.Order) {
+	e.t.Helper()
+	shipment, w := e.attach(o), e.ow()
 	e.app(func(tx pgx.Tx) error {
 		by := order.Actor{TenantID: e.tenant, Type: inventory.ActorCarrier}
 		_, err := w.OnShipmentEvent(e.t.Context(), tx, e.shop.Seller, o.ID, shipment, order.StepDelivered, by, draftAt().Add(time.Hour))
+		return err //nolint:wrapcheck // test
+	})
+}
+
+// deliverPartial gắn vận đơn cho đơn o rồi ghi giao một phần như máy chủ làm (MarkDeliveredPartial và phiếu
+// partial_delivery trong cùng transaction): khách nhận 1 chiếc của dòng đầu và cả dòng hai, không nhận 1 chiếc dòng đầu.
+func (e *draftEnv) deliverPartial(o order.Order) {
+	e.t.Helper()
+	shipment, w := e.attach(o), e.ow()
+	e.app(func(tx pgx.Tx) error {
+		ctx, at := e.t.Context(), draftAt().Add(time.Hour)
+		got := []order.DeliveredLine{{OrderItemID: o.Items[0].ID, Qty: 1}, {OrderItemID: o.Items[1].ID, Qty: 1}}
+		if _, err := w.MarkDeliveredPartial(ctx, tx, e.shop.Seller, o.ID, shipment, got, e.actor, at); err != nil {
+			return err //nolint:wrapcheck // test
+		}
+		missed := []order.ReturnLineInput{{OrderItemID: o.Items[0].ID, Quantity: 1}}
+		_, err := w.CreatePartialReturn(ctx, tx, e.shop.Seller, o.ID, shipment, missed, e.actor, at)
 		return err //nolint:wrapcheck // test
 	})
 }
@@ -589,4 +613,40 @@ func otherShopWrites(t *testing.T, tx pgx.Tx, e *draftEnv, invID, orderID uuid.U
 		return err //nolint:wrapcheck // test
 	}
 	return e.consumer.Handle(ctx, events.StoredEvent{ID: uuid.New(), TenantID: e.b, Topic: order.TopicOrderDelivered, Payload: payload}, tx)
+}
+
+// Đơn giao một phần (2 chiếc v1 còn 480.000đ sau giảm, 1 chiếc v2 180.000đ; khách không nhận 1 chiếc v1): hóa đơn chỉ
+// gồm phần đã nhận, 240.000đ + 180.000đ, dù lập bằng consumer, tạo tay hay Tạo lại.
+func TestPartialDelivery_DraftByDeliveredPart(t *testing.T) {
+	t.Parallel()
+	e := newDraftEnv(t)
+	check := func(name string, inv invoice.Invoice) {
+		t.Helper()
+		if inv.Status != invoice.StatusDraft || inv.Total != 420_000 || lineTotal(inv) != inv.Total || len(inv.Lines) != 2 {
+			t.Fatalf("%s: %+v, %d dòng", name, inv.AuditFields(), len(inv.Lines))
+		}
+		if l := inv.Lines[0]; l.Qty != 1 || l.Amount != 240_000 || l.UnitPrice != 240_000 || l.VariantID == nil || *l.VariantID != e.v1 {
+			t.Errorf("%s: dòng đầu = %+v", name, l)
+		}
+		if l := inv.Lines[1]; l.Qty != 1 || l.Amount != 180_000 {
+			t.Errorf("%s: dòng hai = %+v", name, l)
+		}
+	}
+	o := e.place()
+	e.deliverPartial(o)
+	e.delivered(o)
+	auto := e.only()
+	check("consumer", auto)
+	if res := e.rebuild(auto.ID); res.Done != 1 {
+		t.Fatalf("tạo lại: %+v", res)
+	}
+	check("tạo lại", e.only())
+	if res := e.remove(auto.ID); res.Done != 1 {
+		t.Fatalf("xóa: %+v", res)
+	}
+	e.settings(func(s *invoice.Settings) { s.Apply = invoice.ApplyManual })
+	if _, created, err := e.create(o.ID); err != nil || !created {
+		t.Fatalf("tạo tay: created %v, err %v", created, err)
+	}
+	check("tạo tay", e.only())
 }
