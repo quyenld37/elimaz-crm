@@ -1,0 +1,52 @@
+package identity_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/testkit"
+	"elimaz.com.vn/crm/migrations"
+)
+
+// Migration 0879: ai có promotion.manage (dòng Cài đặt Coupon, cùng nhóm tích sẵn với Cài đặt tích điểm) nhận thêm
+// promotion.loyalty.manage, một lần kể cả khi tệp chạy lại: nhóm đã sửa và quyền riêng. Không có khóa chính thì không nhận.
+func TestMigration0879_Loyalty(t *testing.T) {
+	t.Parallel()
+	s := testkit.OpenStaff(t)
+	body, err := migrations.FS.ReadFile("0879_loyalty_permissions.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenant := s.Tenant(t, "A")
+	s.User(t, tenant, "co@elimaz.test", "active")
+	s.User(t, tenant, "khong@elimaz.test", "active")
+	s.Exec(t, tenant, func(tx pgx.Tx) error { return identity.EnsureDefaultRoles(t.Context(), tx, tenant) })
+	execAll(t, s, tenant,
+		`UPDATE identity.roles SET customized = true WHERE key IN ('cs_lead', 'controller')`,
+		`DELETE FROM identity.role_permissions WHERE permission = 'promotion.loyalty.manage'`,
+		`DELETE FROM identity.role_permissions WHERE permission = 'promotion.manage'
+			AND role_id IN (SELECT id FROM identity.roles WHERE key = 'controller')`,
+		`INSERT INTO identity.staff_access (tenant_id, user_id, own_permissions) SELECT tenant_id, id, CASE email
+			WHEN 'co@elimaz.test' THEN '{promotion.manage}'::text[] ELSE '{promotion.read}' END
+			FROM identity.users WHERE tenant_id = current_setting('app.tenant_id')::uuid`)
+	// Chạy hai lần: lần hai không được thêm gì.
+	if _, err := s.Owner.Pool.Exec(t.Context(), string(body)+string(body)); err != nil {
+		t.Fatal(err)
+	}
+	list := func(sql string) []string {
+		return sortedStrings(t, s, tenant, sql)
+	}
+	roles := list(`SELECT r.key FROM identity.role_permissions AS p JOIN identity.roles AS r ON r.id = p.role_id
+		WHERE p.permission = 'promotion.loyalty.manage'`)
+	if want := []string{"cs_lead", "owner"}; !slices.Equal(roles, want) {
+		t.Errorf("nhóm có khóa = %v, muốn %v", roles, want)
+	}
+	own := list(`SELECT u.email FROM identity.staff_access AS a JOIN identity.users AS u ON u.id = a.user_id
+		WHERE 'promotion.loyalty.manage' = ANY (a.own_permissions)`)
+	if want := []string{"co@elimaz.test"}; !slices.Equal(own, want) {
+		t.Errorf("quyền riêng có khóa = %v, muốn %v", own, want)
+	}
+}

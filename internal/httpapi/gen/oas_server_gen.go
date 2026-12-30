@@ -420,7 +420,8 @@ type Handler interface {
 	// CountCodStatements implements countCodStatements operation.
 	//
 	// Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã
-	// chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7).
+	// chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và
+	// cùng bộ lọc với danh sách (Task 647, B7, DS-1).
 	//
 	// GET /api/v1/cod-statements/counts
 	CountCodStatements(ctx context.Context, params CountCodStatementsParams) (CountCodStatementsRes, error)
@@ -1457,6 +1458,12 @@ type Handler interface {
 	//
 	// GET /api/v1/content/looks
 	GetLooks(ctx context.Context, params GetLooksParams) (GetLooksRes, error)
+	// GetLoyaltySettings implements getLoyaltySettings operation.
+	//
+	// Chỉ cần đăng nhập: form lên đơn cần đọc.
+	//
+	// GET /api/v1/settings/loyalty
+	GetLoyaltySettings(ctx context.Context) (GetLoyaltySettingsRes, error)
 	// GetMe implements getMe operation.
 	//
 	// Chỉ cần đăng nhập và tài khoản không bị khóa (Task 315); nhân viên chưa có grant
@@ -2138,7 +2145,8 @@ type Handler interface {
 	ListCodOverdue(ctx context.Context, params ListCodOverdueParams) (ListCodOverdueRes, error)
 	// ListCodStatements implements listCodStatements operation.
 	//
-	// Bảng kê COD, mới nhất trước (Task M3-31).
+	// Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo,
+	// mã vận đơn, mã đơn, ID (Task M3-31, DS-1).
 	//
 	// GET /api/v1/cod-statements
 	ListCodStatements(ctx context.Context, params ListCodStatementsParams) (ListCodStatementsRes, error)
@@ -2872,6 +2880,13 @@ type Handler interface {
 	//
 	// PUT /api/v1/customer-tags/{tagId}/rule
 	PutCustomerTagRule(ctx context.Context, req *PutCustomerTagRuleRequest, params PutCustomerTagRuleParams) (PutCustomerTagRuleRes, error)
+	// PutLoyaltySettings implements putLoyaltySettings operation.
+	//
+	// Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000;
+	// redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.
+	//
+	// PUT /api/v1/settings/loyalty
+	PutLoyaltySettings(ctx context.Context, req *PutLoyaltySettingsRequest, params PutLoyaltySettingsParams) (PutLoyaltySettingsRes, error)
 	// PutShopProfile implements putShopProfile operation.
 	//
 	// Tên rỗng hoặc toàn khoảng trắng, mã số thuế sai dạng → 422 setting_out_of_range;

@@ -65,11 +65,11 @@ ALTER TABLE cash.cod_statements
 - Chỉ mở rộng hợp đồng: trường mới đều không bắt buộc ở yêu cầu; ở câu trả lời thì thêm vào `required` được vì client
   sinh lại cùng PR.
 
-- [ ] **Bước 1: test thất bại.** `TestImport_DateAndNote`, `_NoteTooLong`, `_FutureDate`.
+- [x] **Bước 1: test thất bại.** `TestImport_DateAndNote`, `_NoteTooLong`, `_FutureDate`.
   `TestListStatements_Sums` (3 dòng khớp, 1 dòng ngoài hệ thống → `orderCount` 3). `TestListStatements_FilterTracking`,
   `_FilterOrderCode`, `_FilterCreated`, `_FilterCode`. `TestListStatements_TotalsFollowFilters`.
   `TestListStatements_OtherSeller` (nhân viên chỉ thấy bảng kê của shop mình, như `seller_scope_test.go` đang kiểm).
-- [ ] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
+- [x] **Bước 2:** vet → sửa → `make gen` → `go build ./...` → reviewer ĐẠT → commit → pull request → CI xanh → đánh ✅.
 
 ## PR DS-2. Tải tệp mẫu
 
@@ -118,12 +118,12 @@ functions.tsv}` và test, `docs/quyen.md`, `docs/plan/phan-quyen-bang-khop.md`.
 - Migration cấp ba khóa cho nhóm `accounting` đã bị sửa tay, theo mẫu `0870_unlocked_screens_permissions.sql`. Nhóm chưa
   sửa tay thì `SyncDefaultRoles` tự lo.
 
-- [ ] **Bước 1: test thất bại.** Cập nhật `TestDefaultRoles_Content`, `TestSyncDefaultRoles_M3`, `TestFunctions_States`,
+- [x] **Bước 1: test thất bại.** Cập nhật `TestDefaultRoles_Content`, `TestSyncDefaultRoles_M3`, `TestFunctions_States`,
   `TestPermissionsDoc_MatchesCode`. Giữ nguyên, phải còn xanh: `TestFunctions_UnlockedScreens` (nhóm CSKH không có
   `cash.adjust`, `cash.statements.import`). Thêm `TestAccounting_NoAdjust`, `TestAccounting_CanImportEndToEnd` (tài
   khoản kế toán: tạo upload → hoàn tất → nhập → chốt, đều 2xx; gọi `createCodAdjustment` → 403).
   `TestMigration_CustomizedAccountingRole`.
-- [ ] **Bước 2:** như DS-1, reviewer `model: opus`.
+- [x] **Bước 2:** như DS-1, reviewer `model: opus`.
 
 ## PR DS-4. Chặn chốt bảng kê không ghi được dòng nào
 

@@ -127,6 +127,11 @@ func (e *importEnv) upload(name, contentType string, body []byte) uuid.UUID {
 
 // importFile nhập tệp fileID cho tài khoản account như lớp HTTP: đọc, băm ngoài transaction rồi ghi trong một tx.
 func (e *importEnv) importFile(fileID, account uuid.UUID, format string) (cash.Statement, error) {
+	return e.importInput(fileID, cash.ImportStatementInput{CarrierAccountID: account, Format: format, ImportedBy: e.user})
+}
+
+// importInput nhập tệp fileID với in như lớp HTTP: đọc, băm ngoài transaction rồi ghi trong một tx.
+func (e *importEnv) importInput(fileID uuid.UUID, in cash.ImportStatementInput) (cash.Statement, error) {
 	f, err := e.mod.Service.PrepareStatementImport(e.t.Context(), e.tenant, fileID)
 	if err != nil {
 		return cash.Statement{}, err //nolint:wrapcheck // test
@@ -134,9 +139,7 @@ func (e *importEnv) importFile(fileID, account uuid.UUID, format string) (cash.S
 	var st cash.Statement
 	err = e.tx(func(tx pgx.Tx) error {
 		var err error
-		st, err = e.mod.Service.ImportStatement(e.t.Context(), tx, e.tenant, f, cash.ImportStatementInput{
-			CarrierAccountID: account, Format: format, ImportedBy: e.user,
-		})
+		st, err = e.mod.Service.ImportStatement(e.t.Context(), tx, e.tenant, f, in)
 		return err //nolint:wrapcheck // test
 	})
 	return st, err

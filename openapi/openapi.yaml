@@ -1015,6 +1015,43 @@ paths:
                 $ref: "#/components/schemas/ShopProfile"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/settings/loyalty:
+    get:
+      operationId: getLoyaltySettings
+      summary: 'Cài đặt tích điểm; chưa lưu thì số mặc định, chương trình tắt, version 0 (TD-1)'
+      description: 'Chỉ cần đăng nhập: form lên đơn cần đọc.'
+      x-authenticated: true
+      responses:
+        "200":
+          description: getLoyaltySettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltySettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putLoyaltySettings
+      summary: 'Ghi cài đặt tích điểm khi version còn khớp (sai → 409 version_conflict) (TD-1)'
+      description: 'Ô ngoài khoảng → 422 setting_out_of_range kèm field. earnUnit 1.000 đến 10.000.000; redeemValue 1 đến 100.000; minRedeem 1 đến 1.000.000; maxRedeemPct 1 đến 100.'
+      x-permission: promotion.loyalty.manage
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutLoyaltySettingsRequest"
+      responses:
+        "200":
+          description: putLoyaltySettings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltySettings"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/stream:
     get:
       operationId: stream
@@ -7382,7 +7419,7 @@ paths:
           $ref: "#/components/responses/Error"
     get:
       operationId: listCodStatements
-      summary: 'Bảng kê COD, mới nhất trước (Task M3-31)'
+      summary: 'Bảng kê COD, mới nhất trước; lọc theo trạng thái, tài khoản hãng, ngày tạo, mã vận đơn, mã đơn, ID (Task M3-31, DS-1)'
       x-permission: cash.cod.read
       parameters:
         - name: status
@@ -7396,6 +7433,45 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: createdFrom
+          in: query
+          required: false
+          description: 'Chỉ bảng kê tạo từ ngày này (ngày theo giờ Việt Nam, tính cả ngày đó)'
+          schema:
+            type: string
+            format: date
+        - name: createdTo
+          in: query
+          required: false
+          description: 'Chỉ bảng kê tạo đến hết ngày này (ngày theo giờ Việt Nam)'
+          schema:
+            type: string
+            format: date
+        - name: trackingCode
+          in: query
+          required: false
+          description: 'Chỉ bảng kê có dòng mang đúng mã vận đơn này (không phân biệt hoa thường). Không ghi vào log'
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - name: orderCode
+          in: query
+          required: false
+          description: 'Chỉ bảng kê có dòng đã khớp vận đơn của đúng mã đơn này'
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - name: code
+          in: query
+          required: false
+          description: 'Ô "ID" của màn: khớp đuôi của id bảng kê (màn hiện 8 ký tự cuối), tối thiểu 6 ký tự'
+          schema:
+            type: string
+            minLength: 6
+            maxLength: 36
+            pattern: '^[0-9a-fA-F-]+$'
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -7429,15 +7505,59 @@ paths:
   /api/v1/cod-statements/counts:
     get:
       operationId: countCodStatements
-      summary: 'Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7)'
+      summary: 'Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt) và tổng phí, tổng thực nhận cho dòng Tổng; cùng phạm vi người bán và cùng bộ lọc với danh sách (Task 647, B7, DS-1)'
       x-permission: cash.cod.read
       parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/CodStatementStatus"
         - name: carrierAccountId
           in: query
           required: false
           schema:
             type: string
             format: uuid
+        - name: createdFrom
+          in: query
+          required: false
+          description: 'Chỉ bảng kê tạo từ ngày này (ngày theo giờ Việt Nam, tính cả ngày đó)'
+          schema:
+            type: string
+            format: date
+        - name: createdTo
+          in: query
+          required: false
+          description: 'Chỉ bảng kê tạo đến hết ngày này (ngày theo giờ Việt Nam)'
+          schema:
+            type: string
+            format: date
+        - name: trackingCode
+          in: query
+          required: false
+          description: 'Chỉ bảng kê có dòng mang đúng mã vận đơn này (không phân biệt hoa thường). Không ghi vào log'
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - name: orderCode
+          in: query
+          required: false
+          description: 'Chỉ bảng kê có dòng đã khớp vận đơn của đúng mã đơn này'
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+        - name: code
+          in: query
+          required: false
+          description: 'Ô "ID" của màn: khớp đuôi của id bảng kê (màn hiện 8 ký tự cuối), tối thiểu 6 ký tự'
+          schema:
+            type: string
+            minLength: 6
+            maxLength: 36
+            pattern: '^[0-9a-fA-F-]+$'
       responses:
         "200":
           description: countCodStatements
@@ -24605,6 +24725,32 @@ components:
         address: {type: string, maxLength: 300}
         business:
           $ref: "#/components/schemas/ShopBusinessProfile"
+    LoyaltySettings:
+      type: object
+      required: [enabled, earnUnit, redeemValue, minRedeem, maxRedeemPct, skipDiscounted, skipRedeemed, version]
+      description: Cài đặt tích và tiêu điểm của shop.
+      properties:
+        enabled: {type: boolean}
+        earnUnit: {type: integer, format: int64, maximum: 9007199254740991, description: 'Số đồng cho 1 điểm'}
+        redeemValue: {type: integer, format: int64, maximum: 9007199254740991, description: '1 điểm đáng bao nhiêu đồng'}
+        minRedeem: {type: integer, description: 'Số điểm tiêu ít nhất mỗi lần'}
+        maxRedeemPct: {type: integer, description: 'Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn'}
+        skipDiscounted: {type: boolean, description: 'Không tích cho đơn có chiết khấu hoặc mã giảm giá'}
+        skipRedeemed: {type: boolean, description: 'Không tích cho đơn có tiêu điểm'}
+        version: {type: integer, format: int64}
+    PutLoyaltySettingsRequest:
+      type: object
+      additionalProperties: false
+      required: [enabled, earnUnit, redeemValue, minRedeem, maxRedeemPct, skipDiscounted, skipRedeemed, version]
+      properties:
+        enabled: {type: boolean}
+        earnUnit: {type: integer, format: int64, maximum: 9007199254740991, description: 'Số đồng cho 1 điểm'}
+        redeemValue: {type: integer, format: int64, maximum: 9007199254740991, description: '1 điểm đáng bao nhiêu đồng'}
+        minRedeem: {type: integer, description: 'Số điểm tiêu ít nhất mỗi lần'}
+        maxRedeemPct: {type: integer, description: 'Tiêu tối đa bao nhiêu phần trăm tiền hàng của đơn'}
+        skipDiscounted: {type: boolean, description: 'Không tích cho đơn có chiết khấu hoặc mã giảm giá'}
+        skipRedeemed: {type: boolean, description: 'Không tích cho đơn có tiêu điểm'}
+        version: {type: integer, format: int64, minimum: 0}
     PrintKind:
       type: string
       enum: [a4, a5, a4x4, k80, nhan, tra]
@@ -26069,6 +26215,14 @@ components:
           type: string
           maxLength: 64
           description: Định dạng bảng kê; rỗng là định dạng mặc định của hãng
+        statementDate:
+          type: string
+          format: date
+          description: 'Ngày đối soát (ngày hãng chuyển tiền) do kế toán điền; ngày sau hôm nay → 422 invalid_input (DS-1)'
+        note:
+          type: string
+          maxLength: 500
+          description: 'Ghi chú của kế toán (chữ tự do, tối đa 500 ký tự). Không ghi vào log, audit (DS-1)'
     CodStatementStatus:
       type: string
       enum: [imported, parsing, parse_failed, parsed, matched, confirmed]
@@ -26089,8 +26243,24 @@ components:
           format: int32
     CodStatement:
       type: object
-      required: [id, carrierKey, carrierAccountId, fileId, format, status, lineCount, createdAt, version]
+      required: [id, carrierKey, carrierAccountId, fileId, format, status, lineCount, orderCount, feeTotal, netTotal, createdAt, version]
       properties:
+        statementDate:
+          type: string
+          format: date
+          description: 'Ngày đối soát kế toán điền lúc nhập; không có thì màn hiện periodTo ở cột "Ngày thanh toán" (DS-1)'
+        note:
+          type: string
+          description: 'Ghi chú của kế toán lúc nhập (DS-1)'
+        orderCount:
+          type: integer
+          format: int32
+          description: 'Số dòng đã khớp một vận đơn. Cùng feeTotal (tổng phí hãng: phí + phí khác) và netTotal (tổng thực nhận) tính trên mọi dòng; bảng kê chưa đọc xong tệp và bảng kê vừa nhập thì cả ba là 0 (DS-1)'
+        feeTotal:
+          $ref: "#/components/schemas/SignedMoney"
+        netTotal:
+          $ref: "#/components/schemas/SignedMoney"
+
         id:
           type: string
           format: uuid
@@ -26221,9 +26391,13 @@ components:
           type: string
     CodStatementCounts:
       type: object
-      description: 'Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647)'
-      required: [total, imported, parsing, parseFailed, parsed, matched, confirmed]
+      description: 'Số bảng kê theo trạng thái; total bằng tổng sáu trạng thái (Task 647). feeTotal, netTotal là tổng phí hãng, tổng thực nhận của mọi bảng kê khớp bộ lọc (dòng Tổng ở đáy danh sách, DS-1)'
+      required: [total, imported, parsing, parseFailed, parsed, matched, confirmed, feeTotal, netTotal]
       properties:
+        feeTotal:
+          $ref: "#/components/schemas/SignedMoney"
+        netTotal:
+          $ref: "#/components/schemas/SignedMoney"
         total:
           type: integer
           format: int32
