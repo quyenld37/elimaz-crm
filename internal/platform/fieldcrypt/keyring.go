@@ -3,6 +3,8 @@ package fieldcrypt
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hkdf"
+	"crypto/sha256"
 	"fmt"
 	"log/slog"
 
@@ -17,8 +19,12 @@ const redacted = "[Redacted]"
 // thấy "[Redacted]". Dùng chung được giữa các goroutine (chỉ đọc sau khi dựng).
 type Keyring struct {
 	keys    map[string]cipher.AEAD
+	macKeys [][]byte // khóa con của MACs, theo thứ tự trong FIELD_ENC_KEYS
 	current string
 }
+
+// macInfo tách khóa con của MACs khỏi khóa mã hóa (HKDF).
+const macInfo = "fieldcrypt/mac/v1"
 
 // ParseKeyring dựng Keyring từ giá trị của FIELD_ENC_KEYS (`<key_id>:<base64 32 byte>`, cách nhau dấu phẩy; khóa đầu
 // mã hóa). Lỗi bọc keyspec.ErrInvalid, chỉ nêu vị trí mục, không chứa khóa.
@@ -38,6 +44,11 @@ func ParseKeyring(spec logging.Secret) (*Keyring, error) {
 			return nil, fmt.Errorf("fieldcrypt: dựng GCM cho khóa %q: %w", key.ID, err)
 		}
 		k.keys[key.ID] = aead
+		sub, err := hkdf.Key(sha256.New, key.Secret, nil, macInfo, sha256.Size)
+		if err != nil {
+			return nil, fmt.Errorf("fieldcrypt: dựng khóa con cho khóa %q: %w", key.ID, err)
+		}
+		k.macKeys = append(k.macKeys, sub)
 	}
 	return k, nil
 }

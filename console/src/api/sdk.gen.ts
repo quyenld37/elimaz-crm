@@ -99,6 +99,9 @@ import type {
   CancelCareWaitResponses,
   CancelOrderData,
   CancelOrderErrors,
+  CancelOrderPaymentLinkData,
+  CancelOrderPaymentLinkErrors,
+  CancelOrderPaymentLinkResponses,
   CancelOrderResponses,
   CancelReminderData,
   CancelReminderErrors,
@@ -345,6 +348,9 @@ import type {
   CreateOpeningStocktakeResponses,
   CreateOrderData,
   CreateOrderErrors,
+  CreateOrderPaymentLinkData,
+  CreateOrderPaymentLinkErrors,
+  CreateOrderPaymentLinkResponses,
   CreateOrderResponses,
   CreatePaymentAccountData,
   CreatePaymentAccountErrors,
@@ -847,6 +853,9 @@ import type {
   GetWebOrderPaymentData,
   GetWebOrderPaymentErrors,
   GetWebOrderPaymentResponses,
+  GetWebPaymentLinkData,
+  GetWebPaymentLinkErrors,
+  GetWebPaymentLinkResponses,
   GetWebsiteData,
   GetWebsiteErrors,
   GetWebsiteResponses,
@@ -1666,6 +1675,9 @@ import type {
   StreamErrors,
   StreamResponse,
   StreamResponses,
+  SwitchOrderToCodData,
+  SwitchOrderToCodErrors,
+  SwitchOrderToCodResponses,
   SyncCarrierLocationsData,
   SyncCarrierLocationsErrors,
   SyncCarrierLocationsResponses,
@@ -4841,6 +4853,63 @@ export const confirmOrder = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Tạo link thanh toán chuyển khoản cho đơn; link còn hạn thì trả lại đúng link đó (TT-8)
+ *
+ * Đơn new, confirmed, chưa có vận đơn, còn tiền phải thu; số tiền là phần còn phải thu, không sửa được. Không đổi trạng
+ * thái đơn, hết hạn chỉ đóng link. Công tắc "Cho tạo link thanh toán trên đơn" tắt hay tài khoản nhận tiền không dùng
+ * được → 409 payment_link_disabled; đơn không tạo được link (kể cả đơn web đang chờ chuyển khoản) → 409
+ * payment_link_unavailable. Gửi lại cùng Idempotency-Key → 409 already_processed: đọc lại getOrder, paymentAttempt có
+ * linkUrl.
+ *
+ */
+export const createOrderPaymentLink = <ThrowOnError extends boolean = false>(
+  options: Options<CreateOrderPaymentLinkData, ThrowOnError>,
+): RequestResult<CreateOrderPaymentLinkResponses, CreateOrderPaymentLinkErrors, ThrowOnError> =>
+  (options.client ?? client).post<CreateOrderPaymentLinkResponses, CreateOrderPaymentLinkErrors, ThrowOnError>({
+    url: "/api/v1/orders/{id}/payment-link",
+    ...options,
+  });
+
+/**
+ * Hủy link thanh toán đang chờ của đơn (TT-8)
+ *
+ * version là version của lượt (paymentAttempt), lệch → 409 version_conflict. Khách vừa trả xong → 409
+ * payment_just_received; đơn không có link đang chờ → 409 invalid_transition. Tiền vẫn về theo link đã hủy thì vào Cần
+ * xử lý.
+ *
+ */
+export const cancelOrderPaymentLink = <ThrowOnError extends boolean = false>(
+  options: Options<CancelOrderPaymentLinkData, ThrowOnError>,
+): RequestResult<CancelOrderPaymentLinkResponses, CancelOrderPaymentLinkErrors, ThrowOnError> =>
+  (options.client ?? client).post<CancelOrderPaymentLinkResponses, CancelOrderPaymentLinkErrors, ThrowOnError>({
+    url: "/api/v1/orders/{id}/payment-link/cancel",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Đổi đơn web đang chờ chuyển khoản sang COD: đóng lượt thanh toán, đơn hết chờ, thu hộ phần còn phải thu (TT-8)
+ *
+ * version là version của đơn. Tiền vừa về → 409 payment_just_received (tải lại đơn); đơn không chờ chuyển khoản → 409
+ * invalid_transition.
+ *
+ */
+export const switchOrderToCod = <ThrowOnError extends boolean = false>(
+  options: Options<SwitchOrderToCodData, ThrowOnError>,
+): RequestResult<SwitchOrderToCodResponses, SwitchOrderToCodErrors, ThrowOnError> =>
+  (options.client ?? client).post<SwitchOrderToCodResponses, SwitchOrderToCodErrors, ThrowOnError>({
+    url: "/api/v1/orders/{id}/payment-to-cod",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
  * Duyệt giảm giá vượt ngưỡng (Q3) (Task M2-19)
  */
 export const approveOrderDiscount = <ThrowOnError extends boolean = false>(
@@ -7823,6 +7892,21 @@ export const getWebOrderPayment = <ThrowOnError extends boolean = false>(
 ): RequestResult<GetWebOrderPaymentResponses, GetWebOrderPaymentErrors, ThrowOnError> =>
   (options.client ?? client).get<GetWebOrderPaymentResponses, GetWebOrderPaymentErrors, ThrowOnError>({
     url: "/api/v1/web/orders/{externalRef}/payment",
+    ...options,
+  });
+
+/**
+ * Lượt chuyển khoản của link nhân viên gửi khách (TT-8); website hỏi lại khi trang trả tiền đang mở
+ *
+ * Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa chỉ khách, món hàng. Token sai, của
+ * shop khác, link đã hủy → 404 not_found. Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+ *
+ */
+export const getWebPaymentLink = <ThrowOnError extends boolean = false>(
+  options: Options<GetWebPaymentLinkData, ThrowOnError>,
+): RequestResult<GetWebPaymentLinkResponses, GetWebPaymentLinkErrors, ThrowOnError> =>
+  (options.client ?? client).get<GetWebPaymentLinkResponses, GetWebPaymentLinkErrors, ThrowOnError>({
+    url: "/api/v1/web/payment-links/{token}",
     ...options,
   });
 

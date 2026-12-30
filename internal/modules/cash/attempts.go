@@ -237,6 +237,11 @@ func (*Service) LatestAttempt(ctx context.Context, tx pgx.Tx, orderID uuid.UUID)
 	if err != nil {
 		return nil, fmt.Errorf("đọc lượt thanh toán của đơn: %w", err)
 	}
+	return attemptView(r)
+}
+
+// attemptView dựng lượt từ dòng r, kèm chuỗi QR.
+func attemptView(r store.LatestAttemptRow) (*AttemptView, error) {
 	qr, err := BuildVietQR(r.BankBin, r.AccountNumber, r.Amount, r.TransferCode)
 	if err != nil {
 		return nil, fmt.Errorf("dựng mã QR của lượt %s: %w", r.ID, err)

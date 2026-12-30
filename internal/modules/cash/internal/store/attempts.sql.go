@@ -13,6 +13,69 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const attemptByLinkHash = `-- name: AttemptByLinkHash :one
+SELECT a.id, a.order_id, a.account_id, a.origin, a.amount, a.transfer_code, a.status, a.expires_at, a.paid_at,
+       a.created_at, a.version, p.bank_bin, p.bank_name, p.account_number, p.account_name
+FROM cash.payment_attempts AS a
+JOIN cash.payment_provider_accounts AS p ON p.id = a.account_id
+WHERE a.link_token_sha256 = $1::bytea AND a.status <> 'cancelled'
+`
+
+type AttemptByLinkHashRow struct {
+	ID            uuid.UUID
+	OrderID       uuid.UUID
+	AccountID     uuid.UUID
+	Origin        string
+	Amount        int64
+	TransferCode  string
+	Status        string
+	ExpiresAt     time.Time
+	PaidAt        pgtype.Timestamptz
+	CreatedAt     time.Time
+	Version       int64
+	BankBin       string
+	BankName      string
+	AccountNumber string
+	AccountName   string
+}
+
+// Lượt của link khách mở, cùng cột với LatestAttempt; lượt đã hủy coi như không có. Index payment_attempts_link_token.
+func (q *Queries) AttemptByLinkHash(ctx context.Context, hash []byte) (AttemptByLinkHashRow, error) {
+	row := q.db.QueryRow(ctx, attemptByLinkHash, hash)
+	var i AttemptByLinkHashRow
+	err := row.Scan(
+		&i.ID,
+		&i.OrderID,
+		&i.AccountID,
+		&i.Origin,
+		&i.Amount,
+		&i.TransferCode,
+		&i.Status,
+		&i.ExpiresAt,
+		&i.PaidAt,
+		&i.CreatedAt,
+		&i.Version,
+		&i.BankBin,
+		&i.BankName,
+		&i.AccountNumber,
+		&i.AccountName,
+	)
+	return i, err
+}
+
+const attemptLinkHash = `-- name: AttemptLinkHash :one
+SELECT link_token_sha256 FROM cash.payment_attempts
+WHERE id = $1 AND origin = 'order_link' AND status = 'pending'
+`
+
+// Băm token của link mà lượt id đang chờ mang (NULL: chưa có link).
+func (q *Queries) AttemptLinkHash(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, attemptLinkHash, id)
+	var link_token_sha256 []byte
+	err := row.Scan(&link_token_sha256)
+	return link_token_sha256, err
+}
+
 const closePendingAttempts = `-- name: ClosePendingAttempts :many
 UPDATE cash.payment_attempts
 SET status = $1, closed_at = $2::timestamptz, version = version + 1
@@ -218,7 +281,7 @@ func (q *Queries) LockDueAttempts(ctx context.Context, arg LockDueAttemptsParams
 }
 
 const lockPendingAttempt = `-- name: LockPendingAttempt :one
-SELECT id, account_id, origin, amount, expires_at
+SELECT id, account_id, origin, amount, expires_at, version
 FROM cash.payment_attempts
 WHERE order_id = $1 AND status = 'pending'
 FOR UPDATE
@@ -230,6 +293,7 @@ type LockPendingAttemptRow struct {
 	Origin    string
 	Amount    int64
 	ExpiresAt time.Time
+	Version   int64
 }
 
 func (q *Queries) LockPendingAttempt(ctx context.Context, orderID uuid.UUID) (LockPendingAttemptRow, error) {
@@ -241,6 +305,7 @@ func (q *Queries) LockPendingAttempt(ctx context.Context, orderID uuid.UUID) (Lo
 		&i.Origin,
 		&i.Amount,
 		&i.ExpiresAt,
+		&i.Version,
 	)
 	return i, err
 }
@@ -275,6 +340,21 @@ func (q *Queries) PaymentDeadlines(ctx context.Context, ids []uuid.UUID) ([]Paym
 		return nil, err
 	}
 	return items, nil
+}
+
+const setAttemptLinkHash = `-- name: SetAttemptLinkHash :exec
+UPDATE cash.payment_attempts SET link_token_sha256 = $1::bytea
+WHERE id = $2 AND origin = 'order_link' AND status = 'pending'
+`
+
+type SetAttemptLinkHashParams struct {
+	Hash []byte
+	ID   uuid.UUID
+}
+
+func (q *Queries) SetAttemptLinkHash(ctx context.Context, arg SetAttemptLinkHashParams) error {
+	_, err := q.db.Exec(ctx, setAttemptLinkHash, arg.Hash, arg.ID)
+	return err
 }
 
 const usableProviderAccount = `-- name: UsableProviderAccount :one

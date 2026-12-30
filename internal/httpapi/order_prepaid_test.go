@@ -22,9 +22,9 @@ func newPrepaidEnv(t *testing.T) *orderAPIEnv {
 	return e
 }
 
-// serveCash dựng lại máy chủ của môi trường trên d, có thêm module tiền.
+// serveCash dựng lại máy chủ của môi trường trên d, có thêm module tiền (kèm khóa mã hóa payKeys).
 func (e *orderAPIEnv) serveCash(d Deps) {
-	d.Cash = cash.New(cash.Deps{DB: e.staff.App, Queue: queue.NewQueue(), Events: events.NewRegistry()}).Service
+	d.Cash = cash.New(cash.Deps{DB: e.staff.App, Keys: payKeys(e.t), Queue: queue.NewQueue(), Events: events.NewRegistry()}).Service
 	e.srv = NewServer(d)
 }
 

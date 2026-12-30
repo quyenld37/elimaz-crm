@@ -198,3 +198,32 @@ func TestKeyringNeverPrintsKeys(t *testing.T) {
 		}
 	}
 }
+
+// MACs: cùng khóa cùng ô luôn ra một giá trị, khác ô hay khác khóa thì khác; khóa đầu đứng trước, đổi khóa vẫn dựng lại được
+// giá trị của khóa cũ; giá trị không phải khóa gốc.
+func TestMACs(t *testing.T) {
+	macs := func(k *fieldcrypt.Keyring, a fieldcrypt.AAD) [][]byte {
+		t.Helper()
+		out, err := k.MACs(a)
+		if err != nil {
+			t.Fatalf("MACs: %v", err)
+		}
+		return out
+	}
+	old := macs(ring(t, "k1:"+key(1)), sampleAAD())
+	if again := macs(ring(t, "k1:"+key(1)), sampleAAD()); len(old) != 1 || len(old[0]) != 32 || !bytes.Equal(old[0], again[0]) {
+		t.Fatalf("không ổn định: %x %x", old, again)
+	}
+	other := sampleAAD()
+	other.RowID = uuid.MustParse("0195a000-0000-7000-8000-0000000000bb")
+	if bytes.Equal(macs(ring(t, "k1:"+key(1)), other)[0], old[0]) || bytes.Equal(old[0], bytes.Repeat([]byte{1}, 32)) {
+		t.Fatal("khác dòng mà cùng giá trị, hay trả khóa gốc")
+	}
+	both := macs(ring(t, "k2:"+key(2)+",k1:"+key(1)), sampleAAD())
+	if len(both) != 2 || bytes.Equal(both[0], old[0]) || !bytes.Equal(both[1], old[0]) {
+		t.Fatalf("đổi khóa: %x, cũ %x", both, old)
+	}
+	if _, err := ring(t, "k1:"+key(1)).MACs(fieldcrypt.AAD{Table: "a|b", Column: "c"}); !errors.Is(err, fieldcrypt.ErrInvalidAAD) {
+		t.Errorf("AAD sai: %v", err)
+	}
+}

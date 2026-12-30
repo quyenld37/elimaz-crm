@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"elimaz.com.vn/crm/internal/httpapi/gen"
 	"elimaz.com.vn/crm/internal/httpapi/web"
@@ -272,9 +274,21 @@ func chain(d Deps, rt Route, h http.Handler) http.Handler {
 		h = origin(d.Config.ConsoleOrigins, writeContentType(rt), h)
 	}
 	h = bodyLimit(rt.BodyLimit, h)
+	if rt.OperationID == opWebPaymentLink {
+		h = hideSpanPath(rt.Pattern, h)
+	}
 	h = otelhttp.NewHandler(observability.ScrubPanics(h), rt.Pattern)
 	h = recoverPanic(d, rt, h)
 	return requestID(h)
+}
+
+// hideSpanPath thay đường dẫn thật mà otelhttp ghi vào span bằng mẫu route: đường của link thanh toán mang token bí mật.
+// Handler vẫn thấy đường dẫn thật (ogen tách tham số từ đó).
+func hideSpanPath(pattern string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		trace.SpanFromContext(r.Context()).SetAttributes(attribute.String("url.path", pattern))
+		next.ServeHTTP(w, r)
+	})
 }
 
 // admission gắn cổng nhận vào d.Admission[rt.Admission]; tên chưa nối → mọi yêu cầu 503 retry_later có Retry-After

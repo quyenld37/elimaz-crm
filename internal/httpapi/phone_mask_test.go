@@ -368,7 +368,7 @@ func btoi(b bool) int {
 func phoneUnseeded() map[string]string {
 	out := map[string]string{}
 	for reason, ops := range map[string][]string{
-		"lệnh ghi, trả đơn như getOrder":                                        {"createOrder", "updateOrder", "approveOrderDiscount", "cancelOrder", "confirmOrder", "setOrderPending", "reopenOrder"},
+		"lệnh ghi, trả đơn như getOrder":                                        {"createOrder", "updateOrder", "approveOrderDiscount", "cancelOrder", "confirmOrder", "setOrderPending", "reopenOrder", "switchOrderToCOD"},
 		"lệnh ghi, trả khách như getCustomer":                                   {"createCustomer", "updateCustomer", "addCustomerAddress", "deleteCustomerAddress", "updateCustomerAddress", "addCustomerIdentity", "removeCustomerIdentity", "restoreCustomer", "removeCustomerTag", "addCustomerTag"},
 		"lệnh ghi, trả phiếu hoàn như getReturn":                                {"createReturn", "cancelReturn", "closeReturn", "receiveReturn"},
 		"lệnh ghi, trả phiếu trả tại quầy như listPosReturns":                   {"createPosReturn"},

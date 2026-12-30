@@ -314,8 +314,19 @@ type Provider interface { // module không nhập net/http; lớp nối nằm �
 - Đơn đổi `grand_total` khi còn lượt `pending` → lượt tự `cancelled` trong cùng giao dịch sửa đơn.
 - API web, quyền `web.orders.read`: `getWebPaymentLink` `GET /api/v1/web/payment-links/{token}` → khối `payment` + mã đơn; **không** trả tên, SĐT, địa chỉ, món hàng. Token sai, lượt đã hủy → 404.
 
-- [ ] **Bước 1: test thất bại.** `TestPaymentLink_Create`, `TestPaymentLink_ReusesPending`, `TestPaymentLink_OnlyRemainder` (đơn đã cọc), `TestPaymentLink_Disabled`, `TestPaymentLink_ShippedOrder`, `TestPaymentLink_Expire_KeepsOrder`, `TestPaymentLink_TotalChanged_Cancels`, `TestPaymentLink_PaidAfterCancel_GoesReview`, `TestSwitchToCOD`, `TestSwitchToCOD_RaceWithIngest`, `TestWebPaymentLink_NoPersonalData`, `TestWebPaymentLink_BadToken`.
-- [ ] **Bước 2:** như TT-1.
+- [x] **Bước 1: test thất bại.** `TestPaymentLink_Create`, `TestPaymentLink_ReusesPending`, `TestPaymentLink_OnlyRemainder` (đơn đã cọc), `TestPaymentLink_Disabled`, `TestPaymentLink_ShippedOrder`, `TestPaymentLink_Expire_KeepsOrder`, `TestPaymentLink_TotalChanged_Cancels`, `TestPaymentLink_PaidAfterCancel_GoesReview`, `TestSwitchToCOD`, `TestSwitchToCOD_RaceWithIngest`, `TestWebPaymentLink_NoPersonalData`, `TestWebPaymentLink_BadToken`.
+- [x] **Bước 2:** như TT-1.
+
+Khác plan, theo mã (migration 0906: index tra lượt theo băm token):
+
+- `linkUrl` lấy tên miền ở `platform.websites` (website mặc định): `platform.website_settings` không có cột địa chỉ. Tên miền đó phải là nơi web mới đang chạy thì link mới mở được.
+- Token là 24 byte đầu của HMAC-SHA256 (khóa con dẫn từ `FIELD_ENC_KEYS`, `Keyring.MACs`) trên id lượt, không lấy từ nguồn ngẫu nhiên, vì phải dựng lại được. Đổi khóa mà còn giữ khóa cũ thì link cũ vẫn dùng được.
+- `createOrderPaymentLink` là `no-replay` để token không nằm trong bảng chống trùng; gửi lại cùng khóa → 409 `already_processed`. Đọc lại link ở `getOrder.paymentAttempt.linkUrl`; thân của `createOrder`, `updateOrder` không có link.
+- Mã lỗi: `payment_link_disabled`, `payment_link_unavailable` (màn đang chờ hai mã này), `payment_just_received`. `cancelOrderPaymentLink` nhận version của lượt, `switchOrderToCOD` nhận version của đơn.
+- Link hết hạn vẫn mở được, trả `status: expired`; link đã hủy → 404.
+- Dấu vết của `getWebPaymentLink` ghi mẫu đường dẫn thay cho đường thật (có token).
+- `order/update.go` không phải sửa: `SyncAttempt` (TT-4) đã hủy link trong cùng giao dịch sửa đơn.
+- Tiền vào Cần xử lý khi trả theo link đã hủy: TT-8 chỉ bảo đảm mã chuyển khoản còn tra ra lượt đã hủy; phần ghi giao dịch ở TT-5.
 
 ---
 

@@ -2881,6 +2881,20 @@ export type PaymentAttempt = {
      */
     serverNow: string;
     version: number;
+    /**
+     * Link gửi khách; chỉ có ở getOrder khi lượt là link đang chờ (TT-8)
+     */
+    linkUrl?: string;
+};
+
+export type OrderPaymentLink = {
+    attempt: PaymentAttempt;
+    linkUrl: string;
+};
+
+export type WebPaymentLink = {
+    orderCode: string;
+    payment: WebOrderPayment;
 };
 
 export type WebOrderLine = {
@@ -19577,6 +19591,105 @@ export type ConfirmOrderResponses = {
 
 export type ConfirmOrderResponse = ConfirmOrderResponses[keyof ConfirmOrderResponses];
 
+export type CreateOrderPaymentLinkData = {
+    body?: never;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/payment-link';
+};
+
+export type CreateOrderPaymentLinkErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CreateOrderPaymentLinkError = CreateOrderPaymentLinkErrors[keyof CreateOrderPaymentLinkErrors];
+
+export type CreateOrderPaymentLinkResponses = {
+    /**
+     * createOrderPaymentLink
+     */
+    200: OrderPaymentLink;
+};
+
+export type CreateOrderPaymentLinkResponse = CreateOrderPaymentLinkResponses[keyof CreateOrderPaymentLinkResponses];
+
+export type CancelOrderPaymentLinkData = {
+    body: VersionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/payment-link/cancel';
+};
+
+export type CancelOrderPaymentLinkErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type CancelOrderPaymentLinkError = CancelOrderPaymentLinkErrors[keyof CancelOrderPaymentLinkErrors];
+
+export type CancelOrderPaymentLinkResponses = {
+    /**
+     * Lượt đã hủy
+     */
+    200: PaymentAttempt;
+};
+
+export type CancelOrderPaymentLinkResponse = CancelOrderPaymentLinkResponses[keyof CancelOrderPaymentLinkResponses];
+
+export type SwitchOrderToCodData = {
+    body: VersionRequest;
+    headers: {
+        /**
+         * Khóa chống trùng của yêu cầu ghi (ADR-41); gửi lại cùng khóa trả cùng kết quả.
+         */
+        'Idempotency-Key': string;
+    };
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/orders/{id}/payment-to-cod';
+};
+
+export type SwitchOrderToCodErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type SwitchOrderToCodError = SwitchOrderToCodErrors[keyof SwitchOrderToCodErrors];
+
+export type SwitchOrderToCodResponses = {
+    /**
+     * switchOrderToCOD
+     */
+    200: Order;
+};
+
+export type SwitchOrderToCodResponse = SwitchOrderToCodResponses[keyof SwitchOrderToCodResponses];
+
 export type ApproveOrderDiscountData = {
     body: VersionRequest;
     headers: {
@@ -26037,6 +26150,36 @@ export type GetWebOrderPaymentResponses = {
 };
 
 export type GetWebOrderPaymentResponse = GetWebOrderPaymentResponses[keyof GetWebOrderPaymentResponses];
+
+export type GetWebPaymentLinkData = {
+    body?: never;
+    path: {
+        /**
+         * Phần cuối của linkUrl
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/api/v1/web/payment-links/{token}';
+};
+
+export type GetWebPaymentLinkErrors = {
+    /**
+     * Lỗi; không bao giờ có vết lỗi
+     */
+    default: Error;
+};
+
+export type GetWebPaymentLinkError = GetWebPaymentLinkErrors[keyof GetWebPaymentLinkErrors];
+
+export type GetWebPaymentLinkResponses = {
+    /**
+     * getWebPaymentLink
+     */
+    200: WebPaymentLink;
+};
+
+export type GetWebPaymentLinkResponse = GetWebPaymentLinkResponses[keyof GetWebPaymentLinkResponses];
 
 export type WebCancelOrderData = {
     body?: WebCancelOrderBody;

@@ -216,6 +216,14 @@ type Handler interface {
 	//
 	// POST /api/v1/orders/{id}/cancel
 	CancelOrder(ctx context.Context, req *CancelOrderRequest, params CancelOrderParams) (CancelOrderRes, error)
+	// CancelOrderPaymentLink implements cancelOrderPaymentLink operation.
+	//
+	// Version là version của lượt (paymentAttempt), lệch → 409 version_conflict. Khách vừa
+	// trả xong → 409 payment_just_received; đơn không có link đang chờ → 409
+	// invalid_transition. Tiền vẫn về theo link đã hủy thì vào Cần xử lý.
+	//
+	// POST /api/v1/orders/{id}/payment-link/cancel
+	CancelOrderPaymentLink(ctx context.Context, req *VersionRequest, params CancelOrderPaymentLinkParams) (CancelOrderPaymentLinkRes, error)
 	// CancelReminder implements cancelReminder operation.
 	//
 	// Hủy nhắc việc (cập nhật có điều kiện) (Task 169).
@@ -799,6 +807,17 @@ type Handler interface {
 	//
 	// POST /api/v1/orders
 	CreateOrder(ctx context.Context, req *CreateOrderRequest, params CreateOrderParams) (CreateOrderRes, error)
+	// CreateOrderPaymentLink implements createOrderPaymentLink operation.
+	//
+	// Đơn new, confirmed, chưa có vận đơn, còn tiền phải thu; số tiền là phần còn
+	// phải thu, không sửa được. Không đổi trạng thái đơn, hết hạn chỉ đóng link.
+	// Công tắc "Cho tạo link thanh toán trên đơn" tắt hay tài khoản nhận tiền không
+	// dùng được → 409 payment_link_disabled; đơn không tạo được link (kể cả đơn web
+	// đang chờ chuyển khoản) → 409 payment_link_unavailable. Gửi lại cùng Idempotency-Key
+	// → 409 already_processed: đọc lại getOrder, paymentAttempt có linkUrl.
+	//
+	// POST /api/v1/orders/{id}/payment-link
+	CreateOrderPaymentLink(ctx context.Context, params CreateOrderPaymentLinkParams) (CreateOrderPaymentLinkRes, error)
 	// CreatePaymentAccount implements createPaymentAccount operation.
 	//
 	// Đợt này mỗi shop một tài khoản mỗi nhà cung cấp: đã có → 409 already_exists. Ô
@@ -2008,6 +2027,14 @@ type Handler interface {
 	//
 	// GET /api/v1/web/orders/{externalRef}/payment
 	GetWebOrderPayment(ctx context.Context, params GetWebOrderPaymentParams) (GetWebOrderPaymentRes, error)
+	// GetWebPaymentLink implements getWebPaymentLink operation.
+	//
+	// Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT,
+	// địa chỉ khách, món hàng. Token sai, của shop khác, link đã hủy → 404 not_found.
+	// Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+	//
+	// GET /api/v1/web/payment-links/{token}
+	GetWebPaymentLink(ctx context.Context, params GetWebPaymentLinkParams) (GetWebPaymentLinkRes, error)
 	// GetWebsite implements getWebsite operation.
 	//
 	// Một website của shop (quyền như listWebsites; website của shop khác → 404).
@@ -3973,6 +4000,13 @@ type Handler interface {
 	//
 	// GET /api/v1/stream
 	Stream(ctx context.Context) (StreamRes, error)
+	// SwitchOrderToCOD implements switchOrderToCOD operation.
+	//
+	// Version là version của đơn. Tiền vừa về → 409 payment_just_received (tải lại
+	// đơn); đơn không chờ chuyển khoản → 409 invalid_transition.
+	//
+	// POST /api/v1/orders/{id}/payment-to-cod
+	SwitchOrderToCOD(ctx context.Context, req *VersionRequest, params SwitchOrderToCODParams) (SwitchOrderToCODRes, error)
 	// SyncCarrierLocations implements syncCarrierLocations operation.
 	//
 	// Tải địa giới của hãng và khớp với mã của CRM (việc nền) (Task M3-18).

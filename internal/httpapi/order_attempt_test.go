@@ -15,15 +15,20 @@ import (
 	"elimaz.com.vn/crm/internal/platform/queue"
 )
 
-// attemptOn đưa đơn o về new, chờ chuyển khoản, mở lượt web_checkout như lúc website tạo đơn; trả thân getOrder.
-func (e *orderAPIEnv) attemptOn(o map[string]any) map[string]any {
-	e.t.Helper()
+// payKeys là khóa mã hóa trường của máy chủ thử có module tiền.
+func payKeys(t *testing.T) *fieldcrypt.Keyring {
+	t.Helper()
 	ring, err := fieldcrypt.ParseKeyring("k1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 	if err != nil {
-		e.t.Fatal(err)
+		t.Fatal(err)
 	}
-	svc := cash.New(cash.Deps{Keys: ring, Queue: queue.NewQueue(), Events: events.NewRegistry()}).Service
-	id := uuid.MustParse(fmt.Sprint(o["id"]))
+	return ring
+}
+
+// bankOn thêm tài khoản nhận tiền dùng được, bật nhận chuyển khoản trên web và link trên đơn (hạn 30 phút); trả module tiền.
+func (e *orderAPIEnv) bankOn() *cash.Service {
+	e.t.Helper()
+	svc := cash.New(cash.Deps{Keys: payKeys(e.t), Queue: queue.NewQueue(), Events: events.NewRegistry()}).Service
 	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
 		ctx := e.t.Context()
 		acc, err := svc.CreateProviderAccount(ctx, tx, e.shop.Tenant, cash.ProviderAccountInput{
@@ -36,14 +41,24 @@ func (e *orderAPIEnv) attemptOn(o map[string]any) map[string]any {
 		if _, err := svc.PutProviderKeys(ctx, tx, acc.ID, acc.Version, cash.ProviderKeys{API: "a", Webhook: "w"}); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		if _, err := cash.PutPaySettings(ctx, tx, 0, cash.PaySettings{WebCheckoutEnabled: true, ExpiresMinutes: 30}, uuid.Nil); err != nil {
-			return err //nolint:wrapcheck // test
-		}
+		_, err = cash.PutPaySettings(ctx, tx, 0, cash.PaySettings{WebCheckoutEnabled: true, OrderLinkEnabled: true, ExpiresMinutes: 30}, uuid.Nil)
+		return err //nolint:wrapcheck // test
+	})
+	return svc
+}
+
+// attemptOn đưa đơn o về new, chờ chuyển khoản, mở lượt web_checkout như lúc website tạo đơn; trả thân getOrder.
+func (e *orderAPIEnv) attemptOn(o map[string]any) map[string]any {
+	e.t.Helper()
+	svc := e.bankOn()
+	id := uuid.MustParse(fmt.Sprint(o["id"]))
+	e.staff.Exec(e.t, e.shop.Tenant, func(tx pgx.Tx) error {
+		ctx := e.t.Context()
 		if _, err := tx.Exec(ctx, `UPDATE ord.orders SET status = 'new', pending_reason = $2, confirmed_at = NULL, confirmed_by = NULL
 			WHERE id = $1`, id, order.PendingAwaitingPayment); err != nil {
 			return err //nolint:wrapcheck // test
 		}
-		_, err = svc.OpenAttempt(ctx, tx, e.shop.Tenant, cash.OpenAttemptInput{OrderID: id, Origin: cash.AttemptWebCheckout},
+		_, err := svc.OpenAttempt(ctx, tx, e.shop.Tenant, cash.OpenAttemptInput{OrderID: id, Origin: cash.AttemptWebCheckout},
 			cash.Actor{Type: cash.ActorSystem})
 		return err //nolint:wrapcheck // test
 	})

@@ -5156,6 +5156,84 @@ paths:
                 $ref: "#/components/schemas/Order"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/payment-link:
+    post:
+      operationId: createOrderPaymentLink
+      summary: 'Tạo link thanh toán chuyển khoản cho đơn; link còn hạn thì trả lại đúng link đó (TT-8)'
+      description: |
+        Đơn new, confirmed, chưa có vận đơn, còn tiền phải thu; số tiền là phần còn phải thu, không sửa được. Không đổi trạng
+        thái đơn, hết hạn chỉ đóng link. Công tắc "Cho tạo link thanh toán trên đơn" tắt hay tài khoản nhận tiền không dùng
+        được → 409 payment_link_disabled; đơn không tạo được link (kể cả đơn web đang chờ chuyển khoản) → 409
+        payment_link_unavailable. Gửi lại cùng Idempotency-Key → 409 already_processed: đọc lại getOrder, paymentAttempt có
+        linkUrl.
+      x-permission: order.update
+      x-idempotency: no-replay
+      x-idempotency-reason: "linkUrl chứa token của link; database chỉ giữ băm của token"
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: createOrderPaymentLink
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderPaymentLink"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/payment-link/cancel:
+    post:
+      operationId: cancelOrderPaymentLink
+      summary: 'Hủy link thanh toán đang chờ của đơn (TT-8)'
+      description: |
+        version là version của lượt (paymentAttempt), lệch → 409 version_conflict. Khách vừa trả xong → 409
+        payment_just_received; đơn không có link đang chờ → 409 invalid_transition. Tiền vẫn về theo link đã hủy thì vào Cần
+        xử lý.
+      x-permission: order.update
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionRequest"
+      responses:
+        "200":
+          description: Lượt đã hủy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAttempt"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/orders/{id}/payment-to-cod:
+    post:
+      operationId: switchOrderToCOD
+      summary: 'Đổi đơn web đang chờ chuyển khoản sang COD: đóng lượt thanh toán, đơn hết chờ, thu hộ phần còn phải thu (TT-8)'
+      description: |
+        version là version của đơn. Tiền vừa về → 409 payment_just_received (tải lại đơn); đơn không chờ chuyển khoản → 409
+        invalid_transition.
+      x-permission: order.update
+      parameters:
+        - $ref: "#/components/parameters/OrderID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VersionRequest"
+      responses:
+        "200":
+          description: switchOrderToCOD
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/orders/{id}/approve-discount:
     post:
       operationId: approveOrderDiscount
@@ -10149,6 +10227,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebOrderPayment"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/web/payment-links/{token}:
+    get:
+      operationId: getWebPaymentLink
+      summary: Lượt chuyển khoản của link nhân viên gửi khách (TT-8); website hỏi lại khi trang trả tiền đang mở
+      description: |
+        Chỉ mã đơn, số tiền, mã QR, tài khoản nhận, hạn, tình trạng; không tên, SĐT, địa chỉ khách, món hàng. Token sai, của
+        shop khác, link đã hủy → 404 not_found. Token là bí mật: website không ghi vào log. Đọc thẳng database, không bộ đệm.
+      x-auth: service_key
+      x-permission: web.orders.read
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: Phần cuối của linkUrl
+          schema:
+            type: string
+      responses:
+        "200":
+          description: getWebPaymentLink
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebPaymentLink"
         default:
           $ref: "#/components/responses/Error"
   /api/v1/web/orders/{externalRef}/cancel:
@@ -16532,8 +16635,11 @@ components:
         - invoice_provider_unknown
         - invoice_series_invalid
         - invoice_tax_code_invalid
-        # Thanh toán trực tuyến (TT-3, TT-4)
+        # Thanh toán trực tuyến (TT-3, TT-4, TT-8)
         - payment_account_not_ready
+        - payment_just_received
+        - payment_link_disabled
+        - payment_link_unavailable
         - payment_method_unavailable
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
@@ -21342,6 +21448,25 @@ components:
         version:
           type: integer
           format: int64
+        linkUrl:
+          type: string
+          description: Link gửi khách; chỉ có ở getOrder khi lượt là link đang chờ (TT-8)
+    OrderPaymentLink:
+      type: object
+      required: [attempt, linkUrl]
+      properties:
+        attempt:
+          $ref: "#/components/schemas/PaymentAttempt"
+        linkUrl:
+          type: string
+    WebPaymentLink:
+      type: object
+      required: [orderCode, payment]
+      properties:
+        orderCode:
+          type: string
+        payment:
+          $ref: "#/components/schemas/WebOrderPayment"
     WebOrderLine:
       type: object
       required: [variantId, sku, name, qty, unitPrice, net, exchangeableQty]

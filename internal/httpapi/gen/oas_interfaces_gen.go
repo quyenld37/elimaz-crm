@@ -117,6 +117,10 @@ type CancelCareWaitRes interface {
 	cancelCareWaitRes()
 }
 
+type CancelOrderPaymentLinkRes interface {
+	cancelOrderPaymentLinkRes()
+}
+
 type CancelOrderRes interface {
 	cancelOrderRes()
 }
@@ -443,6 +447,10 @@ type CreateLegacyReturnRes interface {
 
 type CreateOpeningStocktakeRes interface {
 	createOpeningStocktakeRes()
+}
+
+type CreateOrderPaymentLinkRes interface {
+	createOrderPaymentLinkRes()
 }
 
 type CreateOrderRes interface {
@@ -1115,6 +1123,10 @@ type GetWebIntakeRes interface {
 
 type GetWebOrderPaymentRes interface {
 	getWebOrderPaymentRes()
+}
+
+type GetWebPaymentLinkRes interface {
+	getWebPaymentLinkRes()
 }
 
 type GetWebsiteRes interface {
@@ -2203,6 +2215,10 @@ type StartZaloOAuthRes interface {
 
 type StreamRes interface {
 	streamRes()
+}
+
+type SwitchOrderToCODRes interface {
+	switchOrderToCODRes()
 }
 
 type SyncCarrierLocationsRes interface {
