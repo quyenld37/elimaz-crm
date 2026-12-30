@@ -163,22 +163,19 @@ export function dangKyKhach(id: string, i: number, delivered: number) {
 function nextOf(a: Account) {
   const now = LEVELS.find((l) => l.id === a.levelId) ?? null;
   const next = LEVELS.find((l) => l.position === (now?.position ?? 0) + 1) ?? null;
+  // Như máy chủ (TD-2): trường trống thì không gửi; hệ số và tên hạng kế lấy ở listCustomerLevels.
   return {
     points: a.balance,
-    level:
-      now === null ? null : { id: now.id, name: now.name, position: now.position, multiplierPct: now.multiplierPct },
+    ...(now === null ? {} : { level: { id: now.id, name: now.name, position: now.position } }),
     spent12m: a.spent12m,
-    spentToNextLevel: now === null || next === null ? null : Math.max(next.minSpent - a.spent12m, 0),
-    nextLevelName: now === null || next === null ? null : next.name,
+    ...(now === null || next === null ? {} : { spentToNextLevel: Math.max(next.minSpent - a.spent12m, 0) }),
   };
 }
 
 /** Các trường điểm, hạng ghép vào khách (danh sách và chi tiết), như máy chủ sẽ trả ở listCustomers, getCustomer. */
 export function diemCuaKhach(id: string) {
   const a = ACCOUNTS.get(id);
-  return a === undefined
-    ? { points: 0, level: null, spent12m: 0, spentToNextLevel: null, nextLevelName: null }
-    : nextOf(a);
+  return a === undefined ? { points: 0, spent12m: 0 } : nextOf(a);
 }
 export const hangCuaKhach = (id: string) => ACCOUNTS.get(id)?.levelId ?? null;
 
@@ -287,6 +284,7 @@ function saveSettings(body: Obj): Reply {
 const countOf = (levelId: string) => [...ACCOUNTS.values()].filter((a) => a.levelId === levelId).length;
 const levelOut = (l: Level) => ({ ...l, customers: countOf(l.id) });
 let recalcUntil = 0;
+const RECALC_JOB = "0195f3b2-00d1-7000-8000-000000000001";
 
 function saveLevel(id: string, body: Obj): Reply {
   const l = LEVELS.find((x) => x.id === id);
@@ -314,15 +312,11 @@ function saveLevel(id: string, body: Obj): Reply {
 }
 
 function recalc(): Reply {
-  if (Date.now() < recalcUntil) return ok({ changed: null }, 202);
+  // Như máy chủ: 202 {jobId}; đang chạy thì trả lại lượt đang chạy.
+  if (Date.now() < recalcUntil) return ok({ jobId: RECALC_JOB }, 202);
   recalcUntil = Date.now() + 4000;
-  let changed = 0;
-  for (const a of ACCOUNTS.values()) {
-    const now = pickLevel(a.spent12m, a.delivered)?.id ?? null;
-    if (now !== a.levelId) changed += 1;
-    a.levelId = now;
-  }
-  return ok({ changed }, 202);
+  for (const a of ACCOUNTS.values()) a.levelId = pickLevel(a.spent12m, a.delivered)?.id ?? null;
+  return ok({ jobId: RECALC_JOB }, 202);
 }
 
 function adjust(id: string, body: Obj): Answer {

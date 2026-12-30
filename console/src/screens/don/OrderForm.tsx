@@ -144,7 +144,7 @@ import {
   withCampaigns,
   type ChangedPrice,
 } from "./campaignLines";
-import { loyaltyOf, loyaltySettingsQuery, reloadLoyalty } from "../../shared/loyalty";
+import { levelsQuery, loyaltyOf, loyaltySettingsQuery, reloadLoyalty } from "../../shared/loyalty";
 import { RedeemField } from "./RedeemField";
 import { earnEstimate, orderPoints, readRedeem, redeemErrorText } from "./redeemRules";
 import { Block, CompactLine, FoldButton, countText } from "./compactBits";
@@ -467,7 +467,8 @@ export function OrderForm({
           : null;
   // Tiêu điểm tính trên tiền hàng sau chiết khấu và mã. Chương trình tắt hay chưa có số của khách: giữ số đơn đang có.
   const loyalty = useQuery(loyaltySettingsQuery).data;
-  const member = profile.data?.id !== pickedId ? null : loyaltyOf(profile.data);
+  const levels = useQuery(levelsQuery).data?.items;
+  const member = profile.data?.id !== pickedId ? null : loyaltyOf(profile.data, levels);
   const pointsLock =
     scope === undefined || scope.discounts
       ? null

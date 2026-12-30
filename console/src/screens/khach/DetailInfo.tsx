@@ -6,7 +6,7 @@ import type { Customer } from "../../api";
 import { CustomerBar } from "../../shared/CustomerBar";
 import { useQuery } from "@tanstack/react-query";
 import { LockedItems, Money, Section, StatusBadge, displayPhone, formatCount, formatDate } from "../../shared/khung";
-import { loyaltyOf, loyaltySettingsQuery } from "../../shared/loyalty";
+import { levelsQuery, loyaltyOf, loyaltySettingsQuery } from "../../shared/loyalty";
 import { isMasked } from "../../shared/phone";
 import { CustomerNotes } from "./CustomerNotes";
 
@@ -15,7 +15,7 @@ export const phonesOf = (c: Customer) => c.identities.filter((i) => i.kind === "
 export function DetailInfo({ c }: { c: Customer }) {
   const s = c.stats;
   const phones = phonesOf(c);
-  const loyalty = loyaltyOf(c);
+  const loyalty = loyaltyOf(c, useQuery(levelsQuery).data?.items);
   const program = useQuery(loyaltySettingsQuery);
   // Địa chỉ mặc định đứng đầu.
   const addresses = [...c.addresses].sort((a, b) => Number(b.isDefault) - Number(a.isDefault));

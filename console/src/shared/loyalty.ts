@@ -2,7 +2,14 @@
 // làm ở TD-1 đến TD-6, docs/plan/ky-thuat/tich-diem-may-chu.md). Nối API thì thay phần "API chờ" bằng client sinh.
 // Đường và thân ở phần đó là ĐỀ XUẤT theo plan kỹ thuật, chưa có trong openapi.yaml; bộ giả: console/qa/fakeTichDiem.ts.
 import type { QueryClient } from "@tanstack/react-query";
-import { getLoyaltySettings, putLoyaltySettings as putLoyaltySettingsApi } from "../api";
+import {
+  getLoyaltySettings,
+  listCustomerLevels,
+  putLoyaltySettings as putLoyaltySettingsApi,
+  recalcCustomerLevels,
+  updateCustomerLevel,
+  type CustomerLevel,
+} from "../api";
 import { client } from "../api/client.gen";
 import { unwrap } from "../app/errors";
 import { queryKey } from "../app/queryClient";
@@ -68,50 +75,25 @@ export const loyaltySettingsQuery = {
 export const putLoyaltySettings = (k: string, body: LoyaltySettings) =>
   unwrap(putLoyaltySettingsApi({ body, headers: { "Idempotency-Key": k } }));
 
-export interface CustomerLevel {
-  id: string;
-  /** 1 thấp nhất, 5 cao nhất. */
-  position: number;
-  name: string;
-  /** Tổng tiền 12 tháng nhỏ nhất để vào hạng; hạng 1 luôn là 0. */
-  minSpent: number;
-  multiplierPct: number;
-  /** Số khách đang ở hạng. */
-  customers: number;
-  version: number;
-}
+export type { CustomerLevel };
 
-/** GET /api/v1/customer-levels: quyền customer.read. `recalcRunning`: đang tính lại hạng cho cả shop. */
+/** Quyền customer.read. `recalcRunning`: đang tính lại hạng cho cả shop. */
 export const levelsQuery = {
   queryKey: key("levels"),
-  queryFn: () =>
-    unwrap(client.get<{ 200: { items: CustomerLevel[]; recalcRunning: boolean } }>({ url: "/api/v1/customer-levels" })),
+  queryFn: () => unwrap(listCustomerLevels()),
 };
 
-/** PATCH /api/v1/customer-levels/{id}: mức tiền phải tăng dần theo hạng → 422 level_order; lệch version → 409. */
+/** Mức tiền phải tăng dần theo hạng → 422 level_order; lệch version → 409. Đổi mức tiền thì máy chủ tự tính lại hạng. */
 export const updateLevel = (
   k: string,
   body: { id: string; version: number; name?: string; minSpent?: number; multiplierPct?: number },
 ) => {
   const { id, ...rest } = body;
-  return unwrap(
-    client.patch<{ 200: CustomerLevel }>({
-      url: "/api/v1/customer-levels/{id}",
-      path: { id },
-      body: rest,
-      headers: json(k),
-    }),
-  );
+  return unwrap(updateCustomerLevel({ path: { id }, body: rest, headers: { "Idempotency-Key": k } }));
 };
 
-/** POST /api/v1/customer-levels/recalc: chạy nền (202); đang chạy thì trả lại lần đang chạy. */
-export const recalcLevels = (k: string) =>
-  unwrap(
-    client.post<{ 202: { changed: number | null } }>({
-      url: "/api/v1/customer-levels/recalc",
-      headers: json(k),
-    }),
-  );
+/** Xếp việc tính lại hạng cho cả shop, chạy nền (202); đang chạy thì trả lại lượt đang chạy. Xong hay chưa: `recalcRunning`. */
+export const recalcLevels = (k: string) => unwrap(recalcCustomerLevels({ headers: { "Idempotency-Key": k } }));
 
 export type PointKind = "earn" | "earn_reversal" | "redeem" | "redeem_release" | "adjust";
 
@@ -167,27 +149,30 @@ const text = (o: object, k: string): string | null => {
 };
 
 /**
- * Điểm và hạng trên một khách của listCustomers, getCustomer. Hai API này sẽ trả `points`, `level`, `spent12m`,
- * `spentToNextLevel` (TD-2, TD-3); kiểu sinh chưa có nên tạm đọc bằng tay. Thiếu trường (máy chủ chưa lên) → 0 điểm,
- * chưa có hạng.
+ * Điểm và hạng trên một khách của listCustomers, getCustomer: `level`, `spent12m`, `spentToNextLevel` (TD-2), `points`
+ * (TD-3, đọc bằng tay tới khi kiểu sinh có). Hệ số và tên hạng kế không nằm trên khách: lấy từ `levels`
+ * (listCustomerLevels); chưa có `levels` thì hệ số ×1, không có tên hạng kế.
  */
-export function loyaltyOf(customer: object): CustomerPoints {
+export function loyaltyOf(customer: object, levels: readonly CustomerLevel[] = []): CustomerPoints {
   const raw: unknown = "level" in customer ? customer.level : null;
+  const id = typeof raw === "object" && raw !== null ? text(raw, "id") : null;
+  const full = levels.find((l) => l.id === id);
   const level =
-    typeof raw === "object" && raw !== null
+    typeof raw === "object" && raw !== null && id !== null
       ? {
-          id: text(raw, "id") ?? "",
+          id,
           name: text(raw, "name") ?? "",
           position: num(raw, "position") ?? 0,
-          multiplierPct: num(raw, "multiplierPct") ?? 100,
+          multiplierPct: full?.multiplierPct ?? 100,
         }
       : null;
+  const next = level === null ? undefined : levels.find((l) => l.position === level.position + 1);
   return {
     points: num(customer, "points") ?? 0,
     level,
     spent12m: num(customer, "spent12m") ?? 0,
     spentToNextLevel: num(customer, "spentToNextLevel"),
-    nextLevelName: text(customer, "nextLevelName"),
+    nextLevelName: next?.name ?? null,
   };
 }
 
