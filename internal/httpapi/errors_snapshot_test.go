@@ -545,6 +545,7 @@ func domainErrorSnapshot() []snapshotCase {
 		{"promotion.ErrRunInProgress", promotion.ErrRunInProgress, http.StatusConflict, "another_run_in_progress"},
 		{"promotion.ErrInvalidGiftSettings", promotion.ErrInvalidGiftSettings, http.StatusUnprocessableEntity, "invalid_gift_settings"},
 		{"promotion.ErrSettingOutOfRange", promotion.ErrSettingOutOfRange, http.StatusUnprocessableEntity, "setting_out_of_range"},
+		{"promotion.ErrPointsInsufficient", promotion.ErrPointsInsufficient, http.StatusConflict, "points_insufficient"},
 		{"promotion.ErrNotEditable", promotion.ErrNotEditable, http.StatusUnprocessableEntity, "not_editable"},
 		{"promotion.ErrNotADiscount", promotion.ErrNotADiscount, http.StatusUnprocessableEntity, "not_a_discount"},
 		{"promotion.ErrFlashItemExists", promotion.ErrFlashItemExists, http.StatusUnprocessableEntity, "already_exists"},
@@ -863,6 +864,7 @@ func domainErrorMembership() []membershipCase {
 		{"promotionError", promotionError, promotion.ErrFlashEnded},
 		{"promotionError", promotionError, promotion.ErrFlashInsufficient},
 		{"promotionError", promotionError, promotion.ErrSettingOutOfRange},
+		{"promotionError", promotionError, promotion.ErrPointsInsufficient},
 		{"queriesError", queriesError, queries.ErrInvalidInput},
 		{"queriesError", queriesError, queries.ErrMoveNotFound},
 	}

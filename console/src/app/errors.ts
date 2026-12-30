@@ -99,6 +99,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   address_incomplete: "Địa chỉ giao chưa đủ tỉnh, xã, số nhà",
   coupon_locked_after_use: "Mã đã có người dùng: chỉ đổi được tên, hạn cuối, số lượt, trạng thái",
   coupon_rejected: "Mã giảm giá không dùng được cho đơn này",
+  points_insufficient: "Khách chỉ có {balance} điểm",
   discount_needs_approval: "Mức giảm giá này cần người có quyền duyệt",
   identity_taken: "Thông tin này đã thuộc một khách khác",
   import_file_invalid: "Tệp nhập không dùng được. Tải lại tệp đúng mẫu",

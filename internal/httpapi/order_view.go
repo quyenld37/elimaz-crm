@@ -160,7 +160,7 @@ func orderRoutes() map[string]orderRule {
 func orderListRoutes() []string {
 	return []string{
 		"listOrders", "countOrders", "getTodo", "listDeletedOrders", "checkOrderDuplicates", "listOrderDuplicates", "listReturns",
-		"listCustomerPurchases", "getCustomerTimeline", "getConversationCustomerCard", "listStuckShipments",
+		"listCustomerPurchases", "listCustomerPointEntries", "getCustomerTimeline", "getConversationCustomerCard", "listStuckShipments",
 		"listCarrierCancelledShipments", "listShipmentsForReview", "listCallbackTasks", "listDispatchReviews",
 		"listOrderRequests", "countOrderRequests", "listPendingDrafts", "countLivePending", "getLiveCommentContext",
 		"countRefundObligations", "listCodStatements", "countCodStatements", "getCodStatement", "listCodDiscrepancies", "listCodOverdue", "listReconcileFindings",

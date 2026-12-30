@@ -84,6 +84,14 @@ type Handler interface {
 	//
 	// POST /api/v1/catalog/products/{id}/variants
 	AddVariant(ctx context.Context, req *AddVariantRequest, params AddVariantParams) (AddVariantRes, error)
+	// AdjustCustomerPoints implements adjustCustomerPoints operation.
+	//
+	// Chạy được cả khi chương trình tích điểm đang tắt. Trừ quá số đang có →
+	// 409 points_insufficient kèm balance, không ghi gì; số điểm bằng 0, lý do toàn khoảng
+	// trắng → 400 invalid_input; khách không có hay đã xóa → 404 not_found.
+	//
+	// POST /api/v1/customers/{id}/points/adjust
+	AdjustCustomerPoints(ctx context.Context, req *AdjustCustomerPointsRequest, params AdjustCustomerPointsParams) (AdjustCustomerPointsRes, error)
 	// ApplyCatalogImport implements applyCatalogImport operation.
 	//
 	// Cần thêm catalog.cost.read, vì tệp ghi được giá nhập; thiếu → 403 forbidden.
@@ -2221,6 +2229,13 @@ type Handler interface {
 	//
 	// GET /api/v1/customers/{id}/merge-candidates
 	ListCustomerMergeCandidates(ctx context.Context, params ListCustomerMergeCandidatesParams) (ListCustomerMergeCandidatesRes, error)
+	// ListCustomerPointEntries implements listCustomerPointEntries operation.
+	//
+	// Sổ chỉ ghi thêm. Không có order.read thì các dòng không có orderId, orderCode. Khách
+	// không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
+	//
+	// GET /api/v1/customers/{id}/point-entries
+	ListCustomerPointEntries(ctx context.Context, params ListCustomerPointEntriesParams) (ListCustomerPointEntriesRes, error)
 	// ListCustomerPurchases implements listCustomerPurchases operation.
 	//
 	// Cần cả customer.detail và order.read. Dòng sale là món khách đã nhận của đơn Thành

@@ -46,6 +46,9 @@ import type {
   AddVariantData,
   AddVariantErrors,
   AddVariantResponses,
+  AdjustCustomerPointsData,
+  AdjustCustomerPointsErrors,
+  AdjustCustomerPointsResponses,
   ApplyCatalogImportData,
   ApplyCatalogImportErrors,
   ApplyCatalogImportResponses,
@@ -954,6 +957,9 @@ import type {
   ListCustomerMergeCandidatesData,
   ListCustomerMergeCandidatesErrors,
   ListCustomerMergeCandidatesResponses,
+  ListCustomerPointEntriesData,
+  ListCustomerPointEntriesErrors,
+  ListCustomerPointEntriesResponses,
   ListCustomerPurchasesData,
   ListCustomerPurchasesErrors,
   ListCustomerPurchasesResponses,
@@ -3968,6 +3974,38 @@ export const listCustomerPurchases = <ThrowOnError extends boolean = false>(
   (options.client ?? client).get<ListCustomerPurchasesResponses, ListCustomerPurchasesErrors, ThrowOnError>({
     url: "/api/v1/customers/{id}/purchases",
     ...options,
+  });
+
+/**
+ * Sổ điểm của cả nhóm khách, mới nhất trước (TD-3)
+ *
+ * Sổ chỉ ghi thêm. Không có order.read thì các dòng không có orderId, orderCode. Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.
+ */
+export const listCustomerPointEntries = <ThrowOnError extends boolean = false>(
+  options: Options<ListCustomerPointEntriesData, ThrowOnError>,
+): RequestResult<ListCustomerPointEntriesResponses, ListCustomerPointEntriesErrors, ThrowOnError> =>
+  (options.client ?? client).get<ListCustomerPointEntriesResponses, ListCustomerPointEntriesErrors, ThrowOnError>({
+    url: "/api/v1/customers/{id}/point-entries",
+    ...options,
+  });
+
+/**
+ * Tặng, trừ điểm tay của khách (TD-3)
+ *
+ * Chạy được cả khi chương trình tích điểm đang tắt. Trừ quá số đang có → 409 points_insufficient kèm balance, không ghi
+ * gì; số điểm bằng 0, lý do toàn khoảng trắng → 400 invalid_input; khách không có hay đã xóa → 404 not_found.
+ *
+ */
+export const adjustCustomerPoints = <ThrowOnError extends boolean = false>(
+  options: Options<AdjustCustomerPointsData, ThrowOnError>,
+): RequestResult<AdjustCustomerPointsResponses, AdjustCustomerPointsErrors, ThrowOnError> =>
+  (options.client ?? client).post<AdjustCustomerPointsResponses, AdjustCustomerPointsErrors, ThrowOnError>({
+    url: "/api/v1/customers/{id}/points/adjust",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 
 /**

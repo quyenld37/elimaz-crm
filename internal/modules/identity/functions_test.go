@@ -199,7 +199,8 @@ func TestFunctions_States(t *testing.T) {
 		}
 	}
 	if state["Xem toàn bộ khách hàng"] != identity.FunctionLocked || state["Vận hành phiên Live"] != identity.FunctionLocked ||
-		state["Xóa phiếu XNK"] != identity.FunctionReady || state["Cài đặt tích điểm"] != identity.FunctionReady {
+		state["Xóa phiếu XNK"] != identity.FunctionReady || state["Cài đặt tích điểm"] != identity.FunctionReady ||
+		state["Tặng, trừ điểm của khách"] != identity.FunctionReady {
 		t.Errorf("trạng thái sai: %v", state)
 	}
 }

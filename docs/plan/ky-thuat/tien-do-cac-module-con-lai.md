@@ -251,7 +251,7 @@ Plan: `../tich-diem.md`, `tich-diem-may-chu.md`. Chủ shop giao triển khai 30
 | Màn 7 | Menu, quyền, tự kiểm | Opus | 🔄 Đang làm: đã tự kiểm, chờ chủ shop chốt | 30/12 | 24 ảnh ở `../bang-chung/tich-diem/` (1512 và 375) |
 | TD-1 | Cài đặt và hai quyền | Sonnet | ✅ Đã pass | 30/12 | Pull request 356: reviewer ĐẠT, CI xanh (15 check), đã gộp. Migration `0879_loyalty_permissions.sql` |
 | TD-2 | Hạng khách | Opus | 🔄 Đang làm | 30/12 | Pull request 367: reviewer ĐẠT, chờ CI |
-| TD-3 | Sổ điểm, số dư, tặng/trừ tay | Opus | ⬜ Chưa |  |  |
+| TD-3 | Sổ điểm, số dư, tặng/trừ tay | Opus | 🔄 Đang làm | 30/12 | Pull request 369: reviewer ĐẠT, chờ CI |
 | TD-4 | Cộng, trừ điểm theo đơn | Opus | ⬜ Chưa |  |  |
 | TD-5 | Tiêu điểm trong đơn | Opus | ⬜ Chưa |  |  |
 | TD-6 | Báo cáo doanh thu, kiểm hoa hồng CTV | Sonnet | ⬜ Chưa |  |  |

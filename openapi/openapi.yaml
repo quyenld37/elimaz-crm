@@ -4023,6 +4023,51 @@ paths:
                 $ref: "#/components/schemas/CustomerPurchasePage"
         default:
           $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/point-entries:
+    get:
+      operationId: listCustomerPointEntries
+      summary: 'Sổ điểm của cả nhóm khách, mới nhất trước (TD-3)'
+      description: 'Sổ chỉ ghi thêm. Không có order.read thì các dòng không có orderId, orderCode. Khách không có → 404 not_found; con trỏ hỏng → 400 invalid_input.'
+      x-permission: customer.detail
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listCustomerPointEntries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PointEntryPage"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/customers/{id}/points/adjust:
+    post:
+      operationId: adjustCustomerPoints
+      summary: 'Tặng, trừ điểm tay của khách (TD-3)'
+      description: |
+        Chạy được cả khi chương trình tích điểm đang tắt. Trừ quá số đang có → 409 points_insufficient kèm balance, không ghi
+        gì; số điểm bằng 0, lý do toàn khoảng trắng → 400 invalid_input; khách không có hay đã xóa → 404 not_found.
+      x-permission: customer.points.adjust
+      parameters:
+        - $ref: "#/components/parameters/CustomerID"
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdjustCustomerPointsRequest"
+      responses:
+        "200":
+          description: adjustCustomerPoints
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPointsBalance"
+        default:
+          $ref: "#/components/responses/Error"
   /api/v1/customers/{id}/notes:
     post:
       operationId: addCustomerNote
@@ -15356,6 +15401,7 @@ components:
         - address_incomplete
         - coupon_locked_after_use
         - coupon_rejected
+        - points_insufficient
         - discount_needs_approval
         - identity_taken
         - import_file_invalid
@@ -15587,6 +15633,9 @@ components:
           type: integer
           format: int32
           description: Chỉ có ở insufficient_stock — số còn làm được của biến thể đó (xuất hàng lỗi là số hàng lỗi, không quá phần trên kệ); ở out_of_stock — số có thể bán hiện tại; ở stock_short — tồn thực còn cho dòng giữ hàng bị chặn (kiểm kho đã ghi thấp hơn phần giữ)
+        balance:
+          type: integer
+          description: Chỉ có ở points_insufficient — số điểm khách đang có (TD-3)
         ownerId:
           type: string
           format: uuid
@@ -22578,6 +22627,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CustomerTagLink"
+        points:
+          type: integer
+          description: Điểm tích lũy của cả nhóm hồ sơ; luôn có (TD-3)
         version:
           type: integer
           format: int64
@@ -22617,6 +22669,9 @@ components:
           enum: [code, phone, phone_tail, name]
         stats:
           $ref: "#/components/schemas/CustomerStats"
+        points:
+          type: integer
+          description: Điểm tích lũy của cả nhóm hồ sơ; luôn có (TD-3)
         birthday:
           type: string
           format: date
@@ -22635,6 +22690,49 @@ components:
           format: int64
           maximum: 9007199254740991
           description: Còn bao nhiêu tiền nữa lên hạng kế; không có khi chưa có hạng hay đã ở hạng cao nhất
+    PointEntryKind:
+      type: string
+      description: 'earn: đơn giao thành công; earn_reversal: trừ lại điểm đã cộng; redeem: tiêu điểm; redeem_release: trả lại điểm đã tiêu; adjust: tặng, trừ tay'
+      enum: [earn, earn_reversal, redeem, redeem_release, adjust]
+    PointEntry:
+      type: object
+      required: [id, createdAt, kind, points, shortfall, balance]
+      properties:
+        id: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        kind:
+          $ref: "#/components/schemas/PointEntryKind"
+        points: {type: integer, description: 'Phần định ghi: dương là cộng, âm là trừ'}
+        shortfall:
+          type: integer
+          minimum: 0
+          description: 'Phần trừ không thực hiện được vì khách hết điểm; số dư đổi thật là points + shortfall'
+        balance: {type: integer, description: Điểm của khách (cả nhóm hồ sơ) sau dòng này}
+        orderId:
+          type: string
+          format: uuid
+          description: Không có khi dòng không gắn đơn, hay người xem không được thấy đơn đó (thiếu order.read, ngoài giới hạn xem đơn)
+        orderCode: {type: string, description: Đi cùng orderId}
+        reason: {type: string, description: Lý do người tặng, trừ đã gõ}
+        actorName: {type: string, description: Người làm; không có khi máy tự ghi}
+    PointEntryPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/PointEntry"}}
+        nextCursor: {type: string}
+    AdjustCustomerPointsRequest:
+      type: object
+      additionalProperties: false
+      required: [points, reason]
+      properties:
+        points: {type: integer, minimum: -100000, maximum: 100000, description: 'Dương là tặng, âm là trừ; khác 0'}
+        reason: {type: string, minLength: 1, maxLength: 200}
+    CustomerPointsBalance:
+      type: object
+      required: [balance]
+      properties:
+        balance: {type: integer, description: Điểm của khách sau khi ghi}
     CustomerPage:
       type: object
       required: [items]

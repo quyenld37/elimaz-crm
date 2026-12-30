@@ -48,6 +48,8 @@ nối kênh…) hay quản trị nhân viên, vai trò, nền tảng là loại 
   hồ sơ khách nên chỉ trả khi có thêm `customer.detail` (từ PQ-1, trước là `customer.read`) và `order.update`.
 - **Lịch sử mua của khách** (KH-3): `GET /api/v1/customers/{id}/purchases` cần cả `customer.detail` (route) và
   `order.read` (handler `ListCustomerPurchases`), vì trả dữ liệu đơn. Thiếu một trong hai → 403 `forbidden`.
+- **Sổ điểm của khách** (TD-3): `GET /api/v1/customers/{id}/point-entries` cần `customer.detail`. Thiếu `order.read`, hay
+  đơn ngoài giới hạn xem đơn (PQ-5): dòng vẫn hiện, không có `orderId`, `orderCode` (handler `ListCustomerPointEntries`).
 - **Thẻ khách cạnh khung chat** (HC-2): `GET /api/v1/conversations/{id}/customer-card` cần `conversation.read` (route),
   nhưng SĐT, chỉ số mua và gợi ý gộp chỉ có khi có thêm `customer.read` (thiếu: không SĐT, chỉ số bằng 0), ba khối đơn
   chỉ có khi có thêm `order.read` (thiếu: danh sách rỗng) và chỉ gồm đơn trong
@@ -168,7 +170,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `fulfillment.ship` | theo đích: warehouse | M1 | owner, controller, cs_lead, cs, director | Tạo, gửi vận đơn từ kho được giao |
 | `customer.read` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Xem, tìm danh sách khách (hồ sơ cần `customer.detail`) |
 | `customer.write` | none | M2 | owner, controller, store_manager, cashier, cs_lead, director | Sửa hồ sơ khách, danh tính, địa chỉ, ghi chú, gắn nhãn |
-| `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng; lịch sử mua cần thêm `order.read` |
+| `customer.detail` | none | Phân quyền PQ-1 | owner, controller, cs_lead, director | Xem hồ sơ khách, dòng thời gian, thống kê giao hàng, sổ điểm; lịch sử mua cần thêm `order.read` |
 | `customer.create` | none | Phân quyền PQ-1 | owner, controller, director | Thêm khách hàng |
 | `customer.delete` | none | Phân quyền PQ-1 | owner | Xóa, khôi phục khách; xem danh sách khách đã xóa |
 | `customer.phone.read` | none | Phân quyền PQ-6 | owner | Xem đủ SĐT khách ở mọi API, phiếu in và tệp xuất; thiếu thì chỉ thấy 4 số cuối (xem mục "Che SĐT khách") |
@@ -178,7 +180,7 @@ ADR-50; màn "Phân quyền" và "Nhân viên" của bàn điều khiển.
 | `customer.merge` | none | M2 | owner | Gộp hai khách, hoàn tác gộp |
 | `customer.import` | none | M2 | owner | Nhập khách bằng tệp Excel |
 | `customer.tags.manage` | none | M2 | owner | Tạo, sửa nhãn khách và quy tắc nhãn |
-| `customer.points.adjust` | none | Tích điểm TD-1 | owner | Tặng, trừ điểm tay của khách; mặc định chỉ Chủ. Dòng "Tặng, trừ điểm của khách" ở màn Phân quyền mở cùng API ở TD-3 |
+| `customer.points.adjust` | none | Tích điểm TD-1 | owner | Tặng, trừ điểm tay của khách; mặc định chỉ Chủ, cấp thêm cho ai thì tích dòng "Tặng, trừ điểm của khách" ở màn Phân quyền |
 | `order.update` | none | M2 | owner, data_entry, controller, reconciler, store_manager, cashier, cs_lead, cs, stock_keeper, stock_staff, director | Sửa đơn (kiểm phiên bản); ghi chú cần `order.note`, đổi giảm tay cần thêm `order.discount`, đổi giá bán cần thêm `order.price` |
 | `order.confirm` | none | M2 | owner, controller, cs_lead, cs | Xác nhận đơn, chốt đơn nháp, mở lại đơn đã hủy (ADR-51) |
 | `order.cancel` | none | M2 | owner, controller, cs_lead, cs, director | Hủy đơn, xử lý yêu cầu hủy, đặt trạng thái chờ khách; hủy đơn đã gửi hãng cần thêm `fulfillment.cancel` ở kho của đơn (PQ-1) |
