@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"elimaz.com.vn/crm/internal/modules/customer"
@@ -79,11 +80,12 @@ func phoneExempt() map[string]string {
 	}
 }
 
-// phoneSearch: route có ô tìm q khớp cả SĐT khách.
+// phoneSearch: route có ô tìm khớp cả SĐT khách (phoneSearchParams).
 func phoneSearch() map[string]bool {
 	return map[string]bool{
 		"listOrders": true, "countOrders": true, "listReturns": true, "listOrderRequests": true, "listCustomers": true,
 		"listConversations": true, "listCareTasks": true, "listCareHistory": true, "listCareWaits": true,
+		"listPosSales": true,
 	}
 }
 
@@ -114,10 +116,13 @@ func phoneGate(d Deps, rt Route, next http.Handler) http.Handler {
 	})
 }
 
-// phoneSearchAllowed: không ô q nào là một phần của SĐT dài hơn hay ngắn hơn 4 số cuối.
+// phoneSearchParams là tên các ô tìm khớp SĐT: q của các danh sách, customer và phone của hóa đơn tại quầy.
+func phoneSearchParams() []string { return []string{"q", "customer", "phone"} }
+
+// phoneSearchAllowed: không ô tìm nào là một phần của SĐT dài hơn hay ngắn hơn 4 số cuối.
 func phoneSearchAllowed(query url.Values) bool {
-	for _, q := range query["q"] {
-		if customer.ProbesPhone(q) {
+	for _, name := range phoneSearchParams() {
+		if slices.ContainsFunc(query[name], customer.ProbesPhone) {
 			return false
 		}
 	}

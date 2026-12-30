@@ -14744,6 +14744,101 @@ paths:
                 $ref: "#/components/schemas/PosClosedShift"
         default:
           $ref: "#/components/responses/Error"
+  # ---- Hóa đơn bán tại quầy (PR Q-3).
+  /api/v1/pos/sales:
+    get:
+      operationId: listPosSales
+      summary: 'Hóa đơn bán tại quầy, mới nhất trước; mọi điều kiện lọc là "và"'
+      description: Người có pos.sell xem mọi hóa đơn của quầy, không theo giới hạn Page.
+      x-permission: pos.sell
+      parameters:
+        - name: code
+          in: query
+          required: false
+          description: Một phần mã hóa đơn
+          schema: {type: string, maxLength: 50}
+        - name: phone
+          in: query
+          required: false
+          description: SĐT khách, đủ số; sai dạng → 422 invalid_phone
+          schema: {type: string, maxLength: 30}
+        - name: customer
+          in: query
+          required: false
+          description: Tên, SĐT, 4 số cuối hay mã khách. Người không được xem SĐT chỉ tìm được bằng đủ số hay 4 số cuối
+          schema: {type: string, maxLength: 100}
+        - name: product
+          in: query
+          required: false
+          description: Tên hàng, mã hàng hay mã mẫu
+          schema: {type: string, maxLength: 100}
+        - name: createdFrom
+          in: query
+          required: false
+          schema: {type: string, format: date-time}
+        - name: createdTo
+          in: query
+          required: false
+          description: Không tính đúng lúc này
+          schema: {type: string, format: date-time}
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: listPosSales
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosBillPage"
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      operationId: createPosSale
+      summary: 'Bán tại quầy: lập hóa đơn kênh store, thu đủ tiền, trừ tồn và giao xong trong một lần'
+      description: |
+        Chưa mở ca → 409 shift_not_open; ca mở từ hôm trước → 409 shift_stale. unitPrice khác giá đang chạy mà không có
+        priceTyped → 409 campaign_changed kèm campaignPrices; có priceTyped thì cần order.price, không → 403 forbidden.
+        lineDiscount, orderDiscount khác 0 cần order.discount, không → 403 forbidden. Mã giảm giá bị từ chối → 422
+        coupon_rejected. couponDiscount hay grandTotal khác số máy chủ tính → 409 quote_changed. Thu thiếu, hay tendered
+        ít hơn cash → 422 payment_short; thu thừa → 422 invalid_input. Không đủ hàng → 409 out_of_stock (quầy không bán âm).
+      x-permission: pos.sell
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePosSaleRequest"
+      responses:
+        "201":
+          description: createPosSale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosSale"
+        default:
+          $ref: "#/components/responses/Error"
+  /api/v1/pos/sales/{id}:
+    get:
+      operationId: getPosSale
+      summary: Chi tiết một hóa đơn bán tại quầy
+      description: Không có, của cửa hàng khác, hay đơn không bán ở quầy → 404.
+      x-permission: pos.sell
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        "200":
+          description: getPosSale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosBill"
+        default:
+          $ref: "#/components/responses/Error"
 
 components:
   parameters:
@@ -15550,9 +15645,12 @@ components:
         - sku_taken
         # Bán tại quầy (PR Q-2)
         - note_required
+        - payment_short
         - shift_already_open
         - shift_changed
         - shift_closed
+        - shift_not_open
+        - shift_stale
         # Kho (M1-28, M1-29, M1-35)
         - document_not_draft
         - document_not_editable
@@ -34738,6 +34836,195 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AffiliateDayRow"
+    # Hóa đơn bán tại quầy (PR Q-3)
+    CreatePosSaleRequest:
+      type: object
+      additionalProperties: false
+      required: [lines, orderDiscount, couponDiscount, grandTotal, payment]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required: [variantId, qty, unitPrice, lineDiscount]
+            properties:
+              variantId: {type: string, format: uuid}
+              qty: {type: integer, format: int32, minimum: 1, maximum: 10000}
+              unitPrice:
+                $ref: "#/components/schemas/Money"
+              priceTyped:
+                type: boolean
+                description: true khi unitPrice do nhân viên gõ (cần order.price); bỏ trống là giá màn hình lấy từ máy chủ, đã trừ chiến dịch
+              lineDiscount:
+                $ref: "#/components/schemas/Money"
+        orderDiscount:
+          $ref: "#/components/schemas/Money"
+        couponCode: {type: string, minLength: 1, maxLength: 32}
+        couponDiscount:
+          $ref: "#/components/schemas/Money"
+        grandTotal:
+          $ref: "#/components/schemas/Money"
+        payment:
+          type: object
+          additionalProperties: false
+          required: [cash, bankTransfer, tendered]
+          description: cash là tiền mặt shop giữ lại, tendered là tiền mặt khách đưa; cash + bankTransfer = grandTotal
+          properties:
+            cash:
+              $ref: "#/components/schemas/Money"
+            bankTransfer:
+              $ref: "#/components/schemas/Money"
+            tendered:
+              $ref: "#/components/schemas/Money"
+        sellerId:
+          type: string
+          format: uuid
+          description: Nhân viên bán hàng (người phụ trách của đơn); bỏ trống là người lập
+        note: {type: string, maxLength: 500}
+        customer:
+          type: object
+          additionalProperties: false
+          description: >-
+            Không customerId, phone, name → Khách lẻ. Có customerId thì dùng hồ sơ đó. Có phone thì tìm theo số, chưa có thì tạo
+            khách với name, gender, birthday; chỉ có name thì tạo khách không SĐT. gender, birthday chỉ ghi khi tạo khách mới
+          properties:
+            customerId: {type: string, format: uuid}
+            phone:
+              $ref: "#/components/schemas/PhoneInput"
+            name: {type: string, minLength: 1, maxLength: 120}
+            gender: {type: string, enum: [female, male, other]}
+            birthday: {type: string, format: date}
+            address:
+              type: string
+              maxLength: 500
+              description: >-
+                Địa chỉ gõ tay, không có mã tỉnh, xã nên thêm thành một ghi chú "Địa chỉ: …" ở hồ sơ khách; Khách lẻ thì bỏ qua
+            sourceId:
+              type: string
+              format: uuid
+              description: Nguồn đơn (traffic source)
+            note:
+              type: string
+              maxLength: 4000
+              description: Thêm thành một ghi chú ở hồ sơ khách; Khách lẻ thì bỏ qua
+    PosSale:
+      type: object
+      required: [orderId, code, grandTotal]
+      properties:
+        orderId: {type: string, format: uuid}
+        code: {type: string}
+        grandTotal:
+          $ref: "#/components/schemas/Money"
+    PosBillLine:
+      type: object
+      required: [id, variantId, sku, name, color, size, unitPrice, qty, discount, total, netTotal, returnedQty, refunded]
+      properties:
+        id: {type: string, format: uuid, description: Mã dòng của hóa đơn (dùng khi trả hàng)}
+        variantId: {type: string, format: uuid}
+        sku: {type: string}
+        name: {type: string}
+        color: {type: string}
+        size: {type: string}
+        thumbnail:
+          $ref: "#/components/schemas/ProductCover"
+        unitPrice:
+          $ref: "#/components/schemas/Money"
+          description: Đã trừ giảm chiến dịch
+        qty: {type: integer, format: int64}
+        discount:
+          $ref: "#/components/schemas/Money"
+          description: Giảm tay của dòng
+        total:
+          $ref: "#/components/schemas/Money"
+          description: qty × unitPrice − discount
+        netTotal:
+          $ref: "#/components/schemas/Money"
+          description: Tiền khách thật trả cho dòng, sau cả giảm hóa đơn và mã giảm giá
+        returnedQty: {type: integer, format: int64, description: Số đã trả lại}
+        refunded:
+          $ref: "#/components/schemas/Money"
+    PosBill:
+      type: object
+      required: [id, code, createdAt, createdByName, sellerName, customerName, lines, goods, orderDiscount, couponDiscount,
+        grandTotal, payment, note, shiftId, shiftOpenedAt, returnState, returns, history]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        createdAt: {type: string, format: date-time}
+        createdByName: {type: string}
+        sellerName: {type: string}
+        customerId: {type: string, format: uuid, description: Hồ sơ gốc của khách; không có là Khách lẻ}
+        customerCode: {type: string}
+        customerName: {type: string, description: Rỗng là Khách lẻ}
+        customerPhone: {type: string}
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosBillLine"
+        goods:
+          $ref: "#/components/schemas/Money"
+          description: Tổng total các dòng
+        orderDiscount:
+          $ref: "#/components/schemas/Money"
+        couponCode: {type: string}
+        couponDiscount:
+          $ref: "#/components/schemas/Money"
+        grandTotal:
+          $ref: "#/components/schemas/Money"
+        payment:
+          type: object
+          required: [cash, bankTransfer, tendered, change, returnCredit]
+          properties:
+            cash:
+              $ref: "#/components/schemas/Money"
+            bankTransfer:
+              $ref: "#/components/schemas/Money"
+            tendered:
+              $ref: "#/components/schemas/Money"
+            change:
+              $ref: "#/components/schemas/Money"
+            returnCredit:
+              $ref: "#/components/schemas/Money"
+        note: {type: string}
+        shiftId: {type: string, format: uuid}
+        shiftOpenedAt: {type: string, format: date-time}
+        returnState:
+          type: string
+          enum: [none, partial, full]
+        returns:
+          type: array
+          description: Phiếu trả của hóa đơn, cũ trước
+          items:
+            type: object
+            required: [id, code, refundAmount, createdAt]
+            properties:
+              id: {type: string, format: uuid}
+              code: {type: string}
+              refundAmount:
+                $ref: "#/components/schemas/Money"
+              createdAt: {type: string, format: date-time}
+        history:
+          type: array
+          description: Cũ trước
+          items:
+            type: object
+            required: [at, byName, text]
+            properties:
+              at: {type: string, format: date-time}
+              byName: {type: string}
+              text: {type: string}
+    PosBillPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosBill"
+        nextCursor: {type: string}
     # Sổ ca bán tại quầy (PR Q-2)
     PosShift:
       type: object

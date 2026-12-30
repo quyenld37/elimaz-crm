@@ -319,6 +319,33 @@ func TestEarn_Delivered(t *testing.T) {
 	}
 }
 
+// Hóa đơn tại quầy: khách có hồ sơ được cộng như đơn thường, khách lẻ thì không (mọi khách lẻ chung một hồ sơ).
+func TestEarn_StoreSale(t *testing.T) {
+	t.Parallel()
+	e := newEarnEnv(t)
+	sell := func(c customer.OrderCustomerInput) {
+		in := order.StoreSaleInput{IdempotencyKey: uuid.New(), Lines: e.goods(450_000), Customer: c}
+		e.must(func(tx pgx.Tx) error {
+			w := e.orders()
+			res, err := w.CreateStoreSale(t.Context(), tx, in, e.by(""), e.now)
+			if err != nil {
+				return err //nolint:wrapcheck // test
+			}
+			if err := w.ApplyPaymentTotals(t.Context(), tx, e.shop.Seller, res.Order.ID, res.Order.GrandTotal, e.by(""), e.now); err != nil {
+				return err //nolint:wrapcheck // test
+			}
+			return w.CompleteStoreSale(t.Context(), tx, e.shop.Seller, res.Order.ID, e.by(""), e.now)
+		})
+		e.feed()
+	}
+	sell(customer.OrderCustomerInput{WalkIn: true})
+	if n := e.count(`SELECT count(*) FROM promotion.point_entries`); n != 0 {
+		t.Errorf("khách lẻ có %d dòng điểm", n)
+	}
+	sell(customer.OrderCustomerInput{CustomerID: &e.cust})
+	e.wantBook("khách có hồ sơ", "earn 45/0=45")
+}
+
 // Cùng sự kiện giao lại nhiều lần, kể cả cùng lúc: một dòng.
 func TestEarn_Replay(t *testing.T) {
 	t.Parallel()

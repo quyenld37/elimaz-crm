@@ -316,7 +316,7 @@ func queriesError(err error) (status int, code string, ok bool) {
 	if errors.Is(err, queries.ErrInvalidInput) {
 		return http.StatusBadRequest, codeInvalidInput, true
 	}
-	if errors.Is(err, queries.ErrMoveNotFound) {
+	if errors.Is(err, queries.ErrMoveNotFound) || errors.Is(err, queries.ErrPosSaleNotFound) {
 		return http.StatusNotFound, codeNotFound, true
 	}
 	return 0, "", false

@@ -16,4 +16,12 @@ var (
 	ErrShiftChanged = errors.New("pos: số của ca vừa đổi")
 	// ErrNoteRequired: tiền đếm được lệch với máy tính mà chưa ghi chú.
 	ErrNoteRequired = errors.New("pos: tiền lệch phải có ghi chú")
+	// ErrShiftNotOpen: bán hàng khi cửa hàng chưa mở ca.
+	ErrShiftNotOpen = errors.New("pos: chưa mở ca")
+	// ErrShiftStale: ca mở từ hôm trước (giờ Việt Nam) chưa kết, không bán vào được.
+	ErrShiftStale = errors.New("pos: ca hôm trước chưa kết")
+	// ErrPaymentShort: tiền khách trả chưa đủ tiền hóa đơn.
+	ErrPaymentShort = errors.New("pos: khách trả chưa đủ tiền")
+	// ErrTotalsChanged: tiền giảm của mã hay tổng tiền màn hình gửi khác số máy chủ tính.
+	ErrTotalsChanged = errors.New("pos: tổng tiền vừa đổi")
 )

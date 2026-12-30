@@ -43,7 +43,7 @@ func (w Writer) applyCoupon(ctx context.Context, tx pgx.Tx, p prepared, d drafte
 		promotion.OrderRef{TenantID: a.TenantID, ID: orderID, Version: d.version},
 		promotion.EvalInput{
 			Base: base, Channel: p.channel, CustomerID: cust.CustomerID,
-			CustomerRootID: cust.RootID, Phone: phone, SellerID: p.seller, Now: now,
+			CustomerRootID: cust.RootID, Phone: phone, SellerID: p.seller, Now: now, WalkIn: cust.WalkIn,
 		})
 	if err != nil {
 		return fmt.Errorf("dùng mã giảm giá: %w", err)
