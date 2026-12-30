@@ -535,6 +535,9 @@ import type {
   GetCodStatementData,
   GetCodStatementErrors,
   GetCodStatementResponses,
+  GetCodStatementTemplateData,
+  GetCodStatementTemplateErrors,
+  GetCodStatementTemplateResponses,
   GetConversationCustomerCardData,
   GetConversationCustomerCardErrors,
   GetConversationCustomerCardResponses,
@@ -6003,6 +6006,17 @@ export const importCodStatement = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * Tải tệp mẫu bảng kê COD (.xlsx của định dạng elimaz_v1: dòng 1 tiêu đề, dòng 2 ví dụ) để điền rồi nhập (DS-2)
+ */
+export const getCodStatementTemplate = <ThrowOnError extends boolean = false>(
+  options?: Options<GetCodStatementTemplateData, ThrowOnError>,
+): RequestResult<GetCodStatementTemplateResponses, GetCodStatementTemplateErrors, ThrowOnError> =>
+  (options?.client ?? client).get<GetCodStatementTemplateResponses, GetCodStatementTemplateErrors, ThrowOnError>({
+    url: "/api/v1/cod-statements/template",
+    ...options,
+  });
+
+/**
  * Số bảng kê theo trạng thái cho thẻ lọc (Chờ chốt, Đang xử lý, Lỗi tệp, Đã chốt), cùng phạm vi người bán và tài khoản hãng như danh sách (Task 647, B7)
  */
 export const countCodStatements = <ThrowOnError extends boolean = false>(
@@ -6025,7 +6039,7 @@ export const getCodStatement = <ThrowOnError extends boolean = false>(
   });
 
 /**
- * Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng (Task M3-32)
+ * Chốt bảng kê đã khớp khi version còn khớp (sai → 409 statement_changed): ghi tiền về cho từng dòng; không dòng nào khớp vận đơn → 409 statement_nothing_to_post (Task M3-32, DS-4)
  */
 export const confirmCodStatement = <ThrowOnError extends boolean = false>(
   options: Options<ConfirmCodStatementData, ThrowOnError>,

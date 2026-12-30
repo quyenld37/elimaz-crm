@@ -197,6 +197,7 @@ var Routes = []Route{
 	{Method: "GET", Pattern: "GET /api/v1/cod-statements", OperationID: "listCodStatements", Permission: "cash.cod.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/cod-statements", OperationID: "importCodStatement", Permission: "cash.statements.import", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/cod-statements/counts", OperationID: "countCodStatements", Permission: "cash.cod.read", Auth: "access"},
+	{Method: "GET", Pattern: "GET /api/v1/cod-statements/template", OperationID: "getCodStatementTemplate", Permission: "cash.statements.import", Auth: "access"},
 	{Method: "GET", Pattern: "GET /api/v1/cod-statements/{id}", OperationID: "getCodStatement", Permission: "cash.cod.read", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/cod-statements/{id}/confirm", OperationID: "confirmCodStatement", Permission: "cash.statements.confirm", Write: true, IdempotencyMode: "required", Auth: "access"},
 	{Method: "POST", Pattern: "POST /api/v1/cod/adjustments", OperationID: "createCodAdjustment", Permission: "cash.adjust", Write: true, IdempotencyMode: "required", Auth: "access"},
