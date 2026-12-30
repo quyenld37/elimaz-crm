@@ -788,6 +788,11 @@ export function OrderForm({
   const submit = async (print: boolean): Promise<unknown> => {
     const main = await saveMain();
     if ("error" in main) return main.error;
+    // Số điểm tiêu đổi thì số dư của khách đổi: tải lại hồ sơ khách và sổ điểm.
+    if (pointsPatch.pointsRedeemed !== undefined) {
+      void qc.invalidateQueries({ queryKey: queryKey("customer.changed") });
+      reloadLoyalty(qc);
+    }
     let saved = main.order;
     keepParcel({ ...saved, shippingDraft: order?.shippingDraft }, rawParcel);
     const problems: string[] = main.changed
