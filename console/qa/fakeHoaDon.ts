@@ -421,7 +421,7 @@ const pendingAdjusts = (sale: Invoice) =>
 const orderDelivered = (i: Invoice) =>
   i.orderGone !== true && (orderFacts(i.orderId)?.status ?? "delivered") === "delivered";
 
-/** Xóa: hóa đơn bán nháp, cần xử lý đi cùng các điều chỉnh còn chờ của nó, tất cả tính vào done; điều chỉnh chọn riêng bị bỏ qua. */
+/** Xóa: hóa đơn bán nháp, cần xử lý đi cùng các điều chỉnh còn chờ của nó (có trong lô thì tính vào done); điều chỉnh chọn riêng bị bỏ qua. */
 function deleteMany(picked: string[]): Reply {
   const skipped: { ref: string; code: string }[] = [];
   const gone = new Set<string>();
@@ -430,7 +430,7 @@ function deleteMany(picked: string[]): Reply {
     if (i === undefined) skipped.push({ ref: "", code: "not_found" });
     else if (i.kind === "adjust") {
       const sale = INVOICES.find((x) => x.kind === "sale" && x.orderId === i.orderId);
-      const withSale = sale !== undefined && picked.includes(sale.id) && locked(sale) === undefined;
+      const withSale = sale !== undefined && picked.includes(sale.id) && locked(sale) === undefined && sale.status !== "skipped";
       if (!withSale || locked(i) !== undefined) skipped.push({ ref: i.ref, code: locked(i) ?? "invoice_not_draft" });
     } else if (locked(i) !== undefined || i.status === "skipped") {
       skipped.push({ ref: i.ref, code: locked(i) ?? "invoice_not_draft" });
@@ -440,7 +440,9 @@ function deleteMany(picked: string[]): Reply {
     }
   }
   INVOICES = INVOICES.filter((i) => !gone.has(i.id));
-  return ok({ done: gone.size, skipped });
+  // Điều chỉnh đi theo hóa đơn bán mà không nằm trong lô thì vẫn bị xóa nhưng không tính vào done.
+  const adjustsOutside = [...gone].filter((id) => !picked.includes(id)).length;
+  return ok({ done: gone.size - adjustsOutside, skipped });
 }
 
 /** Tạo lại: đơn không còn Thành công thì xóa hóa đơn (tính vào done và deleted) khi người gọi có quyền xóa nháp. */
@@ -456,7 +458,7 @@ function rebuildMany(picked: string[], canDelete: boolean): Reply {
         : (locked(i) ??
           (i.kind === "adjust" && INVOICES.find((o) => o.ref === i.origin?.ref)?.status !== "issued"
             ? "invoice_blocked"
-            : i.kind === "sale" && !orderDelivered(i) && !canDelete
+            : i.kind === "sale" && !orderDelivered(i) && (!canDelete || i.status === "skipped")
               ? "invoice_order_not_delivered"
               : undefined));
     if (i === undefined || code !== undefined) {
@@ -467,7 +469,9 @@ function rebuildMany(picked: string[], canDelete: boolean): Reply {
       done += 1;
       deleted += 1;
     } else {
-      INVOICES = INVOICES.map((x) => (x.id === id ? rebuilt(i) : x));
+      // Hóa đơn bán dựng lại theo phần khách còn giữ nên các điều chỉnh còn chờ của nó bị xóa.
+      const gone = new Set(i.kind === "sale" ? pendingAdjusts(i).map((a) => a.id) : []);
+      INVOICES = INVOICES.filter((x) => !gone.has(x.id)).map((x) => (x.id === id ? rebuilt(i) : x));
       done += 1;
     }
   }
