@@ -4575,6 +4575,10 @@ export type PointEntry = {
      */
     orderCode?: string;
     /**
+     * Vì sao trừ lại hay trả lại điểm của đơn: returned khách trả hàng; carrier_return hãng hoàn hàng; cancelled đơn hủy; delivery_reversed hãng sửa lại là chưa giao. Không có ở dòng khác
+     */
+    cause?: 'returned' | 'carrier_return' | 'cancelled' | 'delivery_reversed';
+    /**
      * Lý do người tặng
      */
     reason?: string;

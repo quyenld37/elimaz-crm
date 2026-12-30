@@ -227,6 +227,9 @@ func viewReadExceptions() map[string][]string {
 		// nhập gói promotion, order (promotion, order đã nhập inventory: nhập ngược sẽ thành vòng).
 		// Tên xã của địa chỉ lấy hàng của kho (màn Cài đặt chung) mà không nhập gói customer.
 		"inventory": {"promotion.flash_sales_v", "promotion.flash_sale_items_v", "ord.order_items_v", "customer.admin_units_v"},
+		// promotion cộng, trừ điểm theo trạng thái và hàng trả của đơn (TD-4) mà không nhập gói order (order đã nhập
+		// promotion: nhập ngược sẽ thành vòng).
+		"promotion": {"ord.orders_v", "ord.order_items_v", "ord.returns_v", "ord.return_items_v"},
 		// affiliate chỉ nghe sự kiện order.*, đọc lại số của đơn, khách, COD qua view, không nhập gói nào (Task 282).
 		"affiliate": {
 			"ord.orders_v", "ord.order_items_v", "ord.order_status_history_v", "ord.returns_v", "ord.return_items_v",

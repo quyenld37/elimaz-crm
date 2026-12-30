@@ -54,3 +54,11 @@ func CreditPoints(ctx context.Context, tx pgx.Tx, customerID uuid.UUID, m PointM
 func DebitPoints(ctx context.Context, tx pgx.Tx, members []uuid.UUID, m PointMove, allowShortfall bool) (int, error) {
 	return debit(ctx, tx, members, m, allowShortfall)
 }
+
+// PointsConsumer trả consumer cộng, trừ điểm theo đơn với đồng hồ now.
+//
+//nolint:ireturn // test: consumer chưa xuất, gói ngoài dùng qua events.Consumer
+func PointsConsumer(now func() time.Time) events.Consumer { return pointsConsumer{now: now} }
+
+// PointsDelta cho test quy luật của phần chênh.
+func PointsDelta(target, points, shortfall int) int { return pointsDelta(target, points, shortfall) }

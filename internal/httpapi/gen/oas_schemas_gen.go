@@ -48295,6 +48295,52 @@ func (o OptPhoneInput) Or(d PhoneInput) PhoneInput {
 	return d
 }
 
+// NewOptPointEntryCause returns new OptPointEntryCause with value set to v.
+func NewOptPointEntryCause(v PointEntryCause) OptPointEntryCause {
+	return OptPointEntryCause{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPointEntryCause is optional PointEntryCause.
+type OptPointEntryCause struct {
+	Value PointEntryCause
+	Set   bool
+}
+
+// IsSet returns true if OptPointEntryCause was set.
+func (o OptPointEntryCause) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPointEntryCause) Reset() {
+	var v PointEntryCause
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPointEntryCause) SetTo(v PointEntryCause) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPointEntryCause) Get() (v PointEntryCause, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPointEntryCause) Or(d PointEntryCause) PointEntryCause {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPosition returns new OptPosition with value set to v.
 func NewOptPosition(v Position) OptPosition {
 	return OptPosition{
@@ -58846,6 +58892,10 @@ type PointEntry struct {
 	OrderId OptUUID `json:"orderId"`
 	// Đi cùng orderId.
 	OrderCode OptString `json:"orderCode"`
+	// Vì sao trừ lại hay trả lại điểm của đơn: returned khách trả hàng; carrier_return
+	// hãng hoàn hàng; cancelled đơn hủy; delivery_reversed hãng sửa lại là chưa giao. Không
+	// có ở dòng khác.
+	Cause OptPointEntryCause `json:"cause"`
 	// Lý do người tặng.
 	Reason OptString `json:"reason"`
 	// Người làm; không có khi máy tự ghi.
@@ -58890,6 +58940,11 @@ func (s *PointEntry) GetOrderId() OptUUID {
 // GetOrderCode returns the value of OrderCode.
 func (s *PointEntry) GetOrderCode() OptString {
 	return s.OrderCode
+}
+
+// GetCause returns the value of Cause.
+func (s *PointEntry) GetCause() OptPointEntryCause {
+	return s.Cause
 }
 
 // GetReason returns the value of Reason.
@@ -58942,6 +58997,11 @@ func (s *PointEntry) SetOrderCode(val OptString) {
 	s.OrderCode = val
 }
 
+// SetCause sets the value of Cause.
+func (s *PointEntry) SetCause(val OptPointEntryCause) {
+	s.Cause = val
+}
+
 // SetReason sets the value of Reason.
 func (s *PointEntry) SetReason(val OptString) {
 	s.Reason = val
@@ -58950,6 +59010,64 @@ func (s *PointEntry) SetReason(val OptString) {
 // SetActorName sets the value of ActorName.
 func (s *PointEntry) SetActorName(val OptString) {
 	s.ActorName = val
+}
+
+// Vì sao trừ lại hay trả lại điểm của đơn: returned khách trả hàng; carrier_return
+// hãng hoàn hàng; cancelled đơn hủy; delivery_reversed hãng sửa lại là chưa giao. Không
+// có ở dòng khác.
+type PointEntryCause string
+
+const (
+	PointEntryCauseReturned         PointEntryCause = "returned"
+	PointEntryCauseCarrierReturn    PointEntryCause = "carrier_return"
+	PointEntryCauseCancelled        PointEntryCause = "cancelled"
+	PointEntryCauseDeliveryReversed PointEntryCause = "delivery_reversed"
+)
+
+// AllValues returns all PointEntryCause values.
+func (PointEntryCause) AllValues() []PointEntryCause {
+	return []PointEntryCause{
+		PointEntryCauseReturned,
+		PointEntryCauseCarrierReturn,
+		PointEntryCauseCancelled,
+		PointEntryCauseDeliveryReversed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s PointEntryCause) MarshalText() ([]byte, error) {
+	switch s {
+	case PointEntryCauseReturned:
+		return []byte(s), nil
+	case PointEntryCauseCarrierReturn:
+		return []byte(s), nil
+	case PointEntryCauseCancelled:
+		return []byte(s), nil
+	case PointEntryCauseDeliveryReversed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *PointEntryCause) UnmarshalText(data []byte) error {
+	switch PointEntryCause(data) {
+	case PointEntryCauseReturned:
+		*s = PointEntryCauseReturned
+		return nil
+	case PointEntryCauseCarrierReturn:
+		*s = PointEntryCauseCarrierReturn
+		return nil
+	case PointEntryCauseCancelled:
+		*s = PointEntryCauseCancelled
+		return nil
+	case PointEntryCauseDeliveryReversed:
+		*s = PointEntryCauseDeliveryReversed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Earn: đơn giao thành công; earn_reversal: trừ lại điểm đã cộng; redeem: tiêu
