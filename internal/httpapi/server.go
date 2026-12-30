@@ -23,6 +23,7 @@ import (
 	"elimaz.com.vn/crm/internal/modules/customer"
 	"elimaz.com.vn/crm/internal/modules/fulfillment"
 	"elimaz.com.vn/crm/internal/modules/identity"
+	"elimaz.com.vn/crm/internal/modules/invoice"
 	"elimaz.com.vn/crm/internal/modules/order"
 	"elimaz.com.vn/crm/internal/modules/reporting"
 	"elimaz.com.vn/crm/internal/platform/cache"
@@ -71,6 +72,9 @@ type Deps struct {
 	// Fulfillment là public API của vận chuyển M3 cho các route M3 (cmd/crm nối wireM3().Fulfillment.Service); nil →
 	// route của vùng đã làm trả 500.
 	Fulfillment *fulfillment.Service
+	// Invoice là public API của hóa đơn điện tử cho route pháp nhân (cmd/crm nối newModules().Invoice.Service); nil → route
+	// ghi pháp nhân trả 500, danh sách hãng rỗng.
+	Invoice *invoice.Service
 	// Now là đồng hồ của nghiệp vụ cần "bây giờ" (kiểm mã giảm giá); nil → time.Now (test cắm ngày cố định).
 	Now func() time.Time
 	// ServiceKeys kiểm khóa dịch vụ của website cho route x-auth: service_key (M5-05; bản thật KeyVerifier, Task 189). nil →

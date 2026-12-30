@@ -248,6 +248,8 @@ type Config struct {
 	FakeCarrierURL           string
 	FakeCarrierWebhookSecret string
 
+	InvoiceFake bool
+
 	FakeChatWebhookSecret logging.Secret
 
 	CarrierWebhookSecrets map[string]logging.Secret

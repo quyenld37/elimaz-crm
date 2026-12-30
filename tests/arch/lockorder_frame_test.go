@@ -84,6 +84,7 @@ var lockOrderFrame = map[string][]string{
 	},
 	"12a": {"reporting.report_runs", "reporting.stock_snapshot_days", "reporting.stock_daily_snapshots"},
 	"12c": {"platform.settings"},
+	"12e": {"invoice.entities", "invoice.invoices"}, // Hóa đơn điện tử (HD-1 viết trước; invoice.invoices tạo ở HD-3)
 	"13":  {"platform.data_deletion_requests", "platform.idempotency_keys", "platform.jobs"},
 }
 
@@ -123,10 +124,11 @@ func isSubsequence(want, got []string) bool {
 	return i == len(want)
 }
 
-// Mỗi mã nhóm đúng một dòng, theo thứ tự số rồi chữ (… 4 < 4a < 5 … 12 < 12a < 12b < 12c < 12d < 13; 4a pos, PR Q-2; 12d content, Task 453).
+// Mỗi mã nhóm đúng một dòng, theo thứ tự số rồi chữ (… 4 < 4a < 5 … 12 < 12a < 12b < 12c < 12d < 12e < 13; 4a pos, PR Q-2; 12d content, Task 453;
+// 12e invoice, HD-1).
 func TestLockOrderGroupCodes(t *testing.T) {
 	codes, _ := lockGroups(t)
-	want := []string{"1", "2", "3", "4", "4a", "5", "6", "7", "8", "9", "10", "11", "12", "12a", "12b", "12c", "12d", "13"}
+	want := []string{"1", "2", "3", "4", "4a", "5", "6", "7", "8", "9", "10", "11", "12", "12a", "12b", "12c", "12d", "12e", "13"}
 	if !slices.Equal(codes, want) {
 		t.Fatalf("mã nhóm trong ADR-46 = %v, muốn đúng một lần mỗi mã theo thứ tự %v", codes, want)
 	}
