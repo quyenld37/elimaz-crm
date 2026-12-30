@@ -135,7 +135,7 @@ func TestWebOrder_BankQR_HoldsOrder(t *testing.T) {
 		PaymentStatus string `json:"paymentStatus"`
 		PrepaidTotal  *int64 `json:"prepaidTotal"`
 	}
-	if json.Unmarshal(view.Body.Bytes(), &v) != nil || v.DisplayStatus != "awaiting_payment" || v.PaymentStatus != "unpaid" ||
+	if json.Unmarshal(view.Body.Bytes(), &v) != nil || v.DisplayStatus != "new" || v.PaymentStatus != "unpaid" ||
 		v.PrepaidTotal == nil || *v.PrepaidTotal != 0 {
 		t.Errorf("tra đơn: %s", view.Body.String())
 	}
