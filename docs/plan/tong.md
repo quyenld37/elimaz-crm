@@ -28,6 +28,7 @@ Tiến độ từng module xem ở `trang-thai.md`, mục "Đang ở đâu". C�
 | Mở khóa 30/12 (chủ shop: "Mở khóa, làm việc 1") | Sổ kế toán | `ke-toan.md` | Việc 1 xong bằng số giả, chờ chốt | Trang thật còn khóa tới việc 3 |
 | Mở khóa 30/12 (chủ shop: "Chốt, viết plan") | Đối soát COD | `tien-cod.md` | Bản 2, 30/12, chờ duyệt | Nhập tệp đối soát, khớp và chốt, lệch, chưa chuyển tiền, tiền phải hoàn. Chuyển vào menu Đơn hàng |
 | Mới 30/12 (chủ shop: "cái này ok", "Chốt, viết plan") | Tích điểm, hạng thành viên | `tich-diem.md` | Bản 1, 30/12, chờ duyệt | Cài đặt tích điểm, 5 hạng, sổ điểm, tiêu điểm khi lên đơn |
+| Mới 30/12 (chủ shop: "làm giống như nhanh đang làm", "Viết plan đi") | Hóa đơn điện tử | `hoa-don-dien-tu.md` | Bản 1, 30/12, chờ duyệt | Pháp nhân, ghép tên sản phẩm, nháp và phát hành hóa đơn cho đơn Thành công, điều chỉnh khi hoàn trả; hộ kinh doanh; chạy với hãng giả, chưa chọn hãng |
 | 11 (chủ shop 27/12: mở khóa) | Website | `website.md` | Bản 2, đã duyệt 27/12 | Quản lý nhiều website; đợt này chỉ ELIMAZ: Banner, Bộ phối, Hãng giao, Nhận đơn, Cài đặt, Khóa kết nối |
 | Khóa hết, tới khi duyệt bản 2 | Kênh bán: cửa hàng, sàn | `kenh-ban.md` | Bản 1 duyệt 24/12; **bản 2 (30/12) chờ duyệt** | Bản 2: bán tại quầy (bán lẻ, trả hàng, kết ca), rồi Shopee và TikTok Shop. Menu vẫn khóa hết tới khi chủ shop duyệt |
 | Gộp vào Đơn hàng | Giao hàng | `giao-hang.md` | Đã duyệt 24/12 | Đưa từng màn về đúng chỗ |
