@@ -1,6 +1,7 @@
 package statement_test
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -141,8 +142,90 @@ func TestConfirm_ExternalFeeOnlyWarning(t *testing.T) {
 	if !ok {
 		t.Error("lệch đối soát không có dòng ngoài hệ thống")
 	}
-	if c2 := e.mustConfirm(e.statement(uuid.Nil, new(int64(0)), line{"NHANH9998", 1, 0, 0})); len(c2.Warnings) != 0 {
-		t.Errorf("tổng khai 0 = thực nhận 0: cảnh báo %v", c2.Warnings)
+	// Tổng khai bằng tổng thực nhận của dòng ghi tiền → không cảnh báo. (Trước DS-4 ca này dùng bảng kê toàn dòng ngoài
+	// hệ thống, nay không chốt được: TestConfirm_NothingToPost.)
+	e.shipment(ship{tracking: "FK0006", cod: 0, status: fulfillment.StatusDelivered})
+	same := e.statement(uuid.Nil, new(int64(-5000)), line{"NHANH9998", 1, 0, 0}, line{"FK0006", 0, 5000, 0})
+	if c2 := e.mustConfirm(same); len(c2.Warnings) != 0 {
+		t.Errorf("tổng khai −5.000 = thực nhận −5.000: cảnh báo %v", c2.Warnings)
+	}
+}
+
+// DS-4: bảng kê đã khớp xong mà không dòng nào khớp vận đơn (toàn dòng ngoài hệ thống, hay không có dòng) → chốt bị từ
+// chối ErrStatementNothingToPost; bảng kê giữ nguyên matched, version không đổi, không người chốt, không sự kiện
+// cod_statement.confirmed, không bút toán, dòng không vào "Lệch đối soát". Sai version trên chính bảng kê đó vẫn là
+// ErrStatementChanged (người chốt phải tải lại trước). Chốt lại nhiều lần vẫn bị từ chối như nhau.
+func TestConfirm_NothingToPost(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	transfers := e.count("SELECT count(*) FROM cash.cod_transfers")
+	events := e.count("SELECT count(*) FROM platform.domain_events WHERE topic = $1", cash.TopicStatementConfirmed)
+	for name, id := range map[string]uuid.UUID{
+		"toàn dòng ngoài hệ thống": e.statement(uuid.Nil, nil, line{"NHANH9001", 450000, 30000, 0}, line{"NHANH9002", 100000, 0, 0}),
+		"không có dòng":            e.statement(uuid.Nil, nil),
+	} {
+		before := e.get(id).Statement
+		if before.Status != statement.StatusMatched {
+			t.Fatalf("%s: trạng thái %s trước khi chốt, mong matched", name, before.Status)
+		}
+		for range 2 {
+			if _, err := e.confirm(id, before.Version); !errors.Is(err, cash.ErrStatementNothingToPost) {
+				t.Fatalf("%s: chốt trả %v, mong ErrStatementNothingToPost", name, err)
+			}
+		}
+		if _, err := e.confirm(id, before.Version-1); !errors.Is(err, cash.ErrStatementChanged) {
+			t.Errorf("%s: sai version trả %v, mong ErrStatementChanged", name, err)
+		}
+		after := e.get(id).Statement
+		if after.Status != statement.StatusMatched || after.Version != before.Version || after.ConfirmedBy != nil || after.ConfirmedAt != nil {
+			t.Errorf("%s: bảng kê bị đổi sau khi từ chối: %+v", name, after)
+		}
+	}
+	e.drain()
+	if n := e.count("SELECT count(*) FROM cash.cod_transfers"); n != transfers {
+		t.Errorf("bị từ chối mà có %d bút toán mới", n-transfers)
+	}
+	if n := e.count("SELECT count(*) FROM platform.domain_events WHERE topic = $1", cash.TopicStatementConfirmed); n != events {
+		t.Errorf("bị từ chối mà phát %d sự kiện đã chốt", n-events)
+	}
+	for _, x := range e.discrepancies() {
+		if x.Kind == cash.DiscrepancyStatementLine {
+			t.Errorf("bảng kê chưa chốt mà dòng %s có trong lệch đối soát", x.TrackingCode)
+		}
+	}
+}
+
+// DS-4: chỉ cần một dòng khớp vận đơn giữa các dòng ngoài hệ thống là chốt được như cũ: đúng một bút toán (của dòng
+// khớp), hai dòng ngoài hệ thống không ghi tiền và có trong "Lệch đối soát".
+func TestConfirm_OneMatchedAmongExternal(t *testing.T) {
+	t.Parallel()
+	e := newFlowEnv(t)
+	v := e.shipment(ship{tracking: "FK0001", cod: 630000, status: fulfillment.StatusDelivered})
+	id := e.statement(uuid.Nil, nil, line{"NHANH9001", 450000, 30000, 0}, line{"FK0001", 630000, 32000, 0},
+		line{"NHANH9002", 100000, 0, 0})
+	c := e.mustConfirm(id)
+	if c.Statement.Status != statement.StatusConfirmed || c.Statement.ConfirmedBy == nil {
+		t.Fatalf("chốt: %+v", c.Statement)
+	}
+	if n := e.count(`SELECT count(*) FROM cash.cod_transfers WHERE statement_line_id IN
+		(SELECT id FROM cash.cod_statement_lines WHERE statement_id = $1)`, id); n != 1 {
+		t.Errorf("%d bút toán của bảng kê, mong đúng 1", n)
+	}
+	d := e.get(id)
+	if l := lineOf(t, d, "FK0001"); l.MatchStatus != statement.MatchMatched || l.PostedTransferID == nil {
+		t.Errorf("dòng khớp: %+v", l)
+	}
+	if got, want := e.bal(v), [5]int64{0, 0, 598000, 32000, -630000}; got != want {
+		t.Errorf("sổ của vận đơn %v, mong %v", got, want)
+	}
+	external := 0
+	for _, x := range e.discrepancies() {
+		if x.Kind == cash.DiscrepancyStatementLine && x.MatchStatus == statement.MatchExternal && x.StatementID != nil && *x.StatementID == id {
+			external++
+		}
+	}
+	if external != 2 {
+		t.Errorf("lệch đối soát có %d dòng ngoài hệ thống, mong 2", external)
 	}
 }
 

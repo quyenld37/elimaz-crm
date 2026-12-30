@@ -87,9 +87,9 @@ func StatementTemplate() ([]byte, error) // .xlsx: dòng 1 tiêu đề, dòng 2 
   `mau-doi-soat-cod.xlsx`. Chép cách trả tệp của `getFallbackTemplate` (`openapi.yaml:12437`,
   `order/fallback_template.go:118`).
 
-- [ ] **Bước 1: test thất bại.** `TestTemplate_ParsesBack` (đưa tệp mẫu qua đúng bộ đọc của `elimaz_v1`: 1 dòng, không
+- [x] **Bước 1: test thất bại.** `TestTemplate_ParsesBack` (đưa tệp mẫu qua đúng bộ đọc của `elimaz_v1`: 1 dòng, không
   lỗi). `TestTemplate_HeadersMatchFormat`. `TestTemplate_PermissionRequired`.
-- [ ] **Bước 2:** như DS-1.
+- [x] **Bước 2:** như DS-1.
 
 ## PR DS-3. Quyền cho kế toán
 
@@ -137,9 +137,9 @@ nhưng `PostBatchLines` không ghi gì vì không dòng nào có `shipment_id`. 
 - Lỗi mới: sentinel → `errors_cash.go` → `x-error-codes` → `errors_snapshot_test.go`.
 - Từ chối không lưu vào `Idempotency-Key`, như các từ chối khác của lệnh này.
 
-- [ ] **Bước 1: test thất bại.** `TestConfirm_NothingToPost`. `TestConfirm_OneMatchedAmongExternal` (vẫn chốt được, ghi
+- [x] **Bước 1: test thất bại.** `TestConfirm_NothingToPost`. `TestConfirm_OneMatchedAmongExternal` (vẫn chốt được, ghi
   đúng một dòng). Các test chốt đang có phải còn xanh.
-- [ ] **Bước 2:** như DS-1.
+- [x] **Bước 2:** như DS-1.
 
 ---
 

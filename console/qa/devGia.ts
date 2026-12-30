@@ -18,6 +18,7 @@ import { hopChatGia, hopChatGrants, hopChatLacks, hopChatOrder, hopChatStream } 
 import { khachGia } from "./fakeKhach.ts";
 import { phanQuyenGia } from "./fakeMatrix.ts";
 import { goiLaiGia } from "./fakeGoiLai.ts";
+import { quayGia } from "./fakeQuay.ts";
 import { suCoGia } from "./fakeSuCo.ts";
 import { nhanVienGia, viewerOf } from "./fakeNhanVien.ts";
 import { fileBytes, putFile, sanPhamFormGia } from "./fakeSanPhamForm.ts";
@@ -247,6 +248,23 @@ export function fakeApiMiddleware(spec: Spec, profile: ProfileName) {
             donGia(method, url, body, viewerOf(accountFromCookie(req.headers.cookie))) ??
             fakeResponse(spec, method, pathname, profile),
         );
+      });
+      return;
+    }
+    // Bán tại quầy: lệnh bán và ca làm việc (API đề xuất, chưa có trong hợp đồng).
+    if (profile === "thuong" && pathname.startsWith("/api/v1/pos/")) {
+      void readJSON(req).then((body) => {
+        const idem = req.headers["idempotency-key"];
+        const r = quayGia(
+          req.method ?? "GET",
+          url,
+          body,
+          typeof idem === "string" ? idem : undefined,
+          accountFromCookie(req.headers.cookie),
+        );
+        if (r === undefined) send({ status: 404, body: { error: "not_found" } });
+        else if ("drop" in r) req.socket.destroy();
+        else send(r);
       });
       return;
     }
