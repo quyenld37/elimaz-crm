@@ -43,13 +43,14 @@ khách có bao nhiêu điểm, hạng gì, và điểm đó từ đâu ra.
 
 Làn màn hình (dữ liệu giả):
 
-- [ ] 1. Cài đặt tích điểm
-- [ ] 2. Cấp độ khách hàng
-- [ ] 3. Điểm và hạng ở Khách hàng, Sổ điểm
-- [ ] 4. Tặng, trừ điểm tay
-- [ ] 5. Tiêu điểm khi lên đơn, sửa đơn
-- [ ] 6. Cột Tiêu điểm ở Báo cáo doanh thu
-- [ ] 7. Menu, quyền, tự kiểm ở 1512 và 375 → gửi chủ shop chốt giao diện
+- [x] 1. Cài đặt tích điểm (30/12, dữ liệu giả)
+- [x] 2. Cấp độ khách hàng (30/12, dữ liệu giả)
+- [x] 3. Điểm và hạng ở Khách hàng, Sổ điểm (30/12, dữ liệu giả)
+- [x] 4. Tặng, trừ điểm tay (30/12, dữ liệu giả)
+- [x] 5. Tiêu điểm khi lên đơn, sửa đơn (30/12, dữ liệu giả)
+- [x] 6. Cột Tiêu điểm ở Báo cáo doanh thu (30/12, dữ liệu giả)
+- [ ] 7. Menu, quyền, tự kiểm ở 1512 và 375 → gửi chủ shop chốt giao diện. Đã tự kiểm, ảnh ở
+  `bang-chung/tich-diem/`; chờ chủ shop chốt.
 
 Làn máy chủ (vùng tiền, viết plan kỹ thuật trước khi làm):
 

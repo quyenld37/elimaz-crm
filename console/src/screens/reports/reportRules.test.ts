@@ -139,19 +139,19 @@ describe("revenueColumns", () => {
       "retail",
       "wholesale",
       "bhmr",
-      "points",
       "vat",
       "revenueWithVat",
       "expected",
     ]);
   });
-  it("mặc định # , Thời gian và 6 cột số", () => {
+  it("mặc định # , Thời gian và 7 cột số", () => {
     expect(revenueColumns.filter((c) => c.later !== true && c.optional !== true).map((c) => c.label)).toEqual([
       "#",
       "Thời gian",
       "Đơn thành công",
       "Phí trả hàng",
       "Chiết khấu",
+      "Tiêu điểm",
       "Doanh thu",
       "Giá vốn",
       "Lợi nhuận",
@@ -169,6 +169,7 @@ describe("shareOfTotal", () => {
       placed: 1.25,
       delivered: 1,
       discount: 0.1,
+      points: null,
       revenue: 0.9,
       returnFee: 0.05,
       cost: 0.5,
@@ -177,7 +178,7 @@ describe("shareOfTotal", () => {
   });
   it("Đơn thành công bằng 0 thì không có tỷ lệ; không có giá vốn thì để trống", () => {
     const none = shareOfTotal({ key: "", placed: 5, delivered: 0, discount: 0, revenue: 0, returnFee: 0 });
-    expect(Object.values(none)).toEqual([null, null, null, null, null, null, null]);
+    expect(Object.values(none)).toEqual([null, null, null, null, null, null, null, null]);
   });
 });
 

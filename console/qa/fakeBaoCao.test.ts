@@ -34,6 +34,9 @@ function listed(f: OrderReportFilter): number {
   return page.items.length;
 }
 
+/** Cột Tiêu điểm: trường chờ máy chủ (TD-6). */
+const pointsOf = (r: object) => ("points" in r && typeof r.points === "number" ? r.points : 0);
+
 describe("số của báo cáo bằng danh sách đơn mở ra", () => {
   const link = { warehouse: "warehouseId", staff: "careBy", channel: "sourceId" } as const;
 
@@ -84,7 +87,7 @@ describe("số của báo cáo bằng danh sách đơn mở ra", () => {
     for (const r of d.rows) {
       const cell = cells.get(r.key) ?? { orders: 0, amount: 0 };
       expect(r.revenue, r.key).toBe(cell.amount);
-      expect(r.delivered - r.discount).toBe(r.revenue);
+      expect(r.delivered - r.discount - pointsOf(r)).toBe(r.revenue);
       expect(r.profit).toBe(r.revenue - (r.cost ?? 0) + r.returnFee);
       const own = { from: r.key, to: r.key };
       expect(listed({ cols: ["delivered"], basis: "delivered", ...own }), r.key).toBe(cell.orders);

@@ -3,6 +3,7 @@
 // Hồ sơ khác vẫn dùng bộ sinh theo schema.
 import { PRODUCTS, stockOf } from "./fakeSanPhamList.ts";
 import { checkCode, releaseCode, takeCode } from "./fakeKhuyenMai.ts";
+import { caiDatDiem, congDiemDon, datTieuDiem, kiemTieuDiem } from "./fakeTichDiem.ts";
 import { access, type OrderFacts, type OrderView } from "./fakeXemDuLieu.ts";
 import { oldAreaOf, oldUnits } from "./oldAreas.ts";
 import { staffIdOf } from "./quyenGia.ts";
@@ -355,11 +356,12 @@ interface Row {
 function money(o: Obj): void {
   const items = objs(o.items);
   const subtotal = sum(items.map((x) => num(x.unitPrice) * num(x.qty)));
-  const discount = sum(items.map((x) => num(x.lineDiscount))) + num(o.orderDiscount) + num(o.couponDiscount);
+  const cut = num(o.orderDiscount) + num(o.couponDiscount) + num(o.pointsDiscount);
+  const discount = sum(items.map((x) => num(x.lineDiscount))) + cut;
   const grandTotal = subtotal - discount + num(o.shippingFee);
   // Giảm cả đơn và mã giảm chia về từng món như máy chủ (pricing.Compute): netAmount là căn cứ tiền trả lại khách.
   const bases = items.map((x) => num(x.unitPrice) * num(x.qty) - num(x.lineDiscount));
-  let left = num(o.orderDiscount) + num(o.couponDiscount);
+  let left = cut;
   let base = sum(bases);
   items.forEach((x, i) => {
     const own = bases[i] ?? 0;
@@ -684,7 +686,16 @@ function relabel(r: Row, label: string, extra: Obj = {}): Obj {
   r.label = label;
   Object.assign(r.order, { label, labelBefore, status: statusOf(label), pendingReason: PENDING[label], ...extra });
   r.order.version = num(r.order.version) + 1;
+  const who = { id: str(r.order.id), code: str(r.order.code) };
+  // Điểm (plan tích điểm, việc 5): hủy đơn trả lại điểm đã tiêu, giao thành công thì cộng điểm.
+  if (label === "delivered" && r.order.pointsEarned === undefined) {
+    const net = sum(objs(r.order.items).map((x) => num(x.netAmount)));
+    r.order.pointsEarned = congDiemDon(str(r.order.customerId), who, net);
+  }
   if (label === "cancelled") {
+    datTieuDiem(str(r.order.customerId), who, num(r.order.pointsRedeemed), 0);
+    Object.assign(r.order, { pointsRedeemed: 0, pointsDiscount: 0 });
+    money(r.order);
     releaseCode(r.order);
     addDebt(r, "order_cancel", num(r.order.prepaidTotal));
   }
@@ -1195,6 +1206,13 @@ function setLines(o: Obj, lines: readonly Obj[]): void {
     ];
   });
 }
+/** Như promotion (TD-5): số điểm tiêu phải qua luật, tính trên tiền hàng sau chiết khấu và mã. */
+function pointsRefused(o: Obj, body: Obj): Reply | null {
+  if (typeof body.pointsRedeemed !== "number") return null;
+  const goods = sum(objs(o.items).map((x) => num(x.unitPrice) * num(x.qty) - num(x.lineDiscount)));
+  const base = goods - num(body.orderDiscount, num(o.orderDiscount)) - num(o.couponDiscount);
+  return kiemTieuDiem(o.customerId, body.pointsRedeemed, base, num(o.pointsRedeemed));
+}
 function applyFields(o: Obj, body: Obj): void {
   if (body.shippingDraft !== undefined) o.shippingDraft = body.shippingDraft;
   if (body.shipAddress !== undefined) {
@@ -1215,6 +1233,11 @@ function applyFields(o: Obj, body: Obj): void {
     const { discount } = checkCode(code, goods - num(o.orderDiscount), code === o.couponCode);
     Object.assign(o, { couponCode: code, couponDiscount: discount });
     if (o.label !== "cancelled") takeCode(code, o, discount, () => o.label === "delivered");
+  }
+  if (typeof body.pointsRedeemed === "number") {
+    datTieuDiem(str(o.customerId), { id: str(o.id), code: str(o.code) }, num(o.pointsRedeemed), body.pointsRedeemed);
+    const pointsDiscount = body.pointsRedeemed * caiDatDiem().redeemValue;
+    Object.assign(o, { pointsRedeemed: body.pointsRedeemed, pointsDiscount });
   }
   if (body.careBy === null) delete o.careBy;
   if (typeof body.careBy === "string") {
@@ -1317,6 +1340,8 @@ function create(input: Obj, viewer: Viewer): Reply {
     returns: [],
   };
   setLines(order, lines);
+  const noPoints = pointsRefused(order, body);
+  if (noPoints !== null) return noPoints;
   applyFields(order, body);
   if (overPaid(body, order)) return err(422, "payment_exceeds_total");
   const r: Row = { order, label, shipment: undefined, timeline: [] };
@@ -1748,6 +1773,8 @@ export function donGia(method: string, url: URL, body: Obj, viewer = EVERYTHING)
       for (const k of ["shippingFee", "orderDiscount"]) if (body[k] !== undefined) trial[k] = body[k];
       money(trial);
       if (overPaid(body, trial)) return err(422, "payment_exceeds_total");
+      const noPoints = pointsRefused(trial, body);
+      if (noPoints !== null) return noPoints;
       if (lines !== undefined) {
         if (live) hold(r, -1);
         setLines(o, lines);
